@@ -1212,6 +1212,9 @@
             };
             const doLoad = () => {
                 if (!window.VN_Core) throw new Error('劇情引擎未載入');
+                // 酒館這裡列的全是主線（酒館聊天的每一則）：故事編號還停在小劇場的話先換回來，
+                //   不然主線會被當成小劇場，演完直接關掉回大廳（11-28：編號卡住後，這條入口一直沒去碰它）
+                try { if (window.VN_Core.sidePlay && window.VN_Core.sidePlay() && window.VN_Core._leaveTheater) window.VN_Core._leaveTheater(); } catch (e) {}
                 _step('解析劇本', () => window.VN_Core.loadScript(ch.content, ch.message_id, { replay: true }));   // replay＝最新這輪的插圖不插進舊章
                 // 回放也把這章存檔的插圖插回（生成當時已寫進 ch.scenes）；圖檔在硬碟、不重生
                 try { window.VN_SceneInsert && ch.scenes && window.VN_SceneInsert.applyChapterScenes(ch.scenes); } catch (e) {}
