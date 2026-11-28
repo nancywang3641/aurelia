@@ -612,6 +612,7 @@
             ds_focus: { title: '導演關注重點', body: '選這個故事偏哪一種，導演整理時就多留意那方面：戀愛會多記人物之間的距離和沒說出口的心意，懸疑會多記誰握著哪條線索，冒險會多記傷勢、資源和下一步的代價。\n選了之後下面會顯示交給導演的那段話；直接在框裡改，就變成「自己寫」。\n每個故事各存一份。只改導演留意什麼、往哪個方向挑可以推的點，不改導演稿的格式。\n世界門場記表請大模型想下一步時也會看這段。' },
             ds_push: { title: '劇情推進力道', body: '導演每輪會列幾個「可以推的點」給寫正文的 AI 參考。\n輕：多留白，最多一個；沒有適合的時機就只寫「留白」。\n平常：照導演自己判斷。\n積極：除非剛打完、受傷或累壞了，每輪至少給一個能讓劇情往前走的點。\n都只是建議，不會逼角色硬撐。\n世界門場記表：輕＝連 5 章、平常＝3 章、積極＝2 章沒有新局面，才請大模型想下一步。' },
             ec_on: { title: '末尾檢查（試用）', body: '每章寫完，記狀態那一通順便檢查這一章有沒有跟前面對不上的地方：不在場的人知道了、受傷的人在跑跳、時間地點對不上、性格突然變了。列出「原句 → 建議改成」，整章歪掉也會說；這裡看得到。\n試用中只標不改：正文一個字都不動，不會自動重新生成，也不會多叫一次模型。\n看幾章覺得它抓得準，之後再做「直接改」；一點用也沒有，就把一般版導演模式拿掉。所有故事都適用。' },
+            ds_wgtime: { title: '世界裡的時間流速', body: '視差世界有自己的時間。這裡決定世界裡過的時間，回到奧瑞亞算多少。\n停住：奧瑞亞的時間停在進門那一刻。\n一天＝一小時：世界裡過一天，奧瑞亞過一小時（預設）。\n一天＝四小時：世界裡過一天，奧瑞亞過四小時。\n同步：世界裡過多久，奧瑞亞就過多久。\n撤離時照這裡算好奧瑞亞的時間，回程那一章從這個時間接著寫。人在世界裡時，進門前在奧瑞亞約好的事不會送給寫劇情的 AI。\n改了從下一次撤離開始算；這一趟進門前就在世界裡、沒記到進門時間的，撤離時時間照舊不動。' },
             ds_log: { title: '世界門場記表', body: '白板企劃展開的世界裡，寫劇情的 AI 不再拿整份企劃（岔路、結局），只拿「已經發生過的局面、祕密、這一幕不能提、下一幕可以往哪走」，比較不會劇透、不會為了走到某個結局硬推。\n每輪記狀態那一通會順便判你走到哪個岔路：碰到那個情況先記在場記表，做了選擇岔路圖才亮。結局會先請大模型確認才算。\n大模型（「哪件事走哪個模型」的「導演模式」那列）只在進門第一章、換地點、連兩章做的事都跟岔路無關、連著好幾章沒有新局面時，出來想一下下一步；一個世界大概幾次。\n關掉就回到以前：整份企劃交給寫劇情的 AI，岔路由它自己標。' },
         });
     }
@@ -649,9 +650,16 @@
             ? '<label class="asw-row"><span class="asw-row-tx">啟用場記表' + H('ds_log') + '</span><input type="checkbox" class="asw-check" id="asw-log-on"' + (W.logOn() ? ' checked' : '') + '></label>'
               + '<div class="asw-dlog" id="asw-dlog"><div class="asw-hint">讀取中…</div></div>'
             : '<div class="asw-hint">世界門還沒載好。</div>';
+        const flowNow = (W && W.timeFlow) ? W.timeFlow().id : '';
+        const timeRows = (W && W.TIME_FLOW)
+            ? '<div class="asw-row"><span class="asw-row-tx">世界裡的時間流速' + H('ds_wgtime') + '</span><span class="asw-seg">'
+              + W.TIME_FLOW.map(o => '<button type="button" class="asw-seg-btn' + (flowNow === o.id ? ' is-on' : '') + '" data-wgflow="' + o.id + '">' + esc(o.name) + '</button>').join('')
+              + '</span></div>'
+            : '<div class="asw-hint">世界門還沒載好。</div>';
         box.innerHTML = '<div class="asw-cols">'
             + '<div class="asw-col">'
             +   group('世界門場記表', logRows)
+            +   group('世界門時間', timeRows)
             +   group('導演模式・其他故事用', '<div class="asw-hint">角色卡、奧瑞亞本篇，以及你自己許願建立的世界，都用這個導演模式。若是白板企劃展開的世界，請改用上面的場記表。</div>'
                   + '<label class="asw-row"><span class="asw-row-tx">整理導演稿' + H('ds_on') + '</span><input type="checkbox" class="asw-check" id="asw-dir-on"' + (D.isOn() ? ' checked' : '') + '></label>'
                   + '<div class="asw-hint asw-dir-dup" id="asw-dir-dup" hidden>現在這個故事在白板企劃的世界裡，場記表已經在管；這個開著會每輪多花一通主模型，可以關掉。</div>')
@@ -667,6 +675,10 @@
 
         const q = (s) => box.querySelector(s);
         // 🎬 場記表：開關＋這個世界走到哪（平常那層不劇透；「我要當作者」才看得到碰到了還沒選的、下一幕方向、不能提、偏向哪個結局）
+        box.querySelectorAll('[data-wgflow]').forEach(b => b.addEventListener('click', () => {
+            if (!W || !W.setTimeFlow || !W.setTimeFlow(b.dataset.wgflow)) { toast('沒存到，請再試一次', 'error'); return; }
+            box.querySelectorAll('[data-wgflow]').forEach(x => x.classList.toggle('is-on', x === b));
+        }));
         const logOnEl = q('#asw-log-on');
         if (logOnEl) logOnEl.addEventListener('change', async () => {
             const ok = await W.setLogOn(logOnEl.checked);

@@ -729,6 +729,8 @@
                 if (_dedupe(st)) touched = true;
             }
             if (touched) await save();
+            // ⏳ 人在世界裡：這一趟第一次寫的時間記成世界的起點（撤離時拿來算世界裡過了多久，見 OS_WORLDGATE.noteWorldClock）
+            if (st.date) { try { const G = win.OS_WORLDGATE || window.OS_WORLDGATE; if (G && G.noteWorldClock) await G.noteWorldClock({ date: st.date, time: st.time || '' }); } catch (e) {} }
             return touched;
         });
     }
@@ -847,6 +849,41 @@
     // 故事裡現在是哪一刻（Date），給地圖這種要同步回答的（10-16 定：地圖時間預設跟著 VN 劇情走）。
     //   只看已經讀進來的那份（呼叫的人先 load 過）；狀態欄關著、還沒有故事時間、只有日期不知道幾點 → null，讓呼叫的人退回真實時間。
     //   只寫了時段（晚上）取那個時段中間；年份沒寫用今年（只拿來分時段、換天，不顯示）。
+    // ── 整段時鐘（世界門用：進門記下奧瑞亞的時間，撤離時照比例算回去，11-28）──
+    //   時鐘＝{ date: {y?,m,d}, time: '18:00' 或時段字 }。只寫時段的取那個時段中間；沒有日期＝算不了（null）
+    function _absMins(c) {
+        if (!c || !c.date || !c.date.m || !c.date.d) return null;
+        let mins = minsOf(c.time);
+        if (mins == null) { const x = SLOTS.find(z => z.id === c.time); mins = x ? Math.round((x.from + x.to) / 2) % 1440 : 0; }
+        const days = Math.round(new Date(c.date.y || 2001, c.date.m - 1, c.date.d).getTime() / 86400e3);
+        return days * 1440 + mins;
+    }
+    // b 比 a 晚幾分鐘（任一邊算不了＝null）
+    function clockGap(a, b) { const x = _absMins(a), y = _absMins(b); return (x == null || y == null) ? null : y - x; }
+    // c 往後加幾分鐘；原本有寫年份才帶年份
+    function clockAdd(c, mins) {
+        const base = _absMins(c);
+        if (base == null) return c ? { date: c.date || null, time: c.time || '' } : null;
+        const t = base + Math.round(mins || 0);
+        const day = Math.floor(t / 1440), mm = ((t % 1440) + 1440) % 1440;
+        const D = new Date(day * 86400e3 + 12 * 3600e3);   // 中午：避開時區把日期推到前一天
+        const date = { m: D.getMonth() + 1, d: D.getDate() };
+        if (c.date.y) date.y = D.getFullYear();
+        return { date, time: String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0') };
+    }
+    async function clockNow() { const st = await load(); return { date: st.date ? Object.assign({}, st.date) : null, time: st.time || '' }; }
+    // 直接把時鐘撥到 c（撤離回奧瑞亞那一下）；c 沒有日期就不動
+    function setClock(c) {
+        return run(async () => {
+            if (!c || !c.date) return false;
+            const st = await load();
+            st.date = Object.assign({}, c.date);
+            st.time = c.time || '';
+            await save();
+            return true;
+        });
+    }
+
     function nowDate() {
         const st = _on() ? _cache : null;
         if (!st) return null;
@@ -894,6 +931,7 @@
         upcoming: upcoming, undated: undated, doneLabel: doneLabel, sigOf: sigOf, summary: summary, buildBlock: buildBlock, injectStatus: injectStatus, renderHud: renderHud,
         parseDate: parseDate, parseTime: parseTime, fmtDate: fmtDate, dateKey: dateKey, dayDiff: dayDiff, getChatId: getChatId,
         missionStart: missionStart, missionEnd: missionEnd, todayPlansText: todayPlansText, nowDate: nowDate,
+        clockNow: clockNow, setClock: setClock, clockGap: clockGap, clockAdd: clockAdd,
         isOn: _on,   // 「主角狀態」開著沒（章末簡報卡要不要寫故事時間、下一件行程）
         clockOf: clockOf, slotOf: slotOf, slotWordOf: slotWordOf, minsOf: minsOf, SLOTS: SLOTS.map(x => x.id),
     };

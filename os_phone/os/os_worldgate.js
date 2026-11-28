@@ -3806,7 +3806,13 @@
         await _syncWorldLamps(w.id, 'DIVE');   // 這個世界改成常駐、其餘關掉——不靠關鍵字，也不用人記得切
         try { window.WORLD_RULES && window.WORLD_RULES.sync('DIVE'); } catch (e) {}
         // 這一趟從這刻開始：撤離時這之後劇情寫進日曆、還沒赴的約定算那個世界的（_tripPlans）
-        try { const c = _cid(); if (c) await _set(K_TRIP, { id: w.id, at: Date.now() }, c); } catch (e) {}
+        //   home＝進門這刻奧瑞亞的時間：撤離時照「世界裡的時間流速」算回去（_homeClockBack）
+        try {
+            const c = _cid();
+            let home = null;
+            try { const S = win.OS_MC_STATUS || window.OS_MC_STATUS; home = (S && S.clockNow) ? await S.clockNow() : null; } catch (e) {}
+            if (c) await _set(K_TRIP, { id: w.id, at: Date.now(), home: (home && home.date) ? home : null }, c);
+        } catch (e) {}
         const sent = await _toChat(_divePrompt(w, fromHome));
         if (sent === 'nofield' || (_pwa() && sent !== 'sent')) {
             await gate.exitParallax();
@@ -4673,9 +4679,15 @@
         let left = [];
         try { left = await _tripPlans(from); } catch (e) {}
         if (left.length) { try { await (win.OS_MC_STATUS || window.OS_MC_STATUS).endEvents(left.map(x => x.id), 'cancel'); } catch (e) { console.warn('[Worldgate③] 那個世界的約定沒收掉', e); } }
+        // ⏳ 時鐘撥回奧瑞亞：進門那刻的時間＋世界裡過的時間×流速（回程章送出前撥好，劇情讀到的「現在」就是奧瑞亞的）
+        let back = null;
+        try {
+            back = await _homeClockBack(await _get(K_TRIP, null, _cid()));
+            if (back) await (win.OS_MC_STATUS || window.OS_MC_STATUS).setClock(back.clock);
+        } catch (e) { console.warn('[Worldgate③] 時鐘沒撥回奧瑞亞', e); back = null; }
         try { await _set(K_TRIP, null, _cid()); } catch (e) {}
         // 🧳 回程章：書和燈都切回主世界了才送（同 DIVE 點燈要在送出之前那條）
-        const sent = await _toChat(_returnPrompt(from, pack, left));
+        const sent = await _toChat(_returnPrompt(from, pack, left, back));
         if (sent === 'sent') return { ok: true, back: sent, msg: '已返回主世界，回程這一章開始寫了' };
         if (sent === 'stuck') return { ok: true, back: sent, msg: '已返回主世界，但回程指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' };
         const why = { noapi: '還沒設定 AI', busy: '劇情那邊正在寫上一段', nofield: _pwa() ? '劇情畫面打不開' : '找不到酒館輸入框' };
@@ -4717,6 +4729,56 @@
     }
     // 這一趟從哪裡開始：{ since（DIVE 那刻的時間）, fromMsg（酒館 DIVE 那則的樓號，-1＝不知道） }。
     //   K_TRIP 有記就用它；這版之前就進去的沒記，酒館翻整段聊天找 DIVE 那則（記在 _markCache，每輪注入都會問，別每輪翻）
+    // ⏳ 世界裡的時間流速（11-28）：世界裡過的時間，回到奧瑞亞算多少。世界有自己的時鐘（劇情照世界寫），
+    //   奧瑞亞那邊進門時記下（K_TRIP.home），世界裡第一次寫的時間記成 wstart（noteWorldClock），撤離時 home＋(現在−wstart)×比例。
+    //   以前共用一個時鐘：早上進門，世界裡過幾小時，奧瑞亞晚上的約就「到了」
+    const TIME_KEY = 'aurelia_wg_time_flow';
+    const TIME_FLOW = [
+        { id: 'stop', name: '停住', k: 0 },
+        { id: 'h1', name: '一天＝一小時', k: 1 / 24 },
+        { id: 'h4', name: '一天＝四小時', k: 4 / 24 },
+        { id: 'sync', name: '同步', k: 1 },
+    ];
+    const TIME_DEF = 'h1';
+    function timeFlow() {
+        let v = ''; try { v = localStorage.getItem(TIME_KEY) || ''; } catch (e) {}
+        return TIME_FLOW.find(x => x.id === v) || TIME_FLOW.find(x => x.id === TIME_DEF);
+    }
+    function setTimeFlow(id) {
+        if (!TIME_FLOW.some(x => x.id === id)) return false;
+        const A = win.AUI || window.AUI;
+        return A && A.lsSet ? A.lsSet(TIME_KEY, id, '世界裡的時間流速') : false;
+    }
+    // 主角狀態每輪收完狀態欄叫：人在世界裡、這一趟還沒記世界的起點，就把這次的時間記成起點
+    async function noteWorldClock(c) {
+        try {
+            if (!c || !c.date) return;
+            const G = win.AURELIA_WORLDGATE || window.AURELIA_WORLDGATE;
+            if (!(G && G.isInParallax && G.isInParallax())) return;
+            const cid = _cid();
+            const rec = cid ? await _get(K_TRIP, null, cid) : null;
+            if (!rec || !rec.home || rec.wstart) return;
+            rec.wstart = { date: Object.assign({}, c.date), time: c.time || '' };
+            await _set(K_TRIP, rec, cid);
+        } catch (e) {}
+    }
+    // 撤離那一下：奧瑞亞現在幾點。回 { clock, worldMins, homeMins } 或 null（這一趟沒記進門時間＝照舊不動時鐘）
+    async function _homeClockBack(rec) {
+        const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
+        if (!rec || !rec.home || !rec.home.date || !S || !S.clockNow || !S.clockAdd) return null;
+        const now = await S.clockNow();
+        let worldMins = rec.wstart ? S.clockGap(rec.wstart, now) : 0;
+        if (worldMins == null || worldMins < 0) worldMins = 0;   // 世界的日曆算不了（不是數字的曆法）或倒退：當作沒過
+        const homeMins = Math.round(worldMins * timeFlow().k);
+        return { clock: S.clockAdd(rec.home, homeMins), worldMins, homeMins };
+    }
+    function _spanText(mins) {
+        mins = Math.max(0, Math.round(mins || 0));
+        const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+        const s = (d ? d + ' 天' : '') + (h ? h + ' 小時' : '') + (!d && m ? m + ' 分鐘' : '');
+        return s || '不到一分鐘';
+    }
+
     let _markCache = null;
     async function _tripMark(w) {
         let since = 0, fromMsg = -1;
@@ -4801,7 +4863,8 @@
     //   不多叫模型：這一章本來就是玩家的下一章；送進聊天是一則訊息，重新生成照樣帶得到。
     //   送的時候視差那本和世界條目已經收掉了（跑團主持規範讀不到），所以帶不回來的東西、旅人回來是誰，
     //   照規範第 6、8 條在這裡講一次——只講回程用得到的，不複述整份。
-    function _returnPrompt(w, pack, left) {
+    // back：{ clock, worldMins, homeMins }（_homeClockBack）；沒有＝這一趟沒記進門時間，不寫時間那條
+    function _returnPrompt(w, pack, left, back) {
         const endName = _tripEnd(w);
         const teamAll = (w.travelers || []).filter(t => t && t.recruited && !t.gone);
         const team = teamAll.map(t => String(t.name || '')).filter(Boolean);
@@ -4843,6 +4906,12 @@
         }
         // 11-06 冷讀：「實物留在世界裡」跟「在大廳交給白兔」連著寫會打架——分清楚：留紀念的不帶出世界、換 PT 的帶到大廳為止
         rules.push('傷勢、Buff、在「' + w.name + '」拿到的物品都屬於視差,不會帶進奧瑞亞。');
+        if (back && back.clock && back.clock.date) {
+            const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
+            const when = ((S && S.fmtDate) ? S.fmtDate(back.clock.date) : '') + (back.clock.time ? ' ' + back.clock.time : '');
+            rules.push('時間:主角在「' + w.name + '」待了' + _spanText(back.worldMins) + ',視差裡的時間跟奧瑞亞不一樣,奧瑞亞這邊只過了' + _spanText(back.homeMins) +
+                ';主角醒來時奧瑞亞是 ' + when + '。這一章結尾的狀態欄時間寫奧瑞亞這個時間,之後接著往下走。');
+        }
         if (keep.length) rules.push('這些東西不帶出「' + w.name + '」,玩家留下照片和紀錄當紀念:' + keep.join('、') + '。');
         if (sell.length) rules.push('這些東西隨玩家帶到大廳,交給交易所的白兔先生估價收購、換成 PT(這一章不寫價錢),不會帶進奧瑞亞:' + sell.join('、') + '。');
         rules.push('「' + w.name + '」的人只活在那個世界,不會跟到大廳和奧瑞亞;奧瑞亞這邊沒去過的人,不知道這一趟發生了什麼,除非有人告訴他們。');
@@ -5965,7 +6034,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
