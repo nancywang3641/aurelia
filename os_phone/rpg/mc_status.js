@@ -714,8 +714,12 @@
             //   只收劇情寫的（src ai）；微信說好的、她自己記的不動。這份沒有日曆那行就什麼都不收。
             //   10-10 改：漏寫一輪不算結束，連著 MISS_GONE 輪沒寫才算（怕接委託那幾輪 AI 只寫委託、晚上的約就被當成結束、之後不再提醒）
             if (hadCal) {
+                // 主角在視差世界裡：進門前約好的那幾件這段時間根本沒送給 AI（buildBlock），它當然不會寫——不能因為這樣就當成結束
+                let away = null;
+                try { const G = win.OS_WORLDGATE || window.OS_WORLDGATE; away = (G && G.awayMark) ? await G.awayMark() : null; } catch (e) { away = null; }
                 st.events.forEach(e => {
                     if (e.src !== 'ai' || e.done) return;
+                    if (away && away.isHome(e)) return;
                     if (calIds.has(e.id)) { e.miss = 0; return; }
                     if (!e.date) return;   // 還沒定日子的不會因為沒寫就收（10-16）
                     e.miss = (e.miss | 0) + 1;
@@ -792,7 +796,12 @@
     // ── 注入文字（酒館與 PWA 共用的唯一真相）──
     async function buildBlock() {
         if (!_on()) return '';
-        const st = await load();
+        const st0 = await load();
+        // 主角現在在視差世界裡：進門之前約好的事（奧瑞亞那邊的）赴不了，這段不送——以前照送，劇情就為了奧瑞亞的約叫主角回去（11-28）。
+        //   只是這次不送，日曆裡照留；撤離回奧瑞亞就照常送（時間過了的會落到「已經過了、還沒交代」那行）
+        let away = null;
+        try { const G = win.OS_WORLDGATE || window.OS_WORLDGATE; away = (G && G.awayMark) ? await G.awayMark() : null; } catch (e) { away = null; }
+        const st = away ? Object.assign({}, st0, { events: (st0.events || []).filter(e => !away.isHome(e)) }) : st0;
         if (!st.date && !st.hp && !st.buffs.length && !st.events.length) return '';
         const L = ['【主角狀態｜系統記錄，以此為準】'];
         if (st.name) L.push('主角：' + st.name);

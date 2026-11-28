@@ -4704,8 +4704,25 @@
     async function _tripPlans(w) {
         const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
         if (!w || !S || !S.load) return [];
+        const { since, fromMsg } = await _tripMark(w);
+        if (!since && fromMsg < 0) return [];
+        const st = await S.load();
+        return (st.events || [])
+            .filter(e => e && !e.done && e.src === 'ai' && _inTrip(e, since, fromMsg))
+            .map(e => ({ id: e.id, text: ((e.date && S.fmtDate) ? S.fmtDate(e.date) + ' ' : '') + (e.time ? e.time + ' ' : '') + String(e.title || '') }));
+    }
+    // 約定是不是這一趟進門之後記的
+    function _inTrip(e, since, fromMsg) {
+        return !!((since && (e.ts || 0) >= since) || (fromMsg >= 0 && e.msg != null && Number(e.msg) > fromMsg));
+    }
+    // 這一趟從哪裡開始：{ since（DIVE 那刻的時間）, fromMsg（酒館 DIVE 那則的樓號，-1＝不知道） }。
+    //   K_TRIP 有記就用它；這版之前就進去的沒記，酒館翻整段聊天找 DIVE 那則（記在 _markCache，每輪注入都會問，別每輪翻）
+    let _markCache = null;
+    async function _tripMark(w) {
         let since = 0, fromMsg = -1;
-        try { const rec = await _get(K_TRIP, null, _cid()); if (rec && rec.id === w.id && rec.at) since = rec.at; } catch (e) {}
+        const cid = _cid();
+        try { const rec = await _get(K_TRIP, null, cid); if (rec && rec.id === w.id && rec.at) since = rec.at; } catch (e) {}
+        if (!since && _markCache && _markCache.key === cid + '|' + w.id) return _markCache.val;
         if (!since) {
             const marker = '進入視差世界「' + w.name + '」';
             try {
@@ -4723,12 +4740,23 @@
                     });
                 }
             } catch (e) {}
+            _markCache = { key: cid + '|' + w.id, val: { since, fromMsg } };
         }
-        if (!since && fromMsg < 0) return [];
-        const st = await S.load();
-        return (st.events || [])
-            .filter(e => e && !e.done && e.src === 'ai' && ((since && (e.ts || 0) >= since) || (fromMsg >= 0 && e.msg != null && Number(e.msg) > fromMsg)))
-            .map(e => ({ id: e.id, text: ((e.date && S.fmtDate) ? S.fmtDate(e.date) + ' ' : '') + (e.time ? e.time + ' ' : '') + String(e.title || '') }));
+        return { since, fromMsg };
+    }
+    // 📅 主角現在在世界裡（11-28）：進門之前約好的事（奧瑞亞那邊的、聊天 app 說好的、委託卡）他赴不了，
+    //   主角狀態不送「近期約定」給劇情 AI——以前照送，劇情就為了奧瑞亞的約叫主角回去。撤離後照常送回去。
+    //   回 { world, isHome(約定) }；不在世界裡、或認不出這一趟從哪開始 → null（照舊全送）
+    async function awayMark() {
+        try {
+            const G = win.AURELIA_WORLDGATE || window.AURELIA_WORLDGATE;
+            if (!(G && G.isInParallax && G.isInParallax())) return null;
+            const w = await getCurrentWorld();
+            if (!w) return null;
+            const { since, fromMsg } = await _tripMark(w);
+            if (!since && fromMsg < 0) return null;
+            return { world: w.name || '', isHome: (e) => !!e && !_inTrip(e, since, fromMsg) };
+        } catch (e) { return null; }
     }
     // 🧳 這個世界自己怎麼離開：世界檔案第十段（「這個世界自己在轉的事」）寫的那句（歸門、渡口、季風、儀式那種）。
     //   撤離時世界條目已經關了，回程章要用就從這裡抄過去；很舊的世界沒有原文、或沒寫到，回 ''
@@ -5937,7 +5965,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
