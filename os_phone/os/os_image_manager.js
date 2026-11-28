@@ -223,10 +223,12 @@
         sceneCastOf: function(prompt) { return this._sceneCast.get(String(prompt || '').trim()) || []; },
 
         // 帶參考圖：照出場順序最多四個角色，只拿她自己放的圖（角色圖鑑的 userRefUrl），抓不到的跳過。
+        _noImgTold: new Set(),
         _collectRefImages: async function(names) {
             const CG = win.OS_CHAR_GALLERY || window.OS_CHAR_GALLERY;
             if (!CG || typeof CG.userRefUrl !== 'function' || !Array.isArray(names)) return [];
-            const out = [], seen = [], missed = [];
+            const out = [], seen = [], missed = [], noImg = [];
+            out.missed = missed; out.noImg = noImg;   // 給送出記錄看：誰抓不到、誰根本沒有她放的圖
             for (const n of names) {
                 if (out.length >= 4) break;
                 const name = String(n || '').trim();
@@ -234,7 +236,7 @@
                 seen.push(name);
                 let url = '';
                 try { url = await CG.userRefUrl(name); } catch (e) {}
-                if (!url) continue;
+                if (!url) { noImg.push(name); continue; }
                 try {
                     const r = await fetch(url);
                     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -249,6 +251,12 @@
             }
             if (missed.length) {
                 try { AUI.toastr && AUI.toastr.warning('抓不到這幾個角色的立繪，這張沒帶他們：' + missed.join('、') + '。放到角色中心的本地上傳就一定抓得到。', '參考圖', { timeOut: 8000 }); } catch (e) {}
+            }
+            // 沒有她放的圖（AI 生的立繪不算參考）＝以前默默不帶。同一個名字這次開機只提醒一次，不然每張插圖都跳
+            const _new = noImg.filter(n => !this._noImgTold.has(n));
+            if (_new.length) {
+                _new.forEach(n => this._noImgTold.add(n));
+                try { AUI.toastr && AUI.toastr.warning('這幾個角色在角色中心沒有妳放的圖，插圖沒帶他們的參考圖：' + _new.join('、') + '。到角色中心「本地上傳」放一張就會帶。', '參考圖', { timeOut: 9000 }); } catch (e) {}
             }
             return out;
         },
@@ -492,6 +500,8 @@
 
         // --- 核心生成函數 (整合翻譯 + cache) ---
         generate: async function(prompt, type = 'scene', options = {}) {
+            // 插圖畫到誰是用「原本那句」登記的（setSceneCast）；_applyUse 會把畫風的字接在前面，查要用接之前的
+            const _castKey = prompt;
             // 🗂 這一列（options.use）改過的接口／畫風先套上；拷一份，不動呼叫端傳進來的物件
             if (options && options.use) { options = Object.assign({}, options); prompt = await this._applyUse(prompt, options); }
             // 🔥 步驟 0: cache 命中（帶 use 的另外算：同一句話不同列可能走不同接口）
@@ -503,7 +513,7 @@
 
             console.log(`[ImageManager] Raw Input [${type}]: ${prompt}`);
             // 插圖的出場角色要在翻譯之前查（登記時用的是原始提示詞）
-            const _refCast = (type === 'scene') ? (options.refCast || this.sceneCastOf(prompt)) : [];
+            const _refCast = (type === 'scene') ? (options.refCast || this.sceneCastOf(_castKey)) : [];
 
             // 🔥 步驟 1: 自動翻譯
             let englishPrompt = prompt;
@@ -725,13 +735,19 @@
             //    一張都拿不到就照原本純文字生圖。SD WebUI 那種站沒有這條，不帶。
             //    官方文件：GPT 圖片模型一次最多 16 張、每張 png/webp/jpg；這條不收 moderation，所以不送。
             const _refOn = cfg.refImages === true || cfg.refImages === '1' || cfg.refImages === 'true';
+            const _logRow = this._imgSentLog[this._imgSentLog.length - 1];   // 上面剛回填的那筆：參考圖帶了誰也寫進去
             let refs = [];
             if (!isSd && _refOn) {
                 refs = Array.isArray(options.refBlobs) ? options.refBlobs
                     : (type === 'scene' ? await this._collectRefImages(options.refCast) : []);
             }
+            // 給 DEBUG「最近幾張圖送了什麼」看：這張該帶誰、真的帶了誰、誰沒有圖、開關有沒有開
+            if (_logRow && type === 'scene' && !Array.isArray(options.refBlobs)) {
+                _logRow.ref = { want: (options.refCast || []).slice(), sent: refs.map(r => r.name), noImg: (refs.noImg || []).slice(),
+                    missed: (refs.missed || []).slice(), off: !_refOn || isSd };
+            }
             // 畫風的底圖（_applyUse 讀好的）：不管這個節點有沒有開「帶參考圖」都送——她是在畫風裡特地放的
-            if (!isSd && options._styleRef) refs = refs.concat([options._styleRef]);
+            if (!isSd && options._styleRef) { refs = refs.concat([options._styleRef]); if (_logRow && _logRow.ref) _logRow.ref.style = true; }
             // 三合一生成的母圖（VN_Image.getTrio）：白底、黑線分三格。同畫風底圖，不看節點開關；排第一張
             if (!isSd && options._layoutRef) refs = [options._layoutRef].concat(refs);
             const _editsEndpoint = endpoint.replace(/\/images\/generations$/, '/images/edits');
