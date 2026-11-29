@@ -49,7 +49,15 @@
         { key: 'fsign',   mode: 'audition', minStage: 2, minFans: 400, from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '城市', title: '線下見面簽售',       days: 3, expireW: 3, pay: 4800, fans: 390, reqStat: 'dance', reqVal: 44, sta: -18, pushCost: 2200, q: '場地方要求現場先走一段 30 秒高強度副歌驗收體能。' },
         { key: 'honey',   mode: 'audition', minStage: 3, minFans: 600, from: '維斯頓娛樂 VGB',   type: 'variety', scale: '頭部', title: '蜜露少女幕後綜藝客串', days: 2, expireW: 2, pay: 6200, fans: 520, reqStat: 'vocal', reqVal: 48, sta: -14, pushCost: 3000, q: '蜜露少女的經紀人看著你：「前輩們的節目，不是讓新人來混臉熟的。準備了什麼？」' },
         { key: 'ccg',     mode: 'audition', minStage: 3, minFans: 700, from: '白家天冠集團 CCG', type: 'stage',   scale: '頭部', title: '幻冠天城開幕夜暖場', days: 3, expireW: 3, pay: 8200, fans: 480, reqStat: 'dance', reqVal: 50, sta: -18, pushCost: 3200, q: '活動總監：「開幕夜只給你們四分鐘，第一個八拍就要讓全場抬頭。」' },
+        // 母公司製作人前輩 TRI 的新歌：粉絲給得多；她不收公關費，所以沒有帶資進組
+        { key: 'tri_mv',  mode: 'audition', minStage: 1, minFans: 150, from: 'TRI（VGB 製作人）', type: 'mv',      scale: '城市', title: 'TRI 新歌 MV 伴舞', days: 2, expireW: 2, pay: 2600, fans: 420, reqStat: 'dance', reqVal: 36, sta: -16, npc: 'tri', q: 'TRI 按下播放鍵：「八拍給你。我不缺伴舞，我缺敢看鏡頭的人。」' },
     ];
+    // ── 母公司前輩：製作人 TRI（蜜露少女新人時期的御用製作人）。事件、Demo 指導、MV 通告會出現她
+    const TRI = {
+        name: 'TRI', full: 'TRI（緹莉亞）', title: 'VGB 製作人',
+        lines: ['副歌那句再一次。不是不好，是你在怕。', '假笑我聽得出來，聲音會變扁。', '這軌留著，下一軌不准一樣。', '別看我，看麥克風。',
+                '蜜露她們新人的時候也錄到哭過，哭完再錄。', '節拍你自己抓，我不幫你數。', '這段不錯。別讓我說第二次。'],
+    };
 
     // ── 個性（原型 TRAITS），note 是星探卡上的便條
     const TRAITS = [
@@ -154,6 +162,35 @@
           ] },
     ];
 
+    // TRI 的三張事件（npc: 'tri'＝畫面放她的插畫、講話的人寫她）
+    EVENTS.push(
+        { key: 'tri_visit', npc: 'tri', title: 'TRI 來探班', text: (st, c) => `練習室門被推開，TRI 靠在門框上，看了${c.who.name}練完一整段才開口。`,
+          when: () => true, pickWho: (st) => pick(st.members),
+          choices: [
+              { label: '請她直接點評', run: (st, c) => {
+                  const k = ['vocal', 'dance', 'charm'].sort((a, b) => c.who[a] - c.who[b])[0];
+                  c.who[k] = clamp(c.who[k] + 3, 0, 120); c.who.mood = clamp(c.who.mood - 5, 0, 100);
+                  return `TRI：「${STAT_NAME[k]}那塊是破的，自己聽不到嗎。」${c.who.name}${STAT_NAME[k]} +3，心情 -5。`;
+              } },
+              { label: '請她喝杯咖啡再聊（ℛ 200）', run: (st) => { st.money -= 200; st.rep = clamp(st.rep + 2, 0, 100); return 'TRI：「咖啡太甜。企劃不錯。」口碑 +2。'; } },
+          ] },
+        { key: 'tri_melody', npc: 'tri', title: 'TRI 丟來一段旋律', text: (st, c) => `深夜群組跳出一段 30 秒的音檔，TRI 只打了一句：「誰唱得起來？」`,
+          when: () => true, pickWho: (st) => st.members.slice().sort((a, b) => b.vocal - a.vocal)[0],
+          choices: [
+              { label: '讓唱功最好的試唱', run: (st, c) => {
+                  if (c.who.vocal >= 30) { c.who.vocal = clamp(c.who.vocal + 3, 0, 120); st.fans += 25; return `${c.who.name}錄了一版傳回去。TRI 回了一個字：「行。」唱功 +3，粉絲 +25。`; }
+                  c.who.mood = clamp(c.who.mood - 6, 0, 100); return `${c.who.name}唱破了。TRI：「先去練基本功。」心情 -6。`;
+              } },
+              { label: '先存起來，之後用', run: (st) => { if (st.demo.unlocked && !st.demo.finished) { st.demo.quality = clamp(st.demo.quality + 5, 0, 100); return '錄 Demo 時把這段旋律接進去，Demo 品質 +5。'; } return '先存在手機裡。'; } },
+          ] },
+        { key: 'tri_fight', npc: 'tri', title: 'TRI 跟你吵起來', text: () => 'TRI 把耳機丟在桌上：「這首 Demo 的副歌方向錯了，整段重錄。」',
+          when: (st) => st.demo.unlocked && !st.demo.finished,
+          choices: [
+              { label: '聽她的，整段重錄', run: (st) => { st.demo.quality = clamp(st.demo.quality + 8, 0, 100); st.members.forEach(m => m.mood = clamp(m.mood - 3, 0, 100)); return 'Demo 品質 +8，大家累到不想說話，心情 -3。'; } },
+              { label: '堅持我們自己的', run: (st) => { st.rep = clamp(st.rep + 2, 0, 100); st.members.forEach(m => m.mood = clamp(m.mood + 4, 0, 100)); return 'TRI：「……那你們自己負責。」她走了，但沒把耳機帶走。口碑 +2，心情 +4。'; } },
+          ] },
+    );
+
     // ── 存檔
     let st = null;
     const listeners = new Set();
@@ -172,6 +209,7 @@
             members: [],
             scoutPool: [], scoutTier: 'street',
             boardJobs: [], activeJobs: [],
+            projects: [],       // 自營企劃（拍物料／直播），一個企劃排一天、參加的人同一天一起做
             demo: { unlocked: false, title: '首張 Demo', doneDays: 0, needDays: 6, quality: 0, grade: '', finished: false, final: '' },
             showcase: null,     // 公演進行中 { step, score, react }
             forum: [],
@@ -321,12 +359,41 @@
         const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
         if (st.demo.unlocked && !st.demo.finished) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${st.demo.doneDays}/${st.demo.needDays} 天` });
         st.activeJobs.forEach(j => list.push({ id: j.uid, name: j.title, icon: TYPE_ICON[j.type] || 'fa-clipboard', kind: 'job', sub: `${j.doneDays}/${j.days} 天`, job: j }));
+        (st.projects || []).forEach(p => list.push({ id: p.uid, name: p.name, icon: PROJ_KIND[p.kind].icon, kind: 'proj', sub: p.members.map(id => (st.members.find(m => m.id === id) || {}).name || '').join('、'), proj: p }));
         return list;
     }
-    const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart' };
+    const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart', mv: 'fa-music' };
+    // ── 自營企劃：拍物料或開直播，勾幾個人就是幾人企劃（一人＝單人直播、兩人＝雙人直播（帶 CP 話題）、三人以上＝團播）
+    //   主要養粉、維持曝光；排進課表時參加的人同一天一起排上，做完就收掉
+    const PROJ_KIND = {
+        merch: { name: '拍物料', icon: 'fa-camera', cost: 400, sta: -10 },
+        live:  { name: '開直播', icon: 'fa-tower-broadcast', cost: 0, sta: -8 },
+    };
+    function projLabel(kind, n) {
+        if (kind === 'merch') return n > 1 ? `拍物料（${n} 人）` : '拍物料';
+        return n === 1 ? '單人直播' : n === 2 ? '雙人直播' : '團播';
+    }
+    function projEffect(kind, n) {
+        if (kind === 'merch') return `花 ℛ${PROJ_KIND.merch.cost}，拍官帳照片和小卡，粉絲和口碑小漲`;
+        return n === 1 ? '看這個人的魅力漲粉' : n === 2 ? '兩人互動帶 CP 話題，漲粉最多，偶爾會被說炒作' : '全團一起，漲粉普通，大家心情變好';
+    }
+    function makeProject(kind, memberIds) {
+        const ids = memberIds.filter(id => st.members.some(m => m.id === id));
+        if (!PROJ_KIND[kind] || !ids.length) return null;
+        const p = { uid: uid('p_'), kind, members: ids, name: projLabel(kind, ids.length) };
+        st.projects.push(p);
+        save(); emit();
+        return p;
+    }
+    function dropProject(pid) {
+        st.projects = st.projects.filter(p => p.uid !== pid);
+        st.members.forEach(x => { x.sched = x.sched.map(s => s === pid ? 'rest' : s); });
+    }
     function slotInfo(id) {
         if (SLOTS[id]) return { name: SLOTS[id].name, icon: SLOTS[id].icon, kind: SLOTS[id].kind };
         if (id === 'demo_rec') return { name: '錄 Demo', icon: 'fa-sliders', kind: 'demo' };
+        const pj = (st.projects || []).find(x => x.uid === id);
+        if (pj) return { name: pj.name, icon: PROJ_KIND[pj.kind].icon, kind: 'proj', proj: pj };
         const j = st.activeJobs.find(x => x.uid === id);
         if (j) return { name: j.title, icon: TYPE_ICON[j.type] || 'fa-clipboard', kind: 'job', job: j };
         return { name: '休息', icon: SLOTS.rest.icon, kind: 'rest' };
@@ -345,14 +412,22 @@
     function paint(memberId, day, brushId) {
         const m = st.members.find(x => x.id === memberId);
         if (!m || day < 0 || day > 5 || m.sched[day] === brushId) return false;
+        const pj = (st.projects || []).find(p => p.uid === brushId);
+        if (pj) {
+            // 企劃只排一天：先清掉它原本排的那天，再把參加的人這一天都排上
+            st.members.forEach(x => { x.sched = x.sched.map(s => s === pj.uid ? 'rest' : s); });
+            pj.members.forEach(id => { const x = st.members.find(y => y.id === id); if (x) x.sched[day] = pj.uid; });
+            save(); emit();
+            return true;
+        }
         m.sched[day] = brushId;
         save(); emit();
         return true;
     }
-    // 一～五套用：週六不動、已排通告的格子不動
+    // 一～五套用：週六不動、已排通告的格子不動；企劃只排一天，不能整排套
     function applyWeekdays(memberId, brushId) {
         const m = st.members.find(x => x.id === memberId);
-        if (!m) return false;
+        if (!m || (st.projects || []).some(p => p.uid === brushId)) return false;
         beginEdit();
         for (let d = 0; d < 5; d++) if (!st.activeJobs.some(j => j.uid === m.sched[d])) m.sched[d] = brushId;
         save(); emit();
@@ -402,7 +477,9 @@
                 st.money -= DEMO_COST; rep.spent += DEMO_COST;
                 m.sta = clamp(m.sta - 14, 0, 100); m.doing = '錄 Demo';
                 st.demo.doneDays++;
-                st.demo.quality = clamp(st.demo.quality + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)), 0, 100);
+                // TRI 在錄音室指導：錄音日每天多 +2，這週第一次錄時週報記她一句
+                st.demo.quality = clamp(st.demo.quality + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
+                if (!rep.triSaid) { rep.triSaid = true; rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
                 if (st.demo.doneDays >= st.demo.needDays) {
                     st.demo.finished = true;
                     st.demo.grade = st.demo.quality >= 85 ? 'S' : st.demo.quality >= 68 ? 'A' : 'B';
@@ -411,6 +488,14 @@
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === 'demo_rec' ? 'rest' : s); });   // 錄完了，課表上剩下的錄音格換回休息
                     out.push(_fx(m, 'Demo 終於錄完了！', `Demo ${st.demo.grade} 級`, 'good', 'mic', 'beam'));
                 } else out.push(_fx(m, '再重錄一軌副歌', `Demo ${st.demo.doneDays}/${st.demo.needDays}`, '', 'mic', 'calm'));
+                continue;
+            }
+            const pj = (st.projects || []).find(x => x.uid === sid);
+            if (pj) {
+                if (pj.doneDay !== d) runProject(pj, d, rep);   // 第一個輪到的人觸發整個企劃，其他參加的人只拿結果
+                const r = pj.result || {};
+                m.doing = pj.name;
+                out.push(_fx(m, r.bubble || '', r.float || '', r.tone || 'good', pj.kind === 'live' ? 'phone' : 'bump', 'beam'));
                 continue;
             }
             const job = st.activeJobs.find(x => x.uid === sid);
@@ -431,8 +516,52 @@
             m.sta = clamp(m.sta + 22, 0, 100); m.doing = '休息';
             out.push(_fx(m, '沒排工作就先喘口氣', '體力 +22', 'good', 'idle', 'calm'));
         }
+        // 今天做完的企劃收掉（課表上那格之後顯示成休息）
+        if ((st.projects || []).some(p => p.doneDay === d)) st.projects = st.projects.filter(p => p.doneDay !== d);
         save();
         return out;
+    }
+    function runProject(pj, d, rep) {
+        pj.doneDay = d;
+        const who = st.members.filter(x => x.sched[d] === pj.uid);
+        const n = who.length || 1, names = who.map(x => x.name).join('、');
+        const avgC = who.reduce((s, x) => s + x.charm, 0) / n;
+        const k = PROJ_KIND[pj.kind];
+        if (k.cost && st.money < k.cost) {
+            pj.result = { bubble: '攝影棚訂不到，錢不夠', float: '沒拍成', tone: 'bad' };
+            rep.notes.push(`${pj.name}（${names}）：錢不夠，沒拍成`);
+            return;
+        }
+        st.money -= k.cost; rep.spent += k.cost;
+        let f = 0, extra = '';
+        if (pj.kind === 'merch') { f = 20 + 10 * n; st.rep = clamp(st.rep + 1, 0, 100); extra = '，口碑 +1'; }
+        else if (n === 1) f = Math.round(30 + avgC * 1.2);
+        else if (n === 2) {
+            f = Math.round((40 + avgC * 1.5) * 1.3);
+            if (Math.random() < 0.25) { st.rep = clamp(st.rep - 3, 0, 100); extra = '，但被說刻意炒 CP，口碑 -3'; st.forum.push(`【論壇】${names}雙人直播互動太刻意，有人說是公司安排的 CP。`); }
+            else st.forum.push(`【熱搜】${names}雙人直播的默契被剪成精華，CP 粉連夜做圖。`);
+        } else { f = Math.round(25 + avgC + 6 * n); who.forEach(x => x.mood = clamp(x.mood + 6, 0, 100)); extra = '，大家心情 +6'; }
+        who.forEach(x => { x.sta = clamp(x.sta + k.sta, 0, 100); x.mood = clamp(x.mood + 4, 0, 100); });
+        st.fans += f;
+        pj.result = { bubble: pj.kind === 'live' ? '謝謝大家來看～' : '這組照片拍得好', float: `粉絲 +${f}`, tone: 'good' };
+        rep.notes.push(`${pj.name}（${names}）：粉絲 +${f}${extra}`);
+    }
+
+    // ── 週末預估：照現在的課表估這週結束還剩多少（開始這週上面那塊）。通告只算這週做得完的；做不完的列「還差幾格」
+    function forecast() {
+        let train = 0, demo = 0, proj = 0, income = 0;
+        const sched = (id) => st.members.reduce((s, m) => s + m.sched.filter(x => x === id).length, 0);
+        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += SLOTS[sid].cost; else if (sid === 'demo_rec' && st.demo.unlocked && !st.demo.finished) demo += DEMO_COST; }));
+        (st.projects || []).forEach(p => { if (st.members.some(m => m.sched.includes(p.uid))) proj += PROJ_KIND[p.kind].cost; });
+        const short = [];
+        st.activeJobs.forEach(j => {
+            const left = j.days - j.doneDays, have = sched(j.uid);
+            if (have >= left) income += j.pay;
+            else short.push({ title: j.title, need: left - have, leftW: j.leftW });
+        });
+        const fc = weeklyCost(), roy = royalty();
+        const end = st.money - train - demo - proj - fc.total + income + roy;
+        return { start: st.money, train, demo, proj, fixed: fc.total, income, royalty: roy, end, short };
     }
     function eventCtx(ev) {
         const who = ev.pickWho ? ev.pickWho(st) : pick(st.members);
@@ -587,10 +716,11 @@
     }
 
     win.OS_RAW = {
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,
+        PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, royalty,
         passRate, acceptJob, audition, pushIn,
         outings, goOut, avg,

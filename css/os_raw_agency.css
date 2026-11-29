@@ -38,7 +38,7 @@
 .rawa-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; padding: 14px; }
 .rawa-cam { position: relative; flex: 1 1 55%; min-width: 0; border-radius: 14px; overflow: hidden; background: #3a2230 center / cover no-repeat; border: 1px solid var(--rawa-line); display: flex; flex-direction: column; }
 /* 排練室空景（交接包 阿洛v4_A2_排練室空景，壓成 webp 放素材庫） */
-.rawa-cam.is-rehearsal { background-image: linear-gradient(180deg, transparent 60%, #1d112466), url("https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/raw_agency_v1/rehearsal_room.webp"); background-position: center 30%; }
+.rawa-cam.is-rehearsal { background-image: linear-gradient(180deg, transparent 60%, #1d112466), url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_room.webp"); background-position: center 30%; }
 /* 宿舍：還沒有底圖，先用色塊排出牆、地板、窗、上下舖 */
 .rawa-cam.is-dorm { background:linear-gradient(180deg, #8d6a74 0%, #9c7781 60%, #b08566 60%, #946a50 100%); }
 .rawa-cam.is-dorm::before { content: ""; position: absolute; left: 8%; top: 12%; width: 22%; height: 30%; border-radius: 6px; background: linear-gradient(180deg, #2e3460, #6a5f8e 70%, #e0a6a0); box-shadow: inset 0 0 0 6px #d7c0b0, inset 0 0 0 9px #a98270; }
@@ -149,17 +149,18 @@
 
 /* 通告卡 */
 .rawa-job { border-radius: 12px; border: 1px solid var(--rawa-line); background: var(--rawa-panel); overflow: hidden; }
-.rawa-job-top { width: 100%; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 0; background: transparent; text-align: left; }
-.rawa-job-pic { width: 56px; height: 56px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; background: #4a2c40; color: var(--rawa-cream); }
-.rawa-job-pic.t-stage { background: #5a2b45; } .rawa-job-pic.t-variety { background: #3f3456; } .rawa-job-pic.t-drama { background: #2f3b45; }
-.rawa-job-pic.t-ad_food { background: #5a4630; } .rawa-job-pic.t-ad_wear { background: #4b3550; } .rawa-job-pic.t-ad_drink { background: #2f4a4a; } .rawa-job-pic.t-fan { background: #5b3040; }
+.rawa-job-top { width: 100%; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 0; background: transparent; text-align: left; }
+/* 封面：阿洛的 3×2 拼圖（job_covers.webp），一格長寬比約 1.185 */
+.rawa-job-pic { width: 72px; height: 61px; border-radius: 10px; background: #4a2c40 url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/job_covers.webp") no-repeat; background-size: 300% 200%; }
+.rawa-job-pic.cv-stage { background-position: 0 0; } .rawa-job-pic.cv-variety { background-position: 50% 0; } .rawa-job-pic.cv-drama { background-position: 100% 0; }
+.rawa-job-pic.cv-wear { background-position: 0 100%; } .rawa-job-pic.cv-food { background-position: 50% 100%; } .rawa-job-pic.cv-drink { background-position: 100% 100%; }
 .rawa-job-from { font-size: 12px; color: var(--rawa-sub); }
 .rawa-job-title { font-family: var(--rawa-serif); font-size: 18px; line-height: 1.3; color: var(--rawa-ink); }
 .rawa-job-meta { font-size: 13px; color: var(--rawa-sub); }
 .rawa-job-meta b { color: var(--rawa-gold); font-weight: 600; }
 .rawa-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--rawa-line); color: var(--rawa-sub); white-space: nowrap; }
 .rawa-tag.is-invite { border-color: var(--rawa-gold); color: var(--rawa-gold); }
-.rawa-job-more { padding: 0 12px 12px 80px; display: grid; gap: 8px; font-size: 14px; color: var(--rawa-sub); }
+.rawa-job-more { padding: 0 12px 12px 96px; display: grid; gap: 8px; font-size: 14px; color: var(--rawa-sub); }
 .rawa-job-more q { color: var(--rawa-ink); quotes: "「" "」"; }
 .rawa-job-more .rawa-row .rawa-btn { flex: 0 1 auto; }
 .rawa-rate { color: var(--rawa-teal); font-weight: 700; }
@@ -266,3 +267,30 @@
     .rawa-grid { grid-template-columns: minmax(48px, auto) repeat(6, minmax(0, 1fr)); }
     .rawa-grid-cell span { display: none; }
 }
+
+/* 前輩出場（事件卡上方的插畫） */
+.rawa-npc { margin: 0; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid var(--rawa-line); }
+.rawa-npc img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 30%; }
+.rawa-npc figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 14px 8px; background: linear-gradient(0deg, #1d1124e6, transparent); font-family: var(--rawa-serif); font-size: 15px; color: var(--rawa-ink); }
+
+/* 自營企劃 */
+.rawa-seg { display: inline-flex; border-radius: 12px; overflow: hidden; border: 1px solid var(--rawa-line); justify-self: start; }
+.rawa-seg button { border: 0; background: transparent; padding: 10px 18px; display: inline-flex; gap: 8px; align-items: center; color: var(--rawa-sub); font-size: 15px; }
+.rawa-seg button.is-on { background: var(--rawa-cream); color: var(--rawa-paper-ink); font-weight: 700; }
+.rawa-proj-members { display: flex; flex-wrap: wrap; gap: 10px; }
+.rawa-proj-m { border-radius: 50%; }
+.rawa-proj-m.is-on { border-color: var(--rawa-gold); }
+.rawa-proj-check { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--rawa-gold); color: #3b2230; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.rawa-proj-sum { padding: 14px; border-radius: 12px; border: 1px solid var(--rawa-gold); background: #f0cc8b14; display: grid; gap: 4px; text-align: center; }
+.rawa-proj-sum b { font-family: var(--rawa-serif); font-size: 24px; font-weight: 500; color: var(--rawa-gold); }
+.rawa-proj-sum small { color: var(--rawa-sub); font-size: 13px; }
+.rawa-day.t-proj .rawa-day-b { background: #e8dcf3; }
+.rawa-grid-cell.t-proj { background: #d9b8f026; }
+
+/* 週末預估（開始這週上面） */
+.rawa-est { width: 100%; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; padding: 10px 14px; border-radius: 12px; background: #fff6f1; border: 1px solid #9f657d44; }
+.rawa-est > span { font-size: 13px; color: var(--rawa-paper-sub); }
+.rawa-est > b { font-family: var(--rawa-serif); font-size: 22px; font-weight: 600; color: var(--rawa-paper-ink); text-align: right; }
+.rawa-est > small { grid-column: 1 / 3; font-size: 12px; color: var(--rawa-paper-sub); }
+.rawa-est.is-bad > b { color: #b4475a; }
+.rawa-est-short { color: #a0533a !important; }
