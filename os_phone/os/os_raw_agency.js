@@ -66,6 +66,32 @@
         girl: ['以寧', '芮庭', '夏', '棠', '安', '若綺', '沁', '予涵', '語桐', '曦', '初', '嵐', '可葳', '映雪', '知夏'],
     };
     const ROLES = ['主唱', '主舞', '門面'];
+    // ── 星探試鏡照用的長相（英文直接放進生圖提示）。每位候選人抽一組，照片照這組畫；同一批四位髮型、髮色、場景不重複
+    const LOOKS = {
+        hair: {
+            boy: ['short messy layered hair with a soft fringe', 'ear-length hair with center-parted curtain bangs', 'two-block cut with a textured top', 'wavy medium-length hair tucked behind the ears',
+                  'short tousled hair swept up off the forehead', 'nape-length wolf cut', 'neat side-parted short hair', 'shaggy hair long enough to cover the ears', 'short buzz cut with a sharp hairline', 'loose curly hair with heavy bangs'],
+            girl: ['shoulder-length bob with see-through bangs', 'long straight hair with blunt bangs', 'high ponytail with face-framing strands', 'long wavy hair with a deep side part', 'short pixie cut',
+                   'low twin tails with soft bangs', 'half-up bun with loose waves', 'collarbone-length layered hush cut', 'chin-length bob tucked behind one ear', 'long hair in a loose side braid'],
+        },
+        hairColor: ['jet black', 'dark brown', 'chestnut brown', 'ash grey', 'platinum blonde', 'blue-black', 'copper red', 'honey brown', 'dusty pink-brown', 'silver white', 'dark navy', 'warm caramel'],
+        eyes: ['dark brown', 'hazel', 'grey', 'amber', 'deep green', 'light brown'],
+        skin: ['fair', 'light', 'warm beige', 'tan', 'olive', 'golden'],
+        outfit: {
+            boy: ['an oversized beige zip-up fleece', 'a green track jacket with white stripes', 'a navy hoodie and a thin silver chain', 'a white shirt with a loose black tie', 'a denim jacket over a grey tee',
+                  'a black leather jacket over a white tee', 'a cream knit cardigan', 'a burgundy sweatshirt', 'a striped rugby shirt', 'an olive utility jacket'],
+            girl: ['a cropped white knit cardigan', 'a pastel blue track jacket', 'a black off-shoulder top', 'an oversized denim jacket', 'a pleated skirt with a knit vest',
+                   'a lavender hoodie', 'a red plaid shirt over a white tee', 'a satin bomber jacket', 'a ribbed turtleneck', 'a sporty zip-up crop jacket'],
+        },
+        scene: ['in a recording booth holding headphones, gentle smile, slightly low angle', 'leaning on a ballet barre in a dance studio, laughing toward the camera', 'backstage beside an equipment case, calm look, side angle',
+                'sitting on a sofa in a rehearsal room holding a microphone, big grin', 'on a rooftop at dusk with wind in the hair, glancing back over the shoulder', 'at a convenience store counter at night, surprised by the flash',
+                'in front of a practice-room mirror mid-stretch, focused expression', 'on a busy street holding a bubble tea, playful wink', 'sitting on stage steps under warm lights, shy half-smile', 'by a rainy window in a cafe, chin on hand, thoughtful'],
+    };
+    function pickLook(team, avoid) {
+        const t = team === 'girl' ? 'girl' : 'boy';
+        const fresh = (arr, k) => { const left = arr.filter(x => !(avoid || []).some(a => a && a[k] === x)); return pick(left.length ? left : arr); };
+        return { hair: fresh(LOOKS.hair[t], 'hair'), hairColor: fresh(LOOKS.hairColor, 'hairColor'), eyes: pick(LOOKS.eyes), skin: pick(LOOKS.skin), outfit: fresh(LOOKS.outfit[t], 'outfit'), scene: fresh(LOOKS.scene, 'scene') };
+    }
     const SCOUT = {
         street: { name: '街頭／校園', cost: 400,  minS: 18, maxS: 28, signMin: 700,  signMax: 1200 },
         circle: { name: '圈內挖角',   cost: 1100, minS: 26, maxS: 38, signMin: 1600, signMax: 2400 },
@@ -198,6 +224,7 @@
             wage: stars === 3 ? 360 : stars === 2 ? 260 : 180,
             vocal: v, dance: d, charm: c, sta: 92, mood: 82,
             look: null, doing: '待機',
+            app: pickLook(team, (also || []).map(x => x.app)),
             sched: role === '主唱' ? ['vocal', 'vocal', 'rest', 'vocal', 'charm', 'rest']
                  : role === '主舞' ? ['dance', 'dance', 'rest', 'dance', 'charm', 'rest']
                  : ['charm', 'charm', 'rest', 'vocal', 'dance', 'rest'],

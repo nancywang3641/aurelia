@@ -199,6 +199,9 @@
 .rawa-cand-photo { aspect-ratio: 1; border-radius: 10px; background: #3a2533; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--rawa-sub); font-size: 13px; }
 .rawa-cand-photo span { display: inline-flex; gap: 6px; align-items: center; }
 .rawa-cand-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rawa-cand-photo.has-photo { position: relative; background: #f3ece3; }
+/* 名字蓋在拍立得下面那條奶油色留白上（模型不寫字，寫了會錯） */
+.rawa-cand-sign { position: absolute; right: 10%; bottom: 4.5%; font-family: "Kaiti TC", "DFKai-SB", "BiauKai", "標楷體", var(--rawa-serif); font-size: 20px; color: #2b2230; transform: rotate(-4deg); white-space: nowrap; }
 .rawa-shoot { align-items: center; }
 .rawa-shoot .rawa-btn { flex: 0 0 auto; }
 .rawa-shoot .rawa-note { flex: 1 1 200px; }
