@@ -97,7 +97,8 @@
     //   長相 id 寫成 'mix:頭|衣服|膚色'（大廳、書咖都拿它當鑰匙）。
     const MIX_SKINS = ['cream', 'peach', 'apricot', 'wheat', 'caramel', 'maple', 'cocoa', 'espresso', 'porcelain', 'ivory', 'linen', 'sand', 'olive', 'taupe', 'chestnut', 'walnut', 'umber'];
     const _isMix = (id) => typeof id === 'string' && id.indexOf('mix:') === 0;
-    function _parseMix(id) { const a = String(id).slice(4).split('|'); return { head: a[0], outfit: a[1], skin: a[2] || null }; }
+    //   第四格（可選）＝染髮主色 6 位 hex（素顏企劃照試鏡照拼人用）：頭髮四塊照原本那頂的明暗關係換成這個色。
+    function _parseMix(id) { const a = String(id).slice(4).split('|'); return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null }; }
     const _female = (id) => /-(woman|girl)$/.test(id);
     let _packsAt = 0, _packsP = null;
     // 現在衣櫥快取裡有哪幾位常客的包（一分鐘看一次）：常客 id → 包
@@ -136,8 +137,66 @@
         return s ? { top: s.top, bottom: s.bottom, shoes: s.shoes, acc: (s.acc || []).slice(), colors: { top: null, bottom: null, shoes: null } } : null;
     }
     async function _mixPack(rt, id) {
-        const m = _parseMix(id), packs = await _packs(rt), head = packs.get(m.head), outfit = _outfitOf(rt, m.outfit);
-        return head && outfit ? Object.assign({}, head, { outfit }) : null;
+        const m = _parseMix(id), packs = await _packs(rt), outfit = _outfitOf(rt, m.outfit);
+        let head = packs.get(m.head);
+        // 染髮的人是指定頭（不是從做好的包裡隨機挑）：那頂還沒做過包就先做一次（約 20 秒，之後存在衣櫥快取），做好的人順便留著當那位常客
+        if (!head && m.dye && outfit && rt.cast().some(g => g.id === m.head)) {
+            const c0 = await rt.character(m.head);
+            head = c0.pack;
+            if (!_chars.has(m.head)) _chars.set(m.head, { used: Date.now(), p: Promise.resolve({ c: c0, geo: _measure(c0) }) });
+            _packsP = null;
+        }
+        if (!head || !outfit) return null;
+        const pack = Object.assign({}, head, { outfit });
+        return m.dye ? _dyePack(pack, '#' + m.dye) : pack;
+    }
+
+    // ---------- 染髮：頭髮四塊（正面前髮、正面後髮、側面、背面）裡的顏色照原本主色的明暗、彩度關係換成新主色 ----------
+    //   純黑、純白不動（那是遮罩和漸層用的）。主色＝四塊裡出現最多次的色。比主色暗的照比例壓暗，比主色亮的往白色那邊等比推。
+    const HAIR_KEYS = ['front', 'back', 'sideHair', 'backHair'];
+    const _HEX = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi;
+    function _rgbOf(hex) { let h = hex.slice(1); if (h.length === 3) h = h.replace(/./g, c => c + c); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); }
+    function _hsl(hex) {
+        const [r, g, b] = _rgbOf(hex), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+        if (mx === mn) return [0, 0, l];
+        const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return [h * 60, s, l];
+    }
+    function _hex(h, s, l) {
+        h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+        const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+        return '#' + [0, 8, 4].map(n => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('');
+    }
+    const _plain = (c) => /^#(?:000|fff|000000|ffffff)$/i.test(c);
+    function _dyePack(pack, target) {
+        const txt = (v) => typeof v === 'string' ? v : v ? JSON.stringify(v) : '';
+        const count = new Map();
+        // 前髮有的頭是空的（短髮沒瀏海，頭髮全在後髮那塊）：四塊一起數
+        for (const key of HAIR_KEYS) for (const c of txt(pack[key]).match(_HEX) || []) { const k = c.toLowerCase(); if (!_plain(k)) count.set(k, (count.get(k) || 0) + 1); }
+        const src = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+        if (!src) return pack;
+        const [hs, ss, ls] = _hsl(src[0]), [ht, st, lt] = _hsl(target), grey = ss < 0.08;
+        const memo = new Map();
+        const map = (c) => {
+            const k = c.toLowerCase();
+            if (_plain(k)) return c;
+            if (memo.has(k)) return memo.get(k);
+            const [h, s, l] = _hsl(k);
+            const L = l <= ls ? lt * (l / Math.max(ls, 0.01)) : lt + (1 - lt) * ((l - ls) / Math.max(1 - ls, 0.01));
+            const H = grey || s < 0.05 ? ht : ht + ((((h - hs) % 360) + 540) % 360 - 180);
+            const S = st * (grey ? 1 : Math.max(0.4, Math.min(1.6, s / ss)));
+            const out = _hex(H, S, L);
+            memo.set(k, out);
+            return out;
+        };
+        const out = Object.assign({}, pack);
+        for (const key of HAIR_KEYS) {
+            const v = pack[key];
+            if (typeof v === 'string') out[key] = v.replace(_HEX, map);
+            else if (v && typeof v === 'object') out[key] = JSON.parse(JSON.stringify(v).replace(_HEX, map));
+        }
+        return out;
     }
     // 隨機一個路人的長相；衣櫥接不上、做好的常客包不到兩位 → null（今天不來路人）
     async function mixLook() {

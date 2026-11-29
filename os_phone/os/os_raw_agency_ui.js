@@ -21,6 +21,31 @@
     let root = null, offEmit = null, timer = 0, toastT = 0;
     const ui = { sel: null, brush: 'vocal', room: false, place: 'rehearsal', running: false, skip: false, day: -1, fx: {}, openJob: null, painting: false };
 
+    // ── 試鏡照長相（規則層 LOOKS 的英文）→ 衣櫥小人：髮型對最像的那頂常客頭（只拿年輕、三面都齊的那幾頂）、髮色、膚色
+    const HEAD_OF = {
+        boy: {
+            'short messy layered hair with a soft fringe': 'trades-man', 'ear-length hair with center-parted curtain bangs': 'fashion-man',
+            'two-block cut with a textured top': 'street-man', 'wavy medium-length hair tucked behind the ears': 'creative-man',
+            'short tousled hair swept up off the forehead': 'traveler-man', 'nape-length wolf cut': 'creative-man',
+            'neat side-parted short hair': 'office-man', 'shaggy hair long enough to cover the ears': 'student-boy',
+            'short buzz cut with a sharp hairline': 'street-man', 'loose curly hair with heavy bangs': 'creative-man',
+        },
+        girl: {
+            'shoulder-length bob with see-through bangs': 'trades-woman', 'long straight hair with blunt bangs': 'street-woman',
+            'high ponytail with face-framing strands': 'student-girl', 'long wavy hair with a deep side part': 'creative-woman',
+            'short pixie cut': 'office-woman', 'low twin tails with soft bangs': 'traveler-woman', 'half-up bun with loose waves': 'student-girl',
+            'collarbone-length layered hush cut': 'fashion-woman', 'chin-length bob tucked behind one ear': 'trades-woman',
+            'long hair in a loose side braid': 'traveler-woman',
+        },
+    };
+    // 髮色是頭髮主色（中間調），陰影、高光由 lobby_ember.js 照原本那頂的明暗關係推
+    const HAIR_HEX = {
+        'jet black': '2a2830', 'dark brown': '4a352c', 'chestnut brown': '7b4c35', 'ash grey': '8f8d94', 'platinum blonde': 'e8dbb5', 'blue-black': '262c40',
+        'copper red': 'b0532f', 'honey brown': 'b0814a', 'dusty pink-brown': 'a87470', 'silver white': 'dcdee6', 'dark navy': '2c3758', 'warm caramel': 'a8703f',
+    };
+    // 衣櫥色票的 caramel 偏深，插畫的 tan 其實只是小麥色
+    const SKIN_OF = { fair: 'cream', light: 'apricot', 'warm beige': 'sand', tan: 'wheat', olive: 'olive', golden: 'wheat' };
+
     // ── 衣櫥小人：長相分配、角色快取、畫一格
     const Looks = {
         rt: null, tried: false, chars: new Map(), faces: new Map(),
@@ -33,16 +58,33 @@
             try { if (E() && E().runtime) this.rt = await E().runtime(); } catch (e) { this.rt = null; }
             return this.rt;
         },
+        // 星探候選人（和簽下來、有試鏡照的）照照片那組長相拼：髮型挑最像的常客頭、髮色把頭髮染成那色、膚色照色票、衣服借一位常客的。
+        //   長相 id 'mix:頭|衣服|膚色|髮色hex'（lobby_ember.js 的拼法多一格染髮）。開局那五位沒有照片，照舊用常客原樣。
+        fromApp(app, girl, guests) {
+            const a = app || {};
+            const head = (girl ? HEAD_OF.girl : HEAD_OF.boy)[a.hair];
+            const h = guests.includes(head) ? head : guests[Math.floor(Math.random() * guests.length)];
+            const others = guests.filter(g => g !== h);
+            const outfit = others.length ? others[Math.floor(Math.random() * others.length)] : h;
+            const dye = HAIR_HEX[a.hairColor] || HAIR_HEX['dark brown'];
+            return 'mix:' + h + '|' + outfit + '|' + (SKIN_OF[a.skin] || 'cream') + '|' + dye;
+        },
+        dyed: (id) => /^mix:.*\|[0-9a-f]{6}$/i.test(String(id || '')),
         // 每位練習生配一個衣櫥長相：先用常客（團別相同），用完再拼路人；存進存檔，之後固定
         async assign() {
             const st = R().get();
             if (!this.rt || !st || !st.team) return false;
             const girl = st.team === 'girl';
             const guests = this.rt.cast().filter(g => g.kind === 'guest' && this.female(g.id) === girl && this.young(g.id)).map(g => g.id);
-            const people = st.members.concat(st.scoutPool || []);
+            const pool = st.scoutPool || [];
+            const people = st.members.concat(pool);
             const used = new Set(people.map(m => m.look).filter(Boolean));
             let changed = false;
             for (const m of people) {
+                if (m.app && guests.length && (m.photo || pool.includes(m)) && !this.dyed(m.look)) {
+                    m.look = this.fromApp(m.app, girl, guests); used.add(m.look); changed = true;
+                    continue;
+                }
                 if (m.look) continue;
                 let id = guests.find(g => !used.has(g));
                 for (let i = 0; !id && i < 16 && E().mixLook; i++) { const x = await E().mixLook(); if (x && this.female(x) === girl && this.young(x) && !used.has(x)) id = x; }
@@ -75,7 +117,7 @@
     //   拍立得 2×2 範本當唯一參考圖，一通帶圖編輯畫四張，切開存 OS_DB images（raw_photo_<id>）。
     //   名字不叫模型寫（會寫錯、會照抄範例），底下留白，畫面上由這邊蓋上去。
     //   一個按鈕一通：不在星探帶回試鏡帶時自動畫。要「星探試鏡照」那列走自訂接口（帶圖編輯）。
-    //   簽下來的小人長相照舊從衣櫥挑，還不會跟照片同一頂頭髮（衣櫥入口沒有換髮色的參數）。
+    //   簽下來的小人照同一組長相拼（Looks.fromApp）：髮型是衣櫥裡最像的那頂、髮色和膚色照照片。
     const PHOTO_USE = 'raw_scout';
     // 製作人前輩 TRI 的插畫（阿洛角色表右上那格錄音室），事件卡上用
     const TRI_PIC = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/tri_studio.webp';
