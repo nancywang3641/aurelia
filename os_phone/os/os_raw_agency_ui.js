@@ -117,7 +117,7 @@
     //   拍立得 2×2 範本當唯一參考圖，一通帶圖編輯畫四張，切開存 OS_DB images（raw_photo_<id>）。
     //   名字不叫模型寫（會寫錯、會照抄範例），底下留白，畫面上由這邊蓋上去。
     //   一個按鈕一通：不在星探帶回試鏡帶時自動畫。要「星探試鏡照」那列走自訂接口（帶圖編輯）。
-    //   簽下來的小人照同一組長相拼（Looks.fromApp）：先用衣櫥裡最像的那頂、髮色和膚色照照片；簽下那一下再照試鏡照畫頭髮四面圖，換成他自己那頂（Hairs.make）。
+    //   簽下來的小人照同一組長相拼（Looks.fromApp）：先用衣櫥裡最像的那頂、髮色和膚色照照片；簽下那一下再照試鏡照畫三欄髮片，換成他自己那頂（Hairs.make）。
     const PHOTO_USE = 'raw_scout';
     // 製作人前輩 TRI 的插畫（阿洛角色表右上那格錄音室），事件卡上用
     const TRI_PIC = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/tri_studio.webp';
@@ -198,12 +198,18 @@
         },
     };
 
-    // ── 簽下來的人的小人頭髮：照試鏡照畫一張頭髮四面圖（灰階），拆成小人自己的一頂（core/void/lobby_hair_sheet.js），染成照片的髮色。
+    // ── 簽下來的人的小人頭髮：試鏡照＋衣櫥光頭兩張圖，照三欄髮片版型畫一張（前髮、後髮各一片，有顏色），拆成小人自己的一頂（core/void/lobby_hair_sheet.js）。
     //   簽下那一下自動跑，跟試鏡照同一列接口（一個人一通）；沒試鏡照、接口不能帶圖、拿不到衣櫥就不畫，照舊用最像的那頂常客頭髮。
     //   拆好的頭髮存 app_data raw_agency/raw_hair_<id>，長相 id 第五格指它；打開遊戲時先讀回來登記，小人才不會先長成常客的頭髮。
     const Hairs = {
         busy: new Set(), loaded: new Set(),
         keyOf: (look) => { const a = String(look || '').split('|'); return /^mix:/.test(String(look || '')) && a[4] ? a[4] : ''; },
+        // 帶圖生圖只收 data: 網址；圖庫給的可能是 blob:
+        async dataUrl(u) {
+            if (/^data:/.test(u)) return u;
+            const b = await (await fetch(u)).blob();
+            return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); });
+        },
         async loadAll() {
             const st = R().get(), H = E();
             if (!st || !H || !H.setHair || !win.OS_DB || !win.OS_DB.getAppData) return;
@@ -221,12 +227,11 @@
             this.busy.add(id);
             try {
                 const photo = await Photos.url(m.photo);
-                const t = photo && await S.template(photo, { base: m.look.slice(4).split('|')[0] });
-                if (!t) return;
+                const k = photo && await S.kit(m.look.slice(4).split('|')[0]);
+                if (!k) return;
                 toast(`正在畫${m.name}的小人頭髮（約一分鐘）`);
-                const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, S.prompt({ girl: R().get().team === 'girl' }), [t.image], S.SIZE);
-                const parts = await S.parts(r.image, t.kit);
-                if (!parts) throw new Error('畫回來的圖裡找不到頭髮');
+                const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, S.prompt(), [await this.dataUrl(photo), k.bald], S.SIZE);
+                const parts = await S.fromTrio(r.image, k);
                 const key = 'raw_hair_' + id;
                 await win.OS_DB.saveAppData('raw_agency', key, parts);
                 H.setHair(key, parts); this.loaded.add(key);

@@ -152,18 +152,26 @@
     async function _mixPack(rt, id) {
         const m = _parseMix(id), outfit = _outfitOf(rt, m.outfit);
         // 染髮的人是指定頭（不是從做好的包裡隨機挑），沒做過包就先做
-        const head = outfit ? await _headPack(rt, m.head, !!m.dye) : null;
+        const head = outfit ? await _headPack(rt, m.head, !!(m.dye || m.hair)) : null;
         if (!head || !outfit) return null;
         let pack = Object.assign({}, head, { outfit });
-        // 自己的一頂頭髮（lobby_hair_sheet.js 從四面圖拆的，灰階）：蓋掉那位常客的頭髮四塊，再照第四格染色。還沒登記就先用常客的頭髮
+        // 自己的一頂頭髮（lobby_hair_sheet.js 從髮片圖拆的）：有給的那幾塊蓋掉常客的頭髮。還沒登記就先用常客的頭髮
+        //   colored＝本來就有顏色：沒給的那幾塊（側面）照常客的頭髮染成這頂的主色，第四格的染色不套；
+        //   沒 colored（灰階）＝蓋上去以後整頂照第四格染色
         const own = m.hair && _hairs.get(m.hair);
         if (own) {
-            pack = Object.assign(pack, { front: own.front || '', back: own.back || '', sideHair: { back: own.sideBack || '', front: own.sideFront || '' }, backHair: { back: '', front: own.backFront || '' } });
-            return m.dye ? _dyePack(pack, '#' + m.dye, own.src) : pack;
+            if (own.colored && own.src) pack = _dyePack(pack, own.src);
+            const over = {};
+            if (own.front != null) over.front = own.front;
+            if (own.back != null) over.back = own.back;
+            if (own.sideFront != null || own.sideBack != null) over.sideHair = { back: own.sideBack || '', front: own.sideFront || '' };
+            if (own.backFront != null) over.backHair = { back: '', front: own.backFront };
+            pack = Object.assign(pack, over);
+            return !own.colored && m.dye ? _dyePack(pack, '#' + m.dye, own.src) : pack;
         }
         return m.dye ? _dyePack(pack, '#' + m.dye) : pack;
     }
-    // 自己的頭髮登記處：key → { front, back, sideFront, sideBack, backFront, src(主色) }。存檔是叫的那邊自己存，這裡只放記憶體
+    // 自己的頭髮登記處：key → { front, back, sideFront, sideBack, backFront, src(主色), colored }。存檔是叫的那邊自己存，這裡只放記憶體
     const _hairs = new Map();
     function setHair(key, parts) { if (key && parts) _hairs.set(String(key), parts); }
 
@@ -188,7 +196,7 @@
     function _dyePack(pack, target, srcHex) {
         const txt = (v) => typeof v === 'string' ? v : v ? JSON.stringify(v) : '';
         const count = new Map();
-        // 前髮有的頭是空的（短髮沒瀏海，頭髮全在後髮那塊）：四塊一起數；知道主色的（四面圖拆的）直接給
+        // 前髮有的頭是空的（短髮沒瀏海，頭髮全在後髮那塊）：四塊一起數；知道主色的（髮片圖拆的）直接給
         if (!srcHex) for (const key of HAIR_KEYS) for (const c of txt(pack[key]).match(_HEX) || []) { const k = c.toLowerCase(); if (!_plain(k)) count.set(k, (count.get(k) || 0) + 1); }
         // 主色＝照明暗排、次數加權的中位數那色（出現最多次的常是陰影深色，拿它當主色整頂會被推亮）
         let src = srcHex ? [srcHex] : null;
@@ -490,7 +498,7 @@
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
         look: charOf,               // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
         setHair,                    // 自己的一頂頭髮登記進來（長相 id 第五格指它）
-        // 四面圖那支（lobby_hair_sheet.js）用：拿某位常客的角色包（沒做過就做）、拿一個包做一個不進快取的人（用完自己 dispose）。都排同一條隊
+        // 髮片圖那支（lobby_hair_sheet.js）用：拿某位常客的角色包（沒做過就做）、拿一個包做一個不進快取的人（用完自己 dispose）。都排同一條隊
         headPack: (gid) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? _headPack(rt, gid, true) : null; }).catch(() => null)),
         packChar: (pack, skin) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? rt.character({ id: 'sheet-' + Date.now(), skin: skin || null }, { pack }) : null; }).catch(() => null)),
         _binds: () => _binds,       // console 診斷用
