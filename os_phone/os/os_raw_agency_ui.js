@@ -71,6 +71,104 @@
         },
     };
 
+    // ── 星探試鏡照：照片卡片用插畫（攝影機畫面才用小人）。先有小人長相，再照小人畫照片，簽下來兩邊對得上。
+    //   四位候選人的小人排成一張 2×2 參考圖＋一張畫風參考，一通帶圖編輯畫回 2×2，切成四張存 OS_DB images（raw_photo_<id>）。
+    //   一個按鈕一通：不在星探帶回試鏡帶時自動畫。要「星探試鏡照」那列走自訂接口（帶圖編輯），其他接口送不出參考圖。
+    const PHOTO_USE = 'raw_scout';
+    const STYLE_REF = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/raw_agency_v1/style_ref.webp';
+    const Photos = {
+        urls: new Map(), busy: false, note: '',
+        async url(key) {
+            if (!key) return '';
+            if (this.urls.has(key)) return this.urls.get(key);
+            let u = '';
+            try { u = (win.OS_DB && await win.OS_DB.getImage(key)) || ''; } catch (e) { u = ''; }
+            if (u) this.urls.set(key, u);
+            return u;
+        },
+        ready() { const M = win.OS_IMAGE_MANAGER; return !!(M && M.capiEdit && M.takesRefImages && M.takesRefImages(PHOTO_USE)); },
+        async img(src) {
+            const im = new Image();
+            im.crossOrigin = 'anonymous';
+            await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('圖讀不進來')); im.src = src; });
+            return im;
+        },
+        async dollImg(look) {
+            const c = await Looks.char(look);
+            if (!c) throw new Error('衣櫥沒把這個人做出來');
+            let svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' });
+            if (!/xmlns=/.test(svg)) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+            const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+            try { return await this.img(u); } finally { URL.revokeObjectURL(u); }
+        },
+        // 四位小人 → 1024×1024 白底參考圖，一格一位，格線淡灰
+        async sheet(cands) {
+            const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+            const g = cv.getContext('2d');
+            g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024);
+            for (let i = 0; i < 4; i++) {
+                const c = cands[i]; if (!c) continue;
+                const im = await this.dollImg(c.look);
+                const cx = (i % 2) * 512, cy = Math.floor(i / 2) * 512, h = 460, w = h * (im.width / im.height || 0.84);
+                g.drawImage(im, cx + (512 - w) / 2, cy + 500 - h, w, h);
+            }
+            g.strokeStyle = '#d8d8d8'; g.lineWidth = 4;
+            g.beginPath(); g.moveTo(512, 0); g.lineTo(512, 1024); g.moveTo(0, 512); g.lineTo(1024, 512); g.stroke();
+            return cv.toDataURL('image/png');
+        },
+        async styleRef() {
+            const im = await this.img(STYLE_REF);
+            const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+            cv.getContext('2d').drawImage(im, 0, 0);
+            return cv.toDataURL('image/png');
+        },
+        prompt(team) {
+            const who = team === 'girl' ? 'young adult woman around 20 years old' : 'young adult man around 20 years old';
+            return [
+                'Image 1 is a 2x2 sheet of four different chibi characters (top-left, top-right, bottom-left, bottom-right).',
+                'Draw a 2x2 grid of four audition photos in the same four positions, one person per cell, separated by thin white gutters.',
+                `Each person is a normal-proportion ${who} (not chibi), and must keep exactly the hairstyle, hair length, hair parting, bangs, hair color, outfit, clothing colors and skin tone of the chibi in the same position of image 1.`,
+                'Upper-body portrait, facing the camera, natural relaxed expression, plain light-grey studio background, soft light.',
+                'Art style: semi-realistic anime illustration like image 2. Copy only the rendering style from image 2, never its face, hair or clothes.',
+                'Four clearly different faces. No text, no numbers, no frames, no watermark.',
+            ].join('\n');
+        },
+        // 切回四張：每格內縮一點避開格線，存成 400×400 JPEG
+        async cut(dataUrl) {
+            const im = await this.img(dataUrl);
+            const out = [], W = im.width / 2, H = im.height / 2, inset = 0.03;
+            for (let i = 0; i < 4; i++) {
+                const cv = document.createElement('canvas'); cv.width = cv.height = 400;
+                const sx = (i % 2) * W + W * inset, sy = Math.floor(i / 2) * H + H * inset;
+                cv.getContext('2d').drawImage(im, sx, sy, W * (1 - 2 * inset), H * (1 - 2 * inset), 0, 0, 400, 400);
+                out.push(await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88)));
+            }
+            return out;
+        },
+        async shoot(onStep) {
+            const st = R().get(), cands = (st.scoutPool || []).slice(0, 4);
+            if (this.busy || !cands.length) return;
+            if (!this.ready()) throw new Error('設置 → 圖片裡「星探試鏡照」那一列要選自訂接口（能帶圖的 GPT 那種），才能照小人畫試鏡照。');
+            this.busy = true;
+            try {
+                await Looks.assign();
+                onStep('等衣櫥把四個人做好…');
+                const sheet = await this.sheet(cands);
+                const style = await this.styleRef();
+                onStep('正在拍四張試鏡照（畫一次，約半分鐘到一分鐘）…');
+                const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, this.prompt(st.team), [sheet, style], '1024x1024');
+                const blobs = await this.cut(r.image);
+                for (let i = 0; i < cands.length; i++) {
+                    const key = 'raw_photo_' + cands[i].id;
+                    await win.OS_DB.saveImage(key, blobs[i]);
+                    this.urls.delete(key);
+                    cands[i].photo = key;
+                }
+                R().save();
+            } finally { this.busy = false; }
+        },
+    };
+
     // ── 小工具
     function toast(msg, tone) {
         if (!root) return;
@@ -466,18 +564,35 @@ ${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通
         const r = R(), st = r.get();
         const tiers = Object.entries(r.SCOUT).map(([k, t]) => `<button type="button" class="rawa-btn is-dark" data-tier="${k}" ${st.money < t.cost ? 'disabled' : ''}>${esc(t.name)} ${money(t.cost)}</button>`).join('');
         const full = st.members.length >= r.MAX_MEMBERS;
-        const cands = (st.scoutPool || []).map(c => `<div class="rawa-cand">
-<div class="rawa-cand-face" data-cand-face="${esc(c.id)}"></div>
+        const pool = st.scoutPool || [];
+        const needShot = pool.length && pool.some(c => !c.photo);
+        const shot = !pool.length ? '' : needShot
+            ? `<div class="rawa-row rawa-shoot"><button type="button" class="rawa-btn is-gold" data-act="shoot" ${Photos.busy ? 'disabled' : ''}>${fa('fa-camera')}拍試鏡照</button>
+<span class="rawa-note" data-r="shoot-note">${esc(Photos.note || (Photos.ready() ? '四位一次畫成一張，用「星探試鏡照」那列的生圖接口。' : '要先到 設置 → 圖片，把「星探試鏡照」那列選成自訂接口（能帶圖的 GPT 那種）。'))}</span></div>` : '';
+        const cands = pool.map(c => `<div class="rawa-cand">
+<div class="rawa-cand-photo" data-cand-photo="${esc(c.id)}">${c.photo ? '' : `<span>${fa('fa-camera')}還沒拍照</span>`}</div>
 <b>${esc(c.name)}</b><small>${esc(c.role)}・${'★'.repeat(c.stars)}・週薪 ${money(c.wage)}</small>
 <small>唱 ${c.vocal}　跳 ${c.dance}　魅 ${c.charm}　${esc(c.trait)}</small>
 <blockquote>${esc(c.note)}<br>— 黎昂</blockquote>
 <button type="button" class="rawa-btn ${c.signed ? '' : 'is-gold'}" data-sign="${esc(c.id)}" ${c.signed || full || st.money < c.signFee ? 'disabled' : ''}>${c.signed ? '已簽下' : full ? '人數已滿' : `簽下 ${money(c.signFee)}`}</button></div>`).join('');
         const body = sheet('星探', `<p class="rawa-note">現在 ${st.members.length}／${r.MAX_MEMBERS} 人。選一種方式找人，會帶回四卷試鏡帶。</p>
-<div class="rawa-row">${tiers}</div>${cands ? `<div class="rawa-cands">${cands}</div>` : ''}`, { wide: true });
-        (st.scoutPool || []).forEach(c => {
-            if (!c.look) return;
-            Looks.face(c.look, 'calm').then(svg => { const el = body.querySelector('[data-cand-face="' + CSS.escape(c.id) + '"]'); if (el && svg) el.innerHTML = svg; });
+<div class="rawa-row">${tiers}</div>${shot}${cands ? `<div class="rawa-cands">${cands}</div>` : ''}`, { wide: true });
+        pool.forEach(c => {
+            if (!c.photo) return;
+            Photos.url(c.photo).then(u => {
+                const el = body.querySelector('[data-cand-photo="' + CSS.escape(c.id) + '"]');
+                if (!el || !u) return;
+                const im = document.createElement('img'); im.alt = c.name; im.src = u;
+                el.textContent = ''; el.appendChild(im);
+            });
         });
+    }
+    async function shootPhotos() {
+        const step = (t) => { Photos.note = t; const n = root && root.querySelector('[data-r="shoot-note"]'); if (n) n.textContent = t; };
+        const btn = root.querySelector('[data-act="shoot"]'); if (btn) btn.disabled = true;
+        try { await Photos.shoot(step); Photos.note = ''; toast('試鏡照拍好了', 'good'); }
+        catch (e) { Photos.note = ''; toast((e && e.message) || '試鏡照沒拍成', 'bad'); }
+        if (root && root.querySelector('[data-cand-photo]')) openScout();
     }
     // 帳本
     function openLedger(confirmReset) {
@@ -653,6 +768,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             case 'undo': if (r.undo()) toast('復原了一步'); break;
             case 'out': openOut(); break;
             case 'scout': openScout(); break;
+            case 'shoot': shootPhotos(); break;
             case 'ledger': openLedger(false); break;
             case 'reset': openLedger(true); break;
             case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); renderAll(); break;

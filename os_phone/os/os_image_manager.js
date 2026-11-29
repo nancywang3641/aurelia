@@ -356,6 +356,7 @@
             { id: 'doll',   name: '不倒翁小人', type: 'char'  },   // 角色中心「裝扮」頁的「生成不倒翁小人」（lobby_dress.js 的 _genDoll）：單獨一張，不跟立繪共用畫風；接自訂接口時一張三隻（正面／側面／背面）
             { id: 'pv',     name: '世界宣傳片', type: 'bg'    },   // SN 收尾做的新世界宣傳片：一句旁白一張畫面（OS_WORLDGATE.pvDraw；阿洛值班時他自己畫，沒畫成才走這列）
             { id: 'memory_card', name: '記憶牌面', type: 'scene' },
+            { id: 'raw_scout', name: '星探試鏡照', type: 'char' },   // 素顏企劃星探：照四位候選人的衣櫥小人一通畫 2×2 四張試鏡照（os_raw_agency_ui.js 的 Photos.shoot，走 capiEdit，要自訂接口）
             { id: 'sprite_young', name: '小時候立繪', type: 'char' },   // 記憶迴廊演到角色小時候：照他的長相加年紀畫一張（OS_CHAR_GALLERY.youngMake），存角色中心「小時候」那格，一個人一張一直重用；沒改過跟「立繪」那列（youngUse）   // 紫薇的記憶迴廊：抽到的那張牌正面畫回憶裡最關鍵的一刻（lobby_memory.js 的 _paintCard），一張牌一張
         ],
         useOf: function(id) { return this.USES.find(u => u.id === id) || null; },
