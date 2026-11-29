@@ -1,0 +1,260 @@
+/* ----------------------------------------------------------------
+   素顏企劃 RAW（os_phone/os/os_raw_agency_ui.js）
+   顏色照維斯頓：梅紫 #27172F、玫瑰 #E5A7B3、奶杏 #F5D4C8、行動金 #F0CC8B。
+   全部 class 帶 rawa- 前綴（酒館全域樣式會蓋掉菜市場名）。
+   ---------------------------------------------------------------- */
+.rawa {
+    --rawa-deep: #1d1124; --rawa-plum: #27172f; --rawa-panel: #352139; --rawa-line: #ae73905c;
+    --rawa-ink: #faded2; --rawa-sub: #dcabbc; --rawa-rose: #e5a7b3; --rawa-cream: #f5d4c8; --rawa-gold: #f0cc8b;
+    --rawa-paper: #f7e4da; --rawa-paper-ink: #4a293d; --rawa-paper-sub: #8a5a6f; --rawa-teal: #a3cec4; --rawa-bad: #ff9b9b;
+    --rawa-serif: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+    position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+    background: radial-gradient(ellipse at 20% 0, #4a2c3d 0, transparent 55%), var(--rawa-deep);
+    color: var(--rawa-ink); font: 15px/1.5 "Microsoft JhengHei UI", "Noto Sans TC", system-ui, sans-serif; text-align: left;
+    container-type: inline-size;
+}
+.rawa *, .rawa *::before, .rawa *::after { box-sizing: border-box; }
+.rawa [hidden] { display: none !important; }
+/* :where 讓這條不搶優先權：各按鈕自己的顏色要蓋得過它 */
+:where(.rawa) button { font: inherit; color: inherit; cursor: pointer; margin: 0; }
+:where(.rawa) button:disabled { cursor: default; opacity: .45; }
+.rawa :focus-visible { outline: 2px solid var(--rawa-gold); outline-offset: 2px; }
+.rawa-serif { font-family: var(--rawa-serif); }
+
+/* ── 頂列 */
+.rawa-top { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--rawa-line); background: #1a0f1fcc; }
+.rawa-title { font-family: var(--rawa-serif); font-size: 22px; letter-spacing: .06em; white-space: nowrap; }
+.rawa-title i { font-style: normal; color: var(--rawa-rose); }
+.rawa-when { margin-left: auto; font-family: var(--rawa-serif); color: var(--rawa-sub); white-space: nowrap; }
+.rawa-when b { color: var(--rawa-ink); font-weight: 500; }
+.rawa-money { font-family: var(--rawa-serif); font-size: 18px; white-space: nowrap; }
+.rawa-money.is-low { color: var(--rawa-bad); }
+.rawa-tools { display: flex; gap: 4px; }
+.rawa-ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--rawa-sub); position: relative; }
+.rawa-ico:hover:not(:disabled) { color: var(--rawa-ink); border-color: var(--rawa-line); background: #ffffff0d; }
+.rawa-ico.is-hot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--rawa-gold); }
+
+/* ── 主體：左攝影機＋右課表 */
+.rawa-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; padding: 14px; }
+.rawa-cam { position: relative; flex: 1 1 55%; min-width: 0; border-radius: 14px; overflow: hidden; background: #3a2230 center / cover no-repeat; border: 1px solid var(--rawa-line); display: flex; flex-direction: column; }
+/* 排練室空景（交接包 阿洛v4_A2_排練室空景，壓成 webp 放素材庫） */
+.rawa-cam.is-rehearsal { background-image: linear-gradient(180deg, transparent 60%, #1d112466), url("https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/raw_agency_v1/rehearsal_room.webp"); background-position: center 30%; }
+/* 宿舍：還沒有底圖，先用色塊排出牆、地板、窗、上下舖 */
+.rawa-cam.is-dorm { background:linear-gradient(180deg, #8d6a74 0%, #9c7781 60%, #b08566 60%, #946a50 100%); }
+.rawa-cam.is-dorm::before { content: ""; position: absolute; left: 8%; top: 12%; width: 22%; height: 30%; border-radius: 6px; background: linear-gradient(180deg, #2e3460, #6a5f8e 70%, #e0a6a0); box-shadow: inset 0 0 0 6px #d7c0b0, inset 0 0 0 9px #a98270; }
+.rawa-cam.is-dorm::after { content: ""; position: absolute; right: 6%; top: 24%; width: 34%; height: 36%; border-radius: 8px 8px 0 0; background: linear-gradient(180deg, #a98270 0 6px, #f3e3da 6px 30%, #d9b3be 30% 42%, #a98270 42% 46%, #f3e3da 46% 76%, #d9b3be 76% 92%, #a98270 92%); box-shadow: 0 8px 20px #0003; }
+.rawa-cam-hud { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.rawa-cam-hud::before, .rawa-cam-hud::after { content: ""; position: absolute; width: 26px; height: 26px; border: 2px solid #ffffff99; }
+.rawa-cam-hud::before { left: 12px; top: 12px; border-right: 0; border-bottom: 0; }
+.rawa-cam-hud::after { right: 12px; top: 12px; border-left: 0; border-bottom: 0; }
+.rawa-place { position: absolute; left: 22px; top: 18px; z-index: 5; font-family: var(--rawa-serif); font-size: 20px; color: #fff; text-shadow: 0 2px 10px #0008; }
+.rawa-rec { position: absolute; right: 24px; top: 20px; z-index: 5; font-size: 13px; letter-spacing: .08em; color: #fff; text-shadow: 0 1px 6px #0008; }
+.rawa-rec::before { content: "●"; color: #f0706f; margin-right: 6px; }
+.rawa-rec.is-live::before { animation: rawa-blink 1s steps(2) infinite; }
+@keyframes rawa-blink { 50% { opacity: .2; } }
+.rawa-roomsw { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); z-index: 6; display: flex; gap: 0; border-radius: 999px; overflow: hidden; border: 1px solid #ffffff55; background: #1d1124aa; }
+.rawa-roomsw button { border: 0; background: transparent; padding: 6px 16px; font-size: 14px; color: var(--rawa-sub); }
+.rawa-roomsw button.is-on { background: var(--rawa-cream); color: var(--rawa-paper-ink); }
+
+/* 舞台區：小人站的地方 */
+.rawa-floor { position: relative; flex: 1 1 auto; min-height: 0; }
+.rawa-doll { position: absolute; bottom: 5%; height: 72%; aspect-ratio: 0.84; transform: translateX(-50%); z-index: 3; pointer-events: none; }
+.rawa-doll > svg { width: 100%; height: 100%; display: block; }
+.rawa-doll.is-small { height: 46%; }
+.rawa-doll-fallback { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: 34%; max-width: 170px; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--rawa-serif); font-size: 54px; color: var(--rawa-paper-ink); background: var(--rawa-cream); box-shadow: 0 10px 30px #0006; }
+.rawa-doll.is-small .rawa-doll-fallback { width: 60%; font-size: 30px; }
+.rawa-bubble { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 10px); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; padding: 6px 12px; border-radius: 14px; background: #fff; color: var(--rawa-paper-ink); font-size: 14px; box-shadow: 0 4px 14px #0004; opacity: 0; transition: opacity .25s, transform .25s; }
+.rawa-bubble.is-on { opacity: 1; transform: translate(-50%, 0); }
+.rawa-float { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); font-family: var(--rawa-serif); font-size: 22px; color: var(--rawa-gold); text-shadow: 0 2px 8px #000a; white-space: nowrap; animation: rawa-float 1.2s ease-out forwards; z-index: 6; }
+.rawa-float.is-bad { color: var(--rawa-bad); }
+.rawa-float.is-good { color: var(--rawa-teal); }
+@keyframes rawa-float { from { opacity: 0; transform: translate(-50%, 16px); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -26px); } }
+.rawa-name-tag { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); font-size: 13px; color: #fff; text-shadow: 0 1px 6px #000; white-space: nowrap; }
+
+/* 課表標題底下：這個人的狀態 */
+.rawa-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px; color: var(--rawa-paper-sub); margin-top: -4px; }
+.rawa-who b { color: var(--rawa-paper-ink); font-weight: 700; }
+.rawa-meter { flex: 1 1 140px; display: grid; grid-template-columns: auto minmax(40px, 1fr) 26px; align-items: center; gap: 6px; font-size: 13px; }
+.rawa-meter i { display: block; height: 7px; border-radius: 4px; background: #9f657d33; overflow: hidden; }
+.rawa-meter i b { display: block; height: 100%; background: #c0718d; }
+.rawa-meter.is-low i b { background: #d9534f; }
+
+/* 頭像列 */
+.rawa-strip { flex: 0 0 auto; display: flex; gap: 8px; padding: 10px 12px; background: linear-gradient(0deg, #1d1124f2, #1d1124b0); border-top: 1px solid var(--rawa-line); overflow-x: auto; z-index: 5; scrollbar-width: thin; scrollbar-color: #ae739066 transparent; }
+.rawa-face { position: relative; flex: 0 0 auto; width: 74px; height: 74px; border-radius: 12px; border: 2px solid transparent; background: #4a2f40; overflow: hidden; padding: 0; }
+.rawa-face.is-on { border-color: var(--rawa-gold); }
+/* 衣櫥的圖剛好框住整個人，頭在上面約三分之二：縮到格子寬、從頂端開始就是一張臉 */
+.rawa-face > svg { position: absolute; left: 0; top: 4%; width: 100%; height: auto; pointer-events: none; }
+.rawa-face-initial { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--rawa-serif); font-size: 28px; color: var(--rawa-paper-ink); background: var(--rawa-cream); }
+.rawa-face-tired { position: absolute; right: 4px; bottom: 4px; width: 18px; height: 9px; border-radius: 2px; border: 1px solid #fff; background: linear-gradient(90deg, var(--rawa-bad) 30%, transparent 30%); }
+.rawa-face-pop { position: absolute; left: 0; right: 0; top: 2px; text-align: center; font-size: 12px; font-weight: 700; color: var(--rawa-gold); text-shadow: 0 1px 4px #000; animation: rawa-float 1.2s ease-out forwards; }
+.rawa-face-pop.is-bad { color: var(--rawa-bad); }
+.rawa-face-add { width: 74px; height: 74px; flex: 0 0 auto; border-radius: 12px; border: 1px dashed var(--rawa-line); background: transparent; color: var(--rawa-sub); }
+
+/* ── 右邊課表（紙） */
+.rawa-board { position: relative; flex: 0 1 45%; min-width: 0; max-width: 560px; display: flex; flex-direction: column; gap: 12px; padding: 22px 20px 18px; border-radius: 14px; background: var(--rawa-paper); color: var(--rawa-paper-ink); box-shadow: 0 0 0 6px #6b3f2f, 0 14px 40px #0008; overflow-y: auto; }
+.rawa-board::before { content: ""; position: absolute; left: 50%; top: -2px; transform: translateX(-50%); width: 96px; height: 16px; border-radius: 0 0 10px 10px; background: linear-gradient(180deg, #c9a46a, #8c6a3a); }
+.rawa-board-head { display: flex; align-items: center; gap: 10px; }
+.rawa-board-title { font-family: var(--rawa-serif); font-size: 26px; line-height: 1.2; margin: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rawa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 10px; border: 1px solid #9f657d66; background: #fff6f1; color: var(--rawa-paper-ink); font-size: 15px; white-space: nowrap; }
+.rawa-btn:hover:not(:disabled) { background: #ffffff; border-color: #9f657daa; }
+.rawa-btn.is-dark { background: transparent; color: var(--rawa-ink); border-color: var(--rawa-line); }
+.rawa-btn.is-dark:hover:not(:disabled) { background: #ffffff10; }
+.rawa-btn.is-gold { background: var(--rawa-gold); border-color: #d9b06a; color: #3b2230; font-weight: 700; }
+.rawa-btn.is-rose { background: var(--rawa-rose); border-color: var(--rawa-rose); color: #3b2230; font-weight: 700; }
+.rawa-sec { font-size: 13px; color: var(--rawa-paper-sub); letter-spacing: .04em; margin: 0 0 -4px; }
+.rawa-brushes { display: flex; flex-wrap: wrap; gap: 8px; }
+.rawa-brush { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid #9f657d55; background: #fff6f1; color: var(--rawa-paper-ink); max-width: 100%; }
+.rawa-brush span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; }
+.rawa-brush small { color: var(--rawa-paper-sub); font-size: 12px; }
+.rawa-brush.is-on { background: #6b3a52; color: #fff; border-color: #6b3a52; }
+.rawa-brush.is-on small { color: #f0d2dc; }
+.rawa-brush.is-job { border-style: dashed; }
+.rawa-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; touch-action: none; user-select: none; }
+.rawa-day { display: flex; flex-direction: column; align-items: stretch; border-radius: 10px; overflow: hidden; border: 1px solid #9f657d55; background: #fffaf6; min-height: 96px; padding: 0; color: var(--rawa-paper-ink); }
+.rawa-day-h { background: #7a4a5f; color: #fff; text-align: center; font-family: var(--rawa-serif); font-size: 15px; padding: 3px 0; }
+.rawa-day-b { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 2px; min-width: 0; }
+.rawa-day-b i { font-size: 22px; color: #7a4a5f; }
+.rawa-day-b span { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rawa-day.t-train .rawa-day-b { background: #f3d6dd; }
+.rawa-day.t-rest .rawa-day-b { background: #fffaf6; }
+.rawa-day.t-job .rawa-day-b { background: #f6e3c4; }
+.rawa-day.t-demo .rawa-day-b { background: #dfe9e4; }
+.rawa-day.is-now { outline: 3px solid var(--rawa-gold); outline-offset: -1px; }
+.rawa-day.is-done { opacity: .55; }
+.rawa-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.rawa-row .rawa-btn { flex: 1 1 0; }
+.rawa-go { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; }
+.rawa-go-btn { min-height: 56px; min-width: 220px; padding: 8px 30px; border-radius: 999px; border: 2px solid #c99a4f; background: linear-gradient(180deg, #f6d998, #e3b562); color: #3b2230; font-family: var(--rawa-serif); font-size: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 6px 16px #8a5a2a55; }
+.rawa-go-note { font-size: 13px; color: var(--rawa-paper-sub); text-align: center; }
+.rawa-go-note.is-bad { color: #b4475a; }
+.rawa-board-tab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 7; writing-mode: vertical-rl; padding: 16px 10px; border-radius: 12px 0 0 12px; border: 2px solid #c9a46a; border-right: 0; background: var(--rawa-paper); color: var(--rawa-paper-ink); font-family: var(--rawa-serif); font-size: 17px; letter-spacing: .25em; box-shadow: -4px 0 14px #0005; }
+.rawa-fold { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #9f657d44; background: transparent; color: var(--rawa-paper-sub); }
+
+/* 房間模式：木板收起來、左邊鋪滿 */
+.rawa-body.is-room .rawa-board { display: none; }
+
+/* ── 浮出來的單子 */
+.rawa-mask { position: absolute; inset: 0; z-index: 40; background: #0e0710b0; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.rawa-mask.is-drawer { justify-content: flex-end; padding: 0; }
+.rawa-sheet { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 16px; background: var(--rawa-plum); border: 1px solid var(--rawa-line); box-shadow: 0 20px 60px #000a; overflow: hidden; }
+.rawa-mask.is-drawer .rawa-sheet { width: min(520px, 100%); height: 100%; max-height: none; border-radius: 16px 0 0 16px; }
+.rawa-sheet.is-wide { width: min(860px, 100%); }
+.rawa-sheet-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--rawa-line); }
+.rawa-sheet-head h2 { margin: 0; flex: 1 1 auto; font-family: var(--rawa-serif); font-size: 21px; font-weight: 500; color: var(--rawa-ink); }
+.rawa-sheet-close { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--rawa-line); background: transparent; color: var(--rawa-sub); }
+.rawa-sheet-body { padding: 14px 16px 18px; overflow-y: auto; display: grid; grid-auto-rows: max-content; gap: 12px; align-content: start; }
+.rawa-note { margin: 0; font-size: 14px; color: var(--rawa-sub); }
+.rawa-note.is-bad { color: var(--rawa-bad); }
+
+/* 通告卡 */
+.rawa-job { border-radius: 12px; border: 1px solid var(--rawa-line); background: var(--rawa-panel); overflow: hidden; }
+.rawa-job-top { width: 100%; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 0; background: transparent; text-align: left; }
+.rawa-job-pic { width: 56px; height: 56px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; background: #4a2c40; color: var(--rawa-cream); }
+.rawa-job-pic.t-stage { background: #5a2b45; } .rawa-job-pic.t-variety { background: #3f3456; } .rawa-job-pic.t-drama { background: #2f3b45; }
+.rawa-job-pic.t-ad_food { background: #5a4630; } .rawa-job-pic.t-ad_wear { background: #4b3550; } .rawa-job-pic.t-ad_drink { background: #2f4a4a; } .rawa-job-pic.t-fan { background: #5b3040; }
+.rawa-job-from { font-size: 12px; color: var(--rawa-sub); }
+.rawa-job-title { font-family: var(--rawa-serif); font-size: 18px; line-height: 1.3; color: var(--rawa-ink); }
+.rawa-job-meta { font-size: 13px; color: var(--rawa-sub); }
+.rawa-job-meta b { color: var(--rawa-gold); font-weight: 600; }
+.rawa-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--rawa-line); color: var(--rawa-sub); white-space: nowrap; }
+.rawa-tag.is-invite { border-color: var(--rawa-gold); color: var(--rawa-gold); }
+.rawa-job-more { padding: 0 12px 12px 80px; display: grid; gap: 8px; font-size: 14px; color: var(--rawa-sub); }
+.rawa-job-more q { color: var(--rawa-ink); quotes: "「" "」"; }
+.rawa-job-more .rawa-row .rawa-btn { flex: 0 1 auto; }
+.rawa-rate { color: var(--rawa-teal); font-weight: 700; }
+.rawa-rate.is-low { color: var(--rawa-bad); }
+
+/* 全團板 */
+.rawa-grid { display: grid; grid-template-columns: minmax(64px, auto) repeat(6, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+.rawa-grid-h { text-align: center; font-family: var(--rawa-serif); color: var(--rawa-sub); font-size: 14px; }
+.rawa-grid-name { display: flex; align-items: center; font-size: 14px; color: var(--rawa-ink); padding-right: 4px; white-space: nowrap; }
+.rawa-grid-cell { min-height: 46px; border-radius: 8px; border: 1px solid var(--rawa-line); background: #ffffff08; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--rawa-sub); padding: 2px; min-width: 0; }
+.rawa-grid-cell i { font-size: 16px; color: var(--rawa-cream); }
+.rawa-grid-cell span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rawa-grid-cell.t-train { background: #e5a7b322; } .rawa-grid-cell.t-job { background: #f0cc8b26; } .rawa-grid-cell.t-demo { background: #a3cec426; }
+
+/* 週報、帳本 */
+.rawa-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rawa-sum div { padding: 10px 12px; border-radius: 10px; background: var(--rawa-panel); border: 1px solid var(--rawa-line); font-size: 13px; color: var(--rawa-sub); }
+.rawa-sum b { display: block; font-family: var(--rawa-serif); font-size: 22px; font-weight: 500; color: var(--rawa-ink); }
+.rawa-sum b.is-good { color: var(--rawa-teal); } .rawa-sum b.is-bad { color: var(--rawa-bad); }
+.rawa-list { margin: 0; padding: 10px 12px 10px 28px; border-radius: 10px; background: #ffffff08; border-left: 3px solid var(--rawa-rose); font-size: 14px; color: var(--rawa-ink); display: grid; gap: 4px; }
+.rawa-list.is-gold { border-left-color: var(--rawa-gold); }
+
+/* 選項卡（事件、面試、公演、外出、團別） */
+.rawa-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.rawa-pick { display: grid; gap: 4px; align-content: start; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--rawa-line); background: var(--rawa-panel); color: var(--rawa-ink); }
+.rawa-pick:hover:not(:disabled) { border-color: var(--rawa-rose); }
+.rawa-pick b { font-family: var(--rawa-serif); font-size: 18px; font-weight: 500; }
+.rawa-pick small { font-size: 13px; color: var(--rawa-sub); }
+.rawa-pick > i { font-size: 22px; color: var(--rawa-rose); margin-bottom: 2px; }
+.rawa-scene { padding: 14px; border-radius: 12px; background: #ffffff0a; border-left: 3px solid var(--rawa-rose); font-size: 16px; }
+.rawa-scene small { display: block; color: var(--rawa-sub); font-size: 12px; letter-spacing: .1em; margin-bottom: 4px; }
+
+/* 星探 */
+.rawa-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.rawa-cand { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--rawa-panel); border: 1px solid var(--rawa-line); }
+.rawa-cand-face { height: 120px; border-radius: 10px; background: #3a2533; position: relative; overflow: hidden; }
+.rawa-cand-face > svg { position: absolute; left: 50%; top: 4%; height: 150%; width: auto; transform: translateX(-50%); }
+.rawa-cand b { font-family: var(--rawa-serif); font-size: 18px; font-weight: 500; }
+.rawa-cand small { color: var(--rawa-sub); font-size: 13px; }
+.rawa-cand blockquote { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--rawa-cream); color: var(--rawa-paper-ink); font-size: 13px; }
+
+/* Demo 試聽 */
+.rawa-takes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rawa-take { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--rawa-panel); border: 1px solid var(--rawa-line); }
+.rawa-take.is-final { border-color: var(--rawa-gold); box-shadow: 0 0 0 1px var(--rawa-gold); }
+.rawa-take b { font-family: var(--rawa-serif); font-size: 19px; font-weight: 500; }
+.rawa-take small { color: var(--rawa-sub); }
+.rawa-wave { display: flex; align-items: end; gap: 3px; height: 34px; }
+.rawa-wave i { flex: 1 1 0; border-radius: 2px; background: #e5a7b366; }
+.rawa-take.is-playing .rawa-wave i { background: var(--rawa-rose); animation: rawa-wave .6s ease-in-out infinite alternate; }
+@keyframes rawa-wave { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
+
+/* 公演（蓋滿整個窗） */
+.rawa-show { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 100%, #6a2f45 0%, #3a1a2e 45%, #1d0f19 100%); }
+.rawa-show-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.rawa-show-stage::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: linear-gradient(180deg, #4a2236, #2a1220); border-top: 2px solid #e5a7b355; }
+.rawa-show-onair { position: absolute; left: 22px; top: 16px; z-index: 5; font-family: var(--rawa-serif); font-size: 20px; color: #ff8a8a; }
+.rawa-show-onair::before { content: "● "; }
+.rawa-show-title { position: absolute; left: 0; right: 0; top: 14%; text-align: center; font-family: var(--rawa-serif); color: var(--rawa-cream); letter-spacing: .2em; z-index: 2; opacity: .6; font-size: 26px; }
+.rawa-show-big { position: absolute; left: 0; right: 0; top: 28%; text-align: center; font-family: var(--rawa-serif); font-size: clamp(56px, 12cqi, 110px); color: var(--rawa-cream); letter-spacing: .15em; text-shadow: 0 4px 30px #0009; z-index: 5; }
+.rawa-show-panel { flex: 0 0 auto; padding: 14px 18px 18px; background: var(--rawa-deep); border-top: 1px solid var(--rawa-line); display: grid; gap: 10px; }
+
+/* 開局 */
+.rawa-start { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(ellipse at 50% 30%, #4a2c3d 0, transparent 60%), var(--rawa-deep); }
+.rawa-start-box { width: min(720px, 100%); display: grid; gap: 16px; text-align: center; }
+.rawa-start-box h1 { margin: 0; font-family: var(--rawa-serif); font-size: clamp(34px, 7cqi, 54px); font-weight: 500; letter-spacing: .08em; }
+.rawa-start-box h1 i { font-style: normal; color: var(--rawa-rose); }
+.rawa-start-box p { margin: 0; color: var(--rawa-sub); }
+.rawa-start .rawa-pick { text-align: center; justify-items: center; padding: 22px 14px; }
+.rawa-start .rawa-pick > i { font-size: 34px; }
+
+.rawa-toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60; max-width: min(520px, 90%); padding: 10px 16px; border-radius: 12px; background: #2b1a2fee; border: 1px solid var(--rawa-line); color: var(--rawa-ink); font-size: 14px; box-shadow: 0 8px 24px #0008; text-align: center; }
+.rawa-toast.is-good { border-color: var(--rawa-teal); } .rawa-toast.is-bad { border-color: var(--rawa-bad); }
+.rawa-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--rawa-sub); font-size: 14px; z-index: 2; }
+
+/* ── 窄畫面（手機直拿）：上攝影機、下課表 */
+@container (max-width: 760px) {
+    .rawa-top { gap: 4px 8px; padding: 8px 10px; flex-wrap: wrap; }
+    .rawa-title { font-size: 18px; }
+    .rawa-tools { margin-left: auto; gap: 0; }
+    .rawa-ico { width: 36px; height: 36px; }
+    .rawa-when { margin-left: 0; order: 3; flex: 1 1 auto; font-size: 13px; }
+    .rawa-money { order: 4; font-size: 15px; }
+    .rawa-body { flex-direction: column; gap: 10px; padding: 10px; overflow-y: auto; }
+    .rawa-cam { flex: 0 0 auto; height: 52cqi; min-height: 300px; }
+    .rawa-body.is-room .rawa-cam { flex: 1 1 auto; height: auto; }
+    .rawa-board { flex: 0 0 auto; max-width: none; overflow: visible; padding: 18px 12px 14px; }
+    .rawa-board-title { font-size: 22px; }
+    .rawa-days { gap: 4px; }
+    .rawa-day { min-height: 78px; }
+    .rawa-day-b i { font-size: 18px; }
+    .rawa-face, .rawa-face-add { width: 58px; height: 58px; }
+    .rawa-go-btn { min-width: 0; width: 100%; font-size: 20px; }
+    .rawa-takes { grid-template-columns: minmax(0, 1fr); }
+    .rawa-job-more { padding-left: 12px; }
+    .rawa-grid { grid-template-columns: minmax(48px, auto) repeat(6, minmax(0, 1fr)); }
+    .rawa-grid-cell span { display: none; }
+}

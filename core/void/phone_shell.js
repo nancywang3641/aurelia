@@ -54,6 +54,10 @@
         { id: 'farm', name: '後院', icon: 'fa-seedling', mode: 'out', go: function () {
             if (win.AureliaControlCenter && win.AureliaControlCenter.launchGameApp) win.AureliaControlCenter.launchGameApp('farm');
         } },
+        // 🎤 經紀公司養成（os_raw_agency_ui.js）：自己一整個畫面 → out
+        { id: 'raw', name: '素顏企劃', icon: 'fa-star', mode: 'out', go: function () {
+            if (win.AureliaControlCenter && win.AureliaControlCenter.launchGameApp) win.AureliaControlCenter.launchGameApp('raw');
+        } },
         // 🏪 黑市已搬到 404 號房的柴郡身上（快轉地圖→404→點柴郡→黑市；立繪模式走前往→黑市）；手機不再重複開一個門。
         { id: 'settings', name: '樣式', icon: 'fa-paintbrush', mode: 'inside', go: function (c) { _renderSettings(c); } },
         { id: 'appstore', name: '應用商城', icon: 'fa-bag-shopping', mode: 'inside', go: function (c) { return _need(win.APP_STORE && win.APP_STORE.launch ? win.APP_STORE : null, '應用商城').launch(c); } },

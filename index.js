@@ -247,6 +247,8 @@ const PHONE_FILES = [
     'os/os_landlord_room.js', // 📦 包租婆房間頁＋包裹配送 UI（依賴 OS_LANDLORD/OS_ROOM_GEN）
     'os/os_landlord_book.js', // 🏢 房產手帳窗口：大廳 dock 開啟的獨立窗口＝收租帳+戶卡+藍圖冊（白藍視差皮）
     'os/os_farm.js',          // 🌱 後院（農場＋牧場）入口：只登記這一支，os_phone/farm/ 那批與 farm.css 第一次打開才自己載
+    'os/os_raw_agency.js',    // 🎤 經紀公司養成「素顏企劃 RAW」規則層（OS_RAW）
+    'os/os_raw_agency_ui.js', //    畫面（OS_RAW_UI.launch；要排在規則層後面）
     'os/os_worldgate.js',     // 🌌 世界門③：愛麗絲面板=種子抽選+世界落地視差書+旅人招募+DIVE（依賴 OS_DB/OS_API/AURELIA_WORLDGATE；設計書 docs/parallax_worldgate_design.md）
     'os/os_wg_pack.js',       // 🧳 視差撤離前的回程行李頁＋紀念品清單（世界門 _leaveWorld 叫；我的家布置、交易所估值讀它存的）
 
@@ -573,6 +575,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_tilefx.css');   // 全螢幕窗口切塊進出場的格線畫布
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_char_gallery.css');   // 角色圖鑑
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_chat_tidy.css');      // 聊天記錄整理
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_agency.css');     // 素顏企劃 RAW
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 
         const loadFails = [];

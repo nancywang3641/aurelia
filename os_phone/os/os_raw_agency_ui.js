@@ -1,0 +1,729 @@
+// ----------------------------------------------------------------
+// [檔案] os_phone/os/os_raw_agency_ui.js
+// 職責：「素顏企劃 RAW」的畫面。規則在 os_raw_agency.js（OS_RAW，要排在這支前面）。
+//   入口：手機殼「素顏企劃」→ AureliaControlCenter.launchGameApp('raw') → OS_RAW_UI.launch(container)。
+//   版面照交接包 A2：左邊攝影機（衣櫥小人＋頭像列）、右邊課表木板；木板收起來左邊鋪滿＝房間模式（宿舍／排練室）。
+//   通告抽屜、全團課表、週報、週日外出、星探、帳本、Demo 試聽、公演都是浮在上面的單子，不換頁。
+//   小人走 LobbyEmber.look（跟大廳共用排隊和快取）；拿不到衣櫥（網頁版、朋友的酒館）就畫名字第一個字。
+//   畫面上的小人每 0.1 秒重畫一格：主畫面只畫一位，房間模式全員但放慢到 0.16 秒；容器拆掉就停。
+// ----------------------------------------------------------------
+(function () {
+    'use strict';
+    const win = window.parent || window;
+    const R = () => win.OS_RAW || window.OS_RAW;
+    const E = () => win.LobbyEmber || window.LobbyEmber;
+
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fa = (name) => `<i class="fa-solid ${esc(name)}" aria-hidden="true"></i>`;
+    const money = (n) => 'ℛ ' + Math.round(n).toLocaleString();
+    const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+    let root = null, offEmit = null, timer = 0, toastT = 0;
+    const ui = { sel: null, brush: 'vocal', room: false, place: 'rehearsal', running: false, skip: false, day: -1, fx: {}, openJob: null, painting: false };
+
+    // ── 衣櫥小人：長相分配、角色快取、畫一格
+    const Looks = {
+        rt: null, tried: false, chars: new Map(), faces: new Map(),
+        female: (id) => { const s = String(id || ''); const head = s.indexOf('mix:') === 0 ? s.slice(4).split('|')[0] : s; return /-(woman|girl)$/.test(head); },
+        // 練習生要年輕：常客裡退休族、富豪那兩款是中年長相，頭和衣服都不拿
+        young: (id) => { const s = String(id || ''); const parts = s.indexOf('mix:') === 0 ? s.slice(4).split('|').slice(0, 2) : [s]; return parts.every(p => !/^(retired|wealthy)-/.test(p)); },
+        async init() {
+            if (this.tried) return this.rt;
+            this.tried = true;
+            try { if (E() && E().runtime) this.rt = await E().runtime(); } catch (e) { this.rt = null; }
+            return this.rt;
+        },
+        // 每位練習生配一個衣櫥長相：先用常客（團別相同），用完再拼路人；存進存檔，之後固定
+        async assign() {
+            const st = R().get();
+            if (!this.rt || !st || !st.team) return false;
+            const girl = st.team === 'girl';
+            const guests = this.rt.cast().filter(g => g.kind === 'guest' && this.female(g.id) === girl && this.young(g.id)).map(g => g.id);
+            const people = st.members.concat(st.scoutPool || []);
+            const used = new Set(people.map(m => m.look).filter(Boolean));
+            let changed = false;
+            for (const m of people) {
+                if (m.look) continue;
+                let id = guests.find(g => !used.has(g));
+                for (let i = 0; !id && i < 16 && E().mixLook; i++) { const x = await E().mixLook(); if (x && this.female(x) === girl && this.young(x) && !used.has(x)) id = x; }
+                if (!id && guests.length) id = guests[Math.floor(Math.random() * guests.length)];
+                if (id) { m.look = id; used.add(id); changed = true; }
+            }
+            if (changed) R().save();
+            return changed;
+        },
+        char(look) {
+            if (!look || !this.rt || !E() || !E().look) return Promise.resolve(null);
+            let p = this.chars.get(look);
+            if (!p) { p = E().look(look).then(v => (v && v.c) || null, () => null); this.chars.set(look, p); }
+            return p;
+        },
+        // 頭像（靜態一格）
+        async face(look, expr) {
+            const k = look + '|' + (expr || 'calm');
+            if (this.faces.has(k)) return this.faces.get(k);
+            const c = await this.char(look);
+            if (!c) return '';
+            let svg = '';
+            try { svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: expr || 'calm' }); } catch (e) { svg = ''; }
+            this.faces.set(k, svg);
+            return svg;
+        },
+    };
+
+    // ── 小工具
+    function toast(msg, tone) {
+        if (!root) return;
+        let el = root.querySelector('.rawa-toast');
+        if (!el) { el = document.createElement('div'); el.className = 'rawa-toast'; el.setAttribute('role', 'status'); root.appendChild(el); }
+        el.className = 'rawa-toast' + (tone ? ' is-' + tone : '');
+        el.textContent = msg;
+        el.hidden = false;
+        clearTimeout(toastT);
+        toastT = setTimeout(() => { el.hidden = true; }, 2600);
+    }
+    function cur() {
+        const st = R().get();
+        if (!st || !st.members.length) return null;
+        let m = st.members.find(x => x.id === ui.sel);
+        if (!m) { m = st.members[0]; ui.sel = m.id; }
+        return m;
+    }
+    function moodExpr(m) { return m.sta < 25 ? 'tired' : m.mood < 35 ? 'meh' : m.mood > 80 ? 'happy' : 'calm'; }
+
+    // ── 骨架（只建一次）
+    function shell() {
+        root.innerHTML = `
+<div class="rawa-top">
+  <div class="rawa-title">素顏企劃 <i>RAW</i></div>
+  <div class="rawa-when" data-r="when"></div>
+  <div class="rawa-money" data-r="money"></div>
+  <div class="rawa-tools">
+    <button type="button" class="rawa-ico" data-act="out" title="週日外出" aria-label="週日外出">${fa('fa-map-location-dot')}</button>
+    <button type="button" class="rawa-ico" data-act="scout" title="星探" aria-label="星探">${fa('fa-user-plus')}</button>
+    <button type="button" class="rawa-ico" data-act="ledger" title="帳本" aria-label="帳本">${fa('fa-wallet')}</button>
+    <button type="button" class="rawa-ico" data-act="show" title="公演" aria-label="公演">${fa('fa-star')}</button>
+    <button type="button" class="rawa-ico" id="rawa-close" title="離開" aria-label="離開">${fa('fa-xmark')}</button>
+  </div>
+</div>
+<div class="rawa-body" data-r="body">
+  <section class="rawa-cam is-rehearsal" data-r="cam">
+    <div class="rawa-cam-hud"></div>
+    <div class="rawa-place" data-r="place"></div>
+    <div class="rawa-rec" data-r="rec">REC</div>
+    <div class="rawa-roomsw" data-r="roomsw" hidden>
+      <button type="button" data-place="dorm">宿舍</button><button type="button" data-place="rehearsal">排練室</button>
+    </div>
+    <div class="rawa-floor" data-r="floor"></div>
+    <div class="rawa-strip" data-r="strip"></div>
+    <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
+  </section>
+  <section class="rawa-board" data-r="board"></section>
+</div>`;
+        root.addEventListener('click', onClick);
+        root.addEventListener('pointerdown', onDown);
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onUp);
+    }
+    const $ = (k) => root.querySelector('[data-r="' + k + '"]');
+
+    // ── 畫：頂列
+    function renderTop() {
+        const st = R().get(), r = R();
+        const day = ui.running && ui.day >= 0 ? `週${r.DAYS[ui.day]}` : '週日';
+        $('when').innerHTML = `第 <b>${st.week}</b> 週　${day}　粉絲 <b>${st.fans.toLocaleString()}</b>`;
+        const mEl = $('money');
+        mEl.textContent = money(st.money);
+        mEl.classList.toggle('is-low', st.money < r.weeklyCost().total);
+        const tool = (k) => root.querySelector('[data-act="' + k + '"]');
+        tool('out').disabled = ui.running;
+        tool('out').classList.toggle('is-hot', !st.sundayOutDone && !ui.running);
+        tool('scout').disabled = ui.running;
+        tool('ledger').disabled = ui.running;
+        const showOk = r.showReady() || !!st.showcase;
+        tool('show').disabled = ui.running || !showOk;
+        tool('show').classList.toggle('is-hot', showOk && !ui.running);
+        tool('show').title = showOk ? '公演' : '公演（Demo 定稿、粉絲 500 以上才能開）';
+    }
+
+    // ── 畫：攝影機（地點、狀態卡、頭像列、房間切換）
+    function renderCam() {
+        const st = R().get(), m = cur();
+        const cam = $('cam');
+        cam.classList.toggle('is-dorm', ui.room && ui.place === 'dorm');
+        cam.classList.toggle('is-rehearsal', !(ui.room && ui.place === 'dorm'));
+        $('place').textContent = ui.room ? (ui.place === 'dorm' ? '宿舍' : '排練室') : (m && m.doing && ui.running ? m.doing : '排練室');
+        $('rec').classList.toggle('is-live', ui.running);
+        $('roomsw').hidden = !ui.room;
+        root.querySelectorAll('[data-place]').forEach(b => b.classList.toggle('is-on', b.dataset.place === ui.place));
+        root.querySelector('[data-act="unfold"]').hidden = !ui.room;
+        $('body').classList.toggle('is-room', ui.room);
+        // 頭像列
+        const strip = $('strip');
+        strip.innerHTML = st.members.map(x => `<button type="button" class="rawa-face${x.id === (m && m.id) ? ' is-on' : ''}" data-face="${esc(x.id)}" title="${esc(x.name)}" aria-label="${esc(x.name)}">
+<span class="rawa-face-initial">${esc(x.name.slice(-1))}</span>${x.sta < 30 ? '<span class="rawa-face-tired"></span>' : ''}</button>`).join('')
+            + (st.members.length < R().MAX_MEMBERS && !ui.running ? `<button type="button" class="rawa-face-add" data-act="scout" title="星探" aria-label="星探">${fa('fa-plus')}</button>` : '');
+        st.members.forEach(x => {
+            if (!x.look) return;
+            Looks.face(x.look, moodExpr(x)).then(svg => {
+                if (!svg || !root) return;
+                const b = strip.querySelector('[data-face="' + CSS.escape(x.id) + '"]');
+                if (!b || b.querySelector('svg')) return;
+                b.querySelector('.rawa-face-initial').remove();
+                b.insertAdjacentHTML('afterbegin', svg);
+            });
+        });
+    }
+    const clampPct = (v) => Math.max(0, Math.min(100, +v || 0));
+
+    // ── 小人：主畫面一位、房間模式全員；元素照人留著，只換位置和那一格
+    const dolls = new Map();   // id → { el, look, c }
+    function syncDolls() {
+        const st = R().get(), floor = $('floor');
+        const list = ui.room ? st.members : (cur() ? [cur()] : []);
+        const keep = new Set(list.map(m => m.id));
+        dolls.forEach((d, id) => { if (!keep.has(id)) { d.el.remove(); dolls.delete(id); } });
+        list.forEach((m, i) => {
+            let d = dolls.get(m.id);
+            if (!d) {
+                const el = document.createElement('div');
+                el.className = 'rawa-doll';
+                el.innerHTML = `<div class="rawa-doll-fallback">${esc(m.name.slice(-1))}</div><div class="rawa-bubble"></div>`;
+                floor.appendChild(el);
+                d = { el, look: null, c: null };
+                dolls.set(m.id, d);
+            }
+            if (d.look !== m.look) {
+                d.look = m.look; d.c = null;
+                Looks.char(m.look).then(c => { if (dolls.get(m.id) === d && d.look === m.look) d.c = c; });
+            }
+            d.el.classList.toggle('is-small', ui.room);
+            const n = list.length;
+            const x = ui.room ? (n === 1 ? 50 : 10 + i * (80 / (n - 1))) : 50;
+            d.el.style.left = x + '%';
+            d.el.style.zIndex = String(3 + (ui.room ? i % 2 : 0));
+            d.el.style.bottom = ui.room ? (i % 2 ? '4%' : '10%') : '';
+            let tag = d.el.querySelector('.rawa-name-tag');
+            if (ui.room) {
+                if (!tag) { tag = document.createElement('span'); tag.className = 'rawa-name-tag'; d.el.appendChild(tag); }
+                tag.textContent = m.name;
+            } else if (tag) tag.remove();
+        });
+    }
+    function drawDolls(t) {
+        const st = R().get();
+        dolls.forEach((d, id) => {
+            if (!d.c) return;
+            const m = st.members.find(x => x.id === id);
+            if (!m) return;
+            const fx = ui.running ? ui.fx[id] : null;
+            const motion = fx ? fx.motion : (ui.room && ui.place === 'dorm' ? (m.sta < 40 ? 'idle' : 'phone') : 'idle');
+            const expr = fx ? fx.expr : moodExpr(m);
+            let svg = '';
+            try { svg = d.c.frame({ view: 'front', t, motion, expr }); } catch (e) { return; }
+            let old = d.el.querySelector(':scope > svg');
+            const fb = d.el.querySelector('.rawa-doll-fallback');
+            if (fb) fb.remove();
+            if (old) old.outerHTML = svg; else d.el.insertAdjacentHTML('afterbegin', svg);
+        });
+    }
+    let lastDraw = 0;
+    function tick() {
+        if (!root || !root.isConnected) { stop(); return; }
+        const now = performance.now();
+        if (now - lastDraw < (ui.room ? 160 : 100)) return;
+        lastDraw = now;
+        drawDolls(now / 1000);
+    }
+
+    // ── 畫：課表木板
+    const meter = (lbl, v) => `<span class="rawa-meter${v < 30 ? ' is-low' : ''}"><span>${lbl}</span><i><b data-w="${v}"></b></i><span>${v}</span></span>`;
+    function renderBoard() {
+        const st = R().get(), r = R(), m = cur(), board = $('board');
+        if (!m) { board.innerHTML = ''; return; }
+        const list = r.brushes();
+        if (!list.some(b => b.id === ui.brush)) ui.brush = 'vocal';
+        const cells = m.sched.map((sid, d) => {
+            const info = r.slotInfo(sid);
+            const cls = ['rawa-day', 't-' + info.kind];
+            if (ui.running && d === ui.day) cls.push('is-now');
+            if (ui.running && d < ui.day) cls.push('is-done');
+            return `<button type="button" class="${cls.join(' ')}" data-day="${d}" ${ui.running ? 'disabled' : ''} aria-label="週${r.DAYS[d]}：${esc(info.name)}">
+<span class="rawa-day-h">${r.DAYS[d]}</span><span class="rawa-day-b">${fa(info.icon)}<span>${esc(info.name)}</span></span></button>`;
+        }).join('');
+        const brushes = list.map(b => `<button type="button" class="rawa-brush${b.id === ui.brush ? ' is-on' : ''}${b.kind === 'job' ? ' is-job' : ''}" data-brush="${esc(b.id)}" ${ui.running ? 'disabled' : ''} title="${esc(b.name)}">
+${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).join('');
+        const fc = r.weeklyCost();
+        const low = st.money < fc.total;
+        const go = ui.running
+            ? `<button type="button" class="rawa-go-btn" data-act="skip">${fa('fa-forward')}快轉</button><div class="rawa-go-note">週${r.DAYS[Math.max(0, ui.day)]}進行中，碰到事情會停下來</div>`
+            : `<button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button><div class="rawa-go-note${low ? ' is-bad' : ''}">${low ? `錢不夠付這週的房租和薪水（${money(fc.total)}）` : `這週固定開銷 ${money(fc.total)}`}</div>`;
+        board.innerHTML = `
+<div class="rawa-board-head"><h2 class="rawa-board-title">${esc(m.name)}的課表</h2>
+  <button type="button" class="rawa-btn" data-act="all" ${ui.running ? 'disabled' : ''}>${fa('fa-users')}看全團</button>
+  <button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
+<div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span><span>唱 <b>${m.vocal}</b></span><span>跳 <b>${m.dance}</b></span><span>魅 <b>${m.charm}</b></span>
+  ${meter('體力', m.sta)}${meter('心情', m.mood)}</div>
+<p class="rawa-sec">選一種，再點日期（可以一路刷過去）</p>
+<div class="rawa-brushes">${brushes}</div>
+<div class="rawa-days" data-r="days">${cells}</div>
+<div class="rawa-row">
+  <button type="button" class="rawa-btn" data-act="weekdays" ${ui.running ? 'disabled' : ''}>${fa('fa-layer-group')}一～五套用</button>
+  <button type="button" class="rawa-btn" data-act="undo" ${ui.running || !r.canUndo() ? 'disabled' : ''}>${fa('fa-rotate-left')}復原</button>
+  <button type="button" class="rawa-btn" data-act="jobs" ${ui.running ? 'disabled' : ''}>${fa('fa-clapperboard')}加通告${st.boardJobs.length ? `（${st.boardJobs.length}）` : ''}</button>
+</div>
+<div class="rawa-go">${go}</div>`;
+        board.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+    }
+
+    function renderAll() {
+        if (!root || !R().get()) return;
+        const st = R().get();
+        if (st.phase !== 'play') { renderStart(); return; }
+        const start = root.querySelector('.rawa-start');
+        if (start) start.remove();
+        renderTop(); renderCam(); renderBoard(); syncDolls();
+        if (st.showcase && !root.querySelector('.rawa-show')) openShow();
+    }
+
+    // ── 開局：男團或女團
+    function renderStart() {
+        if (root.querySelector('.rawa-start')) return;
+        root.insertAdjacentHTML('beforeend', `<div class="rawa-start"><div class="rawa-start-box">
+<h1>素顏企劃 <i>RAW</i></h1>
+<p>維斯頓娛樂 VGB 底下快被砍掉的練習生班。五個人、一間排練室，帶他們出道。</p>
+<div class="rawa-picks">
+  <button type="button" class="rawa-pick" data-team="boy">${fa('fa-person')}<b>男團</b><small>五位男練習生</small></button>
+  <button type="button" class="rawa-pick" data-team="girl">${fa('fa-person-dress')}<b>女團</b><small>五位女練習生</small></button>
+</div></div></div>`);
+    }
+
+    // ── 單子（浮在上面）
+    function sheet(title, body, opts) {
+        opts = opts || {};
+        closeSheet();
+        const mask = document.createElement('div');
+        mask.className = 'rawa-mask' + (opts.drawer ? ' is-drawer' : '');
+        mask.innerHTML = `<div class="rawa-sheet${opts.wide ? ' is-wide' : ''}" role="dialog" aria-label="${esc(title)}">
+<div class="rawa-sheet-head"><h2>${esc(title)}</h2>${opts.noClose ? '' : `<button type="button" class="rawa-sheet-close" data-act="sheet-close" aria-label="關閉">${fa('fa-xmark')}</button>`}</div>
+<div class="rawa-sheet-body">${body}</div></div>`;
+        if (!opts.noClose) mask.addEventListener('click', (e) => { if (e.target === mask) closeSheet(); });
+        root.appendChild(mask);
+        return mask.querySelector('.rawa-sheet-body');
+    }
+    function closeSheet() { if (root) root.querySelectorAll('.rawa-mask').forEach(x => x.remove()); stopTake(); }
+
+    // 通告抽屜
+    const SCALE_TAG = { '街區': '街區', '城市': '城市', '頭部': '頭部檔期' };
+    function openJobs() {
+        const st = R().get(), r = R(), m = cur();
+        const jobs = st.boardJobs.slice().sort((a, b) => (b.mode === 'invite') - (a.mode === 'invite') || a.leftW - b.leftW);
+        const card = (j) => {
+            const open = ui.openJob === j.uid;
+            const modeTag = j.mode === 'invite' ? `<span class="rawa-tag is-invite">指名・${esc(j.inviteName)}</span>` : j.mode === 'direct' ? '<span class="rawa-tag">直接接</span>' : '<span class="rawa-tag">公開試鏡</span>';
+            let more = '';
+            if (open) {
+                const val = m[j.reqStat], need = j.reqVal, rate = r.passRate(m, j);
+                const lines = [`看重${r.STAT_NAME[j.reqStat]} ${need} 以上：${esc(m.name)}現在 ${val}${val >= need ? '' : '（不夠，完成時報酬打九折）'}`, `每天耗體力 ${-j.sta}`];
+                if (j.note) lines.push(esc(j.note));
+                let acts = '';
+                if (j.mode !== 'audition') acts = `<button type="button" class="rawa-btn is-gold" data-job-take="${esc(j.uid)}">${fa('fa-check')}接下來</button>`;
+                else {
+                    if (j.q) lines.push(`<q>${esc(j.q)}</q>`);
+                    if (!j.failed) acts += `<button type="button" class="rawa-btn is-gold" data-job-aud="${esc(j.uid)}" data-style="raw">硬氣接招 <span class="rawa-rate${rate < 50 ? ' is-low' : ''}">${rate}%</span></button>
+<button type="button" class="rawa-btn" data-job-aud="${esc(j.uid)}" data-style="soft">放軟配合 <span class="rawa-rate">${Math.min(96, rate + 8)}%</span></button>`;
+                    else lines.push(`${esc(m.name)}這次沒選上。`);
+                    if (j.pushCost) {
+                        const royal = val < need;
+                        acts += `<button type="button" class="rawa-btn" data-job-push="${esc(j.uid)}" ${st.money < j.pushCost ? 'disabled' : ''}>帶資進組 ${money(j.pushCost)}</button>`;
+                        lines.push(royal ? `帶資塞${esc(m.name)}會被說是皇族：隊友心情 -12、口碑 -8` : `${esc(m.name)}夠格，帶資算精準投資：口碑 +4`);
+                    }
+                }
+                more = `<div class="rawa-job-more">${lines.map(x => `<div>${x}</div>`).join('')}<div class="rawa-row">${acts}</div></div>`;
+            }
+            return `<div class="rawa-job"><button type="button" class="rawa-job-top" data-job-open="${esc(j.uid)}" aria-expanded="${open}">
+<span class="rawa-job-pic t-${esc(j.type)}">${fa(r.TYPE_ICON[j.type] || 'fa-clipboard')}</span>
+<span><span class="rawa-job-from">${esc(j.from)}</span><br><span class="rawa-job-title">${esc(j.title)}</span><br>
+<span class="rawa-job-meta">拍 ${j.days} 天｜<b>${money(j.pay)}</b>｜${j.leftW <= 1 ? '本週截止' : `剩 ${j.leftW} 週`}</span></span>
+<span>${modeTag}<br><span class="rawa-tag">${SCALE_TAG[j.scale] || ''}</span></span></button>${more}</div>`;
+        };
+        const active = st.activeJobs.length ? `<p class="rawa-sec">已接下的通告（在課表上選它、點日期排進去）</p>
+<ul class="rawa-list is-gold">${st.activeJobs.map(j => `<li>${esc(j.title)}：做了 ${j.doneDays}/${j.days} 天，剩 ${j.leftW} 週</li>`).join('')}</ul>` : '';
+        sheet(`${m.name}・加通告`, `${active}
+<p class="rawa-sec">這週的通告</p>
+${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新的通告了。下週日會再刷新。</p>'}`, { drawer: true });
+    }
+    function afterWin(res) {
+        if (!res || !res.ok) return;
+        if (res.job) ui.brush = res.job.uid;
+        if (res.job && res.job.inviteFor && R().get().members.some(x => x.id === res.job.inviteFor)) ui.sel = res.job.inviteFor;   // 指名誰就回誰的課表
+        toast(res.msg, res.pass === false || res.royal ? 'bad' : 'good');
+        if (res.pass === false) { openJobs(); return; }
+        closeSheet();
+        renderAll();
+    }
+
+    // 全團課表
+    function openAll() {
+        const st = R().get(), r = R();
+        const head = '<span></span>' + r.DAYS.map(d => `<span class="rawa-grid-h">${d}</span>`).join('');
+        const rows = st.members.map(m => `<span class="rawa-grid-name">${esc(m.name)}</span>` + m.sched.map((sid, d) => {
+            const info = r.slotInfo(sid);
+            return `<button type="button" class="rawa-grid-cell t-${info.kind}" data-grid="${esc(m.id)}" data-day="${d}" aria-label="${esc(m.name)}週${r.DAYS[d]}：${esc(info.name)}">${fa(info.icon)}<span>${esc(info.name)}</span></button>`;
+        }).join('')).join('');
+        const b = r.brushes().find(x => x.id === ui.brush);
+        sheet('全團課表', `<p class="rawa-note">點格子就排進「${esc(b ? b.name : '')}」。要換課程，回課表上選。</p><div class="rawa-grid">${head}${rows}</div>`, { wide: true });
+    }
+
+    // 跑一週
+    async function runWeek() {
+        const r = R();
+        if (ui.running) return;
+        ui.running = true; ui.skip = false; ui.day = 0; ui.fx = {};
+        closeSheet();
+        const rep = r.newReport(), plan = r.weekPlan();
+        renderAll();
+        for (let d = 0; d < 6; d++) {
+            if (!root) return;
+            ui.day = d;
+            const fx = r.stepDay(d, rep);
+            ui.fx = {}; fx.forEach(f => { ui.fx[f.id] = f; });
+            renderAll();
+            showFx(fx);
+            if (plan.eventDay === d) { ui.skip = false; await eventSheet(plan.event, rep); if (!root) return; renderAll(); }
+            await wait(ui.skip ? 140 : 1400);
+        }
+        ui.day = -1; ui.fx = {};
+        const done = r.endWeek(rep);
+        ui.running = false;
+        renderAll();
+        reportSheet(done);
+    }
+    function showFx(fx) {
+        const m = cur();
+        fx.forEach(f => {
+            const d = dolls.get(f.id);
+            if (d) {
+                const b = d.el.querySelector('.rawa-bubble');
+                if (b && (!ui.room || f.id === (m && m.id))) { b.textContent = f.bubble; b.classList.add('is-on'); setTimeout(() => b.classList.remove('is-on'), 1200); }
+                const fl = document.createElement('div');
+                fl.className = 'rawa-float' + (f.tone ? ' is-' + f.tone : '');
+                fl.textContent = f.float;
+                d.el.appendChild(fl);
+                setTimeout(() => fl.remove(), 1300);
+            }
+            const face = root.querySelector('[data-face="' + CSS.escape(f.id) + '"]');
+            if (face && !(d && !ui.room)) {
+                const p = document.createElement('span');
+                p.className = 'rawa-face-pop' + (f.tone === 'bad' ? ' is-bad' : '');
+                p.textContent = f.float;
+                face.appendChild(p);
+                setTimeout(() => p.remove(), 1300);
+            }
+        });
+    }
+    function eventSheet(ev, rep) {
+        return new Promise(res => {
+            const r = R(), ctx = r.eventCtx(ev);
+            const body = sheet(ev.title, `<div class="rawa-scene"><small>週${r.DAYS[Math.max(0, ui.day)]}</small>${esc(ev.text(r.get(), ctx))}</div>
+<div class="rawa-picks">${ev.choices.map((c, i) => `<button type="button" class="rawa-pick" data-ev="${i}"><b>${esc(c.label)}</b></button>`).join('')}</div>`, { noClose: true });
+            body.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-ev]');
+                if (!b) return;
+                const out = r.resolveEvent(ev, ctx, +b.dataset.ev, rep);
+                renderAll();
+                body.innerHTML = `<div class="rawa-scene">${esc(out)}</div><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-ev-ok>${fa('fa-play')}繼續</button></div>`;
+                body.querySelector('[data-ev-ok]').addEventListener('click', () => { closeSheet(); res(); });
+            });
+        });
+    }
+    function reportSheet(rep) {
+        const net = rep.earned - rep.spent;
+        const list = (arr, gold) => arr && arr.length ? `<ul class="rawa-list${gold ? ' is-gold' : ''}">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+        sheet(`第 ${rep.week} 週週報`, `<div class="rawa-sum">
+<div>收入<b class="is-good">+${money(rep.earned)}</b></div>
+<div>支出<b class="is-bad">-${money(rep.spent)}</b></div>
+<div>這週淨收支<b class="${net >= 0 ? 'is-good' : 'is-bad'}">${net >= 0 ? '+' : '-'}${money(Math.abs(net))}</b></div>
+<div>固定開銷<b>${money(rep.rent + rep.wages)}</b>房租 ${rep.rent}、薪水 ${rep.wages}${rep.royalty ? `、版稅 +${rep.royalty}` : ''}</div>
+</div>
+${rep.jobs.length ? '<p class="rawa-sec">完成的通告</p>' + list(rep.jobs, true) : ''}
+${rep.notes.length ? '<p class="rawa-sec">這週發生的事</p>' + list(rep.notes) : ''}
+${rep.forum && rep.forum.length ? '<p class="rawa-sec">論壇風向</p>' + list(rep.forum) : ''}
+${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}
+<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`);
+        if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
+    }
+
+    // 週日外出
+    function openOut() {
+        const r = R(), st = r.get();
+        sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。'}</p>
+<div class="rawa-picks">${r.outings().map(o => `<button type="button" class="rawa-pick" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa(o.icon)}<b>${esc(o.title)}</b><small>${esc(o.sub)}</small><small>${esc(o.desc)}</small></button>`).join('')}</div>`);
+    }
+    // 星探
+    function openScout() {
+        const r = R(), st = r.get();
+        const tiers = Object.entries(r.SCOUT).map(([k, t]) => `<button type="button" class="rawa-btn is-dark" data-tier="${k}" ${st.money < t.cost ? 'disabled' : ''}>${esc(t.name)} ${money(t.cost)}</button>`).join('');
+        const full = st.members.length >= r.MAX_MEMBERS;
+        const cands = (st.scoutPool || []).map(c => `<div class="rawa-cand">
+<div class="rawa-cand-face" data-cand-face="${esc(c.id)}"></div>
+<b>${esc(c.name)}</b><small>${esc(c.role)}・${'★'.repeat(c.stars)}・週薪 ${money(c.wage)}</small>
+<small>唱 ${c.vocal}　跳 ${c.dance}　魅 ${c.charm}　${esc(c.trait)}</small>
+<blockquote>${esc(c.note)}<br>— 黎昂</blockquote>
+<button type="button" class="rawa-btn ${c.signed ? '' : 'is-gold'}" data-sign="${esc(c.id)}" ${c.signed || full || st.money < c.signFee ? 'disabled' : ''}>${c.signed ? '已簽下' : full ? '人數已滿' : `簽下 ${money(c.signFee)}`}</button></div>`).join('');
+        const body = sheet('星探', `<p class="rawa-note">現在 ${st.members.length}／${r.MAX_MEMBERS} 人。選一種方式找人，會帶回四卷試鏡帶。</p>
+<div class="rawa-row">${tiers}</div>${cands ? `<div class="rawa-cands">${cands}</div>` : ''}`, { wide: true });
+        (st.scoutPool || []).forEach(c => {
+            if (!c.look) return;
+            Looks.face(c.look, 'calm').then(svg => { const el = body.querySelector('[data-cand-face="' + CSS.escape(c.id) + '"]'); if (el && svg) el.innerHTML = svg; });
+        });
+    }
+    // 帳本
+    function openLedger(confirmReset) {
+        const r = R(), st = r.get(), fc = r.weeklyCost();
+        const m = cur();
+        sheet('帳本', `<div class="rawa-sum">
+<div>現有資金<b>${money(st.money)}</b></div><div>每週固定開銷<b class="is-bad">-${money(fc.total)}</b>房租 ${fc.rent}、薪水 ${fc.wages}</div>
+<div>每週版稅<b class="is-good">+${money(r.royalty())}</b>${st.stage >= 3 ? '出道後照粉絲算' : '出道後才有'}</div><div>粉絲／口碑<b>${st.fans.toLocaleString()}／${st.rep}</b></div>
+</div>
+${m && st.members.length > 1 ? `<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="release">和${esc(m.name)}解約（違約金 ${money(400)}）</button></div>` : ''}
+<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="${confirmReset ? 'reset-yes' : 'reset'}">${confirmReset ? '確定清空，重新選團開始' : '清空存檔重開一局'}</button></div>`);
+    }
+
+    // Demo 試聽（還沒接生歌：兩版各一段合成音，先走通試聽→定稿→公演）
+    let audio = null, playing = '';
+    const TAKES = {
+        clean: { name: '清唱版', desc: '主唱開場，伴奏留白', notes: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 659.25], step: 0.42, wave: 'triangle', beat: false },
+        stage: { name: '舞台版', desc: '帶拍直接接副歌', notes: [659.25, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 880], step: 0.26, wave: 'sawtooth', beat: true },
+    };
+    function stopTake() {
+        if (audio) { try { audio.close(); } catch (e) {} audio = null; }
+        playing = '';
+        if (root) root.querySelectorAll('.rawa-take.is-playing').forEach(x => x.classList.remove('is-playing'));
+    }
+    function playTake(k) {
+        stopTake();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const tk = TAKES[k];
+        audio = new AC();
+        const ac = audio, now = ac.currentTime + 0.05, out = ac.createGain();
+        out.gain.value = 0.12; out.connect(ac.destination);
+        tk.notes.forEach((f, i) => {
+            const o = ac.createOscillator(), g = ac.createGain(), t = now + i * tk.step;
+            o.type = tk.wave; o.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + tk.step * 0.95);
+            o.connect(g); g.connect(out); o.start(t); o.stop(t + tk.step);
+            if (tk.beat && i % 2 === 0) {
+                const k2 = ac.createOscillator(), kg = ac.createGain();
+                k2.frequency.setValueAtTime(120, t); k2.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+                kg.gain.setValueAtTime(1.6, t); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+                k2.connect(kg); kg.connect(out); k2.start(t); k2.stop(t + 0.15);
+            }
+        });
+        playing = k;
+        const el = root.querySelector('[data-take="' + k + '"]');
+        if (el) el.classList.add('is-playing');
+        const dur = tk.notes.length * tk.step + 0.2;
+        setTimeout(() => { if (audio === ac) stopTake(); }, dur * 1000);
+    }
+    function openDemo() {
+        const st = R().get();
+        const wave = () => '<div class="rawa-wave">' + Array.from({ length: 24 }, (_, i) => `<i data-h="${18 + ((i * 37) % 70)}"></i>`).join('') + '</div>';
+        const card = (k) => `<div class="rawa-take${st.demo.final === k ? ' is-final' : ''}" data-take="${k}"><b>${TAKES[k].name}</b><small>${TAKES[k].desc}</small>${wave()}
+<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-play="${k}">${fa('fa-play')}試聽</button>
+<button type="button" class="rawa-btn ${st.demo.final === k ? '' : 'is-gold'}" data-final="${k}" ${st.demo.final === k ? 'disabled' : ''}>${st.demo.final === k ? '已定稿' : '定稿這版'}</button></div></div>`;
+        const body = sheet(`${st.demo.title}・試聽`, `<p class="rawa-note">評級 ${esc(st.demo.grade)}。定稿的那版上公演：清唱版讓「唱」的選項更穩，舞台版讓「跳」的選項更穩。</p>
+<div class="rawa-takes">${card('clean')}${card('stage')}</div>
+${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可以開公演。</p>' : (st.demo.final ? `<p class="rawa-note">粉絲到 500 就能開公演（現在 ${st.fans}）。</p>` : '')}`);
+        body.querySelectorAll('[data-h]').forEach(i => { i.style.height = i.dataset.h + '%'; });
+    }
+
+    // 公演（蓋滿整個窗）
+    const showDolls = [];
+    function openShow() {
+        const r = R(), st = r.get();
+        let el = root.querySelector('.rawa-show');
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'rawa-show';
+            el.innerHTML = `<div class="rawa-show-stage" data-r="show-stage"><div class="rawa-show-onair">ON AIR</div><div class="rawa-show-title">素顏企劃 RAW・出道公演</div></div><div class="rawa-show-panel" data-r="show-panel"></div>`;
+            root.appendChild(el);
+            const stage = el.querySelector('[data-r="show-stage"]');
+            const cast = st.members.slice().sort((a, b) => (b.vocal + b.dance + b.charm) - (a.vocal + a.dance + a.charm)).slice(0, 7);
+            showDolls.length = 0;
+            cast.forEach((m, i) => {
+                const d = document.createElement('div');
+                d.className = 'rawa-doll is-small';
+                d.innerHTML = `<div class="rawa-doll-fallback">${esc(m.name.slice(-1))}</div>`;
+                const n = cast.length;
+                d.style.left = (n === 1 ? 50 : 14 + i * (72 / (n - 1))) + '%';
+                d.style.bottom = (i % 2 ? '8%' : '14%');
+                stage.appendChild(d);
+                const slot = { el: d, c: null, m };
+                showDolls.push(slot);
+                Looks.char(m.look).then(c => { slot.c = c; });
+            });
+        }
+        const panel = el.querySelector('[data-r="show-panel"]');
+        const big = el.querySelector('.rawa-show-big');
+        if (big) big.remove();
+        const ss = st.showcase;
+        if (!ss) {
+            panel.innerHTML = `<p class="rawa-note">定稿：${st.demo.final === 'stage' ? '舞台版' : '清唱版'}。播出中會碰到三個狀況，每次選一種處理方式。</p>
+<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="show-close">先不要</button><button type="button" class="rawa-btn is-rose" data-act="show-start">${fa('fa-circle')}開始正式播出</button></div>`;
+            return;
+        }
+        if (ss.step < 3) {
+            const sc = r.showScenes()[ss.step];
+            panel.innerHTML = `${ss.react ? `<p class="rawa-note">${esc(ss.react)}</p>` : ''}
+<div class="rawa-scene"><small>LIVE ${ss.step + 1}／3・${esc(sc.act)}</small>${esc(sc.text)}</div>
+<div class="rawa-picks">${[sc.a, sc.b].map((c, i) => `<button type="button" class="rawa-pick" data-show-ch="${i}"><b>${esc(c.label)}</b><small>成功率 ${r.showRate(c.stat)}%</small></button>`).join('')}</div>`;
+            return;
+        }
+        const res = r.showResult();
+        el.querySelector('[data-r="show-stage"]').insertAdjacentHTML('beforeend', `<div class="rawa-show-big">${res.passed ? '通過' : '留級'}</div>`);
+        panel.innerHTML = `<p class="rawa-note">${res.passed ? '正式出道！之後每週照粉絲數拿版稅，品牌大案也會找上門。' : '差一點，回排練室再磨兩週。'}</p>
+<div class="rawa-sum"><div>公演收入<b class="is-good">+${money(res.money)}</b></div><div>新增粉絲<b>+${res.fans}</b></div></div>
+<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="show-finish">${fa('fa-house')}回到公司</button></div>`;
+    }
+    function drawShow(t) {
+        showDolls.forEach(s => {
+            if (!s.c || !s.el.isConnected) return;
+            let svg = '';
+            try { svg = s.c.frame({ view: 'front', t: t + s.el.offsetLeft / 300, motion: 'mic', expr: 'beam' }); } catch (e) { return; }
+            const fb = s.el.querySelector('.rawa-doll-fallback'); if (fb) fb.remove();
+            const old = s.el.querySelector(':scope > svg');
+            if (old) old.outerHTML = svg; else s.el.insertAdjacentHTML('afterbegin', svg);
+        });
+    }
+
+    // ── 事件
+    function onClick(e) {
+        const t = e.target;
+        const r = R();
+        const team = t.closest('[data-team]');
+        if (team) { r.startGame(team.dataset.team); ui.sel = null; setupLooks(); return; }
+        const face = t.closest('[data-face]');
+        if (face) { ui.sel = face.dataset.face; renderAll(); return; }
+        const br = t.closest('[data-brush]');
+        if (br && !ui.running) { ui.brush = br.dataset.brush; renderBoard(); return; }
+        const pl = t.closest('[data-place]');
+        if (pl) { ui.place = pl.dataset.place; renderCam(); return; }
+        const jo = t.closest('[data-job-open]');
+        if (jo) { ui.openJob = ui.openJob === jo.dataset.jobOpen ? null : jo.dataset.jobOpen; openJobs(); return; }
+        const jt = t.closest('[data-job-take]');
+        if (jt) { afterWin(r.acceptJob(jt.dataset.jobTake)); return; }
+        const ja = t.closest('[data-job-aud]');
+        if (ja) { afterWin(r.audition(ja.dataset.jobAud, cur().id, ja.dataset.style)); return; }
+        const jp = t.closest('[data-job-push]');
+        if (jp) { afterWin(r.pushIn(jp.dataset.jobPush, cur().id)); return; }
+        const gc = t.closest('[data-grid]');
+        if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); openAll(); return; }
+        const out = t.closest('[data-out]');
+        if (out) {
+            const res = r.goOut(out.dataset.out);
+            if (res && res.studio) { openDemo(); return; }
+            if (res && res.msg) { toast(res.msg, 'good'); closeSheet(); }
+            return;
+        }
+        const tier = t.closest('[data-tier]');
+        if (tier) { if (r.scoutRoll(tier.dataset.tier)) { Looks.assign().then(() => openScout()); openScout(); } return; }
+        const sg = t.closest('[data-sign]');
+        if (sg) { const c = (r.get().scoutPool || []).find(x => x.id === sg.dataset.sign); if (r.sign(sg.dataset.sign)) toast(`簽下${c ? c.name : ''}`, 'good'); openScout(); return; }
+        const pyb = t.closest('[data-play]');
+        if (pyb) { if (playing === pyb.dataset.play) stopTake(); else playTake(pyb.dataset.play); return; }
+        const fin = t.closest('[data-final]');
+        if (fin) { r.finalizeDemo(fin.dataset.final); toast(`定稿：${TAKES[fin.dataset.final].name}`, 'good'); openDemo(); return; }
+        const sc = t.closest('[data-show-ch]');
+        if (sc) { const ok = r.showChoose(+sc.dataset.showCh); toast(ok ? '成功！' : '有點小瑕疵', ok ? 'good' : 'bad'); openShow(); return; }
+        if (t.closest('#rawa-close')) { close(); return; }
+        const act = t.closest('[data-act]');
+        if (!act || act.disabled) return;
+        switch (act.dataset.act) {
+            case 'sheet-close': closeSheet(); break;
+            case 'go': runWeek(); break;
+            case 'skip': ui.skip = true; break;
+            case 'fold': ui.room = true; renderAll(); break;
+            case 'unfold': ui.room = false; renderAll(); break;
+            case 'all': openAll(); break;
+            case 'jobs': ui.openJob = null; openJobs(); break;
+            case 'weekdays': { const m = cur(); if (m) { r.applyWeekdays(m.id, ui.brush); toast('週一到週五排好了，週六和通告格沒動'); } break; }
+            case 'undo': if (r.undo()) toast('復原了一步'); break;
+            case 'out': openOut(); break;
+            case 'scout': openScout(); break;
+            case 'ledger': openLedger(false); break;
+            case 'reset': openLedger(true); break;
+            case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); renderAll(); break;
+            case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
+            case 'show': openShow(); break;
+            case 'show-start': r.showStart(); openShow(); break;
+            case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDolls.length = 0; break; }
+            case 'show-finish': { r.showFinish(); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDolls.length = 0; renderAll(); break; }
+        }
+    }
+    // 連刷：按下去那一格開始，拖過的格子都刷；放開算一筆（復原一次回到按下去之前）
+    function dayAt(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.rawa-day[data-day]') : null; }
+    function onDown(e) {
+        const cell = e.target.closest && e.target.closest('.rawa-day[data-day]');
+        if (!cell || ui.running || cell.disabled) return;
+        const m = cur();
+        if (!m) return;
+        e.preventDefault();
+        R().beginEdit();
+        ui.painting = true;
+        R().paint(m.id, +cell.dataset.day, ui.brush);
+    }
+    function onMove(e) {
+        if (!ui.painting || !root) return;
+        const cell = dayAt(e.clientX, e.clientY);
+        const m = cur();
+        if (cell && m) R().paint(m.id, +cell.dataset.day, ui.brush);
+    }
+    function onUp() { ui.painting = false; }
+
+    // ── 進出
+    async function setupLooks() {
+        const rt = await Looks.init();
+        if (!rt || !root) return;
+        if (await Looks.assign()) renderAll();
+        dolls.forEach(d => { d.look = null; });
+        renderAll();
+    }
+    function stop() {
+        clearInterval(timer); timer = 0;
+        if (offEmit) { offEmit(); offEmit = null; }
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        stopTake();
+        dolls.clear(); showDolls.length = 0;
+        root = null;
+        ui.running = false;
+    }
+    function close() {
+        const r = root;
+        stop();
+        if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome();
+        else if (r && r.parentNode) r.parentNode.removeChild(r);
+    }
+    async function launch(container) {
+        if (root) stop();
+        root = document.createElement('div');
+        root.className = 'rawa';
+        container.innerHTML = '';
+        container.appendChild(root);
+        root.innerHTML = '<div class="rawa-loading">讀取存檔…</div>';
+        await R().load();
+        if (!root) return;
+        shell();
+        offEmit = R().on(() => { if (root && !ui.painting) renderAll(); else if (root) { renderBoard(); } });
+        renderAll();
+        timer = setInterval(() => { tick(); if (showDolls.length) drawShow(performance.now() / 1000); }, 50);
+        setupLooks();
+    }
+
+    win.OS_RAW_UI = { launch, close };
+    window.OS_RAW_UI = win.OS_RAW_UI;
+})();

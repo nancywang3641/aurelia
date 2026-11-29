@@ -408,6 +408,7 @@
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
         bind, unbind,
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
+        look: charOf,               // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
         _binds: () => _binds,       // console 診斷用
         _eatOf, _reactOf,
     };

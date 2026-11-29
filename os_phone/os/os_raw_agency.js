@@ -1,0 +1,574 @@
+// ----------------------------------------------------------------
+// [檔案] os_phone/os/os_raw_agency.js
+// 職責：經紀公司養成「素顏企劃 RAW」的規則層：存檔、排課、跑一週、通告、面試、帶資進組、週日外出、星探、Demo、公演。
+//   不碰畫面；畫面在 os_raw_agency_ui.js（要排在這支後面）。
+//   數字和流程照 Nova 的原型 idol_agency.html（交接包 02-可操作面板）沿用，改的地方：
+//   - 開局先選男團或女團，練習生五人（原型三人、男女混）；名字照團別分兩組
+//   - 通告多了發件人、類型、規模三欄（交接包「經紀公司通告與演藝圈設計」）；面試、帶資進組都由「現在打開課表的那位」去
+//   - 一～五套用保留週六和已排的通告格（原型整週套用會把第六格改休息）
+//   - 每週可能抽到一件小事件，播放到那天停下來讓玩家選（規則事件，不叫模型）
+//   - Demo 完工後要先試聽、定稿（清唱版／舞台版），定稿影響公演三段檢定裡對應那一項的成功率
+// 存檔：OS_DB app_data（appId raw_agency、key save、不分故事），沒有 OS_DB 才退回 localStorage。
+// ----------------------------------------------------------------
+(function () {
+    'use strict';
+    const win = window.parent || window;
+
+    const APP_ID = 'raw_agency';
+    const LS_KEY = 'aurelia_raw_agency_v1';
+    const DAYS = ['一', '二', '三', '四', '五', '六'];
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const rand = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const uid = (p) => p + Math.random().toString(36).slice(2, 8);
+
+    // ── 每日課程（原型 BASE_SLOTS）；icon 是 Font Awesome 名稱
+    const SLOTS = {
+        vocal: { id: 'vocal', kind: 'train', icon: 'fa-microphone', name: '聲樂', cost: 150, sta: -14, mood: -2, stat: 'vocal', gain: [3, 5], bubble: '高音穩住了！' },
+        dance: { id: 'dance', kind: 'train', icon: 'fa-shoe-prints', name: '舞蹈', cost: 150, sta: -16, mood: -2, stat: 'dance', gain: [3, 5], bubble: '拍子抓到了！' },
+        charm: { id: 'charm', kind: 'train', icon: 'fa-wand-magic-sparkles', name: '魅力', cost: 150, sta: -12, mood: -1, stat: 'charm', gain: [3, 5], bubble: '對鏡頭不用假笑' },
+        rest:  { id: 'rest', kind: 'rest', icon: 'fa-bed', name: '休息', cost: 0, sta: +26, mood: +14, bubble: '終於可以睡懶覺…' },
+    };
+    const DEMO_COST = 250;
+    const STAT_NAME = { vocal: '唱功', dance: '舞技', charm: '魅力' };
+
+    // ── 通告（原型 JOB_TEMPLATES＋設計稿的發件人）。mode：direct 直接接｜audition 公開試鏡｜invite 指名邀請（刷出時才變）
+    //   type 決定卡片小圖：stage 舞台、variety 綜藝訪談、drama 戲劇短片、ad_food 食品、ad_wear 服飾、ad_drink 飲品、fan 粉絲活動
+    //   scale：街區／城市／頭部
+    const JOBS = [
+        { key: 'cafe',    mode: 'direct',   minStage: 1, minFans: 0,   from: '港邊食堂',         type: 'stage',   scale: '街區', title: '週末駐唱打工',       days: 2, expireW: 2, pay: 1100, fans: 45,  reqStat: 'vocal', reqVal: 20, sta: -12 },
+        { key: 'street',  mode: 'direct',   minStage: 1, minFans: 0,   from: '聲波廢墟',         type: 'stage',   scale: '街區', title: '拼盤夜暖場',         days: 1, expireW: 2, pay: 900,  fans: 95,  reqStat: 'dance', reqVal: 20, sta: -15, note: '同場：渡口頻率' },
+        { key: 'live',    mode: 'direct',   minStage: 1, minFans: 0,   from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '街區', title: '深夜素顏直播',       days: 1, expireW: 2, pay: 650,  fans: 75,  reqStat: 'charm', reqVal: 18, sta: -9 },
+        { key: 'unbox',   mode: 'audition', minStage: 1, minFans: 60,  from: '維斯頓娛樂 VGB',   type: 'variety', scale: '城市', title: '棚錄《練習室開箱》', days: 2, expireW: 3, pay: 2000, fans: 160, reqStat: 'charm', reqVal: 30, sta: -12, pushCost: 1100, q: '導播把燈打到最亮：「三秒內，介紹你們練習室最丟臉的一樣東西。」' },
+        { key: 'photo',   mode: 'audition', minStage: 1, minFans: 0,   from: 'NOVA 百貨環廊',    type: 'ad_wear', scale: '城市', title: '獨立潮牌平面試拍',   days: 2, expireW: 3, pay: 2400, fans: 140, reqStat: 'charm', reqVal: 32, sta: -14, pushCost: 1200, q: '攝影師皺眉：「我們要的是冷感素顏，不要營業假笑，你現場怎麼接？」' },
+        { key: 'drama',   mode: 'audition', minStage: 1, minFans: 80,  from: 'E 區獨立製作',     type: 'drama',   scale: '城市', title: '短劇《末班車》試鏡', days: 3, expireW: 3, pay: 2800, fans: 150, reqStat: 'charm', reqVal: 34, sta: -15, pushCost: 1500, q: '導演遞來一頁劇本：「你錯過末班車，手機剩 3% 電，打給誰？演給我看。」', note: '同場讀本：沈霧' },
+        { key: 'radio',   mode: 'audition', minStage: 1, minFans: 100, from: '深夜音樂電台',     type: 'variety', scale: '城市', title: '電台訪談清唱',       days: 2, expireW: 3, pay: 2600, fans: 170, reqStat: 'vocal', reqVal: 34, sta: -12, pushCost: 1400, q: '主持人突然遞過吉他：「聽說你們不做修音，現場清唱兩句聽聽？」' },
+        { key: 'food',    mode: 'audition', minStage: 2, minFans: 200, from: '埃格蒙德 AGRICORP', type: 'ad_food', scale: '城市', title: '港口早餐短片',       days: 2, expireW: 3, pay: 3600, fans: 220, reqStat: 'charm', reqVal: 36, sta: -12, pushCost: 1800, q: '導演說：「吃第一口飯的表情，要像三天沒回家。」' },
+        { key: 'osign',   mode: 'audition', minStage: 2, minFans: 240, from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '城市', title: '線上視訊簽售',       days: 2, expireW: 3, pay: 3000, fans: 230, reqStat: 'charm', reqVal: 38, sta: -12, pushCost: 1600, q: '主辦方問：「萬一彈幕有人刷你們是維斯頓邊角料，怎麼回？」' },
+        { key: 'drink',   mode: 'audition', minStage: 2, minFans: 300, from: 'NOVA 百貨環廊',    type: 'ad_drink', scale: '城市', title: '週末飲品快閃',      days: 1, expireW: 2, pay: 2200, fans: 260, reqStat: 'dance', reqVal: 38, sta: -14, pushCost: 1300, q: '場方要求：「一邊跳副歌一邊把飲料遞給第一排，不能灑。」' },
+        { key: 'fsign',   mode: 'audition', minStage: 2, minFans: 400, from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '城市', title: '線下見面簽售',       days: 3, expireW: 3, pay: 4800, fans: 390, reqStat: 'dance', reqVal: 44, sta: -18, pushCost: 2200, q: '場地方要求現場先走一段 30 秒高強度副歌驗收體能。' },
+        { key: 'honey',   mode: 'audition', minStage: 3, minFans: 600, from: '維斯頓娛樂 VGB',   type: 'variety', scale: '頭部', title: '蜜露少女幕後綜藝客串', days: 2, expireW: 2, pay: 6200, fans: 520, reqStat: 'vocal', reqVal: 48, sta: -14, pushCost: 3000, q: '蜜露少女的經紀人看著你：「前輩們的節目，不是讓新人來混臉熟的。準備了什麼？」' },
+        { key: 'ccg',     mode: 'audition', minStage: 3, minFans: 700, from: '白家天冠集團 CCG', type: 'stage',   scale: '頭部', title: '幻冠天城開幕夜暖場', days: 3, expireW: 3, pay: 8200, fans: 480, reqStat: 'dance', reqVal: 50, sta: -18, pushCost: 3200, q: '活動總監：「開幕夜只給你們四分鐘，第一個八拍就要讓全場抬頭。」' },
+    ];
+
+    // ── 個性（原型 TRAITS），note 是星探卡上的便條
+    const TRAITS = [
+        { key: 'perfectionist', name: '完美主義', note: '有自己的聲音，就是太愛跟自己過不去。' },
+        { key: 'stage',         name: '舞台型',   note: '鏡頭一開整個人就亮了，欠磨。' },
+        { key: 'viral',         name: '話題體質', note: '不做假笑也能自帶熱搜，挺稀有。' },
+        { key: 'stamina',       name: '鐵人耐操', note: '練到半夜還能笑著收工，這點我服。' },
+        { key: 'budget',        name: '勤儉持家', note: '會替公司省電費，先簽再說。' },
+        { key: 'moodmaker',     name: '氣氛擔當', note: '只要他在，練習室就不會冷場。' },
+    ];
+    const SUR = ['陳', '高', '蘇', '莊', '林', '周', '許', '顧', '沈', '江', '白', '唐', '溫', '宋', '程', '韓'];
+    const GIV = {
+        boy:  ['嶼', '澄', '敘', '承渝', '子謙', '言', '遙', '牧', '晏', '以恆', '知行', '霽', '朗', '亦辰', '星野'],
+        girl: ['以寧', '芮庭', '夏', '棠', '安', '若綺', '沁', '予涵', '語桐', '曦', '初', '嵐', '可葳', '映雪', '知夏'],
+    };
+    const ROLES = ['主唱', '主舞', '門面'];
+    const SCOUT = {
+        street: { name: '街頭／校園', cost: 400,  minS: 18, maxS: 28, signMin: 700,  signMax: 1200 },
+        circle: { name: '圈內挖角',   cost: 1100, minS: 26, maxS: 38, signMin: 1600, signMax: 2400 },
+        vip:    { name: '重金星探',   cost: 2200, minS: 34, maxS: 46, signMin: 2800, signMax: 3800 },
+    };
+    const MAX_MEMBERS = 10;
+
+    // ── 每週小事件：when(st) 成立才可能抽到；choices[i].run(st, ctx) 回一句結果
+    //   ctx.who＝事件主角（有些事件挑一位），ctx.day＝哪一天
+    const EVENTS = [
+        { key: 'aircon', title: '練習室冷氣壞了', text: () => '下午一點，練習室像蒸籠，鏡子上全是霧。',
+          when: () => true,
+          choices: [
+              { label: '叫師傅來修（ℛ 600）', run: (st) => { st.money -= 600; return '冷氣修好了，大家鬆了一口氣。'; } },
+              { label: '開窗硬撐', run: (st) => { st.members.forEach(m => { m.sta = clamp(m.sta - 8, 0, 100); m.mood = clamp(m.mood - 5, 0, 100); }); return '全員體力 -8、心情 -5。'; } },
+          ] },
+        { key: 'snack', title: '宿舍宵夜', text: (st, c) => `晚上十一點，${c.who.name}餓到在宿舍翻櫃子。`,
+          when: (st) => st.members.some(m => m.mood < 70), pickWho: (st) => st.members.slice().sort((a, b) => a.mood - b.mood)[0],
+          choices: [
+              { label: '請大家吃宵夜（ℛ 300）', run: (st) => { st.money -= 300; st.members.forEach(m => m.mood = clamp(m.mood + 8, 0, 100)); return '一人一碗泡麵加蛋，全員心情 +8。'; } },
+              { label: '叫大家早點睡', run: (st) => { st.members.forEach(m => m.sta = clamp(m.sta + 10, 0, 100)); return '燈十二點前關了，全員體力 +10。'; } },
+          ] },
+        { key: 'gift', title: '練習室門口的應援', text: () => '門口放著一袋手寫卡片和能量飲，署名是「第一排的人」。',
+          when: (st) => st.fans >= 150,
+          choices: [
+              { label: '拍照發到官帳道謝', run: (st) => { st.fans += 30; return '貼文被轉了幾百次，粉絲 +30。'; } },
+              { label: '收下，不公開', run: (st) => { st.rep = clamp(st.rep + 3, 0, 100); st.members.forEach(m => m.mood = clamp(m.mood + 4, 0, 100)); return '大家把卡片貼在鏡子旁，口碑 +3、心情 +4。'; } },
+          ] },
+        { key: 'quarrel', title: '兩個人吵起來了', text: (st, c) => `${c.who.name}和${c.other.name}為了站位在練習室吵起來。`,
+          when: (st) => st.members.length >= 2,
+          pickWho: (st) => st.members.slice().sort((a, b) => a.mood - b.mood)[0],
+          pickOther: (st, who) => pick(st.members.filter(m => m !== who)),
+          choices: [
+              { label: '你出面調解', run: (st, c) => {
+                  const ok = rand(1, 100) <= clamp(40 + c.who.charm, 30, 90);
+                  [c.who, c.other].forEach(m => m.mood = clamp(m.mood + (ok ? 6 : -6), 0, 100));
+                  return ok ? '兩人互相道歉，還多排了一次走位。' : '調解失敗，兩人整天沒說話，心情 -6。';
+              } },
+              { label: '讓他們自己處理', run: (st, c) => {
+                  const ok = Math.random() < 0.5;
+                  [c.who, c.other].forEach(m => m.mood = clamp(m.mood + (ok ? 4 : -10), 0, 100));
+                  return ok ? '吵完反而默契更好，心情 +4。' : '冷戰到週末，兩人心情 -10。';
+              } },
+          ] },
+        { key: 'scout', title: '有人在看練習', text: (st, c) => `一位戴帽子的人站在練習室門外，看${c.who.name}練了很久。`,
+          when: () => true, pickWho: (st) => st.members.slice().sort((a, b) => Math.max(b.vocal, b.dance, b.charm) - Math.max(a.vocal, a.dance, a.charm))[0],
+          choices: [
+              { label: `讓他即興表演一段`, run: (st, c) => {
+                  const best = Math.max(c.who.vocal, c.who.dance, c.who.charm);
+                  if (best >= 30) { st.fans += 40; c.who.mood = clamp(c.who.mood + 6, 0, 100); return '對方是音樂部落客，隔天發文推薦，粉絲 +40。'; }
+                  c.who.mood = clamp(c.who.mood - 4, 0, 100); return '表演卡了一下，對方禮貌點頭就走了。';
+              } },
+              { label: '低調，繼續練', run: (st, c) => { c.who.dance = clamp(c.who.dance + 1, 0, 120); c.who.vocal = clamp(c.who.vocal + 1, 0, 120); return '多練了一小時，唱跳各 +1。'; } },
+          ] },
+        { key: 'tired', title: '快撐不住了', text: (st, c) => `${c.who.name}練到一半蹲在地上，臉色發白。`,
+          when: (st) => st.members.some(m => m.sta < 30), pickWho: (st) => st.members.slice().sort((a, b) => a.sta - b.sta)[0],
+          choices: [
+              { label: '准他明天休息', run: (st, c) => { c.who._restNext = true; c.who.mood = clamp(c.who.mood + 6, 0, 100); return '明天那格改成休息，心情 +6。'; } },
+              { label: '讓他撐完這週', run: (st, c) => { ['vocal', 'dance', 'charm'].forEach(k => c.who[k] = clamp(c.who[k] + 1, 0, 120)); c.who.sta = clamp(c.who.sta - 10, 0, 100); c.who.mood = clamp(c.who.mood - 6, 0, 100); return '三項各 +1，但體力 -10、心情 -6。'; } },
+          ] },
+    ];
+
+    // ── 存檔
+    let st = null;
+    const listeners = new Set();
+    function emit() { listeners.forEach(fn => { try { fn(st); } catch (e) { console.warn('[RAW] 畫面更新失敗', e); } }); }
+    function on(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+    function newState() {
+        return {
+            v: 1,
+            phase: 'start',     // start 選團別 → play
+            team: null,         // boy｜girl
+            stage: 1,           // 1 練習生班（過月考）→ 2 錄首張 Demo → 3 出道
+            week: 1,
+            money: 15000, fans: 60, rep: 60,
+            sundayOutDone: false,
+            members: [],
+            scoutPool: [], scoutTier: 'street',
+            boardJobs: [], activeJobs: [],
+            demo: { unlocked: false, title: '首張 Demo', doneDays: 0, needDays: 6, quality: 0, grade: '', finished: false, final: '' },
+            showcase: null,     // 公演進行中 { step, score, react }
+            forum: [],
+            lastReport: null,
+        };
+    }
+    let _saveT = 0;
+    function save() {
+        clearTimeout(_saveT);
+        _saveT = setTimeout(_saveNow, 200);
+    }
+    async function _saveNow() {
+        if (!st) return;
+        const data = JSON.parse(JSON.stringify(st));
+        try {
+            if (win.OS_DB && win.OS_DB.saveAppData) { await win.OS_DB.saveAppData(APP_ID, 'save', data); return; }
+        } catch (e) { console.warn('[RAW] 存進資料庫失敗，改存本機', e); }
+        try {
+            const ok = win.AUI && win.AUI.lsSet ? win.AUI.lsSet(LS_KEY, JSON.stringify(data), '素顏企劃存檔') : (localStorage.setItem(LS_KEY, JSON.stringify(data)), true);
+            if (ok === false) console.warn('[RAW] 存檔沒存到');
+        } catch (e) { console.warn('[RAW] 存檔沒存到', e); }
+    }
+    async function load() {
+        let data = null;
+        try { if (win.OS_DB && win.OS_DB.getAppData) data = await win.OS_DB.getAppData(APP_ID, 'save'); } catch (e) { console.warn('[RAW] 讀資料庫失敗', e); }
+        if (!data) { try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { data = null; } }
+        st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
+        st.members.forEach(m => { if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest']; });
+        return st;
+    }
+    function get() { return st; }
+    function reset() { st = newState(); save(); emit(); }
+
+    // ── 練習生
+    function makeMember(team, tierKey, role, also) {
+        const t = SCOUT[tierKey || 'street'];
+        const tr = pick(TRAITS);
+        role = role || pick(ROLES);
+        let v = rand(t.minS, t.maxS), d = rand(t.minS, t.maxS), c = rand(t.minS, t.maxS);
+        if (role === '主唱') v += 8; else if (role === '主舞') d += 8; else c += 8;
+        const stars = v + d + c >= 102 ? 3 : v + d + c >= 78 ? 2 : 1;
+        // 名字不跟現有成員、這一批其他人撞（also＝同一批已經做好的）
+        const used = new Set((st ? st.members : []).concat(also || []).map(m => m.name));
+        let name = '';
+        for (let i = 0; i < 30 && (!name || used.has(name)); i++) name = pick(SUR) + pick(GIV[team] || GIV.boy);
+        return {
+            id: uid('m_'), name, role, team,
+            traitKey: tr.key, trait: tr.name, note: tr.note,
+            stars, signFee: Math.round(rand(t.signMin, t.signMax) / 100) * 100,
+            wage: stars === 3 ? 360 : stars === 2 ? 260 : 180,
+            vocal: v, dance: d, charm: c, sta: 92, mood: 82,
+            look: null, doing: '待機',
+            sched: role === '主唱' ? ['vocal', 'vocal', 'rest', 'vocal', 'charm', 'rest']
+                 : role === '主舞' ? ['dance', 'dance', 'rest', 'dance', 'charm', 'rest']
+                 : ['charm', 'charm', 'rest', 'vocal', 'dance', 'rest'],
+        };
+    }
+    function startGame(team) {
+        st = newState();
+        st.team = team === 'girl' ? 'girl' : 'boy';
+        const roles = ['主唱', '主舞', '門面', '主唱', '主舞'];
+        st.members = [];
+        roles.forEach(r => { const m = makeMember(st.team, 'street', r, st.members); m.signed = true; st.members.push(m); });
+        st.phase = 'play';
+        st.scoutPool = [];
+        refreshJobBoard();
+        save(); emit();
+    }
+
+    // ── 通告板
+    function refreshJobBoard() {
+        const pool = JOBS.filter(j => j.minStage <= st.stage && j.minFans <= st.fans);
+        const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+        const direct = shuffle(pool.filter(j => j.mode === 'direct'));
+        const aud = shuffle(pool.filter(j => j.mode === 'audition'));
+        const picked = [];
+        const take = (j, extra) => picked.push(Object.assign({ uid: uid('j_') }, j, { doneDays: 0, leftW: j.expireW, failed: false }, extra || {}));
+        direct.slice(0, 2).forEach(j => take(j));
+        aud.slice(0, 2).forEach(j => take(j));
+        // 指名邀請：有人單項 ≥ 32 或粉絲 ≥ 120，七成機會刷出一張（免試、酬勞 +25%）
+        if (st.members.length && (st.fans >= 120 || st.members.some(m => Math.max(m.vocal, m.dance, m.charm) >= 32)) && Math.random() < 0.72) {
+            const star = st.members.slice().sort((a, b) => Math.max(b.vocal, b.dance, b.charm) - Math.max(a.vocal, a.dance, a.charm))[0];
+            const base = aud[2] || aud[3] || direct[2];   // 不拿已經放上板的那幾張，免得同一份工作出現兩次
+            if (base) take(base, { mode: 'invite', inviteFor: star.id, inviteName: star.name, pay: Math.round(base.pay * 1.25), fans: Math.round(base.fans * 1.2), leftW: 2 });
+        }
+        st.boardJobs = picked;
+    }
+    function passRate(m, job) {
+        return clamp(Math.round(54 + (m[job.reqStat] - job.reqVal) * 2.4 + (m.traitKey === 'stage' ? 8 : 0)), 18, 95);
+    }
+    function _win(job) {
+        const i = st.boardJobs.findIndex(x => x.uid === job.uid);
+        if (i < 0) return null;
+        const won = st.boardJobs.splice(i, 1)[0];
+        st.activeJobs.push(won);
+        return won;
+    }
+    // 直接接或指名：免試
+    function acceptJob(jobUid) {
+        const job = st.boardJobs.find(x => x.uid === jobUid);
+        if (!job || job.mode === 'audition') return { ok: false };
+        const won = _win(job);
+        save(); emit();
+        return { ok: true, job: won, msg: `接下《${won.title}》` };
+    }
+    // 面試：style raw＝硬氣接招（口碑 +3、心情 +2）｜soft＝放軟（成功率 +8、心情 -6）
+    function audition(jobUid, memberId, style) {
+        const job = st.boardJobs.find(x => x.uid === jobUid), m = st.members.find(x => x.id === memberId);
+        if (!job || !m || job.failed) return { ok: false };
+        const soft = style === 'soft';
+        const rate = clamp(passRate(m, job) + (soft ? 8 : 0), 15, 96);
+        m.mood = clamp(m.mood + (soft ? -6 : 2), 0, 100);
+        if (rand(1, 100) <= rate) {
+            const won = _win(job);
+            if (!soft) { st.rep = clamp(st.rep + 3, 0, 100); st.forum.push(`【試鏡花絮】${m.name}在《${job.title}》面試不迎合假笑，反被甲方大讚。`); }
+            save(); emit();
+            return { ok: true, pass: true, job: won, msg: `面試通過，${m.name}拿下《${job.title}》` };
+        }
+        job.failed = true;
+        m.mood = clamp(m.mood - 6, 0, 100);
+        save(); emit();
+        return { ok: true, pass: false, msg: `${m.name}沒拿到《${job.title}》，還可以帶資進組` };
+    }
+    // 帶資進組：能力夠＝精準投資（口碑 +4）｜不夠＝皇族爭議（隊友心情 -12、口碑 -8）
+    function pushIn(jobUid, memberId) {
+        const job = st.boardJobs.find(x => x.uid === jobUid), m = st.members.find(x => x.id === memberId);
+        if (!job || !m || !job.pushCost || st.money < job.pushCost) return { ok: false };
+        const royal = m[job.reqStat] < job.reqVal;
+        st.money -= job.pushCost;
+        const won = _win(job);
+        won.pushTag = royal ? 'royal' : 'invest';
+        if (royal) {
+            st.rep = clamp(st.rep - 8, 0, 100);
+            st.members.forEach(x => { if (x !== m) x.mood = clamp(x.mood - 12, 0, 100); });
+            st.forum.push(`【論壇爆帖】${m.name}${STAT_NAME[job.reqStat]}才 ${m[job.reqStat]} 就帶資空降《${job.title}》，隊友粉絲連夜開撕。`);
+        } else {
+            st.rep = clamp(st.rep + 4, 0, 100);
+            st.forum.push(`【熱搜好評】VGB 砸資源推實力派${m.name}上《${job.title}》，路人說這才叫精準投資。`);
+        }
+        save(); emit();
+        return { ok: true, royal, job: won, msg: royal ? `帶資進組成功，但引來「皇族」爭議：隊友心情 -12、口碑 -8` : `精準投資，${m.name}拿下《${job.title}》，口碑 +4` };
+    }
+
+    // ── 排課
+    function brushes() {
+        const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
+        if (st.demo.unlocked && !st.demo.finished) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${st.demo.doneDays}/${st.demo.needDays} 天` });
+        st.activeJobs.forEach(j => list.push({ id: j.uid, name: j.title, icon: TYPE_ICON[j.type] || 'fa-clipboard', kind: 'job', sub: `${j.doneDays}/${j.days} 天`, job: j }));
+        return list;
+    }
+    const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart' };
+    function slotInfo(id) {
+        if (SLOTS[id]) return { name: SLOTS[id].name, icon: SLOTS[id].icon, kind: SLOTS[id].kind };
+        if (id === 'demo_rec') return { name: '錄 Demo', icon: 'fa-sliders', kind: 'demo' };
+        const j = st.activeJobs.find(x => x.uid === id);
+        if (j) return { name: j.title, icon: TYPE_ICON[j.type] || 'fa-clipboard', kind: 'job', job: j };
+        return { name: '休息', icon: SLOTS.rest.icon, kind: 'rest' };
+    }
+    // 復原：每一筆連刷或一次套用前存一份全團課表
+    const undoStack = [];
+    function beginEdit() { undoStack.push(st.members.map(m => ({ id: m.id, sched: m.sched.slice() }))); if (undoStack.length > 30) undoStack.shift(); }
+    function canUndo() { return undoStack.length > 0; }
+    function undo() {
+        const snap = undoStack.pop();
+        if (!snap) return false;
+        snap.forEach(s => { const m = st.members.find(x => x.id === s.id); if (m) m.sched = s.sched; });
+        save(); emit();
+        return true;
+    }
+    function paint(memberId, day, brushId) {
+        const m = st.members.find(x => x.id === memberId);
+        if (!m || day < 0 || day > 5 || m.sched[day] === brushId) return false;
+        m.sched[day] = brushId;
+        save(); emit();
+        return true;
+    }
+    // 一～五套用：週六不動、已排通告的格子不動
+    function applyWeekdays(memberId, brushId) {
+        const m = st.members.find(x => x.id === memberId);
+        if (!m) return false;
+        beginEdit();
+        for (let d = 0; d < 5; d++) if (!st.activeJobs.some(j => j.uid === m.sched[d])) m.sched[d] = brushId;
+        save(); emit();
+        return true;
+    }
+
+    // ── 跑一週：stepDay(d) 算一天、回每位的結果；事件在 weekPlan 裡先抽好哪天
+    function weekPlan() {
+        const pool = EVENTS.filter(e => e.when(st));
+        if (!pool.length || Math.random() > 0.65) return { eventDay: -1 };
+        return { eventDay: rand(0, 5), event: pick(pool) };
+    }
+    function _fx(m, bubble, float, tone, motion, expr) { return { id: m.id, bubble, float, tone: tone || '', motion: motion || 'idle', expr: expr || 'calm' }; }
+    function stepDay(d, rep) {
+        const out = [];
+        for (const m of st.members) {
+            let sid = m.sched[d];
+            if (m._restNext) { sid = 'rest'; delete m._restNext; }
+            if (m.sta < 12 && sid !== 'rest') {
+                m.sta = clamp(m.sta + 22, 0, 100); m.mood = clamp(m.mood - 6, 0, 100); m.doing = '過勞休養';
+                rep.notes.push(`${m.name}週${DAYS[d]}體力透支，被迫休養`);
+                out.push(_fx(m, '頭好暈…撐不住了', '強制休養', 'bad', 'idle', 'dizzy'));
+                continue;
+            }
+            const b = SLOTS[sid];
+            if (b) {
+                if (b.cost > 0 && st.money < b.cost) {
+                    m.doing = '沒錢自習'; m.sta = clamp(m.sta + 10, 0, 100);
+                    out.push(_fx(m, '公司沒錢付學費…', '改自習', 'bad', 'idle', 'meh'));
+                    continue;
+                }
+                st.money -= b.cost; rep.spent += b.cost;
+                const staD = b.sta < 0 && m.traitKey === 'stamina' ? Math.round(b.sta * 0.75) : b.sta;
+                m.sta = clamp(m.sta + staD, 0, 100);
+                m.mood = clamp(m.mood + b.mood + (m.traitKey === 'moodmaker' && b.kind === 'train' ? 1 : 0), 0, 100);
+                m.doing = b.name + '中';
+                if (b.stat) {
+                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * (m.mood < 35 ? 0.7 : 1)));
+                    m[b.stat] = clamp(m[b.stat] + g, 0, 120);
+                    const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
+                    out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
+                } else out.push(_fx(m, b.bubble, `體力 +${b.sta}`, 'good', 'idle', 'calm'));
+                continue;
+            }
+            if (sid === 'demo_rec' && st.demo.unlocked && !st.demo.finished) {
+                if (st.money < DEMO_COST) { m.doing = '缺錄音費'; out.push(_fx(m, '錄音室欠費進不去', `缺 ℛ${DEMO_COST}`, 'bad', 'idle', 'fret')); continue; }
+                st.money -= DEMO_COST; rep.spent += DEMO_COST;
+                m.sta = clamp(m.sta - 14, 0, 100); m.doing = '錄 Demo';
+                st.demo.doneDays++;
+                st.demo.quality = clamp(st.demo.quality + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)), 0, 100);
+                if (st.demo.doneDays >= st.demo.needDays) {
+                    st.demo.finished = true;
+                    st.demo.grade = st.demo.quality >= 85 ? 'S' : st.demo.quality >= 68 ? 'A' : 'B';
+                    rep.notes.push(`首張 Demo 完工，評級 ${st.demo.grade}，可以去試聽定稿了`);
+                    rep.demoDone = true;
+                    st.members.forEach(x => { x.sched = x.sched.map(s => s === 'demo_rec' ? 'rest' : s); });   // 錄完了，課表上剩下的錄音格換回休息
+                    out.push(_fx(m, 'Demo 終於錄完了！', `Demo ${st.demo.grade} 級`, 'good', 'mic', 'beam'));
+                } else out.push(_fx(m, '再重錄一軌副歌', `Demo ${st.demo.doneDays}/${st.demo.needDays}`, '', 'mic', 'calm'));
+                continue;
+            }
+            const job = st.activeJobs.find(x => x.uid === sid);
+            if (job) {
+                m.sta = clamp(m.sta + job.sta, 0, 100); m.doing = job.title;
+                job.doneDays++;
+                if (job.doneDays >= job.days) {
+                    const perf = m[job.reqStat] >= job.reqVal ? 1.15 : 0.9;
+                    const pay = Math.round(job.pay * perf), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
+                    st.money += pay; st.fans += fg; rep.earned += pay;
+                    rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉）`);
+                    st.activeJobs = st.activeJobs.filter(x => x.uid !== job.uid);
+                    st.members.forEach(x => { x.sched = x.sched.map(s => s === job.uid ? 'rest' : s); });
+                    out.push(_fx(m, '通告順利殺青！', `+ℛ${pay}`, 'good', 'bump', 'beam'));
+                } else out.push(_fx(m, `跑通告（${job.doneDays}/${job.days}）`, `進度 ${job.doneDays}/${job.days}`, '', 'phone', 'smug'));
+                continue;
+            }
+            m.sta = clamp(m.sta + 22, 0, 100); m.doing = '休息';
+            out.push(_fx(m, '沒排工作就先喘口氣', '體力 +22', 'good', 'idle', 'calm'));
+        }
+        save();
+        return out;
+    }
+    function eventCtx(ev) {
+        const who = ev.pickWho ? ev.pickWho(st) : pick(st.members);
+        const c = { who };
+        if (ev.pickOther) c.other = ev.pickOther(st, who) || who;
+        return c;
+    }
+    function resolveEvent(ev, ctx, i, rep) {
+        const ch = ev.choices[i];
+        if (!ch) return '';
+        const r = ch.run(st, ctx);
+        rep.notes.push(`${ev.title}：${r}`);
+        save();
+        return r;
+    }
+    function weeklyCost() {
+        const save_ = st.members.filter(m => m.traitKey === 'budget').length * 150;
+        const rent = Math.max(300, 650 - save_);
+        const wages = st.members.reduce((s, m) => s + (m.wage || 260), 0);
+        return { rent, wages, total: rent + wages };
+    }
+    function royalty() { return st.stage >= 3 ? Math.round(st.fans * 0.9) : 0; }
+    function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [] }; }
+    // 週六晚上結算：固定開銷、版稅、通告期限、下一週
+    function endWeek(rep) {
+        const fc = weeklyCost(), passive = royalty();
+        st.money += passive - fc.total;
+        rep.earned += passive; rep.spent += fc.total;
+        rep.rent = fc.rent; rep.wages = fc.wages; rep.royalty = passive;
+        const kept = [];
+        for (const j of st.activeJobs) {
+            j.leftW--;
+            if (j.leftW <= 0) {
+                st.money -= 400; rep.spent += 400;
+                rep.notes.push(`通告《${j.title}》逾期違約 -ℛ400`);
+                st.members.forEach(x => { x.sched = x.sched.map(s => s === j.uid ? 'rest' : s); });
+            } else kept.push(j);
+        }
+        st.activeJobs = kept;
+        rep.week = st.week;
+        rep.forum = st.forum.slice(-2);
+        st.forum = [];
+        st.week++;
+        st.sundayOutDone = false;
+        st.members.forEach(m => { m.doing = '週日休整'; });
+        refreshJobBoard();
+        st.lastReport = rep;
+        save(); emit();
+        return rep;
+    }
+
+    // ── 週日外出（原型 renderMap 的四個地點）
+    function avg(k) { return st.members.length ? Math.round(st.members.reduce((s, m) => s + m[k], 0) / st.members.length) : 0; }
+    function outings() {
+        const canExam = st.stage === 1 && avg('vocal') >= 34 && avg('dance') >= 34 && avg('charm') >= 34;
+        return [
+            { id: 'leon', icon: 'fa-wrench', title: 'E 區車廠', sub: '找黎昂', desc: '掛名負責人平常窩在這裡修車，偶爾能蹭到補貼和宵夜。', disabled: st.sundayOutDone },
+            { id: 'exam', icon: 'fa-building', title: 'VGB 會議室', sub: st.stage === 1 ? '申請月考' : '拜訪高層',
+              desc: st.stage === 1 ? (canExam ? '全團平均唱、跳、魅都到 34 了，通過就能錄首張 Demo。' : `全團平均唱、跳、魅都要 34 才能申請（現在 ${avg('vocal')}／${avg('dance')}／${avg('charm')}）。`) : '向莉安娜回報企劃進度，提升公司口碑。',
+              disabled: st.sundayOutDone || (st.stage === 1 && !canExam) },
+            { id: 'dorm', icon: 'fa-house', title: '練習生宿舍', sub: '找大家談心', desc: '一起吃泡麵聊心事，全員體力和心情都會回來。', disabled: st.sundayOutDone },
+            { id: 'studio', icon: 'fa-sliders', title: '錄音室', sub: '試聽 Demo',
+              desc: st.demo.finished ? (st.demo.final ? `已定稿：${st.demo.final === 'clean' ? '清唱版' : '舞台版'}。可以重聽。` : 'Demo 錄完了，去試聽兩個版本、選一版定稿。') : st.demo.unlocked ? `Demo 錄製中（${st.demo.doneDays}/${st.demo.needDays} 天），在課表排「錄 Demo」。` : '通過月考後才會拿到首張 Demo 企劃。',
+              disabled: !st.demo.finished, free: true },
+        ];
+    }
+    function goOut(id) {
+        if (id !== 'studio' && st.sundayOutDone) return null;
+        let msg = '';
+        if (id === 'leon') { st.money += 800; st.members.forEach(m => m.mood = clamp(m.mood + 10, 0, 100)); msg = '黎昂塞了 ℛ800 補貼和一箱冰飲，全員心情 +10'; }
+        else if (id === 'exam') {
+            if (st.stage === 1) { st.stage = 2; st.demo.unlocked = true; st.money += 2500; refreshJobBoard(); msg = '月考通過！獎金 ℛ2,500，課表多了「錄 Demo」'; }
+            else { st.rep = clamp(st.rep + 8, 0, 100); msg = '莉安娜點頭認可進度，口碑 +8'; }
+        } else if (id === 'dorm') { st.members.forEach(m => { m.sta = clamp(m.sta + 20, 0, 100); m.mood = clamp(m.mood + 18, 0, 100); }); msg = '全員體力 +20、心情 +18'; }
+        else if (id === 'studio') return { studio: true };
+        st.sundayOutDone = true;
+        save(); emit();
+        return { msg };
+    }
+
+    // ── 星探
+    function scoutRoll(tierKey) {
+        const t = SCOUT[tierKey];
+        if (!t || st.money < t.cost) return false;
+        st.money -= t.cost; st.scoutTier = tierKey;
+        const pool = [];
+        for (let i = 0; i < 4; i++) pool.push(makeMember(st.team, tierKey, null, pool));
+        st.scoutPool = pool;
+        save(); emit();
+        return true;
+    }
+    function sign(candId) {
+        const c = st.scoutPool.find(x => x.id === candId);
+        if (!c || c.signed || st.members.length >= MAX_MEMBERS || st.money < c.signFee) return false;
+        st.money -= c.signFee; c.signed = true;
+        st.members.push(Object.assign({}, c, { doing: '剛報到' }));
+        save(); emit();
+        return true;
+    }
+    function release(memberId) {
+        if (st.members.length <= 1) return false;
+        st.members = st.members.filter(x => x.id !== memberId);
+        st.money -= 400;
+        save(); emit();
+        return true;
+    }
+
+    // ── Demo 定稿、公演（原型 renderStage 三段檢定；定稿那版讓對應的選項 +10%）
+    function finalizeDemo(ver) { if (!st.demo.finished) return; st.demo.final = ver === 'stage' ? 'stage' : 'clean'; save(); emit(); }
+    function showReady() { return st.demo.finished && !!st.demo.final && st.fans >= 500; }
+    function showScenes() {
+        const by = (k) => st.members.slice().sort((a, b) => b[k] - a[k])[0] || {};
+        const v = by('vocal').name || '主唱', d = by('dance').name || v;
+        return [
+            { act: '開場', text: `燈光暗下，${v}的耳返突然爆音！`, a: { label: `${v}直接清唱壓場`, stat: 'vocal' }, b: { label: `${d}即興跳 15 秒撐住`, stat: 'dance' } },
+            { act: '副歌', text: '乾冰噴太濃，地板上的走位標記看不見了。', a: { label: '靠練習的肌肉記憶卡點', stat: 'dance' }, b: { label: '順著煙霧跟鏡頭互動', stat: 'charm' } },
+            { act: '定格', text: '評審問：「你們跟一般假笑偶像有什麼不同？」', a: { label: '再清唱兩句副歌回答', stat: 'vocal' }, b: { label: '大方素顏大笑回一句', stat: 'charm' } },
+        ];
+    }
+    function showRate(stat) {
+        let r = 45 + avg(stat) * 0.9;
+        if (st.demo.final === 'clean' && stat === 'vocal') r += 10;
+        if (st.demo.final === 'stage' && stat === 'dance') r += 10;
+        return clamp(Math.round(r), 25, 95);
+    }
+    function showStart() { if (!showReady()) return false; st.showcase = { step: 0, score: 0, react: '' }; save(); emit(); return true; }
+    function showChoose(i) {
+        const ss = st.showcase;
+        if (!ss || ss.step >= 3) return null;
+        const sc = showScenes()[ss.step], ch = i === 0 ? sc.a : sc.b;
+        const ok = rand(1, 100) <= showRate(ch.stat);
+        if (ok) ss.score++;
+        ss.react = ok ? '成功！全場氣氛沸騰。' : '有點小瑕疵，團員臨場硬撐過去了。';
+        ss.step++;
+        save(); emit();
+        return ok;
+    }
+    function showResult() {
+        const ss = st.showcase;
+        if (!ss || ss.step < 3) return null;
+        const passed = ss.score >= 2 || (avg('vocal') + avg('dance') + avg('charm')) >= 120;
+        return { passed, money: passed ? 6500 : 2200, fans: passed ? 680 : 180 };
+    }
+    function showFinish() {
+        const r = showResult();
+        if (!r) return;
+        st.money += r.money; st.fans += r.fans;
+        if (r.passed) st.stage = 3;
+        st.showcase = null;
+        refreshJobBoard();
+        save(); emit();
+    }
+
+    win.OS_RAW = {
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS,
+        load, get, save, reset, on, emit,
+        startGame,
+        brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,
+        weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, royalty,
+        passRate, acceptJob, audition, pushIn,
+        outings, goOut, avg,
+        scoutRoll, sign, release,
+        finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
+    };
+    window.OS_RAW = win.OS_RAW;
+})();

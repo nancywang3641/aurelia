@@ -867,6 +867,7 @@
             calendar:   () => window.OS_CALENDAR?.launch,   // 📅 VN 末尾的「日曆」鍵（手機殼的日曆 app 照留）
             landlord:   () => window.OS_LANDLORD?.launch,
             farm:       () => window.OS_FARM?.launch,   // 🌱 後院（農場＋牧場）：手機殼「後院」app 開進來，全螢幕
+            raw:        () => window.OS_RAW_UI?.launch, // 🎤 經紀公司養成「素顏企劃 RAW」：手機殼開進來，全螢幕
         };
         const getFn = GAME_APP_MAP[key];
         if (!getFn) return;
