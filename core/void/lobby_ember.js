@@ -98,7 +98,8 @@
     const MIX_SKINS = ['cream', 'peach', 'apricot', 'wheat', 'caramel', 'maple', 'cocoa', 'espresso', 'porcelain', 'ivory', 'linen', 'sand', 'olive', 'taupe', 'chestnut', 'walnut', 'umber'];
     const _isMix = (id) => typeof id === 'string' && id.indexOf('mix:') === 0;
     //   第四格（可選）＝染髮主色 6 位 hex（素顏企劃照試鏡照拼人用）：頭髮四塊照原本那頂的明暗關係換成這個色。
-    function _parseMix(id) { const a = String(id).slice(4).split('|'); return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null }; }
+    //   第五格（可選）＝自己那頂頭髮的登記名（setHair），頭照常客、頭髮換成那頂。
+    function _parseMix(id) { const a = String(id).slice(4).split('|'); return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null, hair: a[4] || null }; }
     const _female = (id) => /-(woman|girl)$/.test(id);
     let _packsAt = 0, _packsP = null;
     // 現在衣櫥快取裡有哪幾位常客的包（一分鐘看一次）：常客 id → 包
@@ -136,23 +137,38 @@
         const s = rt.probe && rt.probe.W && rt.probe.W.MOCHI_CLOTHES && rt.probe.W.MOCHI_CLOTHES.sets[id];
         return s ? { top: s.top, bottom: s.bottom, shoes: s.shoes, acc: (s.acc || []).slice(), colors: { top: null, bottom: null, shoes: null } } : null;
     }
-    async function _mixPack(rt, id) {
-        const m = _parseMix(id), packs = await _packs(rt), outfit = _outfitOf(rt, m.outfit);
-        let head = packs.get(m.head);
-        // 染髮的人是指定頭（不是從做好的包裡隨機挑）：那頂還沒做過包就先做一次（約 20 秒，之後存在衣櫥快取），做好的人順便留著當那位常客
-        if (!head && m.dye && outfit && rt.cast().some(g => g.id === m.head)) {
-            const c0 = await rt.character(m.head);
+    // 某位常客的角色包：做過就從衣櫥快取拿；bake＝還沒做過就先做一次（約 20 秒，之後存在衣櫥快取），做好的人順便留著當那位常客
+    async function _headPack(rt, gid, bake) {
+        const packs = await _packs(rt);
+        let head = packs.get(gid);
+        if (!head && bake && rt.cast().some(g => g.id === gid)) {
+            const c0 = await rt.character(gid);
             head = c0.pack;
-            if (!_chars.has(m.head)) _chars.set(m.head, { used: Date.now(), p: Promise.resolve({ c: c0, geo: _measure(c0) }) });
+            if (!_chars.has(gid)) _chars.set(gid, { used: Date.now(), p: Promise.resolve({ c: c0, geo: _measure(c0) }) });
             _packsP = null;
         }
+        return head || null;
+    }
+    async function _mixPack(rt, id) {
+        const m = _parseMix(id), outfit = _outfitOf(rt, m.outfit);
+        // 染髮的人是指定頭（不是從做好的包裡隨機挑），沒做過包就先做
+        const head = outfit ? await _headPack(rt, m.head, !!m.dye) : null;
         if (!head || !outfit) return null;
-        const pack = Object.assign({}, head, { outfit });
+        let pack = Object.assign({}, head, { outfit });
+        // 自己的一頂頭髮（lobby_hair_sheet.js 從四面圖拆的，灰階）：蓋掉那位常客的頭髮四塊，再照第四格染色。還沒登記就先用常客的頭髮
+        const own = m.hair && _hairs.get(m.hair);
+        if (own) {
+            pack = Object.assign(pack, { front: own.front || '', back: own.back || '', sideHair: { back: own.sideBack || '', front: own.sideFront || '' }, backHair: { back: '', front: own.backFront || '' } });
+            return m.dye ? _dyePack(pack, '#' + m.dye, own.src) : pack;
+        }
         return m.dye ? _dyePack(pack, '#' + m.dye) : pack;
     }
+    // 自己的頭髮登記處：key → { front, back, sideFront, sideBack, backFront, src(主色) }。存檔是叫的那邊自己存，這裡只放記憶體
+    const _hairs = new Map();
+    function setHair(key, parts) { if (key && parts) _hairs.set(String(key), parts); }
 
     // ---------- 染髮：頭髮四塊（正面前髮、正面後髮、側面、背面）裡的顏色照原本主色的明暗、彩度關係換成新主色 ----------
-    //   純黑、純白不動（那是遮罩和漸層用的）。主色＝四塊裡出現最多次的色。比主色暗的照比例壓暗，比主色亮的往白色那邊等比推。
+    //   純黑、純白不動（那是遮罩和漸層用的）。主色＝四塊裡的色照明暗排、照次數取中間那個。比主色暗的照比例壓暗，比主色亮的往白色那邊等比推。
     const HAIR_KEYS = ['front', 'back', 'sideHair', 'backHair'];
     const _HEX = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi;
     function _rgbOf(hex) { let h = hex.slice(1); if (h.length === 3) h = h.replace(/./g, c => c + c); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); }
@@ -169,12 +185,17 @@
         return '#' + [0, 8, 4].map(n => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('');
     }
     const _plain = (c) => /^#(?:000|fff|000000|ffffff)$/i.test(c);
-    function _dyePack(pack, target) {
+    function _dyePack(pack, target, srcHex) {
         const txt = (v) => typeof v === 'string' ? v : v ? JSON.stringify(v) : '';
         const count = new Map();
-        // 前髮有的頭是空的（短髮沒瀏海，頭髮全在後髮那塊）：四塊一起數
-        for (const key of HAIR_KEYS) for (const c of txt(pack[key]).match(_HEX) || []) { const k = c.toLowerCase(); if (!_plain(k)) count.set(k, (count.get(k) || 0) + 1); }
-        const src = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+        // 前髮有的頭是空的（短髮沒瀏海，頭髮全在後髮那塊）：四塊一起數；知道主色的（四面圖拆的）直接給
+        if (!srcHex) for (const key of HAIR_KEYS) for (const c of txt(pack[key]).match(_HEX) || []) { const k = c.toLowerCase(); if (!_plain(k)) count.set(k, (count.get(k) || 0) + 1); }
+        // 主色＝照明暗排、次數加權的中位數那色（出現最多次的常是陰影深色，拿它當主色整頂會被推亮）
+        let src = srcHex ? [srcHex] : null;
+        if (!src && count.size) {
+            const arr = [...count.entries()].sort((a, b) => _hsl(a[0])[2] - _hsl(b[0])[2]), half = arr.reduce((s, e) => s + e[1], 0) / 2;
+            let acc = 0; for (const e of arr) { acc += e[1]; if (acc >= half) { src = e; break; } }
+        }
         if (!src) return pack;
         const [hs, ss, ls] = _hsl(src[0]), [ht, st, lt] = _hsl(target), grey = ss < 0.08;
         const memo = new Map();
@@ -468,6 +489,10 @@
         bind, unbind,
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
         look: charOf,               // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
+        setHair,                    // 自己的一頂頭髮登記進來（長相 id 第五格指它）
+        // 四面圖那支（lobby_hair_sheet.js）用：拿某位常客的角色包（沒做過就做）、拿一個包做一個不進快取的人（用完自己 dispose）。都排同一條隊
+        headPack: (gid) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? _headPack(rt, gid, true) : null; }).catch(() => null)),
+        packChar: (pack, skin) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? rt.character({ id: 'sheet-' + Date.now(), skin: skin || null }, { pack }) : null; }).catch(() => null)),
         _binds: () => _binds,       // console 診斷用
         _eatOf, _reactOf,
     };

@@ -132,6 +132,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_lobby_cafe_pests', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_pests.js', key: 'voidLobbyCafePests' },   // 🐀🪳 書咖店況畫在大廳（老鼠、蟑螂、髒汙）；常客那支 mount 時叫它
     { name: 'void_lobby_cafe_regulars', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_regulars.js', key: 'voidLobbyCafeRegulars' },   // ☕ 書咖常客在書咖場景進出（三視圖拼走路圖、跳著走）；靠 lobby_stage 的 _b 橋，必須排它後面
     { name: 'void_lobby_ember', path: _AURELIA_EXT_BASE + '/core/void/lobby_ember.js', key: 'voidLobbyEmber' },   // 🫧 大廳小人接衣櫥活的那套（會呼吸、眨眼、吃東西）；拿不到衣櫥資料夾就不做事
+    { name: 'void_lobby_hair_sheet', path: _AURELIA_EXT_BASE + '/core/void/lobby_hair_sheet.js', key: 'voidLobbyHairSheet' },   // 💇 照頭髮四面圖給小人做一頂自己的頭髮（素顏企劃簽人用；要排在 lobby_ember 後面）
     { name: 'void_lobby_places', path: _AURELIA_EXT_BASE + '/core/void/lobby_places.js', key: 'voidLobbyPlaces' },   // 🧭 地點清單(單一真相)+立繪模式地點面板；讀 lobby_stage 的 _b 橋，必須排它後面
     { name: 'void_lobby_memory', path: _AURELIA_EXT_BASE + '/core/void/lobby_memory.js', key: 'voidLobbyMemory' },   // 🍸 紫薇的記憶迴廊（記憶吧檯展示櫃：抽一張，走進角色的過去）
     { name: 'void_lobby_decider', path: _AURELIA_EXT_BASE + '/core/void/lobby_decider.js', key: 'voidLobbyDecider' },   // 🎲 自己決定下一步的 NPC（書咖的丹：找路走路／小劇場／設置三格）；靠 lobby_stage 的 _b 橋，必須排它後面；整支拿掉＝丹回到站著
