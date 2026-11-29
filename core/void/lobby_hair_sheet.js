@@ -28,6 +28,7 @@
     const MARK_SVG = '<rect x="100" y="100" width="100" height="100" fill="#' + MARK + '"/>';
     // 陰影比模型畫的 #505050 亮：染色是照跟主色的明暗比例推，照原樣深色頭髮的陰影會黑成一片
     const COL = { fill: '#b0b0b0', shade: '#7c7c7c', ink: '#2e2e2e' };
+    const BODY = [207, 227, 255];   // 範本裡身體剪影的淺藍（#cfe3ff）
 
     // ── 小工具
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -242,9 +243,18 @@
                 const inner = morph(head, CW, CH, 4, false), feat = new Uint8Array(CW * CH);
                 for (let i = 0; i < feat.length; i++) if (inner[i] && !skinHead[i]) feat[i] = 1;
                 v.feat = keepBig(feat, CW, CH, 0, 20);
-                // 頭的外框線留著；頭中間以下、頭外面的東西（衣領、身體、手）一律塗白
+                // 頭的外框線留著；頭中間以下、頭外面的東西（衣領、身體、手）塗成一塊淺藍剪影：
+                //   模型要看得到肩膀、腰在哪，「到肩」「到腰」的長度才有東西對；淺藍彩度夠高，拆的時候不會被當成灰頭髮
                 const keep = morph(head, CW, CH, 3, true), mid = Math.round((top + bottom) / 2), d = id.data;
-                for (let y = mid; y < CH; y++) for (let x = 0; x < CW; x++) { const i = y * CW + x; if (!keep[i] || y > bottom + 2) { const k4 = i * 4; d[k4] = d[k4 + 1] = d[k4 + 2] = 255; } }
+                for (let y = mid; y < CH; y++) for (let x = 0; x < CW; x++) {
+                    const i = y * CW + x;
+                    const k4 = i * 4;
+                    // 頭外框線（膚色系）留著；貼著下巴的衣領線（深灰、深藍）會被當成描線，一樣塗掉
+                    if (keep[i] && y <= bottom + 2 && (head[i] || !isHair(d[k4], d[k4 + 1], d[k4 + 2]))) continue;
+                    const white = d[k4] > 240 && d[k4 + 1] > 240 && d[k4 + 2] > 240;
+                    if (white) d[k4] = d[k4 + 1] = d[k4 + 2] = 255;
+                    else { d[k4] = BODY[0]; d[k4 + 1] = BODY[1]; d[k4 + 2] = BODY[2]; }
+                }
                 cx.putImageData(id, 0, 0);
                 v.head = head; v.bottom = bottom; v.canvas = cv;
             }
@@ -280,9 +290,10 @@
         const who = opt && opt.girl ? 'young woman' : 'young man';
         return [
             'This sheet has the reference photo of a ' + who + ' on the left, and four bald chibi doll heads on the right: top left FRONT view, top right BACK view, bottom left SIDE view facing left, bottom right SIDE view facing right.',
-            'Paint the exact hairstyle from the photo onto all four bald heads, as one consistent hairstyle seen from each angle: same length, parting, bangs, layers, ponytail or tied parts. Long hair may hang below the head onto the empty white area.',
+            'Paint the exact hairstyle from the photo onto all four bald heads, as one consistent hairstyle seen from each angle: same length, parting, bangs, layers, ponytail or tied parts.',
+            'The flat pale blue shape under each head is the doll\'s small body, shown only for scale. Judge hair length against it: hair that reaches the shoulders or the waist in the photo should reach the doll\'s shoulders or waist. Long hair may hang over the pale blue body. Keep the pale blue body as it is.',
             'Hair colors must be flat grayscale only: main hair color light gray #B0B0B0, shading dark gray #505050, outlines pure black. No other hair colors, no gradients, no highlights.',
-            'Keep every head, face, eye, ear, its position and size exactly as given. Draw no body, neck, clothes, hats, hair accessories or text. Keep the left photo unchanged. Plain white background.',
+            'Keep every head, face, eye, ear, its position and size exactly as given. Do not draw clothes, hats, hair accessories or text. Keep the left photo unchanged. Plain white background.',
         ].join('\n\n');
     }
 
