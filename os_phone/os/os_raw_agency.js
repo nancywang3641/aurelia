@@ -722,6 +722,7 @@
         return out;
     }
     function runProject(pj, d, rep) {
+        const liveBoost = pj.kind === 'live' && helperOn('live');
         pj.doneDay = d;
         const who = st.members.filter(x => x.sched[d] === pj.uid);
         const n = who.length || 1, names = who.map(x => x.name).join('、');
@@ -742,6 +743,7 @@
             else st.forum.push(`【熱搜】${names}雙人直播的默契被剪成精華，CP 粉連夜做圖。`);
         } else { f = Math.round(25 + avgC + 6 * n); who.forEach(x => x.mood = clamp(x.mood + 6, 0, 100)); extra = '，大家心情 +6'; }
         who.forEach(x => { x.sta = clamp(x.sta + k.sta, 0, 100); x.mood = clamp(x.mood + 4, 0, 100); });
+        if (liveBoost) f = Math.round(f * 1.3);
         st.fans += f;
         pj.result = { bubble: pj.kind === 'live' ? '謝謝大家來看～' : '這組照片拍得好', float: `粉絲 +${f}`, tone: 'good' };
         rep.notes.push(`${pj.name}（${names}）：粉絲 +${f}${extra}`);
@@ -906,7 +908,17 @@
         stylist:{ name: '造型', spots: ['cafe', 'street'], desc: '魅力課每次多 +1' },
         photo:  { name: '攝影', spots: ['street', 'park', 'cafe'], desc: '拍物料漲的粉絲多三成' },
         driver: { name: '接送', spots: ['park', 'street'], desc: '每週房租雜支少 ℛ120' },
+        live:   { name: '直播指導', spots: [], desc: '開直播漲的粉絲多三成' },   // 只有固定人物會帶（許萊特）
     };
+    // 奧瑞亞世界書裡現成的人，週日偶遇碰得到。這裡只放名字、常出沒的地方、小人長相；
+    //   他是誰（身分、個性、外表、跟誰認識）不寫在程式裡，玩的時候從酒館的世界書讀（畫面那支 loadFixedLore → setFixedLore），
+    //   讀不到（網頁版、沒掛那本書）就不會碰到他。男團：熟了能簽成練習生；女團：熟了來幫忙開直播
+    const FIXED = {
+        xu: { name: '許萊特', book: '【奧瑞亞-人物核心】', gender: 'male', spots: ['street', 'cafe', 'park'], chance: 0.4,
+            app: { hair: 'short messy layered hair with a soft fringe', hairColor: 'silver blue', eyes: 'dark brown', skin: 'light', outfit: 'an oversized hoodie over a band tee, faded jeans and worn bright sneakers' } },
+    };
+    const fixedLore = {};   // 名冊 key → 從世界書讀到的那張卡（只放記憶體，不進存檔）
+    function setFixedLore(key, text) { if (FIXED[key]) fixedLore[key] = String(text || ''); }
     const PEOPLE_CAP = 18;
     const helperOn = (k) => (st.people || []).some(p => p.helping && p.help === k);
     // 這次出門碰到誰：先看在這裡認識、還沒到「願意」的人（四成五又碰到），再看要不要碰到新的人（五成五）
@@ -917,6 +929,13 @@
             p.v = clamp(p.v + 10, 0, 100); p.last = st.week;
             const lines = (p.again || []).filter(Boolean);
             return { kind: 'again', id: p.id, name: p.name, text: lines.length ? lines[(p.seen = (p.seen || 0) + 1) % lines.length] : `又在${SPOTS[spot].title}碰到${p.name}，聊了幾句。`, dv: 10 };
+        }
+        // 世界書裡現成的人：還沒認識、這裡是他常出沒的地方，先問他
+        for (const [key, f] of Object.entries(FIXED)) {
+            if (!fixedLore[key] || (st.people || []).some(p => p.fixed === key) || !f.spots.includes(spot) || Math.random() > f.chance) continue;
+            const boy = st.team !== 'girl';
+            return { kind: 'new', spot, place: SPOTS[spot].title, role: boy ? 'trainee' : 'helper', help: boy ? null : 'live', gender: f.gender,
+                fixed: key, name: f.name, about: fixedLore[key], app: f.app };
         }
         if ((st.people || []).length >= PEOPLE_CAP || Math.random() > 0.55) return null;
         let kind = pick(SPOTS[spot].kinds);
@@ -940,8 +959,8 @@
     // 模型寫好的人收進名片盒
     function addPerson(ask, w) {
         if (!ask || !w || !w.name) return null;
-        const p = { id: uid('c_'), spot: ask.spot, place: ask.place, role: ask.role, help: ask.help || null, gender: ask.gender, regular: ask.regular || null,
-            look: ask.look || null, name: w.name, age: w.age || null, title: w.title || '', card: w.card || '', found: w.found || '', life: w.life || '',
+        const p = { id: uid('c_'), spot: ask.spot, place: ask.place, role: ask.role, help: ask.help || null, gender: ask.gender, regular: ask.regular || null, fixed: ask.fixed || null,
+            look: ask.look || null, name: ask.fixed ? ask.name : w.name, age: w.age || null, title: w.title || '', card: w.card || '', found: w.found || '', life: w.life || '',
             personality: w.personality || '', voice: w.voice || '', want: w.want || '', next: w.next || '', again: w.again || [], app: w.app || null,
             scene: w.scene || '', buddy: w.buddy || null,   // 認識那天演的那場戲（名片盒能重看）、那天跟著出門的練習生
             v: 8, last: st.week, met: st.week };
@@ -1063,7 +1082,7 @@
         passRate, acceptJob, audition, pushIn,
         outings, goOut, avg,
         BOND_STAGES, contacts, OFFICE, officeLevel,
-        SPOTS, HELP, addPerson, personById, signPerson, signFeeOf, hireHelper, helperOn,
+        SPOTS, HELP, FIXED, setFixedLore, addPerson, personById, signPerson, signFeeOf, hireHelper, helperOn,
         REQ_KIND, isBlock, trayBlocks, canPlace, placeBlock, unplace, requestRoll, answerRequest, addMeet,
         scoutRoll, sign, release,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,

@@ -46,6 +46,7 @@
     const HAIR_HEX = {
         'jet black': '2a2830', 'dark brown': '4a352c', 'chestnut brown': '7b4c35', 'ash grey': '8f8d94', 'platinum blonde': 'e8dbb5', 'blue-black': '262c40',
         'copper red': 'b0532f', 'honey brown': 'b0814a', 'dusty pink-brown': 'a87470', 'silver white': 'dcdee6', 'dark navy': '2c3758', 'warm caramel': 'a8703f',
+        'silver blue': '9fb4d6',   // 只給世界書裡現成的人用（規則層 FIXED），模型的清單沒有
     };
     // 衣櫥色票的 caramel 偏深，插畫的 tan 其實只是小麥色
     const SKIN_OF = { fair: 'cream', light: 'apricot', 'warm beige': 'sand', tan: 'wheat', olive: 'olive', golden: 'wheat' };
@@ -126,7 +127,7 @@
         SYS: [
             '你要替一款偶像經紀公司養成遊戲寫「經紀人週日出門時偶然遇到的一個人」。遊戲設定在一座虛構的現代城市。玩家是一個快被母公司砍掉的練習生班的經紀人，週日帶著練習生出門辦點事，碰巧認識了這個人。',
             '這不是星探面試：對方不知道你在找人，你也不能一見面就說要簽他。這次只是認識，他留了一張名片給你，之後要慢慢熟起來。',
-            '<person> 裡寫了在哪裡遇到、他大概是什麼樣的人（可能成為練習生的人，或是之後能來幫忙的人）、性別；如果有寫名字和他在書咖的習慣，就照那個人寫，不要改名字。',
+            '<person> 裡寫了在哪裡遇到、他大概是什麼樣的人（可能成為練習生的人，或是之後能來幫忙的人）、性別；如果有寫名字和他在書咖的習慣，就照那個人寫，不要改名字。有 about 的是這個世界裡已經有的人，名字、年紀、身分、個性、外表、他跟誰認識全部照 about 寫，不准改、不准加感情線；長相那幾項不用寫。',
             '',
             '全部用繁體中文寫下面這些：',
             '- name：中文全名或大家怎麼叫他（有給名字就原封不動抄）。新的人兩到三個字，像在華語城市長大的人真的會叫的名字，不要跟 <taken> 裡的名字共用字，不要網路小說那種輕飄飄的名字。',
@@ -162,7 +163,8 @@
             if (L && ask.role === 'trainee') lines.push('<options>\nhair: ' + L.hair[team].join(' | ') + '\nhair_color: ' + L.hairColor.join(' | ') + '\neyes: ' + L.eyes.join(' | ') + '\nskin: ' + L.skin.join(' | ') + '\n</options>');
             lines.push('<person>\nwhere: ' + (this.SPOT_EN[ask.spot] || ask.place) + '（' + ask.place + '）\ngender: ' + ask.gender +
                 '\nwho: ' + (ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
-                (ask.regular ? '\nname: ' + ask.name + '\nat the book cafe: ' + ask.typeLabel + (ask.traits && ask.traits.length ? '，' + ask.traits.join('、') : '') : '') + '\n</person>');
+                (ask.regular ? '\nname: ' + ask.name + '\nat the book cafe: ' + ask.typeLabel + (ask.traits && ask.traits.length ? '，' + ask.traits.join('、') : '') : '') +
+                (ask.fixed ? '\nname: ' + ask.name + '\nabout: ' + ask.about + (ask.role === 'helper' ? '\n（這一局是女團，他熟了以後會來幫忙開直播）' : '\n（這一局是男團，他熟了以後說不定願意當練習生）') : '') + '\n</person>');
             if (ask.buddy) lines.push('<buddy>\n名字：' + ask.buddy.name + '\n位置：' + ask.buddy.role + '\n個性：' + ask.buddy.trait + (ask.buddy.voice ? '\n講話：' + ask.buddy.voice : '') + (ask.buddy.tagline ? '\n' + ask.buddy.tagline : '') + '\n</buddy>');
             // 劇本格式照 VN 指令那一份（跟大廳小劇場、地圖番外同一份）；拿不到就給最基本的
             let proto = '';
@@ -175,7 +177,7 @@
             finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
             if (!raw) return null;
             const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
-            const name = ask.regular ? ask.name : tag('name');
+            const name = ask.regular || ask.fixed ? ask.name : tag('name');
             if (!/^[一-鿿]{2,4}$/.test(name) || taken.includes(name)) return null;
             const w = { name, title: tag('title').slice(0, 30), card: tag('card').slice(0, 80) };
             const age = parseInt(tag('age'), 10); if (age >= 14 && age <= 60) w.age = age;
@@ -185,7 +187,8 @@
             // 劇本：完整一對才用；被截斷的補上收尾（照大廳小劇場的做法）
             const full = raw.match(/<content>[\s\S]*?<\/content>/i), open = raw.match(/<content>[\s\S]*/i);
             w.scene = full ? full[0].trim() : open ? open[0].trim() + '\n</content>' : '';
-            if (ask.role === 'trainee' && L) {
+            if (ask.app) w.app = Object.assign({}, ask.app);
+            else if (ask.role === 'trainee' && L) {
                 const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
                 w.app = { hair: inList(L.hair[team], tag('hair')) || L.hair[team][0], hairColor: inList(L.hairColor, tag('hair_color')) || 'dark brown', eyes: inList(L.eyes, tag('eyes')) || L.eyes[0], skin: inList(L.skin, tag('skin')) || 'light' };
                 const of = tag('outfit'); if (/^[\x20-\x7e]{4,120}$/.test(of)) w.app.outfit = of;
@@ -1631,7 +1634,30 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome();
         else if (r && r.parentNode) r.parentNode.removeChild(r);
     }
+    // 世界書裡現成的人（規則層 FIXED）：從酒館的世界書讀他那張卡交給規則層；感情線那段剪掉（這裡只碰得到人，不談戀愛）。
+    //   讀不到（網頁版沒有酒館世界書、沒掛那本）就不給，規則層就不會讓他出現
+    let loreTried = false;
+    async function loadFixedLore() {
+        if (loreTried) return;
+        loreTried = true;
+        const TH = win.TavernHelper || window.TavernHelper || win.AureliaAPI || window.AureliaAPI;
+        if (!TH || !TH.getLorebookEntries) return;
+        const books = {};
+        for (const [key, f] of Object.entries(R().FIXED || {})) {
+            try {
+                if (!books[f.book]) books[f.book] = (await TH.getLorebookEntries(f.book)) || [];
+                const e = books[f.book].find(x => x && x.content && (String(x.comment || '').indexOf(f.name) >= 0 || String(x.content).indexOf('角色卡：' + f.name) === 0));
+                if (!e) continue;
+                let txt = String(e.content);
+                const cut = txt.search(/（[^）\n]*感情線|感情線[:：]|暗戀/);
+                if (cut > 0) txt = txt.slice(0, cut);
+                txt = txt.split('\n').filter(l => !/暗戀|戀人|曖昧|感情線|CP/.test(l)).join('\n').trim();
+                if (txt.length > 40) R().setFixedLore(key, txt.slice(0, 2400));
+            } catch (err) { console.warn('[RAW] 讀世界書的人物沒讀到', f.name, err); }
+        }
+    }
     async function launch(container) {
+        loadFixedLore();
         if (root) stop();
         root = document.createElement('div');
         root.className = 'rawa';
