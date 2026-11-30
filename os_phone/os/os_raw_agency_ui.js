@@ -1152,7 +1152,8 @@ ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button
     }
     // ── 辦公室的單子：每一樣都畫成那件東西本身（帳冊、電話留言便條、名片、牛皮紙資料夾、筆電螢幕），不再是深色框裡疊卡片
     const LEON_PIC = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/leon_chibi.webp';
-    const PIC_OF = { leon: LEON_PIC, tri: TRI_PIC };
+    const LIANA_PIC = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/liana_chibi.webp';
+    const PIC_OF = { leon: LEON_PIC, liana: LIANA_PIC, tri: TRI_PIC };
     const hashOf = (s) => { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h; };
     const picOf = (p, cls) => PIC_OF[p.id] ? `<img class="${cls}" src="${PIC_OF[p.id]}" alt="">` : `<span class="${cls} is-init" data-ct-face="${esc(p.id)}">${esc(p.name.slice(0, 1))}</span>`;
     // 偶遇的人用他的衣櫥頭像
