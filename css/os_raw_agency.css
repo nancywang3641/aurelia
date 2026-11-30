@@ -491,3 +491,13 @@
     .rawa-board-id .rawa-board-title { font-size: 20px; }
     .rawa-board-id .rawa-who { gap: 2px 10px; font-size: 13px; }
 }
+
+/* 辦公室的白板：置中攤開一塊白板，通告卡像貼在上面的單子 */
+.rawa-sheet.is-whiteboard { background: linear-gradient(180deg, #fbfaf7, #efece6); color: #2d2a33; border: 10px solid #b7bac0; box-shadow: inset 0 0 0 1px #8e9198, 0 20px 60px #000a; border-radius: 10px; }
+.rawa-sheet.is-whiteboard .rawa-sheet-head { border-bottom: 2px solid #d7d3cc; }
+.rawa-sheet.is-whiteboard .rawa-sheet-head h2 { color: #2b4a7a; font-family: "Kaiti TC", "DFKai-SB", "標楷體", var(--rawa-serif); font-size: 24px; }
+.rawa-sheet.is-whiteboard .rawa-sheet-close { border-color: #c9c5bd; color: #5b5560; }
+.rawa-sheet.is-whiteboard .rawa-sec { color: #a3364a; }
+.rawa-sheet.is-whiteboard .rawa-note { color: #5b5560; }
+.rawa-sheet.is-whiteboard .rawa-list { background: #fff; color: #2d2a33; }
+.rawa-sheet.is-whiteboard .rawa-job { box-shadow: 0 3px 8px #0003; }

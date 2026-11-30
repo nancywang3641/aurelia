@@ -49,6 +49,7 @@
         lobby_theater:  { name: '大廳小劇場', theme: 'base',  end: 'home',  official: true },   // 書咖、偷窺、送餐、小機培養室重看
         memory_theater: { name: '記憶迴廊',   theme: 'base',  end: 'own' },                     // 紫薇的吧檯（lobby_memory.js）
         map_theater:    { name: '地圖小劇場', theme: 'story', end: 'story', official: true },   // 地圖設施的多視角：主線的分支
+        raw_theater:    { name: '素顏企劃',   theme: 'base',  end: 'own' },                     // 經紀公司養成週日偶遇（os_raw_agency_ui.js），演完交回遊戲；立繪用衣櫥小人（vn_core_stage.js 的 _youngSprite）
     };
     const THEATER_ID = { test: (id) => Object.prototype.hasOwnProperty.call(SIDE_PLAYS, String(id || '')) };
     const OFFICIAL_THEATER = { test: (id) => !!(THEATER_ID.test(id) && SIDE_PLAYS[id].official) };

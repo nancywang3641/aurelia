@@ -236,10 +236,15 @@
             tryNext();
         },
 
-        // 記憶迴廊演到他小時候：null＝照舊（主線、別種小劇場、不是小時候）；''＝不放立繪；網址＝放小時候那張。
-        //   誰是小時候由 lobby_memory.js 每一幕開演前定好（LobbyMemory.youngSprite），這裡只問，大人的立繪一律不准出來
+        // 這一場戲自己給立繪、不准往下找（也不准 AI 生）：null＝照舊（主線、別種小劇場）；''＝不放立繪；網址＝放這張。
+        //   記憶迴廊演到他小時候：誰是小時候由 lobby_memory.js 每一幕開演前定好（LobbyMemory.youngSprite），大人的立繪一律不准出來。
+        //   素顏企劃的偶遇：練習生和碰到的人都是衣櫥小人（OS_RAW_UI.spriteOf 開演前先拍好），路人、經紀人不放
         _youngSprite: function(name) {
             const sp = this.sidePlay ? this.sidePlay() : null;
+            if (sp && sp.id === 'raw_theater') {
+                const U = win.OS_RAW_UI || window.OS_RAW_UI;
+                return (U && U.spriteOf && U.spriteOf(name)) || '';
+            }
             if (!sp || sp.id !== 'memory_theater') return null;
             const M = win.LobbyMemory || window.LobbyMemory;
             const u = (M && M.youngSprite) ? M.youngSprite(name) : undefined;

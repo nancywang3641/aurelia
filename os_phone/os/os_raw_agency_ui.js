@@ -144,8 +144,15 @@
             '',
             '寫成一個有自己生活的真人，不要每句都在講夢想，也不要寫成完美的人。',
             '',
+            '寫完人以後，把「你們怎麼遇到的」那一段演成一場短短的劇（視覺小說劇本），包在 <content></content> 裡：',
+            '- 在場的有：經紀人（玩家）、<buddy> 裡那位跟著出門的練習生、這個人；路人、店員可以有一兩句，沒有立繪。',
+            '- 旁白用第二人稱「你」寫經紀人；經紀人開口時角色名寫「經紀人」。練習生和這個人照各自的口氣說話。',
+            '- 照 found 寫的經過演：先交代這趟出門是來做什麼的，接著現場出一點小狀況或小摩擦，你們因此搭上話，聊兩三個來回，最後他把名片給你（或約了下次）。不要一見面就說要簽他、不要提星探。',
+            '- 二十到三十行左右，一場戲就好，不要換場。',
+            '',
             '只輸出下面的格式，不要其他文字：',
             '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit></person>',
+            '<content>（劇本）</content>',
         ].join('\n'),
         async write(ask) {
             const r = R(), st = r.get(), L = r.LOOKS;
@@ -156,7 +163,16 @@
             lines.push('<person>\nwhere: ' + (this.SPOT_EN[ask.spot] || ask.place) + '（' + ask.place + '）\ngender: ' + ask.gender +
                 '\nwho: ' + (ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
                 (ask.regular ? '\nname: ' + ask.name + '\nat the book cafe: ' + ask.typeLabel + (ask.traits && ask.traits.length ? '，' + ask.traits.join('、') : '') : '') + '\n</person>');
-            const raw = await People.chat([{ role: 'system', content: this.SYS }, { role: 'user', content: lines.join('\n') }], 'raw_meet', '素顏企劃・週日偶遇的人');
+            if (ask.buddy) lines.push('<buddy>\n名字：' + ask.buddy.name + '\n位置：' + ask.buddy.role + '\n個性：' + ask.buddy.trait + (ask.buddy.voice ? '\n講話：' + ask.buddy.voice : '') + (ask.buddy.tagline ? '\n' + ask.buddy.tagline : '') + '\n</buddy>');
+            // 劇本格式照 VN 指令那一份（跟大廳小劇場、地圖番外同一份）；拿不到就給最基本的
+            let proto = '';
+            try { const VT = win.VoidTerminal || window.VoidTerminal; if (VT && VT.getVnProtocol) proto = await VT.getVnProtocol(); } catch (e) {}
+            const sys = this.SYS + '\n\n【視覺小說劇本格式（<content> 裡照這個寫）】\n' + (proto || '每句一行 [Char|角色名|表情|「台詞」]，表情從 Neutral/Happy/Sad/Angry/Surprised/Think 擇一；旁白一行寫成 [Narrator|旁白內容]。');
+            const prev = win.__AURELIA_SUMMARIZING;
+            win.__AURELIA_SUMMARIZING = true;   // 生成這段時擋住主線的狀態抽取（跟大廳小劇場一樣）
+            let raw;
+            try { raw = await People.chat([{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }], 'raw_meet', '素顏企劃・週日偶遇的人'); }
+            finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
             if (!raw) return null;
             const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
             const name = ask.regular ? ask.name : tag('name');
@@ -166,6 +182,9 @@
             for (const k of ['found', 'life', 'personality', 'voice', 'want', 'next']) w[k] = tag(k).slice(0, 500);
             w.again = [tag('again1'), tag('again2')].filter(Boolean).map(x => x.slice(0, 300));
             if (!w.found) return null;
+            // 劇本：完整一對才用；被截斷的補上收尾（照大廳小劇場的做法）
+            const full = raw.match(/<content>[\s\S]*?<\/content>/i), open = raw.match(/<content>[\s\S]*/i);
+            w.scene = full ? full[0].trim() : open ? open[0].trim() + '\n</content>' : '';
             if (ask.role === 'trainee' && L) {
                 const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
                 w.app = { hair: inList(L.hair[team], tag('hair')) || L.hair[team][0], hairColor: inList(L.hairColor, tag('hair_color')) || 'dark brown', eyes: inList(L.eyes, tag('eyes')) || L.eyes[0], skin: inList(L.skin, tag('skin')) || 'light' };
@@ -186,6 +205,42 @@
             return guests.find(g => !used.has(g)) || guests[Math.floor(Math.random() * guests.length)];
         },
     };
+
+    // ── 偶遇那場戲：借劇情播放器演（故事編號 raw_theater，vn_core.js 的 SIDE_PLAYS），立繪是衣櫥小人，演完回素顏企劃拿名片
+    const sprites = new Map();   // 名字 → blob 網址（vn_core_stage.js 的 _youngSprite 來問）
+    function spriteOf(name) { return sprites.get(String(name || '').trim()) || ''; }
+    async function bakeSprite(name, look) {
+        if (!look || sprites.has(name)) return;
+        const c = await Looks.char(look).catch(() => null);
+        if (!c) return;
+        let svg = '';
+        try { svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' }); } catch (e) { return; }
+        if (!/xmlns=/.test(svg)) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+        sprites.set(name, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
+    }
+    let pendingCard = null;   // 演完重開素顏企劃時要接著給的名片
+    async function playScene(p) {
+        const r = R(), st = r.get();
+        const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        if (!p || !p.scene || !V || !V._enterTheater || !CC || !CC.showVnPanel) return false;
+        sprites.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+        sprites.clear();
+        const buddy = st.members.find(m => m.id === p.buddy);
+        await Promise.all([bakeSprite(p.name, p.look), buddy ? bakeSprite(buddy.name, buddy.look) : null]);
+        try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}   // 先收掉素顏企劃，劇情頁才不會被蓋住
+        V._enterTheater('raw_theater', '素顏企劃');
+        win._lobbyPendingChapter = { title: `在${p.place}遇見${p.name}`, storyId: 'raw_theater', storyTitle: '素顏企劃', content: p.scene, createdAt: Date.now() };
+        window._lobbyPendingChapter = win._lobbyPendingChapter;
+        // 演完（vn_core.js 交回來）：關掉劇情、重開素顏企劃，接著給名片。半路按退出的話 stopGame 會把這個鉤子收掉
+        const back = () => {
+            try { (win.VN_PLAYER || window.VN_PLAYER).stopGame(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
+            pendingCard = p.id;
+            setTimeout(() => { try { CC.launchGameApp('raw'); } catch (e) {} }, 300);
+        };
+        win.__AURELIA_SIDE_STORY_END = back; window.__AURELIA_SIDE_STORY_END = back;
+        CC.showVnPanel('autoload');
+        return true;
+    }
 
     // ── 星探試鏡照：照片卡片用插畫（攝影機畫面才用小人）。照片先來：每位候選人帶一組長相描述（規則層 c.app），
     //   拍立得 2×2 範本當唯一參考圖，一通帶圖編輯畫四張，切開存 OS_DB images（raw_photo_<id>）。
@@ -730,7 +785,7 @@ ${trayHtml()}
         closeSheet();
         const mask = document.createElement('div');
         mask.className = 'rawa-mask' + (opts.drawer ? ' is-drawer' : '');
-        mask.innerHTML = `<div class="rawa-sheet${opts.wide ? ' is-wide' : ''}" role="dialog" aria-label="${esc(title)}">
+        mask.innerHTML = `<div class="rawa-sheet${opts.wide ? ' is-wide' : ''}${opts.cls ? ' ' + opts.cls : ''}" role="dialog" aria-label="${esc(title)}">
 <div class="rawa-sheet-head"><h2>${esc(title)}</h2>${opts.noClose ? '' : `<button type="button" class="rawa-sheet-close" data-act="sheet-close" aria-label="關閉">${fa('fa-xmark')}</button>`}</div>
 <div class="rawa-sheet-body">${body}</div></div>`;
         if (!opts.noClose) mask.addEventListener('click', (e) => { if (e.target === mask) closeSheet(); });
@@ -776,11 +831,13 @@ ${trayHtml()}
 <span class="rawa-job-meta">拍 ${j.days} 天｜<b>${money(j.pay)}</b>｜${j.leftW <= 1 ? '本週截止' : `剩 ${j.leftW} 週`}</span></span>
 <span>${modeTag}<br><span class="rawa-tag">${SCALE_TAG[j.scale] || ''}</span></span></button>${more}</div>`;
         };
-        const active = st.activeJobs.length ? `<p class="rawa-sec">已接下的通告（在課表上選它、點日期排進去）</p>
+        const active = st.activeJobs.length ? `<p class="rawa-sec">已接下的通告（在課表的待排區，拖進日期格排）</p>
 <ul class="rawa-list is-gold">${st.activeJobs.map(j => `<li>${esc(j.title)}：做了 ${j.doneDays}/${j.days} 天，剩 ${j.leftW} 週</li>`).join('')}</ul>` : '';
-        sheet(`${m.name}・加通告`, `${active}
-<p class="rawa-sec">這週的通告</p>
-${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新的通告了。下週日會再刷新。</p>'}`, { drawer: true });
+        // 辦公室點白板＝攤開一塊白板（置中）；課表上「加通告」照舊從旁邊拉出抽屜
+        const onBoard = ui.room;
+        sheet(onBoard ? '白板・這週通告' : `${m.name}・加通告`, `${active}
+<p class="rawa-sec">這週的通告${onBoard ? `（要面試的派${esc(m.name)}去）` : ''}</p>
+${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新的通告了。下週日會再刷新。</p>'}`, onBoard ? { wide: true, cls: 'is-whiteboard' } : { drawer: true });
     }
     function afterWin(res) {
         if (!res || !res.ok) return;
@@ -955,20 +1012,29 @@ ${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通
         }
         Meet.busy = true;
         const body = sheet(`在${q.place}`, `<p class="rawa-note">${esc(res.msg)}。</p><div class="rawa-scene">你好像碰到一個人……</div>`, { noClose: true });
+        const bm = cur();
+        if (bm) q.buddy = { id: bm.id, name: bm.name, role: bm.role, trait: bm.trait, voice: bm.profile && bm.profile.voice, tagline: bm.profile && bm.profile.tagline };
         let w = null, p = null;
         try { w = await Meet.write(q); } catch (e) { console.warn('[RAW] 偶遇的人沒寫成', e); }
-        if (w) { w.look = await Meet.lookFor(q, w).catch(() => null); p = r.addPerson(Object.assign({}, q, { look: q.look || w.look }), w); }
+        if (w) { w.look = await Meet.lookFor(q, w).catch(() => null); w.buddy = bm ? bm.id : null; p = r.addPerson(Object.assign({}, q, { look: q.look || w.look }), w); }
         Meet.busy = false;
         if (!root) return;
         if (!p) {
             body.innerHTML = `<p class="rawa-note">${esc(res.msg)}。這次沒碰到聊得來的人${(win.OS_API || window.OS_API) ? '（模型沒回）' : ''}。</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`;
             return;
         }
+        if (p.scene && await playScene(p)) return;   // 演完回來由 launch 接著給名片（cardSheet）
+        cardSheet(p, body);
+    }
+    // 名片：演完回來、或沒辦法演的時候
+    function cardSheet(p, body) {
+        const r = R(), he = p.gender === 'female' ? '她' : '他';
+        if (!body) body = sheet(`認識了${p.name}`, '');
         body.innerHTML = `<div class="rawa-ask"><span class="rawa-ask-pic" data-r="ask-pic"><span class="rawa-pol-init">${esc(p.name.slice(0, 1))}</span></span><div class="rawa-scene">${esc(p.found)}</div></div>
 ${p.voice ? `<blockquote>${esc(p.voice)}</blockquote>` : ''}
 <div class="rawa-card"><b>${esc(p.name)}</b><span>${esc(p.card || p.title)}</span></div>
-<p class="rawa-note">${esc(p.name)}留了一張名片給你。${p.role === 'trainee' ? '他好像也喜歡唱歌跳舞，熟了以後說不定願意試試。' : `他做${esc(r.HELP[p.help].name)}，熟了以後說不定願意來幫忙。`}</p>
-<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-address-card')}收進名片盒</button><button type="button" class="rawa-btn" data-person="${esc(p.id)}">看他的名片</button></div>`;
+<p class="rawa-note">${esc(p.name)}留了一張名片給你。${p.role === 'trainee' ? `${he}好像也喜歡唱歌跳舞，熟了以後說不定願意試試。` : `${he}做${esc(r.HELP[p.help].name)}，熟了以後說不定願意來幫忙。`}</p>
+<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-address-card')}收進名片盒</button><button type="button" class="rawa-btn" data-person="${esc(p.id)}">看${he}的資料</button></div>`;
         if (p.look) Looks.face(p.look, 'calm').then(svg => { const el = body.querySelector('[data-r="ask-pic"]'); if (el && svg) el.innerHTML = svg; });
     }
 
@@ -1080,7 +1146,8 @@ ${metN ? '' : '<p class="rawa-note">週日去視差書咖、徒步區、舞蹈�
 <div class="rawa-prof-row"><b>${pp ? '怎麼遇到的' : '他是誰'}</b><p>${esc(p.story)}</p></div>${meetRows}
 <div class="rawa-prof-row"><b>下次</b><p>${esc(p.next)}</p></div>${act}
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-meet="${esc(p.id)}" ${(r.get().meets || []).some(x => x.contact === p.id) ? 'disabled' : ''}>${fa('fa-location-dot')}${(r.get().meets || []).some(x => x.contact === p.id) ? '已經約了，在待排區' : `約${esc(p.name)}見面`}</button></div>
-<p class="rawa-note">約好會在課表的待排區多一塊，排一天帶一位練習生去，熟度 +6。</p>`);
+<p class="rawa-note">約好會在課表的待排區多一塊，排一天帶一位練習生去，熟度 +6。</p>
+${pp && pp.scene ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-replay-p="${esc(pp.id)}">${fa('fa-clapperboard')}重看認識那天</button></div>` : ''}`);
         body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
         fillFaces(body);
     }
@@ -1284,6 +1351,8 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (tier) { if (r.scoutRoll(tier.dataset.tier)) { const pool = (r.get().scoutPool || []).slice(); writePeople(pool, tier.dataset.tier).then(() => Looks.assign()).then(() => { if (root && root.querySelector('[data-cand-photo]')) openScout(); }); openScout(); } return; }
         const spb = t.closest('[data-sign-p]');
         if (spb) { const m = r.signPerson(spb.dataset.signP); if (m) { toast(`${m.name}簽下來了`, 'good'); ui.sel = m.id; Hairs.make && m.app && Hairs.make(m.id); closeSheet(); renderAll(); } return; }
+        const rpb = t.closest('[data-replay-p]');
+        if (rpb) { const pp = r.personById(rpb.dataset.replayP); closeSheet(); pendingCard = null; playScene(pp).then(ok => { if (!ok) toast('劇情畫面打不開', 'bad'); }); return; }
         const hpb = t.closest('[data-hire-p]');
         if (hpb) { if (r.hireHelper(hpb.dataset.hireP)) toast('答應來幫忙了', 'good'); openPerson(hpb.dataset.hireP); return; }
         const mtb = t.closest('[data-meet]');
@@ -1472,8 +1541,9 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         renderAll();
         timer = setInterval(() => { tick(); if (showDolls.length) drawShow(performance.now() / 1000); }, 50);
         setupLooks();
+        if (pendingCard) { const pp = R().personById(pendingCard); pendingCard = null; if (pp) cardSheet(pp); }
     }
 
-    win.OS_RAW_UI = { launch, close };
+    win.OS_RAW_UI = { launch, close, spriteOf };
     window.OS_RAW_UI = win.OS_RAW_UI;
 })();

@@ -878,7 +878,8 @@
         });
         const met = (st.people || []).filter(p => !p.signed).map(p => {
             const k = bondStage(p.v);
-            const next = p.helping ? `在幫忙：${HELP[p.help].desc}。` : k >= 3 ? (p.role === 'trainee' ? '他願意了：可以邀他簽約。' : `他願意幫忙：${HELP[p.help].desc}。`) : (p.next || `再去${p.place}可能碰到他，也可以約他見面。`);
+            const he = p.gender === 'female' ? '她' : '他';
+            const next = p.helping ? `在幫忙：${HELP[p.help].desc}。` : k >= 3 ? (p.role === 'trainee' ? `${he}願意了：可以邀${he}簽約。` : `${he}願意幫忙：${HELP[p.help].desc}。`) : (p.next || `再去${p.place}可能碰到${he}，也可以約${he}見面。`);
             return { id: p.id, met: true, name: p.name, role: p.title || (p.role === 'trainee' ? '可能的練習生' : HELP[p.help].name), place: p.place,
                 story: p.found, next, score: p.v, stage: BOND_STAGES[k], stageIdx: k, last: ago(p.last), person: p };
         });
@@ -942,6 +943,7 @@
         const p = { id: uid('c_'), spot: ask.spot, place: ask.place, role: ask.role, help: ask.help || null, gender: ask.gender, regular: ask.regular || null,
             look: ask.look || null, name: w.name, age: w.age || null, title: w.title || '', card: w.card || '', found: w.found || '', life: w.life || '',
             personality: w.personality || '', voice: w.voice || '', want: w.want || '', next: w.next || '', again: w.again || [], app: w.app || null,
+            scene: w.scene || '', buddy: w.buddy || null,   // 認識那天演的那場戲（名片盒能重看）、那天跟著出門的練習生
             v: 8, last: st.week, met: st.week };
         st.people.push(p);
         save(); emit();
