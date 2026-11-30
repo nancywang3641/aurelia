@@ -579,7 +579,7 @@
             let lifted = false;
             if (_need && (isNaN(_mt) || _mt < _need)) { config.maxTokens = _need; lifted = _need !== _old; }
             const ask = cfg => new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], cfg, (typeof onChunk === 'function' ? onChunk : null), resolve, reject, { task: 'worldgate', label, keepCodeFences: true, stream: stream === true });
+                api.chat([{ role: 'system', content: prompt }], cfg, (typeof onChunk === 'function' ? onChunk : null), resolve, reject, { task: useMain ? 'worldgate_expand' : 'worldgate', label, keepCodeFences: true, stream: stream === true });
             });
             let raw;
             try { raw = await ask(config); }

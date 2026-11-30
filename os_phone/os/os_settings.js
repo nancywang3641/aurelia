@@ -236,7 +236,8 @@
         { group: '大廳與世界', id: 'npc_decide',   name: 'NPC 行動（決策模型的備援）', def: 'sec'  },
         { group: '大廳與世界', id: 'estate',       name: '房產（租客 / 房間）',        def: 'sec'  },
         { group: '大廳與世界', id: 'blueprint',    name: '造物工坊',                   def: 'sec'  },
-        { group: '大廳與世界', id: 'worldgate',    name: '世界門',                     def: 'sec'  },
+        { group: '大廳與世界', id: 'worldgate_expand', name: '世界門・展開世界',       def: 'main' },   // 世界檔案十節那通（含寫不完的續寫）；os_worldgate.js 的 _callAI 帶 useMain 的走這列
+        { group: '大廳與世界', id: 'worldgate',    name: '世界門・抽種子、旅人、主題等', def: 'sec'  },
         { group: '大廳與世界', id: 'pt',           name: 'PT 結算',                    def: 'sec'  },
         { group: '大廳與世界', id: 'achievement',  name: '成就估值',                   def: 'main' },
         { group: '大廳與世界', id: 'loot_eval',    name: '戰利品估值',                 def: 'main' },   // 視差撤離時選了換 PT 的東西，交易所白兔一次估完（os_pt.js evaluateLootPT）
