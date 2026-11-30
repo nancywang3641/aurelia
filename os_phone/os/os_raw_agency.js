@@ -251,10 +251,16 @@
         let v = rand(t.minS, t.maxS), d = rand(t.minS, t.maxS), c = rand(t.minS, t.maxS);
         if (role === '主唱') v += 8; else if (role === '主舞') d += 8; else c += 8;
         const stars = v + d + c >= 102 ? 3 : v + d + c >= 78 ? 2 : 1;
-        // 名字不跟現有成員、這一批其他人撞（also＝同一批已經做好的）
-        const used = new Set((st ? st.members : []).concat(also || []).map(m => m.name));
+        // 名字不跟現有成員、這一批其他人撞（also＝同一批已經做好的）：名的部分也不重複（只比全名會出現四個「X霽」），
+        //   同一批的姓也錯開；用完了才放寬
+        const others = (st ? st.members : []).concat(also || []);
+        const given = GIV[team] || GIV.boy;
+        const usedGiv = new Set(others.map(m => given.find(g => m.name && m.name.endsWith(g) && m.name.length - g.length === 1)).filter(Boolean));
+        const usedSur = new Set((also || []).map(m => m.name && m.name[0]));
+        const givLeft = given.filter(g => !usedGiv.has(g)), surLeft = SUR.filter(s => !usedSur.has(s));
+        const usedName = new Set(others.map(m => m.name));
         let name = '';
-        for (let i = 0; i < 30 && (!name || used.has(name)); i++) name = pick(SUR) + pick(GIV[team] || GIV.boy);
+        for (let i = 0; i < 30 && (!name || usedName.has(name)); i++) name = pick(surLeft.length ? surLeft : SUR) + pick(givLeft.length ? givLeft : given);
         return {
             id: uid('m_'), name, role, team,
             traitKey: tr.key, trait: tr.name, note: tr.note,
