@@ -1496,13 +1496,23 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 });
             }
 
+            // 每條通道收成一行（名字＋模型），點開才是那幾格；新增的那條直接開著。
+            // 開著哪幾條記在 chOpen（照通道 id），新增、刪除重畫時不會全部又收回去
+            const chOpen = new Set();
+            const chSum = function (c) {
+                return '<span class="set-adv-name">' + esc(c.name || '未命名通道') + '</span>'
+                    + '<span class="set-adv-now">' + esc(c.model || '未填模型') + '</span>'
+                    + '<i class="fa-solid fa-chevron-down set-adv-chev"></i>';
+            };
             function paintChannels() {
                 const chans = loadChannels();
                 if (!chans.length) {
                     listBox.innerHTML = '<div class="set-desc">尚無自訂通道。</div>';
                 } else {
                     listBox.innerHTML = chans.map(function (c, i) {
-                        return '<div class="set-channel" data-idx="' + i + '">'
+                        return '<details class="set-adv set-channel-fold" data-id="' + esc(c.id) + '"' + (chOpen.has(c.id) ? ' open' : '') + '>'
+                            + '<summary class="set-adv-sum">' + chSum(c) + '</summary>'
+                            + '<div class="set-channel" data-idx="' + i + '">'
                             + '<input class="set-input ch-name" placeholder="通道名字（例如 便宜大容量）" value="' + esc(c.name) + '">'
                             + '<select class="set-select ch-site">' + _apiSiteOptions('常用的站：自己填') + '</select>'   // 選了預填這條通道的網址和請求格式（API_SITES），不鎖
                             + '<input class="set-input ch-url" placeholder="API 網址" value="' + esc(c.url) + '">'
@@ -1517,9 +1527,12 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                             + '</div>'
                             + '<div class="btn-test ch-probe"><i class="fa-solid fa-magnifying-glass"></i> 驗這條通道</div>'
                             + '<div class="api-test-result" hidden></div>'
-                            + '</div>';
+                            + '</div></details>';
                     }).join('');
                 }
+                listBox.querySelectorAll('.set-channel-fold').forEach(function (d) {
+                    d.addEventListener('toggle', function () { if (d.open) chOpen.add(d.dataset.id); else chOpen.delete(d.dataset.id); });
+                });
                 listBox.querySelectorAll('.set-channel').forEach(function (box) {
                     const idx = parseInt(box.getAttribute('data-idx'), 10);
                     const save = function () {
@@ -1535,6 +1548,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         list[idx].temperature = box.querySelector('.ch-temp').value.trim();
                         list[idx].apiFormat = box.querySelector('.ch-fmt').value;
                         saveChannels(list);
+                        const sum = box.parentNode && box.parentNode.querySelector('.set-adv-sum');
+                        if (sum) sum.innerHTML = chSum(list[idx]);   // 收著那一行跟著改名、換模型
                         paintRoutes();
                     };
                     box.querySelectorAll('input, select').forEach(function (el) { if (!el.classList.contains('ch-site')) el.onchange = save; });
@@ -1568,8 +1583,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
 
             if (addBtn) addBtn.onclick = function () {
                 const list = loadChannels();
-                list.push({ id: 'ch_' + Date.now().toString(36), name: '', url: '', key: '', model: '', maxTokens: '', temperature: '' });
+                const nid = 'ch_' + Date.now().toString(36);
+                list.push({ id: nid, name: '', url: '', key: '', model: '', maxTokens: '', temperature: '' });
                 saveChannels(list);
+                chOpen.add(nid);
                 paintChannels(); paintRoutes();
             };
             paintChannels();

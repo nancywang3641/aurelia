@@ -405,6 +405,11 @@
 .set-channel > .ch-probe { margin-top: 0; padding: 8px; }
 .set-channel > .api-test-result { margin-top: 0; }
 .set-channel-add { margin-top: 10px; }
+/* 我的通道：每條收成一行（左名字、右模型），點開才是那幾格（跟進階參數一樣是點頭過的摺疊例外）。框畫在外層，裡面那層不再畫一次 */
+.set-channel-fold { border: 1px solid rgba(var(--os-ink-rgb), 0.12); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.set-channel-fold > .set-channel { border: 0; border-radius: 0; padding: 0; margin: 12px 0 0; }
+.set-channel-fold .set-adv-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+.set-channel-fold .set-adv-now { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 🎲 設置→API→決策模型 */
 .jev-field + .jev-field { margin-top: 10px; }
 .jev-test-result { margin: 10px 0 0; }
