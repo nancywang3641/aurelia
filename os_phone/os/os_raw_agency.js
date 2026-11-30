@@ -216,6 +216,8 @@
             lastReport: null,
             // 聯絡簿：公司這三位的熟度（0～100）和上次見面是第幾週；last 0＝開局之後還沒見過（黎昂、莉安娜進公司那天見過，TRI 要等她出現）
             bond: { leon: { v: 28, last: 0 }, liana: { v: 22, last: 0 }, tri: { v: 0, last: 0 } },
+            // 待排區：成員請求（答應了才有）、約見面；通告和企劃照舊放 activeJobs／projects。askedWeek＝這週問過請求了
+            reqs: [], meets: [], askedWeek: 0,
         };
     }
     let _saveT = 0;
@@ -240,7 +242,10 @@
         if (!data) { try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { data = null; } }
         st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
         st.bond = Object.assign(newState().bond, st.bond || {});
-        st.members.forEach(m => { if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest']; });
+        st.members.forEach(m => {
+            if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
+            if (typeof m.trust !== 'number') m.trust = 60;
+        });
         return st;
     }
     function get() { return st; }
@@ -269,7 +274,7 @@
             traitKey: tr.key, trait: tr.name, note: tr.note,
             stars, signFee: Math.round(rand(t.signMin, t.signMax) / 100) * 100,
             wage: stars === 3 ? 360 : stars === 2 ? 260 : 180,
-            vocal: v, dance: d, charm: c, sta: 92, mood: 82,
+            vocal: v, dance: d, charm: c, sta: 92, mood: 82, trust: 60,
             look: null, doing: '待機',
             app: pickLook(team, (also || []).map(x => x.app)),
             sched: role === '主唱' ? ['vocal', 'vocal', 'rest', 'vocal', 'charm', 'rest']
@@ -314,6 +319,7 @@
         const i = st.boardJobs.findIndex(x => x.uid === job.uid);
         if (i < 0) return null;
         const won = st.boardJobs.splice(i, 1)[0];
+        won.best = rand(0, Math.max(0, 6 - Math.min(won.days, 6)));   // 甲方希望週幾開拍（排得下整塊的那幾天裡抽）
         st.activeJobs.push(won);
         return won;
     }
@@ -367,8 +373,6 @@
     function brushes() {
         const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
         if (st.demo.unlocked && !st.demo.finished) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${st.demo.doneDays}/${st.demo.needDays} 天` });
-        st.activeJobs.forEach(j => list.push({ id: j.uid, name: j.title, icon: TYPE_ICON[j.type] || 'fa-clipboard', kind: 'job', sub: `${j.doneDays}/${j.days} 天`, job: j }));
-        (st.projects || []).forEach(p => list.push({ id: p.uid, name: p.name, icon: PROJ_KIND[p.kind].icon, kind: 'proj', sub: p.members.map(id => (st.members.find(m => m.id === id) || {}).name || '').join('、'), proj: p }));
         return list;
     }
     const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart', mv: 'fa-music' };
@@ -405,6 +409,10 @@
         if (pj) return { name: pj.name, icon: PROJ_KIND[pj.kind].icon, kind: 'proj', proj: pj };
         const j = st.activeJobs.find(x => x.uid === id);
         if (j) return { name: j.title, icon: TYPE_ICON[j.type] || 'fa-clipboard', kind: 'job', job: j };
+        const q = (st.reqs || []).find(x => x.uid === id);
+        if (q) return { name: q.title, icon: REQ_KIND[q.kind].icon, kind: 'req', req: q };
+        const mt = (st.meets || []).find(x => x.uid === id);
+        if (mt) return { name: mt.title, icon: 'fa-location-dot', kind: 'meet', meet: mt };
         return { name: '休息', icon: SLOTS.rest.icon, kind: 'rest' };
     }
     // 復原：每一筆連刷或一次套用前存一份全團課表
@@ -421,6 +429,7 @@
     function paint(memberId, day, brushId) {
         const m = st.members.find(x => x.id === memberId);
         if (!m || day < 0 || day > 5 || m.sched[day] === brushId) return false;
+        if (isBlock(m.sched[day]) && !(st.projects || []).some(p => p.uid === brushId)) return false;
         const pj = (st.projects || []).find(p => p.uid === brushId);
         if (pj) {
             // 企劃只排一天：先清掉它原本排的那天，再把參加的人這一天都排上
@@ -438,9 +447,181 @@
         const m = st.members.find(x => x.id === memberId);
         if (!m || (st.projects || []).some(p => p.uid === brushId)) return false;
         beginEdit();
-        for (let d = 0; d < 5; d++) if (!st.activeJobs.some(j => j.uid === m.sched[d])) m.sched[d] = brushId;
+        for (let d = 0; d < 5; d++) if (!isBlock(m.sched[d])) m.sched[d] = brushId;
         save(); emit();
         return true;
+    }
+
+    // ── 待排區：通告（接下的工作）、企劃、成員請求、約見面都是「方塊」，拖進某人的課表佔連續幾天（週一～週六）。
+    //   方塊在不在待排區照課表算（課表上沒排滿＝還在），所以復原、舊存檔都對得上；底下原本的課程記在 m.under，拖回去就放回來。
+    const REQ_KIND = {
+        leave: { icon: 'fa-house', name: '請假' },
+        extra: { icon: 'fa-dumbbell', name: '加練' },
+    };
+    function isBlock(sid) {
+        return !!sid && (st.activeJobs.some(j => j.uid === sid) || (st.projects || []).some(p => p.uid === sid)
+            || (st.reqs || []).some(q => q.uid === sid) || (st.meets || []).some(x => x.uid === sid));
+    }
+    const cellsOf = (id) => st.members.reduce((s, m) => s + m.sched.filter(x => x === id).length, 0);
+    const nameOf = (id) => (st.members.find(m => m.id === id) || {}).name || '';
+    // 期限：ok 還有時間｜soon 這週不排完就過期｜late 已經過期（只在週報出現前一瞬，正常看不到）
+    const dueOf = (leftW) => leftW <= 0 ? 'late' : leftW <= 1 ? 'soon' : 'ok';
+    function trayBlocks() {
+        const out = [];
+        st.activeJobs.forEach(j => {
+            const need = j.days - j.doneDays - cellsOf(j.uid);
+            if (need > 0) out.push({ id: j.uid, kind: 'job', title: j.title, from: j.from, days: Math.min(need, 6), best: need === j.days - j.doneDays ? j.best : null, leftW: j.leftW, due: dueOf(j.leftW), icon: TYPE_ICON[j.type] || 'fa-clipboard' });
+        });
+        (st.projects || []).forEach(p => {
+            if (cellsOf(p.uid)) return;
+            out.push({ id: p.uid, kind: p.req ? 'req' : 'proj', title: p.name, from: p.req ? nameOf(p.req.who) : p.members.map(nameOf).join('、'), days: 1, best: p.req ? p.req.best : null,
+                leftW: p.req ? p.req.leftW : null, due: p.req ? dueOf(p.req.leftW) : 'ok', icon: PROJ_KIND[p.kind].icon, who: p.members.slice() });
+        });
+        (st.reqs || []).forEach(q => {
+            if (cellsOf(q.uid)) return;
+            out.push({ id: q.uid, kind: 'req', title: q.title, from: nameOf(q.who), days: 1, best: q.best, leftW: q.leftW, due: dueOf(q.leftW), icon: REQ_KIND[q.kind].icon, who: [q.who] });
+        });
+        (st.meets || []).forEach(x => {
+            if (cellsOf(x.uid)) return;
+            out.push({ id: x.uid, kind: 'meet', title: x.title, from: x.name, days: 1, best: x.best, leftW: x.leftW, due: dueOf(x.leftW), icon: 'fa-location-dot' });
+        });
+        return out;
+    }
+    // 這塊能不能從 day 開始放在 memberId 的課表上：整塊放得下（不跨週日）、不壓到別的方塊；指定人的方塊只能放那個人（企劃放參加的人都要空）
+    function canPlace(blockId, memberId, day) {
+        const b = trayBlocks().find(x => x.id === blockId);
+        if (!b || day < 0 || day + b.days > 6) return false;
+        const rows = b.who ? b.who : [memberId];
+        if (b.who && !b.who.includes(memberId)) return false;
+        return rows.every(id => {
+            const m = st.members.find(x => x.id === id);
+            if (!m) return false;
+            for (let d = day; d < day + b.days; d++) if (isBlock(m.sched[d])) return false;
+            return true;
+        });
+    }
+    function placeBlock(blockId, memberId, day) {
+        if (!canPlace(blockId, memberId, day)) return false;
+        const b = trayBlocks().find(x => x.id === blockId);
+        const rows = b.who ? b.who : [memberId];
+        rows.forEach(id => {
+            const m = st.members.find(x => x.id === id);
+            m.under = m.under || {};
+            for (let d = day; d < day + b.days; d++) { m.under[d] = m.sched[d]; m.sched[d] = blockId; }
+        });
+        const j = st.activeJobs.find(x => x.uid === blockId);
+        if (j && b.best != null) j.onBest = day === b.best;
+        save(); emit();
+        return true;
+    }
+    // 拖回待排區：這個人身上這塊整段拿掉（企劃連參加的人一起），底下的課程放回來
+    function unplace(memberId, day) {
+        const m = st.members.find(x => x.id === memberId);
+        const id = m && m.sched[day];
+        if (!isBlock(id)) return false;
+        const pj = (st.projects || []).find(p => p.uid === id);
+        const rows = pj ? st.members.filter(x => x.sched.includes(id)) : [m];
+        rows.forEach(x => { x.sched = x.sched.map((s, d) => s === id ? ((x.under && x.under[d] && !isBlock(x.under[d])) ? x.under[d] : 'rest') : s); });
+        const j = st.activeJobs.find(x => x.uid === id);
+        if (j) j.onBest = false;
+        save(); emit();
+        return id;
+    }
+
+    // ── 成員請求：「開始這週」時偶爾有人來找你（一週最多問一次）。答應＝待排區多一塊、這週先別開始；拒絕＝心情、信任掉一點
+    function requestRoll() {
+        if (st.askedWeek === st.week || !st.members.length) return null;
+        st.askedWeek = st.week;
+        save();
+        if ((st.reqs || []).length + (st.projects || []).filter(p => p.req).length >= 2 || Math.random() > 0.4) return null;
+        const who = pick(st.members), others = st.members.filter(x => x !== who);
+        const weak = ['vocal', 'dance', 'charm'].sort((a, b) => who[a] - who[b])[0];
+        const kinds = ['leave', 'extra'].concat(others.length ? ['live'] : []);
+        const kind = pick(kinds), best = rand(0, 5);
+        const with_ = kind === 'live' ? pick(others) : null;
+        const text = kind === 'leave' ? pick([`家裡有點事，週${DAYS[best]}想請一天假回去一趟。`, `週${DAYS[best]}是朋友的畢業典禮，可以請一天假嗎？`, `最近睡不好，週${DAYS[best]}想休一天，什麼都不練。`])
+            : kind === 'extra' ? `我覺得我的${STAT_NAME[weak]}拖到大家了，週${DAYS[best]}想自己留下來加練一天。`
+            : `我想跟${with_.name}開一場雙人直播，週${DAYS[best]}可以嗎？`;
+        return { uid: uid('q_'), kind, who: who.id, name: who.name, stat: weak, with: with_ ? with_.id : null, best, text };
+    }
+    function answerRequest(q, yes) {
+        const m = st.members.find(x => x.id === q.who);
+        if (!m) return '';
+        let msg;
+        if (!yes) {
+            m.mood = clamp(m.mood - 6, 0, 100); m.trust = clamp(m.trust - 5, 0, 100);
+            msg = `${m.name}點點頭走了。心情 -6、信任 -5`;
+        } else if (q.kind === 'live') {
+            const p = makeProject('live', [q.who, q.with]);
+            if (p) p.req = { who: q.who, best: q.best, leftW: 1 };
+            m.trust = clamp(m.trust + 2, 0, 100);
+            msg = `${m.name}笑了。雙人直播放進待排區，這週排掉`;
+        } else {
+            st.reqs.push({ uid: q.uid, kind: q.kind, who: q.who, stat: q.stat, best: q.best, leftW: 1,
+                title: q.kind === 'leave' ? '請假一天' : `${STAT_NAME[q.stat]}加練` });
+            m.trust = clamp(m.trust + 2, 0, 100);
+            msg = `${m.name}鬆了一口氣。${q.kind === 'leave' ? '請假' : '加練'}放進待排區，這週排掉`;
+        }
+        save(); emit();
+        return msg;
+    }
+    function runReq(q, m, d, rep) {
+        const onBest = q.best === d;
+        st.reqs = st.reqs.filter(x => x.uid !== q.uid);
+        st.members.forEach(x => { x.sched = x.sched.map(s => s === q.uid ? 'rest' : s); });
+        if (q.kind === 'leave') {
+            m.sta = clamp(m.sta + 15, 0, 100); m.mood = clamp(m.mood + 12, 0, 100); m.trust = clamp(m.trust + 4 + (onBest ? 2 : 0), 0, 100);
+            m.doing = '請假';
+            rep.notes.push(`${m.name}週${DAYS[d]}請假${onBest ? '（照他要的那天）' : ''}，信任 +${4 + (onBest ? 2 : 0)}`);
+            return _fx(m, '謝謝你准假', `信任 +${4 + (onBest ? 2 : 0)}`, 'good', 'idle', 'happy');
+        }
+        const g = rand(2, 4);
+        m[q.stat] = clamp(m[q.stat] + g, 0, 120); m.sta = clamp(m.sta - 8, 0, 100); m.mood = clamp(m.mood + 4, 0, 100); m.trust = clamp(m.trust + 3 + (onBest ? 2 : 0), 0, 100);
+        m.doing = '加練';
+        rep.notes.push(`${m.name}週${DAYS[d]}自己加練${STAT_NAME[q.stat]} +${g}，信任 +${3 + (onBest ? 2 : 0)}`);
+        return _fx(m, '再一遍，我自己來', `${STAT_NAME[q.stat]} +${g}`, 'good', q.stat === 'vocal' ? 'mic' : 'clap', 'beam');
+    }
+
+    // ── 約見面：聯絡簿上的人，約好排一天，帶一位練習生一起去（熟度 +6）
+    function addMeet(contactId) {
+        const c = contacts().find(x => x.id === contactId);
+        if (!c || (st.meets || []).some(x => x.contact === contactId)) return false;
+        st.meets.push({ uid: uid('t_'), contact: contactId, name: c.name, title: `去${c.place}見${c.name}`, best: rand(0, 5), leftW: 2 });
+        save(); emit();
+        return true;
+    }
+    function runMeet(x, m, d, rep) {
+        st.meets = st.meets.filter(y => y.uid !== x.uid);
+        st.members.forEach(y => { y.sched = y.sched.map(s => s === x.uid ? 'rest' : s); });
+        const dv = 6 + (x.best === d ? 2 : 0);
+        meet(x.contact, dv);
+        m.mood = clamp(m.mood + 3, 0, 100); m.doing = x.title;
+        rep.notes.push(`週${DAYS[d]}帶${m.name}${x.title}，熟度 +${dv}`);
+        return _fx(m, `陪你去見${x.name}`, `熟度 +${dv}`, 'good', 'idle', 'calm');
+    }
+    // 週末：方塊的期限少一週；請求被晾到過期＝心情、信任掉，約見面放鴿子＝熟度掉
+    function expireBlocks(rep) {
+        st.reqs = (st.reqs || []).filter(q => {
+            if (--q.leftW > 0) return true;
+            const m = st.members.find(x => x.id === q.who);
+            st.members.forEach(x => { x.sched = x.sched.map((s, d) => s === q.uid ? ((x.under && x.under[d] && !isBlock(x.under[d])) ? x.under[d] : 'rest') : s); });
+            if (m) { m.mood = clamp(m.mood - 8, 0, 100); m.trust = clamp(m.trust - 8, 0, 100); rep.notes.push(`${m.name}的${q.title}一直沒排，被晾著了：心情 -8、信任 -8`); }
+            return false;
+        });
+        st.projects = (st.projects || []).filter(p => {
+            if (!p.req || --p.req.leftW > 0) return true;
+            const m = st.members.find(x => x.id === p.req.who);
+            st.members.forEach(x => { x.sched = x.sched.map(s => s === p.uid ? 'rest' : s); });
+            if (m) { m.mood = clamp(m.mood - 8, 0, 100); m.trust = clamp(m.trust - 8, 0, 100); rep.notes.push(`${m.name}想開的${p.name}沒排，被晾著了：心情 -8、信任 -8`); }
+            return false;
+        });
+        st.meets = (st.meets || []).filter(x => {
+            if (--x.leftW > 0) return true;
+            meet(x.contact, -3);
+            st.members.forEach(y => { y.sched = y.sched.map(s => s === x.uid ? 'rest' : s); });
+            rep.notes.push(`約好${x.title}，結果沒去：熟度 -3`);
+            return false;
+        });
     }
 
     // ── 跑一週：stepDay(d) 算一天、回每位的結果；事件在 weekPlan 裡先抽好哪天
@@ -474,7 +655,7 @@
                 m.mood = clamp(m.mood + b.mood + (m.traitKey === 'moodmaker' && b.kind === 'train' ? 1 : 0), 0, 100);
                 m.doing = b.name + '中';
                 if (b.stat) {
-                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * (m.mood < 35 ? 0.7 : 1)));
+                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1)));
                     m[b.stat] = clamp(m[b.stat] + g, 0, 120);
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
                     out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
@@ -501,21 +682,29 @@
             }
             const pj = (st.projects || []).find(x => x.uid === sid);
             if (pj) {
-                if (pj.doneDay !== d) runProject(pj, d, rep);   // 第一個輪到的人觸發整個企劃，其他參加的人只拿結果
+                if (pj.doneDay !== d) {
+                    runProject(pj, d, rep);
+                    const asker = pj.req && st.members.find(x => x.id === pj.req.who);
+                    if (asker) { asker.trust = clamp(asker.trust + 4 + (pj.req.best === d ? 2 : 0), 0, 100); rep.notes.push(`${asker.name}提的${pj.name}開成了，信任 +${4 + (pj.req.best === d ? 2 : 0)}`); }
+                }   // 第一個輪到的人觸發整個企劃，其他參加的人只拿結果
                 const r = pj.result || {};
                 m.doing = pj.name;
                 out.push(_fx(m, r.bubble || '', r.float || '', r.tone || 'good', pj.kind === 'live' ? 'phone' : 'bump', 'beam'));
                 continue;
             }
+            const rq = (st.reqs || []).find(x => x.uid === sid);
+            if (rq) { out.push(runReq(rq, m, d, rep)); continue; }
+            const mt = (st.meets || []).find(x => x.uid === sid);
+            if (mt) { out.push(runMeet(mt, m, d, rep)); continue; }
             const job = st.activeJobs.find(x => x.uid === sid);
             if (job) {
                 m.sta = clamp(m.sta + job.sta, 0, 100); m.doing = job.title;
                 job.doneDays++;
                 if (job.doneDays >= job.days) {
                     const perf = m[job.reqStat] >= job.reqVal ? 1.15 : 0.9;
-                    const pay = Math.round(job.pay * perf), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
+                    const pay = Math.round(job.pay * perf * (job.onBest ? 1.1 : 1)), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
                     st.money += pay; st.fans += fg; rep.earned += pay;
-                    rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉）`);
+                    rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
                     st.activeJobs = st.activeJobs.filter(x => x.uid !== job.uid);
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === job.uid ? 'rest' : s); });
                     out.push(_fx(m, '通告順利殺青！', `+ℛ${pay}`, 'good', 'bump', 'beam'));
@@ -611,6 +800,7 @@
             } else kept.push(j);
         }
         st.activeJobs = kept;
+        expireBlocks(rep);
         rep.week = st.week;
         rep.forum = st.forum.slice(-2);
         st.forum = [];
@@ -773,6 +963,7 @@
         passRate, acceptJob, audition, pushIn,
         outings, goOut, avg,
         BOND_STAGES, contacts, OFFICE, officeLevel,
+        REQ_KIND, isBlock, trayBlocks, canPlace, placeBlock, unplace, requestRoll, answerRequest, addMeet,
         scoutRoll, sign, release,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
