@@ -133,6 +133,50 @@
     const geos = new WeakMap();
     function geoOf(c) { if (!geos.has(c)) geos.set(c, measure(c)); return geos.get(c); }
 
+    // ── 烤格子：每個人每種（動作、面向、坐站、表情）烤一圈 FRAMES 張 SVG 圖存成 blob 網址，畫面只換圖。
+    //   12-01 量過：六個人每 0.12 秒現算重組要約 35ms（電腦一顆核心三成，手機會滿載卡死）；烤好之後換圖幾乎不花時間。
+    //   一輪最多烤 BAKE_PER_TICK 張，剛進房間那幾秒慢慢烤完，不一次卡住。同一個衣櫥角色在每間房共用
+    const FRAMES = 10, BAKE_PER_TICK = 2;
+    const films = new WeakMap();   // 衣櫥角色 → Map(key → film)
+    const bakeQueue = new Set();
+    let bakeSv = null;
+    function filmOf(c, G, q, expr) {
+        let m = films.get(c);
+        if (!m) { m = new Map(); films.set(c, m); }
+        const key = q.motion + '|' + q.view + '|' + (q.seat ? 1 : 0) + '|' + expr;
+        let f = m.get(key);
+        if (!f) {
+            let len = 2.4;
+            try { const n = c.length && c.length({ motion: q.motion, view: q.view }); if (n > 0.2) len = n; } catch (e) {}
+            const cx = q.seat ? G.sitCx : (G.cx[q.view] != null ? G.cx[q.view] : G.cx.front);
+            const top = q.seat ? G.sitHip - BOX_H * HIP_AT : G.ground - BOX_H;
+            f = { c, len, frames: new Array(FRAMES).fill(null), next: 0, motion: q.motion, view: q.view, seat: q.seat, expr,
+                vb: [cx - BOX_W / 2, top, BOX_W, BOX_H].map(v => v.toFixed(1)).join(' ') };
+            m.set(key, f);
+        }
+        return f;
+    }
+    function bakeOne(f, i) {
+        if (!bakeSv) {
+            bakeSv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            bakeSv.style.cssText = 'position:fixed;left:-13000px;top:0;width:10px;height:10px;visibility:hidden;pointer-events:none';
+            document.body.appendChild(bakeSv);
+        }
+        const t = i / FRAMES * f.len;
+        try { bakeSv.innerHTML = f.c.inner({ motion: f.motion, view: f.view, t, expr: f.expr, clock: t }); } catch (e) { f.frames[i] = ''; return; }
+        bakeSv.querySelectorAll(f.seat || f.motion === 'walk' ? STRIP_SIT : STRIP).forEach(e => e.remove());
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + f.vb + '" preserveAspectRatio="xMidYMax meet">' + bakeSv.innerHTML + '</svg>';
+        f.frames[i] = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    }
+    function bakeSome() {
+        let n = BAKE_PER_TICK;
+        for (const f of bakeQueue) {
+            while (n > 0 && f.next < FRAMES) { if (f.frames[f.next] == null) { bakeOne(f, f.next); n--; } f.next++; }
+            if (f.next >= FRAMES) bakeQueue.delete(f);
+            if (n <= 0) break;
+        }
+    }
+
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -454,26 +498,22 @@
                 el.style.left = pct(p.x - w / 2, CW);
                 el.style.top = pct(p.y - (q.seat ? SIT_LIFT : 0) - h * hipAt, CH);
                 if (!p.c || !p.geo) return;
-                // 畫格：每 0.12 秒換一次就夠（衣櫥一格要重組整個人）
-                if (p.drawn && now - p.drawn < 0.12 && p.drawnKey === q.motion + q.view) return;
-                p.drawn = now; p.drawnKey = q.motion + q.view;
-                let inner = '';
-                try { inner = p.c.inner({ motion: q.motion, view: q.view, t: now + p.ph, expr: opts.exprOf ? opts.exprOf(p.m) : 'calm', clock: now + p.ph }); } catch (e) { return; }
-                let sv = el.querySelector(':scope > svg');
-                if (!sv) {
+                // 畫格：同一個動作先烤成一圈 FRAMES 張圖，之後只換圖（大廳 11-23 的教訓：大場景的動作一律烤成格子）
+                const film = filmOf(p.c, p.geo, q, opts.exprOf ? opts.exprOf(p.m) : 'calm');
+                const fi = Math.floor(((now + p.ph) % film.len) / film.len * FRAMES) % FRAMES;
+                if (!film.frames[fi]) bakeQueue.add(film);
+                const url = film.frames[fi] || film.frames.find(Boolean);
+                if (!url) return;
+                let im = el.querySelector(':scope > img');
+                if (!im) {
                     const fb = el.querySelector('.rawo-doll-fb');
                     if (fb) fb.remove();
-                    sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                    sv.setAttribute('preserveAspectRatio', 'xMidYMax meet');
-                    el.insertBefore(sv, el.firstChild);
+                    im = new Image(); im.alt = ''; im.draggable = false; im.className = 'rawo-doll-img';
+                    el.insertBefore(im, el.firstChild);
                 }
-                const G = p.geo;
-                const cx = q.seat ? G.sitCx : (G.cx[q.view] != null ? G.cx[q.view] : G.cx.front);
-                const top = q.seat ? G.sitHip - BOX_H * HIP_AT : G.ground - BOX_H;
-                sv.setAttribute('viewBox', [cx - BOX_W / 2, top, BOX_W, BOX_H].map(v => v.toFixed(1)).join(' '));
-                sv.innerHTML = inner;
-                sv.querySelectorAll(q.seat || q.motion === 'walk' ? STRIP_SIT : STRIP).forEach(e => e.remove());
+                if (im.getAttribute('src') !== url) im.src = url;
             });
+            bakeSome();
         }
         function setLevel(n, force) { if (alive && LAYOUTS[n] && (force || n !== level)) { people.forEach(p => { p.el.remove(); if (p.front) p.front.remove(); }); people.clear(); synced = false; build(n); } }   // n＝辦公室等級 1～3，或 reh／dorm_common／dorm_bed／dorm_bath
         function destroy() {

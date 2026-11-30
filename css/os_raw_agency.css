@@ -721,3 +721,7 @@
     .rawa-dormsw button { padding: 4px 9px; font-size: 12px; }
     .rawa-body.is-room .rawa-cam:has(.rawa-dormsw:not([hidden])) .rawa-place { top: 88px; }
 }
+
+/* 小人烤成圖以後是 <img>：鋪滿框、往右走時翻過來 */
+.rawo-doll > .rawo-doll-img { width: 100%; height: 100%; display: block; }
+.rawo-doll.is-mirror > .rawo-doll-img { transform: scaleX(-1); }
