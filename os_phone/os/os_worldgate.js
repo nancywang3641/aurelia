@@ -1564,14 +1564,19 @@
             '還在路上沒到的時候,設施名寫路上的景,不要寫成目的地。\n' +
             '- 白兔先生的攤子在每個地方都有,照上面那節寫;一個地方只有一個,不要一路上到處冒出來。';
     }
-    // 酒館世界書裡有哪幾本書：[{ uid, comment, name, text }]（網頁版沒有這本世界書＝空）
+    // 有哪幾本書：[{ uid, comment, name, text }]。
+    //   酒館讀【奧瑞亞-視差】；網頁版讀自己匯入的同名書包（OS_WORLDBOOK）。再補內建的（OS_BUILTIN_LORE.BOOKS，網頁版才載），同名的以世界書裡的為準
     async function _bookEntries() {
-        if (_pwa()) return [];
+        let mine = [];
         try {
-            const list = (await _th()?.getLorebookEntries?.(BOOK_PARA)) || [];
-            return list.filter(e => e && String(e.comment || '').indexOf(BOOK_SEED) === 0 && e.content)
+            const list = (await _lbApi()?.getLorebookEntries?.(BOOK_PARA)) || [];
+            mine = list.filter(e => e && String(e.comment || '').indexOf(BOOK_SEED) === 0 && e.content)
                 .map(e => ({ uid: e.uid, comment: e.comment, name: _bookName(e.content, e.comment), text: String(e.content) }));
-        } catch (e) { return []; }
+        } catch (e) {}
+        const B = win.OS_BUILTIN_LORE || window.OS_BUILTIN_LORE;
+        const built = ((B && B.BOOKS) || []).map(b => ({ uid: b.uid, comment: b.comment, name: _bookName(b.text, b.comment), text: String(b.text || ''), builtin: true }))
+            .filter(b => b.text && !mine.some(m => _zkey(m.name) === _zkey(b.name)));
+        return mine.concat(built);
     }
     // 藏書那六本的封面（書名對得上才有）
     function _bookCover(name) {
