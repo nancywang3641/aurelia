@@ -210,6 +210,9 @@
 .dsh-actions { width: 100%; display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
 .dsh-actions .sp { flex: 1; }
 .dsh-note { font-size: 12.5px; color: #7d8aa6; letter-spacing: .1em; }
+/* 「今天」那頁數字格下面的一行：上游有回報用量的那幾通，緩存讀到幾成 */
+.dsh-cache-line { width: 100%; letter-spacing: .04em; }
+.dsh-cache-line b { margin-right: 10px; color: #3f7a5a; font-weight: 700; }
 
 /* 正在看的是哪一天 */
 .dsh-daybar { width: 100%; display: flex; align-items: baseline; gap: 10px; }
@@ -242,6 +245,8 @@
 .dsh-log-model { color: #46639b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .dsh-log-sp { flex: 1; }
 .dsh-log-tok { color: #46639b; font-variant-numeric: tabular-nums; }
+.dsh-log-cache { margin-left: 8px; color: #7d8aa6; }
+.dsh-log-cache.hit { color: #3f7a5a; }
 .dsh-log-st.ok { color: #3f7a5a; }
 .dsh-log-st.bad { color: #a84434; font-weight: 700; }
 .dsh-log-body { padding: 0 13px 12px; display: flex; flex-direction: column; gap: 8px; }

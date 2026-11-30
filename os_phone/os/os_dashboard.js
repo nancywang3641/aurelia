@@ -488,6 +488,10 @@
             '<div class="dsh-stat"><span class="dsh-stat-k">回來 Tokens</span><span class="dsh-stat-v">' + _n(cur.outTok) + '</span><span class="dsh-stat-sub">' + _diffText(cur.outTok, prev && prev.outTok) + '</span></div>' +
             '<div class="dsh-stat"><span class="dsh-stat-k">生圖</span><span class="dsh-stat-v">' + _n(cur.img) + '<small>張</small></span><span class="dsh-stat-sub">' + _diffText(cur.img, prev && prev.img) + '</span></div>' +
             '</div>';
+        if (cur.realN) {
+            html += '<div class="dsh-note dsh-cache-line"><b>緩存命中 ' + _cachePct(cur.cacheTok || 0, cur.realIn || 0) + '%</b>' +
+                '上游有回報的 ' + _n(cur.realN) + ' 通：送出 ' + _n(cur.realIn || 0) + ' Tokens，其中 ' + _n(cur.cacheTok || 0) + ' 讀自緩存</div>';
+        }
 
         if (empty) {
             html += '<div class="dsh-empty"><i class="fa-solid fa-mug-hot"></i>' +
@@ -604,6 +608,7 @@
             '用途：' + (r.task ? _taskName(r.task) : '') + (r.route ? ('（' + r.route + '）') : (r.task ? '' : '（沒標）')),
             '狀態：' + (r.ok === null ? '進行中' : r.ok ? ('成功 ' + r.ms + 'ms') : ('失敗 ' + r.ms + 'ms')),
             'Tokens：送出 ' + (r.inTok == null ? '—' : r.inTok) + ' / 回來 ' + (r.outTok == null ? '—' : r.outTok),
+            ...(r.usage ? ['上游回報：送出 ' + r.usage.input + ' / 回來 ' + r.usage.output + ' / ' + _cacheText(r.usage)] : []),
             '',
             '── 送出的 prompt ──', r.prompt || '（空）',
             '',
@@ -628,9 +633,15 @@
              : r.ok ? '<span class="dsh-log-st ok" title="花了多久">' + _n(r.ms) + 'ms</span>'
                     : '<span class="dsh-log-st bad">失敗</span>';
     }
+    // 緩存命中：上游有回報用量的那幾通才有（酒館連線、串流拿不到 → 不顯示，不是 0）
+    function _cachePct(read, input) { return input > 0 ? Math.round(read / input * 100) : 0; }
+    function _cacheText(u) {
+        return u ? ('緩存 ' + _n(u.cacheRead || 0) + (u.input > 0 ? '（' + _cachePct(u.cacheRead || 0, u.input) + '%）' : '')) : '';
+    }
     function _logTokHtml(r) {
-        return '<span class="dsh-log-tok" title="送出 / 回來 Tokens">↑' + (r.inTok == null ? '—' : _n(r.inTok)) +
-               ' ↓' + (r.outTok == null ? '—' : _n(r.outTok)) + '</span>';
+        return '<span class="dsh-log-tok" title="送出 / 回來 Tokens' + (r.usage ? '；緩存＝送出的裡面有多少是讀緩存' : '') + '">↑' + (r.inTok == null ? '—' : _n(r.inTok)) +
+               ' ↓' + (r.outTok == null ? '—' : _n(r.outTok)) +
+               (r.usage ? ' <span class="dsh-log-cache' + (r.usage.cacheRead > 0 ? ' hit' : '') + '">' + _cacheText(r.usage) + '</span>' : '') + '</span>';
     }
     function _paramsText(p) {
         if (!p) return '';

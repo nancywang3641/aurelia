@@ -1508,7 +1508,10 @@
                         if (_lastThink && !_lastThink.taken && _lastThink.t >= _rec.t) { _rec.think = _lastThink.text; _lastThink.taken = true; }
                         _secLogEnd(_rec, true, text);
                         const _outP = _estTok(text).then(n => { _rec.outTok = n; _apiLogFire('tok', _rec); return n; }).catch(() => 0);
-                        if (_use) Promise.all([_inP, _outP]).then(v => win.OS_USAGE.end(_use, { ok: true, inTok: v[0], outTok: v[1], ms: _rec.ms })).catch(() => {});
+                        // 上游有回真的用量才帶 realIn／cacheTok（酒館連線、串流拿不到，那幾通不算進緩存命中的分母）
+                        const _ru = _rec.usage;
+                        if (_use) Promise.all([_inP, _outP]).then(v => win.OS_USAGE.end(_use, Object.assign({ ok: true, inTok: v[0], outTok: v[1], ms: _rec.ms },
+                            _ru ? { realIn: _ru.input, cacheTok: _ru.cacheRead } : {}))).catch(() => {});
                         const _trapUrl = config && !config.useSystemApi ? config.url : '';
                         setTimeout(() => relayTrapCheck(text, { url: _trapUrl, where: _trapUrl ? '' : '酒館目前的接口' }), 0);   // 🪤 不擋路
                     } catch (e) {}
@@ -2118,6 +2121,7 @@
                 const _usage = _usageOf(rawApiResponse);
                 if (_usage) {
                     win.OS_API._lastCtx.usage = _usage;
+                    if (_apiRec) _apiRec.usage = _usage;   // 控制台記錄那一列、每天的用量要顯示「讀到緩存多少」（要排在 onFinish 前面，收尾時才帶得到）
                     if (typeof options.onUsage === 'function') { try { options.onUsage(_usage); } catch (e) {} }
                 }
 

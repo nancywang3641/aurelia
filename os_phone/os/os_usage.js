@@ -104,6 +104,12 @@
         day.inTok += (e.inTok || 0);
         day.outTok += (e.outTok || 0);
         day.ms += (e.ms || 0);
+        // 緩存命中：只算上游有回報用量的那幾通（舊的日子沒有這三欄，讀的時候當 0）
+        if (e.realIn != null) {
+            day.realN = (day.realN || 0) + 1;
+            day.realIn = (day.realIn || 0) + (e.realIn || 0);
+            day.cacheTok = (day.cacheTok || 0) + (e.cacheTok || 0);
+        }
         const t = bucket(day.task, e.task || e.label);
         t.n++; t.inTok += (e.inTok || 0); t.outTok += (e.outTok || 0); t.ms += (e.ms || 0); if (e.ok === false) t.fail++;
         const m = bucket(day.model, e.model);
@@ -223,6 +229,8 @@
         rec.ms = (r.ms != null) ? (r.ms | 0) : (Date.now() - (rec.t || Date.now()));
         if (r.inTok != null) rec.inTok = r.inTok | 0;
         if (r.outTok != null) rec.outTok = r.outTok | 0;
+        // 上游自己回報的送出量和其中讀到緩存的量（沒回報的那幾通不帶這兩欄）
+        if (r.realIn != null) { rec.realIn = Math.round(+r.realIn) || 0; rec.cacheTok = Math.round(+r.cacheTok) || 0; }
         if (!rec.ok) rec.err = String((r.err && r.err.message) || r.err || '').slice(0, 200);
         delete rec._done;
         return enqueue(rec);
@@ -281,6 +289,7 @@
         list.forEach(d => {
             sum.n += d.n; sum.ok += d.ok; sum.fail += d.fail;
             sum.inTok += d.inTok; sum.outTok += d.outTok; sum.ms += d.ms;
+            sum.realN = (sum.realN || 0) + (d.realN || 0); sum.realIn = (sum.realIn || 0) + (d.realIn || 0); sum.cacheTok = (sum.cacheTok || 0) + (d.cacheTok || 0);
             sum.img += d.img; sum.imgFail += d.imgFail || 0;
             sum.voice += d.voice || 0; sum.voiceFail += d.voiceFail || 0; sum.voiceChars += d.voiceChars || 0;
             ['task', 'model', 'chan', 'src'].forEach(f => {
