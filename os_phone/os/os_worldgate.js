@@ -1606,6 +1606,107 @@
         }
         return w;
     }
+    // ── 🪪 角色卡（三層的第三層）：住在書裡某個地方的人＋他的事（岔路、結局、祕密），SN 白板寫好交過來 ──
+    //   存在書那筆世界的 w.cards：{ id, from(白板那份的編號), slot(1～9), place, title, people, nodes, endings, secret, by, at }。
+    //   代號照卡的位子固定：第 k 張卡的岔路 Nk1…Nk9、結局 Ek1…Ek9，planHit 照舊記在書上，不會因為之後多一張卡就對不上。
+    //   場記表照舊那一套（_planTree／_planFull／_logBlock…），只是書的「企劃」＝人現在在的那個地方、事還沒收的卡併成一份（_planOf）；
+    //   收了的卡只在「住在這裡的人」那段寫一句他的事收了（_placeBlock），不再判岔路、不再叫監製。
+    const CARD_MAX = 9;
+    function _cardCode(c, kind, i) { return kind + c.slot + (i + 1); }
+    function _cardEnded(w, c) {
+        const hit = (w && w.planHit) || {};
+        return (c.endings || []).some((e, i) => hit[_cardCode(c, 'E', i)]);
+    }
+    function _cardsHere(w) {
+        const at = (w && (w.at || w.spawn)) || '';
+        return ((w && w.cards) || []).filter(c => c && c.place === at);
+    }
+    // 書的「企劃」：live＝只要事還沒收的（場記表用）；不帶＝連收了的也算（岔路圖、播到 [Ending] 時認得出是誰）
+    function _planOf(w, live) {
+        if (!w) return null;
+        if (!w.book) return w.plan || null;
+        const cards = _cardsHere(w).filter(c => !live || !_cardEnded(w, c));
+        if (!cards.length) return null;
+        const nodes = [], endings = [], sec = [];
+        cards.forEach(c => {
+            (c.nodes || []).forEach((n, i) => nodes.push(Object.assign({}, n, { code: _cardCode(c, 'N', i) })));
+            (c.endings || []).forEach((e, i) => endings.push(Object.assign({}, e, { code: _cardCode(c, 'E', i) })));
+            const who = ((c.people || [])[0] || {}).name || c.title || '';
+            if (c.secret) sec.push((cards.length > 1 ? '(' + who + ')' : '') + c.secret);
+        });
+        return { nodes, endings, secret: sec.join('\n'), linksFilled: true };
+    }
+    function _cardsBlock(w) {
+        const cards = _cardsHere(w);
+        if (!cards.length) return '';
+        const hit = w.planHit || {};
+        return '\n\n## 住在這裡的人(這個地方才碰得到;祕密不在這裡,時機未到不要讓他們自己說出來)\n' +
+            cards.map(c => {
+                const ended = (c.endings || []).map((e, i) => hit[_cardCode(c, 'E', i)] ? e.name : '').filter(Boolean);
+                return (c.people || []).map(x => '### ' + x.name + '\n' + x.content).join('\n') +
+                    (ended.length ? '\n(他這件事已經收了,結局是「' + ended.join('」「') + '」:後果留在他身上、照這個後果過日子,這件事不要再推、不要重開。)' : '');
+            }).join('\n\n');
+    }
+    async function _bookRecByUid(uid) {
+        return (await _get(K_WORLDS, [])).find(x => x && x.book && String(x.bookUid) === String(uid)) || null;
+    }
+    // 白板交過來：掛到那本書的那個地方。書還沒在檔案庫就先建一筆（跟點書卡同一支）
+    async function receiveCard(c) {
+        if (!c || !c.id || !c.bookUid || !c.place || !(c.people || []).length) return { ok: false, why: '角色卡缺書、地方或人' };
+        let w = await _bookRecByUid(c.bookUid);
+        if (!w) {
+            const e = (await _bookEntries()).find(x => String(x.uid) === String(c.bookUid));
+            if (!e) return { ok: false, why: '找不到那本書(世界書【奧瑞亞-視差】裡要有它)' };
+            w = await _openBook(e);
+        }
+        if (!(w.places || []).some(x => x.name === c.place)) return { ok: false, why: '「' + w.name + '」裡沒有「' + c.place + '」這個地方' };
+        const cards = Array.isArray(w.cards) ? w.cards.slice() : [];
+        if (cards.some(x => x.from === c.id)) return { ok: true, book: w.name };
+        const used = new Set(cards.map(x => x.slot));
+        let slot = 1;
+        while (used.has(slot)) slot++;
+        if (slot > CARD_MAX) return { ok: false, why: '「' + w.name + '」已經住了 ' + CARD_MAX + ' 張角色卡,滿了' };
+        cards.push({ id: _mkId(), from: c.id, slot, place: c.place, title: String(c.title || ''), people: c.people.slice(0, 3),
+            nodes: (c.nodes || []).slice(0, 9), endings: (c.endings || []).slice(0, 9), secret: String(c.secret || ''), by: c.by || [], at: Date.now() });
+        w.cards = cards;
+        w.planBackfill = 'done';   // 卡是交過來才開始玩的，沒有要補亮的舊章
+        await _saveWorld(w, ['cards', 'planBackfill']);
+        try { if ((await _getCurrentId()) === w.id && w.entryText) { await _writeEntry(w, w.entryText); _setPlanNow(w); } } catch (e) {}
+        return { ok: true, book: w.name };
+    }
+    // 收回：還沒碰過的才收得回來（碰過就是那個地方的人了）
+    async function takeBackCard(id) {
+        const worlds = await _get(K_WORLDS, []);
+        const w = worlds.find(x => x && x.book && (x.cards || []).some(c => c.from === id));
+        if (!w) return { ok: true };
+        const c = w.cards.find(x => x.from === id);
+        const hit = w.planHit || {};
+        const touched = (c.nodes || []).some((n, i) => hit[_cardCode(c, 'N', i)]) || _cardEnded(w, c);
+        if (touched) return { ok: false, why: '他已經在「' + w.name + '」的' + c.place + '演過了,收不回來' };
+        w.cards = w.cards.filter(x => x !== c);
+        await _saveWorld(w, ['cards']);
+        try { if ((await _getCurrentId()) === w.id && w.entryText) { await _writeEntry(w, w.entryText); _setPlanNow(w); } } catch (e) {}
+        return { ok: true };
+    }
+    async function cardStatus(id) {
+        const w = (await _get(K_WORLDS, [])).find(x => x && x.book && (x.cards || []).some(c => c.from === id));
+        if (!w) return { state: 'gone' };
+        const c = w.cards.find(x => x.from === id);
+        return { state: _cardEnded(w, c) ? 'ended' : 'book', name: w.name, place: c.place };
+    }
+    // 白板挑書挑地方用：[{ uid, name, places:[名字] }]
+    async function bookList() {
+        return (await _bookEntries()).map(e => ({ uid: e.uid, name: e.name, places: _bookPlaces(e.text).map(x => x.name) }));
+    }
+    // 白板寫角色卡時讀整本（加上那本書裡已經住了誰，別重複）
+    async function bookText(uid) {
+        const e = (await _bookEntries()).find(x => String(x.uid) === String(uid));
+        if (!e) return null;
+        const w = await _bookRecByUid(uid);
+        const lives = ((w && w.cards) || []).map(c => ({ place: c.place, names: (c.people || []).map(x => x.name) }));
+        return { name: e.name, text: e.text, places: _bookPlaces(e.text).map(x => x.name), lives };
+    }
+
     // 每一輪劇情寫完：人在一本書裡、[Bg] 換到另一個地方 → 記下來、條目跟著換
     async function _scanPlace(text) {
         try {
@@ -1619,6 +1720,7 @@
             w.at = hit;
             await _saveWorld(w, ['at']);
             if (w.entryText) await _writeEntry(w, w.entryText);
+            _setPlanNow(w);   // 岔路圖、播放器認代號跟著換成這個地方的人
             _toast('抵達「' + hit + '」');
         } catch (e) { console.warn('[Worldgate③] 認地方失敗', e); }
     }
@@ -1714,7 +1816,7 @@
             '一句話:' + w.concept + '(' + (w.genre ? '題材:' + w.genre + ' ' : '') + '風格:' + w.style + ')\n' +
             (w.genre ? '本世界的一切描寫都必須維持在「' + w.genre + '」的題材裡,不得混入不屬於此題材的科技或現代說法。\n' : '') +
             (w.twist ? '核心法則:' + w.twist + '\n' : '') + '\n';
-        return head + entryText + (w.book ? _placeBlock(w) : '') +
+        return head + entryText + (w.book ? _placeBlock(w) + _cardsBlock(w) : '') +
             (trav ? '\n\n## 這趟同行的旅人(視差玩家,非本世界NPC)\n' + trav + '\n' + travRules : '') +
             homeBlock +
             _lookBlock(recruited) + _pcBlock(w) + _achvBlock(w) + _planBlock(w);
@@ -1724,7 +1826,7 @@
     //   主持AI 在劇本裡寫 [Branch|代號]／[Ending|代號],程式靠代號認是哪一個(繁簡、改寫都不影響),
     //   畫岔路圖、跳結局卡。10-29 定:像遊戲結束跳 BRANCH 那種,開過的解鎖、沒開的鎖著。
     function _planBlock(w) {
-        const p = w && w.plan;
+        const p = _planOf(w, true);
         if (!p || !((p.nodes || []).length || (p.endings || []).length)) return '';
         if (logOn()) return _logBlock(w);   // 🎬 場記表開著：主持AI 不拿整份企劃（11-18）
         const hit = w.planHit || {};
@@ -1738,8 +1840,8 @@
             '- 壞的結局與失敗是真的可以發生的,不要在最後一刻替玩家救回來。\n' +
             '- 玩家什麼都不碰、只在這裡過日子也可以。\n' +
             '- 祕密等條件到了才揭露:在那之前旁白不提,知情的角色也不會自己說出來。\n' +
-            '### 岔路\n' + (p.nodes || []).map((n, i) => '- N' + (i + 1) + ' ' + n.name + (n.when ? '(什麼情況下會碰到:' + n.when + ')' : '') + ':' + n.content).join('\n') +
-            '\n### 可能的結局\n' + (p.endings || []).map((e, i) => '- E' + (i + 1) + ' ' + e.name + (_ENDING_KIND[e.kind] ? '(' + _ENDING_KIND[e.kind] + ')' : '') + ':' + e.content).join('\n') +
+            '### 岔路\n' + (p.nodes || []).map((n, i) => '- ' + (n.code || 'N' + (i + 1)) + ' ' + n.name + (n.when ? '(什麼情況下會碰到:' + n.when + ')' : '') + ':' + n.content).join('\n') +
+            '\n### 可能的結局\n' + (p.endings || []).map((e, i) => '- ' + (e.code || 'E' + (i + 1)) + ' ' + e.name + (_ENDING_KIND[e.kind] ? '(' + _ENDING_KIND[e.kind] + ')' : '') + ':' + e.content).join('\n') +
             (p.secret ? '\n### 祕密與真相\n' + p.secret : '') +
             // 🚨標記只記「已經發生的事」:寫成「走到時要標」它會為了標而把劇情推過去,跟上面「不要推向任何結局」打架
             '\n### 岔路與結局的標記(程式靠它畫岔路圖給玩家看)\n' +
@@ -1755,9 +1857,9 @@
     //   岔路一條都沒接上＝接在開頭;結局一條都沒接上＝接在最底層那幾個岔路(沒有別的岔路接在它後面的)。
     //   linked＝這份企劃有沒有連線(10-29 以前寫的企劃沒有,第一次打開岔路圖時 fillPlanLinks 叫模型補一次)
     function _planTree(w) {
-        const p = w && w.plan;
+        const p = _planOf(w, false);
         if (!p || !((p.nodes || []).length || (p.endings || []).length)) return null;
-        const nodes = (p.nodes || []).map((n, i) => ({ code: 'N' + (i + 1), name: String(n.name || ''), when: String(n.when || ''), _raw: n.after }));
+        const nodes = (p.nodes || []).map((n, i) => ({ code: n.code || 'N' + (i + 1), name: String(n.name || ''), when: String(n.when || ''), _raw: n.after }));
         const byKey = {};
         nodes.forEach(n => { byKey[_achvKey(n.name)] = n.code; });
         const look = (l, self) => Array.from(new Set((Array.isArray(l) ? l : []).map(x => byKey[_achvKey(x)]).filter(c => c && c !== self)));
@@ -1767,7 +1869,7 @@
         const leaves = nodes.filter(n => !parents.has(n.code)).map(n => n.code);
         const endings = (p.endings || []).map((e, i) => {
             const from = look(e.from);
-            return { code: 'E' + (i + 1), name: String(e.name || ''), kind: _ENDING_KIND[e.kind] ? (e.kind === 'twist' ? 'surprise' : e.kind) : '', from: from.length ? from : leaves.slice() };
+            return { code: e.code || 'E' + (i + 1), name: String(e.name || ''), kind: _ENDING_KIND[e.kind] ? (e.kind === 'twist' ? 'surprise' : e.kind) : '', from: from.length ? from : leaves.slice() };
         });
         const linked = !!p.linksFilled || (p.nodes || []).some(n => Array.isArray(n.after)) || (p.endings || []).some(e => Array.isArray(e.from));
         // backfill＝岔路標記出來之前就在玩的世界，前面走過的還沒補亮（第一次打開岔路圖時 backfillPlan 叫副模型讀前面的章節補一次）
@@ -1940,10 +2042,10 @@
     }
     // 企劃全文（只給便宜模型和大模型，不進條目）
     function _planFull(w) {
-        const p = (w && w.plan) || {};
+        const p = _planOf(w, true) || {};
         return {
-            nodes: (p.nodes || []).map((n, i) => ({ code: 'N' + (i + 1), name: String(n.name || ''), when: String(n.when || ''), content: String(n.content || '') })),
-            endings: (p.endings || []).map((e, i) => ({ code: 'E' + (i + 1), name: String(e.name || ''), kind: _ENDING_KIND[e.kind] || '', content: String(e.content || '') })),
+            nodes: (p.nodes || []).map((n, i) => ({ code: n.code || 'N' + (i + 1), name: String(n.name || ''), when: String(n.when || ''), content: String(n.content || '') })),
+            endings: (p.endings || []).map((e, i) => ({ code: e.code || 'E' + (i + 1), name: String(e.name || ''), kind: _ENDING_KIND[e.kind] || '', content: String(e.content || '') })),
             secret: String(p.secret || ''),
         };
     }
@@ -1992,7 +2094,7 @@
         if (!logOn()) return null;
         const id = await _getCurrentId();
         const w = id ? await _worldById(id) : null;
-        if (!w || !_planTree(w)) return null;
+        if (!w || !_planTree(w) || (w.book && !_planOf(w, true))) return null;
         const P = _planFull(w), hit = w.planHit || {};
         if (P.endings.some(e => hit[e.code])) return null;
         if (!P.nodes.some(n => !hit[n.code]) && !P.endings.length) return null;
@@ -2167,7 +2269,8 @@
         const T = w ? _planTree(w) : null;
         if (!T) return;
         const hit = w.planHit || {};
-        const codes = new Set(T.nodes.concat(T.endings).map(x => x.code));
+        const FL = _planFull(w);   // 書：只有這個地方、事還沒收的卡
+        const codes = new Set(FL.nodes.concat(FL.endings).map(x => x.code));
         const norm = (a) => (Array.isArray(a) ? a : []).map(x => ({ code: String((x && x.code) || '').trim().toUpperCase(), after: parseInt(x && x.after_paragraph, 10) || 0 })).filter(x => codes.has(x.code));
         const p = (plog && typeof plog === 'object') ? plog : {};
         const near = norm(p.near).filter(x => x.code[0] === 'N' && !hit[x.code]);
@@ -6196,7 +6299,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
