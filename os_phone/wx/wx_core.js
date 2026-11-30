@@ -3856,6 +3856,7 @@
             if (same) return;
             const V = win.OS_VOICE_CAST;
             const ent = V && V.find ? V.find(who, null, text) : null;
+            if (!ent && V && V.localHas && V.localHas(who)) { AUI.toast((who || '他') + '用的是本機聲音；聊天裡的語音訊息只念得出 Minimax、ElevenLabs 的聲音'); return; }
             if (!ent) { AUI.toast('還沒幫' + (who || '他') + '挑聲音：到設置 → 語音 → 角色配音，加一個叫「' + (who || '他') + '」的角色'); return; }
             const P = ent.src === 'elevenlabs' ? win.OS_ELEVENLABS : win.OS_MINIMAX;
             if (!P || typeof P.synth !== 'function') return;

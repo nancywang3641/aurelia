@@ -5,8 +5,10 @@
 //
 //   輪到某個角色講話 →
 //     ① 名單上有他（名字或別名對得上）→ 用他綁的雲端聲音（Minimax／ElevenLabs）
-//     ② 名單上沒有 → 「沒在名單的人」設成本機念，就交給本機（VN_TTS：SoVITS／IndexTTS）
-//     ③ 都沒有 → 不念
+//     ② 名單上他選的是本機聲音 → 交給本機（VN_TTS：SoVITS／IndexTTS）。這幾格不存在這裡，
+//        存在 VN_TTS 的 charMappings／charAliases（每個引擎一套，VN_TTS 自己照它找音色），設置頁把兩邊畫成同一張名單
+//     ③ 名單上沒有 → 「沒在名單的人」設成本機念，就交給本機（本機照 NPC 分類抽聲音）
+//     ④ 都沒有 → 不念
 //   總開關關掉＝全部不念。
 //
 //   以前是「Minimax／本機／全關閉」三選一：選 Minimax 時沒綁的人全啞、選本機時付費聲音用不到，
@@ -103,7 +105,8 @@
         },
 
         _applyFlags(r) {
-            const localOn = !!(r.on && r.others === 'local');
+            // 本機那條要開：沒在名單的人交給本機，或名單上有人選了本機聲音（這時沒在名單的人照樣不念，由 speakAs 擋）
+            const localOn = !!(r.on && (r.others === 'local' || this.localCount() > 0));
             const tts = readJson(TTS_KEY);
             tts.enabled = localOn;
             let ok = win.AUI.lsSet(TTS_KEY, JSON.stringify(tts), '本機語音開關');
@@ -118,6 +121,29 @@
 
         isOn() { return this.getRoster().on; },
         localOn() { const r = this.getRoster(); return r.on && r.others === 'local'; },
+
+        /** 名單上選了本機聲音的那幾格（現在這個本機引擎的）：[{ label, aliases, modelId }] */
+        localEntries() {
+            const T = TTS();
+            const C = T && T.config;
+            if (!C || !C.charMappings || typeof T._curModel !== 'function') return [];
+            const al = C.charAliases || {};
+            return Object.keys(C.charMappings).filter(k => k && T._curModel(C.charMappings[k]))
+                .map(k => ({ label: k, aliases: Array.isArray(al[k]) ? al[k].slice() : [], modelId: C.charMappings[k] }));
+        },
+        localCount() { return this.localEntries().length; },
+        /** 這個名字（或別名）在名單上選的是本機聲音 */
+        localHas(name) {
+            const n = norm(name);
+            if (!n) return false;
+            return this.localEntries().some(e => norm(e.label) === n || e.aliases.some(a => norm(a) === n));
+        },
+        /** 現在真的會用本機念他嗎（預熱用：不會念的就別先生） */
+        localWill(name) {
+            const r = this.getRoster();
+            if (!r.on || this.find(name, r)) return false;
+            return r.others === 'local' || this.localHas(name);
+        },
 
         detectLang,
 
@@ -169,7 +195,7 @@
                 P.speakVoice(e.voiceId, text, { expression: opts.expression || '' });
                 return e.src;
             }
-            if (r.others === 'local' && typeof opts.local === 'function') {
+            if ((r.others === 'local' || this.localHas(name)) && typeof opts.local === 'function') {
                 this._stopOthers('local');
                 try { opts.local(); } catch (err) { console.warn('[OS_VOICE_CAST] 本機念失敗', err); }
                 return 'sovits';

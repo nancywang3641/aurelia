@@ -20,8 +20,8 @@ function ttsPick(models, eng) {
 // 上層：引擎二選一（顯存只夠一套，本來就該擇一）
 // 下層：選中引擎自己的頁，兩邊永遠不會同時出現在畫面上
 const TTS_ENGINES = [
-    { id: 'index',  label: 'IndexTTS', tabs: [['main','服務'], ['voices','音色'], ['chars','角色'], ['npc','NPC']] },
-    { id: 'sovits', label: 'SoVITS',   tabs: [['main','連線'], ['voices','模型'], ['chars','角色'], ['npc','NPC']] },
+    { id: 'index',  label: 'IndexTTS', tabs: [['main','服務'], ['voices','音色'], ['npc','NPC']] },
+    { id: 'sovits', label: 'SoVITS',   tabs: [['main','連線'], ['voices','模型'], ['npc','NPC']] },
 ];
 
 function renderEngineBar(engine) {
@@ -450,55 +450,10 @@ function renderVoice(cfg) {
 </div>`;
 }
 
-function renderChars(cfg, eng) {
-    const pick = ttsPick(cfg.models, eng);
-    const modelOptions = Object.entries(pick)
-        .map(([id, m]) => `<option value="${esc(id)}">${esc(m.name || id)}</option>`)
-        .join('');
-
-    const rows = Object.entries(cfg.charMappings).filter(([, mid]) => !mid || pick[mid]).map(([char, mid]) => {
-        const aliases = (cfg.charAliases && Array.isArray(cfg.charAliases[char])) ? cfg.charAliases[char] : [];
-        const chips = aliases.map(a =>
-            `<span class="vtts-alias-chip">${esc(a)}<span class="vtts-alias-x" onclick="VN_TTS_Panel.removeAlias('${escJs(char)}','${escJs(a)}')" title="移除別名">✕</span></span>`
-        ).join('');
-
-        return `
-<div class="vtts-char-row" id="vtts-cr-${esc(char)}" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;">
-  <div style="display:flex;align-items:center;gap:8px;">
-    <span class="vtts-char-name" style="flex:0 0 auto;">${esc(char)}</span>
-    <select class="vtts-input" id="vtts-cs-${esc(char)}" onchange="VN_TTS_Panel.updateCharMapping('${escJs(char)}',this.value)" style="flex:1;">
-      <option value="">（未綁定）</option>
-      ${Object.entries(pick).map(([id,m]) =>
-          `<option value="${esc(id)}" ${mid===id?'selected':''}>${esc(m.name||id)}</option>`
-      ).join('')}
-    </select>
-    <button class="vtts-btn vtts-btn-danger" onclick="VN_TTS_Panel.deleteCharMapping('${escJs(char)}')">✕</button>
-  </div>
-  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:8px;">
-    <span class="vtts-mini vtts-mini-label">別名</span>
-    ${chips || '<span class="vtts-mini">（無，AI 流口水時會對不上）</span>'}
-    <input id="vtts-alias-input-${esc(char)}" type="text" placeholder="+ 新增別名（按 Enter）" class="vtts-alias-input" onkeypress="if(event.key==='Enter'){event.preventDefault();VN_TTS_Panel.addAlias('${escJs(char)}',this.value);this.value='';}">
-  </div>
-</div>`;
-    }).join('');
-
-    return `
-<div class="vtts-card">
-  <div class="vtts-card-title"><i class="fa-solid fa-plus"></i> 新增角色對應</div>
-  <div class="vtts-row">
-    <input class="vtts-input" id="vtts-new-char" type="text" placeholder="角色名稱（跟劇情裡寫的一樣）">
-    <select class="vtts-input" id="vtts-new-char-model">
-      <option value="">選擇模型</option>
-      ${modelOptions}
-    </select>
-    <button class="vtts-btn vtts-btn-cyan" onclick="VN_TTS_Panel.addCharMapping()" style="flex-shrink:0">新增</button>
-  </div>
-</div>
-<div class="vtts-card">
-  <div class="vtts-card-title"><i class="fa-solid fa-clipboard"></i> 角色對應列表</div>
-  ${rows || '<div class="vtts-empty">尚無角色對應</div>'}
-</div>
-${(() => {
+// 角色指定哪個本機音色：已併進設置「語音 → 角色配音」名單（os_settings_voice.js，聲音選「本機」那組）。
+//   資料照舊存在這裡的 charMappings／charAliases（每個引擎一套），這裡只剩本卡 NPC 聲線鎖，排在 NPC 分頁下面。
+function renderCardLocks(cfg) {
+    return `${(() => {
     const T = (window.parent || window).VN_TTS;
     const locks = (T && typeof T._cardLocks === 'function') ? T._cardLocks() : {};
     const keys = Object.keys(locks);
@@ -514,7 +469,7 @@ ${(() => {
     return `
 <div class="vtts-card">
   <div class="vtts-card-title"><i class="fa-solid fa-lock"></i> 本卡 NPC 聲線鎖${keys.length ? ` <button class="vtts-btn vtts-btn-danger" style="float:right;" onclick="VN_TTS_Panel.clearCardLocks()">清空本卡</button>` : ''}</div>
-  <div class="vtts-hint vtts-hint-block">立繪雙擊「<i class="fa-solid fa-floppy-disk"></i> 保存 CV」鎖住的 NPC 音；只在這張卡有效、換卡自動回歸抽池、同卡重玩還在。與上面的手動對應分開、互不干擾。</div>
+  <div class="vtts-hint vtts-hint-block">立繪雙擊「<i class="fa-solid fa-floppy-disk"></i> 保存 CV」鎖住的 NPC 音；只在這張卡有效、換卡自動回歸抽池、同卡重玩還在。與「角色配音」名單分開、互不干擾。</div>
   ${lockRows || '<div class="vtts-empty">本卡尚無 NPC 聲線鎖</div>'}
 </div>`;
 })()}`;
@@ -759,6 +714,7 @@ const VN_TTS_Panel = {
         // 分頁改過名：模型表單、儲存、匯入那些還在叫舊名（models＝音色、basic＝主設定）
         if (tab === 'models') tab = 'voices';
         else if (tab === 'basic') tab = 'main';
+        else if (tab === 'chars') tab = 'npc';   // 角色分頁併進角色配音名單；聲線鎖搬到 NPC 頁
         const body = document.getElementById(this._bodyId);
         if (!body) return;
         const cfg = this._cfg();
@@ -776,10 +732,9 @@ const VN_TTS_Panel = {
             else                               body.innerHTML = renderModels(cfg, eng);
             return;
         }
-        if (tab === 'chars') { body.innerHTML = renderChars(cfg, eng); return; }
         if (tab === 'npc') {
             if (this._npcFormMode) body.innerHTML = renderNpcForm();
-            else                   body.innerHTML = renderNpc(cfg, eng);
+            else                   body.innerHTML = renderNpc(cfg, eng) + renderCardLocks(cfg);
         }
     },
 
@@ -1325,42 +1280,12 @@ const VN_TTS_Panel = {
         this._renderNarr();
     },
 
-    addCharMapping() {
-        const tts  = this._tts();
-        if (!tts) return;
-        const name = document.getElementById('vtts-new-char').value.trim();
-        const mid  = document.getElementById('vtts-new-char-model').value;
-        if (!name) { this._toast('✗ 請填寫角色名稱'); return; }
-        if (!mid)  { this._toast('✗ 請選擇模型'); return; }
-        tts.config.charMappings[name] = mid;
-        if (!tts.save()) return;
-        this._toast(`✓ 已新增：${name}`);
-        this._renderBody('chars');
-    },
-
-    updateCharMapping(charName, modelId) {
-        const tts = this._tts();
-        if (!tts) return;
-        if (modelId) tts.config.charMappings[charName] = modelId;
-        else         delete tts.config.charMappings[charName];
-        tts.save();
-    },
-
-    deleteCharMapping(charName) {
-        const tts = this._tts();
-        if (!tts) return;
-        delete tts.config.charMappings[charName];
-        if (tts.config.charAliases) delete tts.config.charAliases[charName];
-        tts.save();
-        this._renderBody('chars');
-    },
-
     // 本卡 NPC 聲線鎖（立繪 save CV）：解除單個 / 清空本卡
     unlockNpc(charName) {
         const tts = this._tts();
         if (!tts || typeof tts.unlockNpcVoice !== 'function') return;
         tts.unlockNpcVoice(charName);
-        this._renderBody('chars');
+        this._renderBody('npc');
     },
     async clearCardLocks() {
         const tts = this._tts();
@@ -1369,44 +1294,7 @@ const VN_TTS_Panel = {
         if (!await AUI.confirm('清空這張卡的 NPC 聲線鎖？\n鎖住的路人會重新分配聲音。')) return;
         tts.clearCardLocks();
         this._toast('✓ 已清空本卡 NPC 聲線鎖');
-        this._renderBody('chars');
-    },
-
-    // 新增別名（AI 用全名/小名都能對到同一個模型）
-    addAlias(charName, alias) {
-        const tts = this._tts();
-        if (!tts) return;
-        const a = String(alias || '').trim();
-        if (!a) return;
-        if (!tts.config.charAliases || typeof tts.config.charAliases !== 'object') tts.config.charAliases = {};
-        if (!Array.isArray(tts.config.charAliases[charName])) tts.config.charAliases[charName] = [];
-        const list = tts.config.charAliases[charName];
-        const lc = a.toLowerCase();
-        if (String(charName).toLowerCase() === lc) { this._toast('✗ 別名不能跟主名相同'); return; }
-        if (list.some(x => String(x).toLowerCase() === lc)) { this._toast('✗ 此別名已存在'); return; }
-        // 跨角色衝突檢查（同一別名指向兩個主名會混亂）
-        for (const [other, otherList] of Object.entries(tts.config.charAliases)) {
-            if (other === charName) continue;
-            if (Array.isArray(otherList) && otherList.some(x => String(x).toLowerCase() === lc)) {
-                this._toast(`✗ 別名「${a}」已被「${other}」使用`);
-                return;
-            }
-        }
-        list.push(a);
-        tts.save();
-        this._renderBody('chars');
-    },
-
-    removeAlias(charName, alias) {
-        const tts = this._tts();
-        if (!tts || !tts.config.charAliases) return;
-        const list = tts.config.charAliases[charName];
-        if (!Array.isArray(list)) return;
-        const lc = String(alias).toLowerCase();
-        tts.config.charAliases[charName] = list.filter(a => String(a).toLowerCase() !== lc);
-        if (!tts.config.charAliases[charName].length) delete tts.config.charAliases[charName];
-        tts.save();
-        this._renderBody('chars');
+        this._renderBody('npc');
     },
 
     toggleNpcDropdown(e) {

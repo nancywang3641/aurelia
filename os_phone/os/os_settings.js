@@ -66,9 +66,9 @@
             ss_2250: { title: '已存立繪', body: '純色去背：本機瞬間完成，適合純色背景（NAI 圖用這個）。AI 去背：首次下載模型約 40MB，適合雜背景。立繪存進當前世界，VN 優先讀取。' },
             ss_2272: { title: '語音轉文字', body: '微信輸入框按住說話、電話直接說話都用這個。系統聽寫不用下載，說的話會交給 Apple 或 Google 轉成字；本機模型的聲音不離開手機，第一次要下載約 250MB。' },
             ss_2308: { title: 'Group ID (必填)', body: '登入 Minimax 平台後，在帳號設定頁面可找到 Group ID。' },
-            ss_2349: { title: '角色配音', body: '一格寫名字、選聲音。名字或任何一個別名對得上（大小寫不分），他講話就用這個聲音念。同一個角色可以放好幾格、各選一種語言（例如中文用 Minimax、英文用 ElevenLabs），每句會先看是什麼語言再挑那一格；對不上就用「不限」那格。聲音要先到「Minimax」或「ElevenLabs」那頁填金鑰、按「讀取我的聲音」才選得到。' },
+            ss_2349: { title: '角色配音', body: '一格寫名字、選聲音。名字或任何一個別名對得上（大小寫不分），他講話就用這個聲音念。同一個角色可以放好幾格、各選一種語言（例如中文用 Minimax、英文用 ElevenLabs），每句會先看是什麼語言再挑那一格；對不上就用「不限」那格。同一個角色有雲端聲音時優先用雲端。\n雲端聲音要先到「Minimax」或「ElevenLabs」那頁填金鑰、按「讀取我的聲音」才選得到；本機聲音（SoVITS／IndexTTS）列的是「本機」頁現在用的那一種的音色，換一種之後要重新選。' },
             ss_vc_master: { title: '角色語音', body: '開啟：角色配音名單上的角色以綁定的聲音朗讀，其他角色依「未登記角色」設定。關閉：劇情與電話都不朗讀。聊天中的語音訊息不受此設定影響，點擊後才播放。' },
-            ss_vc_others: { title: '未登記角色', body: '未綁定聲音的角色，例如隨機 NPC、路人。「本機語音」使用「本機」頁設定的音色；「不朗讀」只顯示文字，不產生費用也不佔用顯卡。' },
+            ss_vc_others: { title: '未登記角色', body: '不在上面名單裡的角色，例如隨機 NPC、路人。「本機語音」照「本機」頁的 NPC 分類挑音色；「不朗讀」只顯示文字，不產生費用也不佔用顯卡。名單上選了本機聲音的角色不受這格影響。' },
             ss_mm_mine: { title: '我的聲音', body: '你在 Minimax 複製或設計的聲音。按「讀取我的聲音」後，即可在角色配音的選單中選擇。官方內建的聲音在「瀏覽官方音色庫」裡，按「加進名單」直接變成一格角色。' },
             ss_el_key: { title: 'ElevenLabs 金鑰', body: '在 ElevenLabs 網站左邊選單「開發者 → API Keys」建立。權限開「文字轉語音」跟「聲音（讀取）」就夠了，也可以幫這把金鑰設用量上限。' },
             ss_el_model: { title: '模型', body: 'v4 最自然，會照角色當下的表情在句子前面加語氣（像是笑、嘆氣、小聲說）。Multilingual v2 跟 Flash 不吃語氣，只照字念。' },
@@ -3131,6 +3131,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         apiKey:  (container.querySelector('#el-api-key')?.value || '').trim(),
                         modelId: container.querySelector('#el-model')?.value || 'eleven_v4'
                     }) && _saveOk;
+                    // 選了本機聲音的那幾張先寫回 VN_TTS，名單存檔時才算得到「有人用本機」（本機那條要不要開）
+                    if (window.OS_SETTINGS_VOICE && window.OS_SETTINGS_VOICE.applyLocal) _saveOk = window.OS_SETTINGS_VOICE.applyLocal(container) && _saveOk;
                     if (VW.OS_VOICE_CAST) _saveOk = !!VW.OS_VOICE_CAST.saveRoster({ entries: castEntries }) && _saveOk;
                 }
                 // ComfyUI 頁的下拉選回「目前的設定」時讀的是這份 → 換成剛存的，不然會載回開面板時的舊值

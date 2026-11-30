@@ -2853,7 +2853,7 @@
                 if (!typeHint) typeHint = this.charVoices[charName] || '';
 
                 if (!text || (VN_TTS._resolveModel && !VN_TTS._resolveModel(charName, typeHint))) continue;
-                if ((window.parent || window).OS_VOICE_CAST?.has(charName)) continue;   // 名單上的人走雲端，本機不用先生
+                { const _vc = (window.parent || window).OS_VOICE_CAST; if (_vc && (_vc.localWill ? !_vc.localWill(charName) : _vc.has(charName))) continue; }   // 雲端念的、不會念的（沒在名單又設不念），本機都不用先生
                 lines.push({ charName, text, emotion: this._mapExprToEmotion(rawExp), typeHint });
             }
             if (lines.length) {

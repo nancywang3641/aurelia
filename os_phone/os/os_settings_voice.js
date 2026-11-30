@@ -3,7 +3,8 @@
 //        2026-11-17 小分頁一排到底：角色配音／Minimax／ElevenLabs／本機，「雲端」那層拿掉）
 // 職責：
 //   總開關（念出來／不用語音）／「未登記角色」→ 當場寫進 OS_VOICE_CAST（不用按保存）
-//   角色配音：一個角色一張卡（名字、聲音下拉選單、別名、試聽）；保存時 os_settings.js 呼叫 collectCast() 收卡片
+//   角色配音：一個角色一張卡（名字、聲音下拉選單、別名、試聽）；保存時 os_settings.js 呼叫 collectCast() 收雲端那幾張、
+//             applyLocal() 把選了本機聲音的那幾張寫回 VN_TTS（charMappings 每個引擎一套＋charAliases），本機那邊照舊照它找音色
 //   Minimax：讀取我的聲音、官方音色庫（加進名單）、測試播放
 //   ElevenLabs：讀取我的聲音（官方預覽免費聽）、測試播放；金鑰／模型保存時才存
 //   本機：第一次切進來才叫 VN_TTS_Panel.initInline 畫
@@ -25,6 +26,17 @@
     function V() { return W.OS_VOICE_CAST; }
     function EL() { return W.OS_ELEVENLABS; }
     function MM() { return W.OS_MINIMAX; }
+    function TTS() { return W.VN_TTS; }
+    const ENG_NAME = { index: 'IndexTTS', sovits: 'SoVITS' };
+    const SRC_NAME = { elevenlabs: 'ElevenLabs', minimax: 'Minimax', local: '本機' };
+    // 本機現在用哪個引擎；本機聲音只列這個引擎的（另一個引擎的服務沒開，選了也念不出來）
+    function ttsEng() { const T = TTS(); return (T && T._eng) ? T._eng() : 'sovits'; }
+    function localVoices(eng) {
+        const T = TTS();
+        const ms = (T && T.config && T.config.models) || {};
+        return Object.keys(ms).filter(id => ((ms[id] && ms[id].engine === 'index') ? 'index' : 'sovits') === eng)
+            .map(id => ({ id, name: (ms[id] && ms[id].name) || id }));
+    }
     function toast(msg, type) { try { if (W.AUI && W.AUI.toast) W.AUI.toast(msg, type ? { type } : undefined); } catch (e) {} }
     function say(el, msg, isErr) {
         if (!el) return;
@@ -53,9 +65,9 @@
     function elVoices() { const E = EL(); return (E && E.getConfig().voices) || []; }
     function mmVoices() { const M = MM(); return (M && M.getConfig().myVoices) || []; }
 
-    // 一張卡的聲音選單：ElevenLabs 我的聲音／Minimax 我的聲音／Minimax 填 ID
+    // 一張卡的聲音選單：ElevenLabs 我的聲音／Minimax 我的聲音／Minimax 填 ID／本機（現在那個引擎的音色）
     // 卡片原本綁的聲音不在清單裡（還沒抓、或官方音色庫的）也要列出來，不然一打開就被換掉
-    function voiceOptionsHtml(src, id, name) {
+    function voiceOptionsHtml(src, id, name, eng) {
         const cur = src && id ? `${src}:${id}` : '';
         let html = `<option value="" ${cur ? '' : 'selected'}>選一個聲音</option>`;
         const el = elVoices();
@@ -77,6 +89,18 @@
         });
         if (src === 'minimax' && id && !hit) html += `<option value="${esc(cur)}" data-name="${esc(name || id)}" selected>${esc(name || id)}</option>`;
         html += `<option value="${CUSTOM_MM}">填音色 ID…</option></optgroup>`;
+        eng = eng || ttsEng();
+        html += `<optgroup label="本機（${ENG_NAME[eng]}）">`;
+        const lv = localVoices(eng);
+        if (!lv.length) html += '<option value="" disabled>請先在「本機」頁加音色</option>';
+        hit = false;
+        lv.forEach(v => {
+            const val = `local:${v.id}`;
+            if (val === cur) hit = true;
+            html += `<option value="${esc(val)}" data-name="${esc(v.name)}" ${val === cur ? 'selected' : ''}>${esc(v.name)}</option>`;
+        });
+        if (src === 'local' && id && !hit) html += `<option value="${esc(cur)}" data-name="${esc(name || id)}" selected>${esc(name || id)}</option>`;
+        html += '</optgroup>';
         return html;
     }
 
@@ -96,8 +120,9 @@
     function voiceSummary(card) {
         const v = cardVoice(card);
         if (!v.voiceId) return '還沒選聲音';
+        if (v.src === 'local') return '本機 · ' + (v.voiceName || v.voiceId);
         const lang = card.querySelector('.vcast-lang')?.value || 'any';
-        return (v.src === 'elevenlabs' ? 'ElevenLabs' : 'Minimax') + ' · ' + (v.voiceName || v.voiceId) + (lang !== 'any' ? ' · ' + LANG_NAMES[lang] : '');
+        return (SRC_NAME[v.src] || 'Minimax') + ' · ' + (v.voiceName || v.voiceId) + (lang !== 'any' ? ' · ' + LANG_NAMES[lang] : '');
     }
 
     function aliasChip(alias) {
@@ -113,6 +138,8 @@
         entry = entry || {};
         const card = document.createElement('div');
         card.className = 'vcast-card' + (expanded ? '' : ' is-collapsed');
+        // 本機聲音是哪個引擎的：存回去時寫進那個引擎的那一套（中途在「本機」頁換引擎也不會寫錯邊）
+        card.dataset.eng = entry.eng || ttsEng();
         card.innerHTML = `
             <div class="vcast-card-head">
                 <i class="fa-solid fa-caret-right vcast-card-caret"></i>
@@ -124,9 +151,9 @@
                 <div class="set-label vcast-sub">角色名稱</div>
                 <input class="set-input vcast-label" type="text" value="${esc(entry.label)}">
                 <div class="set-label vcast-sub">聲音</div>
-                <select class="set-select vcast-voice">${voiceOptionsHtml(entry.src, entry.voiceId, entry.voiceName)}</select>
+                <select class="set-select vcast-voice">${voiceOptionsHtml(entry.src, entry.voiceId, entry.voiceName, card.dataset.eng)}</select>
                 <input class="set-input vcast-mmid vcast-off" type="text" placeholder="Minimax 音色 ID">
-                <div class="set-label vcast-sub">念哪種語言</div>
+                <div class="set-label vcast-sub vcast-lang-label">念哪種語言</div>
                 <select class="set-select vcast-lang">${Object.keys(LANG_NAMES).map(k => `<option value="${k}" ${(entry.lang || 'any') === k ? 'selected' : ''}>${LANG_NAMES[k]}</option>`).join('')}</select>
                 <div class="set-label vcast-sub">別名</div>
                 <div class="vcast-chips"></div>
@@ -139,6 +166,7 @@
         const q = (c) => card.querySelector(c);
         const nameEl = q('.vcast-card-name'), voiceEl = q('.vcast-card-voice');
         const label = q('.vcast-label'), sel = q('.vcast-voice'), mmid = q('.vcast-mmid');
+        sel.dataset.eng = card.dataset.eng;
         const chips = q('.vcast-chips'), aliasIn = q('.vcast-alias-input');
         (entry.aliases || []).forEach(a => chips.appendChild(aliasChip(a)));
 
@@ -146,9 +174,17 @@
             nameEl.textContent = label.value.trim() || '（還沒取名）';
             voiceEl.textContent = voiceSummary(card);
             mmid.classList.toggle('vcast-off', sel.value !== CUSTOM_MM);
+            // 本機聲音不分語言（一個角色在一個引擎只有一個本機音色）
+            const isLocal = sel.value.indexOf('local:') === 0;
+            q('.vcast-lang-label').classList.toggle('vcast-off', isLocal);
+            q('.vcast-lang').classList.toggle('vcast-off', isLocal);
         };
         label.addEventListener('input', paint);
-        sel.addEventListener('change', () => { paint(); if (sel.value === CUSTOM_MM) mmid.focus({ preventScroll: true }); });
+        sel.addEventListener('change', () => {
+            if (sel.value.indexOf('local:') === 0) card.dataset.eng = sel.dataset.eng || ttsEng();
+            paint();
+            if (sel.value === CUSTOM_MM) mmid.focus({ preventScroll: true });
+        });
         mmid.addEventListener('input', paint);
         q('.vcast-lang').addEventListener('change', paint);
         paint();
@@ -176,6 +212,13 @@
     async function tryVoice(card) {
         const v = cardVoice(card);
         if (!v.voiceId) { toast('先選一個聲音'); return; }
+        if (v.src === 'local') {   // 本機：直接合成一句（免費，服務沒開就沒聲音）
+            const T = TTS(), m = T && T.config && T.config.models && T.config.models[v.voiceId];
+            if (!m || typeof T._speakWithModel !== 'function') { toast('找不到這個本機音色', 'error'); return; }
+            T._speakWithModel({ id: v.voiceId, ...m }, TRY_TEXT, '');
+            toast('試聽中…（本機語音服務沒開會沒聲音）');
+            return;
+        }
         const tryText = TRY_BY_LANG[card.querySelector('.vcast-lang')?.value] || TRY_TEXT;
         stashCloudInputs();
         const btn = card.querySelector('.vcast-try');
@@ -199,11 +242,14 @@
 
     // 抓到新聲音之後：每張卡的下拉選單重畫（保留原本選的）
     function refreshCardSelects(container) {
+        const eng = ttsEng();
         container.querySelectorAll('.vcast-card').forEach(card => {
             const v = cardVoice(card);
+            if (v.src === 'local' && card.dataset.eng !== eng) return;   // 另一個引擎的本機卡：收著、不重畫，存檔照舊寫回它那一套
             const sel = card.querySelector('.vcast-voice');
             const wasCustom = sel.value === CUSTOM_MM;
-            sel.innerHTML = voiceOptionsHtml(wasCustom ? '' : v.src, wasCustom ? '' : v.voiceId, v.voiceName);
+            sel.dataset.eng = eng;
+            sel.innerHTML = voiceOptionsHtml(wasCustom ? '' : v.src, wasCustom ? '' : v.voiceId, v.voiceName, eng);
             if (wasCustom) sel.value = CUSTOM_MM;
             sel.dispatchEvent(new Event('change'));
         });
@@ -217,9 +263,60 @@
             const aliases = [];
             card.querySelectorAll('.vcast-alias-chip').forEach(ch => { if (ch.dataset.alias) aliases.push(ch.dataset.alias); });
             const lang = card.querySelector('.vcast-lang')?.value || 'any';
-            if (label && v.voiceId && v.src) out.push({ label, aliases, src: v.src, voiceId: v.voiceId, voiceName: v.voiceName, lang });
+            if (label && v.voiceId && v.src && v.src !== 'local') out.push({ label, aliases, src: v.src, voiceId: v.voiceId, voiceName: v.voiceName, lang });
         });
         return out;
+    }
+
+    // 名單上畫出來的本機卡，每個引擎記一份名字：存檔時這份裡有、畫面上沒了的＝刪掉或改成雲端了，從那一套拿掉
+    let _shownLocal = {};
+    function localRowsOf(eng) {
+        const T = TTS();
+        const C = T && T.config;
+        const set = C && C.engineSets && C.engineSets[eng];
+        if (!set || !set.charMappings) return [];
+        const ms = C.models || {}, al = C.charAliases || {};
+        return Object.keys(set.charMappings).filter(k => {
+            const m = ms[set.charMappings[k]];
+            return k && m && ((m.engine === 'index') ? 'index' : 'sovits') === eng;
+        }).map(k => ({ label: k, aliases: Array.isArray(al[k]) ? al[k].slice() : [], src: 'local', voiceId: set.charMappings[k],
+            voiceName: (ms[set.charMappings[k]] && ms[set.charMappings[k]].name) || '', eng }));
+    }
+    // 保存時：選了本機聲音的卡寫回 VN_TTS（照卡片記的引擎寫進那一套），回 false＝沒存成
+    function applyLocal(container) {
+        const T = TTS();
+        const C = T && T.config;
+        if (!C || !C.engineSets) return true;
+        const want = {};
+        container.querySelectorAll('.vcast-card').forEach(card => {
+            const v = cardVoice(card);
+            const label = (card.querySelector('.vcast-label')?.value || '').trim();
+            if (v.src !== 'local' || !v.voiceId || !label) return;
+            const aliases = [];
+            card.querySelectorAll('.vcast-alias-chip').forEach(ch => { if (ch.dataset.alias) aliases.push(ch.dataset.alias); });
+            const eng = card.dataset.eng || ttsEng();
+            (want[eng] = want[eng] || {})[label] = { id: v.voiceId, aliases };
+        });
+        if (!C.charAliases || typeof C.charAliases !== 'object') C.charAliases = {};
+        const inOther = (eng, n) => Object.keys(C.engineSets).some(e => e !== eng && C.engineSets[e] && C.engineSets[e].charMappings && n in C.engineSets[e].charMappings);
+        const engs = new Set(Object.keys(_shownLocal).concat(Object.keys(want)));
+        engs.forEach(eng => {
+            const set = C.engineSets[eng] || (C.engineSets[eng] = T._emptySet());
+            const cm = set.charMappings || (set.charMappings = {});
+            const w = want[eng] || {};
+            (_shownLocal[eng] || []).forEach(n => {
+                if (n in w) return;
+                delete cm[n];
+                if (!inOther(eng, n)) delete C.charAliases[n];   // 別名不分引擎：另一套還有他就留著
+            });
+            Object.keys(w).forEach(n => {
+                cm[n] = w[n].id;
+                if (w[n].aliases.length) C.charAliases[n] = w[n].aliases;
+                else delete C.charAliases[n];
+            });
+            _shownLocal[eng] = Object.keys(w);
+        });
+        return T.save() !== false;
     }
 
     function wire(ctx) {
@@ -230,9 +327,12 @@
         // ── 小分頁一排到底：角色配音／Minimax／ElevenLabs／本機 ──
         const tabs = Array.prototype.slice.call(container.querySelectorAll('.vcast-subtab'));
         let localDrawn = false;
+        let shownEng = '';
+        let castList = null;   // 名單畫好才有；go('cast') 在那之前就會被叫一次
         const go = (which) => {
             container.querySelectorAll('.vcast-subview').forEach(v => v.classList.toggle('vcast-off', v.id !== 'vcview-' + which));
             tabs.forEach(t => t.classList.toggle('active', t.dataset.vctab === which));
+            if (which === 'cast') syncLocalCards();
             if (which === 'local' && !localDrawn && W.VN_TTS_Panel?.initInline) {
                 localDrawn = true;
                 W.VN_TTS_Panel.initInline('vn-tts-inline-root');
@@ -273,6 +373,26 @@
         const list = q('vcast-cast-list');
         const roster = V() ? V().getRoster() : { entries: [] };
         if (list) roster.entries.forEach(e => list.appendChild(makeCard(e, false)));
+        _shownLocal = {};
+        // 選了本機聲音的人：畫現在這個引擎的那一套。在「本機」頁換了引擎再回來，另一套的卡收起來、這一套的補上
+        castList = list;
+        function syncLocalCards() {
+            const list = castList;
+            if (!list) return;
+            const eng = ttsEng();
+            if (eng === shownEng) return;
+            shownEng = eng;
+            list.querySelectorAll('.vcast-card').forEach(card => {
+                if (cardVoice(card).src === 'local') card.classList.toggle('vcast-off', card.dataset.eng !== eng);
+            });
+            if (!_shownLocal[eng]) {
+                const rows = localRowsOf(eng);
+                _shownLocal[eng] = rows.map(e => e.label);
+                rows.forEach(e => list.appendChild(makeCard(e, false)));
+            }
+            refreshCardSelects(container);
+        }
+        syncLocalCards();
         const addCard = (entry) => {
             const card = makeCard(entry || {}, true);
             list.appendChild(card);
@@ -514,5 +634,5 @@
         };
     }
 
-    window.OS_SETTINGS_VOICE = { wire: wire, collectCast: collectCast };
+    window.OS_SETTINGS_VOICE = { wire: wire, collectCast: collectCast, applyLocal: applyLocal };
 })();
