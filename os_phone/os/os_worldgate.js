@@ -4451,6 +4451,15 @@
             '.wgbp-books{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:10px 0 22px;margin-bottom:8px;border-bottom:1.4px dashed rgba(42,74,128,.35);}' +
             '@media (max-width:1240px){.wgbp-books{grid-template-columns:repeat(2,1fr);}}' +
             '.wgbp-book .wgbp-no{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
+            '.wgbp-shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-top:10px;}' +
+            '@media (max-width:1240px){.wgbp-shelf{grid-template-columns:repeat(2,1fr);}}' +
+            // 窗口兩格（世界門／藏書）：🚨 別叫 wg-tabs／wg-tab，偶遇旅人那張卡的分頁已經用掉這兩個名字
+            '.wg-cats{display:none;}' +
+            '.wg-win.wgbp .wg-cats{position:relative;z-index:2;display:flex;gap:8px;margin:10px 26px 0;}' +
+            '.wg-win.wgbp .wg-cat{display:flex;align-items:center;gap:6px;border:1.4px solid #2a4a80;border-radius:3px;background:#fff;color:#1f3a68;font-size:12px;letter-spacing:.16em;padding:5px 14px;cursor:pointer;font-family:inherit;}' +
+            '.wg-win.wgbp .wg-cat.on{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
+            '.wg-shelf-head{flex-wrap:wrap;row-gap:8px;}' +
+            '.wg-shelf-head .wg-section-title{white-space:nowrap;}' +
             '.wgbp-blk.empty{border:1.6px dashed rgba(42,74,128,.55);background:transparent;box-shadow:none;align-items:center;' +
               'justify-content:center;gap:9px;min-height:210px;text-align:center;transform:none;padding:14px;box-sizing:border-box;}' +
             '.wgbp-blk.empty::after{display:none;}' +
@@ -4585,7 +4594,8 @@
               '.wg-win.wgbp,.wg-win.wgbp.wgbp-sub{width:auto;left:10px;right:10px;top:12px;bottom:170px;transform:none;height:auto;min-height:0;max-height:none;}' +
               '.wg-win.wgbp .wg-head{margin:14px 14px 0;}' +
               '.wg-win.wgbp .wg-body{padding:12px 14px 20px;}' +
-              '.wgbp-grid,.wgbp-books{grid-template-columns:1fr;gap:16px;}' +
+              '.wgbp-grid,.wgbp-books,.wgbp-shelf{grid-template-columns:1fr;gap:16px;}' +
+              '.wg-win.wgbp .wg-cats{margin:10px 14px 0;}' +
               '.wgbp-blk,.wgbp-blk:nth-child(odd),.wgbp-blk:nth-child(even){transform:none;}' +
               '.wg-win.wgbp .wgbp-compass{display:none;}' +
               '.wgbp-cc{min-height:0;}' +
@@ -4634,17 +4644,33 @@
         _winEl?.remove(); _winEl = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
     }
-    async function openGate() {
-        closeGate();
-        _mgrOff();   // 每次開窗都從乾淨的檔案庫開始
+    // 📚 窗口兩格：gate＝世界門（書、世界檔案庫）、shelf＝藏書（開場頁的入口：酒館＝這張角色卡的開場、網頁版＝書架）
+    //   12-01 大廳「藏書」那顆改成開這個窗口停在藏書那格：同一件事（打開一個故事的開場）只留一個窗口，分類放。
+    let _tab = 'gate', _gateChecked = false;
+    function _gateChecks() {
+        if (_gateChecked) return;
+        _gateChecked = true;
         // 開窗順手把燈號校正回來（手動開過藍燈、或換世界時忘了關掉舊的，都在這裡自動修正；沒歪就不寫）
         _getCurrentId().then(id => _syncWorldLamps(id, '開面板')).catch(() => {});
         // 🩺 體檢：條目掉了自己補回來；沒掛在這張卡上只記下來，由列表頁提示（不自動改別人的角色卡）
         _healthCheck().then(r => {
             _health = r;
             if (r.fixed) _toast('世界檔案少了 ' + r.fixed + ' 份，已經補回來');
-            if (_winEl && !_curDetailId) { try { _renderList(); } catch (e) {} }
+            if (_winEl && !_curDetailId && _tab === 'gate') { try { _renderList(); } catch (e) {} }
         }).catch(() => {});
+    }
+    function _setTab(t) {
+        _tab = t === 'shelf' ? 'shelf' : 'gate';
+        if (_winEl) _winEl.querySelectorAll('[data-wg-tab]').forEach(x => x.classList.toggle('on', x.dataset.wgTab === _tab));
+        if (_tab === 'gate') { _gateChecks(); _renderList(); } else _renderShelf();
+    }
+    function gateTab() { return _winEl ? _tab : ''; }
+    async function openGate(opts) {
+        closeGate();
+        _mgrOff();   // 每次開窗都從乾淨的檔案庫開始
+        _tab = (opts && opts.tab === 'shelf') ? 'shelf' : 'gate';
+        _gateChecked = false;
+        if (_tab === 'gate') _gateChecks();
         _closeMeet();   // 右側停靠位互斥:開世界門先收組隊卡
         const doc = win.document;
         _ensureStyle(doc);
@@ -4664,6 +4690,9 @@
               // 撤離視差：11-25 從檔案庫最底下搬到右上角（放底下太藏了）；只在視差世界裡出現（_refreshModePill 開關）
               '<button class="wg-leave-top" type="button" data-wg-leave hidden><i class="fa-solid fa-door-open"></i><span>撤離視差</span></button>' +
               '<button class="wgbp-close" type="button" title="關上世界門"><i class="fa-solid fa-xmark"></i></button></div>' +
+            '<div class="wg-cats" role="tablist">' +
+              '<button type="button" class="wg-cat" role="tab" data-wg-tab="gate"><i class="fa-solid fa-globe"></i> 世界門</button>' +
+              '<button type="button" class="wg-cat" role="tab" data-wg-tab="shelf"><i class="fa-solid fa-book-open"></i> 藏書</button></div>' +
             '<div class="wg-body"></div>' +
             '<svg class="wgbp-compass" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">' +
               '<circle cx="30" cy="30" r="26" fill="none" stroke="#2a4a80" stroke-width="1.4"/>' +
@@ -4693,8 +4722,78 @@
             if (r && r.back === 'sent') closeGate();   // 回程章開寫了：跟 DIVE 一樣收面板，讓玩家看劇情
             else _renderList();
         });
+        box.querySelectorAll('[data-wg-tab]').forEach(x => x.addEventListener('click', () => { _curDetailId = null; _setTab(x.dataset.wgTab); }));
         _refreshModePill();
-        _renderList();
+        _setTab(_tab);
+    }
+    // ── 📖 藏書那格 ──
+    //   酒館：藏書＝這張角色卡的開場頁（開場白＋美化、切換開場、入場精靈，StoryExtractor）。這裡放一張卡，按了照舊打開那頁。
+    //   網頁版：書架上每一本（奧瑞亞、六本、自己寫的、匯入的角色卡）排成卡，按了照舊打開那本的書封；書架底下那三顆照搬。
+    function _shelfStoryCard() {
+        try {
+            const ST = win.SillyTavern || window.SillyTavern;
+            const c = ST && ST.getContext ? ST.getContext() : null;
+            const ch = c && c.characters && c.characterId != null ? c.characters[c.characterId] : null;
+            if (!ch) return null;
+            return { name: String(ch.name || c.name2 || ''), avatar: ch.avatar ? '/thumbnail?type=avatar&file=' + encodeURIComponent(ch.avatar) : '' };
+        } catch (e) { return null; }
+    }
+    function _shelfOverlay() { return win.document.getElementById('qb-bookshelf-overlay'); }
+    // 網頁版：打開書架那層（w＝要直接打開哪本的書封；act＝書架底下哪一顆）
+    function _openShelf(w, act) {
+        const ov = _shelfOverlay();
+        const Q = win.QbBookshelf || window.QbBookshelf;
+        if (!ov || !Q) { _toast('書架還沒載好，等一下再按一次'); return; }
+        closeGate();
+        ov.style.display = 'flex';
+        Q.render();
+        if (w) Q.openCover(w);
+        else if (act) { const b = win.document.getElementById('qb-' + act + '-btn'); if (b) b.click(); }
+    }
+    function _renderShelf() {
+        const b = _body(); if (!b) return;
+        _curDetailId = null;
+        _winEl?.classList.add('wgbp');
+        _winEl?.classList.remove('wgbp-sub');
+        if (!_pwa()) {
+            const ch = _shelfStoryCard();
+            b.innerHTML =
+                '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book-open"></i> 這張角色卡的開場</span>' +
+                  '<span class="wg-section-note">開場白和美化一起看，送出第一句就開始</span></div>' +
+                (ch
+                    ? '<div class="wgbp-shelf"><div class="wgbp-blk wgbp-story click" data-shelf-story>' +
+                        '<span class="wgbp-no">開場</span><span class="wgbp-pin"></span>' +
+                        '<div class="wgbp-art">' + (ch.avatar ? '<img src="' + _esc(ch.avatar) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
+                        '<div class="wgbp-body2"><div class="wgbp-nm"><i class="fa-solid fa-feather"></i>' + _esc(ch.name || '這張角色卡') + '</div>' +
+                          '<div class="wgbp-cc">翻開場白、換一個開場、選要不要立繪，再送出第一句。</div></div></div></div>'
+                    : '<div class="wgt-empty">先在酒館開一張角色卡的對話，這裡才有它的開場。</div>');
+            b.querySelector('[data-shelf-story]')?.addEventListener('click', () => {
+                const CC = win.AureliaControlCenter || window.AureliaControlCenter;
+                if (!CC || typeof CC.showVnPanel !== 'function') { _toast('劇情畫面還沒載好，等一下再按一次'); return; }
+                closeGate();
+                CC.showVnPanel('story');
+            });
+            return;
+        }
+        const books = Object.values(win.AURELIA_WORLDS || window.AURELIA_WORLDS || {}).concat(win.AURELIA_CUSTOM_WORLDS || window.AURELIA_CUSTOM_WORLDS || []);
+        const kind = w => w.cardImport ? '角色卡' : w.custom ? '自己寫的' : '藏書';
+        b.innerHTML =
+            '<div class="wg-section-head wg-shelf-head"><span class="wg-section-title"><i class="fa-solid fa-book-open"></i> 書架</span>' +
+              '<span class="wg-head-acts">' +
+                '<button class="wg-mgr-btn" data-shelf-act="free-story"><i class="fa-solid fa-feather"></i> 自由劇情</button>' +
+                '<button class="wg-mgr-btn" data-shelf-act="write-book"><i class="fa-solid fa-pen-nib"></i> 撰寫新書</button>' +
+                (win.OS_CARD_IMPORT || window.OS_CARD_IMPORT ? '<button class="wg-mgr-btn" data-shelf-act="import-card"><i class="fa-solid fa-file-import"></i> 匯入角色卡</button>' : '') +
+              '</span></div>' +
+            (books.length
+                ? '<div class="wgbp-shelf">' + books.map((w, i) =>
+                    '<div class="wgbp-blk click" data-shelf-i="' + i + '">' +
+                      '<span class="wgbp-no">' + kind(w) + '</span><span class="wgbp-pin"></span>' +
+                      '<div class="wgbp-art">' + (w.cover ? '<img src="' + _esc(w.cover) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
+                      '<div class="wgbp-body2"><div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(w.title || w.name || '') + '</div>' +
+                        '<div class="wgbp-cc">' + _esc(_plainPreview(w.desc || '', 60)) + '</div></div></div>').join('') + '</div>'
+                : '<div class="wgt-empty">書架還空著。按上面的「撰寫新書」或「匯入角色卡」。</div>');
+        b.querySelectorAll('[data-shelf-i]').forEach(el => el.addEventListener('click', () => _openShelf(books[+el.dataset.shelfI])));
+        b.querySelectorAll('[data-shelf-act]').forEach(el => el.addEventListener('click', () => _openShelf(null, el.dataset.shelfAct)));
     }
     function _refreshModePill() {
         if (!_winEl) return;
@@ -4896,12 +4995,7 @@
             _renderList();
         });
         // 去藏書：關掉世界門，按大廳的「藏書」那顆（側欄、更多選單也是照這顆轉按，data-proxy="void-quest-btn"）
-        b.querySelector('[data-act="shelf"]')?.addEventListener('click', () => {
-            closeGate();
-            try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
-            const q = win.document.getElementById('void-quest-btn');
-            if (q) q.click(); else _toast('從大廳的「藏書」打開奧瑞亞');
-        });
+        b.querySelector('[data-act="shelf"]')?.addEventListener('click', () => _setTab('shelf'));
         b.querySelector('[data-act="link"]')?.addEventListener('click', async (ev) => {
             ev.currentTarget.disabled = true;
             // 掛的是主世界那組(主書＋人物核心)。視差書刻意不掛:那本由切書機制在 DIVE 時才上,
@@ -6299,7 +6393,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,

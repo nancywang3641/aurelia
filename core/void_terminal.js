@@ -968,6 +968,17 @@ const IRIS_IDLE = [
             if (questBtn && bookshelfOverlay) {
                 questBtn.onclick = () => {
                     const isStandalone = window.OS_API?.isStandalone?.() ?? false;
+                    // 12-01：藏書收進世界門窗口的「藏書」那格（同一件事只留一個窗口，分類放）；世界門沒載到才走下面的舊路
+                    const WG = (window.parent || window).OS_WORLDGATE || window.OS_WORLDGATE;
+                    if (WG && WG.openGate) {
+                        if (WG.gateTab && WG.gateTab() === 'shelf') { WG.closeGate(); return; }   // 再按一次藏書＝收起來
+                        if (bookshelfOverlay.style.display !== 'none') { closeBookshelfBtn && closeBookshelfBtn.click(); return; }
+                        WG.openGate({ tab: 'shelf' });
+                        if (isStandalone) playIrisSequence(`[Char|${is404Room ? '柴郡' : '瀅瀅'}|${is404Room ? 'smirk' : 'smile'}|${is404Room
+                            ? '「翻吧。別人的開場白而已，又不會咬人。」'
+                            : '「想幫我搜集什麼樣的故事素材？請從書架上挑選一本書吧！」'}]`);
+                        return;
+                    }
                     if (!isStandalone) {
                         // 酒館模式：直接開 VN panel 並觸發故事提取
                         if (window.AureliaControlCenter && typeof window.AureliaControlCenter.showVnPanel === 'function') {
