@@ -214,6 +214,8 @@
             showcase: null,     // 公演進行中 { step, score, react }
             forum: [],
             lastReport: null,
+            // 聯絡簿：公司這三位的熟度（0～100）和上次見面是第幾週；last 0＝開局之後還沒見過（黎昂、莉安娜進公司那天見過，TRI 要等她出現）
+            bond: { leon: { v: 28, last: 0 }, liana: { v: 22, last: 0 }, tri: { v: 0, last: 0 } },
         };
     }
     let _saveT = 0;
@@ -237,6 +239,7 @@
         try { if (win.OS_DB && win.OS_DB.getAppData) data = await win.OS_DB.getAppData(APP_ID, 'save'); } catch (e) { console.warn('[RAW] 讀資料庫失敗', e); }
         if (!data) { try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { data = null; } }
         st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
+        st.bond = Object.assign(newState().bond, st.bond || {});
         st.members.forEach(m => { if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest']; });
         return st;
     }
@@ -485,7 +488,7 @@
                 st.demo.doneDays++;
                 // TRI 在錄音室指導：錄音日每天多 +2，這週第一次錄時週報記她一句
                 st.demo.quality = clamp(st.demo.quality + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
-                if (!rep.triSaid) { rep.triSaid = true; rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
+                if (!rep.triSaid) { rep.triSaid = true; meet('tri', 2); rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
                 if (st.demo.doneDays >= st.demo.needDays) {
                     st.demo.finished = true;
                     st.demo.grade = st.demo.quality >= 85 ? 'S' : st.demo.quality >= 68 ? 'A' : 'B';
@@ -579,6 +582,7 @@
         const ch = ev.choices[i];
         if (!ch) return '';
         const r = ch.run(st, ctx);
+        if (ev.npc) meet(ev.npc, 5);
         rep.notes.push(`${ev.title}：${r}`);
         save();
         return r;
@@ -637,8 +641,9 @@
     function goOut(id) {
         if (id !== 'studio' && st.sundayOutDone) return null;
         let msg = '';
-        if (id === 'leon') { st.money += 800; st.members.forEach(m => m.mood = clamp(m.mood + 10, 0, 100)); msg = '黎昂塞了 ℛ800 補貼和一箱冰飲，全員心情 +10'; }
+        if (id === 'leon') { meet('leon', 8); st.money += 800; st.members.forEach(m => m.mood = clamp(m.mood + 10, 0, 100)); msg = '黎昂塞了 ℛ800 補貼和一箱冰飲，全員心情 +10'; }
         else if (id === 'exam') {
+            meet('liana', st.stage === 1 ? 10 : 6);
             if (st.stage === 1) { st.stage = 2; st.demo.unlocked = true; st.money += 2500; refreshJobBoard(); msg = '月考通過！獎金 ℛ2,500，課表多了「錄 Demo」'; }
             else { st.rep = clamp(st.rep + 8, 0, 100); msg = '莉安娜點頭認可進度，口碑 +8'; }
         } else if (id === 'dorm') { st.members.forEach(m => { m.sta = clamp(m.sta + 20, 0, 100); m.mood = clamp(m.mood + 18, 0, 100); }); msg = '全員體力 +20、心情 +18'; }
@@ -647,6 +652,43 @@
         save(); emit();
         return { msg };
     }
+
+    // ── 聯絡簿（辦公室的軟木板）：熟度分四階，見一次面加一點
+    const BOND_STAGES = ['陌生', '認識', '熟', '願意'];
+    const bondStage = (v) => v >= 75 ? 3 : v >= 45 ? 2 : v >= 20 ? 1 : 0;
+    function meet(id, dv) {
+        const b = st.bond && st.bond[id];
+        if (!b) return;
+        b.v = clamp(b.v + dv, 0, 100);
+        b.last = st.week;
+    }
+    function contacts() {
+        const b = st.bond || newState().bond;
+        const people = [
+            { id: 'leon', name: '黎昂', role: '掛名負責人', place: 'E 區車廠',
+              story: '練習生班掛在他名下。他平常窩在 E 區車廠修車，帳面上的事都丟給你；週日去找他，常能蹭到一點補貼和一箱冰飲。',
+              next: st.sundayOutDone ? '下個週日再去車廠找他。' : '這個週日可以去車廠找他（週日外出）。' },
+            { id: 'liana', name: '莉安娜', role: 'VGB 高層', place: 'VGB 會議室',
+              story: '母公司管這個練習生班的人。月考過不過、檔期給不給、要不要繼續投錢，都是她點頭。',
+              next: st.stage === 1 ? `全團平均唱、跳、魅到 34 就能去會議室申請月考（現在 ${avg('vocal')}／${avg('dance')}／${avg('charm')}）。`
+                  : st.stage === 2 ? 'Demo 錄完、定稿以後，向她回報進度。' : '週日去會議室回報，能拉高口碑。' },
+            { id: 'tri', name: 'TRI', role: 'VGB 製作人', place: 'VGB 錄音室',
+              story: 'TRI（緹莉亞），母公司的前輩製作人，帶過蜜露少女的新人時期。嘴很毒，耳朵很準。',
+              next: st.demo.unlocked && !st.demo.finished ? '課表排「錄 Demo」，她會來錄音室盯。' : st.fans >= 150 ? '粉絲過 150 以後，她的 MV 伴舞通告偶爾會掛上白板。' : '她偶爾會來探班，或在半夜丟一段旋律來。' },
+        ];
+        return people.filter(p => b[p.id] && (p.id !== 'tri' || b[p.id].last > 0)).map(p => {
+            const x = b[p.id], k = bondStage(x.v);
+            const ago = st.week - x.last;
+            return Object.assign(p, { score: x.v, stage: BOND_STAGES[k], stageIdx: k, last: !x.last ? '進公司那天' : ago <= 0 ? '這週' : ago === 1 ? '上週' : `${ago} 週前` });
+        });
+    }
+
+    // ── 辦公室等級：練習生班＝儲藏室改的；出道後 VGB 分一間；出道又紅了（粉絲 5000）有自己一層
+    const OFFICE = [null,
+        { name: '儲藏室改的辦公室', next: '正式出道以後，VGB 會分一間像樣的辦公室。' },
+        { name: 'VGB 分的小辦公室', next: '粉絲到 5,000，公司就給整層樓。' },
+        { name: 'RAW 專屬樓層', next: '' }];
+    function officeLevel() { return st.stage >= 3 ? (st.fans >= 5000 ? 3 : 2) : 1; }
 
     // ── 星探
     function scoutRoll(tierKey) {
@@ -730,6 +772,7 @@
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, royalty,
         passRate, acceptJob, audition, pushIn,
         outings, goOut, avg,
+        BOND_STAGES, contacts, OFFICE, officeLevel,
         scoutRoll, sign, release,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
