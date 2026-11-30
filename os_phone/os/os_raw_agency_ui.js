@@ -976,21 +976,21 @@ ${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新�
             });
         });
     }
-    function reportSheet(rep, again) {
+    function reportPaper(rep) {
         const net = rep.earned - rep.spent;
-        const list = (arr, gold) => arr && arr.length ? `<ul class="rawa-list${gold ? ' is-gold' : ''}">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-        sheet(`第 ${rep.week} 週週報`, `<div class="rawa-sum">
-<div>收入<b class="is-good">+${money(rep.earned)}</b></div>
-<div>支出<b class="is-bad">-${money(rep.spent)}</b></div>
-<div>這週淨收支<b class="${net >= 0 ? 'is-good' : 'is-bad'}">${net >= 0 ? '+' : '-'}${money(Math.abs(net))}</b></div>
-<div>固定開銷<b>${money(rep.rent + rep.wages)}</b>房租 ${rep.rent}、薪水 ${rep.wages}${rep.royalty ? `、版稅 +${rep.royalty}` : ''}</div>
-</div>
-${rep.jobs.length ? '<p class="rawa-sec">完成的通告</p>' + list(rep.jobs, true) : ''}
-${rep.notes.length ? '<p class="rawa-sec">這週發生的事</p>' + list(rep.notes) : ''}
-${rep.forum && rep.forum.length ? '<p class="rawa-sec">論壇風向</p>' + list(rep.forum) : ''}
-${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}
-<div class="rawa-row">${again ? `<button type="button" class="rawa-btn" data-act="laptop">${fa('fa-arrow-left')}筆電</button>` : `<button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-sun')}進入週日</button>`}</div>`);
-        if (again) return;
+        const row = (k, v, cls) => `<div class="rawa-lg-row${cls ? ' ' + cls : ''}"><span>${k}</span><i></i><b>${v}</b></div>`;
+        const list = (h, arr) => arr && arr.length ? `<h5>${h}</h5><ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+        return `<div class="rawa-rp"><p class="rawa-rp-head">維斯頓娛樂 VGB・練習生班<b>第 ${rep.week} 週週報</b></p>
+${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money(rep.spent), 'is-red')}
+${row('其中房租雜支／薪水', `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
+${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
+${list('完成的通告', rep.jobs)}${list('這週發生的事', rep.notes)}${list('論壇風向', rep.forum)}
+${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}</div>`;
+    }
+    function reportSheet(rep, again) {
+        if (again) { openLaptop('report'); return; }
+        sheet(`第 ${rep.week} 週週報`, `<div class="rawa-rp-sheet">${reportPaper(rep)}</div>
+<div class="rawa-inks is-center"><button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
         if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
     }
 
@@ -1096,11 +1096,11 @@ ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button
         catch (e) { Photos.note = ''; toast((e && e.message) || '試鏡照沒拍成', 'bad'); }
         if (root && root.querySelector('[data-cand-photo]')) openScout();
     }
-    // ── 辦公室的單子
-    // 名片盒（辦公室的軟木板、課表上的名片盒都開這本）：公司三位＋週日偶遇的人，熟度條＋四階段
+    // ── 辦公室的單子：每一樣都畫成那件東西本身（帳冊、電話留言便條、名片、牛皮紙資料夾、筆電螢幕），不再是深色框裡疊卡片
     const LEON_PIC = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/leon_chibi.webp';
     const PIC_OF = { leon: LEON_PIC, tri: TRI_PIC };
-    const avatarOf = (p) => PIC_OF[p.id] ? `<img class="rawa-ct-pic" src="${PIC_OF[p.id]}" alt="">` : `<span class="rawa-ct-pic is-initial" data-ct-face="${esc(p.id)}">${esc(p.name.slice(0, 1))}</span>`;
+    const hashOf = (s) => { let h = 7; for (const ch of String(s || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h; };
+    const picOf = (p, cls) => PIC_OF[p.id] ? `<img class="${cls}" src="${PIC_OF[p.id]}" alt="">` : `<span class="${cls} is-init" data-ct-face="${esc(p.id)}">${esc(p.name.slice(0, 1))}</span>`;
     // 偶遇的人用他的衣櫥頭像
     function fillFaces(body) {
         body.querySelectorAll('[data-ct-face]').forEach(el => {
@@ -1108,50 +1108,55 @@ ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button
             if (pp && pp.look) Looks.face(pp.look, 'calm').then(svg => { if (svg && el.isConnected) { el.innerHTML = svg; el.classList.add('has-face'); } });
         });
     }
-    const bondBar = (p) => `<span class="rawa-ct-bond"><span>熟度</span><i><b data-w="${p.score}"></b></i><span>${p.score}／100</span></span>`;
-    const stageTag = (p) => `<span class="rawa-ct-stage${p.stageIdx === 3 ? ' is-ready' : ''}">${esc(p.stage)}</span>`;
+    // 熟度：四格鉛筆刻度（陌生／認識／熟／願意），走到哪一格塗到哪
+    const bondMarks = (p) => `<span class="rawa-nc-bond" aria-label="熟度 ${p.score}／100，${esc(p.stage)}">${[0, 1, 2, 3].map(i => `<i class="${i < p.stageIdx ? 'is-full' : i === p.stageIdx ? 'is-now' : ''}"></i>`).join('')}<em>${esc(p.stage)}</em></span>`;
+    const nameCard = (p, big) => `<span class="rawa-nc${big ? ' is-big' : ''}${p.company ? ' is-co' : ''}">
+<span class="rawa-nc-stamp">${esc(p.stage)}</span>${picOf(p, 'rawa-nc-pic')}
+<span class="rawa-nc-txt"><b>${esc(p.name)}</b><small>${esc(p.role)}</small><small class="rawa-nc-where">${esc(p.place)}・上次見面 ${esc(p.last)}</small></span>
+${bondMarks(p)}</span>`;
+
+    // 名片盒（辦公室的軟木板、課表上的名片盒都開這個）：木盒裡一張張名片
     function openContacts() {
         const list = R().contacts();
-        const cards = list.map(p => `<button type="button" class="rawa-ct" data-person="${esc(p.id)}">
-<span class="rawa-ct-top">${avatarOf(p)}<span><span class="rawa-ct-name">${esc(p.name)}${stageTag(p)}</span>
-<small>${esc(p.role)}・${esc(p.place)}・上次見面 ${esc(p.last)}</small></span></span>${bondBar(p)}
-<span class="rawa-ct-next"><b>下次</b>${esc(p.next)}</span></button>`).join('');
         const metN = list.filter(p => p.met).length;
-        const body = sheet('名片盒', `<p class="rawa-note">見過面的人都收在這裡。多去找他們，熟度會慢慢漲；熟到「願意」，想出道的人可以簽約，會做事的人會來幫忙。</p><div class="rawa-cts">${cards}</div>
-${metN ? '' : '<p class="rawa-note">週日去視差書咖、徒步區、舞蹈教室、河濱公園走走，有機會碰到人、拿到名片。</p>'}`, { wide: true });
-        body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+        const body = sheet('名片盒', `<div class="rawa-ncs">${list.map(p => `<button type="button" class="rawa-nc-btn" data-person="${esc(p.id)}" aria-label="${esc(p.name)}">${nameCard(p)}</button>`).join('')}</div>
+<p class="rawa-box-note">${metN ? '熟到「願意」：想出道的人可以簽約，會做事的人會來幫忙。' : '週日去視差書咖、徒步區、舞蹈教室、河濱公園走走，有機會碰到人、拿到名片。'}</p>`, { wide: true, cls: 'is-obj is-cardbox' });
         fillFaces(body);
     }
+    // 一個人：左邊那張名片放大，右邊是你夾在後面的筆記紙
     function openPerson(id) {
         const r = R(), p = r.contacts().find(x => x.id === id);
         if (!p) return;
-        const trail = r.BOND_STAGES.map((k, i) => `<li${i === p.stageIdx ? ' aria-current="step"' : ''}>${esc(k)}</li>`).join('');
         const pp = p.person, st = r.get();
-        const meetRows = pp ? `${pp.card ? `<div class="rawa-card"><b>${esc(pp.name)}</b><span>${esc(pp.card)}</span></div>` : ''}
-<div class="rawa-prof-row"><b>日常</b><p>${esc(pp.life)}</p></div><div class="rawa-prof-row"><b>個性</b><p>${esc(pp.personality)}</p></div>
-<div class="rawa-prof-row"><b>講話</b><p>${esc(pp.voice)}</p></div><div class="rawa-prof-row"><b>他想要的</b><p>${esc(pp.want)}</p></div>` : '';
-        let act = '';
+        const he = pp && pp.gender === 'female' ? '她' : '他';
+        const line = (k, v) => v ? `<div class="rawa-note-ln"><b>${k}</b><p>${esc(v)}</p></div>` : '';
+        let act = '', hint = '';
         if (pp && p.stageIdx >= 3 && pp.role === 'trainee') {
             const fee = r.signFeeOf(pp), full = st.members.length >= r.MAX_MEMBERS;
-            act = `<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-sign-p="${esc(pp.id)}" ${full || st.money < fee ? 'disabled' : ''}>${fa('fa-file-signature')}${full ? '人數已滿' : `邀他簽約 ${money(fee)}`}</button></div>`;
+            act += `<button type="button" class="rawa-ink is-red" data-sign-p="${esc(pp.id)}" ${full || st.money < fee ? 'disabled' : ''}>${fa('fa-file-signature')}${full ? '人數已滿' : `邀${he}簽約 ${money(fee)}`}</button>`;
         } else if (pp && pp.role === 'helper') {
             const taken = r.helperOn(pp.help) && !pp.helping;
-            act = pp.helping ? `<p class="rawa-note">在幫忙：${esc(r.HELP[pp.help].desc)}。</p>`
-                : p.stageIdx >= 3 ? `<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-hire-p="${esc(pp.id)}" ${taken ? 'disabled' : ''}>${fa('fa-handshake')}${taken ? `已經有人在幫${esc(r.HELP[pp.help].name)}` : `請他來幫忙（${esc(r.HELP[pp.help].desc)}）`}</button></div>`
-                : `<p class="rawa-note">熟到「願意」就能請他來幫忙：${esc(r.HELP[pp.help].desc)}。</p>`;
-        } else if (pp) act = `<p class="rawa-note">熟到「願意」就能邀他簽約（認識久了，簽約金比星探便宜）。</p>`;
-        const body = sheet(p.name, `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="contacts">${fa('fa-arrow-left')}名片盒</button></div>
-<div class="rawa-ct-head">${avatarOf(p)}<div><h3>${esc(p.name)} ${stageTag(p)}</h3><small>${esc(p.role)}・${esc(p.place)}・上次見面 ${esc(p.last)}</small>${bondBar(p)}</div></div>
-<ol class="rawa-ct-trail" aria-label="關係階段">${trail}</ol>
-<div class="rawa-prof-row"><b>${pp ? '怎麼遇到的' : '他是誰'}</b><p>${esc(p.story)}</p></div>${meetRows}
-<div class="rawa-prof-row"><b>下次</b><p>${esc(p.next)}</p></div>${act}
-<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-meet="${esc(p.id)}" ${(r.get().meets || []).some(x => x.contact === p.id) ? 'disabled' : ''}>${fa('fa-location-dot')}${(r.get().meets || []).some(x => x.contact === p.id) ? '已經約了，在待排區' : `約${esc(p.name)}見面`}</button></div>
-<p class="rawa-note">約好會在課表的待排區多一塊，排一天帶一位練習生去，熟度 +6。</p>
-${pp && pp.scene ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-replay-p="${esc(pp.id)}">${fa('fa-clapperboard')}重看認識那天</button></div>` : ''}`);
-        body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+            if (pp.helping) hint = `在幫忙：${r.HELP[pp.help].desc}。`;
+            else if (p.stageIdx >= 3) act += `<button type="button" class="rawa-ink is-red" data-hire-p="${esc(pp.id)}" ${taken ? 'disabled' : ''}>${fa('fa-handshake')}${taken ? `已經有人在幫${esc(r.HELP[pp.help].name)}` : `請${he}來幫忙`}</button>`;
+            else hint = `熟到「願意」就能請${he}來幫忙：${r.HELP[pp.help].desc}。`;
+        } else if (pp) hint = `熟到「願意」就能邀${he}簽約（認識久了，簽約金比星探便宜）。`;
+        const booked = (st.meets || []).some(x => x.contact === p.id);
+        act += `<button type="button" class="rawa-ink" data-meet="${esc(p.id)}" ${booked ? 'disabled' : ''}>${fa('fa-location-dot')}${booked ? '約好了，在待排區' : `約${esc(p.name)}見面`}</button>`;
+        if (pp && pp.scene) act += `<button type="button" class="rawa-ink" data-replay-p="${esc(pp.id)}">${fa('fa-clapperboard')}重看認識那天</button>`;
+        const body = sheet('名片盒', `<button type="button" class="rawa-box-back" data-act="contacts">${fa('fa-arrow-left')}全部名片</button>
+<div class="rawa-person">
+  <div class="rawa-person-card">${nameCard(p, true)}${pp && pp.card ? `<p class="rawa-nc-print">${esc(pp.card)}</p>` : ''}</div>
+  <div class="rawa-notepaper">
+    ${line(pp ? '怎麼遇到的' : `${he}是誰`, p.story)}${pp ? line('日常', pp.life) + line('個性', pp.personality) + line('講話', pp.voice) + line(`${he}想要的`, pp.want) : ''}
+    ${line('下次', p.next)}${hint ? `<p class="rawa-note-hint">${esc(hint)}</p>` : ''}
+    <div class="rawa-inks">${act}</div>
+    <p class="rawa-note-hint">約見面：待排區多一塊，排一天帶一位練習生去，熟度 +6。</p>
+  </div>
+</div>`, { wide: true, cls: 'is-obj is-cardbox' });
         fillFaces(body);
     }
-    // 電話：照現在的進度誰會打來；花錢找人從這裡打給黎昂（星探）
+
+    // 電話：桌上那支電話旁的留言便條＋底座的快撥鍵
     function callsNow() {
         const r = R(), st = r.get(), out = [];
         if (st.money < r.weeklyCost().total) out.push(['黎昂', '帳上又快見底了？週日來車廠，冰飲跟補貼都留著。']);
@@ -1164,44 +1169,85 @@ ${pp && pp.scene ? `<div class="rawa-row"><button type="button" class="rawa-btn"
         return out;
     }
     function openPhone() {
-        const st = R().get();
-        sheet('電話', `<p class="rawa-sec">來電與留言</p>
-<ul class="rawa-calls">${callsNow().map(([who, line]) => `<li><b>${esc(who)}</b><span>${esc(line)}</span></li>`).join('')}</ul>
-<div class="rawa-row">
-  <button type="button" class="rawa-btn is-gold" data-act="scout" ${st.members.length >= R().MAX_MEMBERS ? 'disabled' : ''}>${fa('fa-user-plus')}打給黎昂介紹人</button>
-  <button type="button" class="rawa-btn" data-act="out">${fa('fa-map-location-dot')}週日外出</button>
-  <button type="button" class="rawa-btn" data-act="contacts">${fa('fa-address-card')}名片盒</button>
-</div>`);
-    }
-    // 筆電：論壇（這週到目前的＋上週週報裡的）和上週週報
-    function openLaptop() {
-        const st = R().get(), rep = st.lastReport;
-        const posts = st.forum.slice().reverse().concat(rep && rep.forum ? rep.forum.slice().reverse() : []);
-        sheet('筆電', `<p class="rawa-sec">論壇</p>
-${posts.length ? `<ul class="rawa-list">${posts.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="rawa-note">論壇上還沒人在聊你們。接通告、開直播，就會有人開始討論。</p>'}
-<div class="rawa-row">${rep ? `<button type="button" class="rawa-btn is-gold" data-act="report">${fa('fa-file-lines')}第 ${rep.week} 週週報</button>` : '<span class="rawa-note">跑完第一週才有週報。</span>'}</div>`);
-    }
-    // 檔案櫃：練習生資料夾
-    function openFolder() {
-        const st = R().get();
-        const rows = st.members.map(m => `<div class="rawa-file">
-<b>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</b><small>${esc(m.role)}・${esc(m.trait)}・週薪 ${money(m.wage || 260)}</small>
-<small>唱 ${m.vocal}　跳 ${m.dance}　魅 ${m.charm}　體力 ${m.sta}　心情 ${m.mood}</small>
-<div class="rawa-row">${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}<button type="button" class="rawa-btn" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}課表</button></div></div>`).join('');
-        sheet('練習生資料夾', `<p class="rawa-note">現在 ${st.members.length}／${R().MAX_MEMBERS} 人。</p><div class="rawa-files">${rows}</div>
-<div class="rawa-row"><button type="button" class="rawa-btn" data-act="all">${fa('fa-users')}看全團課表</button></div>`, { wide: true });
+        const st = R().get(), calls = callsNow();
+        sheet('電話留言', `<div class="rawa-memo">
+  <div class="rawa-memo-top"><span>WHILE YOU WERE OUT</span><b>留言 ${calls.length} 則</b></div>
+  ${calls.map(([who, line], i) => `<div class="rawa-memo-ln"><span class="rawa-memo-who">${esc(who)}<small>${['剛剛', '早上', '昨天'][i] || '昨天'}來電</small></span><p>${esc(line)}</p></div>`).join('')}
+</div>
+<div class="rawa-dial">
+  <button type="button" class="rawa-key is-hot" data-act="scout" ${st.members.length >= R().MAX_MEMBERS ? 'disabled' : ''}><span>1</span>黎昂・介紹人</button>
+  <button type="button" class="rawa-key" data-act="out"><span>2</span>週日外出</button>
+  <button type="button" class="rawa-key" data-act="contacts"><span>3</span>名片盒</button>
+</div>`, { cls: 'is-obj is-phone' });
     }
 
-    // 帳本
+    // 筆電：螢幕裡開著論壇（練習生八卦板）；週報在同一台螢幕的另一個分頁
+    const NICKS = ['吃瓜的貓', '第一排', '路過看看', '深夜不睡', '維斯頓觀察站', '舞台燈', '小卡收集中', '練習室隔壁', '素顏派', '耳機一直戴'];
+    const TAG_OF = (t) => { const m = String(t).match(/^【([^】]+)】/); return m ? m[1] : '討論'; };
+    function forumHtml(posts) {
+        if (!posts.length) return '<p class="rawa-web-empty">還沒有人在聊你們。接通告、開直播、出去發傳單，就會有人開始討論。</p>';
+        return posts.map(x => {
+            const h = hashOf(x), nick = NICKS[h % NICKS.length], tag = TAG_OF(x), text = String(x).replace(/^【[^】]+】/, '');
+            return `<article class="rawa-post"><span class="rawa-post-av c${h % 5}">${esc(nick.slice(0, 1))}</span>
+<div><div class="rawa-post-who"><b>${esc(nick)}</b><span>#${1000 + h % 9000}</span><em class="${/爆|撕|炒/.test(tag) ? 'is-hot' : ''}">${esc(tag)}</em></div>
+<p>${esc(text)}</p><div class="rawa-post-ft"><span>${fa('fa-comment')} ${3 + h % 180}</span><span>${fa('fa-heart')} ${12 + (h >> 3) % 900}</span></div></div></article>`;
+        }).join('');
+    }
+    function openLaptop(tab) {
+        const st = R().get(), rep = st.lastReport;
+        const posts = st.forum.slice().reverse().concat(rep && rep.forum ? rep.forum.slice().reverse() : []);
+        const onRep = tab === 'report' && rep;
+        sheet('筆電', `<div class="rawa-web">
+  <div class="rawa-web-bar"><i></i><i></i><i></i>
+    <button type="button" class="rawa-web-tab${onRep ? '' : ' is-on'}" data-act="laptop">練習生八卦板</button>
+    <button type="button" class="rawa-web-tab${onRep ? ' is-on' : ''}" data-act="report" ${rep ? '' : 'disabled'}>${rep ? `第 ${rep.week} 週週報` : '週報（跑完一週才有）'}</button></div>
+  <div class="rawa-web-page">${onRep ? reportPaper(rep) : `<div class="rawa-web-head"><b>練習生八卦板</b><span>維斯頓娛樂 VGB 討論區</span></div>${forumHtml(posts)}`}</div>
+</div>`, { wide: true, cls: 'is-obj is-laptop' });
+    }
+
+    // 檔案櫃：牛皮紙資料夾，上面一排人名索引標籤，翻到誰就是誰的檔案
+    function openFolder(id) {
+        const st = R().get(), r = R();
+        const m = st.members.find(x => x.id === id) || cur();
+        if (!m) return;
+        const bar = (k, v) => `<span class="rawa-file-bar"><b>${k}</b><i><u data-w="${Math.min(100, v)}"></u></i><em>${v}</em></span>`;
+        const f = m.profile || {};
+        const body = sheet('練習生資料夾', `<div class="rawa-tabs">${st.members.map(x => `<button type="button" class="rawa-tabx${x.id === m.id ? ' is-on' : ''}" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
+<div class="rawa-dossier">
+  <div class="rawa-dossier-photo" data-r="file-photo"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
+  <div class="rawa-dossier-main">
+    <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
+    <p class="rawa-dossier-typed">位置：${esc(m.role)}　個性：${esc(m.trait)}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
+    ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
+    <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('心情', m.mood)}</div>
+    <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
+  </div>
+</div>`, { wide: true, cls: 'is-obj is-folder' });
+        body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+        const put = (html) => { const el = body.querySelector('[data-r="file-photo"]'); if (el && html) el.innerHTML = html; };
+        if (m.photo) Photos.url(m.photo).then(u => { if (u) put(`<img src="${esc(u)}" alt="">`); else if (m.look) Looks.face(m.look, moodExpr(m)).then(put); });
+        else if (m.look) Looks.face(m.look, moodExpr(m)).then(put);
+    }
+
+    // 帳本：攤開的帳冊。左頁現金和這週要付的，右頁上週的帳和人事
     function openLedger(confirmReset) {
-        const r = R(), st = r.get(), fc = r.weeklyCost();
-        const m = cur();
-        sheet('帳本', `<div class="rawa-sum">
-<div>現有資金<b>${money(st.money)}</b></div><div>每週固定開銷<b class="is-bad">-${money(fc.total)}</b>房租 ${fc.rent}、薪水 ${fc.wages}</div>
-<div>每週版稅<b class="is-good">+${money(r.royalty())}</b>${st.stage >= 3 ? '出道後照粉絲算' : '出道後才有'}</div><div>粉絲／口碑<b>${st.fans.toLocaleString()}／${st.rep}</b></div>
-</div>
-${m && st.members.length > 1 ? `<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="release">和${esc(m.name)}解約（違約金 ${money(400)}）</button></div>` : ''}
-<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="${confirmReset ? 'reset-yes' : 'reset'}">${confirmReset ? '確定清空，重新選團開始' : '清空存檔重開一局'}</button></div>`);
+        const r = R(), st = r.get(), fc = r.weeklyCost(), est = r.forecast(), rep = st.lastReport;
+        const row = (k, v, cls) => `<div class="rawa-lg-row${cls ? ' ' + cls : ''}"><span>${k}</span><i></i><b>${v}</b></div>`;
+        const sign = (n) => (n < 0 ? '-' : '+') + money(Math.abs(n));
+        const left = `<div class="rawa-lg-page">
+  <h4>現金</h4><p class="rawa-lg-cash${st.money < fc.total ? ' is-red' : ''}">${money(st.money)}</p>
+  <h4>每週要付</h4>${row('房租雜支', '-' + money(fc.rent), 'is-red')}${row('薪水', '-' + money(fc.wages), 'is-red')}
+  ${row('版稅', st.stage >= 3 ? '+' + money(r.royalty()) : '出道後才有', st.stage >= 3 ? 'is-green' : 'is-pencil')}
+  <h4>照這週的課表跑完</h4>${row('週末大概剩', (est.end < 0 ? '-' : '') + money(Math.abs(est.end)), est.end < 0 ? 'is-red' : '')}
+  <h4>公司</h4>${row('粉絲', st.fans.toLocaleString())}${row('口碑', st.rep + '／100')}
+</div>`;
+        const right = `<div class="rawa-lg-page">
+  <h4>${rep ? `第 ${rep.week} 週的帳` : '上週的帳'}</h4>
+  ${rep ? row('收入', '+' + money(rep.earned), 'is-green') + row('支出', '-' + money(rep.spent), 'is-red') + row('淨', sign(rep.earned - rep.spent), rep.earned - rep.spent < 0 ? 'is-red' : 'is-green') : '<p class="rawa-lg-pencil">還沒跑完第一週。</p>'}
+  <h4>人事</h4>${st.members.map(x => `<div class="rawa-lg-row"><span>${esc(x.name)}</span><i></i><b>-${money(x.wage || 260)}</b>${st.members.length > 1 ? `<button type="button" class="rawa-lg-x" data-release-id="${esc(x.id)}" title="解約（違約金 ${money(400)}）" aria-label="和${esc(x.name)}解約">解約</button>` : ''}</div>`).join('')}
+  <button type="button" class="rawa-lg-reset${confirmReset ? ' is-sure' : ''}" data-act="${confirmReset ? 'reset-yes' : 'reset'}">${confirmReset ? '真的要撕掉這本、重新選團開始？再按一次' : '撕掉這本重來'}</button>
+</div>`;
+        sheet('帳本', `<div class="rawa-lg">${left}${right}</div>`, { wide: true, cls: 'is-obj is-ledger' });
     }
 
     // Demo 試聽（還沒接生歌：兩版各一段合成音，先走通試聽→定稿→公演）
@@ -1357,6 +1403,10 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (hpb) { if (r.hireHelper(hpb.dataset.hireP)) toast('答應來幫忙了', 'good'); openPerson(hpb.dataset.hireP); return; }
         const mtb = t.closest('[data-meet]');
         if (mtb) { if (r.addMeet(mtb.dataset.meet)) toast('約好了，課表的待排區多一塊', 'good'); openPerson(mtb.dataset.meet); return; }
+        const fl = t.closest('[data-file]');
+        if (fl) { openFolder(fl.dataset.file); return; }
+        const rl = t.closest('[data-release-id]');
+        if (rl) { if (!rl.dataset.sure) { rl.dataset.sure = '1'; rl.textContent = '確定解約？'; rl.classList.add('is-sure'); return; } const m = r.get().members.find(x => x.id === rl.dataset.releaseId); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); if (ui.sel === m.id) ui.sel = null; openLedger(false); } return; }
         const ps = t.closest('[data-person]');
         if (ps) { openPerson(ps.dataset.person); return; }
         const fs = t.closest('[data-file-sched]');
@@ -1393,7 +1443,8 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             case 'out': openOut(); break;
             case 'contacts': openContacts(); break;
             case 'laptop': openLaptop(); break;
-            case 'report': { const rp = r.get().lastReport; if (rp) reportSheet(rp, true); break; }
+            case 'files': openFolder(); break;
+            case 'report': if (r.get().lastReport) openLaptop('report'); break;
             case 'scout': openScout(); break;
             case 'shoot': shootPhotos(); break;
             case 'ledger': openLedger(false); break;
