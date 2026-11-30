@@ -199,6 +199,87 @@
         });
     }
 
+    // ── 📦 白兔的攤子（12-01）：書裡每個地方門口都有一個白色舊貨櫃（書的世界層寫的），走到哪個地方開的就是那裡的。
+    //   打開就是貨櫃本身：門口一盞燈、櫃台後面站著白兔先生（大廳那隻內建的不倒翁正面、披一件破布披風）、櫃台上擺這一趟撿到的東西。
+    //   每件選「換 PT」「寄回大廳」（＝留紀念，收進紀念品清單）或「先留著」；交給他的，世界門記在這一趟，撤離時行李頁不再列。
+    //   不賣東西給玩家：白兔的設定寫明不得增加沒定案的道具。不叫模型，那句話是固定的。
+    const RABBIT_FRONT = 'https://raw.githubusercontent.com/nancywang3641/sound-files/86d20c2366195e664f495994a37145b244f0f9e8/doll_mgr_v1/rabbit/front.webp';
+    function stall(opts) {
+        const o = opts || {};
+        const items = (o.items || []).filter(x => x && x.name);
+        const mode = items.map(() => '');
+        d.getElementById('wgst')?.remove();
+        const ov = d.createElement('div');
+        ov.id = 'wgst';
+        ov.className = 'wgpk wgst';
+        const rows = items.length
+            ? items.map((it, i) =>
+                '<div class="wgst-item" data-i="' + i + '">' +
+                  '<span class="wgpk-thumb"><i class="fa-solid fa-box"></i></span>' +
+                  '<div class="wgpk-tx"><b>' + _esc(it.name) + '</b>' + (it.desc ? '<small>' + _esc(it.desc) + '</small>' : '') + '</div>' +
+                  '<div class="wgpk-seg" role="radiogroup" aria-label="' + _esc(it.name) + '">' +
+                    '<button type="button" data-m="pt" aria-pressed="false">換 PT</button>' +
+                    '<button type="button" data-m="keep" aria-pressed="false">寄回大廳</button>' +
+                    '<button type="button" class="on" data-m="" aria-pressed="true">先留著</button>' +
+                  '</div>' +
+                '</div>').join('')
+            : '<div class="wgst-none">櫃台上空空的：這一趟還沒撿到東西。</div>';
+        ov.innerHTML =
+            '<div class="wgst-box" role="dialog" aria-label="白兔的攤子">' +
+              '<div class="wgst-top">' +
+                '<span class="wgst-where"><i class="fa-solid fa-location-dot"></i>' + _esc(o.place || '') + '</span>' +
+                '<span class="wgst-lamp"><i class="fa-solid fa-lightbulb"></i>燈亮著</span>' +
+                '<button type="button" class="wgst-close" data-k="close" aria-label="走開"><i class="fa-solid fa-xmark"></i></button>' +
+              '</div>' +
+              '<div class="wgst-stage">' +
+                '<div class="wgst-rabbit">' +
+                  '<svg class="wgst-cape" viewBox="0 0 120 70" aria-hidden="true"><path d="M30 4 Q60 -5 90 4 L118 64 L106 58 L96 68 L84 59 L72 68 L60 59 L48 68 L36 59 L24 68 L14 58 L2 64 Z"/></svg>' +
+                  '<img src="' + RABBIT_FRONT + '" alt="白兔先生">' +
+                '</div>' +
+                '<div class="wgst-say">「回收，什麼都收。照交易所的規矩，不講價。」</div>' +
+              '</div>' +
+              '<div class="wgst-counter">' +
+                '<div class="wgst-sec">櫃台上：這一趟撿到的東西' + (items.length ? '<em>' + items.length + ' 件</em>' : '') + '</div>' +
+                '<div class="wgst-list">' + rows + '</div>' +
+              '</div>' +
+              '<div class="wgst-ft">' +
+                '<button type="button" class="wgpk-btn ghost" data-k="close">走開</button>' +
+                (items.length ? '<button type="button" class="wgpk-btn" data-k="give"><i class="fa-solid fa-hand-holding"></i>交給他</button>' : '') +
+              '</div>' +
+            '</div>';
+        d.body.appendChild(ov);
+        ov.querySelectorAll('.wgst-item').forEach(row => {
+            const i = +row.dataset.i;
+            row.querySelectorAll('.wgpk-seg button').forEach(b => b.addEventListener('click', () => {
+                mode[i] = b.dataset.m;
+                row.querySelectorAll('.wgpk-seg button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+            }));
+        });
+        items.forEach((it, i) => _itemUrl(it.name).then(u => {
+            const box = u && ov.querySelector('.wgst-item[data-i="' + i + '"] .wgpk-thumb');
+            if (box) { const im = d.createElement('img'); im.alt = ''; im.src = u; box.replaceChildren(im); }
+        }));
+        return new Promise(resolve => {
+            let done = false;
+            const finish = r => {
+                if (done) return;
+                done = true;
+                d.removeEventListener('keydown', onKey, true);
+                ov.querySelectorAll('img').forEach(im => { im.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; });
+                ov.remove();
+                resolve(r);
+            };
+            const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); } };
+            d.addEventListener('keydown', onKey, true);
+            ov.querySelectorAll('[data-k="close"]').forEach(b => b.addEventListener('click', () => finish(null)));
+            ov.querySelector('[data-k="give"]')?.addEventListener('click', () => {
+                const picked = items.map((it, i) => Object.assign({}, it, { mode: mode[i] })).filter(it => it.mode);
+                if (!picked.length) { _toast('還沒挑要交給他的東西'); return; }
+                finish({ items: picked, contacts: [] });
+            });
+        });
+    }
+
     // 撤離成功之後才寫：留紀念進紀念品清單、換 PT 交給白兔、留聯絡加進通訊錄。回 { keep, pt, contacts } 各幾筆
     async function settle(worldName, pack, endName) {
         const out = { keep: 0, pt: 0, contacts: 0 };
@@ -262,6 +343,6 @@
         return true;
     }
 
-    win.OS_WG_PACK = window.OS_WG_PACK = { open, settle, souvenirs };
+    win.OS_WG_PACK = window.OS_WG_PACK = { open, stall, settle, souvenirs };
     console.log('[回程行李] 模組就緒');
 })();

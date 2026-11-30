@@ -1712,6 +1712,42 @@
         return { name: e.name, text: e.text, places: _bookPlaces(e.text).map(x => x.name), lives };
     }
 
+    // ── 📦 白兔的攤子：人在書裡才有；開的是現在這個地方的那個貨櫃（畫面在 OS_WG_PACK.stall）──
+    //   櫃台上＝這一趟撿到的東西（跟撤離行李頁同一份 _tripItems），扣掉這一趟已經交給他的（記在 K_TRIP.stalled）。
+    //   交給他：換 PT／寄回大廳照撤離那套收（OS_WG_PACK.settle），撤離時行李頁不再列這幾件。
+    async function stallWhere() {
+        try {
+            const id = await _getCurrentId();
+            const w = id ? await _worldById(id) : null;
+            return (w && w.book) ? (w.at || w.spawn || _bookLanding(w) || '') : '';
+        } catch (e) { return ''; }
+    }
+    async function _stalled() {
+        try { const t = await _get(K_TRIP, null, _cid()); return (t && Array.isArray(t.stalled)) ? t.stalled : []; } catch (e) { return []; }
+    }
+    async function openStall() {
+        const P = win.OS_WG_PACK || window.OS_WG_PACK;
+        const id = await _getCurrentId();
+        const w = id ? await _worldById(id) : null;
+        if (!w || !w.book) { _toast('白兔的攤子在書裡的世界才有'); return { ok: false }; }
+        if (!P || !P.stall) { _toast('攤子還沒載好，等一下再按一次'); return { ok: false }; }
+        const done = await _stalled();
+        let items = [];
+        try { items = (await _tripItems(w)).filter(it => done.indexOf(it.name) < 0); } catch (e) {}
+        const r = await P.stall({ place: w.at || w.spawn || _bookLanding(w), world: w.name, items });
+        if (!r || !(r.items || []).length) return { ok: false, closed: true };
+        let got = { keep: 0, pt: 0 };
+        try { got = await P.settle(w.name, r, ''); } catch (e) { console.warn('[Worldgate③] 白兔的攤子沒收成', e); return { ok: false }; }
+        try {
+            const c = _cid();
+            const t = (await _get(K_TRIP, null, c)) || { id: w.id, at: Date.now() };
+            t.stalled = Array.from(new Set((t.stalled || []).concat(r.items.map(it => it.name))));
+            await _set(K_TRIP, t, c);
+        } catch (e) {}
+        _toast('交給白兔了：' + [got.pt ? '換 PT ' + got.pt + ' 件（去交易所估價）' : '', got.keep ? '寄回大廳 ' + got.keep + ' 件' : ''].filter(Boolean).join('、'));
+        return { ok: true, pt: got.pt, keep: got.keep };
+    }
+
     // 每一輪劇情寫完：人在一本書裡、[Bg] 換到另一個地方 → 記下來、條目跟著換
     async function _scanPlace(text) {
         try {
@@ -5024,7 +5060,7 @@
         let pack = null;
         if (from && P && P.open) {
             let items = [];
-            try { items = await _tripItems(from); } catch (e) {}
+            try { const done = await _stalled(); items = (await _tripItems(from)).filter(it => done.indexOf(it.name) < 0); } catch (e) {}   // 在白兔攤子交掉的不再列
             pack = await P.open({ world: from.name, items, travelers: (from.travelers || []).filter(t => t && t.recruited && !t.gone && !t.home), pending: await _tripPending(from) });
             if (!pack) return { ok: false, stay: true, msg: '先不撤離，想走再按一次撤離' };
         }
@@ -6398,7 +6434,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,

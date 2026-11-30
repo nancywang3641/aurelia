@@ -177,6 +177,8 @@
         if (t.ev) list.push({ k: 'today', ic: 'fa-regular fa-calendar', lb: '下一件行程', v: [t.ev.when, t.ev.title].filter(Boolean).join('・') });
         if (t.nChg > 0) list.push({ k: 'changes', ic: 'fa-solid fa-chart-simple', lb: '狀態變化', v: t.nChg + ' 項' });
         if (t.cards.length) list.push({ k: 'card', ic: 'fa-solid fa-masks-theater', lb: '角色卡畫面', v: t.cards.map(c => c.title).join('・'), page: true });
+        // 📦 人在世界門的書裡：這個地方門口白兔的貨櫃（OS_WORLDGATE.openStall，打開自己一層，不進旁邊那欄）
+        if (t.stall) list.push({ k: 'stall', ic: 'fa-solid fa-box-open', lb: '白兔的攤子', v: t.stall, page: true });
         box.innerHTML = list.map(x => '<button type="button" class="vne-tile' + (x.k === 'card' ? ' vne-tile-card' : '') + (x.k === _sideKey ? ' vne-on' : '') + '" data-vne="' + x.k + '">'
             + '<span class="vne-orb"><i class="' + x.ic + '"></i>' + (x.badge ? '<span class="vne-badge">' + x.badge + '</span>' : '') + '</span>'
             + '<span class="vne-tile-txt"><span class="vne-tile-k">' + x.lb + '</span><span class="vne-tile-v">' + esc(x.v) + '</span></span>'
@@ -188,6 +190,7 @@
     }
     function _tileClick(k) {
         if (k === 'card') { const f = _acts && _acts.card; if (typeof f === 'function') f(); return; }
+        if (k === 'stall') { const G = win.OS_WORLDGATE || window.OS_WORLDGATE; if (G && G.openStall) G.openStall(); return; }
         if (_briefOn()) { openSide(k); return; }
         const f = _acts && _acts[k === 'today' ? 'calendar' : k];
         if (typeof f === 'function') f();
@@ -566,7 +569,7 @@
         root.querySelector('.vne-points').innerHTML = lines.map(s => '<li>' + esc(s) + '</li>').join('');
         root.querySelector('.vne-sum').classList.toggle('vne-off', !lines.length);
         _opts = _choiceOpts(core);
-        _tile = { nNew: 0, ev: null, nChg: _chgCount(), cards: [] };
+        _tile = { nNew: 0, ev: null, nChg: _chgCount(), cards: [], stall: '' };
         _renderTiles(root);
         _bindEnts();
         _setCtx(root, null);
@@ -583,6 +586,8 @@
             const cards = await _peekCards();
             if (n !== _seq) return;
             _tile.cards = cards.filter(c => !_isPicker(c.text, _opts));   // 選項卡在「繼續」裡了，小牌子不再列它
+            try { const G = win.OS_WORLDGATE || window.OS_WORLDGATE; _tile.stall = (G && G.stallWhere) ? await G.stallWhere() : ''; } catch (e) { _tile.stall = ''; }
+            if (n !== _seq) return;
             _renderTiles(root);
             const pct = await _ctxPct();
             if (n !== _seq) return;
