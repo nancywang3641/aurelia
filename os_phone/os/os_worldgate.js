@@ -4495,6 +4495,67 @@
             '@media (max-width:1240px){.wgbp-books{grid-template-columns:repeat(2,1fr);}}' +
             '.wgbp-book .wgbp-no{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
             '.wgbp-shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-top:10px;}' +
+            // ── 🎬 詳情三步＝滿屏片頭（wgcine）──
+            '.wg-win.wgbp.wgcine,.wg-win.wgbp.wgbp-sub.wgcine{position:fixed;inset:0;left:0;right:0;top:0;bottom:0;width:auto;max-width:none;height:auto;min-height:0;max-height:none;margin:0;transform:none;' +
+              'z-index:3500;background:#100c09;border:0;box-shadow:none;border-radius:0;}' +
+            '.wg-win.wgbp.wgcine::before,.wg-win.wgbp.wgcine::after{display:none;}' +
+            '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
+            '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
+            '.wgc-bg{position:absolute;inset:-3%;z-index:0;overflow:hidden;background:#1a140e;}' +
+            '.wgc-bg img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.09) translateX(var(--wgc-x,0));transition:transform 1.6s cubic-bezier(.2,.7,.2,1);}' +
+            '.wgc-in .wgc-bg img{transform:scale(1.02) translateX(var(--wgc-x,0));}' +
+            '.wgc-shade{position:absolute;inset:0;z-index:1;pointer-events:none;' +
+              'background:linear-gradient(90deg,rgba(14,10,6,.9) 0%,rgba(14,10,6,.62) 38%,rgba(14,10,6,.08) 70%),radial-gradient(ellipse at 60% 50%,transparent 45%,rgba(0,0,0,.62) 100%);}' +
+            '.wgcine .wgc-hero,.wgcine .wgc-back,.wgcine .wg-steps,.wgcine .wg-steps-foot,.wgcine .wgc-panel{font-family:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;}' +
+            '.wgc-back{position:absolute;left:4%;top:5%;z-index:5;display:flex;align-items:center;gap:10px;background:none;border:0;color:#f3eadb;font-size:clamp(14px,1.25vw,18px);letter-spacing:.18em;cursor:pointer;padding:6px 0;}' +
+            '.wgc-back:hover{color:#e2a85c;}' +
+            '.wg-win.wgbp.wgcine .wg-steps{position:absolute;right:4%;top:5%;z-index:5;display:flex;gap:clamp(16px,2.2vw,34px);margin:0;padding:0;background:none;border:0;}' +
+            '.wg-win.wgbp.wgcine .wg-steps b{display:none;}' +
+            '.wg-win.wgbp.wgcine .wg-step{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;color:rgba(243,234,219,.55);font-size:clamp(15px,1.4vw,21px);letter-spacing:.22em;padding:0 0 7px;cursor:pointer;}' +
+            '.wg-win.wgbp.wgcine .wg-step i{display:none;}' +
+            '.wg-win.wgbp.wgcine .wg-step.on{color:#f3eadb;background:none;border-color:transparent;border-bottom-color:#e2a85c;font-weight:500;}' +
+            // 大廳頂上那條標題列會壓在片頭上（它在別的疊層裡）：片頭開著時先藏起來
+            '.void-tab:has(.wg-win.wgcine) .void-top-bar{visibility:hidden;}' +
+            '.wg-win.wgbp.wgcine .wg-step:hover{color:#f3eadb;}' +
+            '.wg-win.wgbp.wgcine .wg-step.done{color:rgba(243,234,219,.62);background:none;}' +
+            '.wgc-hero{position:absolute;left:7%;top:24%;width:min(56%,820px);z-index:3;color:#f3eadb;}' +
+            '.wgc-hero.wgc-side{top:20%;width:min(38%,560px);}' +
+            '.wgc-kicker{font-size:clamp(14px,1.6vw,24px);letter-spacing:.25em;color:#d8c4a6;}' +
+            '.wgc-title{font-size:clamp(42px,6.6vw,112px);font-weight:500;line-height:1.12;margin:.12em 0 .32em;letter-spacing:.04em;text-shadow:0 2px 18px rgba(0,0,0,.45);}' +
+            '.wgc-side .wgc-title{font-size:clamp(36px,4.6vw,80px);}' +
+            '.wgc-desc{font-size:clamp(12.5px,1.15vw,17px);line-height:2;letter-spacing:.12em;color:#e9dcc6;max-width:34em;}' +
+            '.wgc-meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px;}' +
+            '.wgc-meta span{border:1px solid rgba(226,201,161,.5);padding:3px 11px;font-size:12px;letter-spacing:.14em;color:#e2c9a1;}' +
+            '.wgc-core{margin-top:16px;font-size:12.5px;line-height:1.95;letter-spacing:.06em;color:rgba(233,220,198,.72);max-width:38em;' +
+              'display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}' +
+            '.wgc-panel{position:absolute;right:4%;top:15%;bottom:auto;max-height:64%;width:min(50%,820px);z-index:4;overflow-y:auto;overscroll-behavior:contain;' +
+              'background:rgba(246,241,232,.96);border:1px solid rgba(226,201,161,.75);padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.45);}' +
+            '.wg-win.wgbp.wgcine .wg-steps-foot{position:absolute;right:4%;bottom:6%;left:auto;top:auto;z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:18px;margin:0;padding:0;border:0;background:none;width:auto;}' +
+            '.wg-win.wgbp.wgcine .wg-btn.wgc-go{display:flex;align-items:center;justify-content:space-between;gap:24px;min-width:min(36vw,520px);padding:14px 8px;' +
+              'background:none;border:0;border-top:1px solid #e2c9a1;border-bottom:1px solid #e2c9a1;border-radius:0;box-shadow:none;color:#f3eadb;font-size:clamp(16px,1.6vw,24px);letter-spacing:.26em;cursor:pointer;}' +
+            '.wg-win.wgbp.wgcine .wg-btn.wgc-go i{font-size:.9em;transition:transform .3s;}' +
+            '.wg-win.wgbp.wgcine .wg-btn.wgc-go:hover{color:#e2a85c;border-color:#e2a85c;}' +
+            '.wg-win.wgbp.wgcine .wg-btn.wgc-go:hover i{transform:translateX(6px);}' +
+            '.wg-win.wgbp.wgcine .wg-steps-foot .wg-btn.ghost{background:none;border:0;color:#e2c9a1;font-size:13px;letter-spacing:.16em;text-decoration:underline;text-underline-offset:5px;padding:4px 0;}' +
+            '.wg-win.wgbp.wgcine .wg-invited{position:absolute;right:4%;bottom:2%;z-index:5;background:none;border:0;color:#e2c9a1;}' +
+            // 進場：字依序浮上、紙那塊晚一點淡進來
+            '.wgc-hero>*,.wgcine .wgc-back,.wg-win.wgbp.wgcine .wg-steps,.wg-win.wgbp.wgcine .wg-steps-foot,.wgcine .wgc-panel{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1);}' +
+            '.wgc-in .wgc-hero>*,.wgc-in .wgc-back,.wg-win.wgbp.wgcine.wgc-in .wg-steps,.wg-win.wgbp.wgcine.wgc-in .wg-steps-foot,.wgc-in .wgc-panel{opacity:1;transform:none;}' +
+            '.wgc-hero>:nth-child(1){transition-delay:.12s;}.wgc-hero>:nth-child(2){transition-delay:.26s;}.wgc-hero>:nth-child(3){transition-delay:.42s;}' +
+            '.wgc-hero>:nth-child(4),.wgc-hero>:nth-child(5){transition-delay:.56s;}.wgcine .wgc-panel{transition-delay:.4s;}.wg-win.wgbp.wgcine .wg-steps-foot{transition-delay:.62s;}' +
+            '@media (prefers-reduced-motion:reduce){.wgc-bg img,.wgc-hero>*,.wgcine .wgc-back,.wg-win.wgbp.wgcine .wg-steps,.wg-win.wgbp.wgcine .wg-steps-foot,.wgcine .wgc-panel{transition:none;}}' +
+            '@media (max-width:760px){' +
+              '.wgc-shade{background:linear-gradient(180deg,rgba(14,10,6,.55) 0%,rgba(14,10,6,.35) 30%,rgba(14,10,6,.85) 62%,rgba(14,10,6,.95) 100%);}' +
+              '.wgc-back{left:5%;top:3.5%;}' +
+              '.wg-win.wgbp.wgcine .wg-steps{right:5%;top:3.5%;gap:16px;}' +
+              '.wgc-hero,.wgc-hero.wgc-side{left:6%;right:6%;width:auto;top:auto;bottom:22%;}' +
+              '.wgc-hero.wgc-side{top:10%;bottom:auto;}' +
+              '.wgc-title{font-size:clamp(38px,12vw,60px);}' +
+              '.wgc-side .wgc-title{font-size:clamp(30px,9vw,44px);}' +
+              '.wgc-panel{left:4%;right:4%;width:auto;top:28%;bottom:auto;max-height:52%;padding:14px;}' +
+              '.wg-win.wgbp.wgcine .wg-steps-foot{left:5%;right:5%;bottom:3.5%;flex-wrap:wrap;justify-content:flex-end;row-gap:6px;}' +
+              '.wg-win.wgbp.wgcine .wg-btn.wgc-go{flex:1 1 100%;min-width:0;order:2;}' +
+            '}' +
             '@media (max-width:1240px){.wgbp-shelf{grid-template-columns:repeat(2,1fr);}}' +
             // 窗口兩格（世界門／藏書）：🚨 別叫 wg-tabs／wg-tab，偶遇旅人那張卡的分頁已經用掉這兩個名字
             '.wg-cats{display:none;}' +
@@ -4811,6 +4872,7 @@
     }
     function _renderShelf() {
         const b = _body(); if (!b) return;
+        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
         _curDetailId = null;
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
@@ -4906,6 +4968,7 @@
     let _curWorldIdCache = '';
     async function _renderList() {
         const b = _body(); if (!b) return;
+        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
         _curDetailId = null;
         const worlds = (await _get(K_WORLDS, [])).filter(w => w && !w.book);   // 📚 書另外排在上面那一排
         const books = await _bookEntries();
@@ -5498,6 +5561,7 @@
     }
     async function _renderSeedPage() {
         const b = _body(); if (!b) return;
+        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
         _plans = await _get(K_PLANS, []);
         _winEl?.classList.add('wgbp', 'wgbp-sub');   // 同一疊圖紙抽出的一頁
         b.classList.add('wgd-narrow');               // 種子頁是單欄表單:限寬置中才不會拉成一條
@@ -5657,6 +5721,7 @@
     // ── P4 隊友身分卡(面板內第二層頁) ──
     function _renderProfilePage(w, ti) {
         const b = _body(); if (!b) return;
+        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
         const t = w.travelers && w.travelers[ti];
         if (!t) return;
         b.innerHTML =
@@ -5889,6 +5954,7 @@
     }
     async function _renderHomePage(w) {
         const b = _body(); if (!b) return;
+        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
         const now = (w.travelers || []).filter(t => t && t.recruited && !t.gone).length;
         // 🚨圖紙窗是固定高的（height:min(620px,...)），這一頁能用的高度就那麼多：
         //   清單必須吃掉全部剩餘空間、其餘一律不壓縮，不然 .wg-body 是直向 flex，
@@ -6110,7 +6176,8 @@
     }
     async function _renderDetail(w, step) {
         const b = _body(); if (!b) return;
-        _winEl?.classList.add('wgbp', 'wgbp-sub');   // 同一疊圖紙抽出的窄單頁
+        _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');   // 12-01：三步改成滿屏片頭（她挑的 A 片頭，阿洛的樣子在本機 參考資料/worldgate_detail_ref）
+        _winEl?.classList.remove('wgc-in');
         const st = Math.min(3, Math.max(1, Number(step) || 1));
         _mgrOff();   // 離開檔案庫=管理模式歸零,回來時不會還停在勾選狀態
         _curDetailId = w.id;
@@ -6230,30 +6297,50 @@
               '</div>' +
             '</div>';
 
-        // 詳情三頁都吃滿寬;step1 另外走海報版型(名字在海報上,不再重複一行標題)
-        b.classList.remove('wgd-narrow');
-        b.classList.toggle('wgd-st1', st === 1);
+        // 🎬 12-01 片頭：概念圖鋪滿、左半壓暗＋四邊暗角；左邊小字＋襯線大字＋說明依序浮上，圖慢慢拉近；
+        //   左上返回、右上三步（照舊 .wg-step）、右下兩條細線夾的主鈕。旅人、出發兩頁的表單照舊，放在右邊一塊紙上。
+        //   🚨 概念圖可能是很大的 data URL：一律放 <img>，不塞 CSS 變數（超過約 2MB 整個不算數）
+        b.classList.remove('wgd-narrow', 'wgd-st1');
+        const _nm = String(w.name || ''), _np = _nm.split(/[・·]/).filter(Boolean);
+        const kicker = st === 1 ? (_np.length > 1 ? _np[0] : (w.genre || w.style || '視差世界')) : _nm;
+        const big = st === 1 ? (_np.length > 1 ? _np.slice(1).join('・') : _nm) : st === 2 ? '同行旅人' : (paused ? '回到' : '出發');
+        const desc = st === 1 ? String(w.concept || '')
+            : st === 2 ? (team.length + ' / ' + MAX_TRAVELER_SPAWN + ' 位同行。' + (roster.length ? '大廳裡有 ' + roster.length + ' 位旅人，去找他們聊聊，投緣的才會跟妳走。' : '大廳裡還沒有旅人，請愛麗絲召集一批。'))
+            : paused ? '上次在' + (paused.paused.place ? '「' + paused.paused.place + '」' : '這裡') + '暫時下線，這次從那裡接著。'
+            : (w.spawn ? '降生地：' + w.spawn + '。' : '降生地沒選，落在哪由主持AI安排。') + (w.pc ? '妳這一趟是：' + w.pc : '');
+        // 書：標籤只放地方數和危險（style 是「整本書」不用寫）；底下那段小字放「大規矩」那節，不放整本開頭（開頭就是上面的名字和一句話）
+        const tags = st === 1 ? (w.book ? [w.lure, w.danger] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
+        const core = st !== 1 ? '' : w.book ? _plainPreview(_bookSection(w.entryText || '', '大規矩'), 160) : (entryText ? _corePreview(entryText) : '');
+        const mainBtn = st < 3
+            ? '<button class="wg-btn wgc-go" data-act="next"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button>'
+            : paused
+                ? '<button class="wg-btn wgc-go" data-act="dive"><span>回到' + (paused.paused.place ? '「' + _esc(paused.paused.place) + '」' : '這個世界') + '</span><i class="fa-solid fa-arrow-right-long"></i></button>'
+                : '<button class="wg-btn wgc-go" data-act="dive"><span>DIVE・進入世界</span><i class="fa-solid fa-arrow-right-long"></i></button>';
         b.innerHTML =
-            (st === 1 ? ''
-                : '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-earth-asia"></i> ' + _esc(w.name) + '</span>' +
-                  '<span class="wg-section-note">進入 ' + (w.visits || 0) + ' 次</span></div>') +
+            '<div class="wgc-bg">' + (w.art ? '<img src="' + _esc(w.art) + '" alt="" style="--wgc-x:' + (-(st - 1) * 1.6) + '%">' : '') + '</div>' +
+            '<div class="wgc-shade"></div>' +
+            '<button class="wgc-back" type="button" data-act="prev"><i class="fa-solid fa-arrow-left-long"></i>' + (st === 1 ? '返回' : '上一步') + '</button>' +
             _stepBar(st) +
-            (st === 1 ? page1 : st === 2 ? page2 : page3) +
+            '<div class="wgc-hero' + (st > 1 ? ' wgc-side' : '') + '">' +
+              '<div class="wgc-kicker">' + _esc(kicker) + '</div>' +
+              '<div class="wgc-title">' + _esc(big) + '</div>' +
+              (desc ? '<div class="wgc-desc">' + _esc(desc) + '</div>' : '') +
+              (tags.length ? '<div class="wgc-meta">' + tags.map(x => '<span>' + _esc(x) + '</span>').join('') + '<span>進入 ' + (w.visits || 0) + ' 次</span></div>' : '') +
+              (core ? '<div class="wgc-core">' + _esc(core) + '</div>' : '') +
+            '</div>' +
+            (st === 1 ? '' : '<div class="wgc-panel">' + (st === 2 ? page2 : page3) + '</div>') +
             // 刪除世界改由檔案庫的管理模式一次處理（批次刪除本來就在那）：詳情頁是出發用的，
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
-              (canInvite ? _inviteHelp() : '') +   // 小問號：DIVE 和通知主角差在哪（排最左，按鈕照舊靠右）
-              '<button class="wg-btn ghost" data-act="prev">' + (st === 1 ? '返回' : '上一步') + '</button>' +
-              (st < 3
-                ? '<button class="wg-btn" data-act="next">繼續 ›</button>'
-                : (canInvite ? (invited
-                        ? '<button class="wg-btn ghost" data-act="uninvite"><i class="fa-solid fa-bell-slash"></i> 收回通知</button>'
-                        : '<button class="wg-btn ghost" data-act="invite"><i class="fa-solid fa-bell"></i> 通知主角</button>') : '') +
-                  (paused
-                    ? '<button class="wg-btn" data-act="dive"><i class="fa-solid fa-play"></i> 回到' + (paused.paused.place ? '「' + _esc(paused.paused.place) + '」' : '這個世界') + '</button>'
-                    : '<button class="wg-btn" data-act="dive"><i class="fa-solid fa-bolt"></i> DIVE·進入世界</button>')) +
+              (canInvite ? _inviteHelp() : '') +   // 小問號：DIVE 和通知主角差在哪
+              (st === 3 && canInvite ? (invited
+                    ? '<button class="wg-btn ghost" data-act="uninvite"><i class="fa-solid fa-bell-slash"></i> 收回通知</button>'
+                    : '<button class="wg-btn ghost" data-act="invite"><i class="fa-solid fa-bell"></i> 通知主角</button>') : '') +
+              mainBtn +
             '</div>' +
             (invited ? '<div class="wg-note wg-invited"><i class="fa-solid fa-bell"></i> 已通知主角，等劇情告一段落</div>' : '');
+        // 進場：下一格再掛 wgc-in，字依序浮上、圖拉近（動畫照 prefers-reduced-motion）
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (_curDetailId === w.id) _winEl?.classList.add('wgc-in'); }));
 
         // 步驟列可以直接點（回頭改東西不必一步一步退）
         b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => _renderDetail(w, Number(el.dataset.step))));
