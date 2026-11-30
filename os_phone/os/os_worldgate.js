@@ -1498,6 +1498,130 @@
 
     // ── 世界條目落地【奧瑞亞-視差】書 ──
     function _entryComment(w) { return '【世界檔案-' + w.name + '】'; }
+
+    // ── 📚 書（世界門三層：書 → 地方 → 角色卡）──
+    //   一本書＝【奧瑞亞-視差】裡 comment 以【世界種- 開頭的條目（平常關著，關鍵字才不會在別的故事叫出它）：
+    //   整本共用的錢、身體、大規矩、勢力，「## 地方」一行一個地方，「## 路」怎麼走。內容不抄進程式，打開時從世界書讀。
+    //   打開一本書＝檔案庫多一筆 w.book 的世界，之後進門、點燈、撤離全走原本那套；
+    //   它自己的條目內容＝整本＋「現在在哪」（_placeBlock）。換地方不做選單：劇情 [Bg] 的地點寫到哪個地方就算到了（_scanPlace）。
+    const BOOK_SEED = '【世界種-';
+    function _zkey(s) { const Z = win.OS_ZH || window.OS_ZH; return Z && Z.key ? Z.key(s) : String(s || '').replace(/[\s·・•．.\-_]/g, ''); }
+    function _bookName(text, comment) {
+        const m = String(text || '').match(/^#\s*視差世界種\s*[:：]\s*(.+)$/m);
+        if (m) return m[1].trim().slice(0, 30);
+        return String(comment || '').replace(BOOK_SEED, '').replace(/】.*$/, '').trim().slice(0, 30);
+    }
+    function _bookSection(text, head) {
+        // 🚨 結尾用 (?![\s\S])＝整段文字的最後：開了 m 旗標的 $ 是「這一行的尾巴」，會只抓到第一行
+        const m = String(text || '').match(new RegExp('^##\\s*' + head + '[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|(?![\\s\\S]))', 'm'));
+        return m ? m[1] : '';
+    }
+    // 「- 名字(註):說明」一行一個；「- 傳聞:…」那種不是地方
+    function _bookPlaces(text) {
+        const out = [];
+        _bookSection(text, '地方').split('\n').forEach(line => {
+            const m = line.match(/^\s*[-–—•・]\s*([^:：(（\n]+?)\s*(?:[(（]([^)）]*)[)）])?\s*[:：]\s*(.*)$/);
+            if (!m) return;
+            const name = m[1].trim();
+            if (!name || name.length > 12 || /^傳聞|^謠言/.test(name)) return;
+            const tag = (m[2] || '').trim();
+            const first = String(m[3] || '').split(/[。;；,，]/)[0].trim();
+            out.push({ name, dir: '', note: (tag || first).slice(0, 12), land: /降生/.test(tag) });
+        });
+        return out;
+    }
+    function _bookLanding(w) {
+        const ps = w.places || [];
+        return (ps.find(x => x.land) || ps[0] || {}).name || '';
+    }
+    // 劇情寫的設施名（例：「赤風鹽漠・車隊營地」「鹽漠邊上的加油站」）認回是哪個地方；認不出＝''（還在路上、或沒寫地方名）
+    function _placeHit(w, fac) {
+        const f = _zkey(fac);
+        if (!f) return '';
+        let best = '', bestLen = 0;
+        for (const p of (w.places || [])) {
+            const n = String(p.name || '');
+            const al = [n];
+            if (n.length >= 4) al.push(n.slice(2));      // 赤風鹽漠→鹽漠、骸骨峽谷→峽谷
+            if (n.length >= 5) al.push(n.slice(0, 3));   // 零號城廢墟→零號城
+            for (const a of al) {
+                const k = _zkey(a);
+                if (k.length >= 2 && f.indexOf(k) >= 0 && k.length > bestLen) { best = n; bestLen = k.length; }
+            }
+        }
+        return best;
+    }
+    function _placeBlock(w) {
+        const at = w.at || w.spawn || _bookLanding(w);
+        if (!at) return '';
+        const names = (w.places || []).map(p => p.name);
+        return '\n\n## 玩家現在在哪(程式照劇情場景記的,每一輪都適用)\n' +
+            '玩家現在在「' + at + '」。\n' +
+            '- 這一段寫的是這個地方:它自己的規矩、這裡的人、這裡算數的錢,照上面「地方」「錢」兩節。' +
+            (names.length > 1 ? '其他地方(' + names.filter(n => n !== at).join('、') + ')在這裡只是聽說和路線。' : '') + '\n' +
+            '- 要去別的地方得照「路」那節真的走過去:花錢、花時間、路上會出事,不要一句話就到,也不要替玩家決定出發。\n' +
+            '- [Bg] 的設施名開頭寫所在地方的名字,例如「時段_' + at + '・某處」;到了另一個地方就換成那個地方的名字。' +
+            '還在路上沒到的時候,設施名寫路上的景,不要寫成目的地。\n' +
+            '- 白兔先生的攤子在每個地方都有,照上面那節寫;一個地方只有一個,不要一路上到處冒出來。';
+    }
+    // 酒館世界書裡有哪幾本書：[{ uid, comment, name, text }]（網頁版沒有這本世界書＝空）
+    async function _bookEntries() {
+        if (_pwa()) return [];
+        try {
+            const list = (await _th()?.getLorebookEntries?.(BOOK_PARA)) || [];
+            return list.filter(e => e && String(e.comment || '').indexOf(BOOK_SEED) === 0 && e.content)
+                .map(e => ({ uid: e.uid, comment: e.comment, name: _bookName(e.content, e.comment), text: String(e.content) }));
+        } catch (e) { return []; }
+    }
+    // 藏書那六本的封面（書名對得上才有）
+    function _bookCover(name) {
+        const W = win.AURELIA_WORLDS || window.AURELIA_WORLDS || {};
+        const k = _zkey(name);
+        const hit = Object.values(W).find(b => b && _zkey(b.title) === k);
+        return hit ? { cover: hit.cover || '', danger: hit.danger || 0, desc: hit.desc || '' } : null;
+    }
+    // 打開一本書：檔案庫裡已經有就照世界書最新的內容更新一次（她可能改過書），沒有就建一筆
+    async function _openBook(e) {
+        const worlds = await _get(K_WORLDS, []);
+        let w = worlds.find(x => x && x.book && (x.bookUid === e.uid || x.book === e.comment));
+        const places = _bookPlaces(e.text);
+        const one = (String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || '';
+        const cov = _bookCover(e.name);
+        const fresh = {
+            book: e.comment, bookUid: e.uid, name: e.name, concept: one.trim().slice(0, 80) || e.name,
+            entryText: e.text, places, spawns: places.map(p => ({ name: p.name, dir: p.dir, note: p.note })),
+            style: '整本書', lure: places.length + ' 個地方', danger: cov && cov.danger >= 4 ? '高危' : '',
+            keys: [e.name], art: (cov && cov.cover) || '',
+        };
+        if (w) {
+            Object.assign(w, fresh);
+            if (!w.spawn || !places.some(p => p.name === w.spawn)) w.spawn = _bookLanding(w);
+            await _saveWorld(w);
+        } else {
+            w = Object.assign({ id: _mkId(), genre: '', twist: '', travelers: [], visits: 0, ts: Date.now() }, fresh);
+            w.spawn = _bookLanding(w);
+            w.at = w.spawn;
+            worlds.unshift(w);
+            await _set(K_WORLDS, worlds);
+        }
+        return w;
+    }
+    // 每一輪劇情寫完：人在一本書裡、[Bg] 換到另一個地方 → 記下來、條目跟著換
+    async function _scanPlace(text) {
+        try {
+            const id = await _getCurrentId();
+            if (!id) return;
+            const w = await _worldById(id);
+            if (!w || !w.book || !(w.places || []).length) return;
+            const fac = _placeOf(text);
+            const hit = fac ? _placeHit(w, fac) : '';
+            if (!hit || hit === w.at) return;
+            w.at = hit;
+            await _saveWorld(w, ['at']);
+            if (w.entryText) await _writeEntry(w, w.entryText);
+            _toast('抵達「' + hit + '」');
+        } catch (e) { console.warn('[Worldgate③] 認地方失敗', e); }
+    }
     // 面板那塊是純文字容器(white-space:pre-wrap),markdown 不會被渲染——**世界名** 的星號就這樣露在臉上。
     // 而且條目開頭那幾行是寫給主持AI的題材規範,玩家看了沒意義,還先吃掉一半篇幅,截到 600 字還沒進正題。
     // 所以先砍頁首、再把記號剝乾淨,剩下的篇幅才都是世界本身。
@@ -1585,10 +1709,12 @@
               '- 他們同樣在抵達時被這個世界的法則改造成能在這裡生存的形態,但為人不變。\n' +
               '- 熟人不是玩家的部下:交情深不等於服從,該吐槽就吐槽、該有自己的事要辦就去辦,意見不合照樣不合。\n'
             : '';
-        return '# 視差世界檔案:' + w.name + '\n' +
+        // 📚 書的原文自己有標題和一句話，不再套一層；後面接「現在在哪」
+        const head = w.book ? '' : '# 視差世界檔案:' + w.name + '\n' +
             '一句話:' + w.concept + '(' + (w.genre ? '題材:' + w.genre + ' ' : '') + '風格:' + w.style + ')\n' +
             (w.genre ? '本世界的一切描寫都必須維持在「' + w.genre + '」的題材裡,不得混入不屬於此題材的科技或現代說法。\n' : '') +
-            (w.twist ? '核心法則:' + w.twist + '\n' : '') + '\n' + entryText +
+            (w.twist ? '核心法則:' + w.twist + '\n' : '') + '\n';
+        return head + entryText + (w.book ? _placeBlock(w) : '') +
             (trav ? '\n\n## 這趟同行的旅人(視差玩家,非本世界NPC)\n' + trav + '\n' + travRules : '') +
             homeBlock +
             _lookBlock(recruited) + _pcBlock(w) + _achvBlock(w) + _planBlock(w);
@@ -3052,7 +3178,7 @@
     //   不必為了修資料重燒一次主模型(一份世界檔案要跑八分鐘)。
     //   只認「正文開頭真的有光禿禿英文關鍵詞行」的那種,其餘世界一律不動,免得誤傷。
     async function _salvageWorld(w) {
-        if (!w || !w.entryText || w.artPrompt) return false;
+        if (!w || !w.entryText || w.artPrompt || w.book) return false;
         const r = _parseProgramLines(w.entryText);
         if (!r.artPrompt) return false;
         w.artPrompt = r.artPrompt;
@@ -3647,6 +3773,7 @@
                     await _verifyWorldState();
                     await _scanAchv(d.content || '');
                     await _scanPlan(d.content || '', d.id);
+                    await _scanPlace(d.content || '');
                     await _scanLaunchArt(d.content || '');
                 } catch (err) {}
             });
@@ -3667,6 +3794,7 @@
                 await _verifyWorldState();    // 🩺 每輪先確認書掛對了沒:錯的話下一輪主持AI 就讀到別的世界
                 await _scanAchv(_t);          // 先記成就:生圖那支會等好幾十秒,不要卡著它
                 await _scanPlan(_t);          // 🌳 岔路、結局的標記
+                await _scanPlace(_t);         // 📚 書：劇情走到另一個地方了沒
                 await _scanLaunchArt(_t);
             } catch (e) {}
         });
@@ -3744,7 +3872,7 @@
             (w.spawn ? '降生地:' + w.spawn + '(玩家指定,開場就從這裡起)\n' : '') + '\n' +
             '【指令】\n' +
             // 開場就是玩家第一眼看到身體已經轉化的地方——身體轉化要在這裡當場發生,不能等世界檔案裡寫過就算數
-            '0. 玩家與同行旅人都是從奧瑞亞進來的人類,抵達時會依這個世界的法則被改造成能在這裡生存的形態(世界檔案第三節寫的那個)。' +
+            '0. 玩家與同行旅人都是從奧瑞亞進來的人類,抵達時會依這個世界的法則被改造成能在這裡生存的形態(' + (w.book ? '條目裡「身體」那節寫的那個' : '世界檔案第三節寫的那個') + ')。' +
             '開場必須寫出他們發現自己身體變了的那一刻,之後全篇都用改造後的身體描寫他們——不要讓人類身體靠裝備在這個世界裡通行。\n' +
             // 🚨玩家指定的身分要緊接在指令0後面:身體改造就是在那條裡決定的,隔太遠會被當成背景資訊忽略。
             //   措辭一定要硬——寫成「可參考」「盡量」會被當裝飾(抽種子的偏好詞吃過這個虧)。
@@ -3796,6 +3924,7 @@
         await _syncFreeMode();
         // 隊伍在按下 DIVE 這刻定案(下面馬上 _clearTravelers 清場,之後不會再變)
         // → 先把條目的旅人區塊刷成「這趟真正同行的人」,免得開場指令說單人行動、世界檔案裡卻躺著沒招募的人。
+        if (w.book) w.at = w.spawn || _bookLanding(w);   // 📚 每一趟從選的落腳地開始（上一趟走到哪不算）
         if (w.entryText) { try { await _writeEntry(w, w.entryText); } catch (e) { console.warn('[Worldgate] DIVE 前更新世界條目失敗', e); } }
         // 🚨🚨點燈一定要在送出之前。送出去的下一瞬間酒館就開始組 prompt 讀世界書,
         //   晚一步點燈＝第一章是在「條目還關著」的狀態下生成的(實測日誌:送出 08:42:52、點燈 08:42:53)。
@@ -4216,6 +4345,9 @@
             '.wgbp-tag{padding:2px 9px;border:1px solid rgba(42,74,128,.45);border-radius:2px;font-size:10px;letter-spacing:.08em;color:#46639b;background:#f7fafd;}' +
             '.wgbp-tag.warn{border:1.4px solid #b8564a;color:#b8564a;border-radius:3px;transform:rotate(-4deg);font-weight:700;background:rgba(184,86,74,.05);}' +
             '.wgbp-blk .wg-card-ops{padding:0 13px 11px;}' +
+            '.wgbp-books{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:10px 0 22px;margin-bottom:8px;border-bottom:1.4px dashed rgba(42,74,128,.35);}' +
+            '@media (max-width:1240px){.wgbp-books{grid-template-columns:repeat(2,1fr);}}' +
+            '.wgbp-book .wgbp-no{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
             '.wgbp-blk.empty{border:1.6px dashed rgba(42,74,128,.55);background:transparent;box-shadow:none;align-items:center;' +
               'justify-content:center;gap:9px;min-height:210px;text-align:center;transform:none;padding:14px;box-sizing:border-box;}' +
             '.wgbp-blk.empty::after{display:none;}' +
@@ -4350,7 +4482,7 @@
               '.wg-win.wgbp,.wg-win.wgbp.wgbp-sub{width:auto;left:10px;right:10px;top:12px;bottom:170px;transform:none;height:auto;min-height:0;max-height:none;}' +
               '.wg-win.wgbp .wg-head{margin:14px 14px 0;}' +
               '.wg-win.wgbp .wg-body{padding:12px 14px 20px;}' +
-              '.wgbp-grid{grid-template-columns:1fr;gap:16px;}' +
+              '.wgbp-grid,.wgbp-books{grid-template-columns:1fr;gap:16px;}' +
               '.wgbp-blk,.wgbp-blk:nth-child(odd),.wgbp-blk:nth-child(even){transform:none;}' +
               '.wg-win.wgbp .wgbp-compass{display:none;}' +
               '.wgbp-cc{min-height:0;}' +
@@ -4508,19 +4640,43 @@
     let _bulkArm = 0;                 // 批次刪除的兩段式確認(同詳情頁那顆的做法)
     const _selIds = new Set();        // 已勾選的世界 id
     function _mgrOff() { _mgr = false; _bulkArm = 0; _selIds.clear(); }
+    let _curWorldIdCache = '';
     async function _renderList() {
         const b = _body(); if (!b) return;
         _curDetailId = null;
-        const worlds = await _get(K_WORLDS, []);
+        const worlds = (await _get(K_WORLDS, [])).filter(w => w && !w.book);   // 📚 書另外排在上面那一排
+        const books = await _bookEntries();
+        const bookRecs = (await _get(K_WORLDS, [])).filter(w => w && w.book);
         const planN = (await _get(K_PLANS, [])).length;
         if (!worlds.length) _mgrOff();   // 空檔案庫沒東西可管
         _selIds.forEach(id => { if (!worlds.some(w => w.id === id)) _selIds.delete(id); });   // 別留已被刪掉的殘影
         const inPara = !!_gate()?.isInParallax?.();
+        try { _curWorldIdCache = await _getCurrentId(); } catch (e) { _curWorldIdCache = ''; }
         const allOn = worlds.length > 0 && _selIds.size === worlds.length;
         // 📐 檔案庫頁=大張航行圖紙;詳情/種子頁=同一疊抽出的窄單頁(wgbp-sub),整組不換皮(換皮會割裂)
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
         b.innerHTML =
+            // 📚 書＝整本世界（世界書裡寫好的那份），點進去照原本的三步出發；管理模式不列（書不從這裡刪）
+            (books.length && !_mgr
+                ? '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book"></i> 書</span>' +
+                    '<span class="wg-section-note">' + books.length + ' 本</span></div>' +
+                  '<div class="wgbp-books">' + books.map(e => {
+                    const rec = bookRecs.find(x => x.bookUid === e.uid || x.book === e.comment);
+                    const cov = _bookCover(e.name);
+                    const n = _bookPlaces(e.text).length;
+                    return '<div class="wgbp-blk wgbp-book click" data-book="' + _esc(String(e.uid)) + '">' +
+                        '<span class="wgbp-no">書</span><span class="wgbp-pin"></span>' +
+                        '<div class="wgbp-art">' + (cov && cov.cover ? '<img src="' + _esc(cov.cover) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
+                        '<span class="wgbp-visits">入場 ×' + ((rec && rec.visits) || 0) + '</span>' +
+                        '<div class="wgbp-body2">' +
+                          '<div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(e.name) + '</div>' +
+                          '<div class="wgbp-cc">' + _esc((String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || (cov && cov.desc) || '') + '</div>' +
+                          '<div class="wgbp-tags"><span class="wgbp-tag">' + n + ' 個地方</span>' +
+                            (rec && rec.at && rec.id === _curWorldIdCache ? '<span class="wgbp-tag">現在在 ' + _esc(rec.at) + '</span>' : '') + '</div>' +
+                        '</div></div>';
+                  }).join('') + '</div>'
+                : '') +
             '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book-atlas"></i> 世界檔案庫</span>' +
               '<span class="wg-head-acts">' +
                 (_mgr
@@ -4611,6 +4767,12 @@
             }
             const worlds2 = await _get(K_WORLDS, []);
             const w = worlds2.find(x => x.id === el.dataset.id);
+            if (w) _renderDetail(w);
+        }));
+        b.querySelectorAll('.wgbp-book[data-book]').forEach(el => el.addEventListener('click', async () => {
+            const e = books.find(x => String(x.uid) === el.dataset.book);
+            if (!e) return;
+            const w = await _openBook(e);
             if (w) _renderDetail(w);
         }));
         b.querySelector('[data-act="mgr"]')?.addEventListener('click', () => { _mgr = true; _bulkArm = 0; _selIds.clear(); _renderList(); });
