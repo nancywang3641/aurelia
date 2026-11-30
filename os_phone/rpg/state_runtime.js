@@ -483,7 +483,7 @@
                 { role: 'user', content: prompt }
             ];
             let done = false;
-            // 可以在通道換成主模型（09-27 起），主模型整批寫比較慢：等久一點
+            // 可以在任務分流換成主模型（09-27 起），主模型整批寫比較慢：等久一點
             const timer = setTimeout(() => { if (done) return; done = true; reject(new Error('模型太久沒回應')); }, Math.max(CONFIG.timeoutMs, 180000));
             win.OS_API.chatSecondary(messages, null,
                 (text) => { if (done) return; done = true; clearTimeout(timer); resolve(text); },

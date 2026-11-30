@@ -517,7 +517,7 @@
             menu.querySelector('#wx-menu-create-group').onclick = () => this.openCreateGroupWindow();
             menu.querySelector('#wx-menu-add').onclick = () => this.openAddWindow();
             menu.querySelector('#wx-menu-search').onclick = () => this.openSearchWindow();
-            // 跑團正文裡 AI 常把同一間群編成好幾個 id、漏群成員——叫副模型（設置→通道「聊天室整理」）收斂
+            // 跑團正文裡 AI 常把同一間群編成好幾個 id、漏群成員——叫副模型（設置→AI 模型→任務分流「聊天室整理」）收斂
             menu.querySelector('#wx-menu-tidy').onclick = () => { menu.remove(); if (app && app.storyTidyAi) app.storyTidyAi(); };
             const resetBtn = menu.querySelector('#wx-menu-tidy-reset');
             if (resetBtn) resetBtn.onclick = () => { menu.remove(); if (app && app.storyTidyReset) app.storyTidyReset(); };

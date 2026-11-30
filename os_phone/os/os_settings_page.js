@@ -36,7 +36,7 @@
                         <div class="api-subtab-row">
                             <div class="api-subtab active" data-apitab="llm" onclick="window._switchApiTab && window._switchApiTab('llm')">主模型</div>
                             <div class="api-subtab" data-apitab="sec-llm" onclick="window._switchApiTab && window._switchApiTab('sec-llm')">副模型</div>
-                            <div class="api-subtab" data-apitab="chan" onclick="window._switchApiTab && window._switchApiTab('chan')">通道</div>
+                            <div class="api-subtab" data-apitab="route" onclick="window._switchApiTab && window._switchApiTab('route')">任務分流</div>
                             <div class="api-subtab" data-apitab="jev" onclick="window._switchApiTab && window._switchApiTab('jev')">決策模型</div>
                         </div>
                     <div id="view-llm" class="api-subview">
@@ -257,9 +257,16 @@
                             <div class="set-desc">檢查此接口是否在對話前插入內容，或冒充其他模型。會送出一則測試訊息並消耗額度。</div>
                             <div id="sec-test-result" class="api-test-result" hidden></div>
                         </div>
+
+                        <!-- 接口都放在主模型／副模型這兩頁：我的通道＝主、副以外另加的連線。哪件事走哪條在「任務分流」頁 -->
+                        <div class="set-group" id="channel-group">
+                            <div class="set-label"><i class="fa-solid fa-plug-circle-plus"></i> 我的通道${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1464') : ''}</div>
+                            <div id="channel-list"></div>
+                            <div class="btn-test set-channel-add" id="channel-add-btn"><i class="fa-solid fa-plus"></i> 新增通道</div>
+                        </div>
                     </div>
 
-                    <div id="view-chan" class="api-subview" style="display:none;">
+                    <div id="view-route" class="api-subview" style="display:none;">
                         <div class="set-group" id="vision-group">
                             <div class="set-label"><i class="fa-solid fa-eye"></i> 看圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1452') : ''}</div>
                             <div id="vision-mode-box"></div>
@@ -268,12 +275,6 @@
                         <div class="set-group" id="route-group">
                             <div class="set-label"><i class="fa-solid fa-shuffle"></i> 模型分配${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1458') : ''}</div>
                             <div id="route-table"></div>
-                        </div>
-
-                        <div class="set-group" id="channel-group">
-                            <div class="set-label"><i class="fa-solid fa-plug-circle-plus"></i> 我的通道${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1464') : ''}</div>
-                            <div id="channel-list"></div>
-                            <div class="btn-test" id="channel-add-btn" style="margin-top:10px;"><i class="fa-solid fa-plus"></i> 新增通道</div>
                         </div>
                     </div>
 
@@ -301,7 +302,7 @@
                         <div id="view-img-api" class="img-subtab-view">
 
                         <!-- ── 分頁照接口分（09-24 定的）：前五頁只管連線、存成一組一組；「畫風」頁放每個要生圖的地方用哪組、哪個畫風、多大。
-                             跟 API 頁「我的通道＋哪件事走哪個模型」同一套。由 _switchImgTab 切。── -->
+                             跟 AI 模型頁「我的通道（副模型頁）＋任務分流」同一套。由 _switchImgTab 切。── -->
                         <div class="img-srctab-row img-conn-tabs">
                             <div class="img-srctab" data-imgtab="style" onclick="window._switchImgTab && window._switchImgTab('style')">畫風</div>
                             <div class="img-srctab" data-imgtab="novelai" onclick="window._switchImgTab && window._switchImgTab('novelai')">NAI</div>

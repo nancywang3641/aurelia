@@ -541,7 +541,7 @@
 
     // ── 書籤②：通道 ────────────────────────────────────────────────
     // 🚨 這一頁只給看，不給改。以前這裡放了下拉單跟「新增／編輯／刪掉通道」，
-    //    跟設置 → AI 模型 → 通道那頁是同一份資料、兩個地方都能改 —— 控制台只是看的，
+    //    跟設置 → AI 模型 → 任務分流那頁是同一份資料、兩個地方都能改 —— 控制台只是看的，
     //    不該哪裡都塞編輯按鈕。要改就回設置那一頁改。
     async function _renderChannels(page) {
         const S = _S(), U = _U();
@@ -576,7 +576,7 @@
                     '<span class="dsh-route-v' + (off ? ' off' : '') + '">' +
                     (off ? '酒館自己生成，不走這裡' : _esc(chanName(routes[t.id] || t.def))) + '</span></div>';
             }).join('') + '</div>' +
-            '<div class="dsh-actions"><span class="dsh-note">要改走哪一條，在設置 → AI 模型 → 通道</span></div>';
+            '<div class="dsh-actions"><span class="dsh-note">要改走哪一條，在設置 → AI 模型 → 任務分流</span></div>';
 
         html += _sec('我的通道');
         html += '<div class="dsh-chans">';

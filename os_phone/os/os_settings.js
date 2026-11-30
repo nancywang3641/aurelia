@@ -24,8 +24,8 @@
             ss_1381: { title: '請求格式', body: '與主模型共用時，沿用主模型的格式。' },
             ss_1402: { title: '自訂前置指令', body: '這段會放在副模型每次收到的訊息最前面。\n留空就不放。' },
             ss_1452: { title: '看圖', body: '決定要不要讓寫故事的模型看見手機裡的照片、頭像、記事本和微博的圖。如果它看不懂圖，改選「由看圖模型讀圖」，並在下面把「看圖模型」接到一個看得到圖的來源。' },
-            ss_1458: { title: '模型分配', body: '預設由主模型負責正文、手機聊天和大總結，其餘由副模型處理。要改用其他模型，先在「我的通道」新增連線，再於此處指定。' },
-            ss_1464: { title: '我的通道', body: '主模型與副模型以外的連線，數量不限；新增後在「模型分配」指定用途。' },
+            ss_1458: { title: '模型分配', body: '預設由主模型負責正文、手機聊天和大總結，其餘由副模型處理。要改用其他模型，先到「副模型」頁下方的「我的通道」新增連線，再於此處指定。' },
+            ss_1464: { title: '我的通道', body: '主模型與副模型以外的連線，數量不限；新增後到「任務分流」頁指定用途。' },
             ss_jev: { title: '決策模型', body: '用來做選擇、評分或是非判斷的小型模型，每次不到 US$0.0001。\n\n書咖店員行動、立繪切換、音效與音樂、地點對照地圖、記憶比對會用到它。\n\n網址、金鑰與模型名稱三欄都要填；少填一欄，上述功能會改回原方式。此設定依裝置分開保存，電腦和手機要各填一次。' },
             ss_1503: { title: '頭像 來源', body: '角色頭像／立繪用這個來源。' },
             ss_1519: { title: '立繪模式', body: '開＝直接生全身立繪、不生頭像。' },
@@ -547,7 +547,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
     window.OS_SETTINGS = Object.assign(window.OS_SETTINGS || {}, {
         getConfig: loadLlmConfig,
         getSecondaryConfig: loadSecLlmConfig,
-        // 🔌 哪件事走哪條（通道清單在設置 → AI 模型 → 分流）
+        // 🔌 哪件事走哪條（分流表在設置 → AI 模型 → 任務分流；通道清單在副模型頁下方）
         getConfigFor: getConfigForTask,
         getRouteOverride: getRouteOverride,
         getChannels: loadChannels,

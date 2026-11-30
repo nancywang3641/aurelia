@@ -2,7 +2,7 @@
 // [手機] os_voice_input.js — 麥克風錄音 → 轉成字
 // 職責：錄一段話、交給選定的「轉字方式」、回傳文字＋情緒＋聲音事件。不畫任何畫面，誰要用誰接。
 //   ① 錄音走 MediaRecorder，錄完回原始音檔 blob（之後要做「泡泡裡是真的聲音」就存它）。
-//   ② 轉字方式是一張表 ENGINES，跟圖片設置的來源一樣可以換（設置 → 通道 → 語音轉文字）；每一種實作 transcribe(blob)。
+//   ② 轉字方式是一張表 ENGINES，跟圖片設置的來源一樣可以換（設置 → 語音 → 語音轉文字）；每一種實作 transcribe(blob)。
 //      browser：手機／瀏覽器自己的聽寫（沒選過時手機有就用它）。不用下載，但聲音交給 Apple 或 Google 轉字。
 //        🚨 它只能邊錄邊聽：start() 時一起開、stop() 時把這一段聽到的字綁在那個音檔上，transcribe(blob) 再拿出來。
 //      sensevoice：SenseVoice 模型放進網頁裡跑（sherpa-onnx 的 WebAssembly 版），聲音不離開裝置。

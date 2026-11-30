@@ -339,7 +339,7 @@
         .push-state.good { background: rgba(47,107,58,0.10); color: #2f6b3a; }
         .push-state.bad { background: rgba(217,81,34,0.10); color: #a33d18; }
 
-/* 🔌 分流表與通道清單（設置 → API 最下面） */
+/* 🔌 分流表（設置 → AI 模型 → 任務分流）與通道清單（副模型頁下方） */
 .set-row-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(var(--os-ink-rgb), 0.08); }
 .set-row-line:last-child { border-bottom: none; }
 /* 分流表分組（劇情／手機／大廳與世界）的小標 */
@@ -404,6 +404,7 @@
 .set-channel-row .btn-test { flex: 0 0 auto; padding: 8px 14px; margin: 0; }
 .set-channel > .ch-probe { margin-top: 0; padding: 8px; }
 .set-channel > .api-test-result { margin-top: 0; }
+.set-channel-add { margin-top: 10px; }
 /* 🎲 設置→API→決策模型 */
 .jev-field + .jev-field { margin-top: 10px; }
 .jev-test-result { margin: 10px 0 0; }
