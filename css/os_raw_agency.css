@@ -442,3 +442,52 @@
     .rawa-day-b small { display: none; }
     .rawa-blk { min-width: 104px; }
 }
+
+/* ── 課表模式：大攝影機拿掉。小人縮進課表左上角的小窗，左邊是散著拍立得的桌面；收起課表才是鋪滿的房間 */
+.rawa-board-top { display: flex; gap: 14px; align-items: stretch; }
+.rawa-board-mini { position: relative; flex: 0 0 150px; height: 150px; }
+.rawa-board-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.rawa-board-in { display: flex; flex-direction: column; gap: 12px; }
+.rawa-cam.is-mini { position: absolute; inset: 0; flex: none; height: auto; min-height: 0; border-radius: 6px; border: 5px solid #fbf3ea; box-shadow: 0 6px 14px #0005; transform: rotate(-1.5deg); }
+.rawa-cam.is-mini .rawa-strip, .rawa-cam.is-mini .rawa-roomsw, .rawa-cam.is-mini .rawa-cam-hud, .rawa-cam.is-mini .rawa-board-tab { display: none !important; }
+.rawa-cam.is-mini .rawa-place { left: 7px; top: 5px; font-size: 12px; }
+.rawa-cam.is-mini .rawa-rec { right: 7px; top: 6px; font-size: 10px; }
+.rawa-cam.is-mini .rawa-doll { height: 84%; bottom: 3%; }
+.rawa-cam.is-mini .rawa-doll-fallback { font-size: 26px; width: 46%; }
+.rawa-cam.is-mini .rawa-bubble { font-size: 11px; padding: 3px 8px; max-width: 140px; }
+.rawa-cam.is-mini .rawa-float { font-size: 15px; }
+.rawa-body:not(.is-room) .rawa-board { flex: 0 0 min(620px, 58%); max-width: 640px; }
+.rawa-body:not(.is-room) .rawa-pols { flex: 1 1 auto; width: auto; flex-direction: row; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 22px 26px; padding: 28px 18px; border-radius: 14px; background: radial-gradient(ellipse at 40% 30%, #4a2f3a, #2a1a26 75%); overflow-y: auto; }
+.rawa-body:not(.is-room) .rawa-pol { width: 150px; }
+.rawa-body:not(.is-room) .rawa-pol .rawa-pol-pic { width: 136px; }
+.rawa-body:not(.is-room) .rawa-pol .rawa-pol-name { font-size: 16px; }
+.rawa-body:not(.is-room) .rawa-pol:nth-child(3n+1) { margin-top: 14px; }
+.rawa-body:not(.is-room) .rawa-pol:nth-child(3n+2) { margin-top: -6px; }
+.rawa-body:not(.is-room) .rawa-pol:nth-child(3n) { margin-top: 26px; }
+.rawa-body:not(.is-room) .rawa-pol.is-add { min-height: 160px; }
+@container (max-width: 760px) {
+    .rawa-board-mini { flex-basis: 112px; height: 112px; }
+    .rawa-body:not(.is-room) .rawa-pols { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 12px 8px 10px; gap: 12px; }
+    .rawa-body:not(.is-room) .rawa-pol { width: 86px; margin-top: 0 !important; }
+    .rawa-body:not(.is-room) .rawa-pol .rawa-pol-pic { width: 72px; }
+    .rawa-body:not(.is-room) .rawa-pol .rawa-pol-name { font-size: 13px; }
+    .rawa-body:not(.is-room) .rawa-pol.is-add { min-height: 0; }
+    .rawa-body:not(.is-room) .rawa-board { flex: 0 0 auto; max-width: none; }
+}
+
+/* ── 偶遇：外出地點的標籤、名片 */
+.rawa-pick-meet { justify-self: start; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: #bfe0d2; color: #24443a; font-size: 12px; }
+.rawa-card { display: grid; gap: 2px; padding: 12px 16px; border-radius: 6px; background: #fbf6ee; color: #3b2a35; box-shadow: 0 4px 12px #0005; transform: rotate(-1deg); border-left: 4px solid var(--rawa-gold); }
+.rawa-card b { font-family: var(--rawa-serif); font-size: 18px; font-weight: 600; }
+.rawa-card span { font-size: 13px; color: #6d5664; }
+.rawa-ct-pic.has-face { overflow: hidden; }
+.rawa-ct-pic.has-face svg { width: 118%; height: auto; margin-top: 18%; }
+/* 小窗旁邊窄：課表名字自己一行，按鈕排下面 */
+.rawa-board-id .rawa-board-head { flex-wrap: wrap; gap: 6px 8px; }
+.rawa-board-id .rawa-board-title { flex: 1 0 100%; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-board-id .rawa-board-head .rawa-btn { padding-inline: 10px; }
+.rawa-board-id .rawa-board-head .rawa-fold { margin-left: auto; }
+@container (max-width: 760px) {
+    .rawa-board-id .rawa-board-title { font-size: 20px; }
+    .rawa-board-id .rawa-who { gap: 2px 10px; font-size: 13px; }
+}

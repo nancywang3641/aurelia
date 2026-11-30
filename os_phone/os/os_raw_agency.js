@@ -218,6 +218,8 @@
             bond: { leon: { v: 28, last: 0 }, liana: { v: 22, last: 0 }, tri: { v: 0, last: 0 } },
             // 待排區：成員請求（答應了才有）、約見面；通告和企劃照舊放 activeJobs／projects。askedWeek＝這週問過請求了
             reqs: [], meets: [], askedWeek: 0,
+            // 名片盒：週日在外面偶遇的人（模型寫的），熟度、上次見面同聯絡簿；helping＝答應來幫忙了（一種工作一位）
+            people: [],
         };
     }
     let _saveT = 0;
@@ -655,7 +657,7 @@
                 m.mood = clamp(m.mood + b.mood + (m.traitKey === 'moodmaker' && b.kind === 'train' ? 1 : 0), 0, 100);
                 m.doing = b.name + '中';
                 if (b.stat) {
-                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1)));
+                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
                     m[b.stat] = clamp(m[b.stat] + g, 0, 120);
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
                     out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
@@ -668,7 +670,7 @@
                 m.sta = clamp(m.sta - 14, 0, 100); m.doing = '錄 Demo';
                 st.demo.doneDays++;
                 // TRI 在錄音室指導：錄音日每天多 +2，這週第一次錄時週報記她一句
-                st.demo.quality = clamp(st.demo.quality + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
+                st.demo.quality = clamp(st.demo.quality + (helperOn('vocal') ? 2 : 0) + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
                 if (!rep.triSaid) { rep.triSaid = true; meet('tri', 2); rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
                 if (st.demo.doneDays >= st.demo.needDays) {
                     st.demo.finished = true;
@@ -732,7 +734,7 @@
         }
         st.money -= k.cost; rep.spent += k.cost;
         let f = 0, extra = '';
-        if (pj.kind === 'merch') { f = 20 + 10 * n; st.rep = clamp(st.rep + 1, 0, 100); extra = '，口碑 +1'; }
+        if (pj.kind === 'merch') { f = Math.round((20 + 10 * n) * (helperOn('photo') ? 1.3 : 1)); st.rep = clamp(st.rep + 1, 0, 100); extra = '，口碑 +1'; }
         else if (n === 1) f = Math.round(30 + avgC * 1.2);
         else if (n === 2) {
             f = Math.round((40 + avgC * 1.5) * 1.3);
@@ -778,7 +780,7 @@
     }
     function weeklyCost() {
         const save_ = st.members.filter(m => m.traitKey === 'budget').length * 150;
-        const rent = Math.max(300, 650 - save_);
+        const rent = Math.max(300, 650 - save_ - (helperOn('driver') ? 120 : 0));
         const wages = st.members.reduce((s, m) => s + (m.wage || 260), 0);
         return { rent, wages, total: rent + wages };
     }
@@ -823,6 +825,7 @@
               desc: st.stage === 1 ? (canExam ? '全團平均唱、跳、魅都到 34 了，通過就能錄首張 Demo。' : `全團平均唱、跳、魅都要 34 才能申請（現在 ${avg('vocal')}／${avg('dance')}／${avg('charm')}）。`) : '向莉安娜回報企劃進度，提升公司口碑。',
               disabled: st.sundayOutDone || (st.stage === 1 && !canExam) },
             { id: 'dorm', icon: 'fa-house', title: '練習生宿舍', sub: '找大家談心', desc: '一起吃泡麵聊心事，全員體力和心情都會回來。', disabled: st.sundayOutDone },
+            ...Object.entries(SPOTS).map(([id, p]) => ({ id, icon: p.icon, title: p.title, sub: p.sub, desc: p.desc, disabled: st.sundayOutDone, meet: true })),
             { id: 'studio', icon: 'fa-sliders', title: '錄音室', sub: '試聽 Demo',
               desc: st.demo.finished ? (st.demo.final ? `已定稿：${st.demo.final === 'clean' ? '清唱版' : '舞台版'}。可以重聽。` : 'Demo 錄完了，去試聽兩個版本、選一版定稿。') : st.demo.unlocked ? `Demo 錄製中（${st.demo.doneDays}/${st.demo.needDays} 天），在課表排「錄 Demo」。` : '通過月考後才會拿到首張 Demo 企劃。',
               disabled: !st.demo.finished, free: true },
@@ -838,16 +841,18 @@
             else { st.rep = clamp(st.rep + 8, 0, 100); msg = '莉安娜點頭認可進度，口碑 +8'; }
         } else if (id === 'dorm') { st.members.forEach(m => { m.sta = clamp(m.sta + 20, 0, 100); m.mood = clamp(m.mood + 18, 0, 100); }); msg = '全員體力 +20、心情 +18'; }
         else if (id === 'studio') return { studio: true };
+        let meetUp = null;
+        if (SPOTS[id]) { msg = SPOTS[id].perk(); meetUp = encounter(id); }
         st.sundayOutDone = true;
         save(); emit();
-        return { msg };
+        return { msg, meet: meetUp };
     }
 
     // ── 聯絡簿（辦公室的軟木板）：熟度分四階，見一次面加一點
     const BOND_STAGES = ['陌生', '認識', '熟', '願意'];
     const bondStage = (v) => v >= 75 ? 3 : v >= 45 ? 2 : v >= 20 ? 1 : 0;
     function meet(id, dv) {
-        const b = st.bond && st.bond[id];
+        const b = (st.bond && st.bond[id]) || personById(id);
         if (!b) return;
         b.v = clamp(b.v + dv, 0, 100);
         b.last = st.week;
@@ -866,11 +871,104 @@
               story: 'TRI（緹莉亞），母公司的前輩製作人，帶過蜜露少女的新人時期。嘴很毒，耳朵很準。',
               next: st.demo.unlocked && !st.demo.finished ? '課表排「錄 Demo」，她會來錄音室盯。' : st.fans >= 150 ? '粉絲過 150 以後，她的 MV 伴舞通告偶爾會掛上白板。' : '她偶爾會來探班，或在半夜丟一段旋律來。' },
         ];
-        return people.filter(p => b[p.id] && (p.id !== 'tri' || b[p.id].last > 0)).map(p => {
+        const ago = (w) => { const d = st.week - w; return !w ? '進公司那天' : d <= 0 ? '這週' : d === 1 ? '上週' : `${d} 週前`; };
+        const company = people.filter(p => b[p.id] && (p.id !== 'tri' || b[p.id].last > 0)).map(p => {
             const x = b[p.id], k = bondStage(x.v);
-            const ago = st.week - x.last;
-            return Object.assign(p, { score: x.v, stage: BOND_STAGES[k], stageIdx: k, last: !x.last ? '進公司那天' : ago <= 0 ? '這週' : ago === 1 ? '上週' : `${ago} 週前` });
+            return Object.assign(p, { company: true, score: x.v, stage: BOND_STAGES[k], stageIdx: k, last: ago(x.last) });
         });
+        const met = (st.people || []).filter(p => !p.signed).map(p => {
+            const k = bondStage(p.v);
+            const next = p.helping ? `在幫忙：${HELP[p.help].desc}。` : k >= 3 ? (p.role === 'trainee' ? '他願意了：可以邀他簽約。' : `他願意幫忙：${HELP[p.help].desc}。`) : (p.next || `再去${p.place}可能碰到他，也可以約他見面。`);
+            return { id: p.id, met: true, name: p.name, role: p.title || (p.role === 'trainee' ? '可能的練習生' : HELP[p.help].name), place: p.place,
+                story: p.found, next, score: p.v, stage: BOND_STAGES[k], stageIdx: k, last: ago(p.last), person: p };
+        });
+        return company.concat(met);
+    }
+
+    // ── 偶遇：週日去這幾個地方，那個地方本來就有好處；有機會碰到人，對方留一張名片（收進名片盒）。
+    //   碰過的人再去同一個地方可能又碰到（熟度 +10）；熟到「願意」：練習生候選人能簽、幫手能請來幫忙。
+    //   人一律叫模型寫（畫面那支的 Meet.write），這裡只決定在哪、什麼樣的人；書咖碰到的是書咖常客（os_cafe_regulars.js）。
+    const SPOTS = {
+        cafe:   { title: '視差書咖', sub: '坐一下午', icon: 'fa-mug-hot', desc: '帶大家去喝杯東西，常客很多，常有人主動搭話。全員心情 +6。',
+                  perk: () => { st.members.forEach(m => m.mood = clamp(m.mood + 6, 0, 100)); return '在書咖坐了一下午，全員心情 +6'; }, kinds: ['helper', 'trainee'] },
+        street: { title: '徒步區', sub: '發傳單', icon: 'fa-bullhorn', desc: '週末人潮多，發傳單順便看看街頭表演。粉絲 +20。',
+                  perk: () => { st.fans += 20; return '在徒步區發了一下午傳單，粉絲 +20'; }, kinds: ['trainee', 'trainee', 'helper'] },
+        dance:  { title: '舞蹈教室', sub: '借場地', icon: 'fa-person-running', desc: '借別人的教室練一場，裡面常有接案的老師和來上課的學生。全員跳 +1。',
+                  perk: () => { st.members.forEach(m => m.dance = clamp(m.dance + 1, 0, 120)); return '借舞蹈教室練了一場，全員跳 +1'; }, kinds: ['trainee', 'helper'] },
+        park:   { title: '河濱公園', sub: '散步', icon: 'fa-tree', desc: '什麼都不排，沿著河走走。全員體力 +12。',
+                  perk: () => { st.members.forEach(m => m.sta = clamp(m.sta + 12, 0, 100)); return '沿著河走了一圈，全員體力 +12'; }, kinds: ['helper', 'trainee'] },
+    };
+    // 幫手能做什麼（請來以後一直有效）
+    const HELP = {
+        choreo: { name: '編舞', spots: ['dance', 'street'], desc: '舞蹈課每次多 +1' },
+        vocal:  { name: '聲樂指導', spots: ['cafe', 'dance'], desc: '聲樂課每次多 +1，錄 Demo 品質多 +2' },
+        stylist:{ name: '造型', spots: ['cafe', 'street'], desc: '魅力課每次多 +1' },
+        photo:  { name: '攝影', spots: ['street', 'park', 'cafe'], desc: '拍物料漲的粉絲多三成' },
+        driver: { name: '接送', spots: ['park', 'street'], desc: '每週房租雜支少 ℛ120' },
+    };
+    const PEOPLE_CAP = 18;
+    const helperOn = (k) => (st.people || []).some(p => p.helping && p.help === k);
+    // 這次出門碰到誰：先看在這裡認識、還沒到「願意」的人（四成五又碰到），再看要不要碰到新的人（五成五）
+    function encounter(spot) {
+        const old = (st.people || []).filter(p => p.spot === spot && bondStage(p.v) < 3 && !p.signed);
+        if (old.length && Math.random() < 0.45) {
+            const p = pick(old);
+            p.v = clamp(p.v + 10, 0, 100); p.last = st.week;
+            const lines = (p.again || []).filter(Boolean);
+            return { kind: 'again', id: p.id, name: p.name, text: lines.length ? lines[(p.seen = (p.seen || 0) + 1) % lines.length] : `又在${SPOTS[spot].title}碰到${p.name}，聊了幾句。`, dv: 10 };
+        }
+        if ((st.people || []).length >= PEOPLE_CAP || Math.random() > 0.55) return null;
+        let kind = pick(SPOTS[spot].kinds);
+        const freeHelp = Object.keys(HELP).filter(k => HELP[k].spots.includes(spot) && !(st.people || []).some(p => p.help === k));
+        if (kind === 'helper' && !freeHelp.length) kind = 'trainee';
+        const ask = { kind: 'new', spot, place: SPOTS[spot].title, role: kind, help: kind === 'helper' ? pick(freeHelp) : null,
+            gender: kind === 'trainee' ? (st.team === 'girl' ? 'female' : 'male') : pick(['female', 'male']) };
+        // 書咖：從常客裡挑一位還沒認識的（性別照長相）
+        if (spot === 'cafe') {
+            const CR = win.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS;
+            const known = new Set((st.people || []).map(p => p.regular).filter(Boolean));
+            const female = (look) => /-(woman|girl)$/.test(look || '');
+            const young = (CR && CR.PEOPLE || []).filter(x => !known.has(x.key) && !/^(retired|wealthy)-/.test(x.look) && (kind === 'helper' || (female(x.look) === (st.team === 'girl'))));
+            if (young.length) {
+                const g = pick(young);
+                Object.assign(ask, { regular: g.key, name: g.name, look: g.look, gender: female(g.look) ? 'female' : 'male', typeLabel: (CR.TYPES[g.type] || {}).label || '', traits: (g.traits || []).map(t => (CR.TRAITS[t] || {}).label).filter(Boolean) });
+            }
+        }
+        return ask;
+    }
+    // 模型寫好的人收進名片盒
+    function addPerson(ask, w) {
+        if (!ask || !w || !w.name) return null;
+        const p = { id: uid('c_'), spot: ask.spot, place: ask.place, role: ask.role, help: ask.help || null, gender: ask.gender, regular: ask.regular || null,
+            look: ask.look || null, name: w.name, age: w.age || null, title: w.title || '', card: w.card || '', found: w.found || '', life: w.life || '',
+            personality: w.personality || '', voice: w.voice || '', want: w.want || '', next: w.next || '', again: w.again || [], app: w.app || null,
+            v: 8, last: st.week, met: st.week };
+        st.people.push(p);
+        save(); emit();
+        return p;
+    }
+    function personById(id) { return (st.people || []).find(p => p.id === id); }
+    // 熟到「願意」：練習生候選人＝簽約（認識久了，簽約金比星探便宜）；幫手＝請他來幫忙
+    function signFeeOf(p) { return 600 + Math.max(0, 100 - p.v) * 10; }
+    function signPerson(id) {
+        const p = personById(id);
+        if (!p || p.role !== 'trainee' || p.signed || bondStage(p.v) < 3 || st.members.length >= MAX_MEMBERS || st.money < signFeeOf(p)) return false;
+        const m = makeMember(st.team, 'circle', null, st.members);
+        Object.assign(m, { name: p.name, age: p.age, look: p.look, app: p.app || m.app, doing: '剛報到', signed: true, trust: 75, met: p.id,
+            profile: { tagline: p.title, found: p.found, life: p.life, personality: p.personality, why: p.want, voice: p.voice } });
+        m.note = `你在${p.place}認識的人。`;
+        st.money -= signFeeOf(p);
+        st.members.push(m);
+        p.signed = true;
+        save(); emit();
+        return m;
+    }
+    function hireHelper(id) {
+        const p = personById(id);
+        if (!p || p.role !== 'helper' || p.helping || bondStage(p.v) < 3 || helperOn(p.help)) return false;
+        p.helping = true;
+        save(); emit();
+        return true;
     }
 
     // ── 辦公室等級：練習生班＝儲藏室改的；出道後 VGB 分一間；出道又紅了（粉絲 5000）有自己一層
@@ -963,6 +1061,7 @@
         passRate, acceptJob, audition, pushIn,
         outings, goOut, avg,
         BOND_STAGES, contacts, OFFICE, officeLevel,
+        SPOTS, HELP, addPerson, personById, signPerson, signFeeOf, hireHelper, helperOn,
         REQ_KIND, isBlock, trayBlocks, canPlace, placeBlock, unplace, requestRoll, answerRequest, addMeet,
         scoutRoll, sign, release,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,

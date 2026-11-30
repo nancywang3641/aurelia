@@ -2,8 +2,8 @@
 // [檔案] os_phone/os/os_raw_agency_ui.js
 // 職責：「素顏企劃 RAW」的畫面。規則在 os_raw_agency.js（OS_RAW，要排在這支前面）。
 //   入口：手機殼「素顏企劃」→ AureliaControlCenter.launchGameApp('raw') → OS_RAW_UI.launch(container)。
-//   版面照交接包 A2：左邊攝影機（衣櫥小人＋頭像列）、右邊課表木板；木板收起來左邊鋪滿＝房間模式（宿舍／排練室／辦公室）。
-//   進遊戲先看到辦公室（os_raw_office.js 畫，要排在這支前面）：家具就是入口，白板＝通告、軟木板＝聯絡簿、筆電＝論壇週報、
+//   版面：課表模式＝左邊桌上散著拍立得（點了換人）、右邊課表木板，小人在木板左上角的小窗；木板收起來＝房間模式（宿舍／排練室／辦公室）鋪滿。
+//   進遊戲先看到辦公室（os_raw_office.js 畫，要排在這支前面）：家具就是入口，白板＝通告、軟木板＝名片盒、筆電＝論壇週報、
 //   電話＝來電和星探、檔案櫃＝練習生資料夾、保險箱＝帳本。
 //   課表旁邊一排拍立得（試鏡照，沒照片的用衣櫥頭像）點了換人；課表下面「待排區」放通告、企劃、成員請求、約見面的方塊，
 //   拖進日期格佔連續幾天、拖出來放回去（規則在 OS_RAW 的 trayBlocks／canPlace／placeBlock／unplace）。
@@ -114,6 +114,76 @@
             try { svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: expr || 'calm' }); } catch (e) { svg = ''; }
             this.faces.set(k, svg);
             return svg;
+        },
+    };
+
+    // ── 偶遇的人：週日去書咖／徒步區／舞蹈教室／河濱公園，規則層決定碰到什麼樣的人（練習生候選人或幫手、書咖常客是誰），
+    //   這裡叫模型把他寫成一個人（一次外出最多一通，task raw_meet）。沒寫成就當作這次沒碰到人，不拿小清單拼。
+    const Meet = {
+        busy: false,
+        HELP_EN: { choreo: 'a freelance choreographer who teaches classes', vocal: 'a vocal coach or session singer', stylist: 'a stylist or someone who makes and alters clothes', photo: 'a photographer who shoots for small brands and friends', driver: 'someone who drives a van for deliveries and odd jobs' },
+        SPOT_EN: { cafe: 'a quiet book cafe with regulars', street: 'a busy pedestrian street on a weekend, with buskers and people handing out flyers', dance: 'a rented dance studio where classes run back to back', park: 'a riverside park, people walking dogs and jogging' },
+        SYS: [
+            '你要替一款偶像經紀公司養成遊戲寫「經紀人週日出門時偶然遇到的一個人」。遊戲設定在一座虛構的現代城市。玩家是一個快被母公司砍掉的練習生班的經紀人，週日帶著練習生出門辦點事，碰巧認識了這個人。',
+            '這不是星探面試：對方不知道你在找人，你也不能一見面就說要簽他。這次只是認識，他留了一張名片給你，之後要慢慢熟起來。',
+            '<person> 裡寫了在哪裡遇到、他大概是什麼樣的人（可能成為練習生的人，或是之後能來幫忙的人）、性別；如果有寫名字和他在書咖的習慣，就照那個人寫，不要改名字。',
+            '',
+            '全部用繁體中文寫下面這些：',
+            '- name：中文全名或大家怎麼叫他（有給名字就原封不動抄）。新的人兩到三個字，像在華語城市長大的人真的會叫的名字，不要跟 <taken> 裡的名字共用字，不要網路小說那種輕飄飄的名字。',
+            '- age：數字。可能成為練習生的人 16 到 23；幫手 20 到 45。',
+            '- title：他現在的身分，五到十個字（例如「夜市飲料攤打工」「接案編舞老師」）。',
+            '- card：他名片上印的字，一行，像真的名片：名字、身分，可以有一個小小的個人細節；不要寫電話、網址、社群帳號。',
+            '- found：你們怎麼遇到的，用「你」稱呼經紀人。要有現場的小事：一點誤會、一個小麻煩、一句意外的對話，最後他為什麼把名片給你。三到五句。',
+            '- life：他現在怎麼過日子：住哪、做什麼、一天怎麼過、身邊有誰。兩三句。',
+            '- personality：他跟人相處的樣子，一個優點和一個讓人頭痛的地方，最好是同一件事的兩面。兩三句。',
+            '- voice：他講話的口氣，後面接一句他真的會說的話，用「」括起來。',
+            '- want：他心裡想要什麼、卡在哪裡。可能成為練習生的人寫他對唱歌跳舞上台的心思和放不下的現實；幫手寫他為什麼可能願意來幫一群不紅的練習生。兩句。',
+            '- next：要跟他變熟，下次可以怎麼做（去哪裡可能再碰到他、他會吃哪一套）。一兩句。',
+            '- again1、again2：之後在同一個地方又碰到他的兩個小場面，各一兩句，用「你」，一次比一次熟一點。',
+            '- 如果是可能成為練習生的人，另外寫試鏡照用的長相：hair、hair_color、eyes、skin 各從 <options> 清單原封不動抄一個；outfit 用英文短句寫他那天穿的衣服。幫手不用寫這幾項。',
+            '',
+            '寫成一個有自己生活的真人，不要每句都在講夢想，也不要寫成完美的人。',
+            '',
+            '只輸出下面的格式，不要其他文字：',
+            '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit></person>',
+        ].join('\n'),
+        async write(ask) {
+            const r = R(), st = r.get(), L = r.LOOKS;
+            const team = ask.gender === 'female' ? 'girl' : 'boy';
+            const taken = st.members.map(m => m.name).concat((st.people || []).map(p => p.name));
+            const lines = ['<taken>' + (taken.join('、') || '(none)') + '</taken>'];
+            if (L && ask.role === 'trainee') lines.push('<options>\nhair: ' + L.hair[team].join(' | ') + '\nhair_color: ' + L.hairColor.join(' | ') + '\neyes: ' + L.eyes.join(' | ') + '\nskin: ' + L.skin.join(' | ') + '\n</options>');
+            lines.push('<person>\nwhere: ' + (this.SPOT_EN[ask.spot] || ask.place) + '（' + ask.place + '）\ngender: ' + ask.gender +
+                '\nwho: ' + (ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
+                (ask.regular ? '\nname: ' + ask.name + '\nat the book cafe: ' + ask.typeLabel + (ask.traits && ask.traits.length ? '，' + ask.traits.join('、') : '') : '') + '\n</person>');
+            const raw = await People.chat([{ role: 'system', content: this.SYS }, { role: 'user', content: lines.join('\n') }], 'raw_meet', '素顏企劃・週日偶遇的人');
+            if (!raw) return null;
+            const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
+            const name = ask.regular ? ask.name : tag('name');
+            if (!/^[一-鿿]{2,4}$/.test(name) || taken.includes(name)) return null;
+            const w = { name, title: tag('title').slice(0, 30), card: tag('card').slice(0, 80) };
+            const age = parseInt(tag('age'), 10); if (age >= 14 && age <= 60) w.age = age;
+            for (const k of ['found', 'life', 'personality', 'voice', 'want', 'next']) w[k] = tag(k).slice(0, 500);
+            w.again = [tag('again1'), tag('again2')].filter(Boolean).map(x => x.slice(0, 300));
+            if (!w.found) return null;
+            if (ask.role === 'trainee' && L) {
+                const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
+                w.app = { hair: inList(L.hair[team], tag('hair')) || L.hair[team][0], hairColor: inList(L.hairColor, tag('hair_color')) || 'dark brown', eyes: inList(L.eyes, tag('eyes')) || L.eyes[0], skin: inList(L.skin, tag('skin')) || 'light' };
+                const of = tag('outfit'); if (/^[\x20-\x7e]{4,120}$/.test(of)) w.app.outfit = of;
+            }
+            return w;
+        },
+        // 長相：書咖常客照他在書咖那張；練習生候選人照模型寫的長相拼；幫手借一位還沒人用的常客
+        async lookFor(ask, w) {
+            if (ask.look) return ask.look;
+            const rt = await Looks.init();
+            if (!rt) return null;
+            const girl = ask.gender === 'female';
+            const guests = rt.cast().filter(g => g.kind === 'guest' && Looks.female(g.id) === girl && Looks.young(g.id)).map(g => g.id);
+            if (!guests.length) return null;
+            if (w.app) return Looks.fromApp(w.app, girl, guests);
+            const st = R().get(), used = new Set(st.members.map(m => m.look).concat((st.people || []).map(p => p.look)));
+            return guests.find(g => !used.has(g)) || guests[Math.floor(Math.random() * guests.length)];
         },
     };
 
@@ -286,11 +356,12 @@
             if (OS) { const sec = OS.getSecondaryConfig ? OS.getSecondaryConfig() : null; c = (sec && (sec.key || (sec.useSystemApi && sec.stProfileId))) ? sec : (OS.getConfig ? OS.getConfig() : {}); }
             return Object.assign({}, c || {}, { route: 'raw_people' });
         },
-        chat(msgs) {
+        chat(msgs, task, label) {
             const api = win.OS_API || window.OS_API;
             if (!api || !api.chat) return Promise.resolve(null);
+            const cfg = Object.assign(this.cfg(), { route: task || 'raw_people' });
             return new Promise((res) => {
-                try { api.chat(msgs, this.cfg(), null, (r) => res(String(r == null ? '' : r)), () => res(null), { task: 'raw_people', label: '素顏企劃・星探找來的人', keepCodeFences: true }); }
+                try { api.chat(msgs, cfg, null, (r) => res(String(r == null ? '' : r)), () => res(null), { task: task || 'raw_people', label: label || '素顏企劃・星探找來的人', keepCodeFences: true }); }
                 catch (e) { res(null); }
             });
         },
@@ -387,7 +458,10 @@
     <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
   </section>
   <aside class="rawa-pols" data-r="pols" aria-label="練習生"></aside>
-  <section class="rawa-board" data-r="board"></section>
+  <section class="rawa-board" data-r="boardWrap">
+    <div class="rawa-board-top"><div class="rawa-board-mini" data-r="mini"></div><div class="rawa-board-id" data-r="bhead"></div></div>
+    <div class="rawa-board-in" data-r="board"></div>
+  </section>
 </div>`;
         root.addEventListener('click', onClick);
         root.addEventListener('pointerdown', onDown);
@@ -421,6 +495,9 @@
         const st = R().get(), m = cur();
         const cam = $('cam');
         const inOffice = officeOn();
+        if (ui.room && cam.parentNode !== $('body')) $('body').insertBefore(cam, $('body').firstChild);
+        else if (!ui.room && cam.parentNode !== $('mini')) $('mini').appendChild(cam);
+        cam.classList.toggle('is-mini', !ui.room);
         cam.classList.toggle('is-dorm', ui.room && ui.place === 'dorm');
         cam.classList.toggle('is-office', inOffice);
         cam.classList.toggle('is-rehearsal', !(ui.room && (ui.place === 'dorm' || ui.place === 'office')));
@@ -553,7 +630,7 @@
     const meter = (lbl, v) => `<span class="rawa-meter${v < 30 ? ' is-low' : ''}"><span>${lbl}</span><i><b data-w="${v}"></b></i><span>${v}</span></span>`;
     function renderBoard() {
         const st = R().get(), r = R(), m = cur(), board = $('board');
-        if (!m) { board.innerHTML = ''; return; }
+        if (!m) { board.innerHTML = ''; $('bhead').innerHTML = ''; return; }
         const list = r.brushes();
         if (!list.some(b => b.id === ui.brush)) ui.brush = 'vocal';
         // 正在拖／點選一塊：能放的起始日亮、甲方（或成員）希望的那天亮金色、手指底下那幾格框起來
@@ -588,6 +665,7 @@ ${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 $
             : `${est}<button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button>`;
         board.innerHTML = `
 <div class="rawa-board-head"><h2 class="rawa-board-title">${esc(m.name)}的課表</h2>
+  <button type="button" class="rawa-btn" data-act="contacts" ${ui.running ? 'disabled' : ''}>${fa('fa-address-card')}名片盒${(st.people || []).filter(p => !p.signed).length ? `（${(st.people || []).filter(p => !p.signed).length}）` : ''}</button>
   <button type="button" class="rawa-btn" data-act="all" ${ui.running ? 'disabled' : ''}>${fa('fa-users')}看全團</button>
   <button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
 <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span><span>信任 <b>${m.trust != null ? m.trust : 60}</b></span>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}<span>唱 <b>${m.vocal}</b></span><span>跳 <b>${m.dance}</b></span><span>魅 <b>${m.charm}</b></span>
@@ -604,6 +682,10 @@ ${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 $
 ${trayHtml()}
 <div class="rawa-go">${go}</div>`;
         board.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+        // 名字、能力、體力心情放到小窗旁邊（小窗裡是攝影機，見 renderCam）
+        const bh = $('bhead');
+        bh.innerHTML = '';
+        bh.append(board.querySelector('.rawa-board-head'), board.querySelector('.rawa-who'));
     }
 
     // 待排區：一塊一種顏色（通告梅紫、成員請求玫瑰、約見面薄荷、企劃奶杏），寬度照天數
@@ -859,8 +941,37 @@ ${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通
     function openOut() {
         const r = R(), st = r.get();
         sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。'}</p>
-<div class="rawa-picks">${r.outings().map(o => `<button type="button" class="rawa-pick" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa(o.icon)}<b>${esc(o.title)}</b><small>${esc(o.sub)}</small><small>${esc(o.desc)}</small></button>`).join('')}</div>`);
+<div class="rawa-picks">${r.outings().map(o => `<button type="button" class="rawa-pick" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa(o.icon)}<b>${esc(o.title)}</b><small>${esc(o.sub)}</small><small>${esc(o.desc)}</small>${o.meet ? '<span class="rawa-pick-meet">可能遇到人</span>' : ''}</button>`).join('')}</div>`);
     }
+    // 偶遇那一幕：又碰到＝模型當初寫好的那句；新的人＝現在叫模型寫，寫好給名片
+    async function meetScene(res) {
+        const r = R(), q = res.meet;
+        if (q.kind === 'again') {
+            const p = r.personById(q.id);
+            const body = sheet(`又碰到${q.name}`, `<div class="rawa-ask"><span class="rawa-ask-pic" data-r="ask-pic"><span class="rawa-pol-init">${esc(q.name.slice(0, 1))}</span></span><div class="rawa-scene">${esc(q.text)}</div></div>
+<p class="rawa-note">${esc(res.msg)}。和${esc(q.name)}熟度 +${q.dv}（現在 ${p ? p.v : ''}）。</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`);
+            if (p && p.look) Looks.face(p.look, 'happy').then(svg => { const el = body.querySelector('[data-r="ask-pic"]'); if (el && svg) el.innerHTML = svg; });
+            return;
+        }
+        Meet.busy = true;
+        const body = sheet(`在${q.place}`, `<p class="rawa-note">${esc(res.msg)}。</p><div class="rawa-scene">你好像碰到一個人……</div>`, { noClose: true });
+        let w = null, p = null;
+        try { w = await Meet.write(q); } catch (e) { console.warn('[RAW] 偶遇的人沒寫成', e); }
+        if (w) { w.look = await Meet.lookFor(q, w).catch(() => null); p = r.addPerson(Object.assign({}, q, { look: q.look || w.look }), w); }
+        Meet.busy = false;
+        if (!root) return;
+        if (!p) {
+            body.innerHTML = `<p class="rawa-note">${esc(res.msg)}。這次沒碰到聊得來的人${(win.OS_API || window.OS_API) ? '（模型沒回）' : ''}。</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`;
+            return;
+        }
+        body.innerHTML = `<div class="rawa-ask"><span class="rawa-ask-pic" data-r="ask-pic"><span class="rawa-pol-init">${esc(p.name.slice(0, 1))}</span></span><div class="rawa-scene">${esc(p.found)}</div></div>
+${p.voice ? `<blockquote>${esc(p.voice)}</blockquote>` : ''}
+<div class="rawa-card"><b>${esc(p.name)}</b><span>${esc(p.card || p.title)}</span></div>
+<p class="rawa-note">${esc(p.name)}留了一張名片給你。${p.role === 'trainee' ? '他好像也喜歡唱歌跳舞，熟了以後說不定願意試試。' : `他做${esc(r.HELP[p.help].name)}，熟了以後說不定願意來幫忙。`}</p>
+<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-address-card')}收進名片盒</button><button type="button" class="rawa-btn" data-person="${esc(p.id)}">看他的名片</button></div>`;
+        if (p.look) Looks.face(p.look, 'calm').then(svg => { const el = body.querySelector('[data-r="ask-pic"]'); if (el && svg) el.innerHTML = svg; });
+    }
+
     // 星探
     function openScout() {
         const r = R(), st = r.get();
@@ -920,10 +1031,17 @@ ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button
         if (root && root.querySelector('[data-cand-photo]')) openScout();
     }
     // ── 辦公室的單子
-    // 聯絡簿（軟木板）：熟度條＋四階段；之後在外面遇見的人也收在這裡
+    // 名片盒（辦公室的軟木板、課表上的名片盒都開這本）：公司三位＋週日偶遇的人，熟度條＋四階段
     const LEON_PIC = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/leon_chibi.webp';
     const PIC_OF = { leon: LEON_PIC, tri: TRI_PIC };
-    const avatarOf = (p) => PIC_OF[p.id] ? `<img class="rawa-ct-pic" src="${PIC_OF[p.id]}" alt="">` : `<span class="rawa-ct-pic is-initial">${esc(p.name.slice(0, 1))}</span>`;
+    const avatarOf = (p) => PIC_OF[p.id] ? `<img class="rawa-ct-pic" src="${PIC_OF[p.id]}" alt="">` : `<span class="rawa-ct-pic is-initial" data-ct-face="${esc(p.id)}">${esc(p.name.slice(0, 1))}</span>`;
+    // 偶遇的人用他的衣櫥頭像
+    function fillFaces(body) {
+        body.querySelectorAll('[data-ct-face]').forEach(el => {
+            const pp = R().personById(el.dataset.ctFace);
+            if (pp && pp.look) Looks.face(pp.look, 'calm').then(svg => { if (svg && el.isConnected) { el.innerHTML = svg; el.classList.add('has-face'); } });
+        });
+    }
     const bondBar = (p) => `<span class="rawa-ct-bond"><span>熟度</span><i><b data-w="${p.score}"></b></i><span>${p.score}／100</span></span>`;
     const stageTag = (p) => `<span class="rawa-ct-stage${p.stageIdx === 3 ? ' is-ready' : ''}">${esc(p.stage)}</span>`;
     function openContacts() {
@@ -932,21 +1050,39 @@ ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button
 <span class="rawa-ct-top">${avatarOf(p)}<span><span class="rawa-ct-name">${esc(p.name)}${stageTag(p)}</span>
 <small>${esc(p.role)}・${esc(p.place)}・上次見面 ${esc(p.last)}</small></span></span>${bondBar(p)}
 <span class="rawa-ct-next"><b>下次</b>${esc(p.next)}</span></button>`).join('');
-        const body = sheet('聯絡簿', `<p class="rawa-note">見過面的人都釘在這裡。多去找他們，熟度會慢慢漲。</p><div class="rawa-cts">${cards}</div>`, { wide: true });
+        const metN = list.filter(p => p.met).length;
+        const body = sheet('名片盒', `<p class="rawa-note">見過面的人都收在這裡。多去找他們，熟度會慢慢漲；熟到「願意」，想出道的人可以簽約，會做事的人會來幫忙。</p><div class="rawa-cts">${cards}</div>
+${metN ? '' : '<p class="rawa-note">週日去視差書咖、徒步區、舞蹈教室、河濱公園走走，有機會碰到人、拿到名片。</p>'}`, { wide: true });
         body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+        fillFaces(body);
     }
     function openPerson(id) {
         const r = R(), p = r.contacts().find(x => x.id === id);
         if (!p) return;
         const trail = r.BOND_STAGES.map((k, i) => `<li${i === p.stageIdx ? ' aria-current="step"' : ''}>${esc(k)}</li>`).join('');
-        const body = sheet(p.name, `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="contacts">${fa('fa-arrow-left')}聯絡簿</button></div>
+        const pp = p.person, st = r.get();
+        const meetRows = pp ? `${pp.card ? `<div class="rawa-card"><b>${esc(pp.name)}</b><span>${esc(pp.card)}</span></div>` : ''}
+<div class="rawa-prof-row"><b>日常</b><p>${esc(pp.life)}</p></div><div class="rawa-prof-row"><b>個性</b><p>${esc(pp.personality)}</p></div>
+<div class="rawa-prof-row"><b>講話</b><p>${esc(pp.voice)}</p></div><div class="rawa-prof-row"><b>他想要的</b><p>${esc(pp.want)}</p></div>` : '';
+        let act = '';
+        if (pp && p.stageIdx >= 3 && pp.role === 'trainee') {
+            const fee = r.signFeeOf(pp), full = st.members.length >= r.MAX_MEMBERS;
+            act = `<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-sign-p="${esc(pp.id)}" ${full || st.money < fee ? 'disabled' : ''}>${fa('fa-file-signature')}${full ? '人數已滿' : `邀他簽約 ${money(fee)}`}</button></div>`;
+        } else if (pp && pp.role === 'helper') {
+            const taken = r.helperOn(pp.help) && !pp.helping;
+            act = pp.helping ? `<p class="rawa-note">在幫忙：${esc(r.HELP[pp.help].desc)}。</p>`
+                : p.stageIdx >= 3 ? `<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-hire-p="${esc(pp.id)}" ${taken ? 'disabled' : ''}>${fa('fa-handshake')}${taken ? `已經有人在幫${esc(r.HELP[pp.help].name)}` : `請他來幫忙（${esc(r.HELP[pp.help].desc)}）`}</button></div>`
+                : `<p class="rawa-note">熟到「願意」就能請他來幫忙：${esc(r.HELP[pp.help].desc)}。</p>`;
+        } else if (pp) act = `<p class="rawa-note">熟到「願意」就能邀他簽約（認識久了，簽約金比星探便宜）。</p>`;
+        const body = sheet(p.name, `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="contacts">${fa('fa-arrow-left')}名片盒</button></div>
 <div class="rawa-ct-head">${avatarOf(p)}<div><h3>${esc(p.name)} ${stageTag(p)}</h3><small>${esc(p.role)}・${esc(p.place)}・上次見面 ${esc(p.last)}</small>${bondBar(p)}</div></div>
 <ol class="rawa-ct-trail" aria-label="關係階段">${trail}</ol>
-<div class="rawa-prof-row"><b>他是誰</b><p>${esc(p.story)}</p></div>
-<div class="rawa-prof-row"><b>下次</b><p>${esc(p.next)}</p></div>
+<div class="rawa-prof-row"><b>${pp ? '怎麼遇到的' : '他是誰'}</b><p>${esc(p.story)}</p></div>${meetRows}
+<div class="rawa-prof-row"><b>下次</b><p>${esc(p.next)}</p></div>${act}
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-meet="${esc(p.id)}" ${(r.get().meets || []).some(x => x.contact === p.id) ? 'disabled' : ''}>${fa('fa-location-dot')}${(r.get().meets || []).some(x => x.contact === p.id) ? '已經約了，在待排區' : `約${esc(p.name)}見面`}</button></div>
 <p class="rawa-note">約好會在課表的待排區多一塊，排一天帶一位練習生去，熟度 +6。</p>`);
         body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+        fillFaces(body);
     }
     // 電話：照現在的進度誰會打來；花錢找人從這裡打給黎昂（星探）
     function callsNow() {
@@ -967,7 +1103,7 @@ ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button
 <div class="rawa-row">
   <button type="button" class="rawa-btn is-gold" data-act="scout" ${st.members.length >= R().MAX_MEMBERS ? 'disabled' : ''}>${fa('fa-user-plus')}打給黎昂介紹人</button>
   <button type="button" class="rawa-btn" data-act="out">${fa('fa-map-location-dot')}週日外出</button>
-  <button type="button" class="rawa-btn" data-act="contacts">${fa('fa-address-book')}聯絡簿</button>
+  <button type="button" class="rawa-btn" data-act="contacts">${fa('fa-address-card')}名片盒</button>
 </div>`);
     }
     // 筆電：論壇（這週到目前的＋上週週報裡的）和上週週報
@@ -1137,13 +1273,19 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); openAll(); return; }
         const out = t.closest('[data-out]');
         if (out) {
+            if (Meet.busy) return;
             const res = r.goOut(out.dataset.out);
             if (res && res.studio) { openDemo(); return; }
+            if (res && res.meet) { meetScene(res); return; }
             if (res && res.msg) { toast(res.msg, 'good'); closeSheet(); }
             return;
         }
         const tier = t.closest('[data-tier]');
         if (tier) { if (r.scoutRoll(tier.dataset.tier)) { const pool = (r.get().scoutPool || []).slice(); writePeople(pool, tier.dataset.tier).then(() => Looks.assign()).then(() => { if (root && root.querySelector('[data-cand-photo]')) openScout(); }); openScout(); } return; }
+        const spb = t.closest('[data-sign-p]');
+        if (spb) { const m = r.signPerson(spb.dataset.signP); if (m) { toast(`${m.name}簽下來了`, 'good'); ui.sel = m.id; Hairs.make && m.app && Hairs.make(m.id); closeSheet(); renderAll(); } return; }
+        const hpb = t.closest('[data-hire-p]');
+        if (hpb) { if (r.hireHelper(hpb.dataset.hireP)) toast('答應來幫忙了', 'good'); openPerson(hpb.dataset.hireP); return; }
         const mtb = t.closest('[data-meet]');
         if (mtb) { if (r.addMeet(mtb.dataset.meet)) toast('約好了，課表的待排區多一塊', 'good'); openPerson(mtb.dataset.meet); return; }
         const ps = t.closest('[data-person]');

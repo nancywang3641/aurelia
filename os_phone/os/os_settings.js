@@ -212,6 +212,7 @@
         { group: '手機',       id: 'weibo',        name: '微博',                       def: 'main' },
         { group: '手機',       id: 'tarot',        name: '占卜',                       def: 'main' },
         { group: '手機',       id: 'raw_people',   name: '素顏企劃・星探找來的人',     def: 'sec'  },   // 一批候選人（或開局那位）的名字、來歷、黎昂的評語、試鏡照長相一通（os_raw_agency_ui.js 的 People.write）
+        { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇的人',     def: 'sec'  },   // 週日去書咖／徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面一通（os_raw_agency_ui.js 的 Meet.write）
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
         { group: '手機',       id: 'phone_theme',  name: '手機主題',                   def: 'main' },
