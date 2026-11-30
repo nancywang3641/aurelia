@@ -3,7 +3,7 @@
 // 職責：經紀公司養成「素顏企劃 RAW」的規則層：存檔、排課、跑一週、通告、面試、帶資進組、週日外出、星探、Demo、公演。
 //   不碰畫面；畫面在 os_raw_agency_ui.js（要排在這支後面）。
 //   數字和流程照 Nova 的原型 idol_agency.html（交接包 02-可操作面板）沿用，改的地方：
-//   - 開局先選男團或女團，練習生五人（原型三人、男女混）；名字照團別分兩組
+//   - 開局先選男團或女團，開局一位練習生（其他靠星探簽；原型三人、男女混）；名字照團別分兩組
 //   - 通告多了發件人、類型、規模三欄（交接包「經紀公司通告與演藝圈設計」）；面試、帶資進組都由「現在打開課表的那位」去
 //   - 一～五套用保留週六和已排的通告格（原型整週套用會把第六格改休息）
 //   - 每週可能抽到一件小事件，播放到那天停下來讓玩家選（規則事件，不叫模型）
@@ -271,7 +271,7 @@
     function startGame(team) {
         st = newState();
         st.team = team === 'girl' ? 'girl' : 'boy';
-        const roles = ['主唱', '主舞', '門面', '主唱', '主舞'];
+        const roles = ['主唱'];   // 開局一位，其他靠星探簽
         st.members = [];
         roles.forEach(r => { const m = makeMember(st.team, 'street', r, st.members); m.signed = true; st.members.push(m); });
         st.phase = 'play';

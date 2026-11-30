@@ -59,7 +59,7 @@
             return this.rt;
         },
         // 星探候選人（和簽下來、有試鏡照的）照照片那組長相拼：髮型挑最像的常客頭、髮色把頭髮染成那色、膚色照色票、衣服借一位常客的。
-        //   長相 id 'mix:頭|衣服|膚色|髮色hex'（lobby_ember.js 的拼法多一格染髮）。開局那五位沒有照片，照舊用常客原樣。
+        //   長相 id 'mix:頭|衣服|膚色|髮色hex'（lobby_ember.js 的拼法多一格染髮）。開局那位沒有照片，照舊用常客原樣。
         fromApp(app, girl, guests) {
             const a = app || {};
             const head = (girl ? HEAD_OF.girl : HEAD_OF.boy)[a.hair];
@@ -278,6 +278,7 @@
     <button type="button" class="rawa-ico" data-act="scout" title="星探" aria-label="星探">${fa('fa-user-plus')}</button>
     <button type="button" class="rawa-ico" data-act="ledger" title="帳本" aria-label="帳本">${fa('fa-wallet')}</button>
     <button type="button" class="rawa-ico" data-act="show" title="公演" aria-label="公演">${fa('fa-star')}</button>
+    <button type="button" class="rawa-ico" data-act="restart" title="重來" aria-label="重來">${fa('fa-rotate-left')}</button>
     <button type="button" class="rawa-ico" id="rawa-close" title="離開" aria-label="離開">${fa('fa-xmark')}</button>
   </div>
 </div>
@@ -476,8 +477,8 @@ ${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 $
 <h1>素顏企劃 <i>RAW</i></h1>
 <p>維斯頓娛樂 VGB 底下快被砍掉的練習生班。五個人、一間排練室，帶他們出道。</p>
 <div class="rawa-picks">
-  <button type="button" class="rawa-pick" data-team="boy">${fa('fa-person')}<b>男團</b><small>五位男練習生</small></button>
-  <button type="button" class="rawa-pick" data-team="girl">${fa('fa-person-dress')}<b>女團</b><small>五位女練習生</small></button>
+  <button type="button" class="rawa-pick" data-team="boy">${fa('fa-person')}<b>男團</b><small>一位男練習生</small></button>
+  <button type="button" class="rawa-pick" data-team="girl">${fa('fa-person-dress')}<b>女團</b><small>一位女練習生</small></button>
 </div></div></div>`);
     }
 
@@ -895,6 +896,8 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             case 'shoot': shootPhotos(); break;
             case 'ledger': openLedger(false); break;
             case 'reset': openLedger(true); break;
+            case 'restart': sheet('重來', `<p class="rawa-note">清空這一局，回到選男團、女團。</p>
+<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="reset-yes">確定重來</button></div>`); break;
             case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); renderAll(); break;
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
