@@ -4430,6 +4430,8 @@
             '.wg-leave-top[hidden]{display:none;}' +
             '.wg-leave-top:hover{background:#b8564a;color:#fff;border-color:#b8564a;}' +
             '.wg-leave-top:disabled{opacity:.5;cursor:default;}' +
+            '.wg-pause-top{border-color:rgba(42,74,128,.55);color:#1f3a68;}' +
+            '.wg-pause-top:hover{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
             '.wgbp-under,.wgbp-paper,.wgbp-compass{display:none;}' +
             '.wg-win.wgbp .wgbp-under{display:block;position:absolute;inset:0;z-index:0;' +
               'background:linear-gradient(178deg,#f2f5fa,#e3eaf4);border:1.5px solid rgba(42,74,128,.5);' +
@@ -4634,6 +4636,10 @@
             '@media (max-width:760px){' +
               '.wg-win.wgbp,.wg-win.wgbp.wgbp-sub{width:auto;left:10px;right:10px;top:12px;bottom:170px;transform:none;height:auto;min-height:0;max-height:none;}' +
               '.wg-win.wgbp .wg-head{margin:14px 14px 0;}' +
+              // 人在世界裡時右上角有暫離、撤離兩顆：手機窄放不下「視差進行中」那塊（兩顆按鈕已經說明人在世界裡），按鈕也收窄
+              '.wg-win.wgbp .wg-mode-pill.para{display:none;}' +
+              '.wg-leave-top{margin-left:6px;padding:0 9px;letter-spacing:.04em;}' +
+              '.wg-win.wgbp .wg-mode-pill.para~.wg-leave-top:not([hidden]){margin-left:auto;}' +
               '.wg-win.wgbp .wg-body{padding:12px 14px 20px;}' +
               '.wgbp-grid,.wgbp-books,.wgbp-shelf{grid-template-columns:1fr;gap:16px;}' +
               '.wg-win.wgbp .wg-cats{margin:10px 14px 0;}' +
@@ -4729,6 +4735,7 @@
                 '<span class="wg-brand-copy"><b>世界門</b><small>WORLD GATE PLAZA</small></span></div>' +
               '<span class="wg-mode-pill" data-wg-mode><i class="fa-solid fa-city"></i> 主世界</span>' +
               // 撤離視差：11-25 從檔案庫最底下搬到右上角（放底下太藏了）；只在視差世界裡出現（_refreshModePill 開關）
+              '<button class="wg-leave-top wg-pause-top" type="button" data-wg-pause hidden title="先回奧瑞亞，之後回來接著"><i class="fa-solid fa-pause"></i><span>暫離</span></button>' +
               '<button class="wg-leave-top" type="button" data-wg-leave hidden><i class="fa-solid fa-door-open"></i><span>撤離視差</span></button>' +
               '<button class="wgbp-close" type="button" title="關上世界門"><i class="fa-solid fa-xmark"></i></button></div>' +
             '<div class="wg-cats" role="tablist">' +
@@ -4751,6 +4758,17 @@
         // 「主世界」那顆是現在在哪的牌子：以前點了沒反應，像壞掉。點了講一句現在在哪、怎麼進去
         box.querySelector('[data-wg-mode]')?.addEventListener('click', () => {
             _toast(_gate()?.isInParallax?.() ? '現在在視差世界裡。要回奧瑞亞，按右上角的「撤離視差」。' : '現在在奧瑞亞城裡（主世界）。挑一個世界 DIVE，就會進到視差。');
+        });
+        box.querySelector('[data-wg-pause]')?.addEventListener('click', async (ev) => {
+            const btn = ev.currentTarget;
+            if (btn.disabled || _busy) return;
+            btn.disabled = true; _busy = true;
+            const r = await _pauseWorld();
+            btn.disabled = false; _busy = false;
+            _toast(r?.msg || '');
+            _refreshModePill();
+            if (r && r.ok) closeGate();
+            else _renderList();
         });
         box.querySelector('[data-wg-leave]')?.addEventListener('click', async (ev) => {
             const btn = ev.currentTarget;
@@ -4844,6 +4862,8 @@
         pill.classList.toggle('para', inPara);
         const lv = _winEl.querySelector('[data-wg-leave]');
         if (lv) lv.hidden = !inPara;
+        const pz = _winEl.querySelector('[data-wg-pause]');
+        if (pz) pz.hidden = !inPara;
         pill.innerHTML = inPara
             ? '<i class="fa-solid fa-bolt"></i> 視差進行中'
             : '<i class="fa-solid fa-city"></i> 主世界';
@@ -4895,6 +4915,7 @@
         _selIds.forEach(id => { if (!worlds.some(w => w.id === id)) _selIds.delete(id); });   // 別留已被刪掉的殘影
         const inPara = !!_gate()?.isInParallax?.();
         try { _curWorldIdCache = await _getCurrentId(); } catch (e) { _curWorldIdCache = ''; }
+        const _pz = await _pausedTrip(null);   // 這段故事暫離中的那個世界（卡片上寫「暫離中」）
         const allOn = worlds.length > 0 && _selIds.size === worlds.length;
         // 📐 檔案庫頁=大張航行圖紙;詳情/種子頁=同一疊抽出的窄單頁(wgbp-sub),整組不換皮(換皮會割裂)
         _winEl?.classList.add('wgbp');
@@ -4916,6 +4937,7 @@
                           '<div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(e.name) + '</div>' +
                           '<div class="wgbp-cc">' + _esc((String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || (cov && cov.desc) || '') + '</div>' +
                           '<div class="wgbp-tags"><span class="wgbp-tag">' + n + ' 個地方</span>' +
+                            (rec && _pz && _pz.id === rec.id ? '<span class="wgbp-tag warn">暫離・' + _esc(_pz.paused.place || '') + '</span>' : '') +
                             (rec && rec.at && rec.id === _curWorldIdCache ? '<span class="wgbp-tag">現在在 ' + _esc(rec.at) + '</span>' : '') + '</div>' +
                         '</div></div>';
                   }).join('') + '</div>'
@@ -4947,7 +4969,7 @@
                     '<div class="wgbp-nm"><i class="fa-solid ' +
                       (_mgr ? (_selIds.has(w.id) ? 'fa-square-check' : 'fa-square') : 'fa-location-crosshairs') + '"></i>' + _esc(w.name) + '</div>' +
                     '<div class="wgbp-cc">' + _esc(w.concept) + '</div>' +
-                    '<div class="wgbp-tags"><span class="wgbp-tag">' + _esc(w.style) + '</span>' +
+                    '<div class="wgbp-tags">' + (_pz && _pz.id === w.id ? '<span class="wgbp-tag warn">暫離中</span>' : '') + '<span class="wgbp-tag">' + _esc(w.style) + '</span>' +
                       '<span class="wgbp-tag">' + _esc(w.lure) + '</span>' +
                       '<span class="wgbp-tag warn">' + _esc(w.danger) + '</span></div>' +
                   '</div>' +
@@ -5093,6 +5115,129 @@
         const why = { noapi: '還沒設定 AI', busy: '劇情那邊正在寫上一段', nofield: _pwa() ? '劇情畫面打不開' : '找不到酒館輸入框' };
         return { ok: true, back: sent, msg: '已返回主世界，回程這一章沒送出去（' + (why[sent] || why.nofield) + '），下一章照常玩就好' };
     }
+    // ── ⏸ 暫離（12-01）：在世界裡約好的時間到了、要回奧瑞亞一下，又不想結束這一趟 ──
+    //   跟撤離差在：不跳回程行李頁（東西留在身上、白兔攤子交過的照記）、不取消在世界裡的約定、不回大廳結算、旅人留在原地；
+    //   這一趟（K_TRIP）留著，記 paused＝{ at, place, wclock }；時鐘照撤離那套撥回奧瑞亞，世界的時間先存起來，回去時撥回世界那個時間。
+    //   回去（_resume）：從離開的地方接著，不重新抵達、不再寫身體改造；暫離那段時間記進 gaps，那幾段記的約定算奧瑞亞的。
+    //   🚨 兩則指令都不准有「進入視差世界「名」」這幾個字：_planRawChapters 靠最後一次出現的那裡認這一趟從哪開始，寫了會把前半趟撿的東西丟掉
+    async function _pausedTrip(w) {
+        try { const t = await _get(K_TRIP, null, _cid()); return (t && t.paused && (!w || t.id === w.id)) ? t : null; } catch (e) { return null; }
+    }
+    async function _pauseWorld() {
+        let from = null;
+        try { const id = await _getCurrentId(); from = id ? await _worldById(id) : null; } catch (e) {}
+        if (!from) return { ok: false, msg: '現在不在世界裡' };
+        const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
+        const cid = _cid();
+        const trip = (await _get(K_TRIP, null, cid)) || { id: from.id, at: Date.now() };
+        let wclock = null;
+        try { wclock = (S && S.clockNow) ? await S.clockNow() : null; } catch (e) {}
+        const r = await _gate()?.exitParallax?.();
+        if (!r || (!r.ok && !r.notOurs)) return { ok: false, msg: ((r && r.msg) ? r.msg + '。' : '') + '這次沒下線成，還在原本的世界，可以再按一次暫離。' };
+        await _syncFreeMode();
+        await _setCurrentId('');
+        await _syncWorldLamps('', '暫離');
+        try { window.WORLD_RULES && window.WORLD_RULES.sync('暫離'); } catch (e) {}
+        if (!r.ok) return r;
+        let back = null;
+        try {
+            back = await _homeClockBack(trip);
+            if (back) await S.setClock(back.clock);
+        } catch (e) { console.warn('[Worldgate③] 暫離：時鐘沒撥回奧瑞亞', e); back = null; }
+        trip.paused = { at: Date.now(), place: String(from.at || from.spawn || ''), wclock: (wclock && wclock.date) ? wclock : null };
+        try { await _set(K_TRIP, trip, cid); } catch (e) {}
+        const sent = await _toChat(_pausePrompt(from, back));
+        const tail = sent === 'sent' ? '，下線這一章開始寫了' : sent === 'stuck' ? '，但指令送不出去（還沒設定 AI？），內容留在輸入框' : '';
+        return { ok: true, back: sent, msg: '暫時離開「' + from.name + '」' + tail + '。之後到世界門那個世界按「回到」就接得上' };
+    }
+    async function _resume(w) {
+        const trip = await _pausedTrip(w);
+        if (!trip) return _dive(w);
+        const gate = _gate();
+        if (!gate) return { ok: false, msg: '切書模組不可用' };
+        const r = await gate.enterParallax();
+        if (!r.ok) return r;
+        await _syncFreeMode();
+        if (w.book && trip.paused.place) w.at = trip.paused.place;
+        if (w.entryText) { try { await _writeEntry(w, w.entryText); } catch (e) { console.warn('[Worldgate] 回去前更新世界條目失敗', e); } }
+        await _setCurrentId(w.id);
+        await _syncWorldLamps(w.id, 'DIVE');
+        try { window.WORLD_RULES && window.WORLD_RULES.sync('DIVE'); } catch (e) {}
+        // 這一趟接著：奧瑞亞這頭記成現在、世界的時鐘撥回離開那時候；暫離那段記進 gaps
+        const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
+        const cid = _cid();
+        try {
+            const home = (S && S.clockNow) ? await S.clockNow() : null;
+            const p = trip.paused;
+            trip.gaps = (trip.gaps || []).concat([[p.at, Date.now()]]);
+            if (home && home.date) trip.home = home;
+            if (p.wclock) { trip.wstart = p.wclock; try { await S.setClock(p.wclock); } catch (e) {} }
+            else delete trip.wstart;
+            delete trip.paused;
+            await _set(K_TRIP, trip, cid);
+        } catch (e) {}
+        const sent = await _toChat(_resumePrompt(w, trip));
+        if (sent === 'nofield' || (_pwa() && sent !== 'sent')) {
+            // 送不出去：退回暫離的樣子（跟 DIVE 進不去同一招）
+            await gate.exitParallax(); await _syncFreeMode();
+            await _setCurrentId(''); await _syncWorldLamps('', '撤離');
+            try { const t = (await _get(K_TRIP, null, cid)) || trip; t.paused = { at: Date.now(), place: w.at || '', wclock: null }; await _set(K_TRIP, t, cid); } catch (e) {}
+            const why = { noapi: '還沒設定 AI（設置 → AI 模型），設定好再按一次', busy: '劇情那邊正在寫上一段，等它寫完再按一次', nofield: _pwa() ? '劇情畫面打不開' : '找不到酒館輸入框' };
+            return { ok: false, msg: (why[sent] || why.nofield) + '，先留在奧瑞亞' };
+        }
+        w.visits = (w.visits || 0) + 1;
+        await _saveWorld(w);
+        _clearTravelers(); _closeMeet();
+        try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
+        return sent === 'stuck'
+            ? { ok: true, msg: '回到「' + w.name + '」了，但指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' }
+            : { ok: true, msg: '回到「' + w.name + '」' };
+    }
+    function _pausePrompt(w, back) {
+        const team = (w.travelers || []).filter(t => t && t.recruited && !t.gone).map(t => String(t.name || '')).filter(Boolean);
+        const place = String(w.at || w.spawn || '');
+        const rules = [
+            '這一章從主角還在「' + w.name + '」寫起,照順序寫兩段,每一段都要演出來:(一)在「' + w.name + '」把手上的事告一段落,找個能獨處的地方用視差系統暫時下線;(二)意識離開「' + w.name + '」、回到奧瑞亞城裡自己的身體醒來為止。這一章之後劇情在奧瑞亞接著走,「' + w.name + '」先停在這裡,之後主角會回來接著。',
+            '(一)接著上一章正在發生的事寫:主角手上正在做的事,做到一個能停下來的地方再走;不准寫成主角突然有急事被叫走。跟身邊的人照他們聽得懂的說法說一聲會離開一陣子(他們不知道視差系統)。',
+            '這是暫時下線,不是撤離:不回純白大廳、不結算、不跟同行旅人道別;在「' + w.name + '」約好的事、拿到的東西、身上的傷和狀態都留在那邊,等主角回去接著。',
+        ];
+        if (team.length) rules.push('同行旅人' + team.join('、') + '留在「' + w.name + '」等主角回來,不跟著下線。');
+        if (back && back.clock && back.clock.date) {
+            const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
+            const when = ((S && S.fmtDate) ? S.fmtDate(back.clock.date) : '') + (back.clock.time ? ' ' + back.clock.time : '');
+            rules.push('時間:主角這次在「' + w.name + '」待了' + _spanText(back.worldMins) + ',奧瑞亞這邊只過了' + _spanText(back.homeMins) +
+                ';主角醒來時奧瑞亞是 ' + when + '。這一章結尾的狀態欄時間寫奧瑞亞這個時間,之後接著往下走。');
+        }
+        rules.push('【輸出格式】用 VN 面板格式輸出,章節開頭給 [Chapter|…],其餘照這張卡既有的 VN 規範走。');
+        return '🌌 NEXUS PARALLAX · 暫時下線\n' +
+            '━━━━━━━━━━━━━━━━━━━━━\n' +
+            '[System:玩家要從視差世界「' + w.name + '」暫時下線,回奧瑞亞處理事情;這不是撤離,之後會回到這裡接著]\n' +
+            (place ? '主角現在在:' + place + '\n' : '') + (team.length ? '同行旅人:' + team.join('、') + '\n' : '') + '\n' +
+            '【指令】\n' + rules.map((t, i) => (i + 1) + '. ' + t).join('\n') + '\n' +
+            '━━━━━━━━━━━━━━━━━━━━━';
+    }
+    function _resumePrompt(w, trip) {
+        const team = (w.travelers || []).filter(t => t && t.recruited && !t.gone).map(t => String(t.name || '')).filter(Boolean);
+        const place = String((w.book ? w.at : '') || (trip && trip.paused && trip.paused.place) || '');
+        const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
+        const wc = trip && trip.wstart;
+        const when = (wc && wc.date) ? (((S && S.fmtDate) ? S.fmtDate(wc.date) : '') + (wc.time ? ' ' + wc.time : '')) : '';
+        const rules = [
+            '主角(和同行旅人)上次已經在「' + w.name + '」待過、身體早就是這個世界改造過的樣子;這次不是第一次抵達:不要寫身體改造的那一刻,也不要重新介紹這個世界。',
+            '從上線那一刻寫起:意識離開奧瑞亞的身體,回到「' + w.name + '」' + (place ? '的「' + place + '」' : '') + '主角上次下線的地方。這段要演出來但不用長。',
+            '接著上次下線前的局面寫:上次正在進行的事、身邊的人、還沒了的約定都還在。主角離開的這段時間,這個世界照自己的規則過了一陣子,可以有小變化,但不要替玩家把事情做完、也不要替玩家做決定。',
+        ];
+        if (team.length) rules.push('同行旅人' + team.join('、') + '一直在這裡等主角,照他們各自的人設反應。');
+        if (when) rules.push('時間:「' + w.name + '」這邊接著主角下線那時候,現在是 ' + when + ' 前後;狀態欄時間照「' + w.name + '」的時間寫,從這裡接著往下走。');
+        rules.push('開場結尾給出眼前可見的幾個方向或機會,然後停下等待玩家行動。');
+        rules.push('【輸出格式】用 VN 面板格式輸出,章節開頭給 [Chapter|…],角色說話一律走 [Char|…] 那種行,其餘照這張卡既有的 VN 規範走。');
+        return '🌌 NEXUS PARALLAX · 回到世界\n' +
+            '━━━━━━━━━━━━━━━━━━━━━\n' +
+            '[System:玩家在奧瑞亞戴上頸環,回到視差世界「' + w.name + '」;上次在這裡暫時下線,這次從那裡接著]\n' +
+            (place ? '回到的地方:' + place + '\n' : '') + (team.length ? '同行旅人:' + team.join('、') + '\n' : '') + '\n' +
+            '【指令】\n' + rules.map((t, i) => (i + 1) + '. ' + t).join('\n') + '\n' +
+            '━━━━━━━━━━━━━━━━━━━━━';
+    }
     // 🧳 走之前要收的事（#297，11-07 定的：看看哪些東西沒收尾，比如線索和日程有沒有遺留）：
     //   這一趟還沒赴的約定＋線索帳裡在這個世界開著的線（記帳時記了在哪個世界；沒記地方的舊線不列，認不出是哪裡的）。
     //   回程行李頁列給玩家勾，勾著的進回程章點名。回 [{ kind:'plan'|'thread', text }]
@@ -5116,15 +5261,17 @@
     async function _tripPlans(w) {
         const S = win.OS_MC_STATUS || window.OS_MC_STATUS;
         if (!w || !S || !S.load) return [];
-        const { since, fromMsg } = await _tripMark(w);
+        const { since, fromMsg, gaps } = await _tripMark(w);
         if (!since && fromMsg < 0) return [];
         const st = await S.load();
         return (st.events || [])
-            .filter(e => e && !e.done && e.src === 'ai' && _inTrip(e, since, fromMsg))
+            .filter(e => e && !e.done && e.src === 'ai' && _inTrip(e, since, fromMsg, gaps))
             .map(e => ({ id: e.id, text: ((e.date && S.fmtDate) ? S.fmtDate(e.date) + ' ' : '') + (e.time ? e.time + ' ' : '') + String(e.title || '') }));
     }
     // 約定是不是這一趟進門之後記的
-    function _inTrip(e, since, fromMsg) {
+    function _inTrip(e, since, fromMsg, gaps) {
+        // ⏸ 暫離回奧瑞亞那幾段（K_TRIP.gaps）記的約定是奧瑞亞的，不算這一趟
+        if (since && Array.isArray(gaps) && gaps.some(g => g && (e.ts || 0) >= g[0] && (e.ts || 0) < (g[1] || Infinity))) return false;
         return !!((since && (e.ts || 0) >= since) || (fromMsg >= 0 && e.msg != null && Number(e.msg) > fromMsg));
     }
     // 這一趟從哪裡開始：{ since（DIVE 那刻的時間）, fromMsg（酒館 DIVE 那則的樓號，-1＝不知道） }。
@@ -5181,9 +5328,10 @@
 
     let _markCache = null;
     async function _tripMark(w) {
-        let since = 0, fromMsg = -1;
+        let since = 0, fromMsg = -1, gaps = null;
         const cid = _cid();
-        try { const rec = await _get(K_TRIP, null, cid); if (rec && rec.id === w.id && rec.at) since = rec.at; } catch (e) {}
+        try { const rec = await _get(K_TRIP, null, cid); if (rec && rec.id === w.id && rec.at) { since = rec.at; gaps = rec.gaps || null; } } catch (e) {}
+        if (since) return { since, fromMsg, gaps };
         if (!since && _markCache && _markCache.key === cid + '|' + w.id) return _markCache.val;
         if (!since) {
             const marker = '進入視差世界「' + w.name + '」';
@@ -5215,9 +5363,9 @@
             if (!(G && G.isInParallax && G.isInParallax())) return null;
             const w = await getCurrentWorld();
             if (!w) return null;
-            const { since, fromMsg } = await _tripMark(w);
+            const { since, fromMsg, gaps } = await _tripMark(w);
             if (!since && fromMsg < 0) return null;
-            return { world: w.name || '', isHome: (e) => !!e && !_inTrip(e, since, fromMsg) };
+            return { world: w.name || '', isHome: (e) => !!e && !_inTrip(e, since, fromMsg, gaps) };
         } catch (e) { return null; }
     }
     // 🧳 這個世界自己怎麼離開：世界檔案第十段（「這個世界自己在轉的事」）寫的那句（歸門、渡口、季風、儀式那種）。
@@ -5987,7 +6135,8 @@
         let age0 = (st === 2) ? await _travAge() : null;
         if (age0 && age0.unset && w.travPref && (w.travPref.ageMin || w.travPref.ageMax)) age0 = { ageMin: _ageNum(w.travPref.ageMin), ageMax: _ageNum(w.travPref.ageMax) };
         // 🚪 「通知主角」只在人在奧瑞亞、這段故事已經開始（有聊天室／故事 id）時才給：在世界裡按沒有意義
-        const canInvite = (st === 3) && !!_cid() && !(await _getCurrentId());
+        const paused = await _pausedTrip(w);   // ⏸ 這段故事在這個世界暫離中：出發鍵改成回到離開的地方
+        const canInvite = (st === 3) && !!_cid() && !(await _getCurrentId()) && !paused;
         const invited = canInvite ? (((await inviteNow()) || {}).id === w.id) : false;
         const tagsHtml = '<div class="wg-tags">' +
             '<span class="wg-tag"><i class="fa-solid fa-wand-magic-sparkles"></i>' + _esc(w.style) + '</span>' +
@@ -6067,7 +6216,10 @@
         //   攤成扁條等於只看得到圖中間那一橫（降生地被壓扁）。拆成兩欄，格子就能吃滿整頁高度。
         const page3 =
             '<div class="wgd-split wgd-split3">' +
-              '<div class="wgd-spawn-col">' + _spawnHtml(w, entryText) + '</div>' +
+              '<div class="wgd-spawn-col">' + (paused
+                    ? '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-pause"></i> 暫離中</span></div>' +
+                      '<div class="wgt-empty">上次在' + (paused.paused.place ? '「' + _esc(paused.paused.place) + '」' : '這裡') + '暫時下線。按「回到」從那裡接著，不用重新抵達；要結束這一趟，回到世界以後按右上角的「撤離視差」。</div>'
+                    : _spawnHtml(w, entryText)) + '</div>' +
               '<div class="wgd-pc-col">' +
                 // 🎭 玩家在這個世界要當什麼。不做選單:每個世界的職業與種族體系都不一樣,
                 //   給清單等於把它變成題庫,而且清單外的東西就填不了。自由填寫最不設限。
@@ -6097,7 +6249,9 @@
                 : (canInvite ? (invited
                         ? '<button class="wg-btn ghost" data-act="uninvite"><i class="fa-solid fa-bell-slash"></i> 收回通知</button>'
                         : '<button class="wg-btn ghost" data-act="invite"><i class="fa-solid fa-bell"></i> 通知主角</button>') : '') +
-                  '<button class="wg-btn" data-act="dive"><i class="fa-solid fa-bolt"></i> DIVE·進入世界</button>') +
+                  (paused
+                    ? '<button class="wg-btn" data-act="dive"><i class="fa-solid fa-play"></i> 回到' + (paused.paused.place ? '「' + _esc(paused.paused.place) + '」' : '這個世界') + '</button>'
+                    : '<button class="wg-btn" data-act="dive"><i class="fa-solid fa-bolt"></i> DIVE·進入世界</button>')) +
             '</div>' +
             (invited ? '<div class="wg-note wg-invited"><i class="fa-solid fa-bell"></i> 已通知主角，等劇情告一段落</div>' : '');
 
@@ -6255,8 +6409,8 @@
                 // 身分要在按下去這刻收:玩家可能填完直接按 DIVE，沒有離開輸入框的動作
                 const _pc = (b.querySelector('[data-wg-pc]')?.value || '').trim().slice(0, 200);
                 if (_pc !== (w.pc || '')) { w.pc = _pc; await _saveWorld(w); }
-                _loading('正在同步量子行李…');
-                const r = await _dive(w);
+                _loading(paused ? '正在回到上次離開的地方…' : '正在同步量子行李…');
+                const r = paused ? await _resume(w) : await _dive(w);
                 _busy = false;
                 _toast(r.msg);
                 if (r.ok) { _refreshModePill(); closeGate(); }
@@ -6434,7 +6588,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
