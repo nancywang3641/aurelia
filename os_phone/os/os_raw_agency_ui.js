@@ -23,7 +23,7 @@
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
     let root = null, offEmit = null, timer = 0, toastT = 0;
-    const ui = { sel: null, brush: 'vocal', room: true, place: 'office', running: false, skip: false, day: -1, fx: {}, openJob: null, painting: false, pick: null, drag: null };
+    const ui = { sel: null, brush: 'vocal', room: true, place: 'office', dormRoom: 'dorm_common', running: false, skip: false, day: -1, fx: {}, openJob: null, painting: false, pick: null, drag: null };
 
     // ── 試鏡照長相（規則層 LOOKS 的英文）→ 衣櫥小人：髮型對最像的那頂常客頭（只拿年輕、三面都齊的那幾頂）、髮色、膚色
     const HEAD_OF = {
@@ -508,6 +508,7 @@
     <div class="rawa-roomsw" data-r="roomsw" hidden>
       <button type="button" data-place="dorm">宿舍</button><button type="button" data-place="rehearsal">排練室</button><button type="button" data-place="office">辦公室</button>
     </div>
+    <div class="rawa-dormsw" data-r="dormsw" hidden></div>
     <div class="rawa-floor" data-r="floor"><div class="rawa-office-host" data-r="office" hidden></div></div>
     <div class="rawa-strip" data-r="strip"></div>
     <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
@@ -549,18 +550,31 @@
     function renderCam() {
         const st = R().get(), m = cur();
         const cam = $('cam');
-        const inOffice = officeOn();
+        const inOffice = officeOn(), key = sceneKey();
         if (ui.room && cam.parentNode !== $('body')) $('body').insertBefore(cam, $('body').firstChild);
         else if (!ui.room && cam.parentNode !== $('mini')) $('mini').appendChild(cam);
         cam.classList.toggle('is-mini', !ui.room);
-        cam.classList.toggle('is-dorm', ui.room && ui.place === 'dorm');
+        cam.classList.toggle('is-dorm', ui.room && ui.place === 'dorm' && !inOffice);   // 舊的平面宿舍（畫不出房間時才用）
         cam.classList.toggle('is-office', inOffice);
         cam.classList.toggle('is-rehearsal', !(ui.room && (ui.place === 'dorm' || ui.place === 'office')));
-        $('place').textContent = inOffice ? R().OFFICE[R().officeLevel()].name : ui.room ? (ui.place === 'dorm' ? '宿舍' : '排練室') : (m && m.doing && ui.running ? m.doing : '排練室');
+        $('place').textContent = inOffice ? sceneName() : ui.room ? (ui.place === 'dorm' ? '宿舍' : '排練室') : (m && m.doing && ui.running ? m.doing : '排練室');
         $('office').hidden = !inOffice;
         if (inOffice) {
-            if (!office) office = win.OS_RAW_OFFICE.create($('office'), { level: R().officeLevel(), charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry });
-            else if (office.level !== R().officeLevel()) { office.setLevel(R().officeLevel()); toast('辦公室換了：' + R().OFFICE[office.level].name, 'good'); }
+            const lvKey = ui.place === 'office' ? String(R().officeLevel()) : null;
+            if (!office) { office = win.OS_RAW_OFFICE.create($('office'), { level: key.layout, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry }); office.room = key.id; }
+            else if (office.room !== key.id) {
+                const upgraded = lvKey && office.lastOffice && office.lastOffice !== lvKey;
+                office.setLevel(key.layout, true); office.room = key.id;
+                if (upgraded) toast('辦公室換了：' + R().OFFICE[R().officeLevel()].name, 'good');
+            }
+            if (lvKey) office.lastOffice = lvKey;
+        }
+        // 宿舍：客廳、兩間房、浴室（房門也點得進去）
+        const dsw = $('dormsw');
+        dsw.hidden = !(inOffice && ui.place === 'dorm');
+        if (!dsw.hidden) {
+            const n = dormCounts();
+            dsw.innerHTML = DORM_ROOMS.map(d => `<button type="button" data-dorm="${d.id}" class="${d.id === ui.dormRoom ? 'is-on' : ''}">${d.name}${n[d.id] ? `<small>${n[d.id]}</small>` : ''}</button>`).join('');
         }
         $('rec').classList.toggle('is-live', ui.running);
         $('roomsw').hidden = !ui.room;
@@ -606,10 +620,47 @@
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
     }
-    // 辦公室：房間模式的第三間；拿不到 os_raw_office.js（舊快取）就當排練室
+    // 房間模式的三個地方（辦公室、排練室、宿舍）都用 os_raw_office.js 那套畫；拿不到（舊快取）就照舊用平面圖
     let office = null;
-    const officeOn = () => ui.room && ui.place === 'office' && !!(win.OS_RAW_OFFICE || window.OS_RAW_OFFICE);
+    const officeOn = () => ui.room && ['office', 'rehearsal', 'dorm'].includes(ui.place) && !!(win.OS_RAW_OFFICE || window.OS_RAW_OFFICE);
+    const DORM_ROOMS = [{ id: 'dorm_common', name: '客廳', layout: 'dorm_common' }, { id: 'dorm_bed_a', name: '房間 A', layout: 'dorm_bed' },
+        { id: 'dorm_bed_b', name: '房間 B', layout: 'dorm_bed' }, { id: 'dorm_bath', name: '浴室', layout: 'dorm_bath' }];
+    function sceneKey() {
+        if (ui.place === 'office') { const k = String(R().officeLevel()); return { id: 'office' + k, layout: k }; }
+        if (ui.place === 'rehearsal') return { id: 'reh', layout: 'reh' };
+        const d = DORM_ROOMS.find(x => x.id === ui.dormRoom) || DORM_ROOMS[0];
+        ui.dormRoom = d.id;
+        return { id: d.id, layout: d.layout };
+    }
+    function sceneName() {
+        if (ui.place === 'office') return R().OFFICE[R().officeLevel()].name;
+        if (ui.place === 'rehearsal') return '排練室';
+        return '宿舍・' + (DORM_ROOMS.find(x => x.id === ui.dormRoom) || DORM_ROOMS[0]).name;
+    }
+    // 宿舍裡誰在哪：單數號住房間 A、雙數號住房間 B；這一週照名字抽一次（累的人多半在自己房間，浴室最多一位）
+    function dormWhere() {
+        const st = R().get(), out = {};
+        let bath = false;
+        st.members.forEach((m, i) => {
+            const own = i % 2 ? 'dorm_bed_b' : 'dorm_bed_a';
+            let h = 7; for (const ch of m.id + ':' + st.week) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            const r = h % 100;
+            let at = m.sta < 40 ? own : r < 55 ? 'dorm_common' : r < 92 ? own : 'dorm_bath';
+            if (at === 'dorm_bath') { if (bath) at = own; bath = true; }
+            out[m.id] = at;
+        });
+        return out;
+    }
+    function dormCounts() { const w = dormWhere(), n = {}; Object.values(w).forEach(k => { n[k] = (n[k] || 0) + 1; }); return n; }
+    function sceneMembers() {
+        const st = R().get();
+        if (ui.place !== 'dorm') return st.members;
+        const w = dormWhere();
+        return st.members.filter(m => w[m.id] === ui.dormRoom);
+    }
     function openEntry(k) {
+        if (k === 'schedule') { ui.room = false; renderAll(); return; }
+        if (k.indexOf('room:') === 0) { ui.dormRoom = k === 'room:a' ? 'dorm_bed_a' : k === 'room:b' ? 'dorm_bed_b' : 'dorm_bath'; renderAll(); return; }
         if (ui.running) { toast('這週跑完再來辦公室'); return; }
         if (k === 'notice') { ui.openJob = null; openJobs(); }
         else if (k === 'contacts') openContacts();
@@ -623,7 +674,7 @@
     const dolls = new Map();   // id → { el, look, c }
     function syncDolls() {
         const st = R().get(), floor = $('floor');
-        if (officeOn() && office) office.sync(st.members, ui.sel);
+        if (officeOn() && office) office.sync(sceneMembers(), ui.sel);
         const list = officeOn() ? [] : ui.room ? st.members : (cur() ? [cur()] : []);
         const keep = new Set(list.map(m => m.id));
         dolls.forEach((d, id) => { if (!keep.has(id)) { d.el.remove(); dolls.delete(id); } });
@@ -1372,6 +1423,8 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (face) { ui.sel = face.dataset.face; if (ui.pick && !R().trayBlocks().some(b => b.id === ui.pick)) ui.pick = null; renderAll(); return; }
         const br = t.closest('[data-brush]');
         if (br && !ui.running) { ui.brush = br.dataset.brush; renderBoard(); return; }
+        const dr = t.closest('[data-dorm]');
+        if (dr) { ui.dormRoom = dr.dataset.dorm; renderAll(); return; }
         const pl = t.closest('[data-place]');
         if (pl) { ui.place = pl.dataset.place; renderCam(); syncDolls(); return; }
         const jo = t.closest('[data-job-open]');

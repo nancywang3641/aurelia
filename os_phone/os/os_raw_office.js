@@ -12,9 +12,85 @@
     'use strict';
     const win = window.parent || window;
 
-    const ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/office_l';
+    const ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/';
     const CW = 1536, CH = 1024;
     const LAYOUTS = {"1":{"floor":[[163,418],[1373,418],[1450,636],[1462,860],[881,860],[850,817],[682,817],[654,860],[76,860],[80,653]],"block":["boxes","boxes-small","water","filing","mirror","safe","sofa","chair","desk"],"clear":[18,13],"stand":175,"seat":145,"layers":[{"id":"whiteboard","f":"whiteboard","x":210,"y":133,"w":318,"h":211,"p":"w","entry":"notice","label":"白板・本週通告","hit":[214,137,310,203]},{"id":"corkboard","f":"corkboard","x":590,"y":135,"w":284,"h":201,"p":"w","entry":"contacts","label":"軟木板・名片盒","hit":[594,139,276,193],"rot":-3},{"id":"boxes","f":"boxes","x":157,"y":311,"w":149,"h":174,"p":"f","dY":478,"fp":[[167,424],[300,424],[303,478],[164,478]]},{"id":"boxes-small","f":"boxes","x":324,"y":365,"w":98,"h":114,"p":"f","dY":474,"fp":[[331,439],[418,439],[420,474],[329,474]]},{"id":"water","f":"water","x":1012,"y":282,"w":69,"h":192,"p":"f","dY":470,"fp":[[1018,426],[1075,426],[1076,470],[1017,470]]},{"id":"filing","f":"filing","x":1114,"y":301,"w":131,"h":203,"p":"f","entry":"trainees","label":"檔案櫃・練習生資料","hit":[1118,305,123,195],"dY":498,"fp":[[1121,453],[1238,453],[1241,498],[1118,498]]},{"id":"mirror","f":"mirror","x":1356,"y":303,"w":90,"h":155,"p":"f","dY":453,"fp":[[1371,425],[1434,425],[1436,453],[1370,453]]},{"id":"safe","f":"safe","x":1239,"y":468,"w":111,"h":122,"p":"f","entry":"ledger","label":"保險箱・帳本","hit":[1243,472,103,114],"dY":585,"fp":[[1247,551],[1342,551],[1344,585],[1245,585]]},{"id":"sofa","f":"sofa","x":110,"y":545,"w":338,"h":222,"p":"f","dY":756,"fp":[[127,678],[431,678],[438,756],[120,756]],"clip":[[0,40],[12,42],[16,74],[85,74],[89,42],[100,40],[100,100],[0,100]]},{"id":"chair","f":"chair","x":682,"y":413,"w":106,"h":150,"p":"f","dY":557,"fp":[[699,529],[771,529],[773,557],[697,557]],"clip":[[0,30],[13,30],[16,63],[84,63],[87,30],[100,30],[100,100],[0,100]]},{"id":"desk","f":"desk","x":521,"y":519,"w":421,"h":255,"p":"f","dY":759,"fp":[[572,664],[896,664],[904,759],[563,759]]},{"id":"laptop","f":"laptop","x":594,"y":450,"w":124,"h":110,"p":"f","entry":"laptop","label":"筆電・論壇與週報","hit":[598,454,116,102],"dY":759,"child":"desk"},{"id":"phone","f":"phone","x":811,"y":488,"w":91,"h":68,"p":"f","entry":"phone","label":"電話","hit":[813,478,88,88],"dY":759,"child":"desk"}],"spots":[{"id":"whiteboard-front","pose":"stand","x":456,"y":461,"view":"back"},{"id":"corkboard-front","pose":"stand","x":815,"y":442,"view":"back"},{"id":"desk-chair","pose":"sit","x":734,"y":548,"view":"front","ap":[817,590],"cover":"chair","at":[734,568]},{"id":"behind-desk","pose":"stand","x":733,"y":601,"view":"front"},{"id":"desk-lean","pose":"lean","x":655,"y":804,"view":"back"},{"id":"sofa-left","pose":"sit","x":267,"y":760,"view":"front","ap":[300,817],"cover":"sofa","at":[267,754]},{"id":"door","pose":"stand","x":768,"y":798,"view":"front"}]},"2":{"floor":[[157,431],[1375,431],[1447,638],[1462,861],[879,861],[847,817],[686,817],[653,861],[78,861],[80,649]],"block":["plant","filing","safe","water","sofa","table","chair","desk"],"clear":[18,13],"stand":175,"seat":145,"layers":[{"id":"whiteboard","f":"whiteboard","x":221,"y":129,"w":326,"h":201,"p":"w","entry":"notice","label":"白板・本週通告","hit":[225,133,318,193]},{"id":"corkboard","f":"corkboard","x":602,"y":153,"w":317,"h":190,"p":"w","entry":"contacts","label":"軟木板・名片盒","hit":[606,157,309,182]},{"id":"plant","f":"plant","x":109,"y":351,"w":114,"h":137,"p":"f","dY":483,"fp":[[136,456],[196,456],[198,483],[134,483]]},{"id":"filing","f":"filing","x":240,"y":302,"w":133,"h":208,"p":"f","entry":"trainees","label":"檔案櫃・練習生資料","hit":[244,306,125,200],"dY":504,"fp":[[247,458],[366,458],[369,504],[244,504]]},{"id":"safe","f":"safe","x":288,"y":534,"w":113,"h":115,"p":"f","entry":"ledger","label":"保險箱・帳本","hit":[292,538,105,107],"dY":644,"fp":[[296,612],[393,612],[395,644],[294,644]]},{"id":"water","f":"water","x":1252,"y":287,"w":64,"h":178,"p":"f","dY":461,"fp":[[1258,421],[1310,421],[1312,461],[1256,461]]},{"id":"rug","f":"rug","x":965,"y":606,"w":430,"h":206,"p":"f"},{"id":"sofa","f":"sofa","x":1050,"y":534,"w":338,"h":215,"p":"f","dY":738,"fp":[[1067,663],[1371,663],[1378,738],[1060,738]],"clip":[[0,39],[11,41],[16,75],[84,75],[89,42],[100,39],[100,100],[0,100]]},{"id":"table","f":"table","x":1000,"y":750,"w":160,"h":72,"p":"f","dY":819,"fp":[[1016,795],[1144,795],[1147,819],[1013,819]]},{"id":"chair","f":"chair","x":624,"y":396,"w":114,"h":161,"p":"f","dY":551,"fp":[[642,520],[720,520],[722,551],[640,551]],"clip":[[0,30],[13,30],[16,63],[84,63],[87,30],[100,30],[100,100],[0,100]]},{"id":"desk","f":"desk","x":489,"y":491,"w":432,"h":259,"p":"f","dY":734,"fp":[[541,639],[873,639],[882,734],[532,734]]},{"id":"laptop","f":"laptop","x":563,"y":431,"w":126,"h":101,"p":"f","entry":"laptop","label":"筆電・論壇與週報","hit":[567,435,118,93],"dY":734,"child":"desk"},{"id":"phone","f":"phone","x":808,"y":464,"w":98,"h":84,"p":"f","entry":"phone","label":"電話","hit":[812,462,90,88],"dY":734,"child":"desk"}],"spots":[{"id":"whiteboard-front","pose":"stand","x":453,"y":468,"view":"back"},{"id":"corkboard-front","pose":"stand","x":851,"y":462,"view":"back"},{"id":"desk-chair","pose":"sit","x":681,"y":532,"view":"front","ap":[779,569],"cover":"chair","at":[681,553]},{"id":"behind-desk","pose":"stand","x":681,"y":578,"view":"front"},{"id":"desk-lean","pose":"lean","x":612,"y":774,"view":"back"},{"id":"sofa-left","pose":"sit","x":1253,"y":743,"view":"front","ap":[1271,801],"cover":"sofa","at":[1253,739]},{"id":"door","pose":"stand","x":768,"y":798,"view":"front"}]},"3":{"floor":[[172,395],[1359,395],[1427,564],[1460,860],[883,860],[852,817],[685,817],[649,860],[76,860],[82,654]],"block":["plant","filing","safe","sofa","table","plant-east","reception","chair","desk"],"clear":[18,13],"stand":175,"seat":145,"layers":[{"id":"whiteboard","f":"whiteboard","x":225,"y":130,"w":329,"h":221,"p":"w","entry":"notice","label":"白板・本週通告","hit":[229,134,321,213]},{"id":"corkboard","f":"corkboard","x":607,"y":139,"w":297,"h":200,"p":"w","entry":"contacts","label":"軟木板・名片盒","hit":[611,143,289,192]},{"id":"plant","f":"plant","x":126,"y":314,"w":101,"h":122,"p":"f","dY":431,"fp":[[150,408],[203,408],[205,431],[148,431]]},{"id":"filing","f":"filing","x":237,"y":315,"w":128,"h":180,"p":"f","entry":"trainees","label":"檔案櫃・練習生資料","hit":[241,319,120,172],"dY":490,"fp":[[243,450],[359,450],[361,490],[241,490]]},{"id":"safe","f":"safe","x":190,"y":565,"w":117,"h":116,"p":"f","entry":"ledger","label":"保險箱・帳本","hit":[194,569,109,108],"dY":676,"fp":[[198,644],[299,644],[301,676],[196,676]]},{"id":"rug","f":"rug","x":933,"y":651,"w":486,"h":233,"p":"f"},{"id":"sofa","f":"sofa","x":991,"y":607,"w":435,"h":220,"p":"f","dY":816,"fp":[[1013,739],[1404,739],[1413,816],[1004,816]],"clip":[[0,41],[10,43],[12,81],[88,81],[90,43],[100,41],[100,100],[0,100]]},{"id":"table","f":"table","x":970,"y":758,"w":153,"h":69,"p":"f","dY":824,"fp":[[985,801],[1108,801],[1111,824],[982,824]]},{"id":"plant-east","f":"plant","x":1399,"y":533,"w":93,"h":112,"p":"f","dY":641,"fp":[[1421,619],[1470,619],[1472,641],[1419,641]]},{"id":"reception","f":"reception","x":1030,"y":426,"w":365,"h":180,"p":"f","dY":599,"fp":[[1056,538],[1369,538],[1377,599],[1048,599]]},{"id":"phone","f":"phone","x":1220,"y":405,"w":116,"h":75,"p":"f","entry":"phone","label":"電話","hit":[1224,399,108,88],"dY":599,"child":"reception"},{"id":"chair","f":"chair","x":583,"y":364,"w":115,"h":163,"p":"f","dY":520,"fp":[[601,490],[680,490],[682,520],[599,520]],"clip":[[0,30],[13,30],[16,63],[84,63],[87,30],[100,30],[100,100],[0,100]]},{"id":"desk","f":"desk","x":419,"y":464,"w":472,"h":245,"p":"f","dY":694,"fp":[[476,604],[839,604],[849,694],[466,694]]},{"id":"laptop","f":"laptop","x":516,"y":418,"w":143,"h":108,"p":"f","entry":"laptop","label":"筆電・論壇與週報","hit":[520,422,135,100],"dY":694,"child":"desk"}],"spots":[{"id":"whiteboard-front","pose":"stand","x":460,"y":436,"view":"back"},{"id":"corkboard-front","pose":"stand","x":845,"y":422,"view":"back"},{"id":"desk-chair","pose":"sit","x":640,"y":501,"view":"front","ap":[746,534],"cover":"chair","at":[640,524]},{"id":"behind-desk","pose":"stand","x":641,"y":551,"view":"front"},{"id":"desk-lean","pose":"lean","x":575,"y":751,"view":"back"},{"id":"sofa-left","pose":"sit","x":1160,"y":795,"view":"front","ap":[1167,842],"cover":"sofa","at":[1160,793]},{"id":"sofa-leon","pose":"sit","x":1320,"y":793,"view":"front","ap":[1332,842],"cover":"sofa","at":[1320,785]},{"id":"reception-front","pose":"stand","x":1240,"y":634,"view":"back"},{"id":"door","pose":"stand","x":768,"y":798,"view":"front"}]}};
+
+
+    // 練習室、宿舍（阿洛 12-01 畫的）：座標是照圖手量的，不是交接包給的。練習室有分件；宿舍是整張圖，
+    //   家具前後遮擋用「同一張底圖裁一塊蓋上去」（f '@base'＋occ＝裁切多邊形，畫布百分比）。
+    //   f 開頭不是 @ 的照舊是自己一張去背圖；dir＝素材資料夾，base＝底圖檔名
+    const pc = (pts) => pts.map(([x, y]) => [+(x / CW * 100).toFixed(2), +(y / CH * 100).toFixed(2)]);
+    const occ = (id, pts, dY, extra) => Object.assign({ id, f: '@base', x: 0, y: 0, w: CW, h: CH, p: 'f', dY, occ: pc(pts), clip: pc(pts) }, extra || {});
+    Object.assign(LAYOUTS, {
+        reh: { dir: 'rehearsal_v2/', base: 'base', stand: 175, seat: 145, clear: [18, 13],
+            floor: [[130, 395], [1410, 395], [1468, 600], [1484, 838], [58, 838], [70, 600]],
+            block: ['speaker_l', 'speaker_r', 'case', 'water', 'mic', 'bench'],
+            layers: [
+                { id: 'sh_case', f: 'shadow_equipment_case', x: 1190, y: 512, w: 171, h: 78, p: 'f' },
+                { id: 'sh_bench', f: 'shadow_bench', x: 1176, y: 675, w: 299, h: 105, p: 'f' },
+                { id: 'mirror', f: '@base', x: 0, y: 0, w: CW, h: CH, p: 'w', occ: pc([[376, 146], [1162, 146], [1162, 360], [376, 360]]), entry: 'schedule', label: '鏡子・課表', hit: [376, 146, 786, 214] },
+                { id: 'speaker_l', f: 'obj_speaker_left', x: 250, y: 312, w: 132, h: 153, p: 'f', dY: 452, fp: [[262, 425], [362, 425], [362, 452], [262, 452]] },
+                { id: 'speaker_r', f: 'obj_speaker_right', x: 1156, y: 312, w: 116, h: 138, p: 'f', dY: 446, fp: [[1164, 420], [1264, 420], [1264, 446], [1164, 446]] },
+                { id: 'case', f: 'obj_equipment_case', x: 1205, y: 442, w: 179, h: 139, p: 'f', dY: 575, fp: [[1215, 530], [1372, 530], [1372, 575], [1215, 575]] },
+                { id: 'water', f: 'obj_water_dispenser', x: 1348, y: 429, w: 93, h: 210, p: 'f', dY: 632, fp: [[1358, 600], [1430, 600], [1430, 632], [1358, 632]] },
+                { id: 'mic', f: 'obj_mic_stand', x: 139, y: 414, w: 115, h: 232, p: 'f', dY: 632, fp: [[152, 604], [250, 604], [250, 632], [152, 632]] },
+                { id: 'bench', f: 'obj_bench', x: 1179, y: 633, w: 291, h: 133, p: 'f', dY: 752, fp: [[1188, 690], [1462, 690], [1462, 752], [1188, 752]], clip: [[0, 42], [100, 42], [100, 100], [0, 100]] },
+            ],
+            spots: [
+                { id: 'mirror-1', pose: 'stand', x: 520, y: 470, view: 'back', motion: 'clap' },
+                { id: 'mirror-2', pose: 'stand', x: 770, y: 466, view: 'back', motion: 'clap' },
+                { id: 'mirror-3', pose: 'stand', x: 1010, y: 470, view: 'back', motion: 'clap' },
+                { id: 'floor-1', pose: 'stand', x: 600, y: 650, view: 'front', motion: 'clap' },
+                { id: 'floor-2', pose: 'stand', x: 900, y: 640, view: 'front', motion: 'bump' },
+                { id: 'mic', pose: 'stand', x: 202, y: 596, view: 'front', motion: 'mic' },
+                { id: 'water', pose: 'stand', x: 1394, y: 668, view: 'front', motion: 'sip' },
+                { id: 'bench-1', pose: 'sit', x: 1262, y: 745, view: 'front', ap: [1262, 800], cover: 'bench', at: [1262, 745] },
+                { id: 'bench-2', pose: 'sit', x: 1385, y: 745, view: 'front', ap: [1385, 800], cover: 'bench', at: [1385, 745] },
+                { id: 'door', pose: 'stand', x: 768, y: 832, view: 'front' },
+            ] },
+        dorm_common: { dir: 'dorm_v1/', base: 'common', stand: 175, seat: 145, clear: [18, 13],
+            floor: [[118, 456], [1418, 456], [1470, 640], [1488, 838], [48, 838], [60, 640]],
+            block: ['sofa', 'lamp', 'coffee', 'dining'],
+            layers: [
+                { id: 'door_a', f: '@base', x: 0, y: 0, w: CW, h: CH, p: 'w', occ: pc([[512, 140], [658, 140], [658, 432], [512, 432]]), entry: 'room:a', label: '房門・房間 A', hit: [512, 140, 146, 292] },
+                { id: 'door_b', f: '@base', x: 0, y: 0, w: CW, h: CH, p: 'w', occ: pc([[698, 140], [842, 140], [842, 432], [698, 432]]), entry: 'room:b', label: '房門・房間 B', hit: [698, 140, 144, 292] },
+                { id: 'lamp', f: '@base', x: 0, y: 0, w: CW, h: CH, p: 'f', dY: 480, occ: pc([[120, 295], [215, 295], [215, 482], [120, 482]]), fp: [[130, 452], [212, 452], [212, 482], [130, 482]] },
+                occ('sofa', [[198, 338], [520, 338], [520, 516], [198, 516]], 512, { fp: [[204, 462], [514, 462], [514, 512], [204, 512]], clip: pc([[198, 398], [240, 398], [240, 466], [476, 466], [476, 398], [520, 398], [520, 516], [198, 516]]) }),
+                occ('coffee', [[126, 548], [334, 548], [334, 646], [126, 646]], 640, { fp: [[140, 582], [322, 582], [322, 640], [140, 640]] }),
+                occ('dining', [[1132, 412], [1412, 412], [1412, 668], [1282, 708], [1132, 708]], 702, { fp: [[1140, 560], [1410, 560], [1410, 702], [1140, 702]] }),
+            ],
+            spots: [
+                { id: 'sofa-1', pose: 'sit', x: 300, y: 505, view: 'front', ap: [300, 560], cover: 'sofa', at: [300, 505] },
+                { id: 'sofa-2', pose: 'sit', x: 420, y: 505, view: 'front', ap: [420, 560], cover: 'sofa', at: [420, 505] },
+                { id: 'dining-back', pose: 'sit', x: 1338, y: 560, view: 'front', ap: [1338, 556], at: [1338, 556] },
+                { id: 'kitchen', pose: 'stand', x: 1180, y: 492, view: 'back', motion: 'writing' },
+                { id: 'fridge', pose: 'stand', x: 925, y: 490, view: 'back', motion: 'idle' },
+                { id: 'window', pose: 'stand', x: 330, y: 560, view: 'front', motion: 'phone' },
+                { id: 'mid', pose: 'stand', x: 760, y: 640, view: 'front', motion: 'phone' },
+                { id: 'door', pose: 'stand', x: 768, y: 832, view: 'front' },
+            ] },
+        dorm_bed: { dir: 'dorm_v1/', base: 'bedroom', stand: 185, seat: 150, clear: [16, 12],
+            floor: [[652, 505], [893, 505], [905, 678], [1222, 690], [1225, 735], [1300, 800], [1334, 856], [398, 866], [392, 702], [612, 676], [640, 650]],
+            block: [],
+            layers: [],
+            spots: [
+                { id: 'bed-a', pose: 'sit', x: 500, y: 712, view: 'front', ap: [500, 740], at: [500, 712] },
+                { id: 'bed-b', pose: 'sit', x: 1062, y: 716, view: 'front', ap: [1062, 744], at: [1062, 716] },
+                { id: 'window', pose: 'stand', x: 772, y: 566, view: 'back', motion: 'idle' },
+                { id: 'wardrobe', pose: 'stand', x: 1176, y: 790, view: 'side', mirror: true, motion: 'idle' },
+                { id: 'mid', pose: 'stand', x: 760, y: 790, view: 'front', motion: 'phone' },
+                { id: 'door', pose: 'stand', x: 768, y: 858, view: 'front' },
+            ] },
+        dorm_bath: { dir: 'dorm_v1/', base: 'bath', stand: 330, seat: 280, clear: [24, 14],
+            floor: [[330, 712], [860, 712], [905, 800], [1300, 800], [1388, 878], [168, 884]],
+            block: ['toilet'],
+            layers: [occ('toilet', [[502, 448], [660, 448], [660, 778], [502, 778]], 772, { fp: [[515, 712], [648, 712], [648, 772], [515, 772]] })],
+            spots: [
+                { id: 'sink', pose: 'stand', x: 360, y: 860, view: 'side', motion: 'idle' },
+                { id: 'door', pose: 'stand', x: 768, y: 878, view: 'front' },
+            ] },
+    });
 
     // 站在哪個位置做什麼：照衣櫥有的動作挑（背面寫字＝在白板上寫）；沒列的站位＝正面站著
     const POSE = {
@@ -158,7 +234,7 @@
         tip.className = 'rawo-tip'; tip.hidden = true; tip.setAttribute('aria-hidden', 'true');
         const pieces = new Map();      // 家具 id → <img>
         const people = new Map();      // 練習生 id → 狀態
-        let panMode = false, firstFit = true;
+        let panMode = false, firstFit = true, curSrc = (f) => f;
 
         const pct = (v, of) => (v / of * 100) + '%';
         function place(el, x, y, w, h, z) {
@@ -180,20 +256,24 @@
 
         function build(n) {
             level = n; L = LAYOUTS[n];
+            const dir = ART + (L.dir || ('office_l' + n + '/'));
+            const srcOf = (f) => dir + (f === '@base' ? (L.base || 'base') : f) + '.webp';
             grid = makeGrid(L);
             scene.innerHTML = '';
             pieces.clear();
-            const dir = ART + n + '/';
             const base = new Image();
             base.className = 'rawo-base'; base.alt = ''; base.draggable = false; base.decoding = 'async';
-            base.src = dir + 'base.webp';
+            base.src = srcOf('@base');
+            curSrc = srcOf;
             scene.appendChild(base);
             L.layers.forEach(l => {
                 const im = new Image();
                 im.className = 'rawo-piece'; im.alt = ''; im.draggable = false; im.decoding = 'async';
-                im.src = dir + l.f + '.webp';
+                im.src = srcOf(l.f);
                 place(im, l.x, l.y, l.w, l.h, zOf(l));
                 if (l.rot) im.style.transform = `rotate(${l.rot}deg)`;
+                // 整張底圖裁一塊（宿舍的家具、門）：只露出那一塊，前後照它的 dY 排
+                if (l.occ) { im.classList.add('is-occ'); im.style.clipPath = 'polygon(' + l.occ.map(([x, y]) => x + '% ' + y + '%').join(',') + ')'; }
                 scene.appendChild(im);
                 pieces.set(l.id, im);
                 if (!l.entry) return;
@@ -289,7 +369,7 @@
             if (!l || !l.clip) return;
             const im = new Image();
             im.className = 'rawo-piece rawo-front'; im.alt = ''; im.draggable = false;
-            im.src = ART + level + '/' + l.f + '.webp';
+            im.src = curSrc(l.f);
             place(im, l.x, l.y, l.w, l.h, zOf(l) + 2);
             im.style.clipPath = 'polygon(' + l.clip.map(([x, y]) => x + '% ' + y + '%').join(',') + ')';
             scene.appendChild(im);
@@ -348,7 +428,8 @@
         function poseOf(p) {
             if (p.mode === 'walk') return { view: p.view, motion: 'walk', mirror: p.mirror, seat: false };
             const s = p.spot || {};
-            if (s.pose === 'sit') return { view: 'front', motion: 'sitTable', mirror: false, seat: true };
+            if (s.pose === 'sit') return { view: s.view === 'back' ? 'back' : 'front', motion: 'sitTable', mirror: false, seat: true };
+            if (s.motion) return { view: s.view || 'front', motion: s.motion, mirror: !!s.mirror, seat: false };
             const q = POSE[s.id];
             if (q) return { view: q.view, motion: q.motion, mirror: false, seat: false };
             return { view: 'front', motion: p.m.sta < 40 ? 'idle' : (p.ph > 1.5 ? 'phone' : 'idle'), mirror: false, seat: false };
@@ -394,7 +475,7 @@
                 sv.querySelectorAll(q.seat || q.motion === 'walk' ? STRIP_SIT : STRIP).forEach(e => e.remove());
             });
         }
-        function setLevel(n) { if (alive && LAYOUTS[n] && n !== level) build(n); }
+        function setLevel(n, force) { if (alive && LAYOUTS[n] && (force || n !== level)) { people.forEach(p => { p.el.remove(); if (p.front) p.front.remove(); }); people.clear(); synced = false; build(n); } }   // n＝辦公室等級 1～3，或 reh／dorm_common／dorm_bed／dorm_bath
         function destroy() {
             alive = false;
             ro.disconnect();
@@ -402,7 +483,7 @@
             box.remove();
             people.clear(); pieces.clear();
         }
-        build(LAYOUTS[opts.level] ? opts.level : 1);
+        build(LAYOUTS[opts.level] ? opts.level : '1');
         return { setLevel, sync, tick, destroy, refit: fit, get level() { return level; } };
     }
 

@@ -38,7 +38,7 @@
 .rawa-body { flex: 1 1 auto; min-height: 0; display: flex; gap: 14px; padding: 14px; }
 .rawa-cam { position: relative; flex: 1 1 55%; min-width: 0; border-radius: 14px; overflow: hidden; background: #3a2230 center / cover no-repeat; border: 1px solid var(--rawa-line); display: flex; flex-direction: column; }
 /* 排練室空景（交接包 阿洛v4_A2_排練室空景，壓成 webp 放素材庫） */
-.rawa-cam.is-rehearsal { background-image: linear-gradient(180deg, transparent 60%, #1d112466), url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_room.webp"); background-position: center 30%; }
+.rawa-cam.is-rehearsal { background-image: linear-gradient(180deg, transparent 60%, #1d112466), url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp"); background-position: center 30%; }
 /* 宿舍：還沒有底圖，先用色塊排出牆、地板、窗、上下舖 */
 .rawa-cam.is-dorm { background:linear-gradient(180deg, #8d6a74 0%, #9c7781 60%, #b08566 60%, #946a50 100%); }
 .rawa-cam.is-dorm::before { content: ""; position: absolute; left: 8%; top: 12%; width: 22%; height: 30%; border-radius: 6px; background: linear-gradient(180deg, #2e3460, #6a5f8e 70%, #e0a6a0); box-shadow: inset 0 0 0 6px #d7c0b0, inset 0 0 0 9px #a98270; }
@@ -706,4 +706,18 @@
     .rawa-notepaper { padding-left: 40px; }
     .rawa-memo-top span { font-size: 10px; letter-spacing: .06em; }
     .rawa-memo-top b { white-space: nowrap; font-size: 16px; }
+}
+
+/* 整張底圖裁出來的家具（宿舍、練習室鏡子）：亮起來用提亮，外框光暈會被裁掉 */
+.rawo-piece.is-occ.is-lit { filter: brightness(1.16) saturate(1.08); }
+
+/* 宿舍的房間切換：大切換鈕下面一排小的 */
+.rawa-dormsw { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 6; display: flex; gap: 6px; }
+.rawa-dormsw button { border: 1px solid #ffffff40; border-radius: 999px; background: #1d1124b8; color: var(--rawa-sub); padding: 4px 12px; font-size: 13px; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+.rawa-dormsw button.is-on { background: var(--rawa-cream); color: var(--rawa-paper-ink); border-color: transparent; }
+.rawa-dormsw small { min-width: 16px; padding: 0 4px; border-radius: 999px; background: var(--rawa-rose); color: var(--rawa-paper-ink); font-size: 11px; line-height: 16px; text-align: center; }
+@container (max-width: 760px) {
+    .rawa-dormsw { top: 54px; gap: 4px; }
+    .rawa-dormsw button { padding: 4px 9px; font-size: 12px; }
+    .rawa-body.is-room .rawa-cam:has(.rawa-dormsw:not([hidden])) .rawa-place { top: 88px; }
 }
