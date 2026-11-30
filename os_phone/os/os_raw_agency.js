@@ -722,7 +722,7 @@
     }
 
     win.OS_RAW = {
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,

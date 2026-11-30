@@ -154,6 +154,7 @@
                     `Identity: ${who}, ${c.role === '主唱' ? 'main vocalist' : c.role === '主舞' ? 'main dancer' : 'visual'} candidate.`,
                     `Appearance: ${a.skin || 'light'} skin, ${a.eyes || 'dark brown'} eyes, ${a.hair || 'short hair'}, ${a.hairColor || 'black'} hair.`,
                     `Styling: wearing ${a.outfit || 'a casual jacket'}.`,
+                    a.feature ? `Distinctive feature: ${a.feature}.` : '',
                     `Photo scene: ${a.scene || 'in a rehearsal room, smiling at the camera'}.`].join('\n');
             };
             return [
@@ -243,6 +244,93 @@
                 console.warn('[RAW] 小人頭髮沒做成', e);
                 toast(`${m.name}的小人頭髮沒畫成：${e.message || e}`, 'bad');
             } finally { this.busy.delete(id); }
+        },
+    };
+
+    // ── 星探找來的人（和開局那位）：名字、來歷、黎昂的評語、試鏡照長相交給模型寫，一批一通（名冊 raw_people，預設副模型）。
+    //   數字（能力、星等、簽約金、特質效果）照規則層算好不動，只拿來描述個性；寫不成就留規則層拼的那份。
+    const People = {
+        busy: false,
+        ROLE: { 主唱: 'main vocalist', 主舞: 'main dancer', 門面: 'visual' },
+        TIER: { street: 'found on the street, at a school, or at a part-time job', circle: 'poached from a dance studio, a small agency, or the indie music scene', vip: 'an experienced trainee lured away from a big company with money' },
+        TRAIT: { perfectionist: 'has a voice of their own but is too hard on themselves', stage: 'comes alive the moment a camera is on, still rough', viral: 'draws attention online without trying', stamina: 'can practise until midnight and still smile', budget: 'frugal, keeps the company\'s costs down', moodmaker: 'keeps the practice room lively' },
+        SYS: [
+            '你要替一款偶像經紀公司養成遊戲寫「星探找來的練習生」。遊戲設定在一座虛構的現代城市。星探叫黎昂，嘴硬、話少、看人很準，平常窩在 E 區車廠修車，掛名經紀公司的負責人。',
+            '每位候選人的遊戲數字已經定好，寫在 <candidates> 裡：性別、位置、唱歌跳舞魅力哪項強哪項弱、個性特質、從哪種管道找來。你的工作是把每一位寫成一個真的、有自己生活的年輕人，讓玩家光看資料就知道自己想不想簽他。數字只拿來決定他是什麼樣的人，內文不要出現數字、星等或能力的名稱。',
+            '',
+            '每位都要寫下面這些，全部用繁體中文（試鏡照那幾項除外）：',
+            '- name：中文全名，兩到三個字，像 2005 年前後出生、在華語城市長大的人真的會叫的名字。同一批裡姓不重複、名字裡的字也不重複，也不要跟 <taken> 裡任何名字共用字。不要網路小說、偶像小說那種輕飄飄的單字名；家常的、長輩取的、有點少見的混著用。',
+            '- age：17 到 23 之間的數字。',
+            '- tagline：一句讓人記住他是誰的話，十五個字以內。',
+            '- found：黎昂在哪裡、怎麼遇到他，他當時正在做什麼。兩三句。',
+            '- life：他現在怎麼過日子：家裡的狀況、住在哪、在讀書還是打工、一天大概怎麼過。兩三句。',
+            '- personality：他跟人相處的樣子，寫出一個優點和一個讓人頭痛的地方，而且這兩者是同一件事的兩面。兩三句。',
+            '- why：他為什麼想出道，以及他不太會主動說出口的那一部分。一兩句。',
+            '- habits：三個具體的小習慣或喜好，用「、」隔開。',
+            '- voice：他講話的口氣，後面接一句他真的會說的話，用「」括起來。',
+            '- leon：黎昂對他的評語，用黎昂自己的口氣，一到兩句。要指著這個人身上具體的東西講（從 found、life 或他的強項弱項），不准是空泛的稱讚。',
+            '- 試鏡照（照片要看得出他是誰）：hair、hair_color、eyes、skin 各從 <options> 的清單裡原封不動抄一個；outfit 用英文短句寫他那天剛好穿的衣服；scene 用英文短句寫照片在哪裡拍的、什麼姿勢和表情，地點要接得上 found；feature 用英文短句寫一個讓人一眼認出他的外表特徵（臉上、手上、身上戴的東西這一類，不要寫髮型、髮色、眼睛顏色）。',
+            '',
+            '同一批的人要彼此明顯不同：出身、家庭、個性、說話口氣、想出道的理由都不要撞，句子也不要每位都用同一個套路寫。',
+            '',
+            '只輸出下面的格式，每位一塊，不要其他文字：',
+            '<candidate id="ID"><name></name><age></age><tagline></tagline><found></found><life></life><personality></personality><why></why><habits></habits><voice></voice><leon></leon><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><scene></scene><feature></feature></candidate>',
+        ].join('\n'),
+        cfg() {
+            const OS = win.OS_SETTINGS || window.OS_SETTINGS;
+            let c = {};
+            if (OS) { const sec = OS.getSecondaryConfig ? OS.getSecondaryConfig() : null; c = (sec && (sec.key || (sec.useSystemApi && sec.stProfileId))) ? sec : (OS.getConfig ? OS.getConfig() : {}); }
+            return Object.assign({}, c || {}, { route: 'raw_people' });
+        },
+        chat(msgs) {
+            const api = win.OS_API || window.OS_API;
+            if (!api || !api.chat) return Promise.resolve(null);
+            return new Promise((res) => {
+                try { api.chat(msgs, this.cfg(), null, (r) => res(String(r == null ? '' : r)), () => res(null), { task: 'raw_people', label: '素顏企劃・星探找來的人', keepCodeFences: true }); }
+                catch (e) { res(null); }
+            });
+        },
+        level: (v) => v >= 42 ? 'strong' : v >= 30 ? 'decent' : 'weak',
+        // list＝要寫的人（候選人或開局那位）；tier＝哪種星探找的。回寫成幾位
+        async write(list, tier) {
+            const r = R(), st = r.get(), L = r.LOOKS;
+            if (!list.length || !L) return 0;
+            const team = st.team === 'girl' ? 'girl' : 'boy';
+            const taken = st.members.filter(m => !list.includes(m)).map(m => m.name);
+            const user = '<taken>' + (taken.join('、') || '(none)') + '</taken>\n<options>\nhair: ' + L.hair[team].join(' | ') + '\nhair_color: ' + L.hairColor.join(' | ') +
+                '\neyes: ' + L.eyes.join(' | ') + '\nskin: ' + L.skin.join(' | ') + '\n</options>\n<candidates>\n' + list.map(c =>
+                    '<candidate id="' + c.id + '">\ngender: ' + (team === 'girl' ? 'female' : 'male') + '\nposition: ' + (this.ROLE[c.role] || c.role) +
+                    '\nwhere found: ' + (this.TIER[tier] || this.TIER.street) +
+                    '\nsinging: ' + this.level(c.vocal) + ', dancing: ' + this.level(c.dance) + ', charisma: ' + this.level(c.charm) +
+                    '\npersonality: ' + (this.TRAIT[c.traitKey] || '') + '\n</candidate>').join('\n') + '\n</candidates>';
+            const raw = await this.chat([{ role: 'system', content: this.SYS }, { role: 'user', content: user }]);
+            if (!raw) return 0;
+            const tag = (b, k) => { const m = b.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
+            const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
+            const usedNames = new Set(taken);
+            let n = 0;
+            for (const m of raw.matchAll(/<candidate\s+id="([^"]+)"\s*>([\s\S]*?)<\/candidate>/g)) {
+                const c = list.find(x => x.id === m[1]);
+                if (!c) continue;
+                const b = m[2], name = tag(b, 'name');
+                if (/^[一-鿿]{2,3}$/.test(name) && !usedNames.has(name)) { c.name = name; usedNames.add(name); }
+                const age = parseInt(tag(b, 'age'), 10); if (age >= 15 && age <= 26) c.age = age;
+                const prof = {};
+                for (const k of ['tagline', 'found', 'life', 'personality', 'why', 'habits', 'voice']) { const v = tag(b, k); if (v) prof[k] = v.slice(0, 400); }
+                if (Object.keys(prof).length) c.profile = prof;
+                const leon = tag(b, 'leon'); if (leon) c.note = leon.slice(0, 200);
+                const a = Object.assign({}, c.app || {});
+                const h = inList(L.hair[team], tag(b, 'hair')); if (h) a.hair = h;
+                const hc = inList(L.hairColor, tag(b, 'hair_color')); if (hc) a.hairColor = hc;
+                const e = inList(L.eyes, tag(b, 'eyes')); if (e) a.eyes = e;
+                const sk = inList(L.skin, tag(b, 'skin')); if (sk) a.skin = sk;
+                const of = tag(b, 'outfit'); if (/^[\x20-\x7e]{4,120}$/.test(of)) a.outfit = of;
+                const sc = tag(b, 'scene'); if (/^[\x20-\x7e]{4,240}$/.test(sc)) a.scene = sc;
+                const ft = tag(b, 'feature'); if (/^[\x20-\x7e]{4,160}$/.test(ft)) a.feature = ft;
+                c.app = a; n++;
+            }
+            if (n) r.save();
+            return n;
         },
     };
 
@@ -445,7 +533,7 @@ ${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 $
 <div class="rawa-board-head"><h2 class="rawa-board-title">${esc(m.name)}的課表</h2>
   <button type="button" class="rawa-btn" data-act="all" ${ui.running ? 'disabled' : ''}>${fa('fa-users')}看全團</button>
   <button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
-<div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span><span>唱 <b>${m.vocal}</b></span><span>跳 <b>${m.dance}</b></span><span>魅 <b>${m.charm}</b></span>
+<div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}<span>唱 <b>${m.vocal}</b></span><span>跳 <b>${m.dance}</b></span><span>魅 <b>${m.charm}</b></span>
   ${meter('體力', m.sta)}${meter('心情', m.mood)}</div>
 <p class="rawa-sec">選一種，再點日期（可以一路刷過去）</p>
 <div class="rawa-brushes">${brushes}</div>
@@ -682,14 +770,15 @@ ${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通
         const pool = st.scoutPool || [];
         const needShot = pool.length && pool.some(c => !c.photo);
         const shot = !pool.length ? '' : needShot
-            ? `<div class="rawa-row rawa-shoot"><button type="button" class="rawa-btn is-gold" data-act="shoot" ${Photos.busy ? 'disabled' : ''}>${fa('fa-camera')}拍試鏡照</button>
-<span class="rawa-note" data-r="shoot-note">${esc(Photos.note || (Photos.ready() ? '四位一次畫成一張，用「星探試鏡照」那列的生圖接口。' : '要先到 設置 → 圖片，把「星探試鏡照」那列選成自訂接口（能帶圖的 GPT 那種）。'))}</span></div>` : '';
+            ? `<div class="rawa-row rawa-shoot"><button type="button" class="rawa-btn is-gold" data-act="shoot" ${Photos.busy || People.busy ? 'disabled' : ''}>${fa('fa-camera')}拍試鏡照</button>
+<span class="rawa-note" data-r="shoot-note">${esc(People.busy ? '黎昂在整理試鏡帶，寫好才能拍照、簽人…' : Photos.note || (Photos.ready() ? '四位一次畫成一張，用「星探試鏡照」那列的生圖接口。' : '要先到 設置 → 圖片，把「星探試鏡照」那列選成自訂接口（能帶圖的 GPT 那種）。'))}</span></div>` : '';
         const cands = pool.map(c => `<div class="rawa-cand">
 <div class="rawa-cand-photo${c.photo ? ' has-photo' : ''}" data-cand-photo="${esc(c.id)}">${c.photo ? `<span class="rawa-cand-sign">${esc(c.name)}</span>` : `<span>${fa('fa-camera')}還沒拍照</span>`}</div>
-<b>${esc(c.name)}</b><small>${esc(c.role)}・${'★'.repeat(c.stars)}・週薪 ${money(c.wage)}</small>
+<b>${esc(c.name)}${c.age ? `<small>${c.age} 歲</small>` : ''}</b>${c.profile && c.profile.tagline ? `<p class="rawa-cand-tag">${esc(c.profile.tagline)}</p>` : ''}<small>${esc(c.role)}・${'★'.repeat(c.stars)}・週薪 ${money(c.wage)}</small>
 <small>唱 ${c.vocal}　跳 ${c.dance}　魅 ${c.charm}　${esc(c.trait)}</small>
 <blockquote>${esc(c.note)}<br>— 黎昂</blockquote>
-<button type="button" class="rawa-btn ${c.signed ? '' : 'is-gold'}" data-sign="${esc(c.id)}" ${c.signed || full || st.money < c.signFee ? 'disabled' : ''}>${c.signed ? '已簽下' : full ? '人數已滿' : `簽下 ${money(c.signFee)}`}</button></div>`).join('');
+${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}">${fa('fa-id-card')}看資料</button>` : ''}
+<button type="button" class="rawa-btn ${c.signed ? '' : 'is-gold'}" data-sign="${esc(c.id)}" ${c.signed || full || st.money < c.signFee || People.busy ? 'disabled' : ''}>${c.signed ? '已簽下' : full ? '人數已滿' : `簽下 ${money(c.signFee)}`}</button></div>`).join('');
         const body = sheet('星探', `<p class="rawa-note">現在 ${st.members.length}／${r.MAX_MEMBERS} 人。選一種方式找人，會帶回四卷試鏡帶。</p>
 <div class="rawa-row">${tiers}</div>${shot}${cands ? `<div class="rawa-cands">${cands}</div>` : ''}`, { wide: true });
         pool.forEach(c => {
@@ -701,6 +790,28 @@ ${R().get().money < 0 ? '<p class="rawa-note is-bad">公司透支了。多接通
                 el.insertBefore(im, el.firstChild);   // 名字那行留著，蓋在拍立得下面的留白上
             });
         });
+    }
+    // 叫模型寫人（People.write）；寫的時候星探單上的簽下、拍照先鎖住
+    async function writePeople(list, tier, note) {
+        if (!list.length || People.busy) return 0;
+        People.busy = true;
+        if (note) toast(note);
+        let n = 0;
+        try { n = await People.write(list, tier); }
+        catch (e) { console.warn('[RAW] 候選人資料沒寫成', e); }
+        finally { People.busy = false; }
+        if (!n) toast('候選人的資料沒寫成（模型沒回），先用預設的', 'bad');
+        if (root) renderAll();
+        return n;
+    }
+    function openProfile(id) {
+        const st = R().get(), p = (st.members || []).concat(st.scoutPool || []).find(x => x.id === id);
+        if (!p || !p.profile) return;
+        const f = p.profile, row = (k, v) => v ? `<div class="rawa-prof-row"><b>${k}</b><p>${esc(v)}</p></div>` : '';
+        sheet(p.name + (p.age ? `・${p.age} 歲` : ''), `${f.tagline ? `<p class="rawa-prof-tag">${esc(f.tagline)}</p>` : ''}
+${row('怎麼遇到的', f.found)}${row('日常', f.life)}${row('個性', f.personality)}${row('為什麼想出道', f.why)}${row('小習慣', f.habits)}${row('講話', f.voice)}
+<blockquote>${esc(p.note)}<br>— 黎昂</blockquote>
+${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="scout">${fa('fa-arrow-left')}回星探</button></div>` : ''}`);
     }
     async function shootPhotos() {
         const step = (t) => { Photos.note = t; const n = root && root.querySelector('[data-r="shoot-note"]'); if (n) n.textContent = t; };
@@ -834,7 +945,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         const t = e.target;
         const r = R();
         const team = t.closest('[data-team]');
-        if (team) { r.startGame(team.dataset.team); ui.sel = null; setupLooks(); return; }
+        if (team) { r.startGame(team.dataset.team); ui.sel = null; writePeople(r.get().members.slice(), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); return; }
         const pk = t.closest('[data-proj-kind]');
         if (pk) { ui.projKind = pk.dataset.projKind; openProj(); return; }
         const pm = t.closest('[data-proj-m]');
@@ -863,7 +974,9 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             return;
         }
         const tier = t.closest('[data-tier]');
-        if (tier) { if (r.scoutRoll(tier.dataset.tier)) { Looks.assign().then(() => openScout()); openScout(); } return; }
+        if (tier) { if (r.scoutRoll(tier.dataset.tier)) { const pool = (r.get().scoutPool || []).slice(); writePeople(pool, tier.dataset.tier).then(() => Looks.assign()).then(() => { if (root && root.querySelector('[data-cand-photo]')) openScout(); }); openScout(); } return; }
+        const pf = t.closest('[data-profile]');
+        if (pf) { openProfile(pf.dataset.profile); return; }
         const sg = t.closest('[data-sign]');
         if (sg) { const c = (r.get().scoutPool || []).find(x => x.id === sg.dataset.sign); if (r.sign(sg.dataset.sign)) { toast(`簽下${c ? c.name : ''}`, 'good'); if (c) Hairs.make(c.id); } openScout(); return; }
         const pyb = t.closest('[data-play]');
