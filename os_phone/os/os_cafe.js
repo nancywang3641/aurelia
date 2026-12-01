@@ -137,8 +137,34 @@
     const WEEK_TREND_W = 1.0, WEEK_TREND_MUL = 1.2, WEEK_HOT_W = 1.0, WEEK_HOT_MUL = 1.3, WEEK_MUL_MAX = 1.5;
     function _isHot(m) { return !!(_week && _week.hot && m && m.garden && m.garden[_week.hot]); }
     function _isTrend(m) { return !!(_week && _week.trend && _week.trend.length && m && (m.tags || []).some(t => _week.trend.includes(t))); }
-    function _weekMul(m) { return Math.min(WEEK_MUL_MAX, (_isTrend(m) ? WEEK_TREND_MUL : 1) * (_isHot(m) ? WEEK_HOT_MUL : 1)); }
-    async function _weekLoad() { try { _week = await _get(K_WEEK, null); } catch (e) {} return _week; }
+    function _cropMenu(m) { return !!(m && m.garden && Object.keys(m.garden).some(id => !m.garden[id].c)); }
+    function _weekMul(m, day) {
+        const ev = _eventOn(day == null ? _dayNum(Date.now()) : day);
+        const e = ev === 'farm' && _cropMenu(m) ? 1.3 : ev === 'beans' ? 1.15 : 1;
+        return Math.min(WEEK_MUL_MAX, (_isTrend(m) ? WEEK_TREND_MUL : 1) * (_isHot(m) ? WEEK_HOT_MUL : 1) * e);
+    }
+    async function _weekLoad() {
+        try { _week = await _get(K_WEEK, null); } catch (e) {}
+        try { const sh = await _get(K_SHOP, null); _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, (sh && sh.gear) || {}); _event = (sh && sh.event) || null; } catch (e) {}
+        return _week;
+    }
+    // 🛠 設備（12-02：書咖的錢要有地方花）：各兩級，買了就一直在。冰箱＝料多放一天；咖啡機＝補貨、出餐快；裝潢＝店裡比較不容易髒
+    const GEAR = {
+        fridge: { name: '大冰箱', icon: 'fa-snowflake', price: [800, 2000], lv: ['料多放一天', '料再多放一天'] },
+        machine: { name: '咖啡機', icon: 'fa-mug-hot', price: [800, 2000], lv: ['補貨、出餐快四分之一', '補貨、出餐快一半'] },
+        decor: { name: '裝潢', icon: 'fa-couch', price: [800, 2000], lv: ['店裡變髒慢兩成', '店裡變髒慢四成'] },
+    };
+    let _gear = { fridge: 0, machine: 0, decor: 0 }, _event = null;
+    function _shelf() { return CAFE_CFG.fund.shelfDays + (_gear.fridge || 0); }
+    // 📅 這週的店內活動（三選一，一週選一次、花錢買這週的效果）：週一換週
+    const EVENTS = {
+        farm: { name: '後院產地週', icon: 'fa-seedling', price: 400, desc: '用後院作物做的菜客人比較想點、賣貴三成' },
+        reading: { name: '讀書會包場', icon: 'fa-book-open', price: 800, desc: '常客來店的機會多一成' },
+        beans: { name: '精品豆特展', icon: 'fa-certificate', price: 1200, desc: '每杯都賣貴一成半，來店的機會多半成' },
+    };
+    function _wk(day) { return Math.floor((day + 3) / 7); }   // 週一起算的第幾週（1970-01-01 是週四）
+    function _eventOn(day) { return _event && _event.wk === _wk(day) && EVENTS[_event.id] ? _event.id : null; }
+    const CLEAN_SUB = { price: 250, days: 7, dirt: 40 };   // 🧽 清潔合約：一週 250，每天打烊來掃（髒度 −40、冰箱過期的倒掉）
     // 跨日＝體力回滿（讀的時候就算好，不用等結算寫回）
     function _freshFund(f, today) {
         const F = CAFE_CFG.fund;
@@ -170,7 +196,7 @@
     async function _fundOrNull() { try { return await getFund(); } catch (e) { return null; } }   // 畫面用：讀不到就顯示「—」
     // 一批料在某天某時刻能不能用：那批上架那天起放 shelfDays 天；上架那天要到上架時間（她備的＝9 點、店員當天補的＝補好那刻）
     function _usable(b, day, t) {
-        return b.day <= day && day - b.day < CAFE_CFG.fund.shelfDays && (b.day < day || b.t <= t);
+        return b.day <= day && day - b.day < _shelf() && (b.day < day || b.t <= t);
     }
     // 這杯在某天某時刻「料備好了、還沒用掉」的份數
     function _avail(stock, used, id, day, t) {
@@ -712,6 +738,7 @@
             if (recId && m.id === recId) w += 1;   // 店員推薦的那杯
             if (_isTrend(m)) w += WEEK_TREND_W;   // 這週流行的口味
             if (_isHot(m)) w += WEEK_HOT_W;       // 這週後院熱門作物做的
+            if (_eventOn(day) === 'farm' && _cropMenu(m)) w += 0.8;   // 後院產地週
             w *= 0.7 + Math.random() * 0.6;   // 一點隨機,別天天同一杯
             if (w > bestW) { bestW = w; best = { m, state }; }
         }
@@ -850,7 +877,7 @@
         let pantry0 = {};
         try { pantry0 = JSON.parse(JSON.stringify((await _panLoad()).items || {})); } catch (e) { pantry0 = {}; }
         const crew = (HIRE && HIRE._pure) ? HIRE._pure.crewSession({ staff2: staff2 || {}, tally: tallyLive, menu, stock, used, coins: fund0.coins, today, nowMin, from: crewFrom,
-            unitCost: _unitCost, avail: _avail, mkId: _mkId, rand: Math.random, minder, qAvg: shop.qAvg, hyg: shop.hyg, shelfDays: CAFE_CFG.fund.shelfDays,
+            unitCost: _unitCost, avail: _avail, mkId: _mkId, rand: Math.random, minder, qAvg: shop.qAvg, hyg: shop.hyg, shelfDays: _shelf(), gear: _gear, cleanUntil: shop.cleanUntil || 0,
             pantry: pantry0, planMax: _planMax, plan: _batchPlan, panTake: (items, use) => _panTake({ items }, use) }) : null;
         const HY = (HIRE && HIRE._pure && HIRE._pure.HYG) || {};   // 🧹 店況的數字（蟲鼠、吃壞肚子的機率）
         const qBoost = ((shop.qAvg != null ? shop.qAvg : 50) - 50) * 0.004;   // 🧠 最近幾班服務分＝客人多常回來（小斐：回頭率 +(Q−50)×0.4 個百分點）
@@ -879,7 +906,7 @@
                     }
                     continue;
                 }
-                const p = Math.min(0.9, Math.max(0.12, st.incl * (0.45 + Math.min(0.45, (shop.popularity || 0) / 150)) + qBoost - (st.badUntil > day ? 0.15 : 0)));
+                const p = Math.min(0.9, Math.max(0.12, st.incl * (0.45 + Math.min(0.45, (shop.popularity || 0) / 150)) + qBoost + _evVisit(day) - (st.badUntil > day ? 0.15 : 0)));
                 if (Math.random() >= p) continue;
                 st.visits++; coming.add(r.key);
                 book({ day, t, key: r.key, name: r.name });
@@ -893,7 +920,7 @@
                 if (coming.has(g.key)) continue;   // 已經被揪來了
                 const t = ty.from + Math.floor(Math.random() * Math.max(1, ty.to - ty.from));
                 if (t < openCut) continue;
-                const p = Math.min(0.9, Math.max(0.12, (st.incl || ty.freq) * (0.45 + Math.min(0.45, (shop.popularity || 0) / 150)) + qBoost - (st.badUntil > day ? 0.15 : 0)));
+                const p = Math.min(0.9, Math.max(0.12, (st.incl || ty.freq) * (0.45 + Math.min(0.45, (shop.popularity || 0) / 150)) + qBoost + _evVisit(day) - (st.badUntil > day ? 0.15 : 0)));
                 if (Math.random() >= p) continue;
                 st.visits++; coming.add(g.key);
                 const e = { day, t, key: g.key, name: g.name };
@@ -1018,7 +1045,7 @@
             const gap = it.lastDay ? day - it.lastDay : 0;
             it.streak = (day - it.lastDay === 1) ? it.streak + 1 : 1;
             it.count++; it.lastDay = day;
-            const paid = Math.max(1, Math.round(m.price * (sv ? sv.mul : 1) * _weekMul(m)));
+            const paid = Math.max(1, Math.round(m.price * (sv ? sv.mul : 1) * _weekMul(m, day)));
             st.spend = (st.spend || 0) + paid;
             let lineKey = pick.state;
             if (gap > 7 && it.count > 1) lineKey = 'comeback';
@@ -1051,7 +1078,7 @@
             const more = (why) => {
                 const x2 = _avail(stock, used, m.id, day, e.t) > 0 ? m : menu.find(z => z.id !== m.id && _avail(stock, used, z.id, day, e.t) > 0);
                 if (!x2 || !_take(stock, used, x2.id, day, e.t)) return;
-                const p2 = Math.max(1, Math.round(x2.price * (sv ? sv.mul : 1) * _weekMul(x2)));
+                const p2 = Math.max(1, Math.round(x2.price * (sv ? sv.mul : 1) * _weekMul(x2, day)));
                 x2.sold = (x2.sold || 0) + 1; earned += p2; cupsAdded++; st.spend += p2;
                 tal(day, x2.id, 0); if (crew) { crew.earn(p2); crew.sold(x2.id, day, e.t); }
                 log({ item: x2.name, line: why + '又多點了一份' + x2.name + '。', price: p2, addOn: true });
@@ -1116,7 +1143,7 @@
                 for (const b of (stockNow[id] || [])) {
                     const left = (b.qty || 0) - (used[b.id] || 0);
                     if (left <= 0) continue;
-                    if (b.day <= today - CAFE_CFG.fund.shelfDays) { wasteQty += left; wasteCost += left * (b.unit || 0); continue; }
+                    if (b.day <= today - _shelf()) { wasteQty += left; wasteCost += left * (b.unit || 0); continue; }
                     keep.push(Object.assign({}, b, { qty: left }));
                 }
                 if (keep.length) stockNow[id] = keep; else delete stockNow[id];
@@ -1125,7 +1152,7 @@
             if (crewR) for (const x of crewR.batches) {
                 const left = x.batch.qty - (used[x.batch.id] || 0);
                 if (left <= 0) continue;
-                if (x.batch.day <= today - CAFE_CFG.fund.shelfDays) { wasteQty += left; wasteCost += left * (x.batch.unit || 0); continue; }
+                if (x.batch.day <= today - _shelf()) { wasteQty += left; wasteCost += left * (x.batch.unit || 0); continue; }
                 (stockNow[x.menuId] || (stockNow[x.menuId] = [])).push(Object.assign({}, x.batch, { qty: left }));
             }
             // 店員備料用掉的倉庫料（後院作物、蛋奶蜜）：照最新那份倉庫扣
@@ -1183,6 +1210,52 @@
 
     // ── 對外資料 API(事件/好感度後續掛這)──
     // 🧹 叫清潔公司（她按的）：店裡、冰箱、蟲鼠一次處理；錢從書咖帳戶出
+    function _evVisit(day) { const ev = _eventOn(day); return ev === 'reading' ? 0.1 : ev === 'beans' ? 0.05 : 0; }
+    // 買設備、選這週的活動、簽清潔合約：錢從書咖帳戶出（跟結算同一條排隊）
+    function _spend(price, fn) {
+        return _locked(async () => {
+            const shop = await _getStrict(K_SHOP, { popularity: 0, revenue: 0, cups: 0, lastDay: 0 });
+            const fd = await _fundLoad();
+            const r = fn(shop, _dayNum(Date.now()));
+            if (!r.ok) return r;
+            if (fd.coins < r.cost) return { ok: false, why: '帳戶不夠（要 ' + r.cost + '，剩 ' + fd.coins + '）' };
+            fd.coins -= r.cost;
+            r.apply(shop);
+            await _setStrict(K_FUND, fd); await _setStrict(K_SHOP, shop);
+            _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, shop.gear || {}); _event = shop.event || null;
+            return { ok: true, cost: r.cost, text: r.text };
+        });
+    }
+    function buyGear(kind) {
+        const g = GEAR[kind];
+        if (!g) return Promise.resolve({ ok: false, why: '沒有這樣設備' });
+        return _spend(0, (shop) => {
+            const lv = (shop.gear && shop.gear[kind]) || 0;
+            if (lv >= g.price.length) return { ok: false, why: g.name + '已經是最好的了' };
+            return { ok: true, cost: g.price[lv], text: g.name + (lv ? '升級' : '') + '：' + g.lv[lv], apply: (sh) => { sh.gear = Object.assign({}, sh.gear || {}, { [kind]: lv + 1 }); } };
+        });
+    }
+    function setEvent(id) {
+        const e = EVENTS[id];
+        if (!e) return Promise.resolve({ ok: false, why: '沒有這個活動' });
+        return _spend(0, (shop, day) => {
+            if (shop.event && shop.event.wk === _wk(day)) return { ok: false, why: '這週已經辦了' + ((EVENTS[shop.event.id] || {}).name || '活動') + '，下週一再選' };
+            return { ok: true, cost: e.price, text: '這週辦' + e.name + '：' + e.desc, apply: (sh) => { sh.event = { id, wk: _wk(day) }; } };
+        });
+    }
+    function signClean() {
+        return _spend(0, (shop, day) => {
+            const from = Math.max(shop.cleanUntil || 0, day - 1);
+            return { ok: true, cost: CLEAN_SUB.price, text: '清潔合約簽到 ' + (from + CLEAN_SUB.days) + ' 日', apply: (sh) => { sh.cleanUntil = from + CLEAN_SUB.days; } };
+        });
+    }
+    // 給員工頁畫「經營」那一塊
+    async function shopPlan() {
+        await _weekLoad();
+        const shop = await _get(K_SHOP, null) || {};
+        const today = _dayNum(Date.now());
+        return { gear: _gear, GEAR, EVENTS, event: _eventOn(today), cleanUntil: shop.cleanUntil || 0, today, CLEAN_SUB, weekEnd: _wk(today) * 7 + 3 };
+    }
     function cleanShop() {
         return _locked(async () => {
             const HIRE = win.OS_CAFE_HIRE || window.OS_CAFE_HIRE;
@@ -1711,6 +1784,6 @@
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
         isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
-    win.OS_CAFE = window.OS_CAFE = { cleanShop, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b };   // _settle=console 診斷用
+    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b };   // _settle=console 診斷用
     console.log('[Cafe] 書咖經營系統就緒');
 })();

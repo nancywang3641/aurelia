@@ -23,6 +23,13 @@
     const DELAY = [120, 90, 60, 45, 30];         // 手腳：賣完後幾分鐘補好
     const SWEET = [0, 0.05, 0.1, 0.18, 0.25];    // 嘴甜：賣完時客人改點的機率多加多少
     const ABSENT = [0.2, 0.12, 0.05, 0.02, 0];   // 勤快：這班請假或遲到的機率（一半一半）
+    // 🎓 進修（12-02：書咖的錢要有地方花）：花錢送員工去上課，那天請假，回來那項本事 +1（最高 5）、日薪 +TRAIN_WAGE。
+    //   同一門課上第 1、2、3 次的學費照 TRAIN_COST；上過課的人每週有機會被別家挖走（POACH），對老闆好感越高越不會走（≥70 不會走）
+    const TRAIN = { hand: { name: '出餐課', note: '補貨、出餐更快' }, acct: { name: '備料課', note: '看帳備料更準' }, sweet: { name: '待客課', note: '客人改點、服務分更高' } };
+    const TRAIN_COST = [300, 600, 1200], TRAIN_WAGE = 3, POACH_PER = 0.04, POACH_MAX = 0.3;
+    // 🛠 設備（os_cafe.js 的 GEAR，交進 crewSession 的 o.gear）：咖啡機＝補貨、出餐等待乘 SPEED；裝潢＝變髒乘 DIRT
+    const GEAR_SPEED = [1, 0.75, 0.5], GEAR_DIRT = [1, 0.8, 0.6];
+    function _trainN(m) { return Object.values(m.train || {}).reduce((a, n) => a + (n || 0), 0); }
     const SHIFT = {
         am: { start: 510, end: 930, label: '早班', share: 1 },     // 08:30 上班先把當天的料備好；做到 15:30
         pm: { start: 930, end: 1320, label: '晚班', share: 0.5 },  // 15:30 上班看剩多少、補到打烊
@@ -358,6 +365,12 @@
                 const r = NB.dawn(c, ev.day, { bossDay, rand });
                 if (r.notes.includes('want_quit')) note(ev.day, ev.t, ev.slot, m, 'mood', '看起來不太想做了（好感 ' + c.fav + '、心情 ' + c.mood + '）；誇獎或加薪可以留住他');
                 if (r.quit) { gone[ev.slot] = true; quit.push({ slot: ev.slot, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '跟老闆說不做了，辭職走了'); return; }
+                // 🎓 上過課的人：每週（到職那天的星期幾）有機會被別家挖走，對老闆好感越高越不會走
+                const tn = _trainN(m), sd = m.startDay || 0;
+                if (tn && ev.day > sd && (ev.day - sd) % 7 === 0) {
+                    const p = Math.min(POACH_MAX, POACH_PER * tn * (c.fav >= 70 ? 0 : c.fav >= 40 ? 1 : 2));
+                    if (p && rand() < p) { gone[ev.slot] = true; quit.push({ slot: ev.slot, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '被別家用更高的薪水挖走了（上過 ' + tn + ' 堂課，對你的好感 ' + c.fav + '）'); return; }
+                }
                 if (m.offDay === ev.day) { setDuty(key, { sid: m.sid, off: 'rest' }); note(ev.day, ev.t, ev.slot, m, 'rest', lab + '放假，今天這班沒人顧'); return; }
             }
             const pay = c ? Math.round(m.wage * ((NB.TIERS[c.tier] || NB.TIERS.mid).pay)) : m.wage;
@@ -410,7 +423,7 @@
             if (!on) return;
             const flag = day + ':r:' + id;
             if (duty[flag]) return;
-            const at = t + DELAY[_clamp(on.m.stats.hand, 1, 5) - 1];
+            const at = t + Math.round(DELAY[_clamp(on.m.stats.hand, 1, 5) - 1] * GEAR_SPEED[_clamp((o.gear || {}).machine || 0, 0, 2)]);
             if (at >= duty[day + ':' + on.slot].to) return;
             setDuty(flag, 1);
             push({ kind: 'restock', day, t: at, slot: on.slot, sid: on.m.sid, id, soldAt: t });
@@ -428,7 +441,7 @@
         function hClose(ev) {
             const day = ev.day;
             setDuty(day + ':close', 1);
-            hy.dirt = _clamp(hy.dirt + HYG.perDay, 0, 100);
+            hy.dirt = _clamp(hy.dirt + HYG.perDay * GEAR_DIRT[_clamp((o.gear || {}).decor || 0, 0, 2)], 0, 100);
             // 今天是最後一天能賣、還剩的料：明天就過期了，記成「還在冰箱」，要有人倒（結算寫回時那批會從庫存消失，但冰箱裡的還在）
             for (const id of Object.keys(o.stock || {})) for (const b of (o.stock[id] || [])) {
                 if (b.day + shelfDays - 1 !== day) continue;
@@ -437,9 +450,14 @@
             }
             if (hy.stale.length > 12) hy.stale = hy.stale.slice(-12);
             if (o.minder) hy.dirt = Math.max(0, hy.dirt - HYG.minderClean);
+            // 🧽 清潔合約（os_cafe.js signClean）：簽著的那幾天打烊後有人來掃、把冰箱過期的倒掉（蟲鼠還是要叫清潔公司或靠一直乾淨）
+            if ((o.cleanUntil || 0) >= day) {
+                hy.dirt = Math.max(0, hy.dirt - 40); if (hy.stale.length) hy.stale = [];
+                note(day, ev.t, null, shopM, 'shop', '清潔合約的人打烊後來掃過、清了冰箱');
+            }
+            // 停業整頓（12-02 改）：以前那天整間免費大掃除＝擺爛被罰一次就滿血；現在只是不營業，店裡照舊，要自己叫清潔公司或簽合約
             if (hy.closed === day) {
-                hy.dirt = 10; hy.pest = null; hy.stale = []; hy.cleanStreak = 0;
-                note(day, ev.t, null, shopM, 'shop', '停業這天整間大掃除過了，明天照常開門');
+                note(day, ev.t, null, shopM, 'shop', '停業整頓一天，沒有營業；店裡還是要有人打掃才過得了下次檢查');
             } else if (hy.pest) {
                 hy.cleanStreak = hy.dirt <= 25 ? (hy.cleanStreak || 0) + 1 : 0;
                 if (hy.cleanStreak >= HYG.pestGone) { note(day, ev.t, null, shopM, 'shop', '店裡一直很乾淨，' + PEST[hy.pest] + '找不到吃的，搬走了'); hy.pest = null; hy.cleanStreak = 0; }
@@ -525,7 +543,7 @@
                 if (!on) return Object.assign(base, o.minder ? { nobody: false, leave: 0, mul: 1, q: 50, wait: 8 + crowd * 2, soothe: 0.4, who: '小機' } : { nobody: true, leave: NOBODY.leave, mul: NOBODY.price, poisonMul: 1.5 });
                 const q = qNow(day, on.slot, on.m);
                 const cw = cardOf(on.m);
-                base.wait = Math.round(4 + (5 - _clamp(on.m.stats.hand, 1, 5)) * 2.5 + crowd * 2 + (cw && cw.sta < 40 ? 4 : 0));
+                base.wait = Math.round((4 + (5 - _clamp(on.m.stats.hand, 1, 5)) * 2.5 + crowd * 2 + (cw && cw.sta < 40 ? 4 : 0)) * GEAR_SPEED[_clamp((o.gear || {}).machine || 0, 0, 2)]);
                 base.soothe = (_clamp(on.m.stats.sweet, 1, 5) * 10 + 20) / 100;
                 base.poisonMul = cw ? (cw.pk === 'perfect' ? 0.5 : 1) * (cw.quirk === 'clumsy' ? 1.5 : 1) : 1;
                 let mul = 0.85 + q / 100 * 0.3;
@@ -535,7 +553,7 @@
                 if (x.addOn > 0) { x.addOn--; addOn = true; }
                 return Object.assign(base, { nobody: false, leave: 0, mul, addOn, q, who: on.m.name });
             },
-            mess(n) { hy.dirt = _clamp(hy.dirt + (n == null ? HYG.perGuest : n), 0, 100); },   // 客人坐過＝變髒
+            mess(n) { hy.dirt = _clamp(hy.dirt + (n == null ? HYG.perGuest : n) * GEAR_DIRT[_clamp((o.gear || {}).decor || 0, 0, 2)], 0, 100); },   // 客人坐過＝變髒
             complain(day, why, w) { hy.complaints.push({ day, why, w: w || 1 }); },             // 正式客訴（打電話給衛生局那種）
             popHit(n) { popAdd += n; },
             chatted(day, t) { const on = onDuty(day, t); if (!on) return; const c = cardOf(on.m); if (c) NB.bump(c, { mood: 2 }); },   // 客人跟店員聊兩句
@@ -738,6 +756,29 @@
             return [{ ok: true, line: r.line }, true];
         });
     }
+    // 🎓 送去上課：skill＝hand／acct／sweet；那班請假一天去上課（跟放假同一套 offDay），本事 +1、日薪 +TRAIN_WAGE
+    function train(slot, skill) {
+        return _mut(async (s2, b) => {
+            const m = s2.slots[slot], T = TRAIN[skill];
+            if (!m || !T) return [{ ok: false, why: '這班沒人' }, false];
+            const now = Date.now(), today = b.dayNum(now);
+            const day = b.minOf(now) < SHIFT[slot].start ? today : today + 1;
+            if (m.offDay != null && m.offDay >= day) return [{ ok: false, why: m.name + '那天已經排了放假或上課' }, false];
+            const n = (m.train && m.train[skill]) || 0;
+            if (n >= TRAIN_COST.length) return [{ ok: false, why: m.name + '這門課已經上滿了' }, false];
+            if (_clamp(m.stats[skill], 1, 5) >= 5) return [{ ok: false, why: '老師說' + m.name + '這方面已經很厲害了，不用上' }, false];
+            const cost = TRAIN_COST[n];
+            const fd = await b.fundLoad();
+            if (fd.coins < cost) return [{ ok: false, why: '帳戶不夠（學費 ' + cost + '）' }, false];
+            fd.coins -= cost; await b.set('fund', fd);
+            m.offDay = day;
+            m.stats = Object.assign({}, m.stats, { [skill]: _clamp(m.stats[skill], 1, 5) + 1 });
+            m.train = Object.assign({}, m.train || {}, { [skill]: n + 1 });
+            m.wage = (m.wage || 0) + TRAIN_WAGE;
+            _log(s2, b, 'boss', m, (day === today ? '今天' : '明天') + '去上' + T.name + '（學費 ' + cost + '），回來' + T.note + '，日薪 +' + TRAIN_WAGE, slot);
+            return [{ ok: true, line: (day === today ? '今天' : '明天') + '去上' + T.name + '，回來' + T.note }, true];
+        });
+    }
     // 過期的應徵者消失（面過、在等通知的寫一行）
     function expire() {
         return _mut(async (s2, b) => {
@@ -910,6 +951,12 @@
             '.och-mems{display:flex;flex-wrap:wrap;gap:3px;}.och-mem{padding:1px 6px;border-radius:9px;background:rgba(122,79,45,.08);color:#8a6a4a;font-size:10px;}' +
             '.och-boss{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;border-top:1px dashed rgba(160,120,80,.25);}' +
             '.och-boss button{flex:1 1 auto;min-width:0;background:rgba(122,79,45,.06);border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 6px;cursor:pointer;font-size:10.5px;font-weight:700;white-space:nowrap;}.och-boss button:hover{background:#f6ead8;}.och-boss button:disabled{opacity:.4;cursor:default;}' +
+            '.och-train{border-top:0;padding-top:0;align-items:center;}.och-train-lab{font-size:10.5px;color:#8a6a4a;font-weight:800;white-space:nowrap;margin-right:2px;}' +
+            '.och-plan{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.72);}' +
+            '.och-plan-h{font-size:10.5px;font-weight:800;color:#8a6a4a;letter-spacing:.04em;margin-top:2px;}' +
+            '.och-plan-row{display:flex;align-items:center;gap:8px;min-width:0;}.och-plan-row>i{width:18px;text-align:center;color:#a9744a;}.och-plan-row.on>i{color:#4e8155;}' +
+            '.och-plan-main{display:flex;flex-direction:column;min-width:0;flex:1;}.och-plan-main b{font-size:12px;color:#5a4030;}.och-plan-main small{font-size:10.5px;color:#8a6a4a;line-height:1.4;}' +
+            '.och-plan-btn{flex-shrink:0;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-plan-btn:hover{background:#f6ead8;}.och-plan-btn:disabled{opacity:.45;cursor:default;}' +
             '.och-shop{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;border-radius:10px;background:rgba(186,134,79,.08);color:#6d4425;font-size:11.5px;margin-bottom:8px;}.och-shop b{font-weight:800;}' +
             '.och-hyg{align-items:center;}.och-red{color:#a14444;font-weight:700;}.och-clean{margin-left:auto;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-clean:hover{background:#f6ead8;}.och-clean:disabled{opacity:.45;cursor:default;}' +
             '@media (max-width:420px){.och-slot-main{flex-direction:column;}.och-pic{width:46px;height:68px;}}';
@@ -934,8 +981,10 @@
             '店況：客人坐過、每天打烊，店裡都會變髒；店員會自己挑時間擦桌、整理書櫃（越髒越會去擦），小機值班每天打烊會順手掃一次。太髒服務分會掉、客人心情變差；髒度 60 以上，晚上可能跑出老鼠或蟑螂，客人看到多半直接走，要連幾天保持乾淨才會搬走。\n' +
             '備的料放滿兩天就過期，要有人倒掉：店員備料時會看一眼冰箱，也會挑時間清冰箱。沒倒掉的話，偶爾會被拿去用，客人回家吃壞肚子。\n' +
             '客人等太久會抱怨（嘴甜的店員安撫得了），再久就走掉，之後一陣子比較少來；心情好的會多點一份、說很喜歡這裡（店員會記得）。\n' +
-            '一週內客訴（等太久走掉、看到蟲鼠、吃壞肚子、嫌髒）累積 4 件，衛生局一兩天內會來檢查；平常也偶爾突然抽查。乾淨＝人氣 +5；有點髒或冰箱有過期的料＝警告罰 ' + HYG.fineWarn + '；有蟲鼠、很髒或有人吃壞肚子＝不合格罰 ' + HYG.fineFail + '，隔天停業整頓（那天會整間大掃除）。\n' +
-            '不想等店員慢慢清，可以按「叫清潔公司」：' + HYG.cleanCost + '，有蟲鼠多 ' + HYG.pestCost + '，店裡、冰箱、蟲鼠一次處理好。' } });
+            '一週內客訴（等太久走掉、看到蟲鼠、吃壞肚子、嫌髒）累積 4 件，衛生局一兩天內會來檢查；平常也偶爾突然抽查。乾淨＝人氣 +5；有點髒或冰箱有過期的料＝警告罰 ' + HYG.fineWarn + '；有蟲鼠、很髒或有人吃壞肚子＝不合格罰 ' + HYG.fineFail + '，隔天停業整頓一天（不營業，店裡照舊，要自己找人打掃）。\n' +
+            '不想等店員慢慢清，可以按「叫清潔公司」：' + HYG.cleanCost + '，有蟲鼠多 ' + HYG.pestCost + '，店裡、冰箱、蟲鼠一次處理好。\n\n' +
+            '上課：送店員去上出餐課、備料課或待客課，那天他請假去上課，回來那項本事變好、日薪 +' + TRAIN_WAGE + '。同一門課學費 ' + TRAIN_COST.join('、') + '，最多上三次；已經很厲害的老師會說不用上。上過課的人，每週有機會被別家挖走：對妳的好感 70 以上不會走，40 以下最容易走，上越多堂越搶手。\n' +
+            '經營：設備（大冰箱讓料多放一天、咖啡機讓補貨和出餐更快、裝潢讓店裡比較不容易髒）買了就一直在；這週的店內活動三選一，每週一換；清潔合約一週一簽，簽著的天數每天打烊有人來掃、清冰箱（蟲鼠還是要叫清潔公司）。' } });
     }
     function _picCls(x, uniform) { return uniform ? 'och-uni-' + (x.gender === 'm' ? 'm' : 'f') : 'och-look-' + x.look; }
     function _cardsHtml(x) { return '<span class="och-cards">' + (x.cards.pers || []).map(p => '<i class="och-card">' + _esc(p) + '</i>').join('') + '<i class="och-card och-exp">' + _esc(x.cards.exp) + '</i></span>'; }
@@ -970,7 +1019,11 @@
             (v ? '<div class="och-bars">' + bar('體力', v.sta) + bar('心情', v.mood) + bar('好感', v.fav) + '</div>' +
                 (v.mem.length ? '<span class="och-mems">' + v.mem.map(x => '<i class="och-mem">記得：' + _esc(x.name) + '（' + x.left + ' 天）</i>').join('') + '</span>' : '') +
                 '<div class="och-boss">' + bossBtn('praise', 'fa-thumbs-up', '誇獎') + bossBtn('treat', 'fa-cookie-bite', '請吃') + bossBtn('raise', 'fa-arrow-up', '加薪') +
-                bossBtn('cut', 'fa-arrow-down', '扣薪') + bossBtn('scold', 'fa-bullhorn', '責備') + bossBtn('rest', 'fa-umbrella-beach', '放假') + '</div>' : '') +
+                bossBtn('cut', 'fa-arrow-down', '扣薪') + bossBtn('scold', 'fa-bullhorn', '責備') + bossBtn('rest', 'fa-umbrella-beach', '放假') + '</div>' +
+                '<div class="och-boss och-train"><span class="och-train-lab"><i class="fa-solid fa-graduation-cap"></i> 上課</span>' + Object.keys(TRAIN).map(k => {
+                    const n = (m.train && m.train[k]) || 0;
+                    return '<button data-train="' + k + '" data-slot="' + slot + '"' + (n >= TRAIN_COST.length ? ' disabled' : '') + '>' + TRAIN[k].name + (n >= TRAIN_COST.length ? '（上滿了）' : '（' + TRAIN_COST[n] + '）') + '</button>';
+                }).join('') + '</div>' : '') +
             '<button class="och-fire" data-slot="' + slot + '"><i class="fa-solid fa-door-open"></i> 請他走</button></div>';
     }
     function _daysLeft(t) { return Math.max(1, Math.ceil((t - Date.now()) / DAY_MS)); }
@@ -1047,10 +1100,32 @@
                     ((h.dirt >= 30 || h.pest || h.stale.length) ? '<button class="och-clean"><i class="fa-solid fa-broom"></i> 叫清潔公司（' + cost + '）</button>' : '') + '</div>';
             }
         } catch (e) {}
+        // 🛠 經營：設備、這週的店內活動、清潔合約（os_cafe.js 的 shopPlan／buyGear／setEvent／signClean）
+        let planHtml = '';
+        try {
+            const C = win.OS_CAFE || window.OS_CAFE;
+            const P = C && C.shopPlan ? await C.shopPlan() : null;
+            if (P) {
+                const md = (d) => { const x = new Date(d * DAY_MS + new Date().getTimezoneOffset() * 60000); return (x.getMonth() + 1) + '/' + x.getDate(); };
+                const gear = Object.keys(P.GEAR).map(k => {
+                    const g = P.GEAR[k], lv = P.gear[k] || 0, top = lv >= g.price.length;
+                    return '<div class="och-plan-row"><i class="fa-solid ' + g.icon + '"></i><span class="och-plan-main"><b>' + g.name + '</b><small>' + (lv ? '第 ' + lv + ' 級：' + _esc(g.lv[lv - 1]) : '還沒買') + (top ? '' : '・下一級：' + _esc(g.lv[lv])) + '</small></span>' +
+                        '<button class="och-plan-btn" data-gear="' + k + '"' + (top ? ' disabled' : '') + '>' + (top ? '最好了' : (lv ? '升級' : '買') + '（' + g.price[lv] + '）') + '</button></div>';
+                }).join('');
+                const ev = P.event ? P.EVENTS[P.event] : null;
+                const evHtml = ev
+                    ? '<div class="och-plan-row on"><i class="fa-solid ' + ev.icon + '"></i><span class="och-plan-main"><b>這週：' + ev.name + '</b><small>' + _esc(ev.desc) + '・到 ' + md(P.weekEnd) + '（週日）</small></span></div>'
+                    : Object.keys(P.EVENTS).map(k => { const e = P.EVENTS[k]; return '<div class="och-plan-row"><i class="fa-solid ' + e.icon + '"></i><span class="och-plan-main"><b>' + e.name + '</b><small>' + _esc(e.desc) + '</small></span><button class="och-plan-btn" data-event="' + k + '">辦（' + e.price + '）</button></div>'; }).join('');
+                const on = P.cleanUntil >= P.today;
+                const cleanHtml = '<div class="och-plan-row' + (on ? ' on' : '') + '"><i class="fa-solid fa-spray-can-sparkles"></i><span class="och-plan-main"><b>清潔合約</b><small>' + (on ? '簽到 ' + md(P.cleanUntil) + '，每天打烊有人來掃、清冰箱' : '沒簽：簽了一週每天打烊有人來掃、清冰箱') + '</small></span><button class="och-plan-btn" data-clean-sub="1">' + (on ? '再簽一週' : '簽一週') + '（' + P.CLEAN_SUB.price + '）</button></div>';
+                planHtml = '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-store"></i> 經營</span></div>' +
+                    '<div class="och-plan"><span class="och-plan-h">設備</span>' + gear + '<span class="och-plan-h">這週的店內活動</span>' + evHtml + '<span class="och-plan-h">打掃</span>' + cleanHtml + '</div>';
+            }
+        } catch (e) { console.warn('[CafeHire] 經營那塊沒畫成', e); }
         if (!mine()) return;
         body.innerHTML = '<div class="och-wrap">' +
             '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-id-card"></i> 班表</span>' + (A && A.helpBtn ? A.helpBtn('cafe_crew') : '') + '</div>' + shopHtml +
-            '<div class="och-slots">' + _slotHtml(s2, 'am', b) + _slotHtml(s2, 'pm', b) + '</div>' +
+            '<div class="och-slots">' + _slotHtml(s2, 'am', b) + _slotHtml(s2, 'pm', b) + '</div>' + planHtml +
             '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-bullhorn"></i> 徵人</span><span class="oc-section-note">' + (s2.applicants.length ? s2.applicants.length + ' 位應徵者' : '') + '</span></div>' +
             s2.applicants.map(_apHtml).join('') + adHtml +
             '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-book"></i> 員工日記</span></div>' +
@@ -1090,6 +1165,31 @@
             try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
             rerender();
         }));
+        body.querySelectorAll('[data-train]').forEach(btn => btn.addEventListener('click', async () => {
+            const k = btn.dataset.train, slot = btn.dataset.slot, m = s2.slots[slot];
+            if (!m || !TRAIN[k]) return;
+            const n = (m.train && m.train[k]) || 0;
+            const ok = A && A.confirm ? await A.confirm('送' + m.name + '去上' + TRAIN[k].name + '？學費 ' + TRAIN_COST[n] + '，他那天請假去上課，回來' + TRAIN[k].note + '，日薪 +' + TRAIN_WAGE + '。上過課的人比較會被別家挖走，對妳的好感越高越不會走。', { title: '送去上課' }) : true;
+            if (!ok) return;
+            btn.disabled = true;
+            const r = await train(slot, k);
+            if (A && A.toast) A.toast(r && r.ok ? m.name + r.line : ((r && r.why) || '沒送成'));
+            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
+            rerender();
+        }));
+        const planAct = async (btn, run, ask) => {
+            const C = win.OS_CAFE || window.OS_CAFE;
+            if (!C) return;
+            if (ask && A && A.confirm && !(await A.confirm(ask.text, { title: ask.title }))) return;
+            btn.disabled = true;
+            const r = await run(C);
+            if (A && A.toast) A.toast(r && r.ok ? r.text + '（花 ' + r.cost + '）' : ((r && r.why) || '沒成'));
+            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
+            rerender();
+        };
+        body.querySelectorAll('[data-gear]').forEach(btn => btn.addEventListener('click', () => planAct(btn, C => C.buyGear(btn.dataset.gear), { title: '設備', text: '花書咖帳戶的錢' + btn.textContent.trim() + '？買了就一直在。' })));
+        body.querySelectorAll('[data-event]').forEach(btn => btn.addEventListener('click', () => planAct(btn, C => C.setEvent(btn.dataset.event), { title: '這週的店內活動', text: '這週辦這個活動？一週只能選一個，到週日為止。' })));
+        body.querySelector('[data-clean-sub]')?.addEventListener('click', (e) => planAct(e.currentTarget, C => C.signClean(), null));
         body.querySelectorAll('.och-fire').forEach(btn => btn.addEventListener('click', async () => {
             const slot = btn.dataset.slot, m = s2.slots[slot];
             if (!m) return;
@@ -1224,7 +1324,7 @@
     }
     function leave() { _openIv = null; }
 
-    const OS_CAFE_HIRE = { _pure, get, postAd, arrive, ask, endInterview, call, fire, bossAct, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
+    const OS_CAFE_HIRE = { _pure, get, postAd, arrive, ask, endInterview, call, fire, bossAct, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
         _lab: { writeResumes: _writeResumes, interviewSys: _interviewSys } };   // _lab＝提示詞實測用（tmp/cafe_hire_prompt_lab.cjs）
     win.OS_CAFE_HIRE = window.OS_CAFE_HIRE = OS_CAFE_HIRE;
 })();
