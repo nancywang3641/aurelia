@@ -501,6 +501,8 @@
 
         // --- 核心生成函數 (整合翻譯 + cache) ---
         generate: async function(prompt, type = 'scene', options = {}) {
+            // 🧪 假回覆測試開著：不叫任何接口，回一張灰底假圖（os_mock.js）
+            if (win.OS_MOCK && win.OS_MOCK.on()) return win.OS_MOCK.img((options && options.use) || type);
             // 插圖畫到誰是用「原本那句」登記的（setSceneCast）；_applyUse 會把畫風的字接在前面，查要用接之前的
             const _castKey = prompt;
             // 🗂 這一列（options.use）改過的接口／畫風先套上；拷一份，不動呼叫端傳進來的物件
@@ -1181,6 +1183,7 @@
         //   圖鑑生表情的 GPT 九宮格用。不套畫風、不翻譯、不接底詞（圖本身就是畫風）；出錯丟錯（字是給她看的），
         //   說法跟 _genCustomApi 同一套；5xx／斷線重試一次，4xx 不重試（再送只會多花一次錢）。
         capiEdit: async function(use, prompt, images, size) {
+            if (win.OS_MOCK && win.OS_MOCK.on()) return { image: win.OS_MOCK.img(use || '改圖'), usage: null };
             const r = this.getRoutes()[use];
             const hit = (r && r.conn) ? this._resolveConn(r.conn) : null;
             const svc = hit ? hit.provider : this.legacyServiceOf(use);
@@ -1264,6 +1267,7 @@
         // 只重畫一塊：image＝要改的圖（不透明），mask＝同大小黑白圖（白＝重畫），回同大小的新圖 dataURL。
         //   用的是自動組那份工作流，只把空白畫布換成「原圖編碼＋遮罩」，denoise 照呼叫端（表情 0.7～0.8）
         comfyInpaint: async function(imageDataUrl, maskDataUrl, prompt, options) {
+            if (win.OS_MOCK && win.OS_MOCK.on()) return win.OS_MOCK.img('局部重畫');
             options = Object.assign({ use: this.exprUse() }, options || {});
             const r = await this._comfyCfgForInpaint(prompt, options);
             const cfg = r.cfg;
@@ -1958,6 +1962,7 @@
 
         // 🔥 異步版本 (給 Host/OS/VN_Core 使用)
         generateBackgroundAsync: async function(rawPrompt, options = {}) {
+            if (win.OS_MOCK && win.OS_MOCK.on()) return win.OS_MOCK.img((options && options.use) || '背景');
             try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(); } catch (e) {}   // 生圖計數（背景）
             // 🗂 這一列（options.use）改過的接口／畫風。直接改呼叫端那份 options：translatedPrompt 要寫回去給它
             if (options && options.use) rawPrompt = await this._applyUse(rawPrompt, options);

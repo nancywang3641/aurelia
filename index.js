@@ -189,6 +189,7 @@ const PHONE_FILES = [
     'os/os_studio_diff_engine.js', // VN 煉丹 Diff-refine 引擎（自 os_studio.js 拆出；靠 OS_STUDIO._b 橋，必須在其後載入）
     'os/os_studio_selfcheck.js', // VN 面板做完自己驗一輪的自檢引擎（靠 OS_STUDIO._b 橋，必須在 os_studio.js 之後載入）
     'os/os_usage.js',        // 📊 用量記錄層：每次呼叫記一筆進自己的 IndexedDB（必須在 api_engine/image_manager 之前）
+    'os/os_mock.js',        // 🧪 假回覆測試：開著時每一通模型改跳框貼回覆、生圖給假圖（設置 → AI 模型 → 任務分流）
     'os/os_api_engine.js',
     'os/os_vector_engine.js', // 向量記憶引擎（embed/ingest/search；酒館原本沒載入，補上）
     'os/os_inject_blocks.js', // 奧瑞亞每種注入包成一塊 <名字>…</名字>（要在所有注入器之前）
@@ -568,6 +569,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/qb_os_404_chaos.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/wx_chat_settings.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/map_core.css');
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_mock.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/block_map.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/void_achievement.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_sn_board.css');

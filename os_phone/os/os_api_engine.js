@@ -1471,6 +1471,22 @@
                 }
             });
 
+            // 🧪 假回覆測試（設置 → AI 模型 → 任務分流 最上面）：開著就不叫模型，跳框等人或瀏覽器代理貼回覆（os_mock.js）。
+            //   貼的字照真的回覆一樣清洗再交回呼叫端；按「這一通真的叫模型」就照常往下走
+            try {
+                const _MK = win.OS_MOCK;
+                if (_MK && _MK.on()) {
+                    const _mr = await _MK.ask({ task: (options && options.task) || '', label: (config && config.route) || (options && options.label) || '', messages });
+                    if (_mr && _mr.mode === 'fake') {
+                        const _out = cleanRawOutput(String(_mr.text || ''), _keepFences);
+                        if (onChunk) { try { onChunk(_out); } catch (e) {} }
+                        if (onFinish) onFinish(_out);
+                        return;
+                    }
+                    if (_mr && _mr.mode === 'fail') { if (onError) onError(new Error('假回覆測試：這一通當作失敗')); return; }
+                }
+            } catch (e) { console.warn('[OS_API] 假回覆測試出錯，這一通照常叫模型', e); }
+
             // ── 🔥 全局 API 記錄：中央 chat 攔「所有」文字呼叫（不論哪個入口、有沒有貼標都記），
             //    按連線分類（main=主模型 / sec=副模型 / aux=未標記的手搭 config）+ 標註用途 route ──
             let _useRec = null, _useInP = null;   // 用量記錄層的那一筆（托管路徑會提早 return，要在外層拿得到）
