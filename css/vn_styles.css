@@ -911,6 +911,19 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
             color: var(--cc-accent); font: inherit; font-size: 0.95rem; letter-spacing: 0.08em; cursor: pointer; }
         .vn-cc-link:hover { filter: brightness(1.2); }
         .vn-cc-lean .aui-help { flex-shrink: 0; }
+        /* 別的角色卡：狀態面板煉的那張（面板自己的樣子）放上面，外框、主角對他、立繪與語音、角色中心照小檔案那套。
+           面板外面那幾層只留外殼（讓面板的 CSS 對得上、字色字體照樣繼承），版面全部歸零，不然整張面板的寬度、內距、分欄、底圖會跟著出現 */
+        #vn-char-card.vn-cc-avs { width: 400px; padding: 50px 14px 12px; }
+        #vn-char-card.vn-cc-avs .vn-cc-avs-body { margin-bottom: 6px; }
+        #vn-char-card .vn-cc-avs-body .avs-one-anc {
+            display: block !important; position: static !important; transform: none !important;
+            width: auto !important; min-width: 0 !important; max-width: none !important;
+            height: auto !important; min-height: 0 !important; max-height: none !important;
+            margin: 0 !important; padding: 0 !important; border: 0 !important;
+            background: none !important; box-shadow: none !important; overflow: visible !important;
+        }
+        #vn-char-card .vn-cc-avs-body .avs-one-anc::before,
+        #vn-char-card .vn-cc-avs-body .avs-one-anc::after { display: none !important; }
         @media (max-width: 768px) {
             #vn-char-card { left: 3% !important; right: 3% !important; width: auto; max-width: none; bottom: 25%; max-height: 64%; padding: 16px 18px 14px; }
             .vn-cc-title { font-size: 1.8rem; }

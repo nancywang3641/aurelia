@@ -4751,7 +4751,7 @@
         //    含：_slotEl/_stageInit/_singleSlot/_slotMemory/_stageIndexFor/_slotShowing/_applyStageLighting/
         //        _stageDimAll/_stageNarr/_clearSlot/_stageRemove/_stageClear/_staleSweep/_tryLoad/updateSprite/
         //        _renderSlot/updateCallAvatar/handleImgError/fallbackToAI/_applyAvatarAnim/_readCharState/_charCV/
-        //        saveCharCV/unlockCharCV/autoGenSprite/_spriteTap/openCharCard/_ccFields/_ccTheme/closeCharCard
+        //        saveCharCV/unlockCharCV/autoGenSprite/_spriteTap/openCharCard/_ccBind/_isAureliaStory/_ccFields/_ccTheme/closeCharCard
         //    Object.assign 掛回 VN_Core（this 語義不變），載入順序排本檔之後。
     };
     // === 4. 全域 UI 輔助函數 ===

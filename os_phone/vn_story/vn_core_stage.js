@@ -648,7 +648,14 @@
             const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             let card = document.getElementById('vn-char-card');
             if (!card) { card = document.createElement('div'); card.id = 'vn-char-card'; (document.getElementById('page-game') || document.body).appendChild(card); }
-            card.className = 'vn-cc ' + (idx === 0 ? 'vn-cc-left' : 'vn-cc-right');
+            // 奧瑞亞這張卡＝固定的人物小檔案；別的角色卡：狀態面板煉過逐角色那段，就照煉的那張畫（外框、按鈕照小檔案那套，跟著主題配色）
+            const SCOPE = '#vn-char-card .vn-cc-avs-body';
+            let avsCard = null;
+            if (!this._isAureliaStory()) {
+                try { avsCard = win.OS_AVS && typeof win.OS_AVS.renderEntityCard === 'function' ? await win.OS_AVS.renderEntityCard(name, SCOPE) : null; } catch (e) { avsCard = null; }
+                if (!this._stage[idx] || this._stage[idx].name !== name) return;   // 等的這一下換人了
+            }
+            card.className = 'vn-cc ' + (idx === 0 ? 'vn-cc-left' : 'vn-cc-right') + (avsCard ? ' vn-cc-avs' : '');
             const _cvTag = cv ? (cv.source === 'manual' ? '（已綁定·全域）' : (cv.source === 'cardlock' ? '（本卡已鎖）' : '')) : '';
             const cvText = cv ? (esc(cv.name) + _cvTag) : '—';
             // session=還沒鎖→「💾保存(本卡)」；cardlock=已鎖→「🔓解除」；manual=全域綁定→面板管、這裡不出按鈕
@@ -667,7 +674,24 @@
                 '<button type="button" data-s="">普通</button>' +
                 '<button type="button" data-s="far">疏遠</button>' +
                 '</div></div>';
-            // 人物小檔案（12-01）：固定一套版面，欄位直接讀狀態（不再嵌狀態面板煉的那張卡，面板照舊在狀態面板裡換樣式）
+            const tail = '<details class="vn-cc-fold"><summary>立繪與語音</summary><div class="vn-cc-fold-in">' + btns + cvRow + '</div></details>' +
+                '<button type="button" class="vn-cc-link" id="vn-cc-gallery">角色中心 <i class="fa-solid fa-arrow-up-right-from-square"></i></button>';
+            if (avsCard) {
+                // 狀態面板那張卡＝AI 煉的模板＋劇情寫進去的數值（名字、形象這些是模型寫的，套模板時沒有轉義）
+                //   → 面板 HTML 過 AUI.safeHtml（樣式、radio 分頁、<details> 照留，會跑的拿掉）；
+                //   模板的 CSS 用 textContent 放進 <style>（照原樣、連 @import 字體都留，但跳不出 <style>）；下面那排是程式自己的，放在消毒外面
+                const _A = win.AUI || window.AUI;
+                card.innerHTML =
+                    '<button type="button" class="vn-cc-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button>' +
+                    '<div class="vn-cc-avs-body"><style></style>' + (_A && _A.safeHtml ? _A.safeHtml(avsCard.html) : esc(String(avsCard.html || '').replace(/<[^>]+>/g, ' '))) + '</div>' +
+                    leanRow + tail;
+                card.querySelector('.vn-cc-avs-body > style').textContent = avsCard.css || '';
+                card.querySelector('.vn-cc-close').onclick = () => this.closeCharCard();
+                this._ccTheme(card);
+                this._ccBind(card, name, idx);
+                return;
+            }
+            // 人物小檔案（12-01）：固定一套版面，欄位直接讀狀態
             const f = this._ccFields(st);
             const stat = (lab, v, big) => '<div class="vn-cc-stat' + (big ? ' big' : '') + '"><span>' + lab + '</span><b>' + esc(v == null || v === '' ? '—' : v) + '</b></div>';
             card.innerHTML =
@@ -679,11 +703,14 @@
                 leanRow +
                 (f.rec.length ? '<details class="vn-cc-fold"><summary>同行觀測紀錄</summary><div class="vn-cc-fold-in"><dl class="vn-cc-rec">' +
                     f.rec.map(r => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl></div></details>' : '') +
-                '<details class="vn-cc-fold"><summary>立繪與語音</summary><div class="vn-cc-fold-in">' + btns + cvRow + '</div></details>' +
-                '<button type="button" class="vn-cc-link" id="vn-cc-gallery">角色中心 <i class="fa-solid fa-arrow-up-right-from-square"></i></button>';
+                tail;
             card.querySelector('.vn-cc-title').textContent = name;
             card.querySelector('.vn-cc-close').onclick = () => this.closeCharCard();
             this._ccTheme(card);
+            this._ccBind(card, name, idx);
+        },
+        // 卡片上的按鈕（兩種版面共用）、點外面關掉
+        _ccBind: function(card, name, idx) {
             card.querySelector('#vn-cc-gen').onclick = (e) => this.autoGenSprite(name, e.currentTarget);
             { const _tb = card.querySelector('#vn-cc-trio'); if (_tb) _tb.onclick = (e) => this.regenTrio(name, e.currentTarget); }
             card.querySelector('#vn-cc-gallery').onclick = (e) => {
@@ -708,6 +735,21 @@
                 if (c && c.style.display !== 'none' && !c.contains(ev.target)) this.closeCharCard();
             };
             setTimeout(() => { document.addEventListener('pointerdown', this._ccOutside, true); }, 0);
+        },
+        // 現在這段故事是不是奧瑞亞那張卡：網頁版看現在這本書、酒館看角色卡掛的世界書有沒有奧瑞亞（跟 world_rules_injector 的 _isAurelia 同一套）
+        _isAureliaStory: function() {
+            try {
+                const B = win.OS_BUILTIN_LORE || window.OS_BUILTIN_LORE;
+                if (B && B.isAureliaBook) { let wid = ''; try { wid = localStorage.getItem('vn_current_world_id') || ''; } catch (e) {} if (B.isAureliaBook(wid)) return true; }
+            } catch (e) {}
+            try {
+                const TH = win.TavernHelper || window.TavernHelper;
+                if (TH && typeof TH.getCharLorebooks === 'function') {
+                    const c = TH.getCharLorebooks() || {};
+                    return [c.primary].concat(Array.isArray(c.additional) ? c.additional : []).some(b => b && /奧瑞亞/.test(String(b)));
+                }
+            } catch (e) {}
+            return false;
         },
         // 狀態裡這個人的欄位 → 小檔案要的樣子：好感／狀態／位置三格，身分拆成上面小字和名字下面那行，其他全進觀測紀錄
         //   欄位名是各故事的狀態面板自己定的，認法寬一點（簡繁、同義）；巢狀的攤成「欄位・子欄位」一層
