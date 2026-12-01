@@ -125,10 +125,20 @@
 
     // ── 💰 書咖帳戶、庫存、研發(資料層)──
     function _REG() { return win.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS || null; }
-    function _unitCost(m) {   // 每份材料錢：研發台做的照料單算好存在 unit；舊的飲品照售價三分之一
-        if (m && Number.isFinite(m.unit)) return m.unit;
-        return Math.round((Number(m && m.price) || 0) / 3);
+    function _unitCost(m) {   // 每份材料錢：研發台做的照料單算好存在 unit；舊的飲品照售價三分之一；再照這週原料漲跌（_week.cost）
+        const base = (m && Number.isFinite(m.unit)) ? m.unit : Math.round((Number(m && m.price) || 0) / 3);
+        const c = _week && _week.cost ? _week.cost : 0;
+        return c ? Math.max(1, Math.round(base * (1 + c / 100))) : base;
     }
+    // 📰 這週（12-02）：MUSE 每週改版信的書咖那段，經 relay 的 cafe-feed 拿來、存 K_WEEK（離線結算照最後一份）
+    //   { trend:[口味], cost:原料漲跌 %, hot:後院作物 id, hotName, from, at }；沒有＝照原本
+    const K_WEEK = 'week';
+    let _week = null;
+    const WEEK_TREND_W = 1.0, WEEK_TREND_MUL = 1.2, WEEK_HOT_W = 1.0, WEEK_HOT_MUL = 1.3, WEEK_MUL_MAX = 1.5;
+    function _isHot(m) { return !!(_week && _week.hot && m && m.garden && m.garden[_week.hot]); }
+    function _isTrend(m) { return !!(_week && _week.trend && _week.trend.length && m && (m.tags || []).some(t => _week.trend.includes(t))); }
+    function _weekMul(m) { return Math.min(WEEK_MUL_MAX, (_isTrend(m) ? WEEK_TREND_MUL : 1) * (_isHot(m) ? WEEK_HOT_MUL : 1)); }
+    async function _weekLoad() { try { _week = await _get(K_WEEK, null); } catch (e) {} return _week; }
     // 跨日＝體力回滿（讀的時候就算好，不用等結算寫回）
     function _freshFund(f, today) {
         const F = CAFE_CFG.fund;
@@ -266,6 +276,7 @@
             const feed = await _relay('GET', '/v1/cafe-feed');
             let changed = false;
             _nbBuy = feed.buy || null;
+            if (feed.week !== undefined) { _week = feed.week || null; await _set(K_WEEK, _week); }
             if (Array.isArray(feed.catalog)) _nbCat = feed.catalog;
             // ① 點餐
             const orders = Array.isArray(feed.orders) ? feed.orders : [];
@@ -502,6 +513,7 @@
             const F = CAFE_CFG.fund;
             const now = Date.now(), at = _nextOpen(now);
             const n = Math.max(1, Math.min(F.batchMax, Math.floor(Number(qty) || 0)));
+            await _weekLoad();
             const menu = await _getStrict(K_MENU, []);
             const m = menu.find(x => x.id === menuId);
             if (!m) return { ok: false, why: '這杯已經不在菜單上了' };
@@ -698,6 +710,8 @@
             if (craving && (m.tags || []).includes(craving)) w += 1.2;
             if (tr.includes('thrifty')) w *= (m.price <= CAFE_CFG.prices.A ? 1.5 : 0.6);   // 省錢：偏便宜的
             if (recId && m.id === recId) w += 1;   // 店員推薦的那杯
+            if (_isTrend(m)) w += WEEK_TREND_W;   // 這週流行的口味
+            if (_isHot(m)) w += WEEK_HOT_W;       // 這週後院熱門作物做的
             w *= 0.7 + Math.random() * 0.6;   // 一點隨機,別天天同一杯
             if (w > bestW) { bestW = w; best = { m, state }; }
         }
@@ -792,6 +806,7 @@
         return _settling;
     }
     async function _settleInner(opt) {
+        await _weekLoad();   // 這週的流行、熱門、原料價（離線也照最後一份）
         const quiet = !!(opt && opt.quiet);
         let off = false;   // 關掉「書咖離線訪客」＝不再擲新的客人；已經排隊的照樣到時間進店
         try { off = (win.localStorage || localStorage).getItem('cafe_offline_visits') === '0'; } catch (e) {}
@@ -1003,7 +1018,7 @@
             const gap = it.lastDay ? day - it.lastDay : 0;
             it.streak = (day - it.lastDay === 1) ? it.streak + 1 : 1;
             it.count++; it.lastDay = day;
-            const paid = sv ? Math.max(1, Math.round(m.price * sv.mul)) : m.price;
+            const paid = Math.max(1, Math.round(m.price * (sv ? sv.mul : 1) * _weekMul(m)));
             st.spend = (st.spend || 0) + paid;
             let lineKey = pick.state;
             if (gap > 7 && it.count > 1) lineKey = 'comeback';
@@ -1036,7 +1051,7 @@
             const more = (why) => {
                 const x2 = _avail(stock, used, m.id, day, e.t) > 0 ? m : menu.find(z => z.id !== m.id && _avail(stock, used, z.id, day, e.t) > 0);
                 if (!x2 || !_take(stock, used, x2.id, day, e.t)) return;
-                const p2 = Math.max(1, Math.round(x2.price * (sv ? sv.mul : 1)));
+                const p2 = Math.max(1, Math.round(x2.price * (sv ? sv.mul : 1) * _weekMul(x2)));
                 x2.sold = (x2.sold || 0) + 1; earned += p2; cupsAdded++; st.spend += p2;
                 tal(day, x2.id, 0); if (crew) { crew.earn(p2); crew.sold(x2.id, day, e.t); }
                 log({ item: x2.name, line: why + '又多點了一份' + x2.name + '。', price: p2, addOn: true });
@@ -1231,6 +1246,7 @@
             '.oc-tab{position:relative;}.oc-tab.has-dot:after{content:"";position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#c4573f;box-shadow:0 0 0 2px rgba(255,250,240,.9);}' +
             '.oc-body{overflow-y:auto;padding:11px 13px 14px;flex:1;display:flex;flex-direction:column;scrollbar-color:#c9ae88 transparent;scrollbar-width:thin;}' +
             '.oc-body .oc-empty{margin:auto;}' +
+            '.oc-week{margin:0 1px 8px;padding:7px 10px;border-radius:9px;background:rgba(214,158,84,.12);border:1px solid #e2c79d;color:#6a4b30;font-size:11.5px;line-height:1.55;}.oc-week b{margin-right:6px;color:#8a5c34;}' +
             '.oc-section-head{display:flex;align-items:center;justify-content:space-between;margin:0 1px 8px;color:#6a4b30;}.oc-section-title{font-weight:800;font-size:13px;letter-spacing:.04em;}.oc-section-note{color:#a18465;font-size:10px;}' +
             '.oc-item{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;padding:9px 10px;border:1px solid rgba(194,164,124,.5);border-radius:10px;background:rgba(255,253,248,.58);flex-wrap:wrap;}' +
             '.oc-item.oc-click{cursor:pointer;transition:transform .15s,background .15s;}.oc-item.oc-click:hover{transform:translateY(-1px);background:rgba(255,255,255,.82);}' +
@@ -1430,12 +1446,18 @@
 
     async function _renderTab(tab, body) {
         if (tab === 'menu') {
-            const [menu, shop, fund, stock, logs] = await Promise.all([getMenu(), getShop(), _fundOrNull(), _get(K_STOCK, {}), _get(K_LOG, [])]);
+            const [menu, shop, fund, stock, logs] = await Promise.all([getMenu(), getShop(), _fundOrNull(), _get(K_STOCK, {}), _get(K_LOG, []), _weekLoad()]);
+            const wt = (_week && _week.trend) || [];
+            const wk = _week && (wt.length || _week.cost || _week.hot) ? '<div class="oc-week"><b>這週</b>' + [
+                wt.length ? '流行' + _esc(wt.join('、')) + '口味（多人點、賣貴兩成）' : '',
+                _week.hot ? '後院熱門：' + _esc(_week.hotName || _week.hot) + '（用它做的好賣、賣貴三成）' : '',
+                _week.cost ? '原料' + (_week.cost > 0 ? '漲 ' : '跌 ') + Math.abs(_week.cost) + '%' : ''
+            ].filter(Boolean).join('・') + '</div>' : '';
             const nowTs = Date.now(), today = _dayNum(nowTs), nowMin = _minOf(nowTs);
             const tl = logs.filter(l => l && l.day === today && !l.ev);
             const waste = fund && fund.lastWaste && fund.lastWaste.day === today ? fund.lastWaste : null;
             body.innerHTML = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-mug-hot"></i> 今日菜單</span><span class="oc-section-note">' + menu.length + ' 款・累計 ' + (shop.revenue || 0) + ' PT</span></div>' +
-                '<div class="oc-today"><span>今天賣出 <b>' + tl.filter(l => l.price).length + '</b> 杯</span>' +
+                wk + '<div class="oc-today"><span>今天賣出 <b>' + tl.filter(l => l.price).length + '</b> 杯</span>' +
                 '<span>想點的沒料了 <b>' + tl.filter(l => l.want).length + '</b> 位</span>' +
                 '<span>今早倒掉的料 <b>' + (waste ? waste.qty : 0) + '</b> 份' + (waste && waste.cost ? '（白花 ' + waste.cost + '）' : '') + '</span></div>' + (menu.length
                 ? menu.map(m => {
