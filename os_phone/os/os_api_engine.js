@@ -1475,7 +1475,7 @@
             //   貼的字照真的回覆一樣清洗再交回呼叫端；按「這一通真的叫模型」就照常往下走
             try {
                 const _MK = win.OS_MOCK;
-                if (_MK && _MK.on()) {
+                if (_MK && _MK.on() && !(options && options._probe)) {   // 接口體檢那幾通照真的叫
                     const _mr = await _MK.ask({ task: (options && options.task) || '', label: (config && config.route) || (options && options.label) || '', messages });
                     if (_mr && _mr.mode === 'fake') {
                         const _out = cleanRawOutput(String(_mr.text || ''), _keepFences);

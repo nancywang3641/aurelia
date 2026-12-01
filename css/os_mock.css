@@ -18,3 +18,17 @@
 .os-mock button.on{background:#d4af37;color:#1a1408;border-color:#d4af37;font-weight:600;}
 .os-mock button:hover{filter:brightness(1.15);}
 #os-mock-copy{margin-top:6px;}
+
+/* 接口體檢（設置 → AI 模型 → 任務分流）結果 */
+.os-chk{margin-top:10px;font-size:13px;line-height:1.6;}
+.os-chk-sum{font-weight:600;margin-bottom:6px;}
+.os-chk-sum.good{color:#2f8a57;}
+.os-chk-sum.bad{color:#c0392b;}
+.os-chk-row{border-top:1px solid rgba(120,120,140,.18);padding:6px 0;}
+.os-chk-row summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;}
+.os-chk-row summary::-webkit-details-marker{display:none;}
+.os-chk-row.good summary i{color:#2f8a57;}
+.os-chk-row.bad summary i{color:#c0392b;}
+.os-chk-row summary span{margin-left:auto;opacity:.6;font-size:12px;}
+.os-chk-why{margin:4px 0 2px 22px;color:#c0392b;}
+.os-chk-tasks{margin:2px 0 0 22px;opacity:.7;font-size:12px;}

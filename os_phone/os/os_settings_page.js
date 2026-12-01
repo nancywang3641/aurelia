@@ -271,6 +271,10 @@
                             <div class="set-label"><i class="fa-solid fa-flask"></i> 假回覆測試${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_mock') : ''}</div>
                             <div id="os-mock-setting"></div>
                         </div>
+                        <div class="set-group" id="health-group">
+                            <div class="set-label"><i class="fa-solid fa-stethoscope"></i> 接口體檢${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_health') : ''}</div>
+                            <div id="os-health-check"></div>
+                        </div>
                         <div class="set-group" id="vision-group">
                             <div class="set-label"><i class="fa-solid fa-eye"></i> 看圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1452') : ''}</div>
                             <div id="vision-mode-box"></div>
