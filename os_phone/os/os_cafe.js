@@ -348,8 +348,8 @@
             const opts = (sel) => _nbCat.map(c => '<option value="' + _esc(c.key) + '"' + (c.key === sel ? ' selected' : '') + '>' + _esc(c.name) + '（商人收 ' + c.price + '）</option>').join('');
             const rows = E.rows.map((r, i) => '<div class="oc-buy-row" data-i="' + i + '"><select data-f="key" aria-label="收什麼">' + opts(r.key) + '</select>' +
                 '<label><input type="number" inputmode="numeric" min="1" max="99" data-f="qty" value="' + r.qty + '" aria-label="幾份"><span>份</span></label>' +
-                '<label><input type="number" inputmode="numeric" min="1" max="999" data-f="price" value="' + r.price + '" aria-label="一份多少元"><span>元</span></label>' +
-                '<button class="oc-mini-btn ghost" data-buy="del" data-i="' + i + '" aria-label="拿掉這一樣">×</button></div>').join('');
+                '<label><span>一份</span><input type="number" inputmode="numeric" min="1" max="999" data-f="price" value="' + r.price + '" aria-label="一份多少元"><span>元</span></label>' +
+                '<button class="oc-mini-btn ghost" data-buy="del" data-i="' + i + '" aria-label="拿掉這一樣">×</button><small class="oc-buy-sum">' + _buySum(r) + '</small></div>').join('');
             return '<div class="oc-buy"><div class="oc-buy-head"><b>貼收購單</b><small>想收什麼、幾份、一份出多少元（預設是商人收的價）。丹和阿洛醒來看得到，要不要送他們自己決定；送來的你下次打開書咖時照這個價自動付、進倉庫。不設期限，貼新的會換掉舊的。</small></div>' +
                 rows + '<div class="oc-nb-btns oc-buy-btns">' + (E.rows.length < 12 ? '<button class="oc-mini-btn ghost" data-buy="add">＋再加一樣</button>' : '') +
                 '<button class="oc-mini-btn" data-buy="post"' + (E.rows.length ? '' : ' disabled') + '>貼出去</button><button class="oc-mini-btn ghost" data-buy="cancel">取消</button></div></div>';
@@ -364,6 +364,11 @@
         return '<div class="oc-buy"><div class="oc-buy-head"><b>我的收購單</b><small>' + (days < 1 ? '今天' : days + ' 天前') + '貼的，不設期限。送來的你打開書咖時照價自動付、進倉庫。</small></div><ul class="oc-buy-list">' + lines + '</ul>' +
             '<div class="oc-nb-btns oc-buy-btns"><button class="oc-mini-btn" data-buy="edit">改收購單</button><button class="oc-mini-btn ghost" data-buy="off">撤下</button></div></div>';
     }
+    // 一列底下的小字：一份的價 × 份數＝總共付多少，旁邊附商人收一份多少（價錢格填的是一份的價，不是總額）
+    function _buySum(r) {
+        const c = _nbCat.find(x => x.key === r.key);
+        return '共 ' + (r.qty || 0) + ' 份 × ' + (r.price || 0) + ' ＝ ' + (r.qty || 0) * (r.price || 0) + ' 元' + (c ? '・商人收一份 ' + c.price : '');
+    }
     function _buyRow(key) { const c = _nbCat.find(x => x.key === key) || _nbCat[0]; return c ? { key: c.key, qty: 3, price: c.price, touched: false } : null; }
     function _bindBuy(el) {
         const A = win.AUI || window.AUI;
@@ -372,12 +377,14 @@
         box.querySelectorAll('.oc-buy-row').forEach(row => {
             const r = _nbEdit && _nbEdit.rows[Number(row.dataset.i)];
             if (!r) return;
+            const sum = () => { row.querySelector('.oc-buy-sum').textContent = _buySum(r); };
             row.querySelector('[data-f="key"]').addEventListener('change', e => {
                 r.key = e.target.value;
                 if (!r.touched) { const c = _nbCat.find(x => x.key === r.key); if (c) { r.price = c.price; row.querySelector('[data-f="price"]').value = c.price; } }
+                sum();
             });
-            row.querySelector('[data-f="qty"]').addEventListener('input', e => { r.qty = Math.round(Number(e.target.value)) || 0; });
-            row.querySelector('[data-f="price"]').addEventListener('input', e => { r.price = Math.round(Number(e.target.value)) || 0; r.touched = true; });
+            row.querySelector('[data-f="qty"]').addEventListener('input', e => { r.qty = Math.round(Number(e.target.value)) || 0; sum(); });
+            row.querySelector('[data-f="price"]').addEventListener('input', e => { r.price = Math.round(Number(e.target.value)) || 0; r.touched = true; sum(); });
         });
         box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', async () => {
             const act = b.dataset.buy;
@@ -1207,7 +1214,10 @@
             '.oc-nb-btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;}.oc-mini-btn{min-height:36px;padding:4px 10px;border-radius:8px;border:1px solid #8a5c34;background:#8a5c34;color:#fff8ed;font-size:12px;font-weight:700;cursor:pointer;}.oc-mini-btn.ghost{background:transparent;color:#7a4f2d;border-color:#d8c3a1;}.oc-mini-btn:disabled{opacity:.5;cursor:default;}' +
             '.oc-buy{margin:0 0 10px;padding:0 0 8px;border-bottom:1px dashed #e5d3b8;}.oc-buy-head{font-size:12px;color:#5a4634;line-height:1.5;margin:0 0 6px;}.oc-buy-head small{display:block;color:#a0784c;font-size:11px;}' +
             '.oc-buy-list{margin:0 0 6px;padding-left:18px;font-size:12px;color:#5a4634;line-height:1.7;}.oc-buy-btns{justify-content:flex-start;}' +
-            '.oc-buy-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,76px) minmax(0,86px) 36px;gap:6px;align-items:center;margin:0 0 6px;}' +
+            // 一樣東西排兩行：上面「收什麼」＋拿掉，下面「幾份」「一份多少」，最底下小字算總共（手機寬一行塞四格會擠到「一份」直排）
+            '.oc-buy-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:6px;align-items:center;margin:0 0 10px;}' +
+            '.oc-buy-row select{grid-column:1/3;grid-row:1;}.oc-buy-row>.oc-mini-btn{grid-column:3;grid-row:1;}.oc-buy-row label span{white-space:nowrap;}' +
+            '.oc-buy-row .oc-buy-sum{grid-column:1/-1;margin-top:-2px;font-size:11.5px;color:#9a7b55;}' +
             '.oc-buy-row select,.oc-buy-row input{width:100%;min-width:0;max-width:100%;min-height:36px;box-sizing:border-box;padding:4px 6px;border:1px solid #d8c3a1;border-radius:8px;background:#fffaf2;color:#5a4634;font-size:13px;}' +
             '.oc-buy-row label{display:flex;align-items:center;gap:3px;min-width:0;font-size:12px;color:#7a5a35;}.oc-buy-row .oc-mini-btn{padding:4px 0;}' +
             '.oc-nb-empty{font-size:12px;color:#8a6a4a;padding:6px 2px;line-height:1.6;}@media (max-width:760px){.oc-nb-item{flex-direction:column;align-items:stretch;}.oc-nb-btns{justify-content:flex-start;}}' +
