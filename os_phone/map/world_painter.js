@@ -139,15 +139,19 @@
         var S = STYLES[plan.style] || STYLES.fantasy;
         var VW = 1000, VH = Math.round(1000 * (opt.h || 600) / (opt.w || 1000));
         var rng = rngOf(hashStr((plan.name || '') + '|' + plan.style + '|' + (opt.seed || 0)));
+        // opt.stable：每個地方、每條路、每樣裝飾各用自己的亂數（照名字），多一個地方別的地方長相不會跟著變（積木地圖 block_map 用）。
+        //   沒開＝全部共用 rng，跟以前一模一樣。
+        var seedBase = (plan.name || '') + '|' + plan.style + '|' + (opt.seed || 0);
+        function zr(tag) { return opt.stable ? rngOf(hashStr(seedBase + '|' + tag)) : rng; }
         var zs = (plan.zones || []).map(function (z, i) {
-            return { i: i, key: z.key, name: z.name, terrain: TERRAINS[z.terrain] ? z.terrain : 'plain', px: clamp(z.x, 6, 94), py: clamp(z.y, 8, 92), x: clamp(z.x, 6, 94) / 100 * VW, y: clamp(z.y, 8, 92) / 100 * VH, places: z.places || [] };
+            return { i: i, key: z.key, name: z.name, terrain: TERRAINS[z.terrain] ? z.terrain : 'plain', px: clamp(z.x, 6, 94), py: clamp(z.y, 8, 92), x: clamp(z.x, 6, 94) / 100 * VW, y: clamp(z.y, 8, 92) / 100 * VH, places: z.places || [], fixR: z.R > 0 ? z.R : 0 };
         });
         if (!zs.length) return { svg: '', zones: [], vw: VW, vh: VH };
         var minWH = Math.min(VW, VH);
         zs.forEach(function (z) {
             var nn = zs.reduce(function (m, o) { return o === z ? m : Math.min(m, Math.hypot(o.x - z.x, o.y - z.y)); }, Infinity);
             if (!isFinite(nn)) nn = minWH * 0.6;
-            z.R = clamp(nn * 0.62, minWH * 0.12, minWH * 0.3);
+            z.R = z.fixR || clamp(nn * 0.62, minWH * 0.12, minWH * 0.3);   // 給了 R（積木地圖）就照給的，旁邊多一個地方不會把它擠小
             var dEdge = [z.x, VW - z.x, z.y, VH - z.y], k = dEdge.indexOf(Math.min.apply(null, dEdge));
             z.edge = [[-1, 0], [1, 0], [0, -1], [0, 1]][k];   // 最近的那一邊（港口朝那裡開海）
         });
@@ -157,19 +161,23 @@
         zs.forEach(function (z) {
             var cx = z.x, cy = z.y;
             if (z.terrain === 'harbor') { cx -= z.edge[0] * z.R * 0.45; cy -= z.edge[1] * z.R * 0.45; }
-            z.blob = makeBlob(cx, cy, z.terrain === 'island' ? z.R * 0.75 : z.R, rng, 0.2);
+            z.blob = makeBlob(cx, cy, z.terrain === 'island' ? z.R * 0.75 : z.R, zr('blob|' + z.name), 0.2);
             blobs.push(z.blob);
         });
-        var edges = mst(zs);
+        // opt.edges：照給的路連（[[i, j], …]，i／j 是 zones 的索引）；沒給才用最短連線自己接
+        var roadPaths = [];   // 每條路畫成什麼曲線（積木地圖拿去畫要走的路線，才會疊在同一條上）
+        var edges = Array.isArray(opt.edges) ? opt.edges.filter(function (e) { return zs[e[0]] && zs[e[1]] && e[0] !== e[1]; }) : mst(zs);
         edges.forEach(function (e) {
             var A = zs[e[0]], B = zs[e[1]];
             if (A.terrain === 'island' || B.terrain === 'island') return;
-            [0.33, 0.66].forEach(function (t) { blobs.push(makeBlob(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t, Math.min(A.R, B.R) * 0.7, rng, 0.25)); });
+            var rb = zr('bridge|' + A.name + '|' + B.name);
+            [0.33, 0.66].forEach(function (t) { blobs.push(makeBlob(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t, Math.min(A.R, B.R) * 0.7, rb, 0.25)); });
         });
-        if (S.sea) for (var k = 0; k < 7; k++) {
-            var ix = rng() * VW, iy = rng() * VH;
+        var ri = zr('isles');
+        if (S.sea && opt.isles !== false) for (var k = 0; k < 7; k++) {
+            var ix = ri() * VW, iy = ri() * VH;
             if (blobs.some(function (b) { return Math.hypot(b.cx - ix, b.cy - iy) < b.R + 60; })) continue;
-            blobs.push(makeBlob(ix, iy, 14 + rng() * 26, rng, 0.3));
+            blobs.push(makeBlob(ix, iy, 14 + ri() * 26, ri, 0.3));
         }
         function onLand(x, y, pad) { return blobs.some(function (b) { return inBlob(b, x, y, pad); }); }
         var markerFree = function (x, y, r) { return !zs.some(function (z) { return Math.hypot(z.x - x, z.y - y) < (r || 48); }); };
@@ -191,16 +199,19 @@
             s += '<rect width="' + VW + '" height="' + VH + '" fill="' + S.land + '"/>';
             if (plan.style === 'scifi') s += '<rect width="' + VW + '" height="' + VH + '" fill="url(#hex)"/>';
             zs.forEach(function (z) {   // 水：港口往最近那一邊開一片海，湖在區裡
+                var rng = zr('water|' + z.name);
                 if (z.terrain === 'harbor' || z.terrain === 'island') {
                     var sx = z.x + z.edge[0] * z.R * 1.1, sy = z.y + z.edge[1] * z.R * 1.1;
                     s += '<path d="' + makeBlob(sx, sy, z.R * 1.1, rng, 0.15).d + '" fill="' + S.seaC + '" stroke="' + S.ink + '" stroke-width="2"/>';
                 } else if (z.terrain === 'lake') s += '<path d="' + makeBlob(z.x + z.R * 0.35, z.y + z.R * 0.25, z.R * 0.45, rng, 0.2).d + '" fill="' + S.seaC + '" stroke="' + S.ink + '" stroke-width="1.5"/>';
             });
             // 一條河斜穿全圖
-            var ry0 = VH * (0.2 + rng() * 0.6), rp = 'M-20 ' + r1(ry0);
-            for (var rx = 0; rx <= VW + 40; rx += 80) rp += ' Q' + r1(rx + 40) + ' ' + r1(ry0 + (rng() - 0.5) * 120) + ' ' + r1(rx + 80) + ' ' + r1(ry0 += (rng() - 0.5) * 60);
+            var rcv = zr('river');
+            var ry0 = VH * (0.2 + rcv() * 0.6), rp = 'M-20 ' + r1(ry0);
+            for (var rx = 0; rx <= VW + 40; rx += 80) rp += ' Q' + r1(rx + 40) + ' ' + r1(ry0 + (rcv() - 0.5) * 120) + ' ' + r1(rx + 80) + ' ' + r1(ry0 += (rcv() - 0.5) * 60);
             s += '<path d="' + rp + '" fill="none" stroke="' + S.river + '" stroke-width="16" stroke-linecap="round"/>';
             zs.forEach(function (z) {
+                var rng = zr('glyph|' + z.name);
                 var dens = (z.terrain === 'city' || z.terrain === 'palace') ? 2 : 1;   // 城市風裡的田野、港口、廢墟＝低密度街廓
                 s += '<path d="' + z.blob.d + '" fill="' + S.land2 + '" opacity="0.8"/>';
                 if (z.terrain === 'forest' || z.terrain === 'plain') {
@@ -213,28 +224,33 @@
                 s += '<path d="' + z.blob.d + '" fill="none" stroke="' + S.road + '" stroke-width="1" opacity="0.28" stroke-dasharray="4 5"/>';
             });
             edges.forEach(function (e) {   // 幹道
+                var rng = zr('road|' + zs[e[0]].name + '|' + zs[e[1]].name);
                 var A = zs[e[0]], B = zs[e[1]], mx = (A.x + B.x) / 2 + (rng() - 0.5) * 60, my = (A.y + B.y) / 2 + (rng() - 0.5) * 60;
                 var d = 'M' + r1(A.x) + ' ' + r1(A.y) + 'Q' + r1(mx) + ' ' + r1(my) + ' ' + r1(B.x) + ' ' + r1(B.y);
+                roadPaths.push({ a: A.name, b: B.name, d: d });
                 s += '<path d="' + d + '" fill="none" stroke="' + S.road + '" stroke-width="7" opacity="0.18" filter="url(#glowf)"/><path d="' + d + '" fill="none" stroke="' + S.road + '" stroke-width="2.2" opacity="0.85"/>';
                 if (S.neon) s += '<path d="' + d + '" fill="none" stroke="' + S.neon + '" stroke-width="0.8" stroke-dasharray="2 10" opacity="0.9"/>';
             });
         } else {
             // ===== 地圖風：海包著陸地 =====
             s += '<rect width="' + VW + '" height="' + VH + '" fill="' + S.seaC + '"/>';
-            for (var wv = 0; wv < 60; wv++) { var wx = rng() * VW, wy = rng() * VH; if (!onLand(wx, wy, -24)) s += wave(wx, wy, 6 + rng() * 5, S); }
+            var rw = zr('waves');
+            for (var wv = 0; wv < 60; wv++) { var wx = rw() * VW, wy = rw() * VH; if (!onLand(wx, wy, -24)) s += wave(wx, wy, 6 + rng() * 5, S); }
             s += blobs.map(function (b) { return '<path d="' + b.grow(16) + '" fill="' + S.shallow + '"/>'; }).join('');
             s += blobs.map(function (b) { return '<path d="' + b.grow(7) + '" fill="none" stroke="' + S.ink + '" stroke-width="0.8" opacity="0.4"/>'; }).join('');
             s += blobs.map(function (b) { return '<path d="' + b.d + '" fill="' + S.land + '" stroke="' + S.ink + '" stroke-width="' + (S.ink2 ? 2.4 : 3) + '"/>'; }).join('');
             s += '<g clip-path="url(#landclip)">' + blobs.map(function (b) { return '<path d="' + b.d + '" fill="' + S.land + '"/>'; }).join('');
             // 區域底色微差（看得出是不同的區）
-            zs.forEach(function (z) { s += '<path d="' + makeBlob(z.x, z.y, z.R * 0.85, rng, 0.25).d + '" fill="' + S.land2 + '" opacity="0.45"/>'; });
+            zs.forEach(function (z) { s += '<path d="' + makeBlob(z.x, z.y, z.R * 0.85, zr('tint|' + z.name), 0.25).d + '" fill="' + S.land2 + '" opacity="0.45"/>'; });
             // 河：從山區（沒有就隨便一區）流向最近的海
-            var src = zs.filter(function (z) { return z.terrain === 'mountain' || z.terrain === 'snow'; })[0] || zs[Math.floor(rng() * zs.length)];
-            var hx = src.x + (rng() - 0.5) * src.R * 0.4, hy = src.y + (rng() - 0.5) * src.R * 0.4, ang = Math.atan2(src.edge[1], src.edge[0]) + (rng() - 0.5), rpath = 'M' + r1(hx) + ' ' + r1(hy);
-            for (var st = 0; st < 40; st++) { ang += (rng() - 0.5) * 0.7; hx += Math.cos(ang) * 16; hy += Math.sin(ang) * 16; rpath += 'L' + r1(hx) + ' ' + r1(hy); if (!onLand(hx, hy, -10)) break; }
-            s += '<path d="' + rpath + '" fill="none" stroke="' + S.ink + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="' + rpath + '" fill="none" stroke="' + S.river + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
+            var rr = zr('river');
+            var src = zs.filter(function (z) { return z.terrain === 'mountain' || z.terrain === 'snow'; })[0] || zs[Math.floor(rr() * zs.length)];
+            var hx = src.x + (rr() - 0.5) * src.R * 0.4, hy = src.y + (rr() - 0.5) * src.R * 0.4, ang = Math.atan2(src.edge[1], src.edge[0]) + (rr() - 0.5), rpath = 'M' + r1(hx) + ' ' + r1(hy);
+            for (var st = 0; st < 40; st++) { ang += (rr() - 0.5) * 0.7; hx += Math.cos(ang) * 16; hy += Math.sin(ang) * 16; rpath += 'L' + r1(hx) + ' ' + r1(hy); if (!onLand(hx, hy, -10)) break; }
+            if (opt.river !== false) s += '<path d="' + rpath + '" fill="none" stroke="' + S.ink + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/><path d="' + rpath + '" fill="none" stroke="' + S.river + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
             // 各區地形小圖
             zs.forEach(function (z) {
+                var rng = zr('glyph|' + z.name);
                 var n = { mountain: 12, snow: 12, forest: 34, city: 16, palace: 10, harbor: 10, desert: 14, swamp: 12, farmland: 9, ruins: 9, lake: 10, island: 10, plain: 10 }[z.terrain];
                 var items = [];
                 if (z.terrain === 'lake') s += '<path d="' + makeBlob(z.x + z.R * 0.3, z.y - z.R * 0.2, z.R * 0.32, rng, 0.2).d + '" fill="' + S.river + '" stroke="' + S.ink + '" stroke-width="1.5"/>';
@@ -264,17 +280,22 @@
             // 道路
             edges.forEach(function (e) {
                 var A = zs[e[0]], B = zs[e[1]];
+                var rng = zr('road|' + A.name + '|' + B.name);
                 if (A.terrain === 'island' || B.terrain === 'island') {   // 島：航線
-                    s += '<path d="M' + r1(A.x) + ' ' + r1(A.y) + 'Q' + r1((A.x + B.x) / 2 + 40) + ' ' + r1((A.y + B.y) / 2 - 40) + ' ' + r1(B.x) + ' ' + r1(B.y) + '" fill="none" stroke="' + S.ink + '" stroke-width="1.3" stroke-dasharray="2 6" opacity="0.55"/>';
+                    var dSea = 'M' + r1(A.x) + ' ' + r1(A.y) + 'Q' + r1((A.x + B.x) / 2 + 40) + ' ' + r1((A.y + B.y) / 2 - 40) + ' ' + r1(B.x) + ' ' + r1(B.y);
+                    roadPaths.push({ a: A.name, b: B.name, d: dSea, sea: true });
+                    s += '<path d="' + dSea + '" fill="none" stroke="' + S.ink + '" stroke-width="1.3" stroke-dasharray="2 6" opacity="0.55"/>';
                     return;
                 }
                 var mx = (A.x + B.x) / 2 + (rng() - 0.5) * 70, my = (A.y + B.y) / 2 + (rng() - 0.5) * 70;
-                s += '<path d="M' + r1(A.x) + ' ' + r1(A.y) + 'Q' + r1(mx) + ' ' + r1(my) + ' ' + r1(B.x) + ' ' + r1(B.y) + '" fill="none" stroke="' + S.road + '" stroke-width="2" stroke-dasharray="8 5" opacity="0.75"/>';
+                var dRoad = 'M' + r1(A.x) + ' ' + r1(A.y) + 'Q' + r1(mx) + ' ' + r1(my) + ' ' + r1(B.x) + ' ' + r1(B.y);
+                roadPaths.push({ a: A.name, b: B.name, d: dRoad });
+                s += '<path d="' + dRoad + '" fill="none" stroke="' + S.road + '" stroke-width="2" stroke-dasharray="8 5" opacity="0.75"/>';
             });
             if (S.grain) s += '<rect width="' + VW + '" height="' + VH + '" fill="#000" filter="url(#grain)" opacity="' + S.grain + '"/>';
             s += '</g>';
             // 港口的船
-            zs.forEach(function (z) { if (z.terrain !== 'harbor' && z.terrain !== 'island') return; for (var b = 0, tr = 0; b < 3 && tr < 40; tr++) { var bx = z.x + z.edge[0] * z.R * (0.7 + rng() * 0.6) + (rng() - 0.5) * z.R, by = z.y + z.edge[1] * z.R * (0.7 + rng() * 0.6) + (rng() - 0.5) * z.R * 0.6; if (!onLand(bx, by, -12)) { s += boat(bx, by, 7, S); b++; } } });
+            zs.forEach(function (z) { if (z.terrain !== 'harbor' && z.terrain !== 'island') return; var rng = zr('boat|' + z.name); for (var b = 0, tr = 0; b < 3 && tr < 40; tr++) { var bx = z.x + z.edge[0] * z.R * (0.7 + rng() * 0.6) + (rng() - 0.5) * z.R, by = z.y + z.edge[1] * z.R * (0.7 + rng() * 0.6) + (rng() - 0.5) * z.R * 0.6; if (!onLand(bx, by, -12)) { s += boat(bx, by, 7, S); b++; } } });
             if (S.grain) s += '<rect width="' + VW + '" height="' + VH + '" fill="#000" filter="url(#grain)" opacity="' + r1(S.grain * 0.6) + '"/>';
         }
 
@@ -296,7 +317,7 @@
             else s += '<g transform="translate(30 28)"><path d="M0 0H' + r1(tw) + 'L' + r1(tw - 14) + ' 25L' + r1(tw) + ' 50H0L14 25Z" fill="' + S.land + '" stroke="' + S.ink + '" stroke-width="1.8"/><text x="' + r1(tw / 2) + '" y="34" text-anchor="middle" font-size="' + fs + '" fill="' + S.ink + '" font-family="' + S.font + '" font-weight="600">' + nm + '</text></g>';
         }
         s += '<rect width="' + VW + '" height="' + VH + '" fill="url(#vig)"/></svg>';
-        return { svg: s, zones: zs, vw: VW, vh: VH };
+        return { svg: s, zones: zs, vw: VW, vh: VH, roads: roadPaths };
     }
     // 區域底圖＝同一張世界地圖放大到那一區（進區時的背景就不用另外生圖）
     function cropTo(svg, z, vw, vh, ow, oh) {
@@ -432,6 +453,6 @@
         return _homeCache[key];
     }
 
-    win.WORLD_PAINTER = { paintWorld, cropTo, toDataUrl, buildFormPrompt, parseWorldForm, buildWorldData, homeUrl, STYLES, TERRAINS };
+    win.WORLD_PAINTER = { paintWorld, cropTo, toDataUrl, buildFormPrompt, parseWorldForm, buildWorldData, homeUrl, guessTerrain, guessStyle, hashStr, rngOf, STYLES, TERRAINS };
     if (win !== window) window.WORLD_PAINTER = win.WORLD_PAINTER;
 })();

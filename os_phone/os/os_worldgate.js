@@ -1765,6 +1765,58 @@
             _toast('抵達「' + hit + '」');
         } catch (e) { console.warn('[Worldgate③] 認地方失敗', e); }
     }
+    // ── 🗺 書的地圖（積木地圖，畫法在 os_phone/map/block_map.js）──
+    //   「地方」「路」兩節照書最新的內容讀；每個地方的位置第一次排好就存在 w.mapPos（{ k, pos }），
+    //   之後書裡多一個地方只往空位放、舊的不動（block_map.layout 照存的倒算）。
+    //   at＝人在這本書裡就是現在在的地方，不在就是降生地。
+    async function _bookMapData(w) {
+        const BM = win.BLOCK_MAP || window.BLOCK_MAP;
+        if (!BM || !w || !w.book || !(w.places || []).length) return null;
+        const text = w.entryText || '';
+        const roads = BM.parseRoads(text, n => _placeHit(w, n));
+        const root = w.spawn || _bookLanding(w);
+        const lay = BM.layout(w.places.map(p => ({ name: p.name, desc: BM.lineOf(text, p.name) })), roads, w.mapPos, root);
+        if (lay.added.length) {
+            w.mapPos = { k: lay.k, pos: Object.assign({}, (w.mapPos && w.mapPos.pos) || {}, lay.pos) };
+            try { await _saveWorld(w, ['mapPos']); } catch (e) {}
+        }
+        let inside = false;
+        try { inside = (await _getCurrentId()) === w.id; } catch (e) {}
+        const counts = {};
+        (w.cards || []).forEach(c => { if (c && c.place) counts[c.place] = (counts[c.place] || 0) + 1; });
+        return {
+            name: w.name, text, seed: w.name,
+            places: w.places.map(p => ({ name: p.name, desc: BM.lineOf(text, p.name), land: p.land })),
+            roads, pos: lay.pos, counts,
+            at: inside ? (w.at || root) : root, inside,
+        };
+    }
+    let _bm = null;   // 畫面上那張地圖（換頁、關窗前拆掉：拖曳監聽和 ResizeObserver 掛在舞台上）
+    function _bmOff() { if (_bm) { try { _bm.destroy(); } catch (e) {} _bm = null; } }
+    async function _renderBookMap(w) {
+        const b = _body(); if (!b) return;
+        _bmOff();
+        _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');
+        _curDetailId = w.id;
+        const data = await _bookMapData(w);
+        b.innerHTML = '<div class="wgm-stage"></div><div class="wgm-top"></div>' +
+            '<button class="wgc-back wgm-back" type="button" data-act="back"><i class="fa-solid fa-arrow-left-long"></i>返回</button>' +
+            '<div class="wgm-name">' + _esc(w.name) + '</div>';
+        b.querySelector('[data-act="back"]').addEventListener('click', () => { _bmOff(); _renderDetail(w, 1); });
+        const BM = win.BLOCK_MAP || window.BLOCK_MAP;
+        if (!data || !BM) { b.querySelector('.wgm-stage').innerHTML = '<div class="bm-empty">這本書還沒寫「地方」，畫不出地圖</div>'; return; }
+        _bm = BM.mount(b.querySelector('.wgm-stage'), data, { atLabel: data.inside ? '妳在這裡' : '降生地' });
+    }
+    // 外面叫的：打開世界門、直接停在這本書的地圖（沒給 id＝現在人在的那本）
+    async function openBookMap(id) {
+        const wid = id || await _getCurrentId();
+        const w = wid ? await _worldById(wid) : null;
+        if (!w || !w.book) { _toast('只有書裡的世界有地圖'); return false; }
+        if (!_winEl) await openGate();
+        await _renderBookMap(w);
+        return true;
+    }
+
     // 面板那塊是純文字容器(white-space:pre-wrap),markdown 不會被渲染——**世界名** 的星號就這樣露在臉上。
     // 而且條目開頭那幾行是寫給主持AI的題材規範,玩家看了沒意義,還先吃掉一半篇幅,截到 600 字還沒進正題。
     // 所以先砍頁首、再把記號剝乾淨,剩下的篇幅才都是世界本身。
@@ -4500,6 +4552,12 @@
             '.wg-win.wgbp.wgcine,.wg-win.wgbp.wgbp-sub.wgcine{position:absolute;inset:0;left:0;right:0;top:0;bottom:0;width:auto;max-width:none;height:auto;min-height:0;max-height:none;margin:0;transform:none;' +
               'z-index:3500;background:#100c09;border:0;box-shadow:none;border-radius:0;}' +
             '.wg-win.wgbp.wgcine::before,.wg-win.wgbp.wgcine::after{display:none;}' +
+            // 🗺 書的地圖頁（積木地圖 block_map 鋪滿，頂上一條暗帶放返回和書名；地圖本身的樣式在 css/block_map.css）
+            '.wgm-stage{position:absolute;inset:0;z-index:1;}' +
+            '.wgm-top{position:absolute;left:0;right:0;top:0;height:96px;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(14,10,6,.78),rgba(14,10,6,0));}' +
+            '.wgm-name{position:absolute;left:50%;top:5%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#f3eadb;font-family:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;font-size:clamp(15px,1.4vw,21px);letter-spacing:.22em;white-space:nowrap;}' +
+            '.wgm-stage .bm-card{top:84px;max-height:calc(100% - 160px);}' +
+            '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:12px;max-height:46%;}}' +
             '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
             '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
             '.wgc-bg{position:absolute;inset:-3%;z-index:0;overflow:hidden;background:#1a140e;}' +
@@ -4748,6 +4806,7 @@
         console.log('[Worldgate③]', msg);
     }
     function closeGate() {
+        _bmOff();
         _winEl?.remove(); _winEl = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
     }
@@ -6175,6 +6234,7 @@
     }
     async function _renderDetail(w, step) {
         const b = _body(); if (!b) return;
+        _bmOff();
         _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');   // 12-01：三步改成滿屏片頭（她挑的 A 片頭，阿洛的樣子在本機 參考資料/worldgate_detail_ref）
         _winEl?.classList.remove('wgc-in');
         const st = Math.min(3, Math.max(1, Number(step) || 1));
@@ -6332,6 +6392,7 @@
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
               (canInvite ? _inviteHelp() : '') +   // 小問號：DIVE 和通知主角差在哪
+              (st === 1 && w.book ? '<button class="wg-btn ghost wgc-map" data-act="map"><i class="fa-solid fa-map"></i> 地圖</button>' : '') +
               (st === 3 && canInvite ? (invited
                     ? '<button class="wg-btn ghost" data-act="uninvite"><i class="fa-solid fa-bell-slash"></i> 收回通知</button>'
                     : '<button class="wg-btn ghost" data-act="invite"><i class="fa-solid fa-bell"></i> 通知主角</button>') : '') +
@@ -6345,6 +6406,7 @@
         b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => _renderDetail(w, Number(el.dataset.step))));
         b.querySelector('[data-act="prev"]').addEventListener('click', () => { if (st === 1) _renderList(); else _renderDetail(w, st - 1); });
         b.querySelector('[data-act="next"]')?.addEventListener('click', () => _renderDetail(w, st + 1));
+        b.querySelector('[data-act="map"]')?.addEventListener('click', () => _renderBookMap(w));
 
         if (st === 2) {
             b.querySelectorAll('.wg-slot.on').forEach(el => el.addEventListener('click', () => {
@@ -6674,7 +6736,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,

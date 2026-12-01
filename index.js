@@ -312,6 +312,7 @@ const PHONE_FILES = [
     'map/scene_map_engine.js',
     'map/vn_map_link.js',   // 🗺 劇情→地圖：每章的地點與在場的人交給地圖（vn_core 新的一章時呼叫），map_core 前載
     'map/map_image.js',     // 🗺 奧瑞亞預設世界的斜俯視圖片地圖（全城＋七區，五時段），map_core 前載
+    'map/block_map.js',     // 🗺 積木地圖：世界門書的地方和路 → 拉遠是路、拉近是方塊房子（用 world_painter 畫底、map_image 的拖曳縮放）
     'map/map_core.js',
 
     // === 🔵 微信 (WeChat) ===
@@ -567,6 +568,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/qb_os_404_chaos.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/wx_chat_settings.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/map_core.css');
+        await loadCSS(_AURELIA_EXT_BASE + '/css/block_map.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/void_achievement.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_sn_board.css');
 

@@ -1,0 +1,68 @@
+/* 積木地圖（os_phone/map/block_map.js）：拉遠地方和路、拉近街、再拉近方塊房子。
+   舞台 .bm-stage 上的 bm-z0／bm-z1／bm-z2 決定哪一層細節露出來。 */
+.bm-stage{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:#6f6857;cursor:grab;}
+.bm-stage.dragging{cursor:grabbing;}
+.bm-plane{position:absolute;left:0;top:0;transform-origin:0 0;}
+.bm-plane > svg{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.bm-over{pointer-events:none;}
+
+/* 細節層：拉近才出現 */
+.bm-l1,.bm-l2{opacity:0;transition:opacity .25s;}
+.bm-z1 .bm-l1,.bm-z2 .bm-l1{opacity:1;}
+.bm-z2 .bm-l2{opacity:1;}
+.bm-g-town{fill:#cdb38b;opacity:.85;}
+.bm-g-ruins{fill:#a89a82;opacity:.7;}
+.bm-g-camp{fill:#c9a774;opacity:.45;}
+.bm-g-island{fill:#cdb38b;opacity:.85;}
+.bm-l1 path{fill:none;stroke:#f3e7cf;stroke-width:1.6;stroke-linecap:round;}
+.bm-l1 path.bm-st-ruins{stroke:#d9ccb3;stroke-dasharray:5 3;}
+.bm-l2 path{stroke:rgba(52,36,22,.55);stroke-width:.35;stroke-linejoin:round;}
+.bm-stall path,.bm-stall ellipse{stroke:rgba(52,36,22,.6);stroke-width:.3;}
+
+/* 要走的路線（點一個地方、從妳在的地方過去） */
+.bm-routes path{fill:none;stroke:none;}
+.bm-routes path.on{stroke:#e0642c;stroke-width:4;stroke-linecap:round;stroke-dasharray:10 7;animation:bm-march 1.2s linear infinite;}
+@keyframes bm-march{to{stroke-dashoffset:-34;}}
+@media (prefers-reduced-motion:reduce){.bm-routes path.on{animation:none;}}
+
+/* 地方名（不跟著放大，字一直是同一個大小） */
+.bm-pins{position:absolute;inset:0;pointer-events:none;}
+.bm-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:flex;align-items:center;gap:5px;
+  padding:3px 10px;border:1px solid rgba(68,48,31,.45);border-radius:3px;background:rgba(250,242,226,.92);color:#3a2a1b;
+  font:500 13px/1.3 "Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;letter-spacing:.08em;white-space:nowrap;cursor:pointer;
+  box-shadow:0 1px 4px rgba(30,20,10,.25);}
+.bm-pin:hover,.bm-pin.on{background:#fff8ea;border-color:#c0582a;}
+.bm-pin.bm-k-wild,.bm-pin.bm-k-camp{background:rgba(250,242,226,.78);color:#5a4026;}
+.bm-pin.here{background:#3a2a1b;color:#f8ecd6;border-color:#3a2a1b;}
+.bm-pin.here i{color:#e88b4f;}
+.bm-pin b{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#c0582a;color:#fff;font:600 10.5px/16px system-ui,sans-serif;text-align:center;letter-spacing:0;}
+
+/* 左邊中間：放大縮小、回到我在的地方（右邊留給點地方那張紙；手機放右上） */
+.bm-zoom{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:6px;}
+.bm-zoom button{width:36px;height:36px;border:1px solid rgba(68,48,31,.35);border-radius:4px;background:rgba(250,242,226,.94);color:#3a2a1b;font-size:14px;cursor:pointer;}
+.bm-zoom button:hover{background:#fff8ea;}
+.bm-lv{position:absolute;left:14px;bottom:14px;z-index:3;padding:4px 10px;border-radius:3px;background:rgba(30,22,14,.7);color:#f1e4cc;font-size:12px;letter-spacing:.1em;pointer-events:none;}
+
+/* 點一個地方：右上那張紙 */
+.bm-card{position:absolute;right:14px;top:14px;z-index:4;width:min(320px,calc(100% - 28px));max-height:calc(100% - 90px);overflow-y:auto;
+  padding:14px 16px;border:1px solid rgba(68,48,31,.35);border-radius:4px;background:rgba(250,244,231,.97);color:#3a2a1b;
+  font:13px/1.75 "Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;box-shadow:0 6px 18px rgba(30,20,10,.28);}
+.bm-card[hidden]{display:none;}
+.bm-card-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.bm-card-hd b{font-size:17px;letter-spacing:.1em;}
+.bm-card-hd i{font-style:normal;font-size:11px;padding:1px 7px;border-radius:3px;background:#3a2a1b;color:#f8ecd6;}
+.bm-card-close{margin-left:auto;border:0;background:none;color:#7a6047;font-size:16px;cursor:pointer;padding:2px 4px;}
+.bm-card p{margin:0 0 8px;color:#4c3824;}
+.bm-card-ev{margin:4px 0 8px;color:#9a4520;}
+.bm-card-sub{margin:10px 0 4px;font-size:12px;letter-spacing:.12em;color:#8a6c4f;border-top:1px solid rgba(68,48,31,.18);padding-top:8px;}
+.bm-road{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px dashed rgba(68,48,31,.15);}
+.bm-road span{font-weight:600;}
+.bm-road em{font-style:normal;color:#4c3824;}
+.bm-road small{color:#9a4520;font-size:12px;}
+.bm-card-go{margin-top:12px;width:100%;padding:8px 0;border:1px solid #3a2a1b;border-radius:3px;background:#3a2a1b;color:#f8ecd6;font:inherit;letter-spacing:.2em;cursor:pointer;}
+.bm-card-go:hover{background:#5a4026;}
+@media (max-width:600px){
+  .bm-card{top:auto;bottom:12px;left:12px;right:12px;width:auto;max-height:46%;}
+  .bm-zoom{left:auto;right:14px;transform:none;top:120px;}
+}
+.bm-empty{display:flex;align-items:center;justify-content:center;height:100%;color:#f1e4cc;}

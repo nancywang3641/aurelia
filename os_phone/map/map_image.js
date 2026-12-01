@@ -138,9 +138,6 @@
         const timeEl = stage.querySelector('.am-imap-time');
 
         const W = map.w, H = map.h;
-        plane.style.width = W + 'px';
-        plane.style.height = H + 'px';
-
         const pins = (opts.pins || []).map(p => {
             const el = document.createElement('button');
             el.type = 'button';
@@ -151,11 +148,52 @@
             pinLayer.appendChild(el);
             return { x: p.x, y: p.y, el };
         });
+        const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin' });
+        const st = pz.st;
 
+        // 載圖：先挑時段再載；載到才把 LOADING 拿掉，載不到交給 onFail（map_core 會退回原本的格子）。
+        let token = 0;
+        (async () => {
+            const time = await pickTime();
+            if (!st.alive) return;
+            const my = ++token;
+            timeEl.textContent = TIME_LABELS[time] || '';
+            img.onload = () => { if (!st.alive || my !== token) return; loading.remove(); pz.fit(); };
+            img.onerror = () => { if (!st.alive || my !== token) return; console.warn('[MapImage] 圖片載入失敗', opts.mapId, time); destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
+            img.src = imageUrl(opts.mapId, time);
+        })();
+
+        function destroy() {
+            if (!st.alive) return;
+            pz.destroy();
+            img.onload = img.onerror = null;
+            // 停掉還在下載的底圖：換成一張 1×1 的空白圖讓這次載入「做完」。
+            //   🚨 不能 removeAttribute('src')：舞台這時通常已經被地圖 app 從畫面拆下來（重開地圖先清容器才 mount 新的），
+            //   拆下來的 <img> 拿掉 src 後瀏覽器會一直留著它等「圖片更新」做完，連同整個地圖畫面、圓點和監聽都放不掉
+            //   （10-20 手機記憶體巡查：每開一次地圖多 148 個節點、17 個監聽，快照追到 document 抓著這些沒有 src 的 <img>）
+            img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            stage.classList.remove('am-imap');
+            if (active && active.stage === stage) active = null;
+        }
+
+        active = { stage, destroy };
+        return active;
+    }
+    function destroyActive() { if (active) { try { active.destroy(); } catch (e) {} active = null; } }
+
+    // === 拖曳、雙指、滾輪縮放（圖片地圖和積木地圖 block_map.js 共用）===
+    // attach(stage, plane, W, H, { pins:[{x,y,el}]（0～1 比例）, pinSel, onScale(st), maxK, maxCover, startK })
+    //   plane 是 W×H 的那一層，這裡只管它的 translate＋scale；pins 每一格照比例貼回舞台座標。
+    //   回傳 { st, fit, zoomAt, center, paint, setPins, destroy }。
+    function attach(stage, plane, W, H, o) {
+        o = o || {};
+        plane.style.width = W + 'px';
+        plane.style.height = H + 'px';
+        let pins = o.pins || [];
+        const pinSel = o.pinSel || '.am-imap-pin';
         const st = { minScale: 1, maxScale: 1, scale: 1, px: 0, py: 0, frame: 0, alive: true };
         const pointers = new Map();
         let gesture = null;
-        let moved = false;
 
         function size() { const r = stage.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height) }; }
         function constrain() {
@@ -173,15 +211,16 @@
                     p.el.style.left = (st.px + p.x * W * st.scale) + 'px';
                     p.el.style.top = (st.py + p.y * H * st.scale) + 'px';
                 }
+                if (typeof o.onScale === 'function') o.onScale(st);
             });
         }
-        // 起手鋪滿舞台（跟地圖 app 一樣），最小可以捏到整張放進來，最大放到五倍。
+        // 起手鋪滿舞台（跟地圖 app 一樣），最小可以捏到整張放進來，最大放到五倍（積木地圖給 maxK 放更大）。
         function fit() {
             const { w, h } = size();
             const contain = Math.min(w / W, h / H), cover = Math.max(w / W, h / H);
             st.minScale = contain;
-            st.maxScale = Math.max(contain * 5, cover * 2);
-            st.scale = Math.min(cover, contain * 4);
+            st.maxScale = Math.max(contain * (o.maxK || 5), cover * (o.maxCover || 2));
+            st.scale = o.startK ? contain * o.startK : Math.min(cover, contain * 4);
             st.px = (w - W * st.scale) / 2;
             st.py = (h - H * st.scale) / 2;
             constrain();
@@ -195,6 +234,15 @@
             constrain();
             paint();
         }
+        // 把地圖上 (rx, ry)（0～1）那一點移到舞台正中，k＝放到最小倍數的幾倍
+        function center(rx, ry, k) {
+            const { w, h } = size();
+            if (k) st.scale = clamp(st.minScale * k, st.minScale, st.maxScale);
+            st.px = w / 2 - rx * W * st.scale;
+            st.py = h / 2 - ry * H * st.scale;
+            constrain();
+            paint();
+        }
         function local(e) { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
         function resetGesture() {
             const a = [...pointers.values()];
@@ -205,9 +253,8 @@
 
         const onDown = (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
-            if (e.target.closest('.am-imap-pin')) return;
+            if (e.target.closest(pinSel)) return;
             pointers.set(e.pointerId, local(e));
-            moved = false;
             try { stage.setPointerCapture(e.pointerId); } catch (err) {}
             stage.classList.add('dragging');
             resetGesture();
@@ -225,12 +272,9 @@
                 st.py += mid.y - gesture.mid.y;
                 gesture = { dist, mid };
                 constrain(); paint();
-                moved = true;
                 return;
             }
-            const dx = p.x - old.x, dy = p.y - old.y;
-            if (Math.abs(dx) + Math.abs(dy) > 0) moved = true;
-            st.px += dx; st.py += dy;
+            st.px += p.x - old.x; st.py += p.y - old.y;
             constrain(); paint();
         };
         const onUp = (e) => {
@@ -244,7 +288,7 @@
             zoomAt(Math.exp(-clamp(e.deltaY, -180, 180) * 0.0015), p.x, p.y);
         };
         const onDbl = (e) => {
-            if (e.target.closest('.am-imap-pin')) return;
+            if (e.target.closest(pinSel)) return;
             const p = local(e);
             zoomAt(st.scale < st.minScale * 2 ? 2 : st.minScale / st.scale, p.x, p.y);
         };
@@ -258,18 +302,6 @@
         let ro = null;
         if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { if (!st.alive) return; constrain(); paint(); }); ro.observe(stage); }
 
-        // 載圖：先挑時段再載；載到才把 LOADING 拿掉，載不到交給 onFail（map_core 會退回原本的格子）。
-        let token = 0;
-        (async () => {
-            const time = await pickTime();
-            if (!st.alive) return;
-            const my = ++token;
-            timeEl.textContent = TIME_LABELS[time] || '';
-            img.onload = () => { if (!st.alive || my !== token) return; loading.remove(); fit(); };
-            img.onerror = () => { if (!st.alive || my !== token) return; console.warn('[MapImage] 圖片載入失敗', opts.mapId, time); destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
-            img.src = imageUrl(opts.mapId, time);
-        })();
-
         function destroy() {
             if (!st.alive) return;
             st.alive = false;
@@ -281,22 +313,12 @@
             stage.removeEventListener('wheel', onWheel);
             stage.removeEventListener('dblclick', onDbl);
             if (ro) { try { ro.disconnect(); } catch (err) {} }
-            img.onload = img.onerror = null;
-            // 停掉還在下載的底圖：換成一張 1×1 的空白圖讓這次載入「做完」。
-            //   🚨 不能 removeAttribute('src')：舞台這時通常已經被地圖 app 從畫面拆下來（重開地圖先清容器才 mount 新的），
-            //   拆下來的 <img> 拿掉 src 後瀏覽器會一直留著它等「圖片更新」做完，連同整個地圖畫面、圓點和監聽都放不掉
-            //   （10-20 手機記憶體巡查：每開一次地圖多 148 個節點、17 個監聽，快照追到 document 抓著這些沒有 src 的 <img>）
-            img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-            stage.classList.remove('am-imap', 'dragging');
-            if (active && active.stage === stage) active = null;
+            stage.classList.remove('dragging');
         }
-
-        active = { stage, destroy };
-        return active;
+        return { st, fit, zoomAt, center, paint, setPins(p) { pins = p || []; paint(); }, destroy };
     }
-    function destroyActive() { if (active) { try { active.destroy(); } catch (e) {} active = null; } }
 
-    win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, pickTime, imageUrl, TIME_LABELS, BASE };
+    win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, pickTime, imageUrl, attach, TIME_LABELS, BASE };
     if (win !== window) window.AUREALIS_MAP_IMAGE = win.AUREALIS_MAP_IMAGE;
     console.log('[PhoneOS] 載入奧瑞亞圖片地圖 (map_image V1.0)');
 })();
