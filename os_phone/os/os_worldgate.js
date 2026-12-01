@@ -4496,7 +4496,8 @@
             '.wgbp-book .wgbp-no{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
             '.wgbp-shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-top:10px;}' +
             // ── 🎬 詳情三步＝滿屏片頭（wgcine）──
-            '.wg-win.wgbp.wgcine,.wg-win.wgbp.wgbp-sub.wgcine{position:fixed;inset:0;left:0;right:0;top:0;bottom:0;width:auto;max-width:none;height:auto;min-height:0;max-height:none;margin:0;transform:none;' +
+            // 鋪滿的是奧瑞亞主窗（世界門掛在大廳那一格 .lobby-left 裡，那格本身 position:relative＋overflow:hidden），不是整個酒館視窗
+            '.wg-win.wgbp.wgcine,.wg-win.wgbp.wgbp-sub.wgcine{position:absolute;inset:0;left:0;right:0;top:0;bottom:0;width:auto;max-width:none;height:auto;min-height:0;max-height:none;margin:0;transform:none;' +
               'z-index:3500;background:#100c09;border:0;box-shadow:none;border-radius:0;}' +
             '.wg-win.wgbp.wgcine::before,.wg-win.wgbp.wgcine::after{display:none;}' +
             '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
@@ -4514,8 +4515,6 @@
             '.wg-win.wgbp.wgcine .wg-step{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;color:rgba(243,234,219,.55);font-size:clamp(15px,1.4vw,21px);letter-spacing:.22em;padding:0 0 7px;cursor:pointer;}' +
             '.wg-win.wgbp.wgcine .wg-step i{display:none;}' +
             '.wg-win.wgbp.wgcine .wg-step.on{color:#f3eadb;background:none;border-color:transparent;border-bottom-color:#e2a85c;font-weight:500;}' +
-            // 大廳頂上那條標題列會壓在片頭上（它在別的疊層裡）：片頭開著時先藏起來
-            '.void-tab:has(.wg-win.wgcine) .void-top-bar{visibility:hidden;}' +
             '.wg-win.wgbp.wgcine .wg-step:hover{color:#f3eadb;}' +
             '.wg-win.wgbp.wgcine .wg-step.done{color:rgba(243,234,219,.62);background:none;}' +
             '.wgc-hero{position:absolute;left:7%;top:24%;width:min(56%,820px);z-index:3;color:#f3eadb;}' +
