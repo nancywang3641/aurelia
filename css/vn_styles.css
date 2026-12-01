@@ -849,59 +849,72 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
             /* 拉滿高只給「真立繪」：頭像盒是 height:auto + 1:1 正方形，強設高度會拉成長條 */
             #game-char.vn-solo:not(.vn-avatar), #game-char-2.vn-solo:not(.vn-avatar) { height: 92%; }
         }
-        /* 雙擊立繪 → 角色卡 */
+        /* 雙擊立繪 → 人物小檔案（12-01 改版：不再嵌狀態面板煉的那張表格卡，固定一套版面）
+           上：登錄小字、襯線大名字、身分；中：好感／狀態／所在位置三格、主角對他；下：同行觀測紀錄、立繪與語音收起來，最後角色中心。
+           顏色全走 --cc-*：預設奧瑞亞黑金；人在有自己主題的世界裡時，vn_core_stage.js 的 _ccTheme 照對話框名牌和按鈕量出來的顏色蓋上去，外框跟著世界走。 */
         #vn-char-card {
-            position: absolute; bottom: 22%; top: auto; z-index: 46; display: none;
-            width: 260px; max-width: 56%; padding: 14px 16px;
-            background: rgba(10,8,4,0.94); border: 1px solid rgba(212,175,55,0.4); border-radius: 14px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.6); backdrop-filter: blur(5px);
-            color: #e8dfc8; font-family: var(--font-classic, serif);
+            --cc-bg: rgba(10,8,5,0.95); --cc-line: rgba(212,175,55,0.42); --cc-accent: #d4af37; --cc-text: #ece3cc;
+            --cc-sub: rgba(236,227,204,0.6); --cc-font: var(--font-classic, "Noto Serif TC", serif);
+            --cc-btn-bg: rgba(212,175,55,0.1); --cc-btn-line: rgba(212,175,55,0.38); --cc-btn-text: #ece3cc;
+            position: absolute; bottom: 27%; top: auto; z-index: 46; display: none; box-sizing: border-box;
+            width: 350px; max-width: 92%; max-height: 74%; overflow-y: auto; scrollbar-width: none; padding: 20px 22px 16px;
+            background: var(--cc-bg); border: 1px solid var(--cc-line); border-radius: 14px;
+            box-shadow: 0 14px 40px rgba(0,0,0,0.6); backdrop-filter: blur(6px);
+            color: var(--cc-text); font-family: var(--cc-font);
             animation: vnCcIn 0.28s cubic-bezier(.22,1,.36,1) both;
         }
+        #vn-char-card::-webkit-scrollbar { display: none; }
         #vn-char-card.vn-cc-left  { left: 4%; }
         #vn-char-card.vn-cc-right { right: 4%; }
-        /* 狀態面板煉過角色卡：上面是面板裡那個角色的卡（面板自己的樣子），下面接固定按鈕與 CV。
-           外框收成一層薄底，卡片本身的底色、邊框、字都是面板的。 */
-        #vn-char-card.vn-cc-avs {
-            box-sizing: border-box; width: 400px; max-width: 92%; max-height: 72%; overflow-y: auto; padding: 8px;
-            background: rgba(10,8,4,0.72); scrollbar-width: none;
-        }
-        #vn-char-card.vn-cc-avs .vn-cc-avs-body { margin-bottom: 8px; }
-        /* 面板外面那幾層只留外殼（讓面板的 CSS 對得上、字色字體照樣繼承），版面全部歸零，
-           不然整張面板的寬度、內距、分欄、底圖會跟著這一張卡一起出現。 */
-        #vn-char-card .vn-cc-avs-body .avs-one-anc {
-            display: block !important; position: static !important; transform: none !important;
-            width: auto !important; min-width: 0 !important; max-width: none !important;
-            height: auto !important; min-height: 0 !important; max-height: none !important;
-            margin: 0 !important; padding: 0 !important; border: 0 !important;
-            background: none !important; box-shadow: none !important; overflow: visible !important;
-        }
-        #vn-char-card .vn-cc-avs-body .avs-one-anc::before,
-        #vn-char-card .vn-cc-avs-body .avs-one-anc::after { display: none !important; }
-        #vn-char-card .vn-cc-tools .vn-cc-btn { margin-bottom: 8px; }
         @keyframes vnCcIn { from { opacity: 0; transform: translateY(55px); } to { opacity: 1; transform: translateY(0); } }
-        .vn-cc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid rgba(212,175,55,0.25); padding-bottom: 8px; }
-        .vn-cc-name { font-size: 1.05rem; font-weight: 600; color: var(--gold, #d4af37); letter-spacing: 1px; }
-        .vn-cc-close { background: none; border: none; color: rgba(232,223,200,0.6); font-size: 1rem; cursor: pointer; padding: 0 4px; }
-        .vn-cc-close:hover { color: #e8dfc8; }
-        .vn-cc-btn { width: 100%; padding: 8px; margin-bottom: 12px; background: rgba(212,175,55,0.12); border: 1px solid rgba(212,175,55,0.4); border-radius: 8px; color: #e8dfc8; font-size: 0.85rem; cursor: pointer; transition: background 0.2s; }
-        .vn-cc-btn:hover { background: rgba(212,175,55,0.22); }
-        .vn-cc-btn:disabled { opacity: 0.6; cursor: default; }
-        .vn-cc-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 0.82rem; }
-        .vn-cc-k { color: rgba(212,175,55,0.75); flex-shrink: 0; min-width: 48px; }
-        .vn-cc-v { color: #e8dfc8; flex: 1; word-break: break-word; }
-        .vn-cc-mini { background: rgba(80,180,120,0.18); border: 1px solid rgba(80,200,120,0.5); border-radius: 6px; color: #aef0c8; font-size: 0.72rem; padding: 2px 7px; cursor: pointer; flex-shrink: 0; }
-        .vn-cc-mini:disabled { opacity: 0.6; }
-        /* 💗 主角對他：想靠近／普通／疏遠（三選一） */
-        .vn-cc-lean { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 0.82rem; }
-        .vn-cc-seg { display: flex; flex: 1; gap: 4px; min-width: 0; }
-        .vn-cc-seg button { flex: 1; min-width: 0; padding: 6px 2px; border-radius: 8px; border: 1px solid rgba(212,175,55,0.28); background: rgba(212,175,55,0.06); color: rgba(232,223,200,0.7); font-size: 0.78rem; white-space: nowrap; cursor: pointer; transition: background 0.2s; }
-        .vn-cc-seg button:hover { background: rgba(212,175,55,0.14); }
+        .vn-cc-close { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: 0;
+            background: color-mix(in srgb, var(--cc-text) 10%, transparent); color: var(--cc-text); font-size: 15px; cursor: pointer; }
+        .vn-cc-close:hover { background: color-mix(in srgb, var(--cc-text) 18%, transparent); }
+        .vn-cc-kicker { display: flex; align-items: center; gap: 7px; font-size: 0.78rem; letter-spacing: 0.14em; color: var(--cc-accent); padding-right: 40px; }
+        .vn-cc-kicker::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--cc-accent); flex-shrink: 0; }
+        .vn-cc-title { font-size: 2.1rem; line-height: 1.2; letter-spacing: 0.08em; margin: 6px 40px 2px 0; color: var(--cc-text); word-break: break-word; }
+        .vn-cc-sub { font-size: 0.86rem; color: var(--cc-sub); letter-spacing: 0.06em; line-height: 1.6; }
+        .vn-cc-stats { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.5fr); gap: 10px; margin: 14px 0 0; padding: 12px 0; border-top: 1px solid var(--cc-line); border-bottom: 1px solid var(--cc-line); }
+        .vn-cc-stat span { display: block; font-size: 0.74rem; color: var(--cc-sub); letter-spacing: 0.1em; }
+        .vn-cc-stat b { display: block; margin-top: 3px; font-weight: 600; font-size: 0.95rem; line-height: 1.35; color: var(--cc-text); word-break: break-word; }
+        .vn-cc-stat.big b { font-size: 1.55rem; font-weight: 500; color: var(--cc-accent); line-height: 1.1; }
+        .vn-cc-lean { margin: 14px 0 4px; }
+        .vn-cc-lean .vn-cc-k { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--cc-sub); letter-spacing: 0.1em; margin-bottom: 7px; }
+        .vn-cc-seg { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: color-mix(in srgb, var(--cc-text) 6%, transparent); }
+        .vn-cc-seg button { flex: 1; min-width: 0; padding: 8px 2px; border-radius: 7px; border: 0; background: none; color: var(--cc-sub);
+            font: inherit; font-size: 0.86rem; white-space: nowrap; cursor: pointer; transition: background 0.2s, color 0.2s; }
+        .vn-cc-seg button:hover { color: var(--cc-text); }
         .vn-cc-seg button:disabled { opacity: 0.6; cursor: default; }
-        .vn-cc-seg button.on[data-s="near"] { background: rgba(225,90,125,0.24); border-color: rgba(240,125,155,0.7); color: #ffc8d6; }
-        .vn-cc-seg button.on[data-s=""] { background: rgba(212,175,55,0.2); border-color: rgba(212,175,55,0.6); color: #e8dfc8; }
-        .vn-cc-seg button.on[data-s="far"] { background: rgba(120,140,175,0.24); border-color: rgba(155,175,210,0.65); color: #cfd9ea; }
+        .vn-cc-seg button.on { background: color-mix(in srgb, var(--cc-accent) 26%, transparent); color: var(--cc-text); }
+        .vn-cc-seg button.on[data-s="near"] { background: rgba(214,96,128,0.3); color: #ffd3de; }
+        .vn-cc-seg button.on[data-s="far"] { background: rgba(120,140,175,0.3); color: #d6dfee; }
+        .vn-cc-fold { border-bottom: 1px solid var(--cc-line); }
+        .vn-cc-fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 13px 2px; cursor: pointer; font-size: 0.95rem; letter-spacing: 0.08em; color: var(--cc-text); }
+        .vn-cc-fold > summary::-webkit-details-marker { display: none; }
+        .vn-cc-fold > summary::after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid var(--cc-sub); border-bottom: 1.5px solid var(--cc-sub); transform: rotate(45deg) translateY(-3px); transition: transform 0.2s; }
+        .vn-cc-fold[open] > summary::after { transform: rotate(225deg) translateY(-1px); }
+        .vn-cc-fold-in { padding: 0 2px 12px; }
+        .vn-cc-rec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 14px; font-size: 0.84rem; line-height: 1.55; }
+        .vn-cc-rec dt { color: var(--cc-sub); white-space: nowrap; }
+        .vn-cc-rec dd { margin: 0; color: var(--cc-text); word-break: break-word; }
+        .vn-cc-btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px; margin-bottom: 8px;
+            background: var(--cc-btn-bg); border: 1px solid var(--cc-btn-line); border-radius: 9px; color: var(--cc-btn-text);
+            font: inherit; font-size: 0.86rem; cursor: pointer; transition: filter 0.2s; }
+        .vn-cc-btn:hover { filter: brightness(1.18); }
+        .vn-cc-btn:disabled { opacity: 0.6; cursor: default; }
+        .vn-cc-row { display: flex; align-items: center; gap: 8px; padding: 4px 0 0; font-size: 0.84rem; }
+        .vn-cc-k { color: var(--cc-sub); flex-shrink: 0; }
+        .vn-cc-v { color: var(--cc-text); flex: 1; word-break: break-word; }
+        .vn-cc-mini { background: var(--cc-btn-bg); border: 1px solid var(--cc-btn-line); border-radius: 6px; color: var(--cc-btn-text); font: inherit; font-size: 0.74rem; padding: 3px 9px; cursor: pointer; flex-shrink: 0; }
+        .vn-cc-mini:disabled { opacity: 0.6; }
+        .vn-cc-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 4px 2px; border: 0; background: none;
+            color: var(--cc-accent); font: inherit; font-size: 0.95rem; letter-spacing: 0.08em; cursor: pointer; }
+        .vn-cc-link:hover { filter: brightness(1.2); }
         .vn-cc-lean .aui-help { flex-shrink: 0; }
+        @media (max-width: 768px) {
+            #vn-char-card { left: 3% !important; right: 3% !important; width: auto; max-width: none; bottom: 25%; max-height: 64%; padding: 16px 18px 14px; }
+            .vn-cc-title { font-size: 1.8rem; }
+        }
 
         /* 🎬 場景CG overlay（人物+場景合圖，z-index 5 = sprites之上、text-panel之下）*/
         /* 鋪底式場景插圖：z5 在背景/立繪之上、對話框(z10)之下；opacity 淡入淡出、不擋點擊(劇情在上面走) */

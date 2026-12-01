@@ -646,54 +646,44 @@
             const st = this._readCharState(name) || {};
             const cv = this._charCV(name);
             const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            // 狀態面板煉過角色卡的話，這張卡就長成面板裡那個角色的樣子（面板有的欄位都在卡上，下面只接固定按鈕與 CV）
-            const SCOPE = '#vn-char-card .vn-cc-avs-body';
-            let avsCard = null;
-            try { avsCard = win.OS_AVS && typeof win.OS_AVS.renderEntityCard === 'function' ? await win.OS_AVS.renderEntityCard(name, SCOPE) : null; } catch (e) { avsCard = null; }
-            if (!this._stage[idx] || this._stage[idx].name !== name) return;   // 等的這一下換人了
-
             let card = document.getElementById('vn-char-card');
             if (!card) { card = document.createElement('div'); card.id = 'vn-char-card'; (document.getElementById('page-game') || document.body).appendChild(card); }
-            card.className = 'vn-cc ' + (idx === 0 ? 'vn-cc-left' : 'vn-cc-right') + (avsCard ? ' vn-cc-avs' : '');
-            const affRaw = st['好感度'];
-            const aff = (affRaw === null || affRaw === undefined || affRaw === '') ? '—' : affRaw;
+            card.className = 'vn-cc ' + (idx === 0 ? 'vn-cc-left' : 'vn-cc-right');
             const _cvTag = cv ? (cv.source === 'manual' ? '（已綁定·全域）' : (cv.source === 'cardlock' ? '（本卡已鎖）' : '')) : '';
             const cvText = cv ? (esc(cv.name) + _cvTag) : '—';
             // session=還沒鎖→「💾保存(本卡)」；cardlock=已鎖→「🔓解除」；manual=全域綁定→面板管、這裡不出按鈕
             let _cvBtn = '';
             if (cv && cv.source === 'session') _cvBtn = '<button class="vn-cc-mini" id="vn-cc-cv-save"><i class="fa-solid fa-floppy-disk"></i> 保存</button>';
             else if (cv && cv.source === 'cardlock') _cvBtn = '<button class="vn-cc-mini" id="vn-cc-cv-unlock"><i class="fa-solid fa-lock-open"></i> 解除</button>';
-            const cvRow = '<div class="vn-cc-row"><span class="vn-cc-k">當前 CV</span><span class="vn-cc-v">' + cvText + '</span>' + _cvBtn + '</div>';
+            const cvRow = '<div class="vn-cc-row"><span class="vn-cc-k">語音</span><span class="vn-cc-v">' + cvText + '</span>' + _cvBtn + '</div>';
             const btns =
                 '<button class="vn-cc-btn" id="vn-cc-gen"><i class="fa-solid fa-palette"></i> 一鍵生立繪（去背）</button>' +
                 // 開著「三合一生成」才有：立繪、頭像、Q版照現在的畫風整組重畫（regenTrio）
-                (this._trioOn() ? '<button class="vn-cc-btn" id="vn-cc-trio"><i class="fa-solid fa-layer-group"></i> 重生立繪・頭像・Q版</button>' : '') +
-                '<button class="vn-cc-btn" id="vn-cc-gallery"><i class="fa-solid fa-address-book"></i> 角色中心</button>';
+                (this._trioOn() ? '<button class="vn-cc-btn" id="vn-cc-trio"><i class="fa-solid fa-layer-group"></i> 重生立繪・頭像・Q版</button>' : '');
             const A = win.AUI || window.AUI;
             if (A && A.registerHelp) A.registerHelp({ vn_cc_lean: { title: '主角對他', body: '想靠近：你想攻略這個人，主角對他也有好感。寫劇情的 AI 會讓他照自己的日子過、在合理的場合出現在主角身邊，不讓他消失或只當路人。第一次選的時候會替他生三條好感規則（叫一次模型），存進狀態面板這個故事的條件規則裡，規則窗口看得到、改得動。\n\n疏遠：主角對他的好感在往下掉，寫到兩人互動時照這個心意。\n\n普通：都不提。\n\n每個故事各記各的。' } });
-            const leanRow = this._isMcName(name) ? '' : '<div class="vn-cc-lean"><span class="vn-cc-k">主角對他</span><div class="vn-cc-seg">' +
-                '<button type="button" data-s="near"><i class="fa-solid fa-heart"></i> 想靠近</button>' +
+            const leanRow = this._isMcName(name) ? '' : '<div class="vn-cc-lean"><span class="vn-cc-k">主角對他' + (A && A.helpBtn ? A.helpBtn('vn_cc_lean') : '') + '</span><div class="vn-cc-seg">' +
+                '<button type="button" data-s="near">想靠近</button>' +
                 '<button type="button" data-s="">普通</button>' +
-                '<button type="button" data-s="far"><i class="fa-solid fa-heart-crack"></i> 疏遠</button>' +
-                '</div>' + (A && A.helpBtn ? A.helpBtn('vn_cc_lean') : '') + '</div>';
-            if (avsCard) {
-                // 狀態面板那張卡＝AI 煉的模板＋劇情寫進去的數值（名字、形象這些是模型寫的，套模板時沒有轉義）
-                //   → 面板 HTML 過 AUI.safeHtml（樣式、radio 分頁、<details> 照留，會跑的拿掉）；
-                //   模板的 CSS 用 textContent 放進 <style>（照原樣、連 @import 字體都留，但跳不出 <style>）；
-                //   下面那排按鈕是程式自己的（有 onclick），放在消毒外面
-                const _A = win.AUI || window.AUI;
-                card.innerHTML =
-                    '<div class="vn-cc-avs-body"><style></style>' + (_A && _A.safeHtml ? _A.safeHtml(avsCard.html) : esc(String(avsCard.html || '').replace(/<[^>]+>/g, ' '))) + '</div>' +
-                    '<div class="vn-cc-tools">' + leanRow + btns + cvRow + '</div>';
-                card.querySelector('.vn-cc-avs-body > style').textContent = avsCard.css || '';
-            } else {
-                card.innerHTML =
-                    '<div class="vn-cc-head"><span class="vn-cc-name"></span></div>' + leanRow + btns + cvRow +
-                    '<div class="vn-cc-row"><span class="vn-cc-k">形象</span><span class="vn-cc-v">' + esc(st['形象'] || '—') + '</span></div>' +
-                    '<div class="vn-cc-row"><span class="vn-cc-k">身分</span><span class="vn-cc-v">' + esc(st['身分'] || st['身份'] || '—') + '</span></div>' +
-                    '<div class="vn-cc-row"><span class="vn-cc-k">好感度</span><span class="vn-cc-v">' + esc(aff) + '</span></div>';
-                card.querySelector('.vn-cc-name').textContent = name;
-            }
+                '<button type="button" data-s="far">疏遠</button>' +
+                '</div></div>';
+            // 人物小檔案（12-01）：固定一套版面，欄位直接讀狀態（不再嵌狀態面板煉的那張卡，面板照舊在狀態面板裡換樣式）
+            const f = this._ccFields(st);
+            const stat = (lab, v, big) => '<div class="vn-cc-stat' + (big ? ' big' : '') + '"><span>' + lab + '</span><b>' + esc(v == null || v === '' ? '—' : v) + '</b></div>';
+            card.innerHTML =
+                '<button type="button" class="vn-cc-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button>' +
+                (f.kicker ? '<div class="vn-cc-kicker">' + esc(f.kicker) + '</div>' : '') +
+                '<div class="vn-cc-title"></div>' +
+                (f.sub ? '<div class="vn-cc-sub">' + esc(f.sub) + '</div>' : '') +
+                '<div class="vn-cc-stats">' + stat('好感度', f.aff, true) + stat('狀態', f.state) + stat('所在位置', f.loc) + '</div>' +
+                leanRow +
+                (f.rec.length ? '<details class="vn-cc-fold"><summary>同行觀測紀錄</summary><div class="vn-cc-fold-in"><dl class="vn-cc-rec">' +
+                    f.rec.map(r => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl></div></details>' : '') +
+                '<details class="vn-cc-fold"><summary>立繪與語音</summary><div class="vn-cc-fold-in">' + btns + cvRow + '</div></details>' +
+                '<button type="button" class="vn-cc-link" id="vn-cc-gallery">角色中心 <i class="fa-solid fa-arrow-up-right-from-square"></i></button>';
+            card.querySelector('.vn-cc-title').textContent = name;
+            card.querySelector('.vn-cc-close').onclick = () => this.closeCharCard();
+            this._ccTheme(card);
             card.querySelector('#vn-cc-gen').onclick = (e) => this.autoGenSprite(name, e.currentTarget);
             { const _tb = card.querySelector('#vn-cc-trio'); if (_tb) _tb.onclick = (e) => this.regenTrio(name, e.currentTarget); }
             card.querySelector('#vn-cc-gallery').onclick = (e) => {
@@ -718,6 +708,54 @@
                 if (c && c.style.display !== 'none' && !c.contains(ev.target)) this.closeCharCard();
             };
             setTimeout(() => { document.addEventListener('pointerdown', this._ccOutside, true); }, 0);
+        },
+        // 狀態裡這個人的欄位 → 小檔案要的樣子：好感／狀態／位置三格，身分拆成上面小字和名字下面那行，其他全進觀測紀錄
+        //   欄位名是各故事的狀態面板自己定的，認法寬一點（簡繁、同義）；巢狀的攤成「欄位・子欄位」一層
+        _ccFields: function(st) {
+            const out = { aff: '', state: '', loc: '', kicker: '', sub: '', rec: [] };
+            const flat = [];
+            const val = v => Array.isArray(v) ? v.map(x => (x && typeof x === 'object') ? Object.values(x).join(' ') : x).filter(x => x !== '' && x != null).join('、') : v;
+            Object.keys(st || {}).forEach(k => {
+                const v = st[k];
+                if (v == null || v === '') return;
+                if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(k2 => { const v2 = val(v[k2]); if (v2 !== '' && v2 != null && typeof v2 !== 'object') flat.push([k + '・' + k2, String(v2)]); });
+                else { const vv = val(v); if (vv !== '' && vv != null) flat.push([k, String(vv)]); }
+            });
+            const take = re => { const i = flat.findIndex(x => re.test(x[0])); if (i < 0) return ''; const v = flat[i][1]; flat.splice(i, 1); return v; };
+            out.aff = take(/^好感/);
+            out.state = take(/^(狀態|状态|健康|身體狀況|身体状况)$/);
+            out.loc = take(/^(所在位置|所在地|位置|地點|地点|所在)$/);
+            const id = take(/^(身分|身份)$/);
+            if (id) {
+                const parts = id.split(/\s*[\/／|｜]\s*/).filter(Boolean);
+                if (parts.length > 1) { out.kicker = parts[0]; out.sub = parts.slice(1).join(' · '); } else out.sub = id;
+            }
+            out.rec = flat;
+            return out;
+        },
+        // 人在有自己主題的世界（或這本故事有自訂樣式）時，卡片顏色照畫面上的對話框名牌和面板按鈕量：
+        //   主題是一段自由 CSS、沒有固定的顏色名可接，量實際畫出來的顏色最準；沒有自訂樣式就維持預設黑金
+        _ccTheme: function(card) {
+            ['--cc-bg', '--cc-line', '--cc-accent', '--cc-text', '--cc-sub', '--cc-font', '--cc-btn-bg', '--cc-btn-line', '--cc-btn-text'].forEach(k => card.style.removeProperty(k));
+            let css = '';
+            try { css = (win.VN_Theme || window.VN_Theme)?.getCss?.() || ''; } catch (e) {}
+            if (!String(css).trim()) return;
+            const vis = c => !!c && c !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/.test(c);
+            const doc = card.ownerDocument;
+            const W = doc.defaultView || window;
+            const nameEl = doc.getElementById('speaker-name'), textEl = doc.getElementById('dialogue-text'), btnEl = doc.querySelector('#vn-panel-controls .vn-panel-btn');
+            const set = (k, v) => { if (vis(v)) card.style.setProperty(k, v); };
+            try {
+                if (nameEl) {
+                    const n = W.getComputedStyle(nameEl);
+                    set('--cc-bg', n.backgroundColor);
+                    set('--cc-line', n.borderTopColor);
+                    set('--cc-accent', n.color);
+                    if (n.fontFamily) card.style.setProperty('--cc-font', n.fontFamily);
+                }
+                if (textEl) { const t = W.getComputedStyle(textEl).color; set('--cc-text', t); if (vis(t)) card.style.setProperty('--cc-sub', 'color-mix(in srgb, ' + t + ' 62%, transparent)'); }
+                if (btnEl) { const b = W.getComputedStyle(btnEl); set('--cc-btn-bg', b.backgroundColor); set('--cc-btn-line', b.borderTopColor); set('--cc-btn-text', b.color); }
+            } catch (e) {}
         },
         // 主角自己的卡不出「主角對他」那排（名字可能帶 **、簡繁不同）
         _isMcName: function(name) {
