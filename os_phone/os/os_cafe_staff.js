@@ -205,13 +205,16 @@
     // 改上班時間：加一個今天已經過了的時間，不會馬上自動上一班（花錢）
     async function setTimes(times) { const cur = await get(); return save({ times: normTimes(times), by: 'rae', lastAt: Math.max(cur.lastAt || 0, Date.now()) }); }
 
-    // ── 名單：小機（宿舍名冊上 provider=xiaoji）＋跑團角色（大廳客人池，各故事最新一輪；同名只留一個）──
+    // ── 名單：小機（宿舍名冊上 provider=xiaoji）＋宿舍住戶（claude／codex／deepseek，含 API 住戶；12-02 加）＋跑團角色（大廳客人池，各故事最新一輪；同名只留一個）──
+    //   宿舍住戶上班走房間的 ClaudeTerminal.sendAs（經過橋、用他自己的腦袋和記憶；要她電腦上的橋開著）
+    const DORM_BODY = { claude: 'crab', codex: 'lorde', deepseek: 'whale' };
     async function candidates() {
-        const out = { xiaoji: [], guest: [] };
+        const out = { xiaoji: [], dorm: [], guest: [] };
         let cfg = null;
         try { cfg = JSON.parse(_ls().getItem('os_claude_room_config') || 'null'); } catch (e) {}
         const X = _g('OS_XIAOJI');
         for (const r of ((cfg && Array.isArray(cfg.residents)) ? cfg.residents : [])) {
+            if (r && DORM_BODY[r.provider] && r.id) { out.dorm.push({ type: 'dorm', id: r.id, name: r.name || '住戶', body: DORM_BODY[r.provider] }); continue; }
             if (!r || r.provider !== 'xiaoji') continue;
             let body = 'hamster';
             try { if (X && X.get) body = X.bodyOf(await X.get(r.id)); } catch (e) {}
@@ -240,7 +243,7 @@
         if (_faceMemo.has(k)) return _faceMemo.get(k);
         let url = '';
         try {
-            if (pick.type === 'xiaoji') {
+            if (pick.type === 'xiaoji' || pick.type === 'dorm') {
                 const CP = _g('ClawdPortrait');
                 if (CP && CP.faceOf) url = await CP.faceOf(pick.body || 'hamster');
             } else {
@@ -273,7 +276,7 @@
     }
     // 站在書咖櫃台的樣子：小機穿上它在宿舍換的衣服（衣櫃那套），拿不到就用沒打扮的（一樣描框）
     async function lookOf(pick) {
-        if (!pick || pick.type !== 'xiaoji') return faceOf(pick);
+        if (!pick || (pick.type !== 'xiaoji' && pick.type !== 'dorm')) return faceOf(pick);
         const CP = _g('ClawdPortrait'), RW = _g('RoomWear'), X = _g('OS_XIAOJI');
         if (!CP || !CP.renderStill || !CP.crop) return '';
         const stand = async (wear) => {
@@ -282,7 +285,7 @@
             return CP.crop(_outlined(cv)) || '';
         };
         try {
-            const rec = (X && X.get) ? await X.get(pick.id) : null;
+            const rec = (pick.type === 'xiaoji' && X && X.get) ? await X.get(pick.id) : null;
             const wear = (RW && RW.client && rec && rec.wear) ? RW.client(rec.wear) : null;
             return await stand(wear);
         } catch (e) {
@@ -308,6 +311,13 @@
                 (rec.about ? '\n' + user + '對你的描述：' + String(rec.about).slice(0, 300) : '') + (lines ? '\n' + lines : '') +
                 '\n今天你在視差書咖當店員。書咖是' + user + '開的店，她現在不在店裡，回來會看你留的值班日記。';
             return { name: me.name, owner: user, sys, conn: X.connConfig(rec), rid: pick.id };
+        }
+        if (pick.type === 'dorm') {
+            const me = (await candidates()).dorm.find(x => x.id === pick.id);
+            if (!me) return null;
+            const X = _g('OS_XIAOJI'), user = (X && X.USER) || '她';
+            const sys = '你是' + me.name + '，住在奧瑞亞宿舍。今天你在視差書咖當店員。書咖是' + user + '開的店，' + user + '現在不在店裡，回來會看你留的值班日記。';
+            return { name: me.name, owner: user, sys, conn: null, rid: null, dorm: me.id };
         }
         const B = _B();
         const roster = B ? await B.roster() : [];
@@ -385,8 +395,19 @@
         if (st.selfPlan) L.push('<plan times="HH:MM,HH:MM">留給下一班自己的交接條</plan>　times 是你想上班的時間，交接條 100 字以內');
         return [{ role: 'system', content: who.sys }, { role: 'user', content: L.join('\n') }];
     }
-    const _cfg = { CALL_TIMEOUT: 180000 };   // 模型三分鐘不回＝這班沒上成（不然整個分頁永遠卡在「上班中」）
+    const _cfg = { CALL_TIMEOUT: 180000, DORM_TIMEOUT: 480000 };   // 模型三分鐘不回＝這班沒上成（不然整個分頁永遠卡在「上班中」）；宿舍住戶經過橋比較慢，給八分鐘
     function _call(who, msgs) {
+        if (who.dorm) {
+            const CT = _g('ClaudeTerminal');
+            if (!CT || !CT.sendAs) return Promise.reject(new Error('宿舍還沒載入'));
+            const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} reject(new Error('逾時')); }, _cfg.DORM_TIMEOUT);
+                CT.sendAs(who.dorm, msgs, { signal: ctrl ? ctrl.signal : undefined })
+                    .then(r => { clearTimeout(timer); resolve((r && r.reply) || ''); },
+                        e => { clearTimeout(timer); reject(/NOT_RESIDENT/.test(String(e && e.message)) ? new Error('宿舍那邊是舊版，叫不到' + who.name + '（換新版的宿舍就好）') : e); });
+            });
+        }
         const A = _g('OS_API');
         if (!A || !A.chat) return Promise.reject(new Error('沒有模型可以叫'));
         let config, options;
@@ -548,8 +569,8 @@
     } catch (e) {}
     let _pickerOpen = false, _lastCands = null;
     function _pad(n) { return String(n).padStart(2, '0'); }
-    function _faceFallback(x) { return x.type === 'xiaoji' ? '<i class="fa-solid fa-paw"></i>' : esc(String(x.name || '?').slice(0, 1)); }
-    function _faceImg(x, url) { return '<img alt="" class="' + (x.type === 'xiaoji' ? 'is-px' : '') + '" src="' + esc(url) + '">'; }
+    function _faceFallback(x) { return x.type === 'xiaoji' || x.type === 'dorm' ? '<i class="fa-solid fa-paw"></i>' : esc(String(x.name || '?').slice(0, 1)); }
+    function _faceImg(x, url) { return '<img alt="" class="' + (x.type === 'xiaoji' || x.type === 'dorm' ? 'is-px' : '') + '" src="' + esc(url) + '">'; }
     function _ensureStyle(doc) {
         if (doc.getElementById('os-cafe-staff-style')) return;
         const st = doc.createElement('style');
@@ -600,7 +621,7 @@
             '<span class="ocs-cface" data-cface="' + esc(x.type + ':' + (x.id || x.key)) + '">' + _faceFallback(x) + '</span><span class="ocs-cname">' + esc(x.name) + '</span>' +
             (x.story ? '<small>' + esc(x.story) + '</small>' : '') + '</button>';
         const group = (label, list, none) => '<div class="ocs-glabel">' + label + '</div>' + (list.length ? '<div class="ocs-grid">' + list.map(item).join('') + '</div>' : '<div class="ocs-gnone">' + none + '</div>');
-        return '<div class="ocs-picker">' + group('小機', c.xiaoji, '還沒有收下小機') + group('跑團角色', c.guest, '還沒有跑團角色') + '</div>';
+        return '<div class="ocs-picker">' + group('小機', c.xiaoji, '還沒有收下小機') + group('宿舍住戶', c.dorm, '宿舍還沒有住戶') + group('跑團角色', c.guest, '還沒有跑團角色') + '</div>';
     }
     function _shiftHtml(r) {
         const d = new Date(r.at);
@@ -629,7 +650,7 @@
         const cands = (pick || _pickerOpen) ? await candidates() : null;
         _lastCands = cands;
         if (!body.isConnected) return;
-        const missing = !!pick && (pick.type === 'xiaoji' ? !cands.xiaoji.some(x => x.id === pick.id) : !cands.guest.some(x => x.key === pick.key));
+        const missing = !!pick && (pick.type === 'xiaoji' ? !cands.xiaoji.some(x => x.id === pick.id) : pick.type === 'dorm' ? !cands.dorm.some(x => x.id === pick.id) : !cands.guest.some(x => x.key === pick.key));
         const busy = !!_busy || !!(st.running && Date.now() - st.running < RUN_STALE);
         const A = _g('AUI');
         let h = '<div class="ocs-wrap"><div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-id-badge"></i> 店員</span>' + (A && A.helpBtn ? A.helpBtn('cafe_staff') : '') + '</div><div class="ocs-top">';
@@ -660,7 +681,7 @@
         const wrap = body.querySelector('.ocs-wrap');
         const rr = () => renderTab(body);
         if (pick) { const f = wrap.querySelector('[data-face]'); faceOf(pick).then(u => { if (u && f && f.isConnected) f.innerHTML = _faceImg(pick, u); }); }
-        if (_pickerOpen && cands) [].concat(cands.xiaoji, cands.guest).forEach(x => {
+        if (_pickerOpen && cands) [].concat(cands.xiaoji, cands.dorm, cands.guest).forEach(x => {
             faceOf(x).then(u => { const id = x.type + ':' + (x.id || x.key); const el = [].find.call(wrap.querySelectorAll('[data-cface]'), e => e.getAttribute('data-cface') === id); if (u && el) el.innerHTML = _faceImg(x, u); });
         });
         wrap.addEventListener('click', async ev => {
@@ -669,7 +690,7 @@
             const act = b.dataset.ocs;
             if (act === 'pick') { _pickerOpen = !_pickerOpen; return rr(); }
             if (act === 'choose') {
-                const list = _lastCands ? [].concat(_lastCands.xiaoji, _lastCands.guest) : [];
+                const list = _lastCands ? [].concat(_lastCands.xiaoji, _lastCands.dorm || [], _lastCands.guest) : [];
                 const x = list.find(c => c.type === b.dataset.type && (c.id || c.key) === b.dataset.id);
                 if (!x) return;
                 _pickerOpen = false;
