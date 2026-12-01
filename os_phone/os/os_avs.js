@@ -1206,6 +1206,32 @@
         }
         return cur;
     }
+    // 角色卡欄位分三種（{{#fields 量表|短|長}} 用）：每個欄位剛好落在一種，三種都寫就一欄不漏
+    //   gauge＝畫得出「滿多少」的：a/b、x%、或 0～100 的數字（欄位名看起來是年齡、等級、次數、金錢、身高體重這種的不算）
+    //   long＝超過 14 個字的文字；其他＝short
+    const _AVS_FIELD_GROUP = { '量表': 'gauge', 'gauge': 'gauge', '短': 'short', 'short': 'short', '長': 'long', 'long': 'long' };
+    const _AVS_NOT_GAUGE = /年齡|年紀|歲|年份|年代|等級|級|lv|level|次數|次|數量|個數|號|編號|身高|體重|cm|kg|公分|公斤|金|錢|幣|價|元|點數|天|日|月|時/i;
+    function _avsFieldKind(label, raw) {
+        const out = { kind: 'short', pct: 0 };
+        if (raw === null || raw === undefined || raw === '') return out;
+        if (Array.isArray(raw)) {
+            const t = raw.map(x => (x && typeof x === 'object') ? Object.values(x).join('·') : String(x)).join('、');
+            out.kind = t.length > 14 ? 'long' : 'short';
+            return out;
+        }
+        const s = String(raw).trim();
+        let m = s.match(/^(-?\d+(?:\.\d+)?)\s*[\/／]\s*(\d+(?:\.\d+)?)$/);
+        if (m && parseFloat(m[2]) > 0) { out.kind = 'gauge'; out.pct = Math.round(Math.max(0, Math.min(100, parseFloat(m[1]) / parseFloat(m[2]) * 100))); return out; }
+        m = s.match(/^(-?\d+(?:\.\d+)?)\s*[%％]$/);
+        if (m) { out.kind = 'gauge'; out.pct = Math.round(Math.max(0, Math.min(100, parseFloat(m[1])))); return out; }
+        m = s.match(/^-?\d+(?:\.\d+)?$/);
+        if (m && !_AVS_NOT_GAUGE.test(String(label || ''))) {
+            const n = parseFloat(s);
+            if (n >= 0 && n <= 100) { out.kind = 'gauge'; out.pct = Math.round(n); return out; }
+        }
+        if (s.length > 14) out.kind = 'long';
+        return out;
+    }
     function _avsRenderTemplate(html, state, packVars, fmt, avatarMap) {
         // 填進面板的值（角色名、欄位名、欄位值、頭像網址）都是模型抽的：一律轉義成純文字再放（屬性裡、字裡都安全，畫面上的字不變）
         //   面板本身（html）是 AI 寫的版型，由呼叫端整份過 AUI.safeHtml（對外的 renderTemplate 已經包好）
@@ -1254,14 +1280,22 @@
                 block = block.split('{{@avatar}}').join(_avsEsc(_AV[entityKey] || _TPX));   // 角色頭像：用角色名去頭像庫撈，沒有就透明
                 // {{#fields}}…{{/fields}}：逐欄位自動展開「這個實體實際有的欄位」→ 異質角色各畫各的、跑團新增欄位也自動出現、永不漏
                 //   列裡用 {{@label}}=欄位名、{{@value}}=欄位值。模板不必寫死欄位名（治「卡片只剩固定幾列、多的角色被切」）
-                block = block.replace(/\{\{#fields\}\}([\s\S]*?)\{\{\/fields\}\}/g, (mm, rowTpl) => {
+                //   12-01：{{#fields 量表}}／{{#fields 短}}／{{#fields 長}} 只展開那一種（_avsFieldKind 分，每個欄位剛好落在一種），
+                //   列裡多 {{@pct}}（0～100，量表才有意義）、{{@kind}}（gauge／short／long）。
+                //   以前只有一種列＝一份列的 HTML 套在每個欄位上，不管煉成什麼風格都是一張兩欄表格；分三種才畫得出條、徽章、段落。
+                //   不帶分組的 {{#fields}} 照舊展開全部（舊面板不受影響）。
+                block = block.replace(/\{\{#fields(?:\s+([^\s{}]+))?\}\}([\s\S]*?)\{\{\/fields\}\}/g, (mm, grp, rowTpl) => {
+                    const want = grp ? (_AVS_FIELD_GROUP[String(grp).trim().toLowerCase()] || 'none') : '';
                     let rows = '';
                     for (const [fk, fv] of Object.entries(flatReal)) {
                         if (fv && typeof fv === 'object' && !Array.isArray(fv)) continue;   // 巢狀物件不適合當單列(略過)
+                        const fkind = _avsFieldKind(fk, fv);
+                        if (want && fkind.kind !== want) continue;
                         const val = (fv === null || fv === undefined || fv === '') ? '—'
                             : Array.isArray(fv) ? fv.map(x => (x && typeof x === 'object') ? _avsEsc(Object.values(x).join('·')) : f(x)).join('、')
                             : f(fv);
-                        rows += rowTpl.split('{{@label}}').join(_avsEsc(fk)).split('{{@value}}').join(val);
+                        rows += rowTpl.split('{{@label}}').join(_avsEsc(fk)).split('{{@value}}').join(val)
+                            .split('{{@pct}}').join(String(fkind.pct)).split('{{@kind}}').join(fkind.kind);
                     }
                     return rows;
                 });
@@ -2579,9 +2613,20 @@
                         `不可以讓它跟著卡片高度被拉長——放在 flex 容器裡時記得給頭像 flex:none、容器 align-items:flex-start，` +
                         `否則預設的 stretch 會把框整個拉到跟卡片一樣高。\n` +
                         `　 圓形、圓角方形、切角方形、加描邊都可以，就是不准壓扁也不准拉長。\n` +
-                        `  • {{#fields}} ...單一欄位的「列」HTML... {{/fields}} ＝ 系統會對「這個實體實際擁有的每個欄位」自動重複；列裡用 {{@label}} ＝ 欄位名、{{@value}} ＝ 欄位值\n` +
-                        `★【鐵則·防漏欄】每個實體的欄位都不一樣（有的多、有的少）。**嚴禁自己寫死任何欄位名當固定列**——所有資料列一律放進 {{#fields}}…{{/fields}} 交給系統逐欄位展開，這樣每張卡都會完整顯示「該實體自己的全部欄位」，跑團中途新增的欄位也會自動出現、絕不漏。\n` +
-                        `★ 你只負責設計「卡片外框」和「一個欄位列長怎樣」（用 {{@label}}/{{@value}}）；欄位有幾個、叫什麼，全交給 {{#fields}} 自動處理。\n` +
+                        // 🚨 12-01 以前這裡只有一種 {{#fields}}，還寫「你只負責設計一個欄位列長怎樣」——整份提示裡唯一能落地的角色卡骨架就是「一列」，
+                        //   引擎再把那一列套到每個欄位上＝不管煉成什麼風格，角色卡永遠是一張兩欄表格。現在欄位分三種、各自一個區塊、各自長相。
+                        `  • 實體的欄位由系統分成三種，各用一個區塊展開（每個欄位剛好落在其中一種，三個區塊都寫就一欄不漏）：\n` +
+                        `　 {{#fields 量表}}…{{/fields}}：畫得出「滿多少」的數值。列裡多一個 {{@pct}}＝0～100 的純數字。\n` +
+                        `　 {{#fields 短}}…{{/fields}}：一兩個詞就說完的值。\n` +
+                        `　 {{#fields 長}}…{{/fields}}：一句話以上的值。\n` +
+                        `　 三種的列裡都能用 {{@label}}＝欄位名、{{@value}}＝欄位值、{{@kind}}＝gauge／short／long（可以拿來當 class 名）。\n` +
+                        `★【三種長得不一樣｜這是角色卡的骨架，不是裝飾】三個區塊放在卡片裡不同的位置，用三種不同的呈現方式；禁止三個都寫成同一種「標籤＋值」的列：\n` +
+                        `　 量表那塊一定要用 {{@pct}} 把「有多滿」畫出來（{{@pct}} 是純數字，可以寫進 style 當 CSS 變數，再用 calc 換成長度、角度或格數），數字本身只當旁邊的小字；畫成什麼形狀，照這張卡是什麼東西決定。\n` +
+                        `　 短的那塊做成能並排的小塊，一行放得下好幾個。\n` +
+                        `　 長的那塊才是一段一段的文字。\n` +
+                        `　 寫完檢查：把卡片的顏色和裝飾抽掉，如果剩下的還是一張「左欄標籤、右欄數值」的兩欄表格，就是沒做到，重寫。\n` +
+                        `★【鐵則·防漏欄】每個實體的欄位都不一樣（有的多、有的少）。**嚴禁自己寫死任何欄位名當固定列**——所有資料一律放進上面三個區塊交給系統逐欄位展開，三個區塊都要寫（少寫一個，那一種欄位就整個不見），跑團中途新增的欄位也會自動出現、絕不漏。\n` +
+                        `★ 你負責設計卡片的構造和三種欄位各自的樣子；欄位有幾個、叫什麼、屬於哪一種，全交給系統。\n` +
                         `★ 迴圈會對每個實體自動重複，**絕對不要寫死實體名**`;
                 }
                 if (singleObj.length) {
@@ -2638,7 +2683,7 @@
                         `其餘規則（禁卡中卡、純 CSS 互動、高度感、文字規範、佔位符語法）完全不變。\n\n` +
                         artText +
                         `\n★★ 美術方向只決定長相，不決定內容：上面列出的每一個變數都必須出現在面板上，` +
-                        `不可以為了構圖、留白或視覺主體省略任何資料列與欄位。多實體一律 {{#each}} 配 {{#fields}}、` +
+                        `不可以為了構圖、留白或視覺主體省略任何資料列與欄位。多實體一律 {{#each}} 配三個 {{#fields 量表／短／長}}、` +
                         `單一群組一律 {{群組.欄位}}——資料區空掉的面板一律視為失敗。`;
                 }
                 // 🐚 貼紙的設計指示跟面板寫在同一份 prompt：同一個 AI 一次想完，它自己決定畫什麼、自己知道放哪
