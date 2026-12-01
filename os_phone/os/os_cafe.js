@@ -245,7 +245,7 @@
             return j;
         } finally { clearTimeout(tm); }
     }
-    let _nbOffers = [], _nbBusy = null;
+    let _nbOffers = [], _nbBusy = null, _nbOwed = [];   // _nbOwed：住戶答應了、這次付不出來的（書咖帳戶不夠），研發頁列出來
     // 收購單（11-23，小斐整理的花園企劃「每週貼一次收購單」）：玩家貼想收什麼、幾份、一份多少；丹和阿洛醒來自己決定送不送（cafe fill），
     //   送來的開成談好價的進貨單（agreed），下面 ③ 照價自動付、進倉庫。規則在伺服器 garden.js 的 cafeBuy／cafe fill。
     let _nbBuy = null, _nbCat = [], _nbEdit = null;
@@ -276,12 +276,29 @@
                     const menu = await _getStrict(K_MENU, []), stock = await _getStrict(K_STOCK, {}), fd = await _fundLoad();
                     const shop = await _getStrict(K_SHOP, { popularity: 0, revenue: 0, cups: 0, lastDay: 0 });
                     const logs = await _getStrict(K_LOG, []);
+                    const tally = await _getStrict(K_TALLY, {});
                     const now = Date.now(), day = _dayNum(now), t = _minOf(now);
-                    fresh.forEach(o => {
+                    // 沒有現成的料：有員工或小機在顧店就現做一份（花帳戶的料錢、倉庫的後院料），做不了才退錢（12-02）
+                    let s2 = null, minderOn = false, pan = null, panDirty = false;
+                    try { s2 = await _getStrict(K_STAFF2, null); } catch (e) {}
+                    try { const xs = await _get('staff', null); minderOn = !!(xs && xs.on && xs.pick); } catch (e) {}
+                    const crewOn = !!(s2 && s2.slots && (s2.slots.am || s2.slots.pm)) || minderOn;
+                    for (const o of fresh) {
                         const m = menu.find(x => x.id === (o.item && o.item.id));
                         const n = Math.max(1, Number(o.n) || 1), total = Math.max(0, Number(o.total) || 0);
-                        if (!m) { nb.seen[o.id] = 'refund:這道已經下架了'; return; }
-                        if (!_takeStock(stock, m.id, n, day, t)) { nb.seen[o.id] = 'refund:' + m.name + '沒料了'; return; }
+                        if (!m) { nb.seen[o.id] = 'refund:這道已經下架了'; continue; }
+                        if (!_takeStock(stock, m.id, n, day, t)) {
+                            if (!crewOn) { nb.seen[o.id] = 'refund:' + m.name + '沒料了，店裡也沒人可以現做'; continue; }
+                            pan = pan || await _panLoad();
+                            const pl = _batchPlan(m, n, pan.items);
+                            if (!pl.ok) { nb.seen[o.id] = 'refund:' + pl.why; continue; }
+                            if (fd.coins < pl.cost) { nb.seen[o.id] = 'refund:書咖帳戶不夠現做' + m.name; continue; }
+                            fd.coins -= pl.cost;
+                            if (Object.keys(pl.use).length) { _panTake(pan, pl.use); panDirty = true; }
+                        }
+                        // 記進店員看的帳：住戶點的也算這杯有人要，隔天店員照著多備
+                        const td = tally[day] || (tally[day] = {});
+                        (td[m.id] || (td[m.id] = [0, 0]))[0] += n;
                         fd.coins += total;
                         shop.revenue = (shop.revenue || 0) + total;
                         shop.cups = (shop.cups || 0) + n;
@@ -290,8 +307,9 @@
                         logs.unshift({ id: _mkId(), day, t, key: '', name: (RES_NAME[o.who] || o.who) + '（宿舍）', item: m.name + (n > 1 ? ' ×' + n : ''),
                             line: '點了' + m.name + (n > 1 ? ' ×' + n : '') + to + '。' + (o.note ? '「' + o.note + '」' : ''), price: total });
                         nb.seen[o.id] = 'done';
-                    });
-                    await _set(K_STOCK, stock); await _set(K_FUND, fd); await _set(K_SHOP, shop); await _set(K_MENU, menu); await _set(K_LOG, logs.slice(0, 80));
+                    }
+                    if (panDirty) await _setStrict(K_PANTRY, pan);
+                    await _set(K_STOCK, stock); await _set(K_FUND, fd); await _set(K_SHOP, shop); await _set(K_MENU, menu); await _set(K_LOG, logs.slice(0, 80)); await _set(K_TALLY, tally);
                     changed = true;
                 }
                 // 只留伺服器還列著的單號（伺服器確認過的就不再需要記）
@@ -305,7 +323,11 @@
             if (done.length || refund.length) { try { await _relay('POST', '/v1/cafe-claim', { done, refund }); } catch (e) { console.warn('[Cafe] 住戶點餐回報伺服器沒成，下次打開再報', e); } }
             // ③ 住戶答應了玩家的還價：照還的價付
             const offers = Array.isArray(feed.offers) ? feed.offers : [];
-            for (const o of offers.filter(x => x.status === 'agreed')) { const r = await offerAct(o, 'accept').catch(() => null); if (r && r.ok) changed = true; }
+            _nbOwed = [];
+            for (const o of offers.filter(x => x.status === 'agreed')) {
+                const r = await offerAct(o, 'accept').catch(e => ({ ok: false, why: String(e && e.message || e) }));
+                if (r && r.ok) changed = true; else _nbOwed.push({ o, why: (r && r.why) || '' });
+            }
             _nbOffers = offers.filter(x => x.status === 'open' || x.status === 'countered');
             // ② 菜單快照（份數＝現在能賣的料）
             try {
@@ -421,8 +443,10 @@
         if (!el) return;
         if (!_cloudCfg()) { el.innerHTML = '<div class="oc-nb-empty">宿舍的鄰居（丹、阿洛）會把後院收成開價賣給書咖，你也可以貼收購單跟他們收。要先在後院接好雲端存檔才看得到。</div>'; return; }
         const list = _nbOffers.slice();
-        if (!list.length) { el.innerHTML = _buyHtml() + '<div class="oc-nb-empty">目前沒有人開價想賣東西給你。丹和阿洛醒來顧田時，可能會開進貨單過來。</div>'; _bindBuy(el); return; }
-        el.innerHTML = _buyHtml() + list.map(o => {
+        // 談好價、書咖帳戶不夠付的：東西已經在住戶那邊交出來了，補了錢下次打開書咖自動付
+        const owed = _nbOwed.length ? '<div class="oc-nb-empty">還沒付的（談好價了，書咖帳戶不夠）：' + _nbOwed.map(x => _esc((RES_NAME[x.o.who] || x.o.who) + '的' + x.o.name + ' × ' + x.o.n + '，共 ' + ((x.o.counter || x.o.price) * x.o.n) + ' 元')).join('、') + '。帳戶補了錢，下次打開書咖會自動付。</div>' : '';
+        if (!list.length) { el.innerHTML = _buyHtml() + owed + '<div class="oc-nb-empty">目前沒有人開價想賣東西給你。丹和阿洛醒來顧田時，可能會開進貨單過來。</div>'; _bindBuy(el); return; }
+        el.innerHTML = _buyHtml() + owed + list.map(o => {
             const who = RES_NAME[o.who] || o.who, u = o.unit || '份';
             const head = '<b>' + _esc(who) + '</b> 想賣你 ' + _esc(o.name) + ' × ' + o.n + '，一' + _esc(u) + ' ' + o.price + ' 元（共 ' + o.price * o.n + ' 元）';
             const sub = o.status === 'countered' ? '<small>你還價一' + _esc(u) + ' ' + o.counter + ' 元，等' + _esc(who) + '回</small>' : '';
@@ -465,7 +489,13 @@
         }
         return { ok: true, use, save, cost: Math.max(0, _unitCost(m) * n - save) };
     }
-    const _cropDish = (m) => !!(m && m.garden && Object.keys(m.garden).some(id => !m.garden[id].c));   // 要用後院作物的菜（店員不會自己備：他們拿不到後院的料）
+    // 倉庫的後院作物夠備幾份（店員備料用；不是後院菜＝不限）
+    function _planMax(m, items) {
+        const g = (m && m.garden) || {};
+        let n = Infinity;
+        for (const id in g) { if (g[id].c || !g[id].u) continue; n = Math.min(n, Math.floor(((items[id] && items[id].n) || 0) / g[id].u)); }
+        return n;
+    }
     // 備料：花材料錢＋體力，料等下一次開店才上架（10-13 定：備料在一個時間點備，備的是明天的料——快打烊才備的不會當天上架、隔天就倒）
     function makeBatch(menuId, qty) {
         return _locked(async () => {
@@ -802,8 +832,11 @@
         const tal = (day, id, k) => {
             for (const T of [tallyAdd, tallyLive]) { const d = T[day] || (T[day] = {}); (d[id] || (d[id] = [0, 0]))[k]++; }
         };
-        const crew = (HIRE && HIRE._pure) ? HIRE._pure.crewSession({ staff2: staff2 || {}, tally: tallyLive, menu: menu.filter(m => !_cropDish(m)), stock, used, coins: fund0.coins, today, nowMin, from: crewFrom,
-            unitCost: _unitCost, avail: _avail, mkId: _mkId, rand: Math.random, minder, qAvg: shop.qAvg, hyg: shop.hyg, shelfDays: CAFE_CFG.fund.shelfDays }) : null;
+        let pantry0 = {};
+        try { pantry0 = JSON.parse(JSON.stringify((await _panLoad()).items || {})); } catch (e) { pantry0 = {}; }
+        const crew = (HIRE && HIRE._pure) ? HIRE._pure.crewSession({ staff2: staff2 || {}, tally: tallyLive, menu, stock, used, coins: fund0.coins, today, nowMin, from: crewFrom,
+            unitCost: _unitCost, avail: _avail, mkId: _mkId, rand: Math.random, minder, qAvg: shop.qAvg, hyg: shop.hyg, shelfDays: CAFE_CFG.fund.shelfDays,
+            pantry: pantry0, planMax: _planMax, plan: _batchPlan, panTake: (items, use) => _panTake({ items }, use) }) : null;
         const HY = (HIRE && HIRE._pure && HIRE._pure.HYG) || {};   // 🧹 店況的數字（蟲鼠、吃壞肚子的機率）
         const qBoost = ((shop.qAvg != null ? shop.qAvg : 50) - 50) * 0.004;   // 🧠 最近幾班服務分＝客人多常回來（小斐：回頭率 +(Q−50)×0.4 個百分點）
         const recId = shop.recommend?.id || null;   // 店員推薦的那杯
@@ -1080,6 +1113,10 @@
                 if (x.batch.day <= today - CAFE_CFG.fund.shelfDays) { wasteQty += left; wasteCost += left * (x.batch.unit || 0); continue; }
                 (stockNow[x.menuId] || (stockNow[x.menuId] = [])).push(Object.assign({}, x.batch, { qty: left }));
             }
+            // 店員備料用掉的倉庫料（後院作物、蛋奶蜜）：照最新那份倉庫扣
+            const panUse = {};
+            if (crewR) crewR.batches.forEach(x => { const u = x.batch.pan || {}; for (const g in u) panUse[g] = (panUse[g] || 0) + u[g]; });
+            if (Object.keys(panUse).length) { const pan = await _panLoad(); _panTake(pan, panUse); await _setStrict(K_PANTRY, pan); }
             fundNow.coins += earned - (crewR ? crewR.spent : 0);
             if (fundNow.coins < 0) { console.warn('[Cafe] 帳戶算到負的（結算途中她也花了錢），歸零', fundNow.coins); fundNow.coins = 0; }
             // 員工：只疊這次上班的紀錄；辭職、欠薪只在那格還是同一個人時才動（結算途中她可能開除、錄取了別人）

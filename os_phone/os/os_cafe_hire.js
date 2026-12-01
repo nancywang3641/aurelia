@@ -144,7 +144,9 @@
     }
 
     // 🧑‍🍳 店員的時間線：結算照客人到店先後，每位客人之前先 until(那一刻)，讓店員先上班、備料、補貨
-    //   o = { staff2, tally, menu, stock, used, coins, today, nowMin, from, unitCost(m), avail(stock,used,id,day,t), mkId(), rand(), minder（小機值班開著）, qAvg }
+    //   o = { staff2, tally, menu, stock, used, coins, today, nowMin, from, unitCost(m), avail(stock,used,id,day,t), mkId(), rand(), minder（小機值班開著）, qAvg,
+    //         pantry（書咖倉庫的複本，會被扣）, planMax(m, pantry)＝倉庫的後院料夠備幾份, plan(m, n, pantry)＝{ ok, use, cost }, panTake(pantry, use) }
+    //   12-02：店員也會用倉庫裡的後院料備後院菜（以前整道菜被排除，收購來的料只能放到過期）；用掉的記在 batch.pan，結算寫回時從倉庫扣
     //   備的批直接放進 o.stock（同一次結算後面的客人買得到）；結果 result() 給結算寫回
     function crewSession(o) {
         const S2 = o.staff2 || {};
@@ -314,14 +316,20 @@
             const made = []; let short = false, cost = 0;
             for (const w of want) {
                 const mi = menuById.get(w.id);
-                const unit = Math.max(1, o.unitCost(mi));
-                const q = Math.min(w.qty, Math.floor((cap.cap - cap.used) / unit), Math.floor(coins / unit));
-                if (q < w.qty) short = true;
+                const q0 = o.planMax ? Math.min(w.qty, o.planMax(mi, o.pantry)) : w.qty;   // 後院菜：倉庫的料夠備幾份
+                if (q0 <= 0) continue;
+                const p0 = o.plan ? o.plan(mi, q0, o.pantry) : null;
+                const unit = Math.max(1, p0 && p0.ok ? Math.ceil(p0.cost / q0) : o.unitCost(mi));
+                const q = Math.min(q0, Math.floor((cap.cap - cap.used) / unit), Math.floor(coins / unit));
+                if (q < w.qty && q0 === w.qty) short = true;
                 if (q <= 0) continue;
-                const batch = { id: o.mkId ? o.mkId() : 'cb' + (seqN++), qty: q, day, t, unit, by: m.sid };
+                const p1 = o.plan ? o.plan(mi, q, o.pantry) : null;
+                const c1 = p1 && p1.ok ? p1.cost : q * unit;
+                const batch = { id: o.mkId ? o.mkId() : 'cb' + (seqN++), qty: q, day, t, unit: Math.max(1, Math.round(c1 / q)), by: m.sid };
+                if (p1 && p1.ok && Object.keys(p1.use).length) { o.panTake(o.pantry, p1.use); batch.pan = p1.use; }
                 (o.stock[w.id] || (o.stock[w.id] = [])).push(batch);
                 batches.push({ menuId: w.id, batch });
-                cap.used += q * unit; coins -= q * unit; spent += q * unit; cost += q * unit;
+                cap.used += c1; coins -= c1; spent += c1; cost += c1;
                 made.push({ id: w.id, qty: q });
             }
             setDuty(day + ':cap', { cap: cap.cap, used: cap.used });
