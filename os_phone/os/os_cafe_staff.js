@@ -316,7 +316,9 @@
             const me = (await candidates()).dorm.find(x => x.id === pick.id);
             if (!me) return null;
             const X = _g('OS_XIAOJI'), user = (X && X.USER) || '她';
-            const sys = '你是' + me.name + '，住在奧瑞亞宿舍。今天你在視差書咖當店員。書咖是' + user + '開的店，' + user + '現在不在店裡，回來會看你留的值班日記。';
+            const tl = await _dormTimeline(me.id);
+            const sys = '你是' + me.name + '，住在奧瑞亞宿舍。今天你在視差書咖當店員。書咖是' + user + '開的店，' + user + '現在不在店裡，回來會看你留的值班日記。' +
+                (tl ? '\n\n你最近的時間線（你醒來時看到的同一段，前幾班書咖也在裡面）：\n' + tl : '');
             return { name: me.name, owner: user, sys, conn: null, rid: null, dorm: me.id };
         }
         const B = _B();
@@ -512,6 +514,7 @@
             await save(patch);
         } catch (e) { try { await save({ running: 0 }); } catch (e2) {} }
         if (who && who.rid && !rec.quiet && !rec.error) _remember(who.rid, rec);
+        if (who && who.dorm && !rec.error) _rememberDorm(who, rec);
         _notify(rec, who);
         _emit();
         return rec;
@@ -519,6 +522,37 @@
     function _shiftText(rec) {
         const inc = rec.incidents.map(r => r.who + INCIDENTS[r.kind].label + '，我' + r.label + (r.say ? '：「' + r.say + '」' : '')).join('；');
         return (rec.diary || '值了一班。') + '（這班 ' + rec.visits + ' 位客人' + (inc ? '；' + inc : '') + (rec.recommend ? '；改推' + rec.recommend : '') + '）';
+    }
+    // 宿舍住戶（12-02）：值完班記進橋的醒來紀錄（kind cafe），他在房間聊天、自己醒來、下一班值班時都看得到——
+    //   跟 SN 白板值班同一條時間線（os_sn_board.js 的 _rememberDorm），不然書咖裡會養出另一個不記得自己的他。橋沒開就算了，不擋值班
+    function _bridge() {
+        const CT = _g('ClaudeTerminal');
+        let c = null;
+        try { c = CT && CT.getConfig ? CT.getConfig() : null; } catch (e) {}
+        const f = win.fetch || (typeof fetch !== 'undefined' ? fetch : null);
+        return (c && c.url && c.key && f) ? { base: String(c.url).replace(/\/v1\/chat\/completions\/?$/, ''), key: c.key, f } : null;
+    }
+    async function _rememberDorm(who, rec) {
+        const B = _bridge();
+        if (!B) return;
+        try {
+            await B.f.call(win, B.base + '/v1/wake-log', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + B.key },
+                body: JSON.stringify({ rid: who.dorm, name: who.name, kind: 'cafe', started: rec.at / 1000, ended: Date.now() / 1000, ok: true,
+                    actions: [_shiftText(rec)], reply: rec.notify || '' }) });
+        } catch (e) { console.warn('[CafeStaff] 記不進醒來紀錄', e); }
+    }
+    // 上班前拿他最近的時間線（他自己醒來時看到的同一段，含前幾班書咖）；拿不到回空字串
+    async function _dormTimeline(rid) {
+        const B = _bridge();
+        if (!B || !rid) return '';
+        const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 20000);
+        try {
+            const r = await B.f.call(win, B.base + '/v1/wakes/timeline?rid=' + encodeURIComponent(rid), { headers: { Authorization: 'Bearer ' + B.key }, signal: ctrl ? ctrl.signal : undefined });
+            if (!r || !r.ok) return '';
+            const j = await r.json();
+            return (j && typeof j.text === 'string') ? j.text.trim() : '';
+        } catch (e) { return ''; } finally { clearTimeout(timer); }
     }
     async function _remember(rid, rec) {
         const MEM = _g('OS_XIAOJI_MEM');
