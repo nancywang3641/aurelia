@@ -509,6 +509,9 @@
                     '<h4>' + fa('fa-seedling') + '這週種子攤</h4><p class="fe-plan">' + (p.shop ? esc(p.shop.join('、')) + '（只買得到這幾種）' : '十種都賣') + '</p>' +
                     '<h4>' + fa('fa-scale-balanced') + '加強和削弱</h4>' +
                     (p.changes && p.changes.length ? '<ul class="fe-patch">' + p.changes.map(function (c) { return '<li class="' + (c.up ? 'up' : 'down') + '">' + fa(c.up ? 'fa-arrow-up' : 'fa-arrow-down') + esc(c.text) + '</li>'; }).join('') + '</ul>' : '<p class="fd-empty">這版沒有調數值。</p>') +
+                    // 市場崩盤、地租（12-02 伺服器 garden_patch.js 加的；舊伺服器沒有這兩格就不畫）
+                    (p.crash ? '<h4>' + fa('fa-arrow-trend-down') + '市場崩盤</h4><ul class="fe-patch"><li class="down">' + fa('fa-arrow-down') + esc(p.crash.name + (p.crash.active ? '：現在' : '：' + p.crash.label + '起（還有 ' + p.crash.left + ' 天）') + '賣商人 ' + p.crash.base + '→' + p.crash.price + 'G（−' + p.crash.pct + '%），到下一版為止') + '</li></ul>' : '') +
+                    (p.rent ? '<h4>' + fa('fa-house-chimney') + '地租</h4><p class="fe-plan">每週一清晨收一次：每塊田 ' + esc(p.rent.plot) + 'G、每隻動物 ' + esc(p.rent.animal) + 'G。</p>' : '') +
                     (p.skipped && p.skipped.length ? '<h4>' + fa('fa-circle-info') + '沒採用的</h4><ul class="fe-patch skip">' + p.skipped.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
             }
             if (d) body = typhoonHtml(d.typhoon) + body + weatherHtml(d.weather);
