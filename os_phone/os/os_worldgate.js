@@ -1782,30 +1782,57 @@
         }
         let inside = false;
         try { inside = (await _getCurrentId()) === w.id; } catch (e) {}
-        const counts = {};
-        (w.cards || []).forEach(c => { if (c && c.place) counts[c.place] = (counts[c.place] || 0) + 1; });
+        const counts = {}, events = {};
+        (w.cards || []).forEach(c => {
+            if (!c || !c.place) return;
+            counts[c.place] = (counts[c.place] || 0) + 1;
+            (events[c.place] = events[c.place] || []).push({ who: (c.people || []).map(x => x.name).filter(Boolean).join('、'), title: c.title || '', ended: _cardEnded(w, c) });
+        });
+        let paused = null;
+        try { paused = await _pausedTrip(w); } catch (e) {}
+        const left = paused && paused.paused && paused.paused.place;
         return {
             name: w.name, text, seed: w.name,
             places: w.places.map(p => ({ name: p.name, desc: BM.lineOf(text, p.name), land: p.land })),
-            roads, pos: lay.pos, counts,
-            at: inside ? (w.at || root) : root, inside,
+            roads, pos: lay.pos, counts, events,
+            at: inside ? (w.at || root) : left ? left : root, inside, paused: !!left,
         };
     }
     let _bm = null;   // 畫面上那張地圖（換頁、關窗前拆掉：拖曳監聽和 ResizeObserver 掛在舞台上）
     function _bmOff() { if (_bm) { try { _bm.destroy(); } catch (e) {} _bm = null; } }
-    async function _renderBookMap(w) {
+    //   o.step：書的出發流程第一步（右上步驟列、右下「繼續」，點地方可以「從這裡出發」）；沒帶＝單看（返回回檔案庫）
+    async function _renderBookMap(w, o) {
+        o = o || {};
         const b = _body(); if (!b) return;
         _bmOff();
         _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');
+        _winEl?.classList.remove('wgc-in');
         _curDetailId = w.id;
         const data = await _bookMapData(w);
+        const canPick = !!(o.step && data && !data.inside && !data.paused);
         b.innerHTML = '<div class="wgm-stage"></div><div class="wgm-top"></div>' +
             '<button class="wgc-back wgm-back" type="button" data-act="back"><i class="fa-solid fa-arrow-left-long"></i>返回</button>' +
-            '<div class="wgm-name">' + _esc(w.name) + '</div>';
-        b.querySelector('[data-act="back"]').addEventListener('click', () => { _bmOff(); _renderDetail(w, 1); });
+            '<div class="wgm-name">' + _esc(w.name) + '</div>' +
+            (o.step ? '<div class="wgm-bot"></div>' + _stepBar(1, w) +
+                '<div class="wg-btn-row wg-steps-foot"><button class="wg-btn wgc-go" data-act="next"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button></div>' : '');
+        // 返回、步驟列、繼續跟片頭同一套：掛上 wgc-in 才浮出來
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (_curDetailId === w.id) _winEl?.classList.add('wgc-in'); }));
+        b.querySelector('[data-act="back"]').addEventListener('click', () => { _bmOff(); _renderList(); });
+        b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => { const k = Number(el.dataset.step); if (k !== 1) { _bmOff(); _renderDetail(w, k); } }));
+        b.querySelector('[data-act="next"]')?.addEventListener('click', () => { _bmOff(); _renderDetail(w, 2); });
         const BM = win.BLOCK_MAP || window.BLOCK_MAP;
-        if (!data || !BM) { b.querySelector('.wgm-stage').innerHTML = '<div class="bm-empty">這本書還沒寫「地方」，畫不出地圖</div>'; return; }
-        _bm = BM.mount(b.querySelector('.wgm-stage'), data, { atLabel: data.inside ? '妳在這裡' : '降生地' });
+        if (!data || !BM) { b.querySelector('.wgm-stage').innerHTML = '<div class="bm-empty">這本書還沒寫地方，畫不出地圖</div>'; return; }
+        _bm = BM.mount(b.querySelector('.wgm-stage'), data, {
+            atLabel: data.inside ? '妳在這裡' : data.paused ? '上次離開的地方' : '出發地',
+            pickLabel: canPick ? '從這裡出發' : '',
+            async onPick(name) {
+                if (!_bm) return;
+                w.spawn = name;
+                try { await _saveWorld(w, ['spawn']); } catch (e) {}
+                _bm.setAt(name);
+                _toast('從「' + name + '」出發');
+            },
+        });
     }
     // 外面叫的：打開世界門、直接停在這本書的地圖（沒給 id＝現在人在的那本）
     async function openBookMap(id) {
@@ -1813,7 +1840,7 @@
         const w = wid ? await _worldById(wid) : null;
         if (!w || !w.book) { _toast('只有書裡的世界有地圖'); return false; }
         if (!_winEl) await openGate();
-        await _renderBookMap(w);
+        await _renderBookMap(w, {});
         return true;
     }
 
@@ -4555,9 +4582,13 @@
             // 🗺 書的地圖頁（積木地圖 block_map 鋪滿，頂上一條暗帶放返回和書名；地圖本身的樣式在 css/block_map.css）
             '.wgm-stage{position:absolute;inset:0;z-index:1;}' +
             '.wgm-top{position:absolute;left:0;right:0;top:0;height:96px;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(14,10,6,.78),rgba(14,10,6,0));}' +
+            '.wgm-bot{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:2;pointer-events:none;background:linear-gradient(0deg,rgba(14,10,6,.8),rgba(14,10,6,0));}' +
             '.wgm-name{position:absolute;left:50%;top:5%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#f3eadb;font-family:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;font-size:clamp(15px,1.4vw,21px);letter-spacing:.22em;white-space:nowrap;}' +
             '.wgm-stage .bm-card{top:84px;max-height:calc(100% - 160px);}' +
-            '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:12px;max-height:46%;}}' +
+            '.wg-book-spawn{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;}' +
+            '.wg-book-spawn b{font-size:20px;letter-spacing:.12em;}' +
+            '.wg-book-spawn span{font-size:13px;opacity:.75;}' +
+            '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:88px;max-height:calc(100% - 240px);}.wgm-name{top:calc(5% + 40px);font-size:14px;}.wgm-stage .bm-lv{bottom:auto;top:calc(5% + 76px);}}' +   // 手機：從下面出來，但要停在右下「繼續」上面
             '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
             '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
             '.wgc-bg{position:absolute;inset:-3%;z-index:0;overflow:hidden;background:#1a140e;}' +
@@ -6227,14 +6258,27 @@
         { k: 2, t: '旅人', i: 'fa-users' },
         { k: 3, t: '出發', i: 'fa-flag-checkered' },
     ];
-    function _stepBar(cur) {
-        return '<div class="wg-steps">' + _STEPS.map(x =>
-            '<span class="wg-step' + (x.k === cur ? ' on' : (x.k < cur ? ' done' : '')) + '" data-step="' + x.k + '">' +
-              '<i class="fa-solid ' + x.i + '"></i>' + x.t + '</span>').join('<b>›</b>') + '</div>';
+    // 書（已知的大世界）第一步是地圖：在地圖上挑從哪裡出發、看每個地方住了誰（_renderBookMap）；隨機世界照舊三步
+    function _stepBar(cur, w) {
+        return '<div class="wg-steps">' + _STEPS.map(x => {
+            const t = (w && w.book && x.k === 1) ? { t: '地圖', i: 'fa-map' } : x;
+            return '<span class="wg-step' + (x.k === cur ? ' on' : (x.k < cur ? ' done' : '')) + '" data-step="' + x.k + '">' +
+              '<i class="fa-solid ' + t.i + '"></i>' + t.t + '</span>';
+        }).join('<b>›</b>') + '</div>';
+    }
+    // 書的出發頁左欄：九宮格降生地對書沒有意義（地方是書寫好的、位置在地圖上），改成寫從哪裡出發＋回地圖換
+    function _bookSpawnHtml(w) {
+        const at = w.spawn || _bookLanding(w);
+        const p = (w.places || []).find(x => x.name === at);
+        return '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-location-dot"></i> 出發地</span>' +
+                 '<span class="wg-section-note">在地圖上挑</span></div>' +
+               '<div class="wgt-empty wg-book-spawn"><b>' + _esc(at || '還沒選') + '</b>' + (p && p.note ? '<span>' + _esc(p.note) + '</span>' : '') +
+                 '<button class="wg-mgr-btn" type="button" data-act="to-map"><i class="fa-solid fa-map"></i> 在地圖上換</button></div>';
     }
     async function _renderDetail(w, step) {
         const b = _body(); if (!b) return;
         _bmOff();
+        if (w.book && Math.min(3, Math.max(1, Number(step) || 1)) === 1) return _renderBookMap(w, { step: true });
         _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');   // 12-01：三步改成滿屏片頭（她挑的 A 片頭，阿洛的樣子在本機 參考資料/worldgate_detail_ref）
         _winEl?.classList.remove('wgc-in');
         const st = Math.min(3, Math.max(1, Number(step) || 1));
@@ -6345,7 +6389,7 @@
               '<div class="wgd-spawn-col">' + (paused
                     ? '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-pause"></i> 暫離中</span></div>' +
                       '<div class="wgt-empty">上次在' + (paused.paused.place ? '「' + _esc(paused.paused.place) + '」' : '這裡') + '暫時下線。按「回到」從那裡接著，不用重新抵達；要結束這一趟，回到世界以後按右上角的「撤離視差」。</div>'
-                    : _spawnHtml(w, entryText)) + '</div>' +
+                    : w.book ? _bookSpawnHtml(w) : _spawnHtml(w, entryText)) + '</div>' +
               '<div class="wgd-pc-col">' +
                 // 🎭 玩家在這個世界要當什麼。不做選單:每個世界的職業與種族體系都不一樣,
                 //   給清單等於把它變成題庫,而且清單外的東西就填不了。自由填寫最不設限。
@@ -6366,7 +6410,7 @@
         const desc = st === 1 ? String(w.concept || '')
             : st === 2 ? (team.length + ' / ' + MAX_TRAVELER_SPAWN + ' 位同行。' + (roster.length ? '大廳裡有 ' + roster.length + ' 位旅人，去找他們聊聊，投緣的才會跟妳走。' : '大廳裡還沒有旅人，請愛麗絲召集一批。'))
             : paused ? '上次在' + (paused.paused.place ? '「' + paused.paused.place + '」' : '這裡') + '暫時下線，這次從那裡接著。'
-            : (w.spawn ? '降生地：' + w.spawn + '。' : '降生地沒選，落在哪由主持AI安排。') + (w.pc ? '妳這一趟是：' + w.pc : '');
+            : (w.spawn ? (w.book ? '出發地：' : '降生地：') + w.spawn + '。' : '降生地沒選，落在哪由主持AI安排。') + (w.pc ? '妳這一趟是：' + w.pc : '');
         // 書：標籤只放地方數和危險（style 是「整本書」不用寫）；底下那段小字放「大規矩」那節，不放整本開頭（開頭就是上面的名字和一句話）
         const tags = st === 1 ? (w.book ? [w.lure, w.danger] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
         const core = st !== 1 ? '' : w.book ? _plainPreview(_bookSection(w.entryText || '', '大規矩'), 160) : (entryText ? _corePreview(entryText) : '');
@@ -6379,7 +6423,7 @@
             '<div class="wgc-bg">' + (w.art ? '<img src="' + _esc(w.art) + '" alt="" style="--wgc-x:' + (-(st - 1) * 1.6) + '%">' : '') + '</div>' +
             '<div class="wgc-shade"></div>' +
             '<button class="wgc-back" type="button" data-act="prev"><i class="fa-solid fa-arrow-left-long"></i>' + (st === 1 ? '返回' : '上一步') + '</button>' +
-            _stepBar(st) +
+            _stepBar(st, w) +
             '<div class="wgc-hero' + (st > 1 ? ' wgc-side' : '') + '">' +
               '<div class="wgc-kicker">' + _esc(kicker) + '</div>' +
               '<div class="wgc-title">' + _esc(big) + '</div>' +
@@ -6392,7 +6436,6 @@
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
               (canInvite ? _inviteHelp() : '') +   // 小問號：DIVE 和通知主角差在哪
-              (st === 1 && w.book ? '<button class="wg-btn ghost wgc-map" data-act="map"><i class="fa-solid fa-map"></i> 地圖</button>' : '') +
               (st === 3 && canInvite ? (invited
                     ? '<button class="wg-btn ghost" data-act="uninvite"><i class="fa-solid fa-bell-slash"></i> 收回通知</button>'
                     : '<button class="wg-btn ghost" data-act="invite"><i class="fa-solid fa-bell"></i> 通知主角</button>') : '') +
@@ -6406,7 +6449,7 @@
         b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => _renderDetail(w, Number(el.dataset.step))));
         b.querySelector('[data-act="prev"]').addEventListener('click', () => { if (st === 1) _renderList(); else _renderDetail(w, st - 1); });
         b.querySelector('[data-act="next"]')?.addEventListener('click', () => _renderDetail(w, st + 1));
-        b.querySelector('[data-act="map"]')?.addEventListener('click', () => _renderBookMap(w));
+        b.querySelector('[data-act="to-map"]')?.addEventListener('click', () => _renderBookMap(w, { step: true }));
 
         if (st === 2) {
             b.querySelectorAll('.wg-slot.on').forEach(el => el.addEventListener('click', () => {

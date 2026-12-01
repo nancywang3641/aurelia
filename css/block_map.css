@@ -53,7 +53,11 @@
 .bm-card-hd i{font-style:normal;font-size:11px;padding:1px 7px;border-radius:3px;background:#3a2a1b;color:#f8ecd6;}
 .bm-card-close{margin-left:auto;border:0;background:none;color:#7a6047;font-size:16px;cursor:pointer;padding:2px 4px;}
 .bm-card p{margin:0 0 8px;color:#4c3824;}
-.bm-card-ev{margin:4px 0 8px;color:#9a4520;}
+.bm-ev{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px dashed rgba(68,48,31,.15);}
+.bm-ev b{color:#9a4520;}
+.bm-ev span{color:#4c3824;}
+.bm-ev small{color:#8a6c4f;font-size:12px;}
+.bm-ev.done b{color:#8a6c4f;}
 .bm-card-sub{margin:10px 0 4px;font-size:12px;letter-spacing:.12em;color:#8a6c4f;border-top:1px solid rgba(68,48,31,.18);padding-top:8px;}
 .bm-road{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px dashed rgba(68,48,31,.15);}
 .bm-road span{font-weight:600;}

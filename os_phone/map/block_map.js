@@ -396,11 +396,11 @@
             card.innerHTML = '<div class="bm-card-hd"><b>' + esc(name) + '</b>' + (name === data.at ? '<i>' + esc(opts.atLabel || '妳在這裡') + '</i>' : '') +
                 '<button type="button" class="bm-card-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
                 (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') +
-                (counts[name] ? '<div class="bm-card-ev"><i class="fa-solid fa-user"></i> 住在這裡的人：' + counts[name] + ' 位</div>' : '') +
+                (((data.events || {})[name] || []).length ? '<div class="bm-card-sub">住在這裡的人</div>' + data.events[name].map(e => '<div class="bm-ev' + (e.ended ? ' done' : '') + '"><b>' + esc(e.who || '（沒寫名字）') + '</b>' + (e.title ? '<span>' + esc(e.title) + '</span>' : '') + (e.ended ? '<small>這件事收了</small>' : '') + '</div>').join('') : '') +
                 (rs && rs.length ? '<div class="bm-card-sub">從「' + esc(data.at) + '」過去</div>' + rs.map(r => '<div class="bm-road"><span>' + esc(r.a) + ' → ' + esc(r.b) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('')
                     : rs === null ? '<div class="bm-card-sub">書裡沒寫怎麼從「' + esc(data.at) + '」過去</div>'
                     : here.length ? '<div class="bm-card-sub">從這裡出發的路</div>' + here.map(r => '<div class="bm-road"><span>' + esc(r.a === name ? r.b : r.a) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('') : '') +
-                (opts.pickLabel ? '<button type="button" class="bm-card-go">' + esc(opts.pickLabel) + '</button>' : '');
+                (opts.pickLabel && name !== data.at ? '<button type="button" class="bm-card-go">' + esc(opts.pickLabel) + '</button>' : '');
             card.hidden = false;
             card.querySelector('.bm-card-close').onclick = () => { card.hidden = true; pins.forEach(q => q.el.classList.remove('on')); showRoute(''); };
             const go = card.querySelector('.bm-card-go');
@@ -413,7 +413,22 @@
             const r = stage.getBoundingClientRect(), cover = Math.max(r.width / VW, r.height / VH);
             pz.center(z.x / VW, z.y / VH, cover * (k || 3) / (pz.st.minScale || cover));
         }
-        return { destroy() { pz.destroy(); stage.innerHTML = ''; stage.classList.remove('bm-stage', 'bm-z0', 'bm-z1', 'bm-z2'); }, focus, pick, st: pz.st };
+        function setAt(name) {
+            const z = g.zones.find(x => x.name === name);
+            if (!z) return;
+            data.at = name;
+            pins.forEach(p => {
+                const here = p.el.dataset.name === name;
+                p.el.classList.toggle('here', here);
+                const ic = p.el.querySelector('i.fa-location-dot');
+                if (here && !ic) p.el.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-location-dot"></i>');
+                if (!here && ic) ic.remove();
+            });
+            const sg = stage.querySelector('.bm-stall');
+            if (sg) sg.setAttribute('transform', 'translate(' + r1(z.x + z.R * 0.55) + ' ' + r1(z.y + z.R * 0.35) + ')');
+            pick(name);
+        }
+        return { destroy() { pz.destroy(); stage.innerHTML = ''; stage.classList.remove('bm-stage', 'bm-z0', 'bm-z1', 'bm-z2'); }, focus, pick, setAt, st: pz.st };
     }
 
     win.BLOCK_MAP = { section, lineOf, parseRoads, daysOf, kindOf, terrainOf, layout, build, routeOf, mount, VW, VH };
