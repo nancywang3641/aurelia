@@ -155,7 +155,7 @@
 .aurelia-farm .ranch-obj {position: absolute; height: auto; pointer-events: none; filter: drop-shadow(0 7px 5px rgba(39,50,31,.18));}
 .aurelia-farm .obj-barn {left: 66%; top: 6%;  width: 20%; z-index: 38;}
 /* 擴建過的棚屋（阿洛照原本那間畫的 1536×1024）：原本那間落在同一個位置，側屋往左長、穀倉塔在右後方 */
-.aurelia-farm .obj-barn.lv2, .aurelia-farm .obj-barn.lv3 {left: 56.6%; top: 6.64%; width: 29.66%;}
+.aurelia-farm .obj-barn.lv2 {left: 56.6%; top: 6.64%; width: 29.66%;}
 .aurelia-farm .obj-trough {left: 14%; top: 14%; width: 13%; z-index: 30;}
 .aurelia-farm .obj-water {left: 28%; top: 12%; width: 11%; z-index: 24;}
 .aurelia-farm .obj-hay {left: 8%;  top: 52%; width: 11%; z-index: 62;}

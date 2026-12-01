@@ -625,8 +625,7 @@
         if (bImg.dataset.lv !== String(bl)) {
             bImg.dataset.lv = String(bl);
             bImg.src = ctx.asset('ranch_obj_barn_v' + bl + '_svg.svg');
-            bImg.classList.toggle('lv2', bl === 2);
-            bImg.classList.toggle('lv3', bl === 3);
+            bImg.classList.toggle('lv2', bl >= 2);   // 2 級以上的圖都是同一張畫布（1536×1024），擺同一格
             root.querySelector('.gate-barn').classList.toggle('is-big', bl >= 2);
         }
         // 狗屋：飯碗滿不滿（變了才重畫）

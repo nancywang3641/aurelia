@@ -52,9 +52,14 @@
     var BARN_LEVELS = {
         1: { name: '棚屋', max: { chicken: 6, sheep: 4, cow: 2 } },
         2: { name: '棚屋（加了側屋）', price: 600, max: { chicken: 9, sheep: 6, cow: 3 } },
-        3: { name: '棚屋（加了側屋和穀倉塔）', price: 1200, max: { chicken: 12, sheep: 8, cow: 4 } }
+        3: { name: '棚屋（加了側屋和穀倉塔）', price: 1200, max: { chicken: 12, sheep: 8, cow: 4 } },
+        // 4、5 級（12-02）：存款一萬多沒出口，大件再往上加兩級；一個人的體力顧不了養滿的牧場，要雇小精靈才撐得起。
+        //   圖照阿洛 v3 那張接著畫：4 級多一座穀倉塔（側屋後面）、5 級塔頂風向雞＋側屋屋簷一排燈，位置跟 v2／v3 同一格。
+        4: { name: '棚屋（加了第二座穀倉塔）', price: 3000, max: { chicken: 15, sheep: 10, cow: 5 } },
+        5: { name: '棚屋（掛了燈、立了風向雞）', price: 6000, max: { chicken: 18, sheep: 12, cow: 6 } }
     };
-    var BARN_TOP = 3;
+    var BARN_TOP = 5;
+    var BARN_ADDED = { 2: '旁邊多了一間側屋', 3: '後面多了一座穀倉塔', 4: '側屋後面又立起第二座穀倉塔', 5: '塔頂立了風向雞、側屋屋簷掛上一排燈' };
     // 蜂箱：放在後院右下角花叢邊。田裡有 HIVE_FLOWERS 塊以上在長東西（蜜蜂有花採）就每天一罐，不然兩天一罐；
     //   沒收就在蜂箱裡放著，存到 HIVE_MAX 罐就不再多（浪費）。要走到蜂箱旁邊收，體力 COST.honey。
     //   資料放 state.ranch.hive（產品跟雞蛋牛奶同一套：倉庫、出貨箱、結算單、背包都不用另外接）。
@@ -479,7 +484,7 @@
         state.coins -= next.price;
         r.barn += 1;
         addLedger(state, 'build', 1, -next.price, '擴建棚屋（' + (r.barn - 1) + ' 級）');
-        addLog(state, '棚屋擴建好了，' + (r.barn === 2 ? '旁邊多了一間側屋' : '後面多了一座穀倉塔') + '，花費 ' + next.price + ' 金幣。現在最多養：' + capsText(next) + ' 隻。');
+        addLog(state, '棚屋擴建好了，' + (BARN_ADDED[r.barn] || '又變大了') + '，花費 ' + next.price + ' 金幣。現在最多養：' + capsText(next) + ' 隻。');
         return result(true, 'barn_up', '棚屋擴建好了！現在最多養：' + capsText(next) + ' 隻。', { cost: next.price, level: r.barn });
     }
     function buyHive(state) {
