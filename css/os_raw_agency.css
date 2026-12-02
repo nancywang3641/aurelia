@@ -725,3 +725,4 @@
 /* 小人烤成圖以後是 <img>：鋪滿框、往右走時翻過來 */
 .rawo-doll > .rawo-doll-img { width: 100%; height: 100%; display: block; }
 .rawo-doll.is-mirror > .rawo-doll-img { transform: scaleX(-1); }
+.rawo-doll.is-in .rawo-name { display: none; }   /* 躺在被子底下、在淋浴間玻璃後面：名牌收起來 */
