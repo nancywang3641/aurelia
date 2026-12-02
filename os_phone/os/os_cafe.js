@@ -626,11 +626,22 @@
     }   // 調性標籤詞彙表(創想只准從這挑,②配對才對得上)
 
     // ── 上架命名(副模型直連,仿 os_pt._valuate;失敗退機械名)──
-    function _extractJSON(raw) {
-        try {
-            const m = String(raw || '').match(/\{[\s\S]*\}/);
-            return m ? JSON.parse(m[0]) : null;
-        } catch (e) { return null; }
+    // 模型回「欄位：內容」一行一欄，不叫它吐 JSON：少一個括號、半個 emoji 整份就讀不到，
+    //   顧格式也吃掉小模型的力氣。行首的 *、-、# 和內容頭尾的引號、書名號都容許。
+    function _fields(raw, keys) {
+        const out = {};
+        const txt = String(raw || '').replace(/```[a-z]*/gi, '');
+        for (const line of txt.split(/\r?\n/)) {
+            const m = line.match(/^[\s*#>\-•]*([^\s:：*]{1,6})[*\s]*[:：]\s*(.+?)\s*$/);
+            if (!m || !keys.includes(m[1]) || (m[1] in out)) continue;
+            const v = m[2].replace(/^[「『"“*]+|[」』"”*]+$/g, '').trim();
+            if (v) out[m[1]] = v;
+        }
+        return out;
+    }
+    function _tagList(s, n) {   // 「甜、果酸」→ 只留標籤池裡有的
+        const pool = _tagPool();
+        return [...new Set(String(s || '').split(/[、,，\/／;；\s]+/).map(x => x.trim()).filter(t => pool.includes(t)))].slice(0, n);
     }
     async function _nameDrink(ings, tier, tags) {
         const fallback = { name: ings.map(x => x.name.slice(0, 2)).join(''), blurb: tags.join('、') + '交織的一杯。' };
@@ -646,17 +657,17 @@
             config = config || {};
             config.route = 'cafe_naming';
             const prompt =
-                '你是飲品命名師。根據材料與調性,為這款新飲品取名並寫菜單文案。只回傳純 JSON:\n' +
-                '{"name":"{品名,不超過8個字,禁止直接拼接材料名,要有記憶點}","blurb":"{一句菜單文案,不超過30字}"}\n' +
+                '你是飲品命名師。根據材料與調性,為這款新飲品取名並寫菜單文案。\n' +
                 '材料:' + ings.map(x => x.name).join('、') + '\n' +
                 '調性:' + tags.join('、') + '\n' +
                 '品質:' + (tier === 'S' ? '靈感之作(命名可以更大膽)' : '優良') + '\n' +
-                '語言:繁體中文。';
+                '品名不超過8個字,不要直接拼接材料名,要有記憶點;文案一句,不超過30字。語言:繁體中文。\n' +
+                '照這兩行回,別的不用寫:\n品名:…\n文案:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖上架命名', keepCodeFences: true });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖上架命名' });
             });
-            const json = _extractJSON(raw);
-            if (json && json.name) return { name: String(json.name).slice(0, 12), blurb: String(json.blurb || '').slice(0, 40) };
+            const f = _fields(raw, ['品名', '文案']);
+            if (f['品名']) return { name: f['品名'].slice(0, 12), blurb: (f['文案'] || fallback.blurb).slice(0, 40) };
             return fallback;
         } catch (e) { console.warn('[Cafe] 命名失敗,退機械名', e); return fallback; }
     }
@@ -683,20 +694,22 @@
             config = config || {};
             config.route = 'cafe_tune';
             const prompt =
-                '你是角色分析器。根據下列人設,推斷這位角色在一間書咖的消費傾向。只回傳純 JSON:\n' +
-                '{"tags":["{從標籤池挑1~3個他會喜歡的口味}"],"incl":{0到1之間的小數,越高越常光顧,依性格推斷},"book":{"title":"{一本他會推薦的書名,依人設風格虛構}","note":"{一句推薦語,不超過20字,用他的口吻}"}}\n' +
+                '你是角色分析器。根據下列人設,推斷這位角色在一間書咖的消費傾向。\n' +
                 '標籤池(只准從中挑):' + _tagPool().join('、') + '\n' +
                 '人設:' + String(r.persona).slice(0, 800) + '\n' +
-                '語言:繁體中文。';
+                '要寫的:他會喜歡的口味(從標籤池挑1到3個,用、隔開);多常來光顧(一個數字,1最少、10最常,依性格推斷);' +
+                '一本他會推薦的書(依人設風格虛構);一句推薦語(不超過20字,用他的口吻)。語言:繁體中文。\n' +
+                '照這四行回,別的不用寫:\n口味:…\n常來:…\n書名:…\n推薦語:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖首訪定調', keepCodeFences: true });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖首訪定調' });
             });
-            const json = _extractJSON(raw);
-            if (!json) return fallback;
-            const pool = _tagPool();
-            const tags = (Array.isArray(json.tags) ? json.tags : []).filter(t => pool.includes(t)).slice(0, 3);
-            const incl = Math.min(1, Math.max(0.1, Number(json.incl) || 0.5));
-            const book = (json.book && json.book.title) ? { title: String(json.book.title).slice(0, 24), note: String(json.book.note || '').slice(0, 30) } : null;
+            const f = _fields(raw, ['口味', '常來', '書名', '推薦語']);
+            if (!Object.keys(f).length) return fallback;
+            const tags = _tagList(f['口味'], 3);
+            let n = parseFloat((String(f['常來'] || '').match(/\d+(?:\.\d+)?/) || [])[0]);
+            if (n > 1) n = n / 10;   // 照說好的 1～10；模型自己回 0.x 也收
+            const incl = Math.min(1, Math.max(0.1, n || 0.5));
+            const book = f['書名'] ? { title: f['書名'].slice(0, 24), note: String(f['推薦語'] || '').slice(0, 30) } : null;
             return { tags: tags.length ? tags : fallback.tags, incl, book };
         } catch (e) { console.warn('[Cafe] 首訪定調失敗,退本地隨機', e); return fallback; }
     }
@@ -778,16 +791,15 @@
             config = config || {};
             config.route = 'cafe_voice';
             const prompt =
-                '你要扮演這位角色,在書咖的留言板上對店主(玩家)留一句話。只回傳純 JSON:\n' +
-                '{"line":"{他口吻的留言,1到2句,不超過40字}"}\n' +
+                '你要扮演這位角色,在書咖的留言板上對店主(玩家)留一句話。\n' +
                 '人設:' + String(r.persona).slice(0, 800) + '\n' +
                 '今天他在店裡:' + l.line + (l.item ? '(品項:' + l.item + ')' : '') + '\n' +
-                '語言:繁體中文。';
+                '語言:繁體中文。照這一行回,1到2句,不超過40字,別的不用寫:\n留言:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖訪客留言', keepCodeFences: true });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖訪客留言' });
             });
-            const json = _extractJSON(raw);
-            return (json && json.line) ? String(json.line).slice(0, 60) : null;
+            const f = _fields(raw, ['留言']);
+            return f['留言'] ? f['留言'].slice(0, 60) : null;
         } catch (e) { console.warn('[Cafe] 訪客留言失敗', e); return null; }
     }
     // 🎬 A級事件(敘事節點,燒1次API+改NPC口味設定)
@@ -803,24 +815,27 @@
             }
             config = config || {};
             config.route = 'cafe_event';
-            const situ = ev.type === 'devotion'
-                ? '他把「' + ev.item + '」前後買了十次,這杯已經是他的本命飲品。回傳 JSON:{"line":"{他口吻的本命宣言,1到2句,不超過40字}","addTags":["{從標籤池挑最多2個他因此更偏愛的口味}"]}'
-                : '他把「' + ev.item + '」喝膩了,決定暫時不再點它。回傳 JSON:{"line":"{他口吻的告別吐槽,1到2句,不超過40字}","newTags":["{從標籤池挑1到3個,代表他口味的新轉向}"]}';
+            const dev = ev.type === 'devotion';
+            const situ = dev
+                ? '他把「' + ev.item + '」前後買了十次,這杯已經是他的本命飲品。'
+                : '他把「' + ev.item + '」喝膩了,決定暫時不再點它。';
             const prompt =
-                '你要扮演這位角色,回應書咖裡發生在他身上的事,並更新他的口味。只回傳純 JSON。\n' +
+                '你要扮演這位角色,回應書咖裡發生在他身上的事,並更新他的口味。\n' +
                 '標籤池(只准從中挑):' + _tagPool().join('、') + '\n' +
                 '人設:' + String(r.persona).slice(0, 800) + '\n' +
-                '事件:' + situ + '\n語言:繁體中文。';
+                '事件:' + situ + '\n' +
+                (dev ? '要寫的:他口吻的本命宣言(1到2句,不超過40字);他因此更偏愛的口味(從標籤池挑最多2個,用、隔開)。'
+                     : '要寫的:他口吻的告別吐槽(1到2句,不超過40字);他口味的新轉向(從標籤池挑1到3個,用、隔開)。') +
+                '語言:繁體中文。\n照這兩行回,別的不用寫:\n台詞:…\n口味:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖事件:' + (EV_LABEL[ev.type] || ev.type), keepCodeFences: true });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖事件:' + (EV_LABEL[ev.type] || ev.type) });
             });
-            const json = _extractJSON(raw);
-            if (!json || !json.line) return null;
-            const pool = _tagPool();
+            const f = _fields(raw, ['台詞', '口味']);
+            if (!f['台詞']) return null;
             return {
-                line: String(json.line).slice(0, 60),
-                addTags: (Array.isArray(json.addTags) ? json.addTags : []).filter(t => pool.includes(t)).slice(0, 2),
-                newTags: (Array.isArray(json.newTags) ? json.newTags : []).filter(t => pool.includes(t)).slice(0, 3),
+                line: f['台詞'].slice(0, 60),
+                addTags: dev ? _tagList(f['口味'], 2) : [],
+                newTags: dev ? [] : _tagList(f['口味'], 3),
             };
         } catch (e) { console.warn('[Cafe] 事件生成失敗,留隊下次', e); return null; }
     }
