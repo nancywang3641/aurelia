@@ -135,6 +135,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_lobby_cafe_regulars', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_regulars.js', key: 'voidLobbyCafeRegulars' },   // ☕ 書咖常客在書咖場景進出（三視圖拼走路圖、跳著走）；靠 lobby_stage 的 _b 橋，必須排它後面
     { name: 'void_lobby_ember', path: _AURELIA_EXT_BASE + '/core/void/lobby_ember.js', key: 'voidLobbyEmber' },   // 🫧 大廳小人接衣櫥活的那套（會呼吸、眨眼、吃東西）；拿不到衣櫥資料夾就不做事
     { name: 'void_lobby_hair_sheet', path: _AURELIA_EXT_BASE + '/core/void/lobby_hair_sheet.js', key: 'voidLobbyHairSheet' },   // 💇 照頭髮四面圖給小人做一頂自己的頭髮（素顏企劃簽人用；要排在 lobby_ember 後面）
+    { name: 'void_lobby_styleshop', path: _AURELIA_EXT_BASE + '/core/void/lobby_styleshop.js', key: 'voidLobbyStyleShop' },   // 👗 造型店：主角自己配樣子（衣櫥的衣服、髮型、顏色），拍成走路圖當主角造型
     { name: 'void_lobby_places', path: _AURELIA_EXT_BASE + '/core/void/lobby_places.js', key: 'voidLobbyPlaces' },   // 🧭 地點清單(單一真相)+立繪模式地點面板；讀 lobby_stage 的 _b 橋，必須排它後面
     { name: 'void_lobby_memory', path: _AURELIA_EXT_BASE + '/core/void/lobby_memory.js', key: 'voidLobbyMemory' },   // 🍸 紫薇的記憶迴廊（記憶吧檯展示櫃：抽一張，走進角色的過去）
     { name: 'void_lobby_decider', path: _AURELIA_EXT_BASE + '/core/void/lobby_decider.js', key: 'voidLobbyDecider' },   // 🎲 自己決定下一步的 NPC（書咖的丹：找路走路／小劇場／設置三格）；靠 lobby_stage 的 _b 橋，必須排它後面；整支拿掉＝丹回到站著
@@ -583,6 +584,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_tilefx.css');   // 全螢幕窗口切塊進出場的格線畫布
         await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_gate.css');     // 開場：連線入口＋行李箱
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_char_gallery.css');   // 角色圖鑑
+        await loadCSS(_AURELIA_EXT_BASE + '/css/lobby_styleshop.css');   // 造型店（蓋在角色中心上）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_chat_tidy.css');      // 聊天記錄整理
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_agency.css');     // 素顏企劃 RAW
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）

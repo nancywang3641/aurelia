@@ -106,6 +106,10 @@
                     _b.applySkin(a, a.key);
                     done();
                 });
+            } else if (act === 'shop') {
+                // 👗 造型店（lobby_styleshop.js）：蓋在角色中心上面開；拿不到衣櫥的地方店裡寫一句為什麼
+                const SS = window.LobbyStyleShop;
+                if (SS && SS.open) SS.open({ actor: a, host: box.closest('.acg-root') });
             } else if (act === 'cut') {
                 // ✂ 不倒翁切頭和身體（自動切錯的地方點一點換過去）；存好了大廳站著呼吸的那套跟著換
                 const C = window.LobbyDollCut;
@@ -190,6 +194,8 @@
                         _dressCard('lsd-gen-btn', 'fa-child-reaching', 'Q版小人', d('站著的一張，走路會彈跳'), off) +
                         _dressCard('lsd-gen-btn-sheet', 'fa-person-walking', '會走路的小人', d('四個方向都有走路的樣子'), off) +
                     '</div>' +
+                    (a.key === 'player' ? ('<div class="lsd-sub">或是自己配</div>' +
+                        '<div class="lsd-cards">' + _dressCard('is-main', 'fa-shirt', '造型店', '衣服、髮型、髮色、眼睛、膚色自己挑', ' data-act="shop"') + '</div>') : '') +
                     '<div class="lsd-sub">或是用自己的圖</div>' +
                     '<div class="lsd-cards">' +
                         _dressCard('', 'fa-image', '放一張圖', '一張站著的圖', ' data-act="img"') +

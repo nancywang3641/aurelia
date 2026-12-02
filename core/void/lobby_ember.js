@@ -69,7 +69,8 @@
                 const pack = await _mixPack(rt, id);
                 if (!pack) return null;
                 c = await rt.character({ id, skin: _parseMix(id).skin }, { pack });
-            } else c = await rt.character(id);
+            } else if (_isRecipe(id)) c = await rt.character(JSON.parse(id.slice(3)));   // 造型店配的（lobby_styleshop.js）：衣櫥入口第 7 段那些欄位
+            else c = await rt.character(id);
             return { c, geo: _measure(c) };
         }).catch(e => { console.warn('[LobbyEmber] 角色沒做成', id, e); _chars.delete(id); return null; });
         _chars.set(id, h);
@@ -97,6 +98,8 @@
     //   長相 id 寫成 'mix:頭|衣服|膚色'（大廳、書咖都拿它當鑰匙）。
     const MIX_SKINS = ['cream', 'peach', 'apricot', 'wheat', 'caramel', 'maple', 'cocoa', 'espresso', 'porcelain', 'ivory', 'linen', 'sand', 'olive', 'taupe', 'chestnut', 'walnut', 'umber'];
     const _isMix = (id) => typeof id === 'string' && id.indexOf('mix:') === 0;
+    // 造型店自己配的人：'rx:'＋配方 JSON（{ id:從哪位常客改, top, outer, bottom, shoes, acc, colors, eyeColor, hairColor, skin, hair, sideHair, eyeSet }）
+    const _isRecipe = (id) => typeof id === 'string' && id.indexOf('rx:') === 0;
     //   第四格（可選）＝染髮主色 6 位 hex（素顏企劃照試鏡照拼人用）：頭髮四塊照原本那頂的明暗關係換成這個色。
     //   第五格（可選）＝自己那頂頭髮的登記名（setHair），頭照常客、頭髮換成那頂。
     function _parseMix(id) { const a = String(id).slice(4).split('|'); return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null, hair: a[4] || null }; }
@@ -500,7 +503,10 @@
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
         bind, unbind,
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
-        look: charOf,               // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
+        look: charOf,
+        // 造型店（lobby_styleshop.js）：拿衣櫥入口做事，跟大廳的小人排同一條隊（衣櫥本體同時只能點一套）
+        queued: (fn) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? fn(rt) : null; }).catch(e => { console.warn('[LobbyEmber] 造型店那件沒做成', e); return null; })),
+        recipeId: (r) => 'rx:' + JSON.stringify(r),               // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
         setHair,                    // 自己的一頂頭髮登記進來（長相 id 第五格指它）
         // 髮片圖那支（lobby_hair_sheet.js）用：拿某位常客的角色包（沒做過就做）、拿一個包做一個不進快取的人（用完自己 dispose）。都排同一條隊
         headPack: (gid) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? _headPack(rt, gid, true) : null; }).catch(() => null)),

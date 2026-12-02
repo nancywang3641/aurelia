@@ -83,7 +83,7 @@ function build() {
                     '<div class="ag-it"><div class="ag-card ag-lookcard">' +
                         '<div class="ag-lbl">小人的樣子</div>' +
                         '<div class="ag-looks"></div>' +
-                        '<button class="ag-ghost ag-dress" type="button">到了再去裝扮頁細調</button>' +
+                        '<button class="ag-ghost ag-dress" type="button">到了再去造型店細調</button>' +
                     '</div></div>' +
                     '<div class="ag-it"><button class="ag-go" type="button">出發</button></div>' +
                 '</section>' +
@@ -301,7 +301,7 @@ function startCase() {
         C.wantDress = !C.wantDress;
         const b = $('.ag-dress');
         b.classList.toggle('on', C.wantDress);
-        b.textContent = C.wantDress ? '到了先開裝扮頁 ✓' : '到了再去裝扮頁細調';
+        b.textContent = C.wantDress ? '到了先開造型店 ✓' : '到了再去造型店細調';
     };
 }
 function burst() {
@@ -385,6 +385,9 @@ function openDress() {
     const LD = win.LobbyDress || window.LobbyDress;
     const LS = win.LobbyStage || window.LobbyStage;
     const p = LS && LS._S && LS._S.player;
+    const SS = win.LobbyStyleShop || window.LobbyStyleShop;
+    // 造型店蓋在角色中心「你」的裝扮頁上開（拿不到衣櫥的地方店裡寫一句為什麼、回裝扮頁）；造型店沒載到就只開裝扮頁
+    if (SS && SS.open) { SS.open({ actor: p || { key: 'player', name: '你' } }); return; }
     if (LD && LD.openRoom) { try { LD.openRoom(p || { key: 'player', name: '你' }); } catch (e) { console.warn('[開場] 裝扮頁沒開成', e); } }
 }
 

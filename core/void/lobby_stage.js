@@ -1457,7 +1457,9 @@
         _swapActorSrc(a, skin.kind === 'sheet' ? { sheet: src } : src, { smooth: !!(skin.doll || skin.smooth) });   // smooth＝不是像素圖（不倒翁、開場挑的常客走路圖）
         // 🫧 主角挑的是常客那批的樣子（開場行李箱，skin.preset＝衣櫥的角色 id）：站著時疊衣櫥活的那層（呼吸、眨眼），走路照舊這張走路圖。
         //   拿不到衣櫥（網頁版、朋友的酒館）LobbyEmber 自己什麼都不畫
-        if (key === 'player' && skin.preset && window.LobbyEmber) window.LobbyEmber.bind(a, skin.preset, { entry: () => null, served: () => false });
+        //   造型店配的（skin.recipe）照配方做一個衣櫥的人疊上去
+        const liveId = skin.preset || (skin.recipe && window.LobbyEmber && window.LobbyEmber.recipeId ? window.LobbyEmber.recipeId(skin.recipe) : '');
+        if (key === 'player' && liveId && window.LobbyEmber) window.LobbyEmber.bind(a, liveId, { entry: () => null, served: () => false });
         _dollLive(a, key, skin);
     }
     // ✂ 不倒翁有沒手沒腳的原圖＋切好的頭身：站著時照衣櫥的呼吸動（lobby_doll_cut.js；走路照舊這張走路圖）

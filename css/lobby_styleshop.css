@@ -1,0 +1,151 @@
+/* 造型店（core/void/lobby_styleshop.js）。class 一律 lss- 開頭。
+   蓋在角色中心（.acg-root）整頁上：頂列借 .acg-head／.acg-back／.acg-title 同一套；顏色吃 .acg-root 的 --acg-*（大廳浮窗＝白藍、在手機裡＝手機主題）。
+   左邊是一面落地鏡（鏡框、鏡面、底座），鏡子裡照著現在配的樣子；右邊是衣架（分頁＋一格格衣服），最下面一顆「穿好了」。 */
+.lss {
+    position: absolute; inset: 0; z-index: 6; overflow: hidden;
+    display: flex; flex-direction: column;
+    background: var(--acg-bg, #f3f6fc); color: var(--acg-ink, #23315e);
+    font-family: 'Noto Sans TC', -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+}
+.lss.lss-alone { position: fixed; z-index: 2147482100; }
+.lss button { font-family: inherit; }
+.lss-body { flex: 1; min-height: 0; display: flex; }
+
+/* ── 鏡子 ── */
+.lss-mirror {
+    flex: 0 0 40%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 20px 16px 18px;
+    background: radial-gradient(ellipse 70% 55% at 50% 92%, rgba(47, 95, 196, 0.08), transparent 70%);
+    border-right: 1px solid var(--acg-line, rgba(35, 49, 94, .12));
+}
+/* 鏡框：上面是圓拱、木頭色的邊；底下兩隻腳 */
+.lss-frame {
+    position: relative; width: min(100%, 300px); flex: 1 1 auto; max-height: 520px; aspect-ratio: 3 / 5;
+    padding: 12px; border-radius: 150px 150px 18px 18px;
+    background: linear-gradient(160deg, #e9dcc5, #cdb894 55%, #e4d4b8);
+    box-shadow: 0 14px 30px rgba(20, 28, 60, .18), inset 0 0 0 2px rgba(255, 255, 255, .5);
+}
+.lss-frame::before, .lss-frame::after {
+    content: ""; position: absolute; bottom: -14px; width: 16px; height: 18px; border-radius: 0 0 6px 6px;
+    background: linear-gradient(#cdb894, #b39d78);
+}
+.lss-frame::before { left: 22%; } .lss-frame::after { right: 22%; }
+.lss-glass {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    border-radius: 140px 140px 10px 10px;
+    background:
+        linear-gradient(115deg, rgba(255, 255, 255, .55) 0 18%, transparent 18% 30%, rgba(255, 255, 255, .28) 30% 34%, transparent 34%),
+        radial-gradient(ellipse 80% 40% at 50% 100%, rgba(140, 170, 220, .35), transparent 70%),
+        linear-gradient(#f7fbff, #dfe9f6);
+    box-shadow: inset 0 0 0 1px rgba(35, 49, 94, .15), inset 0 -18px 30px rgba(35, 49, 94, .08);
+}
+.lss-doll { position: absolute; left: 6%; right: 6%; bottom: 4%; width: 88%; height: 86%; overflow: visible; }
+.lss-wait {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(247, 251, 255, .78); text-align: center; padding: 20px;
+}
+.lss-wait[hidden] { display: none; }
+.lss-wait i { font-size: 26px; color: var(--acg-accent, #2f5fc4); animation: lss-bob 1.6s ease-in-out infinite; }
+.lss-wait-t { font-size: 15px; font-weight: 800; letter-spacing: 1px; }
+.lss-wait-d { font-size: 12.5px; color: var(--acg-sub, #4d5a78); }
+@keyframes lss-bob { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .lss-wait i { animation: none; } }
+
+.lss-turn { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--acg-card, #fff); border: 1px solid var(--acg-line, rgba(35, 49, 94, .12)); }
+.lss-turn button {
+    border: 0; background: transparent; color: var(--acg-sub, #4d5a78); font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+}
+.lss-turn button.on { background: var(--acg-accent, #2f5fc4); color: #fff; font-weight: 700; }
+
+/* ── 衣架 ── */
+.lss-rack { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.lss-tabs {
+    flex-shrink: 0; display: flex; gap: 6px; padding: 12px 16px 10px; overflow-x: auto; scrollbar-width: thin;
+    border-bottom: 1px solid var(--acg-line, rgba(35, 49, 94, .12));
+}
+.lss-tabs button {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--acg-line, rgba(35, 49, 94, .12)); background: var(--acg-card, #fff); color: var(--acg-ink, #23315e);
+    font-size: 13.5px; padding: 7px 13px; border-radius: 999px; cursor: pointer;
+}
+.lss-tabs button i { font-size: 12px; opacity: .7; }
+.lss-tabs button.on { border-color: var(--acg-accent, #2f5fc4); background: var(--acg-accent, #2f5fc4); color: #fff; font-weight: 700; }
+.lss-tabs button.on i { opacity: 1; }
+
+.lss-items { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.lss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.lss-it {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px 8px;
+    border: 2px solid transparent; border-radius: 16px; background: var(--acg-card, #fff); cursor: pointer; color: var(--acg-ink, #23315e);
+    box-shadow: 0 1px 0 var(--acg-line, rgba(35, 49, 94, .12));
+}
+.lss-it:hover { border-color: rgba(47, 95, 196, .35); }
+.lss-it.on { border-color: var(--acg-accent, #2f5fc4); background: rgba(47, 95, 196, .08); }
+.lss-th { width: 100%; aspect-ratio: 1 / 1.15; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; border-radius: 12px; background: linear-gradient(#f7faff, #eef3fb); }
+.lss-th:empty::after { content: ""; width: 40%; height: 40%; margin-bottom: 30%; border-radius: 50%; background: rgba(35, 49, 94, .06); }
+.lss-th svg { width: 100%; height: 100%; display: block; }
+.lss-nm { font-size: 12px; line-height: 1.35; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* 髮色、膚色：一顆顆色票，底下寫名字 */
+.lss-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 10px; }
+.lss-sw {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 2px solid transparent; border-radius: 16px;
+    background: var(--acg-card, #fff); cursor: pointer; color: var(--acg-ink, #23315e); font-size: 12px;
+}
+.lss-sw i { width: 38px; height: 38px; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
+.lss-sw.lss-sw-none i { background: repeating-linear-gradient(45deg, #eef2f8 0 5px, #fff 5px 10px); }
+.lss-sw.on { border-color: var(--acg-accent, #2f5fc4); background: rgba(47, 95, 196, .08); font-weight: 700; }
+
+/* 這一件的顏色：一排小圓點 */
+.lss-colors {
+    flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px;
+    border-top: 1px solid var(--acg-line, rgba(35, 49, 94, .12)); background: var(--acg-card, #fff);
+}
+.lss-colors[hidden] { display: none; }
+.lss-cl { font-size: 13px; color: var(--acg-sub, #4d5a78); margin-right: 4px; }
+.lss-dot {
+    position: relative; width: 28px; height: 28px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+    background: var(--c, #fff); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15);
+    display: inline-flex; align-items: center; justify-content: center; color: var(--acg-sub, #4d5a78); font-size: 12px;
+}
+.lss-dot.on { box-shadow: 0 0 0 2px var(--acg-card, #fff), 0 0 0 4px var(--acg-accent, #2f5fc4); }
+.lss-dot-none, .lss-dot-own { background: #f4f7fd; }
+.lss-dot-own input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+.lss-foot {
+    flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--acg-line, rgba(35, 49, 94, .12));
+}
+.lss-undo { border: 0; background: none; color: var(--acg-sub, #4d5a78); font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin-right: auto; }
+.lss-undo[hidden] { display: none; }
+.lss-go {
+    min-width: 150px; height: 44px; padding: 0 22px; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--acg-accent, #2f5fc4); color: #fff; font-size: 15px; font-weight: 800; letter-spacing: 2px;
+}
+.lss-go:disabled { opacity: .45; cursor: default; }
+/* 衣櫥在重做的時候：衣架先不給按 */
+.lss.lss-busy .lss-rack { pointer-events: none; opacity: .6; }
+
+/* 店沒開（拿不到衣櫥）：中間一段話＋回去的鈕 */
+.lss-closed { margin: auto; max-width: 360px; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.lss-closed i { font-size: 34px; color: var(--acg-sub, #4d5a78); opacity: .6; }
+.lss-closed b { font-size: 17px; }
+.lss-closed span { font-size: 13.5px; line-height: 1.7; color: var(--acg-sub, #4d5a78); margin-bottom: 8px; }
+
+/* 窄（手機、角色中心開在手機裡）：鏡子在上、衣架在下 */
+@container (max-width: 720px) {
+    .lss-body { flex-direction: column; }
+    .lss-mirror { flex: 0 0 auto; flex-direction: row; gap: 12px; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--acg-line, rgba(35, 49, 94, .12)); }
+    .lss-frame { flex: 0 0 auto; width: 128px; height: 200px; padding: 8px; border-radius: 64px 64px 12px 12px; }
+    .lss-glass { border-radius: 58px 58px 8px 8px; }
+    .lss-frame::before, .lss-frame::after { width: 10px; height: 12px; bottom: -10px; }
+    .lss-turn { flex-direction: column; }
+    .lss-wait-d { display: none; }
+    .lss-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+    .lss-go { min-width: 120px; }
+    /* 顏色一排不折行，太多就左右滑 */
+    .lss-colors { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .lss-dot { flex: 0 0 auto; }
+    .lss-cl { flex: 0 0 auto; }
+}
