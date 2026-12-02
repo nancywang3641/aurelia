@@ -253,6 +253,7 @@ const PHONE_FILES = [
     'os/os_landlord_book.js', // 🏢 房產手帳窗口：大廳 dock 開啟的獨立窗口＝收租帳+戶卡+藍圖冊（白藍視差皮）
     'os/os_farm.js',          // 🌱 後院（農場＋牧場）入口：只登記這一支，os_phone/farm/ 那批與 farm.css 第一次打開才自己載
     'os/os_raw_agency.js',    // 🎤 經紀公司養成「素顏企劃 RAW」規則層（OS_RAW）
+    'os/os_raw_moves.js',     //    房間裡的動作：跳舞走位（OS_RAW_MOVES；小人專案的檔產生的，辦公室那支執行時才讀）
     'os/os_raw_office.js',    //    辦公室房間（OS_RAW_OFFICE；畫面那支要用，排在它前面）
     'os/os_raw_agency_ui.js', //    畫面（OS_RAW_UI.launch；要排在規則層後面）
     'os/os_worldgate.js',     // 🌌 世界門③：愛麗絲面板=種子抽選+世界落地視差書+旅人招募+DIVE（依賴 OS_DB/OS_API/AURELIA_WORLDGATE；設計書 docs/parallax_worldgate_design.md）
