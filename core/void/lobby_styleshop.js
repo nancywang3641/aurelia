@@ -29,7 +29,7 @@
         { k: 'shoes', label: '鞋子', icon: 'fa-shoe-prints', color: 'shoes' },
         { k: 'acc', label: '配件', icon: 'fa-glasses', color: 'hat' },
         { k: 'hair', label: '髮型', icon: 'fa-scissors', slow: true },
-        { k: 'hairColor', label: '髮色', icon: 'fa-palette', slow: true },
+        { k: 'hairColor', label: '髮色', icon: 'fa-palette' },
         { k: 'eyes', label: '眼睛', icon: 'fa-eye' },
         { k: 'skin', label: '膚色', icon: 'fa-hand' },
     ];
@@ -201,7 +201,7 @@
         S.root.classList.toggle('lss-busy', !!on);
     }
 
-    // 換一樣：fast＝不用重做（換件、換色、眼睛顏色、膚色，約 0.1 秒）；慢的（髮型、髮色、眼睛款式）衣櫥要重做約 20 秒，鏡子上蓋一層等
+    // 換一樣：快的不用重做（換件、換色、髮色、眼睛顏色、膚色，約 0.1 秒）；慢的（髮型、眼睛款式）衣櫥要重做約 20 秒，鏡子上蓋一層等
     async function change(delta, slow) {
         if (!S || !S.c || S.busy) return;
         S.busy++;
@@ -265,7 +265,7 @@
         if (k === 'hairColor') {
             box.innerHTML = '<div class="lss-swatches">' + [{ id: '', name: '原本的', hex: '' }].concat(S.cat.hairColors).map(h =>
                 '<button type="button" class="lss-sw' + ((S.cur.hairColor || '') === h.id ? ' on' : '') + (h.hex ? '' : ' lss-sw-none') + '" data-id="' + esc(h.id) + '" title="' + esc(h.name) + '"><i' + (h.hex ? ' data-c="' + esc(h.hex) + '"' : '') + '></i><span>' + esc(h.name) + '</span></button>').join('') + '</div>';
-            paintDots(box); box.querySelectorAll('.lss-sw').forEach(b => b.onclick = () => change({ hairColor: b.dataset.id || null }, true));
+            paintDots(box); box.querySelectorAll('.lss-sw').forEach(b => b.onclick = () => change({ hairColor: b.dataset.id || null }));   // 髮色衣櫥當場轉色（12-03 起不用重做）
             return;
         }
         if (k === 'skin') {
