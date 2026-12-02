@@ -112,6 +112,8 @@ const MODULE_LOAD_ORDER = [
     { name: 'aurelia_api', path: _AURELIA_EXT_BASE + '/core/aurelia_api.js', key: 'aureliaApi' }, // 📦 統一資料入口(備用版插座)— 必須最先載
     { name: 'aurelia_dialog', path: _AURELIA_EXT_BASE + '/core/aurelia_dialog.js', key: 'aureliaDialog' },   // 💬 全站提示條/對話窗 AUI（取代原生 alert/confirm/prompt；酒館會攔 confirm），排前面讓各模組都用得到
     { name: 'aurelia_tilefx', path: _AURELIA_EXT_BASE + '/core/aurelia_tilefx.js', key: 'aureliaTileFx' },   // 🧱 全螢幕窗口切塊進出場（control_center 開的窗口、故事日誌共用）
+    { name: 'aurelia_void_sea', path: _AURELIA_EXT_BASE + '/core/aurelia_void_sea.js', key: 'aureliaVoidSea' },   // 🌊 開場的粒子海和音效（VoidSea／VoidSfx）
+    { name: 'aurelia_gate', path: _AURELIA_EXT_BASE + '/core/aurelia_gate.js', key: 'aureliaGate' },   // 🧳 開場：連線入口→行李箱（AureliaGate，要在 aurelia_void_sea 後面）
     { name: 'ui_utilities', path: _AURELIA_EXT_BASE + '/core/ui_utilities.js', key: 'utilities' },
     { name: 'void_frames', path: _AURELIA_EXT_BASE + '/core/void/frames.js', key: 'voidFrames' },   // 🖼 照窗大小畫的外框（小劇場、成就收藏冊；AURELIA_FRAMES）
     { name: 'void_panels', path: _AURELIA_EXT_BASE + '/core/void/panels.js', key: 'voidPanels' },
@@ -579,6 +581,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_sys_chrome.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_dialog.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_tilefx.css');   // 全螢幕窗口切塊進出場的格線畫布
+        await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_gate.css');     // 開場：連線入口＋行李箱
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_char_gallery.css');   // 角色圖鑑
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_chat_tidy.css');      // 聊天記錄整理
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_agency.css');     // 素顏企劃 RAW
@@ -651,6 +654,7 @@ function overrideToggleLogic() {
                 if (!window.AureliaControlCenter.isEmbeddedMounted()) {
                     const useFixed = mount.placement === 'bottom';
                     window.AureliaControlCenter.mountEmbedded(target, mount.placement, useFixed);
+                    window.AureliaGate?.auto();   // 酒館第一次打開奧瑞亞播開場（看過就不播，AureliaGate 自己判斷）
                 } else {
                     if (originalToggle) originalToggle.call(window.AureliaControlCenter);
                 }
@@ -664,6 +668,7 @@ function overrideToggleLogic() {
             if (t && window.AureliaControlCenter) {
                 const useFixed = mount.placement === 'bottom';
                 window.AureliaControlCenter.mountEmbedded(t, mount.placement, useFixed);
+                window.AureliaGate?.auto();
                 obs.disconnect();
             }
         });

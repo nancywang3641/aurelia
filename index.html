@@ -82,6 +82,7 @@
     <link rel="stylesheet" href="css/os_sys_chrome.css" />
     <link rel="stylesheet" href="css/aurelia_dialog.css" />
     <link rel="stylesheet" href="css/aurelia_tilefx.css" />
+    <link rel="stylesheet" href="css/aurelia_gate.css" />
     <link rel="stylesheet" href="css/os_photo_viewer.css" />
     <link rel="stylesheet" href="css/os_char_gallery.css" />
     <link rel="stylesheet" href="css/os_chat_tidy.css" />
@@ -108,6 +109,8 @@
 
     <script src="core/aurelia_dialog.js"></script>
     <script src="core/aurelia_tilefx.js"></script>
+    <script src="core/aurelia_void_sea.js"></script>
+    <script src="core/aurelia_gate.js"></script>
     <script src="core/ui_utilities.js"></script>
     <script src="core/void/frames.js"></script>
     <script src="core/void/panels.js"></script>
@@ -477,7 +480,8 @@
                 window.eventEmit('VN_PANEL_READY');
                 window.eventEmit('CHAT_CHANGED');
                 setProgress(100, 'READY');
-                setTimeout(hideBoot, 300);
+                // 開場（連線入口→行李箱，core/aurelia_gate.js）跟開機畫面收掉同時淡進來，大廳在它底下照常掛好
+                setTimeout(() => { hideBoot(); if (!SIMS_MODE && window.AureliaGate) window.AureliaGate.auto(); }, 300);
                 if (SIMS_MODE) window.OS_SIMS.boot();
             }, 1500);
         }

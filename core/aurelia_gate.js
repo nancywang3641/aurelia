@@ -1,0 +1,385 @@
+/* aurelia_gate.js — 開場：連線入口 → 行李箱 → 回到奧瑞亞。整層蓋在最上面（#aurelia-gate），樣式 css/aurelia_gate.css。
+   由實驗室 D:\Vproject\AURELIA_RUNNER_LAB 的 gate.html＋login.html 搬來，拿掉測試面板；海和聲音在 core/aurelia_void_sea.js。
+
+   什麼時候播（AureliaGate.auto）：
+   - 網頁版：每次打開（index.html 開機畫面收掉那一刻叫）。
+   - 酒館：第一次打開奧瑞亞（index.js 第一次掛上大廳那一刻叫）；之後只在大廳設置按「重看開場」才播。
+   - 大廳設置的「打開時播開場」關掉＝兩邊都不自動播（AUTO_KEY）。
+   行李箱只認兩樣東西，都是奧瑞亞原本就有的，這裡不另存一份：
+   - 名字：酒館＝使用者角色（OS_PERSONA，只讀）；網頁版＝吊牌可以改，出發時寫回目前那個人設（OS_PERSONA.setName）。
+   - 樣子：大廳那個小人（LobbyStage.playerLook，裝扮頁換過的造型，沒有就是剪影）。按「到裝扮頁換樣子」＝回到大廳後開裝扮頁。
+   SEEN_KEY 記第一次走完的時間：有它＝回訪（吊牌、標題、托運單的字換成回訪那套）。 */
+(function () {
+'use strict';
+const win = window.parent || window;
+const doc = win.document;
+
+const SEEN_KEY = 'aurelia_gate_seen_v1';
+const AUTO_KEY = 'aurelia_gate_auto';     // '0'＝打開時不自動播
+const HZ = .6, DIVE = 2.4;
+const W = 300, H = 200, D = 48, D2 = 24, T = 10;   // 行李箱：長、寬、箱身深、箱蓋深、殼厚
+const CHIME_UP = [1, 1.125, 1.25, 1.5];            // 東西依序浮出來時的音高倍率：一、二、三、五度往上
+const STEPS = ['離開地球 ONLINE', '對準座標', '行李交寄'];
+
+let root = null, sea = null, timers = [], ivs = [], phase = 'off', resolveDone = null, busy = false;
+const $ = (s) => root && root.querySelector(s);
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+const sfx = () => win.VoidSfx || window.VoidSfx || null;
+const play = (n, r) => { const s = sfx(); if (s) s.play(n, r); };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function isStandalone() { try { return !(win.SillyTavern && win.SillyTavern.getContext); } catch (e) { return true; } }
+function seen() { try { return !!localStorage.getItem(SEEN_KEY); } catch (e) { return false; } }
+function autoOn() { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch (e) { return true; } }
+function personaName() {
+    const P = win.OS_PERSONA || window.OS_PERSONA;
+    let n = '';
+    try { n = (P && P.getName && P.getName()) || ''; } catch (e) {}
+    if (!n) { try { n = (win.OS_API && win.OS_API.getGlobalUserName && win.OS_API.getGlobalUserName()) || ''; } catch (e) {} }
+    n = String(n || '').trim();
+    return (n === 'User') ? '' : n;   // 網頁版沒取過名字時人設叫 User，吊牌當空的讓她寫
+}
+
+/* ================= 外殼 ================= */
+function build() {
+    root = doc.createElement('div');
+    root.id = 'aurelia-gate';
+    root.innerHTML =
+        '<canvas class="ag-sea"></canvas>' +
+        '<div class="ag-gate-page">' +
+            '<div class="ag-haze"></div>' +
+            '<main class="ag-hero">' +
+                '<h1 class="ag-h1">NEXUS PARALLAX</h1>' +
+                '<div class="ag-h2">視差 · 奧瑞亞</div>' +
+                '<div class="ag-rule"></div>' +
+                '<button class="ag-ring" type="button"><i></i><i></i>連線</button>' +
+                '<div class="ag-back"></div>' +
+            '</main>' +
+            '<div class="ag-status"></div>' +
+            '<div class="ag-hud l"></div><div class="ag-hud r"></div>' +
+        '</div>' +
+        '<div class="ag-case-page">' +
+            '<main class="ag-wrap">' +
+                '<section class="ag-left">' +
+                    '<div class="ag-brand">NEXUS PARALLAX</div>' +
+                    '<div class="ag-brand2"></div>' +
+                    '<div class="ag-scene" title="點行李箱打開"><div class="ag-shadow"></div><div class="ag-float"><div class="ag-case"></div></div></div>' +
+                    '<div class="ag-tagbox"><div class="ag-string"></div>' +
+                        '<div class="ag-tag"><small>行李吊牌 · 旅客</small><input class="ag-name" maxlength="12" placeholder="寫上你的名字" autocomplete="off"><div class="ag-src"></div></div>' +
+                    '</div>' +
+                    '<div class="ag-hint"></div>' +
+                '</section>' +
+                '<section class="ag-panel">' +
+                    '<div class="ag-ptitle"></div>' +
+                    '<div class="ag-psub"></div>' +
+                    '<div class="ag-it"><div class="ag-card ag-slip">' +
+                        '<h4>托運單 · BAGGAGE</h4>' +
+                        '<div class="ag-row"><span>旅客</span><b class="ag-sname">—</b></div>' +
+                        '<div class="ag-row"><span>出發地</span><b>地球 ONLINE</b></div>' +
+                        '<div class="ag-row"><span>抵達</span><b>視差 · 奧瑞亞</b></div>' +
+                        '<div class="ag-row"><span>內容物</span><b>本人</b></div>' +
+                        '<div class="ag-stamp">待確認</div>' +
+                    '</div></div>' +
+                    '<div class="ag-it"><div class="ag-card ag-lookcard">' +
+                        '<div class="ag-lbl">小人的樣子</div>' +
+                        '<div class="ag-look"><div class="ag-pv"></div><div class="ag-lt">大廳裡的你就長這樣。頭髮、衣服、表情在裝扮頁換，這裡不用卡著挑。</div></div>' +
+                        '<button class="ag-ghost ag-dress" type="button">到裝扮頁換樣子</button>' +
+                    '</div></div>' +
+                    '<div class="ag-it"><button class="ag-go" type="button">出發</button></div>' +
+                '</section>' +
+            '</main>' +
+            '<div class="ag-flash"></div>' +
+            '<div class="ag-line"></div>' +
+            '<div class="ag-dest"><div class="d1"></div><div class="d2"></div><div class="d3"></div></div>' +
+        '</div>' +
+        '<div class="ag-white"></div>' +
+        '<div class="ag-toast"></div>' +
+        '<button class="ag-skip" id="aurelia-gate-close" type="button" title="略過開場">略過</button>';
+    doc.body.appendChild(root);
+}
+
+function teardown() {
+    timers.splice(0).forEach(clearTimeout);
+    ivs.splice(0).forEach(clearInterval);
+    if (sea) { sea.destroy(); sea = null; }
+    win.removeEventListener('resize', fitHz);
+    if (root) { root.remove(); root = null; }
+    phase = 'off';
+}
+function finish(result) {
+    const s = sfx(); if (s) s.fade(900);
+    if (!root) return;
+    root.classList.add('ag-out');
+    const r = root;
+    setTimeout(() => { if (root === r) teardown(); }, 950);
+    const done = resolveDone; resolveDone = null;
+    if (done) done(result || { skipped: true });
+}
+function fitHz() { if (root) root.style.setProperty('--ag-hz', Math.round(win.innerHeight * HZ) + 'px'); }
+let _tt = 0;
+function toast(t) { const e = $('.ag-toast'); if (!e) return; e.textContent = t; e.classList.add('show'); clearTimeout(_tt); _tt = setTimeout(() => e.classList.remove('show'), 2400); }
+
+/* ================= 第一頁：連線入口 ================= */
+const SFX_OF = { pick: 'pick', ripple: 'ripple', signal: 'ping' };
+function startGate() {
+    phase = 'gate';
+    const VS = win.VoidSea || window.VoidSea;
+    sea = VS ? VS.mount($('.ag-sea'), { horizon: HZ, params: { space: 'white', sea: 'dots', amp: 55, speed: 35, ghost: true, air: true, sig: true },
+        on: ev => { if (SFX_OF[ev]) play(SFX_OF[ev]); } }) : null;
+    fitHz(); win.addEventListener('resize', fitHz);
+    const n = personaName();
+    const back = $('.ag-back');
+    if (seen() && n) { back.append('上次的旅客　'); const b = doc.createElement('b'); b.textContent = n; back.append(b); }
+    const hud = () => {
+        if (!sea || !root) return;
+        const c = sea.cam;
+        $('.ag-hud.l').innerHTML = 'X <b>' + (c.x >= 0 ? '+' : '') + c.x.toFixed(1) + '</b>　Z <b>' + c.z.toFixed(1).padStart(7, '0') + '</b>';
+    };
+    const clock = () => { if (!root) return; const d = new Date(); $('.ag-hud.r').innerHTML = '地球 ONLINE　<b>' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '</b>'; };
+    hud(); clock(); ivs.push(setInterval(hud, 100), setInterval(clock, 20000));
+    const s = sfx(); if (s) s.ambient();
+    $('.ag-ring').onclick = connect;
+}
+function say(t) { const el = $('.ag-status'); el.textContent = t; el.classList.add('show'); play('step'); }
+function connect() {
+    if (phase !== 'gate' || (sea && sea.phase !== 'idle')) return;
+    phase = 'diving';
+    if (sea) sea.dive(DIVE);
+    root.classList.add('ag-going');
+    play('connect');
+    const s = sfx(); if (s) s.fade(1900);   // 背景在衝刺途中淡掉，全白那刻剛好是靜的；抵達那一聲在行李箱那頁播
+    const reduce = !sea || sea.reduce;
+    if (!reduce) play('dive');
+    if (reduce) { $('.ag-white').classList.add('show'); later(startCase, 750); return; }
+    STEPS.forEach((t, i) => later(() => say(i === 1 && sea.pick ? t + '　' + win.VoidSea.coord(sea.pick.X, sea.pick.Z) : t), i * 650));
+    later(() => sea.signalAhead(), 650);    // 「對準座標」那一句出來時送一道訊號帶路
+    later(() => { $('.ag-status').classList.remove('show'); $('.ag-white').classList.add('show'); }, DIVE * 1000 - 650);
+    later(startCase, DIVE * 1000 + 120);
+}
+
+/* ================= 第二頁：行李箱 ================= */
+const C = { first: true, name: '', host: 'pwa', look: null, wantDress: false };
+function face(cls, st) { const d = doc.createElement('div'); d.className = 'ag-face ' + cls; Object.assign(d.style, st); return d; }
+function walls(parent, w, h, d, pre) {
+    const f = {
+        wf: face(pre + ' ag-wf', { left: 0, top: (h - d) + 'px', width: w + 'px', height: d + 'px', transformOrigin: '50% 100%', transform: 'rotateX(-90deg)' }),
+        wb: face(pre + ' ag-wb', { left: 0, top: 0, width: w + 'px', height: d + 'px', transformOrigin: '50% 0', transform: 'rotateX(90deg)' }),
+        wl: face(pre + ' ag-wl', { left: 0, top: 0, width: d + 'px', height: h + 'px', transformOrigin: '0 50%', transform: 'rotateY(-90deg)' }),
+        wr: face(pre + ' ag-wr', { left: (w - d) + 'px', top: 0, width: d + 'px', height: h + 'px', transformOrigin: '100% 50%', transform: 'rotateY(90deg)' }),
+    };
+    Object.values(f).forEach(e => parent.appendChild(e)); return f;
+}
+function shell(parent, w, h, d, pre, rimZ) {
+    const out = walls(parent, w, h, d, pre);                         // 外牆
+    const inner = doc.createElement('div'); inner.className = 'ag-inwrap';   // 內牆：往內縮 T，讓殼有兩層
+    Object.assign(inner.style, { left: T + 'px', top: T + 'px', width: (w - 2 * T) + 'px', height: (h - 2 * T) + 'px' });
+    parent.appendChild(inner); walls(inner, w - 2 * T, h - 2 * T, d, 'ag-inw');
+    const rim = face('ag-rimband', { transform: 'translateZ(' + rimZ + 'px)' });   // 牆頂的厚度邊
+    rim.style.setProperty('--t', T + 'px'); parent.appendChild(rim);
+    return out;
+}
+function buildCase() {
+    const cs = $('.ag-case');
+    const floor = face('ag-floor', {}); floor.innerHTML = '<div class="ag-glow"></div>'; cs.appendChild(floor);
+    cs.appendChild(face('ag-bottom', { transform: 'translateZ(-1px)' }));
+    const bw = shell(cs, W, H, D, 'ag-bw', D);
+    bw.wf.innerHTML = '<div class="ag-handle"></div><div class="ag-latch l1"></div><div class="ag-latch l2"></div><i class="ag-cg cl"></i><i class="ag-cg cr"></i>';
+    const lid = doc.createElement('div'); lid.className = 'ag-lid'; cs.appendChild(lid);
+    const llin = face('ag-llin', {}); llin.innerHTML = '<div class="ag-pocket">隨身口袋</div><div class="ag-strap"></div>'; lid.appendChild(llin);
+    const lw = shell(lid, W, H, D2, 'ag-lw', 0);
+    lw.wf.innerHTML = '<i class="ag-cg cl"></i><i class="ag-cg cr"></i>';
+    const top = face('ag-ltop', {});
+    top.innerHTML = '<div class="ag-rim"></div><div class="ag-st"></div><div class="ag-st s2"></div>' +
+        '<div class="ag-stk earth">地球<br>ONLINE</div><div class="ag-stk n404">404</div><div class="ag-stk np">NEXUS PARALLAX</div>';
+    lid.appendChild(top);
+    const mc = doc.createElement('div'); mc.className = 'ag-mc'; cs.appendChild(mc);
+}
+/* 大廳小人的樣子畫進兩個地方（箱子裡站起來那個、面板上的小圖）。走路圖取第一列中間那格（朝下站好） */
+function lookHtml(L) {
+    if (!L) return '';
+    if (L.sheet) return '<div class="ag-sheet" style="background-image:url(&quot;' + esc(L.sheet) + '&quot;)"></div>';
+    if (L.src) return '<img alt="" src="' + esc(L.src) + '">';
+    return '';
+}
+async function loadLook() {
+    const LS = win.LobbyStage || window.LobbyStage;
+    try { C.look = (LS && LS.playerLook) ? await LS.playerLook() : null; } catch (e) { C.look = null; }
+    if (!root) return;
+    const h = lookHtml(C.look);
+    $('.ag-mc').innerHTML = h; $('.ag-pv').innerHTML = h;
+    // 素材庫的圖 jsDelivr 偶爾 403（倉庫超過上限時隨機擋）：載不到換抓 GitHub raw，跟大廳的 <img> 一樣
+    root.querySelectorAll('.ag-mc img, .ag-pv img').forEach(im => {
+        im.onerror = () => {
+            im.onerror = null;
+            const m = /^https:\/\/(?:cdn|fastly|testingcf|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^@/]+)@([^/]+)\/(.+)$/.exec(im.src);
+            if (m) im.src = 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3] + '/' + m[4];
+        };
+    });
+}
+function renderTag() {
+    const inp = $('.ag-name');
+    if (C.host === 'tavern') {
+        inp.value = C.name; inp.readOnly = true;
+        $('.ag-src').textContent = '名字跟著酒館的「使用者角色」走，這裡只讀。';
+    } else {
+        inp.value = C.name; inp.readOnly = false;
+        $('.ag-src').textContent = C.first ? '第一次來，先在吊牌寫名字。' : '上次寫的名字。要改直接點。';
+    }
+    $('.ag-brand2').textContent = C.first ? '托運中的行李' : '你的行李';
+    $('.ag-hint').textContent = C.first ? '點行李箱打開' : '點行李箱，回奧瑞亞';
+}
+function renderPanel() {
+    const n = C.name.trim();
+    $('.ag-sname').textContent = n || '—';
+    if (C.first) {
+        $('.ag-ptitle').textContent = '箱子裡是你';
+        $('.ag-psub').textContent = '上一次被打包，是從地球 ONLINE 寄過來。看看自己的樣子，再出發。';
+    } else {
+        $('.ag-ptitle').textContent = '歡迎回來，' + n;
+        $('.ag-psub').textContent = '行李還是上次那樣。直接走，或先去換個樣子。';
+    }
+}
+function startCase() {
+    if (!root) return;
+    phase = 'case';
+    if (sea) { sea.destroy(); sea = null; }
+    root.classList.add('ag-p2');
+    $('.ag-white').classList.remove('show');
+    const a = doc.createElement('div'); a.className = 'ag-arrive';
+    $('.ag-case-page').appendChild(a); a.addEventListener('animationend', () => a.remove());
+    // 背景的海：只當背景（不接點擊），浪小、幾乎不往前漂、不放空中座標和訊號；地平線放在箱子底下
+    const VS = win.VoidSea || window.VoidSea;
+    sea = VS ? VS.mount($('.ag-sea'), { horizon: .54, interactive: false, params: { space: 'white', sea: 'dots', amp: 30, speed: 10, ghost: true, air: false, sig: false } }) : null;
+    const s = sfx(); if (s) { s.ambient(); s.play('arrive'); }
+    C.first = !seen();
+    C.host = isStandalone() ? 'pwa' : 'tavern';
+    C.name = personaName();
+    buildCase(); renderTag(); loadLook();
+    const inp = $('.ag-name');
+    $('.ag-scene').addEventListener('click', openCase);
+    inp.addEventListener('click', () => { if (C.host === 'tavern') toast('要改名，到酒館的「使用者角色」改。這裡不另存一份。'); });
+    inp.addEventListener('input', () => { if (C.host === 'pwa') C.name = inp.value; });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') openCase(); });
+    $('.ag-go').onclick = depart;
+    $('.ag-dress').onclick = () => {
+        C.wantDress = !C.wantDress;
+        const b = $('.ag-dress');
+        b.classList.toggle('on', C.wantDress);
+        b.textContent = C.wantDress ? '到了先開裝扮頁 ✓' : '到裝扮頁換樣子';
+    };
+}
+function burst() {
+    const sc = $('.ag-scene');
+    for (let i = 0; i < 16; i++) {
+        const p = doc.createElement('span'); p.className = 'ag-pt';
+        p.style.left = (120 + Math.random() * 120) + 'px'; p.style.top = (110 + Math.random() * 50) + 'px';
+        p.style.animationDelay = (Math.random() * .6) + 's'; p.style.background = Math.random() < .5 ? '#8db8f2' : '#fff';
+        sc.appendChild(p); setTimeout(() => p.remove(), 2400);
+    }
+}
+function openCase() {
+    if (phase !== 'case') return;
+    if (!C.name.trim()) {
+        const tag = $('.ag-tag');
+        tag.classList.remove('shake'); void tag.offsetWidth; tag.classList.add('shake');
+        toast(C.host === 'tavern' ? '酒館的使用者角色沒有名字。先去那邊取一個。' : '吊牌還空著。先寫名字，箱子才知道是誰的。');
+        if (C.host === 'pwa') $('.ag-name').focus({ preventScroll: true });
+        return;
+    }
+    phase = 'opening';
+    $('.ag-name').blur();
+    renderPanel();
+    $('.ag-case').classList.add('ag-unlock'); play('latch');
+    const wrap = $('.ag-wrap');
+    later(() => {
+        wrap.classList.add('ag-opened'); burst(); play('chime', .75);
+        const f = $('.ag-flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    }, 380);
+    const items = [...root.querySelectorAll('.ag-it')];
+    items.forEach((it, i) => later(() => { it.classList.add('show'); play('chime', CHIME_UP[Math.min(i, CHIME_UP.length - 1)]); }, 1300 + i * 260));
+    later(() => { phase = 'open'; }, 1300 + items.length * 260);
+}
+function typeLine(txt) {
+    const el = $('.ag-line'); el.textContent = ''; el.classList.add('show'); let i = 0;
+    const iv = setInterval(() => {
+        if (!root) { clearInterval(iv); return; }
+        el.textContent = txt.slice(0, ++i);
+        if (i >= txt.length) { clearInterval(iv); later(() => el.classList.remove('show'), 1500); }
+    }, 90);
+    ivs.push(iv);
+}
+function saveName() {
+    if (C.host !== 'pwa') return;
+    const n = C.name.trim();
+    const P = win.OS_PERSONA || window.OS_PERSONA;
+    if (n && P && P.setName && n !== personaName()) P.setName(n);
+    const VT = win.VoidTerminal || window.VoidTerminal;
+    if (n && VT && VT.setUserName) VT.setUserName(n);
+}
+function depart() {
+    if (phase !== 'open') return;
+    phase = 'leaving';
+    const wasFirst = C.first;
+    const showLine = Math.random() < .25;
+    root.querySelectorAll('.ag-it').forEach(it => it.classList.remove('show'));
+    $('.ag-mc').classList.add('jump'); play('jump');
+    const wrap = $('.ag-wrap');
+    later(() => { wrap.classList.add('ag-closing'); wrap.classList.remove('ag-opened'); }, 650);
+    later(() => play('close'), 1180);   // 箱蓋 650 開始蓋、動畫 .55 秒，1200 落地；聲音檔開頭約 20ms 才到最大聲，提早一點放
+    later(() => $('.ag-case').classList.remove('ag-unlock'), 1250);
+    let t = 1500;
+    if (showLine) { later(() => typeLine('上一次打包的人，帶走的是自己。'), t); t += 3300; }
+    later(() => {
+        saveName();
+        const A = win.AUI || window.AUI;
+        if (A && A.lsSet) A.lsSet(SEEN_KEY, String(Date.now()), '開場看過的紀錄');
+        $('.ag-dest .d1').textContent = wasFirst ? '第一次醒來' : '上線';
+        $('.ag-dest .d2').textContent = '奧瑞亞';
+        $('.ag-dest .d3').textContent = wasFirst ? '行李到了。要去哪個世界，進去再說。' : '歡迎回來，' + C.name.trim() + '。';
+        $('.ag-dest').classList.add('show');
+        if (sea) sea.dive(2.4);   // 抵達畫面淡進來的同時，背景的海往前衝出去
+    }, t);
+    later(() => {
+        const wantDress = C.wantDress;
+        finish({ name: C.name.trim(), host: C.host, firstRun: wasFirst });
+        if (wantDress) setTimeout(openDress, 500);
+    }, t + 2200);
+}
+function openDress() {
+    const LD = win.LobbyDress || window.LobbyDress;
+    const LS = win.LobbyStage || window.LobbyStage;
+    const p = LS && LS._S && LS._S.player;
+    if (LD && LD.openRoom) { try { LD.openRoom(p || { key: 'player', name: '你' }); } catch (e) { console.warn('[開場] 裝扮頁沒開成', e); } }
+}
+
+/* ================= 對外 ================= */
+// 播一次開場。回 Promise：走完（或略過）才 resolve。已經在播就回同一個
+let _running = null;
+function play_(opts) {
+    if (_running) return _running;
+    if (!doc.body) return Promise.resolve({ skipped: true });
+    busy = true;
+    _running = new Promise(res => {
+        resolveDone = (r) => { busy = false; _running = null; res(r); };
+        build();
+        root.querySelector('.ag-skip').onclick = () => finish({ skipped: true });
+        startGate();
+        requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('ag-in')));
+    });
+    return _running;
+}
+// 照規矩決定要不要播：網頁版每次、酒館只有第一次；設置裡關掉就都不播
+function auto() {
+    if (!autoOn()) return Promise.resolve({ skipped: true });
+    if (!isStandalone() && seen()) return Promise.resolve({ skipped: true });
+    try { if (/[?&]nogate\b/.test(win.location.search)) return Promise.resolve({ skipped: true }); } catch (e) {}
+    return play_();
+}
+function setAuto(on) {
+    const A = win.AUI || window.AUI;
+    return A && A.lsSet ? A.lsSet(AUTO_KEY, on ? '1' : '0', '打開時播開場') : false;
+}
+
+const API = { play: play_, auto, autoOn, setAuto, get busy() { return busy; } };
+win.AureliaGate = API; window.AureliaGate = API;
+})();

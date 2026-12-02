@@ -2882,6 +2882,7 @@
     }
     if (window.AUI && window.AUI.registerHelp) window.AUI.registerHelp({
         lset_sfx: { title: '按鈕提示音', body: '大廳按鈕點擊、滑過與開關面板時的音效。調整音量時會播放一次試聽。' },
+        lset_gate: { title: '開場', body: '打開奧瑞亞時先播一段：連線入口（點「連線」衝過粒子海）→ 行李箱（點開，看看托運單和自己的樣子，按「出發」）。右上角「略過」可以直接跳過。\n\n網頁版每次打開都播；酒館只有第一次打開時播。關掉後兩邊都不自動播，想看再按「現在看一次」。' },
         lset_reveal: { title: '演出動畫', body: '劇情冒出新線索時，線索頁會先拉近、用小卡片講一遍再收進清單（每條只演一次）；電腦上打開故事日誌會先翻開封面，換故事、換書籤時翻一頁；大廳開大窗口、換地點時畫面會一格一格換。\n\n關閉後直接顯示，不播放動畫。' },
         lset_weather: { title: '城市天氣', body: '只影響戶外大地圖。選「自動」時，每次進城隨機切換晴、雨、雪。' },
         lset_theater: { title: '小劇場', body: '大廳裡偶爾會有兩人聊天，點頭頂的泡泡或右上角「小劇場」即可收看。' },
@@ -2943,6 +2944,8 @@
                 chk('uisfx', '按鈕提示音', sfxOn, 'lset_sfx') +
                 seg('提示音音量', 'vol', sfxVol, [['15', '小'], ['35', '中'], ['60', '大']], !sfxOn) +
                 chk('revealfx', '演出動畫', ls('aurelia_reveal_fx') !== '0', 'lset_reveal') +
+                chk('gate', '打開時播開場', !window.AureliaGate || window.AureliaGate.autoOn(), 'lset_gate') +
+                '<div class="asw-row"><span class="asw-row-tx">開場</span><button type="button" class="asw-btn" data-gateplay>現在看一次</button></div>' +
                 seg('城市天氣', 'wx', ls('lobby_weather_v1') || 'auto', [['auto', '自動'], ['clear', '晴'], ['rain', '雨'], ['snow', '雪']], false, 'lset_weather')) +
               group('書咖',
                 chk('cafe', '常客自動來訪', ls('cafe_offline_visits') !== '0', 'lset_cafe') +
@@ -2963,6 +2966,8 @@
         const gb = box.querySelector('[data-guestblock]');
         const gbCount = () => { if (window.LobbyNpcs && window.LobbyNpcs.blockedList) window.LobbyNpcs.blockedList().then(list => { if (gb.isConnected) gb.textContent = '名單（' + list.filter(b => b.blocked).length + '）'; }).catch(() => {}); };
         if (gb) { gbCount(); gb.addEventListener('click', () => _openGuestBlock(box, gbCount)); }
+        const gp = box.querySelector('[data-gateplay]');
+        if (gp) gp.addEventListener('click', () => { if (window.AureliaGate) window.AureliaGate.play(); });   // 疊在設置窗上面播，播完設置窗還在
         const segOff = (attr, off) => { const r = box.querySelector('[data-segrow="' + attr + '"]'); if (r) r.classList.toggle('is-off', off); };
         const segPick = (attr, btn) => box.querySelectorAll('.asw-seg-btn[data-' + attr + ']').forEach(b => b.classList.toggle('is-on', b === btn));
         box.querySelectorAll('.asw-check[data-k]').forEach(chkEl => chkEl.addEventListener('change', (e) => {
@@ -2978,6 +2983,8 @@
                 segOff('freq', !on);
             } else if (k === 'revealfx') {
                 AUI.lsSet('aurelia_reveal_fx', on ? '1' : '0', '「演出動畫」的開關');
+            } else if (k === 'gate') {
+                window.AureliaGate?.setAuto(on);
             } else if (k === 'cafe') {
                 AUI.lsSet('cafe_offline_visits', on ? '1' : '0', '「常客自動來訪」的開關');
             } else if (k === 'uisfx') {

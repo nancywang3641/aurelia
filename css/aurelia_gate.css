@@ -1,0 +1,251 @@
+/* aurelia_gate.css — 開場（core/aurelia_gate.js）：連線入口＋行李箱。
+   整層蓋在奧瑞亞最上面（#aurelia-gate），所有 class 帶 ag- 前綴、規則都掛在 #aurelia-gate 底下：
+   這層疊在大廳／酒館上面，通用名字（.card、.tag、.face）會跟別的面板互相染色。
+   版面和顏色照實驗室 D:\Vproject\AURELIA_RUNNER_LAB 的 gate.html／login.html，拿掉測試面板。 */
+#aurelia-gate{
+  --ag-bg:#fff;--ag-ink:#22314d;--ag-blue:#3b78d8;--ag-blue2:#8db8f2;--ag-pale:#dfeaf8;--ag-deep:#173462;--ag-mute:#7d92b5;--ag-coral:#e8735f;--ag-hz:60vh;
+  position:fixed;inset:0;z-index:2147483000;background:var(--ag-bg);color:var(--ag-ink);overflow:hidden;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-tap-highlight-color:transparent;
+  opacity:0;transition:opacity .45s ease}
+#aurelia-gate.ag-in{opacity:1}
+#aurelia-gate.ag-out{opacity:0;pointer-events:none;transition:opacity .9s ease}
+#aurelia-gate *{box-sizing:border-box;margin:0;padding:0}
+#aurelia-gate button{font:inherit}
+#aurelia-gate .ag-sea{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#aurelia-gate .ag-sea.pick{cursor:pointer}
+#aurelia-gate .ag-white{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50;transition:opacity .7s ease-in}
+#aurelia-gate .ag-white.show{opacity:1}
+#aurelia-gate .ag-skip{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:60;font-size:12.5px;letter-spacing:.1em;padding:6px 14px;border:1px solid rgba(59,120,216,.45);border-radius:20px;background:rgba(255,255,255,.75);color:var(--ag-mute);cursor:pointer;transition:opacity .4s,color .2s,border-color .2s}
+#aurelia-gate .ag-skip:hover{color:var(--ag-deep);border-color:var(--ag-blue)}
+
+/* ================= 第一頁：連線入口 ================= */
+#aurelia-gate .ag-haze{position:absolute;left:0;right:0;top:calc(var(--ag-hz) - 90px);height:180px;pointer-events:none;
+  background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(141,184,242,.2),rgba(141,184,242,0) 70%)}
+/* 標題區：只佔地平線以上，海面不放東西 */
+#aurelia-gate .ag-hero{position:absolute;left:0;right:0;top:0;height:var(--ag-hz);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px 24px;text-align:center;z-index:10;pointer-events:none;
+  transition:transform 1.5s cubic-bezier(.5,0,.9,.4),opacity .9s ease-in}
+#aurelia-gate .ag-hero>*{pointer-events:auto}
+#aurelia-gate .ag-h1{font-family:"Segoe UI","Helvetica Neue","PingFang TC",sans-serif;font-weight:200;font-size:clamp(22px,5.2vw,62px);letter-spacing:.34em;padding-left:.34em;color:var(--ag-deep);line-height:1.15;white-space:nowrap}
+#aurelia-gate .ag-h2{margin-top:14px;font-size:13px;letter-spacing:.5em;padding-left:.5em;color:var(--ag-mute)}
+#aurelia-gate .ag-rule{width:1px;height:26px;margin:18px 0 0;background:linear-gradient(var(--ag-blue2),transparent)}
+/* 連線鈕：一圈細環＋往外散的兩圈回音，不做實心按鈕（實心塊在這片空裡太重） */
+#aurelia-gate .ag-ring{position:relative;width:96px;height:96px;margin-top:12px;border-radius:50%;border:1px solid rgba(59,120,216,.6);
+  background:radial-gradient(circle,rgba(141,184,242,.2),rgba(141,184,242,0) 70%);
+  color:var(--ag-deep);font-size:14px;font-weight:300;letter-spacing:.4em;padding:0 0 0 .4em;cursor:pointer;
+  transition:border-color .4s,background .4s,transform .4s}
+#aurelia-gate .ag-ring i{position:absolute;inset:-1px;border-radius:50%;border:1px solid rgba(59,120,216,.55);pointer-events:none;animation:ag-echo 4.4s cubic-bezier(.2,.6,.3,1) infinite}
+#aurelia-gate .ag-ring i+i{animation-delay:2.2s}
+@keyframes ag-echo{from{transform:scale(1);opacity:.75}to{transform:scale(2.2);opacity:0}}
+#aurelia-gate .ag-ring:hover{border-color:var(--ag-blue);background:radial-gradient(circle,rgba(141,184,242,.38),rgba(141,184,242,0) 72%)}
+#aurelia-gate .ag-ring:active{transform:scale(.95)}
+#aurelia-gate .ag-ring:focus-visible{outline:2px solid var(--ag-blue2);outline-offset:6px}
+#aurelia-gate .ag-back{margin-top:16px;font-size:12px;letter-spacing:.2em;color:var(--ag-mute);min-height:18px}
+#aurelia-gate .ag-back b{color:var(--ag-deep);font-weight:700}
+#aurelia-gate.ag-going .ag-hero{transform:scale(1.5);opacity:0}
+#aurelia-gate.ag-going .ag-hud,#aurelia-gate.ag-going .ag-skip{opacity:0}
+/* 連線中的三句 */
+#aurelia-gate .ag-status{position:absolute;left:0;right:0;top:calc(var(--ag-hz) - 60px);text-align:center;font-size:16px;letter-spacing:.3em;padding:0 20px 0 calc(20px + .3em);color:var(--ag-deep);opacity:0;transition:opacity .3s;pointer-events:none;z-index:30}
+#aurelia-gate .ag-status.show{opacity:1}
+/* 角落讀數 */
+#aurelia-gate .ag-hud{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:11.5px;letter-spacing:.12em;color:#5d7396;z-index:10;pointer-events:none;transition:opacity .4s;
+  background:rgba(255,255,255,.72);padding:4px 8px;border-radius:6px}
+#aurelia-gate .ag-hud.l{left:14px}#aurelia-gate .ag-hud.r{right:14px}
+#aurelia-gate .ag-hud b{color:var(--ag-blue);font-weight:400}
+@media (prefers-reduced-motion:reduce){#aurelia-gate .ag-ring i{animation:none;opacity:0}}
+
+/* ================= 第二頁：行李箱 ================= */
+#aurelia-gate .ag-case-page{position:absolute;inset:0;display:none}
+#aurelia-gate.ag-p2 .ag-case-page{display:block}
+#aurelia-gate.ag-p2 .ag-gate-page{display:none}
+#aurelia-gate.ag-p2 .ag-sea{opacity:.62;pointer-events:none}
+/* 從入口過來：蓋一層白再淡掉，接上那頁結尾的全白 */
+#aurelia-gate .ag-arrive{position:absolute;inset:0;background:#fff;z-index:90;pointer-events:none;animation:ag-arrive 1.1s ease-out forwards}
+@keyframes ag-arrive{to{opacity:0}}
+/* 直接壓在海上的字（沒有自己的底）加一圈白暈，點點才不會穿過筆畫 */
+#aurelia-gate .ag-hint,#aurelia-gate .ag-ptitle,#aurelia-gate .ag-psub,#aurelia-gate .ag-line,#aurelia-gate .ag-brand,#aurelia-gate .ag-brand2{text-shadow:0 0 5px #fff,0 0 10px #fff,0 0 16px #fff}
+#aurelia-gate .ag-left{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .8s cubic-bezier(.5,0,.2,1)}
+#aurelia-gate .ag-brand{font-size:12px;letter-spacing:.35em;color:var(--ag-mute);margin-bottom:6px;transition:opacity .4s}
+#aurelia-gate .ag-brand2{font-size:22px;letter-spacing:.2em;font-weight:700;color:var(--ag-deep);margin-bottom:8px;transition:opacity .4s}
+
+#aurelia-gate .ag-scene{position:relative;width:360px;height:300px;cursor:pointer;transform:scale(var(--ag-sc,1))}
+#aurelia-gate .ag-float{position:absolute;left:30px;top:30px;width:300px;height:200px;perspective:1000px;perspective-origin:50% 0%;animation:ag-bob 3.2s ease-in-out infinite}
+/* 打開後只放大、一路推近，停在最大（--ag-zp），不縮回去 */
+#aurelia-gate .ag-opened .ag-float{animation:ag-zoomIn 1.7s cubic-bezier(.2,.65,.2,1) forwards}
+#aurelia-gate .ag-closing .ag-float{animation:ag-zoomOut .9s cubic-bezier(.5,0,.3,1) forwards}
+@keyframes ag-zoomIn{from{transform:none}to{transform:translateY(34px) scale(var(--ag-zp,1.26))}}
+@keyframes ag-zoomOut{from{transform:translateY(34px) scale(var(--ag-zp,1.26))}to{transform:none}}
+@keyframes ag-bob{50%{transform:translateY(-8px)}}
+#aurelia-gate .ag-shadow{position:absolute;left:50%;top:228px;width:280px;height:34px;margin-left:-140px;border-radius:50%;background:rgba(34,49,77,.13);filter:blur(3px);animation:ag-sh 3.2s ease-in-out infinite}
+#aurelia-gate .ag-opened .ag-shadow{animation:ag-shZoom 1.7s cubic-bezier(.2,.65,.2,1) forwards}
+@keyframes ag-shZoom{to{transform:translateY(52px) scale(1.3);opacity:.7}}
+@keyframes ag-sh{50%{transform:scale(.92);opacity:.8}}
+#aurelia-gate .ag-flash{position:absolute;inset:0;pointer-events:none;z-index:25;opacity:0;background:radial-gradient(circle at 40% 45%,rgba(255,255,255,.95),rgba(220,235,255,.5) 40%,transparent 75%)}
+#aurelia-gate .ag-flash.go{animation:ag-flash 1s ease-out}
+@keyframes ag-flash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+#aurelia-gate .ag-case{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(56deg)}
+#aurelia-gate .ag-face{position:absolute;border:2px solid var(--ag-ink);overflow:hidden;transition:opacity .7s,border-color .7s}
+#aurelia-gate .ag-floor{inset:0;background:
+  repeating-linear-gradient(45deg,transparent 0 17px,rgba(59,120,216,.18) 17px 18px),
+  repeating-linear-gradient(-45deg,transparent 0 17px,rgba(59,120,216,.18) 17px 18px),#cfe0f6}
+#aurelia-gate .ag-glow{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);opacity:0;transition:opacity 1s .5s}
+#aurelia-gate .ag-opened .ag-glow{opacity:1}
+#aurelia-gate .ag-bw{background:#fff}
+#aurelia-gate .ag-bw.ag-wl,#aurelia-gate .ag-bw.ag-wr{background:#e9eff8}
+#aurelia-gate .ag-bw.ag-wb{background:#dbe5f2}
+#aurelia-gate .ag-bw.ag-wf::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:var(--ag-blue);border-bottom:2px solid var(--ag-ink)}
+#aurelia-gate .ag-bw.ag-wf::after{content:"";position:absolute;left:0;right:0;bottom:8px;height:2px;background:var(--ag-pale)}
+#aurelia-gate .ag-handle{position:absolute;left:50%;top:18px;width:64px;height:20px;margin-left:-32px;border:3px solid var(--ag-ink);border-top:none;border-radius:0 0 12px 12px;background:var(--ag-pale)}
+#aurelia-gate .ag-latch{position:absolute;top:2px;width:22px;height:20px;background:var(--ag-blue2);border:2px solid var(--ag-ink);border-radius:3px;transform-origin:50% 100%;transition:transform .25s}
+#aurelia-gate .ag-latch::after{content:"";position:absolute;left:6px;top:4px;width:6px;height:6px;border-radius:50%;background:#fff;border:1.5px solid var(--ag-ink)}
+#aurelia-gate .ag-latch.l1{left:44px}#aurelia-gate .ag-latch.l2{right:44px}
+#aurelia-gate .ag-unlock .ag-latch{transform:rotateX(-70deg)}
+#aurelia-gate .ag-unlock .ag-latch.l2{transition-delay:.12s}
+#aurelia-gate .ag-lid{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 0;transform:translateZ(48px) rotateX(0deg);transition:transform 1s cubic-bezier(.35,1.25,.5,1)}
+#aurelia-gate .ag-opened .ag-lid{transform:translateZ(48px) rotateX(106deg)}
+#aurelia-gate .ag-closing .ag-lid{transition:transform .55s cubic-bezier(.6,0,.9,.5)}
+#aurelia-gate .ag-lw{background:#fff}
+#aurelia-gate .ag-lw.ag-wl,#aurelia-gate .ag-lw.ag-wr{background:#e9eff8}
+#aurelia-gate .ag-lw.ag-wb{background:#dbe5f2}
+#aurelia-gate .ag-lw.ag-wf::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;background:var(--ag-blue);border-top:2px solid var(--ag-ink)}
+#aurelia-gate .ag-inwrap{position:absolute;transform-style:preserve-3d}
+#aurelia-gate .ag-inw{background:#c4d8f2;border-width:1.5px}
+#aurelia-gate .ag-inw.ag-wl,#aurelia-gate .ag-inw.ag-wr{background:#b6cdec}
+#aurelia-gate .ag-inw.ag-wb{background:#d3e3f7}
+#aurelia-gate .ag-rimband{inset:0;background:transparent;box-shadow:inset 0 0 0 var(--t) #fff;overflow:visible}
+#aurelia-gate .ag-rimband::after{content:"";position:absolute;inset:calc(var(--t) - 2px);border:2px solid var(--ag-ink);border-radius:3px}
+#aurelia-gate .ag-rimband::before{content:"";position:absolute;inset:3px;border:1.5px solid var(--ag-pale);border-radius:2px}
+#aurelia-gate .ag-bottom{inset:0;background:#c9d6e8}
+#aurelia-gate .ag-cg{position:absolute;bottom:0;width:22px;height:100%;background:var(--ag-blue2);border:2px solid var(--ag-ink);border-bottom:none}
+#aurelia-gate .ag-cg.cl{left:-2px;border-left:none;border-radius:0 8px 0 0}
+#aurelia-gate .ag-cg.cr{right:-2px;border-right:none;border-radius:8px 0 0 0}
+#aurelia-gate .ag-lw.ag-wf .ag-cg{top:0;bottom:auto;border-bottom:2px solid var(--ag-ink);border-top:none}
+#aurelia-gate .ag-lw.ag-wf .ag-cg.cl{border-radius:0 0 8px 0}#aurelia-gate .ag-lw.ag-wf .ag-cg.cr{border-radius:0 0 0 8px}
+#aurelia-gate .ag-llin{inset:10px;transform:translateZ(22px);background:
+  repeating-linear-gradient(45deg,transparent 0 17px,rgba(59,120,216,.16) 17px 18px),
+  repeating-linear-gradient(-45deg,transparent 0 17px,rgba(59,120,216,.16) 17px 18px),#d7e6f8}
+#aurelia-gate .ag-llin .ag-strap{position:absolute;left:18px;right:18px;top:96px;height:16px;background:var(--ag-blue2);border-top:2px solid var(--ag-ink);border-bottom:2px solid var(--ag-ink)}
+#aurelia-gate .ag-llin .ag-pocket{position:absolute;left:30px;right:30px;top:14px;height:64px;border:2px dashed rgba(34,49,77,.45);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#5d7396;letter-spacing:.15em;transform:scaleY(-1)}
+#aurelia-gate .ag-ltop{inset:0;transform:translateZ(24px);background:#fff;backface-visibility:hidden}
+#aurelia-gate .ag-ltop .ag-st{position:absolute;left:62px;top:0;bottom:0;width:22px;background:var(--ag-blue);border-left:2px solid var(--ag-ink);border-right:2px solid var(--ag-ink)}
+#aurelia-gate .ag-ltop .ag-st.s2{left:auto;right:62px}
+#aurelia-gate .ag-ltop .ag-rim{position:absolute;inset:8px;border:2px solid var(--ag-pale);border-radius:10px}
+#aurelia-gate .ag-stk{position:absolute;font-weight:700;border:2px solid var(--ag-ink);display:flex;align-items:center;justify-content:center;text-align:center}
+#aurelia-gate .ag-stk.earth{left:104px;top:28px;width:70px;height:70px;border-radius:50%;background:#eaf3ff;font-size:10px;line-height:1.25;transform:rotate(-14deg);opacity:.7;color:#4f6a93}
+#aurelia-gate .ag-stk.n404{right:98px;top:110px;width:58px;height:34px;border-radius:4px;background:#fff;color:var(--ag-coral);border-color:var(--ag-coral);font-size:20px;transform:rotate(8deg);letter-spacing:.04em}
+#aurelia-gate .ag-stk.np{left:100px;bottom:22px;padding:2px 8px;border-radius:3px;background:var(--ag-deep);color:#fff;font-size:9px;letter-spacing:.2em;transform:rotate(-3deg)}
+
+/* 虛擬質感：箱子還沒打開＝還在傳送途中，半透明＋掃描線＋忽明忽暗；打開那一下這些規則全部失效，變回實體。
+   半透明下在每一片 .ag-face 上，不能下在 .ag-case／.ag-lid：那兩層是 preserve-3d，加 opacity 會被壓成平面。
+   遮罩下在 .ag-scene：遮罩只在元素自己的框內有效，打開後箱子會放大到框外，所以打開／蓋上時不能留著。 */
+#aurelia-gate .ag-wrap:not(.ag-opened):not(.ag-closing) .ag-face{opacity:.5;border-color:var(--ag-blue)}
+#aurelia-gate .ag-wrap:not(.ag-opened):not(.ag-closing) .ag-scene{
+  animation:ag-holoFlick 5.5s linear infinite,ag-holoSweep 4.4s linear infinite;
+  -webkit-mask-image:repeating-linear-gradient(to bottom,#000 0 2px,rgba(0,0,0,.5) 2px 4px),linear-gradient(to bottom,#000 0%,#000 30%,rgba(0,0,0,.15) 50%,#000 70%,#000 100%);
+          mask-image:repeating-linear-gradient(to bottom,#000 0 2px,rgba(0,0,0,.5) 2px 4px),linear-gradient(to bottom,#000 0%,#000 30%,rgba(0,0,0,.15) 50%,#000 70%,#000 100%);
+  -webkit-mask-size:100% 4px,100% 300%;mask-size:100% 4px,100% 300%;
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+@keyframes ag-holoSweep{from{-webkit-mask-position:0 0,0 100%;mask-position:0 0,0 100%}to{-webkit-mask-position:0 0,0 0%;mask-position:0 0,0 0%}}
+@keyframes ag-holoFlick{0%,100%{opacity:.92}18%{opacity:.74}20%{opacity:.96}47%{opacity:.82}49%{opacity:.42}51%{opacity:.9}76%{opacity:.72}78%{opacity:.94}}
+#aurelia-gate .ag-wrap:not(.ag-opened):not(.ag-closing) .ag-shadow{background:radial-gradient(ellipse,rgba(141,184,242,.4),rgba(141,184,242,0) 70%);border:1px solid rgba(59,120,216,.55);filter:none}
+@media (prefers-reduced-motion:reduce){#aurelia-gate .ag-wrap:not(.ag-opened):not(.ag-closing) .ag-scene{animation:none;opacity:.85}}
+
+/* 箱子裡站起來的小人＝大廳裡的那個（裝扮頁換過的造型，沒有就是剪影） */
+#aurelia-gate .ag-mc{position:absolute;left:50%;top:6px;width:120px;height:166px;margin-left:-60px;transform-origin:50% 100%;
+  transform:translateZ(3px) rotateX(-56deg) scale(0);transition:transform .55s cubic-bezier(.3,1.6,.5,1),opacity .4s;pointer-events:none;
+  display:flex;align-items:flex-end;justify-content:center}
+#aurelia-gate .ag-mc img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(34,49,77,.18))}
+#aurelia-gate .ag-mc .ag-sheet{width:100%;height:100%;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
+#aurelia-gate .ag-opened .ag-mc{transform:translateZ(3px) rotateX(-56deg) scale(1);transition-delay:.55s}
+#aurelia-gate .ag-mc.jump{transform:translateZ(3px) rotateX(-56deg) translateY(-280px) scale(.55)!important;opacity:0;transition:transform .7s cubic-bezier(.4,-0.4,.6,1),opacity .5s .3s!important}
+#aurelia-gate .ag-pt{position:absolute;width:7px;height:7px;background:var(--ag-blue2);border:1.5px solid var(--ag-ink);pointer-events:none;animation:ag-rise 1.6s ease-out forwards}
+@keyframes ag-rise{from{transform:translateY(0) rotate(0);opacity:1}to{transform:translateY(-180px) rotate(200deg);opacity:0}}
+
+/* 吊牌 */
+#aurelia-gate .ag-tagbox{position:relative;margin-top:-18px;display:flex;flex-direction:column;align-items:center;transform:scale(var(--ag-sc,1));transform-origin:50% 0;transition:opacity .4s}
+#aurelia-gate .ag-string{width:2px;height:22px;background:var(--ag-ink)}
+#aurelia-gate .ag-tag{position:relative;width:220px;padding:14px 16px 12px 30px;background:#fffdf8;border:2px solid var(--ag-ink);border-radius:6px 14px 14px 6px;box-shadow:5px 5px 0 var(--ag-pale);transform:rotate(-2.5deg);transition:transform .2s}
+#aurelia-gate .ag-tag::before{content:"";position:absolute;left:10px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;border:2px solid var(--ag-ink);background:#f3f7fc}
+#aurelia-gate .ag-tag small{display:block;font-size:10px;letter-spacing:.2em;color:var(--ag-mute);margin-bottom:4px}
+#aurelia-gate .ag-tag input{width:100%;border:none;border-bottom:2px dashed rgba(34,49,77,.35);background:transparent;font:inherit;font-size:20px;font-weight:700;color:var(--ag-deep);padding:2px 0;outline:none;border-radius:0}
+#aurelia-gate .ag-tag input[readonly]{border-bottom-color:transparent;cursor:help}
+#aurelia-gate .ag-tag .ag-src{font-size:10.5px;color:#6c7fa0;margin-top:5px;line-height:1.4}
+#aurelia-gate .ag-tag.shake{animation:ag-shake .45s}
+@keyframes ag-shake{20%,60%{transform:rotate(-2.5deg) translateX(-7px)}40%,80%{transform:rotate(-2.5deg) translateX(7px)}}
+#aurelia-gate .ag-hint{margin-top:16px;font-size:13px;color:#6c7fa0;letter-spacing:.2em;animation:ag-pulse 2s infinite;transition:opacity .3s}
+@keyframes ag-pulse{50%{opacity:.4}}
+#aurelia-gate .ag-opened .ag-hint{visibility:hidden;animation:none}
+#aurelia-gate .ag-opened .ag-tagbox{opacity:0;pointer-events:none}
+#aurelia-gate .ag-opened .ag-brand,#aurelia-gate .ag-opened .ag-brand2{opacity:0}
+
+/* 右側：箱子裡的東西 */
+#aurelia-gate .ag-panel{position:absolute;right:6vw;top:50%;width:min(390px,42vw);max-height:92vh;overflow:auto;transform:translate(40px,-50%);opacity:0;pointer-events:none;transition:all .6s cubic-bezier(.5,0,.2,1);padding:4px 10px 10px 4px}
+#aurelia-gate .ag-opened .ag-panel{opacity:1;transform:translate(0,-50%);pointer-events:auto;transition-delay:.7s}
+#aurelia-gate .ag-wrap.ag-opened .ag-left{transform:translateX(-17vw) translateY(9vh)}
+#aurelia-gate .ag-ptitle{font-size:22px;font-weight:700;color:var(--ag-deep);margin:0 0 4px}
+#aurelia-gate .ag-psub{font-size:12.5px;color:#6c7fa0;margin-bottom:14px;line-height:1.6}
+#aurelia-gate .ag-it{opacity:0;transform:translateY(18px);transition:all .5s cubic-bezier(.3,1.4,.5,1);margin-bottom:14px}
+#aurelia-gate .ag-it.show{opacity:1;transform:none}
+#aurelia-gate .ag-card{background:#fff;border:2px solid var(--ag-ink);border-radius:14px;box-shadow:6px 6px 0 var(--ag-pale);padding:14px 16px}
+#aurelia-gate .ag-slip{position:relative;background:#fffdf8;font-size:13px}
+#aurelia-gate .ag-slip h4{font-size:11px;letter-spacing:.25em;color:var(--ag-blue);margin-bottom:8px;border-bottom:2px dashed var(--ag-pale);padding-bottom:6px}
+#aurelia-gate .ag-slip .ag-row{display:flex;justify-content:space-between;padding:3px 0}
+#aurelia-gate .ag-slip .ag-row span:first-child{color:var(--ag-mute)}
+#aurelia-gate .ag-slip .ag-row b{color:var(--ag-deep)}
+#aurelia-gate .ag-stamp{position:absolute;right:14px;top:10px;border:2px solid var(--ag-coral);color:var(--ag-coral);font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;transform:rotate(-10deg);opacity:.8;letter-spacing:.1em}
+#aurelia-gate .ag-lbl{font-size:12px;color:var(--ag-mute);letter-spacing:.15em;margin:2px 0 8px}
+#aurelia-gate .ag-look{display:flex;gap:14px;align-items:center}
+#aurelia-gate .ag-look .ag-pv{flex:0 0 72px;height:96px;border:2px solid var(--ag-pale);border-radius:12px;background:#f7faff;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:4px}
+#aurelia-gate .ag-look .ag-pv img{max-width:100%;max-height:100%;object-fit:contain}
+#aurelia-gate .ag-look .ag-pv .ag-sheet{width:100%;height:100%;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
+#aurelia-gate .ag-look .ag-lt{flex:1;min-width:0;font-size:12px;color:#5d7396;line-height:1.6}
+#aurelia-gate .ag-go{width:100%;padding:14px;font-size:17px;font-weight:700;letter-spacing:.3em;color:#fff;background:var(--ag-blue);border:2px solid var(--ag-ink);border-radius:14px;box-shadow:5px 5px 0 var(--ag-deep);cursor:pointer;transition:transform .1s,box-shadow .1s}
+#aurelia-gate .ag-go:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ag-deep)}
+#aurelia-gate .ag-ghost{margin-top:8px;width:100%;padding:9px;font-size:13px;color:var(--ag-blue);background:rgba(255,255,255,.7);border:2px dashed var(--ag-blue2);border-radius:12px;cursor:pointer}
+#aurelia-gate .ag-ghost.on{border-style:solid;border-color:var(--ag-blue);background:#eaf2ff;color:var(--ag-deep);font-weight:700}
+
+/* 台詞與抵達 */
+#aurelia-gate .ag-line{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:18px;letter-spacing:.18em;color:var(--ag-deep);opacity:0;transition:opacity .5s;pointer-events:none;padding:0 20px;z-index:30}
+#aurelia-gate .ag-line.show{opacity:1}
+#aurelia-gate .ag-dest{position:absolute;inset:0;background:#fff;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 1.1s;text-align:center;padding:24px}
+#aurelia-gate .ag-dest.show{opacity:1;pointer-events:auto}
+#aurelia-gate .ag-dest .d1{font-size:12px;letter-spacing:.4em;color:var(--ag-mute);margin-bottom:10px}
+#aurelia-gate .ag-dest .d2{font-size:40px;font-weight:700;color:var(--ag-deep);letter-spacing:.15em;margin-bottom:12px}
+#aurelia-gate .ag-dest .d3{font-size:14px;color:#5d7396;line-height:1.8;max-width:420px}
+#aurelia-gate .ag-toast{position:absolute;left:50%;top:56px;transform:translate(-50%,-20px);background:var(--ag-deep);color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;opacity:0;transition:all .3s;z-index:70;pointer-events:none;max-width:90vw;text-align:center}
+#aurelia-gate .ag-toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (min-width:761px) and (max-height:720px){#aurelia-gate{--ag-sc:.8;--ag-zp:1.16}}
+@media (max-width:760px){
+  #aurelia-gate{--ag-sc:.78;--ag-zp:1.1}
+  #aurelia-gate .ag-h2{font-size:12px;letter-spacing:.4em;padding-left:.4em}
+  #aurelia-gate .ag-status{font-size:14px}
+  #aurelia-gate .ag-hud{font-size:10.5px}
+  #aurelia-gate .ag-scene{margin:-30px 0 -40px}
+  /* 手機打開後只往上讓位、不縮，箱子照 --ag-zp 放大 */
+  #aurelia-gate .ag-wrap.ag-opened .ag-left{transform:translateY(-13vh)}
+  #aurelia-gate .ag-panel{left:10px;right:10px;top:auto;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;max-height:58vh;transform:translateY(40px)}
+  #aurelia-gate .ag-opened .ag-panel{transform:none}
+  #aurelia-gate .ag-ptitle{font-size:19px}
+  /* 手機面板只有半個螢幕高：托運單、樣子卡壓矮，「出發」才不用捲就看得到 */
+  #aurelia-gate .ag-psub{margin-bottom:8px;font-size:12px}
+  #aurelia-gate .ag-it{margin-bottom:10px}
+  #aurelia-gate .ag-card{padding:10px 14px}
+  #aurelia-gate .ag-slip{font-size:12.5px}
+  #aurelia-gate .ag-slip h4{margin-bottom:4px;padding-bottom:4px}
+  #aurelia-gate .ag-slip .ag-row{padding:1px 0}
+  /* 樣子卡在手機上排成一列：小圖＋換樣子的鈕，說明字收起來 */
+  #aurelia-gate .ag-lookcard{display:flex;align-items:center;gap:12px}
+  #aurelia-gate .ag-lookcard .ag-lbl,#aurelia-gate .ag-look .ag-lt{display:none}
+  #aurelia-gate .ag-look .ag-pv{flex-basis:46px;height:58px}
+  #aurelia-gate .ag-lookcard .ag-ghost{margin-top:0;padding:9px}
+  #aurelia-gate .ag-psub{display:none}
+  #aurelia-gate .ag-go{padding:11px}
+}
+@media (max-width:760px) and (max-height:700px){#aurelia-gate{--ag-zp:1} #aurelia-gate .ag-wrap.ag-opened .ag-left{transform:translateY(-8.5vh)} #aurelia-gate .ag-panel{max-height:50vh}}
+@media (max-height:520px){
+  #aurelia-gate .ag-hero{padding-top:30px}
+  #aurelia-gate .ag-rule{display:none}
+  #aurelia-gate .ag-h2{margin-top:6px}
+  #aurelia-gate .ag-ring{width:72px;height:72px;margin-top:10px;font-size:13px}
+  #aurelia-gate .ag-back{margin-top:8px}
+}

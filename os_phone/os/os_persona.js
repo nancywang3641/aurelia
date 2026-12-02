@@ -507,6 +507,19 @@
         },
         getInfo: function() { return this.getCurrent(); },
         getName: function() { return this.getCurrent().name || 'User'; },
+        // 改目前那個人設的名字（開場行李箱的吊牌用）。只有網頁版能改；酒館的名字跟著使用者角色走，回 false
+        setName: function(name) {
+            const n = String(name || '').trim().slice(0, 40);
+            if (!n || !isStandalone()) return false;
+            initCurrent();
+            const list = loadLocalPersonas();
+            const p = list.find(x => x.id === CURRENT_PERSONA.id);
+            if (!p) return false;
+            p.name = n;
+            if (!saveLocalPersonas(list)) return false;
+            CURRENT_PERSONA.name = n;
+            return true;
+        },
         getDesc: function() { return this.getCurrent().desc || ''; },
 
         // 對外開放整份人設清單（給「我的角色」匯入用）：回 [{id,name,desc,avatar}]
