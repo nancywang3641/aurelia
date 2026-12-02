@@ -36,7 +36,8 @@
         //      沒排進哪一塊的會自動跟著「設定」那塊走（預設不勾，因為可能有金鑰）。
         //   不收的：快取、畫面狀態（捲到哪、開哪個分頁、預覽大小）、一次性記號、預覽暫存、十四天就丟的草稿、
         //      紀錄檔（思考過程、決策用量、世界頻道）、這台自己的（大廳版面、後院跟伺服器對到哪一版、小機白板看玩家還是作者）、
-        //      圖片的索引（圖本體不進備份，只還原索引會變成「生過了」卻沒圖：大廳裝扮室 lobby_stage_skins_v1、朋友圈封面）
+        //      圖片的索引（圖本體不進備份，只還原索引會變成「生過了」卻沒圖：朋友圈封面）。
+        //      大廳小人造型 lobby_stage_skins_v1 不在這張清單：本機完整匯出帶圖片時連圖一起走（下面 LOBBY）
         // 叫模型、接口（含金鑰）
         'os_llm_channels',            // 我的通道
         'os_llm_routes',              // 哪件事走哪個模型
@@ -316,6 +317,85 @@
             return n;
         }
     };
+    // 🧍 大廳素材庫（另一個 DB lobby_stage_assets，倉庫 imgs，key＝id、value＝dataURL／JSON 字串）跟著本機完整匯出走：
+    //   小人造型（裝扮頁上傳或生的、造型店拍的走路圖、切頭身 cut、眼睛零件）和建構模式上傳的家具圖都在這裡，
+    //   引用寫在 lobby_stage_skins_v1 和 lobby_stage_layout_* 裡的 {"idb":"…"}。以前圖和造型索引都不收 → 換裝置、還原後小人變回預設。
+    //   只帶有被引用的那幾張；勾了「大廳」那塊、也勾了帶圖片才帶（圖可能很大，跟 images 一樣一張一張串進檔案）。
+    //   還原：圖是這台沒有的才寫；造型一隻一隻比，備份那隻的圖全都在這台才換上去（缺圖的不換，免得變成「有造型卻沒圖」）。
+    const LOBBY = {
+        DB: 'lobby_stage_assets', STORE: 'imgs', SKIN_KEY: 'lobby_stage_skins_v1', LAYOUT_PRE: 'lobby_stage_layout_',
+        _open() {
+            return new Promise((res, rej) => {
+                const rq = indexedDB.open(LOBBY.DB, 1);   // 版本、建倉照 lobby_stage.js 的 idbOpen，兩邊誰先開都一樣
+                rq.onupgradeneeded = () => rq.result.createObjectStore(LOBBY.STORE);
+                rq.onsuccess = () => res(rq.result);
+                rq.onerror = () => rej(rq.error);
+            });
+        },
+        async get(id) {
+            const db = await LOBBY._open();
+            return new Promise((res, rej) => {
+                const q = db.transaction(LOBBY.STORE, 'readonly').objectStore(LOBBY.STORE).get(id);
+                q.onsuccess = () => res(q.result === undefined ? null : q.result);
+                q.onerror = () => rej(q.error);
+            });
+        },
+        async put(id, v) {
+            const db = await LOBBY._open();
+            return new Promise((res, rej) => {
+                const tx = db.transaction(LOBBY.STORE, 'readwrite');
+                tx.objectStore(LOBBY.STORE).put(v, id);
+                tx.oncomplete = () => res();
+                tx.onerror = () => rej(tx.error);
+                tx.onabort = () => rej(tx.error || new Error('寫入被中止'));
+            });
+        },
+        // 字串裡所有 {"idb":"…"} 的 id（字串是 localStorage 的原值，引號沒被跳脫）
+        idsIn(text) {
+            const out = [], re = /"idb"\s*:\s*"([^"]+)"/g;
+            let m;
+            while ((m = re.exec(String(text || '')))) if (out.indexOf(m[1]) === -1) out.push(m[1]);
+            return out;
+        },
+        // 這份備份要帶哪幾張：造型索引＋已經收進備份的大廳擺設
+        ids(data) {
+            let text = (data.db && data.db.lobby_skins) || '';
+            Object.keys(data.localStorage || {}).forEach(k => { if (k.indexOf(LOBBY.LAYOUT_PRE) === 0) text += '\n' + data.localStorage[k]; });
+            return LOBBY.idsIn(text);
+        },
+        async restore(list, skinsRaw) {
+            const have = new Set();
+            let n = 0;
+            for (let i = 0; i < (list || []).length; i++) {
+                const e = list[i];
+                list[i] = null;   // 寫完一張就放掉
+                const id = e && e.id;
+                if (id == null) continue;
+                try {
+                    if ((await LOBBY.get(id)) == null) { await LOBBY.put(id, IMG.unpack(e).v); n++; }
+                    have.add(String(id));
+                } catch (err) { console.warn('[OS_BACKUP] 大廳的這張圖沒還原成：', id, err); }
+            }
+            let skins = 0;
+            if (skinsRaw) {
+                let from = {}, cur = {};
+                try { from = JSON.parse(skinsRaw) || {}; } catch (e) {}
+                try { cur = JSON.parse(localStorage.getItem(LOBBY.SKIN_KEY) || '{}') || {}; } catch (e) {}
+                for (const k of Object.keys(from)) {
+                    const need = LOBBY.idsIn(JSON.stringify(from[k]));
+                    let ok = true;
+                    for (const id of need) {
+                        if (have.has(id)) continue;
+                        try { if ((await LOBBY.get(id)) != null) { have.add(id); continue; } } catch (e) {}
+                        ok = false; break;
+                    }
+                    if (ok) { cur[k] = from[k]; skins++; }
+                }
+                if (skins && !win.AUI.lsSet(LOBBY.SKIN_KEY, JSON.stringify(cur), '還原的大廳小人造型')) skins = 0;
+            }
+            return { imgs: n, skins };
+        }
+    };
     // 舊版備份檔（V3）用的欄位名 → 倉庫名；還原舊檔時用
     const LEGACY_FIELDS = {
         varPacks: 'var_packs', uiTemplates: 'ui_templates', vnChapters: 'vn_chapters',
@@ -459,6 +539,10 @@
             if (d.xiaoji_roster) { try { restored.xiaoji = XJ.restore(d.xiaoji_roster); } catch (e) { console.warn('[OS_BACKUP] 小機名冊沒還原成:', e); } }
             if (Array.isArray(d.fav_voices)) restored.favVoices = await FAV.restore(d.fav_voices);
             if (Array.isArray(d.images)) restored.images = await IMG.restore(d.images);
+            if (Array.isArray(d.lobby_assets)) {
+                try { const r = await LOBBY.restore(d.lobby_assets, d.lobby_skins); restored.lobbyImgs = r.imgs; restored.lobbySkins = r.skins; }
+                catch (e) { console.warn('[OS_BACKUP] 大廳的圖和小人造型沒還原成:', e); }
+            }
         }
 
         // LocalStorage 恢復：一項寫不進去照樣接著寫下一項（不中斷），寫不進去的數目回給畫面講（lsFailed）
@@ -477,7 +561,7 @@
     // ── 本地匯出入 ────────────────────────────────────────────────────
     // opts.images：帶不帶 images 倉庫（沒給就照設置頁那個勾，預設帶）。回檔案大小（KB）；帶了幾張圖在 OS_BACKUP.lastExport
     // opts.parts：勾了哪幾塊（沒給就照設置頁記的，沒記過＝全勾）。全勾時跟以前的完整備份一樣（同一套 PARTS，沒排進哪塊的都歸到「設定」或「手機 app」）
-    const IMG_SLOT = '__AURELIA_IMAGES_SLOT__';
+    const IMG_SLOT = '__AURELIA_IMAGES_SLOT__', LOBBY_SLOT = '__AURELIA_LOBBY_ASSETS_SLOT__';
     let lastExport = null;
     async function exportLocal(opts = {}) {
         const withImages = (typeof opts.images === 'boolean') ? opts.images : getSettings().exportImages !== false;
@@ -493,13 +577,22 @@
             data.secretsStripped = true;   // 還原時看到這個：這台原本的金鑰留著
         }
         if (withImages) data.db.images = IMG_SLOT;
+        // 🧍 大廳小人造型＋大廳素材庫的圖（見 LOBBY）：勾了「大廳」那塊又帶圖片才收
+        const withLobby = withImages && (data.parts || []).indexOf('lobby') !== -1;
+        let lobbyIds = [];
+        if (withLobby) {
+            const sk = localStorage.getItem(LOBBY.SKIN_KEY);
+            if (sk) data.db.lobby_skins = sk;
+            lobbyIds = LOBBY.ids(data);
+            data.db.lobby_assets = LOBBY_SLOT;
+        }
         const content = JSON.stringify(data, null, 2);
-        let parts = [content], nImg = 0;
-        if (withImages) {
-            // 圖片一張一張讀、一張轉完就包成小 Blob 丟進 parts，字串馬上可以放掉；
-            //   以前那種「整份 JSON.stringify 成一個字串」帶上圖會是幾十上百 MB 的單一字串，iPhone 會撐爆記憶體整頁重開
-            const cut = content.indexOf('"' + IMG_SLOT + '"');
-            parts = [content.slice(0, cut), '['];
+        let parts = [content], nImg = 0, nLobby = 0;
+        // 圖片一張一張讀、一張轉完就包成小 Blob 丟進 parts，字串馬上可以放掉；
+        //   以前那種「整份 JSON.stringify 成一個字串」帶上圖會是幾十上百 MB 的單一字串，iPhone 會撐爆記憶體整頁重開
+        //   兩個佔位（images、lobby_assets）照它們在文字裡的先後切開、各自串進去
+        const slots = [];
+        if (withImages) slots.push({ tag: IMG_SLOT, fill: async () => {
             const keys = IMG.pick(await IMG.keys(), content);
             for (const k of keys) {
                 try {
@@ -509,11 +602,33 @@
                     nImg++;
                 } catch (err) { console.warn('[OS_BACKUP] 這張圖讀不出來，沒帶：', k, err); }
             }
-            parts.push(']', content.slice(cut + IMG_SLOT.length + 2));
+        } });
+        if (withLobby) slots.push({ tag: LOBBY_SLOT, fill: async () => {
+            for (const id of lobbyIds) {
+                try {
+                    const v = await LOBBY.get(id);
+                    if (v == null) continue;
+                    parts.push(new Blob([(nLobby ? ',' : '') + JSON.stringify(await IMG.pack({ id: id, v: v }))]));
+                    nLobby++;
+                } catch (err) { console.warn('[OS_BACKUP] 大廳的這張圖讀不出來，沒帶：', id, err); }
+            }
+        } });
+        if (slots.length) {
+            slots.forEach(s => { s.at = content.indexOf('"' + s.tag + '"'); });
+            const order = slots.filter(s => s.at !== -1).sort((a, b) => a.at - b.at);
+            parts = [];
+            let pos = 0;
+            for (const s of order) {
+                parts.push(content.slice(pos, s.at), '[');
+                await s.fill();
+                parts.push(']');
+                pos = s.at + s.tag.length + 2;
+            }
+            parts.push(content.slice(pos));
         }
         const blob = new Blob(parts, { type: 'application/json' });
         const sizeKB = Math.round(blob.size / 1024);
-        lastExport = { kb: sizeKB, images: withImages ? nImg : null };
+        lastExport = { kb: sizeKB, images: withImages ? nImg + nLobby : null };
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = 'aurelia-' + (_isPwa() ? '' : 'tavern-') + 'backup-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -540,7 +655,7 @@
         res = res || {};
         const _bad = !!(res.failed && Object.keys(res.failed).length);
         const msg = (_bad ? '只還原了一部分（聊天 ' : '還原好了（聊天 ') + (res.chats || 0) + '、劇情 ' + (res.vn || 0) + '、世界書 ' + (res.worldbook || 0) + '、設定 ' + (res.localStorage || 0)
-            + (res.favVoices ? '、收藏的語音 ' + res.favVoices : '') + (res.images ? '、圖片和語音 ' + res.images : '') + '）'
+            + (res.favVoices ? '、收藏的語音 ' + res.favVoices : '') + (res.images ? '、圖片和語音 ' + res.images : '') + (res.lobbySkins ? '、大廳小人造型 ' + res.lobbySkins : '') + '）'
             + (res.lsFailed ? '，另有 ' + res.lsFailed + ' 項設定沒存下來（本機空間滿了）' : '')
             + (res.failed && Object.keys(res.failed).length ? '。有些沒寫進去：' + Object.keys(res.failed).map(k => k + ' ' + res.failed[k].n + ' 筆（' + res.failed[k].why + '）').join('、') + '；同一份備份可以再還原一次' : '') + '。';
         try { sessionStorage.setItem(RESTORED_KEY, JSON.stringify({ title: title || '還原', msg: msg })); } catch (e) {}
@@ -1026,6 +1141,7 @@
         _xj: XJ,
         _fav: FAV,
         _img: IMG,
+        _lobby: LOBBY,
         get lastExport() { return lastExport; },
         PARTS, autoGet, autoSave, relayOf, ghGet, ghSave, destReady, cloudBackup, cloudList, cloudGet, collectParts,
         partsHere, exportPartsGet, exportPartsSave, secretsIn, confirmSecrets, exportSecretsOn,
