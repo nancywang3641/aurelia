@@ -163,7 +163,8 @@ const C = { first: true, name: '', host: 'pwa', look: null, cur: null, pick: nul
    跟大廳主角換造型的走路圖同一種格式，挑了直接存成主角的造型；網頁版、朋友的酒館（拿不到衣櫥）也看得到。
    ref 跟 lobby_cafe_regulars.js 的 DOLL_REF 同一個 commit。頭髮顏色、細的髮型之後在理髮店／裝扮頁換 */
 const DOLL_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@0c996afff9c88746e045fde5ce44c9e42ac0ac83/cafe_dolls_v1/walk/';
-const PRESETS = ['student-girl', 'student-boy', 'street-woman', 'street-man', 'creative-woman', 'creative-man', 'traveler-woman', 'traveler-man'];
+// 只放沒有常客在用的那 6 套（常客的 look 在 os_cafe_regulars.js 的名冊）：用了常客那套，他來書咖會跟主角撞臉。名冊多一位用掉其中一套，這裡要拿掉
+const PRESETS = ['street-woman', 'traveler-man', 'wealthy-woman', 'fashion-man', 'trades-woman', 'trades-man'];
 const NPC_H = 209, PLAYER_H = 190;   // 常客那格多高／主角多高（lobby_cafe_regulars.js、lobby_stage.js）：挑了常客的圖，主角跟常客一樣大
 const presetSkin = (id) => ({ kind: 'sheet', ref: { url: DOLL_BASE + id + '.webp' }, preset: id, smooth: true, hk: +(NPC_H / PLAYER_H).toFixed(3) });
 function face(cls, st) { const d = doc.createElement('div'); d.className = 'ag-face ' + cls; Object.assign(d.style, st); return d; }

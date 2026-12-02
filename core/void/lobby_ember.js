@@ -232,7 +232,10 @@
         const rt = await runtime();
         if (!rt) return null;
         const packs = await _packs(rt);
-        const heads = [...packs.keys()];
+        // 主角挑的那顆頭（開場行李箱存的 skin.preset）不給路人用：頭髮臉一樣、只換衣服，看起來像撞臉
+        let mine = '';
+        try { const LS = window.LobbyStage; mine = (LS && LS._b && LS._b.skins ? (LS._b.skins()['player'] || {}).preset : '') || ''; } catch (e) {}
+        const heads = [...packs.keys()].filter(h => h !== mine);
         if (heads.length < 2) return null;
         const pick = (a) => a[Math.floor(Math.random() * a.length)];
         const head = pick(heads);
