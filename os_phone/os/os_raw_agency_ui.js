@@ -577,7 +577,7 @@
         dsw.hidden = !(inOffice && ui.place === 'dorm');
         if (!dsw.hidden) {
             const n = dormCounts();
-            dsw.innerHTML = DORM_ROOMS.map(d => `<button type="button" data-dorm="${d.id}" class="${d.id === ui.dormRoom ? 'is-on' : ''}">${d.name}${n[d.id] ? `<small>${n[d.id]}</small>` : ''}</button>`).join('');
+            dsw.innerHTML = dormRooms().map(d => `<button type="button" data-dorm="${d.id}" class="${d.id === ui.dormRoom ? 'is-on' : ''}">${d.name}${n[d.id] ? `<small>${n[d.id]}</small>` : ''}</button>`).join('');
         }
         $('rec').classList.toggle('is-live', ui.running);
         $('roomsw').hidden = !ui.room;
@@ -626,26 +626,32 @@
     // 房間模式的三個地方（辦公室、排練室、宿舍）都用 os_raw_office.js 那套畫；拿不到（舊快取）就照舊用平面圖
     let office = null;
     const officeOn = () => ui.room && ['office', 'rehearsal', 'dorm'].includes(ui.place) && !!(win.OS_RAW_OFFICE || window.OS_RAW_OFFICE);
-    const DORM_ROOMS = [{ id: 'dorm_common', name: '客廳', layout: 'dorm_common' }, { id: 'dorm_bed_a', name: '房間 A', layout: 'dorm_bed' },
-        { id: 'dorm_bed_b', name: '房間 B', layout: 'dorm_bed' }, { id: 'dorm_bath', name: '浴室', layout: 'dorm_bath' }];
+    // 宿舍：客廳、寢室（兩人一間，人多了才開下一間，最多 5 間）、淋浴間。寢室五間共用 os_raw_office.js 的 dorm_bed 那一份
+    const DORM_PER_ROOM = 2;
+    function dormRooms() {
+        const n = Math.max(1, Math.min(5, Math.ceil(R().get().members.length / DORM_PER_ROOM)));
+        const beds = Array.from({ length: n }, (_, i) => ({ id: 'dorm_bed_' + (i + 1), name: (i + 1) + ' 號房', layout: 'dorm_bed' }));
+        return [{ id: 'dorm_common', name: '客廳', layout: 'dorm_common' }].concat(beds, [{ id: 'dorm_bath', name: '淋浴間', layout: 'dorm_bath' }]);
+    }
     function sceneKey() {
         if (ui.place === 'office') { const k = String(R().officeLevel()); return { id: 'office' + k, layout: k }; }
         if (ui.place === 'rehearsal') return { id: 'reh', layout: 'reh' };
-        const d = DORM_ROOMS.find(x => x.id === ui.dormRoom) || DORM_ROOMS[0];
+        const rooms = dormRooms(), d = rooms.find(x => x.id === ui.dormRoom) || rooms[0];
         ui.dormRoom = d.id;
         return { id: d.id, layout: d.layout };
     }
     function sceneName() {
         if (ui.place === 'office') return R().OFFICE[R().officeLevel()].name;
         if (ui.place === 'rehearsal') return '排練室';
-        return '宿舍・' + (DORM_ROOMS.find(x => x.id === ui.dormRoom) || DORM_ROOMS[0]).name;
+        const rooms = dormRooms();
+        return '宿舍・' + (rooms.find(x => x.id === ui.dormRoom) || rooms[0]).name;
     }
-    // 宿舍裡誰在哪：單數號住房間 A、雙數號住房間 B；這一週照名字抽一次（累的人多半在自己房間，浴室最多一位）
+    // 宿舍裡誰在哪：照順序兩人一間（第 1、2 位住 1 號房…）；這一週照名字抽一次（累的人多半在自己房間，淋浴間最多一位）
     function dormWhere() {
         const st = R().get(), out = {};
         let bath = false;
         st.members.forEach((m, i) => {
-            const own = i % 2 ? 'dorm_bed_b' : 'dorm_bed_a';
+            const own = 'dorm_bed_' + Math.min(5, Math.floor(i / DORM_PER_ROOM) + 1);
             let h = 7; for (const ch of m.id + ':' + st.week) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
             const r = h % 100;
             let at = m.sta < 40 ? own : r < 55 ? 'dorm_common' : r < 92 ? own : 'dorm_bath';
@@ -663,7 +669,16 @@
     }
     function openEntry(k) {
         if (k === 'schedule') { ui.room = false; renderAll(); return; }
-        if (k.indexOf('room:') === 0) { ui.dormRoom = k === 'room:a' ? 'dorm_bed_a' : k === 'room:b' ? 'dorm_bed_b' : 'dorm_bath'; renderAll(); return; }
+        // 宿舍的門：左門淋浴間、右門選寢室（只有一間就直接進去）、寢室和淋浴間門口地墊回客廳；客廳和練習室門口地墊回辦公室
+        if (k === 'room:bath' || k === 'room:common') { ui.dormRoom = k === 'room:bath' ? 'dorm_bath' : 'dorm_common'; renderAll(); return; }
+        if (k === 'room:pick') {
+            const beds = dormRooms().filter(d => d.layout === 'dorm_bed'), w = dormWhere(), st = R().get();
+            if (beds.length === 1) { ui.dormRoom = beds[0].id; renderAll(); return; }
+            sheet('去哪一間', `<div class="rawa-picks">${beds.map(d => { const who = st.members.filter((m, i) => 'dorm_bed_' + Math.min(5, Math.floor(i / DORM_PER_ROOM) + 1) === d.id).map(m => m.name);
+                return `<button type="button" class="rawa-pick" data-dorm="${d.id}">${fa('fa-bed')}<b>${esc(d.name)}</b><small>${esc(who.length ? who.join('、') : '空房')}</small></button>`; }).join('')}</div>`);
+            return;
+        }
+        if (k === 'place:office') { ui.place = 'office'; renderAll(); return; }
         if (ui.running) { toast('這週跑完再來辦公室'); return; }
         if (k === 'notice') { ui.openJob = null; openJobs(); }
         else if (k === 'contacts') openContacts();
@@ -671,6 +686,7 @@
         else if (k === 'phone') openPhone();
         else if (k === 'trainees') openFolder();
         else if (k === 'ledger') openLedger(false);
+        else if (k === 'out') openOut();
     }
 
     // ── 小人：主畫面一位、房間模式全員；元素照人留著，只換位置和那一格
@@ -1428,7 +1444,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         const br = t.closest('[data-brush]');
         if (br && !ui.running) { ui.brush = br.dataset.brush; renderBoard(); return; }
         const dr = t.closest('[data-dorm]');
-        if (dr) { ui.dormRoom = dr.dataset.dorm; renderAll(); return; }
+        if (dr) { closeSheet(); ui.dormRoom = dr.dataset.dorm; renderAll(); return; }   // 宿舍分頁鈕、右門的選房間單子
         const pl = t.closest('[data-place]');
         if (pl) { ui.place = pl.dataset.place; renderCam(); syncDolls(); return; }
         const jo = t.closest('[data-job-open]');
