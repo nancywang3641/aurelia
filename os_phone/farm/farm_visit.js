@@ -377,7 +377,7 @@
             var M = myElves(), es = M.elves || [], plan = M.plan || {};
             var cards = es.length ? es.map(function (e) {
                 return '<div class="fe-card"><span class="fe-mini">' + window.FarmElfDraw.svg({ color: e.color, acc: e.acc, pose: 'work' }) + '</span><div><strong>' + esc(e.name) + '</strong>' +
-                    '<small>' + esc(e.kindName + '・' + SLOTN[e.slot] + '・一天 ' + e.wage + 'G・上過 ' + e.shifts + ' 班' + (e.unpaid ? '・欠薪 ' + e.unpaid + ' 天' : '')) + '</small>' +
+                    '<small>' + esc(e.kindName + '・' + SLOTN[e.slot] + '・一天 ' + e.wage + 'G・上過 ' + e.shifts + ' 班' + (e.unpaid ? '・欠薪 ' + e.unpaid + ' 天' : '') + _trainText(e.train)) + '</small>' +
                     (e.quirk ? '<small>怪毛病：' + esc(e.quirk) + '</small>' : '') + mindHtml(e.mind) + '</div></div>';
             }).join('') : '<p class="fd-empty">' + esc(who.name) + '現在沒有雇小精靈，雜事他自己做。</p>';
             var crop = plan.crop && plan.crop !== 'same' && core.CROPS[plan.crop] ? '空地種' + core.CROPS[plan.crop].name : '收完照原本那種補種';
@@ -498,6 +498,8 @@
             Cloud.patch().then(function (d) { if (dead) return; patchDoc = d; patchBtn(); applyWeather(); if (patchWrap && !patchWrap.hidden) renderPatch(d); }, function () {})
                 .then(function () { if (!dead) patchT = setTimeout(loadPatch, 5 * 60000); });
         }
+        // 小精靈上過的課（伺服器 garden_elves.js 的 TRAIN；舊伺服器沒有 train 就不寫）
+        function _trainText(t) { const N = { hand: '手腳課', acct: '細心課' }; const xs = Object.keys(t || {}).filter(k => t[k] && N[k]); return xs.length ? '・上過' + xs.map(k => N[k] + (t[k] > 1 ? '×' + t[k] : '')).join('、') : ''; }
         function renderPatch(d, err) {
             var p = d && d.patch, body;
             if (err) body = '<p class="fd-empty">' + esc(err) + '</p>';
