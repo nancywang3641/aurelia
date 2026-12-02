@@ -143,7 +143,20 @@
         return { id: (sk && sk.preset) || START };
     }
     // 現在穿什麼（給衣架標「選到的」）：配方沒寫的照那位常客原本那套
+    // 身上現在穿哪個樣板（衣櫥 dressOf：常客那件 tee-bikercrop＝圓領 T 樣板＋酒紅色），衣架照它亮
     function curOf(R) {
+        const out = curOfRecipe(R);
+        let d = null;
+        try { d = S.c && S.rt.dressOf ? S.rt.dressOf(S.c) : null; } catch (e) {}
+        if (d) {
+            const tid = (x) => x ? (x.template || x.id) : '';
+            out.top = tid(d.top); out.outer = d.outer ? tid(d.outer) : 'none'; out.bottom = tid(d.bottom); out.shoes = tid(d.shoes);
+            out.wear = { top: d.top && d.top.color, outer: d.outer && d.outer.color, bottom: d.bottom && d.bottom.color, shoes: d.shoes && d.shoes.color };
+            out.print = d.print || null; out.emblem = d.emblem || null;
+        }
+        return out;
+    }
+    function curOfRecipe(R) {
         const cast = (S.rt.cast() || []).find(g => g.id === R.id) || {};
         const base = (S.cat.outfits || []).find(o => o.id === (R.outfit || cast.outfit)) || {};
         const pick = (k) => (R[k] !== undefined ? R[k] : base[k]);
@@ -161,14 +174,15 @@
         S.R = startRecipe(); S.start = JSON.stringify(S.R);
         const got = await L.queued(async (rt) => {
             const cat = await rt.catalog();
+            const tpl = rt.templates ? await rt.templates() : null;   // 衣架樣板（衣櫥面板那一格格：一種上衣一格，再挑顏色、圖樣、胸前圖案）
             let c = null;
             try { c = await rt.character(S.R); } catch (e) { console.warn('[造型店] 照存的配方做不出來，從頭配', e); }
             if (!c) { S.R = { id: START }; c = await rt.character(S.R); }
-            return { rt, cat, c };
+            return { rt, cat, tpl, c };
         });
         if (!S) { if (got && got.c) try { got.c.dispose(); } catch (e) {} return; }
         if (!got || !got.c) { showClosed(); return; }
-        S.rt = got.rt; S.cat = got.cat; S.c = got.c;
+        S.rt = got.rt; S.cat = got.cat; S.tpl = got.tpl; S.c = got.c;
         S.cur = curOf(S.R);
         q('.lss-wait').hidden = true;
         q('.lss-go').disabled = false;
@@ -240,6 +254,12 @@
     function listOf(k) {
         const C = S.cat;
         if (k === 'outfit') return C.outfits.filter(o => !BRAND.test(o.id)).map(o => ({ id: o.id, name: nm(o.name), thumb: { top: o.top, outer: o.outer || 'none', bottom: o.bottom, shoes: o.shoes, acc: o.acc || [] } }));
+        // 上衣、外套、下身、鞋：衣櫥的樣板（一種一格，常客那些同樣板換色的不另列）；小圖只畫那一件
+        const T = S.tpl;
+        if (T && (k === 'top' || k === 'outer' || k === 'bottom' || k === 'shoes')) {
+            const list = T[k].map(o => ({ id: o.id, name: nm(o.name), slot: k, can: o.can || {} }));
+            return k === 'outer' ? [{ id: 'none', name: '不穿外套', slot: k, svg: '<i class="fa-solid fa-ban lss-th-ic"></i>' }].concat(list) : list;
+        }
         if (k === 'top') return C.tops.map(o => ({ id: o.id, name: nm(o.name), thumb: { top: o.id } }));
         if (k === 'outer') return [{ id: 'none', name: '不穿外套', thumb: { outer: 'none' } }].concat(C.outers.map(o => ({ id: o.id, name: nm(o.name), thumb: { outer: o.id } })));
         if (k === 'bottom') return C.bottoms.map(o => ({ id: o.id, name: nm(o.name), thumb: { bottom: o.id } }));
@@ -281,22 +301,28 @@
         // 衣服的小圖：衣櫥照那一件畫一個穿著的人（一張約 0.1 秒），一張一張補上，畫過的記住
         if (k !== 'hair' && k !== 'eyes') fillThumbs(k, list);
         box.querySelectorAll('.lss-it').forEach(b => b.onclick = () => pick(k, b.dataset.id, list));
-        if (tab.color) colorRow(tab.color, k);
-        if (k === 'eyes') eyeColorRow();
+        optRows(k);
     }
     async function fillThumbs(k, list) {
         const my = S;
         for (const it of list) {
             if (S !== my || S.tab !== k) return;
-            const key = JSON.stringify(it.thumb);
+            if (it.svg) continue;
+            // 樣板：穿在身上那格照現在的顏色、圖樣、胸前圖案畫；其他格照樣板原本的
+            const on = it.slot && String(S.cur[k] || '') === it.id;
+            const gopt = on ? { color: (S.cur.colors || {})[k] || (S.cur.wear || {})[k], print: k === 'top' ? S.cur.print || undefined : undefined, emblem: k === 'top' ? S.cur.emblem || undefined : undefined } : {};
+            const key = it.slot ? JSON.stringify([it.slot, it.id, gopt]) : JSON.stringify(it.thumb);
             let svg = S.thumbs.get(key);
             if (!svg) {
-                svg = await LE().queued(async (rt) => { const r = await rt.outfitThumb(it.thumb, { view: 'front' }); return r ? (r.outerHTML || String(r)) : ''; });
+                svg = await LE().queued(async (rt) => {
+                    const r = it.slot ? await rt.garmentThumb(it.slot, it.id, gopt) : await rt.outfitThumb(it.thumb, { view: 'front' });
+                    return r ? (r.outerHTML || String(r)) : '';
+                });
                 if (S !== my) return;
                 if (svg) S.thumbs.set(key, svg);
             }
             const el = S.root.querySelector('.lss-it[data-id="' + CSS.escape(it.id) + '"] .lss-th');
-            if (el && svg && !el.firstChild) el.innerHTML = svg;
+            if (el && svg) el.innerHTML = svg;
         }
     }
     function pick(k, id, list) {
@@ -316,32 +342,51 @@
             return change(side ? { hair: id, sideHair: side } : { hair: id }, true);
         }
         if (k === 'eyes') return change({ eyeSet: id }, true);
+        // 換樣板：那一格的顏色回到樣板原本的（不然換一件新的還是舊的顏色）；換上衣也拿掉不適用的圖樣
+        if (k === 'top' || k === 'outer' || k === 'bottom' || k === 'shoes') return change(Object.assign({ [k]: id, colors: { [k]: null } }, k === 'top' ? { print: false } : {}));
         return change({ [k]: id });
     }
-    // 顏色：一排色票＋原色＋自己調。帽子那格只在戴了帽子時有用
-    function colorRow(part, k) {
-        const cbox = q('.lss-colors');
-        const now = (S.cur.colors || {})[part] || '';
-        cbox.hidden = false;
-        cbox.innerHTML = '<span class="lss-cl">' + (part === 'hat' ? '帽子顏色' : '顏色') + '</span>' +
-            '<button type="button" class="lss-dot lss-dot-none' + (now ? '' : ' on') + '" data-hex="" title="原本的顏色"><i class="fa-solid fa-ban"></i></button>' +
-            PALETTE.map(h => '<button type="button" class="lss-dot' + (now.toLowerCase() === h ? ' on' : '') + '" data-hex="' + h + '" data-c="' + h + '" title="' + h + '"></button>').join('') +
-            '<label class="lss-dot lss-dot-own' + (now && PALETTE.indexOf(now.toLowerCase()) < 0 ? ' on' : '') + '" title="自己調"><i class="fa-solid fa-eye-dropper"></i><input type="color" value="' + esc(now || '#3b78d8') + '"></label>';
-        paintDots(cbox); cbox.querySelectorAll('button.lss-dot').forEach(b => b.onclick = () => change({ colors: { [part]: b.dataset.hex || null } }));
-        const inp = cbox.querySelector('input[type=color]');
-        inp.onchange = () => change({ colors: { [part]: inp.value } });
-    }
-    function eyeColorRow() {
-        const cbox = q('.lss-colors');
-        const now = S.cur.eyeColor || '';
-        cbox.hidden = false;
-        cbox.innerHTML = '<span class="lss-cl">眼睛顏色</span>' +
-            '<button type="button" class="lss-dot lss-dot-none' + (now ? '' : ' on') + '" data-hex="" title="原本的顏色"><i class="fa-solid fa-ban"></i></button>' +
-            EYE_COLORS.map(h => '<button type="button" class="lss-dot' + (now.toLowerCase() === h ? ' on' : '') + '" data-hex="' + h + '" data-c="' + h + '"></button>').join('') +
-            '<label class="lss-dot lss-dot-own" title="自己調"><i class="fa-solid fa-eye-dropper"></i><input type="color" value="' + esc(now || '#6b4a3a') + '"></label>';
-        paintDots(cbox); cbox.querySelectorAll('button.lss-dot').forEach(b => b.onclick = () => change({ eyeColor: b.dataset.hex || null }));
-        const inp = cbox.querySelector('input[type=color]');
-        inp.onchange = () => change({ eyeColor: inp.value });
+    // 衣架底下那幾排：顏色（色票＋原色＋自己調）；上衣能加的另外排圖樣、胸前圖案；眼睛那頁是眼睛顏色。
+    //   全部用 data-* 標，點了統一在 cbox.onclick 裡換
+    const dotRow = (label, act, now, palette) => '<div class="lss-orow"><span class="lss-cl">' + label + '</span>' +
+        '<button type="button" class="lss-dot lss-dot-none' + (now ? '' : ' on') + '" data-' + act + '="" title="原本的顏色"><i class="fa-solid fa-ban"></i></button>' +
+        palette.map(h => '<button type="button" class="lss-dot' + (String(now).toLowerCase() === h ? ' on' : '') + '" data-' + act + '="' + h + '" data-c="' + h + '" title="' + h + '"></button>').join('') +
+        '<label class="lss-dot lss-dot-own' + (now && palette.indexOf(String(now).toLowerCase()) < 0 ? ' on' : '') + '" title="自己調"><i class="fa-solid fa-eye-dropper"></i><input type="color" data-own="' + act + '" value="' + esc(now || palette[palette.length - 3] || '#3b78d8') + '"></label></div>';
+    const chipRow = (label, act, now, items) => '<div class="lss-orow"><span class="lss-cl">' + label + '</span>' +
+        items.map(o => '<button type="button" class="lss-chip' + (String(now || '') === String(o.id) ? ' on' : '') + '" data-' + act + '="' + esc(o.id) + '">' + esc(o.name) + '</button>').join('') + '</div>';
+    function optRows(k) {
+        const cbox = q('.lss-colors'), tab = TABS.find(t => t.k === k), rows = [], O = S.tpl && S.tpl.options;
+        if (tab.color) rows.push(dotRow(tab.color === 'hat' ? '帽子顏色' : '顏色', 'col', (S.cur.colors || {})[tab.color] || '', PALETTE));
+        if (k === 'top' && S.tpl && O) {
+            const t = S.tpl.top.find(x => x.id === S.cur.top), can = (t && t.can) || {};
+            if (can.emblem) rows.push(chipRow('胸前', 'emb', S.cur.emblem || '', O.emblems));
+            if (can.print) {
+                const pr = S.cur.print || null;
+                rows.push(chipRow('圖樣', 'pk', pr ? pr.kind : '', [{ id: '', name: '沒有' }].concat(O.printKinds)));
+                if (pr && pr.kind === 'single') { rows.push(chipRow('圖案', 'pm', pr.motif || '', O.printMotifs)); rows.push(chipRow('放哪', 'pp', pr.place || '', O.printPlaces)); }
+                if (pr) rows.push(dotRow('圖樣顏色', 'pi', (pr.colors && pr.colors[0]) || '', O.printInks));
+            }
+        }
+        if (k === 'eyes') rows.push(dotRow('眼睛顏色', 'eye', S.cur.eyeColor || '', EYE_COLORS));
+        cbox.hidden = !rows.length;
+        cbox.innerHTML = rows.join('');
+        paintDots(cbox);
+        const part = tab.color;
+        const print = (patch) => { const pr = Object.assign({ kind: 'stripes', seed: 'a', scale: 1, angle: 0, colors: [] }, S.cur.print || {}, patch); if (pr.kind === 'single') { pr.motif = pr.motif || 'star'; pr.place = pr.place || 'chest'; } return change({ print: pr }); };
+        const apply = (act, v) => {
+            if (act === 'col') return change({ colors: { [part]: v || null } });
+            if (act === 'eye') return change({ eyeColor: v || null });
+            if (act === 'emb') return change({ emblem: v });
+            if (act === 'pk') return v ? print({ kind: v }) : change({ print: false });
+            if (act === 'pm') return print({ motif: v });
+            if (act === 'pp') return print({ place: v });
+            if (act === 'pi') return print({ colors: v ? [v] : [] });
+        };
+        cbox.onclick = (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            for (const act of ['col', 'eye', 'emb', 'pk', 'pm', 'pp', 'pi']) if (b.dataset[act] !== undefined) return apply(act, b.dataset[act]);
+        };
+        cbox.querySelectorAll('input[type=color]').forEach(inp => { inp.onchange = () => apply(inp.dataset.own, inp.value); });
     }
 
     async function undo() {
