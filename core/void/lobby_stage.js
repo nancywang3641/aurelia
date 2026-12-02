@@ -1452,7 +1452,7 @@
         // 頭上有高帽、長耳朵的放大一點，身體才跟大家一樣大（內建的六位才有 hk）；擺設模式「人物−/＋」的 applyActorScale 也乘它
         a._hk = skin.hk || null;
         if (a._hk && a.baseH) a.h = Math.round(a.baseH * _actorScale() * a._hk);
-        _swapActorSrc(a, skin.kind === 'sheet' ? { sheet: src } : src, { smooth: !!skin.doll });
+        _swapActorSrc(a, skin.kind === 'sheet' ? { sheet: src } : src, { smooth: !!(skin.doll || skin.smooth) });   // smooth＝不是像素圖（不倒翁、開場挑的常客走路圖）
         _dollLive(a, key, skin);
     }
     // ✂ 不倒翁有沒手沒腳的原圖＋切好的頭身：站著時照衣櫥的呼吸動（lobby_doll_cut.js；走路照舊這張走路圖）

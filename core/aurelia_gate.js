@@ -82,8 +82,8 @@ function build() {
                     '</div></div>' +
                     '<div class="ag-it"><div class="ag-card ag-lookcard">' +
                         '<div class="ag-lbl">小人的樣子</div>' +
-                        '<div class="ag-look"><div class="ag-pv"></div><div class="ag-lt">大廳裡的你就長這樣。頭髮、衣服、表情在裝扮頁換，這裡不用卡著挑。</div></div>' +
-                        '<button class="ag-ghost ag-dress" type="button">到裝扮頁換樣子</button>' +
+                        '<div class="ag-looks"></div>' +
+                        '<button class="ag-ghost ag-dress" type="button">到了再去裝扮頁細調</button>' +
                     '</div></div>' +
                     '<div class="ag-it"><button class="ag-go" type="button">出發</button></div>' +
                 '</section>' +
@@ -158,7 +158,14 @@ function connect() {
 }
 
 /* ================= 第二頁：行李箱 ================= */
-const C = { first: true, name: '', host: 'pwa', look: null, wantDress: false };
+const C = { first: true, name: '', host: 'pwa', look: null, cur: null, pick: null, wantDress: false };
+/* 預設的樣子＝書咖常客拍好的走路圖（素材庫 cafe_dolls_v1/walk，3×4：往下／往左／往右／往上 × 踏一步／站著／踏另一步），
+   跟大廳主角換造型的走路圖同一種格式，挑了直接存成主角的造型；網頁版、朋友的酒館（拿不到衣櫥）也看得到。
+   ref 跟 lobby_cafe_regulars.js 的 DOLL_REF 同一個 commit。頭髮顏色、細的髮型之後在理髮店／裝扮頁換 */
+const DOLL_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@0c996afff9c88746e045fde5ce44c9e42ac0ac83/cafe_dolls_v1/walk/';
+const PRESETS = ['student-girl', 'student-boy', 'street-woman', 'street-man', 'creative-woman', 'creative-man', 'traveler-woman', 'traveler-man'];
+const NPC_H = 209, PLAYER_H = 190;   // 常客那格多高／主角多高（lobby_cafe_regulars.js、lobby_stage.js）：挑了常客的圖，主角跟常客一樣大
+const presetSkin = (id) => ({ kind: 'sheet', ref: { url: DOLL_BASE + id + '.webp' }, preset: id, smooth: true, hk: +(NPC_H / PLAYER_H).toFixed(3) });
 function face(cls, st) { const d = doc.createElement('div'); d.className = 'ag-face ' + cls; Object.assign(d.style, st); return d; }
 function walls(parent, w, h, d, pre) {
     const f = {
@@ -194,27 +201,55 @@ function buildCase() {
     lid.appendChild(top);
     const mc = doc.createElement('div'); mc.className = 'ag-mc'; cs.appendChild(mc);
 }
-/* 大廳小人的樣子畫進兩個地方（箱子裡站起來那個、面板上的小圖）。走路圖取第一列中間那格（朝下站好） */
-function lookHtml(L) {
-    if (!L) return '';
-    if (L.sheet) return '<div class="ag-sheet" style="background-image:url(&quot;' + esc(L.sheet) + '&quot;)"></div>';
-    if (L.src) return '<img alt="" src="' + esc(L.src) + '">';
-    return '';
+/* 小人的樣子：走路圖取第一列中間那格（朝下站好），單張圖整張放。
+   素材庫的圖 jsDelivr 偶爾 403（倉庫超過上限時隨機擋）：先用一張 Image 試，載不到換抓 GitHub raw，跟大廳一樣 */
+function rawOf(u) {
+    const m = /^https:\/\/(?:cdn|fastly|testingcf|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^@/]+)@([^/]+)\/(.+)$/.exec(u);
+    return m ? 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3] + '/' + m[4] : '';
 }
+function paintLook(box, L) {
+    box.textContent = '';
+    if (!L || (!L.sheet && !L.src)) return;
+    const u = L.sheet || L.src, im = new Image();
+    const put = (url) => {
+        if (L.sheet) { const d = doc.createElement('div'); d.className = 'ag-sheet'; d.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")'; box.replaceChildren(d); }
+        else { const i = doc.createElement('img'); i.alt = ''; i.src = url; box.replaceChildren(i); }
+    };
+    im.onload = () => put(im.src);
+    im.onerror = () => { const r = rawOf(u); if (r && im.src !== r) im.src = r; };
+    im.src = u;
+}
+const lookOf = (k) => k ? { sheet: DOLL_BASE + k + '.webp' } : C.look;
 async function loadLook() {
     const LS = win.LobbyStage || window.LobbyStage;
     try { C.look = (LS && LS.playerLook) ? await LS.playerLook() : null; } catch (e) { C.look = null; }
+    try { const sk = LS && LS._b && LS._b.skins ? LS._b.skins()['player'] : null; C.cur = (sk && sk.preset && PRESETS.indexOf(sk.preset) >= 0) ? sk.preset : null; } catch (e) { C.cur = null; }
     if (!root) return;
-    const h = lookHtml(C.look);
-    $('.ag-mc').innerHTML = h; $('.ag-pv').innerHTML = h;
-    // 素材庫的圖 jsDelivr 偶爾 403（倉庫超過上限時隨機擋）：載不到換抓 GitHub raw，跟大廳的 <img> 一樣
-    root.querySelectorAll('.ag-mc img, .ag-pv img').forEach(im => {
-        im.onerror = () => {
-            im.onerror = null;
-            const m = /^https:\/\/(?:cdn|fastly|testingcf|gcore)\.jsdelivr\.net\/gh\/([^/]+)\/([^@/]+)@([^/]+)\/(.+)$/.exec(im.src);
-            if (m) im.src = 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3] + '/' + m[4];
-        };
+    C.pick = C.cur;
+    renderLooks();
+}
+// 一排可以挑的樣子：現在的（裝扮頁換過的造型或剪影；現在就是預設那幾位之一的話不另列）＋預設那幾位
+function renderLooks() {
+    const row = $('.ag-looks'); if (!row) return;
+    row.textContent = '';
+    const keys = (C.cur ? [] : ['']).concat(PRESETS);
+    keys.forEach(k => {
+        const b = doc.createElement('button');
+        b.type = 'button'; b.className = 'ag-th' + ((C.pick || '') === k ? ' on' : ''); b.dataset.k = k;
+        b.title = k ? '換成這個樣子' : '現在的樣子';
+        b.onclick = () => { C.pick = k || null; row.querySelectorAll('.ag-th').forEach(x => x.classList.toggle('on', x === b)); paintLook($('.ag-mc'), lookOf(C.pick)); play('chime', 1.5); };
+        paintLook(b, lookOf(k || null));
+        row.appendChild(b);
     });
+    paintLook($('.ag-mc'), lookOf(C.pick));
+}
+// 出發時：挑了跟現在不一樣的預設樣子＝存成主角的造型，大廳裡那個小人馬上換
+function saveLook() {
+    if (!C.pick || C.pick === C.cur) return;
+    const LS = win.LobbyStage || window.LobbyStage, b = LS && LS._b;
+    if (!b || !b.saveSkin) return;
+    if (!b.saveSkin('player', presetSkin(C.pick))) return;
+    try { const p = LS._S && LS._S.player; if (p && b.applySkin) b.applySkin(p, 'player'); } catch (e) { console.warn('[開場] 大廳小人沒換成', e); }
 }
 function renderTag() {
     const inp = $('.ag-name');
@@ -265,7 +300,7 @@ function startCase() {
         C.wantDress = !C.wantDress;
         const b = $('.ag-dress');
         b.classList.toggle('on', C.wantDress);
-        b.textContent = C.wantDress ? '到了先開裝扮頁 ✓' : '到裝扮頁換樣子';
+        b.textContent = C.wantDress ? '到了先開裝扮頁 ✓' : '到了再去裝扮頁細調';
     };
 }
 function burst() {
@@ -330,7 +365,7 @@ function depart() {
     let t = 1500;
     if (showLine) { later(() => typeLine('上一次打包的人，帶走的是自己。'), t); t += 3300; }
     later(() => {
-        saveName();
+        saveName(); saveLook();
         const A = win.AUI || window.AUI;
         if (A && A.lsSet) A.lsSet(SEEN_KEY, String(Date.now()), '開場看過的紀錄');
         $('.ag-dest .d1').textContent = wasFirst ? '第一次醒來' : '上線';

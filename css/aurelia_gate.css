@@ -150,11 +150,13 @@
 @media (prefers-reduced-motion:reduce){#aurelia-gate .ag-wrap:not(.ag-opened):not(.ag-closing) .ag-scene{animation:none;opacity:.85}}
 
 /* 箱子裡站起來的小人＝大廳裡的那個（裝扮頁換過的造型，沒有就是剪影） */
-#aurelia-gate .ag-mc{position:absolute;left:50%;top:6px;width:120px;height:166px;margin-left:-60px;transform-origin:50% 100%;
+/* 腳站在箱底偏後（top＋height≈箱子深度的六成）：太靠前會被前面那片箱壁擋掉下半身 */
+#aurelia-gate .ag-mc{position:absolute;left:50%;top:-44px;width:120px;height:166px;margin-left:-60px;transform-origin:50% 100%;
   transform:translateZ(3px) rotateX(-56deg) scale(0);transition:transform .55s cubic-bezier(.3,1.6,.5,1),opacity .4s;pointer-events:none;
   display:flex;align-items:flex-end;justify-content:center}
 #aurelia-gate .ag-mc img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(34,49,77,.18))}
-#aurelia-gate .ag-mc .ag-sheet{width:100%;height:100%;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
+/* 走路圖一格照原本的比例（常客那批 423×487），貼著底放，不拉長 */
+#aurelia-gate .ag-mc .ag-sheet{width:100%;height:auto;aspect-ratio:423/487;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
 #aurelia-gate .ag-opened .ag-mc{transform:translateZ(3px) rotateX(-56deg) scale(1);transition-delay:.55s}
 #aurelia-gate .ag-mc.jump{transform:translateZ(3px) rotateX(-56deg) translateY(-280px) scale(.55)!important;opacity:0;transition:transform .7s cubic-bezier(.4,-0.4,.6,1),opacity .5s .3s!important}
 #aurelia-gate .ag-pt{position:absolute;width:7px;height:7px;background:var(--ag-blue2);border:1.5px solid var(--ag-ink);pointer-events:none;animation:ag-rise 1.6s ease-out forwards}
@@ -193,11 +195,12 @@
 #aurelia-gate .ag-slip .ag-row b{color:var(--ag-deep)}
 #aurelia-gate .ag-stamp{position:absolute;right:14px;top:10px;border:2px solid var(--ag-coral);color:var(--ag-coral);font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;transform:rotate(-10deg);opacity:.8;letter-spacing:.1em}
 #aurelia-gate .ag-lbl{font-size:12px;color:var(--ag-mute);letter-spacing:.15em;margin:2px 0 8px}
-#aurelia-gate .ag-look{display:flex;gap:14px;align-items:center}
-#aurelia-gate .ag-look .ag-pv{flex:0 0 72px;height:96px;border:2px solid var(--ag-pale);border-radius:12px;background:#f7faff;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:4px}
-#aurelia-gate .ag-look .ag-pv img{max-width:100%;max-height:100%;object-fit:contain}
-#aurelia-gate .ag-look .ag-pv .ag-sheet{width:100%;height:100%;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
-#aurelia-gate .ag-look .ag-lt{flex:1;min-width:0;font-size:12px;color:#5d7396;line-height:1.6}
+/* 一排可以挑的樣子（現在的＋預設那幾位），太多就左右滑 */
+#aurelia-gate .ag-looks{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+#aurelia-gate .ag-th{flex:0 0 58px;height:76px;border:2px solid var(--ag-pale);border-radius:12px;background:#f7faff;cursor:pointer;padding:3px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;transition:border-color .15s,background .15s}
+#aurelia-gate .ag-th.on{border-color:var(--ag-blue);background:#eaf2ff;box-shadow:0 0 0 2px rgba(59,120,216,.2)}
+#aurelia-gate .ag-th img{max-width:100%;max-height:100%;object-fit:contain}
+#aurelia-gate .ag-th .ag-sheet{width:100%;height:auto;aspect-ratio:423/487;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
 #aurelia-gate .ag-go{width:100%;padding:14px;font-size:17px;font-weight:700;letter-spacing:.3em;color:#fff;background:var(--ag-blue);border:2px solid var(--ag-ink);border-radius:14px;box-shadow:5px 5px 0 var(--ag-deep);cursor:pointer;transition:transform .1s,box-shadow .1s}
 #aurelia-gate .ag-go:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ag-deep)}
 #aurelia-gate .ag-ghost{margin-top:8px;width:100%;padding:9px;font-size:13px;color:var(--ag-blue);background:rgba(255,255,255,.7);border:2px dashed var(--ag-blue2);border-radius:12px;cursor:pointer}
@@ -233,11 +236,10 @@
   #aurelia-gate .ag-slip{font-size:12.5px}
   #aurelia-gate .ag-slip h4{margin-bottom:4px;padding-bottom:4px}
   #aurelia-gate .ag-slip .ag-row{padding:1px 0}
-  /* 樣子卡在手機上排成一列：小圖＋換樣子的鈕，說明字收起來 */
-  #aurelia-gate .ag-lookcard{display:flex;align-items:center;gap:12px}
-  #aurelia-gate .ag-lookcard .ag-lbl,#aurelia-gate .ag-look .ag-lt{display:none}
-  #aurelia-gate .ag-look .ag-pv{flex-basis:46px;height:58px}
-  #aurelia-gate .ag-lookcard .ag-ghost{margin-top:0;padding:9px}
+  /* 樣子卡在手機上：標題收起來、小圖小一號 */
+  #aurelia-gate .ag-lookcard .ag-lbl{display:none}
+  #aurelia-gate .ag-th{flex-basis:46px;height:60px}
+  #aurelia-gate .ag-lookcard .ag-ghost{margin-top:4px;padding:7px}
   #aurelia-gate .ag-psub{display:none}
   #aurelia-gate .ag-go{padding:11px}
 }
