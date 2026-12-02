@@ -677,6 +677,7 @@
         return /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, g + fz + '</svg>') : svg + g + fz;
     }
     RF.installAction = installAction;
+    RF._grabG = _grabG;
     var _decorators = [];
     RF.addDecorator = function(fn) {
         _decorators.push(fn);
@@ -1054,6 +1055,1475 @@
             keys: keys
         };
     })();
+    ACTIONS.brewDrink = {
+        name: '泡咖啡',
+        len: 7.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .12,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -64,
+                        dy: -28,
+                        rot: -12
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .22,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -7,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -36,
+                        rot: -20
+                    },
+                    {}
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .36,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -6,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: -62,
+                        dy: -26,
+                        rot: -10
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .42,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -22
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .48,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -14,
+                        dy: -8
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .58,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 4,
+                    dy: -1
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -16,
+                        dy: -10
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .68,
+                body: {
+                    rot: 0
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -12,
+                        dy: -8
+                    }
+                ],
+                expr: 'hum'
+            },
+            {
+                t: .78,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -14,
+                        dy: -8
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .86,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -42,
+                        dy: -18
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .14,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 3
+                },
+                fists: [
+                    {
+                        dx: 34,
+                        dy: -76
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .36,
+                body: {
+                    rot: 3,
+                    dy: 1
+                },
+                head: {
+                    rot: 4,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 38,
+                        dy: -82
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .48,
+                body: {
+                    rot: 0
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: 24,
+                        dy: -52
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .58,
+                body: {
+                    rot: -2
+                },
+                head: {
+                    rot: 4,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: 18,
+                        dy: -66
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .78,
+                body: {
+                    rot: 0
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: 24,
+                        dy: -52
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .88,
+                body: {
+                    rot: 1
+                },
+                fists: [
+                    {
+                        dx: 30,
+                        dy: -60
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        foreBack: [
+            .08,
+            .88
+        ],
+        toMouth: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .40,
+                v: 0
+            },
+            {
+                t: .48,
+                v: .72
+            },
+            {
+                t: .58,
+                v: 1
+            },
+            {
+                t: .68,
+                v: .68
+            },
+            {
+                t: .78,
+                v: .72
+            },
+            {
+                t: .86,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        mouthOff: [
+            -14,
+            24
+        ],
+        mugHeld: [
+            .40,
+            .86
+        ]
+    };
+    ACTIONS.chopVeg = {
+        name: '切菜',
+        len: 6.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .1,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -54,
+                        dy: -20,
+                        rot: -8
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .17,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -9,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -58,
+                        dy: -26,
+                        rot: -12
+                    },
+                    {
+                        dx: -80,
+                        dy: -22
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .5,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -9,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -62,
+                        dy: -26,
+                        rot: -12
+                    },
+                    {
+                        dx: -82,
+                        dy: -22
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .84,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -9,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -66,
+                        dy: -26,
+                        rot: -12
+                    },
+                    {
+                        dx: -84,
+                        dy: -22
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .9,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -54,
+                        dy: -20,
+                        rot: -8
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .1,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 3
+                },
+                fists: [
+                    {
+                        dx: 50,
+                        dy: -60
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .17,
+                body: {
+                    rot: 4,
+                    dy: 1
+                },
+                head: {
+                    rot: 6,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 82,
+                        dy: -96,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .84,
+                body: {
+                    rot: 4,
+                    dy: 1
+                },
+                head: {
+                    rot: 6,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 82,
+                        dy: -96,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .9,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 3
+                },
+                fists: [
+                    {
+                        dx: 50,
+                        dy: -60
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        foreBack: [
+            .08,
+            .92
+        ],
+        chop: {
+            u0: .18,
+            u1: .83,
+            hz: 2.6,
+            amp: 10
+        },
+        cut: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .18,
+                v: 0
+            },
+            {
+                t: .83,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 1
+            }
+        ],
+        knifeHeld: [
+            .11,
+            .89
+        ]
+    };
+    ACTIONS.cookStir = {
+        name: '煮東西',
+        len: 6.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .08,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .14,
+                head: {
+                    rot: -6
+                },
+                fists: [
+                    {
+                        dx: -92,
+                        dy: -68,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .2,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -92,
+                        dy: -68,
+                        rot: -15
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .84,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -92,
+                        dy: -68,
+                        rot: -15
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .9,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .08,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 3
+                },
+                fists: [
+                    {
+                        dx: 30,
+                        dy: -40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .14,
+                body: {
+                    rot: 4
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: 46,
+                        dy: -112,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .2,
+                body: {
+                    rot: 5,
+                    dy: 1
+                },
+                head: {
+                    rot: 8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 46,
+                        dy: -112,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .84,
+                body: {
+                    rot: 5,
+                    dy: 1
+                },
+                head: {
+                    rot: 8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 46,
+                        dy: -112,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .9,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 3
+                },
+                fists: [
+                    {
+                        dx: 30,
+                        dy: -40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        stir: {
+            u0: .2,
+            u1: .84,
+            turns: 5,
+            rx: 9,
+            ry: 5
+        },
+        foreBack: [
+            .1,
+            .92
+        ],
+        fire: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .06,
+                v: 0
+            },
+            {
+                t: .1,
+                v: 1
+            },
+            {
+                t: .9,
+                v: 1
+            },
+            {
+                t: .94,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ]
+    };
+    ACTIONS.drinkBottle = {
+        name: '喝保特瓶水',
+        len: 6.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -5
+                },
+                fists: [
+                    {
+                        dx: -66,
+                        dy: 30,
+                        rot: -6
+                    },
+                    {}
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .30,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -5
+                },
+                fists: [
+                    {
+                        dx: -66,
+                        dy: 30,
+                        rot: -6
+                    },
+                    {}
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .38,
+                body: {
+                    rot: -1
+                },
+                head: {
+                    rot: 0
+                },
+                fists: [
+                    {
+                        dx: -34,
+                        dy: -26
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .48,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 9
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -30
+                    },
+                    {}
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .60,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 11,
+                    dy: .6
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -30
+                    },
+                    {}
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .72,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 9
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -30
+                    },
+                    {}
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .82,
+                body: {
+                    rot: 0
+                },
+                head: {
+                    rot: 0
+                },
+                fists: [
+                    {
+                        dx: -20,
+                        dy: -12
+                    },
+                    {}
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .92,
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -6
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: 30,
+                        dy: -40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .30,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: 30,
+                        dy: -40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .38,
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -62
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .48,
+                head: {
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 56,
+                        dy: -120
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .72,
+                head: {
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 56,
+                        dy: -120
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .84,
+                fists: [
+                    {
+                        dx: 18,
+                        dy: -40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        foreBack: [
+            .08,
+            .86
+        ],
+        toMouth: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .38,
+                v: 0
+            },
+            {
+                t: .48,
+                v: 1
+            },
+            {
+                t: .72,
+                v: 1
+            },
+            {
+                t: .82,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        mouthOff: [
+            -45,
+            -45
+        ],
+        bottleRot: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .38,
+                v: 0
+            },
+            {
+                t: .48,
+                v: 1
+            },
+            {
+                t: .72,
+                v: 1
+            },
+            {
+                t: .82,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        bottleWater: [
+            {
+                t: 0,
+                v: .3
+            },
+            {
+                t: .12,
+                v: .3
+            },
+            {
+                t: .30,
+                v: .92
+            },
+            {
+                t: .48,
+                v: .92
+            },
+            {
+                t: .72,
+                v: .5
+            },
+            {
+                t: 1,
+                v: .5
+            }
+        ],
+        pour: [
+            .12,
+            .30
+        ]
+    };
+    ACTIONS.eatSnack = {
+        name: '偷吃點心',
+        len: 7.2,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .08,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -70,
+                        dy: -40,
+                        rot: -20
+                    }
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -8,
+                        dy: -36,
+                        rot: -10
+                    }
+                ]
+            },
+            {
+                t: .26,
+                body: {
+                    rot: -5,
+                    dy: 2
+                },
+                head: {
+                    rot: -10,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -22
+                    },
+                    {
+                        dx: -20,
+                        dy: -14
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .34,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -16
+                    },
+                    {
+                        dx: -10,
+                        dy: -40,
+                        rot: -10
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .42,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -22,
+                        dy: -16
+                    },
+                    {
+                        dx: -70,
+                        dy: -40,
+                        rot: -20
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .50,
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -10,
+                        dy: -8
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .58,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -5,
+                    dy: 1
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -12,
+                        dy: -10
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .66,
+                body: {
+                    rot: 1,
+                    dy: 0
+                },
+                head: {
+                    rot: 3,
+                    dy: -1
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -10,
+                        dy: -8
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .74,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -5,
+                    dy: 1
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -12,
+                        dy: -10
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .84,
+                body: {
+                    rot: 2,
+                    dy: -1
+                },
+                head: {
+                    rot: 5,
+                    dy: -1
+                },
+                fists: [
+                    {
+                        dx: -16,
+                        dy: -14
+                    },
+                    {
+                        dx: 12,
+                        dy: -12
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .08,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 5
+                },
+                fists: [
+                    {
+                        dx: 38,
+                        dy: -100,
+                        rot: 15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    rot: 5
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: 78,
+                        dy: -80,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .26,
+                body: {
+                    dy: 2
+                },
+                head: {
+                    dy: 4
+                },
+                expr: 'beam'
+            },
+            {
+                t: .34,
+                body: {
+                    rot: 5
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: 78,
+                        dy: -80,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .42,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 5
+                },
+                fists: [
+                    {
+                        dx: 40,
+                        dy: -100,
+                        rot: 15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        door: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .10,
+                v: 0
+            },
+            {
+                t: .18,
+                v: .8
+            },
+            {
+                t: .22,
+                v: 1
+            },
+            {
+                t: .34,
+                v: 1
+            },
+            {
+                t: .42,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        move: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .20,
+                v: 0
+            },
+            {
+                t: .25,
+                v: 1
+            },
+            {
+                t: .30,
+                v: 1
+            },
+            {
+                t: .34,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        toMouth: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .46,
+                v: 0
+            },
+            {
+                t: .52,
+                v: .72
+            },
+            {
+                t: .58,
+                v: 1
+            },
+            {
+                t: .66,
+                v: .68
+            },
+            {
+                t: .74,
+                v: 1
+            },
+            {
+                t: .82,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        mouthOff: [
+            -14,
+            22
+        ],
+        tap: {
+            u0: .56,
+            u1: .78,
+            hz: 3.0,
+            amp: 2.2
+        },
+        snackHeld: [
+            .26,
+            .82
+        ],
+        snackBite: .60
+    };
     ACTIONS.openFridge = {
         name: '開冰箱',
         len: 4.6,
@@ -1399,629 +2869,6 @@
             },
             {
                 t: .72,
-                v: 0
-            },
-            {
-                t: 1,
-                v: 0
-            }
-        ]
-    };
-    ACTIONS.chopVeg = {
-        name: '切菜',
-        len: 6.0,
-        view: 'side',
-        keys: [
-            {
-                t: 0
-            },
-            {
-                t: .1,
-                head: {
-                    rot: -4
-                },
-                fists: [
-                    {
-                        dx: -54,
-                        dy: -20,
-                        rot: -8
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .17,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -9,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -58,
-                        dy: -26,
-                        rot: -12
-                    },
-                    {
-                        dx: -80,
-                        dy: -22
-                    }
-                ],
-                expr: 'calm'
-            },
-            {
-                t: .5,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -9,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -62,
-                        dy: -26,
-                        rot: -12
-                    },
-                    {
-                        dx: -82,
-                        dy: -22
-                    }
-                ],
-                expr: 'happy'
-            },
-            {
-                t: .84,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -9,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -66,
-                        dy: -26,
-                        rot: -12
-                    },
-                    {
-                        dx: -84,
-                        dy: -22
-                    }
-                ],
-                expr: 'happy'
-            },
-            {
-                t: .9,
-                head: {
-                    rot: -4
-                },
-                fists: [
-                    {
-                        dx: -54,
-                        dy: -20,
-                        rot: -8
-                    },
-                    {}
-                ]
-            },
-            {
-                t: 1,
-                expr: 'happy'
-            }
-        ],
-        keysBack: [
-            {
-                t: 0
-            },
-            {
-                t: .1,
-                body: {
-                    rot: 2
-                },
-                head: {
-                    rot: 3
-                },
-                fists: [
-                    {
-                        dx: 50,
-                        dy: -60
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .17,
-                body: {
-                    rot: 4,
-                    dy: 1
-                },
-                head: {
-                    rot: 6,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: 82,
-                        dy: -96,
-                        rot: 10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .84,
-                body: {
-                    rot: 4,
-                    dy: 1
-                },
-                head: {
-                    rot: 6,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: 82,
-                        dy: -96,
-                        rot: 10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .9,
-                body: {
-                    rot: 2
-                },
-                head: {
-                    rot: 3
-                },
-                fists: [
-                    {
-                        dx: 50,
-                        dy: -60
-                    },
-                    {}
-                ]
-            },
-            {
-                t: 1
-            }
-        ],
-        foreBack: [
-            .08,
-            .92
-        ],
-        chop: {
-            u0: .18,
-            u1: .83,
-            hz: 2.6,
-            amp: 10
-        },
-        cut: [
-            {
-                t: 0,
-                v: 0
-            },
-            {
-                t: .18,
-                v: 0
-            },
-            {
-                t: .83,
-                v: 1
-            },
-            {
-                t: 1,
-                v: 1
-            }
-        ],
-        knifeHeld: [
-            .11,
-            .89
-        ]
-    };
-    ACTIONS.toPot = {
-        name: '下鍋',
-        len: 3.2,
-        view: 'side',
-        keys: [
-            {
-                t: 0,
-                fists: [
-                    {
-                        dx: -30,
-                        dy: -28,
-                        rot: -10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .2,
-                head: {
-                    rot: -6
-                },
-                fists: [
-                    {
-                        dx: -86,
-                        dy: -82,
-                        rot: -10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .38,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -8,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -88,
-                        dy: -80,
-                        rot: -50
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .58,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -8,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -88,
-                        dy: -80,
-                        rot: -50
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .74,
-                head: {
-                    rot: -3
-                },
-                fists: [
-                    {
-                        dx: -36,
-                        dy: -12
-                    },
-                    {}
-                ],
-                expr: 'happy'
-            },
-            {
-                t: 1,
-                expr: 'happy'
-            }
-        ],
-        keysBack: [
-            {
-                t: 0,
-                fists: [
-                    {
-                        dx: 20,
-                        dy: -50
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .2,
-                body: {
-                    rot: 4
-                },
-                head: {
-                    rot: 6
-                },
-                fists: [
-                    {
-                        dx: 46,
-                        dy: -118,
-                        rot: 10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .58,
-                body: {
-                    rot: 4
-                },
-                head: {
-                    rot: 6
-                },
-                fists: [
-                    {
-                        dx: 46,
-                        dy: -118,
-                        rot: 40
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .74,
-                fists: [
-                    {
-                        dx: 24,
-                        dy: -40
-                    },
-                    {}
-                ]
-            },
-            {
-                t: 1
-            }
-        ],
-        foreBack: [
-            .1,
-            .76
-        ],
-        handful: [
-            0,
-            .42
-        ],
-        drop: [
-            .36,
-            .6
-        ],
-        potVeg: [
-            {
-                t: 0,
-                v: 0
-            },
-            {
-                t: .4,
-                v: 0
-            },
-            {
-                t: .6,
-                v: 1
-            },
-            {
-                t: 1,
-                v: 1
-            }
-        ]
-    };
-    ACTIONS.cookStir = {
-        name: '煮東西',
-        len: 6.0,
-        view: 'side',
-        keys: [
-            {
-                t: 0
-            },
-            {
-                t: .08,
-                head: {
-                    rot: -3
-                },
-                fists: [
-                    {
-                        dx: -40,
-                        dy: -10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .14,
-                head: {
-                    rot: -6
-                },
-                fists: [
-                    {
-                        dx: -92,
-                        dy: -68,
-                        rot: -15
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .2,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -8,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -92,
-                        dy: -68,
-                        rot: -15
-                    },
-                    {}
-                ],
-                expr: 'happy'
-            },
-            {
-                t: .84,
-                body: {
-                    rot: -4,
-                    dy: 1
-                },
-                head: {
-                    rot: -8,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: -92,
-                        dy: -68,
-                        rot: -15
-                    },
-                    {}
-                ],
-                expr: 'happy'
-            },
-            {
-                t: .9,
-                head: {
-                    rot: -3
-                },
-                fists: [
-                    {
-                        dx: -40,
-                        dy: -10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: 1
-            }
-        ],
-        keysBack: [
-            {
-                t: 0
-            },
-            {
-                t: .08,
-                body: {
-                    rot: 2
-                },
-                head: {
-                    rot: 3
-                },
-                fists: [
-                    {
-                        dx: 30,
-                        dy: -40
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .14,
-                body: {
-                    rot: 4
-                },
-                head: {
-                    rot: 6
-                },
-                fists: [
-                    {
-                        dx: 46,
-                        dy: -112,
-                        rot: 10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .2,
-                body: {
-                    rot: 5,
-                    dy: 1
-                },
-                head: {
-                    rot: 8,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: 46,
-                        dy: -112,
-                        rot: 10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .84,
-                body: {
-                    rot: 5,
-                    dy: 1
-                },
-                head: {
-                    rot: 8,
-                    dy: 2
-                },
-                fists: [
-                    {
-                        dx: 46,
-                        dy: -112,
-                        rot: 10
-                    },
-                    {}
-                ]
-            },
-            {
-                t: .9,
-                body: {
-                    rot: 2
-                },
-                head: {
-                    rot: 3
-                },
-                fists: [
-                    {
-                        dx: 30,
-                        dy: -40
-                    },
-                    {}
-                ]
-            },
-            {
-                t: 1
-            }
-        ],
-        stir: {
-            u0: .2,
-            u1: .84,
-            turns: 5,
-            rx: 9,
-            ry: 5
-        },
-        foreBack: [
-            .1,
-            .92
-        ],
-        fire: [
-            {
-                t: 0,
-                v: 0
-            },
-            {
-                t: .06,
-                v: 0
-            },
-            {
-                t: .1,
-                v: 1
-            },
-            {
-                t: .9,
-                v: 1
-            },
-            {
-                t: .94,
                 v: 0
             },
             {
@@ -2502,6 +3349,1831 @@
             }
         ]
     };
+    ACTIONS.toPot = {
+        name: '下鍋',
+        len: 3.2,
+        view: 'side',
+        keys: [
+            {
+                t: 0,
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -28,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .2,
+                head: {
+                    rot: -6
+                },
+                fists: [
+                    {
+                        dx: -86,
+                        dy: -82,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .38,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -88,
+                        dy: -80,
+                        rot: -50
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .58,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -88,
+                        dy: -80,
+                        rot: -50
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .74,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -36,
+                        dy: -12
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0,
+                fists: [
+                    {
+                        dx: 20,
+                        dy: -50
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .2,
+                body: {
+                    rot: 4
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: 46,
+                        dy: -118,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .58,
+                body: {
+                    rot: 4
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: 46,
+                        dy: -118,
+                        rot: 40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .74,
+                fists: [
+                    {
+                        dx: 24,
+                        dy: -40
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        foreBack: [
+            .1,
+            .76
+        ],
+        handful: [
+            0,
+            .42
+        ],
+        drop: [
+            .36,
+            .6
+        ],
+        potVeg: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .4,
+                v: 0
+            },
+            {
+                t: .6,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 1
+            }
+        ]
+    };
+    ACTIONS.trashOut = {
+        name: '倒垃圾',
+        len: 4.5,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .14,
+                head: {
+                    rot: -5
+                },
+                fists: [
+                    {
+                        dx: -16,
+                        dy: 4
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .30,
+                body: {
+                    rot: -9,
+                    dy: 6
+                },
+                head: {
+                    rot: -14,
+                    dy: 6
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: 30,
+                        rot: 14
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .40,
+                body: {
+                    rot: -9,
+                    dy: 6
+                },
+                head: {
+                    rot: -14,
+                    dy: 6
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: 28,
+                        rot: 14
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .56,
+                body: {
+                    rot: 1,
+                    dy: -1
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -42,
+                        dy: -4,
+                        rot: -4
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .72,
+                body: {
+                    rot: 0
+                },
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -36,
+                        dy: 2
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .92,
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -36,
+                        dy: 2
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .14,
+                body: {
+                    dy: 2
+                }
+            },
+            {
+                t: .34,
+                body: {
+                    dy: 7
+                },
+                head: {
+                    dy: 6
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -12
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .56,
+                body: {
+                    dy: 0
+                },
+                fists: [
+                    {
+                        dx: 28,
+                        dy: 4
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .85,
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        lid: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .10,
+                v: 0
+            },
+            {
+                t: .20,
+                v: 1
+            },
+            {
+                t: .56,
+                v: 1
+            },
+            {
+                t: .66,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        bagHeld: [
+            .38,
+            .94
+        ]
+    };
+    ACTIONS.washDishes = {
+        name: '洗碗收拾',
+        len: 7.5,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -28,
+                        rot: -14
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -7,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -52,
+                        dy: -16,
+                        rot: -6
+                    },
+                    {
+                        dx: -36,
+                        dy: -14
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .34,
+                body: {
+                    rot: -4,
+                    dy: 2
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -20,
+                        rot: -10
+                    },
+                    {
+                        dx: -38,
+                        dy: -16
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .50,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -5,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: -54,
+                        dy: -18,
+                        rot: -8
+                    },
+                    {
+                        dx: -36,
+                        dy: -14
+                    }
+                ],
+                expr: 'hum'
+            },
+            {
+                t: .64,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -4,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: -50,
+                        dy: -22,
+                        rot: -12
+                    },
+                    {
+                        dx: -34,
+                        dy: -16
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .72,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -7,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -52,
+                        dy: -16,
+                        rot: -6
+                    },
+                    {
+                        dx: -36,
+                        dy: -14
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .80,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -28,
+                        rot: -14
+                    },
+                    {}
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .88,
+                body: {
+                    rot: 1
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -24,
+                        dy: 6
+                    },
+                    {
+                        dx: -16,
+                        dy: 6
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .96,
+                head: {
+                    rot: 3
+                },
+                expr: 'beam'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: 3
+                },
+                fists: [
+                    {
+                        dx: 34,
+                        dy: -74
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -3,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -62
+                    },
+                    {
+                        dx: -20,
+                        dy: -56
+                    }
+                ]
+            },
+            {
+                t: .36,
+                body: {
+                    rot: 3,
+                    dy: 1
+                },
+                head: {
+                    rot: 4,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 32,
+                        dy: -66
+                    },
+                    {
+                        dx: -16,
+                        dy: -60
+                    }
+                ]
+            },
+            {
+                t: .54,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -4,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: 24,
+                        dy: -60
+                    },
+                    {
+                        dx: -22,
+                        dy: -58
+                    }
+                ]
+            },
+            {
+                t: .72,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -3,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -62
+                    },
+                    {
+                        dx: -20,
+                        dy: -56
+                    }
+                ]
+            },
+            {
+                t: .82,
+                body: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: 34,
+                        dy: -74
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .92,
+                body: {
+                    rot: 0
+                },
+                head: {
+                    rot: 2
+                },
+                expr: 'beam'
+            },
+            {
+                t: 1
+            }
+        ],
+        backBoth: true,
+        foreBoth: [
+            .08,
+            .84
+        ],
+        stir: {
+            u0: .18,
+            u1: .68,
+            turns: 6,
+            rx: 8,
+            ry: 5
+        },
+        water: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .09,
+                v: 0
+            },
+            {
+                t: .14,
+                v: 1
+            },
+            {
+                t: .78,
+                v: 1
+            },
+            {
+                t: .83,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        suds: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .18,
+                v: 0
+            },
+            {
+                t: .26,
+                v: 1
+            },
+            {
+                t: .70,
+                v: 1
+            },
+            {
+                t: .80,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        dishHeld: [
+            .16,
+            .74
+        ],
+        shake: {
+            u0: .84,
+            u1: .92,
+            hz: 6,
+            amp: 6
+        }
+    };
+    ACTIONS.brushTeeth = {
+        name: '刷牙',
+        len: 7.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .08,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -80,
+                        dy: -18,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .12,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -80,
+                        dy: -18,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .2,
+                head: {
+                    rot: -2
+                }
+            },
+            {
+                t: .66,
+                head: {
+                    rot: -2
+                }
+            },
+            {
+                t: .72,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -9,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -80,
+                        dy: -18,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .84,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -9,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -80,
+                        dy: -18,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .9,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -80,
+                        dy: -18,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .95,
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        toMouth: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .12,
+                v: 0
+            },
+            {
+                t: .2,
+                v: 1
+            },
+            {
+                t: .66,
+                v: 1
+            },
+            {
+                t: .72,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        mouthOff: [
+            -50,
+            10
+        ],
+        stir: {
+            u0: .22,
+            u1: .64,
+            turns: 18,
+            rx: 5,
+            ry: 1.5
+        },
+        held: [
+            .11,
+            .89
+        ],
+        foam: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .24,
+                v: 0
+            },
+            {
+                t: .34,
+                v: 1
+            },
+            {
+                t: .68,
+                v: 1
+            },
+            {
+                t: .74,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        water: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .72,
+                v: 0
+            },
+            {
+                t: .74,
+                v: 1
+            },
+            {
+                t: .84,
+                v: 1
+            },
+            {
+                t: .86,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ]
+    };
+    ACTIONS.dryHands = {
+        name: '擦手',
+        len: 5.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .1,
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -58,
+                        dy: -34,
+                        rot: -15
+                    },
+                    {
+                        dx: -52,
+                        dy: -30,
+                        rot: -15
+                    }
+                ]
+            },
+            {
+                t: .17,
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -58,
+                        dy: -34,
+                        rot: -15
+                    },
+                    {
+                        dx: -52,
+                        dy: -30,
+                        rot: -15
+                    }
+                ]
+            },
+            {
+                t: .27,
+                head: {
+                    rot: -6,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -34,
+                        dy: -22
+                    },
+                    {
+                        dx: -28,
+                        dy: -20
+                    }
+                ]
+            },
+            {
+                t: .68,
+                head: {
+                    rot: -6,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -34,
+                        dy: -22
+                    },
+                    {
+                        dx: -28,
+                        dy: -20
+                    }
+                ]
+            },
+            {
+                t: .78,
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -58,
+                        dy: -34,
+                        rot: -15
+                    },
+                    {
+                        dx: -52,
+                        dy: -30,
+                        rot: -15
+                    }
+                ]
+            },
+            {
+                t: .84,
+                head: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -58,
+                        dy: -34,
+                        rot: -15
+                    },
+                    {
+                        dx: -52,
+                        dy: -30,
+                        rot: -15
+                    }
+                ]
+            },
+            {
+                t: .92,
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .1,
+                head: {
+                    rot: -4,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -96
+                    },
+                    {
+                        dx: -26,
+                        dy: -96
+                    }
+                ]
+            },
+            {
+                t: .17,
+                head: {
+                    rot: -4,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -96
+                    },
+                    {
+                        dx: -26,
+                        dy: -96
+                    }
+                ]
+            },
+            {
+                t: .27,
+                head: {
+                    rot: 0,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -40
+                    },
+                    {
+                        dx: 12,
+                        dy: -40
+                    }
+                ]
+            },
+            {
+                t: .68,
+                head: {
+                    rot: 0,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -40
+                    },
+                    {
+                        dx: 12,
+                        dy: -40
+                    }
+                ]
+            },
+            {
+                t: .78,
+                head: {
+                    rot: -4,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -96
+                    },
+                    {
+                        dx: -26,
+                        dy: -96
+                    }
+                ]
+            },
+            {
+                t: .84,
+                head: {
+                    rot: -4,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: 26,
+                        dy: -96
+                    },
+                    {
+                        dx: -26,
+                        dy: -96
+                    }
+                ]
+            },
+            {
+                t: .92,
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        backBoth: true,
+        foreBoth: [
+            .06,
+            .88
+        ],
+        towelHeld: [
+            .16,
+            .8
+        ],
+        rub: {
+            u0: .3,
+            u1: .66,
+            hz: 3,
+            amp: 5
+        }
+    };
+    ACTIONS.robeOff = {
+        name: '脫浴袍',
+        len: 5.0,
+        view: 'back',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .06,
+                body: {
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -10
+                    },
+                    {
+                        dx: 12,
+                        dy: -10
+                    }
+                ]
+            },
+            {
+                t: .16,
+                body: {
+                    dy: -8
+                },
+                head: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: -24,
+                        dy: -26
+                    },
+                    {
+                        dx: 24,
+                        dy: -26
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .26,
+                body: {
+                    dy: -10
+                },
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -28,
+                        dy: -32
+                    },
+                    {
+                        dx: 28,
+                        dy: -32
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .36,
+                body: {
+                    dy: 0
+                },
+                fists: [
+                    {
+                        dx: 22,
+                        dy: -44
+                    },
+                    {
+                        dx: -22,
+                        dy: -44
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .50,
+                fists: [
+                    {
+                        dx: 22,
+                        dy: -44
+                    },
+                    {
+                        dx: -22,
+                        dy: -44
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .60,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -100,
+                        rot: -20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .72,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -100,
+                        rot: -20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .82
+            },
+            {
+                t: .92,
+                body: {
+                    dy: -2
+                },
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .22,
+                body: {
+                    dy: -10
+                },
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -32
+                    },
+                    {
+                        dx: 26,
+                        dy: -32
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .36
+            },
+            {
+                t: .60,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: 58,
+                        dy: -150,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .72,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: 58,
+                        dy: -150,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .82
+            },
+            {
+                t: 1
+            }
+        ],
+        sparkle: [
+            .08,
+            .34
+        ],
+        robeSwap: .24,
+        robeHeld: [
+            .24,
+            .70
+        ],
+        robeHang: .70,
+        spin: [
+            .06,
+            .34
+        ]
+    };
+    ACTIONS.robeOn = {
+        name: '穿浴袍',
+        len: 5.0,
+        view: 'back',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -100,
+                        rot: -20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .22,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -100,
+                        rot: -20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .28,
+                fists: [
+                    {
+                        dx: 22,
+                        dy: -44
+                    },
+                    {
+                        dx: -22,
+                        dy: -44
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .38,
+                body: {
+                    dy: 2
+                },
+                head: {
+                    rot: 5
+                },
+                fists: [
+                    {
+                        dx: 22,
+                        dy: -42
+                    },
+                    {
+                        dx: -22,
+                        dy: -42
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .46,
+                body: {
+                    dy: -8
+                },
+                head: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: -24,
+                        dy: -26
+                    },
+                    {
+                        dx: 24,
+                        dy: -26
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .56,
+                body: {
+                    dy: -10
+                },
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -28,
+                        dy: -32
+                    },
+                    {
+                        dx: 28,
+                        dy: -32
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .66,
+                body: {
+                    dy: 0
+                },
+                expr: 'beam'
+            },
+            {
+                t: .82,
+                body: {
+                    dy: -2
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -16,
+                        dy: -14
+                    },
+                    {
+                        dx: 16,
+                        dy: -14
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: 58,
+                        dy: -150,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .22,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: 58,
+                        dy: -150,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .28
+            },
+            {
+                t: .52,
+                body: {
+                    dy: -10
+                },
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -32
+                    },
+                    {
+                        dx: 26,
+                        dy: -32
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .66
+            },
+            {
+                t: 1
+            }
+        ],
+        sparkle: [
+            .42,
+            .66
+        ],
+        robeGrab: .22,
+        robeHeld: [
+            .24,
+            .52
+        ],
+        robeSwap: .52,
+        spin: [
+            .40,
+            .66
+        ]
+    };
+    ACTIONS.soakBath = {
+        name: '泡澡',
+        len: 10.0,
+        view: 'front',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .06,
+                body: {
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dy: -8
+                    },
+                    {
+                        dy: -8
+                    }
+                ]
+            },
+            {
+                t: .12,
+                body: {
+                    dy: -3
+                },
+                fists: [
+                    {
+                        dy: -30
+                    },
+                    {
+                        dy: -30
+                    }
+                ]
+            },
+            {
+                t: .2
+            },
+            {
+                t: .3,
+                head: {
+                    rot: -5
+                },
+                expr: 'beam'
+            },
+            {
+                t: .44,
+                head: {
+                    rot: 5
+                },
+                expr: 'beam'
+            },
+            {
+                t: .56,
+                head: {
+                    rot: -5
+                },
+                expr: 'hum'
+            },
+            {
+                t: .7,
+                head: {
+                    rot: 5
+                },
+                expr: 'hum'
+            },
+            {
+                t: .8,
+                expr: 'beam'
+            },
+            {
+                t: .86,
+                body: {
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dy: -8
+                    },
+                    {
+                        dy: -8
+                    }
+                ]
+            },
+            {
+                t: .91,
+                body: {
+                    dy: -3
+                },
+                fists: [
+                    {
+                        dy: -30
+                    },
+                    {
+                        dy: -30
+                    }
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        hop: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .08,
+                v: 0
+            },
+            {
+                t: .18,
+                v: 1
+            },
+            {
+                t: .86,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        sink: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .18,
+                v: 0
+            },
+            {
+                t: .27,
+                v: 1
+            },
+            {
+                t: .79,
+                v: 1
+            },
+            {
+                t: .86,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        fill: 1,
+        steam: [
+            {
+                t: 0,
+                v: .6
+            },
+            {
+                t: .3,
+                v: 1
+            },
+            {
+                t: .85,
+                v: 1
+            },
+            {
+                t: 1,
+                v: .6
+            }
+        ]
+    };
     ACTIONS.takeShower = {
         name: '淋浴',
         len: 10.0,
@@ -2717,6 +5389,3506 @@
             amp: 6
         }
     };
+    ACTIONS.useToilet = {
+        name: '上廁所',
+        len: 10.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .1
+            },
+            {
+                t: .13,
+                fists: [
+                    {
+                        dx: 44,
+                        dy: -36,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .17,
+                fists: [
+                    {
+                        dx: 44,
+                        dy: -60,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .21
+            },
+            {
+                t: .3,
+                head: {
+                    rot: -8,
+                    dy: 2
+                }
+            },
+            {
+                t: .4,
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                expr: 'happy'
+            },
+            {
+                t: .68,
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                expr: 'happy'
+            },
+            {
+                t: .74
+            },
+            {
+                t: .81,
+                fists: [
+                    {
+                        dx: 40,
+                        dy: -88,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .85,
+                fists: [
+                    {
+                        dx: 40,
+                        dy: -82,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .9,
+                fists: [
+                    {
+                        dx: 44,
+                        dy: -60,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .96,
+                fists: [
+                    {
+                        dx: 44,
+                        dy: -36,
+                        rot: 20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        move: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .1,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 1
+            }
+        ],
+        lid: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .13,
+                v: 0
+            },
+            {
+                t: .17,
+                v: 1
+            },
+            {
+                t: .9,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        sit: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .2,
+                v: 0
+            },
+            {
+                t: .28,
+                v: 1
+            },
+            {
+                t: .72,
+                v: 1
+            },
+            {
+                t: .8,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        land: [
+            .28,
+            .32
+        ],
+        toMouth: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .28,
+                v: 0
+            },
+            {
+                t: .34,
+                v: 1
+            },
+            {
+                t: .68,
+                v: 1
+            },
+            {
+                t: .73,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        mouthOff: [
+            -30,
+            46
+        ],
+        phone: [
+            .27,
+            .74
+        ],
+        tap: {
+            u0: .36,
+            u1: .66,
+            hz: 2.5,
+            amp: 1.6
+        },
+        mosaic: true,
+        flush: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .83,
+                v: 0
+            },
+            {
+                t: .98,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 1
+            }
+        ]
+    };
+    ACTIONS.washHands = {
+        name: '洗手',
+        len: 6.0,
+        view: 'back',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .1,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -4,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: -74
+                    },
+                    {
+                        dx: -34,
+                        dy: -70
+                    }
+                ]
+            },
+            {
+                t: .66,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -4,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: -74
+                    },
+                    {
+                        dx: -34,
+                        dy: -70
+                    }
+                ]
+            },
+            {
+                t: .74,
+                fists: [
+                    {
+                        dx: 10,
+                        dy: -30
+                    },
+                    {
+                        dx: -10,
+                        dy: -30
+                    }
+                ]
+            },
+            {
+                t: .9,
+                fists: [
+                    {
+                        dx: 10,
+                        dy: -30
+                    },
+                    {
+                        dx: -10,
+                        dy: -30
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        backBoth: true,
+        foreBoth: [
+            .06,
+            .7
+        ],
+        rub: {
+            u0: .16,
+            u1: .62,
+            hz: 3,
+            amp: 5
+        },
+        shake: {
+            u0: .75,
+            u1: .89,
+            hz: 6,
+            amp: 6
+        },
+        water: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .06,
+                v: 0
+            },
+            {
+                t: .1,
+                v: 1
+            },
+            {
+                t: .66,
+                v: 1
+            },
+            {
+                t: .7,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ]
+    };
+    ACTIONS.bedPhone = {
+        name: '床上滑手機',
+        len: 8.0,
+        view: 'front',
+        keys: [
+            {
+                t: 0,
+                body: {
+                    rot: -1,
+                    dy: 0
+                },
+                head: {
+                    rot: -3,
+                    dy: 0
+                },
+                expr: 'calm'
+            },
+            {
+                t: .22,
+                body: {
+                    rot: 0,
+                    dy: -1.5
+                },
+                head: {
+                    rot: 2,
+                    dy: -1
+                },
+                expr: 'happy'
+            },
+            {
+                t: .42,
+                body: {
+                    rot: 1.5,
+                    dy: -2.5
+                },
+                head: {
+                    rot: 5,
+                    dy: -2
+                },
+                expr: 'beam'
+            },
+            {
+                t: .56,
+                body: {
+                    rot: -1,
+                    dy: -1
+                },
+                head: {
+                    rot: -4,
+                    dy: -1
+                },
+                expr: 'happy'
+            },
+            {
+                t: .74,
+                body: {
+                    rot: 1,
+                    dy: -2
+                },
+                head: {
+                    rot: 3,
+                    dy: -1.5
+                },
+                expr: 'beam'
+            },
+            {
+                t: .88,
+                body: {
+                    rot: 0,
+                    dy: -0.5
+                },
+                head: {
+                    rot: -1,
+                    dy: 0
+                },
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                body: {
+                    rot: -1,
+                    dy: 0
+                },
+                head: {
+                    rot: -3,
+                    dy: 0
+                },
+                expr: 'calm'
+            }
+        ]
+    };
+    ACTIONS.changeClothes = {
+        name: '換衣服',
+        len: 5.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -76,
+                        dy: -26,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .24,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -20,
+                        dy: -24,
+                        rot: -6
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .34,
+                body: {
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -10
+                    },
+                    {
+                        dx: 12,
+                        dy: -10
+                    }
+                ]
+            },
+            {
+                t: .44,
+                body: {
+                    dy: -8
+                },
+                head: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: -24,
+                        dy: -26
+                    },
+                    {
+                        dx: 24,
+                        dy: -26
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .54,
+                body: {
+                    dy: -10
+                },
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -28,
+                        dy: -32
+                    },
+                    {
+                        dx: 28,
+                        dy: -32
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .64,
+                body: {
+                    dy: 0
+                },
+                expr: 'beam'
+            },
+            {
+                t: .72,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -24,
+                        dy: -24,
+                        rot: -6
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .82,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -76,
+                        dy: -26,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .90,
+                body: {
+                    dy: -2
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -16,
+                        dy: -14
+                    },
+                    {
+                        dx: 16,
+                        dy: -14
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .12,
+                body: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: 36,
+                        dy: -84
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .24,
+                body: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: 64,
+                        dy: -66
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .48,
+                body: {
+                    dy: -10
+                },
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -32
+                    },
+                    {
+                        dx: 26,
+                        dy: -32
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .72,
+                body: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: 64,
+                        dy: -66
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .82,
+                body: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: 36,
+                        dy: -84
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .92,
+                body: {
+                    dy: -2
+                },
+                expr: 'beam'
+            },
+            {
+                t: 1
+            }
+        ],
+        door: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .12,
+                v: 0
+            },
+            {
+                t: .26,
+                v: 1
+            },
+            {
+                t: .70,
+                v: 1
+            },
+            {
+                t: .82,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        sparkle: [
+            .40,
+            .64
+        ]
+    };
+    ACTIONS.phoneDesk = {
+        name: '滑手機',
+        len: 9.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .22
+            },
+            {
+                t: .28,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -30,
+                        dy: -16
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .42,
+                body: {
+                    rot: 1,
+                    dy: 1
+                },
+                head: {
+                    rot: -6,
+                    dy: 1
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -32,
+                        dy: -18
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .54,
+                body: {
+                    rot: 3,
+                    dy: 0
+                },
+                head: {
+                    rot: -4,
+                    dy: 0
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -28,
+                        dy: -16
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .66,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: -7,
+                    dy: 2
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -30,
+                        dy: -16
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .78,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: -8,
+                    dy: 2
+                },
+                fists: [
+                    {},
+                    {
+                        dx: -30,
+                        dy: -16
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .84,
+                expr: 'happy'
+            },
+            {
+                t: .88
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .22
+            },
+            {
+                t: .28,
+                body: {
+                    rot: -1,
+                    dy: 1
+                },
+                head: {
+                    rot: -3,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -36
+                    },
+                    {
+                        dx: 14,
+                        dy: -36
+                    }
+                ]
+            },
+            {
+                t: .46,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: 3,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -10,
+                        dy: -38
+                    },
+                    {
+                        dx: 16,
+                        dy: -36
+                    }
+                ]
+            },
+            {
+                t: .62,
+                body: {
+                    rot: -2,
+                    dy: 0
+                },
+                head: {
+                    rot: -4,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: -14,
+                        dy: -38
+                    },
+                    {
+                        dx: 12,
+                        dy: -38
+                    }
+                ]
+            },
+            {
+                t: .78,
+                body: {
+                    rot: -1,
+                    dy: 1
+                },
+                head: {
+                    rot: -3,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -36
+                    },
+                    {
+                        dx: 14,
+                        dy: -36
+                    }
+                ]
+            },
+            {
+                t: .86
+            },
+            {
+                t: 1
+            }
+        ],
+        backBoth: true,
+        foreBoth: [
+            .24,
+            .82
+        ],
+        sit: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .12,
+                v: 0
+            },
+            {
+                t: .20,
+                v: 1
+            },
+            {
+                t: .88,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        land: [
+            .20,
+            .25
+        ],
+        move: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .10,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        toMouth: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .23,
+                v: 0
+            },
+            {
+                t: .28,
+                v: 1
+            },
+            {
+                t: .78,
+                v: 1
+            },
+            {
+                t: .84,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        mouthOff: [
+            -34,
+            34
+        ],
+        phone: [
+            .25,
+            .82
+        ],
+        tap: {
+            u0: .30,
+            u1: .76,
+            hz: 2.2,
+            amp: 1.8
+        }
+    };
+    ACTIONS.playGame = {
+        name: '打電動',
+        len: 10.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .22
+            },
+            {
+                t: .28,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -22,
+                        rot: -10
+                    },
+                    {
+                        dx: -74,
+                        dy: -26,
+                        rot: -10
+                    }
+                ],
+                expr: 'grit'
+            },
+            {
+                t: .36,
+                body: {
+                    rot: -6,
+                    dy: 2
+                },
+                head: {
+                    rot: -6
+                },
+                fists: [
+                    {
+                        dx: -46,
+                        dy: -28,
+                        rot: -14
+                    },
+                    {
+                        dx: -72,
+                        dy: -20,
+                        rot: -6
+                    }
+                ],
+                expr: 'grit'
+            },
+            {
+                t: .44,
+                body: {
+                    rot: -5,
+                    dy: 1
+                },
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -42,
+                        dy: -18,
+                        rot: -6
+                    },
+                    {
+                        dx: -76,
+                        dy: -30,
+                        rot: -14
+                    }
+                ],
+                expr: 'hype'
+            },
+            {
+                t: .52,
+                body: {
+                    rot: -7,
+                    dy: 2
+                },
+                head: {
+                    rot: -7
+                },
+                fists: [
+                    {
+                        dx: -48,
+                        dy: -28,
+                        rot: -14
+                    },
+                    {
+                        dx: -72,
+                        dy: -20,
+                        rot: -6
+                    }
+                ],
+                expr: 'hype'
+            },
+            {
+                t: .60,
+                body: {
+                    rot: 2,
+                    dy: 1
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: -16,
+                        rot: 4
+                    },
+                    {
+                        dx: -70,
+                        dy: -24,
+                        rot: 0
+                    }
+                ],
+                expr: 'annoyed'
+            },
+            {
+                t: .68,
+                body: {
+                    rot: -6,
+                    dy: 2
+                },
+                head: {
+                    rot: -5
+                },
+                fists: [
+                    {
+                        dx: -46,
+                        dy: -28,
+                        rot: -14
+                    },
+                    {
+                        dx: -74,
+                        dy: -22,
+                        rot: -8
+                    }
+                ],
+                expr: 'grit'
+            },
+            {
+                t: .76,
+                body: {
+                    rot: -2,
+                    dy: -1
+                },
+                head: {
+                    rot: 5
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -32,
+                        rot: -16
+                    },
+                    {
+                        dx: -74,
+                        dy: -34,
+                        rot: -16
+                    }
+                ],
+                expr: 'beam'
+            },
+            {
+                t: .82,
+                expr: 'happy'
+            },
+            {
+                t: .88
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .22
+            },
+            {
+                t: .28,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -16,
+                        dy: -36
+                    },
+                    {
+                        dx: 16,
+                        dy: -36
+                    }
+                ]
+            },
+            {
+                t: .38,
+                body: {
+                    rot: 3,
+                    dy: 2
+                },
+                head: {
+                    rot: 5
+                },
+                fists: [
+                    {
+                        dx: -14,
+                        dy: -42
+                    },
+                    {
+                        dx: 18,
+                        dy: -32
+                    }
+                ]
+            },
+            {
+                t: .48,
+                body: {
+                    rot: -3,
+                    dy: 1
+                },
+                head: {
+                    rot: -6
+                },
+                fists: [
+                    {
+                        dx: -18,
+                        dy: -32
+                    },
+                    {
+                        dx: 14,
+                        dy: -44
+                    }
+                ]
+            },
+            {
+                t: .60,
+                body: {
+                    rot: 4,
+                    dy: 2
+                },
+                head: {
+                    rot: 7
+                },
+                fists: [
+                    {
+                        dx: -12,
+                        dy: -40
+                    },
+                    {
+                        dx: 16,
+                        dy: -34
+                    }
+                ]
+            },
+            {
+                t: .72,
+                body: {
+                    rot: -2,
+                    dy: 0
+                },
+                head: {
+                    rot: -4,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: -16,
+                        dy: -44
+                    },
+                    {
+                        dx: 16,
+                        dy: -44
+                    }
+                ]
+            },
+            {
+                t: .82
+            },
+            {
+                t: 1
+            }
+        ],
+        backBoth: true,
+        foreBoth: [
+            .24,
+            .82
+        ],
+        sit: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .12,
+                v: 0
+            },
+            {
+                t: .20,
+                v: 1
+            },
+            {
+                t: .88,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        land: [
+            .20,
+            .25
+        ],
+        move: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .10,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        game: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .24,
+                v: 0
+            },
+            {
+                t: .28,
+                v: 1
+            },
+            {
+                t: .82,
+                v: 1
+            },
+            {
+                t: .86,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        gamepadHeld: [
+            .26,
+            .82
+        ]
+    };
+    ACTIONS.readBook = {
+        name: '抽書來看',
+        len: 9.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .09,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -84,
+                        dy: -56,
+                        rot: -16
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .15,
+                body: {
+                    rot: 2
+                },
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -66,
+                        dy: -44,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .23,
+                body: {
+                    rot: -2
+                },
+                head: {
+                    rot: -9,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -12,
+                        rot: 8
+                    },
+                    {
+                        dx: -82,
+                        dy: -22,
+                        rot: -10
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .42,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -10,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -12,
+                        rot: 8
+                    },
+                    {
+                        dx: -82,
+                        dy: -22,
+                        rot: -10
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .50,
+                body: {
+                    rot: -1
+                },
+                head: {
+                    rot: -8,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: -48,
+                        dy: -15,
+                        rot: 4
+                    },
+                    {
+                        dx: -82,
+                        dy: -22,
+                        rot: -10
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .62,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -10,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -12,
+                        rot: 8
+                    },
+                    {
+                        dx: -82,
+                        dy: -22,
+                        rot: -10
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .72,
+                body: {
+                    rot: -1
+                },
+                head: {
+                    rot: -8,
+                    dy: 1
+                },
+                fists: [
+                    {
+                        dx: -48,
+                        dy: -15,
+                        rot: 4
+                    },
+                    {
+                        dx: -82,
+                        dy: -22,
+                        rot: -10
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .80,
+                head: {
+                    rot: -4
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -44,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .87,
+                head: {
+                    rot: -3
+                },
+                fists: [
+                    {
+                        dx: -84,
+                        dy: -56,
+                        rot: -16
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .94,
+                head: {
+                    rot: 2
+                },
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .1,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: 42,
+                        dy: -96,
+                        rot: 12
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .22,
+                body: {
+                    dy: 1
+                },
+                head: {
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: 24,
+                        dy: -32
+                    },
+                    {
+                        dx: -24,
+                        dy: -32
+                    }
+                ]
+            },
+            {
+                t: .78,
+                body: {
+                    dy: 1
+                },
+                head: {
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: 24,
+                        dy: -32
+                    },
+                    {
+                        dx: -24,
+                        dy: -32
+                    }
+                ]
+            },
+            {
+                t: .87,
+                body: {
+                    rot: 3
+                },
+                head: {
+                    rot: 4
+                },
+                fists: [
+                    {
+                        dx: 42,
+                        dy: -96,
+                        rot: 12
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1
+            }
+        ],
+        foreBack: [
+            .08,
+            .92
+        ],
+        bookHeld: [
+            .13,
+            .87
+        ],
+        bookOpen: [
+            .21,
+            .79
+        ],
+        pageFlip: [
+            [
+                .45,
+                .51
+            ],
+            [
+                .67,
+                .73
+            ]
+        ]
+    };
+    ACTIONS.writeDesk = {
+        name: '寫手帳',
+        len: 9.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .22
+            },
+            {
+                t: .28,
+                body: {
+                    rot: -4,
+                    dy: 2
+                },
+                head: {
+                    rot: -10,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -64,
+                        dy: -22,
+                        rot: -12
+                    },
+                    {
+                        dx: -44,
+                        dy: -16
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .48,
+                body: {
+                    rot: -5,
+                    dy: 2
+                },
+                head: {
+                    rot: -11,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -22,
+                        rot: -12
+                    },
+                    {
+                        dx: -44,
+                        dy: -16
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .56,
+                body: {
+                    rot: -2,
+                    dy: 1
+                },
+                head: {
+                    rot: -3,
+                    dy: 0
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: -32,
+                        rot: -22
+                    },
+                    {
+                        dx: -44,
+                        dy: -16
+                    }
+                ],
+                expr: 'calm'
+            },
+            {
+                t: .64,
+                body: {
+                    rot: -5,
+                    dy: 2
+                },
+                head: {
+                    rot: -10,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -66,
+                        dy: -22,
+                        rot: -12
+                    },
+                    {
+                        dx: -44,
+                        dy: -16
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .78,
+                body: {
+                    rot: -4,
+                    dy: 2
+                },
+                head: {
+                    rot: -9,
+                    dy: 2
+                },
+                fists: [
+                    {
+                        dx: -64,
+                        dy: -22,
+                        rot: -12
+                    },
+                    {
+                        dx: -44,
+                        dy: -16
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .84,
+                expr: 'happy'
+            },
+            {
+                t: .88
+            },
+            {
+                t: 1
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .22
+            },
+            {
+                t: .28,
+                body: {
+                    rot: -2,
+                    dy: 2
+                },
+                head: {
+                    rot: -3,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -14,
+                        dy: -36
+                    },
+                    {
+                        dx: 18,
+                        dy: -38
+                    }
+                ]
+            },
+            {
+                t: .52,
+                body: {
+                    rot: 2,
+                    dy: 2
+                },
+                head: {
+                    rot: 3,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -14,
+                        dy: -36
+                    },
+                    {
+                        dx: 24,
+                        dy: -36
+                    }
+                ]
+            },
+            {
+                t: .60,
+                body: {
+                    dy: 0
+                },
+                head: {
+                    rot: 4,
+                    dy: -1
+                },
+                fists: [
+                    {
+                        dx: -14,
+                        dy: -36
+                    },
+                    {
+                        dx: 18,
+                        dy: -46
+                    }
+                ]
+            },
+            {
+                t: .78,
+                body: {
+                    rot: -1,
+                    dy: 2
+                },
+                head: {
+                    rot: -2,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -14,
+                        dy: -36
+                    },
+                    {
+                        dx: 22,
+                        dy: -38
+                    }
+                ]
+            },
+            {
+                t: .86
+            },
+            {
+                t: 1
+            }
+        ],
+        backBoth: true,
+        foreBoth: [
+            .24,
+            .82
+        ],
+        sit: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .12,
+                v: 0
+            },
+            {
+                t: .20,
+                v: 1
+            },
+            {
+                t: .88,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        land: [
+            .20,
+            .25
+        ],
+        move: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .10,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        stir: {
+            u0: .28,
+            u1: .78,
+            turns: 6,
+            rx: 10,
+            ry: 4
+        },
+        penHeld: [
+            .26,
+            .82
+        ]
+    };
+    ACTIONS.changeShoes = {
+        name: '換鞋',
+        len: 8.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .06,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -60,
+                        dy: -26,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .1,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -60,
+                        dy: -26,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -22,
+                        dy: -22,
+                        rot: -8
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .21
+            },
+            {
+                t: .27,
+                body: {
+                    rot: -10,
+                    dy: 6
+                },
+                head: {
+                    rot: -16,
+                    dy: 10
+                },
+                fists: [
+                    {
+                        dx: -18,
+                        dy: 58,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .32,
+                body: {
+                    rot: -10,
+                    dy: 6
+                },
+                head: {
+                    rot: -16,
+                    dy: 10
+                },
+                fists: [
+                    {
+                        dx: -18,
+                        dy: 58,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .4,
+                body: {
+                    rot: -12,
+                    dy: 6
+                },
+                head: {
+                    rot: -16,
+                    dy: 10
+                },
+                fists: [
+                    {
+                        dx: -62,
+                        dy: 40,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .46,
+                body: {
+                    rot: -12,
+                    dy: 6
+                },
+                head: {
+                    rot: -16,
+                    dy: 10
+                },
+                fists: [
+                    {
+                        dx: -62,
+                        dy: 40,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .5,
+                body: {
+                    rot: -5,
+                    dy: 2
+                },
+                head: {
+                    rot: -7,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -64,
+                        dy: 0,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .53,
+                body: {
+                    rot: -5,
+                    dy: 2
+                },
+                head: {
+                    rot: -7,
+                    dy: 3
+                },
+                fists: [
+                    {
+                        dx: -64,
+                        dy: 0,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .58,
+                body: {
+                    rot: -10,
+                    dy: 6
+                },
+                head: {
+                    rot: -16,
+                    dy: 10
+                },
+                fists: [
+                    {
+                        dx: -18,
+                        dy: 58,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .65,
+                body: {
+                    rot: -10,
+                    dy: 6
+                },
+                head: {
+                    rot: -16,
+                    dy: 10
+                },
+                fists: [
+                    {
+                        dx: -18,
+                        dy: 58,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .72
+            },
+            {
+                t: .76,
+                body: {
+                    rot: 2
+                },
+                fists: [
+                    {
+                        dx: -22,
+                        dy: -22,
+                        rot: -8
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .84,
+                head: {
+                    rot: -2
+                },
+                fists: [
+                    {
+                        dx: -60,
+                        dy: -26,
+                        rot: -15
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .88
+            },
+            {
+                t: .92,
+                head: {
+                    rot: -9,
+                    dy: 3
+                },
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        door: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .1,
+                v: 0
+            },
+            {
+                t: .18,
+                v: 1
+            },
+            {
+                t: .76,
+                v: 1
+            },
+            {
+                t: .84,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        shoesAt: [
+            .3,
+            .63
+        ],
+        carry: [
+            [
+                .3,
+                .42
+            ],
+            [
+                .5,
+                .63
+            ]
+        ],
+        slotAt: [
+            .42,
+            .5
+        ]
+    };
+    ACTIONS.napSofa = {
+        name: '沙發小睡',
+        len: 4.0,
+        view: 'front',
+        keys: [
+            {
+                t: 0,
+                body: {
+                    rot: -4,
+                    dy: 0
+                },
+                head: {
+                    rot: -11,
+                    dy: 0
+                },
+                fists: [
+                    {
+                        dx: 38,
+                        dy: -36,
+                        rot: 18
+                    },
+                    {
+                        dx: -38,
+                        dy: -36,
+                        rot: -18
+                    }
+                ]
+            },
+            {
+                t: .5,
+                body: {
+                    rot: -3,
+                    dy: -2.5
+                },
+                head: {
+                    rot: -9,
+                    dy: -2
+                },
+                fists: [
+                    {
+                        dx: 38,
+                        dy: -40,
+                        rot: 18
+                    },
+                    {
+                        dx: -38,
+                        dy: -40,
+                        rot: -18
+                    }
+                ]
+            },
+            {
+                t: 1,
+                body: {
+                    rot: -4,
+                    dy: 0
+                },
+                head: {
+                    rot: -11,
+                    dy: 0
+                },
+                fists: [
+                    {
+                        dx: 38,
+                        dy: -36,
+                        rot: 18
+                    },
+                    {
+                        dx: -38,
+                        dy: -36,
+                        rot: -18
+                    }
+                ]
+            }
+        ]
+    };
+    ACTIONS.remoteBack = {
+        name: '放回遙控器',
+        len: 2.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0,
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -6,
+                        rot: -8
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .26,
+                body: {
+                    rot: -9,
+                    dy: 5
+                },
+                head: {
+                    rot: -12,
+                    dy: 7
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: 36,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .5,
+                body: {
+                    rot: -9,
+                    dy: 5
+                },
+                head: {
+                    rot: -12,
+                    dy: 7
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: 36,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .78
+            },
+            {
+                t: 1
+            }
+        ],
+        reach: [
+            .08,
+            .3,
+            .52,
+            .78
+        ],
+        pick: .45
+    };
+    ACTIONS.remoteGet = {
+        name: '拿遙控器',
+        len: 2.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .3,
+                body: {
+                    rot: -9,
+                    dy: 5
+                },
+                head: {
+                    rot: -12,
+                    dy: 7
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: 36,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .55,
+                body: {
+                    rot: -9,
+                    dy: 5
+                },
+                head: {
+                    rot: -12,
+                    dy: 7
+                },
+                fists: [
+                    {
+                        dx: -40,
+                        dy: 36,
+                        rot: 10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .82,
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -6,
+                        rot: -8
+                    },
+                    {}
+                ]
+            },
+            {
+                t: 1,
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -6,
+                        rot: -8
+                    },
+                    {}
+                ]
+            }
+        ],
+        reach: [
+            .1,
+            .32,
+            .48,
+            .74
+        ],
+        pick: .42
+    };
+    ACTIONS.toggleLamp = {
+        name: '開關燈',
+        len: 2.6,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .18,
+                body: {
+                    rot: -3
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -86,
+                        dy: -88,
+                        rot: -20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .34,
+                body: {
+                    rot: -3
+                },
+                head: {
+                    rot: 7
+                },
+                fists: [
+                    {
+                        dx: -88,
+                        dy: -90,
+                        rot: -20
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .48,
+                body: {
+                    rot: -4,
+                    dy: 1
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -80,
+                        dy: -54,
+                        rot: -10
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .66,
+                head: {
+                    rot: 10
+                },
+                expr: 'happy'
+            },
+            {
+                t: .86,
+                head: {
+                    rot: 8
+                },
+                expr: 'happy'
+            },
+            {
+                t: 1
+            }
+        ],
+        lamp: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .42,
+                v: 0
+            },
+            {
+                t: .5,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 1
+            }
+        ]
+    };
+    ACTIONS.watchTV = {
+        name: '看電視',
+        len: 12.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .205
+            },
+            {
+                t: .235,
+                body: {
+                    rot: -7,
+                    dy: 4
+                },
+                head: {
+                    rot: -8,
+                    dy: 4
+                },
+                fists: [
+                    {
+                        dx: -72,
+                        dy: 16,
+                        rot: 14
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .278,
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -36,
+                        rot: -18
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .315
+            },
+            {
+                t: .36,
+                expr: 'happy'
+            },
+            {
+                t: .44,
+                head: {
+                    rot: -2
+                },
+                expr: 'happy'
+            },
+            {
+                t: .47,
+                body: {
+                    rot: 3,
+                    dy: 1
+                },
+                head: {
+                    rot: 7,
+                    dy: 2
+                },
+                expr: 'beam'
+            },
+            {
+                t: .5,
+                head: {
+                    rot: -1
+                },
+                expr: 'beam'
+            },
+            {
+                t: .53,
+                body: {
+                    rot: 3,
+                    dy: 1
+                },
+                head: {
+                    rot: 7,
+                    dy: 2
+                },
+                expr: 'beam'
+            },
+            {
+                t: .58,
+                expr: 'happy'
+            },
+            {
+                t: .66,
+                head: {
+                    rot: -3
+                },
+                expr: 'happy'
+            },
+            {
+                t: .69,
+                body: {
+                    rot: 3,
+                    dy: 1
+                },
+                head: {
+                    rot: 7,
+                    dy: 2
+                },
+                expr: 'beam'
+            },
+            {
+                t: .73,
+                expr: 'happy'
+            },
+            {
+                t: .795
+            },
+            {
+                t: .83,
+                fists: [
+                    {
+                        dx: -68,
+                        dy: -36,
+                        rot: -18
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .875,
+                body: {
+                    rot: -7,
+                    dy: 4
+                },
+                head: {
+                    rot: -8,
+                    dy: 4
+                },
+                fists: [
+                    {
+                        dx: -72,
+                        dy: 16,
+                        rot: 14
+                    },
+                    {}
+                ]
+            },
+            {
+                t: .905
+            },
+            {
+                t: 1
+            }
+        ],
+        sit: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .12,
+                v: 0
+            },
+            {
+                t: .2,
+                v: 1
+            },
+            {
+                t: .905,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        land: [
+            .2,
+            .25
+        ],
+        move: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .1,
+                v: 1
+            },
+            {
+                t: .96,
+                v: 1
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        tv: [
+            {
+                t: 0,
+                v: 0
+            },
+            {
+                t: .275,
+                v: 0
+            },
+            {
+                t: .286,
+                v: 1
+            },
+            {
+                t: .83,
+                v: 1
+            },
+            {
+                t: .845,
+                v: 0
+            },
+            {
+                t: 1,
+                v: 0
+            }
+        ],
+        remoteHand: [
+            .24,
+            .875
+        ],
+        reach: [
+            [
+                .205,
+                .232,
+                .248,
+                .28
+            ],
+            [
+                .83,
+                .862,
+                .882,
+                .905
+            ]
+        ],
+        remotePress: [
+            [
+                .265,
+                .298
+            ],
+            [
+                .818,
+                .85
+            ]
+        ]
+    };
+    ACTIONS.hangClothes = {
+        name: '晾衣服',
+        len: 5.2,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                body: {
+                    dy: 8
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -34,
+                        dy: 26,
+                        rot: 20
+                    },
+                    {
+                        dx: -24,
+                        dy: 26,
+                        rot: 20
+                    }
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    dy: 8
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -34,
+                        dy: 26,
+                        rot: 20
+                    },
+                    {
+                        dx: -24,
+                        dy: 26,
+                        rot: 20
+                    }
+                ]
+            },
+            {
+                t: .28,
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -34
+                    },
+                    {
+                        dx: -20,
+                        dy: -34
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .34,
+                fists: [
+                    {
+                        dx: -36,
+                        dy: -46,
+                        rot: -10
+                    },
+                    {
+                        dx: -26,
+                        dy: -46,
+                        rot: -10
+                    }
+                ]
+            },
+            {
+                t: .40,
+                fists: [
+                    {
+                        dx: -36,
+                        dy: -34,
+                        rot: 8
+                    },
+                    {
+                        dx: -26,
+                        dy: -34,
+                        rot: 8
+                    }
+                ]
+            },
+            {
+                t: .46,
+                fists: [
+                    {
+                        dx: -36,
+                        dy: -46,
+                        rot: -10
+                    },
+                    {
+                        dx: -26,
+                        dy: -46,
+                        rot: -10
+                    }
+                ]
+            },
+            {
+                t: .58,
+                head: {
+                    rot: -8
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -72,
+                        rot: -20
+                    },
+                    {
+                        dx: -34,
+                        dy: -72,
+                        rot: -20
+                    }
+                ]
+            },
+            {
+                t: .68,
+                head: {
+                    rot: -8
+                },
+                fists: [
+                    {
+                        dx: -44,
+                        dy: -72,
+                        rot: -20
+                    },
+                    {
+                        dx: -34,
+                        dy: -72,
+                        rot: -20
+                    }
+                ]
+            },
+            {
+                t: .76,
+                head: {
+                    rot: -6
+                },
+                fists: [
+                    {
+                        dx: -48,
+                        dy: -52,
+                        rot: -10
+                    },
+                    {
+                        dx: -38,
+                        dy: -52,
+                        rot: -10
+                    }
+                ]
+            },
+            {
+                t: .84,
+                head: {
+                    rot: -6
+                },
+                fists: [
+                    {
+                        dx: -48,
+                        dy: -40
+                    },
+                    {
+                        dx: -38,
+                        dy: -40
+                    }
+                ]
+            },
+            {
+                t: .92,
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        keysBack: [
+            {
+                t: 0
+            },
+            {
+                t: .10,
+                body: {
+                    dy: 8
+                },
+                fists: [
+                    {
+                        dx: -26,
+                        dy: 24
+                    },
+                    {
+                        dx: 26,
+                        dy: 24
+                    }
+                ]
+            },
+            {
+                t: .18,
+                body: {
+                    dy: 8
+                },
+                fists: [
+                    {
+                        dx: -26,
+                        dy: 24
+                    },
+                    {
+                        dx: 26,
+                        dy: 24
+                    }
+                ]
+            },
+            {
+                t: .28,
+                fists: [
+                    {
+                        dx: -24,
+                        dy: -30
+                    },
+                    {
+                        dx: 24,
+                        dy: -30
+                    }
+                ]
+            },
+            {
+                t: .34,
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -42
+                    },
+                    {
+                        dx: 26,
+                        dy: -42
+                    }
+                ]
+            },
+            {
+                t: .40,
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -30
+                    },
+                    {
+                        dx: 26,
+                        dy: -30
+                    }
+                ]
+            },
+            {
+                t: .46,
+                fists: [
+                    {
+                        dx: -26,
+                        dy: -42
+                    },
+                    {
+                        dx: 26,
+                        dy: -42
+                    }
+                ]
+            },
+            {
+                t: .58,
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -78
+                    },
+                    {
+                        dx: 30,
+                        dy: -78
+                    }
+                ]
+            },
+            {
+                t: .68,
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -78
+                    },
+                    {
+                        dx: 30,
+                        dy: -78
+                    }
+                ]
+            },
+            {
+                t: .76,
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -56
+                    },
+                    {
+                        dx: 30,
+                        dy: -56
+                    }
+                ]
+            },
+            {
+                t: .84,
+                fists: [
+                    {
+                        dx: -30,
+                        dy: -44
+                    },
+                    {
+                        dx: 30,
+                        dy: -44
+                    }
+                ]
+            },
+            {
+                t: .92
+            },
+            {
+                t: 1
+            }
+        ],
+        shirtHeld: [
+            .16,
+            .66
+        ],
+        shirtHang: .66,
+        backBoth: true
+    };
+    ACTIONS.loadWasher = {
+        name: '洗衣服',
+        len: 8.0,
+        view: 'side',
+        keys: [
+            {
+                t: 0
+            },
+            {
+                t: .03,
+                body: {
+                    dy: 6
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: 30,
+                        rot: 10
+                    },
+                    {
+                        dx: -20,
+                        dy: 26
+                    }
+                ]
+            },
+            {
+                t: .17,
+                body: {
+                    dy: 6
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: 30,
+                        rot: 10
+                    },
+                    {
+                        dx: -20,
+                        dy: 26
+                    }
+                ]
+            },
+            {
+                t: .21
+            },
+            {
+                t: .26,
+                body: {
+                    dy: 9
+                },
+                head: {
+                    rot: 10
+                },
+                fists: [
+                    {
+                        dx: -20,
+                        dy: 34,
+                        rot: 20
+                    },
+                    {
+                        dx: -10,
+                        dy: 34,
+                        rot: 20
+                    }
+                ]
+            },
+            {
+                t: .32,
+                body: {
+                    dy: 9
+                },
+                head: {
+                    rot: 10
+                },
+                fists: [
+                    {
+                        dx: -20,
+                        dy: 34,
+                        rot: 20
+                    },
+                    {
+                        dx: -10,
+                        dy: 34,
+                        rot: 20
+                    }
+                ]
+            },
+            {
+                t: .40,
+                fists: [
+                    {
+                        dx: -28,
+                        dy: -22
+                    },
+                    {
+                        dx: -18,
+                        dy: -22
+                    }
+                ],
+                expr: 'happy'
+            },
+            {
+                t: .46,
+                fists: [
+                    {
+                        dx: -28,
+                        dy: -22
+                    },
+                    {
+                        dx: -18,
+                        dy: -22
+                    }
+                ]
+            },
+            {
+                t: .53,
+                body: {
+                    dy: 9
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -48,
+                        dy: 26,
+                        rot: 10
+                    },
+                    {
+                        dx: -38,
+                        dy: 26,
+                        rot: 10
+                    }
+                ]
+            },
+            {
+                t: .57,
+                body: {
+                    dy: 9
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: 28,
+                        rot: 10
+                    },
+                    {
+                        dx: -46,
+                        dy: 28,
+                        rot: 10
+                    }
+                ]
+            },
+            {
+                t: .60,
+                body: {
+                    dy: 9
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -46,
+                        dy: 26,
+                        rot: 10
+                    },
+                    {
+                        dx: -36,
+                        dy: 26,
+                        rot: 10
+                    }
+                ]
+            },
+            {
+                t: .63,
+                body: {
+                    dy: 9
+                },
+                head: {
+                    rot: 8
+                },
+                fists: [
+                    {
+                        dx: -56,
+                        dy: 28,
+                        rot: 10
+                    },
+                    {
+                        dx: -46,
+                        dy: 28,
+                        rot: 10
+                    }
+                ]
+            },
+            {
+                t: .66
+            },
+            {
+                t: .68,
+                body: {
+                    dy: 6
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: 30,
+                        rot: 10
+                    },
+                    {
+                        dx: -20,
+                        dy: 26
+                    }
+                ]
+            },
+            {
+                t: .81,
+                body: {
+                    dy: 6
+                },
+                head: {
+                    rot: 6
+                },
+                fists: [
+                    {
+                        dx: -30,
+                        dy: 30,
+                        rot: 10
+                    },
+                    {
+                        dx: -20,
+                        dy: 26
+                    }
+                ]
+            },
+            {
+                t: .87
+            },
+            {
+                t: .95,
+                expr: 'happy'
+            },
+            {
+                t: 1,
+                expr: 'happy'
+            }
+        ],
+        doorOpen: 0.5,
+        doorClose: 5.6,
+        picked: .30,
+        loadIn: .60
+    };
     function _trk(A, k, u) {
         return A[k] ? _sampleOnce(A[k], u, function(q) {
             return q.v;
@@ -2916,6 +9088,78 @@
             }) + svg.slice(q[1]);
         }
         return svg;
+    });
+    function _bottle(rot, water, pour) {
+        var s = '<g transform="rotate(' + _f(rot) + ') scale(1.4) translate(0 -8)">';
+        s += '<path d="M -11 -18 Q -11 -24 -6 -28 L -5 -33 L 5 -33 L 6 -28 Q 11 -24 11 -18 L 11 18 Q 11 24 5 24 L -5 24 Q -11 24 -11 18 Z" fill="#dff1fb" fill-opacity="0.9" stroke="#5f8fb5" stroke-width="2.4" stroke-linejoin="round"/>';
+        var top = rot > 60, h = 44 * Math.max(0, Math.min(1, water));
+        s += top ? '<rect x="-9" y="-26" width="18" height="' + _f(h) + '" rx="5" fill="#86c8ee" fill-opacity="0.8"/>' : '<rect x="-9" y="' + _f(22 - h) + '" width="18" height="' + _f(h) + '" rx="5" fill="#86c8ee" fill-opacity="0.8"/>';
+        s += '<rect x="-11" y="-4" width="22" height="11" fill="#ffffff" stroke="#5f8fb5" stroke-width="1.6"/>';
+        s += '<path d="M -8 2 Q -4 -1 0 2 T 8 2" fill="none" stroke="#4f8fd0" stroke-width="1.8" stroke-linecap="round"/>';
+        s += '<rect x="-6.5" y="-38" width="13" height="6" rx="2" fill="#4f8fd0" stroke="#2f5f93" stroke-width="1.6"/>';
+        s += '<path d="M -6 -16 L -6 14" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>';
+        if (pour) s += '<path d="M 0 -64 L 0 -40" stroke="#8fd0f2" stroke-width="4" stroke-linecap="round" opacity="0.9"/>';
+        return s + '</g>';
+    }
+    RF.addDecorator(function(c, id, t, svg, view, extra) {
+        if (id !== 'drinkBottle' || (view !== 'side' && view !== 'back')) return svg;
+        var A = ACTIONS[id], u = Math.max(0, Math.min(0.9999, t / A.len)), hd = (extra || {}).hand || 1;
+        var nm = view === 'back' && hd > 0 ? 'fist-right' : 'fist-left', at = svg.lastIndexOf('<g data-mochi="' + nm + '"');
+        var m = at < 0 ? null : svg.slice(at, at + 120).match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+        if (!m) return svg;
+        var fa = {
+            at: at,
+            x: +m[1],
+            y: +m[2],
+            flip: view === 'back' && hd > 0 ? ' scale(-1 1)' : ''
+        };
+        var r = _trk(A, 'bottleRot', u) * 135;
+        return svg.slice(0, fa.at) + '<g class="rf-bottle-held" transform="translate(' + _f(fa.x) + ' ' + _f(fa.y) + ')' + fa.flip + '">' + _bottle(r, _trk(A, 'bottleWater', u), _inR(A.pour, u)) + '</g>' + svg.slice(fa.at);
+    });
+    RF.addDecorator(function(c, id, t, svg, view, extra) {
+        if ((id !== 'robeOn' && id !== 'robeOff') || view === 'back') return svg;
+        var A = ACTIONS[id], u = Math.max(0, Math.min(0.9999, t / A.len));
+        if (u < A.robeHeld[0] || u > A.robeHeld[1]) return svg;
+        var fs = [
+            'fist-left',
+            'fist-right'
+        ].map(function(nm) {
+            var at = svg.indexOf('<g data-mochi="' + nm + '"');
+            if (at < 0) return null;
+            var j = svg.indexOf('translate(', at), k = svg.indexOf(')', j);
+            if (j < 0 || j > at + 80) return null;
+            var xy = svg.slice(j + 10, k).split(/[ ,]+/);
+            return {
+                at: at,
+                x: +xy[0],
+                y: +xy[1]
+            };
+        }).filter(Boolean);
+        if (!fs.length) return svg;
+        var C = _robeCols(extra && extra.robe), at = Math.min.apply(null, fs.map(function(f) {
+            return f.at;
+        }));
+        var cx = fs.reduce(function(a, f) {
+            return a + f.x;
+        }, 0) / fs.length, cy = fs.reduce(function(a, f) {
+            return a + f.y;
+        }, 0) / fs.length - 14;
+        var w = 150, h = 66, x0 = cx - w / 2, y0 = cy - 30 - h / 2, P = function(x, y) {
+            return _f(x0 + x) + ' ' + _f(y0 + y);
+        }, ol = shade(C.L, -0.3);
+        var g = '<g class="rf-robe-held">';
+        var pad = function(dx, dy, ww, hh, fill) {
+            return '<path d="M' + P(dx + 10, dy) + ' L' + P(dx + ww - 10, dy) + ' Q' + P(dx + ww, dy) + ' ' + P(dx + ww, dy + 10) + ' L' + P(dx + ww, dy + hh - 12) + ' Q' + P(dx + ww, dy + hh) + ' ' + P(dx + ww - 12, dy + hh) + ' L' + P(dx + 12, dy + hh) + ' Q' + P(dx, dy + hh) + ' ' + P(dx, dy + hh - 12) + ' L' + P(dx, dy + 10) + ' Q' + P(dx, dy) + ' ' + P(dx + 10, dy) + 'Z" fill="' + fill + '" stroke="' + ol + '" stroke-width="3" stroke-linejoin="round"/>';
+        };
+        g += pad(4, 14, w - 8, h - 8, C.B);
+        g += pad(0, 0, w, h - 12, C.F);
+        var dots = '';
+        for(var yy = 10, r = 0; yy < h - 18; yy += 9, r++)for(var xx = 10 + (r % 2 ? 4.5 : 0); xx < w - 8; xx += 9)dots += 'M' + P(xx, yy) + 'h.01';
+        g += '<path d="' + dots + '" fill="none" stroke="' + C.L + '" stroke-width="2.6" stroke-linecap="round" opacity=".5"/>';
+        g += '<path d="M' + P(14, (h - 12) * 0.55) + ' L' + P(w - 14, (h - 12) * 0.55) + '" fill="none" stroke="' + C.L + '" stroke-width="2.2" stroke-linecap="round"/>';
+        g += '<path d="M' + P(w * 0.62, 0) + ' L' + P(w * 0.80, 0) + ' L' + P(w * 0.70, (h - 12) * 0.5) + 'Z" fill="' + C.B + '" stroke="' + C.L + '" stroke-width="2" stroke-linejoin="round"/>';
+        g += '</g>';
+        return svg.slice(0, at) + g + svg.slice(at);
     });
     var SHOW_V = [
         [
