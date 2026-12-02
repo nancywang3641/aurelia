@@ -1376,6 +1376,8 @@
     //   src 三種：網址字串＝單張；{ sheet }＝3×4 走路圖；{ views:{ front, side, back } }＝三面小人（單張的做法，照面向換那一張，見 placeActor）
     //   opts.smooth＝這張不是像素圖（接好手腳的不倒翁），縮小時平滑
     function _swapActorSrc(a, src, opts) {
+        // 主角換造型：先拆掉衣櫥那層（換回剪影、換成自己的圖時不能還疊著舊的人）。只拆主角——常客換坐姿圖也走這裡，他們那層要留著
+        if (a.key === 'player' && a._ember && window.LobbyEmber) window.LobbyEmber.unbind(a._ember);
         const isSheet = (typeof src === 'object' && src && src.sheet);
         const views = (!isSheet && typeof src === 'object' && src && src.views && src.views.front && src.views.side && src.views.back) ? src.views : null;
         if (views) src = views.front;
@@ -1453,6 +1455,9 @@
         a._hk = skin.hk || null;
         if (a._hk && a.baseH) a.h = Math.round(a.baseH * _actorScale() * a._hk);
         _swapActorSrc(a, skin.kind === 'sheet' ? { sheet: src } : src, { smooth: !!(skin.doll || skin.smooth) });   // smooth＝不是像素圖（不倒翁、開場挑的常客走路圖）
+        // 🫧 主角挑的是常客那批的樣子（開場行李箱，skin.preset＝衣櫥的角色 id）：站著時疊衣櫥活的那層（呼吸、眨眼），走路照舊這張走路圖。
+        //   拿不到衣櫥（網頁版、朋友的酒館）LobbyEmber 自己什麼都不畫
+        if (key === 'player' && skin.preset && window.LobbyEmber) window.LobbyEmber.bind(a, skin.preset, { entry: () => null, served: () => false });
         _dollLive(a, key, skin);
     }
     // ✂ 不倒翁有沒手沒腳的原圖＋切好的頭身：站著時照衣櫥的呼吸動（lobby_doll_cut.js；走路照舊這張走路圖）

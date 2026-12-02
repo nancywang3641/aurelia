@@ -354,7 +354,8 @@
         const now = performance.now() / 1000;
         for (const b of [..._binds]) {
             const n = b.n;
-            if (!S || !S.active || S.npcs.indexOf(n) < 0 || !n.el || !n.el.isConnected) { unbind(b); continue; }
+            // 主角（開場挑了常客那批的樣子，lobby_stage.js 的 _applySkin 綁的）不在 S.npcs 裡，另外認
+            if (!S || !S.active || (n !== S.player && S.npcs.indexOf(n) < 0) || !n.el || !n.el.isConnected) { unbind(b); continue; }
             if (!b.ready) continue;
             // _route：送餐的店員還有下一段路（轉角那一下別變回站著）；被小劇場凍住的不算在走（不然原地踏步）
             const walking = !n._theaterFrozen && !!(n.walking || n.dest || (n._route && n._route.length));
