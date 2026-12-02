@@ -1800,7 +1800,7 @@
     }
     let _bm = null;   // 畫面上那張地圖（換頁、關窗前拆掉：拖曳監聽和 ResizeObserver 掛在舞台上）
     function _bmOff() { if (_bm) { try { _bm.destroy(); } catch (e) {} _bm = null; } }
-    //   o.step：書的出發流程第一步（右上步驟列、右下「繼續」，點地方可以「從這裡出發」）；沒帶＝單看（返回回檔案庫）
+    //   單看（返回回檔案庫）；挑出發地在出發頁左欄（_mountSpawnMap）
     async function _renderBookMap(w, o) {
         o = o || {};
         const b = _body(); if (!b) return;
@@ -1809,29 +1809,17 @@
         _winEl?.classList.remove('wgc-in');
         _curDetailId = w.id;
         const data = await _bookMapData(w);
-        const canPick = !!(o.step && data && !data.inside && !data.paused);
         b.innerHTML = '<div class="wgm-stage"></div><div class="wgm-top"></div>' +
             '<button class="wgc-back wgm-back" type="button" data-act="back"><i class="fa-solid fa-arrow-left-long"></i>返回</button>' +
-            '<div class="wgm-name">' + _esc(w.name) + '</div>' +
-            (o.step ? '<div class="wgm-bot"></div>' + _stepBar(1, w) +
-                '<div class="wg-btn-row wg-steps-foot"><button class="wg-btn wgc-go" data-act="next"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button></div>' : '');
+            '<div class="wgm-name">' + _esc(w.name) + '</div>';
         // 返回、步驟列、繼續跟片頭同一套：掛上 wgc-in 才浮出來
         requestAnimationFrame(() => requestAnimationFrame(() => { if (_curDetailId === w.id) _winEl?.classList.add('wgc-in'); }));
         b.querySelector('[data-act="back"]').addEventListener('click', () => { _bmOff(); _renderList(); });
-        b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => { const k = Number(el.dataset.step); if (k !== 1) { _bmOff(); _renderDetail(w, k); } }));
-        b.querySelector('[data-act="next"]')?.addEventListener('click', () => { _bmOff(); _renderDetail(w, 2); });
         const BM = win.BLOCK_MAP || window.BLOCK_MAP;
         if (!data || !BM) { b.querySelector('.wgm-stage').innerHTML = '<div class="bm-empty">這本書還沒寫地方，畫不出地圖</div>'; return; }
         _bm = BM.mount(b.querySelector('.wgm-stage'), data, {
             atLabel: data.inside ? '妳在這裡' : data.paused ? '上次離開的地方' : '出發地',
-            pickLabel: canPick ? '從這裡出發' : '',
-            async onPick(name) {
-                if (!_bm) return;
-                w.spawn = name;
-                try { await _saveWorld(w, ['spawn']); } catch (e) {}
-                _bm.setAt(name);
-                _toast('從「' + name + '」出發');
-            },
+            pickLabel: '',
         });
     }
     // 外面叫的：打開世界門、直接停在這本書的地圖（沒給 id＝現在人在的那本）
@@ -4585,9 +4573,13 @@
             '.wgm-bot{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:2;pointer-events:none;background:linear-gradient(0deg,rgba(14,10,6,.8),rgba(14,10,6,0));}' +
             '.wgm-name{position:absolute;left:50%;top:5%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#f3eadb;font-family:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;font-size:clamp(15px,1.4vw,21px);letter-spacing:.22em;white-space:nowrap;}' +
             '.wgm-stage .bm-card{top:84px;max-height:calc(100% - 160px);}' +
-            '.wg-book-spawn{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;}' +
-            '.wg-book-spawn b{font-size:20px;letter-spacing:.12em;}' +
-            '.wg-book-spawn span{font-size:13px;opacity:.75;}' +
+            // 書的出發頁：右邊那塊紙放大，左欄整格是地圖（點地方的說明卡貼著地圖右上、按鈕縮小）
+            '.wgc-panel.wgc-panel-map{width:min(62%,980px);max-height:72%;}' +
+            '.wgc-panel-map .wgd-split3{grid-template-columns:1.5fr 1fr;}' +
+            '.wg-book-mapbox{position:relative;flex:1 1 auto;min-height:300px;height:min(50vh,460px);border-radius:8px;overflow:hidden;}' +
+            '.wg-book-mapbox .bm-zoom{left:8px;}.wg-book-mapbox .bm-zoom button{width:30px;height:30px;}' +
+            '.wg-book-mapbox .bm-card{top:8px;right:8px;width:min(260px,calc(100% - 16px));max-height:calc(100% - 16px);}' +
+            '.wg-book-mapbox .bm-lv{left:8px;bottom:8px;}' +
             '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:88px;max-height:calc(100% - 240px);}.wgm-name{top:calc(5% + 40px);font-size:14px;}.wgm-stage .bm-lv{bottom:auto;top:calc(5% + 76px);}}' +   // 手機：從下面出來，但要停在右下「繼續」上面
             '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
             '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
@@ -4641,6 +4633,7 @@
               '.wgc-title{font-size:clamp(38px,12vw,60px);}' +
               '.wgc-side .wgc-title{font-size:clamp(30px,9vw,44px);}' +
               '.wgc-panel{left:4%;right:4%;width:auto;top:28%;bottom:auto;max-height:52%;padding:14px;}' +
+              '.wgc-panel.wgc-panel-map{width:auto;top:22%;max-height:62%;}.wgc-panel-map .wgd-split3{grid-template-columns:1fr;}.wg-book-mapbox{flex:none;min-height:0;height:min(40vh,320px);}' +
               '.wg-win.wgbp.wgcine .wg-steps-foot{left:5%;right:5%;bottom:3.5%;flex-wrap:wrap;justify-content:flex-end;row-gap:6px;}' +
               '.wg-win.wgbp.wgcine .wg-btn.wgc-go{flex:1 1 100%;min-width:0;order:2;}' +
             '}' +
@@ -6258,27 +6251,48 @@
         { k: 2, t: '旅人', i: 'fa-users' },
         { k: 3, t: '出發', i: 'fa-flag-checkered' },
     ];
-    // 書（已知的大世界）第一步是地圖：在地圖上挑從哪裡出發、看每個地方住了誰（_renderBookMap）；隨機世界照舊三步
-    function _stepBar(cur, w) {
-        return '<div class="wg-steps">' + _STEPS.map(x => {
-            const t = (w && w.book && x.k === 1) ? { t: '地圖', i: 'fa-map' } : x;
-            return '<span class="wg-step' + (x.k === cur ? ' on' : (x.k < cur ? ' done' : '')) + '" data-step="' + x.k + '">' +
-              '<i class="fa-solid ' + t.i + '"></i>' + t.t + '</span>';
-        }).join('<b>›</b>') + '</div>';
+    // 書（已知的大世界）跟隨機世界同樣三步；書的地圖放在「出發」那頁左欄（九宮格降生地那格），在地圖上挑從哪裡出發
+    function _stepBar(cur) {
+        return '<div class="wg-steps">' + _STEPS.map(x =>
+            '<span class="wg-step' + (x.k === cur ? ' on' : (x.k < cur ? ' done' : '')) + '" data-step="' + x.k + '">' +
+              '<i class="fa-solid ' + x.i + '"></i>' + x.t + '</span>').join('<b>›</b>') + '</div>';
     }
-    // 書的出發頁左欄：九宮格降生地對書沒有意義（地方是書寫好的、位置在地圖上），改成寫從哪裡出發＋回地圖換
+    // 書的出發頁左欄：九宮格降生地對書沒有意義（地方是書寫好的、位置在地圖上）→ 放積木地圖（_mountSpawnMap 掛上去），點地方「從這裡出發」
     function _bookSpawnHtml(w) {
         const at = w.spawn || _bookLanding(w);
-        const p = (w.places || []).find(x => x.name === at);
         return '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-location-dot"></i> 出發地</span>' +
-                 '<span class="wg-section-note">在地圖上挑</span></div>' +
-               '<div class="wgt-empty wg-book-spawn"><b>' + _esc(at || '還沒選') + '</b>' + (p && p.note ? '<span>' + _esc(p.note) + '</span>' : '') +
-                 '<button class="wg-mgr-btn" type="button" data-act="to-map"><i class="fa-solid fa-map"></i> 在地圖上換</button></div>';
+                 '<span class="wg-section-note" data-book-at>' + _esc(at || '點地圖上的地方挑') + '</span></div>' +
+               '<div class="wg-book-mapbox"></div>';
+    }
+    // 出發頁左欄那張地圖：換頁、關窗前一樣由 _bmOff 拆（同一個 _bm）
+    async function _mountSpawnMap(b, w) {
+        const box = b.querySelector('.wg-book-mapbox');
+        if (!box) return;
+        const data = await _bookMapData(w);
+        if (!box.isConnected || _curDetailId !== w.id) return;   // 等資料那段已經換頁了
+        const BM = win.BLOCK_MAP || window.BLOCK_MAP;
+        if (!data || !BM) { box.innerHTML = '<div class="bm-empty">這本書還沒寫地方，畫不出地圖</div>'; return; }
+        const canPick = !data.inside && !data.paused;
+        _bmOff();
+        _bm = BM.mount(box, data, {
+            atLabel: data.inside ? '妳在這裡' : '出發地',
+            pickLabel: canPick ? '從這裡出發' : '',
+            async onPick(name) {
+                if (!_bm) return;
+                w.spawn = name;
+                try { await _saveWorld(w, ['spawn']); } catch (e) {}
+                _bm.setAt(name);
+                const at = b.querySelector('[data-book-at]');
+                if (at) at.textContent = name;
+                const d = b.querySelector('.wgc-desc');
+                if (d) d.textContent = '出發地：' + name + '。' + (w.pc ? '妳這一趟是：' + w.pc : '');
+                _toast('從「' + name + '」出發');
+            },
+        });
     }
     async function _renderDetail(w, step) {
         const b = _body(); if (!b) return;
         _bmOff();
-        if (w.book && Math.min(3, Math.max(1, Number(step) || 1)) === 1) return _renderBookMap(w, { step: true });
         _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');   // 12-01：三步改成滿屏片頭（她挑的 A 片頭，阿洛的樣子在本機 參考資料/worldgate_detail_ref）
         _winEl?.classList.remove('wgc-in');
         const st = Math.min(3, Math.max(1, Number(step) || 1));
@@ -6431,7 +6445,7 @@
               (tags.length ? '<div class="wgc-meta">' + tags.map(x => '<span>' + _esc(x) + '</span>').join('') + '<span>進入 ' + (w.visits || 0) + ' 次</span></div>' : '') +
               (core ? '<div class="wgc-core">' + _esc(core) + '</div>' : '') +
             '</div>' +
-            (st === 1 ? '' : '<div class="wgc-panel">' + (st === 2 ? page2 : page3) + '</div>') +
+            (st === 1 ? '' : '<div class="wgc-panel' + (st === 3 && w.book && !paused ? ' wgc-panel-map' : '') + '">' + (st === 2 ? page2 : page3) + '</div>') +
             // 刪除世界改由檔案庫的管理模式一次處理（批次刪除本來就在那）：詳情頁是出發用的，
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
@@ -6449,7 +6463,6 @@
         b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => _renderDetail(w, Number(el.dataset.step))));
         b.querySelector('[data-act="prev"]').addEventListener('click', () => { if (st === 1) _renderList(); else _renderDetail(w, st - 1); });
         b.querySelector('[data-act="next"]')?.addEventListener('click', () => _renderDetail(w, st + 1));
-        b.querySelector('[data-act="to-map"]')?.addEventListener('click', () => _renderBookMap(w, { step: true }));
 
         if (st === 2) {
             b.querySelectorAll('.wg-slot.on').forEach(el => el.addEventListener('click', () => {
@@ -6566,6 +6579,7 @@
         }
 
         if (st === 3) {
+            if (w.book && !paused) _mountSpawnMap(b, w);   // 書：左欄那張地圖（點地方挑出發地）
             // 方位圖是動態網址,只能在這裡掛成 CSS 變數(HTML 字串裡不寫 style)
             if (w.mapArt) {
                 const mg = b.querySelector('[data-spawn-grid]');
