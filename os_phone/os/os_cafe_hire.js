@@ -729,10 +729,13 @@
         });
     }
     // 🧠 老闆的按鈕（11-24，小斐企劃 2.4）：誇獎、請他吃、加薪、扣薪、責備、放假一天。每顆每人一天按一次
-    function bossAct(slot, act) {
+    //   by＝經理（值班的小機／住戶／角色）的名字：經理只准按不動薪水、不罵人的三顆（MGR_ACTS），日記記成 kind 'mgr'
+    const MGR_ACTS = ['praise', 'treat', 'rest'];
+    function bossAct(slot, act, by) {
         return _mut(async (s2, b) => {
             const NB = _brain(), m = s2.slots[slot];
             if (!NB || !m) return [{ ok: false, why: '這班沒人' }, false];
+            if (by && MGR_ACTS.indexOf(act) < 0) return [{ ok: false, why: '這件要老闆決定' }, false];
             const now = Date.now(), today = b.dayNum(now);
             m.bossLog = m.bossLog || {};
             if (m.bossLog[act] === today) return [{ ok: false, why: '今天已經' + (NB.BOSS[act] || {}).name + '過了，明天再說' }, false];
@@ -752,9 +755,25 @@
             m.brain = c; m.brainRev = (m.brainRev || 0) + 1;
             m.bossLog[act] = today; s2.bossDay = today;
             const extra = act === 'rest' ? '（' + (m.offDay === today ? '今天' : '明天') + SHIFT[slot].label + '）' : act === 'treat' ? '（花 ' + TREAT_COST + '）' : '';
-            _log(s2, b, 'boss', m, r.line + extra, slot);
+            _log(s2, b, by ? 'mgr' : 'boss', m, r.line + extra + (by ? '（經理' + by + '）' : ''), slot);
             return [{ ok: true, line: r.line }, true];
         });
+    }
+    // 給值班經理看的店員近況（os_cafe_staff.js 的 _prompt）：有人、還沒離職的那幾班；doneToday＝今天老闆或經理已經按過的
+    async function crewBrief() {
+        const b = _B(), NB = _brain();
+        if (!b || !NB) return [];
+        const s2 = await get(), today = b.dayNum(Date.now());
+        return ['am', 'pm'].map(slot => {
+            const m = s2.slots[slot];
+            if (!m) return null;
+            const v = NB.view(NB.normCard(m.brain, m.stats, _hash(String(m.sid))));
+            const bl = m.bossLog || {};
+            return { slot, label: SHIFT[slot].label, name: m.name, pers: v.pers, sta: v.sta, mood: v.mood, fav: v.fav, tier: v.tier,
+                mems: v.mem.map(x => x.name), quitWarn: !!v.quitWarn, unpaid: m.unpaid || 0, starts: m.startDay > today,
+                off: m.offDay != null && m.offDay >= today ? (m.offDay === today ? '今天' : '明天') : '',
+                doneToday: Object.keys(bl).filter(k => bl[k] === today).map(k => (NB.BOSS[k] || {}).name || k) };
+        }).filter(Boolean);
     }
     // 🎓 送去上課：skill＝hand／acct／sweet；那班請假一天去上課（跟放假同一套 offDay），本事 +1、日薪 +TRAIN_WAGE
     function train(slot, skill) {
@@ -886,7 +905,7 @@
         '排班的時候，你哪幾天比較不方便？', '算錢、點貨這種事，你拿手嗎？', '客人很多的時候，你通常怎麼應付？',
         '你覺得自己最大的缺點是什麼？', '客人猶豫不知道點什麼，你會怎麼推薦？', '說說你做過最忙的一天。',
     ];
-    const KIND_ICON = { prep: 'fa-basket-shopping', restock: 'fa-rotate', absent: 'fa-bed', late: 'fa-clock', nopay: 'fa-coins', quit: 'fa-door-open', fire: 'fa-door-open', gone: 'fa-person-walking-arrow-right', declined: 'fa-phone-slash', hire: 'fa-handshake', shift: 'fa-mug-hot', boss: 'fa-user-tie', rest: 'fa-umbrella-beach', mood: 'fa-face-frown', fridge: 'fa-snowflake', shop: 'fa-broom', pest: 'fa-bug', insp: 'fa-clipboard-check' };
+    const KIND_ICON = { prep: 'fa-basket-shopping', restock: 'fa-rotate', absent: 'fa-bed', late: 'fa-clock', nopay: 'fa-coins', quit: 'fa-door-open', fire: 'fa-door-open', gone: 'fa-person-walking-arrow-right', declined: 'fa-phone-slash', hire: 'fa-handshake', shift: 'fa-mug-hot', boss: 'fa-user-tie', mgr: 'fa-clipboard-user', rest: 'fa-umbrella-beach', mood: 'fa-face-frown', fridge: 'fa-snowflake', shop: 'fa-broom', pest: 'fa-bug', insp: 'fa-clipboard-check' };
     const _esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     function _hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h; }
     function _ensureStyle(doc) {
@@ -1324,7 +1343,7 @@
     }
     function leave() { _openIv = null; }
 
-    const OS_CAFE_HIRE = { _pure, get, postAd, arrive, ask, endInterview, call, fire, bossAct, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
+    const OS_CAFE_HIRE = { _pure, get, postAd, arrive, ask, endInterview, call, fire, bossAct, MGR_ACTS, crewBrief, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
         _lab: { writeResumes: _writeResumes, interviewSys: _interviewSys } };   // _lab＝提示詞實測用（tmp/cafe_hire_prompt_lab.cjs）
     win.OS_CAFE_HIRE = window.OS_CAFE_HIRE = OS_CAFE_HIRE;
 })();

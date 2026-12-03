@@ -239,6 +239,7 @@ const PHONE_FILES = [
     'os/os_cafe_regulars.js', // ☕ 書咖 12 位常客（只有資料：類型、習性、句子；要排在 os_cafe.js 前面）
     'os/os_cafe.js',          // ☕ 書咖經營：調配台研發+上架命名+菜單/書單（依賴 OS_DB/OS_API；設計書 docs/book_cafe_design.md）
     'os/os_cafe_kitchen.js',  // 🍳 書咖研發台：選底、疊料、規則試吃、器材（11-12 調配＋創想合一；要排在 os_cafe.js 後面）
+    'os/os_cafe_wish.js',     // 🎯 書咖這週的願望：故事角色每週留一個想吃的、做出來端給他（要排在 os_cafe_kitchen.js 後面）
     'os/os_cafe_staff.js',    // 🧑‍🍳 書咖店員：她挑人、照時間上班、值班日記（要排在 os_cafe.js 後面）
     'os/os_npc_brain.js',     // 🧠 NPC 共用大腦：個性、狀態、記憶、照分數挑事做（11-24；純函式，os_cafe_hire.js 用，之後後院小精靈也用）
     'os/os_npc_life.js',      // 🏠 NPC 在家的生活清單：餓睏髒＋時間＋家具，問「現在他在做什麼」（11-26；純函式，要排在大腦後面；還沒接畫面）

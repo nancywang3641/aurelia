@@ -2061,7 +2061,9 @@
         w.root.querySelectorAll('img').forEach(im => { im.src = BLANK; });   // 拆下的圖換成空白圖，記憶體才放得掉
         w.root.remove();
     }
-    async function open(stKey) {
+    //   opts.wish＝從願望板按「做這個」進來：上面釘一條他要什麼，照盤子即時打勾
+    async function open(stKey, opts) {
+        opts = opts || {};
         const C = _C(), B = _B(), A = _A();
         if (!C || !B) { if (A && A.toast) A.toast('書咖還沒準備好，等一下再來', { type: 'info' }); return; }
         close();
@@ -2087,6 +2089,7 @@
                 '<span class="ock-title">後廚' + (A && A.helpBtn ? A.helpBtn('cafe_kitchen') : '') + '</span>' +
                 '<span class="ock-st">' + STATIONS.map(tabHtml).join('') + '</span>' +
               '</div>' +
+              '<div class="ocw-bar" data-ok="wish" hidden></div>' +
               '<div class="ock-main">' +
                 '<div class="ock-stage" data-ok="stage">' +
                   '<div class="ock-oven" data-ok="oven"><img data-ok="ovenImg" alt="" src="' + ART.open + '"><span class="ock-glow" data-ok="glow"></span></div>' +
@@ -2112,13 +2115,15 @@
         const W0 = { root, eng: null, timer: null };
         _win = W0;
         root.querySelector('.ock-back').addEventListener('click', close);
-        let lastKey = '', lastCost = -1;
+        let lastKey = '', lastCost = -1, pinned = opts.wish || null;
+        $('wish').addEventListener('click', (e) => { if (!e.target.closest('[data-ocw="unpin"]')) return; pinned = null; $('wish').hidden = true; $('wish').innerHTML = ''; });
         const paintCost = () => {
             if (!W0.eng || !root.isConnected) return;
             const sum = W0.eng.summary(false), key = _hash(sum.key).toString(36), plan = _gardenPlan(sum, pan), cost = Math.max(0, _costOf(sum) - plan.save);
             const go = $('go');
             if (key === lastKey && cost === lastCost && go && go.dataset.painted) return;
             lastKey = key; lastCost = cost;
+            if (pinned) { const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH, wb = $('wish'); if (WI && wb) { wb.innerHTML = WI.barHtml(pinned, facts(sum)); wb.hidden = false; } }
             const tried = !!kit.tried[key], miss = _missing(sum), poor = !tried && fund && fund.coins < cost, short = !tried && plan.short.length;
             const home = Object.keys(plan.use).map(g => FARM_NAME[g] + ' ' + plan.use[g]).join('、');
             $('cost').innerHTML = miss ? '' : tried ? '<i class="fa-solid fa-eye"></i> 這一盤試過了，再按不會扣錢'
@@ -2181,6 +2186,7 @@
                   (photo ? '<img class="ock-photo" alt="" src="' + photo + '">' : '') +
                   v.lines.map(l => '<div class="ock-line' + (l.good ? ' good' : '') + '"><b>' + l.judge + '</b><span>' + _esc(l.t) + '</span></div>').join('') +
                   '<div class="ock-ai"></div>' +
+                  '<div class="ock-wishres"></div>' +   // 符合這週哪個願望＝「端給他」
                   (onMenu ? '<div class="ock-note">這一盤已經在菜單上了。</div>'
                       : ok ? '<div class="ock-name"><input class="ock-name-in" maxlength="12" value="' + _esc(_autoName(sum)) + '"><button class="ock-shelf"><i class="fa-solid fa-arrow-up-from-bracket"></i> 上架</button></div>'
                           : '<div class="ock-note">「' + _esc(tt.label) + '」上不了菜單，要「優良」以上才能上架。' + (r.again ? '' : '這一盤當員工餐了。') + (baked ? '再做一個試試。' : '看上面試吃員說哪裡不好，按「繼續改」改一層再試。') + '</div>') +   // 小斐 CAFE-A-001 Q1：只寫當員工餐、沒說為什麼不能上架
@@ -2189,6 +2195,8 @@
                 '</div>';
             res.classList.add('on');
             res.scrollTop = 0;
+            const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH;
+            if (WI && WI.resultInto) WI.resultInto(res.querySelector('.ock-wishres'), facts(sum), v.tier, photo).catch(e => console.warn('[CafeKitchen] 願望沒對成', e));
             let ai = null, typed = false;
             res.querySelector('.ock-name-in')?.addEventListener('input', () => { typed = true; });
             res.querySelector('.ock-askai').addEventListener('click', async (e) => {
@@ -2237,6 +2245,7 @@
         if (!A || !A.registerHelp || _registerHelp.done) return;
         _registerHelp.done = true;
         A.registerHelp({ cafe_kitchen: { title: '後廚', body:
+            '研發頁最上面是「這週的願望」：故事裡來書咖的客人每週一各留一個想吃的東西（每週用一次額度，對應設置裡「書咖」那一列）。按「做這個」進後廚，上面會釘著他要什麼，對了的會打勾；試吃結果符合時按「端給他」，換他一句話、PT 和一個戳章，整週都完成再多給一些。\n' +
             '先在上面選一個檯子：漢堡、咖啡、手搖杯、便當、披薩、蛋糕、麵包。再從下面點一樣材料，到盤子上點、拖或按住來擺放。\n' +
             '料盤最上面那排可以切換到別的檯的材料。什麼材料都能拿到任何一個檯子上，儘管試試。\n' +
             '按「完成」就是試做一份：材料費從書咖帳戶扣除，不扣體力，也不用等待。同一盤已經試過，再按一次不會重複扣錢。\n' +
@@ -2260,6 +2269,7 @@
         try { if (C.collectFromFarm) await C.collectFromFarm(); items = C.getPantry ? await C.getPantry() : {}; } catch (e) {}
         const stockTxt = Object.keys(FARM_NAME).filter(g => items[g] && items[g].n > 0).map(g => FARM_NAME[g] + ' ' + items[g].n + (items[g].g ? '（上等 ' + items[g].g + '）' : '')).join('・');
         body.innerHTML =
+            '<div class="ock-wishes"></div>' +   // 這週的願望（os_cafe_wish.js）
             '<div class="ock-door">' +
               '<div class="ock-door-pic"><img alt="" src="' + ART.bg + '"></div>' +
               '<div class="ock-door-copy"><b>後廚' + (A && A.helpBtn ? A.helpBtn('cafe_kitchen') : '') + '</b><small>這裡有七個檯子，什麼料都可以拿來試試。做好的那一盤，會成為菜單上的照片。</small></div>' +
@@ -2278,6 +2288,8 @@
             }).join('') + '</div>';
         if (old) B.labResult(body.querySelector('.ock-old'), old.key, old.tier, old.b, old.f, old.t);
         body.querySelector('.ock-enter').addEventListener('click', () => open());
+        const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH;
+        if (WI && WI.renderInto) WI.renderInto(body.querySelector('.ock-wishes'), { make: (w) => open(w.st, { wish: w }) }).catch(e => console.warn('[CafeKitchen] 願望板沒畫成', e));
         try { if (C.renderNeighborOffers) C.renderNeighborOffers(body.querySelector('.ock-nb')); } catch (e) {}
         body.querySelector('.ock-door-pic').addEventListener('click', () => open());
         body.querySelector('.ock-equip').addEventListener('click', async (e) => {
@@ -2326,6 +2338,18 @@
         return v || null;
     }
     function tags() { return Array.from(new Set(Object.keys(TASTE).map(id => TASTE[id][0]).filter(Boolean))); }
+    // 🎯 願望清單（os_cafe_wish.js）用：有哪些檯子、料叫什麼（同一個短名＝同一種東西，草莓餡、草莓抹面都算草莓）；這一盤用了什麼、主味是什麼
+    function catalog() {
+        const names = Array.from(new Set(Object.keys(TASTE).map(id => TASTE[id][2]).filter(Boolean)));
+        const tagOf = {};   // 料名 → 它的味道（同名不同料味道不同時，記第一個）
+        Object.keys(TASTE).forEach(id => { const n = TASTE[id][2], t = TASTE[id][0]; if (n && t && !tagOf[n]) tagOf[n] = t; });
+        return { stations: STATIONS.map(s => ({ k: s.k, name: s.name, oven: !!s.equip })), names, tags: tags(), tagOf };
+    }
+    function facts(sum) {
+        const ids = Object.keys(sum.por || {}).filter(id => sum.por[id] > 0 && TASTE[id]);
+        const names = Array.from(new Set(ids.map(id => TASTE[id][2]).concat(ids.map(id => SAY[id])).filter(Boolean)));
+        return { st: sum.st, names, top: _tagsOf(sum), all: Array.from(new Set(ids.map(id => TASTE[id][0]).filter(Boolean))), dish: _autoName(sum) };
+    }
 
     // ================================================================
     // 🎨 樣式（後廚窗口照小樣 v2；研發頁門口卡、菜單小圖）
@@ -2420,5 +2444,5 @@
         doc.head.appendChild(st);
     }
 
-    win.OS_CAFE_KITCHEN = window.OS_CAFE_KITCHEN = { render, open, close, thumb, dishImg, tags, judge };
+    win.OS_CAFE_KITCHEN = window.OS_CAFE_KITCHEN = { render, open, close, thumb, dishImg, tags, judge, catalog, facts };
 })();

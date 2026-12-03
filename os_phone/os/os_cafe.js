@@ -1799,6 +1799,6 @@
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
         isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
-    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b };   // _settle=console 診斷用
+    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b };   // _settle=console 診斷用
     console.log('[Cafe] 書咖經營系統就緒');
 })();

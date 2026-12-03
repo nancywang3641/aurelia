@@ -99,7 +99,7 @@
             if (menuNames.indexOf(raw) >= 0) recommend = raw;
             else { const hits = menuNames.filter(n => n && raw.indexOf(n) >= 0); if (hits.length === 1) recommend = hits[0]; }
         }
-        const anyTag = /<(handle|recommend|diary|notify|plan)\b/i.test(t);
+        const anyTag = /<(handle|recommend|diary|notify|plan|boss|menu|report)\b/i.test(t);
         let diary = _tag(t, 'diary');
         if (diary == null) diary = anyTag ? '' : t.replace(/<[^>]+>/g, '').trim();
         const notify = (_tag(t, 'notify') || '').slice(0, 60);
@@ -108,7 +108,42 @@
             const pm = t.match(/<plan\b([^>]*)>([\s\S]*?)<\/plan>/i);
             if (pm) { const times = normTimes(_attr(pm[1], 'times')); if (times.length) plan = { times, note: pm[2].trim().slice(0, 100) }; }
         }
-        return { handles, recommend, diary: diary.slice(0, 200), notify, plan };
+        // 🧑‍💼 經理（12-03）：照顧店員只准 MGR_DO 三種、一人一種；菜單只准建議 drop／more，品名要對得上菜單
+        const crewNames = o.crewNames || [];
+        const boss = [], seenWho = new Set();
+        const reB = /<boss\b([^>]*)>([\s\S]*?)<\/boss>/gi;
+        while ((m = reB.exec(t)) && boss.length < MGR_MAX) {
+            let who = _attr(m[1], 'who'); const code = _attr(m[1], 'do');
+            if (crewNames.indexOf(who) < 0) { const hit = crewNames.filter(n => n && (who.indexOf(n) >= 0 || n.indexOf(who) >= 0) && who); who = hit.length === 1 ? hit[0] : ''; }
+            if (!who || !MGR_DO[code] || seenWho.has(who)) continue;
+            seenWho.add(who);
+            boss.push({ who, do: code, why: m[2].trim().slice(0, 60) });
+        }
+        const menuAdv = [], seenItem = new Set();
+        const reM = /<menu\b([^>]*)>([\s\S]*?)<\/menu>/gi;
+        while ((m = reM.exec(t)) && menuAdv.length < MGR_MAX) {
+            const raw = _attr(m[1], 'item').replace(/[「」『』]/g, ''), code = _attr(m[1], 'do');
+            let item = menuNames.indexOf(raw) >= 0 ? raw : '';
+            if (!item && raw) { const hit = menuNames.filter(n => n && raw.indexOf(n) >= 0); if (hit.length === 1) item = hit[0]; }
+            if (!item || !MENU_DO[code] || seenItem.has(item)) continue;
+            seenItem.add(item);
+            menuAdv.push({ item, do: code, why: m[2].trim().slice(0, 60) });
+        }
+        const report = (_tag(t, 'report') || '').slice(0, 90);
+        return { handles, recommend, diary: diary.slice(0, 200), notify, plan, boss, menuAdv, report };
+    }
+    const MGR_DO = { praise: '誇獎', treat: '請他吃', rest: '放他一天假' };
+    const MENU_DO = { drop: '下架', more: '多備一批' };
+    const MGR_MAX = 2;      // 一班最多照顧兩位店員、提兩個菜單建議
+    const ADVICE_KEEP = 6;  // 等老闆決定的菜單建議最多留幾張（同一道菜同一種建議只留最新的）
+    const ADV_BATCH = 4;    // 「多備一批」那顆一次備幾份（菜單頁自己挑最多 8）
+    // 等老闆決定的菜單建議：新的排前面，同一道菜同一種建議只留最新那張，最多 ADVICE_KEEP 張
+    function mergeAdvice(old, fresh) {
+        const out = [];
+        (fresh || []).concat(Array.isArray(old) ? old : []).forEach(a => {
+            if (a && a.menuId && !out.some(x => x.menuId === a.menuId && x.do === a.do)) out.push(a);
+        });
+        return out.slice(0, ADVICE_KEEP);
     }
     // 照表算：每件插曲一列 { key, who, kind, do, label, say, pt, incl }，pt 加總
     function applyHandles(incs, handles, rand) {
@@ -162,7 +197,7 @@
     }
 
     // ── 資料 ──
-    const DEF = { pick: null, on: false, times: ['12:00', '20:00'], selfPlan: false, by: 'rae', note: '', noteAt: 0, lastAt: 0, running: 0, unread: false };
+    const DEF = { pick: null, on: false, times: ['12:00', '20:00'], selfPlan: false, by: 'rae', note: '', noteAt: 0, lastAt: 0, running: 0, unread: false, advice: [] };
     const RUN_STALE = 5 * 60000;   // 「正在上班」超過這麼久當作沒在跑（分頁中途被關掉）
     const BATCH_MAX = 30, JEV_MAX = 10, KEEP_SHIFTS = 40;
     function _g(n) { return win[n] || window[n]; }
@@ -369,11 +404,16 @@
     }
 
     // ── 店員那一通的話 ──
-    function _prompt(who, st, menu, visits, incs, rec) {
+    //   crew＝OS_CAFE_HIRE.crewBrief()（雇來的店員）；有店員或有菜單＝他兼經理，多交 boss／menu／report
+    function _prompt(who, st, menu, visits, incs, rec, crew) {
+        crew = crew || [];
         const L = [];
         const d = new Date(st.lastAt || Date.now());
         L.push('【這一班】從 ' + (st.lastAt ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '開店') + ' 到現在');
-        L.push('【菜單】' + (menu.length ? menu.map(m => m.name + '（' + m.price + ' PT）').join('、') : '還沒有上架的飲品'));
+        const ordered = {};
+        visits.forEach(v => { if (v.item) ordered[v.item] = (ordered[v.item] || 0) + 1; });
+        const age = m => m.ts ? Math.max(0, Math.floor((Date.now() - m.ts) / 86400000)) : null;
+        L.push('【菜單】' + (menu.length ? menu.map(m => m.name + '（' + m.price + ' PT，上架' + (age(m) != null ? ' ' + age(m) + ' 天' : '') + '，一共賣出 ' + (m.sold || 0) + ' 份，這班被點 ' + (ordered[m.name] || 0) + ' 次）').join('、') : '還沒有上架的飲品'));
         L.push('【目前推薦】' + (rec && rec.name ? rec.name : '還沒有'));
         L.push('', '【這段時間的客人】（時間・名字・點了什麼・當時的樣子）');
         const B = _B(), today = B ? B.dayNum(Date.now()) : null;
@@ -386,6 +426,12 @@
                 L.push((i + 1) + '. ' + x.who + '：' + sp.ask + '。做法：' + Object.keys(sp.opts).map(k => k + '＝' + sp.opts[k].label).join('；'));
             });
         }
+        if (crew.length) {
+            L.push('', '【雇來的店員】你同時是這間店的經理，' + who.owner + '是你的老闆。數字 0～100：');
+            crew.forEach(c => L.push('- ' + c.name + '（' + c.label + '，' + c.pers + '，薪水' + c.tier + '）體力 ' + c.sta + '、心情 ' + c.mood + '、對老闆的好感 ' + c.fav +
+                (c.starts ? '；明天才開始上班' : '') + (c.off ? '；' + c.off + '放假' : '') + (c.unpaid ? '；欠薪 ' + c.unpaid + ' 天' : '') + (c.quitWarn ? '；說過不想做了' : '') +
+                (c.mems.length ? '；記得：' + c.mems.join('、') : '') + (c.doneToday.length ? '；今天已經被' + c.doneToday.join('、') + '過' : '')));
+        }
         if (st.selfPlan) {
             L.push('', '【你的上班時間】現在排的是 ' + (st.times.length ? st.times.join('、') : '還沒排') + '。' + (st.note ? '上一班留給自己的交接條：' + st.note : '') + '你可以重新排，一天最多六個時間。');
         }
@@ -394,6 +440,9 @@
         L.push('<recommend>菜單上一個品名</recommend>　接下來想推薦給客人的那杯；不想換就寫「不換」');
         L.push('<diary>值班日記</diary>　用你自己的口吻寫這一班發生的事，150 字以內');
         L.push('<notify>傳給' + who.owner + '的一句話</notify>　40 字以內');
+        if (crew.length) L.push('<boss who="店員名字" do="praise">為什麼，一句</boss>　照顧店員，0～' + MGR_MAX + ' 個、一人一個；do 只能是 praise＝誇獎、treat＝請他吃（店裡出 15 元）、rest＝放他一天假。今天已經被按過的那種不要再按。加薪、扣薪、責備、送去上課、開除是老闆的事，覺得該做就寫進 report');
+        if (menu.length) L.push('<menu do="drop" item="菜單上的品名">為什麼，一句</menu>　給老闆的菜單建議，0～' + MGR_MAX + ' 個；do 只能是 drop＝建議下架、more＝建議多備一批。沒有就不寫');
+        if (crew.length || menu.length) L.push('<report>給' + who.owner + '的店況報告</report>　60 字以內：店員怎麼樣、菜單怎麼樣、有什麼要老闆決定');
         if (st.selfPlan) L.push('<plan times="HH:MM,HH:MM">留給下一班自己的交接條</plan>　times 是你想上班的時間，交接條 100 字以內');
         return [{ role: 'system', content: who.sys }, { role: 'user', content: L.join('\n') }];
     }
@@ -457,7 +506,7 @@
         st = await save({ running: Date.now() });
         _emit();
         const rec = { id: _mkId(), at: Date.now(), from: st.lastAt || 0, staff: { type: st.pick.type, id: st.pick.id || st.pick.key, name: st.pick.name },
-            visits: 0, cups: 0, earned: 0, pt: 0, quiet: false, error: '', incidents: [], recommend: null, diary: '', notify: '', plan: null };
+            visits: 0, cups: 0, earned: 0, pt: 0, quiet: false, error: '', incidents: [], recommend: null, diary: '', notify: '', plan: null, boss: [], menuAdv: [], report: '' };
         let who = null, done = [], committed = false;
         try {
             who = who0;
@@ -476,10 +525,22 @@
                 const shop = await B.shop();
                 const top = rankIncidents(await _incidents(visits, roster));
                 const incs = top.sort((a, b) => a.i - b.i).map(c => ({ key: visits[c.i].key, who: visits[c.i].name, kind: c.kind, price: visits[c.i].price || 0 }));
-                const reply = await _call(who, _prompt(who, st, menu, visits, incs, shop.recommend));
-                const parsed = parseReply(reply, { incidents: incs, menuNames: menu.map(m => m.name), selfPlan: st.selfPlan });
+                const H = _g('OS_CAFE_HIRE');
+                let crew = [];
+                try { if (H && H.crewBrief) crew = await H.crewBrief(); } catch (e) {}
+                const reply = await _call(who, _prompt(who, st, menu, visits, incs, shop.recommend, crew));
+                const parsed = parseReply(reply, { incidents: incs, menuNames: menu.map(m => m.name), selfPlan: st.selfPlan, crewNames: crew.map(c => c.name) });
                 const applied = applyHandles(incs, parsed.handles);
-                Object.assign(rec, { incidents: applied.rows, pt: applied.pt, diary: parsed.diary, notify: parsed.notify, recommend: parsed.recommend, plan: parsed.plan });
+                Object.assign(rec, { incidents: applied.rows, pt: applied.pt, diary: parsed.diary, notify: parsed.notify, recommend: parsed.recommend, plan: parsed.plan, report: parsed.report });
+                rec.menuAdv = parsed.menuAdv.map(a => { const mm = menu.find(x => x.name === a.item); return Object.assign({ id: _mkId(), menuId: mm.id, by: who.name, at: Date.now() }, a); });
+                // 🧑‍💼 經理照顧店員：走員工頁同一顆按鈕（一天一次、請吃從書咖帳戶扣），按不成的照實記下為什麼
+                rec.boss = [];
+                for (const x of parsed.boss) {
+                    const c = crew.find(k => k.name === x.who);
+                    let r = { ok: false, why: '找不到這位店員' };
+                    try { if (c && H && H.bossAct) r = await H.bossAct(c.slot, x.do, who.name); } catch (e) { r = { ok: false, why: String((e && e.message) || e).slice(0, 40) }; }
+                    rec.boss.push({ who: x.who, do: x.do, label: MGR_DO[x.do], why: x.why, ok: !!(r && r.ok), note: r && r.ok ? r.line : ((r && r.why) || '') });
+                }
                 // 照表結算：常來的機率、推薦那杯、錢（從這裡開始寫了＝這批算處理過，後面出錯也不重套）
                 const npcs = await B.getStrict('npc', {});
                 committed = true;
@@ -511,6 +572,7 @@
             await B.set('shifts', shifts.slice(0, KEEP_SHIFTS));
             const patch = { running: 0, lastAt: Date.now(), unread: !rec.quiet || !!rec.error };
             if (rec.plan && st.selfPlan) Object.assign(patch, { times: rec.plan.times, note: rec.plan.note, noteAt: Date.now(), by: 'self' });
+            if (rec.menuAdv && rec.menuAdv.length) patch.advice = mergeAdvice((await get()).advice, rec.menuAdv);
             await save(patch);
         } catch (e) { try { await save({ running: 0 }); } catch (e2) {} }
         if (who && who.rid && !rec.quiet && !rec.error) _remember(who.rid, rec);
@@ -519,9 +581,13 @@
         _emit();
         return rec;
     }
+    function _careText(x) { const l = MGR_DO[x.do] || ''; return l.indexOf('他') >= 0 ? l.replace('他', x.who) : l + x.who; }   // 誇獎小明／請小明吃／放小明一天假
     function _shiftText(rec) {
         const inc = rec.incidents.map(r => r.who + INCIDENTS[r.kind].label + '，我' + r.label + (r.say ? '：「' + r.say + '」' : '')).join('；');
-        return (rec.diary || '值了一班。') + '（這班 ' + rec.visits + ' 位客人' + (inc ? '；' + inc : '') + (rec.recommend ? '；改推' + rec.recommend : '') + '）';
+        const care = (rec.boss || []).filter(x => x.ok).map(x => _careText(x)).join('、');
+        const adv = (rec.menuAdv || []).map(x => '建議老闆' + MENU_DO[x.do] + x.item).join('、');
+        return (rec.diary || '值了一班。') + '（這班 ' + rec.visits + ' 位客人' + (inc ? '；' + inc : '') + (rec.recommend ? '；改推' + rec.recommend : '') +
+            (care ? '；當經理' + care : '') + (adv ? '；' + adv : '') + '）';
     }
     // 宿舍住戶（12-02）：值完班記進橋的醒來紀錄（kind cafe），他在房間聊天、自己醒來、下一班值班時都看得到——
     //   跟 SN 白板值班同一條時間線（os_sn_board.js 的 _rememberDorm），不然書咖裡會養出另一個不記得自己的他。橋沒開就算了，不擋值班
@@ -597,6 +663,7 @@
             '每上一班會用到一次額度：小機用他自己的門卡，故事角色則用設置裡「書咖」那一列。這段時間若沒有客人，就不會用到額度。\n' +
             '上班前會先算好這段時間會來的客人。如果那天還沒算過，第一次上門的客人要定口味、本命或吃膩的東西，也會在這時候處理（跟你打開櫃檯時一樣，一天一次）。\n' +
             '店員會處理客人的小插曲（例如忘了帶錢、打翻飲料），決定接下來推薦哪一杯，並寫值班日記。請客、退錢會從錢包扣除，小費會進錢包。\n' +
+            '店員同時是經理：會看雇來的員工的體力、心情、好感，自己誇獎、請吃或放他一天假（跟員工頁那幾顆一樣，一天一次，請吃從書咖帳戶扣）；加薪、扣薪、上課、開除照舊由你決定。他也會看菜單賣況，留下「下架」「多備一批」的建議，你按了才會做。這些都在同一次上班裡，不另外用額度。\n' +
             '小機會把值班的事記進自己的經歷簿，之後聊天還記得；故事角色的值班紀錄只留在店裡。\n' +
             '奧瑞亞關著的時候不會上班；下次打開時，錯過的班次只會補一班。\n' +
             '若打開「讓他自己排」：他每次下班後會自己排下一次的上班時間（一天最多六個），並給自己留一張交接條。' } });
@@ -645,6 +712,11 @@
             '.ocs-shead{display:flex;align-items:baseline;gap:4px;color:#5a4030;font-size:12px;}.ocs-ssum{margin-left:auto;color:#a9744a;font-weight:700;font-size:11px;white-space:nowrap;}' +
             '.ocs-inc{display:flex;gap:6px;align-items:baseline;font-size:12px;color:#5a4030;line-height:1.5;}.ocs-inc>i{color:#c9a06a;font-size:10px;}.ocs-inc b{margin-left:auto;white-space:nowrap;font-size:11px;}.ocs-inc b.neg{color:#b65050;}.ocs-inc b.pos{color:#4e8155;}' +
             '.ocs-diary{margin:0;padding:7px 10px;background:rgba(169,116,74,.08);border-left:3px solid #c9a06a;border-radius:6px;color:#5a4030;font-size:12px;line-height:1.65;}' +
+            '.ocs-report{display:flex;gap:6px;padding:6px 9px;border-radius:9px;background:#fffaf0;border:1px solid #d7b27a;font-size:12px;line-height:1.5;color:#4a3218;}.ocs-report>i{margin-top:3px;color:#a9744a;}' +
+            '.ocs-advs{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}' +
+            '.ocs-adv{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(194,164,124,.5);border-radius:10px;background:rgba(255,253,248,.58);}' +
+            '.ocs-adv-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-size:12px;color:#5a4030;}.ocs-adv-main small{font-size:11px;color:#7e5b39;line-height:1.5;}.ocs-adv-main small.ocs-adv-by{color:#8a6c4f;}' +
+            '.ocs-adv .ocs-acts{flex:none;flex-wrap:nowrap;}' +
             '.ocs-say,.ocs-rec{font-size:11px;color:#8a6c4f;line-height:1.5;}.ocs-err{font-size:11px;color:#a5402f;}' +
             '@media (max-width:760px){.ocs-frame{width:84px;height:84px;}.ocs-face{width:44px;height:44px;}}';
         doc.head.appendChild(st);
@@ -670,6 +742,13 @@
         if (r.diary) h += '<p class="ocs-diary">' + esc(r.diary) + '</p>';
         if (r.notify) h += '<div class="ocs-say"><i class="fa-regular fa-comment"></i> ' + esc(r.notify) + '</div>';
         if (r.recommend) h += '<div class="ocs-rec"><i class="fa-solid fa-thumbs-up"></i> 改推「' + esc(r.recommend) + '」</div>';
+        (r.boss || []).forEach(x => {
+            h += '<div class="ocs-inc"><i class="fa-solid fa-clipboard-user"></i><span>' + esc(_careText(x)) + (x.why ? '：' + esc(x.why) : '') + (x.ok ? '' : '（沒按成：' + esc(x.note) + '）') + '</span></div>';
+        });
+        (r.menuAdv || []).forEach(x => {
+            h += '<div class="ocs-inc"><i class="fa-solid fa-utensils"></i><span>建議' + MENU_DO[x.do] + '「' + esc(x.item) + '」' + (x.why ? '：' + esc(x.why) : '') + '</span></div>';
+        });
+        if (r.report) h += '<div class="ocs-report"><i class="fa-solid fa-clipboard-list"></i><span>' + esc(r.report) + '</span></div>';
         if (r.ptShort) h += '<div class="ocs-err">錢包不夠，這班請客、退錢的錢沒扣到。</div>';
         return h + '</div>';
     }
@@ -679,6 +758,7 @@
         const B = _B();
         let st = await get();
         const shifts = B ? await B.get('shifts', []) : [];
+        const menuNow = B ? await B.menu() : [];
         if (st.unread) st = await save({ unread: false });   // 看到了
         const pick = st.pick;
         const cands = (pick || _pickerOpen) ? await candidates() : null;
@@ -708,6 +788,13 @@
                 (st.by === 'self' ? '<div class="ocs-by"><i class="fa-solid fa-pen"></i> 他自己排的</div>' : '') +
                 (st.note ? '<p class="ocs-note"><i class="fa-solid fa-note-sticky"></i><span>' + esc(st.note) + '</span></p>' : '') +
                 '<button class="oc-action" data-ocs="now"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="fa-solid fa-spinner fa-spin"></i> 上班中…' : '<i class="fa-solid fa-bell-concierge"></i> 現在叫他上班') + '</button></div>';
+        }
+        // 🧑‍💼 經理留給老闆的菜單建議：老闆按了才真的下架／備料
+        const advice = (st.advice || []).filter(a => menuNow.some(m => m.id === a.menuId));
+        if (advice.length) {
+            h += '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-clipboard-user"></i> 經理的建議</span><span class="oc-section-note">' + advice.length + ' 件</span></div><div class="ocs-advs">' +
+                advice.map(a => '<div class="ocs-adv"><span class="ocs-adv-main"><b>' + MENU_DO[a.do] + '「' + esc(a.item) + '」</b>' + (a.why ? '<small>' + esc(a.why) + '</small>' : '') + '<small class="ocs-adv-by">' + esc(a.by) + '</small></span>' +
+                    '<span class="ocs-acts"><button data-ocs="adv-go" data-id="' + esc(a.id) + '">' + (a.do === 'drop' ? '下架' : '備 ' + ADV_BATCH + ' 份') + '</button><button data-ocs="adv-no" data-id="' + esc(a.id) + '">先不要</button></span></div>').join('') + '</div>';
         }
         h += '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-clipboard-list"></i> 值班紀錄</span><span class="oc-section-note">' + shifts.length + ' 班</span></div>' +
             (shifts.length ? shifts.map(_shiftHtml).join('') : '<div class="oc-empty"><i class="fa-solid fa-mug-saucer"></i>還沒有人上過班。</div>') + '</div>';
@@ -751,6 +838,20 @@
                 inp.addEventListener('blur', commit);
                 return;
             }
+            if (act === 'adv-no') { const cur = await get(); await save({ advice: (cur.advice || []).filter(a => a.id !== b.dataset.id) }); return rr(); }
+            if (act === 'adv-go') {
+                const cur = await get(), a = (cur.advice || []).find(x => x.id === b.dataset.id);
+                const C = _g('OS_CAFE'), A2 = _g('AUI');
+                if (!a || !C) return rr();
+                const ask = a.do === 'drop' ? '把「' + a.item + '」從菜單拿掉？備好的料當員工餐，不退錢。' : '備 ' + ADV_BATCH + ' 份「' + a.item + '」？料錢從書咖帳戶出，也要花你的體力。';
+                if (A2 && A2.confirm && !(await A2.confirm(ask, { title: a.do === 'drop' ? '下架' : '備料' }))) return;
+                b.disabled = true;
+                const r = a.do === 'drop' ? await C.unlist(a.menuId) : await C.makeBatch(a.menuId, ADV_BATCH);
+                if (A2 && A2.toast) A2.toast(r && r.ok ? (a.do === 'drop' ? '「' + a.item + '」下架了' : '備好 ' + r.qty + ' 份「' + a.item + '」，花 ' + r.cost + ' 元') : ((r && r.why) || '沒做成'));
+                if (r && r.ok) { const now = await get(); await save({ advice: (now.advice || []).filter(x => x.id !== a.id) }); }
+                try { if (B && B.refreshStats) B.refreshStats(); } catch (e) {}
+                return rr();
+            }
             if (act === 'now') {
                 b.disabled = true;
                 const r = await runShift({ force: true });
@@ -767,7 +868,7 @@
         // 給 SN 32 樓白板共用：上班時間怎麼整理、到點沒；站進大廳場景的小機描框（同一套才長得一樣）
         times: { normTimes, dueSlot },
         outline: _outlined,
-        _pure: { normTimes, dueSlot, parseReply, applyHandles, pickIncident, rankIncidents, localIncidents, jevQuestions, INCIDENTS },
+        _pure: { normTimes, dueSlot, parseReply, applyHandles, mergeAdvice, MGR_DO, MENU_DO, _prompt, pickIncident, rankIncidents, localIncidents, jevQuestions, INCIDENTS },
     };
     win.OS_CAFE_STAFF = OS_CAFE_STAFF;
     if (win !== window) { try { window.OS_CAFE_STAFF = OS_CAFE_STAFF; } catch (e) {} }
