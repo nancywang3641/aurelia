@@ -232,7 +232,7 @@ select.vtts-input option { background: var(--os-surface); color: var(--os-ink); 
 
 /* ── 空白提示 ── */
 .vtts-empty {
-    text-align: center; color: rgba(var(--os-ink-rgb), 0.45); padding: 30px 0; font-size: 13px;
+    text-align: center; color: rgba(var(--os-ink-rgb), 0.72); padding: 30px 0; font-size: 13px;
 }
 
 /* ── 狀態提示 ── */

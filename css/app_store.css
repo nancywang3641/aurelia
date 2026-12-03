@@ -180,7 +180,7 @@
 }
 .wg-row-tx { flex: 1; min-width: 0; }
 .wg-row-t { font-size: 15px; font-weight: 700; color: var(--os-ink); display: flex; align-items: center; gap: 6px; }
-.wg-tag { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--os-accent-glow); color: var(--os-accent); font-size: 11px; font-weight: 700; }
+.wg-tag { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--os-accent-glow); color: var(--os-accent-strong, var(--os-accent)); font-size: 11px; font-weight: 700; }   /* 重點色疊在自己的淡底上只有 2.8，字用深一階 */
 .wg-row-d { margin-top: 3px; font-size: 12px; color: var(--os-ink-soft); line-height: 1.45; }
 .wg-szs { display: flex; gap: 6px; margin-top: 9px; }
 .wg-sz {

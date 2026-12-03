@@ -656,13 +656,13 @@
             const body   = overlay.querySelector('#vn-reader-sa-body');
             const tabsEl = overlay.querySelector('#vn-reader-sa-tabs');
 
-            body.innerHTML = '<div style="text-align:center;color:#333;font-size:0.82rem;padding:40px;">載入中...</div>';
+            body.innerHTML = '<div style="text-align:center;color:#a8a297;font-size:0.82rem;padding:40px;">載入中...</div>';
 
             // 🔥 酒館模式：從 TavernHelper 拿當前 chat 訊息
             if (_isTavernMode()) {
                 const chapters = await _fetchTavernChapters();
                 if (!chapters.length) {
-                    body.innerHTML = '<div style="text-align:center;color:#333;font-size:0.82rem;padding:40px;line-height:1.6;">當前聊天無含 &lt;content&gt; 標籤的章節<br><span style="font-size:0.78rem;color:#444;">(需要 AI 用 VN 格式回覆才會被識別)</span></div>';
+                    body.innerHTML = '<div style="text-align:center;color:#a8a297;font-size:0.82rem;padding:40px;line-height:1.6;">當前聊天無含 &lt;content&gt; 標籤的章節<br><span style="font-size:0.78rem;color:#444;">(需要 AI 用 VN 格式回覆才會被識別)</span></div>';
                     tabsEl.style.display = 'none';
                     return;
                 }
@@ -684,7 +684,7 @@
             _activeStoryId = sid;
 
             if (!sid) {
-                body.innerHTML = '<div style="text-align:center;color:#333;font-size:0.82rem;padding:40px;">還沒有進行中的故事</div>';
+                body.innerHTML = '<div style="text-align:center;color:#a8a297;font-size:0.82rem;padding:40px;">還沒有進行中的故事</div>';
                 return;
             }
 
@@ -693,7 +693,7 @@
             const mine = allChapters.filter(c => c && c.storyId === sid);
 
             if (!mine.length) {
-                body.innerHTML = '<div style="text-align:center;color:#333;font-size:0.82rem;padding:40px;">這個故事還沒有章節</div>';
+                body.innerHTML = '<div style="text-align:center;color:#a8a297;font-size:0.82rem;padding:40px;">這個故事還沒有章節</div>';
                 return;
             }
 

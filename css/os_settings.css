@@ -132,9 +132,9 @@
 
         /* 🔥 新增：危險區域與格式化按鈕 */
         .danger-zone { margin-top: 30px; border: 1px solid rgba(252, 129, 129, 0.3); background: rgba(252, 129, 129, 0.05); padding: 15px; border-radius: 12px; }
-        .danger-zone h3 { color: #fc8181; font-size: 15px; margin-bottom: 8px; font-weight: bold; }
-        .danger-zone p { font-size: 12px; color: rgba(var(--os-ink-rgb), 0.65); margin-bottom: 12px; line-height: 1.4; }
-        .btn-danger { padding: 12px; border-radius: 4px; text-align: center; font-weight: 800; cursor: pointer; background: rgba(252, 129, 129, 0.2); color: #fc8181; border: 1px solid rgba(252, 129, 129, 0.5); transition: all 0.2s; }
+        .danger-zone h3 { color: var(--os-danger, #c0392b); font-size: 15px; margin-bottom: 8px; font-weight: bold; }
+        .danger-zone p { font-size: 12px; color: rgba(var(--os-ink-rgb), 0.74); margin-bottom: 12px; line-height: 1.4; }
+        .btn-danger { padding: 12px; border-radius: 4px; text-align: center; font-weight: 800; cursor: pointer; background: rgba(252, 129, 129, 0.2); color: var(--os-danger, #c0392b); border: 1px solid rgba(252, 129, 129, 0.5);   /* 淺紅字在淺紅底上對比不到 2（樣式體檢 12-03），字改危險色那格 */ transition: all 0.2s; }
         .btn-danger:hover { background: rgba(252, 129, 129, 0.3); box-shadow: 0 0 10px rgba(252, 129, 129, 0.3); }
 
         .toggle-switch { position: relative; width: 42px; height: 22px; flex-shrink: 0; }
@@ -451,7 +451,7 @@
 .vcast-row { display: flex; gap: 8px; align-items: stretch; }
 .vcast-grow { flex: 1; }
 .vcast-seg { display: flex; gap: 6px; padding: 4px; background: rgba(var(--os-ink-rgb), 0.06); border-radius: 6px; }
-.vcast-seg > div { flex: 1; text-align: center; padding: 9px 6px; border-radius: 4px; cursor: pointer; font-size: 13px; color: rgba(var(--os-ink-rgb), 0.55); user-select: none; transition: background 0.2s, color 0.2s; }
+.vcast-seg > div { flex: 1; text-align: center; padding: 9px 6px; border-radius: 4px; cursor: pointer; font-size: 13px; color: rgba(var(--os-ink-rgb), 0.72); user-select: none; transition: background 0.2s, color 0.2s; }
 .vcast-seg > div.active { background: rgba(var(--os-ink-rgb), 0.09); color: var(--os-ink); font-weight: 700; box-shadow: 0 0 0 1px rgba(var(--os-ink-rgb), 0.25) inset; }
 .vcast-narr-root { margin-bottom: 16px; }
 .vcast-cast-list { display: flex; flex-direction: column; gap: 10px; }

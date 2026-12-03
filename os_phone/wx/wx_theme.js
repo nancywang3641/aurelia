@@ -347,8 +347,8 @@
             .wx-tab-icon { width: 24px; height: 24px; fill: currentColor; transition: color 0.2s, fill 0.2s; }
             .wx-tab-txt { font-size: 10px; margin-top: 1px; font-weight: 500; transition: color 0.2s; }
             :where(.wx-tab-txt) { color: inherit; }
-            :where(.wx-tab) { color: #b2b2b2; }
-            :where(.wx-tab.active) { color: var(--wx-accent); }
+            :where(.wx-tab) { color: var(--wx-ink-3); }   /* #b2b2b2 配分頁列底只有 2.0、字才 10px（樣式體檢 12-03） */
+            :where(.wx-tab.active) { color: var(--wx-accent-ink); }   /* 色塊那個綠當字只有 2.2，字一律用 accent-ink */
             .wx-tab-badge { position: absolute; top: -6px; right: -10px; background: var(--wx-danger); color: #fff; font-size: 10px; height: 16px; min-width: 16px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 1px solid var(--wx-bar); font-weight: bold; z-index: 5; transform: scale(0.9); }
             .wx-tab-dot { position: absolute; top: -2px; right: -4px; width: 10px; height: 10px; background: var(--wx-danger); border-radius: 50%; border: 1px solid var(--wx-bar); z-index: 5; }
             /* 🚨 以前是 height:100%＝整個面板那麼高，底下的翻頁點被擠到面板外面、被裁掉——所以一直看不到點 */
@@ -441,7 +441,7 @@
             .wx-dark .wx-tag-mark { color: #3a3a3a; }
             .icon-new-friend, .icon-only { background: #fa9d3b; }
             /* 以前寫在元素身上的幾樣，搬成零件（主題才改得到），長相照舊 */
-            .wx-list-empty { text-align: center; padding: 30px; color: var(--wx-arrow); }
+            .wx-list-empty { text-align: center; padding: 30px; color: var(--wx-ink-3); }   /* --wx-arrow 是箭頭那種淡灰，當字只有 1.6（樣式體檢 12-03） */
             .wx-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #ddd; color: #999; }
             .wx-pill.is-on { background: var(--wx-accent); color: var(--wx-on-accent); }
             .wx-cell-value { font-size: 15px; color: var(--wx-ink-3); margin-right: 6px; }

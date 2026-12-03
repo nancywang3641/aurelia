@@ -752,7 +752,7 @@
     cursor: pointer; position: relative; overflow: hidden;
     display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
 }
-.aps-set-sw span { font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); font-weight: 600; }
+.aps-set-sw span { font-size: 11px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); }   /* 白字直接壓在淺色色票上（純白、奶橘）讀不到（樣式體檢 12-03）→ 墊一顆半透明黑膠囊 */
 .aps-set-row { display: flex; gap: 8px; margin-top: 12px; }
 .aps-set-input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--os-line); border-radius: 6px; background: var(--os-surface); color: var(--os-ink); font-size: 12px; outline: none; }
 .aps-set-btn { padding: 8px 14px; border: none; border-radius: 6px; background: var(--os-accent-strong); color: var(--os-on-accent); font-size: 12px; cursor: pointer; flex-shrink: 0; }

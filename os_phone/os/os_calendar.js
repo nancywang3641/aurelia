@@ -68,7 +68,7 @@
         .cal-empty-note { text-align: center; color: var(--os-ink-soft); font-size: 13px; padding: 24px 0 8px; }
         .cal-add { display: flex; gap: 8px; padding: 12px 16px 0; }
         .cal-add-input { flex: 1; min-width: 0; border: none; outline: none; font-size: 14px; background: var(--os-page-bg); border-radius: 10px; padding: 10px 12px; font-family: inherit; color: var(--os-ink); }
-        .cal-add-btn { width: 40px; border-radius: 10px; background: #e05a3d; color: var(--os-surface); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
+        .cal-add-btn { width: 40px; border-radius: 10px; background: var(--os-accent); color: var(--os-on-accent); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
         .cal-add-btn:active { opacity: 0.75; }
 
         /* 📅 今天的行程（openToday，劇情結束那排「日曆」鍵）：疊在劇情畫面上，黑金跟劇情末尾那排鍵同一套；進出照委託完成卡 */

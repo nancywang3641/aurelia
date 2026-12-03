@@ -93,15 +93,15 @@
                我一度把這條分頁列接上主題那組格子，換主題連它的選中色都被換掉——微博不可以被影響。
                底部橫槓那塊由手機殼那條總規矩讓，這裡不用自己算。 */
             .wb-tab-bar { height: 50px; background: #fff; border-top: 1px solid #dcdcdc; display: flex; align-items: center; justify-content: space-around; flex-shrink: 0; }
-            .wb-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; color: #999; transition: color 0.15s; }
-            .wb-tab.active { color: #ff8200; }
+            .wb-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; color: #6f6f6f; transition: color 0.15s; }   /* #999 配白底 10px 字只有 2.8（樣式體檢 12-03） */
+            .wb-tab.active { color: #b35500; }   /* 品牌橘當 10px 字只有 2.5，字用深一階的橘 */
             .wb-tab-icon { font-size: 19px; line-height: 1; }
             .wb-tab-label { font-size: 10px; letter-spacing: 0.5px; }
             .wb-fab { position: absolute; bottom: 70px; right: 20px; width: 50px; height: 50px; background: linear-gradient(135deg, #ffae00, #ff8200); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 28px; box-shadow: 0 4px 10px rgba(255, 130, 0, 0.4); cursor: pointer; z-index: 10; transition: transform 0.2s; }
             .wb-fab:active { transform: scale(0.9); }
             
             /* 空狀態 */
-            .wb-empty { text-align: center; color: #999; padding: 40px; font-size: 13px; }
+            .wb-empty { text-align: center; color: #6f6f6f; padding: 40px; font-size: 13px; }
 
             /* Hashtag 標籤 */
             .wb-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 8px 0; }

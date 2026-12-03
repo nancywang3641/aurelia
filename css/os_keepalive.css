@@ -28,7 +28,7 @@
 }
 .ka-state b { font-weight: 800; color: #1A1C28; }
 .ka-state .on { color: #2f6b4f; font-weight: 800; }
-.ka-state .off { color: rgba(var(--os-ink-rgb, 26, 28, 40), 0.5); }
+.ka-state .off { color: rgba(var(--os-ink-rgb, 26, 28, 40), 0.72); }
 
 /* 這台不支援的那一招：整列淡掉、開關不給按 */
 .ka-unsupported { opacity: .45; }
@@ -51,7 +51,7 @@
     padding: 4px 0;
 }
 .ka-state-row + .ka-state-row { border-top: 1px solid rgba(var(--os-ink-rgb, 26, 28, 40), 0.08); }
-.ka-state-row > span:first-child { color: rgba(var(--os-ink-rgb, 26, 28, 40), 0.62); }
+.ka-state-row > span:first-child { color: rgba(var(--os-ink-rgb, 26, 28, 40), 0.74); }
 .ka-note {
     padding-bottom: 6px;
     margin-bottom: 4px;

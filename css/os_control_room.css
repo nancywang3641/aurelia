@@ -8,13 +8,13 @@
 
 .cr-root { position: relative; }   /* 說明書那頁 absolute 疊在上面，要有定位錨點 */
 
-.cr-tower-down { border: 1px solid rgba(252,129,129,0.5); background: rgba(252,129,129,0.12); color: #b03030; border-radius: 8px; padding: 16px; text-align: center; font-size: 14px; line-height: 2; margin-bottom: 20px; }
+.cr-tower-down { border: 1px solid rgba(252,129,129,0.5); background: rgba(252,129,129,0.12); color: var(--os-danger, #b03030); border-radius: 8px; padding: 16px; text-align: center; font-size: 14px; line-height: 2; margin-bottom: 20px; }
 .cr-tower-hint { font-size: 11px; color: rgba(var(--os-ink-rgb), 0.65); }
 
 .cr-dim { opacity: 0.4; pointer-events: none; }
 
 /* 卡片標題那排的狀態燈與右側標記 */
-.cr-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; background: #d64545; box-shadow: 0 0 0 2px rgba(214,69,69,.18); }
+.cr-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; background: var(--os-danger, #d64545); box-shadow: 0 0 0 2px rgba(214,69,69,.18); }
 .cr-dot[data-st="up"] { background: #2fbf6a; box-shadow: 0 0 0 2px rgba(47,191,106,.2); }
 .cr-dot[data-st="starting"] { background: #e0a82e; box-shadow: 0 0 0 2px rgba(224,168,46,.2); }
 .cr-card-tag { font-size: 10px; font-weight: 400; color: var(--os-ink-soft); letter-spacing: 1px; }
@@ -29,7 +29,7 @@
 .cr-vram-label { font-size: 10px; color: rgba(var(--os-ink-rgb), 0.6); margin-bottom: 5px; letter-spacing: 1px; }
 .cr-vram-track { height: 5px; background: rgba(var(--os-ink-rgb), 0.10); border-radius: 3px; overflow: hidden; }
 .cr-vram-bar { height: 100%; width: 0%; background: var(--os-ink); border-radius: 3px; transition: width 0.6s ease; }
-.cr-vram-bar.cr-vram-hot { background: #fc8181; }
+.cr-vram-bar.cr-vram-hot { background: var(--os-danger, #fc8181); }
 
 /* 按鈕：視覺來自 .set-btn / .btn-save / .btn-danger，這裡只排版 */
 .cr-card-btns { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -38,8 +38,8 @@
 .cr-card-btns .set-btn { flex: 1 1 auto; min-width: 78px; padding: 9px 8px; font-size: 13px; white-space: nowrap; }
 /* 這幾條都跟 .set-btn / .btn-save 同特異性，靠 CSS 載入順序決勝負太脆——
    誰先誰後改一次就翻臉，所以一律寫成兩層選擇器把自己墊高。 */
-.set-btn.cr-btn-danger { color: #b03030; border-color: rgba(252,129,129,0.55); background: rgba(252,129,129,0.10); }
-.set-btn.cr-btn-danger:hover { background: rgba(252,129,129,0.20); border-color: #b03030; }
+.set-btn.cr-btn-danger { color: var(--os-danger, #b03030); border-color: rgba(252,129,129,0.55); background: rgba(252,129,129,0.10); }
+.set-btn.cr-btn-danger:hover { background: rgba(252,129,129,0.20); border-color: var(--os-danger, #b03030); }   /* 寫死的深紅在深色主題的深底上只有 1.7（樣式體檢 12-03），危險色一律借 --os-danger（深色那套亮一階） */
 .cr-all-btns { display: flex; gap: 8px; margin-top: 4px; }
 .cr-all-btns > .btn-save, .cr-all-btns > .btn-test { flex: 1; margin-top: 0; }
 
