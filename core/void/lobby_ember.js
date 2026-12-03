@@ -29,6 +29,8 @@
     const KEEP_CHARS = 10;              // 最多留幾個角色（一個一個 iframe）；多了把最久沒用的收掉
 
     let _rtP = null;
+    let _rtNow = null;          // 啟動好的入口（同步拿：_tick 要知道它睡著沒）
+    const _isPhone = () => { try { return Math.min(screen.width, screen.height) < 600 || /iPhone|Android/i.test(navigator.userAgent); } catch (e) { return false; } };
     // 拿得到衣櫥嗎：HEAD 一下入口檔（要真的是 JS，網頁版的站可能把沒有的路徑回成首頁），載入、啟動。拿不到回 null，之後不再試
     function runtime() {
         if (_rtP) return _rtP;
@@ -48,8 +50,8 @@
                     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = BASE + 'ember-runtime.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
                 }
                 if (!window.EmberRuntime) return null;
-                const rt = await window.EmberRuntime.start({ base: BASE, refresh: 'manual' });
-                if (rt) _armRefresh();
+                const rt = await window.EmberRuntime.start({ base: BASE, refresh: 'manual', bitmapMB: _isPhone() ? 32 : 64 });
+                if (rt) { _rtNow = rt; _armRefresh(); }
                 return rt;
             } catch (e) { console.warn('[LobbyEmber] 衣櫥接不上，大廳照舊用拍好的圖', e); return null; }
         })();
@@ -67,7 +69,8 @@
         if (_refreshArmed) return;
         _refreshArmed = true;
         ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { _lastInput = Date.now(); }, { passive: true, capture: true }));
-        setInterval(_maybeRefresh, 10000);
+        // 每 10 秒：安靜就重做一包舊的；一個要畫的人都沒有（例如進了沒有常客的房間、一開始就沒人）就排睡覺
+        setInterval(() => { _maybeRefresh(); if (!_binds.size && _rtNow && !_rtNow.asleep) _sleepLater(); }, 10000);
     }
     async function _maybeRefresh() {
         const rt = _rtP ? await _rtP : null;
@@ -92,6 +95,7 @@
         h.p = _queue = _queue.then(async () => {
             const rt = await runtime();
             if (!rt) return null;
+            if (rt.asleep && rt.wake) await rt.wake();   // 共用面板睡著：做人、量框都要它醒著
             let c;
             if (_isMix(id)) {   // 路過的客人：拿現成常客的包拼（不叫衣櫥重做）
                 const pack = await _mixPack(rt, id);
@@ -165,7 +169,8 @@
         return _packsP;
     }
     function _outfitOf(rt, id) {
-        const s = rt.probe && rt.probe.W && rt.probe.W.MOCHI_CLOTHES && rt.probe.W.MOCHI_CLOTHES.sets[id];
+        // 入口第 3 段起共用面板會睡（rt.probe.W 是 null），改問 rt.outfitSet（睡著也能叫）；舊入口照舊讀面板
+        const s = rt.outfitSet ? rt.outfitSet(id) : (rt.probe && rt.probe.W && rt.probe.W.MOCHI_CLOTHES && rt.probe.W.MOCHI_CLOTHES.sets[id]);
         return s ? { top: s.top, bottom: s.bottom, shoes: s.shoes, acc: (s.acc || []).slice(), colors: { top: null, bottom: null, shoes: null } } : null;
     }
     // 某位常客的角色包：做過就從衣櫥快取拿；bake＝還沒做過就先做一次（約 20 秒，之後存在衣櫥快取），做好的人順便留著當那位常客
@@ -346,6 +351,7 @@
         const b = { n, id, opts: opts || {}, ready: null, el: null, on: false, mode: '', t0: 0, act: null, nextEat: 0, clock: Math.random() * 7 };
         n._ember = b;
         _binds.add(b);
+        clearTimeout(_sleepT); _sleepT = 0;
         charOf(id).then(v => { if (_binds.has(b)) b.ready = v; });
         if (!_timer) _timer = setInterval(_tick, Math.round(1000 / FPS));
         return b;
@@ -357,6 +363,21 @@
         if (b.el) { try { b.el.remove(); } catch (e) {} b.el = null; }
         if (b.n && b.n._ember === b) b.n._ember = null;
         if (!_binds.size && _timer) { clearInterval(_timer); _timer = null; }
+        if (!_binds.size) _sleepLater();
+    }
+    // 沒人要畫了：晚 10 秒讓入口的共用面板睡（關面板、清點陣圖；角色和包都留著，叫醒 0.1 秒）。很快又回書咖就不睡。
+    //   舞台被蓋住（經紀公司、造型店、劇情開著）時不睡：那些畫面也拿同一批角色在畫 c.frame，睡著會丟錯
+    let _sleepT = 0;
+    function _sleepLater() {
+        if (_sleepT) return;   // 已經排了一次（每 10 秒那支也會叫，不能一直往後推）
+        _sleepT = setTimeout(() => {
+            _sleepT = 0;
+            const rt = _rtNow;
+            if (!rt || typeof rt.sleep !== 'function' || rt.asleep || _binds.size) return;
+            try { const LS = window.LobbyStage; if (LS && LS._b && LS._b.stageHidden && LS._b.stageHidden()) { _sleepLater(); return; } } catch (e) {}
+            if (rt.refreshing || rt.baker) { _sleepLater(); return; }
+            try { rt.sleep(); } catch (e) { console.warn('[LobbyEmber] 面板睡不了', e); }
+        }, 10000);
     }
     // 疊上去／收掉：底下那張變透明（不藏起來，點他照舊點得到）
     function _show(b, on) {
@@ -372,12 +393,18 @@
         const el = document.createElement('div');
         el.className = 'lember';
         el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;display:none;will-change:transform';
-        el.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" style="display:block;width:100%;height:100%;overflow:visible"></svg>';
+        // 入口有 c.bitmap（第 3 段）：畫在 canvas、貼畫過的格子；舊入口照舊每格塞 SVG
+        //   （每秒 10 次重塞每人約 130KB 的 SVG＝解析＋排版＋重畫，6 位就忙 62%；貼點陣圖約 5%）
+        b.bmp = !!(b.ready && b.ready.c && typeof b.ready.c.bitmap === 'function');
+        el.innerHTML = b.bmp
+            ? '<canvas style="display:block;width:100%;height:100%"></canvas>'
+            : '<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" style="display:block;width:100%;height:100%;overflow:visible"></svg>';
         world.appendChild(el);
-        b.el = el; b.on = false;
+        b.el = el; b.on = false; b.drawn = false;
         return el;
     }
 
+    let _waking = null;
     function _tick() {
         const LS = window.LobbyStage, S = LS && LS._S;
         if (document.hidden) return;
@@ -385,6 +412,9 @@
         //   11-25 連進酒館量：在劇情裡時這層 5 秒吃 1.2 秒，還一直把畫面弄髒，害劇情的眨眼一量位置就整頁重算。
         //   蓋住時人停在原地，掀開下一格接著畫
         try { if (LS && LS._b && LS._b.stageHidden && LS._b.stageHidden()) return; } catch (e) {}
+        // 共用面板睡著（剛剛沒人畫、入口收了）：叫醒再畫，醒來前這幾格跳過（底下拍好的圖照常在）
+        const rt = _rtNow;
+        if (rt && rt.asleep && rt.wake) { if (!_waking) _waking = rt.wake().catch(e => console.warn('[LobbyEmber] 面板叫不醒', e)).finally(() => { _waking = null; }); return; }
         const now = performance.now() / 1000;
         for (const b of [..._binds]) {
             const n = b.n;
@@ -415,13 +445,14 @@
     }
     function _place(b) {
         const n = b.n, w = b.w, h = b.h;
-        const tf = 'translate3d(' + (n.x - w / 2).toFixed(1) + 'px,' + (n.y - h).toFixed(1) + 'px,0)' + (b.mirror ? ' scaleX(-1)' : '');
+        const tf = 'translate3d(' + (n.x - w / 2).toFixed(1) + 'px,' + (n.y - h).toFixed(1) + 'px,0)' + (b.mirror && !b.bmp ? ' scaleX(-1)' : '');
         if (b._tf !== tf) { b.el.style.transform = tf; b._tf = tf; }
         const z = n.el.style.zIndex || '';
         if (b.el.style.zIndex !== z) b.el.style.zIndex = z;
     }
 
     // ---------- 桌上的餐點：吃的空檔也留在桌上（衣櫥只在吃那一口的動作裡畫杯盤，這裡從那個動作的頭／尾那格拿下來放進坐著那格） ----------
+    const _itemBox = new WeakMap();     // 杯盤那組 → 給 c.bitmap 的 items 物件（同一組重用同一個）
     const ITEM_SEL = '[data-mochi="saucer"],[data-mochi="cup-down"],[data-mochi="plate"],[data-mochi="snack-plate"],[data-mochi="snack-down"]';
     const BITES = 6;                    // 吃幾口就吃完（之後只剩空盤子／杯子、不再吃）
     function _itemsOf(ready, motion, state) {
@@ -504,6 +535,37 @@
         } else {
             const vw = CELL_W, vh = vw * h / w;
             vb = [G.cx[view] - vw / 2, G.ground - vh, vw, vh];
+        }
+        b.w = w; b.h = h; b.mirror = mirror;
+        if (b.bmp) {
+            // 杯盤交給入口在點陣化之前放：吃的那一口把盤子換成咬過的、坐著的空檔把杯盤插在拳頭前面。
+            //   同一組杯盤用同一個物件（入口照物件記雜湊，不用每格重算一大串字）
+            let it = null;
+            if (items) {
+                const box = _itemBox.get(items) || {};
+                if (!_itemBox.has(items)) _itemBox.set(items, box);
+                it = b.act ? (box.rep || (box.rep = { replace: items }))
+                    : (box.ins || (box.ins = { before: 'fist', html: Object.values(items).join('') }));
+            }
+            const S2 = window.LobbyStage && LobbyStage._S;
+            const bm = c.bitmap({ motion, view, t, react, clock: now + b.clock, vb, mirror, h: h * ((S2 && S2.scale) || 1), strip: STRIP, items: it });
+            if (bm && bm.img) {
+                const cv = el.firstChild, W = bm.img.width, H = bm.img.height;
+                if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+                const g = cv.getContext('2d');
+                g.clearRect(0, 0, W, H);
+                g.drawImage(bm.img, 0, 0, W, H);
+                b.drawn = true;
+            }
+            // 還沒畫過的那格（入口在背景畫）：先留上一格；一格都還沒有就先不蓋，底下拍好的圖照常露著
+            _place(b);
+            const ws = w.toFixed(1) + 'px', hs = h.toFixed(1) + 'px';
+            if (el.style.width !== ws) el.style.width = ws;
+            if (el.style.height !== hs) el.style.height = hs;
+            if (b.drawn) _show(b, true);
+            b.walkOn = !!walking;
+            if (walking && !_rafOn) { _rafOn = true; requestAnimationFrame(_follow); }
+            return;
         }
         const sv = el.firstChild;
         sv.setAttribute('viewBox', vb.map(v => v.toFixed(2)).join(' '));
