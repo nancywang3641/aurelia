@@ -1806,6 +1806,7 @@
         const b = _body(); if (!b) return;
         _bmOff();
         _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');
+        _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');
         _winEl?.classList.remove('wgc-in');
         _curDetailId = w.id;
         const data = await _bookMapData(w);
@@ -4680,13 +4681,25 @@
             '.wgm-bot{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:2;pointer-events:none;background:linear-gradient(0deg,rgba(14,10,6,.8),rgba(14,10,6,0));}' +
             '.wgm-name{position:absolute;left:50%;top:5%;transform:translateX(-50%);z-index:5;pointer-events:none;color:#f3eadb;font-family:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;font-size:clamp(15px,1.4vw,21px);letter-spacing:.22em;white-space:nowrap;}' +
             '.wgm-stage .bm-card{top:84px;max-height:calc(100% - 160px);}' +
-            // 書的出發頁：右邊那塊紙放大，左欄整格是地圖（點地方的說明卡貼著地圖右上、按鈕縮小）
-            '.wgc-panel.wgc-panel-map{width:min(62%,980px);max-height:72%;}' +
-            '.wgc-panel-map .wgd-split3{grid-template-columns:1.5fr 1fr;}' +
-            '.wg-book-mapbox{position:relative;flex:1 1 auto;min-height:300px;height:min(50vh,460px);border-radius:8px;overflow:hidden;}' +
-            '.wg-book-mapbox .bm-zoom{left:8px;}.wg-book-mapbox .bm-zoom button{width:30px;height:30px;}' +
-            '.wg-book-mapbox .bm-card{top:8px;right:8px;width:min(260px,calc(100% - 16px));max-height:calc(100% - 16px);}' +
-            '.wg-book-mapbox .bm-lv{left:8px;bottom:8px;}' +
+            // 書的出發頁（12-04）：地圖鋪滿整頁（.wgc-fullmap），出發地＋我的身分在左下、說明卡在右上、縮放鈕在左邊中間
+            '.wgc-fullmap .wg-book-mapbox{z-index:0;}' +
+            '.wgc-fullmap .wgm-top{height:150px;}.wgc-fullmap .wgm-bot{height:min(46%,300px);background:linear-gradient(0deg,rgba(14,10,6,.86),rgba(14,10,6,.5) 55%,rgba(14,10,6,0));}' +
+            '.wgc-fullmap .wgm-stage .bm-card{top:calc(5% + 54px);max-height:calc(100% - 5% - 54px - 120px);}' +
+            '.wgc-fullmap .bm-lv{display:none;}' +
+            '.wgc-fullmap .bm-card{background:rgba(14,10,6,.86);border:0;border-top:1px solid rgba(226,201,161,.45);border-bottom:1px solid rgba(226,201,161,.45);border-radius:0;color:#f3eadb;box-shadow:0 10px 30px rgba(0,0,0,.4);}' +
+            '.wgc-fullmap .bm-card p,.wgc-fullmap .bm-card .bm-ev span,.wgc-fullmap .bm-card .bm-road em{color:#e9dcc6;}.wgc-fullmap .bm-card .bm-card-sub,.wgc-fullmap .bm-card .bm-ev small{color:#d8c4a6;border-color:rgba(226,201,161,.25);}' +
+            '.wgc-fullmap .bm-card .bm-ev,.wgc-fullmap .bm-card .bm-road{border-color:rgba(226,201,161,.15);}.wgc-fullmap .bm-card .bm-ev b,.wgc-fullmap .bm-card .bm-road small{color:#e2a85c;}.wgc-fullmap .bm-card .bm-card-close{color:#d8c4a6;}' +
+            '.wgc-fullmap .bm-card .bm-card-hd i{background:#e2a85c;color:#1a120a;}.wgc-fullmap .bm-card .bm-card-go{background:rgba(226,168,92,.18);border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-card-go:hover{background:rgba(226,168,92,.34);}' +
+            '.wgc-hero.wgc-maphero{top:auto;bottom:6%;left:4%;width:min(40%,520px);pointer-events:none;}' +
+            '.wgc-maphero .wgc-kicker{font-size:clamp(12px,1vw,15px);color:#e2a85c;}' +
+            '.wgc-maphero .wgc-title{font-size:clamp(30px,3.4vw,54px);margin:.08em 0 .12em;}' +
+            '.wgc-maphero .wgc-desc{font-size:clamp(12px,1vw,14px);line-height:1.7;color:#d8c4a6;}' +
+            '.wgc-pc{display:block;margin-top:14px;pointer-events:auto;}' +
+            '.wgc-pc>span{display:flex;align-items:baseline;gap:10px;font-size:13px;letter-spacing:.18em;color:#f3eadb;margin-bottom:6px;}' +
+            '.wgc-pc em{font-style:normal;font-size:11px;letter-spacing:.1em;color:rgba(216,196,166,.75);}' +
+            '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input{width:100%;min-height:0;resize:none;background:rgba(20,15,10,.55);border:1px solid rgba(226,201,161,.35);border-radius:6px;color:#f3eadb;font-size:14px;line-height:1.6;padding:8px 10px;}' +
+            '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input::placeholder{color:rgba(216,196,166,.55);}' +
+            '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input:focus{outline:none;border-color:#e2a85c;}' +
             '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:88px;max-height:calc(100% - 240px);}.wgm-name{top:calc(5% + 40px);font-size:14px;}.wgm-stage .bm-lv{bottom:auto;top:calc(5% + 76px);}}' +   // 手機：從下面出來，但要停在右下「繼續」上面
             '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
             '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
@@ -4717,6 +4730,23 @@
               'display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}' +
             '.wgc-panel{position:absolute;right:4%;top:15%;bottom:auto;max-height:64%;width:min(50%,820px);z-index:4;overflow-y:auto;overscroll-behavior:contain;' +
               'background:rgba(246,241,232,.96);border:1px solid rgba(226,201,161,.75);padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.45);}' +
+            // 12-04：出發頁（九宮格、暫離回去）那塊拿掉米白紙，改半透明暗底＋上下兩條細金線（跟右下主鈕同一套）；旅人頁之後改成集合場所，先不動
+
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark{background:linear-gradient(180deg,rgba(12,9,6,.62),rgba(12,9,6,.46));border:0;border-top:1px solid rgba(226,201,161,.45);border-bottom:1px solid rgba(226,201,161,.45);box-shadow:none;color:#f3eadb;scrollbar-color:rgba(226,201,161,.35) transparent;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-head,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-title{color:#f3eadb;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-note,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-note,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-empty,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-empty,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-rec-hint,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card-sub,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-entry-text,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-job,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-nm i,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-slot-job{color:#d8c4a6;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-slot-job i,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-empty i{color:#e2a85c;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-person,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-recruit,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-roster{background:rgba(255,255,255,.05);border-color:rgba(226,201,161,.28);box-shadow:none;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card-title,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-nm{color:#f3eadb;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-person.on{background:rgba(226,168,92,.12);border-color:rgba(226,168,92,.55);}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-on{color:#e2a85c;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-input{background:rgba(20,15,10,.55);border:1px solid rgba(226,201,161,.35);border-radius:6px;color:#f3eadb;}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-input::placeholder{color:rgba(216,196,166,.55);}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-input:focus{outline:none;border-color:#e2a85c;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-chip,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-tag{background:rgba(255,255,255,.06);border-color:rgba(226,201,161,.35);color:#e9dcc6;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-btn,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-go{background:rgba(226,168,92,.16);border:1px solid rgba(226,168,92,.6);border-radius:4px;color:#f3eadb;box-shadow:none;}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-btn:hover,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-go:hover{background:rgba(226,168,92,.32);}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-btn.ghost{background:transparent;border-color:rgba(226,201,161,.35);color:#e2c9a1;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-mgr-btn{background:transparent;border:1px solid rgba(226,201,161,.45);color:#f3eadb;white-space:nowrap;}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-mgr-btn:hover,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-mgr-btn.on{background:rgba(226,168,92,.3);border-color:#e2a85c;color:#fff;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-head{flex-wrap:wrap;row-gap:6px;}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-title{white-space:nowrap;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel .wg-spawn,.wg-win.wgbp.wgcine .wgc-panel .wg-spawn-grid.has-map .wg-spawn{background:rgba(14,10,6,.66);border-color:rgba(226,201,161,.35);}.wg-win.wgbp.wgcine .wgc-panel .wg-spawn:hover{background:rgba(14,10,6,.8);border-color:rgba(226,201,161,.6);}' +
+            '.wg-win.wgbp.wgcine .wgc-panel .wg-spawn.on{background:rgba(226,168,92,.3);border-color:#e2a85c;box-shadow:0 0 0 1px #e2a85c;}.wg-win.wgbp.wgcine .wgc-panel .wg-spawn-n{color:#f3eadb;}.wg-win.wgbp.wgcine .wgc-panel .wg-spawn-s{color:#d8c4a6;}' +
             '.wg-win.wgbp.wgcine .wg-steps-foot{position:absolute;right:4%;bottom:6%;left:auto;top:auto;z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:18px;margin:0;padding:0;border:0;background:none;width:auto;}' +
             '.wg-win.wgbp.wgcine .wg-btn.wgc-go{display:flex;align-items:center;justify-content:space-between;gap:24px;min-width:min(36vw,520px);padding:14px 8px;' +
               'background:none;border:0;border-top:1px solid #e2c9a1;border-bottom:1px solid #e2c9a1;border-radius:0;box-shadow:none;color:#f3eadb;font-size:clamp(16px,1.6vw,24px);letter-spacing:.26em;cursor:pointer;}' +
@@ -4740,7 +4770,11 @@
               '.wgc-title{font-size:clamp(38px,12vw,60px);}' +
               '.wgc-side .wgc-title{font-size:clamp(30px,9vw,44px);}' +
               '.wgc-panel{left:4%;right:4%;width:auto;top:28%;bottom:auto;max-height:52%;padding:14px;}' +
-              '.wgc-panel.wgc-panel-map{width:auto;top:22%;max-height:62%;}.wgc-panel-map .wgd-split3{grid-template-columns:1fr;}.wg-book-mapbox{flex:none;min-height:0;height:min(40vh,320px);}' +
+              '.wgc-hero.wgc-maphero{left:5%;right:5%;width:auto;top:auto;bottom:calc(3.5% + 104px);}' +
+              '.wgc-maphero .wgc-title{font-size:clamp(24px,7.5vw,34px);}.wgc-maphero .wgc-desc{display:none;}.wgc-pc{margin-top:8px;}' +
+              '.wgc-fullmap .wgm-bot{height:min(52%,330px);}.wgc-fullmap .wgm-name{display:none;}' +
+              '.wgc-fullmap .wgm-stage .bm-card{top:calc(3.5% + 48px);bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100% - 3.5% - 48px - 250px);}' +
+              '.wgc-fullmap .wgm-stage .bm-zoom{top:calc(3.5% + 52px);}' +
               '.wg-win.wgbp.wgcine .wg-steps-foot{left:5%;right:5%;bottom:3.5%;flex-wrap:wrap;justify-content:flex-end;row-gap:6px;}' +
               '.wg-win.wgbp.wgcine .wg-btn.wgc-go{flex:1 1 100%;min-width:0;order:2;}' +
             '}' +
@@ -5061,7 +5095,7 @@
     }
     function _renderShelf() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         _curDetailId = null;
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
@@ -5157,7 +5191,7 @@
     let _curWorldIdCache = '';
     async function _renderList() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         _curDetailId = null;
         const worlds = (await _get(K_WORLDS, [])).filter(w => w && !w.book);   // 📚 書另外排在上面那一排
         const books = await _bookEntries();
@@ -5750,7 +5784,7 @@
     }
     async function _renderSeedPage() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         _plans = await _get(K_PLANS, []);
         _winEl?.classList.add('wgbp', 'wgbp-sub');   // 同一疊圖紙抽出的一頁
         b.classList.add('wgd-narrow');               // 種子頁是單欄表單:限寬置中才不會拉成一條
@@ -5910,7 +5944,7 @@
     // ── P4 隊友身分卡(面板內第二層頁) ──
     function _renderProfilePage(w, ti) {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         const t = w.travelers && w.travelers[ti];
         if (!t) return;
         b.innerHTML =
@@ -6143,7 +6177,7 @@
     }
     async function _renderHomePage(w) {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         const now = (w.travelers || []).filter(t => t && t.recruited && !t.gone).length;
         // 🚨圖紙窗是固定高的（height:min(620px,...)），這一頁能用的高度就那麼多：
         //   清單必須吃掉全部剩餘空間、其餘一律不壓縮，不然 .wg-body 是直向 flex，
@@ -6391,7 +6425,7 @@
                 _bm.setAt(name);
                 const at = b.querySelector('[data-book-at]');
                 if (at) at.textContent = name;
-                const d = b.querySelector('.wgc-desc');
+                const d = b.querySelector('.wgc-desc:not(.wgc-desc-map)');
                 if (d) d.textContent = '出發地：' + name + '。' + (w.pc ? '妳這一趟是：' + w.pc : '');
                 _toast('從「' + name + '」出發');
             },
@@ -6540,19 +6574,34 @@
             : paused
                 ? '<button class="wg-btn wgc-go" data-act="dive"><span>回到' + (paused.paused.place ? '「' + _esc(paused.paused.place) + '」' : '這個世界') + '</span><i class="fa-solid fa-arrow-right-long"></i></button>'
                 : '<button class="wg-btn wgc-go" data-act="dive"><span>DIVE・進入世界</span><i class="fa-solid fa-arrow-right-long"></i></button>';
-        b.innerHTML =
-            '<div class="wgc-bg">' + (w.art ? '<img src="' + _esc(w.art) + '" alt="" style="--wgc-x:' + (-(st - 1) * 1.6) + '%">' : '') + '</div>' +
-            '<div class="wgc-shade"></div>' +
+        // 🗺 書的出發頁（12-04）：地圖鋪滿整頁當底，不再放進右邊那塊紙裡（酒館的奧瑞亞是嵌在中間一格，框裡再框只剩一小塊）。
+        //   上面一條暗帶放返回、世界名、三步；左下是出發地（點地圖換）＋我的身分；右下 DIVE。地圖自己的縮放鈕、說明卡照 block_map
+        const fullMap = st === 3 && w.book && !paused;
+        b.classList.toggle('wgc-fullmap', fullMap);
+        const spawnAt = fullMap ? (w.spawn || _bookLanding(w) || '') : '';
+        b.innerHTML = (fullMap
+            ? '<div class="wg-book-mapbox wgm-stage"></div><div class="wgm-top"></div><div class="wgm-bot"></div>' +
+              '<div class="wgm-name">' + _esc(_nm) + '</div>'
+            : '<div class="wgc-bg">' + (w.art ? '<img src="' + _esc(w.art) + '" alt="" style="--wgc-x:' + (-(st - 1) * 1.6) + '%">' : '') + '</div>' +
+              '<div class="wgc-shade"></div>') +
             '<button class="wgc-back" type="button" data-act="prev"><i class="fa-solid fa-arrow-left-long"></i>' + (st === 1 ? '返回' : '上一步') + '</button>' +
             _stepBar(st, w) +
-            '<div class="wgc-hero' + (st > 1 ? ' wgc-side' : '') + '">' +
-              '<div class="wgc-kicker">' + _esc(kicker) + '</div>' +
-              '<div class="wgc-title">' + _esc(big) + '</div>' +
-              (desc ? '<div class="wgc-desc">' + _esc(desc) + '</div>' : '') +
-              (tags.length ? '<div class="wgc-meta">' + tags.map(x => '<span>' + _esc(x) + '</span>').join('') + '<span>進入 ' + (w.visits || 0) + ' 次</span></div>' : '') +
-              (core ? '<div class="wgc-core">' + _esc(core) + '</div>' : '') +
-            '</div>' +
-            (st === 1 ? '' : '<div class="wgc-panel' + (st === 3 && w.book && !paused ? ' wgc-panel-map' : '') + '">' + (st === 2 ? page2 : page3) + '</div>') +
+            (fullMap
+                ? '<div class="wgc-hero wgc-maphero">' +
+                    '<div class="wgc-kicker">出發地</div>' +
+                    '<div class="wgc-title" data-book-at>' + _esc(spawnAt || '點地圖挑一個地方') + '</div>' +
+                    '<div class="wgc-desc wgc-desc-map">點地圖上的地方，看說明、換出發地</div>' +
+                    '<label class="wgc-pc"><span>我的身分<em>' + (w.pc ? '已指定' : '沒填＝由主持AI安排') + '</em></span>' +
+                      '<textarea class="wg-input area" data-wg-pc maxlength="200" rows="2" placeholder="想當什麼、長什麼樣(可留空)">' + _esc(w.pc || '') + '</textarea></label>' +
+                  '</div>'
+                : '<div class="wgc-hero' + (st > 1 ? ' wgc-side' : '') + '">' +
+                    '<div class="wgc-kicker">' + _esc(kicker) + '</div>' +
+                    '<div class="wgc-title">' + _esc(big) + '</div>' +
+                    (desc ? '<div class="wgc-desc">' + _esc(desc) + '</div>' : '') +
+                    (tags.length ? '<div class="wgc-meta">' + tags.map(x => '<span>' + _esc(x) + '</span>').join('') + '<span>進入 ' + (w.visits || 0) + ' 次</span></div>' : '') +
+                    (core ? '<div class="wgc-core">' + _esc(core) + '</div>' : '') +
+                  '</div>') +
+            (st === 1 || fullMap ? '' : '<div class="wgc-panel' + (st === 3 ? ' wgc-dark' : '') + '">' + (st === 2 ? page2 : page3) + '</div>') +
             // 刪除世界改由檔案庫的管理模式一次處理（批次刪除本來就在那）：詳情頁是出發用的，
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
