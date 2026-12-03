@@ -347,7 +347,7 @@
     //   側面：綠臉最前緣（鼻尖那邊）、最下緣對光頭側面的同一組，縮放沿用正面；臉朝右就先左右翻（衣櫥的側面臉朝左）。
     //   背髮那格＝從後面看，直接當背面那片；左右翻過來當正面的後髮（畫在頭後面）。
     const QUAD_EXAMPLE = 'https://raw.githubusercontent.com/nancywang3641/sound-files/36825ccfe6a8d80ed7edc9daad08602ea2810944/hair_quad_v1/example.webp';
-    const P_QUAD = '輸出橫向等寬四欄，四欄的頭一樣大、頭頂和下巴在同一個高度。第一欄「正面臉」：裝上新髮型的正面小人頭，臉和兩邊耳朵塗成一整片純綠色 #00FF00（不畫五官、不畫陰影），頭髮照常畫在綠臉上面。第二欄「前髮面」：第一欄那片完整前髮（含左右鬢髮），露出額頭的地方透明。第三欄「背髮面」：同一頭髮從正後方看，整片實心，沒有臉。第四欄「側臉」：同一頭髮的正側面，臉朝畫面左邊，臉和耳朵一樣塗成純綠色 #00FF00。除了兩欄的綠臉，四欄都只有頭髮，不畫脖子和身體。';
+    const P_QUAD = '輸出橫向等寬四欄，四欄的頭一樣大、頭頂和下巴在同一個高度。第一欄「正面臉」：裝上新髮型的正面小人頭，臉和兩邊耳朵塗成一整片純綠色 #00FF00（不畫五官、不畫陰影；綠臉和耳朵不描邊、沒有外框線，邊緣直接就是純綠色），頭髮照常畫在綠臉上面。第二欄「前髮面」：第一欄那片完整前髮（含左右鬢髮），露出額頭的地方透明。第三欄「背髮面」：同一頭髮從正後方看，整片實心，沒有臉。第四欄「側臉」：同一頭髮的正側面，臉朝畫面左邊，臉和耳朵一樣塗成純綠色 #00FF00，一樣不描邊。除了兩欄的綠臉，四欄都只有頭髮，不畫脖子和身體。頭髮貼著第二張光頭的頭型長：頭頂只比光頭的頭頂高出一點，兩側只比耳朵寬出一點；照片裡本來就很蓬的髮型才照照片畫蓬。';
     const P_QUAD_REF = '第三張圖只示範四欄的排法和綠色臉的畫法，不要沿用它的髮型、髮色和頭的大小。';
     const promptQuad = () => [P_HEAD, P_SHAPE, P_STYLE, P_QUAD, P_QUAD_REF, P_SHEET].join('\n\n');
     const isGreen = (r, g, b, a) => a > 128 && g > 170 && r < 120 && b < 120 && g - Math.max(r, b) > 90;
@@ -362,7 +362,17 @@
         const greenBox = (data, name) => {
             const g = keepBig(maskOf(data, pw, H, isGreen), pw, H, 0.02, 60), b = bbox(g, pw);
             if (!b || b.x1 - b.x0 < pw * 0.12) throw new Error(name + '找不到綠色的臉，對不了位置');
-            return { b, m: g };
+            // 模型常給綠臉描一圈深色外框（提示詞叫它別描，還是可能描）：框線算臉的一部分，不然量到的臉變小、頭髮被放大。
+            //   左右耳朵外面接的常是頭髮（也是深色），分不出框線和頭髮，所以只從下巴往下量框線多粗（下面通常是透明），左右、下面都補同一個粗細
+            const lumAt = (x, y) => { const k = (y * pw + x) * 4; return data[k + 3] > 128 ? lumOf(data[k], data[k + 1], data[k + 2]) : 255; };
+            let line = 0;
+            const cols = []; for (let x = b.x0; x <= b.x1; x++) if (g[b.y1 * pw + x]) cols.push(x);
+            if (cols.length) {
+                const x = cols[Math.floor(cols.length / 2)], cap = Math.max(2, Math.round(pw * 0.015));
+                for (let y = b.y1 + 1; y < H && line <= cap && lumAt(x, y) < 120; y++) line++;
+                if (line > cap) line = 0;   // 一路深下去＝不是框線（例如下面接著頭髮），不補
+            }
+            return { b: { x0: b.x0 - line, x1: b.x1 + line, y0: b.y0, y1: b.y1 + line }, m: g, line };
         };
         // 頭髮：不透明、不白、不綠；綠臉邊上那圈反鋸齒（綠混髮色）也不算
         const hairOf = (data) => {
@@ -391,8 +401,9 @@
         const F = k.views.front, B = k.views.back, S = k.views.side;
         const toHair = (cal) => ([x, y]) => [(x - cal.e) / cal.a, (y - cal.f) / cal.d];
         // 正面：綠臉 → 光頭正面
-        const P0 = panel(0), g0 = greenBox(P0, '正面臉那格').b;
+        const G0 = greenBox(panel(0), '正面臉那格'), g0 = G0.b;
         const s = (F.skin.x1 - F.skin.x0) / (g0.x1 + 1 - g0.x0);
+        // 左右照耳朵外緣、上下照下巴（量過：模型畫的綠臉「耳朵到下巴」跟小人的比例幾乎一樣，0.238 對 0.247，照耳朵或照下巴差不到 3 個單位）
         const toFrame = ([px, py]) => [F.skin.x0 + (px - g0.x0) * s, F.skin.y1 + (py - (g0.y1 + 1)) * s];
         const cf = (F.skin.x0 + F.skin.x1) / 2, cb = (B.skin.x0 + B.skin.x1) / 2, dyB = B.skin.y1 - F.skin.y1;
         const eps = Math.max(0.8, 0.9 / s);
