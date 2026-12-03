@@ -121,10 +121,11 @@
         if (!S) return;
         clearInterval(S.timer);
         window.removeEventListener('keydown', onEsc, true);
-        const c = S.c;
+        const c = S.c, held = S.held;
         try { S.root.remove(); } catch (e) {}
         S = null;
         if (c) { try { c.dispose(); } catch (e) {} }
+        if (held && typeof held.releaseBaker === 'function') { try { held.releaseBaker(); } catch (e) {} }
     }
     // Esc 只關造型店：角色中心自己也接 Esc（os_char_gallery.js 的 onKey），不先攔下來一次會關兩層。
     //   開店時在 window 上用捕獲階段先接走；店裡的看圖、提示小窗開著時讓給它們
@@ -172,6 +173,14 @@
     async function start() {
         const L = LE();
         S.R = startRecipe(); S.start = JSON.stringify(S.R);
+        // 開店就跟衣櫥入口借住衣櫥本體（rt.holdBaker：背景先開衣櫥、照這位熱身做一次包；借著的時候做包、列清單都不收掉它），
+        //   換髮型不用每次重開衣櫥。不等它：開店照常往下，關店 releaseBaker 還回去。舊入口沒有這兩個就照舊
+        const SS = S;
+        L.runtime().then(rt => {
+            if (!rt || typeof rt.holdBaker !== 'function') return;
+            if (S !== SS) return;   // 還沒借到就關店了
+            try { rt.holdBaker(SS.R); SS.held = rt; } catch (e) { console.warn('[造型店] 借衣櫥失敗，照舊', e); }
+        }).catch(() => {});
         const got = await L.queued(async (rt) => {
             const cat = await rt.catalog();
             const tpl = rt.templates ? await rt.templates() : null;   // 衣架樣板（衣櫥面板那一格格：一種上衣一格，再挑顏色、圖樣、胸前圖案）
@@ -219,7 +228,7 @@
     async function change(delta, slow) {
         if (!S || !S.c || S.busy) return;
         S.busy++;
-        if (slow) waiting(true, '換造型中', '髮型師在弄，大概二十秒');
+        if (slow) waiting(true, '換造型中', '髮型師在弄，第一次大概十秒');
         try {
             await LE().queued(() => S.c.restyle(delta));
             if (!S) return;
