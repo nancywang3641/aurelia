@@ -248,6 +248,16 @@ const PHONE_FILES = [
     'os/os_sn_board.js',      // 🧑‍💼 SN 32 樓研討白板：值班、規則、收進世界（要排在 os_cafe_staff.js 後面：借它的時間表與描框）
     'os/os_sn_board_ui.js',   // 🧑‍💼 白板的畫面（要排在 os_sn_board.js 後面）
     'os/os_room_svg.js',      // 🏠 SVG 房間產生器（純幾何，無相依；供包租婆/城市共用）
+    'os/os_room_live.js',    // 🏠 房間即時畫法：整間烤一次、每格只重畫人和在動的家具（依賴 OS_ROOM_SVG）
+    'os/os_room_kit.js',     // 🛏️ 房間預設家具核心＋軟零件（ROOM_FURNITURE／ROOM_SOFT；五間房檔要排在它後面）
+    'os/os_room_kit_bedroom.js', // 🛏️ 預設家具：臥室（床、書桌椅、衣櫃、書櫃…＋動作）
+    'os/os_room_kit_kitchen.js', // 🍳 預設家具：廚房（冰箱、流理台、餐桌椅…＋做飯吃動作）
+    'os/os_room_kit_bath.js', // 🛁 預設家具：浴室（浴缸／淋浴間、馬桶、洗手台…＋動作）
+    'os/os_room_kit_living.js', // 🛋️ 預設家具：客廳（沙發、電視櫃、茶几…＋動作）
+    'os/os_room_kit_balcony.js', // 🧺 預設家具：陽台（晾衣架、洗衣機、落地拉門…＋動作）
+    'os/os_room_blocks.js',  // 🧱 積木家具：JSON 積木清單投影成 SVG（BLOCK_FURNITURE；要排在 os_room_kit 後面）
+    'os/os_room_homes.js',   // 🏢 擺好的整間：辦公室 1～3 級、練習室、宿舍（OFFICE_LV／DORM_HOME；要排在 os_room_blocks 後面）
+    'os/os_room_dance.js',   // 💃 走位檔播放：照拍子算每人站哪、走還是跳（DANCE_SHOW）
     'os/os_room_gen.js',      // 📦 整房生圖引擎：包裹訂單→英文布置提示詞→空房母圖一次 inpaint（依賴 OS_ROOM_SVG/OS_IMAGE_MANAGER/OS_API）
     'os/os_landlord.js',      // 🏘️ 包租婆①：招租/入住/離線收租（依賴 OS_DB/OS_API/OS_PT/OS_ROOM_SVG/LobbyNpcs；設計書 docs/landlord_design.md）
     'os/os_blueprints.js',    // 📘 設計藍圖：整房風格商品（取代家具商城）＋訂製＋套用一條龍（依賴 OS_DB/OS_PT/OS_API/OS_ROOM_GEN/OS_LANDLORD）

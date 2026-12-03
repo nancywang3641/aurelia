@@ -72,6 +72,8 @@
                 : Math.min(WALL_MAX, spec.wallH == null ? 0.68 : spec.wallH);
             var FL = FLOORS[spec.floor] || FLOORS.oak;
             var hasWin = spec.window !== false;
+            // spec.closedFront＝前面那道矮牆整條不留門口、沒有玄關（房間只靠牆上的房門進出）。沒帶＝跟以前一筆不差。
+            var CLOSED = !!spec.closedFront;
             var UID = 'k' + (++UIDN);
             // DOORW＝正面那道門口的寬度。門口置中、左右各一段矮牆(前緣)。
             //   舊版是「左矮牆＋中央柱＋右矮牆」＝兩個門口夾一根柱子,看起來像牆中間卡了一塊,已改回單一門口。
@@ -102,7 +104,7 @@
             var pBL = P(dL, 0, iF), pBR = P(dR, 0, iF);           // 接房內地板前緣
             var pTL = P(dL, FRONTH, -PORCH), pTR = P(dR, FRONTH, -PORCH);   // 兩側短牆的頂
 
-            var allp = [oFL0, oFR0, oFLt, oFRt, oBRt, oBLt, fFL, fFR, fBR, fBL, iFLt, iFRt, iBRt, iBLt, pFL, pFR, pTL, pTR];
+            var allp = [oFL0, oFR0, oFLt, oFRt, oBRt, oBLt, fFL, fFR, fBR, fBL, iFLt, iFRt, iBRt, iBLt].concat(CLOSED ? [] : [pFL, pFR, pTL, pTR]);
             var mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
             allp.forEach(function (p) { mnx = Math.min(mnx, p[0]); mny = Math.min(mny, p[1]); mxx = Math.max(mxx, p[0]); mxy = Math.max(mxy, p[1]); });
             var PAD = 34, ox = -mnx + PAD, oy = -mny + PAD;
@@ -111,10 +113,10 @@
             // 🚪 可走地板＝房內 ＋ 門口那段玄關（前緣中間往外凸出去的一塊）。
             //   出口的觸發區是照「地板最下緣」算的，玄關進來以後出口自然落在玄關深處：
             //   房間本身變成一個走得滿的方形空間，不會走到底就被傳出去。
-            var floorPoly = [g(fFL), g(pBL), g(pFL), g(pFR), g(pBR), g(fFR), g(fBR), g(fBL)];
+            var floorPoly = CLOSED ? [g(fFL), g(fFR), g(fBR), g(fBL)] : [g(fFL), g(pBL), g(pFL), g(pFR), g(pBR), g(fFR), g(fBR), g(fBL)];
             // 內部輪廓（地板＋三面牆內面）：inpaint 白區用，只排除邊框與外面黑區
             var interiorPoly = [g(iFLt), g(iBLt), g(iBRt), g(iFRt), g(fFR), g(fFL)];
-            var segs = [[L, -DOORW / 2], [DOORW / 2, R]]
+            var segs = (CLOSED ? [[L, R]] : [[L, -DOORW / 2], [DOORW / 2, R]])
                 .map(function (s) { return [Math.max(L, Math.min(R, s[0])), Math.max(L, Math.min(R, s[1]))]; })
                 .filter(function (s) { return s[1] - s[0] > 0.02; });
             var floorLines = '';
@@ -152,7 +154,7 @@
             }
             // 🚪 玄關：地板本身已經含在 floorPoly 裡（clip 會畫到），這裡只補木紋與兩側短邊
             var porchLines = '';
-            for (var pi = 1; pi <= 2; pi++) {
+            for (var pi = 1; pi <= (CLOSED ? 0 : 2); pi++) {
                 var pt = pi / 3;
                 var pa = g(_lerp(pBL, pFL, pt)), pb = g(_lerp(pBR, pFR, pt));
                 porchLines += '<line x1="' + _f(pa[0]) + '" y1="' + _f(pa[1]) + '" x2="' + _f(pb[0]) + '" y2="' + _f(pb[1]) + '" stroke="' + (FL.line || '#00000022') + '" stroke-width="1.4" stroke-opacity="0.42"/>';
@@ -160,7 +162,7 @@
             // 兩側短邊：延續前緣那道白邊，收住玄關左右
             var porchSideL = _roundPath([g(P(dL, FRONTH, iF)), g(pTL), g(pFL), g(pBL)], 4);
             var porchSideR = _roundPath([g(P(dR, FRONTH, iF)), g(pTR), g(pFR), g(pBR)], 4);
-            var porchSvg = '<path d="' + porchSideL + '" fill="url(#gLipF' + UID + ')"/>'
+            var porchSvg = CLOSED ? '' : '<path d="' + porchSideL + '" fill="url(#gLipF' + UID + ')"/>'
                 + '<path d="' + porchSideR + '" fill="url(#gLipF' + UID + ')"/>';
 
             var cx = (g(oFL0)[0] + g(oFR0)[0]) / 2, cyb = Math.max(g(oFL0)[1], g(oFR0)[1]);
