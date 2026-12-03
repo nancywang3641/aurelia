@@ -48,10 +48,38 @@
                     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = BASE + 'ember-runtime.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
                 }
                 if (!window.EmberRuntime) return null;
-                return await window.EmberRuntime.start({ base: BASE });
+                const rt = await window.EmberRuntime.start({ base: BASE, refresh: 'manual' });
+                if (rt) _armRefresh();
+                return rt;
             } catch (e) { console.warn('[LobbyEmber] 衣櫥接不上，大廳照舊用拍好的圖', e); return null; }
         })();
         return _rtP;
+    }
+
+    // ---------- 衣櫥改版後重做舊包：挑安靜的時候、一次一包 ----------
+    //   衣櫥入口改成不自己重做（start 預設 refresh:'manual'），只記哪些包舊了（rt.stale()），由這裡叫 rt.refreshStale。
+    //   以前入口閒 6 秒就自己開整個衣櫥一位位重做，主執行緒每 5 秒忙 21～68%、開衣櫥那一下卡 2.5 秒，正好撞上她在書咖或開手機。
+    //   條件：衣櫥啟動過、不在書咖、舞台沒被蓋住（劇情、app 都沒開）、30 秒沒碰滑鼠鍵盤；排進做包的同一條隊，不跟 charOf 搶衣櫥。
+    //   舊入口沒有 refreshStale 就什麼都不做。
+    const IDLE_REFRESH_MS = 30000;
+    let _lastInput = Date.now(), _refreshArmed = false;
+    function _armRefresh() {
+        if (_refreshArmed) return;
+        _refreshArmed = true;
+        ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => window.addEventListener(ev, () => { _lastInput = Date.now(); }, { passive: true, capture: true }));
+        setInterval(_maybeRefresh, 10000);
+    }
+    async function _maybeRefresh() {
+        const rt = _rtP ? await _rtP : null;
+        if (!rt || typeof rt.refreshStale !== 'function' || rt.refreshing || rt.baker) return;
+        const LS = window.LobbyStage, S = LS && LS._S;
+        if (document.hidden || !S || !S.active || S.scene === 'cafe') return;
+        try { if (LS._b && LS._b.stageHidden && LS._b.stageHidden()) return; } catch (e) { return; }
+        if (Date.now() - _lastInput < IDLE_REFRESH_MS) return;
+        let left = 1;
+        try { const st = typeof rt.stale === 'function' ? rt.stale() : null; if (st != null) left = typeof st === 'number' ? st : (st.length != null ? st.length : st.size || 0); } catch (e) {}
+        if (!left) return;
+        _queue = _queue.then(() => rt.refreshStale({ max: 1 })).catch(e => console.warn('[LobbyEmber] 重做舊包失敗', e));
     }
 
     // ---------- 角色：照長相 id 做一次就留著；一次只做一個（衣櫥本體同時只能點一套） ----------
