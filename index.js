@@ -114,6 +114,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'aurelia_tilefx', path: _AURELIA_EXT_BASE + '/core/aurelia_tilefx.js', key: 'aureliaTileFx' },   // 🧱 全螢幕窗口切塊進出場（control_center 開的窗口、故事日誌共用）
     { name: 'aurelia_void_sea', path: _AURELIA_EXT_BASE + '/core/aurelia_void_sea.js', key: 'aureliaVoidSea' },   // 🌊 開場的粒子海和音效（VoidSea／VoidSfx）
     { name: 'aurelia_gate', path: _AURELIA_EXT_BASE + '/core/aurelia_gate.js', key: 'aureliaGate' },   // 🧳 開場：連線入口→行李箱（AureliaGate，要在 aurelia_void_sea 後面）
+    { name: 'aurelia_dive_ice', path: _AURELIA_EXT_BASE + '/core/aurelia_dive_ice.js', key: 'aureliaDiveIce' },   // 🌀 世界門 DIVE 的穿梭（DiveIce；只在按 DIVE 時跑一張 canvas）
     { name: 'ui_utilities', path: _AURELIA_EXT_BASE + '/core/ui_utilities.js', key: 'utilities' },
     { name: 'void_frames', path: _AURELIA_EXT_BASE + '/core/void/frames.js', key: 'voidFrames' },   // 🖼 照窗大小畫的外框（小劇場、成就收藏冊；AURELIA_FRAMES）
     { name: 'void_panels', path: _AURELIA_EXT_BASE + '/core/void/panels.js', key: 'voidPanels' },

@@ -2581,7 +2581,11 @@
         }
         if (_diveAfter) {
             _diveAfter = false;
+            if (await _getCurrentId() || !(await _invite())) return;   // 已經在世界裡／沒有通知的門：不演也不進（_diveFromInvite 同一道判斷）
+            const fx = _diveFx(win.document.getElementById('aurelia-vn-panel'), null);
+            if (fx) await fx.entered;
             const r = await _diveFromInvite();
+            if (fx) { if (r && r.ok && !r.stuck) fx.wait(); else fx.cancel(); }
             if (r && r.msg) _toast(r.msg);
         }
     }
@@ -3636,12 +3640,104 @@
         })();
     }
 
+    // ── 🌀 DIVE 穿梭（core/aurelia_dive_ice.js＝實驗室那支原檔）──
+    //   outgoing＝要被吸進洞裡的畫面（世界門那一格／章末進門時是劇情畫面）；aimEl＝洞從哪裡開，null＝中間開圓洞。
+    //   進完洞（fx.entered）才去送開場指令，之後騎在光路上等：等劇情那邊這一章寫完、開場圖畫完
+    //   （VN 的「故事撰寫中」幕布和開場 loading 都收掉、酒館停止生成鈕也收了）才抵達、露出劇情。
+    //   loading 的字和「跳過等待」搬到穿梭上面；這段時間底下的校準艙不跑（__AURELIA_DIVE_COVER，vn_loader_chamber.js 看它）。
+    //   沒送出去＝fx.cancel()。系統要求減少動態、或 DiveIce 沒載到＝回 null，照舊直接進。
+    const DIVE_CAP = 300000, DIVE_QUIET = 4, DIVE_BLIND = 30000;   // 最多等五分鐘／連續幾格(300ms)沒在忙才算好／從頭到尾沒看到在忙最多等多久
+    function _ensureDiveStyle(doc) {
+        if (doc.getElementById('os-wg-dive-style')) return;
+        const st = doc.createElement('style');
+        st.id = 'os-wg-dive-style';
+        st.textContent =
+            '.wg-dive{position:absolute;inset:0;z-index:9000;overflow:hidden;}' +
+            '.wg-dive canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}.wg-dive canvas[hidden]{display:none;}' +
+            '.wg-dive-hud{position:absolute;left:16px;right:16px;bottom:9%;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;' +
+              'font:12px/1.4 system-ui,sans-serif;letter-spacing:.2em;color:rgba(210,226,255,.75);text-align:center;}' +
+            '.wg-dive-hud[hidden]{display:none;}' +
+            '.wg-dive-skip{pointer-events:auto;cursor:pointer;min-height:36px;padding:0 18px;border-radius:999px;background:transparent;' +
+              'border:1px solid rgba(210,226,255,.3);color:rgba(210,226,255,.7);font:inherit;font-size:11px;letter-spacing:.2em;}' +
+            '.wg-dive-skip:hover,.wg-dive-skip:active{border-color:rgba(210,226,255,.6);color:#e6efff;}.wg-dive-skip[hidden]{display:none;}';
+        doc.head.appendChild(st);
+    }
+    function _diveFx(outgoing, aimEl) {
+        const D = win.DiveIce || window.DiveIce, doc = win.document;
+        const host = doc.getElementById('aurelia-phone-screen');
+        if (!D || !D.startDive || !host || !outgoing) return null;
+        try { if ((win.matchMedia || window.matchMedia)('(prefers-reduced-motion: reduce)').matches) return null; } catch (e) {}
+        _ensureDiveStyle(doc);
+        const box = doc.createElement('div');
+        box.className = 'wg-dive';
+        box.innerHTML = '<canvas hidden></canvas><div class="wg-dive-hud"><span class="wg-dive-txt"></span><button type="button" class="wg-dive-skip" hidden>跳過等待</button></div>';
+        host.appendChild(box);
+        const hud = box.querySelector('.wg-dive-hud'), txt = box.querySelector('.wg-dive-txt'), skipBtn = box.querySelector('.wg-dive-skip');
+        const setCover = on => { win.__AURELIA_DIVE_COVER = on; window.__AURELIA_DIVE_COVER = on; };
+        setCover(true);
+        let ended = false, timer = 0, ctl = null;
+        const vnPanel = () => { const el = doc.getElementById('aurelia-vn-panel'); return (el && el.style.display !== 'none') ? el : null; };
+        const release = () => {
+            if (ended) return; ended = true;
+            clearInterval(timer);
+            setCover(false);
+            box.remove();
+            // 穿梭先收掉、loading 還開著（取消、或等太久）：把校準艙叫回來
+            const ld = doc.getElementById('vn-start-loader');
+            if (ld && ld.style.display === 'flex') { try { (win.VN_LoaderChamber || window.VN_LoaderChamber)?.start(); } catch (e) {} }
+        };
+        try {
+            ctl = D.startDive({
+                canvas: box.querySelector('canvas'), outgoing, aimEl: aimEl || undefined, hold: true,
+                // 抵達那刻才知道落定的是誰：劇情畫面開著就是它，不然大廳那一格
+                incoming: { animate: (k, o) => (vnPanel() || doc.querySelector('.lobby-left') || host).animate(k, o) },
+                reveal() { hud.hidden = true; },
+                complete: release,
+            });
+        } catch (e) { console.warn('[Worldgate] 穿梭起不來，照舊直接進', e); release(); return null; }
+        const T = D.T || {};
+        const entered = new Promise(r => setTimeout(r, (T.lock || 300) + (T.push || 520) + 60));
+        function wait() {
+            if (ended) return;
+            const t0 = Date.now();
+            let seen = false, quiet = 0;
+            timer = setInterval(() => {
+                if (ended) return clearInterval(timer);
+                const V = win.VN_Core || window.VN_Core;
+                const ld = doc.getElementById('vn-start-loader');
+                const curtain = !!(V && V._writerCurtain), loading = !!(ld && ld.style.display === 'flex');
+                const stopBtn = doc.getElementById('mes_stop');   // 酒館正在生成
+                const gen = !!(stopBtn && stopBtn.offsetParent !== null);
+                const busy = curtain || loading || gen;
+                if (busy) { seen = true; quiet = 0; } else quiet++;
+                const lab = ld && ld.querySelector('#vn-start-loader-label');
+                txt.textContent = (curtain || loading) && lab ? lab.textContent : (gen ? '故事撰寫中…' : '');
+                const sk = ld && ld.querySelector('#vn-start-loader-skip');
+                const canSkip = loading && sk && sk.style.display !== 'none';
+                skipBtn.hidden = !canSkip;
+                skipBtn.onclick = canSkip ? (ev => { ev.stopPropagation(); sk.click(); }) : null;
+                // 路的顏色：寫稿那段慢慢往上爬到六成，畫圖那段照畫好幾張補滿
+                const el = Date.now() - t0;
+                let p = .6 * (1 - Math.exp(-el / 45000));
+                try { const s2 = loading && V && V.imgPendingStatus ? V.imgPendingStatus() : null; if (s2 && s2.total > 0) p = .6 + .4 * s2.done / s2.total; } catch (e) {}
+                ctl.setProgress(p);
+                if ((seen && quiet >= DIVE_QUIET) || (!seen && el > DIVE_BLIND) || el > DIVE_CAP) {
+                    clearInterval(timer);
+                    txt.textContent = ''; skipBtn.hidden = true;
+                    ctl.arrive();
+                }
+            }, 300);
+        }
+        return { entered, wait, cancel() { if (ctl) ctl(); release(); } };
+    }
+
     // ── DIVE:切書→開場指令注入聊天→收面板 ──
     // 回傳 'sent'（真的送出去了）／'stuck'（塞進去了但沒送出）／'nofield'（連輸入框都找不到）
     // 🚨不能只看「值塞進去了」就當成功:沒開 API 時酒館會鎖住送出鍵,點下去沒反應、文字留在框裡,
     //   但程式已經把這一室標記成「在這個世界」了。使用者只會看到「已進入」的提示,然後什麼都沒發生。
     //   所以點完之後回頭看一眼:框裡還有沒有我們塞的那段。
-    async function _toChat(text) {
+    // opts.vn＝DIVE／回去那兩條：酒館送出去之後把劇情畫面打開，這一章寫完就在劇情裡播（跟網頁版同一個樣子，穿梭等的就是它）
+    async function _toChat(text, opts) {
         if (_pwa()) return _toVn(text);
         try {
             const doc = win.document;
@@ -3655,7 +3751,9 @@
             // 送出後酒館會把輸入框清空。等一下再看:還留著就是被擋下來了（送出鍵鎖住）
             await new Promise(r => setTimeout(r, 600));
             const head = String(text).slice(0, 24);
-            return (ta.value && ta.value.indexOf(head) >= 0) ? 'stuck' : 'sent';
+            if (ta.value && ta.value.indexOf(head) >= 0) return 'stuck';
+            if (opts && opts.vn) await _openVn();
+            return 'sent';
         } catch (e) { console.error('[Worldgate③] 注入聊天失敗', e); return 'nofield'; }
     }
     // 🌐 網頁版沒有酒館輸入框：打開劇情畫面，把開場指令當成這段故事的下一句送出去（跟選項框打字送出同一條，VN_Core.sendPlayerLine）。
@@ -3669,14 +3767,23 @@
             if (!cfg.url && !cfg.useSystemApi) return 'noapi';
             const ld0 = win.document.getElementById('vn-start-loader');
             if (ld0 && ld0.style.display === 'flex') return 'busy';
+            if (!(await _openVn())) return 'nofield';
+            return V.sendPlayerLine(text) ? 'sent' : 'busy';
+        } catch (e) { console.error('[Worldgate③] 送開場指令失敗（網頁版）', e); return 'nofield'; }
+    }
+    // 打開劇情畫面、切到劇情那頁；回 false＝打不開
+    async function _openVn() {
+        try {
+            const CC = win.AureliaControlCenter;
+            if (!CC || !CC.showVnPanel) return false;
             CC.showVnPanel();
             // 劇情畫面第一次打開要等它長出來（模組還沒載好時 showVnPanel 會等兩秒才 launchApp）；
             //   讀取條是送出那一下才建的，所以等的是劇情頁本身
             for (let i = 0; i < 50 && !win.document.getElementById('page-game'); i++) await new Promise(r => setTimeout(r, 100));
-            if (!win.document.getElementById('page-game')) return 'nofield';
+            if (!win.document.getElementById('page-game')) return false;
             try { win.VN_PLAYER && win.VN_PLAYER.switchPage && win.VN_PLAYER.switchPage('page-game'); } catch (e) {}
-            return V.sendPlayerLine(text) ? 'sent' : 'busy';
-        } catch (e) { console.error('[Worldgate③] 送開場指令失敗（網頁版）', e); return 'nofield'; }
+            return true;
+        } catch (e) { return false; }
     }
     // ══ 🚀 啟航封面圖(這趟隊伍的群像,VN 劇情末尾當底圖) ═════════════════
     // 這張圖不另外呼叫模型:主持AI 寫第一層正文的那一輪,手上剛好有隊伍名單與外觀基準,
@@ -4153,7 +4260,7 @@
             try { const S = win.OS_MC_STATUS || window.OS_MC_STATUS; home = (S && S.clockNow) ? await S.clockNow() : null; } catch (e) {}
             if (c) await _set(K_TRIP, { id: w.id, at: Date.now(), home: (home && home.date) ? home : null }, c);
         } catch (e) {}
-        const sent = await _toChat(_divePrompt(w, fromHome));
+        const sent = await _toChat(_divePrompt(w, fromHome), { vn: true });
         if (sent === 'nofield' || (_pwa() && sent !== 'sent')) {
             await gate.exitParallax();
             await _syncFreeMode();
@@ -4177,7 +4284,7 @@
         // 人已經穿越到別的世界了,畫面卻還停在跟她講話。
         try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
         return sent === 'stuck'
-            ? { ok: true, msg: '已進入「' + w.name + '」，但開場指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' }
+            ? { ok: true, stuck: true, msg: '已進入「' + w.name + '」，但開場指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' }
             : { ok: true, msg: '已進入「' + w.name + '」' };
     }
 
@@ -5321,7 +5428,7 @@
             delete trip.paused;
             await _set(K_TRIP, trip, cid);
         } catch (e) {}
-        const sent = await _toChat(_resumePrompt(w, trip));
+        const sent = await _toChat(_resumePrompt(w, trip), { vn: true });
         if (sent === 'nofield' || (_pwa() && sent !== 'sent')) {
             // 送不出去：退回暫離的樣子（跟 DIVE 進不去同一招）
             await gate.exitParallax(); await _syncFreeMode();
@@ -5335,7 +5442,7 @@
         _clearTravelers(); _closeMeet();
         try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
         return sent === 'stuck'
-            ? { ok: true, msg: '回到「' + w.name + '」了，但指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' }
+            ? { ok: true, stuck: true, msg: '回到「' + w.name + '」了，但指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' }
             : { ok: true, msg: '回到「' + w.name + '」' };
     }
     function _pausePrompt(w, back) {
@@ -6614,10 +6721,15 @@
                 // 身分要在按下去這刻收:玩家可能填完直接按 DIVE，沒有離開輸入框的動作
                 const _pc = (b.querySelector('[data-wg-pc]')?.value || '').trim().slice(0, 200);
                 if (_pc !== (w.pc || '')) { w.pc = _pc; await _saveWorld(w); }
-                _loading(paused ? '正在回到上次離開的地方…' : '正在同步量子行李…');
+                // 🌀 穿梭：從出發地那顆開洞（書的地圖／九宮格選的那格），沒選就從 DIVE 鈕
+                const fx = _diveFx(b.closest('.wg-win') || win.document.querySelector('.wg-win'),
+                    b.querySelector('.bm-pin.here') || b.querySelector('.wg-spawn.on') || b.querySelector('[data-act="dive"]'));
+                if (fx) await fx.entered;   // 進完洞才開始換底下的畫面（劇情畫面會蓋上來）
+                else _loading(paused ? '正在回到上次離開的地方…' : '正在同步量子行李…');
                 const r = paused ? await _resume(w) : await _dive(w);
                 _busy = false;
                 _toast(r.msg);
+                if (fx) { if (r.ok && !r.stuck) fx.wait(); else fx.cancel(); }
                 if (r.ok) { _refreshModePill(); closeGate(); }
                 else _renderDetail(w, 3);
             });

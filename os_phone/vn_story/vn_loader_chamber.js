@@ -353,6 +353,9 @@
 
     function start() {
         if (!S.el) return;
+        // 世界門 DIVE 的穿梭畫面蓋在上面等這一輪（os_worldgate.js 的 _diveFx）：看不到就別跑 rAF、影片、提示。
+        //   穿梭中途收掉而 loading 還開著時，_diveFx 會再叫一次 start()。
+        if (window.__AURELIA_DIVE_COVER) return;
         _applyTheme();   // 每次開 loading 重判一次：同一個殼會被不同的局重用
         _resize();
         if (!S.cast) _pickCast();
