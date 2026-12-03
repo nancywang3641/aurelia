@@ -245,6 +245,10 @@
                 const U = win.OS_RAW_UI || window.OS_RAW_UI;
                 return (U && U.spriteOf && U.spriteOf(name)) || '';
             }
+            if (sp && sp.id === 'wg_theater') {   // 世界門偶遇：旅人用他在大廳那張，其他名字（你）不放立繪、不叫生圖
+                const G = win.OS_WORLDGATE || window.OS_WORLDGATE;
+                return (G && G.meetSprite && G.meetSprite(name)) || '';
+            }
             if (!sp || sp.id !== 'memory_theater') return null;
             const M = win.LobbyMemory || window.LobbyMemory;
             const u = (M && M.youngSprite) ? M.youngSprite(name) : undefined;

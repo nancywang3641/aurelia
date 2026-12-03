@@ -3287,6 +3287,7 @@
                             const LS = win.LobbyStage;
                             if (t.greet && !(LS.getNpcHistory(n.key) || []).length) LS.pushNpcHistory(n.key, { role: 'assistant', content: t.greet });   // 開場白seed成他的第一句(只seed一次,之後接自由聊記憶)
                         } catch (e) {}
+                        if (_meetVnOk(t)) { _meetVn(w.id, i); return; }
                         b3.startTalk(n);
                         _openEncounter(w.id, i, n);
                     },
@@ -3314,6 +3315,7 @@
             _toast(t.name + ' 還沒走進大廳，稍等一下再試');
             return;
         }
+        if (_meetVnOk(t)) { _meetVn(w.id, i); return; }
         closeGate();
         try {
             const LS = win.LobbyStage || window.LobbyStage;
@@ -3325,6 +3327,258 @@
         try { b.startTalk(npc); } catch (e) { console.warn('[Worldgate③] 開聊失敗', e); }
         _openEncounter(w.id, i, npc);
         _toast('走向 ' + t.name + '…');
+    }
+
+
+    // ══ 🎭 旅人偶遇借劇情播放器演（12-04）══════════════════════════════
+    //   點還沒入隊的旅人：開劇情畫面、蓋撰寫幕布，第一通寫你走到沙發那邊跟他聊、停在他問你一句（三個回法，各帶他會答應的機率），
+    //   選了擲骰，第二通寫他聽完的反應（答應同行／這次不答應），演完照結果入隊、回旅人頁。
+    //   兩通都走任務分流「世界門・旅人偶遇」（預設主模型）；故事編號 wg_theater（vn_core.js 的 SIDE_PLAYS），立繪是他在大廳那張（vn_core_stage.js 的 _youngSprite 來問 meetSprite）。
+    //   已經入隊的、劇情播放器不在、右鍵身分卡＝照舊組隊卡。
+    const MEET_THEATER = 'wg_theater';
+    const _meetSprites = new Map();   // 名字 → 圖（blob 網址或素材網址）
+    function meetSprite(name) { return _meetSprites.get(String(name || '').trim()) || ''; }
+    function _meetVnOk(t) {
+        const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        return !!(t && !t.recruited && V && V._enterTheater && V._startWithLoader && CC && CC.showVnPanel);
+    }
+    // 他在大廳那張圖：走路圖（3×4）切第一格；沒換過裝就用剪影
+    async function _meetSpriteFor(w, ti, t) {
+        _meetSprites.forEach(u => { if (/^blob:/.test(u)) { try { URL.revokeObjectURL(u); } catch (e) {} } });
+        _meetSprites.clear();
+        let url = '';
+        try {
+            const f = await _figureOf(w.id, ti);
+            if (f && f.src) {
+                if (!f.sheet) url = f.src;
+                else {
+                    const im = new Image(); im.crossOrigin = 'anonymous';
+                    await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = f.src; });
+                    const cw = Math.floor(im.naturalWidth / 3), ch = Math.floor(im.naturalHeight / 4);
+                    const cv = win.document.createElement('canvas'); cv.width = cw; cv.height = ch;
+                    cv.getContext('2d').drawImage(im, 0, 0, cw, ch, 0, 0, cw, ch);
+                    const bl = await new Promise(r => cv.toBlob(r, 'image/png'));
+                    if (bl) url = URL.createObjectURL(bl);
+                }
+            }
+        } catch (e) {}
+        if (!url) { const b = _stage(); url = (b && b.ASSET) ? ((ti % 2 === 0) ? b.ASSET.mcM : b.ASSET.mcF) : ''; }
+        if (url) _meetSprites.set(String(t.name).trim(), url);
+    }
+    async function _meetAsk(sys, user, label) {
+        const api = win.OS_API || window.OS_API, OS = win.OS_SETTINGS || window.OS_SETTINGS;
+        if (!api || !api.chat) throw new Error('沒有接上 AI');
+        const cfg = Object.assign({}, (OS && OS.getConfig && OS.getConfig()) || {});
+        const prev = win.__AURELIA_SUMMARIZING;
+        win.__AURELIA_SUMMARIZING = true;   // 寫這段時擋住主線的狀態抽取（跟大廳小劇場、素顏企劃偶遇一樣）
+        try {
+            return await new Promise((ok, no) => api.chat([{ role: 'system', content: sys }, { role: 'user', content: user }], cfg, null, ok, no, { task: 'worldgate_meet', label }));
+        } finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
+    }
+    async function _meetProto() {
+        let proto = '';
+        try { const VT = win.VoidTerminal || window.VoidTerminal; if (VT && VT.getVnProtocol) proto = await VT.getVnProtocol(); } catch (e) {}
+        return '\n\n【視覺小說劇本格式（<content> 裡照這個寫）】\n' + (proto || '每句一行 [Char|角色名|表情|「台詞」]，表情從 Neutral/Happy/Sad/Angry/Surprised/Think 擇一；旁白一行寫成 [Narrator|旁白內容]。');
+    }
+    function _meetContent(raw) {
+        const full = String(raw || '').match(/<content>[\s\S]*?<\/content>/i), open = String(raw || '').match(/<content>[\s\S]*/i);
+        return full ? full[0].trim() : open ? open[0].trim() + '\n</content>' : '';
+    }
+    // 兩段都在同一個地方：背景那行固定一字不改，背景圖第一次畫完之後都拿存好的那張（每次寫法不同＝每次重畫一張）
+    const MEET_BG = '[Bg|春|上午_視差純白大廳沙發區|Future sci-fi Style, 上午, 春, 大廳休息區, 一長排白色組合沙發和發光的玻璃茶几, 明亮的純白未來大廳一角、地面有淡藍光帶(無人)]';
+    const MEET_SYS1 = [
+        '你要替互動小說遊戲寫一場短戲（視覺小說劇本）：玩家在視差純白大廳的沙發區，走過去找一位等著組隊的旅人聊天。',
+        '這位旅人是來自奧瑞亞的普通人（跟玩家一樣是旅人，不是 NPC），正打算前往 <world> 那個世界，在大廳物色隊友。',
+        '- 旁白用第二人稱「你」寫玩家；玩家開口時角色名寫「你」。旅人照 <traveler> 寫的性格和口氣說話。只有你和他兩個人，不要加別人。',
+        '- 先寫你走到沙發那邊、他正在做的一件小事；聊兩三個來回，讓人看出他的性格、他在意什麼、他為什麼要去這個世界。<before> 有之前聊過的就接著，不要當成第一次見面。',
+        '- 最後停在他問你一句話、或說出他組隊的條件，等你回答。不要替玩家回答，也不要寫他答不答應。',
+        '- 十五到二十二行，一場戲就好，不要換場。',
+        '- 劇本第一行固定寫這一行背景，一字不改，之後不要再寫 [Bg]：' + MEET_BG,
+        '',
+        '劇本寫完，寫三個你可以回他的話，包在 <choices> 裡，一行一個：<c odds="數字">回答</c>',
+        '- odds＝他聽到這句會願意跟你走的機率（0～100），照他的性格和在意的事判斷：一個高（60～85）、一個中（35～55）、一個低（10～30），順序打亂。',
+        '- 高的那句不是討好或客套，是最對上他在意之處的回答；低的也要看起來合理，不能一眼就看出是錯的。',
+        '- 每句二十個字以內，是你直接說出口的話。',
+        '',
+        '只輸出 <content>（劇本）</content> 和 <choices>（三行）</choices>，不要其他文字。',
+    ].join('\n');
+    const MEET_SYS2 = [
+        '你要替互動小說遊戲接著寫一場短戲的結果（視覺小說劇本）。<scene> 是剛才那場：玩家在視差純白大廳的沙發區跟一位等著組隊的旅人聊天，最後他問了玩家一句。',
+        '<said> 是玩家回他的話，<result> 是他最後答不答應同行（已經決定好了，照著寫）。',
+        '- 從他聽到這句話的反應寫起，八到十四行，只有你和他。旁白第二人稱「你」，玩家開口時角色名寫「你」。',
+        '- 劇本第一行固定寫這一行背景，一字不改，之後不要再寫 [Bg]：' + MEET_BG,
+        '- 答應：他用自己的方式答應一起走（不要說「我加入隊伍了」這種遊戲用語），最後可以是他對這趟的一句期待。',
+        '- 不答應：他這次沒有答應，但不是吵架；說出他的顧慮，留一點下次再聊的餘地。',
+        '另外寫一句他之後會記得的事，包在 <memory> 裡（他的口吻、第一人稱、二十字內）。',
+        '只輸出 <content>（劇本）</content><memory>（一句）</memory>，不要其他文字。',
+    ].join('\n');
+    function _meetUser(w, t, key) {
+        let before = '第一次見面';
+        try {
+            const h = ((win.LobbyStage || window.LobbyStage).getNpcHistory(key) || []).slice(-6);
+            if (h.length) before = h.map(x => (x.role === 'user' ? '你：' : t.name + '：') + String(x.content || '').slice(0, 160)).join('\n');
+        } catch (e) {}
+        return '<world>\n' + (w.name || '') + (w.concept ? '：' + w.concept : '') + '\n</world>\n' +
+            '<traveler>\n名字：' + t.name + '\n定位：' + (t.job || '') + '\n性格：' + (t.persona || '') + '\n來歷：' + (t.origin || '') + '\n擅長：' + (t.skill || '') + (t.greet ? '\n他見到人會說：' + t.greet : '') + '\n</traveler>\n' +
+            '<player>\n玩家這趟想當的身分：' + (w.pc || '沒說') + '\n</player>\n' +
+            '<before>\n' + before + '\n</before>';
+    }
+    function _meetChoices(raw) {
+        const box = (String(raw || '').match(/<choices>([\s\S]*?)<\/choices>/i) || [])[1] || '';
+        const out = [];
+        box.replace(/<c\s+odds\s*=\s*["']?(\d{1,3})["']?\s*>([\s\S]*?)<\/c>/gi, (m, o, t) => {
+            const text = String(t).replace(/<[^>]+>/g, '').trim().slice(0, 60);
+            if (text) out.push({ t: text, odds: Math.max(5, Math.min(95, parseInt(o, 10) || 50)) });
+            return m;
+        });
+        return out.slice(0, 3);
+    }
+    // 選項：蓋在劇情頁上（跟劇情的 loading 同一層），按鈕用劇情自己的選項樣式（.vn-choice-btn）
+    let _meetPickEl = null;
+    function _meetPickUi(o) {
+        _meetPickEl?.remove(); _meetPickEl = null;
+        if (!o) return;
+        const doc = win.document, host = doc.getElementById('page-game');
+        if (!host) return;
+        _ensureStyle(doc);
+        const el = doc.createElement('div');
+        el.className = 'wg-vnpick';
+        el.innerHTML = '<div class="wg-vnpick-k">' + _esc(o.name) + ' 在等你回答</div>' +
+            o.choices.map((c, k) => '<button type="button" class="vn-choice-btn wg-vnpick-c" data-k="' + k + '"><span>' + _esc(c.t) + '</span>' +
+                '<b class="wg-vnpick-odds"><i data-odds="' + c.odds + '"></i><em>投緣 ' + c.odds + '%</em></b></button>').join('') +
+            '<button type="button" class="vn-choice-btn custom wg-vnpick-leave">先不聊了</button>' +
+            '<div class="wg-vnpick-roll" hidden></div>';
+        el.querySelectorAll('[data-odds]').forEach(i => i.style.setProperty('--odds', i.dataset.odds + '%'));
+        // 點在這層上的不能漏到劇情頁（劇情頁按一下＝下一句，會把這層蓋掉重開）
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
+        host.appendChild(el);
+        _meetPickEl = el;
+        el.querySelectorAll('.wg-vnpick-c').forEach(btn => btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (el.classList.contains('rolled')) return;
+            el.classList.add('rolled');
+            const c = o.choices[+btn.dataset.k];
+            const roll = Math.floor(Math.random() * 100) + 1, ok = roll <= c.odds;
+            btn.classList.add('on');
+            const r = el.querySelector('.wg-vnpick-roll');
+            r.hidden = false;
+            r.textContent = '擲出 ' + roll + '（要 ' + c.odds + ' 以內）・' + (ok ? '他願意' : '這次不行');
+            r.classList.toggle('ok', ok);
+            setTimeout(() => o.onPick(c, ok), 1300);
+        }));
+        el.querySelector('.wg-vnpick-leave').addEventListener('click', (e) => { e.stopPropagation(); o.onLeave(); });
+    }
+    let _meetBusy = false;
+    async function _meetVn(worldId, ti) {
+        if (_meetBusy) return;
+        const worlds = await _get(K_WORLDS, []);
+        const w = worlds.find(x => x.id === worldId);
+        const t = w && w.travelers && w.travelers[ti];
+        if (!t) { _toast('找不到這位旅人的資料'); return; }
+        _meetBusy = true;
+        const fromGather = !!(_winEl && _winEl.classList.contains('wgc-gather'));
+        const key = 'wg_' + worldId + '_' + ti;
+        const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        const P = () => win.VN_PLAYER || window.VN_PLAYER;
+        const panel = () => win.document.getElementById('aurelia-vn-panel');
+        const shown = () => { const p = panel(); return !!(p && p.style.display !== 'none'); };
+        let dead = false;
+        const curtain = (label) => {
+            const t0 = Date.now();
+            const go = () => {
+                if (dead) return;
+                const p = P();
+                if (!(p && p.switchPage && win.document.getElementById('page-game') && V._showWriterCurtain)) { if (Date.now() - t0 < 5000) setTimeout(go, 120); return; }
+                p.switchPage('page-game');
+                V._showWriterCurtain();
+                const lb = win.document.getElementById('vn-start-loader-label'); if (lb) lb.textContent = label;
+            };
+            go();
+        };
+        // 收場：劇情自己「退出」那顆（背景音樂停、故事編號換回原本的）；從集合場所來的回旅人頁
+        const leave = (msg) => {
+            if (dead) return;
+            dead = true; _meetBusy = false; _meetPickUi(null);
+            if (win.__AURELIA_SIDE_STORY_END === hook) win.__AURELIA_SIDE_STORY_END = null;
+            try { V._hideWriterCurtain(); } catch (e) {}
+            const p = P();
+            try { if (p && p.stopGame) p.stopGame(); else CC.hideVnPanel(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
+            if (msg) _toast(msg);
+            if (fromGather) setTimeout(() => _gatherReturn(worldId), 350);
+        };
+        let stage = 1, said = null, ok = false, scene1 = '', picking = false;
+        const hook = () => { if (!dead && !picking) (stage === 1 ? pick() : finish()); };
+        const play = (c) => {
+            if (dead) return;
+            win.__AURELIA_SIDE_STORY_END = hook;
+            const p = P(); if (p && p.switchPage) p.switchPage('page-game');
+            V._startWithLoader(c, null, { replay: true });
+        };
+        let choices = [];
+        const pick = () => {
+            picking = true;
+            win.__AURELIA_SIDE_STORY_END = hook;   // 選項開著時劇情再被按到也只會叫到這裡（picking 擋掉），不掉進主線章末那排
+            _meetPickUi({
+                name: t.name, choices,
+                onPick: (c, good) => {
+                    _meetPickUi(null); picking = false;
+                    said = c; ok = good; stage = 2;
+                    curtain(t.name + ' 在想…');
+                    const u = '<scene>\n' + scene1.replace(/<\/?content>/gi, '').slice(0, 6000) + '\n</scene>\n<said>' + c.t + '</said>\n<result>' + (good ? '答應同行' : '這次不答應') + '</result>';
+                    _meetProto().then(pr => _meetAsk(MEET_SYS2 + pr, u, '世界門・旅人偶遇（' + t.name + '的回應）')).then(raw => {
+                        if (dead) return;
+                        const mem = ((String(raw || '').match(/<memory>([\s\S]*?)<\/memory>/i) || [])[1] || '').replace(/<[^>]+>/g, '').trim().slice(0, 80);
+                        t._meetMem = mem;
+                        const c2 = _meetContent(raw);
+                        if (!c2) { finish(); return; }
+                        if (shown()) play(c2); else finish();
+                    }).catch(e => { console.warn('[Worldgate] 旅人偶遇第二段沒寫成', e); if (!dead) finish(); });
+                },
+                onLeave: () => leave(''),
+            });
+        };
+        // 演完：照擲骰結果入隊（沒入隊的留一句他記得的事），回旅人頁
+        const finish = async () => {
+            if (dead) return;
+            try {
+                const LS = win.LobbyStage || window.LobbyStage;
+                if (said) LS.pushNpcHistory(key, { role: 'user', content: said.t });
+                if (t._meetMem) LS.pushNpcHistory(key, { role: 'assistant', content: t._meetMem });
+                else if (ok && t.accept) LS.pushNpcHistory(key, { role: 'assistant', content: t.accept });
+            } catch (e) {}
+            delete t._meetMem;
+            if (ok) {
+                t.recruited = true;
+                await _saveWorld(w);
+                if (w.entryText) { try { await _writeEntry(w, w.entryText); } catch (e) {} }   // 隊伍名單即時寫進條目（同組隊卡 joinTeam）
+            }
+            leave(said ? (ok ? t.name + ' 加入了隊伍' : t.name + ' 這次沒答應，晚點可以再找他聊') : '');
+        };
+        try {
+            await _meetSpriteFor(w, ti, t);
+            _gatherPending = fromGather ? worldId : null;
+            closeGate(); _closeMeet();
+            V._enterTheater(MEET_THEATER, '世界門偶遇');
+            window._lobbyPendingChapter = null;
+            CC.showVnPanel();
+            curtain('走向 ' + t.name + '…');
+            // 半路按「退出」：收鉤子和選項，從集合場所來的回旅人頁
+            const pn = panel();
+            if (pn) {
+                const ob = new MutationObserver(() => { if (pn.style.display !== 'none') return; ob.disconnect(); if (!dead) leave(''); });
+                setTimeout(() => { if (!dead) ob.observe(pn, { attributes: true, attributeFilter: ['style'] }); }, 1500);
+            }
+            const raw = await _meetAsk(MEET_SYS1 + await _meetProto(), _meetUser(w, t, key), '世界門・旅人偶遇（' + t.name + '）');
+            if (dead) return;
+            scene1 = _meetContent(raw);
+            choices = _meetChoices(raw);
+            if (!scene1 || choices.length < 2) { leave('跟 ' + t.name + ' 沒聊起來，再找他一次試試'); return; }
+            if (!shown()) { leave(''); return; }
+            play(scene1);
+        } catch (e) {
+            console.warn('[Worldgate] 旅人偶遇沒演起來', e);
+            leave('跟 ' + t.name + ' 沒聊起來（' + ((e && e.message) || '叫不到 AI') + '）');
+        }
     }
 
     // ── 🎨 旅人立姿自動補圖：不用一個一個右鍵進裝扮室，四個剪影會自己陸續換成本人 ──
@@ -4838,6 +5092,18 @@
             '.wgc-panel.wgc-gpanel{width:min(40%,620px);top:14%;max-height:60%;}' +
             '.wgc-gatherhero .wgc-desc{max-width:30em;}' +
             '.wgc-tileout{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;}' +
+            // 🎭 旅人偶遇：劇情演完停在他問你那句，三個回法（劇情自己的選項鈕）各帶「投緣幾 %」條
+            '.wg-vnpick{position:absolute;left:0;right:0;bottom:0;top:0;z-index:950;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 16px 9%;background:linear-gradient(0deg,rgba(5,4,2,.82),rgba(5,4,2,.35) 45%,rgba(5,4,2,0) 70%);}' +
+            '.wg-vnpick-k{font-size:12px;letter-spacing:.3em;color:rgba(212,175,55,.75);margin-bottom:4px;}' +
+            '.wg-vnpick-c{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;}' +
+            '.wg-vnpick-odds{display:flex;align-items:center;gap:10px;font-weight:400;}' +
+            '.wg-vnpick-odds i{flex:1;height:3px;background:rgba(212,175,55,.18);position:relative;overflow:hidden;}' +
+            '.wg-vnpick-odds i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--odds,0%);background:#d4af37;}' +
+            '.wg-vnpick-odds em{font-style:normal;font-size:11px;letter-spacing:.12em;color:rgba(212,175,55,.8);white-space:nowrap;}' +
+            '.wg-vnpick-roll{min-height:1.4em;font-size:13px;letter-spacing:.2em;color:rgba(230,220,200,.85);}' +
+            '.wg-vnpick-roll.ok{color:#e8c66a;}' +
+            '.wg-vnpick.rolled .wg-vnpick-c:not(.on),.wg-vnpick.rolled .wg-vnpick-leave{opacity:.35;pointer-events:none;}' +
+            '.wg-vnpick-c.on{border-color:#d4af37;background:rgba(212,175,55,.15);}' +
             '.lobby-left.wg-gathering .wg-trav-hint{display:block !important;cursor:pointer;}' +   // 集合場所：旅人頭上的對話泡泡一直亮著
             // 集合場所時大廳自己的介面（地點標籤、動態、右邊那排、右上小鈕、聊天鈕）先收起來：世界門那幾顆鈕才是這頁的操作
             '.lobby-left.wg-gathering #lb-scene-badge,.lobby-left.wg-gathering #lb-feed,.lobby-left.wg-gathering #lb-dock,.lobby-left.wg-gathering .lstage-set-btn,.lobby-left.wg-gathering .lstage-edit-btn,' +
@@ -7127,7 +7393,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { meetSprite, openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
