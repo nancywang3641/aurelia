@@ -295,6 +295,53 @@
         if (!stock[id].length) delete stock[id];
         return true;
     }
+    // 📊 這週的數字（12-03）：跟菜單快照一起送伺服器（/v1/cafe-stats），每週跟花園回報一起寄給 MUSE 做表。
+    //   只寄數字：故事角色的名字、他們在願望上寫的話、店員名字都不寄（願望只寄幾個、哪一檯、什麼等級）。
+    //   店裡的帳是累計的，這週＝現在減「這週第一次打開時記下的底」（statwk.base）；換週時上週最後一次的數字留成 last。
+    const K_STATWK = 'statwk';
+    function _weekStart(day) { return day - ((day + 3) % 7 + 7) % 7; }   // dayNum 0＝1970-01-01 星期四
+    function statsOf(o) {
+        const day = o.day, wk = _weekStart(day), shop = o.shop || {}, menu = o.menu || [], b = o.base || {};
+        const inWk = d => d != null && d >= wk, wkMs = wk * 86400000 + new Date().getTimezoneOffset() * 60000;
+        const n = v => Math.round(Number(v) || 0);
+        const dishes = menu.map(m => ({ name: String(m.name || '').slice(0, 12), tier: m.tier || '', price: n(m.price), sold: Math.max(0, n(m.sold) - n((b.sold || {})[m.id])) }))
+            .sort((x, y) => y.sold - x.sold).slice(0, 15);
+        const crew = (shop.shifts || []).filter(x => x && inWk(x.day));
+        const diary = (o.s2 && o.s2.diary) || [];
+        const cnt = (...ks) => diary.filter(x => x && ks.indexOf(x.kind) >= 0 && inWk(x.day)).length;
+        const duty = (o.duty || []).filter(r => r && r.at >= wkMs && !r.error);
+        const w = o.wish && o.wish.week === wk ? o.wish.list || [] : [];
+        const tierN = (list) => ['S', 'A', 'B'].reduce((a, t) => (a[t] = list.filter(x => x.tier === t).length, a), {});
+        const h = shop.hyg || {};
+        return {
+            week: wk, from: Math.max(wk, n(b.day) || wk), today: day,
+            revenue: Math.max(0, n(shop.revenue) - n(b.revenue)), cups: Math.max(0, n(shop.cups) - n(b.cups)),
+            popularity: n(shop.popularity), qAvg: shop.qAvg != null ? Math.round(shop.qAvg * 10) / 10 : null, coins: o.fund ? n(o.fund.coins) : null,
+            menuN: menu.length, dishes,
+            crewShifts: crew.length, crewQ: crew.length ? Math.round(crew.reduce((s, x) => s + (Number(x.q) || 0), 0) / crew.length) : null,
+            popChange: crew.reduce((s, x) => s + (Number(x.pop) || 0), 0), unmanned: crew.filter(x => !x.who).length,
+            staff: (o.crew || []).map(c => ({ slot: c.slot, sta: n(c.sta), mood: n(c.mood), fav: n(c.fav), tier: c.tier, quitWarn: !!c.quitWarn })),
+            boss: cnt('boss'), mgr: cnt('mgr'), hired: cnt('hire'), left: cnt('quit', 'gone', 'fire'),
+            duty: { shifts: duty.length, visits: duty.reduce((s, r) => s + n(r.visits), 0), care: duty.reduce((s, r) => s + (r.boss || []).filter(x => x.ok).length, 0), advice: duty.reduce((s, r) => s + (r.menuAdv || []).length, 0) },
+            hyg: { dirt: n(h.dirt), pest: !!h.pest, complaints: (h.complaints || []).filter(c => c && inWk(c.day)).reduce((s, c) => s + (c.w || 1), 0) },
+            wishes: { total: w.length, done: w.filter(x => x.done).length, tiers: tierN(w), doneTiers: tierN(w.filter(x => x.done)),
+                stations: Array.from(new Set(w.map(x => x.st))), pt: w.filter(x => x.done).reduce((s, x) => s + (({ B: 10, A: 20, S: 40 })[x.tier] || 0), 0) },
+        };
+    }
+    async function _statsSync() {
+        const now = Date.now(), day = _dayNum(now), wk = _weekStart(day);
+        const shop = await _get(K_SHOP, {}), menu = await _get(K_MENU, []);
+        const H = win.OS_CAFE_HIRE || window.OS_CAFE_HIRE, WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH;
+        let s2 = null, crew = [], wish = null;
+        try { if (H) { s2 = await H.get(); crew = H.crewBrief ? await H.crewBrief() : []; } } catch (e) {}
+        try { if (WI && WI.get) wish = await WI.get(); } catch (e) {}
+        const old = await _get(K_STATWK, null);
+        const st = old && old.week === wk ? old : { week: wk, base: null, last: old ? old.cur || null : null };
+        if (!st.base) st.base = { day, revenue: shop.revenue || 0, cups: shop.cups || 0, sold: menu.reduce((a, m) => (a[m.id] = m.sold || 0, a), {}) };
+        st.cur = statsOf({ day, shop, menu, fund: await _get(K_FUND, null), s2, crew, duty: await _get('shifts', []), wish, base: st.base });
+        await _set(K_STATWK, st);
+        return _relay('POST', '/v1/cafe-stats', { cur: st.cur, last: st.last });
+    }
     function neighborSync() {
         if (_nbBusy) return _nbBusy;
         _nbBusy = (async () => {
@@ -372,6 +419,7 @@
                 const now = Date.now(), day = _dayNum(now), t = _minOf(now);
                 await _relay('POST', '/v1/cafe-menu', { items: menu.map(m => ({ id: m.id, name: m.name, price: m.price, left: _usableLeft(stock, m.id, day, t) })) });
             } catch (e) { console.warn('[Cafe] 菜單快照沒更新成', e); }
+            try { await _statsSync(); } catch (e) { console.warn('[Cafe] 這週的數字沒送成', e); }
             return { ok: true, changed, offers: _nbOffers.length };
         })().catch(e => { console.warn('[Cafe] 宿舍鄰居那段沒跑成', e); return { ok: false, why: String(e && e.message || e) }; }).finally(() => { _nbBusy = null; });
         return _nbBusy;
@@ -1799,6 +1847,6 @@
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
         isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
-    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b };   // _settle=console 診斷用
+    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b, _pure: { statsOf, weekStart: _weekStart } };   // _settle=console 診斷用
     console.log('[Cafe] 書咖經營系統就緒');
 })();
