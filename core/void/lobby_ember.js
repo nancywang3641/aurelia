@@ -549,13 +549,20 @@
             }
             const S2 = window.LobbyStage && LobbyStage._S;
             const bm = c.bitmap({ motion, view, t, react, clock: now + b.clock, vb, mirror, h: h * ((S2 && S2.scale) || 1), strip: STRIP, items: it });
-            if (bm && bm.img) {
+            if (bm && bm.img && bm !== b.lastBm) {   // 跟上一格同一張（入口回的同一個物件）就不重貼
+                b.lastBm = bm;
                 const cv = el.firstChild, W = bm.img.width, H = bm.img.height;
                 if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
                 const g = cv.getContext('2d');
                 g.clearRect(0, 0, W, H);
                 g.drawImage(bm.img, 0, 0, W, H);
                 b.drawn = true;
+            }
+            // 送來了、還沒開始吃：先叫入口在背景把那一口的動作畫起來（入口有節流，最多佔主執行緒約 6%），
+            //   不然六位同時第一次吃時前幾秒會一格一格跳。每位每種吃法暖一次；反應那段（react）吃了才知道，不暖
+            if (eatKind && !b.act && c.warm && !(b.warmed || (b.warmed = {}))[eatKind]) {
+                b.warmed[eatKind] = true;
+                try { const len = c.length({ motion: eatKind, view }); const w = c.warm({ motion: eatKind, view, vb, mirror, h: h * ((S2 && S2.scale) || 1), strip: STRIP, items: null }, { from: 0, to: len }); if (w && w.catch) w.catch(() => {}); } catch (e) {}
             }
             // 還沒畫過的那格（入口在背景畫）：先留上一格；一格都還沒有就先不蓋，底下拍好的圖照常露著
             _place(b);

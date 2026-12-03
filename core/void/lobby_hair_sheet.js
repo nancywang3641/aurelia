@@ -236,7 +236,7 @@
             if (!c) return null;
             const views = {};
             try {
-                for (const view of ['front', 'back']) {
+                for (const view of ['front', 'back', 'side']) {
                     const svg = c.frame({ view, t: 0, motion: 'idle', blink: 0, box: BOX });
                     const cal = measure(svg);
                     if (!cal) return null;
@@ -258,6 +258,11 @@
                 const b = bbox(hm, CW);
                 // 皮膚範圍換成小人畫面座標（左右最寬＝耳朵外緣、最下緣＝下巴）
                 v.skin = { x0: BOX.x + b.x0 * sx, x1: BOX.x + (b.x1 + 1) * sx, y1: BOX.y + (b.y1 + 1) * sy };
+                // 側面另外留整顆頭的範圍（光頭＝頭皮也是皮膚）：四格的側臉那格拆頭髮時，落在頭上的算臉前面那層、頭外面的算頭後面那層
+                if (view === 'side') {
+                    const head = morph(fillHoles(close(hm, CW, CH, 3), CW, CH, null), CW, CH, 2, true);
+                    v.head = { m: head, w: CW, h: CH, sx, sy };
+                }
                 if (view === 'front') {
                     // 正面光頭參考圖：頭以外塗白，裁成正方形（頭寬 1.5 倍）
                     const keep = morph(fillHoles(close(hm, CW, CH, 3), CW, CH, null), CW, CH, 3, true), d = id.data;
@@ -336,7 +341,98 @@
         return out;
     }
 
-    const api = { kit, prompt, fromTrio, SIZE: '1536x1024' };
+    // ── 四格（實驗中，參考資料/HAIR_SPRITE_LAB.js 的「四格・綠臉」）：正面臉（綠）／前髮／背髮／側臉（綠）
+    //   綠色臉是定位點：純綠不會跟髮色、膚色混，臉＋耳朵的範圍量得準（三欄靠膚色，髮色近膚色或瀏海蓋大半張臉就會歪）。
+    //   正面：綠臉左右最寬、最下緣對光頭正面的耳朵外緣、下巴；前髮那格、背髮那格照同一個換算（提示詞要四格同一個頭大小、同一個高度）。
+    //   側面：綠臉最前緣（鼻尖那邊）、最下緣對光頭側面的同一組，縮放沿用正面；臉朝右就先左右翻（衣櫥的側面臉朝左）。
+    //   背髮那格＝從後面看，直接當背面那片；左右翻過來當正面的後髮（畫在頭後面）。
+    const QUAD_EXAMPLE = 'https://raw.githubusercontent.com/nancywang3641/sound-files/36825ccfe6a8d80ed7edc9daad08602ea2810944/hair_quad_v1/example.webp';
+    const P_QUAD = '輸出橫向等寬四欄，四欄的頭一樣大、頭頂和下巴在同一個高度。第一欄「正面臉」：裝上新髮型的正面小人頭，臉和兩邊耳朵塗成一整片純綠色 #00FF00（不畫五官、不畫陰影），頭髮照常畫在綠臉上面。第二欄「前髮面」：第一欄那片完整前髮（含左右鬢髮），露出額頭的地方透明。第三欄「背髮面」：同一頭髮從正後方看，整片實心，沒有臉。第四欄「側臉」：同一頭髮的正側面，臉朝畫面左邊，臉和耳朵一樣塗成純綠色 #00FF00。除了兩欄的綠臉，四欄都只有頭髮，不畫脖子和身體。';
+    const P_QUAD_REF = '第三張圖只示範四欄的排法和綠色臉的畫法，不要沿用它的髮型、髮色和頭的大小。';
+    const promptQuad = () => [P_HEAD, P_SHAPE, P_STYLE, P_QUAD, P_QUAD_REF, P_SHEET].join('\n\n');
+    const isGreen = (r, g, b, a) => a > 128 && g > 170 && r < 120 && b < 120 && g - Math.max(r, b) > 90;
+    async function fromQuad(url, k) {
+        if (!k || !k.views.side) return null;
+        const im = await loadImg(url);
+        const W = im.naturalWidth, H = im.naturalHeight, pw = Math.floor(W / 4);
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(im, 0, 0);
+        const panel = (i) => cx.getImageData(i * pw, 0, pw, H).data;
+        const greenBox = (data, name) => {
+            const g = keepBig(maskOf(data, pw, H, isGreen), pw, H, 0.02, 60), b = bbox(g, pw);
+            if (!b || b.x1 - b.x0 < pw * 0.12) throw new Error(name + '找不到綠色的臉，對不了位置');
+            return { b, m: g };
+        };
+        // 頭髮：不透明、不白、不綠；綠臉邊上那圈反鋸齒（綠混髮色）也不算
+        const hairOf = (data) => {
+            let m = maskOf(data, pw, H, (r, g, b, a) => a > 128 && !(Math.min(r, g, b) > 236) && !(g > 150 && g - Math.max(r, b) > 50));
+            m = keepBig(open(close(m, pw, H, 1), pw, H, 1), pw, H, 0.03, 80);
+            return fillHoles(m, pw, H, 40);
+        };
+        const layersOf = (data, m) => {
+            const pal = palette(data, m);
+            if (!pal.length) return { layers: [], main: null };
+            const lab = new Uint8Array(m.length);
+            for (let i = 0, kk = 0; i < m.length; i++, kk += 4) {
+                if (!m[i]) continue;
+                let bi = 0, bd = Infinity;
+                pal.forEach((p, j) => { const d = (data[kk] - p.c[0]) ** 2 + (data[kk + 1] - p.c[1]) ** 2 + (data[kk + 2] - p.c[2]) ** 2; if (d < bd) { bd = d; bi = j; } });
+                lab[i] = bi + 1;
+            }
+            const rest = pal.slice(1).map((p, j) => ({ p, j: j + 1 })).sort((a, b) => lumOf(...b.p.c) - lumOf(...a.p.c));
+            const layers = [[hexOf(pal[0].c), m]];
+            for (const { p, j } of rest) {
+                const mm = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) if (lab[i] === j + 1) mm[i] = 1;
+                layers.push([hexOf(p.c), keepBig(mm, pw, H, 0, 25)]);
+            }
+            return { layers, main: hexOf(pal[0].c) };
+        };
+        const F = k.views.front, B = k.views.back, S = k.views.side;
+        const toHair = (cal) => ([x, y]) => [(x - cal.e) / cal.a, (y - cal.f) / cal.d];
+        // 正面：綠臉 → 光頭正面
+        const P0 = panel(0), g0 = greenBox(P0, '正面臉那格').b;
+        const s = (F.skin.x1 - F.skin.x0) / (g0.x1 + 1 - g0.x0);
+        const toFrame = ([px, py]) => [F.skin.x0 + (px - g0.x0) * s, F.skin.y1 + (py - (g0.y1 + 1)) * s];
+        const cf = (F.skin.x0 + F.skin.x1) / 2, cb = (B.skin.x0 + B.skin.x1) / 2, dyB = B.skin.y1 - F.skin.y1;
+        const eps = Math.max(0.8, 0.9 / s);
+        const front = toHair(F.cal), backC = toHair(B.cal), sideC = toHair(S.cal);
+        const P1 = panel(1), P2 = panel(2), P3 = panel(3);
+        const fm = hairOf(P1), bm = hairOf(P2);
+        const fl = layersOf(P1, fm), bl = layersOf(P2, bm);
+        if (!fl.layers.length && !bl.layers.length) throw new Error('前髮、背髮那兩格都找不到頭髮');
+        // 背髮那格是從後面看：當背面那片直接用（以頭中線對到背面頭）；正面的後髮＝左右翻過來
+        const out = {
+            colored: true,
+            src: bl.main || fl.main,
+            front: layerSvg(fl.layers, pw, H, (p) => front(toFrame(p)), eps),
+            back: layerSvg(bl.layers, pw, H, (p) => { const [x, y] = toFrame(p); return front([cf - (x - cf), y]); }, eps),
+            backFront: layerSvg(bl.layers, pw, H, (p) => { const [x, y] = toFrame(p); return backC([x - cf + cb, y + dyB]); }, eps),
+        };
+        // 側面：臉朝哪邊（綠臉中心在頭髮中心的哪一邊）；朝右先翻
+        const gS = greenBox(P3, '側臉那格'), hm3 = hairOf(P3), hb = bbox(hm3, pw);
+        if (hb) {
+            const gc = (gS.b.x0 + gS.b.x1) / 2, hc = (hb.x0 + hb.x1) / 2, flip = gc > hc;
+            const fx = (px) => flip ? pw - 1 - px : px;
+            const noseX = flip ? pw - 1 - gS.b.x1 : gS.b.x0;   // 翻完之後最前緣（左邊）
+            const toSide = ([px, py]) => [S.skin.x0 + (fx(px) - noseX) * s, S.skin.y1 + (py - (gS.b.y1 + 1)) * s];
+            // 光頭側面那顆頭（畫面座標）上的頭髮＝臉前面那層，頭外面的＝頭後面那層
+            const HM = S.head;
+            const onHead = (px, py) => {
+                const [x, y] = toSide([px, py]);
+                const ix = Math.round((x - BOX.x) / HM.sx), iy = Math.round((y - BOX.y) / HM.sy);
+                return ix >= 0 && iy >= 0 && ix < HM.w && iy < HM.h && HM.m[iy * HM.w + ix];
+            };
+            const fr = new Uint8Array(hm3.length), bk = new Uint8Array(hm3.length);
+            for (let i = 0; i < hm3.length; i++) if (hm3[i]) { const x = i % pw, y = (i / pw) | 0; (onHead(x, y) ? fr : bk)[i] = 1; }
+            const lf = layersOf(P3, fr), lb = layersOf(P3, bk);
+            out.sideFront = layerSvg(lf.layers, pw, H, (p) => sideC(toSide(p)), eps);
+            out.sideBack = layerSvg(lb.layers, pw, H, (p) => sideC(toSide(p)), eps);
+        }
+        return out;
+    }
+
+    const api = { kit, prompt, fromTrio, SIZE: '1536x1024', promptQuad, fromQuad, QUAD_EXAMPLE, QUAD_SIZE: '1536x1024' };
     win.LobbyHairSheet = api;
     window.LobbyHairSheet = api;
 })();
