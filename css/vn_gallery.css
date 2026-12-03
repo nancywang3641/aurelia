@@ -278,3 +278,20 @@
 .vth-gal-acts { display:flex; gap:4px; padding:6px 8px 8px; }
 .vth-gal-acts .vth-mini { flex:1; padding:5px 0; font-size:11px; text-align:center; }
 .vth-gal-acts .vth-mini.danger { flex:0 0 auto; padding:5px 9px; }
+
+/* ── 劇情閱讀器：只畫最近 20 章的「再往前」、搜尋結果（第幾章＋那一句）、改原文時的標籤檢查 ── */
+.vrd-more { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; margin:0 0 12px; padding:9px 10px; background:transparent; border:1px dashed rgba(212,175,55,0.3); border-radius:8px; color:#c9b27a; font-family:inherit; font-size:12px; cursor:pointer; }
+.vrd-more:hover { background:rgba(212,175,55,0.08); border-color:rgba(212,175,55,0.55); }
+.vrd-hits { display:flex; flex-direction:column; gap:8px; }
+.vrd-hit { padding:10px 12px; border:1px solid rgba(212,175,55,0.16); border-radius:8px; background:rgba(255,255,255,0.03); cursor:pointer; }
+.vrd-hit:hover { border-color:rgba(212,175,55,0.45); }
+.vrd-hit-hd { display:flex; align-items:baseline; gap:8px; margin-bottom:5px; }
+.vrd-hit-where { margin-left:auto; font-size:10.5px; color:#8a8172; flex-shrink:0; }
+.vrd-hit-snip { font-size:12.5px; line-height:1.7; color:#cfc6b2; }
+.vrd-hit-snip mark { background:rgba(212,175,55,0.28); color:#f3e5ab; border-radius:2px; padding:0 1px; }
+.vrd-lint { font-size:12px; line-height:1.7; }
+.vrd-lint-ok { color:#8fbf8f; }
+.vrd-lint-hd { color:#e98a7a; margin-bottom:4px; }
+.vrd-lint-row { padding:4px 8px; border-left:2px solid rgba(233,138,122,0.6); margin-bottom:4px; color:#d8cfbd; cursor:pointer; }
+.vrd-lint-row:hover { background:rgba(233,138,122,0.08); }
+.vrd-lint-row b { color:#e98a7a; font-weight:600; margin-right:8px; }

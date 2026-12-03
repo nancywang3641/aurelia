@@ -420,6 +420,7 @@
                     <div class="chx-top">
                         <img class="chx-top-rail" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/chapter_ui/01-header-star-rail.png" alt="">
                         <div class="chx-top-name">WORLDLINE ARCHIVE</div>
+                        <button class="chx-find" onclick="window.VN_PLAYER.openChapterReader()" aria-label="找內容、看原文" title="找內容、看原文"><i class="fa-solid fa-magnifying-glass"></i></button>
                         <button class="chx-close" onclick="window.VN_PLAYER.closeChapterPanel()" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                     <div class="chx-title">

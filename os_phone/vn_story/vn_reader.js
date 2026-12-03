@@ -302,6 +302,10 @@
     let _readerBody = null;
     let _readerQuery = '';     // 搜尋關鍵字（返回章節列表時保留）
     let _readerFlow  = false;  // false=一章一張卡，true=整本攤成一頁連著讀
+    // 幾百章一次畫出來會卡：沒在搜尋時只畫最近 PAGE 章，按「再往前」才多畫；搜尋改在背景一小批一小批掃，不畫整本
+    const PAGE = 20;
+    let _readerShown = PAGE;
+    let _scanTok = 0;
 
     // 純文字/摘要各算一次就存在章節物件上：搜尋是逐鍵重算的，章節多的時候不能每次都重跑 _strip
     function _chPlain(ch)   { if (ch._plain == null) ch._plain = _strip(ch.content || ''); return ch._plain; }
@@ -344,15 +348,58 @@
         const wrap = document.getElementById('vrd-list');
         if (!wrap) return;
         const q = _readerQuery.trim().toLowerCase();
-        const hits = _readerSorted.map((ch, i) => ({ ch, i })).filter(o => _chHit(o.ch, q));
         const cnt = document.getElementById('vrd-count');
-        if (cnt) cnt.textContent = q
-            ? (hits.length ? `找到 ${hits.length} 章` : '沒有符合的章節')
-            : `共 ${_readerSorted.length} 章`;
-        if (!hits.length) { wrap.innerHTML = '<div class="vrd-empty">換個字再找找看。</div>'; return; }
-        wrap.innerHTML = _readerFlow
-            ? hits.map(o => _flowHtml(o.ch, o.i)).join('')
-            : '<div class="vrd-cards">' + hits.map(o => _cardHtml(o.ch, o.i)).join('') + '</div>';
+        if (q) return _paintSearch(q, wrap, cnt);
+        _scanTok++;
+        const total = _readerSorted.length, from = Math.max(0, total - _readerShown);
+        const shown = _readerSorted.slice(from).map((ch, k) => ({ ch, i: from + k }));
+        if (cnt) cnt.textContent = from ? `共 ${total} 章，先顯示最近 ${shown.length} 章` : `共 ${total} 章`;
+        const more = from ? `<button class="vrd-more" id="vrd-more" type="button"><i class="fa-solid fa-angles-up" aria-hidden="true"></i> 再往前 ${Math.min(PAGE, from)} 章（前面還有 ${from} 章）</button>` : '';
+        wrap.innerHTML = more + (_readerFlow
+            ? shown.map(o => _flowHtml(o.ch, o.i)).join('')
+            : '<div class="vrd-cards">' + shown.map(o => _cardHtml(o.ch, o.i)).join('') + '</div>');
+        const mb = wrap.querySelector('#vrd-more');
+        if (mb) mb.onclick = () => { _readerShown += PAGE; _paintList(); };
+    }
+
+    // 搜尋：背景一次掃 25 章（不畫章節，只比字），找到的列成「第幾章＋那一句」，點了只開那章
+    function _hitOf(ch, q) {
+        const title = String(ch.title || '');
+        if (title.toLowerCase().includes(q)) return { where: '章名', snip: _chSummary(ch).slice(0, 60) || _chPlain(ch).slice(0, 60) };
+        for (const src of [_chSummary(ch), _chPlain(ch)]) {
+            const k = src.toLowerCase().indexOf(q);
+            if (k < 0) continue;
+            const a = Math.max(0, k - 28), b = Math.min(src.length, k + q.length + 28);
+            return { where: src === _chPlain(ch) ? '內文' : '摘要', snip: (a ? '…' : '') + src.slice(a, b).replace(/\s+/g, ' ') + (b < src.length ? '…' : ''), k: k - a + (a ? 1 : 0) };
+        }
+        return null;
+    }
+    function _hitHtml(ch, i, h, q) {
+        let snip = esc(h.snip);
+        if (h.k != null) {
+            const raw = h.snip, k = h.k;
+            snip = esc(raw.slice(0, k)) + '<mark>' + esc(raw.slice(k, k + q.length)) + '</mark>' + esc(raw.slice(k + q.length));
+        }
+        return `<div class="vrd-hit" onclick="window.VN_READER._openChapter(${i})">
+            <div class="vrd-hit-hd"><span class="vrd-card-no">CH.${String(i + 1).padStart(2, '0')}</span><span class="vrd-card-title">${esc(ch.title || '未命名章節')}</span><span class="vrd-hit-where">${h.where}</span></div>
+            <div class="vrd-hit-snip">${snip || '<span class="vrd-dim">（這章沒有字）</span>'}</div>
+        </div>`;
+    }
+    function _paintSearch(q, wrap, cnt) {
+        const tok = ++_scanTok, total = _readerSorted.length;
+        let i = 0, found = 0;
+        wrap.innerHTML = '<div class="vrd-hits" id="vrd-hits"></div>';
+        const box = wrap.querySelector('#vrd-hits');
+        const step = () => {
+            if (tok !== _scanTok || !box.isConnected) return;
+            const end = Math.min(total, i + 25), buf = [];
+            for (; i < end; i++) { const h = _hitOf(_readerSorted[i], q); if (h) { found++; buf.push(_hitHtml(_readerSorted[i], i, h, q)); } }
+            if (buf.length) box.insertAdjacentHTML('beforeend', buf.join(''));
+            if (cnt) cnt.textContent = i < total ? `找到 ${found} 章，掃到第 ${i}／${total} 章…` : (found ? `找到 ${found} 章` : '沒有符合的章節');
+            if (i < total) setTimeout(step, 0);
+            else if (!found) box.innerHTML = '<div class="vrd-empty">換個字再找找看。</div>';
+        };
+        step();
     }
 
     // ── 渲染章節列表：上面一條搜尋＋閱讀方式，下面卡片或連續內文 ──────
@@ -425,8 +472,8 @@
                 <button class="vrd-back-btn" onclick="window.VN_READER._backToCards()"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> 返回章節</button>
                 <span class="vrd-detail-title">CH.${String(i+1).padStart(2,'0')}　${esc(ch.title || '')}</span>
                 <button class="vn-reader-act-btn" onclick="window.VN_READER._toggle('${id}',this)"><i class="fa-solid fa-code" aria-hidden="true"></i> 原始文字</button>
-                ${_isTavernMode() ? '' : `
                 <button class="vn-reader-act-btn" onclick="window.VN_READER._editChapter(${i})" title="改這章的內容"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                ${_isTavernMode() ? '' : `
                 <button class="vn-reader-act-btn danger" onclick="window.VN_READER._deleteChapter(${i})" title="刪掉這章"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>`}
             </div>
             <div class="vrd-detail-time">${ts}</div>
@@ -632,6 +679,92 @@
         return { ok: true, avs };
     }
 
+    // ── 標籤檢查：改原文時把會讓這章播不出來的地方列出來（第幾行、哪裡壞），點了選到那一行 ──
+    //   只看「成對的標籤有沒有關好、對不對得上」「方括號那行有沒有關」「[Char|] 欄位夠不夠」「有沒有 <content>」，
+    //   不猜內容；HTML 單獨出現的標籤（br、img…）不算沒關。
+    const VOID_TAGS = ['br', 'hr', 'img', 'input', 'meta', 'link', 'source', 'wbr', 'area', 'col', 'embed', 'param', 'track'];
+    function _lint(text) {
+        const out = [], src = String(text || '');
+        const lineAt = (k) => src.slice(0, k).split('\n').length;
+        const body = src.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '));   // 註解（<!--avs:…-->）留著換行、內容當空白
+        const stack = [], re = /<(\/?)([A-Za-z_][\w-]*)\b[^<>]*?(\/?)>/g;
+        let m;
+        while ((m = re.exec(body))) {
+            const close = !!m[1], name = m[2].toLowerCase(), self = !!m[3];
+            if (self || (!close && VOID_TAGS.includes(name))) continue;
+            if (!close) { stack.push({ name, at: m.index }); continue; }
+            if (VOID_TAGS.includes(name)) continue;
+            const top = stack.length ? stack[stack.length - 1] : null;
+            if (top && top.name === name) { stack.pop(); continue; }
+            const k = stack.map(x => x.name).lastIndexOf(name);
+            if (k < 0) { out.push({ line: lineAt(m.index), msg: '多了一個 </' + name + '>，前面沒有打開的 <' + name + '>' }); continue; }
+            for (let j = stack.length - 1; j > k; j--) out.push({ line: lineAt(stack[j].at), msg: '<' + stack[j].name + '> 沒有關，到 </' + name + '> 之前就斷了' });
+            stack.length = k;
+        }
+        stack.forEach(x => out.push({ line: lineAt(x.at), msg: '<' + x.name + '> 一直到最後都沒有關' }));
+        if (!/<content>/i.test(body) && /\[(Char|Nar)\|/i.test(body)) out.push({ line: 1, msg: '找不到 <content>：這章的台詞不會播' });
+        body.split('\n').forEach((ln, i) => {
+            const t = ln.trim();
+            if (!t.startsWith('[')) return;
+            const o = (t.match(/\[/g) || []).length, c = (t.match(/\]/g) || []).length;
+            if (o > c) out.push({ line: i + 1, msg: '方括號沒有關（少一個 ］）' });
+            else if (c > o) out.push({ line: i + 1, msg: '多了一個 ］' });
+            const cm = /^\[Char\|([^\]]*)\]?/i.exec(t);
+            if (cm && cm[1].split('|').filter(x => x.trim()).length < 2) out.push({ line: i + 1, msg: '[Char|…] 欄位不夠（至少要名字和台詞）' });
+        });
+        return out.sort((a, b) => a.line - b.line);
+    }
+    function _paintLint(ta, box) {
+        const list = _lint(ta.value);
+        if (!list.length) { box.innerHTML = '<div class="vrd-lint-ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> 標籤都對得上</div>'; return; }
+        box.innerHTML = '<div class="vrd-lint-hd">' + list.length + ' 個地方可能讓這章播不出來（點一下跳過去）</div>' +
+            list.slice(0, 30).map(x => '<div class="vrd-lint-row" data-line="' + x.line + '"><b>第 ' + x.line + ' 行</b>' + esc(x.msg) + '</div>').join('');
+        box.querySelectorAll('.vrd-lint-row').forEach(r => r.onclick = () => {
+            const n = Number(r.dataset.line), lines = ta.value.split('\n');
+            let a = 0; for (let j = 0; j < n - 1 && j < lines.length; j++) a += lines[j].length + 1;
+            ta.focus({ preventScroll: true });
+            ta.setSelectionRange(a, a + (lines[n - 1] || '').length);
+            const lh = parseFloat(getComputedStyle(ta).lineHeight) || 20;
+            ta.scrollTop = Math.max(0, (n - 3) * lh);
+        });
+    }
+
+    // ── 酒館版改原文：寫回酒館那一樓 ──
+    //   🚨 照內容找那一樓（章節 id 的號碼在讀聊天檔那條路上不一定是樓層號），找不到或不只一樓就不寫，
+    //   寫錯樓＝把別章蓋掉。寫法同 state_runtime 的 _stampAvsId：單數 setChatMessage 立即落盤、寫完回讀驗證、再存檔。
+    async function updateTavernChapter(ch, newContent) {
+        const TH = win.TavernHelper;
+        if (!TH || !TH.getChatMessages || !(TH.setChatMessage || TH.setChatMessages)) return { ok: false, why: '酒館助手沒載入' };
+        let msgs = [];
+        try { const last = TH.getLastMessageId(); msgs = (await TH.getChatMessages('0-' + last)) || []; } catch (e) {}
+        const same = msgs.filter(m => (m.message || m.mes) === ch.content);
+        if (same.length !== 1) return { ok: false, why: same.length ? '聊天裡有好幾樓內容一模一樣，分不出是哪一樓，請到酒館聊天裡改' : '在酒館聊天裡找不到這一樓（可能還沒載進來），請到酒館聊天裡改' };
+        const mid = same[0].message_id;
+        const text = String(newContent);
+        if (typeof TH.setChatMessage === 'function') await TH.setChatMessage({ message: text }, mid, { refresh: 'affected' });
+        else await TH.setChatMessages([{ message_id: mid, message: text }], { refresh: 'affected' });
+        try {
+            const back = await TH.getChatMessages(mid);
+            const bt = back && back[0] && (back[0].message || back[0].mes);
+            if (bt !== text) return { ok: false, why: '寫進去之後讀回來對不上，酒館那一樓可能沒改到' };
+        } catch (e) {}
+        try { await win.SillyTavern?.getContext?.()?.saveChat?.(); } catch (e) {}
+        return { ok: true, avs: { skipped: true } };
+    }
+
+    // 從外面直接打開某一章的原文來修（章節播不出來時用）：酒館照樓層號、網頁版照內容找那一章
+    async function openRaw(opts, mountInto) {
+        opts = opts || {};
+        await VN_READER.show(mountInto);
+        let i = -1;
+        if (opts.messageId != null) i = _readerSorted.findIndex(c => c.id === 'tv_' + opts.messageId);
+        if (i < 0 && opts.content) i = _readerSorted.findIndex(c => c.content === opts.content);
+        if (i < 0) i = _readerSorted.length - 1;
+        if (i < 0) return;
+        _openChapter(i);
+        VN_READER._editChapter(i);
+    }
+
     // ── 公開 API ──────────────────────────────────────────────────
     const VN_READER = {
 
@@ -652,6 +785,8 @@
         async show(mountInto, opts) {
             const overlay = _ensureDOM(mountInto);
             overlay.style.display = 'flex';
+            overlay.querySelector('#vn-reader-sa-close').onclick = () => VN_READER.hide();   // 以前手機殼會把這顆改成回主畫面，重開一律收回來
+            _readerShown = PAGE;
 
             const body   = overlay.querySelector('#vn-reader-sa-body');
             const tabsEl = overlay.querySelector('#vn-reader-sa-tabs');
@@ -736,7 +871,7 @@
         _backToCards,
 
         // ── 改／刪（獨立版；資料層連動見上方 deleteChapter / updateChapter）──────
-        deleteChapter, updateChapter,
+        deleteChapter, updateChapter, openRaw, lint: _lint,
         // 🧾 孤兒對帳（狀態面板開啟時跑；只清指向已刪章節的殘留，不碰數值）
         reconcileOrphans,
 
@@ -749,8 +884,9 @@
             wrap.className = 'vrd-edit';
             wrap.id = 'vrd-edit-wrap';
             wrap.innerHTML = `
-                <div class="vrd-edit-hint">改的是原始文字。動到 &lt;vars&gt; 那段，這章之後的數值會跟著重算。</div>
+                <div class="vrd-edit-hint">${_isTavernMode() ? '改的是酒館裡這一樓的原始文字，存起來跟在酒館聊天裡改那一樓一樣。' : '改的是原始文字。動到 &lt;vars&gt; 那段，這章之後的數值會跟著重算。'}</div>
                 <textarea class="vrd-edit-ta" id="vrd-edit-ta" spellcheck="false"></textarea>
+                <div class="vrd-lint" id="vrd-lint"></div>
                 <div class="vrd-edit-bar">
                     <button class="vrd-back-btn" onclick="window.VN_READER._editCancel()">取消</button>
                     <button class="vrd-back-btn primary" onclick="window.VN_READER._editSave(${i})"><i class="fa-solid fa-check" aria-hidden="true"></i> 儲存</button>
@@ -758,6 +894,10 @@
             body.appendChild(wrap);
             const ta = wrap.querySelector('#vrd-edit-ta');
             ta.value = ch.content || '';
+            const lint = wrap.querySelector('#vrd-lint');
+            let lt = null;
+            _paintLint(ta, lint);
+            ta.addEventListener('input', () => { clearTimeout(lt); lt = setTimeout(() => _paintLint(ta, lint), 300); });
             body.querySelectorAll('.vn-reader-bubble').forEach(el => el.classList.add('hidden'));
             // 只捲閱讀器自己那格回頂端（編輯框現在是裡面唯一一塊）；focus 不帶 preventScroll 會連外層面板一起捲
             body.scrollTop = 0;
@@ -780,7 +920,7 @@
             if (!ch || !ta) return;
             const btnBar = document.querySelector('#vrd-edit-wrap .vrd-edit-bar');
             if (btnBar) btnBar.classList.add('busy');
-            const r = await updateChapter(ch.id, ta.value);
+            const r = _isTavernMode() ? await updateTavernChapter(ch, ta.value) : await updateChapter(ch.id, ta.value);
             if (!r.ok) { AUI.alert('存不進去：' + (r.why || '未知原因')); if (btnBar) btnBar.classList.remove('busy'); return; }
             ch.content = ta.value; delete ch._plain; delete ch._sum;
             if (r.avs && r.avs.ok === false && !r.avs.skipped) {

@@ -45,11 +45,7 @@
         // 🔮 塔羅已搬進廣場的占卜小屋（快轉地圖→占卜小屋→點紫薇→占卜）；手機不再重複開一個門。
         //    PWA 獨立版還是走手機那條（那邊沒有廣場），見 index.js / index.html 的 PhoneSystem.install。
         // 🏢 房產/家具已移出手機：合併成「房產手帳」獨立窗口（大廳右側 dock 的房產鈕）
-        { id: 'reader', name: '閱讀', icon: 'fa-book-open',  mode: 'inside', go: function (c) {
-            _need(win.VN_READER && win.VN_READER.show ? win.VN_READER : null, '閱讀').show(c);
-            const x = document.getElementById('vn-reader-sa-close');
-            if (x) x.onclick = _home;   // 統一返回：閱讀 ✕ → 回手機主畫面
-        } },
+        // 📖 劇情閱讀器不放手機了：入口在劇情裡的章節面板左上（找內容、看原文），某章播不出來時也會問要不要打開那章原文
         // 🌱 後院：阿洛的農場＋牧場（os_phone/os/os_farm.js，第一次打開才載入那批檔）。自己走的舞台，要整個畫面 → out
         { id: 'farm', name: '後院', icon: 'fa-seedling', mode: 'out', go: function () {
             if (win.AureliaControlCenter && win.AureliaControlCenter.launchGameApp) win.AureliaControlCenter.launchGameApp('farm');

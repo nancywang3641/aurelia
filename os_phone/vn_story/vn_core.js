@@ -819,6 +819,7 @@
             // 副模型場景插圖：把「最新這輪」剛排隊的 scenes splice 進剛載入的劇本（在預熱前，讓它也被預熱）。
             //   ★不靠 ID 撈 _pending(窗口號每輪都撞 key→回放舊章節會誤撈最新圖)，改用 _latest(最新這輪、用完即清)。
             //   回放舊章節時 _latest 是 null → 不會誤插；舊章節的圖由 vn_panels 的 applyChapterScenes(存檔 scenes) 負責。
+            try { this._offerRawFix(txt, messageId); } catch (e) {}
             console.log('[VN_Core🔎] loadScript 完成 msg#' + this._currentMessageId + ' script長=' + (Array.isArray(this.script) ? this.script.length : 'N/A') + ' → 試插最新這輪場景');
             try { if (window.VN_SceneInsert) window.VN_SceneInsert.applyLatestFresh(); } catch (e) {}
             this._prewarmBgs();
@@ -894,6 +895,19 @@
          * @param {string}   text      原始劇情文本
          * @param {string|null} msgId  訊息 ID（獨立版通常為 null）
          */
+        // 這章讀不出一行可以播的（標籤沒關、格式寫錯）：問一句要不要打開這章原文修（劇情閱讀器，會把壞掉的地方標出來）。
+        //   loadScript 是同步的，這裡只排一個稍後跳的問句，不等。
+        _offerRawFix: function (txt, messageId) {
+            const raw = String(txt || '');
+            if ((this.script && this.script.length) || raw.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim().length < 40) return;
+            const R = win.VN_READER || window.VN_READER, A = win.AUI || window.AUI;
+            if (!R || !R.openRaw || !A || !A.confirm) return;
+            setTimeout(async function () {
+                if (!await A.confirm('這一章讀不出可以播的內容，多半是標籤沒關好或格式寫錯。\n\n要打開這一章的原文，看哪裡壞了、順手修好嗎？', { title: '這章播不出來' })) return;
+                R.openRaw({ messageId: messageId, content: raw }, document.querySelector('.vn-container') || undefined);
+            }, 300);
+        },
+
         _loadWithSceneAnalysis: function(text, msgId) {
             // 獨立版場景分析已退役（2026-06-13）：直接載入；場景插圖改走 主模型 [Scene|] tag / 副模型版(接記憶)
             this.loadScript(text, msgId);
@@ -4805,6 +4819,7 @@
     window.VN_PLAYER = {
         launchApp,
         switchPage, stopGame, openChapterPanel, closeChapterPanel,
+        openChapterReader: function () { return window.VN_Panels && window.VN_Panels.openChapterReader && window.VN_Panels.openChapterReader(); },
         openGameSettings, closeGameSettings, openChatBgPanel, closeChatBgPanel, handleChatBgFile,
         applyChatBgUrl, clearChatBg,
         generateStory, runCardDive, runFreeDive,

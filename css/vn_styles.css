@@ -239,6 +239,16 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
             pointer-events: auto; transition: color 0.2s, border-color 0.2s;
         }
         .chx-close:hover { color: var(--chx-ink); border-color: var(--chx-gold); }
+        /* 找內容、看原文（劇情閱讀器）：跟關閉鈕同一顆圓鈕，放左上 */
+        .chx-find {
+            position: absolute; top: 0.6cqh; left: 1.6cqw; width: 4.6cqh; height: 4.6cqh;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--chx-glass); border: 1px solid var(--chx-line); border-radius: 50%;
+            color: var(--chx-sub); font-size: 2cqh; cursor: pointer;
+            box-shadow: 0 2px 10px var(--chx-shadow);
+            pointer-events: auto; transition: color 0.2s, border-color 0.2s;
+        }
+        .chx-find:hover { color: var(--chx-ink); border-color: var(--chx-gold); }
 
         /* ── 標題 ── */
         .chx-title {

@@ -1397,6 +1397,13 @@
         }
     }
 
+    // 章節面板左上那顆：劇情閱讀器蓋在章節面板裡（找內容、看原文、改壞掉的標籤），關掉回到章節面板
+    function openChapterReader() {
+        const R = win.VN_READER || window.VN_READER;
+        if (!R || !R.show) { (win.AUI || window.AUI)?.toast?.('閱讀器還沒載入'); return; }
+        R.show(document.getElementById('chapter-window') || undefined);
+    }
+
     // === 暴露到全域 ===
     window.VN_Settings = VN_Settings;
     window.VN_Panels = {
@@ -1406,6 +1413,6 @@
         loadAvatarManager, 
         loadBgManager, loadSpriteManager,
         loadSceneManager,
-        openChapterPanel, closeChapterPanel
+        openChapterPanel, closeChapterPanel, openChapterReader
     };
 })();
