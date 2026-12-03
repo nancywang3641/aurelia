@@ -275,6 +275,10 @@
                             <div class="set-label"><i class="fa-solid fa-stethoscope"></i> 接口體檢${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_health') : ''}</div>
                             <div id="os-health-check"></div>
                         </div>
+                        <div class="set-group" id="stylecheck-group">
+                            <div class="set-label"><i class="fa-solid fa-swatchbook"></i> 樣式體檢${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_style') : ''}</div>
+                            <div id="os-style-check"></div>
+                        </div>
                         <div class="set-group" id="vision-group">
                             <div class="set-label"><i class="fa-solid fa-eye"></i> 看圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1452') : ''}</div>
                             <div id="vision-mode-box"></div>

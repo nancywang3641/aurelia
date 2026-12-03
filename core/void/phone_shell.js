@@ -1400,6 +1400,7 @@
     win.VoidPhoneShell = { open: open, close: close, toggle: toggle, addApp: addApp, removeApp: removeApp, home: _home, hiddenApps: hiddenApps, unhide: unhide,
         // 🎮 模擬市民模式（os_sims.js）用：開機直接打開聊天 app、第一次把桌面收成只剩那幾個
         openApp: _openApp, appIds: function () { return APPS.map(function (a) { return a.id; }); },
+        appName: function (id) { const a = APPS.find(function (x) { return x.id === id; }); return a ? a.name : id; },   // 樣式體檢報告用畫面上那個名字
         //   系統自己的 app（不是創作室做的，不存進「我的應用」、不走 app 執行環境）：go(c) 直接畫進手機螢幕
         addSystemApp: function (app) {
             if (!app || !app.id || APPS.find(function (a) { return a.id === app.id; })) return;

@@ -32,3 +32,12 @@
 .os-chk-row summary span{margin-left:auto;opacity:.6;font-size:12px;}
 .os-chk-why{margin:4px 0 2px 22px;color:#c0392b;}
 .os-chk-tasks{margin:2px 0 0 22px;opacity:.7;font-size:12px;}
+
+/* 樣式體檢（os_phone/os/os_style_check.js）：報告框借假回覆那個框的長相；量的時候 mark:true 會把有問題的字框起來，給截圖的 AI 看 */
+.osc-box{z-index:2147483001;}
+.osc-box .os-chk{color:#ece3cc;max-height:52vh;overflow-y:auto;}
+.osc-box .os-chk-row{border-top-color:rgba(212,175,55,.18);}
+.osc-box .os-chk-sum.good,.osc-box .os-chk-row.good summary i{color:#7fd39b;}
+.osc-box .os-chk-sum.bad,.osc-box .os-chk-row.bad summary i,.osc-box .os-chk-why{color:#f08a7a;}
+[data-osc-mark="bad"]{outline:2px dashed #e0402a !important;outline-offset:1px;}
+[data-osc-mark="weak"]{outline:2px dashed #e0a030 !important;outline-offset:1px;}

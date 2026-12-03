@@ -26,6 +26,7 @@
             ss_1452: { title: '看圖', body: '決定要不要讓寫故事的模型看見手機裡的照片、頭像、記事本和微博的圖。如果它看不懂圖，改選「由看圖模型讀圖」，並在下面把「看圖模型」接到一個看得到圖的來源。' },
             ss_mock: { title: '假回覆測試', body: '測面板用，不花錢。開著的時候，下面每一件事要叫模型時都不會真的叫：畫面右下角跳一個框，上面是這一通要送出去的內容，下面貼一段回覆，按「送出假回覆」功能就照那段字往下跑。也可以按「這一通真的叫模型」照常叫一次，或「當作失敗」看出錯時的畫面。生圖一律給一張灰底的「假圖」。只存在這台裝置，測完記得關掉。' },
             ss_health: { title: '接口體檢', body: '下面每一件事實際會走哪個接口，同一個接口只叫一次、只請它回一個字，看哪個接口不通、為什麼不通。會花一點點那幾個接口的額度，按之前會先告訴妳叫幾次。假回覆測試開著也照真的叫。' },
+            ss_style: { title: '樣式體檢', body: '把設置窗、角色中心、手機每個 app 一個個打開來量（手機再換深色主題量一次），列出字跟底色太接近看不清的地方、不在配色裡的顏色和字型。不叫模型、不花錢，只列不改。量完可以按「複製報告」貼給別的 AI 照著看。' },
             ss_1458: { title: '模型分配', body: '預設由主模型負責正文、手機聊天和大總結，其餘由副模型處理。要改用其他模型，先到「副模型」頁下方的「我的通道」新增連線，再於此處指定。' },
             ss_1464: { title: '我的通道', body: '主模型與副模型以外的連線，數量不限；新增後到「任務分流」頁指定用途。' },
             ss_jev: { title: '決策模型', body: '用來做選擇、評分或是非判斷的小型模型，每次不到 US$0.0001。\n\n書咖店員行動、立繪切換、音效與音樂、地點對照地圖、記憶比對會用到它。\n\n網址、金鑰與模型名稱三欄都要填；少填一欄，上述功能會改回原方式。此設定依裝置分開保存，電腦和手機要各填一次。' },
@@ -1448,6 +1449,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             // 🧪 假回覆測試那格（os_mock.js 自己畫、自己存）
             try { (window.parent || window).OS_MOCK?.mountSetting(container.querySelector('#os-mock-setting')); } catch (e) {}
             try { (window.parent || window).OS_MOCK?.mountHealth(container.querySelector('#os-health-check')); } catch (e) {}
+            try { (window.parent || window).OS_STYLECHECK?.mount(container.querySelector('#os-style-check')); } catch (e) {}
 
             // 🎙 語音轉文字二選一（OS_VOICE_INPUT 的轉字方式）。這支手機用不了的那種灰掉；沒選過時選單停在實際在用的那種
             function paintVoice() {

@@ -339,7 +339,9 @@
         close();
     }
 
-    const api = { open: open, close: close, go: go, isOpen: function () { return !!S; }, current: function () { return S ? S.sec : null; }, skin: function () { return S ? S.skin : null; } };
+    const api = { open: open, close: close, go: go, isOpen: function () { return !!S; }, current: function () { return S ? S.sec : null; }, skin: function () { return S ? S.skin : null; },
+        // 樣式體檢（os_style_check.js）照這張表把每一頁打開來量；子頁照這台是酒館還是網頁版濾過
+        sections: function () { return SECTIONS.map(function (s) { const subs = subsOf(s); return { id: s.id, name: s.name, subs: subs ? subs.map(function (x) { return { id: x.id, name: x.name }; }) : null }; }); } };
     win.OS_SETTINGS_WINDOW = api;
     window.OS_SETTINGS_WINDOW = api;
 })();

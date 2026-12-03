@@ -193,6 +193,7 @@ const PHONE_FILES = [
     'os/os_studio_selfcheck.js', // VN 面板做完自己驗一輪的自檢引擎（靠 OS_STUDIO._b 橋，必須在 os_studio.js 之後載入）
     'os/os_usage.js',        // 📊 用量記錄層：每次呼叫記一筆進自己的 IndexedDB（必須在 api_engine/image_manager 之前）
     'os/os_mock.js',        // 🧪 假回覆測試：開著時每一通模型改跳框貼回覆、生圖給假圖（設置 → AI 模型 → 任務分流）
+    'os/os_style_check.js',   // 🩺 樣式體檢：把畫面一個個打開，量字看不看得清、顏色字型有沒有跑出色票（設置 → AI 模型 → 任務分流）
     'os/os_api_engine.js',
     'os/os_vector_engine.js', // 向量記憶引擎（embed/ingest/search；酒館原本沒載入，補上）
     'os/os_inject_blocks.js', // 奧瑞亞每種注入包成一塊 <名字>…</名字>（要在所有注入器之前）
