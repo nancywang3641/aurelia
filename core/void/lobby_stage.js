@@ -1532,7 +1532,8 @@
             if (S.talkTarget) { endTalk(); return; }
             hideDialog();   // 點空地=收起跟瀅瀅的對話框
             const r = S.world.getBoundingClientRect();
-            S.player.dest = { x: (e.clientX - r.left) / S.scale, y: (e.clientY - r.top) / S.scale };
+            const k = _viewScale();   // 鏡頭停著放大時（camHold）點地板也要換算回地圖座標
+            S.player.dest = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
         });
         // 🔍 擺設模式滾輪縮放：放大精細擺家具、縮小看全景。掛在 S.root（祖層）→滑到物件上也收得到；unmount 移除防累積。
         S.onWheel = (e) => {
@@ -2214,11 +2215,14 @@
         if (!S.root) return;
         const vw = S._vw, vh = S._vh;
         if (!vw || !vh) return;
-        const focus = S.edit ? S.edit.cam : (S.player ? { x: S.player.x, y: S.player.y } : { x: MAP_W / 2, y: MAP_H / 2 });
+        // 鏡頭停在某處（camHold，世界門旅人頁＝沙發那一角）：不跟主角、多放大 zoom 倍
+        const hold = !S.edit && S.camHold;
+        const sc = hold ? S.scale * (S.camHold.zoom || 1) : S.scale;
+        const focus = S.edit ? S.edit.cam : hold ? S.camHold : (S.player ? { x: S.player.x, y: S.player.y } : { x: MAP_W / 2, y: MAP_H / 2 });
         // 底部對話框會蓋住下緣 → 跟隨模式把焦點擺在畫面偏上(38%)，人不會躲進對話框後面
-        const focusRatio = S.edit ? 0.5 : 0.38;
-        let cx = focus.x * S.scale - vw / 2, cy = focus.y * S.scale - vh * focusRatio;
-        const rangeX = MAP_W * S.scale - vw, rangeY = MAP_H * S.scale - vh;
+        const focusRatio = (S.edit || hold) ? 0.5 : 0.38;
+        let cx = focus.x * sc - vw / 2, cy = focus.y * sc - vh * focusRatio;
+        const rangeX = MAP_W * sc - vw, rangeY = MAP_H * sc - vh;
         if (SCENES[S.scene] && SCENES[S.scene].staticMap) {
             cx = rangeX / 2; cy = rangeY / 2;   // 靜態地圖：整張置中（contain 時 range 為負→自動 letterbox 置中）
         } else if (S.edit) {
@@ -2232,7 +2236,22 @@
         }
         if (S._camX === cx && S._camY === cy) return;   // 鏡頭沒動就不重寫 transform
         S._camX = cx; S._camY = cy;
-        S.world.style.transform = 'translate(' + (-cx) + 'px,' + (-cy) + 'px) scale(' + S.scale + ')';
+        S.world.style.transform = 'translate(' + (-cx) + 'px,' + (-cy) + 'px) scale(' + sc + ')';
+    }
+    // 鏡頭停到 o＝{ x, y, zoom }（地圖座標）／null＝放回跟著主角；ms＝滑過去幾毫秒（0＝直接跳）。
+    //   滑的時候只在 S.world 掛一下 CSS transition，到了就拿掉（平常跟人跑的鏡頭每格改 transform，不能帶 transition）
+    let _camHoldT = 0;
+    function _viewScale() { return (!S.edit && S.camHold) ? S.scale * (S.camHold.zoom || 1) : S.scale; }
+    function camHold(o, ms) {
+        if (!S.world) { S.camHold = o || null; return; }
+        S.camHold = o || null;
+        clearTimeout(_camHoldT);
+        if (ms > 0) {
+            S.world.style.transition = 'transform ' + ms + 'ms cubic-bezier(.32,.72,0,1)';
+            _camHoldT = setTimeout(() => { if (S.world) S.world.style.transition = ''; }, ms + 50);
+        } else S.world.style.transition = '';
+        S._camX = S._camY = null;
+        applyCamera();
     }
 
     // 舞台看不見就別燒 CPU：VN 劇情/閱讀器全螢幕蓋著、大廳分頁被切走、瀏覽器分頁背景化
@@ -3224,12 +3243,13 @@
     // 座標命中角色（不動角色 pointer-events）：桌機右鍵、手機長按共用
         const _hitAt = (clientX, clientY) => {
             const r = S.world.getBoundingClientRect();
-            const mx = (clientX - r.left) / S.scale, my = (clientY - r.top) / S.scale;
+            const k = _viewScale(), mx = (clientX - r.left) / k, my = (clientY - r.top) / k;
             return ((S.player ? [S.player] : []).concat(S.npcs)).find(a => {
                 const w = Math.max(50, a.h * ((a.frameW && a.frameH) ? a.frameW / a.frameH : 0.6));
                 return mx > a.x - w / 2 && mx < a.x + w / 2 && my > a.y - a.h && my < a.y;
             });
         };
+        S.hitAt = _hitAt;   // 給 os_worldgate.js（旅人頁＝集合場所：直接點大廳裡的旅人，不用先走過去）
         // 👗 桌機：右鍵角色→下拉單
         root.addEventListener('contextmenu', (e) => {
             if (S.edit) return;
@@ -3339,6 +3359,7 @@
     }
     function unmount() {
         if (!S.active) return;
+        S.camHold = null; clearTimeout(_camHoldT);   // 世界門旅人頁停住的鏡頭：換場景就放掉
         // 🧱 切塊換場演到一半就離開舞台：這一趟的格線收掉；不是換場那一下的話，墊在底下的舊場景定格也拿掉
         try { window.AURELIA_TILEFX?.clear?.(S.root); } catch (e) {}
         if (!S._inSwap && _tileSnap) { _tileSnap.remove(); _tileSnap = null; }
@@ -3597,6 +3618,7 @@
             // 給 lobby_npcs.js（NPC 生成/名冊）：素材表/生NPC/碰撞判定/站位開闊度採樣
             ASSET, addNpc, blocked, whiteRatio: _whiteRatio,
             startTalk,   // 給 os_worldgate.js（旅人偶遇窗「隨便聊聊」退回自由對話軌道）
+            camHold,     // 給 os_worldgate.js（旅人頁：鏡頭停在沙發那一角）
         },
     };
 })();

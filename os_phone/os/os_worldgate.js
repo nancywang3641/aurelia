@@ -1807,7 +1807,7 @@
         _bmOff();
         _winEl?.classList.add('wgbp', 'wgbp-sub', 'wgcine');
         _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');
-        _winEl?.classList.remove('wgc-in');
+        _winEl?.classList.remove('wgc-in', 'wgc-gather');
         _curDetailId = w.id;
         const data = await _bookMapData(w);
         b.innerHTML = '<div class="wgm-stage"></div><div class="wgm-top"></div>' +
@@ -3069,6 +3069,131 @@
     // 「同一個伺服器」感:展開世界/點開世界=旅人自動陸續上線大廳,不用按鈕召喚(2026-07-22 定案)
     let _travNpcs = [];
     let _travWorldId = null;
+    // ══ 🛋 集合場所（12-04）：旅人頁不再蓋一張圖，直接露出大廳，鏡頭停在沙發那一角，旅人在沙發前面等 ══
+    //   點人＝照舊開組隊卡（世界門先收起來），聊完收卡自動回到旅人頁；鏡頭這段時間一直停在沙發，不跳回主角。
+    //   _gatherPending：正要從集合場所去找某人（closeGate 看到就不放鏡頭）；_gatherBack：組隊卡收掉時要回哪個世界的旅人頁
+    let _gatherPending = null, _gatherBack = null;
+    const GATHER_FOC = { x: .22, y: .28 };   // 方格從畫面的這一點先散（沙發落定在畫面上的位置：左上）
+    // 沙發那件家具在地圖上的框（找不到就 null，旅人照舊站愛麗絲前面）
+    function _sofaBox(b) {
+        try {
+            const o = (b.CFG.layout || []).find(x => /lobby_hall_obj_sofa/.test(x.file || ''));
+            if (!o) return null;
+            const s = o.s || 1;
+            return { x: o.x, y: o.y, w: (o.w || 0) * s, h: (o.h || 0) * s };
+        } catch (e) { return null; }
+    }
+    function _gatherOn(art, host) {
+        const b = _stage();
+        const sofa = b && _sofaBox(b);
+        if (!b || !b.camHold || !sofa) return;
+        const phone = (host.clientWidth || 0) < 600;
+        // 沙發偏右下一點：沙發和站在前面的人都在畫面裡；手機下半是名冊那塊，鏡頭往下對，人才會站在畫面上半
+        const foc = phone ? { x: sofa.x + sofa.w / 2 + 40, y: sofa.y + sofa.h + 170, zoom: 1.25 }
+                          : { x: sofa.x + sofa.w / 2 + 140, y: sofa.y + sofa.h + 10, zoom: 1.5 };
+        _gatherClicks();
+        try { win.document.querySelector('.lobby-left')?.classList.add('wg-gathering'); } catch (e) {}
+        if (art) setTimeout(() => { if (_winEl && _winEl.classList.contains('wgc-gather')) b.camHold(foc, 1600); }, 250);
+        else b.camHold(foc, 900);
+        if (art) _tileOut(host, art);
+    }
+    // 集合場所：直接點大廳裡的旅人＝去找他（借大廳的 S.hitAt 量點到誰）；點地板不走路（人在世界門裡，不是在逛大廳）
+    let _gatherClickOn = false;
+    function _gatherClicks() {
+        if (_gatherClickOn) return;
+        const host = win.document.querySelector('.lobby-left');
+        if (!host) return;
+        _gatherClickOn = true;
+        host.addEventListener('click', (e) => {
+            if (!_winEl || !_winEl.classList.contains('wgc-gather')) return;
+            const b = _stage();
+            // 只接點在舞台上的（窗本身點得穿，點到的是舞台）；世界門的按鈕、面板、旅人頭上的泡泡照常
+            if (!b || !b.S || !b.S.root || !b.S.root.contains(e.target) || (e.target.closest && e.target.closest('.wg-win, .wg-meet, .lstage-hint'))) return;
+            const hit = b && b.S && b.S.hitAt ? b.S.hitAt(e.clientX, e.clientY) : null;
+            e.stopPropagation(); e.preventDefault();
+            if (hit && /^wg_/.test(hit.key || '') && hit.onInteract) hit.onInteract(hit);
+        }, true);
+    }
+    function _gatherOff(ms) {
+        _winEl?.classList.remove('wgc-gather');
+        try { win.document.querySelector('.lobby-left')?.classList.remove('wg-gathering'); } catch (e) {}
+        const b = _stage();
+        if (b && b.camHold && b.S && b.S.camHold) b.camHold(null, ms || 0);
+    }
+    // 組隊卡收掉 → 回到那個世界的旅人頁（鏡頭本來就停在沙發，不用再推一次）
+    async function _gatherReturn(id) {
+        if (_winEl) return;
+        await openGate();
+        const w = ((await _get(K_WORLDS, [])) || []).find(x => x.id === id);
+        if (w && _winEl) await _renderDetail(w, 2);
+        else _gatherOff(700);
+    }
+    // 世界頁那張概念圖碎成方格散掉（她 12-04 挑的 D：往左上推、從左上開始散、散之前閃淡藍框；格子跟 aurelia_tilefx 一樣 24 欄）。
+    //   一張 canvas、只演約 1.4 秒的 rAF，演完拿掉；系統要求減少動態就不演
+    function _tileOut(host, img) {
+        try { if ((win.matchMedia || window.matchMedia)('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+        const doc = win.document, r = host.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const W = r.width, H = r.height, dpr = Math.min(win.devicePixelRatio || 1, 1.5);
+        const cv = doc.createElement('canvas');
+        cv.className = 'wgc-tileout';
+        cv.width = Math.ceil(W * dpr); cv.height = Math.ceil(H * dpr);
+        host.appendChild(cv);
+        const g = cv.getContext('2d');
+        // 圖照 object-fit:cover 鋪滿（跟 .wgc-bg img 一樣）
+        const iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(W / iw, H / ih);
+        const ox = (W - iw * k) / 2, oy = (H - ih * k) / 2;
+        const COLS = 24, ROWS = Math.max(6, Math.round(COLS * H / W)), tw = W / COLS, th = H / ROWS;
+        const fx = W * GATHER_FOC.x, fy = H * GATHER_FOC.y;
+        const tiles = [];
+        let dmax = 0;
+        for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+            const x = cc * tw, y = rr * th, d = Math.hypot(x + tw / 2 - fx, y + th / 2 - fy);
+            dmax = Math.max(dmax, d);
+            tiles.push({ x, y, d, j: Math.random() });
+        }
+        tiles.forEach(t => { t.delay = t.d / dmax * 850 + t.j * 160; });
+        const DUR = 360, PUSH = 1100, END = 850 + 160 + DUR;
+        const ease = v => v * v * (3 - 2 * v);
+        const t0 = performance.now();
+        let raf = 0;
+        const frame = (now) => {
+            const t = now - t0;
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            g.clearRect(0, 0, W, H);
+            // 整張往左上那一點推
+            const sc = 1 + .28 * ease(Math.min(1, t / PUSH));
+            g.translate(fx, fy); g.scale(sc, sc); g.translate(-fx, -fy);
+            for (const tl of tiles) {
+                const p = (t - tl.delay) / DUR;
+                if (p >= 1) continue;
+                let a = 1, s = 1, edge = 0;
+                if (p > 0) {
+                    if (p < .35) edge = p / .35;
+                    else { const q = (p - .35) / .65; a = 1 - q; s = 1 - .4 * q; edge = 1 - q; }
+                }
+                const cx = tl.x + tw / 2, cy = tl.y + th / 2, w2 = tw * s, h2 = th * s;
+                g.globalAlpha = a;
+                g.drawImage(img, (tl.x - ox) / k, (tl.y - oy) / k, tw / k, th / k, cx - w2 / 2, cy - h2 / 2, w2 + .5, h2 + .5);
+                if (edge > 0) { g.globalAlpha = .95 * edge * a; g.strokeStyle = 'rgb(190,225,255)'; g.lineWidth = 1; g.strokeRect(cx - w2 / 2 + .5, cy - h2 / 2 + .5, w2 - 1, h2 - 1); }
+            }
+            // 世界頁那層左邊壓暗跟著淡掉
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const sh = 1 - Math.min(1, t / 1000);
+            if (sh > 0) {
+                g.globalAlpha = sh;
+                const gr = g.createLinearGradient(0, 0, W, 0);
+                gr.addColorStop(0, 'rgba(14,10,6,.9)'); gr.addColorStop(.38, 'rgba(14,10,6,.62)'); gr.addColorStop(.7, 'rgba(14,10,6,.08)'); gr.addColorStop(1, 'rgba(14,10,6,0)');
+                g.fillStyle = gr; g.fillRect(0, 0, W, H);
+            }
+            g.globalAlpha = 1;
+            if (t < END && cv.isConnected) raf = requestAnimationFrame(frame);
+            else { cv.width = cv.height = 0; cv.remove(); }
+        };
+        raf = requestAnimationFrame(frame);
+        // 保險：畫面藏起來 rAF 不跑也一定收掉
+        setTimeout(() => { cancelAnimationFrame(raf); if (cv.isConnected) { cv.width = cv.height = 0; cv.remove(); } }, END + 1500);
+    }
     let _travGen = 0;   // 世代閂:清場後殘留的錯峰 setTimeout 不准再刷人
     function _stage() { const LS = win.LobbyStage || window.LobbyStage; return (LS && LS._b) ? LS._b : null; }
     function _clearTravelers() {
@@ -3112,11 +3237,17 @@
         const ax = alice ? alice.x : 1000, ay = alice ? alice.y : 400;
         // 人多就把區域攤開、彼此的最小間距放寬一點,不然十幾個人會疊在同一塊
         const _n = _travSpawnList(w).length;
-        const Z = {
+        // 🛋 12-04 起站在沙發前面（集合場所，旅人頁鏡頭停在那一角）；找不到沙發照舊站愛麗絲前方偏左
+        const sofa = _sofaBox(b);
+        const Z = sofa ? {
+            x: sofa.x + 10, y: sofa.y + sofa.h - 10,
+            w: 300 + Math.max(0, _n - 4) * 50,
+            h: 130 + Math.max(0, _n - 6) * 35,
+        } : {
             x: Math.max(60, ax - 620), y: ay + 150,
             w: 640 + Math.max(0, _n - 4) * 80,
             h: 280 + Math.max(0, _n - 6) * 45,
-        };   // 愛麗絲前方偏左的開闊區,rollSpot 會避開家具
+        };   // rollSpot 會避開家具
         const _gap = _n > 8 ? 90 : 120;
         const taken = [];
         const rollSpot = () => {
@@ -3150,6 +3281,8 @@
                     // 點旅人=進正常對話模式(開場白=預設對話,打字即自由聊)+右側浮組隊卡(同愛麗絲/瀅瀅成例)
                     onInteract: (n) => {
                         const b3 = _stage(); if (!b3) return;
+                        _gatherPending = (_winEl && _winEl.classList.contains('wgc-gather')) ? w.id : _gatherBack;   // 從集合場所（或另一張組隊卡）走過來的：聊完回旅人頁
+                        _gatherBack = null;
                         try {
                             const LS = win.LobbyStage;
                             if (t.greet && !(LS.getNpcHistory(n.key) || []).length) LS.pushNpcHistory(n.key, { role: 'assistant', content: t.greet });   // 開場白seed成他的第一句(只seed一次,之後接自由聊記憶)
@@ -3159,6 +3292,7 @@
                     },
                     onProfile: (n) => _openEncProfile(w.id, i, n),    // 右鍵=身分卡(lobby_dress 選單動態項;開在組隊卡的身分卡頁)
                 });
+                try { npc.hint && npc.hint.classList.add('wg-trav-hint'); } catch (e) {}
                 _travNpcs.push(npc);
             }, 350 + slot * 750);   // 錯開的是「第幾個上線」,不是他在池子裡的編號(池子會愈召愈長)
         });
@@ -3171,6 +3305,7 @@
     function _goMeet(w, i) {
         const t = (w.travelers || [])[i];
         if (!t) return;
+        if (_winEl && _winEl.classList.contains('wgc-gather')) _gatherPending = w.id;   // 從旅人頁點名去找：聊完回旅人頁
         const key = 'wg_' + w.id + '_' + i;
         const npc = _travNpcs.find(n => n && n.key === key);
         const b = _stage();
@@ -3256,7 +3391,9 @@
         try { _meetRO?.disconnect(); } catch (e) {}
         _meetRO = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('wg-host-on', 'wg-host-chat'); } catch (e) {}
+        const was = !!_meetEl;
         _meetEl?.remove(); _meetEl = null;
+        if (was && _gatherBack) { const id = _gatherBack; _gatherBack = null; setTimeout(() => _gatherReturn(id), 0); }
     }
     function _lobbyReg() {   // 進大廳小窗互斥圈(開裝扮室等其他窗時自動被收掉)
         if (_lobbyRegDone) return;
@@ -3471,6 +3608,8 @@
             box.className = 'wg-meet';
             host.appendChild(box);
             _meetEl = box;
+            if (_gatherPending === worldId) _gatherBack = worldId;
+            _gatherPending = null;
             const npcKey = 'wg_' + worldId + '_' + ti;
             const quiz = Array.isArray(t.quiz) ? t.quiz.filter(q => q && q.q && Array.isArray(q.options) && q.options.length >= 2) : [];
             let step = 0, goods = 0;
@@ -4691,6 +4830,19 @@
             '.wgc-fullmap .bm-card .bm-ev,.wgc-fullmap .bm-card .bm-road{border-color:rgba(226,201,161,.15);}.wgc-fullmap .bm-card .bm-ev b,.wgc-fullmap .bm-card .bm-road small{color:#e2a85c;}.wgc-fullmap .bm-card .bm-card-close{color:#d8c4a6;}' +
             '.wgc-fullmap .bm-card .bm-card-hd i{background:#e2a85c;color:#1a120a;}.wgc-fullmap .bm-card .bm-card-go{background:rgba(226,168,92,.18);border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-card-go:hover{background:rgba(226,168,92,.34);}' +
             '.wgc-hero.wgc-maphero{top:auto;bottom:6%;left:4%;width:min(40%,520px);pointer-events:none;}' +
+            // 🛋 旅人頁＝集合場所：窗本身透明、點得穿（點得到大廳裡的人），只有返回、三步、右邊那塊、主鈕接得到點
+            '.wg-win.wgbp.wgcine.wgc-gather{background:transparent;pointer-events:none;}' +
+            '.wgc-gather .wg-body{pointer-events:none;}' +
+            '.wgc-gather .wgc-back,.wg-win.wgbp.wgcine.wgc-gather .wg-steps,.wg-win.wgbp.wgcine.wgc-gather .wg-steps-foot,.wgc-gather .wgc-panel,.wgc-gather .wg-invited{pointer-events:auto;}' +
+            '.wgc-gather .wgm-top{height:130px;}.wgc-gather .wgm-bot{height:min(34%,230px);}' +
+            '.wgc-panel.wgc-gpanel{width:min(40%,620px);top:14%;max-height:60%;}' +
+            '.wgc-gatherhero .wgc-desc{max-width:30em;}' +
+            '.wgc-tileout{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;}' +
+            '.lobby-left.wg-gathering .wg-trav-hint{display:block !important;cursor:pointer;}' +   // 集合場所：旅人頭上的對話泡泡一直亮著
+            // 集合場所時大廳自己的介面（地點標籤、動態、右邊那排、右上小鈕、聊天鈕）先收起來：世界門那幾顆鈕才是這頁的操作
+            '.lobby-left.wg-gathering #lb-scene-badge,.lobby-left.wg-gathering #lb-feed,.lobby-left.wg-gathering #lb-dock,.lobby-left.wg-gathering .lstage-set-btn,.lobby-left.wg-gathering .lstage-edit-btn,' +
+              '.lobby-left.wg-gathering .lstage-theater-btn,.lobby-left.wg-gathering .lstage-city-btn,.lobby-left.wg-gathering .lstage-chat-fab,.lobby-left.wg-gathering .lstage-joy{visibility:hidden;}' +
+            '.wgc-gather .wgm-top{background:linear-gradient(180deg,rgba(14,10,6,.82),rgba(14,10,6,0));}' +
             '.wgc-maphero .wgc-kicker{font-size:clamp(12px,1vw,15px);color:#e2a85c;}' +
             '.wgc-maphero .wgc-title{font-size:clamp(30px,3.4vw,54px);margin:.08em 0 .12em;}' +
             '.wgc-maphero .wgc-desc{font-size:clamp(12px,1vw,14px);line-height:1.7;color:#d8c4a6;}' +
@@ -4771,6 +4923,9 @@
               '.wgc-side .wgc-title{font-size:clamp(30px,9vw,44px);}' +
               '.wgc-panel{left:4%;right:4%;width:auto;top:28%;bottom:auto;max-height:52%;padding:14px;}' +
               '.wgc-hero.wgc-maphero{left:5%;right:5%;width:auto;top:auto;bottom:calc(3.5% + 104px);}' +
+              '.wgc-hero.wgc-gatherhero{top:calc(3.5% + 44px);bottom:auto;}.wgc-gatherhero .wgc-desc{display:none;}' +
+              '.wgc-panel.wgc-gpanel{left:4%;right:4%;width:auto;top:auto;bottom:calc(3.5% + 64px);max-height:40%;}' +
+              '.wgc-gather .wgm-top{height:170px;}' +
               '.wgc-maphero .wgc-title{font-size:clamp(24px,7.5vw,34px);}.wgc-maphero .wgc-desc{display:none;}.wgc-pc{margin-top:8px;}' +
               '.wgc-fullmap .wgm-bot{height:min(52%,330px);}.wgc-fullmap .wgm-name{display:none;}' +
               '.wgc-fullmap .wgm-stage .bm-card{top:calc(3.5% + 48px);bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100% - 3.5% - 48px - 250px);}' +
@@ -4972,6 +5127,7 @@
     }
     function closeGate() {
         _bmOff();
+        if (!_gatherPending) _gatherOff(700);   // 從集合場所去找人：鏡頭留在沙發
         _winEl?.remove(); _winEl = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
     }
@@ -5095,7 +5251,7 @@
     }
     function _renderShelf() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         _curDetailId = null;
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
@@ -5191,7 +5347,7 @@
     let _curWorldIdCache = '';
     async function _renderList() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         _curDetailId = null;
         const worlds = (await _get(K_WORLDS, [])).filter(w => w && !w.book);   // 📚 書另外排在上面那一排
         const books = await _bookEntries();
@@ -5202,6 +5358,7 @@
         const inPara = !!_gate()?.isInParallax?.();
         try { _curWorldIdCache = await _getCurrentId(); } catch (e) { _curWorldIdCache = ''; }
         const _pz = await _pausedTrip(null);   // 這段故事暫離中的那個世界（卡片上寫「暫離中」）
+        if (_curDetailId || _body() !== b) return;   // 讀資料這段已經點進某個世界（或窗換了）：別把那頁蓋回檔案庫
         const allOn = worlds.length > 0 && _selIds.size === worlds.length;
         // 📐 檔案庫頁=大張航行圖紙;詳情/種子頁=同一疊抽出的窄單頁(wgbp-sub),整組不換皮(換皮會割裂)
         _winEl?.classList.add('wgbp');
@@ -5784,7 +5941,7 @@
     }
     async function _renderSeedPage() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         _plans = await _get(K_PLANS, []);
         _winEl?.classList.add('wgbp', 'wgbp-sub');   // 同一疊圖紙抽出的一頁
         b.classList.add('wgd-narrow');               // 種子頁是單欄表單:限寬置中才不會拉成一條
@@ -5944,7 +6101,7 @@
     // ── P4 隊友身分卡(面板內第二層頁) ──
     function _renderProfilePage(w, ti) {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         const t = w.travelers && w.travelers[ti];
         if (!t) return;
         b.innerHTML =
@@ -6177,7 +6334,7 @@
     }
     async function _renderHomePage(w) {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
+        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
         const now = (w.travelers || []).filter(t => t && t.recruited && !t.gone).length;
         // 🚨圖紙窗是固定高的（height:min(620px,...)），這一頁能用的高度就那麼多：
         //   清單必須吃掉全部剩餘空間、其餘一律不壓縮，不然 .wg-body 是直向 flex，
@@ -6578,15 +6735,30 @@
         //   上面一條暗帶放返回、世界名、三步；左下是出發地（點地圖換）＋我的身分；右下 DIVE。地圖自己的縮放鈕、說明卡照 block_map
         const fullMap = st === 3 && w.book && !paused;
         b.classList.toggle('wgc-fullmap', fullMap);
+        // 🛋 旅人頁＝集合場所：人在純白大廳才有（沙發在那），其他地方開的照舊一張圖＋右邊那塊
+        const _stg = _stage();
+        const gather = st === 2 && !!(_stg && _stg.S && _stg.S.scene === 'hall' && _stg.camHold && _sofaBox(_stg));
+        // 從世界頁（概念圖）換過來：先把那張圖拿下來，畫面換好再讓它碎成方格散掉
+        const _prevArt = gather ? b.querySelector('.wgc-bg img') : null;
+        const fxArt = (_prevArt && _prevArt.complete && _prevArt.naturalWidth) ? _prevArt : null;
+        _winEl?.classList.toggle('wgc-gather', gather);
+        const gDesc = team.length + ' / ' + MAX_TRAVELER_SPAWN + ' 位同行。' + (roster.length ? '沙發那邊有 ' + roster.length + ' 位旅人，點一位過去聊聊，投緣的才會跟妳走。' : '還沒有旅人，按右邊「再召集」請愛麗絲找幾位。');
         const spawnAt = fullMap ? (w.spawn || _bookLanding(w) || '') : '';
         b.innerHTML = (fullMap
             ? '<div class="wg-book-mapbox wgm-stage"></div><div class="wgm-top"></div><div class="wgm-bot"></div>' +
               '<div class="wgm-name">' + _esc(_nm) + '</div>'
+            : gather ? '<div class="wgm-top"></div><div class="wgm-bot"></div>'
             : '<div class="wgc-bg">' + (w.art ? '<img src="' + _esc(w.art) + '" alt="" style="--wgc-x:' + (-(st - 1) * 1.6) + '%">' : '') + '</div>' +
               '<div class="wgc-shade"></div>') +
             '<button class="wgc-back" type="button" data-act="prev"><i class="fa-solid fa-arrow-left-long"></i>' + (st === 1 ? '返回' : '上一步') + '</button>' +
             _stepBar(st, w) +
-            (fullMap
+            (gather
+                ? '<div class="wgc-hero wgc-maphero wgc-gatherhero">' +
+                    '<div class="wgc-kicker">' + _esc(_nm) + '</div>' +
+                    '<div class="wgc-title">同行旅人</div>' +
+                    '<div class="wgc-desc">' + _esc(gDesc) + '</div>' +
+                  '</div>'
+                : fullMap
                 ? '<div class="wgc-hero wgc-maphero">' +
                     '<div class="wgc-kicker">出發地</div>' +
                     '<div class="wgc-title" data-book-at>' + _esc(spawnAt || '點地圖挑一個地方') + '</div>' +
@@ -6601,7 +6773,7 @@
                     (tags.length ? '<div class="wgc-meta">' + tags.map(x => '<span>' + _esc(x) + '</span>').join('') + '<span>進入 ' + (w.visits || 0) + ' 次</span></div>' : '') +
                     (core ? '<div class="wgc-core">' + _esc(core) + '</div>' : '') +
                   '</div>') +
-            (st === 1 || fullMap ? '' : '<div class="wgc-panel' + (st === 3 ? ' wgc-dark' : '') + '">' + (st === 2 ? page2 : page3) + '</div>') +
+            (st === 1 || fullMap ? '' : '<div class="wgc-panel' + (st === 3 || gather ? ' wgc-dark' : '') + (gather ? ' wgc-gpanel' : '') + '">' + (st === 2 ? page2 : page3) + '</div>') +
             // 刪除世界改由檔案庫的管理模式一次處理（批次刪除本來就在那）：詳情頁是出發用的，
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
@@ -6614,6 +6786,7 @@
             (invited ? '<div class="wg-note wg-invited"><i class="fa-solid fa-bell"></i> 已通知主角，等劇情告一段落</div>' : '');
         // 進場：下一格再掛 wgc-in，字依序浮上、圖拉近（動畫照 prefers-reduced-motion）
         requestAnimationFrame(() => requestAnimationFrame(() => { if (_curDetailId === w.id) _winEl?.classList.add('wgc-in'); }));
+        if (gather) _gatherOn(fxArt, b); else _gatherOff(700);
 
         // 步驟列可以直接點（回頭改東西不必一步一步退）
         b.querySelectorAll('.wg-step').forEach(el => el.addEventListener('click', () => _renderDetail(w, Number(el.dataset.step))));
