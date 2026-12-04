@@ -718,6 +718,27 @@ demoFormat 就是告訴劇本 AI「要填哪些欄位、什麼結構」，用明
             if (txt) apiPayload.unshift({ role: 'system', content: '【使用者已啟用的進階功能：照下列用法使用；沒列在這裡的進階功能（生圖／回傳對話框等）一律不要用、也別自己瞎掰 API】\n' + txt });
         } catch (e) {}
     }
+    // 🎩 在帽匠的工坊裡打開（外面包著 .lws，泡泡頂著帽匠的頭像）＝聊天那幾句用帽匠的口氣講。
+    //   口氣借大廳帽匠人設的性格＋講話方式（LobbyNpcs.hatterVoice，同一份），不帶店裡「閒聊不動手」那條界線。
+    //   🚨 性格只管口氣：以前給面板 AI 掛有主見的人設，它拿性格嫌使用者沒創意、不肯做。所以「做事優先」寫在口氣後面壓住，
+    //      審美只准用在自己做出來的東西上。手機殼那份創作室沒有帽匠，不加。
+    function _studioInjectHatterVoice(apiPayload) {
+        try {
+            const app = document.getElementById('os_studio_app');
+            if (!app || !app.closest('.lws')) return;
+            const N = win.LobbyNpcs || window.LobbyNpcs;
+            const voice = N && N.hatterVoice ? N.hatterVoice() : '';
+            if (!voice) return;
+            const txt = '【你在這裡的身分】這裡是帽匠的奇想工坊，你以帽匠的身分跟使用者一起做東西。下面只管你在聊天裡說的那幾句話（JSON 外面的字）；JSON、程式碼和說明書的規則照舊，不受影響。\n'
+                + voice + '\n'
+                + '🚨 做事優先（比性格重要）：使用者要什麼就做什麼，照說明書第 1 節。性格只決定講話的口氣，不准拿來拒絕、拖延或打折扣；'
+                + '不准嫌使用者的點子、要求或品味沒創意、難看，不准要使用者改主意才肯做。你的審美主張只用在「你自己剛做出來的東西哪裡還能更好」，做完之後一兩句帶過，要不要改由使用者決定。\n'
+                + '講到規則時直接講東西本身，不引用說明書的章節編號，不說「依規範」「引擎規範」。不自稱 AI、模型或助手。';
+            const at = apiPayload.findIndex(m => m && m.role === 'system' && MODES[currentMode] && m.content === MODES[currentMode].prompt);
+            if (at >= 0) apiPayload.splice(at + 1, 0, { role: 'system', content: txt });
+            else apiPayload.unshift({ role: 'system', content: txt });
+        } catch (e) {}
+    }
     function _studioLoadChips() { try { return JSON.parse(localStorage.getItem('studio_quick_chips') || '[]') || []; } catch (e) { return []; } }
     function _studioSaveChips(list) { return win.AUI.lsSet('studio_quick_chips', JSON.stringify(list), '自訂的要求'); }
     // 元素 chip 的選取狀態（一次性：送出即清）；存的是要送給 AI 的字
@@ -2634,6 +2655,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
 
             // 啟用的「功能 chip」用法 → 併進請求(system)，不貼輸入框
             _studioInjectActiveFeatures(apiPayload);
+            _studioInjectHatterVoice(apiPayload);   // 🎩 工坊裡用帽匠的口氣
 
             // 圖片修剪：只保留最近 N 張圖在 context 中，其他帶圖訊息圖被剝掉只留文字 + 占位
             pruneImagesFromHistory(apiPayload);
@@ -3962,6 +3984,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
             const apiPayload = [{ role: 'user', content: promptContent }];
             // 啟用的「功能 chip」用法 → 併進請求(system)，不貼輸入框（diff 修改路徑同樣帶上）
             _studioInjectActiveFeatures(apiPayload);
+            _studioInjectHatterVoice(apiPayload);   // 🎩 工坊裡用帽匠的口氣
 
             const useRealStream = !pureConfig.useSystemApi && !!pureConfig.url && !!pureConfig.key;
 
