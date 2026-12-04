@@ -154,6 +154,9 @@
             out.top = tid(d.top); out.outer = d.outer ? tid(d.outer) : 'none'; out.bottom = tid(d.bottom); out.shoes = tid(d.shoes);
             out.wear = { top: d.top && d.top.color, outer: d.outer && d.outer.color, bottom: d.bottom && d.bottom.color, shoes: d.shoes && d.shoes.color };
             out.print = d.print || null; out.emblem = d.emblem || null;
+            // 長褲那格：寬窄（衣櫥的 wide 值）和身上真正穿的那件 id（小圖照它畫，才看得出現在的寬窄）
+            out.width = (d.bottom && d.bottom.width != null) ? d.bottom.width : null;
+            out.bottomId = (d.bottom && d.bottom.id) || null;
         }
         return out;
     }
@@ -320,11 +323,12 @@
             // 樣板：穿在身上那格照現在的顏色、圖樣、胸前圖案畫；其他格照樣板原本的
             const on = it.slot && String(S.cur[k] || '') === it.id;
             const gopt = on ? { color: (S.cur.colors || {})[k] || (S.cur.wear || {})[k], print: k === 'top' ? S.cur.print || undefined : undefined, emblem: k === 'top' ? S.cur.emblem || undefined : undefined } : {};
-            const key = it.slot ? JSON.stringify([it.slot, it.id, gopt]) : JSON.stringify(it.thumb);
+            const gid = (on && k === 'bottom' && S.cur.bottomId) ? S.cur.bottomId : it.id;   // 長褲換了寬窄：穿著那格畫現在那件
+            const key = it.slot ? JSON.stringify([it.slot, gid, gopt]) : JSON.stringify(it.thumb);
             let svg = S.thumbs.get(key);
             if (!svg) {
                 svg = await LE().queued(async (rt) => {
-                    const r = it.slot ? await rt.garmentThumb(it.slot, it.id, gopt) : await rt.outfitThumb(it.thumb, { view: 'front' });
+                    const r = it.slot ? await rt.garmentThumb(it.slot, gid, gopt) : await rt.outfitThumb(it.thumb, { view: 'front' });
                     return r ? (r.outerHTML || String(r)) : '';
                 });
                 if (S !== my) return;
@@ -365,6 +369,11 @@
         items.map(o => '<button type="button" class="lss-chip' + (String(now || '') === String(o.id) ? ' on' : '') + '" data-' + act + '="' + esc(o.id) + '">' + esc(o.name) + '</button>').join('') + '</div>';
     function optRows(k) {
         const cbox = q('.lss-colors'), tab = TABS.find(t => t.k === k), rows = [], O = S.tpl && S.tpl.options;
+        // 長褲那格（衣櫥 can.width）：寬窄先排，顏色在後
+        if (k === 'bottom' && S.tpl && O && Array.isArray(O.widths) && O.widths.length) {
+            const t = S.tpl.bottom.find(x => x.id === S.cur.bottom);
+            if (t && t.can && t.can.width) rows.push(chipRow('寬窄', 'wd', S.cur.width == null ? '' : String(S.cur.width), O.widths.map(w => ({ id: String(w.value), name: w.name }))));
+        }
         if (tab.color) rows.push(dotRow(tab.color === 'hat' ? '帽子顏色' : '顏色', 'col', (S.cur.colors || {})[tab.color] || '', PALETTE));
         if (k === 'top' && S.tpl && O) {
             const t = S.tpl.top.find(x => x.id === S.cur.top), can = (t && t.can) || {};
@@ -390,10 +399,15 @@
             if (act === 'pm') return print({ motif: v });
             if (act === 'pp') return print({ place: v });
             if (act === 'pi') return print({ colors: v ? [v] : [] });
+            if (act === 'wd') {   // 換寬窄＝換成衣櫥裡那個寬窄的那件，顏色帶著走（不帶會變回那件自己的顏色）
+                const w = (O.widths || []).find(x => String(x.value) === v); if (!w) return;
+                const col = (S.cur.colors || {}).bottom || (S.cur.wear || {}).bottom || null;
+                return change({ bottom: w.bottom, colors: { bottom: col } });
+            }
         };
         cbox.onclick = (e) => {
             const b = e.target.closest('button'); if (!b) return;
-            for (const act of ['col', 'eye', 'emb', 'pk', 'pm', 'pp', 'pi']) if (b.dataset[act] !== undefined) return apply(act, b.dataset[act]);
+            for (const act of ['wd', 'col', 'eye', 'emb', 'pk', 'pm', 'pp', 'pi']) if (b.dataset[act] !== undefined) return apply(act, b.dataset[act]);
         };
         cbox.querySelectorAll('input[type=color]').forEach(inp => { inp.onchange = () => apply(inp.dataset.own, inp.value); });
     }
