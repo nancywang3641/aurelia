@@ -3603,8 +3603,30 @@
             .filter(x => x && /[a-z0-9\u4e00-\u9fff]/i.test(x))
             .join(", ");
     }
+    // 🧸👥 不倒翁・整隊（12-05）：還沒有小人的旅人，一通生圖畫一整隊正面（最多六位一張），切開各自存（LobbyDress.genTeamFront）。
+    //   只有正面＝旅人站在集合場所不走動；外觀照 sprite（英文外觀詞），眼神照 persona。失敗整批停手，不重打。
+    async function _autofillTeam(w, gen) {
+        const LD = win.LobbyDress || window.LobbyDress;
+        if (!LD || !LD.genTeamFront) return;
+        const b = _stage();
+        if (!b) return;
+        const skins = (b.skins && b.skins()) || {};
+        const todo = _travSpawnList(w).filter(x => x.t && (x.t.sprite || x.t.look) && !skins['wg_' + w.id + '_' + x.i])
+            .map(x => ({ key: 'wg_' + w.id + '_' + x.i, look: _cleanSpriteAge(x.t.sprite || x.t.look), mood: String(x.t.persona || '').slice(0, 80), name: x.t.name }));
+        for (let k = 0; k < todo.length; k += 6) {
+            if (gen !== _travGen) return;
+            let r;
+            try { r = await LD.genTeamFront(todo.slice(k, k + 6)); } catch (e) { r = { ok: [], fail: (e && e.message) || String(e) }; }
+            if (gen === _travGen) {
+                const b2 = _stage();
+                (r.ok || []).forEach(key => { const npc = _travNpcs.find(n => n && n.key === key); if (b2 && npc) b2.applySkin(npc, key); });
+            }
+            if (r.fail) { console.warn('[Worldgate] 旅人整隊小人沒畫成：' + r.fail); _toast('旅人的小人這次沒畫成：' + r.fail); return; }
+        }
+    }
     async function _autofillSprites(w, gen) {
         const cfg = _spritePackCfg();
+        if (cfg.src === 'doll') return _autofillTeam(w, gen);   // 設置選「不倒翁・整隊」
         if (!cfg.key) return;                                  // 沒在設置頁挑畫風包＝這功能沒開
         const LD = win.LobbyDress || window.LobbyDress;
         if (!LD || !LD.genSpriteInto) return;                  // 舊版 lobby_dress＝優雅跳過

@@ -376,7 +376,8 @@
                                         let cur = {};
                                         try { cur = JSON.parse(_w.localStorage.getItem('wg_sprite_pack_v1') || '{}') || {}; } catch (e) {}
                                         const _esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-                                        let html = '<option value="">不自動生成（維持剪影）</option>';
+                                        let html = '<option value="">不自動生成（維持剪影）</option>'
+                                            + '<option value="doll|team"' + (cur.src === 'doll' ? ' selected' : '') + '>不倒翁・整隊一張（照「不倒翁小人」那列的接口）</option>';
                                         if (!_LD || !_LD.listPresets) return html;
                                         [['comfyui_direct', 'ComfyUI'], ['novelai', 'NAI']].forEach(([src, label]) => {
                                             (_LD.listPresets(src) || []).forEach(p => {
