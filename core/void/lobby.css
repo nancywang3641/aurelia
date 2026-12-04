@@ -1797,6 +1797,10 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
     html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedded) > .cw-body {
         width:100%; max-width:980px; margin-left:auto; margin-right:auto;
     }
+    /* 房間頁的頂列浮在房間圖上（宿舍擴展 chat_window.css）：跟底下那欄同寬置中，返回鈕才在房間圖的左上，不是整個畫面的左邊 */
+    html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedded):not(.cw-view-dorm):not(.cw-group) > .cw-titlebar {
+        left:max(0px, calc((100% - 980px) / 2)); right:max(0px, calc((100% - 980px) / 2));
+    }
 }
 
 
