@@ -1015,6 +1015,71 @@
         document.body.appendChild(el);
     }
 
+    // ── 🧭 內建的結束畫面：世界沒有自己那份（書的世界、生成失敗、被移除）時用這份，不退回奧瑞亞的章末簡報卡 ──
+    //   世界門的結束畫面一律是「按鈕散在四周、中間留給人物」：標題左上、系統三顆右上、探索那幾顆左側錯開、
+    //   紀錄那兩顆左下、上下文和重生一章右上縮小、資料與繼續右下。顏色照世界門出發頁那套黑金。
+    //   照生成面板的同一份規則寫（wgp- 開頭、實色底、字色寫死、@container vnep、不用 @media／vw），走同一條 render：
+    //   綁按鈕、補漏做、進場、量對比、手機收窄都照舊。沒接到的那顆（例如沒有成就清單）直接收起來，不留暗鈕。
+    const BUILTIN_HTML = (name, line) =>
+        '<div class="wgp-head"><div class="wgp-kick">PARALLAX・視差世界</div><div class="wgp-name">' + _esc(name) + '</div>' +
+            (line ? '<div class="wgp-line">' + _esc(line) + '</div>' : '') + '</div>' +
+        '<div class="wgp-sys">' +
+            '<button type="button" class="wgp-sb" data-act="phone"><i class="fa-solid fa-mobile-screen"></i><span data-label>手機</span></button>' +
+            '<button type="button" class="wgp-sb" data-act="settings"><i class="fa-solid fa-gear"></i><span data-label>設定</span></button>' +
+            '<button type="button" class="wgp-sb" data-act="home"><i class="fa-solid fa-right-from-bracket"></i><span data-label>退出</span></button></div>' +
+        '<div class="wgp-meta">' +
+            '<button type="button" class="wgp-mb" data-act="ctx"><i class="fa-solid fa-gauge"></i><span>上下文</span></button>' +
+            '<button type="button" class="wgp-mb" data-act="regen"><i class="fa-solid fa-rotate-right"></i><span>這章重來</span></button></div>' +
+        '<div class="wgp-left">' +
+            '<button type="button" class="wgp-b wgp-b1" data-act="threads"><i class="fa-solid fa-diagram-project"></i><span>線索</span></button>' +
+            '<button type="button" class="wgp-b wgp-b2" data-act="map"><i class="fa-solid fa-map-location-dot"></i><span>地圖</span></button>' +
+            '<button type="button" class="wgp-b wgp-b3" data-act="achv"><i class="fa-solid fa-medal"></i><span>成就</span></button></div>' +
+        '<div class="wgp-low">' +
+            '<button type="button" class="wgp-b" data-act="journal"><i class="fa-solid fa-book-open"></i><span>日誌</span></button>' +
+            '<button type="button" class="wgp-b" data-act="calendar"><i class="fa-solid fa-calendar-days"></i><span>日曆</span></button></div>' +
+        '<div class="wgp-right">' +
+            '<button type="button" class="wgp-b wgp-data" data-act="data"><i class="fa-solid fa-folder-open"></i><span>資料與狀態</span></button>' +
+            '<button type="button" class="wgp-go" data-act="go"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button></div>';
+    const BUILTIN_CSS = [
+        '.wgp-head{position:absolute;left:4%;top:6%;max-width:min(52%,34em);padding:.9em 1.3em 1em;background:rgba(14,10,6,.9);color:#f3eadb;border-top:2px solid #e2a85c;box-shadow:0 10px 30px rgba(0,0,0,.35);}',
+        '.wgp-kick{font-size:clamp(9px,1.1cqw,12px);letter-spacing:.32em;color:#e2a85c;}',
+        '.wgp-name{margin-top:.25em;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(20px,3.4cqw,34px);letter-spacing:.1em;line-height:1.2;color:#f3eadb;}',
+        '.wgp-line{margin-top:.5em;font-size:clamp(11px,1.35cqw,14px);line-height:1.7;letter-spacing:.06em;color:#d8c4a6;}',
+        '.wgp-sys{position:absolute;right:3%;top:4%;display:flex;gap:.5em;}',
+        '.wgp-sb,.wgp-mb{display:flex;align-items:center;gap:.45em;padding:.45em .9em;background:rgba(14,10,6,.88);color:#e9dcc6;border:1px solid rgba(226,201,161,.4);font:inherit;font-size:clamp(11px,1.2cqw,13px);letter-spacing:.12em;cursor:pointer;transition:background .2s,color .2s;}',
+        '.wgp-sb:hover,.wgp-mb:hover{background:#e2a85c;color:#1a120a;}',
+        '.wgp-meta{position:absolute;right:3%;top:calc(4% + 3.2em);display:flex;flex-direction:column;align-items:flex-end;gap:.45em;margin-top:.6em;}',
+        '.wgp-mb{font-size:clamp(10px,1.1cqw,12px);padding:.35em .8em;color:#d8c4a6;}',
+        '.wgp-b{display:flex;align-items:center;gap:.65em;padding:.6em 1.2em .6em 1em;background:rgba(14,10,6,.9);color:#f3eadb;border:1px solid rgba(226,201,161,.35);border-left:3px solid #e2a85c;font:inherit;font-size:clamp(12px,1.55cqw,15px);letter-spacing:.16em;cursor:pointer;transition:transform .2s,background .2s,color .2s;}',
+        '.wgp-b i{width:1.1em;text-align:center;color:#e2a85c;transition:color .2s;}',
+        '.wgp-b:hover{background:#e2a85c;color:#1a120a;transform:translateX(4px);}',
+        '.wgp-b:hover i{color:#1a120a;}',
+        '.wgp-left{position:absolute;left:4%;top:42%;display:flex;flex-direction:column;align-items:flex-start;gap:.8em;}',
+        '.wgp-b2{margin-left:2.2em;}',
+        '.wgp-b3{margin-left:.9em;}',
+        '.wgp-low{position:absolute;left:4%;bottom:6%;display:flex;gap:.7em;}',
+        '.wgp-right{position:absolute;right:4%;bottom:6%;display:flex;flex-direction:column;align-items:flex-end;gap:.8em;}',
+        '.wgp-go{display:flex;align-items:center;gap:.8em;padding:.55em 1.6em .55em 1.8em;background:#e2a85c;color:#1a120a;border:0;font:inherit;font-size:clamp(16px,2.8cqw,26px);letter-spacing:.32em;cursor:pointer;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);transition:background .2s,transform .2s;}',
+        '.wgp-go:hover{background:#f3c27e;color:#1a120a;transform:translateX(4px);}',
+        '.wgp-b.vnep-dead,.wgp-mb.vnep-dead,.wgp-go.vnep-dead{display:none;}',
+        // 窄（聊天欄縮起來、手機直立）：標題放寬、探索那排改橫的接在標題下面，紀錄和上下文併到繼續上面，繼續整條
+        '@container vnep (max-width: 560px){',
+        '.wgp-head{left:4%;right:4%;max-width:none;top:calc(4% + 2.6em);padding:.7em 1em .8em;}',
+        '.wgp-sys{left:4%;right:4%;justify-content:flex-end;}',
+        '.wgp-line{display:none;}',
+        '.wgp-left{top:auto;bottom:calc(6% + 9.6em);left:4%;right:4%;flex-direction:row;flex-wrap:wrap;gap:.5em;}',
+        '.wgp-b2,.wgp-b3{margin-left:0;}',
+        '.wgp-low{bottom:calc(6% + 6.6em);left:4%;}',
+        '.wgp-meta{top:auto;bottom:calc(6% + 6.6em);right:4%;flex-direction:row;margin-top:0;}',
+        '.wgp-right{left:4%;right:4%;align-items:stretch;}',
+        '.wgp-data{align-self:flex-start;}',
+        '.wgp-go{justify-content:center;}',
+        '}',
+    ].join('\n');
+    function _builtinPanel(w) {
+        return { html: BUILTIN_HTML(w.name || '視差世界', w.concept || ''), css: BUILTIN_CSS, builtin: true };
+    }
+
     async function render(acts) {
         const root = _el();
         if (!root) return null;
@@ -1025,16 +1090,18 @@
         let w = null;
         try { w = await WG.getWorldPanel(); } catch (e) { w = null; }
         if (_stale(root, my)) return null;                                 // 不擋的話兩趟都往同一個面板塞，內容疊兩層
-        if (!w || !w.panel || !w.panel.html) return null;                  // 沒生成過面板＝走原本那四顆按鈕
+        if (!w) return null;                                               // 不在視差世界裡＝走奧瑞亞的章末簡報卡
+        const panel = (w.panel && w.panel.html) ? w.panel : _builtinPanel(w);   // 這個世界沒做過結束畫面＝用內建那份
 
         // 🚨面板是在「上一次演完」之後才可能被換掉的東西：每次都重建，不要沿用上一個世界的節點。
         const style = document.createElement('style');
-        style.textContent = _scopeCss(w.panel.css);
+        style.textContent = _scopeCss(panel.css);
         const ui = document.createElement('div');
         ui.className = 'vnep-ui';
         // 面板是模型生的 HTML：過 AUI.safeHtml 再放（樣式、class、data-act 照留，按鈕的行為本來就由下面 _bindActs 綁，不靠面板自己的程式）
         const _A = win.AUI || window.AUI;
-        ui.innerHTML = (_A && typeof _A.safeHtml === 'function') ? _A.safeHtml(w.panel.html) : _esc(w.panel.html);
+        ui.innerHTML = (_A && typeof _A.safeHtml === 'function') ? _A.safeHtml(panel.html) : _esc(panel.html);
+        if (panel.builtin) ui.classList.add('vnep-builtin');
         root.appendChild(style);
         root.appendChild(ui);
         _applyBg(root, w);
