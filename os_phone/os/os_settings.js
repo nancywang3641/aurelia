@@ -2497,7 +2497,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     + '<button class="avl-btn img-style-f-cancel" type="button">取消</button> '
                     + '<button class="avl-btn primary img-style-f-save" type="button">存好</button></span></div>'
                     + '</div>';
-                (document.querySelector('.os-settings-root') || document.body).appendChild(wrap);
+                // 掛進設置窗（.asw-root）裡面：從浮動手機開的設置窗疊在 z-index 2147481900，掛 body 的 100001 會被蓋在底下、看起來按了沒反應。
+                //   在窗裡面一樣是 fixed inset:0；窗在手機框裡（asw-in-screen）就只蓋那一格。
+                (document.querySelector('.asw-root') || document.body).appendChild(wrap);
                 const q = (c) => wrap.querySelector(c);
                 const thumb = q('.img-style-f-thumb');
                 const D = _dbw();
