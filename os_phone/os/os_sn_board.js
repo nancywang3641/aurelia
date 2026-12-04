@@ -321,6 +321,10 @@
             if (!bk || !place) return no('角色卡挑的書或地方對不上');
             return { ok: true, hatch: { ideaId: ids[n - 1], dest, where: { uid: bk.uid, name: bk.name, place }, why }, say };
         }
+        if (kind === 'talk' && job.guest) {   // 小助手可以不接
+            const ps = _tag(t, 'pass');
+            if (ps && !_tag(t, 'talk')) return { ok: true, pass: _cut(_plain(ps.body), LEN.NOTE) || '不接', say };
+        }
         if (kind === 'talk') {
             const x = _tagOrCut(t, 'talk');
             const body = x ? _cutBlock(_plain(x.body), LEN.TALK) : '';
@@ -445,11 +449,15 @@
             const to = p.hatch.dest === 'card' ? '住進「' + p.hatch.where.name + '」的' + p.hatch.where.place : '做成世界門的一個世界';
             return { ok: true, board: b, text: '挑了「' + _cut(idea.text, 16) + '」孵化，' + to };
         }
-        if (job.kind === 'talk' && job.guest) {   // 旁聽的插一段：不算值班那兩位的段數、他說可以也不算數
+        if (job.kind === 'talk' && job.guest) {   // 小助手插一段：不算值班那兩位的段數、他說可以也不算數；不接就記下來，這個點子不再找他
             const idea = b.ideas.find(i => i.id === job.ideaId && i.state === 'hatching');
             if (!idea) return fail('那個點子已經不在了');
+            if (p.pass) {
+                idea.helperPass = Array.from(new Set((idea.helperPass || []).concat([who.id])));
+                return { ok: true, board: b, text: '小助手' + who.name + '這段不接（' + p.pass + '）', passed: true };
+            }
             idea.talk = (idea.talk || []).concat([{ by: who.id, name: who.name, role: 'guest', text: p.talk.text, at: now }]);
-            return { ok: true, board: b, text: who.name + '旁聽插了一段' };
+            return { ok: true, board: b, text: '小助手' + who.name + '插了一段' };
         }
         if (job.kind === 'talk') {
             const idea = b.ideas.find(i => i.id === job.ideaId && i.state === 'hatching');
@@ -859,7 +867,7 @@
         const U = user || '她';
         ctx = ctx || {};
         const sys = (who.sys ? who.sys + '\n\n' : '你是' + who.name + '。\n') +
-            (job.guest ? '今天你沒排白板的班，路過 SN 公司 32 樓的研討室，被拉進來旁聽一段討論、插一段話（值班的是' + (job.mains || []).join('、') + '）。' : '今天你在 SN 公司 32 樓的研討室值白板的班。') +
+            (job.guest ? '今天你沒排白板的班。你是白板的小助手：' + U + '開放你在研討室有討論的時候來幫忙（值班的是' + (job.mains || []).join('、') + '）。現在有一段討論在進行，你可以插一段，也可以不接——這是你自己選的，不接不會怎樣。' : '今天你在 SN 公司 32 樓的研討室值白板的班。') +
             '白板是' + U + '的：大家在上面剪素材、湊點子、討論，再寫成稿或企劃書；' + U + '看過說好，稿才會寫進她的世界書，企劃書才會交給世界門的愛麗絲。\n' +
             '這一班只做下面交代的那一件事，照格式交回來就下班，格式以外的話不用寫。\n\n' +
             // 宿舍住戶：附他最近在別的地方做過的事（橋給的，醒來時看到的同一段）。挑毛病、收尾那幾件不附
@@ -917,7 +925,8 @@
             if (i.from && i.from.length) L.push('點子是從這些素材湊的：', i.from.map(m => '・' + m.text + (m.why ? '（' + m.why + '）' : '')).join('\n'));
             L.push('到目前為止的討論：', talk.length ? _talkText(talk, U) : '（還沒有，你是第一個）');
             if (talk.length && talk[talk.length - 1].role === 'rae') L.push(U + '剛在討論裡插了一句（最後那條），你這一段要先回應她。');
-            if (job.guest) L.push('你是旁聽的，不用照下面每件講，挑一件你最有話說的就好：從你自己的經驗看，值班那兩位漏了什麼、哪裡你不同意、或你想到哪個更好玩的方向。ready 照實寫，但最後由值班的人決定。');
+            if (job.guest) L.push('你是來幫忙的小助手，不用照下面每件講，挑一件你最有話說的就好：從你自己的經驗看，值班那兩位漏了什麼、哪裡你不同意、或你想到哪個更好玩的方向。ready 照實寫，但最後由值班的人決定。',
+                '不想接（沒興趣、沒想法、或你覺得這段不需要你）就只交一行：<pass>一句為什麼</pass>，這個點子之後不會再找你。');
             if (i.dest === 'card') L.push((talk.some(t => t.role === 'talk') ? '這一段接著上一段講，可以同意也可以反對。' : '你先開頭。') + '挑幾件講，不用每件都講：',
                 '・這個人最有意思的是什麼、他為什麼會住在「' + i.place + '」、靠什麼過活',
                 '・他身上正在發生什麼事，' + U + '碰上會怎樣、她能怎麼插手',
@@ -1096,7 +1105,7 @@
     }
 
     // ── 資料（OS_DB 通用資料，不升版）──────────────────────────────
-    // autoHatch＝孵化交給主幹（值班兩格）；guests＝旁聽名單：討論那幾班，值班的人講完，挑一位還沒在這個點子講過話的插一段（一班多一通）
+    // autoHatch＝孵化交給主幹（值班兩格）；guests＝小助手名單（白名單）：討論那幾班，值班的人講完，挑一位還沒在這個點子講過話的插一段（一班多一通）
     const GUEST_MAX = 6;
     const DEF_STAFF = { slots: [null, null], guests: [], autoHatch: true, times: ['12:00', '20:00'], next: 0, on: false, lastAt: 0, running: 0, runningJob: '', runningWho: '', lastVisit: 0, unread: false, says: {}, fail: null };
     const RUN_STALE = 20 * 60000;   // 「上班中」超過這麼久當作沒在跑（分頁中途被關）。要比每一種逾時都長（阿洛畫宣傳片那件最長，15 分鐘）
@@ -1215,20 +1224,20 @@
     }
     function setOn(on) { return saveStaff({ on: !!on, lastAt: Date.now() }); }
     function setAutoHatch(on) { return saveStaff({ autoHatch: !!on }); }
-    // 旁聽名單：開放／收回一位（值班那兩格的人不用另外開）
+    // 小助手名單：開放／收回一位（值班那兩格的人不用另外開）
     async function toggleGuest(pick) {
         const st = await getStaff();
         if (!pick || !pick.id) return { ok: false, why: '找不到這位' };
         const has = st.guests.some(g => g.id === pick.id && g.type === pick.type);
-        if (!has && st.guests.length >= GUEST_MAX) return { ok: false, why: '旁聽最多 ' + GUEST_MAX + ' 位' };
+        if (!has && st.guests.length >= GUEST_MAX) return { ok: false, why: '小助手最多 ' + GUEST_MAX + ' 位' };
         const guests = has ? st.guests.filter(g => !(g.id === pick.id && g.type === pick.type))
             : st.guests.concat([{ type: pick.type, id: pick.id, name: pick.name, base: pick.base }]);
         await saveStaff({ guests });
         return { ok: true, on: !has };
     }
-    // 這一段討論找誰旁聽：名單上、不在值班那兩格、還沒在這個點子講過話的，隨機一位；宿舍住戶額度到上限的跳過
+    // 這一段討論問哪位小助手：名單上、不在值班那兩格、還沒在這個點子講過話的，隨機一位；宿舍住戶額度到上限的跳過
     async function _guestFor(st, idea) {
-        const spoke = new Set((idea && idea.talk || []).map(t => t.by));
+        const spoke = new Set((idea && idea.talk || []).map(t => t.by).concat((idea && idea.helperPass) || []));   // 講過、或說過不接的都不再找
         const slotIds = st.slots.filter(Boolean).map(p => p.id);
         const pool = st.guests.filter(g => slotIds.indexOf(g.id) < 0 && !spoke.has(g.id));
         while (pool.length) {
@@ -1689,7 +1698,7 @@
                 await saveStaff({ running: Date.now(), runningJob: nj.kind, runningWho: pick.id });   // 一班拖長了：上班中的記號跟著更新，不然十分鐘後被當成當掉
             }
             rec.ok = true;
-            // 👂 旁聽：值班的人講完這段討論，找一位旁聽的插一段（失敗不算這班沒上成，只記一句）
+            // 🙋 小助手：值班的人講完這段討論，問一位小助手要不要插一段（他可以不接；失敗不算這班沒上成，只記一句）
             if (job.kind === 'talk') {
                 try {
                     const g = await _guestFor(st, (await getBoard()).ideas.find(i => i.id === job.ideaId));
@@ -1705,14 +1714,14 @@
                             const greply = gw.type === 'xiaoji' ? await _callXiaoji(gw, gmsgs, 'talk') : await _callDorm(gw, gmsgs);
                             const gp = parseReply(greply, gjob, gctx);
                             const gr = gp.ok ? await _lockData(async () => { const res = applyResult(await getBoard(), gjob, gp, gw, Date.now(), {}); if (res.ok) await saveBoard(res.board); return res; }) : gp;
-                            done.push(gr.ok ? gr.text : g.name + '旁聽沒插上話（' + (gr.why || '') + '）');
+                            done.push(gr.ok ? gr.text : '小助手' + g.name + '沒插上話（' + (gr.why || '') + '）');
                             if (gr.ok) {
-                                const mem = { text: '沒排班，被拉進去旁聽一段討論、插了一段話', say: gp.say || '' };
+                                const mem = { text: gr.passed ? '當白板小助手，被問要不要插一段討論，這次沒接' : '當白板小助手，在研討室的討論插了一段話', say: gp.say || '' };
                                 if (g.type === 'xiaoji') _remember(g.id, mem); else _rememberDorm(g, mem, Date.now() - 60000);
                             }
                         }
                     }
-                } catch (e) { done.push('旁聽那段沒成：' + String((e && e.message) || e).slice(0, 60)); }
+                } catch (e) { done.push('小助手那段沒成：' + String((e && e.message) || e).slice(0, 60)); }
             }
         } catch (e) {
             rec.error = String((e && e.message) || e).replace(/^[A-Z_]+:/, '').slice(0, 120);

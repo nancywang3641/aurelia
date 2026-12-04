@@ -220,7 +220,7 @@
     // ── 第二層：一個點子（從哪幾張素材來、放棄）──
     function _talkHtml(talk) {
         return (talk || []).map(t => '<div class="snb-msg' + (t.role === 'rae' ? ' is-rae' : '') + '"><span class="snb-ava">' + esc(t.role === 'rae' ? '妳' : String(t.name || '?').slice(0, 1)) + '</span><div><u>' +
-            (t.role === 'rae' ? '妳插一句' : t.role === 'guest' ? esc(t.name) + '・旁聽插一段' : esc(t.name) + (t.ready ? '・可以開始寫了' : '')) + '</u>' + esc(t.text) + '</div></div>').join('');
+            (t.role === 'rae' ? '妳插一句' : t.role === 'guest' ? esc(t.name) + '・小助手插一段' : esc(t.name) + (t.ready ? '・可以開始寫了' : '')) + '</u>' + esc(t.text) + '</div></div>').join('');
     }
     async function _ideaPage(id) {
         const b = await S.getBoard();
@@ -539,13 +539,13 @@
                 (st.times.length < 6 ? '<button class="snb-add" data-snb="add-time" aria-label="加一個時間"><i class="fa-solid fa-plus"></i></button>' : '') + '</div>' +
                 '<div class="snb-row"><span>點子讓值班的人自己挑來孵<small>交去哪也他們定；妳照樣能自己按孵化</small></span><button class="snb-switch" role="switch" aria-checked="' + (st.autoHatch ? 'true' : 'false') + '" data-snb="auto-hatch"><i></i></button></div>' +
                 '<button class="snb-now" data-snb="now"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="fa-solid fa-spinner fa-spin"></i>上班中…' : '<i class="fa-solid fa-bell"></i>現在叫下一位上班') + '</button></div>';
-            // 👂 旁聽：開放給沒排班的人，討論那幾班會找一位插一段
+            // 🙋 小助手（白名單）：開放給沒排班的人，討論那幾班會問一位要不要插一段，他可以不接
             const gOn = x => st.guests.some(g => g.id === x.id && g.type === x.type);
             const gChip = x => '<button class="snb-cand' + (gOn(x) ? ' is-on' : '') + '" data-snb="guest" data-type="' + x.type + '" data-id="' + esc(x.id) + '" aria-pressed="' + (gOn(x) ? 'true' : 'false') + '">' +
                 (gOn(x) ? '<i class="fa-solid fa-check snb-cand-ok" aria-hidden="true"></i>' : '') + '<span class="snb-cface" data-cface="' + esc(x.type + ':' + x.id) + '"><i class="fa-solid fa-user"></i></span><span>' + esc(x.name) + '</span></button>';
             const others = [].concat(c.xiaoji, c.dormReady ? c.dorm : []).filter(x => taken.indexOf(x.id) < 0);
-            h += '<div class="snb-sh"><b><i class="fa-solid fa-ear-listen"></i>旁聽</b><small>' + st.guests.length + ' 位</small></div>' +
-                '<div class="snb-block"><p class="snb-foot">開放給沒排班的人：討論那幾班，值班的人講完會找一位還沒講過的插一段（那班多叫一次模型）。</p>' +
+            h += '<div class="snb-sh"><b><i class="fa-solid fa-hand"></i>小助手</b><small>' + st.guests.length + ' 位</small></div>' +
+                '<div class="snb-block"><p class="snb-foot">點了才開放。討論那幾班，值班的人講完，會問一位小助手要不要插一段；他可以不接（不管接不接，那班都多叫一次模型）。</p>' +
                 (others.length ? '<div class="snb-grid">' + others.map(gChip).join('') + '</div>' : '<div class="snb-quiet">值班那兩格以外沒有別人了</div>') + '</div>';
         }
         h += '<div class="snb-sh"><b><i class="fa-solid fa-clipboard-list"></i>值班紀錄</b><small>' + log.length + ' 班</small></div>' +
@@ -555,7 +555,7 @@
         _after = body => {
             st.slots.forEach((p, i) => { if (p) S.faceOf(p).then(u => { const el = body.querySelector('[data-face="' + i + '"]'); if (u && el) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); });
             if (_pickFor >= 0 || st.slots.some(Boolean)) [].concat(c.xiaoji, c.dorm).forEach(x => S.faceOf(x).then(u => {
-                if (u) [].forEach.call(body.querySelectorAll('[data-cface]'), e => { if (e.getAttribute('data-cface') === x.type + ':' + x.id) e.innerHTML = '<img alt="" src="' + esc(u) + '">'; });   // 挑人那排和旁聽那排可能同一位
+                if (u) [].forEach.call(body.querySelectorAll('[data-cface]'), e => { if (e.getAttribute('data-cface') === x.type + ':' + x.id) e.innerHTML = '<img alt="" src="' + esc(u) + '">'; });   // 挑人那排和小助手那排可能同一位
             }));
         };
         return h;
