@@ -325,7 +325,8 @@
 
     // ============================================================
     // 五、掛上畫面
-    //   mount(stage, data, { onPick(名字) })；回傳 { destroy, focus(名字), route(目的地) }
+    //   mount(stage, data, { onPick(名字), jobLabel, onJob(名字, 委託id) })；回傳 { destroy, focus(名字), route(目的地) }
+    //   data.events[地方]＝[{ id, who, title, ended }]（委託＝住在那裡的人＋他的事）；data.job＝這一趟接下的那件
     // ============================================================
     function mount(stage, data, opts) {
         opts = opts || {};
@@ -347,7 +348,7 @@
             el.className = 'bm-pin bm-k-' + z.kind + (z.name === data.at ? ' here' : '');
             el.dataset.name = z.name;
             el.innerHTML = (z.name === data.at ? '<i class="fa-solid fa-location-dot"></i>' : '') + '<span>' + esc(z.name) + '</span>' +
-                (counts[z.name] ? '<b>' + counts[z.name] + '</b>' : '');
+                (counts[z.name] ? '<b title="還沒收的委託"><i class="fa-solid fa-scroll"></i>' + counts[z.name] + '</b>' : '');
             el.addEventListener('click', e => { e.stopPropagation(); pick(z.name); });
             pinLayer.appendChild(el);
             return { x: z.x / VW, y: z.y / VH, el };
@@ -396,7 +397,8 @@
             card.innerHTML = '<div class="bm-card-hd"><b>' + esc(name) + '</b>' + (name === data.at ? '<i>' + esc(opts.atLabel || '妳在這裡') + '</i>' : '') +
                 '<button type="button" class="bm-card-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
                 (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') +
-                (((data.events || {})[name] || []).length ? '<div class="bm-card-sub">住在這裡的人</div>' + data.events[name].map(e => '<div class="bm-ev' + (e.ended ? ' done' : '') + '"><b>' + esc(e.who || '（沒寫名字）') + '</b>' + (e.title ? '<span>' + esc(e.title) + '</span>' : '') + (e.ended ? '<small>這件事收了</small>' : '') + '</div>').join('') : '') +
+                (((data.events || {})[name] || []).length ? '<div class="bm-card-sub">' + (opts.jobLabel ? '這裡的委託' : '住在這裡的人') + '</div>' + data.events[name].map(e => '<div class="bm-ev' + (e.ended ? ' done' : '') + (e.id && e.id === data.job ? ' job' : '') + '"><b>' + esc(e.who || '（沒寫名字）') + '</b>' + (e.title ? '<span>' + esc(e.title) + '</span>' : '') +
+                    (e.ended ? '<small>這件事收了</small>' : e.id && e.id === data.job ? '<small class="bm-ev-on"><i class="fa-solid fa-check"></i>這一趟接了這件</small>' : opts.jobLabel && e.id ? '<button type="button" class="bm-ev-go" data-job="' + esc(e.id) + '">' + esc(opts.jobLabel) + '</button>' : '') + '</div>').join('') : '') +
                 (rs && rs.length ? '<div class="bm-card-sub">從「' + esc(data.at) + '」過去</div>' + rs.map(r => '<div class="bm-road"><span>' + esc(r.a) + ' → ' + esc(r.b) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('')
                     : rs === null ? '<div class="bm-card-sub">書裡沒寫怎麼從「' + esc(data.at) + '」過去</div>'
                     : here.length ? '<div class="bm-card-sub">從這裡出發的路</div>' + here.map(r => '<div class="bm-road"><span>' + esc(r.a === name ? r.b : r.a) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('') : '') +
@@ -405,6 +407,7 @@
             card.querySelector('.bm-card-close').onclick = () => { card.hidden = true; pins.forEach(q => q.el.classList.remove('on')); showRoute(''); };
             const go = card.querySelector('.bm-card-go');
             if (go) go.onclick = () => { if (typeof opts.onPick === 'function') opts.onPick(name); };
+            card.querySelectorAll('[data-job]').forEach(bt => { bt.onclick = () => { if (typeof opts.onJob === 'function') opts.onJob(name, bt.dataset.job); }; });
         }
         // k＝鋪滿畫面那時的幾倍（跟細節層同一把尺）
         function focus(name, k) {
@@ -413,10 +416,12 @@
             const r = stage.getBoundingClientRect(), cover = Math.max(r.width / VW, r.height / VH);
             pz.center(z.x / VW, z.y / VH, cover * (k || 3) / (pz.st.minScale || cover));
         }
-        function setAt(name) {
+        // job＝接下的那件委託（id；空＝沒接，只是在這裡落地）
+        function setAt(name, job) {
             const z = g.zones.find(x => x.name === name);
             if (!z) return;
             data.at = name;
+            data.job = job || '';
             pins.forEach(p => {
                 const here = p.el.dataset.name === name;
                 p.el.classList.toggle('here', here);

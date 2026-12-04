@@ -1622,6 +1622,13 @@
         const hit = (w && w.planHit) || {};
         return (c.endings || []).some((e, i) => hit[_cardCode(c, 'E', i)]);
     }
+    // 委託＝還沒收的角色卡（世界頁、地圖圖釘只算這些）；w.job＝出發頁「接這件」那張的 id，要在出發地、事還沒收才算數
+    function _openCards(w) { return ((w && w.cards) || []).filter(c => c && !_cardEnded(w, c)); }
+    function _jobCard(w) {
+        if (!w || !w.job) return null;
+        const c = ((w.cards) || []).find(x => x && x.id === w.job);
+        return (c && c.place === (w.spawn || _bookLanding(w)) && !_cardEnded(w, c)) ? c : null;
+    }
     function _cardsHere(w) {
         const at = (w && (w.at || w.spawn)) || '';
         return ((w && w.cards) || []).filter(c => c && c.place === at);
@@ -1648,7 +1655,9 @@
         return '\n\n## 住在這裡的人(這個地方才碰得到;祕密不在這裡,時機未到不要讓他們自己說出來)\n' +
             cards.map(c => {
                 const ended = (c.endings || []).map((e, i) => hit[_cardCode(c, 'E', i)] ? e.name : '').filter(Boolean);
-                return (c.people || []).map(x => '### ' + x.name + '\n' + x.content).join('\n') +
+                const job = _jobCard(w);
+                return (job && job.id === c.id && !ended.length ? '(玩家這一趟是為了「' + (c.title || (c.people[0] || {}).name || '') + '」這件事來的,是玩家接下的委託;要不要管、怎麼管照樣由玩家決定。)\n' : '') +
+                    (c.people || []).map(x => '### ' + x.name + '\n' + x.content).join('\n') +
                     (ended.length ? '\n(他這件事已經收了,結局是「' + ended.join('」「') + '」:後果留在他身上、照這個後果過日子,這件事不要再推、不要重開。)' : '');
             }).join('\n\n');
     }
@@ -1785,8 +1794,9 @@
         const counts = {}, events = {};
         (w.cards || []).forEach(c => {
             if (!c || !c.place) return;
-            counts[c.place] = (counts[c.place] || 0) + 1;
-            (events[c.place] = events[c.place] || []).push({ who: (c.people || []).map(x => x.name).filter(Boolean).join('、'), title: c.title || '', ended: _cardEnded(w, c) });
+            const ended = _cardEnded(w, c);
+            if (!ended) counts[c.place] = (counts[c.place] || 0) + 1;   // 圖釘只數還沒收的委託
+            (events[c.place] = events[c.place] || []).push({ id: c.id, who: (c.people || []).map(x => x.name).filter(Boolean).join('、'), title: c.title || '', ended });
         });
         let paused = null;
         try { paused = await _pausedTrip(w); } catch (e) {}
@@ -1794,7 +1804,7 @@
         return {
             name: w.name, text, seed: w.name,
             places: w.places.map(p => ({ name: p.name, desc: BM.lineOf(text, p.name), land: p.land })),
-            roads, pos: lay.pos, counts, events,
+            roads, pos: lay.pos, counts, events, job: (_jobCard(w) || {}).id || '',
             at: inside ? (w.at || root) : left ? left : root, inside, paused: !!left,
         };
     }
@@ -4596,6 +4606,7 @@
             : '';
         // 外觀基準跟著開場指令一起送：[Avatar] 那幾行就是在這一輪輸出的,慢一步就定型成另一個人了
         const lookStr = team.filter(t => t.sprite).map(t => '- ' + t.name + ':' + t.sprite).join('\n');
+        const job = w.book ? _jobCard(w) : null;   // 出發頁接下的那件委託
         return '🌌 NEXUS PARALLAX · 世界啟動\n' +
             '━━━━━━━━━━━━━━━━━━━━━\n' +
             (fromHome ? '[System:玩家在奧瑞亞戴上頸環上線,經過純白大廳進入視差世界「' + w.name + '」]\n'
@@ -4604,7 +4615,8 @@
             (team.length || !homeTeam.length ? '同行旅人:\n' + teamStr + '\n' : '') +
             (homeStr ? '玩家從奧瑞亞帶來的熟人(有共同過去,不是初次見面,檔案見世界條目):\n' + homeStr + '\n' : '') +
             (lookStr ? '\n旅人的視差原樣(外觀基準,跨世界固定):\n' + lookStr + '\n' : '') +
-            (w.spawn ? '降生地:' + w.spawn + '(玩家指定,開場就從這裡起)\n' : '') + '\n' +
+            (w.spawn ? '降生地:' + w.spawn + '(玩家指定,開場就從這裡起)\n' : '') +
+            (job ? '玩家接下的委託:' + (job.title || '') + '(' + (job.people || []).map(x => x.name).join('、') + ',住在' + job.place + ';檔案見世界條目「住在這裡的人」)\n' : '') + '\n' +
             '【指令】\n' +
             // 開場就是玩家第一眼看到身體已經轉化的地方——身體轉化要在這裡當場發生,不能等世界檔案裡寫過就算數
             '0. 玩家與同行旅人都是從奧瑞亞進來的人類,抵達時會依這個世界的法則被改造成能在這裡生存的形態(' + (w.book ? '條目裡「身體」那節寫的那個' : '世界檔案第三節寫的那個') + ')。' +
@@ -4637,6 +4649,8 @@
                 '不要讓他們主動請示、等候指令、或把決定權推給玩家;他們有意見會自己講,不同意會自己說,' +
                 '也可以自己去做想做的事。玩家要他們配合,得用說服、交換或交情換來。' +
                 '他們也不必時刻跟在玩家身邊——分頭行動、各辦各的事、晚點再會合,都是正常的相處方式。\n' : '') +
+            (job ? '2-3. 玩家是為了上面那件委託來的:開場落地後,讓這件事在附近露出第一個碰得到的線頭(那個人在場、有人提起他、或看得到他的事留下的痕跡),' +
+                '但不要替玩家接手、不要一開場就把事情講完,祕密照舊不要讓他自己說出來。\n' : '') +
             '3. 開場結尾給出眼前可見的幾個方向或機會,然後停下等待玩家行動。\n' +
             // 🚨開場指令本身是一大段散文,不點名格式的話模型會照著這個調性寫下去,整章變成小說敘述體,
             //   面板讀不到標記就只顯示一大塊文字。這裡只給錨點,完整規範照這張卡自己那份走——
@@ -5118,6 +5132,8 @@
             '.wgc-fullmap .bm-card p,.wgc-fullmap .bm-card .bm-ev span,.wgc-fullmap .bm-card .bm-road em{color:#e9dcc6;}.wgc-fullmap .bm-card .bm-card-sub,.wgc-fullmap .bm-card .bm-ev small{color:#d8c4a6;border-color:rgba(226,201,161,.25);}' +
             '.wgc-fullmap .bm-card .bm-ev,.wgc-fullmap .bm-card .bm-road{border-color:rgba(226,201,161,.15);}.wgc-fullmap .bm-card .bm-ev b,.wgc-fullmap .bm-card .bm-road small{color:#e2a85c;}.wgc-fullmap .bm-card .bm-card-close{color:#d8c4a6;}' +
             '.wgc-fullmap .bm-card .bm-card-hd i{background:#e2a85c;color:#1a120a;}.wgc-fullmap .bm-card .bm-card-go{background:rgba(226,168,92,.18);border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-card-go:hover{background:rgba(226,168,92,.34);}' +
+            '.wgc-fullmap .bm-card .bm-ev.job{background:rgba(226,168,92,.12);}.wgc-fullmap .bm-card .bm-ev-on{color:#e2a85c !important;}' +
+            '.wgc-fullmap .bm-card .bm-ev-go{border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-ev-go:hover{background:rgba(226,168,92,.34);color:#fff;}' +
             '.wgc-hero.wgc-maphero{top:auto;bottom:6%;left:4%;width:min(40%,520px);pointer-events:none;}' +
             // 🛋 旅人頁＝集合場所：窗本身透明、點得穿（點得到大廳裡的人），只有返回、三步、右邊那塊、主鈕接得到點
             '.wg-win.wgbp.wgcine.wgc-gather{background:transparent;pointer-events:none;}' +
@@ -5227,9 +5243,9 @@
               '.wgc-hero.wgc-gatherhero{top:calc(3.5% + 44px);bottom:auto;}.wgc-gatherhero .wgc-desc{display:none;}' +
               '.wgc-panel.wgc-gpanel{left:4%;right:4%;width:auto;top:auto;bottom:calc(3.5% + 64px);max-height:40%;}' +
               '.wgc-gather .wgm-top{height:170px;}' +
-              '.wgc-maphero .wgc-title{font-size:clamp(24px,7.5vw,34px);}.wgc-maphero .wgc-desc{display:none;}.wgc-pc{margin-top:8px;}' +
+              '.wgc-maphero .wgc-title{font-size:clamp(24px,7.5vw,34px);}.wgc-maphero .wgc-desc{display:none;}.wgc-maphero .wgc-desc.wgc-job{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#e2a85c;letter-spacing:.08em;}.wgc-pc{margin-top:8px;}' +
               '.wgc-fullmap .wgm-bot{height:min(52%,330px);}.wgc-fullmap .wgm-name{display:none;}' +
-              '.wgc-fullmap .wgm-stage .bm-card{top:calc(3.5% + 48px);bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100% - 3.5% - 48px - 250px);}' +
+              '.wgc-fullmap .wgm-stage .bm-card{top:calc(3.5% + 48px);bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100% - 3.5% - 48px - 340px);}' +   // 340＝底下出發地、我的身分、DIVE 那塊的高（委託多時卡片自己捲，不壓到它）
               '.wgc-fullmap .wgm-stage .bm-zoom{top:calc(3.5% + 52px);}' +
               '.wg-win.wgbp.wgcine .wg-steps-foot{left:5%;right:5%;bottom:3.5%;flex-wrap:wrap;justify-content:flex-end;row-gap:6px;}' +
               '.wg-win.wgbp.wgcine .wg-btn.wgc-go{flex:1 1 100%;min-width:0;order:2;}' +
@@ -6947,6 +6963,13 @@
               '<i class="fa-solid ' + x.i + '"></i>' + x.t + '</span>').join('<b>›</b>') + '</div>';
     }
     // 書的出發頁左欄：九宮格降生地對書沒有意義（地方是書寫好的、位置在地圖上）→ 放積木地圖（_mountSpawnMap 掛上去），點地方「從這裡出發」
+    // 出發頁地圖上那行說明：接了委託寫那件，沒接就教怎麼挑
+    function _jobLine(w) {
+        const jc = _jobCard(w);
+        if (jc) return '委託：' + (jc.title || '') + (jc.people && jc.people[0] ? '（' + jc.people[0].name + '）' : '');
+        const n = _openCards(w).length;
+        return n ? '地圖上有 ' + n + ' 件委託，點有卷軸的地方「接這件」；不接也能直接挑地方出發' : '點地圖上的地方，看說明、換出發地';
+    }
     function _bookSpawnHtml(w) {
         const at = w.spawn || _bookLanding(w);
         return '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-location-dot"></i> 出發地</span>' +
@@ -6963,20 +6986,27 @@
         if (!data || !BM) { box.innerHTML = '<div class="bm-empty">這本書還沒寫地方，畫不出地圖</div>'; return; }
         const canPick = !data.inside && !data.paused;
         _bmOff();
+        // 落地：從這裡出發＝只換出發地（接過的委託放掉）；接這件＝出發地換成那件事的地方＋記下 w.job
+        const land = async (name, job) => {
+            if (!_bm) return;
+            w.spawn = name; w.job = job || '';
+            try { await _saveWorld(w, ['spawn', 'job']); } catch (e) {}
+            _bm.setAt(name, w.job);
+            const at = b.querySelector('[data-book-at]');
+            if (at) at.textContent = name;
+            const jc = _jobCard(w);
+            const m = b.querySelector('.wgc-desc-map');
+            if (m) { m.textContent = _jobLine(w); m.classList.toggle('wgc-job', !!jc); }
+            const d = b.querySelector('.wgc-desc:not(.wgc-desc-map)');
+            if (d) d.textContent = '出發地：' + name + '。' + (w.pc ? '妳這一趟是：' + w.pc : '');
+            _toast(jc ? '接下「' + (jc.title || (jc.people[0] || {}).name || '委託') + '」，從「' + name + '」出發' : '從「' + name + '」出發');
+        };
         _bm = BM.mount(box, data, {
             atLabel: data.inside ? '妳在這裡' : '出發地',
             pickLabel: canPick ? '從這裡出發' : '',
-            async onPick(name) {
-                if (!_bm) return;
-                w.spawn = name;
-                try { await _saveWorld(w, ['spawn']); } catch (e) {}
-                _bm.setAt(name);
-                const at = b.querySelector('[data-book-at]');
-                if (at) at.textContent = name;
-                const d = b.querySelector('.wgc-desc:not(.wgc-desc-map)');
-                if (d) d.textContent = '出發地：' + name + '。' + (w.pc ? '妳這一趟是：' + w.pc : '');
-                _toast('從「' + name + '」出發');
-            },
+            jobLabel: canPick ? '接這件，從這裡出發' : '',
+            onPick(name) { return land(name, ''); },
+            onJob(name, id) { return land(name, id); },
         });
     }
     async function _renderDetail(w, step) {
@@ -7115,7 +7145,7 @@
             : paused ? '上次在' + (paused.paused.place ? '「' + paused.paused.place + '」' : '這裡') + '暫時下線，這次從那裡接著。'
             : (w.spawn ? (w.book ? '出發地：' : '降生地：') + w.spawn + '。' : '降生地沒選，落在哪由主持AI安排。') + (w.pc ? '妳這一趟是：' + w.pc : '');
         // 書：標籤只放地方數和危險（style 是「整本書」不用寫）；底下那段小字放「大規矩」那節，不放整本開頭（開頭就是上面的名字和一句話）
-        const tags = st === 1 ? (w.book ? [w.lure, w.danger] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
+        const tags = st === 1 ? (w.book ? [w.lure, w.danger, _openCards(w).length ? '委託 ' + _openCards(w).length + ' 件' : ''] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
         const core = st !== 1 ? '' : w.book ? _plainPreview(_bookSection(w.entryText || '', '大規矩'), 160) : (entryText ? _corePreview(entryText) : '');
         const mainBtn = st < 3
             ? '<button class="wg-btn wgc-go" data-act="next"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button>'
@@ -7153,7 +7183,7 @@
                 ? '<div class="wgc-hero wgc-maphero">' +
                     '<div class="wgc-kicker">出發地</div>' +
                     '<div class="wgc-title" data-book-at>' + _esc(spawnAt || '點地圖挑一個地方') + '</div>' +
-                    '<div class="wgc-desc wgc-desc-map">點地圖上的地方，看說明、換出發地</div>' +
+                    '<div class="wgc-desc wgc-desc-map' + (_jobCard(w) ? ' wgc-job' : '') + '">' + _esc(_jobLine(w)) + '</div>' +
                     '<label class="wgc-pc"><span>我的身分<em>' + (w.pc ? '已指定' : '沒填＝由主持AI安排') + '</em></span>' +
                       '<textarea class="wg-input area" data-wg-pc maxlength="200" rows="2" placeholder="想當什麼、長什麼樣(可留空)">' + _esc(w.pc || '') + '</textarea></label>' +
                   '</div>'
@@ -7522,6 +7552,7 @@
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
-        logOn, setLogOn, logWanted, logAddendum, logCommit, logView };   // 🎬 場記表（11-18）
+        logOn, setLogOn, logWanted, logAddendum, logCommit, logView,   // 🎬 場記表（11-18）
+        _divePrompt, _cardsBlock };   // 本機測試用（委託帶進開場）
     console.log('[Worldgate③] 世界門面板就緒');
 })();

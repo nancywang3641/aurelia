@@ -58,6 +58,12 @@
 .bm-ev span{color:#4c3824;}
 .bm-ev small{color:#8a6c4f;font-size:12px;}
 .bm-ev.done b{color:#8a6c4f;}
+.bm-pin b i{font-size:8.5px;margin-right:3px;}
+.bm-ev.job{background:rgba(192,88,42,.08);margin:0 -8px;padding:5px 8px;border-radius:3px;}
+.bm-ev-on{color:#9a4520 !important;font-weight:600;}
+.bm-ev-on i{margin-right:4px;}
+.bm-ev-go{align-self:flex-start;margin-top:6px;padding:5px 12px;border:1px solid #c0582a;border-radius:3px;background:transparent;color:#9a4520;font:inherit;font-size:12.5px;letter-spacing:.1em;cursor:pointer;}
+.bm-ev-go:hover{background:#c0582a;color:#fff8ea;}
 .bm-card-sub{margin:10px 0 4px;font-size:12px;letter-spacing:.12em;color:#8a6c4f;border-top:1px solid rgba(68,48,31,.18);padding-top:8px;}
 .bm-road{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px dashed rgba(68,48,31,.15);}
 .bm-road span{font-weight:600;}
