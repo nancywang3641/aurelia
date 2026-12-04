@@ -277,7 +277,11 @@
     //      全域腳本改完讀回存檔確認新號碼在了才重開；角色卡、預設底下的腳本讀不回來，就等 3 秒。
     //   🚨 換號碼那一下酒館助手會馬上跑新的 boot.js，它看到舊版還在跑會自己重新整理——可能比存檔早。
     //      所以先在主頁面立 __AURELIA_SWAPPING__，新 boot.js 看到就先不動（這版之後的 boot.js 都認）。
-    let _upd = null;   // { pin, head, list } 這次打開查到的
+    // 🏠 宿舍（房間擴展 claude-codex-room）在酒館裡是酒館助手另一支腳本自己鎖號碼載的，以前換奧瑞亞不會動到它，
+    //   宿舍就一直停在舊版。現在一起換：宿舍要換到的號碼＝奧瑞亞那一版 index.html（網頁版）裡鎖的房間號碼，兩邊是一起測過的一對。
+    //   只有宿舍落後（奧瑞亞已是最新）也會出「有新版」。宿舍的 boot.js 看到 __AURELIA_SWAPPING__ 也先不重載（dfe45f7 之後的版本）。
+    const ROOM_REPO = 'claude-codex-room';
+    let _upd = null;   // { pin, head（奧瑞亞要換到的；null＝奧瑞亞不用換）, n, list, room: { from, to, n, list } | null } 這次打開查到的
     function _pinInfo() {
         let base = '';
         try { base = String(win.__AURELIA_LOADED_BASE__ || ''); } catch (e) {}
@@ -292,38 +296,107 @@
         const t = (cut > 0 ? s.slice(0, cut) : s).trim();
         return t.length > 38 ? t.slice(0, 37) + '…' : t;
     }
+    const _reEsc = function (t) { return String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    function _scriptRe(owner, repo, hash) {   // 腳本裡「owner/repo@號碼/」那段；hash 不給＝任何號碼
+        return new RegExp(_reEsc(owner + '/' + repo + '@') + (hash ? _reEsc(hash) : '([0-9a-f]{7,40})') + '(?=/)', 'i');
+    }
+    // 酒館助手三種腳本（全域、角色卡、預設）裡第一支載這個 repo 的，回它鎖的號碼
+    function _scriptPin(TH, owner, repo) {
+        const re = _scriptRe(owner, repo);
+        for (const type of ['global', 'character', 'preset']) {
+            try {
+                for (const t of (TH.getScriptTrees({ type: type }) || [])) {
+                    for (const sc of (t.type === 'folder' ? (t.scripts || []) : [t])) {
+                        const m = re.exec(String(sc.content || ''));
+                        if (m) return m[1];
+                    }
+                }
+            } catch (e) {}
+        }
+        return '';
+    }
+    // 把第一支內容對得上 re 的腳本換成 to，回換在哪一種（沒找到回 ''）
+    function _swapScript(TH, re, to) {
+        for (const type of ['global', 'character', 'preset']) {
+            try {
+                let hit = false;
+                const has = (TH.getScriptTrees({ type: type }) || []).some(function (t) {
+                    return (t.type === 'folder' ? (t.scripts || []) : [t]).some(function (s) { return re.test(String(s.content || '')); });
+                });
+                if (!has) continue;
+                TH.updateScriptTreesWith(function (trees) {
+                    const fix = function (s) {
+                        if (hit || !re.test(String(s.content || ''))) return s;
+                        hit = true;
+                        return Object.assign({}, s, { content: String(s.content).replace(re, to) });
+                    };
+                    return trees.map(function (t) { return t.type === 'folder' ? Object.assign({}, t, { scripts: (t.scripts || []).map(fix) }) : fix(t); });
+                }, { type: type });
+                if (hit) return type;
+            } catch (e) { console.warn('[控制台] 換新版：改酒館助手腳本失敗', type, e); }
+        }
+        return '';
+    }
+    // 奧瑞亞某一版 index.html 裡鎖的房間號碼
+    async function _roomPinOf(pin, ref) {
+        try {
+            const r = await fetch(pin.host + '/gh/' + pin.owner + '/' + pin.repo + '@' + ref + '/index.html', { cache: 'no-store' });
+            if (!r.ok) return '';
+            const m = new RegExp(_reEsc(ROOM_REPO + '@') + '([0-9a-f]{7,40})').exec(await r.text());
+            return m ? m[1] : '';
+        } catch (e) { return ''; }
+    }
+    // 宿舍要不要跟著換：她的宿舍腳本鎖的號碼 vs 奧瑞亞那一版指定的
+    async function _roomUpdate(pin, ref) {
+        const from = _scriptPin(pin.TH, pin.owner, ROOM_REPO);
+        if (!from) return null;                                   // 沒裝宿舍那支＝不管
+        const to = await _roomPinOf(pin, ref);
+        if (!to || to.indexOf(from) === 0 || from.indexOf(to) === 0) return null;
+        const room = { from: from, to: to, n: 0, list: [] };
+        try {
+            const r = await fetch('https://api.github.com/repos/' + pin.owner + '/' + ROOM_REPO + '/compare/' + from + '...' + to, { cache: 'no-store' });
+            if (r.ok) {
+                const j = await r.json();
+                const cs = Array.isArray(j.commits) ? j.commits : [];
+                if (j.status === 'behind') return null;                // 她的宿舍比奧瑞亞指定的還新（自己手動換過）＝不往回換
+                room.n = j.ahead_by || cs.length;
+                room.list = cs.map(function (c) { return _firstLine(c.commit && c.commit.message); }).reverse();
+            }
+        } catch (e) {}
+        return room;
+    }
     async function _checkUpdate() {
         const btn = _root && _root.querySelector('#dsh-upd');
         const pin = _pinInfo();
         if (!btn || !pin) return;
         _upd = null;
+        let u = { pin: pin, head: null, n: 0, list: [], room: null };
         try {
             const api = 'https://api.github.com/repos/' + pin.owner + '/' + pin.repo;
             const r = await fetch(api + '/compare/' + pin.hash + '...main', { cache: 'no-store' });
-            if (!r.ok) {
+            if (r.ok) {
+                const j = await r.json();
+                const cs = Array.isArray(j.commits) ? j.commits : [];
+                if (j.ahead_by > 0 && cs.length) {
+                    u.head = cs[cs.length - 1].sha; u.n = j.ahead_by;
+                    u.list = cs.map(function (c) { return _firstLine(c.commit && c.commit.message); }).reverse();
+                }
+            } else if (r.status === 404) {
                 // 倉庫歷史重新開始過（2026-11-27），舊鎖點跟 main 沒有共同祖先，compare 回 404：
                 // 改問 main 最新那一版，不是同一版就提供換版
-                if (r.status !== 404) return;
                 const m = await fetch(api + '/commits/main', { cache: 'no-store' });
-                if (!m.ok) return;
-                const h = await m.json();
-                if (!h || !h.sha || h.sha.indexOf(pin.hash) === 0) return;
-                _upd = { pin: pin, head: h.sha, n: 1, list: [_firstLine(h.commit && h.commit.message)] };
-                if (!_root || !btn.isConnected) return;
-                btn.querySelector('span').textContent = '有新版';
-                btn.title = '有新版';
-                btn.hidden = false;
-                btn.onclick = _askSwap;
-                return;
+                if (m.ok) {
+                    const h = await m.json();
+                    if (h && h.sha && h.sha.indexOf(pin.hash) !== 0) { u.head = h.sha; u.n = 1; u.list = [_firstLine(h.commit && h.commit.message)]; }
+                }
             }
-            const j = await r.json();
-            const cs = Array.isArray(j.commits) ? j.commits : [];
-            if (!(j.ahead_by > 0) || !cs.length) return;
-            _upd = { pin: pin, head: cs[cs.length - 1].sha, n: j.ahead_by, list: cs.map(function (c) { return _firstLine(c.commit && c.commit.message); }).reverse() };
-        } catch (e) { return; }
+        } catch (e) {}
+        u.room = await _roomUpdate(pin, u.head ? u.head.slice(0, 8) : pin.hash);
+        if (!u.head && !u.room) return;
+        _upd = u;
         if (!_root || !btn.isConnected) return;
         btn.querySelector('span').textContent = '有新版';
-        btn.title = '多了 ' + _upd.n + ' 個更新';
+        btn.title = u.head ? ('多了 ' + u.n + ' 個更新' + (u.room ? '（宿舍一起換）' : '')) : '宿舍有新版';
         btn.hidden = false;
         btn.onclick = _askSwap;
     }
@@ -331,55 +404,51 @@
         const u = _upd;
         const A = win.AUI || window.AUI;
         if (!u || !A || !A.confirm) return;
-        const show = u.list.slice(0, 6);
-        const more = u.list.length - show.length;
-        const ok = await A.confirm('這次多了 ' + u.n + ' 個更新：\n' + show.map(function (t) { return '• ' + t; }).join('\n') + (more > 0 ? '\n…還有 ' + more + ' 個' : '') + '\n\n換好會自己重新整理一次。',
+        const part = function (head, n, list) {
+            const show = list.slice(0, 6), more = list.length - show.length;
+            return head + (n ? '多了 ' + n + ' 個更新' : '') + (show.length ? '：\n' + show.map(function (t) { return '• ' + t; }).join('\n') : '') + (more > 0 ? '\n…還有 ' + more + ' 個' : '');
+        };
+        const txt = [];
+        if (u.head) txt.push(part('這次', u.n, u.list));
+        if (u.room) txt.push(part(u.head ? '宿舍也一起換，' : '宿舍有新版，', u.room.n, u.room.list));
+        const ok = await A.confirm(txt.join('\n\n') + '\n\n換好會自己重新整理一次。',
             { title: '換到新版', okText: '換好重開', cancelText: '先不要', danger: false, left: true });
         if (ok) _swapTo(u);
     }
     async function _swapTo(u) {
-        const pin = u.pin, to = u.head.slice(0, 8);
+        const pin = u.pin, to = u.head ? u.head.slice(0, 8) : '';
         const btn = _root && _root.querySelector('#dsh-upd');
         const say = function (t) { if (btn) btn.querySelector('span').textContent = t; };
         if (btn) btn.disabled = true;
         const fail = function (t) { _toast(t); say('有新版'); if (btn) btn.disabled = false; try { win.__AURELIA_SWAPPING__ = false; } catch (e) {} };
         // ① 新版下載得到才換（剛更新完幾分鐘內，下載點常常還沒拿到）
         say('確認新版…');
-        const newBase = pin.host + '/gh/' + pin.owner + '/' + pin.repo + '@' + to;
-        const probe = async function (f) {
+        const probe = async function (url) {
             const ac = new AbortController(); const tm = setTimeout(function () { ac.abort(); }, 25000);
-            try { const r = await fetch(newBase + '/' + f, { cache: 'no-store', signal: ac.signal }); return r.ok; }
+            try { const r = await fetch(url, { cache: 'no-store', signal: ac.signal }); return r.ok; }
             catch (e) { return false; } finally { clearTimeout(tm); }
         };
-        if (!(await probe('boot.js')) || !(await probe('index.js'))) { fail('新版還在送到下載點，過幾分鐘再按一次'); return; }
-        // ② 找載奧瑞亞的那支腳本，換號碼
-        const needle = pin.owner + '/' + pin.repo + '@' + pin.hash;
-        const re = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/)', 'i');
-        let where = '';
+        const newBase = pin.host + '/gh/' + pin.owner + '/' + pin.repo + '@' + to;
+        if (to && (!(await probe(newBase + '/boot.js')) || !(await probe(newBase + '/index.js')))) { fail('新版還在送到下載點，過幾分鐘再按一次'); return; }
+        if (u.room && !(await probe(pin.host + '/gh/' + pin.owner + '/' + ROOM_REPO + '@' + u.room.to + '/boot.js'))) { fail('宿舍新版還在送到下載點，過幾分鐘再按一次'); return; }
+        // ② 找載奧瑞亞、載宿舍的那兩支腳本，換號碼（存好之前先立旗子，兩邊新的 boot.js 看到都先不重載）
         try { win.__AURELIA_SWAPPING__ = true; } catch (e) {}
-        for (const type of ['global', 'character', 'preset']) {
-            try {
-                let hit = false;
-                const has = (pin.TH.getScriptTrees({ type: type }) || []).some(function (t) {
-                    return (t.type === 'folder' ? (t.scripts || []) : [t]).some(function (s) { return re.test(String(s.content || '')); });
-                });
-                if (!has) continue;
-                pin.TH.updateScriptTreesWith(function (trees) {
-                    const fix = function (s) {
-                        if (hit || !re.test(String(s.content || ''))) return s;
-                        hit = true;
-                        return Object.assign({}, s, { content: String(s.content).replace(re, pin.owner + '/' + pin.repo + '@' + to) });
-                    };
-                    return trees.map(function (t) { return t.type === 'folder' ? Object.assign({}, t, { scripts: (t.scripts || []).map(fix) }) : fix(t); });
-                }, { type: type });
-                if (hit) { where = type; break; }
-            } catch (e) { console.warn('[控制台] 換新版：改酒館助手腳本失敗', type, e); }
+        const want = [], wheres = [];
+        if (to) {
+            const w = _swapScript(pin.TH, _scriptRe(pin.owner, pin.repo, pin.hash), pin.owner + '/' + pin.repo + '@' + to);
+            if (!w) { fail('找不到載奧瑞亞的那支腳本，這次請到酒館助手自己換號碼：' + to); return; }
+            want.push(pin.owner + '/' + pin.repo + '@' + to); wheres.push(w);
         }
-        if (!where) { fail('找不到載奧瑞亞的那支腳本，這次請到酒館助手自己換號碼：' + to); return; }
+        if (u.room) {
+            const w = _swapScript(pin.TH, _scriptRe(pin.owner, ROOM_REPO, u.room.from), pin.owner + '/' + ROOM_REPO + '@' + u.room.to);
+            if (w) { want.push(pin.owner + '/' + ROOM_REPO + '@' + u.room.to); wheres.push(w); }
+            else if (!to) { fail('找不到載宿舍的那支腳本，這次請到酒館助手自己換號碼：' + u.room.to); return; }
+            else _toast('宿舍那支腳本沒找到，宿舍這次沒換（號碼 ' + u.room.to + '）');
+        }
         // ③ 等酒館存好
         say('存檔中…');
         const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-        if (where === 'global') {
+        if (wheres.every(function (w) { return w === 'global'; })) {
             let saved = false, readable = false;
             for (let i = 0; i < 6 && !saved; i++) {
                 await wait(i ? 1000 : 1600);
@@ -388,12 +457,12 @@
                     const r = await win.fetch('/api/settings/get', { method: 'POST', headers: ctx.getRequestHeaders(), body: JSON.stringify({}), cache: 'no-cache' });
                     const j = r.ok ? await r.json() : null;
                     const st = j && j.settings ? (typeof j.settings === 'string' ? j.settings : JSON.stringify(j.settings)) : '';
-                    if (st) { readable = true; saved = st.indexOf(pin.owner + '/' + pin.repo + '@' + to) >= 0; }
+                    if (st) { readable = true; saved = want.every(function (x) { return st.indexOf(x) >= 0; }); }
                 } catch (e) {}
                 if (!readable) break;
             }
             if (!readable) await wait(3000);
-            else if (!saved) { fail('新號碼還沒存進去，先別重新整理，到酒館助手看看那支腳本現在是不是 ' + to); return; }
+            else if (!saved) { fail('新號碼還沒存進去，先別重新整理，到酒館助手看看那兩支腳本現在是不是 ' + (to || '') + (to && u.room ? '／' : '') + (u.room ? u.room.to : '')); return; }
         } else await wait(3000);
         say('重新整理…');
         try { win.sessionStorage.removeItem('aurelia_boot_reload'); } catch (e) {}
