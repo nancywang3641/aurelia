@@ -360,6 +360,11 @@
             { id: 'sprite_young', name: '小時候立繪', type: 'char' },   // 記憶迴廊演到角色小時候：照他的長相加年紀畫一張（OS_CHAR_GALLERY.youngMake），存角色中心「小時候」那格，一個人一張一直重用；沒改過跟「立繪」那列（youngUse）   // 紫薇的記憶迴廊：抽到的那張牌正面畫回憶裡最關鍵的一刻（lobby_memory.js 的 _paintCard），一張牌一張
         ],
         useOf: function(id) { return this.USES.find(u => u.id === id) || null; },
+        // CTX 那行「本輪生圖」明細用的名字：有用途就用用途名（立繪、背景…），沒有就照畫的種類
+        _useLabel: function(use, type) {
+            const u = use && this.useOf(use);
+            return u ? u.name : ({ char: '人物', scene: '插圖', bg: '背景', item: '物品', map: '小地圖' }[type] || '其他');
+        },
         _ROUTES_KEY: 'os_img_routes',
         _STYLES_KEY: 'os_img_styles',
         // { [use]: { conn, style } }；只存她改過的欄
@@ -664,6 +669,7 @@
         },
 
         _genCustomApi: async function(prompt, type, options = {}) {
+            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(options.use, type)); } catch (e) {}   // CTX 那行的本輪生圖（以前自訂接口沒記）
             try { win.OS_USAGE && win.OS_USAGE.note({ source: 'custom_api', type: type }); } catch (e) {}   // 📊 長期用量帳
             // options.customApi：設置頁的「測試」鈕用的——讓她還沒按儲存就能試，不必先存壞設定
             const cfg = options.customApi || (this.config && this.config.customApi) || {};
@@ -868,7 +874,7 @@
         },
 
         _genTavernSd: async function(prompt, type, options = {}) {
-            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(); } catch (e) {}
+            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(options.use, type)); } catch (e) {}
             try { win.OS_USAGE && win.OS_USAGE.note({ source: 'tavern_sd', type: type }); } catch (e) {}   // 📊 長期用量帳
 
             const trigger = (win.TavernHelper && win.TavernHelper.triggerSlash) || win.triggerSlash;
@@ -979,7 +985,7 @@
         _genComfyuiDirect: async function(prompt, type, options = {}) {
             // options.warmup＝暖機單（warmup()）：不計生圖數、不套場景高清/修臉、失敗全靜默——它只為了把模型拉上顯卡
             if (!options.warmup) {
-                try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(); } catch (e) {}
+                try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(options.use, type)); } catch (e) {}
                 try { win.OS_USAGE && win.OS_USAGE.note({ source: 'comfyui_direct', type: type }); } catch (e) {}   // 📊 長期用量帳
             }
             // 這一列選了某個組合（預設包）就用它；沒選照舊按桶取（char/scene/bg/map 各自一份，沒設過退共用）
@@ -1194,6 +1200,7 @@
             if (/\/sdapi(\/|$)/.test(base)) throw new Error('這組自訂接口是 SD WebUI 那種，不收帶圖的請求；換 GPT 那種的接口');
             const url = /\/images\/edits$/.test(base) ? base : (/\/images\/generations$/.test(base) ? base.replace(/\/images\/generations$/, '/images/edits') : base + '/images/edits');
             const model = String(cfg.model || '').trim(), key = String(cfg.apiKey || '').trim();
+            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(use, 'char')); } catch (e) {}
             try { win.OS_USAGE && win.OS_USAGE.note({ source: 'custom_api', type: 'char' }); } catch (e) {}   // 📊 長期用量帳
             const toBlob = (u) => { const m = String(u).match(/^data:([^;]+);base64,(.*)$/); const bin = atob(m[2]); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m[1] }); };
             const once = async () => {
@@ -1289,7 +1296,7 @@
                 wf['3'].inputs.model = ['94', 0];
             }
             if (wf['9']) { wf['9'].class_type = 'PreviewImage'; delete wf['9'].inputs.filename_prefix; }   // 半成品不進 output 資料夾
-            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(); } catch (e) {}
+            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel((options && options.use) || 'expr', 'char')); } catch (e) {}
             try { win.OS_USAGE && win.OS_USAGE.note({ source: 'comfyui_direct', type: 'char' }); } catch (e) {}
             try { return await this._comfyRunWf(wf, String(cfg.url).trim()); }
             catch (e) {
@@ -1730,7 +1737,7 @@
 
         // --- NovelAI 生成邏輯（char / item / scene）---
         _genNovelAI: async function(prompt, type, options = {}) {
-            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(); } catch (e) {}   // 生圖計數
+            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(options.use, type)); } catch (e) {}   // 生圖計數
             try { win.OS_USAGE && win.OS_USAGE.note({ source: 'novelai', type: type }); } catch (e) {}   // 📊 長期用量帳
             // 這一列選了某個 NAI 預設就用它那幾欄（_resolveConn 拼好的一份），不動全域設定——大廳換裝那種「暫時換掉再換回來」在並行時會互相蓋
             const cfg = options._naiCfg || this.config.novelai;
@@ -1963,7 +1970,7 @@
         // 🔥 異步版本 (給 Host/OS/VN_Core 使用)
         generateBackgroundAsync: async function(rawPrompt, options = {}) {
             if (win.OS_MOCK && win.OS_MOCK.on()) return win.OS_MOCK.img((options && options.use) || '背景');
-            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(); } catch (e) {}   // 生圖計數（背景）
+            // 生圖計數不在這裡記：下面交給哪個接口，那一支自己會記一次（以前這裡也記，背景一張算成兩張）
             // 🗂 這一列（options.use）改過的接口／畫風。直接改呼叫端那份 options：translatedPrompt 要寫回去給它
             if (options && options.use) rawPrompt = await this._applyUse(rawPrompt, options);
             console.log(`[ImageManager] 🚀 OS 接收原始 prompt: ${rawPrompt.substring(0, 50)}...`);

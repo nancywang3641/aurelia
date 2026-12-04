@@ -931,6 +931,20 @@
                     const u = win.AURELIA_USAGE;
                     uVal.textContent = u ? `${u.tText} 次 · 生圖 ${u.tImg}　（累計 ${u.text} / ${u.img}）` : '—';
                 }
+                // 本輪那幾次各是哪件事：文字記的是任務 id，照設置的任務名冊換成中文（查不到照原字），生圖記的是用途名
+                const uBy = document.getElementById('ctx-usage-by');
+                if (uBy) {
+                    const u = win.AURELIA_USAGE;
+                    const S = win.OS_SETTINGS || window.OS_SETTINGS;
+                    const tasks = (S && Array.isArray(S.LLM_TASKS)) ? S.LLM_TASKS : [];
+                    const nameOf = (k) => { if (!k) return '沒標記'; const t = tasks.find(x => x.id === k); return t ? t.name : k; };
+                    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                    const chips = (map, cls, label) => Object.keys(map || {}).sort((a, b) => map[b] - map[a])
+                        .map(k => `<span class="ctx-ub ${cls}">${esc(label(k))}<b>×${map[k]}</b></span>`).join('');
+                    const html = u ? chips(u.tBy, 'txt', nameOf) + chips(u.tImgBy, 'img', (k) => '生圖 · ' + (k || '其他')) : '';
+                    uBy.hidden = !html;
+                    if (uBy.__h !== html) { uBy.innerHTML = html; uBy.__h = html; }
+                }
 
                 // 細項拆解（來自酒館原生 itemizedPrompts；沒資料就隱藏）
                 const bd = this.breakdown;

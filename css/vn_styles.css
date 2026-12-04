@@ -1773,6 +1773,14 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         .ctx-bar-fill { height: 100%; width: 0%; border-radius: 2px; transition: width 0.4s ease, background 0.4s ease; background: #69db7c; }
         .ctx-bar-fill.warn  { background: #f6ad55; }
         .ctx-bar-fill.danger { background: #ff6b6b; }
+        /* 本輪 API · 生圖那行底下：這一輪各是哪件事叫的（劇情正文 ×1、狀態更新 ×2、生圖 · 立繪 ×3…） */
+        .ctx-usage-by { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin: 2px 0 4px; font-family: var(--font-sans); }
+        .ctx-usage-by[hidden] { display: none; }
+        .ctx-ub { display: inline-flex; align-items: baseline; gap: 4px; padding: 1px 7px; border: 1px solid rgba(212,175,55,0.22); color: #b9b2a2; font-size: 0.62rem; line-height: 1.6; white-space: nowrap; }
+        .ctx-ub b { color: #e8e2d8; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .ctx-ub.img { border-color: rgba(0,210,211,0.25); }
+        #vn-ctx-popup.ctx-side #ctx-usage-by { display: none !important; }
+        #vn-end-side .vne-ctx-side .ctx-ub { font-size: 12px; }
         .ctx-usage-text { font-size: 0.65rem; color: #777; text-align: right; margin-top: 2px; font-family: var(--font-sans); }
         .ctx-usage-text.warn   { color: #f6ad55; }
         .ctx-usage-text.danger { color: #ff6b6b; font-weight: bold; }

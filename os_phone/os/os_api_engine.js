@@ -322,12 +322,15 @@
 
     // ── 用量計數（CTX 面板用）：追蹤一輪劇情觸發幾次文字 API + 幾次生圖 ──
     //   tText/tImg = 本輪(本次主模型生成 → 下次生成之間)；text/img = 本次開啟累計。
-    win.AURELIA_USAGE = win.AURELIA_USAGE || {
-        text: 0, img: 0, tText: 0, tImg: 0,
-        bumpText: function () { this.text++; this.tText++; },
-        bumpImg:  function () { this.img++;  this.tImg++; },
-        newTurn:  function () { this.tText = 0; this.tImg = 0; }
-    };
+    //   tBy/tImgBy = 本輪每件事各幾次（CTX 那行底下列明細）：文字記任務 id（顯示時照 LLM_TASKS 換中文，查不到照原字），生圖記用途名。
+    //   方法每次載入都重掛（舊物件留著累計數字，換新版時方法跟著換）
+    win.AURELIA_USAGE = win.AURELIA_USAGE || { text: 0, img: 0, tText: 0, tImg: 0 };
+    Object.assign(win.AURELIA_USAGE, {
+        tBy: win.AURELIA_USAGE.tBy || {}, tImgBy: win.AURELIA_USAGE.tImgBy || {},
+        bumpText: function (what) { this.text++; this.tText++; const k = what || ''; this.tBy[k] = (this.tBy[k] || 0) + 1; },
+        bumpImg:  function (what) { this.img++;  this.tImg++;  const k = what || ''; this.tImgBy[k] = (this.tImgBy[k] || 0) + 1; },
+        newTurn:  function () { this.tText = 0; this.tImg = 0; this.tBy = {}; this.tImgBy = {}; }
+    });
 
     // ── 副/主模型輸出記錄環形緩衝（DEBUG 面板「副模型」「主模型」TAB 讀；每次呼叫存 prompt／原始輸出／狀態／耗時）──
     win.AURELIA_API_LOG = win.AURELIA_API_LOG || [];     // 🔥 全局：中央 chat 記「所有」文字呼叫(rec.cat=main/sec/aux + rec.route 用途)
@@ -461,9 +464,9 @@
         win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) {
             try {
                 if (dryRun) return;   // 🚫 dryRun 空跑非真 API 呼叫 → 別計次(免 API 次數算錯)
-                if (win.__AURELIA_SUMMARIZING) { win.AURELIA_USAGE.bumpText(); return; }
+                if (win.__AURELIA_SUMMARIZING) { win.AURELIA_USAGE.bumpText('大總結'); return; }
                 win.AURELIA_USAGE.newTurn();
-                win.AURELIA_USAGE.bumpText();
+                win.AURELIA_USAGE.bumpText('劇情正文');
             } catch (e) {}
         });
     })();
@@ -1472,7 +1475,7 @@
         },
 
         chat: async function(messages, config, onChunk, onFinish, onError, options = {}) {
-            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpText(); } catch (e) {}   // 文字 API 計數（副模型/PWA主模型/總結都走這）
+            try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpText((options && (options.task || options.label)) || (config && config.route) || ''); } catch (e) {}   // 文字 API 計數（副模型/PWA主模型/總結都走這），記是哪件事
             // 🔌 分流（唯一的一處）：呼叫端用 options.task 說這是哪件事；她在「哪件事走哪個模型」改過這件事，
             //    就把連線那幾欄換成使用者指定的那條。沒改過就原封不動——呼叫端自己組的設定（副模型沒填退回主模型、
             //    夾 maxTokens、關預設條目…）全部照舊，所以名冊加新的一列不會改到任何既有行為。
