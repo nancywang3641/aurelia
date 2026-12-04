@@ -158,7 +158,7 @@
         const can = S.canHatch(b);
         const tag = i.state === 'hatching' ? '<span class="snb-tag snb-t-run">' + _hatchingLabel(i) + '</span>' : '';
         return '<div class="snb-note ' + (i.state === 'hatching' ? 'snb-w is-pending' : 'snb-y') + '"><button class="snb-note-hit" data-snb="open-idea" data-id="' + esc(i.id) + '">' + tag + '<span class="snb-note-tx">' + esc(i.text) + '</span>' +
-            '<span class="snb-meta">' + esc(i.byName || '') + '・' + _ago(i.at) + '</span></button>' +
+            '<span class="snb-meta">' + esc(i.byName || '') + (i.hatchBy ? '・' + esc(i.hatchBy.name) + ' 挑來孵' : '') + '・' + _ago(i.at) + '</span></button>' +
             (i.state === 'wild' ? '<button class="snb-hatch" data-snb="hatch" data-id="' + esc(i.id) + '"' + (can ? '' : ' disabled') + '><i class="fa-solid fa-egg"></i>' + (can ? '孵化' : '先看完再孵') + '</button>' : '') + '</div>';
     }
     function _draftCard(d) {
@@ -220,7 +220,7 @@
     // ── 第二層：一個點子（從哪幾張素材來、放棄）──
     function _talkHtml(talk) {
         return (talk || []).map(t => '<div class="snb-msg' + (t.role === 'rae' ? ' is-rae' : '') + '"><span class="snb-ava">' + esc(t.role === 'rae' ? '妳' : String(t.name || '?').slice(0, 1)) + '</span><div><u>' +
-            (t.role === 'rae' ? '妳插一句' : esc(t.name) + (t.ready ? '・可以開始寫了' : '')) + '</u>' + esc(t.text) + '</div></div>').join('');
+            (t.role === 'rae' ? '妳插一句' : t.role === 'guest' ? esc(t.name) + '・旁聽插一段' : esc(t.name) + (t.ready ? '・可以開始寫了' : '')) + '</u>' + esc(t.text) + '</div></div>').join('');
     }
     async function _ideaPage(id) {
         const b = await S.getBoard();
@@ -233,7 +233,8 @@
         };
         return '<div class="snb-page">' + _pageHead(i.state === 'hatching' ? (i.dest ? _hatchingLabel(i).replace(/ \d.*$/, '') : (i.prev ? '回爐重寫中' : '寫稿中的點子')) : '野生點子') +
             '<div class="snb-front"><p>' + esc(i.text) + '</p>' + (i.keys && i.keys.length ? '<div class="snb-adds">' + i.keys.map(k => '<span>' + esc(k) + '</span>').join('') + '</div>' : '') +
-                (i.dest ? '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>交到：' + esc(_destText(i)) + '</p>' : '') + '</div>' +
+                (i.dest ? '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>交到：' + esc(_destText(i)) + '</p>' : '') +
+                (i.hatchBy ? '<p class="snb-dest-line"><i class="fa-solid fa-egg"></i>' + esc(i.hatchBy.name) + ' 挑來孵的' + (i.hatchWhy ? '：' + esc(i.hatchWhy) : '') + '</p>' : '') + '</div>' +
             (i.redo ? '<div class="snb-msg"><span class="snb-ava">妳</span><div><u>回爐的理由</u>' + esc(i.redo) + '</div></div>' : '') +
             (talking ? '<h4 class="snb-h4"><i class="fa-solid fa-comments"></i>討論</h4>' +
                 ((i.talk || []).length ? '<div class="snb-talk">' + _talkHtml(i.talk) + '</div>' : '<div class="snb-quiet">還沒開始，下一班的人會先講</div>') +
@@ -536,7 +537,16 @@
                 st.times.map(t => '<span class="snb-time">' + t + '<button data-snb="del-time" data-t="' + t + '" aria-label="刪掉 ' + t + '"><i class="fa-solid fa-xmark"></i></button></span>').join('') +
                 (st.times.length ? '' : '<span class="snb-quiet">還沒排</span>') +
                 (st.times.length < 6 ? '<button class="snb-add" data-snb="add-time" aria-label="加一個時間"><i class="fa-solid fa-plus"></i></button>' : '') + '</div>' +
+                '<div class="snb-row"><span>點子讓值班的人自己挑來孵<small>交去哪也他們定；妳照樣能自己按孵化</small></span><button class="snb-switch" role="switch" aria-checked="' + (st.autoHatch ? 'true' : 'false') + '" data-snb="auto-hatch"><i></i></button></div>' +
                 '<button class="snb-now" data-snb="now"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="fa-solid fa-spinner fa-spin"></i>上班中…' : '<i class="fa-solid fa-bell"></i>現在叫下一位上班') + '</button></div>';
+            // 👂 旁聽：開放給沒排班的人，討論那幾班會找一位插一段
+            const gOn = x => st.guests.some(g => g.id === x.id && g.type === x.type);
+            const gChip = x => '<button class="snb-cand' + (gOn(x) ? ' is-on' : '') + '" data-snb="guest" data-type="' + x.type + '" data-id="' + esc(x.id) + '" aria-pressed="' + (gOn(x) ? 'true' : 'false') + '">' +
+                (gOn(x) ? '<i class="fa-solid fa-check snb-cand-ok" aria-hidden="true"></i>' : '') + '<span class="snb-cface" data-cface="' + esc(x.type + ':' + x.id) + '"><i class="fa-solid fa-user"></i></span><span>' + esc(x.name) + '</span></button>';
+            const others = [].concat(c.xiaoji, c.dormReady ? c.dorm : []).filter(x => taken.indexOf(x.id) < 0);
+            h += '<div class="snb-sh"><b><i class="fa-solid fa-ear-listen"></i>旁聽</b><small>' + st.guests.length + ' 位</small></div>' +
+                '<div class="snb-block"><p class="snb-foot">開放給沒排班的人：討論那幾班，值班的人講完會找一位還沒講過的插一段（那班多叫一次模型）。</p>' +
+                (others.length ? '<div class="snb-grid">' + others.map(gChip).join('') + '</div>' : '<div class="snb-quiet">值班那兩格以外沒有別人了</div>') + '</div>';
         }
         h += '<div class="snb-sh"><b><i class="fa-solid fa-clipboard-list"></i>值班紀錄</b><small>' + log.length + ' 班</small></div>' +
             (log.length ? log.map(r => '<div class="snb-shift' + (r.error ? ' is-err' : r.did === 'idle' ? ' is-quiet' : '') + '"><b>' + _when(r.at) + '・' + esc(r.who.name) + '・' + esc(S.JOBS[r.did] || '') + '</b>' +
@@ -544,9 +554,8 @@
                 : '<div class="snb-quiet">還沒有人上過班。</div>') + '</div>';
         _after = body => {
             st.slots.forEach((p, i) => { if (p) S.faceOf(p).then(u => { const el = body.querySelector('[data-face="' + i + '"]'); if (u && el) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); });
-            if (_pickFor >= 0) [].concat(c.xiaoji, c.dorm).forEach(x => S.faceOf(x).then(u => {
-                const el = [].find.call(body.querySelectorAll('[data-cface]'), e => e.getAttribute('data-cface') === x.type + ':' + x.id);
-                if (u && el) el.innerHTML = '<img alt="" src="' + esc(u) + '">';
+            if (_pickFor >= 0 || st.slots.some(Boolean)) [].concat(c.xiaoji, c.dorm).forEach(x => S.faceOf(x).then(u => {
+                if (u) [].forEach.call(body.querySelectorAll('[data-cface]'), e => { if (e.getAttribute('data-cface') === x.type + ':' + x.id) e.innerHTML = '<img alt="" src="' + esc(u) + '">'; });   // 挑人那排和旁聽那排可能同一位
             }));
         };
         return h;
@@ -619,6 +628,13 @@
             said(await S.setSlot(+t.dataset.i, x)); _pickFor = -1; return _render();
         }
         if (k === 'on') { const st = await S.getStaff(); await S.setOn(!st.on); return _render(); }
+        if (k === 'auto-hatch') { const st = await S.getStaff(); await S.setAutoHatch(!st.autoHatch); return _render(); }
+        if (k === 'guest') {
+            const c = await S.candidates();
+            const x = [].concat(c.xiaoji, c.dorm).find(y => y.type === t.dataset.type && y.id === id);
+            if (!x) return;
+            said(await S.toggleGuest(x)); return _render();
+        }
         if (k === 'del-time') { const st = await S.getStaff(); await S.setTimes(st.times.filter(x => x !== t.dataset.t)); return _render(); }
         if (k === 'add-time') {
             const inp = win.document.createElement('input');

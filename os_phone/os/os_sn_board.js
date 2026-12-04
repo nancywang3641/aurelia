@@ -26,7 +26,7 @@
     const BRIEF_TITLE = 'SN 上班須知';
     const KINDS = { faction: '勢力', place: '地點', person: '人物', conflict: '衝突', rule: '規矩' };
     const JOBS = { check: '挑毛病', fin_world: '收尾：世界檔案', fin_wcheck: '收尾：挑世界檔案的毛病', fin_achv: '收尾：成就',
-        fin_vars: '收尾：狀態欄和旅人提示', fin_panel: '收尾：結束畫面', fin_theme: '收尾：劇情主題', write: '寫稿', talk: '討論', plan: '寫企劃書', combine: '湊點子', clip: '剪素材', idle: '沒事做' };
+        fin_vars: '收尾：狀態欄和旅人提示', fin_panel: '收尾：結束畫面', fin_theme: '收尾：劇情主題', write: '寫稿', talk: '討論', hatch: '挑點子孵化', plan: '寫企劃書', combine: '湊點子', clip: '剪素材', idle: '沒事做' };
     // 企劃要交到哪裡（孵化時選）。這版只開世界門；另外兩個掛著寫「之後」。沒有 dest 的是一版的稿（收進世界書）
     //   二版設計書 docs/sn_board_design_v2.md（只在本機）；10-14 方向：使用者玩其他劇情時，小機們可以提前規劃新世界門或委託卡
     // card＝世界門那幾本書裡、住在某個地方的一張角色卡（一個人＋他的事）：挑書挑地方才孵得了，寫好交給世界門掛上（OS_WORLDGATE.receiveCard）
@@ -138,6 +138,12 @@
         const h = b.ideas.find(x => x.state === 'hatching');
         if (h && h.dest) return (!h.talkDone && !(o && o.solo)) ? { kind: 'talk', ideaId: h.id, dest: h.dest } : { kind: 'plan', ideaId: h.id, dest: h.dest };
         if (h) return { kind: 'write', ideaId: h.id };
+        // 🥚 孵化交給主幹（staff.autoHatch）：有野生點子、沒在孵的、等妳看的沒滿 → 這班挑一個開工（交去哪也自己定）
+        //   連兩班挑不成的那批點子標 autoSkip，留給她自己孵
+        if (o && o.autoHatch && canHatch(b)) {
+            const pool = b.ideas.filter(x => x.state === 'wild' && !x.autoSkip);
+            if (pool.length) return { kind: 'hatch', ideaIds: pool.map(x => x.id) };
+        }
         const wild = b.ideas.filter(x => x.state === 'wild').length;
         if (b.materials.length >= CAPS.COMBINE_AT && wild < CAPS.IDEAS) {
             const order = b.materials.filter(m => m.by === 'rae').concat(b.materials.filter(m => m.by !== 'rae'));
@@ -298,6 +304,23 @@
             if (!title || !front || !front.body || !entries.length) return no(x.cut ? '稿寫到一半被切掉了（回覆太長）' : '稿缺標題、方向或條目');
             return { ok: true, draft: { title, front: _cutBlock(_plain(front.body), LEN.FRONT), entries, note: note ? _cut(_plain(note.body), LEN.NOTE) : '' }, say };
         }
+        if (kind === 'hatch') {
+            const x = _tag(t, 'hatch');
+            if (!x) return no('沒挑點子');
+            const ids = job.ideaIds || [];
+            const n = _nums(_attr(x.attrs, 'idea'))[0];
+            if (!(n >= 1 && n <= ids.length)) return no('挑的點子編號不在清單上');
+            const dest = String(_attr(x.attrs, 'dest') || '').trim().toLowerCase();
+            if (OPEN_DESTS.indexOf(dest) < 0) return no('交去哪沒寫成 card 或 gate');
+            const why = _cut(_plain(x.body), LEN.NOTE);
+            if (dest !== 'card') return { ok: true, hatch: { ideaId: ids[n - 1], dest, why }, say };
+            const Z = _g('OS_ZH'), zk = v => (Z && Z.key) ? Z.key(v) : _one(v).replace(/\s/g, '');
+            const bn = zk(_attr(x.attrs, 'book')), pn = zk(_attr(x.attrs, 'place'));
+            const bk = (ctx && ctx.books || []).find(v => zk(v.name) === bn) || null;
+            const place = bk ? (bk.places || []).find(v => zk(v) === pn) : '';
+            if (!bk || !place) return no('角色卡挑的書或地方對不上');
+            return { ok: true, hatch: { ideaId: ids[n - 1], dest, where: { uid: bk.uid, name: bk.name, place }, why }, say };
+        }
         if (kind === 'talk') {
             const x = _tagOrCut(t, 'talk');
             const body = x ? _cutBlock(_plain(x.body), LEN.TALK) : '';
@@ -412,6 +435,21 @@
                 state: o.solo ? 'wait' : 'check', unchecked: !!o.solo, peeked: false, at: now };
             b.drafts.push(d);
             return { ok: true, board: b, text: '寫了稿「' + d.title + '」', waitTitle: o.solo ? d.title : '' };
+        }
+        if (job.kind === 'hatch') {
+            const r = hatch(b, p.hatch.ideaId, p.hatch.dest, p.hatch.where);
+            if (!r.ok) return fail(r.why);
+            const idea = b.ideas.find(i => i.id === p.hatch.ideaId);
+            idea.hatchBy = { id: who.id, name: who.name };
+            if (p.hatch.why) idea.hatchWhy = p.hatch.why;
+            const to = p.hatch.dest === 'card' ? '住進「' + p.hatch.where.name + '」的' + p.hatch.where.place : '做成世界門的一個世界';
+            return { ok: true, board: b, text: '挑了「' + _cut(idea.text, 16) + '」孵化，' + to };
+        }
+        if (job.kind === 'talk' && job.guest) {   // 旁聽的插一段：不算值班那兩位的段數、他說可以也不算數
+            const idea = b.ideas.find(i => i.id === job.ideaId && i.state === 'hatching');
+            if (!idea) return fail('那個點子已經不在了');
+            idea.talk = (idea.talk || []).concat([{ by: who.id, name: who.name, role: 'guest', text: p.talk.text, at: now }]);
+            return { ok: true, board: b, text: who.name + '旁聽插了一段' };
         }
         if (job.kind === 'talk') {
             const idea = b.ideas.find(i => i.id === job.ideaId && i.state === 'hatching');
@@ -821,7 +859,8 @@
         const U = user || '她';
         ctx = ctx || {};
         const sys = (who.sys ? who.sys + '\n\n' : '你是' + who.name + '。\n') +
-            '今天你在 SN 公司 32 樓的研討室值白板的班。白板是' + U + '的：大家在上面剪素材、湊點子、討論，再寫成稿或企劃書；' + U + '看過說好，稿才會寫進她的世界書，企劃書才會交給世界門的愛麗絲。\n' +
+            (job.guest ? '今天你沒排白板的班，路過 SN 公司 32 樓的研討室，被拉進來旁聽一段討論、插一段話（值班的是' + (job.mains || []).join('、') + '）。' : '今天你在 SN 公司 32 樓的研討室值白板的班。') +
+            '白板是' + U + '的：大家在上面剪素材、湊點子、討論，再寫成稿或企劃書；' + U + '看過說好，稿才會寫進她的世界書，企劃書才會交給世界門的愛麗絲。\n' +
             '這一班只做下面交代的那一件事，照格式交回來就下班，格式以外的話不用寫。\n\n' +
             // 宿舍住戶：附他最近在別的地方做過的事（橋給的，醒來時看到的同一段）。挑毛病、收尾那幾件不附
             (ctx.timeline && TIMELINE_JOBS.indexOf(job.kind) >= 0
@@ -857,6 +896,19 @@
                     '人物那條要讓故事裡的 AI 第一次碰到他就演得出來，寫到：名字或外號（不能只用職業或身分關係當稱呼）、住在哪一區、靠什麼過活、從哪裡來、怎麼變成現在這樣、個性跟說話的樣子、跟誰有牽扯、他想要什麼或怕什麼。',
                 '・note：給挑毛病那位同事的一句話。',
                 '格式：', '<draft title="稿的名字，十個字以內">', '<front>方向</front>', '<entry kind="種類" name="條目標題" keys="詞,詞">內容</entry>', '<note>一句話</note>', '</draft>', SAY_FMT);
+        } else if (job.kind === 'hatch') {
+            const pool = (job.ideaIds || []).map(id => b.ideas.find(x => x.id === id)).filter(Boolean);
+            const books = (ctx.books || []).filter(x => x && x.name && (x.places || []).length);
+            L.push('【這班：挑點子孵化】',
+                '白板上有這些野生點子，挑一個開工（孵化）。挑你覺得最有東西可寫、最可能長成好玩故事的那個：',
+                pool.map((i, n) => (n + 1) + '. ' + i.text + (i.from && i.from.length ? '（素材：' + i.from.map(m => m.text).join('／') + '）' : '')).join('\n'),
+                '再決定它要交去哪：',
+                books.length ? '・card＝角色卡：住進世界門某一本書的某個地方，寫一個住在那裡的人＋他身上正在發生的事。點子放得進下面哪本書、哪個地方，就優先做角色卡：\n' +
+                    books.map(x => '「' + x.name + '」的地方：' + x.places.join('、')).join('\n') : '',
+                '・gate＝世界門：點子撐得起一整個新世界' + (books.length ? '、哪本書都放不進' : '') + '，才做成一個新的世界。',
+                U + '放棄過這些，別挑類似的：', dropped,
+                '格式（只交這一行）：',
+                '<hatch idea="點子編號" dest="' + (books.length ? 'card 或 gate' : 'gate') + '"' + (books.length ? ' book="書名（card 才寫）" place="那本書裡的地方（card 才寫，照上面寫的一字不差）"' : '') + '>一兩句：為什麼挑它、打算往哪個方向做</hatch>', SAY_FMT);
         } else if (job.kind === 'talk') {
             const i = b.ideas.find(x => x.id === job.ideaId) || { text: '', from: [], talk: [] };
             const talk = i.talk || [];
@@ -865,6 +917,7 @@
             if (i.from && i.from.length) L.push('點子是從這些素材湊的：', i.from.map(m => '・' + m.text + (m.why ? '（' + m.why + '）' : '')).join('\n'));
             L.push('到目前為止的討論：', talk.length ? _talkText(talk, U) : '（還沒有，你是第一個）');
             if (talk.length && talk[talk.length - 1].role === 'rae') L.push(U + '剛在討論裡插了一句（最後那條），你這一段要先回應她。');
+            if (job.guest) L.push('你是旁聽的，不用照下面每件講，挑一件你最有話說的就好：從你自己的經驗看，值班那兩位漏了什麼、哪裡你不同意、或你想到哪個更好玩的方向。ready 照實寫，但最後由值班的人決定。');
             if (i.dest === 'card') L.push((talk.some(t => t.role === 'talk') ? '這一段接著上一段講，可以同意也可以反對。' : '你先開頭。') + '挑幾件講，不用每件都講：',
                 '・這個人最有意思的是什麼、他為什麼會住在「' + i.place + '」、靠什麼過活',
                 '・他身上正在發生什麼事，' + U + '碰上會怎樣、她能怎麼插手',
@@ -1043,7 +1096,9 @@
     }
 
     // ── 資料（OS_DB 通用資料，不升版）──────────────────────────────
-    const DEF_STAFF = { slots: [null, null], times: ['12:00', '20:00'], next: 0, on: false, lastAt: 0, running: 0, runningJob: '', runningWho: '', lastVisit: 0, unread: false, says: {}, fail: null };
+    // autoHatch＝孵化交給主幹（值班兩格）；guests＝旁聽名單：討論那幾班，值班的人講完，挑一位還沒在這個點子講過話的插一段（一班多一通）
+    const GUEST_MAX = 6;
+    const DEF_STAFF = { slots: [null, null], guests: [], autoHatch: true, times: ['12:00', '20:00'], next: 0, on: false, lastAt: 0, running: 0, runningJob: '', runningWho: '', lastVisit: 0, unread: false, says: {}, fail: null };
     const RUN_STALE = 20 * 60000;   // 「上班中」超過這麼久當作沒在跑（分頁中途被關）。要比每一種逾時都長（阿洛畫宣傳片那件最長，15 分鐘）
     const _cfg = { XIAOJI_TIMEOUT: 180000, XIAOJI_LONG_TIMEOUT: 480000, DORM_TIMEOUT: 480000, DORM_ART_TIMEOUT: 900000, VIDEO_TIMEOUT: 240000, YT_TIMEOUT: 30000 };
     const VIDEO_TASK = 'sn_board_video';   // 名冊 LLM_TASKS 那一列「白板看影片／讀歌詞」
@@ -1063,6 +1118,8 @@
         try { v = await _get('staff', null); } catch (e) {}
         const o = Object.assign({}, DEF_STAFF, (v && typeof v === 'object') ? v : {});
         o.slots = [0, 1].map(i => (Array.isArray(o.slots) && o.slots[i]) || null);
+        o.guests = (Array.isArray(o.guests) ? o.guests : []).filter(g => g && g.id && g.type).slice(0, GUEST_MAX);
+        o.autoHatch = o.autoHatch !== false;
         o.times = _normTimes(o.times);
         return o;
     }
@@ -1157,6 +1214,30 @@
         return { ok: true };
     }
     function setOn(on) { return saveStaff({ on: !!on, lastAt: Date.now() }); }
+    function setAutoHatch(on) { return saveStaff({ autoHatch: !!on }); }
+    // 旁聽名單：開放／收回一位（值班那兩格的人不用另外開）
+    async function toggleGuest(pick) {
+        const st = await getStaff();
+        if (!pick || !pick.id) return { ok: false, why: '找不到這位' };
+        const has = st.guests.some(g => g.id === pick.id && g.type === pick.type);
+        if (!has && st.guests.length >= GUEST_MAX) return { ok: false, why: '旁聽最多 ' + GUEST_MAX + ' 位' };
+        const guests = has ? st.guests.filter(g => !(g.id === pick.id && g.type === pick.type))
+            : st.guests.concat([{ type: pick.type, id: pick.id, name: pick.name, base: pick.base }]);
+        await saveStaff({ guests });
+        return { ok: true, on: !has };
+    }
+    // 這一段討論找誰旁聽：名單上、不在值班那兩格、還沒在這個點子講過話的，隨機一位；宿舍住戶額度到上限的跳過
+    async function _guestFor(st, idea) {
+        const spoke = new Set((idea && idea.talk || []).map(t => t.by));
+        const slotIds = st.slots.filter(Boolean).map(p => p.id);
+        const pool = st.guests.filter(g => slotIds.indexOf(g.id) < 0 && !spoke.has(g.id));
+        while (pool.length) {
+            const g = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+            if (g.type === 'dorm' && await _dormParked(g.id)) continue;
+            return g;
+        }
+        return null;
+    }
     async function setTimes(times) { const st = await getStaff(); return saveStaff({ times, lastAt: Math.max(st.lastAt || 0, Date.now()) }); }
 
     // 上班當下找人：還在不在、用什麼身分說話、走哪條
@@ -1547,7 +1628,7 @@
             const before = JSON.stringify(b.drafts);
             unstick(b, solo ? pick.id : null);
             if (JSON.stringify(b.drafts) !== before) await saveBoard(b);
-            return { job: pickJob(b, pick, { solo, kit }), board: b };
+            return { job: pickJob(b, pick, { solo, kit, autoHatch: st.autoHatch }), board: b };
         });
         rec.did = plan.job.kind;
         if (rec.did === 'idle') {
@@ -1578,6 +1659,7 @@
                 const refs = (job.kind === 'write' || job.kind === 'check') ? await worldRefs(refTerms(job, board)) : [];
                 const ctx = (job.kind === 'plan' && job.dest !== 'card') ? { usedNames: await _gateNames() } : {};
                 if (job.dest === 'card') ctx.book = await _cardBook(job, board);
+                if (job.kind === 'hatch') ctx.books = await bookList();
                 ctx.kit = kit;
                 ctx.timeline = timeline;
                 try { ctx.brief = await shiftBrief(); } catch (e) {}
@@ -1601,12 +1683,37 @@
                 done.push(r.text); if (p.say) rec.say = p.say; waitTitle = r.waitTitle || '';
                 // 🧾 收尾：這份還沒收完就同一班、同一個人接著做下一件（一件一通）；輪到要另一位挑毛病就停，下一班換人接
                 if (!/^fin_/.test(job.kind) || waitTitle) break;
-                const nj = pickJob(await getBoard(), pick, { solo, kit });
+                const nj = pickJob(await getBoard(), pick, { solo, kit, autoHatch: st.autoHatch });
                 if (!/^fin_/.test(nj.kind) || nj.draftId !== job.draftId) break;
                 job = nj; rec.did = nj.kind;
                 await saveStaff({ running: Date.now(), runningJob: nj.kind, runningWho: pick.id });   // 一班拖長了：上班中的記號跟著更新，不然十分鐘後被當成當掉
             }
             rec.ok = true;
+            // 👂 旁聽：值班的人講完這段討論，找一位旁聽的插一段（失敗不算這班沒上成，只記一句）
+            if (job.kind === 'talk') {
+                try {
+                    const g = await _guestFor(st, (await getBoard()).ideas.find(i => i.id === job.ideaId));
+                    if (g) {
+                        const gw = await resolve(g);
+                        if (gw) {
+                            await saveStaff({ running: Date.now(), runningJob: 'talk', runningWho: g.id });
+                            const gjob = Object.assign({}, job, { guest: true, mains: st.slots.filter(Boolean).map(p => p.name) });
+                            const gctx = { kit, timeline: gw.type === 'dorm' ? await _dormTimeline(gw.id) : '' };
+                            if (job.dest === 'card') gctx.book = await _cardBook(job, await getBoard());
+                            try { gctx.brief = await shiftBrief(); } catch (e) {}
+                            const gmsgs = buildMessages(gjob, gw, await getBoard(), [], gw.user, gctx);
+                            const greply = gw.type === 'xiaoji' ? await _callXiaoji(gw, gmsgs, 'talk') : await _callDorm(gw, gmsgs);
+                            const gp = parseReply(greply, gjob, gctx);
+                            const gr = gp.ok ? await _lockData(async () => { const res = applyResult(await getBoard(), gjob, gp, gw, Date.now(), {}); if (res.ok) await saveBoard(res.board); return res; }) : gp;
+                            done.push(gr.ok ? gr.text : g.name + '旁聽沒插上話（' + (gr.why || '') + '）');
+                            if (gr.ok) {
+                                const mem = { text: '沒排班，被拉進去旁聽一段討論、插了一段話', say: gp.say || '' };
+                                if (g.type === 'xiaoji') _remember(g.id, mem); else _rememberDorm(g, mem, Date.now() - 60000);
+                            }
+                        }
+                    }
+                } catch (e) { done.push('旁聽那段沒成：' + String((e && e.message) || e).slice(0, 60)); }
+            }
         } catch (e) {
             rec.error = String((e && e.message) || e).replace(/^[A-Z_]+:/, '').slice(0, 120);
         }
@@ -1618,7 +1725,8 @@
         // 寫稿／挑毛病那種「同一件」連著失敗：每一班都會挑到同一件、每一班都花一通 → 連兩班就停手（放回去、告訴她）
         //   收尾看的是「卡在哪一件」（job＝這班最後做的那件）
         const failKey = (job.kind === 'write' || job.kind === 'talk' || job.kind === 'plan') ? job.kind + ':' + job.ideaId
-            : (job.kind === 'check' || /^fin_/.test(job.kind)) ? job.kind + ':' + job.draftId : '';
+            : (job.kind === 'check' || /^fin_/.test(job.kind)) ? job.kind + ':' + job.draftId
+            : job.kind === 'hatch' ? 'hatch:' + (job.ideaIds || []).join(',') : '';
         let fail = capped ? (st.fail || null) : null, gaveUp = '';   // 撞上限那班不動之前的失敗次數
         if (!rec.ok && failKey && !capped) {
             const n = (st.fail && st.fail.key === failKey ? st.fail.n : 0) + 1;
@@ -1663,6 +1771,12 @@
                 delete i.dest; delete i.talk; delete i.talkDone;
                 await saveBoard(b);
                 return '「' + _cut(i.text, 16) + '」連兩班都沒' + (job.kind === 'talk' ? '討論成' : '寫成') + '，先放回野生點子；想再試就再按孵化。';
+            }
+            if (job.kind === 'hatch') {   // 連兩班挑不成：這批點子留給她自己孵，主幹之後只挑新湊出來的
+                const ids = new Set(job.ideaIds || []);
+                b.ideas.forEach(i => { if (ids.has(i.id) && i.state === 'wild') i.autoSkip = true; });
+                await saveBoard(b);
+                return '主幹連兩班都沒挑成點子，現在這幾個野生點子留給妳自己孵。';
             }
             if (job.kind === 'check') {
                 const d = b.drafts.find(x => x.id === job.draftId && x.state === 'check');
@@ -1874,7 +1988,7 @@
 
     const OS_SN_BOARD = {
         BOOK, KINDS, JOBS, CAPS, DESTS, OPEN_DESTS, ENDING_KINDS, _cfg,
-        getStaff, saveStaff, getBoard, waitingNow, shifts, act, visit, wake, candidates, setSlot, setOn, setTimes, resolve, faceOf, lookOf, onChange,
+        getStaff, saveStaff, getBoard, waitingNow, shifts, act, visit, wake, candidates, setSlot, setOn, setTimes, setAutoHatch, toggleGuest, GUEST_MAX, resolve, faceOf, lookOf, onChange,
         waitCount, canHatch, countText, isAsleep, canWatch,
         runShift, tick, start, worldRefs, shiftBrief, isBusy: () => !!_busy,
         prepareWorld, commitWorld, undoWorld, attach, isAttached, deliverGate, takeBackGate, gateStatus, bookList, countPlan, planCountText, seedText: _seedText,
