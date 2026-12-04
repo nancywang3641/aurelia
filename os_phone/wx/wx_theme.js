@@ -268,12 +268,9 @@
             .wx-tool-chip { flex-shrink: 0; margin-left: auto; padding-left: 8px; font-weight: 700; opacity: .6; }
             .wx-tool-prop.is-wait .wx-tool-chip { color: var(--wx-accent); opacity: 1; }
             /* 它現在是一顆真泡泡（.wx-bubble-content），只要調泡泡內的排版就好 */
-            .wx-typing-indicator { display: flex; align-items: center; gap: 7px; padding: 12px 14px; }
-            .wx-typing-dots-wrap { display: flex; gap: 4px; align-items: center; }
-            .wx-typing-dots-wrap span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.5; display: inline-block; animation: wx-dot-bounce 1.1s infinite ease-in-out; }
-            .wx-typing-dots-wrap span:nth-child(2) { animation-delay: 0.18s; }
-            .wx-typing-dots-wrap span:nth-child(3) { animation-delay: 0.36s; }
-            @keyframes wx-dot-bounce { 0%,80%,100%{transform: translateY(0); opacity: 0.35} 40%{transform: translateY(-4px); opacity: 0.85} }
+            /* 等待中＝全站共用的準星（core/aurelia_seek.js），顏色跟泡泡字色走。泡泡上下留白收小，跟一行字的泡泡差不多高 */
+            .wx-typing-indicator { display: flex; align-items: center; gap: 7px; padding: 6px 12px; }
+            .wx-typing-seek { display: flex; align-items: center; --seek-px: 20px; opacity: .85; }
             /* .wx-typing-label 已停用：群聊要顯示誰在打字改用 .wx-group-name，跟一般訊息同一條 */
             .wx-footer-wrapper { position: absolute; bottom: 0; width: 100%; display: flex; flex-direction: column; background: var(--wx-bar); border-top: 1px solid var(--wx-line-strong); z-index: 5; transition: bottom 0.2s; padding-bottom: var(--aps-safe-bottom, 0px); }
             .wx-input-bar { display: flex; align-items: center; padding: 8px 10px; min-height: 50px; box-sizing: border-box; color: var(--wx-bar-ink, var(--wx-ink)); }

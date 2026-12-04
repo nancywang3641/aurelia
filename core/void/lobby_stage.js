@@ -2724,7 +2724,7 @@
             '<div class="lcm-title"><i class="fa-solid fa-map-location-dot"></i> ' +
               (locked ? '快轉——點地圖上的地標' : '快轉——點地圖上任何地方') +
               '<button class="lcm-close"><i class="fa-solid fa-xmark"></i></button></div>' +
-            '<div class="lcm-map is-loading" style="width:' + Math.round((SCENES.city.mapW || MAP_W0) * K) + 'px;height:' + Math.round(MAP_H * K) + 'px"><span class="lcm-wait">地圖載入中…</span></div>' +
+            '<div class="lcm-map is-loading" style="width:' + Math.round((SCENES.city.mapW || MAP_W0) * K) + 'px;height:' + Math.round(MAP_H * K) + 'px"><span class="lcm-wait">' + (window.AureliaSeek ? window.AureliaSeek.html('mid') : '') + '<b>地圖載入中…</b></span></div>' +
             '<div class="lcm-chips">' +
               chips.map(c => '<button class="lcm-chip" data-go="' + c[0] + '"' + (S.scene === c[0] ? ' disabled' : '') + '>' + c[1] + '</button>').join('') +
             '</div>';
@@ -2928,7 +2928,7 @@
         pop.innerHTML = '<section class="asw-pop-card" role="dialog" aria-label="客人名稱排除名單">' +
             '<header class="asw-pop-head"><strong>客人名稱排除名單</strong>' +
             '<button type="button" class="asw-pop-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></header>' +
-            '<div class="asw-pop-body"><div class="asw-hint">讀取中…</div></div></section>';
+            '<div class="asw-pop-body"><div class="asw-hint asw-wait">' + (window.AureliaSeek ? window.AureliaSeek.html('tiny', { px: 18 }) : '') + '讀取中…</div></div></section>';
         host.appendChild(pop);
         const body = pop.querySelector('.asw-pop-body');
         // Esc 只關這一層：設置窗自己也聽 Esc（會整個關掉），這裡在最前面（window 捕獲）接走、擋下來

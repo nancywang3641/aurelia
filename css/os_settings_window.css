@@ -483,6 +483,8 @@ label.asw-row { cursor: pointer; }
 .asw-chip:hover { border-color: var(--asw-accent); }
 .asw-chip.is-on { background: var(--asw-chip-on-bg); border-color: var(--asw-chip-on-bg); color: var(--asw-chip-on-ink); font-weight: 700; }
 .asw-hint { color: var(--asw-sub); font-size: var(--asw-fs-small); line-height: 1.6; }
+.asw-wait { display: flex; align-items: center; gap: 8px; }
+.asw-wait .au-seek { color: var(--asw-accent); }   /* 等待中＝全站共用的準星（core/aurelia_seek.js） */
 /* 多行字（導演重點、導演稿）：跟輸入框同一套顏色和圓角 */
 .asw-text {
     display: block; width: 100%; min-width: 0; min-height: 7.5em; margin: 0; padding: 10px 12px; resize: vertical;

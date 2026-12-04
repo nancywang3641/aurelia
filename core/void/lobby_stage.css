@@ -382,7 +382,9 @@
 .lcm-spot:hover { border-color:#4a78d8; background:rgba(74,120,216,.15); }
 .lcm-spot:hover span { background:#23315e; color:#fff; }
 .lcm-map.is-loading .lcm-obj, .lcm-map.is-loading .lcm-spot { visibility:hidden; }
-.lcm-wait { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:#6b7590; font-size:12px; letter-spacing:1px; }
+.lcm-wait { position:absolute; inset:0; display:none; flex-direction:column; gap:10px; align-items:center; justify-content:center; color:#6b7590; font-size:12px; letter-spacing:1px; }
+.lcm-wait b { font-weight:400; }
+.lcm-wait .au-seek { color:#2f5fc4; }   /* 等待中＝全站共用的準星（core/aurelia_seek.js） */
 .lcm-map.is-loading .lcm-wait { display:flex; }
 .lcm-chips { display:flex; gap:6px; padding-top:9px; flex-wrap:wrap; }
 /* 地點名不准斷成兩行（11-18：「占卜小屋」被拆成兩行）：放不下就整顆換到下一排 */

@@ -178,7 +178,7 @@
             const vt = window.VoidTerminal || (window.parent || window).VoidTerminal;
             if (!vt || !vt.recompressTheaterLog) return;
             const old = btn.innerHTML; btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 整理中…';
+            btn.innerHTML = (window.AureliaSeek ? window.AureliaSeek.html('tiny', { px: 16 }) : '') + ' 整理中…';   // 等待中＝全站共用的準星（core/aurelia_seek.js）
             let res = { ok: false, msg: '整理失敗' };
             try { res = await vt.recompressTheaterLog(); } catch (e) {}
             btn.disabled = false; btn.innerHTML = old;

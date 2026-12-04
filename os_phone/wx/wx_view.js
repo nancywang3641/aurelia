@@ -474,7 +474,7 @@
             if (msg.isLoading) {
                 const _tAvatar = /class="/.test(dbDataAttr) ? dbDataAttr.replace('class="', 'class="pbub-avatar ') : `${dbDataAttr} class="pbub-avatar"`;
                 const _tWho = (safeChat.isGroup && msg.sender) ? `<div class="wx-group-name">${_attr(msg.sender)}</div>` : '';
-                return `<div class="wx-msg-row you pbub-row pbub-other ${animClass}" style="${opacityStyle}" data-loading="true"><div style="${avatarStyle}" ${_tAvatar}></div><div class="pbub-wrap wx-bubble-wrap">${_tWho}<div class="wx-bubble-content pbub-bubble wx-typing-indicator"><div class="wx-typing-dots-wrap"><span></span><span></span><span></span></div></div></div></div>`;
+                return `<div class="wx-msg-row you pbub-row pbub-other ${animClass}" style="${opacityStyle}" data-loading="true"><div style="${avatarStyle}" ${_tAvatar}></div><div class="pbub-wrap wx-bubble-wrap">${_tWho}<div class="wx-bubble-content pbub-bubble wx-typing-indicator"><div class="wx-typing-seek">${window.AureliaSeek ? window.AureliaSeek.html('tiny') : ''}</div></div></div></div>`;
             }
 
             const side = msg.isMe ? 'me' : 'you';

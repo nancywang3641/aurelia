@@ -45,7 +45,6 @@
         'radial-gradient(120% 90% at 92% 6%,rgba(178,166,132,.20),transparent 58%),',
         'radial-gradient(140% 100% at 50% 108%,rgba(96,140,192,.30),transparent 66%);',
         '--vsl-line:rgba(90,126,168,.22);--vsl-line-on:rgba(90,126,168,.38);',
-        '--vsl-mark:rgba(90,126,168,.14);--vsl-mark-in:rgba(90,126,168,.10);',
         '--vsl-title:#2f4864;--vsl-sub:rgba(78,112,152,.58);--vsl-val:#24557f;--vsl-foot:rgba(78,112,152,.42);',
         '--vsl-track:rgba(90,126,168,.20);--vsl-bar:linear-gradient(90deg,rgba(74,134,196,.30),#3d7cbe);',
         '--vsl-dot:#2a6aa8;--vsl-dot-glow:rgba(61,124,190,.85);',
@@ -61,7 +60,6 @@
         'radial-gradient(120% 90% at 92% 6%,rgba(120,96,52,.16),transparent 58%),',
         'radial-gradient(140% 100% at 50% 108%,rgba(52,84,120,.30),transparent 66%);',
         '--vsl-line:rgba(143,184,216,.14);--vsl-line-on:rgba(143,184,216,.26);',
-        '--vsl-mark:rgba(143,184,216,.08);--vsl-mark-in:rgba(143,184,216,.06);',
         '--vsl-title:#eaf3fb;--vsl-sub:rgba(143,184,216,.34);--vsl-val:#cfe2f2;--vsl-foot:rgba(143,184,216,.24);',
         '--vsl-track:rgba(143,184,216,.14);--vsl-bar:linear-gradient(90deg,rgba(143,184,216,.25),#8fb8d8);',
         '--vsl-dot:#eaf6ff;--vsl-dot-glow:#8fb8d8;',
@@ -83,12 +81,11 @@
         '#vn-start-loader.vsl-aligned .vsl-lyr{animation-play-state:paused;transition:transform 1.1s cubic-bezier(.22,.9,.3,1);',
         'transform:scale(calc(.5 + (var(--s) - .5) * .55));border-color:var(--vsl-line-on);}',
         '#vn-start-loader .vsl-cv{position:absolute;inset:0;width:100%;height:100%;}',
-        // LUNA-VII 菱形浮水印：幽靈般的系統水印，不搶戲
-        '#vn-start-loader .vsl-mark{position:absolute;top:50%;left:50%;width:46%;aspect-ratio:1;margin:-23% 0 0 -23%;',
-        'border:1px solid var(--vsl-mark);pointer-events:none;animation:vslSpin 46s linear infinite;}',
-        '#vn-start-loader .vsl-mark::before,#vn-start-loader .vsl-mark::after{content:"";position:absolute;border:1px solid var(--vsl-mark-in);}',
-        '#vn-start-loader .vsl-mark::before{inset:13%;}#vn-start-loader .vsl-mark::after{inset:27%;}',
-        '@keyframes vslSpin{from{transform:rotate(45deg);}to{transform:rotate(405deg);}}',
+        // 等待準星（全站共用 AureliaSeek 的 big）：框在管理員外面，中心對齊角色區（17%＋42%／2＝38%）。
+        //   盒子 94%×64%，SVG 照短邊等比放、置中；直式被寬度卡住會自己縮。排在角色區前面＝光點收進中心時躲在角色後面。
+        '#vn-start-loader .vsl-seek{position:absolute;left:3%;top:6%;width:94%;height:64%;pointer-events:none;',
+        'color:var(--vsl-dot-glow);--seek-hot:#f0e2b8;}',
+        '#vn-start-loader.vsl-glitch .vsl-seek{color:var(--vsl-gl-glow);--seek-hot:var(--vsl-gl-dot);}',
         // 中央角色區
         // 不用 transform 置中：transform 會讓這層自成堆疊上下文，影片就再也混不到底下的背景。
         // 🚨 用 flex 不用 grid：grid 的隱式列是內容高＝影片的 height:100% 沒有可依據的定高，
@@ -253,7 +250,8 @@
             layers.appendChild(d);
         }
         const cv = document.createElement('canvas'); cv.className = 'vsl-cv';
-        const mark = document.createElement('div'); mark.className = 'vsl-mark';
+        const mark = document.createElement('div'); mark.className = 'vsl-seek';
+        mark.innerHTML = window.AureliaSeek ? window.AureliaSeek.html('big') : '';
         const stage = document.createElement('div'); stage.className = 'vsl-stage';
         const vid = document.createElement('video');
         vid.className = 'vsl-vid'; vid.muted = true; vid.loop = true; vid.autoplay = true;

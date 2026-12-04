@@ -566,7 +566,7 @@
             var _o = {};
             try { _o = JSON.parse(win.localStorage.getItem('aurelia_app_opened')) || {}; } catch (e) {}
             _o[id] = Date.now(); _lsSet('aurelia_app_opened', JSON.stringify(_o), 'app 最近打開的時間');   // 最近使用時間(給應用工坊顯示)
-            container.innerHTML = '<div class="aps-loading">載入中…</div>';
+            container.innerHTML = '<div class="aps-loading">' + (window.AureliaSeek ? window.AureliaSeek.html('mid') : '') + '<span>載入中…</span></div>';
             const dbp = (win.OS_DB && win.OS_DB.getPhoneApp) ? win.OS_DB.getPhoneApp(id) : Promise.resolve(null);
             Promise.resolve(dbp).then(async function (rec) {
                 if (!rec || !rec.html) { container.innerHTML = '<div class="aps-fail">app 內容遺失，請到應用商店重裝</div>'; return; }
