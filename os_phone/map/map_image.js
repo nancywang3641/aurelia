@@ -152,16 +152,19 @@
         const st = pz.st;
 
         // 載圖：先挑時段再載；載到才把 LOADING 拿掉，載不到交給 onFail（map_core 會退回原本的格子）。
-        let token = 0;
-        (async () => {
+        //   retime＝同一個舞台重挑時段：時段沒變就什麼都不做（不重載大圖），變了才換那張。
+        let token = 0, curTime = '';
+        const load = async () => {
             const time = await pickTime();
-            if (!st.alive) return;
+            if (!st.alive || time === curTime) return;
+            curTime = time;
             const my = ++token;
             timeEl.textContent = TIME_LABELS[time] || '';
             img.onload = () => { if (!st.alive || my !== token) return; loading.remove(); pz.fit(); };
             img.onerror = () => { if (!st.alive || my !== token) return; console.warn('[MapImage] 圖片載入失敗', opts.mapId, time); destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
             img.src = imageUrl(opts.mapId, time);
-        })();
+        };
+        load();
 
         function destroy() {
             if (!st.alive) return;
@@ -176,10 +179,12 @@
             if (active && active.stage === stage) active = null;
         }
 
-        active = { stage, destroy };
+        active = { stage, destroy, mapId: opts.mapId, sig: opts.sig || '', retime: () => { if (st.alive) load(); } };
         return active;
     }
     function destroyActive() { if (active) { try { active.destroy(); } catch (e) {} active = null; } }
+    // 現在活著的舞台（map_core 首頁重畫時拿來比：同一張圖、同一組圖釘就不拆掉重掛）
+    function activeHandle() { return active; }
 
     // === 拖曳、雙指、滾輪縮放（圖片地圖和積木地圖 block_map.js 共用）===
     // attach(stage, plane, W, H, { pins:[{x,y,el}]（0～1 比例）, pinSel, onScale(st), maxK, maxCover, startK })
@@ -318,7 +323,7 @@
         return { st, fit, zoomAt, center, paint, setPins(p) { pins = p || []; paint(); }, destroy };
     }
 
-    win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, pickTime, imageUrl, attach, TIME_LABELS, BASE };
+    win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, activeHandle, pickTime, imageUrl, attach, TIME_LABELS, BASE };
     if (win !== window) window.AUREALIS_MAP_IMAGE = win.AUREALIS_MAP_IMAGE;
     console.log('[PhoneOS] 載入奧瑞亞圖片地圖 (map_image V1.0)');
 })();

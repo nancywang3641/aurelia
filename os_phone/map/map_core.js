@@ -638,7 +638,10 @@ ${facilityText}
     }
 
     function renderHome() {
-        _imapUnmount();
+        // 首頁那張全城大圖不在這裡先拆：打開地圖時首頁會畫好幾次（剛開、讀完故事時鐘、讀完主角位置），
+        //   同一張圖同一組圖釘每次拆掉重掛＝大圖重新處理，剛好落在切塊進場那一秒就卡住。
+        //   改成走到不是圖片地圖的那幾條才拆（_imapUnmount），圖片地圖那條自己比對要不要重掛（_renderHomeImage）。
+        if (!_imapHomeAlive()) _imapUnmount();
         const bg = document.getElementById('am-bg');
         const homeLayer = document.getElementById('am-home-layer');
         const innerLayer = document.getElementById('am-inner-layer');
@@ -663,6 +666,7 @@ ${facilityText}
         // 🔥 V2.0：判斷是否需要初始化此世界
         if (win.WORLD_RUNTIME && win.WORLD_RUNTIME.needsInit && win.WORLD_RUNTIME.needsInit()) {
             title.innerText = "";
+            _imapUnmount();
             // 🚨 上一個世界是地圖模式的話，這兩個 class 跟背景還掛著：am-marker-mode 帶 pointer-events:none，
             //    下面兩顆按鈕會點不動，背景也還是上一個世界的地圖
             selector.classList.remove('am-marker-mode', 'am-imap-mode');
@@ -811,6 +815,7 @@ ${facilityText}
         });
 
         if (useMarkerMode) {
+            _imapUnmount();
             selector.classList.add('am-marker-mode');
             // 把 worldMap 直接貼到 selector 上：marker 用 % 浮在這層，座標 100% 對齊
             // 直接畫的世界：照這個容器現在的寬高現畫，圖釘才落在畫出來的區塊上（存的那張是 16:10 備用）
@@ -857,6 +862,11 @@ ${facilityText}
     // === 圖片地圖（map_image.js）：只給奧瑞亞預設世界；圖載不到就退回原本的格子 ===
     function _imap() { return win.AUREALIS_MAP_IMAGE || window.AUREALIS_MAP_IMAGE || null; }
     function _imapUnmount() { const m = _imap(); if (m) m.destroyActive(); }
+    // 首頁的圖片地圖舞台還掛在畫面上（沒被別的畫面換掉）
+    function _imapHomeAlive() {
+        const m = _imap(), a = m && m.activeHandle ? m.activeHandle() : null;
+        return !!(a && a.stage && a.stage.id === 'am-imap-home' && a.stage.isConnected);
+    }
     function _imapHomeReady(world) { const m = _imap(); return !!(m && world && world.isDefault && m.has('CITY')); }
     function _imapZoneReady(zoneId) {
         const m = _imap();
@@ -865,15 +875,10 @@ ${facilityText}
     }
 
     function _renderHomeImage(selector, sortedIds, dynamicId, labels, onFail) {
-        selector.classList.remove('am-marker-mode');
-        selector.classList.add('am-imap-mode');
-        selector.style.backgroundImage = '';
-        selector.innerHTML = '<div class="am-imap-stage" id="am-imap-home"></div>';
-        const stage = document.getElementById('am-imap-home');
         const m = _imap();
         const coords = {};
         m.pinsOf('CITY').forEach(p => { coords[p.id] = p; });
-        const pins = [];
+        const pins = [], chips = [];
         sortedIds.forEach(id => {
             const zone = WORLD().getZone(id);
             const isDynamic = (id === dynamicId) || (zone && zone.isDynamic);
@@ -882,10 +887,7 @@ ${facilityText}
             if (isDynamic || !coords[id]) {
                 // 圖上沒座標的區（動態漂流區）→ 右下角一張原本的入口卡
                 const facCount = zone && zone.facilities ? Object.keys(zone.facilities).length : 0;
-                const chip = document.createElement('div');
-                chip.className = 'am-imap-dyn';
-                chip.innerHTML = `<div class="am-zone-entrance am-zone-entrance-dyn" onclick="window.AUREALIS_MAP.enterZone('${safeId}')">${hasEvent ? '<div class="am-zone-dot"></div>' : ''}${_hereZone(id) ? HERE_BADGE : ''}<div class="am-zone-emoji"><i class="fa-solid fa-hurricane"></i></div><div class="am-zone-label">DRIFT · ${facCount}</div></div>`;
-                selector.appendChild(chip);
+                chips.push(`<div class="am-zone-entrance am-zone-entrance-dyn" onclick="window.AUREALIS_MAP.enterZone('${safeId}')">${hasEvent ? '<div class="am-zone-dot"></div>' : ''}${_hereZone(id) ? HERE_BADGE : ''}<div class="am-zone-emoji"><i class="fa-solid fa-hurricane"></i></div><div class="am-zone-label">DRIFT · ${facCount}</div></div>`);
                 return;
             }
             const name = (zone && zone.name) ? zone.name : (labels[id] || id);
@@ -895,11 +897,26 @@ ${facilityText}
                 onClick: (zid) => enterZone(zid),
             });
         });
-        m.mount(stage, { mapId: 'CITY', pins, onFail: () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); } });
+        // 同一張圖、同一組圖釘和漂流卡、舞台還掛著：不拆掉重掛，只重挑時段（時段沒變就什麼都不做）
+        const sig = JSON.stringify([pins.map(p => [p.id, p.x, p.y, p.html]), chips]);
+        const a = m.activeHandle ? m.activeHandle() : null;
+        if (a && a.mapId === 'CITY' && a.sig === sig && a.stage && a.stage.id === 'am-imap-home' && a.stage.isConnected && selector.contains(a.stage)) {
+            if (a.retime) a.retime();
+            return;
+        }
+        _imapUnmount();
+        selector.classList.remove('am-marker-mode');
+        selector.classList.add('am-imap-mode');
+        selector.style.backgroundImage = '';
+        selector.innerHTML = '<div class="am-imap-stage" id="am-imap-home"></div>';
+        chips.forEach(html => { const chip = document.createElement('div'); chip.className = 'am-imap-dyn'; chip.innerHTML = html; selector.appendChild(chip); });
+        const stage = document.getElementById('am-imap-home');
+        m.mount(stage, { mapId: 'CITY', pins, sig, onFail: () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); } });
     }
 
     function _renderHomeCards(selector, sortedIds, dynamicId, labels) {
         // === fallback：卡片 grid 模式（動態世界 / 舊存檔沒 mapX/mapY / 圖片載不到 用這個）===
+        _imapUnmount();
         selector.classList.remove('am-marker-mode', 'am-imap-mode');
         selector.style.backgroundImage = '';
         selector.innerHTML = sortedIds.map(id => {
