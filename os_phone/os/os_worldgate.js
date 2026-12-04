@@ -7461,7 +7461,7 @@
             const w = worlds.find(x => x.id === id);
             if (!w) return null;
             return {
-                id: w.id, name: w.name, concept: w.concept || '', style: w.style || '',
+                id: w.id, name: w.name, concept: w.concept || '', style: w.style || '', genre: w.genre || '',   // 題材：沒有自己結束畫面時，內建那份照它挑一套皮
                 // 🎨 舊世界的面板早就存在 DB 裡、不會再走一次生成時的清理管線 →
                 //   讀出來的時候補跑對比修正，之前生成的那些黑底黑字也一起救回來（不寫回 DB，純顯示層）
                 panel: w.panel ? Object.assign({}, w.panel, { css: _cleanPanelCss(w.panel.css || '') }) : null,

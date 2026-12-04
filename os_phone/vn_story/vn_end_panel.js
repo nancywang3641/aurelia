@@ -1017,67 +1017,138 @@
 
     // ── 🧭 內建的結束畫面：世界沒有自己那份（書的世界、生成失敗、被移除）時用這份，不退回奧瑞亞的章末簡報卡 ──
     //   世界門的結束畫面一律是「按鈕散在四周、中間留給人物」：標題左上、系統三顆右上、探索那幾顆左側錯開、
-    //   紀錄那兩顆左下、上下文和重生一章右上縮小、資料與繼續右下。顏色照世界門出發頁那套黑金。
+    //   紀錄那兩顆左下、上下文和重生一章右上縮小、資料與繼續右下。版面一份，外觀照世界的題材換一套皮（SKINS）：
+    //   waste＝鏽鐵牌（撿來的鐵皮、四角鉚釘、黃黑警示漆，繼續是黃色警示鐵牌）；其他題材先用 base＝準星（黑底金角框、小英文代號，
+    //   繼續是鎖定框，跟世界門出發頁同一套黑金）。新題材＝SKINS 加一套＋_skinOf 加一條認法。
     //   照生成面板的同一份規則寫（wgp- 開頭、實色底、字色寫死、@container vnep、不用 @media／vw），走同一條 render：
     //   綁按鈕、補漏做、進場、量對比、手機收窄都照舊。沒接到的那顆（例如沒有成就清單）直接收起來，不留暗鈕。
-    const BUILTIN_HTML = (name, line) =>
-        '<div class="wgp-head"><div class="wgp-kick">PARALLAX・視差世界</div><div class="wgp-name">' + _esc(name) + '</div>' +
+    //   小樣在 參考資料/WG_END_PANEL_LAB.html。
+    const BUILTIN_BTN = (cls, act, ic, t, code) => '<button type="button" class="wgp-b ' + cls + '" data-act="' + act + '"><small class="wgp-code">' + code + '</small>' +
+        '<span class="wgp-t"><i class="fa-solid ' + ic + '"></i>' + t + '</span></button>';
+    const BUILTIN_HTML = (name, line, skin) =>
+        '<div class="wgp-root wgp-s-' + skin + '">' +
+        '<div class="wgp-head wgp-face"><div class="wgp-kick">PARALLAX // 視差世界</div><div class="wgp-name">' + _esc(name) + '</div>' +
             (line ? '<div class="wgp-line">' + _esc(line) + '</div>' : '') + '</div>' +
         '<div class="wgp-sys">' +
-            '<button type="button" class="wgp-sb" data-act="phone"><i class="fa-solid fa-mobile-screen"></i><span data-label>手機</span></button>' +
-            '<button type="button" class="wgp-sb" data-act="settings"><i class="fa-solid fa-gear"></i><span data-label>設定</span></button>' +
-            '<button type="button" class="wgp-sb" data-act="home"><i class="fa-solid fa-right-from-bracket"></i><span data-label>退出</span></button></div>' +
+            '<button type="button" class="wgp-sb wgp-face" data-act="phone"><i class="fa-solid fa-mobile-screen"></i><span data-label>手機</span></button>' +
+            '<button type="button" class="wgp-sb wgp-face" data-act="settings"><i class="fa-solid fa-gear"></i><span data-label>設定</span></button>' +
+            '<button type="button" class="wgp-sb wgp-face" data-act="home"><i class="fa-solid fa-right-from-bracket"></i><span data-label>退出</span></button></div>' +
         '<div class="wgp-meta">' +
-            '<button type="button" class="wgp-mb" data-act="ctx"><i class="fa-solid fa-gauge"></i><span>上下文</span></button>' +
-            '<button type="button" class="wgp-mb" data-act="regen"><i class="fa-solid fa-rotate-right"></i><span>這章重來</span></button></div>' +
-        '<div class="wgp-left">' +
-            '<button type="button" class="wgp-b wgp-b1" data-act="threads"><i class="fa-solid fa-diagram-project"></i><span>線索</span></button>' +
-            '<button type="button" class="wgp-b wgp-b2" data-act="map"><i class="fa-solid fa-map-location-dot"></i><span>地圖</span></button>' +
-            '<button type="button" class="wgp-b wgp-b3" data-act="achv"><i class="fa-solid fa-medal"></i><span>成就</span></button></div>' +
-        '<div class="wgp-low">' +
-            '<button type="button" class="wgp-b" data-act="journal"><i class="fa-solid fa-book-open"></i><span>日誌</span></button>' +
-            '<button type="button" class="wgp-b" data-act="calendar"><i class="fa-solid fa-calendar-days"></i><span>日曆</span></button></div>' +
-        '<div class="wgp-right">' +
-            '<button type="button" class="wgp-b wgp-data" data-act="data"><i class="fa-solid fa-folder-open"></i><span>資料與狀態</span></button>' +
-            '<button type="button" class="wgp-go" data-act="go"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button></div>';
-    const BUILTIN_CSS = [
-        '.wgp-head{position:absolute;left:4%;top:6%;max-width:min(52%,34em);padding:.9em 1.3em 1em;background:rgba(14,10,6,.9);color:#f3eadb;border-top:2px solid #e2a85c;box-shadow:0 10px 30px rgba(0,0,0,.35);}',
-        '.wgp-kick{font-size:clamp(9px,1.1cqw,12px);letter-spacing:.32em;color:#e2a85c;}',
-        '.wgp-name{margin-top:.25em;font-family:"Noto Serif TC","Songti TC",serif;font-size:clamp(20px,3.4cqw,34px);letter-spacing:.1em;line-height:1.2;color:#f3eadb;}',
-        '.wgp-line{margin-top:.5em;font-size:clamp(11px,1.35cqw,14px);line-height:1.7;letter-spacing:.06em;color:#d8c4a6;}',
+            '<button type="button" class="wgp-mb wgp-face" data-act="ctx"><i class="fa-solid fa-gauge"></i><span>上下文</span></button>' +
+            '<button type="button" class="wgp-mb wgp-face" data-act="regen"><i class="fa-solid fa-rotate-right"></i><span>這章重來</span></button></div>' +
+        '<div class="wgp-left">' + BUILTIN_BTN('wgp-face', 'threads', 'fa-diagram-project', '線索', 'CLUES') + BUILTIN_BTN('wgp-face wgp-b2', 'map', 'fa-map-location-dot', '地圖', 'MAP') +
+            BUILTIN_BTN('wgp-face wgp-b3', 'achv', 'fa-medal', '成就', 'BADGES') + '</div>' +
+        '<div class="wgp-low">' + BUILTIN_BTN('wgp-face', 'journal', 'fa-book-open', '日誌', 'LOG') + BUILTIN_BTN('wgp-face', 'calendar', 'fa-calendar-days', '日曆', 'DAYS') + '</div>' +
+        '<div class="wgp-right">' + BUILTIN_BTN('wgp-face wgp-data', 'data', 'fa-folder-open', '資料與狀態', 'STATUS') +
+            '<button type="button" class="wgp-go" data-act="go"><span class="wgp-x"></span><span class="wgp-gt"><small>LOCK ON</small><b>繼續</b></span><i class="fa-solid fa-arrow-right-long"></i></button></div>' +
+        '</div>';
+    // 版面（每套皮共用）
+    const BUILTIN_LAYOUT = [
+        '.wgp-root{position:absolute;inset:0;}',
+        '.wgp-root button{font:inherit;cursor:pointer;}',
+        '.wgp-head{position:absolute;left:4%;top:6%;max-width:min(52%,34em);padding:.9em 1.4em 1em;}',
+        '.wgp-kick{font-size:clamp(9px,1.1cqw,12px);letter-spacing:.3em;}',
+        '.wgp-name{margin-top:.25em;font-size:clamp(20px,3.4cqw,34px);letter-spacing:.1em;line-height:1.2;}',
+        '.wgp-line{margin-top:.45em;font-size:clamp(11px,1.35cqw,14px);line-height:1.7;letter-spacing:.06em;}',
         '.wgp-sys{position:absolute;right:3%;top:4%;display:flex;gap:.5em;}',
-        '.wgp-sb,.wgp-mb{display:flex;align-items:center;gap:.45em;padding:.45em .9em;background:rgba(14,10,6,.88);color:#e9dcc6;border:1px solid rgba(226,201,161,.4);font:inherit;font-size:clamp(11px,1.2cqw,13px);letter-spacing:.12em;cursor:pointer;transition:background .2s,color .2s;}',
-        '.wgp-sb:hover,.wgp-mb:hover{background:#e2a85c;color:#1a120a;}',
-        '.wgp-meta{position:absolute;right:3%;top:calc(4% + 3.2em);display:flex;flex-direction:column;align-items:flex-end;gap:.45em;margin-top:.6em;}',
-        '.wgp-mb{font-size:clamp(10px,1.1cqw,12px);padding:.35em .8em;color:#d8c4a6;}',
-        '.wgp-b{display:flex;align-items:center;gap:.65em;padding:.6em 1.2em .6em 1em;background:rgba(14,10,6,.9);color:#f3eadb;border:1px solid rgba(226,201,161,.35);border-left:3px solid #e2a85c;font:inherit;font-size:clamp(12px,1.55cqw,15px);letter-spacing:.16em;cursor:pointer;transition:transform .2s,background .2s,color .2s;}',
-        '.wgp-b i{width:1.1em;text-align:center;color:#e2a85c;transition:color .2s;}',
-        '.wgp-b:hover{background:#e2a85c;color:#1a120a;transform:translateX(4px);}',
-        '.wgp-b:hover i{color:#1a120a;}',
-        '.wgp-left{position:absolute;left:4%;top:42%;display:flex;flex-direction:column;align-items:flex-start;gap:.8em;}',
-        '.wgp-b2{margin-left:2.2em;}',
-        '.wgp-b3{margin-left:.9em;}',
-        '.wgp-low{position:absolute;left:4%;bottom:6%;display:flex;gap:.7em;}',
-        '.wgp-right{position:absolute;right:4%;bottom:6%;display:flex;flex-direction:column;align-items:flex-end;gap:.8em;}',
-        '.wgp-go{display:flex;align-items:center;gap:.8em;padding:.55em 1.6em .55em 1.8em;background:#e2a85c;color:#1a120a;border:0;font:inherit;font-size:clamp(16px,2.8cqw,26px);letter-spacing:.32em;cursor:pointer;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);transition:background .2s,transform .2s;}',
-        '.wgp-go:hover{background:#f3c27e;color:#1a120a;transform:translateX(4px);}',
+        '.wgp-meta{position:absolute;right:3%;top:calc(4% + 3.4em);display:flex;flex-direction:column;align-items:flex-end;gap:.45em;}',
+        '.wgp-sb,.wgp-mb{display:flex;align-items:center;gap:.45em;padding:.45em .9em;border:0;font-size:clamp(11px,1.2cqw,13px);letter-spacing:.12em;}',
+        '.wgp-mb{font-size:clamp(10px,1.1cqw,12px);padding:.35em .8em;}',
+        '.wgp-b{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:.15em;border:0;font-size:clamp(12px,1.55cqw,15px);letter-spacing:.16em;}',
+        '.wgp-t{display:flex;align-items:center;gap:.6em;}',
+        '.wgp-t i{width:1.1em;text-align:center;}',
+        '.wgp-left{position:absolute;left:4%;top:40%;display:flex;flex-direction:column;align-items:flex-start;gap:.9em;}',
+        '.wgp-b2{margin-left:2.4em;}',
+        '.wgp-b3{margin-left:1em;}',
+        '.wgp-low{position:absolute;left:4%;bottom:6%;display:flex;gap:.8em;}',
+        '.wgp-right{position:absolute;right:4%;bottom:6%;display:flex;flex-direction:column;align-items:flex-end;gap:.9em;}',
+        '.wgp-go{position:relative;display:flex;align-items:center;gap:.9em;}',
+        '.wgp-gt{display:flex;flex-direction:column;align-items:flex-start;}',
+        '.wgp-gt b{font-size:clamp(18px,2.8cqw,26px);letter-spacing:.32em;}',
         '.wgp-b.vnep-dead,.wgp-mb.vnep-dead,.wgp-go.vnep-dead{display:none;}',
-        // 窄（聊天欄縮起來、手機直立）：標題放寬、探索那排改橫的接在標題下面，紀錄和上下文併到繼續上面，繼續整條
+        // 窄（聊天欄縮起來、手機直立）：上下文那排接在系統鍵下面、標題放寬往下挪，探索那排改橫的（會折行）、紀錄接在資料上面，繼續整條
         '@container vnep (max-width: 560px){',
-        '.wgp-head{left:4%;right:4%;max-width:none;top:calc(4% + 2.6em);padding:.7em 1em .8em;}',
+        '.wgp-head{left:4%;right:4%;max-width:none;top:calc(4% + 5.2em);padding:.7em 1em .8em;}',
         '.wgp-sys{left:4%;right:4%;justify-content:flex-end;}',
         '.wgp-line{display:none;}',
-        '.wgp-left{top:auto;bottom:calc(6% + 9.6em);left:4%;right:4%;flex-direction:row;flex-wrap:wrap;gap:.5em;}',
+        '.wgp-left{top:auto;bottom:calc(6% + 11.2em);left:4%;right:4%;flex-direction:row;flex-wrap:wrap;gap:.55em;}',
         '.wgp-b2,.wgp-b3{margin-left:0;}',
-        '.wgp-low{bottom:calc(6% + 6.6em);left:4%;}',
-        '.wgp-meta{top:auto;bottom:calc(6% + 6.6em);right:4%;flex-direction:row;margin-top:0;}',
+        '.wgp-low{bottom:calc(6% + 7.6em);left:4%;}',
+        '.wgp-meta{top:calc(4% + 2.6em);right:4%;flex-direction:row;}',
         '.wgp-right{left:4%;right:4%;align-items:stretch;}',
         '.wgp-data{align-self:flex-start;}',
         '.wgp-go{justify-content:center;}',
         '}',
-    ].join('\n');
+    ];
+    const SKINS = {
+        // 準星：黑底、金色鎖定角框、小英文代號；繼續＝鎖定框＋十字準星
+        base: [
+            '.wgp-s-base .wgp-face{background:rgba(10,8,6,.9);color:#f3eadb;}',
+            '.wgp-s-base .wgp-head::before,.wgp-s-base .wgp-head::after{content:"";position:absolute;width:14px;height:14px;border:2px solid #e2a85c;}',
+            '.wgp-s-base .wgp-head::before{left:-4px;top:-4px;border-right:0;border-bottom:0;}',
+            '.wgp-s-base .wgp-head::after{right:-4px;bottom:-4px;border-left:0;border-top:0;}',
+            '.wgp-s-base .wgp-kick{font-family:ui-monospace,Consolas,monospace;color:#e2a85c;}',
+            '.wgp-s-base .wgp-name{font-family:"Noto Serif TC","Songti TC",serif;color:#f3eadb;}',
+            '.wgp-s-base .wgp-line{color:#d8c4a6;}',
+            '.wgp-s-base .wgp-sb,.wgp-s-base .wgp-mb{border:1px solid rgba(226,168,92,.45);color:#e9dcc6;transition:background .2s,color .2s;}',
+            '.wgp-s-base .wgp-mb{color:#d8c4a6;}',
+            '.wgp-s-base .wgp-sb:hover,.wgp-s-base .wgp-mb:hover{background:#e2a85c;color:#1a120a;}',
+            '.wgp-s-base .wgp-b{padding:.5em 1.3em .55em 1.1em;transition:background .2s,color .2s;}',
+            '.wgp-s-base .wgp-code{font:9.5px/1 ui-monospace,Consolas,monospace;letter-spacing:.25em;color:#e2a85c;}',
+            '.wgp-s-base .wgp-t i{color:#e2a85c;}',
+            '.wgp-s-base .wgp-b::before,.wgp-s-base .wgp-b::after{content:"";position:absolute;width:9px;height:9px;border:1.5px solid #e2a85c;transition:all .2s;}',
+            '.wgp-s-base .wgp-b::before{left:-3px;top:-3px;border-right:0;border-bottom:0;}',
+            '.wgp-s-base .wgp-b::after{right:-3px;bottom:-3px;border-left:0;border-top:0;}',
+            '.wgp-s-base .wgp-b:hover{background:#e2a85c;color:#1a120a;}',
+            '.wgp-s-base .wgp-b:hover .wgp-code,.wgp-s-base .wgp-b:hover i{color:#1a120a;}',
+            '.wgp-s-base .wgp-b:hover::before{left:-7px;top:-7px;}',
+            '.wgp-s-base .wgp-b:hover::after{right:-7px;bottom:-7px;}',
+            '.wgp-s-base .wgp-go{padding:.55em 1.5em;background:rgba(10,8,6,.92);color:#f3eadb;border:1.5px solid #e2a85c;transition:background .2s,color .2s;}',
+            '.wgp-s-base .wgp-go > i{display:none;}',
+            '.wgp-s-base .wgp-gt small{font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.25em;color:#e2a85c;}',
+            '.wgp-s-base .wgp-x{position:relative;width:26px;height:26px;border:1.5px solid #e2a85c;border-radius:50%;flex:none;}',
+            '.wgp-s-base .wgp-x::before,.wgp-s-base .wgp-x::after{content:"";position:absolute;left:50%;top:50%;background:#e2a85c;transform:translate(-50%,-50%);}',
+            '.wgp-s-base .wgp-x::before{width:36px;height:1.5px;}',
+            '.wgp-s-base .wgp-x::after{width:1.5px;height:36px;}',
+            '.wgp-s-base .wgp-go:hover{background:#e2a85c;color:#1a120a;}',
+            '.wgp-s-base .wgp-go:hover small{color:#1a120a;}',
+        ],
+        // 鏽鐵牌：鐵皮（鏽色漸層＋四角鉚釘）、左邊黃黑警示漆、模板字；繼續＝黃色警示鐵牌
+        waste: [
+            '.wgp-s-waste .wgp-face{color:#ecdcb8;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,220,170,.12),0 6px 14px rgba(0,0,0,.5);background:' +
+                'radial-gradient(circle at 7px 7px,#2a1a10 2.2px,#a07a55 2.6px,transparent 3.4px),radial-gradient(circle at calc(100% - 7px) 7px,#2a1a10 2.2px,#a07a55 2.6px,transparent 3.4px),' +
+                'radial-gradient(circle at 7px calc(100% - 7px),#2a1a10 2.2px,#a07a55 2.6px,transparent 3.4px),radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),#2a1a10 2.2px,#a07a55 2.6px,transparent 3.4px),' +
+                'radial-gradient(ellipse at 30% 20%,rgba(150,80,30,.55),transparent 60%),radial-gradient(ellipse at 80% 90%,rgba(110,50,20,.6),transparent 55%),linear-gradient(160deg,#4f3524,#3a261a 60%,#4a2f1d);}',
+            '.wgp-s-waste .wgp-head{padding-left:1.9em;}',
+            '.wgp-s-waste .wgp-head::before,.wgp-s-waste .wgp-b::before{content:"";position:absolute;left:0;top:0;bottom:0;width:9px;background:repeating-linear-gradient(-45deg,#d9a521 0 8px,#1d1610 8px 16px);}',
+            '.wgp-s-waste .wgp-b::before{width:5px;background:repeating-linear-gradient(-45deg,#d9a521 0 5px,#1d1610 5px 10px);}',
+            '.wgp-s-waste .wgp-kick{letter-spacing:.4em;color:#d9a521;}',
+            '.wgp-s-waste .wgp-name,.wgp-s-waste .wgp-gt b{font-family:Impact,"Arial Black","Noto Sans TC",sans-serif;font-weight:900;letter-spacing:.14em;}',
+            '.wgp-s-waste .wgp-name{color:#f1e2c0;text-shadow:1px 1px 0 #1d1610;}',
+            '.wgp-s-waste .wgp-line{color:#d4bf98;}',
+            '.wgp-s-waste .wgp-code{display:none;}',
+            '.wgp-s-waste .wgp-b{padding:.7em 1.4em .7em 1.6em;font-weight:700;letter-spacing:.22em;transition:transform .2s,filter .2s;}',
+            '.wgp-s-waste .wgp-t i{color:#d9a521;}',
+            '.wgp-s-waste .wgp-b:hover{transform:translateX(4px) rotate(-1deg);filter:brightness(1.18);}',
+            '.wgp-s-waste .wgp-sb:hover,.wgp-s-waste .wgp-mb:hover{filter:brightness(1.2);}',
+            '.wgp-s-waste .wgp-sb i,.wgp-s-waste .wgp-mb i{color:#d9a521;}',
+            '.wgp-s-waste .wgp-go{padding:.55em 1.5em;color:#1d1610;border:3px solid #1d1610;outline:2px solid #d9a521;box-shadow:0 8px 16px rgba(0,0,0,.55);transform:rotate(-1.5deg);transition:transform .2s;background:' +
+                'radial-gradient(circle at 8px 8px,#1d1610 2.4px,transparent 3px),radial-gradient(circle at calc(100% - 8px) 8px,#1d1610 2.4px,transparent 3px),' +
+                'radial-gradient(circle at 8px calc(100% - 8px),#1d1610 2.4px,transparent 3px),radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#1d1610 2.4px,transparent 3px),linear-gradient(170deg,#e3b437,#c98f1e);}',
+            '.wgp-s-waste .wgp-go:hover{transform:rotate(0) scale(1.04);}',
+            '.wgp-s-waste .wgp-x,.wgp-s-waste .wgp-gt small{display:none;}',
+            '.wgp-s-waste .wgp-go > i{font-size:1.2em;color:#1d1610;}',
+        ],
+    };
+    // 這個世界穿哪套：照世界名、題材、風格、那句話認（書的世界沒有題材欄，靠書名）
+    function _skinOf(w) {
+        const s = [w.name, w.genre, w.style, w.concept].filter(Boolean).join(' ');
+        if (/廢土|末日|末世|輻射|核戰|荒原|塵土|廢墟|屍潮/.test(s)) return 'waste';
+        return 'base';
+    }
     function _builtinPanel(w) {
-        return { html: BUILTIN_HTML(w.name || '視差世界', w.concept || ''), css: BUILTIN_CSS, builtin: true };
+        const skin = _skinOf(w);
+        return { html: BUILTIN_HTML(w.name || '視差世界', w.concept || '', skin), css: BUILTIN_LAYOUT.concat(SKINS[skin]).join('\n'), builtin: true, skin };
     }
 
     async function render(acts) {
@@ -1101,7 +1172,7 @@
         // 面板是模型生的 HTML：過 AUI.safeHtml 再放（樣式、class、data-act 照留，按鈕的行為本來就由下面 _bindActs 綁，不靠面板自己的程式）
         const _A = win.AUI || window.AUI;
         ui.innerHTML = (_A && typeof _A.safeHtml === 'function') ? _A.safeHtml(panel.html) : _esc(panel.html);
-        if (panel.builtin) ui.classList.add('vnep-builtin');
+        if (panel.builtin) { ui.classList.add('vnep-builtin'); ui.dataset.skin = panel.skin; }
         root.appendChild(style);
         root.appendChild(ui);
         _applyBg(root, w);
