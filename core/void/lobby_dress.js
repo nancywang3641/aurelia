@@ -1241,13 +1241,15 @@
         }
         return { img: await _blobToData(cut) };
     }
-    // 🧸👥 整隊只畫正面（12-05，世界門旅人）：一通生圖把最多六位畫在同一張（照阿洛的六格模板：共用段固定不倒翁輪廓和排版，
-    //   每格寫外觀＋性格，眼睛照性格畫），去背後照位置切成一人一張，存成大廳小人（kind 'img'、smooth）。
-    //   只有正面＝只能站著不走（不畫側面背面，GPT 畫三面會亂）。接口照「不倒翁小人」那一列（use 'doll'）；那列不是自訂接口就不畫。
-    //   樣張：同裝扮室那張三面圖，只裁左邊那隻正面當參考（送三面它會畫成三面）。
+    // 🧸👥 整隊三面（世界門旅人）：一通生圖畫最多四位，每位正面／朝右側面／背面各一張（一欄一人、上中下三列），
+    //   去背後照位置切成十二張，每位的三面照單人不倒翁那條走：接上鞋和手（_dollAttach）→ 存成走路圖＋原圖＋自動切頭身（_saveDollSkin），
+    //   大廳站著照衣櫥呼吸、會轉面。接口照「不倒翁小人」那一列（use 'doll'）；那列不是自訂接口就不畫。
+    //   樣張：同裝扮室那張三面圖，只取上面三隻（下面那排眼睛零件不送：整隊這張不畫眼睛零件、不眨眼）。
+    //   排法：一欄一人比一列一人穩（同一欄上下對得齊，轉面時臉和配件比較不會換人）；最多四欄，再多格子太小。
     //   items：[{ key, look（英文外觀）, mood（性格，中文可）, name }]；回 { ok:[key…], fail:'原因' }
-    const TEAM_MAX = 6;
-    const TEAM_LEAD = 'Image {n} shows one sample tumbler doll seen from the front. Use it only for the doll\'s construction and drawing style: '
+    const TEAM_MAX = 4;
+    const TEAM_LEAD = 'Image {n} shows one sample tumbler doll drawn three times: front view on the left, side view facing right in the middle, back view on the right. '
+        + 'Use it only for the doll\'s construction, the way it turns, and the drawing style: '
         + 'an oversized round head resting directly on a small smooth egg-shaped body with a rounded bottom (the head about two thirds of the height), '
         + 'no shoulders, no arms, no hands, no legs, no feet, thin clean outlines and flat soft colors. Do not copy its hair, clothes, eyes or face.';
     let _teamRefBlob = null;
@@ -1256,39 +1258,42 @@
             const full = (await _dollRef()).blob;
             const bmp = await createImageBitmap(full);
             const W = bmp.width, H = bmp.height;
-            // 樣張是 3:2、三隻並排在上面六成（下面是眼睛零件那排）：取左邊三分之一、上面六成＝正面那隻
-            const cw = Math.round(W / 3), ch = Math.round(H * 0.6);
-            const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-            const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); g.drawImage(bmp, 0, 0, cw, ch, 0, 0, cw, ch);
+            // 樣張是 3:2、三隻並排在上面六成（下面是眼睛零件那排）：只取上面六成
+            const ch = Math.round(H * 0.6);
+            const cv = document.createElement('canvas'); cv.width = W; cv.height = ch;
+            const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, ch); g.drawImage(bmp, 0, 0, W, ch, 0, 0, W, ch);
             try { bmp.close(); } catch (e) {}
             _teamRefBlob = await new Promise(r => cv.toBlob(r, 'image/png'));
+            cv.width = cv.height = 0;
         }
         return { name: 'the sample doll', kind: 'layout', lead: TEAM_LEAD, blob: _teamRefBlob };
     }
-    function _teamGrid(n) { return n <= 3 ? { c: n, r: 1 } : (n === 4 ? { c: 2, r: 2 } : { c: 3, r: 2 }); }
+    const TEAM_COLS = { 1: ['THE ONLY COLUMN'], 2: ['LEFT COLUMN', 'RIGHT COLUMN'], 3: ['LEFT COLUMN', 'MIDDLE COLUMN', 'RIGHT COLUMN'],
+        4: ['COLUMN 1 (far left)', 'COLUMN 2', 'COLUMN 3', 'COLUMN 4 (far right)'] };
     function _teamPrompt(items) {
-        const G = _teamGrid(items.length);
-        const ROW = ['top', 'bottom'], COL3 = ['left', 'middle', 'right'], COL2 = ['left', 'right'];
-        const place = (i) => {
-            const r = Math.floor(i / G.c), c = i % G.c;
-            const col = G.c === 3 ? COL3[c] : G.c === 2 ? COL2[c] : (G.c === 1 ? 'center' : 'cell ' + (c + 1));
-            return G.r > 1 ? ROW[r] + ' ' + col : (G.c === 1 ? 'the only cell' : col);
-        };
-        const cells = items.map((it, i) => (i + 1) + '. ' + place(i).toUpperCase() + ': ' + (it.look || 'an adult traveler')
+        const n = items.length, names = TEAM_COLS[n] || TEAM_COLS[4];
+        const cells = items.map((it, i) => names[i] + ': ' + (it.look || 'an adult traveler')
             + (it.mood ? '. Temperament: ' + it.mood : '') + '.').join('\n');
-        return 'One character sheet on a plain white background with EXACTLY ' + items.length + ' separate tumbler dolls in a tidy grid of '
-            + G.c + ' column' + (G.c > 1 ? 's' : '') + ' by ' + G.r + ' row' + (G.r > 1 ? 's' : '') + ', one doll per equal cell, in the order listed below. '
-            + 'Every doll is seen straight from the front, head and body facing the viewer, all the same scale, the round bottoms of each row on the same ground line, '
-            + 'about ten percent clear white margin around each doll, and no doll touching another. No text, no numbers, no grid lines, no shadows.\n\n'
+        return 'One character turnaround sheet on a plain white background for EXACTLY ' + n + ' different tumbler doll' + (n > 1 ? 's' : '') + '. '
+            + 'Arrange it as a regular grid of ' + n + ' column' + (n > 1 ? 's' : '') + ' by 3 rows, ' + (n * 3) + ' separate drawings in equal cells, '
+            + 'wide clear white gutters, no drawing touching another. Each COLUMN is ONE fixed character, the same character from top to bottom, in the order listed below. '
+            + 'TOP row: strictly FRONT view, head and body facing the viewer. '
+            + 'MIDDLE row: strictly RIGHT-FACING PROFILE at 90 degrees: every nose points toward the right edge of the image, only one eye and one ear visible, no far eye, no three-quarter view. '
+            + 'BOTTOM row: strictly BACK view from 180 degrees: only the back of the head and the back of the clothes, no eyes, no nose, no mouth. '
+            + 'Imagine rotating the same object in place rather than redrawing a new character: keep the same head-to-body ratio, scale, hair volume, skin color, hat and clothing colors in all three rows. '
+            + 'Every drawing at the same scale, the round bottoms of each row on one ground line. No text, no numbers, no grid lines, no frames, no shadows.\n\n'
             + 'Each doll is only two shapes: an oversized round head resting directly on a small egg-shaped body with a rounded bottom; the head is about two thirds of the doll\'s height. '
-            + 'No shoulders, no arms, no hands, no legs, no feet; clothes, scarves, badges and small props are painted flat on the egg body. Soft warm colors and thin clean outlines.\n\n'
+            + 'No shoulders, no arms, no hands, no legs, no feet; clothes, scarves, badges and small props are painted flat on the egg body. '
+            + 'Things worn on the chest show only on the front and at the front edge of the profile, never on the back; straps keep the same direction all the way around. Soft warm colors and thin clean outlines.\n\n'
             + 'Give every doll its own eyes and expression from its temperament: change the eye opening, the eye corners, how much the upper lid covers the iris, the gaze, the eyebrows and the mouth. '
-            + 'Push the differences so they still read when the dolls are small; the gaze may look sideways while head and body stay front facing. '
+            + 'Push the differences so they still read when the dolls are small; the profile keeps the same eye shape as the front. '
             + 'Avoid one shared big round sparkly eye, avoid blush on everyone and avoid a shared cute cat mouth. Adults look like adults.\n\n'
             + cells;
     }
     // 去背後的透明圖 → 找出一塊塊人形（小碎片併到最近的大塊），照列、照欄排好，切出每一個（四周留一點空）
-    async function _teamCut(blob, n) {
+    //   cols×rows 格；回照列排的 dataURL 陣列（第一列由左到右、第二列…）；人數、列數或某列的人數對不上回 null
+    async function _teamCut(blob, cols, rows) {
+        const n = cols * rows;
         const bmp = await createImageBitmap(blob);
         const W = bmp.width, H = bmp.height;
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -1315,23 +1320,22 @@
         }
         blobs.sort((a, b) => b.n - a.n);
         const big = blobs.slice(0, n);
-        if (big.length < n || big[n - 1].n < big[0].n * 0.15) return null;   // 少畫了人、或某一塊小得不像一個人：整張不要（配錯人比沒圖糟）
-        blobs.slice(n).forEach(s => {   // 碎片（頭頂的呆毛、掉出去的小道具）併進最近的那一塊
+        if (big.length < n || big[n - 1].n < big[0].n * 0.15) { cv.width = cv.height = 0; return null; }   // 少畫了、或某一塊小得不像一個人：整張不要（配錯人比沒圖糟）
+        blobs.slice(n).forEach(s => {   // 碎片（頭頂的呆毛、背面斷開的背帶、掉出去的小道具）併進最近的那一塊
             const cx = (s.x0 + s.x1) / 2, cy = (s.y0 + s.y1) / 2;
             let best = null, bd = Infinity;
             big.forEach(b => { const d = Math.max(0, b.x0 - cx, cx - b.x1) + Math.max(0, b.y0 - cy, cy - b.y1); if (d < bd) { bd = d; best = b; } });
             if (best && bd < Math.max(w, h) * 0.04) { best.x0 = Math.min(best.x0, s.x0); best.y0 = Math.min(best.y0, s.y0); best.x1 = Math.max(best.x1, s.x1); best.y1 = Math.max(best.y1, s.y1); }
         });
-        // 排順序：先照上下分列（中心 y 差超過平均高度一半＝下一列），列裡照左右
-        const G = _teamGrid(n);
+        // 排順序：先照上下分列（中心 y 差超過那塊高度一半＝下一列），列裡照左右；每列都要剛好 cols 個
         big.sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
-        const rows = [];
-        big.forEach(b => { const row = rows[rows.length - 1], cy = (b.y0 + b.y1) / 2; if (row && Math.abs(cy - row.cy) < (b.y1 - b.y0) * 0.5) { row.list.push(b); } else rows.push({ cy, list: [b] }); });
-        if (rows.length !== G.r) return null;
-        const ordered = [].concat(...rows.map(r => r.list.sort((a, b) => a.x0 - b.x0)));
+        const lines = [];
+        big.forEach(b => { const row = lines[lines.length - 1], cy = (b.y0 + b.y1) / 2; if (row && Math.abs(cy - row.cy) < (b.y1 - b.y0) * 0.5) { row.list.push(b); } else lines.push({ cy, list: [b] }); });
+        if (lines.length !== rows || lines.some(r => r.list.length !== cols)) { cv.width = cv.height = 0; return null; }
+        const ordered = [].concat(...lines.map(r => r.list.sort((a, b) => a.x0 - b.x0)));
         const out = [];
         for (const b of ordered) {
-            const pad = 6, x0 = Math.max(0, b.x0 * S - pad), y0 = Math.max(0, b.y0 * S - pad), x1 = Math.min(W, (b.x1 + 1) * S + pad), y1 = Math.min(H, (b.y1 + 1) * S + pad);
+            const pad = 12, x0 = Math.max(0, b.x0 * S - pad), y0 = Math.max(0, b.y0 * S - pad), x1 = Math.min(W, (b.x1 + 1) * S + pad), y1 = Math.min(H, (b.y1 + 1) * S + pad);
             const c2 = document.createElement('canvas'); c2.width = x1 - x0; c2.height = y1 - y0;
             c2.getContext('2d').drawImage(cv, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
             out.push(c2.toDataURL('image/png'));
@@ -1340,34 +1344,60 @@
         cv.width = cv.height = 0;
         return out;
     }
-    async function genTeamFront(items) {
-        items = (items || []).filter(it => it && it.key).slice(0, TEAM_MAX);
+    // 一整隊分幾張畫：每張最多四位，平均分（六位＝三＋三，不是四＋二：格子大小差不多）
+    function _teamChunks(items) {
+        const k = Math.ceil(items.length / TEAM_MAX), out = [];
+        let at = 0;
+        for (let i = 0; i < k; i++) { const sz = Math.ceil((items.length - at) / (k - i)); out.push(items.slice(at, at + sz)); at += sz; }
+        return out;
+    }
+    // 畫一張（最多四位）→ 存好的人 [key…]；失敗丟錯（字是給使用者看的）
+    async function _teamSheet(M, items) {
+        const n = items.length;
+        const opts = { use: 'doll', force: true, raw: true, width: n <= 2 ? 1024 : 1536, height: n <= 2 ? 1536 : 1024 };
+        if (typeof M.takesRefImages === 'function' && M.takesRefImages('doll')) {
+            try { opts._layoutRef = await _teamRef(); } catch (e) { throw new Error('小人的樣張抓不到'); }
+        }
+        const url = await M.generate(_teamPrompt(items), 'char', opts);
+        if (!url) throw new Error('接口沒回圖');
+        let blob = null;
+        try { blob = await (await fetch(url)).blob(); } catch (e) { throw new Error('圖讀不進來'); }
+        const V = window.VN_Core || (window.parent || window).VN_Core;
+        let cut = null;
+        if (V && typeof V._stripSpriteBgAI === 'function') { try { cut = await V._stripSpriteBgAI(blob); } catch (e) {} }
+        if (!cut) { const d = await _b.pixelify(await _blobToData(blob), { noGrid: true, sheet: true }); if (d) cut = await (await fetch(d)).blob(); }
+        if (!cut) throw new Error('去背沒成功');
+        const parts = await _teamCut(cut, n, 3);
+        if (!parts) throw new Error('畫出來的人數或排法對不上，這張不用');
+        const ok = [];
+        for (let i = 0; i < n; i++) {
+            const v3 = { front: parts[i], side: parts[n + i], back: parts[2 * n + i] };
+            let r;
+            try { const lim = await _dollAttach(v3); r = { views: lim.views, sheet: lim.sheet, raw: v3 }; }
+            catch (e) { console.warn('[LobbyDress] 整隊：鞋和手沒接上（先存三面，下次進大廳補接）', e); r = { views: v3 }; }
+            if (await _saveDollSkin(items[i].key, r) === false) { const err = new Error('存不下來（本機空間可能滿了）'); err.ok = ok; throw err; }
+            ok.push(items[i].key);
+            await new Promise(res => setTimeout(res, 0));   // 一位做完讓一下（接手腳、切頭身都是整張畫布在算）
+        }
+        return ok;
+    }
+    // onSheet(keys)：每張存好就叫一次（呼叫端先把這幾位換上，不用等整隊畫完）；回 false＝後面那幾張別畫了（換世界、關窗）
+    async function genTeam(items, onSheet) {
+        items = (items || []).filter(it => it && it.key);
         if (!items.length) return { ok: [] };
         const M = _imgMgr();
         if (!M) return { ok: [], fail: '生圖引擎還沒載入' };
         const svc = (typeof M.serviceForUse === 'function') ? M.serviceForUse('doll') : '';
         if (svc !== 'custom_api') return { ok: [], fail: '「不倒翁小人」那列不是自訂接口' };
-        const opts = { use: 'doll', force: true, raw: true, width: 1536, height: 1024 };
-        if (typeof M.takesRefImages === 'function' && M.takesRefImages('doll')) {
-            try { opts._layoutRef = await _teamRef(); } catch (e) { return { ok: [], fail: '小人的樣張抓不到' }; }
-        }
-        const url = await M.generate(_teamPrompt(items), 'char', opts);
-        if (!url) return { ok: [], fail: '接口沒回圖' };
-        let blob = null;
-        try { blob = await (await fetch(url)).blob(); } catch (e) { return { ok: [], fail: '圖讀不進來' }; }
-        const V = window.VN_Core || (window.parent || window).VN_Core;
-        let cut = null;
-        if (V && typeof V._stripSpriteBgAI === 'function') { try { cut = await V._stripSpriteBgAI(blob); } catch (e) {} }
-        if (!cut) { const d = await _b.pixelify(await _blobToData(blob), { noGrid: true, sheet: true }); if (d) cut = await (await fetch(d)).blob(); }
-        if (!cut) return { ok: [], fail: '去背沒成功' };
-        const parts = await _teamCut(cut, items.length);
-        if (!parts) return { ok: [], fail: '畫出來的人數或排法對不上，這張不用' };
         const ok = [];
-        for (let i = 0; i < items.length; i++) {
-            const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-            await _b.idbPut(id, parts[i]);
-            if (_b.saveSkin(items[i].key, { kind: 'img', ref: { idb: id }, smooth: true, team: 1 }) === false) { try { await _b.idbDel(id); } catch (e) {} return { ok, fail: '存不下來（本機空間可能滿了）' }; }
-            ok.push(items[i].key);
+        for (const chunk of _teamChunks(items)) {
+            let got;
+            try { got = await _teamSheet(M, chunk); }
+            catch (e) { if (e && e.ok) { ok.push(...e.ok); if (onSheet && e.ok.length) { try { onSheet(e.ok); } catch (e2) {} } } return { ok, fail: (e && e.message) || String(e) }; }
+            ok.push(...got);
+            let more = true;
+            if (onSheet) { try { more = onSheet(got) !== false; } catch (e) {} }
+            if (!more) break;
         }
         return { ok };
     }
@@ -1635,8 +1665,8 @@
         openHistory: _openNpcHistory,   // NPC 對話紀錄窗（對話模式沒有舞台時掛在 .lobby-left）
         closeHistory: _closeNpcHistory, // 對話模式換地點時收掉（不然會留著上一位的紀錄）
         genSpriteInto,                  // 無人值守生立姿（世界門旅人自動補圖；與裝扮室同一條管線）
-        genTeamFront,                   // 🧸👥 整隊只畫正面：一通生圖畫最多六位不倒翁、切成一人一張（世界門旅人，12-05）
-        _teamCut, _teamPrompt,          // 本機測試用
+        genTeam,                        // 🧸👥 整隊三面：一通生圖畫最多四位不倒翁的正面／側面／背面，切開照單人那條接手腳存（世界門旅人）
+        _teamCut, _teamPrompt, _teamChunks,   // 本機測試用
         listPresets: _dressPresetsOf,   // 給設置頁列預設包（免得那邊再抄一份取法）
         packOf: _dressPackOf,           // 設置頁「大廳小人」那兩格現在選的是哪一包（kind＝'img'／'sheet'）
         dollRefist: _dollRefist,                      // ✊ 11-17 之前接的小圓手換成衣櫥的拳頭（lobby_stage.js 套造型時叫）
