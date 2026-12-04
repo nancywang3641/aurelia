@@ -5087,7 +5087,7 @@
             // 🛋 旅人頁＝集合場所：窗本身透明、點得穿（點得到大廳裡的人），只有返回、三步、右邊那塊、主鈕接得到點
             '.wg-win.wgbp.wgcine.wgc-gather{background:transparent;pointer-events:none;}' +
             '.wgc-gather .wg-body{pointer-events:none;}' +
-            '.wgc-gather .wgc-back,.wg-win.wgbp.wgcine.wgc-gather .wg-steps,.wg-win.wgbp.wgcine.wgc-gather .wg-steps-foot,.wgc-gather .wgc-panel,.wgc-gather .wg-invited{pointer-events:auto;}' +
+            '.wgc-gather .wgc-back,.wg-win.wgbp.wgcine.wgc-gather .wg-steps,.wg-win.wgbp.wgcine.wgc-gather .wg-steps-foot,.wgc-gather .wgc-panel,.wgc-gather .wg-invited,.wgc-gather .wg-modal{pointer-events:auto;}' +   // 集合場所整窗讓點擊穿給大廳；疊上來的小卡（召集旅人、這裡沒有的人）要收得到點擊
             '.wgc-gather .wgm-top{height:130px;}.wgc-gather .wgm-bot{height:min(34%,230px);}' +
             '.wgc-panel.wgc-gpanel{width:min(40%,620px);top:14%;max-height:60%;}' +
             '.wgc-gatherhero .wgc-desc{max-width:30em;}' +
