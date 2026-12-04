@@ -109,9 +109,32 @@
         // Pixabay 退路圖庫（高品質，需要 API key）
         // 🏙 奧瑞亞預設背景庫：主來源沒圖（沒接生圖、生失敗）時，先照場景名找奧瑞亞現成的圖，找不到才抓網路照片。
         //   只在這段聊天用的是奧瑞亞地圖時用（WORLD_RUNTIME 現在那張是預設的奧瑞亞；進了視差世界、別的角色卡不套，畫風不同）。
-        //   圖：地圖 app 的城市各區底圖和每個地標（map_data.js 的 AUREALIS_DATA，同一份）＋室內那批（_BG_INTERIOR，白天／晚上各一張）。
+        //   圖：地圖 app 的城市各區底圖和每個地標（map_data.js 的 AUREALIS_DATA，同一份）＋室內那批（_BG_INTERIOR，白天／晚上各一張）。地標只有一張（白天晚上同一張）。
         //   比對：場景名（[Bg|時段_設施名|…] 第二格）和描述裡寫到的地方名，長的先比；名字一律過 OS_ZH.key（劇情常寫簡體）。
-        _BG_INTERIOR: [],   // { id, keys:[…], day, night }：室內背景回來後補進來
+        //   室內那批：sound-files interiors_v1，每個地方白天、晚上各一張（同一間，只換光線）；keys＝劇情常寫的叫法（簡體照樣認）
+        _BG_INTERIOR: (function () {
+            const B = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/location_img/interiors_v1/';
+            return [
+                ['dorm_room', '宿舍房間 宿舍 寢室'],
+                ['apartment_living', '客廳 公寓 家裡 家中 住處'],
+                ['bedroom', '臥室 臥房 睡房 房間'],
+                ['bathroom', '浴室 洗手間 廁所 衛浴 淋浴間'],
+                ['kitchen', '廚房'],
+                ['cafe_inside', '咖啡店 咖啡廳 咖啡館 咖啡 書咖'],
+                ['convenience_store', '便利商店 便利店 超商 超市'],
+                ['restaurant', '家庭餐廳 餐廳 餐館 飯館'],
+                ['bar', '酒吧 酒館 吧台'],
+                ['office', '辦公室 辦公區 公司'],
+                ['classroom', '教室 課室'],
+                ['hospital_ward', '醫院病房 病房 病床'],
+                ['corridor', '走廊 樓道 過道'],
+                ['elevator', '電梯'],
+                ['rooftop', '屋頂 天台 頂樓 露台'],
+                ['subway_car', '地鐵車廂 捷運車廂 車廂 列車'],
+                ['subway_platform', '地鐵站 捷運站 月台 站台'],
+                ['alley', '巷弄 小巷 巷子 後巷 巷口']
+            ].map(r => ({ id: r[0], keys: r[1].split(' '), day: B + r[0] + '_day.webp', night: B + r[0] + '_night.webp' }));
+        })(),
         _presetIndex: null,
         _presetBgIndex: function() {
             if (this._presetIndex) return this._presetIndex;
