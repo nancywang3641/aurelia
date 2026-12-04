@@ -144,7 +144,7 @@
 | 結案事項 | 怎麼結束的 | 結束時間 |
 | :--- | :--- | :--- |
 
-【注意規範】（跑團中新確立的「世界/區域規則」：村莊規則、城市律法、組織禁忌、特殊機制等，常是 AI 自己補的設定；永久層、绝不删）
+【注意規範】（跑團中新確立的「世界/區域規則」：村莊規則、城市律法、組織禁忌、特殊機制等，常是 AI 自己補的設定；永久層、绝不删；在視差世界裡立的，「規範」那格開頭寫【那個世界的名字】）
 | 規範(人事物/地點) | 規範描述 |
 | :--- | :--- |
 
@@ -154,8 +154,18 @@
 
 【結語】(必填，100字以內純文字，只寫「這一段」的核心走向與結束時關鍵狀態；合併時會逐段累積成大廳快覽，所以別重述舊段、別把整個故事重寫一遍；不要加任何標題、序號、表格或裝飾符號)`;
 
+    // 自訂範本的【注意規範】那行補上「視差世界立的標世界名」（送出時照這個把別的世界的規矩收起來，見 _wgRuleOf）；只在用的時候補，不改存著的範本
+    const WG_RULE_HINT = '在視差世界裡立的，「規範」那格開頭寫【那個世界的名字】';
+    function _ruleHint(t) {
+        if (t.indexOf(WG_RULE_HINT) >= 0) return t;
+        return t.replace(/^(【注意(?:規範|规范)[^】]*】)(.*)$/m, (all, head, rest) => {
+            const r = rest.trimEnd();
+            if (/[）)]$/.test(r)) return head + r.slice(0, -1) + '；' + WG_RULE_HINT + r.slice(-1);
+            return head + r + '（' + WG_RULE_HINT + '）';
+        });
+    }
     function getSummaryTemplate() {
-        const t = localStorage.getItem('sp_summary_tpl') || SUMMARY_DEFAULT_TPL;
+        const t = _ruleHint(localStorage.getItem('sp_summary_tpl') || SUMMARY_DEFAULT_TPL);
         if (/【結案表】|【结案表】/.test(t)) return t;
         // 自訂範本是結案表出現以前抄的 → 補上那一段（排在結語前），其餘照使用者的
         const sec = (SUMMARY_DEFAULT_TPL.match(/【結案表】[\s\S]*?\n(?=\n)/) || [''])[0].trim();
@@ -491,6 +501,7 @@
     //   世界名單問世界門（OS_WORLDGATE.worldNames、getCurrentWorld），簡繁一律過 OS_ZH.key；認不出就照送，寧可多送也別藏錯。
     const _zk = s => { const Z = win.OS_ZH || window.OS_ZH; return (Z && Z.key) ? Z.key(s) : String(s == null ? '' : s).replace(/\s/g, ''); };
     const WG_ROLE = ['角色表'], WG_REL = ['關係圖譜', '关系图谱'], WG_EVT = ['事件表'];
+    const WG_RULE = ['注意規範', '注意规范', '注意規範/記憶事項表', '注意规范/记忆事项表'];
     const _WG_LEFT = /撤離|撤离|下線|下线/;
     function _hdrCol(cells, re) { for (let i = 0; i < cells.length; i++) if (re.test(cells[i])) return i; return -1; }
     function _nameList(cell) { return String(cell || '').split(/[、,，;；\/／|]|\s+|與|与|及/).map(s => s.trim()).filter(Boolean); }
@@ -567,7 +578,28 @@
         for (const n of _nameList(_rowCells(row)[iWho])) { const w = tk.natives.get(_zk(n)); if (w) return w; }
         return '';
     }
-    function _wgNote(tk, times) {
+    // 【注意規範】哪一列是別的世界立的：寫著別的世界的名字（AI 多半會在開頭標「世界名·」，範本也這樣要求），或寫到那邊才有的人；
+    //   寫著現在這個世界的名字的照送；開頭是「視差系統」的是穿梭本身的規矩（撤離結算、暫離），在哪都用得到，照送。
+    //   名字一律過 OS_ZH.key 比（AI 常寫簡體），兩個字以下的不比（太容易撞到別的詞）。
+    const _WG_SYS_RULE = /^\s*(視差系統|视差系统)/;
+    function _wgRuleCtx(worlds, tk) {
+        if (!worlds || !Array.isArray(worlds.names) || !worlds.names.length) return null;
+        const hereK = worlds.here ? _zk(worlds.here) : '';
+        const others = worlds.names.filter(n => n && _zk(n).length >= 2 && _zk(n) !== hereK).map(n => ({ n: n, k: _zk(n) }));
+        const people = [];
+        if (tk) tk.natives.forEach((w, k) => { if (k && k.length >= 2) people.push({ k: k, w: w }); });
+        return (others.length || people.length) ? { hereK: hereK, others: others, people: people } : null;
+    }
+    function _wgRuleOf(rc, row) {
+        const c = _rowCells(row);
+        if (_WG_SYS_RULE.test(c[0] || '')) return '';
+        const hay = _zk(c.join(' '));
+        if (rc.hereK && rc.hereK.length >= 2 && hay.indexOf(rc.hereK) >= 0) return '';
+        const o = rc.others.find(x => hay.indexOf(x.k) >= 0); if (o) return o.n;
+        const p = rc.people.find(x => hay.indexOf(x.k) >= 0); if (p) return p.w;
+        return '';
+    }
+    function _wgNote(tk, times, rulesHid) {
         const cast = tk.cast || {};
         const genreOf = n => { const v = (cast.visited || []).find(x => x && _zk(x.name) === _zk(n)); return v && v.genre ? '（' + v.genre + '）' : ''; };
         const lines = [];
@@ -580,7 +612,7 @@
             const when = t.length ? '（' + t[0] + (t.length > 1 ? ' ～ ' + t[t.length - 1] : '') + '）' : '';
             lines.push('- ' + w + when + '：在那裡認識 ' + tk.byWorld[w].join('、'));
         });
-        return '【去過的視差世界】\n（主角去過這些世界。不在這裡的人、在別處發生的事這一輪先不帶，主角回到那裡時會整段帶上；這些人留在自己的地方。）\n' + lines.join('\n');
+        return '【去過的視差世界】\n（主角去過這些世界。不在這裡的人、在別處發生的事' + (rulesHid ? '、在別處立的規矩' : '') + '這一輪先不帶，主角回到那裡時會整段帶上；這些人留在自己的地方。）\n' + lines.join('\n');
     }
     // 給大總結送出時用：世界門有哪些世界、主角現在人在哪一個（不是視差世界＝''）；問不到回 null（＝照送）
     async function _summaryWorlds() {
@@ -607,8 +639,9 @@
             const DROP = new Set(['結算清單', '结算清单', '場景索引', '场景索引', '代辦清單', '代办清单', '故事標題', '故事标题', '物品表']);   // 物品表整塊不注入(定案)，物品狀態走向量收斂釘選
             const out = [];
             const tk = o.worlds ? _worldNatives(secs, o.worlds) : null;   // 🚪 別的世界的人和事先收起來（見 _worldNatives）
+            const rc = o.worlds ? _wgRuleCtx(o.worlds, tk) : null;          // 🚪 別的世界立的規矩（注意規範）也收起來
             const wgTimes = {};
-            let wgHid = 0;
+            let wgHid = 0, wgRuleHid = 0;
             const wgKeep = (t, of) => { const before = t.rows.length; t.rows = t.rows.filter(r => !of(r)); wgHid += before - t.rows.length; };
             for (const s of secs) {
                 const h = s.header;
@@ -618,6 +651,15 @@
                     const t = _parseMdTable(body);
                     wgKeep(t, r => WG_ROLE.indexOf(h) >= 0 ? _wgRoleOf(tk, r) : _wgRelOf(tk, r));
                     body = _buildMdTable(t);
+                }
+                if (rc && WG_RULE.indexOf(h) >= 0) {
+                    const t = _parseMdTable(body);
+                    if (t.header) {
+                        const before = wgHid;
+                        wgKeep(t, r => _wgRuleOf(rc, r));
+                        wgRuleHid += wgHid - before;
+                        body = _buildMdTable(t);
+                    }
                 }
                 if (LIFE.has(h)) {
                     if (o.withoutClosed) continue;   // 酒館正文另外放到下筆前（buildLifeBlock）
@@ -648,7 +690,7 @@
                 }
                 if (String(body || '').trim()) out.push(`【${h}】\n${String(body).trim()}`);
             }
-            if (tk && wgHid) out.push(_wgNote(tk, wgTimes));
+            if (wgHid) out.push(_wgNote(tk || { byWorld: {}, cast: (o.worlds && o.worlds.cast) || null }, wgTimes, wgRuleHid > 0));
             const packed = out.join('\n\n').trim();
             // 🚨 切不出任何區塊就退回全文，絕不回空字串：舊格式 / 自訂模板沒用【區塊名】包表頭時
             //   _splitSummarySections 會回空陣列 → 這裡本來會回 ''，注入端拿到空字串＝整份長期記憶靜靜消失。
