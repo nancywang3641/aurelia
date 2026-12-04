@@ -36,7 +36,13 @@
         else if (_safeTag(tagId) !== tagId) push('tagId', 'tagId「' + tagId + '」含英數、底線、連字號以外的字元，引擎會認不出來');
         if (!html.trim()) push('html', 'html 是空的');
 
-        if (!js.trim()) push('onComplete', '沒有 js：返回／關閉鈕沒有綁 onComplete，使用者回不去主畫面');
+        // 主畫面組件不是開起來的東西：說明書 2d 規定沒有出口鈕、js 給空字串（那段程式不會執行）。
+        //   這一類若照其他類型要 onComplete，模型會在「補返回鈕」和「照 2d 拿掉」之間來回改。
+        if (type === '主畫面組件') {
+            if (js.trim()) push('type', '主畫面組件的 js 要給空字串：這一類的程式不會執行，出口鈕和 onComplete 都拿掉');
+            if (data.isBlock === true) push('type', '主畫面組件的 isBlock 要給 false');
+        }
+        else if (!js.trim()) push('onComplete', '沒有 js：返回／關閉鈕沒有綁 onComplete，使用者回不去主畫面');
         else if (!/onComplete/.test(js)) push('onComplete', 'js 裡沒有綁 onComplete：返回／關閉鈕按了不會關，使用者回不去主畫面');
 
         if (data.isBlock && !String(data.demoFormat || '').trim()) push('demoFormat', 'isBlock 是 true 但沒有 demoFormat，劇本 AI 不知道怎麼在正文寫這個區塊');
