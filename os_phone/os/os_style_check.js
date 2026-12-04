@@ -6,6 +6,7 @@
 //   ② 顏色有沒有跑掉：大廳那套（白藍）、劇情那套（黑金）照 docs/DESIGN.md 的色票比，手機照目前主題的格子比，
 //      不在色票裡的顏色照「哪個顏色用了幾處」列出來；
 //   ③ 字型有沒有跑掉：第一順位字型不在那套允許的清單裡就列。
+//   ④⑤⑥ 手機手感：點擊區（HIG 44／WCAG 2.2 最小 24）、輸入框字小於 16px（iOS Safari 聚焦會整頁放大）、字小於 10px。
 //   只量、只列，不自動改色（DESIGN.md：撞色要找結構問題，不准自動量對比換黑白字）。
 //   給誰用：設置 → AI 模型 → 任務分流「樣式體檢」一顆鈕；別的 AI（小機、瀏覽器代理）也可以直接叫
 //     OS_STYLECHECK.runAll() 拿報告、OS_STYLECHECK.scan(元素, { mark:true }) 把有問題的框起來截圖。
@@ -212,7 +213,67 @@
         if (opts.noPalette) offMap.clear();
         const off = [...offMap.values()].sort((a, b) => b.count - a.count).slice(0, 15);
         const fonts = [...fontMap.values()].sort((a, b) => b.count - a.count).slice(0, 8);
-        return { surface, bad, weak, unknown: unknown.slice(0, 10), off, fonts, texts: targets.length };
+        const touch = opts.touch === false ? { small: [], tiny: [], zoom: [], micro: [] } : touchCheck(root);
+        return Object.assign({ surface, bad, weak, unknown: unknown.slice(0, 10), off, fonts, texts: targets.length }, touch);
+    }
+
+    // ── ④⑤⑥ 手機手感（Apple HIG 點擊區 44pt、WCAG 2.2 2.5.8 最小 24px、iOS Safari 輸入框字小於 16px 會整頁放大）──
+    //   點擊區：元素自己的框，加上絕對定位、往外撐的 ::before／::after（常見的「隱形撐大」寫法）取大的那個。
+    //   同一個選擇路徑只記一次（列表裡幾十顆一樣的鈕算一筆，記幾顆）。
+    const TAP_SEL = 'button, a[href], [role="button"], [onclick], select, input[type="checkbox"], input[type="radio"], summary, label[for]';
+    function _hitBox(el) {
+        const r = el.getBoundingClientRect();
+        let w = r.width, h = r.height;
+        ['::before', '::after'].forEach(ps => {
+            const c = win.getComputedStyle(el, ps);
+            if (!c || c.content === 'none' || c.content === 'normal' || c.position !== 'absolute') return;
+            const px = (v) => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+            const t = px(c.top), b = px(c.bottom), l = px(c.left), rr = px(c.right);
+            const pw = parseFloat(c.width), ph = parseFloat(c.height);
+            const ew = l !== null && rr !== null ? r.width - l - rr : (isFinite(pw) ? pw : 0);
+            const eh = t !== null && b !== null ? r.height - t - b : (isFinite(ph) ? ph : 0);
+            w = Math.max(w, ew); h = Math.max(h, eh);
+        });
+        return { w, h };
+    }
+    function touchCheck(root) {
+        const small = new Map(), zoom = new Map(), micro = new Map();
+        root.querySelectorAll(TAP_SEL).forEach(el => {
+            if (el.closest(SKIP_SEL) || !visible(el) || el.disabled) return;
+            const cs = win.getComputedStyle(el);
+            if (cs.pointerEvents === 'none') return;
+            // 一整段文字裡的連結（行內 a）不算：規範也豁免句子裡的連結
+            if (el.tagName === 'A' && cs.display === 'inline') return;
+            // 被 label 包著的勾選框：label 才是點擊區
+            if ((el.type === 'checkbox' || el.type === 'radio') && el.closest('label')) return;
+            const { w, h } = _hitBox(el);
+            if (w < 1 || h < 1) return;
+            const m = Math.min(w, h);
+            if (m >= 44) return;
+            const k = pathOf(el), o = small.get(k) || { path: k, w: Math.round(w), h: Math.round(h), lv: m < 24 ? 2 : 1, n: 0, text: (el.getAttribute('aria-label') || el.title || el.textContent || '').trim().slice(0, 16) };
+            o.n++; small.set(k, o);
+        });
+        root.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]):not([type=button]):not([type=submit]), textarea, select').forEach(el => {
+            if (el.closest(SKIP_SEL) || !visible(el) || el.readOnly) return;
+            const px = parseFloat(win.getComputedStyle(el).fontSize) || 16;
+            if (px >= 16) return;
+            const k = pathOf(el), o = zoom.get(k) || { path: k, px: Math.round(px * 10) / 10, n: 0 };
+            o.n++; zoom.set(k, o);
+        });
+        const tw = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: t => t.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+        const seen = new Set();
+        for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+            const el = t.parentElement;
+            if (!el || seen.has(el) || el.closest(SKIP_SEL) || !visible(el)) continue;
+            seen.add(el);
+            const px = parseFloat(win.getComputedStyle(el).fontSize) || 14;
+            if (px >= 10) continue;   // HIG 分頁列標籤就是 10pt，10 以下才算
+            const k = pathOf(el), o = micro.get(k) || { path: k, px: Math.round(px * 10) / 10, text: t.nodeValue.trim().slice(0, 16), n: 0 };
+            o.n++; micro.set(k, o);
+        }
+        const srt = (m) => [...m.values()].sort((a, b) => (b.lv || 0) - (a.lv || 0) || b.n - a.n);
+        const s = srt(small);
+        return { tiny: s.filter(x => x.lv === 2).slice(0, 20), small: s.filter(x => x.lv === 1).slice(0, 20), zoom: srt(zoom).slice(0, 15), micro: srt(micro).slice(0, 15) };
     }
     function unmark() { doc.querySelectorAll('[data-osc-mark]').forEach(e => e.removeAttribute('data-osc-mark')); }
 
@@ -296,15 +357,21 @@
         r = r || _last;
         if (!r) return '還沒跑過樣式體檢';
         const L = ['# 奧瑞亞樣式體檢 ' + r.at.slice(0, 16).replace('T', ' '), '',
-            '說明：「看不清」＝字和底的對比低於 3（大字 2）；「偏淡」＝低於 4.5（大字 3）；「色票外」＝不在 docs/DESIGN.md（手機＝目前主題格子）裡的顏色。只列、不自動改。', ''];
+            '說明：「看不清」＝字和底的對比低於 3（大字 2）；「偏淡」＝低於 4.5（大字 3）；「色票外」＝不在 docs/DESIGN.md（手機＝目前主題格子）裡的顏色。' +
+            '「點不到」＝點擊區短邊小於 24px（WCAG 2.2）；「點擊區偏小」＝小於 44px（Apple HIG）；「iPhone 會放大」＝輸入框字小於 16px；「字太小」＝小於 10px。只列、不自動改。', ''];
         r.list.forEach(p => {
             const n = (p.bad || []).length, m = (p.weak || []).length, o = (p.off || []).length, f = (p.fonts || []).length;
-            L.push('## ' + p.name + '（' + p.id + '）' + (p.err ? '：' + p.err : n + m + o + f ? '' : '：沒問題'));
+            const t = ['tiny', 'small', 'zoom', 'micro'].reduce((s, k) => s + (p[k] || []).length, 0);
+            L.push('## ' + p.name + '（' + p.id + '）' + (p.err ? '：' + p.err : n + m + o + f + t ? '' : '：沒問題'));
             (p.bad || []).slice(0, 12).forEach(x => L.push('- 看不清 ' + x.ratio + '：「' + x.text + '」' + (x.n ? '×' + x.n : '') + ' 字' + x.fg + ' 底' + x.bg + ' ' + x.px + 'px ｜ ' + x.path + (x.guess ? '（底是猜的）' : '')));
             (p.weak || []).slice(0, 8).forEach(x => L.push('- 偏淡 ' + x.ratio + '：「' + x.text + '」 字' + x.fg + ' 底' + x.bg + ' ｜ ' + x.path));
             (p.unknown || []).slice(0, 4).forEach(x => L.push('- 要用眼睛看：「' + x.text + '」' + x.why + ' ｜ ' + x.path));
             (p.off || []).slice(0, 8).forEach(x => L.push('- 色票外 ' + x.color + ' ×' + x.count + ' ｜ 例 ' + x.sample));
             (p.fonts || []).forEach(x => L.push('- 字型不在清單 ' + x.font + ' ×' + x.count + ' ｜ 例 ' + x.sample));
+            (p.tiny || []).slice(0, 10).forEach(x => L.push('- 點不到 ' + x.w + '×' + x.h + '：「' + x.text + '」' + (x.n > 1 ? '×' + x.n : '') + ' ｜ ' + x.path));
+            (p.small || []).slice(0, 8).forEach(x => L.push('- 點擊區偏小 ' + x.w + '×' + x.h + '：「' + x.text + '」' + (x.n > 1 ? '×' + x.n : '') + ' ｜ ' + x.path));
+            (p.zoom || []).slice(0, 6).forEach(x => L.push('- iPhone 會放大（輸入框 ' + x.px + 'px）' + (x.n > 1 ? '×' + x.n : '') + ' ｜ ' + x.path));
+            (p.micro || []).slice(0, 6).forEach(x => L.push('- 字太小 ' + x.px + 'px：「' + x.text + '」' + (x.n > 1 ? '×' + x.n : '') + ' ｜ ' + x.path));
         });
         return L.join('\n');
     }

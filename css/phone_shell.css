@@ -933,7 +933,7 @@
 .aps-w-pol-sea { position: absolute; inset: 76% 0 0; background: var(--aps-photo-water); opacity: 0.72; }
 .aps-w-pol-cap { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 1px; color: #635954; white-space: nowrap; }
 .aps-w-pol-cap > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 13px/1.3 var(--aps-caption-font); }
-.aps-w-pol-cap > time { font: 9px/1.5 "Segoe UI", sans-serif; letter-spacing: 1.3px; color: #6b6259; }
+.aps-w-pol-cap > time { font: 10px/1.5 "Segoe UI", sans-serif; letter-spacing: 1.3px; color: #6b6259; }
 
 /* ── 內建：時鐘 ─────────────────────────────────────────────────────── */
 .aps-w-clock {
@@ -1000,3 +1000,57 @@
 .aps-home.aps-editing .aps-badge { display: none; }
 /* ⏰ 「自己動」在背景叫醒 app 的那格：看不見、不佔版面、不擋點擊 */
 .aps-wake-host { position: fixed; left: -10000px; top: 0; width: 390px; height: 700px; visibility: hidden; pointer-events: none; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   手機手感（Apple HIG／Material 3／WCAG 2.2 AA）——量法在 os_style_check.js 的 touchCheck，
+   整輪跑 node tmp/style_check/run.cjs phone: --phone；新 app 的鈕被量出「點不到」就把它的
+   class 加進下面第一組（靜態定位的）或第二組（本來就絕對定位的）。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ① 點擊區至少 44×44：不改外觀，用透明的 ::after 往外撐（比 44 大的不撐）。
+   百分比在 top/bottom 是照元素高、left/right 照寬算，所以一條規則適用任何大小。
+   🚨 只准列「沒用到 ::after」的元素；本來是 static 的才給 position:relative（絕對定位的本來就是容器，別蓋掉）。 */
+.aps-frame :is(.wx-header .wx-back-btn, .wx-head-add-btn, .ws-back, .aps-set-chip, .aps-set-btn, .aps-set-back, .wg-sz, .wg-put, .aps-mood) { position: relative; }
+.aps-frame :is(.wx-header .wx-back-btn, .wx-head-add-btn, .ws-back, .aps-set-chip, .aps-set-btn, .aps-set-back, .wg-sz, .wg-put, .aps-mood,
+               .wb-shell .wb-header-btn, .wx-hold-btn, .aps-icon-del)::after {
+    content: ''; position: absolute;
+    top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2));
+    left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2));
+}
+/* 微博底下兩個分頁：原本只有字那麼寬（17～21px），改成平分整條、整條高都點得到 */
+.aps-frame .wb-shell .wb-tab { flex: 1; align-self: stretch; justify-content: center; }
+.aps-frame .ws-nav-b { min-height: 44px; }
+
+/* ② iPhone 的 Safari 聚焦字小於 16px 的輸入框會整頁放大（手機殼跟著跑位）：觸控裝置上一律 16px。
+   只在 pointer:coarse（手指）生效，電腦上照原本的字級。 */
+@media (pointer: coarse) {
+    .aps-frame :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=button]):not([type=submit]), textarea, select) { font-size: 16px !important; }
+}
+
+/* ③ 按下去有回饋（手機沒有 hover，只寫 :hover 的鈕按起來像沒反應）。
+   用獨立的 scale 屬性，不碰 transform——很多鈕的 transform 拿來置中，蓋掉會偏半個身寬。
+   :where 讓權重歸零：app 自己寫了 :active 的照它的。 */
+:where(.aps-frame, .asw-root) :where(button, [role="button"], .wx-icon-btn, .wx-send-btn, .wx-tab, .wb-tab, .ws-nav-b):where(:not(:disabled)):active { scale: 0.96; }
+
+/* ④ 鍵盤或外接裝置操作時看得到焦點在哪（WCAG 2.4.7）；滑鼠、手指點的不出框（:focus-visible 自己會分）。 */
+:where(.aps-frame, .asw-root) :where(button, a[href], [role="button"], [tabindex]:not([tabindex="-1"]), select, summary):focus-visible {
+    outline: 2px solid var(--os-accent-strong, var(--os-accent, #55684a)); outline-offset: 2px;
+}
+
+/* ⑤ 輸入框聚焦：邊框換重點色、外面長一圈淡光，跟著共用速度漸變。
+   整條包在 :where 裡權重是 0：app 自己有寫邊框、陰影、轉場的，全部照它自己的。 */
+:where(.aps-frame, .asw-root) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=button]):not([type=submit]), textarea, select) {
+    transition: border-color var(--au-dur-base, 240ms) var(--au-ease-out, ease), box-shadow var(--au-dur-base, 240ms) var(--au-ease-out, ease), background-color var(--au-dur-base, 240ms) ease;
+}
+:where(.aps-frame, .asw-root) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=button]):not([type=submit]), textarea, select):where(:focus) {
+    border-color: var(--os-accent-strong, var(--os-accent, #55684a));
+    box-shadow: 0 0 0 3px var(--os-accent-glow, rgba(114, 135, 100, 0.3));
+}
+
+/* ⑥ 系統設定「減少動態效果」：手機裡的轉場、動畫一律縮成一瞬間（JS 的 app 進出自己看 matchMedia）。 */
+@media (prefers-reduced-motion: reduce) {
+    .aps-frame *, .aps-frame *::before, .aps-frame *::after {
+        animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+    }
+}

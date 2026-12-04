@@ -3900,7 +3900,8 @@
         },
         
         // 有字就把「＋」換成「发送」。🚨 輸入框外面多包了一層（小麥克風那層），按鈕要從整條輸入列找，不能找它的上一層
-        onInputCheck: function(el) { const bar = el && el.closest ? el.closest('.wx-input-bar') : null; if (!bar) return; const btn = bar.querySelector('.wx-send-btn'); const plus = bar.querySelector('.wx-plus-btn'); if (!btn || !plus) return; if (el.value.trim()) { btn.classList.add('show'); plus.style.display = 'none'; } else { btn.classList.remove('show'); plus.style.display = 'block'; } },
+        // 有字＝輸入列掛 wx-has-text，加號縮掉、發送彈出來（動效在 wx_theme.js）；.show 留著給舊主題包認
+        onInputCheck: function(el) { const bar = el && el.closest ? el.closest('.wx-input-bar') : null; if (!bar) return; const btn = bar.querySelector('.wx-send-btn'); const has = !!el.value.trim(); bar.classList.toggle('wx-has-text', has); if (btn) btn.classList.toggle('show', has); },
         onInputKey: function(e, el) { if(e.key==='Enter') this.sendMsg(el); },
 
         // 長按（或右鍵）某一則 → 引用它。只記「誰＋前幾個字」，送出時組成標記接在訊息最前面。

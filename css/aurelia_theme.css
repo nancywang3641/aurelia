@@ -75,6 +75,16 @@
 /* ── 預設：留白相片 ──────────────────────────────────────────────
    紙感、留白、無框。手機那組是圖標一排三個、裸圖標、時鐘在左日期在右、
    底排只有一條細線；面板那組是暖白頁底配灰綠字。 */
+/* ── 動效速度（全站共用；手機殼 app 進出、聊天輸入列、輸入框聚焦都吃這組）──
+   ease-out＝俐落停下（換頁、展開）；spring＝收尾微彈（按鈕切換、送出鈕長出來）。
+   prefers-reduced-motion 的降級寫在 phone_shell.css 最後那段，JS 動畫自己看 matchMedia。 */
+:root {
+    --au-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --au-ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+    --au-dur-fast: 140ms;
+    --au-dur-base: 240ms;
+    --au-dur-slow: 340ms;
+}
 :root {
     /* 設置頁那顆預覽小圓：一套主題三段色（桌布／底排／重點）。
        四套都放在根上，因為挑主題時要同時看得到四顆，不能只有當前那套活著。 */
@@ -87,7 +97,7 @@
     --aps-frame-bg: #dedfd6;
     --aps-frame-line: #b9bdb1;
     --aps-label-color: #3e4b41;
-    --aps-muted: #727d71;
+    --aps-muted: #687366;   /* #727d71 配白底只有 4.3，WCAG AA 要 4.5 */
     --aps-sb-color: #465246;
     --aps-sb-bg: transparent;
     --aps-accent: #728764;
@@ -159,7 +169,7 @@
     --os-ink: #3e4b41;
     --os-ink-rgb: 62, 75, 65;
     --os-tint-rgb: 240, 241, 235;
-    --os-ink-dim: rgba(62,75,65,0.72);
+    --os-ink-dim: rgba(62,75,65,0.8);   /* 0.72 在淺底上只有 3.9～4.0，WCAG AA 要 4.5 */
     --os-line: rgba(62,75,65,0.15);
     --os-hover: rgba(62,75,65,0.08);
     --os-chrome-bg: rgba(240,241,235,0.90);
@@ -187,7 +197,7 @@
     --os-nav-gap-bottom: 0px;
     --os-nav-shadow: none;
     --os-nav-ink: #5c6a5e;
-    --os-nav-ink-on: #728764;
+    --os-nav-ink-on: #5f7352;   /* 重點綠 #728764 當 10px 分頁字只有 3.6，深一階 4.7 */
     --os-nav-on-bg: transparent;
     --os-nav-on-radius: 0;
     /* 🚨 --os-nav-on-ink（墊底上面那顆圖標的顏色）故意不在這裡定義：
@@ -274,7 +284,7 @@
     --os-ink: #745151;
     --os-ink-rgb: 116, 81, 81;
     --os-tint-rgb: 255, 244, 238;
-    --os-ink-dim: rgba(116,81,81,0.72);
+    --os-ink-dim: rgba(116,81,81,0.8);
     --os-line: rgba(196,163,165,0.35);
     --os-hover: rgba(116,81,81,0.08);
     --os-chrome-bg: rgba(255,244,238,0.92);
@@ -389,7 +399,7 @@
     --os-ink: #16181a;
     --os-ink-rgb: 22, 24, 26;
     --os-tint-rgb: 244, 246, 249;
-    --os-ink-dim: rgba(22,24,26,0.72);
+    --os-ink-dim: rgba(22,24,26,0.8);
     --os-line: rgba(22,24,26,0.12);
     --os-hover: rgba(22,24,26,0.06);
     --os-chrome-bg: rgba(250,251,252,0.88);
@@ -427,7 +437,7 @@
 .theme-glass .aps-dock,
 .theme-glass .aps-mood,
 .theme-glass .aps-w { -webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25); }
-.theme-glass .aps-mood { align-self: center; flex-direction: column-reverse; gap: 7px; padding: 12px 10px; margin-top: 0; font-size: 9px; letter-spacing: 1px; }
+.theme-glass .aps-mood { align-self: center; flex-direction: column-reverse; gap: 7px; padding: 12px 10px; margin-top: 0; font-size: 10px; letter-spacing: 1px; }
 .theme-glass .aps-mood-em { font-size: 17px; }
 .theme-glass .aps-mood-em > i { font-size: 17px; }
 .theme-glass .aps-home::before { width: 330px; height: 330px; border-radius: 50%; top: -70px; left: -55px; background: radial-gradient(circle, rgba(128, 154, 208, 0.38) 0, rgba(128, 154, 208, 0) 68%); }
@@ -540,7 +550,7 @@
     --os-nav-label-size: 10px;
 }
 
-.theme-dark .aps-mood { align-self: center; flex-direction: column-reverse; gap: 7px; padding: 10px 9px; font-size: 9px; }
+.theme-dark .aps-mood { align-self: center; flex-direction: column-reverse; gap: 7px; padding: 10px 9px; font-size: 10px; }
 .theme-dark .aps-mood-em { font-size: 18px; }
 .theme-dark .aps-mood-em > i { font-size: 18px; }
 .theme-dark .aps-home::before { width: 225px; height: 225px; border: 1px solid rgba(165, 213, 179, 0.09); border-radius: 50%; top: 134px; right: -130px; box-shadow: 0 0 0 22px rgba(165, 213, 179, 0.03), 0 0 0 44px rgba(165, 213, 179, 0.02); }

@@ -180,21 +180,22 @@
 }
 .wg-row-tx { flex: 1; min-width: 0; }
 .wg-row-t { font-size: 15px; font-weight: 700; color: var(--os-ink); display: flex; align-items: center; gap: 6px; }
-.wg-tag { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--os-accent-glow); color: var(--os-accent-strong, var(--os-accent)); font-size: 11px; font-weight: 700; }   /* 重點色疊在自己的淡底上只有 2.8，字用深一階 */
+.wg-tag { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--os-accent-glow); color: var(--os-accent-strong, var(--os-accent)); font-size: 11px; font-weight: 700; }
+.wg-tag { background: color-mix(in srgb, var(--os-accent) 15%, transparent); }   /* 淡底再淡一點：深一階的字疊上去才到 4.5（不支援 color-mix 的照上一行） */   /* 重點色疊在自己的淡底上只有 2.8，字用深一階 */
 .wg-row-d { margin-top: 3px; font-size: 12px; color: var(--os-ink-soft); line-height: 1.45; }
 .wg-szs { display: flex; gap: 6px; margin-top: 9px; }
 .wg-sz {
     padding: 4px 12px; border: 1px solid rgba(var(--os-ink-rgb), 0.22); border-radius: 999px;
     background: transparent; color: var(--os-ink-soft); font-size: 12px; font-family: inherit; cursor: pointer;
 }
-.wg-sz-on { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-on-accent); font-weight: 700; }
+.wg-sz-on { background: var(--os-accent-strong, var(--os-accent)); border-color: var(--os-accent-strong, var(--os-accent)); color: var(--os-on-accent); font-weight: 700; }   /* 白字配重點色只有 3.9，底用深一階 */
 .wg-row-go { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
 .wg-put {
     display: flex; align-items: center; justify-content: center; gap: 5px;
-    padding: 8px 12px; border: 1px solid var(--os-accent); border-radius: 12px;
-    background: var(--os-accent); color: var(--os-on-accent); font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer;
+    padding: 8px 12px; border: 1px solid var(--os-accent-strong, var(--os-accent)); border-radius: 12px;
+    background: var(--os-accent-strong, var(--os-accent)); color: var(--os-on-accent); font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer;
 }
-.wg-put-on { background: transparent; color: var(--os-accent); }
+.wg-put-on { background: transparent; color: var(--os-accent-strong, var(--os-accent)); }
 .wg-del {
     padding: 7px 12px; border: 1px solid rgba(var(--os-ink-rgb), 0.22); border-radius: 12px;
     background: transparent; color: var(--os-ink-soft); font-size: 12px; font-family: inherit; cursor: pointer;

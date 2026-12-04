@@ -1181,23 +1181,64 @@
         return ov;
     }
 
-    // 回手機主畫面（清空目前 app）
-    function _home() {
+    // 📄 app 進出（小樣 tmp/nova_ui_motion/sample_01 的方案 A「輕盈紙頁」）：
+    //    進＝app 從右邊整頁推進來、主畫面往左退一點變淡；出＝反過來。240ms，速度跟 aurelia_theme.css 的 --au-ease-out 同一條。
+    //    🚨 用 Web Animations 不用 class：動完就整個拿掉，.aps-app 靜止時 transform 一定是 none
+    //       （transform 留著會把 app 裡 position:fixed 的選單、彈窗困在 app 那層裡跑位）。
+    //    🚨 收尾不等 finish 事件，用計時器：手機藏在背景時動畫不前進，等事件會卡住。
+    const APP_MS = 240, APP_ID = 'aps-app-slide', APP_EASE = 'cubic-bezier(.22,1,.36,1)';
+    let _appAnim = null;   // { done, timer }：一段進出還在演
+    function _appSlide(homeEl, appEl, entering, done) {
+        _appSlideStop();
+        if (_calm() || !appEl.animate || !_el || _el.style.display === 'none' || (win.OS_SIMS && win.OS_SIMS.active)) { done(); return; }
+        const homeRest = { transform: 'none', opacity: 1 }, homeBack = { transform: 'translateX(-18%) scale(0.96)', opacity: 0.45 };
+        const appOn = { transform: 'none', opacity: 1 }, appOff = { transform: 'translateX(100%)', opacity: 0.85 };
+        try {
+            homeEl.animate(entering ? [homeRest, homeBack] : [homeBack, homeRest], { id: APP_ID, duration: APP_MS, easing: APP_EASE, fill: 'forwards' });
+            appEl.animate(entering ? [appOff, appOn] : [appOn, appOff], { id: APP_ID, duration: APP_MS, easing: APP_EASE, fill: 'forwards' });
+        } catch (e) { done(); return; }
+        _appAnim = { done: done, timer: setTimeout(_appSlideStop, APP_MS + 30) };
+    }
+    // 演到一半被叫停（又開別的 app、關手機）：直接跳到結尾那一格
+    function _appSlideStop() {
+        if (!_appAnim) return;
+        const a = _appAnim; _appAnim = null;
+        clearTimeout(a.timer);
+        try { a.done(); } catch (e) { console.warn('[PhoneShell] app 進出收尾失敗', e); }
+        if (!_el) return;
+        [_el.querySelector('#aps-home'), _el.querySelector('#aps-app')].forEach(function (el) {
+            if (el && el.getAnimations) el.getAnimations().forEach(function (x) { if (x.id === APP_ID) x.cancel(); });
+        });
+    }
+
+    // 回手機主畫面（清空目前 app）。instant===true＝不演（打開手機時重置用）
+    function _home(instant) {
         if (!_el) return;
         _setEditing(false);
-        _runLeave();
-        _restoreGoHome();
-        const body = _el.querySelector('#aps-app-body');
-        if (body) body.innerHTML = '';
+        _appSlideStop();
+        const homeEl = _el.querySelector('#aps-home');
         const _app = _el.querySelector('#aps-app');
-        _app.style.display = 'none';
-        _app.style.opacity = '';           // 下次開才不會卡在透明
-        delete _app.dataset.open;
-        _syncStatusBar();
-        // 🚨 不准寫死 'flex'：主畫面現在是 grid（時鐘／widget／圖標格／底排四列）。
-        //    寫死 flex 會把那四列攤成一橫排 —— 畫面會變成圖標格不見、底排變一整塊直條。
-        //    清成空字串就好，讓 CSS 自己決定用什麼排。
-        _el.querySelector('#aps-home').style.display = '';
+        const finish = function () {
+            _runLeave();
+            _restoreGoHome();
+            const body = _el.querySelector('#aps-app-body');
+            if (body) body.innerHTML = '';
+            _app.style.display = 'none';
+            _app.style.opacity = '';           // 下次開才不會卡在透明
+            _app.style.pointerEvents = '';
+            delete _app.dataset.open;
+            _syncStatusBar();
+            // 🚨 不准寫死 'flex'：主畫面現在是 grid（時鐘／widget／圖標格／底排四列）。
+            //    寫死 flex 會把那四列攤成一橫排 —— 畫面會變成圖標格不見、底排變一整塊直條。
+            //    清成空字串就好，讓 CSS 自己決定用什麼排。
+            homeEl.style.display = '';
+        };
+        // 正在看某個 app（主畫面藏著）才演退出；滑出去那一路還是剛剛那個 app 的畫面，演完才清
+        const showing = instant !== true && _app.style.display !== 'none' && _app.style.opacity !== '0' && homeEl.style.display === 'none';
+        if (!showing) { finish(); return; }
+        homeEl.style.display = '';
+        _app.style.pointerEvents = 'none';
+        _appSlide(homeEl, _app, false, finish);
     }
 
     function _openApp(id) {
@@ -1224,6 +1265,7 @@
         // 🔴 打開了＝看過了，app 自己說的紅點清掉（聊天 app 那種照未讀算的不清，看完那間才會少）
         try { const T = win.OS_APP_TOOLS; if (T && T.openedApp) T.openedApp(id); } catch (e) {}
         // inside：渲染進手機螢幕
+        _appSlideStop();   // 上一個 app 還在滑出去：先收完
         _runLeave();   // 防禦：清空前先還原上一個借單例的 app
         const body = _el.querySelector('#aps-app-body');
         body.innerHTML = '';
@@ -1247,8 +1289,9 @@
         const _reveal = function () {
             if (_shown) return;
             _shown = true;
-            homeEl.style.display = 'none';
             appEl.style.opacity = '';
+            // 畫好了才推進來（推進來那一路就是畫好的 app，不是空白）；推完才把主畫面收起來
+            _appSlide(homeEl, appEl, true, function () { if (appEl.dataset.open === id) homeEl.style.display = 'none'; });
         };
         // 🚨 保險：只防「那支 app 既不回報完成、也沒把東西畫進來」那種壞掉的情況。
         //    正常的 app 有三條更早的路會切過去（自己回報完成、畫面長出東西、載入失敗），
@@ -1335,7 +1378,7 @@
         const ov = _el || _build();
         const wasShown = ov.style.display !== 'none' && !_closing;   // 已經開著（劇情的手機鈕再按一次）就不重演
         _stopSlide(ov);
-        _home();
+        _home(true);
         _applyTheme();
         _tickClock();
         _paintMood();   // 心情是綁日期的，每次開都要重讀——只在 _build 畫一次的話跨日還掛著昨天那個
@@ -1363,6 +1406,7 @@
         // 收尾（清掉 app）放在滑完之後：滑下去的那一路畫面還是使用者剛剛在看的那個 app，不是先變空白
         const finish = function () {
             _stopSlide(ov);
+            _appSlideStop();
             _runLeave();
             _restoreGoHome();
             const body = ov.querySelector('#aps-app-body');

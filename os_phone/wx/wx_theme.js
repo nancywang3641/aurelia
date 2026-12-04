@@ -164,10 +164,15 @@
                系統通知與時間戳畫出來是 .wx-system-notice / .wx-time-stamp，套不到這條動畫，
                於是就永遠停在透明——症狀是 AI 收了紅包但系統訊息看不到，重開微信才冒出來
                （重開走整頁重建，那條路 opacity 是 1）。三個都要涵蓋。 */
-            .wx-msg-row.animate,
             .wx-system-notice.animate,
             .wx-tool-fold.animate,
             .wx-time-stamp.animate { animation: popIn 0.3s ease-out forwards; }
+            /* 新泡泡從下面浮上來（小樣 sample_10）：自己發的稍微彈一下、對方的從左下滑進來。forwards 是因為追加時行內寫了 opacity:0 */
+            .wx-msg-row.animate { animation: wxMsgUpOther 260ms var(--au-ease-out, ease-out) forwards; }
+            .wx-msg-row.me.animate { animation: wxMsgUpMe 280ms cubic-bezier(.22, 1.15, .36, 1) forwards; }
+            @keyframes wxMsgUpMe { from { opacity: 0; transform: translateY(12px) scale(0.92); } to { opacity: 1; transform: none; } }
+            @keyframes wxMsgUpOther { from { opacity: 0; transform: translateY(10px) translateX(-6px); } to { opacity: 1; transform: none; } }
+            @media (prefers-reduced-motion: reduce) { .wx-msg-row.animate, .wx-msg-row.me.animate { animation: popIn 1ms linear forwards; } .wx-input-bar .wx-plus-btn, .wx-send-btn { transition: none; } }
             .wx-msg-row.me { flex-direction: row-reverse; }
             .wx-bubble-avatar { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; background-size: cover; background-color: #ccc; }
             /* 頭像拿的是全身立繪（設定裡「跳過頭像，直接生全身立繪」）：只露上半部置中那塊。
@@ -276,11 +281,13 @@
                叫他回覆那顆（魔杖）預設是重點色；以前寫在元素身上，主題抓不到 */
             .wx-input-bar .wx-icon-btn { color: inherit; }   /* 比 .wx-icon-btn 重、跟主題寫的 .wx-shell .xxx 一樣重（主題排後面，主題贏） */
             .wx-input-bar .wx-trigger-btn { color: var(--wx-accent); font-size: 24px; margin-right: 5px; }
-            .wx-input-real { flex: 1; min-width: 0; height: 36px; background: var(--wx-surface) !important; border-radius: 6px; border: 1px solid var(--wx-line-strong); margin: 0 10px; padding: 0 10px; font-size: 14px; outline: none; color: var(--wx-ink) !important; opacity: 1 !important; -webkit-text-fill-color: #000 !important; }
+            .wx-input-real { flex: 1; min-width: 0; height: 36px; background: var(--wx-surface) !important; border-radius: 6px; border: 1px solid var(--wx-line-strong); margin: 0 10px; padding: 0 10px; font-size: 14px; outline: none; color: var(--wx-ink) !important; opacity: 1 !important; -webkit-text-fill-color: var(--wx-ink, #000) !important; }   /* 以前寫死 #000，深色主題要另外一條救回來 */
             /* 🎙 輸入框右邊的麥克風：按住說話、放開送出語音訊息。按著時麥克風綠底（往上滑到取消時紅底），
                輸入列上方浮一張卡：音量、邊講邊出的字、秒數、提示。麥克風要擋掉捲動與長按選單，不然手機上按不住 */
             .wx-input-box { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; margin: 0 10px; }
             .wx-input-box .wx-input-real { margin: 0; width: 100%; box-sizing: border-box; padding-right: 38px; }
+            /* 聚焦：聊天 app 有自己的重點色，不吃手機主題那圈（phone_shell.css 最後那段是通用的） */
+            .wx-input-real:focus { border-color: var(--wx-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--wx-accent) 18%, transparent); }
             .wx-hold-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #9a9a9a; font-size: 16px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
             .wx-input-box[data-hold="starting"] .wx-hold-btn, .wx-input-box[data-hold="recording"] .wx-hold-btn, .wx-input-box[data-hold="sending"] .wx-hold-btn { background: var(--wx-accent); color: var(--wx-on-accent); }
             .wx-input-box[data-hold="cancel"] .wx-hold-btn { background: var(--wx-danger); color: var(--wx-on-accent); }
@@ -302,8 +309,13 @@
             .wx-hold-text:empty { display: none; }
             .wx-hold-foot { display: flex; gap: 10px; font-size: 12px; color: rgba(255,255,255,0.78); font-variant-numeric: tabular-nums; }
             .wx-icon-btn { font-size: 26px; color: var(--wx-ink); cursor: pointer; line-height: 1; margin: 0 2px;}
-            .wx-send-btn { background: var(--wx-accent); color: var(--wx-on-accent); padding: 6px 12px; border-radius: 4px; font-size: 13px; cursor: pointer; margin-left: 5px; display: none; }
-            .wx-send-btn.show { display: block; }
+            /* 加號 ↔ 發送（小樣 tmp/nova_ui_motion/sample_10）：外觀不變，只把以前 display 硬切改成彈性滑換——
+               有字時加號轉著縮掉、發送從右邊彈出來；字刪光反過來。開關是 .wx-input-bar 上的 wx-has-text（wx_core 的 onInputCheck）。
+               寬度用 max-width 演（auto 演不動），收起來時點不到。 */
+            .wx-input-bar .wx-plus-btn { display: inline-block; max-width: 34px; overflow: hidden; transition: max-width var(--au-dur-base, 240ms) var(--au-ease-out, ease), margin var(--au-dur-base, 240ms) ease, opacity 180ms ease, transform 280ms var(--au-ease-spring, ease); }
+            .wx-send-btn { background: var(--wx-accent); color: var(--wx-on-accent); padding: 6px 0; border-radius: 4px; font-size: 13px; cursor: pointer; margin-left: 0; display: block; white-space: nowrap; overflow: hidden; max-width: 0; opacity: 0; transform: scale(0.72) translateX(8px); pointer-events: none; transition: max-width 300ms var(--au-ease-spring, ease), padding 300ms var(--au-ease-out, ease), margin 300ms ease, transform 300ms var(--au-ease-spring, ease), opacity 180ms ease; }
+            .wx-input-bar.wx-has-text .wx-plus-btn { max-width: 0; margin: 0; opacity: 0; transform: scale(0.35) rotate(90deg); pointer-events: none; }
+            .wx-input-bar.wx-has-text .wx-send-btn { max-width: 80px; padding: 6px 12px; margin-left: 5px; opacity: 1; transform: none; pointer-events: auto; }
             .wx-action-panel { height: 0; overflow: hidden; transition: height 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); background: var(--wx-surface-2); border-top: 1px solid var(--wx-line); position: relative; display: flex; flex-direction: column; }
             .wx-action-panel.open { height: 230px; }
             /* === 表情包面板 === */
