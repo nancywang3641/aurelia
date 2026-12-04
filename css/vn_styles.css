@@ -1999,7 +1999,9 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 
         /* 🏆 成就：VN 內舊的中心彈出 overlay 已移除（展示改由 VN 組件卡片負責）；解鎖只記錄進成就資料、不在劇情中顯示。 */
 
-        /* 🎵 BGM Toast — 置中、短寬、圓角金邊的小卡(像手機推播)，不全寬、不遮左右按鈕 */
+        /* 🎵 BGM 小卡 — 置中、短寬，照劇情黑金：近黑底、直角、金細框，左邊一條金線＋金框小方塊放音符。
+           以前找到歌整張變綠底綠字（舊的終端機風），12-05 換掉；找不到的那張改用危險色，歌名劃掉。
+           顏色吃 --gold／--font-classic，世界主題換了金色也跟著換。進場動作沒動（往下滑＋回彈）。 */
         #vn-bgm-toast {
             position: absolute; top: 14px; left: 0; width: 100%; z-index: 44;
             display: flex; justify-content: center;
@@ -2009,22 +2011,29 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         }
         #vn-bgm-toast.active { opacity: 1; transform: translateY(0); }
         #vn-bgm-card {
-            width: auto; max-width: min(72%, 380px); padding: 8px 16px;
-            display: inline-flex; align-items: center; gap: 10px;
-            background: rgba(10,8,4,0.92);
-            border: 1px solid rgba(212,175,55,0.35); border-radius: 14px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.55);
-            backdrop-filter: blur(4px);
+            --bgm-c: var(--gold, #d4af37);
+            position: relative; box-sizing: border-box;
+            width: auto; min-width: 200px; max-width: min(76%, 400px); padding: 8px 18px 8px 14px;
+            display: inline-flex; align-items: center; gap: 12px;
+            background: rgba(8,8,10,0.94);
+            border: 1px solid rgba(212,175,55,0.28); border-color: color-mix(in srgb, var(--bgm-c) 32%, transparent);
+            border-left: 3px solid var(--bgm-c);
+            border-radius: 0;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.6);
         }
-        #vn-bgm-toast.found  #vn-bgm-card { border-color: rgba(80,220,120,0.5); background: rgba(4,16,7,0.92); }
-        #vn-bgm-toast.notfound #vn-bgm-card { border-color: rgba(255,80,80,0.5); background: rgba(20,4,4,0.92); }
-        #vn-bgm-icon { font-size: 1.1rem; flex-shrink: 0; }
-        #vn-bgm-body { flex: 1; overflow: hidden; }
-        #vn-bgm-label { font-size: 0.65rem; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 2px; font-family: var(--font-sans); }
-        #vn-bgm-toast.found    #vn-bgm-label { color: rgba(80,220,120,0.7); }
-        #vn-bgm-toast.notfound #vn-bgm-label { color: rgba(255,100,100,0.7); }
-        #vn-bgm-name { font-size: 0.92rem; color: #e8dfc8; font-family: var(--font-classic); letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        #vn-bgm-toast.notfound #vn-bgm-name { color: rgba(255,180,180,0.85); text-decoration: line-through; }
+        #vn-bgm-toast.notfound #vn-bgm-card { --bgm-c: #e98a7a; }
+        #vn-bgm-icon {
+            flex-shrink: 0; width: 28px; height: 28px; box-sizing: border-box;
+            display: flex; align-items: center; justify-content: center;
+            border: 1px solid var(--bgm-c); color: var(--bgm-c); font-size: 0.8rem;
+        }
+        #vn-bgm-body { flex: 1; min-width: 0; overflow: hidden; }
+        #vn-bgm-label {
+            font-size: 0.6rem; letter-spacing: 4px; text-transform: uppercase; margin-bottom: 3px; line-height: 1;
+            font-family: var(--font-sans); color: var(--bgm-c); opacity: 0.85;
+        }
+        #vn-bgm-name { font-size: 0.95rem; line-height: 1.25; color: #e8e2d8; font-family: var(--font-classic); letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #vn-bgm-toast.notfound #vn-bgm-name { color: #a8a297; text-decoration: line-through; text-decoration-color: rgba(233,138,122,0.7); }
 
         /* --- Log 面板 --- */
         #vn-log-overlay { background: rgba(10,10,12,0.95); z-index: 60; display: flex; flex-direction: column; padding: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 20px) 0 20px; box-sizing: border-box; }
