@@ -2669,8 +2669,12 @@
         const R = 46, DEAD = 8;   // R=拉桿半徑；DEAD=死區(px)
         let active = false, cx = 0, cy = 0;
         const setKnob = (x, y) => { knob.style.transform = 'translate(' + x + 'px,' + y + 'px)'; };
+        // 走路時大廳左欄掛 lstage-walking：手機底下那條按鈕變淡縮小讓出畫面，放開 0.6 秒後回來（lobby.css）
+        const left = root.closest('.lobby-left') || document.querySelector('.lobby-left');
+        let walkT = 0;
         const onDown = (e) => {
             active = true;
+            clearTimeout(walkT); left?.classList.add('lstage-walking');
             try { base.setPointerCapture(e.pointerId); } catch (_) {}
             const r = base.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2;
             onMove(e);
@@ -2684,7 +2688,7 @@
             S.joy = (Math.hypot(dx, dy) < DEAD) ? null : { x: dx / R, y: dy / R };
             e.preventDefault();
         };
-        const onUp = () => { active = false; S.joy = null; setKnob(0, 0); };
+        const onUp = () => { active = false; S.joy = null; setKnob(0, 0); clearTimeout(walkT); walkT = setTimeout(() => left?.classList.remove('lstage-walking'), 600); };
         base.addEventListener('pointerdown', onDown);
         base.addEventListener('pointermove', onMove);
         base.addEventListener('pointerup', onUp);

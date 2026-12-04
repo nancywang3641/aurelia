@@ -948,7 +948,8 @@
         document.getElementById('lb-dock-more')?.setAttribute('aria-expanded', 'false');
     }
     function openMoreSheet() {
-        if (!_paint) return;                       // 只在對話模式的主畫面有意義
+        // 對話模式的主畫面＋手機走路模式（12-04 起那排改成底下一條，其餘收進這張）
+        if (!_paint && !document.querySelector('.lobby-left.lstage-on')) return;
         const host = document.querySelector('.lobby-left');
         const dock = document.getElementById('lb-dock');
         if (!host || !dock) return;
@@ -956,10 +957,12 @@
         closeMoreSheet();
 
         const is404 = !!host.closest('.void-tab.mode-404');
+        const stage = host.classList.contains('lstage-on');
         // 清單裡放的＝這一排現在沒顯示的那幾顆。手機藏的是標 data-more 的，桌機（11-16 改版）藏的是沒標 data-desk 的，
         //   兩邊不一樣，所以看「現在有沒有顯示」而不是看哪個標記；這台沒裝的（lb-entry-off）哪邊都不放。
         const src = [...dock.querySelectorAll('.lb-dock-btn')].filter(b => {
             if (b.id === 'lb-dock-more' || b.classList.contains('lb-entry-off')) return false;
+            if (stage && b.classList.contains('lb-dock-flat-only')) return false;   // 只給立繪模式的（角色中心、設置）：走路模式右上角已經有，不重複
             try { return getComputedStyle(b).display === 'none'; } catch (e) { return b.hasAttribute('data-more'); }
         });
         const el = document.createElement('div');
