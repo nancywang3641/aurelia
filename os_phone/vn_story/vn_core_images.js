@@ -107,6 +107,56 @@
         },
 
         // Pixabay 退路圖庫（高品質，需要 API key）
+        // 🏙 奧瑞亞預設背景庫：主來源沒圖（沒接生圖、生失敗）時，先照場景名找奧瑞亞現成的圖，找不到才抓網路照片。
+        //   只在這段聊天用的是奧瑞亞地圖時用（WORLD_RUNTIME 現在那張是預設的奧瑞亞；進了視差世界、別的角色卡不套，畫風不同）。
+        //   圖：地圖 app 的城市各區底圖和每個地標（map_data.js 的 AUREALIS_DATA，同一份）＋室內那批（_BG_INTERIOR，白天／晚上各一張）。
+        //   比對：場景名（[Bg|時段_設施名|…] 第二格）和描述裡寫到的地方名，長的先比；名字一律過 OS_ZH.key（劇情常寫簡體）。
+        _BG_INTERIOR: [],   // { id, keys:[…], day, night }：室內背景回來後補進來
+        _presetIndex: null,
+        _presetBgIndex: function() {
+            if (this._presetIndex) return this._presetIndex;
+            const Z = win.OS_ZH || window.OS_ZH, zk = s => (Z && Z.key) ? Z.key(s) : String(s || '').replace(/\s/g, '');
+            const out = [];
+            const add = (name, day, night, inside) => {
+                const k = zk(name);
+                if (k.length >= 2 && day) out.push({ k: k, day: day, night: night || day, inside: !!inside });
+            };
+            const parts = n => String(n || '').split(/\s+/).filter(x => /[一-鿿]/.test(x));
+            try {
+                const D = win.AUREALIS_DATA || window.AUREALIS_DATA;
+                const zones = (D && D.zones) || {};
+                Object.keys(zones).forEach(zid => {
+                    const z = zones[zid] || {};
+                    parts(z.name).forEach(n => add(n, z.background));
+                    Object.values(z.facilities || {}).forEach(f => {
+                        if (!f || !f.imageUrl) return;
+                        parts(f.name).concat([f.name, f.shortName]).forEach(n => add(n, f.imageUrl));
+                    });
+                });
+            } catch (e) {}
+            this._BG_INTERIOR.forEach(it => (it.keys || []).forEach(n => add(n, it.day, it.night, true)));
+            // 長的先比；一樣長時室內優先（「醫院病房」要的是病房裡面，不是醫院大樓外觀）
+            out.sort((a, b) => (b.k.length - a.k.length) || (b.inside - a.inside));
+            this._presetIndex = { zk: zk, list: out };
+            return this._presetIndex;
+        },
+        _presetBgOn: function() {
+            try {
+                const WR = win.WORLD_RUNTIME || window.WORLD_RUNTIME;
+                const w = WR && WR.getCurrentWorld ? WR.getCurrentWorld() : null;
+                return !!(w && w.isDefault);
+            } catch (e) { return false; }
+        },
+        _presetBg: function(cacheId, prompt) {
+            if (!this._presetBgOn()) return '';
+            const I = this._presetBgIndex();
+            if (!I.list.length) return '';
+            const label = String(cacheId || ''), place = label.split('_').pop();
+            const night = /夜|晚|深夜|凌晨|半夜|黃昏後|入夜/.test(label);
+            const pick = (txt) => { const h = I.zk(txt); return h ? I.list.find(x => h.indexOf(x.k) >= 0) : null; };
+            const hit = pick(place) || pick(label) || pick(prompt);
+            return hit ? (night ? hit.night : hit.day) : '';
+        },
         _pixabayFallback: async function(prompt, cacheId) {
             const cfg = (win.OS_SETTINGS?.getImageConfig?.()) || {};
             const key = cfg.pixabayKey;
@@ -224,8 +274,12 @@
                 }
             }
 
-            // Fallback chain：Pixabay (有 key) → LoremFlickr (永遠 work)
-            let isFallback = false;
+            // Fallback chain：奧瑞亞預設背景庫 → Pixabay (有 key) → LoremFlickr (永遠 work)
+            let isFallback = false, isPreset = false;
+            if (!raw) {
+                raw = this._presetBg(cacheId, prompt);
+                if (raw) { isFallback = true; isPreset = true; console.log('[VN] 背景用奧瑞亞預設圖:', cacheId); }
+            }
             if (!raw) {
                 raw = await this._pixabayFallback(prompt, cacheId);
                 if (raw) { isFallback = true; console.log('[VN] fallback source: Pixabay'); }
@@ -260,10 +314,11 @@
                     reader.onerror = () => r('');
                     reader.readAsDataURL(blob);
                 });
-                const tagged = isFallback ? objUrl + '#fallback' : objUrl;
+                // 預設背景庫的圖是奧瑞亞自己的畫，不蓋磨砂；存的時候照樣標 fallback（下次照舊先試主來源，接了生圖就換成生的），多標 preset 給還原時認
+                const tagged = (isFallback && !isPreset) ? objUrl + '#fallback' : objUrl;
                 this._bgMemCache[cacheId] = tagged;
                 this._preloadImg(cacheId, tagged);
-                if (dataUrl) await VN_Cache.set('bg_cache', cacheId, { prompt: savedPrompt, rawUrl: raw, url: dataUrl, fallback: isFallback });
+                if (dataUrl) await VN_Cache.set('bg_cache', cacheId, { prompt: savedPrompt, rawUrl: raw, url: dataUrl, fallback: isFallback, preset: isPreset });
                 return tagged;
             } catch(e) {
                 const _aborted = e && e.name === 'AbortError';
@@ -286,10 +341,10 @@
                 if (_aborted) return '';   // 雲端死透：放掉這張，別再沿同一條死路重試
                 const url = await this._toDataUrl(raw);
                 if (url) {
-                    const tagged = isFallback ? url + '#fallback' : url;
+                    const tagged = (isFallback && !isPreset) ? url + '#fallback' : url;
                     this._bgMemCache[cacheId] = tagged;
                     this._preloadImg(cacheId, tagged);
-                    await VN_Cache.set('bg_cache', cacheId, { prompt: savedPrompt, rawUrl: raw, url, fallback: isFallback });
+                    await VN_Cache.set('bg_cache', cacheId, { prompt: savedPrompt, rawUrl: raw, url, fallback: isFallback, preset: isPreset });
                 }
                 return this._bgMemCache[cacheId] || '';
             }

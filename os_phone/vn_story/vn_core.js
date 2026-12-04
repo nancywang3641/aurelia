@@ -507,7 +507,7 @@
                         if (cached && cached.url && bg) {
                             const objUrl = await this._toObjectUrl(cached.url).catch(() => null);
                             let finalUrl = objUrl || cached.url;
-                            if (cached.fallback && !String(finalUrl).includes('#fallback')) finalUrl += '#fallback';
+                            if (cached.fallback && !cached.preset && !String(finalUrl).includes('#fallback')) finalUrl += '#fallback';   // 奧瑞亞預設背景庫的圖不蓋磨砂
                             this._setBgImage(bg, finalUrl);
                         }
                     })();
