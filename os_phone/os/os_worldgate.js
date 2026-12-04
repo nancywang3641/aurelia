@@ -4693,8 +4693,6 @@
             /* 窗殼只留結構(定位/flex/層級);視覺皮整組在 .wgbp(航行圖紙)那邊——舊量子白皮已退役,別再長回來 */
             '.wg-win{position:absolute;right:max(2.2%,calc(50% - 410px));top:50%;transform:translateY(-50%);z-index:3350;width:400px;max-width:52%;min-height:min(500px,74%);max-height:80%;display:flex;flex-direction:column;overflow:hidden;color:#1A1C28;font-size:13px;}' +
             '.wg-head{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid rgba(26,28,40,.1);background:rgba(255,255,255,.55);}' +
-            '.wg-brand{display:flex;align-items:center;gap:9px;min-width:0;}.wg-brand-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#1A1C28;color:#fff;font-size:16px;box-shadow:0 3px 9px rgba(26,28,40,.22);}' +
-            '.wg-brand-copy{display:flex;flex-direction:column;line-height:1.05;white-space:nowrap;}.wg-brand-copy b{font-size:15px;letter-spacing:.06em;}.wg-brand-copy small{margin-top:4px;color:#8a8ea6;font-size:8px;letter-spacing:.18em;font-weight:700;}' +
             '.wg-mode-pill{margin-left:auto;display:flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid rgba(26,28,40,.14);border-radius:8px;background:rgba(255,255,255,.6);color:#5a5e75;font-size:10px;font-weight:700;white-space:nowrap;}' +
             '.wg-mode-pill.para{background:#1A1C28;color:#EAF2FF;border-color:#1A1C28;}' +
             '.wg-body{overflow-y:auto;padding:11px 13px 14px;flex:1;display:flex;flex-direction:column;scrollbar-color:rgba(26,28,40,.25) transparent;scrollbar-width:thin;}' +
@@ -4825,6 +4823,7 @@
             '.wg-ops-k{flex:0 0 84px;color:#8a8ea6;font-size:11px;white-space:nowrap;}' +   // 「結束畫面＋主題」七個字要一行放得下
             '.wg-note{color:#8a8ea6;font-size:10px;text-align:center;margin-top:7px;line-height:1.5;}' +
             '.wg-loading{margin:auto;display:flex;flex-direction:column;align-items:center;gap:12px;color:#8a8ea6;font-size:11px;letter-spacing:2px;font-weight:700;}' +
+            '.wg-loading .au-seek{color:#2a4a80;}' +
             '.wg-spinner{width:26px;height:26px;border:2px solid rgba(26,28,40,.15);border-top-color:#1A1C28;border-radius:50%;animation:wgSpin 1s linear infinite;}' +
             '@keyframes wgSpin{to{transform:rotate(360deg)}}' +
             '.wg-input{width:100%;box-sizing:border-box;margin-top:8px;background:rgba(255,255,255,.8);border:1px solid rgba(26,28,40,.16);border-radius:9px;color:#1A1C28;padding:8px 10px;font-size:11px;}' +
@@ -4964,7 +4963,6 @@
               '.wg-ev-text{left:4%;right:4%;top:18%;bottom:70%;}' +
               '.wg-ev-main{left:4%;right:4%;top:30%;bottom:16%;}' +
               '.wg-tabs{top:84%;}' +
-              '.wg-brand-copy small{display:none}' +
               '.void-dock-open #iris-avatar{opacity:.22;filter:brightness(.55) blur(1px);transition:opacity .25s;}}';
         doc.head.appendChild(st);
 
@@ -5018,12 +5016,12 @@
             // 指北針(左下):純裝飾,不吃點擊（右下的圖紙標題欄 11-25 拿掉了）
             '.wg-win.wgbp .wgbp-compass{display:block;position:absolute;left:16px;bottom:12px;z-index:3;width:42px;height:42px;opacity:.8;pointer-events:none;}' +
             // 頭尾浮在紙上
-            '.wg-win.wgbp .wg-head{position:relative;z-index:2;background:none;border-bottom:1.6px solid #2a4a80;margin:18px 26px 0;padding:0 0 10px;}' +
-            '.wg-win.wgbp .wg-brand-icon{background:none;border:1.6px solid #2a4a80;border-radius:50%;color:#2a4a80;width:40px;height:40px;box-shadow:none;}' +
-            '.wg-win.wgbp .wg-brand-copy b{font-size:19px;letter-spacing:.3em;color:#1f3a68;}' +
-            '.wg-win.wgbp .wg-brand-copy small{color:#46639b;letter-spacing:.42em;font-size:9px;}' +
-            '.wg-win.wgbp .wg-mode-pill{border:1.4px solid #2a4a80;border-radius:3px;background:#fff;color:#1f3a68;font-size:11px;letter-spacing:.15em;}' +
-            '.wg-win.wgbp .wg-mode-pill.para{background:linear-gradient(180deg,#2c4a7e,#1e3554);color:#f4efe3;border-color:#1e3554;}' +
+            '.wg-win.wgbp .wg-head{position:relative;z-index:2;background:none;border-bottom:1.6px solid #2a4a80;margin:18px 26px 0;padding:0;align-items:flex-end;}' +
+            '.wg-win.wgbp .wg-head>.wg-mode-pill,.wg-win.wgbp .wg-head>.wg-leave-top,.wg-win.wgbp .wg-head>.wgbp-close{align-self:center;margin-bottom:9px;}' +
+            '.wg-win.wgbp .wg-mode-pill{border:0;border-radius:0;background:none;padding:0 4px;color:#4d5a78;font-size:12px;font-weight:400;letter-spacing:.12em;}' +
+            '.wg-win.wgbp .wg-mode-pill i{font-size:11px;color:#2a4a80;}' +
+            '.wg-win.wgbp .wg-mode-pill.para{background:none;color:#1f3a68;font-weight:700;}' +
+            '.wg-win.wgbp .wg-mode-pill.para i{color:#b9924f;}' +
             '.wg-win.wgbp .wg-body{position:relative;z-index:2;padding:14px 26px 64px;}' +
             '.wg-win.wgbp .wg-section-title{font-size:15px;letter-spacing:.3em;color:#1f3a68;}' +
             '.wg-win.wgbp .wg-section-note{font-size:11px;letter-spacing:.12em;color:#46639b;}' +
@@ -5063,6 +5061,16 @@
             '@media (max-width:1240px){.wgbp-books{grid-template-columns:repeat(2,1fr);}}' +
             '.wgbp-book .wgbp-no{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
             '.wgbp-shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-top:10px;}' +
+            // 藏書頁：第一張「自由劇情」（不是一本書：深底、羽毛代替封面）、最後一張「加一本書」（虛線、裡面兩顆）
+            '.wgbp-free{background:#1e3554;}' +
+            '.wgbp-free .wgbp-art{display:grid;place-items:center;background:linear-gradient(135deg,#2c4a7e,#162c55);color:#d9b56a;font-size:28px;}' +
+            '.wgbp-free .wgbp-art::after{display:none;}' +
+            '.wgbp-free .wgbp-nm{color:#f4efe3;}.wgbp-free .wgbp-cc{color:#c6d3ea;}' +
+            '.wgbp-blk.wgbp-add{cursor:default;min-height:0;}' +
+            '.wgbp-blk.wgbp-add:hover{transform:none;}' +
+            '.wgbp-add-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;}' +
+            '.wgbp-add-two.one{grid-template-columns:1fr;}' +
+            '.wgbp-add-two .wg-mgr-btn{justify-content:center;min-height:40px;}' +
             // ── 🎬 詳情三步＝滿屏片頭（wgcine）──
             // 鋪滿的是奧瑞亞主窗（世界門掛在大廳那一格 .lobby-left 裡，那格本身 position:relative＋overflow:hidden），不是整個酒館視窗
             '.wg-win.wgbp.wgcine,.wg-win.wgbp.wgbp-sub.wgcine{position:absolute;inset:0;left:0;right:0;top:0;bottom:0;width:auto;max-width:none;height:auto;min-height:0;max-height:none;margin:0;transform:none;' +
@@ -5201,12 +5209,16 @@
             '}' +
             '@media (max-width:1240px){.wgbp-shelf{grid-template-columns:repeat(2,1fr);}}' +
             // 窗口兩格（世界門／藏書）：🚨 別叫 wg-tabs／wg-tab，偶遇旅人那張卡的分頁已經用掉這兩個名字
-            '.wg-cats{display:none;}' +
-            '.wg-win.wgbp .wg-cats{position:relative;z-index:2;display:flex;gap:8px;margin:10px 26px 0;}' +
-            '.wg-win.wgbp .wg-cat{display:flex;align-items:center;gap:6px;border:1.4px solid #2a4a80;border-radius:3px;background:#fff;color:#1f3a68;font-size:12px;letter-spacing:.16em;padding:5px 14px;cursor:pointer;font-family:inherit;}' +
-            '.wg-win.wgbp .wg-cat.on{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
-            '.wg-shelf-head{flex-wrap:wrap;row-gap:8px;}' +
-            '.wg-shelf-head .wg-section-title{white-space:nowrap;}' +
+            //   12-04 兩格搬進頂列當標題：大字＋英文小字，選到的深藍、底線壓在頂列那條線上；沒選到的淡藍灰
+            '.wg-cats{display:flex;align-items:flex-end;gap:4px;min-width:0;}' +
+            '.wg-cat{appearance:none;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:5px;border:0;background:none;' +
+              'padding:0 8px 11px;margin:0 6px -1.6px 0;cursor:pointer;font-family:inherit;color:#9aa8c3;white-space:nowrap;}' +
+            '.wg-cat b{font-size:22px;font-weight:900;letter-spacing:.3em;line-height:1;}' +
+            '.wg-cat small{font-size:8.5px;letter-spacing:.38em;line-height:1;opacity:.85;}' +
+            '.wg-cat:hover{color:#46639b;}' +
+            '.wg-cat.on{color:#1f3a68;}' +
+            '.wg-cat.on::after{content:"";position:absolute;left:8px;right:12px;bottom:0;height:3px;background:#1f3a68;}' +
+            '.wg-cat:focus-visible{outline:2px solid #2f5fc4;outline-offset:2px;}' +
             '.wgbp-blk.empty{border:1.6px dashed rgba(42,74,128,.55);background:transparent;box-shadow:none;align-items:center;' +
               'justify-content:center;gap:9px;min-height:210px;text-align:center;transform:none;padding:14px;box-sizing:border-box;}' +
             '.wgbp-blk.empty::after{display:none;}' +
@@ -5346,8 +5358,20 @@
               '.wg-win.wgbp .wg-mode-pill.para~.wg-leave-top:not([hidden]){margin-left:auto;}' +
               '.wg-win.wgbp .wg-body{padding:12px 14px 20px;}' +
               '.wgbp-grid,.wgbp-books,.wgbp-shelf{grid-template-columns:1fr;gap:16px;}' +
-              '.wg-win.wgbp .wg-cats{margin:10px 14px 0;}' +
+              '.wg-cat{padding:0 5px 10px;margin-right:2px;}.wg-cat b{font-size:19px;letter-spacing:.2em;}.wg-cat small{font-size:7.5px;letter-spacing:.28em;}' +
+              '.wg-cat.on::after{left:5px;right:8px;}' +
               '.wgbp-blk,.wgbp-blk:nth-child(odd),.wgbp-blk:nth-child(even){transform:none;}' +
+              // 12-04 手機一列一本：左邊小方圖、右邊名字＋一行；入場次數收掉（一列放不下），管理模式那幾列排到下面整寬
+              '.wgbp-grid,.wgbp-books,.wgbp-shelf{gap:12px;}' +
+              '.wgbp-blk:not(.empty){display:grid;grid-template-columns:84px minmax(0,1fr);align-items:stretch;}' +
+              '.wgbp-blk:not(.empty) .wgbp-art{grid-row:1/span 2;height:auto;min-height:84px;border-bottom:0;border-right:1.2px solid #2a4a80;}' +
+              '.wgbp-blk:not(.empty) .wgbp-art img{position:absolute;inset:0;}' +   // 圖貼滿那格，不照原比例把這列撐高
+              '.wgbp-blk:not(.empty) .wgbp-body2{grid-column:2;align-self:center;padding:10px 12px;gap:5px;}' +
+              '.wgbp-blk:not(.empty) .wg-card-ops{grid-column:1/-1;padding-top:8px;}' +
+              '.wgbp-blk:not(.empty) .wgbp-cc{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;min-height:0;}' +
+              '.wgbp-blk:not(.empty) .wgbp-nm{font-size:15px;letter-spacing:.08em;}' +
+              '.wgbp-blk .wgbp-visits{display:none;}' +
+              '.wgbp-blk.empty{min-height:0;padding:14px;}' +
               '.wg-win.wgbp .wgbp-compass{display:none;}' +
               '.wgbp-cc{min-height:0;}' +
               // 窄容器:海報收單欄,整頁改回可捲(圖佔一段、檔案接在下面)
@@ -5436,17 +5460,17 @@
             // 📐 航行圖紙的圖層(檔案庫頁才顯示;.wgbp 沒掛時全部 display:none)
             '<div class="wgbp-under u1"></div><div class="wgbp-under u2"></div>' +
             '<div class="wgbp-paper"><div class="wgbp-frame"></div></div>' +
+            // 頂列：「世界門／藏書」兩格直接當窗的標題（選到的深藍＋底線），不再另外一排跟按鈕長一樣的框框；
+            //   右邊「主世界」只是說人在哪，做成一行小字，不像按鈕
             '<div class="wg-head">' +
-              '<div class="wg-brand"><span class="wg-brand-icon"><i class="fa-solid fa-globe"></i></span>' +
-                '<span class="wg-brand-copy"><b>世界門</b><small>WORLD GATE PLAZA</small></span></div>' +
+              '<div class="wg-cats" role="tablist">' +
+                '<button type="button" class="wg-cat" role="tab" data-wg-tab="gate"><b>世界門</b><small>WORLD GATE</small></button>' +
+                '<button type="button" class="wg-cat" role="tab" data-wg-tab="shelf"><b>藏書</b><small>ARCHIVE</small></button></div>' +
               '<span class="wg-mode-pill" data-wg-mode><i class="fa-solid fa-city"></i> 主世界</span>' +
               // 撤離視差：11-25 從檔案庫最底下搬到右上角（放底下太藏了）；只在視差世界裡出現（_refreshModePill 開關）
               '<button class="wg-leave-top wg-pause-top" type="button" data-wg-pause hidden title="先回奧瑞亞，之後回來接著"><i class="fa-solid fa-pause"></i><span>暫離</span></button>' +
               '<button class="wg-leave-top" type="button" data-wg-leave hidden><i class="fa-solid fa-door-open"></i><span>撤離視差</span></button>' +
               '<button class="wgbp-close" type="button" title="關上世界門"><i class="fa-solid fa-xmark"></i></button></div>' +
-            '<div class="wg-cats" role="tablist">' +
-              '<button type="button" class="wg-cat" role="tab" data-wg-tab="gate"><i class="fa-solid fa-globe"></i> 世界門</button>' +
-              '<button type="button" class="wg-cat" role="tab" data-wg-tab="shelf"><i class="fa-solid fa-book-open"></i> 藏書</button></div>' +
             '<div class="wg-body"></div>' +
             '<svg class="wgbp-compass" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">' +
               '<circle cx="30" cy="30" r="26" fill="none" stroke="#2a4a80" stroke-width="1.4"/>' +
@@ -5542,22 +5566,33 @@
             return;
         }
         const books = Object.values(win.AURELIA_WORLDS || window.AURELIA_WORLDS || {}).concat(win.AURELIA_CUSTOM_WORLDS || window.AURELIA_CUSTOM_WORLDS || []);
-        const kind = w => w.cardImport ? '角色卡' : w.custom ? '自己寫的' : '藏書';
+        // 12-04 書架上面那排三顆拿掉（跟分頁長一樣、又不是同一類事）：
+        //   自由劇情＝不挑書直接開始 → 書架第一張（深底、沒有封面）；撰寫新書／匯入角色卡＝加一本書 → 最後一張虛線卡裡的兩顆。
+        //   小牌子只標不是內建的（角色卡、自己寫的）；在「藏書」這格裡每張都寫「藏書」等於沒寫。
+        const kind = w => w.cardImport ? '角色卡' : w.custom ? '自己寫的' : '';
+        const canImport = !!(win.OS_CARD_IMPORT || window.OS_CARD_IMPORT);
         b.innerHTML =
-            '<div class="wg-section-head wg-shelf-head"><span class="wg-section-title"><i class="fa-solid fa-book-open"></i> 書架</span>' +
-              '<span class="wg-head-acts">' +
-                '<button class="wg-mgr-btn" data-shelf-act="free-story"><i class="fa-solid fa-feather"></i> 自由劇情</button>' +
-                '<button class="wg-mgr-btn" data-shelf-act="write-book"><i class="fa-solid fa-pen-nib"></i> 撰寫新書</button>' +
-                (win.OS_CARD_IMPORT || window.OS_CARD_IMPORT ? '<button class="wg-mgr-btn" data-shelf-act="import-card"><i class="fa-solid fa-file-import"></i> 匯入角色卡</button>' : '') +
-              '</span></div>' +
-            (books.length
-                ? '<div class="wgbp-shelf">' + books.map((w, i) =>
-                    '<div class="wgbp-blk click" data-shelf-i="' + i + '">' +
-                      '<span class="wgbp-no">' + kind(w) + '</span><span class="wgbp-pin"></span>' +
-                      '<div class="wgbp-art">' + (w.cover ? '<img src="' + _esc(w.cover) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
-                      '<div class="wgbp-body2"><div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(w.title || w.name || '') + '</div>' +
-                        '<div class="wgbp-cc">' + _esc(_plainPreview(w.desc || '', 60)) + '</div></div></div>').join('') + '</div>'
-                : '<div class="wgt-empty">書架還空著。按上面的「撰寫新書」或「匯入角色卡」。</div>');
+            '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book-open"></i> 書架</span>' +
+              '<span class="wg-section-note">' + books.length + ' 本</span></div>' +
+            '<div class="wgbp-shelf">' +
+              '<div class="wgbp-blk wgbp-free click" data-shelf-act="free-story">' +
+                '<div class="wgbp-art"><i class="fa-solid fa-feather"></i></div>' +
+                '<div class="wgbp-body2"><div class="wgbp-nm">自由劇情</div><div class="wgbp-cc">不挑世界，自己寫一段開場就開始</div></div></div>' +
+              books.map((w, i) => {
+                const k = kind(w);
+                return '<div class="wgbp-blk click" data-shelf-i="' + i + '">' +
+                  (k ? '<span class="wgbp-no">' + k + '</span>' : '') + '<span class="wgbp-pin"></span>' +
+                  '<div class="wgbp-art">' + (w.cover ? '<img src="' + _esc(w.cover) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
+                  '<div class="wgbp-body2"><div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(w.title || w.name || '') + '</div>' +
+                    '<div class="wgbp-cc">' + _esc(_plainPreview(w.desc || '', 60)) + '</div></div></div>';
+              }).join('') +
+              '<div class="wgbp-blk empty wgbp-add">' +
+                '<div class="wgbp-empty-nm"><i class="fa-solid fa-plus"></i> 加一本書</div>' +
+                '<div class="wgbp-add-two' + (canImport ? '' : ' one') + '">' +
+                  '<button class="wg-mgr-btn" data-shelf-act="write-book"><i class="fa-solid fa-pen-nib"></i> 撰寫新書</button>' +
+                  (canImport ? '<button class="wg-mgr-btn" data-shelf-act="import-card"><i class="fa-solid fa-file-import"></i> 匯入角色卡</button>' : '') +
+                '</div></div>' +
+            '</div>';
         b.querySelectorAll('[data-shelf-i]').forEach(el => el.addEventListener('click', () => _openShelf(books[+el.dataset.shelfI])));
         b.querySelectorAll('[data-shelf-act]').forEach(el => el.addEventListener('click', () => _openShelf(null, el.dataset.shelfAct)));
     }
@@ -5578,7 +5613,7 @@
     function _body() { return _winEl ? _winEl.querySelector('.wg-body') : null; }
     function _loading(text) {
         const b = _body();
-        if (b) b.innerHTML = '<div class="wg-loading"><div class="wg-spinner"></div><span>' + text + '</span></div>';
+        if (b) b.innerHTML = '<div class="wg-loading">' + ((win.AureliaSeek || window.AureliaSeek) ? (win.AureliaSeek || window.AureliaSeek).html('mid') : '<div class="wg-spinner"></div>') + '<span>' + text + '</span></div>';   // 等待中＝全站共用的準星（core/aurelia_seek.js）
     }
 
     // ── P1 世界檔案庫 ──
