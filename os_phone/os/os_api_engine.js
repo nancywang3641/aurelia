@@ -270,6 +270,52 @@
         return null;
     }
 
+    // 緩存監控用的分段指紋：照「上游實際看到的順序」把這一通切成段，每段只留 [名字, 字數, 指紋]，不留原文。
+    //   控制台拿前後兩通比，第一個指紋不同的段＝緩存從那裡斷掉（上游的緩存只認「開頭一模一樣」的那截）。
+    //   Gemini 原生格式會把所有 system 收進 systemInstruction 放最前面，所以排在歷史後面的 system 段要先搬上來再切。
+    //   system 段照 os_inject_blocks 包的樣子切：自成一行的 <名字> … </名字> 算一段，沒包起來的字算「散字」。
+    //   名字的寫法：'<名字'＝那一塊、'@第幾則'＝system 裡的散字、'u'／'a'＋序號＝對話（使用者／模型）。
+    const SEG_MAX = 80;
+    function _fp(s) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+        return (h >>> 0).toString(36);
+    }
+    function _segText(c) {
+        if (typeof c === 'string') return c;
+        if (Array.isArray(c)) return c.map(p => (p && p.type === 'text') ? String(p.text || '') : (p && p.type ? '[' + p.type + ']' : '')).join('\n');
+        return c == null ? '' : String(c);
+    }
+    const SEG_OPEN = /^<([^\s<>\/!?]{1,40})(?:\s[^<>\n]*)?>[ \t]*$/gm;
+    function _segsOf(messages, fmt) {
+        const all = (messages || []).filter(Boolean);
+        const order = (fmt === 'gemini') ? all.filter(m => m.role === 'system').concat(all.filter(m => m.role !== 'system')) : all;
+        const out = [];
+        let turn = 0, sysNo = 0;
+        for (const m of order) {
+            if (out.length >= SEG_MAX) break;
+            const t = _segText(m.content);
+            if (m.role !== 'system') { turn++; out.push([(m.role === 'assistant' ? 'a' : 'u') + turn, t.length, _fp(t)]); continue; }
+            sysNo++;
+            let last = 0, mm, opens = 0;
+            SEG_OPEN.lastIndex = 0;
+            while (out.length < SEG_MAX && opens++ < 200 && (mm = SEG_OPEN.exec(t))) {
+                const close = '</' + mm[1] + '>';
+                const end = t.indexOf(close, SEG_OPEN.lastIndex);
+                if (end < 0) continue;
+                const pre = t.slice(last, mm.index);
+                if (pre.trim()) out.push(['@' + sysNo, pre.length, _fp(pre)]);
+                const blk = t.slice(mm.index, end + close.length);
+                out.push(['<' + mm[1].slice(0, 24), blk.length, _fp(blk)]);
+                last = end + close.length;
+                SEG_OPEN.lastIndex = last;
+            }
+            const tail = t.slice(last);
+            if (tail.trim() && out.length < SEG_MAX) out.push(['@' + sysNo, tail.length, _fp(tail)]);
+        }
+        return out;
+    }
+
     // AVS 快捷引用（os_avs_engine.js 必須在本檔之前載入）
     const _avsRead  = () => win._AVS_ENGINE?.read?.()       ?? {};
     const _avsApply = (t) => win._AVS_ENGINE?.apply?.(t);
@@ -1797,6 +1843,15 @@
                         thinking: !!config.enableThinking, format: useSystemApi ? 'tavern' : (_isGeminiFmt ? 'gemini' : _isAnthropicFmt ? 'anthropic' : 'openai') };
                     _apiLogFire('tok', _apiRec);
                 }
+                // 用量那筆記下格式、串流沒，和分段指紋（排到下一輪再算：大包要切一陣子，別擋在送出前面）
+                const _segFmt = useSystemApi ? 'tavern' : (_isGeminiFmt ? 'gemini' : _isAnthropicFmt ? 'anthropic' : 'openai');
+                const _markSegs = (msgs) => {
+                    if (!_useRec) return;
+                    _useRec.fmt = _segFmt;
+                    _useRec.stream = !!(options.useRealStream || options.stream);
+                    setTimeout(() => { try { _useRec.segs = _segsOf(msgs, _segFmt); } catch (e) {} }, 0);
+                };
+                _markSegs(cleanMessages);
                 if (options.relayJob && !useSystemApi && !_isGeminiFmt && !_isAnthropicFmt && config.url && config.key && win.OS_RELAY && win.OS_RELAY.enabled()) {
                     let _rUrl = String(config.url).replace(/\/$/, '');
                     if (!_rUrl.includes('/chat/completions')) _rUrl += (_rUrl.endsWith('/v1') ? '' : '/v1') + '/chat/completions';
@@ -1837,6 +1892,7 @@
                     if (_cot && String(_cot).trim()) {
                         cleanMessages = [{ role: 'system', content: String(_cot) }, ...cleanMessages];
                         _apiLogRefresh(_apiRec, cleanMessages);   // 同上：記錄換成含前置指令的那包
+                        _markSegs(cleanMessages);
                     }
                     let _ngOk = false;
                     try {
@@ -2042,19 +2098,30 @@
                     // 只有呼叫方明確傳入 options.useRealStream:true 才啟用
                     // 其他所有面板繼續走非串流路線，完全不受影響
                     if (options.useRealStream) {
-                        const streamBody = { ...commonBody, stream: true };
-                        const streamResp = await fetch(targetUrl, {
+                        // include_usage：串流最後一包帶用量（含讀到緩存多少）；不帶的話串流那幾通永遠是「沒回報」。
+                        //   少數中轉站不認這個欄位會回 400／422，那就拿掉再送一次（只重送這一次，別的錯照舊丟）
+                        const streamBody = { ...commonBody, stream: true, stream_options: { include_usage: true } };
+                        const _sendStream = (b) => fetch(targetUrl, {
                             method: 'POST',
                             headers: win.OS_API.authHeaders(targetUrl, config.key, { json: true }),
-                            body: _keepReq(_safeJson(streamBody)),
+                            body: _keepReq(_safeJson(b)),
                             signal: options.signal || undefined
                         });
+                        let streamResp = await _sendStream(streamBody);
+                        if (!streamResp.ok && (streamResp.status === 400 || streamResp.status === 422)) {
+                            let _why = '';
+                            try { _why = await streamResp.text(); } catch (e) {}
+                            if (/stream_options|include_usage|unknown|unrecognized|extra/i.test(_why)) {
+                                const { stream_options, ...plain } = streamBody;
+                                streamResp = await _sendStream(plain);
+                            }
+                        }
                         if (!streamResp.ok) throw new Error(`SSE 請求失敗 HTTP ${streamResp.status}`);
                         if (!streamResp.body) throw new Error('此瀏覽器不支援 ReadableStream，請改用 Chrome/Safari');
 
                         const reader = streamResp.body.getReader();
                         const decoder = new TextDecoder();
-                        let buf = '', acc = '';
+                        let buf = '', acc = '', _sUsage = null;
 
                         outer: while (true) {
                             const { done, value } = await reader.read();
@@ -2068,7 +2135,9 @@
                                 const payload = trimmed.slice(6);
                                 if (payload === '[DONE]') break outer;
                                 try {
-                                    const delta = JSON.parse(payload)?.choices?.[0]?.delta?.content || '';
+                                    const _j = JSON.parse(payload);
+                                    if (_j && _j.usage) _sUsage = _j.usage;   // 用量那包的 choices 是空的，先收再找字
+                                    const delta = _j?.choices?.[0]?.delta?.content || '';
                                     if (delta) { acc += delta; if (onChunk) onChunk(acc); }
                                 } catch(e) { /* 忽略格式有誤的行 */ }
                             }
@@ -2080,6 +2149,13 @@
                             recvChars: acc.length, recvTokens: 0,
                             msgCount: cleanMessages.length, updatedAt: Date.now()
                         }, acc);
+                        // 跟非串流那條一樣交出用量（要排在 onFinish 前面，收尾時記進每天的緩存命中）
+                        const _su = _sUsage ? _usageOf({ usage: _sUsage }) : null;
+                        if (_su) {
+                            win.OS_API._lastCtx.usage = _su;
+                            if (_apiRec) _apiRec.usage = _su;
+                            if (typeof options.onUsage === 'function') { try { options.onUsage(_su); } catch (e) {} }
+                        }
                         if (onFinish) onFinish(fullText);
                         return;   // ← 提前返回，跳過下方的非串流邏輯
                     }

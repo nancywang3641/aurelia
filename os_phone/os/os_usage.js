@@ -8,6 +8,7 @@
 //   每日彙總永久保留、明細只留 30 天，關掉 app 再打開數字照樣接得上。
 // 🚨 記錄不准擋路：寫入一律排隊延後批次寫，API 路徑上不 await、不丟例外。
 // 🚨 只記「帳」不記內容：prompt 與回覆原文不進這個庫（那是 DEBUG 面板的環形緩衝在管）。
+//    明細多帶的 segs 是每一段的 [名字, 字數, 指紋]（os_api_engine 的 _segsOf），給控制台「緩存」頁比前後兩通哪段先變，也不是原文。
 // 對外：OS_USAGE.start(meta) / end(rec, res) / note(entry)
 //       OS_USAGE.days(from,to) / today() / recent(n) / totals(n) / clearAll()
 // ----------------------------------------------------------------
@@ -282,6 +283,15 @@
         if (kind) rows = rows.filter(r => r.kind === kind);
         return rows.slice(0, n);
     }
+    // 某個時間之後的明細（舊→新）：id 開頭是 13 位數的時間戳，字串比大小就是時間先後，只讀那一段不整庫讀
+    async function callsSince(ts) {
+        const db = await open();
+        const lo = String(Math.max(0, Math.floor(ts || 0)));
+        let rows = db ? await getAll(db, S_CALLS, IDBKeyRange.lowerBound(lo)) : [];
+        rows = rows.concat(_queue.filter(e => (e.t || 0) >= (ts || 0)));
+        rows.sort((a, b) => (a.t || 0) - (b.t || 0));
+        return rows;
+    }
     // 近 n 天合計（預設 7 天）
     async function totals(nDays) {
         const list = await days(shiftDay(dayKey(), -((nDays || 7) - 1)), dayKey());
@@ -331,7 +341,7 @@
 
     win.OS_USAGE = {
         start: start, end: end, note: note,
-        days: days, today: today, recent: recent, totals: totals,
+        days: days, today: today, recent: recent, totals: totals, callsSince: callsSince,
         clearAll: clearAll, exportAll: exportAll, flush: flush, prune: prune,
         dayKey: dayKey, shiftDay: shiftDay,
         RAW_KEEP_DAYS: RAW_KEEP_DAYS

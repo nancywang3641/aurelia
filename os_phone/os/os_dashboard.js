@@ -3,7 +3,7 @@
 // 路徑：os_phone/os/os_dashboard.js
 // 職責：🎛️「控制台」獨立窗口（大廳右側 dock 開啟）——整個奧瑞亞的中轉站看板。
 //   書籤①今天　＝每天用了多少（次數／送出回來 Tokens／生圖）＋哪件事最花＋近 14 天
-//   書籤②通道　＝哪件事走哪個模型（可直接改）＋主／副／自訂通道各自的今日用量＋新增編輯通道
+//   書籤②緩存　＝這週緩存命中幾成、跟前 7 天比、掉最多的是哪一組、前後兩通從哪一段開始不一樣（只給看）
 //   書籤③記錄　＝這次開機以來每一次呼叫（送出的 prompt、回來的原文、錯誤、複製）
 //   書籤④訊息　＝系統訊息（使用者的殼沒有 devtools，訊息只有這裡看得到）
 //   長期數字來自 os_usage.js（IndexedDB，關掉 app 不歸零）；記錄與訊息是這次開機的環形緩衝。
@@ -90,9 +90,6 @@
         });
     }
     function _n(v) { return (Number(v) || 0).toLocaleString('en-US'); }
-    function _hostOf(u) {
-        try { return new URL(String(u)).host; } catch (e) { return String(u || '').replace(/^https?:\/\//, '').split('/')[0]; }
-    }
     function _toast(m) { try { (win.AUI || window.AUI).toastr.info(m); } catch (e) {} }
     function _confirm(m) {
         const A = win.AUI || window.AUI;
@@ -177,7 +174,7 @@
     let _logFilter = 'all';
     const _openLogs = {};   // 展開的呼叫記錄（重畫時要記得誰是開著的）
 
-    const TAB_NAME = { today: '今天', chan: '通道', log: '記錄', msg: '訊息' };
+    const TAB_NAME = { today: '今天', cache: '緩存', log: '記錄', msg: '訊息' };
     // 「訊息」頁是程式自己印的英文紀錄（給丹查錯用）：新玩家打開控制台看到一堆 [LobbyStage] unmounted 只會以為壞了。
     //   預設收起來，要找丹修東西時在「今天」頁最下面打開（小斐 11-17 新玩家檢查第 1 條）。訊息照樣在背景收，打開就看得到之前的
     const K_DEV = 'aurelia_dsh_devmsg';
@@ -220,7 +217,7 @@
         _checkUpdate();
         // 🚨 記錄與訊息是一直在長的東西，但**不要**定時整頁重畫：重畫＝捲動的框從頭開始，
         //    使用者在讀的東西會被拉回頂端。改成新的來一筆就補一筆（跟本機 DEBUG.js 一樣），
-        //    狀態變了只改那一列的那兩個字。今天／通道是統計快照，切過去的時候畫一次就好。
+        //    狀態變了只改那一列的那兩個字。今天／緩存是統計快照，切過去的時候畫一次就好。
         _hook = function (kind, rec) {
             if (!_root) return;
             if (kind === 'start') _logAppend(rec); else _logUpdate(rec);
@@ -241,6 +238,7 @@
     }
     function _switch(tab) {
         _tab = tab;
+        _cacheGrp = '';   // 換書籤回來，緩存頁從總覽開始
         if (!_root) return;
         _root.querySelectorAll('.dsh-tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === _tab); });
         _root.scrollTop = 0;
@@ -476,7 +474,7 @@
         if (!page) return;
         page.onclick = null;          // 上一頁掛的委派事件不要留到下一頁
         if (_tab === 'today') await _renderToday(page);
-        else if (_tab === 'chan') await _renderChannels(page);
+        else if (_tab === 'cache') await _renderCache(page);
         else if (_tab === 'log') _renderLogs(page);
         else _renderMsgs(page);
         _updatePill();
@@ -608,65 +606,222 @@
         };
     }
 
-    // ── 書籤②：通道 ────────────────────────────────────────────────
-    // 🚨 這一頁只給看，不給改。以前這裡放了下拉單跟「新增／編輯／刪掉通道」，
-    //    跟設置 → AI 模型 → 任務分流那頁是同一份資料、兩個地方都能改 —— 控制台只是看的，
-    //    不該哪裡都塞編輯按鈕。要改就回設置那一頁改。
-    async function _renderChannels(page) {
-        const S = _S(), U = _U();
-        if (!S) { _paint(page, '<div class="dsh-empty"><i class="fa-solid fa-plug-circle-xmark"></i>設定模組還沒載入。</div>'); return; }
-        const routes = S.getRoutes ? S.getRoutes() : {};
-        const chans = S.getChannels ? S.getChannels() : [];
-        const main = S.getConfig ? S.getConfig() : {};
-        const sec = S.getSecondaryConfig ? S.getSecondaryConfig() : {};
-        const day = U ? await U.today() : null;
-        // 在酒館裡跑的時候，正文是酒館自己那條連線生的，根本沒有經過奧瑞亞的通道；
-        // 只有 PWA（沒有酒館）那份才吃這裡的設定。不講清楚會以為改了這裡就換得掉正文的模型。
-        const standalone = !!(win.OS_API && win.OS_API.isStandalone && win.OS_API.isStandalone());
-        const useOf = function (name) {
-            const b = day && day.chan && day.chan[name];
-            if (!b) return '今天還沒用到';
-            return '今天 ' + _n(b.n) + ' 次 · ' + _n((b.inTok || 0) + (b.outTok || 0)) + ' Tokens';
-        };
-        const chanName = function (v) {
-            if (v === 'main') return '主模型';
-            if (v === 'sec') return '副模型';
-            const c = chans.find(function (x) { return x.id === v; });
-            return c ? (c.name || '未命名通道') : '主模型';
-        };
-
-        let _grp = '';
-        let html = _sec('模型分配') + '<div class="dsh-routes">' +
-            _tasks().map(function (t) {
-                const off = (t.id === 'story' && !standalone);
-                const head = (t.group && t.group !== _grp) ? ('<div class="dsh-route-group">' + _esc(t.group) + '</div>') : '';
-                if (t.group) _grp = t.group;
-                return head + '<div class="dsh-route-row"><span>' + _esc(t.name) + '</span>' +
-                    '<span class="dsh-route-v' + (off ? ' off' : '') + '">' +
-                    (off ? '酒館自己生成，不走這裡' : _esc(chanName(routes[t.id] || t.def))) + '</span></div>';
-            }).join('') + '</div>' +
-            '<div class="dsh-actions"><span class="dsh-note">要改走哪一條，在設置 → AI 模型 → 任務分流</span></div>';
-
-        html += _sec('我的通道');
-        html += '<div class="dsh-chans">';
-        html += '<div class="dsh-chan"><span class="dsh-chan-name">主模型</span>' +
-            '<span class="dsh-chan-meta">模型 <b>' + _esc(main.model || '（沒填）') + '</b><br>' +
-            (main.useSystemApi ? '跟著酒館的連線走' : ('直連 ' + _esc(_hostOf(main.url) || '（沒填網址）'))) + '</span>' +
-            '<span class="dsh-chan-use">' + useOf('主模型') + '</span></div>';
-        html += '<div class="dsh-chan"><span class="dsh-chan-name">副模型</span>' +
-            '<span class="dsh-chan-meta">模型 <b>' + _esc(sec.model || '（沒填）') + '</b><br>' +
-            (sec.useSystemApi ? '跟著酒館的連線走' : ('直連 ' + _esc(_hostOf(sec.url) || '（沒填網址）'))) + '</span>' +
-            '<span class="dsh-chan-use">' + useOf('副模型') + '</span></div>';
-        chans.forEach(function (c) {
-            const bad = (!c.url || !c.key);
-            html += '<div class="dsh-chan"><span class="dsh-chan-name">' + _esc(c.name || '未命名通道') + '</span>' +
-                '<span class="dsh-chan-meta">模型 <b>' + _esc(c.model || '（沒填）') + '</b><br>' + _esc(_hostOf(c.url) || '（沒填網址）') +
-                (bad ? '<br>還沒填完，指到這條的會先走原本的主／副模型' : '') + '</span>' +
-                '<span class="dsh-chan-use">' + useOf(c.name || '未命名通道') + '</span></div>';
+    // ── 書籤②：緩存 ────────────────────────────────────────────────
+    // 緩存命中＝送出去的字裡，上游直接重用上一通的有幾成（上游只認「開頭一模一樣」的那截）。這頁看這週掉了沒、
+    //   掉最多的是哪一組（同一件事＋同一條通道）、前後兩通從哪一段開始不一樣。
+    //   週數字照每天的彙總（realIn／cacheTok，上游有回報才算）；分組和「哪段先變」照 os_usage 的明細（留 30 天），
+    //   明細的 segs 是 os_api_engine 的 _segsOf 切的 [名字, 字數, 指紋]，比指紋不比原文。
+    //   🚨 跟以前的通道頁一樣只給看：要改提示詞順序、換接口，回設置改（以前這頁的「哪件事走哪個模型」設置 → 任務分流就有）。
+    const CACHE_TTL_MIN = 5;      // 多數接口的緩存只留幾分鐘（Claude 預設 5 分鐘），兩通大多隔超過這麼久就提醒
+    let _cacheGrp = '';           // 正在看哪一組（''＝總覽）
+    function _rate(read, input) { return input > 0 ? Math.round(read / input * 100) : null; }
+    function _dayTs(key) { const p = String(key).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); }
+    function _grpKey(c) { return (c.task || c.label || '(未標)') + '\u0001' + (c.chanName || c.chan || ''); }
+    function _grpName(key) {
+        const p = String(key).split('\u0001');
+        return _taskName(p[0]) + (p[1] ? ' · ' + p[1] : '');
+    }
+    function _segName(lbl) {
+        const s = String(lbl || '');
+        if (s === '~trim') return '歷史前面被剪掉一段';
+        if (s[0] === '<') return '「' + s.slice(1) + '」';
+        if (s[0] === '@') return '系統提示裡沒標名字的字（第 ' + s.slice(1) + ' 則）';
+        if (s[0] === 'u') return '對話第 ' + s.slice(1) + ' 則（玩家那邊）';
+        if (s[0] === 'a') return '對話第 ' + s.slice(1) + ' 則（模型回的）';
+        return s || '（沒有名字）';
+    }
+    function _when(t) {
+        const x = new Date(t), p = function (v) { return String(v).padStart(2, '0'); };
+        return p(x.getMonth() + 1) + '/' + p(x.getDate()) + ' ' + p(x.getHours()) + ':' + p(x.getMinutes());
+    }
+    // 前後兩通比：第一個指紋不一樣的段。null＝後一通的開頭整份接著前一通（只在後面多東西，緩存沒斷）
+    function _firstBreak(a, b) {
+        let i = 0, kept = 0;
+        while (i < a.length && i < b.length && a[i][2] === b[i][2]) { kept += b[i][1] || 0; i++; }
+        if (i >= a.length) return null;
+        const total = b.reduce(function (s, x) { return s + (x[1] || 0); }, 0) || 1;
+        let lbl = i < b.length ? b[i][0] : a[i][0];
+        // 對話那段先變，而且這則在前一通排得更後面＝前面的舊對話被剪掉，整串往前挪
+        if (i < b.length && /^[ua]/.test(b[i][0])) {
+            for (let j = i + 1; j < a.length; j++) if (a[j][2] === b[i][2]) { lbl = '~trim'; break; }
+        }
+        return { lbl: lbl, keep: Math.round(kept / total * 100) };
+    }
+    function _blankGrp() { return { n: 0, realN: 0, realIn: 0, cacheTok: 0, noRep: 0, st: 0, models: {}, calls: [] }; }
+    function _addCall(g, c) {
+        g.n++; g.calls.push(c);
+        if (c.model) g.models[c.model] = (g.models[c.model] || 0) + 1;
+        if (c.via === 'st') g.st++;
+        if (c.realIn != null) { g.realN++; g.realIn += c.realIn || 0; g.cacheTok += c.cacheTok || 0; }
+        else g.noRep++;
+    }
+    // 同一組裡前後兩通（同一個模型、都有分段）逐對比，數斷在哪一段
+    function _breaks(calls) {
+        const r = { pairs: 0, clean: 0, swap: 0, by: {}, gaps: [] };
+        for (let i = 1; i < calls.length; i++) {
+            const a = calls[i - 1], b = calls[i];
+            r.gaps.push((b.t - a.t) / 60000);
+            if (a.model !== b.model) { r.swap++; continue; }
+            if (!Array.isArray(a.segs) || !Array.isArray(b.segs) || !a.segs.length || !b.segs.length) continue;
+            r.pairs++;
+            const br = _firstBreak(a.segs, b.segs);
+            b._brk = br ? br.lbl : '';
+            if (!br) { r.clean++; continue; }
+            const x = r.by[br.lbl] || (r.by[br.lbl] = { n: 0, keep: 0 });
+            x.n++; x.keep += br.keep;
+        }
+        const top = Object.keys(r.by).sort(function (p, q) { return r.by[q].n - r.by[p].n; })[0];
+        r.top = top ? { lbl: top, n: r.by[top].n, keep: Math.round(r.by[top].keep / r.by[top].n) } : null;
+        const g = r.gaps.slice().sort(function (p, q) { return p - q; });
+        r.gap = g.length ? g[Math.floor(g.length / 2)] : null;
+        return r;
+    }
+    function _noRepWhy(g) {
+        if (g.st && g.st >= g.noRep) return '這組走酒館的連線，酒館不把命中數交回來，看不出有沒有命中。';
+        return '這個接口回覆時沒附命中數（有些中轉站不回），看不出有沒有命中。';
+    }
+    function _causes(a, b) {
+        const out = [];
+        const mb = Object.keys(b.models), fresh = Object.keys(a.models).filter(function (m) { return mb.indexOf(m) < 0; });
+        if (mb.length && fresh.length) out.push('這週換了模型：' + mb.join('、') + ' → ' + fresh.join('、') + '。換了模型，緩存一定從頭算。');
+        const br = _breaks(a.calls);
+        if (br.top) out.push('前後兩通最常從' + _segName(br.top.lbl) + '開始不一樣（比了 ' + br.pairs + ' 次，' + br.top.n + ' 次斷在這裡，大約斷在整包 ' + br.top.keep + '% 的地方）。');
+        else if (br.pairs) out.push('比了 ' + br.pairs + ' 次，前後兩通的開頭都接得上，不是內容變了。');
+        if (br.gap != null && br.gap > CACHE_TTL_MIN) out.push('兩通之間大多隔 ' + Math.round(br.gap) + ' 分鐘。多數接口的緩存只留幾分鐘，隔太久就過期，內容一樣也讀不到。');
+        if (a.noRep) out.push(a.noRep + ' 通沒回報命中數，那幾通不算進命中率。' + (a.realN ? '' : _noRepWhy(a)));
+        return { list: out, br: br };
+    }
+    function _suspects(cur, prev) {
+        const out = [];
+        Object.keys(cur).forEach(function (k) {
+            const a = cur[k], b = prev[k] || _blankGrp();
+            const ra = _rate(a.cacheTok, a.realIn), rb = _rate(b.cacheTok, b.realIn);
+            if (a.realN >= 3 && b.realN >= 3 && rb - ra >= 10) out.push({ k: k, kind: 'drop', ra: ra, rb: rb, score: a.realIn * (rb - ra) / 100 });
+            else if (a.realN >= 5 && ra < 30 && b.realN < 3 && a.realIn >= 20000) out.push({ k: k, kind: 'low', ra: ra, score: (a.realIn - a.cacheTok) / 2 });
+            else if (!a.realN && a.noRep >= 3) out.push({ k: k, kind: 'norep', n: a.noRep, score: a.noRep / 1e9 - 1 });
         });
-        html += '</div>';
+        return out.sort(function (x, y) { return y.score - x.score; }).slice(0, 6);
+    }
 
+    async function _renderCache(page) {
+        const U = _U();
+        if (!U || !U.callsSince) { _paint(page, '<div class="dsh-empty"><i class="fa-solid fa-plug-circle-xmark"></i>用量記錄還沒啟動。</div>'); return; }
+        const today = U.dayKey();
+        const curFrom = U.shiftDay(today, -6), prevFrom = U.shiftDay(today, -13);
+        const days = await U.days(prevFrom, today);
+        const prevD = days.slice(0, 7), curD = days.slice(7);
+        const sum = function (arr, f) { return arr.reduce(function (s, x) { return s + (x[f] || 0); }, 0); };
+        const cIn = sum(curD, 'realIn'), cHit = sum(curD, 'cacheTok'), cN = sum(curD, 'realN'), cOk = sum(curD, 'ok');
+        const pRate = _rate(sum(prevD, 'cacheTok'), sum(prevD, 'realIn'));
+        const cRate = _rate(cHit, cIn);
+        const cutTs = _dayTs(curFrom);
+        const cur = {}, prev = {};
+        (await U.callsSince(_dayTs(prevFrom))).forEach(function (c) {
+            if (c.kind !== 'text' || !c.ok) return;
+            const m = c.t >= cutTs ? cur : prev, k = _grpKey(c);
+            _addCall(m[k] || (m[k] = _blankGrp()), c);
+        });
+        if (_cacheGrp) { _renderCacheGrp(page, cur[_cacheGrp] || _blankGrp(), prev[_cacheGrp] || _blankGrp()); return; }
+
+        const standalone = !!(win.OS_API && win.OS_API.isStandalone && win.OS_API.isStandalone());
+        let html = '';
+        if (!cOk) {
+            html += '<div class="dsh-empty"><i class="fa-solid fa-layer-group"></i>這 7 天還沒跟模型講過話。' +
+                '<br><small>之後每一次呼叫，上游有回報的都會算進命中率。</small></div>';
+        } else {
+            const dv = (cRate != null && pRate != null) ? cRate - pRate : null;
+            html += '<div class="dsh-stats">' +
+                '<div class="dsh-stat"><span class="dsh-stat-k">近 7 天命中率</span><span class="dsh-stat-v">' + (cRate == null ? '—' : cRate + '<small>%</small>') + '</span>' +
+                '<span class="dsh-stat-sub">' + (dv == null ? (pRate == null ? '前 7 天沒有數字可比' : '這 7 天沒有回報') : dv === 0 ? '跟前 7 天一樣' :
+                    '<span class="' + (dv < 0 ? 'bad' : 'good') + '">比前 7 天' + (dv < 0 ? '低 ' : '高 ') + Math.abs(dv) + ' 個百分點</span>') + '</span></div>' +
+                '<div class="dsh-stat"><span class="dsh-stat-k">有回報命中數</span><span class="dsh-stat-v">' + _n(cN) + '<small>/ ' + _n(cOk) + ' 通</small></span>' +
+                '<span class="dsh-stat-sub">' + (cOk - cN > 0 ? _n(cOk - cN) + ' 通沒回報，不算進去' : '每一通都有回報') + '</span></div>' +
+                '<div class="dsh-stat"><span class="dsh-stat-k">讀自緩存</span><span class="dsh-stat-v">' + _n(cHit) + '</span><span class="dsh-stat-sub">Tokens，不用從頭算的</span></div>' +
+                '<div class="dsh-stat"><span class="dsh-stat-k">從頭算的</span><span class="dsh-stat-v">' + _n(Math.max(0, cIn - cHit)) + '</span><span class="dsh-stat-sub">Tokens，沒讀到緩存的</span></div>' +
+                '</div>';
+            html += _sec('每天命中幾成') + '<div class="dsh-spark dsh-hit">' + curD.map(function (x) {
+                const r = _rate(x.cacheTok || 0, x.realIn || 0);
+                const low = r != null && pRate != null && r <= pRate - 10;
+                return '<div class="dsh-spark-col' + (r == null ? ' none' : low ? ' low' : '') + '" title="' + x.id + '：' + (r == null ? '沒有回報' : r + '%（' + _n(x.realN) + ' 通有回報）') + '">' +
+                    '<span class="dsh-hit-pct">' + (r == null ? '—' : r + '%') + '</span>' +
+                    '<span class="dsh-spark-bar" style="--h:' + (r == null ? 0 : Math.max(2, r)) + '%"></span>' +
+                    '<span class="dsh-spark-lbl">' + (x.id === today ? '今天' : x.id.slice(5).replace('-', '/')) + '</span></div>';
+            }).join('') + '</div>';
+            if (pRate != null) html += '<div class="dsh-note">前 7 天平均 ' + pRate + '%；紅色的那幾天比它低 10 個百分點以上。</div>';
+
+            const sus = _suspects(cur, prev);
+            html += _sec('先查這幾組');
+            if (!sus.length) {
+                html += '<div class="dsh-empty dsh-empty-s"><i class="fa-solid fa-circle-check"></i>這週沒有掉得特別多的。<br><small>同一件事、同一條通道，跟前 7 天比掉 10 個百分點以上才會列在這裡。</small></div>';
+            } else {
+                html += '<div class="dsh-sus-list">' + sus.map(function (s) {
+                    const a = cur[s.k], c = _causes(a, prev[s.k] || _blankGrp());
+                    const right = s.kind === 'drop' ? (s.rb + '% → ' + s.ra + '%') : s.kind === 'low' ? ('這週 ' + s.ra + '%') : (_n(s.n) + ' 通沒回報');
+                    const line = s.kind === 'norep' ? _noRepWhy(a) : (c.list[0] || '點進去看是哪幾通。');
+                    return '<button type="button" class="dsh-sus" data-grp="' + _esc(s.k) + '">' +
+                        '<span class="dsh-sus-name">' + _esc(_grpName(s.k)) + '</span>' +
+                        '<span class="dsh-sus-v ' + (s.kind === 'norep' ? 'mute' : 'bad') + '">' + _esc(right) + '</span>' +
+                        '<span class="dsh-sus-line">' + _esc(line) + '</span>' +
+                        '<i class="fa-solid fa-chevron-right dsh-sus-go"></i></button>';
+                }).join('') + '</div>';
+            }
+        }
+        html += '<div class="dsh-note dsh-cache-how">命中率＝送出去的字裡，模型直接重用上一通的有幾成。只有開頭一模一樣的那一截能重用，所以越常變的東西放越前面，命中越低。' +
+            (standalone ? '' : '在酒館裡，正文是酒館自己送的，不會算在這裡；這裡算的是奧瑞亞自己叫模型的那些（總結、手機、小機、創作室…）。') + '</div>';
         _paint(page, html);
+        page.onclick = function (e) {
+            const b = e.target.closest && e.target.closest('.dsh-sus');
+            if (!b) return;
+            _cacheGrp = b.dataset.grp || '';
+            _root.scrollTop = 0;
+            _render();
+        };
+    }
+
+    function _renderCacheGrp(page, a, b) {
+        const ra = _rate(a.cacheTok, a.realIn), rb = _rate(b.cacheTok, b.realIn);
+        const c = _causes(a, b), br = c.br;
+        let html = '<div class="dsh-daybar"><span class="dsh-chip" id="dsh-cache-back"><i class="fa-solid fa-chevron-left"></i> 回到總覽</span>' +
+            '<b>' + _esc(_grpName(_cacheGrp)) + '</b></div>';
+        html += '<div class="dsh-stats">' +
+            '<div class="dsh-stat"><span class="dsh-stat-k">這 7 天</span><span class="dsh-stat-v">' + (ra == null ? '—' : ra + '<small>%</small>') + '</span><span class="dsh-stat-sub">' + _n(a.realN) + ' 通有回報</span></div>' +
+            '<div class="dsh-stat"><span class="dsh-stat-k">前 7 天</span><span class="dsh-stat-v">' + (rb == null ? '—' : rb + '<small>%</small>') + '</span><span class="dsh-stat-sub">' + _n(b.realN) + ' 通有回報</span></div>' +
+            '<div class="dsh-stat"><span class="dsh-stat-k">這 7 天叫了</span><span class="dsh-stat-v">' + _n(a.n) + '<small>通</small></span><span class="dsh-stat-sub">' + (a.noRep ? _n(a.noRep) + ' 通沒回報' : '都有回報') + '</span></div>' +
+            '<div class="dsh-stat"><span class="dsh-stat-k">兩通大多隔</span><span class="dsh-stat-v">' + (br.gap == null ? '—' : (br.gap < 1 ? '不到 1' : _n(Math.round(br.gap))) + '<small>分鐘</small>') + '</span><span class="dsh-stat-sub">緩存多半只留幾分鐘</span></div>' +
+            '</div>';
+        html += _sec('可能的原因');
+        html += c.list.length ? ('<div class="dsh-causes">' + c.list.map(function (t) { return '<div class="dsh-cause">' + _esc(t) + '</div>'; }).join('') + '</div>')
+                              : '<div class="dsh-note">這 7 天這組只有一通，還比不出來。</div>';
+        html += _sec('從哪一段開始不一樣');
+        const by = Object.keys(br.by);
+        if (!br.pairs) {
+            html += '<div class="dsh-note">這組還沒有能比的前後兩通（分段記錄是這一版才開始記的，之後的呼叫才有）。</div>';
+        } else {
+            const rows = by.map(function (k) { return { k: k, n: br.by[k].n, keep: Math.round(br.by[k].keep / br.by[k].n) }; })
+                .sort(function (p, q) { return q.n - p.n; });
+            if (br.clean) rows.push({ k: '', n: br.clean, clean: true });
+            const max = Math.max.apply(null, rows.map(function (r) { return r.n; }).concat([1]));
+            html += '<div class="dsh-bars dsh-seg-bars">' + rows.map(function (r) {
+                const nm = r.clean ? '開頭接得上（沒斷）' : _segName(r.k);
+                return '<div class="dsh-bar-row"><span class="dsh-bar-name" title="' + _esc(nm) + '">' + _esc(nm) + '</span>' +
+                    '<span class="dsh-bar-track"><span class="dsh-bar-fill' + (r.clean ? ' ok' : '') + '" style="--w:' + Math.max(2, Math.round(r.n / max * 100)) + '%"></span></span>' +
+                    '<span class="dsh-bar-num">' + _n(r.n) + ' 次' + (r.clean ? '' : '　斷在約 ' + r.keep + '% 處') + '</span></div>';
+            }).join('') + '</div>' +
+            '<div class="dsh-note">拿同一組前後兩通（同一個模型）比，看第一個不一樣的段是哪一段；斷在越前面（百分比越小），要從頭算的字越多。' +
+            (br.swap ? '另外有 ' + br.swap + ' 次前後兩通的模型不同，沒算進來。' : '') + '</div>';
+        }
+        html += _sec('最近幾通');
+        const last = a.calls.slice(-12).reverse();
+        html += last.length ? ('<div class="dsh-crows">' + last.map(function (x) {
+            const r = x.realIn != null ? _rate(x.cacheTok || 0, x.realIn) : null;
+            return '<div class="dsh-crow"><span class="dsh-crow-t">' + _when(x.t) + '</span>' +
+                '<span class="dsh-crow-m" title="' + _esc(x.model || '') + '">' + _esc(x.model || '—') + '</span>' +
+                '<span class="dsh-crow-r' + (r == null ? ' mute' : r < 30 ? ' bad' : '') + '">' + (r == null ? '沒回報' : r + '%') + '</span>' +
+                '<span class="dsh-crow-b">' + (x._brk === undefined ? '' : x._brk ? '斷在' + _esc(_segName(x._brk)) : '接得上') + '</span></div>';
+        }).join('') + '</div>') : '<div class="dsh-note">這 7 天這組沒有呼叫。</div>';
+        _paint(page, html);
+        const bk = page.querySelector('#dsh-cache-back');
+        if (bk) bk.onclick = function () { _cacheGrp = ''; _root.scrollTop = 0; _render(); };
     }
 
     // ── 書籤③：記錄 ────────────────────────────────────────────────

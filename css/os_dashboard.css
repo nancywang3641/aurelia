@@ -173,32 +173,58 @@
 .dsh-empty i { display: block; font-size: 26px; color: rgba(42, 74, 128, .35); margin-bottom: 8px; }
 .dsh-empty small { color: #7d8aa6; }
 
-/* ── 通道頁 ── */
-.dsh-routes { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; }
-.dsh-route-row {
-    display: grid; grid-template-columns: 1fr 180px; align-items: center; gap: 10px;
-    padding: 8px 14px; background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .28); border-radius: 24px;
-    font-size: 13.5px; letter-spacing: .06em;
-}
-/* 走哪一條：只給看的值（改在設置 → AI 模型 → 任務分流） */
-.dsh-route-v { text-align: right; color: #2a4a80; font-weight: 700; letter-spacing: .06em; overflow-wrap: anywhere; }
-.dsh-route-v.off { color: #8b97ae; font-weight: 400; font-size: 12.5px; }
-/* 名冊分組（劇情／手機／大廳與世界）：佔滿整排的小標 */
-.dsh-route-group { grid-column: 1 / -1; margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: .12em; color: #7d8aa6; }
-.dsh-route-group:first-child { margin-top: 0; }
+/* ── 緩存頁 ── */
+.dsh-stat-sub .bad { color: #b5563f; }
+.dsh-stat-sub .good { color: #3f7a5a; }
+/* 每天命中幾成：借近 14 天那排柱子，柱高＝命中率，不能點 */
+.dsh-hit { height: 150px; }
+.dsh-hit .dsh-spark-col { cursor: default; }
+.dsh-hit .dsh-spark-bar { width: min(100%, 46px); }
+.dsh-hit-pct { font-size: 11.5px; color: #46639b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dsh-hit .dsh-spark-bar { background: linear-gradient(180deg, #7fb595, #3f7a5a); }
+.dsh-hit .dsh-spark-col.low .dsh-spark-bar { background: linear-gradient(180deg, #e3a08e, #b5563f); }
+.dsh-hit .dsh-spark-col.low .dsh-hit-pct { color: #b5563f; font-weight: 700; }
+.dsh-hit .dsh-spark-col.none .dsh-hit-pct { color: #9aa6bd; }
+.dsh-hit .dsh-spark-col:hover .dsh-spark-bar { filter: none; }
+.dsh-empty-s { padding: 20px 18px; }
 
-.dsh-chans { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.dsh-chan {
-    position: relative; background: #fdfdfc; border: 1.5px solid rgba(42, 74, 128, .5); border-radius: 6px;
-    padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0;
+/* 先查這幾組：一列一組，點進去看細節 */
+.dsh-sus-list { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.dsh-sus {
+    width: 100%; display: grid; grid-template-columns: 1fr auto 14px; grid-template-areas: "name v go" "line line go";
+    align-items: center; gap: 4px 12px; padding: 11px 14px; text-align: left; cursor: pointer;
+    background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .28); border-radius: 8px; font-family: inherit; color: #1f3a68;
 }
-.dsh-chan::before, .dsh-chan::after { content: ""; position: absolute; width: 11px; height: 11px; pointer-events: none; }
-.dsh-chan::before { top: 3px; left: 3px; border-top: 3px solid #2a4a80; border-left: 3px solid #2a4a80; }
-.dsh-chan::after { bottom: 3px; right: 3px; border-bottom: 3px solid #2a4a80; border-right: 3px solid #2a4a80; }
-.dsh-chan-name { font-size: 15px; font-weight: 700; color: #1f3a68; letter-spacing: .1em; overflow-wrap: anywhere; }
-.dsh-chan-meta { font-size: 12px; color: #46639b; word-break: break-all; line-height: 1.7; }
-.dsh-chan-meta b { color: #1f3a68 !important; font-weight: 700; text-shadow: none !important; }
-.dsh-chan-use { font-size: 12.5px; color: #7d8aa6; }
+.dsh-sus, .dsh-sus * { color: #1f3a68; }
+.dsh-sus:hover { background: #f2f5fb; border-color: rgba(42, 74, 128, .5); }
+.dsh-sus-name { grid-area: name; font-size: 14px; font-weight: 700; letter-spacing: .06em; overflow-wrap: anywhere; }
+.dsh-sus-v { grid-area: v; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dsh-sus-v.bad { color: #b5563f; }
+.dsh-sus-v.mute { color: #7d8aa6; }
+.dsh-sus-line { grid-area: line; font-size: 12.5px; color: #46639b; line-height: 1.65; }
+.dsh-sus-go { grid-area: go; color: rgba(42, 74, 128, .45); font-size: 12px; }
+
+.dsh-causes { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+.dsh-cause {
+    padding: 9px 13px 9px 14px; background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .22);
+    border-left: 3px solid #b9924f; border-radius: 6px; font-size: 13px; color: #1f3a68; line-height: 1.7;
+}
+.dsh-seg-bars .dsh-bar-row { grid-template-columns: minmax(0, 230px) 1fr auto; }
+.dsh-bar-fill.ok { background: linear-gradient(90deg, #7fb595, #3f7a5a); }
+.dsh-cache-how { line-height: 1.8; letter-spacing: .04em; }
+
+/* 最近幾通 */
+.dsh-crows { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+.dsh-crow {
+    display: grid; grid-template-columns: 96px minmax(0, 220px) 64px minmax(0, 1fr); align-items: center; gap: 10px;
+    padding: 7px 12px; background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .18); border-radius: 6px; font-size: 12.5px; color: #1f3a68;
+}
+.dsh-crow-t { color: #7d8aa6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dsh-crow-m { color: #46639b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-crow-r { text-align: right; font-weight: 700; color: #3f7a5a; font-variant-numeric: tabular-nums; }
+.dsh-crow-r.bad { color: #b5563f; }
+.dsh-crow-r.mute { color: #9aa6bd; font-weight: 400; }
+.dsh-crow-b { color: #46639b; overflow-wrap: anywhere; }
 
 .dsh-btn {
     padding: 5px 15px; background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .45); border-radius: 18px;
@@ -279,8 +305,12 @@
     .dsh-tab { padding: 6px 15px; font-size: 13px; letter-spacing: .15em; text-indent: .15em; }
     .dsh-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
     .dsh-stat-v { font-size: 23px; }
-    .dsh-routes, .dsh-chans { grid-template-columns: 1fr; }
-    .dsh-route-row { grid-template-columns: 1fr 140px; padding: 7px 12px; font-size: 13px; }
+    .dsh-hit { height: 120px; }
+    .dsh-seg-bars .dsh-bar-row { grid-template-columns: 1fr auto; }
+    .dsh-seg-bars .dsh-bar-track { grid-column: 1 / -1; grid-row: 2; }
+    .dsh-hit-pct { font-size: 10px; }
+    .dsh-crow { grid-template-columns: 78px minmax(0, 1fr) 54px; }
+    .dsh-crow-b { grid-column: 1 / -1; }
     .dsh-bar-row { grid-template-columns: 86px 1fr auto; gap: 8px; font-size: 12.5px; }
     .dsh-spark { height: 96px; gap: 4px; }
     .dsh-spark-lbl { font-size: 9px; }
