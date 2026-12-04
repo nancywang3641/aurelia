@@ -468,6 +468,37 @@
         }
         try { el.focus({ preventScroll: true }); } catch (e) {}
     }
+    // 🍡 麻糬滑塊（12-04 小樣 參考資料/MOCHI_SELECT_LAB.html）：選中框、滑鼠跟隨框在選項之間滑過去，
+    //   移動越快順著方向越長、另一邊稍微變薄，到了平滑收回原本大小。每格往目標靠 20%（不衝過頭、不晃）；只在還沒停穩時跑，
+    //   元素被拆掉就停。系統開「減少動態」直接跳到位。用的人：下拉單子 openSelect（滑鼠指著哪列）、設置窗幾選一 .asw-seg。
+    //   axis＝'x'（橫排）／'y'（直排）；go(位置, 長度, 直接到位?)。位置、長度跟著選項即時量，只能寫在元素上。
+    function _mochi(el, axis) {
+        const st = { p: 0, s: 0, tp: 0, ts: 0, v: 0, raf: 0, init: false };
+        const W = el.ownerDocument.defaultView || window;
+        const reduce = () => { try { return W.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+        const paint = () => {
+            const extra = Math.min(0.35 * st.s, Math.abs(st.v) * 0.55);
+            const thin = st.s ? Math.min(0.12, extra / st.s * 0.35) : 0;
+            const at = st.p - (st.v > 0 ? 0 : extra);
+            if (axis === 'x') { el.style.left = at + 'px'; el.style.width = (st.s + extra) + 'px'; el.style.transform = thin ? 'scaleY(' + (1 - thin) + ')' : ''; }
+            else { el.style.top = at + 'px'; el.style.height = (st.s + extra) + 'px'; el.style.transform = thin ? 'scaleX(' + (1 - thin * 0.5) + ')' : ''; }
+        };
+        const step = () => {
+            if (!el.isConnected) { st.raf = 0; return; }
+            const np = st.p + (st.tp - st.p) * 0.2;
+            st.v = np - st.p; st.p = np; st.s += (st.ts - st.s) * 0.2;
+            paint();
+            if (Math.abs(st.tp - st.p) + Math.abs(st.ts - st.s) + Math.abs(st.v) < 0.05) { st.p = st.tp; st.s = st.ts; st.v = 0; paint(); st.raf = 0; return; }
+            st.raf = W.requestAnimationFrame(step);
+        };
+        return {
+            go(p, s, instant) {
+                st.tp = p; st.ts = s;
+                if (!st.init || instant || reduce()) { st.init = true; st.p = p; st.s = s; st.v = 0; if (st.raf) { W.cancelAnimationFrame(st.raf); st.raf = 0; } paint(); return; }
+                if (!st.raf) st.raf = W.requestAnimationFrame(step);
+            },
+        };
+    }
     function _selActive(s, i, scroll) {
         if (!s.items.length) return;
         i = Math.max(0, Math.min(s.items.length - 1, i));
@@ -475,6 +506,8 @@
         s.active = i;
         const d = s.items[i].div;
         d.classList.add('is-active');
+        if (s.hl) s.hl.go(d.offsetTop, d.offsetHeight, !s.hlOn);   // 第一次直接到位，之後滑過去
+        s.hlOn = true;
         if (scroll) {
             const top = d.offsetTop, bot = top + d.offsetHeight;
             if (top < s.box.scrollTop) s.box.scrollTop = top - 4;
@@ -487,7 +520,7 @@
         if (!bound || !el.options) return false;
         const doc = el.ownerDocument, W = doc.defaultView || window;
         const box = doc.createElement('div');
-        box.className = 'aud-sel-pop';
+        box.className = 'aud-sel-pop has-hl';
         box.setAttribute('role', 'listbox');
         const cs = W.getComputedStyle(el);
         box.style.setProperty('--aud-sel-fs', cs.fontSize);
@@ -511,6 +544,10 @@
             } else if (c.tagName === 'OPTION') addOpt(c, false);
         });
         if (!items.length) return false;
+        // 指著哪一列的淡底：一塊自己的滑塊（排在所有列前面＝畫在字底下），滑鼠移動時滑過去（_mochi）
+        const hlEl = doc.createElement('div');
+        hlEl.className = 'aud-sel-hl';
+        box.insertBefore(hlEl, box.firstChild);
         bound.appendChild(box);
 
         // 位置：手機框可能被縮放（.aps-frame 矮螢幕會 scale），量出來的是畫面上的大小，換回框裡的座標
@@ -536,7 +573,7 @@
         box.style.left = left + 'px';
         box.style.top = top + 'px';
 
-        const s = { el: el, box: box, doc: doc, items: items, active: -1, off: null };
+        const s = { el: el, box: box, doc: doc, items: items, active: -1, off: null, hl: _mochi(hlEl, 'y'), hlOn: false };
         _sel = s;
         const cur = items.findIndex(function (it) { return it.idx === el.selectedIndex; });
         _selActive(s, cur < 0 ? 0 : cur, false);
@@ -652,5 +689,49 @@
     }
     document.addEventListener('keydown', _onEscKey);
 
-    window.AUI = { __v: 1, toast, alert, confirm, prompt, toastr, registerHelp, helpBtn, enterSends, isTouchKeyboard, kbReset, lsSet, safeHtml, openSelect, escLayer, escTarget };
+    // 🍡 設置窗的幾選一（.asw-seg）：選到的那塊白底改成一塊會滑的（.asw-seg-hl），滑鼠在上面移動時另一塊淡的（.asw-seg-hov）跟著滑，
+    //   看得出往哪邊。各頁照舊只換按鈕的 is-on（不用改），這裡在第一次滑過／按下時把那一排接上、點完下一格量 is-on 在哪滑過去；
+    //   整排被重畫掉的話，新的那排下次滑過再接。觸控沒有滑過，只有選中那塊會滑。
+    function _segInit(seg) {
+        if (seg.__mochi) return seg.__mochi;
+        const doc = seg.ownerDocument;
+        const hov = doc.createElement('span'); hov.className = 'asw-seg-hov';
+        const hl = doc.createElement('span'); hl.className = 'asw-seg-hl';
+        seg.insertBefore(hl, seg.firstChild); seg.insertBefore(hov, seg.firstChild);
+        const m = { hov: _mochi(hov, 'x'), hl: _mochi(hl, 'x'), hovEl: hov, hlEl: hl };
+        const place = (el, b) => { el.style.top = b.offsetTop + 'px'; el.style.height = b.offsetHeight + 'px'; };
+        m.toOn = (instant) => {
+            const b = seg.querySelector('.asw-seg-btn.is-on');
+            hl.classList.toggle('is-none', !b);
+            if (b) { place(hl, b); m.hl.go(b.offsetLeft, b.offsetWidth, instant); }
+        };
+        m.hover = (b) => { place(hov, b); m.hov.go(b.offsetLeft, b.offsetWidth, !hov.classList.contains('is-in')); hov.classList.add('is-in'); };
+        seg.classList.add('has-mochi');
+        m.toOn(true);
+        seg.__mochi = m;
+        return m;
+    }
+    function _segBtn(e) { const b = e.target && e.target.closest && e.target.closest('.asw-seg-btn'); return b && b.parentElement && b.parentElement.classList.contains('asw-seg') ? b : null; }
+    [document, (function () { try { return window.parent && window.parent.document; } catch (e) { return null; } })()]
+        .filter((d, i, a) => d && a.indexOf(d) === i)
+        .forEach(d => {
+            d.addEventListener('pointerover', function (e) {
+                const b = _segBtn(e); if (!b) return;
+                const m = _segInit(b.parentElement);
+                if (e.pointerType === 'mouse') m.hover(b);
+            }, true);
+            d.addEventListener('pointerout', function (e) {
+                const b = _segBtn(e); if (!b) return;
+                const seg = b.parentElement, to = e.relatedTarget;
+                if (seg.__mochi && !(to && seg.contains(to))) seg.__mochi.hovEl.classList.remove('is-in');
+            }, true);
+            d.addEventListener('pointerdown', function (e) { const b = _segBtn(e); if (b) _segInit(b.parentElement); }, true);
+            d.addEventListener('click', function (e) {
+                const b = _segBtn(e); if (!b) return;
+                const seg = b.parentElement;
+                (seg.ownerDocument.defaultView || window).requestAnimationFrame(function () { if (seg.__mochi && seg.isConnected) seg.__mochi.toOn(false); });
+            });
+        });
+
+    window.AUI = { __v: 1, toast, alert, confirm, prompt, toastr, registerHelp, helpBtn, enterSends, isTouchKeyboard, kbReset, lsSet, safeHtml, openSelect, escLayer, escTarget, mochi: _mochi };   // mochi：別的地方要做會滑的選中框／跟隨框就叫它（宿舍＋那排）
 })();

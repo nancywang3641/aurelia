@@ -230,6 +230,10 @@
 }
 .aud-sel-item.in-group { padding-left: 20px; }
 .aud-sel-item.is-active { background: rgba(var(--os-ink-rgb, 62, 75, 65), 0.09); }
+/* 指著哪一列的淡底改成一塊會滑的（aurelia_dialog.js 的 _mochi）：列自己的底拿掉 */
+.aud-sel-pop.has-hl .aud-sel-item.is-active { background: none; }
+.aud-sel-hl { position: absolute; left: 4px; right: 4px; top: 0; height: 0; border-radius: 6px; pointer-events: none;
+    background: rgba(var(--os-ink-rgb, 62, 75, 65), 0.09); }
 .aud-sel-item.is-sel { font-weight: 700; }
 .aud-sel-item.is-sel::after {
     content: "\f00c";

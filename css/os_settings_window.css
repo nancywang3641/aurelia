@@ -439,6 +439,15 @@ label.asw-row { cursor: pointer; }
     background: none; color: var(--asw-seg-ink); white-space: nowrap; font: inherit; font-size: var(--asw-fs-ctl); cursor: pointer;
 }
 .asw-seg-btn.is-on { background: var(--asw-seg-on-bg); border-color: var(--asw-seg-on-line); color: var(--asw-seg-on-ink); font-weight: 700; box-shadow: var(--asw-seg-on-shadow); }
+/* 🍡 選到的白底換成一塊會滑的（.asw-seg-hl）、滑鼠指著的淡底跟著滑（.asw-seg-hov）：core/aurelia_dialog.js 的 _segInit 接上才有 has-mochi */
+.asw-seg.has-mochi { position: relative; }
+.asw-seg.has-mochi .asw-seg-btn { position: relative; z-index: 1; transition: color .2s; }
+.asw-seg.has-mochi .asw-seg-btn.is-on { background: none; border-color: transparent; box-shadow: none; }
+.asw-seg-hl, .asw-seg-hov { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: var(--asw-r-pill); pointer-events: none; }
+.asw-seg-hl { background: var(--asw-seg-on-bg); border: 1px solid var(--asw-seg-on-line); box-shadow: var(--asw-seg-on-shadow); box-sizing: border-box; }
+.asw-seg-hl.is-none { display: none; }
+.asw-seg-hov { background: var(--asw-seg-on-bg); opacity: 0; transition: opacity .18s; }
+.asw-seg-hov.is-in { opacity: .45; }
 .asw-num-wrap { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; color: var(--asw-sub); font-size: var(--asw-fs-small); }
 .asw-num {
     width: 76px; height: var(--asw-ctl-h); padding: 0 12px; margin: 0; border: 1px solid var(--asw-chip-line); border-radius: var(--asw-r-field);
