@@ -4824,6 +4824,10 @@
             '.wg-note{color:#8a8ea6;font-size:10px;text-align:center;margin-top:7px;line-height:1.5;}' +
             '.wg-loading{margin:auto;display:flex;flex-direction:column;align-items:center;gap:12px;color:#8a8ea6;font-size:11px;letter-spacing:2px;font-weight:700;}' +
             '.wg-loading .au-seek{color:#2a4a80;}' +
+            // 開關動效的亮線和亮格子（_winFx 演完就拿掉）
+            '.wg-fx-bar{position:absolute;left:-24px;right:-24px;height:2px;z-index:60;pointer-events:none;background:#7fb4ff;box-shadow:0 0 10px 2px rgba(127,180,255,.9);}' +
+            '.wg-fx-grid{position:absolute;inset:0;z-index:59;pointer-events:none;background-size:22px 22px;' +
+              'background-image:linear-gradient(rgba(47,95,196,.45) 1px,transparent 1px),linear-gradient(90deg,rgba(47,95,196,.45) 1px,transparent 1px);}' +
             '.wg-spinner{width:26px;height:26px;border:2px solid rgba(26,28,40,.15);border-top-color:#1A1C28;border-radius:50%;animation:wgSpin 1s linear infinite;}' +
             '@keyframes wgSpin{to{transform:rotate(360deg)}}' +
             '.wg-input{width:100%;box-sizing:border-box;margin-top:8px;background:rgba(255,255,255,.8);border:1px solid rgba(26,28,40,.16);border-radius:9px;color:#1A1C28;padding:8px 10px;font-size:11px;}' +
@@ -5415,6 +5419,61 @@
         try { AUI.toastr?.info(msg, '🌌 世界門'); } catch (e) {}
         console.log('[Worldgate③]', msg);
     }
+    // 🎬 開關世界門窗（12-04 小樣 參考資料/WORLDGATE_OPEN_FX_LAB.html 的 C「掃描展開」＋卡片照 B 一張接一張浮上來）
+    //   開：窗從中間一條亮線往上下拉開，亮線掃過的格子亮一下再退回淡格；內容等格子畫出來才浮上來。
+    //   關：只在按 ✕／Esc 時演（內容先淡掉、收回一條線再熄掉，演完才真的關）；程式自己關掉再開（換頁、DIVE、開別的窗）不演，
+    //       畫面上才不會同時有兩個 .wg-win（大廳和窗格靠它找世界門窗）。
+    //   大廳設置「演出動畫」關掉、系統開「減少動態」就不演；滿屏片頭／集合場所（wgcine）不演。
+    //   🚨 只動 clip-path、opacity、translate（個別屬性）：.wg-win 用 transform 置中、卡片用 transform 微轉，動 transform 會蓋掉。
+    const FX_OPEN_MS = 420, FX_CLOSE_MS = 360, FX_EASE_OUT = 'cubic-bezier(.22,.9,.3,1)', FX_EASE_IN = 'cubic-bezier(.4,0,.7,.2)';
+    // 卡片一張接一張浮上來：開窗、點分頁時記下起點（_cardsFxAt＋第一張要等多久 _cardsFxBase），1.2 秒內畫出來的卡片照這個起點演。
+    //   世界門那格開的時候會畫兩次（讀完資料一次、體檢完再一次），第二次換上的新卡片照同一個起點接著演（負的 delay＝從半路開始），不會重來一次。
+    let _cardsFxAt = 0, _cardsFxBase = 0;
+    function _cardsArm(base) { _cardsFxAt = performance.now(); _cardsFxBase = base || 0; }
+    function _fxOn() {
+        try {
+            if (localStorage.getItem('aurelia_reveal_fx') === '0') return false;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+        } catch (e) {}
+        return true;
+    }
+    function _winFx(box, dir, done) {
+        let ended = false;
+        const end = () => { if (ended) return; ended = true; temp.forEach(x => x.remove()); try { done && done(); } catch (e) {} };
+        const temp = [];
+        if (!box || !box.animate) { end(); return; }
+        const doc = box.ownerDocument;
+        const mk = (cls) => { const d = doc.createElement('div'); d.className = cls; box.appendChild(d); temp.push(d); return d; };
+        if (dir === 'in') {
+            const top = mk('wg-fx-bar'), bot = mk('wg-fx-bar'), grid = mk('wg-fx-grid');
+            box.animate([{ clipPath: 'inset(50% -24px 50% -24px)' }, { clipPath: 'inset(-24px -24px -24px -24px)' }], { duration: FX_OPEN_MS, easing: FX_EASE_OUT });
+            top.animate([{ top: '50%' }, { top: '0%' }], { duration: FX_OPEN_MS, easing: FX_EASE_OUT, fill: 'forwards' });
+            bot.animate([{ top: '50%' }, { top: 'calc(100% - 2px)' }], { duration: FX_OPEN_MS, easing: FX_EASE_OUT, fill: 'forwards' });
+            [top, bot].forEach(x => x.animate([{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: FX_OPEN_MS + 160, fill: 'forwards' }));
+            grid.animate([{ opacity: .9 }, { opacity: 0 }], { duration: FX_OPEN_MS + 260, easing: 'ease-out', fill: 'forwards' }).onfinish = end;
+            const hd = box.querySelector('.wg-head');
+            if (hd) hd.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }], { duration: FX_OPEN_MS + 120 });
+            setTimeout(end, FX_OPEN_MS + 700);   // 畫面藏著時動畫不一定收尾：時間到一定清掉亮線和格子
+        } else {
+            box.style.pointerEvents = 'none';
+            const bar = mk('wg-fx-bar'); bar.style.top = 'calc(50% - 1px)';
+            box.querySelectorAll('.wg-head, .wg-body').forEach(x => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }));
+            box.animate([{ clipPath: 'inset(-24px -24px -24px -24px)', opacity: 1 },
+                { clipPath: 'inset(calc(50% - 1px) -24px calc(50% - 1px) -24px)', opacity: 1, offset: .75 },   // 收成一條線之前窗都是實的，最後那段才熄
+                { clipPath: 'inset(calc(50% - 1px) 30% calc(50% - 1px) 30%)', opacity: 0 }], { duration: FX_CLOSE_MS, easing: FX_EASE_IN, fill: 'forwards' }).onfinish = end;
+            setTimeout(end, FX_CLOSE_MS + 300);
+        }
+    }
+    // 卡片一張接一張浮上來（區塊標題、卡片照畫面順序；最多前 12 個有間隔，後面的跟第 12 個一起）
+    function _cardsIn(b) {
+        const since = performance.now() - _cardsFxAt;
+        if (!_cardsFxAt || since > 1200 || !b || !_fxOn()) return;
+        b.querySelectorAll('.wg-section-head, .wgbp-blk, .wg-warn').forEach((el, i) => {
+            if (!el.animate) return;
+            el.animate([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }],
+                { duration: 280, delay: _cardsFxBase + Math.min(i, 11) * 45 - since, easing: FX_EASE_OUT, fill: 'backwards' });
+        });
+    }
     function closeGate() {
         _bmOff();
         if (!_gatherPending) _gatherOff(700);   // 從集合場所去找人：鏡頭留在沙發
@@ -5480,10 +5539,15 @@
             '';   // 右下角的圖紙標題欄（圖名、測繪、圖號、比例）11-25 拿掉：擋到底下的世界
         host.appendChild(box);
         _winEl = box;
+        if (_fxOn()) { _cardsArm(FX_OPEN_MS * .55); _winFx(box, 'in'); }   // 卡片等格子畫出一半再浮上來
         // ✕ = 整個退出:連愛麗絲的對話一起結束(只關面板還要再點空地退對話,很煩)
+        //   先演收回一條線（_winFx 'out'），演完才真的關；演的時候窗點不到
         box.querySelector('.wgbp-close')?.addEventListener('click', () => {
-            closeGate();
-            try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
+            const go = () => { if (_winEl !== box) return; closeGate(); try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {} };
+            if (box.__fxClosing) return;
+            if (box.classList.contains('wgcine') || !_fxOn()) { go(); return; }
+            box.__fxClosing = true;
+            _winFx(box, 'out', go);
         });
         // 「主世界」那顆是現在在哪的牌子：以前點了沒反應，像壞掉。點了講一句現在在哪、怎麼進去
         box.querySelector('[data-wg-mode]')?.addEventListener('click', () => {
@@ -5511,7 +5575,7 @@
             if (r && r.back === 'sent') closeGate();   // 回程章開寫了：跟 DIVE 一樣收面板，讓玩家看劇情
             else _renderList();
         });
-        box.querySelectorAll('[data-wg-tab]').forEach(x => x.addEventListener('click', () => { _curDetailId = null; _setTab(x.dataset.wgTab); }));
+        box.querySelectorAll('[data-wg-tab]').forEach(x => x.addEventListener('click', () => { _curDetailId = null; _cardsArm(0); _setTab(x.dataset.wgTab); }));
         _refreshModePill();
         _setTab(_tab);
     }
@@ -5563,6 +5627,7 @@
                 closeGate();
                 CC.showVnPanel('story');
             });
+            _cardsIn(b);
             return;
         }
         const books = Object.values(win.AURELIA_WORLDS || window.AURELIA_WORLDS || {}).concat(win.AURELIA_CUSTOM_WORLDS || window.AURELIA_CUSTOM_WORLDS || []);
@@ -5593,6 +5658,7 @@
                   (canImport ? '<button class="wg-mgr-btn" data-shelf-act="import-card"><i class="fa-solid fa-file-import"></i> 匯入角色卡</button>' : '') +
                 '</div></div>' +
             '</div>';
+        _cardsIn(b);
         b.querySelectorAll('[data-shelf-i]').forEach(el => el.addEventListener('click', () => _openShelf(books[+el.dataset.shelfI])));
         b.querySelectorAll('[data-shelf-act]').forEach(el => el.addEventListener('click', () => _openShelf(null, el.dataset.shelfAct)));
     }
@@ -5762,6 +5828,7 @@
                   '</div>'
                 : '');   // 撤離視差 11-25 搬到右上角（openGate 的標題列）
         // 卡片上的維護鈕:要擋掉冒泡,不然按下去會變成勾選那張卡
+        _cardsIn(b);
         b.querySelectorAll('[data-op]').forEach(el => el.addEventListener('click', (ev) => {
             ev.stopPropagation();
             _worldOp(el.dataset.id, el.dataset.op);
