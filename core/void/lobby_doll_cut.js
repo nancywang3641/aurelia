@@ -633,21 +633,27 @@
                 const closed = f === FILM_N;
                 drawView(tg, R, k, 'idle', closed ? 0 : f * P / FILM_N, S, fist, closed);
                 fg.drawImage(T, 0, 0, cw, ch, f * FW, k * FH, FW, FH);
+                // 每烤一格就讓一下：以前一個方向（11 格）才讓一次，慢的機器上一口氣卡 180～270ms，剛好落在進場那一下，畫面會頓
+                await _yield();
             }
-            await new Promise(r => setTimeout(r, 0));   // 一個方向烤完讓一下，別一口氣卡住畫面
         }
         T.width = T.height = 0;
         return { cv: film, fw: FW, fh: FH };
     }
     // 做零件（切頭身、閉眼頭）：大場景拿去烤格子，一對一拿去現算
+    // 讓主執行緒喘口氣：做零件、烤格子都是一大段同步運算，一步一步之間讓出來，別疊成一整口卡住進場動畫
+    const _yield = () => new Promise(r => setTimeout(r, 0));
     async function buildParts(skin) {
             const K = kit();
             const raw = await _rawOf(skin);
             const S = await buildSheet(raw);
+            await _yield();
             let lab = decode(await _textOf(skin.cut), S.w, S.h);
-            if (!lab) lab = autoSeg(S, prep(S));
+            if (!lab) { await _yield(); lab = autoSeg(S, prep(S)); }
             const shoes = await K.shoes();
+            await _yield();
             const R = buildRig(S, lab, shoes);
+            await _yield();
             let fits = null;
             if (skin.shut && skin.shut.front) {
                 // 👁 閉眼現成的兩面（內建六位：阿洛的貼片貼回原圖，跟睜眼逐像素對齊）→ 同一套切法切出閉眼的頭，眨眼直接換
@@ -655,6 +661,7 @@
                     const b = window.LobbyStage._b;
                     const shut = { front: await b.resolveRef(skin.shut.front), side: await b.resolveRef(skin.shut.side), back: raw.back };
                     const S2 = await buildSheet(shut);
+                    await _yield();
                     if (S2.w === S.w && S2.h === S.h) {
                         const R2 = buildRig(S2, lab, shoes);
                         R.shut = [R2.layers[0], R2.layers[3]];   // 正面、側面的頭（背面看不到眼睛）
@@ -662,6 +669,7 @@
                 } catch (e) { console.warn('[DollCut] 閉眼那兩面讀不到，不眨眼', e); }
             } else {
                 fits = fitEyes(S, await eyesOf(skin));
+                await _yield();
                 buildBlink(S, R, fits);
             }
             // 大廳畫的時候只用得到這幾樣：整張三面圖的畫布、像素、三面原圖（S.cv／S.data／S.M）切完就放掉，不跟著快取留著
