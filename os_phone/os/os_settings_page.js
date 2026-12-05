@@ -732,7 +732,11 @@
                                             <option value="nai-diffusion-3" ${imgConfig.novelai.model === 'nai-diffusion-3' ? 'selected' : ''}>V3 Anime（最省 Anlas）</option>
                                             <option value="nai-diffusion-4-curated-preview" ${imgConfig.novelai.model === 'nai-diffusion-4-curated-preview' ? 'selected' : ''}>V4 Curated（動漫精選）</option>
                                             <option value="nai-diffusion-4-full" ${imgConfig.novelai.model === 'nai-diffusion-4-full' ? 'selected' : ''}>V4 Full（開放風格）</option>
-                                            <option value="nai-diffusion-4-5-full" ${imgConfig.novelai.model === 'nai-diffusion-4-5-full' ? 'selected' : ''}>V4.5 Full（最新/寫實佳）</option>
+                                            <option value="nai-diffusion-4-5-full" ${imgConfig.novelai.model === 'nai-diffusion-4-5-full' ? 'selected' : ''}>V4.5 Full（開放風格）</option>
+                                            <option value="nai-diffusion-4-5-curated" ${imgConfig.novelai.model === 'nai-diffusion-4-5-curated' ? 'selected' : ''}>V4.5 Curated（動漫精選）</option>
+                                            <option value="nai-diffusion-5-full" ${imgConfig.novelai.model === 'nai-diffusion-5-full' ? 'selected' : ''}>V5 Full（最新，能畫整頁漫畫；不收氛圍轉印）</option>
+                                            <option value="nai-diffusion-5-curated" ${imgConfig.novelai.model === 'nai-diffusion-5-curated' ? 'selected' : ''}>V5 Curated（動漫精選；不收氛圍轉印）</option>
+                                            <option value="nai-diffusion-5-full-medium" ${imgConfig.novelai.model === 'nai-diffusion-5-full-medium' ? 'selected' : ''}>V5 Full Medium（快、便宜；步數固定、不吃負面詞）</option>
                                         </select>
                                     </div>
                                     <div class="nai-adv">

@@ -1797,7 +1797,11 @@
             if (options.extraNegative) negativePrompt = [negativePrompt, options.extraNegative].filter(Boolean).join(', ');
 
             const model   = cfg.model    || 'nai-diffusion-3';
-            const isV4    = model.includes('nai-diffusion-4');
+            // V5（nai-diffusion-5-full／-curated／-full-medium）跟 V4、V4.5 同一種送法（v4_prompt 那套；少了它上游回 500），差在：
+            //   不帶 skip_cfg_above_sigma、多帶 params_version 4、不收氛圍轉印（vibe）；Medium 那顆步數、取樣器、cfg_rescale 是固定的
+            const isV5    = /^nai-diffusion-5/.test(model);
+            const isV4    = isV5 || model.includes('nai-diffusion-4');
+            const isMed   = /^nai-diffusion-5-full-medium/.test(model);
             const seed    = Math.floor(Math.random() * 9999999999);
 
             // 🎨 氛圍轉印（Vibe Transfer）：把 .naiv4vibe 匯入的現成 encoding 附進請求（V4 系列限定）。
@@ -1805,7 +1809,8 @@
             //    不重算、不扣 Anlas；information_extracted 已烤在 encoding 裡，這裡沒有那顆旋鈕。
             //    encoding 按模型分（v4-5full 的向量餵 v4full 沒用）→ 只挑對得上當前模型的。
             let _vibeEnc = [], _vibeStr = [];
-            if (isV4 && Array.isArray(cfg.vibes) && cfg.vibes.length) {
+            if (isV5 && Array.isArray(cfg.vibes) && cfg.vibes.some(v => v && v.on !== false)) console.warn('[ImageManager] 🎨 V5 不收氛圍轉印，這輪的 vibe 不帶');
+            if (isV4 && !isV5 && Array.isArray(cfg.vibes) && cfg.vibes.length) {
                 const _scope = cfg.vibeScope || {};
                 const _sKey = (type === 'char') ? 'char' : (type === 'scene' ? 'scene' : 'bg');
                 const _sOn = (_scope[_sKey] !== undefined) ? _scope[_sKey] : (_sKey !== 'char');
@@ -1837,9 +1842,10 @@
             }
 
             // 從用戶設定讀取，fallback 到安全預設值
-            const sampler       = cfg.sampler       || 'k_euler_ancestral';
+            let   sampler       = cfg.sampler       || 'k_euler_ancestral';
+            if (isMed || (isV5 && sampler === 'k_dpm_2_ancestral')) sampler = 'k_euler_ancestral';   // V5 不收 k_dpm_2_ancestral；Medium 固定這顆
             const scale         = cfg.scale         ?? 5;
-            let   steps         = cfg.steps         ?? 28;
+            let   steps         = isMed ? 14 : (cfg.steps ?? 28);
             // 🛡️ 防超免費步數：跟尺寸保險同一個開關（capFreeSize）→ 步數夾在 28 內不扣 Anlas；想衝高步數就到 NAI 設定關掉那個開關
             if (cfg.capFreeSize !== false) steps = Math.min(steps, 28);
             const ucPreset      = cfg.ucPreset      ?? 1;
@@ -1863,10 +1869,10 @@
                 controlnet_strength: 1,
                 legacy: false,
                 add_original_image: true,
-                cfg_rescale: 0.6,              // 對應真實成品，不花 Anlas
+                cfg_rescale: isMed ? 0 : 0.6,  // 對應真實成品，不花 Anlas（V5 Medium 固定 0）
                 noise_schedule: 'karras',
                 legacy_v3_extend: false,
-                skip_cfg_above_sigma: 83.3,    // V4.5 優化，不影響計費
+                ...(isV5 ? { params_version: 4 } : { skip_cfg_above_sigma: 83.3 }),    // V4.5 優化，不影響計費；V5 不帶這個、改帶 params_version
                 use_coords: false,
                 legacy_uc: false,
                 normalize_reference_strength_multiple: true,
