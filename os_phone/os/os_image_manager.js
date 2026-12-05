@@ -428,6 +428,12 @@
             const nai = this.config.novelai || {};
             out.push({ id: 'nai', svc: 'novelai', name: 'NAI・目前的設定' });
             (nai.naiPresets || []).forEach(p => { if (p && p.id) out.push({ id: 'nai:' + p.id, svc: 'novelai', name: 'NAI・' + (p.name || '未命名') }); });
+            // NAI 存好的節點（網址＋Token＋模型）：節點本身＋節點配每個包
+            this._naiNodes().forEach(n => {
+                const nm = 'NAI・' + (n.name || n.url);
+                out.push({ id: 'nai@' + n.id, svc: 'novelai', name: nm });
+                (nai.naiPresets || []).forEach(p => { if (p && p.id) out.push({ id: 'nai@' + n.id + ':' + p.id, svc: 'novelai', name: nm + '・' + (p.name || '未命名') }); });
+            });
             out.push({ id: 'comfy', svc: 'comfyui_direct', name: 'ComfyUI・目前的設定' });
             ((this.config.comfyuiDirect || {}).presets || []).forEach(p => { if (p && p.name) out.push({ id: 'comfy:' + p.name, svc: 'comfyui_direct', name: 'ComfyUI・' + p.name }); });
             out.push({ id: 'tavern', svc: 'tavern_sd', name: '酒館的生圖' });
@@ -437,10 +443,35 @@
             (Array.isArray(nodes) ? nodes : []).forEach(n => { if (n && n.id && n.url) out.push({ id: 'capi:' + n.id, svc: 'custom_api', name: '自訂接口・' + (n.name || n.model || n.url) }); });
             return out;
         },
+        _naiNodes: function() {
+            let nodes = [];
+            try { nodes = JSON.parse(localStorage.getItem('os_img_nai_nodes') || '[]'); } catch (e) {}
+            return (Array.isArray(nodes) ? nodes : []).filter(n => n && n.id && n.url);
+        },
+        // NAI 包裡會換的那幾欄（底詞、負詞、取樣器、步數…）；網址、Token、模型不在包裡
+        _naiPackPick: function(packId) {
+            const p = ((this.config.novelai || {}).naiPresets || []).find(x => x && x.id === packId);
+            if (!p) return null;
+            const pick = {};
+            ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset'].forEach(k => { if (p[k] !== undefined) pick[k] = p[k]; });
+            return pick;
+        },
         // 選項 → 要換成哪個接口、帶哪組參數。對不到（包被刪了、節點沒了）回 null＝照舊
         _resolveConn: function(conn) {
             conn = String(conn || '');
             if (!conn) return null;
+            // nai@<節點>[:<包>]：換成那個節點的網址、Token（有存模型就連模型），其他照目前那組；有包再疊包
+            if (conn.indexOf('nai@') === 0) {
+                const rest = conn.slice(4), j = rest.indexOf(':');
+                const nodeId = j < 0 ? rest : rest.slice(0, j), packId = j < 0 ? '' : rest.slice(j + 1);
+                const n = this._naiNodes().find(x => x.id === nodeId);
+                if (!n) return null;
+                const pick = packId ? this._naiPackPick(packId) : {};
+                if (!pick) return null;
+                const site = { url: n.url, token: n.token || '' };
+                if (n.model) site.model = n.model;
+                return { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick, site) };
+            }
             if (conn === 'poll')   return null;   // 2026-11-17 拿掉 Pollinations：舊存的這格當作沒選
             if (conn === 'tavern') return { provider: 'tavern_sd' };
             if (conn === 'nai')    return { provider: 'novelai' };
@@ -453,11 +484,8 @@
                 return p ? { provider: 'comfyui_direct', _comfyPreset: p } : null;
             }
             if (kind === 'nai') {
-                const p = ((this.config.novelai || {}).naiPresets || []).find(x => x && x.id === key);
-                if (!p) return null;
-                const pick = {};
-                ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset'].forEach(k => { if (p[k] !== undefined) pick[k] = p[k]; });
-                return { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick) };
+                const pick = this._naiPackPick(key);
+                return pick ? { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick) } : null;
             }
             if (kind === 'capi') {
                 let nodes = [];

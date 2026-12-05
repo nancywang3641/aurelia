@@ -712,10 +712,10 @@
                                 <div class="iface-section-title is-first"><i class="fa-solid fa-plug"></i> 連線設定</div>
                                 <div class="set-group">
                                     <div class="field-row">
-                                        <div class="set-label" title="將網址和 Token 存成一個節點，切換時從選單選擇即可整組套用。">節點</div>
+                                        <div class="set-label" title="將網址、Token 和模型存成一個節點，切換時從選單選擇即可整組套用；圖片設置的用途表也能直接選節點。">節點</div>
                                         <div class="capi-pack-row img-node-row">
                                             <select class="set-select" id="img-nai-node">${_imgNodeOptionsHTML('nai', { url: imgConfig.novelai.url || '', token: imgConfig.novelai.token || '' })}</select>
-                                            <button class="set-btn" id="img-nai-node-save" type="button" title="將下方網址和 Token 存成一個節點" aria-label="存成節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text"> 存成節點</span></button>
+                                            <button class="set-btn" id="img-nai-node-save" type="button" title="將下方網址、Token 和模型存成一個節點" aria-label="存成節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text"> 存成節點</span></button>
                                             <button class="set-btn" id="img-nai-node-del" type="button" title="刪除選取的節點（不影響下方欄位）"><i class="fa-solid fa-trash"></i></button>
                                         </div>
                                         <div class="set-desc" id="img-nai-node-status"></div>

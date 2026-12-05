@@ -120,7 +120,7 @@
     //    正在用的那組照舊存在 os_image_config（生圖只讀那裡），節點只是「一鍵填回去」的清單。
     const IMG_NODE_KINDS = {
         nai:  { key: 'os_img_nai_nodes',  cfgKey: 'novelai',   idPrefix: 'nain_',  select: '#img-nai-node',  status: '#img-nai-node-status',
-                fields: { url: '#img-nai-url', token: '#img-nai-token' } },
+                fields: { url: '#img-nai-url', token: '#img-nai-token', model: '#img-nai-model' } },   // 模型 12-05 加：兩個站各用各的模型；之前存的節點沒有這欄＝不管模型
         capi: { key: 'os_img_capi_nodes', cfgKey: 'customApi', idPrefix: 'capin_', select: '#img-capi-node', status: '#img-capi-node-status',
                 fields: { url: '#img-capi-url', apiKey: '#img-capi-key', model: '#img-capi-model', refImages: '#img-capi-ref' } },
     };
@@ -132,7 +132,8 @@
     }
     function _imgNodesSave(kind, list) { return _lsSet(IMG_NODE_KINDS[kind].key, JSON.stringify(list || []), '節點清單'); }
     function _imgNodeMatches(kind, node, cur) {
-        return Object.keys(IMG_NODE_KINDS[kind].fields).every(f => _nodeVal(node[f]) === _nodeVal(cur[f]));
+        // 節點或比對的那組沒有某一欄（舊節點沒存模型、畫面第一次畫時只給網址和 Token）＝那欄不比
+        return Object.keys(IMG_NODE_KINDS[kind].fields).every(f => node[f] === undefined || cur[f] === undefined || _nodeVal(node[f]) === _nodeVal(cur[f]));
     }
     // 下拉的選項：格子裡現在那組剛好等於哪個節點，就停在那個節點
     function _imgNodeOptionsHTML(kind, cur, pickId) {
@@ -1903,6 +1904,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         const _nodeApply = (kind, vals) => {
             const K = IMG_NODE_KINDS[kind], patch = {};
             Object.keys(K.fields).forEach(f => {
+                if (vals[f] === undefined) return;   // 舊節點沒存的欄（NAI 的模型）不動
                 patch[f] = _nodeVal(vals[f]);
                 const el = container.querySelector(K.fields[f]);
                 if (el && el.type === 'checkbox') el.checked = patch[f] === '1';
@@ -2124,15 +2126,19 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         // ── 每列第一格「接口」與第二格「那個接口的包」的選項（2026-11-17 改：以前一格「用哪組」混著接口和包，又疊一格跨接口的畫風）──
         //   第一格：NAI／ComfyUI／酒館／自訂接口（自訂接口存好的節點各一項）。存進 os_img_routes 的 conn 照舊：
         //   nai、nai:<包>、comfy、comfy:<包>、tavern、capi、capi:<節點>。第二格：NAI、ComfyUI 寫 conn（選包）；自訂接口寫 style（畫風）。
+        //   NAI 存好的節點（網址＋Token＋模型）也各一項：nai@<節點>，第二格照樣挑包＝nai@<節點>:<包>（12-05：一個站畫插圖、另一個站畫背景）
+        const _isNaiFam = (f) => f === 'nai' || String(f || '').indexOf('nai@') === 0;
         const _svcChoices = () => {
-            const out = [{ id: 'nai', name: 'NAI' }, { id: 'comfy', name: 'ComfyUI' }, { id: 'tavern', name: '酒館的生圖' }, { id: 'capi', name: '自訂接口・目前那組' }];
+            const out = [{ id: 'nai', name: 'NAI・目前那組' }];
+            _imgNodes('nai').forEach(n => { if (n && n.id && n.url) out.push({ id: 'nai@' + n.id, name: 'NAI・' + (n.name || n.url) }); });
+            out.push({ id: 'comfy', name: 'ComfyUI' }, { id: 'tavern', name: '酒館的生圖' }, { id: 'capi', name: '自訂接口・目前那組' });
             _imgNodes('capi').forEach(n => { if (n && n.id && n.url) out.push({ id: 'capi:' + n.id, name: '自訂接口・' + (n.name || n.model || n.url) }); });
             return out;
         };
         const _packChoices = (fam) => {
-            if (fam === 'nai') {
-                const out = [{ id: 'nai', name: '目前的設定' }];
-                _naiList().forEach(p => { if (p && p.id) out.push({ id: 'nai:' + p.id, name: p.name || '未命名' }); });
+            if (_isNaiFam(fam)) {
+                const out = [{ id: fam, name: '目前的設定' }];
+                _naiList().forEach(p => { if (p && p.id) out.push({ id: fam + ':' + p.id, name: p.name || '未命名' }); });
                 return out;
             }
             if (fam === 'comfy') {
@@ -2146,6 +2152,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         const _famOf = (conn) => {
             conn = String(conn || '');
             if (!conn) return '';
+            if (conn.indexOf('nai@') === 0) { const j = conn.indexOf(':'); return j < 0 ? conn : conn.slice(0, j); }   // nai@<節點>[:<包>]
             if (conn === 'nai' || conn.indexOf('nai:') === 0) return 'nai';
             if (conn === 'comfy' || conn.indexOf('comfy:') === 0) return 'comfy';
             return conn;   // tavern／capi／capi:<節點>
@@ -2166,7 +2173,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (!list.some(c => c.id === _allPick.svc)) _allPick = { svc: '', second: '' };   // 選著的節點被刪了
             const svc = _allPick.svc;
             let second = '', secondLabel = '預設包';
-            if (svc === 'nai' || svc === 'comfy') {
+            if (_isNaiFam(svc) || svc === 'comfy') {
                 const cur = _allPick.second || svc;
                 second = '<select class="set-select img-use-all-second">'
                     + _packChoices(svc).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
@@ -2200,7 +2207,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const svc = _allPick.svc;
                 if (!M || !M.USES || !svc) return;
                 const A = window.AUI || (window.parent && window.parent.AUI);
-                const isPack = (svc === 'nai' || svc === 'comfy');
+                const isPack = (_isNaiFam(svc) || svc === 'comfy');
                 const isCapi = (svc === 'capi' || svc.indexOf('capi:') === 0);
                 const conn = isPack ? (_allPick.second || svc) : svc;
                 const style = isCapi ? _allPick.second : '';
@@ -2215,7 +2222,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     return M.serviceForUse(u.id) && (r.conn !== conn || (style && (r.style || '') !== style));
                 }).length;
                 if (taken && A && A.confirm && !(await A.confirm('有 ' + taken + ' 個地方已經選了別的，全部換成「' + name + '」嗎？'))) return;
-                if (/^(comfy|nai):/.test(conn)) _persistImgPresets();
+                if (/^(comfy|nai@[^:]*|nai):/.test(conn)) _persistImgPresets();
                 M.USES.forEach(u => { M.setRoute(u.id, style ? { conn: conn, style: style } : { conn: conn }); });
                 // 真的都寫進去了才說好（空間滿的話 setRoute 自己會跳提示）
                 const after = M.getRoutes();
@@ -2276,7 +2283,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     + svcs.filter(c => !(isStandalone && c.id === 'tavern' && fam !== 'tavern')).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === fam ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('');
                 // 第二格：那個接口自己的東西
                 let second = '', secondLabel = '預設包';
-                if (showFam === 'nai' || showFam === 'comfy') {
+                if (_isNaiFam(showFam) || showFam === 'comfy') {
                     const cur = (fam === showFam && r.conn) ? r.conn : showFam;
                     second = '<select class="set-select img-use-pack" data-use="' + u.id + '">'
                         + _packChoices(showFam).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
@@ -2329,14 +2336,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 _renderImgUses();
                 _renderImgStyles();
             } else if (t.classList.contains('img-use-pack')) {
-                if (/^(comfy|nai):/.test(t.value)) _persistImgPresets();
+                if (/^(comfy|nai@[^:]*|nai):/.test(t.value)) _persistImgPresets();
                 M.setRoute(use, { conn: t.value });
                 if (use === 'sprite') _refreshSpriteBatchNote();
             } else if (t.classList.contains('img-use-style')) {
                 M.setRoute(use, { style: t.value });
                 _renderImgStyles();
             } else if (t.classList.contains('img-use-sfw')) {
-                if (/^(comfy|nai):/.test(t.value)) _persistImgPresets();
+                if (/^(comfy|nai@[^:]*|nai):/.test(t.value)) _persistImgPresets();
                 M.setRoute('scene', { sfwConn: t.value, sfwStyle: '' });
                 _renderImgUses();
                 _renderImgStyles();
