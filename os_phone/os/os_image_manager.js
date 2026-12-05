@@ -202,7 +202,13 @@
         //   generate 帶了 use 就要帶同一份 options（use／styleDone）：鍵裡有那一列的畫風底詞，照 _applyUse 拼回去才對得上
         evict: function(type, prompt, options) {
             try {
-                const k = this._cacheKey(type || 'scene', this._withStylePos(prompt || '', options), options);
+                // 改走「普通畫面改走」那組的插圖，鍵裡是那組的畫風和去掉權重的字（照 _applyUse 拼回去）
+                let p = prompt || '', o = options;
+                if (this._sfwFor(p, o)) {
+                    o = Object.assign({}, o, this.sfwConnHit(), { _sfw: true });
+                    if (o.provider === 'custom_api') p = this._stripWeights(p);
+                }
+                const k = this._cacheKey(type || 'scene', this._withStylePos(p, o), o);
                 const v = this._urlCache.get(k);
                 if (v && typeof v === 'string' && v.startsWith('blob:')) { try { URL.revokeObjectURL(v); } catch (e) {} }
                 this._urlCache.delete(k);
@@ -221,6 +227,24 @@
             if (this._sceneCast.size > 200) this._sceneCast.delete(this._sceneCast.keys().next().value);
         },
         sceneCastOf: function(prompt) { return this._sceneCast.get(String(prompt || '').trim()) || []; },
+
+        // 🔀 插圖分級（sfw／nsfw）：寫插圖描述那通標的，跟「畫到誰」同一種登記法（鍵＝原始提示詞）。
+        //    插圖那列設了「普通畫面改走」時，標 sfw 的改送那組接口（_applyUse）；沒標、標 nsfw 一律照插圖那列。
+        //    也存進插圖相簿和章節存檔，重整後按重生還分得對。
+        _sceneRating: new Map(),
+        setSceneRating: function(prompt, rating) {
+            const k = String(prompt || '').trim();
+            if (!k) return;
+            const r = (rating === 'sfw' || rating === 'nsfw') ? rating : '';
+            if (r) this._sceneRating.set(k, r); else this._sceneRating.delete(k);
+            if (this._sceneRating.size > 200) this._sceneRating.delete(this._sceneRating.keys().next().value);
+        },
+        sceneRatingOf: function(prompt) { return this._sceneRating.get(String(prompt || '').trim()) || ''; },
+        // 插圖那列的「普通畫面改走」解出來的接口；沒設、設的那組不見了回 null
+        sfwConnHit: function() {
+            const r = this.getRoutes().scene || {};
+            return r.sfwConn ? this._resolveConn(r.sfwConn) : null;
+        },
 
         // 帶參考圖：照出場順序最多四個角色，只拿她自己放的圖（角色圖鑑的 userRefUrl），抓不到的跳過。
         _noImgTold: new Set(),
@@ -385,15 +409,18 @@
         },
         setStyles: function(list) { return win.AUI.lsSet(this._STYLES_KEY, JSON.stringify(list || []), '畫風包'); },   // 存成回 true
         // 這一列選了畫風嗎：沒選回 null（照舊）；選「不加」回空的一包
-        styleFor: function(use) {
+        styleFor: function(use, sfw) {
             // 🎨 2026-11-17 定案：畫風只給自訂接口。NAI、ComfyUI 寫底詞的方式完全不同，長相在它們自己的預設包裡，
             //    這兩種接口一律不再疊畫風（連「原本的頭像／背景／物品底詞」也不加）。酒館照舊。
-            const svc = this.serviceForUse(use);
+            //    sfw＝這張插圖改走「普通畫面改走」那組：接口照那組算，畫風讀那組自己的 sfwStyle
+            const hit = sfw ? this.sfwConnHit() : null;
+            const svc = hit ? hit.provider : this.serviceForUse(use);
             if (svc === 'novelai' || svc === 'comfyui_direct') return { id: 'none', name: '不加', pos: '', neg: '', ref: '' };
             const r = this.getRoutes()[use];
-            if (!r || !r.style) return null;
-            if (r.style === 'none') return { id: 'none', name: '不加', pos: '', neg: '', ref: '' };
-            return this.getStyles().find(s => s.id === r.style) || null;   // 那包被刪了＝照舊
+            const sid = r ? (hit ? r.sfwStyle : r.style) : '';
+            if (!sid) return null;
+            if (sid === 'none') return { id: 'none', name: '不加', pos: '', neg: '', ref: '' };
+            return this.getStyles().find(s => s.id === sid) || null;   // 那包被刪了＝照舊
         },
         // 「用哪組」的選項：各接口頁存好的組合
         connList: function() {
@@ -482,11 +509,17 @@
             const use = options && options.use;
             if (!use) return prompt;
             const r = this.getRoutes()[use] || {};
-            if (r.conn && !options.provider) {
+            // 🔀 插圖標了 sfw、插圖那列又設了「普通畫面改走」：整張改送那組（接口、包、畫風都照那組）
+            if (this._sfwFor(prompt, options)) {
+                Object.assign(options, this.sfwConnHit(), { _sfw: true });
+                // (詞:1.3) 是給 NAI／ComfyUI 的權重寫法，自訂接口（GPT 那種）只會照字面讀進去：拿掉括號和數字，留詞
+                if (options.provider === 'custom_api') prompt = this._stripWeights(prompt);
+                console.log('[ImageManager] 插圖標了普通畫面 → 改走「普通畫面改走」那組（' + options.provider + '）');
+            } else if (r.conn && !options.provider) {
                 const hit = this._resolveConn(r.conn);
                 if (hit) Object.assign(options, hit);
             }
-            const st = this.styleFor(use);
+            const st = this.styleFor(use, options._sfw);
             prompt = this._withStylePos(prompt, options);
             if (st && !options.styleDone && st.neg && !options.negativePrompt) options.negativePrompt = st.neg;
             // 畫風的底圖：只有自訂接口收得到參考圖
@@ -500,8 +533,17 @@
         },
         // 這一列畫風的正向底詞拼在句首（_applyUse 與 evict 共用：快取鍵含這段，兩邊拼法要一樣）
         _withStylePos: function(prompt, options) {
-            const st = (options && options.use && !options.styleDone) ? this.styleFor(options.use) : null;
+            const st = (options && options.use && !options.styleDone) ? this.styleFor(options.use, options._sfw) : null;
             return (st && st.pos) ? st.pos + ', ' + prompt : prompt;
+        },
+        // 這張插圖要不要改走「普通畫面改走」那組：插圖那一列、呼叫端沒自己指定接口、標了 sfw、那組還在
+        _sfwFor: function(prompt, options) {
+            if (!options || options.use !== 'scene' || options.provider) return false;
+            if (this.sceneRatingOf(prompt) !== 'sfw') return false;
+            return !!this.sfwConnHit();
+        },
+        _stripWeights: function(prompt) {
+            return String(prompt || '').replace(/\(([^()]*?)\s*:\s*-?[\d.]+\s*\)/g, '$1').replace(/\s{2,}/g, ' ').trim();
         },
 
         // --- 核心生成函數 (整合翻譯 + cache) ---

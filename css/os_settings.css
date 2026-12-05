@@ -364,6 +364,8 @@
 .img-use-label { font-size: 11px; color: var(--os-ink-soft); }
 .img-use-row .set-select, .img-use-row .set-input { font-size: 12px; min-width: 0; width: 100%; }
 .img-use-second { min-width: 0; }
+/* 插圖那列「普通畫面改走」底下那行說明：橫跨兩欄（12-05） */
+.img-use-row .img-use-note { grid-column: 1 / -1; margin: 0; font-size: 11px; line-height: 1.5; }
 .img-use-hint { font-size: 12px; line-height: 1.6; color: var(--os-ink-soft); background: rgba(var(--os-ink-rgb), 0.05); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
 .img-use-hint .fa-circle-info { margin-right: 4px; }
 .img-use-hint-go { color: var(--os-accent-strong, var(--os-ink)); text-decoration: underline; cursor: pointer; font-weight: 700; }

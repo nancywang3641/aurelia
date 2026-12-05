@@ -167,9 +167,11 @@
                     if (!prompt) return;
                     const cacheId = 'ext_' + this._hash(chatId + '_' + msgId + '_' + idx + '_' + prompt);
                     const cast = Array.isArray(s.cast) ? s.cast.filter(Boolean) : [];
-                    entries.push({ cacheId: cacheId, prompt: prompt, after: s.after ? String(s.after).trim() : '', idx: idx, cast: cast });
-                    // 畫到誰先登記給生圖（帶參考圖用）；要在預熱之前，預熱就是真的去生
+                    const rating = (s.rating === 'sfw' || s.rating === 'nsfw') ? s.rating : '';
+                    entries.push({ cacheId: cacheId, prompt: prompt, after: s.after ? String(s.after).trim() : '', idx: idx, cast: cast, rating: rating });
+                    // 畫到誰、分級先登記給生圖（帶參考圖、分接口用）；要在預熱之前，預熱就是真的去生
                     try { if (cast.length && win.OS_IMAGE_MANAGER && win.OS_IMAGE_MANAGER.setSceneCast) win.OS_IMAGE_MANAGER.setSceneCast(prompt, cast); } catch (e) {}
+                    try { if (rating && win.OS_IMAGE_MANAGER && win.OS_IMAGE_MANAGER.setSceneRating) win.OS_IMAGE_MANAGER.setSceneRating(prompt, rating); } catch (e) {}
                     // 立刻預熱生圖（in-flight dedup，等播到時秒出）；掛進 VN 圖片總進度，loading/語音延後才看得到它
                     try { this._fetchSceneCounted(cacheId, prompt); } catch (e) {}
                 });
@@ -294,7 +296,7 @@
                 }
                 const have = {}; saved.forEach(s => { if (s && s.cacheId) have[s.cacheId] = 1; });
                 let added = 0;
-                entries.forEach(e => { if (e && e.cacheId && !have[e.cacheId]) { saved.push({ cacheId: e.cacheId, prompt: e.prompt, after: e.after || '', idx: e.idx, msgId: (msgId != null ? String(msgId) : undefined), cast: (e.cast && e.cast.length) ? e.cast : undefined }); added++; } });
+                entries.forEach(e => { if (e && e.cacheId && !have[e.cacheId]) { saved.push({ cacheId: e.cacheId, prompt: e.prompt, after: e.after || '', idx: e.idx, msgId: (msgId != null ? String(msgId) : undefined), cast: (e.cast && e.cast.length) ? e.cast : undefined, rating: e.rating || undefined }); added++; } });
                 if (!added && !dropped) return;
                 latest.scenes = saved;
                 // 🚨 silent 一定要帶：這裡只補「插哪一段」的欄位，正文一個字都沒動。
@@ -311,9 +313,10 @@
             try {
                 if (!Array.isArray(scenes) || !scenes.length) return;
                 const entries = scenes.filter(s => s && s.cacheId && s.prompt)
-                    .map((s, i) => ({ cacheId: s.cacheId, prompt: s.prompt, after: s.after || '', idx: (typeof s.idx === 'number' ? s.idx : i), cast: Array.isArray(s.cast) ? s.cast : [] }));
+                    .map((s, i) => ({ cacheId: s.cacheId, prompt: s.prompt, after: s.after || '', idx: (typeof s.idx === 'number' ? s.idx : i), cast: Array.isArray(s.cast) ? s.cast : [], rating: s.rating || '' }));
                 if (!entries.length) return;
                 try { entries.forEach(e => { if (e.cast.length && win.OS_IMAGE_MANAGER && win.OS_IMAGE_MANAGER.setSceneCast) win.OS_IMAGE_MANAGER.setSceneCast(e.prompt, e.cast); }); } catch (e) {}
+                try { entries.forEach(e => { if (e.rating && win.OS_IMAGE_MANAGER && win.OS_IMAGE_MANAGER.setSceneRating) win.OS_IMAGE_MANAGER.setSceneRating(e.prompt, e.rating); }); } catch (e) {}
                 const n = this._spliceInto(entries, { requireAnchor: true });
                 if (n) console.log('[VN_SceneInsert] 回放章節：splice ' + n + ' 張存檔插圖');
             } catch (e) { console.warn('[VN_SceneInsert] applyChapterScenes 失敗:', (e && e.message) || e); }

@@ -2228,6 +2228,28 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             } catch (e) { console.warn('[圖片設置] 批次設定沒套成:', e); }
             finally { _allBusy = false; }
         }
+        // 插圖那列多一格「普通畫面改走」：寫插圖描述那通標 sfw 的改送這組（os_image_manager.js 的 _sfwFor），
+        //   標 nsfw、沒標的照上面那格。選項照 connList（接口＋各自的包／節點攤平成一格）；選自訂接口再多一格畫風（存 sfwStyle）
+        function _sfwHtml(r, styles) {
+            const M = _IM();
+            const list = (M && M.connList) ? M.connList().filter(c => !(isStandalone && c.svc === 'tavern_sd' && r.sfwConn !== 'tavern')) : [];
+            const cur = r.sfwConn || '';
+            const gone = cur && !list.some(c => c.id === cur);
+            const isCapi = cur === 'capi' || cur.indexOf('capi:') === 0;
+            let h = '<span class="img-use-label">普通畫面</span><select class="set-select img-use-sfw" data-use="scene">'
+                + '<option value=""' + (cur ? '' : ' selected') + '>跟上面一樣</option>'
+                + (gone ? '<option value="' + _ie(cur) + '" selected>（選的那組不見了，照上面）</option>' : '')
+                + list.map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
+                + '</select>';
+            if (isCapi && !gone) {
+                h += '<span class="img-use-label">畫風</span><select class="set-select img-use-sfw-style" data-use="scene">'
+                    + '<option value=""' + (r.sfwStyle ? '' : ' selected') + '>不加</option>'
+                    + styles.map(s => '<option value="' + _ie(s.id) + '"' + (s.id === r.sfwStyle ? ' selected' : '') + '>' + _ie(s.name) + '</option>').join('')
+                    + '</select>';
+            }
+            if (cur) h += '<div class="set-desc img-use-note">插圖規範要讓模型每張標 rating（sfw 或 nsfw）。標 sfw 的走這組，標 nsfw 或沒標的照上面。</div>';
+            return h;
+        }
         function _renderImgUses() {
             const box = container.querySelector('#img-use-table');
             const M = _IM();
@@ -2282,6 +2304,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     + '<span class="img-use-label">接口</span><select class="set-select img-use-svc" data-use="' + u.id + '">' + svcOpts + '</select>'
                     + '<span class="img-use-label">' + secondLabel + '</span><div class="img-use-second">' + second + '</div>'
                     + '<span class="img-use-label">尺寸</span><div class="img-use-size" data-use="' + u.id + '">' + size + '</div>'
+                    + (u.id === 'scene' ? _sfwHtml(r, styles) : '')
                     + '</div>';
             }).join('');
             const slot = (id) => box.querySelector('.img-use-size[data-use="' + id + '"]');
@@ -2311,6 +2334,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (use === 'sprite') _refreshSpriteBatchNote();
             } else if (t.classList.contains('img-use-style')) {
                 M.setRoute(use, { style: t.value });
+                _renderImgStyles();
+            } else if (t.classList.contains('img-use-sfw')) {
+                if (/^(comfy|nai):/.test(t.value)) _persistImgPresets();
+                M.setRoute('scene', { sfwConn: t.value, sfwStyle: '' });
+                _renderImgUses();
+                _renderImgStyles();
+            } else if (t.classList.contains('img-use-sfw-style')) {
+                M.setRoute('scene', { sfwStyle: t.value });
                 _renderImgStyles();
             } else if (t.classList.contains('img-use-sprite-size')) {
                 // 立繪比例跟立繪工作室那格是同一個設定
@@ -2474,6 +2505,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const M = _IM(); if (!M) return [];
             const routes = M.getRoutes();
             const out = M.USES.filter(u => (routes[u.id] || {}).style === id && M.serviceForUse(u.id) === 'custom_api').map(u => u.name);
+            try { const sh = M.sfwConnHit && M.sfwConnHit(); if (sh && sh.provider === 'custom_api' && (routes.scene || {}).sfwStyle === id) out.push('插圖（普通畫面）'); } catch (e) {}
             try { const G = (window.parent || window).OS_ROOM_GEN || window.OS_ROOM_GEN; if (G && G.getRoute && G.getRoute().mode !== 'comfy' && G.getRoute().style === id) out.push('房間'); } catch (e) {}
             return out;
         }
@@ -2563,6 +2595,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 try { const G = (window.parent || window).OS_ROOM_GEN || window.OS_ROOM_GEN; if (G && G.getRoute && G.getRoute().style === id) G.setRoute({ style: '' }); } catch (e) {}
                 if (cur.ref && _dbw() && _dbw().deleteCharImage) { try { await _dbw().deleteCharImage(cur.ref); } catch (e) {} }
                 M.USES.forEach(u => { if ((routes[u.id] || {}).style === id) M.setRoute(u.id, { style: '' }); });
+                if ((routes.scene || {}).sfwStyle === id) M.setRoute('scene', { sfwStyle: '' });
                 _renderImgStyles(); _renderImgUses(); _renderRoomBlock();
             },
         };

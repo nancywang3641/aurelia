@@ -1012,6 +1012,7 @@
                     const _old = await VN_Cache.get('scene_cache', cacheId);
                     const _IM = (window.parent || window).OS_IMAGE_MANAGER;
                     if (_old && Array.isArray(_old.cast) && _old.cast.length && _IM && _IM.setSceneCast) _IM.setSceneCast(prompt, _old.cast);
+                    if (_old && _old.rating && _IM && _IM.setSceneRating) _IM.setSceneRating(prompt, _old.rating);
                 } catch (e) {}
                 try { await VN_Cache.delete('scene_cache', cacheId); } catch (e) {}
                 // force：上面清的是這邊兩層，生圖那邊（OS_IMAGE_MANAGER._urlCache）還記著同一句的舊圖
@@ -1059,9 +1060,9 @@
                 this._preloadImg('scene_' + cacheId, objUrl);
                 if (dataUrl) {
                     // 畫到誰一起存（帶參考圖用）：重整後按重生，記憶體裡的登記已經不在了，要從這裡讀回
-                    let _cast = [];
-                    try { const _IM = (window.parent || window).OS_IMAGE_MANAGER; if (_IM && _IM.sceneCastOf) _cast = _IM.sceneCastOf(prompt); } catch (e) {}
-                    await VN_Cache.set('scene_cache', cacheId, { prompt, rawUrl: raw, url: dataUrl, cast: _cast.length ? _cast : undefined });
+                    let _cast = [], _rating = '';
+                    try { const _IM = (window.parent || window).OS_IMAGE_MANAGER; if (_IM && _IM.sceneCastOf) _cast = _IM.sceneCastOf(prompt); if (_IM && _IM.sceneRatingOf) _rating = _IM.sceneRatingOf(prompt); } catch (e) {}
+                    await VN_Cache.set('scene_cache', cacheId, { prompt, rawUrl: raw, url: dataUrl, cast: _cast.length ? _cast : undefined, rating: _rating || undefined });
                     this._saveSceneToDisk(cacheId, dataUrl); // fire-and-forget → user/images/[char]/scene_[id].png
                 }
                 return objUrl;
