@@ -627,6 +627,49 @@
             return { here: (cur && cur.name) || '', names: names, cast: cast };
         } catch (e) { return null; }
     }
+    // 👀 最近出場的人（12-05）：關係圖譜、配角近況只送跟「最近真的有出場」的人有關的列。
+    //   角色表、關係圖譜重壓時故意一列不刪（一個不漏），世界門走幾趟、認識的人一多，這兩塊每輪整份送，越來越長，重壓也壓不下來。
+    //   「最近」＝聊天最後幾則的原文（含群聊）：出場、被提到、在群裡講過話都算。只影響送出去的那份，存檔一列不動。
+    //   送的那份照舊快取到大總結更新（os_summary_inject 的 _cache），同一段時間內不會每輪變，不打斷提示詞緩存。
+    const RECENT_MSGS = 30, REL_MIN = 8, LIFE_CAP = 12, LIFE_WRITE_CAP = 20;
+    const REL_NOTE = '（只列主角的關係，和最近出場的人有關的關係；其他人之間這次沒列，不代表沒有）';
+    function _recentText(n) {
+        try {
+            const ctx = win.SillyTavern?.getContext?.();
+            const chat = (ctx && Array.isArray(ctx.chat)) ? ctx.chat : null;
+            if (!chat || !chat.length) return '';
+            return chat.slice(-(n || RECENT_MSGS)).map(m => String((m && m.mes) || '')).join('\n').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
+        } catch (e) { return ''; }
+    }
+    // 名字拆成幾段來找（「全名（暱稱）」「名·姓」都認得），兩個字以上才算，簡繁折成同一把鑰匙
+    function _nameSegs(name) {
+        const raw = String(name == null ? '' : name).replace(/[*_`]/g, '').trim();
+        const segs = [raw].concat(raw.split(/[（）()\[\]【】、,，\/／|·・•\s]+/));
+        return Array.from(new Set(segs.map(x => _zk(x)).filter(x => x && x.length >= 2)));
+    }
+    function _seenIn(text) {
+        const k = _zk(text || '');
+        if (!k) return null;
+        return name => _nameSegs(name).some(seg => k.indexOf(seg) >= 0);
+    }
+    // 主角是誰：角色表裡寫「本人」或與MC關係欄寫 MC／主角的那一列，加上主角名字
+    function _mcSet(secs) {
+        const set = new Set();
+        const mk = _mcLifeKey();
+        if (mk) set.add(mk);
+        const role = secs.find(x => WG_ROLE.indexOf(x.header) >= 0);
+        if (role) {
+            const t = _parseMdTable(role.body);
+            const hc = t.header ? _rowCells(t.header) : [];
+            const iRel = _hdrCol(hc, /关系|關係/);
+            t.rows.forEach(r => {
+                const c = _rowCells(r);
+                if (!c[0]) return;
+                if (c.some(x => /^本人/.test(x)) || (iRel >= 0 && /^\s*(MC|主角)/i.test(String(c[iRel] || '')))) set.add(_lifeKey(c[0]));
+            });
+        }
+        return set;
+    }
     API.buildInjectionPayload = function (fullContent, opts) {
         const o = opts || {};
         // 事件表預設「全開」——大總結生成時久遠事件已壓成「階段節點」，這份本來就是壓縮過的完整劇情線，
@@ -639,6 +682,8 @@
             const DROP = new Set(['結算清單', '结算清单', '場景索引', '场景索引', '代辦清單', '代办清单', '故事標題', '故事标题', '物品表']);   // 物品表整塊不注入(定案)，物品狀態走向量收斂釘選
             const out = [];
             const tk = o.worlds ? _worldNatives(secs, o.worlds) : null;   // 🚪 別的世界的人和事先收起來（見 _worldNatives）
+            const seen = o.recent ? _seenIn(o.recent) : null;              // 👀 最近出場的人（沒給最近的原文＝照舊整份）
+            const mcs = seen ? _mcSet(secs) : null;
             const rc = o.worlds ? _wgRuleCtx(o.worlds, tk) : null;          // 🚪 別的世界立的規矩（注意規範）也收起來
             const wgTimes = {};
             let wgHid = 0, wgRuleHid = 0;
@@ -651,6 +696,15 @@
                     const t = _parseMdTable(body);
                     wgKeep(t, r => WG_ROLE.indexOf(h) >= 0 ? _wgRoleOf(tk, r) : _wgRelOf(tk, r));
                     body = _buildMdTable(t);
+                }
+                if (seen && REL_HEADERS.has(h)) {
+                    const t = _parseMdTable(body);
+                    if (t.header && t.rows.length > REL_MIN) {
+                        const isMc = n => mcs.has(_lifeKey(n));
+                        const before = t.rows.length;
+                        t.rows = t.rows.filter(r => { const c = _rowCells(r); return isMc(c[0]) || isMc(c[1]) || seen(c[0]) || seen(c[1]); });
+                        if (t.rows.length < before) body = REL_NOTE + '\n' + _buildMdTable(t);
+                    }
                 }
                 if (rc && WG_RULE.indexOf(h) >= 0) {
                     const t = _parseMdTable(body);
@@ -667,6 +721,7 @@
                     const mcK = _mcLifeKey();
                     if (mcK) t.rows = t.rows.filter(r => _lifeKey(_rowCells(r)[0]) !== mcK);   // 主角不是配角（見 _mcLifeKey）
                     if (tk) wgKeep(t, r => _wgRoleOf(tk, r));
+                    if (seen) t.rows = t.rows.filter(r => seen(_rowCells(r)[0])).slice(0, LIFE_CAP);   // 最近出場的人才送（見 _seenIn）
                     if (!t.rows.length) continue;
                     body = LIFE_NOTE + '\n' + _buildMdTable(t);
                 } else if (CLOSED.has(h)) {
@@ -769,6 +824,7 @@
             if (!rec || !rec.content) return '';
             const o = Object.assign({}, opts);
             if (o.worlds === undefined) o.worlds = await _summaryWorlds();   // 🚪 別的世界的人和事送的時候先收起來；要整份帶 worlds:null
+            if (o.recent === undefined) o.recent = _recentText();             // 👀 最近出場的人；要整份帶 recent:''
             return API.buildInjectionPayload(rec.content, o);
         } catch (e) { console.warn('[大總結] getCurrentInjectionPayload 失敗:', e); return ''; }
     };
@@ -808,12 +864,14 @@
         const k = _lifeKey(n);
         return k === 'user' ? '' : k;
     }
-    API.buildLifeBlock = function (fullContent, worlds) {
+    API.buildLifeBlock = function (fullContent, worlds, recent) {
         try {
             const mcK = _mcLifeKey();
             // 🚪 別的世界留在那裡的人，近況也先不送（同 buildInjectionPayload）
             const tk = worlds ? _worldNatives(_splitSummarySections(_stripSummaryHead(fullContent)), worlds) : null;
-            const rows = _lifeRows(fullContent).filter(r => (!mcK || _lifeKey(r.name) !== mcK) && !(tk && tk.natives.has(_zk(r.name))));
+            const seen = recent ? _seenIn(recent) : null;   // 👀 只送最近出場的人，最多 LIFE_CAP 個
+            let rows = _lifeRows(fullContent).filter(r => (!mcK || _lifeKey(r.name) !== mcK) && !(tk && tk.natives.has(_zk(r.name))));
+            if (seen) rows = rows.filter(r => seen(r.name)).slice(0, LIFE_CAP);
             if (!rows.length) return '';
             return `<配角近況>\n${LIFE_NOTE}\n${rows.map(r => '・' + r.name + '：' + r.life).join('\n')}\n</配角近況>`;
         } catch (e) { return ''; }
@@ -823,7 +881,7 @@
             const chatId = getChatIdentifier();
             if (!chatId) return '';
             const rec = await _loadTavernSummary(chatId);
-            return (rec && rec.content) ? API.buildLifeBlock(rec.content, await _summaryWorlds()) : '';
+            return (rec && rec.content) ? API.buildLifeBlock(rec.content, await _summaryWorlds(), _recentText()) : '';
         } catch (e) { return ''; }
     };
     const _lifeBusy = {};
@@ -859,10 +917,12 @@
                 people.push([name, cId >= 0 ? c[cId] : '', cChar >= 0 ? c[cChar] : '', cNow >= 0 ? c[cNow] : ''].map(x => String(x || '-').trim()).join('｜'));
             });
             // 群聊裡講過話、角色表沒有的人（卡片自帶的群友常常這樣）：只有名字＋最近說過的一句
-            let date = '';
+            let date = '', seenRecent = null;
+            const chatters = new Set();
             try {
                 const msgs = (await _apiFullChat()) || [];
                 const recent = msgs.slice(-40);
+                seenRecent = _seenIn(recent.map(m => String((m && m.mes) || '')).join('\n'));   // 👀 最近出場的人才寫（見 _seenIn）
                 const said = {};
                 recent.forEach(m => {
                     const text = String((m && m.mes) || '');
@@ -873,8 +933,12 @@
                     }));
                     if (!m.is_user) { const d = text.match(/日期\|([^\n|<]+)/); if (d) date = d[1].trim(); }
                 });
-                Object.keys(said).forEach(n => { if (seen.has(n) || (mc && n === mc) || (mcK && _lifeKey(n) === mcK)) return; seen.add(n); people.push(`${n}｜群聊裡的人｜-｜最近在群裡說過：${said[n]}`); });
+                Object.keys(said).forEach(n => { if (seen.has(n) || (mc && n === mc) || (mcK && _lifeKey(n) === mcK)) return; seen.add(n); chatters.add(n); people.push(`${n}｜群聊裡的人｜-｜最近在群裡說過：${said[n]}`); });
             } catch (e) {}
+            // 👀 只寫最近出場、被提到、在群裡講過話的人，最多 LIFE_WRITE_CAP 個；其他人的上次近況留著，等他再出場才往下寫
+            //   （讀不到聊天＝照舊整份寫）
+            const writeList = (seenRecent ? people.filter(p => { const n = p.split('｜')[0]; return chatters.has(n) || seenRecent(n); }) : people).slice(0, LIFE_WRITE_CAP);
+            people.length = 0; writeList.forEach(p => people.push(p));
             if (!people.length) return false;
             const withPrev = people.map(p => { const n = p.split('｜')[0]; return prevLife[n] ? p + '｜上次近況：' + prevLife[n] : p; });
             const prompt = `下面是一個故事裡的配角名單（名字｜身分｜性格｜目前狀態${Object.keys(prevLife).length ? '｜上次近況' : ''}）。${date ? '故事裡現在是 ' + date + '。' : ''}
@@ -898,7 +962,10 @@ ${withPrev.join('\n')}
             if (!j || typeof j !== 'object') return false;
             const rows = Object.keys(j).map(n => [String(n).trim(), String(j[n] || '').replace(/[|\n]/g, ' ').trim()]).filter(r => r[0] && r[1]);
             if (!rows.length) return false;
-            const body = '| 名字 | 近況 |\n| :--- | :--- |\n' + rows.map(r => `| ${r[0]} | ${r[1]} |`).join('\n');
+            // 這次沒寫到的人，上次近況照留（只寫了最近出場的人，不能把其他人的近況整段蓋掉）
+            const merged = new Map(Object.keys(prevLife).map(n => [n, prevLife[n]]));
+            rows.forEach(r => merged.set(r[0], r[1]));
+            const body = '| 名字 | 近況 |\n| :--- | :--- |\n' + Array.from(merged).map(r => `| ${r[0]} | ${r[1]} |`).join('\n');
             // 存回：重讀最新一份再換掉那一段（寫近況那通要幾秒，這中間使用者可能編輯過大總結）
             const cur = await _loadTavernSummary(chatId);
             if (!cur || !cur.content) return false;

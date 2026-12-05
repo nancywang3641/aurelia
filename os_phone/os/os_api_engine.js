@@ -2920,7 +2920,10 @@
                                     // 🚪 別的視差世界的人和事先收起來（同酒館，見 os_story_tools 的 _worldNatives）
                                     let _wg = null;
                                     try { _wg = (await win.OS_STORY_TOOLS?.summaryWorlds?.()) || null; } catch (e) {}
-                                    const _packed = win.OS_STORY_TOOLS?.buildInjectionPayload?.(_latest.content, { worlds: _wg });
+                                    // 👀 最近出場的人：拿這份大總結蓋到的最後三章原文去認（關係圖譜、配角近況只送跟他們有關的）。
+                                    //   不拿還沒總結的新章：那樣每多一章送出去的總結就變一次，提示詞緩存每章斷一次；照總結蓋到的認，到下次總結前都一樣。
+                                    const _recent = _allCh.filter(ch => _coveredIds.has(ch.id)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 3).map(ch => String(ch.content || '')).join('\n');
+                                    const _packed = win.OS_STORY_TOOLS?.buildInjectionPayload?.(_latest.content, { worlds: _wg, recent: _recent });
                                     if (_packed && _packed.trim()) _sumTxt = _packed;
                                 } catch (e) { console.warn('[OS_API vn_story] 大總結壓縮失敗，用全文:', e); }
                                 _grandSummaryBlock = `【大總結（第${_latest.count}次）】\n${_sumTxt}`;
