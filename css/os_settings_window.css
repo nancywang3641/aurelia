@@ -369,7 +369,8 @@
 .asw-sys > .set-container { flex: 1; min-height: 0; height: auto; color-scheme: var(--asw-scheme); }
 /* 全站樣式（aurelia_core.css）給 .set-container 鋪了一層底色和格子，還帶 !important；在這個窗裡跟著內容那一塊，不要格子 */
 .asw-root .asw-sys > .set-container { background-color: transparent !important; background-image: none !important; }
-.asw-root .asw-sys .set-header.sysh, .asw-root .asw-sys .set-tabs { display: none; }
+/* 只藏系統設置頁自己那條（.set-container 底下那條）：蓋在上面的整頁編輯（.vncfg-lp：插圖指令、獨立插圖規範、BGM 清單）也用 .set-header.sysh，連它一起藏會沒有保存和返回 */
+.asw-root .asw-sys > .set-container > .set-header.sysh, .asw-root .asw-sys .set-tabs { display: none; }
 .asw-sys .api-subtab-row:has(> .gen-subtab) { display: none; }
 .asw-sys .set-content { padding: 4px var(--asw-main-pad-x) var(--asw-main-pad-bottom); }
 .asw-sys .set-content::-webkit-scrollbar { width: 6px; }
