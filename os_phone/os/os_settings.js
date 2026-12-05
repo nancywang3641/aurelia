@@ -61,6 +61,7 @@
             ss_2116: { title: '場景插圖尺寸', body: '插圖底詞／負詞跟著上面選的「插圖來源」走該接口那份；跟頭像同接口時就是同一份。在接口設定區調整即可。' },
             ss_2125: { title: '自動插圖', body: '每輪記憶抽取時順便吐插圖、自動生圖。' },
             ss_2130: { title: '角色名佔位', body: '副模型只寫 ##角色名##＋動作場景，外觀由系統用頭像自動填。' },
+            ss_scene_jev: { title: '重複畫面不畫', body: '每章畫插圖之前，先問決策模型：這章跟最近畫過的三張比，有沒有新的畫面（換地點、新角色、打起來、重要的東西出現）。同一個地方、同一群人繼續說話，這章就不畫，不花生圖的錢。問一次不到 0.0001 美元。決策模型沒設好時不作用，每章照畫。' },
             ss_2144: { title: '獨立插圖副模型', body: '插圖另開一通副模型（用副模型接口）、只吃下方規範、不背 AVS/記憶；開了上面的搭便車插圖就停。' },
             ss_2188: { title: '角色頭像快取', body: '把頭像存進這張角色卡裡。之後就算手機把暫存圖清掉，也可以從角色卡裡讀回來，不必重新畫。這筆資料只是存著備用，不會拿去寫故事。' },
             bk_storage: { title: '本機儲存空間', body: '奧瑞亞的資料（劇情、聊天、圖片）都存在這台裝置的瀏覽器裡，瀏覽器會給一個上限。佔最多的通常是圖片。用到一半橘色、八成紅色。空間吃緊時，瀏覽器可能把整個站的資料一起清掉，不只是圖；「受保護」之後它就不會自己動手。不管有沒有受保護，定期匯出一份完整備份最保險。' },
@@ -3097,6 +3098,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         extractEnabled:   container.querySelector('#img-scene-extract-enabled')?.checked ?? false,
                         useNamePlaceholder: container.querySelector('#img-scene-name-placeholder')?.checked ?? true,   // 🏷️ 角色名佔位（預設開）
                         standaloneEnabled: container.querySelector('#img-scene-standalone-enabled')?.checked ?? false,   // 🎯 獨立插圖副模型
+                        jevGate:          container.querySelector('#img-scene-jev-gate')?.checked ?? true,   // 🧭 重複畫面不畫（問決策模型）
                         // 插圖指令／獨立插圖規範在自己的整頁（_openScenePromptPage）改、當場存，畫面上已經沒有那幾格：
                         //   這裡照記憶體裡那份帶回去。🚨 別改回讀畫面——讀不到就會整份存成空的。
                         standaloneSpec:            String(imgConfig.sceneGen?.standaloneSpec || ''),

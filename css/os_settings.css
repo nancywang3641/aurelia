@@ -66,6 +66,7 @@
         /* 開頭帶圖示的標籤：圖示跟文字要黏在一起（space-between 會把文字推到最右邊），後面若還有按鈕才靠右 */
         .set-label:has(> i.fa-solid:first-child) { justify-content: flex-start; gap: 6px; }
         .set-label:has(> i.fa-solid:first-child) > :last-child:not(i):not(.aui-help) { margin-left: auto; }   /* 小問號照樣貼著名字（11-17 小斐看到房間、旅人、小人那幾塊的問號飄在中間） */
+        .set-switch-line { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }   /* 一行字＋右邊一顆開關（新加的用它，別再寫 inline style） */
         .set-desc { font-size: 11px; color: var(--os-ink-soft); line-height: 1.6; margin-bottom: 5px; }
         @media (max-width: 760px) { .set-desc { font-size: 12px; } }   /* 手機上 11px 讀起來太小（VER-1122：Jev 那格的說明字） */
         /* 🏷️ 小視窗（原本是角色外觀登記表，表搬到角色中心了；現在只有「編輯畫風」在用） */

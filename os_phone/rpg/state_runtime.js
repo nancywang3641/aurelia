@@ -1423,10 +1423,12 @@ ${numberedText}`;
             } catch (e) {}
             // 場景插圖搭便車：把最後一則自己切段編號，要副模型只挑 after_paragraph 數字（程式自己對位）
             let _sceneParas = [];
+            let _sceneDrawP = null;   // 🧭 決策模型判斷這章要不要畫：跟記狀態那通同時跑，派發前才等它
             let _looksMap = null;   // ##角色名##佔位模式才建；null = 用外觀錨點舊模式、派發時不展開
             const _useNamePH = wantScenes && _sceneCfg.useNamePlaceholder !== false;   // 預設開
             if (wantScenes && recentText) {
                 _sceneParas = _segmentStory(_lastFull || lastContent || '');   // 完整正文分段：4000字後的段落也要能掛插圖（結尾高潮戲原本永遠沒編號）
+                if (_sceneParas.length) _sceneDrawP = _sceneWorthDrawing(chatId, lastId, _sceneParas.join('\n')).catch(() => true);
                 if (_sceneParas.length) {
                     const numbered = _sceneParas.map((p, i) => `[P${i + 1}] ${p}`).join('\n');
                     if (_useNamePH) {
@@ -1632,7 +1634,9 @@ ${numberedText}`;
             }
 
             // --- 場景插圖（副模型版）：把 scenes 交給渲染器（認 message_id 回填、防 desync）---
-            if (wantScenes && !_floorMoved && Array.isArray(json.scenes) && json.scenes.length && win.VN_SceneInsert?.fromExtract) {
+            const _sceneSkip = (wantScenes && _sceneDrawP) ? !(await _sceneDrawP) : false;
+            if (_sceneSkip && Array.isArray(json.scenes) && json.scenes.length) console.log('🧭 [State Runtime] 場景插圖：跟最近幾張差不多，這章的 ' + json.scenes.length + ' 張不派發');
+            if (wantScenes && !_sceneSkip && !_floorMoved && Array.isArray(json.scenes) && json.scenes.length && win.VN_SceneInsert?.fromExtract) {
                 try {
                     // AI 只給段號 → 換成程式自己存的那段原文(逐字)當錨點；VN_SceneInsert 拿原文去 VN 劇本逐字對位
                     const mapped = json.scenes.map(s => {
@@ -1649,6 +1653,7 @@ ${numberedText}`;
                         return { after: after, prompt: _p, cast: _looksMap ? _sceneCastOf(s.prompt, _looksMap) : [] };
                     }).filter(s => s && s.prompt);
                     win.VN_SceneInsert.fromExtract(mapped, { chatId: chatId, msgId: lastId, t0: _t0 });
+                    _sceneRemember(chatId, lastId, mapped);
                     console.log(`🖼️ [State Runtime] 場景插圖：派發 ${mapped.length} 張 段號[${json.scenes.map(s => s.after_paragraph ?? s.afterParagraph ?? '?').join(',')}]/共${_sceneParas.length}段 (msg#${lastId})`);
                 } catch(e) { console.warn('[State Runtime] 場景插圖派發失敗:', e?.message || e); }
             }
@@ -1772,6 +1777,57 @@ ${numberedText}`;
     let _sceneRunId = 0;          // 第幾通插圖；晚到的那通被下一輪蓋過時，靠它認出自己已經過期
     let _sceneRunLate = false;    // 正在跑的那通已經超過 60 秒（劇情先播了）→ 下一輪可以另開一通，不用等它
     let _sceneDebounce = null;
+    // ── 🧭 插圖前先問決策模型（12-05）：同一個地方、同一群人繼續講話（開會那種）每章都畫一張幾乎一樣的圖，白花生圖的錢。
+    //   每章要寫插圖描述之前，把這章劇情＋這個故事最近畫過的幾張（英文描述）交給決策模型（設置→AI 模型→決策模型，Jev 那種）問一題是非題：
+    //   有沒有跟最近幾張明顯不同、值得新畫的畫面。說不用→這章不畫（獨立插圖那通不叫；搭便車那條收到的 scenes 不派發）。
+    //   決策模型沒設好、這個故事還沒畫過、問失敗、開關關著（設置→圖片→插圖「重複畫面不畫」，預設開）→ 照舊畫。
+    //   畫過的只記在記憶體（重新整理後第一章照畫一張，不另存檔）；同一樓重生不拿自己上一版的圖來比。
+    const SCENE_RECENT_MAX = 3;
+    const _sceneRecent = new Map();   // chatId → [{ msgId, prompt }]，新的在前
+    function _sceneRemember(chatId, msgId, mapped) {
+        if (!chatId || !Array.isArray(mapped) || !mapped.length) return;
+        const add = mapped.map(m => ({ msgId: String(msgId), prompt: String(m.prompt || '').replace(/\s+/g, ' ').slice(0, 300) })).filter(r => r.prompt);
+        const old = (_sceneRecent.get(chatId) || []).filter(r => r.msgId !== String(msgId));
+        _sceneRecent.set(chatId, add.concat(old).slice(0, SCENE_RECENT_MAX));
+    }
+    function _sceneJevOn() {
+        try { const sg = (JSON.parse(localStorage.getItem('os_image_config') || '{}').sceneGen) || {}; return sg.jevGate !== false; } catch (e) { return true; }
+    }
+    const _sceneJevLog = [];   // 最近幾次怎麼判的（console 查：OS_STATE_RUNTIME.sceneJevLog）
+    async function _sceneWorthDrawing(chatId, msgId, storyText) {
+        if (!_sceneJevOn()) return true;
+        let url = '', model = '', key = '';
+        try { url = (localStorage.getItem('npc_decide_url') || '').trim(); model = (localStorage.getItem('npc_decide_model') || '').trim(); key = (localStorage.getItem('npc_decide_key') || '').trim(); } catch (e) {}
+        if (!url || !model || !key) return true;
+        const recent = (_sceneRecent.get(chatId) || []).filter(r => r.msgId !== String(msgId));
+        if (!recent.length) return true;
+        const story = String(storyText || '').replace(/\s+/g, ' ').trim();
+        if (!story) return true;
+        const body = { model, state: {
+            '這個故事最近畫過的插圖（英文描述，新的在前）': recent.map(r => r.prompt),
+            '這一章的劇情': story.length > 3000 ? story.slice(-3000) : story
+        }, questions: { draw: { type: 'boolean', instructions:
+            '這一章有沒有跟最近畫過的插圖明顯不同、值得新畫一張的畫面？換了地點、新角色登場、動作或衝突的高潮、情緒的轉折、重要的物品或事件出現，才算「有」。' +
+            '同一個地方、同一群人繼續說話或開會，只是換人發言、換個姿勢，算「沒有」。' } } };
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        let d = null, ok = false;
+        try {
+            const res = await fetch(url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+            d = await res.json().catch(() => null);
+            ok = !!(res.ok && d && d.answers && d.answers.draw);
+        } catch (e) { ok = false; } finally { clearTimeout(timer); }
+        try { win.OS_JEV_USAGE && win.OS_JEV_USAGE.add('scene', d, ok); } catch (e) {}
+        if (!ok) { console.warn('[插圖] 決策模型沒回，這章照畫'); return true; }
+        const a = d.answers.draw;
+        const p = typeof a.probability === 'number' ? a.probability : (a.value === false || a.answer === false ? 0 : 1);
+        const draw = p >= 0.5;
+        _sceneJevLog.unshift({ t: Date.now(), msgId: String(msgId), p: Math.round(p * 100) / 100, draw });
+        if (_sceneJevLog.length > 20) _sceneJevLog.length = 20;
+        console.log('🧭 [插圖] 決策模型：' + (draw ? '有新畫面，照畫' : '跟最近幾張差不多，這章不畫') + '（' + Math.round(p * 100) + '%）');
+        return draw;
+    }
+
     async function extractScenesStandalone() {
         if (_sceneRunning && !_sceneRunLate) return;
         const _myRun = ++_sceneRunId;
@@ -1807,6 +1863,9 @@ ${numberedText}`;
             const paras = _segmentStory(lastContent || '');
             if (!paras.length) return;
             const numbered = paras.map((p, i) => `[P${i + 1}] ${p}`).join('\n');
+            // 🧭 跟最近幾張差不多就這章不畫（表情搭這通的話照叫，只是叫它 scenes 給空的）
+            const _draw = await _sceneWorthDrawing(chatId, lastId, paras.join('\n'));
+            if (!_draw && !win.VN_FREE_MODE?.fillOn?.()) return;
             // {{角色}} 登記表（同搭便車：頭像詞 + 代號 Cn）
             const currentState = win._AVS_ENGINE?.read?.() || {};
             const nameMap = await _buildLooksMap(currentState);
@@ -1837,7 +1896,7 @@ ${numberedText}`;
                 _safe = win.OS_API?.sceneSafeRules ? win.OS_API.sceneSafeRules(_svc) : '';
             } catch (e) {}
             const messages = [
-                { role: 'system', content: spec + _override + _facesNote + _safe },
+                { role: 'system', content: spec + _override + _facesNote + _safe + (_draw ? '' : '\n- 這一章跟最近幾張插圖的畫面差不多，不用插圖："scenes" 給空陣列 []。') },
                 { role: 'user', content: userMsg }
             ];
             // ⏱️ 等多久（11-18：插圖有調用、劇情裡卻沒插——那通 90 秒才回，60 秒就丟掉了）：
@@ -1887,6 +1946,7 @@ ${numberedText}`;
                 // 派發對位 msgId 用 getChatMessages(-1) 的「窗口號」lastId——跟 VN(_currentMessageId/loadScript)同一個 id 空間。
                 // ⚠️別用 _trueLastId(/api/chats/search 的磁碟真號)：懶載大聊天(如 493 樓只載入窗口顯示 101)時，真號(493)≠VN 窗口號(101)、差 392 插不進。
                 win.VN_SceneInsert.fromExtract(mapped, { chatId, msgId: lastId, t0: _t0 });
+                _sceneRemember(chatId, lastId, mapped);
                 console.log(`🖼️ [獨立插圖] 派發 ${mapped.length} 張 段號[${json.scenes.map(s => s.after_paragraph ?? '?').join(',')}]/共${paras.length}段 (msg#${lastId})`);
             }
         } catch (e) { console.warn('[獨立插圖] 失敗:', e?.message || e); }
@@ -3281,6 +3341,7 @@ _directorSpec(castNames);
     win.OS_STATE_RUNTIME = {
         isEnabled, setEnabled,
         // 使用者在「設置 → 圖片 → 插圖」寫的插圖規範（照現在插圖走哪個接口挑那一格）：別的地方要寫畫面提示詞時照這份寫（記憶迴廊牌面）
+        sceneJevLog: _sceneJevLog, _sceneWorthDrawing, _sceneRemember,   // 插圖前問決策模型那關（測試、console 查用）
         scenePrompt: function () {
             try { return _pickScenePrompt((JSON.parse(localStorage.getItem('os_image_config') || '{}').sceneGen) || {}); } catch (e) { return ''; }
         },

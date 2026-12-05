@@ -443,6 +443,11 @@
                             <button type="button" class="vncfg-lp-open img-scene-prompt-open" data-scene-page="standalone">
                                 <i class="fa-solid fa-list-ul"></i><span class="vncfg-lp-open-t">獨立插圖規範</span><span class="vncfg-lp-open-n"></span><i class="fa-solid fa-chevron-right"></i>
                             </button>
+                            <!-- 🧭 重複畫面不畫：每章插圖前問決策模型（state_runtime.js 的 _sceneWorthDrawing），兩條插圖路都吃 -->
+                            <div class="set-switch-line">
+                                <span><i class="fa-solid fa-clone"></i> 重複畫面不畫${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_scene_jev') : ''}</span>
+                                <label class="toggle-switch"><input type="checkbox" id="img-scene-jev-gate" ${imgConfig.sceneGen?.jevGate !== false ? 'checked' : ''}><span class="slider"></span></label>
+                            </div>
                         </div>
                             <div class="set-group">
                             <div class="set-label"><i class="fa-solid fa-flask"></i> 試畫一張${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_test') : ''}</div>
