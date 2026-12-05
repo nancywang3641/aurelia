@@ -1442,6 +1442,56 @@
             '.oc-cost-note{margin-top:6px;color:#a18465;font-size:10px;line-height:1.5;text-align:center;}' +
             '.oc-item.miss{background:rgba(240,232,222,.45);border-style:dashed;}.oc-item.miss .oc-blurb{color:#a58b70;}' +
             '.oc-g-type{margin-left:5px;padding:1px 6px;border-radius:8px;background:#efe3d2;color:#896b4d;font-size:9px;font-style:normal;font-weight:400;vertical-align:1px;}' +
+            /* 📖 菜單冊（12-05，照 Nova 拍板的「精裝菜單本＋外殼掛筆」）：內頁＝.oc-paper；頂欄深胡桃木、書籤耳、紙頁淡橫線。
+               外殼（皮面、車縫線、黃銅書角、緞帶、右側筆插＋鋼筆）只在桌機畫；手機和立繪模式的窗格裡照舊鋪滿、不畫外殼。
+               裝飾全部 pointer-events:none，不擋點；小樣裡緞帶和筆會一直晃，這裡做成靜止的（不在背景一直跑動畫）。 */
+            '.oc-paper{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:inherit;}.oc-deco,.oc-pen{display:none;}' +
+            '.oc-head{background:linear-gradient(135deg,#4b3322 0%,#63432c 100%);color:#fdf5e6;border-bottom:2px solid #c9a46c;}' +
+            '.oc-brand-icon{background:rgba(255,248,236,.12);border:1px solid rgba(223,192,147,.38);color:#f3d58c;box-shadow:none;}' +
+            '.oc-brand-copy b{color:#fdf5e6;font-family:Georgia,"Noto Serif TC",serif;letter-spacing:.12em;}.oc-brand-copy small{color:#dfc093;}' +
+            '.oc-stat-pill{background:rgba(255,248,236,.1);border-color:rgba(223,192,147,.32);color:#e6d1b0;}.oc-stat-pill b{color:#ffebc7;}.oc-stat-pill i{color:#dfc093;}' +
+            '.oc-head .oc-close{color:#f1dfc0;}.oc-head .oc-close:hover{background:rgba(255,248,236,.12);}' +
+            '.oc-tabs{grid-template-columns:repeat(5,1fr);gap:4px;padding:8px 10px 0;background:#eadbc3;border-bottom:1.5px solid #cbb18d;}' +
+            '.oc-tab{margin-bottom:-1.5px;background:rgba(255,250,242,.45);border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;color:#7c5c3e;padding:6px 2px 7px;font-size:11.5px;font-weight:700;transition:background .18s,color .18s;}' +
+            '.oc-tab i{display:inline-block;margin:0 4px 0 0;font-size:11px;}.oc-tab:hover{background:rgba(255,250,242,.8);}' +
+            '.oc-tab.on{background:#fcf6eb;border-color:#cbb18d;color:#463222;box-shadow:none;}.oc-tab.has-dot:after{background:#c94e3a;box-shadow:none;}' +
+            '.oc-body{background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(139,101,61,.045) 24px),linear-gradient(180deg,#fcf6eb 0%,#f5ead8 100%);}' +
+            /* 吧台小黑板 */
+            '.oc-board{margin:0 1px 10px;padding:8px 11px;border-radius:11px;background:#27332c;border:2px solid #8c6642;box-shadow:inset 0 2px 8px rgba(0,0,0,.35);color:#edf2e8;font-size:11.5px;line-height:1.55;}' +
+            '.oc-board-line{padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.15);}.oc-board-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:5px;background:rgba(244,198,104,.2);color:#f7d27e;font-size:10.5px;}' +
+            '.oc-board .oc-today{margin:0;padding:0;background:none;color:rgba(237,242,232,.82);justify-content:space-between;}.oc-board .oc-today b{color:#fff;}.oc-board .oc-today .warn,.oc-board .oc-today .warn b{color:#f7c36a;}' +
+            /* 招牌章、⋯ */
+            '.oc-menu-card.is-sig{border:1.5px solid #cfa355;background:linear-gradient(135deg,#fffdf7 0%,#fdf5e4 100%);}' +
+            '.oc-sig{flex:none;margin-left:3px;padding:1px 7px;border-radius:99px;background:#9f3e2d;color:#fff;font-size:10px;font-style:normal;font-weight:700;letter-spacing:.08em;}.oc-sig:before{content:"✦ ";}' +
+            '.oc-more{width:30px;min-height:28px;background:none;border:1px solid #dcc7a6;color:#9a7a5a;border-radius:8px;cursor:pointer;font-size:12px;}.oc-more:hover{background:rgba(122,79,45,.06);}.oc-more.on{background:#7a4f2d;border-color:#6d4425;color:#fff8ed;}' +
+            '.oc-more-box{padding:8px 9px;border-radius:9px;background:#f4eadb;}.oc-more-box .oc-unlist{margin-left:0;flex:none;}' +
+            /* 人手頁：三段滑塊 */
+            '.oc-subseg{position:relative;flex:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0 1px 10px;padding:3px;background:#eadbc3;border:1px solid #d5be9e;border-radius:11px;}' +
+            '.oc-subpill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:8px;background:#6f4526;box-shadow:0 2px 7px rgba(70,42,18,.22);transition:transform .26s cubic-bezier(.34,1.3,.64,1);pointer-events:none;}' +
+            '.oc-subseg[data-sub="hire"] .oc-subpill{transform:translateX(100%);}.oc-subseg[data-sub="log"] .oc-subpill{transform:translateX(200%);}' +
+            '.oc-sub{position:relative;z-index:1;min-height:32px;border:0;background:transparent;padding:5px 4px;color:#6e4f34;font-size:12px;font-weight:700;cursor:pointer;transition:color .18s;}.oc-sub.on{color:#fff8ed;}' +
+            '.oc-sub.has-dot:after{content:"";position:absolute;top:5px;right:12px;width:6px;height:6px;border-radius:50%;background:#c94e3a;}' +
+            '.oc-sub-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:4px;padding:0 4px;border-radius:99px;background:#c94e3a;color:#fff;font-size:10px;line-height:1;}.oc-sub-n[hidden]{display:none;}' +
+            '.oc-crew-staff{margin-top:14px;padding-top:4px;border-top:1px dashed rgba(160,120,80,.3);}' +
+            '@media (prefers-reduced-motion:reduce){.oc-subpill,.oc-tab,.oc-sub{transition:none;}}' +
+            /* 外殼：桌機 */
+            '@media (min-width:761px){' +
+              '.oc-win.oc-book{width:456px;max-width:58%;right:max(50px,calc(50% - 440px));padding:12px 14px 14px 24px;overflow:visible;border:1.5px solid #6b4932;border-radius:12px 24px 24px 12px;backdrop-filter:none;' +
+                'background:radial-gradient(circle at 18% 12%,rgba(255,232,195,.12),transparent 52%),linear-gradient(155deg,#4b3121 0%,#3a2417 55%,#2d1b11 100%);' +
+                'box-shadow:0 26px 52px rgba(24,14,6,.52),0 4px 12px rgba(24,14,6,.3),inset 0 1px 0 rgba(255,228,190,.22),inset 14px 0 18px -8px rgba(0,0,0,.45);}' +
+              '.oc-win.oc-book:before{content:"";position:absolute;inset:5px 6px 6px 16px;pointer-events:none;border:1px dashed rgba(235,202,154,.34);border-radius:8px 19px 19px 8px;}' +
+              '.oc-win.oc-book:after{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:3px;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(255,224,180,.18));border-radius:2px;}' +
+              '.oc-book .oc-paper{position:relative;z-index:5;border:1px solid #d2ba98;border-radius:6px 14px 14px 6px;box-shadow:3px 0 0 #efe2cd,4px 0 0 #c7ae8b,6px 0 0 #e9d9c0,7px 0 0 #bfa47f,0 8px 20px rgba(45,28,12,.18);}' +
+              '.oc-book .oc-deco{display:block;position:absolute;inset:0;pointer-events:none;}.oc-book .oc-pen{display:block;}' +
+              '.oc-corner{position:absolute;z-index:6;width:18px;height:18px;border:2.5px solid #d5ab63;opacity:.85;}.oc-corner.tr{top:2px;right:2px;border-left:0;border-bottom:0;border-top-right-radius:20px;}.oc-corner.br{bottom:2px;right:2px;border-left:0;border-top:0;border-bottom-right-radius:20px;}' +
+              '.oc-ribbon{position:absolute;right:42px;bottom:-22px;z-index:1;width:18px;height:34px;background:linear-gradient(180deg,#8b2824 0%,#a8342e 100%);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);transform:rotate(-1.5deg);transform-origin:top center;}' +
+              '.oc-pen{position:absolute;right:-34px;top:96px;z-index:18;width:44px;height:260px;pointer-events:none;}' +
+              '.oc-pen-loop{position:absolute;left:-2px;top:92px;width:22px;height:34px;border-radius:0 10px 10px 0;background:linear-gradient(180deg,#5e3d28,#3d2517);border:1.5px solid #7f573a;border-left:0;box-shadow:2px 4px 8px rgba(0,0,0,.35);}' +
+              '.oc-pen-svg{position:relative;z-index:2;display:block;width:34px;height:246px;margin-left:5px;transform:rotate(2.5deg);filter:drop-shadow(4px 8px 10px rgba(0,0,0,.42));}' +
+            '}' +
+            /* 立繪模式的窗格裡（lobby.css 把它鋪滿窗格）：不畫外殼 */
+            '.lb-pv-body > .oc-win.oc-book{padding:0 !important;border:0 !important;overflow:hidden !important;background:linear-gradient(rgba(250,244,234,.975),rgba(247,237,222,.975)) !important;}' +
+            '.lb-pv-body > .oc-win.oc-book:before,.lb-pv-body > .oc-win.oc-book:after{display:none;}.lb-pv-body > .oc-win .oc-deco,.lb-pv-body > .oc-win .oc-pen{display:none !important;}.lb-pv-body > .oc-win .oc-paper{border:0;border-radius:0;box-shadow:none;}' +
             '@media (max-width:760px){.oc-win{right:10px;left:10px;width:auto;max-width:none;height:auto;max-height:76%;min-height:min(500px,72%);}.oc-brand-copy{display:none}.oc-stat-pill{padding:4px 5px}.oc-tab{font-size:12px;min-height:44px;padding:5px 2px}.oc-tab i{font-size:13px;margin-bottom:2px}.oc-mini-tag{font-size:11px;padding:2px 7px}.void-dock-open #iris-avatar{opacity:.22;filter:brightness(.55) blur(1px);transition:opacity .25s;}}';
         doc.head.appendChild(st);
         try {
@@ -1453,6 +1503,17 @@
     }
 
     let _winEl = null;
+    // 人手頁現在看哪一段、兩個紅點的來源（店員上完一班沒看＝排班、雇人那邊有新日記或應徵者＝人手）
+    const CREW_SUBS = [['team', '排班'], ['hire', '徵人'], ['log', '店況']];
+    let _crewSub = 'team', _staffUnread = false, _crewNews = false;
+    // 外殼右側那支鋼筆（純 SVG，漸層 id 帶 oc 前綴免得跟頁面上別的 SVG 撞名）
+    const PEN_SVG = '<svg class="oc-pen-svg" viewBox="0 0 36 250" fill="none" xmlns="http://www.w3.org/2000/svg"><defs>' +
+        '<linearGradient id="ocPenBody" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#3c2618"/><stop offset="35%" stop-color="#6e482e"/><stop offset="68%" stop-color="#4e311e"/><stop offset="100%" stop-color="#27170e"/></linearGradient>' +
+        '<linearGradient id="ocPenBrass" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#a87c35"/><stop offset="40%" stop-color="#f3d58c"/><stop offset="75%" stop-color="#c69643"/><stop offset="100%" stop-color="#7c561d"/></linearGradient></defs>' +
+        '<rect x="11" y="6" width="14" height="14" rx="5" fill="url(#ocPenBrass)"/><rect x="10" y="18" width="16" height="162" rx="4" fill="url(#ocPenBody)"/>' +
+        '<rect x="25" y="24" width="4.5" height="66" rx="2.2" fill="url(#ocPenBrass)"/><circle cx="27.2" cy="88" r="3" fill="url(#ocPenBrass)"/>' +
+        '<rect x="9.5" y="106" width="17" height="7" rx="1.5" fill="url(#ocPenBrass)"/><rect x="10" y="116" width="16" height="3" fill="url(#ocPenBrass)" opacity="0.8"/>' +
+        '<path d="M10 180 H26 L23.5 212 H12.5 Z" fill="url(#ocPenBrass)"/><path d="M13 212 H23 L18 242 Z" fill="#e7c677"/><path d="M18 216 V240" stroke="#5b3e14" stroke-width="1.2"/><circle cx="18" cy="224" r="1.6" fill="#5b3e14"/></svg>';
     async function _refreshHeaderStats() {
         if (!_winEl) return;
         const [shop, fund] = await Promise.all([getShop(), _fundOrNull()]);
@@ -1480,7 +1541,7 @@
         const body = _winEl.querySelector('.oc-body');
         _paintCrewDot();
         if (tab === 'kitchen') return;   // 研發台正在擺料，不重畫
-        if (tab === 'crew') { if (!_busy()) _renderTab('crew', body); return; }   // 員工頁：啟事倒數、上班中／下班了每分鐘會變；面試、打電話中不重畫
+        if (tab === 'crew') { if (!_busy()) _renderTab('crew', body, { tick: true }); return; }   // 員工頁：啟事倒數、上班中／下班了每分鐘會變；面試、打電話中不重畫
         if (changed && (tab === 'menu' || tab === 'log') && !_winEl.querySelector('.oc-batch')) _renderTab(tab, body);   // 正在挑份數就別重畫
     }
     async function _saveSaid(id, said) {
@@ -1494,22 +1555,33 @@
     // 店員頁上的小紅點:店員上完一班、她還沒看
     function _paintStaffDot() {
         if (!_winEl) return;
-        _get('staff', null).then(st => { _winEl?.querySelector('.oc-tab[data-tab="staff"]')?.classList.toggle('has-dot', !!(st && st.unread)); }).catch(() => {});
+        _get('staff', null).then(st => {
+            _staffUnread = !!(st && st.unread);
+            _winEl?.querySelector('.oc-sub[data-sub="team"]')?.classList.toggle('has-dot', _staffUnread);
+            _winEl?.querySelector('.oc-tab[data-tab="crew"]')?.classList.toggle('has-dot', _staffUnread || _crewNews);
+        }).catch(() => {});
     }
     // 員工頁上的小紅點：有新日記、或應徵者到了
     function _paintCrewDot() {
         if (!_winEl) return;
         const H = win.OS_CAFE_HIRE || window.OS_CAFE_HIRE;
         if (!H || !H.hasNews) return;
-        H.hasNews().then(on => { _winEl?.querySelector('.oc-tab[data-tab="crew"]')?.classList.toggle('has-dot', !!on); }).catch(() => {});
+        H.hasNews().then(on => { _crewNews = !!on; _winEl?.querySelector('.oc-tab[data-tab="crew"]')?.classList.toggle('has-dot', _crewNews || _staffUnread); }).catch(() => {});
+        if (H.get) H.get().then(s2 => {   // 徵人那段的數字徽章：有幾位應徵者在等
+            const n = (s2 && s2.applicants || []).length, el = _winEl?.querySelector('.oc-sub[data-sub="hire"] .oc-sub-n');
+            if (el) { el.textContent = n || ''; el.hidden = !n; }
+        }).catch(() => {});
     }
     // 正在操作、別重畫：挑份數、面試、打電話
     function _busy() { return !!(_winEl && _winEl.querySelector('.oc-batch, .och-iv, .och-call')); }
     // 直接開到某一頁(舞台上點店員＝開櫃台窗到店員頁)
-    async function _openTab(tab) {
+    async function _openTab(tab, sub) {
+        if (tab === 'staff') { tab = 'crew'; sub = 'team'; }   // 舊的「值班」頁併進人手・排班（舞台上點店員走這裡）
         if (!_winEl) await openWorkshop();
         const t = _winEl?.querySelector('.oc-tab[data-tab="' + tab + '"]');
-        if (t) t.click();
+        if (!t) return;
+        if (tab === 'crew') { _crewSub = sub || 'team'; t.__fromOpen = true; }
+        t.click();
     }
     function closeWorkshop() {
         if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
@@ -1524,8 +1596,11 @@
         const host = doc.querySelector('.lobby-left') || doc.body;
         host.classList.add('void-dock-open');   // 📱 手機:立繪退後變暗、面板站前排
         const box = doc.createElement('div');
-        box.className = 'oc-win';
-        box.innerHTML =
+        box.className = 'oc-win oc-book';
+        // 外殼（桌機才畫）：皮面菜單冊＋黃銅書角＋緞帶書籤＋右側筆插掛一支鋼筆，裝飾一律不擋點；內頁＝.oc-paper
+        box.innerHTML = '<span class="oc-deco" aria-hidden="true"><i class="oc-corner tr"></i><i class="oc-corner br"></i><i class="oc-ribbon"></i></span>' +
+            '<span class="oc-pen" aria-hidden="true"><i class="oc-pen-loop"></i>' + PEN_SVG + '</span>' +
+            '<div class="oc-paper">' +
             '<div class="oc-head">' +
               '<div class="oc-brand"><span class="oc-brand-icon"><i class="fa-solid fa-mug-hot"></i></span>' +
                 '<span class="oc-brand-copy"><b>書咖櫃檯</b><small>PARALLAX CAFE</small></span></div>' +
@@ -1535,15 +1610,16 @@
                 '<span class="oc-stat-pill"><i class="fa-solid fa-heart"></i> 人氣 <b data-cafe-stat="pop">0</b></span>' +
               '</div>' +
               '<button class="oc-close" title="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
+            // 五個書籤耳：以前的「值班」（店員那支 os_cafe_staff.js）和「員工」（雇人那支 os_cafe_hire.js）併成「人手」，頁裡再分排班／徵人／店況
             '<div class="oc-tabs">' +
               '<button class="oc-tab on" data-tab="menu"><i class="fa-solid fa-receipt"></i>菜單</button>' +
               '<button class="oc-tab" data-tab="kitchen"><i class="fa-solid fa-kitchen-set"></i>研發</button>' +   // 研發＝後廚門口（os_cafe_kitchen.js，按「進後廚」開全螢幕窗口）
-              '<button class="oc-tab" data-tab="books"><i class="fa-solid fa-book-open"></i>書單</button>' +
+              '<button class="oc-tab" data-tab="crew"><i class="fa-solid fa-id-card"></i>人手</button>' +
               '<button class="oc-tab" data-tab="log"><i class="fa-solid fa-users"></i>訪客</button>' +
-              '<button class="oc-tab" data-tab="staff"><i class="fa-solid fa-bell-concierge"></i>值班</button>' +   // 店員：挑人、排時間、值班紀錄（10-08 取代點單小遊戲）
-              '<button class="oc-tab" data-tab="crew"><i class="fa-solid fa-id-card"></i>員工</button>' +   // 雇來的早班／晚班、徵人、面試（10-13，os_cafe_hire.js）
+              '<button class="oc-tab" data-tab="books"><i class="fa-solid fa-book-open"></i>書單</button>' +
             '</div>' +
-            '<div class="oc-body"></div>';
+            '<div class="oc-body"></div>' +
+            '</div>';
         host.appendChild(box);
         _winEl = box;
         box.querySelector('.oc-close').addEventListener('click', () => {
@@ -1557,6 +1633,8 @@
             tabs.forEach(x => x.classList.toggle('on', x === t));
             try { (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.leave?.(); } catch (e) {}   // 換頁＝離開面試（回來看到員工頁列表）
             box.querySelector('.och-call')?.remove();
+            if (t.dataset.tab === 'crew' && !t.__fromOpen) _crewSub = 'team';
+            t.__fromOpen = false;
             _renderTab(t.dataset.tab, body);
         }));
         _renderTab('menu', body);
@@ -1580,11 +1658,13 @@
         _tickTimer = setInterval(_tickOnce, 60000);
     }
 
-    async function _renderTab(tab, body) {
+    const doc_ = (el) => el.ownerDocument || win.document;
+    async function _renderTab(tab, body, opts) {
         if (tab === 'menu') {
             const [menu, shop, fund, stock, logs] = await Promise.all([getMenu(), getShop(), _fundOrNull(), _get(K_STOCK, {}), _get(K_LOG, []), _weekLoad()]);
             const wt = (_week && _week.trend) || [];
-            const wk = _week && (wt.length || _week.cost || _week.hot) ? '<div class="oc-week"><b>這週</b>' + [
+            // 🖍 吧台小黑板：上面這週流行什麼（MUSE 每週改版信），下面今天的數字
+            const wk = _week && (wt.length || _week.cost || _week.hot) ? '<div class="oc-board-line"><b class="oc-board-tag">這週</b>' + [
                 wt.length ? '流行' + _esc(wt.join('、')) + '口味（多人點、賣貴兩成）' : '',
                 _week.hot ? '後院熱門：' + _esc(_week.hotName || _week.hot) + '（用它做的好賣、賣貴三成）' : '',
                 _week.cost ? '原料' + (_week.cost > 0 ? '漲 ' : '跌 ') + Math.abs(_week.cost) + '%' : ''
@@ -1593,27 +1673,27 @@
             const tl = logs.filter(l => l && l.day === today && !l.ev);
             const waste = fund && fund.lastWaste && fund.lastWaste.day === today ? fund.lastWaste : null;
             body.innerHTML = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-mug-hot"></i> 今日菜單</span><span class="oc-section-note">' + menu.length + ' 款・累計 ' + (shop.revenue || 0) + ' PT</span></div>' +
-                wk + '<div class="oc-today"><span>今天賣出 <b>' + tl.filter(l => l.price).length + '</b> 杯</span>' +
-                '<span>想點的沒料了 <b>' + tl.filter(l => l.want).length + '</b> 位</span>' +
-                '<span>今早倒掉的料 <b>' + (waste ? waste.qty : 0) + '</b> 份' + (waste && waste.cost ? '（白花 ' + waste.cost + '）' : '') + '</span></div>' + (menu.length
+                '<div class="oc-board">' + wk + '<div class="oc-today"><span>今天賣出 <b>' + tl.filter(l => l.price).length + '</b> 杯</span>' +
+                '<span class="' + (tl.some(l => l.want) ? 'warn' : '') + '">想點的沒料了 <b>' + tl.filter(l => l.want).length + '</b> 位</span>' +
+                '<span>今早倒掉的料 <b>' + (waste ? waste.qty : 0) + '</b> 份' + (waste && waste.cost ? '（白花 ' + waste.cost + '）' : '') + '</span></div></div>' + (menu.length
                 ? menu.map(m => {
                     const iconId = (m.ings || []).find(id => SPRITE_POS[id]) || (m.free ? 'receipt' : 'coffee');
                     const left = _stockNow(stock, m.id, today, nowMin), next = _stockNext(stock, m.id, today, nowMin);
                     const K = m.dish && (win.OS_CAFE_KITCHEN || window.OS_CAFE_KITCHEN);
-                    return '<div class="oc-menu-card" data-id="' + _esc(m.id) + '"><span class="oc-drink-icon">' + (K && K.thumb ? K.thumb(m.dish) : _sprite(iconId)) + '</span>' +
-                    '<span class="oc-menu-main"><span class="oc-menu-title">' + _esc(m.name) + '</span><span class="oc-blurb">' + _esc(m.blurb || '') + '</span>' +
+                    return '<div class="oc-menu-card' + (m.tier === 'S' ? ' is-sig' : '') + '" data-id="' + _esc(m.id) + '"><span class="oc-drink-icon">' + (K && K.thumb ? K.thumb(m.dish) : _sprite(iconId)) + '</span>' +
+                    '<span class="oc-menu-main"><span class="oc-menu-title">' + _esc(m.name) + (m.tier === 'S' ? '<i class="oc-sig">招牌</i>' : '') + '</span><span class="oc-blurb">' + _esc(m.blurb || '') + '</span>' +
                     '<span class="oc-mini-tags">' + (m.garden ? '<i class="oc-mini-tag oc-home-tag"><i class="fa-solid fa-seedling"></i> 自家後院</i>' : '') + (m.tags || []).map(t => '<i class="oc-mini-tag">' + _esc(t) + '</i>').join('') + '</span></span>' +
-                    '<span class="oc-menu-side"><span class="oc-badge ' + (TIER_TEXT[m.tier]?.cls || 'a') + '">' + (TIER_TEXT[m.tier]?.label || '') + '</span>' +
+                    '<span class="oc-menu-side">' + (m.tier === 'S' ? '' : '<span class="oc-badge ' + (TIER_TEXT[m.tier]?.cls || 'a') + '">' + (TIER_TEXT[m.tier]?.label || '') + '</span>') +
                     '<span class="oc-menu-price">' + m.price + ' PT</span><span class="oc-menu-sold">售出 ' + (m.sold || 0) + '</span></span>' +
                     '<span class="oc-menu-ops"><span class="oc-stock' + (left ? '' : ' zero') + '">現在有料 <b>' + left + '</b> 份</span>' +
                     (next ? '<span class="oc-stock oc-stock-next">等開店 <b>' + next + '</b> 份</span>' : '') +
                     '<button class="oc-make" data-id="' + _esc(m.id) + '"><i class="fa-solid fa-basket-shopping"></i> 備料</button>' +
                     '<button class="oc-order" data-id="' + _esc(m.id) + '"' + (left ? '' : ' disabled') + '><i class="fa-solid fa-gift"></i> 點一份</button>' +
-                    '<button class="oc-unlist" data-id="' + _esc(m.id) + '"><i class="fa-solid fa-box-archive"></i> 下架</button></span></div>';
+                    '<button class="oc-more" data-id="' + _esc(m.id) + '" title="更多" aria-label="更多"><i class="fa-solid fa-ellipsis"></i></button></span></div>';   // 下架收在 ⋯ 裡
                 }).join('')
                 : '<div class="oc-empty"><i class="fa-solid fa-mug-hot"></i>菜單還是空的。<br>先到「研發」進後廚做一道，再上架吧。</div>');
             // 🗑 下架：先問，有備好的料要講會當員工餐
-            body.querySelectorAll('.oc-unlist').forEach(btn => btn.addEventListener('click', async () => {
+            const unlistBtn = (btn) => btn.addEventListener('click', async () => {
                 const m = menu.find(x => x.id === btn.dataset.id);
                 if (!m) return;
                 const A = win.AUI || window.AUI;
@@ -1625,13 +1705,13 @@
                 if (!r.ok) { btn.disabled = false; if (A && A.toast) A.toast('下架沒成功，等一下再試', { type: 'warn' }); return; }
                 if (A && A.toast) A.toast('「' + m.name + '」下架了', { type: 'success' });
                 _renderTab('menu', body);
-            }));
+            });
             // 🧺 備料：點了展開 1～8 份，選好看花多少，按「備」才扣；🎁 點一份：展開挑送給誰（同一個位置，一次只開一個）
             const toggle = (btn, kind, open) => {
                 const card = btn.closest('.oc-menu-card');
                 const was = card.querySelector('.oc-batch[data-kind="' + kind + '"]');
                 body.querySelectorAll('.oc-batch').forEach(x => x.remove());
-                body.querySelectorAll('.oc-make.on, .oc-order.on').forEach(x => x.classList.remove('on'));
+                body.querySelectorAll('.oc-make.on, .oc-order.on, .oc-more.on').forEach(x => x.classList.remove('on'));
                 if (was) return;   // 再按一次＝收起來
                 const m = menu.find(x => x.id === btn.dataset.id);
                 if (!m) return;
@@ -1640,6 +1720,16 @@
             };
             body.querySelectorAll('.oc-make').forEach(btn => btn.addEventListener('click', () => toggle(btn, 'make', _openBatch)));
             body.querySelectorAll('.oc-order').forEach(btn => btn.addEventListener('click', () => toggle(btn, 'order', _openOrder)));
+            // ⋯：跟備料、點一份同一個位置展開，裡面放下架
+            body.querySelectorAll('.oc-more').forEach(btn => btn.addEventListener('click', () => toggle(btn, 'more', (card, m) => {
+                const box = doc_(body).createElement('div');
+                box.className = 'oc-batch oc-more-box';
+                box.dataset.kind = 'more';
+                box.innerHTML = '<div class="oc-batch-row"><span class="oc-batch-cost">不想再賣這一道：下架後客人點不到，備好的料當員工餐。</span>' +
+                    '<button class="oc-unlist" data-id="' + _esc(m.id) + '"><i class="fa-solid fa-box-archive"></i> 下架</button></div>';
+                card.appendChild(box);
+                unlistBtn(box.querySelector('.oc-unlist'));
+            })));
         } else if (tab === 'log') {
             let logs = await _get(K_LOG, []);
             if (logs.some(l => !l.id)) { logs.forEach(l => { if (!l.id) l.id = _mkId(); }); await _set(K_LOG, logs); }   // 舊紀錄補id
@@ -1689,13 +1779,50 @@
                     '<span class="oc-blurb">' + (b.by ? _esc(b.by) + ':' : '') + _esc(b.note || '') + '</span></span></div>').join('')
                 : '<div class="oc-empty"><i class="fa-solid fa-book"></i>書架還空著。<br>之後來店裡的客人，會留下他們推薦的書。</div>');
         } else if (tab === 'crew') {
-            const H = win.OS_CAFE_HIRE || window.OS_CAFE_HIRE;
-            if (H && H.renderTab) { await H.renderTab(body); _paintCrewDot(); _refreshHeaderStats(); }
-            else body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-id-card"></i>員工頁還沒準備好，等一下再來看。</div>';
-        } else if (tab === 'staff') {
-            const S = win.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
-            if (S && S.renderTab) { await S.renderTab(body); _paintStaffDot(); }
-            else body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-id-badge"></i>店員還沒準備好，等一下再來看。</div>';
+            // 👥 人手：上面一條三段滑塊（排班／徵人／店況），底下照段畫。排班＝雇來的早晚班（os_cafe_hire.js 的 team 段）＋值班的店員兼經理（os_cafe_staff.js）；
+            //   徵人＝啟事、履歷、面試；店況＝衛生、經營、員工日記。滑塊留著不重建，換段時底塊才滑得過去；每分鐘補算只重畫雇人那段
+            const H = win.OS_CAFE_HIRE || window.OS_CAFE_HIRE, S = win.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
+            const sub = CREW_SUBS.some(x => x[0] === _crewSub) ? _crewSub : 'team';
+            let seg = body.querySelector(':scope > .oc-subseg');
+            const keepY = body.scrollTop;
+            if (!seg) {
+                body.innerHTML = '<div class="oc-subseg"><i class="oc-subpill" aria-hidden="true"></i>' +
+                    CREW_SUBS.map(x => '<button type="button" class="oc-sub" data-sub="' + x[0] + '">' + x[1] + (x[0] === 'hire' ? '<b class="oc-sub-n" hidden></b>' : '') + '</button>').join('') +
+                    '</div><div class="oc-crew-host"></div>';
+                seg = body.querySelector('.oc-subseg');
+                seg.querySelectorAll('.oc-sub').forEach(b => b.addEventListener('click', () => {
+                    if (b.dataset.sub === _crewSub) return;
+                    _crewSub = b.dataset.sub;
+                    try { H && H.leave && H.leave(); } catch (e) {}
+                    body.scrollTop = 0;
+                    _renderTab('crew', body);
+                }));
+            }
+            seg.dataset.sub = sub;
+            seg.querySelectorAll('.oc-sub').forEach(b => b.classList.toggle('on', b.dataset.sub === sub));
+            const host = body.querySelector('.oc-crew-host');
+            const tickOnly = opts && opts.tick && host.dataset.sub === sub;
+            const part = doc_(body).createElement('div');
+            part.className = 'oc-crew-part';
+            const oldPart = host.querySelector(':scope > .oc-crew-part');
+            if (tickOnly && oldPart) { part.innerHTML = oldPart.innerHTML; oldPart.replaceWith(part); }   // 先放舊的那份撐著，畫好再換，不閃空白
+            else {
+                host.innerHTML = '';
+                host.dataset.sub = sub;
+                host.appendChild(part);
+                if (sub === 'team') { const st = doc_(body).createElement('div'); st.className = 'oc-crew-staff'; host.appendChild(st); }
+            }
+            const jobs = [];
+            if (H && H.renderTab) jobs.push(H.renderTab(part, sub));
+            else part.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-id-card"></i>人手頁還沒準備好，等一下再來看。</div>';
+            const staffEl = host.querySelector(':scope > .oc-crew-staff');
+            if (staffEl && !tickOnly) {
+                if (S && S.renderTab) jobs.push(S.renderTab(staffEl));
+                else staffEl.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-id-badge"></i>店員還沒準備好，等一下再來看。</div>';
+            }
+            await Promise.all(jobs.map(j => Promise.resolve(j).catch(e => console.warn('[Cafe] 人手頁有一段沒畫成', e))));
+            if (body.isConnected && tickOnly) body.scrollTop = keepY;
+            _paintCrewDot(); _paintStaffDot(); _refreshHeaderStats();
         } else {
             // 🍳 研發＝後廚門口（os_cafe_kitchen.js；按「進後廚」開全螢幕後廚窗口）
             const K = win.OS_CAFE_KITCHEN || window.OS_CAFE_KITCHEN;

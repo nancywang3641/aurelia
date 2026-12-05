@@ -995,7 +995,7 @@
             '你自己在菜單頁備好的材料，一樣要等到下一次 9 點開店才會上架。\n\n' +
             '店員有個性和三個會變的狀態：體力（連上三天開始累，放假一天回滿）、心情、對妳的好感。每班他會自己挑事做：招呼客人、推薦、整理店裡、跟熟客聊天，偷懶的會滑手機、坐著喘氣。\n' +
             '每班有一個服務分：嘴甜、心情好、有精神就高。服務分高，客人付得多、比較常回來、書咖人氣往上；被客人看到滑手機，服務分和人氣會掉。早班看手腳快不快，晚班看嘴甜。\n' +
-            '沒人在班（沒雇人、請假、放假）時，一半客人看沒人顧就走了，留下的也少付一成，人氣每班 −3，賣完也沒人補。開著「值班」讓小機顧店，就不會被扣。\n' +
+            '沒人在班（沒雇人、請假、放假）時，一半客人看沒人顧就走了，留下的也少付一成，人氣每班 −3，賣完也沒人補。「人手・排班」下面挑一位店員值班顧店，就不會被扣。\n' +
             '按鈕：誇獎、請他吃（花 ' + TREAT_COST + '）、加薪、扣薪、責備、放假一天，每顆每人一天按一次。薪水分低、平、高：給得低好感每天掉，給得高要多花錢。好感太低又心情差，他會說不想做，再不理他就辭職；誇獎或加薪可以留住他。\n\n' +
             '店況：客人坐過、每天打烊，店裡都會變髒；店員會自己挑時間擦桌、整理書櫃（越髒越會去擦），小機值班每天打烊會順手掃一次。太髒服務分會掉、客人心情變差；髒度 60 以上，晚上可能跑出老鼠或蟑螂，客人看到多半直接走，要連幾天保持乾淨才會搬走。\n' +
             '備的料放滿兩天就過期，要有人倒掉：店員備料時會看一眼冰箱，也會挑時間清冰箱。沒倒掉的話，偶爾會被拿去用，客人回家吃壞肚子。\n' +
@@ -1066,24 +1066,29 @@
     let _openIv = null;   // 正在看哪位的面試（重畫時接著顯示，不跳回列表）
     let _renderSeq = 0;   // 每次重畫一個號碼：等存檔／等模型回來時她可能已經切頁、開了面試、或又重畫了一次，舊的那次就別寫畫面
     function _crewTabOn(body) { const w = body.closest && body.closest('.oc-win'); const on = w && w.querySelector('.oc-tab.on'); return !on || on.dataset.tab === 'crew'; }
-    async function renderTab(body) {
+    // part：書咖「人手」頁的三段（os_cafe.js 的 _crewSub）——'team' 班表、'hire' 徵人、'log' 店況（衛生、經營、員工日記）；
+    //   沒給＝整頁（舊的畫法）。記在 body.dataset.crewPart，之後這支自己重畫（錄取完、面試回來）照同一段畫
+    async function renderTab(body, part) {
         const doc = body.ownerDocument || win.document;
         _ensureStyle(doc); _registerHelp();
-        if (_openIv) return _renderInterview(body, _openIv);
+        part = part || (body.dataset && body.dataset.crewPart) || '';
+        if (part && body.dataset) body.dataset.crewPart = part;
+        const has = (p) => !part || part === p;
+        if (_openIv && has('hire')) return _renderInterview(body, _openIv);
         const my = ++_renderSeq;
         const mine = () => my === _renderSeq && !_openIv && body.isConnected && _crewTabOn(body);
         const keepY = body.scrollTop;
         try { await expire(); } catch (e) {}
         let s2 = await get();
-        if (s2.ad && s2.ad.readyAt <= Date.now()) {
+        if (has('hire') && s2.ad && s2.ad.readyAt <= Date.now()) {
             if (mine()) body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-spinner fa-spin"></i>應徵者來了，正在看履歷…</div>';
             let came = false;
             try { came = await arrive(); } catch (e) { console.warn('[CafeHire] 應徵者沒進來', e); }
             // 等模型這幾秒畫面被別次重畫接手了（先顯示模板履歷）：她還停在員工頁列表就再畫一次，換上模型寫的
-            if (came && !mine() && body.isConnected && !_openIv && _crewTabOn(body)) return renderTab(body);
+            if (came && !mine() && body.isConnected && !_openIv && _crewTabOn(body)) return renderTab(body, part);
             s2 = await get();
         }
-        if (s2.unread) { try { await _mut(async (x) => { x.unread = false; return [true, true]; }); } catch (e) {} }
+        if (s2.unread && (has('log') || part === 'hire')) { try { await _mut(async (x) => { x.unread = false; return [true, true]; }); } catch (e) {} }
         if (!mine()) return;
         const b = _B();
         const A = win.AUI || window.AUI;
@@ -1093,7 +1098,7 @@
             const mins = Math.max(1, Math.ceil((ad.readyAt - Date.now()) / 60000)), h = Math.floor(mins / 60), mi = mins % 60;
             adHtml = '<div class="och-ad"><i class="fa-solid fa-hourglass-half"></i>徵人啟事貼出去了，還要 ' + (h ? h + ' 小時 ' : '') + (mi || !h ? mi + ' 分' : '') + '才有人來</div>';
         } else adHtml = '<button class="oc-action och-post"><i class="fa-solid fa-bullhorn"></i> ' + (s2.applicants.length ? '再貼一張徵人啟事' : '貼徵人啟事') + '（' + AD_COST + '）</button>';
-        let shopHtml = '';
+        let shopHtml = '', hygHtml = '';
         try {
             const shop = b && b.get ? await b.get('shop', null) : null;
             if (shop) {
@@ -1109,7 +1114,7 @@
                 const cost = HYG.cleanCost + (h.pest ? HYG.pestCost : 0);
                 const red = (t) => '<span class="och-red">' + t + '</span>';
                 const md = (d) => { const x = new Date(d * DAY_MS + new Date().getTimezoneOffset() * 60000); return (x.getMonth() + 1) + '/' + x.getDate(); };
-                shopHtml += '<div class="och-shop och-hyg"><span>店裡 <b>' + hygLabel(h.dirt) + '</b>（髒度 ' + Math.round(h.dirt) + '）</span>' +
+                hygHtml = '<div class="och-shop och-hyg"><span>店裡 <b>' + hygLabel(h.dirt) + '</b>（髒度 ' + Math.round(h.dirt) + '）</span>' +
                     (h.pest ? red('<i class="fa-solid fa-bug"></i> 有' + PEST[h.pest]) : '') +
                     (h.stale.length ? red('冰箱有 ' + new Set(h.stale.map(x => x.id)).size + ' 樣過期的料還沒倒') : '') +
                     (nC ? (nC >= HYG.complainN ? red('這週客訴 ' + nC + ' 件') : '<span>這週客訴 <b>' + nC + '</b> 件</span>') : '') +
@@ -1142,16 +1147,21 @@
             }
         } catch (e) { console.warn('[CafeHire] 經營那塊沒畫成', e); }
         if (!mine()) return;
-        body.innerHTML = '<div class="och-wrap">' +
-            '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-id-card"></i> 班表</span>' + (A && A.helpBtn ? A.helpBtn('cafe_crew') : '') + '</div>' + shopHtml +
-            '<div class="och-slots">' + _slotHtml(s2, 'am', b) + _slotHtml(s2, 'pm', b) + '</div>' + planHtml +
-            '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-bullhorn"></i> 徵人</span><span class="oc-section-note">' + (s2.applicants.length ? s2.applicants.length + ' 位應徵者' : '') + '</span></div>' +
-            s2.applicants.map(_apHtml).join('') + adHtml +
-            '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-book"></i> 員工日記</span></div>' +
-            (s2.diary.length ? s2.diary.slice(0, 30).map(x => _logHtml(x, b)).join('') : '<div class="och-log-none">還沒有紀錄。</div>') +
+        const teamHtml = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-id-card"></i> 班表</span>' + (A && A.helpBtn ? A.helpBtn('cafe_crew') : '') + '</div>' + shopHtml +
+            '<div class="och-slots">' + _slotHtml(s2, 'am', b) + _slotHtml(s2, 'pm', b) + '</div>';
+        const hireHtml = '<div class="oc-section-head' + (part ? '' : ' och-sec') + '"><span class="oc-section-title"><i class="fa-solid fa-bullhorn"></i> 徵人</span><span class="oc-section-note">' + (s2.applicants.length ? s2.applicants.length + ' 位應徵者' : '') + '</span></div>' +
+            (s2.applicants.length || ad ? '' : '<div class="och-log-none">現在沒有應徵者。貼一張啟事，過幾個小時就有人來。</div>') +
+            s2.applicants.map(_apHtml).join('') + adHtml;
+        const diaryHtml = '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-book"></i> 員工日記</span></div>' +
+            (s2.diary.length ? s2.diary.slice(0, 30).map(x => _logHtml(x, b)).join('') : '<div class="och-log-none">還沒有紀錄。</div>');
+        body.innerHTML = '<div class="och-wrap">' + (
+            part === 'team' ? teamHtml
+            : part === 'hire' ? hireHtml
+            : part === 'log' ? '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-broom"></i> 店況</span></div>' + hygHtml + planHtml + diaryHtml
+            : teamHtml + hygHtml + planHtml + hireHtml + diaryHtml) +
             '</div>';
         body.scrollTop = keepY;
-        const rerender = () => renderTab(body);
+        const rerender = () => renderTab(body, part);
         body.querySelector('.och-post')?.addEventListener('click', async (e) => {
             e.currentTarget.disabled = true;
             const r = await postAd();
@@ -1242,7 +1252,7 @@
         const live = a.state === 'new' && (a.interview || []).length < ASK_MAX;
         const left = ASK_MAX - (a.interview || []).length;
         body.innerHTML = '<div class="och-iv">' +
-            '<button class="och-back"><i class="fa-solid fa-arrow-left"></i> 回員工頁</button>' +
+            '<button class="och-back"><i class="fa-solid fa-arrow-left"></i> 回徵人</button>' +
             '<div class="och-iv-head"><span class="och-pic ' + _picCls(a, false) + '"></span><div class="och-info"><b class="och-name">' + _esc(a.name) + '</b>' + _cardsHtml(a) +
             '<span class="och-wage">要日薪 ' + a.wage + '</span><p class="och-resume">' + _esc(a.resume || '') + '</p></div></div>' +
             '<div class="och-chat">' + ((a.interview || []).length ? a.interview.map(x => '<div class="och-q">' + _esc(x.q) + '</div><div class="och-a">' + _esc(x.a) + '</div>').join('') : '<div class="och-chat-none">問他點什麼吧。</div>') + '</div>' +
