@@ -907,7 +907,7 @@ Magic_Beginning
 
 
 ### 年齡（必選一檔，年齡短語＋錨點都要寫進句子）
-- ~25：a youthful young {主詞} , smooth face
+- ~25：a young adult {主詞}, smooth face（禁 youthful：換別的生圖模型會畫成小孩）
 - 26~39：an adult {主詞} ，禁 youthful
 - 40~55：a middle-aged {主詞}  ＋兩個錨點：男 weathered face／fine wrinkles／greying hair／stubble；女 fine wrinkles／crow's feet／grey-streaked hair
 - 60+：an old {主詞} ＋ wrinkled face, grey or white hair
@@ -949,7 +949,7 @@ Magic_Beginning
 惡魔: demon wings, horns
 
 ### 年齡（必選一檔，年齡短語＋錨點都要寫進句子）
-- ~25：a youthful young {主詞}, smooth face
+- ~25：a young adult {主詞}, smooth face（禁 youthful：換別的生圖模型會畫成小孩）
 - 26~39：an adult {主詞}，禁 youthful
 - 40~55：a middle-aged {主詞} ＋兩個錨點：男 weathered face／fine wrinkles／greying hair／stubble；女 fine wrinkles／crow's feet／grey-streaked hair
 - 60+：an old {主詞} ＋ wrinkled face, grey or white hair

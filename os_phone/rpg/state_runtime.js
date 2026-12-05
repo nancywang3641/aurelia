@@ -1037,6 +1037,15 @@ ${_memoryRulesText()}
 
     // {角色名 → 外觀字串}登記表：avatar_cache 頭像生成詞(主，剝肖像框架) + AVS 簡易形象(補漏)。給「##角色名## 佔位模式」展開用。
     //   全角色、不濾近期(展開是 lookup、不進 prompt，不怕多)；同名優先頭像詞。
+    // 舊版 ComfyUI／自訂接口頭像規則教 25 歲以下的成年人寫「a youthful young male/female」。
+    //   這段頭像詞會被拿去填插圖的 ##代號##，插圖可能改送 NAI（分流、節點），NAI 看到 youthful young 會畫成小孩。
+    //   規則本身已改成 young adult；已經存好的頭像詞在這裡換成同一個意思的寫法，只換插圖用的這份，存檔不動。
+    //   teen 那檔（真的未成年）不碰。
+    function _adultLook(p) {
+        return String(p || '')
+            .replace(/\b(?:an?\s+)?youthful[\s,]+young\s+(?=\w)/gi, 'a young adult ')
+            .replace(/\byouthful\b[\s,]*/gi, '');
+    }
     async function _buildLooksMap(state) {
         const map = {};
         try {
@@ -1048,7 +1057,7 @@ ${_memoryRulesText()}
                     if (!e || !e.prompt) continue;
                     if (world && C.worldOf && C.worldOf(e) !== world) continue;
                     const name = (C.bareKeyOf ? C.bareKeyOf(e) : e.key) || '';
-                    const p = _stripAvatarFraming(String(e.prompt).trim());   // 剝肖像框架詞(1boy/solo/portrait/bust/簡單背景)防場景數量打架
+                    const p = _adultLook(_stripAvatarFraming(String(e.prompt).trim()));   // 剝肖像框架詞(1boy/solo/portrait/bust/簡單背景)防場景數量打架
                     if (name && p && !map[name]) map[name] = p;
                 }
             }
