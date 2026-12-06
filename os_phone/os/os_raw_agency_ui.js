@@ -48,8 +48,9 @@
         'copper red': 'b0532f', 'honey brown': 'b0814a', 'dusty pink-brown': 'a87470', 'silver white': 'dcdee6', 'dark navy': '2c3758', 'warm caramel': 'a8703f',
         'silver blue': '9fb4d6',   // 只給世界書裡現成的人用（規則層 FIXED），模型的清單沒有
     };
-    // 衣櫥色票的 caramel 偏深，插畫的 tan 其實只是小麥色
-    const SKIN_OF = { fair: 'cream', light: 'apricot', 'warm beige': 'sand', tan: 'wheat', olive: 'olive', golden: 'wheat' };
+    // 衣櫥色票的 caramel 偏深，插畫的 tan 其實只是小麥色；中性那排（sand、olive）在小人身上是灰黃、沒血色，一律對到帶紅的暖色（深的小麥、淺的蜜桃和粉杏）
+    const SKIN_OF = { fair: 'peach', light: 'pinkpeach', 'warm beige': 'pinkpeach', tan: 'wheat', olive: 'wheat', golden: 'wheat' };
+    const SKIN_DEF = 'peach';
 
     // ── 衣櫥小人：長相分配、角色快取、畫一格
     const Looks = {
@@ -72,7 +73,7 @@
             const others = guests.filter(g => g !== h);
             const outfit = others.length ? others[Math.floor(Math.random() * others.length)] : h;
             const dye = HAIR_HEX[a.hairColor] || HAIR_HEX['dark brown'];
-            return 'mix:' + h + '|' + outfit + '|' + (SKIN_OF[a.skin] || 'cream') + '|' + dye;
+            return 'mix:' + h + '|' + outfit + '|' + (SKIN_OF[a.skin] || SKIN_DEF) + '|' + dye;
         },
         dyed: (id) => /^mix:[^|]*\|[^|]*\|[^|]*\|[0-9a-f]{6}(\|[^|]+)?$/i.test(String(id || '')),
         // 每位練習生配一個衣櫥長相：先用常客（團別相同），用完再拼路人；存進存檔，之後固定
@@ -86,6 +87,10 @@
             const used = new Set(people.map(m => m.look).filter(Boolean));
             let changed = false;
             for (const m of people) {
+                if (m.app && this.dyed(m.look)) {   // 已存檔的長相照現在的膚色對照表換掉膚色那格（對照表改過，舊檔才跟得上）
+                    const p = m.look.slice(4).split('|'), want = SKIN_OF[m.app.skin] || SKIN_DEF;
+                    if (p[2] !== want) { p[2] = want; m.look = 'mix:' + p.join('|'); changed = true; }
+                }
                 if (m.app && guests.length && (m.photo || pool.includes(m)) && !this.dyed(m.look)) {
                     m.look = this.fromApp(m.app, girl, guests); used.add(m.look); changed = true;
                     continue;
@@ -488,20 +493,36 @@
     }
     function moodExpr(m) { return m.sta < 25 ? 'tired' : m.mood < 35 ? 'meh' : m.mood > 80 ? 'happy' : 'calm'; }
 
-    // ── 封面（12-07，照 Nova 的 raw_home_v2）：進遊戲先到這裡。立繪鋪滿＋右邊兩顆大入口、四顆小入口；
+    // ── 封面（12-07，照 Nova 的 raw_home_v2 版面）：進遊戲先到這裡。這一團的開局主唱站左邊＋右邊兩顆大入口、四顆小入口；
     //   房間（辦公室、排練室、宿舍）改成「監控」看小人，家具不再當入口，只留換房間的門。
-    //   立繪：男團／女團各一張預設、排練室全員一張，或她自己上傳的（存 OS_DB images raw_cover_custom，選哪張記在存檔 st.cover）
+    //   入口圖示照視覺稿畫成小物件（課表夾、通告票、企劃信封、拍立得、麥克風、電視），直接畫在牌子上、不套底框。
     const COVER_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/cover_v1/';
-    const COVER_KEY = 'raw_cover_custom';
     const START_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/';
     const HOME_IDLE = '「今天先從哪裡開始？」';
+    const STAR = '0,-7 1.76,-2.43 6.66,-2.16 2.85,0.93 4.11,5.66 0,3 -4.11,5.66 -2.85,0.93 -6.66,-2.16 -1.76,-2.43';
+    const HOME_ICONS = {   // 64×64；顏色走 CSS 的 .rhi-*（奶油、酒紅、金、深）
+        sched: `<rect class="rhi-c" x="9" y="11" width="40" height="48" rx="4"/><rect class="rhi-p" x="15" y="20" width="28" height="31"/>
+<path class="rhi-ln" d="M15 28h28M15 36h28M15 44h28M22 20v31M29 20v31M36 20v31"/><rect class="rhi-w0" x="22" y="28" width="7" height="8"/><rect class="rhi-w0" x="36" y="36" width="7" height="8"/><rect class="rhi-w0" x="15" y="44" width="7" height="7"/>
+<rect class="rhi-g" x="21" y="5" width="16" height="10" rx="3"/><g transform="rotate(38 50 44)"><rect class="rhi-g" x="46" y="24" width="8" height="26" rx="1"/><path class="rhi-c" d="M46 50h8l-4 8z"/></g>`,
+        jobs: `<g transform="rotate(-8 32 32)"><path class="rhi-c" d="M5 16H59V28A4 4 0 0 0 59 36V48H5V36A4 4 0 0 0 5 28Z"/><rect class="rhi-w" x="11" y="21" width="28" height="22" rx="2"/>
+<polygon class="rhi-g" transform="translate(25 32)" points="${STAR}"/><path class="rhi-dash" d="M44 18v28"/><circle class="rhi-w" cx="51.5" cy="27" r="4"/><path class="rhi-dk" d="M51.5 31v9"/></g>`,
+        proj: `<rect class="rhi-w" x="6" y="16" width="52" height="40" rx="3"/><path class="rhi-w2" d="M7 17L32 38L57 17"/><circle class="rhi-g" cx="32" cy="38" r="7"/>
+<polygon class="rhi-wst" transform="translate(32 38) scale(.62)" points="${STAR}"/>`,
+        files: `<g transform="rotate(-6 32 34)"><rect class="rhi-c" x="12" y="10" width="40" height="50" rx="2"/><rect class="rhi-ph" x="17" y="15" width="30" height="31"/>
+<circle class="rhi-sk" cx="32" cy="27" r="6"/><path class="rhi-sk" d="M20 46C20 36 44 36 44 46Z"/><rect class="rhi-g" x="27" y="4" width="10" height="12" rx="2"/></g>`,
+        demo: `<path class="rhi-lt" d="M15 21v7a17 17 0 0 0 34 0v-7"/><rect class="rhi-g" x="22" y="3" width="20" height="34" rx="10"/>
+<path class="rhi-ln2" d="M24 11h16M23.5 17h17M24 30h16"/><rect class="rhi-w" x="22" y="21" width="20" height="5"/><path class="rhi-lt" d="M32 45v12M20 59h24"/>`,
+        watch: `<path class="rhi-lt" d="M32 17L22 5M32 17L44 7"/><rect class="rhi-c" x="5" y="17" width="54" height="38" rx="6"/><rect class="rhi-ph" x="11" y="23" width="33" height="26" rx="4"/>
+<circle class="rhi-sk" cx="27.5" cy="32" r="4.5"/><path class="rhi-sk" d="M19 49C19 40 36 40 36 49Z"/><circle class="rhi-w" cx="51" cy="29" r="3"/><circle class="rhi-w" cx="51" cy="39" r="3"/><path class="rhi-lt" d="M14 55l-3 5M50 55l3 5"/>`,
+    };
+    const homeIcon = (k) => `<svg class="rawa-home-svg" viewBox="0 0 64 64" aria-hidden="true">${HOME_ICONS[k]}</svg>`;
     const HOME_BTNS = [
-        { k: 'sched', big: true, icon: 'fa-clipboard-list', name: '課表', quote: '「這週的課表排好了嗎？」' },
-        { k: 'jobs', big: true, icon: 'fa-ticket', name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
-        { k: 'proj', icon: 'fa-folder-open', name: '企劃', quote: '「這週要不要開個直播，或拍點東西？」' },
-        { k: 'files', icon: 'fa-id-badge', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
-        { k: 'demo', icon: 'fa-microphone-lines', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
-        { k: 'watch', icon: 'fa-tv', name: '監控', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
+        { k: 'sched', big: true, name: '課表', quote: '「這週的課表排好了嗎？」' },
+        { k: 'jobs', big: true, name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
+        { k: 'proj', name: '企劃', quote: '「這週要不要開個直播，或拍點東西？」' },
+        { k: 'files', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
+        { k: 'demo', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
+        { k: 'watch', name: '監控', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
     ];
     const HOME_TOOLS = [
         { act: 'out', icon: 'fa-map-location-dot', name: '週日外出' },
@@ -514,10 +535,10 @@
     ];
     function homeHtml() {
         const btn = (b) => `<button type="button" class="${b.big ? 'rawa-home-big' : 'rawa-home-sub'}" data-home="${b.k}" data-quote="${esc(b.quote)}">
-<span class="rawa-home-in"><span class="rawa-home-ico">${fa(b.icon)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
-        return `<section class="rawa-home" data-r="home" hidden>
+<span class="rawa-home-in"><span class="rawa-home-ico">${homeIcon(b.k)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
+        return `<section class="rawa-home is-stand" data-r="home" hidden>
   <div class="rawa-home-bg"><img class="rawa-home-hero" data-r="hero" alt="" draggable="false"></div>
-  <div class="rawa-home-figbox"><img class="rawa-home-fig" data-r="fig" alt="" draggable="false" hidden></div>
+  <div class="rawa-home-figbox"><img class="rawa-home-fig is-half" data-r="fig" alt="" draggable="false"></div>
   <header class="rawa-home-top">
     <div class="rawa-home-logo"><img src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"></div>
     <div class="rawa-home-stat" data-r="hstat"></div>
@@ -527,10 +548,6 @@
   <div class="rawa-home-fg">
     <div class="rawa-home-side">
       <div class="rawa-home-quote" data-r="quote">${HOME_IDLE}</div>
-      <div class="rawa-home-swap">
-        <button type="button" class="rawa-home-sw" data-act="cover-next">${fa('fa-arrows-rotate')}<span>更換立繪</span></button>
-        <label class="rawa-home-sw" title="上傳立繪" aria-label="上傳立繪">${fa('fa-image')}<input type="file" accept="image/*" data-r="coverIn" hidden></label>
-      </div>
     </div>
     <nav class="rawa-home-menu" aria-label="主頁入口">
       <div class="rawa-home-bigs">${HOME_BTNS.filter(b => b.big).map(btn).join('')}</div>
@@ -587,42 +604,15 @@
 
     // ── 封面：立繪、本週狀態、滑過入口換一句話、滑鼠視差（只在指標移動時跑 rAF，停了就收；觸控不跑）
     const Home = {
-        raf: 0, tx: 0, ty: 0, cx: 0, cy: 0, custom: '',
-        picks() {   // 能換的立繪：這一團的開局主唱站在排練室（預設）、黎昂、這一團的整張、排練室全員、她上傳的
-            const st = R().get(), girl = st && st.team === 'girl';
-            const out = [girl ? 'kui' : 'yan', 'leon', girl ? 'girl' : 'boy', 'crew'];
-            if (this.custom) out.push('custom');
-            return out;
-        },
-        // 站姿那幾張（去背）：背景另給一張空景、人站左邊；half＝只畫到膝上，貼齊下緣放大一點。其他是一整張鋪滿
-        STAND: {
-            yan: { fig: 'yan.webp', half: true, bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' },
-            kui: { fig: 'kui.webp', half: true, bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' },
-            leon: { fig: 'leon_v2.webp', bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' },
-        },
-        async src(k) {
-            if (this.STAND[k]) return this.STAND[k].bg;
-            if (k !== 'custom') return COVER_ART + k + '.webp';
-            return this.custom || '';
-        },
-        async loadCustom() {
-            this.drop();
-            try { this.custom = (win.OS_DB && await win.OS_DB.getImage(COVER_KEY)) || ''; } catch (e) { this.custom = ''; }
-        },
-        drop() { if (this.custom) { try { URL.revokeObjectURL(this.custom); } catch (e) {} } this.custom = ''; },   // getImage 給的是 blob: 網址，換掉或離開要收
-        async paintHero() {
-            const img = root && $('hero');
-            if (!img) return;
-            const st = R().get(), picks = this.picks();
-            const k = picks.includes(st.cover) ? st.cover : picks[0];
-            const u = await this.src(k);
-            if (!root || !img.isConnected) return;
-            if (img.getAttribute('src') !== u) img.src = u;
-            const fig = $('fig'), stand = !!this.STAND[k];
-            $('home').classList.toggle('is-stand', stand);
-            fig.hidden = !stand;
-            fig.classList.toggle('is-half', stand && !!this.STAND[k].half);
-            if (stand) { const fu = COVER_ART + this.STAND[k].fig; if (fig.getAttribute('src') !== fu) fig.src = fu; }
+        raf: 0, tx: 0, ty: 0, cx: 0, cy: 0,
+        // 這一團的開局主唱（去背、畫到膝上）站在排練室空景前；背景推遠糊暗
+        BG: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp',
+        paintHero() {
+            const img = root && $('hero'), fig = root && $('fig');
+            if (!img || !fig) return;
+            const st = R().get(), fu = COVER_ART + (st && st.team === 'girl' ? 'kui' : 'yan') + '.webp';
+            if (img.getAttribute('src') !== this.BG) img.src = this.BG;
+            if (fig.getAttribute('src') !== fu) fig.src = fu;
         },
         render() {
             const el = $('home');
@@ -666,8 +656,7 @@
                 if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
                 ui.quoteHold = false; this.render();
             });
-            $('coverIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) this.upload(f); });
-            this.loadCustom().then(() => this.render());
+            this.render();
         },
         nudge() { if (!this.raf) this.raf = requestAnimationFrame(() => this.step()); },
         step() {
@@ -681,32 +670,6 @@
             if (Math.abs(this.tx - this.cx) > 0.001 || Math.abs(this.ty - this.cy) > 0.001) this.nudge();
         },
         still() { if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; } },
-        next() {
-            const st = R().get(), picks = this.picks();
-            const i = Math.max(0, picks.indexOf(picks.includes(st.cover) ? st.cover : picks[0]));
-            st.cover = picks[(i + 1) % picks.length];
-            R().save();
-            this.paintHero();
-        },
-        // 上傳的縮到長邊 1600、存 JPEG（原圖動輒好幾 MB，鋪滿畫面用不到那麼大）
-        async upload(file) {
-            try {
-                const url = URL.createObjectURL(file);
-                const im = await Photos.img(url);
-                URL.revokeObjectURL(url);
-                const k = Math.min(1, 1600 / Math.max(im.width, im.height));
-                const cv = document.createElement('canvas');
-                cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
-                cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-                const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
-                if (!blob || !win.OS_DB) throw new Error('存不進去');
-                await win.OS_DB.saveImage(COVER_KEY, blob);
-                await this.loadCustom();
-                const st = R().get(); st.cover = 'custom'; R().save();
-                this.paintHero();
-                toast('換上你的立繪了', 'good');
-            } catch (e) { toast('立繪沒換成：' + (e && e.message || e), 'bad'); }
-        },
     };
 
     // ── 畫：頂列
@@ -1714,7 +1677,6 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             case 'sheet-close': closeSheet(); break;
             case 'home': closeSheet(); ui.home = true; renderAll(); break;
             case 'close-game': close(); break;
-            case 'cover-next': Home.next(); break;
             case 'go': runWeek(); break;
             case 'skip': ui.skip = true; break;
             case 'fold': ui.room = true; renderAll(); break;
@@ -1856,7 +1818,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         document.removeEventListener('pointerup', onUp);
         document.removeEventListener('pointercancel', onUp);
         stopTake();
-        Home.still(); Home.drop();
+        Home.still();
         dolls.clear(); showDolls.length = 0;
         if (office) { office.destroy(); office = null; }
         root = null;

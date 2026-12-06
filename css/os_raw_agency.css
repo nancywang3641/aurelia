@@ -779,10 +779,6 @@
 .rawa-home-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-bottom: 6px; }
 .rawa-home-quote { padding: 12px 22px; max-width: 380px; background: #22101dcc; border: 1.5px solid #e6be9899; font-family: var(--rawa-serif); font-size: 18px; color: var(--rawa-cream); box-shadow: 0 10px 24px #00000088;
     clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px); }
-.rawa-home-swap { display: flex; align-items: center; gap: 10px; }
-.rawa-home-sw { min-height: 44px; min-width: 44px; padding: 6px 16px; background: #23111ecc; border: 1px solid #e6be9888; border-radius: 6px; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 14px; letter-spacing: .1em;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: background .18s ease, border-color .18s ease; }
-.rawa-home-sw:hover { background: #3d1d31; border-color: var(--rawa-gold); }
 
 .rawa-home-menu { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 22px; align-self: center; width: 100%; max-width: 660px; margin-left: auto; }
 .rawa-home-bigs { width: 100%; display: flex; flex-direction: column; gap: 20px; }
@@ -799,7 +795,7 @@
 .rawa-home-big:hover { transform: skewX(-18deg) translateX(8px) scale(1.03); border-color: #ffe3ab; box-shadow: 0 0 24px #f0cc8b55, 0 18px 36px #000000aa; }
 .rawa-home-big:active { transform: skewX(-18deg) scale(.98); }
 .rawa-home-big .rawa-home-in { transform: skewX(18deg); display: inline-flex; align-items: center; gap: 20px; }
-.rawa-home-big .rawa-home-ico { width: 54px; height: 54px; border-radius: 12px; background: linear-gradient(160deg, #fae8d6 0%, #e7c7b2 100%); color: #4e1f30; font-size: 25px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px #00000066; }
+.rawa-home-big .rawa-home-ico { width: 96px; height: 96px; margin: -40px 0 -22px -14px; display: block; flex-shrink: 0; transition: transform .24s cubic-bezier(.34, 1.56, .64, 1); }
 .rawa-home-big .rawa-home-lb { font-family: var(--rawa-serif); font-size: 34px; font-weight: 900; letter-spacing: .16em; text-shadow: 0 2px 10px #00000088; }
 
 .rawa-home-subs { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-top: 10px; }
@@ -810,8 +806,27 @@
 .rawa-home-sub:hover { transform: skewX(-16deg) translateY(-4px) scale(1.04); border-color: var(--rawa-gold); box-shadow: 0 0 18px #f0cc8b44, 0 14px 26px #000000aa; }
 .rawa-home-sub:active { transform: skewX(-16deg) scale(.97); }
 .rawa-home-sub .rawa-home-in { transform: skewX(16deg); display: inline-flex; align-items: center; gap: 10px; }
-.rawa-home-sub .rawa-home-ico { width: 34px; height: 34px; border-radius: 8px; background: #f6e1d0; color: #4d1e2f; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rawa-home-sub .rawa-home-ico { width: 58px; height: 58px; margin: -22px 0 -12px -8px; display: block; flex-shrink: 0; transition: transform .22s cubic-bezier(.34, 1.56, .64, 1); }
 .rawa-home-sub .rawa-home-lb { font-family: var(--rawa-serif); font-size: 18px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
+/* 入口圖示：畫在牌子上的小物件，大的頂出牌子上緣；滑過時跳一下 */
+.rawa-home-big:hover .rawa-home-ico, .rawa-home-sub:hover .rawa-home-ico { transform: translateY(-4px) rotate(-4deg); }
+.rawa-home-svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 6px #000000aa); }
+.rawa-home-svg * { stroke: #2a0e18; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.rawa-home-svg .rhi-c { fill: #f6e6d2; }
+.rawa-home-svg .rhi-p { fill: #fffaf2; stroke-width: 1.6; }
+.rawa-home-svg .rhi-ln { fill: none; stroke: #b0737b; stroke-width: 1.3; }
+.rawa-home-svg .rhi-w0 { fill: #b23a50; stroke: none; }
+.rawa-home-svg .rhi-g { fill: #e3b66e; }
+.rawa-home-svg .rhi-w { fill: #8e2c40; }
+.rawa-home-svg .rhi-w2 { fill: #b2465a; }
+.rawa-home-svg .rhi-dash { fill: none; stroke-width: 1.8; stroke-dasharray: 3 3; }
+.rawa-home-svg .rhi-dk { fill: none; stroke-width: 3; }
+.rawa-home-svg .rhi-lt { fill: none; stroke: #e9cdb2; stroke-width: 3; }   /* 直接落在深色牌子上的線（麥克風架、天線、電視腳） */
+.rawa-home-svg .rhi-wst { fill: #8e2c40; stroke: none; }
+.rawa-home-svg .rhi-ph { fill: #4a1d2c; }
+.rawa-home-svg .rhi-sk { fill: #e6c3ad; stroke: none; }
+.rawa-home-svg .rhi-pop { fill: #8e2c40; opacity: .85; }
+.rawa-home-svg .rhi-ln2 { fill: none; stroke-width: 1.6; }
 .rawa-home-big.is-wait, .rawa-home-sub.is-wait { filter: saturate(.4) brightness(.75); }   /* 這週進行中：點了只會說跑完再來 */
 
 @media (prefers-reduced-motion: reduce) {
@@ -827,16 +842,15 @@
     .rawa-home-fg { height: calc(100% - 138px); grid-template-columns: 1fr; padding: 0 12px 14px; align-content: end; gap: 12px; }
     .rawa-home-side { gap: 10px; padding-bottom: 0; }
     .rawa-home-quote { font-size: 14px; padding: 8px 14px; max-width: 78%; }
-    .rawa-home-swap { position: absolute; left: 12px; bottom: 14px; z-index: 15; }
-    .rawa-home-menu { gap: 10px; padding-bottom: 56px; }
+    .rawa-home-menu { gap: 10px; padding-bottom: 6px; }
     .rawa-home-bigs { gap: 10px; align-items: flex-end; }
     .rawa .rawa-home-big { width: 72%; min-height: 60px; padding: 8px 18px; }
     .rawa-home-big:first-child, .rawa-home-big:last-child { align-self: flex-end; margin: 0; }
-    .rawa-home-big .rawa-home-ico { width: 40px; height: 40px; font-size: 19px; }
+    .rawa-home-big .rawa-home-ico { width: 66px; height: 66px; margin: -26px 0 -14px -8px; }
     .rawa-home-big .rawa-home-lb { font-size: 23px; }
     .rawa-home-subs { width: 84%; margin-left: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 0; }
     .rawa .rawa-home-sub { min-height: 50px; padding: 6px 10px; }
-    .rawa-home-sub .rawa-home-ico { width: 28px; height: 28px; font-size: 14px; }
+    .rawa-home-sub .rawa-home-ico { width: 44px; height: 44px; margin: -14px 0 -8px -4px; }
     .rawa-home-sub .rawa-home-lb { font-size: 15px; }
 }
 /* 封面標題換成阿洛的標題字（跟選團頁同一張） */
