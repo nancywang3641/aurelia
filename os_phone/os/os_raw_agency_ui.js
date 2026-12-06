@@ -516,6 +516,7 @@
 <span class="rawa-home-in"><span class="rawa-home-ico">${fa(b.icon)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
         return `<section class="rawa-home" data-r="home" hidden>
   <div class="rawa-home-bg"><img class="rawa-home-hero" data-r="hero" alt="" draggable="false"></div>
+  <div class="rawa-home-figbox"><img class="rawa-home-fig" data-r="fig" alt="" draggable="false" hidden></div>
   <header class="rawa-home-top">
     <div class="rawa-home-logo"><img src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"></div>
     <div class="rawa-home-stat" data-r="hstat"></div>
@@ -586,13 +587,16 @@
     // ── 封面：立繪、本週狀態、滑過入口換一句話、滑鼠視差（只在指標移動時跑 rAF，停了就收；觸控不跑）
     const Home = {
         raf: 0, tx: 0, ty: 0, cx: 0, cy: 0, custom: '',
-        picks() {   // 能換的立繪：這一團的預設、排練室全員、她上傳的
+        picks() {   // 能換的立繪：黎昂站在排練室（預設）、這一團的、排練室全員、她上傳的
             const st = R().get();
-            const out = [st && st.team === 'girl' ? 'girl' : 'boy', 'crew'];
+            const out = ['leon', st && st.team === 'girl' ? 'girl' : 'boy', 'crew'];
             if (this.custom) out.push('custom');
             return out;
         },
+        // 站姿那幾張（去背全身）：背景另給一張空景、人站左邊；其他是一整張鋪滿
+        STAND: { leon: { fig: 'leon_v2.webp', bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' } },
         async src(k) {
+            if (this.STAND[k]) return this.STAND[k].bg;
             if (k !== 'custom') return COVER_ART + k + '.webp';
             return this.custom || '';
         },
@@ -607,7 +611,12 @@
             const st = R().get(), picks = this.picks();
             const k = picks.includes(st.cover) ? st.cover : picks[0];
             const u = await this.src(k);
-            if (root && img.isConnected && img.getAttribute('src') !== u) img.src = u;
+            if (!root || !img.isConnected) return;
+            if (img.getAttribute('src') !== u) img.src = u;
+            const fig = $('fig'), stand = !!this.STAND[k];
+            $('home').classList.toggle('is-stand', stand);
+            fig.hidden = !stand;
+            if (stand) { const fu = COVER_ART + this.STAND[k].fig; if (fig.getAttribute('src') !== fu) fig.src = fu; }
         },
         render() {
             const el = $('home');
@@ -643,7 +652,7 @@
             el.addEventListener('pointerleave', () => { this.tx = 0; this.ty = 0; this.nudge(); });
             el.addEventListener('pointerover', (e) => {
                 const b = e.target.closest && e.target.closest('[data-quote]');
-                if (!b || ui.running) return;
+                if (!b || ui.running || e.pointerType === 'touch') return;   // 手機點一下會觸發 over、不一定有 out：台詞會卡住
                 ui.quoteHold = true; $('quote').textContent = b.dataset.quote;
             });
             el.addEventListener('pointerout', (e) => {
