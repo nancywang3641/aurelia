@@ -642,6 +642,13 @@
             let zc = lay ? zOf(lay) + 1 : 10 + Math.round(p.y * 3) + 2;   // 在家具裡面：夾在 under（家具那層）和 over（+2）中間
             // af＝工作台排在這幾件後面畫（坐上沙發、椅子）：腳底雖然在家具前緣後面，人還是蓋在家具上面
             if (!lay && e.af) e.af.forEach(id => { const l = L.layers.find(x => x.id === id); if (l) zc = Math.max(zc, zOf(l) + 1); });
+            // 站著用家具（洗手台、毛巾架、冰箱、流理台）：人站在那件家具前面，一律畫在它上面。
+            //   只照腳底和家具前緣的畫面 y 排會錯：靠側牆的家具前緣在畫面上比人的腳還低（浴室洗手台會蓋住人）
+            //   有坐、有躺進家具的那幾段（有 af／in 的格）照舊，不套這條。
+            else if (!lay) {
+                if (clip._stand == null) clip._stand = !clip.seq.some(x => x.af || x.in);
+                const l = clip._stand && L.layers.find(x => x.id === clip.layer); if (l) zc = Math.max(zc, zOf(l) + 1);
+            }
             el.style.zIndex = String(zc);
             el.style.width = pct(w, CW); el.style.height = pct(h, CH);
             const lx = rot || sx >= 0 ? ox : ox - w;
