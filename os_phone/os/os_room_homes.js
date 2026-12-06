@@ -16,6 +16,8 @@
 (function () {
   'use strict';
   var UID = 0;
+  // look.finish 的牆面小圖（tex/plaster、wood、fabric）放在素材庫，鎖 commit 走 GitHub raw（同下面舊痕 TEX_BASE：素材庫超過 jsDelivr 上限會隨機 403）
+  var HERE = 'https://raw.githubusercontent.com/nancywang3641/sound-files/10aa4b10814ff4e0a2c70b05a0afd3ec4ab7592f/room_kit_v1/';
   function f(n) { return Math.round(n * 10) / 10; }
   function polyD(pts) { return 'M' + pts.map(function (p) { return f(p[0]) + ' ' + f(p[1]); }).join('L') + 'Z'; }
   function smoothD(pts) {   // 閉合的圓滑曲線（中點二次貝茲）
@@ -54,6 +56,7 @@
 
   function dress(room, look) {
     var L = Object.assign({}, DEFAULT, look || {}), id = 'ow' + (++UID), pxm = room.personH / 1.7, out = '';
+    var F = L.finish ? Object.assign({}, FINISH, L.finish) : null;
     var lw = Math.max(0.8, pxm * 0.006);
     walls(room).forEach(function (w) {
       var side = w.key !== 'back', cid = id + w.key;
@@ -62,6 +65,8 @@
       var gid = cid + 'g', top = w.at(0, room.dims.wallH), bot = w.at(0, 0);
       out += '<linearGradient id="' + gid + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + f(top[1]) + '" x2="0" y2="' + f(bot[1]) + '"><stop offset="0" stop-color="' + shade(side ? L.paintSide : L.paint, -0.08) + '"/><stop offset="1" stop-color="' + (side ? L.paintSide : L.paint) + '"/></linearGradient>';
       out += '<path d="' + polyD(w.poly) + '" fill="url(#' + gid + ')"/>';
+      // look.panels＝整面牆直條護牆板的間距（公尺）；沒帶就不畫
+      if (F) out += '<path d="' + polyD(w.poly) + '" fill="url(#' + id + 'tx)" opacity="' + F.texOp + '"/>';
       // look.panels＝整面牆直條護牆板的間距（公尺）；沒帶就不畫
       if (L.panels) for (var ps = L.panels; ps < w.len - 0.02; ps += L.panels) { var pa = w.at(ps, L.wainH), pb = w.at(ps, room.dims.wallH); out += '<line x1="' + f(pa[0]) + '" y1="' + f(pa[1]) + '" x2="' + f(pb[0]) + '" y2="' + f(pb[1]) + '" stroke="' + shade(side ? L.paintSide : L.paint, -0.3) + '" stroke-width="' + f(lw * 1.2) + '" opacity="0.5"/><line x1="' + f(pa[0] + lw * 1.2) + '" y1="' + f(pa[1]) + '" x2="' + f(pb[0] + lw * 1.2) + '" y2="' + f(pb[1]) + '" stroke="' + shade(side ? L.paintSide : L.paint, 0.12) + '" stroke-width="' + f(lw * 0.8) + '" opacity="0.35"/>'; }
       // 腰牆＋收邊條＋踢腳
@@ -83,13 +88,140 @@
         out += '<path d="' + polyD([w.at(c.u - c.w0 / 2, c.y0), w.at(c.u + c.w0 / 2, c.y0), w.at(c.u + c.w1 / 2, c.y1), w.at(c.u - c.w1 / 2, c.y1)]) + '" fill="url(#' + kid + ')" style="mix-blend-mode:screen"/>';
       });
       if (!side && L.tex && L.tex.length) { var D0 = room.dims, WF = { at: function (u, v, y) { return [D0.iL + u, y, D0.iB - v]; } }; out += decals(room, WF, L.tex.map(function (t) { return Object.assign({ type: 'tex', plane: 'v', at: 0 }, t); })); }
+      if (F)
+      out += wallShade(w, F, cid, room.dims.wallH);
       out += '</g>';
     });
     var svg = room.svg, iW = svg.indexOf('<g clip-path="url(#clipFloor');
     // 牆頂那圈和前面矮牆換色（look.rim＝[頂亮, 頂暗, 前面亮, 前面暗]）：只換 makeRoom 那兩組漸層的四個色
     if (L.rim) [['#faf7f0', L.rim[0]], ['#ece5d8', L.rim[1]], ['#eae2d3', L.rim[2]], ['#ddd3c1', L.rim[3]]].forEach(function (c) { svg = svg.split('stop-color="' + c[0] + '"').join('stop-color="' + c[1] + '"'); });
+    if (L.floorCol) [['#c88f52', '#6f4a2f', 0], ['#d9a869', '#875f3f', 1], ['#a9743c', '#4a3020', 2]].forEach(function (c) { [c[0], c[1]].forEach(function (k) { svg = svg.split('"' + k + '"').join('"' + L.floorCol[c[2]] + '"'); }); });
     if (iW < 0) return room;   // 房間 SVG 長得不一樣了：不改
+    if (F) {
+      var fin = finishRoom(room, svg, F, id, lw);
+      out = fin.defs + out + fin.rims;
+      var iE = svg.indexOf('</g>', iW);   // 地板那組（clipFloor）的結尾：牆腳在地板上的暗影插這裡，才會被地板形狀裁
+      svg = svg.slice(0, iE) + fin.floor + svg.slice(iE).replace(/<\/svg>\s*$/, fin.lip + '</svg>');   // 前面矮牆那幾片在最後一段，蓋在它們後面
+      var iFl = F.floor ? svg.indexOf('fill="url(#gFloor', iW) : -1;
+      if (iFl > 0) { iFl = svg.indexOf('/>', iFl) + 2; svg = svg.slice(0, iFl) + floorBoards(room, svg, F, id, lw) + svg.slice(iFl); }
+    }   // 房間 SVG 長得不一樣了：不改
     return Object.assign({}, room, { svg: svg.slice(0, iW) + out + svg.slice(iW) });
+  }
+
+  // ── look.finish：牆面質感（同一張無縫小圖當細紋、牆角牆腳軟暗影、牆頂亮邊）。全部是靜態 SVG，畫進房間底圖一次，沒有濾鏡。
+  //   有帶才畫，沒帶的房間畫出來跟以前逐字一樣。
+  var FINISH = { tile: null, tileSize: 200, texOp: 0.22, rimTexOp: 0.2, lipTexOp: 0.24, shadow: '#3d1830', hi: '#ffe6ea',
+    corner: 0.22, cornerOp: 0.42, baseH: 0.16, baseOp: 0.38, sideFall: 0.14, floorW: 0.24, floorOp: 0.3, edgeOp: 0.7, outerOp: 0.35, lipBotOp: 0.32 };
+
+  // 後牆的舊痕：水漬（從牆頂往下淡掉）→ 掉漆（外圈新灰泥、裡面露底）→ 裂縫
+  function tilePat(pid, url, S, tf) {   // 一張無縫小圖鋪滿（userSpace；tf＝壓扁之類的 patternTransform）
+    return '<pattern id="' + pid + '" patternUnits="userSpaceOnUse" width="' + S + '" height="' + S + '"' + (tf ? ' patternTransform="' + tf + '"' : '') + '><image href="' + url + '" width="' + S + '" height="' + S + '" preserveAspectRatio="none"/></pattern>';
+  }
+  // 地板（look.finish.floor）：makeRoom 的板縫是整排橫線；這裡把每排切成一片片長短不一、錯開的木板，
+  //   每片深淺、偏色差一點，接縫一條短線，最上面鋪一層壓扁的木紋小圖。全部在地板那組 clip 裡。
+  function floorBoards(room, svg, F, id, lw) {
+    var D = room.dims, P = room.project, W = F.floor, r = rnd(W.seed || 3), NP = Math.max(4, Math.round(D.d * 3)), o = '', seams = '';
+    var cols = [F.shadow, W.light || '#fff1d6', W.warm || '#a4471c'];
+    for (var i = 0; i < NP; i++) {
+      var z0 = D.iF + (D.iB - D.iF) * i / NP, z1 = D.iF + (D.iB - D.iF) * (i + 1) / NP, x = D.iL - r() * 1.3;
+      while (x < D.iR) {
+        var len = (W.min || 0.9) + r() * (W.span || 0.9), a = Math.max(x, D.iL), b = Math.min(x + len, D.iR), v = r(), k = v < 0.45 ? 0 : v < 0.8 ? 1 : 2;
+        var op = (k === 2 ? 0.05 : 0.04) + r() * (W.tone || 0.07);
+        o += '<path d="' + polyD([P(a, 0, z0), P(b, 0, z0), P(b, 0, z1), P(a, 0, z1)]) + '" fill="' + cols[k] + '" opacity="' + f(op * 100) / 100 + '"/>';
+        if (x + len < D.iR - 0.02) { var s0 = P(x + len, 0, z0), s1 = P(x + len, 0, z1); seams += '<line x1="' + f(s0[0]) + '" y1="' + f(s0[1]) + '" x2="' + f(s1[0]) + '" y2="' + f(s1[1]) + '" stroke="' + F.shadow + '" stroke-width="' + f(lw * 1.1) + '" opacity="' + (W.seamOp || 0.3) + '"/>'; }
+        x += len;
+      }
+    }
+    var m = /<path d="([^"]+)" fill="url\(#gFloor[\w-]*\)"\/>/.exec(svg);
+    return o + seams + (m ? '<path d="' + m[1] + '" fill="url(#' + id + 'wd)" opacity="' + (W.grain || 0.35) + '"/>' : '');
+  }
+  // 家具在地板上的影子（look.finish.cast）：接觸陰影（碰地的零件，窄、深、兩層疊出一點軟邊）＋投影（硬邊、半透明，
+  //   光從鏡子那排燈往前打：零件每個角往前推 高度×k 落到地上，整塊取外圍）。全部同一個 <g> 的 opacity，疊到的地方不會變更黑。
+  //   items＝BF.build 回來、帶 spec 的那些（用 ob.frame）；掛牆、平鋪、放在別件上、noShadow 的跳過。
+  function castShadows(room, items, F) {
+    var C = Object.assign({ k: 0.55, op: 0.24, soft: 0.028, softOp: 0.2, inner: 0.008, innerOp: 0.34 }, F.cast === true ? {} : F.cast);
+    var hull = window.ROOM_FURNITURE._kit.hull, cast = '', c1 = '', c2 = '';
+    items.forEach(function (ob) {
+      var sp = ob.spec; if (!sp || !ob.frame || sp.wall || sp.flat || sp.on || sp.noShadow) return;
+      (sp.parts || []).forEach(function (o) {
+        var c = (o.rotY || 0) * Math.PI / 180, cc = Math.cos(c), sc = Math.sin(c), X = o.x || 0, Z = o.z || 0, y0 = o.y || 0, y1 = y0 + (o.h || 0);
+        var cor = function (e) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (q) { var u = q[0] * ((o.w || 0) / 2 + e), v = q[1] * ((o.d || 0) / 2 + e); return ob.frame.at(X + u * cc - v * sc, Z + u * sc + v * cc, 0); }); };
+        var drop = function (w, y) { return room.project(w[0], 0, w[2] - y * C.k); }, pts = [];
+        cor(0).forEach(function (w) { pts.push(drop(w, y0), drop(w, y1)); });
+        cast += '<path d="' + polyD(hull(pts)) + '"/>';
+        if (y0 < 0.03) {
+          c1 += '<path d="' + polyD(cor(C.soft).map(function (w) { return room.project(w[0], 0, w[2]); })) + '"/>';
+          c2 += '<path d="' + polyD(cor(C.inner).map(function (w) { return room.project(w[0], 0, w[2]); })) + '"/>';
+        }
+      });
+    });
+    return '<g fill="' + F.shadow + '" opacity="' + C.op + '">' + cast + '</g><g fill="' + F.shadow + '" opacity="' + C.softOp + '">' + c1 + '</g><g fill="' + F.shadow + '" opacity="' + C.innerOp + '">' + c2 + '</g>';
+  }
+  // 一段 SVG 插進房間底圖的地板那組（clipFloor）最後面：被地板形狀裁、畫在所有家具和人底下
+  function toFloor(room, frag) {
+    var svg = room.svg, i0 = svg.indexOf('<g clip-path="url(#clipFloor'), i1 = i0 < 0 ? -1 : svg.indexOf('</g>', i0);
+    if (i1 < 0 || !frag) return room;
+    return Object.assign({}, room, { svg: svg.slice(0, i1) + frag + svg.slice(i1) });
+  }
+  function gradU(gid, a, b, stops) {   // userSpace 線性漸層：a→b，stops＝[[位置, 顏色, 不透明]]
+    return '<linearGradient id="' + gid + '" gradientUnits="userSpaceOnUse" x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '">' +
+      stops.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '" stop-opacity="' + s[2] + '"/>'; }).join('') + '</linearGradient>';
+  }
+  // 斜的邊（側牆牆腳、側牆在地板上那條線）要讓漸層的等高線跟那條邊平行：漸層從 pt 投到 A→B 線上的垂足走到 pt。
+  //   pt 取窄的那頭（離鏡頭遠），寬的那頭只是淡得早一點，不會在半路斷成一條硬邊。
+  function perp(A, B, pt) {
+    var ux = B[0] - A[0], uy = B[1] - A[1], n = Math.hypot(ux, uy) || 1; ux /= n; uy /= n;
+    var t = (pt[0] - A[0]) * ux + (pt[1] - A[1]) * uy;
+    return [[A[0] + ux * t, A[1] + uy * t], pt];
+  }
+  // 每面牆（已在牆形狀的 clip 裡）：靠牆角那頭一條軟暗影、牆腳一條軟暗影；側牆越往前（離鏡子那排燈越遠）越暗一點
+  function wallShade(w, F, cid, wallH) {
+    var o = '', side = w.key !== 'back', k = Math.min(0.45, F.corner / w.len);
+    var q = function (u0, u1, y0, y1) { return polyD([w.at(u0, y0), w.at(u1, y0), w.at(u1, y1), w.at(u0, y1)]); };
+    var ga = w.at(0, wallH * 0.5), gb = w.at(w.len, wallH * 0.5);
+    if (side) gb = [gb[0], ga[1]];   // 側牆：漸層走水平，等高線才是直的（跟牆角那條直線平行）
+    var st = side ? [[0, F.shadow, F.cornerOp], [k, F.shadow, 0], [0.55, F.shadow, 0], [1, F.shadow, F.sideFall]]
+                  : [[0, F.shadow, F.cornerOp], [k, F.shadow, 0], [1 - k, F.shadow, 0], [1, F.shadow, F.cornerOp]];
+    o += gradU(cid + 'sa', ga, gb, st) + '<path d="' + q(0, w.len, 0, wallH) + '" fill="url(#' + cid + 'sa)"/>';
+    var bp = perp(w.at(0, 0), w.at(w.len, 0), w.at(0, F.baseH));
+    o += gradU(cid + 'sb', bp[0], bp[1], [[0, F.shadow, F.baseOp], [0.4, F.shadow, F.baseOp * 0.35], [1, F.shadow, 0]]) + '<path d="' + q(0, w.len, 0, F.baseH) + '" fill="url(#' + cid + 'sb)"/>';
+    return o;
+  }
+  // 牆頂（三條＋前面矮牆頂）、前面矮牆正面、地板靠牆那圈。牆頂、矮牆的形狀直接拿 makeRoom 畫的那幾條 path（含圓角），不自己重算。
+  function finishRoom(room, svg, F, id, lw) {
+    var D = room.dims, P = room.project, FRONTH = 0.20, L = -D.w / 2, R = D.w / 2, d = D.d, H = D.wallH, fw = F.floorW;
+    var grab = function (re) { var m, o = []; while ((m = re.exec(svg))) o.push({ d: m[1], at: m.index }); return o; };
+    var rims = grab(/<path d="([^"]+)" fill="url\(#gRim[\w-]*\)"\/>/g), lips = grab(/<path d="([^"]+)" fill="url\(#gLipF[\w-]*\)"\/>/g);   // makeRoom 的 UID 是字母數字（k2）
+    var iCut = svg.lastIndexOf('</g>');   // 這之前的牆頂＝三面牆的頂；之後的＝前面矮牆頂（最後一段）
+    var rimA = rims.filter(function (r) { return r.at < iCut; }), rimB = rims.filter(function (r) { return r.at > iCut; });
+    var tx = 'url(#' + id + 'tx)', ln = function (a, b, col, wd, op) { return '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" stroke="' + col + '" stroke-width="' + f(wd) + '" stroke-linecap="round" opacity="' + op + '"/>'; };
+    var defs = '<defs>' + tilePat(id + 'tx', F.tile || HERE + 'tex/plaster.png', F.tileSize) +
+      (F.floor ? tilePat(id + 'wd', HERE + 'tex/wood.png', F.floor.tileSize || 220, 'scale(1 ' + (F.floor.squash || 0.45) + ')') : '') + '</defs>';
+    // 牆頂：細紋＋裡面那條邊亮（燈在房裡）＋外面那條邊暗一點（轉到看不到的外側面）；用牆頂自己的形狀裁，線畫在邊上只露一半
+    var clipA = '<clipPath id="' + id + 'ra">' + rimA.map(function (r) { return '<path d="' + r.d + '"/>'; }).join('') + '</clipPath>';
+    var rimsOut = clipA + rimA.map(function (r) { return '<path d="' + r.d + '" fill="' + tx + '" opacity="' + F.rimTexOp + '"/>'; }).join('') +
+      '<g clip-path="url(#' + id + 'ra)">' +
+      ln(P(D.iL, H, D.iB), P(D.iR, H, D.iB), F.hi, lw * 2.8, F.edgeOp) + ln(P(D.iL, FRONTH, D.iF), P(D.iL, H, D.iB), F.hi, lw * 2.8, F.edgeOp) + ln(P(D.iR, FRONTH, D.iF), P(D.iR, H, D.iB), F.hi, lw * 2.8, F.edgeOp) +
+      ln(P(L, H, d), P(R, H, d), F.shadow, lw * 2.4, F.outerOp) + ln(P(L, FRONTH, 0), P(L, H, d), F.shadow, lw * 2.4, F.outerOp) + ln(P(R, FRONTH, 0), P(R, H, d), F.shadow, lw * 2.4, F.outerOp) +
+      '</g>';
+    // 前面矮牆：正面細紋＋上亮下暗（下緣貼地那條最暗）；頂面細紋＋前緣一條亮邊（轉角倒圓的反光）＋裡面那條亮邊
+    var lip = '<linearGradient id="' + id + 'lf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + F.hi + '" stop-opacity="0.12"/><stop offset="0.3" stop-color="' + F.hi + '" stop-opacity="0"/><stop offset="0.6" stop-color="' + F.shadow + '" stop-opacity="0"/><stop offset="1" stop-color="' + F.shadow + '" stop-opacity="' + F.lipBotOp + '"/></linearGradient>';
+    lips.forEach(function (r) { lip += '<path d="' + r.d + '" fill="' + tx + '" opacity="' + F.lipTexOp + '"/><path d="' + r.d + '" fill="url(#' + id + 'lf)"/>'; });
+    if (rimB.length) {
+      lip += '<clipPath id="' + id + 'rb">' + rimB.map(function (r) { return '<path d="' + r.d + '"/>'; }).join('') + '</clipPath>';
+      lip += rimB.map(function (r) { return '<path d="' + r.d + '" fill="' + tx + '" opacity="' + F.rimTexOp + '"/>'; }).join('');
+      // 這段會進「最後一個 </g> 之後」那段（前牆抽出來最後畫靠那個切點），所以這裡不能有 </g>：clip 直接掛在線上
+      var cb = ' clip-path="url(#' + id + 'rb)"/>';
+      lip += (ln(P(L, FRONTH, 0), P(R, FRONTH, 0), F.hi, lw * 3, F.edgeOp) + ln(P(L, FRONTH, D.iF), P(R, FRONTH, D.iF), F.hi, lw * 2.4, F.edgeOp * 0.6)).split('/>').join(cb);
+    }
+    // 地板靠後牆、左右牆那圈：從牆腳往房裡淡掉（兩條在牆角疊起來，角落自然最暗）
+    var xm = (D.iL + D.iR) / 2, fl = '', st = [[0, F.shadow, F.floorOp], [0.35, F.shadow, F.floorOp * 0.4], [1, F.shadow, 0]];
+    var strip = function (k, pts, a, b) { fl += gradU(id + 'f' + k, a, b, st) + '<path d="' + polyD(pts) + '" fill="url(#' + id + 'f' + k + ')"/>'; };
+    var pl = perp(P(D.iL, 0, D.iF), P(D.iL, 0, D.iB), P(D.iL + fw, 0, D.iB)), pr = perp(P(D.iR, 0, D.iF), P(D.iR, 0, D.iB), P(D.iR - fw, 0, D.iB));
+    strip('b', [P(D.iL, 0, D.iB), P(D.iR, 0, D.iB), P(D.iR, 0, D.iB - fw), P(D.iL, 0, D.iB - fw)], P(xm, 0, D.iB), P(xm, 0, D.iB - fw));
+    strip('l', [P(D.iL, 0, D.iF), P(D.iL, 0, D.iB), P(D.iL + fw, 0, D.iB), P(D.iL + fw, 0, D.iF)], pl[0], pl[1]);
+    strip('r', [P(D.iR, 0, D.iF), P(D.iR, 0, D.iB), P(D.iR - fw, 0, D.iB), P(D.iR - fw, 0, D.iF)], pr[0], pr[1]);
+    return { defs: defs, rims: rimsOut, lip: lip, floor: fl };
   }
 
   // 後牆的舊痕：水漬（從牆頂往下淡掉）→ 掉漆（外圈新灰泥、裡面露底）→ 裂縫
@@ -265,6 +397,10 @@
       var P = function (a, b) { var w = d.plane === 'u' ? F.at(d.at, a, b) : d.plane === 'v' ? F.at(a, d.at, b) : F.at(a, b, d.at); return room.project(w[0], w[1], w[2]); };
       var r = rnd(d.seed || 1), A = d.a, B = d.b;
       if (d.type === 'tex') { g += texDecal(P, d, 'tx' + (++UID)); return; }
+      if (d.type === 'line') { var l0 = F.at(d.p[0][0], d.p[0][1], d.p[0][2]), l1 = F.at(d.p[1][0], d.p[1][1], d.p[1][2]); l0 = room.project(l0[0], l0[1], l0[2]); l1 = room.project(l1[0], l1[1], l1[2]);
+        g += '<line x1="' + f(l0[0]) + '" y1="' + f(l0[1]) + '" x2="' + f(l1[0]) + '" y2="' + f(l1[1]) + '" stroke="' + (d.color || '#fff') + '" stroke-width="' + f(lw * (d.w || 1)) + '" stroke-linecap="round" opacity="' + (d.op || 0.8) + '"/>'; return; }
+      if (d.type === 'grain') { var gq = [[A[0], B[0]], [A[1], B[0]], [A[1], B[1]], [A[0], B[1]]].map(function (q) { return P(q[0], q[1]); }), gpid = 'gr' + (++UID);
+        g += '<defs>' + tilePat(gpid, HERE + 'tex/' + (d.tile || 'fabric') + '.png', d.size || 60) + '</defs><path d="' + polyD(gq) + '" fill="url(#' + gpid + ')" opacity="' + (d.op || 0.4) + '"/>'; return; }
       if (d.type === 'patch') {
         var ca = (A[0] + A[1]) / 2, cb = (B[0] + B[1]) / 2, ha = (A[1] - A[0]) / 2, hb = (B[1] - B[0]) / 2, t = (d.rot || 0) * Math.PI / 180;
         var corner = function (k) { var x = k[0] * ha, y = k[1] * hb; return P(ca + x * Math.cos(t) - y * Math.sin(t), cb + x * Math.sin(t) + y * Math.cos(t)); };
@@ -296,7 +432,7 @@
     return '#' + ((1 << 24) + (m(r) << 16) + (m(gg) << 8) + m(b)).toString(16).slice(1);
   }
 
-  window.OFFICE_WALLS = { dress: dress, light: light, walls: walls, decals: decals };
+  window.OFFICE_WALLS = { dress: dress, light: light, walls: walls, decals: decals, castShadows: castShadows, toFloor: toFloor };
 })();
 
 // ----------------------------------------------------------------
@@ -343,7 +479,7 @@
 
     // ── 牆上：軟木板（名片盒／認識的人）
     { id: 'corkboard', entry: 'contacts', label: '軟木板 · 聯絡簿', wall: true,
-      at: { place: 'back', along: 1.52, gap: 0 },
+      at: { place: 'back', along: 1.85, gap: 0 },
       stack: true, name: '軟木板', w: 0.66, d: 0.04, h: 0.62, noShadow: true,
       colors: { frame: '#8a5a36', cork: '#c99a63', paper: '#f3ead8', photo: '#e9d9bf', pinR: '#d9574f', pinB: '#5f86c4', pinY: '#e5bd4a' },
       parts: [
@@ -400,17 +536,17 @@
     // ── 檔案櫃：三格抽屜，會拉開
     { id: 'filing', entry: 'trainees', label: '檔案櫃 · 練習生資料', at: { place: 'back', along: 2.94, gap: 0.12 },
       name: '舊鐵檔案櫃', w: 0.38, d: 0.32, h: 0.6,
-      colors: { metal: '#7b7889', inner: '#5c5968', handle: '#cdb98c', folder: '#e9c870', folder2: '#9cc0d8', foot: '#4a4855' },
+      colors: { metal: '#8fb5a8', inner: '#5f8378', handle: '#f0d79a', folder: '#f2d27a', folder2: '#a6cde6', foot: '#4f6a62' },
       doors: { top: { slide: 0.2 }, mid: { slide: 0.2 }, bot: { slide: 0.2 } },
       decals: [
-        { type: 'tex', file: 'scratch-01', plane: 'u', at: -0.002, c: [0.16, 0.4], s: 1.44, color: '#eeedf4', op: 0.95 },
-        { type: 'tex', file: 'scratch-05', plane: 'u', at: -0.002, c: [0.2, 0.2], s: 0.96, color: '#eeedf4', op: 0.95 },
-        { type: 'tex', file: 'rust-04', plane: 'u', at: -0.002, c: [0.24, 0.09], s: 0.83, color: '#8a4626', op: 0.85 },
-        { type: 'tex', file: 'rust-05', plane: 'u', at: -0.002, c: [0.07, 0.46], s: 0.90, color: '#8a4626', op: 0.85 },
-        { type: 'tex', file: 'scratch-03', plane: 'y', at: 0.602, c: [0.2, 0.16], s: 1.44, color: '#eeedf4', op: 0.95 },
-        { type: 'tex', file: 'scratch-07', plane: 'v', at: 0.322, c: [0.19, 0.49], s: 0.96, color: '#eeedf4', op: 0.95, door: 'top' },
-        { type: 'tex', file: 'scratch-04', plane: 'v', at: 0.322, c: [0.12, 0.31], s: 0.96, color: '#eeedf4', op: 0.95, door: 'mid' },
-        { type: 'tex', file: 'rust-01', plane: 'v', at: 0.322, c: [0.26, 0.1], s: 0.68, color: '#8a4626', op: 0.85, door: 'bot' } ],
+        { type: 'tex', file: 'scratch-01', plane: 'u', at: -0.002, c: [0.16, 0.4], s: 1.44, color: '#ffffff', op: 0.9 },
+        { type: 'tex', file: 'scratch-05', plane: 'u', at: -0.002, c: [0.2, 0.2], s: 0.96, color: '#ffffff', op: 0.9 },
+        { type: 'tex', file: 'rust-04', plane: 'u', at: -0.002, c: [0.24, 0.09], s: 0.83, color: '#b0643a', op: 0.8 },
+        { type: 'tex', file: 'rust-05', plane: 'u', at: -0.002, c: [0.07, 0.46], s: 0.90, color: '#b0643a', op: 0.8 },
+        { type: 'tex', file: 'scratch-03', plane: 'y', at: 0.602, c: [0.2, 0.16], s: 1.44, color: '#ffffff', op: 0.9 },
+        { type: 'tex', file: 'scratch-07', plane: 'v', at: 0.322, c: [0.19, 0.49], s: 0.96, color: '#ffffff', op: 0.9, door: 'top' },
+        { type: 'tex', file: 'scratch-04', plane: 'v', at: 0.322, c: [0.12, 0.31], s: 0.96, color: '#ffffff', op: 0.9, door: 'mid' },
+        { type: 'tex', file: 'rust-01', plane: 'v', at: 0.322, c: [0.26, 0.1], s: 0.68, color: '#b0643a', op: 0.8, door: 'bot' } ],
       parts: [
         { shape: 'box', x: 0.19, z: 0.015, y: 0.03, w: 0.38, d: 0.03, h: 0.57, color: 'metal', round: 0.15 },
         { shape: 'box', x: 0.012, z: 0.16, y: 0.03, w: 0.024, d: 0.32, h: 0.57, color: 'metal', round: 0.15 },
@@ -446,7 +582,7 @@
     // ── 落地鏡（右牆靠後，斜靠著）
     { id: 'mirror', at: { place: 'rightWall', along: 0.12, gap: 0.03 },
       name: '落地鏡', w: 0.3, d: 0.14, h: 0.62,
-      colors: { frame: '#a8774d', glass: '#cfdbe3', shine: '#eef4f7' },
+      colors: { frame: '#c89464', glass: '#dbe8ef', shine: '#f7fbfd' },
       parts: [
         { shape: 'box', x: 0.15, z: 0.1, y: 0, w: 0.28, d: 0.03, h: 0.6, color: 'frame', round: 0.25, tiltU: -10 },
         { shape: 'box', x: 0.15, z: 0.118, y: 0.025, w: 0.23, d: 0.006, h: 0.55, color: 'glass', round: 0.15, tiltU: -10 },
@@ -455,14 +591,14 @@
     // ── 保險箱（帳本）：門軸在左
     { id: 'safe', entry: 'ledger', label: '保險箱 · 帳本', at: { place: 'back', along: 2.8, gap: 0.62 },
       name: '小保險箱', w: 0.3, d: 0.28, h: 0.32,
-      colors: { body: '#86888f', door: '#9a9ca3', dial: '#d8c08a', inner: '#55565c', book: '#b85c4e', cash: '#9dc08b', foot: '#4a4855' },
+      colors: { body: '#7f9cc0', door: '#93afd2', dial: '#e7c77e', inner: '#5b6a80', book: '#d06a5a', cash: '#a6d394', foot: '#4f5c70' },
       doors: { door: { hinge: 'left', angle: 105 } },
       decals: [
-        { type: 'tex', file: 'scratch-02', plane: 'u', at: -0.002, c: [0.14, 0.18], s: 1.12, color: '#f0f0f4', op: 0.95 },
-        { type: 'tex', file: 'rust-03', plane: 'u', at: -0.002, c: [0.06, 0.27], s: 0.68, color: '#8a4626', op: 0.85 },
-        { type: 'tex', file: 'rust-06', plane: 'u', at: -0.002, c: [0.24, 0.12], s: 0.68, color: '#8a4626', op: 0.85 },
-        { type: 'tex', file: 'scratch-06', plane: 'y', at: 0.322, c: [0.15, 0.14], s: 0.96, color: '#f0f0f4', op: 0.95 },
-        { type: 'tex', file: 'scratch-08', plane: 'v', at: 0.284, c: [0.19, 0.18], s: 0.80, color: '#f0f0f4', op: 0.95, door: 'door' } ],
+        { type: 'tex', file: 'scratch-02', plane: 'u', at: -0.002, c: [0.14, 0.18], s: 1.12, color: '#ffffff', op: 0.9 },
+        { type: 'tex', file: 'rust-03', plane: 'u', at: -0.002, c: [0.06, 0.27], s: 0.68, color: '#b0643a', op: 0.8 },
+        { type: 'tex', file: 'rust-06', plane: 'u', at: -0.002, c: [0.24, 0.12], s: 0.68, color: '#b0643a', op: 0.8 },
+        { type: 'tex', file: 'scratch-06', plane: 'y', at: 0.322, c: [0.15, 0.14], s: 0.96, color: '#ffffff', op: 0.9 },
+        { type: 'tex', file: 'scratch-08', plane: 'v', at: 0.284, c: [0.19, 0.18], s: 0.80, color: '#ffffff', op: 0.9, door: 'door' } ],
       parts: [
         { shape: 'box', x: 0.15, z: 0.02, y: 0.02, w: 0.3, d: 0.04, h: 0.3, color: 'body', round: 0.2 },
         { shape: 'box', x: 0.015, z: 0.14, y: 0.02, w: 0.03, d: 0.28, h: 0.3, color: 'body', round: 0.2 },
@@ -481,7 +617,7 @@
     // ── 舊辦公桌：桌面＋鐵腳＋正面擋板（朝鏡頭）；人坐在後面
     { id: 'desk', at: DESK,
       name: '舊木辦公桌', w: 1.04, d: 0.5, h: 0.42,
-      colors: { top: '#a8784f', panel: '#8a5f3d', leg: '#4e4a4f', brace: '#6b676d' },
+      colors: { top: '#d4a476', panel: '#b98656', leg: '#6f6875', brace: '#8a8490' },
       parts: [
         { shape: 'box', x: 0.06, z: 0.06, y: 0, w: 0.04, d: 0.04, h: 0.39, color: 'leg', round: 0.2 },
         { shape: 'box', x: 0.98, z: 0.06, y: 0, w: 0.04, d: 0.04, h: 0.39, color: 'leg', round: 0.2 },
@@ -495,7 +631,7 @@
     // ── 辦公椅：桌子後面、面朝鏡頭
     { id: 'chair', at: { place: 'back', along: 0.72, gap: 0.98 },
       name: '舊辦公椅', w: 0.32, d: 0.3, h: 0.5,
-      colors: { seat: '#8e3446', base: '#4e4a4f', wheel: '#2f2d33' },
+      colors: { seat: '#a83e52', base: '#5e5864', wheel: '#3e3a44' },
       seat: { x: 0.16, z: 0.2, y: 0.22 },
       parts: [
         { shape: 'cyl', x: 0.16, z: 0.15, y: 0, w: 0.26, d: 0.26, h: 0.025, color: 'base', top: 0.4 },
@@ -511,7 +647,7 @@
     // ── 桌上：二手筆電。螢幕朝坐的人（朝後牆），鏡頭看到上蓋背面
     { id: 'laptop', entry: 'laptop', label: '筆電 · 論壇與週報', on: 'desk', at: { place: 'back', along: 0.06, gap: 1.5 },
       name: '二手筆電', w: 0.3, d: 0.24, h: 0.62,
-      colors: { shell: '#5d5f69', key: '#3e4048', screen: '#7fb3d1', sticker: '#e5bd4a' },
+      colors: { shell: '#8f95a6', key: '#5d6272', screen: '#8fc6e2', sticker: '#f2c94f' },
       parts: [
         { shape: 'box', x: 0.15, z: 0.1, y: 0.42, w: 0.28, d: 0.18, h: 0.016, color: 'shell', round: 0.3 },
         { shape: 'box', x: 0.15, z: 0.09, y: 0.436, w: 0.23, d: 0.11, h: 0.004, color: 'key', round: 0.2 },
@@ -534,7 +670,7 @@
   window.OFFICE_L1.push(
     { id: 'pipes', deco: true, wall: true, at: { place: 'back', along: 0, gap: 0 },
       name: '腳邊管線', w: 3.88, d: 0.08, h: 0.68, noShadow: true,
-      colors: { pipe: '#c48a58', pipe2: '#7f8a86', clip: '#4e4844' },
+      colors: { pipe: '#d99a62', pipe2: '#97aba3', clip: '#7a6a5e' },
       parts: [
         { shape: 'cyl', axis: 'u', x: 1.94, z: 0.05, y: 0.03, w: 3.88, d: 0.05, h: 0.05, color: 'pipe' },
         { shape: 'cyl', axis: 'u', x: 1.94, z: 0.035, y: 0.09, w: 3.88, d: 0.032, h: 0.032, color: 'pipe2' },
@@ -545,9 +681,9 @@
         { shape: 'cyl', x: 3.72, z: 0.04, y: 0.05, w: 0.036, d: 0.036, h: 0.63, color: 'pipe' },
         { shape: 'ball', x: 3.72, z: 0.04, y: 0.02, w: 0.05, d: 0.05, h: 0.05, color: 'pipe' },
         { shape: 'box', x: 3.72, z: 0.03, y: 0.4, w: 0.06, d: 0.06, h: 0.02, color: 'clip', round: 0.3 } ] },
-    { id: 'tube', deco: true, wall: true, at: { place: 'back', along: 1.59, gap: 0 },
+    { id: 'tube', deco: true, wall: true, at: { place: 'back', along: 1.83, gap: 0 },
       name: '燈管', w: 0.7, d: 0.05, h: 0.68, noShadow: true,
-      colors: { fix: '#8b7a6a', tube: '#fff4da' },
+      colors: { fix: '#b9a894', tube: '#fffaea' },
       parts: [
         { shape: 'box', x: 0.35, z: 0.015, y: 0.645, w: 0.7, d: 0.03, h: 0.025, color: 'fix', round: 0.3 },
         { shape: 'cyl', axis: 'u', x: 0.35, z: 0.035, y: 0.622, w: 0.64, d: 0.024, h: 0.024, color: 'tube' } ] },
@@ -566,6 +702,19 @@
   );
   // ── 門口小地墊（出門）：平鋪在門口內側，不擋路（flat）；點了＝出門
   window.OFFICE_L1.push(
+    { id: 'window', deco: true, wall: true, at: { place: 'back', along: 1.1, gap: 0 },
+      name: '窗框', w: 0.65, d: 0.07, h: 0.64, noShadow: true,
+      colors: { wood: '#c98f5a', sill: '#dba56e' },
+      parts: [
+        { shape: 'box', x: 0.325, z: 0.016, y: 0.6, w: 0.65, d: 0.032, h: 0.035, color: 'wood', round: 0.3 },
+        { shape: 'box', x: 0.325, z: 0.03, y: 0.262, w: 0.7, d: 0.06, h: 0.03, color: 'sill', round: 0.3 },
+        { shape: 'box', x: 0.018, z: 0.016, y: 0.29, w: 0.036, d: 0.032, h: 0.31, color: 'wood', round: 0.3 },
+        { shape: 'box', x: 0.632, z: 0.016, y: 0.29, w: 0.036, d: 0.032, h: 0.31, color: 'wood', round: 0.3 },
+        { shape: 'box', x: 0.325, z: 0.014, y: 0.29, w: 0.022, d: 0.024, h: 0.31, color: 'wood', round: 0.3 },
+        { shape: 'box', x: 0.325, z: 0.014, y: 0.44, w: 0.58, d: 0.024, h: 0.02, color: 'wood', round: 0.3 } ] }
+  );
+  // ── 門口小地墊（出門）：平鋪在門口內側，不擋路（flat）；點了＝出門
+  window.OFFICE_L1.push(
     { id: 'doormat', entry: 'out', label: '出門', flat: true, at: { place: 'back', along: -0.62, gap: 2.24 },
       name: '門口地墊', w: 0.64, d: 0.34, h: 0.02, noShadow: true,
       colors: { mat: '#7a5a3c', edge: '#5e4330', stripe: '#c9a56e' },
@@ -579,31 +728,39 @@
   );
   // 牆皮＋光（look）：後牆 u＝從左角量（白板 0.22～1.0、軟木板 1.52～2.18、檔案櫃 3.06～3.44）
   window.OFFICE_L1_LOOK = {
+    // 白天卡通光：奶油白牆＋淺磚粉腰牆、白色亮邊、淺蜂蜜地板；影子淡、偏藍紫；不打暖色、不壓四角。舊痕照舊，顏色淡一點。
+    paint: '#ecdcc2', paintSide: '#e2cfb2', wain: '#cf9883', wainSide: '#c38b77', trim: '#f4e4ca', base: '#b68770',
     // 遮罩（c＝[u 從左角, y 高]）；舊的 peel／stains／cracks（程式生的圈）不用了
     tex: [
-      { file: 'peel-01', c: [1.26, 0.45], s: 1.02, edge: '#efe0c2', color: '#b49c7e' },
-      { file: 'peel-04', c: [2.42, 0.5], s: 1.19, edge: '#efe0c2', color: '#b49c7e' },
-      { file: 'peel-05', c: [3.66, 0.52], s: 1.53, edge: '#efe0c2', color: '#b49c7e' },
-      { file: 'peel-06', c: [0.1, 0.58], s: 1.36, edge: '#efe0c2', color: '#b49c7e' },
-      { file: 'peel-06', c: [1.9, 0.17], s: 0.85, edge: '#b0686e', color: '#d9c3a2' },
-      { file: 'stain-01', c: [2.45, 0.47], s: 1.25, color: '#7a5a38', op: 0.6 },
-      { file: 'stain-02', c: [0.6, 0.55], s: 1.12, color: '#7a5a38', op: 0.6 },
-      { file: 'crack-02', c: [1.36, 0.57], s: 0.68, color: '#7d6048', op: 0.9 },
-      { file: 'crack-03', c: [3.55, 0.36], s: 0.60, color: '#7d6048', op: 0.9 },
-      { file: 'grime-01', c: [0.9, 0.13], s: 1.00, color: '#231315', op: 0.75 },
-      { file: 'grime-02', c: [2.9, 0.13], s: 1.00, color: '#231315', op: 0.75 } ],
-    glows: [{ at: [0, 0.6, 2.82], r: 0.9, color: '#ffe2a8', op: 0.4 }, { at: [0, 0, 2.2], r: 1.5, flat: 0.35, color: '#ffd28a', op: 0.22 },
-            { at: [-1.88, 0.45, 1.9], r: 0.35, color: '#ffd28a', op: 0.5 }, { at: [1.88, 0.45, 1.9], r: 0.35, color: '#ffd28a', op: 0.5 }],
-    rim: ['#dcc29e', '#c9ab86', '#cdb08b', '#b79870'],
-    warm: 0.22, vignette: 0.5
+      { file: 'peel-01', c: [2.58, 0.45], s: 1.02, edge: '#fbf2df', color: '#d4bd9c' },
+      { file: 'peel-04', c: [1.8, 0.45], s: 1.19, edge: '#fbf2df', color: '#d4bd9c' },
+      { file: 'peel-05', c: [3.66, 0.52], s: 1.53, edge: '#fbf2df', color: '#d4bd9c' },
+      { file: 'peel-06', c: [0.1, 0.58], s: 1.36, edge: '#fbf2df', color: '#d4bd9c' },
+      { file: 'peel-06', c: [1.9, 0.17], s: 0.85, edge: '#eebcaa', color: '#f3e3c6' },
+      { file: 'stain-01', c: [2.96, 0.45], s: 1.25, color: '#b8966c', op: 0.45 },
+      { file: 'stain-02', c: [0.6, 0.55], s: 1.12, color: '#b8966c', op: 0.45 },
+      { file: 'crack-02', c: [1.04, 0.5], s: 0.68, color: '#a6856a', op: 0.85 },
+      { file: 'crack-03', c: [3.55, 0.36], s: 0.60, color: '#a6856a', op: 0.85 },
+      { file: 'grime-01', c: [0.9, 0.13], s: 1.00, color: '#9c6e5c', op: 0.4 },
+      { file: 'grime-02', c: [2.9, 0.13], s: 1.00, color: '#9c6e5c', op: 0.4 } ],
+    glows: [],   // 不要模糊光暈（會讓畫面糊）
+    rim: ['#f9efdf', '#ecdcc4', '#f4e7d2', '#dfcbae'],
+    windows: [{ u0: 1.136, u1: 1.714, y0: 0.29, y1: 0.6, sky: ['#8ec9ee', '#c4e6f7', '#eef6ee'], hill: '#b3d6a0', hill2: '#86b77a', water: '#9fd0e6', lamp: '#fff4d0' }],
+    floorCol: ['#bd9067', '#cfa57b', '#a27852'],
+    // 清楚不糊：牆面細紋、牆角牆腳的漸層暗影都關掉，只留牆頂亮邊和硬邊影子
+    finish: { shadow: '#6a5a86', hi: '#fff3e0', texOp: 0, rimTexOp: 0, lipTexOp: 0, corner: 0.22, cornerOp: 0, baseOp: 0, sideFall: 0,
+      floorW: 0.12, floorOp: 0, edgeOp: 0.7, outerOp: 0.18, lipBotOp: 0.14,
+      floor: { light: '#fff1dc', warm: '#b9764a', tone: 0.03, grain: 0.001, seamOp: 0.45 },   // 木紋小圖幾乎不用、板縫清楚
+      cast: { k: 0.5, op: 0.17, softOp: 0, innerOp: 0.3 } },
+    warm: 0, vignette: 0
   };
   // 現成家具（os_room_kit.js）：破沙發（左牆、換成舊酒紅）
   window.OFFICE_L1_RF = [
-    { id: 'sofa', type: 'sofa', opt: { place: 'leftWall', along: 1.2, colors: { frame: '#8e3a4a', seat: '#a34a5a', back: '#9a4252', leg: '#5a3a28', pillow: '#c9a77a', trim: '#7a2f3d' } },
+    { id: 'sofa', type: 'sofa', opt: { place: 'leftWall', along: 1.2, edgeK: -0.1, colors: { frame: '#a8424f', seat: '#b9505d', back: '#b04856', leg: '#7a4c34', pillow: '#f0cf98', trim: '#8e3646' } },
       // 補丁（sofa 的 _frame：u 沿牆 0～1.15、v 離牆 0～0.58；扶手寬 0.14 高 0.37、坐墊頂 0.25、靠墊正面 v 0.3）
       decals: [
-        { type: 'tex', file: 'wear-01', plane: 'u', at: 1.151, c: [0.4, 0.27], s: 0.77, color: '#e0a9ae', op: 0.7 },
-        { type: 'tex', file: 'wear-02', plane: 'y', at: 0.251, c: [0.4, 0.42], s: 0.70, color: '#e0a9ae', op: 0.7 },
+        { type: 'tex', file: 'wear-01', plane: 'u', at: 1.151, c: [0.4, 0.27], s: 0.77, color: '#f7cfcf', op: 0.35 },
+        { type: 'tex', file: 'wear-02', plane: 'y', at: 0.251, c: [0.4, 0.42], s: 0.70, color: '#f7cfcf', op: 0.35 },
         { type: 'patch', plane: 'u', at: 1.152, a: [0.2, 0.36], b: [0.12, 0.24], color: '#c9a77a', stitch: '#f1e2c2', rot: -6 },
         { type: 'patch', plane: 'y', at: 0.252, a: [0.72, 0.86], b: [0.36, 0.48], color: '#8d8a6a', stitch: '#efe2c4', rot: 10 },
         { type: 'patch', plane: 'v', at: 0.302, a: [0.7, 0.82], b: [0.33, 0.42], color: '#b98d63', stitch: '#f1e2c2', rot: 4 } ] }
@@ -690,11 +847,16 @@
   window.OFFICE_L2_LOOK = {
     paint: '#efd6c6', paintSide: '#e0c4b2', wain: '#6f3b4f', wainSide: '#603345', trim: '#d1a37e', base: '#4a2433', wainH: 0.22,
     windows: [{ u0: 2.486, u1: 3.364, y0: 0.29, y1: 0.6 }],
-    glows: [{ at: [0, 0.6, 2.82], r: 1.0, color: '#ffe6bc', op: 0.32 }, { at: [0, 0, 1.8], r: 1.6, flat: 0.35, color: '#ffe0b0', op: 0.18 },
-            { at: [-1.88, 0.45, 1.9], r: 0.35, color: '#ffd28a', op: 0.45 }, { at: [1.88, 0.45, 1.9], r: 0.35, color: '#ffd28a', op: 0.45 },
-            { at: [0.95, 0.45, 2.82], r: 0.55, color: '#d9a8d0', op: 0.22 }],
+    glows: [],
     rim: ['#ecd3c4', '#d9bcaa', '#dcbfad', '#c6a593'],
-    warm: 0.08, vignette: 0.25
+    floorCol: ['#b98a62', '#cb9f76', '#9c7350'],
+    // 清楚不糊（同第 1 級）：沒有模糊光暈、暖色濾層、暗角；牆面細紋和牆角霧影關掉；地板一片片木板＋清楚板縫；硬邊影子
+    finish: { shadow: '#5a4a78', hi: '#fff3e8', texOp:0, rimTexOp: 0, lipTexOp: 0, corner: 0.22, cornerOp: 0, baseOp: 0, sideFall: 0,
+      floorW: 0.12, floorOp: 0, edgeOp: 0.7,
+      floor: { light: '#fff1dc', warm: '#b9764a', tone: 0.03, grain: 0.001, seamOp: 0.45 },
+      cast:
+            { k: 0.5, op: 0.17, softOp: 0, innerOp: 0.3 } },
+    warm: 0, vignette: 0
   };
 
   // ================================================================
@@ -837,17 +999,22 @@
     cones: [0.5, 1.25, 1.95, 2.65].map(function (u) { return { u: u, y0: 0.63, y1: 0.12, w0: 0.06, w1: 0.5, color: '#ffb35a', op: 0.55 }; }),
     glows: [{ at: [-1.74, 0.62, 3.12], r: 0.14, color: '#ffc46e', op: 0.8 }, { at: [-0.99, 0.62, 3.12], r: 0.14, color: '#ffc46e', op: 0.8 },
             { at: [-0.29, 0.62, 3.12], r: 0.14, color: '#ffc46e', op: 0.8 }, { at: [0.41, 0.62, 3.12], r: 0.14, color: '#ffc46e', op: 0.8 },
-            { at: [-2.22, 0.36, 2.59], r: 0.28, flat: 1.5, color: '#ffae4a', op: 0.7 }, { at: [-2.22, 0.36, 1.84], r: 0.28, flat: 1.5, color: '#ffae4a', op: 0.7 },
-            { at: [0, 0, 1.8], r: 1.8, flat: 0.35, color: '#ffe0b0', op: 0.14 }, { at: [1.6, 0, 2.2], r: 1.2, flat: 0.4, color: '#d9a0c8', op: 0.22 }],
+            { at: [-2.22, 0.36, 2.59], r: 0.28, flat: 1.5, color: '#ffae4a', op: 0.7 }, { at: [-2.22, 0.36, 1.84], r: 0.28, flat: 1.5, color: '#ffae4a', op: 0.7 }],
     rim: ['#c48a62', '#a8704e', '#b37b57', '#94603f'],
-    warm: 0.1, vignette: 0.3
+    floorCol: ['#9a6a48', '#ad7c57', '#7d5338'],
+    // 清楚不糊（同第 1 級）：沒有模糊光暈、暖色濾層、暗角；牆面細紋和牆角霧影關掉；地板一片片木板＋清楚板縫；硬邊影子
+    finish: { shadow: '#3a2040', hi: '#ffd9b0', texOp:0, rimTexOp: 0, lipTexOp: 0, corner: 0.22, cornerOp: 0, baseOp: 0, sideFall: 0,
+      floorW: 0.12, floorOp: 0, edgeOp: 0.7,
+      floor: { light: '#fff1dc', warm: '#b9764a', tone: 0.03, grain: 0.001, seamOp: 0.45 },
+      cast: { k: 0.5, op: 0.17, softOp: 0, innerOp: 0.3 } },
+    warm: 0, vignette: 0
   };
 
   // 各級一覽：room＝房間大小（沒寫＝4.2×3.0）、people＝小人站哪
   window.OFFICE_LV = {
-    1: { blocks: window.OFFICE_L1, rf: window.OFFICE_L1_RF, look: window.OFFICE_L1_LOOK, people: [{ x: 0.78, z: 0.95 }] },
-    2: { blocks: window.OFFICE_L2, rf: window.OFFICE_L2_RF, look: window.OFFICE_L2_LOOK, people: [{ x: 0.42, z: 0.5 }] },
-    3: { room: { w: 4.8, d: 3.3 }, blocks: window.OFFICE_L3, rf: window.OFFICE_L3_RF, look: window.OFFICE_L3_LOOK, people: [{ x: 0.4, z: 1.0 }] }
+    1: { room: { floor: 'oak' }, bg: '#d6c3a8', edgeK: -0.48, blocks: window.OFFICE_L1, rf: window.OFFICE_L1_RF, look: window.OFFICE_L1_LOOK, people: [{ x: 0.78, z: 0.95 }] },
+    2: { room: { floor: 'oak' }, bg: '#dcc8b8', edgeK: -0.48, blocks: window.OFFICE_L2, rf: window.OFFICE_L2_RF, look: window.OFFICE_L2_LOOK, people: [{ x: 0.42, z: 0.5 }] },
+    3: { room: { w: 4.8, d: 3.3, floor: 'oak' }, bg: '#cdb39c', edgeK: -0.48, blocks: window.OFFICE_L3, rf: window.OFFICE_L3_RF, look: window.OFFICE_L3_LOOK, people: [{ x: 0.4, z: 1.0 }] }
   };
 })();
 
@@ -910,7 +1077,8 @@
         [].concat.apply([], SPOT.map(function (u) { return [
           { shape: 'box', x: u, z: 0.045, y: 0.62, w: 0.012, d: 0.012, h: 0.04, color: 'rail', round: 0.3 },
           { shape: 'cyl', x: u, z: 0.06, y: 0.575, w: 0.06, d: 0.06, h: 0.055, color: 'can', top: 0.75 },
-          { shape: 'ball', x: u, z: 0.06, y: 0.565, w: 0.05, d: 0.05, h: 0.022, color: 'glass' } ]; }))) },
+          { shape: 'ball', x: u, z: 0.06, y: 0.565, w: 0.05, d: 0.05, h: 0.022, color: 'glass' } ]; }))),
+      decals: [{ type: 'line', p: [[0.82, 0.038, 0.664], [3.68, 0.038, 0.664]], color: '#ffdcb4', w: 1.1, op: 0.75 }] },
     // ── 壁燈：後牆兩角各一盞＋左右牆各一盞（辦公室第 1 級那款）
     re(L1.sconceL, { id: 'sconceBL', at: { place: 'back', along: 0.14, gap: 0 } }),
     re(L1.sconceL, { id: 'sconceBR', at: { place: 'back', along: 4.26, gap: 0 } }),
@@ -932,7 +1100,8 @@
         { shape: 'cyl', x: 0.15, z: 0.15, y: 0.05, w: 0.016, d: 0.016, h: 0.48, color: 'metal' },
         { shape: 'cyl', x: 0.15, z: 0.15, y: 0.5, w: 0.026, d: 0.026, h: 0.02, color: 'cu' },
         { shape: 'cyl', x: 0.15, z: 0.17, y: 0.52, w: 0.03, d: 0.03, h: 0.07, color: 'mic', top: 1.3, tiltU: 30 },
-        { shape: 'ball', x: 0.15, z: 0.195, y: 0.585, w: 0.045, d: 0.045, h: 0.045, color: 'grill' } ] },
+        { shape: 'ball', x: 0.15, z: 0.195, y: 0.585, w: 0.045, d: 0.045, h: 0.045, color: 'grill' } ],
+      decals: [{ type: 'line', p: [[0.146, 0.158, 0.07], [0.146, 0.158, 0.49]], color: '#efe6ec', w: 1.1, op: 0.8 }] },
     // ── 器材箱：右後；酒紅箱身＋上蓋、四角銅護角、正面兩個銅扣、底下四顆輪子（銅邊條用貼花）
     { id: 'case', at: { place: 'back', along: 3.08, gap: 0.66 },
       name: '器材箱', w: 0.52, d: 0.34, h: 0.36,
@@ -967,7 +1136,10 @@
         { shape: 'box', x: 0.75, z: 0.2, y: 0, w: 0.035, d: 0.035, h: 0.2, color: 'wood', round: 0.3 },
         { shape: 'box', x: 0.4, z: 0.12, y: 0.06, w: 0.72, d: 0.18, h: 0.02, color: 'wood', round: 0.3 },
         { shape: 'box', x: 0.4, z: 0.12, y: 0.2, w: 0.8, d: 0.24, h: 0.025, color: 'wood', round: 0.25 },
-        { shape: 'box', x: 0.4, z: 0.12, y: 0.225, w: 0.78, d: 0.23, h: 0.045, color: 'cushion', round: 0.6 } ] },
+        { shape: 'box', x: 0.4, z: 0.12, y: 0.225, w: 0.78, d: 0.23, h: 0.045, color: 'cushion', round: 0.6 } ],
+      decals: [
+        { type: 'grain', tile: 'fabric', plane: 'y', at: 0.27, a: [0.05, 0.75], b: [0.03, 0.21], op: 0.3, size: 40 },
+        { type: 'grain', tile: 'fabric', plane: 'v', at: 0.236, a: [0.05, 0.75], b: [0.232, 0.262], op: 0.28, size: 40 } ] },
     // ── 門口小地墊（出門）：前面門口正中間（辦公室第 3 級同一塊、同大小房間）
     re(L3.doormat, { id: 'doormat' })
   ];
@@ -978,12 +1150,16 @@
     slats: [{ u0: 0.2, u1: 0.74, y0: 0.06, y1: 0.62 }, { u0: 3.74, u1: 4.28, y0: 0.06, y1: 0.62 },
             { wall: 'left', u0: 0.15, u1: 0.75, y0: 0.06, y1: 0.55 }, { wall: 'right', u0: 0.15, u1: 0.75, y0: 0.06, y1: 0.55 }],
     cones: SPOT.map(function (u) { return { u: u, y0: 0.57, y1: 0.06, w0: 0.08, w1: 0.6, color: '#ffc98a', op: 0.4 }; }),
-    glows: SPOT.map(function (u) { return { at: [u - 2.24, 0, 2.6], r: 0.7, flat: 0.3, color: '#ffd9a8', op: 0.28 }; }).concat([
+    glows: [
       { at: [-2.1, 0.43, 3.1], r: 0.25, color: '#ffd28a', op: 0.55 }, { at: [2.02, 0.43, 3.1], r: 0.25, color: '#ffd28a', op: 0.55 },
-      { at: [-2.22, 0.43, 2.14], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.55 }, { at: [2.22, 0.43, 2.14], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.55 },
-      { at: [0, 0, 1.4], r: 1.8, flat: 0.35, color: '#ffe0b0', op: 0.12 }]),
+      { at: [-2.22, 0.43, 2.14], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.55 }, { at: [2.22, 0.43, 2.14], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.55 }],
     rim: ['#b98088', '#a06a73', '#a87079', '#8e5a63'],
-    warm: 0.12, vignette: 0.32
+    // 牆面質感（OFFICE_WALLS 的 look.finish）：細紋小圖＋牆角牆腳偏深紫紅的軟暗影＋牆頂亮邊；只有練習室開
+    // 清楚不糊：牆角／牆腳／側牆漸暗／地上牆腳那圈的霧影關掉、投影外圈那層軟影關掉；牆面細紋、木板、硬邊投影＋接觸陰影留著
+    finish: { shadow: '#3d1830', hi: '#ffe6ea', cornerOp:0, baseOp: 0, sideFall: 0, floorW: 0.13, floorOp: 0,
+      floor: { light: '#fff1d6', warm: '#a4471c', tone: 0.05, grain: 0.32, seamOp: 0.45 },   // 木板一片片深淺＋木紋小圖；板縫清楚
+      cast: { k: 0.55, op: 0.24, softOp: 0, innerOp: 0.3 } },
+    warm: 0, vignette: 0
   };
 
   // 坐長凳＝共用坐下段（RF.actionSeat／installAction 的 sit、land），時間軸同廚房那份 sitChair（餐椅），
@@ -1066,7 +1242,7 @@
 
   var SHOW_V = [[-0.85, 1.55], [-0.1, 1.0], [0.65, 1.55], [-1.5, 2.1], [1.3, 2.1]];
   window.OFFICE_LV = window.OFFICE_LV || {};
-  window.OFFICE_LV.rehearsal = { room: { w: 4.8, d: 3.3, floor: 'oak' }, blocks: BLOCKS, rf: [], look: LOOK,
+  window.OFFICE_LV.rehearsal = { room: { w: 4.8, d: 3.3, floor: 'oak' }, bg: '#d9c0bd', edgeK: -0.48, blocks: BLOCKS, rf: [], look: LOOK,
     // 第 1 位用 cast 第一位（同辦公室）；其他幾位寫 cast＝rt.cast() 的 id
     people: [{ x: -0.1, z: 1.4 }, { x: -1.15, z: 0.75, cast: 'traveler-man' }, { x: 0.95, z: 0.7, cast: 'fashion-man' },
              { x: -0.75, z: 2.35, cast: 'street-man' }, { x: 0.85, z: 2.2, cast: 'student-boy' }],
@@ -1110,7 +1286,11 @@
   // ── 牆皮：暖杏色牆＋玫瑰木細踢腳＋銅色牆頂（三間同一套）
   var LOOK = {
     paint: '#dcae8e', paintSide: '#cc9d80', wain: '#93584f', wainSide: '#834c45', wainH: 0.035, trim: CU, base: '#5e3430',
-    rim: ['#c99080', '#b07868', '#b98274', '#9a6558'], warm: 0.08, vignette: 0.28
+    rim: ['#c99080', '#b07868', '#b98274', '#9a6558'],
+    // 清楚不糊（同辦公室、練習室 12/07）：不打暖色、不壓四角；牆面細紋和牆角牆腳霧影不開；地板一片片木板＋清楚板縫、牆頂亮邊
+    finish: { shadow: '#4a2a2c', hi: '#fff0e0', texOp: 0, rimTexOp: 0, lipTexOp: 0, cornerOp: 0, baseOp: 0, sideFall: 0, floorOp: 0, edgeOp: 0.7,
+      floor: { light: '#fff1dc', warm: '#b9764a', tone: 0.03, grain: 0.001, seamOp: 0.45 } },
+    warm: 0, vignette: 0
   };
   function look(over) { return Object.assign({}, LOOK, over); }
 
@@ -1142,7 +1322,9 @@
       var R = S.makeRoom(Object.assign({ wallH: 0.68, window: false }, spec));   // 前面留門口（不 closedFront）：三間的入口都在前面正中
       if (dress) R = dress(R);   // 淋浴間：浴室那套磁磚牆（RF.dressBathroom）換色
       else if (window.OFFICE_WALLS) R = window.OFFICE_WALLS.dress(R, lk);
-      return bakeDeco(R, key, deco);
+      R = bakeDeco(R, key, deco);
+      R.crispShadow = true;   // 家具底下的影子不糊開（os_room_kit.js 的 _shadowUnder、os_room_blocks.js 的快取 key 認這個；各件家具自己畫的影子要由組裝房間的那層拿掉 blur）
+      return R;
     };
   }
   function lighter(lk) { return function (R) { return window.OFFICE_WALLS ? window.OFFICE_WALLS.light(R, lk) : ''; }; }
@@ -1152,9 +1334,7 @@
   var BED = { w: 4.2, d: 3.2, floor: 'walnut' };
   var BED_WIN = { u0: 1.62, u1: 2.26, y0: 0.4, y1: 0.63 };   // 窗開高一點：床頭板 0.56 會擋住下半
   var BED_LOOK = look({ windows: [{ u0: BED_WIN.u0, u1: BED_WIN.u1, y0: BED_WIN.y0, y1: BED_WIN.y1, scene: 'city', seed: 3 }],
-    glows: [{ at: [0, 0.5, 3.02], r: 0.35, color: '#ffe0b0', op: 0.25 },
-            { at: [-1.92, 0.43, 2.44], r: 0.22, flat: 1.4, color: '#ffd28a', op: 0.4 }, { at: [1.92, 0.43, 2.44], r: 0.22, flat: 1.4, color: '#ffd28a', op: 0.32 },
-            { at: [0, 0, 1.5], r: 1.6, flat: 0.35, color: '#ffe0b0', op: 0.12 }] });
+    glows: [{ at: [-1.92, 0.43, 2.44], r: 0.22, flat: 1.4, color: '#ffd28a', op: 0.4 }, { at: [1.92, 0.43, 2.44], r: 0.22, flat: 1.4, color: '#ffd28a', op: 0.32 }] });
   var BED_DECO = [curtains('curtain', BED_WIN.u0, BED_WIN.u1, BED_WIN.y0, BED_WIN.y1)].concat(sconces([['leftWall', 0.6], ['rightWall', 0.6]]));   // 後牆的會被床頭板擋住，只掛兩側
   var WOOD = { wood: '#a8704a', top: '#c48a5c', knob: '#6e4228' };
   function bedDefault() {
@@ -1176,8 +1356,7 @@
   var COM = { w: 4.6, d: 3.3, floor: 'walnut' };
   var COM_WIN = { u0: 0.16, u1: 0.72, y0: 0.24, y1: 0.56 };   // 窗簾右片到 0.87，左門從 0.92 起不疊到
   var COM_LOOK = look({ windows: [{ u0: COM_WIN.u0, u1: COM_WIN.u1, y0: COM_WIN.y0, y1: COM_WIN.y1, scene: 'city', seed: 5 }],
-    glows: [{ at: [-2.12, 0.43, 2.6], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.5 }, { at: [2.12, 0.43, 2.6], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.5 },
-            { at: [0, 0, 1.6], r: 1.9, flat: 0.35, color: '#ffe0b0', op: 0.12 }] });
+    glows: [{ at: [-2.12, 0.43, 2.6], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.5 }, { at: [2.12, 0.43, 2.6], r: 0.25, flat: 1.4, color: '#ffd28a', op: 0.5 }] });
   var COM_DECO = [curtains('curtain', COM_WIN.u0, COM_WIN.u1, COM_WIN.y0, COM_WIN.y1)].concat(sconces([['leftWall', 0.5], ['rightWall', 0.5]]));
   function commonDefault() {
     return [
@@ -1201,7 +1380,7 @@
   //   牆、地板走浴室那套磁磚（RF.dressBathroom）換成米色牆磚＋玫瑰棕地磚；後牆右角玻璃淋浴間（showerStall＝RF.bathtub stall 模式）、
   //   左牆馬桶（靠後）＋洗手台鏡櫃、右牆毛巾架（淋浴間前面）、前面門口地墊＝回客廳。
   var SHW = { w: 3.4, d: 2.8, floor: 'tile' };
-  var SHW_LOOK = look({ paint: '#efdcc6', paintSide: '#e3cfb8', glows: [{ at: [0, 0, 1.4], r: 1.4, flat: 0.35, color: '#ffe8c8', op: 0.14 }] });
+  var SHW_LOOK = look({ paint: '#efdcc6', paintSide: '#e3cfb8', glows: [] });
   var SHW_TILE = { floorBack: '#a8766d', floorFront: '#bb8d82', floorLine: '#8a5b52', wall: '#e9d2bb', wallSide: '#dcc3a9', wallLine: '#c9a88a', trim: '#f3e6d4' };
   function showerDress(R) { var RF = window.ROOM_FURNITURE; return RF && RF.dressBathroom ? RF.dressBathroom(R, { colors: SHW_TILE }) : R; }
   var STALL_COL = { tile: '#f3e6d4', tileLow: '#e9d2bb', tileLine: '#c9a88a', tileLine2: '#dcc6ac', rim: '#efe5d8', inner: '#b88a80', wood: '#c48a5c', bottleB: '#c97f88' };

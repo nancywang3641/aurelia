@@ -474,7 +474,7 @@
     function _shadowUnder(room, F, W, L, id, op) {
         var pxm = room.personH / 1.7, sh = [F.at(-0.02, -0.01, 0), F.at(W + 0.02, -0.01, 0), F.at(W + 0.02, L + 0.04, 0), F.at(-0.02, L + 0.04, 0)].map(function (p) { return room.project(p[0], p[1], p[2]); });
         return '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.025) + '"/></filter></defs>' +
-            '<path d="' + roundPath(sh, pxm * 0.03) + '" fill="#2b1a0c" opacity="' + (op || 0.2) + '" filter="url(#' + id + 'b)"/>';
+            '<path d="' + roundPath(sh, pxm * 0.03) + '" fill="#2b1a0c" opacity="' + (op || 0.2) + '"' + (room.crispShadow ? '' : ' filter="url(#' + id + 'b)"') + '/>';
     }
     // 🖼 掛牆畫作透視貼圖小工具：把上傳圖片（dataURL）用仿射 matrix 貼進牆面四點梯形並裁切
     function _wallImgSvg(id, q0, q1, q2, q3, src) {

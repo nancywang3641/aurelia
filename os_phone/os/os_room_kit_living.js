@@ -39,7 +39,7 @@
         var place = opt.place === 'rightWall' ? 'rightWall' : 'leftWall', along = opt.along != null ? opt.along : _alongFor(room, W, gap);
         var F = wallLine(room, place, along, W, gap);
         var C = Object.assign({ frame: '#f6efe2', seat: '#bcd3a8', back: '#d3e3c3', leg: '#c98e58', pillow: '#fbf6ec', trim: '#a9c793' }, opt.colors || {});
-        var lit = function (c, e) { return { top: c, side: shade(c, -0.1), front: shade(c, -0.24), edge: shade(c, e) }; };
+        var lit = function (c, e) { return { top: c, side: shade(c, -0.1), front: shade(c, -0.24), edge: shade(c, e + (opt.edgeK || 0)) }; };
         var fr = lit(C.frame, -0.36), seat = lit(C.seat, -0.4), back = lit(C.back, -0.38), leg = tone(C.leg), pil = { top: C.pillow, side: shade(C.pillow, -0.08), front: shade(C.pillow, -0.18), edge: shade(C.trim, -0.15) };
         var id = 'rf' + (++_rfState.UIDN), g = '', AW = small ? 0.12 : 0.14, LEG = 0.05, SEAT = 0.23, ARM = 0.37, BACK = 0.54;
         function S(p) { return room.project(p[0], p[1], p[2]); }

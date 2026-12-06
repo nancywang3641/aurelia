@@ -33,7 +33,7 @@
     function sgnpow(c, e) { return (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), e); }
     function f2(n) { return Math.round(n * 100) / 100; }
     function colOf(spec, c) { var v = (spec.colors && spec.colors[c]) || c; return /^#[0-9a-f]{6}$/i.test(v || '') ? v : '#f6efe2'; }
-    function lit(K, c) { return { top: c, side: K.shade(c, -0.1), front: K.shade(c, -0.24), edge: K.shade(c, -0.38) }; }
+    function lit(K, c, ek) { return { top: c, side: K.shade(c, -0.1), front: K.shade(c, -0.24), edge: K.shade(c, ek || -0.38) }; }
     function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
     function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
     function nrm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -190,7 +190,7 @@
     }
 
     function part(room, F, spec, o, K, mv) {
-        var col = lit(K, colOf(spec, o.color)), sh = o.shape || 'box', mesh;
+        var col = lit(K, colOf(spec, o.color), spec.edgeK), sh = o.shape || 'box', mesh;
         if (o.flatShade) col = Object.assign({}, col, { front: col.side });   // 朝鏡頭那面不另外壓暗（薄板幾乎側看時，厚度那面會變成一大條深色）
         if (sh === 'box') mesh = gridBox(o);
         else if (sh === 'ball') mesh = gridQuad(o, 1, 1);
@@ -364,7 +364,7 @@
     function build(room, spec, opt) {
         opt = opt || {};
         var p0 = room.project(0, 0, 0), p1 = room.project(1, 1, 1), key;
-        try { key = JSON.stringify([p0, p1, room.personH, spec, opt.place, opt.along, opt.gap, opt.open, opt.colors, !!opt.splitDoors, opt.frame ? (opt.frameKey || null) : 0]); } catch (e) { key = null; }
+        try { key = JSON.stringify([p0, p1, room.personH, spec, opt.place, opt.along, opt.gap, opt.open, opt.colors, !!opt.splitDoors, opt.frame ? (opt.frameKey || null) : 0, !!room.crispShadow]); } catch (e) { key = null; }
         if (opt.frame && !opt.frameKey) key = null;   // 自由擺沒給 frameKey＝不快取（不然換位置拿到舊的）
         var hit = key && CACHE.get(key);
         if (hit) {
