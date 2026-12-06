@@ -1,6 +1,6 @@
 // ----------------------------------------------------------------
 // [檔案] map_image.js (V1.0 - 2026-09-09)
-// 職責：奧瑞亞預設世界的「斜俯視圖片地圖」。全城一張、七區各一張，每張五個時段；
+// 職責：奧瑞亞預設世界的「斜俯視圖片地圖」。只剩全城一張（五個時段）；七區進去改由 zone_painter.js 現畫，舊的七區圖拿掉了；
 //       圖是預先生成的 WebP（素材倉 aurelia-ui-assets/aseets/map3d，鎖 commit 走 jsdelivr），
 //       這裡只做：挑時段、載圖、拖曳、雙指與滾輪縮放、把直立的圖釘貼在座標上。
 //       沒有 WebGL、沒有常駐動畫：只有互動那一刻排一次 requestAnimationFrame。
@@ -17,7 +17,7 @@
     const TIME_LABELS = { morning: '早晨', day: '白天', dusk: '黃昏', night: '夜晚', predawn: '凌晨' };
 
     // 座標來源：tmp/aurelia_site/img/map3d_coords.json（阿洛 2026-09-09 交付）烤進來的快照。
-    // CITY 的 pins 是七區入口，其餘是各區設施；w/h 是原圖尺寸，def 是沒有故事時鐘時的預設時段。
+    // CITY 的 pins 是七區入口；w/h 是原圖尺寸，def 是沒有故事時鐘時的預設時段。
     const MAPS = {
         CITY: { w: 1774, h: 887, def: 'day', pins: [
             { id: 'A', x: 0.448, y: 0.351 },
@@ -27,70 +27,6 @@
             { id: 'E', x: 0.287, y: 0.723 },
             { id: 'F', x: 0.577, y: 0.759 },
             { id: 'G', x: 0.847, y: 0.465 },
-        ] },
-        A: { w: 1672, h: 941, def: 'day', pins: [
-            { id: 'A_Stellar_Nexus', x: 0.286, y: 0.353 },
-            { id: 'A_Lumen_Loop', x: 0.605, y: 0.728 },
-            { id: 'A_Orion_Global', x: 0.71, y: 0.438 },
-            { id: 'A_Solaris_Apex', x: 0.512, y: 0.297 },
-            { id: 'A_Commerce_District', x: 0.287, y: 0.76 },
-        ] },
-        B: { w: 1672, h: 941, def: 'night', pins: [
-            { id: 'B_LUXA_DOME', x: 0.252, y: 0.223 },
-            { id: 'B_NOVA_Mall', x: 0.674, y: 0.188 },
-            { id: 'B_Decibel_Ruins', x: 0.232, y: 0.513 },
-            { id: 'B_Graffiti_Buildings', x: 0.459, y: 0.456 },
-            { id: 'B_B_Street_24', x: 0.679, y: 0.486 },
-            { id: 'B_Night_Market', x: 0.505, y: 0.721 },
-            { id: 'B_Nocturne_Arena', x: 0.3, y: 0.784 },
-            { id: 'B_Nocturne_Police', x: 0.722, y: 0.719 },
-            { id: 'B_Residential_Zone', x: 0.869, y: 0.451 },
-        ] },
-        C: { w: 1672, h: 941, def: 'day', pins: [
-            { id: 'C_Civic_Hall', x: 0.22, y: 0.191 },
-            { id: 'C_Horizon_Medical', x: 0.793, y: 0.173 },
-            { id: 'C_Central_Library', x: 0.22, y: 0.434 },
-            { id: 'C_Light_Square', x: 0.497, y: 0.413 },
-            { id: 'C_Daily_Market', x: 0.149, y: 0.776 },
-            { id: 'C_Council_Hall', x: 0.509, y: 0.165 },
-            { id: 'C_Education_District', x: 0.78, y: 0.521 },
-            { id: 'C_Residential_Zone', x: 0.483, y: 0.788 },
-        ] },
-        D: { w: 1672, h: 941, def: 'dusk', pins: [
-            { id: 'D_Vigil_Spire', x: 0.242, y: 0.3 },
-            { id: 'D_Black_Obsidian', x: 0.49, y: 0.354 },
-            { id: 'D_Sky_Dome_Port', x: 0.818, y: 0.175 },
-            { id: 'D_Platinum_Promenade', x: 0.34, y: 0.638 },
-            { id: 'D_Diamond_Marina', x: 0.749, y: 0.795 },
-            { id: 'D_Noble_Social_Club', x: 0.474, y: 0.575 },
-            { id: 'D_Ivory_High_School', x: 0.741, y: 0.398 },
-            { id: 'D_Manor_District', x: 0.311, y: 0.166 },
-        ] },
-        E: { w: 1672, h: 941, def: 'night', pins: [
-            { id: 'E_Wreckspire', x: 0.264, y: 0.196 },
-            { id: 'E_Crimson_Cellar', x: 0.191, y: 0.761 },
-            { id: 'E_Shadow_Furnace', x: 0.435, y: 0.746 },
-            { id: 'E_Glitch_Dome', x: 0.5, y: 0.202 },
-            { id: 'E_Null_Sanctuary', x: 0.72, y: 0.267 },
-            { id: 'E_Pulse_Street', x: 0.414, y: 0.498 },
-            { id: 'E_Silent_Haven', x: 0.18, y: 0.455 },
-            { id: 'E_Tin_City', x: 0.711, y: 0.536 },
-            { id: 'E_Mod_Workshop', x: 0.637, y: 0.646 },
-            { id: 'E_Tin_Garage', x: 0.8, y: 0.712 },
-        ] },
-        F: { w: 1672, h: 941, def: 'morning', pins: [
-            { id: 'F_Container_Dock', x: 0.516, y: 0.422 },
-            { id: 'F_Aether_Towers', x: 0.25, y: 0.174 },
-            { id: 'F_Harbor_Loft', x: 0.206, y: 0.446 },
-            { id: 'F_Dock_Canteen', x: 0.194, y: 0.755 },
-        ] },
-        G: { w: 1672, h: 941, def: 'night', pins: [
-            { id: 'G_Silver_Tier', x: 0.439, y: 0.4 },
-            { id: 'G_Gold_Tier', x: 0.448, y: 0.275 },
-            { id: 'G_Diamond_VIP', x: 0.448, y: 0.172 },
-            { id: 'G_Sky_Palace_Hotel', x: 0.775, y: 0.304 },
-            { id: 'G_Entertainment_Hub', x: 0.165, y: 0.334 },
-            { id: 'G_Underground_Ring', x: 0.528, y: 0.588 },
         ] },
     };
 

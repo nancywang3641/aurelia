@@ -68,7 +68,10 @@
         .am-imap-pin:hover .am-imap-pin-label { background: rgba(212,175,55,0.92); color: #000; }
         .am-imap-pin:hover { z-index: 5; }
         .am-imap-pin .am-red-dot, .am-imap-pin .am-zone-dot { top: -4px; right: -8px; left: auto; }
-        .am-imap-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 4px; color: rgba(212,175,55,0.7); pointer-events: none; }
+        .am-imap-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 4px; color: rgba(212,175,55,0.7); pointer-events: none; }
+        /* 圖片地圖還在載：圖釘先不露 */
+        .am-imap:has(.am-imap-loading) .am-imap-pins { visibility: hidden; }
+        .am-container:has(.am-imap) .am-backdrop { visibility: hidden; }   /* 圖片地圖自己鋪滿：全頁底圖用不到，留著會在首頁淡入那 0.5 秒跟大地圖疊在一起、看起來像一張被拉伸的舊圖 */
         .am-imap-time { position: absolute; left: 12px; bottom: 12px; font-size: 11px; letter-spacing: 3px; color: rgba(212,175,55,0.8); background: rgba(0,0,0,0.55); border: 1px solid rgba(212,175,55,0.25); padding: 3px 9px; border-radius: 10px; pointer-events: none; }
         .am-imap-time:empty { display: none; }
         .am-imap-strip { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px; background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0)); z-index: 3; }

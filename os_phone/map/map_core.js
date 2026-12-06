@@ -868,11 +868,6 @@ ${facilityText}
         return !!(a && a.stage && a.stage.id === 'am-imap-home' && a.stage.isConnected);
     }
     function _imapHomeReady(world) { const m = _imap(); return !!(m && world && world.isDefault && m.has('CITY')); }
-    function _imapZoneReady(zoneId) {
-        const m = _imap();
-        const world = WORLD() ? WORLD().getCurrentWorld() : null;
-        return !!(m && world && world.isDefault && m.has(zoneId));
-    }
 
     function _renderHomeImage(selector, sortedIds, dynamicId, labels, onFail) {
         const m = _imap();
@@ -1507,53 +1502,20 @@ ${facilityText}
         homeLayer.classList.remove('active');
         innerLayer.classList.add('active');
 
-        if (zoneData) {
-            bg.style.backgroundImage = `url('${zoneData.background}')`;
-            bg.classList.add('blur');
-            title.innerText = zoneData.name.toUpperCase();
-        }
+        // 區域舊底圖不用了（進區是現畫的街區、鋪滿整頁）：全頁底圖清掉，退回大地圖時才不會露出上一區的舊圖
+        bg.style.backgroundImage = '';
+        bg.classList.remove('blur');
+        if (zoneData) title.innerText = zoneData.name.toUpperCase();
 
         const gridEl = document.getElementById('am-grid');
         if (gridEl && zoneData) {
             if (_zp() && _imap()) { _renderZonePainted(gridEl, innerLayer, zoneId, zoneData); return; }
-            if (_imapZoneReady(zoneId)) { _renderZoneImage(gridEl, innerLayer, zoneId, zoneData); return; }
             _renderZoneCards(gridEl, innerLayer, zoneId, zoneData);
         }
     }
 
-    // 區內：這區有斜俯視圖 → 設施當圖釘貼在圖上；圖上沒座標的（動態長出來的設施）排在底下一條
-    function _renderZoneImage(gridEl, innerLayer, zoneId, zoneData) {
-        const m = _imap();
-        innerLayer.classList.add('am-imap-full');
-        gridEl.classList.add('am-imap-mode');
-        gridEl.innerHTML = '<div class="am-imap-stage" id="am-imap-zone"></div><div class="am-imap-strip" id="am-imap-strip"></div>';
-        const stage = document.getElementById('am-imap-zone');
-        const strip = document.getElementById('am-imap-strip');
-        const coords = {};
-        m.pinsOf(zoneId).forEach(p => { coords[p.id] = p; });
-        const facs = zoneData.facilities || {};
-        const pins = [];
-        let stripHtml = '';
-        Object.keys(facs).forEach(key => {
-            const f = facs[key];
-            const hasEvent = !!STATE.activeEvents[`${zoneId}_${key}`];
-            const c = f.sceneId ? coords[f.sceneId] : null;
-            if (!c) {
-                stripHtml += `<div class="am-fac-card${f.isDynamic ? ' am-fac-card-dyn' : ''}" onclick="window.AUREALIS_MAP.openFacilityDetail('${_js(key)}')">${hasEvent ? '<div class="am-red-dot"></div>' : ''}${_hereFac(zoneId, key) ? HERE_BADGE : ''}<div class="am-fac-icon">${_mi(f.icon)}</div><div class="am-fac-name">${_h(f.shortName || f.name)}</div></div>`;
-                return;
-            }
-            pins.push({
-                id: key, x: c.x, y: c.y,
-                html: `${hasEvent ? '<span class="am-red-dot"></span>' : ''}${_hereFac(zoneId, key) ? HERE_BADGE : ''}<span class="am-imap-pin-icon">${_mi(f.icon)}</span><span class="am-imap-pin-label">${_h(f.shortName || f.name)}</span>`,
-                onClick: (k) => openFacilityDetail(k),
-            });
-        });
-        if (stripHtml) strip.innerHTML = stripHtml; else strip.remove();
-        m.mount(stage, { mapId: zoneId, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
-    }
-
     // 區內（12-07 起）：街道、街廓、設施由 zone_painter.js 現畫，新長出來的設施自動放進空的街廓，不用重新生圖。
-    //   設施放在哪一格存 app_data map / zone_cells::<區>（一個世界一筆），舊的不動；奧瑞亞預設世界的設施照舊圖的圖釘位置排。
+    //   設施放在哪一格存 app_data map / zone_cells::<區>（一個世界一筆），舊的不動；沒存過的照設施名字挑街廓。
     //   顏色：奧瑞亞七區各有一套（照區代號），其他世界照畫世界時的風格挑一套。
     const _zp = () => win.ZONE_PAINTER || window.ZONE_PAINTER || null;
     const _ZP_STYLE = { modern: '_', scifi: 'B', wasteland: 'E', fantasy: 'C', historical: 'C', wuxia: 'C', japanese: 'C' };
@@ -1563,9 +1525,7 @@ ${facilityText}
         const P = _zp(), m = _imap();
         const world = WORLD().getCurrentWorld() || {}, worldId = WORLD().getCurrentWorldId();
         const facs = zoneData.facilities || {};
-        const old = {};
-        if (world.isDefault && m && m.has(zoneId)) m.pinsOf(zoneId).forEach(p => { old[p.id] = p; });
-        const list = Object.keys(facs).map(key => { const f = facs[key], c = f.sceneId ? old[f.sceneId] : null; return { key, name: f.name, icon: f.icon, x: c ? c.x : null, y: c ? c.y : null }; });
+        const list = Object.keys(facs).map(key => { const f = facs[key]; return { key, name: f.name, icon: f.icon, x: null, y: null }; });
         const saveKey = 'zone_cells::' + zoneId;
         let saved = null;
         try { saved = win.OS_DB ? await win.OS_DB.getAppData('map', saveKey, worldId) : null; } catch (e) {}
@@ -1624,6 +1584,8 @@ ${facilityText}
         if (STATE.view === 'zone') {
             STATE.view = 'home';
             STATE.currentZoneId = null;
+            // 區內那張街區圖和圖釘先清掉：區內那層要淡出 0.3 秒，不清的話會看到圖已經收掉、圖釘還飄在暗畫面上
+            const _g = document.getElementById('am-grid'); if (_g) _g.innerHTML = '';
             renderHome();
         } else {
             exitMap();
@@ -1687,9 +1649,9 @@ ${facilityText}
         }
 
         const detailView = document.getElementById('am-detail-view');
-        // 地標內景載不到才換回區域底圖（不疊兩層：疊的話載入中會先閃一下區域外觀再換成室內）
-        const _facBg = facility.imageUrl || '', _zoneBg = zoneData.background || '';
-        detailView.style.backgroundImage = (_facBg || _zoneBg) ? `url('${_facBg || _zoneBg}')` : '';
+        // 地點自己的圖；沒有就等下面借劇情那一場的背景（區域舊底圖不用了）
+        const _facBg = facility.imageUrl || '';
+        detailView.style.backgroundImage = _facBg ? `url('${_facBg}')` : '';
         // 🗺 劇情在這裡演過：這個地點沒有自己的圖時，借 VN 那一場已經生好的背景圖（vn_map_link）；
         //   有自己的圖（奧瑞亞預設地點挑過的那張）一律用自己的，不被劇情生的圖蓋掉
         try {
@@ -1698,11 +1660,6 @@ ${facilityText}
                 if (u && STATE.activeFacility === facility) detailView.style.backgroundImage = `url("${String(u).replace(/"/g, '%22')}")`;
             }).catch(() => {});
         } catch (e) {}
-        if (_facBg && _zoneBg && _facBg !== _zoneBg) {
-            const _probe = new Image();
-            _probe.onerror = () => { if (detailView.style.backgroundImage.indexOf(_facBg) !== -1) detailView.style.backgroundImage = `url('${_zoneBg}')`; };
-            _probe.src = _facBg;
-        }
 
         // 🔥 檢查是否有事件
         const eventKey = `${STATE.currentZoneId}_${facKey}`;
