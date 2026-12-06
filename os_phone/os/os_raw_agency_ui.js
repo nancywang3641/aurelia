@@ -587,14 +587,18 @@
     // ── 封面：立繪、本週狀態、滑過入口換一句話、滑鼠視差（只在指標移動時跑 rAF，停了就收；觸控不跑）
     const Home = {
         raf: 0, tx: 0, ty: 0, cx: 0, cy: 0, custom: '',
-        picks() {   // 能換的立繪：黎昂站在排練室（預設）、這一團的、排練室全員、她上傳的
-            const st = R().get();
-            const out = ['leon', st && st.team === 'girl' ? 'girl' : 'boy', 'crew'];
+        picks() {   // 能換的立繪：這一團的開局主唱站在排練室（預設）、黎昂、這一團的整張、排練室全員、她上傳的
+            const st = R().get(), girl = st && st.team === 'girl';
+            const out = [girl ? 'kui' : 'yan', 'leon', girl ? 'girl' : 'boy', 'crew'];
             if (this.custom) out.push('custom');
             return out;
         },
-        // 站姿那幾張（去背全身）：背景另給一張空景、人站左邊；其他是一整張鋪滿
-        STAND: { leon: { fig: 'leon_v2.webp', bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' } },
+        // 站姿那幾張（去背）：背景另給一張空景、人站左邊；half＝只畫到膝上，貼齊下緣放大一點。其他是一整張鋪滿
+        STAND: {
+            yan: { fig: 'yan.webp', half: true, bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' },
+            kui: { fig: 'kui.webp', half: true, bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' },
+            leon: { fig: 'leon_v2.webp', bg: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp' },
+        },
         async src(k) {
             if (this.STAND[k]) return this.STAND[k].bg;
             if (k !== 'custom') return COVER_ART + k + '.webp';
@@ -616,6 +620,7 @@
             const fig = $('fig'), stand = !!this.STAND[k];
             $('home').classList.toggle('is-stand', stand);
             fig.hidden = !stand;
+            fig.classList.toggle('is-half', stand && !!this.STAND[k].half);
             if (stand) { const fu = COVER_ART + this.STAND[k].fig; if (fig.getAttribute('src') !== fu) fig.src = fu; }
         },
         render() {

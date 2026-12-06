@@ -852,3 +852,6 @@
 @container (max-width: 760px) {
     .rawa-home-fig { left: -6%; height: 74%; bottom: 8%; }
 }
+/* 只畫到膝上的站姿（開局主唱）：貼齊下緣、放大，腿被畫面切掉 */
+.rawa-home-fig.is-half { left: 10%; bottom: 0; height: 92%; }
+@container (max-width: 760px) { .rawa-home-fig.is-half { left: -14%; bottom: 0; height: 82%; } }
