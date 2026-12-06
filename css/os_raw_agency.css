@@ -240,13 +240,36 @@
 .rawa-show-panel { flex: 0 0 auto; padding: 14px 18px 18px; background: var(--rawa-deep); border-top: 1px solid var(--rawa-line); display: grid; gap: 10px; }
 
 /* 開局 */
-.rawa-start { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(ellipse at 50% 30%, #4a2c3d 0, transparent 60%), var(--rawa-deep); }
-.rawa-start-box { width: min(720px, 100%); display: grid; gap: 16px; text-align: center; }
-.rawa-start-box h1 { margin: 0; font-family: var(--rawa-serif); font-size: clamp(34px, 7cqi, 54px); font-weight: 500; letter-spacing: .08em; }
-.rawa-start-box h1 i { font-style: normal; color: var(--rawa-rose); }
-.rawa-start-box p { margin: 0; color: var(--rawa-sub); }
-.rawa-start .rawa-pick { text-align: center; justify-items: center; padding: 22px 14px; }
-.rawa-start .rawa-pick > i { font-size: 34px; }
+/* 開局選團（12-07 照阿洛的選團頁）：幕布舞台＋剪影一層＋標題字，鈕程式畫。剪影兩份各露一半，滑過哪顆鈕那半邊亮（JS 寫 data-lit） */
+.rawa-start { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #1c0a12; display: flex; flex-direction: column; align-items: center; }
+.rawa-start-art { position: absolute; inset: 0; }
+.rawa-start-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+.rawa-start-sh { filter: brightness(.82); transition: filter .32s ease; }
+.rawa-start-sh.is-boy { clip-path: inset(0 50% 0 0); }
+.rawa-start-sh.is-girl { clip-path: inset(0 0 0 50%); }
+.rawa-start[data-lit="boy"] .rawa-start-sh.is-boy, .rawa-start[data-lit="girl"] .rawa-start-sh.is-girl { filter: brightness(1.45) drop-shadow(0 0 14px #f0a08a88); }
+.rawa-start[data-lit="boy"] .rawa-start-sh.is-girl, .rawa-start[data-lit="girl"] .rawa-start-sh.is-boy { filter: brightness(.55); }
+.rawa-start-head { position: relative; z-index: 2; margin-top: 3%; width: min(560px, 82%); text-align: center; display: grid; justify-items: center; gap: 6px; }
+.rawa-start-logo { width: 100%; height: auto; filter: drop-shadow(0 4px 18px #000a); }
+.rawa-start-head h1 { margin: 0; display: flex; align-items: center; gap: 18px; font-family: var(--rawa-serif); font-size: clamp(22px, 4cqi, 40px); font-weight: 800; letter-spacing: .22em; color: var(--rawa-cream); text-shadow: 0 3px 14px #000c; white-space: nowrap; }
+.rawa-start-head h1::before, .rawa-start-head h1::after { content: ""; width: clamp(30px, 8cqi, 110px); height: 1px; background: linear-gradient(90deg, transparent, #f0cc8bcc, transparent); }
+.rawa-start-head p { margin: 4px 0 0; font-size: 13px; color: var(--rawa-sub); text-shadow: 0 2px 8px #000; }
+.rawa-start-picks { position: absolute; z-index: 2; left: 0; right: 0; bottom: 9%; display: flex; justify-content: space-between; padding: 0 10%; pointer-events: none; }
+:where(.rawa) .rawa-start-pick { border: 0; background: none; padding: 0; }
+.rawa .rawa-start-pick { pointer-events: auto; min-width: min(300px, 34cqi); min-height: 72px; padding: 12px 30px; transform: skewX(-18deg); background: linear-gradient(135deg, #6b2840f2 0%, #3d1424f2 100%); border: 2px solid #f0cc8bcc; color: var(--rawa-cream); box-shadow: 0 14px 32px #000a, inset 0 1px 0 #fff2dc55; transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .22s ease, border-color .2s ease; }
+.rawa-start-pick:hover, .rawa-start-pick:focus-visible { transform: skewX(-18deg) translateY(-4px) scale(1.04); border-color: #ffe3ab; box-shadow: 0 0 26px #f0cc8b66, 0 18px 36px #000c; }
+.rawa-start-pick:active { transform: skewX(-18deg) scale(.98); }
+.rawa-start-in { transform: skewX(18deg); display: inline-flex; align-items: center; justify-content: center; gap: 28px; width: 100%; }
+.rawa-start-in b { font-family: var(--rawa-serif); font-size: clamp(26px, 4cqi, 40px); font-weight: 900; letter-spacing: .2em; }
+.rawa-start-in .fa-solid { font-size: 22px; color: var(--rawa-gold); }
+@container (max-width: 760px) {
+    .rawa-start-art img { object-position: 50% 40%; }
+    .rawa-start-head { margin-top: 12%; width: 88%; }
+    .rawa-start-head h1 { font-size: 22px; gap: 10px; }
+    .rawa-start-picks { flex-direction: column; align-items: center; gap: 14px; padding: 0 16px; bottom: 7%; }
+    .rawa .rawa-start-pick { min-width: 72%; min-height: 60px; }
+}
+@media (prefers-reduced-motion: reduce) { .rawa-start-sh { transition: none; } }
 
 .rawa-toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60; max-width: min(520px, 90%); padding: 10px 16px; border-radius: 12px; background: #2b1a2fee; border: 1px solid var(--rawa-line); color: var(--rawa-ink); font-size: 14px; box-shadow: 0 8px 24px #0008; text-align: center; }
 .rawa-toast.is-good { border-color: var(--rawa-teal); } .rawa-toast.is-bad { border-color: var(--rawa-bad); }
@@ -816,3 +839,6 @@
     .rawa-home-sub .rawa-home-ico { width: 28px; height: 28px; font-size: 14px; }
     .rawa-home-sub .rawa-home-lb { font-size: 15px; }
 }
+/* 封面標題換成阿洛的標題字（跟選團頁同一張） */
+.rawa-home-logo img { height: 84px; margin: -14px 0 -10px; width: auto; display: block; filter: drop-shadow(0 3px 12px #000a); }
+@container (max-width: 760px) { .rawa-home-logo img { height: 60px; margin: -6px 0 -4px; } }

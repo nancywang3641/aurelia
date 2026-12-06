@@ -492,6 +492,7 @@
     //   立繪：男團／女團各一張預設、排練室全員一張，或她自己上傳的（存 OS_DB images raw_cover_custom，選哪張記在存檔 st.cover）
     const COVER_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/cover_v1/';
     const COVER_KEY = 'raw_cover_custom';
+    const START_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/';
     const HOME_IDLE = '「今天先從哪裡開始？」';
     const HOME_BTNS = [
         { k: 'sched', big: true, icon: 'fa-clipboard-list', name: '課表', quote: '「這週的課表排好了嗎？」' },
@@ -516,7 +517,7 @@
         return `<section class="rawa-home" data-r="home" hidden>
   <div class="rawa-home-bg"><img class="rawa-home-hero" data-r="hero" alt="" draggable="false"></div>
   <header class="rawa-home-top">
-    <div class="rawa-home-logo">${fa('fa-star')}<span>素顏企劃<i>RAW</i></span></div>
+    <div class="rawa-home-logo"><img src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"></div>
     <div class="rawa-home-stat" data-r="hstat"></div>
     <div class="rawa-home-tools">${HOME_TOOLS.map(x => `<button type="button" class="rawa-ico" data-act="${x.act}" title="${x.name}" aria-label="${x.name}">${fa(x.icon)}</button>`).join('')}
       <button type="button" class="rawa-ico" data-act="close-game" title="離開" aria-label="離開">${fa('fa-xmark')}</button></div>
@@ -1006,13 +1007,24 @@ ${trayHtml()}
     // ── 開局：男團或女團
     function renderStart() {
         if (root.querySelector('.rawa-start')) return;
-        root.insertAdjacentHTML('beforeend', `<div class="rawa-start"><div class="rawa-start-box">
-<h1>素顏企劃 <i>RAW</i></h1>
-<p>維斯頓娛樂 VGB 底下快被砍掉的練習生班。五個人、一間排練室，帶他們出道。</p>
-<div class="rawa-picks">
-  <button type="button" class="rawa-pick" data-team="boy">${fa('fa-person')}<b>男團</b><small>一位男練習生</small></button>
-  <button type="button" class="rawa-pick" data-team="girl">${fa('fa-person-dress')}<b>女團</b><small>一位女練習生</small></button>
-</div></div></div>`);
+        // 12-07 照阿洛的選團頁：幕布舞台當底、剪影一層（左半男、右半女，滑過哪顆鈕那半邊亮起來）、標題字；鈕是程式畫的
+        root.insertAdjacentHTML('beforeend', `<div class="rawa-start">
+<div class="rawa-start-art" aria-hidden="true"><img class="rawa-start-stage" src="${START_ART}stage.webp" alt="" draggable="false">
+<img class="rawa-start-sh is-boy" src="${START_ART}shadows.webp" alt="" draggable="false"><img class="rawa-start-sh is-girl" src="${START_ART}shadows.webp" alt="" draggable="false"></div>
+<div class="rawa-start-head"><img class="rawa-start-logo" src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"><h1>選擇經營團體</h1>
+<p>維斯頓娛樂 VGB 底下快被砍掉的練習生班。五個人、一間排練室，帶他們出道。</p></div>
+<div class="rawa-start-picks">
+  <button type="button" class="rawa-start-pick is-boy" data-team="boy"><span class="rawa-start-in"><b>男團</b>${fa('fa-chevron-right')}</span></button>
+  <button type="button" class="rawa-start-pick is-girl" data-team="girl"><span class="rawa-start-in"><b>女團</b>${fa('fa-chevron-right')}</span></button>
+</div></div>`);
+        const s = root.querySelector('.rawa-start');
+        s.querySelectorAll('.rawa-start-pick').forEach(b => {
+            const side = b.dataset.team;
+            b.addEventListener('pointerenter', () => s.dataset.lit = side);
+            b.addEventListener('focus', () => s.dataset.lit = side);
+            b.addEventListener('pointerleave', () => { delete s.dataset.lit; });
+            b.addEventListener('blur', () => { delete s.dataset.lit; });
+        });
     }
 
     // ── 單子（浮在上面）
