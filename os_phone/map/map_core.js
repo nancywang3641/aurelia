@@ -1690,10 +1690,11 @@ ${facilityText}
         // 地標內景載不到才換回區域底圖（不疊兩層：疊的話載入中會先閃一下區域外觀再換成室內）
         const _facBg = facility.imageUrl || '', _zoneBg = zoneData.background || '';
         detailView.style.backgroundImage = (_facBg || _zoneBg) ? `url('${_facBg || _zoneBg}')` : '';
-        // 🗺 劇情在這裡演過：用 VN 那一場已經生好的背景圖（vn_map_link），比地點原本的圖更貼近劇情；拿不到就維持上面那張
+        // 🗺 劇情在這裡演過：這個地點沒有自己的圖時，借 VN 那一場已經生好的背景圖（vn_map_link）；
+        //   有自己的圖（奧瑞亞預設地點挑過的那張）一律用自己的，不被劇情生的圖蓋掉
         try {
             const L = win.VN_MAP_LINK, _sid = facility.sceneId;
-            if (L && L.bgFor && _sid) L.bgFor(_sid, facility.name).then(u => {
+            if (L && L.bgFor && _sid && !_facBg) L.bgFor(_sid, facility.name).then(u => {
                 if (u && STATE.activeFacility === facility) detailView.style.backgroundImage = `url("${String(u).replace(/"/g, '%22')}")`;
             }).catch(() => {});
         } catch (e) {}
