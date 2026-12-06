@@ -284,12 +284,56 @@
                  : ['charm', 'charm', 'rest', 'vocal', 'dance', 'rest'],
         };
     }
+    // ── 開局主唱：男團倪晏川、女團鍾以葵（固定的人，不叫模型寫）。數值照街頭那檔隨機，名字、長相、資料、照片照這裡。
+    //   app 的字都挑 LOOKS 裡有的，衣櫥小人才配得到最像的頭和髮色；photo 是素材庫的網址（UI 的 Photos.url 認 http）
+    const LEAD_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/leads_v1/';
+    const LEADS = {
+        boy: {
+            lead: 'yan', name: '倪晏川', age: 22, traitKey: 'stamina', photo: LEAD_ART + 'yan_01.webp',
+            note: '在我車廠唱了好幾晚，吵成那樣拍子都沒掉。門卡給他了，嗓子不舒服他不會講，你盯著點。',
+            app: { hair: 'neat side-parted short hair', hairColor: 'dark navy', eyes: 'light brown', skin: 'olive',
+                   outfit: 'a dusty slate-gray cotton work overshirt with rolled sleeves over a cream tee', feature: 'faint grease marks on the rolled cuffs',
+                   scene: 'in a modest plum rehearsal room, facing the camera with a slight crooked smile' },
+            profile: {
+                tagline: '白天送零件，晚上把歌唱完。',
+                found: '替 E 區的零件行送貨，收工後會等車廠熄了最後一輛車，一個人把歌唱完。黎昂聽了幾晚，把一張沒人領的排練室門卡塞給他。',
+                life: '白天照樣在汽修街跑貨，晚上待在排練室。袖口常有洗不掉的機油印，口袋裡放著潤喉糖和那張門卡。',
+                personality: '人比較擰，遇到很會講、很熱鬧的人不知道怎麼接，久了覺得用做的比較實在。習慣一個人待著，但不討厭人，別人主動找他就會留下來。不太會開口向人要什麼，嗓子不舒服也先瞞著。',
+                why: '想保住這間排練室，唱出一首自己的歌。',
+                habits: '聽到順耳的節奏，食指會跟著敲。被誇的時候接不太住，停一下才回，回得很短。',
+                voice: '句子短，先說怎麼辦；場面一熱鬧就退半步不搶話，熟了偶爾冒一句很乾的玩笑。',
+            },
+        },
+        girl: {
+            lead: 'kui', name: '鍾以葵', age: 21, traitKey: 'perfectionist', photo: LEAD_ART + 'kui_01.webp',
+            note: 'TRI 那邊轉來的。耳朵很靈，嘴也快，被戳中了別往心裡去。',
+            app: { hair: 'chin-length bob tucked behind one ear', hairColor: 'copper red', eyes: 'deep green', skin: 'warm beige',
+                   outfit: 'an open dusty-rose zip hoodie over a plain cream tee', feature: 'light freckles across the nose and a tiny silver stud in the left ear',
+                   scene: 'in a modest plum rehearsal room near the practice mirror, facing the camera with a small wry half-smile' },
+            profile: {
+                tagline: '錄音棚的小助理，想錄一首掛自己名字的歌。',
+                found: '在 VGB 錄音棚打短工時被叫去補導唱，唱完急著問那口換氣要不要剪。TRI 說留著，把那段錄音存成她的名字。',
+                life: '在錄音棚和排練室之間來回，脖子上常掛著監聽耳機。壓力大的晚上會一個人跑出去亂逛。',
+                personality: '很有自信，想要什麼就直接講。沒什麼距離感，嘴快、愛拿人開玩笑，不是故意的；大剌剌的人覺得她好相處，內斂的人容易被她一句話悶好幾天。心地好，看到人需要幫忙會自己湊過去。對自己要求高，偶爾鑽牛角尖。',
+                why: '想錄一首掛自己名字的歌，站在正式的麥克風前唱完。',
+                habits: '覺得哪裡聽起來不對，會摘下半邊耳機歪頭再聽一次。舞步跟不上會悶著生氣、耳根發紅，散場後自己留下來練。',
+                voice: '講得快，想到就說，常常沒顧到對方臉色就出口；談到聲音才用錄音棚的行話。',
+            },
+        },
+    };
+    function makeLead(team) {
+        const L = LEADS[team === 'girl' ? 'girl' : 'boy'];
+        const m = makeMember(team, 'street', '主唱', []);
+        const tr = TRAITS.find(t => t.key === L.traitKey) || TRAITS[0];
+        return Object.assign(m, { lead: L.lead, name: L.name, age: L.age, traitKey: tr.key, trait: tr.name, note: L.note, photo: L.photo,
+                                  app: Object.assign({}, L.app), profile: Object.assign({}, L.profile) });
+    }
     function startGame(team) {
         st = newState();
         st.team = team === 'girl' ? 'girl' : 'boy';
-        const roles = ['主唱'];   // 開局一位，其他靠星探簽
         st.members = [];
-        roles.forEach(r => { const m = makeMember(st.team, 'street', r, st.members); m.signed = true; st.members.push(m); });
+        const m = makeLead(st.team);   // 開局一位（固定的主唱），其他靠星探簽
+        m.signed = true; st.members.push(m);
         st.phase = 'play';
         st.scoutPool = [];
         refreshJobBoard();

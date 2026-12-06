@@ -258,6 +258,7 @@
         urls: new Map(), busy: false, note: '',
         async url(key) {
             if (!key) return '';
+            if (/^https?:\/\//.test(key)) return key;   // 開局主唱的照片放素材庫，存的就是網址
             if (this.urls.has(key)) return this.urls.get(key);
             let u = '';
             try { u = (win.OS_DB && await win.OS_DB.getImage(key)) || ''; } catch (e) { u = ''; }
@@ -1644,7 +1645,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         const t = e.target;
         const r = R();
         const team = t.closest('[data-team]');
-        if (team) { ui.home = true; r.startGame(team.dataset.team); ui.sel = null; writePeople(r.get().members.slice(), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); return; }
+        if (team) { ui.home = true; r.startGame(team.dataset.team); ui.sel = null; writePeople(r.get().members.filter(m => !m.lead), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); return; }   // 開局主唱是固定的人，資料不叫模型寫
         const hm = t.closest('[data-home]');
         if (hm) { homeGo(hm.dataset.home); return; }
         const pk = t.closest('[data-proj-kind]');
