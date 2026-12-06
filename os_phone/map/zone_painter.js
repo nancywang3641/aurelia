@@ -109,18 +109,30 @@
         return s;
     }
     // ── 設施的地標：照圖示挑一種樣子（塔、圓頂、廠房、車庫、街、聚落、一般大樓）
-    function kindOfIcon(icon) {
-        const i = String(icon || '');
+    // 設施長什麼樣：先看名字（俱樂部、市集、百貨、廣場、商店街、公寓…），名字看不出來再看圖示
+    function kindOf(f) {
+        const n = String(f.name || ''), i = String(f.icon || '');
+        if (/俱樂部|夜店|酒吧|酒館|窖|會所|club|bar|pub/i.test(n)) return 'club';
+        if (/夜市|市集|攤|market/i.test(n)) return 'market';
+        if (/百貨|商場|購物|mall/i.test(n)) return 'mall';
+        if (/廣場|藝術|square|plaza/i.test(n)) return 'plaza';
+        if (/高層|大樓|塔/.test(n)) return 'tower';
+        if (/公寓|庇所|鐵皮|老宅|聚落|貧民/.test(n)) return 'cluster';
+        if (/街|長廊|商業/.test(n)) return 'street';
+        if (/巨蛋|圓頂|dome/i.test(n)) return 'dome';
         if (/tower|spire|landmark|building-columns|star/.test(i)) return 'tower';
         if (/dome|bolt|masks|theater|globe|earth/.test(i)) return 'dome';
         if (/fire|industry|furnace/.test(i)) return 'factory';
         if (/(^|-)(car|truck|wrench|ship|plane|helicopter|train|subway)($|-)/.test(i)) return 'garage';
-        if (/heart|store|cart|city|market|palette|music/.test(i)) return 'street';
+        if (/music|wine|glass|martini/.test(i)) return 'club';
+        if (/cart|store|bag/.test(i)) return 'mall';
+        if (/heart|city|market/.test(i)) return 'street';
+        if (/palette/.test(i)) return 'plaza';
         if (/house|chimney|bed/.test(i)) return 'cluster';
         return 'hall';
     }
     function landmark(b, f, T, rng, ord) {   // ord＝同一區裡第幾個同種的地標：輪流換樣子，同區的街、大樓才不會長一樣
-        const cx = b.x + b.w / 2, cy = b.y + b.h / 2, k = kindOfIcon(f.icon);
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2, k = kindOf(f);
         const hi = T.hi, main = T.roofs[Math.floor(rng() * T.roofs.length)];
         let s = `<rect x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="6" fill="${shade(T.block, 14)}"/>`;
         if (k === 'tower') {
@@ -143,19 +155,32 @@
             s += house(x, y, w, h, main, 8, true);
             for (let i = 0; i < 3; i++) s += `<rect x="${r1(x + 8 + i * (w - 16) / 3)}" y="${r1(y + h + 2)}" width="${r1((w - 16) / 3 - 6)}" height="10" fill="${shade(T.block, -25)}"/>`;
             s += `<rect x="${r1(x + 6)}" y="${r1(y + h + 18)}" width="22" height="12" rx="3" fill="${hi}"/><rect x="${r1(x + 36)}" y="${r1(y + h + 20)}" width="18" height="10" rx="3" fill="${T.roofs[0]}"/>`;
-        } else if (k === 'street' && ord % 3) {   // 街的另外兩種樣子：一格格攤位的市集、中間有噴水池的廣場
-            if (ord % 3 === 1) {
-                const st = 26;
-                for (let y = b.y + 10; y < b.y + b.h - st; y += st + 10) for (let x = b.x + 10; x < b.x + b.w - st; x += st + 6) {
-                    const c = T.roofs[Math.floor(rng() * T.roofs.length)];
-                    s += `<rect x="${r1(x + 2)}" y="${r1(y + 3)}" width="${st}" height="${st - 6}" fill="#000" opacity=".2"/><rect x="${r1(x)}" y="${r1(y)}" width="${st}" height="${st - 6}" fill="${c}"/><path d="M${r1(x)} ${r1(y + 5)}h${st}" stroke="${hi}" stroke-width="3"/>`;
-                }
-            } else {
-                const r = Math.min(b.w, b.h) * 0.2;
-                s += `<rect x="${r1(b.x + 40)}" y="${r1(b.y + 40)}" width="${r1(b.w - 80)}" height="${r1(b.h - 80)}" fill="${shade(T.walk, 10)}"/>`;
-                s += `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="${shade(T.walk, -12)}"/><circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r * 0.7)}" fill="#86b4c6"/><circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r * 0.18)}" fill="${hi}"/>`;
-                s += row(b.x, b.y, b.w, 34, true, T, rng) + row(b.x, b.y + b.h - 34, b.w, 34, true, T, rng, true);
+        } else if (k === 'market') {   // 市集：一格格攤位，每攤一條雨棚
+            const st = 26;
+            for (let y = b.y + 10; y < b.y + b.h - st; y += st + 10) for (let x = b.x + 10; x < b.x + b.w - st; x += st + 6) {
+                const c = T.roofs[Math.floor(rng() * T.roofs.length)];
+                s += `<rect x="${r1(x + 2)}" y="${r1(y + 3)}" width="${st}" height="${st - 6}" fill="#000" opacity=".2"/><rect x="${r1(x)}" y="${r1(y)}" width="${st}" height="${st - 6}" fill="${c}"/><path d="M${r1(x)} ${r1(y + 5)}h${st}" stroke="${hi}" stroke-width="3"/>`;
             }
+        } else if (k === 'plaza') {   // 廣場：中間噴水池，上下兩排店
+            const r = Math.min(b.w, b.h) * 0.2;
+            s += `<rect x="${r1(b.x + 40)}" y="${r1(b.y + 40)}" width="${r1(b.w - 80)}" height="${r1(b.h - 80)}" fill="${shade(T.walk, 10)}"/>`;
+            s += `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="${shade(T.walk, -12)}"/><circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r * 0.7)}" fill="#86b4c6"/><circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r * 0.18)}" fill="${hi}"/>`;
+            s += row(b.x, b.y, b.w, 34, true, T, rng) + row(b.x, b.y + b.h - 34, b.w, 34, true, T, rng, true);
+        } else if (k === 'club') {   // 俱樂部、酒吧：一棟暗色的樓，屋頂一圈霓虹、門口一條排隊的人
+            const w = b.w * 0.62, h = b.h * 0.5, x = cx - w / 2, y = cy - h / 2 - 8, dark = shade(main, -45);
+            s += house(x, y, w, h, dark, 10, false);
+            s += `<rect x="${r1(x + 8)}" y="${r1(y + 8)}" width="${r1(w - 16)}" height="${r1(h - 16)}" rx="4" fill="none" stroke="${hi}" stroke-width="3" opacity=".9"/>`;
+            s += `<circle cx="${r1(cx)}" cy="${r1(y + h / 2)}" r="${r1(Math.min(w, h) * 0.18)}" fill="${shade(dark, 20)}" stroke="${hi}" stroke-width="2"/>`;
+            s += `<rect x="${r1(cx - 14)}" y="${r1(y + h - 2)}" width="28" height="8" fill="${hi}"/>`;
+            for (let i = 0; i < 9; i++) s += `<circle cx="${r1(cx + 26 + i * 9)}" cy="${r1(y + h + 16 + (i % 2) * 2)}" r="3.2" fill="${T.roofs[i % T.roofs.length]}"/>`;
+        } else if (k === 'mall') {   // 百貨、商場：一大棟、中間玻璃天井，旁邊停車場
+            const w = b.w * 0.72, h = b.h * 0.5, x = cx - w / 2, y = b.y + 14;
+            s += house(x, y, w, h, main, 12, false);
+            s += `<rect x="${r1(x + w * 0.3)}" y="${r1(y + h * 0.25)}" width="${r1(w * 0.4)}" height="${r1(h * 0.5)}" fill="#a9cbd8" stroke="${shade(main, -40)}"/><path d="M${r1(x + w * 0.5)} ${r1(y + h * 0.25)}V${r1(y + h * 0.75)}M${r1(x + w * 0.3)} ${r1(y + h / 2)}H${r1(x + w * 0.7)}" stroke="#e8f2f5" stroke-width="2"/>`;
+            const py = y + h + 22, pw = w;
+            s += `<rect x="${r1(x)}" y="${r1(py)}" width="${r1(pw)}" height="${r1(b.y + b.h - py - 10)}" fill="${shade(T.road, 12)}"/>`;
+            for (let i = 1; i < 10; i++) s += `<path d="M${r1(x + pw * i / 10)} ${r1(py)}v14" stroke="${T.line}" stroke-width="1.5" opacity=".7"/>`;
+            for (let i = 0; i < 5; i++) if (rng() < 0.7) s += `<rect x="${r1(x + pw * (i * 2 + 0.2) / 10)}" y="${r1(py + 2)}" width="${r1(pw / 10 - 6)}" height="11" rx="2" fill="${T.roofs[i % T.roofs.length]}"/>`;
         } else if (k === 'street') {
             const n = 5, gap = b.w / n;
             s += `<rect x="${r1(b.x + 6)}" y="${r1(cy - 7)}" width="${r1(b.w - 12)}" height="14" fill="${T.walk}"/>`;
@@ -184,7 +209,7 @@
                 s += `<rect x="${r1(x + w * 0.46)}" y="${r1(cy - 6)}" width="${r1(w * 0.08)}" height="12" fill="${hi}"/>`;
             }
         }
-        if (k !== 'street' && k !== 'cluster') {   // 地標四周：沿著街廓邊種一圈樹
+        if (!/^(street|cluster|market|plaza|mall)$/.test(k)) {   // 地標四周：沿著街廓邊種一圈樹
             const gap = 30;
             for (let x = b.x + 14; x < b.x + b.w - 8; x += gap) { s += tree(x, b.y + 12, 8 + rng() * 3, T.tree); s += tree(x, b.y + b.h - 12, 8 + rng() * 3, T.tree); }
             for (let y = b.y + 14 + gap; y < b.y + b.h - gap; y += gap) { s += tree(b.x + 12, y, 8 + rng() * 3, T.tree); s += tree(b.x + b.w - 12, y, 8 + rng() * 3, T.tree); }
@@ -248,7 +273,7 @@
             s += `<rect x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="6" fill="${T.block}"/>`;
             if (key) {
                 const f = facs.find(x => x.key === key);
-                const kind = kindOfIcon(f.icon); ords[kind] = (ords[kind] || 0) + 1;
+                const kind = kindOf(f); ords[kind] = (ords[kind] || 0) + 1;
                 s += landmark(b, f, T, rngOf(hashStr(seed + '|' + key)), ords[kind] - 1);
                 pins.push({ key, x: (b.x + b.w / 2) / VW, y: (b.y + b.h / 2) / VH });
             } else s += filler(b, T, rngOf(hashStr(seed + '|cell|' + c.id)));

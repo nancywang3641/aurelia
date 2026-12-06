@@ -1565,7 +1565,7 @@ ${facilityText}
         const facs = zoneData.facilities || {};
         const old = {};
         if (world.isDefault && m && m.has(zoneId)) m.pinsOf(zoneId).forEach(p => { old[p.id] = p; });
-        const list = Object.keys(facs).map(key => { const f = facs[key], c = f.sceneId ? old[f.sceneId] : null; return { key, icon: f.icon, x: c ? c.x : null, y: c ? c.y : null }; });
+        const list = Object.keys(facs).map(key => { const f = facs[key], c = f.sceneId ? old[f.sceneId] : null; return { key, name: f.name, icon: f.icon, x: c ? c.x : null, y: c ? c.y : null }; });
         const saveKey = 'zone_cells::' + zoneId;
         let saved = null;
         try { saved = win.OS_DB ? await win.OS_DB.getAppData('map', saveKey, worldId) : null; } catch (e) {}
