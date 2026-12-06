@@ -790,8 +790,8 @@
 .rawa-home-big::before, .rawa-home-big::after { content: ""; position: absolute; width: 28px; height: 5px; background: repeating-linear-gradient(90deg, var(--rawa-gold) 0 6px, transparent 6px 10px); }
 .rawa-home-big::before { top: 6px; right: 14px; }
 .rawa-home-big::after { bottom: 6px; right: 20px; }
-.rawa-home-big:first-child { align-self: flex-start; margin-left: 26px; }
-.rawa-home-big:last-child { align-self: flex-end; margin-right: 12px; }
+.rawa-home-big:nth-child(odd) { align-self: flex-start; margin-left: 26px; }
+.rawa-home-big:nth-child(even) { align-self: flex-end; margin-right: 12px; }
 .rawa-home-big:hover { transform: skewX(-18deg) translateX(8px) scale(1.03); border-color: #ffe3ab; box-shadow: 0 0 24px #f0cc8b55, 0 18px 36px #000000aa; }
 .rawa-home-big:active { transform: skewX(-18deg) scale(.98); }
 .rawa-home-big .rawa-home-in { transform: skewX(18deg); display: inline-flex; align-items: center; gap: 20px; }
@@ -827,6 +827,11 @@
 .rawa-home-svg .rhi-sk { fill: #e6c3ad; stroke: none; }
 .rawa-home-svg .rhi-pop { fill: #8e2c40; opacity: .85; }
 .rawa-home-svg .rhi-ln2 { fill: none; stroke-width: 1.6; }
+.rawa-home-svg .rhi-fold { fill: none; stroke: #b89a76; stroke-width: 1.6; }
+.rawa-home-svg .rhi-river { fill: none; stroke: #8fb8c6; stroke-width: 4; }
+.rawa-home-svg .rhi-road { fill: none; stroke: #d2b68e; stroke-width: 2.6; }
+.rawa-home-svg .rhi-pinhole { fill: #fbf3ea; stroke: none; }
+.rawa-home-big.is-hot::before { width: 12px; height: 12px; border-radius: 50%; top: 10px; right: 18px; background: #f0cc8b; box-shadow: 0 0 10px #f0cc8b; }   /* 外出：這個週日還沒出去 */
 .rawa-home-big.is-wait, .rawa-home-sub.is-wait { filter: saturate(.4) brightness(.75); }   /* 這週進行中：點了只會說跑完再來 */
 
 @media (prefers-reduced-motion: reduce) {
@@ -845,7 +850,7 @@
     .rawa-home-menu { gap: 10px; padding-bottom: 6px; }
     .rawa-home-bigs { gap: 10px; align-items: flex-end; }
     .rawa .rawa-home-big { width: 72%; min-height: 60px; padding: 8px 18px; }
-    .rawa-home-big:first-child, .rawa-home-big:last-child { align-self: flex-end; margin: 0; }
+    .rawa-home-big:nth-child(odd), .rawa-home-big:nth-child(even) { align-self: flex-end; margin: 0; }
     .rawa-home-big .rawa-home-ico { width: 66px; height: 66px; margin: -26px 0 -14px -8px; }
     .rawa-home-big .rawa-home-lb { font-size: 23px; }
     .rawa-home-subs { width: 84%; margin-left: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 0; }
@@ -869,3 +874,77 @@
 /* 只畫到膝上的站姿（開局主唱）：貼齊下緣、放大，腿被畫面切掉 */
 .rawa-home-fig.is-half { left: 10%; bottom: 0; height: 92%; }
 @container (max-width: 760px) { .rawa-home-fig.is-half { left: -14%; bottom: 0; height: 82%; } }
+
+/* ── 課表頁＝經紀人的桌面（12-07）：木頭桌面鋪滿；左邊拍立得亂擺、名片盒、筆；右邊夾板＋右側分頁耳 */
+.rawa-body:not(.is-room) { position: relative; background: #5b2915 url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/desk_v1/desk.webp") center / cover no-repeat; }
+.rawa-body:not(.is-room) .rawa-pols { position: relative; flex: 1 1 auto; display: block; padding: 0; background: none; border-radius: 0; overflow: hidden; }
+.rawa-pol-pile { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.rawa-pol-pile > * { pointer-events: auto; }
+.rawa-body:not(.is-room) .rawa-pol { position: absolute; width: clamp(118px, 26%, 158px); margin: 0 !important; transform: rotate(var(--tilt, 0deg)); box-shadow: 2px 8px 16px #2a0d0599; }
+.rawa-body:not(.is-room) .rawa-pol .rawa-pol-pic { width: 100%; }
+.rawa-body:not(.is-room) .rawa-pol:hover { z-index: 4; transform: rotate(calc(var(--tilt, 0deg) * .4)) translateY(-3px); }
+.rawa-body:not(.is-room) .rawa-pol.is-on { z-index: 3; transform: rotate(calc(var(--tilt, 0deg) * .4)) translateY(-4px) scale(1.04); }
+.rawa-pol[data-slot="0"] { left: 5%; top: 6%; --tilt: -8deg; }
+.rawa-pol[data-slot="1"] { left: 33%; top: 33%; --tilt: 6deg; }
+.rawa-pol[data-slot="2"] { left: 6%; top: 44%; --tilt: 3deg; }
+.rawa-pol[data-slot="3"] { left: 62%; top: 34%; --tilt: -5deg; }
+.rawa-pol[data-slot="4"] { left: 36%; top: 62%; --tilt: -3deg; }
+.rawa-pol[data-slot="5"] { left: 10%; top: 70%; --tilt: 7deg; }
+.rawa-body:not(.is-room) .rawa-pol.is-add { background: #fbf3ea22; border: 2px dashed #f6dfc4aa; color: #f8e6d2; box-shadow: none; min-height: 150px; }
+.rawa-desk-box { position: absolute; z-index: 1; padding: 0; border: 0; background: none; color: inherit; transition: transform .2s ease, filter .2s ease; }
+.rawa-desk-box { left: 34%; top: 1%; width: 44%; max-width: 330px; transform: rotate(-7deg); }
+.rawa-desk-box img { display: block; width: 100%; height: auto; filter: drop-shadow(3px 10px 10px #2a0d05aa); }
+.rawa-desk-box .rawa-desk-tag { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); font-family: var(--rawa-serif); font-size: 18px; letter-spacing: .2em; color: #6a2a33; background: none; box-shadow: none; }
+.rawa-desk-box:hover { transform: rotate(-5deg) translateY(-3px); }
+.rawa-desk-tag b { display: inline-block; margin-left: 4px; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #b23a50; color: #fff4e6; font-size: 12px; letter-spacing: 0; vertical-align: 2px; }
+.rawa-desk-pen { position: absolute; z-index: 1; left: 14%; bottom: 3%; height: 46%; transform: rotate(-58deg); transform-origin: 50% 50%; pointer-events: none; filter: drop-shadow(4px 8px 6px #2a0d0599); }
+.rawa-body.is-room .rawa-clip-tabs { display: none; }
+.rawa-body:not(.is-room) .rawa-board { margin-right: 36px; z-index: 1; }
+.rawa-clip-tabs { position: absolute; right: 14px; top: 96px; z-index: 0; display: flex; flex-direction: column; gap: 8px; }
+.rawa-clip-tab { min-width: 44px; min-height: 44px; width: 42px; padding: 14px 0 14px 4px; border: 0; border-radius: 0 10px 10px 0; writing-mode: vertical-rl; background: #dcc0ae; color: #5a2a36; font-family: var(--rawa-serif); font-size: 16px; letter-spacing: .25em; box-shadow: 3px 4px 10px #2a0d0588; transition: transform .18s ease, background .18s ease; }
+.rawa-clip-tab:hover { transform: translateX(3px); background: #ead3c4; }
+.rawa-clip-tab.is-on { background: var(--rawa-paper); color: var(--rawa-paper-ink); font-weight: 700; }
+@container (max-width: 760px) {
+    .rawa-body:not(.is-room) .rawa-pols { flex: 0 0 auto; display: flex; align-items: center; gap: 16px; height: 176px; padding: 12px 12px; overflow-x: auto; overflow-y: hidden; }
+    .rawa-pol-pile { display: contents; }
+    .rawa-body:not(.is-room) .rawa-pol { position: relative; left: auto; top: auto; flex: 0 0 auto; width: 100px; }
+    .rawa-body:not(.is-room) .rawa-pol.is-add { min-height: 120px; }
+    .rawa-desk-box { position: relative; left: auto; top: auto; flex: 0 0 auto; order: 2; }
+    .rawa-desk-box { width: 170px; }
+    .rawa-desk-pen { display: none; }
+    .rawa-body:not(.is-room) .rawa-board { margin-right: 0; }
+    .rawa-clip-tabs { position: relative; right: auto; top: auto; flex-direction: row; gap: 6px; padding-left: 14px; margin-bottom: -10px; }
+    .rawa-clip-tab { writing-mode: horizontal-tb; width: auto; padding: 8px 16px 14px; border-radius: 10px 10px 0 0; font-size: 15px; letter-spacing: .1em; }
+    .rawa-clip-tab:hover { transform: translateY(-2px); }
+}
+
+/* ── 週日外出（封面的外出入口）：城市地圖，點地標看說明，再按去這裡 */
+.rawa-sheet.is-map { width: min(880px, 96%); }
+.rawa-map { position: relative; aspect-ratio: 1000 / 620; border: 6px solid #fbf3ea; border-radius: 4px; overflow: hidden; box-shadow: 0 8px 20px #0006; background: #efe0c4; }
+.rawa-map-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rm-paper { fill: #efe0c4; }
+.rm-blk { fill: #e1c9a3; stroke: #c9ab82; stroke-width: 2; }
+.rm-green { fill: #bccf9e; stroke: #9eb37f; stroke-width: 2; }
+.rm-river { fill: #9cc3cf; }
+.rm-road { fill: none; stroke: #fbf4e6; stroke-width: 18; }
+.rm-lane { fill: none; stroke: #f5e9d4; stroke-width: 7; }
+.rm-area { font-family: var(--rawa-serif); font-size: 30px; font-weight: 700; fill: #a3815f; opacity: .75; letter-spacing: 4px; }
+.rawa-pin { position: absolute; z-index: 1; transform: translate(-50%, -88%); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; transition: transform .18s ease; }
+.rawa-pin-ico { position: relative; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #8e2c40; color: #fbf0e2; font-size: 17px; border: 2px solid #fbf3ea; box-shadow: 0 4px 10px #3a101a88; }
+.rawa-pin-ico::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid #fbf3ea; border-bottom: 0; }
+.rawa-pin-lb { padding: 1px 8px; border-radius: 4px; background: #fbf6eeee; color: #4a2433; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 6px #0004; }
+.rawa-pin:hover { transform: translate(-50%, -92%); }
+.rawa-pin.is-on { z-index: 2; transform: translate(-50%, -92%) scale(1.12); }
+.rawa-pin.is-on .rawa-pin-ico { background: #d9a441; color: #3a1a10; box-shadow: 0 0 0 4px #f0cc8b88, 0 6px 14px #3a101a99; }
+.rawa-pin.is-off { filter: grayscale(.85); opacity: .6; }
+.rawa-map-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: #fbf6ee; color: #3b2a35; box-shadow: 0 4px 12px #0004; }
+.rawa-map-ico { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #8e2c40; color: #fbf0e2; font-size: 20px; }
+.rawa-map-txt b { font-family: var(--rawa-serif); font-size: 19px; }
+.rawa-map-txt small { margin-left: 8px; color: #7b5d6a; font-size: 13px; }
+.rawa-map-txt p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
+@container (max-width: 760px) {
+    .rawa-pin-ico { width: 34px; height: 34px; font-size: 14px; }
+    .rawa-pin-lb { font-size: 11px; padding: 0 5px; }
+    .rawa-map-pick { grid-template-columns: auto minmax(0, 1fr); }
+    .rawa-map-pick .rawa-btn { grid-column: 1 / -1; justify-content: center; }
+}

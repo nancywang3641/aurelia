@@ -499,6 +499,8 @@
     const COVER_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/cover_v1/';
     const START_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/';
     const HOME_IDLE = '「今天先從哪裡開始？」';
+    // 課表頁＝經紀人的桌面（12-07 照草圖）：木頭桌面、散著的拍立得、名片盒、筆，右邊夾板
+    const DESK_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/desk_v1/';
     const STAR = '0,-7 1.76,-2.43 6.66,-2.16 2.85,0.93 4.11,5.66 0,3 -4.11,5.66 -2.85,0.93 -6.66,-2.16 -1.76,-2.43';
     const HOME_ICONS = {   // 64×64；顏色走 CSS 的 .rhi-*（奶油、酒紅、金、深）
         sched: `<rect class="rhi-c" x="9" y="11" width="40" height="48" rx="4"/><rect class="rhi-p" x="15" y="20" width="28" height="31"/>
@@ -515,17 +517,19 @@
         watch: `<path class="rhi-lt" d="M32 17L22 5M32 17L44 7"/><rect class="rhi-c" x="5" y="17" width="54" height="38" rx="6"/><rect class="rhi-ph" x="11" y="23" width="33" height="26" rx="4"/>
 <circle class="rhi-sk" cx="27.5" cy="32" r="4.5"/><path class="rhi-sk" d="M19 49C19 40 36 40 36 49Z"/><circle class="rhi-w" cx="51" cy="29" r="3"/><circle class="rhi-w" cx="51" cy="39" r="3"/><path class="rhi-lt" d="M14 55l-3 5M50 55l3 5"/>`,
     };
+    HOME_ICONS.out = `<path class="rhi-c" d="M5 16L21 10L41 16L59 10V50L41 56L21 50L5 56Z"/><path class="rhi-fold" d="M21 10V50M41 16V56"/><path class="rhi-river" d="M6 42C16 38 26 46 36 41S52 36 58 38"/>
+<path class="rhi-road" d="M9 26L56 22M31 12L33 54"/><path class="rhi-w" d="M38 28c0-6 4-10 9-10s9 4 9 10c0 7-9 16-9 16S38 35 38 28Z"/><circle class="rhi-pinhole" cx="47" cy="28" r="3"/>`;
     const homeIcon = (k) => `<svg class="rawa-home-svg" viewBox="0 0 64 64" aria-hidden="true">${HOME_ICONS[k]}</svg>`;
     const HOME_BTNS = [
         { k: 'sched', big: true, name: '課表', quote: '「這週的課表排好了嗎？」' },
         { k: 'jobs', big: true, name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
+        { k: 'out', big: true, name: '外出', quote: '「週日要不要出去走走？」' },
         { k: 'proj', name: '企劃', quote: '「這週要不要開個直播，或拍點東西？」' },
         { k: 'files', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
         { k: 'demo', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
         { k: 'watch', name: '監控', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
     ];
     const HOME_TOOLS = [
-        { act: 'out', icon: 'fa-map-location-dot', name: '週日外出' },
         { act: 'scout', icon: 'fa-user-plus', name: '星探' },
         { act: 'contacts', icon: 'fa-address-card', name: '名片盒' },
         { act: 'laptop', icon: 'fa-laptop', name: '八卦板與週報' },
@@ -587,7 +591,16 @@
     <div class="rawa-strip" data-r="strip"></div>
     <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
   </section>
-  <aside class="rawa-pols" data-r="pols" aria-label="練習生"></aside>
+  <aside class="rawa-pols" data-r="pols" aria-label="練習生">
+    <button type="button" class="rawa-desk-box" data-act="contacts" aria-label="名片盒"><img src="${DESK_ART}cardbox.webp" alt="" draggable="false"><span class="rawa-desk-tag">名片盒<b data-r="boxN" hidden></b></span></button>
+    <img class="rawa-desk-pen" src="${DESK_ART}pen.webp" alt="" draggable="false">
+    <div class="rawa-pol-pile" data-r="pile"></div>
+  </aside>
+  <nav class="rawa-clip-tabs" aria-label="夾板分頁">
+    <button type="button" class="rawa-clip-tab is-on" aria-current="page">個人課表</button>
+    <button type="button" class="rawa-clip-tab" data-act="jobs">通告</button>
+    <button type="button" class="rawa-clip-tab" data-act="ledger">帳本</button>
+  </nav>
   <section class="rawa-board" data-r="boardWrap">
     <div class="rawa-board-top"><div class="rawa-board-mini" data-r="mini"></div><div class="rawa-board-id" data-r="bhead"></div></div>
     <div class="rawa-board-in" data-r="board"></div>
@@ -626,10 +639,10 @@
             $('hstat').innerHTML = `<span>第 ${st.week} 週・${day}</span><span>粉絲 ${st.fans.toLocaleString()}</span><span class="${st.money < r.weeklyCost().total ? 'is-low' : ''}">${money(st.money)}</span>`;
             const tool = (k) => el.querySelector('[data-act="' + k + '"]');
             const showOk = r.showReady() || !!st.showcase;
-            tool('out').classList.toggle('is-hot', !st.sundayOutDone && !ui.running);
+            el.querySelector('[data-home="out"]').classList.toggle('is-hot', !st.sundayOutDone && !ui.running);
             tool('show').classList.toggle('is-hot', showOk && !ui.running);
             tool('show').title = showOk ? '公演' : '公演（Demo 定稿、粉絲 500 以上才能開）';
-            ['out', 'scout', 'contacts', 'laptop', 'ledger', 'restart'].forEach(k => { tool(k).disabled = ui.running; });
+            ['scout', 'contacts', 'laptop', 'ledger', 'restart'].forEach(k => { tool(k).disabled = ui.running; });
             tool('show').disabled = ui.running || !showOk;
             tool('laptop').classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
@@ -745,13 +758,15 @@
     const clampPct = (v) => Math.max(0, Math.min(100, +v || 0));
     // 拍立得：有試鏡照用照片，沒有（開局那位）用衣櫥頭像；圖片元素照人留著，只換選中的樣子
     function renderPols() {
-        const st = R().get(), m = cur(), box = $('pols');
+        const st = R().get(), m = cur(), box = $('pile');
+        const unsigned = (st.people || []).filter(p => !p.signed).length, bn = $('boxN');
+        bn.hidden = !unsigned; bn.textContent = unsigned || '';
         const ids = st.members.map(x => x.id).join('|') + (st.members.length < R().MAX_MEMBERS && !ui.running ? '|+' : '');
         if (box.dataset.ids !== ids) {
             box.dataset.ids = ids;
-            box.innerHTML = st.members.map((x, i) => `<button type="button" class="rawa-pol" data-face="${esc(x.id)}" aria-label="${esc(x.name)}" style="--tilt:${[-3, 2, -1.5, 3, -2][i % 5]}deg">
+            box.innerHTML = st.members.map((x, i) => `<button type="button" class="rawa-pol" data-face="${esc(x.id)}" data-slot="${i}" aria-label="${esc(x.name)}">
 <span class="rawa-pol-pic"><span class="rawa-pol-init">${esc(x.name.slice(-1))}</span></span><span class="rawa-pol-name">${esc(x.name)}</span></button>`).join('')
-                + (st.members.length < R().MAX_MEMBERS && !ui.running ? `<button type="button" class="rawa-pol is-add" data-act="scout" aria-label="星探">${fa('fa-plus')}<span class="rawa-pol-name">找人</span></button>` : '');
+                + (st.members.length < R().MAX_MEMBERS && !ui.running ? `<button type="button" class="rawa-pol is-add" data-act="scout" data-slot="${st.members.length}" aria-label="星探">${fa('fa-plus')}<span class="rawa-pol-name">找人</span></button>` : '');
             st.members.forEach(x => {
                 const pic = () => box.querySelector('[data-face="' + CSS.escape(x.id) + '"] .rawa-pol-pic');
                 const put = (html) => { const el = pic(); if (el && html) el.innerHTML = html; };
@@ -935,7 +950,6 @@ ${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 $
             : `${est}<button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button>`;
         board.innerHTML = `
 <div class="rawa-board-head"><h2 class="rawa-board-title">${esc(m.name)}的課表</h2>
-  <button type="button" class="rawa-btn" data-act="contacts" ${ui.running ? 'disabled' : ''}>${fa('fa-address-card')}名片盒${(st.people || []).filter(p => !p.signed).length ? `（${(st.people || []).filter(p => !p.signed).length}）` : ''}</button>
   <button type="button" class="rawa-btn" data-act="all" ${ui.running ? 'disabled' : ''}>${fa('fa-users')}看全團</button>
   <button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
 <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span><span>信任 <b>${m.trust != null ? m.trust : 60}</b></span>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}<span>唱 <b>${m.vocal}</b></span><span>跳 <b>${m.dance}</b></span><span>魅 <b>${m.charm}</b></span>
@@ -1221,10 +1235,28 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     }
 
     // 週日外出
+    // 外出＝攤開一張城市地圖：點地標看那裡能做什麼，再按「去這裡」。地標位置照地圖畫的街區（x、y 是地圖寬高的百分比）
+    const OUT_PIN = { leon: [16, 72], exam: [55, 28], dorm: [82, 62], cafe: [42, 50], street: [27, 32], dance: [70, 40], park: [53, 82], studio: [82, 28] };
+    const OUT_MAP = `<svg class="rawa-map-art" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
+<rect class="rm-paper" width="1000" height="620"/>
+<path class="rm-blk" d="M60 60h190v120H60zM300 50h200v110H300zM560 40h170v100H560zM770 50h180v130H770zM70 230h170v110H70zM290 220h190v140H290zM540 210h200v120H540zM790 240h160v160H790zM60 390h230v130H60zM330 400h160v80H330zM600 380h160v90H600z"/>
+<path class="rm-green" d="M410 470h260v70H410z"/>
+<path class="rm-river" d="M0 560C160 520 300 600 470 566S760 520 1000 548V620H0Z"/>
+<path class="rm-road" d="M0 200H1000M0 365H1000M270 0V540M520 0V560M760 0V540"/>
+<path class="rm-lane" d="M60 120H250M400 50V160M640 40V140M860 50V180M380 220V360M640 210V330M150 390V520"/>
+<text class="rm-area" x="120" y="505">E 區</text><text class="rm-area" x="580" y="82">VGB</text><text class="rm-area" x="700" y="605">河濱</text></svg>`;
     function openOut() {
-        const r = R(), st = r.get();
-        sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。'}</p>
-<div class="rawa-picks">${r.outings().map(o => `<button type="button" class="rawa-pick" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa(o.icon)}<b>${esc(o.title)}</b><small>${esc(o.sub)}</small><small>${esc(o.desc)}</small>${o.meet ? '<span class="rawa-pick-meet">可能遇到人</span>' : ''}</button>`).join('')}</div>`);
+        const r = R(), st = r.get(), list = r.outings();
+        if (!list.some(o => o.id === ui.outPick)) ui.outPick = (list.find(o => !o.disabled) || list[0]).id;
+        const o = list.find(x => x.id === ui.outPick);
+        const pins = list.map(x => { const [px, py] = OUT_PIN[x.id] || [50, 50];
+            return `<button type="button" class="rawa-pin${x.id === o.id ? ' is-on' : ''}${x.disabled ? ' is-off' : ''}" data-pin="${x.id}" data-px="${px}" data-py="${py}" aria-label="${esc(x.title)}" aria-pressed="${x.id === o.id}">
+<span class="rawa-pin-ico">${fa(x.icon)}</span><span class="rawa-pin-lb">${esc(x.title)}</span></button>`; }).join('');
+        const body = sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。點地圖上的地方看看。'}</p>
+<div class="rawa-map">${OUT_MAP}${pins}</div>
+<div class="rawa-map-pick"><div class="rawa-map-ico">${fa(o.icon)}</div><div class="rawa-map-txt"><b>${esc(o.title)}</b><small>${esc(o.sub)}${o.meet ? '・可能遇到人' : ''}</small><p>${esc(o.desc)}</p></div>
+<button type="button" class="rawa-btn is-gold" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa('fa-person-walking')}去這裡</button></div>`, { wide: true, cls: 'is-map' });
+        body.querySelectorAll('.rawa-pin').forEach(b => { b.style.left = b.dataset.px + '%'; b.style.top = b.dataset.py + '%'; });
     }
     // 偶遇那一幕：又碰到＝模型當初寫好的那句；新的人＝現在叫模型寫，寫好給名片
     async function meetScene(res) {
@@ -1596,6 +1628,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (ui.running) { toast('這週跑完再來'); return; }
         if (k === 'jobs') { ui.openJob = null; openJobs(); }
         else if (k === 'proj') { ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); }
+        else if (k === 'out') openOut();
         else if (k === 'files') openFolder();
         else if (k === 'demo') {
             const d = R().get().demo;   // 試聽要 Demo 錄完才有東西聽；還沒到就講還差什麼
@@ -1633,6 +1666,8 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (jp) { afterWin(r.pushIn(jp.dataset.jobPush, cur().id)); return; }
         const gc = t.closest('[data-grid]');
         if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); openAll(); return; }
+        const pin = t.closest('[data-pin]');
+        if (pin) { ui.outPick = pin.dataset.pin; openOut(); return; }
         const out = t.closest('[data-out]');
         if (out) {
             if (Meet.busy) return;
