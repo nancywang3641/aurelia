@@ -7,7 +7,7 @@
 //   電話＝來電和星探、檔案櫃＝練習生資料夾、保險箱＝帳本。
 //   課表旁邊一排拍立得（試鏡照，沒照片的用衣櫥頭像）點了換人；課表下面「待排區」放通告、企劃、成員請求、約見面的方塊，
 //   拖進日期格佔連續幾天、拖出來放回去（規則在 OS_RAW 的 trayBlocks／canPlace／placeBlock／unplace）。
-//   通告抽屜、全團課表、週報、週日外出、星探、帳本、Demo 試聽、公演都是浮在上面的單子，不換頁。
+//   通告抽屜、全團課表、週報、星探、帳本、Demo 試聽、公演都是浮在上面的單子，不換頁；週日外出開奧瑞亞大地圖。
 //   小人走 LobbyEmber.look（跟大廳共用排隊和快取）；拿不到衣櫥（網頁版、朋友的酒館）就畫名字第一個字。
 //   畫面上的小人每 0.1 秒重畫一格：主畫面只畫一位，房間模式全員但放慢到 0.16 秒；容器拆掉就停。
 // ----------------------------------------------------------------
@@ -226,6 +226,7 @@
         sprites.set(name, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
     }
     let pendingCard = null;   // 演完重開素顏企劃時要接著給的名片
+    let pendingOut = null;    // 從大地圖點了外出地點：重開素顏企劃時接著演那一趟
     async function playScene(p) {
         const r = R(), st = r.get();
         const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
@@ -848,7 +849,7 @@
         else if (k === 'phone') openPhone();
         else if (k === 'trainees') openFolder();
         else if (k === 'ledger') openLedger(false);
-        else if (k === 'out') openOut();
+        else if (k === 'out') goOutMap();
     }
 
     // ── 小人：主畫面一位、房間模式全員；元素照人留著，只換位置和那一格
@@ -1237,11 +1238,42 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
         if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
     }
 
-    // 週日外出
-    function openOut() {
-        const r = R(), st = r.get();
-        sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。'}</p>
-<div class="rawa-picks">${r.outings().map(o => `<button type="button" class="rawa-pick" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa(o.icon)}<b>${esc(o.title)}</b><small>${esc(o.sub)}</small><small>${esc(o.desc)}</small>${o.meet ? '<span class="rawa-pick-meet">可能遇到人</span>' : ''}</button>`).join('')}</div>`);
+    // 週日外出＝奧瑞亞大地圖（跟大廳的「出門」同一個 showOsApp('map')）。能去的地方掛在地圖上對應的地點（AUREALIS_MAP.setGuest）：
+    //   點了地圖先關、素顏企劃重開，接著演那一趟（runOut：好處、偶遇、名片）。地點照 map_data 七區挑，視差書咖不在城裡、不放。
+    //   宿舍談心不是城裡的地方，放在地圖左下那張小卡；錄音室不算外出，封面有自己的鈕。
+    const OUT_AT = {
+        street: { zone: 'A', fac: 'Commerce_District' },   // 徒步區＝日暉區商業街
+        dance: { zone: 'B', fac: 'Graffiti_Buildings' },   // 舞蹈教室＝夜韻街區藝術街
+        park: { zone: 'C', fac: 'Light_Square' },          // 河濱公園＝地平綠域（有河那區）光語廣場
+        leon: { zone: 'E', fac: 'Tin_Garage' },            // 黎昂的車廠＝空塔街坊白鐵車庫
+        exam: { zone: 'D', fac: 'Platinum_Promenade' },    // VGB（世界書：象牙高地藝文區）
+    };
+    function goOutMap() {
+        const r = R(), st = r.get(), CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        const M = win.AUREALIS_MAP || window.AUREALIS_MAP;
+        if (ui.running) { toast('這週跑完再來'); return; }
+        if (M && M.setGuest) {
+            if (st.sundayOutDone) { M.setGuest(null); toast('這個週日已經出去過了，逛逛就好'); }
+            else {
+                const outs = r.outings();
+                M.setGuest({
+                    title: '素顏企劃・週日外出', tip: '點地圖上有金色星星的地方',
+                    spots: outs.filter(o => OUT_AT[o.id] && !o.disabled).map(o => ({ id: o.id, zone: OUT_AT[o.id].zone, fac: OUT_AT[o.id].fac, label: o.title, sub: o.sub })),
+                    extra: outs.filter(o => o.id === 'dorm' && !o.disabled).map(o => ({ id: o.id, label: o.title, sub: o.sub, icon: 'fa-house' })),
+                    go: (id) => { pendingOut = id; setTimeout(() => { try { CC.launchGameApp('raw'); } catch (e) {} }, 300); },
+                });
+            }
+        }
+        try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}   // 先收掉素顏企劃，地圖才不會被蓋住
+        setTimeout(() => { try { CC.showOsApp('map'); } catch (e) {} }, 300);
+    }
+    function runOut(id) {
+        const r = R();
+        if (Meet.busy) return;
+        const res = r.goOut(id);
+        if (res && res.studio) { openDemo(); return; }
+        if (res && res.meet) { meetScene(res); return; }
+        if (res && res.msg) { toast(res.msg, 'good'); closeSheet(); }
     }
     // 偶遇那一幕：又碰到＝模型當初寫好的那句；新的人＝現在叫模型寫，寫好給名片
     async function meetScene(res) {
@@ -1613,11 +1645,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (ui.running) { toast('這週跑完再來'); return; }
         if (k === 'jobs') { ui.openJob = null; openJobs(); }
         else if (k === 'proj') { ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); }
-        else if (k === 'out') {   // 外出＝奧瑞亞大地圖（跟大廳的「出門」同一顆：showOsApp('map')）；先收掉素顏企劃，地圖才不會被蓋住
-            const CC = win.AureliaControlCenter || window.AureliaControlCenter;
-            try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}
-            setTimeout(() => { try { CC.showOsApp('map'); } catch (e) {} }, 300);
-        }
+        else if (k === 'out') goOutMap();
         else if (k === 'forum') { const rep = R().get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep ? 'report' : undefined); Home.render(); }
         else if (k === 'files') openFolder();
         else if (k === 'demo') {
@@ -1656,15 +1684,6 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (jp) { afterWin(r.pushIn(jp.dataset.jobPush, cur().id)); return; }
         const gc = t.closest('[data-grid]');
         if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); openAll(); return; }
-        const out = t.closest('[data-out]');
-        if (out) {
-            if (Meet.busy) return;
-            const res = r.goOut(out.dataset.out);
-            if (res && res.studio) { openDemo(); return; }
-            if (res && res.meet) { meetScene(res); return; }
-            if (res && res.msg) { toast(res.msg, 'good'); closeSheet(); }
-            return;
-        }
         const tier = t.closest('[data-tier]');
         if (tier) { if (r.scoutRoll(tier.dataset.tier)) { const pool = (r.get().scoutPool || []).slice(); writePeople(pool, tier.dataset.tier).then(() => Looks.assign()).then(() => { if (root && root.querySelector('[data-cand-photo]')) openScout(); }); openScout(); } return; }
         const spb = t.closest('[data-sign-p]');
@@ -1714,7 +1733,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
                 break;
             }
             case 'undo': if (r.undo()) toast('復原了一步'); break;
-            case 'out': openOut(); break;
+            case 'out': goOutMap(); break;
             case 'contacts': openContacts(); break;
             case 'laptop': { const rep = r.get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep && ui.home ? 'report' : undefined); Home.render(); break; }
             case 'files': openFolder(); break;
@@ -1892,6 +1911,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         timer = setInterval(() => { tick(); if (showDolls.length) drawShow(performance.now() / 1000); }, 50);
         setupLooks();
         if (pendingCard) { const pp = R().personById(pendingCard); pendingCard = null; if (pp) cardSheet(pp); }
+        if (pendingOut) { const id = pendingOut; pendingOut = null; runOut(id); }
     }
 
     win.OS_RAW_UI = { launch, close, spriteOf };

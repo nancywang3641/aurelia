@@ -531,6 +531,7 @@ ${facilityText}
     }
 
     function exitMap() {
+        if (_guest) { const g = _guest; _guest = null; try { g.onClose && g.onClose(); } catch (e) {} }
         _clearAnimationTimers(); // 關面板前先把走路 / 冒泡定時器清掉，避免洩漏
         _imapUnmount();          // 圖片地圖的指標事件、ResizeObserver 一起拆
         if (window.PhoneSystem && typeof window.PhoneSystem.goHome === 'function') {
@@ -544,6 +545,8 @@ ${facilityText}
     // === 4. UI 渲染 ===
 
     function launchMap(container) {
+        // 借地圖出門的那份只給「設好之後打開的這一次」：之後從大廳出門、或沒走 exitMap 就被收掉再打開，都不殘留
+        if (_guest) { if (_guest.__armed) _guest.__armed = false; else _guest = null; }
         STATE.container = container;
         STATE.view = 'home';
         STATE.currentZoneId = null;
@@ -571,6 +574,42 @@ ${facilityText}
 
     // 主角現在在哪（劇情最新一章的最後一場）：{ zoneId, facKey, place }；沒接到就 null
     function _here() { try { const L = win.VN_MAP_LINK; return (L && L.getHere) ? L.getHere() : null; } catch (e) { return null; } }
+    // ── 別的玩法借地圖出門（例：素顏企劃週日外出）：setGuest({ title, tip, spots:[{ id, zone, fac, label, sub }], extra:[{ id, label, icon }], go(id), onClose() })
+    //   地圖上那幾個地點掛金色標記、左下一張小卡列出能去的地方；點了交回給那個玩法（go），地圖先關掉。關地圖時叫 onClose。
+    //   只認奧瑞亞預設世界（spots 的 zone／fac 是 map_data 的代號）；換到別的世界就不畫。
+    let _guest = null;
+    function _guestOn() { const w = WORLD() && WORLD().getCurrentWorld(); return !!(_guest && w && w.isDefault); }
+    function _guestSpot(zoneId, facKey) { return _guestOn() ? (_guest.spots || []).find(s => s.zone === zoneId && s.fac === facKey) || null : null; }
+    function _guestZone(zoneId) { return _guestOn() && (_guest.spots || []).some(s => s.zone === zoneId); }
+    function _guestGo(id) { const g = _guest; if (!g) return; _guest = null; exitMap(); try { g.go(id); } catch (e) { console.warn('[Map] guest go', e); } }
+    function _guestPaint() {
+        const box = document.querySelector('.am-container');
+        if (!box) return;
+        let card = box.querySelector('.am-guest');
+        if (!_guestOn()) { if (card) card.remove(); return; }
+        if (!card) {
+            card = document.createElement('div'); card.className = 'am-guest';
+            card.addEventListener('click', (e) => { const b = e.target.closest('[data-guest]'); if (b) _guestGo(b.dataset.guest); });
+            box.appendChild(card);
+        }
+        const g = _guest, zn = (z) => { const d = WORLD().getZone(z); return d ? String(d.name || z).replace(/^[A-Za-z ]+\s/, '') : z; };
+        // 進到區裡：小卡縮到左上、只列這一區的地點（不然會蓋住區裡下半部的圖釘）
+        const inZone = STATE.view === 'zone' && STATE.currentZoneId;
+        const spots = inZone ? (g.spots || []).filter(sp => sp.zone === STATE.currentZoneId) : (g.spots || []);
+        card.classList.toggle('is-zone', !!inZone);
+        if (inZone && !spots.length) { card.remove(); return; }
+        card.innerHTML = `<div class="am-guest-head"><i class="fa-solid fa-star"></i>${_h(g.title || '')}</div>${g.tip && !inZone ? `<div class="am-guest-tip">${_h(g.tip)}</div>` : ''}`
+            + `<div class="am-guest-list">${spots.map(sp => `<button type="button" class="am-guest-go" data-guest="${_h(sp.id)}"><b>${_h(sp.label)}</b><small>${_h(zn(sp.zone))}${sp.sub ? '・' + _h(sp.sub) : ''}</small></button>`).join('')}`
+            + `${(inZone ? [] : g.extra || []).map(x => `<button type="button" class="am-guest-go is-extra" data-guest="${_h(x.id)}"><b><i class="fa-solid ${_h(x.icon || 'fa-house')}"></i>${_h(x.label)}</b>${x.sub ? `<small>${_h(x.sub)}</small>` : ''}</button>`).join('')}</div>`;
+    }
+    function setGuest(g) {   // 先設好再開地圖（showOsApp('map')）：打開時首頁照這份畫；地圖已經開著就當場重畫
+        _guest = g || null;
+        if (_guest) _guest.__armed = true;
+        const box = document.querySelector('.am-container');
+        if (!box || !box.isConnected || !box.offsetParent) return;
+        if (STATE.view === 'home') renderHome(); else if (STATE.view === 'zone' && STATE.currentZoneId) enterZone(STATE.currentZoneId);
+    }
+
     const HERE_BADGE = '<span class="am-here" title="你在這裡"><i class="fa-solid fa-location-crosshairs"></i></span>';
     function _hereZone(zid) { const h = _here(); return !!(h && h.zoneId && h.zoneId === zid); }
     function _hereFac(zid, key) { const h = _here(); return !!(h && h.zoneId === zid && h.facKey === key); }
@@ -638,6 +677,7 @@ ${facilityText}
     }
 
     function renderHome() {
+        queueMicrotask(_guestPaint);
         // 首頁那張全城大圖不在這裡先拆：打開地圖時首頁會畫好幾次（剛開、讀完故事時鐘、讀完主角位置），
         //   同一張圖同一組圖釘每次拆掉重掛＝大圖重新處理，剛好落在切塊進場那一秒就卡住。
         //   改成走到不是圖片地圖的那幾條才拆（_imapUnmount），圖片地圖那條自己比對要不要重掛（_renderHomeImage）。
@@ -888,7 +928,7 @@ ${facilityText}
             const name = (zone && zone.name) ? zone.name : (labels[id] || id);
             pins.push({
                 id, x: coords[id].x, y: coords[id].y,
-                html: `${hasEvent ? '<span class="am-zone-dot"></span>' : ''}${_hereZone(id) ? HERE_BADGE : ''}<span class="am-imap-pin-letter">${_h(id)}</span><span class="am-imap-pin-label">${_h(name)}</span>`,
+                html: `${hasEvent ? '<span class="am-zone-dot"></span>' : ''}${_hereZone(id) ? HERE_BADGE : ''}${_guestZone(id) ? '<span class="am-guest-mark"><i class="fa-solid fa-star"></i></span>' : ''}<span class="am-imap-pin-letter">${_h(id)}</span><span class="am-imap-pin-label">${_h(name)}</span>`,
                 onClick: (zid) => enterZone(zid),
             });
         });
@@ -1488,6 +1528,7 @@ ${facilityText}
     }
 
     function enterZone(zoneId) {
+        queueMicrotask(_guestPaint);
         _imapUnmount();
         STATE.currentZoneId = zoneId;
         STATE.view = 'zone';
@@ -1540,11 +1581,11 @@ ${facilityText}
         gridEl.classList.add('am-imap-mode');
         gridEl.innerHTML = '<div class="am-imap-stage" id="am-imap-zone"></div>';
         const pins = r.pins.map(p => {
-            const f = facs[p.key];
+            const f = facs[p.key], gs = _guestSpot(zoneId, p.key);
             return {
                 id: p.key, x: p.x, y: p.y,
-                html: `${STATE.activeEvents[`${zoneId}_${p.key}`] ? '<span class="am-red-dot"></span>' : ''}${_hereFac(zoneId, p.key) ? HERE_BADGE : ''}<span class="am-imap-pin-icon">${_mi(f.icon)}</span><span class="am-imap-pin-label">${_h(f.shortName || f.name)}</span>`,
-                onClick: (k) => openFacilityDetail(k),
+                html: `${STATE.activeEvents[`${zoneId}_${p.key}`] ? '<span class="am-red-dot"></span>' : ''}${_hereFac(zoneId, p.key) ? HERE_BADGE : ''}${gs ? `<span class="am-guest-tag"><i class="fa-solid fa-star"></i>${_h(gs.label)}</span>` : ''}<span class="am-imap-pin-icon">${_mi(f.icon)}</span><span class="am-imap-pin-label">${_h(f.shortName || f.name)}</span>`,
+                onClick: gs ? () => _guestGo(gs.id) : (k) => openFacilityDetail(k),
             };
         });
         m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId, src: _zpUrl, w: r.vw, h: r.vh, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
@@ -2761,6 +2802,7 @@ ${facilityText}
     // 掛載全域
     window.AUREALIS_MAP = {
         launch: launchMap,
+        setGuest,
         enterZone,
         handleBack,
         refreshEvents,

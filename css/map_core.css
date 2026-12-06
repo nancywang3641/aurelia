@@ -549,3 +549,28 @@
     .am-header .am-refresh-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; min-height: 40px; margin-right: 6px; padding: 0 12px; box-sizing: border-box; }
     .am-header .am-btn-icon { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
 }
+
+/* ── 別的玩法借地圖出門（AUREALIS_MAP.setGuest，例：素顏企劃週日外出）：地點上的金色標記＋左下那張小卡 ── */
+.am-guest { position: absolute; left: 14px; bottom: 14px; z-index: 30; width: 250px; max-width: calc(100% - 28px); padding: 10px 10px 8px; box-sizing: border-box;
+    background: rgba(12, 9, 4, 0.9); border: 1px solid rgba(212, 175, 55, 0.6); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6); color: #f3e3bb; font-family: 'Playfair Display', serif; }
+.am-guest.is-zone { top: 72px; bottom: auto; width: 210px; }
+.am-guest-head { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; color: #D4AF37; }
+.am-guest-tip { margin: 3px 0 6px; font-size: 12px; color: rgba(243, 227, 187, 0.75); }
+.am-guest-list { display: flex; flex-direction: column; gap: 5px; }
+.am-guest .am-guest-go { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: 7px; cursor: pointer; text-align: left;
+    background: rgba(212, 175, 55, 0.1); border: 1px solid rgba(212, 175, 55, 0.35); color: #f3e3bb; font: inherit; transition: background .15s, border-color .15s; }
+.am-guest .am-guest-go:hover { background: rgba(212, 175, 55, 0.24); border-color: #D4AF37; }
+.am-guest .am-guest-go b { font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.am-guest .am-guest-go small { font-size: 12px; color: rgba(243, 227, 187, 0.7); white-space: nowrap; }
+.am-guest .am-guest-go.is-extra { background: transparent; border-style: dashed; }
+.am-guest-mark { position: absolute; top: -10px; left: -12px; z-index: 11; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: #D4AF37; color: #1a1408; font-size: 11px; box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 0 14px rgba(212, 175, 55, 0.7); pointer-events: none; }
+.am-guest-tag { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 3px; padding: 2px 8px; border-radius: 10px; background: #D4AF37; color: #1a1408; font-size: 11px; font-weight: 700; white-space: nowrap;
+    box-shadow: 0 0 12px rgba(212, 175, 55, 0.8); pointer-events: none; }
+@media (max-width: 600px) {
+    .am-guest { left: 8px; right: 8px; bottom: 8px; width: auto; }
+    .am-guest.is-zone { top: 70px; bottom: auto; right: auto; width: 200px; }
+    .am-guest.is-zone .am-guest-list { display: flex; }
+    .am-guest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .am-guest .am-guest-go { flex-direction: column; align-items: flex-start; gap: 0; }
+}
