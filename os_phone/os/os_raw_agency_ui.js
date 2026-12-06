@@ -513,6 +513,8 @@
 <circle class="rhi-sk" cx="32" cy="27" r="6"/><path class="rhi-sk" d="M20 46C20 36 44 36 44 46Z"/><rect class="rhi-g" x="27" y="4" width="10" height="12" rx="2"/></g>`,
         demo: `<path class="rhi-lt" d="M15 21v7a17 17 0 0 0 34 0v-7"/><rect class="rhi-g" x="22" y="3" width="20" height="34" rx="10"/>
 <path class="rhi-ln2" d="M24 11h16M23.5 17h17M24 30h16"/><rect class="rhi-w" x="22" y="21" width="20" height="5"/><path class="rhi-lt" d="M32 45v12M20 59h24"/>`,
+        forum: `<rect class="rhi-c" x="8" y="18" width="42" height="29" rx="3"/><rect class="rhi-ph" x="13" y="23" width="32" height="19" rx="1"/><path class="rhi-ln" d="M18 29h16M18 35h11"/>
+<path class="rhi-c" d="M3 50h52l-5 7H8z"/><path class="rhi-g" d="M38 3h20a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H48l-6 5v-5h-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path class="rhi-dk" d="M41 10h14M41 15h9"/>`,
         watch: `<path class="rhi-lt" d="M32 17L22 5M32 17L44 7"/><rect class="rhi-c" x="5" y="17" width="54" height="38" rx="6"/><rect class="rhi-ph" x="11" y="23" width="33" height="26" rx="4"/>
 <circle class="rhi-sk" cx="27.5" cy="32" r="4.5"/><path class="rhi-sk" d="M19 49C19 40 36 40 36 49Z"/><circle class="rhi-w" cx="51" cy="29" r="3"/><circle class="rhi-w" cx="51" cy="39" r="3"/><path class="rhi-lt" d="M14 55l-3 5M50 55l3 5"/>`,
     };
@@ -520,9 +522,10 @@
 <path class="rhi-road" d="M9 26L56 22M31 12L33 54"/><path class="rhi-w" d="M38 28c0-6 4-10 9-10s9 4 9 10c0 7-9 16-9 16S38 35 38 28Z"/><circle class="rhi-pinhole" cx="47" cy="28" r="3"/>`;
     const homeIcon = (k) => `<svg class="rawa-home-svg" viewBox="0 0 64 64" aria-hidden="true">${HOME_ICONS[k]}</svg>`;
     const HOME_BTNS = [
-        { k: 'sched', big: true, name: '課表', quote: '「這週的課表排好了嗎？」' },
-        { k: 'jobs', big: true, name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
-        { k: 'out', big: true, name: '外出', quote: '「週日要不要出去走走？」' },
+        { k: 'sched', size: 'hero', name: '課表', quote: '「這週的課表排好了嗎？」' },
+        { k: 'jobs', size: 'mid', name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
+        { k: 'out', size: 'mid', name: '外出', quote: '「週日要不要出去走走？」' },
+        { k: 'forum', size: 'mid', name: '八卦板', quote: '「論壇上又有人在聊我們了。週報也在筆電裡。」' },
         { k: 'proj', name: '企劃', quote: '「這週要不要開個直播，或拍點東西？」' },
         { k: 'files', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
         { k: 'demo', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
@@ -537,7 +540,7 @@
         { act: 'restart', icon: 'fa-rotate-left', name: '重來' },
     ];
     function homeHtml() {
-        const btn = (b) => `<button type="button" class="${b.big ? 'rawa-home-big' : 'rawa-home-sub'}" data-home="${b.k}" data-quote="${esc(b.quote)}">
+        const btn = (b) => `<button type="button" class="${b.size === 'hero' ? 'rawa-home-big' : b.size === 'mid' ? 'rawa-home-mid' : 'rawa-home-sub'}" data-home="${b.k}" data-quote="${esc(b.quote)}">
 <span class="rawa-home-in"><span class="rawa-home-ico">${homeIcon(b.k)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
         return `<section class="rawa-home is-stand" data-r="home" hidden>
   <div class="rawa-home-bg"><img class="rawa-home-hero" data-r="hero" alt="" draggable="false"></div>
@@ -553,8 +556,9 @@
       <div class="rawa-home-quote" data-r="quote">${HOME_IDLE}</div>
     </div>
     <nav class="rawa-home-menu" aria-label="主頁入口">
-      <div class="rawa-home-bigs">${HOME_BTNS.filter(b => b.big).map(btn).join('')}</div>
-      <div class="rawa-home-subs">${HOME_BTNS.filter(b => !b.big).map(btn).join('')}</div>
+      <div class="rawa-home-bigs">${HOME_BTNS.filter(b => b.size === 'hero').map(btn).join('')}</div>
+      <div class="rawa-home-mids">${HOME_BTNS.filter(b => b.size === 'mid').map(btn).join('')}</div>
+      <div class="rawa-home-subs">${HOME_BTNS.filter(b => !b.size).map(btn).join('')}</div>
     </nav>
   </div>
 </section>`;
@@ -643,6 +647,7 @@
             ['scout', 'contacts', 'laptop', 'ledger', 'restart'].forEach(k => { tool(k).disabled = ui.running; });
             tool('show').disabled = ui.running || !showOk;
             tool('laptop').classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);
+            const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
             if (!ui.quoteHold) $('quote').textContent = ui.running ? '「這週進行中，碰到事情會叫你。」' : HOME_IDLE;
             this.paintHero();
@@ -1613,6 +1618,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}
             setTimeout(() => { try { CC.showOsApp('map'); } catch (e) {} }, 300);
         }
+        else if (k === 'forum') { const rep = R().get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep ? 'report' : undefined); Home.render(); }
         else if (k === 'files') openFolder();
         else if (k === 'demo') {
             const d = R().get().demo;   // 試聽要 Demo 錄完才有東西聽；還沒到就講還差什麼
