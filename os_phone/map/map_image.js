@@ -151,6 +151,9 @@
         });
         const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin' });
         const st = pz.st;
+        // 尺寸照 MAPS（或現畫的 w/h）早就知道：掛上去當下先鋪好，別等圖片載完才縮放。
+        //   以前等 onload 才 fit，從區域退回大地圖那一格大圖會先用原尺寸露出來、下一格才縮回去，看起來像被拉回原位
+        pz.fit(true);
 
         // 載圖：先挑時段再載；載到才把 LOADING 拿掉，載不到交給 onFail（map_core 會退回原本的格子）。
         //   retime＝同一個舞台重挑時段：時段沒變就什麼都不做（不重載大圖），變了才換那張。
@@ -229,7 +232,7 @@
             });
         }
         // 起手鋪滿舞台（跟地圖 app 一樣），最小可以捏到整張放進來，最大放到五倍（積木地圖給 maxK 放更大）。
-        function fit() {
+        function fit(now) {   // now＝這一格就套上（剛掛上去還沒畫過，別等下一格 rAF）
             const { w, h } = size();
             const contain = Math.min(w / W, h / H), cover = Math.max(w / W, h / H);
             st.minScale = contain;
@@ -238,6 +241,7 @@
             st.px = (w - W * st.scale) / 2;
             st.py = (h - H * st.scale) / 2;
             constrain();
+            if (now) plane.style.transform = 'translate(' + st.px + 'px,' + st.py + 'px) scale(' + st.scale + ')';
             paint();
         }
         function zoomAt(factor, x, y) {
