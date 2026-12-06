@@ -605,8 +605,8 @@
     // ── 封面：立繪、本週狀態、滑過入口換一句話、滑鼠視差（只在指標移動時跑 rAF，停了就收；觸控不跑）
     const Home = {
         raf: 0, tx: 0, ty: 0, cx: 0, cy: 0,
-        // 這一團的開局主唱（去背、畫到膝上）站在排練室空景前；背景推遠糊暗
-        BG: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/rehearsal_v2/master.webp',
+        // 這一團的開局主唱（去背、畫到膝上）站在經紀公司辦公室空景前；背景稍微糊一點、壓暗，人才跳得出來
+        BG: COVER_ART + 'office.webp',
         paintHero() {
             const img = root && $('hero'), fig = root && $('fig');
             if (!img || !fig) return;

@@ -860,7 +860,7 @@
 .rawa-home-figbox { position: absolute; inset: 0; z-index: 5; pointer-events: none; transform: translate3d(calc(var(--px) * -6px), calc(var(--py) * -4px), 0); }
 .rawa-home-fig { position: absolute; left: 9%; bottom: -2%; height: 88%; width: auto; filter: drop-shadow(0 0 28px #1a0812cc) sepia(.12) saturate(1.04) brightness(.97); transform-origin: 50% 100%; animation: rawa-home-sway 7s ease-in-out infinite; }
 @keyframes rawa-home-sway { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.008) translateY(-2px); } }
-.rawa-home.is-stand .rawa-home-hero { object-position: center 45%; filter: blur(3px) brightness(.5) saturate(.85); animation: none; transform: scale(1.04); }
+.rawa-home.is-stand .rawa-home-hero { object-position: center 45%; filter: blur(1.5px) brightness(.72) saturate(.95); animation: none; transform: scale(1.03); }
 .rawa-home.is-stand .rawa-home-bg::after { background: radial-gradient(ellipse at 22% 70%, #f4a26b33 0%, transparent 45%), linear-gradient(90deg, #1b0d1b44 0%, transparent 40%, #1a0c19aa 78%, #140814d9 100%), linear-gradient(180deg, #1a0c19cc 0%, transparent 24%, transparent 70%, #140814ee 100%); }
 @media (prefers-reduced-motion: reduce) { .rawa-home-fig { animation: none; } .rawa-home-figbox { transform: none; } }
 @container (max-width: 760px) {
