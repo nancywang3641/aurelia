@@ -261,7 +261,7 @@
     }
 
     // ── 掛一間辦公室
-    //   opts: { level, charOf(member) → Promise<衣櫥角色>, exprOf(member), onEntry(entry) }
+    //   opts: { level, charOf(member) → Promise<衣櫥角色>, exprOf(member), onEntry(entry), entryOk(entry) → 這個入口要不要做成可點的（沒給＝全部） }
     function create(host, opts) {
         let L = null, level = 0, grid = null, alive = true;
         const box = document.createElement('div');
@@ -318,7 +318,7 @@
                 if (l.occ) { im.classList.add('is-occ'); im.style.clipPath = 'polygon(' + l.occ.map(([x, y]) => x + '% ' + y + '%').join(',') + ')'; }
                 scene.appendChild(im);
                 pieces.set(l.id, im);
-                if (!l.entry) return;
+                if (!l.entry || (opts.entryOk && !opts.entryOk(l.entry))) return;
                 const b = document.createElement('button');
                 b.type = 'button';
                 b.className = 'rawo-hot';

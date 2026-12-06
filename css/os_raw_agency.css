@@ -726,3 +726,93 @@
 .rawo-doll > .rawo-doll-img { width: 100%; height: 100%; display: block; }
 .rawo-doll.is-mirror > .rawo-doll-img { transform: scaleX(-1); }
 .rawo-doll.is-in .rawo-name { display: none; }   /* 躺在被子底下、在淋浴間玻璃後面：名牌收起來 */
+
+/* ================================================================
+   封面（12-07，照 Nova 的 raw_home_v2 搬）：立繪鋪滿＋右邊錯落斜切兩顆大入口、四顆小入口。
+   視差：--px／--py 由 os_raw_agency_ui.js 的 Home 在指標移動時寫，背景跟前景反方向小幅位移；觸控、減少動態不動。
+   手機（框寬 760 以下）收成：標題置中、按鈕全靠右下、小入口兩排兩顆。
+   ================================================================ */
+.rawa-home { --px: 0; --py: 0; position: absolute; inset: 0; z-index: 25; overflow: hidden; background: #1a0d19; color: var(--rawa-ink); }
+.rawa.is-home > .rawa-top, .rawa.is-home > .rawa-body { visibility: hidden; }
+.rawa-home-bg { position: absolute; inset: -6%; z-index: 0; transform: translate3d(calc(var(--px) * 26px), calc(var(--py) * 16px), 0); }
+.rawa-home-hero { width: 100%; height: 100%; object-fit: cover; object-position: 28% 18%; display: block; animation: rawa-home-breathe 9s ease-in-out infinite; }
+@keyframes rawa-home-breathe { 0%, 100% { transform: scale(1.01); } 50% { transform: scale(1.035); } }
+.rawa-home-bg::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 32% 24%, #f4a26b26 0%, transparent 52%),
+                linear-gradient(90deg, #1b0d1b55 0%, transparent 38%, #1a0c19aa 76%, #140814d9 100%),
+                linear-gradient(180deg, #1a0c19cc 0%, transparent 22%, transparent 72%, #140814dd 100%); }
+
+.rawa-home-top { position: relative; z-index: 12; display: flex; align-items: center; gap: 16px; padding: 16px 26px 10px; }
+.rawa-home-logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--rawa-serif); font-size: 26px; font-weight: 900; letter-spacing: .08em; color: var(--rawa-cream); text-shadow: 0 3px 14px #00000099; white-space: nowrap; }
+.rawa-home-logo .fa-solid { color: var(--rawa-gold); font-size: 20px; }
+.rawa-home-logo i:not(.fa-solid) { font-weight: 700; color: #e87f7c; letter-spacing: .04em; margin-left: 2px; }
+.rawa-home-stat { margin-left: auto; display: inline-flex; align-items: center; gap: 18px; padding-bottom: 6px; border-bottom: 1px solid #f0cc8b66; font-family: var(--rawa-serif); font-size: 17px; color: var(--rawa-cream); text-shadow: 0 2px 10px #00000099; white-space: nowrap; }
+.rawa-home-stat .is-low { color: var(--rawa-bad); }
+.rawa-home-tools { display: flex; gap: 2px; }
+.rawa-home-tools .rawa-ico { width: 44px; height: 44px; color: var(--rawa-cream); text-shadow: 0 2px 8px #000a; }
+
+.rawa-home-fg { position: relative; z-index: 10; height: calc(100% - 72px); display: grid; grid-template-columns: minmax(220px, .9fr) minmax(380px, 1.1fr); padding: 0 34px 26px; align-items: end;
+    transform: translate3d(calc(var(--px) * -14px), calc(var(--py) * -9px), 0); }
+.rawa-home-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-bottom: 6px; }
+.rawa-home-quote { padding: 12px 22px; max-width: 380px; background: #22101dcc; border: 1.5px solid #e6be9899; font-family: var(--rawa-serif); font-size: 18px; color: var(--rawa-cream); box-shadow: 0 10px 24px #00000088;
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px); }
+.rawa-home-swap { display: flex; align-items: center; gap: 10px; }
+.rawa-home-sw { min-height: 44px; min-width: 44px; padding: 6px 16px; background: #23111ecc; border: 1px solid #e6be9888; border-radius: 6px; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 14px; letter-spacing: .1em;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: background .18s ease, border-color .18s ease; }
+.rawa-home-sw:hover { background: #3d1d31; border-color: var(--rawa-gold); }
+
+.rawa-home-menu { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 22px; align-self: center; width: 100%; max-width: 660px; margin-left: auto; }
+.rawa-home-bigs { width: 100%; display: flex; flex-direction: column; gap: 20px; }
+:where(.rawa) .rawa-home-big, :where(.rawa) .rawa-home-sub { border: 0; background: none; padding: 0; }
+.rawa .rawa-home-big { position: relative; width: 330px; min-height: 88px; padding: 14px 30px; transform: skewX(-18deg);
+    background: linear-gradient(135deg, #5d2435f0 0%, #381421f2 100%); border: 2px solid #f0cc8bcc; color: var(--rawa-cream);
+    box-shadow: 0 14px 32px #00000099, inset 0 1px 0 #fff2dc55, inset 0 0 24px #e86b7a22;
+    display: inline-flex; align-items: center; justify-content: center; transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .22s ease, border-color .2s ease; }
+.rawa-home-big::before, .rawa-home-big::after { content: ""; position: absolute; width: 28px; height: 5px; background: repeating-linear-gradient(90deg, var(--rawa-gold) 0 6px, transparent 6px 10px); }
+.rawa-home-big::before { top: 6px; right: 14px; }
+.rawa-home-big::after { bottom: 6px; right: 20px; }
+.rawa-home-big:first-child { align-self: flex-start; margin-left: 26px; }
+.rawa-home-big:last-child { align-self: flex-end; margin-right: 12px; }
+.rawa-home-big:hover { transform: skewX(-18deg) translateX(8px) scale(1.03); border-color: #ffe3ab; box-shadow: 0 0 24px #f0cc8b55, 0 18px 36px #000000aa; }
+.rawa-home-big:active { transform: skewX(-18deg) scale(.98); }
+.rawa-home-big .rawa-home-in { transform: skewX(18deg); display: inline-flex; align-items: center; gap: 20px; }
+.rawa-home-big .rawa-home-ico { width: 54px; height: 54px; border-radius: 12px; background: linear-gradient(160deg, #fae8d6 0%, #e7c7b2 100%); color: #4e1f30; font-size: 25px; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px #00000066; }
+.rawa-home-big .rawa-home-lb { font-family: var(--rawa-serif); font-size: 34px; font-weight: 900; letter-spacing: .16em; text-shadow: 0 2px 10px #00000088; }
+
+.rawa-home-subs { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-top: 10px; }
+.rawa .rawa-home-sub { position: relative; min-height: 66px; padding: 10px 12px; transform: skewX(-16deg);
+    background: linear-gradient(145deg, #4b1d2de8 0%, #2d111df0 100%); border: 1.5px solid #e6be9899; color: var(--rawa-cream);
+    box-shadow: 0 10px 22px #00000088, inset 0 1px 0 #fff0da33;
+    display: inline-flex; align-items: center; justify-content: center; transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), border-color .18s ease, box-shadow .2s ease; }
+.rawa-home-sub:hover { transform: skewX(-16deg) translateY(-4px) scale(1.04); border-color: var(--rawa-gold); box-shadow: 0 0 18px #f0cc8b44, 0 14px 26px #000000aa; }
+.rawa-home-sub:active { transform: skewX(-16deg) scale(.97); }
+.rawa-home-sub .rawa-home-in { transform: skewX(16deg); display: inline-flex; align-items: center; gap: 10px; }
+.rawa-home-sub .rawa-home-ico { width: 34px; height: 34px; border-radius: 8px; background: #f6e1d0; color: #4d1e2f; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rawa-home-sub .rawa-home-lb { font-family: var(--rawa-serif); font-size: 18px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
+.rawa-home-big.is-wait, .rawa-home-sub.is-wait { filter: saturate(.4) brightness(.75); }   /* 這週進行中：點了只會說跑完再來 */
+
+@media (prefers-reduced-motion: reduce) {
+    .rawa-home-hero { animation: none; }
+    .rawa-home-bg, .rawa-home-fg { transform: none; }
+}
+@container (max-width: 760px) {
+    .rawa-home-hero { object-position: 42% 14%; }
+    .rawa-home-top { flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 10px 10px 6px; }
+    .rawa-home-logo { font-size: 22px; width: 100%; justify-content: center; }
+    .rawa-home-stat { margin-left: 0; font-size: 14px; gap: 12px; padding-bottom: 4px; }
+    .rawa-home-tools { width: 100%; justify-content: center; }
+    .rawa-home-fg { height: calc(100% - 138px); grid-template-columns: 1fr; padding: 0 12px 14px; align-content: end; gap: 12px; }
+    .rawa-home-side { gap: 10px; padding-bottom: 0; }
+    .rawa-home-quote { font-size: 14px; padding: 8px 14px; max-width: 78%; }
+    .rawa-home-swap { position: absolute; left: 12px; bottom: 14px; z-index: 15; }
+    .rawa-home-menu { gap: 10px; padding-bottom: 56px; }
+    .rawa-home-bigs { gap: 10px; align-items: flex-end; }
+    .rawa .rawa-home-big { width: 72%; min-height: 60px; padding: 8px 18px; }
+    .rawa-home-big:first-child, .rawa-home-big:last-child { align-self: flex-end; margin: 0; }
+    .rawa-home-big .rawa-home-ico { width: 40px; height: 40px; font-size: 19px; }
+    .rawa-home-big .rawa-home-lb { font-size: 23px; }
+    .rawa-home-subs { width: 84%; margin-left: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 0; }
+    .rawa .rawa-home-sub { min-height: 50px; padding: 6px 10px; }
+    .rawa-home-sub .rawa-home-ico { width: 28px; height: 28px; font-size: 14px; }
+    .rawa-home-sub .rawa-home-lb { font-size: 15px; }
+}

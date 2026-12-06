@@ -23,7 +23,7 @@
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
     let root = null, offEmit = null, timer = 0, toastT = 0;
-    const ui = { sel: null, brush: 'vocal', room: true, place: 'office', dormRoom: 'dorm_common', running: false, skip: false, day: -1, fx: {}, openJob: null, painting: false, pick: null, drag: null };
+    const ui = { sel: null, brush: 'vocal', room: true, place: 'office', dormRoom: 'dorm_common', running: false, skip: false, day: -1, fx: {}, openJob: null, painting: false, pick: null, drag: null, home: true };
 
     // ── 試鏡照長相（規則層 LOOKS 的英文）→ 衣櫥小人：髮型對最像的那頂常客頭（只拿年輕、三面都齊的那幾頂）、髮色、膚色
     const HEAD_OF = {
@@ -487,6 +487,56 @@
     }
     function moodExpr(m) { return m.sta < 25 ? 'tired' : m.mood < 35 ? 'meh' : m.mood > 80 ? 'happy' : 'calm'; }
 
+    // ── 封面（12-07，照 Nova 的 raw_home_v2）：進遊戲先到這裡。立繪鋪滿＋右邊兩顆大入口、四顆小入口；
+    //   房間（辦公室、排練室、宿舍）改成「監控」看小人，家具不再當入口，只留換房間的門。
+    //   立繪：男團／女團各一張預設、排練室全員一張，或她自己上傳的（存 OS_DB images raw_cover_custom，選哪張記在存檔 st.cover）
+    const COVER_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/cover_v1/';
+    const COVER_KEY = 'raw_cover_custom';
+    const HOME_IDLE = '「今天先從哪裡開始？」';
+    const HOME_BTNS = [
+        { k: 'sched', big: true, icon: 'fa-clipboard-list', name: '課表', quote: '「這週的課表排好了嗎？」' },
+        { k: 'jobs', big: true, icon: 'fa-ticket', name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
+        { k: 'proj', icon: 'fa-folder-open', name: '企劃', quote: '「這週要不要開個直播，或拍點東西？」' },
+        { k: 'files', icon: 'fa-id-badge', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
+        { k: 'demo', icon: 'fa-microphone-lines', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
+        { k: 'watch', icon: 'fa-tv', name: '監控', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
+    ];
+    const HOME_TOOLS = [
+        { act: 'out', icon: 'fa-map-location-dot', name: '週日外出' },
+        { act: 'scout', icon: 'fa-user-plus', name: '星探' },
+        { act: 'contacts', icon: 'fa-address-card', name: '名片盒' },
+        { act: 'laptop', icon: 'fa-laptop', name: '八卦板與週報' },
+        { act: 'ledger', icon: 'fa-wallet', name: '帳本' },
+        { act: 'show', icon: 'fa-star', name: '公演' },
+        { act: 'restart', icon: 'fa-rotate-left', name: '重來' },
+    ];
+    function homeHtml() {
+        const btn = (b) => `<button type="button" class="${b.big ? 'rawa-home-big' : 'rawa-home-sub'}" data-home="${b.k}" data-quote="${esc(b.quote)}">
+<span class="rawa-home-in"><span class="rawa-home-ico">${fa(b.icon)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
+        return `<section class="rawa-home" data-r="home" hidden>
+  <div class="rawa-home-bg"><img class="rawa-home-hero" data-r="hero" alt="" draggable="false"></div>
+  <header class="rawa-home-top">
+    <div class="rawa-home-logo">${fa('fa-star')}<span>素顏企劃<i>RAW</i></span></div>
+    <div class="rawa-home-stat" data-r="hstat"></div>
+    <div class="rawa-home-tools">${HOME_TOOLS.map(x => `<button type="button" class="rawa-ico" data-act="${x.act}" title="${x.name}" aria-label="${x.name}">${fa(x.icon)}</button>`).join('')}
+      <button type="button" class="rawa-ico" data-act="close-game" title="離開" aria-label="離開">${fa('fa-xmark')}</button></div>
+  </header>
+  <div class="rawa-home-fg">
+    <div class="rawa-home-side">
+      <div class="rawa-home-quote" data-r="quote">${HOME_IDLE}</div>
+      <div class="rawa-home-swap">
+        <button type="button" class="rawa-home-sw" data-act="cover-next">${fa('fa-arrows-rotate')}<span>更換立繪</span></button>
+        <label class="rawa-home-sw" title="上傳立繪" aria-label="上傳立繪">${fa('fa-image')}<input type="file" accept="image/*" data-r="coverIn" hidden></label>
+      </div>
+    </div>
+    <nav class="rawa-home-menu" aria-label="主頁入口">
+      <div class="rawa-home-bigs">${HOME_BTNS.filter(b => b.big).map(btn).join('')}</div>
+      <div class="rawa-home-subs">${HOME_BTNS.filter(b => !b.big).map(btn).join('')}</div>
+    </nav>
+  </div>
+</section>`;
+    }
+
     // ── 骨架（只建一次）
     function shell() {
         root.innerHTML = `
@@ -495,6 +545,7 @@
   <div class="rawa-when" data-r="when"></div>
   <div class="rawa-money" data-r="money"></div>
   <div class="rawa-tools">
+    <button type="button" class="rawa-ico" data-act="home" title="回主頁" aria-label="回主頁">${fa('fa-house')}</button>
     <button type="button" class="rawa-ico" data-act="out" title="週日外出" aria-label="週日外出">${fa('fa-map-location-dot')}</button>
     <button type="button" class="rawa-ico" data-act="scout" title="星探" aria-label="星探">${fa('fa-user-plus')}</button>
     <button type="button" class="rawa-ico" data-act="ledger" title="帳本" aria-label="帳本">${fa('fa-wallet')}</button>
@@ -521,14 +572,126 @@
     <div class="rawa-board-top"><div class="rawa-board-mini" data-r="mini"></div><div class="rawa-board-id" data-r="bhead"></div></div>
     <div class="rawa-board-in" data-r="board"></div>
   </section>
-</div>`;
+</div>${homeHtml()}`;
         root.addEventListener('click', onClick);
+        Home.bind();
         root.addEventListener('pointerdown', onDown);
         document.addEventListener('pointermove', onMove);
         document.addEventListener('pointerup', onUp);
         document.addEventListener('pointercancel', onUp);
     }
     const $ = (k) => root.querySelector('[data-r="' + k + '"]');
+
+    // ── 封面：立繪、本週狀態、滑過入口換一句話、滑鼠視差（只在指標移動時跑 rAF，停了就收；觸控不跑）
+    const Home = {
+        raf: 0, tx: 0, ty: 0, cx: 0, cy: 0, custom: '',
+        picks() {   // 能換的立繪：這一團的預設、排練室全員、她上傳的
+            const st = R().get();
+            const out = [st && st.team === 'girl' ? 'girl' : 'boy', 'crew'];
+            if (this.custom) out.push('custom');
+            return out;
+        },
+        async src(k) {
+            if (k !== 'custom') return COVER_ART + k + '.webp';
+            return this.custom || '';
+        },
+        async loadCustom() {
+            this.drop();
+            try { this.custom = (win.OS_DB && await win.OS_DB.getImage(COVER_KEY)) || ''; } catch (e) { this.custom = ''; }
+        },
+        drop() { if (this.custom) { try { URL.revokeObjectURL(this.custom); } catch (e) {} } this.custom = ''; },   // getImage 給的是 blob: 網址，換掉或離開要收
+        async paintHero() {
+            const img = root && $('hero');
+            if (!img) return;
+            const st = R().get(), picks = this.picks();
+            const k = picks.includes(st.cover) ? st.cover : picks[0];
+            const u = await this.src(k);
+            if (root && img.isConnected && img.getAttribute('src') !== u) img.src = u;
+        },
+        render() {
+            const el = $('home');
+            if (!el) return;
+            const st = R().get(), r = R();
+            const show = ui.home && st && st.phase === 'play';
+            el.hidden = !show;
+            root.classList.toggle('is-home', show);
+            if (!show) { this.still(); return; }
+            const day = ui.running && ui.day >= 0 ? `週${r.DAYS[ui.day]}` : '週日';
+            $('hstat').innerHTML = `<span>第 ${st.week} 週・${day}</span><span>粉絲 ${st.fans.toLocaleString()}</span><span class="${st.money < r.weeklyCost().total ? 'is-low' : ''}">${money(st.money)}</span>`;
+            const tool = (k) => el.querySelector('[data-act="' + k + '"]');
+            const showOk = r.showReady() || !!st.showcase;
+            tool('out').classList.toggle('is-hot', !st.sundayOutDone && !ui.running);
+            tool('show').classList.toggle('is-hot', showOk && !ui.running);
+            tool('show').title = showOk ? '公演' : '公演（Demo 定稿、粉絲 500 以上才能開）';
+            ['out', 'scout', 'contacts', 'laptop', 'ledger', 'restart'].forEach(k => { tool(k).disabled = ui.running; });
+            tool('show').disabled = ui.running || !showOk;
+            tool('laptop').classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);
+            el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
+            if (!ui.quoteHold) $('quote').textContent = ui.running ? '「這週進行中，碰到事情會叫你。」' : HOME_IDLE;
+            this.paintHero();
+        },
+        bind() {
+            const el = $('home');
+            el.addEventListener('pointermove', (e) => {
+                if (e.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                const b = el.getBoundingClientRect();
+                this.tx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / (b.width || 1) - 0.5) * 2));
+                this.ty = Math.max(-1, Math.min(1, ((e.clientY - b.top) / (b.height || 1) - 0.5) * 2));
+                this.nudge();
+            }, { passive: true });
+            el.addEventListener('pointerleave', () => { this.tx = 0; this.ty = 0; this.nudge(); });
+            el.addEventListener('pointerover', (e) => {
+                const b = e.target.closest && e.target.closest('[data-quote]');
+                if (!b || ui.running) return;
+                ui.quoteHold = true; $('quote').textContent = b.dataset.quote;
+            });
+            el.addEventListener('pointerout', (e) => {
+                const b = e.target.closest && e.target.closest('[data-quote]');
+                if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
+                ui.quoteHold = false; this.render();
+            });
+            $('coverIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) this.upload(f); });
+            this.loadCustom().then(() => this.render());
+        },
+        nudge() { if (!this.raf) this.raf = requestAnimationFrame(() => this.step()); },
+        step() {
+            this.raf = 0;
+            const el = root && $('home');
+            if (!el || el.hidden) return;
+            this.cx += (this.tx - this.cx) * 0.08;
+            this.cy += (this.ty - this.cy) * 0.08;
+            el.style.setProperty('--px', this.cx.toFixed(4));
+            el.style.setProperty('--py', this.cy.toFixed(4));
+            if (Math.abs(this.tx - this.cx) > 0.001 || Math.abs(this.ty - this.cy) > 0.001) this.nudge();
+        },
+        still() { if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; } },
+        next() {
+            const st = R().get(), picks = this.picks();
+            const i = Math.max(0, picks.indexOf(picks.includes(st.cover) ? st.cover : picks[0]));
+            st.cover = picks[(i + 1) % picks.length];
+            R().save();
+            this.paintHero();
+        },
+        // 上傳的縮到長邊 1600、存 JPEG（原圖動輒好幾 MB，鋪滿畫面用不到那麼大）
+        async upload(file) {
+            try {
+                const url = URL.createObjectURL(file);
+                const im = await Photos.img(url);
+                URL.revokeObjectURL(url);
+                const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+                const cv = document.createElement('canvas');
+                cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+                cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+                const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+                if (!blob || !win.OS_DB) throw new Error('存不進去');
+                await win.OS_DB.saveImage(COVER_KEY, blob);
+                await this.loadCustom();
+                const st = R().get(); st.cover = 'custom'; R().save();
+                this.paintHero();
+                toast('換上你的立繪了', 'good');
+            } catch (e) { toast('立繪沒換成：' + (e && e.message || e), 'bad'); }
+        },
+    };
 
     // ── 畫：頂列
     function renderTop() {
@@ -564,7 +727,7 @@
         $('office').hidden = !inOffice;
         if (inOffice) {
             const lvKey = ui.place === 'office' ? String(R().officeLevel()) : null;
-            if (!office) { office = win.OS_RAW_OFFICE.create($('office'), { level: key.layout, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry }); office.room = key.id; }
+            if (!office) { office = win.OS_RAW_OFFICE.create($('office'), { level: key.layout, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry, entryOk: isDoor }); office.room = key.id; }
             else if (office.room !== key.id) {
                 const upgraded = lvKey && office.lastOffice && office.lastOffice !== lvKey;
                 office.setLevel(key.layout, true); office.room = key.id;
@@ -667,6 +830,8 @@
         const w = dormWhere();
         return st.members.filter(m => w[m.id] === ui.dormRoom);
     }
+    // 房間只拿來看（12-07）：家具不做成可點的，功能都從封面進；留下換房間的門（宿舍的門、地墊回辦公室）
+    const isDoor = (k) => /^(room|place):/.test(k);
     function openEntry(k) {
         if (k === 'schedule') { ui.room = false; renderAll(); return; }
         // 宿舍的門：左門淋浴間、右門選寢室（只有一間就直接進去）、寢室和淋浴間門口地墊回客廳；客廳和練習室門口地墊回辦公室
@@ -744,6 +909,7 @@
     let lastDraw = 0;
     function tick() {
         if (!root || !root.isConnected) { stop(); return; }
+        if (ui.home) return;   // 封面整個蓋住房間和課表：小人看不到就不畫（公演的小人另外在 drawShow 畫）
         const now = performance.now();
         if (office && officeOn()) office.tick(now);
         if (now - lastDraw < (ui.room ? 160 : 100)) return;
@@ -833,7 +999,7 @@ ${trayHtml()}
         if (st.phase !== 'play') { renderStart(); return; }
         const start = root.querySelector('.rawa-start');
         if (start) start.remove();
-        renderTop(); renderCam(); renderPols(); renderBoard(); syncDolls();
+        renderTop(); renderCam(); renderPols(); renderBoard(); syncDolls(); Home.render();
         if (st.showcase && !root.querySelector('.rawa-show')) openShow();
     }
 
@@ -1430,11 +1596,31 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
     }
 
     // ── 事件
+    // 封面六顆入口：課表、監控換整頁（左上的房子回封面）；其他照舊開單子，蓋在封面上
+    function homeGo(k) {
+        if (k === 'sched' || k === 'watch') {
+            ui.home = false; ui.room = k === 'watch'; ui.quoteHold = false;
+            renderAll();
+            return;
+        }
+        if (ui.running) { toast('這週跑完再來'); return; }
+        if (k === 'jobs') { ui.openJob = null; openJobs(); }
+        else if (k === 'proj') { ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); }
+        else if (k === 'files') openFolder();
+        else if (k === 'demo') {
+            const d = R().get().demo;   // 試聽要 Demo 錄完才有東西聽；還沒到就講還差什麼
+            if (d.finished) openDemo();
+            else if (d.unlocked) toast(`Demo 錄了 ${d.doneDays}/${d.needDays} 天：課表排「錄 Demo」就會往下錄`);
+            else toast('月考通過之後，課表才會多出「錄 Demo」');
+        }
+    }
     function onClick(e) {
         const t = e.target;
         const r = R();
         const team = t.closest('[data-team]');
-        if (team) { r.startGame(team.dataset.team); ui.sel = null; writePeople(r.get().members.slice(), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); return; }
+        if (team) { ui.home = true; r.startGame(team.dataset.team); ui.sel = null; writePeople(r.get().members.slice(), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); return; }
+        const hm = t.closest('[data-home]');
+        if (hm) { homeGo(hm.dataset.home); return; }
         const pk = t.closest('[data-proj-kind]');
         if (pk) { ui.projKind = pk.dataset.projKind; openProj(); return; }
         const pm = t.closest('[data-proj-m]');
@@ -1499,6 +1685,9 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (!act || act.disabled) return;
         switch (act.dataset.act) {
             case 'sheet-close': closeSheet(); break;
+            case 'home': closeSheet(); ui.home = true; renderAll(); break;
+            case 'close-game': close(); break;
+            case 'cover-next': Home.next(); break;
             case 'go': runWeek(); break;
             case 'skip': ui.skip = true; break;
             case 'fold': ui.room = true; renderAll(); break;
@@ -1515,7 +1704,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             case 'undo': if (r.undo()) toast('復原了一步'); break;
             case 'out': openOut(); break;
             case 'contacts': openContacts(); break;
-            case 'laptop': openLaptop(); break;
+            case 'laptop': { const rep = r.get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep && ui.home ? 'report' : undefined); Home.render(); break; }
             case 'files': openFolder(); break;
             case 'report': if (r.get().lastReport) openLaptop('report'); break;
             case 'scout': openScout(); break;
@@ -1524,7 +1713,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             case 'reset': openLedger(true); break;
             case 'restart': sheet('重來', `<p class="rawa-note">清空這一局，回到選男團、女團。</p>
 <div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="reset-yes">確定重來</button></div>`); break;
-            case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; renderAll(); break;
+            case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; ui.home = true; renderAll(); break;
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
             case 'show-start': r.showStart(); openShow(); break;
@@ -1640,9 +1829,11 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         document.removeEventListener('pointerup', onUp);
         document.removeEventListener('pointercancel', onUp);
         stopTake();
+        Home.still(); Home.drop();
         dolls.clear(); showDolls.length = 0;
         if (office) { office.destroy(); office = null; }
         root = null;
+        ui.home = true;   // 下次打開（包括演完劇情回來）先到封面
         ui.running = false;
     }
     function close() {
