@@ -831,7 +831,6 @@
 .rawa-home-svg .rhi-river { fill: none; stroke: #8fb8c6; stroke-width: 4; }
 .rawa-home-svg .rhi-road { fill: none; stroke: #d2b68e; stroke-width: 2.6; }
 .rawa-home-svg .rhi-pinhole { fill: #fbf3ea; stroke: none; }
-.rawa-home-big.is-hot::before { width: 12px; height: 12px; border-radius: 50%; top: 10px; right: 18px; background: #f0cc8b; box-shadow: 0 0 10px #f0cc8b; }   /* 外出：這個週日還沒出去 */
 .rawa-home-big.is-wait, .rawa-home-sub.is-wait { filter: saturate(.4) brightness(.75); }   /* 這週進行中：點了只會說跑完再來 */
 
 @media (prefers-reduced-motion: reduce) {
@@ -916,35 +915,4 @@
     .rawa-clip-tabs { position: relative; right: auto; top: auto; flex-direction: row; gap: 6px; padding-left: 14px; margin-bottom: -10px; }
     .rawa-clip-tab { writing-mode: horizontal-tb; width: auto; padding: 8px 16px 14px; border-radius: 10px 10px 0 0; font-size: 15px; letter-spacing: .1em; }
     .rawa-clip-tab:hover { transform: translateY(-2px); }
-}
-
-/* ── 週日外出（封面的外出入口）：城市地圖，點地標看說明，再按去這裡 */
-.rawa-sheet.is-map { width: min(880px, 96%); }
-.rawa-map { position: relative; aspect-ratio: 1000 / 620; border: 6px solid #fbf3ea; border-radius: 4px; overflow: hidden; box-shadow: 0 8px 20px #0006; background: #efe0c4; }
-.rawa-map-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.rm-paper { fill: #efe0c4; }
-.rm-blk { fill: #e1c9a3; stroke: #c9ab82; stroke-width: 2; }
-.rm-green { fill: #bccf9e; stroke: #9eb37f; stroke-width: 2; }
-.rm-river { fill: #9cc3cf; }
-.rm-road { fill: none; stroke: #fbf4e6; stroke-width: 18; }
-.rm-lane { fill: none; stroke: #f5e9d4; stroke-width: 7; }
-.rm-area { font-family: var(--rawa-serif); font-size: 30px; font-weight: 700; fill: #a3815f; opacity: .75; letter-spacing: 4px; }
-.rawa-pin { position: absolute; z-index: 1; transform: translate(-50%, -88%); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; transition: transform .18s ease; }
-.rawa-pin-ico { position: relative; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #8e2c40; color: #fbf0e2; font-size: 17px; border: 2px solid #fbf3ea; box-shadow: 0 4px 10px #3a101a88; }
-.rawa-pin-ico::after { content: ""; position: absolute; left: 50%; bottom: -9px; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid #fbf3ea; border-bottom: 0; }
-.rawa-pin-lb { padding: 1px 8px; border-radius: 4px; background: #fbf6eeee; color: #4a2433; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 6px #0004; }
-.rawa-pin:hover { transform: translate(-50%, -92%); }
-.rawa-pin.is-on { z-index: 2; transform: translate(-50%, -92%) scale(1.12); }
-.rawa-pin.is-on .rawa-pin-ico { background: #d9a441; color: #3a1a10; box-shadow: 0 0 0 4px #f0cc8b88, 0 6px 14px #3a101a99; }
-.rawa-pin.is-off { filter: grayscale(.85); opacity: .6; }
-.rawa-map-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: #fbf6ee; color: #3b2a35; box-shadow: 0 4px 12px #0004; }
-.rawa-map-ico { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #8e2c40; color: #fbf0e2; font-size: 20px; }
-.rawa-map-txt b { font-family: var(--rawa-serif); font-size: 19px; }
-.rawa-map-txt small { margin-left: 8px; color: #7b5d6a; font-size: 13px; }
-.rawa-map-txt p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
-@container (max-width: 760px) {
-    .rawa-pin-ico { width: 34px; height: 34px; font-size: 14px; }
-    .rawa-pin-lb { font-size: 11px; padding: 0 5px; }
-    .rawa-map-pick { grid-template-columns: auto minmax(0, 1fr); }
-    .rawa-map-pick .rawa-btn { grid-column: 1 / -1; justify-content: center; }
 }

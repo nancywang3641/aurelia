@@ -639,7 +639,6 @@
             $('hstat').innerHTML = `<span>第 ${st.week} 週・${day}</span><span>粉絲 ${st.fans.toLocaleString()}</span><span class="${st.money < r.weeklyCost().total ? 'is-low' : ''}">${money(st.money)}</span>`;
             const tool = (k) => el.querySelector('[data-act="' + k + '"]');
             const showOk = r.showReady() || !!st.showcase;
-            el.querySelector('[data-home="out"]').classList.toggle('is-hot', !st.sundayOutDone && !ui.running);
             tool('show').classList.toggle('is-hot', showOk && !ui.running);
             tool('show').title = showOk ? '公演' : '公演（Demo 定稿、粉絲 500 以上才能開）';
             ['scout', 'contacts', 'laptop', 'ledger', 'restart'].forEach(k => { tool(k).disabled = ui.running; });
@@ -1235,28 +1234,10 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     }
 
     // 週日外出
-    // 外出＝攤開一張城市地圖：點地標看那裡能做什麼，再按「去這裡」。地標位置照地圖畫的街區（x、y 是地圖寬高的百分比）
-    const OUT_PIN = { leon: [16, 72], exam: [55, 28], dorm: [82, 62], cafe: [42, 50], street: [27, 32], dance: [70, 40], park: [53, 82], studio: [82, 28] };
-    const OUT_MAP = `<svg class="rawa-map-art" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
-<rect class="rm-paper" width="1000" height="620"/>
-<path class="rm-blk" d="M60 60h190v120H60zM300 50h200v110H300zM560 40h170v100H560zM770 50h180v130H770zM70 230h170v110H70zM290 220h190v140H290zM540 210h200v120H540zM790 240h160v160H790zM60 390h230v130H60zM330 400h160v80H330zM600 380h160v90H600z"/>
-<path class="rm-green" d="M410 470h260v70H410z"/>
-<path class="rm-river" d="M0 560C160 520 300 600 470 566S760 520 1000 548V620H0Z"/>
-<path class="rm-road" d="M0 200H1000M0 365H1000M270 0V540M520 0V560M760 0V540"/>
-<path class="rm-lane" d="M60 120H250M400 50V160M640 40V140M860 50V180M380 220V360M640 210V330M150 390V520"/>
-<text class="rm-area" x="120" y="505">E 區</text><text class="rm-area" x="580" y="82">VGB</text><text class="rm-area" x="700" y="605">河濱</text></svg>`;
     function openOut() {
-        const r = R(), st = r.get(), list = r.outings();
-        if (!list.some(o => o.id === ui.outPick)) ui.outPick = (list.find(o => !o.disabled) || list[0]).id;
-        const o = list.find(x => x.id === ui.outPick);
-        const pins = list.map(x => { const [px, py] = OUT_PIN[x.id] || [50, 50];
-            return `<button type="button" class="rawa-pin${x.id === o.id ? ' is-on' : ''}${x.disabled ? ' is-off' : ''}" data-pin="${x.id}" data-px="${px}" data-py="${py}" aria-label="${esc(x.title)}" aria-pressed="${x.id === o.id}">
-<span class="rawa-pin-ico">${fa(x.icon)}</span><span class="rawa-pin-lb">${esc(x.title)}</span></button>`; }).join('');
-        const body = sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。點地圖上的地方看看。'}</p>
-<div class="rawa-map">${OUT_MAP}${pins}</div>
-<div class="rawa-map-pick"><div class="rawa-map-ico">${fa(o.icon)}</div><div class="rawa-map-txt"><b>${esc(o.title)}</b><small>${esc(o.sub)}${o.meet ? '・可能遇到人' : ''}</small><p>${esc(o.desc)}</p></div>
-<button type="button" class="rawa-btn is-gold" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa('fa-person-walking')}去這裡</button></div>`, { wide: true, cls: 'is-map' });
-        body.querySelectorAll('.rawa-pin').forEach(b => { b.style.left = b.dataset.px + '%'; b.style.top = b.dataset.py + '%'; });
+        const r = R(), st = r.get();
+        sheet('週日外出', `<p class="rawa-note">${st.sundayOutDone ? '這個週日已經出去過了。錄音室隨時可以去。' : '每個週日可以出去一趟。'}</p>
+<div class="rawa-picks">${r.outings().map(o => `<button type="button" class="rawa-pick" data-out="${o.id}" ${o.disabled ? 'disabled' : ''}>${fa(o.icon)}<b>${esc(o.title)}</b><small>${esc(o.sub)}</small><small>${esc(o.desc)}</small>${o.meet ? '<span class="rawa-pick-meet">可能遇到人</span>' : ''}</button>`).join('')}</div>`);
     }
     // 偶遇那一幕：又碰到＝模型當初寫好的那句；新的人＝現在叫模型寫，寫好給名片
     async function meetScene(res) {
@@ -1628,7 +1609,11 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (ui.running) { toast('這週跑完再來'); return; }
         if (k === 'jobs') { ui.openJob = null; openJobs(); }
         else if (k === 'proj') { ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); }
-        else if (k === 'out') openOut();
+        else if (k === 'out') {   // 外出＝奧瑞亞大地圖（跟大廳的「出門」同一顆：showOsApp('map')）；先收掉素顏企劃，地圖才不會被蓋住
+            const CC = win.AureliaControlCenter || window.AureliaControlCenter;
+            try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}
+            setTimeout(() => { try { CC.showOsApp('map'); } catch (e) {} }, 300);
+        }
         else if (k === 'files') openFolder();
         else if (k === 'demo') {
             const d = R().get().demo;   // 試聽要 Demo 錄完才有東西聽；還沒到就講還差什麼
@@ -1666,8 +1651,6 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (jp) { afterWin(r.pushIn(jp.dataset.jobPush, cur().id)); return; }
         const gc = t.closest('[data-grid]');
         if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); openAll(); return; }
-        const pin = t.closest('[data-pin]');
-        if (pin) { ui.outPick = pin.dataset.pin; openOut(); return; }
         const out = t.closest('[data-out]');
         if (out) {
             if (Meet.busy) return;
