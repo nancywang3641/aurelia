@@ -7,7 +7,7 @@
 //   按「完成」＝試做一份：扣料錢（同一盤試過不再扣）→ 三位試吃員照規則講味道、口感、賣相（不花 AI 錢、同一盤永遠同一個結果）
 //   → 靈感之作／優良可以上架。披薩要先買烤箱，「送進烤箱」烤到綠色那段拿出來；麵包跟披薩同一台烤箱（麵團是高度圖現算的，在 _engine 的「麵包」那段）。
 //   做好的那一盤存成一張去背圖＝菜單封面（app_data book_cafe 的 dimg_<菜單id>；不塞進 menu，菜單一天被讀很多次）；之後端盤子也用這張（dishImg）。
-//   「請熟客試吃」叫一次模型（task 'cafe'），只寫感想和取名、不改等級。
+//   「請熟客試吃」叫一次模型（task 'cafe_line'），只寫感想和取名、不改等級。
 //   錢、菜單、後廚資料的寫入一律走 OS_CAFE._b.locked（跟結算同一條排隊）。要排在 os_cafe.js 後面。
 //   畫盤子的引擎（_engine）原本是 tmp/kitchen_lab/v2.html 的小樣，一筆一筆調過
 //   （奶油連續一條、裡面下深上亮、疊層鎖在按下去那層；醬只有整灘外圈；料立著跟盤子同一個角度；起司融成一灘、焦斑＝顏色分層＋雜訊），搬進來沒改畫法。
@@ -2005,7 +2005,7 @@
         } catch (e) { console.warn('[CafeKitchen] 存照片失敗', e); return ''; }
     }
 
-    // ── 🗣 請熟客試吃（一按一通，task 'cafe'）──
+    // ── 🗣 請熟客試吃（一按一通，task 'cafe_line'）──
     function _pickRegular(tags) {
         const R = win.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS;
         if (!R || !R.PEOPLE) return null;
@@ -2040,7 +2040,7 @@
             '只回 JSON：{"review":"感想","name":"名字"}，繁體中文。';
         try {
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label: '書咖熟客試吃', keepCodeFences: true });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe_line', label: '書咖熟客試吃', keepCodeFences: true });
             });
             const mm = String(raw || '').match(/\{[\s\S]*\}/);
             const j = mm ? JSON.parse(mm[0]) : null;

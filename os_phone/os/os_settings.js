@@ -235,7 +235,8 @@
         { group: '大廳與世界', id: 'memory_life',  name: '記憶迴廊・排過去年表',       def: 'main' },   // 角色卡按「想靠近」、他狀態裡沒有好感度時單獨叫這通（lobby_memory.js lifeMake）；有好感度時併進生好感規則那通   // 照牌面寫成那段外傳的劇本（lobby_memory.js _writeScript）
         { group: '大廳與世界', id: 'theater_note', name: '小劇場記事 / 角色記憶整理',  def: 'sec'  },
         { group: '大廳與世界', id: 'lobby_chat',   name: '大廳角色對話與小遊戲',       def: 'sec'  },
-        { group: '大廳與世界', id: 'cafe',         name: '書咖',                       def: 'sec'  },
+        { group: '大廳與世界', id: 'cafe',         name: '書咖・值班、每週願望',       def: 'sec'  },
+        { group: '大廳與世界', id: 'cafe_line',    name: '書咖・短句（命名、留言、台詞、試吃）', def: 'sec', inherit: 'cafe' },   // 12-07 從 cafe 拆出：短、照幾行回，可以單獨交給小模型；沒選過照 cafe 那列（inherit）
         { group: '大廳與世界', id: 'cafe_hire',    name: '書咖應聘（履歷、面試）',     def: 'sec'  },   // 一批應徵者的履歷一通、面試她每問一句一通（os_cafe_hire.js）
         { group: '大廳與世界', id: 'sn_board_video', name: '白板看影片／讀歌詞',         def: 'sec'  },   // SN 32 樓白板丟素材貼 YouTube 連結：有字幕先讀歌詞（純文字，主／副也行）；沒字幕才看影片——Gemini 原生通道或 OpenRouter 看得了，主／副多半看不了，所以沒指到通道就不看
         { group: '大廳與世界', id: 'npc_decide',   name: 'NPC 行動（決策模型的備援）', def: 'sec'  },
@@ -266,7 +267,7 @@
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem(LLM_ROUTES_KEY) || '{}') || {}; } catch (e) { saved = {}; }
         const out = {};
-        LLM_TASKS.forEach(t => { out[t.id] = saved[t.id] || t.def; });
+        LLM_TASKS.forEach(t => { out[t.id] = saved[t.id] || (t.inherit && saved[t.inherit]) || t.def; });   // inherit：從別列拆出來的，沒選過照原本那列
         return out;
     }
     function saveRoutes(routes) {
@@ -303,7 +304,7 @@
         if (!t) return null;
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem(LLM_ROUTES_KEY) || '{}') || {}; } catch (e) { saved = {}; }
-        const pick = saved[task];
+        const pick = saved[task] || (t.inherit ? saved[t.inherit] : '');
         if (!pick || pick === t.def) return null;
         const cfg = getConfigForTask(task);
         if (pick !== 'main' && pick !== 'sec' && !cfg._channel) return null;

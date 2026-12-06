@@ -712,7 +712,7 @@
                 '品名不超過8個字,不要直接拼接材料名,要有記憶點;文案一句,不超過30字。語言:繁體中文。\n' +
                 '照這兩行回,別的不用寫:\n品名:…\n文案:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖上架命名' });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe_line', label:'書咖上架命名' });
             });
             const f = _fields(raw, ['品名', '文案']);
             if (f['品名']) return { name: f['品名'].slice(0, 12), blurb: (f['文案'] || fallback.blurb).slice(0, 40) };
@@ -749,7 +749,7 @@
                 '一本他會推薦的書(依人設風格虛構);一句推薦語(不超過20字,用他的口吻)。語言:繁體中文。\n' +
                 '照這四行回,別的不用寫:\n口味:…\n常來:…\n書名:…\n推薦語:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖首訪定調' });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe_line', label:'書咖首訪定調' });
             });
             const f = _fields(raw, ['口味', '常來', '書名', '推薦語']);
             if (!Object.keys(f).length) return fallback;
@@ -844,7 +844,7 @@
                 '今天他在店裡:' + l.line + (l.item ? '(品項:' + l.item + ')' : '') + '\n' +
                 '語言:繁體中文。照這一行回,1到2句,不超過40字,別的不用寫:\n留言:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖訪客留言' });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe_line', label:'書咖訪客留言' });
             });
             const f = _fields(raw, ['留言']);
             return f['留言'] ? f['留言'].slice(0, 60) : null;
@@ -876,7 +876,7 @@
                      : '要寫的:他口吻的告別吐槽(1到2句,不超過40字);他口味的新轉向(從標籤池挑1到3個,用、隔開)。') +
                 '語言:繁體中文。\n照這兩行回,別的不用寫:\n台詞:…\n口味:…';
             const raw = await new Promise((resolve, reject) => {
-                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe', label:'書咖事件:' + (EV_LABEL[ev.type] || ev.type) });
+                api.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'cafe_line', label:'書咖事件:' + (EV_LABEL[ev.type] || ev.type) });
             });
             const f = _fields(raw, ['台詞', '口味']);
             if (!f['台詞']) return null;
