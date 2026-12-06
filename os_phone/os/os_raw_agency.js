@@ -934,10 +934,8 @@
 
     // ── 偶遇：週日去這幾個地方，那個地方本來就有好處；有機會碰到人，對方留一張名片（收進名片盒）。
     //   碰過的人再去同一個地方可能又碰到（熟度 +10）；熟到「願意」：練習生候選人能簽、幫手能請來幫忙。
-    //   人一律叫模型寫（畫面那支的 Meet.write），這裡只決定在哪、什麼樣的人；書咖碰到的是書咖常客（os_cafe_regulars.js）。
+    //   人一律叫模型寫（畫面那支的 Meet.write），這裡只決定在哪、什麼樣的人。地點都在奧瑞亞城裡（視差書咖在大廳那邊，不放這裡）。
     const SPOTS = {
-        cafe:   { title: '視差書咖', sub: '坐一下午', icon: 'fa-mug-hot', desc: '帶大家去喝杯東西，常客很多，常有人主動搭話。全員心情 +6。',
-                  perk: () => { st.members.forEach(m => m.mood = clamp(m.mood + 6, 0, 100)); return '在書咖坐了一下午，全員心情 +6'; }, kinds: ['helper', 'trainee'] },
         street: { title: '徒步區', sub: '發傳單', icon: 'fa-bullhorn', desc: '週末人潮多，發傳單順便看看街頭表演。粉絲 +20。',
                   perk: () => { st.fans += 20; return '在徒步區發了一下午傳單，粉絲 +20'; }, kinds: ['trainee', 'trainee', 'helper'] },
         dance:  { title: '舞蹈教室', sub: '借場地', icon: 'fa-person-running', desc: '借別人的教室練一場，裡面常有接案的老師和來上課的學生。全員跳 +1。',
@@ -948,9 +946,9 @@
     // 幫手能做什麼（請來以後一直有效）
     const HELP = {
         choreo: { name: '編舞', spots: ['dance', 'street'], desc: '舞蹈課每次多 +1' },
-        vocal:  { name: '聲樂指導', spots: ['cafe', 'dance'], desc: '聲樂課每次多 +1，錄 Demo 品質多 +2' },
-        stylist:{ name: '造型', spots: ['cafe', 'street'], desc: '魅力課每次多 +1' },
-        photo:  { name: '攝影', spots: ['street', 'park', 'cafe'], desc: '拍物料漲的粉絲多三成' },
+        vocal:  { name: '聲樂指導', spots: ['dance'], desc: '聲樂課每次多 +1，錄 Demo 品質多 +2' },
+        stylist:{ name: '造型', spots: ['street'], desc: '魅力課每次多 +1' },
+        photo:  { name: '攝影', spots: ['street', 'park'], desc: '拍物料漲的粉絲多三成' },
         driver: { name: '接送', spots: ['park', 'street'], desc: '每週房租雜支少 ℛ120' },
         live:   { name: '直播指導', spots: [], desc: '開直播漲的粉絲多三成' },   // 只有固定人物會帶（許萊特）
     };
@@ -958,7 +956,7 @@
     //   他是誰（身分、個性、外表、跟誰認識）不寫在程式裡，玩的時候從酒館的世界書讀（畫面那支 loadFixedLore → setFixedLore），
     //   讀不到（網頁版、沒掛那本書）就不會碰到他。男團：熟了能簽成練習生；女團：熟了來幫忙開直播
     const FIXED = {
-        xu: { name: '許萊特', book: '【奧瑞亞-人物核心】', gender: 'male', spots: ['street', 'cafe', 'park'], chance: 0.4,
+        xu: { name: '許萊特', book: '【奧瑞亞-人物核心】', gender: 'male', spots: ['street', 'park'], chance: 0.4,
             app: { hair: 'short messy layered hair with a soft fringe', hairColor: 'silver blue', eyes: 'dark brown', skin: 'light', outfit: 'an oversized hoodie over a band tee, faded jeans and worn bright sneakers' } },
     };
     const fixedLore = {};   // 名冊 key → 從世界書讀到的那張卡（只放記憶體，不進存檔）
@@ -987,23 +985,12 @@
         if (kind === 'helper' && !freeHelp.length) kind = 'trainee';
         const ask = { kind: 'new', spot, place: SPOTS[spot].title, role: kind, help: kind === 'helper' ? pick(freeHelp) : null,
             gender: kind === 'trainee' ? (st.team === 'girl' ? 'female' : 'male') : pick(['female', 'male']) };
-        // 書咖：從常客裡挑一位還沒認識的（性別照長相）
-        if (spot === 'cafe') {
-            const CR = win.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS;
-            const known = new Set((st.people || []).map(p => p.regular).filter(Boolean));
-            const female = (look) => /-(woman|girl)$/.test(look || '');
-            const young = (CR && CR.PEOPLE || []).filter(x => !known.has(x.key) && !/^(retired|wealthy)-/.test(x.look) && (kind === 'helper' || (female(x.look) === (st.team === 'girl'))));
-            if (young.length) {
-                const g = pick(young);
-                Object.assign(ask, { regular: g.key, name: g.name, look: g.look, gender: female(g.look) ? 'female' : 'male', typeLabel: (CR.TYPES[g.type] || {}).label || '', traits: (g.traits || []).map(t => (CR.TRAITS[t] || {}).label).filter(Boolean) });
-            }
-        }
         return ask;
     }
     // 模型寫好的人收進名片盒
     function addPerson(ask, w) {
         if (!ask || !w || !w.name) return null;
-        const p = { id: uid('c_'), spot: ask.spot, place: ask.place, role: ask.role, help: ask.help || null, gender: ask.gender, regular: ask.regular || null, fixed: ask.fixed || null,
+        const p = { id: uid('c_'), spot: ask.spot, place: ask.place, role: ask.role, help: ask.help || null, gender: ask.gender, fixed: ask.fixed || null,
             look: ask.look || null, name: ask.fixed ? ask.name : w.name, age: w.age || null, title: w.title || '', card: w.card || '', found: w.found || '', life: w.life || '',
             personality: w.personality || '', voice: w.voice || '', want: w.want || '', next: w.next || '', again: w.again || [], app: w.app || null,
             scene: w.scene || '', buddy: w.buddy || null,   // 認識那天演的那場戲（名片盒能重看）、那天跟著出門的練習生

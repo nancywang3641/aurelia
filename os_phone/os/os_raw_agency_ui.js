@@ -123,16 +123,16 @@
         },
     };
 
-    // ── 偶遇的人：週日去書咖／徒步區／舞蹈教室／河濱公園，規則層決定碰到什麼樣的人（練習生候選人或幫手、書咖常客是誰），
+    // ── 偶遇的人：週日去徒步區／舞蹈教室／河濱公園，規則層決定碰到什麼樣的人（練習生候選人或幫手），
     //   這裡叫模型把他寫成一個人（一次外出最多一通，task raw_meet）。沒寫成就當作這次沒碰到人，不拿小清單拼。
     const Meet = {
         busy: false,
         HELP_EN: { choreo: 'a freelance choreographer who teaches classes', vocal: 'a vocal coach or session singer', stylist: 'a stylist or someone who makes and alters clothes', photo: 'a photographer who shoots for small brands and friends', driver: 'someone who drives a van for deliveries and odd jobs' },
-        SPOT_EN: { cafe: 'a quiet book cafe with regulars', street: 'a busy pedestrian street on a weekend, with buskers and people handing out flyers', dance: 'a rented dance studio where classes run back to back', park: 'a riverside park, people walking dogs and jogging' },
+        SPOT_EN: { street: 'a busy pedestrian street on a weekend, with buskers and people handing out flyers', dance: 'a rented dance studio where classes run back to back', park: 'a riverside park, people walking dogs and jogging' },
         SYS: [
             '你要替一款偶像經紀公司養成遊戲寫「經紀人週日出門時偶然遇到的一個人」。遊戲設定在一座虛構的現代城市。玩家是一個快被母公司砍掉的練習生班的經紀人，週日帶著練習生出門辦點事，碰巧認識了這個人。',
             '這不是星探面試：對方不知道你在找人，你也不能一見面就說要簽他。這次只是認識，他留了一張名片給你，之後要慢慢熟起來。',
-            '<person> 裡寫了在哪裡遇到、他大概是什麼樣的人（可能成為練習生的人，或是之後能來幫忙的人）、性別；如果有寫名字和他在書咖的習慣，就照那個人寫，不要改名字。有 about 的是這個世界裡已經有的人，名字、年紀、身分、個性、外表、他跟誰認識全部照 about 寫，不准改、不准加感情線；長相那幾項不用寫。',
+            '<person> 裡寫了在哪裡遇到、他大概是什麼樣的人（可能成為練習生的人，或是之後能來幫忙的人）、性別。有 about 的是這個世界裡已經有的人，名字、年紀、身分、個性、外表、他跟誰認識全部照 about 寫，不准改、不准加感情線；長相那幾項不用寫。',
             '',
             '全部用繁體中文寫下面這些：',
             '- name：中文全名或大家怎麼叫他（有給名字就原封不動抄）。新的人兩到三個字，像在華語城市長大的人真的會叫的名字，不要跟 <taken> 裡的名字共用字，不要網路小說那種輕飄飄的名字。',
@@ -168,7 +168,6 @@
             if (L && ask.role === 'trainee') lines.push('<options>\nhair: ' + L.hair[team].join(' | ') + '\nhair_color: ' + L.hairColor.join(' | ') + '\neyes: ' + L.eyes.join(' | ') + '\nskin: ' + L.skin.join(' | ') + '\n</options>');
             lines.push('<person>\nwhere: ' + (this.SPOT_EN[ask.spot] || ask.place) + '（' + ask.place + '）\ngender: ' + ask.gender +
                 '\nwho: ' + (ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
-                (ask.regular ? '\nname: ' + ask.name + '\nat the book cafe: ' + ask.typeLabel + (ask.traits && ask.traits.length ? '，' + ask.traits.join('、') : '') : '') +
                 (ask.fixed ? '\nname: ' + ask.name + '\nabout: ' + ask.about + (ask.role === 'helper' ? '\n（這一局是女團，他熟了以後會來幫忙開直播）' : '\n（這一局是男團，他熟了以後說不定願意當練習生）') : '') + '\n</person>');
             if (ask.buddy) lines.push('<buddy>\n名字：' + ask.buddy.name + '\n位置：' + ask.buddy.role + '\n個性：' + ask.buddy.trait + (ask.buddy.voice ? '\n講話：' + ask.buddy.voice : '') + (ask.buddy.tagline ? '\n' + ask.buddy.tagline : '') + '\n</buddy>');
             // 劇本格式照 VN 指令那一份（跟大廳小劇場、地圖番外同一份）；拿不到就給最基本的
@@ -182,7 +181,7 @@
             finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
             if (!raw) return null;
             const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
-            const name = ask.regular || ask.fixed ? ask.name : tag('name');
+            const name = ask.fixed ? ask.name : tag('name');
             if (!/^[一-鿿]{2,4}$/.test(name) || taken.includes(name)) return null;
             const w = { name, title: tag('title').slice(0, 30), card: tag('card').slice(0, 80) };
             const age = parseInt(tag('age'), 10); if (age >= 14 && age <= 60) w.age = age;
@@ -200,7 +199,7 @@
             }
             return w;
         },
-        // 長相：書咖常客照他在書咖那張；練習生候選人照模型寫的長相拼；幫手借一位還沒人用的常客
+        // 長相：世界書裡的人照給好的；練習生候選人照模型寫的長相拼；幫手借一位還沒人用的常客
         async lookFor(ask, w) {
             if (ask.look) return ask.look;
             const rt = await Looks.init();
@@ -1360,7 +1359,7 @@ ${bondMarks(p)}</span>`;
         const list = R().contacts();
         const metN = list.filter(p => p.met).length;
         const body = sheet('名片盒', `<div class="rawa-ncs">${list.map(p => `<button type="button" class="rawa-nc-btn" data-person="${esc(p.id)}" aria-label="${esc(p.name)}">${nameCard(p)}</button>`).join('')}</div>
-<p class="rawa-box-note">${metN ? '熟到「願意」：想出道的人可以簽約，會做事的人會來幫忙。' : '週日去視差書咖、徒步區、舞蹈教室、河濱公園走走，有機會碰到人、拿到名片。'}</p>`, { wide: true, cls: 'is-obj is-cardbox' });
+<p class="rawa-box-note">${metN ? '熟到「願意」：想出道的人可以簽約，會做事的人會來幫忙。' : '週日去徒步區、舞蹈教室、河濱公園走走，有機會碰到人、拿到名片。'}</p>`, { wide: true, cls: 'is-obj is-cardbox' });
         fillFaces(body);
     }
     // 一個人：左邊那張名片放大，右邊是你夾在後面的筆記紙
