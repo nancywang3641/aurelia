@@ -861,7 +861,7 @@ ${facilityText}
 
     // === 圖片地圖（map_image.js）：只給奧瑞亞預設世界；圖載不到就退回原本的格子 ===
     function _imap() { return win.AUREALIS_MAP_IMAGE || window.AUREALIS_MAP_IMAGE || null; }
-    function _imapUnmount() { const m = _imap(); if (m) m.destroyActive(); }
+    function _imapUnmount() { const m = _imap(); if (m) m.destroyActive(); _zpDrop(); }
     // 首頁的圖片地圖舞台還掛在畫面上（沒被別的畫面換掉）
     function _imapHomeAlive() {
         const m = _imap(), a = m && m.activeHandle ? m.activeHandle() : null;
@@ -1515,6 +1515,7 @@ ${facilityText}
 
         const gridEl = document.getElementById('am-grid');
         if (gridEl && zoneData) {
+            if (_zp() && _imap()) { _renderZonePainted(gridEl, innerLayer, zoneId, zoneData); return; }
             if (_imapZoneReady(zoneId)) { _renderZoneImage(gridEl, innerLayer, zoneId, zoneData); return; }
             _renderZoneCards(gridEl, innerLayer, zoneId, zoneData);
         }
@@ -1549,6 +1550,44 @@ ${facilityText}
         });
         if (stripHtml) strip.innerHTML = stripHtml; else strip.remove();
         m.mount(stage, { mapId: zoneId, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
+    }
+
+    // 區內（12-07 起）：街道、街廓、設施由 zone_painter.js 現畫，新長出來的設施自動放進空的街廓，不用重新生圖。
+    //   設施放在哪一格存 app_data map / zone_cells::<區>（一個世界一筆），舊的不動；奧瑞亞預設世界的設施照舊圖的圖釘位置排。
+    //   顏色：奧瑞亞七區各有一套（照區代號），其他世界照畫世界時的風格挑一套。
+    const _zp = () => win.ZONE_PAINTER || window.ZONE_PAINTER || null;
+    const _ZP_STYLE = { modern: '_', scifi: 'B', wasteland: 'E', fantasy: 'C', historical: 'C', wuxia: 'C', japanese: 'C' };
+    let _zpUrl = '';
+    function _zpDrop() { if (_zpUrl) { try { URL.revokeObjectURL(_zpUrl); } catch (e) {} _zpUrl = ''; } }
+    async function _renderZonePainted(gridEl, innerLayer, zoneId, zoneData) {
+        const P = _zp(), m = _imap();
+        const world = WORLD().getCurrentWorld() || {}, worldId = WORLD().getCurrentWorldId();
+        const facs = zoneData.facilities || {};
+        const old = {};
+        if (world.isDefault && m && m.has(zoneId)) m.pinsOf(zoneId).forEach(p => { old[p.id] = p; });
+        const list = Object.keys(facs).map(key => { const f = facs[key], c = f.sceneId ? old[f.sceneId] : null; return { key, icon: f.icon, x: c ? c.x : null, y: c ? c.y : null }; });
+        const saveKey = 'zone_cells::' + zoneId;
+        let saved = null;
+        try { saved = win.OS_DB ? await win.OS_DB.getAppData('map', saveKey, worldId) : null; } catch (e) {}
+        if (STATE.currentZoneId !== zoneId || STATE.view !== 'zone') return;   // 讀存檔的時候已經換區或回首頁了
+        const style = world.worldMap && world.worldMap.painted && world.worldMap.painted.style;
+        const theme = world.isDefault ? zoneId : (_ZP_STYLE[style] || '_');
+        const r = P.paintZone({ id: (world.isDefault ? 'AUREALIS' : worldId) + '|' + zoneId, theme, facilities: list }, { saved });
+        if (JSON.stringify(r.cells) !== JSON.stringify(saved || {})) { try { if (win.OS_DB) win.OS_DB.saveAppData('map', saveKey, r.cells, worldId); } catch (e) {} }
+        _zpDrop();
+        _zpUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
+        innerLayer.classList.add('am-imap-full');
+        gridEl.classList.add('am-imap-mode');
+        gridEl.innerHTML = '<div class="am-imap-stage" id="am-imap-zone"></div>';
+        const pins = r.pins.map(p => {
+            const f = facs[p.key];
+            return {
+                id: p.key, x: p.x, y: p.y,
+                html: `${STATE.activeEvents[`${zoneId}_${p.key}`] ? '<span class="am-red-dot"></span>' : ''}${_hereFac(zoneId, p.key) ? HERE_BADGE : ''}<span class="am-imap-pin-icon">${_mi(f.icon)}</span><span class="am-imap-pin-label">${_h(f.shortName || f.name)}</span>`,
+                onClick: (k) => openFacilityDetail(k),
+            };
+        });
+        m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId, src: _zpUrl, w: r.vw, h: r.vh, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
     }
 
     function _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) {

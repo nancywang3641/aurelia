@@ -120,13 +120,14 @@
 
     // === 舞台 ===
     // mount(stageEl, { mapId, pins:[{ id, x, y, html, onClick }], onFail })
+    //   程式現畫的圖（zone_painter.js 畫的區域街區）：多給 { src, w, h }，不挑時段、不看 MAPS 有沒有這一張
     // 回傳 handle：{ destroy }。同一時間只有一個舞台活著，再 mount 會先把前一個拆掉。
     let active = null;
     const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
     function mount(stage, opts) {
         destroyActive();
-        const map = MAPS[opts.mapId];
+        const map = opts.src ? { w: opts.w, h: opts.h } : MAPS[opts.mapId];
         if (!stage || !map) return null;
 
         stage.classList.add('am-imap');
@@ -155,6 +156,14 @@
         //   retime＝同一個舞台重挑時段：時段沒變就什麼都不做（不重載大圖），變了才換那張。
         let token = 0, curTime = '';
         const load = async () => {
+            if (opts.src) {   // 現畫的圖只有一張，載過就不重載
+                if (curTime) return;
+                curTime = 'src';
+                img.onload = () => { if (st.alive) { loading.remove(); pz.fit(); } };
+                img.onerror = () => { if (!st.alive) return; destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
+                img.src = opts.src;
+                return;
+            }
             const time = await pickTime();
             if (!st.alive || time === curTime) return;
             curTime = time;
