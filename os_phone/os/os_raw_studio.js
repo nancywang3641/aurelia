@@ -92,6 +92,18 @@
     const MISS = ['TRI 瞄了你一眼：「你聽的跟我聽的不是同一首？」', '這條沒救回來。再一條。', '他照你說的唱了，但 TRI 皺眉。'];
     const WAIT = ['混音台上的燈一格一格亮起來。', 'TRI 把耳機拉到脖子上，在等機器吐出來。', '機器還在轉。她叫你別盯著它，會不好意思。'];
 
+    // 進棚小遊戲：控音台抓拍子。TRI 點到誰那一軌亮，音符照這首的速度往下掉，碰到線按一下＝那一拍錄進去。
+    //   每兩小節（8 個音符）一輪；每三輪換成 TRI 問一次指示（上面 CUES／DIRS 那套）。歌好了打完那一輪就收工。
+    //   連兩輪一下都沒按＝人不在，停下來等（不在背景一直跑）
+    const BEAT = { travel: 1.7, win: 0.17, good: 0.08, lead: 0.6 };   // 掉下來幾秒、按得到的範圍、算「準」的範圍、開頭多等多久
+    const PATTERNS = [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 4.5, 5, 6], [0, 0.5, 1, 2, 4, 4.5, 5, 6], [0, 1, 1.5, 2, 4, 5, 5.5, 6], [0, 2, 3, 3.5, 4, 6, 7, 7.5]];
+    const BEAT_CUE = ['這兩小節給你，燈亮就跟著拍子進來。', '別搶拍。音符碰到線再唱。', '穩住，一拍一拍來。', '這段要乾淨，別拖。', '進來。'];
+    const BEAT_GOOD = ['……行。這兩小節能用。', '對，就是這個拍子。', '乾淨。下一個。'];
+    const BEAT_OK = ['有兩拍飄掉，先留著。', '還行，但我聽得出你在猜。', '湊合。'];
+    const BEAT_BAD = ['拍子全歪了。你們在跟同一首歌嗎？', '……這條當沒錄。', '節拍器是擺好看的？'];
+    // 封面：寫詞那通順便寫一段畫面提示詞（不多叫文字模型），進棚時背景畫一張。接口照圖片設置的用途「Demo 封面」；沒接就不寫不畫
+    const COVER_USE = 'raw_cover';
+
     let S = null;   // 這一晚的狀態，關掉就丟
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const pick = (a, n) => a.slice().sort(() => Math.random() - 0.5).slice(0, n);
@@ -177,11 +189,14 @@
         return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
     }
     const many = () => !!(S.crew && S.crew.length > 1);
+    // 唱歌的聲音：簽約時星探那通寫的（app.sing，英文）；舊存檔、開局那位沒有就照位置給一個
+    const SING_OF_ROLE = { 主唱: 'a clear, strong high voice that carries the chorus', 主舞: 'a light, airy mid-range voice for short melodic lines', 門面: 'a soft, smooth mid-range voice with a gentle tone' };
+    const voiceOf = (m) => String((m && m.app && m.app.sing) || SING_OF_ROLE[m && m.role] || 'a natural mid-range voice').trim();
     function singers() {
-        if (!many()) return '唱的人：' + whoIs(S.member);
+        if (!many()) return '唱的人：' + whoIs(S.member) + '聲音：' + voiceOf(S.member) + '。';
         const c = S.crew;
-        return '整團 ' + c.length + ' 個人一起唱：' + c.map(x => x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）').join('、') + '。'
-            + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音：主歌換人唱、副歌全員合唱加和聲，誰的音色適合哪段照他們的位置分；不要寫成一個人在唱。';
+        return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
+            + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色、誰唱哪一段：主歌換人唱、副歌全員合唱加和聲；不要寫成一個人在唱。';
     }
     const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
     // 自訂那卷的紙：用中文自己寫想要的歌（曲風、聲音、快慢、寫給誰），選了別卷就不算數
@@ -189,8 +204,17 @@
     // 寫詞那通，兩顆鈕各一通：
     //   write＝一起寫詞，TRI 寫整首（意思講得清楚，但唱的那邊只能照字唱，字多節奏會卡），出歌詞紙可以改；
     //   auto＝全交給 TRI，她只定副歌那句和幾個畫面，其他行唱的那邊配著旋律自己寫（節奏最順、詞比較普通），直接進棚
+    function coverSvc() {
+        const IM = win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER;
+        try { return (IM && IM.serviceForUse && IM.serviceForUse(COVER_USE)) || ''; } catch (e) { return ''; }
+    }
+    function coverRule() {
+        const svc = coverSvc();
+        if (!svc) return '';
+        return '<cover> 是這首 Demo 的封面畫，給生圖模型的提示詞：' + (svc === 'novelai' ? '英文 Danbooru 標籤，逗號分隔' : '英文寫成一段畫面描述') + '。正方形的專輯封面，用一個場景或幾樣東西、光線和色調表現這首歌的感覺；畫面裡不要有人、不要有字。';
+    }
     function triAsk(mode) {
-        const A = mode !== 'auto';
+        const A = mode !== 'auto', cv = coverRule();
         const st = S.R.get(), sp = S.spark, tape = S.tape;
         const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko, team = st.team === 'girl' ? '女團' : '男團';
         const sys = [
@@ -200,10 +224,11 @@
             A ? WRITE_RULES(L) : '',
             A ? '' : '<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開，要看得到摸得到。曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣。',
             SOUND_RULES,
+            cv,
             '先在 <thinking></thinking> 裡想（這段不給經紀人看）：要的聲音、誰唱哪段；副歌那句先想三個候選，挑最順口、最想跟著唱的' + (A ? '；打一份草稿自己唸一遍，太長的砍短、拗口的換掉、像在說明的刪掉，數一次每段是不是剛好四行。' : '；哪幾個畫面最像這首。'),
             '想完只輸出這個格式（thinking 以外不要別的字）：',
-            A ? '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>'
-                : '<brief><title>中文歌名</title><hook>副歌那一句</hook><hook_zh>那句的中文意思</hook_zh><images>三、四個具體畫面（英文，逗號隔開）</images><sound>這首的曲風描述（英文）</sound><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></brief>',
+            A ? '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound>' + (cv ? '<cover>封面畫的提示詞</cover>' : '') + '<tri>TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>'
+                : '<brief><title>中文歌名</title><hook>副歌那一句</hook><hook_zh>那句的中文意思</hook_zh><images>三、四個具體畫面（英文，逗號隔開）</images><sound>這首的曲風描述（英文）</sound>' + (cv ? '<cover>封面畫的提示詞</cover>' : '') + '<tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></brief>',
         ].filter(Boolean).join('\n');
         const user = [
             '這次要的：',
@@ -221,13 +246,13 @@
         const g = (t) => { const x = m[1].match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return x ? x[1].trim() : ''; };
         const sound = g('sound');
         if (!sound) return null;
-        return { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), hookZh: g('hook_zh'), images: g('images'), tri: g('tri') };
+        return { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), hookZh: g('hook_zh'), images: g('images'), cover: g('cover'), tri: g('tri') };
     }
     function lyricParse(raw) {
         const out = [];
         String(raw || '').replace(/<song>([\s\S]*?)<\/song>/gi, (_, b) => {
             const g = (t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
-            const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri'), sound: g('sound') };
+            const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri'), sound: g('sound'), cover: g('cover') };
             if (s.lyrics && s.title) { s.lang = S && S.lang || 'ko'; out.push(s); }
             return '';
         });
@@ -278,14 +303,22 @@
 
     // ── 第四幕要唱的那一段（給唱歌那邊的英文描述＋歌詞）
     // 卡帶＋兩顆旋鈕算出來的聲音起點。甜狠旋鈕＝心情詞（官方那張表裡的）＋大小調＋唱法：只寫形容詞壓不住曲風本身的情緒，調性要寫死
-    function soundBase() {
+    function bpmNow() {
         const tape = S.tape, f = S.fast;
-        const bpm = Math.max(66, Math.min(150, Math.round(f <= 0.5 ? 76 + (tape.bpm - 76) * (f / 0.5) : tape.bpm + (f - 0.5) * 28)));
+        return Math.max(66, Math.min(150, Math.round(f <= 0.5 ? 76 + (tape.bpm - 76) * (f / 0.5) : tape.bpm + (f - 0.5) * 28)));
+    }
+    function bpmOf(song) {
+        const m = String((song && song.sound) || '').match(/(\d{2,3})\s*BPM/i);
+        return Math.max(60, Math.min(180, m ? +m[1] : bpmNow()));
+    }
+    function soundBase() {
+        const tape = S.tape;
+        const bpm = bpmNow();
         const cut = tape.custom ? -1 : tape.en.indexOf('. '), genre = cut < 0 ? tape.en : tape.en.slice(0, cut), kit = cut < 0 ? '' : tape.en.slice(cut + 2);
         const K = S.sweet < 0.4 ? { mood: 'Bright, Emotional, warm and tender', key: ' in G major', sing: 'soft, breathy and intimate, opening up warmly in the chorus' }
             : S.sweet > 0.6 ? { mood: 'Dark, Ominous, tense and cold from start to finish, a darker take on the genre', key: ' in D minor', sing: 'dry, close-mic, restrained, cold and cynical, building intensity into the final chorus' }
             : null;
-        const groove = f < 0.4 ? ', slow, unhurried half-time feel' : f > 0.6 ? ', driving, energetic beat' : '';
+        const f = S.fast, groove = f < 0.4 ? ', slow, unhurried half-time feel' : f > 0.6 ? ', driving, energetic beat' : '';
         return ['In the style of ' + genre + '.', K ? 'Mood: ' + K.mood + '.' : '', kit ? kit + '.' : '', bpm + ' BPM' + (K ? K.key : '') + groove + '.', K ? 'Delivery: ' + K.sing + '.' : ''].filter(Boolean).join(' ');
     }
     // 唱歌那邊的整段：開頭類型、這首的聲音（寫詞那通寫的 song.sound，沒有就用起點）、人聲性別年紀、語言、長度。
@@ -298,7 +331,8 @@
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
             VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
-            S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: each verse is sung by a different member, and the whole group sings the chorus together with layered harmonies.' : '',
+            S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: ' + S.crew.map(voiceOf).join('; ') + '. Each verse is sung by a different member, and the whole group sings the chorus together with layered harmonies.'
+                : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
@@ -373,6 +407,8 @@
     }
     async function act3(mode) {
         mode = mode === 'auto' ? 'auto' : 'write';
+        if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);
+        S.cover = null;
         setAct(3);
         stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
         triSay('給我一點時間。', { think: true });
@@ -503,7 +539,7 @@
         const changed = newK.map((l, j) => l.trim() && !isSec(l) && l.trim() !== (oldK[j] || '').trim() ? j : -1).filter(j => j >= 0);
         const replies = {};
         marks.forEach((m, k) => { if (rep[k + 1]) replies[Math.min(m.ln, last)] = rep[k + 1]; });
-        S.songs[i] = Object.assign(out, { lang: s.lang || out.lang, sound: s.sound || out.sound || '', marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, sound: s.sound, lang: s.lang, marks: s.marks, memo: s.memo } });
+        S.songs[i] = Object.assign(out, { lang: s.lang || out.lang, sound: s.sound || out.sound || '', cover: s.cover || out.cover || '', marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, sound: s.sound, lang: s.lang, marks: s.marks, memo: s.memo } });
         triSay(out.tri || '改好了。畫黃的是動過的。');
         S.freshRev = true; paintSongs(); S.freshRev = false;
     }
@@ -521,34 +557,195 @@
 
     async function act4(song) {
         setAct(4);
+        stopBooth();
         S.song = song;
-        S.take = { round: 0, hits: 0, done: false, blob: null, err: '' };
+        S.take = { round: 0, asks: 0, hits: 0, beatN: 0, beatHit: 0, idle: 0, done: false, blob: null, err: '', busy: true, paused: false, phase: '', notes: [], who: null };
         const m = S.member, many = S.crew.length > 1;
-        triSay(many ? '全部進去。我叫到誰，誰就給我專心。' : m.name + '，進去吧。我說停你就停。');
-        const art = await singerArt(m);
+        triSay(many ? '全部進去。燈亮到誰，誰就跟著拍子唱。' : m.name + '，進去吧。燈亮了就跟著拍子唱。');
+        stage('');
+        await band(m);
         if (!S || S.act !== 4) return;
-        const sg = $('singer');
-        sg.innerHTML = art ? `<img src="${S.esc(art)}" alt="" draggable="false">` : `<div class="rsd-ghost">${S.esc(m.name.slice(-1))}</div>`;
-        sg.hidden = false;
         S.el.classList.add('is-booth');
         const myRun = ++S.run;
-        sing(singPrompt(song), () => S && S.run === myRun).then(b => { if (S && S.run === myRun) { S.take.blob = b; S.take.done = true; nextRound(); } })
-            .catch(e => { if (S && S.run === myRun && e.message !== 'closed') { S.take.err = e.message; S.take.done = true; nextRound(); } });
+        paintCover(song);
+        sing(singPrompt(song), () => S && S.run === myRun).then(b => { if (S && S.run === myRun) { S.take.blob = b; S.take.done = true; if (!S.take.busy) nextRound(); } })
+            .catch(e => { if (S && S.run === myRun && e.message !== 'closed') { S.take.err = e.message; S.take.done = true; if (!S.take.busy) nextRound(); } });
+        boothLoop();
         await sleep(1400);
-        if (S && S.run === myRun) nextRound();
+        if (S && S.run === myRun && S.act === 4) { S.take.busy = false; nextRound(); }
     }
+    // 玻璃後面：全團的衣櫥小人各站一支麥（輪到的那個拿麥克風唱）；拿不到衣櫥就照舊站主唱那張圖
+    async function band(m) {
+        const sg = $('singer');
+        S.dolls = [];
+        let cs = [];
+        if (S.charOf) cs = await Promise.all(S.crew.map(x => Promise.resolve().then(() => S.charOf(x)).catch(() => null)));
+        if (!S || S.act !== 4) return;
+        if (cs.some(Boolean)) {
+            sg.classList.add('is-band');
+            sg.innerHTML = S.crew.map((x, i) => `<div class="rsd-doll" data-doll="${i}"><span class="rsd-doll-fb">${S.esc(x.name.slice(-1))}</span></div>`).join('');
+            S.dolls = S.crew.map((x, i) => ({ m: x, c: cs[i], el: sg.children[i], expr: '', until: 0 }));
+        } else {
+            sg.classList.remove('is-band');
+            const art = await singerArt(m);
+            if (!S || S.act !== 4) return;
+            sg.innerHTML = art ? `<img src="${S.esc(art)}" alt="" draggable="false">` : `<div class="rsd-ghost">${S.esc(m.name.slice(-1))}</div>`;
+        }
+        sg.hidden = false;
+    }
+    function drawDolls(now) {
+        const t = S.take;
+        S.dolls.forEach((d, i) => {
+            if (!d.el.isConnected) return;
+            const on = !!(t && t.who && t.who.id === d.m.id && (t.phase === 'beat' || t.phase === 'ask'));
+            d.el.classList.toggle('is-on', on);
+            if (!d.c) return;
+            const singing = on && t.phase === 'beat';
+            const expr = now < d.until ? d.expr : singing ? 'happy' : 'calm';
+            let svg = '';
+            try { svg = d.c.frame({ view: 'front', t: now + i * 0.37, motion: singing ? 'mic' : 'idle', expr }); } catch (e) { return; }
+            const fb = d.el.querySelector('.rsd-doll-fb'); if (fb) fb.remove();
+            const old = d.el.querySelector(':scope > svg');
+            if (old) old.outerHTML = svg; else d.el.insertAdjacentHTML('afterbegin', svg);
+        });
+    }
+    function react(id, expr, sec) {
+        const d = (S.dolls || []).find(x => x.m.id === id);
+        if (d) { d.expr = expr; d.until = performance.now() / 1000 + sec; }
+    }
+    // 只在第四幕跑：音符每格動、小人 0.1 秒換一格；停下來等人、離開第四幕就停
+    function boothLoop() {
+        if (S.loop) return;
+        let lastDoll = 0;
+        const step = () => {
+            if (!S || S.act !== 4 || !S.take || S.take.paused) { if (S) S.loop = 0; return; }
+            const now = performance.now() / 1000;
+            if (S.take.phase === 'beat') beatStep(now);
+            if (now - lastDoll > 0.1) { lastDoll = now; drawDolls(now); }
+            S.loop = requestAnimationFrame(step);
+        };
+        S.loop = requestAnimationFrame(step);
+    }
+    function stopBooth() { if (S && S.loop) { cancelAnimationFrame(S.loop); S.loop = 0; } }
     function nextRound() {
         const t = S.take;
         if (S.act !== 4 || t.busy) return;
-        if (t.done && t.round >= 3) { finishTake(); return; }
-        if (t.round >= 7) { triSay(pick(WAIT, 1)[0], { think: true }); stage('<div class="rsd-wait"><span></span><span></span><span></span></div>'); return; }
+        if (t.done) { finishTake(); return; }
+        if (t.paused) return;
         t.round++;
+        const pool = S.crew.length > 1 ? S.crew.filter(x => !t.who || x.id !== t.who.id) : [S.member];
+        t.who = pick(pool, 1)[0];
+        if (t.round % 3 === 0) askRound(); else beatRound();
+    }
+    function askRound() {
+        const t = S.take;
+        t.phase = 'ask';
         t.cue = pick(CUES, 1)[0];
-        t.who = S.crew.length > 1 ? pick(S.crew, 1)[0] : S.member;
         triSay((S.crew.length > 1 ? t.who.name + '，' : '') + t.cue.tri);
         stage(`${tracks(t.who)}<div class="rsd-dirs">${DIRS.map(d => `<button type="button" class="rsd-dir" data-dir="${d.k}">${S.fa(d.fa)}<b>${d.t}</b></button>`).join('')}</div>`);
     }
-    // 控音台上一人一軌：只有一個人時不畫
+    function beatRound() {
+        const t = S.take, spb = 60 / bpmOf(S.song), who = t.who;
+        t.phase = 'beat'; t.busy = true; t.tapped = 0; t.rh = 0;
+        triSay((S.crew.length > 1 ? who.name + '，' : '') + pick(BEAT_CUE, 1)[0]);
+        const lanes = S.crew.length > 1 ? S.crew : [S.member];
+        stage(`<div class="rsd-beat"><div class="rsd-lanes" data-lanes>${lanes.map(x => `<div class="rsd-lane${x.id === who.id ? ' is-on' : ''}" data-lane="${S.esc(x.id)}"><span class="rsd-lane-line"></span><b>${S.esc(x.name)}</b></div>`).join('')}</div><p class="rsd-beat-tip">音符碰到亮的那條線就按一下（空白鍵也行）</p></div>`);
+        const lane = S.el.querySelector('.rsd-lane.is-on');
+        const start = performance.now() / 1000 + BEAT.travel + BEAT.lead;
+        t.hitY = Math.max(40, lane.clientHeight - 33.5);
+        t.notes = pick(PATTERNS, 1)[0].map(b => {
+            const el = document.createElement('i');
+            el.className = 'rsd-note';
+            el.dataset.at = String(start + b * spb);
+            lane.appendChild(el);
+            return { at: start + b * spb, el, done: false };
+        });
+        t.end = start + 8 * spb;
+        metronome(start, spb);
+        boothLoop();
+    }
+    function beatStep(now) {
+        const t = S.take;
+        t.notes.forEach(n => {
+            if (n.done) return;
+            if (now > n.at + BEAT.win) { n.done = true; n.el.classList.add('is-miss'); react(t.who.id, 'meh', 0.4); return; }
+            n.el.style.setProperty('--y', ((1 - (n.at - now) / BEAT.travel) * t.hitY).toFixed(1) + 'px');
+        });
+        if (now > t.end + 0.3 && t.notes.every(n => n.done)) endBeat();
+    }
+    function judge(text, cls) {
+        const lane = S.el.querySelector('.rsd-lane.is-on');
+        if (!lane) return;
+        const el = document.createElement('span');
+        el.className = 'rsd-judge ' + cls;
+        el.textContent = text;
+        lane.appendChild(el);
+        setTimeout(() => el.remove(), 550);
+    }
+    function tap() {
+        const t = S && S.take;
+        if (!t || S.act !== 4 || t.phase !== 'beat') return;
+        const now = performance.now() / 1000;
+        let best = null;
+        t.notes.forEach(n => { if (!n.done && Math.abs(n.at - now) <= BEAT.win && (!best || Math.abs(n.at - now) < Math.abs(best.at - now))) best = n; });
+        t.tapped++;
+        if (!best) { t.rh = Math.max(0, t.rh - 0.3); judge('早了', 'is-off'); return; }   // 亂按扣一點，不然一直按就全中
+        best.done = true;
+        const good = Math.abs(best.at - now) <= BEAT.good;
+        t.rh += good ? 1 : 0.6;
+        best.el.classList.add('is-hit');
+        judge(good ? '準' : '好', good ? 'is-good' : 'is-ok');
+        react(t.who.id, 'beam', 0.45);
+        blip(good);
+    }
+    function endBeat() {
+        const t = S.take, n = t.notes.length || 1;
+        t.notes.forEach(x => x.el.remove());
+        t.notes = [];
+        t.phase = '';
+        const r = Math.max(0, Math.min(1, t.rh / n));
+        if (!t.tapped) t.idle++;
+        else { t.idle = 0; t.beatN += n; t.beatHit += r * n; }
+        triSay(!t.tapped ? '……人呢？' : pick(r >= 0.85 ? BEAT_GOOD : r >= 0.5 ? BEAT_OK : BEAT_BAD, 1)[0]);
+        if (t.tapped) react(t.who.id, r >= 0.85 ? 'beam' : r >= 0.5 ? 'calm' : 'meh', 1.2);
+        setTimeout(() => {
+            if (!S || S.act !== 4 || S.take !== t) return;
+            t.busy = false;
+            if (t.idle >= 2 && !t.done) {
+                t.paused = true;
+                triSay('人不在？要錄就按一下，我等你。');
+                stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="beat-on">${S.fa('fa-play')}繼續錄</button></div>`);
+                return;
+            }
+            nextRound();
+        }, 1300);
+    }
+    // 節拍器：兩小節的每一拍響一聲（第一拍高一點），按準了另外一聲
+    function audio() {
+        if (S.ac) return S.ac;
+        try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) S.ac = new AC(); } catch (e) { S.ac = null; }
+        return S.ac;
+    }
+    function beep(at, freq, vol, len) {
+        const ac = S.ac, o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(vol, at + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        o.connect(g); g.connect(ac.destination);
+        o.start(at); o.stop(at + len + 0.02);
+    }
+    function metronome(start, spb) {
+        const ac = audio();
+        if (!ac) return;
+        try {
+            if (ac.state === 'suspended') ac.resume();
+            const base = ac.currentTime - performance.now() / 1000;
+            for (let i = 0; i < 8; i++) beep(base + start + i * spb, i % 4 ? 880 : 1320, 0.05, 0.05);
+        } catch (e) {}
+    }
+    function blip(good) { const ac = audio(); if (!ac) return; try { beep(ac.currentTime, good ? 1760 : 1320, 0.04, 0.08); } catch (e) {} }
+    // 控音台上一人一軌（問指示那輪用）：只有一個人時不畫
     function tracks(on) {
         if (S.crew.length < 2) return '';
         return `<div class="rsd-tracks">${S.crew.map(x => `<span class="rsd-track${on && on.id === x.id ? ' is-on' : ''}"><i></i><b>${S.esc(x.name)}</b><small>${S.esc(x.role || '')}</small></span>`).join('')}</div>`;
@@ -557,18 +754,48 @@
         const t = S.take;
         if (!t.cue || t.busy) return;
         const ok = k === t.cue.right;
+        t.asks++;
         if (ok) t.hits++;
         t.busy = true;
         S.el.classList.toggle('is-hit', ok);
+        react(t.who.id, ok ? 'beam' : 'meh', 1.4);
         triSay(ok ? HIT[k] : pick(MISS, 1)[0]);
         stage(tracks(t.who));
-        setTimeout(() => { if (!S) return; S.el.classList.remove('is-hit'); t.busy = false; t.cue = null; nextRound(); }, 1700);
+        setTimeout(() => { if (!S || S.take !== t) return; S.el.classList.remove('is-hit'); t.busy = false; t.cue = null; t.phase = ''; nextRound(); }, 1700);
+    }
+    // 封面：進棚時背景畫，畫好收進錄音室的資料庫（cover_<這次錄音的 id>），CD 盒換上
+    async function paintCover(song) {
+        const IM = win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER;
+        const prompt = String((song && song.cover) || '').trim();
+        if (!prompt || !IM || !IM.generate || !coverSvc()) return;
+        if (S.cover && S.cover.p === prompt) return;   // 同一首重錄不再畫
+        if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);
+        const mine = S.cover = { p: prompt, blob: null, url: '' };
+        let url = '';
+        try { url = (await IM.generate(prompt, 'scene', { width: 1024, height: 1024, use: COVER_USE })) || ''; } catch (e) { console.warn('[RAW 錄音室] 封面沒畫出來', e); }
+        if (!url || !S || S.cover !== mine) return;
+        try { const b = await (await fetch(url)).blob(); if (b && b.size) { mine.blob = b; mine.url = URL.createObjectURL(b); } } catch (e) { console.warn('[RAW 錄音室] 封面抓不下來', e); }
+        if (!mine.url || !S || S.cover !== mine) return;
+        if (S.result && !S.result.cover && S.act === 5) await saveCover();
+        coverShow();
+    }
+    async function saveCover() {
+        if (!S || !S.cover || !S.cover.blob || !S.result) return;
+        const k = 'cover_' + S.result.id;
+        try { await songPut(k, S.cover.blob); S.result.cover = k; } catch (e) { console.warn('[RAW 錄音室] 封面沒存進資料庫', e); }
+    }
+    function coverShow() {
+        const c = S && S.el.querySelector('.rsd-cd-case');
+        if (!c || !S.cover || !S.cover.url || c.querySelector('.rsd-cd-art')) return;
+        c.insertAdjacentHTML('afterbegin', `<img class="rsd-cd-art" src="${S.esc(S.cover.url)}" alt="" draggable="false">`);
+        c.classList.add('has-art');
     }
     function gradeOf() {
         const st = S.R.get(), t = S.take, c = S.crew.length ? S.crew : [S.member];
         const avg = (k, d) => c.reduce((a, x) => a + (x[k] == null ? d : x[k]), 0) / c.length;
         const base = (st.demo.quality || 50) * 0.5 + avg('vocal', 30) * 0.25 + (avg('mood', 60) + avg('sta', 60)) * 0.08;
-        const score = Math.round(Math.max(0, Math.min(100, base + t.hits * 7 - (t.round - t.hits) * 2)));
+        const acc = t.beatN ? t.beatHit / t.beatN : 0.6;   // 一輪都沒打＝當中間，不扣也不加
+        const score = Math.round(Math.max(0, Math.min(100, base + (acc - 0.6) * 45 + t.hits * 6 - (t.asks - t.hits) * 2)));
         return { score, grade: score >= 85 ? 'S' : score >= 68 ? 'A' : 'B' };
     }
     async function finishTake() {
@@ -584,6 +811,7 @@
         const g = gradeOf();
         S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now() }, g);
         try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
+        if (S.cover && S.cover.blob) await saveCover();
         act5(t.blob);
     }
     function act5(blob, saved) {
@@ -603,6 +831,8 @@
     ${saved ? `<button type="button" class="rsd-go is-ghost" data-go="again">${S.fa('fa-rotate-left')}重新做一首</button>` : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}定稿</button>`}
   </div>
 </div>`);
+        if (!saved) coverShow();
+        else if (saved.cover) songGet(saved.cover).then(b => { if (!b || !S || S.result !== saved) return; S.cover = { p: '', blob: b, url: URL.createObjectURL(b) }; coverShow(); });
     }
     const FIXES = [
         { k: 'noisy', t: '太吵' }, { k: 'chill', t: '太悠閒' }, { k: 'happy', t: '太開心' }, { k: 'flat', t: '太單調' },
@@ -661,7 +891,7 @@
     }
     function finalize() {
         const R = S.R, st = R.get(), r = S.result, song = S.song;
-        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score };
+        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '' };
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
         st.demo.grade = r.grade;
         if (S.spark.life && R.useSpark) R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
@@ -714,6 +944,7 @@
             case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
             case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
+            case 'beat-on': if (S.act === 4 && S.take && S.take.paused) { S.take.paused = false; S.take.idle = 0; stage(''); boothLoop(); nextRound(); } break;
             case 'own': ownBook(); break;
             case 'back-songs': if (S.songs && S.songs.length) { S.openSong = 0; triSay('回來了？紙在這。'); paintSongs(); } else act3(); break;
             case 'rewrite': act3(); break;
@@ -740,6 +971,13 @@
             case 'close': close(); break;
         }
     }
+    function onBeatKey(e) {
+        if (!S || S.act !== 4 || !S.take || S.take.phase !== 'beat' || e.repeat) return;
+        if (e.key !== ' ' && e.key !== 'Enter') return;
+        if (e.target && e.target.matches && e.target.matches('input, textarea')) return;
+        e.preventDefault();
+        tap();
+    }
     function onKey(e) {
         if (S && e.target.matches && e.target.matches('[data-fix-in]')) {
             if (e.isComposing || e.keyCode === 229) return;
@@ -761,6 +999,7 @@
     }
     // 旋鈕可以直接拖：左右拖＝轉
     function onDown(e) {
+        if (S && S.act === 4 && e.target.closest && e.target.closest('[data-lanes]')) { e.preventDefault(); tap(); return; }
         const d = e.target.closest && e.target.closest('[data-dial]');
         if (!d || !S) return;
         const k = d.dataset.dial, x0 = e.clientX, v0 = S[k];
@@ -797,7 +1036,7 @@
 <div class="rsd-stage" data-s="stage"></div>
 <div class="rsd-say" data-s="say" hidden><img class="rsd-say-pic" src="${TRI_PIC}" alt="" draggable="false"><div class="rsd-say-box"><b>TRI</b><p class="rsd-say-txt"></p></div></div>`;
         o.root.appendChild(el);
-        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
         el.addEventListener('input', (e) => {
@@ -805,6 +1044,7 @@
             if (e.target.matches('[data-wish]')) { S.wish = e.target.value; if (S.tape && S.tape.custom) { S.tape = customTape(S.wish); try { S.R.get().demo.styleNote = S.tape.note; } catch (x) {} } }
         });
         el.addEventListener('pointerdown', onDown);
+        document.addEventListener('keydown', onBeatKey);
         el.addEventListener('pointermove', onMove, { passive: true });
         const sv = st.demo.song;
         if (sv && sv.id) {
@@ -819,6 +1059,10 @@
         if (!S) return;
         const s = S;
         S = null;
+        if (s.loop) cancelAnimationFrame(s.loop);
+        document.removeEventListener('keydown', onBeatKey);
+        if (s.ac) try { s.ac.close(); } catch (e) {}
+        if (s.cover && s.cover.url) URL.revokeObjectURL(s.cover.url);
         if (PX.raf) { cancelAnimationFrame(PX.raf); PX.raf = 0; }
         const a = s.el.querySelector('audio'); if (a) { try { a.pause(); } catch (e) {} a.removeAttribute('src'); }
         if (s.url) URL.revokeObjectURL(s.url);

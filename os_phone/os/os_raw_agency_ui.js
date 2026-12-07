@@ -146,7 +146,7 @@
             '- want：他心裡想要什麼、卡在哪裡。可能成為練習生的人寫他對唱歌跳舞上台的心思和放不下的現實；幫手寫他為什麼可能願意來幫一群不紅的練習生。兩句。',
             '- next：要跟他變熟，下次可以怎麼做（去哪裡可能再碰到他、他會吃哪一套）。一兩句。',
             '- again1、again2：之後在同一個地方又碰到他的兩個小場面，各一兩句，用「你」，一次比一次熟一點。',
-            '- 如果是可能成為練習生的人，另外寫試鏡照用的長相：hair、hair_color、eyes、skin 各從 <options> 清單原封不動抄一個；outfit 用英文短句寫他那天穿的衣服。幫手不用寫這幾項。',
+            '- 如果是可能成為練習生的人，另外寫試鏡照用的長相：hair、hair_color、eyes、skin 各從 <options> 清單原封不動抄一個；outfit 用英文短句寫他那天穿的衣服；sing 用英文短句寫他唱歌的聲音（音色、音域、擅長怎麼唱，不寫性別和年紀）。幫手不用寫這幾項。',
             '',
             '寫成一個有自己生活的真人，不要每句都在講夢想，也不要寫成完美的人。',
             '',
@@ -157,7 +157,7 @@
             '- 二十到三十行左右，一場戲就好，不要換場。',
             '',
             '只輸出下面的格式，不要其他文字：',
-            '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit></person>',
+            '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><sing></sing></person>',
             '<content>（劇本）</content>',
             '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想）</heart></spark>',
         ].join('\n'),
@@ -194,6 +194,7 @@
                 const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
                 w.app = { hair: inList(L.hair[team], tag('hair')) || L.hair[team][0], hairColor: inList(L.hairColor, tag('hair_color')) || 'dark brown', eyes: inList(L.eyes, tag('eyes')) || L.eyes[0], skin: inList(L.skin, tag('skin')) || 'light' };
                 const of = tag('outfit'); if (/^[\x20-\x7e]{4,120}$/.test(of)) w.app.outfit = of;
+                const sg = tag('sing'); if (/^[\x20-\x7e]{4,160}$/.test(sg)) w.app.sing = sg;
             }
             return w;
         },
@@ -403,13 +404,14 @@
             '- why：他為什麼想出道，以及他不太會主動說出口的那一部分。一兩句。',
             '- habits：三個具體的小習慣或喜好，用「、」隔開。',
             '- voice：他講話的口氣，後面接一句他真的會說的話，用「」括起來。',
+            '- sing：他唱歌的聲音，用英文短句寫音色、音域、擅長怎麼唱（給錄歌的機器看），要跟他唱歌的強弱和位置對得上；不寫性別和年紀。',
             '- leon：黎昂對他的評語，用黎昂自己的口氣，一到兩句。要指著這個人身上具體的東西講（從 found、life 或他的強項弱項），不准是空泛的稱讚。',
             '- 試鏡照（照片要看得出他是誰）：hair、hair_color、eyes、skin 各從 <options> 的清單裡原封不動抄一個；outfit 用英文短句寫他那天剛好穿的衣服；scene 用英文短句寫照片在哪裡拍的、什麼姿勢和表情，地點要接得上 found；feature 用英文短句寫一個讓人一眼認出他的外表特徵（臉上、手上、身上戴的東西這一類，不要寫髮型、髮色、眼睛顏色）。',
             '',
             '同一批的人要彼此明顯不同：出身、家庭、個性、說話口氣、想出道的理由都不要撞，句子也不要每位都用同一個套路寫。',
             '',
             '只輸出下面的格式，每位一塊，不要其他文字：',
-            '<candidate id="ID"><name></name><age></age><tagline></tagline><found></found><life></life><personality></personality><why></why><habits></habits><voice></voice><leon></leon><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><scene></scene><feature></feature></candidate>',
+            '<candidate id="ID"><name></name><age></age><tagline></tagline><found></found><life></life><personality></personality><why></why><habits></habits><voice></voice><sing></sing><leon></leon><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><scene></scene><feature></feature></candidate>',
         ].join('\n'),
         cfg() {
             const OS = win.OS_SETTINGS || window.OS_SETTINGS;
@@ -463,6 +465,7 @@
                 const of = tag(b, 'outfit'); if (/^[\x20-\x7e]{4,120}$/.test(of)) a.outfit = of;
                 const sc = tag(b, 'scene'); if (/^[\x20-\x7e]{4,240}$/.test(sc)) a.scene = sc;
                 const ft = tag(b, 'feature'); if (/^[\x20-\x7e]{4,160}$/.test(ft)) a.feature = ft;
+                const sg = tag(b, 'sing'); if (/^[\x20-\x7e]{4,160}$/.test(sg)) a.sing = sg;
                 c.app = a; n++;
             }
             if (n) r.save();
@@ -1522,7 +1525,7 @@ ${bondMarks(p)}</span>`;
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
         const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
-        S.open({ root, R: R(), member: m, toast, fa, esc, onClose: () => { if (root) renderAll(); } });
+        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), onClose: () => { if (root) renderAll(); } });
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
