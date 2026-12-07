@@ -203,11 +203,10 @@
     .rsd-papers { flex-direction: column; align-items: stretch; width: 100%; gap: 10px; overflow-y: auto; }
     .rsd-paper, .rsd-papers.has-open .rsd-paper:not(.is-open), .rsd-paper.is-open { width: 100%; rotate: 0deg; }
     .rsd-papers.has-open .rsd-paper:not(.is-open) { display: none; }
-    /* 手機：歌詞本鈕排在紙上面（浮著會蓋到第一張紙的標題），打開一張紙時收起來 */
+    /* 手機：歌詞本鈕排在紙上面（浮著會蓋到紙的標題） */
     .rsd-stage:has(> .rsd-papers) { flex-direction: column; justify-content: flex-start; gap: 8px; }
     .rsd-stage > .rsd-papers { height: auto; flex: 1 1 auto; min-height: 0; }
     .rsd-notebook { position: static; order: -1; align-self: flex-end; flex-shrink: 0; }
-    .rsd-stage:has(> .rsd-papers.has-open) > .rsd-notebook { display: none; }
     .rsd-pop-btn, .rsd-pop-x { min-height: 44px; } .rsd-pop-x { width: 44px; }
     .rsd-paper-link { min-height: 44px; }
     .rsd-singer { height: 50%; bottom: 24%; left: 62%; }

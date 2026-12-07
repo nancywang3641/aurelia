@@ -27,7 +27,9 @@
         if (!API || typeof API.chat !== 'function') throw new Error('沒有接模型');
         let cfg = Object.assign({}, opt.config || ((win.OS_SETTINGS && win.OS_SETTINGS.getConfig) ? win.OS_SETTINGS.getConfig() : {}));
         if (opt.route) cfg.route = opt.route;
-        if (opt.preset !== false) {
+        // 不帶預設要明講關掉：主模型設定若勾了「使用預設條目」，cfg 照抄過來會照樣塞進去
+        if (opt.preset === false) cfg.usePresetPrompts = false;
+        else {
             if (isPwa()) {
                 try {
                     const P = win.OS_PROMPTS || window.OS_PROMPTS;

@@ -132,14 +132,18 @@
     }
 
     // ── 第三幕：TRI 寫三首詞（一通）
+    // 寫詞、改稿共用。先講「像人講話」，細節和押韻放寬：寫成逐條清單（每行要具體物品、時間、同韻）模型會每一行都照打勾，
+    //   英文詞變成每句塞名詞、每段開頭報幾點幾分、四句押同一個音，讀起來像翻譯稿
     function WRITE_RULES(L) {
+        const en = L === LANGS.en;
         return [
-            '- 唱得出來：主歌一行 8～11 個音節、副歌 7～10 個，同一個位置的行音節數差不超過兩個；每行一口氣唱得完，太長就拆成兩行。' + (L === LANGS.en ? '英文照讀音算音節。' : '韓文一個字一個音節。'),
-            '- 押韻：同一段的句尾押同一個韻' + (L === LANGS.en ? '（看最後一個重音母音）' : '（看句尾母音，例如都收在 -아／-어 或都收在 -요）') + '，換段可以換韻；不為了押韻硬塞空話。',
-            '- 一首只用一個主要比喻，一路延伸到底，不要混好幾種。',
-            '- 寫具體的東西：真的地點、物品、動作、時間，加上聲音、氣味、觸感這類不是用看的感覺；情緒用動作和畫面演出來，不要直接說痛、說孤單。',
-            '- 主歌講細節、比較小聲；副歌短、好記、能重複。',
-            '- 這些詞一首最多出現一個：' + (L === LANGS.en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
+            '- 寫成這個年紀的人真的會唱出口的句子：講話的口氣、簡單常用的字，一句只說一件事。' + (en ? '英文要像英語母語的流行歌，不像翻譯過來的。' : '韓文用口語，助詞和語尾要自然。'),
+            '- 主歌放一兩個看得到、摸得到的小細節讓人有畫面就夠了，其他句子交給心情和對話；不用每一行都塞東西，也不用寫幾點幾分。',
+            '- 副歌是整首的重心：短、好記、能跟著唱，可以重複一個短語。',
+            '- 押韻大致押到就好，近似音也算，兩句一組或隔句押都行；不要整段每一行都押同一個音。',
+            '- 每行一口氣唱得完，主歌大約 8～11 個音節、副歌更短，同一段的行長度差不多。',
+            '- 一首最多一個主要比喻，也可以完全不用比喻。',
+            '- 這些詞一首最多出現一個：' + (en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
         ].join('\n');
     }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
@@ -147,15 +151,19 @@
         const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
         const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko;
         return [
-            '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫三首不同方向的' + L.name + '歌詞，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
+            '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫一首' + L.name + '歌，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
             (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '歌就寫這件事和這份心情，但歌詞裡不要出現他的名字。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
             '要求：',
-            '- 每首用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，唱兩分半剛好。',
+            '- 用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，唱兩分半剛好。',
             WRITE_RULES(L),
             '- 副歌第一句要能記住、重複時一字不改。',
-            '- 三首要明顯不同：一首最貼靈感畫面、一首最好跳、一首最意外。',
-            '輸出格式（三個 <song>，不要別的字）：',
-            '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少嘴毒、十五字內）</tri></song>',
+            '先在 <thinking></thinking> 裡想清楚再寫（這段不給經紀人看）：',
+            '1. 這首在講什麼：一兩句話說清楚是誰、發生了什麼、心裡真正想說的那句是什麼。',
+            '2. 副歌第一句：先想三個候選，挑最好記、最像人會脫口唱出來的那句，說為什麼選它。',
+            '3. 段落怎麼走：主歌一交代什麼、預副歌怎麼把情緒推上去、主歌二多讓人知道什麼、橋段怎麼轉。',
+            '4. 打一份草稿，自己唱一遍：哪幾句像翻譯、像在列東西、唱起來卡、押韻太硬，逐句挑出來改掉。',
+            '想完之後只輸出定稿的那一首，格式如下（thinking 以外不要別的字）：',
+            '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
         ].join('\n');
     }
     function lyricParse(raw) {
@@ -166,7 +174,7 @@
             if (s.lyrics && s.title) { s.lang = S && S.lang || 'ko'; out.push(s); }
             return '';
         });
-        return out.slice(0, 3);
+        return out.slice(-1);
     }
     // ── 第三幕的改稿：紙上的記號（劃掉改寫／圈起來的備註／整首一句）整張交給 TRI，一通改完
     const lineArr = (t) => String(t || '').split('\n');
@@ -184,12 +192,16 @@
             '你是韓國流行音樂的作詞人。下面是你替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫的歌，曲風' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。經紀人在歌詞紙上做了記號，照記號把這首改好。',
             '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
             '改法：',
-            '- 每個記號都要回應。經紀人寫的是想要的意思，不是歌詞：照那個意思重寫成能唱的' + L.name + '，句尾跟同一段押同一個韻、音節數跟原句差不超過兩個，她用的字眼不必照搬。圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
+            '- 每個記號都要回應。經紀人寫的是想要的意思，不是歌詞：照那個意思重寫成能唱的' + L.name + '，跟前後句押得上（近似音也算）、長度跟原句差不多，她用的字眼不必照搬。圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
             '- 沒做記號的行盡量不動，只有為了接上改過的句子才動；段落和行數盡量照舊。副歌第一句改了的話，每一次重複的副歌一起改。',
             WRITE_RULES(L),
             '輸出格式（不要別的字）：',
-            '<song><title>歌名（不用改就照抄）</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>改好的整首' + L.name + '歌詞</lyrics><zh>每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 對這次改稿的一句話（中文、話少嘴毒、十五字內）</tri></song>',
-            '每個記號後面接一句 TRI 的回覆：<reply n="記號編號">中文、十五字內</reply>',
+            '<song><title>歌名（不用改就照抄）</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>改好的整首' + L.name + '歌詞</lyrics><zh>每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 對這次改稿的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
+            '先在 <thinking></thinking> 裡想清楚再改（這段不給經紀人看）：',
+            '1. 每個記號：經紀人到底不滿意什麼、想要的是什麼感覺。',
+            '2. 每一句先想兩種改法，挑跟前後句接得最順、唱起來最自然的。',
+            '3. 改完把動到的那幾段從頭連起來唱一遍，押韻、長度、語氣有斷掉的再修。',
+            '每個記號後面接一句 TRI 的回覆：<reply n="記號編號">中文、話少、帶點毒舌的幽默、十五字內</reply>',
             '經紀人做的記號：',
             items.join('\n'),
         ].join('\n');
@@ -235,6 +247,7 @@
 
     // 第一幕先抽練習生的生活碎片（小劇場、每週事件留下的，st.sparks），不夠三張才用 SPARKS 補
     function act1() {
+        S.markHint = false;
         setAct(1);
         const life = pick((S.R.sparks && S.R.sparks()) || [], 3).map(x => ({ k: x.id, life: true, t: x.moment, who: x.who, from: x.from, heart: x.heart }));
         S.cards = life.concat(pick(SPARKS, 3 - life.length));
@@ -277,9 +290,9 @@
             return;
         }
         S.songs = songs;
-        S.openSong = -1;
-        S.pop = null; S.revising = false; S.dealt = false;
-        triSay('三張。挑一張你敢讓他唱的。');
+        S.openSong = 0;
+        S.pop = null; S.revising = false; S.dealt = false; S.markHint = true;
+        triSay('寫好了。哪句不順眼就點它，劃掉、圈起來都行，標完推給我改。');
         paintSongs();
     }
     // 紙上的記號：一行最多一個（edit＝劃掉改寫、note＝圈起來寫一句）；s.memo＝整首一句。點一行先跳小單子（S.pop）
@@ -321,6 +334,7 @@
     <span class="rsd-paper-small">
       ${s.memo || (pop && pop.ln === 'all') ? '' : `<button type="button" class="rsd-paper-link" data-go="memo">${S.fa('fa-note-sticky')}整首寫一句</button>`}
       ${s.prev ? `<button type="button" class="rsd-paper-link" data-go="undo-rev">${S.fa('fa-rotate-left')}退回上一版</button>` : ''}
+      <button type="button" class="rsd-paper-link" data-go="rewrite">${S.fa('fa-rotate-right')}整首重寫</button>
     </span>
   </div>`;
     }
@@ -516,7 +530,8 @@
         switch (go.dataset.go) {
             case 'write': act3(); break;
             case 'own': ownBook(); break;
-            case 'back-songs': if (S.songs && S.songs.length) { triSay('三張。挑一張你敢讓他唱的。'); paintSongs(); } else act3(); break;
+            case 'back-songs': if (S.songs && S.songs.length) { S.openSong = 0; triSay('回來了？紙在這。'); paintSongs(); } else act3(); break;
+            case 'rewrite': act3(); break;
             case 'sing': S.pop = null; act4(S.songs[S.openSong]); break;
             case 'revise': revise(); break;
             case 'memo': S.pop = { ln: 'all', mode: 'memo' }; paintSongs(); break;
