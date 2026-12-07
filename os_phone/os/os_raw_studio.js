@@ -36,14 +36,20 @@
     ];
     // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文和貼紙顏色
     const TAPES = [
-        { k: 'y2k', t: 'Y2K 舞曲', c: 'pink', en: 'Y2K dance pop, bouncy synth bass, glossy 2000s production', bpm: 128 },
-        { k: 'citypop', t: 'City Pop', c: 'gold', en: 'city pop, funky bass, warm electric piano, night drive feel', bpm: 108 },
-        { k: 'dark', t: '暗黑電子', c: 'plum', en: 'dark electro pop, heavy 808, moody synths', bpm: 134 },
-        { k: 'band', t: '清新樂團', c: 'teal', en: 'fresh band pop, bright electric guitars, live drums', bpm: 116 },
+        { k: 'y2k', t: 'Y2K 舞曲', c: 'pink', en: 'Y2K dance pop with glossy 2000s production. Drums: crisp four-on-the-floor kick with handclaps. Bass: bouncy rubbery synth bass. Lead: sparkly bell-like synth hook and bright arpeggios', bpm: 128 },
+        { k: 'citypop', t: 'City Pop', c: 'gold', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108 },
+        { k: 'dark', t: '暗黑電子', c: 'plum', en: 'dark electro pop. Drums: hard trap-style 808 kit with sharp hi-hats. Bass: gritty distorted sub bass. Lead: cold minor-key synth riff', bpm: 134 },
+        { k: 'band', t: '清新樂團', c: 'teal', en: 'fresh band pop. Drums: energetic live rock drums. Bass: driving bass guitar. Lead: bright jangly electric guitars with a catchy guitar riff', bpm: 116 },
     ];
+    // 人聲：性別一定寫死（只寫 young male 會混進女聲）；年紀寫 young adult、不寫 boy／boyish／teen（會唱成童聲）；Lyria 不收「not／no」的寫法
     const VOICE = {
-        boy: 'young male K-pop idol group vocals, early twenties, boyish clear tenor lead with group chorus, not a deep mature voice, not a singer-songwriter',
-        girl: 'young female K-pop idol group vocals, early twenties, bright clear lead with group chorus',
+        boy: 'Vocals: strictly all-male vocals from a K-pop idol group of young adult men around 20 years old. A clear bright tenor sings the chorus, a smooth mid-range voice carries the verses, the whole group sings the hook in unison.',
+        girl: 'Vocals: strictly all-female vocals from a K-pop idol group of young adult women around 20 years old. A bright clear lead sings the chorus, a warm mid-range voice carries the verses, the whole group sings the hook in unison.',
+    };
+    // 歌詞用什麼語言（調音台那顆切換）。英文給聽不懂韓文的人挑毛病用
+    const LANGS = {
+        ko: { t: '韓文', name: '韓文', sing: 'Lyrics written and sung entirely in Korean, with only short English hook phrases in the chorus.', test: /[가-힯]/ },
+        en: { t: '英文', name: '英文', sing: 'Lyrics written and sung entirely in English.', test: /[A-Za-z]/ },
     };
     // 第四幕：TRI 看到什麼 → 要給哪個指示（right）
     const DIRS = [
@@ -126,20 +132,30 @@
     }
 
     // ── 第三幕：TRI 寫三首詞（一通）
+    function WRITE_RULES(L) {
+        return [
+            '- 唱得出來：主歌一行 8～11 個音節、副歌 7～10 個，同一個位置的行音節數差不超過兩個；每行一口氣唱得完，太長就拆成兩行。' + (L === LANGS.en ? '英文照讀音算音節。' : '韓文一個字一個音節。'),
+            '- 押韻：同一段的句尾押同一個韻' + (L === LANGS.en ? '（看最後一個重音母音）' : '（看句尾母音，例如都收在 -아／-어 或都收在 -요）') + '，換段可以換韻；不為了押韻硬塞空話。',
+            '- 一首只用一個主要比喻，一路延伸到底，不要混好幾種。',
+            '- 寫具體的東西：真的地點、物品、動作、時間，加上聲音、氣味、觸感這類不是用看的感覺；情緒用動作和畫面演出來，不要直接說痛、說孤單。',
+            '- 主歌講細節、比較小聲；副歌短、好記、能重複。',
+            '- 這些詞一首最多出現一個：' + (L === LANGS.en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
+        ].join('\n');
+    }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
     function lyricAsk() {
         const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
-        const { mood, pace } = feel();
+        const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko;
         return [
-            '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫三首不同方向的韓文歌詞，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
+            '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫三首不同方向的' + L.name + '歌詞，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
             (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '歌就寫這件事和這份心情，但歌詞裡不要出現他的名字。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
             '要求：',
-            '- 每首用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，一行 6～12 個音節，唱兩分半剛好。',
-            '- 寫具體的畫面和動作（看得到、摸得到的東西），不要寫「夢想、翅膀、星星、永遠、奇蹟、命運、心跳」這類空泛的詞，不要每句都押同一個韻。',
+            '- 每首用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，唱兩分半剛好。',
+            WRITE_RULES(L),
             '- 副歌第一句要能記住、重複時一字不改。',
             '- 三首要明顯不同：一首最貼靈感畫面、一首最好跳、一首最意外。',
             '輸出格式（三個 <song>，不要別的字）：',
-            '<song><title>中文歌名</title><hook>副歌第一句（韓文）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首韓文歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少嘴毒、十五字內）</tri></song>',
+            '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少嘴毒、十五字內）</tri></song>',
         ].join('\n');
     }
     function lyricParse(raw) {
@@ -147,7 +163,7 @@
         String(raw || '').replace(/<song>([\s\S]*?)<\/song>/gi, (_, b) => {
             const g = (t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
             const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri') };
-            if (s.lyrics && s.title) out.push(s);
+            if (s.lyrics && s.title) { s.lang = S && S.lang || 'ko'; out.push(s); }
             return '';
         });
         return out.slice(0, 3);
@@ -156,7 +172,7 @@
     const lineArr = (t) => String(t || '').split('\n');
     const isSec = (l) => /^\s*\[.+\]\s*$/.test(l);
     function reviseAsk(s, marks) {
-        const st = S.R.get(), K = lineArr(s.lyrics), Z = lineArr(s.zh), { mood, pace } = feel();
+        const st = S.R.get(), K = lineArr(s.lyrics), Z = lineArr(s.zh), { mood, pace } = feel(), L = LANGS[s.lang || S.lang] || LANGS.ko;
         const items = marks.map((m, k) => {
             const kr = (K[m.ln] || '').trim(), z = (Z[m.ln] || '').trim();
             return (k + 1) + '. 「' + kr + '」' + (z && !isSec(z) ? '（' + z + '）' : '') + (m.kind === 'edit'
@@ -168,11 +184,11 @@
             '你是韓國流行音樂的作詞人。下面是你替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫的歌，曲風' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。經紀人在歌詞紙上做了記號，照記號把這首改好。',
             '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
             '改法：',
-            '- 每個記號都要回應。劃掉改寫的，照那個意思寫成能唱的韓文，音節數跟原句差不多、跟前後句接得上；圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
+            '- 每個記號都要回應。經紀人寫的是想要的意思，不是歌詞：照那個意思重寫成能唱的' + L.name + '，句尾跟同一段押同一個韻、音節數跟原句差不超過兩個，她用的字眼不必照搬。圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
             '- 沒做記號的行盡量不動，只有為了接上改過的句子才動；段落和行數盡量照舊。副歌第一句改了的話，每一次重複的副歌一起改。',
-            '- 寫具體的畫面和動作，不要寫「夢想、翅膀、星星、永遠、奇蹟、命運、心跳」這類空泛的詞。',
+            WRITE_RULES(L),
             '輸出格式（不要別的字）：',
-            '<song><title>歌名（不用改就照抄）</title><hook>副歌第一句（韓文）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>改好的整首韓文歌詞</lyrics><zh>每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 對這次改稿的一句話（中文、話少嘴毒、十五字內）</tri></song>',
+            '<song><title>歌名（不用改就照抄）</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>改好的整首' + L.name + '歌詞</lyrics><zh>每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 對這次改稿的一句話（中文、話少嘴毒、十五字內）</tri></song>',
             '每個記號後面接一句 TRI 的回覆：<reply n="記號編號">中文、十五字內</reply>',
             '經紀人做的記號：',
             items.join('\n'),
@@ -188,8 +204,9 @@
     function singPrompt(song) {
         const tape = S.tape, team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const bpm = Math.round(tape.bpm + (S.fast - 0.5) * 24);
-        const tone = S.sweet < 0.4 ? 'sweet, tender, soft dynamics' : S.sweet > 0.6 ? 'fierce, edgy, punchy dynamics' : 'bittersweet, restrained then soaring chorus';
-        const style = [tape.en, 'about ' + Math.max(80, Math.min(150, bpm)) + ' BPM', tone, VOICE[team], S.spark.en ? 'scene: ' + S.spark.en : '', 'Korean lyrics', 'demo recording, polished but intimate'].filter(Boolean).join(', ');
+        const tone = S.sweet < 0.4 ? 'Mood: tender, warm, hopeful.' : S.sweet > 0.6 ? 'Mood: fierce, confident, biting.' : 'Mood: bittersweet, restrained verses opening into a soaring chorus.';
+        const lang = LANGS[song.lang || S.lang] || LANGS.ko;
+        const style = ['Modern K-pop ' + (team === 'girl' ? 'girl' : 'boy') + ' group song, ' + tape.en + '. ' + Math.max(80, Math.min(150, bpm)) + ' BPM.', VOICE[team], tone, S.spark.en ? 'The song is about ' + S.spark.en + '.' : '', lang.sing, 'A complete song of about two and a half minutes that follows the section tags in the lyrics. Polished studio demo.'].filter(Boolean).join('\n');
         return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
     }
 
@@ -234,6 +251,7 @@
         stage(`<div class="rsd-desk">
   <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}</span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
   <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div>
+  <div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div>
   <button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}就這個感覺</button>
 </div>`);
         paintKnobs();
@@ -362,14 +380,14 @@
         const changed = newK.map((l, j) => l.trim() && !isSec(l) && l.trim() !== (oldK[j] || '').trim() ? j : -1).filter(j => j >= 0);
         const replies = {};
         marks.forEach((m, k) => { if (rep[k + 1]) replies[Math.min(m.ln, last)] = rep[k + 1]; });
-        S.songs[i] = Object.assign(out, { marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, marks: s.marks, memo: s.memo } });
+        S.songs[i] = Object.assign(out, { lang: s.lang || out.lang, marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, marks: s.marks, memo: s.memo } });
         triSay(out.tri || '改好了。畫黃的是動過的。');
         S.freshRev = true; paintSongs(); S.freshRev = false;
     }
     function ownBook() {
         S.openSong = -1;
         const prev = S.own || { title: '', lyrics: '' };
-        triSay('你自己寫的？……拿來我看。韓文喔，中文它唱不了。');
+        triSay('你自己寫的？……拿來我看。韓文或英文，中文它唱不了。');
         stage(`<div class="rsd-book">
   <input class="rsd-book-title" data-own="title" maxlength="30" placeholder="歌名" value="${S.esc(prev.title)}">
   <textarea class="rsd-book-body" data-own="lyrics" spellcheck="false" placeholder="[Verse 1]&#10;……&#10;[Chorus]&#10;……">${S.esc(prev.lyrics)}</textarea>
@@ -458,7 +476,7 @@
     }
     function finalize() {
         const R = S.R, st = R.get(), r = S.result, song = S.song;
-        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
+        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, lang: song.lang || S.lang, spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
         st.demo.grade = r.grade;
         if (S.spark.life && R.useSpark) R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
@@ -476,6 +494,7 @@
         const t = e.target;
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
         const tp = t.closest('[data-tape]'); if (tp) { S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape; S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.t + '。' + (S.tape.k === 'dark' ? '你膽子不小。' : S.tape.k === 'citypop' ? '老派，我喜歡。' : S.tape.k === 'band' ? '要真鼓，很吵喔。' : '亮晶晶的，行。')); return; }
+        const lg = t.closest('[data-lang]'); if (lg && LANGS[lg.dataset.lang]) { S.lang = lg.dataset.lang; S.el.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('is-on', b === lg); b.setAttribute('aria-checked', String(b === lg)); }); triSay(S.lang === 'en' ? '英文？行。你聽得懂，比較好挑我毛病。' : '韓文。聽起來最像真的，但你聽不懂別怪我。'); return; }
         const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
         const sg = t.closest('[data-song]'); if (sg) {
             const i = +sg.dataset.song; S.openSong = S.openSong === i ? -1 : i; S.pop = null;
@@ -508,7 +527,7 @@
                 const err = $('err');
                 if (!S.own.lyrics) { if (err) { err.textContent = '本子還是空的。'; err.hidden = false; } return; }
                 if (/[一-鿿]/.test(S.own.lyrics) && !/[가-힯]/.test(S.own.lyrics)) { if (err) { err.textContent = '全是中文，機器唱不了。換成韓文（或英文）再來。'; err.hidden = false; } return; }
-                act4({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true });
+                act4({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true, lang: /[가-힯]/.test(S.own.lyrics) ? 'ko' : 'en' });
                 break;
             }
             case 'resing': act4(S.song); break;
@@ -570,14 +589,14 @@
 <div class="rsd-stage" data-s="stage"></div>
 <div class="rsd-say" data-s="say" hidden><img class="rsd-say-pic" src="${TRI_PIC}" alt="" draggable="false"><div class="rsd-say-box"><b>TRI</b><p class="rsd-say-txt"></p></div></div>`;
         o.root.appendChild(el);
-        S = { el, R: o.R, member: o.member || st.members[0], toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
         el.addEventListener('pointerdown', onDown);
         el.addEventListener('pointermove', onMove, { passive: true });
         const sv = st.demo.song;
         if (sv && sv.id) {
-            S.song = sv; S.result = sv; S.tape = TAPES.find(x => x.k === sv.tape) || TAPES[0]; S.spark = SPARKS.find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
+            S.song = sv; S.result = sv; S.lang = sv.lang || 'ko'; S.tape = TAPES.find(x => x.k === sv.tape) || TAPES[0]; S.spark = SPARKS.find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
             S.member = st.members.find(x => x.id === sv.singer) || S.member;
             songGet(sv.id).then(b => { if (S && S.el === el) act5(b, sv); });
         } else act1();
