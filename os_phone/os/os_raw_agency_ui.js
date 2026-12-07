@@ -170,15 +170,12 @@
                 '\nwho: ' + (ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
                 (ask.fixed ? '\nname: ' + ask.name + '\nabout: ' + ask.about + (ask.role === 'helper' ? '\n（這一局是女團，他熟了以後會來幫忙開直播）' : '\n（這一局是男團，他熟了以後說不定願意當練習生）') : '') + '\n</person>');
             if (ask.buddy) lines.push('<buddy>\n名字：' + ask.buddy.name + '\n位置：' + ask.buddy.role + '\n個性：' + ask.buddy.trait + (ask.buddy.voice ? '\n講話：' + ask.buddy.voice : '') + (ask.buddy.tagline ? '\n' + ask.buddy.tagline : '') + '\n</buddy>');
-            // 劇本格式照 VN 指令那一份（跟大廳小劇場、地圖番外同一份）；拿不到就給最基本的
-            let proto = '';
-            try { const VT = win.VoidTerminal || window.VoidTerminal; if (VT && VT.getVnProtocol) proto = await VT.getVnProtocol(); } catch (e) {}
-            const sys = this.SYS + '\n\n【視覺小說劇本格式（<content> 裡照這個寫）】\n' + (proto || '每句一行 [Char|角色名|表情|「台詞」]，表情從 Neutral/Happy/Sad/Angry/Surprised/Think 擇一；旁白一行寫成 [Narrator|旁白內容]。');
-            const prev = win.__AURELIA_SUMMARIZING;
-            win.__AURELIA_SUMMARIZING = true;   // 生成這段時擋住主線的狀態抽取（跟大廳小劇場一樣）
-            let raw;
-            try { raw = await People.chat([{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }], 'raw_meet', '素顏企劃・週日偶遇的人'); }
-            finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
+            // 劇本格式、插圖規則、寫作預設：跟其他小劇場同一份（os_side_play.js）
+            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            const sys = this.SYS + '\n\n' + (SP ? await SP.rules() : '');
+            let raw = null;
+            try { raw = SP ? await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }], { task: 'raw_meet', route: 'raw_meet', label: '素顏企劃・週日偶遇的人', config: People.cfg(), meta: { keepCodeFences: true } }) : null; }
+            catch (e) { console.warn('[RAW] 偶遇沒寫成', e); raw = null; }
             if (!raw) return null;
             const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
             const name = ask.fixed ? ask.name : tag('name');
@@ -189,8 +186,7 @@
             w.again = [tag('again1'), tag('again2')].filter(Boolean).map(x => x.slice(0, 300));
             if (!w.found) return null;
             // 劇本：完整一對才用；被截斷的補上收尾（照大廳小劇場的做法）
-            const full = raw.match(/<content>[\s\S]*?<\/content>/i), open = raw.match(/<content>[\s\S]*/i);
-            w.scene = full ? full[0].trim() : open ? open[0].trim() + '\n</content>' : '';
+            w.scene = SP.content(raw);
             if (ask.app) w.app = Object.assign({}, ask.app);
             else if (ask.role === 'trainee' && L) {
                 const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
@@ -213,17 +209,17 @@
         },
     };
 
-    // ── 偶遇那場戲：借劇情播放器演（故事編號 raw_theater，vn_core.js 的 SIDE_PLAYS），立繪是衣櫥小人，演完回素顏企劃拿名片
-    const sprites = new Map();   // 名字 → blob 網址（vn_core_stage.js 的 _youngSprite 來問）
-    function spriteOf(name) { return sprites.get(String(name || '').trim()) || ''; }
-    async function bakeSprite(name, look) {
-        if (!look || sprites.has(name)) return;
-        const c = await Looks.char(look).catch(() => null);
-        if (!c) return;
-        let svg = '';
-        try { svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' }); } catch (e) { return; }
-        if (!/xmlns=/.test(svg)) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-        sprites.set(name, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })));
+    // ── 偶遇那場戲：借劇情播放器演（故事編號 raw_theater，vn_core.js 的 SIDE_PLAYS），演完回素顏企劃拿名片。
+    //   立繪走劇情一般那條（圖鑑、世界書、沒有就照 [Avatar|] 的外觀生）：有試鏡照長相的人（候選人、簽下來的練習生）
+    //   在劇本最後宣告那組長相（OS_SIDE_PLAY.avatars），畫出來跟試鏡照同一個人；沒有的（幫手、開局那位）照模型自己寫的那行。
+    function lookText(x) {
+        const a = x && x.app;
+        if (!a) return '';
+        const girl = (x.gender || (R().get().team === 'girl' ? 'female' : 'male')) === 'female';
+        const age = +x.age || 0;
+        return [girl ? '1girl' : '1boy', age && age < 18 ? (girl ? 'teenage girl' : 'teenage boy') : (girl ? 'young woman' : 'young man'),
+            ((a.hairColor ? a.hairColor + ' ' : '') + (a.hair || '')).trim(), a.eyes ? a.eyes + ' eyes' : '', a.skin ? a.skin + ' skin' : '', a.outfit ? 'wearing ' + a.outfit : '']
+            .filter(Boolean).join(', ');
     }
     let pendingCard = null;   // 演完重開素顏企劃時要接著給的名片
     let pendingOut = null;    // 從大地圖點了外出地點：重開素顏企劃時接著演那一趟
@@ -231,13 +227,12 @@
         const r = R(), st = r.get();
         const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
         if (!p || !p.scene || !V || !V._enterTheater || !CC || !CC.showVnPanel) return false;
-        sprites.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
-        sprites.clear();
         const buddy = st.members.find(m => m.id === p.buddy);
-        await Promise.all([bakeSprite(p.name, p.look), buddy ? bakeSprite(buddy.name, buddy.look) : null]);
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        const scene = SP ? SP.avatars(p.scene, [{ name: p.name, look: lookText(p) }, buddy ? { name: buddy.name, look: lookText(buddy) } : null]) : p.scene;
         try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}   // 先收掉素顏企劃，劇情頁才不會被蓋住
         V._enterTheater('raw_theater', '素顏企劃');
-        win._lobbyPendingChapter = { title: `在${p.place}遇見${p.name}`, storyId: 'raw_theater', storyTitle: '素顏企劃', content: p.scene, createdAt: Date.now() };
+        win._lobbyPendingChapter = { title: `在${p.place}遇見${p.name}`, storyId: 'raw_theater', storyTitle: '素顏企劃', content: scene, createdAt: Date.now() };
         window._lobbyPendingChapter = win._lobbyPendingChapter;
         // 演完（vn_core.js 交回來）：關掉劇情、重開素顏企劃，接著給名片。半路按退出的話 stopGame 會把這個鉤子收掉
         const back = () => {
@@ -1914,6 +1909,6 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (pendingOut) { const id = pendingOut; pendingOut = null; runOut(id); }
     }
 
-    win.OS_RAW_UI = { launch, close, spriteOf };
+    win.OS_RAW_UI = { launch, close };
     window.OS_RAW_UI = win.OS_RAW_UI;
 })();

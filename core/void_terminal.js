@@ -1650,19 +1650,15 @@ const IRIS_IDLE = [
                 wv, vnProtocol, theaterCtx);
             if (sharedSum) prompt += '\n\n【兩位角色共同所在故事的完整大總結（你們的一切認知都從這裡來；別複述、自然演出）】\n' + sharedSum;
             if (extra) prompt += '\n\n【這一場的由來】\n' + String(extra);   // 小機培養室：考過的那一堂（誰教的、交了什麼）
-            if (!window.OS_API || typeof window.OS_API.chat !== 'function') { console.warn('[playDuoScene] 無 OS_API.chat'); return false; }
-            let config = (window.OS_SETTINGS && window.OS_SETTINGS.getConfig) ? window.OS_SETTINGS.getConfig() : {};
-            config.route = 'iris_duo';
+            // 叫模型、插圖規則、寫作預設、擋主線抽取：跟其他小劇場同一份（os_side_play.js）；劇本格式 buildDuoScenePrompt 已經帶了
+            const SP = window.OS_SIDE_PLAY || (window.parent && window.parent.OS_SIDE_PLAY);
+            if (!SP) { console.warn('[playDuoScene] 小劇場共用那支沒載到'); return false; }
+            const _scRule = SP.sceneRule();
+            if (_scRule) prompt += '\n\n' + _scRule;
             window.__AURELIA_SUMMARIZING = true;   // 生成期間擋 AVS/VecEngine/dossier 抽取（它們都查此旗標）
-            let script = await new Promise((resolve, reject) => {
-                window.OS_API.chat([{ role: 'system', content: prompt }], config, null, resolve, reject, { task: 'theater' });
-            });
-            script = String(script || '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
+            const script = await SP.ask([{ role: 'system', content: prompt }], { task: 'theater', route: 'iris_duo' });
             // 攔截 <content>…</content>：完整一對→直接用；只有開標籤(收尾被 maxtoken 截掉)→補上 </content>；完全沒 <content>→丟棄(不 wrap 垃圾→黑屏)
-            let content = '';
-            const _full = script.match(/<content>[\s\S]*?<\/content>/i);
-            if (_full) content = _full[0].trim();
-            else { const _open = script.match(/<content>[\s\S]*/i); if (_open) content = _open[0].replace(/<theater_summary>[\s\S]*$/i, '').trim() + '\n</content>'; }   // 截斷補收尾時把尾端摘要區塊剝掉，別播進正文
+            const content = SP.content(script);   // 截斷補收尾時把尾端摘要區塊剝掉，別播進正文
             if (!content) { console.warn('[playDuoScene] 無 <content>，丟棄'); return false; }
             // 📝 摘要跟劇本同一次生成（不再分開叫副模型）：抓 </content> 後的 <theater_summary>
             let brief = '';

@@ -3343,57 +3343,21 @@
     // ══ 🎭 旅人偶遇借劇情播放器演（12-04）══════════════════════════════
     //   點還沒入隊的旅人：開劇情畫面、蓋撰寫幕布，第一通寫你走到沙發那邊跟他聊、停在他問你一句（三個回法，各帶他會答應的機率），
     //   選了擲骰，第二通寫他聽完的反應（答應同行／這次不答應），演完照結果入隊、回旅人頁。
-    //   兩通都走任務分流「世界門・旅人偶遇」（預設主模型）；故事編號 wg_theater（vn_core.js 的 SIDE_PLAYS），立繪是他在大廳那張（vn_core_stage.js 的 _youngSprite 來問 meetSprite）。
+    //   兩通都走任務分流「世界門・旅人偶遇」（預設主模型）；故事編號 wg_theater（vn_core.js 的 SIDE_PLAYS），立繪照劇情一般那條：旅人的外觀詞（t.sprite）宣告在劇本最後（OS_SIDE_PLAY.avatars），沒有圖就照它生。
     //   已經入隊的、劇情播放器不在、右鍵身分卡＝照舊組隊卡。
     const MEET_THEATER = 'wg_theater';
-    const _meetSprites = new Map();   // 名字 → 圖（blob 網址或素材網址）
-    function meetSprite(name) { return _meetSprites.get(String(name || '').trim()) || ''; }
     function _meetVnOk(t) {
         const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
         return !!(t && !t.recruited && V && V._enterTheater && V._startWithLoader && CC && CC.showVnPanel);
     }
-    // 他在大廳那張圖：走路圖（3×4）切第一格；沒換過裝就用剪影
-    async function _meetSpriteFor(w, ti, t) {
-        _meetSprites.forEach(u => { if (/^blob:/.test(u)) { try { URL.revokeObjectURL(u); } catch (e) {} } });
-        _meetSprites.clear();
-        let url = '';
-        try {
-            const f = await _figureOf(w.id, ti);
-            if (f && f.src) {
-                if (!f.sheet) url = f.src;
-                else {
-                    const im = new Image(); im.crossOrigin = 'anonymous';
-                    await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = f.src; });
-                    const cw = Math.floor(im.naturalWidth / 3), ch = Math.floor(im.naturalHeight / 4);
-                    const cv = win.document.createElement('canvas'); cv.width = cw; cv.height = ch;
-                    cv.getContext('2d').drawImage(im, 0, 0, cw, ch, 0, 0, cw, ch);
-                    const bl = await new Promise(r => cv.toBlob(r, 'image/png'));
-                    if (bl) url = URL.createObjectURL(bl);
-                }
-            }
-        } catch (e) {}
-        if (!url) { const b = _stage(); url = (b && b.ASSET) ? ((ti % 2 === 0) ? b.ASSET.mcM : b.ASSET.mcF) : ''; }
-        if (url) _meetSprites.set(String(t.name).trim(), url);
-    }
+    const _SP = () => win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
     async function _meetAsk(sys, user, label) {
-        const api = win.OS_API || window.OS_API, OS = win.OS_SETTINGS || window.OS_SETTINGS;
-        if (!api || !api.chat) throw new Error('沒有接上 AI');
-        const cfg = Object.assign({}, (OS && OS.getConfig && OS.getConfig()) || {});
-        const prev = win.__AURELIA_SUMMARIZING;
-        win.__AURELIA_SUMMARIZING = true;   // 寫這段時擋住主線的狀態抽取（跟大廳小劇場、素顏企劃偶遇一樣）
-        try {
-            return await new Promise((ok, no) => api.chat([{ role: 'system', content: sys }, { role: 'user', content: user }], cfg, null, ok, no, { task: 'worldgate_meet', label }));
-        } finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
+        const SP = _SP();
+        if (!SP) throw new Error('沒有接上 AI');
+        return SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'worldgate_meet', label });
     }
-    async function _meetProto() {
-        let proto = '';
-        try { const VT = win.VoidTerminal || window.VoidTerminal; if (VT && VT.getVnProtocol) proto = await VT.getVnProtocol(); } catch (e) {}
-        return '\n\n【視覺小說劇本格式（<content> 裡照這個寫）】\n' + (proto || '每句一行 [Char|角色名|表情|「台詞」]，表情從 Neutral/Happy/Sad/Angry/Surprised/Think 擇一；旁白一行寫成 [Narrator|旁白內容]。');
-    }
-    function _meetContent(raw) {
-        const full = String(raw || '').match(/<content>[\s\S]*?<\/content>/i), open = String(raw || '').match(/<content>[\s\S]*/i);
-        return full ? full[0].trim() : open ? open[0].trim() + '\n</content>' : '';
-    }
+    async function _meetProto() { const SP = _SP(); return SP ? '\n\n' + await SP.rules() : ''; }
+    function _meetContent(raw) { const SP = _SP(); return SP ? SP.content(raw) : ''; }
     // 兩段都在同一個地方：背景那行固定一字不改，背景圖第一次畫完之後都拿存好的那張（每次寫法不同＝每次重畫一張）
     const MEET_BG = '[Bg|春|上午_視差純白大廳沙發區|Future sci-fi Style, 上午, 春, 大廳休息區, 一長排白色組合沙發和發光的玻璃茶几, 明亮的純白未來大廳一角、地面有淡藍光帶(無人)]';
     const MEET_SYS1 = [
@@ -3522,7 +3486,8 @@
             if (dead) return;
             win.__AURELIA_SIDE_STORY_END = hook;
             const p = P(); if (p && p.switchPage) p.switchPage('page-game');
-            V._startWithLoader(c, null, { replay: true });
+            const SP = _SP(), look = _cleanSpriteAge(t.sprite || t.look || '');
+            V._startWithLoader(SP && look ? SP.avatars(c, [{ name: t.name, look }]) : c, null, { replay: true });
         };
         let choices = [];
         const pick = () => {
@@ -3565,7 +3530,6 @@
             leave(said ? (ok ? t.name + ' 加入了隊伍' : t.name + ' 這次沒答應，晚點可以再找他聊') : '');
         };
         try {
-            await _meetSpriteFor(w, ti, t);
             _gatherPending = fromGather ? worldId : null;
             closeGate(); _closeMeet();
             V._enterTheater(MEET_THEATER, '世界門偶遇');
@@ -7548,7 +7512,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { meetSprite, openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,

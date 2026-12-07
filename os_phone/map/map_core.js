@@ -2418,23 +2418,16 @@ ${facilityText}
                 + `要求：\n1. 一切以當前劇情上下文為準（時段、氛圍、事件進展都要一致）；這是主線之外的小插曲，不推進主線、主角不登場。\n`
                 + `2. 兩人交替對話 4-8 句，符合各自身分口吻，可自然聊到此地環境或最近發生的事。\n`
                 + `3. </content> 收束後，緊接輸出一段 <theater_summary>...</theater_summary>：第三人稱客觀記事 100～200 字（兩人聊了什麼、透露了什麼資訊或情緒、留下什麼約定或伏筆、關係有無變化）。這段只存檔不播出。\n`;
-            const vnProto = (win.VoidTerminal && typeof win.VoidTerminal.getVnProtocol === 'function') ? await win.VoidTerminal.getVnProtocol() : '';
-            if (vnProto) prompt += '\n【VN 劇本格式協議（必須遵守）】\n' + vnProto + '\n';
-            else prompt += '\n輸出格式：整段包在 <content></content> 內，每句一行 [Char|角色名|表情|「台詞」]，表情從 Neutral/Happy/Sad/Angry/Surprised/Think 擇一。\n';
+            // 劇本格式、插圖規則、寫作預設、擋主線抽取：跟其他小劇場同一份（os_side_play.js）
+            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (!SP) throw new Error('小劇場共用那支沒載到');
+            prompt += '\n' + await SP.rules() + '\n';
             prompt += '\n重要：只輸出 <content>…</content> 與其後的 <theater_summary>…</theater_summary> 兩個區塊，不要任何其他說明文字。';
             const messages = await win.OS_API.buildContext(prompt, 'map_theater');
-            let config = (win.OS_SETTINGS && win.OS_SETTINGS.getConfig) ? win.OS_SETTINGS.getConfig() : {};
-            config.route = 'map_theater';
-            win.__AURELIA_SUMMARIZING = true;   // 生成期間擋 AVS/VecEngine/dossier 抽取
-            let script = await new Promise((resolve, reject) => {
-                win.OS_API.chat(messages, config, null, resolve, reject, { task: 'theater' });
-            });
-            script = String(script || '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').trim();
+            win.__AURELIA_SUMMARIZING = true;   // 生成期間擋 AVS/VecEngine/dossier 抽取（SP.ask 也會設，這裡先設住組上下文那段）
+            const script = await SP.ask(messages, { task: 'theater', route: 'map_theater' });
             // 攔 <content>：完整→用；只有開標籤(被 maxtoken 截)→補收尾；全無→丟棄（不 wrap 垃圾→黑屏）
-            let content = '';
-            const _full = script.match(/<content>[\s\S]*?<\/content>/i);
-            if (_full) content = _full[0].trim();
-            else { const _open = script.match(/<content>[\s\S]*/i); if (_open) content = _open[0].replace(/<theater_summary>[\s\S]*$/i, '').trim() + '\n</content>'; }   // 截斷補收尾時剝掉尾端摘要，別播進正文
+            const content = SP.content(script);
             if (!content) throw new Error('生成內容不完整');
             // 📝 摘要跟劇本同一次生成：抓 </content> 後的 <theater_summary> 存進番外記事（供正文注入橋接，見 os_app_memory_inject）
             try {

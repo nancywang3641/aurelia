@@ -238,17 +238,9 @@
 
         // 這一場戲自己給立繪、不准往下找（也不准 AI 生）：null＝照舊（主線、別種小劇場）；''＝不放立繪；網址＝放這張。
         //   記憶迴廊演到他小時候：誰是小時候由 lobby_memory.js 每一幕開演前定好（LobbyMemory.youngSprite），大人的立繪一律不准出來。
-        //   素顏企劃的偶遇：練習生和碰到的人都是衣櫥小人（OS_RAW_UI.spriteOf 開演前先拍好），路人、經紀人不放
+        //   其他小劇場（素顏企劃偶遇、世界門偶遇…）照一般那條：圖鑑、世界書，沒有就照劇本 [Avatar|] 的外觀生（OS_SIDE_PLAY.avatars 會先放好確定的長相）
         _youngSprite: function(name) {
             const sp = this.sidePlay ? this.sidePlay() : null;
-            if (sp && sp.id === 'raw_theater') {
-                const U = win.OS_RAW_UI || window.OS_RAW_UI;
-                return (U && U.spriteOf && U.spriteOf(name)) || '';
-            }
-            if (sp && sp.id === 'wg_theater') {   // 世界門偶遇：旅人用他在大廳那張，其他名字（你）不放立繪、不叫生圖
-                const G = win.OS_WORLDGATE || window.OS_WORLDGATE;
-                return (G && G.meetSprite && G.meetSprite(name)) || '';
-            }
             if (!sp || sp.id !== 'memory_theater') return null;
             const M = win.LobbyMemory || window.LobbyMemory;
             const u = (M && M.youngSprite) ? M.youngSprite(name) : undefined;

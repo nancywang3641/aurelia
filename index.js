@@ -176,6 +176,7 @@ const PHONE_FILES = [
     'os/os_vn_rules_data.js', // 🪶 VN 指令的內容（程式內建的 VN 主 prompt，原酒館全域世界書「-VN小說家-」）；須在 os_vn_rules 之前
     'os/os_vn_foreign.js',    // 🌐 外語角色：名單＋給 VN 指令接一段「誰講哪種語言」
     'os/os_vn_rules.js',      // 🪶 VN 指令：酒館每輪注入、PWA 組 context 讀、自動開關撥這份
+    'os/os_side_play.js',     // 🎭 小劇場共用：叫模型（帶寫作預設）、插圖規則、立繪宣告、交給劇情播放器（OS_SIDE_PLAY）
     'os/os_lorebook.js',
     'os/os_contacts.js',
     'os/os_tavern_bridge.js',

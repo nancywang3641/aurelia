@@ -453,32 +453,12 @@
         return out;
     }
 
-    // ── 叫模型（生成期間擋狀態、記憶、人物檔案的抽取：它們都查 __AURELIA_SUMMARIZING） ──
-    // withPreset：寫劇本的那幾通帶上使用者的預設（11-26：沒有酒館預設，AI 寫出的劇本摸不著頭腦）
-    //   酒館＝走 OS_API 現成那條「注入預設檔自訂條目」（usePresetPrompts：正在用的那份，或使用者在設置指定的那份；佔位條目不帶），不管全域開關開沒開；
-    //   網頁版＝提示詞頁裡正文那幾包使用者開著的條目（不帶面板格式那格，格式由這裡自己給）。抽牌那通不帶：只要短短一張牌。
+    // ── 叫模型：交給小劇場共用那支（os_side_play.js）：生成期間擋主線的抽取、剝掉思考；
+    //   withPreset＝寫劇本的那幾通帶上使用者的寫作預設（11-26：沒有預設，AI 寫出的劇本摸不著頭腦）；抽牌、年表那種短的不帶
     async function _ask(msgs, task, secondary, withPreset) {
-        const API = win.OS_API || window.OS_API;
-        if (!API || typeof API.chat !== 'function') throw new Error('沒有接模型');
-        let cfg = (win.OS_SETTINGS && win.OS_SETTINGS.getConfig) ? win.OS_SETTINGS.getConfig() : {};
-        if (withPreset) {
-            if (_isPwa()) {
-                try {
-                    const P = win.OS_PROMPTS || window.OS_PROMPTS;
-                    const pre = P && P.getSystemPrompt ? String(P.getSystemPrompt('vn_story', { entriesOnly: true }) || '').trim() : '';
-                    if (pre) msgs = [{ role: 'system', content: pre }].concat(msgs);
-                } catch (e) { console.warn('[LobbyMemory] 網頁版預設沒帶上', e); }
-            } else cfg = Object.assign({}, cfg, { usePresetPrompts: true });
-        }
-        const prev = win.__AURELIA_SUMMARIZING;
-        win.__AURELIA_SUMMARIZING = true;
-        try {
-            const raw = await new Promise((resolve, reject) => {
-                if (secondary && typeof API.chatSecondary === 'function') API.chatSecondary(msgs, null, resolve, reject, { task });
-                else API.chat(msgs, cfg, null, resolve, reject, { task });
-            });
-            return String(raw || '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-        } finally { setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000); }
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        if (!SP) throw new Error('小劇場共用那支沒載到');
+        return SP.ask(msgs, { task, secondary, preset: !!withPreset });
     }
     function _userBlock(person, w, before) {
         return [
@@ -866,6 +846,9 @@
         const last = i >= ACT_MAX - 1;
         let protocol = '';
         try { const VT = window.VoidTerminal || win.VoidTerminal; protocol = VT && VT.getVnProtocol ? _protocolForMemory(await VT.getVnProtocol()) : ''; } catch (e) {}
+        // 插圖：跟其他小劇場同一份規則（接了插圖接口才有）；畫的是回憶裡那時候的人，不是現在的他
+        let _sceneRule = '';
+        try { const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY; _sceneRule = SP ? SP.sceneRule({ count: '一', who: '畫面裡的人照 <memory_setup> 的 cast 寫的那時候的年紀和樣子寫，主角不在畫面裡' }) : ''; } catch (e) {}
         const sys = [
             '你要替一個互動故事寫一篇「記憶外傳」：讓玩家走進角色「' + person.name + '」過去的某一段，從他自己的眼睛看出去。要寫哪一段已經抽好了，照下面那張記憶牌寫。',
             '這段回憶分三幕演：起、轉、收。每幕演完，玩家替那時候的他選接下來怎麼做，下一幕照玩家選的寫。這次只寫第' + (i + 1) + '幕（' + ACTS[i].name + '）。',
@@ -885,7 +868,7 @@
             last
                 ? '- 牌上的「收」是已經發生過的事：玩家前面選的路讓過程不一樣，但終點照牌上走。🚨 一定要演到「收」那一幕，演完那一幕這段回憶才算結束：不能停在半路、不能停在「接下來會怎樣」的懸念上。收的地方不講道理、不替他下結論，用一個動作或一句話落下來；落下來的那個動作或那句話，要讓人看懂「想講的事」。'
                 : '- 🚨 停在他要做決定的那一刻，不要替他做決定、不要把下一幕演掉。',
-            '- 這是一段私人的回憶，只用得到台詞、旁白、內心話、換背景、音樂和音效這幾種標籤；VN 指令裡其他的玩法這裡都用不上（不要寫選項標籤）。',
+            '- 這是一段私人的回憶，只用得到台詞、旁白、內心話、換背景、音樂、音效' + (_sceneRule ? '和插圖' : '') + '這幾種標籤；VN 指令裡其他的玩法這裡都用不上（不要寫選項標籤）。',
             // 預設要模型先在回覆裡寫思考（<thinking> 這類標籤，不是接口的推理欄位）：照寫，OS_API 的 cleanRawOutput 跟主線同一支剝下來記進這一通（rec.think），劇情的 COT 才看得到。
             //   以前這行叫它「其他區塊都不寫」、輸出順序又只列設定和劇本，模型就連思考一起省掉
             '- 前面若有一份寫作預設：文風、筆法、描寫、對白怎麼寫照那份。那份若要你動筆前先在思考標籤裡想過一遍，照樣先想：用那份規定的思考標籤包好，放在回覆最前面（程式會把它收起來，不會演出來）。除了思考，這次要輸出什麼照這裡——那份要求的摘要、狀態欄、選項、小劇場、其他區塊這次都不寫。',
@@ -903,6 +886,7 @@
             '</content>',
             last ? '' : '<choices>\n兩到三行，一行一個他接下來可能怎麼做，寫成「牌名｜做法」：\n- 做法從他的角度寫、一句話、十八個字以內；各自會走出不一樣的過程，但都還走得到牌上的「收」。\n- 牌名從這二十二張大阿爾克那挑一張寓意對得上這條路的（例：豁出去＝愚者、躲起來＝隱士、選了某個人＝戀人、硬撐＝力量、一切崩掉＝高塔），同一幕的牌不重複，照寫牌名、不加說明：' + ARCANA.join('、') + '\n</choices>',
             protocol ? '\n' + protocol : '\n台詞寫成 [Char|名字|表情|「台詞」]，旁白寫成 [Nar|旁白]，換場景寫 [Bg|季節|時段_地點|英文場景描述|]。',
+            _sceneRule ? '\n' + _sceneRule : '',
         ].filter(s => s !== '').join('\n');
         const before = _actsSoFar(rec, i);
         const user = [
