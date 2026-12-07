@@ -34,23 +34,23 @@
         { k: 'fanletter', t: '第一封粉絲信', fa: 'fa-envelope-open-text', en: 'reading the first fan letter' },
         { k: 'busstop', t: '雨天的公車站', fa: 'fa-umbrella', en: 'sharing an umbrella at a bus stop' },
     ];
-    // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和 ref（像哪首，讓沒聽過曲風名的人有個底）。
-    //   ref 只放畫面、不送去唱歌那邊：Lyria 會擋寫了真實歌手的描述
+    // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和一行感覺（sub，聽起來像什麼場合）。
+    //   不標真實歌手和歌名：認得的人太少，也不送去唱歌那邊（Lyria 會擋寫了真實歌手的描述）
     // 八卷照心情分四排（暗、都會、爽快、抒情）：曲風名本身帶著固定的情緒（City Pop＝夏天海邊的快樂歌），
-    //   拿錯卷甜狠旋鈕也壓不住，所以卷上直接標像哪首、TRI 選卷時講這卷適合什麼
+    //   拿錯卷甜狠旋鈕也壓不住，所以卷上標感覺、TRI 選卷時講這卷適合什麼
     const TAPES = [
-        { k: 'darkrnb', t: '暗黑 R&B', c: 'plum', ref: 'The Weeknd〈The Hills〉', say: '冷的。慢、低音很沉，適合快撐不住但嘴很硬。', en: 'dark alternative R&B. Drums: sparse crisp snare with slow ticking hi-hats. Bass: deep muted sub-bass. Lead: dark retro analog synth pads', bpm: 80 },
-        { k: 'trap', t: '狠歌 Trap', c: 'red', ref: 'Stray Kids〈God\'s Menu〉', say: '要炸場？重低音、很兇，嗆聲用的。', en: 'dark hip-hop and trap. Drums: booming 808 kicks with rattling hi-hats and hard claps. Bass: distorted sliding 808 bass. Lead: aggressive brass stabs and an ominous synth riff', bpm: 136 },
-        { k: 'garage', t: 'UK Garage', c: 'teal', ref: 'Craig David〈7 Days〉', say: '鼓點碎碎的、輕又時髦。這種要唱得輕，別用力。', en: 'UK garage two-step pop. Drums: shuffled skippy two-step beat with crisp rimshots. Bass: warm rolling sub bass. Lead: airy chopped vocal samples and light piano chords', bpm: 130 },
-        { k: 'chillrnb', t: '慵懶 R&B', c: 'blue', ref: 'Daniel Caesar〈Best Part〉', say: '暗暗的酒吧那種。主唱嗓子要夠好聽。', en: 'chill R&B and neo-soul. Drums: laid-back swung drums with soft rimshots. Bass: smooth round bass guitar. Lead: mellow Rhodes electric piano and clean jazzy guitar', bpm: 88 },
-        { k: 'disco', t: '復古迪斯可', c: 'gold', ref: 'BTS〈Dynamite〉', say: '派對歌，聽了會想跳。笑要笑得出來喔。', en: 'nu-disco funk pop. Drums: four-on-the-floor disco kick with open hi-hats and handclaps. Bass: bouncing octave funk bass. Lead: bright brass section and funky rhythm guitar', bpm: 114 },
-        { k: 'citypop', t: 'City Pop', c: 'pink', ref: '竹內瑪莉亞〈Plastic Love〉', say: '老派，我喜歡。但這是夏天開車去海邊的歌，別拿來哭。', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108 },
-        { k: 'rock', t: '熱血樂團', c: 'orange', ref: 'DAY6〈Welcome to the Show〉', say: '要真鼓，很吵喔。一起往前衝的那種。', en: 'pop-rock band sound. Drums: driving live rock drums. Bass: punchy bass guitar. Lead: crunchy electric guitars with a soaring lead riff', bpm: 140 },
-        { k: 'ballad', t: '抒情慢歌', c: 'cream', ref: 'Paul Kim〈每天每個瞬間〉', say: '慢歌最難，一個音都藏不住。', en: 'emotional drama-soundtrack pop ballad. Drums: soft brushed drums entering in the second half. Bass: gentle low strings. Lead: grand piano with a lush string section', bpm: 72 },
+        { k: 'darkrnb', t: '暗黑 R&B', c: 'plum', sub: '深夜霓虹・低音曖昧', say: '冷的。慢、低音很沉，適合快撐不住但嘴很硬。', en: 'dark alternative R&B. Drums: sparse crisp snare with slow ticking hi-hats. Bass: deep muted sub-bass. Lead: dark retro analog synth pads', bpm: 80 },
+        { k: 'trap', t: '狠歌 Trap', c: 'red', sub: '炸場重鼓・挑釁控場', say: '要炸場？重低音、很兇，嗆聲用的。', en: 'dark hip-hop and trap. Drums: booming 808 kicks with rattling hi-hats and hard claps. Bass: distorted sliding 808 bass. Lead: aggressive brass stabs and an ominous synth riff', bpm: 136 },
+        { k: 'garage', t: 'UK Garage', c: 'teal', sub: '輕快跳拍・微涼千禧感', say: '鼓點碎碎的、輕又時髦。這種要唱得輕，別用力。', en: 'UK garage two-step pop. Drums: shuffled skippy two-step beat with crisp rimshots. Bass: warm rolling sub bass. Lead: airy chopped vocal samples and light piano chords', bpm: 130 },
+        { k: 'chillrnb', t: '慵懶 R&B', c: 'blue', sub: '微醺午後・貼耳氣聲', say: '暗暗的酒吧那種。主唱嗓子要夠好聽。', en: 'chill R&B and neo-soul. Drums: laid-back swung drums with soft rimshots. Bass: smooth round bass guitar. Lead: mellow Rhodes electric piano and clean jazzy guitar', bpm: 88 },
+        { k: 'disco', t: '復古迪斯可', c: 'gold', sub: '亮片舞池・歡快洗腦', say: '派對歌，聽了會想跳。笑要笑得出來喔。', en: 'nu-disco funk pop. Drums: four-on-the-floor disco kick with open hi-hats and handclaps. Bass: bouncing octave funk bass. Lead: bright brass section and funky rhythm guitar', bpm: 114 },
+        { k: 'citypop', t: 'City Pop', c: 'pink', sub: '夏夜兜風・復古晚風', say: '老派，我喜歡。但這是夏天開車去海邊的歌，別拿來哭。', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108 },
+        { k: 'rock', t: '熱血樂團', c: 'orange', sub: '電吉他衝刺・青春合唱', say: '要真鼓，很吵喔。一起往前衝的那種。', en: 'pop-rock band sound. Drums: driving live rock drums. Bass: punchy bass guitar. Lead: crunchy electric guitars with a soaring lead riff', bpm: 140 },
+        { k: 'ballad', t: '抒情慢歌', c: 'cream', sub: '鋼琴獨白・深夜走心', say: '慢歌最難，一個音都藏不住。', en: 'emotional drama-soundtrack pop ballad. Drums: soft brushed drums entering in the second half. Bass: gentle low strings. Lead: grand piano with a lush string section', bpm: 72 },
     ];
     function customTape(text) {
         const v = String(text || '').trim();
-        return { k: 'custom', t: v ? '自訂（' + v + '）' : '自訂', c: 'blank', custom: true, note: v, say: '自己寫的？行，寫清楚一點：什麼曲風、什麼樂器、什麼感覺。', en: v, bpm: 110 };
+        return { k: 'custom', t: '自訂', c: 'blank', custom: true, note: v, say: '自己寫？寫在紙上。什麼曲風、什麼聲音、快還是慢，都寫進去。', en: v, bpm: 110 };
     }
     // 人聲：只鎖性別和年紀（只寫 young male 會混進女聲、兩種性別都提會唱成對唱；不寫 boy／boyish／teen，會唱成童聲）。
     //   誰唱哪段、什麼音色交給曲風描述：以前每首都寫死同一句「清亮男高音主唱＋和聲」，聽起來首首一個樣
@@ -184,34 +184,46 @@
             + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音：主歌換人唱、副歌全員合唱加和聲，誰的音色適合哪段照他們的位置分；不要寫成一個人在唱。';
     }
     const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
-    // 調音台那格「想要什麼樣的歌」：她用中文自己講，寫詞、整理曲風都最優先照它
-    const wishOf = () => String(S.wish || '').trim();
-    // 寫詞那通：system 放作詞的規矩和格式，user 放這次要的（感覺、誰唱、大概在講什麼、聲音起點）
-    function lyricAsk() {
-        const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
+    // 自訂那卷的紙：用中文自己寫想要的歌（曲風、聲音、快慢、寫給誰），選了別卷就不算數
+    const wishOf = () => S.tape && S.tape.custom ? String(S.wish || '').trim() : '';
+    // 交給 TRI：一通。她自己決定這首的詞誰寫——
+    //   A＝她寫整首（意思講得清楚，但唱的那邊只能照字唱，字多節奏會卡）；B＝她只定副歌那句和幾個畫面，其他行唱的那邊配著旋律自己寫（節奏最順、詞比較普通）
+    function triAsk() {
+        const st = S.R.get(), sp = S.spark, tape = S.tape;
         const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko, team = st.team === 'girl' ? '女團' : '男團';
         const sys = [
-            '你是韓國流行音樂的作詞人。替新人' + team + '寫一首' + L.name + '歌的 Demo 歌詞。好唱、好記最重要，意思簡單就好，不用解釋背景。',
-            '寫法：',
+            '你是製作人 TRI，替新人' + team + '錄一首 Demo，歌詞是' + L.name + '。先決定這首的詞誰來寫，再照那條路交東西。',
+            '兩條路：',
+            '- A：你寫整首詞。要講的事講得清楚，但唱歌的機器只能照字唱，字一多節奏就卡。',
+            '- B：你只定副歌那一句和三、四個要寫進主歌的具體畫面，其他行讓唱歌的機器配著旋律自己寫。節奏最順，詞比較普通。',
+            '經紀人要講一件具體的事、或指定了要唱的字句，走 A；只要一種感覺、一種聲音，走 B。拿不準走 B。',
+            '走 A 的寫法：好唱、好記最重要，意思簡單就好，不用解釋背景。',
             FORM,
             WRITE_RULES(L),
-            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：',
-            '1. 副歌第一句：先想三個候選，挑最順口、最想跟著唱的那句。',
-            '2. 打一份草稿，自己唸一遍：太長的行砍短、拗口的換掉、像在說明的刪掉；數一次每段是不是剛好四行。',
+            '走 B 的寫法：<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開，要看得到摸得到。曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣。',
             SOUND_RULES,
-            '想完之後只輸出定稿的那一首，格式如下（thinking 以外不要別的字）：',
-            '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
+            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：走哪條路；要的聲音、誰唱哪段；副歌那句先想三個候選，挑最順口、最想跟著唱的；走 A 的話打一份草稿自己唸一遍，太長的砍短、拗口的換掉、像在說明的刪掉，數一次每段是不是剛好四行。',
+            '想完只輸出其中一種（thinking 以外不要別的字）：',
+            '走 A：<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
+            '走 B：<brief><title>中文歌名</title><hook>副歌那一句</hook><hook_zh>那句的中文意思</hook_zh><images>三、四個具體畫面（英文，逗號隔開）</images><sound>這首的曲風描述（英文）</sound><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></brief>',
         ].join('\n');
         const user = [
             '這次要的：',
-            wishOf() ? '- 經紀人自己說想要的（最優先照這個，跟下面衝突時聽這個）：' + wishOf() : '',
-            '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
+            wishOf() ? '- 經紀人自己寫的（曲風和聲音全照這個）：' + wishOf() : '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
             '- ' + singers(),
             !many() && crew() ? '- 團員：' + crew() : '',
             '- 大概在講：' + (sp.life ? '練習生最近的事——' + sp.t : sp.t) + '（當個方向就好，不用照著寫）',
-            '- 曲風描述的起點：' + soundBase(),
+            wishOf() ? '' : '- 曲風描述的起點：' + soundBase(),
         ].filter(Boolean).join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+    }
+    function briefParse(raw) {
+        const m = String(raw || '').match(/<brief>([\s\S]*?)<\/brief>/i);
+        if (!m) return null;
+        const g = (t) => { const x = m[1].match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return x ? x[1].trim() : ''; };
+        const sound = g('sound');
+        if (!sound) return null;
+        return { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), hookZh: g('hook_zh'), images: g('images'), tri: g('tri') };
     }
     function lyricParse(raw) {
         const out = [];
@@ -345,77 +357,43 @@
     function act2() {
         setAct(2);
         S.tape = S.tape || TAPES[0];
-        triSay('「' + S.spark.t + '」……好。挑一卷帶子，旋鈕自己轉。');
+        triSay('「' + S.spark.t + '」……好。挑一卷帶子，旋鈕自己轉，好了交給我。');
         const knob = (k, l, r) => `<div class="rsd-knob" data-knob="${k}"><button type="button" class="rsd-knob-side" data-turn="${k}:-1">${l}</button><span class="rsd-knob-dial" data-dial="${k}" role="slider" tabindex="0" aria-label="${l}到${r}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${Math.round(S[k] * 4)}"><i></i></span><button type="button" class="rsd-knob-side" data-turn="${k}:1">${r}</button></div>`;
         stage(`<div class="rsd-desk">
-  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>像 ${S.esc(t.ref.split('〈')[0])} <span>〈${S.esc(t.ref.split('〈')[1] || '')}</span></small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}<button type="button" class="rsd-tape is-blank${S.tape.custom ? ' is-in' : ''}" data-tape="custom"><span class="rsd-tape-label">自訂<small>${S.fa('fa-pen')} 自己寫風格</small></span><span class="rsd-tape-reels"><i></i><i></i></span></button></div>
-  <input class="rsd-style-in" data-style maxlength="300" spellcheck="false" placeholder="自己寫風格：什麼曲風、什麼樂器、什麼感覺" value="${S.esc(S.tape.custom ? S.tape.note : styleNote())}"${S.tape.custom ? '' : ' hidden'}>
-  <div class="rsd-desk-mid">  <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div><div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div></div>
-  <div class="rsd-wish-box">
-    <textarea class="rsd-wish" data-wish rows="2" maxlength="2000" spellcheck="false" placeholder="想要什麼樣的歌？自己說也行：誰唱哪段、什麼聲音、這首寫給誰……">${S.esc(S.wish || '')}</textarea>
-    <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}原話直接送給機器</button>
+  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>${S.esc(t.sub)}</small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}<button type="button" class="rsd-tape is-blank${S.tape.custom ? ' is-in' : ''}" data-tape="custom"><span class="rsd-tape-label">自訂<small>${S.fa('fa-pen')} 自己寫風格</small></span><span class="rsd-tape-reels"><i></i><i></i></span></button></div>
+  <div class="rsd-desk-mid">  <div class="rsd-knobs"${S.tape.custom ? ' hidden' : ''}>${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div><div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div></div>
+  <div class="rsd-wish-box"${S.tape.custom ? '' : ' hidden'}>
+    <textarea class="rsd-wish" data-wish rows="3" maxlength="2000" spellcheck="false" placeholder="寫你要的歌：什麼曲風、什麼聲音、快還是慢、誰唱哪段、寫給誰……">${S.esc(S.wish || '')}</textarea>
+    <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}不給 TRI 看，這張紙直接送進棚</button>
   </div>
-  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="auto">${S.fa('fa-wand-magic-sparkles')}讓機器連詞一起寫</button><button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}請 TRI 寫詞</button></div>
+  <div class="rsd-row"><button type="button" class="rsd-go" data-go="write">${S.fa('fa-headphones')}交給 TRI</button></div>
 </div>`);
         paintKnobs();
     }
     function paintKnobs() {
         ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
     }
-    // 機器自己寫詞時它看不懂中文：她寫的要先變成英文的曲風描述（連歌在唱什麼、什麼語氣都交代進去）
-    // 讓機器連詞一起寫：TRI 先整理一通（曲風描述＋副歌那句＋幾個具體畫面），詞還是讓唱歌那台配著旋律自己寫。
-    //   只給方向它寫出來的詞很空；整首詞都給它又會塞死、節奏亂。所以只定一句 hook 和幾個畫面，其他行它自己斷、自己押
-    function autoAsk() {
-        const st = S.R.get(), { mood, pace } = feel(), sp = S.spark, L = LANGS[S.lang] || LANGS.ko;
-        const sys = [
-            '你是製作人 TRI。要替新人團錄一首 Demo，歌詞讓唱歌那台機器配著旋律自己寫。你先把要給它的東西整理好：曲風描述、副歌那一句、幾個要寫進歌裡的具體畫面。' + (wishOf() ? '經紀人用中文講了他想要的，照他說的整理。' : ''),
-            SOUND_RULES,
-            '- 曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣：簡單、好記、有態度；只給方向，不要照字面翻經紀人的話，也不要把題目直接當歌詞。',
-            '<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。',
-            '<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開；從這首的靈感和唱的人身上找，要看得到摸得到，不要抽象的詞。',
-            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：要的聲音、誰唱哪段、歌在唱什麼；副歌那句先想三個候選挑最順口的；哪些畫面最像這首。',
-            '想完只輸出：<sound>整段曲風描述（英文）</sound><hook>副歌那一句</hook><images>三、四個具體畫面（英文，逗號隔開）</images><title>中文歌名</title><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri>',
-        ].join('\n');
-        const user = [
-            wishOf() ? '經紀人說：' + wishOf() : '',
-            '新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + singers() + (!many() && crew() ? '團員：' + crew() + '。' : ''),
-            sp && sp.t ? '靈感：' + (sp.life ? '練習生最近的事——' : '') + sp.t + '（當個方向就好）' : '',
-            '卡帶和旋鈕：' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。起點：' + soundBase(),
-        ].filter(Boolean).join('\n');
-        return [{ role: 'system', content: sys }, { role: 'user', content: user }];
-    }
-    async function autoBrief() {
-        if (S.briefing) return;
-        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-        S.briefing = true; S.autoSong = null;
-        triSay(wishOf() ? '我把你說的翻成機器聽得懂的。' : '我先替機器把方向定好。', { think: true });
-        stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
-        let raw = '';
-        try {
-            if (!SP) throw new Error('nospeak');
-            raw = await SP.ask(autoAsk(), { task: 'raw_studio', preset: false, label: '錄音室整理要求' });
-        } catch (e) { console.warn('[RAW 錄音室] 整理要求沒成功', e); }
-        if (!S || S.act !== 2) return;
-        S.briefing = false;
-        const g = (t) => { const m = String(raw || '').match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
-        const sound = g('sound');
-        if (!sound) { act2(); triSay('……沒聽懂你要什麼。再說一次？'); return; }
-        S.autoSong = { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), images: g('images') };
-        triSay(g('tri') || '懂了。進去吧。');
-        stage(`<div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="desk">${S.fa('fa-arrow-left')}回調音台</button><button type="button" class="rsd-go" data-go="auto-go">${S.fa('fa-microphone')}進棚</button></div>`);
-    }
     async function act3() {
         setAct(3);
         stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
         triSay('給我一點時間。', { think: true });
         const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-        let songs = [];
+        let songs = [], brief = null;
+        S.autoSong = null;
         try {
             if (!SP) throw new Error('nospeak');
-            const raw = await SP.ask(lyricAsk(), { task: 'raw_studio', preset: false, label: '錄音室寫歌' });
+            const raw = await SP.ask(triAsk(), { task: 'raw_studio', preset: false, label: '錄音室交給 TRI' });
             songs = lyricParse(raw);
+            if (!songs.length) brief = briefParse(raw);
         } catch (e) { console.warn('[RAW 錄音室] 寫詞沒成功', e); }
         if (!S || S.act !== 3) return;
+        if (brief) {
+            // 她決定讓唱歌那台自己寫詞：紙上只有副歌那句，直接問要不要進棚
+            S.autoSong = brief; S.songs = null;
+            triSay(brief.tri || '這首詞讓機器自己配。副歌我定了。');
+            stage(`<div class="rsd-brief"><small>這首的詞讓機器配著旋律寫，TRI 定了副歌</small><b>${S.esc(brief.hook || '')}</b>${brief.hookZh ? `<span>${S.esc(brief.hookZh)}</span>` : ''}</div><div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="desk">${S.fa('fa-arrow-left')}回調音台</button><button type="button" class="rsd-go" data-go="auto-go">${S.fa('fa-microphone')}進棚</button></div>`);
+            return;
+        }
         if (!songs.length) {
             triSay('……寫不出來。今天腦袋打結，等一下再試。');
             stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="write">${S.fa('fa-rotate-right')}再請她寫一次</button><button type="button" class="rsd-go is-ghost" data-go="own">${S.fa('fa-book-open')}用我自己的詞</button></div>`);
@@ -702,8 +680,11 @@
         const t = e.target;
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
         const tp = t.closest('[data-tape]'); if (tp) {
-            S.tape = tp.dataset.tape === 'custom' ? customTape(styleNote()) : (TAPES.find(x => x.k === tp.dataset.tape) || S.tape);
-            const si = S.el.querySelector('[data-style]'); if (si) { si.hidden = !S.tape.custom; if (S.tape.custom) si.focus({ preventScroll: true }); } S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.say || S.tape.t + '。'); return; }
+            if (tp.dataset.tape === 'custom') { if (!String(S.wish || '').trim()) S.wish = styleNote(); S.tape = customTape(S.wish); }
+            else S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape;
+            const wb = S.el.querySelector('.rsd-wish-box'), kn = S.el.querySelector('.rsd-knobs'), wa = S.el.querySelector('[data-wish]');
+            if (wb) wb.hidden = !S.tape.custom; if (kn) kn.hidden = !!S.tape.custom;
+            if (wa && S.tape.custom) { wa.value = S.wish || ''; wa.focus({ preventScroll: true }); } S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.say || S.tape.t + '。'); return; }
         const lg = t.closest('[data-lang]'); if (lg && LANGS[lg.dataset.lang]) { S.lang = lg.dataset.lang; S.el.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('is-on', b === lg); b.setAttribute('aria-checked', String(b === lg)); }); triSay(S.lang === 'en' ? '英文？行。你聽得懂，比較好挑我毛病。' : S.lang === 'mix' ? '韓英摻。副歌你聽得懂，主歌就當氣氛。' : '韓文。聽起來最像真的，但你聽不懂別怪我。'); return; }
         const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
         const sg = t.closest('[data-song]'); if (sg) {
@@ -730,8 +711,7 @@
         const go = t.closest('[data-go]');
         if (!go) return;
         switch (go.dataset.go) {
-            case 'write': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。寫點什麼再來。'); break; } act3(); break;
-            case 'auto': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。寫點什麼再來。'); break; } S.songs = null; autoBrief(); break;
+            case 'write': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。在紙上寫你要的歌。'); break; } act3(); break;
             case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
             case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
@@ -823,8 +803,7 @@
         el.addEventListener('keydown', onKey);
         el.addEventListener('input', (e) => {
             if (!S || !e.target.matches) return;
-            if (e.target.matches('[data-wish]')) S.wish = e.target.value;
-            if (e.target.matches('[data-style]')) { S.tape = customTape(e.target.value); try { S.R.get().demo.styleNote = S.tape.note; } catch (x) {} }
+            if (e.target.matches('[data-wish]')) { S.wish = e.target.value; if (S.tape && S.tape.custom) { S.tape = customTape(S.wish); try { S.R.get().demo.styleNote = S.tape.note; } catch (x) {} } }
         });
         el.addEventListener('pointerdown', onDown);
         el.addEventListener('pointermove', onMove, { passive: true });
