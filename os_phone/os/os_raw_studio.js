@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------
 // [檔案] os_raw_studio.js（素顏企劃・錄音室：跟製作人 TRI 窩一晚做出一首真的 Demo）
 //   OS_RAW_STUDIO.open({ root, R, member, team, toast, fa, esc, onClose })；close()；busy()
-//   五幕：①抽靈感卡 ②調音台（插卡帶、轉兩顆旋鈕）③TRI 寫三首詞挑一首（或自己的歌詞本）④進棚（玻璃後面唱、給指示的小遊戲，
+//   五幕：①抽靈感卡（先抽練習生的生活碎片 OS_RAW.sparks()，不夠才用 SPARKS） ②調音台（插卡帶、轉兩顆旋鈕）③TRI 寫三首詞挑一首（或自己的歌詞本）④進棚（玻璃後面唱、給指示的小遊戲，
 //   真的歌這時在背景生）⑤試聽、定稿、CD 盒。畫面上只有東西和人：沒有輸入欄位（自己的歌詞本除外）、沒有數字、沒有模型名和價錢。
 //   叫模型：第三幕一通文字（task raw_studio，走 OS_SIDE_PLAY.ask、不帶寫作預設）；第四幕一首歌（fal 上的 Lyria 3 Pro，
 //   金鑰讀 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把）。一個按鈕一通，失敗不自己重叫。
@@ -132,7 +132,7 @@
         const pace = S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速';
         return [
             '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫三首不同方向的韓文歌詞，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
-            '靈感畫面：「' + sp.t + '」。曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
+            (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '歌就寫這件事和這份心情，但歌詞裡不要出現他的名字。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
             '要求：',
             '- 每首用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，一行 6～12 個音節，唱兩分半剛好。',
             '- 寫具體的畫面和動作（看得到、摸得到的東西），不要寫「夢想、翅膀、星星、永遠、奇蹟、命運、心跳」這類空泛的詞，不要每句都押同一個韻。',
@@ -158,7 +158,7 @@
         const tape = S.tape, team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const bpm = Math.round(tape.bpm + (S.fast - 0.5) * 24);
         const tone = S.sweet < 0.4 ? 'sweet, tender, soft dynamics' : S.sweet > 0.6 ? 'fierce, edgy, punchy dynamics' : 'bittersweet, restrained then soaring chorus';
-        const style = [tape.en, 'about ' + Math.max(80, Math.min(150, bpm)) + ' BPM', tone, VOICE[team], 'scene: ' + S.spark.en, 'Korean lyrics', 'demo recording, polished but intimate'].join(', ');
+        const style = [tape.en, 'about ' + Math.max(80, Math.min(150, bpm)) + ' BPM', tone, VOICE[team], S.spark.en ? 'scene: ' + S.spark.en : '', 'Korean lyrics', 'demo recording, polished but intimate'].filter(Boolean).join(', ');
         return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
     }
 
@@ -185,11 +185,15 @@
         return '';
     }
 
+    // 第一幕先抽練習生的生活碎片（小劇場、每週事件留下的，st.sparks），不夠三張才用 SPARKS 補
     function act1() {
         setAct(1);
-        S.cards = pick(SPARKS, 3);
-        triSay('挑一張。寫歌不用想太多，先有畫面。');
-        stage(`<div class="rsd-cards">${S.cards.map((c, i) => `<button type="button" class="rsd-card" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
+        const life = pick((S.R.sparks && S.R.sparks()) || [], 3).map(x => ({ k: x.id, life: true, t: x.moment, who: x.who, from: x.from, heart: x.heart }));
+        S.cards = life.concat(pick(SPARKS, 3 - life.length));
+        triSay(life.length ? '這幾張是他們最近留下來的。挑一張，歌就寫這個。' : '挑一張。寫歌不用想太多，先有畫面。');
+        stage(`<div class="rsd-cards">${S.cards.map((c, i) => c.life
+            ? `<button type="button" class="rsd-card is-life" data-spark="${i}"><span class="rsd-card-who">${S.esc(c.who)}・${S.esc(c.from)}</span><b>${S.esc(c.t)}</b>${c.heart ? `<q>${S.esc(c.heart)}</q>` : ''}</button>`
+            : `<button type="button" class="rsd-card" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
     }
     function act2() {
         setAct(2);
@@ -335,6 +339,8 @@
         st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
         st.demo.grade = r.grade;
+        if (S.spark.life && R.useSpark) R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
+        st.demo.song.sparkText = S.spark.t; st.demo.song.sparkWho = S.spark.who || '';
         R.finalizeDemo(S.sweet <= 0.5 && S.fast <= 0.5 ? 'clean' : 'stage');   // 慢又甜＝清唱版（唱的選項穩）；其他＝舞台版（跳的選項穩）
         S.el.classList.add('is-final');
         triSay('收好。這是你們的第一張。');
@@ -427,7 +433,7 @@
         el.addEventListener('pointermove', onMove, { passive: true });
         const sv = st.demo.song;
         if (sv && sv.id) {
-            S.song = sv; S.result = sv; S.tape = TAPES.find(x => x.k === sv.tape) || TAPES[0]; S.spark = SPARKS.find(x => x.k === sv.spark) || SPARKS[0];
+            S.song = sv; S.result = sv; S.tape = TAPES.find(x => x.k === sv.tape) || TAPES[0]; S.spark = SPARKS.find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
             S.member = st.members.find(x => x.id === sv.singer) || S.member;
             songGet(sv.id).then(b => { if (S && S.el === el) act5(b, sv); });
         } else act1();

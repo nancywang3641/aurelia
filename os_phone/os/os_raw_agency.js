@@ -220,6 +220,8 @@
             reqs: [], meets: [], askedWeek: 0,
             // 名片盒：週日在外面偶遇的人（模型寫的），熟度、上次見面同聯絡簿；helping＝答應來幫忙了（一種工作一位）
             people: [],
+            // 生活碎片：小劇場、每週事件裡練習生心裡留下的一句話；錄音室抽靈感卡先抽這些（os_raw_studio.js），寫成歌就收起來（used）
+            sparks: [],
         };
     }
     let _saveT = 0;
@@ -244,6 +246,7 @@
         if (!data) { try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { data = null; } }
         st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
         st.bond = Object.assign(newState().bond, st.bond || {});
+        if (!Array.isArray(st.sparks)) st.sparks = [];
         st.members.forEach(m => {
             if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
             if (typeof m.trust !== 'number') m.trust = 60;
@@ -815,10 +818,36 @@
         if (ev.pickOther) c.other = ev.pickOther(st, who) || who;
         return c;
     }
+    // 每週事件留下的碎片：程式寫好的，不叫模型。{n}＝當事人、{o}＝另一位
+    const EVENT_SPARK = {
+        aircon: { moment: '冷氣壞掉那天，鏡子上全是霧', heart: '看不清自己的時候，反而不怕跳錯了。' },
+        snack: { moment: '晚上十一點，在宿舍翻櫃子找吃的', heart: '餓的時候最想家，可是不能說。' },
+        gift: { moment: '門口那袋寫著「第一排的人」的卡片', heart: '原來真的有人在等我們。' },
+        quarrel: { moment: '跟{o}為了站位吵到大聲', heart: '吵完才發現，我只是怕被丟在後面。' },
+        scout: { moment: '戴帽子的人在門外看了很久', heart: '被看見的那幾分鐘，我連呼吸都在演。' },
+        tired: { moment: '練到一半蹲在地上，眼前發白', heart: '再撐一下就好，這句話我說了一百次。' },
+        tri_visit: { moment: 'TRI 靠在門框上，看完一整段才開口', heart: '她沒說好，但也沒說不好。' },
+        tri_melody: { moment: '深夜群組裡那段三十秒的旋律', heart: '我偷偷唱了一整晚，不敢傳出去。' },
+        tri_fight: { moment: '副歌被說方向錯了，整段重錄', heart: '那句我其實很喜歡，只是沒人問我。' },
+    };
+    function addSpark(o) {
+        if (!o || !o.moment || !o.who) return null;
+        st.sparks = Array.isArray(st.sparks) ? st.sparks : [];
+        const sp = { id: uid('sp_'), who: String(o.who).slice(0, 12), whoId: o.whoId || null, from: String(o.from || '').slice(0, 24), moment: String(o.moment).slice(0, 40), heart: String(o.heart || '').slice(0, 60), week: st.week, used: false };
+        st.sparks.push(sp);
+        // 最多留 30 張：先丟寫過歌的，再丟最舊的
+        while (st.sparks.length > 30) { const i = st.sparks.findIndex(x => x.used); st.sparks.splice(i >= 0 ? i : 0, 1); }
+        save();
+        return sp;
+    }
+    function sparks() { return (st.sparks || []).filter(x => !x.used); }
+    function useSpark(id) { const x = (st.sparks || []).find(y => y.id === id); if (x) { x.used = true; save(); } return !!x; }
     function resolveEvent(ev, ctx, i, rep) {
         const ch = ev.choices[i];
         if (!ch) return '';
         const r = ch.run(st, ctx);
+        const es = EVENT_SPARK[ev.key];
+        if (es && ctx && ctx.who && ctx.who.name) addSpark({ who: ctx.who.name, whoId: ctx.who.id, from: ev.title, moment: es.moment.replace('{n}', ctx.who.name).replace('{o}', ctx.other && ctx.other.name || '隊友'), heart: es.heart });
         if (ev.npc) meet(ev.npc, 5);
         rep.notes.push(`${ev.title}：${r}`);
         save();
@@ -1116,6 +1145,7 @@
         SPOTS, HELP, FIXED, setFixedLore, addPerson, personById, signPerson, signFeeOf, hireHelper, helperOn,
         REQ_KIND, isBlock, trayBlocks, canPlace, placeBlock, unplace, requestRoll, answerRequest, addMeet,
         scoutRoll, sign, release,
+        addSpark, sparks, useSpark,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

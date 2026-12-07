@@ -50,6 +50,12 @@
 .rsd-card:hover { transform: translateY(-14px) scale(1.05); box-shadow: 0 24px 40px #000c, inset 0 0 0 6px #f7e4da, inset 0 0 0 7px #e0a63c; }
 .rsd-card-ico { font-size: 40px; color: #8e2c40; }
 .rsd-card b { font-family: var(--rawa-serif); font-size: 22px; letter-spacing: .08em; text-align: center; padding: 0 10px; }
+.rsd-card.is-life { justify-content: flex-start; gap: 10px; padding: 22px 14px 16px; background: #fff8e8; box-shadow: 0 16px 30px #000b, inset 0 0 0 6px #fff8e8, inset 0 0 0 7px #d8b27a; }
+.rsd-card.is-life::before { content: ""; position: absolute; top: -8px; left: 50%; width: 46px; height: 16px; margin-left: -23px; background: #e5a7b3cc; rotate: -3deg; }
+.rsd-card { position: relative; }
+.rsd-card-who { font-size: 12px; letter-spacing: .06em; color: #8a5a6f; }
+.rsd-card.is-life b { font-size: 18px; line-height: 1.45; }
+.rsd-card.is-life q { font-family: var(--rawa-serif); font-size: 13px; line-height: 1.5; color: #6b3a4e; quotes: "「" "」"; padding: 0 4px; }
 .rsd-card.is-pick { transform: translateY(-30px) scale(1.12); box-shadow: 0 0 0 3px #f0cc8b, 0 30px 50px #000c; }
 .rsd-cards:has(.is-pick) .rsd-card:not(.is-pick) { opacity: .25; transform: translateY(30px) scale(.9); }
 @keyframes rsd-deal { from { opacity: 0; transform: translateY(80px) scale(.8); } }
@@ -133,6 +139,7 @@
     .rsd-cards { gap: 10px; }
     .rsd-card { width: 104px; height: 150px; gap: 10px; }
     .rsd-card-ico { font-size: 28px; } .rsd-card b { font-size: 16px; }
+    .rsd-card.is-life { padding: 14px 8px 10px; gap: 6px; height: auto; min-height: 150px; width: 112px; } .rsd-card.is-life b { font-size: 14px; } .rsd-card.is-life q { font-size: 11px; } .rsd-card-who { font-size: 11px; }
     .rsd-desk { padding: 16px 12px; gap: 14px; }
     .rsd-tape { width: 132px; height: 84px; }
     .rsd-knobs { gap: 18px; }
