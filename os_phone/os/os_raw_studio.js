@@ -34,12 +34,13 @@
         { k: 'fanletter', t: '第一封粉絲信', fa: 'fa-envelope-open-text', en: 'reading the first fan letter' },
         { k: 'busstop', t: '雨天的公車站', fa: 'fa-umbrella', en: 'sharing an umbrella at a bus stop' },
     ];
-    // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文和貼紙顏色
+    // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和 ref（像哪首，讓沒聽過曲風名的人有個底）。
+    //   ref 只放畫面、不送去唱歌那邊：Lyria 會擋寫了真實歌手的描述
     const TAPES = [
-        { k: 'y2k', t: 'Y2K 舞曲', c: 'pink', en: 'Y2K dance pop with glossy 2000s production. Drums: crisp four-on-the-floor kick with handclaps. Bass: bouncy rubbery synth bass. Lead: sparkly bell-like synth hook and bright arpeggios', bpm: 128 },
-        { k: 'citypop', t: 'City Pop', c: 'gold', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108 },
-        { k: 'dark', t: '暗黑電子', c: 'plum', en: 'dark electro pop. Drums: hard trap-style 808 kit with sharp hi-hats. Bass: gritty distorted sub bass. Lead: cold minor-key synth riff', bpm: 134 },
-        { k: 'band', t: '清新樂團', c: 'teal', en: 'fresh band pop. Drums: energetic live rock drums. Bass: driving bass guitar. Lead: bright jangly electric guitars with a catchy guitar riff', bpm: 116 },
+        { k: 'y2k', t: 'Y2K 舞曲', c: 'pink', en: 'Y2K dance pop with glossy 2000s production. Drums: crisp four-on-the-floor kick with handclaps. Bass: bouncy rubbery synth bass. Lead: sparkly bell-like synth hook and bright arpeggios', bpm: 128, ref: 'NewJeans〈Hype Boy〉' },
+        { k: 'citypop', t: 'City Pop', c: 'gold', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108, ref: '竹內瑪莉亞〈Plastic Love〉' },
+        { k: 'dark', t: '暗黑電子', c: 'plum', en: 'dark electro pop. Drums: hard trap-style 808 kit with sharp hi-hats. Bass: gritty distorted sub bass. Lead: cold minor-key synth riff', bpm: 134, ref: 'aespa〈Savage〉' },
+        { k: 'band', t: '清新樂團', c: 'teal', en: 'fresh band pop. Drums: energetic live rock drums. Bass: driving bass guitar. Lead: bright jangly electric guitars with a catchy guitar riff', bpm: 116, ref: 'DAY6〈Welcome to the Show〉' },
     ];
     // 人聲：性別一定寫死（只寫 young male 會混進女聲）；年紀寫 young adult、不寫 boy／boyish／teen（會唱成童聲）；Lyria 不收「not／no」的寫法
     const VOICE = {
@@ -262,7 +263,7 @@
         triSay('「' + S.spark.t + '」……好。挑一卷帶子，旋鈕自己轉。');
         const knob = (k, l, r) => `<div class="rsd-knob" data-knob="${k}"><button type="button" class="rsd-knob-side" data-turn="${k}:-1">${l}</button><span class="rsd-knob-dial" data-dial="${k}" role="slider" tabindex="0" aria-label="${l}到${r}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${Math.round(S[k] * 4)}"><i></i></span><button type="button" class="rsd-knob-side" data-turn="${k}:1">${r}</button></div>`;
         stage(`<div class="rsd-desk">
-  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}</span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
+  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>像 ${S.esc(t.ref.split('〈')[0])} <span>〈${S.esc(t.ref.split('〈')[1] || '')}</span></small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
   <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div>
   <div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div>
   <button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}就這個感覺</button>
