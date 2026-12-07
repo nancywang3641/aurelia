@@ -186,27 +186,25 @@
     const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
     // 自訂那卷的紙：用中文自己寫想要的歌（曲風、聲音、快慢、寫給誰），選了別卷就不算數
     const wishOf = () => S.tape && S.tape.custom ? String(S.wish || '').trim() : '';
-    // 交給 TRI：一通。她自己決定這首的詞誰寫——
-    //   A＝她寫整首（意思講得清楚，但唱的那邊只能照字唱，字多節奏會卡）；B＝她只定副歌那句和幾個畫面，其他行唱的那邊配著旋律自己寫（節奏最順、詞比較普通）
-    function triAsk() {
+    // 寫詞那通，兩顆鈕各一通：
+    //   write＝一起寫詞，TRI 寫整首（意思講得清楚，但唱的那邊只能照字唱，字多節奏會卡），出歌詞紙可以改；
+    //   auto＝全交給 TRI，她只定副歌那句和幾個畫面，其他行唱的那邊配著旋律自己寫（節奏最順、詞比較普通），直接進棚
+    function triAsk(mode) {
+        const A = mode !== 'auto';
         const st = S.R.get(), sp = S.spark, tape = S.tape;
         const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko, team = st.team === 'girl' ? '女團' : '男團';
         const sys = [
-            '你是製作人 TRI，替新人' + team + '錄一首 Demo，歌詞是' + L.name + '。先決定這首的詞誰來寫，再照那條路交東西。',
-            '兩條路：',
-            '- A：你寫整首詞。要講的事講得清楚，但唱歌的機器只能照字唱，字一多節奏就卡。',
-            '- B：你只定副歌那一句和三、四個要寫進主歌的具體畫面，其他行讓唱歌的機器配著旋律自己寫。節奏最順，詞比較普通。',
-            '經紀人要講一件具體的事、或指定了要唱的字句，走 A；只要一種感覺、一種聲音，走 B。拿不準走 B。',
-            '走 A 的寫法：好唱、好記最重要，意思簡單就好，不用解釋背景。',
-            FORM,
-            WRITE_RULES(L),
-            '走 B 的寫法：<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開，要看得到摸得到。曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣。',
+            A ? '你是製作人 TRI，替新人' + team + '錄一首 Demo，整首' + L.name + '歌詞由你寫。好唱、好記最重要，意思簡單就好，不用解釋背景。'
+                : '你是製作人 TRI，替新人' + team + '錄一首 Demo，歌詞是' + L.name + '。詞讓唱歌的機器配著旋律自己寫，你只定副歌那一句和三、四個要寫進主歌的具體畫面，再寫這首的曲風描述。',
+            A ? FORM : '',
+            A ? WRITE_RULES(L) : '',
+            A ? '' : '<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開，要看得到摸得到。曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣。',
             SOUND_RULES,
-            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：走哪條路；要的聲音、誰唱哪段；副歌那句先想三個候選，挑最順口、最想跟著唱的；走 A 的話打一份草稿自己唸一遍，太長的砍短、拗口的換掉、像在說明的刪掉，數一次每段是不是剛好四行。',
-            '想完只輸出其中一種（thinking 以外不要別的字）：',
-            '走 A：<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
-            '走 B：<brief><title>中文歌名</title><hook>副歌那一句</hook><hook_zh>那句的中文意思</hook_zh><images>三、四個具體畫面（英文，逗號隔開）</images><sound>這首的曲風描述（英文）</sound><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></brief>',
-        ].join('\n');
+            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：要的聲音、誰唱哪段；副歌那句先想三個候選，挑最順口、最想跟著唱的' + (A ? '；打一份草稿自己唸一遍，太長的砍短、拗口的換掉、像在說明的刪掉，數一次每段是不是剛好四行。' : '；哪幾個畫面最像這首。'),
+            '想完只輸出這個格式（thinking 以外不要別的字）：',
+            A ? '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>'
+                : '<brief><title>中文歌名</title><hook>副歌那一句</hook><hook_zh>那句的中文意思</hook_zh><images>三、四個具體畫面（英文，逗號隔開）</images><sound>這首的曲風描述（英文）</sound><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></brief>',
+        ].filter(Boolean).join('\n');
         const user = [
             '這次要的：',
             wishOf() ? '- 經紀人自己寫的（曲風和聲音全照這個）：' + wishOf() : '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
@@ -366,14 +364,15 @@
     <textarea class="rsd-wish" data-wish rows="3" maxlength="2000" spellcheck="false" placeholder="寫你要的歌：什麼曲風、什麼聲音、快還是慢、誰唱哪段、寫給誰……">${S.esc(S.wish || '')}</textarea>
     <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}不給 TRI 看，這張紙直接送進棚</button>
   </div>
-  <div class="rsd-row"><button type="button" class="rsd-go" data-go="write">${S.fa('fa-headphones')}交給 TRI</button></div>
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="auto">${S.fa('fa-wand-magic-sparkles')}全交給 TRI</button><button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}一起寫詞</button></div>
 </div>`);
         paintKnobs();
     }
     function paintKnobs() {
         ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
     }
-    async function act3() {
+    async function act3(mode) {
+        mode = mode === 'auto' ? 'auto' : 'write';
         setAct(3);
         stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
         triSay('給我一點時間。', { think: true });
@@ -382,21 +381,21 @@
         S.autoSong = null;
         try {
             if (!SP) throw new Error('nospeak');
-            const raw = await SP.ask(triAsk(), { task: 'raw_studio', preset: false, label: '錄音室交給 TRI' });
-            songs = lyricParse(raw);
-            if (!songs.length) brief = briefParse(raw);
+            const raw = await SP.ask(triAsk(mode), { task: 'raw_studio', preset: false, label: mode === 'auto' ? '錄音室全交給 TRI' : '錄音室一起寫詞' });
+            if (mode === 'auto') brief = briefParse(raw); else songs = lyricParse(raw);
         } catch (e) { console.warn('[RAW 錄音室] 寫詞沒成功', e); }
         if (!S || S.act !== 3) return;
         if (brief) {
-            // 她決定讓唱歌那台自己寫詞：紙上只有副歌那句，直接問要不要進棚
+            // 全交給 TRI：紙條亮一下副歌那句就直接進棚，不再多問一次
             S.autoSong = brief; S.songs = null;
-            triSay(brief.tri || '這首詞讓機器自己配。副歌我定了。');
-            stage(`<div class="rsd-brief"><small>這首的詞讓機器配著旋律寫，TRI 定了副歌</small><b>${S.esc(brief.hook || '')}</b>${brief.hookZh ? `<span>${S.esc(brief.hookZh)}</span>` : ''}</div><div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="desk">${S.fa('fa-arrow-left')}回調音台</button><button type="button" class="rsd-go" data-go="auto-go">${S.fa('fa-microphone')}進棚</button></div>`);
+            triSay(brief.tri || '副歌我定了，其他讓機器配。進去。');
+            stage(`<div class="rsd-brief"><small>TRI 定了副歌，其他詞讓機器配著旋律寫</small><b>${S.esc(brief.hook || '')}</b>${brief.hookZh ? `<span>${S.esc(brief.hookZh)}</span>` : ''}</div>`);
+            setTimeout(() => { if (S && S.act === 3 && S.autoSong === brief) act4(brief); }, 2200);
             return;
         }
         if (!songs.length) {
             triSay('……寫不出來。今天腦袋打結，等一下再試。');
-            stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="write">${S.fa('fa-rotate-right')}再請她寫一次</button><button type="button" class="rsd-go is-ghost" data-go="own">${S.fa('fa-book-open')}用我自己的詞</button></div>`);
+            stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="${mode}">${S.fa('fa-rotate-right')}再請她${mode === 'auto' ? '定一次' : '寫一次'}</button><button type="button" class="rsd-go is-ghost" data-go="own">${S.fa('fa-book-open')}用我自己的詞</button></div>`);
             return;
         }
         S.songs = songs;
@@ -711,7 +710,7 @@
         const go = t.closest('[data-go]');
         if (!go) return;
         switch (go.dataset.go) {
-            case 'write': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。在紙上寫你要的歌。'); break; } act3(); break;
+            case 'write': case 'auto': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。在紙上寫你要的歌。'); break; } S.songs = null; act3(go.dataset.go); break;
             case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
             case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
