@@ -275,6 +275,7 @@
             String(song.sound || '').trim() || soundBase(),
             VOICE[team] + ' ' + lang.sing,
             S.spark && S.spark.en && !song.sound ? 'The song is about ' + S.spark.en + '.' : '',
+            'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
             'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.',
         ].filter(Boolean).join('\n');
         return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
@@ -285,6 +286,7 @@
         '- 聲音要像這個人、這件事：他是什麼樣的人、正在什麼地方做什麼、這首要讓人感覺到什麼，就寫成那樣的聲音；卡帶和旋鈕給的是起點，可以照這首調整。',
         '- 不寫人聲的性別、年紀、語言（另外會補上），不寫真實的歌手、團名、歌名。',
         '- 想避開的東西改成正面寫出想要的樣子，不寫 no、not、without（機器看不懂否定，寫了反而會加進去）。',
+        '- 不用把音量和規模往上堆的詞（explosive、massive、stadium、anthem、epic、huge、wall of sound、supersaw 這類）：機器會把每個頻段推到紅線，破音、糊成一團。要有力量就寫清楚是哪個樂器在哪一段推上去；合成器寫清脆的撥弦或乾淨的和弦。',
     ].join('\n');
 
     // ── 畫面
