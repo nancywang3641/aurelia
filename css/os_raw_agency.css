@@ -947,3 +947,140 @@
     .rawa-clip-tab { writing-mode: horizontal-tb; width: auto; padding: 8px 16px 14px; border-radius: 10px 10px 0 0; font-size: 15px; letter-spacing: .1em; }
     .rawa-clip-tab:hover { transform: translateY(-2px); }
 }
+
+/* ── 12-08 課表整團一張：桌上那疊拍立得和小人小窗拿掉，夾板鋪滿；拍立得當每一列的頭 ── */
+.rawa-body:not(.is-room) .rawa-pols, .rawa-body:not(.is-room) .rawa-board-top { display: none; }
+.rawa-body:not(.is-room) .rawa-board { flex: 1 1 auto; max-width: none; margin-right: 50px; padding: 26px 24px 18px; }
+.rawa-tm { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.rawa-tm-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rawa-tm-head { display: flex; align-items: center; gap: 12px; }
+.rawa-tm-title { flex: 1 1 auto; margin: 0; font-family: var(--rawa-serif); font-size: 36px; line-height: 1.1; color: var(--rawa-paper-ink); }
+.rawa-tm-grid { display: grid; grid-template-columns: 118px repeat(7, minmax(0, 1fr)); gap: 6px; touch-action: none; user-select: none; }
+.rawa-tm-corner, .rawa-tm-dh { display: flex; align-items: center; justify-content: center; min-height: 38px; border-radius: 8px 8px 2px 2px; background: #6b3a52; color: #fff; font-family: var(--rawa-serif); font-size: 17px; }
+.rawa-tm-corner { font-size: 15px; letter-spacing: .2em; }
+.rawa-tm-dh.is-sun { background: #b58f9e; }
+.rawa-tm-pol { position: relative; display: grid; justify-items: center; gap: 3px; align-self: center; width: 100%; padding: 6px 6px 5px; border: 0; border-radius: 3px; background: #fbf3ea; color: var(--rawa-paper-ink); box-shadow: 0 4px 10px #4a293d40; transform: rotate(-1.5deg); transition: transform .18s ease, box-shadow .18s ease; }
+.rawa-tm-pol:nth-of-type(even) { transform: rotate(1.2deg); }
+.rawa-tm-pol::before { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f4c9d3, #b06a82); box-shadow: 0 2px 3px #0005; }
+.rawa-tm-pol:hover, .rawa-tm-pol.is-on { transform: rotate(0deg) translateY(-2px); }
+.rawa-tm-pol.is-on { box-shadow: 0 0 0 3px var(--rawa-gold), 0 8px 16px #4a293d66; }
+.rawa-tm-pol .rawa-pol-pic { width: 100%; max-width: 58px; }
+.rawa-tm-pol .rawa-pol-init { font-size: 26px; }
+.rawa-tm-name { font-family: var(--rawa-serif); font-size: 14px; line-height: 1.2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-tm-bars { display: grid; gap: 2px; width: 100%; }
+.rawa-tm-bars i { display: block; height: 4px; border-radius: 2px; background: #e8d3cb; overflow: hidden; }
+.rawa-tm-bars b { display: block; height: 100%; background: #c27a92; }
+.rawa-tm-bars i.is-mood b { background: #d9a441; }
+.rawa-tm-bars i.is-low b { background: #b4475a; }
+.rawa-tm-grid .rawa-day { min-height: 72px; }
+.rawa-tm-grid .rawa-day.is-sel { border-color: #c99a4f; }
+.rawa-tm-grid .rawa-day.is-sun .rawa-day-b { color: #a8899a; }
+.rawa-tm-grid .rawa-day-b span { font-size: 13px; }
+.rawa-tm-add { grid-column: 1 / -1; }
+.rawa-tm-tools { justify-content: flex-start; }
+.rawa-tm-tools .rawa-tm-add { min-height: 40px; padding: 6px 14px; border-radius: 10px; border: 1px dashed #9f657d88; background: transparent; color: var(--rawa-paper-sub); font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+.rawa-tm-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 0; }
+.rawa-tm-side .rawa-tray-list { flex-direction: column; }
+.rawa-tm-who { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: #fff3ec; border: 1px solid #9f657d44; }
+.rawa-tm-who-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rawa-tm-who-h b { font-family: var(--rawa-serif); font-size: 20px; }
+.rawa-tm-who .rawa-who { margin: 0; }
+.rawa-tm-foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #9f657d33; }
+.rawa-tm-foot .rawa-est { flex: 1 1 auto; width: auto; padding: 6px 14px; }
+.rawa-tm-foot .rawa-go-btn { flex: 0 0 auto; }
+
+/* 開始這週：一排小窗，中上大字週幾，一到六一格一格亮過去 */
+.rawa-run { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+.rawa-run-day { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 0; font-family: var(--rawa-serif); font-size: 46px; line-height: 1.1; color: var(--rawa-paper-ink); }
+.rawa-run-day::before, .rawa-run-day::after { content: ""; flex: 0 1 160px; height: 1px; background: #9f657d66; }
+.rawa-run-day span { white-space: nowrap; }
+.rawa-run-tabs { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.rawa-run-tab { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 76px; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #9f657d44; background: #fff6f1; color: var(--rawa-paper-sub); font-family: var(--rawa-serif); font-size: 16px; transition: background .3s, color .3s; }
+.rawa-run-tab.is-done { background: #7a4a5f; color: #fff; border-color: #7a4a5f; }
+.rawa-run-tab.is-now { background: linear-gradient(180deg, #f6d998, #e3b562); color: #3b2230; border-color: #c99a4f; font-weight: 700; }
+.rawa-run-wins { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.rawa-run-win { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rawa-run-cam { position: relative; aspect-ratio: 5 / 4; border-radius: 12px; overflow: hidden; border: 5px solid #fbf3ea; box-shadow: 0 6px 14px #4a293d40; background: #3a2533 center / cover no-repeat; }
+.rawa-run-cam.is-dance { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/dance.webp"); }
+.rawa-run-cam.is-vocal { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/vocal.webp"); }
+.rawa-run-cam.is-rest { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/rest.webp"); }
+.rawa-run-cam.is-charm { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/charm.webp"); }
+.rawa-run-cam.is-photo { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/photo.webp"); }
+.rawa-run-cam.is-stage { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/stage.webp"); }
+.rawa-run-cam.is-talk { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/talk.webp"); }
+.rawa-run-doll { position: absolute; left: 50%; bottom: 2%; width: 74%; height: 84%; transform: translateX(-50%); display: flex; align-items: flex-end; justify-content: center; }
+.rawa-run-doll > svg { width: 100%; height: 100%; overflow: visible; }
+.rawa-run-doll .rawa-doll-fallback { width: 44%; font-size: 30px; }
+.rawa-run-cam .rawa-bubble { top: 10px; bottom: auto; transform: translate(-50%, -6px); font-size: 13px; max-width: 92%; }
+.rawa-run-cam .rawa-bubble.is-on { transform: translate(-50%, 0); }
+.rawa-run-card { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: #fff6f1; border: 1px solid #9f657d44; }
+.rawa-run-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.rawa-run-name b { font-family: var(--rawa-serif); font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-run-act { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; padding: 4px 12px; border-radius: 999px; border: 1px solid #9f657d55; background: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-run-d { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 4px 14px; padding-top: 6px; border-top: 1px solid #9f657d33; font-size: 15px; color: var(--rawa-paper-sub); }
+.rawa-run-d b { font-family: var(--rawa-serif); font-size: 20px; font-weight: 600; }
+.rawa-run-d b.is-up { color: #3f8a5a; }
+.rawa-run-d b.is-down { color: #b4475a; }
+.rawa-run-none { color: #c5a9b5; }
+.rawa-run-foot { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid #9f657d33; }
+.rawa-run-cost { flex: 1 1 auto; font-family: var(--rawa-serif); font-size: 20px; color: var(--rawa-paper-ink); }
+.rawa-run-cost b { font-size: 26px; margin-left: 8px; }
+.rawa-go-btn.is-small { min-width: 0; min-height: 48px; padding: 6px 26px; font-size: 19px; }
+@container (max-width: 1000px) {
+    .rawa-tm { grid-template-columns: minmax(0, 1fr); }
+    .rawa-tm-side { position: static; }
+    .rawa-tm-side .rawa-tray-list { flex-direction: row; }
+}
+@container (max-width: 760px) {
+    .rawa-body:not(.is-room) .rawa-board { margin-right: 0; padding: 18px 10px 14px; }
+    .rawa-tm-title { font-size: 26px; }
+    .rawa-tm-grid { grid-template-columns: 64px repeat(7, minmax(0, 1fr)); gap: 3px; }
+    .rawa-tm-corner { font-size: 12px; letter-spacing: 0; }
+    .rawa-tm-dh { font-size: 14px; min-height: 30px; }
+    .rawa-tm-pol { padding: 4px 4px 3px; }
+    .rawa-tm-name { font-size: 11px; }
+    .rawa-tm-grid .rawa-day { min-height: 66px; border-radius: 6px; }
+    .rawa-tm-grid .rawa-day-b span { display: none; }
+    .rawa-tm-grid .rawa-day-b i { font-size: 17px; }
+    .rawa-tm-foot { flex-wrap: wrap; }
+    .rawa-tm-foot .rawa-est { flex: 1 1 100%; }
+    .rawa-tm-foot .rawa-go-btn { flex: 1 1 auto; }
+    .rawa-run-day { font-size: 32px; gap: 12px; }
+    .rawa-run-tab { min-width: 0; flex: 1 1 0; padding: 0 4px; font-size: 14px; gap: 2px; }
+    .rawa-run-tab i { display: none; }
+    .rawa-run-day::before, .rawa-run-day::after { flex-basis: 50px; }
+    .rawa-run-wins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .rawa-run-name b { font-size: 16px; }
+    .rawa-run-cam .rawa-bubble { top: 4px; font-size: 11px; padding: 3px 8px; }
+    .rawa-run-act { padding: 3px 8px; font-size: 12px; }
+    .rawa-run-d { font-size: 13px; gap: 2px 8px; }
+    .rawa-run-d b { font-size: 16px; }
+    .rawa-run-foot { flex-wrap: wrap; }
+    .rawa-run-cost { flex: 1 1 100%; font-size: 17px; }
+    .rawa-run-foot .rawa-btn, .rawa-run-foot .rawa-go-btn { flex: 1 1 0; }
+}
+.rawa-clip-n { display: inline-block; margin-top: 6px; min-width: 20px; padding: 2px 0; border-radius: 999px; background: #b4475a; color: #fff; font-size: 12px; writing-mode: horizontal-tb; text-align: center; letter-spacing: 0; }
+.rawa-clip-n[hidden] { display: none; }
+@container (max-width: 760px) { .rawa-clip-n { margin: 0 0 0 6px; padding: 1px 6px; } }
+
+/* 數值一條：圖示＋代表色＋進度條＋數字，變化標在旁邊（唱粉、跳紫、魅金、體力綠、心情橘、信任青） */
+.rawa-stats { display: grid; gap: 6px; }
+.rawa-stat { --c: #c27a92; display: grid; grid-template-columns: 26px 2.6em minmax(0, 1fr) 2.2em 3em; align-items: center; gap: 6px; font-size: 14px; color: var(--rawa-paper-ink); }
+.rawa-stat.s-vocal { --c: #d9708e; } .rawa-stat.s-dance { --c: #8a6fc4; } .rawa-stat.s-charm { --c: #d9a441; }
+.rawa-stat.s-sta { --c: #5fa877; } .rawa-stat.s-mood { --c: #e3925a; } .rawa-stat.s-trust { --c: #4f9aa3; }
+.rawa-stat.is-low { --c: #b4475a; }
+.rawa-stat-ic { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; }
+.rawa-stat-n { color: var(--rawa-paper-sub); font-size: 13px; white-space: nowrap; }
+.rawa-stat-bar { display: block; height: 8px; border-radius: 4px; background: #ead8d0; overflow: hidden; }
+.rawa-stat-bar b { display: block; height: 100%; border-radius: 4px; background: var(--c); }
+.rawa-stat-v { font-family: var(--rawa-serif); font-size: 16px; font-weight: 600; text-align: right; }
+.rawa-stat em { font-style: normal; font-family: var(--rawa-serif); font-size: 15px; font-weight: 700; text-align: left; }
+.rawa-stat em.is-up { color: #3f8a5a; } .rawa-stat em.is-down { color: #b4475a; }
+.rawa-run-d.rawa-stats { display: grid; justify-content: stretch; padding-top: 8px; }
+@container (max-width: 760px) {
+    .rawa-stat { grid-template-columns: 22px minmax(0, 1fr) 2em 2.6em; gap: 4px; font-size: 12px; }
+    .rawa-stat-ic { width: 22px; height: 22px; font-size: 10px; }
+    .rawa-stat-n { display: none; }
+    .rawa-stat-v { font-size: 14px; }
+    .rawa-stat em { font-size: 13px; }
+}

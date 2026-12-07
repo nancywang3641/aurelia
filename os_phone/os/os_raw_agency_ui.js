@@ -499,8 +499,6 @@
     const COVER_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/cover_v1/';
     const START_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/';
     const HOME_IDLE = '「今天先從哪裡開始？」';
-    // 課表頁＝經紀人的桌面（12-07 照草圖）：木頭桌面、散著的拍立得、名片盒、筆，右邊夾板
-    const DESK_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/desk_v1/';
     const STAR = '0,-7 1.76,-2.43 6.66,-2.16 2.85,0.93 4.11,5.66 0,3 -4.11,5.66 -2.85,0.93 -6.66,-2.16 -1.76,-2.43';
     const HOME_ICONS = {   // 64×64；顏色走 CSS 的 .rhi-*（奶油、酒紅、金、深）
         sched: `<rect class="rhi-c" x="9" y="11" width="40" height="48" rx="4"/><rect class="rhi-p" x="15" y="20" width="28" height="31"/>
@@ -587,14 +585,10 @@
     <div class="rawa-strip" data-r="strip"></div>
     <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
   </section>
-  <aside class="rawa-pols" data-r="pols" aria-label="練習生">
-    <button type="button" class="rawa-desk-box" data-act="contacts" aria-label="名片盒"><img src="${DESK_ART}cardbox.webp" alt="" draggable="false"><span class="rawa-desk-tag">名片盒<b data-r="boxN" hidden></b></span></button>
-    <img class="rawa-desk-pen" src="${DESK_ART}pen.webp" alt="" draggable="false">
-    <div class="rawa-pol-pile" data-r="pile"></div>
-  </aside>
   <nav class="rawa-clip-tabs" aria-label="夾板分頁">
-    <button type="button" class="rawa-clip-tab is-on" aria-current="page">個人課表</button>
+    <button type="button" class="rawa-clip-tab is-on" aria-current="page">本週排程</button>
     <button type="button" class="rawa-clip-tab" data-act="jobs">通告</button>
+    <button type="button" class="rawa-clip-tab" data-act="contacts">名片盒<b class="rawa-clip-n" data-r="boxN" hidden></b></button>
     <button type="button" class="rawa-clip-tab" data-act="ledger">帳本</button>
   </nav>
   <section class="rawa-board" data-r="boardWrap">
@@ -752,29 +746,10 @@
         });
     }
     const clampPct = (v) => Math.max(0, Math.min(100, +v || 0));
-    // 拍立得：有試鏡照用照片，沒有（開局那位）用衣櫥頭像；圖片元素照人留著，只換選中的樣子
+    // 名片盒那個分頁耳上的數字：還沒簽的人有幾位（12-08 起課表整團一張，桌上那疊拍立得和名片盒拿掉，拍立得在課表每一列的頭）
     function renderPols() {
-        const st = R().get(), m = cur(), box = $('pile');
-        const unsigned = (st.people || []).filter(p => !p.signed).length, bn = $('boxN');
-        bn.hidden = !unsigned; bn.textContent = unsigned || '';
-        const ids = st.members.map(x => x.id).join('|') + (st.members.length < R().MAX_MEMBERS && !ui.running ? '|+' : '');
-        if (box.dataset.ids !== ids) {
-            box.dataset.ids = ids;
-            box.innerHTML = st.members.map((x, i) => `<button type="button" class="rawa-pol" data-face="${esc(x.id)}" data-slot="${i}" aria-label="${esc(x.name)}">
-<span class="rawa-pol-pic"><span class="rawa-pol-init">${esc(x.name.slice(-1))}</span></span><span class="rawa-pol-name">${esc(x.name)}</span></button>`).join('')
-                + (st.members.length < R().MAX_MEMBERS && !ui.running ? `<button type="button" class="rawa-pol is-add" data-act="scout" data-slot="${st.members.length}" aria-label="星探">${fa('fa-plus')}<span class="rawa-pol-name">找人</span></button>` : '');
-            st.members.forEach(x => {
-                const pic = () => box.querySelector('[data-face="' + CSS.escape(x.id) + '"] .rawa-pol-pic');
-                const put = (html) => { const el = pic(); if (el && html) el.innerHTML = html; };
-                if (x.photo) Photos.url(x.photo).then(u => { if (u) put(`<img src="${esc(u)}" alt="">`); else if (x.look) Looks.face(x.look, moodExpr(x)).then(put); });
-                else if (x.look) Looks.face(x.look, moodExpr(x)).then(put);
-            });
-        }
-        box.querySelectorAll('.rawa-pol[data-face]').forEach(b => {
-            const on = b.dataset.face === (m && m.id);
-            b.classList.toggle('is-on', on);
-            b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
+        const st = R().get(), bn = $('boxN'), n = (st.people || []).filter(p => !p.signed).length;
+        bn.hidden = !n; bn.textContent = n || '';
     }
     // 房間模式的三個地方（辦公室、排練室、宿舍）都用 os_raw_office.js 那套畫；拿不到（舊快取）就照舊用平面圖
     let office = null, officeLast = null;
@@ -904,34 +879,53 @@
         if (office && officeOn()) office.tick(now);
         if (now - lastDraw < (ui.room ? 160 : 100)) return;
         lastDraw = now;
-        drawDolls(now / 1000);
+        if (ui.room) drawDolls(now / 1000);
+        else if (ui.running) drawRun(now / 1000);
     }
 
     // ── 畫：課表木板
+    const STAT_UI = { vocal: ['唱', 'fa-microphone', 120], dance: ['跳', 'fa-shoe-prints', 120], charm: ['魅', 'fa-wand-magic-sparkles', 120], sta: ['體力', 'fa-bolt', 100], mood: ['心情', 'fa-face-smile', 100], trust: ['信任', 'fa-handshake', 100] };
+    function statBar(k, v, d) {
+        const [n, ic, max] = STAT_UI[k];
+        return `<div class="rawa-stat s-${k}${k === 'sta' || k === 'mood' ? (v < 30 ? ' is-low' : '') : ''}" title="${n} ${v}"><span class="rawa-stat-ic">${fa(ic)}</span><span class="rawa-stat-n">${n}</span><i class="rawa-stat-bar"><b data-w="${Math.round(v / max * 100)}"></b></i><span class="rawa-stat-v">${v}</span>${d ? `<em class="${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</div>`;
+    }
     const meter = (lbl, v) => `<span class="rawa-meter${v < 30 ? ' is-low' : ''}"><span>${lbl}</span><i><b data-w="${v}"></b></i><span>${v}</span></span>`;
     function renderBoard() {
-        const st = R().get(), r = R(), m = cur(), board = $('board');
-        if (!m) { board.innerHTML = ''; $('bhead').innerHTML = ''; return; }
+        const st = R().get(), board = $('board');
+        if (!cur()) { board.innerHTML = ''; return; }
+        if (ui.running) renderRun(board); else renderTeam(board);
+        board.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
+        paintPols(board);
+    }
+    // 排課表：一人一列、拍立得當列頭（點了選這個人，右邊看他的數字），一到六刷課、日鎖著；待排區、選中那位在右邊
+    function renderTeam(board) {
+        const st = R().get(), r = R(), m = cur();
         const list = r.brushes();
         if (!list.some(b => b.id === ui.brush)) ui.brush = 'vocal';
-        // 正在拖／點選一塊：能放的起始日亮、甲方（或成員）希望的那天亮金色、手指底下那幾格框起來
+        // 正在拖／點選一塊：每一列能放的起始日亮、甲方（或成員）希望的那天亮金色、手指底下那幾格框起來
         const moving = ui.drag ? ui.drag.id : ui.pick;
         const mb = moving ? r.trayBlocks().find(x => x.id === moving) : null;
         const hover = ui.drag && ui.drag.over != null && mb && r.canPlace(mb.id, m.id, ui.drag.over) ? ui.drag.over : -1;
-        const cells = m.sched.map((sid, d) => {
-            const info = r.slotInfo(sid);
-            const cls = ['rawa-day', 't-' + info.kind];
-            const blk = r.isBlock(sid);
-            if (blk) cls.push('is-block');
-            if (ui.running && d === ui.day) cls.push('is-now');
-            if (ui.running && d < ui.day) cls.push('is-done');
-            if (mb && r.canPlace(mb.id, m.id, d)) cls.push(mb.best === d ? 'is-best' : 'is-ok');
-            if (hover >= 0 && d >= hover && d < hover + mb.days) cls.push('is-hover');
-            const sub = blk ? (info.job ? `${info.job.days} 天` : info.kind === 'meet' ? '約見面' : info.kind === 'req' ? '請求' : '企劃') : '';
-            return `<button type="button" class="${cls.join(' ')}" data-day="${d}" ${ui.running ? 'disabled' : ''} aria-label="週${r.DAYS[d]}：${esc(info.name)}${blk ? '（可以拖回待排區）' : ''}">
-<span class="rawa-day-h">${r.DAYS[d]}</span><span class="rawa-day-b">${fa(info.icon)}<span>${esc(info.name)}</span>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
-        }).join('') + `<div class="rawa-day is-sun" aria-label="週日：外出"><span class="rawa-day-h">日</span><span class="rawa-day-b">${fa('fa-lock')}<span>外出</span></span></div>`;
-        const brushes = list.map(b => `<button type="button" class="rawa-brush${b.id === ui.brush ? ' is-on' : ''}${b.kind === 'job' || b.kind === 'proj' ? ' is-job' : ''}" data-brush="${esc(b.id)}" ${ui.running ? 'disabled' : ''} title="${esc(b.name)}">
+        const head = `<span class="rawa-tm-corner">練習生</span>${r.DAYS.map(d => `<span class="rawa-tm-dh">${d}</span>`).join('')}<span class="rawa-tm-dh is-sun">日</span>`;
+        const rows = st.members.map(x => {
+            const pol = `<button type="button" class="rawa-tm-pol${x.id === m.id ? ' is-on' : ''}" data-face="${esc(x.id)}" aria-pressed="${x.id === m.id}" aria-label="${esc(x.name)}">
+<span class="rawa-pol-pic"><span class="rawa-pol-init">${esc(x.name.slice(-1))}</span></span><span class="rawa-tm-name">${esc(x.name)}</span>
+<span class="rawa-tm-bars"><i class="${x.sta < 30 ? 'is-low' : ''}" title="體力 ${x.sta}"><b data-w="${x.sta}"></b></i><i class="is-mood${x.mood < 30 ? ' is-low' : ''}" title="心情 ${x.mood}"><b data-w="${x.mood}"></b></i></span></button>`;
+            const cells = x.sched.map((sid, d) => {
+                const info = r.slotInfo(sid), blk = r.isBlock(sid);
+                const cls = ['rawa-day', 't-' + info.kind];
+                if (blk) cls.push('is-block');
+                if (x.id === m.id) cls.push('is-sel');
+                if (mb && r.canPlace(mb.id, x.id, d)) cls.push(mb.best === d ? 'is-best' : 'is-ok');
+                if (x.id === m.id && hover >= 0 && d >= hover && d < hover + mb.days) cls.push('is-hover');
+                const sub = blk ? (info.job ? `${info.job.days} 天` : info.kind === 'meet' ? '約見面' : info.kind === 'req' ? '請求' : '企劃') : '';
+                return `<button type="button" class="${cls.join(' ')}" data-day="${d}" data-mid="${esc(x.id)}" aria-label="${esc(x.name)}週${r.DAYS[d]}：${esc(info.name)}${blk ? '（可以拖回待排區）' : ''}">
+<span class="rawa-day-b">${fa(info.icon)}<span>${esc(info.name)}</span>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+            }).join('');
+            return pol + cells + `<div class="rawa-day is-sun" aria-label="週日：外出"><span class="rawa-day-b">${fa('fa-lock')}</span></div>`;
+        }).join('');
+        const add = st.members.length < r.MAX_MEMBERS ? `<button type="button" class="rawa-tm-add" data-act="scout">${fa('fa-plus')}找人</button>` : '';
+        const brushes = list.map(b => `<button type="button" class="rawa-brush${b.id === ui.brush ? ' is-on' : ''}${b.kind === 'job' || b.kind === 'proj' ? ' is-job' : ''}" data-brush="${esc(b.id)}" title="${esc(b.name)}">
 ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).join('');
         // 週末預估：照現在的課表算這週結束剩多少；做不完的通告提醒還差幾格
         const fc = r.forecast();
@@ -939,32 +933,99 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (fc.proj) bits.push(`企劃 -${fc.proj}`);
         if (fc.income) bits.push(`通告 +${fc.income}`);
         if (fc.royalty) bits.push(`版稅 +${fc.royalty}`);
-        const est = `<div class="rawa-est${fc.end < 0 ? ' is-bad' : ''}"><span>週末預估</span><b>${fc.end < 0 ? '-' : ''}${money(Math.abs(fc.end))}</b><small>${bits.join('、')}</small>
-${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 ${s.need} 格${s.leftW <= 1 ? '，這週不排完就違約' : ''}</small>`).join('')}</div>`;
-        const go = ui.running
-            ? `<button type="button" class="rawa-go-btn" data-act="skip">${fa('fa-forward')}快轉</button><div class="rawa-go-note">週${r.DAYS[Math.max(0, ui.day)]}進行中，碰到事情會停下來</div>`
-            : `${est}<button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button>`;
+        const short = fc.short.map(x => `<small class="rawa-est-short">《${esc(x.title)}》還差 ${x.need} 格${x.leftW <= 1 ? '，這週不排完就違約' : ''}</small>`).join('');
         board.innerHTML = `
-<div class="rawa-board-head"><h2 class="rawa-board-title">${esc(m.name)}的課表</h2>
-  <button type="button" class="rawa-btn" data-act="all" ${ui.running ? 'disabled' : ''}>${fa('fa-users')}看全團</button>
-  <button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
-<div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span><span>信任 <b>${m.trust != null ? m.trust : 60}</b></span>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}<span>唱 <b>${m.vocal}</b></span><span>跳 <b>${m.dance}</b></span><span>魅 <b>${m.charm}</b></span>
-  ${meter('體力', m.sta)}${meter('心情', m.mood)}</div>
-<p class="rawa-sec">選一種，再點日期（可以一路刷過去）</p>
-<div class="rawa-brushes">${brushes}</div>
-<div class="rawa-days" data-r="days">${cells}</div>
-<div class="rawa-row">
-  <button type="button" class="rawa-btn" data-act="weekdays" ${ui.running ? 'disabled' : ''}>${fa('fa-layer-group')}一～五套用</button>
-  <button type="button" class="rawa-btn" data-act="undo" ${ui.running || !r.canUndo() ? 'disabled' : ''}>${fa('fa-rotate-left')}復原</button>
-  <button type="button" class="rawa-btn" data-act="proj" ${ui.running ? 'disabled' : ''}>${fa('fa-tower-broadcast')}做企劃</button>
+<div class="rawa-tm">
+  <div class="rawa-tm-main">
+    <div class="rawa-tm-head"><h2 class="rawa-tm-title">本週排程</h2><button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
+    <div class="rawa-brushes">${brushes}</div>
+    <p class="rawa-sec">選一種，再點格子（可以一路刷過去）；點拍立得看那個人</p>
+    <div class="rawa-tm-grid" data-r="days">${head}${rows}</div>
+    <div class="rawa-row rawa-tm-tools">${add}
+      <button type="button" class="rawa-btn" data-act="weekdays">${fa('fa-layer-group')}${esc(m.name)}的週一至週五套用</button>
+      <button type="button" class="rawa-btn" data-act="undo" ${r.canUndo() ? '' : 'disabled'}>${fa('fa-rotate-left')}復原</button>
+      <button type="button" class="rawa-btn" data-act="proj">${fa('fa-tower-broadcast')}做企劃</button></div>
+  </div>
+  <aside class="rawa-tm-side">
+    ${trayHtml()}
+    <div class="rawa-tm-who">
+      <div class="rawa-tm-who-h"><b>${esc(m.name)}</b>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}</div>
+      <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span></div>
+      <div class="rawa-stats">${['vocal', 'dance', 'charm', 'sta', 'mood', 'trust'].map(k => statBar(k, k === 'trust' ? (m.trust != null ? m.trust : 60) : m[k])).join('')}</div>
+    </div>
+  </aside>
 </div>
-${trayHtml()}
-<div class="rawa-go">${go}</div>`;
-        board.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
-        // 名字、能力、體力心情放到小窗旁邊（小窗裡是攝影機，見 renderCam）
-        const bh = $('bhead');
-        bh.innerHTML = '';
-        bh.append(board.querySelector('.rawa-board-head'), board.querySelector('.rawa-who'));
+<div class="rawa-tm-foot">
+  <div class="rawa-est${fc.end < 0 ? ' is-bad' : ''}"><span>週末預估</span><b>${fc.end < 0 ? '-' : ''}${money(Math.abs(fc.end))}</b><small>${bits.join('、')}</small>${short}</div>
+  <button type="button" class="rawa-btn" data-act="ledger">${fa('fa-book-open')}帳本</button>
+  <button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button>
+</div>`;
+    }
+    // 開始這週：一人一扇小窗，小人在做今天排的事，中上大字標週幾、一到六一格一格亮過去，底下是這一天的數字變化
+    //   小窗背景是阿洛畫的七間（sound-files raw_agency_v1/week_v1/）：照今天做的事挑一間
+    const RUN_BG = { vocal: 'vocal', demo: 'vocal', dance: 'dance', charm: 'charm', rest: 'rest', req: 'rest', meet: 'talk' };
+    const JOB_BG = { stage: 'stage', fan: 'stage', variety: 'talk', drama: 'photo', ad_wear: 'photo', ad_food: 'photo', ad_drink: 'photo', mv: 'stage' };
+    function runBg(m, d) {
+        const r = R(), st = r.get(), sid = m.sched[d], info = r.slotInfo(sid);
+        if (/休養|休息|自習/.test(m.doing || '')) return 'rest';
+        if (info.job) return info.job.type === 'fan' && info.job.key === 'live' ? 'talk' : JOB_BG[info.job.type] || 'stage';
+        const pj = (st.projects || []).find(x => x.uid === sid);
+        if (pj || info.kind === 'proj') return pj && pj.kind === 'merch' ? 'photo' : 'talk';
+        return RUN_BG[sid] || RUN_BG[info.kind] || 'dance';
+    }
+    function renderRun(board) {
+        const st = R().get(), r = R(), d = Math.max(0, ui.day);
+        const tabs = r.DAYS.map((x, i) => `<span class="rawa-run-tab${i < d ? ' is-done' : i === d ? ' is-now' : ''}">${x}${i < d ? fa('fa-check') : ''}</span>`).join('');
+        const wins = st.members.map(m => {
+            const sid = m.sched[d], info = r.slotInfo(sid), dl = (ui.delta && ui.delta[m.id]) || [];
+            const doing = String(m.doing || info.name).replace(/中$/, '');
+            return `<div class="rawa-run-win" data-run="${esc(m.id)}">
+  <div class="rawa-run-cam is-${runBg(m, d)}"><div class="rawa-run-doll"><span class="rawa-doll-fallback">${esc(m.name.slice(-1))}</span></div><div class="rawa-bubble"></div></div>
+  <div class="rawa-run-card"><div class="rawa-run-name"><b>${esc(m.name)}</b><span class="rawa-run-act">${fa(info.icon)}${esc(doing)}</span></div>
+  <div class="rawa-stats rawa-run-d">${dl.length ? dl.map(x => statBar(x.k, m[x.k] || 0, x.v)).join('') : '<span class="rawa-run-none">—</span>'}</div></div>
+</div>`;
+        }).join('');
+        board.innerHTML = `
+<div class="rawa-run">
+  <h2 class="rawa-run-day"><span>週${r.DAYS[d]}</span></h2>
+  <div class="rawa-run-tabs">${tabs}</div>
+  <div class="rawa-run-wins">${wins}</div>
+  <div class="rawa-run-foot"><span class="rawa-run-cost">今日支出 <b>${money(ui.spentToday || 0)}</b></span>
+    <button type="button" class="rawa-btn" data-act="pause">${fa(ui.paused ? 'fa-play' : 'fa-pause')}${ui.paused ? '繼續' : '暫停'}</button>
+    <button type="button" class="rawa-go-btn is-small" data-act="skip">${fa('fa-forward')}快轉</button></div>
+</div>`;
+        // 小人：每扇窗綁這個人的衣櫥角色，tick 照今天的動作畫
+        runDolls.clear();
+        st.members.forEach(m => {
+            const el = board.querySelector('[data-run="' + CSS.escape(m.id) + '"] .rawa-run-doll');
+            if (!el) return;
+            const slot = { el, c: null, id: m.id };
+            runDolls.set(m.id, slot);
+            Looks.char(m.look).then(c => { if (runDolls.get(m.id) === slot) slot.c = c; });
+        });
+    }
+    const runDolls = new Map();
+    function drawRun(t) {
+        runDolls.forEach((s, id) => {
+            if (!s.c || !s.el.isConnected) return;
+            const fx = ui.fx[id] || {};
+            let svg = '';
+            try { svg = s.c.frame({ view: 'front', t: t + s.el.offsetLeft / 300, motion: fx.motion || 'idle', expr: fx.expr || 'calm' }); } catch (e) { return; }
+            const fb = s.el.querySelector('.rawa-doll-fallback'); if (fb) fb.remove();
+            const old = s.el.querySelector(':scope > svg');
+            if (old) old.outerHTML = svg; else s.el.insertAdjacentHTML('afterbegin', svg);
+        });
+    }
+    // 拍立得的照片：有試鏡照用照片，沒有用衣櫥頭像（課表每一列的頭）
+    function paintPols(box) {
+        const st = R().get();
+        box.querySelectorAll('.rawa-tm-pol[data-face]').forEach(b => {
+            const x = st.members.find(m => m.id === b.dataset.face);
+            if (!x) return;
+            const put = (html) => { const el = b.querySelector('.rawa-pol-pic'); if (el && html && b.isConnected) el.innerHTML = html; };
+            if (x.photo) Photos.url(x.photo).then(u => { if (u) put(`<img src="${esc(u)}" alt="">`); else if (x.look) Looks.face(x.look, moodExpr(x)).then(put); });
+            else if (x.look) Looks.face(x.look, moodExpr(x)).then(put);
+        });
     }
 
     // 待排區：一塊一種顏色（通告梅紫、成員請求玫瑰、約見面薄荷、企劃奶杏），寬度照天數
@@ -1155,17 +1216,24 @@ ${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新�
         closeSheet();
         const rep = r.newReport(), plan = r.weekPlan();
         renderAll();
+        const STATS = ['vocal', 'dance', 'charm', 'sta', 'mood', 'trust'];
         for (let d = 0; d < 6; d++) {
             if (!root) return;
             ui.day = d;
+            const before = {}, spent0 = rep.spent || 0;
+            r.get().members.forEach(m => { before[m.id] = STATS.map(k => m[k]); });
             const fx = r.stepDay(d, rep);
             ui.fx = {}; fx.forEach(f => { ui.fx[f.id] = f; });
+            ui.delta = {};
+            r.get().members.forEach(m => { const b = before[m.id] || []; ui.delta[m.id] = STATS.map((k, i) => ({ k, v: (m[k] || 0) - (b[i] || 0) })).filter(x => x.v).slice(0, 3); });
+            ui.spentToday = (rep.spent || 0) - spent0;
             renderAll();
             showFx(fx);
             if (plan.eventDay === d) { ui.skip = false; await eventSheet(plan.event, rep); if (!root) return; renderAll(); }
-            await wait(ui.skip ? 140 : 1400);
+            await wait(ui.skip ? 140 : 2000);
+            while (ui.paused && !ui.skip && root) await wait(200);
         }
-        ui.day = -1; ui.fx = {};
+        ui.day = -1; ui.fx = {}; ui.delta = {}; ui.paused = false; runDolls.clear();
         const done = r.endWeek(rep);
         ui.running = false;
         ui.room = true; ui.place = 'office';   // 週日回辦公室
@@ -1175,6 +1243,8 @@ ${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新�
     function showFx(fx) {
         const m = cur();
         fx.forEach(f => {
+            const rw = !ui.room && root.querySelector('[data-run="' + CSS.escape(f.id) + '"] .rawa-bubble');
+            if (rw && f.bubble) { rw.textContent = f.bubble; rw.classList.add('is-on'); setTimeout(() => rw.classList.remove('is-on'), 1600); }
             const d = dolls.get(f.id);
             if (d) {
                 const b = d.el.querySelector('.rawa-bubble');
@@ -1687,7 +1757,8 @@ ${bondMarks(p)}</span>`;
             }
             case 'close-game': close(); break;
             case 'go': runWeek(); break;
-            case 'skip': ui.skip = true; break;
+            case 'skip': ui.skip = true; ui.paused = false; break;
+            case 'pause': ui.paused = !ui.paused; renderBoard(); break;
             case 'fold': ui.room = true; renderAll(); break;
             case 'unfold': ui.room = false; renderAll(); break;
             case 'all': openAll(); break;
@@ -1725,10 +1796,16 @@ ${bondMarks(p)}</span>`;
         const b = R().trayBlocks().find(x => x.id === id);
         return b && b.who && b.who.length && !b.who.includes(ui.sel) ? b.who[0] : null;
     }
+    // 這塊方塊能不能放到這個人：有指定是誰的（成員請求）只能放那個人
+    function blockFor(id, mid) { const b = R().trayBlocks().find(x => x.id === id); return !b || !b.who || !b.who.length || b.who.includes(mid); }
     function onDown(e) {
         if (ui.running || !e.target.closest) return;
         const blk = e.target.closest('[data-block]');
         const cell0 = e.target.closest('.rawa-day[data-day]');
+        if (cell0 && cell0.dataset.mid && cell0.dataset.mid !== ui.sel) {
+            if (ui.pick && !blockFor(ui.pick, cell0.dataset.mid)) { toast('這塊只能排給提出的人', 'bad'); return; }
+            ui.sel = cell0.dataset.mid;
+        }
         const m0 = cur();
         if (blk && !blk.disabled) {
             e.preventDefault();
@@ -1762,7 +1839,7 @@ ${bondMarks(p)}</span>`;
         if (!ui.painting || !root) return;
         const cell = dayAt(e.clientX, e.clientY);
         const m = cur();
-        if (cell && m) R().paint(m.id, +cell.dataset.day, ui.brush);
+        if (cell && m && (!cell.dataset.mid || cell.dataset.mid === m.id)) R().paint(m.id, +cell.dataset.day, ui.brush);
     }
     function dragMove(e) {
         const g = ui.drag;
@@ -1783,7 +1860,8 @@ ${bondMarks(p)}</span>`;
         g.ghost.style.left = (e.clientX - rr.left) + 'px';
         g.ghost.style.top = (e.clientY - rr.top) + 'px';
         const cell = dayAt(e.clientX, e.clientY);
-        const over = cell ? +cell.dataset.day : null;
+        if (cell && cell.dataset.mid && cell.dataset.mid !== ui.sel && blockFor(g.id, cell.dataset.mid)) { ui.sel = cell.dataset.mid; g.over = null; }
+        const over = cell && (!cell.dataset.mid || cell.dataset.mid === ui.sel) ? +cell.dataset.day : null;
         if (over !== g.over) { g.over = over; renderBoard(); }
     }
     function onUp(e) {
@@ -1805,7 +1883,7 @@ ${bondMarks(p)}</span>`;
             return;
         }
         const cell = e && dayAt(e.clientX, e.clientY);
-        if (cell && m) {
+        if (cell && m && (!cell.dataset.mid || cell.dataset.mid === m.id)) {
             if (!R().placeBlock(g.id, m.id, +cell.dataset.day)) { toast('這一天放不下（要連著幾天、不能跨到週日、不能壓到別的方塊）', 'bad'); renderBoard(); }
         } else renderBoard();
     }
