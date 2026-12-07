@@ -261,6 +261,7 @@ const PHONE_FILES = [
     'os/os_room_blocks.js',  // 🧱 積木家具：JSON 積木清單投影成 SVG（BLOCK_FURNITURE；要排在 os_room_kit 後面）
     'os/os_room_homes.js',   // 🏢 擺好的整間：辦公室 1～3 級、練習室、宿舍（OFFICE_LV／DORM_HOME；要排在 os_room_blocks 後面）
     'os/os_room_dance.js',   // 💃 走位檔播放：照拍子算每人站哪、走還是跳（DANCE_SHOW）
+    'os/os_room_acts.js',    // 🧍 房間裡的人：動作、串法、坐位、跟家具排前後（OS_ROOM_ACTS；要排在 os_room_homes／os_room_live 後面）
     'os/os_room_gen.js',      // 📦 整房生圖引擎：包裹訂單→英文布置提示詞→空房母圖一次 inpaint（依賴 OS_ROOM_SVG/OS_IMAGE_MANAGER/OS_API）
     'os/os_landlord.js',      // 🏘️ 包租婆①：招租/入住/離線收租（依賴 OS_DB/OS_API/OS_PT/OS_ROOM_SVG/LobbyNpcs；設計書 docs/landlord_design.md）
     'os/os_blueprints.js',    // 📘 設計藍圖：整房風格商品（取代家具商城）＋訂製＋套用一條龍（依賴 OS_DB/OS_PT/OS_API/OS_ROOM_GEN/OS_LANDLORD）

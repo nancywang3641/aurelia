@@ -402,7 +402,7 @@
         var BF = win.BLOCK_FURNITURE, D = room.dims, at = opt.at || { x: 1.05, z: D.iF + 0.32 }   /* 預設洗衣機前面偏右（放後面會被晾衣架擋住） */, rot = opt.rot == null ? 0 : +opt.rot;
         var spec = laundryBasketSpec(opt), W = spec.w, Dp = spec.d, T = turnFrame(_F0, at.x, at.z, rot * Math.PI / 180);
         var F = { U: T.U, V: T.V, at: function (u, v, y) { return T.at(u - W / 2, v - Dp / 2, y); } };   // 積木座標原點在角落，自由擺用中心
-        var r = BF.build(room, spec, { frame: F, frameKey: JSON.stringify([at.x, at.z, rot, opt.clothes !== false]), fast: true });
+        var r = BF.build(room, spec, { frame: F, frameKey: JSON.stringify([at.x, at.z, rot, opt.clothes !== false]) });   // 不用 fast 貼圖：os_room_live 把 SVG 轉成圖時載不到 blob: 圖
         return Object.assign(r, { name: '洗衣籃', size: { w: W, l: Dp, h: spec.h }, _frame: F });
     }
     RF.laundryBasketSpec = laundryBasketSpec;

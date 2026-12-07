@@ -1409,7 +1409,7 @@
   var TRIP = { in: 0.42, out: 0.42, fade: 0.32 };
   function dormExit(room, opt) {
     var D = room.dims, xc = (D.iL + D.iR) / 2, gap = (D.iB - D.iF) - MAT.d - 0.03, along = (D.iR - D.iL - MAT.w) / 2 - gap;
-    var it = BF.build(room, MAT, { place: 'back', along: along, gap: gap, fast: true });
+    var it = BF.build(room, MAT, { place: 'back', along: along, gap: gap });   // 不用 fast 貼圖：os_room_live 把 SVG 轉成圖時載不到 blob: 圖
     if (window.OFFICE_WALLS && it.frame) it.svg = it.svg.replace(/<\/g>$/, window.OFFICE_WALLS.decals(room, it.frame, MAT_DECALS) + '</g>');
     it.size = { w: MAT.w, l: MAT.d, h: MAT.h };
     it.flat = true; it.depth = 999; it.footprint = [];
