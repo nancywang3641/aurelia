@@ -284,6 +284,14 @@
                             <div id="vision-mode-box"></div>
                         </div>
 
+                        <!-- 📜 前置指令卡：存幾份，下面模型分配每一列挑一份（沒挑＝跟著主／副模型那頁的） -->
+                        <div class="set-group" id="cot-card-group">
+                            <div class="set-label"><i class="fa-solid fa-scroll"></i> 前置指令卡</div>
+                            <div class="set-desc">存幾份前置指令，下面每件事可以挑要帶哪一份，或不帶。沒挑的照主模型、副模型那頁設的。</div>
+                            <div id="cot-card-list"></div>
+                            <div class="btn-test set-channel-add" id="cot-card-add"><i class="fa-solid fa-plus"></i> 新增一份</div>
+                        </div>
+
                         <div class="set-group" id="route-group">
                             <div class="set-label"><i class="fa-solid fa-shuffle"></i> 模型分配${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1458') : ''}</div>
                             <div id="route-table"></div>

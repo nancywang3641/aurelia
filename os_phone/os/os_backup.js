@@ -42,6 +42,8 @@
         // 叫模型、接口（含金鑰）
         'os_llm_channels',            // 我的通道
         'os_llm_routes',              // 哪件事走哪個模型
+        'os_cot_cards',               // 前置指令卡
+        'os_llm_cots',                // 哪件事帶哪份前置指令
         'os_vision_mode',             // 看圖三選一
         'os_vector_config',           // 向量記憶的接口
         'os_voice_input_config',      // 語音轉字

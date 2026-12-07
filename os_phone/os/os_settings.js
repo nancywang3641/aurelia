@@ -218,7 +218,7 @@
         { group: '手機',       id: 'weibo',        name: '微博',                       def: 'main' },
         { group: '手機',       id: 'tarot',        name: '占卜',                       def: 'main' },
         { group: '手機',       id: 'raw_people',   name: '素顏企劃・星探找來的人',     def: 'sec'  },   // 一批候選人（或開局那位）的名字、來歷、黎昂的評語、試鏡照長相一通（os_raw_agency_ui.js 的 People.write）
-        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫三首韓文歌詞一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
+        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫一首歌詞一通、紙上標記號改稿一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
         { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇的人',     def: 'sec'  },   // 週日去徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面和那場戲一通（os_raw_agency_ui.js 的 Meet.write，走 OS_SIDE_PLAY.ask 帶寫作預設）
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
@@ -276,8 +276,39 @@
         return _lsSet(LLM_ROUTES_KEY, JSON.stringify(routes || {}), '「模型分配」');
     }
 
+    // 📜 前置指令卡：她存好幾份前置指令（破甲那類），任務分流每一列挑一份。
+    //   沒挑＝跟著連線（主／副模型那頁設的那份，跟以前一樣）；'none'＝這件事不帶；卡片 id＝換成那張。
+    //   換的時機在 OS_API.chat（照 options.task）和 chatSecondary 入口；getConfigFor 回的設定也照這裡換（大總結自己插前置指令要用）
+    const COT_CARDS_KEY = 'os_cot_cards';         // [{id,name,text}]
+    const TASK_COTS_KEY = 'os_llm_cots';          // { 任務: 'none' | 卡片id }
+    function loadCotCards() {
+        try { const a = JSON.parse(localStorage.getItem(COT_CARDS_KEY) || '[]'); return Array.isArray(a) ? a.filter(c => c && c.id) : []; } catch (e) { return []; }
+    }
+    function saveCotCards(list) { return _lsSet(COT_CARDS_KEY, JSON.stringify(Array.isArray(list) ? list : []), '前置指令卡'); }
+    function loadTaskCots() {
+        try { const o = JSON.parse(localStorage.getItem(TASK_COTS_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; }
+    }
+    function saveTaskCots(map) { return _lsSet(TASK_COTS_KEY, JSON.stringify(map || {}), '「前置指令」分配'); }
+    // 這件事要換成哪份：null＝不換（跟著連線）、''＝不帶、字串＝那張卡的內容。卡被刪掉＝退回跟著連線
+    function taskCot(task) {
+        const t = LLM_TASKS.find(x => x.id === task);
+        if (!t) return null;
+        const m = loadTaskCots();
+        const pick = m[task] || (t.inherit ? m[t.inherit] : '');
+        if (!pick) return null;
+        if (pick === 'none') return '';
+        const c = loadCotCards().find(x => x.id === pick);
+        return c ? String(c.text || '') : null;
+    }
+    // _cotForced：自訂通道本來不插前置指令，她替這件事挑了卡就照插
+    function withTaskCot(task, cfg) {
+        const c = taskCot(task);
+        return c === null ? cfg : Object.assign({}, cfg, { customCot: c, customCotMap: {}, _cotForced: true });
+    }
+
     // 某件事實際該用哪組設定。指到已經被刪掉的通道就退回預設（不要整個不能跑）。
-    function getConfigForTask(task) {
+    function getConfigForTask(task) { return withTaskCot(task, _routeConfig(task)); }
+    function _routeConfig(task) {
         const t = LLM_TASKS.find(x => x.id === task);
         const routes = loadRoutes();
         const pick = routes[task] || (t ? t.def : 'main');
@@ -560,6 +591,11 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         getConfigFor: getConfigForTask,
         getRouteOverride: getRouteOverride,
         getChannels: loadChannels,
+        getCotCards: loadCotCards,
+        saveCotCards: saveCotCards,
+        getTaskCots: loadTaskCots,
+        saveTaskCots: saveTaskCots,
+        taskCot: taskCot,
         saveChannels: saveChannels,
         getRoutes: loadRoutes,
         saveRoutes: saveRoutes,
@@ -1484,6 +1520,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             function paintRoutes() {
                 const routes = loadRoutes();
                 const chans = loadChannels();
+                const cards = loadCotCards(), cots = loadTaskCots();
                 let _grp = '';
                 const _simsOn = !!((window.parent || window).OS_SIMS && (window.parent || window).OS_SIMS.active);
                 routeBox.innerHTML = LLM_TASKS.filter(function (t) { return !t.only || (t.only === 'sims' && _simsOn); }).map(function (t) {
@@ -1495,11 +1532,27 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                             return '<option value="' + esc(c.id) + '"' + (routes[t.id] === c.id ? ' selected' : '') + '>'
                                 + esc(c.name || '未命名通道') + '</option>';
                         })).join('');
+                    const cp = cots[t.id] || (t.inherit ? cots[t.inherit] : '') || '';
+                    const copts = ['<option value=""' + (!cp ? ' selected' : '') + '>前置：跟著連線</option>',
+                                   '<option value="none"' + (cp === 'none' ? ' selected' : '') + '>前置：不帶</option>']
+                        .concat(cards.map(function (c) {
+                            return '<option value="' + esc(c.id) + '"' + (cp === c.id ? ' selected' : '') + '>前置：' + esc(c.name || '未命名') + '</option>';
+                        })).join('');
                     return head + '<div class="set-row-line">'
                         + '<span class="set-row-name">' + t.name + '</span>'
-                        + '<select class="set-select set-row-sel" data-task="' + t.id + '">' + opts + '</select>'
+                        + '<span class="set-row-picks">'
+                        +   '<select class="set-select set-row-sel" data-task="' + t.id + '" aria-label="' + esc(t.name) + '走哪個模型">' + opts + '</select>'
+                        +   '<select class="set-select set-row-sel set-row-cot" data-cot-task="' + t.id + '" aria-label="' + esc(t.name) + '帶哪份前置指令">' + copts + '</select>'
+                        + '</span>'
                         + '</div>';
                 }).join('');
+                routeBox.querySelectorAll('select[data-cot-task]').forEach(function (sel) {
+                    sel.onchange = function () {
+                        const m = loadTaskCots(), k = sel.getAttribute('data-cot-task');
+                        if (sel.value) m[k] = sel.value; else delete m[k];
+                        saveTaskCots(m);
+                    };
+                });
                 routeBox.querySelectorAll('select[data-task]').forEach(function (sel) {
                     sel.onchange = function () {
                         const routes2 = loadRoutes();
@@ -1593,6 +1646,76 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     };
                 });
             }
+
+            // 📜 前置指令卡：一張一行（名字＋開頭幾個字），點開是名字、內容、抄主／副模型那份、刪掉
+            const cotBox = container.querySelector('#cot-card-list');
+            const cotAdd = container.querySelector('#cot-card-add');
+            const cotOpen = new Set();
+            const cotSum = function (c) {
+                const head = String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+                return '<span class="set-adv-name">' + esc(c.name || '未命名') + '</span>'
+                    + '<span class="set-adv-now">' + esc(head || '空的') + '</span>'
+                    + '<i class="fa-solid fa-chevron-down set-adv-chev"></i>';
+            };
+            function paintCots() {
+                if (!cotBox) return;
+                const list = loadCotCards();
+                cotBox.innerHTML = list.length ? list.map(function (c) {
+                    return '<details class="set-adv set-channel-fold" data-cot="' + esc(c.id) + '"' + (cotOpen.has(c.id) ? ' open' : '') + '>'
+                        + '<summary class="set-adv-sum">' + cotSum(c) + '</summary>'
+                        + '<div class="set-channel">'
+                        + '<input class="set-input cot-name" placeholder="名字（例如 寫小說用、不帶）" value="' + esc(c.name) + '">'
+                        + '<textarea class="set-input set-adv-cot cot-text" rows="7" placeholder="貼上要放在訊息最前面的前置指令">' + esc(c.text) + '</textarea>'
+                        + '<div class="set-channel-row">'
+                        +   '<div class="btn-test cot-from" data-from="main">抄主模型那份</div>'
+                        +   '<div class="btn-test cot-from" data-from="sec">抄副模型那份</div>'
+                        +   '<div class="btn-test cot-del">刪掉</div>'
+                        + '</div></div></details>';
+                }).join('') : '<div class="set-desc">還沒有前置指令卡。</div>';
+                cotBox.querySelectorAll('[data-cot]').forEach(function (d) {
+                    const id = d.getAttribute('data-cot');
+                    d.addEventListener('toggle', function () { if (d.open) cotOpen.add(id); else cotOpen.delete(id); });
+                    const save = function () {
+                        const l = loadCotCards(), c = l.find(function (x) { return x.id === id; });
+                        if (!c) return;
+                        c.name = d.querySelector('.cot-name').value.trim();
+                        c.text = d.querySelector('.cot-text').value;
+                        saveCotCards(l);
+                        d.querySelector('.set-adv-sum').innerHTML = cotSum(c);
+                        paintRoutes();
+                    };
+                    d.querySelector('.cot-name').onchange = save;
+                    d.querySelector('.cot-text').onchange = save;
+                    d.querySelectorAll('.cot-from').forEach(function (b) {
+                        b.onclick = function () {
+                            // 抄主／副模型頁上現在顯示的那份（主模型每個連接預設各一份，頁面上就是現在這個預設的）
+                            const src = container.querySelector(b.getAttribute('data-from') === 'sec' ? '#sec-custom-cot' : '#os-custom-cot');
+                            const v = src ? src.value : '';
+                            if (!v.trim()) { AUI.toast('那邊的前置指令是空的'); return; }
+                            d.querySelector('.cot-text').value = v;
+                            save();
+                        };
+                    });
+                    d.querySelector('.cot-del').onclick = async function () {
+                        const l = loadCotCards(), c = l.find(function (x) { return x.id === id; });
+                        if (!c) return;
+                        if (!(await AUI.confirm('刪掉前置指令卡「' + (c.name || '未命名') + '」？挑了這張的項目會退回跟著連線。', { danger: true }))) return;
+                        if (!saveCotCards(l.filter(function (x) { return x.id !== id; }))) return;
+                        const m = loadTaskCots();
+                        Object.keys(m).forEach(function (k) { if (m[k] === id) delete m[k]; });
+                        saveTaskCots(m);
+                        paintCots(); paintRoutes();
+                    };
+                });
+            }
+            if (cotAdd) cotAdd.onclick = function () {
+                const l = loadCotCards(), nid = 'cot_' + Date.now().toString(36);
+                l.push({ id: nid, name: '', text: '' });
+                if (!saveCotCards(l)) return;
+                cotOpen.add(nid);
+                paintCots(); paintRoutes();
+            };
+            paintCots();
 
             if (addBtn) addBtn.onclick = function () {
                 const list = loadChannels();

@@ -401,6 +401,10 @@
 .set-row-name { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--os-ink); }
 /* 下拉一律同寬：名字長短不一，下拉跟著縮放的話整張表對不齊 */
 .set-row-sel { flex: 0 0 45%; max-width: 45%; }
+/* 任務分流一列右邊兩格疊著：走哪個模型、帶哪份前置指令 */
+.set-row-picks { flex: 0 0 45%; max-width: 45%; display: flex; flex-direction: column; gap: 4px; }
+.set-row-picks .set-row-sel { flex: none; max-width: 100%; width: 100%; }
+.set-row-cot { opacity: .85; }
 .set-channel { border: 1px solid rgba(var(--os-ink-rgb), 0.12); border-radius: 6px; padding: 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
 .set-channel-row { display: flex; gap: 6px; align-items: center; }
 .set-channel-row .set-input { flex: 1; }

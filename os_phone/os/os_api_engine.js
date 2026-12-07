@@ -1448,7 +1448,8 @@
             // 副模型自訂前置指令（破甲）：在入口統一以 system 插最前 → 不分派發路徑（直連/跟隨/🍎）都生效。
             // 插完就把欄位拿掉，免得 🍎 generateRaw 路徑照 config.customCot 再插一次（雙重注入）。
             try {
-                const _secCot = secConfig.customCot;
+                const _picked = (options && options.task && win.OS_SETTINGS && win.OS_SETTINGS.taskCot) ? win.OS_SETTINGS.taskCot(options.task) : null;
+                const _secCot = _picked === null ? secConfig.customCot : '';
                 if (_secCot && String(_secCot).trim()) {
                     messages = [{ role: 'system', content: String(_secCot) }, ...(messages || [])];
                 }
@@ -1499,7 +1500,15 @@
                             top_p: _ov.top_p, frequency_penalty: _ov.frequency_penalty, presence_penalty: _ov.presence_penalty, apiFormat: _ov.apiFormat } : {});
                     }
                 } catch (e) {}
-            } else if (!(options && options.task)) {
+            }
+            // 📜 這件事挑了前置指令卡（或不帶）：不管走主、副還是通道，都換成那一份（noRoute 的小機也照她挑的）
+            if (options && options.task) {
+                try {
+                    const _tc = (win.OS_SETTINGS && win.OS_SETTINGS.taskCot) ? win.OS_SETTINGS.taskCot(options.task) : null;
+                    if (_tc !== null) config = Object.assign({}, config, { customCot: _tc, customCotMap: {}, _cotForced: true });
+                } catch (e) {}
+            }
+            if (!(options && options.task)) {
                 // 沒帶 task：控制台只能記成「沒有標記的」，也吃不到分流設定。新功能要在 os_settings 的 LLM_TASKS 加一列再帶上 task。
                 //   🚨 帶了 task、只是 noRoute（小機）的不算：以前跟沒帶 task 共用這個 else，小機每一通都誤報
                 console.warn('[OS_API] 這一通沒有說是哪件事（options.task），控制台會記成沒有標記：', (config && config.route) || (options && options.label) || '');
@@ -1794,7 +1803,7 @@
                 //   自訂通道不帶（跟分流那邊一致）；副模型那份 chatSecondary 已經插過。
                 //   副模型也插：chatSecondary 入口插過的已把 customCot／customCotMap 拿掉，到這裡是空的不會重複；
                 //   經分流直接進 chat() 的副模型設定還帶著那份，就在這裡插。
-                if (!useSystemApi && !config._channel) {
+                if (!useSystemApi && (!config._channel || config._cotForced)) {
                     const _cm = config.customCotMap || {};
                     const _ck = (config.stProfileId && String(config.stProfileId).trim()) ? String(config.stProfileId) : '__none__';
                     const _cc = (_ck in _cm) ? (_cm[_ck] || '') : (config.customCot || '');
