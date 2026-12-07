@@ -275,6 +275,8 @@
             (song.sound ? VOICE_LOCK[team] : VOICE[team] + (many ? ' Another member raps part of the second verse with a cool, laid-back flow.' : '')) + ' ' + lang.sing,
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics that are simple, catchy and self-assured, cool and grounded, with a short hook repeated in the chorus.',
+            !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
+            !song.lyrics && song.images ? 'Work these concrete images into the verses: ' + song.images.replace(/\s+/g, ' ').trim() + '.' : '',
             'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
             song.lyrics ? 'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.'
                 : 'Structure: intro, verse, chorus, verse, chorus, bridge, final chorus, about two and a half minutes. Polished studio demo.',
@@ -344,27 +346,32 @@
         ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
     }
     // 機器自己寫詞時它看不懂中文：她寫的要先變成英文的曲風描述（連歌在唱什麼、什麼語氣都交代進去）
+    // 讓機器連詞一起寫：TRI 先整理一通（曲風描述＋副歌那句＋幾個具體畫面），詞還是讓唱歌那台配著旋律自己寫。
+    //   只給方向它寫出來的詞很空；整首詞都給它又會塞死、節奏亂。所以只定一句 hook 和幾個畫面，其他行它自己斷、自己押
     function autoAsk() {
-        const st = S.R.get(), { mood, pace } = feel();
+        const st = S.R.get(), { mood, pace } = feel(), sp = S.spark, L = LANGS[S.lang] || LANGS.ko;
         const sys = [
-            '你是製作人 TRI。經紀人用中文講了他想要的歌，整理成給唱歌那台機器的曲風描述。歌詞讓機器自己寫，所以描述裡也要交代歌在唱什麼、什麼語氣。',
+            '你是製作人 TRI。要替新人團錄一首 Demo，歌詞讓唱歌那台機器配著旋律自己寫。你先把要給它的東西整理好：曲風描述、副歌那一句、幾個要寫進歌裡的具體畫面。' + (wishOf() ? '經紀人用中文講了他想要的，照他說的整理。' : ''),
             SOUND_RULES,
-            '- 最後補一兩句英文交代歌詞：在唱什麼、什麼語氣，要簡單、好記、有態度；只給方向，不要照字面翻經紀人的話，也不要把題目直接當歌詞。',
-            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：他要的聲音、誰唱哪段、歌在唱什麼，哪些照他說的、哪些要從卡帶和旋鈕補。',
-            '想完只輸出：<sound>整段曲風描述（英文）</sound><title>中文歌名</title><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri>',
+            '- 曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣：簡單、好記、有態度；只給方向，不要照字面翻經紀人的話，也不要把題目直接當歌詞。',
+            '<hook> 是副歌那一句，機器每次副歌都會照唱：' + (L === LANGS.en ? '英文' : '韓文（可以夾一兩個英文字）') + '、短（' + (L === LANGS.en ? '8 個字以內' : '10 個音以內') + '）、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。',
+            '<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開；從這首的靈感和唱的人身上找，要看得到摸得到，不要抽象的詞。',
+            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：要的聲音、誰唱哪段、歌在唱什麼；副歌那句先想三個候選挑最順口的；哪些畫面最像這首。',
+            '想完只輸出：<sound>整段曲風描述（英文）</sound><hook>副歌那一句</hook><images>三、四個具體畫面（英文，逗號隔開）</images><title>中文歌名</title><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri>',
         ].join('\n');
         const user = [
-            '經紀人說：' + wishOf(),
-            '新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + (crew() ? '團員：' + crew() + '。' : ''),
-            '卡帶和旋鈕：' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。起點：' + soundBase(),
-        ].join('\n');
+            wishOf() ? '經紀人說：' + wishOf() : '',
+            '新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。唱的人：' + whoIs(S.member) + (crew() ? '團員：' + crew() + '。' : ''),
+            sp && sp.t ? '靈感：' + (sp.life ? '練習生最近的事——' : '') + sp.t + '（當個方向就好）' : '',
+            '卡帶和旋鈕：' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。起點：' + soundBase(),
+        ].filter(Boolean).join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
     }
     async function autoBrief() {
         if (S.briefing) return;
         const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
         S.briefing = true; S.autoSong = null;
-        triSay('我把你說的翻成機器聽得懂的。', { think: true });
+        triSay(wishOf() ? '我把你說的翻成機器聽得懂的。' : '我先替機器把方向定好。', { think: true });
         stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
         let raw = '';
         try {
@@ -376,7 +383,7 @@
         const g = (t) => { const m = String(raw || '').match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
         const sound = g('sound');
         if (!sound) { act2(); triSay('……沒聽懂你要什麼。再說一次？'); return; }
-        S.autoSong = { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound };
+        S.autoSong = { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), images: g('images') };
         triSay(g('tri') || '懂了。進去吧。');
         stage(`<div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="desk">${S.fa('fa-arrow-left')}回調音台</button><button type="button" class="rsd-go" data-go="auto-go">${S.fa('fa-microphone')}進棚</button></div>`);
     }
@@ -698,7 +705,7 @@
         if (!go) return;
         switch (go.dataset.go) {
             case 'write': act3(); break;
-            case 'auto': S.songs = null; if (wishOf()) autoBrief(); else act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, lang: S.lang, sound: soundBase() }); break;
+            case 'auto': S.songs = null; autoBrief(); break;
             case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
             case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
