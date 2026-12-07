@@ -84,8 +84,10 @@
 .rsd-scribble span, .rsd-wait span { width: 12px; height: 12px; border-radius: 50%; background: #f0cc8b; animation: rsd-bob 1s ease-in-out infinite; }
 .rsd-scribble span:nth-child(2), .rsd-wait span:nth-child(2) { animation-delay: .15s; } .rsd-scribble span:nth-child(3), .rsd-wait span:nth-child(3) { animation-delay: .3s; }
 @keyframes rsd-bob { 50% { translate: 0 -10px; opacity: .5; } }
-.rsd-papers { display: flex; gap: 18px; align-items: flex-start; justify-content: center; max-height: 100%; }
+/* 高度要寫死成舞台那麼高：沒寫的話紙的 max-height:100% 不算數，整張長到 TRI 的對話框底下 */
+.rsd-papers { display: flex; gap: 18px; align-items: flex-start; justify-content: center; height: 100%; }
 .rsd-paper { width: 230px; border-radius: 6px; background: #fbf3e8; color: #3d2532; box-shadow: 0 14px 28px #000b; background-image: repeating-linear-gradient(#fbf3e8 0 27px, #e7d6c8 27px 28px); transition: width .3s, transform .3s; animation: rsd-deal .5s both; display: flex; flex-direction: column; max-height: 100%; }
+.rsd-papers.is-still .rsd-paper { animation: none; }   /* 標記號會重畫整疊紙：只有第一次發牌才演 */
 .rsd-paper:nth-child(1) { rotate: -3deg; } .rsd-paper:nth-child(2) { rotate: 1.5deg; animation-delay: .1s; } .rsd-paper:nth-child(3) { rotate: -1deg; animation-delay: .2s; }
 .rsd-paper-top { display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; text-align: left; }
 .rsd-paper-top b { font-family: var(--rawa-serif); font-size: 20px; color: #8e2c40; }
@@ -96,11 +98,61 @@
 .rsd-paper.is-open { width: min(460px, 58vw); rotate: 0deg; }
 .rsd-lyric { overflow-y: auto; padding: 0 18px; flex: 1 1 auto; min-height: 0; }
 .rsd-sec { margin: 10px 0 2px; font-size: 12px; letter-spacing: .15em; color: #b08a6e; }
-.rsd-ln { margin: 0; line-height: 1.35; padding: 3px 0; }
-.rsd-ln span { display: block; font-size: 16px; }
-.rsd-ln small { display: block; font-size: 12px; color: #8a5a6f; }
+.rsd-ln { margin: 0; line-height: 1.35; padding: 1px 0; position: relative; }
+/* 每一行是一顆鈕：點了跳小單子（劃掉改寫／圈起來說一聲／擦掉）。寬度貼著字，圈圈和劃線才貼得住 */
+.rsd-ln-hit { position: relative; display: block; width: fit-content; max-width: 100%; padding: 2px 6px; margin-left: -6px; border-radius: 6px; text-align: left; cursor: pointer; transition: background .15s; }
+.rsd-ln-hit:hover, .rsd-ln.is-pop .rsd-ln-hit { background: #f1dcc6; }
+.rsd-ln-hit > span, .rsd-ln-hit > small { position: relative; display: block; width: fit-content; max-width: 100%; }
+.rsd-ln-hit > span { font-size: 16px; }
+.rsd-ln-hit > small { font-size: 12px; color: #8a5a6f; }
+/* 劃掉：紅筆歪歪的一條，新寫的那次從左畫到右 */
+.rsd-ln.is-edit .rsd-ln-hit > span, .rsd-ln.is-edit .rsd-ln-hit > small { opacity: .55; }
+.rsd-ln.is-edit .rsd-ln-hit > span::after, .rsd-ln.is-edit .rsd-ln-hit > small::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 6px; margin-top: -3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M0 4C20 2 40 5 60 3S90 2 100 3' fill='none' stroke='%23c0392b' stroke-width='2' vector-effect='non-scaling-stroke' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; transform-origin: left center; }
+.rsd-ln-hit.is-new > span::after { animation: rsd-strike .35s ease-out both; }
+.rsd-ln-hit.is-new > small::after { animation: rsd-strike .3s ease-out .25s both; }
+@keyframes rsd-strike { from { scale: 0 1; } }
+/* 圈起來：手畫的圈，沒有閉合 */
+.rsd-circle { position: absolute; left: -8px; right: -10px; top: -5px; bottom: -6px; width: calc(100% + 18px); height: calc(100% + 11px); overflow: visible; pointer-events: none; }
+.rsd-circle path { fill: none; stroke: #c0392b; stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.rsd-ln-hit.is-new .rsd-circle path { animation: rsd-draw .6s ease-out both; }
+@keyframes rsd-draw { from { stroke-dashoffset: 1; } }
+/* 旁邊寫的字：改寫是紅筆、備註是黃色便利貼、TRI 回的是藍綠筆 */
+.rsd-pen { display: block; margin: 0 0 4px 12px; font-style: normal; font-family: var(--rawa-serif); font-size: 15px; color: #b8323f; rotate: -.8deg; transform-origin: left; }
+.rsd-pen::before { content: "↳ "; }
+.rsd-pen.is-new { animation: rsd-write .7s steps(14, end) .45s both; }
+@keyframes rsd-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.rsd-sticky { display: inline-block; margin: 4px 0 6px 12px; padding: 4px 10px; font-style: normal; font-size: 14px; line-height: 1.45; color: #5a4210; background: #fff1a8; box-shadow: 0 2px 6px #0003; rotate: 1.2deg; max-width: calc(100% - 24px); }
+.rsd-sticky.is-new { animation: rsd-stick .35s cubic-bezier(.34, 1.56, .64, 1) .45s both; }
+@keyframes rsd-stick { from { opacity: 0; scale: .6; rotate: -6deg; } }
+.rsd-sticky.is-memo { display: block; margin: 8px 18px 0; width: fit-content; }
+.rsd-reply { margin: 0 0 4px 12px; font-family: var(--rawa-serif); font-size: 14px; color: #2f6b6b; }
+.rsd-paper > .rsd-reply { margin: 4px 18px 0; }
+/* TRI 改過的行：螢光筆畫過去 */
+.rsd-ln.is-changed .rsd-ln-hit > span { background: linear-gradient(transparent 52%, #ffe36eb3 52%, #ffe36eb3 92%, transparent 92%) no-repeat 0 0 / 100% 100%; }
+.rsd-ln.is-changed.is-new .rsd-ln-hit > span { animation: rsd-marker .6s ease-out both; }
+.rsd-ln.is-changed.is-new:nth-child(n+8) .rsd-ln-hit > span { animation-delay: .25s; }
+@keyframes rsd-marker { from { background-size: 0 100%; } }
+/* 點一行跳出來的小單子 */
+.rsd-pop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; padding: 6px; border-radius: 10px; background: #3d2532; box-shadow: 0 8px 18px #0006; animation: rsd-popin .18s ease-out both; }
+@keyframes rsd-popin { from { opacity: 0; translate: 0 -6px; } }
+.rsd-pop-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: #fbe9d8; }
+.rsd-pop-btn:hover { background: #ffffff1a; }
+.rsd-pop-btn.is-ok { background: #f0cc8b; color: #3d2532; }
+.rsd-pop-x { width: 40px; height: 40px; margin-left: auto; border-radius: 8px; color: #c9a8b4; }
+.rsd-pop-x:hover { background: #ffffff1a; }
+.rsd-pop-in { flex: 1 1 180px; min-width: 0; margin: 0; padding: 8px 10px; border: 0; border-radius: 8px; outline: none; font: inherit; font-size: 16px; color: #3d2532; background: #fbf3e8; }
+.rsd-pop-in, .rsd-book-title, .rsd-book-body { user-select: text; -webkit-user-select: text; }
+.rsd-paper .rsd-pop { margin: 6px 18px 0; }
+.rsd-lyric .rsd-pop { margin: 4px 0 8px; }
 .rsd-paper-tri { margin: 10px 18px; font-family: var(--rawa-serif); font-size: 14px; color: #6b3a4e; }
-.rsd-paper .rsd-go { margin: 0 18px 18px; align-self: flex-start; }
+.rsd-paper-tri.is-busy::after { content: "……"; display: inline-block; overflow: hidden; vertical-align: bottom; width: 2em; animation: rsd-dots 1.2s steps(3, end) infinite; }
+.rsd-paper.is-busy .rsd-lyric { opacity: .55; pointer-events: none; transition: opacity .3s; }
+.rsd-paper-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 18px 14px; }
+.rsd-paper .rsd-go { min-height: 44px; padding: 0 16px; font-size: 16px; gap: 8px; }
+.rsd-paper-small { display: flex; flex-wrap: wrap; gap: 4px 10px; flex-basis: 100%; }
+.rsd-paper-small:empty { display: none; }
+.rsd-paper-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; font-size: 13px; color: #8a5a6f; }
+.rsd-paper-link:hover { color: #8e2c40; }
 .rsd-notebook { position: absolute; right: 26px; top: 76px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 16px; border-radius: 4px 12px 12px 4px; background: #4a2a3a; color: #f5d4c8; font-family: var(--rawa-serif); box-shadow: inset 6px 0 0 #2a1620, 0 8px 18px #000a; }
 .rsd-book { width: min(560px, 92%); padding: 22px 24px; border-radius: 6px 14px 14px 6px; background: #fbf3e8; color: #3d2532; box-shadow: inset 14px 0 0 #e3cdb9, 0 20px 40px #000c; display: flex; flex-direction: column; gap: 12px; }
 .rsd-book-title, .rsd-book-body { font: inherit; color: #3d2532; background: transparent; border: 0; border-bottom: 1px solid #d9c2ae; padding: 6px 2px; margin: 0; outline: none; }
@@ -144,10 +196,16 @@
     .rsd-tape { width: 132px; height: 84px; }
     .rsd-knobs { gap: 18px; }
     .rsd-papers { flex-direction: column; align-items: stretch; width: 100%; gap: 10px; overflow-y: auto; }
-    .rsd-paper, .rsd-papers.has-open .rsd-paper:not(.is-open), .rsd-paper.is-open { width: 100%; rotate: 0deg !important; }
+    .rsd-paper, .rsd-papers.has-open .rsd-paper:not(.is-open), .rsd-paper.is-open { width: 100%; rotate: 0deg; }
     .rsd-papers.has-open .rsd-paper:not(.is-open) { display: none; }
-    .rsd-notebook { right: 10px; top: 64px; }
+    /* 手機：歌詞本鈕排在紙上面（浮著會蓋到第一張紙的標題），打開一張紙時收起來 */
+    .rsd-stage:has(> .rsd-papers) { flex-direction: column; justify-content: flex-start; gap: 8px; }
+    .rsd-stage > .rsd-papers { height: auto; flex: 1 1 auto; min-height: 0; }
+    .rsd-notebook { position: static; order: -1; align-self: flex-end; flex-shrink: 0; }
+    .rsd-stage:has(> .rsd-papers.has-open) > .rsd-notebook { display: none; }
+    .rsd-pop-btn, .rsd-pop-x { min-height: 44px; } .rsd-pop-x { width: 44px; }
+    .rsd-paper-link { min-height: 44px; }
     .rsd-singer { height: 50%; bottom: 24%; left: 62%; }
     .rsd-dir { min-height: 48px; padding: 0 16px; font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .rsd *, .rsd *::before, .rsd *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .rsd *, .rsd *::before, .rsd *::after { animation: none; transition: none; } }

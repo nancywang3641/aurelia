@@ -2,8 +2,8 @@
 // [檔案] os_raw_studio.js（素顏企劃・錄音室：跟製作人 TRI 窩一晚做出一首真的 Demo）
 //   OS_RAW_STUDIO.open({ root, R, member, team, toast, fa, esc, onClose })；close()；busy()
 //   五幕：①抽靈感卡（先抽練習生的生活碎片 OS_RAW.sparks()，不夠才用 SPARKS） ②調音台（插卡帶、轉兩顆旋鈕）③TRI 寫三首詞挑一首（或自己的歌詞本）④進棚（玻璃後面唱、給指示的小遊戲，
-//   真的歌這時在背景生）⑤試聽、定稿、CD 盒。畫面上只有東西和人：沒有輸入欄位（自己的歌詞本除外）、沒有數字、沒有模型名和價錢。
-//   叫模型：第三幕一通文字（task raw_studio，走 OS_SIDE_PLAY.ask、不帶寫作預設）；第四幕一首歌（fal 上的 Lyria 3 Pro，
+//   真的歌這時在背景生）⑤試聽、定稿、CD 盒。畫面上只有東西和人：沒有輸入欄位（自己的歌詞本、在歌詞紙上寫記號那一格除外）、沒有數字、沒有模型名和價錢。
+//   叫模型：第三幕一通文字（task raw_studio，走 OS_SIDE_PLAY.ask、不帶寫作預設）；紙上標完記號按「交給 TRI 改」再一通（同一個 task）；第四幕一首歌（fal 上的 Lyria 3 Pro，
 //   金鑰讀 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把）。一個按鈕一通，失敗不自己重叫。
 //   歌存在獨立的 IndexedDB raw_studio／songs（鍵＝歌的 id），存檔只記 st.demo.song 的文字資料。
 //   畫面分三層視差（back 錄音間、singer 人、front 窗框＋控音台），跟封面同一套：指標移動才跑 rAF，停了就收，觸控不跑。
@@ -126,10 +126,10 @@
     }
 
     // ── 第三幕：TRI 寫三首詞（一通）
+    function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
     function lyricAsk() {
         const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
-        const mood = S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔';
-        const pace = S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速';
+        const { mood, pace } = feel();
         return [
             '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫三首不同方向的韓文歌詞，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
             (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '歌就寫這件事和這份心情，但歌詞裡不要出現他的名字。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
@@ -151,6 +151,37 @@
             return '';
         });
         return out.slice(0, 3);
+    }
+    // ── 第三幕的改稿：紙上的記號（劃掉改寫／圈起來的備註／整首一句）整張交給 TRI，一通改完
+    const lineArr = (t) => String(t || '').split('\n');
+    const isSec = (l) => /^\s*\[.+\]\s*$/.test(l);
+    function reviseAsk(s, marks) {
+        const st = S.R.get(), K = lineArr(s.lyrics), Z = lineArr(s.zh), { mood, pace } = feel();
+        const items = marks.map((m, k) => {
+            const kr = (K[m.ln] || '').trim(), z = (Z[m.ln] || '').trim();
+            return (k + 1) + '. 「' + kr + '」' + (z && !isSec(z) ? '（' + z + '）' : '') + (m.kind === 'edit'
+                ? ' → 劃掉了，旁邊寫：改成這個意思「' + m.text + '」'
+                : ' → 圈起來，旁邊寫：「' + m.text + '」（說不清楚哪裡怪，由你判斷怎麼改）');
+        });
+        if (s.memo) items.push((marks.length + 1) + '. 整首：「' + s.memo + '」');
+        return [
+            '你是韓國流行音樂的作詞人。下面是你替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫的歌，曲風' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。經紀人在歌詞紙上做了記號，照記號把這首改好。',
+            '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
+            '改法：',
+            '- 每個記號都要回應。劃掉改寫的，照那個意思寫成能唱的韓文，音節數跟原句差不多、跟前後句接得上；圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
+            '- 沒做記號的行盡量不動，只有為了接上改過的句子才動；段落和行數盡量照舊。副歌第一句改了的話，每一次重複的副歌一起改。',
+            '- 寫具體的畫面和動作，不要寫「夢想、翅膀、星星、永遠、奇蹟、命運、心跳」這類空泛的詞。',
+            '輸出格式（不要別的字）：',
+            '<song><title>歌名（不用改就照抄）</title><hook>副歌第一句（韓文）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>改好的整首韓文歌詞</lyrics><zh>每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 對這次改稿的一句話（中文、話少嘴毒、十五字內）</tri></song>',
+            '每個記號後面接一句 TRI 的回覆：<reply n="記號編號">中文、十五字內</reply>',
+            '經紀人做的記號：',
+            items.join('\n'),
+        ].join('\n');
+    }
+    function replyParse(raw) {
+        const out = {};
+        String(raw || '').replace(/<reply\s+n\s*=\s*["']?(\d+)["']?\s*>([\s\S]*?)<\/reply>/gi, (_, n, t) => { out[+n] = t.trim(); return ''; });
+        return out;
     }
 
     // ── 第四幕要唱的那一段（給唱歌那邊的英文描述＋歌詞）
@@ -229,20 +260,111 @@
         }
         S.songs = songs;
         S.openSong = -1;
+        S.pop = null; S.revising = false; S.dealt = false;
         triSay('三張。挑一張你敢讓他唱的。');
         paintSongs();
     }
+    // 紙上的記號：一行最多一個（edit＝劃掉改寫、note＝圈起來寫一句）；s.memo＝整首一句。點一行先跳小單子（S.pop）
+    const CIRCLE = '<svg class="rsd-circle" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M34 9C92-1 180 3 194 22C205 40 150 58 96 56C40 55 2 46 6 28C9 14 42 5 76 4"/></svg>';
+    function popHtml(mode, marked) {
+        if (mode === 'menu') return `<div class="rsd-pop">
+  <button type="button" class="rsd-pop-btn" data-mk="edit">${S.fa('fa-pen')}劃掉改寫</button>
+  <button type="button" class="rsd-pop-btn" data-mk="note">${S.fa('fa-circle-notch')}圈起來說一聲</button>
+  ${marked ? `<button type="button" class="rsd-pop-btn" data-mk="erase">${S.fa('fa-eraser')}擦掉</button>` : ''}
+  <button type="button" class="rsd-pop-x" data-mk="cancel" aria-label="不標了">${S.fa('fa-xmark')}</button>
+</div>`;
+        const ph = mode === 'edit' ? '想改成什麼意思？中文就好' : mode === 'memo' ? '整首聽起來怎麼樣？' : '哪裡怪怪的？說不清楚也沒關係';
+        return `<div class="rsd-pop is-write"><input class="rsd-pop-in" data-pop-in maxlength="80" placeholder="${ph}" enterkeyhint="done"><button type="button" class="rsd-pop-btn is-ok" data-mk="ok">寫上去</button><button type="button" class="rsd-pop-x" data-mk="cancel" aria-label="算了">${S.fa('fa-xmark')}</button></div>`;
+    }
     function zhLines(s) {
-        const a = String(s.lyrics || '').split('\n'), b = String(s.zh || '').split('\n');
-        return a.map((l, i) => /^\s*\[.+\]\s*$/.test(l) ? `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}</p>` : l.trim() ? `<p class="rsd-ln"><span>${S.esc(l)}</span><small>${S.esc(b[i] && !/^\s*\[/.test(b[i]) ? b[i] : '')}</small></p>` : '').join('');
+        const a = lineArr(s.lyrics), b = lineArr(s.zh), pop = S.pop;
+        return a.map((l, i) => {
+            if (isSec(l)) return `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}</p>`;
+            if (!l.trim()) return '';
+            const mk = (s.marks || []).find(m => m.ln === i), nw = S.fresh === i ? ' is-new' : '';
+            const chg = s.changed && s.changed.indexOf(i) >= 0 ? ' is-changed' + (S.freshRev ? ' is-new' : '') : '';
+            return `<div class="rsd-ln${mk ? ' is-' + mk.kind : ''}${chg}${pop && pop.ln === i ? ' is-pop' : ''}">
+  <button type="button" class="rsd-ln-hit${nw}" data-ln="${i}"><span>${S.esc(l)}</span><small>${S.esc(b[i] && !isSec(b[i]) ? b[i] : '')}</small>${mk && mk.kind === 'note' ? CIRCLE : ''}</button>
+  ${mk && mk.kind === 'edit' ? `<em class="rsd-pen${nw}">${S.esc(mk.text)}</em>` : ''}${mk && mk.kind === 'note' ? `<em class="rsd-sticky${nw}">${S.esc(mk.text)}</em>` : ''}
+  ${s.replies && s.replies[i] ? `<p class="rsd-reply">TRI：${S.esc(s.replies[i])}</p>` : ''}
+  ${pop && pop.ln === i ? popHtml(pop.mode, !!mk) : ''}
+</div>`;
+        }).join('');
+    }
+    function paperFoot(s) {
+        const n = (s.marks || []).length + (s.memo ? 1 : 0), pop = S.pop;
+        if (S.revising) return '<p class="rsd-paper-tri is-busy">TRI 拿著紅筆在改……</p>';
+        return `${s.memo ? `<em class="rsd-sticky is-memo${S.fresh === 'all' ? ' is-new' : ''}">整首：${S.esc(s.memo)}</em>` : ''}${s.memoReply ? `<p class="rsd-reply">TRI：${S.esc(s.memoReply)}</p>` : ''}
+  ${pop && pop.ln === 'all' ? popHtml('memo') : ''}
+  <p class="rsd-paper-tri">TRI：${S.esc(s.tri || '……')}</p>
+  <div class="rsd-paper-acts">
+    ${n ? `<button type="button" class="rsd-go" data-go="revise">${S.fa('fa-pen-nib')}交給 TRI 改（${n} 處）</button>` : ''}
+    <button type="button" class="rsd-go${n ? ' is-ghost' : ''}" data-go="sing">${S.fa('fa-microphone')}就唱這首</button>
+    <span class="rsd-paper-small">
+      ${s.memo || (pop && pop.ln === 'all') ? '' : `<button type="button" class="rsd-paper-link" data-go="memo">${S.fa('fa-note-sticky')}整首寫一句</button>`}
+      ${s.prev ? `<button type="button" class="rsd-paper-link" data-go="undo-rev">${S.fa('fa-rotate-left')}退回上一版</button>` : ''}
+    </span>
+  </div>`;
     }
     function paintSongs() {
-        const open = S.openSong;
-        stage(`<div class="rsd-papers${open >= 0 ? ' has-open' : ''}">${S.songs.map((s, i) => `<div class="rsd-paper${open === i ? ' is-open' : ''}">
+        const open = S.openSong, old = S.el.querySelector('.rsd-lyric'), top = old && S.painted === open ? old.scrollTop : 0;
+        const still = S.dealt; S.dealt = true;
+        stage(`<div class="rsd-papers${open >= 0 ? ' has-open' : ''}${still ? ' is-still' : ''}">${S.songs.map((s, i) => `<div class="rsd-paper${open === i ? ' is-open' : ''}${open === i && S.revising ? ' is-busy' : ''}">
   <button type="button" class="rsd-paper-top" data-song="${i}" aria-expanded="${open === i}"><b>${S.esc(s.title)}</b><span class="rsd-hook">${S.esc(s.hook)}</span><small>${S.esc(s.hookZh)}</small></button>
-  ${open === i ? `<div class="rsd-lyric">${zhLines(s)}</div><p class="rsd-paper-tri">TRI：${S.esc(s.tri || '……')}</p><button type="button" class="rsd-go" data-go="sing">${S.fa('fa-microphone')}就唱這首</button>` : ''}
+  ${open === i ? `<div class="rsd-lyric">${zhLines(s)}</div>${paperFoot(s)}` : ''}
 </div>`).join('')}</div>
 <button type="button" class="rsd-notebook" data-go="own">${S.fa('fa-book-open')}<span>我自己的歌詞本</span></button>`);
+        S.painted = open;
+        const ly = S.el.querySelector('.rsd-lyric');
+        if (ly && top) ly.scrollTop = top;
+        const pop = S.el.querySelector('.rsd-pop');
+        if (ly && pop && ly.contains(pop)) {   // 小單子被紙的下緣切掉就把紙往上捲一點（不用 scrollIntoView：會連外層 overflow:hidden 的框一起捲）
+            const d = pop.getBoundingClientRect().bottom - ly.getBoundingClientRect().bottom + 8;
+            if (d > 0) ly.scrollTop += d;
+        }
+        const inp = S.el.querySelector('[data-pop-in]');
+        if (inp) { const mk = S.pop && curSong() && (curSong().marks || []).find(m => m.ln === S.pop.ln && m.kind === S.pop.mode); inp.value = S.pop.ln === 'all' ? (curSong().memo || '') : mk ? mk.text : ''; inp.focus({ preventScroll: true }); }
+    }
+    const curSong = () => S.songs && S.songs[S.openSong];
+    function markSet(text) {
+        const s = curSong(), p = S.pop;
+        if (!s || !p) return;
+        text = String(text || '').trim();
+        if (p.ln === 'all') { s.memo = text; S.fresh = text ? 'all' : null; }
+        else {
+            s.marks = (s.marks || []).filter(m => m.ln !== p.ln);
+            if (text) { s.marks.push({ ln: p.ln, kind: p.mode, text }); s.marks.sort((a, b) => a.ln - b.ln); S.fresh = p.ln; }
+        }
+        S.pop = null;
+        if (text) triSay(p.mode === 'edit' ? pick(['劃掉了？行，我看你要什麼。', '嗯，這句我也不太滿意。', '……你字好醜。我看得懂就好。'], 1)[0] : p.ln === 'all' ? '整首的感覺，收到。' : pick(['圈起來了。我等一下看。', '說不清楚沒關係，我聽得出來。'], 1)[0]);
+        paintSongs();
+        S.fresh = null;
+    }
+    async function revise() {
+        const i = S.openSong, s = curSong();
+        if (!s || S.revising) return;
+        const marks = (s.marks || []).filter(m => m.text);
+        if (!marks.length && !s.memo) return;
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        S.revising = true; S.pop = null;
+        paintSongs();
+        triSay('紅筆給我。', { think: true });
+        let out = null, rep = {};
+        try {
+            if (!SP) throw new Error('nospeak');
+            const raw = await SP.ask([{ role: 'system', content: reviseAsk(s, marks) }], { task: 'raw_studio', preset: false, label: '錄音室改詞' });
+            out = lyricParse(raw)[0] || null; rep = replyParse(raw);
+        } catch (e) { console.warn('[RAW 錄音室] 改詞沒成功', e); }
+        if (!S || S.act !== 3) return;
+        S.revising = false;
+        if (!out || S.songs[i] !== s) { if (!out) triSay('……改不動。紙先還你，記號都還在。'); if (S.songs) paintSongs(); return; }
+        const oldK = lineArr(s.lyrics), newK = lineArr(out.lyrics), last = Math.max(0, newK.length - 1);
+        const changed = newK.map((l, j) => l.trim() && !isSec(l) && l.trim() !== (oldK[j] || '').trim() ? j : -1).filter(j => j >= 0);
+        const replies = {};
+        marks.forEach((m, k) => { if (rep[k + 1]) replies[Math.min(m.ln, last)] = rep[k + 1]; });
+        S.songs[i] = Object.assign(out, { marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, marks: s.marks, memo: s.memo } });
+        triSay(out.tri || '改好了。畫黃的是動過的。');
+        S.freshRev = true; paintSongs(); S.freshRev = false;
     }
     function ownBook() {
         S.openSong = -1;
@@ -355,7 +477,20 @@
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
         const tp = t.closest('[data-tape]'); if (tp) { S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape; S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.t + '。' + (S.tape.k === 'dark' ? '你膽子不小。' : S.tape.k === 'citypop' ? '老派，我喜歡。' : S.tape.k === 'band' ? '要真鼓，很吵喔。' : '亮晶晶的，行。')); return; }
         const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
-        const sg = t.closest('[data-song]'); if (sg) { const i = +sg.dataset.song; S.openSong = S.openSong === i ? -1 : i; paintSongs(); return; }
+        const sg = t.closest('[data-song]'); if (sg) {
+            const i = +sg.dataset.song; S.openSong = S.openSong === i ? -1 : i; S.pop = null;
+            if (S.openSong >= 0 && !S.markHint) { S.markHint = true; triSay('哪句不順眼就點它。劃掉、圈起來都行，標完整張推給我改。'); }
+            paintSongs(); return;
+        }
+        const ln = t.closest('[data-ln]'); if (ln && S.act === 3 && !S.revising) { const i = +ln.dataset.ln; S.pop = S.pop && S.pop.ln === i ? null : { ln: i, mode: 'menu' }; paintSongs(); return; }
+        const mk = t.closest('[data-mk]'); if (mk && S.pop) {
+            const k = mk.dataset.mk;
+            if (k === 'edit' || k === 'note') { S.pop.mode = k; paintSongs(); }
+            else if (k === 'ok') markSet((S.el.querySelector('[data-pop-in]') || {}).value);
+            else if (k === 'erase') { const s = curSong(); if (s) s.marks = (s.marks || []).filter(m => m.ln !== S.pop.ln); S.pop = null; paintSongs(); }
+            else { S.pop = null; paintSongs(); }
+            return;
+        }
         const dr = t.closest('[data-dir]'); if (dr) { answer(dr.dataset.dir); return; }
         const go = t.closest('[data-go]');
         if (!go) return;
@@ -363,7 +498,10 @@
             case 'write': act3(); break;
             case 'own': ownBook(); break;
             case 'back-songs': if (S.songs && S.songs.length) { triSay('三張。挑一張你敢讓他唱的。'); paintSongs(); } else act3(); break;
-            case 'sing': act4(S.songs[S.openSong]); break;
+            case 'sing': S.pop = null; act4(S.songs[S.openSong]); break;
+            case 'revise': revise(); break;
+            case 'memo': S.pop = { ln: 'all', mode: 'memo' }; paintSongs(); break;
+            case 'undo-rev': { const s = curSong(); if (s && s.prev) { S.songs[S.openSong] = Object.assign({}, s.prev); S.pop = null; triSay('退回去了。你確定？……隨你。'); paintSongs(); } break; }
             case 'sing-own': {
                 const title = (S.el.querySelector('[data-own="title"]') || {}).value || '', lyrics = (S.el.querySelector('[data-own="lyrics"]') || {}).value || '';
                 S.own = { title: title.trim(), lyrics: lyrics.trim() };
@@ -381,6 +519,12 @@
         }
     }
     function onKey(e) {
+        if (S && e.target.matches && e.target.matches('[data-pop-in]')) {
+            if (e.isComposing || e.keyCode === 229) return;   // 中文輸入法選字時的 Enter 不算送出
+            if (e.key === 'Enter') { e.preventDefault(); markSet(e.target.value); }
+            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); S.pop = null; paintSongs(); }
+            return;
+        }
         const d = e.target.closest && e.target.closest('[data-dial]');
         if (!d || !S) return;
         const k = d.dataset.dial, step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
