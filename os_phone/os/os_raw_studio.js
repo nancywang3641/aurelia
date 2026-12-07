@@ -183,8 +183,9 @@
             '2. 副歌第一句：先想三個候選，挑最好記、最像他會脫口唱出來的那句，說為什麼選它。',
             '3. 段落怎麼走：主歌一從哪個角度切進去、主歌二多讓人知道什麼、橋段怎麼轉；哪些事只暗示、不說破。',
             '4. 打一份草稿，自己唱一遍：哪幾句在照字面重述靈感、像翻譯、像在報告、跟他這個人無關、唱起來卡、押韻太死，逐句挑出來改掉；再數一次每段是不是剛好四行。',
+            SOUND_RULES,
             '想完之後只輸出定稿的那一首，格式如下（thinking 以外不要別的字）：',
-            '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
+            '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
         ].join('\n');
         const user = [
             '這次要的歌：',
@@ -194,7 +195,7 @@
                 ? '- 寫的事：' + (!sp.who || sp.who === m.name ? '他' : (other ? '同團的' : '') + '「' + sp.who + '」') + '最近經歷過的——' + (sp.from ? sp.from + '，' : '') + sp.t + '。' + (sp.heart ? '心裡沒說出口的是：「' + sp.heart + '」（讓你懂他，不要原句寫進歌詞）。' : '') + '歌詞裡不要出現名字。'
                 : '- 寫的事：「' + sp.t + '」這個畫面，放進他的生活裡寫。',
             other ? '- 「' + sp.who + '」是誰：' + whoIs(other) : '',
-            '- 聲音：' + tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。',
+            '- 聲音：' + tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。曲風描述的起點：' + soundBase(),
             '- 我要的：一聽就是他會唱的歌，用他的生活和他說話的口氣，不是一首換誰唱都一樣的歌。',
         ].filter(Boolean).join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -203,7 +204,7 @@
         const out = [];
         String(raw || '').replace(/<song>([\s\S]*?)<\/song>/gi, (_, b) => {
             const g = (t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
-            const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri') };
+            const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri'), sound: g('sound') };
             if (s.lyrics && s.title) { s.lang = S && S.lang || 'ko'; out.push(s); }
             return '';
         });
@@ -253,27 +254,38 @@
     }
 
     // ── 第四幕要唱的那一段（給唱歌那邊的英文描述＋歌詞）
-    function singPrompt(song) {
-        const tape = S.tape, team = S.R.get().team === 'girl' ? 'girl' : 'boy';
-        const f = S.fast, bpm = Math.max(66, Math.min(150, Math.round(f <= 0.5 ? 76 + (tape.bpm - 76) * (f / 0.5) : tape.bpm + (f - 0.5) * 28)));
+    // 卡帶＋兩顆旋鈕算出來的聲音起點。甜狠旋鈕＝心情詞（官方那張表裡的）＋大小調＋唱法：只寫形容詞壓不住曲風本身的情緒，調性要寫死
+    function soundBase() {
+        const tape = S.tape, f = S.fast;
+        const bpm = Math.max(66, Math.min(150, Math.round(f <= 0.5 ? 76 + (tape.bpm - 76) * (f / 0.5) : tape.bpm + (f - 0.5) * 28)));
         const cut = tape.en.indexOf('. '), genre = tape.en.slice(0, cut), kit = tape.en.slice(cut + 2);
-        // 甜狠旋鈕＝心情詞（官方那張表裡的）＋大小調＋唱法；只寫形容詞壓不住曲風本身的情緒，調性要寫死
         const K = S.sweet < 0.4 ? { mood: 'Bright, Emotional, warm and tender', key: 'in G major', sing: 'soft, breathy and intimate, opening up warmly in the chorus' }
             : S.sweet > 0.6 ? { mood: 'Dark, Ominous, tense and cold from start to finish, a darker take on the genre', key: 'in D minor', sing: 'dry, close-mic, restrained, cold and cynical, building intensity into the final chorus' }
             : { mood: 'Melancholic, Emotional, bittersweet', key: 'in A minor', sing: 'restrained in the verses, soaring in the chorus' };
         const groove = f < 0.4 ? 'slow, unhurried half-time feel' : f > 0.6 ? 'driving, energetic beat' : 'steady mid-tempo groove';
+        return ['In the style of ' + genre + '.', 'Mood: ' + K.mood + '.', kit + '.', bpm + ' BPM ' + K.key + ', ' + groove + '.', 'Delivery: ' + K.sing + '.'].join(' ');
+    }
+    // 唱歌那邊的整段：開頭類型、這首的聲音（寫詞那通寫的 song.sound，沒有就用起點）、人聲性別年紀、語言、長度。
+    //   性別、年紀、語言一律由這裡寫死，不交給模型（只寫 young male 會混女聲、兩種性別都提會唱成對唱）
+    function singPrompt(song) {
+        const team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
         const style = [
-            'Modern K-pop ' + team + ' group song in the style of ' + genre + '.',
-            'Mood: ' + K.mood + '.',
-            kit + '.',
-            bpm + ' BPM ' + K.key + ', ' + groove + '.',
-            VOICE[team] + ' Delivery: ' + K.sing + '. ' + lang.sing,
-            S.spark.en ? 'The song is about ' + S.spark.en + '.' : '',
+            'Modern K-pop ' + team + ' group song.',
+            String(song.sound || '').trim() || soundBase(),
+            VOICE[team] + ' ' + lang.sing,
+            S.spark && S.spark.en && !song.sound ? 'The song is about ' + S.spark.en + '.' : '',
             'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.',
         ].filter(Boolean).join('\n');
         return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
     }
+    // 曲風描述怎麼寫（寫詞那通、聽完說哪裡不對那通共用）。照 Lyria 官方提示指南的順序
+    const SOUND_RULES = [
+        '<sound> 是給唱歌那台機器的曲風描述：英文、60～110 個字、寫成幾句完整的句子，照這個順序：曲風和年代 → 心情（Dark、Ominous、Melancholic、Bright、Euphoric 這類詞）→ 主要樂器和它們怎麼搭（鼓、低音、主旋律）→ 速度（幾 BPM）和調性 → 人聲怎麼唱（唱法、力度從頭到尾怎麼走）。',
+        '- 聲音要像這個人、這件事：他是什麼樣的人、正在什麼地方做什麼、這首要讓人感覺到什麼，就寫成那樣的聲音；卡帶和旋鈕給的是起點，可以照這首調整。',
+        '- 不寫人聲的性別、年紀、語言（另外會補上），不寫真實的歌手、團名、歌名。',
+        '- 想避開的東西改成正面寫出想要的樣子，不寫 no、not、without（機器看不懂否定，寫了反而會加進去）。',
+    ].join('\n');
 
     // ── 畫面
     const $ = (k) => S && S.el.querySelector('[data-s="' + k + '"]');
@@ -447,7 +459,7 @@
         const changed = newK.map((l, j) => l.trim() && !isSec(l) && l.trim() !== (oldK[j] || '').trim() ? j : -1).filter(j => j >= 0);
         const replies = {};
         marks.forEach((m, k) => { if (rep[k + 1]) replies[Math.min(m.ln, last)] = rep[k + 1]; });
-        S.songs[i] = Object.assign(out, { lang: s.lang || out.lang, marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, marks: s.marks, memo: s.memo } });
+        S.songs[i] = Object.assign(out, { lang: s.lang || out.lang, sound: s.sound || out.sound || '', marks: [], memo: '', changed, replies, memoReply: s.memo ? rep[marks.length + 1] || '' : '', prev: { title: s.title, hook: s.hook, hookZh: s.hookZh, lyrics: s.lyrics, zh: s.zh, tri: s.tri, sound: s.sound, lang: s.lang, marks: s.marks, memo: s.memo } });
         triSay(out.tri || '改好了。畫黃的是動過的。');
         S.freshRev = true; paintSongs(); S.freshRev = false;
     }
@@ -537,13 +549,68 @@
   ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
   <div class="rsd-row">
     ${S.url ? `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button>` : ''}
-    ${saved ? `<button type="button" class="rsd-go is-ghost" data-go="again">${S.fa('fa-rotate-left')}重新做一首</button>` : `<button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}定稿</button>`}
+    ${saved ? `<button type="button" class="rsd-go is-ghost" data-go="again">${S.fa('fa-rotate-left')}重新做一首</button>` : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}定稿</button>`}
   </div>
 </div>`);
     }
+    const FIXES = [
+        { k: 'noisy', t: '太吵' }, { k: 'chill', t: '太悠閒' }, { k: 'happy', t: '太開心' }, { k: 'flat', t: '太單調' },
+        { k: 'slow', t: '太慢' }, { k: 'fast', t: '太快' }, { k: 'soft', t: '人聲太軟' }, { k: 'harsh', t: '人聲太兇' },
+    ];
+    function fixPanel() {
+        S.fix = { picks: [] };
+        triSay('哪裡不對？點幾個，或直接說。');
+        stage(`<div class="rsd-fix">
+  <div class="rsd-fix-chips">${FIXES.map(f => `<button type="button" class="rsd-chip" data-fix="${f.k}" aria-pressed="false">${f.t}</button>`).join('')}</div>
+  <input class="rsd-pop-in rsd-fix-in" data-fix-in maxlength="120" placeholder="還有呢？想要什麼感覺，自己說也行" enterkeyhint="send">
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="fix-cancel">${S.fa('fa-arrow-left')}算了</button><button type="button" class="rsd-go" data-go="fix-send">${S.fa('fa-headphones')}交給 TRI</button></div>
+</div>`);
+    }
+    function soundAsk(song, said) {
+        const st = S.R.get();
+        const sys = [
+            '你是製作人 TRI。經紀人聽完這首 Demo，說聲音哪裡不對勁。照他說的把曲風描述改好，讓下一次錄出來對勁。',
+            SOUND_RULES,
+            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：他說的不對勁，在聲音上是哪幾個東西造成的（哪個樂器、速度、混音的質感、唱法）；要拿掉什麼、換成什麼；其他對的地方留著。',
+            '想完只輸出：<sound>改好的整段曲風描述</sound><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri>',
+        ].join('\n');
+        const user = [
+            '這首：《' + (song.title || '首張 Demo') + '》，新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + (song.hookZh ? '副歌在唱：「' + song.hookZh + '」。' : ''),
+            '唱的人：' + whoIs(S.member),
+            S.spark && S.spark.t ? '寫的事：' + S.spark.t : '',
+            '現在的曲風描述：',
+            String(song.sound || '').trim() || soundBase(),
+            '經紀人聽完說：' + said,
+        ].filter(Boolean).join('\n');
+        return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+    }
+    async function fixSend() {
+        if (!S.fix || S.fix.busy) return;
+        const picks = FIXES.filter(f => S.fix.picks.indexOf(f.k) >= 0).map(f => f.t);
+        const own = ((S.el.querySelector('[data-fix-in]') || {}).value || '').trim();
+        if (!picks.length && !own) { triSay('你得說點什麼，我又不會讀心。'); return; }
+        const said = picks.concat(own ? [own] : []).join('；');
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        S.fix.busy = true;
+        triSay('……我再聽一次。', { think: true });
+        stage('<div class="rsd-wait"><span></span><span></span><span></span></div>');
+        let raw = '';
+        try {
+            if (!SP) throw new Error('nospeak');
+            raw = await SP.ask(soundAsk(S.song, said), { task: 'raw_studio', preset: false, label: '錄音室改聲音' });
+        } catch (e) { console.warn('[RAW 錄音室] 改聲音沒成功', e); }
+        if (!S || S.act !== 5 || !S.fix) return;
+        S.fix.busy = false;
+        const m = String(raw || '').match(/<sound>([\s\S]*?)<\/sound>/i), t = String(raw || '').match(/<tri>([\s\S]*?)<\/tri>/i);
+        if (!m || !m[1].trim()) { fixPanel(); triSay('……想不出來。等一下再問我。'); return; }
+        S.song = Object.assign({}, S.song, { sound: m[1].trim() });
+        S.fix = null;
+        triSay((t && t[1].trim()) || '改好了。再進去一次。');
+        stage(`<div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="fix-cancel">${S.fa('fa-arrow-left')}先不錄</button><button type="button" class="rsd-go" data-go="resing">${S.fa('fa-microphone')}照這樣重錄</button></div>`);
+    }
     function finalize() {
         const R = S.R, st = R.get(), r = S.result, song = S.song;
-        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, lang: song.lang || S.lang, spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
+        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
         st.demo.grade = r.grade;
         if (S.spark.life && R.useSpark) R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
@@ -578,6 +645,12 @@
             return;
         }
         const dr = t.closest('[data-dir]'); if (dr) { answer(dr.dataset.dir); return; }
+        const fx = t.closest('[data-fix]'); if (fx && S.fix) {
+            const k = fx.dataset.fix, i = S.fix.picks.indexOf(k);
+            if (i >= 0) S.fix.picks.splice(i, 1); else S.fix.picks.push(k);
+            fx.setAttribute('aria-pressed', String(i < 0)); fx.classList.toggle('is-on', i < 0);
+            return;
+        }
         const go = t.closest('[data-go]');
         if (!go) return;
         switch (go.dataset.go) {
@@ -599,6 +672,9 @@
                 break;
             }
             case 'resing': act4(S.song); break;
+            case 'fix': fixPanel(); break;
+            case 'fix-send': fixSend(); break;
+            case 'fix-cancel': S.fix = null; act5(S.take && S.take.blob); break;
             case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); go.innerHTML = S.fa('fa-pause') + '暫停'; S.el.classList.add('is-playing'); } else { a.pause(); go.innerHTML = S.fa('fa-play') + '播放'; S.el.classList.remove('is-playing'); } } break; }
             case 'final': finalize(); break;
             case 'again': S.songs = null; S.song = null; act1(); break;
@@ -606,6 +682,11 @@
         }
     }
     function onKey(e) {
+        if (S && e.target.matches && e.target.matches('[data-fix-in]')) {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter') { e.preventDefault(); fixSend(); }
+            return;
+        }
         if (S && e.target.matches && e.target.matches('[data-pop-in]')) {
             if (e.isComposing || e.keyCode === 229) return;   // 中文輸入法選字時的 Enter 不算送出
             if (e.key === 'Enter') { e.preventDefault(); markSet(e.target.value); }

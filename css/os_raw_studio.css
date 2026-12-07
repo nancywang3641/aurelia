@@ -176,6 +176,13 @@
 .rsd-dir:hover { background: #3a2140f2; transform: translateY(-3px); }
 .rsd-dir i { color: var(--rawa-gold); }
 
+/* 第五幕：聲音不對 → 點幾個或自己說 */
+.rsd-fix { width: min(560px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 22px 22px 20px; border-radius: 16px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: 0 20px 40px #000b; }
+.rsd-fix-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.rsd-chip { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #f0cc8b66; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 16px; background: #1d1124; }
+.rsd-chip:hover { border-color: #f0cc8b; }
+.rsd-chip.is-on { background: linear-gradient(180deg, #ffe3a8, #e8bd72); color: #4a2a14; border-color: transparent; }
+.rsd-fix-in { flex: none; width: 100%; box-sizing: border-box; }
 /* 第五幕：CD 盒 */
 .rsd-out { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .rsd-cd { position: relative; width: 240px; height: 216px; perspective: 900px; }

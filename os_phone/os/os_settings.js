@@ -218,7 +218,7 @@
         { group: '手機',       id: 'weibo',        name: '微博',                       def: 'main' },
         { group: '手機',       id: 'tarot',        name: '占卜',                       def: 'main' },
         { group: '手機',       id: 'raw_people',   name: '素顏企劃・星探找來的人',     def: 'sec'  },   // 一批候選人（或開局那位）的名字、來歷、黎昂的評語、試鏡照長相一通（os_raw_agency_ui.js 的 People.write）
-        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫一首歌詞一通、紙上標記號改稿一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
+        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫一首歌詞（連曲風描述）一通、紙上標記號改稿一通、聽完說聲音哪裡不對改曲風一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
         { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇的人',     def: 'sec'  },   // 週日去徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面和那場戲一通（os_raw_agency_ui.js 的 Meet.write，走 OS_SIDE_PLAY.ask 帶寫作預設）
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
