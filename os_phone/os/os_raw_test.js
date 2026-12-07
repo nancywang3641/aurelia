@@ -1,6 +1,7 @@
 // ----------------------------------------------------------------
 // [檔案] os_raw_test.js（素顏企劃・測試用的捷徑，整支獨立）
-//   封面右上多一顆燒瓶：把存檔直接改到某個進度，不用真的玩到那裡才看得到錄音室、公演、辦公室升級。
+//   封面右上多一顆燒瓶：把存檔直接改到某個進度，不用真的玩到那裡才看得到錄音室、公演、辦公室升級；
+//   還有一格存檔點（存在這台裝置的 localStorage，key rawa_test_snap），有成功失敗的事先存、不想要就回去。
 //   掛法：OS_RAW_UI.addTool（畫面那支只負責畫按鈕，不知道這支在做什麼）。
 //   正式上線前拿掉＝刪這支檔＋ index.js、index.html、sw.js 各一行登記，別的檔不用動。
 // ----------------------------------------------------------------
@@ -54,13 +55,40 @@
         doc.head.appendChild(el);
     }
 
+    // 存檔點：試鏡、公演、事件這種有成功失敗的，先存一份，結果不想要就回去。只存一格，存在這台裝置
+    const SNAP_KEY = 'rawa_test_snap';
+    function snapRead() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) { return null; } }
+    function snapSave(st) {
+        const rec = { at: Date.now(), week: st.week, data: JSON.parse(JSON.stringify(st)) };
+        const A = win.AUI || window.AUI, txt = JSON.stringify(rec);
+        return A && A.lsSet ? A.lsSet(SNAP_KEY, txt, '素顏企劃測試存檔點') !== false : (localStorage.setItem(SNAP_KEY, txt), true);
+    }
+    function snapLoad(st) {
+        const rec = snapRead();
+        if (!rec || !rec.data) return false;
+        Object.keys(st).forEach(k => { delete st[k]; });   // 規則層拿著同一個物件：換內容、不換物件
+        Object.assign(st, JSON.parse(JSON.stringify(rec.data)));
+        return true;
+    }
+    const hhmm = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
     function open(api) {
         style();
         const st = R() && R().get();
         if (!st || st.phase !== 'play') { api.toast('先選團開局'); return; }
         const body = api.sheet('測試捷徑', `<p class="rawa-note">直接改存檔，只給測試用。現在：${nowText(st)}</p>
+<p class="rawa-sec">存檔點</p>
+<div class="rawa-row"><button type="button" class="rawa-btn" data-rsnap="save">存在這裡</button><button type="button" class="rawa-btn" data-rsnap="load" ${snapRead() ? '' : 'disabled'}>回到存檔點${snapRead() ? `（第 ${snapRead().week} 週・${hhmm(snapRead().at)} 存的）` : '（還沒存）'}</button></div>
+<p class="rawa-sec">跳到某個進度</p>
 <div class="rawa-test-list">${PRESETS.map(p => `<button type="button" class="rawa-btn rawa-test-btn" data-rtest="${p.k}"><b>${p.name}</b><span>${p.desc}</span></button>`).join('')}</div>`);
         body.addEventListener('click', (e) => {
+            const sn = e.target.closest && e.target.closest('[data-rsnap]');
+            if (sn && !sn.disabled) {
+                const cur = R().get();
+                if (sn.dataset.rsnap === 'save') { if (snapSave(cur)) { api.closeSheet(); api.toast(`存好了：第 ${cur.week} 週`, 'good'); } return; }
+                if (snapLoad(cur)) { R().save(); R().emit(); api.closeSheet(); api.renderAll(); api.toast(`回到存檔點：第 ${cur.week} 週`, 'good'); }
+                return;
+            }
             const b = e.target.closest && e.target.closest('[data-rtest]');
             if (!b) return;
             const p = PRESETS.find(x => x.k === b.dataset.rtest), cur = R().get();

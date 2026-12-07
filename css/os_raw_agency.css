@@ -34,6 +34,8 @@
 .rawa-homebtn { position: absolute; left: 12px; top: 9px; z-index: 50; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; border: 1px solid #f0cc8b8c; background: #27172fee; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 17px; letter-spacing: .1em; box-shadow: 0 4px 14px #0009; }
 .rawa-homebtn:hover { border-color: var(--rawa-gold); color: #fff3dc; background: #3a2140f2; }
 .rawa-homebtn:active { scale: .96; }
+.rawa > .rawa-mask { padding-top: 62px; }   /* 窗一律從主頁鈕底下開始，手機上才不會壓到窗的標題 */
+.rawa > .rawa-mask.is-drawer { padding: 62px 0 0; }
 .rawa.is-home:not(:has(> .rawa-mask)) > .rawa-homebtn, .rawa:has(> .rawa-show) > .rawa-homebtn, .rawa:has(> .rawa-start) > .rawa-homebtn, .rawa:has(> .rawa-loading) > .rawa-homebtn { display: none; }
 .rawa-ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--rawa-sub); position: relative; }
 .rawa-ico:hover:not(:disabled) { color: var(--rawa-ink); border-color: var(--rawa-line); background: #ffffff0d; }
