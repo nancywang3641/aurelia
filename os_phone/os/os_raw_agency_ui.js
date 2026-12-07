@@ -707,15 +707,18 @@
         cam.classList.toggle('is-rehearsal', !(ui.room && (ui.place === 'dorm' || ui.place === 'office')));
         $('place').textContent = inOffice ? sceneName() : ui.room ? (ui.place === 'dorm' ? '宿舍' : '排練室') : (m && m.doing && ui.running ? m.doing : '排練室');
         $('office').hidden = !inOffice;
-        if (inOffice) {
+        if (inOffice && !ui.home) {   // 封面蓋著不蓋房間：離開封面、真的要看才蓋
             const lvKey = ui.place === 'office' ? String(R().officeLevel()) : null;
-            if (!office) { office = win.OS_RAW_OFFICE.create($('office'), { level: key.layout, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry, entryOk: isDoor }); office.room = key.id; }
+            // 辦公室、宿舍：小人專案那份正式碼現場算（os_raw_rooms.js → OS_ROOM_ACTS）；練習室的跳舞那段還沒搬過去，照舊走 os_raw_office.js
+            const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS, impl = RR && RR.supported(key.layout) ? 'rooms' : 'office';
+            if (office && office.impl !== impl) { const keepLast = office.lastOffice; office.destroy(); office = null; officeLast = keepLast; }
+            if (!office) { office = (impl === 'rooms' ? RR : win.OS_RAW_OFFICE).create($('office'), { level: key.layout, room: key.id, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry, entryOk: isDoor }); office.impl = impl; office.room = key.id; office.lastOffice = officeLast; }
             else if (office.room !== key.id) {
                 const upgraded = lvKey && office.lastOffice && office.lastOffice !== lvKey;
-                office.setLevel(key.layout, true); office.room = key.id;
+                office.setLevel(key.layout, true, key.id); office.room = key.id;
                 if (upgraded) toast('辦公室換了：' + R().OFFICE[R().officeLevel()].name, 'good');
             }
-            if (lvKey) office.lastOffice = lvKey;
+            if (lvKey) { office.lastOffice = lvKey; officeLast = lvKey; }
         }
         // 宿舍：客廳、兩間房、浴室（房門也點得進去）
         const dsw = $('dormsw');
@@ -771,7 +774,7 @@
         });
     }
     // 房間模式的三個地方（辦公室、排練室、宿舍）都用 os_raw_office.js 那套畫；拿不到（舊快取）就照舊用平面圖
-    let office = null;
+    let office = null, officeLast = null;
     const officeOn = () => ui.room && ['office', 'rehearsal', 'dorm'].includes(ui.place) && !!(win.OS_RAW_OFFICE || window.OS_RAW_OFFICE);
     // 宿舍：客廳、寢室（兩人一間，人多了才開下一間，最多 5 間）、淋浴間。寢室五間共用 os_raw_office.js 的 dorm_bed 那一份
     const DORM_PER_ROOM = 2;
