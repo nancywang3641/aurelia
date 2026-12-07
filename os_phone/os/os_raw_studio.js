@@ -138,66 +138,51 @@
         return blob;
     }
 
-    // ── 第三幕：TRI 寫三首詞（一通）
-    // 寫詞、改稿共用。
-    //   逐條清單（每行要具體物品、時間、同韻）模型會每一行照打勾；只寫「講話口氣、一句一件事、可以不用比喻」又會把靈感逐字翻成日記。
-    //   所以：靈感是背景不是劇情、句子要有態度和潛台詞、隔句押並留長母音、每段剛好四行（短段唱的那邊會重複歌詞補小節）
+    // ── 第三幕：TRI 寫一首詞（一通，連這首的曲風描述）
+    // 寫詞、改稿共用。舞曲聽的是順不順、好不好跟著唱，不是含意：
+    //   寫成規格書（體現背景、潛台詞、一個比喻延伸到底）模型會照單全收，寫成押韻的說明書；文字模型又聽不到拍子，一行塞太多字，
+    //   唱的那邊只好把旋律拉扯變形。所以只管：每行短、副歌重複的短句、意思簡單、每段剛好四行（短段唱的那邊會重複歌詞補小節）
     const FORM = '- 固定這個結構：[Verse 1] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus]，段落標籤自己一行，每一段剛好四行（唱歌的機器照四小節一句走，少於四行它會自己重複歌詞把空拍補滿）；三次副歌一字不改。';
     function WRITE_RULES(L) {
         const en = L === LANGS.en;
         return [
-            '- 靈感那件事是背景，不是要照著寫的劇情：不要把靈感裡的動作、畫面和那句心裡話照字面寫進歌詞；用旁敲側擊、反話、留白和零碎的感官畫面，讓聽的人自己拼出發生了什麼。',
-            '- 用講話的口氣，但每一句都要有態度和潛台詞，不是在報告發生了什麼。' + (en ? '英文要像英語母語的流行歌，不像翻譯過來的。' : '韓文用口語，助詞和語尾要自然。'),
-            '- 副歌是整首的重心：短、好記、能跟著唱，可以重複一個短語。',
-            '- 押韻以隔句押為主（每段第二、四句押），不要從頭到尾兩句一組地押；句尾多用能拉長的母音，讓旋律有地方呼吸。',
-            '- 每行一口氣唱得完，主歌大約 8～11 個音節、副歌更短，同一段的行長度差不多。',
-            '- 一首最多一個主要比喻，用了就延伸到底。',
-            '- 這些詞一首最多出現一個：' + (en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
+            '- 每行要短：' + (en ? '英文一行 6～8 個字' : '韓文一行 10 個音以內，副歌可以夾一兩句短短的英文') + '，一口氣唱得完；寧可短，不要塞。',
+            '- 副歌用重複的短句，一句 hook 反覆唱。',
+            '- 口語、簡單、有態度就好，不用比喻、不用解釋發生了什麼。' + (en ? '英文要像英語母語的流行歌，不像翻譯過來的。' : '韓文用口語，助詞和語尾要自然。'),
+            '- 押韻大概押到就好，近似音也算。',
+            '- 不要陽光打氣、不要中二台詞；這些詞一首最多出現一個：' + (en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
         ].join('\n');
     }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
-    // 唱的人是誰：有人物檔（開局主唱、星探寫好的）就整份給，沒有才用個性那兩個字。
-    //   只給「個性：鐵人耐操」時模型抓著「鐵人」寫成引擎、活塞；給了他真的生活，比喻才會從他身上長出來
+    // 唱的人：一行就好（名字、幾歲、位置、一句話的樣子）。給整份人物檔模型會想把背景都寫進歌裡
     function whoIs(m) {
         if (!m) return '';
         const P = m.profile || {};
-        return [m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (m.role || '主唱') + '。' + (P.tagline || ''),
-            P.life ? '平常：' + P.life : '', P.personality ? '個性：' + P.personality : (m.trait ? '個性：' + m.trait + '。' + (m.note || '') : ''),
-            P.voice ? '說話的樣子：' + P.voice : '', P.why ? '他想要的：' + P.why : ''].filter(Boolean).join('\n  ');
+        return m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (m.role || '主唱') + '。' + (P.tagline || (m.trait ? '個性：' + m.trait + '。' : ''));
     }
-    // 寫詞那通：system 放作詞人的規矩和格式，user 放這次的委託（要什麼、唱的人是誰、寫哪件事、什麼聲音）。
-    //   以前整通只有規矩、委託只有一行，模型不知道要寫給誰、為什麼寫
+    // 寫詞那通：system 放作詞的規矩和格式，user 放這次要的（感覺、誰唱、大概在講什麼、聲音起點）
     function lyricAsk() {
         const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
         const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko, team = st.team === 'girl' ? '女團' : '男團';
-        const other = sp.life && sp.who && sp.who !== m.name ? (st.members || []).find(x => x.name === sp.who) : null;
         const sys = [
-            '你是韓國流行音樂的作詞人，替經紀公司的新人團寫歌。照經紀人這次的委託寫一首' + L.name + '歌。',
+            '你是韓國流行音樂的作詞人。替新人' + team + '寫一首' + L.name + '歌的 Demo 歌詞。好唱、好記最重要，意思簡單就好，不用解釋背景。',
             '寫法：',
             FORM,
             WRITE_RULES(L),
-            '- 副歌第一句要能記住。',
-            '- 比喻和畫面從唱的人自己的生活裡找（他做的事、待的地方、身邊的東西、說話的樣子），不要隨便借一個跟他無關的意象。',
-            '先在 <thinking></thinking> 裡想清楚再寫（這段不給經紀人看）：',
-            '1. 這首在講什麼：一兩句話說清楚是誰、發生了什麼、心裡真正想說的那句是什麼；聽完要讓人記住他哪一點。',
-            '2. 副歌第一句：先想三個候選，挑最好記、最像他會脫口唱出來的那句，說為什麼選它。',
-            '3. 段落怎麼走：主歌一從哪個角度切進去、主歌二多讓人知道什麼、橋段怎麼轉；哪些事只暗示、不說破。',
-            '4. 打一份草稿，自己唱一遍：哪幾句在照字面重述靈感、像翻譯、像在報告、跟他這個人無關、唱起來卡、押韻太死，逐句挑出來改掉；再數一次每段是不是剛好四行。',
+            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：',
+            '1. 副歌第一句：先想三個候選，挑最順口、最想跟著唱的那句。',
+            '2. 打一份草稿，自己唸一遍：太長的行砍短、拗口的換掉、像在說明的刪掉；數一次每段是不是剛好四行。',
             SOUND_RULES,
             '想完之後只輸出定稿的那一首，格式如下（thinking 以外不要別的字）：',
             '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
         ].join('\n');
         const user = [
-            '這次要的歌：',
-            '- 用途：新人' + team + '的首張 Demo，要拿去給母公司和第一批聽眾聽。聽完要讓人記得這個人是誰、他想要什麼。',
+            '這次要的：',
+            '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
             '- 唱的人：' + whoIs(m),
-            sp.life
-                ? '- 寫的事：' + (!sp.who || sp.who === m.name ? '他' : (other ? '同團的' : '') + '「' + sp.who + '」') + '最近經歷過的——' + (sp.from ? sp.from + '，' : '') + sp.t + '。' + (sp.heart ? '心裡沒說出口的是：「' + sp.heart + '」（讓你懂他，不要原句寫進歌詞）。' : '') + '歌詞裡不要出現名字。'
-                : '- 寫的事：「' + sp.t + '」這個畫面，放進他的生活裡寫。',
-            other ? '- 「' + sp.who + '」是誰：' + whoIs(other) : '',
-            '- 聲音：' + tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。曲風描述的起點：' + soundBase(),
-            '- 我要的：一聽就是他會唱的歌，用他的生活和他說話的口氣，不是一首換誰唱都一樣的歌。',
-        ].filter(Boolean).join('\n');
+            '- 大概在講：' + (sp.life ? '練習生最近的事——' + sp.t : sp.t) + '（當個方向就好，不用照著寫）',
+            '- 曲風描述的起點：' + soundBase(),
+        ].join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
     }
     function lyricParse(raw) {
@@ -270,13 +255,16 @@
     function singPrompt(song) {
         const team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
+        const many = (S.R.get().members || []).length >= 2;
         const style = [
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
-            VOICE[team] + ' ' + lang.sing,
-            S.spark && S.spark.en && !song.sound ? 'The song is about ' + S.spark.en + '.' : '',
+            VOICE[team] + (many ? ' Another member raps part of the second verse with a cool, laid-back flow.' : '') + ' ' + lang.sing,
+            S.spark && S.spark.en && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
+            song.lyrics ? '' : 'Write original lyrics that are simple, catchy and self-assured, cool and grounded, with a short hook repeated in the chorus.',
             'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
-            'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.',
+            song.lyrics ? 'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.'
+                : 'Structure: intro, verse, chorus, verse, chorus, bridge, final chorus, about two and a half minutes. Polished studio demo.',
         ].filter(Boolean).join('\n');
         return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
     }
@@ -332,7 +320,7 @@
   <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>像 ${S.esc(t.ref.split('〈')[0])} <span>〈${S.esc(t.ref.split('〈')[1] || '')}</span></small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
   <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div>
   <div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div>
-  <button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}就這個感覺</button>
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="auto">${S.fa('fa-wand-magic-sparkles')}讓機器連詞一起寫</button><button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}請 TRI 寫詞</button></div>
 </div>`);
         paintKnobs();
     }
@@ -657,6 +645,7 @@
         if (!go) return;
         switch (go.dataset.go) {
             case 'write': act3(); break;
+            case 'auto': S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, lang: S.lang, sound: soundBase() }); break;
             case 'own': ownBook(); break;
             case 'back-songs': if (S.songs && S.songs.length) { S.openSong = 0; triSay('回來了？紙在這。'); paintSongs(); } else act3(); break;
             case 'rewrite': act3(); break;
