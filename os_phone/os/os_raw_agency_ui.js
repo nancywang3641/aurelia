@@ -516,25 +516,26 @@
     };
     HOME_ICONS.out = `<path class="rhi-c" d="M5 16L21 10L41 16L59 10V50L41 56L21 50L5 56Z"/><path class="rhi-fold" d="M21 10V50M41 16V56"/><path class="rhi-river" d="M6 42C16 38 26 46 36 41S52 36 58 38"/>
 <path class="rhi-road" d="M9 26L56 22M31 12L33 54"/><path class="rhi-w" d="M38 28c0-6 4-10 9-10s9 4 9 10c0 7-9 16-9 16S38 35 38 28Z"/><circle class="rhi-pinhole" cx="47" cy="28" r="3"/>`;
+    HOME_ICONS.show = `<path class="rhi-beam" d="M6 3h10l20 45H18z"/><path class="rhi-beam" d="M48 3h10L46 48H28z"/>
+<path class="rhi-w" d="M3 47h58l-5 12H8z"/><path class="rhi-c" d="M3 45h58v5H3z"/><polygon class="rhi-star" transform="translate(32 27) scale(2.1)" points="${STAR}"/>`;
     const homeIcon = (k) => `<svg class="rawa-home-svg" viewBox="0 0 64 64" aria-hidden="true">${HOME_ICONS[k]}</svg>`;
     const HOME_BTNS = [
         { k: 'sched', size: 'hero', name: '課表', quote: '「這週的課表排好了嗎？」' },
-        { k: 'jobs', size: 'mid', name: '通告', quote: '「白板上有新的通告，要接哪幾個？」' },
         { k: 'out', size: 'mid', name: '外出', quote: '「週日要不要出去走走？」' },
         { k: 'forum', size: 'mid', name: '八卦板', quote: '「論壇上又有人在聊我們了。週報也在筆電裡。」' },
+        { k: 'show', size: 'mid', name: '公演', quote: '「Demo 定稿、粉絲過 500，就能開出道公演。」' },
         { k: 'proj', name: '企劃', quote: '「這週要不要開個直播，或拍點東西？」' },
         { k: 'files', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
         { k: 'demo', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
         { k: 'watch', name: '監控', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
     ];
     const HOME_TOOLS = [
-        { act: 'scout', icon: 'fa-user-plus', name: '星探' },
-        { act: 'contacts', icon: 'fa-address-card', name: '名片盒' },
-        { act: 'laptop', icon: 'fa-laptop', name: '八卦板與週報' },
-        { act: 'ledger', icon: 'fa-wallet', name: '帳本' },
-        { act: 'show', icon: 'fa-star', name: '公演' },
         { act: 'restart', icon: 'fa-rotate-left', name: '重來' },
     ];
+    // 別的檔掛上來的按鈕（測試那支 os_raw_test.js 用）：畫在封面右上、重來前面。那支拿掉這裡不用動
+    const extraTools = [];
+    function addTool(t) { if (t && t.name && typeof t.run === 'function') { extraTools.push(t); if (root) Home.render(); } }
+    const toolApi = () => ({ sheet: (title, body, o) => sheet(title, body, o), closeSheet, toast, renderAll, R });
     function homeHtml() {
         const btn = (b) => `<button type="button" class="${b.size === 'hero' ? 'rawa-home-big' : b.size === 'mid' ? 'rawa-home-mid' : 'rawa-home-sub'}" data-home="${b.k}" data-quote="${esc(b.quote)}">
 <span class="rawa-home-in"><span class="rawa-home-ico">${homeIcon(b.k)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
@@ -544,7 +545,7 @@
   <header class="rawa-home-top">
     <div class="rawa-home-logo"><img src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"></div>
     <div class="rawa-home-stat" data-r="hstat"></div>
-    <div class="rawa-home-tools">${HOME_TOOLS.map(x => `<button type="button" class="rawa-ico" data-act="${x.act}" title="${x.name}" aria-label="${x.name}">${fa(x.icon)}</button>`).join('')}
+    <div class="rawa-home-tools"><span class="rawa-home-xtools" data-r="xtools"></span>${HOME_TOOLS.map(x => `<button type="button" class="rawa-ico" data-act="${x.act}" title="${x.name}" aria-label="${x.name}">${fa(x.icon)}</button>`).join('')}
       <button type="button" class="rawa-ico" data-act="close-game" title="離開" aria-label="離開">${fa('fa-xmark')}</button></div>
   </header>
   <div class="rawa-home-fg">
@@ -567,15 +568,6 @@
   <div class="rawa-title">素顏企劃 <i>RAW</i></div>
   <div class="rawa-when" data-r="when"></div>
   <div class="rawa-money" data-r="money"></div>
-  <div class="rawa-tools">
-    <button type="button" class="rawa-ico" data-act="home" title="回主頁" aria-label="回主頁">${fa('fa-house')}</button>
-    <button type="button" class="rawa-ico" data-act="out" title="週日外出" aria-label="週日外出">${fa('fa-map-location-dot')}</button>
-    <button type="button" class="rawa-ico" data-act="scout" title="星探" aria-label="星探">${fa('fa-user-plus')}</button>
-    <button type="button" class="rawa-ico" data-act="ledger" title="帳本" aria-label="帳本">${fa('fa-wallet')}</button>
-    <button type="button" class="rawa-ico" data-act="show" title="公演" aria-label="公演">${fa('fa-star')}</button>
-    <button type="button" class="rawa-ico" data-act="restart" title="重來" aria-label="重來">${fa('fa-rotate-left')}</button>
-    <button type="button" class="rawa-ico" id="rawa-close" title="離開" aria-label="離開">${fa('fa-xmark')}</button>
-  </div>
 </div>
 <div class="rawa-body" data-r="body">
   <section class="rawa-cam is-rehearsal" data-r="cam">
@@ -604,7 +596,8 @@
     <div class="rawa-board-top"><div class="rawa-board-mini" data-r="mini"></div><div class="rawa-board-id" data-r="bhead"></div></div>
     <div class="rawa-board-in" data-r="board"></div>
   </section>
-</div>${homeHtml()}`;
+</div>${homeHtml()}
+<button type="button" class="rawa-homebtn" data-act="home" aria-label="回主頁">${fa('fa-house')}<span>主頁</span></button>`;
         root.addEventListener('click', onClick);
         Home.bind();
         root.addEventListener('pointerdown', onDown);
@@ -638,11 +631,16 @@
             $('hstat').innerHTML = `<span>第 ${st.week} 週・${day}</span><span>粉絲 ${st.fans.toLocaleString()}</span><span class="${st.money < r.weeklyCost().total ? 'is-low' : ''}">${money(st.money)}</span>`;
             const tool = (k) => el.querySelector('[data-act="' + k + '"]');
             const showOk = r.showReady() || !!st.showcase;
-            tool('show').classList.toggle('is-hot', showOk && !ui.running);
-            tool('show').title = showOk ? '公演' : '公演（Demo 定稿、粉絲 500 以上才能開）';
-            ['scout', 'contacts', 'laptop', 'ledger', 'restart'].forEach(k => { tool(k).disabled = ui.running; });
-            tool('show').disabled = ui.running || !showOk;
-            tool('laptop').classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);
+            tool('restart').disabled = ui.running;
+            const xt = $('xtools');
+            if (xt && xt.childElementCount !== extraTools.length) xt.innerHTML = extraTools.map((x, i) => `<button type="button" class="rawa-ico" data-xtool="${i}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${fa(x.icon || 'fa-flask')}</button>`).join('');
+            const sb = el.querySelector('[data-home="show"]');
+            if (sb) {
+                sb.classList.toggle('is-hot', showOk && !ui.running);
+                sb.classList.toggle('is-lock', !showOk);
+                sb.dataset.quote = showOk ? '「Demo 定好了，粉絲也夠了。要開出道公演嗎？」' : '「Demo 定稿、粉絲過 500，就能開出道公演。」';
+            }
+            const ob = el.querySelector('[data-home="out"]'); if (ob) ob.classList.toggle('is-hot', !st.sundayOutDone && !ui.running);   // 這週還沒出門
             const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
             if (!ui.quoteHold) $('quote').textContent = ui.running ? '「這週進行中，碰到事情會叫你。」' : HOME_IDLE;
@@ -692,15 +690,6 @@
         const mEl = $('money');
         mEl.textContent = money(st.money);
         mEl.classList.toggle('is-low', st.money < r.weeklyCost().total);
-        const tool = (k) => root.querySelector('[data-act="' + k + '"]');
-        tool('out').disabled = ui.running;
-        tool('out').classList.toggle('is-hot', !st.sundayOutDone && !ui.running);
-        tool('scout').disabled = ui.running;
-        tool('ledger').disabled = ui.running;
-        const showOk = r.showReady() || !!st.showcase;
-        tool('show').disabled = ui.running || !showOk;
-        tool('show').classList.toggle('is-hot', showOk && !ui.running);
-        tool('show').title = showOk ? '公演' : '公演（Demo 定稿、粉絲 500 以上才能開）';
     }
 
     // ── 畫：攝影機（地點、狀態卡、頭像列、房間切換）
@@ -959,7 +948,6 @@ ${fc.short.map(s => `<small class="rawa-est-short">《${esc(s.title)}》還差 $
 <div class="rawa-row">
   <button type="button" class="rawa-btn" data-act="weekdays" ${ui.running ? 'disabled' : ''}>${fa('fa-layer-group')}一～五套用</button>
   <button type="button" class="rawa-btn" data-act="undo" ${ui.running || !r.canUndo() ? 'disabled' : ''}>${fa('fa-rotate-left')}復原</button>
-  <button type="button" class="rawa-btn" data-act="jobs" ${ui.running ? 'disabled' : ''}>${fa('fa-clapperboard')}加通告${st.boardJobs.length ? `（${st.boardJobs.length}）` : ''}</button>
   <button type="button" class="rawa-btn" data-act="proj" ${ui.running ? 'disabled' : ''}>${fa('fa-tower-broadcast')}做企劃</button>
 </div>
 ${trayHtml()}
@@ -1025,7 +1013,7 @@ ${trayHtml()}
         const mask = document.createElement('div');
         mask.className = 'rawa-mask' + (opts.drawer ? ' is-drawer' : '');
         mask.innerHTML = `<div class="rawa-sheet${opts.wide ? ' is-wide' : ''}${opts.cls ? ' ' + opts.cls : ''}" role="dialog" aria-label="${esc(title)}">
-<div class="rawa-sheet-head"><h2>${esc(title)}</h2>${opts.noClose ? '' : `<button type="button" class="rawa-sheet-close" data-act="sheet-close" aria-label="關閉">${fa('fa-xmark')}</button>`}</div>
+<div class="rawa-sheet-head"><h2>${esc(title)}</h2>${opts.noClose || ui.home ? '' : `<button type="button" class="rawa-sheet-close" data-act="sheet-close" aria-label="關閉">${fa('fa-xmark')}</button>`}</div>
 <div class="rawa-sheet-body">${body}</div></div>`;
         if (!opts.noClose) mask.addEventListener('click', (e) => { if (e.target === mask) closeSheet(); });
         root.appendChild(mask);
@@ -1074,7 +1062,7 @@ ${trayHtml()}
 <ul class="rawa-list is-gold">${st.activeJobs.map(j => `<li>${esc(j.title)}：做了 ${j.doneDays}/${j.days} 天，剩 ${j.leftW} 週</li>`).join('')}</ul>` : '';
         // 辦公室點白板＝攤開一塊白板（置中）；課表上「加通告」照舊從旁邊拉出抽屜
         const onBoard = ui.room;
-        sheet(onBoard ? '白板・這週通告' : `${m.name}・加通告`, `${active}
+        sheet(onBoard ? '白板・這週通告' : `${m.name}・通告`, `${active}
 <p class="rawa-sec">這週的通告${onBoard ? `（要面試的派${esc(m.name)}去）` : ''}</p>
 ${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新的通告了。下週日會再刷新。</p>'}`, onBoard ? { wide: true, cls: 'is-whiteboard' } : { drawer: true });
     }
@@ -1483,7 +1471,7 @@ ${bondMarks(p)}</span>`;
         if (!m) return;
         const bar = (k, v) => `<span class="rawa-file-bar"><b>${k}</b><i><u data-w="${Math.min(100, v)}"></u></i><em>${v}</em></span>`;
         const f = m.profile || {};
-        const body = sheet('練習生資料夾', `<div class="rawa-tabs">${st.members.map(x => `<button type="button" class="rawa-tabx${x.id === m.id ? ' is-on' : ''}" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
+        const body = sheet('練習生資料夾', `<div class="rawa-tabs">${st.members.map(x => `<button type="button" class="rawa-tabx${x.id === m.id ? ' is-on' : ''}" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}${st.members.length < r.MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>
 <div class="rawa-dossier">
   <div class="rawa-dossier-photo" data-r="file-photo"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
@@ -1638,7 +1626,15 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
             return;
         }
         if (ui.running) { toast('這週跑完再來'); return; }
-        if (k === 'jobs') { ui.openJob = null; openJobs(); }
+        if (k === 'show') {
+            const st = R().get();
+            if (R().showReady() || st.showcase) { openShow(); return; }
+            const need = [];
+            if (!st.demo.finished) need.push(st.demo.unlocked ? `Demo 錄完（${st.demo.doneDays}/${st.demo.needDays} 天）` : '月考通過、錄完 Demo');
+            else if (!st.demo.final) need.push('去錄音室選一版 Demo 定稿');
+            if (st.fans < 500) need.push(`粉絲 500（現在 ${st.fans}）`);
+            toast('公演還要：' + need.join('、'));
+        }
         else if (k === 'proj') { ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); }
         else if (k === 'out') goOutMap();
         else if (k === 'forum') { const rep = R().get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep ? 'report' : undefined); Home.render(); }
@@ -1707,7 +1703,8 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (fin) { r.finalizeDemo(fin.dataset.final); toast(`定稿：${TAKES[fin.dataset.final].name}`, 'good'); openDemo(); return; }
         const sc = t.closest('[data-show-ch]');
         if (sc) { const ok = r.showChoose(+sc.dataset.showCh); toast(ok ? '成功！' : '有點小瑕疵', ok ? 'good' : 'bad'); openShow(); return; }
-        if (t.closest('#rawa-close')) { close(); return; }
+        const xb = t.closest('[data-xtool]');
+        if (xb) { const x = extraTools[+xb.dataset.xtool]; if (x) { try { x.run(toolApi()); } catch (err) { console.warn('[RAW] 掛上來的按鈕出錯', err); } } return; }
         const act = t.closest('[data-act]');
         if (!act || act.disabled) return;
         switch (act.dataset.act) {
@@ -1909,6 +1906,6 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (pendingOut) { const id = pendingOut; pendingOut = null; runOut(id); }
     }
 
-    win.OS_RAW_UI = { launch, close };
+    win.OS_RAW_UI = { launch, close, addTool };
     window.OS_RAW_UI = win.OS_RAW_UI;
 })();

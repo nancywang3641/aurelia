@@ -29,7 +29,12 @@
 .rawa-when b { color: var(--rawa-ink); font-weight: 500; }
 .rawa-money { font-family: var(--rawa-serif); font-size: 18px; white-space: nowrap; }
 .rawa-money.is-low { color: var(--rawa-bad); }
-.rawa-tools { display: flex; gap: 4px; }
+/* 每個畫面左上同一顆「主頁」：課表、監控、蓋在封面上的窗都是它；封面本身、選團、公演進行中不出 */
+.rawa-top { min-height: 62px; padding-left: 132px; }
+.rawa-homebtn { position: absolute; left: 12px; top: 9px; z-index: 50; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; border: 1px solid #f0cc8b8c; background: #27172fee; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 17px; letter-spacing: .1em; box-shadow: 0 4px 14px #0009; }
+.rawa-homebtn:hover { border-color: var(--rawa-gold); color: #fff3dc; background: #3a2140f2; }
+.rawa-homebtn:active { scale: .96; }
+.rawa.is-home:not(:has(> .rawa-mask)) > .rawa-homebtn, .rawa:has(> .rawa-show) > .rawa-homebtn, .rawa:has(> .rawa-start) > .rawa-homebtn, .rawa:has(> .rawa-loading) > .rawa-homebtn { display: none; }
 .rawa-ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--rawa-sub); position: relative; }
 .rawa-ico:hover:not(:disabled) { color: var(--rawa-ink); border-color: var(--rawa-line); background: #ffffff0d; }
 .rawa-ico.is-hot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--rawa-gold); }
@@ -277,9 +282,9 @@
 
 /* ── 窄畫面（手機直拿）：上攝影機、下課表 */
 @container (max-width: 760px) {
-    .rawa-top { gap: 4px 8px; padding: 8px 10px; flex-wrap: wrap; }
+    .rawa-top { gap: 4px 8px; padding: 8px 10px 8px 118px; flex-wrap: wrap; }
     .rawa-title { font-size: 18px; }
-    .rawa-tools { margin-left: auto; gap: 0; }
+    .rawa-homebtn { left: 10px; top: 9px; padding: 0 14px 0 12px; font-size: 16px; }
     .rawa-ico { width: 36px; height: 36px; }
     .rawa-when { margin-left: 0; order: 3; flex: 1 1 auto; font-size: 13px; }
     .rawa-money { order: 4; font-size: 15px; }
@@ -773,6 +778,14 @@
 .rawa-home-stat .is-low { color: var(--rawa-bad); }
 .rawa-home-tools { display: flex; gap: 2px; }
 .rawa-home-tools .rawa-ico { width: 44px; height: 44px; color: var(--rawa-cream); text-shadow: 0 2px 8px #000a; }
+.rawa-home-xtools { display: contents; }
+.rawa-home-mid.is-lock { filter: saturate(.35) brightness(.72); }   /* 公演還開不了：點了講還差什麼 */
+.rawa-home-svg .rhi-beam { fill: #f0cc8b; opacity: .3; stroke: none; }
+.rawa-home-svg .rhi-star { fill: #e3b66e; stroke-width: 1.15; }
+.rawa-tabx.is-add { background: #e3c48e2e; border: 1px dashed #e3c48e; border-bottom: 0; color: #f6e6d2; box-shadow: none; }
+.rawa-tabx.is-add:hover { background: #e3c48e55; }
+.rawa.is-home:has(> .rawa-mask) .rawa-home-top { visibility: hidden; }   /* 封面上蓋了窗：左上換成主頁鈕，封面那排字和鈕先藏起來，不跟主頁鈕疊在一起 */
+.rawa-tabx.is-add i { margin-right: 4px; }
 
 .rawa-home-fg { position: relative; z-index: 10; height: calc(100% - 72px); display: grid; grid-template-columns: minmax(220px, .9fr) minmax(380px, 1.1fr); padding: 0 34px 26px; align-items: end;
     transform: translate3d(calc(var(--px) * -14px), calc(var(--py) * -9px), 0); }
