@@ -58,10 +58,18 @@
         boy: 'Vocals: all male voices from a K-pop idol group of young adult men around 20 years old.',
         girl: 'Vocals: all female voices from a K-pop idol group of young adult women around 20 years old.',
     };
-    // 歌詞用什麼語言（調音台那顆切換）。英文給聽不懂韓文的人挑毛病用
+    // 歌詞用什麼語言（調音台那顆切換）。英文給聽不懂韓文的人挑毛病用；韓英摻＝主歌韓文、副歌英文為主，像現在的韓團歌
+    //   line：一行多長；talk：口語要求；cliche：一首最多一個的爛梗；hook：副歌那句用什麼語言、多短
     const LANGS = {
-        ko: { t: '韓文', name: '韓文', sing: 'Lyrics written and sung entirely in Korean, with only short English hook phrases in the chorus.', test: /[가-힯]/ },
-        en: { t: '英文', name: '英文', sing: 'Lyrics written and sung entirely in English.', test: /[A-Za-z]/ },
+        ko: { t: '韓文', name: '韓文', sing: 'Lyrics written and sung entirely in Korean, with only short English hook phrases in the chorus.',
+            line: '韓文一行 10 個音以內，副歌可以夾一兩句短短的英文', talk: '韓文用口語，助詞和語尾要自然。',
+            cliche: '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해', hook: '韓文（可以夾一兩個英文字）、短（10 個音以內）' },
+        mix: { t: '韓英摻', name: '韓英摻', sing: 'Lyrics in a natural mix of Korean and English like modern K-pop: verses mostly Korean with a few English lines, the chorus and bridge mostly in English.',
+            line: '主歌以韓文為主、每段夾一兩行英文，副歌和 Bridge 以英文為主；韓文一行 10 個音以內、英文一行 6～8 個字', talk: '換語言的地方放在句子之間或半句的地方，不要一個字一個字摻；韓文用口語、英文要像英語母語的流行歌。',
+            cliche: 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in, 네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해', hook: '英文（可以夾一個韓文字）、短（8 個字以內）' },
+        en: { t: '英文', name: '英文', sing: 'Lyrics written and sung entirely in English.',
+            line: '英文一行 6～8 個字', talk: '英文要像英語母語的流行歌，不像翻譯過來的。',
+            cliche: 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in', hook: '英文、短（8 個字以內）' },
     };
     // 第四幕：TRI 看到什麼 → 要給哪個指示（right）
     const DIRS = [
@@ -149,13 +157,12 @@
     //   唱的那邊只好把旋律拉扯變形。所以只管：每行短、副歌重複的短句、意思簡單、每段剛好四行（短段唱的那邊會重複歌詞補小節）
     const FORM = '- 固定這個結構：[Verse 1] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus]，段落標籤自己一行，每一段剛好四行（唱歌的機器照四小節一句走，少於四行它會自己重複歌詞把空拍補滿）；三次副歌一字不改。';
     function WRITE_RULES(L) {
-        const en = L === LANGS.en;
         return [
-            '- 每行要短：' + (en ? '英文一行 6～8 個字' : '韓文一行 10 個音以內，副歌可以夾一兩句短短的英文') + '，一口氣唱得完；寧可短，不要塞。',
+            '- 每行要短：' + L.line + '，一口氣唱得完；寧可短，不要塞。',
             '- 副歌用重複的短句，一句 hook 反覆唱。',
-            '- 口語、簡單、有態度就好，不用比喻、不用解釋發生了什麼。' + (en ? '英文要像英語母語的流行歌，不像翻譯過來的。' : '韓文用口語，助詞和語尾要自然。'),
+            '- 口語、簡單、有態度就好，不用比喻、不用解釋發生了什麼。' + L.talk,
             '- 押韻大概押到就好，近似音也算。',
-            '- 不要陽光打氣、不要中二台詞；這些詞一首最多出現一個：' + (en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
+            '- 不要陽光打氣、不要中二台詞；這些詞一首最多出現一個：' + L.cliche + '。',
         ].join('\n');
     }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
@@ -168,6 +175,13 @@
     function crew() {
         const ms = S.R.get().members || [];
         return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
+    }
+    const many = () => !!(S.crew && S.crew.length > 1);
+    function singers() {
+        if (!many()) return '唱的人：' + whoIs(S.member);
+        const c = S.crew;
+        return '整團 ' + c.length + ' 個人一起唱：' + c.map(x => x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）').join('、') + '。'
+            + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音：主歌換人唱、副歌全員合唱加和聲，誰的音色適合哪段照他們的位置分；不要寫成一個人在唱。';
     }
     const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
     // 調音台那格「想要什麼樣的歌」：她用中文自己講，寫詞、整理曲風都最優先照它
@@ -192,8 +206,8 @@
             '這次要的：',
             wishOf() ? '- 經紀人自己說想要的（最優先照這個，跟下面衝突時聽這個）：' + wishOf() : '',
             '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
-            '- 唱的人：' + whoIs(m),
-            crew() ? '- 團員：' + crew() : '',
+            '- ' + singers(),
+            !many() && crew() ? '- 團員：' + crew() : '',
             '- 大概在講：' + (sp.life ? '練習生最近的事——' + sp.t : sp.t) + '（當個方向就好，不用照著寫）',
             '- 曲風描述的起點：' + soundBase(),
         ].filter(Boolean).join('\n');
@@ -238,7 +252,7 @@
         ].join('\n');
         const user = [
             '這首是新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo，曲風' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。',
-            '唱的人：' + whoIs(S.member),
+            singers(),
             '現在的歌：',
             '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
             '我做的記號：',
@@ -274,6 +288,7 @@
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
             VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
+            S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: each verse is sung by a different member, and the whole group sings the chorus together with layered harmonies.' : '',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
@@ -356,14 +371,14 @@
             '你是製作人 TRI。要替新人團錄一首 Demo，歌詞讓唱歌那台機器配著旋律自己寫。你先把要給它的東西整理好：曲風描述、副歌那一句、幾個要寫進歌裡的具體畫面。' + (wishOf() ? '經紀人用中文講了他想要的，照他說的整理。' : ''),
             SOUND_RULES,
             '- 曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣：簡單、好記、有態度；只給方向，不要照字面翻經紀人的話，也不要把題目直接當歌詞。',
-            '<hook> 是副歌那一句，機器每次副歌都會照唱：' + (L === LANGS.en ? '英文' : '韓文（可以夾一兩個英文字）') + '、短（' + (L === LANGS.en ? '8 個字以內' : '10 個音以內') + '）、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。',
+            '<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。',
             '<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開；從這首的靈感和唱的人身上找，要看得到摸得到，不要抽象的詞。',
             '先在 <thinking></thinking> 裡想（這段不給經紀人看）：要的聲音、誰唱哪段、歌在唱什麼；副歌那句先想三個候選挑最順口的；哪些畫面最像這首。',
             '想完只輸出：<sound>整段曲風描述（英文）</sound><hook>副歌那一句</hook><images>三、四個具體畫面（英文，逗號隔開）</images><title>中文歌名</title><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri>',
         ].join('\n');
         const user = [
             wishOf() ? '經紀人說：' + wishOf() : '',
-            '新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。唱的人：' + whoIs(S.member) + (crew() ? '團員：' + crew() + '。' : ''),
+            '新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + singers() + (!many() && crew() ? '團員：' + crew() + '。' : ''),
             sp && sp.t ? '靈感：' + (sp.life ? '練習生最近的事——' : '') + sp.t + '（當個方向就好）' : '',
             '卡帶和旋鈕：' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。起點：' + soundBase(),
         ].filter(Boolean).join('\n');
@@ -635,7 +650,7 @@
         ].join('\n');
         const user = [
             '這首：《' + (song.title || '首張 Demo') + '》，新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + (song.hookZh ? '副歌在唱：「' + song.hookZh + '」。' : ''),
-            '唱的人：' + whoIs(S.member),
+            singers(),
             S.spark && S.spark.t ? '寫的事：' + S.spark.t : '',
             '現在的曲風描述：',
             String(song.sound || '').trim() || soundBase(),
@@ -689,7 +704,7 @@
         const tp = t.closest('[data-tape]'); if (tp) {
             S.tape = tp.dataset.tape === 'custom' ? customTape(styleNote()) : (TAPES.find(x => x.k === tp.dataset.tape) || S.tape);
             const si = S.el.querySelector('[data-style]'); if (si) { si.hidden = !S.tape.custom; if (S.tape.custom) si.focus({ preventScroll: true }); } S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.say || S.tape.t + '。'); return; }
-        const lg = t.closest('[data-lang]'); if (lg && LANGS[lg.dataset.lang]) { S.lang = lg.dataset.lang; S.el.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('is-on', b === lg); b.setAttribute('aria-checked', String(b === lg)); }); triSay(S.lang === 'en' ? '英文？行。你聽得懂，比較好挑我毛病。' : '韓文。聽起來最像真的，但你聽不懂別怪我。'); return; }
+        const lg = t.closest('[data-lang]'); if (lg && LANGS[lg.dataset.lang]) { S.lang = lg.dataset.lang; S.el.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('is-on', b === lg); b.setAttribute('aria-checked', String(b === lg)); }); triSay(S.lang === 'en' ? '英文？行。你聽得懂，比較好挑我毛病。' : S.lang === 'mix' ? '韓英摻。副歌你聽得懂，主歌就當氣氛。' : '韓文。聽起來最像真的，但你聽不懂別怪我。'); return; }
         const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
         const sg = t.closest('[data-song]'); if (sg) {
             const i = +sg.dataset.song; S.openSong = S.openSong === i ? -1 : i; S.pop = null;
@@ -733,7 +748,7 @@
                 const err = $('err');
                 if (!S.own.lyrics) { if (err) { err.textContent = '本子還是空的。'; err.hidden = false; } return; }
                 if (/[一-鿿]/.test(S.own.lyrics) && !/[가-힯]/.test(S.own.lyrics)) { if (err) { err.textContent = '全是中文，機器唱不了。換成韓文（或英文）再來。'; err.hidden = false; } return; }
-                act4({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true, lang: /[가-힯]/.test(S.own.lyrics) ? 'ko' : 'en' });
+                act4({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true, lang: !/[가-힯]/.test(S.own.lyrics) ? 'en' : (S.own.lyrics.match(/[A-Za-z]+/g) || []).length > 12 ? 'mix' : 'ko' });
                 break;
             }
             case 'resing': act4(S.song); break;
