@@ -272,6 +272,7 @@ const PHONE_FILES = [
     'os/os_raw_moves.js',     //    房間裡的動作：跳舞走位（OS_RAW_MOVES；小人專案的檔產生的，辦公室那支執行時才讀）
     'os/os_raw_office.js',    //    辦公室房間（OS_RAW_OFFICE；畫面那支要用，排在它前面）
     'os/os_raw_agency_ui.js', //    畫面（OS_RAW_UI.launch；要排在規則層後面）
+    'os/os_raw_studio.js',    //    錄音室：跟 TRI 做一首真的 Demo（OS_RAW_STUDIO；畫面那支的 openDemo 叫它）
     'os/os_raw_test.js',      //    測試捷徑（封面右上燒瓶；正式上線前刪這支＋這行＋index.html 那行）
     'os/os_worldgate.js',     // 🌌 世界門③：愛麗絲面板=種子抽選+世界落地視差書+旅人招募+DIVE（依賴 OS_DB/OS_API/AURELIA_WORLDGATE；設計書 docs/parallax_worldgate_design.md）
     'os/os_wg_pack.js',       // 🧳 視差撤離前的回程行李頁＋紀念品清單（世界門 _leaveWorld 叫；我的家布置、交易所估值讀它存的）
@@ -606,6 +607,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/lobby_styleshop.css');   // 造型店（蓋在角色中心上）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_chat_tidy.css');      // 聊天記錄整理
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_agency.css');     // 素顏企劃 RAW
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_studio.css');     // 素顏企劃・錄音室
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 
         const loadFails = [];

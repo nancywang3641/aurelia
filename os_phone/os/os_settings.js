@@ -75,6 +75,7 @@
             ss_vc_others: { title: '未登記角色', body: '不在上面名單裡的角色，例如隨機 NPC、路人。「本機語音」照「本機」頁的 NPC 分類挑音色；「不朗讀」只顯示文字，不產生費用也不佔用顯卡。名單上選了本機聲音的角色不受這格影響。' },
             ss_mm_mine: { title: '我的聲音', body: '你在 Minimax 複製或設計的聲音。按「讀取我的聲音」後，即可在角色配音的選單中選擇。官方內建的聲音在「瀏覽官方音色庫」裡，按「加進名單」直接變成一格角色。' },
             ss_el_key: { title: 'ElevenLabs 金鑰', body: '在 ElevenLabs 網站左邊選單「開發者 → API Keys」建立。權限開「文字轉語音」跟「聲音（讀取）」就夠了，也可以幫這把金鑰設用量上限。' },
+            ss_fal_key: { title: 'fal 金鑰', body: '素顏企劃的錄音室唱歌用。在 fal.ai 網站 Dashboard → API Keys 建立，一首歌大約 0.08 美金，從 fal 的儲值扣。金鑰有設 Allowed models 的話，要包含 fal-ai/lyria3*。' },
             ss_el_model: { title: '模型', body: 'v4 最自然，會照角色當下的表情在句子前面加語氣（像是笑、嘆氣、小聲說）。Multilingual v2 跟 Flash 不吃語氣，只照字念。' },
             ss_2413: { title: '顯示位置', body: '換了要重整酒館才會挪過去。' },
             ss_2420: { title: '高度', body: '100 就是跟對話框一樣高。調矮的話窗留在正中間，上下兩截露出聊天，改完當場就變。' },
@@ -217,6 +218,7 @@
         { group: '手機',       id: 'weibo',        name: '微博',                       def: 'main' },
         { group: '手機',       id: 'tarot',        name: '占卜',                       def: 'main' },
         { group: '手機',       id: 'raw_people',   name: '素顏企劃・星探找來的人',     def: 'sec'  },   // 一批候選人（或開局那位）的名字、來歷、黎昂的評語、試鏡照長相一通（os_raw_agency_ui.js 的 People.write）
+        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫三首韓文歌詞一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
         { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇的人',     def: 'sec'  },   // 週日去徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面和那場戲一通（os_raw_agency_ui.js 的 Meet.write，走 OS_SIDE_PLAY.ask 帶寫作預設）
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
@@ -3184,6 +3186,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         apiKey:  (container.querySelector('#el-api-key')?.value || '').trim(),
                         modelId: container.querySelector('#el-model')?.value || 'eleven_v4'
                     }) && _saveOk;
+                    { const fk = (container.querySelector('#fal-api-key')?.value || '').trim(), A = VW.AUI || window.AUI;   // 錄音室唱歌用（os_raw_studio.js 讀）
+                      if (fk) _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_fal_config', JSON.stringify({ apiKey: fk }), 'fal 金鑰') !== false : true) && _saveOk;
+                      else { try { localStorage.removeItem('aurelia_demo_fal_config'); } catch (e) {} } }
                     // 選了本機聲音的那幾張先寫回 VN_TTS，名單存檔時才算得到「有人用本機」（本機那條要不要開）
                     if (window.OS_SETTINGS_VOICE && window.OS_SETTINGS_VOICE.applyLocal) _saveOk = window.OS_SETTINGS_VOICE.applyLocal(container) && _saveOk;
                     if (VW.OS_VOICE_CAST) _saveOk = !!VW.OS_VOICE_CAST.saveRoster({ entries: castEntries }) && _saveOk;

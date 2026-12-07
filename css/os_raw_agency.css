@@ -36,7 +36,7 @@
 .rawa-homebtn:active { scale: .96; }
 .rawa > .rawa-mask { padding-top: 62px; }   /* 窗一律從主頁鈕底下開始，手機上才不會壓到窗的標題 */
 .rawa > .rawa-mask.is-drawer { padding: 62px 0 0; }
-.rawa.is-home:not(:has(> .rawa-mask)) > .rawa-homebtn, .rawa:has(> .rawa-show) > .rawa-homebtn, .rawa:has(> .rawa-start) > .rawa-homebtn, .rawa:has(> .rawa-loading) > .rawa-homebtn { display: none; }
+.rawa.is-home:not(:has(> .rawa-mask, > .rsd)) > .rawa-homebtn, .rawa:has(> .rawa-show) > .rawa-homebtn, .rawa:has(> .rawa-start) > .rawa-homebtn, .rawa:has(> .rawa-loading) > .rawa-homebtn { display: none; }
 .rawa-ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--rawa-sub); position: relative; }
 .rawa-ico:hover:not(:disabled) { color: var(--rawa-ink); border-color: var(--rawa-line); background: #ffffff0d; }
 .rawa-ico.is-hot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--rawa-gold); }

@@ -13,11 +13,11 @@
 
     function demoDone(st) {
         st.stage = Math.max(st.stage, 2);
-        Object.assign(st.demo, { unlocked: true, finished: true, doneDays: st.demo.needDays || 6, quality: Math.max(st.demo.quality || 0, 80), grade: 'A', final: '' });
+        Object.assign(st.demo, { unlocked: true, finished: true, doneDays: st.demo.needDays || 6, quality: Math.max(st.demo.quality || 0, 80), grade: 'A', final: '', song: null });
     }
     // 每一顆：名字、改了什麼（畫面上照寫）、怎麼改存檔
     const PRESETS = [
-        { k: 'full', name: '一鍵填滿', desc: '錢、粉絲、能力、體力心情、熟度全滿；月考算過、Demo 錄完還沒定稿（去錄音室選一版，公演就能開）',
+        { k: 'full', name: '一鍵填滿', desc: '錢、粉絲、能力、體力心情、熟度全滿；月考算過、Demo 錄完還沒做歌（去錄音室做一首定稿，公演就能開）',
           run(st) {
               up(st, 'money', 200000); up(st, 'fans', 800); up(st, 'rep', 90);
               demoDone(st);
@@ -27,7 +27,7 @@
           } },
         { k: 'rec', name: 'Demo 錄到一半', desc: '月考算過、Demo 錄了 3/6 天：課表看得到「錄 Demo」',
           run(st) { st.stage = Math.max(st.stage, 2); Object.assign(st.demo, { unlocked: true, finished: false, doneDays: 3, quality: 40, grade: '', final: '' }); } },
-        { k: 'demo', name: 'Demo 錄完', desc: 'Demo 錄完、還沒定稿：錄音室可以試聽兩版、選一版',
+        { k: 'demo', name: 'Demo 錄完', desc: 'Demo 錄完、還沒做歌：錄音室從頭開始（抽靈感卡、調音台、寫詞、進棚）',
           run(st) { demoDone(st); } },
         { k: 'lv2', name: '辦公室 2 級', desc: '算出道了、粉絲 1,000',
           run(st) { demoDone(st); st.demo.final = st.demo.final || 'clean'; st.stage = 3; st.fans = Math.max(1000, Math.min(st.fans, 4999)); } },

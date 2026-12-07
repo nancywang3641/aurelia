@@ -1,0 +1,450 @@
+// ----------------------------------------------------------------
+// [檔案] os_raw_studio.js（素顏企劃・錄音室：跟製作人 TRI 窩一晚做出一首真的 Demo）
+//   OS_RAW_STUDIO.open({ root, R, member, team, toast, fa, esc, onClose })；close()；busy()
+//   五幕：①抽靈感卡 ②調音台（插卡帶、轉兩顆旋鈕）③TRI 寫三首詞挑一首（或自己的歌詞本）④進棚（玻璃後面唱、給指示的小遊戲，
+//   真的歌這時在背景生）⑤試聽、定稿、CD 盒。畫面上只有東西和人：沒有輸入欄位（自己的歌詞本除外）、沒有數字、沒有模型名和價錢。
+//   叫模型：第三幕一通文字（task raw_studio，走 OS_SIDE_PLAY.ask、不帶寫作預設）；第四幕一首歌（fal 上的 Lyria 3 Pro，
+//   金鑰讀 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把）。一個按鈕一通，失敗不自己重叫。
+//   歌存在獨立的 IndexedDB raw_studio／songs（鍵＝歌的 id），存檔只記 st.demo.song 的文字資料。
+//   畫面分三層視差（back 錄音間、singer 人、front 窗框＋控音台），跟封面同一套：指標移動才跑 rAF，停了就收，觸控不跑。
+// ----------------------------------------------------------------
+(function () {
+    'use strict';
+    const win = window.parent || window;
+    const SF = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/';
+    const ART = SF + 'studio_v1/';
+    const TRI_PIC = SF + 'tri_studio.webp';
+    const COVER_ART = SF + 'cover_v1/';
+    const FAL_KEY = 'aurelia_demo_fal_config';
+    const FAL_QUEUE = 'https://queue.fal.run/';
+    const FAL_APP = 'fal-ai/lyria3/pro', FAL_BASE = 'fal-ai/lyria3';
+
+    // 第一幕：靈感卡（不叫模型，從這裡抽三張）
+    const SPARKS = [
+        { k: 'lasttrain', t: '末班車', fa: 'fa-train-subway', en: 'missing the last train home, empty platform at midnight' },
+        { k: 'rooftop', t: '天台的雨', fa: 'fa-cloud-rain', en: 'rain on a rooftop, waiting for someone who is late' },
+        { k: 'firststage', t: '第一次上台前', fa: 'fa-door-open', en: 'the minute before going on stage for the first time' },
+        { k: 'mirror', t: '練習室的鏡子', fa: 'fa-person-rays', en: 'practicing alone in front of the practice room mirror at 3am' },
+        { k: 'store', t: '凌晨的便利商店', fa: 'fa-store', en: 'a convenience store at dawn, the only lit place on the street' },
+        { k: 'notenough', t: '被說不夠好的那天', fa: 'fa-heart-crack', en: 'the day someone said you were not good enough' },
+        { k: 'lightsout', t: '宿舍熄燈後', fa: 'fa-moon', en: 'whispering in the dorm after lights out' },
+        { k: 'firework', t: '夏天最後的煙火', fa: 'fa-wand-sparkles', en: 'the last fireworks of summer' },
+        { k: 'wrongstop', t: '坐過頭的那一站', fa: 'fa-signs-post', en: 'missing your stop and walking back the long way' },
+        { k: 'unsent', t: '沒送出的訊息', fa: 'fa-comment-slash', en: 'a message typed and never sent' },
+        { k: 'fanletter', t: '第一封粉絲信', fa: 'fa-envelope-open-text', en: 'reading the first fan letter' },
+        { k: 'busstop', t: '雨天的公車站', fa: 'fa-umbrella', en: 'sharing an umbrella at a bus stop' },
+    ];
+    // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文和貼紙顏色
+    const TAPES = [
+        { k: 'y2k', t: 'Y2K 舞曲', c: 'pink', en: 'Y2K dance pop, bouncy synth bass, glossy 2000s production', bpm: 128 },
+        { k: 'citypop', t: 'City Pop', c: 'gold', en: 'city pop, funky bass, warm electric piano, night drive feel', bpm: 108 },
+        { k: 'dark', t: '暗黑電子', c: 'plum', en: 'dark electro pop, heavy 808, moody synths', bpm: 134 },
+        { k: 'band', t: '清新樂團', c: 'teal', en: 'fresh band pop, bright electric guitars, live drums', bpm: 116 },
+    ];
+    const VOICE = {
+        boy: 'young male K-pop idol group vocals, early twenties, boyish clear tenor lead with group chorus, not a deep mature voice, not a singer-songwriter',
+        girl: 'young female K-pop idol group vocals, early twenties, bright clear lead with group chorus',
+    };
+    // 第四幕：TRI 看到什麼 → 要給哪個指示（right）
+    const DIRS = [
+        { k: 'loose', t: '再放鬆一點', fa: 'fa-feather' },
+        { k: 'bite', t: '再狠一點', fa: 'fa-bolt' },
+        { k: 'keep', t: '就是這條', fa: 'fa-circle-check' },
+    ];
+    const CUES = [
+        { right: 'loose', tri: '肩膀都縮起來了，聽起來在發抖。' },
+        { right: 'loose', tri: '他在拚命唱「對」，不是在唱歌。' },
+        { right: 'loose', tri: '高音前面先憋氣，憋到聲音變扁。' },
+        { right: 'bite', tri: '太乖了，聽起來像在念課文。' },
+        { right: 'bite', tri: '副歌沒有牙齒。這首要咬人。' },
+        { right: 'bite', tri: '安全牌。觀眾會在這裡滑走。' },
+        { right: 'keep', tri: '……剛剛那句，有東西。' },
+        { right: 'keep', tri: '尾音那個破掉的地方，留著。' },
+        { right: 'keep', tri: '對。別再修了。' },
+    ];
+    const HIT = { loose: '「呼……好，再來。」第二條鬆多了。', bite: '他咬著牙把副歌砸下來，玻璃都在震。', keep: '你按下保存。TRI 沒說話，嘴角動了一下。' };
+    const MISS = ['TRI 瞄了你一眼：「你聽的跟我聽的不是同一首？」', '這條沒救回來。再一條。', '他照你說的唱了，但 TRI 皺眉。'];
+    const WAIT = ['混音台上的燈一格一格亮起來。', 'TRI 把耳機拉到脖子上，在等機器吐出來。', '機器還在轉。她叫你別盯著它，會不好意思。'];
+
+    let S = null;   // 這一晚的狀態，關掉就丟
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const pick = (a, n) => a.slice().sort(() => Math.random() - 0.5).slice(0, n);
+
+    // ── 歌存在自己的資料庫（不升奧瑞亞那個 DB 的版本）
+    function songDb() {
+        return new Promise((res, rej) => {
+            const q = indexedDB.open('raw_studio', 1);
+            q.onupgradeneeded = () => { q.result.createObjectStore('songs'); };
+            q.onsuccess = () => res(q.result);
+            q.onerror = () => rej(q.error);
+        });
+    }
+    async function songPut(id, blob) { const db = await songDb(); return new Promise((res, rej) => { const t = db.transaction('songs', 'readwrite'); t.objectStore('songs').put(blob, id); t.oncomplete = () => { db.close(); res(true); }; t.onerror = () => { db.close(); rej(t.error); }; }); }
+    async function songGet(id) { const db = await songDb(); return new Promise((res) => { const t = db.transaction('songs', 'readonly'); const g = t.objectStore('songs').get(id); g.onsuccess = () => { db.close(); res(g.result || null); }; g.onerror = () => { db.close(); res(null); }; }); }
+
+    // ── 唱歌那邊（fal 排隊：送出 → 每 3 秒問 → 好了拿音檔）
+    function falKey() { try { const v = JSON.parse(localStorage.getItem(FAL_KEY) || 'null'); return v && typeof v.apiKey === 'string' ? v.apiKey.trim() : ''; } catch (e) { return ''; } }
+    function falSay(status, data) {
+        const msg = String((data && (data.detail && (data.detail.message || data.detail[0] && data.detail[0].msg) || data.message || data.error)) || '');
+        if (status === 401) return '機器的鑰匙不對。';
+        if (status === 403 && /balance|locked/i.test(msg)) return '錄音室的預算花完了。';
+        if (status === 403) return '這把鑰匙開不了這台機器。';
+        return '機器卡住了。';
+    }
+    async function falFetch(url, key, init) {
+        if (typeof url !== 'string' || url.indexOf(FAL_QUEUE) !== 0) throw new Error('機器回的東西看不懂。');
+        let res;
+        try { res = await fetch(url, Object.assign({ credentials: 'omit', redirect: 'error' }, init, { headers: Object.assign({ Authorization: 'Key ' + key, Accept: 'application/json' }, init && init.headers) })); }
+        catch (e) { throw new Error('連不上錄音室的機器。'); }
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(falSay(res.status, data));
+        return data;
+    }
+    async function sing(prompt, alive) {
+        const key = falKey();
+        if (!key) throw new Error('nokey');
+        const sub = await falFetch(FAL_QUEUE + FAL_APP, key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: prompt.slice(0, 5000) }) });
+        const id = sub && /^[\w-]{1,80}$/.test(String(sub.request_id || '')) ? sub.request_id : '';
+        if (!id) throw new Error('機器沒有接單。');
+        const statusUrl = sub.status_url || (FAL_QUEUE + FAL_BASE + '/requests/' + id + '/status');
+        const resultUrl = sub.response_url || (FAL_QUEUE + FAL_BASE + '/requests/' + id);
+        const t0 = Date.now();
+        for (;;) {
+            if (!alive()) throw new Error('closed');
+            if (Date.now() - t0 > 6 * 60 * 1000) throw new Error('等太久了，這次先放棄（錢可能已經扣了）。');
+            await sleep(3000);
+            const s = await falFetch(statusUrl, key, { method: 'GET' });
+            if (s && s.status === 'COMPLETED') break;
+        }
+        const out = await falFetch(resultUrl, key, { method: 'GET' });
+        const url = out && out.audio && out.audio.url;
+        if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error('機器做完了，但沒有吐出歌。');
+        const r = await fetch(url, { credentials: 'omit' });
+        const blob = r.ok ? await r.blob() : null;
+        if (!blob || !blob.size) throw new Error('歌抓不下來。');
+        return blob;
+    }
+
+    // ── 第三幕：TRI 寫三首詞（一通）
+    function lyricAsk() {
+        const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
+        const mood = S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔';
+        const pace = S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速';
+        return [
+            '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫三首不同方向的韓文歌詞，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
+            '靈感畫面：「' + sp.t + '」。曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
+            '要求：',
+            '- 每首用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，一行 6～12 個音節，唱兩分半剛好。',
+            '- 寫具體的畫面和動作（看得到、摸得到的東西），不要寫「夢想、翅膀、星星、永遠、奇蹟、命運、心跳」這類空泛的詞，不要每句都押同一個韻。',
+            '- 副歌第一句要能記住、重複時一字不改。',
+            '- 三首要明顯不同：一首最貼靈感畫面、一首最好跳、一首最意外。',
+            '輸出格式（三個 <song>，不要別的字）：',
+            '<song><title>中文歌名</title><hook>副歌第一句（韓文）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首韓文歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少嘴毒、十五字內）</tri></song>',
+        ].join('\n');
+    }
+    function lyricParse(raw) {
+        const out = [];
+        String(raw || '').replace(/<song>([\s\S]*?)<\/song>/gi, (_, b) => {
+            const g = (t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
+            const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri') };
+            if (s.lyrics && s.title) out.push(s);
+            return '';
+        });
+        return out.slice(0, 3);
+    }
+
+    // ── 第四幕要唱的那一段（給唱歌那邊的英文描述＋歌詞）
+    function singPrompt(song) {
+        const tape = S.tape, team = S.R.get().team === 'girl' ? 'girl' : 'boy';
+        const bpm = Math.round(tape.bpm + (S.fast - 0.5) * 24);
+        const tone = S.sweet < 0.4 ? 'sweet, tender, soft dynamics' : S.sweet > 0.6 ? 'fierce, edgy, punchy dynamics' : 'bittersweet, restrained then soaring chorus';
+        const style = [tape.en, 'about ' + Math.max(80, Math.min(150, bpm)) + ' BPM', tone, VOICE[team], 'scene: ' + S.spark.en, 'Korean lyrics', 'demo recording, polished but intimate'].join(', ');
+        return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
+    }
+
+    // ── 畫面
+    const $ = (k) => S && S.el.querySelector('[data-s="' + k + '"]');
+    function triSay(txt, opts) {
+        const box = $('say');
+        if (!box) return;
+        box.querySelector('.rsd-say-txt').textContent = txt;
+        box.classList.toggle('is-think', !!(opts && opts.think));
+        box.hidden = false;
+    }
+    function stage(html) { const el = $('stage'); if (el) el.innerHTML = html; return el; }
+    function setAct(n) { S.act = n; S.el.dataset.act = String(n); }
+
+    async function singerArt(m) {
+        if (m.lead && (m.lead === 'yan' || m.lead === 'kui')) return COVER_ART + m.lead + '.webp';
+        const C = win.VN_Cache || window.VN_Cache;
+        if (C && C.get) {
+            for (const store of ['sprite_cache', 'avatar_cache']) {
+                try { const c = await C.get(store, m.name); if (c && c.url) return c.url; } catch (e) {}
+            }
+        }
+        return '';
+    }
+
+    function act1() {
+        setAct(1);
+        S.cards = pick(SPARKS, 3);
+        triSay('挑一張。寫歌不用想太多，先有畫面。');
+        stage(`<div class="rsd-cards">${S.cards.map((c, i) => `<button type="button" class="rsd-card" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
+    }
+    function act2() {
+        setAct(2);
+        S.tape = S.tape || TAPES[0];
+        triSay('「' + S.spark.t + '」……好。挑一卷帶子，旋鈕自己轉。');
+        const knob = (k, l, r) => `<div class="rsd-knob" data-knob="${k}"><button type="button" class="rsd-knob-side" data-turn="${k}:-1">${l}</button><span class="rsd-knob-dial" data-dial="${k}" role="slider" tabindex="0" aria-label="${l}到${r}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${Math.round(S[k] * 4)}"><i></i></span><button type="button" class="rsd-knob-side" data-turn="${k}:1">${r}</button></div>`;
+        stage(`<div class="rsd-desk">
+  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}</span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
+  <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div>
+  <button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}就這個感覺</button>
+</div>`);
+        paintKnobs();
+    }
+    function paintKnobs() {
+        ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
+    }
+    async function act3() {
+        setAct(3);
+        stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
+        triSay('給我一點時間。', { think: true });
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        let songs = [];
+        try {
+            if (!SP) throw new Error('nospeak');
+            const raw = await SP.ask([{ role: 'system', content: lyricAsk() }], { task: 'raw_studio', preset: false, label: '錄音室寫歌' });
+            songs = lyricParse(raw);
+        } catch (e) { console.warn('[RAW 錄音室] 寫詞沒成功', e); }
+        if (!S || S.act !== 3) return;
+        if (!songs.length) {
+            triSay('……寫不出來。今天腦袋打結，等一下再試。');
+            stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="write">${S.fa('fa-rotate-right')}再請她寫一次</button><button type="button" class="rsd-go is-ghost" data-go="own">${S.fa('fa-book-open')}用我自己的詞</button></div>`);
+            return;
+        }
+        S.songs = songs;
+        S.openSong = -1;
+        triSay('三張。挑一張你敢讓他唱的。');
+        paintSongs();
+    }
+    function zhLines(s) {
+        const a = String(s.lyrics || '').split('\n'), b = String(s.zh || '').split('\n');
+        return a.map((l, i) => /^\s*\[.+\]\s*$/.test(l) ? `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}</p>` : l.trim() ? `<p class="rsd-ln"><span>${S.esc(l)}</span><small>${S.esc(b[i] && !/^\s*\[/.test(b[i]) ? b[i] : '')}</small></p>` : '').join('');
+    }
+    function paintSongs() {
+        const open = S.openSong;
+        stage(`<div class="rsd-papers${open >= 0 ? ' has-open' : ''}">${S.songs.map((s, i) => `<div class="rsd-paper${open === i ? ' is-open' : ''}">
+  <button type="button" class="rsd-paper-top" data-song="${i}" aria-expanded="${open === i}"><b>${S.esc(s.title)}</b><span class="rsd-hook">${S.esc(s.hook)}</span><small>${S.esc(s.hookZh)}</small></button>
+  ${open === i ? `<div class="rsd-lyric">${zhLines(s)}</div><p class="rsd-paper-tri">TRI：${S.esc(s.tri || '……')}</p><button type="button" class="rsd-go" data-go="sing">${S.fa('fa-microphone')}就唱這首</button>` : ''}
+</div>`).join('')}</div>
+<button type="button" class="rsd-notebook" data-go="own">${S.fa('fa-book-open')}<span>我自己的歌詞本</span></button>`);
+    }
+    function ownBook() {
+        S.openSong = -1;
+        const prev = S.own || { title: '', lyrics: '' };
+        triSay('你自己寫的？……拿來我看。韓文喔，中文它唱不了。');
+        stage(`<div class="rsd-book">
+  <input class="rsd-book-title" data-own="title" maxlength="30" placeholder="歌名" value="${S.esc(prev.title)}">
+  <textarea class="rsd-book-body" data-own="lyrics" spellcheck="false" placeholder="[Verse 1]&#10;……&#10;[Chorus]&#10;……">${S.esc(prev.lyrics)}</textarea>
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="back-songs">${S.fa('fa-arrow-left')}還是看她寫的</button><button type="button" class="rsd-go" data-go="sing-own">${S.fa('fa-microphone')}就唱這首</button></div>
+  <p class="rsd-err" data-s="err" hidden></p>
+</div>`);
+    }
+
+    async function act4(song) {
+        setAct(4);
+        S.song = song;
+        S.take = { round: 0, hits: 0, done: false, blob: null, err: '' };
+        const m = S.member;
+        triSay(m.name + '，進去吧。我說停你就停。');
+        const art = await singerArt(m);
+        if (!S || S.act !== 4) return;
+        const sg = $('singer');
+        sg.innerHTML = art ? `<img src="${S.esc(art)}" alt="" draggable="false">` : `<div class="rsd-ghost">${S.esc(m.name.slice(-1))}</div>`;
+        sg.hidden = false;
+        S.el.classList.add('is-booth');
+        const myRun = ++S.run;
+        sing(singPrompt(song), () => S && S.run === myRun).then(b => { if (S && S.run === myRun) { S.take.blob = b; S.take.done = true; nextRound(); } })
+            .catch(e => { if (S && S.run === myRun && e.message !== 'closed') { S.take.err = e.message; S.take.done = true; nextRound(); } });
+        await sleep(1400);
+        if (S && S.run === myRun) nextRound();
+    }
+    function nextRound() {
+        const t = S.take;
+        if (S.act !== 4 || t.busy) return;
+        if (t.done && t.round >= 3) { finishTake(); return; }
+        if (t.round >= 7) { triSay(pick(WAIT, 1)[0], { think: true }); stage('<div class="rsd-wait"><span></span><span></span><span></span></div>'); return; }
+        t.round++;
+        t.cue = pick(CUES, 1)[0];
+        triSay(t.cue.tri);
+        stage(`<div class="rsd-dirs">${DIRS.map(d => `<button type="button" class="rsd-dir" data-dir="${d.k}">${S.fa(d.fa)}<b>${d.t}</b></button>`).join('')}</div>`);
+    }
+    function answer(k) {
+        const t = S.take;
+        if (!t.cue || t.busy) return;
+        const ok = k === t.cue.right;
+        if (ok) t.hits++;
+        t.busy = true;
+        S.el.classList.toggle('is-hit', ok);
+        triSay(ok ? HIT[k] : pick(MISS, 1)[0]);
+        stage('');
+        setTimeout(() => { if (!S) return; S.el.classList.remove('is-hit'); t.busy = false; t.cue = null; nextRound(); }, 1700);
+    }
+    function gradeOf() {
+        const st = S.R.get(), m = S.member, t = S.take;
+        const base = (st.demo.quality || 50) * 0.5 + (m.vocal || 30) * 0.25 + ((m.mood || 60) + (m.sta || 60)) * 0.08;
+        const score = Math.round(Math.max(0, Math.min(100, base + t.hits * 7 - (t.round - t.hits) * 2)));
+        return { score, grade: score >= 85 ? 'S' : score >= 68 ? 'A' : 'B' };
+    }
+    async function finishTake() {
+        const t = S.take;
+        if (t.err) {
+            setAct(5);
+            S.el.classList.remove('is-booth'); $('singer').hidden = true;
+            if (t.err === 'nokey') triSay('機器還沒插電。去設置的「語音 → 音樂」那格，把鑰匙接上再來。');
+            else triSay(t.err + '今天先這樣，詞我幫你收著。');
+            stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="resing">${S.fa('fa-rotate-right')}再進棚一次</button><button type="button" class="rsd-go is-ghost" data-go="close">${S.fa('fa-door-open')}先回去</button></div>`);
+            return;
+        }
+        const g = gradeOf();
+        S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now() }, g);
+        try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
+        act5(t.blob);
+    }
+    function act5(blob, saved) {
+        setAct(5);
+        S.el.classList.remove('is-booth');
+        const sg = $('singer'); if (sg) sg.hidden = true;
+        if (S.url) URL.revokeObjectURL(S.url);
+        S.url = blob ? URL.createObjectURL(blob) : '';
+        const r = saved || S.result, song = saved || S.song;
+        const say = saved ? '這首。要再聽一次？' : r.grade === 'S' ? '……好。這首我會拿去給前輩們聽。' : r.grade === 'A' ? '能用。有兩個地方我還是不爽，但能用。' : '粗。但粗得還算誠實。';
+        triSay(say);
+        stage(`<div class="rsd-out">
+  <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(S.member.name)}</span><em>${S.esc(r.grade || '')}</em></div></div>
+  ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
+  <div class="rsd-row">
+    ${S.url ? `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button>` : ''}
+    ${saved ? `<button type="button" class="rsd-go is-ghost" data-go="again">${S.fa('fa-rotate-left')}重新做一首</button>` : `<button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}定稿</button>`}
+  </div>
+</div>`);
+    }
+    function finalize() {
+        const R = S.R, st = R.get(), r = S.result, song = S.song;
+        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
+        st.demo.quality = Math.max(st.demo.quality || 0, r.score);
+        st.demo.grade = r.grade;
+        R.finalizeDemo(S.sweet <= 0.5 && S.fast <= 0.5 ? 'clean' : 'stage');   // 慢又甜＝清唱版（唱的選項穩）；其他＝舞台版（跳的選項穩）
+        S.el.classList.add('is-final');
+        triSay('收好。這是你們的第一張。');
+        const cd = S.el.querySelector('.rsd-cd'); if (cd) cd.classList.add('is-open');
+        const row = S.el.querySelector('.rsd-out .rsd-row');
+        if (row) row.innerHTML = `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button><button type="button" class="rsd-go" data-go="close">${S.fa('fa-check')}收進抽屜</button>`;
+        if (S.toast) S.toast('Demo 定稿：' + (song.title || '首張 Demo'), 'good');
+    }
+
+    function onClick(e) {
+        const t = e.target;
+        const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
+        const tp = t.closest('[data-tape]'); if (tp) { S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape; S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.t + '。' + (S.tape.k === 'dark' ? '你膽子不小。' : S.tape.k === 'citypop' ? '老派，我喜歡。' : S.tape.k === 'band' ? '要真鼓，很吵喔。' : '亮晶晶的，行。')); return; }
+        const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
+        const sg = t.closest('[data-song]'); if (sg) { const i = +sg.dataset.song; S.openSong = S.openSong === i ? -1 : i; paintSongs(); return; }
+        const dr = t.closest('[data-dir]'); if (dr) { answer(dr.dataset.dir); return; }
+        const go = t.closest('[data-go]');
+        if (!go) return;
+        switch (go.dataset.go) {
+            case 'write': act3(); break;
+            case 'own': ownBook(); break;
+            case 'back-songs': if (S.songs && S.songs.length) { triSay('三張。挑一張你敢讓他唱的。'); paintSongs(); } else act3(); break;
+            case 'sing': act4(S.songs[S.openSong]); break;
+            case 'sing-own': {
+                const title = (S.el.querySelector('[data-own="title"]') || {}).value || '', lyrics = (S.el.querySelector('[data-own="lyrics"]') || {}).value || '';
+                S.own = { title: title.trim(), lyrics: lyrics.trim() };
+                const err = $('err');
+                if (!S.own.lyrics) { if (err) { err.textContent = '本子還是空的。'; err.hidden = false; } return; }
+                if (/[一-鿿]/.test(S.own.lyrics) && !/[가-힯]/.test(S.own.lyrics)) { if (err) { err.textContent = '全是中文，機器唱不了。換成韓文（或英文）再來。'; err.hidden = false; } return; }
+                act4({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true });
+                break;
+            }
+            case 'resing': act4(S.song); break;
+            case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); go.innerHTML = S.fa('fa-pause') + '暫停'; S.el.classList.add('is-playing'); } else { a.pause(); go.innerHTML = S.fa('fa-play') + '播放'; S.el.classList.remove('is-playing'); } } break; }
+            case 'final': finalize(); break;
+            case 'again': S.songs = null; S.song = null; act1(); break;
+            case 'close': close(); break;
+        }
+    }
+    function onKey(e) {
+        const d = e.target.closest && e.target.closest('[data-dial]');
+        if (!d || !S) return;
+        const k = d.dataset.dial, step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        S[k] = Math.max(0, Math.min(1, S[k] + step * 0.25)); paintKnobs();
+    }
+    // 旋鈕可以直接拖：左右拖＝轉
+    function onDown(e) {
+        const d = e.target.closest && e.target.closest('[data-dial]');
+        if (!d || !S) return;
+        const k = d.dataset.dial, x0 = e.clientX, v0 = S[k];
+        const mv = (ev) => { S[k] = Math.max(0, Math.min(1, Math.round((v0 + (ev.clientX - x0) / 160) * 4) / 4)); paintKnobs(); };
+        const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); };
+        document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    }
+    // 視差：三層跟著指標錯開（跟封面同一套做法）
+    const PX = { raf: 0, tx: 0, ty: 0, cx: 0, cy: 0 };
+    function onMove(e) {
+        if (!S || e.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const b = S.el.getBoundingClientRect();
+        PX.tx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / (b.width || 1) - 0.5) * 2));
+        PX.ty = Math.max(-1, Math.min(1, ((e.clientY - b.top) / (b.height || 1) - 0.5) * 2));
+        if (!PX.raf) PX.raf = requestAnimationFrame(step);
+    }
+    function step() {
+        PX.raf = 0;
+        if (!S) return;
+        PX.cx += (PX.tx - PX.cx) * 0.08; PX.cy += (PX.ty - PX.cy) * 0.08;
+        S.el.style.setProperty('--px', PX.cx.toFixed(4)); S.el.style.setProperty('--py', PX.cy.toFixed(4));
+        if (Math.abs(PX.tx - PX.cx) > 0.001 || Math.abs(PX.ty - PX.cy) > 0.001) PX.raf = requestAnimationFrame(step);
+    }
+
+    function open(o) {
+        if (S) close();
+        const st = o.R.get();
+        const el = document.createElement('section');
+        el.className = 'rsd';
+        el.innerHTML = `<div class="rsd-back" aria-hidden="true"><img src="${ART}back.webp" alt="" draggable="false"></div>
+<div class="rsd-singer" data-s="singer" hidden></div>
+<div class="rsd-glass" aria-hidden="true"></div>
+<div class="rsd-front" aria-hidden="true"><img src="${ART}front.webp" alt="" draggable="false"></div>
+<div class="rsd-stage" data-s="stage"></div>
+<div class="rsd-say" data-s="say" hidden><img class="rsd-say-pic" src="${TRI_PIC}" alt="" draggable="false"><div class="rsd-say-box"><b>TRI</b><p class="rsd-say-txt"></p></div></div>`;
+        o.root.appendChild(el);
+        S = { el, R: o.R, member: o.member || st.members[0], toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, tape: null, spark: null, songs: null, own: null, url: '' };
+        el.addEventListener('click', onClick);
+        el.addEventListener('keydown', onKey);
+        el.addEventListener('pointerdown', onDown);
+        el.addEventListener('pointermove', onMove, { passive: true });
+        const sv = st.demo.song;
+        if (sv && sv.id) {
+            S.song = sv; S.result = sv; S.tape = TAPES.find(x => x.k === sv.tape) || TAPES[0]; S.spark = SPARKS.find(x => x.k === sv.spark) || SPARKS[0];
+            S.member = st.members.find(x => x.id === sv.singer) || S.member;
+            songGet(sv.id).then(b => { if (S && S.el === el) act5(b, sv); });
+        } else act1();
+        return true;
+    }
+    function busy() { return !!(S && S.act === 4 && S.take && !S.take.done); }
+    function close() {
+        if (!S) return;
+        const s = S;
+        S = null;
+        if (PX.raf) { cancelAnimationFrame(PX.raf); PX.raf = 0; }
+        const a = s.el.querySelector('audio'); if (a) { try { a.pause(); } catch (e) {} a.removeAttribute('src'); }
+        if (s.url) URL.revokeObjectURL(s.url);
+        s.el.remove();
+        if (s.onClose) try { s.onClose(); } catch (e) {}
+    }
+
+    win.OS_RAW_STUDIO = { open, close, busy, songGet, SPARKS, TAPES };
+    if (win !== window) window.OS_RAW_STUDIO = win.OS_RAW_STUDIO;
+})();

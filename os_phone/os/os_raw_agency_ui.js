@@ -1509,54 +1509,16 @@ ${bondMarks(p)}</span>`;
         sheet('帳本', `<div class="rawa-lg">${left}${right}</div>`, { wide: true, cls: 'is-obj is-ledger' });
     }
 
-    // Demo 試聽（還沒接生歌：兩版各一段合成音，先走通試聽→定稿→公演）
-    let audio = null, playing = '';
-    const TAKES = {
-        clean: { name: '清唱版', desc: '主唱開場，伴奏留白', notes: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 659.25], step: 0.42, wave: 'triangle', beat: false },
-        stage: { name: '舞台版', desc: '帶拍直接接副歌', notes: [659.25, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 880], step: 0.26, wave: 'sawtooth', beat: true },
-    };
-    function stopTake() {
-        if (audio) { try { audio.close(); } catch (e) {} audio = null; }
-        playing = '';
-        if (root) root.querySelectorAll('.rawa-take.is-playing').forEach(x => x.classList.remove('is-playing'));
-    }
-    function playTake(k) {
-        stopTake();
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        const tk = TAKES[k];
-        audio = new AC();
-        const ac = audio, now = ac.currentTime + 0.05, out = ac.createGain();
-        out.gain.value = 0.12; out.connect(ac.destination);
-        tk.notes.forEach((f, i) => {
-            const o = ac.createOscillator(), g = ac.createGain(), t = now + i * tk.step;
-            o.type = tk.wave; o.frequency.setValueAtTime(f, t);
-            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + tk.step * 0.95);
-            o.connect(g); g.connect(out); o.start(t); o.stop(t + tk.step);
-            if (tk.beat && i % 2 === 0) {
-                const k2 = ac.createOscillator(), kg = ac.createGain();
-                k2.frequency.setValueAtTime(120, t); k2.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-                kg.gain.setValueAtTime(1.6, t); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-                k2.connect(kg); kg.connect(out); k2.start(t); k2.stop(t + 0.15);
-            }
-        });
-        playing = k;
-        const el = root.querySelector('[data-take="' + k + '"]');
-        if (el) el.classList.add('is-playing');
-        const dur = tk.notes.length * tk.step + 0.2;
-        setTimeout(() => { if (audio === ac) stopTake(); }, dur * 1000);
-    }
+    // Demo 錄完 → 錄音室（os_raw_studio.js）：跟 TRI 做一首真的歌、定稿；定過的再進來是重聽
+    const Studio = () => win.OS_RAW_STUDIO || window.OS_RAW_STUDIO;
     function openDemo() {
-        const st = R().get();
-        const wave = () => '<div class="rawa-wave">' + Array.from({ length: 24 }, (_, i) => `<i data-h="${18 + ((i * 37) % 70)}"></i>`).join('') + '</div>';
-        const card = (k) => `<div class="rawa-take${st.demo.final === k ? ' is-final' : ''}" data-take="${k}"><b>${TAKES[k].name}</b><small>${TAKES[k].desc}</small>${wave()}
-<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-play="${k}">${fa('fa-play')}試聽</button>
-<button type="button" class="rawa-btn ${st.demo.final === k ? '' : 'is-gold'}" data-final="${k}" ${st.demo.final === k ? 'disabled' : ''}>${st.demo.final === k ? '已定稿' : '定稿這版'}</button></div></div>`;
-        const body = sheet(`${st.demo.title}・試聽`, `<p class="rawa-note">評級 ${esc(st.demo.grade)}。定稿的那版上公演：清唱版讓「唱」的選項更穩，舞台版讓「跳」的選項更穩。</p>
-<div class="rawa-takes">${card('clean')}${card('stage')}</div>
-${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可以開公演。</p>' : (st.demo.final ? `<p class="rawa-note">粉絲到 500 就能開公演（現在 ${st.fans}）。</p>` : '')}`);
-        body.querySelectorAll('[data-h]').forEach(i => { i.style.height = i.dataset.h + '%'; });
+        const S = Studio();
+        if (!S) { toast('錄音室還沒準備好'); return; }
+        closeSheet();
+        const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
+        S.open({ root, R: R(), member: m, toast, fa, esc, onClose: () => { if (root) renderAll(); } });
     }
+    function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
     // 公演（蓋滿整個窗）
     const showDolls = [];
@@ -1697,10 +1659,6 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (pf) { openProfile(pf.dataset.profile); return; }
         const sg = t.closest('[data-sign]');
         if (sg) { const c = (r.get().scoutPool || []).find(x => x.id === sg.dataset.sign); if (r.sign(sg.dataset.sign)) { toast(`簽下${c ? c.name : ''}`, 'good'); if (c) Hairs.make(c.id); } openScout(); return; }
-        const pyb = t.closest('[data-play]');
-        if (pyb) { if (playing === pyb.dataset.play) stopTake(); else playTake(pyb.dataset.play); return; }
-        const fin = t.closest('[data-final]');
-        if (fin) { r.finalizeDemo(fin.dataset.final); toast(`定稿：${TAKES[fin.dataset.final].name}`, 'good'); openDemo(); return; }
         const sc = t.closest('[data-show-ch]');
         if (sc) { const ok = r.showChoose(+sc.dataset.showCh); toast(ok ? '成功！' : '有點小瑕疵', ok ? 'good' : 'bad'); openShow(); return; }
         const xb = t.closest('[data-xtool]');
@@ -1709,7 +1667,15 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         if (!act || act.disabled) return;
         switch (act.dataset.act) {
             case 'sheet-close': closeSheet(); break;
-            case 'home': closeSheet(); ui.home = true; renderAll(); break;
+            case 'home': {
+                const S = Studio();
+                if (S && S.busy()) {
+                    const A = win.AUI || window.AUI;
+                    if (A && A.confirm) { A.confirm('歌還在錄。現在離開，這首就不要了（已經付出去的不會退）。', { title: '離開錄音室' }).then(ok => { if (ok) { S.close(); closeSheet(); ui.home = true; renderAll(); } }); break; }
+                }
+                if (S) S.close();
+                closeSheet(); ui.home = true; renderAll(); break;
+            }
             case 'close-game': close(); break;
             case 'go': runWeek(); break;
             case 'skip': ui.skip = true; break;
@@ -1852,6 +1818,7 @@ ${R().showReady() ? '<p class="rawa-note">粉絲也夠了，頂列的星星可�
         document.removeEventListener('pointerup', onUp);
         document.removeEventListener('pointercancel', onUp);
         stopTake();
+        { const S = Studio(); if (S) S.close(); }
         Home.still();
         dolls.clear(); showDolls.length = 0;
         if (office) { office.destroy(); office = null; }

@@ -986,6 +986,7 @@
                             <div class="api-subtab vcast-subtab" data-vctab="minimax">Minimax</div>
                             <div class="api-subtab vcast-subtab" data-vctab="elevenlabs">ElevenLabs</div>
                             <div class="api-subtab vcast-subtab" data-vctab="local">本機</div>
+                            <div class="api-subtab vcast-subtab" data-vctab="music">音樂</div>
                         </div>
 
                         <!-- 角色配音：誰用哪個聲音、未登記角色怎麼辦、旁白與系統音 -->
@@ -1122,6 +1123,14 @@
                                     <div class="vcast-result" id="el-test-result"></div>
                                 </div>
                         </div><!-- /vcview-elevenlabs -->
+
+                        <!-- 音樂：素顏企劃錄音室唱歌用的 fal 金鑰（存 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把） -->
+                        <div id="vcview-music" class="vcast-subview">
+                                <div class="set-group">
+                                    <div class="set-label">fal 金鑰${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_fal_key') : ''}</div>
+                                    <input class="set-input" id="fal-api-key" type="password" autocomplete="new-password" value="${_vcEsc((() => { try { const v = JSON.parse(localStorage.getItem('aurelia_demo_fal_config') || 'null'); return v && v.apiKey || ''; } catch (e) { return ''; } })())}">
+                                </div>
+                        </div><!-- /vcview-music -->
 
                         <!-- 本機：SoVITS／IndexTTS（vn_tts_panel inline 注入點，第一次切進來才畫） -->
                         <div id="vcview-local" class="vcast-subview">
