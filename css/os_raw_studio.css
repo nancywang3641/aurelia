@@ -62,8 +62,14 @@
 
 /* 第二幕：調音台（卡帶＋兩顆旋鈕） */
 .rsd-desk { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 24px 20px; max-height: 100%; overflow-y: auto; box-sizing: border-box; border-radius: 18px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
-.rsd-tapes { display: grid; grid-template-columns: repeat(4, auto); gap: 12px 14px; justify-content: center; }
-.rsd-tape { width: 168px; min-height: 112px; border-radius: 10px; background: #3b2a30; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 0 #160d12, 0 10px 18px #0008; transition: translate .2s, box-shadow .2s; }
+.rsd-tapes { display: grid; grid-template-columns: repeat(5, auto); gap: 12px 14px; justify-content: center; }
+/* 第九卷：空白卡帶，貼紙是虛線框 */
+.rsd-tape.is-blank .rsd-tape-label { background: transparent; border: 1px dashed #f0cc8b99; color: var(--rawa-cream); }
+.rsd-tape.is-blank .rsd-tape-label small { color: var(--rawa-sub); }
+.rsd-style-in { width: min(560px, 100%); box-sizing: border-box; margin: 0; padding: 9px 12px; border: 0; border-radius: 8px; outline: none; font: inherit; font-size: 16px; color: #3d2532; background: #fbf3e8; box-shadow: inset 0 0 0 1px #d8b27a; user-select: text; -webkit-user-select: text; }
+.rsd-style-in:focus { box-shadow: inset 0 0 0 2px #f0cc8b; }
+.rsd-style-in[hidden] { display: none; }
+.rsd-tape { width: 168px; min-height: 92px; border-radius: 10px; background: #3b2a30; padding: 8px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 0 #160d12, 0 10px 18px #0008; transition: translate .2s, box-shadow .2s; }
 .rsd-tape-label { display: block; padding: 4px 8px; border-radius: 4px; font-family: var(--rawa-serif); font-size: 15px; color: #3a2230; text-align: left; }
 .rsd-tape-label small { display: block; margin-top: 1px; font-family: inherit; font-size: 11px; line-height: 1.3; color: #3a2230b3; }
 .rsd-tape-label small span { display: inline-block; max-width: 100%; }   /* 歌名整段換到下一行，太長才在裡面折 */
@@ -71,7 +77,7 @@
 .rsd-tape.is-plum .rsd-tape-label { background: #b99acb; } .rsd-tape.is-teal .rsd-tape-label { background: #a3cec4; }
 .rsd-tape.is-red .rsd-tape-label { background: #e79a8f; } .rsd-tape.is-blue .rsd-tape-label { background: #a9bfe3; }
 .rsd-tape.is-orange .rsd-tape-label { background: #f2b47e; } .rsd-tape.is-cream .rsd-tape-label { background: #efe3cf; }
-.rsd-tape-reels { flex: 1 0 34px; display: flex; align-items: center; justify-content: center; gap: 28px; background: #1c1216; border-radius: 6px; }
+.rsd-tape-reels { flex: 1 0 26px; display: flex; align-items: center; justify-content: center; gap: 28px; background: #1c1216; border-radius: 6px; }
 .rsd-tape-reels i { width: 22px; height: 22px; border-radius: 50%; border: 4px dotted #d8c2b6; }
 .rsd-tape.is-in { translate: 0 -10px; box-shadow: 0 0 0 2px #f0cc8b, 0 16px 24px #000a; }
 .rsd-tape.is-in .rsd-tape-reels i { animation: rsd-spin 1.6s linear infinite; }
@@ -207,6 +213,7 @@
 .rsd-cd.is-open .rsd-cd-disc { translate: 70px 0; }
 .rsd-note { margin: 0; color: var(--rawa-sub); }
 
+@container (max-width: 1000px) { .rsd-tapes { grid-template-columns: repeat(4, auto); } }   /* 窄一點的視窗：五卷一排放不下 */
 @container (max-width: 760px) {
     .rsd-stage { top: 62px; bottom: 132px; padding: 0 12px; }
     .rsd.is-booth .rsd-stage { bottom: 132px; }

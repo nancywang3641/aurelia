@@ -48,11 +48,12 @@
         { k: 'rock', t: '熱血樂團', c: 'orange', ref: 'DAY6〈Welcome to the Show〉', say: '要真鼓，很吵喔。一起往前衝的那種。', en: 'pop-rock band sound. Drums: driving live rock drums. Bass: punchy bass guitar. Lead: crunchy electric guitars with a soaring lead riff', bpm: 140 },
         { k: 'ballad', t: '抒情慢歌', c: 'cream', ref: 'Paul Kim〈每天每個瞬間〉', say: '慢歌最難，一個音都藏不住。', en: 'emotional drama-soundtrack pop ballad. Drums: soft brushed drums entering in the second half. Bass: gentle low strings. Lead: grand piano with a lush string section', bpm: 72 },
     ];
-    // 人聲：性別一定寫死（只寫 young male 會混進女聲）；年紀寫 young adult、不寫 boy／boyish／teen（會唱成童聲）；Lyria 不收「not／no」的寫法
-    const VOICE = {
-        boy: 'Vocals: all male voices from a K-pop idol group of young adult men around 20 years old. A youthful Male Tenor lead, bright and clear, with male backing vocals and group harmonies on the hook.',
-        girl: 'Vocals: all female voices from a K-pop idol group of young adult women around 20 years old. A bright Female Soprano lead, clear and agile, with female backing vocals and group harmonies on the hook.',
-    };
+    function customTape(text) {
+        const v = String(text || '').trim();
+        return { k: 'custom', t: v ? '自訂（' + v + '）' : '自訂', c: 'blank', custom: true, note: v, say: '自己寫的？行，寫清楚一點：什麼曲風、什麼樂器、什麼感覺。', en: v, bpm: 110 };
+    }
+    // 人聲：只鎖性別和年紀（只寫 young male 會混進女聲、兩種性別都提會唱成對唱；不寫 boy／boyish／teen，會唱成童聲）。
+    //   誰唱哪段、什麼音色交給曲風描述：以前每首都寫死同一句「清亮男高音主唱＋和聲」，聽起來首首一個樣
     const VOICE_LOCK = {
         boy: 'Vocals: all male voices from a K-pop idol group of young adult men around 20 years old.',
         girl: 'Vocals: all female voices from a K-pop idol group of young adult women around 20 years old.',
@@ -168,6 +169,7 @@
         const ms = S.R.get().members || [];
         return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
     }
+    const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
     // 調音台那格「想要什麼樣的歌」：她用中文自己講，寫詞、整理曲風都最優先照它
     const wishOf = () => String(S.wish || '').trim();
     // 寫詞那通：system 放作詞的規矩和格式，user 放這次要的（感覺、誰唱、大概在講什麼、聲音起點）
@@ -255,12 +257,12 @@
     function soundBase() {
         const tape = S.tape, f = S.fast;
         const bpm = Math.max(66, Math.min(150, Math.round(f <= 0.5 ? 76 + (tape.bpm - 76) * (f / 0.5) : tape.bpm + (f - 0.5) * 28)));
-        const cut = tape.en.indexOf('. '), genre = tape.en.slice(0, cut), kit = tape.en.slice(cut + 2);
-        const K = S.sweet < 0.4 ? { mood: 'Bright, Emotional, warm and tender', key: 'in G major', sing: 'soft, breathy and intimate, opening up warmly in the chorus' }
-            : S.sweet > 0.6 ? { mood: 'Dark, Ominous, tense and cold from start to finish, a darker take on the genre', key: 'in D minor', sing: 'dry, close-mic, restrained, cold and cynical, building intensity into the final chorus' }
-            : { mood: 'Melancholic, Emotional, bittersweet', key: 'in A minor', sing: 'restrained in the verses, soaring in the chorus' };
-        const groove = f < 0.4 ? 'slow, unhurried half-time feel' : f > 0.6 ? 'driving, energetic beat' : 'steady mid-tempo groove';
-        return ['In the style of ' + genre + '.', 'Mood: ' + K.mood + '.', kit + '.', bpm + ' BPM ' + K.key + ', ' + groove + '.', 'Delivery: ' + K.sing + '.'].join(' ');
+        const cut = tape.custom ? -1 : tape.en.indexOf('. '), genre = cut < 0 ? tape.en : tape.en.slice(0, cut), kit = cut < 0 ? '' : tape.en.slice(cut + 2);
+        const K = S.sweet < 0.4 ? { mood: 'Bright, Emotional, warm and tender', key: ' in G major', sing: 'soft, breathy and intimate, opening up warmly in the chorus' }
+            : S.sweet > 0.6 ? { mood: 'Dark, Ominous, tense and cold from start to finish, a darker take on the genre', key: ' in D minor', sing: 'dry, close-mic, restrained, cold and cynical, building intensity into the final chorus' }
+            : null;
+        const groove = f < 0.4 ? ', slow, unhurried half-time feel' : f > 0.6 ? ', driving, energetic beat' : '';
+        return ['In the style of ' + genre + '.', K ? 'Mood: ' + K.mood + '.' : '', kit ? kit + '.' : '', bpm + ' BPM' + (K ? K.key : '') + groove + '.', K ? 'Delivery: ' + K.sing + '.' : ''].filter(Boolean).join(' ');
     }
     // 唱歌那邊的整段：開頭類型、這首的聲音（寫詞那通寫的 song.sound，沒有就用起點）、人聲性別年紀、語言、長度。
     //   性別、年紀、語言一律由這裡寫死，不交給模型（只寫 young male 會混女聲、兩種性別都提會唱成對唱）
@@ -268,13 +270,12 @@
         if (song.raw) return String(song.raw);
         const team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
-        const many = (S.R.get().members || []).length >= 2;
         const style = [
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
-            (song.sound ? VOICE_LOCK[team] : VOICE[team] + (many ? ' Another member raps part of the second verse with a cool, laid-back flow.' : '')) + ' ' + lang.sing,
+            VOICE_LOCK[team] + ' ' + lang.sing,
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
-            song.lyrics ? '' : 'Write original lyrics that are simple, catchy and self-assured, cool and grounded, with a short hook repeated in the chorus.',
+            song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
             !song.lyrics && song.images ? 'Work these concrete images into the verses: ' + song.images.replace(/\s+/g, ' ').trim() + '.' : '',
             'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
@@ -332,7 +333,8 @@
         triSay('「' + S.spark.t + '」……好。挑一卷帶子，旋鈕自己轉。');
         const knob = (k, l, r) => `<div class="rsd-knob" data-knob="${k}"><button type="button" class="rsd-knob-side" data-turn="${k}:-1">${l}</button><span class="rsd-knob-dial" data-dial="${k}" role="slider" tabindex="0" aria-label="${l}到${r}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${Math.round(S[k] * 4)}"><i></i></span><button type="button" class="rsd-knob-side" data-turn="${k}:1">${r}</button></div>`;
         stage(`<div class="rsd-desk">
-  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>像 ${S.esc(t.ref.split('〈')[0])} <span>〈${S.esc(t.ref.split('〈')[1] || '')}</span></small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
+  <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>像 ${S.esc(t.ref.split('〈')[0])} <span>〈${S.esc(t.ref.split('〈')[1] || '')}</span></small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}<button type="button" class="rsd-tape is-blank${S.tape.custom ? ' is-in' : ''}" data-tape="custom"><span class="rsd-tape-label">自訂<small>${S.fa('fa-pen')} 自己寫風格</small></span><span class="rsd-tape-reels"><i></i><i></i></span></button></div>
+  <input class="rsd-style-in" data-style maxlength="300" spellcheck="false" placeholder="自己寫風格：什麼曲風、什麼樂器、什麼感覺" value="${S.esc(S.tape.custom ? S.tape.note : styleNote())}"${S.tape.custom ? '' : ' hidden'}>
   <div class="rsd-desk-mid">  <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div><div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div></div>
   <div class="rsd-wish-box">
     <textarea class="rsd-wish" data-wish rows="2" maxlength="2000" spellcheck="false" placeholder="想要什麼樣的歌？自己說也行：誰唱哪段、什麼聲音、這首寫給誰……">${S.esc(S.wish || '')}</textarea>
@@ -660,7 +662,7 @@
     }
     function finalize() {
         const R = S.R, st = R.get(), r = S.result, song = S.song;
-        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
+        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
         st.demo.grade = r.grade;
         if (S.spark.life && R.useSpark) R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
@@ -677,7 +679,9 @@
     function onClick(e) {
         const t = e.target;
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
-        const tp = t.closest('[data-tape]'); if (tp) { S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape; S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.say || S.tape.t + '。'); return; }
+        const tp = t.closest('[data-tape]'); if (tp) {
+            S.tape = tp.dataset.tape === 'custom' ? customTape(styleNote()) : (TAPES.find(x => x.k === tp.dataset.tape) || S.tape);
+            const si = S.el.querySelector('[data-style]'); if (si) { si.hidden = !S.tape.custom; if (S.tape.custom) si.focus({ preventScroll: true }); } S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.say || S.tape.t + '。'); return; }
         const lg = t.closest('[data-lang]'); if (lg && LANGS[lg.dataset.lang]) { S.lang = lg.dataset.lang; S.el.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('is-on', b === lg); b.setAttribute('aria-checked', String(b === lg)); }); triSay(S.lang === 'en' ? '英文？行。你聽得懂，比較好挑我毛病。' : '韓文。聽起來最像真的，但你聽不懂別怪我。'); return; }
         const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
         const sg = t.closest('[data-song]'); if (sg) {
@@ -704,8 +708,8 @@
         const go = t.closest('[data-go]');
         if (!go) return;
         switch (go.dataset.go) {
-            case 'write': act3(); break;
-            case 'auto': S.songs = null; autoBrief(); break;
+            case 'write': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。寫點什麼再來。'); break; } act3(); break;
+            case 'auto': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。寫點什麼再來。'); break; } S.songs = null; autoBrief(); break;
             case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
             case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
@@ -795,12 +799,16 @@
         S = { el, R: o.R, member: o.member || st.members[0], toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
-        el.addEventListener('input', (e) => { if (S && e.target.matches && e.target.matches('[data-wish]')) S.wish = e.target.value; });
+        el.addEventListener('input', (e) => {
+            if (!S || !e.target.matches) return;
+            if (e.target.matches('[data-wish]')) S.wish = e.target.value;
+            if (e.target.matches('[data-style]')) { S.tape = customTape(e.target.value); try { S.R.get().demo.styleNote = S.tape.note; } catch (x) {} }
+        });
         el.addEventListener('pointerdown', onDown);
         el.addEventListener('pointermove', onMove, { passive: true });
         const sv = st.demo.song;
         if (sv && sv.id) {
-            S.song = sv; S.result = sv; S.lang = sv.lang || 'ko'; S.tape = TAPES.find(x => x.k === sv.tape) || TAPES[0]; S.spark = SPARKS.find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
+            S.song = sv; S.result = sv; S.lang = sv.lang || 'ko'; S.tape = sv.tape === 'custom' ? customTape(sv.styleNote || '') : (TAPES.find(x => x.k === sv.tape) || TAPES[0]); S.spark = SPARKS.find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
             S.member = st.members.find(x => x.id === sv.singer) || S.member;
             songGet(sv.id).then(b => { if (S && S.el === el) act5(b, sv); });
         } else act1();
