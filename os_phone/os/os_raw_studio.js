@@ -273,7 +273,7 @@
         const style = [
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
-            VOICE_LOCK[team] + ' ' + lang.sing,
+            VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
@@ -531,8 +531,8 @@
         setAct(4);
         S.song = song;
         S.take = { round: 0, hits: 0, done: false, blob: null, err: '' };
-        const m = S.member;
-        triSay(m.name + '，進去吧。我說停你就停。');
+        const m = S.member, many = S.crew.length > 1;
+        triSay(many ? '全部進去。我叫到誰，誰就給我專心。' : m.name + '，進去吧。我說停你就停。');
         const art = await singerArt(m);
         if (!S || S.act !== 4) return;
         const sg = $('singer');
@@ -552,8 +552,14 @@
         if (t.round >= 7) { triSay(pick(WAIT, 1)[0], { think: true }); stage('<div class="rsd-wait"><span></span><span></span><span></span></div>'); return; }
         t.round++;
         t.cue = pick(CUES, 1)[0];
-        triSay(t.cue.tri);
-        stage(`<div class="rsd-dirs">${DIRS.map(d => `<button type="button" class="rsd-dir" data-dir="${d.k}">${S.fa(d.fa)}<b>${d.t}</b></button>`).join('')}</div>`);
+        t.who = S.crew.length > 1 ? pick(S.crew, 1)[0] : S.member;
+        triSay((S.crew.length > 1 ? t.who.name + '，' : '') + t.cue.tri);
+        stage(`${tracks(t.who)}<div class="rsd-dirs">${DIRS.map(d => `<button type="button" class="rsd-dir" data-dir="${d.k}">${S.fa(d.fa)}<b>${d.t}</b></button>`).join('')}</div>`);
+    }
+    // 控音台上一人一軌：只有一個人時不畫
+    function tracks(on) {
+        if (S.crew.length < 2) return '';
+        return `<div class="rsd-tracks">${S.crew.map(x => `<span class="rsd-track${on && on.id === x.id ? ' is-on' : ''}"><i></i><b>${S.esc(x.name)}</b><small>${S.esc(x.role || '')}</small></span>`).join('')}</div>`;
     }
     function answer(k) {
         const t = S.take;
@@ -563,12 +569,13 @@
         t.busy = true;
         S.el.classList.toggle('is-hit', ok);
         triSay(ok ? HIT[k] : pick(MISS, 1)[0]);
-        stage('');
+        stage(tracks(t.who));
         setTimeout(() => { if (!S) return; S.el.classList.remove('is-hit'); t.busy = false; t.cue = null; nextRound(); }, 1700);
     }
     function gradeOf() {
-        const st = S.R.get(), m = S.member, t = S.take;
-        const base = (st.demo.quality || 50) * 0.5 + (m.vocal || 30) * 0.25 + ((m.mood || 60) + (m.sta || 60)) * 0.08;
+        const st = S.R.get(), t = S.take, c = S.crew.length ? S.crew : [S.member];
+        const avg = (k, d) => c.reduce((a, x) => a + (x[k] == null ? d : x[k]), 0) / c.length;
+        const base = (st.demo.quality || 50) * 0.5 + avg('vocal', 30) * 0.25 + (avg('mood', 60) + avg('sta', 60)) * 0.08;
         const score = Math.round(Math.max(0, Math.min(100, base + t.hits * 7 - (t.round - t.hits) * 2)));
         return { score, grade: score >= 85 ? 'S' : score >= 68 ? 'A' : 'B' };
     }
@@ -597,7 +604,7 @@
         const say = saved ? '這首。要再聽一次？' : r.grade === 'S' ? '……好。這首我會拿去給前輩們聽。' : r.grade === 'A' ? '能用。有兩個地方我還是不爽，但能用。' : '粗。但粗得還算誠實。';
         triSay(say);
         stage(`<div class="rsd-out">
-  <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(S.member.name)}</span><em>${S.esc(r.grade || '')}</em></div></div>
+  <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(S.crew.length > 1 ? S.crew.map(x => x.name).join('、') : S.member.name)}</span><em>${S.esc(r.grade || '')}</em></div></div>
   ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
   <div class="rsd-row">
     ${S.url ? `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button>` : ''}
@@ -662,7 +669,7 @@
     }
     function finalize() {
         const R = S.R, st = R.get(), r = S.result, song = S.song;
-        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, grade: r.grade, score: r.score };
+        st.demo.song = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score };
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
         st.demo.grade = r.grade;
         if (S.spark.life && R.useSpark) R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
@@ -796,7 +803,7 @@
 <div class="rsd-stage" data-s="stage"></div>
 <div class="rsd-say" data-s="say" hidden><img class="rsd-say-pic" src="${TRI_PIC}" alt="" draggable="false"><div class="rsd-say-box"><b>TRI</b><p class="rsd-say-txt"></p></div></div>`;
         o.root.appendChild(el);
-        S = { el, R: o.R, member: o.member || st.members[0], toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
         el.addEventListener('input', (e) => {
