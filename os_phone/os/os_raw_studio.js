@@ -53,6 +53,10 @@
         boy: 'Vocals: all male voices from a K-pop idol group of young adult men around 20 years old. A youthful Male Tenor lead, bright and clear, with male backing vocals and group harmonies on the hook.',
         girl: 'Vocals: all female voices from a K-pop idol group of young adult women around 20 years old. A bright Female Soprano lead, clear and agile, with female backing vocals and group harmonies on the hook.',
     };
+    const VOICE_LOCK = {
+        boy: 'Vocals: all male voices from a K-pop idol group of young adult men around 20 years old.',
+        girl: 'Vocals: all female voices from a K-pop idol group of young adult women around 20 years old.',
+    };
     // 歌詞用什麼語言（調音台那顆切換）。英文給聽不懂韓文的人挑毛病用
     const LANGS = {
         ko: { t: '韓文', name: '韓文', sing: 'Lyrics written and sung entirely in Korean, with only short English hook phrases in the chorus.', test: /[가-힯]/ },
@@ -160,6 +164,12 @@
         const P = m.profile || {};
         return m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (m.role || '主唱') + '。' + (P.tagline || (m.trait ? '個性：' + m.trait + '。' : ''));
     }
+    function crew() {
+        const ms = S.R.get().members || [];
+        return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
+    }
+    // 調音台那格「想要什麼樣的歌」：她用中文自己講，寫詞、整理曲風都最優先照它
+    const wishOf = () => String(S.wish || '').trim();
     // 寫詞那通：system 放作詞的規矩和格式，user 放這次要的（感覺、誰唱、大概在講什麼、聲音起點）
     function lyricAsk() {
         const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
@@ -178,11 +188,13 @@
         ].join('\n');
         const user = [
             '這次要的：',
+            wishOf() ? '- 經紀人自己說想要的（最優先照這個，跟下面衝突時聽這個）：' + wishOf() : '',
             '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
             '- 唱的人：' + whoIs(m),
+            crew() ? '- 團員：' + crew() : '',
             '- 大概在講：' + (sp.life ? '練習生最近的事——' + sp.t : sp.t) + '（當個方向就好，不用照著寫）',
             '- 曲風描述的起點：' + soundBase(),
-        ].join('\n');
+        ].filter(Boolean).join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
     }
     function lyricParse(raw) {
@@ -253,14 +265,15 @@
     // 唱歌那邊的整段：開頭類型、這首的聲音（寫詞那通寫的 song.sound，沒有就用起點）、人聲性別年紀、語言、長度。
     //   性別、年紀、語言一律由這裡寫死，不交給模型（只寫 young male 會混女聲、兩種性別都提會唱成對唱）
     function singPrompt(song) {
+        if (song.raw) return String(song.raw);
         const team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
         const many = (S.R.get().members || []).length >= 2;
         const style = [
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
-            VOICE[team] + (many ? ' Another member raps part of the second verse with a cool, laid-back flow.' : '') + ' ' + lang.sing,
-            S.spark && S.spark.en && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
+            (song.sound ? VOICE_LOCK[team] : VOICE[team] + (many ? ' Another member raps part of the second verse with a cool, laid-back flow.' : '')) + ' ' + lang.sing,
+            S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics that are simple, catchy and self-assured, cool and grounded, with a short hook repeated in the chorus.',
             'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
             song.lyrics ? 'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.'
@@ -272,7 +285,7 @@
     const SOUND_RULES = [
         '<sound> 是給唱歌那台機器的曲風描述：英文、60～110 個字、寫成幾句完整的句子，照這個順序：曲風和年代 → 心情（Dark、Ominous、Melancholic、Bright、Euphoric 這類詞）→ 主要樂器和它們怎麼搭（鼓、低音、主旋律）→ 速度（幾 BPM）和調性 → 人聲怎麼唱（唱法、力度從頭到尾怎麼走）。',
         '- 聲音要像這個人、這件事：他是什麼樣的人、正在什麼地方做什麼、這首要讓人感覺到什麼，就寫成那樣的聲音；卡帶和旋鈕給的是起點，可以照這首調整。',
-        '- 不寫人聲的性別、年紀、語言（另外會補上），不寫真實的歌手、團名、歌名。',
+        '- 可以寫誰唱哪一段、用什麼音色和唱法（tenor、baritone、rap 這類），但不寫男女、年紀、語言（另外會補上）；不寫真實的歌手、團名、歌名。',
         '- 想避開的東西改成正面寫出想要的樣子，不寫 no、not、without（機器看不懂否定，寫了反而會加進去）。',
         '- 不用把音量和規模往上堆的詞（explosive、massive、stadium、anthem、epic、huge、wall of sound、supersaw 這類）：機器會把每個頻段推到紅線，破音、糊成一團。要有力量就寫清楚是哪個樂器在哪一段推上去；合成器寫清脆的撥弦或乾淨的和弦。',
     ].join('\n');
@@ -318,14 +331,54 @@
         const knob = (k, l, r) => `<div class="rsd-knob" data-knob="${k}"><button type="button" class="rsd-knob-side" data-turn="${k}:-1">${l}</button><span class="rsd-knob-dial" data-dial="${k}" role="slider" tabindex="0" aria-label="${l}到${r}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${Math.round(S[k] * 4)}"><i></i></span><button type="button" class="rsd-knob-side" data-turn="${k}:1">${r}</button></div>`;
         stage(`<div class="rsd-desk">
   <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>像 ${S.esc(t.ref.split('〈')[0])} <span>〈${S.esc(t.ref.split('〈')[1] || '')}</span></small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}</div>
-  <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div>
-  <div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div>
+  <div class="rsd-desk-mid">  <div class="rsd-knobs">${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div><div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div></div>
+  <div class="rsd-wish-box">
+    <textarea class="rsd-wish" data-wish rows="2" maxlength="2000" spellcheck="false" placeholder="想要什麼樣的歌？自己說也行：誰唱哪段、什麼聲音、這首寫給誰……">${S.esc(S.wish || '')}</textarea>
+    <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}原話直接送給機器</button>
+  </div>
   <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="auto">${S.fa('fa-wand-magic-sparkles')}讓機器連詞一起寫</button><button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}請 TRI 寫詞</button></div>
 </div>`);
         paintKnobs();
     }
     function paintKnobs() {
         ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
+    }
+    // 機器自己寫詞時它看不懂中文：她寫的要先變成英文的曲風描述（連歌在唱什麼、什麼語氣都交代進去）
+    function autoAsk() {
+        const st = S.R.get(), { mood, pace } = feel();
+        const sys = [
+            '你是製作人 TRI。經紀人用中文講了他想要的歌，整理成給唱歌那台機器的曲風描述。歌詞讓機器自己寫，所以描述裡也要交代歌在唱什麼、什麼語氣。',
+            SOUND_RULES,
+            '- 最後補一兩句英文交代歌詞：在唱什麼、什麼語氣，要簡單、好記、有態度；只給方向，不要照字面翻經紀人的話，也不要把題目直接當歌詞。',
+            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：他要的聲音、誰唱哪段、歌在唱什麼，哪些照他說的、哪些要從卡帶和旋鈕補。',
+            '想完只輸出：<sound>整段曲風描述（英文）</sound><title>中文歌名</title><tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri>',
+        ].join('\n');
+        const user = [
+            '經紀人說：' + wishOf(),
+            '新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + (crew() ? '團員：' + crew() + '。' : ''),
+            '卡帶和旋鈕：' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。起點：' + soundBase(),
+        ].join('\n');
+        return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+    }
+    async function autoBrief() {
+        if (S.briefing) return;
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        S.briefing = true; S.autoSong = null;
+        triSay('我把你說的翻成機器聽得懂的。', { think: true });
+        stage('<div class="rsd-scribble"><span></span><span></span><span></span></div>');
+        let raw = '';
+        try {
+            if (!SP) throw new Error('nospeak');
+            raw = await SP.ask(autoAsk(), { task: 'raw_studio', preset: false, label: '錄音室整理要求' });
+        } catch (e) { console.warn('[RAW 錄音室] 整理要求沒成功', e); }
+        if (!S || S.act !== 2) return;
+        S.briefing = false;
+        const g = (t) => { const m = String(raw || '').match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
+        const sound = g('sound');
+        if (!sound) { act2(); triSay('……沒聽懂你要什麼。再說一次？'); return; }
+        S.autoSong = { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound };
+        triSay(g('tri') || '懂了。進去吧。');
+        stage(`<div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="desk">${S.fa('fa-arrow-left')}回調音台</button><button type="button" class="rsd-go" data-go="auto-go">${S.fa('fa-microphone')}進棚</button></div>`);
     }
     async function act3() {
         setAct(3);
@@ -593,7 +646,7 @@
         S.fix.busy = false;
         const m = String(raw || '').match(/<sound>([\s\S]*?)<\/sound>/i), t = String(raw || '').match(/<tri>([\s\S]*?)<\/tri>/i);
         if (!m || !m[1].trim()) { fixPanel(); triSay('……想不出來。等一下再問我。'); return; }
-        S.song = Object.assign({}, S.song, { sound: m[1].trim() });
+        S.song = Object.assign({}, S.song, { sound: m[1].trim(), raw: '' });   // 原話直接送的那首，改過聲音後改走整理好的描述
         S.fix = null;
         triSay((t && t[1].trim()) || '改好了。再進去一次。');
         stage(`<div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="fix-cancel">${S.fa('fa-arrow-left')}先不錄</button><button type="button" class="rsd-go" data-go="resing">${S.fa('fa-microphone')}照這樣重錄</button></div>`);
@@ -645,7 +698,10 @@
         if (!go) return;
         switch (go.dataset.go) {
             case 'write': act3(); break;
-            case 'auto': S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, lang: S.lang, sound: soundBase() }); break;
+            case 'auto': S.songs = null; if (wishOf()) autoBrief(); else act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, lang: S.lang, sound: soundBase() }); break;
+            case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
+            case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
+            case 'desk': act2(); break;
             case 'own': ownBook(); break;
             case 'back-songs': if (S.songs && S.songs.length) { S.openSong = 0; triSay('回來了？紙在這。'); paintSongs(); } else act3(); break;
             case 'rewrite': act3(); break;
@@ -732,6 +788,7 @@
         S = { el, R: o.R, member: o.member || st.members[0], toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
+        el.addEventListener('input', (e) => { if (S && e.target.matches && e.target.matches('[data-wish]')) S.wish = e.target.value; });
         el.addEventListener('pointerdown', onDown);
         el.addEventListener('pointermove', onMove, { passive: true });
         const sv = st.demo.song;

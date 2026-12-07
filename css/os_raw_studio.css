@@ -61,7 +61,7 @@
 @keyframes rsd-deal { from { opacity: 0; transform: translateY(80px) scale(.8); } }
 
 /* 第二幕：調音台（卡帶＋兩顆旋鈕） */
-.rsd-desk { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 24px 28px 26px; border-radius: 18px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
+.rsd-desk { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 24px 20px; max-height: 100%; overflow-y: auto; box-sizing: border-box; border-radius: 18px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
 .rsd-tapes { display: grid; grid-template-columns: repeat(4, auto); gap: 12px 14px; justify-content: center; }
 .rsd-tape { width: 168px; min-height: 112px; border-radius: 10px; background: #3b2a30; padding: 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 0 #160d12, 0 10px 18px #0008; transition: translate .2s, box-shadow .2s; }
 .rsd-tape-label { display: block; padding: 4px 8px; border-radius: 4px; font-family: var(--rawa-serif); font-size: 15px; color: #3a2230; text-align: left; }
@@ -77,11 +77,21 @@
 .rsd-tape.is-in .rsd-tape-reels i { animation: rsd-spin 1.6s linear infinite; }
 @keyframes rsd-spin { to { rotate: 360deg; } }
 .rsd-knobs { display: flex; gap: 46px; flex-wrap: wrap; justify-content: center; }
+.rsd-desk > * { flex-shrink: 0; }   /* 調音台限了高：裡面的東西不縮，太高就整塊捲 */
+.rsd-desk-mid { display: flex; align-items: center; justify-content: center; gap: 18px 34px; flex-wrap: wrap; }   /* 旋鈕和語言排同一行，調音台才塞得下那張便條 */
 .rsd-knob { display: flex; align-items: center; gap: 12px; }
 .rsd-knob-side { min-width: 44px; min-height: 44px; font-family: var(--rawa-serif); font-size: 18px; color: var(--rawa-sub); border-radius: 10px; }
 .rsd-knob-side:hover { color: var(--rawa-gold); }
 .rsd-knob-dial { --a: 0deg; position: relative; width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7a5a64, #2b1a22 70%); box-shadow: 0 6px 0 #120a0e, 0 10px 18px #000a, inset 0 2px 2px #ffffff22; cursor: ew-resize; touch-action: none; }
 .rsd-knob-dial i { position: absolute; left: 50%; top: 8px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: #f0cc8b; transform-origin: 50% 29px; rotate: var(--a); transition: rotate .2s cubic-bezier(.34, 1.56, .64, 1); }
+/* 調音台上那張便條：想要什麼樣的歌，自己說 */
+.rsd-wish { width: min(560px, 100%); box-sizing: border-box; margin: 0; padding: 10px 14px; border: 0; border-radius: 4px; outline: none; resize: vertical; font: inherit; font-size: 16px; line-height: 28px; color: #3d2532; background: #fbf3e8 repeating-linear-gradient(#fbf3e8 0 27px, #e7d6c8 27px 28px); box-shadow: inset 0 0 0 1px #d8b27a, 0 8px 18px #0008; user-select: text; -webkit-user-select: text; }
+.rsd-wish::placeholder { color: #8a5a6f; }
+.rsd-wish-box { width: min(560px, 100%); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.rsd-wish-box .rsd-wish { width: 100%; }
+.rsd-wish-box .rsd-wish-raw { color: var(--rawa-sub); }
+.rsd-wish-box .rsd-wish-raw:hover { color: var(--rawa-gold); }
+.rsd-wish:focus { box-shadow: inset 0 0 0 2px #f0cc8b, 0 8px 18px #0008; }
 /* 歌詞語言：調音台上的兩段撥桿 */
 .rsd-lang { display: flex; padding: 4px; gap: 4px; border-radius: 12px; background: #1c1216; box-shadow: inset 0 2px 4px #000a; }
 .rsd-lang-btn { min-width: 76px; min-height: 44px; padding: 0 16px; border-radius: 9px; font-family: var(--rawa-serif); font-size: 16px; letter-spacing: .1em; color: var(--rawa-sub); transition: background .2s, color .2s; }
@@ -211,7 +221,9 @@
     .rsd-desk { padding: 16px 12px; gap: 14px; width: 100%; box-sizing: border-box; min-width: 0; }   /* 不寫死寬度，橫滑那排卡帶會把整塊撐出畫面 */
     .rsd-tapes { display: flex; max-width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 4px 10px; justify-content: flex-start; }
     .rsd-tape { width: 140px; min-height: 100px; flex-shrink: 0; scroll-snap-align: start; }
-    .rsd-knobs { gap: 18px; }
+    .rsd-knobs { gap: 14px; flex-wrap: nowrap; }
+    .rsd-knob { gap: 6px; } .rsd-knob-side { min-width: 36px; } .rsd-knob-dial { width: 58px; height: 58px; }
+    .rsd-knob-dial i { top: 6px; height: 17px; transform-origin: 50% 23px; }
     .rsd-papers { flex-direction: column; align-items: stretch; width: 100%; gap: 10px; overflow-y: auto; }
     .rsd-paper, .rsd-papers.has-open .rsd-paper:not(.is-open), .rsd-paper.is-open { width: 100%; rotate: 0deg; }
     .rsd-papers.has-open .rsd-paper:not(.is-open) { display: none; }
