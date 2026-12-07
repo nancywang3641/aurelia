@@ -156,24 +156,48 @@
         ].join('\n');
     }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
+    // 唱的人是誰：有人物檔（開局主唱、星探寫好的）就整份給，沒有才用個性那兩個字。
+    //   只給「個性：鐵人耐操」時模型抓著「鐵人」寫成引擎、活塞；給了他真的生活，比喻才會從他身上長出來
+    function whoIs(m) {
+        if (!m) return '';
+        const P = m.profile || {};
+        return [m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (m.role || '主唱') + '。' + (P.tagline || ''),
+            P.life ? '平常：' + P.life : '', P.personality ? '個性：' + P.personality : (m.trait ? '個性：' + m.trait + '。' + (m.note || '') : ''),
+            P.voice ? '說話的樣子：' + P.voice : '', P.why ? '他想要的：' + P.why : ''].filter(Boolean).join('\n  ');
+    }
+    // 寫詞那通：system 放作詞人的規矩和格式，user 放這次的委託（要什麼、唱的人是誰、寫哪件事、什麼聲音）。
+    //   以前整通只有規矩、委託只有一行，模型不知道要寫給誰、為什麼寫
     function lyricAsk() {
         const st = S.R.get(), m = S.member, sp = S.spark, tape = S.tape;
-        const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko;
-        return [
-            '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫一首' + L.name + '歌，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
-            (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '這是讓你懂他的背景；歌詞裡不要出現他的名字，也不要把那句心裡話原句放進去。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
-            '要求：',
+        const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko, team = st.team === 'girl' ? '女團' : '男團';
+        const other = sp.life && sp.who && sp.who !== m.name ? (st.members || []).find(x => x.name === sp.who) : null;
+        const sys = [
+            '你是韓國流行音樂的作詞人，替經紀公司的新人團寫歌。照經紀人這次的委託寫一首' + L.name + '歌。',
+            '寫法：',
             FORM,
             WRITE_RULES(L),
             '- 副歌第一句要能記住。',
+            '- 比喻和畫面從唱的人自己的生活裡找（他做的事、待的地方、身邊的東西、說話的樣子），不要隨便借一個跟他無關的意象。',
             '先在 <thinking></thinking> 裡想清楚再寫（這段不給經紀人看）：',
-            '1. 這首在講什麼：一兩句話說清楚是誰、發生了什麼、心裡真正想說的那句是什麼。',
-            '2. 副歌第一句：先想三個候選，挑最好記、最像人會脫口唱出來的那句，說為什麼選它。',
+            '1. 這首在講什麼：一兩句話說清楚是誰、發生了什麼、心裡真正想說的那句是什麼；聽完要讓人記住他哪一點。',
+            '2. 副歌第一句：先想三個候選，挑最好記、最像他會脫口唱出來的那句，說為什麼選它。',
             '3. 段落怎麼走：主歌一從哪個角度切進去、主歌二多讓人知道什麼、橋段怎麼轉；哪些事只暗示、不說破。',
-            '4. 打一份草稿，自己唱一遍：哪幾句在照字面重述靈感、像翻譯、像在報告、唱起來卡、押韻太死，逐句挑出來改掉；再數一次每段是不是剛好四行。',
+            '4. 打一份草稿，自己唱一遍：哪幾句在照字面重述靈感、像翻譯、像在報告、跟他這個人無關、唱起來卡、押韻太死，逐句挑出來改掉；再數一次每段是不是剛好四行。',
             '想完之後只輸出定稿的那一首，格式如下（thinking 以外不要別的字）：',
             '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
         ].join('\n');
+        const user = [
+            '這次要的歌：',
+            '- 用途：新人' + team + '的首張 Demo，要拿去給母公司和第一批聽眾聽。聽完要讓人記得這個人是誰、他想要什麼。',
+            '- 唱的人：' + whoIs(m),
+            sp.life
+                ? '- 寫的事：' + (!sp.who || sp.who === m.name ? '他' : (other ? '同團的' : '') + '「' + sp.who + '」') + '最近經歷過的——' + (sp.from ? sp.from + '，' : '') + sp.t + '。' + (sp.heart ? '心裡沒說出口的是：「' + sp.heart + '」（讓你懂他，不要原句寫進歌詞）。' : '') + '歌詞裡不要出現名字。'
+                : '- 寫的事：「' + sp.t + '」這個畫面，放進他的生活裡寫。',
+            other ? '- 「' + sp.who + '」是誰：' + whoIs(other) : '',
+            '- 聲音：' + tape.t + '，感覺' + mood + '，速度' + pace + '。' + L.name + '歌詞。',
+            '- 我要的：一聽就是他會唱的歌，用他的生活和他說話的口氣，不是一首換誰唱都一樣的歌。',
+        ].filter(Boolean).join('\n');
+        return [{ role: 'system', content: sys }, { role: 'user', content: user }];
     }
     function lyricParse(raw) {
         const out = [];
@@ -197,9 +221,8 @@
                 : ' → 圈起來，旁邊寫：「' + m.text + '」（說不清楚哪裡怪，由你判斷怎麼改）');
         });
         if (s.memo) items.push((marks.length + 1) + '. 整首：「' + s.memo + '」');
-        return [
-            '你是韓國流行音樂的作詞人。下面是你替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫的歌，曲風' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。經紀人在歌詞紙上做了記號，照記號把這首改好。',
-            '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
+        const sys = [
+            '你是韓國流行音樂的作詞人。經紀人在你寫的歌詞紙上做了記號，照記號把這首改好。',
             '改法：',
             '- 每個記號都要回應。經紀人寫的是想要的意思，不是歌詞：照那個意思重寫成能唱的' + L.name + '，跟前後句押得上（近似音也算）、長度跟原句差不多，她用的字眼不必照搬。圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
             '- 沒做記號的行盡量不動，只有為了接上改過的句子才動。副歌改了的話，每一次重複的副歌一起改。',
@@ -212,9 +235,16 @@
             '2. 每一句先想兩種改法，挑跟前後句接得最順、唱起來最自然的。',
             '3. 改完把動到的那幾段從頭連起來唱一遍，押韻、長度、語氣有斷掉的再修。',
             '每個記號後面接一句 TRI 的回覆：<reply n="記號編號">中文、話少、帶點毒舌的幽默、十五字內</reply>',
-            '經紀人做的記號：',
+        ].join('\n');
+        const user = [
+            '這首是新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo，曲風' + S.tape.t + '，感覺' + mood + '，速度' + pace + '。',
+            '唱的人：' + whoIs(S.member),
+            '現在的歌：',
+            '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
+            '我做的記號：',
             items.join('\n'),
         ].join('\n');
+        return [{ role: 'system', content: sys }, { role: 'user', content: user }];
     }
     function replyParse(raw) {
         const out = {};
@@ -303,7 +333,7 @@
         let songs = [];
         try {
             if (!SP) throw new Error('nospeak');
-            const raw = await SP.ask([{ role: 'system', content: lyricAsk() }], { task: 'raw_studio', preset: false, label: '錄音室寫歌' });
+            const raw = await SP.ask(lyricAsk(), { task: 'raw_studio', preset: false, label: '錄音室寫歌' });
             songs = lyricParse(raw);
         } catch (e) { console.warn('[RAW 錄音室] 寫詞沒成功', e); }
         if (!S || S.act !== 3) return;
@@ -407,7 +437,7 @@
         let out = null, rep = {};
         try {
             if (!SP) throw new Error('nospeak');
-            const raw = await SP.ask([{ role: 'system', content: reviseAsk(s, marks) }], { task: 'raw_studio', preset: false, label: '錄音室改詞' });
+            const raw = await SP.ask(reviseAsk(s, marks), { task: 'raw_studio', preset: false, label: '錄音室改詞' });
             out = lyricParse(raw)[0] || null; rep = replyParse(raw);
         } catch (e) { console.warn('[RAW 錄音室] 改詞沒成功', e); }
         if (!S || S.act !== 3) return;
