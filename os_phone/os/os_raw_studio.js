@@ -36,16 +36,22 @@
     ];
     // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和 ref（像哪首，讓沒聽過曲風名的人有個底）。
     //   ref 只放畫面、不送去唱歌那邊：Lyria 會擋寫了真實歌手的描述
+    // 八卷照心情分四排（暗、都會、爽快、抒情）：曲風名本身帶著固定的情緒（City Pop＝夏天海邊的快樂歌），
+    //   拿錯卷甜狠旋鈕也壓不住，所以卷上直接標像哪首、TRI 選卷時講這卷適合什麼
     const TAPES = [
-        { k: 'y2k', t: 'Y2K 舞曲', c: 'pink', en: 'Y2K dance pop with glossy 2000s production. Drums: crisp four-on-the-floor kick with handclaps. Bass: bouncy rubbery synth bass. Lead: sparkly bell-like synth hook and bright arpeggios', bpm: 128, ref: 'NewJeans〈Hype Boy〉' },
-        { k: 'citypop', t: 'City Pop', c: 'gold', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108, ref: '竹內瑪莉亞〈Plastic Love〉' },
-        { k: 'dark', t: '暗黑電子', c: 'plum', en: 'dark electro pop. Drums: hard trap-style 808 kit with sharp hi-hats. Bass: gritty distorted sub bass. Lead: cold minor-key synth riff', bpm: 134, ref: 'aespa〈Savage〉' },
-        { k: 'band', t: '清新樂團', c: 'teal', en: 'fresh band pop. Drums: energetic live rock drums. Bass: driving bass guitar. Lead: bright jangly electric guitars with a catchy guitar riff', bpm: 116, ref: 'DAY6〈Welcome to the Show〉' },
+        { k: 'darkrnb', t: '暗黑 R&B', c: 'plum', ref: 'The Weeknd〈The Hills〉', say: '冷的。慢、低音很沉，適合快撐不住但嘴很硬。', en: 'dark alternative R&B. Drums: sparse crisp snare with slow ticking hi-hats. Bass: deep muted sub-bass. Lead: dark retro analog synth pads', bpm: 80 },
+        { k: 'trap', t: '狠歌 Trap', c: 'red', ref: 'Stray Kids〈God\'s Menu〉', say: '要炸場？重低音、很兇，嗆聲用的。', en: 'dark hip-hop and trap. Drums: booming 808 kicks with rattling hi-hats and hard claps. Bass: distorted sliding 808 bass. Lead: aggressive brass stabs and an ominous synth riff', bpm: 136 },
+        { k: 'garage', t: 'UK Garage', c: 'teal', ref: 'Craig David〈7 Days〉', say: '鼓點碎碎的、輕又時髦。這種要唱得輕，別用力。', en: 'UK garage two-step pop. Drums: shuffled skippy two-step beat with crisp rimshots. Bass: warm rolling sub bass. Lead: airy chopped vocal samples and light piano chords', bpm: 130 },
+        { k: 'chillrnb', t: '慵懶 R&B', c: 'blue', ref: 'Daniel Caesar〈Best Part〉', say: '暗暗的酒吧那種。主唱嗓子要夠好聽。', en: 'chill R&B and neo-soul. Drums: laid-back swung drums with soft rimshots. Bass: smooth round bass guitar. Lead: mellow Rhodes electric piano and clean jazzy guitar', bpm: 88 },
+        { k: 'disco', t: '復古迪斯可', c: 'gold', ref: 'BTS〈Dynamite〉', say: '派對歌，聽了會想跳。笑要笑得出來喔。', en: 'nu-disco funk pop. Drums: four-on-the-floor disco kick with open hi-hats and handclaps. Bass: bouncing octave funk bass. Lead: bright brass section and funky rhythm guitar', bpm: 114 },
+        { k: 'citypop', t: 'City Pop', c: 'pink', ref: '竹內瑪莉亞〈Plastic Love〉', say: '老派，我喜歡。但這是夏天開車去海邊的歌，別拿來哭。', en: 'city pop with a night-drive feel. Drums: tight funky live drums. Bass: slap-style funky bass guitar. Lead: warm electric piano chords and a bright brass stab hook', bpm: 108 },
+        { k: 'rock', t: '熱血樂團', c: 'orange', ref: 'DAY6〈Welcome to the Show〉', say: '要真鼓，很吵喔。一起往前衝的那種。', en: 'pop-rock band sound. Drums: driving live rock drums. Bass: punchy bass guitar. Lead: crunchy electric guitars with a soaring lead riff', bpm: 140 },
+        { k: 'ballad', t: '抒情慢歌', c: 'cream', ref: 'Paul Kim〈每天每個瞬間〉', say: '慢歌最難，一個音都藏不住。', en: 'emotional drama-soundtrack pop ballad. Drums: soft brushed drums entering in the second half. Bass: gentle low strings. Lead: grand piano with a lush string section', bpm: 72 },
     ];
     // 人聲：性別一定寫死（只寫 young male 會混進女聲）；年紀寫 young adult、不寫 boy／boyish／teen（會唱成童聲）；Lyria 不收「not／no」的寫法
     const VOICE = {
-        boy: 'Vocals: strictly all-male vocals from a K-pop idol group of young adult men around 20 years old. A clear bright tenor sings the chorus, a smooth mid-range voice carries the verses, the whole group sings the hook in unison.',
-        girl: 'Vocals: strictly all-female vocals from a K-pop idol group of young adult women around 20 years old. A bright clear lead sings the chorus, a warm mid-range voice carries the verses, the whole group sings the hook in unison.',
+        boy: 'Vocals: all male voices from a K-pop idol group of young adult men around 20 years old. A youthful Male Tenor lead, bright and clear, with male backing vocals and group harmonies on the hook.',
+        girl: 'Vocals: all female voices from a K-pop idol group of young adult women around 20 years old. A bright Female Soprano lead, clear and agile, with female backing vocals and group harmonies on the hook.',
     };
     // 歌詞用什麼語言（調音台那顆切換）。英文給聽不懂韓文的人挑毛病用
     const LANGS = {
@@ -133,17 +139,19 @@
     }
 
     // ── 第三幕：TRI 寫三首詞（一通）
-    // 寫詞、改稿共用。先講「像人講話」，細節和押韻放寬：寫成逐條清單（每行要具體物品、時間、同韻）模型會每一行都照打勾，
-    //   英文詞變成每句塞名詞、每段開頭報幾點幾分、四句押同一個音，讀起來像翻譯稿
+    // 寫詞、改稿共用。
+    //   逐條清單（每行要具體物品、時間、同韻）模型會每一行照打勾；只寫「講話口氣、一句一件事、可以不用比喻」又會把靈感逐字翻成日記。
+    //   所以：靈感是背景不是劇情、句子要有態度和潛台詞、隔句押並留長母音、每段剛好四行（短段唱的那邊會重複歌詞補小節）
+    const FORM = '- 固定這個結構：[Verse 1] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus]，段落標籤自己一行，每一段剛好四行（唱歌的機器照四小節一句走，少於四行它會自己重複歌詞把空拍補滿）；三次副歌一字不改。';
     function WRITE_RULES(L) {
         const en = L === LANGS.en;
         return [
-            '- 寫成這個年紀的人真的會唱出口的句子：講話的口氣、簡單常用的字，一句只說一件事。' + (en ? '英文要像英語母語的流行歌，不像翻譯過來的。' : '韓文用口語，助詞和語尾要自然。'),
-            '- 主歌放一兩個看得到、摸得到的小細節讓人有畫面就夠了，其他句子交給心情和對話；不用每一行都塞東西，也不用寫幾點幾分。',
+            '- 靈感那件事是背景，不是要照著寫的劇情：不要把靈感裡的動作、畫面和那句心裡話照字面寫進歌詞；用旁敲側擊、反話、留白和零碎的感官畫面，讓聽的人自己拼出發生了什麼。',
+            '- 用講話的口氣，但每一句都要有態度和潛台詞，不是在報告發生了什麼。' + (en ? '英文要像英語母語的流行歌，不像翻譯過來的。' : '韓文用口語，助詞和語尾要自然。'),
             '- 副歌是整首的重心：短、好記、能跟著唱，可以重複一個短語。',
-            '- 押韻大致押到就好，近似音也算，兩句一組或隔句押都行；不要整段每一行都押同一個音。',
+            '- 押韻以隔句押為主（每段第二、四句押），不要從頭到尾兩句一組地押；句尾多用能拉長的母音，讓旋律有地方呼吸。',
             '- 每行一口氣唱得完，主歌大約 8～11 個音節、副歌更短，同一段的行長度差不多。',
-            '- 一首最多一個主要比喻，也可以完全不用比喻。',
+            '- 一首最多一個主要比喻，用了就延伸到底。',
             '- 這些詞一首最多出現一個：' + (en ? 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, set me free, lost in' : '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해') + '。',
         ].join('\n');
     }
@@ -153,16 +161,16 @@
         const { mood, pace } = feel(), L = LANGS[S.lang] || LANGS.ko;
         return [
             '你是韓國流行音樂的作詞人。替一組新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo 寫一首' + L.name + '歌，主唱是「' + m.name + '」（' + (m.role || '主唱') + '，個性：' + (m.trait || '') + '）。',
-            (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '歌就寫這件事和這份心情，但歌詞裡不要出現他的名字。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
+            (sp.life ? '靈感來自練習生「' + sp.who + '」真的經歷過的事：' + sp.t + '。' + (sp.heart ? '他心裡沒說出口的是：「' + sp.heart + '」。' : '') + '這是讓你懂他的背景；歌詞裡不要出現他的名字，也不要把那句心裡話原句放進去。' : '靈感畫面：「' + sp.t + '」。') + '曲風：' + tape.t + '。感覺：' + mood + '，速度' + pace + '。',
             '要求：',
-            '- 用 [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus] 分段，段落標籤自己一行；整首 20～28 行，唱兩分半剛好。',
+            FORM,
             WRITE_RULES(L),
-            '- 副歌第一句要能記住、重複時一字不改。',
+            '- 副歌第一句要能記住。',
             '先在 <thinking></thinking> 裡想清楚再寫（這段不給經紀人看）：',
             '1. 這首在講什麼：一兩句話說清楚是誰、發生了什麼、心裡真正想說的那句是什麼。',
             '2. 副歌第一句：先想三個候選，挑最好記、最像人會脫口唱出來的那句，說為什麼選它。',
-            '3. 段落怎麼走：主歌一交代什麼、預副歌怎麼把情緒推上去、主歌二多讓人知道什麼、橋段怎麼轉。',
-            '4. 打一份草稿，自己唱一遍：哪幾句像翻譯、像在列東西、唱起來卡、押韻太硬，逐句挑出來改掉。',
+            '3. 段落怎麼走：主歌一從哪個角度切進去、主歌二多讓人知道什麼、橋段怎麼轉；哪些事只暗示、不說破。',
+            '4. 打一份草稿，自己唱一遍：哪幾句在照字面重述靈感、像翻譯、像在報告、唱起來卡、押韻太死，逐句挑出來改掉；再數一次每段是不是剛好四行。',
             '想完之後只輸出定稿的那一首，格式如下（thinking 以外不要別的字）：',
             '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
         ].join('\n');
@@ -194,7 +202,8 @@
             '<song><title>' + s.title + '</title><lyrics>' + s.lyrics + '</lyrics><zh>' + s.zh + '</zh></song>',
             '改法：',
             '- 每個記號都要回應。經紀人寫的是想要的意思，不是歌詞：照那個意思重寫成能唱的' + L.name + '，跟前後句押得上（近似音也算）、長度跟原句差不多，她用的字眼不必照搬。圈起來的，你判斷怎麼改，真的不該動就不動、在回覆裡說為什麼。',
-            '- 沒做記號的行盡量不動，只有為了接上改過的句子才動；段落和行數盡量照舊。副歌第一句改了的話，每一次重複的副歌一起改。',
+            '- 沒做記號的行盡量不動，只有為了接上改過的句子才動。副歌改了的話，每一次重複的副歌一起改。',
+            FORM,
             WRITE_RULES(L),
             '輸出格式（不要別的字）：',
             '<song><title>歌名（不用改就照抄）</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>改好的整首' + L.name + '歌詞</lyrics><zh>每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><tri>製作人 TRI 對這次改稿的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>',
@@ -216,10 +225,23 @@
     // ── 第四幕要唱的那一段（給唱歌那邊的英文描述＋歌詞）
     function singPrompt(song) {
         const tape = S.tape, team = S.R.get().team === 'girl' ? 'girl' : 'boy';
-        const bpm = Math.round(tape.bpm + (S.fast - 0.5) * 24);
-        const tone = S.sweet < 0.4 ? 'Mood: tender, warm, hopeful.' : S.sweet > 0.6 ? 'Mood: fierce, confident, biting.' : 'Mood: bittersweet, restrained verses opening into a soaring chorus.';
+        const f = S.fast, bpm = Math.max(66, Math.min(150, Math.round(f <= 0.5 ? 76 + (tape.bpm - 76) * (f / 0.5) : tape.bpm + (f - 0.5) * 28)));
+        const cut = tape.en.indexOf('. '), genre = tape.en.slice(0, cut), kit = tape.en.slice(cut + 2);
+        // 甜狠旋鈕＝心情詞（官方那張表裡的）＋大小調＋唱法；只寫形容詞壓不住曲風本身的情緒，調性要寫死
+        const K = S.sweet < 0.4 ? { mood: 'Bright, Emotional, warm and tender', key: 'in G major', sing: 'soft, breathy and intimate, opening up warmly in the chorus' }
+            : S.sweet > 0.6 ? { mood: 'Dark, Ominous, tense and cold from start to finish, a darker take on the genre', key: 'in D minor', sing: 'dry, close-mic, restrained, cold and cynical, building intensity into the final chorus' }
+            : { mood: 'Melancholic, Emotional, bittersweet', key: 'in A minor', sing: 'restrained in the verses, soaring in the chorus' };
+        const groove = f < 0.4 ? 'slow, unhurried half-time feel' : f > 0.6 ? 'driving, energetic beat' : 'steady mid-tempo groove';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
-        const style = ['Modern K-pop ' + (team === 'girl' ? 'girl' : 'boy') + ' group song, ' + tape.en + '. ' + Math.max(80, Math.min(150, bpm)) + ' BPM.', VOICE[team], tone, S.spark.en ? 'The song is about ' + S.spark.en + '.' : '', lang.sing, 'A complete song of about two and a half minutes that follows the section tags in the lyrics. Polished studio demo.'].filter(Boolean).join('\n');
+        const style = [
+            'Modern K-pop ' + team + ' group song in the style of ' + genre + '.',
+            'Mood: ' + K.mood + '.',
+            kit + '.',
+            bpm + ' BPM ' + K.key + ', ' + groove + '.',
+            VOICE[team] + ' Delivery: ' + K.sing + '. ' + lang.sing,
+            S.spark.en ? 'The song is about ' + S.spark.en + '.' : '',
+            'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.',
+        ].filter(Boolean).join('\n');
         return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
     }
 
@@ -508,7 +530,7 @@
     function onClick(e) {
         const t = e.target;
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
-        const tp = t.closest('[data-tape]'); if (tp) { S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape; S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.t + '。' + (S.tape.k === 'dark' ? '你膽子不小。' : S.tape.k === 'citypop' ? '老派，我喜歡。' : S.tape.k === 'band' ? '要真鼓，很吵喔。' : '亮晶晶的，行。')); return; }
+        const tp = t.closest('[data-tape]'); if (tp) { S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape; S.el.querySelectorAll('.rsd-tape').forEach(b => b.classList.toggle('is-in', b === tp)); triSay(S.tape.say || S.tape.t + '。'); return; }
         const lg = t.closest('[data-lang]'); if (lg && LANGS[lg.dataset.lang]) { S.lang = lg.dataset.lang; S.el.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('is-on', b === lg); b.setAttribute('aria-checked', String(b === lg)); }); triSay(S.lang === 'en' ? '英文？行。你聽得懂，比較好挑我毛病。' : '韓文。聽起來最像真的，但你聽不懂別怪我。'); return; }
         const tn = t.closest('[data-turn]'); if (tn) { const [k, d] = tn.dataset.turn.split(':'); S[k] = Math.max(0, Math.min(1, S[k] + (+d) * 0.25)); paintKnobs(); return; }
         const sg = t.closest('[data-song]'); if (sg) {
