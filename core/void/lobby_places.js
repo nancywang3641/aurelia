@@ -999,6 +999,11 @@
             if (b) b.click();                      // 冒泡到 #lb-dock 的代理，照原本那顆的路走
         });
 
+        // 電腦寬那張小卡浮在那一排上面：照那一排實際的上緣算，留 16px（那一排高度會跟著字級、軸的留白變，寫死會黏住）
+        try {
+            const hr = host.getBoundingClientRect(), dr = dock.getBoundingClientRect();
+            if (dr.height) el.style.setProperty('--lb-more-bot', Math.round(hr.bottom - dr.top + 16) + 'px');
+        } catch (e) {}
         host.appendChild(el);
         _more = el;
         document.getElementById('lb-dock-more')?.setAttribute('aria-expanded', 'true');
