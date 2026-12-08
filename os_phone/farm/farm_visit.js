@@ -509,7 +509,7 @@
                 return '<span class="fe-stat ' + (TONE[x.tone] || 'is-mid') + '"><span class="fe-stat-top">' + esc(x.name) + '<b>' + esc(String(x.v)) + '</b></span><i>' + esc(x.what || '') + '</i></span>';
             }).join('') + '</div>';
         }
-        function _trainText(t) { const N = { hand: '工作量課', acct: '準確度課' }; const xs = Object.keys(t || {}).filter(k => t[k] && N[k]); return xs.length ? '・上過' + xs.map(k => N[k] + (t[k] > 1 ? '×' + t[k] : '')).join('、') : ''; }
+        function _trainText(t) { const N = { hand: '執行力課', acct: '準確度課' }; const xs = Object.keys(t || {}).filter(k => t[k] && N[k]); return xs.length ? '・上過' + xs.map(k => N[k] + (t[k] > 1 ? '×' + t[k] : '')).join('、') : ''; }
         function renderPatch(d, err) {
             var p = d && d.patch, body;
             if (err) body = '<p class="fd-empty">' + esc(err) + '</p>';
