@@ -254,6 +254,7 @@
         st.members.forEach(m => {
             if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
             if (typeof m.trust !== 'number') m.trust = 60;
+            if (!m.fanKinds || typeof m.fanKinds !== 'object') m.fanKinds = {};
         });
         return st;
     }
@@ -427,6 +428,30 @@
         const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
         if (st.demo.unlocked && !st.demo.finished) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${st.demo.doneDays}/${st.demo.needDays} 天` });
         return list;
+    }
+    // 個人粉（12-08 起）：接什麼通告長什麼粉，哪種最多就是這個人的路線；全團粉絲 st.fans 照舊另外算（個人粉跟團粉可以重疊）
+    const FAN_KIND = {
+        music: { n: '音樂粉', route: '歌手路線' }, stage: { n: '舞台粉', route: '舞台路線' }, close: { n: '陪伴粉', route: '親民路線' },
+        variety: { n: '綜藝粉', route: '綜藝路線' }, drama: { n: '劇粉', route: '演員路線' }, face: { n: '顏粉', route: '代言路線' },
+    };
+    const PERSONAL_SHARE = 0.6;   // 通告帶來的粉絲裡，算進那個人個人粉的比例
+    const ROUTE_MIN = 30;         // 個人粉滿這麼多才看得出路線
+    function fanKindOf(job) {
+        if (!job) return 'stage';
+        if (job.type === 'stage') return job.reqStat === 'vocal' ? 'music' : 'stage';
+        if (job.type === 'mv') return 'stage';
+        if (job.type === 'fan') return 'close';
+        if (job.type === 'variety') return 'variety';
+        if (job.type === 'drama') return 'drama';
+        return 'face';   // ad_*
+    }
+    function addFans(m, kind, n) { if (!m || !(n > 0) || !FAN_KIND[kind]) return 0; m.fanKinds = m.fanKinds || {}; m.fanKinds[kind] = (m.fanKinds[kind] || 0) + n; return n; }
+    function personalFans(m) { return Object.values((m && m.fanKinds) || {}).reduce((a, n) => a + n, 0); }
+    function routeOf(m) {
+        const fk = (m && m.fanKinds) || {}, ks = Object.keys(fk).filter(k => FAN_KIND[k] && fk[k] > 0);
+        if (personalFans(m) < ROUTE_MIN || !ks.length) return null;
+        const k = ks.reduce((a, b) => fk[b] > fk[a] ? b : a);
+        return { kind: k, name: FAN_KIND[k].route, fan: FAN_KIND[k].n };
     }
     const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart', mv: 'fa-music' };
     // ── 自營企劃：拍物料或開直播，勾幾個人就是幾人企劃（一人＝單人直播、兩人＝雙人直播（帶 CP 話題）、三人以上＝團播）
@@ -757,7 +782,8 @@
                     const perf = m[job.reqStat] >= job.reqVal ? 1.15 : 0.9;
                     const pay = Math.round(job.pay * perf * (job.onBest ? 1.1 : 1)), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
                     st.money += pay; st.fans += fg; rep.earned += pay;
-                    rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
+                    const fk = fanKindOf(job), pf = addFans(m, fk, Math.round(fg * PERSONAL_SHARE));
+                    rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉，${m.name}的${FAN_KIND[fk].n} +${pf}${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
                     st.activeJobs = st.activeJobs.filter(x => x.uid !== job.uid);
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === job.uid ? 'rest' : s); });
                     out.push(_fx(m, '通告順利殺青！', `+ℛ${pay}`, 'good', 'bump', 'beam'));
@@ -796,6 +822,7 @@
         who.forEach(x => { x.sta = clamp(x.sta + k.sta, 0, 100); x.mood = clamp(x.mood + 4, 0, 100); });
         if (liveBoost) f = Math.round(f * 1.3);
         st.fans += f;
+        if (pj.kind !== 'merch') who.forEach(x => addFans(x, 'close', Math.round(f * PERSONAL_SHARE / who.length)));
         pj.result = { bubble: pj.kind === 'live' ? '謝謝大家來看～' : '這組照片拍得好', float: `粉絲 +${f}`, tone: 'good' };
         rep.notes.push(`${pj.name}（${names}）：粉絲 +${f}${extra}`);
     }
@@ -1145,7 +1172,7 @@
     }
 
     win.OS_RAW = {
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,

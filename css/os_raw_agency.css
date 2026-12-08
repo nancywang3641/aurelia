@@ -1019,6 +1019,7 @@
 .rawa-cmp-v.is-lo > b { color: #b4475a; } .rawa-cmp-v.is-lo i b { background: #c96a7c; }
 .rawa-cmp-weak { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #b4475a; }
 .rawa-cmp-grow { margin: 0; font-size: 13px; color: var(--rawa-paper-sub); }
+.rawa-tag.is-fan { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; }
 .rawa-tm-side .rawa-tm-who { gap: 6px; padding: 10px 14px; }
 .rawa-tm-side .rawa-tm-who .rawa-stats { gap: 3px; }
 .rawa-tm-foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #9f657d33; }

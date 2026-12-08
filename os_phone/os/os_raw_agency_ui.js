@@ -899,6 +899,11 @@
     }
     // 全團能力：一人一列唱跳魅，每一欄最強的綠、最弱的紅（兩個人以上才標），底下一行團體短板（最低分最低的那一科）。
     //   以前右邊一次只看選中的那個人，要比誰落後得一個個點；點一列照舊選那個人（data-face 跟拍立得同一個）
+    // 個人粉一行：滿門檻才寫路線（哪種粉最多），沒滿寫還看不出來；不列每種粉的數字
+    function fanLine(m) {
+        const r = R(), n = r.personalFans(m), rt = r.routeOf(m);
+        return '個人粉 ' + n + (rt ? '・' + rt.name + '（' + rt.fan + '最多）' : '・還看不出路線');
+    }
     const CMP_K = [['vocal', '唱'], ['dance', '跳'], ['charm', '魅']];
     function teamCmp(st, sel) {
         const ms = st.members, r = R(), two = ms.length > 1;
@@ -906,7 +911,7 @@
         CMP_K.forEach(([k]) => { const vs = ms.map(x => x[k]); hi[k] = Math.max(...vs); lo[k] = Math.min(...vs); });
         const main = (role) => { const t = r.ROLE_MUL[role]; return t ? Object.keys(t).reduce((a, k) => t[k] > t[a] ? k : a) : ''; };
         const rows = ms.map(x => `<button type="button" class="rawa-cmp-row${x.id === sel.id ? ' is-on' : ''}" data-face="${esc(x.id)}" aria-pressed="${x.id === sel.id}">
-<span class="rawa-cmp-name"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></span>${CMP_K.map(([k]) => {
+<span class="rawa-cmp-name"><b>${esc(x.name)}</b><small>${esc(x.role)}${r.routeOf(x) ? '・' + esc(r.routeOf(x).name.replace('路線', '')) : ''}</small></span>${CMP_K.map(([k]) => {
             const c = ['rawa-cmp-v'];
             if (two && x[k] === hi[k] && hi[k] !== lo[k]) c.push('is-hi');
             if (two && x[k] === lo[k] && hi[k] !== lo[k]) c.push('is-lo');
@@ -977,6 +982,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
       <div class="rawa-tm-who-h"><b>${esc(m.name)}</b>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}</div>
       <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span></div>
       ${r.roleText(m.role) ? `<p class="rawa-cmp-grow">練起來：${esc(r.roleText(m.role))}</p>` : ''}
+      <p class="rawa-cmp-grow">${fanLine(m)}</p>
       <div class="rawa-stats">${['sta', 'mood', 'trust'].map(k => statBar(k, k === 'trust' ? (m.trust != null ? m.trust : 60) : m[k])).join('')}</div>
     </div>
   </aside>
@@ -1151,7 +1157,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
 <span class="rawa-job-pic cv-${coverOf(j)}" aria-hidden="true"></span>
 <span><span class="rawa-job-from">${esc(j.from)}</span><br><span class="rawa-job-title">${esc(j.title)}</span><br>
 <span class="rawa-job-meta">拍 ${j.days} 天｜<b>${money(j.pay)}</b>｜${j.leftW <= 1 ? '本週截止' : `剩 ${j.leftW} 週`}</span></span>
-<span>${modeTag}<br><span class="rawa-tag">${SCALE_TAG[j.scale] || ''}</span></span></button>${more}</div>`;
+<span>${modeTag}<br><span class="rawa-tag">${SCALE_TAG[j.scale] || ''}</span><br><span class="rawa-tag is-fan">${fa('fa-user-group')}${esc(r.FAN_KIND[r.fanKindOf(j)].n)}</span></span></button>${more}</div>`;
         };
         const active = st.activeJobs.length ? `<p class="rawa-sec">已接下的通告（在課表的待排區，拖進日期格排）</p>
 <ul class="rawa-list is-gold">${st.activeJobs.map(j => `<li>${esc(j.title)}：做了 ${j.doneDays}/${j.days} 天，剩 ${j.leftW} 週</li>`).join('')}</ul>` : '';
@@ -1589,7 +1595,7 @@ ${bondMarks(p)}</span>`;
   <div class="rawa-dossier-photo" data-r="file-photo"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
-    <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
+    <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('心情', m.mood)}</div>
     <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
