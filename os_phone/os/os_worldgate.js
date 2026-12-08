@@ -5003,21 +5003,16 @@
             '.wg-leave-top:disabled{opacity:.5;cursor:default;}' +
             '.wg-pause-top{border-color:rgba(42,74,128,.55);color:#1f3a68;}' +
             '.wg-pause-top:hover{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
-            '.wgbp-under,.wgbp-paper,.wgbp-compass{display:none;}' +
-            '.wg-win.wgbp .wgbp-under{display:block;position:absolute;inset:0;z-index:0;' +
-              'background:linear-gradient(178deg,#f2f5fa,#e3eaf4);border:1.5px solid rgba(42,74,128,.5);' +
-              'box-shadow:0 10px 26px rgba(15,30,60,.35);filter:url(#wgwob-rough);}' +
-            '.wg-win.wgbp .wgbp-under.u1{transform:rotate(-1.2deg) translate(-8px,6px);}' +
-            '.wg-win.wgbp .wgbp-under.u2{transform:rotate(.9deg) translate(9px,11px);}' +
+            '.wgbp-paper,.wgbp-compass{display:none;}' +
             '.wg-win.wgbp .wgbp-paper{display:block;position:absolute;inset:0;z-index:1;' +
               'background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(90,140,210,.13) 23px 24px),' +
               'repeating-linear-gradient(90deg,transparent 0 23px,rgba(90,140,210,.13) 23px 24px),' +
               'repeating-linear-gradient(0deg,transparent 0 119px,rgba(90,140,210,.26) 119px 120px),' +
               'repeating-linear-gradient(90deg,transparent 0 119px,rgba(90,140,210,.26) 119px 120px),' +
               'linear-gradient(178deg,#ffffff 0%,#f7fafd 60%,#eef4fb 100%);' +
-              'box-shadow:0 16px 44px rgba(15,30,60,.5);}' +
-            '.wg-win.wgbp .wgbp-frame{position:absolute;inset:0;border:2.2px solid #2a4a80;filter:url(#wgwob-line);pointer-events:none;}' +
-            '.wg-win.wgbp .wgbp-frame::before{content:"";position:absolute;inset:5px;border:1px solid rgba(42,74,128,.45);}' +
+              'border-radius:14px;box-shadow:0 16px 44px rgba(15,30,60,.42);}' +
+            // 框＝一條直的細線（以前是手繪抖線＋內圈第二條線＋底下兩張歪紙，拿掉了）
+            '.wg-win.wgbp .wgbp-frame{position:absolute;inset:0;border:1.5px solid #2a4a80;border-radius:14px;pointer-events:none;}' +
             // 指北針(左下):純裝飾,不吃點擊（右下的圖紙標題欄 11-25 拿掉了）
             '.wg-win.wgbp .wgbp-compass{display:block;position:absolute;left:16px;bottom:12px;z-index:3;width:42px;height:42px;opacity:.8;pointer-events:none;}' +
             // 頭尾浮在紙上
@@ -5040,10 +5035,8 @@
             '@media (max-width:1240px){.wgbp-grid{grid-template-columns:repeat(2,1fr);}}' +
             '.wgbp-blk{position:relative;background:#fff;box-shadow:0 4px 14px rgba(31,58,104,.14);display:flex;flex-direction:column;' +
               'cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;}' +
-            '.wgbp-blk:nth-child(odd){transform:rotate(-.5deg);}' +
-            '.wgbp-blk:nth-child(even){transform:rotate(.45deg);}' +
-            '.wgbp-blk:hover{transform:rotate(0) translateY(-3px);box-shadow:0 10px 22px rgba(31,58,104,.24);}' +
-            '.wgbp-blk::after{content:"";position:absolute;inset:0;z-index:2;border:1.4px solid #2a4a80;pointer-events:none;filter:url(#wgwob-soft);}' +
+            '.wgbp-blk:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(31,58,104,.24);}' +
+            '.wgbp-blk::after{content:"";position:absolute;inset:0;z-index:2;border:1.4px solid #2a4a80;pointer-events:none;}' +
             '.wgbp-blk.sel{box-shadow:0 0 0 2px rgba(42,74,128,.4),0 10px 22px rgba(31,58,104,.24);}' +
             '.wgbp-no{position:absolute;top:-10px;left:12px;z-index:3;padding:2px 12px;background:#f7fafd;border:1.2px solid #2a4a80;' +
               'font-size:10px;letter-spacing:.22em;color:#46639b;box-shadow:0 2px 5px rgba(31,58,104,.18);}' +
@@ -5060,7 +5053,7 @@
             '.wgbp-cc{font-size:11.5px;line-height:1.75;color:#46639b;letter-spacing:.03em;min-height:3.2em;}' +
             '.wgbp-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}' +
             '.wgbp-tag{padding:2px 9px;border:1px solid rgba(42,74,128,.45);border-radius:2px;font-size:10px;letter-spacing:.08em;color:#46639b;background:#f7fafd;}' +
-            '.wgbp-tag.warn{border:1.4px solid #b8564a;color:#b8564a;border-radius:3px;transform:rotate(-4deg);font-weight:700;background:rgba(184,86,74,.05);}' +
+            '.wgbp-tag.warn{border:1.4px solid #b8564a;color:#b8564a;border-radius:3px;font-weight:700;background:rgba(184,86,74,.05);}' +
             '.wgbp-blk .wg-card-ops{padding:0 13px 11px;}' +
             '.wgbp-books{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding:10px 0 22px;margin-bottom:8px;border-bottom:1.4px dashed rgba(42,74,128,.35);}' +
             '@media (max-width:1240px){.wgbp-books{grid-template-columns:repeat(2,1fr);}}' +
@@ -5134,7 +5127,7 @@
             '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input::placeholder{color:rgba(216,196,166,.55);}' +
             '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input:focus{outline:none;border-color:#e2a85c;}' +
             '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:88px;max-height:calc(100% - 240px);}.wgm-name{top:calc(5% + 40px);font-size:14px;}.wgm-stage .bm-lv{bottom:auto;top:calc(5% + 76px);}}' +   // 手機：從下面出來，但要停在右下「繼續」上面
-            '.wgcine .wgbp-under,.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
+            '.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
             '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
             '.wgc-bg{position:absolute;inset:-3%;z-index:0;overflow:hidden;background:#1a140e;}' +
             '.wgc-bg img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.09) translateX(var(--wgc-x,0));transition:transform 1.6s cubic-bezier(.2,.7,.2,1);}' +
@@ -5342,7 +5335,7 @@
             '.wg-win.wgbp .wg-card-title{color:#1f3a68;}' +
             '.wg-win.wgbp .wg-card-sub,.wg-win.wgbp .wg-entry-text{color:#46639b;}' +
             '.wg-win.wgbp .wg-tag{border-radius:2px;background:#f7fafd;border:1px solid rgba(42,74,128,.45);color:#46639b;}' +
-            '.wg-win.wgbp .wg-tag.warn{border:1.4px solid #b8564a;color:#b8564a;border-radius:3px;transform:rotate(-3deg);font-weight:700;background:rgba(184,86,74,.06);}' +
+            '.wg-win.wgbp .wg-tag.warn{border:1.4px solid #b8564a;color:#b8564a;border-radius:3px;font-weight:700;background:rgba(184,86,74,.06);}' +
             '.wg-win.wgbp .wg-art{border-radius:0;border:1.2px solid #2a4a80;}' +
             '.wg-win.wgbp .wg-step{border-radius:2px;color:#46639b;background:#f7fafd;border:1px solid rgba(42,74,128,.3);}' +
             '.wg-win.wgbp .wg-step.done{color:#1f3a68;}' +
@@ -5394,25 +5387,6 @@
               '.wgt-roster{max-height:200px;}}';
         doc.head.appendChild(st2);
 
-        // 手繪歪框濾鏡(直線被噪聲擠歪):框線各自獨立層,內容不受影響
-        if (!doc.getElementById('os-wg-wobs')) {
-            const sv = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            sv.id = 'os-wg-wobs';
-            sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.setAttribute('aria-hidden', 'true');
-            sv.innerHTML =
-                '<defs>' +
-                '<filter id="wgwob-line" x="-3%" y="-3%" width="106%" height="106%">' +
-                  '<feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="2" seed="7" result="n"/>' +
-                  '<feDisplacementMap in="SourceGraphic" in2="n" scale="7"/></filter>' +
-                '<filter id="wgwob-soft" x="-3%" y="-3%" width="106%" height="106%">' +
-                  '<feTurbulence type="fractalNoise" baseFrequency="0.02 0.03" numOctaves="2" seed="11" result="n"/>' +
-                  '<feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/></filter>' +
-                '<filter id="wgwob-rough" x="-5%" y="-5%" width="110%" height="110%">' +
-                  '<feTurbulence type="fractalNoise" baseFrequency="0.016 0.04" numOctaves="3" seed="23" result="n"/>' +
-                  '<feDisplacementMap in="SourceGraphic" in2="n" scale="12"/></filter>' +
-                '</defs>';
-            (doc.body || doc.documentElement).appendChild(sv);
-        }
     }
 
     let _winEl = null;
@@ -5520,7 +5494,6 @@
         box.className = 'wg-win wgbp';
         box.innerHTML =
             // 📐 航行圖紙的圖層(檔案庫頁才顯示;.wgbp 沒掛時全部 display:none)
-            '<div class="wgbp-under u1"></div><div class="wgbp-under u2"></div>' +
             '<div class="wgbp-paper"><div class="wgbp-frame"></div></div>' +
             // 頂列：「世界門／藏書」兩格直接當窗的標題（選到的深藍＋底線），不再另外一排跟按鈕長一樣的框框；
             //   右邊「主世界」只是說人在哪，做成一行小字，不像按鈕
