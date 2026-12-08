@@ -284,7 +284,8 @@
             '- 口語、簡單、有態度就好，不用比喻、不用解釋發生了什麼。' + L.talk,
             '- 押韻大概押到就好，近似音也算。',
             '- 不要陽光打氣、不要中二台詞；這些詞一首最多出現一個：' + L.cliche + '。',
-        ].join('\n');
+            many() ? '- 整團唱：句尾可以加括號，寫別的團員回的一兩個字（重複最後那個詞，或一聲短喊），括號寫在同一行裡、不算一行；一段最多兩個，副歌和第二段主歌最適合。' : '',
+        ].filter(Boolean).join('\n');
     }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
     // 唱的人：一行就好（名字、幾歲、位置、一句話的樣子）。給整份人物檔模型會想把背景都寫進歌裡
@@ -305,7 +306,11 @@
         if (!many()) return '唱的人：' + whoIs(S.member) + '聲音：' + voiceOf(S.member) + '。';
         const c = S.crew;
         return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
-            + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色、誰唱哪一段：主歌換人唱、副歌全員合唱加和聲；不要寫成一個人在唱。';
+            + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色和誰唱哪一段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
+            + '  ・主歌不讓一個人唱滿，每兩到四小節換一個聲音接下去（vocal tag-team、trading verses）；\n'
+            + '  ・一個人唱完句尾，另一個人馬上重複最後那個詞或喊一聲（call-and-response、echoing backing shouts、hype ad-libs）；\n'
+            + '  ・第二段主歌給聲音最低、最有顆粒感的人 rap，進 rap 前編曲先抽到只剩鼓和貝斯（beat strips back to punchy drums and bass for the rap verse）；\n'
+            + '  ・音色高低錯開：最清亮的高音扛副歌旋律，其他人在底下 rap、喊、墊和聲；副歌全員合唱加和聲。';
     }
     const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
     // 自訂那卷的紙：用中文自己寫想要的歌（曲風、聲音、快慢、寫給誰），選了別卷就不算數
@@ -440,7 +445,9 @@
             'Modern K-pop ' + team + ' group song.',
             String(song.sound || '').trim() || soundBase(),
             VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
-            S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: ' + S.crew.map(voiceOf).join('; ') + '. Each verse is sung by a different member, and the whole group sings the chorus together with layered harmonies.'
+            S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: ' + S.crew.map(voiceOf).join('; ') + '. The members work as a vocal tag-team, handing the verse to the next voice every two to four bars, with call-and-response between them: when one voice ends a line, another echoes the last word or answers with a short hype ad-lib.'
+                + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are echoing backing shouts from the other members.' : '')
+                + ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.'
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
