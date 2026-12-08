@@ -63,13 +63,13 @@
     //   line：一行多長；talk：口語要求；cliche：一首最多一個的爛梗；hook：副歌那句用什麼語言、多短
     const LANGS = {
         ko: { t: '韓文', name: '韓文', sing: 'Lyrics written and sung entirely in Korean, with only short English hook phrases in the chorus.',
-            line: '韓文一行 10 個音以內，副歌可以夾一兩句短短的英文', talk: '韓文用口語，助詞和語尾要自然。',
+            line: '韓文主歌一行 7～10 個音、副歌一行 6～9 個音，副歌可以夾一兩句短短的英文', talk: '韓文用口語，助詞和語尾要自然。',
             cliche: '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해', hook: '韓文（可以夾一兩個英文字）、短（10 個音以內）' },
         mix: { t: '韓英摻', name: '韓英摻', sing: 'Lyrics in a natural mix of Korean and English like modern K-pop: verses mostly Korean with a few English lines, the chorus and bridge mostly in English.',
-            line: '主歌以韓文為主、每段夾一兩行英文，副歌和 Bridge 以英文為主；韓文一行 10 個音以內、英文一行 6～8 個字', talk: '換語言的地方放在句子之間或半句的地方，不要一個字一個字摻；韓文用口語、英文要像英語母語的流行歌。',
+            line: '主歌以韓文為主、每段夾一兩行英文，副歌和 Bridge 以英文為主；韓文主歌一行 7～10 個音、副歌一行 6～9 個音，英文一行 5～8 個字', talk: '換語言的地方放在句子之間或半句的地方，不要一個字一個字摻；韓文用口語、英文要像英語母語的流行歌。',
             cliche: 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in, 네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해', hook: '英文（可以夾一個韓文字）、短（8 個字以內）' },
         en: { t: '英文', name: '英文', sing: 'Lyrics written and sung entirely in English.',
-            line: '英文一行 6～8 個字', talk: '英文要像英語母語的流行歌，不像翻譯過來的。',
+            line: '英文主歌一行 6～9 個字、副歌一行 5～8 個字', talk: '英文要像英語母語的流行歌，不像翻譯過來的。',
             cliche: 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in', hook: '英文、短（8 個字以內）' },
     };
     // 第四幕：TRI 看到什麼 → 要給哪個指示（right）
@@ -277,14 +277,18 @@
     // 寫詞、改稿共用。舞曲聽的是順不順、好不好跟著唱，不是含意：
     //   寫成規格書（體現背景、潛台詞、一個比喻延伸到底）模型會照單全收，寫成押韻的說明書；文字模型又聽不到拍子，一行塞太多字，
     //   唱的那邊只好把旋律拉扯變形。所以只管：每行短、副歌重複的短句、意思簡單、每段剛好四行（短段唱的那邊會重複歌詞補小節）
-    const FORM = '- 固定這個結構：[Verse 1] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus]，段落標籤自己一行，每一段剛好四行（唱歌的機器照四小節一句走，少於四行它會自己重複歌詞把空拍補滿）；三次副歌一字不改。';
+    //   但只限字數、又不准比喻不准交代，模型沒東西可寫，會拿同一個詞反覆湊滿行。所以每段給一件工作（主歌寫此刻的小動作和身邊的東西），
+    //   長度改成一個範圍＋對應行差不多長，重複只准在副歌
+    const FORM = '- 固定這個結構：[Verse 1] [Chorus] [Verse 2] [Chorus] [Bridge] [Chorus]，段落標籤自己一行，每一段剛好四行（唱歌的機器照四小節一句走，少於四行它會自己重複歌詞把空拍補滿）；三次副歌一字不改。\n'
+        + '- 每段做的事不一樣：Verse 1 用一兩個你自己挑的畫面讓情緒透出來，不說出情緒的名字；Chorus 只說這份情緒最想說出口的話，hook 放第一行；Verse 2 換一個時間點和新的小細節，不重複 Verse 1 用過的東西；Bridge 換一個角度（對自己說，或終於說出真話），比前面都安靜。';
     function WRITE_RULES(L) {
         return [
-            '- 每行要短：' + L.line + '，一口氣唱得完；寧可短，不要塞。',
-            '- 副歌用重複的短句，一句 hook 反覆唱。',
-            '- 口語、簡單、有態度就好，不用比喻、不用解釋發生了什麼。' + L.talk,
+            '- 每行長度：' + L.line + '；一口氣唱得完。兩段主歌對應的那一行、副歌的每一行，長度差不多（差兩個音／兩個字以內），唱的那邊才好套同一段旋律。',
+            '- 副歌四行：hook 那句出現兩次，另外兩行把 hook 的意思說得更清楚。重複只放在副歌，主歌和 Bridge 的每一行都是新的話，同一個詞一段裡不出現兩次。',
+            '- 口語、簡單、有態度。整首最多一個比喻，有的話一路延伸到底；不交代前因後果，只寫此刻。' + L.talk,
             '- 押韻大概押到就好，近似音也算。',
             '- 不要陽光打氣、不要中二台詞；這些詞一首最多出現一個：' + L.cliche + '。',
+            '- 每一行都要是有意思的字；只出聲不帶意思的字（噢、啊、啦、yeah、oh 這類）不拿來湊行數，整首最多一處。',
             many() ? '- 整團唱：句尾可以加括號，寫別的團員回的一兩個字（重複最後那個詞，或一聲短喊），括號寫在同一行裡、不算一行；一段最多兩個，副歌和第二段主歌最適合。' : '',
         ].filter(Boolean).join('\n');
     }
@@ -335,12 +339,16 @@
         const sys = [
             A ? '你是製作人 TRI，替新人' + team + '錄一首 Demo，整首' + L.name + '歌詞由你寫。好唱、好記最重要，意思簡單就好，不用解釋背景。'
                 : '你是製作人 TRI，替新人' + team + '錄一首 Demo，歌詞是' + L.name + '。詞讓唱歌的機器配著旋律自己寫，你只定副歌那一句和三、四個要寫進主歌的具體畫面，再寫這首的曲風描述。',
+            // 模型會把「你是製作人替新人錄 Demo」這個工作情境當成歌的內容（唱出半夜在寫詞），所以明講歌的題目只有那份情緒
+            '- 歌是唱的人在說自己心裡的話。寫歌、錄音、練習、舞台、出道、當偶像這些事本身不是歌的題目，這段要求和情緒卡上的字也不要搬進歌裡。',
+            '- 一首只唱這一份情緒，不要轉成勵志歌（不唱堅持、努力、不放棄、夢想、加油）。',
             A ? FORM : '',
             A ? WRITE_RULES(L) : '',
-            A ? '' : '<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開，要看得到摸得到。曲風描述最後補一兩句英文交代歌詞在唱什麼、什麼語氣。',
+            A ? '' : '<hook> 是副歌那一句，機器每次副歌都會照唱：' + L.hook + '、順口、有意思，一聽就記得；不要直接把題目或靈感的字照搬。<images> 是三、四個要寫進主歌的具體東西（地方、物品、動作），英文、逗號隔開，要看得到摸得到，是你自己挑來表達這份情緒的，不用是唱的人身邊真的有的東西，也跟寫歌錄音無關。曲風描述最後補一兩句英文交代歌詞的內容：唱的人想對誰說什麼心裡話、什麼語氣。',
             SOUND_RULES,
             cv,
-            '先在 <thinking></thinking> 裡想（這段不給經紀人看）：要的聲音、誰唱哪段；副歌那句先想三個候選，挑最順口、最想跟著唱的' + (A ? '；打一份草稿自己唸一遍，太長的砍短、拗口的換掉、像在說明的刪掉，數一次每段是不是剛好四行。' : '；哪幾個畫面最像這首。'),
+            // 模型會把給它的每個東西都當成一定要寫進去的材料（給便利商店就唱購物、塑膠袋），所以照順序想、明講原本的場景可以整個丟掉
+            '先在 <thinking></thinking> 裡照順序想（這段不給經紀人看）：一、這份情緒底下真正的心情是什麼；二、整首歌只想對誰說哪一句話；三、挑能表達這句話的畫面，畫面你自己挑，可以跟情緒卡、唱的人的生活完全無關，原本的地方、物品、事件整個丟掉也可以；四、照結構寫。再想要的聲音、誰唱哪段；副歌那句先想三個候選，挑最順口、最想跟著唱的' + (A ? '；打一份草稿自己唸一遍，太長的砍短、拗口的換掉、像在說明的刪掉、同一個詞拿來湊行的換成新的話，數一次每段是不是剛好四行、對應的行長度差不多。' : '；哪幾個畫面最像這首。'),
             '想完只輸出這個格式（thinking 以外不要別的字）：',
             A ? '<song><title>中文歌名</title><hook>副歌第一句（' + L.name + '）</hook><hook_zh>那句的中文意思</hook_zh><lyrics>整首' + L.name + '歌詞</lyrics><zh>整首每一行的中文意思，行數跟上面一樣、段落標籤照抄</zh><sound>這首的曲風描述（英文）</sound>' + (cv ? '<cover>封面畫的提示詞</cover>' : '') + '<tri>TRI 看完這首的一句評語（中文、話少、帶點毒舌的幽默、十五字內）</tri></song>'
                 : '<brief><title>中文歌名</title><hook>副歌那一句</hook><hook_zh>那句的中文意思</hook_zh><images>三、四個具體畫面（英文，逗號隔開）</images><sound>這首的曲風描述（英文）</sound>' + (cv ? '<cover>封面畫的提示詞</cover>' : '') + '<tri>TRI 對經紀人說的一句話（中文、話少、帶點毒舌的幽默、十五字內）</tri></brief>',
@@ -350,7 +358,7 @@
             wishOf() ? '- 經紀人自己寫的（曲風和聲音全照這個）：' + wishOf() : '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
             '- ' + singers(),
             !many() && crew() ? '- 團員：' + crew() : '',
-            '- 這首要唱的情緒：' + sp.t + (sp.heart && sp.heart !== sp.t ? '（' + (sp.who || '他') + '心裡那句：「' + sp.heart + '」）' : '') + '\n'
+            '- 這首要唱的情緒：' + sp.t + (sp.heart && sp.heart !== sp.t ? '（' + (sp.who || '他') + '心裡那句：「' + sp.heart + '」，只是讓你抓到這份情緒有多重，不要引用、也不要改寫進歌裡）' : '') + '\n'
                 + '  把這份情緒唱出來就好：用唱的人此刻的心情和他會講的話去寫，副歌是這份情緒最想說出口的那一句。這份情緒是怎麼來的、發生了什麼事、在什麼地方，都不用寫進歌裡（寫了歌就變成在交代經過）。',
             wishOf() ? '' : '- 曲風描述的起點：' + soundBase(),
         ].filter(Boolean).join('\n');
@@ -452,7 +460,7 @@
                 + ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.'
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The whole song carries one feeling: ' + S.spark.en + '.' : '',
-            song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
+            song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus. Every lyric line is made of meaningful words, spoken from the singer\'s own heart.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
             !song.lyrics && song.images ? 'Work these concrete images into the verses: ' + song.images.replace(/\s+/g, ' ').trim() + '.' : '',
             'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
@@ -464,7 +472,7 @@
     // 曲風描述怎麼寫（寫詞那通、聽完說哪裡不對那通共用）。照 Lyria 官方提示指南的順序
     const SOUND_RULES = [
         '<sound> 是給唱歌那台機器的曲風描述：英文、60～110 個字、寫成幾句完整的句子，照這個順序：曲風和年代 → 心情（Dark、Ominous、Melancholic、Bright、Euphoric 這類詞）→ 主要樂器和它們怎麼搭（鼓、低音、主旋律）→ 速度（幾 BPM）和調性 → 人聲怎麼唱（唱法、力度從頭到尾怎麼走）。',
-        '- 聲音要像這個人、這件事：他是什麼樣的人、正在什麼地方做什麼、這首要讓人感覺到什麼，就寫成那樣的聲音；卡帶和旋鈕給的是起點，可以照這首調整。',
+        '- 聲音要像這個人、這份情緒：他是什麼樣的人、這首要讓人感覺到什麼，就寫成那樣的聲音；卡帶和旋鈕給的是起點，可以照這首調整。',
         '- 可以寫誰唱哪一段、用什麼音色和唱法（tenor、baritone、rap 這類），但不寫男女、年紀、語言（另外會補上）；不寫真實的歌手、團名、歌名。',
         '- 想避開的東西改成正面寫出想要的樣子，不寫 no、not、without（機器看不懂否定，寫了反而會加進去）。',
         '- 不用把音量和規模往上堆的詞（explosive、massive、stadium、anthem、epic、huge、wall of sound、supersaw 這類）：機器會把每個頻段推到紅線，破音、糊成一團。要有力量就寫清楚是哪個樂器在哪一段推上去；合成器寫清脆的撥弦或乾淨的和弦。',
