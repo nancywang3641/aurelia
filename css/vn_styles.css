@@ -471,61 +471,6 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         }
         .chx-empty i { font-size: 3.6cqh; opacity: 0.5; color: var(--chx-gold); }
 
-        /* ── 獨立版（PWA）：故事資料夾＋章節列表，同一件白玻璃皮 ── */
-        #chapter-overlay.chx-mode-list .chx-nav,
-        #chapter-overlay.chx-mode-list .chx-dots,
-        #chapter-overlay.chx-mode-list .chx-info { display: none; }
-        #chapter-overlay.chx-mode-list .chx-track {
-            position: absolute; left: 50%; transform: translateX(-50%);
-            top: 0; bottom: 0; width: min(88cqw, 760px);
-            overflow-y: auto; padding: 1cqh 0.6cqw 2cqh;
-            display: block;
-        }
-        #chapter-overlay.chx-mode-list .chx-stage { top: 25cqh; height: 68cqh; }
-        .ch-story-header {
-            display: flex; align-items: center; gap: 10px;
-            margin: 10px 0 0; padding: 12px 16px;
-            background: var(--chx-glass); border: 1px solid var(--chx-line); border-radius: 8px;
-            box-shadow: 0 4px 14px var(--chx-shadow);
-            cursor: pointer; user-select: none; transition: border-color 0.2s;
-            font-family: var(--chx-font);
-        }
-        .ch-story-header:hover { border-color: var(--chx-gold); }
-        .ch-story-header.active .ch-story-title { color: var(--chx-accent); }
-        .ch-story-title { flex: 1; font-size: 0.86rem; letter-spacing: 1px; color: var(--chx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ch-story-meta { font-size: 0.66rem; color: var(--chx-sub); white-space: nowrap; flex-shrink: 0; }
-        .ch-story-del {
-            background: none; border: none; color: var(--chx-sub); font-size: 0.8rem;
-            cursor: pointer; padding: 2px 6px; flex-shrink: 0; line-height: 1;
-            opacity: 0; transition: opacity 0.2s, color 0.2s;
-        }
-        .ch-story-header:hover .ch-story-del { opacity: 1; }
-        .ch-story-del:hover { color: #d05858; }
-        /* 章節不再包在故事資料夾裡（只顯示當前故事）→ 拿掉那層縮排，否則看起來像整排無故偏右 */
-        .ch-story-body { padding: 2px 0; }
-        .ch-item {
-            position: relative; display: flex; align-items: center;
-            margin: 7px 0; padding: 11px 52px 11px 14px;
-            background: rgba(255, 255, 255, 0.6); border: 1px solid var(--chx-line); border-radius: 7px;
-            cursor: pointer; transition: transform 0.2s, border-color 0.2s;
-            font-family: var(--chx-font);
-        }
-        .ch-item:hover { transform: translateX(3px); border-color: var(--chx-accent); }
-        .ch-name { flex: 1; min-width: 0; font-size: 0.85rem; color: var(--chx-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ch-item-del {
-            position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-            background: none; border: 1px solid transparent; border-radius: 5px;
-            color: var(--chx-sub); font-size: 0.78rem; padding: 4px 8px; cursor: pointer;
-            transition: color 0.2s, border-color 0.2s;
-        }
-        .ch-item-del:hover { color: #d05858; border-color: rgba(208, 88, 88, 0.4); }
-        /* 手機：垃圾桶手指點得到（至少 44×44）；整個劇情那顆平常靠滑過才出現，手機沒有滑過，直接顯示（MOB-1121） */
-        @media (max-width: 760px), (hover: none) {
-            .ch-item { padding-right: 50px; }
-            .ch-item-del { right: 2px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; }
-            .ch-story-del { opacity: 1; min-width: 44px; min-height: 44px; font-size: 1.05rem; }
-        }
-
         /* ══════════════════════════════════════════════════════
            404 模式 — 柴郡終端（同 DOM 換皮：變數＋濾鏡＋監視器質感）
            ══════════════════════════════════════════════════════ */

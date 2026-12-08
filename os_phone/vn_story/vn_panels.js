@@ -1051,121 +1051,12 @@
         // 🚨 掛在本層 window，不是 win（win = window.parent＝酒館主頁，那邊沒有這個模組）
         try { window.VN_ChapterWarp && window.VN_ChapterWarp.prime && window.VN_ChapterWarp.prime(); } catch (e) {}
 
-        // 獨立模式：從 OS_DB 讀取本地存檔（故事資料夾列表；輪播底欄/頁點由 chx-mode-list 收起）
+        // 網頁版和酒館版同一套卡片輪播（以前網頁版是一條故事標題列＋底下一行一行的章節清單）；只有章節從哪讀、點了怎麼播不同
         const isStandalone = win.OS_API?.isStandalone?.() ?? false;
-        overlay.classList.toggle('chx-mode-list', isStandalone);
-        if (isStandalone) {
-            list.className = 'chx-track';
-            list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-hourglass-half"></i><div>讀取本地存檔中…</div></div>';
-            if (subheader) subheader.textContent = '本地存檔';
-
-            try {
-                if (!win.OS_DB) throw new Error('OS_DB 未載入');
-                const chapters = await win.OS_DB.getAllVnChapters();
-                list.innerHTML = '';
-
-                if (!chapters.length) {
-                    list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>尚無存檔記錄<br>按「踏入故事」生成第一章吧</div></div>';
-                    return;
-                }
-
-                // 只顯示「當前這個故事」的章節（同酒館版只看當前聊天）。
-                //   以前這裡把每一本故事都攤成一個資料夾列出來 —— 分艙鍵明明有了，就不該再端出別本書的存檔。
-                //   換故事的入口是藏書的「篇章目錄」（那邊接著玩會一起把世界書／世界 id 帶回來），不是這裡。
-                const currentStoryId = win.OS_AVS_ADAPTER?.getStoryId?.()
-                    || window.VN_Core?._currentStoryId
-                    || localStorage.getItem('vn_current_story_id') || '';
-
-                if (!currentStoryId) {
-                    list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>還沒有進行中的故事<br>回藏書挑一本踏進去</div></div>';
-                    return;
-                }
-
-                const mine = chapters.filter(ch => ch && ch.storyId === currentStoryId)
-                    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));   // 舊→新：第一章在最上面
-
-                if (!mine.length) {
-                    list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>這個故事還沒有章節<br>按「踏入故事」生成第一章吧</div></div>';
-                    return;
-                }
-
-                const storyTitle = mine[mine.length - 1].storyTitle
-                    || localStorage.getItem('vn_current_story_title') || '目前故事';
-                const maxTime = Math.max(...mine.map(c => c.createdAt || 0));
-                const dateStr = maxTime ? new Date(maxTime).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-                if (subheader) subheader.textContent = storyTitle;
-
-                // 只有一條故事＝沒有東西可以摺，標題列只剩「這是哪一條、幾章、整條刪掉」
-                const header = document.createElement('div');
-                header.className = 'ch-story-header active';
-                header.innerHTML = `
-                    <span class="ch-story-title">${_esc(storyTitle)}</span>
-                    <span class="ch-story-meta">${dateStr}${dateStr ? ' · ' : ''}${mine.length} 章</span>
-                    <button class="ch-story-del" title="刪除整個劇情"><i class="fa-solid fa-trash-can"></i></button>
-                `;
-                const body = document.createElement('div');
-                body.className = 'ch-story-body';
-                body.style.display = 'block';
-
-                header.querySelector('.ch-story-del').onclick = async (e) => {
-                    e.stopPropagation();
-                    if (!await AUI.confirm(`確定刪除「${storyTitle}」的所有章節？\n（開場白預設不受影響）`)) return;
-                    // 🚨 統一走 VN_Core.deleteStoryLine：章節、向量記憶、人物檔案、AVS 數值與快照、
-                    //    書架「歷史篇章」的索引一次清乾淨。少一環就會留下打開來是空的幽靈篇章。
-                    await window.VN_Core.deleteStoryLine(currentStoryId);
-                    list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>這個故事已經刪掉了<br>回藏書挑一本踏進去</div></div>';
-                };
-
-                mine.forEach(ch => {
-                    const item = document.createElement('div');
-                    item.className = 'ch-item';
-                    item.innerHTML = `
-                        <span class="ch-name">${_esc(ch.title)}</span>
-                        <button class="ch-item-del" data-id="${_esc(ch.id)}" title="刪除此章"><i class="fa-solid fa-trash-can"></i></button>
-                    `;
-                    // 點擊載入
-                    item.onclick = (e) => {
-                        if (e.target.closest('.ch-item-del')) return;
-                        window.VN_Core._setStoryId(ch.storyId || '', ch.storyTitle || '');
-                        if (window.VN_PLAYER?.switchPage) window.VN_PLAYER.switchPage('page-game');
-                        closeChapterPanel();
-                        try { window.VN_Core.earlybirdFromText(ch.content); } catch (e) {}  // 頭像早鳥：先開生
-                        window.VN_Core._startWithLoader(ch.content, null, { replay: true });   // 載入→loading 等全部圖片→開播；replay＝最新這輪的插圖不插進舊章
-                        // 獨立版章節的插圖存在 ch.scenes（生成時 _persistToLatestChapter 寫的）→ 載入後插回
-                        try { window.VN_SceneInsert && ch.scenes && window.VN_SceneInsert.applyChapterScenes(ch.scenes); } catch (e) {}
-                    };
-                    // 刪除單章
-                    item.querySelector('button[data-id]').onclick = async (e) => {
-                        e.stopPropagation();
-                        if (!await AUI.confirm(`確定刪除「${ch.title}」？\n\n這章的記憶會一起清掉，數值會退回這章開始前再把之後幾章重算一次，人物檔案也會跟著對帳。`)) return;
-                        // 🚨 一律走 VN_READER.deleteChapter：直接叫 OS_DB.deleteVnChapter 會漏掉
-                        //    記憶清理 / 人物檔案對帳 / 數值重放（被刪的角色下一輪會原樣復活）。
-                        //    所以模組不在就「不刪」，不留那條會把資料刪成半套的退路。
-                        if (!win.VN_READER?.deleteChapter) { AUI.alert('劇情閱讀器模組還沒載入，先進一次閱讀器再回來刪。'); return; }
-                        const r = await win.VN_READER.deleteChapter(ch.id);
-                        if (!r || !r.ok) { AUI.alert('刪不掉：' + ((r && r.why) || '未知原因')); return; }
-                        item.remove();
-                        const remaining = body.querySelectorAll('.ch-item').length;
-                        header.querySelector('.ch-story-meta').textContent = `${dateStr}${dateStr ? ' · ' : ''}${remaining} 章`;
-                        if (remaining === 0) list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>這個故事還沒有章節<br>按「踏入故事」生成第一章吧</div></div>';
-                    };
-                    body.appendChild(item);
-                });
-
-                list.appendChild(header);
-                list.appendChild(body);
-
-            } catch(e) {
-                console.error('[VN_PLAYER] 讀取本地存檔失敗:', e);
-                list.innerHTML = `<div class="chx-empty"><i class="fa-solid fa-triangle-exclamation"></i><div>讀取失敗: ${_esc(e && e.message)}</div></div>`;
-            }
-            return;
-        }
-
-        // 酒館模式：從 ST 聊天歷史讀取，渲染量子薄片輪播（選中置中，底欄「進入章節」）
+        // 量子薄片輪播（選中置中，底欄「進入章節」）：酒館版從 ST 聊天歷史讀、網頁版從 OS_DB 讀這個故事的章節
         list.className = 'chx-track';
-        list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-hourglass-half"></i><div>讀取中…</div></div>';
-        if (subheader) subheader.textContent = '酒館數據庫';
+        list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-hourglass-half"></i><div>' + (isStandalone ? '讀取本地存檔中…' : '讀取中…') + '</div></div>';
+        if (subheader) subheader.textContent = isStandalone ? '本地存檔' : '酒館數據庫';
         const FRAMES = window.AURELIA_FRAMES || win.AURELIA_FRAMES;   // core/void/frames.js（兩份載入清單都排在這支前面）
 
         const TIME_GRAD = {
@@ -1212,6 +1103,17 @@
             };
             const doLoad = () => {
                 if (!window.VN_Core) throw new Error('劇情引擎未載入');
+                if (ch.local) {
+                    // 網頁版：先切回這章所屬的故事，再交給讀取畫面（等圖片都好才開播）
+                    _step('切換故事', () => window.VN_Core._setStoryId(ch.storyId || '', ch.storyTitle || ''));
+                    _step('切到劇情頁', () => { if (window.VN_PLAYER?.switchPage) window.VN_PLAYER.switchPage('page-game'); });
+                    _step('收起章節面板', () => closeChapterPanel());
+                    try { window.VN_Core.earlybirdFromText(ch.content); } catch (e) {}  // 頭像早鳥：先開生
+                    _step('開播', () => window.VN_Core._startWithLoader(ch.content, null, { replay: true }));   // replay＝最新這輪的插圖不插進舊章
+                    // 網頁版章節的插圖存在 ch.scenes（生成時 _persistToLatestChapter 寫的）→ 載入後插回
+                    try { window.VN_SceneInsert && ch.scenes && window.VN_SceneInsert.applyChapterScenes(ch.scenes); } catch (e) {}
+                    return;
+                }
                 // 酒館這裡列的全是主線（酒館聊天的每一則）：故事編號還停在小劇場的話先換回來，
                 //   不然主線會被當成小劇場，演完直接關掉回大廳（11-28：編號卡住後，這條入口一直沒去碰它）
                 try { if (window.VN_Core.sidePlay && window.VN_Core.sidePlay() && window.VN_Core._leaveTheater) window.VN_Core._leaveTheater(); } catch (e) {}
@@ -1343,6 +1245,40 @@
             };
             _applySelection();
             _watchThumbs(list.querySelectorAll('.chx-card'));
+        }
+
+        if (isStandalone) {
+            try {
+                if (!win.OS_DB) throw new Error('OS_DB 未載入');
+                const all = await win.OS_DB.getAllVnChapters();
+                // 只列「當前這個故事」的章節（同酒館版只看當前聊天）；換故事走藏書的「篇章目錄」，刪整本也在那邊、刪單章在左上的閱讀器
+                const currentStoryId = win.OS_AVS_ADAPTER?.getStoryId?.()
+                    || window.VN_Core?._currentStoryId
+                    || localStorage.getItem('vn_current_story_id') || '';
+                if (!currentStoryId) {
+                    list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>還沒有進行中的故事<br>回藏書挑一本踏進去</div></div>';
+                    return;
+                }
+                const mine = (all || []).filter(ch => ch && ch.storyId === currentStoryId)
+                    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));   // 舊→新
+                if (!mine.length) {
+                    list.innerHTML = '<div class="chx-empty"><i class="fa-solid fa-book-open"></i><div>這個故事還沒有章節<br>按「踏入故事」生成第一章吧</div></div>';
+                    return;
+                }
+                if (subheader) subheader.textContent = mine[mine.length - 1].storyTitle || localStorage.getItem('vn_current_story_title') || '本地存檔';
+                _chs = mine.map((ch, i) => {
+                    const text = ch.content || '';
+                    const { place, bg, cacheId } = _parseBg(text);
+                    return { title: ch.title || `第 ${i + 1} 章`, content: text, index: i + 1, place, bg, cacheId, world: _parseWorld(text),
+                        local: true, storyId: ch.storyId || '', storyTitle: ch.storyTitle || '', scenes: ch.scenes };
+                });
+                _sel = _chs.length - 1;   // 預設選最新一章
+                _renderCarousel();
+            } catch (e) {
+                console.error('[VN_PLAYER] 讀取本地存檔失敗:', e);
+                list.innerHTML = `<div class="chx-empty"><i class="fa-solid fa-triangle-exclamation"></i><div>讀取失敗: ${_esc(e && e.message)}</div></div>`;
+            }
+            return;
         }
 
         try {
