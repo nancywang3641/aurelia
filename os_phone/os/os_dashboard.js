@@ -222,8 +222,10 @@
         const scr = d.getElementById('aurelia-phone-screen');
         return (shown(scr) && scr.parentElement && scr.parentElement !== d.body) ? scr.parentElement : null;
     }
+    let _closing = null;   // 正在播關窗的那扇：播的時候又打開就先直接拆掉（裡面的 id 才不會撞）
     function open() {
         if (_root) { close(); return; }
+        if (_closing) { try { _closing.remove(); } catch (e) {} _closing = null; }
         const U = _U();
         _pickDay = U ? U.dayKey() : '';
         if (_tab === 'msg' && !_devOn()) _tab = 'today';
@@ -262,6 +264,8 @@
         _bindTabs();
         _render();
         _checkUpdate();
+        // 開窗：共用的串串開法（PxBase.winFx，播完自己收）
+        try { if (PX && PX.winFx) PX.winFx(_root.querySelector('.dsh-book'), 'in', { scrim: _root }); } catch (e) {}
         // 🚨 記錄與訊息是一直在長的東西，但**不要**定時整頁重畫：重畫＝捲動的框從頭開始，
         //    使用者在讀的東西會被拉回頂端。改成新的來一筆就補一筆（跟本機 DEBUG.js 一樣），
         //    狀態變了只改那一列的那兩個字。今天／緩存是統計快照，切過去的時候畫一次就好。
@@ -283,15 +287,23 @@
         }
         if (_netRo) { try { _netRo.disconnect(); } catch (e) {} _netRo = null; }
         if (_netRaf) { cancelAnimationFrame(_netRaf); _netRaf = 0; }
-        if (_root) { try { _root.remove(); } catch (e) {} _root = null; }
+        if (_root) {
+            // 關窗倒著播完才拆；拆之前 _root 先放掉，馬上再開會是新的一扇
+            const r = _root, PX = win.PxBase || window.PxBase, book = r.querySelector('.dsh-book');
+            _root = null; _closing = r;
+            if (PX && PX.winFx && book) { r.style.pointerEvents = 'none'; PX.winFx(book, 'out', { scrim: r }).then(function () { try { r.remove(); } catch (e) {} if (_closing === r) _closing = null; }); }
+            else { try { r.remove(); } catch (e) {} _closing = null; }
+        }
     }
+    // 捲動只在窗裡那一頁（.dsh-page），換頁回到頂
+    function _pageTop() { const pg = _root && _root.querySelector('.dsh-page'); if (pg) pg.scrollTop = 0; }
     function _switch(tab) {
         _tab = tab;
         _cacheGrp = '';   // 換書籤回來，緩存頁從總覽開始
         if (!_root) return;
         _root.querySelectorAll('.dsh-tab').forEach(function (t) { const on = t.dataset.tab === _tab; t.classList.toggle('on', on); t.classList.toggle('is-on', on); });
         _tabsInk(true);
-        _root.scrollTop = 0;
+        _pageTop();
         _render();
     }
 
@@ -826,7 +838,7 @@
             const b = e.target.closest && e.target.closest('.dsh-sus');
             if (!b) return;
             _cacheGrp = b.dataset.grp || '';
-            _root.scrollTop = 0;
+            _pageTop();
             _render();
         };
     }
@@ -874,7 +886,7 @@
         }).join('') + '</div>') : '<div class="dsh-note">這 7 天這組沒有呼叫。</div>';
         _paint(page, html);
         const bk = page.querySelector('#dsh-cache-back');
-        if (bk) bk.onclick = function () { _cacheGrp = ''; _root.scrollTop = 0; _render(); };
+        if (bk) bk.onclick = function () { _cacheGrp = ''; _pageTop(); _render(); };
     }
 
     // ── 書籤③：記錄 ────────────────────────────────────────────────

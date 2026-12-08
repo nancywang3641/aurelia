@@ -241,9 +241,15 @@
         try { if (PX) PX.mountNet(box); } catch (e) {}
         S.twEl = box;
         S.twTab = (tab === 'review') ? 'review' : 'live';
-        box.querySelector('.ltw2-close').addEventListener('click', _closeTheaterWin);
+        // 按 ✕（Esc 也是按它）：倒著播完才拆；別的窗把它擠掉（_closeTheaterWin）就直接拆
+        box.querySelector('.ltw2-close').addEventListener('click', () => {
+            if (S.twEl !== box) return;
+            S.twEl = null;
+            if (PX && PX.winFx) PX.winFx(box, 'out').then(() => box.remove()); else box.remove();
+        });
         box.querySelectorAll('.ltw2-tab').forEach(b => b.addEventListener('click', () => { if (S.twTab === b.dataset.tab) return; S.twTab = b.dataset.tab; const tb = box.querySelector('.ltw2-tabs'); if (tb) tb._slide = true; _twRender(); }));
         _twRender();
+        try { if (PX && PX.winFx) PX.winFx(box, 'in'); } catch (e) {}
     }
 
     // ── 🎭 配對事件（Phase A：純視覺零 API）──

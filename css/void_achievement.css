@@ -13,6 +13,8 @@
 /* 12-09 外框換成共用的視差底（css/aurelia_pxbase.css：.pxb-win.pxb-lobby 大廳白藍皮、標題左邊一根軸、分頁軸＋節點、圓角細框按鈕、窗底狀態列、
  *   很淡的點線網格），以前 frames.js 畫的花框和置中的「成 就 收 藏 冊」拿掉。票券、徽章、黑卡照舊是圖。
  *   🚨 aurelia_pxbase.css 排在這支後面：要蓋掉它的地方用 #achievement-panel-overlay 開頭寫得比它具體 */
+/* 進場改走共用的串串開窗（PxBase.winFx）：殼上那個彈出動畫（aurelia_core*.css 的 achPanelIn）會蓋掉淡入、還會邊播邊移位，這裡關掉 */
+#achievement-panel-overlay.pxb-win { animation: none; }
 #achievement-panel-overlay {
     background: linear-gradient(178deg, #ffffff 0%, #fbfcfe 55%, #f4f6fb 100%);
     border-radius: 18px;

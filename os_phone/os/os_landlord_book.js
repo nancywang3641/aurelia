@@ -32,17 +32,18 @@
         s.textContent = [
             // ── 窗殼 ──
             // 後面壓暗、不模糊（跟「設置」窗口同一層暗）；嵌在奧瑞亞主窗口那一格時只蓋那一格
-            '#llb-root{position:fixed;inset:0;z-index:99990;display:flex;justify-content:center;align-items:flex-start;',
-            '  overflow-y:auto;background:rgba(18,26,52,.48);',
+            // 窗固定高、捲動只在窗裡那一頁（外面不出捲軸；換分頁窗不變高變矮）
+            '#llb-root{position:fixed;inset:0;z-index:99990;display:flex;justify-content:center;align-items:center;',
+            '  overflow:hidden;background:rgba(18,26,52,.48);',
             "  font-family:'Noto Serif TC','Source Han Serif TC','Songti TC','PMingLiU',serif;color:#1f3a68;",
             '  padding:28px 12px 48px;box-sizing:border-box;scrollbar-width:thin}',
             '#llb-root.llb-in-screen{position:absolute;z-index:20000;padding:18px 12px 24px}',
-            '#llb-root.llb-in-screen .llb-book{min-height:min(calc(100% - 42px),820px)}',
-            // 高度不隨內容縮：min 高鎖住(小螢幕=貼滿視窗,大螢幕=固定書頁高),兩個書籤切換窗形不跳
+            '#llb-root.llb-in-screen .llb-book{height:min(calc(100% - 42px),820px)}',
+            // 高度鎖死(小螢幕=貼滿視窗,大螢幕=固定書頁高),兩個書籤切換窗形不跳；內容多就在 .llb-page 裡捲
             // 12-09 外框換成共用的視差底（css/aurelia_pxbase.css：.pxb-win.pxb-lobby 大廳白藍皮、標題左邊一根軸、分頁軸＋節點、
             //   圓角細框按鈕、窗底狀態列、很淡的點線網格），八角白理石＋─◆ 標題 ◆─ 拿掉。這支的樣式是開窗才插進來的，排在共用 CSS 後面
             '.llb-book{position:relative;width:880px;max-width:100%;margin:auto;',
-            '  min-height:calc(100vh - 76px);min-height:min(calc(100dvh - 76px),820px);',
+            '  height:calc(100vh - 76px);height:min(calc(100dvh - 76px),820px);',
             '  background:linear-gradient(178deg,#ffffff 0%,#fbfcfe 55%,#f4f6fb 100%);border-radius:18px;overflow:hidden;',
             '  box-shadow:0 14px 40px rgba(31,58,104,.4),inset 0 0 0 1px rgba(42,74,128,.16);padding:26px 40px 0;box-sizing:border-box;',
             '  display:flex;flex-direction:column;align-items:stretch;gap:15px}',
@@ -63,7 +64,9 @@
             '.llb-pt{display:flex;align-items:center;gap:7px;padding:6px 14px 6px 12px;margin-bottom:4px;background:rgba(255,255,255,.8);',
             '  box-shadow:inset 0 0 0 1px rgba(42,74,128,.22);border-radius:10px;font:700 13px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.06em}',
             '.llb-pt i{color:#f4c06a}',
-            '.llb-page{width:100%;display:flex;flex-direction:column;gap:13px}',
+            '.llb-page{width:100%;display:flex;flex-direction:column;gap:13px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;',
+            '  margin-right:-14px;padding-right:14px;padding-bottom:14px;box-sizing:content-box;scrollbar-width:thin;scrollbar-color:rgba(42,74,128,.28) transparent}',
+            '.llb-page::-webkit-scrollbar{width:6px}.llb-page::-webkit-scrollbar-thumb{background:rgba(42,74,128,.28);border-radius:3px}.llb-page::-webkit-scrollbar-track{background:transparent}',
             // 段落標：─◆ 名 ◆─
             // 段落標：● 名稱 ─────（左邊那格不用了，前面一顆節點、後面一條往右淡掉的線）
             '.llb-sec{display:flex;align-items:center;gap:10px;margin-top:4px}',
@@ -289,7 +292,9 @@
         const scr = d.getElementById('aurelia-phone-screen');
         return (shown(scr) && scr.parentElement && scr.parentElement !== d.body) ? scr.parentElement : null;
     }
+    let _closing = null;   // 正在播關窗的那扇
     function open() {
+        if (_closing) { try { _closing.remove(); } catch (e) {} _closing = null; }
         if (d.getElementById('llb-root')) return;   // 已經開著
         _injectStyle();
         _root = d.createElement('div'); _root.id = 'llb-root';
@@ -326,6 +331,8 @@
             }
         } catch (e) {}
         _switch(_tab);
+        // 開窗：共用的串串開法（PxBase.winFx，播完自己收）
+        try { if (PX && PX.winFx) PX.winFx(_root.querySelector('.llb-book'), 'in', { scrim: _root }); } catch (e) {}
     }
     let _netSeed = 0, _netH = 0, _netRo = null, _netRaf = 0;
     function _net() {
@@ -340,7 +347,13 @@
     function close() {
         if (_netRo) { try { _netRo.disconnect(); } catch (e) {} _netRo = null; }
         if (_netRaf) { cancelAnimationFrame(_netRaf); _netRaf = 0; }
-        if (_root) { try { _root.remove(); } catch (e) {} _root = null; }
+        if (_root) {
+            // 關窗倒著播完才拆；播的時候又打開就先把這扇直接拆掉（_closing）
+            const r = _root, PX = win.PxBase || window.PxBase, book = r.querySelector('.llb-book');
+            _root = null; _closing = r;
+            if (PX && PX.winFx && book) { r.style.pointerEvents = 'none'; PX.winFx(book, 'out', { scrim: r }).then(function () { try { r.remove(); } catch (e) {} if (_closing === r) _closing = null; }); }
+            else { try { r.remove(); } catch (e) {} _closing = null; }
+        }
     }
     function _switch(tab, slide) {
         _tab = tab;

@@ -12,8 +12,9 @@
     z-index: 99990;
     display: flex;
     justify-content: center;
-    align-items: flex-start;
-    overflow-y: auto;
+    align-items: center;
+    /* 窗固定高、捲動只在窗裡面那一頁（外面不出捲軸；換分頁窗不變高變矮） */
+    overflow: hidden;
     /* 後面壓暗、不模糊（跟「設置」窗口同一層暗） */
     background: rgba(18, 26, 52, .48);
     font-family: 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', 'PMingLiU', serif;
@@ -25,14 +26,14 @@
 
 /* 嵌在奧瑞亞主窗口那一格（#aurelia-phone-screen 的外框）：只蓋那一格、不蓋酒館；高度照那一格算 */
 #dsh-root.dsh-in-screen { position: absolute; z-index: 20000; padding: 18px 12px 24px; }
-#dsh-root.dsh-in-screen .dsh-book { min-height: min(calc(100% - 42px), 820px); }
+#dsh-root.dsh-in-screen .dsh-book { height: min(calc(100% - 42px), 820px); }
 
 .dsh-book {
     position: relative;
     width: 960px;
     max-width: 100%;
     margin: auto;
-    min-height: min(calc(100dvh - 76px), 820px);
+    height: min(calc(100dvh - 76px), 820px);
     background: linear-gradient(178deg, #ffffff 0%, #fbfcfe 55%, #f4f6fb 100%);
     border-radius: 18px;
     box-shadow: 0 14px 40px rgba(31, 58, 104, .4), inset 0 0 0 1px rgba(42, 74, 128, .16);
@@ -89,7 +90,13 @@
 }
 .dsh-pill i { color: #f4c06a; }
 
-.dsh-page { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.dsh-page { width: 100%; display: flex; flex-direction: column; gap: 14px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin-right: -14px; padding-right: 14px; padding-bottom: 14px; box-sizing: content-box;
+    scrollbar-width: thin; scrollbar-color: rgba(42, 74, 128, .28) transparent; }
+.dsh-page::-webkit-scrollbar { width: 6px; }
+.dsh-page::-webkit-scrollbar-thumb { background: rgba(42, 74, 128, .28); border-radius: 3px; }
+.dsh-page::-webkit-scrollbar-track { background: transparent; }
 
 /* 段落標：● 名稱 ─────（前面一顆節點、後面一條往右淡掉的線；markup 照舊三格，左邊那格不用了） */
 .dsh-sec { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
@@ -290,7 +297,7 @@
 /* ── 手機 ── */
 @media (max-width: 760px) {
     #dsh-root { padding: 12px 8px 30px; }
-    .dsh-book { padding: 20px 16px 0; gap: 12px; min-height: min(calc(100dvh - 42px), 760px); }
+    .dsh-book { padding: 20px 16px 0; gap: 12px; height: min(calc(100dvh - 42px), 760px); }
     .dsh-book.pxb-win > .pxb-foot { margin: auto -16px 0; }
     .dsh-close, .dsh-book.pxb-win > .dsh-close.pxb-btn { top: 10px; right: 10px; }
     .dsh-title-row { padding-right: 44px; flex-wrap: wrap; }

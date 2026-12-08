@@ -99,7 +99,143 @@
         if (!anim) { void el.offsetWidth; el.classList.remove('no-anim'); }
     }
 
-    const api = { net, mountNet, title, foot, list, listPlace, tabsPlace };
+    // ── 開關窗 winFx(el, 'in'|'out', { scrim }) → Promise（true＝播完；被同一扇窗下一次 winFx 搶走＝false）──
+    //   左右各一串點線走 L 型：左邊從左下往上、到左上角轉進頂邊往右；右邊從右上往下、到右下角轉進底邊往左。
+    //   走過的尾線照「金點經過多久」慢慢淡掉（不留在窗邊跟窗框疊）；金點經過哪一格，那格網格線就從路徑往窗裡長，
+    //   長到一半白底浮出、再出內容，網格接成窗自己那張 .pxb-net。開 0.9 秒、關 0.45 秒倒著播；播的時候點任何地方直接跳完。
+    //   畫在一張只比窗大一圈的暫時 canvas（播完就拆，不常駐、不留計時器）。大廳設置「演出動畫」關掉或系統要求減少動態＝不演。
+    //   內容和網格的淡入靠 .pxb-fx 底下的 --pxb-co／--pxb-no（css/aurelia_pxbase.css），網格中途重畫（ResizeObserver）也照樣吃得到。
+    const FXC = { inMs: 900, outMs: 450, path: .62, panel: [.34, .7], co: .5, net: [.6, .9], fade: .8, gfade: [.72, .95], K: 2.3, life: .5, C: 32, M: 40 };
+    const BLUE = '150,190,245', GOLD = '244,192,106';
+    const _seg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
+    const _eio = t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const _sp = {};
+    function _sprite(doc, rgb) {
+        if (_sp[rgb]) return _sp[rgb];
+        const c = doc.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(.16, `rgba(${rgb},1)`); gr.addColorStop(.26, `rgba(${rgb},.4)`); gr.addColorStop(.55, `rgba(${rgb},.1)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (_sp[rgb] = c);
+    }
+    function _pathOf(pts) {
+        const segs = []; let len = 0;
+        for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push([pts[i - 1], pts[i], l, len]); len += l; }
+        const at = (d) => {
+            d = Math.max(0, Math.min(len, d));
+            for (let i = 0; i < segs.length; i++) { const [a, b, l, s0] = segs[i]; if (d <= s0 + l || i === segs.length - 1) { const t = l ? (d - s0) / l : 0; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; } }
+            return pts[0];
+        };
+        return { len, at };
+    }
+    function _fxOff(w) {
+        try { if (w.localStorage.getItem('aurelia_reveal_fx') === '0') return true; } catch (e) {}
+        try { return !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+    }
+    function winFx(el, dir, o) {
+        o = o || {};
+        const open = dir !== 'out';
+        if (!el || !el.ownerDocument) return Promise.resolve(true);
+        if (el._pxbFx) el._pxbFx(false);   // 上一段還在播（開到一半就關）：先收掉
+        const doc = el.ownerDocument, w = doc.defaultView || window;
+        const r = el.getBoundingClientRect();
+        if (_fxOff(w) || r.width < 40 || r.height < 40) return Promise.resolve(true);
+        // 路徑走看得到的那一塊（窗比螢幕高時底邊在畫面外）；網格照窗自己的左上角對齊 .pxb-net
+        const VW = w.innerWidth, VH = w.innerHeight;
+        const vL = Math.max(0, r.left), vT = Math.max(0, r.top), vR = Math.min(VW, r.right), vB = Math.min(VH, r.bottom);
+        if (vR - vL < 40 || vB - vT < 40) return Promise.resolve(true);
+        const M = FXC.M, C = FXC.C, cw = vR - vL + 2 * M, ch = vB - vT + 2 * M, dpr = Math.min(w.devicePixelRatio || 1, 2);
+        const cv = doc.createElement('canvas');
+        cv.className = 'pxb-fxcv';
+        cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+        cv.style.cssText = `position:fixed;left:${vL - M}px;top:${vT - M}px;width:${cw}px;height:${ch}px;pointer-events:none;z-index:2147483000`;
+        (doc.fullscreenElement || doc.webkitFullscreenElement || doc.body).appendChild(cv);
+        const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const X0 = M, X1 = M + vR - vL, top = M, bot = M + vB - vT, W = X1 - X0, H = bot - top;
+        const gx = r.left - vL + M, gy = r.top - vT + M;   // 窗左上角在 canvas 上的位置（網格原點）
+        const P0 = _pathOf([[X0, bot + 18], [X0, top], [X1 + 18, top]]), P1 = _pathOf([[X1, top - 18], [X1, bot], [X0 - 18, bot]]);
+        const passP = (u) => { let lo = 0, hi = 1; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (_eio(m) < u) lo = m; else hi = m; } return lo * FXC.path; };
+        const dot = (x, y, rr, rgb, a) => { if (a <= .01) return; const d = rr * 12.5; cx.globalAlpha = Math.min(1, a); cx.drawImage(_sprite(doc, rgb), x - d / 2, y - d / 2, d, d); cx.globalAlpha = 1; };
+        const scrim = o.scrim || null;
+        el.classList.add('pxb-fx');
+        if (!open) el.style.pointerEvents = 'none';
+        const D = open ? FXC.inMs : FXC.outMs, t0 = performance.now();
+        let raf = 0, skip = false, done = false, resolveFn;
+        const onSkip = () => { skip = true; };
+        doc.addEventListener('pointerdown', onSkip, true);
+        const finish = (ok) => {
+            if (done) return; done = true;
+            if (raf) w.cancelAnimationFrame(raf);
+            doc.removeEventListener('pointerdown', onSkip, true);
+            try { cv.remove(); } catch (e) {}
+            el.classList.remove('pxb-fx'); el.style.removeProperty('--pxb-co'); el.style.removeProperty('--pxb-no'); el.style.opacity = '';
+            if (open) el.style.pointerEvents = '';
+            if (scrim) scrim.style.opacity = '';
+            if (el._pxbFx === finish) el._pxbFx = null;
+            resolveFn(ok !== false);
+        };
+        el._pxbFx = finish;
+        const draw = (p, T) => {
+            cx.clearRect(0, 0, cw, ch);
+            el.style.opacity = _eio(_seg(p, FXC.panel[0], FXC.panel[1])).toFixed(3);
+            el.style.setProperty('--pxb-co', _seg(p, FXC.co, 1).toFixed(3));
+            el.style.setProperty('--pxb-no', _seg(p, FXC.net[0], FXC.net[1]).toFixed(3));
+            if (scrim) scrim.style.opacity = _seg(p, 0, .3).toFixed(3);
+            const g = _eio(_seg(p, 0, FXC.path)), fade = 1 - _seg(p, FXC.fade, 1), gfade = 1 - _seg(p, FXC.gfade[0], FXC.gfade[1]);
+            const grow = P0.len * g + _seg(p, FXC.path, 1) * W, K = FXC.K;
+            // 網格線：橫線從左右兩邊長進來、直線從上下兩邊長進來；線頭一顆小亮點
+            if (gfade > .01) {
+                cx.lineWidth = 1; cx.strokeStyle = `rgba(${BLUE},${(.5 * gfade).toFixed(3)})`; cx.beginPath();
+                const tips = [];
+                for (let y = gy + C; y < bot - 2; y += C) {
+                    if (y <= top + 2) continue;
+                    const a = Math.max(0, Math.min(W, (grow - (18 + bot - y)) * K)), b = Math.max(0, Math.min(W, (grow - (18 + y - top)) * K));
+                    if (a > 0) { cx.moveTo(X0, y); cx.lineTo(X0 + a, y); if (a < W) tips.push(X0 + a, y); }
+                    if (b > 0) { cx.moveTo(X1, y); cx.lineTo(X1 - b, y); if (b < W) tips.push(X1 - b, y); }
+                }
+                for (let x = gx + C; x < X1 - 2; x += C) {
+                    if (x <= X0 + 2) continue;
+                    const a = Math.max(0, Math.min(H, (grow - (18 + H + x - X0)) * K)), b = Math.max(0, Math.min(H, (grow - (18 + H + X1 - x)) * K));
+                    if (a > 0) { cx.moveTo(x, top); cx.lineTo(x, top + a); if (a < H) tips.push(x, top + a); }
+                    if (b > 0) { cx.moveTo(x, bot); cx.lineTo(x, bot - b); if (b < H) tips.push(x, bot - b); }
+                }
+                cx.stroke();
+                for (let i = 0; i < tips.length; i += 2) dot(tips[i], tips[i + 1], 1.1, BLUE, gfade);
+            }
+            // 兩串：走過的留尾線、照經過多久慢慢淡；金點＋身後一小段金線
+            for (const P of [P0, P1]) {
+                const dd = P.len * g; if (dd < 2 || fade <= .01) continue;
+                const life = (s) => fade * Math.max(0, 1 - (p - passP(s / P.len)) / FXC.life);
+                const N = Math.max(8, Math.ceil(dd / 14));
+                cx.lineWidth = 1.2; cx.lineJoin = 'round';
+                for (let k = 0; k < N; k++) {
+                    const s0 = dd * k / N, s1 = dd * (k + 1) / N, a = life((s0 + s1) / 2); if (a <= .01) continue;
+                    const q0 = P.at(s0), q1 = P.at(s1), m = P.at((s0 + s1) / 2);
+                    cx.strokeStyle = `rgba(${BLUE},${(.55 * a).toFixed(3)})`; cx.beginPath(); cx.moveTo(q0[0], q0[1]); cx.lineTo(m[0], m[1]); cx.lineTo(q1[0], q1[1]); cx.stroke();
+                }
+                const gap = 34, off = (((T * 70 - dd) % gap) + gap) % gap;
+                for (let s = off; s <= dd; s += gap) { const a = life(s); if (a > .01) { const q = P.at(s); dot(q[0], q[1], 1.7, BLUE, a); } }
+                cx.strokeStyle = `rgba(${GOLD},${(fade * .85).toFixed(3)})`; cx.lineWidth = 2; cx.beginPath();
+                for (let k = 0; k <= 10; k++) { const q = P.at(dd - 56 * k / 10); k ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }
+                cx.stroke();
+                const q = P.at(dd); dot(q[0], q[1], 3.8, GOLD, fade);
+            }
+        };
+        draw(open ? 0 : 1, 0);
+        return new Promise((res) => {
+            resolveFn = res;
+            const step = (now) => {
+                raf = 0;
+                if (done) return;
+                const t = skip ? 1 : Math.min(1, (now - t0) / D);
+                if (t >= 1) { finish(true); return; }
+                draw(open ? t : 1 - t, (now - t0) / 1000);
+                raf = w.requestAnimationFrame(step);
+            };
+            raf = w.requestAnimationFrame(step);
+        });
+    }
+
+    const api = { net, mountNet, title, foot, list, listPlace, tabsPlace, winFx };
     win.PxBase = api;
     if (win !== window) window.PxBase = api;
 })();

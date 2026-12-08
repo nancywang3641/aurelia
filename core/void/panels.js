@@ -50,11 +50,17 @@
             if (PX) PX.mountNet(overlay);
         } catch (e) { console.warn('[Panels] 成就窗網格沒畫上', e); }
         renderAchievementList();
+        // 開窗：共用的串串開法（PxBase.winFx，播完自己收）
+        try { const PX = window.PxBase || (window.parent || window).PxBase; if (PX && PX.winFx) PX.winFx(overlay, 'in'); } catch (e) {}
     }
 
     function closeAchievementPanel() {
         const overlay = document.getElementById('achievement-panel-overlay');
-        if (overlay) overlay.style.display = 'none';
+        if (!overlay || overlay.style.display === 'none') return;
+        // 關窗倒著播完才藏；播到一半又被打開（winFx 回 false）就不藏
+        const PX = window.PxBase || (window.parent || window).PxBase;
+        if (PX && PX.winFx) PX.winFx(overlay, 'out').then(ok => { if (ok) overlay.style.display = 'none'; });
+        else overlay.style.display = 'none';
     }
 
     function _escapeHtml(s) {

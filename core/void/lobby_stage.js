@@ -2801,7 +2801,10 @@
                 jump('city', { x, y });
             });
         }
-        box.querySelector('.lcm-close').addEventListener('click', closeMap);
+        // 按 ✕（Esc 也是按它）：倒著播完才收；點地點／跳場景照舊馬上收
+        box.querySelector('.lcm-close').addEventListener('click', () => {
+            if (PX && PX.winFx) PX.winFx(box, 'out').then(closeMap); else closeMap();
+        });
         box.querySelectorAll('.lcm-chip').forEach(b => b.addEventListener('click', () => {
             closeMap();
             const P = PLACES.find(p => p.id === b.dataset.go);
@@ -2809,6 +2812,7 @@
             jump(b.dataset.go);
         }));
         S.root.appendChild(box);
+        try { if (PX && PX.winFx) PX.winFx(box, 'in'); } catch (e) {}
     }
 
     // ── 🔮 占卜面板（小屋裡點紫薇）：塔羅 app 本來就吃容器，直接掛進浮窗、面板一行都不用改 ──

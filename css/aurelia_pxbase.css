@@ -106,3 +106,7 @@
     .pxb-tabs > .pxb-tink { transition: none; }
     .pxb-list.is-moving > .pxb-hxv { animation: none; }
 }
+
+/* 開關窗（PxBase.winFx）播的時候：網格和內容照進度淡入；網格中途重畫也吃這個變數 */
+.pxb-win.pxb-fx > :not(.pxb-net) { opacity: var(--pxb-co, 1); }
+.pxb-win.pxb-fx > .pxb-net { opacity: var(--pxb-no, 1); }
