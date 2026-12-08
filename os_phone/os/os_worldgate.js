@@ -4985,6 +4985,9 @@
               'width:min(1040px,76%);max-width:none;height:min(620px,calc(100% - 330px));min-height:0;max-height:none;' +
               'background:none;border:none;border-radius:0;box-shadow:none;' +
               'overflow:visible;backdrop-filter:none;font-family:"Noto Serif TC","Source Han Serif TC","Songti TC","PMingLiU",serif;}' +
+            // 走路模式從右邊那排「藏書」開（沒在跟愛麗絲說話，舞台上沒有對話立繪）＝左邊不用留位子，左右置中
+            //   （寬度固定＋左右 0＋margin auto，不動 transform：開關動畫只動 clip-path）
+            '@media (min-width:761px){.lobby-left.lstage-on:not(:has(.lstage-talk-portrait))>.wg-win.wgbp:not(.wgcine){left:0;right:0;margin-left:auto;margin-right:auto;}}' +
             // 🧍 愛麗絲要站在圖紙「前面」(指定)。🚨對象是舞台的對話立繪 .lstage-talk-portrait(z-index:4),
             //    不是 #iris-avatar(那是舞台關閉時的舊大廳立繪)——大廳三種立繪別再搞混。
             //    它本來就 pointer-events:none,抬上來不會擋到圖紙的點擊。
