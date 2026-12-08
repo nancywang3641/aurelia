@@ -1,112 +1,60 @@
 // ----------------------------------------------------------------
 // [檔案] vn_loader_chamber.js — 開場 Loading 的「視差校準艙」背景
 // 路徑：os_phone/vn_story/vn_loader_chamber.js
-// 職責：只做 loading 畫面的氣氛層（透視框／資料碎片／HUD／管理員待機動畫），
+// 職責：只做 loading 畫面的氣氛層（點線串穿梭／中央金軸螺旋／HUD／提示），
 //       進度條、狀態文字、跳過按鈕仍是 vn_core 那三個原件，這裡不碰。
 //
-// 概念：不是一間實體房間，是跑團 API 重新生成期間暫時展開的「現實層校準介面」。
-//       中央保持乾淨安靜區 —— 管理員素材是透明通道，底色只影響氣氛不影響去背。
+// 畫面（12-09 換掉四位管理員的待機影片＋準星框＋七層透視框＋資料碎片）：
+//   ・深藍底，兩旁一串串直的點線（遠近不同），整片往鏡頭前進：遠的從中間冒出來、越近越往兩旁散開、
+//     越亮越粗、移得越快，到眼前淡掉再從遠處補一串（跟世界門 DIVE 穿梭同一種往前衝的感覺）
+//   ・中央一根金色直軸串七顆節點，一條半透明緞帶繞著軸慢慢轉（前半圈亮金、後半圈淡藍，軸從中間穿過）；
+//     節點由上往下輪流亮一下
+//   ・全部畫在同一張 canvas，一個 rAF；沒有影片、沒有圖檔要載
+//   ・階段：text＝正常速度；img＝穿梭加速一陣；done＝節點全亮＋閃光
 //
-// 🎨 兩套配色（同一份結構，只換 CSS 變數），預設 dark：
-//    dark＝全黑校準艙；light＝灰白底＋藍色線條（配大廳那套純白）。
-//    🚨 light 目前不當預設：四支管理員素材都是照黑底畫的，alpha 邊緣留著黑色殘留，
-//       黑底看不出來、淺色底整圈露出來（柴郡最明顯，瀅瀅與白兔也有）。
-//       要換回 light 得先把素材重做乾淨，光改配色會滿邊雜訊。
-//    判定順序：setTheme('light'|'dark') 明確指定 > dark。
-//
+// 🎨 兩套配色變數照舊（dark 預設；light＝灰白底，setTheme('light') 才用）
 // 🚨 收掉 loading 一定要 stop()：面板只是被 display:none 藏起來的話 DOM 還在，
 //    rAF 迴圈會一直空轉燒電（跟持續型特效那次是同一個坑）。
 // ----------------------------------------------------------------
 (function () {
     if (window.VN_LoaderChamber) return;
 
-    const CDN = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/loading/';
-    // 三支純黑底的已做成真透明通道（VP9 alpha webm）→ 直接是去背素材，不靠混合模式。
-    // 🚨 混合模式那條路在這裡走不通：影片被包在有 transform 的容器裡＝自成堆疊上下文，
-    //    mix-blend-mode 只會跟同組混合、看不到底下的背景，黑底就變成不透明實色
-    //    （特效引擎的 video 積木早就踩過這個坑，那邊的解法是掛去舞台容器而不是 overlay）。
-    // 四支都是透明通道素材。長度各自照自己的循環週期裁：白兔的動作週期比較短，
-    // 裁 6 秒會截進下一輪（實測與第 0 幀色差 8.21），5 秒才是接縫最小的點（6.84）。
-    // 🚨 darkOnly＝只在黑艙抽得到。柴郡那支是照黑底畫的：螢幕的外光暈本身就是一圈黑（實心像素，
-    //    不是 alpha 邊緣噪點，清 alpha 清不掉），灰白底一放就是一圈髒邊；再說他本來就是 404 的管理員，
-    //    只在 404 那套黑艙待機語意也對。其餘三位是白色貼紙外框，放灰白底乾淨。
-    const CASTS = [
-        { k: 'alice', f: 'alice.webm' },
-        { k: 'rabbit', f: 'rabbit.webm' },
-        { k: 'yingying', f: 'yingying.webm' },
-        { k: 'cheshire', f: 'cheshire.webm', darkOnly: true },
-    ];
-    const BITS = 70;   // 資料碎片數；動態幅度要小，等待畫面不該比故事本身搶眼
+    const STRINGS = 28;      // 點線串數量
+    const NODES = 7;         // 中央金軸上的節點
+    const Z_FAR = 7, Z_NEAR = 0.55;   // 串的遠近範圍（世界座標，越小越近）
 
     const CSS = [
-        // 🎨 配色全走變數：預設灰白＋藍（配純白大廳），.vsl-dark 是原本的黑艙（404）
         '#vn-start-loader{--vsl-bg:#eceff5;',
-        '--vsl-wash:radial-gradient(120% 90% at 12% 8%,rgba(112,152,200,.30),transparent 62%),',
-        'radial-gradient(120% 90% at 92% 6%,rgba(178,166,132,.20),transparent 58%),',
-        'radial-gradient(140% 100% at 50% 108%,rgba(96,140,192,.30),transparent 66%);',
-        '--vsl-line:rgba(90,126,168,.22);--vsl-line-on:rgba(90,126,168,.38);',
+        '--vsl-wash:radial-gradient(90% 70% at 50% 42%,rgba(112,152,200,.30),transparent 70%),',
+        'radial-gradient(140% 60% at 50% 110%,rgba(96,140,192,.30),transparent 66%);',
         '--vsl-title:#2f4864;--vsl-sub:rgba(78,112,152,.58);--vsl-val:#24557f;--vsl-foot:rgba(78,112,152,.42);',
         '--vsl-track:rgba(90,126,168,.20);--vsl-bar:linear-gradient(90deg,rgba(74,134,196,.30),#3d7cbe);',
         '--vsl-dot:#2a6aa8;--vsl-dot-glow:rgba(61,124,190,.85);',
         '--vsl-label:rgba(38,58,80,.86);--vsl-skip:rgba(42,62,84,.72);--vsl-skip-bd:rgba(90,126,168,.34);',
         '--vsl-skip-bg:rgba(255,255,255,.60);--vsl-skip-hv:#1b3a5c;--vsl-skip-hv-bd:#3d7cbe;',
         '--vsl-flash:rgba(150,200,246,.85);',
-        '--vsl-gl-line:rgba(96,176,40,.30);--vsl-gl-bar:linear-gradient(90deg,rgba(96,176,40,.32),#3f9c14);',
-        '--vsl-gl-dot:#2f7a0c;--vsl-gl-glow:rgba(63,156,20,.85);',
         'position:absolute;inset:0;z-index:900;overflow:hidden;background:var(--vsl-bg);',
         'display:flex;align-items:center;justify-content:center;}',
-        '#vn-start-loader.vsl-dark{--vsl-bg:#000;',
-        '--vsl-wash:radial-gradient(120% 90% at 12% 8%,rgba(60,96,132,.30),transparent 62%),',
-        'radial-gradient(120% 90% at 92% 6%,rgba(120,96,52,.16),transparent 58%),',
-        'radial-gradient(140% 100% at 50% 108%,rgba(52,84,120,.30),transparent 66%);',
-        '--vsl-line:rgba(143,184,216,.14);--vsl-line-on:rgba(143,184,216,.26);',
-        '--vsl-title:#eaf3fb;--vsl-sub:rgba(143,184,216,.34);--vsl-val:#cfe2f2;--vsl-foot:rgba(143,184,216,.24);',
-        '--vsl-track:rgba(143,184,216,.14);--vsl-bar:linear-gradient(90deg,rgba(143,184,216,.25),#8fb8d8);',
-        '--vsl-dot:#eaf6ff;--vsl-dot-glow:#8fb8d8;',
-        '--vsl-label:rgba(226,238,248,.82);--vsl-skip:rgba(226,238,248,.6);--vsl-skip-bd:rgba(143,184,216,.28);',
-        '--vsl-skip-bg:rgba(6,12,18,.5);--vsl-skip-hv:#fff;--vsl-skip-hv-bd:#8fb8d8;',
-        '--vsl-flash:rgba(210,235,255,.9);',
-        '--vsl-gl-line:rgba(145,255,24,.18);--vsl-gl-bar:linear-gradient(90deg,rgba(145,255,24,.3),#91ff18);',
-        '--vsl-gl-dot:#eaffd6;--vsl-gl-glow:#91ff18;}',
-        // 外圍暈染：中央那塊挖掉，留乾淨底色給管理員動畫
-        '#vn-start-loader .vsl-glow{position:absolute;inset:0;pointer-events:none;background:',
-        'radial-gradient(58% 46% at 50% 47%,var(--vsl-bg) 55%,rgba(0,0,0,0) 100%),var(--vsl-wash);}',
-        // 七層透視框：各自不同速度漂移＝不同現實層正在靠攏
-        '#vn-start-loader .vsl-layers{position:absolute;inset:0;pointer-events:none;}',
-        '#vn-start-loader .vsl-lyr{position:absolute;inset:0;border:1px solid var(--vsl-line);',
-        'animation:vslDrift var(--d) ease-in-out infinite alternate;}',
-        '@keyframes vslDrift{from{transform:scale(var(--s)) translate3d(calc(var(--x) * -1),calc(var(--y) * -1),0);}',
-        'to{transform:scale(calc(var(--s) + .012)) translate3d(var(--x),var(--y),0);}}',
-        // 對齊態：文字生成完成時逐層收攏
-        '#vn-start-loader.vsl-aligned .vsl-lyr{animation-play-state:paused;transition:transform 1.1s cubic-bezier(.22,.9,.3,1);',
-        'transform:scale(calc(.5 + (var(--s) - .5) * .55));border-color:var(--vsl-line-on);}',
+        '#vn-start-loader.vsl-dark{--vsl-bg:#08122a;',
+        '--vsl-wash:radial-gradient(70% 62% at 50% 40%,rgba(38,66,126,.55),transparent 72%),',
+        'radial-gradient(120% 50% at 50% 112%,rgba(40,64,112,.55),transparent 70%),',
+        'linear-gradient(180deg,#0b1834,#0a1630 55%,#0d1b38);',
+        '--vsl-title:#eef3fb;--vsl-sub:rgba(168,196,232,.55);--vsl-val:#f4d79c;--vsl-foot:rgba(168,196,232,.36);',
+        '--vsl-track:rgba(168,196,232,.16);--vsl-bar:linear-gradient(90deg,rgba(244,192,106,.25),#f4c06a);',
+        '--vsl-dot:#fff4dc;--vsl-dot-glow:#f4c06a;',
+        '--vsl-label:rgba(238,228,204,.88);--vsl-skip:rgba(238,228,204,.7);--vsl-skip-bd:rgba(244,192,106,.42);',
+        '--vsl-skip-bg:rgba(8,18,42,.55);--vsl-skip-hv:#fff;--vsl-skip-hv-bd:#f4c06a;',
+        '--vsl-flash:rgba(255,236,196,.85);}',
+        '#vn-start-loader .vsl-glow{position:absolute;inset:0;pointer-events:none;background:var(--vsl-wash);}',
         '#vn-start-loader .vsl-cv{position:absolute;inset:0;width:100%;height:100%;}',
-        // 等待準星（全站共用 AureliaSeek 的 big）：框在管理員外面，中心對齊角色區（17%＋42%／2＝38%）。
-        //   盒子 94%×64%，SVG 照短邊等比放、置中；直式被寬度卡住會自己縮。排在角色區前面＝光點收進中心時躲在角色後面。
-        '#vn-start-loader .vsl-seek{position:absolute;left:3%;top:6%;width:94%;height:64%;pointer-events:none;',
-        'color:var(--vsl-dot-glow);--seek-hot:#f0e2b8;}',
-        '#vn-start-loader.vsl-glitch .vsl-seek{color:var(--vsl-gl-glow);--seek-hot:var(--vsl-gl-dot);}',
-        // 中央角色區
-        // 不用 transform 置中：transform 會讓這層自成堆疊上下文，影片就再也混不到底下的背景。
-        // 🚨 用 flex 不用 grid：grid 的隱式列是內容高＝影片的 height:100% 沒有可依據的定高，
-        //    會退回照寬度算（16:9），橫式比例下就長到蓋住下面的進度文字與跳過鈕。
-        // 高度收窄＝橫式比例下角色跟著變小（直式是被寬度卡住、不受影響）。
-        // top 跟著往下推，讓這條帶的中心維持在 38%：直式的角色位置才不會跟著漂。
-        '#vn-start-loader .vsl-stage{position:absolute;top:17%;left:0;right:0;height:42%;',
-        'display:flex;align-items:center;justify-content:center;pointer-events:none;}',
-        // 素材本身就是透明通道（四支都是 VP9 alpha），不需要任何混合模式，換底色也不會露出方框。
-        // 羽化只是讓四邊淡出、融進艙裡。
-        '#vn-start-loader .vsl-vid{height:100%;width:auto;max-width:100%;max-height:100%;object-fit:contain;opacity:0;transition:opacity .6s ease;',
-        '-webkit-mask-image:radial-gradient(72% 74% at 50% 50%,#000 62%,transparent 97%);',
-        'mask-image:radial-gradient(72% 74% at 50% 50%,#000 62%,transparent 97%);}',
-        '#vn-start-loader .vsl-vid.on{opacity:1;}',
         // HUD
         '#vn-start-loader .vsl-hud{position:absolute;inset:0;pointer-events:none;}',
-        '#vn-start-loader .vsl-tl{position:absolute;top:6.4%;left:5%;}',
-        '#vn-start-loader .vsl-tl b{display:block;font-size:clamp(12px,1.5vw,22px);letter-spacing:.13em;color:var(--vsl-title);font-weight:400;}',
-        '#vn-start-loader .vsl-tl small{display:block;margin-top:5px;font-size:clamp(6px,.7vw,10px);letter-spacing:.2em;color:var(--vsl-sub);}',
+        '#vn-start-loader .vsl-tl{position:absolute;top:6.4%;left:5%;display:flex;align-items:baseline;gap:.9em;flex-wrap:wrap;}',
+        '#vn-start-loader .vsl-tl b{font-family:"Cormorant Garamond","Noto Serif TC",serif;font-size:clamp(14px,1.9vw,28px);letter-spacing:.12em;color:var(--vsl-title);font-weight:500;}',
+        '#vn-start-loader .vsl-tl small{font-size:clamp(8px,.85vw,12px);letter-spacing:.2em;color:var(--vsl-sub);}',
         '#vn-start-loader .vsl-tr{position:absolute;top:7.2%;right:5%;font-size:clamp(6px,.7vw,10px);letter-spacing:.16em;color:var(--vsl-sub);}',
         '#vn-start-loader .vsl-tr i{font-style:normal;color:var(--vsl-val);}',
+        '@media (max-width:600px){#vn-start-loader .vsl-tr{display:none;}}',
         '#vn-start-loader .vsl-bc{position:absolute;bottom:5.6%;left:0;right:0;text-align:center;',
         'font-size:clamp(5px,.6vw,9px);letter-spacing:.34em;color:var(--vsl-foot);}',
         // 進度／狀態／跳過：沿用 vn_core 的三個原件，只換皮
@@ -119,65 +67,53 @@
         '#vn-start-loader-label{font-size:clamp(9px,1vw,13px);letter-spacing:.22em;color:var(--vsl-label);text-transform:none;}',
         '#vn-start-loader-skip{display:none;margin-top:0;font-size:clamp(9px,.86vw,12px);letter-spacing:.16em;',
         'color:var(--vsl-skip);border:1px solid var(--vsl-skip-bd);background:var(--vsl-skip-bg);',
-        'border-radius:3px;padding:7px 22px;cursor:pointer;}',
+        'border-radius:999px;padding:7px 24px;cursor:pointer;}',
         '#vn-start-loader-skip:hover{color:var(--vsl-skip-hv);border-color:var(--vsl-skip-hv-bd);}',
-        // 世界觀提示：擺在進度條上方那塊空檔（下面已經被狀態文字與跳過鈕佔滿了）。
-        // 掛在「資料碎片」這個名目下——這艙的設定本來就是正在讀取這個世界的資料，
-        // 畫面上也真的在飄資料碎片，提示就是讀出來的碎片，不是硬貼上去的 UI。
-        '#vn-start-loader .vsl-tip{position:absolute;left:0;right:0;bottom:28%;padding:0 12%;text-align:center;',
-        'pointer-events:none;opacity:0;transition:opacity .8s ease;}',
+        // 世界觀提示：擺在進度條上方那塊空檔
+        '#vn-start-loader .vsl-tip{position:absolute;left:0;right:0;bottom:24%;padding:0 12%;text-align:center;',
+        'pointer-events:none;opacity:0;transition:opacity .8s ease;z-index:2;}',
         '#vn-start-loader .vsl-tip.on{opacity:1;}',
         '#vn-start-loader .vsl-tip-k{font-size:clamp(6px,.66vw,9px);letter-spacing:.3em;color:var(--vsl-foot);margin-bottom:8px;}',
-        '#vn-start-loader .vsl-tip-t{font-size:clamp(11px,1.05vw,14px);line-height:1.8;color:var(--vsl-label);letter-spacing:.03em;}',
+        '#vn-start-loader .vsl-tip-t{font-size:clamp(11px,1.05vw,14px);line-height:1.8;color:var(--vsl-label);letter-spacing:.03em;text-shadow:0 0 12px var(--vsl-bg),0 0 4px var(--vsl-bg);}',
         // 完成閃光
         '#vn-start-loader .vsl-flash{position:absolute;inset:0;pointer-events:none;opacity:0;',
-        'background:radial-gradient(50% 40% at 50% 46%,var(--vsl-flash),transparent 70%);}',
+        'background:radial-gradient(40% 50% at 50% 40%,var(--vsl-flash),transparent 70%);}',
         '#vn-start-loader.vsl-flashing .vsl-flash{animation:vslFl .5s ease-out;}',
         '@keyframes vslFl{0%{opacity:0;}18%{opacity:1;}100%{opacity:0;}}',
-        // 柴郡出場：透視層錯位、RGB 分離、強調色整組換成酸綠（灰白底改用壓深的綠，才看得見）
-        '#vn-start-loader.vsl-glitch .vsl-layers{animation:vslSk .18s steps(2) infinite;}',
-        '#vn-start-loader.vsl-glitch .vsl-tl b{text-shadow:1.5px 0 rgba(255,0,80,.7),-1.5px 0 rgba(0,255,190,.7);}',
-        '#vn-start-loader.vsl-glitch .vsl-lyr{border-color:var(--vsl-gl-line);}',
-        '#vn-start-loader.vsl-glitch #vn-start-loader-bar{background:var(--vsl-gl-bar);}',
-        '#vn-start-loader.vsl-glitch #vn-start-loader-bar::after{background:var(--vsl-gl-dot);box-shadow:0 0 9px var(--vsl-gl-glow);}',
-        '@keyframes vslSk{0%{transform:translate(0,0);}50%{transform:translate(-2px,1px);}100%{transform:translate(1px,-1px);}}',
     ].join('');
 
-    // 資料碎片是畫在 canvas 上的，吃不到 CSS 變數 → 兩套底色各配一組
-    const BIT_COLOR = {
-        light: { main: '86,124,166', accent: '168,132,52' },
-        dark:  { main: '168,205,235', accent: '212,175,55' },
+    // canvas 吃不到 CSS 變數 → 兩套底色各配一組
+    const PAL = {
+        dark:  { line: '150,188,240', dot: '214,232,255', glow: '120,170,240', gold: '244,192,106', hot: '255,240,210', face: '210,222,245' },
+        light: { line: '86,124,166',  dot: '60,110,170',  glow: '90,140,200',  gold: '196,140,52',  hot: '150,100,30',  face: '120,150,190' },
     };
 
     const S = {
-        el: null, cv: null, ctx: null, vid: null,
-        raf: 0, bits: [], burst: 0, W: 0, H: 0,
-        sync: 42.8, syncTarget: 44, syncTimer: 0, cast: '',
-        theme: 'light', forced: '',
+        el: null, cv: null, ctx: null,
+        raf: 0, strs: [], W: 0, H: 0, last: 0, t: 0, boost: 0, lit: 0,
+        sync: 42.8, syncTarget: 44, syncTimer: 0,
+        theme: 'dark', forced: '',
         tips: [], tipI: 0, tipTimer: 0, tipFade: 0, tipBusy: false,
     };
 
     const TIP_MS = 7000;    // 一條停留多久；比對話還快就變成閃字，比這慢又讀不到第二條
     const TIP_FADE = 800;   // 要等淡出走完才換字，不然會被看見字在原地跳掉
 
-    // 🚨 預設 dark：素材是照黑底畫的，淺色底會露出 alpha 邊緣的黑色殘留（四支都有，柴郡最重）。
-    //    灰白那套整組留著，素材重做乾淨之後 setTheme('light') 就能換回去。
-    function _resolveTheme() {
-        return S.forced || 'dark';
-    }
-
+    function _resolveTheme() { return S.forced || 'dark'; }
     function _applyTheme() {
         S.theme = _resolveTheme();
         if (S.el) S.el.classList.toggle('vsl-dark', S.theme === 'dark');
     }
 
-    function _spawn(edge) {
+    // 一串＝世界座標 X（左右，離中央至少一段，中間留給金軸）、Z（遠近）、點的間距和起點
+    function _spawn(far) {
+        const side = Math.random() < 0.5 ? -1 : 1;
         return {
-            a: Math.random() * Math.PI * 2,
-            r: edge ? (0.52 + Math.random() * 0.5) : (0.16 + Math.random() * 0.86),
-            sz: 1 + Math.random() * 2.4,
-            sp: 0.00016 + Math.random() * 0.00042,
-            gold: Math.random() < 0.14,
+            x: side * (0.3 + Math.random() * 4.4),
+            z: far ? Z_FAR * (0.86 + Math.random() * 0.14) : Z_NEAR + Math.random() * (Z_FAR - Z_NEAR),
+            gap: 0.34 + Math.random() * 0.3,
+            off: Math.random(),
+            big: Math.random() < 0.3,            // 三成是亮的大串，其餘細淡
             tw: Math.random() * 6.28,
         };
     }
@@ -191,75 +127,159 @@
         S._dpr = dpr;
     }
 
-    function _draw() {
+    // 柔光點：每種顏色先畫一張小貼圖（實心芯＋往外淡掉的光暈），之後每顆點只是縮放貼上去
+    //   （每幀幾百顆點，各自開漸層太貴；實心圓疊一圈半透明圓又會看到一圈硬邊）
+    const _sprites = {};
+    function _sprite(rgb) {
+        if (_sprites[rgb]) return _sprites[rgb];
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(' + rgb + ',1)');
+        gr.addColorStop(0.16, 'rgba(' + rgb + ',1)');
+        gr.addColorStop(0.24, 'rgba(' + rgb + ',.42)');
+        gr.addColorStop(0.5, 'rgba(' + rgb + ',.12)');
+        gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return (_sprites[rgb] = c);
+    }
+    // r＝實心芯的半徑（芯佔貼圖半徑的 16%，所以整張是芯的 12.5 倍寬）
+    function _glowDot(cx, x, y, r, rgb, a) {
+        const d = r * 12.5;
+        cx.globalAlpha = Math.max(0, Math.min(1, a));
+        cx.drawImage(_sprite(rgb), x - d / 2, y - d / 2, d, d);
+        cx.globalAlpha = 1;
+    }
+
+    // 兩旁的點線串：透視投影，整片往鏡頭走
+    function _drawStrings(cx, dt, col) {
+        const W = S.W, H = S.H, mx = W / 2, my = H * 0.42;
+        const f = Math.max(W, H) * 0.42;
+        const speed = 0.42 * (1 + S.boost * 2.2);
+        S.strs.sort((a, b) => b.z - a.z);   // 遠的先畫，近的蓋上去
+        for (const s of S.strs) {
+            s.z -= speed * dt;
+            s.tw += dt * 1.6;
+            const sx = mx + s.x * f / s.z;
+            if (s.z < Z_NEAR || sx < -40 || sx > W + 40) { Object.assign(s, _spawn(true)); continue; }
+            const near = 1 - (s.z - Z_NEAR) / (Z_FAR - Z_NEAR);           // 0 遠 → 1 近
+            let a = Math.min(1, (Z_FAR - s.z) / 1.2) * Math.min(1, (s.z - Z_NEAR) / 0.5);   // 遠處淡入、眼前淡出
+            const cxd = Math.abs(sx - mx);
+            a *= Math.min(1, Math.max(0, (cxd - W * 0.07) / (W * 0.08)));   // 中央那塊留給金軸
+            if (a <= 0.01) continue;
+            const k = s.big ? 1 : 0.55;
+            // 線
+            cx.strokeStyle = 'rgba(' + col.line + ',' + (a * (0.16 + near * 0.4) * k).toFixed(3) + ')';
+            cx.lineWidth = 0.6 + near * 1.1 * k;
+            cx.beginPath(); cx.moveTo(sx, 0); cx.lineTo(sx, H); cx.stroke();
+            // 點：世界座標每 gap 一顆，跟著投影一起往上下散開
+            const step = s.gap * f / s.z;
+            if (step < 9) continue;
+            const r = (0.8 + near * 2.2) * (s.big ? 1 : 0.6);
+            const base = my + ((s.off * step) % step);
+            const n0 = Math.ceil(-base / step), n1 = Math.floor((H - base) / step);
+            for (let i = n0; i <= n1; i++) {
+                const y = base + i * step;
+                const tw = 0.7 + Math.sin(s.tw + i * 1.7) * 0.3;
+                _glowDot(cx, sx, y, r, s.big ? col.dot : col.glow, a * tw * (0.35 + near * 0.65));
+            }
+        }
+    }
+
+    // 中央：金軸＋節點＋一條繞軸慢慢轉的緞帶
+    function _drawHelix(cx, col) {
+        const W = S.W, H = S.H, mx = W / 2;
+        const y0 = H * 0.11, y1 = H * 0.64, L = y1 - y0;
+        const amp = Math.min(W * 0.1, L * 0.27);
+        const band = Math.max(14, L * 0.085);
+        const turns = 1.25, ph = S.t * 0.55;
+        const N = 120;
+        const P = [];
+        for (let i = 0; i <= N; i++) {
+            const t = i / N;
+            const th = t * turns * 6.2832 + ph;
+            const A = amp * Math.sin(Math.PI * t);             // 兩頭收在節點上
+            P.push({ x: mx + A * Math.sin(th), y: y0 + t * L, front: Math.cos(th), t });
+        }
+        const seg = (front) => {
+            for (let i = 0; i < N; i++) {
+                const p = P[i], q = P[i + 1];
+                if ((p.front >= 0) !== front) continue;
+                const d = Math.abs(p.front);
+                const bw = band * Math.sin(Math.PI * p.t);
+                // 緞帶面：往上平移 bw 的兩條邊之間；側面（直著走）自然變細、正面（橫過去）最寬
+                cx.fillStyle = 'rgba(' + col.face + ',' + ((front ? 0.16 : 0.07) + d * (front ? 0.14 : 0.04)).toFixed(3) + ')';
+                cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.lineTo(q.x, q.y - bw); cx.lineTo(p.x, p.y - bw); cx.closePath(); cx.fill();
+                const ga = front ? 0.55 + d * 0.4 : 0.16 + d * 0.1;
+                cx.strokeStyle = 'rgba(' + col.gold + ',' + (ga * 0.25).toFixed(3) + ')';
+                cx.lineWidth = 5;
+                cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke();
+                cx.strokeStyle = 'rgba(' + col.gold + ',' + ga.toFixed(3) + ')';
+                cx.lineWidth = 1.3;
+                cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke();
+                cx.strokeStyle = 'rgba(' + col.face + ',' + (ga * 0.55).toFixed(3) + ')';
+                cx.lineWidth = 1;
+                cx.beginPath(); cx.moveTo(p.x, p.y - bw); cx.lineTo(q.x, q.y - bw); cx.stroke();
+            }
+        };
+        seg(false);   // 後半圈先畫，軸從中間穿過
+        // 金軸：頂到上緣，往下拉到進度條上面淡掉
+        const g = cx.createLinearGradient(0, 0, 0, H * 0.82);
+        g.addColorStop(0, 'rgba(' + col.gold + ',.55)');
+        g.addColorStop(0.75, 'rgba(' + col.gold + ',.75)');
+        g.addColorStop(1, 'rgba(' + col.gold + ',0)');
+        cx.strokeStyle = g; cx.lineWidth = 1.4;
+        cx.beginPath(); cx.moveTo(mx, 0); cx.lineTo(mx, H * 0.82); cx.stroke();
+        cx.strokeStyle = 'rgba(' + col.gold + ',.12)'; cx.lineWidth = 7;
+        cx.beginPath(); cx.moveTo(mx, H * 0.04); cx.lineTo(mx, H * 0.78); cx.stroke();
+        seg(true);
+        // 節點：由上往下輪流亮一下（done 時全亮）
+        const cyc = (S.t * 0.9) % (NODES + 2);
+        const r = Math.max(4, Math.min(8, H * 0.0085));
+        for (let i = 0; i < NODES; i++) {
+            const y = y0 + (L * i) / (NODES - 1);
+            const hit = S.lit ? 1 : Math.max(0, 1 - Math.abs(cyc - i) / 1.2);
+            if (hit > 0.05) _glowDot(cx, mx, y, r * 1.8, col.gold, hit * 0.4);   // 輪到它時外面多一層大光暈
+            _glowDot(cx, mx, y, r * 0.8, col.gold, 0.95);
+            _glowDot(cx, mx, y, r * 0.5, col.hot, 0.8 + hit * 0.2);
+        }
+    }
+
+    function _draw(now) {
         if (!S.el || !S.el.isConnected) { stop(); return; }
-        if (document.hidden) { S.raf = requestAnimationFrame(_draw); return; }
+        if (document.hidden) { S.last = 0; S.raf = requestAnimationFrame(_draw); return; }
         const w = S.el.clientWidth, h = S.el.clientHeight;
         if (!w || !h) { S.raf = requestAnimationFrame(_draw); return; }
         if (w !== S.W || h !== S.H) _resize();
-        const cx = S.ctx;
+        const dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0.016;
+        S.last = now; S.t += dt;
+        if (S.boost > 0) S.boost = Math.max(0, S.boost - dt * 0.35);
+        const cx = S.ctx, col = PAL[S.theme] || PAL.dark;
         cx.setTransform(S._dpr, 0, 0, S._dpr, 0, 0);
         cx.clearRect(0, 0, S.W, S.H);
-        const px = S.W / 2, py = S.H * 0.47, R = Math.max(S.W, S.H) * 0.72;
-        const flow = S.burst > 0 ? -2.4 : 1;
-        if (S.burst > 0) S.burst--;
-        const col = BIT_COLOR[S.theme] || BIT_COLOR.light;
-        for (const b of S.bits) {
-            b.r -= b.sp * flow * 16;
-            b.tw += 0.03;
-            if (b.r < 0.14 || b.r > 1.15) { Object.assign(b, _spawn(b.r >= 1.15 ? false : true)); continue; }
-            const x = px + Math.cos(b.a) * b.r * R;
-            const y = py + Math.sin(b.a) * b.r * R * 0.62;
-            // 越靠近中央越淡：中央要留給管理員動畫
-            const fade = Math.min(1, (b.r - 0.15) * 3.2) * (0.42 + Math.sin(b.tw) * 0.3);
-            cx.fillStyle = b.gold ? 'rgba(' + col.accent + ',' + (fade * 0.7).toFixed(3) + ')'
-                                  : 'rgba(' + col.main + ',' + fade.toFixed(3) + ')';
-            cx.fillRect(x, y, b.sz, b.sz);
-        }
+        _drawStrings(cx, dt, col);
+        _drawHelix(cx, col);
         S.raf = requestAnimationFrame(_draw);
     }
 
     // 把校準艙的層鋪進既有 loader 殼；原本的 track/label/skip 三個原件搬進 .vsl-ui 裡，不換 id
     function mount(el) {
         if (!el) return;
-        if (!document.getElementById('vn-sl-chamber-style')) {
-            const st = document.createElement('style');
-            st.id = 'vn-sl-chamber-style';
-            st.textContent = CSS;
-            document.head.appendChild(st);
-        }
+        let st = document.getElementById('vn-sl-chamber-style');
+        if (!st) { st = document.createElement('style'); st.id = 'vn-sl-chamber-style'; document.head.appendChild(st); }
+        st.textContent = CSS;
         S.el = el;
         _applyTheme();
-        if (el.querySelector('.vsl-glow')) { S.cv = el.querySelector('.vsl-cv'); S.ctx = S.cv.getContext('2d'); S.vid = el.querySelector('.vsl-vid'); return; }
+        if (el.querySelector('.vsl-glow')) { S.cv = el.querySelector('.vsl-cv'); S.ctx = S.cv.getContext('2d'); return; }
 
         const track = el.querySelector('#vn-start-loader-track');
         const label = el.querySelector('#vn-start-loader-label');
         const skip = el.querySelector('#vn-start-loader-skip');
 
         const glow = document.createElement('div'); glow.className = 'vsl-glow';
-        const layers = document.createElement('div'); layers.className = 'vsl-layers';
-        for (let i = 0; i < 7; i++) {
-            const d = document.createElement('div');
-            d.className = 'vsl-lyr';
-            const t = i / 6;
-            d.style.setProperty('--s', (0.995 - t * 0.46).toFixed(3));
-            d.style.setProperty('--x', (2.5 + t * 9).toFixed(1) + 'px');
-            d.style.setProperty('--y', (1.5 + t * 5).toFixed(1) + 'px');
-            d.style.setProperty('--d', (13 + i * 2.6).toFixed(1) + 's');
-            d.style.opacity = (0.9 - t * 0.34).toFixed(2);
-            layers.appendChild(d);
-        }
         const cv = document.createElement('canvas'); cv.className = 'vsl-cv';
-        const mark = document.createElement('div'); mark.className = 'vsl-seek';
-        mark.innerHTML = window.AureliaSeek ? window.AureliaSeek.html('big') : '';
-        const stage = document.createElement('div'); stage.className = 'vsl-stage';
-        const vid = document.createElement('video');
-        vid.className = 'vsl-vid'; vid.muted = true; vid.loop = true; vid.autoplay = true;
-        vid.setAttribute('playsinline', ''); vid.setAttribute('preload', 'auto');
-        stage.appendChild(vid);
         const hud = document.createElement('div');
         hud.className = 'vsl-hud';
-        hud.innerHTML = '<div class="vsl-tl"><b>NEXUS PARALLAX</b><small>LUNA-VII&nbsp;&nbsp;//&nbsp;&nbsp;CALIBRATION BUFFER</small></div>'
+        hud.innerHTML = '<div class="vsl-tl"><b>NEXUS PARALLAX</b><small>//&nbsp;&nbsp;LUNA-VII</small></div>'
             + '<div class="vsl-tr">REALITY LAYERS <i class="vsl-ly">04</i> &nbsp;//&nbsp; SYNC <i class="vsl-sy">42.8%</i></div>'
             + '<div class="vsl-bc">PARALLAX FIELD STABLE</div>';
         const ui = document.createElement('div'); ui.className = 'vsl-ui';
@@ -268,34 +288,15 @@
         tip.innerHTML = '<div class="vsl-tip-k">DATA FRAGMENT</div><div class="vsl-tip-t"></div>';
         const flash = document.createElement('div'); flash.className = 'vsl-flash';
 
-        el.appendChild(glow); el.appendChild(layers); el.appendChild(cv);
-        el.appendChild(mark); el.appendChild(stage); el.appendChild(hud);
+        el.appendChild(glow); el.appendChild(cv); el.appendChild(hud);
         el.appendChild(tip); el.appendChild(ui); el.appendChild(flash);
         if (track) ui.appendChild(track);
         if (label) ui.appendChild(label);
         if (skip) ui.appendChild(skip);
 
-        S.cv = cv; S.ctx = cv.getContext('2d'); S.vid = vid;
-        for (let i = 0; i < BITS; i++) S.bits.push(_spawn(false));
+        S.cv = cv; S.ctx = cv.getContext('2d');
+        if (!S.strs.length) for (let i = 0; i < STRINGS; i++) S.strs.push(_spawn(false));
         window.addEventListener('resize', _resize);
-    }
-
-    // 每次開 loading 隨機抽一位管理員待機。柴郡抽到就整套 glitch，其餘只換文案。
-    function _pickCast() {
-        const pool = CASTS.filter(c => !c.darkOnly || S.theme === 'dark');
-        const pick = pool[Math.floor(Math.random() * pool.length)];
-        const c = pick.k;
-        S.cast = c;
-        if (S.vid) {
-            S.vid.classList.remove('on');
-            S.vid.src = CDN + pick.f;
-            // 影片載不到就純背景跑，不擋 loading（離線／CDN 掛掉都不該卡住開場）
-            S.vid.oncanplay = () => { S.vid.classList.add('on'); };
-            S.vid.onerror = () => { S.vid.classList.remove('on'); };
-            try { const p = S.vid.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
-        }
-        if (S.el) S.el.classList.toggle('vsl-glitch', c === 'cheshire');
-        return c;
     }
 
     // 世界觀提示輪播。切句在 VN_LoaderTips，這裡只管換字。
@@ -351,13 +352,12 @@
 
     function start() {
         if (!S.el) return;
-        // 世界門 DIVE 的穿梭畫面蓋在上面等這一輪（os_worldgate.js 的 _diveFx）：看不到就別跑 rAF、影片、提示。
+        // 世界門 DIVE 的穿梭畫面蓋在上面等這一輪（os_worldgate.js 的 _diveFx）：看不到就別跑 rAF、提示。
         //   穿梭中途收掉而 loading 還開著時，_diveFx 會再叫一次 start()。
         if (window.__AURELIA_DIVE_COVER) return;
         _applyTheme();   // 每次開 loading 重判一次：同一個殼會被不同的局重用
         _resize();
-        if (!S.cast) _pickCast();
-        if (!S.raf) S.raf = requestAnimationFrame(_draw);
+        if (!S.raf) { S.last = 0; S.raf = requestAnimationFrame(_draw); }
         // 🚨 一輪 loading 會 start() 兩次（撰寫幕布→正式 loading）。沒有這個閂的話提示會在中途
         //    整個重來，玩家讀到一半的那條就沒了，還會多讀一次世界書。
         if (!S.tipBusy) { S.tipBusy = true; _tipStart(); }
@@ -373,13 +373,11 @@
     function stop() {
         if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; }
         if (S.syncTimer) { clearInterval(S.syncTimer); S.syncTimer = 0; }
-        // 影片也要停：detached 的 video 在某些瀏覽器會繼續解碼
-        if (S.vid) { try { S.vid.pause(); } catch (e) {} S.vid.classList.remove('on'); }
         _tipStop();
         S.tipBusy = false;
-        S.cast = '';
+        S.boost = 0; S.lit = 0;
         S.sync = 42.8; S.syncTarget = 44;
-        if (S.el) S.el.classList.remove('vsl-aligned', 'vsl-flashing');
+        if (S.el) S.el.classList.remove('vsl-flashing');
     }
 
     // 階段：wait 等待開始／text 文字生成／img 圖片生成／done 完成
@@ -387,12 +385,12 @@
         if (!S.el) return;
         const ly = S.el.querySelector('.vsl-ly'), bc = S.el.querySelector('.vsl-bc');
         const set = (l, b) => { if (ly) ly.textContent = l; if (bc) bc.textContent = b; };
-        S.el.classList.remove('vsl-aligned');
-        if (name === 'text') { S.syncTarget = 71; S.el.classList.add('vsl-aligned'); set('05', 'REALITY LAYERS CONVERGING'); }
-        else if (name === 'img') { S.syncTarget = 88; S.burst = 44; set('06', 'RENDERING VISUAL LAYER'); }
+        S.lit = 0;
+        if (name === 'text') { S.syncTarget = 71; set('05', 'REALITY LAYERS CONVERGING'); }
+        else if (name === 'img') { S.syncTarget = 88; S.boost = 1; set('06', 'RENDERING VISUAL LAYER'); }
         else if (name === 'done') {
-            S.syncTarget = 100; S.sync = 100;
-            S.el.classList.add('vsl-aligned', 'vsl-flashing');
+            S.syncTarget = 100; S.sync = 100; S.lit = 1;
+            S.el.classList.add('vsl-flashing');
             set('07', 'ALL LAYERS ALIGNED');
             setTimeout(() => { if (S.el) S.el.classList.remove('vsl-flashing'); }, 600);
         } else { S.syncTarget = 44; set('04', 'PARALLAX FIELD STABLE'); }
@@ -404,6 +402,6 @@
         _applyTheme();
     }
 
-    window.VN_LoaderChamber = { mount, start, stop, phase, setTheme, get cast() { return S.cast; }, get theme() { return S.theme; } };
+    window.VN_LoaderChamber = { mount, start, stop, phase, setTheme, get theme() { return S.theme; } };
     console.log('🛰 [VN LoaderChamber] 視差校準艙就緒');
 })();
