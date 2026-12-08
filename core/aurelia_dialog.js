@@ -689,6 +689,38 @@
     }
     document.addEventListener('keydown', _onEscKey);
 
+    // 🖱 介面不給圈選、圖不給拖：雙擊／三擊／拖過去會把整個面板的字反藍，連點地板時畫布、底圖被選取一閃一閃，
+    //   按住圖片一拉會拖出半透明的圖。這裡全站一次擋掉，不用每支 CSS 各寫 user-select。
+    //   照樣能選的：輸入框、可編輯的、computed user-select 是 text／all 的（各面板已經自己開的那幾處）、
+    //   掛 .aur-selectable 的。拖曳只放過明寫 draggable="true" 的（提示詞排序那種）。
+    //   酒館版只管奧瑞亞自己的畫面：酒館原生的聊天、側欄、彈窗照舊可以圈選。
+    const SEL_OK = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], .aur-selectable';
+    const TAVERN_OWN = '#sheld, #top-bar, #top-settings-holder, #left-nav-panel, #right-nav-panel, #movingDivs, .popup, dialog, .drawer-content';
+    const AUR_ROOTS = '#aurelia-phone-modal, #aurelia-phone-frame, #aurelia-embedded-root';
+    function _elOf(t) { return t && t.nodeType === 3 ? t.parentElement : t; }
+    function _tavernOwn(el) { return !!el.closest(TAVERN_OWN) && !el.closest(AUR_ROOTS); }
+    function _onSelStart(e) {
+        const el = _elOf(e.target);
+        if (!el || !el.closest || el.closest(SEL_OK) || _tavernOwn(el)) return;
+        const us = getComputedStyle(el).userSelect || getComputedStyle(el).webkitUserSelect;
+        if (us === 'text' || us === 'all' || us === 'contain') return;
+        e.preventDefault();
+    }
+    function _onDragStart(e) {
+        const el = _elOf(e.target);
+        if (!el || !el.closest || el.closest('[draggable="true"]') || _tavernOwn(el)) return;
+        e.preventDefault();
+    }
+    document.addEventListener('selectstart', _onSelStart);
+    document.addEventListener('dragstart', _onDragStart);
+    if (!document.getElementById('aur-nosel-style')) {
+        const st = document.createElement('style');
+        st.id = 'aur-nosel-style';
+        // 手機連點時整塊閃一下灰的是點擊高亮（這個屬性會往下繼承）；網頁版 aurelia_core.css 的 html, body 已經關了
+        st.textContent = AUR_ROOTS + ' { -webkit-tap-highlight-color: transparent; }';
+        (document.head || document.documentElement).appendChild(st);
+    }
+
     // 🍡 設置窗的幾選一（.asw-seg）：選到的那塊白底改成一塊會滑的（.asw-seg-hl），滑鼠在上面移動時另一塊淡的（.asw-seg-hov）跟著滑，
     //   看得出往哪邊。各頁照舊只換按鈕的 is-on（不用改），這裡在第一次滑過／按下時把那一排接上、點完下一格量 is-on 在哪滑過去；
     //   整排被重畫掉的話，新的那排下次滑過再接。觸控沒有滑過，只有選中那塊會滑。
