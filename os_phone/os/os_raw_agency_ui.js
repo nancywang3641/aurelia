@@ -1481,16 +1481,24 @@ ${bondMarks(p)}</span>`;
         const booked = (st.meets || []).some(x => x.contact === p.id);
         act += `<button type="button" class="rawa-ink" data-meet="${esc(p.id)}" ${booked ? 'disabled' : ''}>${fa('fa-location-dot')}${booked ? '約好了，在待排區' : `約${esc(p.name)}見面`}</button>`;
         if (pp && pp.scene) act += `<button type="button" class="rawa-ink" data-replay-p="${esc(pp.id)}">${fa('fa-clapperboard')}重看認識那天</button>`;
+        // 筆記紙上緣一排索引貼，一次只看一段（整疊攤開太長）；下次、按鈕固定在紙底
+        const pages = (pp ? [['相遇', p.story], ['日常', pp.life], ['個性', pp.personality], ['講話', pp.voice], ['想要的', pp.want]] : [[`${he}是誰`, p.story]]).filter(x => x[1]);
+        const tabs = pages.length > 1 ? `<div class="rawa-ntabs" role="tablist">${pages.map(([k], i) => `<button type="button" class="rawa-ntab${i ? '' : ' is-on'}" role="tab" aria-selected="${i ? 'false' : 'true'}" data-ntab="${i}">${esc(k)}</button>`).join('')}</div>` : '';
         const body = sheet('名片盒', `<button type="button" class="rawa-box-back" data-act="contacts">${fa('fa-arrow-left')}全部名片</button>
 <div class="rawa-person">
   <div class="rawa-person-card">${nameCard(p, true)}${pp && pp.card ? `<p class="rawa-nc-print">${esc(pp.card)}</p>` : ''}</div>
-  <div class="rawa-notepaper">
-    ${line(pp ? '怎麼遇到的' : `${he}是誰`, p.story)}${pp ? line('日常', pp.life) + line('個性', pp.personality) + line('講話', pp.voice) + line(`${he}想要的`, pp.want) : ''}
-    ${line('下次', p.next)}${hint ? `<p class="rawa-note-hint">${esc(hint)}</p>` : ''}
+  <div class="rawa-notewrap${tabs ? ' has-tabs' : ''}">${tabs}<div class="rawa-notepaper">
+    <div class="rawa-npages">${pages.map(([, v], i) => `<p class="rawa-npage" data-npage="${i}"${i ? ' hidden' : ''}>${esc(v)}</p>`).join('')}</div>
+    <div class="rawa-nfoot">${line('下次', p.next)}${hint ? `<p class="rawa-note-hint">${esc(hint)}</p>` : ''}
     <div class="rawa-inks">${act}</div>
-    <p class="rawa-note-hint">約見面：待排區多一塊，排一天帶一位練習生去，熟度 +6。</p>
-  </div>
+    <p class="rawa-note-hint">約見面：待排區多一塊，排一天帶一位練習生去，熟度 +6。</p></div>
+  </div></div>
 </div>`, { wide: true, cls: 'is-obj is-cardbox' });
+        body.querySelectorAll('[data-ntab]').forEach(b => b.addEventListener('click', () => {
+            const i = b.dataset.ntab;
+            body.querySelectorAll('[data-ntab]').forEach(t => { const on = t === b; t.classList.toggle('is-on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+            body.querySelectorAll('[data-npage]').forEach(pg => { pg.hidden = pg.dataset.npage !== i; });
+        }));
         fillFaces(body);
     }
 

@@ -587,6 +587,17 @@
 .rawa-note-ln b { font-weight: 600; color: #a3263c; font-family: var(--rawa-hand); font-size: 15px; }
 .rawa-note-ln p { margin: 0; font-family: var(--rawa-hand); font-size: 16px; line-height: 30px; }
 .rawa-note-hint { margin: 0; font-size: 13px; color: #7a7388; line-height: 30px; }
+/* 筆記紙上緣的索引貼：一次看一段；紙和貼一起斜，選中那張跟紙同色接在一起 */
+.rawa-notewrap { transform: rotate(.6deg); min-width: 0; }
+.rawa-notewrap .rawa-notepaper { transform: none; }
+.rawa-ntabs { display: flex; gap: 4px; padding-left: 38px; position: relative; z-index: 1; margin-bottom: -1px; }
+.rawa-ntab { --t: #f3c9cf; min-height: 42px; padding: 7px 14px 4px; border: 0; border-radius: 8px 8px 0 0; background: var(--t); color: #5e4a55; font-family: var(--rawa-hand); font-size: 16px; line-height: 1.2; white-space: nowrap; transform: translateY(5px); box-shadow: inset 0 -7px 8px -6px #00000038; transition: transform .15s; }
+.rawa-ntab:nth-child(2) { --t: #f4e2a8; } .rawa-ntab:nth-child(3) { --t: #cfe5cf; } .rawa-ntab:nth-child(4) { --t: #c9dcef; } .rawa-ntab:nth-child(5) { --t: #e0d2ee; }
+.rawa-ntab:hover:not(.is-on) { transform: translateY(2px); }
+.rawa-ntab.is-on { background: #fdfaf2; color: #a3263c; font-weight: 600; transform: none; box-shadow: none; }
+.rawa-npages { min-height: 210px; }
+.rawa-npage { margin: 0; font-family: var(--rawa-hand); font-size: 16px; line-height: 30px; }
+.rawa-nfoot { margin-top: 30px; }
 
 /* ── 電話留言便條＋電話底座的快撥鍵 */
 .rawa-sheet.is-phone { width: min(520px, 100%); background: transparent; box-shadow: none; overflow: visible; position: relative; }
@@ -737,6 +748,9 @@
 @container (max-width: 760px) {
     .rawa-note-ln { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .rawa-notepaper { padding-left: 40px; }
+    .rawa-ntabs { padding-left: 4px; gap: 3px; }
+    .rawa-ntab { flex: 1 1 auto; min-height: 44px; padding: 7px 6px 4px; font-size: 15px; }
+    .rawa-npages { min-height: 240px; }
     .rawa-memo-top span { font-size: 10px; letter-spacing: .06em; }
     .rawa-memo-top b { white-space: nowrap; font-size: 16px; }
 }
