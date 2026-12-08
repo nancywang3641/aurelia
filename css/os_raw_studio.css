@@ -256,6 +256,8 @@
 @container (max-width: 1000px) { .rsd-tapes { grid-template-columns: repeat(4, auto); } }   /* 窄一點的視窗：五卷一排放不下 */
 @container (max-width: 760px) {
     .rsd-stage { top: 62px; bottom: 132px; padding: 0 12px; }
+    .rsd-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .rsd-out.has-lyr .rsd-cd { transform: scale(.8); margin: -22px 0; }
     .rsd.is-booth .rsd-stage { bottom: 132px; }
     .rsd-say { left: 10px; right: 10px; bottom: 10px; gap: 8px; }
     .rsd-say-pic { width: 64px; height: 64px; border-radius: 10px; }
@@ -288,16 +290,28 @@
 }
 @media (prefers-reduced-motion: reduce) { .rsd *, .rsd *::before, .rsd *::after { animation: none; transition: none; } }
 /* 看歌詞：一張紙，一行原文、底下小字中文意思 */
-.rsd-heard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: min(560px, 100%); min-height: 0; }
-.rsd-heard-paper { flex: 0 1 auto; min-height: 0; width: 100%; overflow-y: auto; box-sizing: border-box; padding: 16px 22px; border-radius: 4px; background: #fbf3e8; color: #3d2532; box-shadow: inset 0 0 0 1px #d8b27a, 0 8px 18px #0008; user-select: text; -webkit-user-select: text; }
-.rsd-heard-tip { display: block; margin-bottom: 8px; font-size: 13px; color: #8a5a6f; }
-.rsd-heard-ln { margin: 0 0 8px; display: grid; gap: 1px; }
+/* CD 底下那格歌詞：有時間就跟著播放亮那行、格子自己捲 */
+.rsd-out.has-lyr { gap: 14px; }
+.rsd-lyr { position: relative; width: min(540px, 100%); max-height: 176px; overflow-y: auto; box-sizing: border-box; padding: 12px 20px; border-radius: 4px; background: #fbf3e8; color: #3d2532; box-shadow: inset 0 0 0 1px #d8b27a, 0 8px 18px #0008; user-select: text; -webkit-user-select: text; scroll-behavior: smooth; }
+.rsd-heard-tip { display: block; margin-bottom: 6px; font-size: 13px; color: #8a5a6f; }
+.rsd-heard-ln { margin: 0 0 6px; display: grid; gap: 1px; }
 .rsd-heard-ln span { font-size: 16px; }
 .rsd-heard-ln small { font-size: 13px; color: #6b4757; }
-.rsd-heard .rsd-sec { margin: 10px 0 4px; font-size: 12px; color: #a07a8a; letter-spacing: .1em; }
-.rsd-stage:has(> .rsd-heard) { align-items: stretch; }
-.rsd-heard-paper { position: relative; scroll-behavior: smooth; }
-.rsd-heard.is-sync .rsd-heard-ln { padding: 4px 8px; margin: 0 -8px 4px; border-radius: 6px; cursor: pointer; opacity: .55; transition: opacity .25s, background-color .25s; }
-.rsd-heard.is-sync .rsd-heard-ln:hover { opacity: .8; }
-.rsd-heard.is-sync .rsd-heard-ln.is-now { opacity: 1; background: #f3d9c2; }
-.rsd-heard.is-sync .rsd-heard-ln.is-now span { color: #8e1f3a; font-weight: 600; }
+.rsd-lyr .rsd-sec { margin: 8px 0 4px; font-size: 12px; color: #a07a8a; letter-spacing: .1em; }
+.rsd-lyr.is-sync .rsd-heard-ln { padding: 4px 8px; margin: 0 -8px 4px; border-radius: 6px; cursor: pointer; opacity: .55; transition: opacity .25s, background-color .25s; }
+.rsd-lyr.is-sync .rsd-heard-ln:hover { opacity: .8; }
+.rsd-lyr.is-sync .rsd-heard-ln.is-now { opacity: 1; background: #f3d9c2; }
+.rsd-lyr.is-sync .rsd-heard-ln.is-now span { color: #8e1f3a; font-weight: 600; }
+.rsd-cd-main { position: absolute; left: 14px; top: 12px; z-index: 1; padding: 2px 9px; border-radius: 3px; background: var(--rawa-gold); color: #2a1620; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+/* 抽屜：一排 CD，封面當正面，主打那張貼金條 */
+.rsd-drawer { display: flex; flex-direction: column; align-items: center; gap: 18px; width: min(880px, 100%); max-height: 100%; min-height: 0; }
+.rsd-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; width: 100%; min-height: 0; overflow-y: auto; padding: 4px 4px 10px; box-sizing: border-box; }
+.rsd-disc { position: relative; display: grid; gap: 2px; align-content: start; padding: 0 0 10px; border: 1px solid #f0cc8b55; border-radius: 6px; background: linear-gradient(135deg, #3a2140, #1d1124); color: var(--rawa-cream); text-align: left; overflow: hidden; box-shadow: 0 10px 22px #000a; transition: transform .2s, border-color .2s; }
+.rsd-disc:hover { transform: translateY(-3px); border-color: var(--rawa-gold); }
+.rsd-disc-art { display: block; aspect-ratio: 1; margin-bottom: 6px; background: conic-gradient(from 0deg, #d9d2e8, #f7e4da, #b6c8d8, #f3d4dc, #d9d2e8); }
+.rsd-disc-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rsd-disc b { padding: 0 10px; font-family: var(--rawa-serif); font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rsd-disc small { padding: 0 10px; font-size: 12px; color: var(--rawa-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rsd-disc em { position: absolute; right: 8px; top: 6px; font-style: normal; font-family: var(--rawa-serif); font-size: 22px; color: var(--rawa-gold); text-shadow: 0 1px 4px #000c; }
+.rsd-disc i { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 3px; background: var(--rawa-gold); color: #2a1620; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.rsd-disc.is-main { border-color: var(--rawa-gold); }
