@@ -865,27 +865,27 @@ const IRIS_IDLE = [
             </div>
 
 
-            <div id="achievement-panel-overlay" style="display:none;">
-                <button class="achv2-close" id="ach-close-btn" title="關閉"><i class="fa-solid fa-xmark"></i></button>
-                <div class="achv2-title">成 就 收 藏 冊</div>
-                <div class="achv2-title-en">MEMORY &amp; MERIT COLLECTION</div>
+            <div id="achievement-panel-overlay" class="pxb-win pxb-lobby" style="display:none;">
+                <button class="achv2-close pxb-btn is-ic" id="ach-close-btn" title="關閉"><i class="fa-solid fa-xmark"></i></button>
+                <div class="achv2-head"><span class="pxb-ttl"><b>成就收藏冊</b><small>Memory &amp; Merit<i>// LUNA-VII</i></small></span></div>
                 <div class="achv2-stats">
                     <span class="achv2-stat"><i class="fa-solid fa-gem"></i> <b id="achv2-count">0</b> 收藏</span>
                     <span class="achv2-stat"><i class="fa-solid fa-trophy"></i> <b id="achv2-pending">0</b> 待兌換</span>
                     <span class="achv2-stat-actions">
-                        <button id="ach-redeem-btn" style="display:none;"><i class="fa-solid fa-wand-magic-sparkles"></i> 一鍵全兌</button>
-                        <button id="ach-clear-btn" style="display:none;" title="清空全部成就"><i class="fa-solid fa-trash"></i></button>
+                        <button id="ach-redeem-btn" class="pxb-btn is-main" style="display:none;"><i class="fa-solid fa-wand-magic-sparkles"></i> 一鍵全兌</button>
+                        <button id="ach-clear-btn" class="pxb-btn is-ic" style="display:none;" title="清空全部成就"><i class="fa-solid fa-trash"></i></button>
                     </span>
                 </div>
-                <div class="achv2-tabs" id="achv2-tabs">
-                    <button class="achv2-tab on" data-cat="all">全部</button>
-                    <button class="achv2-tab" data-cat="story"><i class="fa-solid fa-feather"></i> 故事</button>
-                    <button class="achv2-tab" data-cat="daily"><i class="fa-regular fa-star"></i> 日常</button>
-                    <button class="achv2-tab" data-cat="anomaly"><i class="fa-solid fa-triangle-exclamation"></i> 異常</button>
+                <div class="achv2-tabs pxb-tabs" id="achv2-tabs" role="tablist"><i class="pxb-tink" aria-hidden="true"></i>
+                    <button class="achv2-tab pxb-tab on is-on" type="button" role="tab" data-cat="all">全部</button>
+                    <button class="achv2-tab pxb-tab" type="button" role="tab" data-cat="story"><i class="fa-solid fa-feather"></i> 故事</button>
+                    <button class="achv2-tab pxb-tab" type="button" role="tab" data-cat="daily"><i class="fa-regular fa-star"></i> 日常</button>
+                    <button class="achv2-tab pxb-tab" type="button" role="tab" data-cat="anomaly"><i class="fa-solid fa-triangle-exclamation"></i> 異常</button>
                 </div>
                 <div class="achv2-msg" id="achv2-msg"></div>
                 <div class="achv2-list" id="ach-list"></div>
                 <div class="achv2-foot">白票券可以拿到交易所，請白兔先生收購換成 PT；黑卡是柴郡的異常收藏，拿去 404 換碎片。</div>
+                <div class="pxb-foot" aria-hidden="true"><span class="plus">+</span><b>MERIT ARCHIVE</b><span class="on">ONLINE</span><span id="achv2-foot-mid">COLLECTED 0</span><span class="end">LUNA-VII</span><span class="plus">+</span></div>
             </div>
 
             <div id="store-panel-overlay" style="display:none;">

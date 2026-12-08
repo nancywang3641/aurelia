@@ -14,14 +14,18 @@
     justify-content: center;
     align-items: flex-start;
     overflow-y: auto;
-    background: rgba(10, 13, 20, .72);
-    backdrop-filter: blur(3px);
+    /* 後面壓暗、不模糊（跟「設置」窗口同一層暗） */
+    background: rgba(18, 26, 52, .48);
     font-family: 'Noto Serif TC', 'Source Han Serif TC', 'Songti TC', 'PMingLiU', serif;
     color: #1f3a68;
     padding: 28px 12px 48px;
     box-sizing: border-box;
     scrollbar-width: thin;
 }
+
+/* 嵌在奧瑞亞主窗口那一格（#aurelia-phone-screen 的外框）：只蓋那一格、不蓋酒館；高度照那一格算 */
+#dsh-root.dsh-in-screen { position: absolute; z-index: 20000; padding: 18px 12px 24px; }
+#dsh-root.dsh-in-screen .dsh-book { min-height: min(calc(100% - 42px), 820px); }
 
 .dsh-book {
     position: relative;
@@ -40,11 +44,7 @@
     align-items: stretch;
     gap: 15px;
 }
-/* 大廳白藍皮：共用視差底的顏色（金 --pxb-lit 全站同一個，不在這裡改） */
-.dsh-book.pxb-win {
-    --pxb-bg: #ffffff; --pxb-ink: #1f3a68; --pxb-ink2: #6a7fa6; --pxb-line: rgba(42, 74, 128, .22);
-    --pxb-axis: #5f84c4; --pxb-node: #7fa6e6; --pxb-accent: #1f3a68; --pxb-accent-ink: #f4efe3; --pxb-footbg: rgba(238, 243, 251, .9);
-}
+/* 顏色＝共用的大廳白藍皮（css/aurelia_pxbase.css 的 .pxb-lobby） */
 /* 網格墊在最底下，內容疊在上面（關閉鈕自己是 absolute，不動它） */
 .dsh-book.pxb-win > :not(.pxb-net):not(.dsh-close) { position: relative; z-index: 1; }
 .dsh-book.pxb-win > .pxb-net { color: #5f84c4; }
@@ -53,9 +53,6 @@
 /* 共用按鈕（.pxb-btn）自己是 position:relative、而且那支 CSS 排在後面：這裡要寫得比它具體才釘得在右上角 */
 .dsh-close, .dsh-book.pxb-win > .dsh-close.pxb-btn { position: absolute; top: 14px; right: 16px; z-index: 5; }
 .dsh-book.pxb-win > .dsh-close.pxb-btn { width: 36px; min-height: 36px; color: #1f3a68 !important; font-size: 16px; }
-/* 白底上兩條串接線比深色皮顯眼，壓淡一點，別搶標題 */
-.dsh-book.pxb-win > .pxb-net .ln { opacity: .12; }
-.dsh-book.pxb-win > .pxb-net .on { opacity: .35; }
 
 /* 標題列：共用標題（左邊一根軸從窗頂垂下來、頂端亮金節點）＋版本號＋有新版 */
 .dsh-title-row { display: flex; align-items: flex-end; gap: 10px; margin-top: 4px; padding-right: 48px; }

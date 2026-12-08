@@ -42,8 +42,13 @@
         const overlay = document.getElementById('achievement-panel-overlay');
         if (!overlay) return;
         overlay.style.display = 'flex';
-        // 外框照窗的大小畫（core/void/frames.js；以前是一張撐滿的圖＋上下兩顆寶石圖）
-        try { const F = window.AURELIA_FRAMES || (window.parent || window).AURELIA_FRAMES; if (F) F.mount(overlay, 'achievement'); } catch (e) { console.warn('[Panels] 成就外框沒畫上', e); }
+        // 外框＝共用的視差底（css/aurelia_pxbase.css 的 .pxb-win.pxb-lobby）：底下墊一層很淡的點線網格，每次打開換一組串接
+        //   （12-09 以前是 core/void/frames.js 畫的花框，舊的那層還在就拿掉）
+        try {
+            overlay.querySelectorAll(':scope > .aurelia-vframe').forEach(x => x.remove());
+            const PX = window.PxBase || (window.parent || window).PxBase;
+            if (PX) PX.mountNet(overlay);
+        } catch (e) { console.warn('[Panels] 成就窗網格沒畫上', e); }
         renderAchievementList();
     }
 
@@ -188,10 +193,17 @@
                 const b = e.target.closest('.achv2-tab');
                 if (!b) return;
                 _achTab = b.dataset.cat || 'all';
+                tabsEl._slide = true;   // 點的才滑，開窗、重畫直接放好
                 renderAchievementList();
             });
         }
-        if (tabsEl) tabsEl.querySelectorAll('.achv2-tab').forEach(b => b.classList.toggle('on', (b.dataset.cat || 'all') === _achTab));
+        if (tabsEl) {
+            tabsEl.querySelectorAll('.achv2-tab').forEach(b => { const on = (b.dataset.cat || 'all') === _achTab; b.classList.toggle('on', on); b.classList.toggle('is-on', on); });
+            try { const PX = window.PxBase || (window.parent || window).PxBase; if (PX && PX.tabsPlace) PX.tabsPlace(tabsEl, !!tabsEl._slide); } catch (e) {}
+            tabsEl._slide = false;
+        }
+        const footMid = document.getElementById('achv2-foot-mid');
+        if (footMid) footMid.textContent = 'COLLECTED ' + all.length + ' // PENDING ' + pendingAll.length;
 
         // 清空（只綁一次）
         const clearBtn = document.getElementById('ach-clear-btn');

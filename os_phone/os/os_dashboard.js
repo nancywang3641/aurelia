@@ -214,6 +214,14 @@
         return PX.foot({ name: 'NEXUS CONSOLE', mid: 'DAY ' + t.getFullYear() + '.' + p2(t.getMonth() + 1) + '.' + p2(t.getDate()), end: 'SYS —' });
     }
 
+    // 掛在哪：照「設置」窗口（os_settings_window.js 的 pickHost）——奧瑞亞主窗口那一格看得到，就掛在那一格的外框（#aurelia-phone-screen 的上一層），
+    //   只蓋住奧瑞亞、不蓋酒館自己的畫面；浮動手機開著或沒有主窗口才蓋整頁。不掛進那一格裡面：404 房會在那一格掛 .mode-404 把裡面的東西染成黑綠
+    function _pickHost() {
+        const shown = function (el) { return !!(el && el.getClientRects().length && el.clientWidth > 0 && el.clientHeight > 0); };
+        if (shown(d.getElementById('aurelia-phone-shell'))) return null;
+        const scr = d.getElementById('aurelia-phone-screen');
+        return (shown(scr) && scr.parentElement && scr.parentElement !== d.body) ? scr.parentElement : null;
+    }
     function open() {
         if (_root) { close(); return; }
         const U = _U();
@@ -225,7 +233,7 @@
         const PX = win.PxBase || window.PxBase;
         _netSeed = 0; _netH = 0;
         _root.innerHTML =
-            '<div class="dsh-book pxb-win">' +
+            '<div class="dsh-book pxb-win pxb-lobby">' +
             '  <button class="dsh-close pxb-btn is-ic" title="關閉"><i class="fa-solid fa-xmark"></i></button>' +
             '  <div class="dsh-title-row">' + (PX ? PX.title('控制台', 'Console') : '<h1 class="dsh-h1">控制台</h1>') +
             '<span class="dsh-ver" id="dsh-ver" title="這台裝置現在跑的版本"></span><button type="button" class="dsh-upd" id="dsh-upd" hidden><i class="fa-solid fa-arrows-rotate"></i><span>有新版</span></button></div>' +
@@ -238,7 +246,9 @@
             '  <div class="dsh-page" id="dsh-page"></div>' +
             _footHtml() +
             '</div>';
-        d.body.appendChild(_root);
+        const host = _pickHost();
+        if (host) _root.classList.add('dsh-in-screen');
+        (host || d.fullscreenElement || d.webkitFullscreenElement || d.body).appendChild(_root);
         // 記錄展開、新的一筆進來、換頁都會讓窗變高變矮：量到大小變了才重畫網格（一幀最多一次）
         try {
             const book = _root.querySelector('.dsh-book');

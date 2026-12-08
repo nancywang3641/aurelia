@@ -12,6 +12,14 @@
     --pxb-axis: #7fa6e6; --pxb-node: #9fc6ff; --pxb-accent: #f4c06a; --pxb-accent-ink: #1b2440; --pxb-footbg: #0f1b38;
     position: relative;
 }
+/* 大廳白藍皮：大廳開的工具窗（控制台、成就、房產、小劇場、小地圖）共用這一組，各窗只管自己的內容格子 */
+.pxb-win.pxb-lobby {
+    --pxb-bg: #ffffff; --pxb-ink: #1f3a68; --pxb-ink2: #6a7fa6; --pxb-line: rgba(42, 74, 128, .22);
+    --pxb-axis: #5f84c4; --pxb-node: #7fa6e6; --pxb-accent: #1f3a68; --pxb-accent-ink: #f4efe3; --pxb-footbg: rgba(238, 243, 251, .9);
+}
+/* 白底上兩條串接線比深色皮顯眼，壓淡一點，別搶標題 */
+.pxb-win.pxb-lobby > .pxb-net .ln { opacity: .12; }
+.pxb-win.pxb-lobby > .pxb-net .on { opacity: .35; }
 
 /* ── 底：很淡的點線網格＋兩條串接（每次打開重連，其中一條尾巴亮金）。整片墊在窗後面，不跟著內容捲 */
 .pxb-net { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; color: var(--pxb-axis); pointer-events: none; }

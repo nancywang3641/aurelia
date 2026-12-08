@@ -419,20 +419,18 @@
                     <div class="chx-bg"></div>
                     <div class="chx-veil"></div>
                     <div class="chx-top">
-                        <img class="chx-top-rail" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/chapter_ui/01-header-star-rail.png" alt="">
-                        <div class="chx-top-name">WORLDLINE ARCHIVE</div>
                         <button class="chx-find" onclick="window.VN_PLAYER.openChapterReader()" aria-label="找內容、看原文" title="找內容、看原文"><i class="fa-solid fa-magnifying-glass"></i></button>
                         <button class="chx-close" onclick="window.VN_PLAYER.closeChapterPanel()" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                     <div class="chx-title">
                         <div class="chx-title-zh">章節選擇</div>
+                        <div class="chx-title-en"><span class="chx-title-en-t">WORLDLINE ARCHIVE</span><i>// LUNA-VII</i></div>
                         <div class="chx-title-sub" id="chapter-subheader">酒館數據庫</div>
-                        <img class="chx-title-divider" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/chapter_ui/02-title-divider.png" alt="">
                     </div>
                     <div class="chx-stage">
-                        <button class="chx-nav chx-nav-prev" id="ch-nav-prev" aria-label="上一章"><img src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/chapter_ui/12-nav-left.png" alt=""></button>
+                        <button class="chx-nav chx-nav-prev" id="ch-nav-prev" aria-label="上一章"><i class="fa-solid fa-chevron-left"></i></button>
                         <div id="chapter-list" class="chx-track"></div>
-                        <button class="chx-nav chx-nav-next" id="ch-nav-btn" aria-label="下一章"><img src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/chapter_ui/13-nav-right.png" alt=""></button>
+                        <button class="chx-nav chx-nav-next" id="ch-nav-btn" aria-label="下一章"><i class="fa-solid fa-chevron-right"></i></button>
                     </div>
                     <div class="chx-dots" id="ch-dots"></div>
                     <div class="chx-info" id="chx-info">
@@ -441,10 +439,10 @@
                             <div class="chx-info-title" id="chx-info-title"></div>
                         </div>
                         <div class="chx-info-meta">
-                            <div class="chx-meta-row"><i class="fa-solid fa-location-dot"></i><span class="chx-meta-k">地點</span><span class="chx-meta-v" id="chx-info-place"></span></div>
-                            <div class="chx-meta-row"><i class="fa-solid fa-globe"></i><span class="chx-meta-k">世界</span><span class="chx-meta-v" id="chx-info-world"></span></div>
+                            <div class="chx-meta-row"><span class="chx-meta-k">地點</span><span class="chx-meta-v" id="chx-info-place"></span></div>
+                            <div class="chx-meta-row"><span class="chx-meta-k">世界</span><span class="chx-meta-v" id="chx-info-world"></span></div>
                         </div>
-                        <div class="chx-status"><i class="fa-solid fa-circle-check"></i><span>已完成</span></div>
+                        <div class="chx-status"><span>已完成</span></div>
                         <button class="chx-enter" id="chx-enter"><span>進入章節</span></button>
                     </div>
                 </div>

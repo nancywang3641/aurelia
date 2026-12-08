@@ -10,72 +10,46 @@
  * 殼（定位/尺寸/進場動畫）在 aurelia_core*.css 的 #achievement-panel-overlay。
  * ============================================================ */
 
+/* 12-09 外框換成共用的視差底（css/aurelia_pxbase.css：.pxb-win.pxb-lobby 大廳白藍皮、標題左邊一根軸、分頁軸＋節點、圓角細框按鈕、窗底狀態列、
+ *   很淡的點線網格），以前 frames.js 畫的花框和置中的「成 就 收 藏 冊」拿掉。票券、徽章、黑卡照舊是圖。
+ *   🚨 aurelia_pxbase.css 排在這支後面：要蓋掉它的地方用 #achievement-panel-overlay 開頭寫得比它具體 */
 #achievement-panel-overlay {
-    filter: drop-shadow(0 18px 44px rgba(30, 40, 80, 0.38));
-    padding: 16px 22px 16px;
-    overflow: visible;
+    background: linear-gradient(178deg, #ffffff 0%, #fbfcfe 55%, #f4f6fb 100%);
+    border-radius: 18px;
+    box-shadow: 0 18px 44px rgba(30, 40, 80, .38), inset 0 0 0 1px rgba(42, 74, 128, .16);
+    padding: 24px 22px 0;
+    overflow: hidden;
+    box-sizing: border-box;
 }
-#achievement-panel-overlay > .aurelia-vframe {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    overflow: visible; pointer-events: none; z-index: -1;
-}
+#achievement-panel-overlay > :not(.pxb-net):not(.achv2-close) { position: relative; z-index: 1; }
+#achievement-panel-overlay > .aurelia-vframe { display: none; }
 
-.achv2-close {
-    position: absolute; top: 12px; right: 16px; z-index: 2;
-    border: none; background: transparent; color: #8a93ad; cursor: pointer;
-    font-size: 17px; padding: 3px 7px;
-}
-.achv2-close:hover { color: #23315e; }
+#achievement-panel-overlay > .achv2-close { position: absolute; top: 12px; right: 14px; z-index: 2; width: 34px; min-height: 34px; color: #1f3a68; font-size: 15px; }
 
-.achv2-title {
-    text-align: center; color: #23315e; font-size: 24px; font-weight: 800;
-    letter-spacing: 6px; text-indent: 6px; margin-top: 2px;
-    font-family: Georgia, 'Noto Serif TC', 'PMingLiU', serif;
-}
-.achv2-title-en {
-    text-align: center; color: #c8a96e; font-size: 9px; letter-spacing: 4px; text-indent: 4px;
-    margin: 3px 0 10px;
-}
-.achv2-title-en::before { content: '✦'; margin-right: 8px; color: #4f74c8; }
-.achv2-title-en::after  { content: '✦'; margin-left: 8px;  color: #4f74c8; }
+.achv2-head { flex-shrink: 0; margin: 2px 44px 12px 0; }
+.achv2-head .pxb-ttl { --pxb-rise: 24px; }
+.achv2-head .pxb-ttl b { font-size: 22px; color: #1f3a68; }
 
 /* 統計列：收藏數/待兌換 + 一鍵全兌/清空 */
 .achv2-stats {
     display: flex; align-items: center; gap: 16px; flex-shrink: 0;
-    padding: 8px 12px; margin-bottom: 8px;
-    border: 1px solid rgba(35, 49, 94, 0.14); border-radius: 12px;
-    background: rgba(240, 244, 252, 0.65);
+    padding: 6px 8px 6px 12px; margin-bottom: 6px;
+    border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(42, 74, 128, .2);
+    background: rgba(255, 255, 255, .78);
 }
 .achv2-stat { color: #5a6784; font-size: 11.5px; letter-spacing: 1px; white-space: nowrap; }
-.achv2-stat b { color: #23315e; font-size: 15px; margin: 0 2px; font-variant-numeric: tabular-nums; }
-.achv2-stat i { color: #4f74c8; margin-right: 4px; font-size: 11px; }
+.achv2-stat b { color: #23315e; font-size: 15px; margin: 0 2px; font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace; }
+.achv2-stat i { color: #5f84c4; margin-right: 4px; font-size: 11px; }
 .achv2-stat-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
-#ach-redeem-btn {
-    border: none; border-radius: 999px; padding: 5px 12px; font-size: 11px; font-weight: 700;
-    letter-spacing: 1px; cursor: pointer; white-space: nowrap;
-    background: linear-gradient(135deg, #6a9be0, #4a78d8); color: #fff;
-    box-shadow: 0 3px 8px rgba(74, 120, 216, 0.35);
-}
-#ach-redeem-btn:disabled { opacity: 0.6; cursor: default; box-shadow: none; }
-#ach-clear-btn {
-    border: 1px solid rgba(200, 80, 70, 0.35); border-radius: 999px; padding: 5px 9px;
-    background: rgba(255, 255, 255, 0.8); color: #b05555; font-size: 11px; cursor: pointer;
-}
-#ach-clear-btn:hover { border-color: #b05555; }
+#achievement-panel-overlay #ach-redeem-btn { min-height: 32px; padding: 4px 13px 4px 22px; font-size: 12px; letter-spacing: 1px; }
+#achievement-panel-overlay #ach-redeem-btn::before { left: 10px; }
+#achievement-panel-overlay #ach-redeem-btn:disabled { opacity: .6; }
+#achievement-panel-overlay #ach-clear-btn { width: 32px; min-height: 32px; color: #b05555; font-size: 12px; box-shadow: inset 0 0 0 1px rgba(200, 80, 70, .35); }
 
-/* 分類 tab */
-.achv2-tabs {
-    display: flex; gap: 4px; flex-shrink: 0; margin-bottom: 6px;
-    background: rgba(35, 49, 94, 0.06); border: 1px solid rgba(35, 49, 94, 0.12);
-    border-radius: 999px; padding: 3px;
-}
-.achv2-tab {
-    flex: 1; border: none; background: transparent; border-radius: 999px;
-    padding: 6px 4px; font-size: 12px; color: #5a6784; cursor: pointer; letter-spacing: 1px;
-    font-family: inherit; white-space: nowrap;
-}
-.achv2-tab i { font-size: 10px; margin-right: 3px; opacity: 0.8; }
-.achv2-tab.on { background: #23315e; color: #fff; font-weight: 700; }
+/* 分類 tab＝共用的軸＋節點 */
+#achievement-panel-overlay .achv2-tabs { flex-shrink: 0; margin-bottom: 6px; }
+#achievement-panel-overlay .achv2-tab { flex: 1; height: 34px; padding: 0 4px; font-size: 13px; letter-spacing: 1px; }
+.achv2-tab i { font-size: 10px; margin-right: 3px; opacity: .8; }
 
 /* 兌換結果訊息列 */
 .achv2-msg { min-height: 16px; flex-shrink: 0; font-size: 11px; color: #b05555; text-align: center; margin-bottom: 2px; }
@@ -184,12 +158,15 @@
 
 .achv2-foot {
     flex-shrink: 0; text-align: center; color: #7d869f; font-size: 13px;
-    letter-spacing: 0.5px; padding: 7px 10px 2px; line-height: 1.5;
+    letter-spacing: 0.5px; padding: 7px 10px 8px; line-height: 1.5;
 }
+/* 窗底狀態列貼到左右兩邊 */
+#achievement-panel-overlay > .pxb-foot { margin: 0 -22px; }
 
 /* 手機：字級縮小 */
 @media (max-width: 560px) {
-    .achv2-title { font-size: 20px; letter-spacing: 4px; }
+    .achv2-head .pxb-ttl b { font-size: 19px; }
+    #achievement-panel-overlay .achv2-tab { font-size: 12px; letter-spacing: 0; }
     .achv2-stats { gap: 10px; padding: 7px 9px; }
     .achv2-stat { font-size: 10.5px; letter-spacing: 0.5px; }
     .achv2-tk-name { font-size: 12.5px; }

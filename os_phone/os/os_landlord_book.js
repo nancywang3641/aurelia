@@ -30,65 +30,57 @@
         if (d.getElementById('llb-style')) return;
         const s = d.createElement('style'); s.id = 'llb-style';
         s.textContent = [
-            // ── 窗殼：深底幕 + 白理石八角面板（同入場精靈語彙） ──
+            // ── 窗殼 ──
+            // 後面壓暗、不模糊（跟「設置」窗口同一層暗）；嵌在奧瑞亞主窗口那一格時只蓋那一格
             '#llb-root{position:fixed;inset:0;z-index:99990;display:flex;justify-content:center;align-items:flex-start;',
-            '  overflow-y:auto;background:rgba(10,13,20,.72);backdrop-filter:blur(3px);',
+            '  overflow-y:auto;background:rgba(18,26,52,.48);',
             "  font-family:'Noto Serif TC','Source Han Serif TC','Songti TC','PMingLiU',serif;color:#1f3a68;",
             '  padding:28px 12px 48px;box-sizing:border-box;scrollbar-width:thin}',
+            '#llb-root.llb-in-screen{position:absolute;z-index:20000;padding:18px 12px 24px}',
+            '#llb-root.llb-in-screen .llb-book{min-height:min(calc(100% - 42px),820px)}',
             // 高度不隨內容縮：min 高鎖住(小螢幕=貼滿視窗,大螢幕=固定書頁高),兩個書籤切換窗形不跳
+            // 12-09 外框換成共用的視差底（css/aurelia_pxbase.css：.pxb-win.pxb-lobby 大廳白藍皮、標題左邊一根軸、分頁軸＋節點、
+            //   圓角細框按鈕、窗底狀態列、很淡的點線網格），八角白理石＋─◆ 標題 ◆─ 拿掉。這支的樣式是開窗才插進來的，排在共用 CSS 後面
             '.llb-book{position:relative;width:880px;max-width:100%;margin:auto;',
             '  min-height:calc(100vh - 76px);min-height:min(calc(100dvh - 76px),820px);',
-            '  background:linear-gradient(178deg,#ffffff 0%,#fbfcfe 55%,#f4f6fb 100%);',
-            '  clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 22px,100% calc(100% - 22px),',
-            '  calc(100% - 22px) 100%,22px 100%,0 calc(100% - 22px),0 22px);',
-            '  box-shadow:0 14px 40px rgba(31,58,104,.4);padding:26px 40px 34px;box-sizing:border-box;',
-            '  display:flex;flex-direction:column;align-items:center;gap:15px}',
-            '.llb-book::before{content:"";position:absolute;top:8px;left:50%;width:8px;height:8px;',
-            '  background:#b9924f;transform:translateX(-50%) rotate(45deg);opacity:.85}',
-            '.llb-close{position:absolute;top:12px;right:14px;border:none;background:none;cursor:pointer;',
-            '  color:#1e3a76;font-size:19px;padding:6px;line-height:1;z-index:5}',
-            '.llb-close:hover{transform:scale(1.12)}',
-            // 標題列：翼線 ─◆ 標題 ◆─
-            '.llb-title-row{width:100%;display:flex;align-items:center;gap:16px;margin-top:4px}',
-            '.llb-wing{flex:1;height:2px;position:relative;background:linear-gradient(90deg,transparent,rgba(42,74,128,.45))}',
-            '.llb-wing::after{content:"";position:absolute;right:-2px;top:50%;width:7px;height:7px;',
-            '  background:#2a4a80;transform:translateY(-50%) rotate(45deg)}',
-            '.llb-wing.r{background:linear-gradient(270deg,transparent,rgba(42,74,128,.45))}',
-            '.llb-wing.r::after{right:auto;left:-2px}',
+            '  background:linear-gradient(178deg,#ffffff 0%,#fbfcfe 55%,#f4f6fb 100%);border-radius:18px;overflow:hidden;',
+            '  box-shadow:0 14px 40px rgba(31,58,104,.4),inset 0 0 0 1px rgba(42,74,128,.16);padding:26px 40px 0;box-sizing:border-box;',
+            '  display:flex;flex-direction:column;align-items:stretch;gap:15px}',
+            '.llb-book>:not(.pxb-net):not(.llb-close){position:relative;z-index:1}',
+            '.llb-book>.pxb-foot{margin:auto -40px 0}',
+            '.llb-close{position:absolute;top:14px;right:16px;z-index:5;width:36px;min-height:36px;color:#1f3a68!important;font-size:16px}',
+            '.llb-title-row{display:flex;align-items:flex-end;gap:10px;margin-top:4px;padding-right:48px}',
+            '.llb-title-row .pxb-ttl{--pxb-rise:26px}',
+            '.llb-title-row .pxb-ttl b{font-size:24px;color:#1f3a68!important;text-shadow:none!important}',
             // 🚨 標題/粗體一律明寫顏色與字體：窗口掛在酒館 body 下，主題的全域 h1/b 樣式(常是金黃字)會蓋進來
             '.llb-h1{margin:0;font-size:27px;font-weight:700;letter-spacing:.35em;text-indent:.35em;',
             '  white-space:nowrap;color:#1f3a68!important;font-family:inherit;line-height:1.4;text-shadow:none!important}',
             // 頁首：書籤 + PT
-            '.llb-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-            '.llb-tabs{display:flex;gap:10px}',
-            '.llb-tab{padding:7px 26px;background:#fdfdfc;border:1.5px solid rgba(42,74,128,.35);border-radius:22px;',
-            '  font-size:14.5px;letter-spacing:.25em;text-indent:.25em;cursor:pointer;white-space:nowrap;',
-            '  font-family:inherit;color:#1f3a68}',
-            '.llb-tab.on{background:linear-gradient(180deg,#2c4a7e,#1e3554);color:#f4efe3;border-color:#1e3554}',
-            '.llb-pt{display:flex;align-items:center;gap:7px;padding:6px 16px;background:#fdfdfc;',
-            '  border:1px solid rgba(42,74,128,.35);border-radius:20px;font-size:14px;font-weight:700}',
-            '.llb-pt i{color:#b9924f}',
+            '.llb-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+            '.llb-tabs{flex:1 1 auto}',
+            '.llb-tab.pxb-tab{color:#6a7fa6!important;font-size:14.5px;letter-spacing:.2em}',
+            '.llb-tab.pxb-tab.is-on,.llb-tab.pxb-tab:hover{color:#1f3a68!important}',
+            '.llb-pt{display:flex;align-items:center;gap:7px;padding:6px 14px 6px 12px;margin-bottom:4px;background:rgba(255,255,255,.8);',
+            '  box-shadow:inset 0 0 0 1px rgba(42,74,128,.22);border-radius:10px;font:700 13px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.06em}',
+            '.llb-pt i{color:#f4c06a}',
             '.llb-page{width:100%;display:flex;flex-direction:column;gap:13px}',
             // 段落標：─◆ 名 ◆─
-            '.llb-sec{display:flex;align-items:center;gap:12px;margin-top:2px}',
-            '.llb-sec .d{flex:1;height:1.2px;position:relative;background:linear-gradient(90deg,transparent,rgba(42,74,128,.4))}',
-            '.llb-sec .d::after{content:"";position:absolute;right:0;top:50%;width:5px;height:5px;',
-            '  background:#2a4a80;transform:translateY(-50%) rotate(45deg)}',
-            '.llb-sec .d.r{background:linear-gradient(270deg,transparent,rgba(42,74,128,.4))}',
-            '.llb-sec .d.r::after{right:auto;left:0}',
-            '.llb-sec b{font-size:15px;letter-spacing:.3em;text-indent:.3em;white-space:nowrap;color:#1f3a68!important;text-shadow:none!important}',
+            // 段落標：● 名稱 ─────（左邊那格不用了，前面一顆節點、後面一條往右淡掉的線）
+            '.llb-sec{display:flex;align-items:center;gap:10px;margin-top:4px}',
+            '.llb-sec .d:first-child{display:none}',
+            '.llb-sec .d.r{flex:1;height:1px;background:linear-gradient(90deg,rgba(95,132,196,.55),rgba(95,132,196,0))}',
+            '.llb-sec b{font-size:14px;letter-spacing:.24em;white-space:nowrap;color:#1f3a68!important;text-shadow:none!important}',
+            '.llb-sec b::before{content:"";display:inline-block;width:6px;height:6px;margin-right:10px;border-radius:50%;background:#5f84c4;vertical-align:middle;translate:0 -1px}',
             // 收租條
-            '.llb-strip{width:100%;box-sizing:border-box;padding:10px 20px;background:#fdfdfc;',
-            '  border:1px solid rgba(42,74,128,.28);border-radius:26px;font-size:13px;letter-spacing:.08em;line-height:1.8}',
+            '.llb-strip{width:100%;box-sizing:border-box;padding:10px 20px;background:rgba(255,255,255,.82);',
+            '  box-shadow:inset 0 0 0 1px rgba(42,74,128,.22);border-radius:12px;font-size:13px;letter-spacing:.08em;line-height:1.8}',
             '.llb-strip small{color:#46639b;margin-left:.6em}',
             // 戶卡
             '.llb-units{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%}',
-            '.llb-unit{position:relative;background:#fdfdfc;border:1.5px solid rgba(42,74,128,.55);border-radius:6px;',
+            '.llb-unit{position:relative;background:rgba(255,255,255,.88);border:0;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(42,74,128,.26);',
             '  padding:15px 15px 13px;display:flex;flex-direction:column;gap:10px;cursor:pointer}',
-            '.llb-unit::before,.llb-unit::after{content:"";position:absolute;width:12px;height:12px;pointer-events:none}',
-            '.llb-unit::before{top:3px;left:3px;border-top:3px solid #2a4a80;border-left:3px solid #2a4a80}',
-            '.llb-unit::after{bottom:3px;right:3px;border-bottom:3px solid #2a4a80;border-right:3px solid #2a4a80}',
-            '.llb-unit.sel{border-color:#2a4a80;box-shadow:0 0 0 1.5px #2a4a80,0 0 16px rgba(42,74,128,.3)}',
+            '.llb-unit:hover{box-shadow:inset 0 0 0 1px #5f84c4}',
+            '.llb-unit.sel{box-shadow:inset 0 0 0 1.5px #1f3a68,0 0 16px rgba(42,74,128,.22)}',
             '.llb-unit-top{display:flex;gap:14px}',
             '.llb-thumb{flex:0 0 92px;height:76px;border-radius:4px;overflow:hidden;',
             '  background:linear-gradient(180deg,#223c6b,#1a2d51);display:flex;align-items:center;justify-content:center}',
@@ -108,15 +100,15 @@
             // 就地展開的操作列（六角鈕）
             '.llb-acts{display:none;flex-wrap:wrap;gap:8px;border-top:1px dashed rgba(42,74,128,.3);padding-top:10px}',
             '.llb-unit.sel .llb-acts{display:flex}',
-            '.llb-act{flex:1 1 40%;height:34px;display:flex;align-items:center;justify-content:center;gap:6px;',
-            '  background:#2a4a80;border:none;clip-path:polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%);',
-            '  position:relative;font-size:12.5px;letter-spacing:.15em;text-indent:.15em;color:#1f3a68;',
+            // 操作鈕＝共用的一般按鈕：圓角 10 細框、字前一顆淡節點；主要的塗深藍、節點亮金
+            '.llb-act{flex:1 1 40%;height:36px;display:flex;align-items:center;justify-content:center;gap:6px;',
+            '  background:rgba(255,255,255,.9);border:none;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(42,74,128,.3);',
+            '  position:relative;padding:0 12px 0 22px;font-size:12.5px;letter-spacing:.15em;color:#1f3a68;',
             '  cursor:pointer;font-family:inherit}',
-            '.llb-act::before{content:"";position:absolute;inset:1.4px;background:#fdfdfc;',
-            '  clip-path:polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%)}',
-            '.llb-act span,.llb-act i{position:relative;z-index:1}',
-            '.llb-act.main{color:#f4efe3}',
-            '.llb-act.main::before{background:linear-gradient(180deg,#2c4a7e,#1e3554 60%,#16263e)}',
+            '.llb-act::before{content:"";position:absolute;left:11px;top:50%;width:5px;height:5px;translate:0 -50%;border-radius:50%;background:#5f84c4;opacity:.6}',
+            '.llb-act:hover{box-shadow:inset 0 0 0 1px #5f84c4}',
+            '.llb-act.main{background:#1f3a68;color:#f4efe3;box-shadow:none}',
+            '.llb-act.main::before{background:#f4c06a;opacity:1;box-shadow:0 0 6px 1px #f4c06a}',
             '.llb-act:disabled{opacity:.5;cursor:default}',
             // 看房/退租列（卡片裡）
             '.llb-visit{border-top:1px dashed rgba(42,74,128,.3);padding-top:9px;display:flex;flex-direction:column;gap:6px}',
@@ -128,16 +120,16 @@
             '.llb-visit-line{font-size:12px;line-height:1.8;color:#33507f}',
             '.llb-visit-line.bad{color:#9c3a3a}',
             '.llb-visit-bar{display:flex;gap:6px;flex-wrap:wrap}',
-            '.llb-mini{display:flex;align-items:center;gap:5px;padding:5px 12px;border-radius:15px;',
-            '  border:1px solid rgba(42,74,128,.4);background:#fdfdfc;color:#1f3a68;font-size:11.5px;',
+            '.llb-mini{display:flex;align-items:center;gap:5px;padding:5px 12px;border-radius:9px;',
+            '  border:0;box-shadow:inset 0 0 0 1px rgba(42,74,128,.32);background:rgba(255,255,255,.9);color:#1f3a68;font-size:11.5px;',
             '  letter-spacing:.06em;cursor:pointer;font-family:inherit}',
-            '.llb-mini.go{background:#2a4a80;color:#f2f5fb;border-color:#2a4a80}',
+            '.llb-mini.go{background:#1f3a68;color:#f2f5fb;box-shadow:none}',
             '.llb-mini.quiet{color:#46639b}',
             '.llb-mini:disabled{opacity:.5;cursor:default}',
-            '.llb-note{width:100%;box-sizing:border-box;padding:10px 18px;border:1.2px dashed rgba(42,74,128,.35);',
-            '  border-radius:6px;font-size:12.5px;color:#46639b;letter-spacing:.06em;line-height:1.8;',
+            '.llb-note{width:100%;box-sizing:border-box;padding:10px 18px;border:1px dashed rgba(42,74,128,.32);',
+            '  border-radius:12px;background:rgba(255,255,255,.6);font-size:12.5px;color:#46639b;letter-spacing:.06em;line-height:1.8;',
             '  display:flex;align-items:center;gap:10px}',
-            '.llb-note i{color:#b9924f}',
+            '.llb-note i{color:#5f84c4}',
             '.llb-msg{font-size:12.5px;color:#46639b;letter-spacing:.05em;line-height:1.8}',
             '.llb-msg.bad{color:#9c3a3a}',
             // ── 藍圖卡 ──
@@ -175,14 +167,11 @@
             // ── 小窗（單元選擇/出租設定）與忙碌幕 ──
             '.llb-sheet{position:fixed;inset:0;z-index:99995;background:rgba(10,13,20,.55);',
             '  display:flex;align-items:center;justify-content:center;padding:18px}',
-            '.llb-card{width:100%;max-width:360px;background:#fdfdfc;border:1.5px solid rgba(42,74,128,.55);',
-            '  border-radius:6px;padding:16px 18px;position:relative;box-shadow:0 10px 30px rgba(31,58,104,.35)}',
-            '.llb-card::before{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;',
-            '  border-top:3px solid #2a4a80;border-left:3px solid #2a4a80;pointer-events:none}',
-            '.llb-card::after{content:"";position:absolute;bottom:3px;right:3px;width:12px;height:12px;',
-            '  border-bottom:3px solid #2a4a80;border-right:3px solid #2a4a80;pointer-events:none}',
-            '.llb-card-title{font-size:14.5px;font-weight:700;letter-spacing:.2em;text-indent:.2em;',
-            '  text-align:center;margin-bottom:10px}',
+            '.llb-card{width:100%;max-width:360px;background:#fdfdfc;border:0;box-shadow:inset 0 0 0 1px rgba(42,74,128,.24),0 10px 30px rgba(31,58,104,.35);',
+            '  border-radius:16px;padding:16px 18px;position:relative}',
+            // 小窗標題：前面一顆亮金節點（共用標題的縮小版）
+            '.llb-card-title{font-size:14.5px;font-weight:700;letter-spacing:.16em;margin-bottom:10px;display:flex;align-items:center;gap:9px}',
+            '.llb-card-title::before{content:"";width:7px;height:7px;border-radius:50%;background:#f4c06a;box-shadow:0 0 8px 1px #f4c06a;flex:none}',
             '.llb-card-list{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;scrollbar-width:thin}',
             '.llb-card-bar{display:flex;gap:8px;margin-top:12px;justify-content:center;flex-wrap:wrap}',
             '.llb-rent{margin:4px 0 8px;font-size:20px;font-weight:700;text-align:center;color:#1f3a68}',
@@ -202,11 +191,12 @@
             '.llb-busy i{font-size:22px;color:#d8bc85}',
             // 直式：單欄
             '@media (max-width:640px){',
-            '  .llb-book{padding:20px 16px 26px}',
-            '  .llb-h1{font-size:22px;letter-spacing:.25em;text-indent:.25em}',
-            '  .llb-head{flex-direction:column;align-items:stretch}',
-            '  .llb-tabs{justify-content:center}',
-            '  .llb-pt{align-self:center}',
+            '  .llb-book{padding:20px 16px 0}',
+            '  .llb-book>.pxb-foot{margin:auto -16px 0}',
+            '  .llb-close{top:10px;right:10px}',
+            '  .llb-title-row{padding-right:44px}',
+            '  .llb-title-row .pxb-ttl{--pxb-rise:20px}',
+            '  .llb-title-row .pxb-ttl b{font-size:20px}',
             '  .llb-units,.llb-bps{grid-template-columns:1fr}',
             '}',
         ].join('\n');
@@ -291,37 +281,72 @@
     // ══════════════════════════════════════════════════════════
     let _root = null, _tab = 'estate', _selUnit = null;
 
+    // 掛在哪：照「設置」窗口（os_settings_window.js 的 pickHost）——奧瑞亞主窗口那一格看得到，就掛在那一格的外框（#aurelia-phone-screen 的上一層），
+    //   只蓋住奧瑞亞、不蓋酒館自己的畫面；浮動手機開著或沒有主窗口才蓋整頁。不掛進那一格裡面：404 房會在那一格掛 .mode-404 把裡面的東西染成黑綠
+    function _pickHost() {
+        const shown = function (el) { return !!(el && el.getClientRects().length && el.clientWidth > 0 && el.clientHeight > 0); };
+        if (shown(d.getElementById('aurelia-phone-shell'))) return null;
+        const scr = d.getElementById('aurelia-phone-screen');
+        return (shown(scr) && scr.parentElement && scr.parentElement !== d.body) ? scr.parentElement : null;
+    }
     function open() {
         if (d.getElementById('llb-root')) return;   // 已經開著
         _injectStyle();
         _root = d.createElement('div'); _root.id = 'llb-root';
+        const PX = win.PxBase || window.PxBase;
+        const t = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
         _root.innerHTML = ''
-            + '<div class="llb-book">'
-            + '  <button class="llb-close" type="button" title="關上"><i class="fa-solid fa-xmark"></i></button>'
-            + '  <div class="llb-title-row"><span class="llb-wing"></span><div class="llb-h1">房產手帳</div><span class="llb-wing r"></span></div>'
+            + '<div class="llb-book pxb-win pxb-lobby">'
+            + '  <button class="llb-close pxb-btn is-ic" type="button" title="關上"><i class="fa-solid fa-xmark"></i></button>'
+            + '  <div class="llb-title-row">' + (PX ? PX.title('房產手帳', 'Estate') : '<div class="llb-h1">房產手帳</div>') + '</div>'
             + '  <div class="llb-head">'
-            + '    <div class="llb-tabs">'
-            + '      <button class="llb-tab" type="button" data-tab="estate">我的房產</button>'
-            + '      <button class="llb-tab" type="button" data-tab="book">藍圖冊</button>'
+            + '    <div class="llb-tabs pxb-tabs" role="tablist"><i class="pxb-tink" aria-hidden="true"></i>'
+            + '      <button class="llb-tab pxb-tab" type="button" role="tab" data-tab="estate">我的房產</button>'
+            + '      <button class="llb-tab pxb-tab" type="button" role="tab" data-tab="book">藍圖冊</button>'
             + '    </div>'
             + '    <div class="llb-pt"><i class="fa-solid fa-coins"></i><span id="llb-pt-num">…</span></div>'
             + '  </div>'
             + '  <div class="llb-page" id="llb-page"></div>'
+            + (PX ? PX.foot({ name: 'ESTATE LEDGER', mid: 'DAY ' + t.getFullYear() + '.' + p2(t.getMonth() + 1) + '.' + p2(t.getDate()), end: 'LUNA-VII' }) : '')
             + '</div>';
-        d.body.appendChild(_root);
+        const host = _pickHost();
+        if (host) _root.classList.add('llb-in-screen');
+        (host || d.fullscreenElement || d.webkitFullscreenElement || d.body).appendChild(_root);
         _root.querySelector('.llb-close').onclick = close;
         _root.querySelectorAll('.llb-tab').forEach(function (t) {
-            t.onclick = function () { _switch(t.dataset.tab); };
+            t.onclick = function () { _switch(t.dataset.tab, true); };
         });
+        // 窗底很淡的點線網格：照窗的大小畫，換頁、展開讓窗變高變矮才重畫（同一個 seed，一幀最多一次）
+        _netSeed = 0; _netH = 0;
+        try {
+            const book = _root.querySelector('.llb-book');
+            if (PX && book && win.ResizeObserver) {
+                _netRo = new win.ResizeObserver(function () { if (!_netRaf) _netRaf = requestAnimationFrame(function () { _netRaf = 0; _net(); }); });
+                _netRo.observe(book);
+            }
+        } catch (e) {}
         _switch(_tab);
     }
+    let _netSeed = 0, _netH = 0, _netRo = null, _netRaf = 0;
+    function _net() {
+        const PX = win.PxBase || window.PxBase;
+        const book = _root && _root.querySelector('.llb-book');
+        if (!PX || !book) return;
+        const h = book.clientHeight;
+        if (_netSeed && Math.abs(h - _netH) < 2) return;
+        _netH = h;
+        _netSeed = PX.mountNet(book, _netSeed);
+    }
     function close() {
+        if (_netRo) { try { _netRo.disconnect(); } catch (e) {} _netRo = null; }
+        if (_netRaf) { cancelAnimationFrame(_netRaf); _netRaf = 0; }
         if (_root) { try { _root.remove(); } catch (e) {} _root = null; }
     }
-    function _switch(tab) {
+    function _switch(tab, slide) {
         _tab = tab;
         if (!_root) return;
-        _root.querySelectorAll('.llb-tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === tab); });
+        _root.querySelectorAll('.llb-tab').forEach(function (t) { const on = t.dataset.tab === tab; t.classList.toggle('on', on); t.classList.toggle('is-on', on); });
+        try { const PX = win.PxBase || window.PxBase; if (PX && PX.tabsPlace) PX.tabsPlace(_root.querySelector('.llb-tabs'), !!slide); } catch (e) {}
         const page = _root.querySelector('#llb-page');
         page.innerHTML = '<div class="llb-msg">正在翻開手帳…</div>';
         (tab === 'estate' ? _renderEstate(page) : _renderBook(page)).catch(function (e) {

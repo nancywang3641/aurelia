@@ -117,7 +117,12 @@
     }
     function _twRender() {
         const box = S.twEl; if (!box) return;
-        box.querySelectorAll('.ltw2-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === S.twTab));
+        box.querySelectorAll('.ltw2-tab').forEach(b => { const on = b.dataset.tab === S.twTab; b.classList.toggle('on', on); b.classList.toggle('is-on', on); });
+        const tabs = box.querySelector('.ltw2-tabs');
+        try { const PX = window.PxBase || (window.parent || window).PxBase; if (PX && PX.tabsPlace) PX.tabsPlace(tabs, !!(tabs && tabs._slide)); } catch (e) {}
+        if (tabs) tabs._slide = false;
+        const fm = box.querySelector('.pxb-foot > span:not(.plus):not(.on):not(.end)');
+        if (fm) fm.textContent = S.twTab === 'live' ? 'NOW PLAYING' : 'ARCHIVE';
         const body = box.querySelector('.ltw-body');
         body.innerHTML = '';
         if (S.twTab === 'live') _renderTwLive(body); else _renderTwReview(body);
@@ -217,25 +222,27 @@
     function _openTheaterWin(tab) {
         _b.closeWins();   // 互斥：關掉裝扮室/對話紀錄/設置等其他小窗（含自己的舊窗）
         const box = document.createElement('div');
-        box.className = 'lstage-theater-win2';
+        // 外框＝共用的視差底（css/aurelia_pxbase.css 的 .pxb-win.pxb-lobby）：標題左邊一根軸、分頁軸＋節點、窗底狀態列、很淡的網格
+        //   （12-09 以前是 core/void/frames.js 畫的花框＋置中的「小 劇 場」）；票券和播放鈕照舊是圖
+        const PX = window.PxBase || (window.parent || window).PxBase;
+        box.className = 'lstage-theater-win2 pxb-win pxb-lobby';
         box.innerHTML =
             '<div class="ltw2-in">' +
-              '<button class="ltw2-close" title="關閉"><i class="fa-solid fa-xmark"></i></button>' +
-              '<div class="ltw2-title">小 劇 場</div>' +
-              '<div class="ltw2-title-en">MEMORY THEATER</div>' +
-              '<div class="ltw2-tabs">' +
-                '<button class="ltw2-tab" data-tab="live">正在對話</button>' +
-                '<button class="ltw2-tab" data-tab="review">回顧</button>' +
+              '<button class="ltw2-close pxb-btn is-ic" title="關閉"><i class="fa-solid fa-xmark"></i></button>' +
+              '<div class="ltw2-head">' + (PX ? PX.title('小劇場', 'Memory Theater') : '<div class="ltw2-title">小劇場</div>') + '</div>' +
+              '<div class="ltw2-tabs pxb-tabs" role="tablist"><i class="pxb-tink" aria-hidden="true"></i>' +
+                '<button class="ltw2-tab pxb-tab" type="button" role="tab" data-tab="live">正在對話</button>' +
+                '<button class="ltw2-tab pxb-tab" type="button" role="tab" data-tab="review">回顧</button>' +
               '</div>' +
               '<div class="ltw-body ltw2-body"></div>' +
+              (PX ? PX.foot({ name: 'THEATER LOG', mid: 'NOW PLAYING', end: 'LUNA-VII' }) : '') +
             '</div>';
         S.root.appendChild(box);
-        // 外框照窗的大小畫（core/void/frames.js；以前是一張撐滿的圖）
-        try { const F = window.AURELIA_FRAMES || (window.parent || window).AURELIA_FRAMES; if (F) F.mount(box, 'theater'); } catch (e) { console.warn('[LobbyTheater] 外框沒畫上', e); }
+        try { if (PX) PX.mountNet(box); } catch (e) {}
         S.twEl = box;
         S.twTab = (tab === 'review') ? 'review' : 'live';
         box.querySelector('.ltw2-close').addEventListener('click', _closeTheaterWin);
-        box.querySelectorAll('.ltw2-tab').forEach(b => b.addEventListener('click', () => { S.twTab = b.dataset.tab; _twRender(); }));
+        box.querySelectorAll('.ltw2-tab').forEach(b => b.addEventListener('click', () => { if (S.twTab === b.dataset.tab) return; S.twTab = b.dataset.tab; const tb = box.querySelector('.ltw2-tabs'); if (tb) tb._slide = true; _twRender(); }));
         _twRender();
     }
 

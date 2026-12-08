@@ -2722,12 +2722,14 @@
             goScene(to, spawn);
         };
         const box = document.createElement('div');
-        box.className = 'lstage-citymap';
+        // 標題和框照共用的視差底（css/aurelia_pxbase.css 的 .pxb-win.pxb-lobby、PxBase.title）；這是點了就收的小卡，不鋪網格、不放狀態列
+        const PX = window.PxBase || (window.parent || window).PxBase;
+        box.className = 'lstage-citymap pxb-win pxb-lobby';
         const closeMap = _regOnce(() => box.remove());
         box.innerHTML =
-            '<div class="lcm-title"><i class="fa-solid fa-map-location-dot"></i> ' +
-              (locked ? '快轉——點地圖上的地標' : '快轉——點地圖上任何地方') +
-              '<button class="lcm-close"><i class="fa-solid fa-xmark"></i></button></div>' +
+            '<div class="lcm-title">' + (PX ? PX.title('快轉', 'Fast Travel') : '<b>快轉</b>') +
+              '<span class="lcm-hint">' + (locked ? '點地圖上的地標' : '點地圖上任何地方') + '</span>' +
+              '<button class="lcm-close pxb-btn is-ic" title="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
             '<div class="lcm-map is-loading" style="width:' + Math.round((SCENES.city.mapW || MAP_W0) * K) + 'px;height:' + Math.round(MAP_H * K) + 'px"><span class="lcm-wait">' + (window.AureliaSeek ? window.AureliaSeek.html('mid') : '') + '<b>地圖載入中…</b></span></div>' +
             '<div class="lcm-chips">' +
               chips.map(c => '<button class="lcm-chip" data-go="' + c[0] + '"' + (S.scene === c[0] ? ' disabled' : '') + '>' + c[1] + '</button>').join('') +
