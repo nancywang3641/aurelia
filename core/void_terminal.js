@@ -598,19 +598,21 @@ const IRIS_IDLE = [
                     <div class="lb-signature"></div>
                     <div class="lb-dock" id="lb-dock">
                         <!-- 桌機的對話模式（11-16 改版）這一排只留標 data-desk 的四顆＋更多，其餘收進「更多」；
-                             那一版用白色線條圖示（.lb-dock-fa），彩色那張圖（.lb-dock-ic）留給其他版面和「更多」清單 -->
+                             那一版用白色線條圖示（.lb-dock-fa），彩色那張圖（.lb-dock-ic）留給其他版面和「更多」清單。
+                             彩色圖 12-09 起全是行內 SVG（以前一半是素材庫的 PNG）：512 方格、深藍描邊 16、裡面細線 11，
+                             白 #f5f9fd／淡藍 #e3f3fc #bfe3f7／亮藍 #1ea7e8／金 #f2b632；產生器在本機 tmp/pxbase/icons/make_icons.py -->
                         <button class="lb-dock-btn" data-proxy="void-quest-btn" data-desk="1" title="藏書">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/menu_dock/icon-archive-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><path d="M60 168 H452 V392 Q452 416 428 416 H290 Q276 434 256 434 Q236 434 222 416 H84 Q60 416 60 392 Z" fill="#e3f3fc"/><path d="M256 128 C206 98 140 92 92 110 V378 C140 362 206 366 256 396 Z" fill="#f5f9fd"/><path d="M256 128 C306 98 372 92 420 110 V378 C372 362 306 366 256 396 Z" fill="#f5f9fd"/><path d="M256 128 V396" fill="none" stroke-width="11"/><path d="M344 104 V186 L370 166 L396 186 V102" fill="#bfe3f7" stroke-width="11"/><path d="M256 190 C263.44 237.12 270.88 244.56 318 252 C270.88 259.44 263.44 266.88 256 314 C248.56 266.88 241.12 259.44 194 252 C241.12 244.56 248.56 237.12 256 190Z" fill="#1ea7e8" stroke-width="11"/></g></svg>
                             <i class="fa-solid fa-book-open lb-dock-fa" aria-hidden="true"></i>
                             <span class="lb-dock-label" data-cn-404="禁庫">藏書</span>
                         </button>
                         <button class="lb-dock-btn" data-proxy="void-chapter-btn" data-desk="1" title="章節選擇">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/menu_dock/icon-chapters-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><path d="M206 96 V72 Q206 52 226 52 H284 L308 78 H418 Q438 78 438 98 V332 Q438 352 418 352 H226 Q206 352 206 332 Z" fill="#f5f9fd"/><path d="M150 144 V120 Q150 100 170 100 H228 L252 126 H362 Q382 126 382 146 V380 Q382 400 362 400 H170 Q150 400 150 380 Z" fill="#f5f9fd"/><path d="M90 194 V170 Q90 150 110 150 H168 L192 176 H310 Q330 176 330 196 V440 Q330 460 310 460 H110 Q90 460 90 440 Z" fill="#f5f9fd"/><path d="M110 176 H166 L186 198 H310" fill="none" stroke="#bfe3f7" stroke-width="10"/><path d="M210 252 C217.92 302.16 225.84 310.08 276 318 C225.84 325.92 217.92 333.84 210 384 C202.08 333.84 194.16 325.92 144 318 C194.16 310.08 202.08 302.16 210 252Z" fill="#1ea7e8" stroke-width="11"/></g></svg>
                             <i class="fa-regular fa-square-plus lb-dock-fa" aria-hidden="true"></i>
                             <span class="lb-dock-label" data-cn-404="異常記錄">章節</span>
                         </button>
                         <button class="lb-dock-btn" data-proxy="void-journal-btn" data-more="1" title="故事日誌">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/menu_dock/icon-journal-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><path d="M60 168 H452 V392 Q452 416 428 416 H290 Q276 434 256 434 Q236 434 222 416 H84 Q60 416 60 392 Z" fill="#e3f3fc"/><path d="M256 128 C206 98 140 92 92 110 V378 C140 362 206 366 256 396 Z" fill="#f5f9fd"/><path d="M256 128 C306 98 372 92 420 110 V378 C372 362 306 366 256 396 Z" fill="#f5f9fd"/><path d="M256 128 V396" fill="none" stroke-width="11"/><path d="M124 180 H224" fill="none" stroke-width="11"/><path d="M124 222 H224" fill="none" stroke-width="11"/><path d="M124 264 H224" fill="none" stroke-width="11"/><path d="M124 306 H192" fill="none" stroke-width="11"/><path d="M336 186 A64 64 0 0 1 400 250" fill="none" stroke-width="11"/><path d="M400 268 A64 64 0 0 1 336 314" fill="none" stroke-width="11"/><path d="M318 312 A64 64 0 0 1 272 250" fill="none" stroke-width="11"/><path d="M272 232 A64 64 0 0 1 318 188" fill="none" stroke-width="11"/><circle cx="381" cy="205" r="13" fill="#1ea7e8" stroke-width="8"/><circle cx="291" cy="295" r="13" fill="#1ea7e8" stroke-width="8"/><path d="M336 166 V174 M336 326 V334" fill="none" stroke="#f2b632" stroke-width="7"/><path d="M302 404 V470 L322 452 L342 470 V404" fill="#1ea7e8" stroke-width="11"/></g></svg>
                             <i class="fa-solid fa-book-bookmark lb-dock-fa" aria-hidden="true"></i>
                             <span class="lb-dock-label" data-cn-404="案件日誌">日誌</span>
                         </button>
@@ -618,10 +620,10 @@ const IRIS_IDLE = [
                              沒有 data-proxy（沒有對應的舊選單鈕），點擊在下面 #lb-dock 的監聽直接開。圖照控制台那顆同一套配色畫 -->
                         <button class="lb-dock-btn lb-dock-flat-only" id="lb-dock-char" type="button" data-more="1" data-desk="1" title="角色中心">
                             <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true">
-                                <g stroke="#12305e" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">
+                                <g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
                                     <path d="M88 432c0-96 72-152 168-152s168 56 168 152z" fill="#1ea7e8"/>
                                     <circle cx="256" cy="170" r="92" fill="#f5f9fd"/>
-                                    <circle cx="372" cy="118" r="30" fill="#f2b632" stroke-width="16"/>
+                                    <circle cx="372" cy="118" r="30" fill="#f2b632" stroke-width="11"/>
                                 </g>
                             </svg>
                             <i class="fa-regular fa-user lb-dock-fa" aria-hidden="true"></i>
@@ -634,33 +636,29 @@ const IRIS_IDLE = [
                             <span class="lb-dock-label" data-cn-404="系統">設置</span>
                         </button>
                         <button class="lb-dock-btn" id="lb-dock-ach" data-proxy="void-achievement-btn" data-more="1" title="成就">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/menu_dock/icon-achievements-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><path d="M204 226 L116 424 L170 418 L206 462 L274 262 Z" fill="#f5f9fd"/><path d="M308 226 L396 424 L342 418 L306 462 L238 262 Z" fill="#f5f9fd"/><path d="M157 349 L228 381 M355 349 L284 381" fill="none" stroke="#f2b632" stroke-width="8"/><path d="M256 34 L302 150 L414 194 L302 238 L256 304 L210 238 L98 194 L210 150 Z" fill="#f5f9fd"/><path d="M256 152 L298 194 L256 236 L214 194 Z" fill="#1ea7e8" stroke-width="11"/></g></svg>
                             <span class="lb-dock-label" data-cn-404="異常蒐集">成就</span>
                         </button>
                         <button class="lb-dock-btn" id="lb-dock-apps" data-proxy="void-apps-btn" title="應用">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/menu_dock/icon-apps-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><rect x="136" y="44" width="240" height="424" rx="46" fill="#f5f9fd"/><path d="M228 90 H284" fill="none" stroke-width="11"/><rect x="172" y="136" width="76" height="76" rx="18" fill="#1ea7e8" stroke-width="11"/><rect x="264" y="136" width="76" height="76" rx="18" fill="#f5f9fd" stroke-width="11"/><rect x="172" y="228" width="76" height="76" rx="18" fill="#f5f9fd" stroke-width="11"/><rect x="264" y="228" width="76" height="76" rx="18" fill="#f5f9fd" stroke-width="11"/><circle cx="256" cy="398" r="24" fill="#f2b632" stroke-width="11"/></g></svg>
                             <span class="lb-dock-label" data-cn-404="終端機">應用</span>
                         </button>
-                        <!-- 🚨 這兩顆的圖鎖 commit 不是 @v1：它們是後來才加進素材庫的，v1 那個 tag 裡沒有。
-                             移動既有 tag 會讓 jsdelivr 繼續吐舊快取，而把全站 52 處 @v1 一起升版
-                             要連帶預熱一百多支檔（沒預熱＝她會看到滿屏載入失敗），為了兩顆圖不划算。
-                             下次真的要升 v2 時，這兩支跟著一起換掉就好。 -->
                         <button class="lb-dock-btn" data-proxy="void-estate-btn" data-more="1" title="房產手帳">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@f409f7e/aseets/menu_dock/icon-estate-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><rect x="50" y="436" width="412" height="34" rx="10" fill="#e3f3fc"/><rect x="72" y="392" width="368" height="44" rx="8" fill="#f5f9fd"/><rect x="106" y="232" width="40" height="160" rx="6" fill="#f5f9fd" stroke-width="11"/><rect x="168" y="232" width="40" height="160" rx="6" fill="#f5f9fd" stroke-width="11"/><rect x="304" y="232" width="40" height="160" rx="6" fill="#f5f9fd" stroke-width="11"/><rect x="366" y="232" width="40" height="160" rx="6" fill="#f5f9fd" stroke-width="11"/><path d="M222 392 V302 C222 280 238 266 256 266 C274 266 290 280 290 302 V392 Z" fill="#1ea7e8" stroke-width="11"/><rect x="84" y="196" width="344" height="40" rx="8" fill="#e3f3fc"/><path d="M68 196 L256 68 L444 196 Z" fill="#f5f9fd"/><circle cx="256" cy="150" r="22" fill="#1ea7e8" stroke-width="11"/></g></svg>
                             <span class="lb-dock-label" data-cn-404="違章建築">房產</span>
                         </button>
                         <button class="lb-dock-btn lb-entry-off" id="lb-dock-ai" data-proxy="void-ai-btn" data-more="1" title="宿舍">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@f409f7e/aseets/menu_dock/icon-dorm-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><rect x="322" y="96" width="44" height="76" rx="6" fill="#f5f9fd"/><path d="M118 228 L256 118 L394 228 V446 H118 Z" fill="#f5f9fd"/><path d="M66 248 L256 92 L446 248 L408 248 L256 132 L104 248 Z" fill="#1ea7e8"/><circle cx="256" cy="196" r="20" fill="#f2b632" stroke-width="11"/><rect x="150" y="264" width="84" height="76" rx="14" fill="#bfe3f7" stroke-width="11"/><rect x="278" y="264" width="84" height="76" rx="14" fill="#bfe3f7" stroke-width="11"/><circle cx="192" cy="292" r="14" fill="#1ea7e8" stroke="none"/><path d="M168 334 Q168 312 192 312 Q216 312 216 334 Z" fill="#1ea7e8" stroke="none"/><circle cx="320" cy="292" r="14" fill="#f2b632" stroke="none"/><path d="M296 334 Q296 312 320 312 Q344 312 344 334 Z" fill="#f2b632" stroke="none"/><path d="M224 446 V392 Q224 366 256 366 Q288 366 288 392 V446 Z" fill="#1ea7e8" stroke-width="11"/><circle cx="274" cy="410" r="6" fill="#f5f9fd" stroke="none"/><path d="M80 446 H432" fill="none"/></g></svg>
                             <span class="lb-dock-label" data-cn-404="收容所">宿舍</span>
                         </button>
                         <button class="lb-dock-btn" data-proxy="void-dash-btn" data-more="1" title="控制台">
                             <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true">
-                                <g stroke="#12305e" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">
+                                <g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
                                     <rect x="56" y="86" width="400" height="340" rx="34" fill="#f5f9fd"/>
-                                    <rect x="104" y="134" width="304" height="52" rx="16" fill="#bfe3f7" stroke-width="16"/>
-                                    <rect x="104" y="222" width="120" height="160" rx="16" fill="#1ea7e8" stroke-width="16"/>
-                                    <rect x="252" y="222" width="156" height="70" rx="16" fill="#e3f3fc" stroke-width="16"/>
-                                    <circle cx="330" cy="348" r="34" fill="#f2b632" stroke-width="16"/>
+                                    <rect x="104" y="134" width="304" height="52" rx="16" fill="#bfe3f7" stroke-width="11"/>
+                                    <rect x="104" y="222" width="120" height="160" rx="16" fill="#1ea7e8" stroke-width="11"/>
+                                    <rect x="252" y="222" width="156" height="70" rx="16" fill="#e3f3fc" stroke-width="11"/>
+                                    <circle cx="330" cy="348" r="34" fill="#f2b632" stroke-width="11"/>
                                 </g>
                             </svg>
                             <span class="lb-dock-label" data-cn-404="監控站">控制台</span>
@@ -670,11 +668,11 @@ const IRIS_IDLE = [
                              素材庫沒有這顆圖，照同一套配色（深藍描邊／天藍／金點）直接畫 -->
                         <button class="lb-dock-btn" id="lb-dock-more" type="button" title="更多" aria-expanded="false">
                             <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true">
-                                <g stroke="#12305e" stroke-width="24" stroke-linejoin="round" stroke-linecap="round">
+                                <g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
                                     <rect x="56" y="112" width="400" height="288" rx="64" fill="#f5f9fd"/>
-                                    <circle cx="160" cy="256" r="34" fill="#1ea7e8" stroke-width="16"/>
-                                    <circle cx="256" cy="256" r="34" fill="#bfe3f7" stroke-width="16"/>
-                                    <circle cx="352" cy="256" r="34" fill="#f2b632" stroke-width="16"/>
+                                    <circle cx="160" cy="256" r="34" fill="#1ea7e8" stroke-width="11"/>
+                                    <circle cx="256" cy="256" r="34" fill="#bfe3f7" stroke-width="11"/>
+                                    <circle cx="352" cy="256" r="34" fill="#f2b632" stroke-width="11"/>
                                 </g>
                             </svg>
                             <i class="fa-solid fa-ellipsis lb-dock-fa" aria-hidden="true"></i>
@@ -682,7 +680,7 @@ const IRIS_IDLE = [
                         </button>
                         <div class="lb-dock-sep"></div>
                         <button class="lb-dock-btn lb-dock-exit" data-proxy="void-exit-btn" title="出門">
-                            <img class="lb-dock-ic" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/menu_dock/icon-depart-flat.png" alt="">
+                            <svg class="lb-dock-ic" viewBox="0 0 512 512" aria-hidden="true"><g stroke="#12305e" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"><path d="M104 438 V236 C104 136 172 74 256 74 C340 74 408 136 408 236 V438 Z" fill="#f5f9fd"/><path d="M168 438 V244 C168 182 206 142 256 142 C306 142 344 182 344 244 V438 Z" fill="#1ea7e8"/><path d="M134 250 V420 M378 250 V420" fill="none" stroke="#bfe3f7" stroke-width="8"/><rect x="76" y="430" width="360" height="40" rx="10" fill="#e3f3fc"/><path d="M256 34 L286 72 L256 110 L226 72 Z" fill="#f5f9fd" stroke-width="11"/><path d="M256 60 L266 72 L256 84 L246 72 Z" fill="#f2b632" stroke="none"/><circle cx="136" cy="206" r="11" fill="#f2b632" stroke="none"/><circle cx="376" cy="206" r="11" fill="#f2b632" stroke="none"/><path d="M212 372 L296 288 M236 284 H300 V348" fill="none" stroke-width="38"/><path d="M212 372 L296 288 M236 284 H300 V348" fill="none" stroke="#f5f9fd" stroke-width="16"/></g></svg>
                             <span class="lb-dock-label" data-cn-404="墜入404">出門</span>
                         </button>
                     </div>
@@ -1088,6 +1086,22 @@ const IRIS_IDLE = [
 
             // 🧭 左側常駐 dock：代理點擊右側 MAIN MENU 的既有按鈕，邏輯全部沿用
             const lbDock = tab.querySelector('#lb-dock');
+            // 走路模式（電腦寬）右邊那條長容器：滑過／鍵盤移到哪顆，金點就沿左邊那根軸滑到它旁邊；離開那條就收起來。
+            //   軸、每顆的淡節點、兩頭的「+」都是 CSS（lobby.css「走路模式右邊那條長容器」），這裡只放會滑的金點
+            if (lbDock && !lbDock.querySelector('.lb-dock-ink')) {
+                lbDock.insertAdjacentHTML('beforeend', '<i class="lb-dock-ink" aria-hidden="true"></i>');
+                const ink = lbDock.querySelector('.lb-dock-ink');
+                const aim = (b) => {
+                    if (!b || !b.offsetParent) return;
+                    const y = b.offsetTop + b.offsetHeight / 2;
+                    if (!ink.classList.contains('is-on')) { ink.style.transition = 'none'; ink.style.setProperty('--y', y + 'px'); void ink.offsetWidth; ink.style.transition = ''; }
+                    ink.style.setProperty('--y', y + 'px'); ink.classList.add('is-on');
+                };
+                lbDock.addEventListener('pointerover', (e) => aim(e.target.closest('.lb-dock-btn')));
+                lbDock.addEventListener('focusin', (e) => aim(e.target.closest('.lb-dock-btn')));
+                lbDock.addEventListener('pointerleave', () => ink.classList.remove('is-on'));
+                lbDock.addEventListener('focusout', (e) => { if (!lbDock.contains(e.relatedTarget)) ink.classList.remove('is-on'); });
+            }
             if (lbDock) lbDock.addEventListener('click', function (e) {
                 const b = e.target.closest('.lb-dock-btn');
                 if (!b) return;
