@@ -21,19 +21,37 @@
 
     // 第一幕：靈感卡（不叫模型，從這裡抽三張）
     // 第一幕：靈感卡＝一種情緒（不是一個場面）。寫場面的話，TRI 會照著把那件事描述一遍，歌就變成在交代經過
+    // 戀愛、自信、玩、分手、想念都要有：生活碎片多半是練習和努力，這副牌補別的情緒（12-08 起一次最多兩張生活碎片）
     const SPARKS = [
-        { k: 'lasttrain', t: '不甘心', fa: 'fa-fire', en: 'quiet, stubborn frustration that refuses to give up' },
-        { k: 'rooftop', t: '想念一個人', fa: 'fa-cloud-rain', en: 'missing someone you are not supposed to call' },
-        { k: 'firststage', t: '上台前的心跳', fa: 'fa-door-open', en: 'nervous excitement the second before stepping into the light' },
-        { k: 'mirror', t: '一個人撐著', fa: 'fa-person-rays', en: 'holding it together alone and not letting anyone see' },
         { k: 'store', t: '說不出口的喜歡', fa: 'fa-heart', en: 'a crush you cannot say out loud' },
-        { k: 'notenough', t: '被否定後的倔強', fa: 'fa-heart-crack', en: 'defiance after being told you are not good enough' },
-        { k: 'lightsout', t: '偷偷的期待', fa: 'fa-moon', en: 'a secret hope you are scared to say out loud' },
-        { k: 'firework', t: '捨不得結束', fa: 'fa-wand-sparkles', en: 'not wanting a perfect night to end' },
-        { k: 'wrongstop', t: '迷路也沒關係', fa: 'fa-signs-post', en: 'being lost and deciding that is okay' },
+        { k: 'flushed', t: '心動到藏不住', fa: 'fa-face-flushed', en: 'a crush so strong it shows all over your face' },
+        { k: 'wink', t: '曖昧的試探', fa: 'fa-face-smile-wink', en: 'flirting and testing the waters, neither side admitting anything' },
+        { k: 'mine', t: '想把你佔為己有', fa: 'fa-lock', en: 'a possessive, slightly dangerous wish to keep you all to myself' },
+        { k: 'jealous', t: '吃醋又不承認', fa: 'fa-face-grimace', en: 'jealousy you pretend you do not feel' },
+        { k: 'trouble', t: '危險的吸引', fa: 'fa-skull', en: 'being pulled toward someone you know is trouble' },
+        { k: 'sweet', t: '甜到想撒嬌', fa: 'fa-ice-cream', en: 'sweet, clingy, playful affection' },
+        { k: 'date', t: '第一次約會', fa: 'fa-mug-hot', en: 'giddy first-date nerves' },
+        { k: 'crown', t: '我就是最好的', fa: 'fa-crown', en: 'cocky confidence, knowing you are the best in the room' },
+        { k: 'feather', t: '不在乎你怎麼看', fa: 'fa-feather', en: 'carefree defiance of whatever anyone thinks' },
+        { k: 'tonight', t: '今晚我說了算', fa: 'fa-star', en: 'owning the night and calling every shot' },
+        { k: 'party', t: '一起瘋一晚', fa: 'fa-champagne-glasses', en: 'reckless fun with friends on one wild night out' },
+        { k: 'summer', t: '夏天的衝動', fa: 'fa-sun', en: 'impulsive summer excitement' },
+        { k: 'runaway', t: '說走就走', fa: 'fa-car-side', en: 'the thrill of dropping everything and running off for a day' },
+        { k: 'after', t: '分手後才懂', fa: 'fa-heart-crack', en: 'only understanding what you had after it ended' },
+        { k: 'mask', t: '假裝沒事', fa: 'fa-masks-theater', en: 'pretending you are fine after being left behind' },
+        { k: 'done', t: '不想再等了', fa: 'fa-hourglass-end', en: 'being done waiting for someone who never shows up' },
+        { k: 'hatemiss', t: '討厭你又想你', fa: 'fa-bolt', en: 'hating someone and missing them at the same time' },
+        { k: 'escape', t: '想逃離這一切', fa: 'fa-person-running', en: 'wanting to run away from everything for a while' },
+        { k: 'rooftop', t: '想念一個人', fa: 'fa-cloud-rain', en: 'missing someone you are not supposed to call' },
+        { k: 'oldsummer', t: '回不去的夏天', fa: 'fa-umbrella-beach', en: 'nostalgia for a summer that will never come back' },
         { k: 'unsent', t: '後悔沒說', fa: 'fa-comment-slash', en: 'regret for the words you never said' },
-        { k: 'fanletter', t: '被需要的溫暖', fa: 'fa-envelope-open-text', en: 'the warmth of finally being needed by someone' },
+        { k: 'firework', t: '捨不得結束', fa: 'fa-wand-sparkles', en: 'not wanting a perfect night to end' },
         { k: 'busstop', t: '一起就不怕', fa: 'fa-umbrella', en: 'not being afraid as long as we are together' },
+        { k: 'fanletter', t: '被需要的溫暖', fa: 'fa-envelope-open-text', en: 'the warmth of finally being needed by someone' },
+        { k: 'lightsout', t: '偷偷的期待', fa: 'fa-moon', en: 'a secret hope you are scared to say out loud' },
+        { k: 'firststage', t: '上台前的心跳', fa: 'fa-door-open', en: 'nervous excitement the second before stepping into the light' },
+        { k: 'wrongstop', t: '迷路也沒關係', fa: 'fa-signs-post', en: 'being lost and deciding that is okay' },
+        { k: 'lasttrain', t: '不甘心', fa: 'fa-fire', en: 'quiet, stubborn frustration that refuses to give up' },
     ];
     // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和一行感覺（sub，聽起來像什麼場合）。
     //   不標真實歌手和歌名：認得的人太少，也不送去唱歌那邊（Lyria 會擋寫了真實歌手的描述）
@@ -501,12 +519,12 @@
         return '';
     }
 
-    // 第一幕先抽練習生的生活碎片（小劇場、每週事件留下的，st.sparks），不夠三張才用 SPARKS 補
+    // 第一幕先抽練習生的生活碎片（小劇場、每週事件留下的，st.sparks）最多兩張，剩下的從 SPARKS 補，至少一張是別種情緒
     function act1() {
         S.markHint = false;
         setAct(1);
         // 卡面大字是情緒；偶遇寫的舊碎片沒有情緒，拿心裡那句頂上（場面不上卡、也不送 TRI）
-        const life = pick((S.R.sparks && S.R.sparks()) || [], 3).map(x => ({ k: x.id, life: true, t: x.feel || x.heart || x.moment, who: x.who, from: x.from, heart: x.feel ? x.heart : '' }));
+        const life = pick((S.R.sparks && S.R.sparks()) || [], 2).map(x => ({ k: x.id, life: true, t: x.feel || x.heart || x.moment, who: x.who, from: x.from, heart: x.feel ? x.heart : '' }));
         S.cards = life.concat(pick(SPARKS, 3 - life.length));
         triSay(life.length ? '這幾張是他們最近心裡卡著的。挑一張，歌就唱這個感覺。' : '挑一張。歌只要唱一種感覺就夠了。');
         stage(`<div class="rsd-cards">${S.cards.map((c, i) => c.life
