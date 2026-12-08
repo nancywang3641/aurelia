@@ -74,6 +74,10 @@
         girl: ['以寧', '芮庭', '夏', '棠', '安', '若綺', '沁', '予涵', '語桐', '曦', '初', '嵐', '可葳', '映雪', '知夏'],
     };
     const ROLES = ['主唱', '主舞', '門面'];
+    // 定位＝練哪一科漲多快（12-08 起）。以前定位只在開局多 8 分，大家漲得一樣，幾週後主唱跳得比主舞好、定位沒意義
+    const ROLE_MUL = { 主唱: { vocal: 1.5, dance: 0.8, charm: 1 }, 主舞: { vocal: 0.8, dance: 1.5, charm: 1 }, 門面: { vocal: 0.9, dance: 0.9, charm: 1.5 } };
+    function roleMul(role, stat) { const t = ROLE_MUL[role]; return t && t[stat] != null ? t[stat] : 1; }
+    function roleText(role) { const t = ROLE_MUL[role]; return t ? ['vocal', 'dance', 'charm'].map(k => ({ vocal: '唱', dance: '跳', charm: '魅' })[k] + ' ×' + t[k]).join('、') : ''; }
     // ── 星探試鏡照用的長相（英文直接放進生圖提示）。每位候選人抽一組，照片照這組畫；同一批四位髮型、髮色、場景不重複
     const LOOKS = {
         hair: {
@@ -704,7 +708,7 @@
                 m.mood = clamp(m.mood + b.mood + (m.traitKey === 'moodmaker' && b.kind === 'train' ? 1 : 0), 0, 100);
                 m.doing = b.name + '中';
                 if (b.stat) {
-                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
+                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * roleMul(m.role, b.stat) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
                     m[b.stat] = clamp(m[b.stat] + g, 0, 120);
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
                     out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
@@ -1141,7 +1145,7 @@
     }
 
     win.OS_RAW = {
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,

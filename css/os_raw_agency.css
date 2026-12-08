@@ -999,6 +999,28 @@
 .rawa-tm-who-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rawa-tm-who-h b { font-family: var(--rawa-serif); font-size: 20px; }
 .rawa-tm-who .rawa-who { margin: 0; }
+/* 全團能力：一人一列唱跳魅，每欄最強綠、最弱紅；定位那一科的數字底下有一條粗一點的線 */
+.rawa-cmp { display: grid; gap: 0; padding: 10px 14px; border-radius: 12px; background: #fff3ec; border: 1px solid #9f657d44; }
+.rawa-cmp-t { margin: 0 0 2px; font-family: var(--rawa-serif); font-size: 17px; font-weight: 700; color: var(--rawa-paper-ink); }
+.rawa-cmp-h, .rawa-cmp-row { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; }
+.rawa-cmp-h span { font-size: 13px; color: var(--rawa-paper-sub); }
+.rawa-cmp-row { width: 100%; padding: 4px 6px; margin: 0 -6px; box-sizing: content-box; border: 0; border-radius: 8px; background: none; color: var(--rawa-paper-ink); font: inherit; text-align: left; cursor: pointer; }
+.rawa-cmp-row:hover { background: #9f657d14; }
+.rawa-cmp-row.is-on { background: #9f657d24; }
+.rawa-cmp-name { display: grid; min-width: 0; line-height: 1.25; }
+.rawa-cmp-name b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rawa-cmp-name small { font-size: 12px; color: var(--rawa-paper-sub); }
+.rawa-cmp-v { display: grid; gap: 3px; }
+.rawa-cmp-v > b { font-family: var(--rawa-serif); font-size: 16px; font-weight: 700; line-height: 1; }
+.rawa-cmp-v i { display: block; height: 4px; border-radius: 2px; background: #9f657d22; overflow: hidden; }
+.rawa-cmp-v i b { display: block; height: 100%; background: #c9a3b1; }
+.rawa-cmp-v.is-main i { height: 6px; }
+.rawa-cmp-v.is-hi > b { color: #3f8a5a; } .rawa-cmp-v.is-hi i b { background: #5f9e72; }
+.rawa-cmp-v.is-lo > b { color: #b4475a; } .rawa-cmp-v.is-lo i b { background: #c96a7c; }
+.rawa-cmp-weak { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #b4475a; }
+.rawa-cmp-grow { margin: 0; font-size: 13px; color: var(--rawa-paper-sub); }
+.rawa-tm-side .rawa-tm-who { gap: 6px; padding: 10px 14px; }
+.rawa-tm-side .rawa-tm-who .rawa-stats { gap: 3px; }
 .rawa-tm-foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #9f657d33; }
 .rawa-tm-foot .rawa-est { flex: 1 1 auto; width: auto; padding: 6px 14px; }
 .rawa-tm-foot .rawa-go-btn { flex: 0 0 auto; }

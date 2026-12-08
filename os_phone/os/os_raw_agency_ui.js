@@ -897,6 +897,30 @@
         board.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
         paintPols(board);
     }
+    // 全團能力：一人一列唱跳魅，每一欄最強的綠、最弱的紅（兩個人以上才標），底下一行團體短板（最低分最低的那一科）。
+    //   以前右邊一次只看選中的那個人，要比誰落後得一個個點；點一列照舊選那個人（data-face 跟拍立得同一個）
+    const CMP_K = [['vocal', '唱'], ['dance', '跳'], ['charm', '魅']];
+    function teamCmp(st, sel) {
+        const ms = st.members, r = R(), two = ms.length > 1;
+        const hi = {}, lo = {};
+        CMP_K.forEach(([k]) => { const vs = ms.map(x => x[k]); hi[k] = Math.max(...vs); lo[k] = Math.min(...vs); });
+        const main = (role) => { const t = r.ROLE_MUL[role]; return t ? Object.keys(t).reduce((a, k) => t[k] > t[a] ? k : a) : ''; };
+        const rows = ms.map(x => `<button type="button" class="rawa-cmp-row${x.id === sel.id ? ' is-on' : ''}" data-face="${esc(x.id)}" aria-pressed="${x.id === sel.id}">
+<span class="rawa-cmp-name"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></span>${CMP_K.map(([k]) => {
+            const c = ['rawa-cmp-v'];
+            if (two && x[k] === hi[k] && hi[k] !== lo[k]) c.push('is-hi');
+            if (two && x[k] === lo[k] && hi[k] !== lo[k]) c.push('is-lo');
+            if (main(x.role) === k) c.push('is-main');
+            return `<span class="${c.join(' ')}"><b>${x[k]}</b><i><b data-w="${Math.round(x[k] / 120 * 100)}"></b></i></span>`;
+        }).join('')}</button>`).join('');
+        let weak = '';
+        if (two) {
+            const k = CMP_K.map(([k]) => k).reduce((a, k) => lo[k] < lo[a] ? k : a);
+            const who = ms.filter(x => x[k] === lo[k]).map(x => x.name).join('、');
+            weak = `<p class="rawa-cmp-weak">${fa('fa-circle-exclamation')}團體短板：${CMP_K.find(x => x[0] === k)[1]}（最低 ${lo[k]}，${esc(who)}）</p>`;
+        }
+        return `<div class="rawa-cmp"><p class="rawa-cmp-t">全團能力</p><div class="rawa-cmp-h"><span></span>${CMP_K.map(([, n]) => `<span>${n}</span>`).join('')}</div>${rows}${weak}</div>`;
+    }
     // 排課表：一人一列、拍立得當列頭（點了選這個人，右邊看他的數字），一到六刷課、日鎖著；待排區、選中那位在右邊
     function renderTeam(board) {
         const st = R().get(), r = R(), m = cur();
@@ -948,10 +972,12 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
   </div>
   <aside class="rawa-tm-side">
     ${trayHtml()}
+    ${teamCmp(st, m)}
     <div class="rawa-tm-who">
       <div class="rawa-tm-who-h"><b>${esc(m.name)}</b>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}</div>
       <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span></div>
-      <div class="rawa-stats">${['vocal', 'dance', 'charm', 'sta', 'mood', 'trust'].map(k => statBar(k, k === 'trust' ? (m.trust != null ? m.trust : 60) : m[k])).join('')}</div>
+      ${r.roleText(m.role) ? `<p class="rawa-cmp-grow">練起來：${esc(r.roleText(m.role))}</p>` : ''}
+      <div class="rawa-stats">${['sta', 'mood', 'trust'].map(k => statBar(k, k === 'trust' ? (m.trust != null ? m.trust : 60) : m[k])).join('')}</div>
     </div>
   </aside>
 </div>
@@ -1388,7 +1414,7 @@ ${p.voice ? `<blockquote>${esc(p.voice)}</blockquote>` : ''}
         const cands = pool.map(c => `<div class="rawa-cand">
 <div class="rawa-cand-photo${c.photo ? ' has-photo' : ''}" data-cand-photo="${esc(c.id)}">${c.photo ? `<span class="rawa-cand-sign">${esc(c.name)}</span>` : `<span>${fa('fa-camera')}還沒拍照</span>`}</div>
 <b>${esc(c.name)}${c.age ? `<small>${c.age} 歲</small>` : ''}</b>${c.profile && c.profile.tagline ? `<p class="rawa-cand-tag">${esc(c.profile.tagline)}</p>` : ''}<small>${esc(c.role)}・${'★'.repeat(c.stars)}・週薪 ${money(c.wage)}</small>
-<small>唱 ${c.vocal}　跳 ${c.dance}　魅 ${c.charm}　${esc(c.trait)}</small>
+<small>唱 ${c.vocal}　跳 ${c.dance}　魅 ${c.charm}　${esc(c.trait)}</small>${R().roleText(c.role) ? `<small>練起來：${esc(R().roleText(c.role))}</small>` : ''}
 <blockquote>${esc(c.note)}<br>— 黎昂</blockquote>
 ${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}">${fa('fa-id-card')}看資料</button>` : ''}
 <button type="button" class="rawa-btn ${c.signed ? '' : 'is-gold'}" data-sign="${esc(c.id)}" ${c.signed || full || st.money < c.signFee || People.busy ? 'disabled' : ''}>${c.signed ? '已簽下' : full ? '人數已滿' : `簽下 ${money(c.signFee)}`}</button></div>`).join('');
@@ -1563,7 +1589,7 @@ ${bondMarks(p)}</span>`;
   <div class="rawa-dossier-photo" data-r="file-photo"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
-    <p class="rawa-dossier-typed">位置：${esc(m.role)}　個性：${esc(m.trait)}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
+    <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('心情', m.mood)}</div>
     <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
