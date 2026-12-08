@@ -103,12 +103,12 @@
     //   左右各一串點線走 L 型：左邊從左下往上、到左上角轉進頂邊往右；右邊從右上往下、到右下角轉進底邊往左。
     //   走過的尾線照「金點經過多久」慢慢淡掉（不留在窗邊跟窗框疊）；金點經過哪一格，那格網格線就從路徑往窗裡長，
     //   長到一半白底浮出、再出內容，網格接成窗自己那張 .pxb-net。開 0.9 秒；播的時候點任何地方直接跳完。
-    //   關 0.45 秒不倒著播（倒播要把整條 L 在 0.3 秒內收回去，金點一幀跳一百多 px，看起來卡）：兩條 L 沿窗邊整條亮起、
-    //   點順著流，網格線往窗邊收，內容和白底先淡掉，最後串也淡掉——全程沒有快速移動的東西。
+    //   關 0.5 秒不倒著播（倒播要把整條 L 在 0.3 秒內收回去，金點一幀跳一百多 px，看起來卡）：兩條 L 沿窗邊亮起，
+    //   再從兩頭往自己的轉角縮（左→左上角、右→右下角），點往轉角流，縮完金點在轉角亮一下就熄；網格線往窗邊收，內容和白底先淡掉。
     //   時間從第一幀畫完才開始算：窗第一次變半透明那幀會重畫整扇窗（慢），算在起跑前，動畫才不會一開始就跳一段。
     //   畫在一張只比窗大一圈的暫時 canvas（播完就拆，不常駐、不留計時器）。大廳設置「演出動畫」關掉或系統要求減少動態＝不演。
     //   內容和網格的淡入靠 .pxb-fx 底下的 --pxb-co／--pxb-no（css/aurelia_pxbase.css），網格中途重畫（ResizeObserver）也照樣吃得到。
-    const FXC = { inMs: 900, outMs: 450, path: .62, panel: [.34, .7], co: .5, net: [.6, .9], fade: .8, gfade: [.72, .95], K: 2.3, life: .5, C: 32, M: 40 };
+    const FXC = { inMs: 900, outMs: 520, path: .62, panel: [.34, .7], co: .5, net: [.6, .9], fade: .8, gfade: [.72, .95], K: 2.3, life: .5, C: 32, M: 40 };
     const BLUE = '150,190,245', GOLD = '244,192,106';
     const _seg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
     const _eio = t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -196,17 +196,33 @@
                 for (let x = gx + C; x < X1 - 2; x += C) { if (x <= X0 + 2) continue; cx.moveTo(x, top); cx.lineTo(x, top + hh); cx.moveTo(x, bot); cx.lineTo(x, bot - hh); }
                 cx.stroke();
             }
-            // 兩條 L 整條亮起再淡掉，點順著路慢慢流；金點停在兩頭終點
-            const a = _seg(t, 0, .18) * (1 - _eio(_seg(t, .5, 1)));
+            // 兩條 L 沿窗邊亮起，再從兩頭往自己的轉角縮（左邊那條收進左上角、右邊那條收進右下角），點往轉角流；
+            //   縮完金點在轉角亮一下就熄。兩頭一起收，路程只有整條的一半，不會一幀跳一大段
+            const a = _seg(t, 0, .1) * (1 - _seg(t, .86, 1));
             if (a <= .01) return;
+            const c = _eio(_seg(t, .1, .84));
             for (const P of [P0, P1]) {
-                cx.lineWidth = 1.2; cx.lineJoin = 'round'; cx.strokeStyle = `rgba(${BLUE},${(.55 * a).toFixed(3)})`; cx.beginPath();
-                const q0 = P.at(0); cx.moveTo(q0[0], q0[1]);
-                for (let s = 40; s < P.len; s += 40) { const q1 = P.at(s); cx.lineTo(q1[0], q1[1]); }
-                const qe = P.at(P.len); cx.lineTo(qe[0], qe[1]); cx.stroke();
-                const gap = 34, off = ((T * 70) % gap + gap) % gap;
-                for (let s = off; s <= P.len; s += gap) { const e = Math.min(1, s / 30, (P.len - s) / 30); const qq = P.at(s); dot(qq[0], qq[1], 1.7, BLUE, a * e); }
-                dot(qe[0], qe[1], 3.8, GOLD, a);
+                const dc = H + 18, d0 = dc * c, d1 = dc + (P.len - dc) * (1 - c);
+                if (d1 - d0 > 1) {
+                    cx.lineWidth = 1.2; cx.lineJoin = 'round'; cx.strokeStyle = `rgba(${BLUE},${(.55 * a).toFixed(3)})`; cx.beginPath();
+                    const s0 = P.at(d0), sc = P.at(dc), s1 = P.at(d1);
+                    cx.moveTo(s0[0], s0[1]); cx.lineTo(sc[0], sc[1]); cx.lineTo(s1[0], s1[1]); cx.stroke();
+                    const gap = 34, off = (T * 90) % gap;
+                    for (let k = 0; ; k++) {
+                        const dist = k * gap + gap - off, sa = dc - dist, sb = dc + dist;
+                        if (sa < d0 && sb > d1) break;
+                        if (sa >= d0) { const e = Math.min(1, (sa - d0) / 24); const q1 = P.at(sa); dot(q1[0], q1[1], 1.7, BLUE, a * e); }
+                        if (sb <= d1) { const e = Math.min(1, (d1 - sb) / 24); const q2 = P.at(sb); dot(q2[0], q2[1], 1.7, BLUE, a * e); }
+                    }
+                    // 兩頭各一小段金線＝正在收的那一端
+                    for (const [from, dir] of [[d0, 1], [d1, -1]]) {
+                        cx.strokeStyle = `rgba(${GOLD},${(a * .8).toFixed(3)})`; cx.lineWidth = 2; cx.beginPath();
+                        for (let k = 0; k <= 6; k++) { const q3 = P.at(from + dir * Math.min(40, Math.abs(dc - from)) * k / 6); k ? cx.lineTo(q3[0], q3[1]) : cx.moveTo(q3[0], q3[1]); }
+                        cx.stroke();
+                    }
+                }
+                const qc = P.at(dc), pop = 1 + .6 * Math.sin(Math.PI * _seg(t, .7, 1));
+                dot(qc[0], qc[1], 3.8 * pop, GOLD, a);
             }
         };
         const draw = (p, T) => {
