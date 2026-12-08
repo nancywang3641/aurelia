@@ -135,7 +135,7 @@
         const out = [];
         for (const a of acts) {
             if (a.ok === false) continue;
-            let s = a.base * persMul(c, a.cat, ctx.shift) * stateMul(c, a.cat) * memMul(c, a.cat) * (a.mul || 1);
+            let s = a.base * (ctx.noPers ? 1 : persMul(c, a.cat, ctx.shift)) * stateMul(c, a.cat) * memMul(c, a.cat) * (a.mul || 1);
             if (a.cat === 'W' && c.sulkToday) s *= 0.7;
             if (s > 0) out.push({ id: a.id, cat: a.cat, s });
         }
