@@ -598,6 +598,11 @@
 </div>${homeHtml()}
 <button type="button" class="rawa-homebtn" data-act="home" aria-label="回主頁">${fa('fa-house')}<span>主頁</span></button>`;
         root.addEventListener('click', onClick);
+        root.addEventListener('change', (e) => {   // 星圈自動刷新的三個數字
+            const el = e.target.closest && e.target.closest('[data-cc-set]');
+            const T = el && Circle.trig();
+            if (T) { T.setCfg({ [el.dataset.ccSet]: Number(el.value) }, '素顏企劃星圈自動刷新'); openLaptop('circle'); }
+        });
         Home.bind();
         root.addEventListener('pointerdown', onDown);
         document.addEventListener('pointermove', onMove);
@@ -1267,6 +1272,7 @@ ${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新�
         }
         ui.day = -1; ui.fx = {}; ui.delta = {}; ui.paused = false; runDolls.clear();
         const done = r.endWeek(rep);
+        Circle.onWeek();
         ui.running = false;
         ui.room = true; ui.place = 'office';   // 週日回辦公室
         renderAll();
@@ -1571,15 +1577,117 @@ ${bondMarks(p)}</span>`;
 <p>${esc(text)}</p><div class="rawa-post-ft"><span>${fa('fa-comment')} ${3 + h % 180}</span><span>${fa('fa-heart')} ${12 + (h >> 3) % 900}</span></div></div></article>`;
         }).join('');
     }
+
+    // ── 星圈：筆電的一個分頁。誰會發文、開不開心、誰爬牆由規則層算（OS_RAW.circleBrief），這裡組提示詞、叫一通、收回來。
+    //   叫模型只有兩種時候：按「刷新星圈」，或開了自動、週末那一刻 OS_TRIGGER 擲中（預設關，花的是她的錢）
+    const Circle = {
+        busy: false, note: '',
+        trig() {
+            const T = win.OS_TRIGGER || window.OS_TRIGGER;
+            if (!T) return null;
+            if (!this._t) this._t = T.define('raw_circle', { mode: 'manual', events: ['week'], perDay: 3, mins: 60, chance: 50 });
+            return this._t;
+        },
+        ask(b) {
+            const STANCE = { happy: '開心', calm: '平常', upset: '不滿', leaving: '失望到要離開這個圈' };
+            const sys = [
+                '你替一個經紀公司養成遊戲寫粉絲討論區「星圈」裡的貼文。星圈分成一個全團的圈和每個成員各自的圈，這是一個' + (b.team === 'girl' ? '女團' : '男團') + '。',
+                '下面是每個圈這陣子發生的事，和圈裡的大粉。大粉是固定的粉絲帳號，各有一個執念；他們這次的心情已經算好了，照著寫，不要改。',
+                '- 每個圈寫兩到四則貼文。心情不是「平常」的大粉一定要發一則，講的事要跟他的執念有關；其他貼文由路人發，路人每則換一個暱稱。',
+                '- 寫得像真的粉絲在網路上發文：口語、短（八十字內），可以有情緒和粉圈的說法，不要像新聞稿或公司公告。',
+                '- 只講材料裡有的事和人；沒發生的事、沒列出的名字不要編。這陣子沒事的圈，就聊成員本身、等新消息。',
+                '- 標「新大粉」的：先替他取一個像真的粉絲帳號的名字（跟他的執念或他追的人有關），寫一句他是什麼樣的粉絲，再給一個兩到四個字的身分標籤，然後用這個帳號發文。',
+                '- 心情是「失望到要離開這個圈」的大粉，寫一則告別或說要去追別人的貼文。',
+                '只輸出下面這些標籤，標籤外不要有別的字：',
+                '<fan id="大粉的 id"><handle>帳號名</handle><persona>一句話</persona><tag>身分標籤</tag></fan>（只有新大粉要，一位一個）',
+                '<circle id="圈的 id"><post fan="大粉的 id">內文</post><post by="路人暱稱">內文</post></circle>（每個圈一個）',
+            ].join('\n');
+            const lines = ['這是第 ' + b.week + ' 週。'];
+            b.circles.forEach(c => {
+                lines.push('', '【圈】id=' + c.id + '　' + c.name + '（' + (c.group ? '全團的圈' : '個人圈，' + c.role + (c.route ? '，' + c.route : '')) + '，粉絲 ' + c.fans + '）');
+                lines.push('這陣子：' + (c.news.length ? c.news.join('；') : '沒什麼新消息'));
+                c.bigFans.forEach(f => lines.push(f.isNew
+                    ? '新大粉 id=' + f.id + '　執念：' + f.want + '　心情：' + STANCE[f.stance]
+                    : '大粉 id=' + f.id + '　帳號：' + f.handle + '（' + f.persona + '）　執念：' + f.want + '　心情：' + STANCE[f.stance]));
+            });
+            return [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }];
+        },
+        parse(raw) {
+            const txt = String(raw || '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
+            const attr = (a, k) => { const m = a.match(new RegExp(k + '\\s*=\\s*"([^"]*)"')); return m ? m[1].trim() : ''; };
+            const tag = (b, t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
+            const fans = [], posts = [];
+            txt.replace(/<fan\b([^>]*)>([\s\S]*?)<\/fan>/gi, (_, a, b) => { fans.push({ id: attr(a, 'id'), handle: tag(b, 'handle'), persona: tag(b, 'persona'), tag: tag(b, 'tag') }); return ''; });
+            txt.replace(/<circle\b([^>]*)>([\s\S]*?)<\/circle>/gi, (_, a, b) => {
+                const cid = attr(a, 'id');
+                b.replace(/<post\b([^>]*)>([\s\S]*?)<\/post>/gi, (__, pa, pt) => { const t = pt.replace(/<[^>]+>/g, '').trim(); if (t) posts.push({ circle: cid, fan: attr(pa, 'fan'), by: attr(pa, 'by'), text: t }); return ''; });
+                return '';
+            });
+            return { fans, posts };
+        },
+        async refresh(how) {
+            if (this.busy) return false;
+            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (!SP || !SP.ask) { this.note = '這個版本叫不到模型，星圈刷新不了。'; return false; }
+            const r = R(), cs = r.circles().map(c => c.id);
+            this.busy = true; this.note = '粉絲們正在發文…';
+            if (ui.web === 'circle') openLaptop('circle');
+            let ok = false;
+            try {
+                const raw = await SP.ask(this.ask(r.circleBrief()), { task: 'raw_circle', preset: false, label: '素顏企劃・星圈' });
+                const res = this.parse(raw);
+                res.posts = res.posts.filter(p => cs.includes(p.circle));
+                if (res.posts.length) { r.circleApply(res); ok = true; this.note = ''; }
+                else this.note = '這次沒寫出貼文，再刷新一次試試。';
+                const T = this.trig(); if (T) T.fired();
+            } catch (e) {
+                console.warn('[RAW 星圈] 刷新失敗', e);
+                this.note = '刷新失敗：' + String((e && e.message) || e).slice(0, 80);
+            }
+            this.busy = false;
+            if (root && ui.web === 'circle') openLaptop('circle');
+            else if (ok && how === 'auto') toast('星圈有新貼文了，筆電上看得到');
+            return ok;
+        },
+        // 週末那一刻問一次：開了自動、擲中才叫
+        onWeek() { const T = this.trig(); if (T && T.check('week').ok) this.refresh('auto'); },
+        html() {
+            const r = R(), list = r.circles();
+            if (!ui.circle || !list.some(c => c.id === ui.circle)) ui.circle = list[0] && list[0].id;
+            const cur = list.find(c => c.id === ui.circle);
+            const T = this.trig(), cfg = T ? T.cfg() : null, stt = T ? T.status() : null;
+            const side = list.map((c, i) => `<button type="button" class="rawa-cc-item${c.id === ui.circle ? ' is-on' : ''}" data-circle="${esc(c.id)}">
+<span class="rawa-cc-rank">${i + 1}</span><span class="rawa-cc-name"><b>${esc(c.name)}</b><small>${c.group ? '團體星圈' : '個人星圈' + (c.route ? '・' + esc(c.route.name) : '')}</small></span><span class="rawa-cc-n">${c.fans.toLocaleString()}</span></button>`).join('');
+            const fans = cur ? r.circleFans(cur.id) : [];
+            const posts = cur ? r.circlePosts(cur.id) : [];
+            const postHtml = posts.length ? posts.map(p => {
+                const h = hashOf(p.by);
+                return `<article class="rawa-post${p.fan ? ' is-big' : ''}"><span class="rawa-post-av c${h % 5}">${esc(String(p.by).slice(0, 1))}</span>
+<div><div class="rawa-post-who"><b>${esc(p.by)}</b>${p.tag ? `<em class="is-big">${esc(p.tag)}</em>` : '<span>路人</span>'}<span class="rawa-post-wk">第 ${p.week} 週</span></div>
+<p>${esc(p.text)}</p><div class="rawa-post-ft"><span>${fa('fa-comment')} ${p.replies}</span><span>${fa('fa-heart')} ${p.likes}</span></div></div></article>`;
+            }).join('') : `<p class="rawa-web-empty">${cur && cur.fans ? '還沒有人在這裡發文。按「刷新星圈」看看粉絲在聊什麼。' : '粉絲還太少，這個圈還沒熱起來。'}</p>`;
+            const auto = cfg && cfg.mode === 'auto';
+            const ctl = T ? `<div class="rawa-cc-auto"><button type="button" class="rawa-btn${auto ? ' is-on' : ''}" data-cc-auto>${fa(auto ? 'fa-toggle-on' : 'fa-toggle-off')}週末自動刷新</button>
+${auto ? `<label>機率<input type="number" min="0" max="100" step="10" value="${cfg.chance}" data-cc-set="chance">%</label><label>每天最多<input type="number" min="0" max="20" value="${cfg.perDay}" data-cc-set="perDay">次</label><label>至少隔<input type="number" min="0" max="1440" step="10" value="${cfg.mins}" data-cc-set="mins">分鐘</label><small>今天刷了 ${stt.today} 次</small>` : '<small>關著＝只有按刷新才會叫模型</small>'}</div>` : '';
+            return `<div class="rawa-web-head"><b>星圈</b><span>粉絲的圈子，照粉絲數排</span>
+<button type="button" class="rawa-btn is-gold rawa-cc-go" data-cc-refresh ${this.busy ? 'disabled' : ''}>${fa('fa-rotate')}${this.busy ? '刷新中…' : '刷新星圈'}</button></div>
+${this.note ? `<p class="rawa-cc-note">${esc(this.note)}</p>` : ''}${ctl}
+<div class="rawa-cc"><nav class="rawa-cc-list">${side}</nav><div class="rawa-cc-feed">
+${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f.persona)}"><b>${esc(f.handle)}</b>${esc(f.tag)}</span>`).join('')}</div>` : ''}${postHtml}</div></div>`;
+        },
+    };
+
     function openLaptop(tab) {
         const st = R().get(), rep = st.lastReport;
         const posts = st.forum.slice().reverse().concat(rep && rep.forum ? rep.forum.slice().reverse() : []);
-        const onRep = tab === 'report' && rep;
+        const onRep = tab === 'report' && rep, onCir = tab === 'circle';
+        ui.web = onCir ? 'circle' : onRep ? 'report' : 'forum';
         sheet('筆電', `<div class="rawa-web">
   <div class="rawa-web-bar"><i></i><i></i><i></i>
-    <button type="button" class="rawa-web-tab${onRep ? '' : ' is-on'}" data-act="laptop">練習生八卦板</button>
+    <button type="button" class="rawa-web-tab${onRep || onCir ? '' : ' is-on'}" data-act="laptop">練習生八卦板</button>
+    <button type="button" class="rawa-web-tab is-short${onCir ? ' is-on' : ''}" data-act="circle">星圈</button>
     <button type="button" class="rawa-web-tab${onRep ? ' is-on' : ''}" data-act="report" ${rep ? '' : 'disabled'}>${rep ? `第 ${rep.week} 週週報` : '週報（跑完一週才有）'}</button></div>
-  <div class="rawa-web-page">${onRep ? reportPaper(rep) : `<div class="rawa-web-head"><b>練習生八卦板</b><span>維斯頓娛樂 VGB 討論區</span></div>${forumHtml(posts)}`}</div>
+  <div class="rawa-web-page">${onCir ? Circle.html() : onRep ? reportPaper(rep) : `<div class="rawa-web-head"><b>練習生八卦板</b><span>維斯頓娛樂 VGB 討論區</span></div>${forumHtml(posts)}`}</div>
 </div>`, { wide: true, cls: 'is-obj is-laptop' });
     }
 
@@ -1738,6 +1846,10 @@ ${bondMarks(p)}</span>`;
         if (pk) { ui.projKind = pk.dataset.projKind; openProj(); return; }
         const pm = t.closest('[data-proj-m]');
         if (pm) { const id = pm.dataset.projM; ui.projPick = ui.projPick.includes(id) ? ui.projPick.filter(x => x !== id) : ui.projPick.concat(id); openProj(); return; }
+        const cc = t.closest('[data-circle]');
+        if (cc) { ui.circle = cc.dataset.circle; openLaptop('circle'); return; }
+        if (t.closest('[data-cc-refresh]')) { Circle.refresh('manual'); return; }
+        if (t.closest('[data-cc-auto]')) { const T = Circle.trig(); if (T) { T.setCfg({ mode: T.cfg().mode === 'auto' ? 'manual' : 'auto' }, '素顏企劃星圈自動刷新'); openLaptop('circle'); } return; }
         const face = t.closest('[data-face]');
         if (face) { ui.sel = face.dataset.face; if (ui.pick && !R().trayBlocks().some(b => b.id === ui.pick)) ui.pick = null; renderAll(); return; }
         const br = t.closest('[data-brush]');
@@ -1816,6 +1928,7 @@ ${bondMarks(p)}</span>`;
             case 'laptop': { const rep = r.get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep && ui.home ? 'report' : undefined); Home.render(); break; }
             case 'files': openFolder(); break;
             case 'report': if (r.get().lastReport) openLaptop('report'); break;
+            case 'circle': openLaptop('circle'); break;
             case 'scout': openScout(); break;
             case 'shoot': shootPhotos(); break;
             case 'ledger': openLedger(false); break;

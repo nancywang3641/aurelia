@@ -750,6 +750,7 @@
                 if (!rep.triSaid) { rep.triSaid = true; meet('tri', 2); rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
                 if (st.demo.doneDays >= st.demo.needDays) {
                     st.demo.finished = true;
+                    circleNote({ kind: 'demo', text: '第一首 Demo 錄完了' });
                     st.demo.grade = st.demo.quality >= 85 ? 'S' : st.demo.quality >= 68 ? 'A' : 'B';
                     rep.notes.push(`首張 Demo 完工，評級 ${st.demo.grade}，可以去試聽定稿了`);
                     rep.demoDone = true;
@@ -783,6 +784,7 @@
                     const pay = Math.round(job.pay * perf * (job.onBest ? 1.1 : 1)), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
                     st.money += pay; st.fans += fg; rep.earned += pay;
                     const fk = fanKindOf(job), pf = addFans(m, fk, Math.round(fg * PERSONAL_SHARE));
+                    circleNote({ kind: 'job', who: m.id, fan: fk, text: m.name + '跑完《' + job.title + '》' });
                     rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉，${m.name}的${FAN_KIND[fk].n} +${pf}${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
                     st.activeJobs = st.activeJobs.filter(x => x.uid !== job.uid);
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === job.uid ? 'rest' : s); });
@@ -823,6 +825,7 @@
         if (liveBoost) f = Math.round(f * 1.3);
         st.fans += f;
         if (pj.kind !== 'merch') who.forEach(x => addFans(x, 'close', Math.round(f * PERSONAL_SHARE / who.length)));
+        circleNote({ kind: pj.kind === 'merch' ? 'merch' : 'live', n: who.length, whoAll: who.map(x => x.id), text: pj.name + '（' + names + '）' });
         pj.result = { bubble: pj.kind === 'live' ? '謝謝大家來看～' : '這組照片拍得好', float: `粉絲 +${f}`, tone: 'good' };
         rep.notes.push(`${pj.name}（${names}）：粉絲 +${f}${extra}`);
     }
@@ -901,6 +904,122 @@
     function royalty() { return st.stage >= 3 ? Math.round(st.fans * 0.9) : 0; }
     function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [] }; }
     // 週六晚上結算：固定開銷、版稅、通告期限、下一週
+
+    // ── 星圈（12-08 起）：全團一個圈＋每人一個圈，照粉絲數排。每個圈的大粉是固定的帳號，各有一個執念（want）；
+    //   誰會出現、對這陣子的事開不開心、什麼時候爬牆，都在這裡用規則算。模型只在「刷新星圈」那一通把話寫出來、替新大粉取名字和個性。
+    //   這週發生的事記在 circle.feed（通告殺青、直播、Demo、公演、八卦板），刷新時交給模型當材料，刷完清掉已經寫過的
+    const CIRCLE_SLOTS = { group: [200, 800, 2000], member: [40, 160, 400] };   // 粉絲數到這些門檻，圈裡多一個大粉
+    const WANTS = {
+        stage: '想看他站上舞台、唱跳的現場', solo: '想要他有個人的歌和個人的通告', variety: '想看他多上綜藝、展現個性',
+        drama: '想看他演戲', cp: '在嗑他跟某個團員', care: '心疼他，怕公司把他操壞', all: '只想看全團一起的活動',
+    };
+    const WANT_OF_KIND = { music: 'stage', stage: 'stage', close: 'cp', variety: 'variety', drama: 'drama', face: 'solo' };
+    const POSTS_KEEP = 30, FEED_KEEP = 40;
+    function circleState() {
+        st.circle = st.circle && typeof st.circle === 'object' ? st.circle : {};
+        const c = st.circle;
+        c.fans = c.fans && typeof c.fans === 'object' ? c.fans : {};
+        c.posts = Array.isArray(c.posts) ? c.posts : [];
+        c.feed = Array.isArray(c.feed) ? c.feed : [];
+        return c;
+    }
+    function circleNote(o) {
+        const c = circleState();
+        c.feed.push(Object.assign({ week: st.week }, o));
+        if (c.feed.length > FEED_KEEP) c.feed = c.feed.slice(-FEED_KEEP);
+    }
+    // 有哪些圈、照粉絲數排（全團的照全團粉絲，個人的照個人粉）
+    function circles() {
+        const list = [{ id: 'group', name: st.teamName || '素顏企劃 RAW', group: true, fans: st.fans }]
+            .concat(st.members.map(m => ({ id: m.id, name: m.name, group: false, fans: personalFans(m), role: m.role, route: routeOf(m) })));
+        return list.sort((a, b) => b.fans - a.fans);
+    }
+    function slotsOf(cir) { return (cir.group ? CIRCLE_SLOTS.group : CIRCLE_SLOTS.member).filter(n => cir.fans >= n).length; }
+    // 這個圈現在該有的大粉：缺的先補一個空位（只定執念，名字和個性等模型取）
+    function fansOf(id) { const c = circleState(); c.fans[id] = Array.isArray(c.fans[id]) ? c.fans[id] : []; return c.fans[id]; }
+    function fillSlots(cir) {
+        const have = fansOf(cir.id).filter(f => !f.gone), need = slotsOf(cir) - have.length;
+        const m = cir.group ? null : st.members.find(x => x.id === cir.id);
+        for (let i = 0; i < need; i++) {
+            const used = new Set(fansOf(cir.id).filter(f => !f.gone).map(f => f.want));
+            let want;
+            if (cir.group) want = pick(['all', 'stage', 'cp', 'care'].filter(w => !used.has(w)) .concat(['all']));
+            else {
+                const rt = routeOf(m), first = rt ? WANT_OF_KIND[rt.kind] : null;
+                const pool = Object.keys(WANTS).filter(w => w !== 'all' && !used.has(w));
+                want = first && !used.has(first) ? first : pick(pool.length ? pool : ['solo']);
+            }
+            fansOf(cir.id).push({ id: uid('bf_'), want, love: 60, since: st.week, unmet: 0, handle: '', persona: '', tag: '' });
+        }
+    }
+    // 這陣子的事合不合大粉的執念：合＝開心、連兩次沒有＝不滿、愛降到底＝爬牆（下次刷新寫告別貼文後離開）
+    function metWant(f, cir, feed) {
+        const mine = cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id));
+        const has = (fn) => mine.some(fn);
+        switch (f.want) {
+            case 'stage': return has(x => x.kind === 'job' && (x.fan === 'stage' || x.fan === 'music')) || has(x => x.kind === 'show');
+            case 'solo': return has(x => x.kind === 'job');
+            case 'variety': return has(x => x.kind === 'job' && x.fan === 'variety');
+            case 'drama': return has(x => x.kind === 'job' && x.fan === 'drama');
+            case 'cp': return has(x => x.kind === 'live' && x.n === 2);
+            case 'care': return !has(x => x.kind === 'tired');
+            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show');
+        }
+        return false;
+    }
+    function moodOfFans(feed) {
+        const out = [];
+        for (const cir of circles()) {
+            fillSlots(cir);
+            for (const f of fansOf(cir.id)) {
+                if (f.gone) continue;
+                // 先算好放 f.next，貼文真的收回來（circleApply）才算數；刷新失敗不會讓大粉白白掉愛
+                const met = metWant(f, cir, feed);
+                const love = Math.max(0, Math.min(100, f.love + (met ? 8 : f.want === 'care' ? -10 : -5))), unmet = met ? 0 : f.unmet + 1;
+                f.next = { love, unmet };
+                f.stance = love < 15 ? 'leaving' : met ? 'happy' : unmet >= 2 ? 'upset' : 'calm';
+                out.push({ cir, f });
+            }
+        }
+        return out;
+    }
+    // 刷新那一通要的材料（純資料，提示詞在畫面那支組）：每個圈、圈裡的大粉和他們這次的心情、這陣子發生的事
+    function circleBrief() {
+        const c = circleState(), feed = c.feed.slice();
+        (st.forum || []).forEach(t => feed.push({ week: st.week, kind: 'buzz', text: String(t).replace(/^【[^】]+】/, '') }));
+        const fanMood = moodOfFans(feed);
+        st.members.filter(m => m.sta < 30).forEach(m => { if (!feed.some(x => x.kind === 'tired' && x.who === m.id)) feed.push({ week: st.week, kind: 'tired', who: m.id, text: m.name + '體力見底了' }); });
+        return {
+            week: st.week, team: st.team,
+            circles: circles().map(cir => ({
+                id: cir.id, name: cir.name, group: cir.group, fans: cir.fans, role: cir.role || '', route: cir.route ? cir.route.name : '',
+                news: (cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id))).map(x => x.text).filter(Boolean).slice(-6),
+                bigFans: fanMood.filter(x => x.cir.id === cir.id).map(x => ({ id: x.f.id, handle: x.f.handle, persona: x.f.persona, tag: x.f.tag, want: WANTS[x.f.want], stance: x.f.stance, isNew: !x.f.handle })),
+            })),
+        };
+    }
+    // 模型寫回來的東西收進存檔：新大粉的名字個性、每個圈的貼文；爬牆的離開；這次用掉的事清掉
+    function circleApply(res) {
+        const c = circleState();
+        const byId = {};
+        Object.keys(c.fans).forEach(k => c.fans[k].forEach(f => { byId[f.id] = f; }));
+        (res.fans || []).forEach(x => { const f = byId[x.id]; if (f && !f.handle) { f.handle = String(x.handle || '').slice(0, 20); f.persona = String(x.persona || '').slice(0, 60); f.tag = String(x.tag || '').slice(0, 8); } });
+        const at = Date.now();
+        (res.posts || []).forEach(p => {
+            if (!p || !p.circle || !p.text) return;
+            const f = p.fan ? byId[p.fan] : null;
+            c.posts.push({ id: uid('cp_'), at, week: st.week, circle: p.circle, fan: f ? f.id : null, by: f ? (f.handle || '大粉') : String(p.by || '路人').slice(0, 16), tag: f ? f.tag : '', text: String(p.text).slice(0, 160), likes: 5 + Math.floor(Math.random() * (f ? 300 : 60)), replies: Math.floor(Math.random() * (f ? 60 : 12)) });
+        });
+        Object.keys(c.fans).forEach(k => { c.fans[k].forEach(f => { if (f.next) { f.love = f.next.love; f.unmet = f.next.unmet; delete f.next; } if (f.stance === 'leaving') f.gone = st.week; }); });
+        const keep = {};
+        c.posts = c.posts.slice().reverse().filter(p => { keep[p.circle] = (keep[p.circle] || 0) + 1; return keep[p.circle] <= POSTS_KEEP; }).reverse();
+        c.feed = [];
+        c.lastWeek = st.week; c.lastAt = at;
+        save(); emit();
+    }
+    function circlePosts(id) { return circleState().posts.filter(p => p.circle === id).slice().reverse(); }
+    function circleFans(id) { return fansOf(id).filter(f => !f.gone && f.handle); }
+
     function endWeek(rep) {
         const fc = weeklyCost(), passive = royalty();
         st.money += passive - fc.total;
@@ -1159,6 +1278,7 @@
         const ss = st.showcase;
         if (!ss || ss.step < 3) return null;
         const passed = ss.score >= 2 || (avg('vocal') + avg('dance') + avg('charm')) >= 120;
+        circleNote({ kind: 'show', text: passed ? '公演成功' : '公演沒過關' });
         return { passed, money: passed ? 6500 : 2200, fans: passed ? 680 : 180 };
     }
     function showFinish() {
@@ -1172,7 +1292,7 @@
     }
 
     win.OS_RAW = {
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, circlePosts, circleFans,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,

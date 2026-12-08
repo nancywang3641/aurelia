@@ -245,6 +245,7 @@ const PHONE_FILES = [
     'os/os_cafe_wish.js',     // 🎯 書咖這週的願望：故事角色每週留一個想吃的、做出來端給他（要排在 os_cafe_kitchen.js 後面）
     'os/os_cafe_staff.js',    // 🧑‍🍳 書咖店員：她挑人、照時間上班、值班日記（要排在 os_cafe.js 後面）
     'os/os_npc_brain.js',     // 🧠 NPC 共用大腦：個性、狀態、記憶、照分數挑事做（11-24；純函式，os_cafe_hire.js 用，之後後院小精靈也用）
+    'os/os_trigger.js',       // ⏱ 什麼時候自己動一下的共用規則（12-08；手動／自動、綁事件、每天上限、間隔、機率；純規則，星圈先用）
     'os/os_npc_life.js',      // 🏠 NPC 在家的生活清單：餓睏髒＋時間＋家具，問「現在他在做什麼」（11-26；純函式，要排在大腦後面；還沒接畫面）
     'os/os_npc_life_lines.js', // 💬 在家生活的內建台詞包（11-27；由 tmp/npc_life_pack/make_lines.py 從台詞稿轉出，要排在 os_npc_life.js 後面）
     'os/os_cafe_hire.js',     // 🧑‍🍳 書咖員工：徵人、面試、早班／晚班看帳備料（要排在 os_cafe.js 後面；結算時找它）
