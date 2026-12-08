@@ -5436,7 +5436,12 @@
             setTimeout(end, FX_OPEN_MS + 700);   // 畫面藏著時動畫不一定收尾：時間到一定清掉亮線和格子
         } else {
             box.style.pointerEvents = 'none';
-            const bar = mk('wg-fx-bar'); bar.style.top = 'calc(50% - 1px)';
+            // 亮線跟開窗反過來：上下兩條從窗的上緣、下緣跟著收合的邊一起往中間走，到中間合成一條再跟窗一起熄
+            //   （以前一開始就擺在中間，看起來是線直接跳到中間）；關鍵影格、時間、緩動跟窗的 clip-path 同一組，才會貼著邊走
+            const top = mk('wg-fx-bar'), bot = mk('wg-fx-bar');
+            const barKf = (from) => [{ top: from }, { top: 'calc(50% - 1px)', offset: .75 }, { top: 'calc(50% - 1px)' }];
+            top.animate(barKf('0%'), { duration: FX_CLOSE_MS, easing: FX_EASE_IN, fill: 'forwards' });
+            bot.animate(barKf('calc(100% - 2px)'), { duration: FX_CLOSE_MS, easing: FX_EASE_IN, fill: 'forwards' });
             box.querySelectorAll('.wg-head, .wg-body').forEach(x => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }));
             box.animate([{ clipPath: 'inset(-24px -24px -24px -24px)', opacity: 1 },
                 { clipPath: 'inset(calc(50% - 1px) -24px calc(50% - 1px) -24px)', opacity: 1, offset: .75 },   // 收成一條線之前窗都是實的，最後那段才熄
