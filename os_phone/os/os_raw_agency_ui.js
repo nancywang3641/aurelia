@@ -968,23 +968,26 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (fc.income) bits.push(`通告 +${fc.income}`);
         if (fc.royalty) bits.push(`版稅 +${fc.royalty}`);
         const short = fc.short.map(x => `<small class="rawa-est-short">《${esc(x.title)}》還差 ${x.need} 格${x.leftW <= 1 ? '，這週不排完就違約' : ''}</small>`).join('');
+        // 視差底只拿標題、一般按鈕、狀態列；夾板、紙、拍立得、課程色塊、開始這週那顆照素顏企劃自己的
+        const PX = win.PxBase, bt = PX ? 'pxb-btn' : 'rawa-btn';
+        board.classList.toggle('pxb-paper', !!PX);
         board.innerHTML = `
 <div class="rawa-tm">
   <div class="rawa-tm-main">
-    <div class="rawa-tm-head"><h2 class="rawa-tm-title">本週排程</h2><button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
+    <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('本週排程', 'Schedule') : '本週排程'}</h2><button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
     <div class="rawa-brushes">${brushes}</div>
     <p class="rawa-sec">選一種，再點格子（可以一路刷過去）；點拍立得看那個人</p>
     <div class="rawa-tm-grid" data-r="days">${head}${rows}</div>
     <div class="rawa-row rawa-tm-tools">${add}
-      <button type="button" class="rawa-btn" data-act="weekdays">${fa('fa-layer-group')}${esc(m.name)}的週一至週五套用</button>
-      <button type="button" class="rawa-btn" data-act="undo" ${r.canUndo() ? '' : 'disabled'}>${fa('fa-rotate-left')}復原</button>
-      <button type="button" class="rawa-btn" data-act="proj">${fa('fa-tower-broadcast')}做企劃</button></div>
+      <button type="button" class="${bt}" data-act="weekdays">${fa('fa-layer-group')}${esc(m.name)}的週一至週五套用</button>
+      <button type="button" class="${bt}" data-act="undo" ${r.canUndo() ? '' : 'disabled'}>${fa('fa-rotate-left')}復原</button>
+      <button type="button" class="${bt}" data-act="proj">${fa('fa-tower-broadcast')}做企劃</button></div>
   </div>
   <aside class="rawa-tm-side">
     ${trayHtml()}
     ${teamCmp(st, m)}
     <div class="rawa-tm-who">
-      <div class="rawa-tm-who-h"><b>${esc(m.name)}</b>${m.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}</div>
+      <div class="rawa-tm-who-h"><b>${esc(m.name)}</b>${m.profile ? `<button type="button" class="${bt}" data-profile="${esc(m.id)}">${fa('fa-id-card')}資料</button>` : ''}</div>
       <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span></div>
       ${r.roleText(m.role) ? `<p class="rawa-cmp-grow">練起來：${esc(r.roleText(m.role))}</p>` : ''}
       <p class="rawa-cmp-grow">${fanLine(m)}</p>
@@ -994,9 +997,9 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
 </div>
 <div class="rawa-tm-foot">
   <div class="rawa-est${fc.end < 0 ? ' is-bad' : ''}"><span>週末預估</span><b>${fc.end < 0 ? '-' : ''}${money(Math.abs(fc.end))}</b><small>${bits.join('、')}</small>${short}</div>
-  <button type="button" class="rawa-btn" data-act="ledger">${fa('fa-book-open')}帳本</button>
+  <button type="button" class="${bt}" data-act="ledger">${fa('fa-book-open')}帳本</button>
   <button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button>
-</div>`;
+</div>${PX ? PX.foot(pxbFoot()) : ''}`;
     }
     // 開始這週：一人一扇小窗，小人在做今天排的事，中上大字標週幾、一到六一格一格亮過去，底下是這一天的數字變化
     //   小窗背景是阿洛畫的七間（sound-files raw_agency_v1/week_v1/）：照今天做的事挑一間

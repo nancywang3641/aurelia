@@ -164,6 +164,18 @@
 .rawa-sheet.pxb-win .pxb-ttl { --pxb-rise: 18px; }
 .rawa-sheet.pxb-win .pxb-ttl b { font-size: 21px; font-weight: 500; }
 .pxb-list > .rawa-job.pxb-li { overflow: visible; }
+/* 課表夾板：底只拿標題、一般按鈕、狀態列，皮換成紙上的顏色；紙、夾板、夾子不動，紙上不鋪網格 */
+.rawa-board-in.pxb-paper { --pxb-ink: var(--rawa-paper-ink); --pxb-ink2: var(--rawa-paper-sub); --pxb-line: #9f657d55; --pxb-axis: #b06a82; --pxb-node: #c27a92; --pxb-accent: #8e2c40; --pxb-accent-ink: #f5d4c8; }
+.rawa-board-in.pxb-paper .rawa-tm-title .pxb-ttl { --pxb-rise: 26px; }
+.rawa-board-in.pxb-paper .rawa-tm-title .pxb-ttl b { font: inherit; letter-spacing: .02em; }
+.rawa-board-in.pxb-paper .rawa-tm-title .pxb-ttl small { font-size: 11px; margin-top: 6px; }
+.rawa-board-in.pxb-paper .rawa-tm-title .pxb-ttl::after { top: 12px; }
+.rawa-board-in.pxb-paper .pxb-btn { min-height: 40px; font-size: 15px; background: #fff6f1aa; }
+.rawa-board-in.pxb-paper .pxb-btn:disabled { background: transparent; }
+.rawa-board-in.pxb-paper .pxb-foot { margin-top: 10px; background: transparent; border-top: 1px dashed #9f657d55; color: var(--rawa-paper-sub); }
+.rawa-board-in.pxb-paper .pxb-foot b { color: var(--rawa-paper-ink); }
+.rawa-board-in.pxb-paper .pxb-foot .on { color: #b8842f; }
+@container (max-width: 760px) { .rawa-board-in.pxb-paper .rawa-tm-title .pxb-ttl { --pxb-rise: 18px; } .rawa-board-in.pxb-paper .rawa-tm-title .pxb-ttl::after { top: 8px; } }
 .pxb-list > .rawa-job.pxb-li.is-on { border-color: #f0cc8b80; }
 .rawa-sheet.pxb-win .rawa-job-more .pxb-btn { flex: 0 0 auto; }
 .rawa-job-top { width: 100%; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 0; background: transparent; text-align: left; }

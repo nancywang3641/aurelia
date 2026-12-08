@@ -5,6 +5,7 @@
  * 程式那半在 core/aurelia_pxbase.js（PxBase：網格、標題、狀態列、清單換列）。
  * 原型在 參考資料/CONTAINER_LAB.html；輸入框、分頁、提示條還沒有窗用到，用到時再從那裡搬過來。
  * ========================================================= */
+:root { --pxb-lit: #f4c06a; }
 .pxb-win {
     --pxb-lit: #f4c06a;
     --pxb-bg: #142347; --pxb-ink: #e8eefc; --pxb-ink2: #9fb3d8; --pxb-line: #6f8fd03a;
