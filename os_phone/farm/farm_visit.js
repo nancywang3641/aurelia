@@ -378,7 +378,7 @@
             var cards = es.length ? es.map(function (e) {
                 return '<div class="fe-card"><span class="fe-mini">' + window.FarmElfDraw.svg({ color: e.color, acc: e.acc, pose: 'work' }) + '</span><div><strong>' + esc(e.name) + '</strong>' +
                     '<small>' + esc(e.kindName + '・' + SLOTN[e.slot] + '・一天 ' + e.wage + 'G・上過 ' + e.shifts + ' 班' + (e.unpaid ? '・欠薪 ' + e.unpaid + ' 天' : '') + _trainText(e.train)) + '</small>' +
-                    (e.statsText ? '<small>本事：' + esc(e.statsText) + '</small>' : '') +   // 伺服器 12-08 起才給，舊的沒有就不寫
+                    _statHtml(e) +   // 伺服器 12-08 起才給，舊的沒有就不寫
                     (e.quirk ? '<small>怪毛病：' + esc(e.quirk) + '</small>' : '') + mindHtml(e.mind) + '</div></div>';
             }).join('') : '<p class="fd-empty">' + esc(who.name) + '現在沒有雇小精靈，雜事他自己做。</p>';
             var crop = plan.crop && plan.crop !== 'same' && core.CROPS[plan.crop] ? '空地種' + core.CROPS[plan.crop].name : '收完照原本那種補種';
@@ -500,7 +500,14 @@
                 .then(function () { if (!dead) patchT = setTimeout(loadPatch, 5 * 60000); });
         }
         // 小精靈上過的課（伺服器 garden_elves.js 的 TRAIN；舊伺服器沒有 train 就不寫）
-        function _trainText(t) { const N = { hand: '手腳課', acct: '細心課' }; const xs = Object.keys(t || {}).filter(k => t[k] && N[k]); return xs.length ? '・上過' + xs.map(k => N[k] + (t[k] > 1 ? '×' + t[k] : '')).join('、') : ''; }
+        // 小精靈五項（伺服器 garden_elves.js 的 statView）：好的綠、壞的紅，壞的數字越高越糟
+        function _statHtml(e) {
+            var v = e.statView;
+            if (!v) return e.statsText ? '<small>' + esc(e.statsText) + '</small>' : '';
+            var chip = function (x, cls) { return '<span class="fe-stat ' + cls + '">' + esc(x.name) + '<b>' + esc(String(x.v)) + '</b></span>'; };
+            return '<div class="fe-stats">' + (v.good || []).map(function (x) { return chip(x, 'is-good'); }).join('') + (v.bad || []).map(function (x) { return chip(x, 'is-bad'); }).join('') + '</div>';
+        }
+        function _trainText(t) { const N = { hand: '工作量課', acct: '少出包課' }; const xs = Object.keys(t || {}).filter(k => t[k] && N[k]); return xs.length ? '・上過' + xs.map(k => N[k] + (t[k] > 1 ? '×' + t[k] : '')).join('、') : ''; }
         function renderPatch(d, err) {
             var p = d && d.patch, body;
             if (err) body = '<p class="fd-empty">' + esc(err) + '</p>';

@@ -670,6 +670,12 @@
 .aurelia-farm .fe-bar b.lo {background: #c46a5a;}
 .aurelia-farm .fe-bar b.hi {background: #6f9a5c;}
 .aurelia-farm .fe-card small.fe-warn {color: #a14444; font-weight: 700;}
+/* 小精靈五項：好的綠、壞的紅（壞的數字越高越糟），顏色跟上面體力條的 hi／lo 同一組 */
+.aurelia-farm .fe-stats {display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 2px;}
+.aurelia-farm .fe-stat {display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-size: 11px; line-height: 1.6; border: 1px solid;}
+.aurelia-farm .fe-stat b {font-weight: 700;}
+.aurelia-farm .fe-stat.is-good {color: #4f7a3e; background: rgba(111, 154, 92, .14); border-color: rgba(111, 154, 92, .45);}
+.aurelia-farm .fe-stat.is-bad {color: #a14444; background: rgba(196, 106, 90, .12); border-color: rgba(196, 106, 90, .45);}
 .aurelia-farm .fe-mini {flex: 0 0 auto; width: 34px; height: 44px;}
 .aurelia-farm .fe-plan {margin: 2px 2px 10px; color: #5b4326; font-size: 13px; line-height: 1.5;}
 .aurelia-farm .fe-money {display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 2px 0 4px;}
