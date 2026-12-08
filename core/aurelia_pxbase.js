@@ -102,7 +102,10 @@
     // ── 開關窗 winFx(el, 'in'|'out', { scrim }) → Promise（true＝播完；被同一扇窗下一次 winFx 搶走＝false）──
     //   左右各一串點線走 L 型：左邊從左下往上、到左上角轉進頂邊往右；右邊從右上往下、到右下角轉進底邊往左。
     //   走過的尾線照「金點經過多久」慢慢淡掉（不留在窗邊跟窗框疊）；金點經過哪一格，那格網格線就從路徑往窗裡長，
-    //   長到一半白底浮出、再出內容，網格接成窗自己那張 .pxb-net。開 0.9 秒、關 0.45 秒倒著播；播的時候點任何地方直接跳完。
+    //   長到一半白底浮出、再出內容，網格接成窗自己那張 .pxb-net。開 0.9 秒；播的時候點任何地方直接跳完。
+    //   關 0.45 秒不倒著播（倒播要把整條 L 在 0.3 秒內收回去，金點一幀跳一百多 px，看起來卡）：兩條 L 沿窗邊整條亮起、
+    //   點順著流，網格線往窗邊收，內容和白底先淡掉，最後串也淡掉——全程沒有快速移動的東西。
+    //   時間從第一幀畫完才開始算：窗第一次變半透明那幀會重畫整扇窗（慢），算在起跑前，動畫才不會一開始就跳一段。
     //   畫在一張只比窗大一圈的暫時 canvas（播完就拆，不常駐、不留計時器）。大廳設置「演出動畫」關掉或系統要求減少動態＝不演。
     //   內容和網格的淡入靠 .pxb-fx 底下的 --pxb-co／--pxb-no（css/aurelia_pxbase.css），網格中途重畫（ResizeObserver）也照樣吃得到。
     const FXC = { inMs: 900, outMs: 450, path: .62, panel: [.34, .7], co: .5, net: [.6, .9], fade: .8, gfade: [.72, .95], K: 2.3, life: .5, C: 32, M: 40 };
@@ -158,7 +161,9 @@
         const scrim = o.scrim || null;
         el.classList.add('pxb-fx');
         if (!open) el.style.pointerEvents = 'none';
-        const D = open ? FXC.inMs : FXC.outMs, t0 = performance.now();
+        const D = open ? FXC.inMs : FXC.outMs;
+        let t0 = 0;
+        el.style.willChange = 'opacity';
         let raf = 0, skip = false, done = false, resolveFn;
         const onSkip = () => { skip = true; };
         doc.addEventListener('pointerdown', onSkip, true);
@@ -167,14 +172,45 @@
             if (raf) w.cancelAnimationFrame(raf);
             doc.removeEventListener('pointerdown', onSkip, true);
             try { cv.remove(); } catch (e) {}
-            el.classList.remove('pxb-fx'); el.style.removeProperty('--pxb-co'); el.style.removeProperty('--pxb-no'); el.style.opacity = '';
+            el.classList.remove('pxb-fx'); el.style.removeProperty('--pxb-co'); el.style.removeProperty('--pxb-no'); el.style.opacity = ''; el.style.willChange = '';
             if (open) el.style.pointerEvents = '';
             if (scrim) scrim.style.opacity = '';
             if (el._pxbFx === finish) el._pxbFx = null;
             resolveFn(ok !== false);
         };
         el._pxbFx = finish;
+        // 關窗：q＝1 開著 → 0 關好
+        const drawOut = (q, T) => {
+            cx.clearRect(0, 0, cw, ch);
+            const t = 1 - q;
+            el.style.opacity = (1 - _eio(_seg(t, .15, .7))).toFixed(3);
+            el.style.setProperty('--pxb-co', (1 - _seg(t, 0, .35)).toFixed(3));
+            el.style.setProperty('--pxb-no', (1 - _seg(t, 0, .3)).toFixed(3));
+            if (scrim) scrim.style.opacity = (1 - _seg(t, .45, 1)).toFixed(3);
+            // 網格線從窗中間往四邊收（橫線收向左右、直線收向上下）
+            const gk = 1 - _eio(_seg(t, 0, .6)), ga = .45 * (1 - _seg(t, .35, .7));
+            if (gk > .01 && ga > .01) {
+                cx.lineWidth = 1; cx.strokeStyle = `rgba(${BLUE},${ga.toFixed(3)})`; cx.beginPath();
+                const hw = W / 2 * gk, hh = H / 2 * gk;
+                for (let y = gy + C; y < bot - 2; y += C) { if (y <= top + 2) continue; cx.moveTo(X0, y); cx.lineTo(X0 + hw, y); cx.moveTo(X1, y); cx.lineTo(X1 - hw, y); }
+                for (let x = gx + C; x < X1 - 2; x += C) { if (x <= X0 + 2) continue; cx.moveTo(x, top); cx.lineTo(x, top + hh); cx.moveTo(x, bot); cx.lineTo(x, bot - hh); }
+                cx.stroke();
+            }
+            // 兩條 L 整條亮起再淡掉，點順著路慢慢流；金點停在兩頭終點
+            const a = _seg(t, 0, .18) * (1 - _eio(_seg(t, .5, 1)));
+            if (a <= .01) return;
+            for (const P of [P0, P1]) {
+                cx.lineWidth = 1.2; cx.lineJoin = 'round'; cx.strokeStyle = `rgba(${BLUE},${(.55 * a).toFixed(3)})`; cx.beginPath();
+                const q0 = P.at(0); cx.moveTo(q0[0], q0[1]);
+                for (let s = 40; s < P.len; s += 40) { const q1 = P.at(s); cx.lineTo(q1[0], q1[1]); }
+                const qe = P.at(P.len); cx.lineTo(qe[0], qe[1]); cx.stroke();
+                const gap = 34, off = ((T * 70) % gap + gap) % gap;
+                for (let s = off; s <= P.len; s += gap) { const e = Math.min(1, s / 30, (P.len - s) / 30); const qq = P.at(s); dot(qq[0], qq[1], 1.7, BLUE, a * e); }
+                dot(qe[0], qe[1], 3.8, GOLD, a);
+            }
+        };
         const draw = (p, T) => {
+            if (!open) { drawOut(p, T); return; }
             cx.clearRect(0, 0, cw, ch);
             el.style.opacity = _eio(_seg(p, FXC.panel[0], FXC.panel[1])).toFixed(3);
             el.style.setProperty('--pxb-co', _seg(p, FXC.co, 1).toFixed(3));
@@ -226,6 +262,7 @@
             const step = (now) => {
                 raf = 0;
                 if (done) return;
+                if (!t0) { t0 = now; raf = w.requestAnimationFrame(step); return; }   // 第一幀（重畫整扇窗那幀）不算時間
                 const t = skip ? 1 : Math.min(1, (now - t0) / D);
                 if (t >= 1) { finish(true); return; }
                 draw(open ? t : 1 - t, (now - t0) / 1000);
