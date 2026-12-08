@@ -1086,16 +1086,18 @@ const IRIS_IDLE = [
 
             // 🧭 左側常駐 dock：代理點擊右側 MAIN MENU 的既有按鈕，邏輯全部沿用
             const lbDock = tab.querySelector('#lb-dock');
-            // 走路模式（電腦寬）右邊那條長容器：滑過／鍵盤移到哪顆，金點就沿左邊那根軸滑到它旁邊；離開那條就收起來。
-            //   軸、每顆的淡節點、兩頭的「+」都是 CSS（lobby.css「走路模式右邊那條長容器」），這裡只放會滑的金點
+            // 走路模式（電腦寬）右邊那條長容器、只有立繪模式底下那條：滑過／鍵盤移到哪顆，金點就沿那根軸滑到它旁邊（直的）或底下（橫的）；
+            //   離開那條就收起來。軸、每顆的淡節點、兩頭的「+」都是 CSS（lobby.css 那兩段），這裡只放會滑的金點
             if (lbDock && !lbDock.querySelector('.lb-dock-ink')) {
                 lbDock.insertAdjacentHTML('beforeend', '<i class="lb-dock-ink" aria-hidden="true"></i>');
                 const ink = lbDock.querySelector('.lb-dock-ink');
                 const aim = (b) => {
                     if (!b || !b.offsetParent) return;
-                    const y = b.offsetTop + b.offsetHeight / 2;
-                    if (!ink.classList.contains('is-on')) { ink.style.transition = 'none'; ink.style.setProperty('--y', y + 'px'); void ink.offsetWidth; ink.style.transition = ''; }
-                    ink.style.setProperty('--y', y + 'px'); ink.classList.add('is-on');
+                    const row = getComputedStyle(lbDock).flexDirection === 'row';
+                    const x = b.offsetLeft + b.offsetWidth / 2, y = row ? b.offsetTop + b.offsetHeight - 8.5 : b.offsetTop + b.offsetHeight / 2;   // 橫的那條：節點在按鈕底邊上 8.5px
+                    const put = () => { ink.style.setProperty('--x', x + 'px'); ink.style.setProperty('--y', y + 'px'); };
+                    if (!ink.classList.contains('is-on')) { ink.style.transition = 'none'; put(); void ink.offsetWidth; ink.style.transition = ''; }
+                    put(); ink.classList.add('is-on');
                 };
                 lbDock.addEventListener('pointerover', (e) => aim(e.target.closest('.lb-dock-btn')));
                 lbDock.addEventListener('focusin', (e) => aim(e.target.closest('.lb-dock-btn')));
