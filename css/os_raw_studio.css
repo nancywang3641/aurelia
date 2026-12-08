@@ -296,3 +296,8 @@
 .rsd-heard-ln small { font-size: 13px; color: #6b4757; }
 .rsd-heard .rsd-sec { margin: 10px 0 4px; font-size: 12px; color: #a07a8a; letter-spacing: .1em; }
 .rsd-stage:has(> .rsd-heard) { align-items: stretch; }
+.rsd-heard-paper { position: relative; scroll-behavior: smooth; }
+.rsd-heard.is-sync .rsd-heard-ln { padding: 4px 8px; margin: 0 -8px 4px; border-radius: 6px; cursor: pointer; opacity: .55; transition: opacity .25s, background-color .25s; }
+.rsd-heard.is-sync .rsd-heard-ln:hover { opacity: .8; }
+.rsd-heard.is-sync .rsd-heard-ln.is-now { opacity: 1; background: #f3d9c2; }
+.rsd-heard.is-sync .rsd-heard-ln.is-now span { color: #8e1f3a; font-weight: 600; }
