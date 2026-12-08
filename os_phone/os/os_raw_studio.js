@@ -53,6 +53,38 @@
         { k: 'wrongstop', t: '迷路也沒關係', fa: 'fa-signs-post', en: 'being lost and deciding that is okay' },
         { k: 'lasttrain', t: '不甘心', fa: 'fa-fire', en: 'quiet, stubborn frustration that refuses to give up' },
     ];
+    // 概念詞：一個詞當整首的主題和歌名的切入點（韓團歌名很多是這種），情緒和態度交給寫詞的人定；
+    //   只收概念，不收地方和物品（給便利店、洗衣機，模型會照字面唱成在那裡做事）
+    const CONCEPTS = [
+        { k: 'c_read', t: '已讀不回', fa: 'fa-check-double', en: 'left on read', concept: true },
+        { k: 'c_gaze', t: '對視', fa: 'fa-eye', en: 'a look held one second too long', concept: true },
+        { k: 'c_night', t: '晚安', fa: 'fa-bed', en: 'the last goodnight of the day', concept: true },
+        { k: 'c_gap', t: '距離', fa: 'fa-ruler-horizontal', en: 'the distance between two people', concept: true },
+        { k: 'c_secret', t: '秘密', fa: 'fa-user-secret', en: 'a secret between two people', concept: true },
+        { k: 'c_bias', t: '偏心', fa: 'fa-scale-unbalanced', en: 'playing favorites', concept: true },
+        { k: 'c_nope', t: '不奉陪', fa: 'fa-hand', en: 'refusing to play along', concept: true },
+        { k: 'c_lead', t: '主角', fa: 'fa-clapperboard', en: 'being the main character', concept: true },
+        { k: 'c_rebel', t: '反骨', fa: 'fa-hand-fist', en: 'a rebellious streak', concept: true },
+        { k: 'c_temper', t: '壞脾氣', fa: 'fa-face-angry', en: 'a bad temper', concept: true },
+        { k: 'c_rules', t: '遊戲規則', fa: 'fa-chess', en: 'the rules of the game', concept: true },
+        { k: 'c_wilful', t: '任性', fa: 'fa-face-grin-tongue', en: 'being willful and spoiled', concept: true },
+        { k: 'c_redcard', t: '紅牌', fa: 'fa-ban', en: 'a red card, out of the game', concept: true },
+        { k: 'c_float', t: '失重', fa: 'fa-person-falling', en: 'weightlessness', concept: true },
+        { k: 'c_moon', t: '月球', fa: 'fa-moon', en: 'the moon', concept: true },
+        { k: 'c_parallel', t: '平行線', fa: 'fa-grip-lines', en: 'parallel lines that never meet', concept: true },
+        { k: 'c_kaleido', t: '萬花筒', fa: 'fa-shapes', en: 'a kaleidoscope', concept: true },
+        { k: 'c_dopamine', t: '多巴胺', fa: 'fa-flask', en: 'a dopamine rush', concept: true },
+        { k: 'c_magnet', t: '磁場', fa: 'fa-magnet', en: 'a magnetic pull', concept: true },
+        { k: 'c_mirage', t: '幻覺', fa: 'fa-ghost', en: 'an illusion', concept: true },
+        { k: 'c_butterfly', t: '蝴蝶效應', fa: 'fa-wand-magic-sparkles', en: 'the butterfly effect', concept: true },
+        { k: 'c_offline', t: '掉線', fa: 'fa-wifi', en: 'dropping offline', concept: true },
+        { k: 'c_payday', t: '發薪日', fa: 'fa-sack-dollar', en: 'payday', concept: true },
+        { k: 'c_snooze', t: '賴床', fa: 'fa-clock', en: 'hitting snooze', concept: true },
+        { k: 'c_wrongway', t: '走錯路', fa: 'fa-route', en: 'taking the wrong way', concept: true },
+        { k: 'c_ambition', t: '野心', fa: 'fa-chess-king', en: 'ambition', concept: true },
+        { k: 'c_free', t: '自由', fa: 'fa-dove', en: 'freedom', concept: true },
+        { k: 'c_again', t: '重來', fa: 'fa-rotate-left', en: 'starting over', concept: true },
+    ];
     // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和一行感覺（sub，聽起來像什麼場合）。
     //   不標真實歌手和歌名：認得的人太少，也不送去唱歌那邊（Lyria 會擋寫了真實歌手的描述）
     // 八卷照心情分四排（暗、都會、爽快、抒情）：曲風名本身帶著固定的情緒（City Pop＝夏天海邊的快樂歌），
@@ -376,7 +408,8 @@
             wishOf() ? '- 經紀人自己寫的（曲風和聲音全照這個）：' + wishOf() : '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
             '- ' + singers(),
             !many() && crew() ? '- 團員：' + crew() : '',
-            '- 這首要唱的情緒：' + sp.t + (sp.heart && sp.heart !== sp.t ? '（' + (sp.who || '他') + '心裡那句：「' + sp.heart + '」，只是讓你抓到這份情緒有多重，不要引用、也不要改寫進歌裡）' : '') + '\n'
+            sp.concept ? '- 這首的概念詞：「' + sp.t + '」。拿它當整首的主題和歌名的切入點，用比喻去發揮它，不照字面寫成在講這個東西；情緒和態度由你定，要跟上面的感覺、卡帶合得來。'
+            : '- 這首要唱的情緒：' + sp.t + (sp.heart && sp.heart !== sp.t ? '（' + (sp.who || '他') + '心裡那句：「' + sp.heart + '」，只是讓你抓到這份情緒有多重，不要引用、也不要改寫進歌裡）' : '') + '\n'
                 + '  把這份情緒唱出來就好：用唱的人此刻的心情和他會講的話去寫，副歌是這份情緒最想說出口的那一句。這份情緒是怎麼來的、發生了什麼事、在什麼地方，都不用寫進歌裡（寫了歌就變成在交代經過）。',
             wishOf() ? '' : '- 曲風描述的起點：' + soundBase(),
         ].filter(Boolean).join('\n');
@@ -477,7 +510,7 @@
                 + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are echoing backing shouts from the other members.' : '')
                 + ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.'
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
-            S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The whole song carries one feeling: ' + S.spark.en + '.' : '',
+            S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? (S.spark.concept ? 'The whole song is built around one concept: ' + S.spark.en + '.' : 'The whole song carries one feeling: ' + S.spark.en + '.') : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus. Every lyric line is made of meaningful words, spoken from the singer\'s own heart.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
             !song.lyrics && song.images ? 'Work these concrete images into the verses: ' + song.images.replace(/\s+/g, ' ').trim() + '.' : '',
@@ -525,11 +558,12 @@
         setAct(1);
         // 卡面大字是情緒；偶遇寫的舊碎片沒有情緒，拿心裡那句頂上（場面不上卡、也不送 TRI）
         const life = pick((S.R.sparks && S.R.sparks()) || [], 2).map(x => ({ k: x.id, life: true, t: x.feel || x.heart || x.moment, who: x.who, from: x.from, heart: x.feel ? x.heart : '' }));
-        S.cards = life.concat(pick(SPARKS, 3 - life.length));
-        triSay(life.length ? '這幾張是他們最近心裡卡著的。挑一張，歌就唱這個感覺。' : '挑一張。歌只要唱一種感覺就夠了。');
+        const rest = 3 - life.length, nC = rest >= 2 ? 1 : (Math.random() < 0.5 ? 1 : 0);
+        S.cards = life.concat(pick(CONCEPTS, nC), pick(SPARKS, rest - nC));
+        triSay(life.length ? '這幾張是他們最近心裡卡著的，還有幾張我塞的。挑一張。' : '挑一張。一個感覺，或一個詞，歌就從這裡開始。');
         stage(`<div class="rsd-cards">${S.cards.map((c, i) => c.life
             ? `<button type="button" class="rsd-card is-life" data-spark="${i}"><span class="rsd-card-who">${S.esc(c.who)}・${S.esc(c.from)}</span><b>${S.esc(c.t)}</b>${c.heart ? `<q>${S.esc(c.heart)}</q>` : ''}</button>`
-            : `<button type="button" class="rsd-card" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
+            : `<button type="button" class="rsd-card${c.concept ? ' is-concept' : ''}" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
     }
     function act2() {
         setAct(2);
@@ -1017,7 +1051,7 @@
         const user = [
             '這首：《' + (song.title || '首張 Demo') + '》，新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + (song.hookZh ? '副歌在唱：「' + song.hookZh + '」。' : ''),
             singers(),
-            S.spark && S.spark.t ? '這首的情緒：' + S.spark.t : '',
+            S.spark && S.spark.t ? (S.spark.concept ? '這首的概念詞：' : '這首的情緒：') + S.spark.t : '',
             '現在的曲風描述：',
             String(song.sound || '').trim() || soundBase(),
             '經紀人聽完說：' + said,
@@ -1098,7 +1132,7 @@
         if (!sv) return;
         S.song = sv; S.result = sv; S.lang = sv.lang || 'ko';
         S.tape = sv.tape === 'custom' ? customTape(sv.styleNote || '') : (TAPES.find(x => x.k === sv.tape) || TAPES[0]);
-        S.spark = SPARKS.find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
+        S.spark = SPARKS.concat(CONCEPTS).find(x => x.k === sv.spark) || { k: sv.spark, life: true, t: sv.sparkText || '', who: sv.sparkWho || '' };
         S.member = st.members.find(x => x.id === sv.singer) || S.member;
         if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);
         S.cover = null;
@@ -1294,6 +1328,6 @@
         if (s.onClose) try { s.onClose(); } catch (e) {}
     }
 
-    win.OS_RAW_STUDIO = { open, close, busy, songGet, SPARKS, TAPES };
+    win.OS_RAW_STUDIO = { open, close, busy, songGet, SPARKS, CONCEPTS, TAPES };
     if (win !== window) window.OS_RAW_STUDIO = win.OS_RAW_STUDIO;
 })();

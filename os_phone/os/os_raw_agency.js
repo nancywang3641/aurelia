@@ -821,15 +821,15 @@
     // 每週事件留下的碎片：程式寫好的，不叫模型。{n}＝當事人、{o}＝另一位。
     //   feel＝那一刻的情緒本身：錄音室的靈感卡和寫詞只拿這個（照發生的事寫，詞會變成在描述那個場面）
     const EVENT_SPARK = {
-        aircon: { moment: '冷氣壞掉那天，鏡子上全是霧', heart: '看不清自己的時候，反而不怕跳錯了。', feel: '終於不怕犯錯' },
-        snack: { moment: '晚上十一點，在宿舍翻櫃子找吃的', heart: '餓的時候最想家，可是不能說。', feel: '想家又不能說' },
-        gift: { moment: '門口那袋寫著「第一排的人」的卡片', heart: '原來真的有人在等我們。', feel: '被人等著的感動' },
-        quarrel: { moment: '跟{o}為了站位吵到大聲', heart: '吵完才發現，我只是怕被丟在後面。', feel: '怕被丟下' },
-        scout: { moment: '戴帽子的人在門外看了很久', heart: '被看見的那幾分鐘，我連呼吸都在演。', feel: '被看見的緊張' },
-        tired: { moment: '練到一半蹲在地上，眼前發白', heart: '再撐一下就好，這句話我說了一百次。', feel: '撐到極限還在硬撐' },
-        tri_visit: { moment: 'TRI 靠在門框上，看完一整段才開口', heart: '她沒說好，但也沒說不好。', feel: '等一句肯定' },
-        tri_melody: { moment: '深夜群組裡那段三十秒的旋律', heart: '我偷偷唱了一整晚，不敢傳出去。', feel: '藏起來的心動' },
-        tri_fight: { moment: '副歌被說方向錯了，整段重錄', heart: '那句我其實很喜歡，只是沒人問我。', feel: '沒人問過的委屈' },
+        aircon: { moment: '冷氣壞掉那天，鏡子上全是霧', heart: '看不清自己，乾脆亂跳一通，好像還比較帥。', feel: '亂來也很帥', was: '看不清自己的時候，反而不怕跳錯了。' },
+        snack: { moment: '晚上十一點，在宿舍翻櫃子找吃的', heart: '最後一包泡麵是我的，誰都別想。', feel: '半夜嘴饞', was: '餓的時候最想家，可是不能說。' },
+        gift: { moment: '門口那袋寫著「第一排的人」的卡片', heart: '第一排的人，下次我會看著你唱。', feel: '想對你放電', was: '原來真的有人在等我們。' },
+        quarrel: { moment: '跟{o}為了站位吵到大聲', heart: '中間那個位置，本來就該是我的。', feel: '囂張到底', was: '吵完才發現，我只是怕被丟在後面。' },
+        scout: { moment: '戴帽子的人在門外看了很久', heart: '要看就看清楚，我可是最好看的那個。', feel: '我就是主角', was: '被看見的那幾分鐘，我連呼吸都在演。' },
+        tired: { moment: '練到一半蹲在地上，眼前發白', heart: '再五分鐘，就五分鐘，讓我躺一下。', feel: '只想耍廢', was: '再撐一下就好，這句話我說了一百次。' },
+        tri_visit: { moment: 'TRI 靠在門框上，看完一整段才開口', heart: '不說話？那我就當妳被我帥到了。', feel: '自戀一下', was: '她沒說好，但也沒說不好。' },
+        tri_melody: { moment: '深夜群組裡那段三十秒的旋律', heart: '那段旋律，我一直在想是寫給誰的。', feel: '藏起來的心動', was: '我偷偷唱了一整晚，不敢傳出去。' },
+        tri_fight: { moment: '副歌被說方向錯了，整段重錄', heart: '左耳進右耳出，我唱我的。', feel: '左耳進右耳出', was: '那句我其實很喜歡，只是沒人問我。' },
     };
     function addSpark(o) {
         if (!o || !o.moment || !o.who) return null;
@@ -844,7 +844,8 @@
     // 舊存檔的碎片沒有 feel：每週事件那幾張照那句心裡話對回去補上；偶遇寫的舊碎片沒得補，錄音室拿心裡話當情緒
     function sparks() {
         return (st.sparks || []).filter(x => !x.used).map(x => {
-            if (!x.feel) { const e = Object.values(EVENT_SPARK).find(v => v.heart === x.heart); if (e) x.feel = e.feel; }
+            const e = Object.values(EVENT_SPARK).find(v => v.was === x.heart || (!x.feel && v.heart === x.heart));   // 12-08 改過字的舊碎片換成新的
+            if (e) { x.heart = e.heart; x.feel = e.feel; }
             return x;
         });
     }

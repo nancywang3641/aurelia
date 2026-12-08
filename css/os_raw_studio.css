@@ -63,6 +63,7 @@
 .rsd-card.is-life b { font-size: 21px; line-height: 1.4; margin: 6px 0 2px; }
 .rsd-card.is-life q { font-family: var(--rawa-serif); font-size: 13px; line-height: 1.5; color: #6b3a4e; quotes: "「" "」"; padding: 0 4px; }
 .rsd-card.is-pick { transform: translateY(-30px) scale(1.12); box-shadow: 0 0 0 3px #f0cc8b, 0 30px 50px #000c; }
+.rsd-card.is-concept { background: #dfe4f3; color: #2c3350; box-shadow: 0 16px 30px #000b, inset 0 0 0 6px #dfe4f3, inset 0 0 0 7px #8f9ac2; }   /* 概念詞卡：冷色，跟情緒卡分得出來 */
 .rsd-cards:has(.is-pick) .rsd-card:not(.is-pick) { opacity: .25; transform: translateY(30px) scale(.9); }
 @keyframes rsd-deal { from { opacity: 0; transform: translateY(80px) scale(.8); } }
 

@@ -159,7 +159,7 @@
             '只輸出下面的格式，不要其他文字：',
             '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><sing></sing></person>',
             '<content>（劇本）</content>',
-            '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想）</heart><feel>那一刻他心裡的情緒本身（八字內，像「說不出口的心動」「不甘心又想再試」，只寫感覺、不寫發生什麼事）</feel></spark>',
+            '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想、不要總結學到什麼）</heart><feel>那一刻他心裡的情緒或態度（八字內，只寫感覺、不寫發生什麼事；不一定是努力或成長，甜、心動、囂張、耍廢、吃醋、俏皮、莫名其妙都可以，照這趟真的發生的事挑最貼的）</feel></spark>',
         ].join('\n'),
         async write(ask) {
             const r = R(), st = r.get(), L = r.LOOKS;
