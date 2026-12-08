@@ -156,6 +156,16 @@
 
 /* 通告卡 */
 .rawa-job { border-radius: 12px; border: 1px solid var(--rawa-line); background: var(--rawa-panel); overflow: hidden; }
+/* 套視差底的窗（目前只有通告抽屜）：皮＝素顏企劃自己的顏色；網格墊在最底下，頭、內容、狀態列疊在上面 */
+.rawa-sheet.pxb-win { --pxb-bg: var(--rawa-plum); --pxb-ink: var(--rawa-ink); --pxb-ink2: var(--rawa-sub); --pxb-line: var(--rawa-line); --pxb-axis: #f0cc8b; --pxb-node: #ffe3ab; --pxb-accent: #8e2c40; --pxb-accent-ink: #f5d4c8; --pxb-footbg: var(--rawa-deep); }
+.rawa-sheet.pxb-win > .rawa-sheet-head, .rawa-sheet.pxb-win > .rawa-sheet-body { position: relative; z-index: 1; }
+.rawa-sheet.pxb-win > .rawa-sheet-head { align-items: flex-start; padding-top: 18px; }
+.rawa-sheet.pxb-win > .rawa-sheet-head h2 { min-width: 0; font-size: inherit; }
+.rawa-sheet.pxb-win .pxb-ttl { --pxb-rise: 18px; }
+.rawa-sheet.pxb-win .pxb-ttl b { font-size: 21px; font-weight: 500; }
+.pxb-list > .rawa-job.pxb-li { overflow: visible; }
+.pxb-list > .rawa-job.pxb-li.is-on { border-color: #f0cc8b80; }
+.rawa-sheet.pxb-win .rawa-job-more .pxb-btn { flex: 0 0 auto; }
 .rawa-job-top { width: 100%; display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 0; background: transparent; text-align: left; }
 /* 封面：阿洛的 3×2 拼圖（job_covers.webp），一格長寬比約 1.185 */
 .rawa-job-pic { width: 72px; height: 61px; border-radius: 10px; background: #4a2c40 url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/job_covers.webp") no-repeat; background-size: 300% 200%; }

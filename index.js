@@ -113,6 +113,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'aurelia_dialog', path: _AURELIA_EXT_BASE + '/core/aurelia_dialog.js', key: 'aureliaDialog' },   // 💬 全站提示條/對話窗 AUI（取代原生 alert/confirm/prompt；酒館會攔 confirm），排前面讓各模組都用得到
     { name: 'aurelia_tilefx', path: _AURELIA_EXT_BASE + '/core/aurelia_tilefx.js', key: 'aureliaTileFx' },   // 🧱 全螢幕窗口切塊進出場（control_center 開的窗口、故事日誌共用）
     { name: 'aurelia_seek', path: _AURELIA_EXT_BASE + '/core/aurelia_seek.js', key: 'aureliaSeek' },   // ⌖ 全站共用的等待動畫（座標鎖定準星）：聊天正在輸入、劇情開場、大廳等待
+    { name: 'aurelia_pxbase', path: _AURELIA_EXT_BASE + '/core/aurelia_pxbase.js', key: 'aureliaPxBase' },   // ✦ 各遊戲共用的視差底（PxBase：網格、標題、狀態列、清單；樣式 css/aurelia_pxbase.css）
     { name: 'aurelia_void_sea', path: _AURELIA_EXT_BASE + '/core/aurelia_void_sea.js', key: 'aureliaVoidSea' },   // 🌊 開場的粒子海和音效（VoidSea／VoidSfx）
     { name: 'aurelia_gate', path: _AURELIA_EXT_BASE + '/core/aurelia_gate.js', key: 'aureliaGate' },   // 🧳 開場：連線入口→行李箱（AureliaGate，要在 aurelia_void_sea 後面）
     { name: 'aurelia_dive_ice', path: _AURELIA_EXT_BASE + '/core/aurelia_dive_ice.js', key: 'aureliaDiveIce' },   // 🌀 世界門 DIVE 的穿梭（DiveIce；只在按 DIVE 時跑一張 canvas）
@@ -608,6 +609,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_char_gallery.css');   // 角色圖鑑
         await loadCSS(_AURELIA_EXT_BASE + '/css/lobby_styleshop.css');   // 造型店（蓋在角色中心上）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_chat_tidy.css');      // 聊天記錄整理
+        await loadCSS(_AURELIA_EXT_BASE + '/css/aurelia_pxbase.css');    // 各遊戲共用的視差底（要排在各遊戲的 CSS 前面，讓遊戲的皮蓋得過）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_agency.css');     // 素顏企劃 RAW
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_studio.css');     // 素顏企劃・錄音室
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
