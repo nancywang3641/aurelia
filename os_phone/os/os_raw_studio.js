@@ -291,11 +291,48 @@
         const h = song.heard;
         return h && h.lines && h.lines.length ? { lines: h.lines, zh: h.zh || [], times: h.times || null, own: false } : null;
     }
-    function lyricsBox(ly) {
+    function lyricsBox(ly, song) {
         const sync = !!(ly.times && ly.times.length && S.url);
-        const body = ly.lines.map((l, i) => isSec(l) ? `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}</p>`
+        const body = ly.lines.map((l, i) => isSec(l) ? secHtml(l, song)
             : l.trim() ? `<p class="rsd-heard-ln"${sync && ly.times[i] != null ? ` data-at="${ly.times[i]}"` : ''}><span>${S.esc(l)}</span>${ly.zh[i] && !isSec(ly.zh[i]) ? `<small>${S.esc(ly.zh[i])}</small>` : ''}</p>` : '').join('');
         return `<div class="rsd-lyr${sync ? ' is-sync' : ''}" data-s="lyr"><small class="rsd-heard-tip">${ly.own ? '這首的歌詞' : '機器聽寫的歌詞'}</small>${body}</div>`;
+    }
+    // ── 誰唱哪段（12-09）：多人唱的歌，四段（主歌一、副歌、主歌二、橋段）各指定一個人或全員，再挑一位站中間。
+    //   存在歌上（song.parts），歌詞紙和 CD 盒點那一格就換下一個人；收進抽屜那刻交給 OS_RAW.creditSong 記進資源帳。
+    //   錄音那通（singPrompt）照這份寫誰唱哪段
+    function partsOf(song, noMake) {
+        if (!song || !S || S.crew.length < 2) return null;
+        if (!song.parts && !noMake && S.R.autoParts) song.parts = S.R.autoParts(S.crew.map(x => x.id));
+        return song.parts || null;
+    }
+    const partName = (id) => id === 'all' ? '全員' : ((S.crew.find(x => x.id === id) || {}).name || '—');
+    const SEC_KEY = [[/verse\s*1|主歌\s*一/i, 'v1'], [/verse\s*2|主歌\s*二|rap/i, 'v2'], [/chorus|副歌/i, 'ch'], [/bridge|橋/i, 'br']];
+    function secKey(l) { const f = SEC_KEY.find(([re]) => re.test(l)); return f ? f[1] : ''; }
+    function secHtml(l, song) {
+        const p = partsOf(song, true), k = secKey(l);
+        return `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}${p && k && p[k] ? `<em data-sec-who="${k}">・${S.esc(partName(p[k]))}</em>` : ''}</p>`;
+    }
+    function partsHtml(song, locked) {
+        const p = partsOf(song, locked);
+        if (!p) return '';
+        const R = S.R, ks = R.PART_KEYS || [];
+        const one = (k, label) => locked
+            ? `<span class="rsd-part"><small>${label}</small><b>${S.esc(partName(p[k]))}</b></span>`
+            : `<button type="button" class="rsd-part" data-part="${k}"><small>${label}</small><b>${S.esc(partName(p[k]))}</b></button>`;
+        return `<div class="rsd-parts${locked ? ' is-locked' : ''}">${locked ? '' : '<span class="rsd-parts-t">點一格換人</span>'}${one('center', '站中間')}${ks.map(x => one(x.k, x.short)).join('')}</div>`;
+    }
+    function cyclePart(song, k) {
+        const p = partsOf(song);
+        if (!p) return;
+        const ids = S.crew.map(x => x.id).concat(k === 'center' ? [] : ['all']);
+        p[k] = ids[(ids.indexOf(p[k]) + 1) % ids.length];
+    }
+    // 只換那一排和段落標題上的名字，不重畫整個畫面（CD 盒重畫會把正在播的歌停掉）
+    function paintParts(song) {
+        const box = S.el.querySelector('.rsd-parts');
+        if (box) box.outerHTML = partsHtml(song);
+        const p = partsOf(song, true);
+        if (p) S.el.querySelectorAll('[data-sec-who]').forEach(em => { em.textContent = '・' + partName(p[em.dataset.secWho]); });
     }
     function followLyrics() {
         const a = $('audio'), paper = $('lyr');
@@ -500,6 +537,8 @@
     //   性別、年紀、語言一律由這裡寫死，不交給模型（只寫 young male 會混女聲、兩種性別都提會唱成對唱）
     function singPrompt(song) {
         if (song.raw) return String(song.raw);
+        const pp = many() ? partsOf(song) : null;
+        const sungBy = (id) => { const m = id !== 'all' && S.crew.find(x => x.id === id); return m ? 'the member with ' + voiceOf(m) : 'the whole group together'; };
         const team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
         const style = [
@@ -508,7 +547,8 @@
             VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
             S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: ' + S.crew.map(voiceOf).join('; ') + '. The members work as a vocal tag-team, handing the verse to the next voice every two to four bars, with call-and-response between them: when one voice ends a line, another echoes the last word or answers with a short hype ad-lib.'
                 + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are echoing backing shouts from the other members.' : '')
-                + ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.'
+                + (pp ? ' Section assignment: Verse 1 is sung by ' + sungBy(pp.v1) + '; Verse 2 is ' + (pp.v2 === 'all' ? 'sung by the whole group together' : 'a rap by ' + sungBy(pp.v2)) + ', and the beat strips back to punchy drums and bass for it; the Bridge is sung by ' + sungBy(pp.br) + '; every Chorus is sung by ' + sungBy(pp.ch) + (pp.ch === 'all' ? ' with layered harmonies' : ' while the others answer underneath') + '.'
+                    : ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.')
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? (S.spark.concept ? 'The whole song is built around one concept: ' + S.spark.en + '.' : 'The whole song carries one feeling: ' + S.spark.en + '.') : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus. Every lyric line is made of meaningful words, spoken from the singer\'s own heart.',
@@ -635,7 +675,7 @@
     function zhLines(s) {
         const a = lineArr(s.lyrics), b = lineArr(s.zh), pop = S.pop;
         return a.map((l, i) => {
-            if (isSec(l)) return `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}</p>`;
+            if (isSec(l)) return secHtml(l, s);
             if (!l.trim()) return '';
             const mk = (s.marks || []).find(m => m.ln === i), nw = S.fresh === i ? ' is-new' : '';
             const chg = s.changed && s.changed.indexOf(i) >= 0 ? ' is-changed' + (S.freshRev ? ' is-new' : '') : '';
@@ -668,7 +708,7 @@
         const still = S.dealt; S.dealt = true;
         stage(`<div class="rsd-papers${open >= 0 ? ' has-open' : ''}${still ? ' is-still' : ''}">${S.songs.map((s, i) => `<div class="rsd-paper${open === i ? ' is-open' : ''}${open === i && S.revising ? ' is-busy' : ''}">
   <button type="button" class="rsd-paper-top" data-song="${i}" aria-expanded="${open === i}"><b>${S.esc(s.title)}</b><span class="rsd-hook">${S.esc(s.hook)}</span><small>${S.esc(s.hookZh)}</small></button>
-  ${open === i ? `<div class="rsd-lyric">${zhLines(s)}</div>${paperFoot(s)}` : ''}
+  ${open === i ? `${partsHtml(s)}<div class="rsd-lyric">${zhLines(s)}</div>${paperFoot(s)}` : ''}
 </div>`).join('')}</div>
 <button type="button" class="rsd-notebook" data-go="own">${S.fa('fa-book-open')}<span>我自己的歌詞本</span></button>`);
         S.painted = open;
@@ -1016,7 +1056,7 @@
         stage(`<div class="rsd-out${ly ? ' has-lyr' : ''}">
   <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(singersOf(song))}</span><em>${S.esc(r.grade || '')}</em>${isMain ? '<i class="rsd-cd-main">主打</i>' : ''}</div></div>
   ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
-  ${ly ? lyricsBox(ly) : ''}
+  ${partsHtml(song, !!saved || !!S.finalized)}${ly ? lyricsBox(ly, song) : ''}
   <div class="rsd-row">
     ${S.url ? `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button>` : ''}${hearBtn}${btns}
   </div>
@@ -1095,7 +1135,8 @@
     function finalize() {
         const R = S.R, st = R.get(), r = S.result, song = S.song, list = shelf();
         if (list.length >= SHELF_MAX) { triSay(`抽屜滿了（${SHELF_MAX} 張）。回抽屜丟一張再收。`); return; }
-        const rec = { id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '', audioUrl: r.audioUrl || '', heard: song.heard || null, sparkText: S.spark.t, sparkWho: S.spark.who || '' };
+        const pp = partsOf(song);
+        const rec = { parts: pp ? Object.assign({}, pp) : null, id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '', audioUrl: r.audioUrl || '', heard: song.heard || null, sparkText: S.spark.t, sparkWho: S.spark.who || '' };
         const first = !st.demo.song;
         list.unshift(rec);
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
@@ -1104,7 +1145,9 @@
         else R.save();
         S.result = rec; S.song = rec;
         S.el.classList.add('is-final');
-        triSay(first ? '收好。這是你們的第一張。' : `收進抽屜了。現在 ${list.length} 張，主打還是「${st.demo.song.title || '首張 Demo'}」。`);
+        const cr = R.creditSong ? R.creditSong(rec) : null;
+        triSay((first ? '收好。這是你們的第一張。' : `收進抽屜了。現在 ${list.length} 張，主打還是「${st.demo.song.title || '首張 Demo'}」。`)
+            + (cr && cr.snub.length ? `${cr.snub.join('、')}這首沒有自己的段落。粉絲會數的。` : ''));
         S.finalized = true;
         act5(S.five && S.five.blob, null, true);
         const cd = S.el.querySelector('.rsd-cd'); if (cd) cd.classList.add('is-open');
@@ -1183,6 +1226,14 @@
             else if (k === 'ok') markSet((S.el.querySelector('[data-pop-in]') || {}).value);
             else if (k === 'erase') { const s = curSong(); if (s) s.marks = (s.marks || []).filter(m => m.ln !== S.pop.ln); S.pop = null; paintSongs(); }
             else { S.pop = null; paintSongs(); }
+            return;
+        }
+        const pt = t.closest('[data-part]'); if (pt) {
+            const song = S.act === 3 ? curSong() : S.act === 5 && !S.finalized && !(S.five && S.five.saved) ? S.song : null;
+            if (!song) return;
+            cyclePart(song, pt.dataset.part);
+            if (!S.partHint) { S.partHint = true; triSay('段落你來分。分到沒段落的人，他的粉絲會數的。'); }
+            if (S.act === 3) paintSongs(); else paintParts(song);
             return;
         }
         const dr = t.closest('[data-dir]'); if (dr) { answer(dr.dataset.dir); return; }

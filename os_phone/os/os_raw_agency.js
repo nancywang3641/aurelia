@@ -226,6 +226,8 @@
             people: [],
             // 生活碎片：小劇場、每週事件裡練習生心裡留下的一句話；錄音室抽靈感卡先抽這些（os_raw_studio.js），寫成歌就收起來（used）
             sparks: [],
+            // 資源帳（12-09 起）：每人拿了多少資源，見 resOf；resSince＝從第幾週開始記
+            res: {}, resSince: 1,
         };
     }
     let _saveT = 0;
@@ -251,6 +253,7 @@
         st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
         st.bond = Object.assign(newState().bond, st.bond || {});
         if (!Array.isArray(st.sparks)) st.sparks = [];
+        if (!data || !data.res || typeof st.res !== 'object') { st.res = {}; st.resSince = st.week; }   // 舊存檔：從讀進來這週開始記
         st.members.forEach(m => {
             if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
             if (typeof m.trust !== 'number') m.trust = 60;
@@ -453,6 +456,71 @@
         const k = ks.reduce((a, b) => fk[b] > fk[a] ? b : a);
         return { kind: k, name: FAN_KIND[k].route, fan: FAN_KIND[k].n };
     }
+    // ── 資源帳（12-09 起，從這一版開始記）：每個人拿了多少資源。星圈的粉絲「拉表」就拿這份數字，各挑對自家有利的算法。
+    //   每項分兩種算法：lines 只算自己獨唱的行（嚴格）、linesAll 連合唱一起算（寬鬆）；出鏡嚴格＝個人通告＋站中間，
+    //   寬鬆＝連團體企劃、參加的歌、公演都算。center＝站中間的次數（歌和公演）
+    const PART_KEYS = [
+        { k: 'v1', name: '第一段主歌', short: '主歌一', lines: 4 }, { k: 'ch', name: '副歌（三次）', short: '副歌', lines: 12 },
+        { k: 'v2', name: '第二段主歌', short: '主歌二', lines: 4 }, { k: 'br', name: '橋段', short: '橋段', lines: 4 },
+    ];
+    const JOB_KIND_NAME = { music: '音樂', stage: '舞台', close: '粉絲活動', variety: '綜藝', drama: '戲劇', face: '廣告' };
+    const RES_NUM = ['lines', 'linesAll', 'solo', 'group', 'center', 'songs', 'shows'];
+    function resOf(id) {
+        st.res = st.res && typeof st.res === 'object' ? st.res : {};
+        const x = st.res[id] = st.res[id] || {};
+        RES_NUM.forEach(k => { if (typeof x[k] !== 'number') x[k] = 0; });
+        x.jobs = x.jobs && typeof x.jobs === 'object' ? x.jobs : {};
+        return x;
+    }
+    // 預設分詞：唱得最好的拿橋段、第二好的開第一段主歌、唱得最低的那個 rap 第二段主歌（跟錄音那段的編曲一致），副歌全員；
+    //   魅力最高的站中間。人多就一定有人沒有自己的段落：這就是要她自己決定的資源
+    function autoParts(ids) {
+        const ms = (ids || []).map(id => st.members.find(m => m.id === id)).filter(Boolean);
+        if (!ms.length) return null;
+        if (ms.length === 1) { const id = ms[0].id; return { v1: id, ch: id, v2: id, br: id, center: id }; }
+        const byV = ms.slice().sort((a, b) => b.vocal - a.vocal), byC = ms.slice().sort((a, b) => b.charm - a.charm);
+        return { v1: byV[1].id, ch: 'all', v2: byV[byV.length - 1].id, br: byV[0].id, center: byC[0].id };
+    }
+    function partLines(parts, id) {
+        let solo = 0, all = 0;
+        PART_KEYS.forEach(p => { if (parts[p.k] === id) solo += p.lines; else if (parts[p.k] === 'all') all += p.lines; });
+        return { lines: solo, linesAll: solo + all };
+    }
+    // 歌收進抽屜那一刻記帳：唱了幾行、誰站中間；有人整首沒有自己的段落＝冷落（心情、信任掉，他的粉不開心）
+    function creditSong(rec) {
+        if (!rec || rec.credited) return null;
+        const ids = (rec.singers && rec.singers.length ? rec.singers : [rec.singer]).filter(id => st.members.some(m => m.id === id));
+        if (!ids.length) return null;
+        const parts = rec.parts || autoParts(ids);
+        rec.parts = parts; rec.credited = true;
+        const title = rec.title || '首張 Demo', out = { center: null, snub: [] };
+        ids.forEach(id => {
+            const m = st.members.find(x => x.id === id), r = resOf(id), pl = partLines(parts, id);
+            r.lines += pl.lines; r.linesAll += pl.linesAll; r.songs++;
+            if (parts.center === id && ids.length > 1) {
+                r.center++; m.mood = clamp(m.mood + 6, 0, 100); addFans(m, 'stage', 15);
+                out.center = m.name;
+                circleNote({ kind: 'center', who: id, text: m.name + '當《' + title + '》的中心' });
+            }
+            if (ids.length > 1 && !pl.lines) {
+                m.mood = clamp(m.mood - 4, 0, 100); m.trust = clamp(m.trust - 3, 0, 100);
+                out.snub.push(m.name);
+                circleNote({ kind: 'snub', who: id, text: m.name + '在《' + title + '》沒有自己的段落，只有合唱' });
+            } else if (pl.lines) circleNote({ kind: 'part', who: id, n: pl.lines, text: m.name + '在《' + title + '》唱 ' + pl.lines + ' 行' });
+        });
+        save(); emit();
+        return out;
+    }
+    // 給星圈那一通和辦公室看的那份：每人一列，兩種算法都給
+    function resTable() {
+        return st.members.map(m => {
+            const r = resOf(m.id);
+            return { id: m.id, name: m.name, role: m.role, lines: r.lines, linesAll: r.linesAll, center: r.center, solo: r.solo, group: r.group, songs: r.songs, shows: r.shows,
+                seen: r.solo + r.center, seenAll: r.solo + r.group + r.songs + r.shows,
+                jobs: Object.keys(r.jobs).filter(k => FAN_KIND[k] && r.jobs[k] > 0).map(k => ({ kind: k, name: JOB_KIND_NAME[k], n: r.jobs[k] })) };
+        });
+    }
+    function resSince() { return st.resSince || 1; }
     const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart', mv: 'fa-music' };
     // ── 自營企劃：拍物料或開直播，勾幾個人就是幾人企劃（一人＝單人直播、兩人＝雙人直播（帶 CP 話題）、三人以上＝團播）
     //   主要養粉、維持曝光；排進課表時參加的人同一天一起排上，做完就收掉
@@ -785,6 +853,7 @@
                     st.money += pay; st.fans += fg; rep.earned += pay;
                     const fk = fanKindOf(job), pf = addFans(m, fk, Math.round(fg * PERSONAL_SHARE));
                     circleNote({ kind: 'job', who: m.id, fan: fk, text: m.name + '跑完《' + job.title + '》' });
+                    { const rr = resOf(m.id); rr.solo++; rr.jobs[fk] = (rr.jobs[fk] || 0) + 1; }
                     rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉，${m.name}的${FAN_KIND[fk].n} +${pf}${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
                     st.activeJobs = st.activeJobs.filter(x => x.uid !== job.uid);
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === job.uid ? 'rest' : s); });
@@ -825,6 +894,7 @@
         if (liveBoost) f = Math.round(f * 1.3);
         st.fans += f;
         if (pj.kind !== 'merch') who.forEach(x => addFans(x, 'close', Math.round(f * PERSONAL_SHARE / who.length)));
+        who.forEach(x => { if (who.length > 1) resOf(x.id).group++; else resOf(x.id).solo++; });
         circleNote({ kind: pj.kind === 'merch' ? 'merch' : 'live', n: who.length, whoAll: who.map(x => x.id), text: pj.name + '（' + names + '）' });
         pj.result = { bubble: pj.kind === 'live' ? '謝謝大家來看～' : '這組照片拍得好', float: `粉絲 +${f}`, tone: 'good' };
         rep.notes.push(`${pj.name}（${names}）：粉絲 +${f}${extra}`);
@@ -957,8 +1027,8 @@
         const mine = cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id));
         const has = (fn) => mine.some(fn);
         switch (f.want) {
-            case 'stage': return has(x => x.kind === 'job' && (x.fan === 'stage' || x.fan === 'music')) || has(x => x.kind === 'show');
-            case 'solo': return has(x => x.kind === 'job');
+            case 'stage': return !has(x => x.kind === 'snub') && (has(x => x.kind === 'job' && (x.fan === 'stage' || x.fan === 'music')) || has(x => x.kind === 'show' || x.kind === 'center'));
+            case 'solo': return !has(x => x.kind === 'snub') && (has(x => x.kind === 'job' || x.kind === 'center') || has(x => x.kind === 'part' && x.n >= 8));
             case 'variety': return has(x => x.kind === 'job' && x.fan === 'variety');
             case 'drama': return has(x => x.kind === 'job' && x.fan === 'drama');
             case 'cp': return has(x => x.kind === 'live' && x.n === 2);
@@ -990,7 +1060,7 @@
         const fanMood = moodOfFans(feed);
         st.members.filter(m => m.sta < 30).forEach(m => { if (!feed.some(x => x.kind === 'tired' && x.who === m.id)) feed.push({ week: st.week, kind: 'tired', who: m.id, text: m.name + '體力見底了' }); });
         return {
-            week: st.week, team: st.team,
+            week: st.week, team: st.team, resSince: resSince(), res: resTable(),
             circles: circles().map(cir => ({
                 id: cir.id, name: cir.name, group: cir.group, fans: cir.fans, role: cir.role || '', route: cir.route ? cir.route.name : '',
                 news: (cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id))).map(x => x.text).filter(Boolean).slice(-6),
@@ -1008,7 +1078,7 @@
         (res.posts || []).forEach(p => {
             if (!p || !p.circle || !p.text) return;
             const f = p.fan ? byId[p.fan] : null;
-            c.posts.push({ id: uid('cp_'), at, week: st.week, circle: p.circle, fan: f ? f.id : null, by: f ? (f.handle || '大粉') : String(p.by || '路人').slice(0, 16), tag: f ? f.tag : '', text: String(p.text).slice(0, 160), likes: 5 + Math.floor(Math.random() * (f ? 300 : 60)), replies: Math.floor(Math.random() * (f ? 60 : 12)) });
+            c.posts.push({ id: uid('cp_'), at, week: st.week, circle: p.circle, fan: f ? f.id : null, by: f ? (f.handle || '大粉') : String(p.by || '路人').slice(0, 16), tag: f ? f.tag : '', kind: p.kind === 'table' ? 'table' : '', text: String(p.text).slice(0, 220), likes: 5 + Math.floor(Math.random() * (f ? 300 : 60)), replies: Math.floor(Math.random() * (f ? 60 : 12)) });
         });
         Object.keys(c.fans).forEach(k => { c.fans[k].forEach(f => { if (f.next) { f.love = f.next.love; f.unmet = f.next.unmet; delete f.next; } if (f.stance === 'leaving') f.gone = st.week; }); });
         const keep = {};
@@ -1262,7 +1332,13 @@
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
         return clamp(Math.round(r), 25, 95);
     }
-    function showStart() { if (!showReady()) return false; st.showcase = { step: 0, score: 0, react: '' }; save(); emit(); return true; }
+    // 公演站中間的人：沒挑就是魅力最高的那位
+    function showCenterDefault() { const m = st.members.slice().sort((a, b) => b.charm - a.charm)[0]; return m ? m.id : ''; }
+    function showStart(centerId) {
+        if (!showReady()) return false;
+        const c = st.members.some(m => m.id === centerId) ? centerId : showCenterDefault();
+        st.showcase = { step: 0, score: 0, react: '', center: c }; save(); emit(); return true;
+    }
     function showChoose(i) {
         const ss = st.showcase;
         if (!ss || ss.step >= 3) return null;
@@ -1278,13 +1354,19 @@
         const ss = st.showcase;
         if (!ss || ss.step < 3) return null;
         const passed = ss.score >= 2 || (avg('vocal') + avg('dance') + avg('charm')) >= 120;
-        circleNote({ kind: 'show', text: passed ? '公演成功' : '公演沒過關' });
         return { passed, money: passed ? 6500 : 2200, fans: passed ? 680 : 180 };
     }
     function showFinish() {
         const r = showResult();
         if (!r) return;
         st.money += r.money; st.fans += r.fans;
+        circleNote({ kind: 'show', text: r.passed ? '公演成功' : '公演沒過關' });
+        const cm = st.members.find(m => m.id === (st.showcase && st.showcase.center));
+        st.members.forEach(m => { resOf(m.id).shows++; });
+        if (cm && st.members.length > 1) {
+            resOf(cm.id).center++; cm.mood = clamp(cm.mood + 6, 0, 100); addFans(cm, 'stage', Math.round(r.fans * 0.15));
+            circleNote({ kind: 'center', who: cm.id, text: cm.name + '站公演的中間' });
+        }
         if (r.passed) st.stage = 3;
         st.showcase = null;
         refreshJobBoard();
@@ -1293,6 +1375,7 @@
 
     win.OS_RAW = {
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, circlePosts, circleFans,
+        PART_KEYS, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,

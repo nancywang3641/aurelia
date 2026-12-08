@@ -1580,6 +1580,20 @@ ${bondMarks(p)}</span>`;
 
     // ── 星圈：筆電的一個分頁。誰會發文、開不開心、誰爬牆由規則層算（OS_RAW.circleBrief），這裡組提示詞、叫一通、收回來。
     //   叫模型只有兩種時候：按「刷新星圈」，或開了自動、週末那一刻 OS_TRIGGER 擲中（預設關，花的是她的錢）
+    // 資源帳：每項兩個數字，斜線前嚴格算、後面寬鬆算；最多的綠、最少的紅（照嚴格算比）
+    const RES_TAB = '__res';
+    function resHtml() {
+        const r = R(), rows = r.resTable(), two = rows.length > 1;
+        const cols = [['lines', 'linesAll', '唱段（行）'], ['center', null, '站中間'], ['seen', 'seenAll', '出鏡']];
+        const hi = {}, lo = {};
+        cols.forEach(([k]) => { const vs = rows.map(x => x[k]); hi[k] = Math.max(...vs); lo[k] = Math.min(...vs); });
+        const cell = (x, k, k2) => { const c = ['rawa-res-v']; if (two && hi[k] !== lo[k]) { if (x[k] === hi[k]) c.push('is-hi'); if (x[k] === lo[k]) c.push('is-lo'); }
+            return `<span class="${c.join(' ')}"><b>${x[k]}</b>${k2 ? `<small>／${x[k2]}</small>` : ''}</span>`; };
+        return `<div class="rawa-res"><p class="rawa-res-t"><b>資源帳</b><small>從第 ${r.resSince()} 週開始記。粉絲拉表用的就是這份，但他們只挑對自家有利的算法。</small></p>
+<div class="rawa-res-h"><span>成員</span>${cols.map(c => `<span>${c[2]}</span>`).join('')}<span>個人通告</span></div>
+${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></span>${cols.map(([k, k2]) => cell(x, k, k2)).join('')}<span class="rawa-res-jobs">${x.jobs.length ? x.jobs.map(j => esc(j.name) + ' ' + j.n).join('・') : '—'}</span></div>`).join('')}
+<p class="rawa-res-key">斜線前是嚴格算：只算自己獨唱的行、個人通告和站中間。斜線後是寬鬆算：合唱、團體露面、參加的歌和公演都算進去。</p></div>`;
+    }
     const Circle = {
         busy: false, note: '',
         trig() {
@@ -1598,9 +1612,13 @@ ${bondMarks(p)}</span>`;
                 '- 只講材料裡有的事和人；沒發生的事、沒列出的名字不要編。這陣子沒事的圈，就聊成員本身、等新消息。',
                 '- 標「新大粉」的：先替他取一個像真的粉絲帳號的名字（跟他的執念或他追的人有關），寫一句他是什麼樣的粉絲，再給一個兩到四個字的身分標籤，然後用這個帳號發文。',
                 '- 心情是「失望到要離開這個圈」的大粉，寫一則告別或說要去追別人的貼文。',
+                '- 最後附「資源帳」：每個成員拿了多少資源，每一項有嚴格算、寬鬆算兩個數字。',
+                '- 粉絲會「拉表」：拿資源帳的數字比成員，替自家喊冤或炫耀。拉表的人只挑對自家有利的那幾項和那種算法（喊冤挑嚴格的、炫耀挑寬鬆的），可以歪著解讀（把合唱算成唱段、把團體露面算成出鏡），也可以故意不提對自家不利的數字；但每個數字都照資源帳抄，不准編。',
+                '- 最會拉表的是心情「不滿」、執念是要舞台或個人資源的大粉；對家可以在自己的圈用另一種算法回嘴。整個星圈這次最多兩則拉表，資源帳的數字都還是 0 就不要拉表。',
+                '- 拉表的貼文在 post 加 kind="table"，內文先列兩到四行數字（一項一行，像「唱段：某某 16 行／某某 4 行」），再一兩句結論；這種可以寫到一百五十字。',
                 '只輸出下面這些標籤，標籤外不要有別的字：',
                 '<fan id="大粉的 id"><handle>帳號名</handle><persona>一句話</persona><tag>身分標籤</tag></fan>（只有新大粉要，一位一個）',
-                '<circle id="圈的 id"><post fan="大粉的 id">內文</post><post by="路人暱稱">內文</post></circle>（每個圈一個）',
+                '<circle id="圈的 id"><post fan="大粉的 id">內文</post><post by="路人暱稱">內文</post><post fan="大粉的 id" kind="table">拉表的內文</post></circle>（每個圈一個）',
             ].join('\n');
             const lines = ['這是第 ' + b.week + ' 週。'];
             b.circles.forEach(c => {
@@ -1610,6 +1628,10 @@ ${bondMarks(p)}</span>`;
                     ? '新大粉 id=' + f.id + '　執念：' + f.want + '　心情：' + STANCE[f.stance]
                     : '大粉 id=' + f.id + '　帳號：' + f.handle + '（' + f.persona + '）　執念：' + f.want + '　心情：' + STANCE[f.stance]));
             });
+            lines.push('', '【資源帳】從第 ' + b.resSince + ' 週開始記。每項「嚴格算／寬鬆算」：');
+            (b.res || []).forEach(x => lines.push(x.name + '（' + x.role + '）：唱段 只算自己獨唱 ' + x.lines + ' 行／連合唱 ' + x.linesAll + ' 行；站中間 ' + x.center + ' 次；'
+                + '出鏡 只算個人通告和站中間 ' + x.seen + ' 次／連團體露面、參加的歌、公演都算 ' + x.seenAll + ' 次；'
+                + '個人通告 ' + (x.jobs.length ? x.jobs.map(j => j.name + ' ' + j.n).join('、') : '0') + '；團體露面 ' + x.group + ' 次；參加的歌 ' + x.songs + ' 首；公演 ' + x.shows + ' 場'));
             return [{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }];
         },
         parse(raw) {
@@ -1620,7 +1642,7 @@ ${bondMarks(p)}</span>`;
             txt.replace(/<fan\b([^>]*)>([\s\S]*?)<\/fan>/gi, (_, a, b) => { fans.push({ id: attr(a, 'id'), handle: tag(b, 'handle'), persona: tag(b, 'persona'), tag: tag(b, 'tag') }); return ''; });
             txt.replace(/<circle\b([^>]*)>([\s\S]*?)<\/circle>/gi, (_, a, b) => {
                 const cid = attr(a, 'id');
-                b.replace(/<post\b([^>]*)>([\s\S]*?)<\/post>/gi, (__, pa, pt) => { const t = pt.replace(/<[^>]+>/g, '').trim(); if (t) posts.push({ circle: cid, fan: attr(pa, 'fan'), by: attr(pa, 'by'), text: t }); return ''; });
+                b.replace(/<post\b([^>]*)>([\s\S]*?)<\/post>/gi, (__, pa, pt) => { const t = pt.replace(/<[^>]+>/g, '').trim(); if (t) posts.push({ circle: cid, fan: attr(pa, 'fan'), by: attr(pa, 'by'), kind: attr(pa, 'kind'), text: t }); return ''; });
                 return '';
             });
             return { fans, posts };
@@ -1653,17 +1675,17 @@ ${bondMarks(p)}</span>`;
         onWeek() { const T = this.trig(); if (T && T.check('week').ok) this.refresh('auto'); },
         html() {
             const r = R(), list = r.circles();
-            if (!ui.circle || !list.some(c => c.id === ui.circle)) ui.circle = list[0] && list[0].id;
+            if (!ui.circle || (ui.circle !== RES_TAB && !list.some(c => c.id === ui.circle))) ui.circle = list[0] && list[0].id;
             const cur = list.find(c => c.id === ui.circle);
             const T = this.trig(), cfg = T ? T.cfg() : null, stt = T ? T.status() : null;
-            const side = list.map((c, i) => `<button type="button" class="rawa-cc-item${c.id === ui.circle ? ' is-on' : ''}" data-circle="${esc(c.id)}">
+            const side = `<button type="button" class="rawa-cc-item is-res${ui.circle === RES_TAB ? ' is-on' : ''}" data-circle="${RES_TAB}"><span class="rawa-cc-rank">${fa('fa-table-list')}</span><span class="rawa-cc-name"><b>資源帳</b><small>公司內部的數字</small></span><span></span></button>` + list.map((c, i) => `<button type="button" class="rawa-cc-item${c.id === ui.circle ? ' is-on' : ''}" data-circle="${esc(c.id)}">
 <span class="rawa-cc-rank">${i + 1}</span><span class="rawa-cc-name"><b>${esc(c.name)}</b><small>${c.group ? '團體星圈' : '個人星圈' + (c.route ? '・' + esc(c.route.name) : '')}</small></span><span class="rawa-cc-n">${c.fans.toLocaleString()}</span></button>`).join('');
             const fans = cur ? r.circleFans(cur.id) : [];
             const posts = cur ? r.circlePosts(cur.id) : [];
-            const postHtml = posts.length ? posts.map(p => {
+            const postHtml = ui.circle === RES_TAB ? '' : posts.length ? posts.map(p => {
                 const h = hashOf(p.by);
-                return `<article class="rawa-post${p.fan ? ' is-big' : ''}"><span class="rawa-post-av c${h % 5}">${esc(String(p.by).slice(0, 1))}</span>
-<div><div class="rawa-post-who"><b>${esc(p.by)}</b>${p.tag ? `<em class="is-big">${esc(p.tag)}</em>` : '<span>路人</span>'}<span class="rawa-post-wk">第 ${p.week} 週</span></div>
+                return `<article class="rawa-post${p.fan ? ' is-big' : ''}${p.kind === 'table' ? ' is-table' : ''}"><span class="rawa-post-av c${h % 5}">${esc(String(p.by).slice(0, 1))}</span>
+<div><div class="rawa-post-who"><b>${esc(p.by)}</b>${p.kind === 'table' ? `<em class="is-table">${fa('fa-table-list')}拉表</em>` : ''}${p.tag ? `<em class="is-big">${esc(p.tag)}</em>` : '<span>路人</span>'}<span class="rawa-post-wk">第 ${p.week} 週</span></div>
 <p>${esc(p.text)}</p><div class="rawa-post-ft"><span>${fa('fa-comment')} ${p.replies}</span><span>${fa('fa-heart')} ${p.likes}</span></div></div></article>`;
             }).join('') : `<p class="rawa-web-empty">${cur && cur.fans ? '還沒有人在這裡發文。按「刷新星圈」看看粉絲在聊什麼。' : '粉絲還太少，這個圈還沒熱起來。'}</p>`;
             const auto = cfg && cfg.mode === 'auto';
@@ -1673,7 +1695,7 @@ ${auto ? `<label>機率<input type="number" min="0" max="100" step="10" value="$
 <button type="button" class="rawa-btn is-gold rawa-cc-go" data-cc-refresh ${this.busy ? 'disabled' : ''}>${fa('fa-rotate')}${this.busy ? '刷新中…' : '刷新星圈'}</button></div>
 ${this.note ? `<p class="rawa-cc-note">${esc(this.note)}</p>` : ''}${ctl}
 <div class="rawa-cc"><nav class="rawa-cc-list">${side}</nav><div class="rawa-cc-feed">
-${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f.persona)}"><b>${esc(f.handle)}</b>${esc(f.tag)}</span>`).join('')}</div>` : ''}${postHtml}</div></div>`;
+${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f.persona)}"><b>${esc(f.handle)}</b>${esc(f.tag)}</span>`).join('')}</div>` : ''}${postHtml}</div></div>`;
         },
     };
 
@@ -1777,8 +1799,11 @@ ${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f
         const big = el.querySelector('.rawa-show-big');
         if (big) big.remove();
         const ss = st.showcase;
+        if (!ss && !st.members.some(m => m.id === ui.showCenter)) ui.showCenter = r.showCenterDefault();
+        placeShowDolls(ss ? ss.center : ui.showCenter);
         if (!ss) {
             panel.innerHTML = `<p class="rawa-note">定稿：${st.demo.final === 'stage' ? '舞台版' : '清唱版'}。播出中會碰到三個狀況，每次選一種處理方式。</p>
+${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${st.members.map(m => `<button type="button" class="rawa-show-cbtn${m.id === ui.showCenter ? ' is-on' : ''}" data-show-center="${esc(m.id)}" aria-pressed="${m.id === ui.showCenter}">${esc(m.name)}</button>`).join('')}<small>站中間的人多拿舞台粉，資源帳記一次中心。</small></div>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="show-close">先不要</button><button type="button" class="rawa-btn is-rose" data-act="show-start">${fa('fa-circle')}開始正式播出</button></div>`;
             return;
         }
@@ -1794,6 +1819,14 @@ ${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f
         panel.innerHTML = `<p class="rawa-note">${res.passed ? '正式出道！之後每週照粉絲數拿版稅，品牌大案也會找上門。' : '差一點，回排練室再磨兩週。'}</p>
 <div class="rawa-sum"><div>公演收入<b class="is-good">+${money(res.money)}</b></div><div>新增粉絲<b>+${res.fans}</b></div></div>
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="show-finish">${fa('fa-house')}回到公司</button></div>`;
+    }
+    // 公演的小人：站中間那位排正中，其他人照原本順序排兩邊
+    function placeShowDolls(centerId) {
+        const n = showDolls.length;
+        if (!n) return;
+        const others = showDolls.filter(s => s.m.id !== centerId), mid = showDolls.find(s => s.m.id === centerId);
+        const order = mid ? others.slice(0, Math.floor((n - 1) / 2)).concat([mid], others.slice(Math.floor((n - 1) / 2))) : showDolls.slice();
+        order.forEach((s, i) => { s.el.style.left = (n === 1 ? 50 : 14 + i * (72 / (n - 1))) + '%'; s.el.style.bottom = s === mid ? '17%' : (i % 2 ? '8%' : '12%'); s.el.classList.toggle('is-center', s === mid); });
     }
     function drawShow(t) {
         showDolls.forEach(s => {
@@ -1846,6 +1879,8 @@ ${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f
         if (pk) { ui.projKind = pk.dataset.projKind; openProj(); return; }
         const pm = t.closest('[data-proj-m]');
         if (pm) { const id = pm.dataset.projM; ui.projPick = ui.projPick.includes(id) ? ui.projPick.filter(x => x !== id) : ui.projPick.concat(id); openProj(); return; }
+        const scb = t.closest('[data-show-center]');
+        if (scb) { ui.showCenter = scb.dataset.showCenter; openShow(); return; }
         const cc = t.closest('[data-circle]');
         if (cc) { ui.circle = cc.dataset.circle; openLaptop('circle'); return; }
         if (t.closest('[data-cc-refresh]')) { Circle.refresh('manual'); return; }
@@ -1938,7 +1973,7 @@ ${fans.length ? `<div class="rawa-cc-fans">${fans.map(f => `<span title="${esc(f
             case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; ui.home = true; renderAll(); break;
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
-            case 'show-start': r.showStart(); openShow(); break;
+            case 'show-start': r.showStart(ui.showCenter); openShow(); break;
             case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDolls.length = 0; break; }
             case 'show-finish': { r.showFinish(); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDolls.length = 0; renderAll(); break; }
         }

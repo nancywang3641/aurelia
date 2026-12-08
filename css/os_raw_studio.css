@@ -316,3 +316,15 @@
 .rsd-disc em { position: absolute; right: 8px; top: 6px; font-style: normal; font-family: var(--rawa-serif); font-size: 22px; color: var(--rawa-gold); text-shadow: 0 1px 4px #000c; }
 .rsd-disc i { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 3px; background: var(--rawa-gold); color: #2a1620; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
 .rsd-disc.is-main { border-color: var(--rawa-gold); }
+/* 誰唱哪段（12-09）：歌詞紙上面、CD 盒底下一排小格，點一格換下一個人；段落標題後面跟著寫是誰 */
+.rsd-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 18px 10px; }
+.rsd-out .rsd-parts { width: min(540px, 100%); box-sizing: border-box; padding: 0; justify-content: center; }
+.rsd-parts-t { flex-basis: 100%; font-size: 12px; color: #8a5a6f; }
+.rsd-out .rsd-parts-t { text-align: center; color: var(--rawa-cream); opacity: .8; }
+.rsd-part { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; min-width: 64px; padding: 4px 10px; border-radius: 8px; background: #fbf3e8; border: 1px solid #d8b27a; color: #3d2532; text-align: left; line-height: 1.25; }
+button.rsd-part { cursor: pointer; }
+button.rsd-part:hover { background: #f3d9c2; }
+.rsd-part small { font-size: 11px; color: #8a5a6f; letter-spacing: .05em; }
+.rsd-part b { font-size: 14px; color: #8e2c40; }
+.rsd-parts.is-locked .rsd-part { opacity: .9; }
+.rsd-sec em { font-style: normal; letter-spacing: 0; color: #8e2c40; }
