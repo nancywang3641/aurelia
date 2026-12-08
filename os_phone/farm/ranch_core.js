@@ -128,9 +128,12 @@
     }
     // 體力跟農場同一份（state.stamina）
     function staminaOf(state) { return state.stamina == null ? STAMINA_MAX_FALLBACK : state.stamina; }
-    function tired(state, cost) { return staminaOf(state) < cost; }
-    function spend(state, cost) { state.stamina = Math.max(0, staminaOf(state) - cost); }
-    function tiredResult(cost) { return result(false, 'tired', '體力不夠了（這件事要 ' + cost + ' 點），明天再做。'); }
+    // 自己做事扣的體力倍率（12-08 花園住戶 1.5，garden.js 叫 setCostMul 設；沒設＝1，奧瑞亞自己那塊地不變）。無條件進位
+    var COST_MUL = 1;
+    function eff(c) { return COST_MUL === 1 ? c : Math.ceil(c * COST_MUL - 1e-9); }
+    function tired(state, cost) { return staminaOf(state) < eff(cost); }
+    function spend(state, cost) { state.stamina = Math.max(0, staminaOf(state) - eff(cost)); }
+    function tiredResult(cost) { return result(false, 'tired', '體力不夠了（這件事要 ' + eff(cost) + ' 點），明天再做。'); }
 
     // 幾號照同一種的先來後到算，小的也算一個號（10-10 試玩：小雞長大那天插進大雞的號，後面的大雞全部往後挪一號）
     function label(animal, list) {
@@ -718,6 +721,8 @@
     }
 
     return {
+        setCostMul: function (m) { COST_MUL = m > 0 ? m : 1; },
+        costOf: function (c) { return eff(c); },
         ANIMALS: ANIMALS, ANIMAL_IDS: ANIMAL_IDS, PETS: PETS, PRODUCTS: PRODUCTS, PRODUCT_IDS: PRODUCT_IDS, CROP_NAMES: CROP_NAMES,
         TOOLS: TOOLS, MEDICINE_PRICE: MEDICINE_PRICE, HAY_PRICE: HAY_PRICE, PORTIONS_PER_CROP: PORTIONS_PER_CROP, GOOD_MULT: GOOD_MULT,
         WATER_MAX: WATER_MAX, DIRTY_AT: DIRTY_AT, WEED_CAP: WEED_CAP, RUNAWAY_DAYS: RUNAWAY_DAYS, BREED_STREAK: BREED_STREAK, COST: COST,
