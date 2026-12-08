@@ -179,15 +179,39 @@
     //   預設收起來，要找丹修東西時在「今天」頁最下面打開（小斐 11-17 新玩家檢查第 1 條）。訊息照樣在背景收，打開就看得到之前的
     const K_DEV = 'aurelia_dsh_devmsg';
     function _devOn() { try { return localStorage.getItem(K_DEV) === '1'; } catch (e) { return false; } }
+    // 分頁＝共用視差底的「軸＋節點」（css/aurelia_pxbase.css 的 .pxb-tabs）：一條底線、每格一顆淡節點、選到那格一段金線滑過去
     function _tabsHtml() {
-        return Object.keys(TAB_NAME).filter(function (k) { return k !== 'msg' || _devOn(); }).map(function (k) {
-            return '<button class="dsh-tab' + (k === _tab ? ' on' : '') + '" data-tab="' + k + '">' + TAB_NAME[k] + '</button>';
+        return '<i class="pxb-tink" aria-hidden="true"></i>' + Object.keys(TAB_NAME).filter(function (k) { return k !== 'msg' || _devOn(); }).map(function (k) {
+            return '<button type="button" role="tab" class="dsh-tab pxb-tab' + (k === _tab ? ' on is-on' : '') + '" data-tab="' + k + '">' + TAB_NAME[k] + '</button>';
         }).join('');
     }
     function _bindTabs() {
         _root.querySelectorAll('.dsh-tab').forEach(function (b) {
             b.onclick = function () { _switch(b.dataset.tab); };
         });
+        _tabsInk(false);
+    }
+    function _tabsInk(anim) {
+        const PX = win.PxBase || window.PxBase;
+        const el = _root && _root.querySelector('.dsh-tabs');
+        if (PX && PX.tabsPlace && el) PX.tabsPlace(el, anim);
+    }
+    // 窗底那層很淡的點線網格：照窗的大小畫，內容一變高矮就重畫（同一個 seed，線不會亂跳）
+    let _netSeed = 0, _netH = 0, _netRo = null, _netRaf = 0;
+    function _net() {
+        const PX = win.PxBase || window.PxBase;
+        const book = _root && _root.querySelector('.dsh-book');
+        if (!PX || !book) return;
+        const h = book.clientHeight;
+        if (_netSeed && Math.abs(h - _netH) < 2) return;
+        _netH = h;
+        _netSeed = PX.mountNet(book, _netSeed);
+    }
+    function _footHtml() {
+        const PX = win.PxBase || window.PxBase;
+        if (!PX) return '';
+        const t = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
+        return PX.foot({ name: 'NEXUS CONSOLE', mid: 'DAY ' + t.getFullYear() + '.' + p2(t.getMonth() + 1) + '.' + p2(t.getDate()), end: 'SYS —' });
     }
 
     function open() {
@@ -197,19 +221,32 @@
         if (_tab === 'msg' && !_devOn()) _tab = 'today';
         _root = d.createElement('div');
         _root.id = 'dsh-root';
+        // 外框照共用的視差底（core/aurelia_pxbase.js）：標題左邊一根軸、分頁軸＋節點、窗底狀態列、底下很淡的網格；大廳白藍那組皮在 css/os_dashboard.css
+        const PX = win.PxBase || window.PxBase;
+        _netSeed = 0; _netH = 0;
         _root.innerHTML =
-            '<div class="dsh-book">' +
-            '  <button class="dsh-close" title="關閉"><i class="fa-solid fa-xmark"></i></button>' +
-            '  <div class="dsh-title-row"><div class="dsh-wing"></div><h1 class="dsh-h1">控制台<span class="dsh-ver" id="dsh-ver" title="這台裝置現在跑的版本"></span><button type="button" class="dsh-upd" id="dsh-upd" hidden><i class="fa-solid fa-arrows-rotate"></i><span>有新版</span></button></h1><div class="dsh-wing r"></div></div>' +
+            '<div class="dsh-book pxb-win">' +
+            '  <button class="dsh-close pxb-btn is-ic" title="關閉"><i class="fa-solid fa-xmark"></i></button>' +
+            '  <div class="dsh-title-row">' + (PX ? PX.title('控制台', 'Console') : '<h1 class="dsh-h1">控制台</h1>') +
+            '<span class="dsh-ver" id="dsh-ver" title="這台裝置現在跑的版本"></span><button type="button" class="dsh-upd" id="dsh-upd" hidden><i class="fa-solid fa-arrows-rotate"></i><span>有新版</span></button></div>' +
             // 授權那一行（11-26「我只是不想別人賣入口」）：付費拿到的人一打開就看得到。全文在專案根目錄 LICENSE
             '  <div class="dsh-free">本作免費發佈，禁止販售與收費代裝。付費取得者請向賣家要求退款。</div>' +
             '  <div class="dsh-head">' +
-            '    <div class="dsh-tabs">' + _tabsHtml() + '</div>' +
+            '    <div class="dsh-tabs pxb-tabs" role="tablist">' + _tabsHtml() + '</div>' +
             '    <div class="dsh-pill" id="dsh-pill"><i class="fa-solid fa-bolt"></i><span>—</span></div>' +
             '  </div>' +
             '  <div class="dsh-page" id="dsh-page"></div>' +
+            _footHtml() +
             '</div>';
         d.body.appendChild(_root);
+        // 記錄展開、新的一筆進來、換頁都會讓窗變高變矮：量到大小變了才重畫網格（一幀最多一次）
+        try {
+            const book = _root.querySelector('.dsh-book');
+            if (PX && book && win.ResizeObserver) {
+                _netRo = new win.ResizeObserver(function () { if (!_netRaf) _netRaf = requestAnimationFrame(function () { _netRaf = 0; _net(); }); });
+                _netRo.observe(book);
+            }
+        } catch (e) {}
         _root.querySelector('.dsh-close').onclick = close;
         _root.addEventListener('click', function (e) { if (e.target === _root) close(); });
         _bindTabs();
@@ -234,13 +271,16 @@
             } catch (e) {}
             _hook = null;
         }
+        if (_netRo) { try { _netRo.disconnect(); } catch (e) {} _netRo = null; }
+        if (_netRaf) { cancelAnimationFrame(_netRaf); _netRaf = 0; }
         if (_root) { try { _root.remove(); } catch (e) {} _root = null; }
     }
     function _switch(tab) {
         _tab = tab;
         _cacheGrp = '';   // 換書籤回來，緩存頁從總覽開始
         if (!_root) return;
-        _root.querySelectorAll('.dsh-tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === _tab); });
+        _root.querySelectorAll('.dsh-tab').forEach(function (t) { const on = t.dataset.tab === _tab; t.classList.toggle('on', on); t.classList.toggle('is-on', on); });
+        _tabsInk(true);
         _root.scrollTop = 0;
         _render();
     }
@@ -265,6 +305,8 @@
             const r = await fetch(base.replace(/\/$/, '') + '/sw.js?ver=' + Date.now(), { cache: 'no-store' });
             const m = /CACHE_VERSION\s*=\s*(\d+)/.exec(await r.text());
             el.textContent = m ? ('v' + m[1]) : '';
+            const fe = _root && _root.querySelector('.pxb-foot .end');
+            if (fe && m) fe.textContent = 'SYS v' + m[1];
         } catch (e) { el.textContent = ''; }
     }
 
@@ -478,6 +520,7 @@
         else if (_tab === 'log') _renderLogs(page);
         else _renderMsgs(page);
         _updatePill();
+        _net();
     }
 
     async function _updatePill() {

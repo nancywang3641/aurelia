@@ -7,6 +7,7 @@
 //   foot(parts)          窗底狀態列的 HTML：{ name, mid, end }
 //   list(rowsHtml)       清單外框：直軸、會滑的金點、直的螺旋
 //   listPlace(list, o)   把金點放到 .pxb-li.is-on；o.from＝上一次的位置（數字）就從那裡滑過來、拖螺旋；回傳這次的位置
+//   tabsPlace(tabs, anim) 分頁底下那段金線對到 .pxb-tab.is-on；anim＝滑過去（換格時），不給＝直接放好（剛打開）
 // 不跑計時器、不常駐動畫：網格是一張靜態 SVG，金點和螺旋只在換列那一下動。
 // =========================================================
 (function () {
@@ -85,7 +86,20 @@
         return ty;
     }
 
-    const api = { net, mountNet, title, foot, list, listPlace };
+    function tabsPlace(el, anim) {
+        if (!el) return;
+        const b = el.querySelector(':scope > .pxb-tab.is-on');
+        let ink = el.querySelector(':scope > .pxb-tink');
+        if (!ink) { el.insertAdjacentHTML('afterbegin', '<i class="pxb-tink" aria-hidden="true"></i>'); ink = el.firstElementChild; anim = false; }
+        ink.hidden = !b;
+        if (!b) return;
+        el.classList.toggle('no-anim', !anim);
+        el.style.setProperty('--pxb-tx', b.offsetLeft + 'px');
+        el.style.setProperty('--pxb-tw', b.offsetWidth + 'px');
+        if (!anim) { void el.offsetWidth; el.classList.remove('no-anim'); }
+    }
+
+    const api = { net, mountNet, title, foot, list, listPlace, tabsPlace };
     win.PxBase = api;
     if (win !== window) window.PxBase = api;
 })();

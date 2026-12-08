@@ -3,7 +3,7 @@
  * 底＝骨架和記號：很淡的點線網格、窗底狀態列、標題左邊一根軸、一般按鈕圓角＋節點、清單一列用直軸串節點。
  * 皮＝各遊戲自己給一組 --pxb-* 顏色（寫在各自的 CSS），金色 --pxb-lit 全部遊戲同一個，只給選到的／主要的／正在進行的。
  * 程式那半在 core/aurelia_pxbase.js（PxBase：網格、標題、狀態列、清單換列）。
- * 原型在 參考資料/CONTAINER_LAB.html；輸入框、分頁、提示條還沒有窗用到，用到時再從那裡搬過來。
+ * 原型在 參考資料/CONTAINER_LAB.html；輸入框、提示條還沒有窗用到，用到時再從那裡搬過來。
  * ========================================================= */
 :root { --pxb-lit: #f4c06a; }
 .pxb-win {
@@ -52,6 +52,20 @@
 .pxb-btn.is-main:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--pxb-lit); }
 .pxb-btn.is-ic { padding: 0; width: 40px; border-radius: 8px; } .pxb-btn.is-ic::before { display: none; }
 
+/* ── 分頁：一條底線軸，每格底下一顆淡節點；選到的那格底下一段金線帶一顆亮金點，換格時滑過去（PxBase.tabsPlace 量位置）
+ * 結構：.pxb-tabs > i.pxb-tink ＋ button.pxb-tab（選到的 .is-on） */
+.pxb-tabs { position: relative; display: flex; align-items: flex-end; gap: 2px; min-width: 0; }
+.pxb-tabs::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, var(--pxb-axis), color-mix(in srgb, var(--pxb-axis) 10%, transparent)); opacity: .7; }
+.pxb-tab { position: relative; z-index: 1; height: 36px; padding: 0 14px; border: 0; background: none; color: var(--pxb-ink2); font: 500 14px/1 "Noto Sans TC", sans-serif; letter-spacing: .06em; cursor: pointer; white-space: nowrap; transition: color .2s; }
+.pxb-tab:hover { color: var(--pxb-ink); }
+.pxb-tab.is-on { color: var(--pxb-ink); font-weight: 700; }
+.pxb-tab::after { content: ""; position: absolute; left: 50%; bottom: -2px; width: 5px; height: 5px; translate: -50% 0; border-radius: 50%; background: var(--pxb-axis); opacity: .55; transition: opacity .2s; }
+.pxb-tab.is-on::after { opacity: 0; }
+.pxb-tabs > .pxb-tink { position: absolute; z-index: 2; bottom: -.5px; left: var(--pxb-tx, 0px); width: var(--pxb-tw, 0px); height: 2px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--pxb-lit) 50%, transparent); transition: left .45s cubic-bezier(.5, 0, .2, 1), width .45s cubic-bezier(.5, 0, .2, 1); }
+.pxb-tabs.no-anim > .pxb-tink { transition: none; }
+.pxb-tabs > .pxb-tink::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; translate: -50% -50%; border-radius: 50%; background: var(--pxb-lit); box-shadow: 0 0 8px 1px var(--pxb-lit); }
+
 /* ── 清單一列：左邊一根直軸把每一列串起來，每列一顆淡節點；選到的那列節點亮金、一小段金線接過去。
  * 換列時金點沿軸滑過去，身後拖一段直的螺旋（往下尾巴在上、往上在下），尾巴跟著速度收、比節點晚一點收完。
  * 節點的高度預設在一列正中，列很高（會展開）的用 --pxb-nodey 指到那一列頂端那排的中間。 */
@@ -81,5 +95,6 @@
 
 @media (prefers-reduced-motion: reduce) {
     .pxb-list { transition: none; }
+    .pxb-tabs > .pxb-tink { transition: none; }
     .pxb-list.is-moving > .pxb-hxv { animation: none; }
 }

@@ -1,6 +1,7 @@
 /* ================================================================
    os_dashboard.css —— 控制台（大廳 dock 開啟的獨立窗口）
-   白藍視差皮：白理石八角面板 ＋ 深藍 ＋ 金線（同房產手帳／入場精靈）
+   外框走共用的視差底（css/aurelia_pxbase.css：標題左邊一根軸、分頁軸＋節點、圓角細框按鈕、窗底狀態列、很淡的網格），
+   這裡只給大廳白藍那組皮（--pxb-*）和控制台自己的內容格子。12-09 換掉原本的八角白理石面板＋◆菱形標題。
    🚨 窗口掛在酒館 body 底下，主題的全域 h1/b/button/select 樣式會蓋進來，
       所以顏色與字體一律明寫，該加 !important 的加。
    ================================================================ */
@@ -29,49 +30,43 @@
     margin: auto;
     min-height: min(calc(100dvh - 76px), 820px);
     background: linear-gradient(178deg, #ffffff 0%, #fbfcfe 55%, #f4f6fb 100%);
-    clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 22px),
-                       calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px);
-    box-shadow: 0 14px 40px rgba(31, 58, 104, .4);
-    padding: 26px 40px 34px;
+    border-radius: 18px;
+    box-shadow: 0 14px 40px rgba(31, 58, 104, .4), inset 0 0 0 1px rgba(42, 74, 128, .16);
+    overflow: hidden;
+    padding: 26px 40px 0;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     gap: 15px;
 }
-.dsh-book::before {
-    content: "";
-    position: absolute;
-    top: 8px; left: 50%;
-    width: 8px; height: 8px;
-    background: #b9924f;
-    transform: translateX(-50%) rotate(45deg);
-    opacity: .85;
+/* 大廳白藍皮：共用視差底的顏色（金 --pxb-lit 全站同一個，不在這裡改） */
+.dsh-book.pxb-win {
+    --pxb-bg: #ffffff; --pxb-ink: #1f3a68; --pxb-ink2: #6a7fa6; --pxb-line: rgba(42, 74, 128, .22);
+    --pxb-axis: #5f84c4; --pxb-node: #7fa6e6; --pxb-accent: #1f3a68; --pxb-accent-ink: #f4efe3; --pxb-footbg: rgba(238, 243, 251, .9);
 }
+/* 網格墊在最底下，內容疊在上面（關閉鈕自己是 absolute，不動它） */
+.dsh-book.pxb-win > :not(.pxb-net):not(.dsh-close) { position: relative; z-index: 1; }
+.dsh-book.pxb-win > .pxb-net { color: #5f84c4; }
+.dsh-book.pxb-win > .pxb-foot { margin: auto -40px 0; }
 
-.dsh-close {
-    position: absolute;
-    top: 12px; right: 14px;
-    border: none; background: none; cursor: pointer;
-    color: #1e3a76; font-size: 19px; padding: 6px; line-height: 1; z-index: 5;
-}
-.dsh-close:hover { transform: scale(1.12); }
+/* 共用按鈕（.pxb-btn）自己是 position:relative、而且那支 CSS 排在後面：這裡要寫得比它具體才釘得在右上角 */
+.dsh-close, .dsh-book.pxb-win > .dsh-close.pxb-btn { position: absolute; top: 14px; right: 16px; z-index: 5; }
+.dsh-book.pxb-win > .dsh-close.pxb-btn { width: 36px; min-height: 36px; color: #1f3a68 !important; font-size: 16px; }
+/* 白底上兩條串接線比深色皮顯眼，壓淡一點，別搶標題 */
+.dsh-book.pxb-win > .pxb-net .ln { opacity: .12; }
+.dsh-book.pxb-win > .pxb-net .on { opacity: .35; }
 
-/* 標題列：─◆ 控制台 ◆─ */
-.dsh-title-row { width: 100%; display: flex; align-items: center; gap: 16px; margin-top: 4px; }
-.dsh-wing { flex: 1; height: 2px; position: relative; background: linear-gradient(90deg, transparent, rgba(42, 74, 128, .45)); }
-.dsh-wing::after {
-    content: ""; position: absolute; right: -2px; top: 50%;
-    width: 7px; height: 7px; background: #2a4a80; transform: translateY(-50%) rotate(45deg);
-}
-.dsh-wing.r { background: linear-gradient(270deg, transparent, rgba(42, 74, 128, .45)); }
-.dsh-wing.r::after { right: auto; left: -2px; }
-.dsh-ver { font-size: 11px; font-weight: 400; letter-spacing: 0; text-indent: 0; opacity: .55; margin-left: 8px; vertical-align: middle; }
+/* 標題列：共用標題（左邊一根軸從窗頂垂下來、頂端亮金節點）＋版本號＋有新版 */
+.dsh-title-row { display: flex; align-items: flex-end; gap: 10px; margin-top: 4px; padding-right: 48px; }
+.dsh-title-row .pxb-ttl { --pxb-rise: 26px; }
+.dsh-title-row .pxb-ttl b { font-size: 24px; color: #1f3a68 !important; text-shadow: none !important; }
+.dsh-ver { font-size: 11px; font-weight: 400; letter-spacing: .06em; opacity: .55; margin-bottom: 18px; font-family: ui-monospace, Consolas, monospace; }
 /* 標題下面那一行授權聲明（免費、禁止販售） */
-.dsh-free { width: 100%; margin-top: 4px; text-wrap: balance; font-size: 11.5px; line-height: 1.5; color: #7d8aa6; text-align: center; letter-spacing: .04em; }
+.dsh-free { margin-top: -4px; padding-left: 16px; font-size: 11.5px; line-height: 1.5; color: #7d8aa6; letter-spacing: .04em; }
 /* 換新版：酒館鎖號碼載的、而且 main 有更新才出現 */
 .dsh-upd {
-    display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 3px 10px; vertical-align: middle;
+    display: inline-flex; align-items: center; gap: 5px; margin-bottom: 15px; padding: 3px 10px;
     font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0; text-indent: 0; line-height: 1.4;
     color: #fdfdfc; background: #b9924f; border: none; border-radius: 12px; cursor: pointer;
 }
@@ -85,48 +80,39 @@
     text-shadow: none !important;
 }
 
-/* 書籤列 */
-.dsh-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.dsh-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
-.dsh-tab {
-    padding: 7px 24px; background: #fdfdfc; border: 1.5px solid rgba(42, 74, 128, .35); border-radius: 22px;
-    font-size: 14.5px; letter-spacing: .25em; text-indent: .25em; cursor: pointer; white-space: nowrap;
-    font-family: inherit; color: #1f3a68;
-}
-.dsh-tab.on { background: linear-gradient(180deg, #2c4a7e, #1e3554); color: #f4efe3; border-color: #1e3554; }
+/* 分頁列：共用的軸＋節點（.pxb-tabs）＋右邊今天幾次 */
+.dsh-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dsh-tabs.pxb-tabs { flex: 1 1 auto; }
+.dsh-book.pxb-win .dsh-tab.pxb-tab { color: #6a7fa6 !important; font-size: 14.5px; letter-spacing: .2em; }
+.dsh-book.pxb-win .dsh-tab.pxb-tab.is-on, .dsh-book.pxb-win .dsh-tab.pxb-tab:hover { color: #1f3a68 !important; }
 .dsh-pill {
-    display: flex; align-items: center; gap: 7px; padding: 6px 16px; background: #fdfdfc;
-    border: 1px solid rgba(42, 74, 128, .35); border-radius: 20px; font-size: 14px; font-weight: 700;
-    color: #1f3a68;
+    display: flex; align-items: center; gap: 7px; padding: 6px 14px 6px 12px; margin-bottom: 4px; background: rgba(255, 255, 255, .8);
+    box-shadow: inset 0 0 0 1px rgba(42, 74, 128, .22); border-radius: 10px; font: 12px/1.2 ui-monospace, Consolas, monospace;
+    letter-spacing: .08em; color: #1f3a68;
 }
-.dsh-pill i { color: #b9924f; }
+.dsh-pill i { color: #f4c06a; }
 
 .dsh-page { width: 100%; display: flex; flex-direction: column; gap: 14px; }
 
-/* 段落標：─◆ 名 ◆─ */
-.dsh-sec { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
-.dsh-sec .d { flex: 1; height: 1.2px; position: relative; background: linear-gradient(90deg, transparent, rgba(42, 74, 128, .4)); }
-.dsh-sec .d::after {
-    content: ""; position: absolute; right: 0; top: 50%;
-    width: 5px; height: 5px; background: #2a4a80; transform: translateY(-50%) rotate(45deg);
-}
-.dsh-sec .d.r { background: linear-gradient(270deg, transparent, rgba(42, 74, 128, .4)); }
-.dsh-sec .d.r::after { right: auto; left: 0; }
+/* 段落標：● 名稱 ─────（前面一顆節點、後面一條往右淡掉的線；markup 照舊三格，左邊那格不用了） */
+.dsh-sec { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.dsh-sec .d:first-child { display: none; }
+.dsh-sec b::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 10px; border-radius: 50%; background: #5f84c4; vertical-align: middle; translate: 0 -1px; }
+.dsh-sec .d.r { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(95, 132, 196, .55), rgba(95, 132, 196, 0)); }
 .dsh-sec b {
-    font-size: 15px; letter-spacing: .3em; text-indent: .3em; white-space: nowrap;
+    font-size: 14px; letter-spacing: .24em; white-space: nowrap;
     color: #1f3a68 !important; text-shadow: none !important; font-family: inherit;
 }
 
 /* ── 今天：四張大數字 ── */
 .dsh-stats { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .dsh-stat {
-    position: relative; background: #fdfdfc; border: 1.5px solid rgba(42, 74, 128, .5); border-radius: 6px;
+    position: relative; background: rgba(255, 255, 255, .86); border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(42, 74, 128, .22);
     padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
 }
-.dsh-stat::before, .dsh-stat::after { content: ""; position: absolute; width: 11px; height: 11px; pointer-events: none; }
-.dsh-stat::before { top: 3px; left: 3px; border-top: 3px solid #2a4a80; border-left: 3px solid #2a4a80; }
-.dsh-stat::after { bottom: 3px; right: 3px; border-bottom: 3px solid #2a4a80; border-right: 3px solid #2a4a80; }
-.dsh-stat-k { font-size: 12px; letter-spacing: .18em; color: #46639b; }
+/* 名稱前一顆淡節點（跟按鈕、分頁同一種記號） */
+.dsh-stat-k { font-size: 12px; letter-spacing: .18em; color: #46639b; display: flex; align-items: center; gap: 8px; }
+.dsh-stat-k::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #5f84c4; opacity: .65; flex: none; }
 .dsh-stat-v { font-size: 28px; font-weight: 700; line-height: 1.15; color: #1f3a68; word-break: break-all; }
 .dsh-stat-v small { font-size: 13px; font-weight: 400; margin-left: .3em; color: #46639b; }
 .dsh-stat-sub { font-size: 11.5px; color: #7d8aa6; letter-spacing: .04em; }
@@ -227,12 +213,17 @@
 .dsh-crow-b { color: #46639b; overflow-wrap: anywhere; }
 
 .dsh-btn {
-    padding: 5px 15px; background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .45); border-radius: 18px;
+    /* 共用視差底的一般按鈕：圓角 10 細框、字前一顆淡節點；主要的（solid）塗深藍、節點亮金 */
+    position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
+    padding: 5px 15px 5px 24px; background: rgba(255, 255, 255, .85); border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(42, 74, 128, .3);
     color: #1f3a68 !important; font-family: inherit; font-size: 12.5px; letter-spacing: .1em; cursor: pointer;
 }
-.dsh-btn:hover { background: #eef2fa; }
-.dsh-btn.solid { background: linear-gradient(180deg, #2c4a7e, #1e3554); color: #f4efe3 !important; border-color: #1e3554; }
-.dsh-btn.warn { border-color: rgba(168, 68, 52, .5); color: #a84434 !important; }
+.dsh-btn::before { content: ""; position: absolute; left: 11px; top: 50%; width: 5px; height: 5px; translate: 0 -50%; border-radius: 50%; background: #5f84c4; opacity: .6; }
+.dsh-btn:hover { box-shadow: inset 0 0 0 1px #5f84c4; }
+.dsh-btn.solid { background: #1f3a68; color: #f4efe3 !important; box-shadow: none; }
+.dsh-btn.solid::before { background: #f4c06a; opacity: 1; box-shadow: 0 0 6px 1px #f4c06a; }
+.dsh-btn.warn { box-shadow: inset 0 0 0 1px rgba(168, 68, 52, .45); color: #a84434 !important; }
+.dsh-btn.warn::before { background: #a84434; }
 .dsh-actions { width: 100%; display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
 .dsh-actions .sp { flex: 1; }
 .dsh-note { font-size: 12.5px; color: #7d8aa6; letter-spacing: .1em; }
@@ -248,10 +239,12 @@
 /* ── 記錄頁 ── */
 .dsh-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .dsh-chip {
-    padding: 4px 14px; background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .3); border-radius: 18px;
+    position: relative; padding: 4px 13px 4px 22px; background: rgba(255, 255, 255, .85); border: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(42, 74, 128, .26);
     font-size: 12.5px; color: #1f3a68; cursor: pointer; font-family: inherit; letter-spacing: .1em;
 }
-.dsh-chip.on { background: linear-gradient(180deg, #2c4a7e, #1e3554); color: #f4efe3; border-color: #1e3554; }
+.dsh-chip::before { content: ""; position: absolute; left: 10px; top: 50%; width: 4px; height: 4px; translate: 0 -50%; border-radius: 50%; background: #5f84c4; opacity: .6; }
+.dsh-chip.on { background: #1f3a68; color: #f4efe3; box-shadow: none; }
+.dsh-chip.on::before { background: #f4c06a; opacity: 1; box-shadow: 0 0 5px 1px #f4c06a; }
 
 .dsh-logs { width: 100%; display: flex; flex-direction: column; gap: 7px; }
 .dsh-log { background: #fdfdfc; border: 1px solid rgba(42, 74, 128, .28); border-radius: 8px; overflow: hidden; }
@@ -300,9 +293,13 @@
 /* ── 手機 ── */
 @media (max-width: 760px) {
     #dsh-root { padding: 12px 8px 30px; }
-    .dsh-book { padding: 20px 16px 26px; gap: 12px; min-height: min(calc(100dvh - 42px), 760px); }
-    .dsh-h1 { font-size: 21px; letter-spacing: .25em; text-indent: .25em; }
-    .dsh-tab { padding: 6px 15px; font-size: 13px; letter-spacing: .15em; text-indent: .15em; }
+    .dsh-book { padding: 20px 16px 0; gap: 12px; min-height: min(calc(100dvh - 42px), 760px); }
+    .dsh-book.pxb-win > .pxb-foot { margin: auto -16px 0; }
+    .dsh-close, .dsh-book.pxb-win > .dsh-close.pxb-btn { top: 10px; right: 10px; }
+    .dsh-title-row { padding-right: 44px; flex-wrap: wrap; }
+    .dsh-title-row .pxb-ttl { --pxb-rise: 20px; }
+    .dsh-title-row .pxb-ttl b { font-size: 20px; }
+    .dsh-book.pxb-win .dsh-tab.pxb-tab { padding: 0 11px; font-size: 13.5px; letter-spacing: .12em; }
     .dsh-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
     .dsh-stat-v { font-size: 23px; }
     .dsh-hit { height: 120px; }
