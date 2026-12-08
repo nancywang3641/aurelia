@@ -20,19 +20,20 @@
     const FAL_APP = 'fal-ai/lyria3/pro', FAL_BASE = 'fal-ai/lyria3';
 
     // 第一幕：靈感卡（不叫模型，從這裡抽三張）
+    // 第一幕：靈感卡＝一種情緒（不是一個場面）。寫場面的話，TRI 會照著把那件事描述一遍，歌就變成在交代經過
     const SPARKS = [
-        { k: 'lasttrain', t: '末班車', fa: 'fa-train-subway', en: 'missing the last train home, empty platform at midnight' },
-        { k: 'rooftop', t: '天台的雨', fa: 'fa-cloud-rain', en: 'rain on a rooftop, waiting for someone who is late' },
-        { k: 'firststage', t: '第一次上台前', fa: 'fa-door-open', en: 'the minute before going on stage for the first time' },
-        { k: 'mirror', t: '練習室的鏡子', fa: 'fa-person-rays', en: 'practicing alone in front of the practice room mirror at 3am' },
-        { k: 'store', t: '凌晨的便利商店', fa: 'fa-store', en: 'a convenience store at dawn, the only lit place on the street' },
-        { k: 'notenough', t: '被說不夠好的那天', fa: 'fa-heart-crack', en: 'the day someone said you were not good enough' },
-        { k: 'lightsout', t: '宿舍熄燈後', fa: 'fa-moon', en: 'whispering in the dorm after lights out' },
-        { k: 'firework', t: '夏天最後的煙火', fa: 'fa-wand-sparkles', en: 'the last fireworks of summer' },
-        { k: 'wrongstop', t: '坐過頭的那一站', fa: 'fa-signs-post', en: 'missing your stop and walking back the long way' },
-        { k: 'unsent', t: '沒送出的訊息', fa: 'fa-comment-slash', en: 'a message typed and never sent' },
-        { k: 'fanletter', t: '第一封粉絲信', fa: 'fa-envelope-open-text', en: 'reading the first fan letter' },
-        { k: 'busstop', t: '雨天的公車站', fa: 'fa-umbrella', en: 'sharing an umbrella at a bus stop' },
+        { k: 'lasttrain', t: '不甘心', fa: 'fa-fire', en: 'quiet, stubborn frustration that refuses to give up' },
+        { k: 'rooftop', t: '想念一個人', fa: 'fa-cloud-rain', en: 'missing someone you are not supposed to call' },
+        { k: 'firststage', t: '上台前的心跳', fa: 'fa-door-open', en: 'nervous excitement the second before stepping into the light' },
+        { k: 'mirror', t: '一個人撐著', fa: 'fa-person-rays', en: 'holding it together alone and not letting anyone see' },
+        { k: 'store', t: '說不出口的喜歡', fa: 'fa-heart', en: 'a crush you cannot say out loud' },
+        { k: 'notenough', t: '被否定後的倔強', fa: 'fa-heart-crack', en: 'defiance after being told you are not good enough' },
+        { k: 'lightsout', t: '偷偷的期待', fa: 'fa-moon', en: 'a secret hope you are scared to say out loud' },
+        { k: 'firework', t: '捨不得結束', fa: 'fa-wand-sparkles', en: 'not wanting a perfect night to end' },
+        { k: 'wrongstop', t: '迷路也沒關係', fa: 'fa-signs-post', en: 'being lost and deciding that is okay' },
+        { k: 'unsent', t: '後悔沒說', fa: 'fa-comment-slash', en: 'regret for the words you never said' },
+        { k: 'fanletter', t: '被需要的溫暖', fa: 'fa-envelope-open-text', en: 'the warmth of finally being needed by someone' },
+        { k: 'busstop', t: '一起就不怕', fa: 'fa-umbrella', en: 'not being afraid as long as we are together' },
     ];
     // 第二幕：卡帶（曲風）。英文是給唱歌那邊的；畫面只看到中文、貼紙顏色和一行感覺（sub，聽起來像什麼場合）。
     //   不標真實歌手和歌名：認得的人太少，也不送去唱歌那邊（Lyria 會擋寫了真實歌手的描述）
@@ -349,7 +350,8 @@
             wishOf() ? '- 經紀人自己寫的（曲風和聲音全照這個）：' + wishOf() : '- 感覺：' + mood + '，速度' + pace + '，' + tape.t + '。',
             '- ' + singers(),
             !many() && crew() ? '- 團員：' + crew() : '',
-            '- 大概在講：' + (sp.life ? '練習生最近的事——' + sp.t : sp.t) + '（當個方向就好，不用照著寫）',
+            '- 這首要唱的情緒：' + sp.t + (sp.heart && sp.heart !== sp.t ? '（' + (sp.who || '他') + '心裡那句：「' + sp.heart + '」）' : '') + '\n'
+                + '  把這份情緒唱出來就好：用唱的人此刻的心情和他會講的話去寫，副歌是這份情緒最想說出口的那一句。這份情緒是怎麼來的、發生了什麼事、在什麼地方，都不用寫進歌裡（寫了歌就變成在交代經過）。',
             wishOf() ? '' : '- 曲風描述的起點：' + soundBase(),
         ].filter(Boolean).join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -449,7 +451,7 @@
                 + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are echoing backing shouts from the other members.' : '')
                 + ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.'
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
-            S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The song is about ' + S.spark.en + '.' : '',
+            S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? 'The whole song carries one feeling: ' + S.spark.en + '.' : '',
             song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus.',
             !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
             !song.lyrics && song.images ? 'Work these concrete images into the verses: ' + song.images.replace(/\s+/g, ' ').trim() + '.' : '',
@@ -495,9 +497,10 @@
     function act1() {
         S.markHint = false;
         setAct(1);
-        const life = pick((S.R.sparks && S.R.sparks()) || [], 3).map(x => ({ k: x.id, life: true, t: x.moment, who: x.who, from: x.from, heart: x.heart }));
+        // 卡面大字是情緒；偶遇寫的舊碎片沒有情緒，拿心裡那句頂上（場面不上卡、也不送 TRI）
+        const life = pick((S.R.sparks && S.R.sparks()) || [], 3).map(x => ({ k: x.id, life: true, t: x.feel || x.heart || x.moment, who: x.who, from: x.from, heart: x.feel ? x.heart : '' }));
         S.cards = life.concat(pick(SPARKS, 3 - life.length));
-        triSay(life.length ? '這幾張是他們最近留下來的。挑一張，歌就寫這個。' : '挑一張。寫歌不用想太多，先有畫面。');
+        triSay(life.length ? '這幾張是他們最近心裡卡著的。挑一張，歌就唱這個感覺。' : '挑一張。歌只要唱一種感覺就夠了。');
         stage(`<div class="rsd-cards">${S.cards.map((c, i) => c.life
             ? `<button type="button" class="rsd-card is-life" data-spark="${i}"><span class="rsd-card-who">${S.esc(c.who)}・${S.esc(c.from)}</span><b>${S.esc(c.t)}</b>${c.heart ? `<q>${S.esc(c.heart)}</q>` : ''}</button>`
             : `<button type="button" class="rsd-card" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
@@ -988,7 +991,7 @@
         const user = [
             '這首：《' + (song.title || '首張 Demo') + '》，新人' + (st.team === 'girl' ? '女團' : '男團') + '的首張 Demo。' + (song.hookZh ? '副歌在唱：「' + song.hookZh + '」。' : ''),
             singers(),
-            S.spark && S.spark.t ? '寫的事：' + S.spark.t : '',
+            S.spark && S.spark.t ? '這首的情緒：' + S.spark.t : '',
             '現在的曲風描述：',
             String(song.sound || '').trim() || soundBase(),
             '經紀人聽完說：' + said,

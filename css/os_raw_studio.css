@@ -60,7 +60,7 @@
 .rsd-card.is-life::before { content: ""; position: absolute; top: -8px; left: 50%; width: 46px; height: 16px; margin-left: -23px; background: #e5a7b3cc; rotate: -3deg; }
 .rsd-card { position: relative; }
 .rsd-card-who { font-size: 12px; letter-spacing: .06em; color: #8a5a6f; }
-.rsd-card.is-life b { font-size: 18px; line-height: 1.45; }
+.rsd-card.is-life b { font-size: 21px; line-height: 1.4; margin: 6px 0 2px; }
 .rsd-card.is-life q { font-family: var(--rawa-serif); font-size: 13px; line-height: 1.5; color: #6b3a4e; quotes: "「" "」"; padding: 0 4px; }
 .rsd-card.is-pick { transform: translateY(-30px) scale(1.12); box-shadow: 0 0 0 3px #f0cc8b, 0 30px 50px #000c; }
 .rsd-cards:has(.is-pick) .rsd-card:not(.is-pick) { opacity: .25; transform: translateY(30px) scale(.9); }
@@ -266,7 +266,7 @@
     .rsd-cards { gap: 10px; }
     .rsd-card { width: 104px; height: 150px; gap: 10px; }
     .rsd-card-ico { font-size: 28px; } .rsd-card b { font-size: 16px; }
-    .rsd-card.is-life { padding: 14px 8px 10px; gap: 6px; height: auto; min-height: 150px; width: 112px; } .rsd-card.is-life b { font-size: 14px; } .rsd-card.is-life q { font-size: 11px; } .rsd-card-who { font-size: 11px; }
+    .rsd-card.is-life { padding: 14px 8px 10px; gap: 6px; height: auto; min-height: 150px; width: 112px; } .rsd-card.is-life b { font-size: 16px; } .rsd-card.is-life q { font-size: 11px; } .rsd-card-who { font-size: 11px; }
     .rsd-desk { padding: 16px 12px; gap: 14px; width: 100%; box-sizing: border-box; min-width: 0; }   /* 不寫死寬度，橫滑那排卡帶會把整塊撐出畫面 */
     .rsd-tapes { display: flex; max-width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 4px 10px; justify-content: flex-start; }
     .rsd-tape { width: 140px; min-height: 100px; flex-shrink: 0; scroll-snap-align: start; }

@@ -159,7 +159,7 @@
             '只輸出下面的格式，不要其他文字：',
             '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><sing></sing></person>',
             '<content>（劇本）</content>',
-            '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想）</heart></spark>',
+            '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想）</heart><feel>那一刻他心裡的情緒本身（八字內，像「說不出口的心動」「不甘心又想再試」，只寫感覺、不寫發生什麼事）</feel></spark>',
         ].join('\n'),
         async write(ask) {
             const r = R(), st = r.get(), L = r.LOOKS;
@@ -185,7 +185,7 @@
             const age = parseInt(tag('age'), 10); if (age >= 14 && age <= 60) w.age = age;
             for (const k of ['found', 'life', 'personality', 'voice', 'want', 'next']) w[k] = tag(k).slice(0, 500);
             w.again = [tag('again1'), tag('again2')].filter(Boolean).map(x => x.slice(0, 300));
-            w.spark = { moment: tag('moment').slice(0, 40), heart: tag('heart').slice(0, 60) };   // 跟著出門那位的生活碎片（錄音室抽靈感卡用）
+            w.spark = { moment: tag('moment').slice(0, 40), heart: tag('heart').slice(0, 60), feel: tag('feel').slice(0, 16) };   // 跟著出門那位的生活碎片（錄音室抽靈感卡用）
             if (!w.found) return null;
             // 劇本：完整一對才用；被截斷的補上收尾（照大廳小劇場的做法）
             w.scene = SP.content(raw);
@@ -1353,7 +1353,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
         let w = null, p = null;
         try { w = await Meet.write(q); } catch (e) { console.warn('[RAW] 偶遇的人沒寫成', e); }
         if (w) { w.look = await Meet.lookFor(q, w).catch(() => null); w.buddy = bm ? bm.id : null; p = r.addPerson(Object.assign({}, q, { look: q.look || w.look }), w); }
-        if (p && bm && w.spark && w.spark.moment) r.addSpark({ who: bm.name, whoId: bm.id, from: '週日・' + q.place, moment: w.spark.moment, heart: w.spark.heart });
+        if (p && bm && w.spark && w.spark.moment) r.addSpark({ who: bm.name, whoId: bm.id, from: '週日・' + q.place, moment: w.spark.moment, heart: w.spark.heart, feel: w.spark.feel });
         Meet.busy = false;
         if (!root) return;
         if (!p) {
