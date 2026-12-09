@@ -1245,7 +1245,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
               if (!de.isConnected) return;
               // 下拉底下一行現況：橋問不到／沒人接（指到宿舍那顆「接 Suno」）／接了誰（名字是住戶名冊來的，走 textContent）
               if (st) st.textContent = !list ? '宿舍的橋沒開，或橋是舊版。'
-                  : !list.length ? '還沒有小機接上 Suno：到宿舍小機的房間，點頂上的名字 → Suno → 接 Suno。'
+                  : !list.length ? '還沒有小機接上 Suno：在宿舍點小機的門牌，房門登記裡的 Suno → 接 Suno。'
                   : '接上 Suno 的小機：' + list.map(r => r.name).join('、');
               if (!list) return;
               const cur = de.value;
