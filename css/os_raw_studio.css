@@ -338,9 +338,9 @@ button.rsd-part:hover { background: #f3d9c2; }
    embed 的版面會跟著寬度變，所以 iframe 固定 440 寬，外框只開一個窗：x 136 以右、y 54 以下；iframe 開到 140 高，右下 Suno 字樣才完整（左邊小封面、上面歌名跟 CD 盒重複，切掉）。
    顏色用濾色壓成咖啡金（它自己的網頁，裡面改不到） */
 .rsd-suno-wrap { position: relative; width: min(304px, 100%); height: 84px; flex: none; overflow: hidden; border-radius: 12px;
-    border: 1px solid rgba(201, 164, 106, .35); background: #1a120c; box-shadow: 0 12px 30px #000a; }
+    border: 1px solid rgba(214, 170, 200, .4); background: #22141f; box-shadow: 0 12px 30px #000a; }
 .rsd-suno { position: absolute; left: -136px; top: -54px; width: 440px; height: 140px; border: 0; display: block;
-    filter: sepia(1) saturate(1.3) hue-rotate(-8deg) brightness(.92) contrast(1.05); }
+    filter: sepia(1) saturate(1.6) hue-rotate(250deg) brightness(.9) contrast(1.05); }
 .rsd-say-pic.is-pet { object-fit: contain; background: #2a1a30; padding: 6px; }
 .rsd-say-pic.is-none { display: none; }
 
