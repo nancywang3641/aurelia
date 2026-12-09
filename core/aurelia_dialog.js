@@ -141,6 +141,9 @@
                 const long = !!opts.left || parts.body.length > 90 || /[•・●]/.test(parts.body) || parts.body.split('\n').length > 3;
                 card.appendChild(_el('div', 'aud-body' + (long ? ' aud-body-long' : ''), parts.body));
             }
+            // opts.node：說明裡要放按鈕（例如一行指令＋複製鈕）時，呼叫端自己建好的元素接在說明下面；opts.wide 卡片放寬
+            if (opts.wide) card.classList.add('aud-wide');
+            if (opts.node) { const x = _el('div', 'aud-extra'); x.appendChild(opts.node); card.appendChild(x); }
 
             let input = null;
             if (kind === 'prompt') {

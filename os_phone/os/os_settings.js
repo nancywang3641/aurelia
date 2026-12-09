@@ -111,6 +111,55 @@
     //    底部「儲存」會照畫面上那幾格整個重組 customApi，放裡面就會被那一下整份蓋掉。
     //    自己一個鍵，存包／刪包當下就寫，不必再按儲存。用 id 當身分，名字只是給人看的（ComfyUI 那套吃過名字＝身分的虧）。
     const CAPI_PACKS_KEY = 'os_img_capi_base_packs';
+    // 「怎麼讓宿舍小機接 Suno」說明窗：Suno 的 MCP 要在電腦上登入（OAuth 回呼到本機），網頁和住戶自己都登不了，
+    //   所以列給玩家照貼的指令。Claude 住戶用使用者層（橋 _suno_residents 看 ~/.claude.json 的 mcpServers）；
+    //   Codex 住戶要放行工具核准（橋用 codex exec 背景叫他，核准政策是 never，沒放行每通都被擋），已經有那一段就不重加（TOML 同名表會整份讀不進去）。
+    const SUNO_HOW = [
+        { h: 'Claude 小機', steps: [
+            ['打開 PowerShell，貼上這行，把 Suno 加進去：', 'claude mcp add --transport http --scope user suno https://api.suno.com/mcp'],
+            ['再貼這行，會跳出 Suno 的網頁，登入你的帳號、按允許：', 'claude mcp login suno'],
+        ] },
+        { h: 'Codex 小機', steps: [
+            ['打開 PowerShell，貼上這行，把 Suno 加進去，順便讓他在背景叫 Suno 不用等人按准（沒人按得到，不加會一直被擋）：', '$f="$HOME\\.codex\\config.toml"; if (!(Test-Path $f) -or !(Select-String -Quiet -SimpleMatch \'[mcp_servers.suno]\' $f)) { Add-Content $f -Value \'\', \'[mcp_servers.suno]\', \'url = "https://api.suno.com/mcp"\', \'default_tools_approval_mode = "approve"\' }'],
+            ['再貼這行，會跳出 Suno 的網頁，登入你的帳號、按允許：', 'codex mcp login suno'],
+        ] },
+    ];
+    function _sunoHow() {
+        const A = (window.parent || window).AUI || window.AUI;
+        if (!A) return;
+        const doc = (window.parent || window).document;
+        const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+        const box = mk('div', 'sunohow');
+        SUNO_HOW.forEach(sec => {
+            box.appendChild(mk('div', 'sunohow-h', sec.h));
+            sec.steps.forEach((s, i) => {
+                const st = mk('div', 'sunohow-step');
+                st.appendChild(mk('div', 'sunohow-say', (i + 1) + '. ' + s[0]));
+                const row = mk('div', 'sunohow-row');
+                row.appendChild(mk('code', 'sunohow-code', s[1]));
+                const b = mk('button', 'sunohow-copy');
+                b.type = 'button';
+                b.innerHTML = '<i class="fa-regular fa-copy"></i>';
+                b.title = '複製';
+                b.onclick = async (ev) => {
+                    ev.stopPropagation();
+                    let ok = false;
+                    try { await navigator.clipboard.writeText(s[1]); ok = true; } catch (e) {}
+                    if (!ok) try { const t = mk('textarea'); t.value = s[1]; doc.body.appendChild(t); t.select(); ok = doc.execCommand('copy'); t.remove(); } catch (e) {}
+                    b.innerHTML = ok ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-xmark"></i>';
+                    setTimeout(() => { b.innerHTML = '<i class="fa-regular fa-copy"></i>'; }, 1400);
+                };
+                row.appendChild(b);
+                st.appendChild(row);
+                box.appendChild(st);
+            });
+        });
+        box.appendChild(mk('div', 'sunohow-h', '最後'));
+        box.appendChild(mk('div', 'sunohow-say', '重開宿舍的橋，回到這頁，「錄音室唱歌」的下拉就會多出接好的小機。同一個 Suno 帳號可以接好幾位，錄歌都扣這個帳號的點數。'));
+        A.alert('錄音室可以交給宿舍的小機用 Suno 錄歌。\n要先有：奧瑞亞宿舍（小機聊天室）、電腦上開著的橋、一個 Suno 帳號。沒有宿舍的話，用 fal（Lyria）就好。\n下面都要在電腦上做：登入 Suno 之後，網頁會把通行證送回這台電腦，手機上做不了。',
+            { title: '讓宿舍小機用 Suno 錄歌', modal: true, left: true, type: 'info', wide: true, node: box });
+    }
+
     function _capiPacks() {
         try { const v = JSON.parse(localStorage.getItem(CAPI_PACKS_KEY) || '[]'); return Array.isArray(v) ? v.filter(p => p && p.id) : []; }
         catch (e) { return []; }
@@ -1239,9 +1288,16 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         const backBtn = container.querySelector('#nav-home');
         backBtn.onclick = () => { const win = window.parent || window; if (win.PhoneSystem) win.PhoneSystem.goHome(); };
         // 錄音室唱歌：問宿舍的橋哪幾位住戶登入過 Suno，下拉補上他們（名字照房間的住戶名冊）；問不到就只留 fal 和原本存的那位
-        { const de = container.querySelector('#demo-engine'), RS = (window.parent || window).OS_RAW_STUDIO;
+        { const de = container.querySelector('#demo-engine'), RS = (window.parent || window).OS_RAW_STUDIO, st = container.querySelector('#demo-suno-state');
+          const how = container.querySelector('#demo-suno-how');
+          if (how) how.onclick = () => _sunoHow();
           if (de && RS && RS.sunoList) RS.sunoList().then(list => {
-              if (!de.isConnected || !list) return;
+              if (!de.isConnected) return;
+              // 下拉底下一行現況：橋問不到／沒人接／接了誰（名字是住戶名冊來的，走 textContent）
+              if (st) st.textContent = !list ? '宿舍的橋沒開，或橋是舊版，看不到哪位小機接了 Suno。'
+                  : !list.length ? '宿舍裡還沒有小機接上 Suno。'
+                  : '接上 Suno 的小機：' + list.map(r => r.name).join('、');
+              if (!list) return;
               const cur = de.value;
               list.forEach(r => { const v = 'suno:' + r.id; if (de.querySelector('option[value="' + v + '"]')) { de.querySelector('option[value="' + v + '"]').textContent = r.name + '（Suno）'; return; } const o = document.createElement('option'); o.value = v; o.textContent = r.name + '（Suno）'; de.appendChild(o); });
               de.value = cur;

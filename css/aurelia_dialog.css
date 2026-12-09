@@ -128,6 +128,9 @@
 .aud-mask .aud-title + .aud-body { margin-top: 8px; }
 /* 長文、條列、超過三行才靠左（JS 判斷後加 class） */
 .aud-mask .aud-body.aud-body-long { text-align: left; }
+/* opts.wide／opts.node：放得下一行指令＋複製鈕的說明窗；說明和附加區一起捲 */
+.aud-mask .aud-card.aud-wide { width: min(100%, 460px); }
+.aud-mask .aud-extra { min-height: 0; overflow-y: auto; margin-top: 12px; text-align: left; }
 
 .aud-mask .aud-input {
     flex: none;
