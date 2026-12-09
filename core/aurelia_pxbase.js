@@ -99,7 +99,7 @@
         if (!anim) { void el.offsetWidth; el.classList.remove('no-anim'); }
     }
 
-    // ── 開關窗 winFx(el, 'in'|'out', { scrim }) → Promise（true＝播完；被同一扇窗下一次 winFx 搶走＝false）──
+    // ── 開關窗 winFx(el, 'in'|'out', { scrim, grid, tint }) → Promise（true＝播完；被同一扇窗下一次 winFx 搶走＝false）──
     //   左右各一串點線走 L 型：左邊從左下往上、到左上角轉進頂邊往右；右邊從右上往下、到右下角轉進底邊往左。
     //   走過的尾線照「金點經過多久」慢慢淡掉（不留在窗邊跟窗框疊）；金點經過哪一格，那格網格線就從路徑往窗裡長，
     //   長到一半白底浮出、再出內容，網格接成窗自己那張 .pxb-net。開 0.9 秒；播的時候點任何地方直接跳完。
@@ -172,6 +172,7 @@
         const passP = (u) => { let lo = 0, hi = 1; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (_eio(m) < u) lo = m; else hi = m; } return lo * FXC.path; };
         const dot = (x, y, rr, rgb, a) => { if (a <= .01) return; const d = rr * 12.5; cx.globalAlpha = Math.min(1, a); cx.drawImage(_sprite(doc, rgb), x - d / 2, y - d / 2, d, d); cx.globalAlpha = 1; };
         const scrim = o.scrim || null;
+        const BL = (typeof o.tint === 'string' && /^\d{1,3},\d{1,3},\d{1,3}$/.test(o.tint)) ? o.tint : BLUE;   // 網格和串點的顏色（'r,g,b'）；暖色的窗（宿舍）帶自己的，其他照大廳的藍
         el.classList.add('pxb-fx');
         if (!open) el.style.pointerEvents = 'none';
         const D = open ? FXC.inMs : FXC.outMs;
@@ -205,7 +206,7 @@
                 cx.lineWidth = 1;
                 const tips = [];
                 for (const heavy of [false, true]) {
-                    cx.strokeStyle = `rgba(${BLUE},${((heavy ? .75 : .5) * gfade).toFixed(3)})`; cx.beginPath();
+                    cx.strokeStyle = `rgba(${BL},${((heavy ? .75 : .5) * gfade).toFixed(3)})`; cx.beginPath();
                     for (const [y, mj] of gRows) {
                         if (!!mj !== heavy) continue;
                         const a = Math.max(0, Math.min(W, (grow - (18 + bot - y)) * K)), b = Math.max(0, Math.min(W, (grow - (18 + y - top)) * K));
@@ -220,7 +221,7 @@
                     }
                     cx.stroke();
                 }
-                for (let i = 0; i < tips.length; i += 2) dot(tips[i], tips[i + 1], 1.1, BLUE, gfade);
+                for (let i = 0; i < tips.length; i += 2) dot(tips[i], tips[i + 1], 1.1, BL, gfade);
             }
             // 兩串：走過的留尾線、照經過多久慢慢淡；金點＋身後一小段金線
             for (const P of [P0, P1]) {
@@ -231,10 +232,10 @@
                 for (let k = 0; k < N; k++) {
                     const s0 = dd * k / N, s1 = dd * (k + 1) / N, a = life((s0 + s1) / 2); if (a <= .01) continue;
                     const q0 = P.at(s0), q1 = P.at(s1), m = P.at((s0 + s1) / 2);
-                    cx.strokeStyle = `rgba(${BLUE},${(.55 * a).toFixed(3)})`; cx.beginPath(); cx.moveTo(q0[0], q0[1]); cx.lineTo(m[0], m[1]); cx.lineTo(q1[0], q1[1]); cx.stroke();
+                    cx.strokeStyle = `rgba(${BL},${(.55 * a).toFixed(3)})`; cx.beginPath(); cx.moveTo(q0[0], q0[1]); cx.lineTo(m[0], m[1]); cx.lineTo(q1[0], q1[1]); cx.stroke();
                 }
                 const gap = 34, off = (((T * 70 - dd) % gap) + gap) % gap;
-                for (let s = off; s <= dd; s += gap) { const a = life(s); if (a > .01) { const q = P.at(s); dot(q[0], q[1], 1.7, BLUE, a); } }
+                for (let s = off; s <= dd; s += gap) { const a = life(s); if (a > .01) { const q = P.at(s); dot(q[0], q[1], 1.7, BL, a); } }
                 cx.strokeStyle = `rgba(${GOLD},${(fade * .85).toFixed(3)})`; cx.lineWidth = 2; cx.beginPath();
                 for (let k = 0; k <= 10; k++) { const q = P.at(dd - 56 * k / 10); k ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }
                 cx.stroke();
