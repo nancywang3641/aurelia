@@ -547,15 +547,6 @@
 /* ── 常用的站（11-17）：網址上面那個下拉，選了預填網址和請求格式（os_settings.js 的 API_SITES／wireSites） ── */
 .api-site-row { margin-bottom: 10px; }
 
-/* ── 「怎麼讓宿舍小機接 Suno」：音樂頁下拉底下那行現況＋說明窗（os_settings.js 的 _sunoHow；窗本身是 AUI.alert 的 opts.node，掛在 body 底下，顏色照 aurelia_dialog.css 的卡片） ── */
+/* ── 音樂頁「錄音室唱歌」下拉底下那行現況（os_settings.js：橋問不到／沒人接上 Suno 指到宿舍／接了誰） ── */
 .demo-suno-state:empty { display: none; }
 .demo-suno-state { margin: 6px 0 0; }
-.set-btn.demo-suno-how { display: block; width: 100%; margin-top: 8px; font-size: 13px; }
-.aud-mask .sunohow-h { margin: 14px 0 6px; font-size: 14px; font-weight: 700; color: #1a1c28; }
-.aud-mask .sunohow-h:first-child { margin-top: 0; }
-.aud-mask .sunohow-step { margin-bottom: 10px; }
-.aud-mask .sunohow-say { font-size: 13px; line-height: 1.6; color: #4a4f63; }
-.aud-mask .sunohow-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; }
-.aud-mask .sunohow-code { flex: 1 1 auto; min-width: 0; padding: 7px 9px; border-radius: 8px; background: rgba(26, 28, 40, .06); color: #1a1c28; font-family: Consolas, 'SFMono-Regular', monospace; font-size: 12px; line-height: 1.5; word-break: break-all; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
-.aud-mask .sunohow-copy { flex: none; width: 34px; height: 34px; margin: 0; padding: 0; border: 1px solid rgba(26, 28, 40, .14); border-radius: 8px; background: #fff; color: #4a4f63; font-size: 14px; cursor: pointer; }
-.aud-mask .sunohow-copy:hover { color: #5a6fd6; border-color: #5a6fd6; }

@@ -1142,7 +1142,6 @@
                                     <div class="set-label">錄音室唱歌</div>
                                     <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">fal（Lyria）</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
                                     <div class="set-desc demo-suno-state" id="demo-suno-state"></div>
-                                    <button type="button" class="set-btn demo-suno-how" id="demo-suno-how"><i class="fa-solid fa-circle-question"></i> 怎麼讓宿舍小機接 Suno</button>
                                 </div>
                         </div><!-- /vcview-music -->
 
