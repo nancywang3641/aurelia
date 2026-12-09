@@ -532,14 +532,71 @@ ${facilityText}
 
     function exitMap() {
         if (_guest) { const g = _guest; _guest = null; try { g.onClose && g.onClose(); } catch (e) {} }
-        _clearAnimationTimers(); // 關面板前先把走路 / 冒泡定時器清掉，避免洩漏
-        _imapUnmount();          // 圖片地圖的指標事件、ResizeObserver 一起拆
+        // 整格關窗會倒著播一段（control_center 的 _panelClosing 回 Promise）：播完才拆大圖，
+        //   先拆的話關窗那 0.7 秒看到的是一片空底＋還飄著的圖釘。播的時候又打開了地圖（_openSeq 變了）＝新的那份自己會清，這裡不動
+        const seq = _openSeq;
+        const cleanup = () => {
+            if (seq !== _openSeq) return;
+            _clearAnimationTimers(); // 走路 / 冒泡定時器清掉，避免洩漏
+            _imapUnmount();          // 圖片地圖的指標事件、ResizeObserver 一起拆
+            _netOff();
+        };
         if (window.PhoneSystem && typeof window.PhoneSystem.goHome === 'function') {
-            window.PhoneSystem.goHome();
-        } else if (STATE.container) {
-            STATE.container.innerHTML = '';
-            STATE.container.style.display = 'none';
+            Promise.resolve(window.PhoneSystem.goHome()).then(cleanup, cleanup);
+        } else {
+            cleanup();
+            if (STATE.container) { STATE.container.innerHTML = ''; STATE.container.style.display = 'none'; }
         }
+    }
+
+    // ── 視差底（core/aurelia_pxbase.js）：標題左邊一根軸、頂列一排同款的鈕、窗底狀態列、底下很淡的網格 ──
+    //   網格墊在整格最底下：大圖鋪滿時看不到，捏小、拖到邊時露出來接著圖（不再是一片純黑）。窗大小變了才用同一個 seed 重畫（一幀最多一次）。
+    let _openSeq = 0, _netSeed = 0, _netRo = null, _netRaf = 0, _netWH = '';
+    function _px() { return win.PxBase || window.PxBase || null; }
+    function _netOff() {
+        if (_netRo) { try { _netRo.disconnect(); } catch (e) {} _netRo = null; }
+        if (_netRaf) { cancelAnimationFrame(_netRaf); _netRaf = 0; }
+    }
+    function _netOn(box) {
+        _netOff();
+        const PX = _px();
+        if (!PX || !box) return;
+        _netSeed = 0; _netWH = '';
+        const draw = () => {
+            _netRaf = 0;
+            if (!box.isConnected) { _netOff(); return; }
+            const wh = box.clientWidth + 'x' + box.clientHeight;
+            if (wh === _netWH || !box.clientWidth) return;
+            _netWH = wh;
+            _netSeed = PX.mountNet(box, _netSeed);
+        };
+        draw();
+        if (win.ResizeObserver) { _netRo = new win.ResizeObserver(() => { if (!_netRaf) _netRaf = requestAnimationFrame(draw); }); _netRo.observe(box); }
+    }
+    // 標題：中文（或世界名）大字＋英文小字；空字串＝不顯示（還沒建世界的導航頁）
+    function _setTitle(main, sub) {
+        const el = document.getElementById('am-main-title');
+        if (!el) return;
+        const PX = _px();
+        el.innerHTML = !main ? '' : (PX ? PX.title(main, sub) : `<span class="am-title">${_h(main)}</span>`);
+    }
+    // 窗底狀態列：+ 世界名 ONLINE 時段 這一頁 +（時段跟大圖同一個「現在」：map_image 的 pickTime）
+    function _footSet(name, end) {
+        const f = STATE.container && STATE.container.querySelector('.am-container > .pxb-foot');
+        if (!f) return;
+        const b = f.querySelector('b'), e = f.querySelector('.end');
+        if (b && name != null) b.textContent = name;
+        if (e && end != null) e.textContent = end;
+    }
+    function _footTime() {
+        const MI = _imap(), box = STATE.container;
+        if (!MI || !MI.pickTime) return;
+        MI.pickTime().then((t) => {
+            if (STATE.container !== box) return;
+            const f = box && box.querySelector('.am-container > .pxb-foot');
+            const mid = f && f.querySelector('b + .on + span');
+            if (mid) mid.textContent = (MI.TIME_LABELS && MI.TIME_LABELS[t]) || '';
+        }).catch(() => {});
     }
 
     // === 4. UI 渲染 ===
@@ -550,6 +607,7 @@ ${facilityText}
         STATE.container = container;
         STATE.view = 'home';
         STATE.currentZoneId = null;
+        _openSeq++;
 
         renderStructure();
         updatePreviewBanner();
@@ -617,8 +675,9 @@ ${facilityText}
     function renderStructure() {
         if (!STATE.container) return;
         
+        const PX = _px();
         STATE.container.innerHTML = `
-            <div class="am-container">
+            <div class="am-container am-pxb pxb-win">
                 <div class="am-backdrop" id="am-bg"></div>
 
                 <div id="am-preview-banner" style="display:none; position:absolute; top:0; left:0; right:0; z-index:30; background:linear-gradient(90deg, rgba(255,140,0,0.85), rgba(220,80,0,0.85)); color:#fff; padding:6px 12px; font-size:11px; font-family:'Cinzel'; letter-spacing:2px; text-align:center; cursor:pointer;"
@@ -627,16 +686,14 @@ ${facilityText}
                 </div>
 
                 <div class="am-header">
-                    <div class="am-btn-icon" onclick="window.AUREALIS_MAP.handleBack()">‹</div>
-                    <div style="display:flex; align-items:center;">
-                        <div class="am-title" id="am-main-title">AUREALIS</div>
-                    </div>
-                    <div style="display:flex; align-items:center;">
-                        <div class="am-refresh-btn" onclick="window.AUREALIS_MAP.showMapSettings()" title="地圖設置"><i class="fa-solid fa-gear"></i></div>
-                        <div class="am-refresh-btn" onclick="window.AUREALIS_MAP.showWorldManager()" title="多世界管理"><i class="fa-solid fa-globe"></i></div>
-                        <div class="am-refresh-btn" onclick="window.AUREALIS_MAP.generateSchedules()" title="生成/重生角色排程"><i class="fa-solid fa-clipboard"></i> 排程</div>
-                        <div class="am-refresh-btn" onclick="window.AUREALIS_MAP.refreshEvents()">⟳ 情報</div>
-                        <div class="am-btn-icon" onclick="window.AUREALIS_MAP.clearAllData()" style="font-size:16px;"><i class="fa-solid fa-trash-can"></i></div>
+                    <button type="button" class="am-hbtn am-hback pxb-btn is-ic" onclick="window.AUREALIS_MAP.handleBack()" title="返回" aria-label="返回"><i class="fa-solid fa-chevron-left"></i></button>
+                    <div class="am-head-ttl" id="am-main-title"></div>
+                    <div class="am-head-acts">
+                        <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.showMapSettings()" title="地圖設置" aria-label="地圖設置"><i class="fa-solid fa-gear"></i><span>設定</span></button>
+                        <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.showWorldManager()" title="多世界管理" aria-label="多世界管理"><i class="fa-solid fa-globe"></i><span>世界</span></button>
+                        <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.generateSchedules()" title="生成/重生角色排程" aria-label="排程"><i class="fa-solid fa-clipboard-list"></i><span>排程</span></button>
+                        <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.refreshEvents()" title="刷新情報" aria-label="情報"><i class="fa-solid fa-satellite-dish"></i><span>情報</span></button>
+                        <button type="button" class="am-hbtn pxb-btn is-danger" onclick="window.AUREALIS_MAP.clearAllData()" title="清除這個世界的地圖資料" aria-label="清除"><i class="fa-solid fa-trash-can"></i><span>清除</span></button>
                     </div>
                 </div>
 
@@ -672,8 +729,10 @@ ${facilityText}
 
                 <div id="am-char-modal" class="am-modal-overlay"></div>
                 <div id="am-mission-confirm-modal" class="am-modal-overlay"></div>
+                ${PX ? PX.foot({ name: 'AUREALIS', mid: '', end: 'CITY MAP' }) : ''}
             </div>
         `;
+        _netOn(STATE.container.querySelector('.am-container'));
     }
 
     function renderHome() {
@@ -688,6 +747,7 @@ ${facilityText}
         const title = document.getElementById('am-main-title');
         // 地圖畫面已經被別的 app 清掉（STATE.container 還留著舊的那格）→ 沒東西可畫，下次打開地圖會整份重建
         if (!bg || !homeLayer || !innerLayer || !title) return;
+        _footTime();
 
         // 全頁底色維持奧瑞亞固定圖（就算 marker 模式也保留作氛圍底色）
         const _homeBg = getHomeBackground();
@@ -705,7 +765,7 @@ ${facilityText}
 
         // 🔥 V2.0：判斷是否需要初始化此世界
         if (win.WORLD_RUNTIME && win.WORLD_RUNTIME.needsInit && win.WORLD_RUNTIME.needsInit()) {
-            title.innerText = "";
+            _setTitle('');
             _imapUnmount();
             // 🚨 上一個世界是地圖模式的話，這兩個 class 跟背景還掛著：am-marker-mode 帶 pointer-events:none，
             //    下面兩顆按鈕會點不動，背景也還是上一個世界的地圖
@@ -834,7 +894,9 @@ ${facilityText}
         }
 
         const world = WORLD() ? WORLD().getCurrentWorld() : null;
-        title.innerText = (world && world.name ? world.name : 'AUREALIS').toUpperCase();
+        const _wname = (world && world.name ? world.name : 'AUREALIS').toUpperCase();
+        _setTitle(_wname, 'City Map');
+        _footSet(_wname, 'CITY MAP');
 
         const zoneIds = WORLD() ? WORLD().getZoneIds() : [];
         const labels = { 'A': 'Central', 'B': 'Nocturne', 'C': 'Horizon', 'D': 'Ivory', 'E': 'Spire', 'F': 'Aetherdock', 'G': 'Mirage' };
@@ -1546,7 +1608,10 @@ ${facilityText}
         // 區域舊底圖不用了（進區是現畫的街區、鋪滿整頁）：全頁底圖清掉，退回大地圖時才不會露出上一區的舊圖
         bg.style.backgroundImage = '';
         bg.classList.remove('blur');
-        if (zoneData) title.innerText = zoneData.name.toUpperCase();
+        if (zoneData) {
+            _setTitle(zoneData.name.toUpperCase(), 'Zone ' + zoneId);
+            _footSet(null, 'ZONE ' + String(zoneId).toUpperCase());
+        }
 
         const gridEl = document.getElementById('am-grid');
         if (gridEl && zoneData) {

@@ -810,15 +810,24 @@
     //    10-13 起大廳開的全螢幕窗口都一樣——地圖（出門）、後院、房產、日曆、設置…打開時從中間往外一格格蓋到大廳上，
     //    關時一格格收掉露回大廳。引擎在 core/aurelia_tilefx.js；演不演它自己判斷（演出動畫開關、電腦寬、劇情層沒開著）。
     //    故事日誌自己演（它多了開書闔書，切塊要配書的時間），這裡跳過。
+    //    走視差底的 app（PXB_APPS，目前只有大地圖）不切塊：整格照大廳工具窗那套 PxBase.winFx 開關（L 型串串＋網格長出來），
+    //    掛 panel.dataset.fx='pxb'，關窗（含 Esc）倒著播完才藏。
+    //    _panelClosing 回 Promise（藏好那一刻 resolve），app 要等窗收完才拆自己的東西（地圖的大圖）就接它。
     let _panelSeq = 0;   // 每開一次窗口 +1：收到一半又開了別的窗口，舊的那趟收完不准把新的藏掉
+    const PXB_APPS = { map: 1, '地圖': 1 };
+    function _pxbFor(name) { const PX = window.PxBase; return (PXB_APPS[name] && PX && PX.winFx) ? PX : null; }
     function _panelOpening(panel) {
         _panelSeq++;
         delete panel.dataset.tileOut;
+        delete panel.dataset.fx;
+        if (panel._pxbFx) { try { panel._pxbFx(false); } catch (e) {} }   // 上一個窗口的串串還在播：收掉（拆 canvas、透明度回 1）
+        panel.style.pointerEvents = '';
         panel.style.transform = '';   // 保險：舊的 goHome 曾把整格推出畫面（translateX(100%)），留著的話新開的窗口會看不見
         const TF = window.AURELIA_TILEFX;
         if (TF) TF.clear(panel);   // 上一個窗口收到一半就換人：先清乾淨（要在新 app 自己藏窗口之前）
     }
     function _panelShown(panel, selfAnimated) {
+        if (panel.dataset.fx === 'pxb' && window.PxBase) { window.PxBase.winFx(panel, 'in'); return; }
         const TF = window.AURELIA_TILEFX;
         if (!TF || selfAnimated || !TF.canRun()) return;
         TF.run(panel, 'in');   // 這一下同步就先剪成全藏，所以不會先閃一整格再開始拼
@@ -826,22 +835,26 @@
     function _panelHideNow(panel) {
         delete panel.dataset.tileOut;
         panel.style.display = 'none';
+        panel.style.pointerEvents = '';   // winFx 關窗時把整格設成點不到，藏好放回來（下一個開在這格的 app 才點得到）
         const TF = window.AURELIA_TILEFX;
         if (TF) TF.clear(panel);   // 清掉剪裁，下一個開在這格的 app 才不會被剪
         if (window.VoidTerminal && window.VoidTerminal.resumeLobbyActivity) window.VoidTerminal.resumeLobbyActivity();
     }
     // 關窗口：要演就一格格收掉再藏；selfAnimated＝那個 app 自己已經演完了（故事日誌），直接藏
     function _panelClosing(panel, selfAnimated) {
-        if (!panel) return;
+        if (!panel) return Promise.resolve();
+        if (panel.dataset.tileOut === '1') return panel._closeP || Promise.resolve();   // 已經在收了（連按兩下關閉）
         const TF = window.AURELIA_TILEFX;
-        if (selfAnimated || !TF || panel.style.display === 'none' || !TF.canRun()) { _panelHideNow(panel); return; }
-        if (panel.dataset.tileOut === '1') return;   // 已經在收了（連按兩下關閉）
+        const pxb = panel.dataset.fx === 'pxb' && window.PxBase && panel.style.display !== 'none';
+        if (!pxb && (selfAnimated || !TF || panel.style.display === 'none' || !TF.canRun())) { _panelHideNow(panel); return Promise.resolve(); }
         panel.dataset.tileOut = '1';
         const seq = _panelSeq;
-        TF.run(panel, 'out', () => {
-            if (seq !== _panelSeq) return;   // 收到一半又開了別的窗口：不要藏
-            _panelHideNow(panel);
+        panel._closeP = new Promise((res) => {
+            const hide = () => { if (seq === _panelSeq) _panelHideNow(panel); res(); };   // 收到一半又開了別的窗口：不要藏
+            if (pxb) window.PxBase.winFx(panel, 'out').then(hide, hide);
+            else TF.run(panel, 'out', hide);
         });
+        return panel._closeP;
     }
 
     // 大廳那一整格窗口（地圖、房產、後院、日曆…）開著沒、把它收掉：Esc 和右側欄「換一個開」用
@@ -883,6 +896,7 @@
         if (!appContainer || !panel) return;
 
         _panelOpening(panel);
+        if (_pxbFor(key)) panel.dataset.fx = 'pxb';
         appContainer.innerHTML = '';
         const div = document.createElement('div');
         div.style.cssText = 'position:relative; width:100%; height:100%; overflow:auto;';
@@ -925,7 +939,7 @@
         const container = root.querySelector(containerId);
         const panel = root.querySelector(panelId);
 
-        if (panel) _panelOpening(panel);
+        if (panel) { _panelOpening(panel); if (_pxbFor(appName)) panel.dataset.fx = 'pxb'; }
         if (container) {
             container.innerHTML = '';
             const div = document.createElement('div');

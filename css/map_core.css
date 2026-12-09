@@ -539,16 +539,71 @@
 .am-mlog-drop { font: inherit; font-size: 11px; color: #bbb; background: transparent; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 1px 9px; cursor: pointer; }
 .am-mlog-drop:hover { color: #fff; border-color: rgba(212,175,55,.6); }
 
-/* 手機：上面那排鈕（設置、多世界、排程、情報、清除）放不下時可以左右滑，每顆點擊範圍加大，不再擠成一團（MOB-1121） */
-@media (max-width: 760px) {
-    .am-header { gap: 8px; padding: 10px 10px; }
-    /* 🚨 不能用 justify-content:flex-end：放不下時左邊幾顆會溢到捲不到的那一側（設置、多世界整個看不到，VER-1122 #1）；改用第一顆 margin-left:auto，放不下時自動歸零、可以往左右捲 */
-    .am-header > div:last-child { flex: 1 1 auto; min-width: 0; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-    .am-header > div:last-child > :first-child { margin-left: auto; }
-    .am-header > div:last-child::-webkit-scrollbar { display: none; }
-    .am-header .am-refresh-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 40px; min-height: 40px; margin-right: 6px; padding: 0 12px; box-sizing: border-box; }
-    .am-header .am-btn-icon { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
+/* ═══════════════════════════════════════════════════════════════
+   視差底（css/aurelia_pxbase.css＋core/aurelia_pxbase.js）：外框、頂列、窗底狀態列、網格跟大廳工具窗同一套骨架
+   皮＝夜色深藍（跟夜景的海接得上），軸和節點是視差底預設的藍，亮金只給標題頂端那顆和狀態列的 ONLINE。
+   頂列一排鈕同一款（.pxb-btn：圓角 10、細框、高 40）：電腦寬＝圖示＋字，窄的時候只剩圖示；清除那顆照危險色。
+   還沒建世界的導航頁（白底）換大廳白藍那組皮。
+   ═══════════════════════════════════════════════════════════════ */
+.am-container.am-pxb {
+    --pxb-bg: #0c1530; --pxb-ink: #eef2fb; --pxb-ink2: #9fb3d8; --pxb-line: rgba(127, 166, 230, .3);
+    --pxb-axis: #7fa6e6; --pxb-node: #9fc6ff; --pxb-accent: #f4c06a; --pxb-accent-ink: #1b2440; --pxb-footbg: rgba(10, 18, 40, .94);
+    --am-head-h: 60px; --am-foot-h: 28px;
+    background: var(--pxb-bg);
 }
+.am-container.am-pxb > .pxb-net { color: var(--pxb-axis); }
+.am-container.am-pxb > .am-backdrop { z-index: 0; }
+/* 圖片地圖的舞台不塗黑：捏小、拖到邊時露出底下的網格，接著圖 */
+.am-container.am-pxb .am-imap { background: transparent; }
+/* 左下那顆「夜晚」收進窗底狀態列（中間那段），舞台上不再另外放 */
+.am-container.am-pxb .am-imap-time { display: none; }
+
+/* 頂列 */
+.am-container.am-pxb > .am-header { position: relative; z-index: 20; flex: 0 0 auto; display: flex; align-items: center; gap: 12px; height: var(--am-head-h); padding: 0 16px 0 14px; box-sizing: border-box;
+    background: color-mix(in srgb, var(--pxb-bg) 94%, transparent); border-bottom: 1px solid var(--pxb-line); container-type: inline-size; }
+.am-head-ttl { flex: 1 1 auto; min-width: 0; }
+.am-head-ttl .pxb-ttl { --pxb-rise: 12px; }
+.am-head-ttl .pxb-ttl b { font-size: 19px; letter-spacing: .1em; }
+.am-head-ttl .pxb-ttl small { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-head-acts { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.am-container.am-pxb .am-hbtn.pxb-btn { min-height: 40px; height: 40px; padding: 0 14px; gap: 7px; border-radius: 10px; color: var(--pxb-ink); font-size: 13px; letter-spacing: .06em; background: rgba(12, 21, 48, .55); }
+.am-container.am-pxb .am-hbtn.pxb-btn::before { display: none; }
+.am-container.am-pxb .am-hbtn.pxb-btn i { font-size: 13px; color: var(--pxb-node); }
+.am-container.am-pxb .am-hbtn.pxb-btn:hover { box-shadow: inset 0 0 0 1px var(--pxb-axis); background: rgba(127, 166, 230, .14); }
+.am-container.am-pxb .am-hbtn.pxb-btn.is-ic { width: 40px; padding: 0; }
+.am-container.am-pxb .am-hback.pxb-btn i { font-size: 14px; color: var(--pxb-ink); }
+.am-container.am-pxb .am-hbtn.pxb-btn.is-danger { color: #ffb4ab; box-shadow: inset 0 0 0 1px rgba(255, 125, 110, .42); }
+.am-container.am-pxb .am-hbtn.pxb-btn.is-danger i { color: #ff8f80; }
+.am-container.am-pxb .am-hbtn.pxb-btn.is-danger:hover { background: rgba(255, 110, 95, .16); box-shadow: inset 0 0 0 1px #ff8f80; }
+/* 窄的時候只剩圖示：五顆都變 40 見方，跟返回同一個大小 */
+@container (max-width: 640px) {
+    .am-container.am-pxb .am-head-acts { gap: 4px; }
+    .am-container.am-pxb .am-head-acts .am-hbtn.pxb-btn { width: 40px; padding: 0; }
+    .am-container.am-pxb .am-head-acts .am-hbtn.pxb-btn > span { display: none; }
+    .am-head-ttl .pxb-ttl { padding-left: 13px; }
+    .am-head-ttl .pxb-ttl b { font-size: 15px; letter-spacing: .03em; }
+    .am-head-ttl .pxb-ttl small i { display: none; }
+}
+.am-container.am-pxb .am-hback.pxb-btn { flex: 0 0 auto; }
+@media (max-width: 760px) {
+    .am-container.am-pxb > .am-header { gap: 8px; padding: 0 8px; }
+}
+
+/* 地圖那兩層、借地圖出門的小卡讓出窗底狀態列那一條 */
+.am-container.am-pxb > .am-home-layer, .am-container.am-pxb > .am-inner-layer { top: var(--am-head-h); height: calc(100% - var(--am-head-h) - var(--am-foot-h)); }
+.am-container.am-pxb > .pxb-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 25; height: var(--am-foot-h); }
+.am-container.am-pxb > .am-guest { bottom: calc(var(--am-foot-h) + 14px); }
+@media (max-width: 600px) { .am-container.am-pxb > .am-guest { bottom: calc(var(--am-foot-h) + 8px); } }
+
+/* 還沒建世界的導航頁、生成中（白底）：換大廳白藍皮，網格和狀態列收起來（導航頁自己有格線） */
+.am-container.am-pxb:has(.am-navi-entry), .am-container.am-pxb:has(.am-navi-loading) {
+    --pxb-ink: #1f3a68; --pxb-ink2: #6a7fa6; --pxb-line: rgba(42, 74, 128, .22); --pxb-axis: #5f84c4; --pxb-node: #5f84c4;
+}
+.am-container.am-pxb:has(.am-navi-entry) > .pxb-net, .am-container.am-pxb:has(.am-navi-loading) > .pxb-net,
+.am-container.am-pxb:has(.am-navi-entry) > .pxb-foot, .am-container.am-pxb:has(.am-navi-loading) > .pxb-foot { display: none; }
+.am-container.am-pxb:has(.am-navi-entry) .am-hbtn.pxb-btn, .am-container.am-pxb:has(.am-navi-loading) .am-hbtn.pxb-btn { background: rgba(255, 255, 255, .7); }
+.am-container.am-pxb:has(.am-navi-entry) .am-hbtn.pxb-btn.is-danger, .am-container.am-pxb:has(.am-navi-loading) .am-hbtn.pxb-btn.is-danger { color: #b8483c; box-shadow: inset 0 0 0 1px rgba(184, 72, 60, .35); }
+.am-container.am-pxb:has(.am-navi-entry) .am-hbtn.pxb-btn.is-danger i, .am-container.am-pxb:has(.am-navi-loading) .am-hbtn.pxb-btn.is-danger i { color: #b8483c; }
 
 /* ── 別的玩法借地圖出門（AUREALIS_MAP.setGuest，例：素顏企劃週日外出）：地點上的金色標記＋左下那張小卡 ── */
 .am-guest { position: absolute; left: 14px; bottom: 14px; z-index: 30; width: 250px; max-width: calc(100% - 28px); padding: 10px 10px 8px; box-sizing: border-box;

@@ -144,11 +144,17 @@
         plane.style.height = H + 'px';
         let pins = o.pins || [];
         const pinSel = o.pinSel || '.am-imap-pin';
-        const st = { minScale: 1, maxScale: 1, scale: 1, px: 0, py: 0, frame: 0, alive: true };
+        // auto＝還沒被人拖過、捏過：舞台大小變了（換全螢幕、拉視窗、開場那段窗還在長）就整個重新鋪滿；動過手就只把圖夾回邊內
+        const st = { minScale: 1, maxScale: 1, scale: 1, px: 0, py: 0, frame: 0, alive: true, auto: true };
         const pointers = new Map();
         let gesture = null;
 
-        function size() { const r = stage.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height) }; }
+        // 量版面大小（clientWidth），不量 getBoundingClientRect：開關窗動畫、切塊進場時外層可能縮放過，量到的是縮過的大小，
+        //   照那個鋪會鋪不滿、上下留兩條黑邊
+        function size() {
+            if (stage.clientWidth) return { w: stage.clientWidth, h: Math.max(1, stage.clientHeight) };
+            const r = stage.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height) };
+        }
         function constrain() {
             const { w, h } = size();
             const bw = W * st.scale, bh = H * st.scale;
@@ -190,6 +196,7 @@
         }
         // 把地圖上 (rx, ry)（0～1）那一點移到舞台正中，k＝放到最小倍數的幾倍
         function center(rx, ry, k) {
+            st.auto = false;   // 叫來對準某一點的（積木地圖跳到某區）：之後窗變大小別又整個重鋪掉
             const { w, h } = size();
             if (k) st.scale = clamp(st.minScale * k, st.minScale, st.maxScale);
             st.px = w / 2 - rx * W * st.scale;
@@ -208,6 +215,7 @@
         const onDown = (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
             if (e.target.closest(pinSel)) return;
+            st.auto = false;
             pointers.set(e.pointerId, local(e));
             try { stage.setPointerCapture(e.pointerId); } catch (err) {}
             stage.classList.add('dragging');
@@ -238,11 +246,13 @@
         };
         const onWheel = (e) => {
             e.preventDefault();
+            st.auto = false;
             const p = local(e);
             zoomAt(Math.exp(-clamp(e.deltaY, -180, 180) * 0.0015), p.x, p.y);
         };
         const onDbl = (e) => {
             if (e.target.closest(pinSel)) return;
+            st.auto = false;
             const p = local(e);
             zoomAt(st.scale < st.minScale * 2 ? 2 : st.minScale / st.scale, p.x, p.y);
         };
@@ -254,7 +264,7 @@
         stage.addEventListener('dblclick', onDbl);
 
         let ro = null;
-        if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { if (!st.alive) return; constrain(); paint(); }); ro.observe(stage); }
+        if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { if (!st.alive) return; if (st.auto) { fit(); return; } constrain(); paint(); }); ro.observe(stage); }
 
         function destroy() {
             if (!st.alive) return;

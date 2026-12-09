@@ -302,6 +302,11 @@
             open: async () => { const G = win.OS_CHAR_GALLERY; if (G) G.open(); await wait(1200); },
             close: async () => { const G = win.OS_CHAR_GALLERY; if (G) G.close(); await wait(350); },
             root: () => doc.querySelector('.acg-root') });
+        // 大地圖（大廳「出門」那一格）：自己一套夜色皮（視差底），不比色票，只量字看不看得清、點擊範圍
+        list.push({ id: 'map', name: '大地圖', ownSkin: true,
+            open: async () => { const C = win.AureliaControlCenter; if (C) C.showOsApp('map'); await wait(2500); },
+            close: async () => { const C = win.AureliaControlCenter; if (C && C.closePanel) C.closePanel(); await wait(900); },
+            root: () => doc.querySelector('#aurelia-panel-container .am-container') });
         // 手機：主畫面＋每個在手機裡開的 app，目前主題＋深色主題各一次（只暫時換根上的 class，不動她選的主題）
         const P = _phone();
         const ids = P && P.appIds ? P.appIds().filter(id => !['farm', 'raw'].includes(id)) : [];
