@@ -64,7 +64,7 @@
     //   條件：衣櫥啟動過、不在書咖、舞台沒被蓋住（劇情、app 都沒開）、30 秒沒碰滑鼠鍵盤；排進做包的同一條隊，不跟 charOf 搶衣櫥。
     //   舊入口沒有 refreshStale 就什麼都不做。
     const IDLE_REFRESH_MS = 30000;
-    let _lastInput = Date.now(), _refreshArmed = false;
+    let _lastInput = Date.now(), _refreshArmed = false, _warmLeft = null;
     function _armRefresh() {
         if (_refreshArmed) return;
         _refreshArmed = true;
@@ -81,8 +81,21 @@
         if (Date.now() - _lastInput < IDLE_REFRESH_MS) return;
         let left = 1;
         try { const st = typeof rt.stale === 'function' ? rt.stale() : null; if (st != null) left = typeof st === 'number' ? st : (st.length != null ? st.length : st.size || 0); } catch (e) {}
-        if (!left) return;
-        _queue = _queue.then(() => rt.refreshStale({ max: 1 })).catch(e => console.warn('[LobbyEmber] 重做舊包失敗', e));
+        if (left) { _queue = _queue.then(() => rt.refreshStale({ max: 1 })).catch(e => console.warn('[LobbyEmber] 重做舊包失敗', e)); return; }
+        // 造型店的清單（髮型、眼睛）衣櫥改過以後先用上一版開店（rt.catalogStale），安靜的時候才開衣櫥重列
+        if (rt.catalogStale && !rt._hold) { _queue = _queue.then(() => rt.catalog({ fresh: true })).catch(e => console.warn('[LobbyEmber] 重列造型店清單失敗', e)); return; }
+        // 常客和店員的包還沒做過的，安靜的時候先做（一次最多做一位；做過的只是讀快取，一路讀過去）：
+        //   第一次進書咖、造型店換成那位的髮型或整套（quickPack 要拿那位的包）就不用等衣櫥
+        if (typeof rt._packOf !== 'function' || !rt.cast) return;
+        if (!_warmLeft) { const cast = rt.cast(); _warmLeft = cast.concat(cast.map(c => _hairSrc(cast, c))); }   // 每位的包＋每頂頭髮戴在店員身上那包（造型店拼包要用）
+        if (!_warmLeft.length) return;
+        _queue = _queue.then(async () => {
+            while (_warmLeft.length) {
+                const g = _warmLeft.shift(), t0 = performance.now();
+                await rt._packOf(g);
+                if (performance.now() - t0 > 400) break;   // 這位是真的做了（不是讀快取）：這一輪到這裡
+            }
+        }).catch(e => console.warn('[LobbyEmber] 先做常客的包失敗', e));
     }
 
     // ---------- 角色：照長相 id 做一次就留著；一次只做一個（衣櫥本體同時只能點一套） ----------
@@ -101,7 +114,10 @@
                 const pack = await _mixPack(rt, id);
                 if (!pack) return null;
                 c = await rt.character({ id, skin: _parseMix(id).skin }, { pack });
-            } else if (_isRecipe(id)) c = await rt.character(JSON.parse(id.slice(3)));   // 造型店配的（lobby_styleshop.js）：衣櫥入口第 7 段那些欄位
+            } else if (_isRecipe(id)) {   // 造型店配的（lobby_styleshop.js）：衣櫥入口第 7 段那些欄位；髮型、整套是常客那幾套就拼現成的包，不叫衣櫥重做
+                const R = JSON.parse(id.slice(3)), q = await quickPack(rt, R).catch(() => null);
+                c = q ? await rt.character(q.spec, { pack: q.pack }) : await rt.character(R);
+            }
             else c = await rt.character(id);
             return { c, geo: _measure(c) };
         }).catch(e => { console.warn('[LobbyEmber] 角色沒做成', id, e); _chars.delete(id); return null; });
@@ -207,6 +223,46 @@
         }
         return m.dye ? _dyePack(pack, '#' + m.dye) : pack;
     }
+    // 造型店換髮型、換整套不叫衣櫥重做：造型店的髮型、整套只有常客和店員那幾位的，那幾位的包裡本來就有。
+    //   頭髮＝包裡 front／back／sideHair／backHair 四塊、整套＝outfit 那格，從那位的包拿來換進自己的包。
+    //   衣櫥重做一次要 3～25 秒（換頭髮時衣櫥主執行緒整段忙），這樣 0.1 秒；跟衣櫥真的做出來的逐欄一樣（tmp/shop_fast/splice_test.cjs）。
+    //   眼睛款式換了、或找不到那位常客 → 回 null，照舊叫衣櫥做。R＝配方（同 rt.character 的寫法，id＝從哪位改起）
+    const PACK_HAIR = ['front', 'back', 'sideHair', 'backHair'];
+    // 某位的頭髮戴在店員（另一套衣服）身上的配方：拿來當這頂頭髮「不帶那位衣服」的樣子
+    function _hairSrc(cast, owner) {
+        const n = cast.find(c => c.id === 'staff-female' && c.id !== owner.id && c.outfit !== owner.outfit)
+            || cast.find(c => c.id !== owner.id && c.outfit !== owner.outfit);
+        return Object.assign({}, n, { hair: owner.hair, sideHair: owner.sideHair });
+    }
+    async function quickPack(rt, R) {
+        if (!rt || typeof rt._packOf !== 'function' || !rt.cast || !R || typeof R !== 'object') return null;
+        const cast = rt.cast(), base = cast.find(c => c.id === R.id);
+        if (!base) return null;
+        const spec = Object.assign({}, base, R), same = (a, b) => (a || null) === (b || null);
+        if (!same(spec.eyeSet, base.eyeSet)) return null;
+        const hairOwner = same(spec.hair, base.hair) && same(spec.sideHair, base.sideHair) ? base
+            : cast.find(c => same(c.hair, spec.hair) && same(c.sideHair, spec.sideHair));
+        const fitOwner = same(spec.outfit, base.outfit) ? base : cast.find(c => same(c.outfit, spec.outfit));
+        if (!hairOwner || !fitOwner) return null;
+        const pa = await rt._packOf(base);
+        // 頭髮的顏色會跟著那位自己的整套走（例：工匠女那頂穿她的工作服時線色深一號，穿別套就是髮型庫原本的顏色）：
+        //   整套是那位自己的 → 拿那位的包；不是 → 拿「這頂戴在店員身上」那包（_hairSrc，做過就有快取，第一次要等衣櫥做一次）
+        const ph = same(spec.outfit, hairOwner.outfit) ? (hairOwner === base ? pa : await rt._packOf(hairOwner))
+            : await rt._packOf(_hairSrc(cast, hairOwner));
+        const pf = fitOwner === base ? pa : await rt._packOf(fitOwner);
+        if (!pa || !ph || !pf) return null;
+        const pack = Object.assign({}, pa);
+        PACK_HAIR.forEach(k => { pack[k] = ph[k]; });
+        pack.outfit = pf.outfit;
+        // 眼鏡跟著整套走，衣櫥把它畫在眉毛那格後面（brows＝眉毛 path＋<g data-acc=…>）：眉毛一樣才拿那套的，不一樣就照舊叫衣櫥做
+        if (pf !== pa) {
+            const brow = s => String(s || '').replace(/<g data-acc=[\s\S]*$/, '');
+            if (brow(pa.brows) !== brow(pf.brows)) return null;
+            pack.brows = pf.brows;
+        }
+        return { spec, pack };
+    }
+
     // 自己的頭髮登記處：key → { front, back, sideFront, sideBack, backFront, src(主色), colored }。存檔是叫的那邊自己存，這裡只放記憶體
     const _hairs = new Map();
     function setHair(key, parts) { if (key && parts) _hairs.set(String(key), parts); }
@@ -603,7 +659,8 @@
         look: charOf,
         // 造型店（lobby_styleshop.js）：拿衣櫥入口做事，跟大廳的小人排同一條隊（衣櫥本體同時只能點一套）
         queued: (fn) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? fn(rt) : null; }).catch(e => { console.warn('[LobbyEmber] 造型店那件沒做成', e); return null; })),
-        recipeId: (r) => 'rx:' + JSON.stringify(r),               // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
+        quickPack,                  // 配方的髮型、整套是常客那幾套 → 拼好的 { spec, pack }（不叫衣櫥重做）；不行回 null（造型店用）
+        recipeId: (r) => 'rx:' + JSON.stringify(r),              // 長相 id → Promise<{ c, geo } 或 null>；跟大廳共用同一條排隊和快取（經紀公司 os_raw_agency_ui.js 用）
         setHair,                    // 自己的一頂頭髮登記進來（長相 id 第五格指它）
         // 髮片圖那支（lobby_hair_sheet.js）用：拿某位常客的角色包（沒做過就做）、拿一個包做一個不進快取的人（用完自己 dispose）。都排同一條隊
         headPack: (gid) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? _headPack(rt, gid, true) : null; }).catch(() => null)),

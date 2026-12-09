@@ -176,19 +176,16 @@
     async function start() {
         const L = LE();
         S.R = startRecipe(); S.start = JSON.stringify(S.R);
-        // 開店就跟衣櫥入口借住衣櫥本體（rt.holdBaker：背景先開衣櫥、照這位熱身做一次包；借著的時候做包、列清單都不收掉它），
-        //   換髮型不用每次重開衣櫥。不等它：開店照常往下，關店 releaseBaker 還回去。舊入口沒有這兩個就照舊
-        const SS = S;
-        L.runtime().then(rt => {
-            if (!rt || typeof rt.holdBaker !== 'function') return;
-            if (S !== SS) return;   // 還沒借到就關店了
-            try { rt.holdBaker(SS.R); SS.held = rt; } catch (e) { console.warn('[造型店] 借衣櫥失敗，照舊', e); }
-        }).catch(() => {});
+        // 開店不先借衣櫥本體：髮型、整套換的都是常客那幾套，拼現成的包就好（LobbyEmber.quickPack），用不到衣櫥。
+        //   以前開店就 holdBaker 開衣櫥＋熱身做一包，衣櫥跟這頁同一條主執行緒，那十幾秒按什麼都卡。只有換眼睛款式這種拼不出來的才借（_holdBaker）
         const got = await L.queued(async (rt) => {
             const cat = await rt.catalog();
             const tpl = rt.templates ? await rt.templates() : null;   // 衣架樣板（衣櫥面板那一格格：一種上衣一格，再挑顏色、圖樣、胸前圖案）
             let c = null;
-            try { c = await rt.character(S.R); } catch (e) { console.warn('[造型店] 照存的配方做不出來，從頭配', e); }
+            try {
+                const qp = L.quickPack ? await L.quickPack(rt, S.R) : null;
+                c = qp ? await rt.character(qp.spec, { pack: qp.pack }) : await rt.character(S.R);
+            } catch (e) { console.warn('[造型店] 照存的配方做不出來，從頭配', e); }
             if (!c) { S.R = { id: START }; c = await rt.character(S.R); }
             return { rt, cat, tpl, c };
         });
@@ -227,13 +224,39 @@
         S.root.classList.toggle('lss-busy', !!on);
     }
 
-    // 換一樣：快的不用重做（換件、換色、髮色、眼睛顏色、膚色，約 0.1 秒）；慢的（髮型、眼睛款式）衣櫥要重做約 20 秒，鏡子上蓋一層等
+    const PACK_KEYS = ['hair', 'sideHair', 'outfit', 'eyeSet'];   // 跟衣櫥入口同名那張：這幾格改了要換角色包
+    // 借衣櫥本體（拼不出來、真的要衣櫥重做的時候才借；關店 releaseBaker 還回去）
+    function _holdBaker(rt) {
+        if (!S || S.held || !rt || typeof rt.holdBaker !== 'function') return;
+        try { rt.holdBaker(); S.held = rt; } catch (e) { console.warn('[造型店] 借衣櫥失敗，照舊', e); }
+    }
+    // 換一樣：快的不用重做（換件、換色、髮色、眼睛顏色、膚色，約 0.1 秒）；
+    //   髮型、整套：拼常客現成的包（LobbyEmber.quickPack，約 0.1 秒；那位常客的包還沒做過才要等衣櫥做一次）；
+    //   眼睛款式拼不出來，照舊叫衣櫥重做。0.3 秒內好的不蓋「等一下」那層
     async function change(delta, slow) {
         if (!S || !S.c || S.busy) return;
         S.busy++;
-        if (slow) waiting(true, '換造型中', '髮型師在弄，第一次大概十秒');
+        const wt = slow ? setTimeout(() => { if (S) waiting(true, '換造型中', '髮型師在弄，第一次大概十秒'); }, 300) : 0;
         try {
-            await LE().queued(() => S.c.restyle(delta));
+            const L = LE();
+            // 動到包的那幾格（髮型、側髮、整套、眼睛款式）先拼現成的包換上，剩下的（件、色）照舊交 restyle（它會把 null 當成回到原本那件）
+            const needPack = PACK_KEYS.some(k => k in delta);
+            const quick = needPack && L.quickPack && await L.queued(async (rt) => {
+                const want = Object.assign({}, S.c.spec);
+                PACK_KEYS.forEach(k => { if (k in delta) { if (delta[k] == null) delete want[k]; else want[k] = delta[k]; } });
+                const qp = await L.quickPack(rt, want);
+                if (!qp || !S) return false;
+                PACK_KEYS.forEach(k => { if (qp.spec[k] == null) delete S.c.spec[k]; else S.c.spec[k] = qp.spec[k]; });
+                S.c.pack = qp.pack;
+                const rest = Object.assign({}, delta);
+                PACK_KEYS.forEach(k => { delete rest[k]; });
+                await S.c.restyle(rest);
+                return true;
+            });
+            if (!quick) {
+                if (slow) await L.queued(async (rt) => _holdBaker(rt));
+                await L.queued(() => S.c.restyle(delta));
+            }
             if (!S) return;
             for (const k in delta) {
                 if (k === 'colors') { S.R.colors = Object.assign({}, S.R.colors || {}, delta.colors); for (const ck in S.R.colors) if (S.R.colors[ck] == null) delete S.R.colors[ck]; if (!Object.keys(S.R.colors).length) delete S.R.colors; }
@@ -248,6 +271,7 @@
             console.warn('[造型店] 沒換成', delta, e);
             const a = A(); if (a && a.toast) a.toast('這件沒換成，再試一次');
         } finally {
+            clearTimeout(wt);
             if (S) { S.busy--; if (slow) waiting(false); }
         }
     }

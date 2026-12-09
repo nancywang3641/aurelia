@@ -356,11 +356,13 @@
                 try { const parts = await win.OS_DB.getAppData('raw_agency', key); if (parts) { H.setHair(key, parts); this.loaded.add(key); } } catch (e) { console.warn('[RAW] 小人頭髮讀不回來', key, e); }
             }
         },
-        async make(id) {
+        // hand＝從個人資料那顆按的：已經有自己那頂也重畫一次；畫不了要講原因（簽約時自動跑的那次不講）
+        async make(id, hand) {
             const S = win.LobbyHairSheet || window.LobbyHairSheet, H = E();
             const find = () => (R().get().members || []).find(x => x.id === id);
             const m = find();
-            if (!m || !m.photo || !Looks.dyed(m.look) || this.keyOf(m.look) || this.busy.has(id) || !S || !H || !H.setHair || !Photos.ready() || !win.OS_DB || !win.OS_DB.saveAppData) return;
+            const why = !m ? '找不到這位' : !m.photo ? '他還沒有試鏡照' : !Looks.dyed(m.look) ? '他的小人長相還沒配好' : this.busy.has(id) ? '正在畫了' : !Photos.ready() ? '設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口' : (!S || !H || !H.setHair || !win.OS_DB || !win.OS_DB.saveAppData) ? '大廳的衣櫥沒接上' : '';
+            if (why || (this.keyOf(m.look) && !hand)) { if (hand && why) toast('畫不了：' + why, 'bad'); return; }
             this.busy.add(id);
             try {
                 const photo = await Photos.url(m.photo);
@@ -369,11 +371,13 @@
                 toast(`正在畫${m.name}的小人頭髮（約一分鐘）`);
                 const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, S.prompt(), [await this.dataUrl(photo), k.bald], S.SIZE);
                 const parts = await S.fromTrio(r.image, k);
-                const key = 'raw_hair_' + id;
+                // 重畫的換一個新名字：小人是照長相 id 快取的，名字不換、畫面上那位不會換頭髮；舊的那份存檔畫好後刪掉
+                const old = this.keyOf(m.look), key = 'raw_hair_' + id + (old ? '_' + Date.now().toString(36) : '');
                 await win.OS_DB.saveAppData('raw_agency', key, parts);
                 H.setHair(key, parts); this.loaded.add(key);
                 const now = find();
                 if (now) { now.look = now.look.split('|').slice(0, 4).concat(key).join('|'); R().save(); }
+                if (old && old !== key && win.OS_DB.deleteAppData) win.OS_DB.deleteAppData('raw_agency', old).catch(() => {});
                 renderAll();
                 toast(`${m.name}的小人換上照片那頂頭髮了`, 'good');
             } catch (e) {
@@ -1478,7 +1482,8 @@ ${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}
         sheet(p.name + (p.age ? `・${p.age} 歲` : ''), `${f.tagline ? `<p class="rawa-prof-tag">${esc(f.tagline)}</p>` : ''}
 ${row('怎麼遇到的', f.found)}${row('日常', f.life)}${row('個性', f.personality)}${row('為什麼想出道', f.why)}${row('小習慣', f.habits)}${row('講話', f.voice)}
 <blockquote>${esc(p.note)}<br>— 黎昂</blockquote>
-${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="scout">${fa('fa-arrow-left')}回星探</button></div>` : ''}`);
+${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="scout">${fa('fa-arrow-left')}回星探</button></div>` : ''}
+${(st.members || []).includes(p) && p.photo ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-hair-make="${esc(p.id)}">${fa('fa-scissors')}${Hairs.keyOf(p.look) ? '重畫小人頭髮' : '畫小人頭髮'}</button></div>` : ''}`);
     }
     async function shootPhotos() {
         const step = (t) => { Photos.note = t; const n = root && root.querySelector('[data-r="shoot-note"]'); if (n) n.textContent = t; };
@@ -1937,6 +1942,8 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
         if (ps) { openPerson(ps.dataset.person); return; }
         const fs = t.closest('[data-file-sched]');
         if (fs) { ui.sel = fs.dataset.fileSched; ui.room = false; closeSheet(); renderAll(); return; }
+        const hmk = t.closest('[data-hair-make]');
+        if (hmk) { closeSheet(); Hairs.make(hmk.dataset.hairMake, true); return; }
         const pf = t.closest('[data-profile]');
         if (pf) { openProfile(pf.dataset.profile); return; }
         const sg = t.closest('[data-sign]');
