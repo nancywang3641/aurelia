@@ -224,7 +224,7 @@
     }
     // ── 宿舍住戶用 Suno 錄：經過房間的 ClaudeTerminal.sendAs（橋叫他在自己家跑，他那邊掛了 Suno 的 MCP、登入的是她的 Suno 帳號，扣 Suno 的點數）。
     //   Suno 沒有開放一般程式叫的接口，只開給 AI 助手；網頁自己登入不了（換通行證那頁不給跨網域），所以交給住戶。
-    //   歌不下載（Suno 下載有次數）：他把那首設成公開，這邊用 Suno 的分享播放器 suno.com/embed/<id> 播。沒給歌詞的，請他照副歌和畫面寫一份交回來。
+    //   歌不下載（Suno 下載有次數）：這邊用 Suno 的分享播放器 suno.com/embed/<id> 播；沒公開的歌憑連結也播得到（12-10 試過），所以不改可見度、歌留在私人。沒給歌詞的，請他照副歌和畫面寫一份交回來。
     async function sunoSing(rid, prompt, song, alive) {
         const CT = win.ClaudeTerminal;
         if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');
@@ -237,7 +237,7 @@
             '1. audio-create，自訂模式：title 用「' + ((song && song.title) || '首張 Demo') + '」；style 把下面的曲風描述濃縮成 1000 字元以內的英文標籤和短句（保留曲風、速度、樂器、人聲分工、語言）；vocal_gender 用 ' + team + '；idempotency_key 用 ' + key + '。',
             lyrics ? '   lyrics 用下面的歌詞，一字不改。' : '   還沒有歌詞：' + (song && song.hook ? '副歌第一句用「' + song.hook + '」（副歌出現兩次就好，別整首重複這句），' : '') + '照曲風描述裡的畫面寫一首' + lang + '歌詞（段落標籤 [Verse]、[Chorus]、[Bridge] 自己一行，兩分半左右，用具體的東西，不要口水詞），當 lyrics 送。',
             '2. audio-wait 等到能播（status 是 streaming 或 complete）。',
-            '3. 第一首用 audio-settings 設 visibility public、can_remix false（奧瑞亞的播放器只播得到公開的歌）。',
+            '3. 不用改可見度，歌維持私人（奧瑞亞的播放器憑連結就播得到）。',
             '4. 只回下面這個格式，標籤外不要寫字：<suno id="第一首的 id"></suno>' + (lyrics ? '' : '，後面接 <lyrics>你寫的整首歌詞</lyrics><zh>每一行的中文意思，行數跟歌詞一樣、一行對一行，段落標籤照抄</zh>') + '。做不成就回 <suno error="原因，一句中文"></suno>。',
             '不要做別的事、不要存檔、不要寫筆記、不要回頭問。',
             '', '【曲風描述】', style,
@@ -418,15 +418,16 @@
     //   錄音那通（singPrompt）照這份寫誰唱哪段
     function partsOf(song, noMake) {
         if (!song || !S || S.crew.length < 2) return null;
-        if (!song.parts && !noMake && S.R.autoParts) song.parts = S.R.autoParts(S.crew.map(x => x.id));
+        if (!song.parts && !noMake && S.R.autoParts) song.parts = S.castParts ? JSON.parse(JSON.stringify(S.castParts)) : S.R.castParts ? S.R.castParts(S.cast || null, S.crew.map(x => x.id)) : S.R.autoParts(S.crew.map(x => x.id));
         return song.parts || null;
     }
-    const partName = (id) => id === 'all' ? '全員' : ((S.crew.find(x => x.id === id) || {}).name || '—');
+    const oneName = (id) => id === 'all' ? '全員' : ((S.crew.find(x => x.id === id) || {}).name || '—');
+    const partName = (v) => Array.isArray(v) ? v.map(oneName).join('、') : oneName(v);
     const SEC_KEY = [[/verse\s*1|主歌\s*一/i, 'v1'], [/verse\s*2|主歌\s*二|rap/i, 'v2'], [/chorus|副歌/i, 'ch'], [/bridge|橋/i, 'br']];
     function secKey(l) { const f = SEC_KEY.find(([re]) => re.test(l)); return f ? f[1] : ''; }
     function secHtml(l, song) {
         const p = partsOf(song, true), k = secKey(l);
-        return `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, ''))}${p && k && p[k] ? `<em data-sec-who="${k}">・${S.esc(partName(p[k]))}</em>` : ''}</p>`;
+        return `<p class="rsd-sec">${S.esc(l.replace(/[\[\]]/g, '').replace(/\s*[:：].*$/, ''))}${p && k && p[k] ? `<em data-sec-who="${k}">・${S.esc(partName(p[k]))}</em>` : ''}</p>`;
     }
     function partsHtml(song, locked) {
         const p = partsOf(song, locked);
@@ -441,7 +442,8 @@
         const p = partsOf(song);
         if (!p) return;
         const ids = S.crew.map(x => x.id).concat(k === 'center' ? [] : ['all']);
-        p[k] = ids[(ids.indexOf(p[k]) + 1) % ids.length];
+        const cur = Array.isArray(p[k]) ? p[k][0] : p[k];
+        p[k] = ids[(ids.indexOf(cur) + 1) % ids.length];
     }
     // 只換那一排和段落標題上的名字，不重畫整個畫面（CD 盒重畫會把正在播的歌停掉）
     function paintParts(song) {
@@ -507,12 +509,29 @@
         return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
     }
     const many = () => !!(S.crew && S.crew.length > 1);
+    const partWho2 = (v) => Array.isArray(v) ? v : v ? [v] : [];
     // 唱歌的聲音：簽約時星探那通寫的（app.sing，英文）；舊存檔、開局那位沒有就照位置給一個
     const SING_OF_ROLE = { 主唱: 'a clear, strong high voice that carries the chorus', 主舞: 'a light, airy mid-range voice for short melodic lines', 門面: 'a soft, smooth mid-range voice with a gentle tone' };
     const voiceOf = (m) => String((m && m.app && m.app.sing) || SING_OF_ROLE[m && m.role] || 'a natural mid-range voice').trim();
+    // 經紀人排好的分段（進棚前那一頁），給寫詞那通照著寫；段落標籤寫成 [Verse 1: 名字]，一段兩個人寫 [Verse 1: 甲 / 乙]（前兩行甲、後兩行乙）
+    function castNote() {
+        const p = S.castParts;
+        if (!many() || !p) return '';
+        const W = (k) => { const v = p[k]; return Array.isArray(v) ? oneName(v[0]) + '（前兩行）、' + oneName(v[1]) + '（後兩行）' : oneName(v); };
+        const rap = (p.rap || []).length && (Array.isArray(p.v2) ? p.v2 : [p.v2]).some(id => (p.rap || []).indexOf(id) >= 0);
+        const role = (id) => { const w = (S.cast && S.cast.who && S.cast.who[id]) || {}; return (w.roles || []).map(r => ({ main: '主唱', sub: '副唱', rap: 'Rap' })[r]).filter(Boolean).join('、') || '副唱'; };
+        return '分段是經紀人排好的，照這份寫，不要改人：Verse 1：' + W('v1') + '；Chorus：全員；Verse 2' + (rap ? '（Rap）' : '') + '：' + W('v2') + '；Bridge：' + W('br') + '。'
+            + '段落標籤寫上誰唱，例如 [Verse 1: ' + oneName(Array.isArray(p.v1) ? p.v1[0] : p.v1) + ']、一段兩個人寫 [Verse 1: 甲 / 乙]（前兩行甲、後兩行乙），每個人唱的那幾行照他的聲音和位置寫。\n'
+            + '  位置：' + S.crew.map(x => x.name + ' ' + role(x.id)).join('、') + '；站中間：' + oneName(p.center) + '。';
+    }
     function singers() {
         if (!many()) return '唱的人：' + whoIs(S.member) + '聲音：' + voiceOf(S.member) + '。';
         const c = S.crew;
+        if (S.castParts) return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
+            + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色，誰唱哪段照下面的分段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
+            + '  ・一個人唱完句尾，另一個人馬上重複最後那個詞或喊一聲（call-and-response、echoing backing shouts、hype ad-libs）；\n'
+            + (S.castParts.rap && S.castParts.rap.length ? '  ・Rap 那段進來前編曲先抽到只剩鼓和貝斯（beat strips back to punchy drums and bass for the rap verse）；\n' : '')
+            + '  ・音色高低錯開：主唱扛副歌旋律，其他人在底下墊和聲、喊；副歌全員合唱加和聲。\n- ' + castNote();
         return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
             + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色和誰唱哪一段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
             + '  ・主歌不讓一個人唱滿，每兩到四小節換一個聲音接下去（vocal tag-team、trading verses）；\n'
@@ -654,7 +673,9 @@
     function singPrompt(song) {
         if (song.raw) return String(song.raw);
         const pp = many() ? partsOf(song) : null;
-        const sungBy = (id) => { const m = id !== 'all' && S.crew.find(x => x.id === id); return m ? 'the member with ' + voiceOf(m) : 'the whole group together'; };
+        const sungBy1 = (id) => { const m = id !== 'all' && S.crew.find(x => x.id === id); return m ? 'the member with ' + voiceOf(m) : 'the whole group together'; };
+        const sungBy = (v) => Array.isArray(v) ? sungBy1(v[0]) + ' for the first two lines, then ' + sungBy1(v[1]) + ' for the last two' : sungBy1(v);
+        const v2rap = pp && (pp.rap ? partWho2(pp.v2).some(id => pp.rap.indexOf(id) >= 0) : pp.v2 !== 'all');
         const team = S.R.get().team === 'girl' ? 'girl' : 'boy';
         const lang = LANGS[song.lang || S.lang] || LANGS.ko;
         const style = [
@@ -663,7 +684,7 @@
             VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
             S.crew.length > 1 ? 'Sung by ' + S.crew.length + ' distinct ' + (team === 'girl' ? 'female' : 'male') + ' voices trading lines: ' + S.crew.map(voiceOf).join('; ') + '. The members work as a vocal tag-team, handing the verse to the next voice every two to four bars, with call-and-response between them: when one voice ends a line, another echoes the last word or answers with a short hype ad-lib.'
                 + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are echoing backing shouts from the other members.' : '')
-                + (pp ? ' Section assignment: Verse 1 is sung by ' + sungBy(pp.v1) + '; Verse 2 is ' + (pp.v2 === 'all' ? 'sung by the whole group together' : 'a rap by ' + sungBy(pp.v2)) + ', and the beat strips back to punchy drums and bass for it; the Bridge is sung by ' + sungBy(pp.br) + '; every Chorus is sung by ' + sungBy(pp.ch) + (pp.ch === 'all' ? ' with layered harmonies' : ' while the others answer underneath') + '.'
+                + (pp ? ' Section assignment: Verse 1 is sung by ' + sungBy(pp.v1) + '; Verse 2 is ' + (pp.v2 === 'all' ? 'sung by the whole group together;' : v2rap ? 'a rap by ' + sungBy(pp.v2) + ', and the beat strips back to punchy drums and bass for it;' : 'sung by ' + sungBy(pp.v2) + ';') + ' the Bridge is sung by ' + sungBy(pp.br) + '; every Chorus is sung by ' + sungBy(pp.ch) + (pp.ch === 'all' ? ' with layered harmonies' : ' while the others answer underneath') + '.'
                     : ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.')
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? (S.spark.concept ? 'The whole song is built around one concept: ' + S.spark.en + '.' : 'The whole song carries one feeling: ' + S.spark.en + '.') : '',
@@ -743,8 +764,68 @@
     function paintKnobs() {
         ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
     }
+    // ── 排位置（12-10）：多人唱的歌，進寫詞前先讓經紀人排每個人的位置（主唱／副唱／Rap 可複選、站中間一位）和比例；
+    //   算法在 OS_RAW.castParts（比例照獨唱的 12 行分，拉到 0 才會沒段落）。排好的記在 demo.cast，下次進棚照上次的
+    function castLoad() {
+        const ids = S.crew.map(x => x.id), R = S.R;
+        let c = null;
+        try { c = JSON.parse(JSON.stringify(R.get().demo.cast || null)); } catch (e) {}
+        const d = R.defaultCast(ids);
+        if (!c || !c.who) return d;
+        ids.forEach(id => { if (!c.who[id]) c.who[id] = d.who[id]; });
+        Object.keys(c.who).forEach(id => { if (ids.indexOf(id) < 0) delete c.who[id]; });
+        if (ids.indexOf(c.center) < 0) c.center = d.center;
+        return c;
+    }
+    function castSave() { try { S.R.get().demo.cast = JSON.parse(JSON.stringify(S.cast)); if (S.R.save) S.R.save(); } catch (e) {} }
+    function castHtml() {
+        const c = S.cast, R = S.R, p = R.castParts(c, S.crew.map(x => x.id));
+        const lines = (id) => R.partLines(p, id).lines;
+        const row = (m) => {
+            const w = c.who[m.id], n = lines(m.id);
+            return `<div class="rsd-cast-row${(+w.pct || 0) > 0 ? '' : ' is-off'}" data-cast="${m.id}">
+  <div class="rsd-cast-name"><b>${S.esc(m.name)}</b><small>${S.esc(m.role || '')}</small></div>
+  <div class="rsd-cast-roles">${R.CAST_ROLES.map(r => `<button type="button" class="rsd-cast-chip${w.roles.indexOf(r.k) >= 0 ? ' is-on' : ''}" data-role="${m.id}:${r.k}" aria-pressed="${w.roles.indexOf(r.k) >= 0}">${r.t}</button>`).join('')}<button type="button" class="rsd-cast-chip is-star${c.center === m.id ? ' is-on' : ''}" data-center="${m.id}" aria-pressed="${c.center === m.id}">${S.fa('fa-star')}站中間</button></div>
+  <div class="rsd-cast-pct"><input type="range" min="0" max="100" step="5" value="${+w.pct || 0}" data-pct="${m.id}" aria-label="${S.esc(m.name)}的比例"><span class="rsd-cast-n">${n ? n + ' 行' : '沒段落'}</span></div>
+</div>`;
+        };
+        const sec = (k, t) => `<span><small>${t}</small>${S.esc(partName(p[k]))}</span>`;
+        return `<div class="rsd-cast">
+  <div class="rsd-cast-head">排位置<small>誰唱哪段照這份寫；比例是獨唱那 12 行怎麼分，副歌大家一起唱</small></div>
+  ${S.crew.map(row).join('')}
+  <div class="rsd-cast-foot"><div class="rsd-cast-plan">${sec('v1', '主歌一')}${sec('ch', '副歌')}${sec('v2', (p.rap || []).length && partWho2(p.v2).some(id => p.rap.indexOf(id) >= 0) ? '主歌二・Rap' : '主歌二')}${sec('br', '橋段')}</div>
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="cast-back">${S.fa('fa-arrow-left')}回調音台</button><button type="button" class="rsd-go is-ghost" data-go="cast-reset">${S.fa('fa-rotate-left')}照能力排</button><button type="button" class="rsd-go" data-go="cast-ok">${S.fa('fa-check')}好，交給${S.esc(S.producer ? S.producer.name : 'TRI')}</button></div></div>
+</div>`;
+    }
+    function castBoard(mode) {
+        S.castMode = mode;
+        if (!S.cast) S.cast = castLoad();
+        setAct(2);
+        S.el.dataset.cast = '1';
+        triSay('幾個人唱？誰主唱、誰 rap、誰站中間，你排。比例拉一拉，我照著分。');
+        stage(castHtml());
+    }
+    function castLabels() {
+        const box = S.el.querySelector('.rsd-cast'); if (!box) return;
+        const R = S.R, p = R.castParts(S.cast, S.crew.map(x => x.id));
+        box.querySelectorAll('[data-cast]').forEach(row => {
+            const id = row.dataset.cast, n = R.partLines(p, id).lines;
+            row.querySelector('.rsd-cast-n').textContent = n ? n + ' 行' : '沒段落';
+            row.classList.toggle('is-off', !((+S.cast.who[id].pct || 0) > 0));
+        });
+        const spans = box.querySelectorAll('.rsd-cast-plan > span');   // 預覽那排在底下釘住的那塊裡
+        ['v1', 'ch', 'v2', 'br'].forEach((k, i) => { const sp = spans[i]; if (sp) sp.lastChild.textContent = partName(p[k]); });
+    }
+    function castRepaint() {
+        const box = S.el.querySelector('.rsd-cast');
+        if (!box) return;
+        const keep = box.scrollTop;
+        box.outerHTML = castHtml();
+        const nb = S.el.querySelector('.rsd-cast'); if (nb) nb.scrollTop = keep;
+    }
     async function act3(mode) {
         mode = mode === 'auto' ? 'auto' : 'write';
+        delete S.el.dataset.cast;
         if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);
         S.cover = null;
         setAct(3);
@@ -753,6 +834,7 @@
         const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
         let songs = [], brief = null;
         S.autoSong = null;
+        S.castParts = many() && S.R.castParts ? S.R.castParts(S.cast || null, S.crew.map(x => x.id)) : null;
         try {
             if (!SP) throw new Error('nospeak');
             const raw = await SP.ask(triAsk(mode), { task: 'raw_studio', preset: false, label: mode === 'auto' ? '錄音室全交給 TRI' : '錄音室一起寫詞' });
@@ -1356,6 +1438,12 @@
             if (S.act === 3) paintSongs(); else paintParts(song);
             return;
         }
+        const ro = t.closest('[data-role]'); if (ro && S.cast) {
+            const [id, k] = ro.dataset.role.split(':'), w = S.cast.who[id];
+            if (w) { const i = w.roles.indexOf(k); if (i >= 0) w.roles.splice(i, 1); else w.roles.push(k); if (!w.roles.length) w.roles = ['sub']; castRepaint(); }
+            return;
+        }
+        const ce = t.closest('[data-center]'); if (ce && S.cast) { S.cast.center = ce.dataset.center; castRepaint(); return; }
         const dr = t.closest('[data-dir]'); if (dr) { answer(dr.dataset.dir); return; }
         const fx = t.closest('[data-fix]'); if (fx && S.fix) {
             const k = fx.dataset.fix, i = S.fix.picks.indexOf(k);
@@ -1366,7 +1454,10 @@
         const go = t.closest('[data-go]');
         if (!go) return;
         switch (go.dataset.go) {
-            case 'write': case 'auto': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。在紙上寫你要的歌。'); break; } S.songs = null; act3(go.dataset.go); break;
+            case 'write': case 'auto': if (S.tape.custom && !S.tape.note) { triSay('自訂那卷還是空白的。在紙上寫你要的歌。'); break; } S.songs = null; if (many() && S.R.castParts) castBoard(go.dataset.go); else act3(go.dataset.go); break;
+            case 'cast-ok': castSave(); act3(S.castMode); break;
+            case 'cast-reset': S.cast = S.R.defaultCast(S.crew.map(x => x.id)); castRepaint(); triSay('照能力排了。唱最穩的主唱、聲音最低的 rap。'); break;
+            case 'cast-back': delete S.el.dataset.cast; act2(); break;
             case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
             case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
@@ -1482,6 +1573,7 @@
         el.addEventListener('keydown', onKey);
         el.addEventListener('input', (e) => {
             if (!S || !e.target.matches) return;
+            if (e.target.matches('[data-pct]') && S.cast && S.cast.who[e.target.dataset.pct]) { S.cast.who[e.target.dataset.pct].pct = +e.target.value; castLabels(); return; }
             if (e.target.matches('[data-wish]')) { S.wish = e.target.value; if (S.tape && S.tape.custom) { S.tape = customTape(S.wish); try { S.R.get().demo.styleNote = S.tape.note; } catch (x) {} } }
         });
         el.addEventListener('pointerdown', onDown);

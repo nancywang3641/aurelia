@@ -472,18 +472,57 @@
         x.jobs = x.jobs && typeof x.jobs === 'object' ? x.jobs : {};
         return x;
     }
-    // 預設分詞：唱得最好的拿橋段、第二好的開第一段主歌、唱得最低的那個 rap 第二段主歌（跟錄音那段的編曲一致），副歌全員；
-    //   魅力最高的站中間。人多就一定有人沒有自己的段落：這就是要她自己決定的資源
-    function autoParts(ids) {
+    // 分詞（12-10 改）：經紀人進棚前排每個人的位置（主唱／副唱／Rap，可複選）和比例，照這份分；沒排過就照能力給一份預設。
+    //   獨唱的只有主歌一、主歌二、橋段三段共 12 行，切成六塊、每塊兩行，照比例分給比例大於 0 的人（至少一塊）；
+    //   Rap 的人先拿主歌二、主唱先拿橋段、其他人先拿主歌一，再照順序補滿。一段兩個人＝[前兩行的人, 後兩行的人]。副歌全員。
+    //   比例拉到 0 的人才會整首沒有自己的段落（那是經紀人自己的安排，收進抽屜照舊記一次冷落）
+    const CAST_ROLES = [{ k: 'main', t: '主唱' }, { k: 'sub', t: '副唱' }, { k: 'rap', t: 'Rap' }];
+    function defaultCast(ids) {
         const ms = (ids || []).map(id => st.members.find(m => m.id === id)).filter(Boolean);
-        if (!ms.length) return null;
-        if (ms.length === 1) { const id = ms[0].id; return { v1: id, ch: id, v2: id, br: id, center: id }; }
+        const cast = { center: null, who: {} };
+        if (!ms.length) return cast;
         const byV = ms.slice().sort((a, b) => b.vocal - a.vocal), byC = ms.slice().sort((a, b) => b.charm - a.charm);
-        return { v1: byV[1].id, ch: 'all', v2: byV[byV.length - 1].id, br: byV[0].id, center: byC[0].id };
+        ms.forEach(m => { cast.who[m.id] = { roles: ['sub'], pct: Math.round(100 / ms.length) }; });
+        cast.who[byV[0].id].roles = ['main'];
+        if (ms.length >= 3) cast.who[byV[byV.length - 1].id].roles = ['rap'];
+        cast.center = byC[0].id;
+        return cast;
     }
+    function castParts(cast, ids) {
+        ids = (ids || []).filter(id => st.members.some(m => m.id === id));
+        if (!ids.length) return null;
+        if (ids.length === 1) { const id = ids[0]; return { v1: id, ch: id, v2: id, br: id, center: id, rap: [] }; }
+        cast = cast && cast.who ? cast : defaultCast(ids);
+        const W = (id) => cast.who[id] || { roles: ['sub'], pct: 0 };
+        const on = ids.filter(id => (+W(id).pct || 0) > 0);
+        const has = (id, r) => (W(id).roles || []).indexOf(r) >= 0;
+        const UNITS = 6, sum = on.reduce((a, id) => a + (+W(id).pct || 0), 0) || 1;
+        const want = {}, frac = [];
+        on.forEach(id => { const t = (+W(id).pct || 0) / sum * UNITS; want[id] = Math.max(1, Math.floor(t)); frac.push([id, t - Math.floor(t)]); });
+        let left = UNITS - on.reduce((a, id) => a + want[id], 0);
+        frac.sort((a, b) => b[1] - a[1]);
+        for (let i = 0; left > 0 && frac.length; i = (i + 1) % frac.length) { want[frac[i][0]]++; left--; }
+        while (left < 0) { const big = on.slice().sort((a, b) => want[b] - want[a])[0]; if (want[big] <= 1) break; want[big]--; left++; }
+        const slot = { v1: [], v2: [], br: [] };
+        const give = (id, k) => { if (want[id] > 0 && slot[k].length < 2) { slot[k].push(id); want[id]--; return true; } return false; };
+        on.filter(id => has(id, 'rap')).forEach(id => { give(id, 'v2'); give(id, 'v2'); });
+        on.filter(id => has(id, 'main')).forEach(id => { give(id, 'br'); give(id, 'br'); });
+        on.forEach(id => { while (want[id] > 0 && give(id, 'v1')); });
+        on.forEach(id => { ['v2', 'br', 'v1'].forEach(k => { while (want[id] > 0 && give(id, k)); }); });
+        const own = (a) => !a.length ? 'all' : a.length === 1 || a[0] === a[1] ? a[0] : a.slice();
+        const center = cast.center && ids.indexOf(cast.center) >= 0 ? cast.center : defaultCast(ids).center;
+        return { v1: own(slot.v1), ch: 'all', v2: own(slot.v2), br: own(slot.br), center, rap: ids.filter(id => has(id, 'rap')) };
+    }
+    function autoParts(ids) { return castParts(null, ids); }
+    // 那一段誰唱（一個人、全員、或前後兩個人）
+    const partWho = (v) => Array.isArray(v) ? v : v ? [v] : [];
     function partLines(parts, id) {
         let solo = 0, all = 0;
-        PART_KEYS.forEach(p => { if (parts[p.k] === id) solo += p.lines; else if (parts[p.k] === 'all') all += p.lines; });
+        PART_KEYS.forEach(p => {
+            const v = parts[p.k];
+            if (v === 'all') all += p.lines;
+            else { const w = partWho(v); solo += w.filter(x => x === id).length * p.lines / w.length; }
+        });
         return { lines: solo, linesAll: solo + all };
     }
     // 歌收進抽屜那一刻記帳：唱了幾行、誰站中間；有人整首沒有自己的段落＝冷落（心情、信任掉，他的粉不開心）
@@ -1375,7 +1414,7 @@
 
     win.OS_RAW = {
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, circlePosts, circleFans,
-        PART_KEYS, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
+        PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,
         startGame,
         brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,
