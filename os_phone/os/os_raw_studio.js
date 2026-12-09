@@ -300,7 +300,8 @@
         const paint = async (w) => { const cv = document.createElement('canvas'); await CP.renderStill(cv, w, 'idle', 0, p.base); return CP.crop ? CP.crop(cv) : cv.toDataURL(); };
         try { return await paint(wear); } catch (e) { try { return await paint(null); } catch (x) { return ''; } }
     }
-    const sunoFrame = (id) => `<iframe class="rsd-suno" data-s="suno" src="https://suno.com/embed/${encodeURIComponent(id)}" allow="autoplay; encrypted-media" loading="lazy" scrolling="no" title="Suno"></iframe>`;
+    // Suno 的播放器是它自己的網頁、裡面改不到：外面包一層只露出播放鈕＋進度條＋Suno 字樣（左邊小封面、上面歌名跟 CD 盒重複，切掉），整塊濾成錄音室的咖啡金
+    const sunoFrame = (id) => `<div class="rsd-suno-wrap"><iframe class="rsd-suno" data-s="suno" src="https://suno.com/embed/${encodeURIComponent(id)}" allow="autoplay; encrypted-media" loading="lazy" scrolling="no" title="Suno"></iframe></div>`;
     // Suno 那首的封面（Suno 自己畫的，公開圖檔、不擋跨網域）貼進 CD 盒，底下的播放器只當播放列
     // 作詞作曲：交給宿舍住戶錄的才寫（作曲＝那位；詞是他寫的也算他，不然是 TRI 寫的）
     function creditOf(r, song) {
