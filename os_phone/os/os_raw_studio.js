@@ -551,8 +551,8 @@
                     : ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for the rap verse. The brightest high voice carries the chorus melody while the others answer underneath, and the whole group sings the chorus together with layered harmonies.')
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? (S.spark.concept ? 'The whole song is built around one concept: ' + S.spark.en + '.' : 'The whole song carries one feeling: ' + S.spark.en + '.') : '',
-            song.lyrics ? '' : 'Write original lyrics with a short hook repeated in the chorus. Every lyric line is made of meaningful words, spoken from the singer\'s own heart.',
-            !song.lyrics && song.hook ? 'Chorus hook, sung exactly as written and repeated in every chorus: "' + song.hook + '"' : '',
+            // 只給副歌那句時 Lyria 會把那句當整首唱、一直重複，所以機器自己寫詞這條不送 hook，只給畫面
+            song.lyrics ? '' : 'Write original lyrics in which every verse and the bridge bring fresh new lines. Every lyric line is made of meaningful words, spoken from the singer\'s own heart.',
             !song.lyrics && song.images ? 'Work these concrete images into the verses: ' + song.images.replace(/\s+/g, ' ').trim() + '.' : '',
             'Balanced studio mix with clear instrument separation and controlled dynamics, leaving room for the vocal.',
             song.lyrics ? 'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.'
