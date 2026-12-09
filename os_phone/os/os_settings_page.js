@@ -1140,7 +1140,7 @@
                                 </div>
                                 <div class="set-group">
                                     <div class="set-label">錄音室唱歌</div>
-                                    <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return [['fal', 'fal（Lyria）'], ['suno:dan', '宿舍的丹（Suno）']].map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join(''); })()}</select>
+                                    <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">fal（Lyria）</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
                                 </div>
                         </div><!-- /vcview-music -->
 

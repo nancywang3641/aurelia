@@ -290,19 +290,23 @@
     .rsd-dir { min-height: 48px; padding: 0 16px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .rsd *, .rsd *::before, .rsd *::after { animation: none; transition: none; } }
-/* 看歌詞：一張紙，一行原文、底下小字中文意思 */
-/* CD 底下那格歌詞：有時間就跟著播放亮那行、格子自己捲 */
+/* 看歌詞（12-10 改）：不再是一張紙，字直接浮在錄音室畫面上（像音樂 App 的跟唱歌詞）：上下淡出、捲軸藏起來，
+   有時間的跟著播放：唱到的那行亮、放大一點，其他的暗；沒時間的（Suno 那種，播放器在人家那邊讀不到進度）整首一樣亮、自己捲 */
 .rsd-out.has-lyr { gap: 14px; }
-.rsd-lyr { position: relative; width: min(540px, 100%); max-height: 176px; overflow-y: auto; box-sizing: border-box; padding: 12px 20px; border-radius: 4px; background: #fbf3e8; color: #3d2532; box-shadow: inset 0 0 0 1px #d8b27a, 0 8px 18px #0008; user-select: text; -webkit-user-select: text; scroll-behavior: smooth; }
-.rsd-heard-tip { display: block; margin-bottom: 6px; font-size: 13px; color: #8a5a6f; }
-.rsd-heard-ln { margin: 0 0 6px; display: grid; gap: 1px; }
-.rsd-heard-ln span { font-size: 16px; }
-.rsd-heard-ln small { font-size: 13px; color: #6b4757; }
-.rsd-lyr .rsd-sec { margin: 8px 0 4px; font-size: 12px; color: #a07a8a; letter-spacing: .1em; }
-.rsd-lyr.is-sync .rsd-heard-ln { padding: 4px 8px; margin: 0 -8px 4px; border-radius: 6px; cursor: pointer; opacity: .55; transition: opacity .25s, background-color .25s; }
-.rsd-lyr.is-sync .rsd-heard-ln:hover { opacity: .8; }
-.rsd-lyr.is-sync .rsd-heard-ln.is-now { opacity: 1; background: #f3d9c2; }
-.rsd-lyr.is-sync .rsd-heard-ln.is-now span { color: #8e1f3a; font-weight: 600; }
+.rsd-lyr { position: relative; width: min(540px, 100%); max-height: 158px; overflow-y: auto; box-sizing: border-box; padding: 22px 12px; text-align: center; color: #fff6ec; background: none; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); user-select: text; -webkit-user-select: text; scroll-behavior: smooth; }
+.rsd-lyr::-webkit-scrollbar { display: none; }
+.rsd-heard-tip { display: none; }
+.rsd-heard-ln { margin: 0 0 12px; display: grid; gap: 2px; }
+.rsd-heard-ln span { font-size: 17px; font-weight: 600; line-height: 1.45; text-shadow: 0 2px 10px #000d, 0 0 2px #000a; }
+.rsd-heard-ln small { font-size: 13px; color: #f0d8c8cc; text-shadow: 0 1px 6px #000d; }
+.rsd-lyr .rsd-sec { margin: 14px 0 6px; font-size: 11px; color: #f0cc8b99; letter-spacing: .2em; text-shadow: 0 1px 6px #000c; }
+.rsd-lyr .rsd-sec em { font-style: normal; }
+.rsd-lyr.is-sync .rsd-heard-ln { cursor: pointer; opacity: .38; transform-origin: center; transition: opacity .3s, transform .3s; }
+.rsd-lyr.is-sync .rsd-heard-ln:hover { opacity: .7; }
+.rsd-lyr.is-sync .rsd-heard-ln.is-now { opacity: 1; transform: scale(1.08); }
+.rsd-lyr.is-sync .rsd-heard-ln.is-now span { color: #ffe3a8; }
+/* CD 盒上的作詞作曲（交給宿舍住戶錄的那幾首） */
+.rsd-cd-case .rsd-cd-credit { position: relative; z-index: 1; font-size: 12px; color: #f6dca0; letter-spacing: .05em; text-shadow: 0 1px 4px #000c; }
 .rsd-cd-main { position: absolute; left: 14px; top: 12px; z-index: 1; padding: 2px 9px; border-radius: 3px; background: var(--rawa-gold); color: #2a1620; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
 /* 抽屜：一排 CD，封面當正面，主打那張貼金條 */
 .rsd-drawer { display: flex; flex-direction: column; align-items: center; gap: 18px; width: min(880px, 100%); max-height: 100%; min-height: 0; }
@@ -330,4 +334,6 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-sec em { font-style: normal; letter-spacing: 0; color: #8e2c40; }
 
 /* 宿舍住戶用 Suno 錄的歌：歌在 Suno 那邊，用它的分享播放器播（os_raw_studio.js sunoFrame） */
-.rsd-suno { display: block; width: min(440px, 100%); height: 110px; flex: none; border: 0; border-radius: 10px; background: #111; box-shadow: 0 12px 30px #000a; }
+.rsd-suno { display: block; width: min(440px, 100%); height: 124px; flex: none; overflow: hidden; border: 0; border-radius: 10px; background: #111; box-shadow: 0 12px 30px #000a; }
+.rsd-say-pic.is-pet { object-fit: contain; background: #2a1a30; padding: 6px; }
+.rsd-say-pic.is-none { display: none; }

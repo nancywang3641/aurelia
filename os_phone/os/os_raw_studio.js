@@ -228,6 +228,7 @@
     async function sunoSing(rid, prompt, song, alive) {
         const CT = win.ClaudeTerminal;
         if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');
+        const who = ((CT.getResident && CT.getResident(rid)) || {}).name || rid;   // CD 盒上作曲（他寫的詞也記作詞）
         const cut = String(prompt).split('\n\nLyrics:\n'), style = cut[0], lyrics = cut[1] || '';
         const team = S.R.get().team === 'girl' ? 'female' : 'male', lang = (LANGS[(song && song.lang) || S.lang] || LANGS.ko).name;
         const key = 'raw-' + Date.now().toString(36);
@@ -237,7 +238,7 @@
             lyrics ? '   lyrics 用下面的歌詞，一字不改。' : '   還沒有歌詞：' + (song && song.hook ? '副歌第一句用「' + song.hook + '」（副歌出現兩次就好，別整首重複這句），' : '') + '照曲風描述裡的畫面寫一首' + lang + '歌詞（段落標籤 [Verse]、[Chorus]、[Bridge] 自己一行，兩分半左右，用具體的東西，不要口水詞），當 lyrics 送。',
             '2. audio-wait 等到能播（status 是 streaming 或 complete）。',
             '3. 第一首用 audio-settings 設 visibility public、can_remix false（奧瑞亞的播放器只播得到公開的歌）。',
-            '4. 只回下面這個格式，標籤外不要寫字：<suno id="第一首的 id"></suno>' + (lyrics ? '' : '，後面接 <lyrics>你寫的整首歌詞</lyrics>') + '。做不成就回 <suno error="原因，一句中文"></suno>。',
+            '4. 只回下面這個格式，標籤外不要寫字：<suno id="第一首的 id"></suno>' + (lyrics ? '' : '，後面接 <lyrics>你寫的整首歌詞</lyrics><zh>每一行的中文意思，行數跟歌詞一樣、一行對一行，段落標籤照抄</zh>') + '。做不成就回 <suno error="原因，一句中文"></suno>。',
             '不要做別的事、不要存檔、不要寫筆記、不要回頭問。',
             '', '【曲風描述】', style,
         ].concat(lyrics ? ['', '【歌詞】', lyrics] : []).join('\n');
@@ -260,10 +261,59 @@
         const id = (/<suno\s+id="([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/i.exec(reply) || [])[1];
         if (!id) throw new Error('住戶沒交回歌。');
         const ly = (/<lyrics>([\s\S]*?)<\/lyrics>/.exec(reply) || [])[1];
-        if (ly && song && !song.lyrics) song.lyrics = ly.trim();
-        return { blob: null, url: 'https://suno.com/song/' + id, suno: id };
+        if (ly && song && !song.lyrics) {
+            song.lyrics = ly.trim();
+            song.lyricBy = who;
+            const zh = (/<zh>([\s\S]*?)<\/zh>/.exec(reply) || [])[1];
+            if (zh) song.zh = zh.trim();
+        }
+        return { blob: null, url: 'https://suno.com/song/' + id, suno: id, by: who };
     }
-    const sunoFrame = (id) => `<iframe class="rsd-suno" data-s="suno" src="https://suno.com/embed/${encodeURIComponent(id)}" allow="autoplay; encrypted-media" loading="lazy" title="Suno"></iframe>`;
+    // 宿舍裡登入過 Suno 的住戶（問橋 /v1/mcp/suno；名字照房間的住戶名冊，claude 住戶看 claude 那格、codex 看 codex 那格）。橋太舊或沒開＝null
+    async function sunoList() {
+        const CT = win.ClaudeTerminal;
+        let c = null;
+        try { c = CT && CT.getConfig ? CT.getConfig() : null; } catch (e) {}
+        if (!c || !c.url || !c.key || !CT.listResidents) return null;
+        const base = String(c.url).replace(/\/v1\/chat\/completions\/?$/, '');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const t = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 8000);
+        try {
+            const r = await (win.fetch || fetch).call(win, base + '/v1/mcp/suno', { headers: { Authorization: 'Bearer ' + c.key }, signal: ctrl ? ctrl.signal : undefined });
+            if (!r.ok) return null;
+            const got = ((await r.json()) || {}).residents || [];
+            return CT.listResidents().filter(p => { const g = got.find(x => x.id === p.id); return g && ((p.provider === 'claude' && g.claude) || (p.provider === 'codex' && g.codex)); }).map(p => ({ id: p.id, name: p.name, provider: p.provider }));
+        } catch (e) { return null; } finally { clearTimeout(t); }
+    }
+    // 換人當製作人：唱歌交給宿舍住戶時，錄音室裡 TRI 換成那位（頭像是宿舍那隻小寵物，claude＝螃蟹、codex＝洛德；照他現在穿的）
+    function producerOf() {
+        const E = engine();
+        if (E.kind !== 'suno') return null;
+        const CT = win.ClaudeTerminal, r = CT && CT.getResident ? CT.getResident(E.rid) : null;
+        return { id: E.rid, name: (r && r.name) || E.rid, base: r && r.provider === 'codex' ? 'lorde' : 'crab', greeted: false };
+    }
+    async function producerPic(p) {
+        const CP = win.ClawdPortrait, D = win.DormPanel;
+        if (!CP || !CP.renderStill) return '';
+        let wear = null;
+        try { wear = D && D.wearOf ? await D.wearOf(p.id) : null; } catch (e) {}
+        const paint = async (w) => { const cv = document.createElement('canvas'); await CP.renderStill(cv, w, 'idle', 0, p.base); return CP.crop ? CP.crop(cv) : cv.toDataURL(); };
+        try { return await paint(wear); } catch (e) { try { return await paint(null); } catch (x) { return ''; } }
+    }
+    const sunoFrame = (id) => `<iframe class="rsd-suno" data-s="suno" src="https://suno.com/embed/${encodeURIComponent(id)}" allow="autoplay; encrypted-media" loading="lazy" scrolling="no" title="Suno"></iframe>`;
+    // Suno 那首的封面（Suno 自己畫的，公開圖檔、不擋跨網域）貼進 CD 盒，底下的播放器只當播放列
+    // 作詞作曲：交給宿舍住戶錄的才寫（作曲＝那位；詞是他寫的也算他，不然是 TRI 寫的）
+    function creditOf(r, song) {
+        if (!r || !r.by) return '';
+        const ly = song.lyricBy || r.lyricBy || 'TRI';
+        return `<small class="rsd-cd-credit">${ly === r.by ? '作詞・作曲 ' + S.esc(r.by) : '作詞 ' + S.esc(ly) + '・作曲 ' + S.esc(r.by)}</small>`;
+    }
+    function sunoCover(id) {
+        const c = S && S.el.querySelector('.rsd-cd-case');
+        if (!c || c.querySelector('.rsd-cd-art')) return;
+        c.insertAdjacentHTML('afterbegin', `<img class="rsd-cd-art" src="https://cdn2.suno.ai/image_large_${encodeURIComponent(id)}.jpeg" alt="" draggable="false">`);
+        c.classList.add('has-art');
+    }
     // ── 看歌詞：一起寫詞那條本來就有詞，直接攤開；讓機器自己寫的，按了才送去聽寫（fal 的 whisper，跟唱歌同一把鑰匙），
     //   不是英文的再請 TRI 逐行給中文意思（一通）。聽過的記在這首身上，下次直接看、不再花錢
     const HEAR_APP = 'fal-ai/whisper';
@@ -286,14 +336,32 @@
         const times = chunks.length && chunks.every(c => c.at !== null) ? chunks.map(c => Math.round(c.at * 100) / 100) : null;
         return { lines, times };
     }
-    function meaningAsk(song, lines) {
+    function meaningAsk(song, lines, own) {
         const sys = [
-            '你是製作人 TRI。下面是機器聽一首 Demo 抄下來的歌詞，一行一句，可能有聽錯的字。',
+            own ? '你是製作人 TRI。下面是一首 Demo 的歌詞，一行一句，段落標籤（像 [Verse]）那行照抄。' : '你是製作人 TRI。下面是機器聽一首 Demo 抄下來的歌詞，一行一句，可能有聽錯的字。',
             '逐行寫出中文意思：照上下文把明顯聽錯的意思猜回來；真的聽不出意思的那行寫（聽不清）。',
             '只輸出 <zh></zh>，裡面的行數跟歌詞一樣、一行對一行，不要加別的字。',
         ].join('\n');
         const user = '歌名：' + (song.title || '首張 Demo') + (song.hook ? '\n副歌那句：' + song.hook : '') + '\n歌詞：\n' + lines.join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+    }
+    // 歌詞是現成的（一起寫、或住戶寫的）但沒有中文意思：請 TRI 逐行翻一次（一通），記在這首身上
+    async function meaning() {
+        const five = S.five || {}, song = five.saved || S.song;
+        if (!song || !song.lyrics || S.hearing) return;
+        const mine = S.hearing = { at: Date.now() };
+        triSay('我逐行翻給你看。', { think: true });
+        const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, lines = lineArr(song.lyrics);
+        let raw = '';
+        try { if (SP) raw = await SP.ask(meaningAsk(song, lines, true), { task: 'raw_studio', preset: false, label: '錄音室歌詞意思' }); } catch (e) { console.warn('[RAW 錄音室] 歌詞意思沒寫成', e); }
+        if (!S || S.hearing !== mine) return;
+        S.hearing = null;
+        const m = String(raw || '').match(/<zh>([\s\S]*?)<\/zh>/i);
+        if (!m) { triSay('翻不出來，等一下再試。'); return; }
+        song.zh = m[1].trim();
+        if (five.saved || shelf().includes(song)) { try { S.R.save(); } catch (e) {} }
+        triSay('翻好了。');
+        backToCd();
     }
     async function hear() {
         const five = S.five || {}, song = five.saved || S.song, r = five.saved || S.result;
@@ -621,6 +689,8 @@
     function triSay(txt, opts) {
         const box = $('say');
         if (!box) return;
+        const P = S.producer;
+        if (P && !P.greeted) { P.greeted = true; txt = 'TRI 今天不在。我是新來的製作人，' + P.name + '。' + txt; }
         box.querySelector('.rsd-say-txt').textContent = txt;
         box.classList.toggle('is-think', !!(opts && opts.think));
         box.hidden = false;
@@ -834,8 +904,8 @@
         if (!S || S.act !== 4) return;
         S.el.classList.add('is-booth');
         const myRun = ++S.run;
-        paintCover(song);
-        sing(singPrompt(song), () => S && S.run === myRun, song).then(o => { if (S && S.run === myRun) { S.take.blob = o.blob; S.take.audioUrl = o.url; S.take.suno = o.suno || ''; S.take.done = true; if (!S.take.busy) nextRound(); } })
+        if (engine().kind !== 'suno') paintCover(song);   // Suno 錄的歌自己帶封面（CD 盒貼 Suno 那張），不另外叫生圖
+        sing(singPrompt(song), () => S && S.run === myRun, song).then(o => { if (S && S.run === myRun) { S.take.blob = o.blob; S.take.audioUrl = o.url; S.take.suno = o.suno || ''; S.take.by = o.by || ''; S.take.done = true; if (!S.take.busy) nextRound(); } })
             .catch(e => { if (S && S.run === myRun && e.message !== 'closed') { S.take.err = e.message; S.take.done = true; if (!S.take.busy) nextRound(); } });
         boothLoop();
         await sleep(1400);
@@ -1076,7 +1146,7 @@
             return;
         }
         const g = gradeOf();
-        S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now(), audioUrl: t.audioUrl || '', suno: t.suno || '' }, g);
+        S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now(), audioUrl: t.audioUrl || '', suno: t.suno || '', by: t.by || '' }, g);
         if (S.song) delete S.song.heard;   // 重錄＝新的一條，聽過的字不算數
         if (t.blob) try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
         if (S.cover && S.cover.blob) await saveCover();
@@ -1094,14 +1164,15 @@
         const say = saved ? '這首。要再聽一次？' : r.grade === 'S' ? '……好。這首我會拿去給前輩們聽。' : r.grade === 'A' ? '能用。有兩個地方我還是不爽，但能用。' : '粗。但粗得還算誠實。';
         if (!back) triSay(say);
         const ly = lyricsOf(song), needHear = !r.suno && (!ly || (!ly.own && !ly.times && blob));   // 沒詞、或聽過但沒記時間（重聽一次補）；Suno 的歌在人家那邊、聽寫不到
-        const hearBtn = needHear ? `<button type="button" class="rsd-go is-ghost" data-go="hear">${S.fa('fa-align-left')}${ly ? '讓歌詞跟著歌' : '看歌詞'}</button>` : '';
+        const hearBtn = needHear ? `<button type="button" class="rsd-go is-ghost" data-go="hear">${S.fa('fa-align-left')}${ly ? '讓歌詞跟著歌' : '看歌詞'}</button>`
+            : ly && ly.own && (song.lang || S.lang) !== 'zh' && !String(song.zh || '').trim() ? `<button type="button" class="rsd-go is-ghost" data-go="zh">${S.fa('fa-language')}中文意思</button>` : '';
         const shelfN = shelf().length, main = S.R.get().demo.song, isMain = !!(saved && main && main.id === saved.id);
         const btns = saved
             ? `<button type="button" class="rsd-go is-ghost" data-go="drawer">${S.fa('fa-box-archive')}回抽屜</button>${isMain ? '' : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button><button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
             : S.finalized ? `<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-box-archive')}看抽屜</button>`
             : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}${main ? '收進抽屜' : '定稿'}</button>`;
         stage(`<div class="rsd-out${ly ? ' has-lyr' : ''}">
-  <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(singersOf(song))}</span><em>${S.esc(r.grade || '')}</em>${isMain ? '<i class="rsd-cd-main">主打</i>' : ''}</div></div>
+  <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(singersOf(song))}</span>${creditOf(r, song)}<em>${S.esc(r.grade || '')}</em>${isMain ? '<i class="rsd-cd-main">主打</i>' : ''}</div></div>
   ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : r.suno ? sunoFrame(r.suno) : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
   ${partsHtml(song, !!saved || !!S.finalized)}${ly ? lyricsBox(ly, song) : ''}
   <div class="rsd-row">
@@ -1111,7 +1182,8 @@
         if (ly) followLyrics();
         if (!saved && !S.finalized && shelfN >= SHELF_MAX) triSay(`抽屜滿了（${SHELF_MAX} 張），這首要收進去得先丟一張。`);
         if (S.finalized && !saved) { const cd = S.el.querySelector('.rsd-cd'); if (cd) cd.classList.add('is-open'); }
-        if (!saved) coverShow();
+        if (r.suno) sunoCover(r.suno);
+        else if (!saved) coverShow();
         else if (saved.cover) songGet(saved.cover).then(b => { if (!b || !S || S.result !== saved) return; S.cover = { p: '', blob: b, url: URL.createObjectURL(b) }; coverShow(); });
     }
     const FIXES = [
@@ -1183,7 +1255,7 @@
         const R = S.R, st = R.get(), r = S.result, song = S.song, list = shelf();
         if (list.length >= SHELF_MAX) { triSay(`抽屜滿了（${SHELF_MAX} 張）。回抽屜丟一張再收。`); return; }
         const pp = partsOf(song);
-        const rec = { parts: pp ? Object.assign({}, pp) : null, id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '', audioUrl: r.audioUrl || '', suno: r.suno || '', heard: song.heard || null, sparkText: S.spark.t, sparkWho: S.spark.who || '' };
+        const rec = { parts: pp ? Object.assign({}, pp) : null, id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '', audioUrl: r.audioUrl || '', suno: r.suno || '', by: r.by || '', lyricBy: song.lyricBy || '', heard: song.heard || null, sparkText: S.spark.t, sparkWho: S.spark.who || '' };
         const first = !st.demo.song;
         list.unshift(rec);
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);
@@ -1321,6 +1393,7 @@
             case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); go.innerHTML = S.fa('fa-pause') + '暫停'; S.el.classList.add('is-playing'); } else { a.pause(); go.innerHTML = S.fa('fa-play') + '播放'; S.el.classList.remove('is-playing'); } } break; }
             case 'final': finalize(); break;
             case 'hear': hear(); break;
+            case 'zh': meaning(); break;
             case 'cd': backToCd(); break;
             case 'again': case 'new':
                 if (shelf().length >= SHELF_MAX) { triSay(`抽屜滿了（${SHELF_MAX} 張）。先丟一張再做。`); break; }
@@ -1396,7 +1469,14 @@
 <div class="rsd-stage" data-s="stage"></div>
 <div class="rsd-say" data-s="say" hidden><img class="rsd-say-pic" src="${TRI_PIC}" alt="" draggable="false"><div class="rsd-say-box"><b>TRI</b><p class="rsd-say-txt"></p></div></div>`;
         o.root.appendChild(el);
+        const prod = producerOf();
+        if (prod) {
+            el.querySelector('.rsd-say-box b').textContent = prod.name;
+            el.classList.add('has-producer');
+            producerPic(prod).then(u => { const im = el.querySelector('.rsd-say-pic'); if (!im || !im.isConnected) return; if (u) { im.src = u; im.classList.add('is-pet'); } else im.classList.add('is-none'); }).catch(() => {});   // 畫不出他的樣子（網頁版沒有宿舍那套）就不放圖，別頂著 TRI 的臉
+        }
         S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S.producer = prod;
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
         el.addEventListener('input', (e) => {
@@ -1426,6 +1506,6 @@
         if (s.onClose) try { s.onClose(); } catch (e) {}
     }
 
-    win.OS_RAW_STUDIO = { open, close, busy, songGet, SPARKS, CONCEPTS, TAPES };
+    win.OS_RAW_STUDIO = { open, close, busy, songGet, sunoList, SPARKS, CONCEPTS, TAPES };
     if (win !== window) window.OS_RAW_STUDIO = win.OS_RAW_STUDIO;
 })();

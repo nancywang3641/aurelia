@@ -1238,6 +1238,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
 
         const backBtn = container.querySelector('#nav-home');
         backBtn.onclick = () => { const win = window.parent || window; if (win.PhoneSystem) win.PhoneSystem.goHome(); };
+        // 錄音室唱歌：問宿舍的橋哪幾位住戶登入過 Suno，下拉補上他們（名字照房間的住戶名冊）；問不到就只留 fal 和原本存的那位
+        { const de = container.querySelector('#demo-engine'), RS = (window.parent || window).OS_RAW_STUDIO;
+          if (de && RS && RS.sunoList) RS.sunoList().then(list => {
+              if (!de.isConnected || !list) return;
+              const cur = de.value;
+              list.forEach(r => { const v = 'suno:' + r.id; if (de.querySelector('option[value="' + v + '"]')) { de.querySelector('option[value="' + v + '"]').textContent = r.name + '（Suno）'; return; } const o = document.createElement('option'); o.value = v; o.textContent = r.name + '（Suno）'; de.appendChild(o); });
+              de.value = cur;
+          }).catch(() => {}); }
 
         const tabs = container.querySelectorAll('.set-tab[data-tab]');
         const views = container.querySelectorAll('.tab-view');
