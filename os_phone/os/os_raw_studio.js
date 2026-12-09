@@ -208,7 +208,12 @@
         }
         return falFetch(resultUrl, key, { method: 'GET' });
     }
-    async function sing(prompt, alive) {
+    // 唱歌走哪台（設置 → 語音 → 音樂「錄音室唱歌」）：'fal'＝fal 上的 Lyria；'suno:<住戶 id>'＝交給宿舍那位住戶用 Suno 的 MCP 錄
+    const ENGINE_KEY = 'aurelia_demo_engine';
+    function engine() { const v = String(localStorage.getItem(ENGINE_KEY) || 'fal'); const m = /^suno:([A-Za-z0-9_-]{1,64})$/.exec(v); return m ? { kind: 'suno', rid: m[1] } : { kind: 'fal' }; }
+    async function sing(prompt, alive, song) {
+        const E = engine();
+        if (E.kind === 'suno') return sunoSing(E.rid, prompt, song, alive);
         const out = await falRun(FAL_APP, FAL_BASE, { prompt: prompt.slice(0, 5000) }, alive);
         const url = out && out.audio && out.audio.url;
         if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error('機器做完了，但沒有吐出歌。');
@@ -217,6 +222,48 @@
         if (!blob || !blob.size) throw new Error('歌抓不下來。');
         return { blob, url };
     }
+    // ── 宿舍住戶用 Suno 錄：經過房間的 ClaudeTerminal.sendAs（橋叫他在自己家跑，他那邊掛了 Suno 的 MCP、登入的是她的 Suno 帳號，扣 Suno 的點數）。
+    //   Suno 沒有開放一般程式叫的接口，只開給 AI 助手；網頁自己登入不了（換通行證那頁不給跨網域），所以交給住戶。
+    //   歌不下載（Suno 下載有次數）：他把那首設成公開，這邊用 Suno 的分享播放器 suno.com/embed/<id> 播。沒給歌詞的，請他照副歌和畫面寫一份交回來。
+    async function sunoSing(rid, prompt, song, alive) {
+        const CT = win.ClaudeTerminal;
+        if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');
+        const cut = String(prompt).split('\n\nLyrics:\n'), style = cut[0], lyrics = cut[1] || '';
+        const team = S.R.get().team === 'girl' ? 'female' : 'male', lang = (LANGS[(song && song.lang) || S.lang] || LANGS.ko).name;
+        const key = 'raw-' + Date.now().toString(36);
+        const ask = [
+            '奧瑞亞的素顏企劃錄音室請你用 Suno 錄一首 Demo。用 suno 的 MCP 工具，照順序做：',
+            '1. audio-create，自訂模式：title 用「' + ((song && song.title) || '首張 Demo') + '」；style 把下面的曲風描述濃縮成 1000 字元以內的英文標籤和短句（保留曲風、速度、樂器、人聲分工、語言）；vocal_gender 用 ' + team + '；idempotency_key 用 ' + key + '。',
+            lyrics ? '   lyrics 用下面的歌詞，一字不改。' : '   還沒有歌詞：' + (song && song.hook ? '副歌第一句用「' + song.hook + '」（副歌出現兩次就好，別整首重複這句），' : '') + '照曲風描述裡的畫面寫一首' + lang + '歌詞（段落標籤 [Verse]、[Chorus]、[Bridge] 自己一行，兩分半左右，用具體的東西，不要口水詞），當 lyrics 送。',
+            '2. audio-wait 等到能播（status 是 streaming 或 complete）。',
+            '3. 第一首用 audio-settings 設 visibility public、can_remix false（奧瑞亞的播放器只播得到公開的歌）。',
+            '4. 只回下面這個格式，標籤外不要寫字：<suno id="第一首的 id"></suno>' + (lyrics ? '' : '，後面接 <lyrics>你寫的整首歌詞</lyrics>') + '。做不成就回 <suno error="原因，一句中文"></suno>。',
+            '不要做別的事、不要存檔、不要寫筆記、不要回頭問。',
+            '', '【曲風描述】', style,
+        ].concat(lyrics ? ['', '【歌詞】', lyrics] : []).join('\n');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const watch = setInterval(() => { if (!alive() && ctrl) ctrl.abort(); }, 1000);
+        let r;
+        try {
+            r = await Promise.race([
+                CT.sendAs(rid, [{ role: 'user', content: ask }], { signal: ctrl ? ctrl.signal : undefined }),
+                new Promise((_, no) => setTimeout(() => no(new Error('住戶錄了八分鐘還沒回。')), 480000)),
+            ]);
+        } catch (e) {
+            if (!alive()) throw new Error('closed');
+            throw new Error(/NOT_RESIDENT/.test(String(e && e.message)) ? '宿舍裡找不到這位住戶。' : /NOT_CONFIGURED/.test(String(e && e.message)) ? '宿舍還沒設定連線。' : (e && e.message) || '住戶那邊卡住了。');
+        } finally { clearInterval(watch); }
+        if (!alive()) throw new Error('closed');
+        const reply = String((r && r.reply) || '');
+        const bad = /<suno\s+error="([^"]*)"/.exec(reply);
+        if (bad) throw new Error('Suno 沒錄成：' + bad[1] + '。');
+        const id = (/<suno\s+id="([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/i.exec(reply) || [])[1];
+        if (!id) throw new Error('住戶沒交回歌。');
+        const ly = (/<lyrics>([\s\S]*?)<\/lyrics>/.exec(reply) || [])[1];
+        if (ly && song && !song.lyrics) song.lyrics = ly.trim();
+        return { blob: null, url: 'https://suno.com/song/' + id, suno: id };
+    }
+    const sunoFrame = (id) => `<iframe class="rsd-suno" data-s="suno" src="https://suno.com/embed/${encodeURIComponent(id)}" allow="autoplay; encrypted-media" loading="lazy" title="Suno"></iframe>`;
     // ── 看歌詞：一起寫詞那條本來就有詞，直接攤開；讓機器自己寫的，按了才送去聽寫（fal 的 whisper，跟唱歌同一把鑰匙），
     //   不是英文的再請 TRI 逐行給中文意思（一通）。聽過的記在這首身上，下次直接看、不再花錢
     const HEAR_APP = 'fal-ai/whisper';
@@ -788,7 +835,7 @@
         S.el.classList.add('is-booth');
         const myRun = ++S.run;
         paintCover(song);
-        sing(singPrompt(song), () => S && S.run === myRun).then(o => { if (S && S.run === myRun) { S.take.blob = o.blob; S.take.audioUrl = o.url; S.take.done = true; if (!S.take.busy) nextRound(); } })
+        sing(singPrompt(song), () => S && S.run === myRun, song).then(o => { if (S && S.run === myRun) { S.take.blob = o.blob; S.take.audioUrl = o.url; S.take.suno = o.suno || ''; S.take.done = true; if (!S.take.busy) nextRound(); } })
             .catch(e => { if (S && S.run === myRun && e.message !== 'closed') { S.take.err = e.message; S.take.done = true; if (!S.take.busy) nextRound(); } });
         boothLoop();
         await sleep(1400);
@@ -1029,9 +1076,9 @@
             return;
         }
         const g = gradeOf();
-        S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now(), audioUrl: t.audioUrl || '' }, g);
+        S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now(), audioUrl: t.audioUrl || '', suno: t.suno || '' }, g);
         if (S.song) delete S.song.heard;   // 重錄＝新的一條，聽過的字不算數
-        try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
+        if (t.blob) try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
         if (S.cover && S.cover.blob) await saveCover();
         act5(t.blob);
     }
@@ -1046,7 +1093,7 @@
         const r = saved || S.result, song = saved || S.song;
         const say = saved ? '這首。要再聽一次？' : r.grade === 'S' ? '……好。這首我會拿去給前輩們聽。' : r.grade === 'A' ? '能用。有兩個地方我還是不爽，但能用。' : '粗。但粗得還算誠實。';
         if (!back) triSay(say);
-        const ly = lyricsOf(song), needHear = !ly || (!ly.own && !ly.times && blob);   // 沒詞、或聽過但沒記時間（重聽一次補）
+        const ly = lyricsOf(song), needHear = !r.suno && (!ly || (!ly.own && !ly.times && blob));   // 沒詞、或聽過但沒記時間（重聽一次補）；Suno 的歌在人家那邊、聽寫不到
         const hearBtn = needHear ? `<button type="button" class="rsd-go is-ghost" data-go="hear">${S.fa('fa-align-left')}${ly ? '讓歌詞跟著歌' : '看歌詞'}</button>` : '';
         const shelfN = shelf().length, main = S.R.get().demo.song, isMain = !!(saved && main && main.id === saved.id);
         const btns = saved
@@ -1055,7 +1102,7 @@
             : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}${main ? '收進抽屜' : '定稿'}</button>`;
         stage(`<div class="rsd-out${ly ? ' has-lyr' : ''}">
   <div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(singersOf(song))}</span><em>${S.esc(r.grade || '')}</em>${isMain ? '<i class="rsd-cd-main">主打</i>' : ''}</div></div>
-  ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
+  ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : r.suno ? sunoFrame(r.suno) : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}
   ${partsHtml(song, !!saved || !!S.finalized)}${ly ? lyricsBox(ly, song) : ''}
   <div class="rsd-row">
     ${S.url ? `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button>` : ''}${hearBtn}${btns}
@@ -1136,7 +1183,7 @@
         const R = S.R, st = R.get(), r = S.result, song = S.song, list = shelf();
         if (list.length >= SHELF_MAX) { triSay(`抽屜滿了（${SHELF_MAX} 張）。回抽屜丟一張再收。`); return; }
         const pp = partsOf(song);
-        const rec = { parts: pp ? Object.assign({}, pp) : null, id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '', audioUrl: r.audioUrl || '', heard: song.heard || null, sparkText: S.spark.t, sparkWho: S.spark.who || '' };
+        const rec = { parts: pp ? Object.assign({}, pp) : null, id: r.id, at: r.at, title: song.title, hook: song.hook || '', lyrics: song.lyrics || '', zh: song.zh || '', tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', lang: song.lang || S.lang, sound: song.sound || '', spark: S.spark.k, sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), grade: r.grade, score: r.score, cover: r.cover || '', audioUrl: r.audioUrl || '', suno: r.suno || '', heard: song.heard || null, sparkText: S.spark.t, sparkWho: S.spark.who || '' };
         const first = !st.demo.song;
         list.unshift(rec);
         st.demo.quality = Math.max(st.demo.quality || 0, r.score);

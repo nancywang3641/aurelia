@@ -1138,6 +1138,10 @@
                                     <div class="set-label">fal 金鑰${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_fal_key') : ''}</div>
                                     <input class="set-input" id="fal-api-key" type="password" autocomplete="new-password" value="${_vcEsc((() => { try { const v = JSON.parse(localStorage.getItem('aurelia_demo_fal_config') || 'null'); return v && v.apiKey || ''; } catch (e) { return ''; } })())}">
                                 </div>
+                                <div class="set-group">
+                                    <div class="set-label">錄音室唱歌</div>
+                                    <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return [['fal', 'fal（Lyria）'], ['suno:dan', '宿舍的丹（Suno）']].map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join(''); })()}</select>
+                                </div>
                         </div><!-- /vcview-music -->
 
                         <!-- 本機：SoVITS／IndexTTS（vn_tts_panel inline 注入點，第一次切進來才畫） -->
