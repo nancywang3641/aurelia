@@ -4740,36 +4740,6 @@
               'background:rgba(255,255,255,.16);color:#f0f3ff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px);}' +
             '.wg-art .wg-tag.lure{background:rgba(70,170,130,.3);border-color:rgba(150,235,200,.5);}' +
             '.wg-art .wg-tag.warn{background:rgba(190,80,70,.32);color:#ffe9e6;border-color:rgba(255,160,150,.5);}' +
-            // ── 🧍 出發編成：四格槽位(素材=sound-files/aseets/worldgate_ui 前後兩層玻璃艙) ──
-            //   前後夾層的用意：人站在後層玻璃與腳下光環之上、又被前框與底座包住＝真的進到艙裡，
-            //   單張完整殼會把頭髮衣服壓白。兩層必須同尺寸同定位(素材已用同一個 bbox 裁好)。
-            '.wg-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px;}' +
-            '.wg-slot{display:flex;flex-direction:column;align-items:center;min-width:0;}' +
-            '.wg-slot.on{cursor:pointer;}' +
-            '.wg-slot-shell{position:relative;width:100%;aspect-ratio:320/656;}' +
-            '.wg-slot-shell>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}' +
-            '.wg-slot-back{z-index:1;}.wg-slot-front{z-index:3;pointer-events:none;}' +
-            // 人物框內縮：上下留給頂框與底座，腳底落在光環上(contain+bottom 對齊)
-            '.wg-slot-fig{position:absolute;inset:7% 11% 17% 11%;z-index:2;background:var(--wg-fig) center bottom/contain no-repeat;}' +
-            // 走路圖(3×4)當皮膚時只取第一格，不然整張 12 宮格塞進艙裡
-            '.wg-slot-fig.sheet{background-size:300% 400%;background-position:0 0;}' +
-            '.wg-slot-ghost{position:absolute;inset:7% 11% 17% 11%;z-index:2;display:grid;place-items:center;color:rgba(120,140,190,.34);font-size:26px;}' +
-            '.wg-slot.empty .wg-slot-shell{opacity:.62;}' +
-            // 🚨 top 的百分比吃的是「高度」不是寬度：槽位高是寬的兩倍，-6% 會把菱石甩到艙外、還撞到上一行標題。
-            //   改成把菱石的「中心」壓在頂框橫桿上(top:3% + translate -50%,-50%)，尺寸也收小一級。
-            '.wg-slot-gem{position:absolute;top:3%;left:50%;z-index:4;width:26%;aspect-ratio:1;display:grid;place-items:center;' +
-              'transform:translate(-50%,-50%) rotate(45deg);border-radius:4px;background:linear-gradient(140deg,#fdfefe,#cfe0f5);' +
-              'border:1px solid rgba(120,150,200,.55);box-shadow:0 1px 5px rgba(26,28,40,.22);}' +
-            '.wg-slot-gem i{transform:rotate(-45deg);font-size:9px;color:#3a5580;}' +
-            '.wg-slot-check{position:absolute;right:4%;bottom:20%;z-index:4;color:#2f6fd0;font-size:13px;' +
-              'filter:drop-shadow(0 1px 3px rgba(255,255,255,.9));}' +
-            '.wg-slot-name{margin-top:-6%;position:relative;z-index:5;max-width:100%;padding:2px 7px;border-radius:8px;' +
-              'background:#1e2540;color:#fff;font-size:10px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
-              'box-shadow:0 2px 6px rgba(26,28,40,.3);}' +
-            '.wg-slot.empty .wg-slot-name{background:#5b6480;}' +
-            '.wg-slot-job{margin-top:4px;max-width:100%;display:flex;align-items:center;gap:3px;color:#5a5e75;font-size:9px;' +
-              'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-            '.wg-slot-job i{color:#3a5580;font-size:8px;flex:none;}' +
             '.wg-spawn-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:4px;}' +
             // 有方位圖時格子疊在圖上面:底板要壓暗一點,不然白底的格子跟圖糊在一起看不出邊界
             // 🚨底圖不走 var()：自訂屬性的值超過約 1MB 會被瀏覽器丟掉（方位圖那種 dataURL 一定超過），
@@ -5097,6 +5067,36 @@
             '.wgc-gather .wgc-back,.wg-win.wgbp.wgcine.wgc-gather .wg-steps,.wg-win.wgbp.wgcine.wgc-gather .wg-steps-foot,.wgc-gather .wgc-panel,.wgc-gather .wg-invited,.wgc-gather .wg-modal{pointer-events:auto;}' +   // 集合場所整窗讓點擊穿給大廳；疊上來的小卡（召集旅人、這裡沒有的人）要收得到點擊
             '.wgc-gather .wgm-top{height:130px;}.wgc-gather .wgm-bot{height:min(34%,230px);}' +
             '.wgc-panel.wgc-gpanel{width:min(40%,620px);top:14%;max-height:60%;}' +
+            // 12-09 集合場所的名冊面板換成大廳工具窗那套視差底（白藍、軸標題、直軸串節點、圓角細框鈕、網格、狀態列），跟純白大廳搭；
+            //   出發編成四格拿掉，同行的那列節點亮金、底色淡金。不在大廳那種（概念圖當底）照舊暗底金線。
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win{position:absolute;display:flex;flex-direction:column;gap:12px;overflow:hidden;width:min(34%,460px);padding:22px 22px 0;' +
+              'border:0;border-radius:18px;background:linear-gradient(178deg,#fff 0%,#fbfcfe 55%,#f4f6fb 100%);color:#1f3a68;' +
+              'box-shadow:0 14px 40px rgba(31,58,104,.4),inset 0 0 0 1px rgba(42,74,128,.16);font-family:"Noto Sans TC",sans-serif;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win>:not(.pxb-net){position:relative;z-index:1;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win>.pxb-net{color:#5f84c4;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win>.pxb-foot{flex:0 0 auto;margin:auto -22px 0;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-head .pxb-ttl{--pxb-rise:22px;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-count{flex:none;font:11px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#6a7fa6;white-space:nowrap;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-count b{color:#c8902f;font-weight:700;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-acts{display:flex;align-items:center;gap:8px;flex:none;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-acts .pxb-btn{min-height:34px;padding:4px 14px 4px 23px;border:0;border-radius:10px;background:none;box-shadow:inset 0 0 0 1px rgba(42,74,128,.22);color:#1f3a68;font-size:12.5px;letter-spacing:.08em;white-space:nowrap;cursor:pointer;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-acts .pxb-btn:hover{box-shadow:inset 0 0 0 1px #5f84c4;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-acts .pxb-btn i{font-size:.9em;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-acts-n{margin-left:auto;font-size:11px;color:#6a7fa6;letter-spacing:.08em;white-space:nowrap;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-roster{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px 4px 14px 18px;border:0;background:none;scrollbar-width:thin;scrollbar-color:rgba(42,74,128,.25) transparent;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-person{gap:10px;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,.88);box-shadow:inset 0 0 0 1px rgba(42,74,128,.18);}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-person.on{background:rgba(244,192,106,.12);box-shadow:inset 0 0 0 1px rgba(200,144,47,.5);}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-person.on.pxb-li::before{background:#f4c06a;opacity:1;box-shadow:0 0 6px 1px #f4c06a;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-person.on.pxb-li::after{background:#f4c06a;opacity:.85;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-nm{font-size:14px;color:#1f3a68;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-nm i,.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-job{color:#6a7fa6;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-job{font-size:11.5px;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-on{color:#c8902f;font-size:11.5px;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-go.pxb-btn{min-height:30px;padding:3px 12px 3px 22px;border:0;border-radius:10px;background:#1f3a68;color:#f4efe3;font-size:12px;box-shadow:none;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-go.pxb-btn:hover{background:#2a4a80;}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-p-x{color:rgba(42,74,128,.4);}' +
+            '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-empty{color:#6a7fa6;}' +
             '.wgc-gatherhero .wgc-desc{max-width:30em;}' +
             '.wgc-tileout{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;}' +
             // 🎭 旅人偶遇：劇情演完停在他問你那句，三個回法（劇情自己的選項鈕）各帶「投緣幾 %」條
@@ -5159,8 +5159,8 @@
 
             '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark{background:linear-gradient(180deg,rgba(12,9,6,.62),rgba(12,9,6,.46));border:0;border-top:1px solid rgba(226,201,161,.45);border-bottom:1px solid rgba(226,201,161,.45);box-shadow:none;color:#f3eadb;scrollbar-color:rgba(226,201,161,.35) transparent;}' +
             '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-head,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-title{color:#f3eadb;}' +
-            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-note,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-note,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-empty,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-empty,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-rec-hint,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card-sub,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-entry-text,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-job,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-nm i,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-slot-job{color:#d8c4a6;}' +
-            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-slot-job i,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-empty i{color:#e2a85c;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-note,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-note,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-empty,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-empty,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-rec-hint,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card-sub,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-entry-text,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-job,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-nm i{color:#d8c4a6;}' +
+            '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-empty i{color:#e2a85c;}' +
             '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-person,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-recruit,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-roster{background:rgba(255,255,255,.05);border-color:rgba(226,201,161,.28);box-shadow:none;}' +
             '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-card-title,.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-nm{color:#f3eadb;}' +
             '.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-person.on{background:rgba(226,168,92,.12);border-color:rgba(226,168,92,.55);}.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgt-p-on{color:#e2a85c;}' +
@@ -5198,6 +5198,7 @@
               '.wgc-hero.wgc-maphero{left:5%;right:5%;width:auto;top:auto;bottom:calc(3.5% + 104px);}' +
               '.wgc-hero.wgc-gatherhero{top:calc(3.5% + 44px);bottom:auto;}.wgc-gatherhero .wgc-desc{display:none;}' +
               '.wgc-panel.wgc-gpanel{left:4%;right:4%;width:auto;top:auto;bottom:calc(3.5% + 64px);max-height:40%;}' +
+              '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win{width:auto;padding:16px 14px 0;gap:10px;}.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win>.pxb-foot{margin:auto -14px 0;}' +
               '.wgc-gather .wgm-top{height:170px;}' +
               '.wgc-maphero .wgc-title{font-size:clamp(24px,7.5vw,34px);}.wgc-maphero .wgc-desc{display:none;}.wgc-maphero .wgc-desc.wgc-job{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#e2a85c;letter-spacing:.08em;}.wgc-pc{margin-top:8px;}' +
               '.wgc-fullmap .wgm-bot{height:min(52%,330px);}.wgc-fullmap .wgm-name{display:none;}' +
@@ -5274,8 +5275,7 @@
             '@media (max-width:520px){.wg-steps-foot:has([data-act="invite"],[data-act="uninvite"]) .wg-btn{min-width:0;flex:1 1 38%;padding-left:8px;padding-right:8px;}' +
               '.wg-steps-foot:has([data-act="invite"],[data-act="uninvite"]) [data-act="dive"]{flex-basis:100%;}}' +
             // ── 🧑‍🤝‍🧑 旅人頁:左編成、右名冊(可直接去找人)+召集(收合) ──
-            '.wgt-split{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;align-items:start;}' +
-            '.wgt-left,.wgt-side{display:flex;flex-direction:column;gap:8px;min-width:0;}' +
+            '.wgt-side{display:flex;flex-direction:column;gap:8px;min-width:0;}' +
             '.wgt-roster{display:flex;flex-direction:column;gap:6px;max-height:262px;overflow-y:auto;' +
               'padding:6px;background:#fff;border:1.2px solid rgba(42,74,128,.45);scrollbar-width:thin;}' +
             '.wgt-roster.flash{animation:wgtFlash .9s ease;}' +
@@ -5382,7 +5382,6 @@
               '.wg-body.wgd-st1 .wgd-split{flex:none;}' +
               '.wgd-art{min-height:0;aspect-ratio:16/9;}' +
               '.wgd-doc .wg-entry-text{max-height:38vh;}' +
-              '.wgt-split{grid-template-columns:1fr;}' +
               '.wgt-roster{max-height:200px;}}';
         doc.head.appendChild(st2);
 
@@ -6717,24 +6716,8 @@
         await paint();
     }
 
-    // ── 🧍 出發編成槽位 ──
+    // 🎨 旅人的立姿（組隊海報用）、角色色
     const _WG_ART = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/worldgate_ui/';
-    const SLOT_BACK  = _WG_ART + 'party-slot-back.png';
-    const SLOT_FRONT = _WG_ART + 'party-slot-front.png';
-    // 職業→菱石圖示。旅人的 job 是「普通人在做的工作」的自由文字,對不上就回預設的人形,
-    //   不為了這顆裝飾去要模型多吐一個欄位(多一條規格就多一個它會照字面辦事的地方)。
-    const JOB_ICONS = [
-        [/醫|療|護|藥|診|治/, 'fa-heart-pulse'], [/廚|料理|烘|焙|餐|咖啡|酒保|麵/, 'fa-utensils'],
-        [/修|工程|技師|機械|水電|木匠|師傅/, 'fa-screwdriver-wrench'], [/教|學|研究|老師|講師|圖書|編輯|作家/, 'fa-book'],
-        [/警|衛|兵|獵|保全|傭/, 'fa-shield-halved'], [/商|販|店|業務|會計|櫃/, 'fa-store'],
-        [/畫|樂|唱|舞|演|藝|設計|攝影/, 'fa-palette'], [/農|園|花|漁|牧|林/, 'fa-seedling'],
-        [/司機|運|快遞|物流|送|船/, 'fa-truck-fast'], [/程式|電腦|網路|工程師|資料/, 'fa-microchip'],
-    ];
-    function _jobIcon(job) {
-        const s = String(job || '');
-        const hit = JOB_ICONS.find(p => p[0].test(s));
-        return hit ? hit[1] : 'fa-user';
-    }
     // 旅人的圖＝大廳小人皮膚(自動補圖存的那張,key=wg_世界_索引)。沒生過就維持剪影。
     //   資料在 localStorage(lobby_stage_skins_v1),不需要人在大廳場景裡也讀得到。
     //   槽位與組隊海報共用這一條,兩邊看到的一定是同一張圖。
@@ -6750,20 +6733,6 @@
             return src ? { src: src, sheet: sk.kind === 'sheet' } : null;
         } catch (e) { return null; }
     }
-    // 🚨要哪幾個編號就撈哪幾個。舊寫法固定撈 0~3，那是「池子只有四個人」時代的假設：
-    //   現在旅人可以一直加召，隊友的編號很容易是第 5、第 12 個 → 撈不到皮膚，
-    //   編成槽的立姿就整排空白（大廳卻看得到，因為大廳是照真編號取的）。
-    async function _slotFigures(w, idxs) {
-        const out = {};
-        const list = (Array.isArray(idxs) && idxs.length)
-            ? idxs
-            : (w.travelers || []).map((t, i) => i).slice(0, MAX_TRAVELER_SPAWN);
-        for (const i of list) {
-            const f = await _figureOf(w.id, i);
-            if (f) out[i] = f;
-        }
-        return out;
-    }
     // 角色色只用在小面積強調(編號/頁籤底線)。固定挑一組跟量子白+墨藍搭得起來的冷色,
     //   不用 hash 直接生 hue——會抽到跟系統色打架的濁黃濁綠。
     const NPC_ACCENTS = ['#35c9e8', '#4f8cf0', '#7a6cf0', '#3fb98f', '#e0894a', '#dd6079'];
@@ -6773,39 +6742,6 @@
         for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
         return NPC_ACCENTS[h % NPC_ACCENTS.length];
     }
-    function _slotsHtml(team) {
-        const cells = [];
-        for (let s = 0; s < MAX_TRAVELER_SPAWN; s++) {
-            const x = team[s];
-            if (x) {
-                cells.push(
-                    '<div class="wg-slot on" data-i="' + x.i + '">' +
-                      '<div class="wg-slot-shell">' +
-                        '<img class="wg-slot-back" src="' + SLOT_BACK + '" alt="">' +
-                        '<div class="wg-slot-fig" data-fig="' + x.i + '"></div>' +
-                        '<img class="wg-slot-front" src="' + SLOT_FRONT + '" alt="">' +
-                        '<span class="wg-slot-gem"><i class="fa-solid ' + _jobIcon(x.t.job) + '"></i></span>' +
-                        '<span class="wg-slot-check"><i class="fa-solid fa-circle-check"></i></span>' +
-                      '</div>' +
-                      '<span class="wg-slot-name">' + _esc(x.t.name) + '</span>' +
-                      '<span class="wg-slot-job"><i class="fa-solid ' + _jobIcon(x.t.job) + '"></i>' + _esc(x.t.job || '') + '</span>' +
-                    '</div>');
-            } else {
-                cells.push(
-                    '<div class="wg-slot empty" data-empty="1">' +
-                      '<div class="wg-slot-shell">' +
-                        '<img class="wg-slot-back" src="' + SLOT_BACK + '" alt="">' +
-                        '<span class="wg-slot-ghost"><i class="fa-solid fa-user-plus"></i></span>' +
-                        '<img class="wg-slot-front" src="' + SLOT_FRONT + '" alt="">' +
-                      '</div>' +
-                      '<span class="wg-slot-name">邀請成員</span>' +
-                      '<span class="wg-slot-job"><i class="fa-solid fa-user"></i>自由選擇</span>' +
-                    '</div>');
-            }
-        }
-        return '<div class="wg-slots">' + cells.join('') + '</div>';
-    }
-
     // ── P3 世界詳情(隊伍狀態+DIVE) ──
     // 檔案庫管理模式裡那幾顆維護鈕。放在這裡而不是詳情頁:詳情頁是出發用的,
     //   把難得動一次的東西擺在那,等於每次出發都要看一遍自己用不到的按鈕。
@@ -6951,7 +6887,6 @@
         // 🚨年齡範圍只是「這一輪要找什麼樣的人」，不是拿來回頭審判池子裡的舊人：
         //   上一輪用 50 找到的人，下一輪把範圍調成 30 就被標成超齡等著被刪，這不合理。
         //   要刪誰，用名冊上他自己的 ✕。
-        const figs = (st === 2) ? await _slotFigures(w, team.map(x => x.i)) : {};   // 照隊友真正的編號撈立姿
         // 召集小窗裡年齡那兩格先填什麼：記住的那份；還沒記過、而這個世界以前填過，就先帶這個世界上次填的
         let age0 = (st === 2) ? await _travAge() : null;
         if (age0 && age0.unset && w.travPref && (w.travPref.ageMin || w.travPref.ageMax)) age0 = { ageMin: _ageNum(w.travPref.ageMin), ageMax: _ageNum(w.travPref.ageMax) };
@@ -6989,48 +6924,53 @@
               '</div>' +
             '</div>';
 
-        // ── ② 誰跟我走：左=出發編成四格、右=大廳名冊(可直接去找人)+召集(收在按鈕裡)
-        //   🚨 舊版把召集表單常駐攤在底部:那是偶爾才用一次的動作,卻佔掉半頁還把編成擠掉(很不美觀)。
-        //   🚨 更關鍵的是動線:面板叫玩家「去大廳搭話」卻不帶他去,關窗後還得自己認人(割裂感很強)。
-        //      → 名冊每一列都能直接「去找他」:關面板＋走進對話，一步到位。
-        const _personRow = function (x) {
+        // ── ② 誰跟我走＝大廳名冊（12-09 出發編成四格槽位拿掉：誰同行直接標在名冊上，人數寫在標題旁）
+        //   🚨 動線：名冊每一列都能直接「去找他」（關面板＋走進對話，一步到位）；召集收在標題列的兩顆鈕裡。
+        //   px＝人在純白大廳沙發那一角（集合場所）：面板換成大廳工具窗那套視差底（core/aurelia_pxbase.js），跟白藍大廳搭；
+        //   不在大廳（概念圖當底）照舊暗底金線那套。
+        const _personRow = function (x, px) {
             const t = x.t, i = x.i;
-            return '<div class="wgt-person' + (t.recruited ? ' on' : '') + '">' +
+            return '<div class="wgt-person' + (t.recruited ? ' on' : '') + (px ? ' pxb-li' : '') + '">' +
                 '<span class="wgt-p-main" data-prof="' + i + '">' +
                     '<span class="wgt-p-nm">' + _esc(t.name) + (t.age ? '<i>' + _esc(t.age) + '</i>' : '') + '</span>' +
                     '<span class="wgt-p-job">' + _esc(t.job || (t.home ? '奧瑞亞的人' : '旅人')) + '</span>' +
                 '</span>' +
                 (t.recruited
                     ? '<span class="wgt-p-on"><i class="fa-solid fa-circle-check"></i> 同行中</span>'
-                    : '<button class="wgt-p-go" data-meet="' + i + '" title="關上面板，去大廳跟他聊聊">' +
+                    : '<button class="wgt-p-go' + (px ? ' pxb-btn is-main' : '') + '" data-meet="' + i + '" title="關上面板，去大廳跟他聊聊">' +
                         '<i class="fa-solid fa-comments"></i> 去找他</button>') +
                 '<b class="wgt-p-x" data-del="' + i + '" title="從這個世界刪掉他">✕</b>' +
             '</div>';
         };
-        const page2 =
-            '<div class="wgt-split">' +
-              '<div class="wgt-left">' +
-                '<div class="wg-section-head"><span class="wg-section-title">出發編成</span>' +
-                  '<span class="wg-section-note">' + team.length + ' / ' + MAX_TRAVELER_SPAWN + '</span></div>' +
-                _slotsHtml(team) +
-              '</div>' +
-              '<div class="wgt-side">' +
-                // 🚨兩顆入口收到標題列右邊(同檔案庫的「管理」鈕)：攤在名冊底下時它們是兩條滿寬長條，
-                //   把名冊往上擠、自己又佔掉兩行——這一欄的主角是名單，不是按鈕。字也一併縮到兩三個字。
+        const _rosterBody = function (px) {
+            return '<div class="wgt-roster' + (px ? ' pxb-list' : '') + '" data-wgt-roster>' +
+                (roster.length
+                    ? roster.map(x => _personRow(x, px)).join('')
+                    : '<div class="wgt-empty">這個世界還沒召集過旅人。<br>按上面的「再召集」請愛麗絲找幾位。</div>') +
+            '</div>';
+        };
+        const _page2 = function (px) {
+            if (px) {
+                return '<div class="wgt-head">' + px.title('大廳裡的旅人', 'Travelers') +
+                        '<span class="wgt-count">同行 <b>' + team.length + '</b> / ' + MAX_TRAVELER_SPAWN + '</span></div>' +
+                    '<div class="wgt-acts">' +
+                        '<button class="pxb-btn" data-act="rec-modal"><i class="fa-solid fa-user-plus"></i> 再召集</button>' +
+                        '<button class="pxb-btn" data-act="home-page"><i class="fa-solid fa-house-user"></i> 奧瑞亞</button>' +
+                        '<span class="wgt-acts-n">' + (roster.length ? roster.length + ' 人' : '還沒有人') + '</span>' +
+                    '</div>' +
+                    _rosterBody(px) +
+                    px.foot({ name: 'TRAVELERS', mid: 'PARTY ' + team.length + '/' + MAX_TRAVELER_SPAWN, end: 'LUNA-VII' });
+            }
+            return '<div class="wgt-side">' +
                 '<div class="wg-section-head"><span class="wg-section-title">大廳裡的旅人</span>' +
                   '<span class="wg-head-acts">' +
                     '<button class="wg-mgr-btn" data-act="rec-modal"><i class="fa-solid fa-user-plus"></i> 再召集</button>' +
                     '<button class="wg-mgr-btn" data-act="home-page"><i class="fa-solid fa-house-user"></i> 奧瑞亞</button>' +
                   '</span>' +
-                  '<span class="wg-section-note">' + (roster.length ? roster.length + ' 人' : '還沒有人') + '</span></div>' +
-                '<div class="wgt-roster" data-wgt-roster>' +
-                  (roster.length
-                    ? roster.map(_personRow).join('')
-                    : '<div class="wgt-empty">這個世界還沒召集過旅人。<br>按上面的「再召集」請愛麗絲找幾位。</div>') +
-                '</div>' +
-
-              '</div>' +
+                  '<span class="wg-section-note">同行 ' + team.length + ' / ' + MAX_TRAVELER_SPAWN + (roster.length ? '・' + roster.length + ' 人' : '') + '</span></div>' +
+                _rosterBody(null) +
             '</div>';
+        };
 
         // ── ③ 出發設定：左=降生地、右=我的身分
         //   🚨兩件事上下堆疊時，九宮格只分得到一小條高度，而方位圖是 1024×1024 的正方——
@@ -7081,6 +7021,7 @@
         const _prevArt = gather ? b.querySelector('.wgc-bg img') : null;
         const fxArt = (_prevArt && _prevArt.complete && _prevArt.naturalWidth) ? _prevArt : null;
         _winEl?.classList.toggle('wgc-gather', gather);
+        const _PXg = gather ? (win.PxBase || window.PxBase || null) : null;
         const gDesc = team.length + ' / ' + MAX_TRAVELER_SPAWN + ' 位同行。' + (roster.length ? '沙發那邊有 ' + roster.length + ' 位旅人，點一位過去聊聊，投緣的才會跟妳走。' : '還沒有旅人，按右邊「再召集」請愛麗絲找幾位。');
         const spawnAt = fullMap ? (w.spawn || _bookLanding(w) || '') : '';
         b.innerHTML = (fullMap
@@ -7112,7 +7053,7 @@
                     (tags.length ? '<div class="wgc-meta">' + tags.map(x => '<span>' + _esc(x) + '</span>').join('') + '<span>進入 ' + (w.visits || 0) + ' 次</span></div>' : '') +
                     (core ? '<div class="wgc-core">' + _esc(core) + '</div>' : '') +
                   '</div>') +
-            (st === 1 || fullMap ? '' : '<div class="wgc-panel' + (st === 3 || gather ? ' wgc-dark' : '') + (gather ? ' wgc-gpanel' : '') + '">' + (st === 2 ? page2 : page3) + '</div>') +
+            (st === 1 || fullMap ? '' : '<div class="wgc-panel' + (gather && _PXg ? ' wgc-gpanel pxb-win pxb-lobby' : (st === 3 || gather ? ' wgc-dark' : '') + (gather ? ' wgc-gpanel' : '')) + '">' + (st === 2 ? _page2(gather ? _PXg : null) : page3) + '</div>') +
             // 刪除世界改由檔案庫的管理模式一次處理（批次刪除本來就在那）：詳情頁是出發用的，
             //   一顆紅色的刪除鈕擺在出發動線上，難得用一次卻每次都看到。
             '<div class="wg-btn-row wg-steps-foot">' +
@@ -7133,25 +7074,8 @@
         b.querySelector('[data-act="next"]')?.addEventListener('click', () => _renderDetail(w, st + 1));
 
         if (st === 2) {
-            b.querySelectorAll('.wg-slot.on').forEach(el => el.addEventListener('click', () => {
-                _renderProfilePage(w, Number(el.dataset.i));   // 面板內第二層頁,不彈modal
-            }));
             b.querySelectorAll('[data-prof]').forEach(el => el.addEventListener('click', () => {
                 _renderProfilePage(w, Number(el.dataset.prof));   // 名冊點誰都看得到身分卡
-            }));
-            // 空槽點下去＝把視線帶到右邊名冊(那裡每個人都能一鍵去搭話),不再只丟一句話讓玩家自己想辦法
-            b.querySelectorAll('.wg-slot.empty').forEach(el => el.addEventListener('click', () => {
-                const box = b.querySelector('[data-wgt-roster]');
-                const free = box && box.querySelector('.wgt-p-go');
-                if (free) {
-                    box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
-                    _scrollNearest(free);
-                    _toast('從右邊挑一位「去找他」，聊得投機才會答應同行');
-                } else {
-                    const rec = b.querySelector('[data-act="rec-modal"]');
-                    if (rec) rec.click();
-                    _toast('大廳裡沒有還沒入隊的人了，先召集一批');
-                }
             }));
             // 🚪 去找他：關面板→(補開場白)→直接進對話。把「關窗、認人、走過去、點他」四步收成一步
             b.querySelectorAll('[data-meet]').forEach(el => el.addEventListener('click', (ev) => {
@@ -7159,13 +7083,8 @@
                 _goMeet(w, Number(el.dataset.meet));
             }));
 
-            // 小人皮膚是動態網址(IDB blob/dataURL),只能在這裡掛成 CSS 變數(HTML 字串裡不寫 style)
-            b.querySelectorAll('[data-fig]').forEach(el => {
-                const f = figs[Number(el.dataset.fig)];
-                if (!f) return;
-                el.style.setProperty('--wg-fig', 'url("' + f.src + '")');
-                if (f.sheet) el.classList.add('sheet');
-            });
+            // 集合場所的名冊面板：底下墊視差底的網格
+            if (gather && _PXg) { try { _PXg.mountNet(b.querySelector('.wgc-gpanel')); } catch (e) {} }
             // 刪旅人：標記 gone，不從陣列裡抽掉。
             //   🚨index 是身分證：NPC key(wg_<世界>_<index>)、立姿皮膚、入隊寫回全靠它，
             //     splice 會讓後面每個人的編號往前挪一格 → 對話記憶與皮膚整批錯位。
