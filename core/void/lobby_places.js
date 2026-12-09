@@ -44,6 +44,7 @@
     // chip     沒有 scene 也要在快轉地圖給一顆（點了直接 open）
     // who()    地點卡上那行字（沒有管理員的地點用這個講現況）；沒給就用管理員名字
     // slogan   桌機對話模式右邊那顆大按鈕上面的一句話（11-16 改版）；沒給就不放
+    // sloganEn 那句話底下的英文小字（12-09 視差底：前面一根軸、後面接 // LUNA-VII）；沒給就不放
     const PLACES = [
         {
             id: 'cafe', name: '書咖', flatName: '書咖櫃檯', icon: 'fa-mug-hot', npc: 'ying', bg: 'lobby_pv_bg_cafe_v1.jpg',
@@ -54,7 +55,7 @@
         },
         {
             id: 'hall', name: '大廳', flatName: '世界門', icon: 'fa-globe', npc: 'alice', bg: 'lobby_pv_bg_hall_v1.jpg',
-            obj: 'lobby_day', scene: 'hall', slogan: '下一段故事，等你開場。',
+            obj: 'lobby_day', scene: 'hall', slogan: '下一段故事，等你開場。', sloganEn: 'NEXT STORY',
             ready: () => !!win.OS_WORLDGATE?.openGate,
             open: () => win.OS_WORLDGATE.openGate(),
             openIn: (c) => _mountFloating(c, () => win.OS_WORLDGATE.openGate(), '.wg-win', () => win.OS_WORLDGATE.closeGate && win.OS_WORLDGATE.closeGate()),
@@ -383,7 +384,11 @@
         const cur = cards.filter(c => c.p.id === curId)[0];
         const p = cur && cur.p;
         const picks = cards.filter(c => c.p.id !== curId && c.on).slice(0, 3);
-        return ((p && p.slogan) ? '<p class="lb-rail-slogan">' + esc(p.slogan) + '</p>' : '') +
+        // 12-09 視差底（css/aurelia_pxbase.css 那套記號）：那句話左邊一根軸從上面垂下、頂端亮金節點、底下英文小字；
+        //   三張地點卡左邊一根直軸串起來、每張一顆節點（滑過那張亮金）。樣式在 lobby.css「只有立繪主頁的視差底」那段
+        return ((p && p.slogan) ? '<p class="lb-rail-slogan">' + esc(p.slogan) +
+                '<i class="lb-rail-head" aria-hidden="true"></i>' +
+                (p.sloganEn ? '<i class="lb-rail-en" aria-hidden="true">' + esc(p.sloganEn) + '<i>// LUNA-VII</i></i>' : '') + '</p>' : '') +
             ((p && (p.openIn || p.open)) ? '<button class="lb-rail-cta" type="button">' +
                 '<i class="fa-solid ' + esc(p.icon || 'fa-door-open') + '"></i>' +
                 '<span>開啟' + esc(p.flatName || p.name) + '</span>' +
@@ -394,6 +399,7 @@
                 '<i class="fa-solid fa-arrow-right"></i></button>' : '') +
             '<div class="lb-rail-picks">' + picks.map(c =>
                 '<button class="lb-rail-pick" type="button" data-id="' + esc(c.p.id) + '">' +
+                    '<i class="lb-rail-node" aria-hidden="true"></i>' +
                     '<span class="lb-rail-thumb" aria-hidden="true"><img alt="" data-bg="' + esc(c.p.bg || '') + '"></span>' +
                     '<span class="lb-rail-pick-t"><i class="fa-solid ' + esc(c.p.icon) + '"></i><span>' + esc(c.p.name) + '</span></span>' +
                 '</button>').join('') + '</div>' +
@@ -593,6 +599,8 @@
               // 地名：桌機當標題；手機不顯示（11-25 換場景的膠囊拿掉了，跟「查看全部」重複，副標已經寫了在哪）
               '<span class="lb-pv-place"><span class="lb-pv-title"></span></span>' +
               '<span class="lb-pv-sub"></span>' +
+              // 12-09 視差底：地名和副標改成一條等寬字狀態列（+ 地名 ONLINE 副標各段 +）；上面那兩格留著給程式讀、畫面上藏起來
+              '<span class="lb-pv-foot" aria-hidden="true"></span>' +
             '</div>' +
             '<img class="lb-pv-portrait" alt="">' +
             '<canvas class="lb-pv-portrait lb-pv-live" aria-hidden="true"></canvas>' +   // 會動的立繪畫在這張上（有影片的人才用，見 _livePortrait）
@@ -605,6 +613,16 @@
         const bg      = box.querySelector('.lb-pv-bg');
         const titleEl = box.querySelector('.lb-pv-title');
         const subEl   = box.querySelector('.lb-pv-sub');
+        const footEl  = box.querySelector('.lb-pv-foot');
+        // 狀態列：+ 地名 ONLINE 副標拆段 +（副標「純白大廳・首席導覽官」→ 兩段）
+        const paintFoot = () => {
+            footEl.textContent = '';
+            const add = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = txt; footEl.appendChild(e); };
+            add('span', 'pl', '+'); add('b', '', titleEl.textContent || '');
+            add('span', 'on', 'ONLINE');
+            String(subEl.textContent || '').split(/[・·]/).map(x => x.trim()).filter(Boolean).forEach(x => add('span', '', x));
+            add('span', 'pl', '+');
+        };
         const pimg    = box.querySelector('img.lb-pv-portrait');
         const lcv     = box.querySelector('.lb-pv-live');
         const live    = _livePortrait(box, lcv);
@@ -751,11 +769,13 @@
             //    現在它是常駐主畫面，切過去整片黑會讀成「壞掉了」。留著上一張，素材補上就自動換。
             if (p.bg) bg.style.backgroundImage = 'url(' + CDN + p.bg + ')';
             titleEl.textContent = p.name;
+            paintFoot();
             closeMoreSheet();
             // 🚨 顯示/隱藏走 class 不走 inline style（專案鐵律）；背景圖是動態 URL，只能直接設 backgroundImage
             const applyNpc = (npc) => {
                 curNpc = npc || null;
                 subEl.textContent = (npc && npc.subTitle) || '';
+                paintFoot();
                 if (npc && npc.portrait) {
                     box.classList.remove('no-portrait');
                     if (pimg.getAttribute('src') !== npc.portrait) pimg.src = npc.portrait; else sizePortrait();

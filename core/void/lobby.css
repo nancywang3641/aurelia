@@ -1610,6 +1610,79 @@
     .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text { font-size:14px; max-height:26vh !important; }
 }
 
+/* ───────── 只有立繪主頁的視差底（12-09）─────────
+   跟大廳工具窗同一套記號（css/aurelia_pxbase.css）：軸＋節點、亮金、等寬字狀態列。軸的顏色跟著地點色（--lbh-a），亮的那顆是金。
+   大廳背景是亮的照片：軸外面墊一圈白光才看得到。要排在電腦／手機兩段後面（同重量靠順序蓋），404 的顏色在下一段。 */
+.void-tab:not(.mode-claude) .lb-pv { --lbx-axis:rgb(var(--lbh-a, 39,73,170)); --lbx-lit:#f4c06a; }
+/* 那句話：左邊一根軸從上面垂下、頂端亮金節點，底下英文小字（那句話本身斜 7 度，這幾樣轉回直的） */
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-slogan::before {
+    content:''; position:absolute; left:-18px; top:-70px; bottom:6px; width:1.5px;
+    background:linear-gradient(180deg, transparent, var(--lbx-axis) 45%, var(--lbx-axis)); transform:skewX(7deg);
+    filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff);
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-head {
+    position:absolute; left:-21px; top:10px; width:7px; height:7px; border-radius:50%;
+    background:var(--lbx-lit); box-shadow:0 0 8px 1px var(--lbx-lit); transform:skewX(7deg);
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-en {
+    position:absolute; left:2px; bottom:-18px; font:400 11px/1 "Noto Serif TC", serif; font-style:normal; letter-spacing:.26em;
+    color:var(--lbh-ink); text-shadow:0 0 3px #fff, 0 0 2px #fff; transform:skewX(7deg); white-space:nowrap;
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-en i { font-style:normal; opacity:.7; margin-left:.5em; font-family:"Noto Sans TC", sans-serif; }
+/* 三張地點卡：左邊一根直軸串起來，每張一顆節點＋一小段線接過去；滑過那張的節點亮金。
+   節點住在卡片裡（卡片不裁切外面），卡片滑過往左移 6px 時節點往右補 6px，才會一直釘在軸上 */
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-picks { position:relative; }
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-picks::before {
+    content:''; position:absolute; left:-18px; top:4px; bottom:4px; width:1.5px;
+    background:linear-gradient(180deg, transparent, var(--lbx-axis) 14%, var(--lbx-axis) 86%, transparent);
+    filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); pointer-events:none;
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick { overflow:visible; }
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-node {
+    position:absolute; left:-20.75px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%;
+    background:var(--lbx-axis); box-shadow:0 0 0 2px rgba(255,255,255,.8); pointer-events:none;
+    transition:left .2s, background .2s, box-shadow .2s;
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-node::after {
+    content:''; position:absolute; left:6px; top:50%; width:10px; height:1px; margin-top:-.5px; background:var(--lbx-axis); opacity:.5;
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:hover .lb-rail-node,
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:focus-visible .lb-rail-node { left:-14.75px; background:var(--lbx-lit); box-shadow:0 0 8px 1px var(--lbx-lit); }
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:hover .lb-rail-node::after,
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:focus-visible .lb-rail-node::after { background:var(--lbx-lit); opacity:1; height:1.5px; }
+/* 查看全部、聊聊：圓角細框＋字前一顆節點（霧白底留著，大廳地板亮暗不一） */
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-all,
+.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv.is-talk:not(.is-zoom) .lb-pv-poke {
+    position:relative; border-radius:10px; padding-left:26px; box-shadow:inset 0 0 0 1px rgba(35,49,94,.18);
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-rail-all::before,
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-poke::before {
+    content:''; position:absolute; left:11px; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:var(--lbx-axis); opacity:.7;
+}
+.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv.is-talk:not(.is-zoom) .lb-pv-poke { position:absolute; }
+/* 左上地名＋副標 → 一條等寬字狀態列（+ 地名 ONLINE 副標各段 +），兩格原本的字藏起來 */
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-hd .lb-pv-place,
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-hd .lb-pv-sub { display:none; }
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-foot {
+    display:inline-flex; align-items:center; gap:10px; max-width:100%; box-sizing:border-box; overflow:hidden; padding:5px 10px; border-radius:6px;
+    font:400 11px/1 ui-monospace, Consolas, monospace; letter-spacing:.12em; white-space:nowrap; text-shadow:none;
+    color:var(--lbh-ink); background:rgba(255,255,255,.55); -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+}
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-foot b { font-weight:700; }
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-foot .on { color:#c8902f; }
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-foot .pl { opacity:.6; }
+.void-tab:not(.mode-claude) .lb-pv .lb-pv-foot > span:not(.pl):not(.on) { overflow:hidden; text-overflow:ellipsis; }
+/* 手機：三張卡橫排、圓角裁圖，不串軸 */
+@media (max-width:760px) {
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick { overflow:hidden; }
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-picks::before,
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-node { display:none; }
+    .void-tab:not(.mode-claude) .lb-pv .lb-pv-foot { gap:8px; padding:4px 8px; font-size:10px; letter-spacing:.08em; }
+    /* 手機那段把查看全部的左邊距寫成 14px（重量比上面高）：這裡補回節點的位子 */
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-all { padding-left:24px; }
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-all::before { left:10px; }
+}
+
 /* ───────── 404 的顏色（11-17）─────────
    骨架用上面同一套，這裡只把寫死白色的地方換成黑底綠字，並把 404 自己那套舊對話框（aurelia_core.css「ERR_404 彩蛋模式」）
    帶 !important 壓過來的字體、字級、排法收回跟其他地點一樣。按鈕上的字照舊換成 404 的叫法（禁庫、異常記錄…，data-cn-404）。
@@ -1625,6 +1698,15 @@
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-pick .lb-rail-thumb { background:linear-gradient(135deg, #06180a, #0c2a12); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-all { background:rgba(0,14,3,.82); color:#9ef3b0; box-shadow:inset 0 0 0 1px rgba(0,255,65,.35); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-all:hover { background:rgba(0,30,8,.95); }
+/* 視差底的軸、節點、狀態列（12-09）：轉綠，白光換綠光 */
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv { --lbx-axis:rgba(0,255,65,.75); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-slogan::before,
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-picks::before { filter:drop-shadow(0 0 3px rgba(0,255,65,.5)); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-node { box-shadow:0 0 0 2px rgba(0,14,3,.85); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-en { color:#9ef3b0; text-shadow:0 0 6px rgba(0,255,65,.35); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-pv-foot { background:rgba(0,14,3,.82); color:#9ef3b0; box-shadow:inset 0 0 0 1px rgba(0,255,65,.3); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-pv-foot b { color:#b8ffcb; }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-pv-foot .on { color:#00ff41; }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv button:focus-visible,
 .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) .lb-dock-btn:focus-visible { outline-color:#00ff41; }
 /* 常用那一排：圖示和字是綠的；字用 404 的叫法（原本的字縮成 0、::after 放 data-cn-404，跟舊的做法一樣，只是字級跟著這一版） */
