@@ -383,3 +383,7 @@ button.rsd-part:hover { background: #f3d9c2; }
     .rsd-cast-name { flex-direction: row; align-items: baseline; gap: 8px; }
     .rsd-cast .rsd-go { padding: 0 14px; font-size: 15px; }
 }
+
+/* 調音台底下那行「Suno 剩幾點」（交給宿舍住戶用 Suno 錄時才有，os_raw_studio.js 的 sunoCredits） */
+.rsd-credit { font-size: 13px; color: var(--rawa-sub); letter-spacing: .04em; }
+.rsd-credit:empty { display: none; }

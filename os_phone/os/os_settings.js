@@ -1247,6 +1247,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
               if (st) st.textContent = !list ? '宿舍的橋沒開，或橋是舊版。'
                   : !list.length ? '還沒有小機接上 Suno：在宿舍點小機的門牌，房門登記裡的 Suno → 接 Suno。'
                   : '接上 Suno 的小機：' + list.map(r => r.name).join('、');
+              // 有人接上就順便問剩幾點（橋直接問 Suno，不叫模型）
+              if (st && list && list.length && RS.sunoCredits) RS.sunoCredits().then(v => { const t = RS.creditText ? RS.creditText(v) : ''; if (t && st.isConnected) st.textContent += '。' + t; }).catch(() => {});
               if (!list) return;
               const cur = de.value;
               list.forEach(r => { const v = 'suno:' + r.id; if (de.querySelector('option[value="' + v + '"]')) { de.querySelector('option[value="' + v + '"]').textContent = r.name + '（Suno）'; return; } const o = document.createElement('option'); o.value = v; o.textContent = r.name + '（Suno）'; de.appendChild(o); });

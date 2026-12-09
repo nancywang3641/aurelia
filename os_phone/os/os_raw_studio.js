@@ -285,6 +285,31 @@
             return CT.listResidents().filter(p => { const g = got.find(x => x.id === p.id); return g && ((p.provider === 'claude' && g.claude) || (p.provider === 'codex' && g.codex)); }).map(p => ({ id: p.id, name: p.name, provider: p.provider }));
         } catch (e) { return null; } finally { clearTimeout(t); }
     }
+    // Suno 還剩幾點（問橋 /v1/mcp/suno/usage：橋用這台存的 Suno 登入直接問，不叫模型）。{ credits, limit, used, renews } 或 { error }；橋太舊或沒開＝null
+    let _credit = { t: 0, v: null };
+    async function sunoCredits(fresh) {
+        if (!fresh && _credit.v && Date.now() - _credit.t < 60000) return _credit.v;
+        const CT = win.ClaudeTerminal;
+        let c = null;
+        try { c = CT && CT.getConfig ? CT.getConfig() : null; } catch (e) {}
+        if (!c || !c.url || !c.key) return null;
+        const base = String(c.url).replace(/\/v1\/chat\/completions\/?$/, '');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const t = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 30000);
+        try {
+            const r = await (win.fetch || fetch).call(win, base + '/v1/mcp/suno/usage', { headers: { Authorization: 'Bearer ' + c.key }, signal: ctrl ? ctrl.signal : undefined });
+            if (!r.ok) return null;
+            const v = (await r.json()) || {};
+            if (v.credits != null) _credit = { t: Date.now(), v };
+            return v;
+        } catch (e) { return null; } finally { clearTimeout(t); }
+    }
+    // 給畫面的一句：「Suno 剩 2230 點・1/9 補滿」；問不到就空字串（不擋路）
+    function creditText(v) {
+        if (!v || v.credits == null) return v && v.error ? v.error : '';
+        const d = v.renews ? new Date(v.renews) : null;
+        return 'Suno 剩 ' + v.credits + ' 點' + (d && !isNaN(d) ? '・' + (d.getMonth() + 1) + '/' + d.getDate() + ' 補滿' : '');
+    }
     // 換人當製作人：唱歌交給宿舍住戶時，錄音室裡 TRI 換成那位（頭像是宿舍那隻小寵物，claude＝螃蟹、codex＝洛德；照他現在穿的）
     function producerOf() {
         const E = engine();
@@ -758,8 +783,11 @@
     <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}不給 TRI 看，這張紙直接送進棚</button>
   </div>
   <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="auto">${S.fa('fa-wand-magic-sparkles')}全交給 TRI</button><button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}一起寫詞</button></div>
+  ${engine().kind === 'suno' ? '<small class="rsd-credit" data-s="credit"></small>' : ''}
 </div>`);
         paintKnobs();
+        // 交給宿舍住戶用 Suno 錄：調音台底下一行剩幾點（問不到就不出字）
+        if (engine().kind === 'suno') sunoCredits().then(v => { const el = $('credit'); if (el) el.textContent = creditText(v); });
     }
     function paintKnobs() {
         ['sweet', 'fast'].forEach(k => { const d = S.el.querySelector('[data-dial="' + k + '"]'); if (d) { d.style.setProperty('--a', (-120 + S[k] * 240) + 'deg'); d.setAttribute('aria-valuenow', String(Math.round(S[k] * 4))); } });
@@ -1599,6 +1627,6 @@
         if (s.onClose) try { s.onClose(); } catch (e) {}
     }
 
-    win.OS_RAW_STUDIO = { open, close, busy, songGet, sunoList, SPARKS, CONCEPTS, TAPES };
+    win.OS_RAW_STUDIO = { open, close, busy, songGet, sunoList, sunoCredits, creditText, SPARKS, CONCEPTS, TAPES };
     if (win !== window) window.OS_RAW_STUDIO = win.OS_RAW_STUDIO;
 })();
