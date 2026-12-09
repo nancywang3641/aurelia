@@ -166,8 +166,12 @@
         }).join('');
     }
 
+    // 大廳那套換上視差底（12-09，core/aurelia_pxbase.js）：標題軸、分類直軸串節點、小分頁金線、網格、狀態列、串串開關窗；劇情那套不動
+    function PXof(skin) { const P = win.PxBase || window.PxBase; return (skin === 'lobby' && P) ? P : null; }
+    let closing = null;   // 正在播關窗的那一扇：播的時候又打開就先直接拆掉（系統設置頁一次只能掛一份，id 會撞）
     function open(section, opts) {
         if (S) { go(section, opts && opts.sub); return; }
+        if (closing) { try { closing.root.remove(); closing.scrim.remove(); } catch (e) {} closing = null; }
         const host = pickHost();
         const skin = skinNow();
         const root = doc.createElement('div');
@@ -196,6 +200,19 @@
           +     '<div class="asw-sys" hidden></div>'
           +   '</main>'
           + '</div>';
+        const PX = PXof(skin);
+        if (PX) {
+            root.classList.add('pxb-win', 'pxb-lobby');
+            root.querySelector('.asw-side').insertAdjacentHTML('afterbegin', '<div class="asw-side-px">' + PX.title('設置', 'Settings') + '</div>');
+            // 分類那排＝清單零件（直軸、每顆一顆節點、選到的金點滑過去）：先放好金點和螺旋，夠寬時才掛 .pxb-list（fit 切）
+            const tmp = doc.createElement('div'); tmp.innerHTML = PX.list('');
+            const nav = root.querySelector('.asw-nav');
+            Array.from(tmp.firstElementChild.children).reverse().forEach(function (x) { nav.insertBefore(x, nav.firstChild); });
+            const sub = root.querySelector('.asw-subtabs');
+            sub.classList.add('pxb-tabs');
+            const t = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
+            root.insertAdjacentHTML('beforeend', PX.foot({ name: 'SYSTEM SETTINGS', mid: 'DAY ' + t.getFullYear() + '.' + p2(t.getMonth() + 1) + '.' + p2(t.getDate()), end: 'LUNA-VII' }));
+        }
         const scrim = doc.createElement('div');
         scrim.className = 'asw-scrim' + (host ? ' asw-in-screen' : '');
         scrim.dataset.skin = skin;
@@ -210,6 +227,7 @@
         doc.addEventListener('keydown', onKey, true);
         fit();
         go(section, opts && opts.sub);
+        if (PX && PX.winFx) { try { PX.winFx(root, 'in', { scrim: scrim.classList.contains('asw-on') ? scrim : null }); } catch (e) {} }
     }
 
     // 夠大＝分類在左邊一排（asw-wide）；大廳那套這時浮在中間、後面壓暗（asw-float），劇情那套鋪滿。
@@ -222,6 +240,19 @@
         S.root.classList.toggle('asw-float', float);
         S.root.classList.toggle('asw-full', !wide);
         S.scrim.classList.toggle('asw-on', float);
+        const PX = PXof(S.skin);
+        if (PX) {
+            // 分類直軸只在左邊一排時有（手機寬那排是橫的，照舊底線）
+            const nav = S.root.querySelector('.asw-nav');
+            nav.classList.toggle('pxb-list', wide);
+            nav.querySelectorAll('.asw-nav-item').forEach(function (b) { b.classList.toggle('pxb-li', wide); });
+            if (wide) S.navTy = PX.listPlace(nav);
+            // 網格照窗的大小畫，大小變了才用同一個 seed 重畫
+            const W = S.root.clientWidth, H = S.root.clientHeight;
+            if (!S.netSeed || Math.abs(W - (S.netW || 0)) > 2 || Math.abs(H - (S.netH || 0)) > 2) { S.netW = W; S.netH = H; S.netSeed = PX.mountNet(S.root, S.netSeed); }
+            const bar = S.root.querySelector('.asw-subtabs');
+            if (bar && !bar.hidden) PX.tabsPlace(bar, false);
+        }
     }
 
     // 系統設置整頁：第一次用到才掛（一個窗只掛一次，關窗時跟著整個窗一起拆掉）
@@ -285,12 +316,16 @@
                 b.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             S.root.querySelector('.asw-title').textContent = sec.name;
+            const PX = PXof(S.skin), nav = S.root.querySelector('.asw-nav.pxb-list');
+            if (PX && nav) S.navTy = PX.listPlace(nav, { from: S.navTy });
         }
         const bar = S.root.querySelector('.asw-subtabs');
         bar.hidden = !cur;
         if (cur) {
-            if (secChanged) bar.innerHTML = subs.map(function (x) { return '<button type="button" class="asw-subtab" role="tab" data-sub="' + x.id + '">' + x.name + '</button>'; }).join('');
+            const PX = PXof(S.skin);
+            if (secChanged) bar.innerHTML = (PX ? '<i class="pxb-tink" aria-hidden="true"></i>' : '') + subs.map(function (x) { return '<button type="button" class="asw-subtab' + (PX ? ' pxb-tab' : '') + '" role="tab" data-sub="' + x.id + '">' + x.name + '</button>'; }).join('');
             bar.querySelectorAll('.asw-subtab').forEach(function (b) { b.classList.toggle('is-on', b.dataset.sub === cur.id); });
+            if (PX) PX.tabsPlace(bar, !secChanged);
         }
         const target = cur || sec;
         const useSys = !!target.sys;
@@ -312,8 +347,18 @@
         doc.removeEventListener('keydown', onKey, true);
         try { win.removeEventListener('resize', st.onResize); } catch (e) {}
         st.offs.forEach(function (fn) { try { fn(); } catch (e) {} });
-        st.root.remove();
-        st.scrim.remove();
+        const done = function () {
+            st.root.remove();
+            st.scrim.remove();
+            if (closing === st) closing = null;
+        };
+        const PX = PXof(st.skin);
+        if (PX && PX.winFx) {
+            // 大廳那套：開窗倒著播完才拆；播的時候點不到
+            closing = st;
+            st.root.style.pointerEvents = 'none'; st.scrim.style.pointerEvents = 'none';
+            PX.winFx(st.root, 'out', { scrim: st.scrim.classList.contains('asw-on') ? st.scrim : null }).then(done, done);
+        } else done();
         if (typeof st.onClose === 'function') { try { st.onClose(); } catch (e) {} }
     }
 
