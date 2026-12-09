@@ -5419,7 +5419,8 @@
         const end = () => { if (ended) return; ended = true; try { done && done(); } catch (e) {} };
         if (!box || !PX || !PX.winFx) { end(); return; }
         if (dir !== 'in') box.style.pointerEvents = 'none';
-        PX.winFx(box, dir === 'in' ? 'in' : 'out').then(end, end);
+        // 長出來的格子對上這扇窗自己的圖紙（.wgbp-paper：每 24px 一條、橫線從下緣往上量、每 5 條一條粗的）
+        PX.winFx(box, dir === 'in' ? 'in' : 'out', { grid: { step: 24, x0: 23.5, y0: 23.5, fromBottom: true, major: 5 } }).then(end, end);
     }
     // 卡片一張接一張浮上來（區塊標題、卡片照畫面順序；最多前 12 個有間隔，後面的跟第 12 個一起）
     function _cardsIn(b) {

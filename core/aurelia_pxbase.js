@@ -154,6 +154,20 @@
         const cx = cv.getContext('2d'); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const X0 = M, X1 = M + vR - vL, top = M, bot = M + vB - vT, W = X1 - X0, H = bot - top;
         const gx = r.left - vL + M, gy = r.top - vT + M;   // 窗左上角在 canvas 上的位置（網格原點）
+        // 長出來的網格要跟窗自己的底對上：預設＝.pxb-net（每 32px、從左上角量）；窗自己畫別種格子的帶 o.grid
+        //   { step 間距, x0／y0 第一條離邊多遠, fromBottom 橫線從下緣往上量, major 每幾條一條粗的 }（藏書窗的圖紙＝24px、從下緣量、每 5 條一條粗）
+        const GD = Object.assign({ step: C, x0: C, y0: C, fromBottom: false, major: 0 }, o.grid || {});
+        const gRows = [], gCols = [];
+        for (let k = 0; ; k++) {
+            const y = GD.fromBottom ? gy + r.height - GD.y0 - k * GD.step : gy + GD.y0 + k * GD.step;
+            if (GD.fromBottom ? y <= top + 2 : y >= bot - 2) break;
+            if (y > top + 2 && y < bot - 2) gRows.push([y, GD.major && (k + 1) % GD.major === 0]);
+        }
+        for (let k = 0; ; k++) {
+            const x = gx + GD.x0 + k * GD.step;
+            if (x >= X1 - 2) break;
+            if (x > X0 + 2) gCols.push([x, GD.major && (k + 1) % GD.major === 0]);
+        }
         const P0 = _pathOf([[X0, bot + 18], [X0, top], [X1 + 18, top]]), P1 = _pathOf([[X1, top - 18], [X1, bot], [X0 - 18, bot]]);
         const passP = (u) => { let lo = 0, hi = 1; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (_eio(m) < u) lo = m; else hi = m; } return lo * FXC.path; };
         const dot = (x, y, rr, rgb, a) => { if (a <= .01) return; const d = rr * 12.5; cx.globalAlpha = Math.min(1, a); cx.drawImage(_sprite(doc, rgb), x - d / 2, y - d / 2, d, d); cx.globalAlpha = 1; };
@@ -188,21 +202,24 @@
             const grow = P0.len * g + _seg(p, FXC.path, 1) * W, K = FXC.K;
             // 網格線：橫線從左右兩邊長進來、直線從上下兩邊長進來；線頭一顆小亮點
             if (gfade > .01) {
-                cx.lineWidth = 1; cx.strokeStyle = `rgba(${BLUE},${(.5 * gfade).toFixed(3)})`; cx.beginPath();
+                cx.lineWidth = 1;
                 const tips = [];
-                for (let y = gy + C; y < bot - 2; y += C) {
-                    if (y <= top + 2) continue;
-                    const a = Math.max(0, Math.min(W, (grow - (18 + bot - y)) * K)), b = Math.max(0, Math.min(W, (grow - (18 + y - top)) * K));
-                    if (a > 0) { cx.moveTo(X0, y); cx.lineTo(X0 + a, y); if (a < W) tips.push(X0 + a, y); }
-                    if (b > 0) { cx.moveTo(X1, y); cx.lineTo(X1 - b, y); if (b < W) tips.push(X1 - b, y); }
+                for (const heavy of [false, true]) {
+                    cx.strokeStyle = `rgba(${BLUE},${((heavy ? .75 : .5) * gfade).toFixed(3)})`; cx.beginPath();
+                    for (const [y, mj] of gRows) {
+                        if (!!mj !== heavy) continue;
+                        const a = Math.max(0, Math.min(W, (grow - (18 + bot - y)) * K)), b = Math.max(0, Math.min(W, (grow - (18 + y - top)) * K));
+                        if (a > 0) { cx.moveTo(X0, y); cx.lineTo(X0 + a, y); if (a < W) tips.push(X0 + a, y); }
+                        if (b > 0) { cx.moveTo(X1, y); cx.lineTo(X1 - b, y); if (b < W) tips.push(X1 - b, y); }
+                    }
+                    for (const [x, mj] of gCols) {
+                        if (!!mj !== heavy) continue;
+                        const a = Math.max(0, Math.min(H, (grow - (18 + H + x - X0)) * K)), b = Math.max(0, Math.min(H, (grow - (18 + H + X1 - x)) * K));
+                        if (a > 0) { cx.moveTo(x, top); cx.lineTo(x, top + a); if (a < H) tips.push(x, top + a); }
+                        if (b > 0) { cx.moveTo(x, bot); cx.lineTo(x, bot - b); if (b < H) tips.push(x, bot - b); }
+                    }
+                    cx.stroke();
                 }
-                for (let x = gx + C; x < X1 - 2; x += C) {
-                    if (x <= X0 + 2) continue;
-                    const a = Math.max(0, Math.min(H, (grow - (18 + H + x - X0)) * K)), b = Math.max(0, Math.min(H, (grow - (18 + H + X1 - x)) * K));
-                    if (a > 0) { cx.moveTo(x, top); cx.lineTo(x, top + a); if (a < H) tips.push(x, top + a); }
-                    if (b > 0) { cx.moveTo(x, bot); cx.lineTo(x, bot - b); if (b < H) tips.push(x, bot - b); }
-                }
-                cx.stroke();
                 for (let i = 0; i < tips.length; i += 2) dot(tips[i], tips[i + 1], 1.1, BLUE, gfade);
             }
             // 兩串：走過的留尾線、照經過多久慢慢淡；金點＋身後一小段金線
