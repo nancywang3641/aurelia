@@ -4958,6 +4958,8 @@
             //    不是 #iris-avatar(那是舞台關閉時的舊大廳立繪)——大廳三種立繪別再搞混。
             //    它本來就 pointer-events:none,抬上來不會擋到圖紙的點擊。
             '.lobby-left:has(.wg-win.wgbp) .lstage-talk-portrait{z-index:3400;}' +
+            // 旅人頁（集合場所）鏡頭移到沙發那角、左下放標題，對話立繪留著會疊在標題上 → 這一頁收起來，離開這頁 :has 不中就自己回來
+            '.lobby-left:has(.wg-win.wgc-gather) .lstage-talk-portrait{display:none;}' +
             // 圖紙自備關上鈕:就算哪台機器的離開鈕還是被壓到,世界門永遠關得掉
             '.wgbp-close{display:none;}' +
             '.wg-win.wgbp .wgbp-close{display:flex;align-items:center;justify-content:center;margin-left:10px;' +
