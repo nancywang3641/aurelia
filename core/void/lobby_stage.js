@@ -2476,6 +2476,9 @@
     function _emitScene() {
         const L = document.querySelector('.lobby-left');
         if (L && S.scene) L.dataset.lbh = LBH_OF[S.scene] || S.scene;
+        // 背景音樂照場景換（ambient.js 的 SCENE_BGM）。要排在廣播前面：void_terminal 聽到廣播會脫掉／套上 404 皮、
+        //   順手叫 switchBgm('lobby')，那時 ambient 要已經知道換到哪了，不然挑到的是上一個場景的歌
+        try { window.VoidAmbient?.setScene?.(S.scene); } catch (e) {}
         try { window.dispatchEvent(new CustomEvent('lstage-scene', { detail: { scene: S.scene } })); } catch (e) {}
     }
     function goScene(to, spawn, spawnMode) {

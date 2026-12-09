@@ -761,6 +761,8 @@
             // 404 地點＝套上 404 皮：對話換成柴郡的軌道（人設、紀錄），離開就脫掉。
             // 🚨 舞台模式由 lstage-scene 事件做這件事，對話模式以前沒人做 → 在 404 跟柴郡講話其實是跟瀅瀅講。
             //    要在 go() 之前：primeTalk 看的是套好皮之後的狀態。
+            // 背景音樂照地點換（ambient.js 的 SCENE_BGM，地點 id 跟舞台場景同名）；排在 sync404 前面，它換皮時會叫 switchBgm('lobby')
+            try { win.VoidAmbient?.setScene?.(nextId); } catch (e) {}
             try { win.VoidTerminal?.sync404?.(nextId === 'room404'); } catch (e) {}
             // 上一位的對話紀錄窗開著就收掉，不然換了地方還掛著別人的紀錄
             try { win.LobbyDress?.closeHistory?.(); } catch (e) {}
