@@ -274,7 +274,9 @@
         rg.putImageData(area, rect.L, rect.T);
         return res;
     }
-    async function callGrid(mother, prompt, G) {
+    // call：呼叫端自己帶送圖的方法（實驗台走它自己的金鑰）；(母圖 dataURL, 提示詞, 'WxH') → { image, usage }。沒帶照舊走生圖設定的「立繪表情」
+    async function callGrid(mother, prompt, G, call) {
+        if (call) { const r = await call(mother.toDataURL('image/png'), prompt, G.W + 'x' + G.H); return { raw: await loadImg(r.image), usage: r.usage }; }
         const M = win.OS_IMAGE_MANAGER;
         if (!M || !M.capiEdit) throw new Error('生圖引擎還沒載好');
         const r = await M.capiEdit(M.exprUse(), prompt, [mother.toDataURL('image/png')], G.W + 'x' + G.H);
@@ -282,18 +284,18 @@
     }
 
     // 七個表情一通。src＝預設那張（已載好）、ring＝臉圈（原圖像素）、style＝'normal'｜'quiet'
-    //   回 { faces: { Happy: canvas(整張), … }, usage, cuts: { found, total } }
-    async function makeFaces(src, ring, style) {
+    //   回 { faces: { Happy: canvas(整張), … }, usage, cuts: { found, total }, grid: 畫回來那張九宮格, rect: 臉那塊在原圖哪 }
+    async function makeFaces(src, ring, style, opts) {
         const { w, h } = sizeOf(src);
         const rect = cropRect(ring, w, h, 1), crop = cropCanvas(src, rect);
-        const { raw, usage } = await callGrid(makeMother(FACE_GRID, [crop]), facePrompt(style), FACE_GRID);
+        const { raw, usage } = await callGrid(makeMother(FACE_GRID, [crop]), facePrompt(style), FACE_GRID, opts && opts.call);
         const cuts = findCuts(raw, FACE_GRID);
         const faces = {};
         FACE_CELLS.forEach((c, i) => {
             if (c.exp.charAt(0) === '_') return;
             faces[c.exp] = compose(src, ring, rect, cellPatch(raw, cuts, i, crop, rect).patch);
         });
-        return { faces, usage, cuts: { found: cuts.found, total: cuts.total } };
+        return { faces, usage, cuts: { found: cuts.found, total: cuts.total }, grid: raw, rect };
     }
     // 動嘴、閉眼一通：bases＝[{ img }]（最多四張，同樣大小、同一個臉圈）、mo＝嘴的橢圓、box＝嘴要切下來的那塊、
     //   eyes＝兩隻眼睛的橢圓、eye＝眼睛要切下來的那塊（都是原圖像素，圖鑑算好）
@@ -327,7 +329,7 @@
         }));
     }
 
-    win.OS_EXPR_GRID = { makeFaces, makeMouths, facePrompt, mouthPrompt, MOUTH_PER_CALL,
+    win.OS_EXPR_GRID = { makeFaces, makeMouths, facePrompt, mouthPrompt, MOUTH_PER_CALL, FACE_CELLS,
         _test: { cropRect, cellBox, cellSize, makeMother, findCuts, register, FACE_GRID, MOUTH_GRID } };
     if (window !== win) window.OS_EXPR_GRID = win.OS_EXPR_GRID;
 })();
