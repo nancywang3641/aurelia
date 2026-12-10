@@ -1808,8 +1808,8 @@
     }
     // ── 抽屜（12-11 改成真的抽屜）：底圖是空抽屜（六格），歌一首一個 CD 透明盒插進格子；等錄的歌也插在裡面（貼一張便條寫錄到第幾天），
     //   最後一格是空白盒「錄新 Demo」。超過六個左右翻頁（抽屜外面兩顆箭頭）。首張單曲那行收進右下的「發行資料」夾子，點了攤開。
-    //   格子位置照底圖量（drawer_plate：2373×1728），整張照圖的比例蓋滿窗（cover），所以格子跟著圖走；手機直的放大、左右滑
-    const DW_X = [16.0, 30.9, 45.1, 59.4, 74.1, 89.1];
+    //   格子位置照底圖量（drawer_plate：1470×1070），整張照圖的比例蓋滿窗（cover），所以格子跟著圖走；手機直的放大、左右滑
+    const DW_X = [22.1, 34.0, 45.6, 57.3, 69.2, 81.3];
     function dwItems(list, q) { return q.map(p => ({ pend: p })).concat(list.map(sv => ({ sv })), [{ add: true }]); }
     function dwHtml(list, q, main, bs) {
         const items = dwItems(list, q), pages = Math.ceil(items.length / 6);
@@ -1829,9 +1829,9 @@
         };
         const sg = S.R.single ? S.R.single() : null;
         return `<div class="rsd-dw"><div class="rsd-dw-scene">
-  <img class="rsd-dw-bg" src="${SF}studio_v1/drawer_plate.webp" alt="" draggable="false">
+  <img class="rsd-dw-bg" src="${SF}studio_v1/drawer_plate.webp?v=2" alt="" draggable="false">
   ${pg.map(one).join('')}
-  <img class="rsd-dw-lip" src="${SF}studio_v1/drawer_plate.webp" alt="" draggable="false">
+  <img class="rsd-dw-lip" src="${SF}studio_v1/drawer_plate.webp?v=2" alt="" draggable="false">
   <span class="rsd-dw-name">Demo 抽屜</span>
   ${pages > 1 ? `<button type="button" class="rsd-dw-pg is-prev" data-dw-pg="-1"${S.dwPage ? '' : ' disabled'} aria-label="上一格">${S.fa('fa-chevron-left')}</button><button type="button" class="rsd-dw-pg is-next" data-dw-pg="1"${S.dwPage < pages - 1 ? '' : ' disabled'} aria-label="下一格">${S.fa('fa-chevron-right')}</button><span class="rsd-dw-pgn">${S.dwPage + 1} / ${pages}</span>` : ''}
   ${sg && sg.main ? `<button type="button" class="rsd-dw-folder" data-go="folder" aria-label="發行資料"><img src="${SF}studio_v1/drawer_folder.webp" alt="" draggable="false"><span>發行資料</span></button>` : ''}
@@ -1848,8 +1848,14 @@
             const p = queue().find(x => x.id === el.dataset.pend), art = el.querySelector('.rsd-disc-art');
             if (p && p.cover && art) songGet(p.cover).then(b => { if (!b || !S || !art.isConnected) return; const u = URL.createObjectURL(b); S.thumbs.push(u); art.classList.remove('is-blank'); art.innerHTML = `<img src="${u}" alt="" draggable="false">`; });
         });
-        // 手機直的：場景比窗寬，一開始捲到第一格
-        const dw = S.el.querySelector('.rsd-dw'); if (dw && dw.scrollWidth > dw.clientWidth) dw.scrollLeft = Math.max(0, dw.scrollWidth * 0.08 - 12);
+        sceneScroll('.rsd-dw', 0.16);
+    }
+    // 手機直的：場景比窗寬、左右滑；一開始把 at（場景寬的幾成）放在畫面左邊附近（抽屜＝第一格；mid＝放畫面正中間，小卡桌對著那堆小卡）
+    function sceneScroll(sel, at, mid) {
+        requestAnimationFrame(() => {   // 剛換掉內容的那一刻量不到寬（還沒排版），等下一格
+            const w = S && S.el.querySelector(sel); if (!w || w.scrollWidth <= w.clientWidth) return;
+            w.scrollLeft = Math.max(0, w.scrollWidth * at - (mid ? w.clientWidth / 2 : 12));
+        });
     }
     // 抽屜底下一行：首張單曲是哪幾首、MV 拍了沒
     function singleHtml() {
@@ -2175,13 +2181,57 @@
         const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0);
         const title = (sg.main && sg.main.title) || '首張單曲', notes = R.cardNotes ? R.cardNotes() : {}, miss = c && R.cardNotesMissing ? R.cardNotesMissing() : [];
         const noteBtn = c && S.cardWrite && miss.length ? `<button type="button" class="rsd-go is-ghost" data-go="pcnote">${S.fa('fa-pen-nib')}${miss.length < n ? '補寫背面' : '寫背面'}（1 通）</button>` : '';
-        stage(`<div class="rsd-pcs">
-  <div class="rsd-pc-row" data-s="pcs" data-mat="${c && R.cardMat ? R.cardMat().id : 'gloss'}">${st.members.map(m => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}</div>
-  ${c && R.CARD_MATS ? `<div class="rsd-pc-mats"><span>小卡材質</span>${R.CARD_MATS.map(x => `<button type="button" class="rsd-pc-chip${R.cardMat().id === x.id ? ' is-on' : ''}" data-pcmat="${x.id}">${S.esc(x.name)}<small>${x.cost ? '每盒 +ℛ' + x.cost : '不加錢'}</small></button>`).join('')}</div>` : ''}
-  <small class="rsd-cos-note" data-s="pcnote"></small>
-  <div class="rsd-row">${S.cardShoot ? `<button type="button" class="rsd-go is-ghost" data-go="pcgpt">${S.fa('fa-camera')}${c && c.mode === 'gpt' ? '重拍' : '拍小卡'}（${calls} 通）</button>` : ''}<button type="button" class="rsd-go is-ghost" data-go="pcdoll">${S.fa('fa-person')}用小人拍（不花錢）</button>${noteBtn}<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
-</div>`);
+        // 12-11 改成一張桌子：底圖 studio_v1/card_desk.webp（2336×1752）照比例蓋滿窗；左邊材質樣本夾（四個分頁耳＝材質）、
+        //   相機＝拍小卡／重拍、壓克力立牌＝用小人拍、鋼筆＝寫背面、右邊卡盒＝好了（把一張卡拖進盒子也算）；小卡散在桌子中間
+        const mat = c && R.cardMat ? R.cardMat() : null, D = SF + 'studio_v1/';
+        const spots = pdSpots(n);
+        const first = st.members[0];
+        stage(`<div class="rsd-pd"><div class="rsd-pd-scene">
+  <img class="rsd-pd-bg" src="${D}card_desk.webp" alt="" draggable="false">
+  ${c && R.CARD_MATS ? `<div class="rsd-pd-binder"><img src="${D}card_binder.webp" alt="" draggable="false">${R.CARD_MATS.map((x, k) => `<button type="button" class="rsd-pd-tab rsd-pc-chip${mat.id === x.id ? ' is-on' : ''}" data-pcmat="${x.id}" style="--k:${k}">${S.esc(x.name)}</button>`).join('')}<span class="rsd-pd-page" data-mat="${mat.id}"><span class="rsd-pc-fx"></span></span><b class="rsd-pd-price" data-s="pdprice">${S.esc(mat.name)}・${mat.cost ? '每盒 +ℛ' + mat.cost : '不加錢'}</b></div>` : ''}
+  ${S.cardShoot ? `<button type="button" class="rsd-pd-cam" data-go="pcgpt"><img src="${D}card_camera.webp" alt="" draggable="false"><span class="rsd-pd-tag">${c && c.mode === 'gpt' ? '重拍' : '拍小卡'}<small>${calls} 通</small></span></button>` : ''}
+  <button type="button" class="rsd-pd-doll" data-go="pcdoll"><img src="${D}card_standee.webp" alt="" draggable="false"><span class="rsd-pd-face" data-pdface="${S.esc(first ? first.id : '')}"></span><span class="rsd-pd-lbl">用小人拍<small>不花錢</small></span></button>
+  ${noteBtn ? `<button type="button" class="rsd-pd-pen" data-go="pcnote"><img src="${D}card_pen.webp" alt="" draggable="false"><span class="rsd-pd-lbl">${miss.length < n ? '補寫背面' : '寫背面'}<small>1 通</small></span></button>` : ''}
+  <button type="button" class="rsd-pd-box" data-go="drawer"><img src="${D}card_box.webp" alt="" draggable="false"><svg class="rsd-pd-slot" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="6,73 29,52 79,54 57,87"/></svg><span class="rsd-pd-lbl">${c ? '收進卡盒' : '先不拍'}<small>${c ? '拖一張進來也行' : '回抽屜'}</small></span></button>
+  <div class="rsd-pc-row" data-s="pcs" data-mat="${mat ? mat.id : 'gloss'}">${st.members.map((m, k) => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡" style="--x:${spots[k][0]}%;--y:${spots[k][1]}%;--r:${spots[k][2]}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}</div>
+  <small class="rsd-cos-note rsd-pd-note" data-s="pcnote"></small>
+</div></div>`);
+        pdBind();
+        sceneScroll('.rsd-pd', 0.52, true);
+        if (first && S.faceOf) Promise.resolve(S.faceOf(first)).then(h => { const f = S && S.el.querySelector('.rsd-pd-face'); if (h && f && f.isConnected) f.innerHTML = h; }).catch(() => {});
         paintCards();
+    }
+    // 小卡散在桌上的位置（場景的百分比：中心 x、中心 y、轉幾度）。四張以內一排高低錯開，五、六張兩排
+    function pdSpots(n) {
+        if (n <= 4) { const xs = n === 1 ? [52] : Array.from({ length: n }, (_, k) => 38 + k * (28 / (n - 1))); return xs.map((x, k) => [x, k % 2 ? 50 : 57, [-6, 4, -3, 5][k]]); }
+        const top = Math.ceil(n / 2), row = (m, y, off) => Array.from({ length: m }, (_, k) => [37 + off + k * (m > 1 ? 26 / (m - 1) : 0), y + (k % 2 ? -2 : 2), [-5, 4, -3][k % 3]]);
+        return row(top, 47, 0).concat(row(n - top, 64, n - top < top ? 6 : 3));
+    }
+    // 拖一張卡進卡盒＝好了；移不到 8px 算點一下（照舊推到前面看）
+    function pdBind() {
+        const row = S.el.querySelector('.rsd-pd .rsd-pc-row'), box = S.el.querySelector('.rsd-pd-box');
+        if (!row || !box) return;
+        row.addEventListener('pointerdown', (e) => {
+            const card = e.target.closest('.rsd-pc'); if (!card || e.button > 0) return;
+            const x0 = e.clientX, y0 = e.clientY; let moved = false;
+            const mv = (ev) => {
+                const dx = ev.clientX - x0, dy = ev.clientY - y0;
+                if (!moved && Math.hypot(dx, dy) < 8) return;
+                if (!moved) { moved = true; card.classList.add('is-drag'); try { card.setPointerCapture(e.pointerId); } catch (x) {} }
+                card.style.setProperty('--dx', dx + 'px'); card.style.setProperty('--dy', dy + 'px');
+                const b = box.getBoundingClientRect(); box.classList.toggle('is-hot', ev.clientX > b.left && ev.clientX < b.right && ev.clientY > b.top && ev.clientY < b.bottom);
+            };
+            const up = () => {
+                card.removeEventListener('pointermove', mv); card.removeEventListener('pointerup', up); card.removeEventListener('pointercancel', up);
+                if (!moved) return;
+                S.pdSkip = true; setTimeout(() => { if (S) S.pdSkip = false; }, 0);   // 拖完那一下 click 不算點卡
+                const hot = box.classList.contains('is-hot');
+                box.classList.remove('is-hot'); card.classList.remove('is-drag');
+                if (hot) { card.classList.add('is-in'); setTimeout(() => { if (S && S.act === 8) drawer('收好了。'); }, 380); return; }
+                card.style.removeProperty('--dx'); card.style.removeProperty('--dy');
+            };
+            card.addEventListener('pointermove', mv); card.addEventListener('pointerup', up); card.addEventListener('pointercancel', up);
+        });
     }
     // 背面：有寫好的話＝他手寫給粉絲的一段＋簽名＋小塗鴉；還沒寫＝RAW、歌名、名字
     const DOODLE_FA = { heart: 'fa-heart', star: 'fa-star', smile: 'fa-face-smile', note: 'fa-music', sun: 'fa-sun' };
@@ -2235,6 +2285,8 @@
         if (!m) return;
         const row = S.el.querySelector('.rsd-pc-row'); if (row) row.dataset.mat = m.id;
         S.el.querySelectorAll('[data-pcmat]').forEach(b => b.classList.toggle('is-on', b.dataset.pcmat === m.id));
+        const pg = S.el.querySelector('.rsd-pd-page'); if (pg) pg.dataset.mat = m.id;
+        const pr = S.el.querySelector('[data-s="pdprice"]'); if (pr) pr.textContent = m.name + '・' + (m.cost ? '每盒 +ℛ' + m.cost : '不加錢');
         triSay(m.id === 'holo' ? '雷射膜，粉絲最愛，壓片廠說每盒多 15。' : m.id === 'glitter' ? '閃粉，拿起來會亮一點。' : m.id === 'matte' ? '霧面，不反光，最省。' : '亮面相紙，最常見的那種。');
     }
     async function paintCards() {
@@ -2370,7 +2422,7 @@
             if (t.closest('.rsd-pcx-card')) { S.pcx && S.pcx.card.classList.toggle('is-flip'); return; }
             if (t.closest('.rsd-pcx')) { pcHide(); return; }
             const mt = t.closest('[data-pcmat]'); if (mt) { pcMat(mt.dataset.pcmat); return; }
-            const pc = t.closest('[data-pc]'); if (pc) { pcShow(pc); return; }
+            const pc = t.closest('[data-pc]'); if (pc) { if (!S.pdSkip) pcShow(pc); return; }
         }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
@@ -2537,7 +2589,7 @@
     // 視差：三層跟著指標錯開（跟封面同一套做法）
     const PX = { raf: 0, tx: 0, ty: 0, cx: 0, cy: 0 };
     function onMove(e) {
-        if (S && S.act === 8 && e.target.closest) { const pc = e.target.closest('.rsd-pcx-card, .rsd-pc'); if (pc) pcTilt(pc, e); }
+        if (S && S.act === 8 && e.target.closest) { const pc = e.target.closest('.rsd-pcx-card, .rsd-pc, .rsd-pd-page'); if (pc) pcTilt(pc, e); }
         if (!S || e.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const b = S.el.getBoundingClientRect();
         PX.tx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / (b.width || 1) - 0.5) * 2));

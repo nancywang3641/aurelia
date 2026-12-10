@@ -621,16 +621,16 @@ button.rsd-part:hover { background: #f3d9c2; }
   .rsd-pcs .rsd-go { min-height: 42px; padding: 0 12px; font-size: 14px; }
 }
 
-/* ── Demo 抽屜（12-11 改成真的抽屜）：底圖 studio_v1/drawer_plate.webp（2373×1728）照比例蓋滿窗，格子位置是底圖的百分比。
+/* ── Demo 抽屜（12-11 改成真的抽屜）：底圖 studio_v1/drawer_plate.webp（1470×1070）照比例蓋滿窗，格子位置是底圖的百分比。
    CD 盒插在格子裡、下緣被抽屜前板擋住（同一張圖再疊一次、只留前板以下 .rsd-dw-lip）。
    手機直的：場景比窗寬，左右滑（只有抽屜那一層捲，整個窗不捲） */
 .rsd-stage:has(> .rsd-dw) { top: 0; bottom: 0; padding: 0; }
 .rsd-dw { position: absolute; inset: 0; container-type: size; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .rsd-dw::-webkit-scrollbar { display: none; }
-.rsd-dw-scene { position: relative; flex: none; margin: 0 auto; width: max(100cqw, 100cqh * 1.3733); aspect-ratio: 2373 / 1728; container-type: inline-size; }
+.rsd-dw-scene { position: relative; flex: none; margin: 0 auto; width: max(100cqw, 100cqh * 1.3738); aspect-ratio: 1470 / 1070; container-type: inline-size; }
 .rsd-dw-bg, .rsd-dw-lip { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.rsd-dw-lip { z-index: 2; clip-path: inset(58.6% 0 0 0); }
-.rsd-dw .rsd-dw-case { position: absolute; z-index: 1; left: calc(var(--x) - 6.1%); bottom: 40.2%; width: 12.2%; height: 21.5%; margin: 0; padding: 0; display: block; border: 0; border-radius: .25cqw; background: #e8e2ee1c; color: var(--rawa-cream); text-align: left; overflow: visible; cursor: pointer;
+.rsd-dw-lip { z-index: 2; clip-path: inset(57.8% 0 0 0); }
+.rsd-dw .rsd-dw-case { position: absolute; z-index: 1; left: calc(var(--x) - 5.3%); bottom: 40.5%; width: 10.6%; height: 19%; margin: 0; padding: 0; display: block; border: 0; border-radius: .25cqw; background: #e8e2ee1c; color: var(--rawa-cream); text-align: left; overflow: visible; cursor: pointer;
     box-shadow: inset 0 0 0 .12cqw #ffffff3a, 0 -.4cqw 1.4cqw #0008; transform-origin: 50% 100%; transform: perspective(60cqw) rotateX(6deg); transition: translate .25s ease, filter .25s; }
 .rsd-dw .rsd-dw-case:hover, .rsd-dw .rsd-dw-case:focus-visible, .rsd-dw .rsd-dw-case.is-pop { translate: 0 -9%; transform: perspective(60cqw) rotateX(6deg); border-color: transparent; filter: brightness(1.08); }
 .rsd-dw .rsd-dw-case::before { content: ""; position: absolute; z-index: 2; left: 0; top: 0; bottom: 0; width: 8%; border-radius: .25cqw 0 0 .25cqw; pointer-events: none;   /* 盒子左邊的轉軸 */
@@ -661,13 +661,13 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-dw-case.is-pop .rsd-dw-pop { display: flex; }
 .rsd-dw-pop .rsd-go { min-height: 40px; padding: 6px 14px; font-size: 15px; white-space: nowrap; }
 /* 抽屜前板：銅名牌上的字、翻頁 */
-.rsd-dw-name { position: absolute; z-index: 3; left: 50.4%; top: 68.2%; translate: -50% -50%; font-family: var(--rawa-serif); font-size: 1.7cqw; letter-spacing: .08em; color: #3b2510; text-shadow: 0 1px 0 #f6dc9a99; pointer-events: none; white-space: nowrap; }
-.rsd-dw-pg { position: absolute; z-index: 3; top: 68%; translate: -50% -50%; width: max(44px, 3.4cqw); height: max(44px, 3.4cqw); border-radius: 50%; border: 1px solid #f0cc8b99; background: #27172fdd; color: var(--rawa-gold); font-size: max(16px, 1.3cqw); cursor: pointer; box-shadow: 0 4px 12px #0009; }
-.rsd-dw-pg.is-prev { left: 34%; } .rsd-dw-pg.is-next { left: 66.8%; }
+.rsd-dw-name { position: absolute; z-index: 3; left: 49.8%; top: 65.7%; translate: -50% -50%; font-family: var(--rawa-serif); font-size: 1.7cqw; letter-spacing: .08em; color: #3b2510; text-shadow: 0 1px 0 #f6dc9a99; pointer-events: none; white-space: nowrap; }
+.rsd-dw-pg { position: absolute; z-index: 3; top: 66%; translate: -50% -50%; width: max(44px, 3.4cqw); height: max(44px, 3.4cqw); border-radius: 50%; border: 1px solid #f0cc8b99; background: #27172fdd; color: var(--rawa-gold); font-size: max(16px, 1.3cqw); cursor: pointer; box-shadow: 0 4px 12px #0009; }
+.rsd-dw-pg.is-prev { left: 34%; } .rsd-dw-pg.is-next { left: 65.6%; }
 .rsd-dw-pg:disabled { opacity: .35; cursor: default; }
-.rsd-dw-pgn { position: absolute; z-index: 3; left: 50.4%; top: 73%; translate: -50% 0; font-size: max(12px, .9cqw); color: #e9cfc6; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.rsd-dw-pgn { position: absolute; z-index: 3; left: 49.8%; top: 71%; translate: -50% 0; font-size: max(12px, .9cqw); color: #e9cfc6; text-shadow: 0 1px 3px #000; pointer-events: none; }
 /* 發行資料夾：靠在抽屜右前角 */
-.rsd-dw-folder { position: absolute; z-index: 3; left: 79%; top: 56%; width: 15%; padding: 0; border: 0; background: none; cursor: pointer; rotate: -5deg; filter: drop-shadow(0 .6cqw .8cqw #000a); transition: translate .25s, filter .25s; }
+.rsd-dw-folder { position: absolute; z-index: 3; left: 75%; top: 55%; width: 13%; padding: 0; border: 0; background: none; cursor: pointer; rotate: -5deg; filter: drop-shadow(0 .6cqw .8cqw #000a); transition: translate .25s, filter .25s; }
 .rsd-dw-folder:hover, .rsd-dw-folder:focus-visible { translate: 0 -6%; filter: drop-shadow(0 .6cqw .8cqw #000a) brightness(1.08); }
 .rsd-dw-folder img { width: 100%; display: block; }
 .rsd-dw-folder span { position: absolute; left: 52%; top: 1.5%; width: 40%; height: 10%; display: flex; align-items: center; justify-content: center; font-family: var(--rawa-serif); font-size: 1.05cqw; color: #4a3014; white-space: nowrap; }
@@ -714,3 +714,57 @@ button.rsd-part:hover { background: #f3d9c2; }
     .rsd-ops-menu { left: auto; right: 0; top: calc(50% + 40px); translate: 0 0; }
 }
 @media (min-width: 761px) { .rsd-out:has(.rsd-ops) .rsd-top { gap: 40px 100px; } }   /* 右邊留出耳朵的位置，不壓到拍立得 */
+
+/* ── 小卡桌（12-11）：底圖 studio_v1/card_desk.webp（2336×1752）照比例蓋滿窗，道具和小卡的位置都是場景的百分比（照 Nano 拆的底圖量）。
+   手機直的左右滑，整個窗不捲 */
+.rsd-stage:has(> .rsd-pd) { top: 0; bottom: 0; padding: 0; }
+.rsd-pd { position: absolute; inset: 0; container-type: size; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.rsd-pd::-webkit-scrollbar { display: none; }
+.rsd-pd-scene { position: relative; flex: none; margin: 0 auto; width: max(100cqw, 100cqh * 1.3333); aspect-ratio: 2336 / 1752; container-type: inline-size; }
+.rsd-pd-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.rsd-pd-scene > button, .rsd-pd-binder { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
+.rsd-pd-scene img { display: block; width: 100%; pointer-events: none; }
+.rsd-pd-scene > button > img { filter: drop-shadow(0 .5cqw .7cqw #000a); transition: filter .2s; }
+.rsd-pd-scene > button:hover > img, .rsd-pd-scene > button:focus-visible > img { filter: drop-shadow(0 .5cqw .7cqw #000a) brightness(1.12); }
+.rsd-pd-lbl { position: absolute; left: 50%; top: 100%; translate: -50% 4px; display: flex; flex-direction: column; align-items: center; padding: .35cqw 1cqw; border-radius: 999px; background: #1d1124e6; border: 1px solid #f0cc8b77; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: max(12px, 1.05cqw); line-height: 1.25; white-space: nowrap; box-shadow: 0 4px 10px #0009; }
+.rsd-pd-lbl small, .rsd-pd-tag small { font-family: inherit; font-size: .78em; opacity: .75; }
+/* 材質樣本夾：四個分頁耳（照拆出來的圖量位置）、頁面上照選的材質打光、價格牌 */
+.rsd-pd-binder { left: 10%; top: 37%; width: 21.8%; cursor: default; filter: drop-shadow(0 .5cqw .7cqw #000a); }
+.rsd-pd-binder .rsd-pd-tab { position: absolute; min-height: 0; padding: 0; border: 0; border-radius: .4cqw .4cqw 0 0; background: transparent; color: #4a3a2a; font-family: var(--rawa-serif); font-size: max(11px, 1cqw); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rsd-pd-binder .rsd-pd-tab:nth-of-type(1) { left: 10%; top: 17%; width: 17%; height: 11%; }
+.rsd-pd-binder .rsd-pd-tab:nth-of-type(2) { left: 28%; top: 8%; width: 17%; height: 11%; }
+.rsd-pd-binder .rsd-pd-tab:nth-of-type(3) { left: 45%; top: 5%; width: 16%; height: 11%; }
+.rsd-pd-binder .rsd-pd-tab:nth-of-type(4) { left: 61%; top: 2%; width: 17%; height: 11%; }
+.rsd-pd-binder .rsd-pd-tab:hover { background: #fff3; }
+.rsd-pd-binder .rsd-pd-tab.is-on { background: #fff7e6; color: #7a3a12; font-weight: 700; box-shadow: inset 0 -.25cqw 0 var(--rawa-gold); }
+.rsd-pd-page { --mx: 40%; --my: 35%; position: absolute; inset: 0; clip-path: polygon(13% 33%, 81% 13%, 95% 77%, 26% 95%); }
+.rsd-pd-page .rsd-pc-fx { inset: 0; }
+.rsd-pd-page[data-mat="matte"] .rsd-pc-fx { background: #8a8a8a22; }
+.rsd-pd-price { position: absolute; left: 56%; top: 60%; translate: -50% -50%; rotate: -14deg; padding: .4cqw 1.2cqw; border-radius: 999px; background: #f7efe0; color: #4a3014; font-family: var(--rawa-serif); font-size: max(11px, 1.05cqw); white-space: nowrap; box-shadow: 0 .2cqw .5cqw #0006; pointer-events: none; }
+/* 相機：吊牌上寫拍小卡／重拍 */
+.rsd-pd-cam { left: 6%; top: 61%; width: 19.5%; }
+.rsd-pd-tag { position: absolute; left: 14%; top: 84%; translate: -50% -50%; rotate: -20deg; display: flex; flex-direction: column; align-items: center; color: #4a3014; font-family: var(--rawa-serif); font-size: max(12px, 1.15cqw); line-height: 1.15; white-space: nowrap; pointer-events: none; }
+/* 壓克力立牌＝用小人拍：第一位的照片印在壓克力上 */
+.rsd-pd-doll { left: 27.5%; top: 62%; width: 6.2%; }
+.rsd-pd-face { position: absolute; left: 14%; top: 6%; width: 72%; height: 64%; overflow: hidden; border-radius: .3cqw; opacity: .9; pointer-events: none; }
+.rsd-pd-face img { width: 100%; height: 100%; object-fit: cover; }
+.rsd-pd-face svg { width: 100%; height: 100%; }
+.rsd-pd-pen { left: 74%; top: 82%; width: 13%; rotate: -8deg; }
+.rsd-pd-pen .rsd-pd-lbl { rotate: 8deg; }
+/* 卡盒＝好了：盒底一圈金光，拖卡進來時更亮 */
+.rsd-pd-box { left: 73%; top: 43.7%; width: 21.4%; }
+.rsd-pd-slot { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.rsd-pd-slot polygon { fill: #f0cc8b14; stroke: #f0cc8b; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px #f0cc8b); opacity: .75; animation: rsd-pd-glow 2.6s ease-in-out infinite; }
+.rsd-pd-box.is-hot .rsd-pd-slot polygon { fill: #f0cc8b40; opacity: 1; animation: none; }
+@keyframes rsd-pd-glow { 50% { opacity: .35; } }
+.rsd-pd-box .rsd-pd-lbl { top: 92%; }
+/* 小卡：散在桌上，各自歪一點；拖起來跟著手 */
+.rsd-pd .rsd-pc-row, .rsd-pd .rsd-pc-row:has(> :nth-child(4)) { position: absolute; inset: 0; display: block; width: auto; max-width: none; gap: 0; pointer-events: none; }
+.rsd-pd .rsd-pc { position: absolute; left: var(--x); top: var(--y); width: 10.5%; flex: none; pointer-events: auto; touch-action: none; translate: -50% -50%;
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r)); transition: transform .3s ease, opacity .35s; }   /* 別加 filter：雷射膜的混色（color-dodge）在濾鏡裡會把整張洗白 */
+.rsd-pd .rsd-pc-row .rsd-pc:hover { z-index: 5; transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r)) translateY(-4%) rotateX(var(--rx)) rotateY(var(--ry)); }
+.rsd-pd .rsd-pc.is-drag { z-index: 9; transition: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(0deg) scale(1.08); cursor: grabbing; }
+.rsd-pd .rsd-pc.is-in { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(.4); }
+.rsd-pd .rsd-pc-f, .rsd-pd .rsd-pc-b { box-shadow: 0 .5cqw .9cqw #000a; }
+.rsd-pd-note { position: absolute; left: 52%; top: 31%; translate: -50% 0; max-width: 40%; text-align: center; color: #f3e6df; text-shadow: 0 1px 4px #000; pointer-events: none; }
+@media (max-width: 760px) { .rsd-pd .rsd-pc-b.is-note { padding: 8px 7px 22px; } }
