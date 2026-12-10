@@ -92,6 +92,7 @@
         'wb_dark_mode', 'os_sticker_ai_lib',
         'aurelia_bgm_enabled', 'lobby_ui_sfx_on', 'lobby_ui_sfx_vol', 'aurelia_gate_auto', 'aurVoidSfx_v1',   // 開場：打開時播不播、開場音效開關
         'aurelia_raw_agency_v1',   // 素顏企劃：資料庫存不進去時退回本機的那份存檔
+        'aurelia_raw_life_v1',     // 素顏企劃：房間裡小人的作息（時鐘、每人的餓睏髒、在哪）
         'lobby_stage_on', 'lobby_theater_on', 'lobby_theater_freq', 'lobby_weather_v1',
         'lobby_worldview_use_lorebook', 'lobby_npc_see_current_story', 'cafe_offline_visits',   // 大廳設置
         'lobby_guest_unblock_v1',   // 大廳設置「不會刷成客人的名字」：放行的名字（11-23）

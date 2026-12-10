@@ -862,7 +862,7 @@
             // 辦公室、宿舍：小人專案那份正式碼現場算（os_raw_rooms.js → OS_ROOM_ACTS）；練習室的跳舞那段還沒搬過去，照舊走 os_raw_office.js
             const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS, impl = RR && RR.supported(key.layout) ? 'rooms' : 'office';
             if (office && office.impl !== impl) { const keepLast = office.lastOffice; office.destroy(); office = null; officeLast = keepLast; }
-            if (!office) { office = (impl === 'rooms' ? RR : win.OS_RAW_OFFICE).create($('office'), { level: key.layout, room: key.id, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry, entryOk: isDoor }); office.impl = impl; office.room = key.id; office.lastOffice = officeLast; }
+            if (!office) { office = (impl === 'rooms' ? RR : win.OS_RAW_OFFICE).create($('office'), { level: key.layout, room: key.id, charOf: (x) => Looks.char(x.look), exprOf: moodExpr, onEntry: openEntry, entryOk: isDoor, officeLevel: () => R().officeLevel(), onMove: paintDormSw }); office.impl = impl; office.room = key.id; office.lastOffice = officeLast; }
             else if (office.room !== key.id) {
                 const upgraded = lvKey && office.lastOffice && office.lastOffice !== lvKey;
                 office.setLevel(key.layout, true, key.id); office.room = key.id;
@@ -871,12 +871,8 @@
             if (lvKey) { office.lastOffice = lvKey; officeLast = lvKey; }
         }
         // 宿舍：客廳、兩間房、浴室（房門也點得進去）
-        const dsw = $('dormsw');
-        dsw.hidden = !(inOffice && ui.place === 'dorm');
-        if (!dsw.hidden) {
-            const n = dormCounts();
-            dsw.innerHTML = dormRooms().map(d => `<button type="button" data-dorm="${d.id}" class="${d.id === ui.dormRoom ? 'is-on' : ''}">${d.name}${n[d.id] ? `<small>${n[d.id]}</small>` : ''}</button>`).join('');
-        }
+        $('dormsw').hidden = !(inOffice && ui.place === 'dorm');
+        paintDormSw();
         $('rec').classList.toggle('is-live', ui.running);
         $('roomsw').hidden = !ui.room;
         root.querySelectorAll('[data-place]').forEach(b => b.classList.toggle('is-on', b.dataset.place === ui.place));
@@ -941,9 +937,19 @@
         });
         return out;
     }
-    function dormCounts() { const w = dormWhere(), n = {}; Object.values(w).forEach(k => { n[k] = (n[k] || 0) + 1; }); return n; }
+    // 誰在哪：辦公室、宿舍新畫法由過日子決定（office.where()）；舊畫法才照名字抽
+    const liveWhere = () => office && office.impl === 'rooms' && office.where ? office.where() : null;
+    function dormCounts() { const w = liveWhere() || dormWhere(), n = {}; Object.values(w).forEach(k => { if (k) n[k] = (n[k] || 0) + 1; }); return n; }
+    function paintDormSw() {
+        const dsw = $('dormsw');
+        if (!dsw || dsw.hidden) return;
+        const n = dormCounts();
+        const html = dormRooms().map(d => `<button type="button" data-dorm="${d.id}" class="${d.id === ui.dormRoom ? 'is-on' : ''}">${d.name}${n[d.id] ? `<small>${n[d.id]}</small>` : ''}</button>`).join('');
+        if (dsw.innerHTML !== html) dsw.innerHTML = html;
+    }
     function sceneMembers() {
         const st = R().get();
+        if (office && office.impl === 'rooms') return st.members;   // 新畫法：全團交進去，誰在這間由過日子決定
         if (ui.place !== 'dorm') return st.members;
         const w = dormWhere();
         return st.members.filter(m => w[m.id] === ui.dormRoom);

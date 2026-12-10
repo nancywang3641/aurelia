@@ -74,16 +74,16 @@
         cook:   { name: '煮東西',       furn: 'kitchenCounter', kind: 'cook',   cat: 'W', base: 10, dur: 25, fx: { dirty: 2, bored: -15 }, card: { sta: -3 } },
         eat:    { name: '坐下吃飯',     furn: 'diningChair',    kind: 'sit',    base: 10, dur: 20, furnOptional: true, fx: { hunger: -90, bored: -10 }, card: { mood: 1 } },
         snack:  { name: '開冰箱找吃的', furn: 'fridge',         kind: 'fridge', base: 5,  dur: 5,  fx: { hunger: -15 } },
-        sit:    { name: '坐著發呆',     furn: 'diningChair',    kind: 'sit',    cat: 'R', base: 4,  dur: 30, fx: { bored: -8 }, card: { sta: 2 } },
+        sit:    { name: '坐著發呆',     furn: ['diningChair', 'sofa'],    kind: 'sit',    cat: 'R', base: 4,  dur: 30, fx: { bored: -8 }, card: { sta: 2 } },
         toilet: { name: '上廁所',       furn: 'toilet',         kind: 'toilet', base: 10, dur: 5,  fx: { bladder: -100 } },
         wash:   { name: '洗手',         furn: 'bathSink',       kind: 'wash',   cat: 'W', base: 3,  dur: 2 },
         dry:    { name: '擦手',         furn: 'towelRack',      kind: 'dry',    base: 30, dur: 1 },
         brush:  { name: '刷牙',         furn: 'bathSink',       kind: 'brush',  cat: 'W', base: 8,  dur: 4 },
-        shower: { name: '淋浴',         furn: 'bathtub',        kind: 'shower', cat: 'W', base: 8,  dur: 12, fx: { dirty: -100 }, card: { mood: 1 } },
+        shower: { name: '淋浴',         furn: ['bathtub', 'showerStall'],        kind: 'shower', cat: 'W', base: 8,  dur: 12, fx: { dirty: -100 }, card: { mood: 1 } },
         soak:   { name: '泡澡',         furn: 'bathtub',        kind: 'soak',   cat: 'R', base: 5,  dur: 30, fx: { dirty: -100, sleepy: 8, bored: -10 }, card: { mood: 3, sta: 5 } },
-        // 下面三件家具有了、小人還沒有動作（READY 沒列），所以現在不會被挑；隔壁做好動作就把 kind 加進 READY
+        // 下面三件：家具 type 照小人專案房間的目錄（12-10 對過：淋浴也在 showerStall、打電動的動作在 deskPC 上）；READY 沒列的畫面要自己用 opts.can 帶
         read:   { name: '看書',         furn: ['bigBookcase', 'bookshelf'], kind: 'read',  cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 } },
-        game:   { name: '打電動',       furn: 'gamingChair',    kind: 'game',   cat: 'R', base: 6,  dur: 60, fx: { bored: -80 }, card: { mood: 5 } },
+        game:   { name: '打電動',       furn: ['deskPC', 'gamingChair'],    kind: 'game',   cat: 'R', base: 6,  dur: 60, fx: { bored: -80 }, card: { mood: 5 } },
         dress:  { name: '換衣服',       furn: 'wardrobe',       kind: 'dress',  cat: 'W', base: 8,  dur: 5 },
         idle:   { name: '站著發呆',     kind: null, base: 2, dur: 20 },
         // 房間裡解決不了的需求快受不了：出門解決（away＝人不在房間）
@@ -209,7 +209,7 @@
 
     // 驗包：只留認得的欄位、數字夾在範圍內、字串截長度。回 { ok, pack, warn: [說明…] }
     const RE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
-    const _RE_NAME = /^[A-Za-z0-9_-]{1,40}$/;
+    const _RE_NAME = /^[A-Za-z0-9_:-]{1,40}$/;   // 冒號：辦公室家具的 type 長這樣（office:office1:chair）
     const RE_NAME = { test: (v) => typeof v === 'string' && _RE_NAME.test(v) };   // 數字不算名字
     const _num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? clamp(n, lo, hi) : d; };
     const _str = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
@@ -227,6 +227,8 @@
             if (!RE_ID.test(aid) || !a || typeof a !== 'object') { warn.push('事「' + aid + '」格式不對，略過'); continue; }
             if (_own(ACTS, aid)) { warn.push('事「' + aid + '」跟內建的同名，略過'); continue; }
             const furn = Array.isArray(a.furn) ? a.furn.filter(f => RE_NAME.test(f)).slice(0, 5) : (RE_NAME.test(a.furn || '') ? a.furn : null);
+            // 寫了家具、但一件都不認得：整件略過（不然會變成「哪裡都能做」）
+            if (a.furn != null && (furn == null || (Array.isArray(furn) && !furn.length))) { warn.push('事「' + aid + '」的家具名不對，略過'); continue; }
             const o = {
                 name: _str(a.name, 20) || aid,
                 furn: Array.isArray(furn) && !furn.length ? null : furn,

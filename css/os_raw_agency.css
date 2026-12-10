@@ -379,6 +379,16 @@
 .rawr-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .rawr-hots { position: absolute; inset: 0; }
 .rawr-door:hover, .rawr-door:focus-visible { background: #f0cc8b26; border-radius: 6px; }
+/* 過日子（12-10）：頭上冒的那句、角落那條「幾點、別人在哪」。位置由 os_raw_rooms.js 照人算百分比 */
+.rawr-says { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.rawr-say { position: absolute; transform: translate(-50%, -100%); max-width: 46%; padding: 3px 9px; border-radius: 10px; background: #fffdf8; border: 1px solid #d9c7a6; color: #4a3b2c; font-size: 12px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 6px #0000001f; animation: rawrSayIn .18s ease-out; }
+.rawr-say::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -5px; border: 5px solid transparent; border-top-color: #fffdf8; }
+@keyframes rawrSayIn { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+.rawr-away { position: absolute; left: 10px; bottom: 10px; z-index: 3; max-width: min(60%, 420px); display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; font-size: 11px; line-height: 1.35; }
+.rawr-away em, .rawr-away span { padding: 2px 8px; border-radius: 999px; background: #1d1a16b3; color: #f3e8d4; font-style: normal; white-space: nowrap; }
+.rawr-away em { background: #f0cc8be6; color: #3b2a14; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rawr-away b { margin-right: 4px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .rawr-say { animation: none; } }
 .rawo-hot { position: absolute; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; }
 .rawo-hot:focus-visible { outline: 2px solid var(--rawa-gold); outline-offset: 0; }
 .rawo-tip { position: absolute; z-index: 7500; pointer-events: none; transform: translate(-50%, -100%); padding: 5px 11px; border-radius: 6px; border: 1px solid var(--rawa-gold); background: #27172ff5; color: var(--rawa-ink); font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 5px 11px #170b19a0; }
