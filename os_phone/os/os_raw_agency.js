@@ -1224,6 +1224,7 @@
                     circleNote({ kind: 'job', who: m.id, fan: fk, text: m.name + '跑完《' + job.title + '》' });
                     { const rr = resOf(m.id); rr.solo++; rr.jobs[fk] = (rr.jobs[fk] || 0) + 1; }
                     rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉，${m.name}的${FAN_KIND[fk].n} +${pf}${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
+                    if (job.key === 'live') (rep.lives = rep.lives || []).push({ id: 'lv_' + Date.now().toString(36) + d, kind: 'job', d, who: [m.id], name: job.title, from: job.from, fans: fg, extra: '' });   // 直播通告：那天停下來給「看直播」
                     st.activeJobs = st.activeJobs.filter(x => x.uid !== job.uid);
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === job.uid ? 'rest' : s); });
                     out.push(_fx(m, '通告順利殺青！', `+ℛ${pay}`, 'good', 'bump', 'beam'));
@@ -1266,6 +1267,7 @@
         who.forEach(x => { if (who.length > 1) resOf(x.id).group++; else resOf(x.id).solo++; });
         circleNote({ kind: pj.kind === 'merch' ? 'merch' : 'live', n: who.length, whoAll: who.map(x => x.id), text: pj.name + '（' + names + '）' });
         pj.result = { bubble: pj.kind === 'live' ? '謝謝大家來看～' : '這組照片拍得好', float: `粉絲 +${f}`, tone: 'good' };
+        if (pj.kind === 'live') (rep.lives = rep.lives || []).push({ id: 'lv_' + Date.now().toString(36) + d, kind: 'proj', d, who: who.map(x => x.id), name: pj.name, fans: f, extra: extra.replace(/^，/, '') });
         rep.notes.push(`${pj.name}（${names}）：粉絲 +${f}${extra}`);
     }
 
@@ -1341,6 +1343,24 @@
         return { rent, wages, total: rent + wages };
     }
     function royalty() { return st.stage >= 3 ? Math.round(st.fans * 0.9) : 0; }
+    // 直播那場給模型的事實（中文）：誰開、哪種直播、每個人現在怎樣、彼此的關係、這陣子粉絲在聊的、這場數字
+    function liveBrief(lv, notes) {
+        const who = st.members.filter(m => lv.who.includes(m.id));
+        if (!who.length) return '';
+        const one = (m) => {
+            const P = m.profile || {}, x = (st.res && st.res[m.id]) || {};
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`, P.voice ? `講話：${P.voice}` : '',
+                `心情 ${m.mood}、體力 ${m.sta}`, `個人粉絲 ${personalFans(m)}`, `站過中心位 ${x.center || 0} 次`].filter(Boolean).join('；');
+        };
+        const rel = [];
+        for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) { const r = relOf(who[i].id, who[j].id); if (r && r.line) rel.push(`${who[i].name}和${who[j].name}：${r.line}`); }
+        const kind = lv.kind === 'job' ? `通告「${lv.name}」（${lv.from || '公司'}的官方帳號開的深夜直播，素顏、不化妝）` : `${lv.name}（自己開的${who.length === 1 ? '單人直播' : who.length === 2 ? '雙人直播' : '團播'}）`;
+        const feed = circleState().feed.slice(-6).map(x => x.text);
+        return [`第 ${st.week} 週週${DAYS[lv.d] || ''}晚上，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}。`,
+            '這場：' + kind, '出鏡的人：', ...who.map(one), rel.length ? '他們之間：' + rel.join('；') : '',
+            feed.length ? '粉絲最近在聊：' + feed.join('；') : '', notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : '',
+            `這場結果：粉絲 +${lv.fans}${lv.extra ? '，' + lv.extra : ''}`].filter(Boolean).join('\n');
+    }
     function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [] }; }
     // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
     //   跑一週時偶爾挑一對發生小事（叫模型那通在畫面那支 os_raw_agency_ui.js 的 Pair），寫完照它回的冷熱、那句話記進來；下一場帶著舊的寫。
@@ -1812,7 +1832,7 @@
     }
 
     win.OS_RAW = {
-        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief,
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,

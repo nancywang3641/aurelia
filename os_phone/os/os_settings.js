@@ -223,6 +223,7 @@
         { group: '手機',       id: 'raw_circle',   name: '素顏企劃・星圈貼文',         def: 'sec'  },   // 星圈刷新：所有圈的粉絲貼文一通寫完、替新出現的大粉取帳號和個性；誰發文、開不開心由規則算好給它
         { group: '手機',       id: 'raw_pair',     name: '素顏企劃・團員小事件',       def: 'sec'  },   // 跑一週時偶爾挑兩個團員發生小事：三到五句對話、兩人現在的關係一句、冷熱；大轉折再按「演出來」多一通寫成劇情（os_raw_agency_ui.js 的 Pair）；他們之間頁「補上關係」一通
         { group: '手機',       id: 'raw_card',     name: '素顏企劃・小卡背面',         def: 'sec'  },   // 每個團員寫在小卡背面給粉絲的話＋簽名：拍小卡之後一通、缺的人「補寫背面」一通（os_raw_agency_ui.js 的 CardNote）
+        { group: '手機',       id: 'raw_live',     name: '素顏企劃・直播',             def: 'sec'  },   // 開直播／深夜素顏直播那天的卡按「看直播」：一通寫成劇情、這週跑完借劇情畫面演（os_raw_agency_ui.js 的 Live）
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
         { group: '手機',       id: 'phone_theme',  name: '手機主題',                   def: 'main' },

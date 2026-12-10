@@ -587,6 +587,7 @@
 .rawa-ink { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 1.5px solid currentColor; border-radius: 4px; background: transparent; color: #3b3a6e; font-family: var(--rawa-hand); font-size: 16px; }
 .rawa-ink:hover:not(:disabled) { background: #3b3a6e14; }
 .rawa-ink.is-red { color: #a3263c; border-width: 2px; }
+.rawa-ink.is-gilt { color: #e0b25a; border-width: 2px; }   /* 週報下面「先看這週的戲」：蓋在暗底上要亮一點 */
 .rawa-ink:disabled { opacity: .45; }
 
 /* ── 名片盒：深色木盒，名片直接躺在木頭上 */
@@ -1241,6 +1242,10 @@
 .rawa-pe-who { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .rawa-pe-who > i { font-size: 18px; color: var(--rawa-sub); }
 .rawa-pe-who > i.is-warm { color: var(--rawa-gold); } .rawa-pe-who > i.is-cold { color: #8fa7c9; }
+/* 直播卡：一顆紅色開播圖示＋出鏡的人一排（人多就換行、縮小） */
+.rawa-pe.is-live .rawa-pe-who { flex-wrap: wrap; gap: 10px; }
+.rawa-pe.is-live .rawa-pe-who > i.is-onair { color: #e2575f; font-size: 22px; margin-right: 4px; }
+.rawa-pe.is-live .rawa-pe-face { width: 60px; height: 60px; }
 .rawa-pe-face { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; background: #3a2533; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--rawa-gold), 0 6px 14px #0008; }
 .rawa-pe-face img, .rawa-pe-face svg { width: 100%; height: 100%; object-fit: cover; }
 .rawa-pe-lines { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow-y: auto; padding: 12px 14px; border-radius: 12px; background: #00000033; }
