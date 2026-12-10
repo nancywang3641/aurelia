@@ -224,7 +224,8 @@
     }
     // ── 宿舍住戶用 Suno 錄：經過房間的 ClaudeTerminal.sendAs（橋叫他在自己家跑，他那邊掛了 Suno 的 MCP、登入的是她的 Suno 帳號，扣 Suno 的點數）。
     //   Suno 沒有開放一般程式叫的接口，只開給 AI 助手；網頁自己登入不了（換通行證那頁不給跨網域），所以交給住戶。
-    //   歌不下載（Suno 下載有次數）：這邊用 Suno 的分享播放器 suno.com/embed/<id> 播；沒公開的歌憑連結也播得到（12-10 試過），所以不改可見度、歌留在私人。沒給歌詞的，請他照副歌和畫面寫一份交回來。
+    //   錄好後音檔跟橋拿一份（/v1/mcp/suno/audio，橋用同一個登入叫 Suno 下載、一首只下載一次），用錄音室自己的播放器放，歌詞才跟得上時間（Suno 的分享播放器讀不到唱到哪）；
+    //   拿不到音檔才退回 Suno 的分享播放器 suno.com/embed/<id>（私人的歌憑連結也播得到）。不改可見度、歌留在私人。沒給歌詞的，請他照副歌和畫面寫一份交回來。
     async function sunoSing(rid, prompt, song, alive) {
         const CT = win.ClaudeTerminal;
         if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');
@@ -267,7 +268,10 @@
             const zh = (/<zh>([\s\S]*?)<\/zh>/.exec(reply) || [])[1];
             if (zh) song.zh = zh.trim();
         }
-        return { blob: null, url: 'https://suno.com/song/' + id, suno: id, by: who, byId: rid };
+        let blob = null;
+        try { blob = await sunoAudio(id); } catch (e) { console.warn('[RAW 錄音室] Suno 的音檔沒拿到，改用 Suno 的播放器', e); }
+        if (!alive()) throw new Error('closed');
+        return { blob, url: 'https://suno.com/song/' + id, suno: id, by: who, byId: rid };
     }
     // 宿舍裡登入過 Suno 的住戶（問橋 /v1/mcp/suno；名字照房間的住戶名冊，claude 住戶看 claude 那格、codex 看 codex 那格）。橋太舊或沒開＝null
     async function sunoList() {
@@ -284,6 +288,64 @@
             const got = ((await r.json()) || {}).residents || [];
             return CT.listResidents().filter(p => { const g = got.find(x => x.id === p.id); return g && ((p.provider === 'claude' && g.claude) || (p.provider === 'codex' && g.codex)); }).map(p => ({ id: p.id, name: p.name, provider: p.provider }));
         } catch (e) { return null; } finally { clearTimeout(t); }
+    }
+    // Suno 的歌：音檔跟橋拿（橋一首只跟 Suno 下載一次，存在橋那邊）；歌詞時間也跟橋問（Suno 算好的每個字幾秒，剛錄好的要等 Suno 算約 10 分鐘）
+    async function sunoGet(kind, id, ms) {
+        const b = dormBase();
+        if (!b) throw new Error('宿舍沒接上。');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const t = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, ms);
+        try {
+            const r = await (win.fetch || fetch).call(win, b.base + '/v1/mcp/suno/' + kind + '?id=' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + b.key }, signal: ctrl ? ctrl.signal : undefined });
+            if (!r.ok) { let m = ''; try { m = ((await r.json()).error || {}).message || ''; } catch (e) {} throw new Error(m || (r.status === 404 ? '宿舍的橋太舊。' : 'Suno 那邊沒給（' + r.status + '）。')); }
+            return kind === 'audio' ? r.blob() : r.json();
+        } finally { clearTimeout(t); }
+    }
+    async function sunoAudio(id) {
+        const blob = await sunoGet('audio', id, 180000);
+        if (!blob || blob.size < 10000) throw new Error('音檔是空的。');
+        return blob;
+    }
+    // Suno 的字（新的一行開頭帶換行）→ 每行從幾秒開始，照順序對到這首的歌詞行（段落標籤、空行是 null）；同一句唱兩次照順序各對各的
+    function alignTimes(lines, words) {
+        const got = []; let cur = null;
+        (words || []).forEach(w => {
+            const t = String(w.word || '');
+            if (!cur || /\n/.test(t)) { cur = { s: Number(w.start_s), txt: '' }; got.push(cur); }
+            cur.txt += t;
+        });
+        const norm = (x) => String(x || '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+        const al = got.map(x => ({ s: x.s, n: norm(x.txt) })).filter(x => x.n && isFinite(x.s));
+        let k = 0, hit = 0;
+        const times = lines.map(l => {
+            if (isSec(l) || !l.trim()) return null;
+            const n = norm(l), head = n.slice(0, 4);
+            for (let j = k; j < Math.min(al.length, k + 4); j++) {
+                if (al[j].n === n || (head && al[j].n.startsWith(head))) { k = j + 1; hit++; return al[j].s; }
+            }
+            return null;
+        });
+        return hit >= Math.max(2, Math.ceil(times.filter((x, i) => !isSec(lines[i]) && lines[i].trim()).length * 0.5)) ? times : null;   // 對上不到一半＝詞跟唱的不是同一份，不硬跟
+    }
+    // CD 盒開著、這首是 Suno 錄的、有自己的詞、有音檔但還沒有時間：跟橋問；Suno 還在算就 30 秒後再問，最多問 24 次（約 12 分鐘），CD 盒換了或關了就停
+    function sunoTimes(song, r) {
+        if (!song || !r || !r.suno || !song.lyrics || song.times || !S || !S.url) return;
+        const mine = S.url;
+        let n = 0;
+        const go = () => {
+            if (!S || S.url !== mine || song.times) return;
+            sunoGet('align', r.suno, 30000).then(a => {
+                if (!S || S.url !== mine) return;
+                if (a.status === 'processing') { if (++n < 24) setTimeout(go, 30000); return; }
+                const times = a.status === 'complete' ? alignTimes(lineArr(song.lyrics), a.words) : null;
+                if (!times) return;
+                song.times = times;
+                if (shelf().includes(song)) { try { S.R.save(); } catch (e) {} }
+                const old = S.el.querySelector('.rsd-lyr');
+                if (old) { old.outerHTML = lyricsBox(lyricsOf(song), song); followLyrics(); }
+            }).catch(e => console.warn('[RAW 錄音室] 歌詞時間沒問到', e));
+        };
+        go();
     }
     // ── 錄好的歌回給宿舍（12-10）：住戶用 Suno 錄的歌，收進抽屜／當主打／丟掉時寄一筆給橋（/v1/board/song），
     //   橋存成那位住戶的「錄過的歌」，每次附近況念給他聽（聊天壓縮完、隔天醒來都查得到）。不叫模型、寄不到也不擋。
@@ -475,7 +537,7 @@
     }
     // CD 底下那格歌詞：自己寫的詞直接攤；機器寫的聽寫過才有。有每行的時間就跟著播放亮那一行、格子自己捲；點一行跳到那裡唱
     function lyricsOf(song) {
-        if (song.lyrics) return { lines: lineArr(song.lyrics), zh: lineArr(song.zh), times: null, own: true };
+        if (song.lyrics) return { lines: lineArr(song.lyrics), zh: lineArr(song.zh), times: song.times || null, own: true };
         const h = song.heard;
         return h && h.lines && h.lines.length ? { lines: h.lines, zh: h.zh || [], times: h.times || null, own: false } : null;
     }
@@ -1404,6 +1466,7 @@
 </div>`);
         if (ly) { followLyrics(); bindLyrStep(); }
         paintPols();
+        sunoTimes(song, r);
         if (!saved && !S.finalized && shelfN >= SHELF_MAX) triSay(`抽屜滿了（${SHELF_MAX} 張），這首要收進去得先丟一張。`);
         if (S.finalized && !saved) { const cd = S.el.querySelector('.rsd-cd'); if (cd) cd.classList.add('is-open'); }
         if (r.suno) sunoCover(r.suno);
@@ -1523,7 +1586,12 @@
         S.member = st.members.find(x => x.id === sv.singer) || S.member;
         if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);
         S.cover = null;
-        songGet(sv.id).then(b => { if (S && S.result === sv) act5(b, sv); });
+        songGet(sv.id).then(b => {
+            if (!S || S.result !== sv) return;
+            act5(b, sv);
+            // 以前收進抽屜、只有 Suno 播放器的歌：補拿一次音檔存起來，之後用錄音室自己的播放器（歌詞跟得上）
+            if (!b && sv.suno && dormBase()) sunoAudio(sv.suno).then(blob => songPut(sv.id, blob).then(() => { if (S && S.result === sv && S.act === 5) act5(blob, sv); })).catch(e => console.warn('[RAW 錄音室] 補拿 Suno 音檔沒成', e));
+        });
     }
     function makeMain() {
         const R = S.R, st = R.get(), sv = S.five && S.five.saved;
