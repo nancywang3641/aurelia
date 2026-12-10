@@ -448,6 +448,23 @@
         if (mv && mv.state === 'done') return null;
         return mv || (mvMap()[main.id] = { songId: main.id, title: main.title || '', state: 'rec', doneDays: 0, needDays: MV_NEED, q: MV_BASE, grade: '', center: '', at: 0 });
     }
+    // MV 劇本（12-10）：拍之前叫一通模型寫的小劇場（開頭、間奏、結尾插幾個短鏡頭），存在那支 MV 上，看 MV 時演。
+    //   shots：[{ at: 'in'|'br'|'out', who: [團員 id], act: 'idle'|'phone'|'walk', mood, line }]；拍完也能換（只是換劇本，品質不動）
+    function mvSetStory(songId, story) {
+        const mv = mvOf(songId) || (st.demo.song && st.demo.song.id === songId ? mvCur() : null);
+        if (!mv || !story) return null;
+        mv.story = story; save(); emit();
+        return mv;
+    }
+    // 掌鏡（12-10）：她拖鏡頭拍第一段副歌，拍下的鏡頭存 mv.cam（成品 MV 那段照它動）；拍完前第一次拍照框得準不準加品質（每支一次）
+    function mvSetCam(songId, cam, bonus) {
+        const mv = mvOf(songId);
+        if (!mv || !cam) return null;
+        mv.cam = cam;
+        if (!mv.camBonus && mv.state !== 'done' && bonus > 0) { mv.camBonus = bonus; mv.q = clamp(mv.q + bonus, 0, 100); }
+        save(); emit();
+        return mv;
+    }
     function bsides() { if (!Array.isArray(st.demo.bside)) st.demo.bside = []; return st.demo.bside; }
     // 放上／拿下 B 面：主打那首不能當 B 面；滿了回 false
     function setBside(songId, on) {
@@ -1632,7 +1649,7 @@
         scoutRoll, sign, release,
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
-        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, bsides, setBside, single,
+        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };

@@ -1813,12 +1813,86 @@
         const on = R.bsides().includes(sv.id);
         return `<button type="button" class="rsd-go is-ghost${on ? ' is-on' : ''}" data-go="bside">${S.fa(on ? 'fa-check' : 'fa-record-vinyl')}${on ? 'B 面（拿下）' : '放 B 面'}</button>`;
     }
+    // 主打的 CD 盒：MV 拍好了＝看 MV；還沒拍＝進片場掌鏡（拍第一段副歌，拍完前第一次加品質）。兩種都有「MV 劇本」（一通模型，小劇場在 MV 裡演）
     function mvBtn(sv) {
-        const R = S.R, mv = R.mvOf ? R.mvOf(sv.id) : null;
-        if (mv && mv.state === 'done' && (win.OS_RAW_MV || window.OS_RAW_MV)) return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>`;
-        if (!R.mvCur) return '';
-        const cur = R.mvCur();
-        return `<span class="rsd-go is-ghost is-done">${S.fa('fa-video')}課表排「拍 MV」${cur ? `（${cur.doneDays}/${cur.needDays} 天）` : ''}</span>`;
+        const R = S.R, P = win.OS_RAW_MV || window.OS_RAW_MV;
+        if (!R.mvCur || !P) return '';
+        const mv = (R.mvOf && R.mvOf(sv.id)) || R.mvCur();
+        if (!mv) return '';
+        const story = mv.story ? `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-clapperboard')}MV 劇本《${S.esc(mv.story.title || '')}》</button>` : `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-pen-nib')}寫 MV 劇本</button>`;
+        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍副歌鏡頭</button>`;
+        return `<button type="button" class="rsd-go" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍副歌鏡頭' : '進片場掌鏡'}</button>` + story;
+    }
+    // MV 劇本：一通模型（task raw_studio，交給代班的住戶或任務分流那列），寫這支 MV 的小劇場；有了再按＝看一眼、要重寫再叫一次
+    const MV_ACTS = ['idle', 'phone', 'walk'], MV_MOODS = ['calm', 'happy', 'tense', 'sad'];
+    function mvStoryAsk(sv) {
+        const R = S.R, st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id), ms = st.members.filter(m => ids.includes(m.id));
+        const ly = lyricsOf(sv), lines = ly ? ly.lines.filter(l => l && !isSec(l)).slice(0, 16) : [], zh = ly && ly.zh ? ly.zh.filter(l => l && !isSec(l)).slice(0, 16) : [];
+        const cos = R.costume ? R.costume() : null;
+        const sys = ['你是製作人 TRI，幫素顏企劃的出道主打寫 MV 小劇場。MV 主要是全團在練習室跳舞，你寫的是插在中間的短戲：前奏 in、間奏 br、尾奏 out 各插幾個短鏡頭。',
+            '每個鏡頭只有一兩個人、一個動作、一句台詞或旁白（中文，20 字內，像真的 MV 字幕；不要口號、不要「夢想」「閃耀」「光芒」這類詞）。整支要有一條看得懂的小故事，跟歌在講的事對得上，結尾留一點餘韻。',
+            '動作只能是 idle（站著）、phone（看手機）、walk（走過去）；表情只能是 calm、happy、tense、sad。who 寫團員名字，兩個人用逗號分開；旁白 who 留空。',
+            '只回這個格式：', '<title>這支 MV 的片名（10 字內）</title>', '<logline>一句話講這支 MV 的故事</logline>',
+            '<shot at="in" who="名字" act="idle" mood="calm">台詞</shot>', '……前奏 1～2 個、間奏 1～2 個、尾奏 1 個，總共 3～5 個。'].join('\n');
+        const user = [`歌名：${sv.title || '主打'}`, `團員：${ms.map(whoIs).join('\n')}`, cos ? `舞台裝：${cos.name}` : '', sv.sparkText ? `這首的靈感：${sv.sparkText}` : '',
+            lines.length ? `歌詞（節錄）：\n${lines.join('\n')}` : '', zh.length ? `中文意思：\n${zh.join('\n')}` : ''].filter(Boolean).join('\n\n');
+        return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+    }
+    function mvStoryParse(raw, ms) {
+        const tag = (k) => { const m = String(raw || '').match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>', 'i')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
+        const attr = (a, k) => { const m = a.match(new RegExp(k + '\\s*=\\s*"([^"]*)"')); return m ? m[1].trim() : ''; };
+        const shots = [], cnt = { in: 0, br: 0, out: 0 }, MAX = { in: 2, br: 2, out: 1 };
+        String(raw || '').replace(/<shot\b([^>]*)>([\s\S]*?)<\/shot>/gi, (_, a, b) => {
+            const at = attr(a, 'at'), line = b.replace(/<[^>]+>/g, '').trim().slice(0, 40);
+            if (!MAX[at] || cnt[at] >= MAX[at]) return '';
+            const who = attr(a, 'who').split(/[,，、\s]+/).map(n => (ms.find(m => m.name === n) || {}).id).filter(Boolean).slice(0, 2);
+            const act = MV_ACTS.includes(attr(a, 'act')) ? attr(a, 'act') : 'idle', mood = MV_MOODS.includes(attr(a, 'mood')) ? attr(a, 'mood') : 'calm';
+            cnt[at]++; shots.push({ at, who, act, mood, line });
+            return '';
+        });
+        if (!shots.length) return null;
+        return { title: tag('title').slice(0, 20) || '無題', logline: tag('logline').slice(0, 80), shots, at: Date.now() };
+    }
+    async function mvStory() {
+        const sv = S.five && S.five.saved, R = S.R;
+        if (!sv || !R.mvSetStory || S.mvWriting) return;
+        const mv = (R.mvOf && R.mvOf(sv.id)) || R.mvCur();
+        if (!mv) return;
+        const A = win.AUI || window.AUI;
+        if (mv.story) {
+            const txt = `《${mv.story.title}》${mv.story.logline ? '：' + mv.story.logline : ''}\n\n${mv.story.shots.length} 個鏡頭，看 MV 時在前奏、間奏、尾奏演。\n\n重寫要再叫一次模型。要重寫嗎？`;
+            if (!A || !A.confirm || !(await A.confirm(txt))) return;
+        }
+        const mine = S, ms = R.get().members;
+        S.mvWriting = true;
+        triSay('我想一下這支 MV 要講什麼……');
+        let story = null;
+        try { story = mvStoryParse(await writeAsk(mvStoryAsk(sv), { task: 'raw_studio', preset: false, label: '素顏企劃・MV 劇本' }), ms); }
+        catch (e) { console.warn('[RAW 錄音室] MV 劇本沒寫成', e); }
+        if (S !== mine) return;
+        S.mvWriting = false;
+        if (!story) { triSay('這次沒寫出來，等等再試一次。'); return; }
+        R.mvSetStory(sv.id, story);
+        triSay(`《${story.title}》${story.logline ? '：' + story.logline : ''}`);
+        act5(S.five.blob, sv, true);
+    }
+    // 進片場掌鏡：開 MV 的掌鏡模式拍第一段副歌；拍完按「用這段」存鏡頭，拍好前第一次照框得準不準加品質（最多 +10）
+    function mvShoot() {
+        const sv = S.five && S.five.saved, R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV;
+        const mv = sv && ((R.mvOf && R.mvOf(sv.id)) || R.mvCur());
+        if (!sv || !mv || !MVP) return;
+        S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
+        const st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id);
+        const members = st.members.filter(m => ids.includes(m.id)), center = mv.center || (sv.parts && sv.parts.center) || '';
+        const mine = S;
+        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members, charOf: (x) => costumeChar(x, center), secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { if (S === mine) S.mvOn = null; },
+            shoot: { onDone: (cam, pct) => {
+                if (S !== mine) return;
+                const first = !mv.camBonus && mv.state !== 'done', bonus = Math.round(Math.max(0, Math.min(100, pct)) / 10);
+                R.mvSetCam(sv.id, cam, bonus);
+                triSay(first && bonus > 0 ? `框住 ${pct}%。這段鏡頭用在成品的副歌，MV 品質 +${bonus}。` : `框住 ${pct}%。這段鏡頭換上去了。`);
+                act5(S.five.blob, sv, true);
+            } } });
     }
     function toggleBside() {
         const sv = S.five && S.five.saved, R = S.R;
@@ -2085,6 +2159,8 @@
             case 'main': makeMain(); break;
             case 'bside': toggleBside(); break;
             case 'mv': openMv(); break;
+            case 'mvstory': mvStory(); break;
+            case 'mvshoot': mvShoot(); break;
             case 'costume': costumeSheet(); break;
             case 'cosmix': cosMix(); break;
             case 'cosfit': cosFit(); break;

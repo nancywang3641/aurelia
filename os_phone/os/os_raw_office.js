@@ -556,8 +556,23 @@
             });
             show = null; nextShow = now + (opts.mv ? 0.3 : rnd(SHOW_GAP[0], SHOW_GAP[1]));
         }
+        // MV 小劇場（opts.mv）：hold({ 團員 id: 'idle'|'phone'|'walk' }) 舞先停（走位時間也停住）、演戲的人照那個動作、其他人站著；hold(null) 接著跳
+        let held = null;
+        function hold(map) { held = map && Object.keys(map).length ? map : null; }
         function showTick(now) {
             if (level !== 'reh') return;
+            if (held) {
+                if (show) show.t0 += now - (show.last || now);
+                (show ? show.crew : Array.from(people.values())).forEach(p => {
+                    if (!people.has(p.m.id) || !p.c) return;
+                    const a = held[p.m.id], walk = a === 'walk';
+                    p.dq = { view: walk ? 'side' : 'front', motion: walk ? 'walk' : a === 'phone' ? 'phone' : 'idle', mirror: false, seat: false };
+                    if (!show) p.mode = 'dance';
+                });
+                if (show) show.last = now;
+                return;
+            }
+            if (show) show.last = now;
             if (!show) { if (now >= nextShow) { startShow(now); if (!show) nextShow = now + 5; } return; }
             const MV = win.OS_RAW_MOVES, beat = (now - show.t0) * show.plan.bpm / 60;
             if (beat >= show.end) { endShow(now); return; }
@@ -747,7 +762,7 @@
             const k = standAt(p.y) / BODY_U;
             return { x: p.x / CW, y: (p.y - BODY_U * k * 0.55) / CH, h: BODY_U * k / CH };
         }
-        return { setLevel, sync, tick, destroy, refit: fit, posOf, get level() { return level; }, get _people() { return people; } };   // _people：測試用（看誰在演哪段）
+        return { setLevel, sync, tick, destroy, refit: fit, posOf, hold, get level() { return level; }, get _people() { return people; } };   // _people：測試用（看誰在演哪段）
     }
 
     win.OS_RAW_OFFICE = { create, LAYOUTS };

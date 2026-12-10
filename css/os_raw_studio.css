@@ -482,6 +482,33 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rmv-time { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; color: #d8c6c0; }
 .rmv-mute { flex: 0 0 100%; order: 9; font-size: 11px; color: #b8918f; }
 .rmv-bar:has(.rmv-mute) { flex-wrap: wrap; }
+/* MV 小劇場：上下黑邊滑進來 */
+.rmv-bars { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.rmv-bars i { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .5s ease; }
+.rmv-bars i:first-child { top: 0; } .rmv-bars i:last-child { bottom: 0; }
+.rmv.is-drama .rmv-bars i { height: 11%; }
+.rmv-sub, .rmv-title { z-index: 5; }
+.rmv.is-drama .rmv-sub-ln { font-style: italic; font-weight: 500; }
+/* 掌鏡 */
+.rmv-frame.is-shoot { cursor: grab; touch-action: none; }
+.rmv-frame.is-shoot:active { cursor: grabbing; }
+.rmv-aim { position: absolute; z-index: 4; width: calc(var(--r, 40px) * 2); height: calc(var(--r, 40px) * 2); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #ffe3a8; box-shadow: 0 0 18px #ffe3a8aa, inset 0 0 14px #ffe3a866; pointer-events: none; transition: border-color .2s; }
+.rmv-aim.is-out { border-color: #ff8a7a; box-shadow: 0 0 18px #ff8a7a99; }
+.rmv-shoot { position: absolute; left: 14px; bottom: 14px; z-index: 5; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; max-width: min(92%, 420px); padding: 10px 14px; border-radius: 12px; background: #000000b3; border: 1px solid #ffffff33; pointer-events: none; }
+.rmv-shoot b { font-size: 14px; color: var(--rawa-gold); }
+.rmv-shoot span:not(.rmv-zoom) { grid-column: 1; font-size: 12px; color: #d8c6c0; line-height: 1.5; }
+.rmv-shoot-pct { grid-column: 2; grid-row: 1; font-style: normal; font-size: 18px; font-variant-numeric: tabular-nums; color: #fff; }
+.rmv-zoom { grid-column: 2; grid-row: 2; display: flex; gap: 6px; pointer-events: auto; }
+.rmv-zoom button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff66; background: #1d1216; color: #fff; font-size: 14px; cursor: pointer; }
+.rmv-frame.is-shoot ~ .rmv-bar .rmv-track { pointer-events: none; opacity: .5; }
+.rmv-shot-end { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000c; text-align: center; }
+.rmv-shot-end[hidden] { display: none; }
+.rmv-shot-end b { font-family: var(--rawa-serif, serif); font-size: 24px; color: var(--rawa-gold); }
+.rmv-shot-end span { font-size: 14px; color: #d8c6c0; }
+.rmv-shot-end div { display: flex; gap: 12px; margin-top: 6px; }
+.rmv-shot-end button { padding: 10px 20px; border-radius: 999px; border: 1px solid var(--rawa-gold); background: #1d1216; color: var(--rawa-gold); font: inherit; font-size: 15px; cursor: pointer; }
+.rmv-shot-end button i { margin-right: 6px; }
+@media (max-width: 640px) { .rmv-shoot { left: 8px; right: 8px; bottom: 8px; max-width: none; } .rmv-shoot span:not(.rmv-zoom) { font-size: 11px; } }
 @media (max-width: 640px) { .rmv-title b { font-size: 16px; } .rmv-sub-ln { font-size: 15px; } .rmv-sub { bottom: 10px; } }
 
 /* ── 定裝（12-10）：六張舞台裝卡＋右邊中心位穿上的預覽；抽屜那行的「定裝」鈕 */
