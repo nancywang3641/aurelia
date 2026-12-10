@@ -1278,6 +1278,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         // 本機 AI 借用接口（os_keyrun.js 自己畫、自己管開關和倒數）
         const _keyrun = (window.parent || window).OS_KEYRUN;
         if (_keyrun) _keyrun.mount(container.querySelector('#keyrun-group'));
+        // 手機看得到電腦的進度（os_pc_sync.js 自己畫、自己管開關和寄送）
+        const _pcs = (window.parent || window).OS_PC_SYNC;
+        if (_pcs) _pcs.mount(container.querySelector('#pcsync-group'));
 
         // 「圖片設置」(接口/底詞/尺寸) = 系統設置裡的 tab；圖庫快取圖(頭像/背景/插圖) = 獨立「相簿」app。
         //   view-img 永遠 render，靠下面切可見性把「設定」與「圖庫」分到兩邊。

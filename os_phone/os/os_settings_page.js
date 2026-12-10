@@ -1294,6 +1294,9 @@
                             <div class="push-state" id="push-state">未開啟。</div>
                         </div>
 
+                        <!-- 📲 手機看得到電腦的進度：裡面整格由 os_pc_sync.js 畫（os_settings.js mount） -->
+                        <div class="set-group" id="pcsync-group"></div>
+
                         <!-- 本機 AI 借用接口：裡面整格由 os_keyrun.js 畫（下面 mount） -->
                         <div class="set-group keyrun-group" id="keyrun-group"></div>
 

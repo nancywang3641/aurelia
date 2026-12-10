@@ -92,7 +92,13 @@
         } catch (e) { return null; }
     }
 
+    // app_data 寫進去之後通知誰（os_pc_sync.js 用：電腦這邊書咖、素顏企劃一存檔就排一次寄到伺服器）。
+    //   只在交易真的完成後才叫；聽的人出錯不影響存檔
+    const _appWriteFns = [];
+    function _emitAppWrite(ids) { _appWriteFns.forEach(function (fn) { try { fn(ids); } catch (e) {} }); }
+
     win.OS_DB = {
+        onAppWrite: function (fn) { if (typeof fn === 'function') _appWriteFns.push(fn); return function () { const i = _appWriteFns.indexOf(fn); if (i >= 0) _appWriteFns.splice(i, 1); }; },
         currentChatId: function() { return _curTavernChatId(); },
         LOBBY_ID: LOBBY_ID,   // 聊天室的「大廳」章：常駐角色
         init: function() {
@@ -231,7 +237,7 @@
                 try {
                     const tx = db.transaction(STORE_NAME_APP_DATA, 'readwrite');
                     tx.objectStore(STORE_NAME_APP_DATA).put({ id: id, value: value, ts: Date.now() });
-                    tx.oncomplete = () => resolve(true);
+                    tx.oncomplete = () => { resolve(true); _emitAppWrite([String(appId || 'app')]); };
                     tx.onabort = () => reject(tx.error || new Error('資料庫寫入中止')); // 空間滿／升版時交易是中止收場，只接 oncomplete 會永遠等
                     tx.onerror = (e) => reject(e.target.error);
                 } catch (e) { reject(e); }
@@ -252,7 +258,7 @@
                         const id = String(e.appId || appId || 'app') + '::' + (e.chatId ? ('chat:' + e.chatId) : 'global') + '::' + String(e.key || '');
                         st.put({ id: id, value: e.value, ts: now });
                     });
-                    tx.oncomplete = () => resolve(true);
+                    tx.oncomplete = () => { resolve(true); _emitAppWrite(list.map(e => String(e.appId || appId || 'app'))); };
                     tx.onabort = () => reject(tx.error || new Error('資料庫寫入中止'));
                     tx.onerror = (e) => reject(e.target.error);
                 } catch (e) { reject(e); }
@@ -277,7 +283,7 @@
                 try {
                     const tx = db.transaction(STORE_NAME_APP_DATA, 'readwrite');
                     tx.objectStore(STORE_NAME_APP_DATA).delete(id);
-                    tx.oncomplete = () => resolve(true);
+                    tx.oncomplete = () => { resolve(true); _emitAppWrite([String(appId || 'app')]); };
                     tx.onabort = () => reject(tx.error || new Error('資料庫寫入中止'));
                     tx.onerror = (e) => reject(e.target.error);
                 } catch (e) { reject(e); }
