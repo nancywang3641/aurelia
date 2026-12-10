@@ -1567,7 +1567,7 @@
             '玩家現在在「' + at + '」。\n' +
             '- 這一段寫的是這個地方:它自己的規矩、這裡的人、這裡算數的錢,照上面「地方」「錢」兩節。' +
             (names.length > 1 ? '其他地方(' + names.filter(n => n !== at).join('、') + ')在這裡只是聽說和路線。' : '') + '\n' +
-            '- 要去別的地方得照「路」那節真的走過去:花錢、花時間、路上會出事,不要一句話就到,也不要替玩家決定出發。\n' +
+            '- 要去別的地方得照「路」那節真的走過去:路上要花時間、會出事,不要一句話就到,也不要替玩家決定出發。\n' +
             '- [Bg] 的設施名開頭寫所在地方的名字,例如「時段_' + at + '・某處」;到了另一個地方就換成那個地方的名字。' +
             '還在路上沒到的時候,設施名寫路上的景,不要寫成目的地。\n' +
             '- 白兔先生的攤子在每個地方都有,照上面那節寫;一個地方只有一個,不要一路上到處冒出來。';
@@ -1587,7 +1587,41 @@
         // 🗺 白板寫的新地方併進來（世界書原文不動，記在 K_ADDS；之後地方清單、路、地圖、條目、角色卡挑地方都讀這份）
         let adds = {};
         try { adds = (await _get(K_ADDS, {})) || {}; } catch (e) {}
-        return mine.concat(built).map(e => { const a = adds[String(e.uid)]; return (a && a.length) ? Object.assign({}, e, { text: _withAdds(e.text, a), adds: a }) : e; });
+        // 📖 白板開的新書（K_SNBOOKS）：同名的以世界書裡的為準
+        let sn = [];
+        try { sn = ((await _get(K_SNBOOKS, [])) || []).filter(b => b && b.text && !mine.some(m => _zkey(m.name) === _zkey(b.name)) && !built.some(m => _zkey(m.name) === _zkey(b.name)))
+            .map(b => ({ uid: b.uid, comment: BOOK_SEED + b.name + '】', name: b.name, text: String(b.text), sn: true })); } catch (e) {}
+        return mine.concat(built, sn).map(e => { const a = adds[String(e.uid)]; return (a && a.length) ? Object.assign({}, e, { text: _withAdds(e.text, a), adds: a }) : e; });
+    }
+    // ── 📖 白板開的新書（12-10，SN 白板去處「新書」交過來）：存 K_SNBOOKS [{ uid:'sn:'+白板那份編號, from, name, text, by, at }]（跨聊天室）。
+    //   世界書原文不動；書架、角色卡、新地方、地圖都跟世界書裡的書走同一套（_bookEntries）
+    const K_SNBOOKS = 'sn_books';
+    async function receiveBook(p) {
+        if (!p || !p.id || !p.name || !p.text) return { ok: false, why: '新書缺名字或內容' };
+        if (_bookPlaces(p.text).length < 2) return { ok: false, why: '新書的地方少於兩個，開不成書' };
+        const list = (await _get(K_SNBOOKS, [])) || [];
+        if (list.some(x => x.from === p.id)) return { ok: true, book: p.name };
+        if ((await _bookEntries()).some(e => _zkey(e.name) === _zkey(p.name))) return { ok: false, why: '書架上已經有「' + p.name + '」這本書' };
+        list.push({ uid: 'sn:' + p.id, from: p.id, name: String(p.name).slice(0, 16), text: String(p.text), by: p.by || [], at: Date.now() });
+        await _set(K_SNBOOKS, list);
+        return { ok: true, book: p.name };
+    }
+    // 收回：還沒有角色卡、新地方掛上去，也沒人進去過才收得回來
+    async function takeBackBook(id) {
+        const list = (await _get(K_SNBOOKS, [])) || [];
+        const b = list.find(x => x.from === id);
+        if (!b) return { ok: true };
+        const w = await _bookRecByUid(b.uid);
+        const adds = (await _get(K_ADDS, {})) || {};
+        if (w && ((w.cards || []).length || (w.visits | 0) > 0)) return { ok: false, why: '「' + b.name + '」已經有人住進去或進去過了，收不回來' };
+        if ((adds[b.uid] || []).length) return { ok: false, why: '「' + b.name + '」裡已經加了新地方，收不回來' };
+        await _set(K_SNBOOKS, list.filter(x => x !== b));
+        if (w) await _set(K_WORLDS, ((await _get(K_WORLDS, [])) || []).filter(x => x && x.id !== w.id));
+        return { ok: true };
+    }
+    async function bookStatus(id) {
+        const b = ((await _get(K_SNBOOKS, [])) || []).find(x => x.from === id);
+        return b ? { state: 'book', name: b.name } : { state: 'gone' };
     }
     // ── 🗺 書裡的新地方（12-10，SN 白板去處「新地方」交過來）──
     //   存 K_ADDS：{ [書的 uid]: [{ id, from(白板那份的編號), name, line, near, way, body, by, at }] }（跨聊天室，跟 K_WORLDS 同層）。
@@ -1732,7 +1766,8 @@
             cards.map(c => {
                 const ended = (c.endings || []).map((e, i) => hit[_cardCode(c, 'E', i)] ? e.name : '').filter(Boolean);
                 const job = _jobCard(w);
-                return (job && job.id === c.id && !ended.length ? '(玩家這一趟是為了「' + (c.title || (c.people[0] || {}).name || '') + '」這件事來的,是玩家接下的委託;要不要管、怎麼管照樣由玩家決定。)\n' : '') +
+                // 12-10:以前寫「是玩家接下的委託」,每章都在跟寫劇情的 AI 說主角接了一份差事 → 劇情變成接案、跑腿、回報。改成衝著這件事來看看
+                return (job && job.id === c.id && !ended.length ? '(玩家這一趟選了從這裡出發,是衝著「' + (c.title || (c.people[0] || {}).name || '') + '」這件事來的。這件事照他自己的步調在走,沒有人委託玩家、玩家也不用交差;要不要插手、怎麼插手由玩家決定。)\n' : '') +
                     (c.people || []).map(x => '### ' + x.name + '\n' + x.content).join('\n') +
                     (ended.length ? '\n(他這件事已經收了,結局是「' + ended.join('」「') + '」:後果留在他身上、照這個後果過日子,這件事不要再推、不要重開。)' : '');
             }).join('\n\n');
@@ -4656,7 +4691,7 @@
             (homeStr ? '玩家從奧瑞亞帶來的熟人(有共同過去,不是初次見面,檔案見世界條目):\n' + homeStr + '\n' : '') +
             (lookStr ? '\n旅人的視差原樣(外觀基準,跨世界固定):\n' + lookStr + '\n' : '') +
             (w.spawn ? '降生地:' + w.spawn + '(玩家指定,開場就從這裡起)\n' : '') +
-            (job ? '玩家接下的委託:' + (job.title || '') + '(' + (job.people || []).map(x => x.name).join('、') + ',住在' + job.place + ';檔案見世界條目「住在這裡的人」)\n' : '') + '\n' +
+            (job ? '玩家衝著來的事:' + (job.title || '') + '(' + (job.people || []).map(x => x.name).join('、') + ',住在' + job.place + ';檔案見世界條目「住在這裡的人」)\n' : '') + '\n' +
             '【指令】\n' +
             // 開場就是玩家第一眼看到身體已經轉化的地方——身體轉化要在這裡當場發生,不能等世界檔案裡寫過就算數
             '0. 玩家與同行旅人都是從奧瑞亞進來的人類,抵達時會依這個世界的法則被改造成能在這裡生存的形態(' + (w.book ? '條目裡「身體」那節寫的那個' : '世界檔案第三節寫的那個') + ')。' +
@@ -4689,8 +4724,8 @@
                 '不要讓他們主動請示、等候指令、或把決定權推給玩家;他們有意見會自己講,不同意會自己說,' +
                 '也可以自己去做想做的事。玩家要他們配合,得用說服、交換或交情換來。' +
                 '他們也不必時刻跟在玩家身邊——分頭行動、各辦各的事、晚點再會合,都是正常的相處方式。\n' : '') +
-            (job ? '2-3. 玩家是為了上面那件委託來的:開場落地後,讓這件事在附近露出第一個碰得到的線頭(那個人在場、有人提起他、或看得到他的事留下的痕跡),' +
-                '但不要替玩家接手、不要一開場就把事情講完,祕密照舊不要讓他自己說出來。\n' : '') +
+            (job ? '2-3. 玩家是衝著上面那件事來的,但沒有人委託玩家、玩家也不用交差:那件事照它自己的步調在附近發生,開場落地後讓玩家碰得到第一個線頭(那個人在場、有人提起他、或看得到他的事留下的痕跡);' +
+                '不要寫成接下任務、談酬勞、回報進度,也不要替玩家接手、不要一開場就把事情講完,祕密照舊不要讓他自己說出來。\n' : '') +
             '3. 開場結尾給出眼前可見的幾個方向或機會,然後停下等待玩家行動。\n' +
             // 🚨開場指令本身是一大段散文,不點名格式的話模型會照著這個調性寫下去,整章變成小說敘述體,
             //   面板讀不到標記就只顯示一大塊文字。這裡只給錨點,完整規範照這張卡自己那份走——
@@ -7463,7 +7498,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
