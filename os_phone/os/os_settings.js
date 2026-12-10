@@ -221,6 +221,7 @@
         { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫一首歌詞（連曲風描述）一通、紙上標記號改稿一通、聽完說聲音哪裡不對改曲風一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
         { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇的人',     def: 'sec'  },   // 週日去徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面和那場戲一通（os_raw_agency_ui.js 的 Meet.write，走 OS_SIDE_PLAY.ask 帶寫作預設）
         { group: '手機',       id: 'raw_circle',   name: '素顏企劃・星圈貼文',         def: 'sec'  },   // 星圈刷新：所有圈的粉絲貼文一通寫完、替新出現的大粉取帳號和個性；誰發文、開不開心由規則算好給它
+        { group: '手機',       id: 'raw_pair',     name: '素顏企劃・團員小事件',       def: 'sec'  },   // 跑一週時偶爾挑兩個團員發生小事：三到五句對話、兩人現在的關係一句、冷熱；大轉折再按「演出來」多一通寫成劇情（os_raw_agency_ui.js 的 Pair）；他們之間頁「補上關係」一通
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
         { group: '手機',       id: 'phone_theme',  name: '手機主題',                   def: 'main' },

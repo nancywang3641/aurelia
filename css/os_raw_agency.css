@@ -1234,3 +1234,63 @@
 .rawa-hair.is-edit .rawa-hair-view.is-big { cursor: grab; touch-action: none; border: 2px solid var(--rawa-gold); }
 .rawa-hair.is-edit .rawa-hair-view.is-big:active { cursor: grabbing; }
 .rawa-hair .rawa-note { margin: 0; }
+
+/* ── 團員小事件（12-10）：那張卡 */
+.rawa-sheet.is-pe { width: min(560px, 100%); }
+.rawa-pe { display: flex; flex-direction: column; gap: 14px; }
+.rawa-pe-who { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.rawa-pe-who > i { font-size: 18px; color: var(--rawa-sub); }
+.rawa-pe-who > i.is-warm { color: var(--rawa-gold); } .rawa-pe-who > i.is-cold { color: #8fa7c9; }
+.rawa-pe-face { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; background: #3a2533; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--rawa-gold), 0 6px 14px #0008; }
+.rawa-pe-face img, .rawa-pe-face svg { width: 100%; height: 100%; object-fit: cover; }
+.rawa-pe-lines { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow-y: auto; padding: 12px 14px; border-radius: 12px; background: #00000033; }
+.rawa-pe-lines p, .rawa-rel-ev p { margin: 0; line-height: 1.6; font-size: 15px; }
+.rawa-pe-lines p b, .rawa-rel-ev p b { margin-right: 8px; color: var(--rawa-gold); font-weight: 700; }
+.rawa-pe-lines p.is-nar, .rawa-rel-ev p.is-nar { color: var(--rawa-sub); font-style: italic; }
+.rawa-pe-rel { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; }
+.rawa-pe-rel span { font-size: 12px; color: var(--rawa-sub); }
+.rawa-pe-rel em { font-style: normal; font-size: 12px; color: var(--rawa-sub); }
+.rawa-pe-rel em.is-warm { color: var(--rawa-gold); } .rawa-pe-rel em.is-cold { color: #8fa7c9; }
+/* 資料夾「他們之間」：跟練習生檔案同一張牛皮紙，左邊關係圖、右邊那一對，底下設定；整張不往下長，只有右邊那欄自己捲 */
+.rawa-rel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; height: min(420px, 62vh); padding: 28px 30px 12px; background: #e3c48e; border-radius: 0 6px 0 0; position: relative; color: #2a2430; }
+.rawa-rel::after { content: ""; position: absolute; inset: 14px 14px 0; background: #fbf8f0; z-index: 0; box-shadow: 0 3px 8px #0003; pointer-events: none; }
+.rawa-rel > * { position: relative; z-index: 1; min-height: 0; }
+.rawa-rel-map { position: relative; aspect-ratio: 1; max-height: 100%; justify-self: center; width: 100%; max-width: 360px; }
+.rawa-rel-map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rawa-rel-map line { stroke-width: 1.4; stroke-linecap: round; cursor: pointer; pointer-events: stroke; vector-effect: non-scaling-stroke; }
+.rawa-rel-map line { stroke-width: 4; }
+.rawa-rel-map line.is-none { stroke: #c9bfae; stroke-dasharray: 4 6; }
+.rawa-rel-map line.is-ok { stroke: #c9a56e; }
+.rawa-rel-map line.is-warm { stroke: #d9a43c; }
+.rawa-rel-map line.is-cold { stroke: #8fa7c9; }
+.rawa-rel-map line.is-bad { stroke: #c0392b; }
+.rawa-rel-map line.is-sel { stroke-width: 8; filter: drop-shadow(0 0 3px #fff); }
+.rawa-rel-face { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #3a2533; box-shadow: 0 4px 10px #0005; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rawa-rel-face img, .rawa-rel-face svg { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.rawa-rel-face em { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; white-space: nowrap; font-style: normal; font-family: var(--rawa-hand); font-size: 14px; color: #2a2430; }
+.rawa-rel-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.rawa-rel-head { display: flex; flex-direction: column; gap: 4px; }
+.rawa-rel-head b { font-family: var(--rawa-hand); font-size: 20px; }
+.rawa-rel-head span { font-size: 14px; color: #6b5a4a; }
+.rawa-rel-head span.is-warm { color: #a7731d; } .rawa-rel-head span.is-cold { color: #4f6a8f; } .rawa-rel-head span.is-bad { color: #a12c22; }
+.rawa-rel-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.rawa-rel-ev { padding: 8px 10px; border-left: 3px solid #c9a56e; background: #f3ead8; border-radius: 0 6px 6px 0; }
+.rawa-rel-ev.is-big { border-left-color: #c0392b; }
+.rawa-rel-ev small { display: block; font-size: 11px; color: #8a7a68; margin-bottom: 2px; }
+.rawa-rel-ev p { font-size: 14px; color: #2a2430; }
+.rawa-rel-ev p b { color: #7a4a1e; }
+.rawa-rel-ev p.is-nar { color: #6b5a4a; }
+.rawa-rel-side .rawa-ink { align-self: flex-start; font-size: 15px; }
+.rawa-rel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 30px 22px; background: #e3c48e; border-radius: 0 0 6px 6px; box-shadow: 0 24px 50px #000b; color: #4a3218; font-family: var(--rawa-hand); font-size: 15px; }
+.rawa-rel-foot .rawa-seg { border-color: #4a321866; }
+.rawa-rel-foot .rawa-seg button { padding: 4px 12px; font-size: 15px; color: #4a3218; min-height: 32px; }
+.rawa-rel-foot .rawa-seg button.is-on { background: #4a3218; color: #f6e6d2; }
+.rawa-rel-foot .rawa-ink { font-size: 15px; padding: 5px 12px; color: #4a3218; }
+.rawa-rel-foot .rawa-ink.is-on { color: #a7731d; }
+@media (max-width: 640px) {
+  .rawa-rel { grid-template-columns: 1fr; grid-template-rows: 200px minmax(0, 1fr); height: min(560px, 64vh); padding: 22px 20px 10px; gap: 12px; }
+  .rawa-rel-map { max-width: 200px; }
+  .rawa-rel-face { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-width: 2px; }
+  .rawa-rel-face em { font-size: 12px; }
+  .rawa-rel-foot { padding: 8px 16px 16px; font-size: 14px; }
+}

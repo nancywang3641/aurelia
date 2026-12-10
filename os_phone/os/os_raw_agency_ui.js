@@ -1336,7 +1336,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (PX) opts.pxb.seed = PX.mountNet(mask.querySelector('.rawa-sheet'), opts.pxb.seed);
         return mask.querySelector('.rawa-sheet-body');
     }
-    function closeSheet() { if (root) root.querySelectorAll('.rawa-mask').forEach(x => x.remove()); stopTake(); }
+    function closeSheet() { ui.relOn = false; if (root) root.querySelectorAll('.rawa-mask').forEach(x => x.remove()); stopTake(); }
     // 窗底狀態列：遊戲名、第幾週星期幾、座標（照開場登入頁的座標小字）
     function pxbFoot() { const st = R().get(), day = ui.running && ui.day >= 0 ? `週${R().DAYS[ui.day]}` : '週日'; return { name: '素顏企劃 RAW', mid: `第 ${st.week} 週・${day}`, end: 'X +0.0 Z 15.6' }; }
 
@@ -1471,6 +1471,7 @@ ${jobs.length ? (px ? win.PxBase.list(cards) : cards) : '<p class="rawa-note">�
             if (!root) return;
         }
         ui.running = true; ui.skip = false; ui.day = 0; ui.fx = {};
+        Pair.weekStart();
         closeSheet();
         const rep = r.newReport(), plan = r.weekPlan();
         renderAll();
@@ -1487,11 +1488,14 @@ ${jobs.length ? (px ? win.PxBase.list(cards) : cards) : '<p class="rawa-note">�
             ui.spentToday = (rep.spent || 0) - spent0;
             renderAll();
             showFx(fx);
+            Pair.onDay(d, rep);
             if (plan.eventDay === d) { ui.skip = false; await eventSheet(plan.event, rep); if (!root) return; renderAll(); }
+            if (Pair.queue.length) { ui.skip = false; await Pair.showQueued(); if (!root) return; renderAll(); }
             await wait(ui.skip ? 140 : 2000);
             while (ui.paused && !ui.skip && root) await wait(200);
         }
         ui.day = -1; ui.fx = {}; ui.delta = {}; ui.paused = false; runDolls.clear();
+        if (Pair.queue.length) { await Pair.showQueued(); if (!root) return; }
         const done = r.endWeek(rep);
         Circle.onWeek();
         ui.running = false;
@@ -1816,6 +1820,220 @@ ${bondMarks(p)}</span>`;
 ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></span>${cols.map(([k, k2]) => cell(x, k, k2)).join('')}<span class="rawa-res-jobs">${x.jobs.length ? x.jobs.map(j => esc(j.name) + ' ' + j.n).join('・') : '—'}</span></div>`).join('')}
 <p class="rawa-res-key">斜線前是嚴格算：只算自己獨唱的行、個人通告和站中間。斜線後是寬鬆算：合唱、團體露面、參加的歌和公演都算進去。</p></div>`;
     }
+    // ── 團員小事件（12-10）：跑一週時偶爾挑兩個人發生點小事（一場一通 task raw_pair），三到五句、兩人現在的關係一句、冷熱；
+    //   關係記在規則層 st.rel（OS_RAW.relApply），下一場帶著舊的寫。一週最多幾場她在資料夾「他們之間」調（0～3），自動擲骰走 OS_TRIGGER 'raw_pair'；
+    //   手動＝那頁按「讓他們發生點事」才叫。大轉折（big）卡上多一顆「演出來」＝再一通寫成劇情、借劇情播放器（raw_theater）演。
+    //   寫好的卡：這週還在跑就停下來看（像事件卡），跑完才寫好的跳提示，記錄都在「他們之間」。
+    const Pair = {
+        busy: 0, queue: [], week: null,
+        trig() {
+            const T = win.OS_TRIGGER || window.OS_TRIGGER;
+            if (!T) return null;
+            if (!this._t) this._t = T.define('raw_pair', { mode: 'auto', events: ['day'], perDay: 0, mins: 0, chance: 45 });
+            return this._t;
+        },
+        SYS: ['你在寫素顏企劃練習生之間的一個小片段，像側拍：給你兩個人今天的狀況和他們之間的過去，寫一件真的會發生在練習生之間的小事。',
+            '三到五句，有動作有對話（動作寫在括號裡）。照兩人的個性和講話方式寫。可以尷尬、可以沒解決、可以只是很小的事（借一條毛巾、搶最後一個便當、對著鏡子糾正彼此的手）。',
+            '不要說教、不要每次都和好收尾、不要「夢想」「閃耀」「一起加油」「我們是一家人」這類話。',
+            '只回這個格式：',
+            '<line who="名字">台詞或（動作）</line>　（3～5 行；who 留空＝旁白）',
+            '<rel>寫完這件事，兩人現在的關係一句話（20 字內，具體，例如「搶過同一段 Rap，表面客氣」）</rel>',
+            '<delta>-10 到 10 的整數：變近是正、變遠是負</delta>',
+            '<big>yes 或 no：是不是兩人關係的大轉折（吵翻、和好、說開了）；大部分是 no</big>'].join('\n'),
+        parse(raw, A, B) {
+            const txt = String(raw || ''), tag = (k) => { const m = txt.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>', 'i')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
+            const lines = [];
+            txt.replace(/<line\b([^>]*)>([\s\S]*?)<\/line>/gi, (_, a, b) => {
+                const n = ((a.match(/who\s*=\s*"([^"]*)"/) || [])[1] || '').trim(), t = b.replace(/<[^>]+>/g, '').trim();
+                if (t && lines.length < 6) lines.push({ who: n === A.name ? A.id : n === B.name ? B.id : '', text: t.slice(0, 80) });
+                return '';
+            });
+            if (lines.length < 2) return null;
+            const d = parseInt(tag('delta'), 10);
+            return { lines, rel: tag('rel').slice(0, 40), delta: isFinite(d) ? Math.max(-10, Math.min(10, d)) : 0, big: /^y/i.test(tag('big')) };
+        },
+        async write(a, b, d, notes, why) {
+            const r = R(), st = r.get(), A = st.members.find(m => m.id === a), B = st.members.find(m => m.id === b);
+            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (!A || !B || !SP || !SP.ask) return null;
+            const user = r.pairBrief(a, b, d, notes) + (why && why.length ? '\n這次被挑到的原因：' + why.join('、') : '');
+            let ev = null;
+            try { ev = this.parse(await SP.ask([{ role: 'system', content: this.SYS }, { role: 'user', content: user }], { task: 'raw_pair', preset: false, label: '素顏企劃・團員小事件' }), A, B); }
+            catch (e) { console.warn('[RAW 小事件] 沒寫成', e); }
+            if (!ev) return null;
+            ev.a = a; ev.b = b; ev.d = d; ev.id = 'pe_' + Date.now().toString(36);
+            const nm = (id) => id === a ? A.name : id === b ? B.name : '';
+            r.relApply(a, b, { delta: ev.delta, line: ev.rel, text: ev.lines.map(x => (nm(x.who) ? nm(x.who) + '：' : '') + x.text).join(' ').slice(0, 120), lines: ev.lines, day: d, big: ev.big, id: ev.id });
+            return ev;
+        },
+        weekStart() { this.week = { left: R().relCfg().perWeek, used: new Set() }; },
+        // 每天跑完問一次：自動模式、這週還有額度、擲骰中了才挑一對寫（背景寫，不擋這週跑）
+        onDay(d, rep) {
+            const r = R(), T = this.trig();
+            if (!this.week || this.week.left <= 0 || r.get().members.length < 2 || !T || T.cfg().mode !== 'auto') return;
+            if (!T.check('day').ok) return;
+            const pk = r.pairPick(d, this.week.used);
+            if (!pk) return;
+            this.week.left--; this.week.used.add(r.relKey(pk.a, pk.b)); T.fired();
+            this.start(pk.a, pk.b, d, (rep.notes || []).slice(), pk.why);
+        },
+        start(a, b, d, notes, why, quiet) {
+            this.busy++;
+            return this.write(a, b, d, notes, why).then(ev => {
+                if (!ev) return null;
+                if (quiet) return ev;
+                if (ui.running) this.queue.push(ev);
+                else if (root) { const st = R().get(), n = (id) => (st.members.find(m => m.id === id) || {}).name || ''; toast(`${n(ev.a)}和${n(ev.b)}之間發生了點事：資料夾「他們之間」看得到`, 'good'); if (ui.relOn) openRel(); }
+                return ev;
+            }).finally(() => { this.busy--; });
+        },
+        async showQueued() { while (this.queue.length && root) await pairSheet(this.queue.shift()); },
+        // 手動：她在「他們之間」按一下＝現在挑一對（或她選的那對）寫一場
+        async now(a, b) {
+            const r = R();
+            if (this.busy) { toast('上一場還在寫'); return; }
+            const back = ui.relOn, pk = a && b ? { a, b, why: [] } : r.pairPick(-1, null);
+            if (!pk) { toast('要兩個人以上才有「他們之間」', 'bad'); return; }
+            const T = this.trig(); if (T) T.fired();
+            toast('正在寫…');
+            const ev = await this.start(pk.a, pk.b, -1, (r.get().lastReport && r.get().lastReport.notes) || [], pk.why, true);
+            if (!ev) { toast('這次沒寫出來，等等再試一次', 'bad'); return; }
+            ui.relSel = r.relKey(pk.a, pk.b);
+            await pairSheet(ev);
+            if (back && root) openRel();
+        },
+        // 舊存檔：還沒有任何關係時，照這幾週的紀錄一通補上每一對現在的關係
+        async backfill() {
+            const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (this.busy || !SP || !SP.ask || st.members.length < 2) return;
+            this.busy++;
+            toast('正在照這幾週的紀錄補上他們的關係…');
+            const feed = ((st.circle && st.circle.feed) || []).slice(-12).map(x => x.text || '').filter(Boolean);
+            const who = st.members.map(m => `${m.name}（${m.role}，個性：${m.trait}${m.profile && m.profile.tagline ? '，' + m.profile.tagline : ''}；站過中心位 ${(st.res && st.res[m.id] && st.res[m.id].center) || 0} 次）`).join('\n');
+            const sys = ['素顏企劃的練習生已經一起練了 ' + st.week + ' 週，但團員彼此的關係一直沒記下來。照每個人的個性、位置和這幾週發生過的事，替每一對寫現在的關係。',
+                '要有好有壞、有遠有近，不要每對都很好；具體到一件事（例如「同一天進公司，宿舍睡上下鋪」「為了中心位冷戰過一週」）。',
+                '每一對一行，只回：<pair a="名字" b="名字" v="-60 到 60 的整數">一句話（20 字內）</pair>'].join('\n');
+            const user = who + (feed.length ? '\n\n這幾週的事：\n' + feed.join('\n') : '') + (st.lastReport && st.lastReport.notes ? '\n上週：' + st.lastReport.notes.slice(-5).join('；') : '');
+            let n = 0;
+            try {
+                const raw = await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_pair', preset: false, label: '素顏企劃・補上團員關係' });
+                String(raw || '').replace(/<pair\b([^>]*)>([\s\S]*?)<\/pair>/gi, (_, at, body) => {
+                    const g = (k) => ((at.match(new RegExp(k + '\\s*=\\s*"([^"]*)"')) || [])[1] || '').trim();
+                    const A = st.members.find(m => m.name === g('a')), B = st.members.find(m => m.name === g('b')), v = parseInt(g('v'), 10), line = body.replace(/<[^>]+>/g, '').trim();
+                    if (!A || !B || A === B || !line) return '';
+                    const k = r.relKey(A.id, B.id), cur = r.rels()[k];
+                    if (cur && cur.line) return '';
+                    r.rels()[k] = { v: isFinite(v) ? Math.max(-60, Math.min(60, v)) : 0, line: line.slice(0, 40), log: [{ w: st.week, d: -1, text: '（前幾週）' + line.slice(0, 40), big: false, id: '', lines: [] }] };
+                    n++; return '';
+                });
+                if (n) r.save();
+            } catch (e) { console.warn('[RAW 小事件] 補關係沒成', e); }
+            this.busy--;
+            toast(n ? `補上 ${n} 對的關係` : '這次沒補成，等等再試一次', n ? 'good' : 'bad');
+            if (ui.relOn) openRel();
+        },
+        // 大轉折演出來：再一通寫成劇情（劇本格式、插圖規則照小劇場共用那份），借劇情播放器演，演完回素顏企劃
+        async playBig(ev) {
+            const r = R(), st = r.get(), A = st.members.find(m => m.id === ev.a), B = st.members.find(m => m.id === ev.b), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (!A || !B || !SP || !SP.ask) return;
+            toast('正在把這一場寫成劇情…');
+            const nm = (id) => id === A.id ? A.name : id === B.id ? B.name : '';
+            const sys = '把素顏企劃兩個練習生之間剛發生的這件事，寫成一場完整的小劇場（10～20 句），照原本那幾句往前補來龍去脈、往後寫到這件事落定。照兩人的個性和講話方式寫，不說教。\n\n' + (await SP.rules());
+            const user = r.pairBrief(A.id, B.id, ev.d, []) + '\n\n剛發生的：\n' + ev.lines.map(x => (nm(x.who) ? nm(x.who) + '：' : '') + x.text).join('\n') + '\n兩人現在：' + (ev.rel || '');
+            let scene = '';
+            try { scene = SP.content(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } })); }
+            catch (e) { console.warn('[RAW 小事件] 劇情沒寫成', e); }
+            if (!scene) { toast('這次沒寫出來，等等再試一次', 'bad'); return; }
+            playTheater(`${A.name}和${B.name}`, SP.avatars(scene, [{ name: A.name, look: lookText(A) }, { name: B.name, look: lookText(B) }]));
+        },
+    };
+    // 借劇情播放器演一場（偶遇那場的同一條路，演完回素顏企劃，不給名片）
+    function playTheater(title, content) {
+        const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        if (!content || !V || !V._enterTheater || !CC || !CC.showVnPanel) return false;
+        try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}
+        V._enterTheater('raw_theater', '素顏企劃');
+        win._lobbyPendingChapter = { title, storyId: 'raw_theater', storyTitle: '素顏企劃', content, createdAt: Date.now() };
+        window._lobbyPendingChapter = win._lobbyPendingChapter;
+        const back = () => {
+            try { (win.VN_PLAYER || window.VN_PLAYER).stopGame(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
+            setTimeout(() => { try { CC.launchGameApp('raw'); } catch (e) {} }, 300);
+        };
+        win.__AURELIA_SIDE_STORY_END = back; window.__AURELIA_SIDE_STORY_END = back;
+        CC.showVnPanel('autoload');
+        return true;
+    }
+    // 小事件那張卡：兩張臉、三到五句、現在的關係；大轉折多一顆「演出來」
+    function pairSheet(ev) {
+        return new Promise(res => {
+            const r = R(), st = r.get(), A = st.members.find(m => m.id === ev.a), B = st.members.find(m => m.id === ev.b);
+            if (!A || !B) { res(); return; }
+            const nm = (id) => id === A.id ? A.name : id === B.id ? B.name : '';
+            const tone = ev.delta > 2 ? ['is-warm', '變近了一點'] : ev.delta < -2 ? ['is-cold', '有點疏遠了'] : ['', '沒什麼變'];
+            const face = (m) => `<span class="rawa-pe-face" data-pe-face="${esc(m.id)}"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></span>`;
+            const body = sheet(`${A.name} × ${B.name}`, `<div class="rawa-pe">
+<div class="rawa-pe-who">${face(A)}<i class="${tone[0]}">${fa(ev.delta < -2 ? 'fa-heart-crack' : 'fa-link')}</i>${face(B)}</div>
+<div class="rawa-pe-lines">${ev.lines.map(x => `<p${x.who ? '' : ' class="is-nar"'}>${nm(x.who) ? `<b>${esc(nm(x.who))}</b>` : ''}${esc(x.text)}</p>`).join('')}</div>
+<p class="rawa-pe-rel"><span>現在</span>${esc(ev.rel || '')}<em class="${tone[0]}">${tone[1]}</em></p>
+<div class="rawa-row">${ev.big ? `<button type="button" class="rawa-btn is-dark" data-pe="big">${fa('fa-clapperboard')}演出來（1 通）</button>` : ''}<button type="button" class="rawa-btn is-gold" data-pe="ok">${fa('fa-play')}${ui.running ? '繼續' : '好'}</button></div>
+</div>`, { noClose: true, cls: 'is-pe' });
+            [A, B].forEach(m => {
+                const put = (html) => { const el = body.querySelector(`[data-pe-face="${CSS.escape(m.id)}"]`); if (el && html) el.innerHTML = html; };
+                if (m.photo) Photos.url(m.photo).then(u => u ? put(`<img src="${esc(u)}" alt="">`) : m.look && Looks.face(m.look, 'calm').then(put));
+                else if (m.look) Looks.face(m.look, 'calm').then(put);
+            });
+            body.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-pe]');
+                if (!b) return;
+                closeSheet(); res();
+                if (b.dataset.pe === 'big') Pair.playBig(ev);
+            });
+        });
+    }
+    // 資料夾「他們之間」：左邊全團圍一圈、兩兩連線（暖＝金、冷＝藍灰、很差＝紅），右邊點一對看那對的事；底下一週最多幾場、自動／手動
+    function openRel() {
+        const r = R(), st = r.get(), ms = st.members, T = Pair.trig(), cfg = r.relCfg(), auto = !!(T && T.cfg().mode === 'auto');
+        const pairs = [];
+        for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) pairs.push({ a: ms[i], b: ms[j], k: r.relKey(ms[i].id, ms[j].id), rel: r.relOf(ms[i].id, ms[j].id) });
+        if (!pairs.some(p => p.k === ui.relSel)) ui.relSel = (pairs.find(p => p.rel && p.rel.line) || pairs[0] || {}).k || '';
+        const n = ms.length, R0 = 38, pos = ms.map((m, i) => { const t = -Math.PI / 2 + i / Math.max(1, n) * Math.PI * 2; return { m, x: 50 + Math.cos(t) * R0, y: 50 + Math.sin(t) * R0 }; });
+        const P = (id) => pos.find(p => p.m.id === id);
+        const temp = (rel) => !rel || !rel.line ? 'is-none' : rel.v >= 25 ? 'is-warm' : rel.v <= -25 ? 'is-bad' : rel.v < 0 ? 'is-cold' : 'is-ok';
+        const lines = pairs.map(p => { const a = P(p.a.id), b = P(p.b.id); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${temp(p.rel)}${p.k === ui.relSel ? ' is-sel' : ''}" data-rel-k="${esc(p.k)}"/>`; }).join('');
+        const sel = pairs.find(p => p.k === ui.relSel);
+        const detail = sel ? `<div class="rawa-rel-head"><b>${esc(sel.a.name)} × ${esc(sel.b.name)}</b>${sel.rel && sel.rel.line ? `<span class="${temp(sel.rel)}">${esc(sel.rel.line)}</span>` : '<span class="is-none">還沒什麼交集</span>'}</div>
+<div class="rawa-rel-log">${sel.rel && sel.rel.log.length ? sel.rel.log.map(x => `<div class="rawa-rel-ev${x.big ? ' is-big' : ''}"><small>第 ${x.w} 週${x.d >= 0 ? '・週' + r.DAYS[x.d] : ''}${x.big ? '・大轉折' : ''}</small>${x.lines && x.lines.length ? x.lines.map(l => `<p${l.who ? '' : ' class="is-nar"'}>${l.who ? `<b>${esc(l.who === sel.a.id ? sel.a.name : l.who === sel.b.id ? sel.b.name : '')}</b>` : ''}${esc(l.text)}</p>`).join('') : `<p>${esc(x.text)}</p>`}</div>`).join('') : '<p class="rawa-note">他們之間還沒發生過什麼。跑一週的時候會偶爾發生，或按下面「讓他們發生點事」。</p>'}</div>
+<button type="button" class="rawa-ink" data-rel-now="${esc(sel.k)}"${Pair.busy ? ' disabled' : ''}>${fa('fa-wand-magic-sparkles')}讓這兩個人發生點事（1 通）</button>` : '';
+        const empty = !pairs.some(p => p.rel && p.rel.line);
+        const body = sheet('練習生資料夾', `<div class="rawa-tabs">${ms.map(x => `<button type="button" class="rawa-tabx" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}<button type="button" class="rawa-tabx is-on" data-act="rel">${fa('fa-people-arrows')}他們之間</button></div>
+${n < 2 ? '<p class="rawa-note">要兩個人以上才有「他們之間」。</p>' : `<div class="rawa-rel">
+  <div class="rawa-rel-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${pos.map(p => `<button type="button" class="rawa-rel-face" data-rel-face="${esc(p.m.id)}" data-x="${p.x}" data-y="${p.y}" title="${esc(p.m.name)}"><span class="rawa-pol-init">${esc(p.m.name.slice(-1))}</span><em>${esc(p.m.name)}</em></button>`).join('')}</div>
+  <div class="rawa-rel-side">${detail}</div>
+</div>
+<div class="rawa-rel-foot"><span>跑一週時，一週最多</span><span class="rawa-seg is-mini" role="group" aria-label="一週最多幾場">${[0, 1, 2, 3].map(k => `<button type="button" data-rel-per="${k}" class="${cfg.perWeek === k ? 'is-on' : ''}">${k}</button>`).join('')}</span><span>場</span>
+<button type="button" class="rawa-ink${auto ? ' is-on' : ''}" data-rel-auto>${fa(auto ? 'fa-toggle-on' : 'fa-toggle-off')}${auto ? '自動發生' : '只在我按的時候'}</button>
+${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-rel-fill${Pair.busy ? ' disabled' : ''}>${fa('fa-clock-rotate-left')}照這 ${st.week} 週補上關係（1 通）</button>` : ''}</div>`}`, { wide: true, cls: 'is-obj is-folder is-rel' });
+        ui.relOn = true;
+        body.querySelectorAll('[data-rel-face]').forEach(b => { b.style.left = b.dataset.x + '%'; b.style.top = b.dataset.y + '%'; });
+        pos.forEach(p => {
+            const put = (html) => { const el = body.querySelector(`[data-rel-face="${CSS.escape(p.m.id)}"]`); if (el && html) { const i = el.querySelector('.rawa-pol-init'); if (i) i.remove(); el.insertAdjacentHTML('afterbegin', html); } };
+            if (p.m.photo) Photos.url(p.m.photo).then(u => u ? put(`<img src="${esc(u)}" alt="">`) : p.m.look && Looks.face(p.m.look, moodExpr(p.m)).then(put));
+            else if (p.m.look) Looks.face(p.m.look, moodExpr(p.m)).then(put);
+        });
+        body.addEventListener('click', (e) => {
+            const t = e.target;
+            const ln = t.closest('[data-rel-k]'); if (ln) { ui.relSel = ln.dataset.relK; openRel(); return; }
+            const fc = t.closest('[data-rel-face]');
+            if (fc) {   // 點一個人：選他跟下一個人那對（再點換下一對）
+                const id = fc.dataset.relFace, mine = pairs.filter(p => p.a.id === id || p.b.id === id), i = mine.findIndex(p => p.k === ui.relSel);
+                ui.relSel = (mine[(i + 1) % mine.length] || {}).k || ui.relSel; openRel(); return;
+            }
+            const pw = t.closest('[data-rel-per]'); if (pw) { r.setRelCfg({ perWeek: +pw.dataset.relPer }); openRel(); return; }
+            if (t.closest('[data-rel-auto]')) { if (T) T.setCfg({ mode: auto ? 'manual' : 'auto' }, '素顏企劃團員小事件'); openRel(); return; }
+            const nw = t.closest('[data-rel-now]'); if (nw) { const [a, b] = nw.dataset.relNow.split('|'); Pair.now(a, b); return; }
+            if (t.closest('[data-rel-fill]')) { Pair.backfill(); return; }
+        });
+    }
     const Circle = {
         busy: false, note: '',
         trig() {
@@ -1937,12 +2155,13 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
 
     // 檔案櫃：牛皮紙資料夾，上面一排人名索引標籤，翻到誰就是誰的檔案
     function openFolder(id) {
+        ui.relOn = false;
         const st = R().get(), r = R();
         const m = st.members.find(x => x.id === id) || cur();
         if (!m) return;
         const bar = (k, v) => `<span class="rawa-file-bar"><b>${k}</b><i><u data-w="${Math.min(100, v)}"></u></i><em>${v}</em></span>`;
         const f = m.profile || {};
-        const body = sheet('練習生資料夾', `<div class="rawa-tabs">${st.members.map(x => `<button type="button" class="rawa-tabx${x.id === m.id ? ' is-on' : ''}" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}${st.members.length < r.MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>
+        const body = sheet('練習生資料夾', `<div class="rawa-tabs">${st.members.map(x => `<button type="button" class="rawa-tabx${x.id === m.id ? ' is-on' : ''}" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}${st.members.length > 1 ? `<button type="button" class="rawa-tabx" data-act="rel">${fa('fa-people-arrows')}他們之間</button>` : ''}${st.members.length < r.MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>
 <div class="rawa-dossier">
   <div class="rawa-dossier-photo" data-r="file-photo"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
@@ -2174,6 +2393,7 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
             case 'fold': ui.room = true; renderAll(); break;
             case 'unfold': ui.room = false; renderAll(); break;
             case 'all': openAll(); break;
+            case 'rel': openRel(); break;
             case 'jobs': ui.openJob = null; openJobs(); break;
             case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) toast('週一到週五排好了，週六和通告格沒動'); else toast('企劃只排一天，點一個日期就好'); } break; }
             case 'proj': ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); break;

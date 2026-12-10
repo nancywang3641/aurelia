@@ -1230,6 +1230,70 @@
     }
     function royalty() { return st.stage >= 3 ? Math.round(st.fans * 0.9) : 0; }
     function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [] }; }
+    // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
+    //   跑一週時偶爾挑一對發生小事（叫模型那通在畫面那支 os_raw_agency_ui.js 的 Pair），寫完照它回的冷熱、那句話記進來；下一場帶著舊的寫。
+    //   一週最多幾場、自動還是手動由她調（st.relCfg.perWeek 0～3；自動擲骰走 OS_TRIGGER 'raw_pair'）。
+    const REL_MAX_WEEK = 3;
+    function relKey(a, b) { return [a, b].sort().join('|'); }
+    function rels() { if (!st.rel || typeof st.rel !== 'object') st.rel = {}; return st.rel; }
+    function relOf(a, b) { return rels()[relKey(a, b)] || null; }
+    function relCfg() { const c = Object.assign({ perWeek: 2 }, st && st.relCfg || {}); c.perWeek = clamp(Math.round(c.perWeek), 0, REL_MAX_WEEK); return c; }
+    function setRelCfg(c) { st.relCfg = Object.assign(relCfg(), c || {}); st.relCfg.perWeek = clamp(Math.round(st.relCfg.perWeek), 0, REL_MAX_WEEK); save(); emit(); return relCfg(); }
+    function relApply(a, b, o) {
+        if (!a || !b || a === b || !st.members.some(m => m.id === a) || !st.members.some(m => m.id === b)) return null;
+        const k = relKey(a, b), r = rels()[k] || (rels()[k] = { v: 0, line: '', log: [] });
+        r.v = clamp(r.v + clamp(Math.round(Number(o.delta) || 0), -15, 15), -100, 100);
+        if (o.line) r.line = String(o.line).slice(0, 40);
+        if (o.text) { r.log.unshift({ w: st.week, d: o.day == null ? -1 : o.day, text: String(o.text).slice(0, 120), big: !!o.big, id: o.id || '', lines: Array.isArray(o.lines) ? o.lines.slice(0, 6).map(x => ({ who: String(x.who || ''), text: String(x.text || '').slice(0, 80) })) : [] }); r.log = r.log.slice(0, 12); }
+        // 吵翻、變親近也動一點心情（小事件不動數值太多：關係本身就是結果）
+        const ma = st.members.find(m => m.id === a), mb = st.members.find(m => m.id === b), dm = clamp(Math.round((Number(o.delta) || 0) / 3), -4, 4);
+        [ma, mb].forEach(m => { if (m && dm) m.mood = clamp(m.mood + dm, 0, 100); });
+        save(); emit();
+        return r;
+    }
+    // 挑一對：那天一起上同一堂課的、中心位和被冷落的、還沒什麼交情的比較容易被挑到；這週發生過的那對先不挑
+    function pairPick(d, used) {
+        const ms = st.members;
+        if (ms.length < 2) return null;
+        const res = (id) => (st.res && st.res[id]) || {};
+        const cands = [];
+        for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+            const a = ms[i], b = ms[j], k = relKey(a.id, b.id);
+            if (used && used.has(k)) continue;
+            const r = rels()[k], why = [];
+            let w = 1;
+            if (d != null && d >= 0 && a.sched && b.sched && a.sched[d] && a.sched[d] === b.sched[d] && a.sched[d] !== 'rest') { w += 2; why.push('今天一起上同一堂'); }
+            if (!r || !r.line) { w += 1.5; why.push('還沒什麼交情'); }
+            else if (Math.abs(r.v) >= 30) { w += 0.8; why.push(r.v > 0 ? '最近走得很近' : '最近不太對盤'); }
+            const ca = res(a.id).center || 0, cb = res(b.id).center || 0;
+            if (Math.abs(ca - cb) >= 2) { w += 1; why.push('中心位一直是' + (ca > cb ? a.name : b.name)); }
+            if (Math.abs(a.mood - b.mood) >= 30) { w += 0.6; why.push((a.mood < b.mood ? a.name : b.name) + '心情很差'); }
+            cands.push({ a: a.id, b: b.id, w, why });
+        }
+        if (!cands.length) return null;
+        let x = Math.random() * cands.reduce((s, c) => s + c.w, 0);
+        for (const c of cands) { x -= c.w; if (x <= 0) return c; }
+        return cands[cands.length - 1];
+    }
+    // 給模型的事實（中文）：兩人是誰、今天做了什麼、心情體力、資源帳、這週的事、兩人之前的關係和發生過的事
+    function pairBrief(a, b, d, notes) {
+        const A = st.members.find(m => m.id === a), B = st.members.find(m => m.id === b);
+        if (!A || !B) return '';
+        const res = (id) => (st.res && st.res[id]) || {};
+        const one = (m) => {
+            const P = m.profile || {}, x = res(m.id);
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
+                d != null && d >= 0 ? `今天：${m.doing || '休息'}` : '', `心情 ${m.mood}、體力 ${m.sta}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`,
+                `站過中心位 ${x.center || 0} 次、分到的歌詞 ${x.lines || 0} 行`, P.voice ? `講話：${P.voice}` : ''].filter(Boolean).join('；');
+        };
+        const r = relOf(a, b);
+        return [`第 ${st.week} 週${d != null && d >= 0 ? '週' + DAYS[d] : ''}，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班（素顏企劃，維斯頓娛樂底下）。`,
+            one(A), one(B),
+            (notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : ''),
+            r && r.line ? `兩人現在：${r.line}（冷熱 ${r.v}）` : '兩人之前沒什麼交集。',
+            r && r.log.length ? '之前發生過：' + r.log.slice(0, 3).map(x => `第 ${x.w} 週：${x.text}`).join('；') : ''].filter(Boolean).join('\n');
+    }
+
     // 週六晚上結算：固定開銷、版稅、通告期限、下一週
 
     // ── 星圈（12-08 起）：全團一個圈＋每人一個圈，照粉絲數排。每個圈的大粉是固定的帳號，各有一個執念（want）；
@@ -1634,6 +1698,7 @@
     }
 
     win.OS_RAW = {
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,
