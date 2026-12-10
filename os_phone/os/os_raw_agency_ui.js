@@ -268,6 +268,21 @@
             if (u) this.urls.set(key, u);
             return u;
         },
+        // 舊存檔補照片：簽下時候選人還沒拍照（或簽完才拍），團員那份沒有 photo，只剩小人頭像。
+        //   照片存在 raw_photo_<id>：星探名單裡同一個人有就照抄，名單換過了就看圖庫裡有沒有那張
+        async heal() {
+            const st = R().get();
+            let changed = false;
+            for (const m of st.members || []) {
+                if (m.photo || !m.id) continue;
+                const c = (st.scoutPool || []).find(x => x.id === m.id && x.photo);
+                let key = c ? c.photo : '';
+                if (!key) { const k = 'raw_photo_' + m.id; if (await this.url(k)) key = k; }
+                if (key) { m.photo = key; changed = true; }
+            }
+            if (changed) R().save();
+            return changed;
+        },
         ready() { const M = win.OS_IMAGE_MANAGER; return !!(M && M.capiEdit && M.takesRefImages && M.takesRefImages(PHOTO_USE)); },
         async img(src) {
             const im = new Image();
@@ -329,6 +344,7 @@
                     await win.OS_DB.saveImage(key, blobs[i]);
                     this.urls.delete(key);
                     cands[i].photo = key;
+                    const m = (st.members || []).find(x => x.id === cands[i].id); if (m) m.photo = key;   // 先簽下才拍的：團員那份是簽下時複製的，也要掛上
                 }
                 R().save();
             } finally { this.busy = false; }
@@ -2104,6 +2120,8 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
         const rt = await Looks.init();
         if (!rt || !root) return;
         await Hairs.loadAll();
+        if (!root) return;
+        try { await Photos.heal(); } catch (e) { console.warn('[RAW] 補試鏡照沒成', e); }
         if (!root) return;
         if (await Looks.assign()) renderAll();
         dolls.forEach(d => { d.look = null; });
