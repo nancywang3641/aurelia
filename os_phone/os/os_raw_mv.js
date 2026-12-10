@@ -81,7 +81,7 @@
         const BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK, block = o.block && o.block.secs && Object.keys(o.block.secs).length ? o.block : null;
         const faceId = mv.center || (parts && parts.center) || '';
         let ksecs = [];   // 跟 secs 一一對齊、多了段落鑰匙和誰唱（走位編排用同一份算）
-        const room = OFF ? OFF.create(stage, { level: 'reh', charOf: o.charOf, exprOf, mv: true, mvOrder: order, mvBg: o.bg || '',
+        const room = OFF ? OFF.create(stage, { level: 'reh', charOf: o.charOf, exprOf, mv: true, mvOrder: order, mvBg: o.bg || '', mvFloor: (BLK && BLK.floorOf && o.bg) ? BLK.floorOf(o.block || null) : null,
             mvPlan: block && BLK ? (crewIds) => BLK.planOf(block, ksecs, crewIds, faceId) : null, mvBeat: () => now() * 2 }) : null;
         // 衣櫥的共用面板沒人畫時會睡（lobby_ember.js），睡著時做人、畫人都會丟錯：先叫醒再把人放進來，醒來前這幾格只動鏡頭（同 os_raw_rooms.js）
         let rt = null, waking = null;

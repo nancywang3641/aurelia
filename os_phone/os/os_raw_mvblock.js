@@ -18,15 +18,17 @@
     'use strict';
     const win = window.parent || window;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const LM = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/location_img/landmarks_v1/';
-    // 預設場景：奧瑞亞城裡現成的地標圖（大地圖那份），都是平視、下半部有空地可以站人
+    // 預設場景（12-11 換成阿洛照這六個地點畫的舞台，sound-files raw_agency_v1/mv_venues_v1/，原檔在本機 參考資料/raw_showcase_concept/mv_venues_v1/；
+    //   俱樂部、Loft 原圖是直的，裁中間那段放大成 1536×1024）。floor＝這張圖上台面的地板：fl 四點（公尺 x -2～2、z 0.5 前～2.5 後 → 畫面 px），
+    //   standY＝人在那一排畫多高（照台面寬換算，練習室前排 953px 寬＝199px 高）。走位編排、MV 都照它站；沒有 floor 的（照這首歌生成的）照練習室那份
+    const MVV = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/mv_venues_v1/';
     const SCENES = [
-        { id: 'decibel', name: '聲波廢墟俱樂部', url: LM + 'B_Decibel_Ruins.webp' },
-        { id: 'graffiti', name: '藝術街區', url: LM + 'B_Graffiti_Buildings.webp' },
-        { id: 'square', name: '光語廣場', url: LM + 'C_Light_Square.webp' },
-        { id: 'marina', name: '鑽石遊艇碼頭', url: LM + 'D_Diamond_Marina.webp' },
-        { id: 'dock', name: '貨櫃碼頭', url: LM + 'F_Container_Dock.webp' },
-        { id: 'loft', name: '港口 Loft', url: LM + 'F_Harbor_Loft.webp' },
+        { id: 'decibel', name: '聲波廢墟俱樂部', url: MVV + '01.webp', floor: { fl: [[-2, 0.5, 292, 915], [2, 0.5, 1244, 915], [2, 2.5, 1202, 435], [-2, 2.5, 334, 435]], standY: [[435, 181.3], [915, 198.8]] } },
+        { id: 'graffiti', name: '藝術街區', url: MVV + '02.webp', floor: { fl: [[-2, 0.5, 331, 745], [2, 0.5, 1203, 745], [2, 2.5, 1168, 630], [-2, 2.5, 368, 630]], standY: [[630, 167.1], [745, 182.1]] } },
+        { id: 'square', name: '光語廣場', url: MVV + '03.webp', floor: { fl: [[-2, 0.5, 321, 760], [2, 0.5, 1214, 760], [2, 2.5, 1189, 595], [-2, 2.5, 346, 595]], standY: [[595, 176.1], [760, 186.5]] } },
+        { id: 'marina', name: '鑽石遊艇碼頭', url: MVV + '04.webp', floor: { fl: [[-2, 0.5, 331, 730], [2, 0.5, 1205, 730], [2, 2.5, 1124, 590], [-2, 2.5, 411, 590]], standY: [[590, 148.9], [730, 182.5]] } },
+        { id: 'dock', name: '貨櫃碼頭', url: MVV + '05.webp', floor: { fl: [[-2, 0.5, 335, 720], [2, 0.5, 1201, 720], [2, 2.5, 1112, 560], [-2, 2.5, 424, 560]], standY: [[560, 143.6], [720, 180.8]] } },
+        { id: 'loft', name: '港口 Loft', url: MVV + '06.webp', floor: { fl: [[-2, 0.5, 292, 915], [2, 0.5, 1244, 915], [2, 2.5, 1203, 590], [-2, 2.5, 333, 590]], standY: [[590, 181.7], [915, 198.8]] } },
     ];
     const CAMS = ['自動', '全景', '跟唱的人', '特寫 C 位', '我來掌鏡'];
     const LABEL = { in: '前奏', out: '尾奏', v1: '主歌', v2: '主歌', ch: '副歌', br: '橋段' };
@@ -157,6 +159,7 @@
         const p = avg(who.length ? who : [c]);
         return { s: who.length === 1 ? 2.1 : 1.45, x: p.x, y: p.y };
     }
+    function floorOf(block) { const sc = sceneOf(block); return sc && sc.floor ? sc.floor : null; }
     function sceneOf(block) { const id = block && block.scene && block.scene.id; return SCENES.find(x => x.id === id) || (id === 'gen' ? { id: 'gen', name: '這首歌的場景' } : SCENES[0]); }
 
     // ── 編排畫面
@@ -173,9 +176,11 @@
         const block = JSON.parse(JSON.stringify(o.block || {}));
         block.v = 1; block.secs = block.secs || {}; block.scene = block.scene || { id: SCENES[0].id };
         let cur = 0, dirty = false, sceneUrl = '';
-        const OFF = win.OS_RAW_OFFICE || window.OS_RAW_OFFICE, fl = OFF && OFF.LAYOUTS && OFF.LAYOUTS.reh && OFF.LAYOUTS.reh.fl;
-        const hom = OFF && OFF.homOf && fl ? OFF.homOf(fl) : null;
-        const R = (OFF && OFF.LAYOUTS && OFF.LAYOUTS.reh) || {};
+        const OFF = win.OS_RAW_OFFICE || window.OS_RAW_OFFICE, REH = (OFF && OFF.LAYOUTS && OFF.LAYOUTS.reh) || {};
+        // 地板照現在挑的場景（floorOf）：換場景時 loadScene 重算；沒有就照練習室那份
+        let hom = null, R = REH;
+        const setFloor = () => { R = floorOf(block) || REH; hom = OFF && OFF.homOf && R.fl ? OFF.homOf(R.fl) : null; };
+        setFloor();
         // 片場一點 → MV 畫面比例（跟 MV 同一張地板），人有多高照練習室的 standY
         const toFrac = (p) => { if (!hom) return { x: p[0], y: 0.45 + p[1] * 0.4 }; const m = toM(p), [u, v] = hom.toPx(m[0], m[1]); return { x: u / 1536, y: v / 1024 }; };
         const tall = (fy) => { const sy = R.standY; if (!sy) return 0.18; const v = fy * 1024, [a, b] = sy, k = clamp((v - a[0]) / (b[0] - a[0]), 0, 1.4); return (a[1] + (b[1] - a[1]) * k) / 1024; };
@@ -241,6 +246,7 @@
         if (o.dollSvg) members.forEach(m => Promise.resolve(o.dollSvg(m)).then(svg => { if (!svg || !alive) return; DOLL[m.id] = svg; const d = ppl.querySelector(`[data-m="${m.id}"] .rmb-man-doll`); if (d) d.innerHTML = svg; }).catch(() => {}));
 
         async function loadScene() {
+            setFloor();
             const sc = block.scene || {};
             $('scene').value = sc.id === 'gen' && sc.key ? 'gen' : (SCENES.find(x => x.id === sc.id) ? sc.id : SCENES[0].id);
             let u = '';
@@ -398,6 +404,6 @@
         return { close, get _block() { return block; }, get _secs() { return secs; } };   // _block、_secs：測試用
     }
 
-    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, checks, score, sceneOf, posAt, open };
+    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, floorOf, checks, score, sceneOf, posAt, open };
     if (win !== window) window.OS_RAW_MVBLOCK = win.OS_RAW_MVBLOCK;
 })();

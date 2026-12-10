@@ -297,6 +297,8 @@
 
         function build(n) {
             level = n; L = LAYOUTS[n];
+            // MV 片場換了舞台：地板四點、人多高照那張舞台（opts.mvFloor＝{ fl, standY }，走位編排 OS_RAW_MVBLOCK.floorOf 給的）
+            if (opts.mv && opts.mvBg && opts.mvFloor && n === 'reh') L = Object.assign({}, L, opts.mvFloor);
             hom = homOf(L.fl); show = null; nextShow = performance.now() / 1000 + (opts.mv ? 1 : SHOW_FIRST);
             const dir = (L.art || ART) + (L.dir || ('office_l' + n + '/'));   // L.art＝測試時換成本機那份
             const srcOf = (f) => dir + (f === '@base' ? (L.base || 'base') : f) + '.webp';
