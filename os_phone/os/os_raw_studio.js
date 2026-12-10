@@ -2060,18 +2060,28 @@
         S.cos.set(key, p);
         return p;
     }
+    const FIT_CLOTH = { prep: 'school' };   // 衣架上那件的圖檔名（其他跟 COSTUMES 的 k 一樣）
     function costumeSheet() {
         const R = S.R;
         if (!R.COSTUMES) return;
         setAct(7);
         const cur = R.costume(), st = R.get();
         triSay(cur ? `現在穿「${cur.name}」。要換就挑一張。` : '舞台總不能穿便服上去。挑一套，同一個色系、每個人穿的不一樣。');
-        stage(`<div class="rsd-cos">
-  <div class="rsd-cos-cards">${R.COSTUMES.map(c => `<button type="button" class="rsd-cos-card${cur && cur.k === c.k ? ' is-on' : ''}" data-cos="${c.k}"><span class="rsd-cos-dots">${c.dots.map(d => `<i data-dot="${d}"></i>`).join('')}</span><b>${S.esc(c.name)}</b><small>${S.esc(c.sub)}</small></button>`).join('')}</div>
-  <div class="rsd-cos-side"><div class="rsd-cos-tabs"><button type="button" data-cosv="doll"${S.cosView === 'fit' ? '' : ' class="is-on"'}>${S.fa('fa-person')}小人</button><button type="button" data-cosv="fit"${S.cosView === 'fit' ? ' class="is-on"' : ''}>${S.fa('fa-camera')}定裝照</button></div><div class="rsd-cos-pre" data-s="cospre"></div><small class="rsd-cos-note" data-s="cosnote"></small></div>
-  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-cos="">${S.fa('fa-shirt')}穿平常的衣服</button>${st.members.length > 2 ? `<button type="button" class="rsd-go is-ghost" data-go="cosmix"${cur ? '' : ' disabled'}>${S.fa('fa-shuffle')}換個搭法</button>` : ''}<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
-</div>`);
-        S.el.querySelectorAll('.rsd-cos-dots i[data-dot]').forEach(i => { i.style.background = i.dataset.dot; });   // 色票照那套的顏色（資料在 OS_RAW.COSTUMES）
+        // 12-11 改成定裝間：底圖 studio_v1/fit_room.webp（2336×1752）照比例蓋滿窗。衣架上掛六套（點一套＝挑那套，挑中的往前拉出來）、
+        //   左邊掛鉤上的毛衣＝穿平常的衣服、展示台上站全團小人、桌上紙卡＝換個搭法、夾板＝確認定裝（好了）、相機＝看定裝照
+        const D = SF + 'studio_v1/', mix = st.members.length > 2;
+        stage(`<div class="rsd-fo"><div class="rsd-fo-scene">
+  <img class="rsd-fo-bg" src="${D}fit_room.webp" alt="" draggable="false">
+  <div class="rsd-fo-rack">${R.COSTUMES.map((c, k) => `<button type="button" class="rsd-cos-card${cur && cur.k === c.k ? ' is-on' : ''}" data-cos="${c.k}" style="--k:${k}" aria-label="${S.esc(c.name)}"><img src="${D}fit_cl_${FIT_CLOTH[c.k] || c.k}.webp" alt="" draggable="false"><b>${S.esc(c.name)}</b></button>`).join('')}</div>
+  <button type="button" class="rsd-fo-plain${cur ? '' : ' is-on'}" data-cos="" aria-label="穿平常的衣服"><img src="${D}fit_cl_plain.webp" alt="" draggable="false"><b>平常衣服</b></button>
+  <div class="rsd-cos-pre" data-s="cospre"></div>
+  <small class="rsd-cos-note rsd-fo-note" data-s="cosnote"></small>
+  ${mix ? `<button type="button" class="rsd-fo-mix" data-go="cosmix"${cur ? '' : ' disabled'}><img src="${D}fit_cards.webp" alt="" draggable="false"><b>${S.fa('fa-shuffle')}換個搭法</b></button>` : ''}
+  <button type="button" class="rsd-fo-ok" data-go="drawer"><img src="${D}fit_clip.webp" alt="" draggable="false"><b>${cur ? '確認定裝' : '先不換'}</b></button>
+  <button type="button" class="rsd-fo-cam" data-cosv="fit"><img src="${D}fit_camera.webp" alt="" draggable="false"><b>定裝照</b></button>
+  <button type="button" class="rsd-fo-back" data-cosv="doll">${S.fa('fa-arrow-left')}看小人</button>
+</div></div>`);
+        sceneScroll('.rsd-fo', 0.3, true);
         paintCosPre();
     }
     // 右邊那格兩頁：小人（衣櫥小人穿上，MV／公演用的）、定裝照（GPT 畫的，之後做小卡用）
@@ -2134,7 +2144,13 @@
     async function paintCosPre() {
         const box = S && S.el.querySelector('[data-s="cospre"]');
         if (!box) return;
-        const wrap = S.el.querySelector('.rsd-cos'); if (wrap) wrap.classList.toggle('is-fitv', S.cosView === 'fit');   // 看定裝照時右邊那格變寬、卡片縮成兩欄
+        const wrap = S.el.querySelector('.rsd-fo, .rsd-cos'); if (wrap) wrap.classList.toggle('is-fitv', S.cosView === 'fit');
+        // 手機直的（場景比窗寬、左右滑）：定裝照那格對準現在看到的那一段，看照片時先不給滑
+        if (wrap && wrap.classList.contains('rsd-fo')) {
+            const narrow = S.cosView === 'fit' && wrap.scrollWidth > wrap.clientWidth + 2;
+            wrap.classList.toggle('is-narrow', narrow);
+            if (narrow) { wrap.style.setProperty('--vl', wrap.scrollLeft + 'px'); wrap.style.setProperty('--vw', wrap.clientWidth + 'px'); }
+        }   // 看定裝照時右邊那格變寬、卡片縮成兩欄
         if (S.cosView === 'fit') return paintFit(box);
         const nt = S.el.querySelector('[data-s="cosnote"]'); if (nt) nt.textContent = S.R.get().members.length > 1 ? '同一個色系、每人不同件；中心位最亮' : '頭髮、臉不動，只換衣服';
         box.classList.remove('is-shoot');
@@ -2168,6 +2184,8 @@
         const R = S.R, c = R.setCostume(k || null);
         S.el.querySelectorAll('.rsd-cos-card').forEach(b => b.classList.toggle('is-on', !!c && b.dataset.cos === c.k));
         const mx = S.el.querySelector('[data-go="cosmix"]'); if (mx) mx.disabled = !c;
+        const pl = S.el.querySelector('.rsd-fo-plain'); if (pl) pl.classList.toggle('is-on', !c);
+        const okb = S.el.querySelector('.rsd-fo-ok b'); if (okb) okb.textContent = c ? '確認定裝' : '先不換';
         triSay(c ? `「${c.name}」。${R.get().members.length > 1 ? '中間那個穿亮一點的。' : ''}` : '那就穿平常的。');
         paintCosPre();
     }

@@ -723,7 +723,7 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pd-scene { position: relative; flex: none; margin: 0 auto; width: max(100cqw, 100cqh * 1.3333); aspect-ratio: 2336 / 1752; container-type: inline-size; }
 .rsd-pd-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .rsd-pd-scene > button, .rsd-pd-binder { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
-.rsd-pd-scene img { display: block; width: 100%; pointer-events: none; }
+.rsd-pd-scene > img, .rsd-pd-scene > button > img, .rsd-pd-binder > img { display: block; width: 100%; pointer-events: none; }
 .rsd-pd-scene > button > img { filter: drop-shadow(0 .5cqw .7cqw #000a); transition: filter .2s; }
 .rsd-pd-scene > button:hover > img, .rsd-pd-scene > button:focus-visible > img { filter: drop-shadow(0 .5cqw .7cqw #000a) brightness(1.12); }
 .rsd-pd-lbl { position: absolute; left: 50%; top: 100%; translate: -50% 4px; display: flex; flex-direction: column; align-items: center; padding: .35cqw 1cqw; border-radius: 999px; background: #1d1124e6; border: 1px solid #f0cc8b77; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: max(12px, 1.05cqw); line-height: 1.25; white-space: nowrap; box-shadow: 0 4px 10px #0009; }
@@ -768,3 +768,53 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pd .rsd-pc-f, .rsd-pd .rsd-pc-b { box-shadow: 0 .5cqw .9cqw #000a; }
 .rsd-pd-note { position: absolute; left: 52%; top: 31%; translate: -50% 0; max-width: 40%; text-align: center; color: #f3e6df; text-shadow: 0 1px 4px #000; pointer-events: none; }
 @media (max-width: 760px) { .rsd-pd .rsd-pc-b.is-note { padding: 8px 7px 22px; } }
+
+/* ── 定裝間（12-11）：底圖 studio_v1/fit_room.webp（2336×1752）照比例蓋滿窗；衣架、掛鉤、展示台、桌上道具的位置是場景的百分比 */
+.rsd-stage:has(> .rsd-fo) { top: 0; bottom: 0; padding: 0; }
+.rsd-fo { position: absolute; inset: 0; container-type: size; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.rsd-fo::-webkit-scrollbar { display: none; }
+.rsd-fo-scene { position: relative; flex: none; margin: 0 auto; width: max(100cqw, 100cqh * 1.3333); aspect-ratio: 2336 / 1752; container-type: inline-size; }
+.rsd-fo-bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.rsd-fo-scene > img, .rsd-fo-scene > button > img, .rsd-fo-rack img { display: block; width: 100%; pointer-events: none; }
+.rsd-fo-scene > button, .rsd-fo-rack > button { position: absolute; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rsd-fo-scene button > img { filter: drop-shadow(0 .5cqw .7cqw #000a); transition: filter .2s; }
+.rsd-fo-scene button:hover > img, .rsd-fo-scene button:focus-visible > img { filter: drop-shadow(0 .5cqw .7cqw #000a) brightness(1.12); }
+.rsd-fo-scene button:disabled { opacity: .45; cursor: default; }
+.rsd-fo-scene button > b { position: absolute; left: 50%; translate: -50% 0; padding: .3cqw .9cqw; border-radius: .3cqw; background: #f4ead6; color: #4a3014; font-family: var(--rawa-serif); font-size: max(12px, 1.05cqw); font-weight: 500; white-space: nowrap; box-shadow: 0 .2cqw .5cqw #0007; pointer-events: none; }
+/* 衣架：六套掛一排、互相疊一點；挑中的往前拉出來、亮一圈 */
+.rsd-fo-rack { position: absolute; left: 3%; top: 16.6%; width: 46%; height: 50%; }
+.rsd-fo-rack > .rsd-cos-card { left: calc(var(--k) * 15.5% + 0.5%); top: 0; width: 22%; min-height: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; transform-origin: 50% 0; transition: translate .25s ease, scale .25s ease; }
+.rsd-fo-rack > .rsd-cos-card:focus-visible > img { outline: 2px solid var(--rawa-gold); outline-offset: 2px; }
+.rsd-fo-rack > .rsd-cos-card > b { top: 38%; rotate: -4deg; }
+.rsd-fo-rack > .rsd-cos-card:hover { z-index: 8; translate: 0 2%; }
+.rsd-fo-rack > .rsd-cos-card.is-on { z-index: 9; scale: 1.08; translate: 0 3%; }
+.rsd-fo-rack > .rsd-cos-card.is-on > img { filter: drop-shadow(0 0 .8cqw #f0cc8b) drop-shadow(0 .5cqw .7cqw #000a); }
+.rsd-fo-rack > .rsd-cos-card.is-on > b { background: var(--rawa-gold); color: #2a1620; font-weight: 700; }
+.rsd-fo-plain { left: 1%; top: 49%; width: 9%; transform-origin: 30% 0; transition: rotate .3s; }
+.rsd-fo-plain > b { top: 30%; }
+.rsd-fo-plain:hover { rotate: 2deg; }
+.rsd-fo-plain.is-on > img { filter: drop-shadow(0 0 .8cqw #f0cc8b) drop-shadow(0 .5cqw .7cqw #000a); }
+/* 展示台上的全團小人（衣櫥小人，畫法照舊 paintCosPre） */
+.rsd-fo .rsd-cos-pre { position: absolute; left: 50%; width: 42%; bottom: 46%; height: 22%; border-radius: 0; background: none; overflow: visible; }
+.rsd-fo .rsd-cos-pre span { bottom: -2.2cqw; font-size: max(11px, .95cqw); }
+.rsd-fo .rsd-cos-pre.is-wait::after { background: none; color: #f3e6df; text-shadow: 0 1px 3px #000; }
+.rsd-fo-note { position: absolute; left: 62%; top: 5%; translate: -50% 0; max-width: 40%; text-align: center; color: #f3e6df; text-shadow: 0 1px 4px #000; pointer-events: none; }
+.rsd-fo-mix { left: 45%; top: 58%; width: 17%; rotate: -4deg; }
+.rsd-fo-mix > b { top: 30%; background: none; box-shadow: none; font-size: max(13px, 1.4cqw); rotate: -6deg; }
+.rsd-fo-mix > b > i { margin-right: .4em; }
+.rsd-fo-ok { left: 73%; top: 56%; width: 15.5%; }
+.rsd-fo-ok > b { top: 44%; background: none; box-shadow: none; font-family: 'Iansui', var(--rawa-serif); font-size: max(14px, 1.7cqw); color: #3b2510; rotate: -18deg; }
+.rsd-fo-cam { left: 89%; top: 51%; width: 9.5%; }
+.rsd-fo-cam > b { top: 62%; left: 78%; rotate: 8deg; font-size: max(11px, .95cqw); }
+/* 看定裝照：照片攤在桌子上方一大格，左上「看小人」回去 */
+.rsd-fo-back { left: 20%; top: 9%; display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #f0cc8b99; background: #27172fee; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 15px; }
+.rsd-fo.is-fitv .rsd-fo-back { display: inline-flex; z-index: 12; }
+.rsd-fo.is-fitv .rsd-cos-pre { z-index: 11; left: 18%; right: 4%; width: auto; top: 15%; bottom: 22%; height: auto; padding: 2cqw; box-sizing: border-box; border-radius: 16px; background: #1d1124ee; border: 1px solid #f0cc8b55; box-shadow: 0 20px 40px #000c; display: flex; align-items: center; justify-content: center; gap: 1.5cqw; overflow: hidden; }
+.rsd-fo.is-fitv .rsd-cos-pre figure.is-fit { flex: 0 1 15cqw; }
+.rsd-fo.is-fitv .rsd-cos-pre span { position: static; }
+.rsd-fo.is-fitv .rsd-fo-note { z-index: 12; top: 79%; left: 61%; }
+.rsd-fo.is-fitv.is-narrow { overflow-x: hidden; }
+.rsd-fo.is-fitv.is-narrow .rsd-cos-pre { left: calc(var(--vl) + 10px); right: auto; width: calc(var(--vw) - 20px); top: 12%; bottom: 14%; flex-wrap: wrap; align-content: center; overflow-y: auto; }
+.rsd-fo.is-fitv.is-narrow .rsd-cos-pre figure.is-fit { flex: 0 1 28%; height: auto; }
+.rsd-fo.is-fitv.is-narrow .rsd-fo-back { left: calc(var(--vl) + 10px); top: 6.5%; }
+.rsd-fo.is-fitv.is-narrow .rsd-fo-note { left: calc(var(--vl) + var(--vw) / 2); top: 87%; max-width: none; }
