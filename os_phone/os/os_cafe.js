@@ -305,7 +305,7 @@
         const inWk = d => d != null && d >= wk, wkMs = wk * 86400000 + new Date().getTimezoneOffset() * 60000;
         const n = v => Math.round(Number(v) || 0);
         const dishes = menu.map(m => ({ name: String(m.name || '').slice(0, 12), tier: m.tier || '', price: n(m.price), sold: Math.max(0, n(m.sold) - n((b.sold || {})[m.id])) }))
-            .sort((x, y) => y.sold - x.sold).slice(0, 15);
+            .sort((x, y) => y.sold - x.sold).slice(0, 60);   // 整份菜單都送（以前切 15 道，回報看起來像被截斷）
         const crew = (shop.shifts || []).filter(x => x && inWk(x.day));
         const diary = (o.s2 && o.s2.diary) || [];
         const cnt = (...ks) => diary.filter(x => x && ks.indexOf(x.kind) >= 0 && inWk(x.day)).length;
@@ -337,7 +337,11 @@
         try { if (WI && WI.get) wish = await WI.get(); } catch (e) {}
         const old = await _get(K_STATWK, null);
         const st = old && old.week === wk ? old : { week: wk, base: null, last: old ? old.cur || null : null };
-        if (!st.base) st.base = { day, revenue: shop.revenue || 0, cups: shop.cups || 0, sold: menu.reduce((a, m) => (a[m.id] = m.sold || 0, a), {}) };
+        const tot = { day, revenue: shop.revenue || 0, cups: shop.cups || 0, sold: menu.reduce((a, m) => (a[m.id] = m.sold || 0, a), {}) };
+        // 新的一週的起點＝上週最後一次送數字時的累計（old.tot），不是這週第一次打開時的累計：
+        //   隔幾天才打開書咖時，補算的那幾天會先進累計再送，拿當下當起點＝那幾天兩週都沒算到。上週沒留 tot（舊存檔）才用當下
+        if (!st.base) st.base = old && old.week !== wk && old.tot ? Object.assign({}, old.tot, { day: wk }) : tot;
+        st.tot = tot;
         st.cur = statsOf({ day, shop, menu, fund: await _get(K_FUND, null), s2, crew, duty: await _get('shifts', []), wish, base: st.base });
         await _set(K_STATWK, st);
         return _relay('POST', '/v1/cafe-stats', { cur: st.cur, last: st.last });
@@ -2039,6 +2043,6 @@
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
         isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
-    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b, _pure: { statsOf, weekStart: _weekStart } };   // _settle=console 診斷用
+    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b, _pure: { statsOf, weekStart: _weekStart }, _statsSync };   // _settle=console 診斷用
     console.log('[Cafe] 書咖經營系統就緒');
 })();
