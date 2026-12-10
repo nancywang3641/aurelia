@@ -715,7 +715,7 @@
         };
         a.addEventListener('timeupdate', show);
         a.addEventListener('seeked', show);
-        a.addEventListener('ended', () => { const b = S && S.el.querySelector('[data-go="play"]'); if (b) b.innerHTML = S.fa('fa-play') + '播放'; if (S) S.el.classList.remove('is-playing'); });
+        a.addEventListener('ended', () => { if (!S) return; playIcon(S.el.querySelector('[data-go="play"]'), false); S.el.classList.remove('is-playing'); });
         paper.addEventListener('click', (e) => {
             const ln = e.target.closest('[data-at]'); if (!ln) return;
             a.currentTime = +ln.dataset.at;
@@ -1563,6 +1563,13 @@
             if (S && S.act === 6) paintPend();
         });
     }
+    function pendBtns(p) {
+        const done = p.state === 'done', id = S.esc(p.id);
+        return (done && p.gen === 'ok' ? `<button type="button" class="rsd-go" data-pend-open="${id}">${S.fa('fa-headphones')}聽</button>` : '')
+            + (!done && !p.mini ? `<button type="button" class="rsd-go is-ghost" data-pend-mini="${id}">${S.fa('fa-microphone')}進棚盯一下</button>` : '')
+            + (p.gen === 'err' ? `<button type="button" class="rsd-go is-ghost" data-pend-gen="${id}">${S.fa('fa-rotate-right')}重做這首歌</button>` : '')
+            + `<button type="button" class="rsd-go is-ghost" data-pend-drop="${id}">${S.fa('fa-trash-can')}不錄了</button>`;
+    }
     function pendHtml() {
         const q = queue();
         if (!q.length) return '';
@@ -1570,16 +1577,14 @@
             const done = p.state === 'done', id = S.esc(p.id);
             const state = done ? `錄好了・${S.esc(p.grade || '')}` : `錄製中 ${p.doneDays}/${p.needDays} 天`;
             const gen = p.gen === 'run' ? '歌還在做' : p.gen === 'err' ? '歌沒做成：' + S.esc(p.err || '') : done ? '可以聽了' : '歌做好了，錄完就能聽';
-            const btns = (done && p.gen === 'ok' ? `<button type="button" class="rsd-go" data-pend-open="${id}">${S.fa('fa-headphones')}聽</button>` : '')
-                + (!done && !p.mini ? `<button type="button" class="rsd-go is-ghost" data-pend-mini="${id}">${S.fa('fa-microphone')}進棚盯一下</button>` : '')
-                + (p.gen === 'err' ? `<button type="button" class="rsd-go is-ghost" data-pend-gen="${id}">${S.fa('fa-rotate-right')}重做這首歌</button>` : '')
-                + `<button type="button" class="rsd-go is-ghost" data-pend-drop="${id}">${S.fa('fa-trash-can')}不錄了</button>`;
+            const btns = pendBtns(p);
             return `<div class="rsd-pend-card${done ? ' is-done' : ''}" data-pend="${id}"><div class="rsd-pend-info"><b>${S.esc(p.title || '首張 Demo')}</b><small>${state}${!done && p.mini ? '・盯過了' : ''}</small><small class="rsd-pend-gen is-${S.esc(p.gen || '')}">${gen}</small></div><div class="rsd-pend-btns">${btns}</div></div>`;
         };
         const recording = q.some(p => p.state !== 'done');
         return `<section class="rsd-pend"><h3 class="rsd-pend-t">等錄的歌</h3>${recording ? '<p class="rsd-pend-tip">在課表排「錄 Demo」，排最前面那首先錄。</p>' : ''}${q.map(card).join('')}</section>`;
     }
     function paintPend() {
+        if (S && S.act === 6 && S.el.querySelector('.rsd-dw')) { dwRedraw(); return; }   // 抽屜：歌做好了換便條，整個抽屜重畫（便宜，沒在播東西）
         const box = S && S.el.querySelector('.rsd-pend');
         if (box) box.outerHTML = pendHtml();
     }
@@ -1637,6 +1642,27 @@
         songDel([p.id, p.cover]).catch(() => {});
         drawer('那就不錄。');
     }
+    // CD 盒的播放列（12-11）：跟 Suno 那條長一樣（圓的播放鈕、時間、拉條），錄音室自己的音檔用這條；Suno 的歌照舊用它的嵌入播放器
+    const mmss = (t) => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    function playerHtml() {
+        return `<div class="rsd-player"><button type="button" class="rsd-pl-btn" data-go="play" aria-label="播放">${S.fa('fa-play')}</button><span class="rsd-pl-t" data-pl="cur">0:00</span><input type="range" class="rsd-pl-bar" data-pl="bar" min="0" max="1000" value="0" aria-label="播放位置"><span class="rsd-pl-t" data-pl="dur">0:00</span></div>`;
+    }
+    function bindPlayer() {
+        const a = $('audio'), box = S.el.querySelector('.rsd-player');
+        if (!a || !box) return;
+        const cur = box.querySelector('[data-pl="cur"]'), dur = box.querySelector('[data-pl="dur"]'), bar = box.querySelector('[data-pl="bar"]');
+        let drag = false;
+        const paint = () => { cur.textContent = mmss(a.currentTime); if (isFinite(a.duration)) { dur.textContent = mmss(a.duration); if (!drag) bar.value = String(Math.round(a.currentTime / a.duration * 1000)); } bar.style.setProperty('--p', (bar.value / 10) + '%'); };
+        a.addEventListener('timeupdate', paint); a.addEventListener('loadedmetadata', paint); a.addEventListener('durationchange', paint);
+        bar.addEventListener('input', () => { drag = true; bar.style.setProperty('--p', (bar.value / 10) + '%'); if (isFinite(a.duration)) cur.textContent = mmss(bar.value / 1000 * a.duration); });
+        bar.addEventListener('change', () => { drag = false; if (isFinite(a.duration)) a.currentTime = bar.value / 1000 * a.duration; });
+    }
+    // 播放鈕：播放列裡的那顆只換圖示；其他（舊版的字鈕）照舊寫「播放／暫停」
+    function playIcon(btn, on) {
+        if (!btn) return;
+        if (btn.classList.contains('rsd-pl-btn')) { btn.innerHTML = S.fa(on ? 'fa-pause' : 'fa-play'); btn.setAttribute('aria-label', on ? '暫停' : '播放'); }
+        else btn.innerHTML = S.fa(on ? 'fa-pause' : 'fa-play') + (on ? '暫停' : '播放');
+    }
     function act5(blob, saved, back) {
         setAct(5);
         S.five = { blob, saved };
@@ -1659,12 +1685,12 @@
         const pols = polsHtml(song); S.polSong = song;
         stage(`<div class="rsd-out${ly ? ' has-lyr' : ''}${pols[0] ? ' has-pols' : ''}">
   <div class="rsd-top">${pols[0]}<div class="rsd-mid"><div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(singersOf(song))}</span>${creditOf(r, song)}<em>${S.esc(r.grade || '')}</em>${isMain ? '<i class="rsd-cd-main">主打</i>' : ''}</div></div>
-  ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>` : r.suno ? sunoFrame(r.suno) : '<p class="rsd-note">這首的錄音檔不在這台裝置上。</p>'}</div>${pols[1]}</div>
+  ${saved ? `<div class="rsd-ops"><button type="button" class="rsd-ops-tab" data-go="ops" aria-expanded="false">${S.fa('fa-ellipsis')}<span>唱片操作</span></button><div class="rsd-ops-menu" hidden>${hearBtn}${btns}</div></div>` : ''}
+  ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>${playerHtml()}` : r.suno ? sunoFrame(r.suno) : '<p class="rsd-nofile">這首的錄音檔不在這台裝置上。</p>'}</div>${pols[1]}</div>
   ${ly ? lyricsBox(ly, song) : ''}
-  <div class="rsd-row">
-    ${S.url ? `<button type="button" class="rsd-go is-ghost" data-go="play">${S.fa('fa-play')}播放</button>` : ''}${hearBtn}${btns}
-  </div>
+  ${saved ? '' : `<div class="rsd-row">${hearBtn}${btns}</div>`}
 </div>`);
+        bindPlayer();
         if (ly) { followLyrics(); bindLyrStep(); }
         paintPols();
         sunoTimes(song, r);
@@ -1772,14 +1798,58 @@
         (S.thumbs || []).forEach(u => URL.revokeObjectURL(u)); S.thumbs = [];
         const ready = q.filter(p => p.state === 'done' && p.gen === 'ok').length;
         triSay(say || (ready ? `有 ${ready} 首錄好了。去聽。` : q.length && !list.length ? '還在錄。排課表，錄完再來。' : list.length > 1 ? `抽屜裡 ${list.length} 張。要聽哪張？` : '抽屜裡這張。要聽，還是再做一首？'));
-        stage(`<div class="rsd-drawer">${pendHtml()}${list.length ? `<div class="rsd-shelf">${list.map(sv => `<button type="button" class="rsd-disc${main && main.id === sv.id ? ' is-main' : ''}" data-disc="${S.esc(sv.id)}">
-  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}>${!sv.cover && sv.suno ? `<img src="https://cdn2.suno.ai/image_large_${encodeURIComponent(sv.suno)}.jpeg" alt="" draggable="false" loading="lazy">` : ''}</span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : bs.includes(sv.id) ? '<i class="is-b">B 面</i>' : ''}</button>`).join('')}</div>${singleHtml()}` : ''}
-  <div class="rsd-row"><button type="button" class="rsd-go" data-go="new">${S.fa('fa-plus')}做新的一首</button></div></div>`);
-        S.el.querySelectorAll('[data-cover]').forEach(el => songGet(el.dataset.cover).then(b => {
+        S.dwPage = S.dwPage || 0;
+        dwRedraw();
+    }
+    function dwRedraw() {
+        const main = S.R.get().demo.song, bs = S.R.single ? (S.R.single(), S.R.bsides()) : [];
+        stage(dwHtml(shelf(), queue(), main, bs));
+        dwPaint();
+    }
+    // ── 抽屜（12-11 改成真的抽屜）：底圖是空抽屜（六格），歌一首一個 CD 透明盒插進格子；等錄的歌也插在裡面（貼一張便條寫錄到第幾天），
+    //   最後一格是空白盒「錄新 Demo」。超過六個左右翻頁（抽屜外面兩顆箭頭）。首張單曲那行收進右下的「發行資料」夾子，點了攤開。
+    //   格子位置照底圖量（drawer_plate：2373×1728），整張照圖的比例蓋滿窗（cover），所以格子跟著圖走；手機直的放大、左右滑
+    const DW_X = [16.0, 30.9, 45.1, 59.4, 74.1, 89.1];
+    function dwItems(list, q) { return q.map(p => ({ pend: p })).concat(list.map(sv => ({ sv })), [{ add: true }]); }
+    function dwHtml(list, q, main, bs) {
+        const items = dwItems(list, q), pages = Math.ceil(items.length / 6);
+        S.dwPage = Math.min(S.dwPage, pages - 1);
+        const pg = items.slice(S.dwPage * 6, S.dwPage * 6 + 6);
+        const tag = (sv) => main && main.id === sv.id ? '<i>主打</i>' : bs.includes(sv.id) ? '<i class="is-b">B 面</i>' : '';
+        const one = (it, k) => {
+            const pos = ` style="--x:${DW_X[k]}%"`;
+            if (it.add) return `<button type="button" class="rsd-dw-case is-add" data-go="new"${pos}><span class="rsd-dw-add">${S.fa('fa-plus')}錄新 Demo</span></button>`;
+            if (it.sv) {
+                const sv = it.sv;
+                return `<button type="button" class="rsd-dw-case rsd-disc${main && main.id === sv.id ? ' is-main' : ''}" data-disc="${S.esc(sv.id)}"${pos}><span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}>${!sv.cover && sv.suno ? `<img src="https://cdn2.suno.ai/image_large_${encodeURIComponent(sv.suno)}.jpeg" alt="" draggable="false" loading="lazy">` : ''}</span><b>${S.esc(sv.title || '首張 Demo')}</b><em>${S.esc(sv.grade || '')}</em>${tag(sv)}</button>`;
+            }
+            const p = it.pend, done = p.state === 'done', id = S.esc(p.id), ready = done && p.gen === 'ok';
+            const note = ready ? '錄好了' : done ? (p.gen === 'err' ? '歌沒做成' : '歌還在做') : `錄製中 ${p.doneDays}/${p.needDays} 天`;
+            return `<div class="rsd-dw-case rsd-pend-card is-pend${ready ? ' is-done' : ''}" data-pend="${id}"${pos}><button type="button" class="rsd-dw-hit"${ready ? ` data-pend-open="${id}"` : ` data-dw-pop="${id}"`} aria-label="${S.esc(p.title || '首張 Demo')}"></button><span class="rsd-disc-art is-blank"></span><b>${S.esc(p.title || '首張 Demo')}</b><span class="rsd-dw-note${p.gen === 'err' ? ' is-err' : ''}">${note}${!done && p.mini ? '・盯過了' : ''}</span>${ready ? '' : `<div class="rsd-dw-pop">${pendBtns(p)}</div>`}</div>`;
+        };
+        const sg = S.R.single ? S.R.single() : null;
+        return `<div class="rsd-dw"><div class="rsd-dw-scene">
+  <img class="rsd-dw-bg" src="${SF}studio_v1/drawer_plate.webp" alt="" draggable="false">
+  ${pg.map(one).join('')}
+  <img class="rsd-dw-lip" src="${SF}studio_v1/drawer_plate.webp" alt="" draggable="false">
+  <span class="rsd-dw-name">Demo 抽屜</span>
+  ${pages > 1 ? `<button type="button" class="rsd-dw-pg is-prev" data-dw-pg="-1"${S.dwPage ? '' : ' disabled'} aria-label="上一格">${S.fa('fa-chevron-left')}</button><button type="button" class="rsd-dw-pg is-next" data-dw-pg="1"${S.dwPage < pages - 1 ? '' : ' disabled'} aria-label="下一格">${S.fa('fa-chevron-right')}</button><span class="rsd-dw-pgn">${S.dwPage + 1} / ${pages}</span>` : ''}
+  ${sg && sg.main ? `<button type="button" class="rsd-dw-folder" data-go="folder" aria-label="發行資料"><img src="${SF}studio_v1/drawer_folder.webp" alt="" draggable="false"><span>發行資料</span></button>` : ''}
+</div></div>
+<div class="rsd-dw-file" hidden><div class="rsd-dw-paper"><button type="button" class="rsd-dw-x" data-go="folder-x" aria-label="關閉">${S.fa('fa-xmark')}</button><h3>發行資料</h3>${singleHtml()}</div></div>`;
+    }
+    function dwPaint() {
+        S.el.querySelectorAll('.rsd-dw [data-cover]').forEach(el => songGet(el.dataset.cover).then(b => {
             if (!b || !S || !el.isConnected) return;
             const u = URL.createObjectURL(b); S.thumbs.push(u);
             el.innerHTML = `<img src="${u}" alt="" draggable="false">`;
         }));
+        S.el.querySelectorAll('.rsd-dw [data-pend]').forEach(el => {   // 等錄的歌有封面就貼上去（還沒做好的留白紙）
+            const p = queue().find(x => x.id === el.dataset.pend), art = el.querySelector('.rsd-disc-art');
+            if (p && p.cover && art) songGet(p.cover).then(b => { if (!b || !S || !art.isConnected) return; const u = URL.createObjectURL(b); S.thumbs.push(u); art.classList.remove('is-blank'); art.innerHTML = `<img src="${u}" alt="" draggable="false">`; });
+        });
+        // 手機直的：場景比窗寬，一開始捲到第一格
+        const dw = S.el.querySelector('.rsd-dw'); if (dw && dw.scrollWidth > dw.clientWidth) dw.scrollLeft = Math.max(0, dw.scrollWidth * 0.08 - 12);
     }
     // 抽屜底下一行：首張單曲是哪幾首、MV 拍了沒
     function singleHtml() {
@@ -1787,8 +1857,10 @@
         if (!R.single) return '';
         const sg = R.single();
         if (!sg.main) return '';
-        const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `MV 拍好了（${S.esc(mv.grade)}）` : `MV 還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
-        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em>${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}${R.releaseOf && (win.OS_RAW_RELEASE || window.OS_RAW_RELEASE) ? `<button type="button" class="rsd-single-cos" data-go="press">${S.fa('fa-compact-disc')}${R.releaseOf() ? `實體 CD：${R.releaseOf().sales} 張` : '做 CD'}</button>` : ''}</p>`;
+        const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `拍好了（${S.esc(mv.grade)}）` : `還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
+        const row = (k, v) => `<div class="rsd-file-row"><dt>${k}</dt><dd>${v}</dd></div>`;
+        return `<div class="rsd-single"><dl>${row('主打', `<b>《${S.esc(sg.main.title || '首張 Demo')}》</b>`)}${row('B 面', sg.b.length ? sg.b.map(x => `<span>《${S.esc(x.title || '')}》</span>`).join('') + (sg.b.length < (R.BSIDE_MAX || 2) ? '<small>打開別首還能再放一首</small>' : '') : '<small>還沒放：打開別首，按「放 B 面」</small>')}${row('MV', `<em>${mvTxt}</em>`)}</dl>
+<div class="rsd-file-btns">${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}${R.releaseOf && (win.OS_RAW_RELEASE || window.OS_RAW_RELEASE) ? `<button type="button" class="rsd-single-cos" data-go="press">${S.fa('fa-compact-disc')}${R.releaseOf() ? `實體 CD：${R.releaseOf().sales} 張` : '做 CD'}</button>` : ''}</div></div>`;
     }
     function openDisc(id) {
         const st = S.R.get(), sv = shelf().find(x => x.id === id);
@@ -2288,6 +2360,8 @@
 
     function onClick(e) {
         const t = e.target;
+        const om = S.el.querySelector('.rsd-ops-menu:not([hidden])');   // 唱片操作開著：點外面收起來（點裡面的鈕照常做事）
+        if (om && !t.closest('.rsd-ops')) { om.hidden = true; const tb = S.el.querySelector('.rsd-ops-tab'); if (tb) tb.setAttribute('aria-expanded', 'false'); }
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
         const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
         const cv = t.closest('[data-cosv]'); if (cv && S.act === 7) { cosView(cv.dataset.cosv); return; }
@@ -2303,6 +2377,12 @@
             const pm = t.closest('[data-pend-mini]'); if (pm) { miniStart(pm.dataset.pendMini); return; }
             const pg = t.closest('[data-pend-gen]'); if (pg) { const p = queue().find(x => x.id === pg.dataset.pendGen); if (p) { restoreMeta(p); S.pend = null; genStart(p); paintPend(); } return; }
             const pd = t.closest('[data-pend-drop]'); if (pd) { pendDrop(pd.dataset.pendDrop); return; }
+            const pp = t.closest('[data-dw-pop]');   // 等錄的歌：點盒子打開它那幾顆，再點一次或點別處收起來
+            S.el.querySelectorAll('.rsd-dw-case.is-pop').forEach(x => { if (!pp || x !== pp.parentElement) x.classList.remove('is-pop'); });
+            if (pp) { pp.parentElement.classList.toggle('is-pop'); return; }
+            const pv = t.closest('[data-dw-pg]'); if (pv) { S.dwPage = Math.max(0, (S.dwPage || 0) + (+pv.dataset.dwPg)); dwRedraw(); return; }
+            const fl = S.el.querySelector('.rsd-dw-file');
+            if (fl && !fl.hidden && t === fl) { fl.hidden = true; return; }   // 點攤開的資料外面＝收起來
         }
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
         const tp = t.closest('[data-tape]'); if (tp) {
@@ -2382,7 +2462,8 @@
             case 'fix': fixPanel(); break;
             case 'fix-send': fixSend(); break;
             case 'fix-cancel': S.fix = null; act5(S.five ? S.five.blob : S.take && S.take.blob); break;
-            case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); go.innerHTML = S.fa('fa-pause') + '暫停'; S.el.classList.add('is-playing'); } else { a.pause(); go.innerHTML = S.fa('fa-play') + '播放'; S.el.classList.remove('is-playing'); } } break; }
+            case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); playIcon(go, true); S.el.classList.add('is-playing'); } else { a.pause(); playIcon(go, false); S.el.classList.remove('is-playing'); } } break; }
+            case 'ops': { const m = S.el.querySelector('.rsd-ops-menu'); if (m) { m.hidden = !m.hidden; go.setAttribute('aria-expanded', String(!m.hidden)); } break; }
             case 'final': finalize(); break;
             case 'hear': hear(); break;
             case 'zh': meaning(); break;
@@ -2398,6 +2479,8 @@
             case 'mvstory': mvStory(); break;
             case 'mvshoot': mvShoot(); break;
             case 'mvblock': mvBlockOpen(); break;
+            case 'folder': { const fl = S.el.querySelector('.rsd-dw-file'); if (fl) fl.hidden = false; break; }
+            case 'folder-x': { const fl = S.el.querySelector('.rsd-dw-file'); if (fl) fl.hidden = true; break; }
             case 'costume': costumeSheet(); break;
             case 'cosmix': cosMix(); break;
             case 'cosfit': cosFit(); break;

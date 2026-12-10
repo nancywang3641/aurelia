@@ -261,7 +261,7 @@
 .rsd.is-playing .rsd-cd-disc { animation: rsd-spin 3s linear infinite; translate: 70px 0; }
 .rsd-cd.is-open .rsd-cd-case { transform: rotateY(-38deg); }
 .rsd-cd.is-open .rsd-cd-disc { translate: 70px 0; }
-.rsd-note { margin: 0; color: var(--rawa-sub); }
+.rsd-nofile { margin: 0; color: var(--rawa-sub); text-align: center; }   /* 沒音檔那行字（別叫 rsd-note：那是進棚小遊戲的音符） */
 
 @container (max-width: 1000px) { .rsd-tapes { grid-template-columns: repeat(4, auto); } }   /* 窄一點的視窗：五卷一排放不下 */
 @container (max-width: 760px) {
@@ -620,3 +620,97 @@ button.rsd-part:hover { background: #f3d9c2; }
   .rsd-pc-chip { padding: 4px 9px; font-size: 12px; }
   .rsd-pcs .rsd-go { min-height: 42px; padding: 0 12px; font-size: 14px; }
 }
+
+/* ── Demo 抽屜（12-11 改成真的抽屜）：底圖 studio_v1/drawer_plate.webp（2373×1728）照比例蓋滿窗，格子位置是底圖的百分比。
+   CD 盒插在格子裡、下緣被抽屜前板擋住（同一張圖再疊一次、只留前板以下 .rsd-dw-lip）。
+   手機直的：場景比窗寬，左右滑（只有抽屜那一層捲，整個窗不捲） */
+.rsd-stage:has(> .rsd-dw) { top: 0; bottom: 0; padding: 0; }
+.rsd-dw { position: absolute; inset: 0; container-type: size; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.rsd-dw::-webkit-scrollbar { display: none; }
+.rsd-dw-scene { position: relative; flex: none; margin: 0 auto; width: max(100cqw, 100cqh * 1.3733); aspect-ratio: 2373 / 1728; container-type: inline-size; }
+.rsd-dw-bg, .rsd-dw-lip { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.rsd-dw-lip { z-index: 2; clip-path: inset(58.6% 0 0 0); }
+.rsd-dw .rsd-dw-case { position: absolute; z-index: 1; left: calc(var(--x) - 6.1%); bottom: 40.2%; width: 12.2%; height: 21.5%; margin: 0; padding: 0; display: block; border: 0; border-radius: .25cqw; background: #e8e2ee1c; color: var(--rawa-cream); text-align: left; overflow: visible; cursor: pointer;
+    box-shadow: inset 0 0 0 .12cqw #ffffff3a, 0 -.4cqw 1.4cqw #0008; transform-origin: 50% 100%; transform: perspective(60cqw) rotateX(6deg); transition: translate .25s ease, filter .25s; }
+.rsd-dw .rsd-dw-case:hover, .rsd-dw .rsd-dw-case:focus-visible, .rsd-dw .rsd-dw-case.is-pop { translate: 0 -9%; transform: perspective(60cqw) rotateX(6deg); border-color: transparent; filter: brightness(1.08); }
+.rsd-dw .rsd-dw-case::before { content: ""; position: absolute; z-index: 2; left: 0; top: 0; bottom: 0; width: 8%; border-radius: .25cqw 0 0 .25cqw; pointer-events: none;   /* 盒子左邊的轉軸 */
+    background: repeating-linear-gradient(180deg, #ffffff30 0 .3cqw, #00000025 .3cqw .55cqw), linear-gradient(90deg, #ffffff40, #ffffff10); }
+.rsd-dw .rsd-dw-case::after { content: ""; position: absolute; z-index: 3; inset: 0; border-radius: inherit; pointer-events: none;   /* 透明塑膠的反光 */
+    background: linear-gradient(118deg, #ffffff38 0 14%, transparent 15% 58%, #ffffff1c 59% 64%, transparent 65%); box-shadow: inset 0 0 0 .1cqw #ffffff55, inset .3cqw .3cqw .6cqw #ffffff22; }
+.rsd-dw .rsd-disc-art { position: absolute; left: 8%; right: 3%; top: 3%; bottom: 3%; aspect-ratio: auto; margin: 0; overflow: hidden; background: conic-gradient(from 0deg, #d9d2e8, #f7e4da, #b6c8d8, #f3d4dc, #d9d2e8); }
+.rsd-dw .rsd-disc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rsd-dw .rsd-disc-art.is-blank { background: linear-gradient(160deg, #f4efe6, #ddd4c6); }
+.rsd-dw .rsd-dw-case > b { position: absolute; z-index: 1; left: 8%; right: 3%; bottom: 3%; padding: 18% 6% 12%; font-family: var(--rawa-serif); font-size: 1.45cqw; font-weight: 600; line-height: 1.25; text-align: center; color: #fff6e6; text-shadow: 0 1px 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, transparent, #000b 70%); }
+.rsd-dw .rsd-dw-case > em { position: absolute; z-index: 1; right: 7%; top: 3%; font-style: normal; font-family: var(--rawa-serif); font-size: 2.1cqw; color: var(--rawa-gold); text-shadow: 0 1px 4px #000c; }
+.rsd-dw .rsd-dw-case > i { position: absolute; z-index: 1; left: 12%; top: 6%; padding: .15cqw .6cqw; border-radius: .2cqw; background: var(--rawa-gold); color: #2a1620; font-style: normal; font-size: .95cqw; font-weight: 700; letter-spacing: .1em; }
+.rsd-dw .rsd-dw-case > i.is-b { background: #d9c7e8; color: #3a2440; }
+.rsd-dw .rsd-dw-case.is-main { box-shadow: inset 0 0 0 .14cqw #f0cc8bcc, 0 0 1.6cqw #f0cc8b55, 0 -.4cqw 1.4cqw #0008; }
+/* 錄新 Demo：空白霧面盒 */
+.rsd-dw .rsd-dw-case.is-add { background: linear-gradient(160deg, #efe9f2cc, #cfc6d6bb); }
+.rsd-dw-add { position: absolute; z-index: 1; inset: 0 0 0 8%; display: flex; align-items: center; justify-content: center; gap: .5cqw; font-family: var(--rawa-serif); font-size: 1.35cqw; color: #4a3a52; }
+/* 等錄的歌：白紙封面＋一張便條寫錄到第幾天；點盒子跳出那幾顆 */
+.rsd-dw .rsd-dw-case.is-pend { cursor: default; }
+.rsd-dw .rsd-dw-case.is-pend > b { color: #3a2a1c; text-shadow: none; background: none; }
+.rsd-dw-hit { position: absolute; z-index: 4; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.rsd-dw-note { position: absolute; z-index: 5; left: 14%; right: 6%; top: 24%; padding: .5cqw .4cqw; background: #f6e7a8; color: #4a3414; font-family: 'Iansui', var(--rawa-serif); font-size: 1.2cqw; text-align: center; rotate: -4deg; box-shadow: 0 .2cqw .5cqw #0006; pointer-events: none; }
+.rsd-dw-note.is-err { background: #f3c4bc; }
+.rsd-dw .rsd-dw-case.is-pend.is-done { box-shadow: inset 0 0 0 .14cqw #f0cc8bcc, 0 0 1.8cqw #f0cc8b88, 0 -.4cqw 1.4cqw #0008; animation: rsd-dw-ready 2.4s ease-in-out infinite; }
+@keyframes rsd-dw-ready { 50% { filter: brightness(1.15); } }
+.rsd-dw-pop { position: absolute; z-index: 6; left: 50%; bottom: 106%; translate: -50% 0; display: none; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: #1d1124f2; border: 1px solid #f0cc8b66; box-shadow: 0 10px 24px #000b; }
+.rsd-dw-case.is-pop { z-index: 6; }
+.rsd-dw-case.is-pop .rsd-dw-pop { display: flex; }
+.rsd-dw-pop .rsd-go { min-height: 40px; padding: 6px 14px; font-size: 15px; white-space: nowrap; }
+/* 抽屜前板：銅名牌上的字、翻頁 */
+.rsd-dw-name { position: absolute; z-index: 3; left: 50.4%; top: 68.2%; translate: -50% -50%; font-family: var(--rawa-serif); font-size: 1.7cqw; letter-spacing: .08em; color: #3b2510; text-shadow: 0 1px 0 #f6dc9a99; pointer-events: none; white-space: nowrap; }
+.rsd-dw-pg { position: absolute; z-index: 3; top: 68%; translate: -50% -50%; width: max(44px, 3.4cqw); height: max(44px, 3.4cqw); border-radius: 50%; border: 1px solid #f0cc8b99; background: #27172fdd; color: var(--rawa-gold); font-size: max(16px, 1.3cqw); cursor: pointer; box-shadow: 0 4px 12px #0009; }
+.rsd-dw-pg.is-prev { left: 34%; } .rsd-dw-pg.is-next { left: 66.8%; }
+.rsd-dw-pg:disabled { opacity: .35; cursor: default; }
+.rsd-dw-pgn { position: absolute; z-index: 3; left: 50.4%; top: 73%; translate: -50% 0; font-size: max(12px, .9cqw); color: #e9cfc6; text-shadow: 0 1px 3px #000; pointer-events: none; }
+/* 發行資料夾：靠在抽屜右前角 */
+.rsd-dw-folder { position: absolute; z-index: 3; left: 79%; top: 56%; width: 15%; padding: 0; border: 0; background: none; cursor: pointer; rotate: -5deg; filter: drop-shadow(0 .6cqw .8cqw #000a); transition: translate .25s, filter .25s; }
+.rsd-dw-folder:hover, .rsd-dw-folder:focus-visible { translate: 0 -6%; filter: drop-shadow(0 .6cqw .8cqw #000a) brightness(1.08); }
+.rsd-dw-folder img { width: 100%; display: block; }
+.rsd-dw-folder span { position: absolute; left: 52%; top: 1.5%; width: 40%; height: 10%; display: flex; align-items: center; justify-content: center; font-family: var(--rawa-serif); font-size: 1.05cqw; color: #4a3014; white-space: nowrap; }
+.rsd-dw-file { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0009; }
+.rsd-dw-file[hidden] { display: none; }
+.rsd-dw-paper { position: relative; width: min(560px, 100%); padding: 26px 30px 30px; border-radius: 4px; rotate: -1deg; background: linear-gradient(160deg, #ecd5a2, #d9b97e); color: #3b2510; box-shadow: 0 18px 40px #000c; }
+.rsd-dw-paper h3 { margin: 0 0 8px; font-family: var(--rawa-serif); font-size: 22px; letter-spacing: .2em; color: #3b2510; }
+.rsd-dw-paper .rsd-single { display: block; margin: 0; font-size: 15px; color: #4a3014; }
+.rsd-dw-paper dl { margin: 6px 0 16px; display: grid; gap: 8px; }
+.rsd-file-row { display: grid; grid-template-columns: 3.5em 1fr; gap: 12px; align-items: baseline; padding-bottom: 8px; border-bottom: 1px dashed #8a643a66; }
+.rsd-file-row dt { font-family: var(--rawa-serif); font-size: 14px; color: #7a5a3a; letter-spacing: .1em; }
+.rsd-file-row dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.rsd-file-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.rsd-dw-paper .rsd-single b { color: #7a3a12; }
+.rsd-dw-paper .rsd-single span, .rsd-dw-paper .rsd-single em { color: #5a3a1c; }
+.rsd-dw-paper .rsd-single small { color: #7a5a3a; }
+.rsd-dw-paper .rsd-single-cos { margin: 0; min-height: 44px; padding: 4px 14px; border-color: #7a4a1c; color: #5a3010; font-size: 14px; }
+.rsd-dw-x { position: absolute; right: 10px; top: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #5a3a1c; font-size: 20px; cursor: pointer; }
+
+/* ── CD 盒（12-11）：自己的播放列長得跟 Suno 那條一樣；存好的歌，按鈕收進 CD 右邊的「唱片操作」耳朵 */
+.rsd-player { display: flex; align-items: center; gap: 12px; width: min(304px, 100%); height: 84px; box-sizing: border-box; padding: 0 18px 0 12px; flex: none; border-radius: 12px; background: linear-gradient(180deg, #3a2148f2, #24132cf2); border: 1px solid #b37fbf55; box-shadow: 0 10px 26px #000a; }
+.rsd-pl-btn { flex: none; width: 58px; height: 58px; border-radius: 50%; border: 0; background: #f3dcef; color: #4a2450; font-size: 20px; cursor: pointer; box-shadow: 0 4px 12px #0008; display: flex; align-items: center; justify-content: center; }
+.rsd-pl-btn:hover { background: #fff0fb; }
+.rsd-pl-btn:active { scale: .95; }
+.rsd-pl-t { flex: none; font-size: 13px; color: #f3dcef; font-variant-numeric: tabular-nums; }
+.rsd-pl-bar { --p: 0%; flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.rsd-pl-bar::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #e9a6dc var(--p), #ffffff33 var(--p)); }
+.rsd-pl-bar::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #e9a6dc var(--p), #ffffff33 var(--p)); }
+.rsd-pl-bar::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #e9a6dc; border: 0; }
+.rsd-pl-bar::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #e9a6dc; border: 0; }
+.rsd-mid { position: relative; }
+.rsd-ops { position: absolute; z-index: 6; left: calc(50% + 128px); top: 108px; translate: 0 -50%; }
+.rsd-out.has-lyr .rsd-ops { top: 86px; }
+.rsd-ops-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; min-height: 64px; padding: 8px 4px; border-radius: 0 14px 14px 0; border: 1px solid #f0cc8b88; border-left: 0; background: #2a1830ee; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 13px; line-height: 1.2; cursor: pointer; box-shadow: 4px 6px 16px #0009; }
+.rsd-ops-tab > i { color: var(--rawa-gold); font-size: 16px; }
+.rsd-ops-tab:hover, .rsd-ops-tab[aria-expanded="true"] { background: #3a2140f2; border-color: var(--rawa-gold); }
+.rsd-ops-menu { position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: #1d1124f4; border: 1px solid #f0cc8b66; box-shadow: 0 14px 30px #000c; }
+.rsd-ops-menu[hidden] { display: none; }
+.rsd-ops-menu .rsd-go { min-height: 44px; padding: 6px 16px; font-size: 15px; white-space: nowrap; justify-content: flex-start; }
+@media (max-width: 760px) {
+    .rsd-ops { left: auto; right: 0; top: 98px; }
+    .rsd-out.has-lyr .rsd-ops { top: 76px; }
+    .rsd-ops-tab { width: 54px; min-height: 56px; font-size: 11px; padding: 6px 2px; }
+    .rsd-ops-menu { left: auto; right: 0; top: calc(50% + 40px); translate: 0 0; }
+}
+@media (min-width: 761px) { .rsd-out:has(.rsd-ops) .rsd-top { gap: 40px 100px; } }   /* 右邊留出耳朵的位置，不壓到拍立得 */
