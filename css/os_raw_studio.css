@@ -505,4 +505,13 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-cos-pre span { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f3e6df; text-shadow: 0 1px 3px #000; }
 .rsd-cos-pre.is-wait::after { content: "換裝中…"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: #d8c6c0; background: #1a1015cc; }
 .rsd-cos-note { font-size: 11px; color: #c9a5a0; }
+.rsd-cos-tabs { display: flex; gap: 6px; width: 100%; }
+.rsd-cos-tabs button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 10px; border-radius: 10px; border: 1px solid #5c3a48; background: #1a1015; color: #c9a5a0; font: inherit; font-size: 13px; cursor: pointer; }
+.rsd-cos-tabs button.is-on { background: #f7e4da; color: #4a293d; border-color: var(--rawa-gold); }
+.rsd-cos-pre figure.is-fit { padding: 6px 3px 20px; align-items: center; }
+.rsd-cos-pre figure.is-fit img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; box-shadow: 0 4px 10px #000a; }
+.rsd-cos-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 100%; padding: 12px; box-sizing: border-box; text-align: center; font-size: 12px; line-height: 1.6; color: #d8c6c0; }
+.rsd-cos-again { position: absolute; top: 6px; right: 6px; }
+.rsd-cos-again .rsd-go, .rsd-cos-empty .rsd-go { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+.rsd-cos-pre.is-shoot::after { content: "拍照中…"; }
 @media (max-width: 640px) { .rsd-cos { grid-template-columns: 1fr; padding: 14px; gap: 12px; } .rsd-cos-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rsd-cos-card { padding: 9px 11px; } .rsd-cos-card b { font-size: 15px; } .rsd-cos-side { width: 100%; } .rsd-cos-pre { height: 140px; } }

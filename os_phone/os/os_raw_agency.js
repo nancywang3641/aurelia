@@ -468,7 +468,7 @@
     //   accent＝中心位那件的亮色，套在最外面那件（有外套套外套，沒有套上衣）。沒挑＝穿平常的衣服
     const L4 = (top, outer, bottom, shoes, colors) => ({ top, outer, bottom, shoes, colors });
     const COSTUMES = [
-        { k: 'suit', name: '黑金西裝', sub: '三件式・金色重點', dots: ['#1b1b22', '#c9a04a', '#f4efe6'], accent: '#c9a04a',
+        { k: 'suit', en: 'black and gold tailored suits', name: '黑金西裝', sub: '三件式・金色重點', dots: ['#1b1b22', '#c9a04a', '#f4efe6'], accent: '#c9a04a',
           boy: [L4('shirt', 'suit3', 'brown', 'blackshoe', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
                 L4('lorde', 'none', 'brown', 'lorde', { top: '#1b1b22', bottom: '#1b1b22' }),
                 L4('shirt', 'leathervest', 'brown', 'blackshoe', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
@@ -479,7 +479,7 @@
                 L4('shirt', 'leathervest', 'brown', 'blackshoe', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
                 L4('tee-v', 'blazer', 'pencil', 'maryjane', { top: '#1b1b22', outer: '#1b1b22', bottom: '#2a2a33', shoes: '#1b1b22' }),
                 L4('shirt', 'tweed', 'navyskirt', 'maryjane', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' })] },
-        { k: 'white', name: '白色制服', sub: '純白・出道舞台', dots: ['#f4efe6', '#d9d4cc', '#e8c26a'], accent: '#e8c26a',
+        { k: 'white', en: 'pure white debut uniforms with gold details', name: '白色制服', sub: '純白・出道舞台', dots: ['#f4efe6', '#d9d4cc', '#e8c26a'], accent: '#e8c26a',
           boy: [L4('blueshirt', 'blazer', 'brown', 'lorde', { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' }),
                 L4('shirt', 'suit3', 'brown', 'blackshoe', { top: '#ebe6dc', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' }),
                 L4('knit', 'creamcrop', 'culottes', 'sneaker', { top: '#f4efe6', outer: '#ebe6dc', bottom: '#d9d4cc', shoes: '#f4efe6' }),
@@ -490,7 +490,7 @@
                 L4('pinafore', 'none', 'navyskirt', 'maryjane', { top: '#ebe6dc', bottom: '#f4efe6', shoes: '#f4efe6' }),
                 L4('knit', 'creamcrop', 'puffy', 'sneaker', { top: '#f4efe6', outer: '#ebe6dc', bottom: '#d9d4cc', shoes: '#f4efe6' }),
                 L4('shirt', 'none', 'brown', 'lorde', { top: '#f4efe6', bottom: '#d9d4cc', shoes: '#f4efe6' })] },
-        { k: 'street', name: '街頭', sub: '帽 T・工作褲・球鞋', dots: ['#2b2f3a', '#8a8f99', '#c0392b'], accent: '#c0392b',
+        { k: 'street', en: 'streetwear: hoodies, cargo pants, sneakers, charcoal and grey with a red accent', name: '街頭', sub: '帽 T・工作褲・球鞋', dots: ['#2b2f3a', '#8a8f99', '#c0392b'], accent: '#c0392b',
           boy: [L4('hoodie', 'none', 'cargo', 'sneaker', { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' }),
                 L4('tee-round', 'overshirt', 'ripped', 'sneaker', { top: '#f4efe6', outer: '#2b2f3a', shoes: '#2b2f3a' }),
                 L4('tee-v', 'anorak', 'cargo', 'workboot', { top: '#2b2f3a', outer: '#8a8f99', bottom: '#2b2f3a' }),
@@ -501,7 +501,7 @@
                 L4('tee-v', 'anorak', 'pleat', 'blackboot', { top: '#2b2f3a', outer: '#8a8f99', bottom: '#2b2f3a' }),
                 L4('varsity', 'none', 'ripped', 'sneaker', { top: '#2b2f3a', shoes: '#f4efe6' }),
                 L4('tee-round', 'bikercrop', 'cargo', 'workboot', { top: '#8a8f99', outer: '#2b2f3a', bottom: '#2b2f3a' })] },
-        { k: 'rock', name: '皮衣搖滾', sub: '黑皮夾克・破牛仔', dots: ['#1d1d22', '#3b4a6b', '#7a1f2b'], accent: '#7a1f2b',
+        { k: 'rock', en: 'black leather and ripped denim rock look with a wine-red accent', name: '皮衣搖滾', sub: '黑皮夾克・破牛仔', dots: ['#1d1d22', '#3b4a6b', '#7a1f2b'], accent: '#7a1f2b',
           boy: [L4('tee-v', 'bikercrop', 'ripped', 'blackboot', { top: '#2b2f3a', outer: '#1d1d22', shoes: '#1d1d22' }),
                 L4('tee-round', 'leathervest', 'ripped', 'blackboot', { top: '#1d1d22', outer: '#1d1d22', shoes: '#1d1d22' }),
                 L4('shirt', 'bikercrop', 'brown', 'blackboot', { top: '#3b4a6b', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' }),
@@ -512,7 +512,7 @@
                 L4('shirt', 'bikercrop', 'pencil', 'blackboot', { top: '#3b4a6b', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' }),
                 L4('tee-v', 'none', 'shorts', 'blackboot', { top: '#1d1d22', bottom: '#3b4a6b', shoes: '#1d1d22' }),
                 L4('tee-round', 'overshirt', 'ripped', 'workboot', { top: '#1d1d22', outer: '#3b4a6b' })] },
-        { k: 'prep', name: '學院風', sub: '毛衣背心・領帶・樂福鞋', dots: ['#2b3a5a', '#f4efe6', '#8a5ad6'], accent: '#8a5ad6',
+        { k: 'prep', en: 'navy preppy school look: sweater vests, ties, loafers, with a violet accent', name: '學院風', sub: '毛衣背心・領帶・樂福鞋', dots: ['#2b3a5a', '#f4efe6', '#8a5ad6'], accent: '#8a5ad6',
           boy: [L4('sweatervest', 'none', 'brown', 'burgundy', { bottom: '#2b3a5a', shoes: '#4a2a22' }),
                 L4('blueshirt', 'blazer', 'brown', 'burgundy', { outer: '#2b3a5a', bottom: '#2b3a5a', shoes: '#4a2a22' }),
                 L4('cardigan', 'none', 'shorts', 'lorde', { top: '#2b3a5a', bottom: '#2b3a5a' }),
@@ -523,7 +523,7 @@
                 L4('blueshirt', 'blazer', 'pleat', 'burgundy', { outer: '#2b3a5a', bottom: '#2b3a5a', shoes: '#4a2a22' }),
                 L4('cardigan', 'none', 'navyskirt', 'maryjane', { top: '#2b3a5a' }),
                 L4('knit', 'none', 'burgundyskirt', 'burgundy', { top: '#f4efe6', bottom: '#2b3a5a', shoes: '#4a2a22' })] },
-        { k: 'pastel', name: '粉彩夢', sub: '針織・短外套・淺色', dots: ['#f3d4dc', '#d9d2e8', '#e48aa8'], accent: '#e48aa8',
+        { k: 'pastel', en: 'soft pastel pink and lilac knits and cropped jackets', name: '粉彩夢', sub: '針織・短外套・淺色', dots: ['#f3d4dc', '#d9d2e8', '#e48aa8'], accent: '#e48aa8',
           boy: [L4('knit', 'creamcrop', 'culottes', 'sneaker', { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' }),
                 L4('tee-round', 'rosecardi', 'brown', 'sneaker', { top: '#f4efe6', outer: '#d9d2e8', bottom: '#f4efe6', shoes: '#f4efe6' }),
                 L4('shirt', 'tweed', 'shorts', 'sneaker', { top: '#d9d2e8', outer: '#f3d4dc', bottom: '#f4efe6', shoes: '#f4efe6' }),
@@ -535,6 +535,25 @@
                 L4('pinafore', 'none', 'puffy', 'maryjane', { top: '#d9d2e8', bottom: '#d9d2e8', shoes: '#f4efe6' }),
                 L4('cardigan', 'none', 'navyskirt', 'sneaker', { top: '#f3d4dc', bottom: '#f4efe6', shoes: '#f4efe6' })] },
     ];
+    // 給定裝照那通（英文）：衣櫥樣板 id → 怎麼講；顏色照 hex 寫
+    const PIECE_EN = {
+        shirt: 'dress shirt', lorde: 'black tailcoat jacket', 'tee-v': 'V-neck T-shirt', 'tee-round': 'crew-neck T-shirt', blueshirt: 'shirt with a necktie', sweatervest: 'sweater vest over a shirt with a necktie',
+        knit: 'chunky knit sweater', hoodie: 'hoodie', varsity: 'varsity jacket', cardigan: 'buttoned cardigan', bridal: 'strapless top', pinafore: 'pinafore top with a bow',
+        suit3: 'three-piece suit jacket with waistcoat', leathervest: 'leather vest', blazer: 'blazer', tweed: 'cropped tweed jacket', creamcrop: 'cropped jacket', overshirt: 'open overshirt',
+        anorak: 'anorak jacket', chorejacket: 'chore jacket', bikercrop: 'cropped leather biker jacket', rosecardi: 'open long cardigan',
+        brown: 'tailored trousers', shorts: 'shorts', culottes: 'wide cropped trousers', ripped: 'ripped jeans', cargo: 'cargo pants', coverallpants: 'work pants', navyskirt: 'pleated skirt',
+        pleat: 'ruffled mini skirt', pencil: 'pencil skirt', puffy: 'puffy mini skirt', burgundyskirt: 'long skirt',
+        blackshoe: 'black dress shoes', burgundy: 'loafers', sneaker: 'sneakers', blackboot: 'black ankle boots', workboot: 'work boots', maryjane: 'Mary Jane shoes',
+    };
+    function costumeDesc(memberId, centerId) {
+        const o = costumeOf(memberId, centerId);
+        if (!o) return '';
+        const one = (slot, id) => { if (!id || id === 'none') return ''; const c = o.colors[slot]; return (c ? c + ' ' : '') + (PIECE_EN[id] || id); };
+        return [one('top', o.top), one('outer', o.outer) && 'over it ' + one('outer', o.outer), one('bottom', o.bottom), one('shoes', o.shoes)].filter(Boolean).join(', ');
+    }
+    // 定裝照存哪：st.demo.fit＝{ k 哪張卡, seed 那時的搭法, at, keys:{ 團員 id: 圖 key } }
+    function setFit(keys) { const c = costume(); if (!c) return null; st.demo.fit = { k: c.k, seed: st.demo.cosSeed | 0, at: Date.now(), keys: Object.assign({}, keys) }; save(); emit(); return st.demo.fit; }
+    function fitOf() { const f = st.demo && st.demo.fit, c = costume(); return f && c && f.k === c.k ? Object.assign({ stale: (f.seed | 0) !== (st.demo.cosSeed | 0) }, f) : null; }
     function costume() { const k = st && st.demo && st.demo.costume; return COSTUMES.find(c => c.k === k) || null; }
     function setCostume(k) { st.demo.costume = COSTUMES.some(c => c.k === k) ? k : null; save(); emit(); return costume(); }
     // 換個搭法：中心位那套不變，其他人輪換
@@ -1614,7 +1633,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

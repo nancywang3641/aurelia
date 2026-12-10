@@ -1868,16 +1868,65 @@
         triSay(cur ? `現在穿「${cur.name}」。要換就挑一張。` : '舞台總不能穿便服上去。挑一套，同一個色系、每個人穿的不一樣。');
         stage(`<div class="rsd-cos">
   <div class="rsd-cos-cards">${R.COSTUMES.map(c => `<button type="button" class="rsd-cos-card${cur && cur.k === c.k ? ' is-on' : ''}" data-cos="${c.k}"><span class="rsd-cos-dots">${c.dots.map(d => `<i data-dot="${d}"></i>`).join('')}</span><b>${S.esc(c.name)}</b><small>${S.esc(c.sub)}</small></button>`).join('')}</div>
-  <div class="rsd-cos-side"><div class="rsd-cos-pre" data-s="cospre"></div><small class="rsd-cos-note">${st.members.length > 1 ? '同一個色系、每人不同件；中心位最亮' : '頭髮、臉不動，只換衣服'}</small></div>
+  <div class="rsd-cos-side"><div class="rsd-cos-tabs"><button type="button" data-cosv="doll"${S.cosView === 'fit' ? '' : ' class="is-on"'}>${S.fa('fa-person')}小人</button><button type="button" data-cosv="fit"${S.cosView === 'fit' ? ' class="is-on"' : ''}>${S.fa('fa-camera')}定裝照</button></div><div class="rsd-cos-pre" data-s="cospre"></div><small class="rsd-cos-note" data-s="cosnote"></small></div>
   <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-cos="">${S.fa('fa-shirt')}穿平常的衣服</button>${st.members.length > 2 ? `<button type="button" class="rsd-go is-ghost" data-go="cosmix"${cur ? '' : ' disabled'}>${S.fa('fa-shuffle')}換個搭法</button>` : ''}<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
 </div>`);
         S.el.querySelectorAll('.rsd-cos-dots i[data-dot]').forEach(i => { i.style.background = i.dataset.dot; });   // 色票照那套的顏色（資料在 OS_RAW.COSTUMES）
         paintCosPre();
     }
+    // 右邊那格兩頁：小人（衣櫥小人穿上，MV／公演用的）、定裝照（GPT 畫的，之後做小卡用）
+    function cosView(v) {
+        S.cosView = v === 'fit' ? 'fit' : 'doll';
+        S.el.querySelectorAll('[data-cosv]').forEach(b => b.classList.toggle('is-on', b.dataset.cosv === S.cosView));
+        paintCosPre();
+    }
+    const fitCalls = () => Math.max(1, Math.ceil(S.R.get().members.length / 4));
+    async function paintFit(box) {
+        const R = S.R, st = R.get(), cur = R.costume(), f = R.fitOf ? R.fitOf() : null, note = S.el.querySelector('[data-s="cosnote"]');
+        box.classList.remove('is-wait');
+        const btn = (label) => S.fitShoot ? `<button type="button" class="rsd-go is-ghost rsd-cos-shoot" data-go="cosfit"${cur && !S.fitBusy ? '' : ' disabled'}>${S.fa('fa-camera')}${label}（${fitCalls()} 通）</button>` : '';
+        if (S.fitBusy) { box.classList.add('is-wait', 'is-shoot'); if (note) note.textContent = S.fitStep || '正在拍定裝照…'; return; }
+        box.classList.remove('is-shoot');
+        if (!f) {
+            box.innerHTML = `<div class="rsd-cos-empty">${cur ? `還沒拍「${S.esc(cur.name)}」的定裝照。<br>照每個人的試鏡照畫，穿他自己那套，一通畫四個人。` : '先挑一張舞台裝。'}${btn('拍定裝照')}</div>`;
+            if (note) note.textContent = '定裝照之後做小卡用';
+            return;
+        }
+        const ms = st.members.filter(m => f.keys[m.id]);
+        box.innerHTML = ms.map(m => `<figure class="is-fit" data-m="${S.esc(m.id)}"><span>${S.esc(m.name)}</span></figure>`).join('') + `<div class="rsd-cos-again">${btn('重拍')}</div>`;
+        for (const m of ms) {
+            const u = S.photoUrl ? await S.photoUrl(f.keys[m.id]) : '';
+            const fg = box.querySelector(`figure[data-m="${CSS.escape(m.id)}"]`);
+            if (u && fg) fg.insertAdjacentHTML('afterbegin', `<img src="${S.esc(u)}" alt="">`);
+        }
+        if (note) note.textContent = f.stale ? '換過搭法了，照片還是之前那版' : '定裝照之後做小卡用';
+    }
+    async function cosFit() {
+        const R = S.R, st = R.get(), cos = R.costume();
+        if (!cos || S.fitBusy || !S.fitShoot) return;
+        if (S.fitReady && !S.fitReady()) { S.toast && S.toast('拍不了：設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口', 'bad'); return; }
+        const main = st.demo.song, cId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
+        const list = st.members.map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc(m.id, cId), center: st.members.length > 1 && m.id === cId }));
+        const mine = S;
+        S.fitBusy = true; S.fitStep = ''; S.cosView = 'fit'; cosView('fit');
+        triSay('攝影棚約好了，一個一個進去拍。');
+        try {
+            const keys = await S.fitShoot({ name: cos.name, en: cos.en || cos.name }, list, (t) => { if (S !== mine) return; S.fitStep = t; const n = S.el.querySelector('[data-s="cosnote"]'); if (n) n.textContent = t; });
+            if (S !== mine) return;
+            R.setFit(keys);
+            triSay('拍好了。這幾張之後拿去做小卡。');
+        } catch (e) {
+            console.warn('[RAW 錄音室] 定裝照沒拍成', e);
+            if (S === mine && S.toast) S.toast('定裝照沒拍成：' + String((e && e.message) || e).slice(0, 80), 'bad');
+        } finally { if (S === mine) { S.fitBusy = false; if (S.act === 7) paintCosPre(); } }
+    }
     // 預覽：全團站一排（中心位站中間），每人穿自己那套正面一格；一個一個換好就先畫上去
     async function paintCosPre() {
         const box = S && S.el.querySelector('[data-s="cospre"]');
         if (!box) return;
+        if (S.cosView === 'fit') return paintFit(box);
+        const nt = S.el.querySelector('[data-s="cosnote"]'); if (nt) nt.textContent = S.R.get().members.length > 1 ? '同一個色系、每人不同件；中心位最亮' : '頭髮、臉不動，只換衣服';
+        box.classList.remove('is-shoot');
         const R = S.R, st = R.get(), main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '') || (st.members[0] || {}).id;
         const ms = st.members.slice(0, 8);
         if (!ms.length) return;
@@ -1938,6 +1987,7 @@
         const t = e.target;
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
         const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
+        const cv = t.closest('[data-cosv]'); if (cv && S.act === 7) { cosView(cv.dataset.cosv); return; }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
             const pm = t.closest('[data-pend-mini]'); if (pm) { miniStart(pm.dataset.pendMini); return; }
@@ -2037,6 +2087,7 @@
             case 'mv': openMv(); break;
             case 'costume': costumeSheet(); break;
             case 'cosmix': cosMix(); break;
+            case 'cosfit': cosFit(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
             case 'close': close(); break;
@@ -2117,7 +2168,7 @@
             el.classList.add('has-producer');
             producerPic(prod).then(u => { const im = el.querySelector('.rsd-say-pic'); if (!im || !im.isConnected) return; if (u) { im.src = u; im.classList.add('is-pet'); } else im.classList.add('is-none'); }).catch(() => {});   // 畫不出他的樣子（網頁版沒有宿舍那套）就不放圖，別頂著 TRI 的臉
         }
-        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         S.producer = prod;
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);

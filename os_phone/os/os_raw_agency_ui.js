@@ -350,6 +350,57 @@
                 R().save();
             } finally { this.busy = false; }
         },
+        // ── 定裝照（12-10）：挑好舞台裝以後按「拍定裝照」才畫。同一張拍立得 2×2 範本，一通四個人（五人以上兩通），
+        //   每格照那個人的試鏡照長相、穿他那套（錄音室那邊照 OS_RAW.costumeOf 寫好的衣服描述）。存 OS_DB images raw_fit_<id>，之後做小卡拿來用。
+        //   list：[{ id, name, desc（英文衣服）, center }]；cos：那張卡（name、en）；回 { id: 圖的 key }
+        fitPrompt(team, cos, cells) {
+            const POS = ['TOP LEFT', 'TOP RIGHT', 'BOTTOM LEFT', 'BOTTOM RIGHT'];
+            const who = team === 'girl' ? 'young adult woman, about 20, K-pop idol' : 'young adult man, about 20, K-pop idol';
+            const body = POS.map((pos, i) => {
+                const c = cells[i];
+                if (!c) return pos + '\nNo person: an empty seamless studio backdrop with soft light.';
+                return [pos, `Person: ${who}${c.center ? ', the center member' : ''}. Reference photo ${c.ref} shows this exact person: copy the face, hairstyle and hair color exactly.`,
+                    `Stage outfit: ${c.desc}.`].join('\n');
+            }).join('\n\n');
+            return [
+                'Use the first attached image (a 2x2 Polaroid template) as the only layout reference. Generate one square sheet with four costume-fitting photos for a debut stage.',
+                'Keep the four frames, their positions, the gutters, and the thicker cream strip at the bottom of every card. Replace the stick-figure sketches with finished photos.',
+                `The group's stage concept is "${cos.en}". Every outfit shares this concept and color palette, but each person wears different pieces, as real idol stylists do. The center member's outfit is the most striking.`,
+                'Each card: one person, full body from head to shoes, standing in a relaxed fitting-room pose in front of a plain studio backdrop, so the whole outfit is visible. Give every card its own pose.',
+                'ART STYLE: detailed anime illustration with visible fine linework, softly painted skin, expressive eyes, layered hair, soft studio lighting. Same rendering style across all four cards.',
+                body,
+                'Leave every cream strip completely blank. No text, no names, no numbers, no watermark anywhere. Keep all four frames fully visible and separated for cropping.',
+            ].join('\n\n');
+        },
+        async fit(cos, list, onStep) {
+            const st = R().get();
+            if (this.busy) throw new Error('正在畫別的照片');
+            if (!this.ready()) throw new Error('設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口，才能拍定裝照。');
+            this.busy = true;
+            const out = {};
+            try {
+                const tpl = await this.template();
+                for (let g = 0; g < list.length; g += 4) {
+                    const grp = list.slice(g, g + 4), imgs = [tpl], cells = [];
+                    for (const x of grp) {
+                        const m = st.members.find(y => y.id === x.id), u = m && m.photo ? await this.url(m.photo) : '';
+                        let ref = '';
+                        if (u) { try { imgs.push(await Hairs.dataUrl(u)); ref = '#' + imgs.length; } catch (e) { ref = ''; } }
+                        cells.push(Object.assign({}, x, { ref: ref || '(none: draw a fitting young idol)' }));
+                    }
+                    if (onStep) onStep(`正在拍定裝照（第 ${g / 4 + 1} 張，約一分鐘）…`);
+                    const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, this.fitPrompt(st.team, cos, cells), imgs, '1024x1024');
+                    const blobs = await this.cut(r.image);
+                    for (let i = 0; i < grp.length; i++) {
+                        const key = 'raw_fit_' + grp[i].id;
+                        await win.OS_DB.saveImage(key, blobs[i]);
+                        this.urls.delete(key);
+                        out[grp[i].id] = key;
+                    }
+                }
+            } finally { this.busy = false; }
+            return out;
+        },
     };
 
     // ── 簽下來的人的小人頭髮：試鏡照＋衣櫥光頭兩張圖，照三欄髮片版型畫一張（前髮、後髮各一片，有顏色），拆成小人自己的一頂（core/void/lobby_hair_sheet.js）。
@@ -1936,7 +1987,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
         const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
-        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
+        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
