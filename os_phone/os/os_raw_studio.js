@@ -542,8 +542,8 @@
         return h && h.lines && h.lines.length ? { lines: h.lines, zh: h.zh || [], times: h.times || null, own: false } : null;
     }
     function lyricsBox(ly, song) {
-        const sync = !!(ly.times && ly.times.length && S.url);
-        const body = ly.lines.map((l, i) => isSec(l) ? secHtml(l, song)
+        const sync = !!(ly.times && ly.times.length && S.url), ctx = { verse: 0 };
+        const body = ly.lines.map((l, i) => isSec(l) ? secHtml(l, song, ctx)
             : l.trim() ? `<p class="rsd-heard-ln"${sync && ly.times[i] != null ? ` data-at="${ly.times[i]}"` : ''}><span>${S.esc(l)}</span>${ly.zh[i] && !isSec(ly.zh[i]) ? `<small>${S.esc(ly.zh[i])}</small>` : ''}</p>` : '').join('');
         // 跟不到播放時間的（Suno 播放器在別人的網域裡，讀不到唱到哪）：一次走一行、那行亮起來——電腦滾輪一格／方向鍵一下、手機滑一下（bindLyrStep）
         return `<div class="rsd-lyr${sync ? ' is-sync' : ''}" data-s="lyr"><small class="rsd-heard-tip">${ly.own ? '這首的歌詞' : '機器聽寫的歌詞'}</small>${body}</div>`;
@@ -622,9 +622,19 @@
     const oneName = (id) => id === 'all' ? '全員' : ((S.crew.find(x => x.id === id) || {}).name || '—');
     const partName = (v) => Array.isArray(v) ? v.map(oneName).join('、') : oneName(v);
     const SEC_KEY = [[/verse\s*1|主歌\s*一/i, 'v1'], [/verse\s*2|主歌\s*二|rap/i, 'v2'], [/chorus|副歌/i, 'ch'], [/bridge|橋/i, 'br']];
-    function secKey(l) { const f = SEC_KEY.find(([re]) => re.test(l)); return f ? f[1] : ''; }
-    function secHtml(l, song) {
-        const p = partsOf(song, true), k = secKey(l);
+    // ctx：同一首歌一路數下來。歌詞常只寫 [Verse] 不寫第幾段（住戶用 Suno 寫的、模型寫的都有）：
+    //   照出現順序數，第一段＝主歌一、第二段＝主歌二，再往後單數雙數輪流；寫了第幾段的照數字單雙
+    function secKey(l, ctx) {
+        const m = /verse|主歌/i.test(l) && !/pre[\s-]*verse/i.test(l) ? String(l).match(/(?:verse|主歌)\s*([0-9一二三四五六])?/i) : null;
+        if (m) {
+            const n = m[1] ? ('一二三四五六'.indexOf(m[1]) + 1 || +m[1]) : ctx ? ++ctx.verse : 1;
+            if (m[1] && ctx) ctx.verse = n;
+            return n % 2 ? 'v1' : 'v2';
+        }
+        const f = SEC_KEY.find(([re]) => re.test(l)); return f ? f[1] : '';
+    }
+    function secHtml(l, song, ctx) {
+        const p = partsOf(song, true), k = secKey(l, ctx);
         return `<p class="rsd-sec"${k ? ` data-k="${k}"` : ''}>${S.esc(l.replace(/[\[\]]/g, '').replace(/\s*[:：].*$/, ''))}${p && k && p[k] ? `<em data-sec-who="${k}">・${S.esc(partName(p[k]))}</em>` : ''}</p>`;
     }
     function partsHtml(song, locked) {
@@ -729,11 +739,11 @@
         const rap = (pp.rap || []).length && partWho2(pp.v2).some(id => pp.rap.indexOf(id) >= 0);
         const how = { v1: 'sung softly', v2: rap ? 'rap' : 'sung', br: 'belted, emotional', ch: '' };
         const head = (ids, k) => [tag[ids] || '', how[k]].filter(Boolean).join(', ');
-        const out = []; let split = null, n = 0;
+        const out = [], ctx = { verse: 0 }; let split = null, n = 0;
         lineArr(lyrics).forEach(l => {
             if (isSec(l)) {
                 split = null; n = 0;
-                const k = secKey(l), label = l.replace(/[\[\]]/g, '').replace(/\s*[:：].*$/, '').trim();
+                const k = secKey(l, ctx), label = l.replace(/[\[\]]/g, '').replace(/\s*[:：].*$/, '').trim();
                 const v = k ? pp[k] : null;
                 if (!v) { out.push('[' + label + ']'); return; }
                 if (v === 'all') { out.push('[' + label + ': all members together, stacked harmonies]'); return; }
@@ -1110,9 +1120,9 @@
         return `<div class="rsd-pop is-write"><input class="rsd-pop-in" data-pop-in maxlength="80" placeholder="${ph}" enterkeyhint="done"><button type="button" class="rsd-pop-btn is-ok" data-mk="ok">寫上去</button><button type="button" class="rsd-pop-x" data-mk="cancel" aria-label="算了">${S.fa('fa-xmark')}</button></div>`;
     }
     function zhLines(s) {
-        const a = lineArr(s.lyrics), b = lineArr(s.zh), pop = S.pop;
+        const a = lineArr(s.lyrics), b = lineArr(s.zh), pop = S.pop, ctx = { verse: 0 };
         return a.map((l, i) => {
-            if (isSec(l)) return secHtml(l, s);
+            if (isSec(l)) return secHtml(l, s, ctx);
             if (!l.trim()) return '';
             const mk = (s.marks || []).find(m => m.ln === i), nw = S.fresh === i ? ' is-new' : '';
             const chg = s.changed && s.changed.indexOf(i) >= 0 ? ' is-changed' + (S.freshRev ? ' is-new' : '') : '';
