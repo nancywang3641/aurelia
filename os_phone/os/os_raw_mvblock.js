@@ -167,35 +167,64 @@
         const tall = (fy) => { const sy = R.standY; if (!sy) return 0.18; const v = fy * 1024, [a, b] = sy, k = clamp((v - a[0]) / (b[0] - a[0]), 0, 1.4); return (a[1] + (b[1] - a[1]) * k) / 1024; };
         const ensure = (i) => { const s = secs[i]; if (!block.secs[s.key]) block.secs[s.key] = { pos: posAt(block, secs, i, ids, faceId), bend: {}, c: '', cam: 0, hand: [0.5, 0.55, 1.6] }; const b = block.secs[s.key]; if (!b.pos) b.pos = posAt(block, secs, i, ids, faceId); b.bend = b.bend || {}; return b; };
 
+        // 12-11 改版：場景照片就是片場，小人直接站在照片上拖（照 MV 同一張地板的透視）；右上監看螢幕＝鏡頭畫面、旋鈕換鏡頭；
+        //   左下場記本＝場景、套隊形、這段的走位分；底下分鏡條＝每段一格縮圖；右下場記板＝存起來。道具圖在 o.art（studio_v1/mv_*.webp）
+        const ART = o.art || '';
         const root = document.createElement('div');
         root.className = 'rmb';
         root.innerHTML = `<div class="rmb-win">
-  <div class="rmb-head"><b>排走位</b><span>《${esc((o.song && o.song.title) || '主打')}》</span><button type="button" class="rmb-close" aria-label="關閉走位編排">${fa('fa-xmark')}</button></div>
-  <div class="rmb-body">
-    <div class="rmb-secs" data-s="secs"></div>
-    <div class="rmb-floorbox"><svg class="rmb-floor" data-s="floor" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="片場俯視圖：拖人排站位"></svg>
-      <small class="rmb-tip">拖人＝站位・拖小圓點＝怎麼繞過去（雙擊改回直走）・點一下人＝這段 C 位</small></div>
-    <div class="rmb-side">
-      <div class="rmb-cam" data-s="cam"><div class="rmb-cam-in" data-s="camin"></div><small data-s="camcap"></small></div>
-      <div class="rmb-chips" data-s="cams"></div>
+  <div class="rmb-stage" data-s="stagebox"><div class="rmb-floor" data-s="floor" role="img" aria-label="片場：拖人排站位">
+    <img class="rmb-bg" data-s="bg" alt="" draggable="false">
+    ${ART ? `<img class="rmb-prop is-light" src="${ART}mv_light.webp" alt="" draggable="false">` : ''}
+    <svg class="rmb-paths" data-s="paths" viewBox="0 0 1000 667" preserveAspectRatio="none"></svg>
+    <div class="rmb-ppl" data-s="ppl"></div>
+    <svg class="rmb-paths is-top" data-s="handles" viewBox="0 0 1000 667" preserveAspectRatio="none"></svg>
+    ${ART ? `<img class="rmb-prop is-camera" src="${ART}mv_camera.webp" alt="" draggable="false">` : ''}
+  </div></div>
+  <button type="button" class="rmb-close" aria-label="關閉走位編排">${fa('fa-arrow-left')}<span>回 CD 盒</span></button>
+  <div class="rmb-mon">${ART ? `<img class="rmb-mon-img" src="${ART}mv_monitor.webp" alt="" draggable="false">` : ''}
+    <div class="rmb-cam" data-s="cam"><div class="rmb-cam-in" data-s="camin"></div><p class="rmb-mon-top"><i></i><b data-s="monmode"></b><span data-s="monsec"></span></p></div>
+    <button type="button" class="rmb-knob" data-a="knob" aria-label="換鏡頭"></button>
+    <p class="rmb-mon-lbl">鏡頭 <b data-s="camcap"></b></p>
+    <div class="rmb-chips" data-s="cams" hidden></div>
+  </div>
+  <button type="button" class="rmb-cliptab" data-a="clip">${fa('fa-clipboard')}場記本</button>
+  <div class="rmb-clip">${ART ? `<img class="rmb-clip-img" src="${ART}mv_clip.webp" alt="" draggable="false">` : ''}
+    <div class="rmb-paper">
+      <h3>場記本</h3>
+      <label class="rmb-sel"><span>場景</span><select data-s="scene" aria-label="MV 場景">${SCENES.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="gen">這首歌生成的</option></select></label>
+      ${o.genScene ? `<button type="button" class="rmb-btn is-gen" data-a="gen">${fa('fa-wand-magic-sparkles')}照這首歌生成（1 通）</button>` : ''}
+      <label class="rmb-sel"><span>套隊形</span><select data-s="preset" aria-label="套一個隊形"><option value="">挑一個…</option>${Object.keys(PRESETS).map(k => `<option>${k}</option>`).join('')}<option value="__prev">照上一段</option></select></label>
       <div class="rmb-checks" data-s="checks"></div>
+      <p class="rmb-score" data-s="score"></p>
     </div>
   </div>
-  <div class="rmb-foot">
-    <label class="rmb-sel"><span>場景</span><select data-s="scene" aria-label="MV 場景">${SCENES.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="gen">這首歌生成的</option></select></label>
-    ${o.genScene ? `<button type="button" class="rmb-btn" data-a="gen">${fa('fa-wand-magic-sparkles')}照這首歌生成（1 通）</button>` : ''}
-    <label class="rmb-sel"><span>套隊形</span><select data-s="preset" aria-label="套一個隊形"><option value="">挑一個…</option>${Object.keys(PRESETS).map(k => `<option>${k}</option>`).join('')}<option value="__prev">照上一段</option></select></label>
-    <span class="rmb-score" data-s="score"></span>
-    <button type="button" class="rmb-btn" data-a="one">${fa('fa-play')}預覽這段</button>
-    <button type="button" class="rmb-btn" data-a="all">${fa('fa-film')}整首預覽</button>
-    <button type="button" class="rmb-btn is-gold" data-a="save">${fa('fa-check')}存起來</button>
+  <div class="rmb-strip">
+    <div class="rmb-pv"><button type="button" class="rmb-btn is-pv" data-a="one">${fa('fa-play')}預演</button><button type="button" class="rmb-btn is-all" data-a="all">${fa('fa-film')}整首</button></div>
+    <div class="rmb-secs" data-s="secs"></div>
+    <button type="button" class="rmb-slate" data-a="save" aria-label="存分鏡">${ART ? `<img src="${ART}mv_slate.webp" alt="" draggable="false">` : ''}<b>${fa('fa-check')}存分鏡</b></button>
   </div>
+  <small class="rmb-tip">拖人＝站位・拖小圓點＝怎麼繞過去（雙擊改回直走）・點一下人＝這段 C 位</small>
 </div>`;
         host.appendChild(root);
         const $ = (k) => root.querySelector(`[data-s="${k}"]`);
-        const floor = $('floor'), camIn = $('camin'), NS = 'http://www.w3.org/2000/svg';
+        const floor = $('floor'), paths = $('paths'), handles = $('handles'), ppl = $('ppl'), camIn = $('camin'), NS = 'http://www.w3.org/2000/svg';
         const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
-        const fx = (x) => x * 400, fy = (y) => 12 + y * 258;
+        // 片場一點（0～1 的地板座標）↔ 照片上的位置（照片寬高的比例）。反過來沒有公式，用牛頓法從現在的位置找回去（透視只差一點點，幾步就收）
+        const SX = 1000, SY = 667, PX = (q) => [q.x * SX, q.y * SY];
+        function invFrac(fx, fy, p0) {
+            let p = (p0 || [0.5, 0.5]).slice();
+            for (let k = 0; k < 8; k++) {
+                const f = toFrac(p), e = 0.002, fa = toFrac([p[0] + e, p[1]]), fb = toFrac([p[0], p[1] + e]);
+                const a = (fa.x - f.x) / e, b = (fb.x - f.x) / e, c = (fa.y - f.y) / e, d = (fb.y - f.y) / e, det = a * d - b * c;
+                if (!det) break;
+                const rx = fx - f.x, ry = fy - f.y;
+                p = [clamp(p[0] + (d * rx - b * ry) / det, 0.03, 0.97), clamp(p[1] + (-c * rx + a * ry) / det, 0.02, 0.97)];
+            }
+            return p;
+        }
+        const DOLL = {};
+        if (o.dollSvg) members.forEach(m => Promise.resolve(o.dollSvg(m)).then(svg => { if (!svg || !alive) return; DOLL[m.id] = svg; const d = ppl.querySelector(`[data-m="${m.id}"] .rmb-man-doll`); if (d) d.innerHTML = svg; }).catch(() => {}));
 
         async function loadScene() {
             const sc = block.scene || {};
@@ -204,48 +233,47 @@
             try { u = o.sceneUrl ? await o.sceneUrl(sc) : ''; } catch (e) { u = ''; }
             if (!u) u = (SCENES.find(x => x.id === sc.id) || SCENES[0]).url;
             sceneUrl = u;
+            $('bg').src = u;
             const bg = camIn.querySelector('.rmb-cam-bg');
             if (bg) bg.src = u;
+            paintSecs();
         }
+        // 片場：這段每個人站哪（腳下打 X、C 位一圈金光）、從上一段怎麼走過來（虛線＋小圓點）、攝影機照向哪
         function paintFloor() {
-            floor.innerHTML = '';
-            el('rect', { x: 0, y: 0, width: 400, height: 300, fill: '#2a1d26' }, floor);
-            for (let x = 40; x < 400; x += 40) el('line', { x1: x, y1: 0, x2: x, y2: 278, stroke: '#f3e6df', opacity: 0.07 }, floor);
-            for (let y = 40; y < 278; y += 40) el('line', { x1: 0, y1: y, x2: 400, y2: y, stroke: '#f3e6df', opacity: 0.07 }, floor);
-            el('rect', { x: 0, y: 278, width: 400, height: 22, fill: '#140b14' }, floor);
+            paths.innerHTML = ''; handles.innerHTML = '';
             const f = posAt(block, secs, cur, ids, faceId), b = secOf(block, secs[cur]);
-            // 鏡頭：俯視圖底下那台，照這段的鏡頭對著哪
-            const ct = camTarget(block, secs[cur], ids, faceId, (id) => ({ x: f[id][0], y: f[id][1] }), 0) || { s: 1.12, x: 0.5, y: 0.5 };
-            const cx = fx(clamp(ct.x, 0.05, 0.95)), cw = 70 / ct.s;
-            el('polygon', { points: `${cx},${fy(clamp(ct.y, 0, 0.95)) - 6} ${cx - cw},290 ${cx + cw},290`, fill: '#f5d27a', opacity: 0.16 }, floor);
-            el('rect', { x: cx - 16, y: 281, width: 32, height: 16, rx: 3, fill: '#f5d27a' }, floor);
-            const ct2 = el('text', { x: cx, y: 293, 'text-anchor': 'middle', fill: '#3b2a4a', 'font-size': 11 }, floor); ct2.textContent = '鏡頭';
+            const corner = [[0, 0], [1, 0], [1, 1], [0, 1]].map(q => PX(toFrac(q)));
+            el('polygon', { points: corner.map(q => q.join(',')).join(' '), fill: '#f5d27a08', stroke: '#f5d27a', 'stroke-opacity': 0.25, 'stroke-dasharray': '6 6', 'vector-effect': 'non-scaling-stroke' }, paths);
+            const ct = camTarget(block, secs[cur], ids, faceId, (id) => { const q = toFrac(f[id]); return { x: q.x, y: q.y - tall(q.y) * 0.5 }; }, 0) || { s: 1.12, x: 0.5, y: 0.5 };
+            const lens = [430, 0.66 * SY], tx = clamp(ct.x, 0.04, 0.96) * SX, ty = clamp(ct.y, 0.1, 0.9) * SY, w = 260 / clamp(ct.s || 1.12, 1, 2.6);
+            el('polygon', { points: `${lens[0]},${lens[1]} ${tx - w},${ty} ${tx + w},${ty}`, fill: '#f5d27a', opacity: 0.13 }, paths);
+            el('polygon', { points: `${lens[0]},${lens[1]} ${tx - w},${ty} ${tx + w},${ty}`, fill: 'none', stroke: '#f5d27a', 'stroke-opacity': 0.5, 'vector-effect': 'non-scaling-stroke' }, paths);
             if (cur > 0) {
                 const pf = posAt(block, secs, cur - 1, ids, faceId);
-                ids.forEach(id => el('circle', { cx: fx(pf[id][0]), cy: fy(pf[id][1]), r: 13, fill: col(id), opacity: 0.25, stroke: '#fff', 'stroke-dasharray': '3 3' }, floor));
                 ids.forEach(id => {
-                    const a = pf[id], z = f[id], w = b && b.bend && b.bend[id], mid = w || [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
-                    if (!w && dist(a, z) < 0.04) return;   // 這段沒換位置：沒有路線可以繞
-                    el('polyline', { points: [a, mid, z].map(p => fx(p[0]) + ',' + fy(p[1])).join(' '), fill: 'none', stroke: col(id), 'stroke-width': 2, 'stroke-dasharray': '5 4' }, floor);
-                    const h = el('circle', { cx: fx(mid[0]), cy: fy(mid[1]), r: w ? 8 : 6, fill: '#fff', stroke: col(id), 'stroke-width': 2, class: 'rmb-bend' }, floor);
+                    const a = pf[id], z = f[id], wv = b && b.bend && b.bend[id], mid = wv || [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
+                    if (!wv && dist(a, z) < 0.04) return;   // 這段沒換位置：沒有路線可以繞
+                    const A = PX(toFrac(a)), M = PX(toFrac(mid)), Z = PX(toFrac(z));
+                    el('circle', { cx: A[0], cy: A[1], r: 9, fill: col(id), opacity: 0.35, stroke: '#fff', 'stroke-dasharray': '3 3', 'vector-effect': 'non-scaling-stroke' }, paths);
+                    el('polyline', { points: [A, M, Z].map(q => q.join(',')).join(' '), fill: 'none', stroke: '#f5d27a', 'stroke-width': 3, 'stroke-dasharray': '10 8', 'vector-effect': 'non-scaling-stroke' }, paths);
+                    const h = el('circle', { cx: M[0], cy: M[1], r: wv ? 8 : 6, fill: '#fff', stroke: col(id), 'stroke-width': 3, class: 'rmb-bend', 'vector-effect': 'non-scaling-stroke' }, handles);   // 小圓點放在人上面一層，被人擋住也點得到
                     h.dataset.bend = id;
                 });
             }
-            const c = centerAt(block, secs, cur, ids, faceId);
-            ids.forEach(id => {
-                const g = el('g', { class: 'rmb-man' }, floor); g.dataset.m = id;
-                if (id === c) el('circle', { cx: fx(f[id][0]), cy: fy(f[id][1]), r: 22, fill: 'none', stroke: '#e8b04a', 'stroke-width': 3 }, g);
-                el('circle', { cx: fx(f[id][0]), cy: fy(f[id][1]), r: 17, fill: col(id), stroke: '#fff', 'stroke-width': 2 }, g);
-                const t = el('text', { x: fx(f[id][0]), y: fy(f[id][1]) + 5, 'text-anchor': 'middle', fill: '#fff', 'font-size': short(id).length > 1 ? 11 : 15 }, g); t.textContent = short(id);
-            });
+            const c = centerAt(block, secs, cur, ids, faceId), sing = singOf(secs[cur]);
+            ppl.innerHTML = ids.slice().sort((x, y) => f[x][1] - f[y][1]).map(id => {
+                const q = toFrac(f[id]), h = tall(q.y);
+                return `<div class="rmb-man${id === c ? ' is-c' : ''}${sing.includes(id) ? ' is-sing' : ''}" data-m="${esc(id)}" style="--x:${(q.x * 100).toFixed(2)}%;--y:${(q.y * 100).toFixed(2)}%;--h:${(h * 100 * 1.1).toFixed(2)}%;--c:${col(id)}"><span class="rmb-man-x"></span><span class="rmb-man-doll">${DOLL[id] || `<i class="rmb-man-blob">${esc(short(id))}</i>`}</span><b class="rmb-man-n">${esc(short(id))}</b>${id === c ? '<em class="rmb-man-c">C 位</em>' : ''}</div>`;
+            }).join('');
         }
-        // 鏡頭畫面：場景圖＋每人一個代表（站得越前越大），照這段的鏡頭放大、移過去
+        const singOf = (s) => Array.isArray(s.sing) ? s.sing : s.sing === 'all' ? ids : [];
+        // 監看螢幕：場景圖＋每人一個代表（站得越前越大），照這段的鏡頭放大、移過去；旋鈕底下寫現在是哪種鏡頭
         function paintCam() {
             const f = posAt(block, secs, cur, ids, faceId), s = secs[cur];
             if (!camIn.querySelector('.rmb-cam-bg')) camIn.innerHTML = `<img class="rmb-cam-bg" alt="" draggable="false"${sceneUrl ? ` src="${esc(sceneUrl)}"` : ''}><div class="rmb-cam-ppl"></div>`;
-            const ppl = camIn.querySelector('.rmb-cam-ppl'), sing = Array.isArray(s.sing) ? s.sing : s.sing === 'all' ? ids : [];
+            const cp = camIn.querySelector('.rmb-cam-ppl'), sing = singOf(s);
             const c = centerAt(block, secs, cur, ids, faceId);
-            ppl.innerHTML = ids.slice().sort((a, b) => f[a][1] - f[b][1]).map(id => {
+            cp.innerHTML = ids.slice().sort((a, b) => f[a][1] - f[b][1]).map(id => {
                 const p = toFrac(f[id]), h = tall(p.y);
                 return `<span class="rmb-cam-man${sing.includes(id) ? ' is-sing' : ''}${id === c ? ' is-c' : ''}" style="--x:${(p.x * 100).toFixed(2)}%;--y:${(p.y * 100).toFixed(2)}%;--h:${(h * 100).toFixed(2)}%;--c:${col(id)}"><i>${esc(short(id))}</i></span>`;
             }).join('');
@@ -253,8 +281,10 @@
             const t = ct || (s.k === 'v1' || s.k === 'v2' ? (() => { const w = sing.length ? sing : ids, ps = w.map(id => { const p = toFrac(f[id]); return { x: p.x, y: p.y - tall(p.y) * 0.55 }; }); return { s: w.length === 1 ? 2.1 : 1.45, x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: ps.reduce((a, p) => a + p.y, 0) / ps.length }; })() : { s: 1.12, x: 0.5, y: 0.55 });
             const sc = clamp(t.s, 1, 2.6), tx = clamp(0.5 - t.x * sc, 1 - sc, 0), ty = clamp(0.5 - t.y * sc, 1 - sc, 0);
             camIn.style.setProperty('--s', sc.toFixed(3)); camIn.style.setProperty('--tx', (tx * 100).toFixed(2) + '%'); camIn.style.setProperty('--ty', (ty * 100).toFixed(2) + '%');
-            const b = secOf(block, s), mode = b ? (b.cam | 0) : 0;
-            $('camcap').textContent = '鏡頭：' + (mode ? CAMS[mode] : '自動（' + (s.k === 'v1' || s.k === 'v2' ? '跟唱的人' : '全景') + '）') + (mode === 4 ? '・在這格拖、滾輪拉近' : '');
+            const b = secOf(block, s), mode = b ? (b.cam | 0) : 0, auto = s.k === 'v1' || s.k === 'v2' ? '跟唱的人' : '全景';
+            $('camcap').textContent = mode ? CAMS[mode] : '自動（' + auto + '）';
+            $('monmode').textContent = mode ? CAMS[mode] : auto;
+            $('monsec').textContent = s.name + (ids.length > 1 ? '・C 位 ' + nm(c) : '') + (mode === 4 ? '・在這格拖、滾輪拉近' : '');
             $('cam').classList.toggle('is-hand', mode === 4);
         }
         function paintSide() {
@@ -263,11 +293,14 @@
             const cs = checks(block, secs, cur, ids, faceId, nm), c = centerAt(block, secs, cur, ids, faceId);
             $('checks').innerHTML = `<p class="rmb-ck-h"><b>${esc(secs[cur].name)}</b>　C 位：${esc(nm(c))}</p>` + cs.map(x => `<p class="${x.ok ? 'is-ok' : 'is-bad'}">${fa(x.ok ? 'fa-check' : 'fa-xmark')}${esc(x.t)}</p>`).join('');
         }
+        // 分鏡條：每段一格縮圖（場景＋每個人一個點），底下段落名和狀態
         function paintSecs() {
             $('secs').innerHTML = secs.map((s, i) => {
                 const cs = checks(block, secs, i, ids, faceId), bad = cs.filter(x => !x.ok).length, own = !!block.secs[s.key];
                 const who = s.sing === 'all' ? '全員' : Array.isArray(s.sing) ? s.sing.map(short).join('、') + ' 唱' : '沒人唱';
-                return `<button type="button" class="rmb-sec${i === cur ? ' is-on' : ''}" data-sec="${i}"><b>${esc(s.name)}</b><small>${esc(who)}・${own ? (bad ? `<em class="is-bad">${bad} 個問題</em>` : '<em class="is-ok">OK</em>') : '照上一段'}</small></button>`;
+                const f = posAt(block, secs, i, ids, faceId), c = centerAt(block, secs, i, ids, faceId);
+                const dots = ids.map(id => { const q = toFrac(f[id]); return `<i style="--x:${(q.x * 100).toFixed(1)}%;--y:${(q.y * 100).toFixed(1)}%;--c:${col(id)}"${id === c ? ' class="is-c"' : ''}></i>`; }).join('');
+                return `<button type="button" class="rmb-sec${i === cur ? ' is-on' : ''}" data-sec="${i}"><span class="rmb-sec-pic">${sceneUrl ? `<img src="${esc(sceneUrl)}" alt="" draggable="false">` : ''}${dots}</span><b>${esc(s.name)}</b><small>${esc(who)}・${own ? (bad ? `<em class="is-bad">${bad} 個問題</em>` : '<em class="is-ok">OK</em>') : '照上一段'}</small></button>`;
             }).join('');
             const on = $('secs').querySelector('.is-on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
@@ -276,7 +309,7 @@
 
         // ── 拖人、拖路線點、點人＝C 位
         let drag = null;
-        const pt = (e) => { const r = floor.getBoundingClientRect(), vb = Math.min(r.width / 400, r.height / 300), ox = (r.width - 400 * vb) / 2, oy = (r.height - 300 * vb) / 2; const X = (e.clientX - r.left - ox) / vb, Y = (e.clientY - r.top - oy) / vb; return [clamp(X / 400, 0.03, 0.97), clamp((Y - 12) / 258, 0.02, 0.97)]; };
+        const pt = (e, p0) => { const r = floor.getBoundingClientRect(); return invFrac((e.clientX - r.left) / (r.width || 1), (e.clientY - r.top) / (r.height || 1), p0); };
         floor.addEventListener('pointerdown', (e) => {
             const g = e.target.closest('[data-m], [data-bend]');
             if (!g) return;
@@ -288,7 +321,7 @@
             if (!drag) return;
             if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true;
             if (!drag.moved) return;
-            const b = ensure(cur), p = pt(e);
+            const b = ensure(cur), p = pt(e, drag.m ? b.pos[drag.m] : b.bend[drag.b]);
             if (drag.m) b.pos[drag.m] = p; else b.bend[drag.b] = p;
             dirty = true; paintFloor(); paintCam();
         });
@@ -333,10 +366,13 @@
         root.addEventListener('click', async (e) => {
             const t = e.target;
             const sb = t.closest('[data-sec]'); if (sb) { cur = +sb.dataset.sec; paint(); return; }
-            const cb = t.closest('[data-cam]'); if (cb) { const b = ensure(cur); b.cam = +cb.dataset.cam; dirty = true; paint(); return; }
+            const cb = t.closest('[data-cam]'); if (cb) { const b = ensure(cur); b.cam = +cb.dataset.cam; dirty = true; $('cams').hidden = true; paint(); return; }
+            const pk = root.querySelector('.rmb-chips'); if (pk && !pk.hidden && !t.closest('.rmb-chips, .rmb-knob')) pk.hidden = true;   // 鏡頭單子開著：點別處收起來
             if (t.closest('.rmb-close')) { close(); return; }
             const a = t.closest('[data-a]'); if (!a) return;
             const k = a.dataset.a;
+            if (k === 'knob') { $('cams').hidden = !$('cams').hidden; return; }
+            if (k === 'clip') { root.classList.toggle('is-clip'); return; }
             if (k === 'one' || k === 'all') { if (o.onPreview) o.onPreview(JSON.parse(JSON.stringify(block)), k === 'one' ? secs[cur].key : ''); return; }
             if (k === 'save') { const r = score(block, secs, ids, faceId); if (o.onSave) o.onSave(JSON.parse(JSON.stringify(block)), r); dirty = false; return; }
             if (k === 'gen' && o.genScene && !busy) {
@@ -353,6 +389,7 @@
             alive = false; root.remove(); if (o.onClose) o.onClose();
         }
         loadScene().then(() => { if (alive) paintCam(); });
+        requestAnimationFrame(() => { const sb = $('stagebox'); if (sb && sb.scrollWidth > sb.clientWidth) sb.scrollLeft = (sb.scrollWidth - sb.clientWidth) / 2; });   // 手機直的：片場比窗寬，一開始對著中間
         paint();
         return { close, get _block() { return block; }, get _secs() { return secs; } };   // _block、_secs：測試用
     }

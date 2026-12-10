@@ -1987,7 +1987,8 @@
         S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
         const mine = S, faceId = mv.center || (sv.parts && sv.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
         triSay('一段一個隊形。誰站哪、怎麼走過去、鏡頭怎麼拍，你來排。');
-        S.mbOn = BLK.open(S.el, { song: sv, lyrics: lyricsOf(sv), secKey, members: mvCrew(sv), faceId, block: mv.block || null, sceneUrl: mvSceneUrl,
+        S.mbOn = BLK.open(S.el, { song: sv, lyrics: lyricsOf(sv), secKey, members: mvCrew(sv), faceId, block: mv.block || null, sceneUrl: mvSceneUrl, art: SF + 'studio_v1/',
+            dollSvg: async (m) => { const ch = await costumeChar(m, faceId); try { return ch ? ch.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' }) : ''; } catch (e) { return ''; } },
             genScene: () => mvSceneGen(sv), esc: S.esc, fa: S.fa, toast: S.toast, onClose: () => { if (S === mine) { S.mbOn = null; act5(S.five.blob, sv, true); } },
             onPreview: (block, key) => mvPlay(sv, { block, startKey: key, preview: true }),
             onSave: (block, sc) => {
