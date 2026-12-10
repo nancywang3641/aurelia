@@ -558,6 +558,7 @@
             }
         } catch (e) {
             rec.error = String((e && e.message) || e).slice(0, 120);
+            console.warn('[CafeStaff] 這班沒上成', rec.error);
             if (!committed) done = [];   // 沒上成：這批客人留給下一班
         }
         try {
@@ -666,9 +667,18 @@
             '店員同時是經理：會看雇來的員工的體力、心情、好感，自己誇獎、請吃或放他一天假（跟人手・排班那幾顆一樣，一天一次，請吃從書咖帳戶扣）；加薪、扣薪、上課、開除照舊由你決定。他也會看菜單賣況，留下「下架」「多備一批」的建議，你按了才會做。這些都在同一次上班裡，不另外用額度。\n' +
             '小機會把值班的事記進自己的經歷簿，之後聊天還記得；故事角色的值班紀錄只留在店裡。\n' +
             '奧瑞亞關著的時候不會上班；下次打開時，錯過的班次只會補一班。\n' +
-            '若打開「讓他自己排」：他每次下班後會自己排下一次的上班時間（一天最多六個），並給自己留一張交接條。' } });
+            '若打開「自動排班」：他每次下班後會自己排下一次的上班時間（一天最多六個），並給自己留一張交接條。' } });
     } catch (e) {}
-    let _pickerOpen = false, _lastCands = null;
+    let _pickerOpen = false, _lastCands = null, _pickTab = '';
+    // 換店員的名單：小機／宿舍住戶／跑團角色分三頁，一次只攤一頁（跑團角色多的時候整串攤開會把頁面撐很長），跑團角色多了給一格搜尋
+    const PICK_TABS = [['xiaoji', '小機', '還沒有收下小機'], ['dorm', '宿舍住戶', '宿舍還沒有住戶'], ['guest', '跑團角色', '還沒有跑團角色']];
+    const PICK_SEARCH_MIN = 9;
+    function _pickTabOf(c, pick) {
+        if (PICK_TABS.some(t => t[0] === _pickTab)) return _pickTab;
+        if (pick && c[pick.type] && c[pick.type].length) return pick.type;
+        const t = PICK_TABS.find(x => (c[x[0]] || []).length);
+        return t ? t[0] : 'xiaoji';
+    }
     function _pad(n) { return String(n).padStart(2, '0'); }
     function _faceFallback(x) { return x.type === 'xiaoji' || x.type === 'dorm' ? '<i class="fa-solid fa-paw"></i>' : esc(String(x.name || '?').slice(0, 1)); }
     function _faceImg(x, url) { return '<img alt="" class="' + (x.type === 'xiaoji' || x.type === 'dorm' ? 'is-px' : '') + '" src="' + esc(url) + '">'; }
@@ -689,8 +699,11 @@
             '.ocs-acts{display:flex;gap:6px;flex-wrap:wrap;}.ocs-acts button{padding:5px 11px;border:1px solid #d3bf9f;border-radius:9px;background:rgba(255,255,255,.6);color:#6a4b30;font-size:11px;cursor:pointer;}' +
             '.ocs-hint{color:#9b8267;font-size:12px;line-height:1.6;}' +
             '.ocs-picker{margin:0 0 10px;padding:9px;border:1px solid rgba(194,164,124,.5);border-radius:12px;background:rgba(255,253,248,.6);}' +
-            '.ocs-glabel{margin:2px 2px 6px;color:#7e5b39;font-size:11px;font-weight:800;}.ocs-gnone{color:#a18465;font-size:11px;margin:0 2px 8px;}' +
-            '.ocs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;margin-bottom:8px;}' +
+            '.ocs-gnone{color:#a18465;font-size:11px;margin:4px 2px 2px;}.ocs-gnone[hidden],.ocs-cand[hidden]{display:none;}' +
+            '.ocs-ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 8px;}.ocs-ptab{min-height:34px;border:1px solid #dcc9aa;border-radius:8px;background:rgba(255,255,255,.55);color:#735437;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;}.ocs-ptab small{margin-left:4px;font-size:10px;opacity:.75;}.ocs-ptab.on{background:#8a5c34;border-color:#8a5c34;color:#fff8ed;}' +
+            '.ocs-psearch{width:100%;box-sizing:border-box;min-height:34px;margin:0 0 8px;padding:4px 10px;border:1px solid #d8c3a1;border-radius:8px;background:#fffaf2;color:#5a4634;font:inherit;font-size:16px;outline:none;}.ocs-psearch:focus{border-color:#8a5c34;box-shadow:0 0 0 2px rgba(138,92,52,.18);}' +
+            // 格子區自己捲、最高約三排，名單長也不撐長整頁
+            '.ocs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;max-height:252px;overflow-y:auto;scrollbar-width:thin;}' +
             '.ocs-cand{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 4px;border:1px solid #dcc9aa;border-radius:10px;background:rgba(255,255,255,.55);color:#5a4030;cursor:pointer;min-width:0;font:inherit;}.ocs-cand.is-cur{border-color:#8a5c34;background:#f2dfc6;}' +
             '.ocs-cface{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#efe3d2;color:#8a5c34;font-weight:800;}' +
             '.ocs-cname{font-size:11px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.ocs-cand small{font-size:9px;color:#a18465;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
@@ -726,15 +739,17 @@
         const item = x => '<button class="ocs-cand' + ((x.id || x.key) === cur ? ' is-cur' : '') + '" data-ocs="choose" data-type="' + x.type + '" data-id="' + esc(x.id || x.key) + '">' +
             '<span class="ocs-cface" data-cface="' + esc(x.type + ':' + (x.id || x.key)) + '">' + _faceFallback(x) + '</span><span class="ocs-cname">' + esc(x.name) + '</span>' +
             (x.story ? '<small>' + esc(x.story) + '</small>' : '') + '</button>';
-        const group = (label, list, none) => '<div class="ocs-glabel">' + label + '</div>' + (list.length ? '<div class="ocs-grid">' + list.map(item).join('') + '</div>' : '<div class="ocs-gnone">' + none + '</div>');
-        return '<div class="ocs-picker">' + group('小機', c.xiaoji, '還沒有收下小機') + group('宿舍住戶', c.dorm, '宿舍還沒有住戶') + group('跑團角色', c.guest, '還沒有跑團角色') + '</div>';
+        const tab = _pickTabOf(c, pick), T = PICK_TABS.find(x => x[0] === tab), list = c[tab] || [];
+        return '<div class="ocs-picker"><div class="ocs-ptabs" role="tablist">' + PICK_TABS.map(t => '<button type="button" role="tab" class="ocs-ptab' + (t[0] === tab ? ' on' : '') + '" aria-selected="' + (t[0] === tab) + '" data-ocs="ptab" data-tab="' + t[0] + '">' + t[1] + '<small>' + (c[t[0]] || []).length + '</small></button>').join('') + '</div>' +
+            (list.length >= PICK_SEARCH_MIN ? '<input class="ocs-psearch" type="search" placeholder="搜尋名字或故事" aria-label="搜尋名字或故事">' : '') +
+            (list.length ? '<div class="ocs-grid">' + list.map(item).join('') + '</div><div class="ocs-gnone" data-none hidden>沒有符合的人</div>' : '<div class="ocs-gnone">' + T[2] + '</div>') + '</div>';
     }
     function _shiftHtml(r) {
         const d = new Date(r.at);
         const when = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + _pad(d.getHours()) + ':' + _pad(d.getMinutes());
         const sum = r.error ? '沒上成' : r.quiet ? '沒有客人' : '客人 ' + r.visits + ' 位・+' + r.earned + ' PT';
         let h = '<div class="ocs-shift' + (r.error ? ' is-err' : r.quiet ? ' is-quiet' : '') + '"><div class="ocs-shead"><b>' + when + '</b>・' + esc(r.staff && r.staff.name) + '<span class="ocs-ssum">' + sum + '</span></div>';
-        if (r.error) h += '<div class="ocs-err">' + esc(r.error) + '</div>';
+        if (r.error) h += '<div class="ocs-err">店員沒有來上班，等一下再叫一次。</div>';   // 原因（連線、接口）存在 r.error，只在主控台看
         (r.incidents || []).forEach(x => {
             h += '<div class="ocs-inc"><i class="fa-solid fa-bolt"></i><span>' + esc(x.who) + esc((INCIDENTS[x.kind] || {}).label || '') + ' → ' + esc(x.label) + (x.say ? '「' + esc(x.say) + '」' : '') + '</span>' +
                 (x.pt ? '<b class="' + (x.pt < 0 ? 'neg' : 'pos') + '">' + (x.pt > 0 ? '+' : '') + x.pt + '</b>' : '') + '</div>';
@@ -775,7 +790,7 @@
             const label = missing ? '找不到他' : busy ? '上班中…' : st.on ? '值班中' : '休息中';
             h += '<div class="ocs-frame ' + cls + '"><span class="ocs-face" data-face>' + _faceFallback(pick) + '</span><span class="ocs-fname">' + esc(pick.name) + '</span></div>' +
                 '<div class="ocs-side"><span class="ocs-state ' + cls + '">' + label + '</span><div class="ocs-acts"><button data-ocs="pick">' + (_pickerOpen ? '收起名單' : '換人') + '</button>' +
-                '<button data-ocs="toggle">' + (st.on ? '讓他休息' : '叫他上班') + '</button></div></div>';
+                '<button data-ocs="toggle">' + (st.on ? '休息' : '上班') + '</button></div></div>';
         }
         h += '</div>';
         if (_pickerOpen && cands) h += _pickerHtml(cands, pick);
@@ -784,10 +799,10 @@
                 st.times.map(t => '<span class="ocs-time">' + t + '<button data-ocs="del" data-t="' + t + '" aria-label="刪掉 ' + t + '"><i class="fa-solid fa-xmark"></i></button></span>').join('') +
                 (st.times.length ? '' : '<span class="ocs-none">還沒排</span>') +
                 (st.times.length < 6 ? '<button class="ocs-add" data-ocs="add" aria-label="加一個時間"><i class="fa-solid fa-plus"></i></button>' : '') + '</div>' +
-                '<div class="ocs-row"><span>讓他自己排</span><button class="ocs-switch" role="switch" aria-checked="' + (st.selfPlan ? 'true' : 'false') + '" data-ocs="self"><i></i></button></div>' +
+                '<div class="ocs-row"><span>自動排班</span><button class="ocs-switch" role="switch" aria-checked="' + (st.selfPlan ? 'true' : 'false') + '" data-ocs="self"><i></i></button></div>' +
                 (st.by === 'self' ? '<div class="ocs-by"><i class="fa-solid fa-pen"></i> 他自己排的</div>' : '') +
                 (st.note ? '<p class="ocs-note"><i class="fa-solid fa-note-sticky"></i><span>' + esc(st.note) + '</span></p>' : '') +
-                '<button class="oc-action" data-ocs="now"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="fa-solid fa-spinner fa-spin"></i> 上班中…' : '<i class="fa-solid fa-bell-concierge"></i> 現在叫他上班') + '</button></div>';
+                '<button class="oc-action" data-ocs="now"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="fa-solid fa-spinner fa-spin"></i> 上班中…' : '<i class="fa-solid fa-bell-concierge"></i> 立刻上班') + '</button></div>';
         }
         // 🧑‍💼 經理留給老闆的菜單建議：老闆按了才真的下架／備料
         const advice = (st.advice || []).filter(a => menuNow.some(m => m.id === a.menuId));
@@ -802,14 +817,22 @@
         const wrap = body.querySelector('.ocs-wrap');
         const rr = () => renderTab(body);
         if (pick) { const f = wrap.querySelector('[data-face]'); faceOf(pick).then(u => { if (u && f && f.isConnected) f.innerHTML = _faceImg(pick, u); }); }
-        if (_pickerOpen && cands) [].concat(cands.xiaoji, cands.dorm, cands.guest).forEach(x => {
+        if (_pickerOpen && cands) (cands[_pickTabOf(cands, pick)] || []).forEach(x => {   // 只畫攤開那一頁的臉
             faceOf(x).then(u => { const id = x.type + ':' + (x.id || x.key); const el = [].find.call(wrap.querySelectorAll('[data-cface]'), e => e.getAttribute('data-cface') === id); if (u && el) el.innerHTML = _faceImg(x, u); });
+        });
+        const ps = wrap.querySelector('.ocs-psearch');
+        if (ps) ps.addEventListener('input', () => {
+            const q = ps.value.trim().toLowerCase();
+            let n = 0;
+            wrap.querySelectorAll('.ocs-picker .ocs-cand').forEach(el => { const hit = !q || el.textContent.toLowerCase().indexOf(q) >= 0; el.hidden = !hit; if (hit) n++; });
+            const none = wrap.querySelector('.ocs-picker [data-none]'); if (none) none.hidden = n > 0;
         });
         wrap.addEventListener('click', async ev => {
             const b = ev.target.closest('[data-ocs]');
             if (!b || !wrap.contains(b)) return;
             const act = b.dataset.ocs;
-            if (act === 'pick') { _pickerOpen = !_pickerOpen; return rr(); }
+            if (act === 'pick') { _pickerOpen = !_pickerOpen; _pickTab = ''; return rr(); }
+            if (act === 'ptab') { _pickTab = b.dataset.tab; return rr(); }
             if (act === 'choose') {
                 const list = _lastCands ? [].concat(_lastCands.xiaoji, _lastCands.dorm || [], _lastCands.guest) : [];
                 const x = list.find(c => c.type === b.dataset.type && (c.id || c.key) === b.dataset.id);

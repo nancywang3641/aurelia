@@ -264,7 +264,8 @@
         s = await get();
         if (r && r.none) { paint('<div class="ocw-empty">書咖還沒有從故事來的客人。玩過故事以後，故事裡的人會來店裡，每週在這裡留下想吃的東西。</div>'); return; }
         if (s.week === thisWeek() && s.list.length) return showList();
-        paint('<div class="ocw-empty">這週的願望還沒收到（' + esc((r && r.why) || '沒有回應') + '）。<br><button class="ocw-retry"><i class="fa-solid fa-rotate"></i> 再收一次</button></div>');
+        if (r && r.why) console.warn('[CafeWish] 這週的願望沒收到：', r.why);   // 原因（連線、格式）只留在主控台，畫面上不放技術字
+        paint('<div class="ocw-empty">這週的願望還沒收到。<br><button class="ocw-retry"><i class="fa-solid fa-rotate"></i> 再收一次</button></div>');
         el.querySelector('.ocw-retry')?.addEventListener('click', () => renderInto(el, Object.assign({}, o, { retry: true })));
     }
     // 後廚上方那條：正在做哪一個願望，哪些條件已經對了

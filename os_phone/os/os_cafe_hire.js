@@ -1001,6 +1001,7 @@
             '.och-plan-btn{flex-shrink:0;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-plan-btn:hover{background:#f6ead8;}.och-plan-btn:disabled{opacity:.45;cursor:default;}' +
             '.och-shop{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;border-radius:10px;background:rgba(186,134,79,.08);color:#6d4425;font-size:11.5px;margin-bottom:8px;}.och-shop b{font-weight:800;}' +
             '.och-hyg{align-items:center;}.och-red{color:#a14444;font-weight:700;}.och-clean{margin-left:auto;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-clean:hover{background:#f6ead8;}.och-clean:disabled{opacity:.45;cursor:default;}' +
+            '.och-pic.has-ember{background-image:none!important;display:grid;place-items:end center;overflow:hidden;}.och-pic.has-ember>svg{display:block;width:100%;height:100%;}' +
             '@media (max-width:420px){.och-slot-main{flex-direction:column;}.och-pic{width:46px;height:68px;}}';
         doc.head.appendChild(st);
     }
@@ -1029,6 +1030,54 @@
             '經營：設備（大冰箱讓料多放一天、咖啡機讓補貨和出餐更快、裝潢讓店裡比較不容易髒）買了就一直在；這週的店內活動三選一，每週一換；清潔合約一週一簽，簽著的天數每天打烊有人來掃、清冰箱（蟲鼠還是要叫清潔公司）。' } });
     }
     function _picCls(x, uniform) { return uniform ? 'och-uni-' + (x.gender === 'm' ? 'm' : 'f') : 'och-look-' + x.look; }
+    // 🫧 跟大廳同一個小人：衣櫥拿得到（lobby_ember.js）就換成衣櫥畫的正面一格——上班的員工＝大廳櫃檯後面那兩位店員（staff-female／staff-male），
+    //   應徵者＝他自己那套衣服（look 就是衣櫥的常客長相）。拿不到衣櫥（網頁版、朋友的酒館）留著底下那張舊的靜態圖，不會空白。
+    //   畫好的 SVG 字串記住：每分鐘補算重畫時直接放回去，不先閃一下舊圖；同一個長相整個書咖只跟衣櫥要一次
+    const _emberSvg = new Map(), _emberDone = new Map();
+    function _emberIdOf(x, uniform) { return uniform ? (x.gender === 'm' ? 'staff-male' : 'staff-female') : (x.look || ''); }
+    function _picHtml(x, uniform, extra) {
+        const id = _emberIdOf(x, uniform), svg = id ? _emberDone.get(id) : '';
+        return '<span class="och-pic' + (extra ? ' ' + extra : '') + ' ' + _picCls(x, uniform) + (svg ? ' has-ember' : '') + '"' + (id ? ' data-ember="' + _esc(id) + '"' : '') + '>' + (svg || '') + '</span>';
+    }
+    function _emberFace(id) {
+        const E = win.LobbyEmber || window.LobbyEmber;
+        if (!id || !E || !E.look) return Promise.resolve('');
+        let p = _emberSvg.get(id);
+        if (!p) {
+            p = Promise.resolve(E.look(id)).then(v => {
+                let svg = '';
+                try { svg = v && v.c ? v.c.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' }) : ''; } catch (e) { svg = ''; }
+                if (svg) _emberDone.set(id, svg); else _emberSvg.delete(id);   // 沒做成（衣櫥正忙）不記，下次再要
+                return svg;
+            }, () => { _emberSvg.delete(id); return ''; });
+            _emberSvg.set(id, p);
+        }
+        return p;
+    }
+    function _paintEmber(root) {
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll('.och-pic[data-ember]:not(.has-ember)').forEach(el => {
+            const id = el.dataset.ember;
+            _emberFace(id).then(svg => {
+                if (!svg || !el.isConnected || el.classList.contains('has-ember')) return;
+                el.innerHTML = _emberDone.get(id) || svg;
+                el.classList.add('has-ember');
+                // 衣櫥那格四周留很多空（給動作、桌椅的位置）：第一次放進畫面時量一下人在哪，框貼著人裁，記住裁好的那份
+                const sv = el.querySelector('svg');
+                if (!sv || sv.dataset.fit) return;
+                try {
+                    const bb = sv.getBBox();
+                    if (bb.width > 0 && bb.height > 0) {
+                        const pad = Math.max(bb.width, bb.height) * 0.04;
+                        sv.setAttribute('viewBox', (bb.x - pad) + ' ' + (bb.y - pad) + ' ' + (bb.width + pad * 2) + ' ' + (bb.height + pad * 2));
+                        sv.setAttribute('preserveAspectRatio', 'xMidYMax meet');
+                        sv.dataset.fit = '1';
+                        _emberDone.set(id, sv.outerHTML);
+                    }
+                } catch (e) {}
+            });
+        });
+    }
     function _cardsHtml(x) { return '<span class="och-cards">' + (x.cards.pers || []).map(p => '<i class="och-card">' + _esc(p) + '</i>').join('') + '<i class="och-card och-exp">' + _esc(x.cards.exp) + '</i></span>'; }
     function _statusOf(s2, slot, m, b) {
         const now = Date.now(), today = b.dayNum(now), min = b.minOf(now);
@@ -1053,7 +1102,7 @@
         const today = b ? b.dayNum(Date.now()) : 0, bl = m.bossLog || {};
         const bossBtn = (act, icon, label) => '<button data-boss="' + act + '" data-slot="' + slot + '"' + (bl[act] === today ? ' disabled' : '') + '><i class="fa-solid ' + icon + '"></i> ' + label + '</button>';
         const persChip = v && !(m.cards.pers || []).includes(v.pers) ? '<i class="och-card">' + _esc(v.pers) + '</i>' : '';
-        return '<div class="och-slot"><span class="och-slot-label">' + lab + '</span><div class="och-slot-main"><span class="och-pic och-sm ' + _picCls(m, true) + '"></span>' +
+        return '<div class="och-slot"><span class="och-slot-label">' + lab + '</span><div class="och-slot-main">' + _picHtml(m, true, 'och-sm') +
             '<div class="och-info"><b class="och-name">' + _esc(m.name) + '</b>' + (persChip ? '<span class="och-cards">' + persChip + '</span>' : '') + _cardsHtml(m) +
             '<span class="och-wage">日薪 ' + tierPay + (v ? '（薪水' + v.tier + '）' : '') + '</span>' +
             '<span class="och-status ' + st.cls + '">' + st.text + '</span>' + (m.unpaid ? '<span class="och-status bad">欠薪 ' + m.unpaid + ' 天</span>' : '') +
@@ -1066,7 +1115,7 @@
                     const n = (m.train && m.train[k]) || 0;
                     return '<button data-train="' + k + '" data-slot="' + slot + '"' + (n >= TRAIN_COST.length ? ' disabled' : '') + '>' + TRAIN[k].name + (n >= TRAIN_COST.length ? '（上滿了）' : '（' + TRAIN_COST[n] + '）') + '</button>';
                 }).join('') + '</div>' : '') +
-            '<button class="och-fire" data-slot="' + slot + '"><i class="fa-solid fa-door-open"></i> 請他走</button></div>';
+            '<button class="och-fire" data-slot="' + slot + '"><i class="fa-solid fa-door-open"></i> 辭退</button></div>';
     }
     function _daysLeft(t) { return Math.max(1, Math.ceil((t - Date.now()) / DAY_MS)); }
     function _apHtml(a) {
@@ -1074,7 +1123,7 @@
         const ops = a.state === 'waiting'
             ? '<span class="och-left">等通知・還剩 ' + _daysLeft(a.expireAt) + ' 天</span><button class="och-btn" data-act="iv">看面試</button>'
             : '<span class="och-left">還剩 ' + _daysLeft(a.expireAt) + ' 天</span><button class="och-btn" data-act="iv">' + (asked ? '繼續面試' : '約面試') + '</button>';
-        return '<div class="och-ap" data-id="' + _esc(a.id) + '"><span class="och-pic ' + _picCls(a, false) + '"></span><div class="och-ap-main">' +
+        return '<div class="och-ap" data-id="' + _esc(a.id) + '">' + _picHtml(a, false) + '<div class="och-ap-main">' +
             '<div class="och-ap-top"><b class="och-name">' + _esc(a.name) + '</b><span class="och-wage">要日薪 ' + a.wage + '</span></div>' + _cardsHtml(a) +
             '<p class="och-resume">' + _esc(a.resume || '（履歷還在路上）') + '</p>' +
             '<div class="och-ap-ops">' + ops + '<button class="och-btn och-main" data-act="call"><i class="fa-solid fa-phone"></i> 打電話錄取</button></div></div></div>';
@@ -1183,6 +1232,7 @@
             : part === 'log' ? '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-broom"></i> 店況</span></div>' + hygHtml + planHtml + diaryHtml
             : teamHtml + hygHtml + planHtml + hireHtml + diaryHtml) +
             '</div>';
+        _paintEmber(body);
         body.scrollTop = keepY;
         const rerender = () => renderTab(body, part);
         body.querySelector('.och-post')?.addEventListener('click', async (e) => {
@@ -1245,7 +1295,7 @@
         body.querySelectorAll('.och-fire').forEach(btn => btn.addEventListener('click', async () => {
             const slot = btn.dataset.slot, m = s2.slots[slot];
             if (!m) return;
-            const ok = A && A.confirm ? await A.confirm('請' + m.name + '走嗎？' + SHIFT[slot].label + '會空出來。', { title: '請他走' }) : true;
+            const ok = A && A.confirm ? await A.confirm('辭退' + m.name + '？' + SHIFT[slot].label + '會空出來。', { title: '辭退', okText: '辭退' }) : true;
             if (!ok) return;
             await fire(slot);
             rerender();
@@ -1276,15 +1326,16 @@
         const left = ASK_MAX - (a.interview || []).length;
         body.innerHTML = '<div class="och-iv">' +
             '<button class="och-back"><i class="fa-solid fa-arrow-left"></i> 回徵人</button>' +
-            '<div class="och-iv-head"><span class="och-pic ' + _picCls(a, false) + '"></span><div class="och-info"><b class="och-name">' + _esc(a.name) + '</b>' + _cardsHtml(a) +
+            '<div class="och-iv-head">' + _picHtml(a, false) + '<div class="och-info"><b class="och-name">' + _esc(a.name) + '</b>' + _cardsHtml(a) +
             '<span class="och-wage">要日薪 ' + a.wage + '</span><p class="och-resume">' + _esc(a.resume || '') + '</p></div></div>' +
             '<div class="och-chat">' + ((a.interview || []).length ? a.interview.map(x => '<div class="och-q">' + _esc(x.q) + '</div><div class="och-a">' + _esc(x.a) + '</div>').join('') : '<div class="och-chat-none">問他點什麼吧。</div>') + '</div>' +
             (live
                 ? '<div class="och-ask"><div class="och-sugs">' + _sugsFor(a).map(q => '<button class="och-sug">' + _esc(q) + '</button>').join('') + '</div>' +
-                  '<div class="och-input-row"><input class="och-input" maxlength="120" placeholder="自己問一句"><button class="och-btn och-main och-send"><i class="fa-solid fa-paper-plane"></i></button></div>' +
+                  '<div class="och-input-row"><input class="och-input" maxlength="120" placeholder="輸入問題"><button class="och-btn och-main och-send"><i class="fa-solid fa-paper-plane"></i></button></div>' +
                   '<div class="och-ask-foot"><span class="och-left">還能問 ' + left + ' 句</span><button class="och-btn och-end">面試結束</button><button class="och-btn och-main" data-act="call"><i class="fa-solid fa-phone"></i> 打電話錄取</button></div></div>'
                 : '<div class="och-done"><span class="och-left">面試結束了，他在等通知（還剩 ' + _daysLeft(a.expireAt) + ' 天）</span><button class="och-btn och-main" data-act="call"><i class="fa-solid fa-phone"></i> 打電話錄取</button></div>') +
             '</div>';
+        _paintEmber(body);
         body.scrollTop = body.scrollHeight;
         body.querySelector('.och-back').addEventListener('click', () => { _openIv = null; renderTab(body); });
         body.querySelectorAll('[data-act="call"]').forEach(btn => btn.addEventListener('click', () => _callFlow(body, id, s2)));

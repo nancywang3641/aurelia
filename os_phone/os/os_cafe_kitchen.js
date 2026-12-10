@@ -2190,7 +2190,7 @@
                   (onMenu ? '<div class="ock-note">這一盤已經在菜單上了。</div>'
                       : ok ? '<div class="ock-name"><input class="ock-name-in" maxlength="12" value="' + _esc(_autoName(sum)) + '"><button class="ock-shelf"><i class="fa-solid fa-arrow-up-from-bracket"></i> 上架</button></div>'
                           : '<div class="ock-note">「' + _esc(tt.label) + '」上不了菜單，要「優良」以上才能上架。' + (r.again ? '' : '這一盤當員工餐了。') + (baked ? '再做一個試試。' : '看上面試吃員說哪裡不好，按「繼續改」改一層再試。') + '</div>') +   // 小斐 CAFE-A-001 Q1：只寫當員工餐、沒說為什麼不能上架
-                  '<button class="ock-askai"><i class="fa-solid fa-comment-dots"></i> 請熟客試吃（叫一次 AI）</button>' +
+                  '<button class="ock-askai"><i class="fa-solid fa-comment-dots"></i> 請熟客試吃</button>' +
                   '<div class="ock-card-act">' + (baked ? '' : '<button class="ock-ghost" data-r="keep">繼續改</button>') + '<button data-r="again">再做一個</button></div>' +
                 '</div>';
             res.classList.add('on');
@@ -2208,7 +2208,7 @@
                 btn.remove();
                 const slot = res.querySelector('.ock-ai');
                 if (!slot) return;
-                if (!ai) { slot.innerHTML = '<div class="ock-why">這次沒問到（連線失敗或沒設好模型），等一下再試。</div>'; return; }
+                if (!ai) { slot.innerHTML = '<div class="ock-why">熟客這次沒空，等一下再請。</div>'; return; }
                 slot.innerHTML = '<div class="ock-line ai"><b>' + _esc(ai.who) + '</b><span>「' + _esc(ai.review) + '」</span></div>';
                 const inp = res.querySelector('.ock-name-in');
                 if (inp && ai.name && !typed) inp.value = ai.name;
@@ -2254,7 +2254,8 @@
             '「請熟客試吃」會用到一次額度（對應設置裡「書咖」那一列），請來一位口味最相近的常客寫感想、取名字。這不會改變等級，不按也能上架。\n' +
             '做披薩要先買烤箱：點披薩那一檯時會問你要不要買。漢堡也能用同一台烤箱「烤一下」：疊好的那幾層會一起烤，麵包變金黃、起司片融化往下垂；烤兩次就會焦。之後再疊上去的是新鮮的。\n' +
             '進烤箱後，材料會各自變化：起司融成一灘、奶油和冰淇淋化掉、冰塊變成水、可可粉糊開、葉子變軟、肉和飯上色。\n' +
-            '麵包也是用同一台烤箱。先選麵粉，再點水、牛奶、蛋、奶油、糖、酵母，每點一下加一匙。用「揉」在麵團上來回推，並從左下角查看乾濕、軟硬、有沒有膨脹、有沒有揉夠。拿著餡時，麵團會攤開，點一下放一匙；用「捏」拉出形狀，用「刀片」劃上割紋；也可以刷蛋液、撒芝麻或燕麥。送進烤箱後看它膨脹、上色，指針走到綠色那段再拿出來。出爐後可以撒糖粉，或切開看裡面。後院送來的銀穗麥可當作麵粉。' }
+            '麵包也是用同一台烤箱。先選麵粉，再點水、牛奶、蛋、奶油、糖、酵母，每點一下加一匙。用「揉」在麵團上來回推，並從左下角查看乾濕、軟硬、有沒有膨脹、有沒有揉夠。拿著餡時，麵團會攤開，點一下放一匙；用「捏」拉出形狀，用「刀片」劃上割紋；也可以刷蛋液、撒芝麻或燕麥。送進烤箱後看它膨脹、上色，指針走到綠色那段再拿出來。出爐後可以撒糖粉，或切開看裡面。後院送來的銀穗麥可當作麵粉。' },
+            cafe_pantry: { title: '倉庫', body: '後院送來的收成、雞蛋、牛奶、蜂蜜放在這裡，後廚做菜會先用倉庫裡的。\n東西來自宿舍的鄰居：在下面「跟鄰居收貨」貼收購單，或收下他們開來的進貨單。' }
         });
     }
     async function render(body) {
@@ -2276,8 +2277,8 @@
               '<button class="oc-brew ock-enter"><i class="fa-solid fa-door-open"></i> 進後廚</button>' +
               '<div class="ock-door-stat">試做過 ' + (kit.tries || 0) + ' 盤・上架 ' + (kit.shelved || 0) + ' 道</div>' +
             '</div>' +
-            '<div class="oc-slot-label">倉庫（後院送來的）</div>' +
-            '<div class="ock-pantry">' + (stockTxt ? '<i class="fa-solid fa-seedling"></i> ' + _esc(stockTxt) : '倉庫還是空的。宿舍的鄰居（丹、阿洛）會把收成、雞蛋、牛奶、蜂蜜開價賣給書咖，在研發頁「跟鄰居收貨」貼收購單或收下他們的進貨單，就會送到這裡；後廚做菜會先用倉庫裡的。') + '</div>' +
+            '<div class="oc-slot-label">倉庫' + (A && A.helpBtn ? A.helpBtn('cafe_pantry') : '') + '</div>' +
+            '<div class="ock-pantry">' + (stockTxt ? '<i class="fa-solid fa-seedling"></i> ' + _esc(stockTxt) : '空的') + '</div>' +
             '<div class="oc-slot-label">跟鄰居收貨</div><div class="ock-nb"></div>' +   // 宿舍住戶開來的進貨單（11-23，os_cafe.js 的 renderNeighborOffers）
             (old ? '<div class="oc-slot-label">改版前調配的那杯好了</div><div class="ock-old"></div>' : '') +
             '<div class="oc-slot-label">器材</div>' +

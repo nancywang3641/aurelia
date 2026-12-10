@@ -452,17 +452,18 @@
     function _buyHtml() {
         const E = _nbEdit;
         if (E) {
-            const opts = (sel) => _nbCat.map(c => '<option value="' + _esc(c.key) + '"' + (c.key === sel ? ' selected' : '') + '>' + _esc(c.name) + '（商人收 ' + c.price + '）</option>').join('');
-            const rows = E.rows.map((r, i) => '<div class="oc-buy-row" data-i="' + i + '"><select data-f="key" aria-label="收什麼">' + opts(r.key) + '</select>' +
+            const rows = E.rows.map((r, i) => { const c = _nbCat.find(x => x.key === r.key) || {}; return '<div class="oc-buy-row" data-i="' + i + '">' +
+                '<button type="button" class="oc-buy-pick" data-f="key" aria-label="收什麼"><i class="fa-solid ' + _buyIcon(r.key) + '"></i><b>' + _esc(c.name || '挑一樣') + '</b>' +
+                (c.price ? '<small>商人收 ' + c.price + '</small>' : '') + '<i class="fa-solid fa-chevron-down oc-buy-caret"></i></button>' +
                 '<label><input type="number" inputmode="numeric" min="1" max="99" data-f="qty" value="' + r.qty + '" aria-label="幾份"><span>份</span></label>' +
                 '<label><span>一份</span><input type="number" inputmode="numeric" min="1" max="999" data-f="price" value="' + r.price + '" aria-label="一份多少元"><span>元</span></label>' +
-                '<button class="oc-mini-btn ghost" data-buy="del" data-i="' + i + '" aria-label="拿掉這一樣">×</button><small class="oc-buy-sum">' + _buySum(r) + '</small></div>').join('');
-            return '<div class="oc-buy"><div class="oc-buy-head"><b>貼收購單</b><small>想收什麼、幾份、一份出多少元（預設是商人收的價）。丹和阿洛醒來看得到，要不要送他們自己決定；送來的你下次打開書咖時照這個價自動付、進倉庫。不設期限，貼新的會換掉舊的。</small></div>' +
+                '<button class="oc-mini-btn ghost" data-buy="del" data-i="' + i + '" aria-label="拿掉這一樣">×</button><small class="oc-buy-sum">' + _buySum(r) + '</small></div>'; }).join('');
+            return '<div class="oc-buy"><div class="oc-buy-head"><b>貼收購單' + _help('cafe_buy') + '</b></div>' +
                 rows + '<div class="oc-nb-btns oc-buy-btns">' + (E.rows.length < 12 ? '<button class="oc-mini-btn ghost" data-buy="add">＋再加一樣</button>' : '') +
                 '<button class="oc-mini-btn" data-buy="post"' + (E.rows.length ? '' : ' disabled') + '>貼出去</button><button class="oc-mini-btn ghost" data-buy="cancel">取消</button></div></div>';
         }
         const B = _nbBuy;
-        if (!B || !B.items || !B.items.length) return '<div class="oc-buy"><div class="oc-nb-item"><span><b>收購單</b><small>還沒貼。貼了之後，丹和阿洛醒來看得到你想收什麼，自己決定送你還是賣給商人。</small></span><span class="oc-nb-btns"><button class="oc-mini-btn" data-buy="new"' + (_nbCat.length ? '' : ' disabled') + '>貼收購單</button></span></div></div>';
+        if (!B || !B.items || !B.items.length) return '<div class="oc-buy"><div class="oc-nb-item"><span><b>收購單' + _help('cafe_buy') + '</b><small>未貼出</small></span><span class="oc-nb-btns"><button class="oc-mini-btn" data-buy="new"' + (_nbCat.length ? '' : ' disabled') + '>貼收購單</button></span></div></div>';
         const days = Math.floor((Date.now() - (B.at || Date.now())) / 86400000);
         // 每一樣都收滿＝這張單子做完了：住戶那邊也只看到「都收滿了」，不會再送。改成結案的樣子，按鈕換成再貼一張／收起來
         if (B.items.every(x => !(x.left > 0))) {
@@ -477,13 +478,62 @@
             const got = Object.keys(x.got || {}).filter(w => x.got[w] > 0).map(w => (RES_NAME[w] || w) + '送了 ' + x.got[w]).join('、');
             return '<li>' + _esc(x.name) + '：收 ' + x.qty + ' ' + _esc(x.unit) + '，一' + _esc(x.unit) + ' ' + x.price + ' 元・' + (x.left > 0 ? '還要 ' + x.left : '收滿了') + (got ? '（' + _esc(got) + '）' : '') + '</li>';
         }).join('');
-        return '<div class="oc-buy"><div class="oc-buy-head"><b>我的收購單</b><small>' + (days < 1 ? '今天' : days + ' 天前') + '貼的，不設期限。送來的你打開書咖時照價自動付、進倉庫。</small></div><ul class="oc-buy-list">' + lines + '</ul>' +
+        return '<div class="oc-buy"><div class="oc-buy-head"><b>收購單' + _help('cafe_buy') + '</b><small>' + (days < 1 ? '今天' : days + ' 天前') + '貼出</small></div><ul class="oc-buy-list">' + lines + '</ul>' +
             '<div class="oc-nb-btns oc-buy-btns"><button class="oc-mini-btn" data-buy="edit">改收購單</button><button class="oc-mini-btn ghost" data-buy="off">撤下</button></div></div>';
     }
     // 一列底下的小字：一份的價 × 份數＝總共付多少，旁邊附商人收一份多少（價錢格填的是一份的價，不是總額）
     function _buySum(r) {
         const c = _nbCat.find(x => x.key === r.key);
         return '共 ' + (r.qty || 0) + ' 份 × ' + (r.price || 0) + ' ＝ ' + (r.qty || 0) * (r.price || 0) + ' 元' + (c ? '・商人收一份 ' + c.price : '');
+    }
+    // 收購單的「收什麼」：田裡的作物和牧場的東西分兩頁格子，點一格就換（原本一列一個長長的下拉單）
+    const _buyKind = (key) => String(key || '').indexOf('product:') === 0 ? 'ranch' : 'farm';
+    const BUY_ICON = { egg: 'fa-egg', milk: 'fa-bottle-water', honey: 'fa-jar' };
+    function _buyIcon(key) { const k = String(key || '').split(':'); return k[0] === 'product' ? (BUY_ICON[k[1]] || 'fa-basket-shopping') : 'fa-seedling'; }
+    function _help(k) { const A = win.AUI || window.AUI; _regHelp(); return A && A.helpBtn ? A.helpBtn(k) : ''; }
+    function _regHelp() {
+        const A = win.AUI || window.AUI;
+        if (_regHelp.done || !A || !A.registerHelp) return;
+        _regHelp.done = true;
+        A.registerHelp({ cafe_buy: { title: '收購單', body: '寫下想收的東西、份數和一份出多少元，預設是商人收購的價格。\n貼出後宿舍的鄰居看得到，送不送由他們決定；送來的東西在下次打開書咖時照這個價格自動付款、放進倉庫。\n收購單沒有期限，貼新的一張會換掉舊的。' } });
+    }
+    let _pickEl = null;
+    function _closeBuyPick() { if (_pickEl) { _pickEl.remove(); _pickEl = null; } }
+    async function _openBuyPick(el, i) {
+        _closeBuyPick();
+        const r = _nbEdit && _nbEdit.rows[i];
+        const host = el.closest('.oc-paper') || el.closest('.oc-win');
+        if (!r || !host) return;
+        const pan = await getPantry().catch(() => ({}));
+        const used = new Set(_nbEdit.rows.filter((x, j) => j !== i).map(x => x.key));
+        let kind = _buyKind(r.key);
+        const doc = host.ownerDocument || win.document;
+        const box = doc.createElement('div');
+        box.className = 'oc-pick';
+        _pickEl = box;
+        const tile = (c) => { const id = String(c.key).split(':')[1], have = pan[id] && pan[id].n > 0 ? pan[id].n : 0, taken = used.has(c.key);
+            return '<button type="button" class="oc-pick-tile' + (c.key === r.key ? ' on' : '') + '" data-key="' + _esc(c.key) + '"' + (taken ? ' disabled' : '') + '><i class="fa-solid ' + _buyIcon(c.key) + '"></i><b>' + _esc(c.name) + '</b>' +
+                '<small>' + (taken ? '已在單上' : '商人收 ' + c.price) + '</small>' + (have ? '<em>倉庫 ' + have + '</em>' : '') + '</button>'; };
+        const paint = () => {
+            const list = _nbCat.filter(c => _buyKind(c.key) === kind);
+            const n = (k) => _nbCat.filter(c => _buyKind(c.key) === k).length;
+            box.innerHTML = '<div class="oc-pick-card" role="dialog" aria-label="收什麼"><div class="oc-pick-head"><b>收什麼</b><button type="button" class="oc-pick-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<div class="oc-pick-tabs">' + [['farm', '作物'], ['ranch', '牧場']].map(t => '<button type="button" class="oc-pick-tab' + (t[0] === kind ? ' on' : '') + '" data-kind="' + t[0] + '">' + t[1] + '<small>' + n(t[0]) + '</small></button>').join('') + '</div>' +
+                '<div class="oc-pick-grid">' + (list.length ? list.map(tile).join('') : '<div class="oc-nb-empty">沒有可以收的東西</div>') + '</div></div>';
+        };
+        paint();
+        box.addEventListener('click', (e) => {
+            if (e.target === box || e.target.closest('.oc-pick-close')) return _closeBuyPick();
+            const t = e.target.closest('.oc-pick-tab');
+            if (t) { kind = t.dataset.kind; return paint(); }
+            const b = e.target.closest('.oc-pick-tile');
+            if (!b || b.disabled) return;
+            r.key = b.dataset.key;
+            if (!r.touched) { const c = _nbCat.find(x => x.key === r.key); if (c) r.price = c.price; }
+            _closeBuyPick();
+            renderNeighborOffers(el);
+        });
+        host.appendChild(box);
     }
     function _buyRow(key) { const c = _nbCat.find(x => x.key === key) || _nbCat[0]; return c ? { key: c.key, qty: 3, price: c.price, touched: false } : null; }
     function _bindBuy(el) {
@@ -494,11 +544,7 @@
             const r = _nbEdit && _nbEdit.rows[Number(row.dataset.i)];
             if (!r) return;
             const sum = () => { row.querySelector('.oc-buy-sum').textContent = _buySum(r); };
-            row.querySelector('[data-f="key"]').addEventListener('change', e => {
-                r.key = e.target.value;
-                if (!r.touched) { const c = _nbCat.find(x => x.key === r.key); if (c) { r.price = c.price; row.querySelector('[data-f="price"]').value = c.price; } }
-                sum();
-            });
+            row.querySelector('[data-f="key"]').addEventListener('click', () => _openBuyPick(el, Number(row.dataset.i)));
             row.querySelector('[data-f="qty"]').addEventListener('input', e => { r.qty = Math.round(Number(e.target.value)) || 0; sum(); });
             row.querySelector('[data-f="price"]').addEventListener('input', e => { r.price = Math.round(Number(e.target.value)) || 0; r.touched = true; sum(); });
         });
@@ -521,7 +567,7 @@
                         items.push({ key: r.key, qty: r.qty, price: r.price });
                     }
                 } else if (act === 'off' && A && A.confirm && !(await A.confirm('撤下收購單？已經送來的照樣會付；還沒送的就不收了。'))) return;
-                box.querySelectorAll('button,select,input').forEach(x => { x.disabled = true; });
+                box.querySelectorAll('button,input').forEach(x => { x.disabled = true; });
                 try {
                     const r = await _relay('POST', '/v1/cafe-buy', { items });
                     _nbBuy = r && r.buy || null;
@@ -535,7 +581,7 @@
     // 研發頁「跟鄰居收貨」那一塊（os_cafe_kitchen.js 的後廚門口叫）：最上面是收購單，下面是住戶自己開價的進貨單
     function renderNeighborOffers(el) {
         if (!el) return;
-        if (!_cloudCfg()) { el.innerHTML = '<div class="oc-nb-empty">宿舍的鄰居（丹、阿洛）會把後院收成開價賣給書咖，你也可以貼收購單跟他們收。要先在後院接好雲端存檔才看得到。</div>'; return; }
+        if (!_cloudCfg()) { el.innerHTML = '<div class="oc-nb-empty">宿舍的鄰居會把後院收成開價賣給書咖，也收得到收購單。先在後院開啟「雲端存檔」。</div>'; return; }
         const list = _nbOffers.slice();
         // 談好價、書咖帳戶不夠付的：東西已經在住戶那邊交出來了，補了錢下次打開書咖自動付
         const owed = _nbOwed.length ? '<div class="oc-nb-empty">還沒付的（談好價了，書咖帳戶不夠）：' + _nbOwed.map(x => _esc((RES_NAME[x.o.who] || x.o.who) + '的' + x.o.name + ' × ' + x.o.n + '，共 ' + ((x.o.counter || x.o.price) * x.o.n) + ' 元')).join('、') + '。帳戶補了錢，下次打開書咖會自動付。</div>' : '';
@@ -1414,9 +1460,18 @@
             '.oc-buy-list{margin:0 0 6px;padding-left:18px;font-size:12px;color:#5a4634;line-height:1.7;}.oc-buy-btns{justify-content:flex-start;}' +
             // 一樣東西排兩行：上面「收什麼」＋拿掉，下面「幾份」「一份多少」，最底下小字算總共（手機寬一行塞四格會擠到「一份」直排）
             '.oc-buy-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:6px;align-items:center;margin:0 0 10px;}' +
-            '.oc-buy-row select{grid-column:1/3;grid-row:1;}.oc-buy-row>.oc-mini-btn{grid-column:3;grid-row:1;}.oc-buy-row label span{white-space:nowrap;}' +
+            '.oc-buy-row .oc-buy-pick{grid-column:1/3;grid-row:1;}.oc-buy-row>.oc-mini-btn{grid-column:3;grid-row:1;}.oc-buy-row label span{white-space:nowrap;}' +
             '.oc-buy-row .oc-buy-sum{grid-column:1/-1;margin-top:-2px;font-size:11.5px;color:#9a7b55;}' +
-            '.oc-buy-row select,.oc-buy-row input{width:100%;min-width:0;max-width:100%;min-height:36px;box-sizing:border-box;padding:4px 6px;border:1px solid #d8c3a1;border-radius:8px;background:#fffaf2;color:#5a4634;font-size:13px;}' +
+            '.oc-buy-pick{display:flex;align-items:center;gap:7px;min-width:0;min-height:36px;padding:4px 9px;border:1px solid #d8c3a1;border-radius:8px;background:#fffaf2;color:#5a4634;font:inherit;font-size:13px;cursor:pointer;text-align:left;}.oc-buy-pick>i{color:#a9744a;}.oc-buy-pick b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.oc-buy-pick small{color:#a0784c;font-size:11px;white-space:nowrap;}.oc-buy-pick .oc-buy-caret{margin-left:auto;font-size:10px;color:#b89a6a;}' +
+            // 收購單的格子單：蓋在內頁上（不撐長頁面），上面兩個分頁、下面格子，格子區自己捲
+            '.oc-paper{position:relative;}.oc-pick{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:rgba(60,40,25,.28);}' +
+            '.oc-pick-card{width:100%;max-height:72%;display:flex;flex-direction:column;box-sizing:border-box;padding:12px 13px 14px;background:#fffaf2;border-top:1px solid #d8c3a1;border-radius:16px 16px 0 0;box-shadow:0 -10px 26px rgba(69,46,27,.22);}' +
+            '.oc-pick-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;color:#5a4030;font-size:13px;}.oc-pick-close{width:36px;height:36px;border:0;border-radius:8px;background:none;color:#765638;cursor:pointer;font-size:15px;}.oc-pick-close:hover{background:rgba(122,82,48,.1);}' +
+            '.oc-pick-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px;}.oc-pick-tab{min-height:36px;border:1px solid #dcc9aa;border-radius:8px;background:rgba(255,255,255,.55);color:#735437;font:inherit;font-size:12px;font-weight:700;cursor:pointer;}.oc-pick-tab small{margin-left:5px;font-size:10px;opacity:.75;}.oc-pick-tab.on{background:#8a5c34;border-color:#8a5c34;color:#fff8ed;}' +
+            '.oc-pick-grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px;align-content:start;scrollbar-width:thin;}' +
+            '.oc-pick-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px;padding:9px 4px 7px;border:1px solid #dcc9aa;border-radius:10px;background:rgba(255,255,255,.6);color:#5a4030;font:inherit;cursor:pointer;}.oc-pick-tile>i{font-size:17px;color:#a9744a;}.oc-pick-tile b{font-size:12px;}.oc-pick-tile small{font-size:10.5px;color:#9a7b55;}' +
+            '.oc-pick-tile em{position:absolute;top:4px;right:5px;font-style:normal;font-size:9.5px;color:#4e8155;}.oc-pick-tile.on{border-color:#8a5c34;background:#f2dfc6;box-shadow:inset 0 0 0 1px #8a5c34;}.oc-pick-tile:disabled{opacity:.45;cursor:default;}' +
+            '.oc-buy-row input{width:100%;min-width:0;max-width:100%;min-height:36px;box-sizing:border-box;padding:4px 6px;border:1px solid #d8c3a1;border-radius:8px;background:#fffaf2;color:#5a4634;font-size:13px;}' +
             '.oc-buy-row label{display:flex;align-items:center;gap:3px;min-width:0;font-size:12px;color:#7a5a35;}.oc-buy-row .oc-mini-btn{padding:4px 0;}' +
             '.oc-nb-empty{font-size:12px;color:#8a6a4a;padding:6px 2px;line-height:1.6;}@media (max-width:760px){.oc-nb-item{flex-direction:column;align-items:stretch;}.oc-nb-btns{justify-content:flex-start;}}' +
             '.oc-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}.oc-chips.three{grid-template-columns:repeat(3,minmax(0,1fr));}' +
@@ -1595,6 +1650,7 @@
     function closeWorkshop() {
         if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
         try { (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.leave?.(); } catch (e) {}   // 下次打開回員工頁列表，不卡在面試裡
+        _closeBuyPick();
         _winEl?.remove(); _winEl = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
     }
@@ -1949,12 +2005,12 @@
             '<div class="oc-result"><span class="oc-badge ' + T.cls + '">' + T.label + '</span> ' +
             ings.map(x => x.name).join(' + ') +
             '<div class="oc-note">' + (already ? '這款已經在菜單上了。' : T.note) + '</div>' +
-            ((tier === 'S' || tier === 'A') && !already ? '<button class="oc-shelf"><i class="fa-solid fa-arrow-up-from-bracket"></i> 上架(取名交給店長)</button>' : '') +
+            ((tier === 'S' || tier === 'A') && !already ? '<button class="oc-shelf"><i class="fa-solid fa-arrow-up-from-bracket"></i> 上架</button>' : '') +
             '</div>';
         const shelfBtn = slot.querySelector('.oc-shelf');
         if (shelfBtn) shelfBtn.addEventListener('click', async () => {
             shelfBtn.disabled = true;
-            shelfBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 店長命名中…';
+            shelfBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 取名中…';
             const named = await _nameDrink(ings, tier, tags);
             const fresh = await getMenu();
             if (!fresh.some(m => m.key === key)) {
