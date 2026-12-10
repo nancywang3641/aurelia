@@ -1900,7 +1900,7 @@
         const story = mv.story ? `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-clapperboard')}MV 劇本《${S.esc(mv.story.title || '')}》</button>` : `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-pen-nib')}寫 MV 劇本</button>`;
         const blk = (win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK) ? `<button type="button" class="rsd-go${mv.block ? ' is-ghost' : ''}" data-go="mvblock">${S.fa('fa-person-walking-arrow-right')}${mv.block ? '改走位' : '排走位'}</button>` : '';
         if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍副歌鏡頭</button>`;
-        return blk + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍副歌鏡頭' : '進片場掌鏡'}</button>` + story;
+        return blk + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍鏡頭' : '進片場掌鏡'}</button>` + story;
     }
     // MV 劇本：一通模型（task raw_studio，交給代班的住戶或任務分流那列），寫這支 MV 的小劇場；有了再按＝看一眼、要重寫再叫一次
     const MV_ACTS = ['idle', 'phone', 'walk'], MV_MOODS = ['calm', 'happy', 'tense', 'sad'];
@@ -2011,7 +2011,7 @@
             bg, block, startKey: x.startKey || '', esc: S.esc, fa: S.fa, shoot: x.shoot || null, onClose: () => { if (S === mine) S.mvOn = null; } });
         return S.mvOn;
     }
-    // 進片場掌鏡：開 MV 的掌鏡模式拍第一段副歌；拍完按「用這段」存鏡頭，拍好前第一次照框得準不準加品質（最多 +10）
+    // 進片場掌鏡：開 MV 的掌鏡模式，整首都能拍；拍完按「用這份」存鏡頭，拍好前第一次照框得準不準加品質（最多 +10）
     function mvShoot() {
         const sv = S.five && S.five.saved, R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV;
         const mv = sv && ((R.mvOf && R.mvOf(sv.id)) || R.mvCur());
@@ -2022,7 +2022,7 @@
                 if (S !== mine) return;
                 const first = !mv.camBonus && mv.state !== 'done', bonus = Math.round(Math.max(0, Math.min(100, pct)) / 10);
                 R.mvSetCam(sv.id, cam, bonus);
-                triSay(first && bonus > 0 ? `框住 ${pct}%。這段鏡頭用在成品的副歌，MV 品質 +${bonus}。` : `框住 ${pct}%。這段鏡頭換上去了。`);
+                triSay(first && bonus > 0 ? `框住 ${pct}%。拍到的鏡頭用在成品，MV 品質 +${bonus}。` : `框住 ${pct}%。鏡頭換上去了。`);
                 act5(S.five.blob, sv, true);
             } } });
     }

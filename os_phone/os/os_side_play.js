@@ -38,7 +38,10 @@
                 } catch (e) { console.warn('[SidePlay] 網頁版預設沒帶上', e); }
             } else cfg.usePresetPrompts = true;
         }
-        const prev = win.__AURELIA_SUMMARIZING;
+        // 好幾通同時在寫（素顏企劃一週裡的小事件、背景寫的戲）：各自記「前一個值」的話，先寫完的那通 4 秒後把旗標放掉，
+        //   還在寫的那通發 END 時就沒擋住，劇情播放器會把主線最新一樓當新劇本套上去。改成計數，最後一通收完才還原。
+        if (!(win.__AURELIA_SIDE_ASKS > 0)) { win.__AURELIA_SIDE_ASKS = 0; win.__AURELIA_SIDE_PREV = win.__AURELIA_SUMMARIZING; }
+        win.__AURELIA_SIDE_ASKS++;
         win.__AURELIA_SUMMARIZING = true;
         try {
             const raw = await new Promise((resolve, reject) => {
@@ -50,7 +53,7 @@
             return strip(raw);
         } finally {
             // 撐過生成後才發的 GENERATION_ENDED（state_runtime debounce 1500ms）再放行
-            setTimeout(() => { win.__AURELIA_SUMMARIZING = prev; }, 4000);
+            setTimeout(() => { if (--win.__AURELIA_SIDE_ASKS <= 0) { win.__AURELIA_SIDE_ASKS = 0; win.__AURELIA_SUMMARIZING = win.__AURELIA_SIDE_PREV; } }, 4000);
         }
     }
 

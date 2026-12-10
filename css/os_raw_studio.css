@@ -521,7 +521,10 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rmv-shoot-pct { grid-column: 2; grid-row: 1; font-style: normal; font-size: 18px; font-variant-numeric: tabular-nums; color: #fff; }
 .rmv-zoom { grid-column: 2; grid-row: 2; display: flex; gap: 6px; pointer-events: auto; }
 .rmv-zoom button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff66; background: #1d1216; color: #fff; font-size: 14px; cursor: pointer; }
-.rmv-frame.is-shoot ~ .rmv-bar .rmv-track { pointer-events: none; opacity: .5; }
+.rmv-frame.is-shoot.is-deep .rmv-stage { cursor: none; }
+.rmv-frame.is-shoot ~ .rmv-bar .rmv-track { cursor: pointer; touch-action: none; }
+.rmv-shot-end button:disabled { opacity: .4; cursor: default; }
+.rmv-aim[hidden] { display: none; }
 .rmv-shot-end { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000c; text-align: center; }
 .rmv-shot-end[hidden] { display: none; }
 .rmv-shot-end b { font-family: var(--rawa-serif, serif); font-size: 24px; color: var(--rawa-gold); }

@@ -456,7 +456,7 @@
         mv.story = story; save(); emit();
         return mv;
     }
-    // 掌鏡（12-10）：她拖鏡頭拍第一段副歌，拍下的鏡頭存 mv.cam（成品 MV 那段照它動）；拍完前第一次拍照框得準不準加品質（每支一次）
+    // 掌鏡（12-10；12-11 起整首都能拍）：拍下的鏡頭存 mv.cam（格式見 os_raw_mv.js，成品 MV 照它動）；拍完前第一次拍照框得準不準加品質（每支一次）
     function mvSetCam(songId, cam, bonus) {
         const mv = mvOf(songId);
         if (!mv || !cam) return null;

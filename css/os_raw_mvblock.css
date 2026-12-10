@@ -35,29 +35,7 @@
 .rmb-close { position: absolute; z-index: 20; left: 12px; top: 9px; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; border: 1px solid #f0cc8b8c; background: #27172fee; color: #f3e6df; font-family: var(--rawa-serif, serif); font-size: 17px; letter-spacing: .1em; box-shadow: 0 4px 14px #0009; cursor: pointer; }
 .rmb-close:hover { border-color: var(--rawa-gold, #f0cc8b); background: #3a2140f2; }
 /* 右上：監看螢幕（圖上的螢幕是挖空的，鏡頭畫面墊在底下） */
-.rmb-mon { position: absolute; z-index: 10; right: 1.2cqw; top: 1.2cqh; width: min(31cqw, 64cqh * .85); aspect-ratio: 575 / 679; }
-.rmb-mon-img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; filter: drop-shadow(0 .8cqw 1.2cqw #000c); }
-.rmb-cam { position: absolute; z-index: 1; left: 6.6%; top: 9.9%; width: 81.2%; height: 48.6%; overflow: hidden; background: #140b14; touch-action: none; }
 
-.rmb-cam-in { position: absolute; inset: 0; transform-origin: 0 0; transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--s, 1)); transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
-.rmb-cam-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.rmb-cam-ppl { position: absolute; inset: 0; }
-.rmb-cam-man { position: absolute; left: var(--x); top: var(--y); height: var(--h); aspect-ratio: .6; transform: translate(-50%, -100%); }
-.rmb-cam-man::before { content: ""; position: absolute; left: 18%; right: 18%; bottom: 0; height: 52%; border-radius: 40% 40% 20% 20%; background: var(--c); }
-.rmb-cam-man i { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; color: #3b2a4a; background: #f1d3bd; box-shadow: 0 0 0 2px var(--c); }
-.rmb-cam-man.is-sing i { box-shadow: 0 0 0 2px var(--c), 0 0 0 4px #f5d27a; }
-.rmb-mon-top { position: absolute; z-index: 3; left: 0; right: 0; top: 0; margin: 0; display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px 16px; background: linear-gradient(#000c, transparent); font-size: 12px; color: #f3e6df; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.rmb-mon-top i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #ff9a3c; box-shadow: 0 0 6px #ff9a3c; }
-.rmb-mon-top b { font-family: var(--rawa-serif, serif); font-size: 15px; font-weight: 600; padding-right: 8px; border-right: 1px solid #ffffff55; }
-.rmb-knob { position: absolute; z-index: 3; left: 27.8%; top: 62.9%; translate: -50% -50%; width: 12%; aspect-ratio: 1; min-width: 44px; border-radius: 50%; border: 0; background: radial-gradient(circle at 40% 35%, #6a6a70, #202024 70%); box-shadow: 0 2px 6px #000a, inset 0 0 0 2px #00000088; cursor: pointer; }
-.rmb-knob::after { content: ""; position: absolute; left: 50%; top: 14%; width: 3px; height: 32%; translate: -50% 0; border-radius: 2px; background: #f5d27a; }
-.rmb-knob:hover { filter: brightness(1.25); }
-.rmb-mon-lbl { position: absolute; z-index: 3; left: 38%; right: 8%; top: 59.5%; margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; border: 1px solid #ffffff33; background: #000a; font-size: 13px; color: #c9b9b2; white-space: nowrap; overflow: hidden; pointer-events: none; }
-.rmb-mon-lbl b { color: #f3e6df; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.rmb-chips { position: absolute; z-index: 4; left: 8%; top: 70%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: #1d1124f4; border: 1px solid #f0cc8b66; box-shadow: 0 12px 26px #000c; }
-.rmb-chips[hidden] { display: none; }
-.rmb-chip { min-height: 40px; padding: 3px 14px; border-radius: 999px; border: 1px solid #5c3a48; background: #1a1015; color: #e8d6cf; font: inherit; font-size: 14px; text-align: left; cursor: pointer; white-space: nowrap; }
-.rmb-chip.is-on { background: #f7e4da; color: #4a293d; border-color: var(--rawa-gold, #f0cc8b); }
 /* 左下：場記本＝一塊平放的 UI 木板（12-11 夾板歪著放、字擠在紙上太難看，換掉）。字直接寫在木頭上（米色），清單那段自己捲 */
 .rmb-cliptab { display: none; }
 .rmb-clip { position: absolute; z-index: 10; left: 1cqw; bottom: calc(17cqh + 8px); width: clamp(250px, 22cqw, 330px); max-height: calc(100cqh - 17cqh - 90px); display: flex; flex-direction: column;
@@ -112,10 +90,6 @@
 .rmb-tip { position: absolute; z-index: 9; left: 50%; top: 14px; translate: -50% 0; padding: 4px 12px; border-radius: 999px; background: #0b0709aa; font-size: 12px; color: #d8c6c0; white-space: nowrap; pointer-events: none; }
 @media (max-width: 760px) {
   .rmb-tip { display: none; }
-  .rmb-mon { width: 46cqw; right: 2cqw; top: 64px; }
-  .rmb-mon-top { font-size: 10px; padding: 3px 6px; } .rmb-mon-top b { font-size: 12px; }
-  .rmb-mon-lbl { font-size: 10px; padding: 3px 6px; left: 40%; }
-  .rmb-chips { left: auto; right: 0; }
   .rmb-cliptab { position: absolute; z-index: 11; left: 12px; top: 62px; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #f0cc8b8c; background: #27172fee; color: #f3e6df; font-family: var(--rawa-serif, serif); font-size: 15px; cursor: pointer; }
   .rmb-clip { display: none; left: 2cqw; bottom: auto; top: 112px; width: min(92cqw, 360px); max-height: calc(100cqh - 112px - 140px); }
   .rmb.is-clip .rmb-clip { display: flex; z-index: 12; }

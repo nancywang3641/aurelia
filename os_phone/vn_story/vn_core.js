@@ -5073,6 +5073,9 @@
             }
 
             function _apply(text, messageId) {
+                // 正在演借 VN 播的戲（小劇場、素顏企劃…）：這時收到的 END 不會是她送出的主線，多半是背景另一通的 generateRaw；
+                //   照讀最新一樓會把主線那章蓋到正在演的戲上。不套、不記已套用，回主線時照章節讀。
+                try { if (window.VN_Core.sidePlay && window.VN_Core.sidePlay()) { console.log('[PhoneOS] 自動偵測：正在演小劇場，略過這次 END'); return false; } } catch (e) {}
                 _hideTruncBanner();   // 真的套用到劇本了 → 收掉截斷橫幅（純 DOM，不影響套用流程）
                 const _vnPanel = document.getElementById('aurelia-vn-panel');
                 const _vnVisible = _vnPanel && _vnPanel.style.display !== 'none';
@@ -5102,7 +5105,7 @@
                             const sig = _sig(text);
                             // 同一則、同內容已套用過 → 這通多半是副模型(🍎/generateRaw 也發 END)或事件連發 → 跳過，免得重跑 loadScript 洗掉場景插圖
                             if (_lastApplied && _lastApplied.mid === messageId && _lastApplied.sig === sig) return;
-                            _apply(text, messageId);
+                            if (_apply(text, messageId) === false) return;
                             _lastApplied = { mid: messageId, sig: sig };
                         } else {
                             try { window.VN_Core._hideWriterCurtain(); } catch (e) {}
