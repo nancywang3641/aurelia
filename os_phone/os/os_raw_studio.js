@@ -1788,7 +1788,7 @@
         const sg = R.single();
         if (!sg.main) return '';
         const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `MV 拍好了（${S.esc(mv.grade)}）` : `MV 還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
-        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em></p>`;
+        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em>${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}</p>`;
     }
     function openDisc(id) {
         const st = S.R.get(), sv = shelf().find(x => x.id === id);
@@ -1835,7 +1835,66 @@
         S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
         const st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id);
         const members = st.members.filter(m => ids.includes(m.id));
-        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members, charOf: S.charOf, secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { S.mvOn = null; } });
+        const center = mv.center || (sv.parts && sv.parts.center) || '';
+        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members, charOf: (x) => costumeChar(x, center), secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { S.mvOn = null; } });
+    }
+    // ── 定裝（12-10）：規則和六套在 OS_RAW（COSTUMES／setCostume／costumeOf）。穿上舞台裝的人＝拿他平常那個衣櫥角色的包另做一個（LobbyEmber.packChar，
+    //   不動大廳那份），再 restyle 換衣服（約 0.1 秒）；關錄音室時拆掉。MV 看的時候現場畫，所以換定裝以後舊的 MV 也跟著換
+    function costumeChar(m, centerId) {
+        const R = S.R, cos = R.costumeOf ? R.costumeOf(m.id, centerId) : null;
+        if (!S.charOf) return Promise.resolve(null);
+        if (!cos) return Promise.resolve(S.charOf(m));
+        const key = m.id + '|' + R.costume().k + '|' + (m.id === centerId ? 'c' : '');
+        S.cos = S.cos || new Map();
+        if (S.cos.has(key)) return S.cos.get(key);
+        const E = win.LobbyEmber || window.LobbyEmber, mine = S;
+        const p = Promise.resolve(S.charOf(m)).then(async (base) => {
+            if (!base || !base.pack || !E || !E.packChar || !E.queued) return base;
+            const nc = await E.packChar(base.pack, (base.spec && base.spec.skin) || null);
+            if (!nc) return base;
+            await E.queued(() => nc.restyle(cos));
+            if (S !== mine) { try { nc.dispose(); } catch (e) {} return null; }
+            (mine.cosMade = mine.cosMade || []).push(nc);
+            return nc;
+        }).catch(e => { console.warn('[RAW 錄音室] 舞台裝沒換成', e); if (S && S.cos) S.cos.delete(key); return S ? S.charOf(m) : null; });
+        S.cos.set(key, p);
+        return p;
+    }
+    function costumeSheet() {
+        const R = S.R;
+        if (!R.COSTUMES) return;
+        setAct(7);
+        const cur = R.costume(), st = R.get();
+        triSay(cur ? `現在穿「${cur.name}」。要換就挑一張。` : '舞台總不能穿便服上去。挑一套，全團一起換。');
+        stage(`<div class="rsd-cos">
+  <div class="rsd-cos-cards">${R.COSTUMES.map(c => `<button type="button" class="rsd-cos-card${cur && cur.k === c.k ? ' is-on' : ''}" data-cos="${c.k}"><span class="rsd-cos-dots">${c.dots.map(d => `<i data-dot="${d}"></i>`).join('')}</span><b>${S.esc(c.name)}</b><small>${S.esc(c.sub)}</small></button>`).join('')}</div>
+  <div class="rsd-cos-side"><div class="rsd-cos-pre" data-s="cospre"></div><small class="rsd-cos-note">${st.members.length > 1 ? '中心位那位多一個亮色重點' : '頭髮、臉不動，只換衣服'}</small></div>
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-cos="">${S.fa('fa-shirt')}穿平常的衣服</button><button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
+</div>`);
+        S.el.querySelectorAll('.rsd-cos-dots i[data-dot]').forEach(i => { i.style.background = i.dataset.dot; });   // 色票照那套的顏色（資料在 OS_RAW.COSTUMES）
+        paintCosPre();
+    }
+    // 預覽：中心位那位穿上這套站著（正面一格）
+    async function paintCosPre() {
+        const box = S && S.el.querySelector('[data-s="cospre"]');
+        if (!box) return;
+        const R = S.R, st = R.get(), main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '') || (st.members[0] || {}).id;
+        const m = st.members.find(x => x.id === centerId) || st.members[0];
+        if (!m) return;
+        box.classList.add('is-wait');
+        const want = (R.costume() || {}).k || '';
+        const c = await costumeChar(m, centerId);
+        if (!S || !box.isConnected || ((R.costume() || {}).k || '') !== want) return;
+        box.classList.remove('is-wait');
+        let svg = '';
+        try { svg = c ? c.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' }) : ''; } catch (e) { svg = ''; }
+        box.innerHTML = svg ? svg + `<span>${S.esc(m.name)}</span>` : '';
+    }
+    function pickCostume(k) {
+        const R = S.R, c = R.setCostume(k || null);
+        S.el.querySelectorAll('.rsd-cos-card').forEach(b => b.classList.toggle('is-on', !!c && b.dataset.cos === c.k));
+        triSay(c ? `「${c.name}」。${R.get().members.length > 1 ? '中間那個穿亮一點的。' : ''}` : '那就穿平常的。');
+        paintCosPre();
     }
     function makeMain() {
         const R = S.R, st = R.get(), sv = S.five && S.five.saved;
@@ -1863,6 +1922,7 @@
     function onClick(e) {
         const t = e.target;
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
+        const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
             const pm = t.closest('[data-pend-mini]'); if (pm) { miniStart(pm.dataset.pendMini); return; }
@@ -1960,6 +2020,7 @@
             case 'main': makeMain(); break;
             case 'bside': toggleBside(); break;
             case 'mv': openMv(); break;
+            case 'costume': costumeSheet(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
             case 'close': close(); break;
@@ -2062,6 +2123,7 @@
         const s = S;
         S = null;
         if (s.mvOn) try { s.mvOn.close(); } catch (e) {}
+        (s.cosMade || []).forEach(c => { try { c.dispose(); } catch (e) {} });
         if (s.loop) cancelAnimationFrame(s.loop);
         document.removeEventListener('keydown', onBeatKey);
         if (s.ac) try { s.ac.close(); } catch (e) {}

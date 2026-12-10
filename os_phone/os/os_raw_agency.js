@@ -461,6 +461,46 @@
         save(); emit();
         return true;
     }
+    // ── 定裝（12-10）：六套舞台裝挑一張，全團換上（頭髮、臉、膚色不動，只換衣服）；MV、公演、小卡都穿這套。
+    //   衣服全是衣櫥現成的樣板（ember-runtime 的 templates：上衣／外套／下身／鞋）＋顏色，交給角色的 restyle（約 0.1 秒、不重做角色包）。
+    //   boy／girl 下身和鞋不一樣；center＝中心位那位多一個亮色（只改顏色）。沒挑＝穿平常的衣服
+    const COSTUMES = [
+        { k: 'suit', name: '黑金西裝', sub: '三件式・金色重點', dots: ['#1b1b22', '#c9a04a', '#f4efe6'],
+          boy: { top: 'shirt', outer: 'suit3', bottom: 'brown', shoes: 'blackshoe', colors: { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' } },
+          girl: { top: 'shirt', outer: 'suit3', bottom: 'pencil', shoes: 'maryjane', colors: { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' } },
+          center: { outer: '#c9a04a' } },
+        { k: 'white', name: '白色制服', sub: '純白・出道舞台', dots: ['#f4efe6', '#d9d4cc', '#e8c26a'],
+          boy: { top: 'blueshirt', outer: 'blazer', bottom: 'brown', shoes: 'lorde', colors: { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' } },
+          girl: { top: 'blueshirt', outer: 'blazer', bottom: 'navyskirt', shoes: 'maryjane', colors: { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' } },
+          center: { outer: '#e8c26a' } },
+        { k: 'street', name: '街頭', sub: '帽 T・工作褲・球鞋', dots: ['#2b2f3a', '#8a8f99', '#c0392b'],
+          boy: { top: 'hoodie', outer: 'none', bottom: 'cargo', shoes: 'sneaker', colors: { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' } },
+          girl: { top: 'hoodie', outer: 'none', bottom: 'cargo', shoes: 'sneaker', colors: { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' } },
+          center: { top: '#c0392b' } },
+        { k: 'rock', name: '皮衣搖滾', sub: '黑皮夾克・破牛仔', dots: ['#1d1d22', '#3b4a6b', '#7a1f2b'],
+          boy: { top: 'tee-v', outer: 'bikercrop', bottom: 'ripped', shoes: 'blackboot', colors: { top: '#2b2f3a', outer: '#1d1d22', shoes: '#1d1d22' } },
+          girl: { top: 'tee-v', outer: 'bikercrop', bottom: 'pleat', shoes: 'blackboot', colors: { top: '#2b2f3a', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' } },
+          center: { outer: '#7a1f2b' } },
+        { k: 'prep', name: '學院風', sub: '毛衣背心・領帶・樂福鞋', dots: ['#2b3a5a', '#f4efe6', '#8a5ad6'],
+          boy: { top: 'sweatervest', outer: 'none', bottom: 'brown', shoes: 'burgundy', colors: { bottom: '#2b3a5a', shoes: '#4a2a22' } },
+          girl: { top: 'sweatervest', outer: 'none', bottom: 'navyskirt', shoes: 'burgundy', colors: { shoes: '#4a2a22' } },
+          center: { top: '#8a5ad6' } },
+        { k: 'pastel', name: '粉彩夢', sub: '針織・短外套・淺色', dots: ['#f3d4dc', '#d9d2e8', '#e48aa8'],
+          boy: { top: 'knit', outer: 'creamcrop', bottom: 'culottes', shoes: 'sneaker', colors: { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' } },
+          girl: { top: 'knit', outer: 'creamcrop', bottom: 'puffy', shoes: 'maryjane', colors: { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' } },
+          center: { outer: '#e48aa8' } },
+    ];
+    function costume() { const k = st && st.demo && st.demo.costume; return COSTUMES.find(c => c.k === k) || null; }
+    function setCostume(k) { st.demo.costume = COSTUMES.some(c => c.k === k) ? k : null; save(); emit(); return costume(); }
+    // 某位團員這套要怎麼換（交給 c.restyle）：中心位多那個亮色；沒定裝回 null
+    function costumeOf(memberId, centerId) {
+        const c = costume();
+        if (!c) return null;
+        const base = c[st.team === 'girl' ? 'girl' : 'boy'];
+        const out = { top: base.top, outer: base.outer, bottom: base.bottom, shoes: base.shoes, acc: [], print: false, emblem: false, colors: Object.assign({ top: null, outer: null, bottom: null, shoes: null, hat: null }, base.colors) };
+        if (centerId && memberId === centerId && st.members.length > 1) Object.assign(out.colors, c.center);
+        return out;
+    }
     // 首張單曲：主打＋B 面（丟掉的歌、換成主打的歌自動拿掉）
     function single() {
         const songs = Array.isArray(st.demo.songs) ? st.demo.songs : [], main = st.demo.song;
@@ -1520,6 +1560,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, bsides, setBside, single,
+        COSTUMES, costume, setCostume, costumeOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;
