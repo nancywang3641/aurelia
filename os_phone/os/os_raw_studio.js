@@ -1653,7 +1653,7 @@
             : ly && ly.own && (song.lang || S.lang) !== 'zh' && !String(song.zh || '').trim() ? `<button type="button" class="rsd-go is-ghost" data-go="zh">${S.fa('fa-language')}中文意思</button>` : '';
         const shelfN = shelf().length, main = S.R.get().demo.song, isMain = !!(saved && main && main.id === saved.id);
         const btns = saved
-            ? `<button type="button" class="rsd-go is-ghost" data-go="drawer">${S.fa('fa-box-archive')}回抽屜</button>${saved.suno && saved.by && dormBase() ? (saved.boardPost ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-check')}貼過留言板</span>` : `<button type="button" class="rsd-go is-ghost" data-go="board">${S.fa('fa-thumbtack')}貼到留言板</button>`) : ''}${isMain ? '' : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button><button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
+            ? `<button type="button" class="rsd-go is-ghost" data-go="drawer">${S.fa('fa-box-archive')}回抽屜</button>${saved.suno && saved.by && dormBase() ? (saved.boardPost ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-check')}貼過留言板</span>` : `<button type="button" class="rsd-go is-ghost" data-go="board">${S.fa('fa-thumbtack')}貼到留言板</button>`) : ''}${isMain ? mvBtn(saved) : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button>${bsideBtn(saved)}<button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
             : S.finalized ? `<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-box-archive')}看抽屜</button>`
             : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}${main ? '收進抽屜' : '定稿'}</button>`;
         const pols = polsHtml(song); S.polSong = song;
@@ -1766,20 +1766,29 @@
         setAct(6);
         S.five = null; S.finalized = false; S.hearing = null;
         S.el.classList.remove('is-playing', 'is-final');
-        const list = shelf(), main = S.R.get().demo.song, q = queue();
+        const list = shelf(), main = S.R.get().demo.song, q = queue(), bs = S.R.single ? (S.R.single(), S.R.bsides()) : [];
         S.pend = null;
         if (!list.length && !q.length) { act1(); return; }
         (S.thumbs || []).forEach(u => URL.revokeObjectURL(u)); S.thumbs = [];
         const ready = q.filter(p => p.state === 'done' && p.gen === 'ok').length;
         triSay(say || (ready ? `有 ${ready} 首錄好了。去聽。` : q.length && !list.length ? '還在錄。排課表，錄完再來。' : list.length > 1 ? `抽屜裡 ${list.length} 張。要聽哪張？` : '抽屜裡這張。要聽，還是再做一首？'));
         stage(`<div class="rsd-drawer">${pendHtml()}${list.length ? `<div class="rsd-shelf">${list.map(sv => `<button type="button" class="rsd-disc${main && main.id === sv.id ? ' is-main' : ''}" data-disc="${S.esc(sv.id)}">
-  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}>${!sv.cover && sv.suno ? `<img src="https://cdn2.suno.ai/image_large_${encodeURIComponent(sv.suno)}.jpeg" alt="" draggable="false" loading="lazy">` : ''}</span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : ''}</button>`).join('')}</div>` : ''}
+  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}>${!sv.cover && sv.suno ? `<img src="https://cdn2.suno.ai/image_large_${encodeURIComponent(sv.suno)}.jpeg" alt="" draggable="false" loading="lazy">` : ''}</span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : bs.includes(sv.id) ? '<i class="is-b">B 面</i>' : ''}</button>`).join('')}</div>${singleHtml()}` : ''}
   <div class="rsd-row"><button type="button" class="rsd-go" data-go="new">${S.fa('fa-plus')}做新的一首</button></div></div>`);
         S.el.querySelectorAll('[data-cover]').forEach(el => songGet(el.dataset.cover).then(b => {
             if (!b || !S || !el.isConnected) return;
             const u = URL.createObjectURL(b); S.thumbs.push(u);
             el.innerHTML = `<img src="${u}" alt="" draggable="false">`;
         }));
+    }
+    // 抽屜底下一行：首張單曲是哪幾首、MV 拍了沒
+    function singleHtml() {
+        const R = S.R;
+        if (!R.single) return '';
+        const sg = R.single();
+        if (!sg.main) return '';
+        const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `MV 拍好了（${S.esc(mv.grade)}）` : `MV 還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
+        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em></p>`;
     }
     function openDisc(id) {
         const st = S.R.get(), sv = shelf().find(x => x.id === id);
@@ -1796,6 +1805,37 @@
             // 以前收進抽屜、只有 Suno 播放器的歌：補拿一次音檔存起來，之後用錄音室自己的播放器（歌詞跟得上）
             if (!b && sv.suno && dormBase()) sunoAudio(sv.suno).then(blob => songPut(sv.id, blob).then(() => { if (S && S.result === sv && S.act === 5) act5(blob, sv); })).catch(e => console.warn('[RAW 錄音室] 補拿 Suno 音檔沒成', e));
         });
+    }
+    // ── 首張單曲（主打＋最多兩首 B 面）、MV（12-10）：規則在 OS_RAW（setBside／single／mvOf），課表排「拍 MV」拍完才看得到
+    function bsideBtn(sv) {
+        const R = S.R;
+        if (!R.bsides) return '';
+        const on = R.bsides().includes(sv.id);
+        return `<button type="button" class="rsd-go is-ghost${on ? ' is-on' : ''}" data-go="bside">${S.fa(on ? 'fa-check' : 'fa-record-vinyl')}${on ? 'B 面（拿下）' : '放 B 面'}</button>`;
+    }
+    function mvBtn(sv) {
+        const R = S.R, mv = R.mvOf ? R.mvOf(sv.id) : null;
+        if (mv && mv.state === 'done' && (win.OS_RAW_MV || window.OS_RAW_MV)) return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>`;
+        if (!R.mvCur) return '';
+        const cur = R.mvCur();
+        return `<span class="rsd-go is-ghost is-done">${S.fa('fa-video')}課表排「拍 MV」${cur ? `（${cur.doneDays}/${cur.needDays} 天）` : ''}</span>`;
+    }
+    function toggleBside() {
+        const sv = S.five && S.five.saved, R = S.R;
+        if (!sv || !R.setBside) return;
+        const on = R.bsides().includes(sv.id);
+        if (!R.setBside(sv.id, !on)) { triSay(`B 面最多 ${R.BSIDE_MAX || 2} 首。先拿下一首。`); return; }
+        triSay(on ? '那這首先不放了。' : `「${sv.title || '這首'}」放 B 面。`);
+        act5(S.five.blob, sv, true);
+    }
+    function openMv() {
+        const sv = S.five && S.five.saved, R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV;
+        const mv = sv && R.mvOf ? R.mvOf(sv.id) : null;
+        if (!sv || !mv || mv.state !== 'done' || !MVP) return;
+        S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
+        const st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id);
+        const members = st.members.filter(m => ids.includes(m.id));
+        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members, charOf: S.charOf, secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { S.mvOn = null; } });
     }
     function makeMain() {
         const R = S.R, st = R.get(), sv = S.five && S.five.saved;
@@ -1918,6 +1958,8 @@
             case 'drawer': drawer(); break;
             case 'recard': act1(); break;
             case 'main': makeMain(); break;
+            case 'bside': toggleBside(); break;
+            case 'mv': openMv(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
             case 'close': close(); break;
@@ -2019,6 +2061,7 @@
         if (!S) return;
         const s = S;
         S = null;
+        if (s.mvOn) try { s.mvOn.close(); } catch (e) {}
         if (s.loop) cancelAnimationFrame(s.loop);
         document.removeEventListener('keydown', onBeatKey);
         if (s.ac) try { s.ac.close(); } catch (e) {}

@@ -297,7 +297,7 @@
 
         function build(n) {
             level = n; L = LAYOUTS[n];
-            hom = homOf(L.fl); show = null; nextShow = performance.now() / 1000 + SHOW_FIRST;
+            hom = homOf(L.fl); show = null; nextShow = performance.now() / 1000 + (opts.mv ? 1 : SHOW_FIRST);
             const dir = (L.art || ART) + (L.dir || ('office_l' + n + '/'));   // L.art＝測試時換成本機那份
             const srcOf = (f) => dir + (f === '@base' ? (L.base || 'base') : f) + '.webp';
             grid = makeGrid(L);
@@ -527,7 +527,9 @@
         function startShow(now) {
             const MV = win.OS_RAW_MOVES;
             if (!MV || !MV.DANCE_SHOW || !hom) return;
-            const crew = Array.from(people.values()).filter(p => p.c && p.m.sta >= 40 && p.mode !== 'clip').slice(0, 5);
+            // MV（opts.mv）：不看精神、照 opts.mvOrder 排（第一位＝中心位，站最前面中間），跳完馬上再來
+            const order = opts.mv && opts.mvOrder ? opts.mvOrder() : null, rank = (p) => { const i = order ? order.indexOf(p.m.id) : -1; return i < 0 ? 99 : i; };
+            const crew = Array.from(people.values()).filter(p => p.c && (opts.mv || p.m.sta >= 40) && p.mode !== 'clip').sort((a, b) => rank(a) - rank(b)).slice(0, 5);
             if (!crew.length) return;
             const n = crew.length, pick = SHOW_ORDER.slice(0, n);
             const D = MV.DEMO_SHOW;
@@ -552,7 +554,7 @@
                 p.dq = null; p.mode = 'stay'; p.spot = { id: 'roam', pose: 'stand', x: p.x, y: p.y, view: 'front', roam: true };
                 p.until = now + rnd(1, 4);
             });
-            show = null; nextShow = now + rnd(SHOW_GAP[0], SHOW_GAP[1]);
+            show = null; nextShow = now + (opts.mv ? 0.3 : rnd(SHOW_GAP[0], SHOW_GAP[1]));
         }
         function showTick(now) {
             if (level !== 'reh') return;
@@ -738,7 +740,14 @@
             people.clear(); pieces.clear();
         }
         build(LAYOUTS[opts.level] ? opts.level : '1');
-        return { setLevel, sync, tick, destroy, refit: fit, get level() { return level; }, get _people() { return people; } };   // _people：測試用（看誰在演哪段）
+        // 這個人現在在畫面哪裡（0～1，x＝腳底中間、y＝胸口；照框算）：MV 的鏡頭推近用
+        function posOf(id) {
+            const p = people.get(id);
+            if (!p || !L) return null;
+            const k = standAt(p.y) / BODY_U;
+            return { x: p.x / CW, y: (p.y - BODY_U * k * 0.55) / CH, h: BODY_U * k / CH };
+        }
+        return { setLevel, sync, tick, destroy, refit: fit, posOf, get level() { return level; }, get _people() { return people; } };   // _people：測試用（看誰在演哪段）
     }
 
     win.OS_RAW_OFFICE = { create, LAYOUTS };

@@ -443,3 +443,43 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pend-gen.is-err { color: var(--rawa-bad, #ff9b9b); }
 .rsd-pend-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .rsd-pend-btns .rsd-go { min-height: 40px; padding: 6px 14px; font-size: 15px; }
+
+/* ── 首張單曲（抽屜底下那行）、B 面標籤、看 MV（12-10，os_raw_mv.js） */
+.rsd-disc i.is-b { background: #d9c7e8; color: #3a2440; }
+.rsd-single { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; margin: 10px 0 0; font-size: 13px; color: #e9cfc6; }
+.rsd-single b { color: var(--rawa-gold); }
+.rsd-single span { color: #d9c7e8; }
+.rsd-single small { color: #b8918f; }
+.rsd-single em { font-style: normal; color: #c9a5a0; }
+.rsd-go.is-on { border-color: var(--rawa-gold); color: var(--rawa-gold); }
+.rawa:has(.rmv) > .rawa-homebtn { display: none; }   /* 看 MV 時遊戲左上的主頁鈕會壓到片名：先收起來，右上有自己的關閉 */
+.rmv { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; background: #0b0709; color: #f3e6df; }
+.rmv-frame { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.rmv-stage { position: relative; width: min(100%, calc((100dvh - 64px) * 1.5)); aspect-ratio: 3 / 2; max-height: 100%; overflow: hidden; background: #120d10; }
+.rmv-stage .rawo { position: absolute; inset: 0; }
+.rmv-stage .rawo-pan { overflow: hidden !important; }
+.rmv-stage .rawo-scene { will-change: transform; }
+.rmv-stage .rawo-hot, .rmv-stage .rawo-tip, .rmv-stage .rawo-track { display: none !important; }
+.rmv-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, #0007 100%); }
+.rmv-title { position: absolute; left: 18px; top: 14px; display: flex; flex-direction: column; gap: 2px; text-shadow: 0 2px 8px #000; pointer-events: none; }
+.rmv-title b { font-family: var(--rawa-serif, serif); font-size: 20px; letter-spacing: .06em; }
+.rmv-title span { font-size: 11px; letter-spacing: .25em; color: #e7c98f; text-transform: uppercase; }
+.rmv-close { position: absolute; right: 12px; top: 10px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff66; background: #000000a6; color: #fff; font-size: 16px; cursor: pointer; z-index: 2; }
+.rmv-sub { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(86%, 720px); display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; text-shadow: 0 2px 6px #000, 0 0 2px #000; pointer-events: none; }
+.rmv-sub.is-empty { visibility: hidden; }
+.rmv-sub-who { font-size: 12px; color: #e7c98f; letter-spacing: .08em; }
+.rmv-sub-ln { font-size: 19px; font-weight: 600; }
+.rmv-sub-zh { font-size: 13px; color: #d8c6c0; }
+.rmv-end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; background: #000b; }
+.rmv-end[hidden] { display: none; }
+.rmv-end button { position: static; width: auto; height: auto; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--rawa-gold); background: #1d1216; color: var(--rawa-gold); font: inherit; font-size: 15px; cursor: pointer; }
+.rmv-end button i { margin-right: 6px; }
+.rmv-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 16px 14px; }
+.rmv-play { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; border: 0; background: var(--rawa-gold); color: #2a1620; font-size: 15px; cursor: pointer; }
+.rmv-track { position: relative; flex: 1 1 auto; height: 6px; border-radius: 3px; background: #ffffff26; cursor: pointer; }
+.rmv-track::after { content: ""; position: absolute; inset: -14px 0; }
+.rmv-track i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--rawa-gold); }
+.rmv-time { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; color: #d8c6c0; }
+.rmv-mute { flex: 0 0 100%; order: 9; font-size: 11px; color: #b8918f; }
+.rmv-bar:has(.rmv-mute) { flex-wrap: wrap; }
+@media (max-width: 640px) { .rmv-title b { font-size: 16px; } .rmv-sub-ln { font-size: 15px; } .rmv-sub { bottom: 10px; } }

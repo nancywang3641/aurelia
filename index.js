@@ -273,6 +273,7 @@ const PHONE_FILES = [
     'os/os_raw_agency.js',    // 🎤 經紀公司養成「素顏企劃 RAW」規則層（OS_RAW）
     'os/os_raw_moves.js',     //    房間裡的動作：跳舞走位（OS_RAW_MOVES；小人專案的檔產生的，辦公室那支執行時才讀）
     'os/os_raw_office.js',    //    練習室房間（OS_RAW_OFFICE；跳舞那段搬進 os_room_acts 前照舊）
+    'os/os_raw_mv.js',        //    看主打的 MV（OS_RAW_MV；借練習室那套跳舞，要排在 os_raw_office 後面）
     'os/os_raw_rooms.js',     //    辦公室、宿舍房間（OS_RAW_ROOMS；接 OS_ROOM_ACTS／OS_ROOM_LIVE，要排在它們和畫面那支前面）
     'os/os_raw_agency_ui.js', //    畫面（OS_RAW_UI.launch；要排在規則層後面）
     'os/os_raw_studio.js',    //    錄音室：跟 TRI 做一首真的 Demo（OS_RAW_STUDIO；畫面那支的 openDemo 叫它）

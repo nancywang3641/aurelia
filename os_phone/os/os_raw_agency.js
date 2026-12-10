@@ -431,7 +431,41 @@
         const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
         const dq = demoCur();
         if (dq) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${dq.doneDays}/${dq.needDays} 天` });
+        const mv = mvCur();
+        if (mv) list.push({ id: 'mv_shoot', name: '拍 MV', icon: 'fa-video', kind: 'demo', sub: `${mv.doneDays}/${mv.needDays} 天` });
         return list;
+    }
+    // ── 首張單曲、MV（12-10）：抽屜挑一首主打（st.demo.song）＋最多兩首 B 面（st.demo.bside，存歌 id）＝首張單曲；
+    //   主打定了課表就多一格「拍 MV」，排滿 MV_NEED 格拍完（照那天上場的人跳舞和魅力加品質），存在 st.demo.mvs[主打的歌 id]，錄音室 CD 盒看得到。
+    //   換主打＝新的主打可以再拍一支，舊的那支留著。MV 拍好算進出道公演（showRate）
+    const MV_NEED = 2, MV_COST = 300, MV_BASE = 30, BSIDE_MAX = 2;
+    function mvMap() { if (!st.demo.mvs || typeof st.demo.mvs !== 'object') st.demo.mvs = {}; return st.demo.mvs; }
+    function mvOf(songId) { return songId ? mvMap()[songId] || null : null; }
+    function mvCur() {
+        const main = st && st.demo && st.demo.song;
+        if (!main || !main.id) return null;
+        const mv = mvOf(main.id);
+        if (mv && mv.state === 'done') return null;
+        return mv || (mvMap()[main.id] = { songId: main.id, title: main.title || '', state: 'rec', doneDays: 0, needDays: MV_NEED, q: MV_BASE, grade: '', center: '', at: 0 });
+    }
+    function bsides() { if (!Array.isArray(st.demo.bside)) st.demo.bside = []; return st.demo.bside; }
+    // 放上／拿下 B 面：主打那首不能當 B 面；滿了回 false
+    function setBside(songId, on) {
+        const b = bsides(), main = st.demo.song;
+        if (on) {
+            if (main && main.id === songId) return false;
+            if (b.includes(songId)) return true;
+            if (b.length >= BSIDE_MAX) return false;
+            b.push(songId);
+        } else st.demo.bside = b.filter(x => x !== songId);
+        save(); emit();
+        return true;
+    }
+    // 首張單曲：主打＋B 面（丟掉的歌、換成主打的歌自動拿掉）
+    function single() {
+        const songs = Array.isArray(st.demo.songs) ? st.demo.songs : [], main = st.demo.song;
+        st.demo.bside = bsides().filter(id => (!main || id !== main.id) && songs.some(x => x.id === id));
+        return { main: main || null, b: st.demo.bside.map(id => songs.find(x => x.id === id)).filter(Boolean), mv: main ? mvOf(main.id) : null };
     }
     // ── 等錄的歌（12-10）：錄音室寫好詞、排好位置按「送去錄」排進來（歌同時在背景生），課表排「錄 Demo」一天錄一格，
     //   照那天那個人的唱跳魅加這首的品質；錄滿那首評等就定了，錄音室才聽得到、才能收進抽屜。一次錄排最前面那首。
@@ -619,6 +653,7 @@
     function slotInfo(id) {
         if (SLOTS[id]) return { name: SLOTS[id].name, icon: SLOTS[id].icon, kind: SLOTS[id].kind };
         if (id === 'demo_rec') return { name: '錄 Demo', icon: 'fa-sliders', kind: 'demo' };
+        if (id === 'mv_shoot') return { name: '拍 MV', icon: 'fa-video', kind: 'demo' };
         const pj = (st.projects || []).find(x => x.uid === id);
         if (pj) return { name: pj.name, icon: PROJ_KIND[pj.kind].icon, kind: 'proj', proj: pj };
         const j = st.activeJobs.find(x => x.uid === id);
@@ -896,6 +931,29 @@
                 } else out.push(_fx(m, '再重錄一軌副歌', `《${dq.title}》${dq.doneDays}/${dq.needDays}`, '', 'mic', 'calm'));
                 continue;
             }
+            if (sid === 'mv_shoot') {
+                const mv = mvCur();
+                if (!mv) { m.doing = '休息'; m.sta = clamp(m.sta + 6, 0, 100); out.push(_fx(m, 'MV 已經拍好了', '體力 +6', '', 'idle', 'calm')); continue; }
+                if (st.money < MV_COST) { m.doing = '缺拍攝費'; out.push(_fx(m, '片場租不起', `缺 ℛ${MV_COST}`, 'bad', 'idle', 'fret')); continue; }
+                st.money -= MV_COST; rep.spent += MV_COST;
+                m.sta = clamp(m.sta - 16, 0, 100); m.doing = '拍 MV';
+                mv.doneDays++;
+                mv.q = clamp(mv.q + Math.round((m.dance * 0.45 + m.charm * 0.45 + m.vocal * 0.1) * 0.4) + (helperOn('choreo') ? 2 : 0), 0, 100);
+                if (mv.doneDays >= mv.needDays) {
+                    mv.state = 'done'; mv.grade = demoGrade(mv.q); mv.at = Date.now(); mv.week = st.week;
+                    const cId = (st.demo.song && st.demo.song.parts && st.demo.song.parts.center) || showCenterDefault(), cm = st.members.find(x => x.id === cId);
+                    mv.center = cm ? cm.id : '';
+                    const fg = mv.grade === 'S' ? 260 : mv.grade === 'A' ? 160 : 90;
+                    st.fans += fg;
+                    st.members.forEach(x => addFans(x, 'stage', Math.round(fg * 0.2)));
+                    if (cm && st.members.length > 1) { resOf(cm.id).center++; addFans(cm, 'stage', Math.round(fg * 0.15)); }
+                    circleNote({ kind: 'mv', text: '《' + (mv.title || '主打') + '》MV 上線' + (cm && st.members.length > 1 ? '，' + cm.name + '站中間' : '') });
+                    rep.notes.push(`《${mv.title || '主打'}》MV 拍完上線了，評級 ${mv.grade}，粉絲 +${fg}。去錄音室 CD 盒看`);
+                    st.members.forEach(x => { x.sched = x.sched.map(s => s === 'mv_shoot' ? 'rest' : s); });   // 拍完了，課表上剩下的拍攝格換回休息
+                    out.push(_fx(m, `《${mv.title || '主打'}》MV 殺青！`, `${mv.grade} 級`, 'good', 'clap', 'beam'));
+                } else out.push(_fx(m, '再來一條，鏡頭往前推', `MV ${mv.doneDays}/${mv.needDays}`, '', 'clap', 'calm'));
+                continue;
+            }
             const pj = (st.projects || []).find(x => x.uid === sid);
             if (pj) {
                 if (pj.doneDay !== d) {
@@ -973,7 +1031,7 @@
     function forecast() {
         let train = 0, demo = 0, proj = 0, income = 0;
         const sched = (id) => st.members.reduce((s, m) => s + m.sched.filter(x => x === id).length, 0);
-        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += SLOTS[sid].cost; else if (sid === 'demo_rec' && demoCur()) demo += DEMO_COST; }));
+        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += SLOTS[sid].cost; else if (sid === 'demo_rec' && demoCur()) demo += DEMO_COST; else if (sid === 'mv_shoot' && mvCur()) demo += MV_COST; }));
         (st.projects || []).forEach(p => { if (st.members.some(m => m.sched.includes(p.uid))) proj += PROJ_KIND[p.kind].cost; });
         const short = [];
         st.activeJobs.forEach(j => {
@@ -1400,6 +1458,8 @@
         let r = 45 + avg(stat) * 0.9;
         if (st.demo.final === 'clean' && stat === 'vocal') r += 10;
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
+        const mv = st.demo.song && mvOf(st.demo.song.id);   // 主打的 MV 拍好了：大家看過，台下會跟著唱
+        if (mv && mv.state === 'done') r += mv.grade === 'S' ? 8 : mv.grade === 'A' ? 5 : 3;
         return clamp(Math.round(r), 25, 95);
     }
     // 公演站中間的人：沒挑就是魅力最高的那位
@@ -1459,6 +1519,7 @@
         scoutRoll, sign, release,
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
+        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, bsides, setBside, single,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;
