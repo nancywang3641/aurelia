@@ -576,6 +576,54 @@
     // 換個搭法：中心位那套不變，其他人輪換
     // 小卡（12-10）：首張單曲的小卡，每人一張，穿定裝。錄音室「小卡」那頁拍：GPT 畫（一通四張，存 raw_card_<id>）或用小人拍（不花錢、現場畫）。
     //   st.demo.cards＝{ mode 'gpt'|'doll', k 那時的舞台裝, at, keys:{ 團員 id: 圖 key } }；第一次出小卡漲一點個人粉（顏粉）、星圈記一筆（想要他個人周邊、全團一起的大粉會滿足）
+    // 實體 CD（12-10）：首張單曲壓片發行，畫面照 Nova 的錄音室控音台小樣（定價→驗貨→發行→首週戰報，os_raw_release.js）。
+    //   三種版本、宣傳方案、銷量公式照小樣（PACKS／PROMOS、185×品質×話題×宣傳×價格彈性），這邊多算：基數照團的粉絲數、品質照主打分數和 MV 評級、
+    //   唱片行和通路抽成（CD_CHANNEL_CUT），公司實拿進帳本；新粉絲加進全團和每個人（音樂粉）、星圈記一筆、八卦板一則、這週週報一句。一張單曲只發一次。
+    const CD_PACKS = [
+        { id: 'jewel', name: '平裝塑膠殼', cost: 45, hype: 1.0, tier: 1, incl: 'CD 盒・歌詞紙・隨機 1 張小卡', cards: 1 },
+        { id: 'photobook', name: '精裝寫真盒', cost: 110, hype: 1.32, tier: 2, incl: '64P 寫真冊・隨機 2 卡・海報・貼紙', cards: 2 },
+        { id: 'holo', name: '限量周邊禮盒', cost: 180, hype: 1.68, tier: 3, incl: '磁吸禮盒・全員卡整套・立牌・特典', cards: 0 },
+    ];
+    const CD_PROMOS = [
+        { id: 'free', name: '徒步區發傳單＋官帳預熱', cost: 0, mult: 1.0, desc: '零成本靠成員刷臉，穩健起量' },
+        { id: 'poster', name: '街區海報＋唱片行試聽角', cost: 300, mult: 1.45, desc: '精準吸引獨立音樂聽眾' },
+        { id: 'ads', name: '全網短影音推流投放', cost: 800, mult: 2.1, desc: '高預算衝榜，放大首週聲量' },
+    ];
+    const CD_CHANNEL_CUT = 0.75, CD_PRICE = [80, 450];   // 公司實拿兩成五（唱片行、通路、壓片廠拿走其餘）：開局帳上 ℛ15000、一週開銷約 ℛ1700，首張平常發一次約進帳 ℛ4000～8000
+    function releaseOf() { const r = st.demo && st.demo.release; return r && r.at ? r : null; }
+    // 算一次（畫面預覽也用）：quality＝主打分數（50 分＝1 倍）＋MV 評級；base＝185 起跳、粉絲多賣得多
+    function cdForecast(packId, price, promoId) {
+        const pack = CD_PACKS.find(p => p.id === packId) || CD_PACKS[1], promo = CD_PROMOS.find(p => p.id === promoId) || CD_PROMOS[0];
+        const main = st.demo.song, mv = main ? mvOf(main.id) : null;
+        const songQ = main && typeof main.score === 'number' ? main.score : 60;
+        const mvB = mv && mv.state === 'done' ? ({ S: 0.3, A: 0.2, B: 0.1 }[mv.grade] || 0.05) : 0;
+        const qualityMult = Math.max(0.6, 1 + (songQ - 50) / 100 + mvB);
+        const base = 185 * Math.max(0.4, Math.min(1.8, 0.4 + st.fans / 1000));   // 粉絲 600 人＝小樣的 185 張起跳
+        price = clamp(Math.round(Number(price) || 180), CD_PRICE[0], CD_PRICE[1]);
+        const elasticity = Math.max(0.35, 1.8 - (price / Math.max(40, pack.cost)) * 0.42);
+        const sales = Math.max(50, Math.round(base * qualityMult * pack.hype * promo.mult * elasticity));
+        const gross = sales * (price - pack.cost);
+        const net = Math.round(gross * (1 - CD_CHANNEL_CUT)) - promo.cost;
+        const newFans = Math.round(sales * 0.42);
+        const grade = sales >= 460 ? 'S' : sales >= 280 ? 'A' : 'B';
+        return { pack, promo, price, sales, gross, net, newFans, grade, qualityMult: +qualityMult.toFixed(2), mvB };
+    }
+    function releaseCd(packId, price, promoId) {
+        const main = st.demo.song;
+        if (!main || releaseOf()) return { ok: false, why: releaseOf() ? '這張單曲已經發行過了' : '還沒有主打' };
+        const f = cdForecast(packId, price, promoId);
+        if (st.money < f.promo.cost) return { ok: false, why: `帳上不夠付宣傳費（要 ℛ${f.promo.cost}）` };
+        st.money += f.net;
+        st.fans += f.newFans;
+        const per = Math.round(f.newFans * PERSONAL_SHARE / Math.max(1, st.members.length));
+        st.members.forEach(m => addFans(m, 'music', per));
+        const title = main.title || '首張單曲';
+        st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false };
+        circleNote({ kind: 'cd', text: `首張單曲《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: st.members.map(m => m.id) });
+        st.forum.push(`【唱片行】素顏企劃首張單曲《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
+        save(); emit();
+        return { ok: true, release: st.demo.release, forecast: f };
+    }
     function cardsOf() { const c = st.demo && st.demo.cards; return c && c.at ? c : null; }
     function setCards(mode, keys) {
         const first = !cardsOf();
@@ -1368,7 +1416,7 @@
             case 'drama': return has(x => x.kind === 'job' && x.fan === 'drama');
             case 'cp': return has(x => x.kind === 'live' && x.n === 2);
             case 'care': return !has(x => x.kind === 'tired');
-            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show' || x.kind === 'card');
+            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show' || x.kind === 'card' || x.kind === 'cd');
         }
         return false;
     }
@@ -1430,6 +1478,8 @@
         st.money += passive - fc.total;
         rep.earned += passive; rep.spent += fc.total;
         rep.rent = fc.rent; rep.wages = fc.wages; rep.royalty = passive;
+        const rl = releaseOf();
+        if (rl && !rl.noted) { rl.noted = true; rep.notes.push(`《${rl.title}》實體 CD 首週 ${rl.sales} 張（${rl.grade}），公司實拿 ℛ${rl.net}，新粉 +${rl.fans}`); }
         const kept = [];
         for (const j of st.activeJobs) {
             j.leftW--;
@@ -1729,7 +1779,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, costumeDesc, setFit, fitOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

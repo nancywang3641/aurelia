@@ -1788,7 +1788,7 @@
         const sg = R.single();
         if (!sg.main) return '';
         const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `MV 拍好了（${S.esc(mv.grade)}）` : `MV 還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
-        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em>${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}</p>`;
+        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em>${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}${R.releaseOf && (win.OS_RAW_RELEASE || window.OS_RAW_RELEASE) ? `<button type="button" class="rsd-single-cos" data-go="press">${S.fa('fa-compact-disc')}${R.releaseOf() ? `實體 CD：${R.releaseOf().sales} 張` : '做 CD'}</button>` : ''}</p>`;
     }
     function openDisc(id) {
         const st = S.R.get(), sv = shelf().find(x => x.id === id);
@@ -2099,6 +2099,31 @@
         triSay(r.first ? '先用這個印一版，粉絲那邊已經在問了。' : '換成小人拍的這版。');
         cardSheet();
     }
+    // ── 實體 CD（12-10）：Nova 錄音室控音台小樣的定價／驗貨／發行搬進 os_raw_release.js，蓋在錄音室上一層；封面用主打的封面、小卡用剛做的小卡
+    async function coverUrlOf(sv) {
+        if (!sv) return '';
+        if (sv.cover) { try { const b = await songGet(sv.cover); if (b) { const u = URL.createObjectURL(b); (S.thumbs = S.thumbs || []).push(u); return u; } } catch (e) {} }
+        return sv.suno ? `https://cdn2.suno.ai/image_large_${encodeURIComponent(sv.suno)}.jpeg` : '';
+    }
+    async function openCd() {
+        const R = S.R, P = win.OS_RAW_RELEASE || window.OS_RAW_RELEASE, st = R.get(), main = st.demo.song;
+        if (!P || !main || S.cdOn) return;
+        const sv = shelf().find(x => x.id === main.id) || main, mine = S;
+        const centerId = (main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
+        const cover = await coverUrlOf(sv);
+        if (S !== mine) return;
+        const cards = R.cardsOf ? R.cardsOf() : null;
+        const cardPic = async (m) => {
+            if (!cards) return '';
+            if (cards.mode === 'gpt' && cards.keys[m.id] && S.photoUrl) { const u = await S.photoUrl(cards.keys[m.id]); return u ? `<img src="${S.esc(u)}" alt="" draggable="false">` : ''; }
+            const ch = await costumeChar(m, centerId);
+            try { return ch ? ch.frame({ view: 'front', t: 0.6, motion: 'idle', expr: 'happy' }) : ''; } catch (e) { return ''; }
+        };
+        triSay(R.releaseOf() ? '首週戰報在這。' : '壓片廠在等規格。挑一種，定個價。');
+        S.cdOn = P.open(S.el, { R, members: st.members, center: centerId, cover, cardPic, esc: S.esc, fa: S.fa, toast: S.toast,
+            onDone: (r) => { if (S === mine) triSay(`《${r.release.title}》首週 ${r.release.sales} 張。${r.release.grade === 'S' ? '小唱片行斷貨了。' : '還不錯。'}`); },
+            onClose: () => { if (S === mine) { S.cdOn = null; if (S.el && S.el.isConnected && S.act === 6) drawer(); } } });
+    }
     function makeMain() {
         const R = S.R, st = R.get(), sv = S.five && S.five.saved;
         if (!sv) return;
@@ -2233,6 +2258,7 @@
             case 'cards': cardSheet(); break;
             case 'pcgpt': cardGpt(); break;
             case 'pcdoll': cardDoll(); break;
+            case 'press': openCd(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
             case 'close': close(); break;
@@ -2335,6 +2361,7 @@
         const s = S;
         S = null;
         if (s.mvOn) try { s.mvOn.close(); } catch (e) {}
+        if (s.cdOn) try { s.cdOn.close(); } catch (e) {}
         (s.cosMade || []).forEach(c => { try { c.dispose(); } catch (e) {} });
         if (s.loop) cancelAnimationFrame(s.loop);
         document.removeEventListener('keydown', onBeatKey);
