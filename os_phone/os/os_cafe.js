@@ -464,6 +464,15 @@
         const B = _nbBuy;
         if (!B || !B.items || !B.items.length) return '<div class="oc-buy"><div class="oc-nb-item"><span><b>收購單</b><small>還沒貼。貼了之後，丹和阿洛醒來看得到你想收什麼，自己決定送你還是賣給商人。</small></span><span class="oc-nb-btns"><button class="oc-mini-btn" data-buy="new"' + (_nbCat.length ? '' : ' disabled') + '>貼收購單</button></span></div></div>';
         const days = Math.floor((Date.now() - (B.at || Date.now())) / 86400000);
+        // 每一樣都收滿＝這張單子做完了：住戶那邊也只看到「都收滿了」，不會再送。改成結案的樣子，按鈕換成再貼一張／收起來
+        if (B.items.every(x => !(x.left > 0))) {
+            const done = B.items.map(x => {
+                const got = Object.keys(x.got || {}).filter(w => x.got[w] > 0).map(w => (RES_NAME[w] || w) + ' ' + x.got[w]).join('、');
+                return '<li>' + _esc(x.name) + ' × ' + x.qty + '，共 ' + x.qty * x.price + ' 元' + (got ? '（' + _esc(got) + '）' : '') + '</li>';
+            }).join('');
+            return '<div class="oc-buy oc-buy-done"><div class="oc-buy-head"><b>收購單收齊了</b><small>' + (_nbOwed.some(x => x.o && x.o.buy === B.id) ? '都送來了，有幾份帳戶不夠還沒付（看下面）。' : '都送到倉庫、錢也付了。') + '</small></div><ul class="oc-buy-list">' + done + '</ul>' +
+                '<div class="oc-nb-btns oc-buy-btns"><button class="oc-mini-btn" data-buy="new"' + (_nbCat.length ? '' : ' disabled') + '>再貼一張</button><button class="oc-mini-btn ghost" data-buy="clear">收起來</button></div></div>';
+        }
         const lines = B.items.map(x => {
             const got = Object.keys(x.got || {}).filter(w => x.got[w] > 0).map(w => (RES_NAME[w] || w) + '送了 ' + x.got[w]).join('、');
             return '<li>' + _esc(x.name) + '：收 ' + x.qty + ' ' + _esc(x.unit) + '，一' + _esc(x.unit) + ' ' + x.price + ' 元・' + (x.left > 0 ? '還要 ' + x.left : '收滿了') + (got ? '（' + _esc(got) + '）' : '') + '</li>';
@@ -500,7 +509,7 @@
             if (act === 'cancel') { _nbEdit = null; return renderNeighborOffers(el); }
             if (act === 'add') { const used = new Set(_nbEdit.rows.map(x => x.key)); const c = _nbCat.find(x => !used.has(x.key)); const r = _buyRow(c && c.key); if (r) _nbEdit.rows.push(r); return renderNeighborOffers(el); }
             if (act === 'del') { _nbEdit.rows.splice(Number(b.dataset.i), 1); return renderNeighborOffers(el); }
-            if (act === 'post' || act === 'off') {
+            if (act === 'post' || act === 'off' || act === 'clear') {
                 let items = [];
                 if (act === 'post') {
                     const seen = new Set();
@@ -511,13 +520,13 @@
                         seen.add(r.key);
                         items.push({ key: r.key, qty: r.qty, price: r.price });
                     }
-                } else if (A && A.confirm && !(await A.confirm('撤下收購單？已經送來的照樣會付；還沒送的就不收了。'))) return;
+                } else if (act === 'off' && A && A.confirm && !(await A.confirm('撤下收購單？已經送來的照樣會付；還沒送的就不收了。'))) return;
                 box.querySelectorAll('button,select,input').forEach(x => { x.disabled = true; });
                 try {
                     const r = await _relay('POST', '/v1/cafe-buy', { items });
                     _nbBuy = r && r.buy || null;
                     _nbEdit = null;
-                    if (A && A.toast) A.toast(act === 'post' ? '收購單貼出去了，丹和阿洛醒來看得到' : '收購單撤下了');
+                    if (A && A.toast) A.toast(act === 'post' ? '收購單貼出去了，丹和阿洛醒來看得到' : act === 'clear' ? '收購單收起來了' : '收購單撤下了');
                 } catch (e) { if (A && A.toast) A.toast('沒貼成：' + String(e && e.message || e)); }
                 renderNeighborOffers(el);
             }
