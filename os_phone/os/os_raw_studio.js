@@ -2052,13 +2052,22 @@
         setAct(8);
         const st = R.get(), c = R.cardsOf(), sg = R.single ? R.single() : {}, cos = R.costume ? R.costume() : null;
         triSay(c ? '小卡印好了。點一張翻背面。要重拍就再按一次。' : cos ? `小卡一人一張，穿「${cos.name}」拍。` : '還沒定裝，拍出來會是平常的衣服。要先定裝就回抽屜。');
-        const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4));
+        const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0);
+        const title = (sg.main && sg.main.title) || '首張單曲', notes = R.cardNotes ? R.cardNotes() : {}, miss = c && R.cardNotesMissing ? R.cardNotesMissing() : [];
+        const noteBtn = c && S.cardWrite && miss.length ? `<button type="button" class="rsd-go is-ghost" data-go="pcnote">${S.fa('fa-pen-nib')}${miss.length < n ? '補寫背面' : '寫背面'}（1 通）</button>` : '';
         stage(`<div class="rsd-pcs">
-  <div class="rsd-pc-row" data-s="pcs">${st.members.map(m => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><b>${S.esc(m.name)}</b></span><span class="rsd-pc-b"><em>RAW</em><b>${S.esc((sg.main && sg.main.title) || '首張單曲')}</b><small>${S.esc(m.name)}</small></span></button>`).join('')}</div>
+  <div class="rsd-pc-row" data-s="pcs">${st.members.map(m => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}</div>
   <small class="rsd-cos-note" data-s="pcnote"></small>
-  <div class="rsd-row">${S.cardShoot ? `<button type="button" class="rsd-go is-ghost" data-go="pcgpt">${S.fa('fa-camera')}${c && c.mode === 'gpt' ? '重拍' : '拍小卡'}（${calls} 通）</button>` : ''}<button type="button" class="rsd-go is-ghost" data-go="pcdoll">${S.fa('fa-person')}用小人拍（不花錢）</button><button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
+  <div class="rsd-row">${S.cardShoot ? `<button type="button" class="rsd-go is-ghost" data-go="pcgpt">${S.fa('fa-camera')}${c && c.mode === 'gpt' ? '重拍' : '拍小卡'}（${calls} 通）</button>` : ''}<button type="button" class="rsd-go is-ghost" data-go="pcdoll">${S.fa('fa-person')}用小人拍（不花錢）</button>${noteBtn}<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
 </div>`);
         paintCards();
+    }
+    // 背面：有寫好的話＝他手寫給粉絲的一段＋簽名＋小塗鴉；還沒寫＝RAW、歌名、名字
+    const DOODLE_FA = { heart: 'fa-heart', star: 'fa-star', smile: 'fa-face-smile', note: 'fa-music', sun: 'fa-sun' };
+    function pcBack(m, note, title) {
+        if (!note || !note.text) return `<span class="rsd-pc-b"><em>RAW</em><b>${S.esc(title)}</b><small>${S.esc(m.name)}</small></span>`;
+        const d = DOODLE_FA[note.doodle];
+        return `<span class="rsd-pc-b is-note"><i class="rsd-pc-hd">RAW · ${S.esc(title)}</i><span class="rsd-pc-msg">${S.esc(note.text)}</span><span class="rsd-pc-sign">${S.esc(note.sign || m.name)}${d ? S.fa(d) : ''}</span></span>`;
     }
     async function paintCards() {
         const box = S && S.el.querySelector('[data-s="pcs"]');
@@ -2066,7 +2075,8 @@
         const R = S.R, st = R.get(), c = R.cardsOf(), note = S.el.querySelector('[data-s="pcnote"]');
         const main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
         box.classList.toggle('is-none', !c);
-        if (note) note.textContent = S.pcBusy ? (S.pcStep || '正在拍小卡…') : !c ? '還沒拍：GPT 拍或用小人拍，拍好星圈的粉絲會知道' : c.mode === 'gpt' ? '小卡照定裝照（沒有就照試鏡照）畫的' : '用小人拍的；想要畫的就按「拍小卡」';
+        const hasNote = c && R.cardNotesMissing && R.cardNotesMissing().length < st.members.length;
+        if (note) note.textContent = S.pcBusy ? (S.pcStep || '正在拍小卡…') : !c ? '還沒拍：GPT 拍或用小人拍，拍好星圈的粉絲會知道' : hasNote ? '點一張翻到背面，看他寫給粉絲的話' : c.mode === 'gpt' ? '小卡照定裝照（沒有就照試鏡照）畫的' : '用小人拍的；想要畫的就按「拍小卡」';
         if (!c) return;
         for (const m of st.members) {
             const pic = box.querySelector(`[data-pc="${CSS.escape(m.id)}"] .rsd-pc-pic`);
@@ -2098,10 +2108,28 @@
             if (S !== mine) return;
             const r = R.setCards('gpt', keys);
             triSay(r.first ? '小卡印好了，粉絲那邊已經在問了。' : '重拍好了。');
+            if (S.cardWrite) {   // 照片好了再一通寫背面；沒寫成照片照樣留著，之後按「補寫背面」
+                S.pcStep = '照片好了，正在請他們寫背面…'; paintCards();
+                try { await S.cardWrite(st.members.map(m => m.id)); if (S === mine) triSay('背面也寫好了，翻過來看看。'); }
+                catch (e) { console.warn('[RAW 錄音室] 小卡背面沒寫成', e); if (S === mine && S.toast) S.toast('背面沒寫成：' + String((e && e.message) || e).slice(0, 60) + '。可以按「補寫背面」再試', 'bad'); }
+            }
         } catch (e) {
             console.warn('[RAW 錄音室] 小卡沒拍成', e);
             if (S === mine && S.toast) S.toast('小卡沒拍成：' + String((e && e.message) || e).slice(0, 80), 'bad');
         } finally { if (S === mine) { S.pcBusy = false; if (S.act === 8) cardSheet(); } }
+    }
+    async function cardNote() {
+        const R = S.R;
+        if (!S.cardWrite || S.pcBusy || !R.cardsOf()) return;
+        const miss = R.cardNotesMissing(), mine = S;
+        if (!miss.length) return;
+        S.pcBusy = true; S.pcStep = '正在請他們寫背面…';
+        S.el.querySelectorAll('[data-go^="pc"]').forEach(b => { b.disabled = true; });
+        triSay('拿筆給他們了，一人寫一張。');
+        paintCards();
+        try { const r = await S.cardWrite(miss); if (S === mine) triSay(r.n < miss.length ? `寫好 ${r.n} 張，還有人沒交。` : '寫好了，翻過來看看。'); }
+        catch (e) { console.warn('[RAW 錄音室] 小卡背面沒寫成', e); if (S === mine && S.toast) S.toast('背面沒寫成：' + String((e && e.message) || e).slice(0, 80), 'bad'); }
+        finally { if (S === mine) { S.pcBusy = false; if (S.act === 8) cardSheet(); } }
     }
     function cardDoll() {
         const R = S.R;
@@ -2131,7 +2159,7 @@
             try { return ch ? ch.frame({ view: 'front', t: 0.6, motion: 'idle', expr: 'happy' }) : ''; } catch (e) { return ''; }
         };
         triSay(R.releaseOf() ? '首週戰報在這。' : '壓片廠在等規格。挑一種，定個價。');
-        S.cdOn = P.open(S.el, { R, members: st.members, center: centerId, cover, cardPic, esc: S.esc, fa: S.fa, toast: S.toast,
+        S.cdOn = P.open(S.el, { R, members: st.members, center: centerId, cover, cardPic, noteOf: (m) => { const x = R.cardNotes ? R.cardNotes()[m.id] : null; return x && x.text ? x : null; }, esc: S.esc, fa: S.fa, toast: S.toast,
             onDone: (r) => { if (S === mine) triSay(`《${r.release.title}》首週 ${r.release.sales} 張。${r.release.grade === 'S' ? '小唱片行斷貨了。' : '還不錯。'}`); },
             onClose: () => { if (S === mine) { S.cdOn = null; if (S.el && S.el.isConnected && S.act === 6) drawer(); } } });
     }
@@ -2270,6 +2298,7 @@
             case 'cards': cardSheet(); break;
             case 'pcgpt': cardGpt(); break;
             case 'pcdoll': cardDoll(); break;
+            case 'pcnote': cardNote(); break;
             case 'press': openCd(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
@@ -2351,7 +2380,7 @@
             el.classList.add('has-producer');
             producerPic(prod).then(u => { const im = el.querySelector('.rsd-say-pic'); if (!im || !im.isConnected) return; if (u) { im.src = u; im.classList.add('is-pet'); } else im.classList.add('is-none'); }).catch(() => {});   // 畫不出他的樣子（網頁版沒有宿舍那套）就不放圖，別頂著 TRI 的臉
         }
-        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, cardShoot: o.cardShoot || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, cardShoot: o.cardShoot || null, cardWrite: o.cardWrite || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         S.producer = prod;
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);

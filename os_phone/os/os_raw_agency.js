@@ -626,8 +626,8 @@
     }
     function cardsOf() { const c = st.demo && st.demo.cards; return c && c.at ? c : null; }
     function setCards(mode, keys) {
-        const first = !cardsOf();
-        st.demo.cards = { mode: mode === 'gpt' ? 'gpt' : 'doll', k: (costume() || {}).k || '', at: Date.now(), keys: Object.assign({}, keys || {}) };
+        const old = cardsOf(), first = !old;
+        st.demo.cards = { mode: mode === 'gpt' ? 'gpt' : 'doll', k: (costume() || {}).k || '', at: Date.now(), keys: Object.assign({}, keys || {}), notes: Object.assign({}, (old && old.notes) || {}) };   // 背面的話換照片不丟
         if (first && st.members.length) {
             st.members.forEach(m => addFans(m, 'face', 25));
             st.fans += 15 * st.members.length;
@@ -635,6 +635,41 @@
         }
         save(); emit();
         return { first, cards: st.demo.cards };
+    }
+    // 小卡背面的話（12-11）：每人一段手寫給粉絲的話＋簽名＋小塗鴉，模型寫（拍小卡那通之後順便一通、缺的人按「補寫背面」一通）
+    //   存 st.demo.cards.notes[id] = { text, sign, doodle }
+    const CARD_DOODLES = ['heart', 'star', 'smile', 'note', 'sun', 'none'];
+    function cardNotes() { const c = cardsOf(); return (c && c.notes) || {}; }
+    function cardNotesMissing() { const n = cardNotes(); return st.members.filter(m => !(n[m.id] && n[m.id].text)).map(m => m.id); }
+    function setCardNotes(map) {
+        const c = cardsOf();
+        if (!c) return null;
+        c.notes = Object.assign({}, c.notes || {});
+        Object.keys(map || {}).forEach(id => {
+            const x = map[id];
+            if (!x || !x.text || !st.members.some(m => m.id === id)) return;
+            c.notes[id] = { text: String(x.text).slice(0, 120), sign: String(x.sign || '').slice(0, 16), doodle: CARD_DOODLES.includes(x.doodle) ? x.doodle : 'none' };
+        });
+        save(); emit();
+        return c.notes;
+    }
+    // 給模型的事實（中文）：這張單曲、每個人是誰、在主打唱了多少、跟其他人現在怎樣、最近發生的事
+    function cardBrief(ids) {
+        const main = st.demo.song, title = (main && main.title) || '首張單曲', parts = (main && main.parts) || null;
+        const cId = (parts && parts.center) || showCenterDefault();
+        const recent = circleState().feed.slice(-8).map(x => `第 ${x.week} 週：${x.text}`);
+        const one = (m) => {
+            const P = m.profile || {}, others = st.members.filter(o => o.id !== m.id);
+            const rel = others.map(o => { const r = relOf(m.id, o.id); return r && r.line ? `跟${o.name}：${r.line}` : ''; }).filter(Boolean).slice(0, 3);
+            const last = others.map(o => relOf(m.id, o.id)).filter(r => r && r.log && r.log.length).map(r => r.log[0]).sort((x, y) => (y.w | 0) - (x.w | 0))[0];
+            const pl = parts ? partLines(parts, m.id) : null;
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}${m.id === cId && st.members.length > 1 ? '，這首站中心位' : ''}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
+                P.voice ? `講話：${P.voice}` : '', `心情 ${m.mood}`, pl ? `主打裡自己唱 ${Math.round(pl.lines)} 行` : '',
+                rel.length ? rel.join('；') : '', last ? `最近：${last.text}` : ''].filter(Boolean).join('；');
+        };
+        return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，首張單曲《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。`,
+            '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
+            recent.length ? '最近發生的事：\n' + recent.join('\n') : ''].filter(Boolean).join('\n');
     }
     function reshuffleCostume() { st.demo.cosSeed = ((st.demo.cosSeed | 0) + 1) % 60; save(); emit(); return st.demo.cosSeed; }
     // 某位團員這套要怎麼換（交給 c.restyle）：中心位第一套＋亮色、其他人照順序拿剩下的；沒定裝回 null
@@ -1779,7 +1814,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

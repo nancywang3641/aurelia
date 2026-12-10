@@ -6,7 +6,7 @@
 //   搬過來改的地方：class／id 前綴 rawa→rrl（遊戲本體也用 rawa-）、假團員換成真的團員和小卡、封面換主打封面、曲目換主打＋B 面、
 //   銷量交給規則層 OS_RAW.cdForecast／releaseCd（照小樣的公式再加粉絲數、主打分數、MV 評級、通路抽成），
 //   滑鼠視差的監聽關掉時拆掉；提示走遊戲的 toast；小樣的合成音效沒搬。
-//   open(host, o) → { close }。o：{ R, members, center, cover（網址）, cardPic(m)→Promise<html>, esc, fa, toast, onDone(res), onClose }
+//   open(host, o) → { close }。o：{ R, members, center, cover（網址）, cardPic(m)→Promise<html>, noteOf(m)→{ text, sign }|null, esc, fa, toast, onDone(res), onClose }
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -193,11 +193,12 @@
             const fan = $('pcFan');
             fan.innerHTML = members.map((m, i) => {
                 const no = `${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`, role = m.id === (center && center.id) && n > 1 ? 'CENTER' : (ROLE_EN[m.role] || 'MEMBER');
-                const msg = (m.profile && m.profile.tagline) || `「《${title}》是我們第一張自己的 CD，謝謝你帶它回家。」`;
+                const own = o.noteOf ? o.noteOf(m) : null;   // 錄音室小卡背面寫好的話優先
+                const msg = (own && own.text) || (m.profile && m.profile.tagline) || `「《${title}》是我們第一張自己的 CD，謝謝你帶它回家。」`;
                 return `<button type="button" class="rrl-pc-card" data-pcm="${esc(m.id)}" data-rot="${ROTS[i % ROTS.length]}">
   <div class="rrl-pc-face rrl-pc-front"><div class="rrl-pc-photo is-tint-${i % 4}"><span class="rrl-pc-pic">${cover ? `<img src="${esc(cover)}" alt="" draggable="false" />` : ''}</span><div class="rrl-pc-holo"></div><span class="rrl-pc-no">${no}</span></div>
   <div class="rrl-pc-foot"><span class="rrl-pc-member">${esc(m.name)}</span><span class="rrl-pc-role">${role}</span></div></div>
-  <div class="rrl-pc-face rrl-pc-back"><div class="rrl-pc-back-top">RAW-01 // ${no}</div><p class="rrl-pc-msg">${esc(/^「/.test(msg) ? msg : '「' + msg + '」')}</p><div class="rrl-pc-sign">${esc(m.name)}</div></div>
+  <div class="rrl-pc-face rrl-pc-back"><div class="rrl-pc-back-top">RAW-01 // ${no}</div><p class="rrl-pc-msg">${esc(/^「/.test(msg) ? msg : '「' + msg + '」')}</p><div class="rrl-pc-sign">${esc((own && own.sign) || m.name)}</div></div>
 </button>`;
             }).join('');
             fan.querySelectorAll('[data-rot]').forEach(b => b.style.setProperty('--pc-rot', b.dataset.rot));

@@ -563,6 +563,12 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pc-b em { font-style: normal; font-family: var(--rawa-serif, serif); font-size: 26px; letter-spacing: .3em; color: var(--rawa-gold); }
 .rsd-pc-b b { font-size: 13px; padding: 0 8px; text-align: center; }
 .rsd-pc-b small { font-size: 11px; color: #c9a5a0; }
+/* 背面寫了話：奶油色紙、手寫字微斜、簽名右下 */
+.rsd-pc-b.is-note { align-items: stretch; justify-content: flex-start; gap: 8px; padding: 12px 11px 30px; box-sizing: border-box; background: #f6efe4; color: #3b2a4a; text-align: left; }
+.rsd-pc-hd { font-style: normal; font-family: var(--rawa-serif, serif); font-size: 10px; letter-spacing: .2em; color: #a5824a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rsd-pc-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; font-family: var(--rawa-hand, serif); font-size: 13px; line-height: 1.65; white-space: pre-line; transform: rotate(-1.5deg); }
+.rsd-pc-sign { position: absolute; right: 12px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; font-family: var(--rawa-hand, serif); font-size: 15px; color: #b8456a; transform: rotate(-6deg); white-space: nowrap; }
+.rsd-pc-sign i { font-size: 11px; }
 .rsd-pc-pic { position: absolute; inset: 0 0 22px; display: flex; align-items: flex-end; justify-content: center; }
 .rsd-pc-pic img { width: 100%; height: 100%; object-fit: cover; }
 .rsd-pc-pic.is-doll svg { width: 120%; height: 100%; }
@@ -575,5 +581,6 @@ button.rsd-part:hover { background: #f3d9c2; }
   .rsd-pc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
   .rsd-pc-row:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 260px; }
   .rsd-pc { width: 100%; }
+  .rsd-pc-b.is-note { padding: 8px 7px 22px; gap: 4px; } .rsd-pc-msg { font-size: 10.5px; line-height: 1.5; } .rsd-pc-sign { font-size: 12px; right: 8px; bottom: 6px; }
   .rsd-pcs .rsd-go { min-height: 42px; padding: 0 12px; font-size: 14px; }
 }

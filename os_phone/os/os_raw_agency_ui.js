@@ -1881,6 +1881,45 @@ ${bondMarks(p)}</span>`;
 ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(x.name)}</b><small>${esc(x.role)}</small></span>${cols.map(([k, k2]) => cell(x, k, k2)).join('')}<span class="rawa-res-jobs">${x.jobs.length ? x.jobs.map(j => esc(j.name) + ' ' + j.n).join('・') : '—'}</span></div>`).join('')}
 <p class="rawa-res-key">斜線前是嚴格算：只算自己獨唱的行、個人通告和站中間。斜線後是寬鬆算：合唱、團體露面、參加的歌和公演都算進去。</p></div>`;
     }
+    // ── 小卡背面的話（12-11）：一通寫完要寫的那幾個人（task raw_card）；拍小卡之後順便叫、缺的人「補寫背面」叫。存規則層 setCardNotes
+    const CardNote = {
+        busy: false,
+        SYS: ['你在替素顏企劃的練習生寫首張單曲小卡背面的手寫留言：粉絲買到小卡翻過來，看到他本人用筆寫給粉絲的一小段話。',
+            '每人二到四句、合計 30～70 字，用他自己的口氣和講話方式；寫這陣子真的發生過的具體小事（錄音錄了幾遍、哪段唱不上去、跟哪個團員怎樣、宿舍、練習室），從給你的事實裡挑，不要編大事。',
+            '像隨手寫的：可以有口頭禪、可以有點彆扭或冷淡、可以只寫一件小事加一句謝謝；每個人要明顯不一樣。',
+            '不要「夢想」「閃耀」「一起加油」「我們是一家人」「永遠」「謝謝你的支持」這類套話，不要寫成感謝狀。',
+            '用繁體中文；他平常講話會夾韓文或英文的話可以夾一兩個字。',
+            '只回這個格式，一人一個：',
+            '<card who="名字" sign="他會怎麼簽（名字、暱稱或縮寫，8 字內）" doodle="heart|star|smile|note|sun|none 挑一個">留言內容</card>'].join('\n'),
+        parse(raw, st) {
+            const out = {};
+            String(raw || '').replace(/<card\b([^>]*)>([\s\S]*?)<\/card>/gi, (_, a, body) => {
+                const at = (k) => ((a.match(new RegExp(k + '\\s*=\\s*"([^"]*)"')) || [])[1] || '').trim();
+                const m = st.members.find(x => x.name === at('who'));
+                const text = body.replace(/<[^>]+>/g, '').trim();
+                if (m && text) out[m.id] = { text, sign: at('sign') || m.name, doodle: at('doodle') };
+                return '';
+            });
+            return out;
+        },
+        // ids：要寫的人；回 { 寫到的人數 }，一個都沒寫到丟錯
+        async write(ids) {
+            const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (this.busy) throw new Error('正在寫');
+            if (!SP || !SP.ask) throw new Error('叫不到模型');
+            ids = (ids || []).filter(id => st.members.some(m => m.id === id));
+            if (!ids.length) return { n: 0 };
+            this.busy = true;
+            try {
+                const got = this.parse(await SP.ask([{ role: 'system', content: this.SYS }, { role: 'user', content: r.cardBrief(ids) }], { task: 'raw_card', preset: false, label: '素顏企劃・小卡背面' }), st);
+                const keep = {}; ids.forEach(id => { if (got[id]) keep[id] = got[id]; });
+                if (!Object.keys(keep).length) throw new Error('模型回的格式不對，沒寫到');
+                r.setCardNotes(keep);
+                return { n: Object.keys(keep).length };
+            } finally { this.busy = false; }
+        },
+    };
+
     // ── 團員小事件（12-10）：跑一週時偶爾挑兩個人發生點小事（一場一通 task raw_pair），三到五句、兩人現在的關係一句、冷熱；
     //   關係記在規則層 st.rel（OS_RAW.relApply），下一場帶著舊的寫。一週最多幾場她在資料夾「他們之間」調（0～3），自動擲骰走 OS_TRIGGER 'raw_pair'；
     //   手動＝那頁按「讓他們發生點事」才叫。大轉折（big）卡上多一顆「演出來」＝再一通寫成劇情、借劇情播放器（raw_theater）演。
@@ -2267,7 +2306,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
         const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
-        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
+        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), cardWrite: (ids) => CardNote.write(ids), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
