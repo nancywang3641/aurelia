@@ -328,7 +328,11 @@
                 const f2 = SCN.frame(fr.dyn, fr.people);
                 await SCN.paint(ctx, f2);
                 if (g === gen) paintSays(fr);
-            } catch (e) { console.warn('[RAW 房間] 這一格沒畫成', e); }
+            } catch (e) {
+                // 小人被大廳的衣櫥快取收掉了（lobby_ember.js 的 _trim：別處叫了太多人，最久沒用的會 dispose）：丟掉手上那份、重新要，不要每格刷一次錯
+                if (/dispose/i.test(String(e && e.message))) { members.forEach(m => { delete chars[m.id]; }); sync(members); }
+                else if (!draw.warnT || performance.now() - draw.warnT > 5000) { draw.warnT = performance.now(); console.warn('[RAW 房間] 這一格沒畫成', e); }
+            }
             finally { painting = false; }
         }
         let lastDraw = 0, lastLife = 0, lastClock = 0, lastAway = 0, lastObjs = null;
