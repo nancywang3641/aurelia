@@ -234,12 +234,16 @@
             || cast.find(c => c.id !== owner.id && c.outfit !== owner.outfit);
         return Object.assign({}, n, { hair: owner.hair, sideHair: owner.sideHair });
     }
+    // 量過（tmp/shop_fast/probe_fields.cjs，12-10）：常客的頭髮戴在別套衣服上，只有工匠女那頂四塊跟她自己包裡的不一樣（線色跟著整套走），
+    //   其他頂直接拿原主人的包就跟衣櫥做的一樣——不用為了換髮型再叫衣櫥做「戴在店員身上」那包（第一次一頂要 3～29 秒、畫面跟著凍住）
+    const HAIR_FOLLOWS_OUTFIT = new Set(['trades-woman']);
+    // 換眼睛款式只動包裡 eyeDesign／sideFace 兩格，而且同一款不管誰戴都一樣：拿「店員戴這款」那包（每款只做一次、所有人共用）的兩格
+    const EYE_KEYS = ['eyeDesign', 'sideFace'];
     async function quickPack(rt, R) {
         if (!rt || typeof rt._packOf !== 'function' || !rt.cast || !R || typeof R !== 'object') return null;
         const cast = rt.cast(), base = cast.find(c => c.id === R.id);
         if (!base) return null;
         const spec = Object.assign({}, base, R), same = (a, b) => (a || null) === (b || null);
-        if (!same(spec.eyeSet, base.eyeSet)) return null;
         const hairOwner = same(spec.hair, base.hair) && same(spec.sideHair, base.sideHair) ? base
             : cast.find(c => same(c.hair, spec.hair) && same(c.sideHair, spec.sideHair));
         const fitOwner = same(spec.outfit, base.outfit) ? base : cast.find(c => same(c.outfit, spec.outfit));
@@ -247,13 +251,19 @@
         const pa = await rt._packOf(base);
         // 頭髮的顏色會跟著那位自己的整套走（例：工匠女那頂穿她的工作服時線色深一號，穿別套就是髮型庫原本的顏色）：
         //   整套是那位自己的 → 拿那位的包；不是 → 拿「這頂戴在店員身上」那包（_hairSrc，做過就有快取，第一次要等衣櫥做一次）
-        const ph = same(spec.outfit, hairOwner.outfit) ? (hairOwner === base ? pa : await rt._packOf(hairOwner))
+        const ph = same(spec.outfit, hairOwner.outfit) || !HAIR_FOLLOWS_OUTFIT.has(hairOwner.id) ? (hairOwner === base ? pa : await rt._packOf(hairOwner))
             : await rt._packOf(_hairSrc(cast, hairOwner));
         const pf = fitOwner === base ? pa : await rt._packOf(fitOwner);
         if (!pa || !ph || !pf) return null;
         const pack = Object.assign({}, pa);
         PACK_HAIR.forEach(k => { pack[k] = ph[k]; });
         pack.outfit = pf.outfit;
+        if (!same(spec.eyeSet, base.eyeSet)) {
+            const donor = cast.find(c => c.id === 'staff-female') || cast[0];
+            const pe = await rt._packOf(spec.eyeSet ? Object.assign({}, donor, { eyeSet: spec.eyeSet }) : Object.assign({}, donor, { eyeSet: base.eyeSet || null }));
+            if (!pe) return null;
+            EYE_KEYS.forEach(k => { pack[k] = pe[k]; });
+        }
         // 眼鏡跟著整套走，衣櫥把它畫在眉毛那格後面（brows＝眉毛 path＋<g data-acc=…>）：眉毛一樣才拿那套的，不一樣就照舊叫衣櫥做
         if (pf !== pa) {
             const brow = s => String(s || '').replace(/<g data-acc=[\s\S]*$/, '');

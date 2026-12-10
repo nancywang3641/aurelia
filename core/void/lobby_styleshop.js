@@ -119,7 +119,7 @@
 
     function close() {
         if (!S) return;
-        clearInterval(S.timer);
+        cancelAnimationFrame(S.timer);
         window.removeEventListener('keydown', onEsc, true);
         const c = S.c, held = S.held;
         try { S.root.remove(); } catch (e) {}
@@ -197,7 +197,10 @@
         q('.lss-go').disabled = false;
         renderTabs(); renderTab();
         S.t0 = performance.now();
-        S.timer = setInterval(draw, 100);
+        // 呼吸一秒 30 格（以前每 0.1 秒一格＝一秒 10 格，看起來一頓一頓）；跟著螢幕刷新跑，分頁藏起來自己停。重畫一格約 3 毫秒
+        let last = 0;
+        const loop = (now) => { if (!S) return; if (now - last >= 33) { last = now; draw(); } S.timer = requestAnimationFrame(loop); };
+        S.timer = requestAnimationFrame(loop);
         draw();
     }
 
