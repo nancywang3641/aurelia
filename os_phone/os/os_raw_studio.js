@@ -1967,13 +1967,23 @@
             return;
         }
         const ms = st.members.filter(m => f.keys[m.id]);
-        box.innerHTML = ms.map(m => `<figure class="is-fit" data-m="${S.esc(m.id)}"><span>${S.esc(m.name)}</span></figure>`).join('') + `<div class="rsd-cos-again">${btn('重拍')}</div>`;
+        box.innerHTML = ms.map(m => `<figure class="is-fit" data-m="${S.esc(m.id)}"><button type="button" class="rsd-fit-pic" data-fitpic="${S.esc(m.id)}" aria-label="看大張：${S.esc(m.name)}"></button><span>${S.esc(m.name)}</span></figure>`).join('') + `<div class="rsd-cos-again">${btn('重拍')}</div>`;
         for (const m of ms) {
             const u = S.photoUrl ? await S.photoUrl(f.keys[m.id]) : '';
-            const fg = box.querySelector(`figure[data-m="${CSS.escape(m.id)}"]`);
+            const fg = box.querySelector(`[data-fitpic="${CSS.escape(m.id)}"]`);
             if (u && fg) fg.insertAdjacentHTML('afterbegin', `<img src="${S.esc(u)}" alt="">`);
         }
         if (note) note.textContent = f.stale ? '換過搭法了，照片還是之前那版' : '定裝照之後做小卡用';
+    }
+    // 點一張定裝照＝共用的看大圖（整張拍立得、左右滑換人）
+    function fitView(id) {
+        const V = win.OS_PHOTO_VIEWER || window.OS_PHOTO_VIEWER;
+        const pics = [...S.el.querySelectorAll('[data-fitpic]')].filter(b => b.querySelector('img'));
+        const i = pics.findIndex(b => b.dataset.fitpic === id);
+        if (!V || i < 0) return;
+        const st = S.R.get(), cos = S.R.costume();
+        V.open(pics.map(b => { const m = st.members.find(x => x.id === b.dataset.fitpic) || {}; return { src: b.querySelector('img').src, who: m.name || '', when: cos ? cos.name + '・定裝照' : '定裝照' }; }), i,
+            { fromEl: pics[i].querySelector('img'), thumbOf: (k) => pics[k] && pics[k].querySelector('img') });
     }
     async function cosFit() {
         const R = S.R, st = R.get(), cos = R.costume();
@@ -1998,6 +2008,7 @@
     async function paintCosPre() {
         const box = S && S.el.querySelector('[data-s="cospre"]');
         if (!box) return;
+        const wrap = S.el.querySelector('.rsd-cos'); if (wrap) wrap.classList.toggle('is-fitv', S.cosView === 'fit');   // 看定裝照時右邊那格變寬、卡片縮成兩欄
         if (S.cosView === 'fit') return paintFit(box);
         const nt = S.el.querySelector('[data-s="cosnote"]'); if (nt) nt.textContent = S.R.get().members.length > 1 ? '同一個色系、每人不同件；中心位最亮' : '頭髮、臉不動，只換衣服';
         box.classList.remove('is-shoot');
@@ -2152,6 +2163,7 @@
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
         const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
         const cv = t.closest('[data-cosv]'); if (cv && S.act === 7) { cosView(cv.dataset.cosv); return; }
+        const fp = t.closest('[data-fitpic]'); if (fp && S.act === 7) { fitView(fp.dataset.fitpic); return; }
         const pc = t.closest('[data-pc]'); if (pc && S.act === 8) { pc.classList.toggle('is-flip'); return; }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
