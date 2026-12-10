@@ -115,8 +115,8 @@
         ko: { t: '韓文', name: '韓文', sing: 'Lyrics written and sung entirely in Korean, with only short English hook phrases in the chorus.',
             line: '韓文主歌一行 7～10 個音、副歌一行 6～9 個音，副歌可以夾一兩句短短的英文', talk: '韓文用口語，助詞和語尾要自然。',
             cliche: '네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해', hook: '韓文（可以夾一兩個英文字）、短（10 個音以內）' },
-        mix: { t: '韓英摻', name: '韓英摻', sing: 'Lyrics in a natural mix of Korean and English like modern K-pop: verses mostly Korean with a few English lines, the chorus and bridge mostly in English.',
-            line: '主歌以韓文為主、每段夾一兩行英文，副歌和 Bridge 以英文為主；韓文主歌一行 7～10 個音、副歌一行 6～9 個音，英文一行 5～8 個字', talk: '換語言的地方放在句子之間或半句的地方，不要一個字一個字摻；韓文用口語、英文要像英語母語的流行歌。',
+        mix: { t: '韓英摻', name: '韓英摻', sing: 'Lyrics mostly in Korean with English mixed in like modern K-pop: every section is mainly Korean, with a few short English lines or half-lines, and a short English hook phrase in the chorus.',
+            line: '整首以韓文為主（大約七成以上是韓文），每段夾一兩行或半句英文，副歌可以用一句短短的英文當口號，Bridge 也是韓文為主；韓文主歌一行 7～10 個音、副歌一行 6～9 個音，英文一行 5～8 個字', talk: '換語言的地方放在句子之間或半句的地方，不要一個字一個字摻；韓文用口語、英文要像英語母語的流行歌。',
             cliche: 'neon, shadows, echoes, broken, fire/desire, heart/apart, night/light/tonight, dreams, forever, destiny, shine, set me free, lost in, 네온, 빛나다, 별처럼, 운명, 영원히, 끝없는, 심장이 뛰어, 두근두근, 어둠 속에서, 불꽃처럼, 날개, 꿈을 향해', hook: '英文（可以夾一個韓文字）、短（8 個字以內）' },
         en: { t: '英文', name: '英文', sing: 'Lyrics written and sung entirely in English.',
             line: '英文主歌一行 6～9 個字、副歌一行 5～8 個字', talk: '英文要像英語母語的流行歌，不像翻譯過來的。',
@@ -231,7 +231,7 @@
         if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');
         const who = ((CT.getResident && CT.getResident(rid)) || {}).name || rid;   // CD 盒上作曲（他寫的詞也記作詞）
         const cut = String(prompt).split('\n\nLyrics:\n'), style = cut[0], lyrics = cut[1] || '';
-        const team = S.R.get().team === 'girl' ? 'female' : 'male', lang = (LANGS[(song && song.lang) || S.lang] || LANGS.ko).name;
+        const team = S.R.get().team === 'girl' ? 'female' : 'male', LG = LANGS[(song && song.lang) || S.lang] || LANGS.ko, lang = LG.name + '（' + LG.line + '；' + LG.talk + '）';   // 只寫「韓英摻」三個字，住戶會寫成大半英文
         const key = 'raw-' + Date.now().toString(36);
         const ask = [
             '奧瑞亞的素顏企劃錄音室請你用 Suno 錄一首 Demo。用 suno 的 MCP 工具，照順序做：',
