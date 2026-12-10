@@ -711,6 +711,41 @@
     // 唱歌的聲音：簽約時星探那通寫的（app.sing，英文）；舊存檔、開局那位沒有就照位置給一個
     const SING_OF_ROLE = { 主唱: 'a clear, strong high voice that carries the chorus', 主舞: 'a light, airy mid-range voice for short melodic lines', 門面: 'a soft, smooth mid-range voice with a gentle tone' };
     const voiceOf = (m) => String((m && m.app && m.app.sing) || SING_OF_ROLE[m && m.role] || 'a natural mid-range voice').trim();
+    // 唱歌的機器不認得團員的名字：送出去前把段落標籤 [Verse 1: 名字] 換成那個人的聲音（Suno 會照每段標籤換人；只寫在整首曲風描述裡常常不照做）。
+    //   誰唱哪段照 song.parts（不照標籤上的名字，分段後來改過也對）；一段兩個人的，第三行前面插一個新標籤換聲音；
+    //   每段再加唱法（主歌一輕唱、主歌二 Rap、橋段放開唱、副歌全員疊和聲）；聲音寫法撞在一起的人補一個字拉開。不保證機器每段都換人，只是讓它比較有機會照做
+    const VOICE_SPREAD = ['deeper', 'brighter', 'breathier', 'warmer', 'huskier', 'sharper'];
+    function voiceTag(m, dup) {
+        let w = voiceOf(m).replace(/^(a|an|the)\s+/i, '').replace(/[.;]+$/, '').split(/\s+(?:that|who|which|for|to)\s+/i)[0].split(/\s+/);
+        if (w.length > 9) { const k = w.findIndex((x, i) => i > 1 && /^with$/i.test(x)); w = w.slice(0, k > 0 ? k : 9); }
+        const v = w.join(' ').replace(/[,;]+$/, '');
+        return dup ? VOICE_SPREAD[(dup - 1) % VOICE_SPREAD.length] + ' ' + v : v;
+    }
+    function tagLyrics(lyrics, pp) {
+        if (!pp || !many()) return lyrics;
+        const raw = S.crew.map(m => voiceOf(m).toLowerCase());
+        const tag = {}; S.crew.forEach((m, i) => { tag[m.id] = voiceTag(m, raw.slice(0, i).filter(x => x === raw[i]).length); });   // 第幾個撞同一種寫法的
+        const rap = (pp.rap || []).length && partWho2(pp.v2).some(id => pp.rap.indexOf(id) >= 0);
+        const how = { v1: 'sung softly', v2: rap ? 'rap' : 'sung', br: 'belted, emotional', ch: '' };
+        const head = (ids, k) => [tag[ids] || '', how[k]].filter(Boolean).join(', ');
+        const out = []; let split = null, n = 0;
+        lineArr(lyrics).forEach(l => {
+            if (isSec(l)) {
+                split = null; n = 0;
+                const k = secKey(l), label = l.replace(/[\[\]]/g, '').replace(/\s*[:：].*$/, '').trim();
+                const v = k ? pp[k] : null;
+                if (!v) { out.push('[' + label + ']'); return; }
+                if (v === 'all') { out.push('[' + label + ': all members together, stacked harmonies]'); return; }
+                const ids = [].concat(v);
+                out.push('[' + label + ': ' + head(ids[0], k) + ']');
+                if (ids[1] && tag[ids[1]]) split = '[' + head(ids[1], k) + ']';
+                return;
+            }
+            if (l.trim()) { n++; if (split && n === 3) { out.push(split); split = null; } }
+            out.push(l);
+        });
+        return out.join('\n');
+    }
     // 經紀人排好的分段（進棚前那一頁），給寫詞那通照著寫；段落標籤寫成 [Verse 1: 名字]，一段兩個人寫 [Verse 1: 甲 / 乙]（前兩行甲、後兩行乙）
     function castNote() {
         const p = S.castParts;
@@ -893,7 +928,7 @@
             song.lyrics ? 'A complete song of about two and a half minutes. Sing the lyrics in order, each line once, following the section tags. Polished studio demo.'
                 : 'Structure: intro, verse, chorus, verse, chorus, bridge, final chorus, about two and a half minutes. Polished studio demo.',
         ].filter(Boolean).join('\n');
-        return song.lyrics ? style + '\n\nLyrics:\n' + song.lyrics : style;
+        return song.lyrics ? style + (pp ? '\nEach section tag in the lyrics names the voice that sings it; switch to that voice exactly at the tag, so every member is clearly heard as a different person.' : '') + '\n\nLyrics:\n' + tagLyrics(song.lyrics, pp) : style;
     }
     // 曲風描述怎麼寫（寫詞那通、聽完說哪裡不對那通共用）。照 Lyria 官方提示指南的順序
     const SOUND_RULES = [
