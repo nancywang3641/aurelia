@@ -1584,7 +1584,75 @@
         const B = win.OS_BUILTIN_LORE || window.OS_BUILTIN_LORE;
         const built = ((B && B.BOOKS) || []).map(b => ({ uid: b.uid, comment: b.comment, name: _bookName(b.text, b.comment), text: String(b.text || ''), builtin: true }))
             .filter(b => b.text && !mine.some(m => _zkey(m.name) === _zkey(b.name)));
-        return mine.concat(built);
+        // 🗺 白板寫的新地方併進來（世界書原文不動，記在 K_ADDS；之後地方清單、路、地圖、條目、角色卡挑地方都讀這份）
+        let adds = {};
+        try { adds = (await _get(K_ADDS, {})) || {}; } catch (e) {}
+        return mine.concat(built).map(e => { const a = adds[String(e.uid)]; return (a && a.length) ? Object.assign({}, e, { text: _withAdds(e.text, a), adds: a }) : e; });
+    }
+    // ── 🗺 書裡的新地方（12-10，SN 白板去處「新地方」交過來）──
+    //   存 K_ADDS：{ [書的 uid]: [{ id, from(白板那份的編號), name, line, near, way, body, by, at }] }（跨聊天室，跟 K_WORLDS 同層）。
+    //   不改世界書原文：讀書的時候把它們接進「## 地方」「## 路」兩節，整段內容接在書的最後（標題不叫「地方」開頭，免得被當成地方那節）。
+    const K_ADDS = 'book_places';
+    function _withAdds(text, adds) {
+        const lines = String(text || '').split('\n');
+        const put = (head, rows) => {
+            const at = lines.findIndex(l => new RegExp('^##\\s*' + head).test(l));
+            if (at < 0) { lines.push('', '## ' + head); lines.push.apply(lines, rows); return; }
+            let end = lines.findIndex((l, i) => i > at && /^##\s/.test(l));
+            if (end < 0) end = lines.length;
+            while (end > at + 1 && !String(lines[end - 1]).trim()) end--;
+            lines.splice.apply(lines, [end, 0].concat(rows));
+        };
+        put('地方', adds.map(a => '- ' + a.name + '(新):' + (a.line || '')));
+        put('路', adds.filter(a => a.near && a.way).map(a => '- ' + a.near + '→' + a.name + ':' + a.way));
+        return lines.join('\n') + adds.map(a => '\n\n## 這一區:' + a.name + '\n' + (a.body || '')).join('');
+    }
+    async function _refreshBook(uid) {
+        const e = (await _bookEntries()).find(x => String(x.uid) === String(uid));
+        const w = e ? await _bookRecByUid(uid) : null;
+        if (!e || !w) return;
+        const fresh = await _openBook(e);
+        try { if ((await _getCurrentId()) === fresh.id && fresh.entryText) { await _writeEntry(fresh, fresh.entryText); _setPlanNow(fresh); } } catch (e2) {}
+    }
+    async function receivePlace(p) {
+        if (!p || !p.id || p.bookUid == null || !p.name || !p.body) return { ok: false, why: '新地方缺書、名字或內容' };
+        const e = (await _bookEntries()).find(x => String(x.uid) === String(p.bookUid));
+        if (!e) return { ok: false, why: '找不到那本書(世界書【奧瑞亞-視差】裡要有它)' };
+        const adds = (await _get(K_ADDS, {})) || {};
+        const list = Array.isArray(adds[String(p.bookUid)]) ? adds[String(p.bookUid)].slice() : [];
+        if (list.some(x => x.from === p.id)) return { ok: true, book: e.name };
+        const places = _bookPlaces(e.text);
+        if (places.some(x => _zkey(x.name) === _zkey(p.name))) return { ok: false, why: '「' + e.name + '」裡已經有「' + p.name + '」這個地方' };
+        const near = (places.find(x => _zkey(x.name) === _zkey(p.near)) || {}).name || '';
+        if (!near) return { ok: false, why: '「' + e.name + '」裡沒有「' + p.near + '」這個地方，接不上路' };
+        list.push({ id: _mkId(), from: p.id, name: String(p.name).slice(0, 12), line: String(p.line || '').slice(0, 40), near, way: String(p.way || '').slice(0, 160),
+            body: String(p.body || ''), by: p.by || [], at: Date.now() });
+        adds[String(p.bookUid)] = list;
+        await _set(K_ADDS, adds);
+        await _refreshBook(p.bookUid);
+        return { ok: true, book: e.name };
+    }
+    // 收回：還沒有角色卡住進去、也沒人站在那裡才收得回來
+    async function takeBackPlace(id) {
+        const adds = (await _get(K_ADDS, {})) || {};
+        const uid = Object.keys(adds).find(k => (adds[k] || []).some(x => x.from === id));
+        if (!uid) return { ok: true };
+        const a = adds[uid].find(x => x.from === id);
+        const w = await _bookRecByUid(uid);
+        if (w && (w.cards || []).some(c => c && c.place === a.name)) return { ok: false, why: '已經有人住進「' + a.name + '」了，收不回來' };
+        if (w && (w.at === a.name || w.spawn === a.name)) return { ok: false, why: '「' + w.name + '」現在站在「' + a.name + '」，收不回來' };
+        adds[uid] = adds[uid].filter(x => x !== a);
+        await _set(K_ADDS, adds);
+        await _refreshBook(uid);
+        return { ok: true };
+    }
+    async function placeStatus(id) {
+        const adds = (await _get(K_ADDS, {})) || {};
+        const uid = Object.keys(adds).find(k => (adds[k] || []).some(x => x.from === id));
+        if (!uid) return { state: 'gone' };
+        const a = adds[uid].find(x => x.from === id);
+        const e = (await _bookEntries()).find(x => String(x.uid) === String(uid));
+        return { state: 'book', name: (e && e.name) || '', place: a.name };
     }
     // 藏書那六本的封面（書名對得上才有）
     function _bookCover(name) {
@@ -1718,7 +1786,7 @@
     }
     // 白板挑書挑地方用：[{ uid, name, places:[名字] }]
     async function bookList() {
-        return (await _bookEntries()).map(e => ({ uid: e.uid, name: e.name, places: _bookPlaces(e.text).map(x => x.name) }));
+        return (await _bookEntries()).map(e => ({ uid: e.uid, name: e.name, concept: ((String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || '').trim().slice(0, 80), places: _bookPlaces(e.text).map(x => x.name) }));
     }
     // 白板寫角色卡時讀整本（加上那本書裡已經住了誰，別重複）
     async function bookText(uid) {
@@ -7395,7 +7463,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,

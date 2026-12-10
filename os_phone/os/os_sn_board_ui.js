@@ -146,12 +146,13 @@
     // 交到哪：角色卡多寫住在哪本書的哪裡
     function _destText(x) {
         const n = S.DESTS[x.dest] || '';
+        if (x.dest === 'place' && x.book) return n + '・加進「' + (x.book.name || '') + '」' + (x.place ? '：' + x.place : '');
         return x.dest === 'card' && x.book ? n + '・' + (x.book.name || '') + '／' + (x.place || '') : n;
     }
     function _hatchingLabel(i) {
         if (i.prev) return '回爐重寫中';
         if (!i.dest) return '寫稿中';
-        if (i.talkDone) return i.dest === 'card' ? '寫角色卡中' : '寫企劃書中';
+        if (i.talkDone) return i.dest === 'card' ? '寫角色卡中' : i.dest === 'place' ? '寫新地方中' : '寫企劃書中';
         return '討論中 ' + (i.talk || []).filter(t => t.role === 'talk').length + '／' + S.CAPS.TALK;
     }
     function _ideaCard(i, b) {
@@ -247,6 +248,10 @@
 
     // 企劃書整份（後台打開時、交出去那頁）
     function _planHtml(d) {
+        if (d.dest === 'place') return '<div class="snb-entry"><b>加進</b><p>' + esc((d.book && d.book.name) || '') + '</p></div>' +
+            '<div class="snb-entry"><b>怎麼過去</b><small>' + esc('從' + (d.near || '')) + '</small><p>' + esc(d.way || '') + '</p></div>' +
+            '<div class="snb-entry"><b>一句話</b><p>' + esc(d.line || '') + '</p></div>' +
+            '<h5>這個地方</h5><div class="snb-entry"><p>' + esc(d.body || '') + '</p></div>';
         const ek = S.ENDING_KINDS || {};
         return (d.dest === 'card'
                 ? '<div class="snb-entry"><b>住在</b><p>' + esc(((d.book && d.book.name) || '') + '／' + (d.place || '')) + '</p></div>'
@@ -296,26 +301,27 @@
             return '<span class="' + cls + '"><i class="fa-solid ' + (on ? 'fa-check' : skip ? 'fa-minus' : 'fa-circle') + '"></i>' + esc((names[s] || s) + who) + '</span>';
         }).join('') + '</div>';
     }
+    const _whatName = d => d.dest === 'card' ? '角色卡' : d.dest === 'place' ? '新地方' : '企劃書';
     async function _planPage(d) {
         const opened = _mode() === 'author' || d.peeked;
         const back = opened
-            ? '<div class="snb-back is-open"><h4><i class="fa-solid fa-lock-open"></i>' + (d.dest === 'card' ? '整張角色卡' : '整份企劃書') + '</h4>' + _planHtml(d) + '</div>'
-            : '<div class="snb-back"><h4><i class="fa-solid fa-lock"></i>' + (d.dest === 'card' ? '整張角色卡' : '整份企劃書') + '（封起來）</h4><div class="snb-seal"><div class="snb-wax"><i class="fa-solid fa-feather"></i></div>' +
+            ? '<div class="snb-back is-open"><h4><i class="fa-solid fa-lock-open"></i>整份' + _whatName(d) + '</h4>' + _planHtml(d) + '</div>'
+            : '<div class="snb-back"><h4><i class="fa-solid fa-lock"></i>整份' + _whatName(d) + '（封起來）</h4><div class="snb-seal"><div class="snb-wax"><i class="fa-solid fa-feather"></i></div>' +
                 '<button class="snb-peek" data-snb="peek" data-id="' + esc(d.id) + '"><i class="fa-solid fa-eye"></i>偷看</button>' +
-                '<small>' + (d.checker ? esc(d.checker.name) + ' 挑過毛病：岔路、結局走不走得到都看過了' : d.state === 'check' ? '還在等另一位挑毛病' : '沒人挑過毛病') +
+                '<small>' + (d.checker ? esc(d.checker.name) + (d.dest === 'place' ? ' 挑過毛病：跟整本書對過了' : ' 挑過毛病：岔路、結局走不走得到都看過了') : d.state === 'check' ? '還在等另一位挑毛病' : '沒人挑過毛病') +
                     (d.state === 'finish' ? '；正在收尾' : d.built ? '；收尾做完了' : '') + '</small></div></div>';
         const c = S.countPlan(d);
         const tags = [d.untalked ? '沒討論過' : '', d.unchecked ? '沒人挑過' : ''].filter(Boolean);
         return '<div class="snb-page snb-open">' + _pageHead(d.title, _modeHtml()) +
             '<div class="snb-two"><div class="snb-front"><h4><i class="fa-solid fa-compass"></i>方向</h4><p>' + esc(d.front) + '</p>' +
                 '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>交到：' + esc(_destText(d)) + (tags.length ? '・' + tags.join('・') : '') + '</p>' +
-                '<h4><i class="fa-solid fa-diagram-project"></i>' + (d.dest === 'card' ? '角色卡裡有' : '企劃書裡有') + '</h4><div class="snb-adds">' +
+                (d.dest === 'place' ? '' : '<h4><i class="fa-solid fa-diagram-project"></i>' + _whatName(d) + '裡有</h4><div class="snb-adds">' +
                 '<span><b>' + c.people + '</b>位人物</span>' + (c.travelers ? '<span><b>' + c.travelers + '</b>位同行旅人</span>' : '') +
-                '<span><b>' + c.nodes + '</b>個岔路</span><span><b>' + c.endings + '</b>種結局</span></div>' + _finHtml(d) + '</div>' + back + '</div>' +
+                '<span><b>' + c.nodes + '</b>個岔路</span><span><b>' + c.endings + '</b>種結局</span></div>') + _finHtml(d) + '</div>' + back + '</div>' +
             ((d.talk || []).length ? '<h4 class="snb-h4"><i class="fa-solid fa-comments"></i>討論過的</h4><div class="snb-talk">' + _talkHtml(d.talk) + '</div>' : '') +
             (d.notes.length ? '<div class="snb-talk">' + d.notes.map(n => '<div class="snb-msg"><span class="snb-ava">' + esc(String(n.name || '?').slice(0, 1)) + '</span><div><u>' + (n.role === 'check' ? '挑毛病的' : n.role === 'finish' ? '收尾的' : '寫的') + '・' + esc(n.name) + '</u>' + esc(n.text) + '</div></div>').join('') + '</div>' : '') +
             (d.state === 'wait'
-                ? '<div class="snb-acts"><button class="snb-go" data-snb="approve" data-id="' + esc(d.id) + '"><i class="fa-solid fa-door-open"></i>' + (d.dest === 'card' ? '好，住進' + esc(d.place || '') : '好，交給愛麗絲') + '</button>' +
+                ? '<div class="snb-acts"><button class="snb-go" data-snb="approve" data-id="' + esc(d.id) + '"><i class="fa-solid fa-door-open"></i>' + (d.dest === 'card' ? '好，住進' + esc(d.place || '') : d.dest === 'place' ? '好，加進' + esc((d.book && d.book.name) || '') : '好，交給愛麗絲') + '</button>' +
                   '<button class="snb-redo" data-snb="redo" data-id="' + esc(d.id) + '"><i class="fa-solid fa-rotate"></i>回爐</button>' +
                   '<button class="snb-drop" data-snb="drop-draft" data-id="' + esc(d.id) + '"><i class="fa-solid fa-xmark"></i>放棄</button></div>'
                 : '<div class="snb-quiet"><i class="fa-solid fa-hourglass-half"></i>' + (d.state === 'finish' ? '正在收尾：把這個世界做出來，做完才交得出去' : '還在等另一位挑毛病') + '</div>' +
@@ -352,20 +358,21 @@
     // ── 第二層：收進世界的一份（看寫了什麼、改回去）──
     async function _gatePage(w) {
         const d = w.draft || null;
-        const card = w.dest === 'card';
+        const card = w.dest === 'card' || w.dest === 'place', isPlace = w.dest === 'place';
         const st = await S.gateStatus(w.id, w.dest);
         const showAll = _mode() === 'author' || !!(d && d.peeked);
         const where = !st ? '' : card
-            ? (st.state === 'book' ? '住在「' + st.name + '」的' + st.place + '：走到那裡就碰得到。' : st.state === 'ended' ? '「' + st.name + '」' + st.place + '那件事已經收了。' : '書裡已經沒有這張了。')
+            ? (isPlace ? (st.state === 'book' ? '「' + st.name + '」裡多了「' + st.place + '」：出發頁地圖上看得到，角色卡也能住進去。' : '書裡已經沒有這塊地方了。')
+                : st.state === 'book' ? '住在「' + st.name + '」的' + st.place + '：走到那裡就碰得到。' : st.state === 'ended' ? '「' + st.name + '」' + st.place + '那件事已經收了。' : '書裡已經沒有這張了。')
             : st.state === 'inbox' ? '在愛麗絲那裡：到大廳找愛麗絲，「調出新世界」那頁點它，就會展開成世界。'
             : st.state === 'world' ? '愛麗絲已經把它展開成「' + st.name + '」，在世界門的檔案庫裡。' : '愛麗絲那邊已經沒有這份了。';
         const back = card ? (st && st.state === 'book') : (st && st.state === 'inbox');
         return '<div class="snb-page">' + _pageHead(w.title, _modeHtml()) +
-            '<p class="snb-foot">' + _when(w.at) + (card ? ' 住進書裡：' : ' 交給愛麗絲：') + esc(S.planCountText(w.plan || {})) + '</p>' +
+            '<p class="snb-foot">' + _when(w.at) + (isPlace ? ' 加進書裡' : (card ? ' 住進書裡：' : ' 交給愛麗絲：') + esc(S.planCountText(w.plan || {}))) + '</p>' +
             (where ? '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>' + esc(where) + '</p>' : '') +
             (d && showAll ? '<div class="snb-back is-open">' + _planHtml(d) + '</div>' : '<p class="snb-quiet">內容先不給妳看，免得劇透。</p>') +
             (back ? '<div class="snb-acts"><button class="snb-drop" data-snb="take-back" data-id="' + esc(w.id) + '"><i class="fa-solid fa-rotate-left"></i>收回來</button></div><p class="snb-foot">' +
-                (card ? '還沒碰過他才收得回來；收回來會從書裡拿掉，角色卡回到「等妳看」。' : '收回來會從愛麗絲那裡拿掉，企劃書回到「等妳看」。') + '</p>' : '') + '</div>';
+                (isPlace ? '還沒有人住進去、也沒人站在那裡才收得回來；收回來會從書裡拿掉，回到「等妳看」。' : card ? '還沒碰過他才收得回來；收回來會從書裡拿掉，角色卡回到「等妳看」。' : '收回來會從愛麗絲那裡拿掉，企劃書回到「等妳看」。') + '</p>' : '') + '</div>';
     }
     async function _worldPage(id) {
         const b = await S.getBoard();
@@ -419,11 +426,11 @@
     function _hatchSheet(id) {
         if (!_win || _win.querySelector('.snb-sheet-wrap')) return;
         const a = A();
-        const hint = { gate: '一個玩家走得進去的異世界，交給愛麗絲展開', aurelia: '奧瑞亞城裡的委託、刑偵事件', card: '世界門某本書裡、住在某個地方的一個人和他的事' };
+        const hint = { aurelia: '奧瑞亞城裡的委託、刑偵事件', card: '世界門某本書裡、住在某個地方的一個人和他的事', place: '世界門某本書裡新的一區：書裡沒有適合的地方時，多一塊從別處走得過去的地方' };
         const sheet = win.document.createElement('div');
         sheet.className = 'snb-sheet-wrap';
         sheet.innerHTML = '<div class="snb-sheet"><h3>這份企劃要交到哪裡？</h3><div class="snb-dests">' +
-            Object.keys(S.DESTS).map(k => {
+            Object.keys(S.DESTS).filter(k => k !== 'gate').map(k => {
                 const open = S.OPEN_DESTS.indexOf(k) >= 0;
                 return '<button class="snb-dest" data-snb="dest" data-k="' + k + '"' + (open ? '' : ' disabled') + '><b>' + esc(S.DESTS[k]) + (open ? '' : '<em>之後</em>') + '</b><small>' + esc(hint[k] || '') + '</small></button>';
             }).join('') + '</div>' +
@@ -442,6 +449,15 @@
                 _render();
                 return;
             }
+            if (t.dataset.snb === 'book') {
+                const bk = (sheet._books || [])[+t.dataset.b];
+                if (!bk) return;
+                const r = await S.act.hatch(id, 'place', { uid: bk.uid, name: bk.name });
+                sheet.remove();
+                if (r && !r.ok && a) a.toast(r.why, { type: 'warn' });
+                _render();
+                return;
+            }
             if (t.dataset.snb === 'dest-back') { sheet.remove(); _hatchSheet(id); return; }
             if (t.dataset.snb !== 'dest' || t.disabled) return;
             if (t.dataset.k === 'card') {   // 第二步：挑書、挑地方
@@ -454,6 +470,16 @@
                     '<div class="snb-acts"><button class="snb-drop" data-snb="dest-back">上一步</button><button class="snb-drop" data-snb="dest-no">先不要</button></div>';
                 return;
             }
+            if (t.dataset.k === 'place') {   // 第二步：挑加進哪本書
+                const books = (await S.bookList()).filter(x => x.places && x.places.length);
+                if (!books.length) { if (a) a.toast('世界門還沒有書：世界書【奧瑞亞-視差】裡要有【世界種-…】那種條目', { type: 'warn' }); return; }
+                sheet._books = books;
+                sheet.querySelector('.snb-sheet').innerHTML = '<h3>加進哪本書？</h3>' +
+                    books.map((bk, bi) => '<div class="snb-book"><b><i class="fa-solid fa-book"></i>' + esc(bk.name) + '</b><div class="snb-places">' +
+                        '<button class="snb-pill" data-snb="book" data-b="' + bi + '">加進這本</button><small>現在有：' + esc(bk.places.join('、')) + '</small></div></div>').join('') +
+                    '<div class="snb-acts"><button class="snb-drop" data-snb="dest-back">上一步</button><button class="snb-drop" data-snb="dest-no">先不要</button></div>';
+                return;
+            }
             const r = await S.act.hatch(id, t.dataset.k);
             sheet.remove();
             if (r && !r.ok && a) a.toast(r.why, { type: 'warn' });
@@ -463,13 +489,15 @@
     async function _approveGate(id) {
         const a = A();
         const d = (await S.getBoard()).drafts.find(x => x.id === id) || {};
-        const card = d.dest === 'card', place = d.place || '', book = (d.book && d.book.name) || '';
-        if (a && !(await (card
+        const card = d.dest === 'card', place = d.place || '', book = (d.book && d.book.name) || '', isPlace = d.dest === 'place';
+        if (a && !(await (isPlace
+            ? a.confirm('把「' + place + '」加進「' + book + '」？\n出發頁地圖上會多這塊地方，之後的角色卡也能住進去；還沒人住進去之前收得回來。', { okText: '加進去' })
+            : card
             ? a.confirm('住進「' + book + '」的' + place + '？\n走到那裡就碰得到他；還沒碰過之前收得回來。', { okText: '住進去' })
             : a.confirm('交給愛麗絲？\n會放進世界門「調出新世界」那頁；妳去點它，愛麗絲才照它展開成世界（會叫模型）。', { okText: '交給愛麗絲' })))) return;
         const r = await S.deliverGate(id);
         if (!r || !r.ok) { if (a) a.alert((r && r.why) || '交不過去'); return; }
-        if (a) a.toast(card ? '住進「' + book + '」的' + place + '了' : '交給愛麗絲了：到大廳找愛麗絲，「調出新世界」那頁就看得到', { type: 'success' });
+        if (a) a.toast(isPlace ? '「' + book + '」裡多了「' + place + '」' : card ? '住進「' + book + '」的' + place + '了' : '交給愛麗絲了：到大廳找愛麗絲，「調出新世界」那頁就看得到', { type: 'success' });
         _view = null; _render();
     }
 

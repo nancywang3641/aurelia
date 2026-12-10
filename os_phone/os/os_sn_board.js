@@ -20,18 +20,22 @@
     const CAPS = { WAIT: 3, IDEAS: 5, MATS: 20, COMBINE_AT: 10, COMBINE_SHOW: 8, CLIP_MAX: 3, DROPPED: 30, SHIFTS: 40, REFS: 8, REF_CUT: 600, ENTRIES: 8,
         TALK: 4, PEOPLE: 4, NODES: 7, ENDINGS: 4, MIN_NODES: 3, MIN_ENDINGS: 2, TRAVELERS: 4, VARS: 6 };
     const LEN = { MAT: 80, CARD: 120, WHY: 60, SRC: 40, IDEA: 140, KEY: 12, KEYS: 6, TITLE: 24, FRONT: 300, NAME: 30, ENTRY: 1200, NOTE: 120, SAY: 20, REDO: 200,
-        TALK: 600, RAE: 200, PERSON: 900, NODE: 700, WHEN: 80, ENDING: 500, SECRET: 900, PLAYER: 400, TRAVELER: 500, BRIEF: 3000, VAR: 400, VAR_DEF: 160, HINT: 400 };
+        TALK: 600, RAE: 200, PERSON: 900, NODE: 700, WHEN: 80, ENDING: 500, SECRET: 900, PLAYER: 400, TRAVELER: 500, BRIEF: 3000, VAR: 400, VAR_DEF: 160, HINT: 400,
+        PLACE_NAME: 12, PLACE_LINE: 40, WAY: 160, PLACE_BODY: 1600 };
     // 上班須知：使用者世界書裡的一條，每班整段帶上（不靠關鍵字撈）。內容是使用者的設定，不寫進程式；條目關著也讀（關著才不會跑進平常的劇情）。
     //   找不到就照舊不帶。10-25 定：須知放【奧瑞亞-視差】、條目名叫 SN 上班須知
     const BRIEF_TITLE = 'SN 上班須知';
     const KINDS = { faction: '勢力', place: '地點', person: '人物', conflict: '衝突', rule: '規矩' };
     const JOBS = { check: '挑毛病', fin_world: '收尾：世界檔案', fin_wcheck: '收尾：挑世界檔案的毛病', fin_achv: '收尾：成就',
-        fin_vars: '收尾：狀態欄和旅人提示', fin_panel: '收尾：結束畫面', fin_theme: '收尾：劇情主題', write: '寫稿', talk: '討論', hatch: '挑點子孵化', plan: '寫企劃書', combine: '湊點子', clip: '剪素材', idle: '沒事做' };
+        fin_vars: '收尾：狀態欄和旅人提示', fin_panel: '收尾：結束畫面', fin_theme: '收尾：劇情主題', write: '寫稿', talk: '討論', hatch: '挑點子孵化', plan: '寫企劃書／角色卡／新地方', combine: '湊點子', clip: '剪素材', idle: '沒事做' };
     // 企劃要交到哪裡（孵化時選）。這版只開世界門；另外兩個掛著寫「之後」。沒有 dest 的是一版的稿（收進世界書）
     //   二版設計書 docs/sn_board_design_v2.md（只在本機）；10-14 方向：使用者玩其他劇情時，小機們可以提前規劃新世界門或委託卡
     // card＝世界門那幾本書裡、住在某個地方的一張角色卡（一個人＋他的事）：挑書挑地方才孵得了，寫好交給世界門掛上（OS_WORLDGATE.receiveCard）
-    const DESTS = { gate: '世界門', aurelia: '奧瑞亞委託', card: '角色卡' };
-    const OPEN_DESTS = ['gate', 'card'];
+    // place＝世界門某本書裡新的一區（12-10）：書裡沒有適合的地方時，寫成那本書新的一塊地方（從哪個地方怎麼走過去），交給世界門併進那本書（OS_WORLDGATE.receivePlace）。
+    //   世界門的書是「先有世界底才有事件」：小機不再自己長出獨立的新世界（gate 不開了；以前孵到一半的照舊做完、照舊交得出去）
+    const DESTS = { card: '角色卡', place: '新地方', aurelia: '奧瑞亞委託', gate: '世界門' };
+    const OPEN_DESTS = ['card', 'place'];
+    const IN_BOOK = d => d === 'card' || d === 'place';   // 掛在一本書底下的那兩種（要讀整本書、交給世界門的書）
     const ENDING_KINDS = { good: '好', bad: '壞', surprise: '意外' };   // 不叫 twist：跟世界種子的 twist（規矩）撞名，模型會把劇情反轉塞進種子
     // 世界種子跟愛麗絲抽的同一組欄位（os_worldgate 的 _drawSeeds），交過去她直接接得上；數字＝存的時候切到多長
     const SEED_LEN = { genre: 12, type: 10, name: 12, concept: 40, twist: 80, daily: 50, style: 10, lure: 10, danger: 10, crisis: 40 };
@@ -140,7 +144,7 @@
         if (h) return { kind: 'write', ideaId: h.id };
         // 🥚 孵化交給主幹（staff.autoHatch）：有野生點子、沒在孵的、等妳看的沒滿 → 這班挑一個開工（交去哪也自己定）
         //   連兩班挑不成的那批點子標 autoSkip，留給她自己孵
-        if (o && o.autoHatch && canHatch(b)) {
+        if (o && o.autoHatch && !o.noBooks && canHatch(b)) {
             const pool = b.ideas.filter(x => x.state === 'wild' && !x.autoSkip);
             if (pool.length) return { kind: 'hatch', ideaIds: pool.map(x => x.id) };
         }
@@ -271,6 +275,25 @@
     }
     function _player(text) { const x = _tag(text, 'player'); return x ? _cutBlock(_plain(x.body), LEN.PLAYER) : ''; }
     // ctx.kit＝收尾那幾件要的世界門讀法（別的班不用帶）
+    // 🗺 新地方：書裡已經有的地方名（簡繁、空白不計）認回書上那個寫法；認不出＝''
+    function _matchPlace(v, ctx) {
+        const Z = _g('OS_ZH'), zk = x => (Z && Z.key) ? Z.key(x) : _one(x).replace(/\s/g, '');
+        const k = zk(v);
+        return k ? ((ctx && ctx.book && ctx.book.places) || []).find(p => zk(p) === k) || '' : '';
+    }
+    // <place name near way> 裡面 <front> <line> <body>；名字不能跟書裡已經有的地方撞，near 要是書裡已經有的地方
+    function _placeOf(x, ctx) {
+        const name = _cut(_attr(x.attrs, 'name'), LEN.PLACE_NAME).replace(/[、:：()（）]/g, '');
+        const front = _tag(x.body, 'front'), ln = _tag(x.body, 'line'), bd = _tag(x.body, 'body');
+        const way = _cut(_plain(_attr(x.attrs, 'way')), LEN.WAY);
+        if (!name || !front || !front.body || !ln || !bd || !way) return { why: '新地方缺名字、方向、一句話、內容或怎麼走過去' };
+        const places = (ctx && ctx.book && ctx.book.places) || [];
+        if (places.length && _matchPlace(name, ctx)) return { why: '新地方的名字跟書裡已經有的地方撞了' };
+        const near = places.length ? _matchPlace(_attr(x.attrs, 'near'), ctx) : _cut(_attr(x.attrs, 'near'), LEN.PLACE_NAME);
+        if (!near) return { why: '新地方沒寫從書裡哪個地方過去（要照書裡的名字）' };
+        return { v: { title: name, front: _cutBlock(_plain(front.body), LEN.FRONT), line: _cut(_plain(ln.body), LEN.PLACE_LINE),
+            body: _cutBlock(_plain(bd.body), LEN.PLACE_BODY), near, way } };
+    }
     function parseReply(text, job, ctx) {
         const t = String(text || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
         const s = _tag(t, 'say');
@@ -306,17 +329,23 @@
         }
         if (kind === 'hatch') {
             const x = _tag(t, 'hatch');
-            if (!x) return no('沒挑點子');
+            if (!x) {   // 哪本書都放不進：這批先擱著，留給她自己孵或等有書（不算這班失敗）
+                const nh = _tag(t, 'nohatch');
+                return nh ? { ok: true, nohatch: _cut(_plain(nh.body), LEN.NOTE) || '哪本書都放不進', say } : no('沒挑點子');
+            }
             const ids = job.ideaIds || [];
             const n = _nums(_attr(x.attrs, 'idea'))[0];
             if (!(n >= 1 && n <= ids.length)) return no('挑的點子編號不在清單上');
             const dest = String(_attr(x.attrs, 'dest') || '').trim().toLowerCase();
-            if (OPEN_DESTS.indexOf(dest) < 0) return no('交去哪沒寫成 card 或 gate');
+            if (OPEN_DESTS.indexOf(dest) < 0) return no('交去哪沒寫成 card 或 place');
             const why = _cut(_plain(x.body), LEN.NOTE);
-            if (dest !== 'card') return { ok: true, hatch: { ideaId: ids[n - 1], dest, why }, say };
             const Z = _g('OS_ZH'), zk = v => (Z && Z.key) ? Z.key(v) : _one(v).replace(/\s/g, '');
             const bn = zk(_attr(x.attrs, 'book')), pn = zk(_attr(x.attrs, 'place'));
             const bk = (ctx && ctx.books || []).find(v => zk(v.name) === bn) || null;
+            if (dest === 'place') {
+                if (!bk) return no('新地方挑的書對不上');
+                return { ok: true, hatch: { ideaId: ids[n - 1], dest, where: { uid: bk.uid, name: bk.name }, why }, say };
+            }
             const place = bk ? (bk.places || []).find(v => zk(v) === pn) : '';
             if (!bk || !place) return no('角色卡挑的書或地方對不上');
             return { ok: true, hatch: { ideaId: ids[n - 1], dest, where: { uid: bk.uid, name: bk.name, place }, why }, say };
@@ -330,6 +359,14 @@
             const body = x ? _cutBlock(_plain(x.body), LEN.TALK) : '';
             if (!body) return no('沒講出東西');
             return { ok: true, talk: { text: body, ready: /^(yes|y|是|好|可以)$/i.test(_attr(x.attrs, 'ready')) }, say };   // 一模一樣才算：照抄格式那句「yes 或 no」不能讀成 yes
+        }
+        if (kind === 'plan' && job.dest === 'place') {
+            const x = _tagOrCut(t, 'place');
+            if (!x) return no('沒寫出新地方');
+            const pl = _placeOf(x, ctx);
+            if (pl.why) return no(x.cut ? '新地方寫到一半被切掉了（回覆太長）' : pl.why);
+            const note = _tag(x.body, 'note');
+            return { ok: true, plan: Object.assign(pl.v, { note: note ? _cut(_plain(note.body), LEN.NOTE) : '' }), say };
         }
         if (kind === 'plan' && job.dest === 'card') {
             const x = _tagOrCut(t, 'card');
@@ -398,6 +435,14 @@
             if (!v) return no((FIN_NAME[step] || '這件') + '沒寫成' + (step === 'world' ? '（寫到一半被切掉，或少了最後那兩行）' : ''));
             return { ok: true, fin: { value: v, note: '' }, say };
         }
+        if (kind === 'check' && job.dest === 'place') {
+            const x = _tagOrCut(t, 'review');
+            if (!x) return no('沒交挑毛病的結果');
+            const note = _tag(x.body, 'note'), ln = _tag(x.body, 'line'), bd = _tag(x.body, 'body'), wy = _tag(x.body, 'way');
+            const near = wy ? _matchPlace(_attr(wy.attrs, 'near'), ctx) : '';
+            return { ok: true, review: { line: ln ? _cut(_plain(ln.body), LEN.PLACE_LINE) : '', body: bd ? _cutBlock(_plain(bd.body), LEN.PLACE_BODY) : '',
+                way: (wy && near) ? _cut(_plain(wy.body), LEN.WAY) : '', near, note: note ? _cut(_plain(note.body), LEN.NOTE) : '' }, say };
+        }
         if (kind === 'check') {
             const x = _tagOrCut(t, 'review');
             if (!x) return no('沒交挑毛病的結果');
@@ -409,6 +454,7 @@
     }
 
     function _who(w) { return { id: w.id, name: w.name, type: w.type }; }
+    function idea0(b, job) { return b.ideas.find(i => i.id === job.ideaId && i.state === 'hatching') || null; }
     function applyResult(b, job, p, who, now, o) {
         o = o || {};
         const fail = why => ({ ok: false, why });
@@ -440,13 +486,19 @@
             b.drafts.push(d);
             return { ok: true, board: b, text: '寫了稿「' + d.title + '」', waitTitle: o.solo ? d.title : '' };
         }
+        if (job.kind === 'hatch' && p.nohatch) {
+            const ids = new Set(job.ideaIds || []);
+            b.ideas.forEach(i => { if (ids.has(i.id) && i.state === 'wild') i.autoSkip = true; });
+            return { ok: true, board: b, text: '這幾個點子哪本書都放不進，先擱著（' + p.nohatch + '）' };
+        }
         if (job.kind === 'hatch') {
             const r = hatch(b, p.hatch.ideaId, p.hatch.dest, p.hatch.where);
             if (!r.ok) return fail(r.why);
             const idea = b.ideas.find(i => i.id === p.hatch.ideaId);
             idea.hatchBy = { id: who.id, name: who.name };
             if (p.hatch.why) idea.hatchWhy = p.hatch.why;
-            const to = p.hatch.dest === 'card' ? '住進「' + p.hatch.where.name + '」的' + p.hatch.where.place : '做成世界門的一個世界';
+            const to = p.hatch.dest === 'card' ? '住進「' + p.hatch.where.name + '」的' + p.hatch.where.place
+                : p.hatch.dest === 'place' ? '寫成「' + p.hatch.where.name + '」裡新的一區' : '做成世界門的一個世界';
             return { ok: true, board: b, text: '挑了「' + _cut(idea.text, 16) + '」孵化，' + to };
         }
         if (job.kind === 'talk' && job.guest) {   // 小助手插一段：不算值班那兩位的段數、他說可以也不算數；不接就記下來，這個點子不再找他
@@ -466,6 +518,17 @@
             idea.talkDone = talkDone(idea.talk);
             return { ok: true, board: b, text: '討論「' + _cut(idea.text, 16) + '」' + (idea.talkDone ? '（討論完了，下一班寫企劃書）' : '') };
         }
+        if (job.kind === 'plan' && idea0(b, job) && idea0(b, job).dest === 'place') {
+            const idea = idea0(b, job);
+            b.ideas = b.ideas.filter(i => i !== idea);
+            const talk = idea.talk || [], pl = p.plan;
+            const d = { id: _mkId('d'), dest: 'place', idea: { text: idea.text, keys: idea.keys, from: idea.from, by: idea.by, byName: idea.byName },
+                title: pl.title, place: pl.title, front: pl.front, line: pl.line, body: pl.body, near: pl.near, way: pl.way, book: idea.book, talk,
+                writer: _who(who), checker: null, notes: pl.note ? [{ by: who.id, name: who.name, role: 'write', text: pl.note }] : [],
+                state: o.solo ? 'wait' : 'check', unchecked: !!o.solo, untalked: !talk.some(t => t.role === 'talk'), peeked: false, at: now };   // 新地方沒有收尾
+            b.drafts.push(d);
+            return { ok: true, board: b, text: '寫了新地方「' + d.title + '」', waitTitle: o.solo ? d.title : '' };
+        }
         if (job.kind === 'plan') {
             const idea = b.ideas.find(i => i.id === job.ideaId && i.state === 'hatching');
             if (!idea) return fail('那個點子已經不在了');
@@ -481,6 +544,18 @@
             if (card) { d.book = idea.book; d.place = idea.place; delete d.seed; delete d.player; delete d.travelers; }
             b.drafts.push(d);
             return { ok: true, board: b, text: (card ? '寫了角色卡「' : '寫了企劃書「') + d.title + '」', waitTitle: (card && o.solo) ? d.title : '' };
+        }
+        if (job.kind === 'check' && job.dest === 'place') {
+            const d = b.drafts.find(x => x.id === job.draftId && x.state === 'check');
+            if (!d) return fail('那份新地方已經不在了');
+            const rv = p.review;
+            if (rv.line) d.line = rv.line;
+            if (rv.body) d.body = rv.body;
+            if (rv.way && rv.near) { d.way = rv.way; d.near = rv.near; }
+            d.checker = _who(who);
+            if (rv.note) d.notes.push({ by: who.id, name: who.name, role: 'check', text: rv.note });
+            d.state = 'wait';
+            return { ok: true, board: b, text: '挑完新地方「' + d.title + '」的毛病', waitTitle: d.title };
         }
         if (job.kind === 'check' && job.dest) {
             const d = b.drafts.find(x => x.id === job.draftId && x.state === 'check');
@@ -716,9 +791,11 @@
         if (!canHatch(b)) return { ok: false, why: '先看完再孵' };
         if (dest && OPEN_DESTS.indexOf(dest) < 0) return { ok: false, why: (DESTS[dest] || '這個去處') + '之後才開' };
         if (dest === 'card' && !(where && where.uid != null && where.name && where.place)) return { ok: false, why: '角色卡要先挑一本書和一個地方' };
+        if (dest === 'place' && !(where && where.uid != null && where.name)) return { ok: false, why: '新地方要先挑一本書' };
         i.state = 'hatching';
         if (dest) { i.dest = dest; i.talk = []; i.talkDone = false; }
         if (dest === 'card') { i.book = { uid: where.uid, name: String(where.name) }; i.place = String(where.place); }
+        if (dest === 'place') i.book = { uid: where.uid, name: String(where.name) };
         return { ok: true, board: b };
     }
     // 回爐：一版的稿重寫；企劃書不重新討論，帶著討論記錄跟她的理由直接重寫企劃書
@@ -730,6 +807,7 @@
             state: 'hatching', redo: _cut(reason, LEN.REDO), prev: { title: d.title, front: d.front } };
         if (d.dest) Object.assign(i, { dest: d.dest, talk: d.talk || [], talkDone: true });
         if (d.dest === 'card') Object.assign(i, { book: d.book, place: d.place });
+        if (d.dest === 'place') Object.assign(i, { book: d.book });
         b.ideas.push(i);
         return { ok: true, board: b };
     }
@@ -759,11 +837,16 @@
             people: d.people, nodes: d.nodes, endings: d.endings, secret: d.secret || '',
             by: [d.writer && d.writer.name, d.checker && d.checker.name].filter(Boolean) };
     }
+    // 交給世界門併進書裡那份（OS_WORLDGATE.receivePlace）
+    function placeOf(d) {
+        return { id: d.id, bookUid: d.book && d.book.uid, bookName: d.book && d.book.name, name: d.title, line: d.line || '', near: d.near || '', way: d.way || '', body: d.body || '',
+            by: [d.writer && d.writer.name, d.checker && d.checker.name].filter(Boolean) };
+    }
     function markSent(b, draftId, now) {
         const d = b.drafts.find(x => x.id === draftId && x.dest);
         if (!d) return { ok: false, why: '找不到這份企劃書' };
         b.drafts = b.drafts.filter(x => x !== d);
-        b.world.unshift(Object.assign({ id: d.id, title: d.title, dest: d.dest, plan: countPlan(d), at: now, draft: d }, d.dest === 'card' ? { book: d.book, place: d.place } : {}));
+        b.world.unshift(Object.assign({ id: d.id, title: d.title, dest: d.dest, plan: countPlan(d), at: now, draft: d }, IN_BOOK(d.dest) ? { book: d.book, place: d.place } : {}));
         return { ok: true, board: b };
     }
     function drop(b, kind, id, now) {
@@ -826,6 +909,8 @@
     const SEED_NAMES = { genre: '題材', type: '基調', name: '世界名', concept: '一句話', twist: '核心規則', daily: '這裡的人在乎什麼', style: '視覺風格', lure: '最吸引人的', danger: '主要危險', crisis: '正在發生的事' };
     function _seedText(s) { return Object.keys(SEED_NAMES).filter(k => s && s[k]).map(k => SEED_NAMES[k] + '：' + s[k]).join('｜'); }
     function planText(d) {
+        if (d.dest === 'place') return '地方的名字：' + d.title + '\n方向：' + d.front + '\n加進：「' + ((d.book && d.book.name) || '') + '」' +
+            '\n從哪裡過去：' + (d.near || '') + '｜怎麼走：' + (d.way || '') + '\n一句話：' + (d.line || '') + '\n內容：\n' + (d.body || '');
         const card = d.dest === 'card';
         return '標題：' + d.title + '\n方向：' + d.front +
             (card ? '\n住在：「' + ((d.book && d.book.name) || '') + '」的「' + (d.place || '') + '」'
@@ -860,6 +945,16 @@
     }
     // twist／daily 以前寫「左右怎麼謀生、往來的規矩」「多出什麼營生」：白板做的世界核心全長成辦事章程（登記、聯署、期限、賠償），
     //   故事的出口就變成把手續辦完。改成世界本身的性質＋人因此在乎什麼；欄位名不動（世界門、種子卡都照這幾格讀）
+    // 🗺 新地方（dest place）：照那本書寫書裡新的一區；整本書（ctx.book.text）每班都帶
+    function _placeWhat(U, i, bk) {
+        const name = (i.book && i.book.name) || (bk && bk.name) || '';
+        const places = (bk && bk.places) || [];
+        return '這份要做成「' + name + '」這本書裡新的一區。這本書是' + U + '從奧瑞亞進去玩的世界（世界門）：書裡分好幾個地方，' + U + '在各地方之間真的走來走去。' +
+            '新的一區要從書裡已經有的某個地方走得過去，照這本書的錢、身體、大規矩、跨地方的勢力長出來，不能跟書打架；它可以有自己的規矩、風俗、傳說，和住在這裡的人在爭什麼、盼著什麼。' +
+            '這一份寫的是這個地方本身，不寫某一個人的一件事（那是之後住進來的角色卡）。' +
+            (places.length ? '\n書裡已經有這些地方（名字別撞）：' + places.join('、') : '') +
+            (bk && bk.text ? '\n\n整本書：\n' + bk.text : '\n（這次讀不到整本書的內容，照書名寫，寫保守一點。）');
+    }
     const SEED_FMT = '<seed genre="題材，8 個字以內" type="基調，6 個字以內：住進去會過什麼樣的日子" name="世界名，8 個字以內" concept="一句話，25 個字以內" ' +
         'twist="這個世界跟別處最不一樣的地方：這裡本來就是這樣運作的，不是哪個人或機構定出來要大家照辦的程序，45 個字以內" ' +
         'daily="因為它，這裡的人最想要、最怕失去的是什麼，25 個字以內" style="視覺風格，5 個字以內的名詞" ' +
@@ -921,27 +1016,39 @@
         } else if (job.kind === 'hatch') {
             const pool = (job.ideaIds || []).map(id => b.ideas.find(x => x.id === id)).filter(Boolean);
             const books = (ctx.books || []).filter(x => x && x.name && (x.places || []).length);
+            // 世界門的書是先有的世界底：點子只能長在某本書裡（現有的地方住進一個人，或書裡多一區），不再自己長成一個獨立的世界
             L.push('【這班：挑點子孵化】',
-                '白板上有這些野生點子，挑一個開工（孵化）。挑你覺得最有東西可寫、最可能長成好玩故事的那個：',
+                '世界門裡的世界是一本一本的書：每本書是一個世界，書裡分好幾個地方，故事都發生在某本書的某個地方。白板上的點子要長在其中一本書裡，不另外做新的世界。',
+                '白板上有這些野生點子，挑一個開工（孵化）。挑你覺得最有東西可寫、最可能長成好玩故事、又放得進下面某本書的那個：',
                 pool.map((i, n) => (n + 1) + '. ' + i.text + (i.from && i.from.length ? '（素材：' + i.from.map(m => m.text).join('／') + '）' : '')).join('\n'),
+                '世界門現在有這些書：', books.map(x => '「' + x.name + '」' + (x.concept ? '：' + x.concept : '') + '\n  地方：' + x.places.join('、')).join('\n'),
                 '再決定它要交去哪：',
-                books.length ? '・card＝角色卡：住進世界門某一本書的某個地方，寫一個住在那裡的人＋他身上正在發生的事。點子放得進下面哪本書、哪個地方，就優先做角色卡：\n' +
-                    books.map(x => '「' + x.name + '」的地方：' + x.places.join('、')).join('\n') : '',
-                '・gate＝世界門：點子撐得起一整個新世界' + (books.length ? '、哪本書都放不進' : '') + '，才做成一個新的世界。',
+                '・card＝角色卡：點子放得進某本書已經有的某個地方，就寫一個住在那裡的人＋他身上正在發生的事。',
+                '・place＝新地方：點子跟某本書的世界合得來，但書裡沒有適合它的地方，就寫成那本書裡新的一區（從書裡某個地方走得過去）。',
+                '點子跟哪本書的世界都合不來，就一個都不要挑，只交一行 <nohatch>一句為什麼</nohatch>，這幾個點子先擱著。',
                 U + '放棄過這些，別挑類似的：', dropped,
                 '格式（只交這一行）：',
-                '<hatch idea="點子編號" dest="' + (books.length ? 'card 或 gate' : 'gate') + '"' + (books.length ? ' book="書名（card 才寫）" place="那本書裡的地方（card 才寫，照上面寫的一字不差）"' : '') + '>一兩句：為什麼挑它、打算往哪個方向做</hatch>', SAY_FMT);
+                '<hatch idea="點子編號" dest="card 或 place" book="書名，照上面寫的一字不差" place="那本書裡已經有的地方（card 才寫，照上面寫的一字不差）">一兩句：為什麼挑它、打算往哪個方向做</hatch>', SAY_FMT);
         } else if (job.kind === 'talk') {
             const i = b.ideas.find(x => x.id === job.ideaId) || { text: '', from: [], talk: [] };
             const talk = i.talk || [];
             if (i.dest === 'card') L.push('【這班：討論角色卡】', U + '孵化了這個點子：' + i.text, _cardWhat(U, i, ctx.book));
+            else if (i.dest === 'place') L.push('【這班：討論新地方】', U + '孵化了這個點子：' + i.text, _placeWhat(U, i, ctx.book));
             else L.push('【這班：討論企劃】', U + '孵化了這個點子，要做成世界門的一個世界：' + i.text, GATE_WHAT);
             if (i.from && i.from.length) L.push('點子是從這些素材湊的：', i.from.map(m => '・' + m.text + (m.why ? '（' + m.why + '）' : '')).join('\n'));
             L.push('到目前為止的討論：', talk.length ? _talkText(talk, U) : '（還沒有，你是第一個）');
             if (talk.length && talk[talk.length - 1].role === 'rae') L.push(U + '剛在討論裡插了一句（最後那條），你這一段要先回應她。');
             if (job.guest) L.push('你是來幫忙的小助手，不用照下面每件講，挑一件你最有話說的就好：從你自己的經驗看，值班那兩位漏了什麼、哪裡你不同意、或你想到哪個更好玩的方向。ready 照實寫，但最後由值班的人決定。',
                 '不想接（沒興趣、沒想法、或你覺得這段不需要你）就只交一行：<pass>一句為什麼</pass>，這個點子之後不會再找你。');
-            if (i.dest === 'card') L.push((talk.some(t => t.role === 'talk') ? '這一段接著上一段講，可以同意也可以反對。' : '你先開頭。') + '挑幾件講，不用每件都講：',
+            if (i.dest === 'place') L.push((talk.some(t => t.role === 'talk') ? '這一段接著上一段講，可以同意也可以反對。' : '你先開頭。') + '挑幾件講，不用每件都講：',
+                '・這個地方最有意思的是什麼、它在書裡哪個地方旁邊、從那裡怎麼過去',
+                '・這裡自己的規矩和風俗，跟書的大規矩怎麼接得上',
+                '・住在這裡的人在爭什麼、盼著什麼；之後可能住進哪些人和他們的事',
+                '・哪裡可能跟書打架、哪裡會無聊',
+                '這一段只討論，不用寫成新地方，下一步才寫。',
+                '覺得已經想清楚、可以開始寫了，ready 寫 yes；還有話要講就寫 no。',
+                '格式：', '<talk ready="yes 或 no，二選一">你這一段，白話，三到八句</talk>', SAY_FMT);
+            else if (i.dest === 'card') L.push((talk.some(t => t.role === 'talk') ? '這一段接著上一段講，可以同意也可以反對。' : '你先開頭。') + '挑幾件講，不用每件都講：',
                 '・這個人最有意思的是什麼、他為什麼會住在「' + i.place + '」、靠什麼過活',
                 '・他身上正在發生什麼事，' + U + '碰上會怎樣、她能怎麼插手',
                 '・這件事會牽到誰：這個地方的其他人、書裡的勢力',
@@ -958,6 +1065,21 @@
                 '這一段只討論，不用寫成企劃書，下一步才寫。',
                 '覺得已經想清楚、可以開始寫企劃書了，ready 寫 yes；還有話要講就寫 no。',
                 '格式：', '<talk ready="yes 或 no，二選一">你這一段，白話，三到八句</talk>', SAY_FMT);
+        } else if (job.kind === 'plan' && job.dest === 'place') {
+            const i = b.ideas.find(x => x.id === job.ideaId) || { text: '', from: [], talk: [] };
+            L.push('【這班：寫新地方】', U + '孵化了這個點子：' + i.text, _placeWhat(U, i, ctx.book));
+            if (i.from && i.from.length) L.push('點子是從這些素材湊的：', i.from.map(m => '・' + m.text + (m.why ? '（' + m.why + '）' : '')).join('\n'));
+            if (i.talk && i.talk.length) L.push('大家討論過的（' + U + '本人的話要照著寫）：', _talkText(i.talk, U));
+            if (i.prev) L.push('這是回爐的新地方。上一版「' + i.prev.title + '」，方向：' + i.prev.front, U + '回爐的理由：「' + (i.redo || '重寫') + '」照這個理由重寫。');
+            L.push('寫成書裡新的一區。',
+                '・name：地方的名字，十二個字以內，名字裡不要用頓號、冒號、括號。',
+                '・near：從書裡哪個已經有的地方過去，照書裡的名字一字不差。way：從那裡怎麼走過去（多久、靠什麼、路上會碰到什麼），照書裡「路」那節的寫法。',
+                '・front：給' + U + '看的方向，兩三句：這是什麼樣的地方、她走到這裡會碰上什麼。',
+                '・line：一句話，這個地方是什麼樣子，二十五個字以內（會放進書的地方清單）。',
+                '・body：這個地方的樣子、它自己的規矩和風俗、流傳的說法、住著什麼樣的人、他們在爭什麼或盼著什麼、眼下正在醞釀什麼事。錢和身體照這本書的，不另外發明一套。' +
+                    '這裡的人有自己的事在忙，不是等玩家來接差事的櫃檯；不列價目表，不寫要玩家完成的任務。',
+                '・note：給挑毛病那位同事的一句話。',
+                '格式：', '<place name="地方的名字" near="從哪個地方過去" way="怎麼走過去">', '<front>方向</front>', '<line>一句話</line>', '<body>這個地方</body>', '<note>一句話</note>', '</place>', SAY_FMT);
         } else if (job.kind === 'plan' && job.dest === 'card') {
             const i = b.ideas.find(x => x.id === job.ideaId) || { text: '', from: [], talk: [] };
             L.push('【這班：寫角色卡】', U + '孵化了這個點子：' + i.text, _cardWhat(U, i, ctx.book));
@@ -1000,6 +1122,20 @@
                 '<person name="名字或外號">這個人的背景</person>', '<traveler name="名字或外號">這位旅人的一段話</traveler>',
                 '<node name="岔路的名字" after="接在哪個岔路後面，一進來就碰得到寫開頭" when="什麼情況下會碰到">那時候的局面；玩家可能怎麼做、各自通往哪裡；什麼都不做會怎樣</node>',
                 '<ending name="結局的名字" kind="good、bad、surprise 三選一" from="從哪幾個岔路走到，用、隔開">怎麼走到；世界留下什麼後果</ending>', '<secret>祕密與真相</secret>', '<note>一句話</note>', '</plan>', SAY_FMT);
+        } else if (job.kind === 'check' && job.dest === 'place') {
+            const d = b.drafts.find(x => x.id === job.draftId) || { title: '', notes: [] };
+            L.push('【這班：挑毛病】', ((d.writer && d.writer.name) || '同事') + '寫了這塊新地方，你來挑毛病：', _placeWhat(U, d, ctx.book), planText(d));
+            if (d.notes && d.notes.length) L.push('寫的人留言：' + d.notes.map(n => n.text).join('／'));
+            const talk = d.talk || [];
+            if (talk.length) L.push('寫之前大家討論過的（「' + U + '：」開頭的是' + U + '本人說的話）：', _talkText(talk, U));
+            L.push('檢查：',
+                '・跟整本書有沒有打架：錢、身體、大規矩、勢力；從「' + (d.near || '') + '」過去的走法跟書裡的路合不合',
+                '・是不是寫成了一個獨立的世界（另外一套錢、另外一套身體、跟書沒關係），而不是這本書裡的一區',
+                '・是不是寫成一份差事：等玩家來接的任務、收齊條件才開口的人、價目表',
+                '・有沒有哪段只寫了一句帶過；有沒有碰到素材界線' + (talk.some(t => t.role === 'rae') ? '；討論裡' + U + '說的有沒有照著寫' : ''),
+                '有問題就直接交改好的那一段：line 是一句話、body 是整段內容、way 是怎麼走過去（near 寫從哪個地方過去，照書裡的名字）。只放有改的，沒改的不要出現；整份都沒問題就只寫 note。',
+                '格式：', '<review>', '<line>改好的一句話</line>', '<body>改好的整段</body>', '<way near="從哪個地方過去">改好的走法</way>',
+                '<note>給寫的人和' + U + '的一句話：你看了什麼、改了什麼</note>', '</review>', SAY_FMT);
         } else if (job.kind === 'check' && job.dest === 'card') {
             const d = b.drafts.find(x => x.id === job.draftId) || { people: [], nodes: [], endings: [], notes: [] };
             L.push('【這班：挑毛病】', ((d.writer && d.writer.name) || '同事') + '寫了這張角色卡，你來挑毛病：', _cardWhat(U, d, ctx.book), planText(d));
@@ -1649,12 +1785,13 @@
         const after = nextSlot(st.slots, 1 - idx);   // 下一班從另一格開始；另一格空著就還是他
         const rec = { id: _mkId('s'), at: now, who: { type: pick.type, id: pick.id, name: pick.name }, did: 'idle', ok: false, error: '', text: '', say: '', quota: pick.type === 'dorm' };
         const kit = _kit();
+        const noBooks = !(await bookList()).some(x => x && (x.places || []).length);   // 世界門還沒有書：點子先不孵（沒地方長）
         const plan = await _lockData(async () => {
             const b = await getBoard();
             const before = JSON.stringify(b.drafts);
             unstick(b, solo ? pick.id : null);
             if (JSON.stringify(b.drafts) !== before) await saveBoard(b);
-            return { job: pickJob(b, pick, { solo, kit, autoHatch: st.autoHatch }), board: b };
+            return { job: pickJob(b, pick, { solo, kit, autoHatch: st.autoHatch, noBooks }), board: b };
         });
         rec.did = plan.job.kind;
         if (rec.did === 'idle') {
@@ -1683,8 +1820,8 @@
             for (let i = 0; ; i++) {
                 const board = i ? await getBoard() : plan.board;
                 const refs = (job.kind === 'write' || job.kind === 'check') ? await worldRefs(refTerms(job, board)) : [];
-                const ctx = (job.kind === 'plan' && job.dest !== 'card') ? { usedNames: await _gateNames() } : {};
-                if (job.dest === 'card') ctx.book = await _cardBook(job, board);
+                const ctx = (job.kind === 'plan' && job.dest === 'gate') ? { usedNames: await _gateNames() } : {};
+                if (IN_BOOK(job.dest)) ctx.book = await _cardBook(job, board);
                 if (job.kind === 'hatch') ctx.books = await bookList();
                 ctx.kit = kit;
                 ctx.timeline = timeline;
@@ -1709,7 +1846,7 @@
                 done.push(r.text); if (p.say) rec.say = p.say; waitTitle = r.waitTitle || '';
                 // 🧾 收尾：這份還沒收完就同一班、同一個人接著做下一件（一件一通）；輪到要另一位挑毛病就停，下一班換人接
                 if (!/^fin_/.test(job.kind) || waitTitle) break;
-                const nj = pickJob(await getBoard(), pick, { solo, kit, autoHatch: st.autoHatch });
+                const nj = pickJob(await getBoard(), pick, { solo, kit, autoHatch: st.autoHatch, noBooks });
                 if (!/^fin_/.test(nj.kind) || nj.draftId !== job.draftId) break;
                 job = nj; rec.did = nj.kind;
                 await saveStaff({ running: Date.now(), runningJob: nj.kind, runningWho: pick.id });   // 一班拖長了：上班中的記號跟著更新，不然十分鐘後被當成當掉
@@ -1725,7 +1862,7 @@
                             await saveStaff({ running: Date.now(), runningJob: 'talk', runningWho: g.id });
                             const gjob = Object.assign({}, job, { guest: true, mains: st.slots.filter(Boolean).map(p => p.name) });
                             const gctx = { kit, timeline: gw.type === 'dorm' ? await _dormTimeline(gw.id) : '' };
-                            if (job.dest === 'card') gctx.book = await _cardBook(job, await getBoard());
+                            if (IN_BOOK(job.dest)) gctx.book = await _cardBook(job, await getBoard());
                             try { gctx.brief = await shiftBrief(); } catch (e) {}
                             const gmsgs = buildMessages(gjob, gw, await getBoard(), [], gw.user, gctx);
                             const greply = gw.type === 'xiaoji' ? await _callXiaoji(gw, gmsgs, 'talk') : await _callDorm(gw, gmsgs);
@@ -1974,12 +2111,12 @@
     async function deliverGate(draftId) {
         const G = _g('OS_WORLDGATE');
         const b = await getBoard();
-        const d = b.drafts.find(x => x.id === draftId && x.state === 'wait' && (x.dest === 'gate' || x.dest === 'card'));
+        const d = b.drafts.find(x => x.id === draftId && x.state === 'wait' && (x.dest === 'gate' || IN_BOOK(x.dest)));
         if (!d) return { ok: false, why: '找不到這份企劃書' };
-        const card = d.dest === 'card';
-        if (!G || !(card ? G.receiveCard : G.receivePlan)) return { ok: false, why: '世界門還沒載好（酒館助手要開著）' };
+        const fn = d.dest === 'card' ? 'receiveCard' : d.dest === 'place' ? 'receivePlace' : 'receivePlan';
+        if (!G || !G[fn]) return { ok: false, why: '世界門還沒載好（酒館助手要開著）' };
         let r = null;
-        try { r = await (card ? G.receiveCard(cardOf(d)) : G.receivePlan(planOf(d))); } catch (e) { r = { ok: false, why: String((e && e.message) || e) }; }
+        try { r = await G[fn](d.dest === 'card' ? cardOf(d) : d.dest === 'place' ? placeOf(d) : planOf(d)); } catch (e) { r = { ok: false, why: String((e && e.message) || e) }; }
         if (!r || !r.ok) return { ok: false, why: '交不過去：' + ((r && r.why) || '不知道為什麼') };
         return _edit((bb, now) => markSent(bb, draftId, now));
     }
@@ -1987,9 +2124,9 @@
     async function takeBackGate(worldId) {
         const G = _g('OS_WORLDGATE');
         const sent = ((await getBoard()).world || []).find(x => x.id === worldId);
-        const card = !!(sent && sent.dest === 'card');
-        if (!G || !(card ? G.takeBackCard : G.takeBackPlan)) return { ok: false, why: '世界門還沒載好' };
-        const r = await (card ? G.takeBackCard(worldId) : G.takeBackPlan(worldId));
+        const fn = sent && sent.dest === 'card' ? 'takeBackCard' : sent && sent.dest === 'place' ? 'takeBackPlace' : 'takeBackPlan';
+        if (!G || !G[fn]) return { ok: false, why: '世界門還沒載好' };
+        const r = await G[fn](worldId);
         if (!r || !r.ok) return { ok: false, why: (r && r.why) || '收不回來' };
         return _lockData(async () => {
             const nb = await getBoard();
@@ -2008,6 +2145,7 @@
         const G = _g('OS_WORLDGATE');
         try {
             if (dest === 'card') return (G && G.cardStatus) ? await G.cardStatus(worldId) : null;
+            if (dest === 'place') return (G && G.placeStatus) ? await G.placeStatus(worldId) : null;
             return (G && G.planStatus) ? await G.planStatus(worldId) : null;
         } catch (e) { return null; }
     }
@@ -2021,7 +2159,7 @@
         _lockDataForTest: _lockData, _saveBoardForTest: saveBoard,
         FIN, FIN_NAME,
         _pure: { emptyBoard, normBoard, waitCount, canHatch, isAsleep, nextSlot, unstick, pickJob, parseReply, applyResult, talkDone, addTalk, finStep, fixSections: _fixSections,
-            addMaterial, hatch, redo, drop, countKinds, countText, markWorld, markSent, planOf, cardOf, planText, countPlan, refTerms, pickRefs, buildMessages,
+            addMaterial, hatch, redo, drop, countKinds, countText, markWorld, markSent, planOf, cardOf, placeOf, planText, countPlan, refTerms, pickRefs, buildMessages,
             safeLink, youTubeUrl, youTubeStart, noteSong, cutNice: _cutNice, materialFrom, watchMessages, lyricPlan, lyricsMessages, songAt,
             BOOK, REF_BOOKS, BRIEF_TITLE, CAPS, LEN, LYR, KINDS, JOBS, DESTS, SEED_LEN, SLEEP_MS },
     };
