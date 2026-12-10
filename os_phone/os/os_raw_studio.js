@@ -1991,6 +1991,7 @@
             dollSvg: async (m) => { const ch = await costumeChar(m, faceId); try { return ch ? ch.frame({ view: 'front', t: 0, motion: 'idle', expr: 'calm' }) : ''; } catch (e) { return ''; } },
             genScene: () => mvSceneGen(sv), esc: S.esc, fa: S.fa, toast: S.toast, onClose: () => { if (S === mine) { S.mbOn = null; act5(S.five.blob, sv, true); } },
             onPreview: (block, key) => mvPlay(sv, { block, startKey: key, preview: true }),
+            onShoot: () => { if (S === mine) mvShoot(); },   // 存好走位直接進掌鏡全畫面
             onSave: (block, sc) => {
                 const r = R.mvSetBlock(sv.id, block, sc.pts);
                 if (!r) return;

@@ -1,7 +1,9 @@
 // ----------------------------------------------------------------
 // [檔案] os_raw_mvblock.js（素顏企劃：MV 走位編排）
 //   錄音室主打的 CD 盒「排走位」開這支：一段歌一個隊形，她自己拖每個人站哪、拖路線中間的點決定怎麼繞過去、點人＝這段 C 位，
-//   每段挑鏡頭（自動／全景／跟唱的人／特寫 C 位／我來掌鏡），挑 MV 場景（城裡的地標圖，或照這首歌生成一張）。
+//   每段挑鏡頭（自動／全景／跟唱的人／特寫 C 位），挑 MV 場景（城裡的地標圖，或照這首歌生成一張）。
+//   自己掌鏡不在這裡做（一邊排站位一邊拖鏡頭太亂）：場記板「存分鏡・開拍」存好就關掉這頁、叫 o.onShoot 開 MV 那支的掌鏡全畫面。
+//   舊存檔裡 cam 4（以前的我來掌鏡，存在 hand）照樣播，單子上不再給挑。
 //   右邊鏡頭畫面照 MV 那支同一張地板換算（OS_RAW_OFFICE.homOf＋練習室的 fl），存起來的就是 MV 播的。
 //   走位分：副歌 C 位要是門面、站正中間前面；其他段只看唱的人有沒有被擋；每段看有沒有人撞在一起、走太遠來不及到位。整首換算 MV 品質最多 +10（第一次存、MV 拍好前才加）。
 //
@@ -10,7 +12,7 @@
 //     x、y 都是 0～1：x 左右、y 越大越靠鏡頭（片場俯視圖往下＝往前）。段落鑰匙＝段落種類＋第幾次（v1#0、ch#1…），兩邊照同一份 OS_RAW_MV.sections 算。
 //   給 MV 的：planOf(block, 段落（有真的秒數）, 人 id 順序) → 小人專案走位引擎 DANCE_SHOW 的走位檔（拍子＝秒×2）；camTarget(…) → 那段的鏡頭。
 //   open(host, o) → { close }。o：{ song, lyrics, secKey, members, faceId, block, sceneUrl(scene)→Promise<url>, genScene()→Promise<{key,url}>|null,
-//                                 onSave(block, score), onPreview(block, 段落鑰匙), esc, fa, toast, onClose }
+//                                 onSave(block, score), onShoot()（存好之後要開掌鏡；沒給＝存完留在這頁）, onPreview(block, 段落鑰匙), esc, fa, toast, onClose }
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -202,7 +204,7 @@
   <div class="rmb-strip">
     <div class="rmb-pv"><button type="button" class="rmb-btn is-pv" data-a="one">${fa('fa-play')}預演</button><button type="button" class="rmb-btn is-all" data-a="all">${fa('fa-film')}整首</button></div>
     <div class="rmb-secs" data-s="secs"></div>
-    <button type="button" class="rmb-slate" data-a="save" aria-label="存分鏡">${ART ? `<img src="${ART}mv_slate.webp" alt="" draggable="false">` : ''}<b>${fa('fa-check')}存分鏡</b></button>
+    <button type="button" class="rmb-slate" data-a="save" aria-label="存分鏡，開拍">${ART ? `<img src="${ART}mv_slate.webp" alt="" draggable="false">` : ''}<b>${o.onShoot ? `<small>存分鏡</small><span>${fa('fa-video')}開拍</span>` : fa('fa-check') + '存分鏡'}</b></button>
   </div>
   <small class="rmb-tip">拖人＝站位・拖小圓點＝怎麼繞過去（雙擊改回直走）・點一下人＝這段 C 位</small>
 </div>`;
@@ -284,12 +286,11 @@
             const b = secOf(block, s), mode = b ? (b.cam | 0) : 0, auto = s.k === 'v1' || s.k === 'v2' ? '跟唱的人' : '全景';
             $('camcap').textContent = mode ? CAMS[mode] : '自動（' + auto + '）';
             $('monmode').textContent = mode ? CAMS[mode] : auto;
-            $('monsec').textContent = s.name + (ids.length > 1 ? '・C 位 ' + nm(c) : '') + (mode === 4 ? '・在這格拖、滾輪拉近' : '');
-            $('cam').classList.toggle('is-hand', mode === 4);
+            $('monsec').textContent = s.name + (ids.length > 1 ? '・C 位 ' + nm(c) : '');
         }
         function paintSide() {
             const b = secOf(block, secs[cur]), mode = b ? (b.cam | 0) : 0;
-            $('cams').innerHTML = CAMS.map((n, i) => `<button type="button" class="rmb-chip${mode === i ? ' is-on' : ''}" data-cam="${i}">${n}</button>`).join('');
+            $('cams').innerHTML = CAMS.slice(0, 4).map((n, i) => `<button type="button" class="rmb-chip${mode === i ? ' is-on' : ''}" data-cam="${i}">${n}</button>`).join('');
             const cs = checks(block, secs, cur, ids, faceId, nm), c = centerAt(block, secs, cur, ids, faceId);
             $('checks').innerHTML = `<p class="rmb-ck-h"><b>${esc(secs[cur].name)}</b>　C 位：${esc(nm(c))}</p>` + cs.map(x => `<p class="${x.ok ? 'is-ok' : 'is-bad'}">${fa(x.ok ? 'fa-check' : 'fa-xmark')}${esc(x.t)}</p>`).join('');
         }
@@ -332,20 +333,6 @@
         };
         floor.addEventListener('pointerup', up); floor.addEventListener('pointercancel', up);
         floor.addEventListener('dblclick', (e) => { const h = e.target.closest('[data-bend]'); if (!h) return; const b = ensure(cur); delete b.bend[h.dataset.bend]; dirty = true; paint(); });
-        // 我來掌鏡：在鏡頭畫面上拖、滾輪拉近拉遠
-        const camEl = $('cam');
-        let cdrag = null;
-        camEl.addEventListener('pointerdown', (e) => { const b = secOf(block, secs[cur]); if (!b || b.cam !== 4) return; e.preventDefault(); cdrag = { x: e.clientX, y: e.clientY, h: (b.hand || [0.5, 0.55, 1.6]).slice() }; try { camEl.setPointerCapture(e.pointerId); } catch (x) {} });
-        camEl.addEventListener('pointermove', (e) => {
-            if (!cdrag) return;
-            const b = ensure(cur), r = camEl.getBoundingClientRect(), z = cdrag.h[2];
-            b.hand = [clamp(cdrag.h[0] - (e.clientX - cdrag.x) / r.width / z, 0, 1), clamp(cdrag.h[1] - (e.clientY - cdrag.y) / r.height / z, 0, 1), z];
-            dirty = true; paintCam(); paintFloor();
-        });
-        const cup = () => { cdrag = null; };
-        camEl.addEventListener('pointerup', cup); camEl.addEventListener('pointercancel', cup);
-        camEl.addEventListener('wheel', (e) => { const b = secOf(block, secs[cur]); if (!b || b.cam !== 4) return; e.preventDefault(); b.hand = (b.hand || [0.5, 0.55, 1.6]).slice(); b.hand[2] = clamp(b.hand[2] * (e.deltaY < 0 ? 1.1 : 1 / 1.1), 1, 2.6); dirty = true; paintCam(); paintFloor(); }, { passive: false });
-
         root.addEventListener('change', async (e) => {
             const t = e.target;
             if (t === $('scene')) {
@@ -374,7 +361,11 @@
             if (k === 'knob') { $('cams').hidden = !$('cams').hidden; return; }
             if (k === 'clip') { root.classList.toggle('is-clip'); return; }
             if (k === 'one' || k === 'all') { if (o.onPreview) o.onPreview(JSON.parse(JSON.stringify(block)), k === 'one' ? secs[cur].key : ''); return; }
-            if (k === 'save') { const r = score(block, secs, ids, faceId); if (o.onSave) o.onSave(JSON.parse(JSON.stringify(block)), r); dirty = false; return; }
+            if (k === 'save') {
+                const r = score(block, secs, ids, faceId); if (o.onSave) o.onSave(JSON.parse(JSON.stringify(block)), r); dirty = false;
+                if (o.onShoot) { const go = o.onShoot; await close(); go(); }   // 走位定了：換到掌鏡全畫面
+                return;
+            }
             if (k === 'gen' && o.genScene && !busy) {
                 busy = true; a.disabled = true; const old = a.innerHTML; a.innerHTML = fa('fa-spinner fa-spin') + '在畫場景…';
                 try { const r = await o.genScene(); if (r && r.key) { block.scene = { id: 'gen', key: r.key }; dirty = true; await loadScene(); paint(); } }

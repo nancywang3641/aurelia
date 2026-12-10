@@ -457,7 +457,7 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rmv { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; background: #0b0709; color: #f3e6df; }
 .rmv-frame { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .rmv-stage { position: relative; width: min(100%, calc((100dvh - 64px) * 1.5)); aspect-ratio: 3 / 2; max-height: 100%; overflow: hidden; background: #120d10; }
-.rmv-stage .rawo { position: absolute; inset: 0; }
+.rmv-stage .rawo { position: absolute; inset: 0; z-index: 0; }   /* 自己一層：裡面小人的 z-index 不會蓋過黑邊、光圈、取景框 */
 .rmv-stage .rawo-pan { overflow: hidden !important; }
 .rmv-stage .rawo-scene { will-change: transform; }
 .rmv-stage .rawo-hot, .rmv-stage .rawo-tip, .rmv-stage .rawo-track { display: none !important; }
@@ -491,8 +491,28 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rmv-sub, .rmv-title { z-index: 5; }
 .rmv.is-drama .rmv-sub-ln { font-style: italic; font-weight: 500; }
 /* 掌鏡 */
-.rmv-frame.is-shoot { cursor: grab; touch-action: none; }
-.rmv-frame.is-shoot:active { cursor: grabbing; }
+.rmv-frame.is-shoot { cursor: crosshair; touch-action: none; }
+/* 取景框：片場整張看得到，框外四片壓暗（超大 box-shadow 在 Chrome 會只畫一部分）；四角括號、REC、倍數；唱的人跑出框變紅。--x --y --w 是片場的百分比 */
+.rmv-vf { position: absolute; z-index: 4; left: var(--x, 18.75%); top: var(--y, 18.75%); width: var(--w, 62.5%); height: var(--w, 62.5%); outline: 1px solid #ffffff55; pointer-events: none; }
+.rmv-vfdim { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.rmv-vfdim > i { position: absolute; background: #000000b8; }
+.rmv-vfdim > i:nth-child(1) { left: 0; right: 0; top: 0; height: var(--y, 18.75%); }
+.rmv-vfdim > i:nth-child(2) { left: 0; right: 0; top: calc(var(--y, 18.75%) + var(--w, 62.5%)); bottom: 0; }
+.rmv-vfdim > i:nth-child(3) { left: 0; width: var(--x, 18.75%); top: var(--y, 18.75%); height: var(--w, 62.5%); }
+.rmv-vfdim > i:nth-child(4) { left: calc(var(--x, 18.75%) + var(--w, 62.5%)); right: 0; top: var(--y, 18.75%); height: var(--w, 62.5%); }
+.rmv-vf > i { position: absolute; width: 22px; height: 22px; border: 0 solid #fff; }
+.rmv-vf > i:nth-child(1) { left: 6px; top: 6px; border-width: 3px 0 0 3px; }
+.rmv-vf > i:nth-child(2) { right: 6px; top: 6px; border-width: 3px 3px 0 0; }
+.rmv-vf > i:nth-child(3) { left: 6px; bottom: 6px; border-width: 0 0 3px 3px; }
+.rmv-vf > i:nth-child(4) { right: 6px; bottom: 6px; border-width: 0 3px 3px 0; }
+.rmv-vf-rec, .rmv-vf-z { position: absolute; top: 10px; font: 700 12px/1 ui-monospace, Consolas, monospace; color: #fff; text-shadow: 0 1px 3px #000; letter-spacing: .08em; }
+.rmv-vf-rec { left: 34px; }
+.rmv-vf-rec::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff4a3d; vertical-align: 0; animation: rmvRec 1s steps(2, start) infinite; }
+.rmv-vf-z { right: 34px; }
+.rmv-vf.is-out { outline-color: #ff8a7a; }
+.rmv-vf.is-out > i { border-color: #ff8a7a; }
+@keyframes rmvRec { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .rmv-vf-rec::before { animation: none; } }
 .rmv-aim { position: absolute; z-index: 4; width: calc(var(--r, 40px) * 2); height: calc(var(--r, 40px) * 2); transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #ffe3a8; box-shadow: 0 0 18px #ffe3a8aa, inset 0 0 14px #ffe3a866; pointer-events: none; transition: border-color .2s; }
 .rmv-aim.is-out { border-color: #ff8a7a; box-shadow: 0 0 18px #ff8a7a99; }
 .rmv-shoot { position: absolute; left: 14px; bottom: 14px; z-index: 5; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; max-width: min(92%, 420px); padding: 10px 14px; border-radius: 12px; background: #000000b3; border: 1px solid #ffffff33; pointer-events: none; }

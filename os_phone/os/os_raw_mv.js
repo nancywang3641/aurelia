@@ -9,7 +9,8 @@
 //     ③ 底下字幕：有每行時間就跟著唱到哪一行，沒有就寫這段是誰在唱。
 //   12-10 加兩件：
 //     ④ MV 小劇場：mv.story.shots（拍之前那通模型寫的）在前奏／橋段／尾奏插短鏡頭：舞先停（練習室 hold）、演的人照動作和表情、鏡頭推近、上下黑邊、字幕寫台詞；
-//     ⑤ 掌鏡：o.shoot＝她拖鏡頭拍第一段副歌（最多 35 秒），唱的人身上有光圈，框住他越久分數越高；拍下的鏡頭（mv.cam）之後成品 MV 那段照它動。
+//     ⑤ 掌鏡：o.shoot＝拍第一段副歌（最多 35 秒）。畫面放整個片場不放大，上面一個取景框跟著滑鼠（手機跟著手指）走、滾輪／＋－改框的大小＝拉近拉遠；
+//        唱的人身上有光圈，框住他越久分數越高；拍下的鏡頭（mv.cam，框的中心＋放大倍數）之後成品 MV 那段照它動。
 //   12-11：場景不用練習室（o.bg＝那支 MV 的場景圖，練習室的家具不擺）；o.block＝她在走位編排排的（OS_RAW_MVBLOCK）：小人照那份走位檔跟著歌走、
 //     每段的鏡頭照她挑的（自動＝照上面②）；o.startKey＝從那一段開始播（走位編排的「預覽這段」）。
 //   play(host, o) → { close }。o：{ song, blob, lyrics: { lines, zh, times }, members, charOf, exprOf, secKey, partName, mv, bg, block, startKey, esc, fa, onClose, shoot: { onDone(cam, pct) } }
@@ -67,14 +68,14 @@
   <button type="button" class="rmv-close" aria-label="關閉 MV">${fa('fa-xmark')}</button>
   <div class="rmv-sub" aria-live="off"><span class="rmv-sub-who"></span><b class="rmv-sub-ln"></b><small class="rmv-sub-zh"></small></div>
   <div class="rmv-bars" aria-hidden="true"><i></i><i></i></div>
-  ${shoot ? `<div class="rmv-aim" aria-hidden="true"></div><div class="rmv-shoot"><b>掌鏡：第一段副歌</b><span>拖畫面移鏡頭，＋－拉近拉遠。身上有光圈的人在唱，把他框在畫面裡。</span><em class="rmv-shoot-pct">0%</em><span class="rmv-zoom"><button type="button" data-z="-1" aria-label="拉遠">${fa('fa-minus')}</button><button type="button" data-z="1" aria-label="拉近">${fa('fa-plus')}</button></span></div>
+  ${shoot ? `<div class="rmv-aim" aria-hidden="true"></div><div class="rmv-vfdim" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="rmv-vf" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="rmv-vf-rec">REC</span><span class="rmv-vf-z">×1.6</span></div><div class="rmv-shoot"><b>掌鏡：第一段副歌</b><span>${(win.matchMedia && win.matchMedia('(pointer: coarse)').matches) ? '手指拖＝移動取景框，＋－拉近拉遠。' : '滑鼠移到哪，取景框就到哪；滾輪拉近拉遠。'}身上有光圈的人在唱，把他框進框裡。</span><em class="rmv-shoot-pct">0%</em><span class="rmv-zoom"><button type="button" data-z="-1" aria-label="拉遠">${fa('fa-minus')}</button><button type="button" data-z="1" aria-label="拉近">${fa('fa-plus')}</button></span></div>
   <div class="rmv-shot-end" hidden><b></b><span></span><div><button type="button" class="rmv-shot-again">${fa('fa-rotate-right')}再拍一次</button><button type="button" class="rmv-shot-keep">${fa('fa-check')}用這段</button></div></div>` : ''}
   <div class="rmv-end" hidden><button type="button" class="rmv-again">${fa('fa-rotate-right')}再看一次</button><button type="button" class="rmv-close rmv-end-x">${fa('fa-xmark')}關閉</button></div>
 </div>
 <div class="rmv-bar"><button type="button" class="rmv-play" aria-label="播放／暫停">${fa('fa-pause')}</button><div class="rmv-track" role="slider" aria-label="播放進度" tabindex="0"><i></i></div><span class="rmv-time">0:00</span>${o.blob ? '' : '<small class="rmv-mute">這首的音檔不在這台裝置上，靜音播放</small>'}</div>`;
         host.appendChild(root);
         const stage = root.querySelector('.rmv-stage'), sub = root.querySelector('.rmv-sub'), endEl = root.querySelector('.rmv-end');
-        ['.rmv-bars', '.rmv-aim'].forEach(q => { const e = root.querySelector(q); if (e) stage.appendChild(e); });   // 黑邊、光圈對的是畫面那格（3:2），不是外框
+        ['.rmv-bars', '.rmv-vfdim', '.rmv-aim', '.rmv-vf'].forEach(q => { const e = root.querySelector(q); if (e) stage.appendChild(e); });   // 黑邊、光圈對的是畫面那格（3:2），不是外框
         const OFF = win.OS_RAW_OFFICE || window.OS_RAW_OFFICE;
         const exprOf = (m) => (m && dramaMood[m.id]) || (o.exprOf ? o.exprOf(m) : 'calm');
         const BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK, block = o.block && o.block.secs && Object.keys(o.block.secs).length ? o.block : null;
@@ -180,6 +181,12 @@
             if (!el) return;
             const sec = secs.find(s => t >= s.start && t < s.end) || secs[secs.length - 1];
             if (sec.k !== lastK) { if (sec.k === 'ch' && !shoot) shakeT = t; lastK = sec.k; paintSub(sec, t, true); }
+            if (shoot) {   // 掌鏡：片場不放大，鏡頭畫成取景框
+                shootTick(dt, t, el);
+                el.style.transformOrigin = '0 0'; el.style.transform = 'none';
+                paintSub(sec, t, false);
+                return;
+            }
             const cs = shotAt(sec, t);
             if (cs !== curShot) {
                 curShot = cs; dramaMood = {};
@@ -189,10 +196,8 @@
                 root.classList.toggle('is-drama', !!cs);
                 paintSub(sec, t, true);
             }
-            if (!shoot) {
-                const tg = target(sec, t), a = tg.raw ? 1 - Math.exp(-dt * 12) : 1 - Math.exp(-dt * 2.4);
-                cam.s += (tg.s - cam.s) * a; cam.x += (tg.x - cam.x) * a; cam.y += (tg.y - cam.y) * a;
-            } else shootTick(dt, t, el);
+            const tg = target(sec, t), a = tg.raw ? 1 - Math.exp(-dt * 12) : 1 - Math.exp(-dt * 2.4);
+            cam.s += (tg.s - cam.s) * a; cam.x += (tg.x - cam.x) * a; cam.y += (tg.y - cam.y) * a;
             const W = el.offsetWidth, H = el.offsetHeight;
             let tx = W / 2 - cam.x * W * cam.s, ty = H / 2 - cam.y * H * cam.s;
             tx = clamp(tx, W - W * cam.s, 0); ty = clamp(ty, H - H * cam.s, 0);
@@ -228,23 +233,32 @@
             sub.querySelector('.rmv-sub-zh').textContent = ln && ly.zh && ly.zh[ln.i] && !isSec(ly.zh[ln.i]) ? ly.zh[ln.i] : '';
             sub.classList.toggle('is-empty', !who && !ln);
         }
-        // ── 掌鏡：她拖鏡頭（cam 由她決定，不自動追），每 0.1 秒記一點；唱的人在框裡的時間比例＝分數
-        const sh = shoot ? { good: 0, all: 0, pts: [], lastRec: -1, done: false, drag: null } : null;
-        const aimEl = root.querySelector('.rmv-aim'), pctEl = root.querySelector('.rmv-shoot-pct'), shotEnd = root.querySelector('.rmv-shot-end');
+        // ── 掌鏡：取景框跟著她的滑鼠／手指（aim＝她指的點，框的中心往那裡靠一點點，像扛著攝影機），每 0.1 秒記一點；唱的人在框裡的時間比例＝分數
+        const sh = shoot ? { good: 0, all: 0, pts: [], lastRec: -1, done: false, aim: { x: 0.5, y: 0.5 }, touch: false } : null;
+        if (sh) cam.s = 1.6;
+        const aimEl = root.querySelector('.rmv-aim'), dimEl = root.querySelector('.rmv-vfdim'), vfEl = root.querySelector('.rmv-vf'), vfZ = root.querySelector('.rmv-vf-z'), pctEl = root.querySelector('.rmv-shoot-pct'), shotEnd = root.querySelector('.rmv-shot-end');
         const singers = () => { const c = span && span.i >= 0 ? secs[span.i] : null, w = c ? whoOf(c.k) : null; return w && w !== 'all' ? w : [order()[0]]; };
+        // 框在片場上的位置（0～1）：寬高＝1／放大倍數，整個框不出片場
+        function vfRect() { const w = 1 / cam.s; return { w, x: clamp(cam.x - w / 2, 0, 1 - w), y: clamp(cam.y - w / 2, 0, 1 - w) }; }
         function shootTick(dt, t, el) {
-            if (!sh || sh.done || !span) return;
-            if (t < span.a - 0.05) return;
+            if (!sh) return;
             cam.s = clamp(cam.s, 1, 2.6);
-            const W = el.offsetWidth, H = el.offsetHeight, p = avgPos(singers());
-            const tx = clamp(W / 2 - cam.x * W * cam.s, W - W * cam.s, 0), ty = clamp(H / 2 - cam.y * H * cam.s, H - H * cam.s, 0);
+            if (!sh.done) { const a = 1 - Math.exp(-dt * 11); cam.x += (sh.aim.x - cam.x) * a; cam.y += (sh.aim.y - cam.y) * a; }
+            const r = vfRect();
+            // 框外壓暗用四片（超大陰影在 Chrome 會畫一半）：位置寫進 --x --y --w，兩層一起看
+            [vfEl, dimEl].forEach(e => { if (!e) return; e.style.setProperty('--x', (r.x * 100).toFixed(2) + '%'); e.style.setProperty('--y', (r.y * 100).toFixed(2) + '%'); e.style.setProperty('--w', (r.w * 100).toFixed(2) + '%'); });
+            const zt = '×' + cam.s.toFixed(1); if (vfZ && vfZ.textContent !== zt) vfZ.textContent = zt;
+            if (sh.done || !span || t < span.a - 0.05) return;
+            const W = el.offsetWidth || 1, H = el.offsetHeight || 1, p = avgPos(singers());
+            let inside = false;
             if (p) {
-                const sx = tx + p.x * W * cam.s, sy = ty + p.y * H * cam.s, inside = sx > W * 0.12 && sx < W * 0.88 && sy > H * 0.1 && sy < H * 0.92;
+                inside = p.x > r.x + r.w * 0.12 && p.x < r.x + r.w * 0.88 && p.y > r.y + r.w * 0.1 && p.y < r.y + r.w * 0.92;
                 if (!paused) { sh.all += dt; if (inside) sh.good += dt * (cam.s >= 1.35 ? 1 : 0.7); }
-                if (aimEl) { aimEl.style.left = (sx / W * 100).toFixed(2) + '%'; aimEl.style.top = (sy / H * 100).toFixed(2) + '%'; aimEl.style.setProperty('--r', (p.h * H * cam.s * 0.7).toFixed(0) + 'px'); aimEl.classList.toggle('is-out', !inside); }
+                if (aimEl) { aimEl.style.left = (p.x * 100).toFixed(2) + '%'; aimEl.style.top = (p.y * 100).toFixed(2) + '%'; aimEl.style.setProperty('--r', (p.h * H * 0.7).toFixed(0) + 'px'); aimEl.classList.toggle('is-out', !inside); }
             }
+            if (vfEl) vfEl.classList.toggle('is-out', !!p && !inside);
             const d = t - span.a;
-            if (d - sh.lastRec >= 0.1) { sh.lastRec = d; sh.pts.push([+d.toFixed(2), +cam.s.toFixed(3), +cam.x.toFixed(4), +cam.y.toFixed(4)]); }
+            if (d - sh.lastRec >= 0.1) { sh.lastRec = d; sh.pts.push([+d.toFixed(2), +cam.s.toFixed(3), +(r.x + r.w / 2).toFixed(4), +(r.y + r.w / 2).toFixed(4)]); }
             const pct = sh.all > 0 ? Math.round(sh.good / sh.all * 100) : 0;
             if (pctEl && pctEl.textContent !== pct + '%') pctEl.textContent = pct + '%';
             if (t >= span.b) shootEnd(pct);
@@ -258,21 +272,21 @@
         }
         function shootAgain() {
             Object.assign(sh, { good: 0, all: 0, pts: [], lastRec: -1, done: false });
-            shotEnd.hidden = true; Object.assign(cam, { s: 1, x: 0.5, y: 0.5 }); shotSpan(true);
+            shotEnd.hidden = true; cam.s = 1.6; shotSpan(true);
             paused = false; if (audio) audio.play().catch(() => {}); else t0 = performance.now() - span.a * 1000; paintPlay();
         }
         if (shoot) {
             const frameEl = root.querySelector('.rmv-frame');
             frameEl.classList.add('is-shoot');
-            frameEl.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; sh.drag = { x: e.clientX, y: e.clientY }; try { frameEl.setPointerCapture(e.pointerId); } catch (x) {} });
+            // 指到哪：換算成片場上的比例（片場不放大，直接照它的框量）
+            const aimAt = (e) => { const el = sceneEl() || stage, b = el.getBoundingClientRect(); if (!b.width || !b.height) return; sh.aim = { x: clamp((e.clientX - b.left) / b.width, 0, 1), y: clamp((e.clientY - b.top) / b.height, 0, 1) }; };
             frameEl.addEventListener('pointermove', (e) => {
-                if (!sh.drag || sh.done) return;
-                const el = sceneEl(); if (!el) return;
-                const W = el.offsetWidth || 1, H = el.offsetHeight || 1;
-                cam.x = clamp(cam.x - (e.clientX - sh.drag.x) / (W * cam.s), 0, 1); cam.y = clamp(cam.y - (e.clientY - sh.drag.y) / (H * cam.s), 0, 1);
-                sh.drag = { x: e.clientX, y: e.clientY };
+                if (sh.done || e.target.closest('button')) return;
+                if (e.pointerType !== 'mouse' && !sh.touch) return;   // 手指：按著拖才動
+                aimAt(e);
             });
-            const up = () => { sh.drag = null; };
+            frameEl.addEventListener('pointerdown', (e) => { if (e.target.closest('button') || sh.done) return; if (e.pointerType !== 'mouse') { sh.touch = true; try { frameEl.setPointerCapture(e.pointerId); } catch (x) {} } aimAt(e); });
+            const up = () => { sh.touch = false; };
             frameEl.addEventListener('pointerup', up); frameEl.addEventListener('pointercancel', up);
             frameEl.addEventListener('wheel', (e) => { if (sh.done) return; e.preventDefault(); cam.s = clamp(cam.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 1, 2.6); }, { passive: false });
             root.querySelectorAll('[data-z]').forEach(b => b.addEventListener('click', () => { cam.s = clamp(cam.s * (b.dataset.z === '1' ? 1.2 : 1 / 1.2), 1, 2.6); }));

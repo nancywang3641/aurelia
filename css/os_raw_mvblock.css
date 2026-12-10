@@ -38,7 +38,7 @@
 .rmb-mon { position: absolute; z-index: 10; right: 1.2cqw; top: 1.2cqh; width: min(31cqw, 64cqh * .85); aspect-ratio: 575 / 679; }
 .rmb-mon-img { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; filter: drop-shadow(0 .8cqw 1.2cqw #000c); }
 .rmb-cam { position: absolute; z-index: 1; left: 6.6%; top: 9.9%; width: 81.2%; height: 48.6%; overflow: hidden; background: #140b14; touch-action: none; }
-.rmb-cam.is-hand { cursor: grab; box-shadow: inset 0 0 0 3px var(--rawa-gold, #f0cc8b); }
+
 .rmb-cam-in { position: absolute; inset: 0; transform-origin: 0 0; transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--s, 1)); transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
 .rmb-cam-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .rmb-cam-ppl { position: absolute; inset: 0; }
@@ -101,6 +101,9 @@
 .rmb-slate img { width: 100%; display: block; }
 .rmb-slate b { position: absolute; left: 6%; right: 6%; top: 50%; bottom: 8%; display: flex; align-items: center; justify-content: center; gap: 6px; font-family: 'Iansui', var(--rawa-serif, serif); font-size: max(15px, 1.5cqw); font-weight: 400; color: #f3e6df; }
 .rmb-slate b i { font-size: .8em; color: var(--rawa-gold, #f0cc8b); }
+.rmb-slate b:has(small) { flex-direction: column; gap: 1px; line-height: 1.15; }
+.rmb-slate b small { font-size: .7em; color: #cbb8ae; }
+.rmb-slate b span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .rmb-tip { position: absolute; z-index: 9; left: 50%; top: 14px; translate: -50% 0; padding: 4px 12px; border-radius: 999px; background: #0b0709aa; font-size: 12px; color: #d8c6c0; white-space: nowrap; pointer-events: none; }
 @media (max-width: 760px) {
   .rmb-tip { display: none; }
