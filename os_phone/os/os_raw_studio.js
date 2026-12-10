@@ -236,13 +236,15 @@
         const ask = [
             '奧瑞亞的素顏企劃錄音室請你用 Suno 錄一首 Demo。用 suno 的 MCP 工具，照順序做：',
             '1. audio-create，自訂模式：title 用「' + ((song && song.title) || '首張 Demo') + '」；style 把下面的曲風描述濃縮成 1000 字元以內的英文標籤和短句（保留曲風、速度、樂器、人聲分工、語言）；vocal_gender 用 ' + team + '；idempotency_key 用 ' + key + '。',
-            lyrics ? '   lyrics 用下面的歌詞，一字不改。' : '   還沒有歌詞：' + (song && song.hook ? '副歌第一句用「' + song.hook + '」（副歌出現兩次就好，別整首重複這句），' : '') + '照曲風描述裡的畫面寫一首' + lang + '歌詞（段落標籤 [Verse]、[Chorus]、[Bridge] 自己一行，兩分半左右，用具體的東西，不要口水詞），當 lyrics 送。',
+            lyrics ? '   lyrics 用下面的歌詞，一字不改。' : '   還沒有歌詞：' + (song && song.hook ? '副歌第一句用「' + song.hook + '」（副歌出現兩次就好，別整首重複這句），' : '') + '照曲風描述裡的畫面寫一首' + lang + '歌詞，照下面【寫詞規矩】寫，當 lyrics 送。',
             '2. audio-wait 等到整首做完（status 是 complete；streaming 還不算，私人的歌在 streaming 時外面的播放器拿不到音檔）。',
             '3. 不用改可見度，歌維持私人（奧瑞亞的播放器憑連結就播得到）。',
             '4. 只回下面這個格式，標籤外不要寫字：<suno id="第一首的 id"></suno>' + (lyrics ? '' : '，後面接 <lyrics>你寫的整首歌詞</lyrics><zh>每一行的中文意思，行數跟歌詞一樣、一行對一行，段落標籤照抄</zh>') + '。做不成就回 <suno error="原因，一句中文"></suno>。',
             '不要做別的事、不要存檔、不要寫筆記、不要回頭問。',
             '', '【曲風描述】', style,
-        ].concat(lyrics ? ['', '【歌詞】', lyrics] : []).join('\n');
+        ].concat(lyrics ? ['', '【歌詞】', lyrics]
+            // 沒歌詞＝他自己寫：帶跟「一起寫詞」那通同一套規矩（結構、每行長度、爛梗清單），只寫一句「不要口水詞」他會寫出閃耀、夢想那類
+            : ['', '【寫詞規矩】', FORM, WRITE_RULES(LG)].concat(song && song.images ? ['- 主歌寫進這幾個畫面（可以換成你覺得更貼的同類東西）：' + song.images] : [])).join('\n');
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const watch = setInterval(() => { if (!alive() && ctrl) ctrl.abort(); }, 1000);
         let r;
