@@ -1561,7 +1561,7 @@
     function nanoPick(list) {
         let v = ''; try { v = localStorage.getItem(NANO_PICK_KEY) || ''; } catch (e) {}
         if (v === 'off') return null;
-        return (v && list.find(x => x.id === v)) || (!v && list.find(x => !x.own && x.key)) || null;   // 沒選過：設置裡找到的第一組
+        return (v && list.find(x => x.id === v)) || (!v && (list.find(x => !x.own && x.key) || list.find(x => x.own && x.key))) || null;   // 沒選過：設置裡找到的第一組，沒有再看自己貼過的
     }
     const exBlankOn = (ex) => !!(ex && ex.engine === 'gpt' && ex.nano && ex.nano.key);
     const ringSame = (a, b) => !!(a && b) && ['cx', 'cy', 'rx', 'ry'].every(k => Math.abs(a[k] - b[k]) < 0.6) && Math.abs((a.rot || 0) - (b.rot || 0)) < 0.002;
