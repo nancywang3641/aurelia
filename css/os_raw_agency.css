@@ -260,7 +260,9 @@
 
 /* 公演（蓋滿整個窗） */
 .rawa-show { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 100%, #6a2f45 0%, #3a1a2e 45%, #1d0f19 100%); }
-.rawa-show-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.rawa-show-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; container-type: size; --n: 4; }
+/* 台上的人照台寬分：窄螢幕（手機）人多時縮小，不疊成一團；寬的照舊 46% 高 */
+.rawa-show-stage .rawa-doll.is-small { height: min(46cqh, calc(92cqw / var(--n) / 0.84)); }
 .rawa-show-stage::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; background: linear-gradient(180deg, #4a2236, #2a1220); border-top: 2px solid #e5a7b355; }
 .rawa-show-onair { position: absolute; left: 22px; top: 16px; z-index: 5; font-family: var(--rawa-serif); font-size: 20px; color: #ff8a8a; }
 .rawa-show-onair::before { content: "● "; }
@@ -268,6 +270,13 @@
 .rawa-show-big { position: absolute; left: 0; right: 0; top: 28%; text-align: center; font-family: var(--rawa-serif); font-size: clamp(56px, 12cqi, 110px); color: var(--rawa-cream); letter-spacing: .15em; text-shadow: 0 4px 30px #0009; z-index: 5; }
 .rawa-show-panel { flex: 0 0 auto; padding: 14px 18px 18px; background: var(--rawa-deep); border-top: 1px solid var(--rawa-line); display: grid; gap: 10px; }
 /* 公演開播前挑誰站中間 */
+/* 公演前「出道作品」那排：主打、MV、CD 各加多少成功率，沒做的變灰 */
+.rawa-show-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--rawa-ink); }
+.rawa-show-prep > span { display: inline-flex; align-items: center; gap: 6px; }
+.rawa-show-prep > span > i { color: var(--rawa-gold); }
+.rawa-show-prep b { color: var(--rawa-gold); font-weight: 700; }
+.rawa-show-prep > span.is-none { opacity: .5; }
+.rawa-show-prep small { flex-basis: 100%; font-size: 12px; opacity: .75; }
 .rawa-show-c { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--rawa-ink); font-size: 14px; }
 .rawa-show-c > span { color: var(--rawa-gold); font-weight: 700; }
 .rawa-show-c small { flex-basis: 100%; font-size: 12px; opacity: .75; }

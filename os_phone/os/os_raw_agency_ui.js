@@ -2395,21 +2395,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
             el.className = 'rawa-show';
             el.innerHTML = `<div class="rawa-show-stage" data-r="show-stage"><div class="rawa-show-onair">ON AIR</div><div class="rawa-show-title">素顏企劃 RAW・出道公演</div></div><div class="rawa-show-panel" data-r="show-panel"></div>`;
             root.appendChild(el);
-            const stage = el.querySelector('[data-r="show-stage"]');
-            const cast = st.members.slice().sort((a, b) => (b.vocal + b.dance + b.charm) - (a.vocal + a.dance + a.charm)).slice(0, 7);
-            showDolls.length = 0;
-            cast.forEach((m, i) => {
-                const d = document.createElement('div');
-                d.className = 'rawa-doll is-small';
-                d.innerHTML = `<div class="rawa-doll-fallback">${esc(m.name.slice(-1))}</div>`;
-                const n = cast.length;
-                d.style.left = (n === 1 ? 50 : 14 + i * (72 / (n - 1))) + '%';
-                d.style.bottom = (i % 2 ? '8%' : '14%');
-                stage.appendChild(d);
-                const slot = { el: d, c: null, m };
-                showDolls.push(slot);
-                Looks.char(m.look).then(c => { slot.c = c; });
-            });
+            buildShowDolls(el.querySelector('[data-r="show-stage"]'), st.showcase ? st.showcase.center : (st.members.some(m => m.id === ui.showCenter) ? ui.showCenter : r.showCenterDefault()));
         }
         const panel = el.querySelector('[data-r="show-panel"]');
         const big = el.querySelector('.rawa-show-big');
@@ -2418,7 +2404,14 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         if (!ss && !st.members.some(m => m.id === ui.showCenter)) ui.showCenter = r.showCenterDefault();
         placeShowDolls(ss ? ss.center : ui.showCenter);
         if (!ss) {
-            panel.innerHTML = `<p class="rawa-note">定稿：${st.demo.final === 'stage' ? '舞台版' : '清唱版'}。播出中會碰到三個狀況，每次選一種處理方式。</p>
+            const pp = r.showPrep(), sg = (v) => (v > 0 ? '+' : '') + v + '%';
+            const prep = `<div class="rawa-show-prep">
+<span${pp.song.score == null ? ' class="is-none"' : ''}>${fa('fa-compact-disc')}主打${pp.song.title ? `《${esc(pp.song.title)}》` : ''}${pp.song.score == null ? '還沒評分' : ` ${pp.song.score} 分`}<b>${sg(pp.song.add)}</b></span>
+<span${pp.mv.done ? '' : ' class="is-none"'}>${fa('fa-film')}MV ${pp.mv.done ? pp.mv.grade + ' 級' : '還沒拍好'}<b>${sg(pp.mv.add)}</b></span>
+<span${pp.cd.done ? '' : ' class="is-none"'}>${fa('fa-record-vinyl')}實體 CD ${pp.cd.done ? `首週 ${pp.cd.sales.toLocaleString()} 張` : '還沒發'}<b>${sg(pp.cd.add)}</b></span>
+<span${pp.cos ? '' : ' class="is-none"'}>${fa('fa-shirt')}${pp.cos ? `穿「${esc(pp.cos)}」` : '還沒定裝，穿平常的衣服'}</span>
+<small>每段成功率照上面加減；公演收入和新粉絲 ×${pp.mult}</small></div>`;
+            panel.innerHTML = `${prep}<p class="rawa-note">定稿：${st.demo.final === 'stage' ? '舞台版' : '清唱版'}。播出中會碰到三個狀況，每次選一種處理方式。</p>
 ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${st.members.map(m => `<button type="button" class="rawa-show-cbtn${m.id === ui.showCenter ? ' is-on' : ''}" data-show-center="${esc(m.id)}" aria-pressed="${m.id === ui.showCenter}">${esc(m.name)}</button>`).join('')}<small>站中間的人多拿舞台粉，資源帳記一次中心。</small></div>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="show-close">先不要</button><button type="button" class="rawa-btn is-rose" data-act="show-start">${fa('fa-circle')}開始正式播出</button></div>`;
             return;
@@ -2434,7 +2427,44 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
         el.querySelector('[data-r="show-stage"]').insertAdjacentHTML('beforeend', `<div class="rawa-show-big">${res.passed ? '通過' : '留級'}</div>`);
         panel.innerHTML = `<p class="rawa-note">${res.passed ? '正式出道！之後每週照粉絲數拿版稅，品牌大案也會找上門。' : '差一點，回排練室再磨兩週。'}</p>
 <div class="rawa-sum"><div>公演收入<b class="is-good">+${money(res.money)}</b></div><div>新增粉絲<b>+${res.fans}</b></div></div>
+${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult}</p>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="show-finish">${fa('fa-house')}回到公司</button></div>`;
+    }
+    // 公演台上的小人穿定裝（12-11）：同一張舞台裝卡、每人照 OS_RAW.costumeOf 配自己那套（中心位最亮），跟 MV 同一套換法（衣櫥 restyle）；
+    //   挑中心位會換人穿哪套，所以換中心就整排重做；做出來的角色收在 showMade，關掉公演一起 dispose
+    const showMade = [];
+    function dressedChar(m, centerId) {
+        const r = R(), cos = r.costumeOf ? r.costumeOf(m.id, centerId) : null, base = Looks.char(m.look);
+        if (!cos) return base;
+        const E = win.LobbyEmber || window.LobbyEmber;
+        return Promise.resolve(base).then(async (b) => {
+            if (!b || !b.pack || !E || !E.packChar || !E.queued) return b;
+            const nc = await E.packChar(b.pack, (b.spec && b.spec.skin) || null);
+            if (!nc) return b;
+            await E.queued(() => nc.restyle(cos));
+            showMade.push(nc);
+            return nc;
+        }).catch(e => { console.warn('[RAW 公演] 舞台裝沒換成', e); return base; });
+    }
+    function showDispose() { showDolls.length = 0; showMade.splice(0).forEach(c => { try { c.dispose(); } catch (e) {} }); }
+    function buildShowDolls(stage, centerId) {
+        const st = R().get();
+        stage.querySelectorAll('.rawa-doll').forEach(x => x.remove());
+        showDispose();
+        const cast = st.members.slice().sort((a, b) => (b.vocal + b.dance + b.charm) - (a.vocal + a.dance + a.charm)).slice(0, 7);
+        if (centerId && !cast.some(m => m.id === centerId)) { const cm = st.members.find(m => m.id === centerId); if (cm) cast.splice(cast.length - 1, 1, cm); }
+        stage.style.setProperty('--n', String(Math.max(1, cast.length)));   // CSS 照人數算小人多大
+        const tok = (buildShowDolls.tok = (buildShowDolls.tok || 0) + 1);
+        cast.forEach((m) => {
+            const d = document.createElement('div');
+            d.className = 'rawa-doll is-small';
+            d.innerHTML = `<div class="rawa-doll-fallback">${esc(m.name.slice(-1))}</div>`;
+            stage.appendChild(d);
+            const slot = { el: d, c: null, m };
+            showDolls.push(slot);
+            Promise.resolve(dressedChar(m, centerId)).then(c => { if (tok === buildShowDolls.tok) slot.c = c; });
+        });
+        placeShowDolls(centerId);
     }
     // 公演的小人：站中間那位排正中，其他人照原本順序排兩邊
     function placeShowDolls(centerId) {
@@ -2495,7 +2525,7 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
         const pm = t.closest('[data-proj-m]');
         if (pm) { const id = pm.dataset.projM; ui.projPick = ui.projPick.includes(id) ? ui.projPick.filter(x => x !== id) : ui.projPick.concat(id); openProj(); return; }
         const scb = t.closest('[data-show-center]');
-        if (scb) { ui.showCenter = scb.dataset.showCenter; openShow(); return; }
+        if (scb) { ui.showCenter = scb.dataset.showCenter; const stg = root.querySelector('.rawa-show [data-r="show-stage"]'); if (stg && !R().get().showcase) buildShowDolls(stg, ui.showCenter); openShow(); return; }   // 換中心＝換誰穿最亮那套，整排重做
         const cc = t.closest('[data-circle]');
         if (cc) { ui.circle = cc.dataset.circle; openLaptop('circle'); return; }
         if (t.closest('[data-cc-refresh]')) { Circle.refresh('manual'); return; }
@@ -2595,8 +2625,8 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
             case 'show-start': r.showStart(ui.showCenter); openShow(); break;
-            case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDolls.length = 0; break; }
-            case 'show-finish': { r.showFinish(); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDolls.length = 0; renderAll(); break; }
+            case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); break; }
+            case 'show-finish': { r.showFinish(); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); renderAll(); break; }
         }
     }
     // 連刷：按下去那一格開始，拖過的格子都刷；放開算一筆（復原一次回到按下去之前）
@@ -2718,7 +2748,7 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
         stopTake();
         { const S = Studio(); if (S) S.close(); }
         Home.still();
-        dolls.clear(); showDolls.length = 0;
+        dolls.clear(); showDispose();
         if (office) { office.destroy(); office = null; }
         root = null;
         ui.home = true;   // 下次打開（包括演完劇情回來）先到封面

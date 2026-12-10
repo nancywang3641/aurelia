@@ -1782,12 +1782,21 @@
             { act: '定格', text: '評審問：「你們跟一般假笑偶像有什麼不同？」', a: { label: '再清唱兩句副歌回答', stat: 'vocal' }, b: { label: '大方素顏大笑回一句', stat: 'charm' } },
         ];
     }
+    // 出道公演看出道作品（12-11）：主打品質、MV、實體 CD 首週各加三段狀況的成功率（add），也一起乘公演收入和新粉絲（mult）
+    function showPrep() {
+        const main = st.demo.song, mv = main ? mvOf(main.id) : null, rel = releaseOf(), cos = costume();
+        const q = main && typeof main.score === 'number' ? main.score : null;
+        const mvDone = !!(mv && mv.state === 'done');
+        const song = { title: (main && main.title) || '', score: q, add: q == null ? 0 : clamp(Math.round((q - 50) / 5), -4, 8), mult: q == null ? 0 : clamp((q - 50) / 100, -0.2, 0.4) };
+        const mvP = { done: mvDone, grade: mvDone ? mv.grade : '', add: mvDone ? (mv.grade === 'S' ? 8 : mv.grade === 'A' ? 5 : 3) : 0, mult: mvDone ? ({ S: 0.3, A: 0.2, B: 0.1 }[mv.grade] || 0.05) : 0 };   // 大家看過 MV，台下會跟著唱
+        const cd = { done: !!rel, sales: rel ? rel.sales : 0, grade: rel ? rel.grade : '', add: rel ? (rel.grade === 'S' ? 6 : rel.grade === 'A' ? 4 : 2) : 0, mult: rel ? Math.min(0.4, rel.sales / 1500) : 0 };   // 買了 CD 的人會來
+        return { song, mv: mvP, cd, cos: cos ? cos.name : '', add: song.add + mvP.add + cd.add, mult: +(1 + song.mult + mvP.mult + cd.mult).toFixed(2) };
+    }
     function showRate(stat) {
         let r = 45 + avg(stat) * 0.9;
         if (st.demo.final === 'clean' && stat === 'vocal') r += 10;
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
-        const mv = st.demo.song && mvOf(st.demo.song.id);   // 主打的 MV 拍好了：大家看過，台下會跟著唱
-        if (mv && mv.state === 'done') r += mv.grade === 'S' ? 8 : mv.grade === 'A' ? 5 : 3;
+        r += showPrep().add;
         return clamp(Math.round(r), 25, 95);
     }
     // 公演站中間的人：沒挑就是魅力最高的那位
@@ -1811,8 +1820,8 @@
     function showResult() {
         const ss = st.showcase;
         if (!ss || ss.step < 3) return null;
-        const passed = ss.score >= 2 || (avg('vocal') + avg('dance') + avg('charm')) >= 120;
-        return { passed, money: passed ? 6500 : 2200, fans: passed ? 680 : 180 };
+        const passed = ss.score >= 2 || (avg('vocal') + avg('dance') + avg('charm')) >= 120, k = showPrep().mult;
+        return { passed, mult: k, money: Math.round((passed ? 6500 : 2200) * k), fans: Math.round((passed ? 680 : 180) * k) };
     }
     function showFinish() {
         const r = showResult();
@@ -1850,7 +1859,7 @@
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
-        finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
+        finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;
 })();
