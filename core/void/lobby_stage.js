@@ -2829,15 +2829,46 @@
         _setTalkImg(p, npc);
         _dockPortrait();
     }
-    // 對話立繪那張圖：沒有就建（點到人不算點空地，在 .lstage-click 那邊照位置判斷）
+    // 對話立繪那張圖：沒有就建（點到人不算點空地，在 .lstage-click 那邊照位置判斷）；新建的那張演一次入場
     function _portraitEl(left) {
         let p = left.querySelector('.lstage-talk-portrait');
         if (!p) {
             p = document.createElement('img');
             p.className = 'lstage-talk-portrait';
             left.appendChild(p);
+            _portraitIn(p, left);
         }
         return p;
+    }
+    // 🎬 立繪入場＝金線掃出（12-11，小樣 參考資料/PORTRAIT_IN_LAB.html 的 ①）：一條金線從腳底往上掃，掃過的地方人才出現，0.75 秒。
+    //   圖還沒載好先整張藏著（clip 收到底），載好才開演；演出動畫關著／系統要求減少動態＝直接出現。
+    //   只動 clip-path 和另一條線，不碰 transform／translate（置中、上半身那幾條靠它們排位置）
+    const PIN_MS = 750, PIN_EASE = 'cubic-bezier(.4,0,.2,1)';
+    function _portraitIn(p, left) {
+        if (_orbStill() || !p.animate) return;
+        p.classList.add('is-pin', 'is-pin-wait');   // is-pin 一直掛著：舊的往上浮淡入不演
+        let done = false;
+        const go = () => {
+            if (done) return; done = true;
+            p.removeEventListener('load', go);
+            if (!p.isConnected) return;
+            p.classList.remove('is-pin-wait');
+            try { p.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: PIN_MS, easing: PIN_EASE }); } catch (e) { return; }
+            // 金線：跟立繪同寬多一點，從圖底跑到圖頂（被 .lobby-left 裁掉的那段本來就看不到）
+            const L = left.getBoundingClientRect(), R = p.getBoundingClientRect();
+            if (!R.width || !R.height) return;
+            const ln = document.createElement('i');
+            ln.className = 'lstage-pin-line';
+            ln.style.left = (R.left - L.left - 20) + 'px';
+            ln.style.width = (R.width + 40) + 'px';
+            ln.style.top = (R.bottom - L.top - 1) + 'px';
+            ln.style.zIndex = String((parseInt(getComputedStyle(p).zIndex, 10) || 4) + 1);
+            left.appendChild(ln);
+            const a = ln.animate([{ transform: 'translateY(0)', opacity: 1 }, { opacity: 1, offset: .92 }, { transform: 'translateY(' + (-R.height) + 'px)', opacity: 0 }], { duration: PIN_MS, easing: PIN_EASE });
+            a.onfinish = a.oncancel = () => ln.remove();
+        };
+        p.addEventListener('load', go);
+        setTimeout(() => { if (!done) { done = true; p.removeEventListener('load', go); p.classList.remove('is-pin-wait'); } }, 3000);   // 圖一直沒來：別讓人整個藏著
     }
     // 右邊停靠的面板（書咖櫃檯、世界門、占卜、造物、交易所、白板、混沌片場）開著時，立繪站在面板左邊旁邊，
     //   不是釘在畫面最左邊（面板窄的時候中間空一大塊、人離面板很遠）。電腦寬才排，手機照舊。窗大小變了重量

@@ -78,6 +78,11 @@
 .lstage-talk-portrait.is-doll { height:min(40%, 340px); bottom:200px; }
 .lstage-talk-portrait.is-px { image-rendering:pixelated; }
 @keyframes lstage-portrait-in { from { transform:translateY(14px); opacity:0; } to { transform:none; opacity:1; } }
+/* 🎬 入場＝金線掃出（lobby_stage.js 的 _portraitIn）：等圖載好前整張收起來；舊的往上浮淡入那段讓給它 */
+.lstage-talk-portrait.is-pin-wait { clip-path:inset(100% 0 0 0); }
+.lobby-left .lstage-talk-portrait.is-pin { animation:none; }
+.lstage-pin-line { position:absolute; height:2px; pointer-events:none;
+  background:linear-gradient(90deg, #0000, #ffe1a0, #fff6dc, #ffe1a0, #0000); box-shadow:0 0 12px 3px #ffcf7a99; }
 /* 🎯 置中（11-25 起，不再放旁邊）：沒開面板時人站正中間、腳躲在對話框後面，跟立繪版一樣。
    用 left:0＋right:0＋margin auto 置中（圖片這樣寫會自己算寬、置中），不用 transform——進場動畫的 transform 會蓋掉。
    開著面板（世界門、書咖櫃台、占卜、造物、交易所、白板、混沌片場）時照舊站左邊，讓出右半給面板 */
