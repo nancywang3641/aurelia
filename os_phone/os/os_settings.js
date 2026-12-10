@@ -3330,7 +3330,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                       if (fk) _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_fal_config', JSON.stringify({ apiKey: fk }), 'fal 金鑰') !== false : true) && _saveOk;
                       else { try { localStorage.removeItem('aurelia_demo_fal_config'); } catch (e) {} }
                       const de = container.querySelector('#demo-engine')?.value || 'fal';   // 錄音室唱歌走哪台：fal 的 Lyria，或宿舍住戶用 Suno（os_raw_studio.js 讀）
-                      _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_engine', de, '錄音室唱歌') !== false : true) && _saveOk; }
+                      _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_engine', de, '錄音室唱歌') !== false : true) && _saveOk;
+                      const dw = container.querySelector('#demo-writer')?.value === 'model' ? 'model' : 'resident';   // 唱歌交給住戶時，詞也給他寫，還是照任務分流（os_raw_studio.js 讀）
+                      _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_writer', dw, '錄音室寫詞') !== false : true) && _saveOk; }
                     // 選了本機聲音的那幾張先寫回 VN_TTS，名單存檔時才算得到「有人用本機」（本機那條要不要開）
                     if (window.OS_SETTINGS_VOICE && window.OS_SETTINGS_VOICE.applyLocal) _saveOk = window.OS_SETTINGS_VOICE.applyLocal(container) && _saveOk;
                     if (VW.OS_VOICE_CAST) _saveOk = !!VW.OS_VOICE_CAST.saveRoster({ entries: castEntries }) && _saveOk;

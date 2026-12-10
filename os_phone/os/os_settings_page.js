@@ -1143,6 +1143,11 @@
                                     <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">fal（Lyria）</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
                                     <div class="set-desc demo-suno-state" id="demo-suno-state"></div>
                                 </div>
+                                <div class="set-group">
+                                    <div class="set-label">錄音室寫詞</div>
+                                    <select class="set-input" id="demo-writer">${(() => { const v = localStorage.getItem('aurelia_demo_writer') === 'model' ? 'model' : 'resident'; return `<option value="resident"${v === 'resident' ? ' selected' : ''}>唱歌的住戶自己寫</option><option value="model"${v === 'model' ? ' selected' : ''}>任務分流的模型</option>`; })()}</select>
+                                    <div class="set-desc">唱歌交給宿舍住戶時才看這格；唱歌用 fal 時一律走任務分流的模型。</div>
+                                </div>
                         </div><!-- /vcview-music -->
 
                         <!-- 本機：SoVITS／IndexTTS（vn_tts_panel inline 注入點，第一次切進來才畫） -->

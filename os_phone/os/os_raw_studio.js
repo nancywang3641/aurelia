@@ -426,6 +426,41 @@
         const CT = win.ClaudeTerminal, r = CT && CT.getResident ? CT.getResident(E.rid) : null;
         return { id: E.rid, name: (r && r.name) || E.rid, base: r && r.provider === 'codex' ? 'lorde' : 'crab', greeted: false };
     }
+    // 詞誰寫（設置 → 語音 → 音樂「錄音室寫詞」）：唱歌交給宿舍住戶、他也當了製作人時，
+    //   'resident'（預設）＝寫詞、改詞、改聲音、中文意思這幾通也交給他（經 ClaudeTerminal.sendAs，在他自己家用他的訂閱寫）；
+    //   'model'＝照舊走任務分流「素顏企劃・錄音室寫歌」那列（OS_SIDE_PLAY.ask）。唱歌走 fal 時沒有住戶，一律走任務分流
+    const WRITER_KEY = 'aurelia_demo_writer';
+    function writerOf() {
+        const P = producerOf();
+        if (!P) return null;
+        return String(localStorage.getItem(WRITER_KEY) || 'resident') === 'model' ? null : P;
+    }
+    async function writeAsk(msgs, opts) {
+        const P = writerOf();
+        if (!P) {
+            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (!SP) throw new Error('nospeak');
+            return SP.ask(msgs, opts);
+        }
+        const CT = win.ClaudeTerminal;
+        if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');
+        // 提示詞寫的是「你是製作人 TRI」：換成這位自己（他今天代 TRI 的班）；整份當一則訊息交給他，只回要的格式
+        const me = (t) => String(t || '').replace(/製作人 TRI/g, '製作人' + P.name + '（今天代 TRI 的班）').replace(/交給 TRI/g, '交給你');
+        const sys = msgs.filter(m => m.role === 'system').map(m => me(m.content)).join('\n\n');
+        const user = msgs.filter(m => m.role !== 'system').map(m => me(m.content)).join('\n\n');
+        const ask = ['奧瑞亞的素顏企劃錄音室：TRI 今天不在，你代她當製作人。照【要求】做，只回要求的格式；不要用工具、不要存檔、不要寫筆記、不要回頭問。', '', '【要求】', sys, '', '【這次】', user].join('\n');
+        let r;
+        try {
+            r = await Promise.race([
+                CT.sendAs(P.id, [{ role: 'user', content: ask }], {}),
+                new Promise((_, no) => setTimeout(() => no(new Error('住戶寫了六分鐘還沒回。')), 360000)),
+            ]);
+        } catch (e) {
+            const m = String(e && e.message);
+            throw new Error(/NOT_RESIDENT/.test(m) ? '宿舍裡找不到這位住戶。' : /NOT_CONFIGURED/.test(m) ? '宿舍還沒設定連線。' : m || '住戶那邊卡住了。');
+        }
+        return String((r && r.reply) || '');
+    }
     async function producerPic(p) {
         const CP = win.ClawdPortrait, D = win.DormPanel;
         if (!CP || !CP.renderStill) return '';
@@ -488,7 +523,7 @@
         triSay('我逐行翻給你看。', { think: true });
         const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, lines = lineArr(song.lyrics);
         let raw = '';
-        try { if (SP) raw = await SP.ask(meaningAsk(song, lines, true), { task: 'raw_studio', preset: false, label: '錄音室歌詞意思' }); } catch (e) { console.warn('[RAW 錄音室] 歌詞意思沒寫成', e); }
+        try { raw = await writeAsk(meaningAsk(song, lines, true), { task: 'raw_studio', preset: false, label: '錄音室歌詞意思' }); } catch (e) { console.warn('[RAW 錄音室] 歌詞意思沒寫成', e); }
         if (!S || S.hearing !== mine) return;
         S.hearing = null;
         const m = String(raw || '').match(/<zh>([\s\S]*?)<\/zh>/i);
@@ -517,7 +552,7 @@
                 triSay('抄下來了。我順便翻一下它在唱什麼。', { think: true });
                 const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
                 let raw = '';
-                try { if (SP) raw = await SP.ask(meaningAsk(song, lines), { task: 'raw_studio', preset: false, label: '錄音室歌詞意思' }); } catch (e) { console.warn('[RAW 錄音室] 歌詞意思沒寫成', e); }
+                try { raw = await writeAsk(meaningAsk(song, lines), { task: 'raw_studio', preset: false, label: '錄音室歌詞意思' }); } catch (e) { console.warn('[RAW 錄音室] 歌詞意思沒寫成', e); }
                 const m = String(raw || '').match(/<zh>([\s\S]*?)<\/zh>/i);
                 zh = m ? m[1].replace(/^\n+|\n+$/g, '').split('\n').map(x => x.trim()) : [];
             }
@@ -1083,9 +1118,10 @@
         S.autoSong = null;
         S.castParts = many() && S.R.castParts ? S.R.castParts(S.cast || null, S.crew.map(x => x.id)) : null;
         try {
-            if (!SP) throw new Error('nospeak');
-            const raw = await SP.ask(triAsk(mode), { task: 'raw_studio', preset: false, label: mode === 'auto' ? '錄音室全交給 TRI' : '錄音室一起寫詞' });
+            const raw = await writeAsk(triAsk(mode), { task: 'raw_studio', preset: false, label: mode === 'auto' ? '錄音室全交給 TRI' : '錄音室一起寫詞' });
             if (mode === 'auto') brief = briefParse(raw); else songs = lyricParse(raw);
+            const W = writerOf();
+            if (W) songs.forEach(x => { x.lyricBy = W.name; });   // 住戶自己寫的詞：CD 盒寫作詞是他
         } catch (e) { console.warn('[RAW 錄音室] 寫詞沒成功', e); }
         if (!S || S.act !== 3) return;
         if (brief) {
@@ -1196,7 +1232,7 @@
         let out = null, rep = {};
         try {
             if (!SP) throw new Error('nospeak');
-            const raw = await SP.ask(reviseAsk(s, marks), { task: 'raw_studio', preset: false, label: '錄音室改詞' });
+            const raw = await writeAsk(reviseAsk(s, marks), { task: 'raw_studio', preset: false, label: '錄音室改詞' });
             out = lyricParse(raw)[0] || null; rep = replyParse(raw);
         } catch (e) { console.warn('[RAW 錄音室] 改詞沒成功', e); }
         if (!S || S.act !== 3) return;
@@ -1677,7 +1713,7 @@
         let raw = '';
         try {
             if (!SP) throw new Error('nospeak');
-            raw = await SP.ask(soundAsk(S.song, said), { task: 'raw_studio', preset: false, label: '錄音室改聲音' });
+            raw = await writeAsk(soundAsk(S.song, said), { task: 'raw_studio', preset: false, label: '錄音室改聲音' });
         } catch (e) { console.warn('[RAW 錄音室] 改聲音沒成功', e); }
         if (!S || S.act !== 5 || !S.fix) return;
         S.fix.busy = false;

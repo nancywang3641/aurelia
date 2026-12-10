@@ -20,6 +20,7 @@
         'os_elevenlabs_config',       // ElevenLabs 語音設定
         'aurelia_demo_fal_config',    // fal 金鑰（素顏企劃錄音室唱歌用）
         'aurelia_demo_engine',        // 錄音室唱歌走哪台（fal／宿舍住戶用 Suno）
+        'aurelia_demo_writer',        // 唱歌交給住戶時，詞也給他寫還是照任務分流
         'os_voice_cast',              // 角色配音名單（誰用哪個聲音）
         'os_vn_foreign',              // 外語角色名單（誰講哪種語言）
         'os_worldbook_books',         // 世界書書包清單
