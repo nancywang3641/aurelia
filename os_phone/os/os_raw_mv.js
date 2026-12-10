@@ -10,7 +10,9 @@
 //   12-10 加兩件：
 //     ④ MV 小劇場：mv.story.shots（拍之前那通模型寫的）在前奏／橋段／尾奏插短鏡頭：舞先停（練習室 hold）、演的人照動作和表情、鏡頭推近、上下黑邊、字幕寫台詞；
 //     ⑤ 掌鏡：o.shoot＝她拖鏡頭拍第一段副歌（最多 35 秒），唱的人身上有光圈，框住他越久分數越高；拍下的鏡頭（mv.cam）之後成品 MV 那段照它動。
-//   play(host, o) → { close }。o：{ song, blob, lyrics: { lines, zh, times }, members, charOf, exprOf, secKey, partName, mv, esc, fa, onClose, shoot: { onDone(cam, pct) } }
+//   12-11：場景不用練習室（o.bg＝那支 MV 的場景圖，練習室的家具不擺）；o.block＝她在走位編排排的（OS_RAW_MVBLOCK）：小人照那份走位檔跟著歌走、
+//     每段的鏡頭照她挑的（自動＝照上面②）；o.startKey＝從那一段開始播（走位編排的「預覽這段」）。
+//   play(host, o) → { close }。o：{ song, blob, lyrics: { lines, zh, times }, members, charOf, exprOf, secKey, partName, mv, bg, block, startKey, esc, fa, onClose, shoot: { onDone(cam, pct) } }
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -75,7 +77,11 @@
         ['.rmv-bars', '.rmv-aim'].forEach(q => { const e = root.querySelector(q); if (e) stage.appendChild(e); });   // 黑邊、光圈對的是畫面那格（3:2），不是外框
         const OFF = win.OS_RAW_OFFICE || window.OS_RAW_OFFICE;
         const exprOf = (m) => (m && dramaMood[m.id]) || (o.exprOf ? o.exprOf(m) : 'calm');
-        const room = OFF ? OFF.create(stage, { level: 'reh', charOf: o.charOf, exprOf, mv: true, mvOrder: order }) : null;
+        const BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK, block = o.block && o.block.secs && Object.keys(o.block.secs).length ? o.block : null;
+        const faceId = mv.center || (parts && parts.center) || '';
+        let ksecs = [];   // 跟 secs 一一對齊、多了段落鑰匙和誰唱（走位編排用同一份算）
+        const room = OFF ? OFF.create(stage, { level: 'reh', charOf: o.charOf, exprOf, mv: true, mvOrder: order, mvBg: o.bg || '',
+            mvPlan: block && BLK ? (crewIds) => BLK.planOf(block, ksecs, crewIds, faceId) : null, mvBeat: () => now() * 2 }) : null;
         // 衣櫥的共用面板沒人畫時會睡（lobby_ember.js），睡著時做人、畫人都會丟錯：先叫醒再把人放進來，醒來前這幾格只動鏡頭（同 os_raw_rooms.js）
         let rt = null, waking = null;
         const LE = win.LobbyEmber || window.LobbyEmber;
@@ -96,12 +102,25 @@
             url = URL.createObjectURL(o.blob);
             audio = new Audio(url);
             audio.preload = 'auto';
-            audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration) && audio.duration > 5) { dur = audio.duration; secs = sections(o.lyrics, dur, o.secKey); } if (shoot) shotSpan(true); });
+            audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration) && audio.duration > 5) { dur = audio.duration; secs = sections(o.lyrics, dur, o.secKey); rekey(); if (room && room.replan) room.replan(); } if (shoot) shotSpan(true); else goStart(); });
             audio.addEventListener('ended', () => finish());
             audio.play().catch(() => { paused = true; paintPlay(); });
         }
         let secs = sections(o.lyrics, dur, o.secKey);
+        function rekey() { ksecs = BLK ? BLK.secList(o.lyrics, o.secKey, parts, dur) : secs.map(x => Object.assign({ key: '' }, x)); if (ksecs.length !== secs.length) ksecs = secs.map((x, i) => Object.assign({}, ksecs[i] || {}, x)); }
+        rekey();
         const now = () => audio ? audio.currentTime : paused ? pauseAt : (performance.now() - t0) / 1000;
+        // 走位編排的「預覽這段」：從那一段開頭播
+        let started = false;
+        function goStart() {
+            if (started || !o.startKey) return;
+            const i = ksecs.findIndex(x => x.key === o.startKey);
+            if (i < 0) return;
+            started = true;
+            const t = Math.max(0, secs[i].start - 0.3);
+            if (audio) audio.currentTime = t; else { t0 = performance.now() - t * 1000; pauseAt = t; }
+        }
+        if (!audio) goStart();
         const chIdx = () => secs.findIndex(x => x.k === 'ch');
         // 掌鏡那段：第一段副歌（沒有副歌就拿中間 30 秒），最多 35 秒；jump＝跳到開頭
         let span = null;
@@ -145,6 +164,7 @@
             const all = members.map(m => m.id), c = order()[0];
             if (curShot) { const ids = (curShot.who || []).filter(id => all.includes(id)), p = avgPos(ids.length ? ids : [c]) || avgPos(all) || { x: 0.5, y: 0.5 }; return { s: ids.length > 1 ? 1.75 : 2.15, x: p.x, y: p.y }; }
             const rec = camAt(sec, t); if (rec) return rec;
+            if (block && BLK) { const ks = ksecs[secs.indexOf(sec)]; if (ks) { const bt = BLK.camTarget(block, ks, members.map(m => m.id), faceId, (id) => room && room.posOf(id), t); if (bt) return bt; } }   // 她在走位編排挑的鏡頭
             if (sec.k === 'v1' || sec.k === 'v2') {
                 const w = whoOf(sec.k);
                 if (w && w !== 'all' && w.length === 1) { const p = avgPos(w); if (p) return { s: 2.1 + u * 0.25, x: p.x, y: p.y }; }

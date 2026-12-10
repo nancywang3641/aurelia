@@ -383,6 +383,7 @@
 .rawo-scene { position: relative; flex: 0 0 auto; isolation: isolate; user-select: none; -webkit-user-select: none; }
 .rawo-base, .rawo-piece { position: absolute; display: block; pointer-events: none; }
 .rawo-base { inset: 0; width: 100%; height: 100%; }
+.rawo-base.is-mvbg { object-fit: cover; }   /* MV 片場的場景圖（16:9）蓋滿 3:2 的房間 */
 .rawo-piece { object-fit: contain; transition: filter .15s ease; }
 .rawo-piece.is-lit { filter: drop-shadow(0 0 2px #ffe4b5) drop-shadow(0 0 7px #f0cc8bdc); }
 .rawr-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }

@@ -465,6 +465,16 @@
         save(); emit();
         return mv;
     }
+    // 走位編排（12-11）：她排的走位、每段鏡頭、MV 場景存 mv.block（格式見 os_raw_mvblock.js）；走位分換算的品質（最多 +10）跟掌鏡一樣每支一次、拍好前才加
+    function mvSetBlock(songId, block, bonus) {
+        const mv = mvOf(songId) || (st.demo.song && st.demo.song.id === songId ? mvCur() : null);
+        if (!mv || !block) return null;
+        mv.block = block;
+        let added = 0;
+        if (!mv.blockBonus && mv.state !== 'done' && bonus > 0) { added = mv.blockBonus = clamp(Math.round(bonus), 0, 10); mv.q = clamp(mv.q + added, 0, 100); }
+        save(); emit();
+        return { mv, added };
+    }
     function bsides() { if (!Array.isArray(st.demo.bside)) st.demo.bside = []; return st.demo.bside; }
     // 放上／拿下 B 面：主打那首不能當 B 面；滿了回 false
     function setBside(songId, on) {
@@ -1857,7 +1867,7 @@
         scoutRoll, sign, release,
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
-        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
+        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };

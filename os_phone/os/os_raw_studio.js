@@ -1820,8 +1820,9 @@
         const mv = (R.mvOf && R.mvOf(sv.id)) || R.mvCur();
         if (!mv) return '';
         const story = mv.story ? `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-clapperboard')}MV 劇本《${S.esc(mv.story.title || '')}》</button>` : `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-pen-nib')}寫 MV 劇本</button>`;
-        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍副歌鏡頭</button>`;
-        return `<button type="button" class="rsd-go" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍副歌鏡頭' : '進片場掌鏡'}</button>` + story;
+        const blk = (win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK) ? `<button type="button" class="rsd-go${mv.block ? ' is-ghost' : ''}" data-go="mvblock">${S.fa('fa-person-walking-arrow-right')}${mv.block ? '改走位' : '排走位'}</button>` : '';
+        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍副歌鏡頭</button>`;
+        return blk + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍副歌鏡頭' : '進片場掌鏡'}</button>` + story;
     }
     // MV 劇本：一通模型（task raw_studio，交給代班的住戶或任務分流那列），寫這支 MV 的小劇場；有了再按＝看一眼、要重寫再叫一次
     const MV_ACTS = ['idle', 'phone', 'walk'], MV_MOODS = ['calm', 'happy', 'tense', 'sad'];
@@ -1829,7 +1830,8 @@
         const R = S.R, st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id), ms = st.members.filter(m => ids.includes(m.id));
         const ly = lyricsOf(sv), lines = ly ? ly.lines.filter(l => l && !isSec(l)).slice(0, 16) : [], zh = ly && ly.zh ? ly.zh.filter(l => l && !isSec(l)).slice(0, 16) : [];
         const cos = R.costume ? R.costume() : null;
-        const sys = ['你是製作人 TRI，幫素顏企劃的出道主打寫 MV 小劇場。MV 主要是全團在練習室跳舞，你寫的是插在中間的短戲：前奏 in、間奏 br、尾奏 out 各插幾個短鏡頭。',
+        const BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK, mvR = (R.mvOf && R.mvOf(sv.id)) || null, scn = BLK ? BLK.sceneOf(mvR && mvR.block) : null;
+        const sys = [`你是製作人 TRI，幫素顏企劃的出道主打寫 MV 小劇場。MV 主要是全團在 MV 片場${scn && scn.id !== 'gen' ? `（${scn.name}）` : ''}跳舞，你寫的是插在中間的短戲：前奏 in、間奏 br、尾奏 out 各插幾個短鏡頭。`,
             '每個鏡頭只有一兩個人、一個動作、一句台詞或旁白（中文，20 字內，像真的 MV 字幕；不要口號、不要「夢想」「閃耀」「光芒」這類詞）。整支要有一條看得懂的小故事，跟歌在講的事對得上，結尾留一點餘韻。',
             '動作只能是 idle（站著）、phone（看手機）、walk（走過去）；表情只能是 calm、happy、tense、sad。who 寫團員名字，兩個人用逗號分開；旁白 who 留空。',
             '只回這個格式：', '<title>這支 MV 的片名（10 字內）</title>', '<logline>一句話講這支 MV 的故事</logline>',
@@ -1876,17 +1878,67 @@
         triSay(`《${story.title}》${story.logline ? '：' + story.logline : ''}`);
         act5(S.five.blob, sv, true);
     }
+    // ── MV 走位編排（12-11）：os_raw_mvblock.js 的畫面；場景＝城裡的地標圖或照這首生成一張（存錄音室資料庫 mvset_<歌 id>_<時間>）
+    function mvCrew(sv) { const st = S.R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id); return st.members.filter(m => ids.includes(m.id)).slice(0, 5); }
+    async function mvSceneUrl(scene) {
+        const BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK;
+        if (scene && scene.id === 'gen' && scene.key) {
+            try { const b = await songGet(scene.key); if (b) { const u = URL.createObjectURL(b); (S.thumbs = S.thumbs || []).push(u); return u; } } catch (e) { console.warn('[RAW 錄音室] MV 場景讀不到', e); }
+        }
+        return BLK ? (BLK.SCENES.find(x => x.id === (scene && scene.id)) || BLK.SCENES[0]).url : '';
+    }
+    function mvSceneSvc() { const IM = win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER; try { return (IM && IM.serviceForUse && IM.serviceForUse('raw_mv_scene')) || ''; } catch (e) { return ''; } }
+    async function mvSceneGen(sv) {
+        const IM = win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER;
+        if (!IM || !IM.generate || !mvSceneSvc()) throw new Error('設置 → 圖片裡「MV 場景」那一列還沒接畫圖的接口');
+        const cos = S.R.costume ? S.R.costume() : null;
+        const prompt = ['wide eye-level shot of an empty music video set, no people, no text', sv.cover ? 'mood and colors taken from this single cover: ' + String(sv.cover).slice(0, 400) : '',
+            cos ? 'it should suit a stage outfit concept of ' + (cos.en || cos.name) : '', 'open flat ground in the lower half of the frame for a dance group to perform, real location with depth, cinematic lighting, detailed background illustration'].filter(Boolean).join(', ');
+        const url = await IM.generate(prompt, 'bg', { width: 1536, height: 1024, use: 'raw_mv_scene' });
+        if (!url) throw new Error('沒畫出來');
+        const blob = await (await fetch(url)).blob();
+        const key = 'mvset_' + sv.id + '_' + Date.now();
+        await songPut(key, blob);
+        const u = URL.createObjectURL(blob); (S.thumbs = S.thumbs || []).push(u);
+        return { key, url: u };
+    }
+    function mvBlockOpen() {
+        const sv = S.five && S.five.saved, R = S.R, BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK;
+        const mv = sv && ((R.mvOf && R.mvOf(sv.id)) || R.mvCur());
+        if (!sv || !mv || !BLK || S.mbOn) return;
+        S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
+        const mine = S, faceId = mv.center || (sv.parts && sv.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
+        triSay('一段一個隊形。誰站哪、怎麼走過去、鏡頭怎麼拍，你來排。');
+        S.mbOn = BLK.open(S.el, { song: sv, lyrics: lyricsOf(sv), secKey, members: mvCrew(sv), faceId, block: mv.block || null, sceneUrl: mvSceneUrl,
+            genScene: () => mvSceneGen(sv), esc: S.esc, fa: S.fa, toast: S.toast, onClose: () => { if (S === mine) { S.mbOn = null; act5(S.five.blob, sv, true); } },
+            onPreview: (block, key) => mvPlay(sv, { block, startKey: key, preview: true }),
+            onSave: (block, sc) => {
+                const r = R.mvSetBlock(sv.id, block, sc.pts);
+                if (!r) return;
+                triSay(r.added ? `走位分 ${sc.ok}／${sc.all}，MV 品質 +${r.added}。拍的時候照這份走。` : `走位存好了（${sc.ok}／${sc.all}）。MV 照這份走。`);
+            } });
+    }
+    // 開 MV（看、掌鏡、走位編排的預覽）：場景照存的那張、走位照她排的（預覽帶的是還沒存的那份）
+    async function mvPlay(sv, x) {
+        const R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV, mv = (R.mvOf && R.mvOf(sv.id)) || R.mvCur();
+        if (!MVP || !mv) return null;
+        S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
+        const block = x.block || mv.block || null, bg = await mvSceneUrl(block && block.scene);
+        const center = mv.center || (sv.parts && sv.parts.center) || '', mine = S;
+        if (S !== mine) return null;
+        if (S.mvOn) { try { S.mvOn.close(); } catch (e) {} }
+        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members: mvCrew(sv), charOf: (m) => costumeChar(m, center), secKey, partName, mv: x.preview ? Object.assign({}, mv, { story: mv.story }) : mv,
+            bg, block, startKey: x.startKey || '', esc: S.esc, fa: S.fa, shoot: x.shoot || null, onClose: () => { if (S === mine) S.mvOn = null; } });
+        return S.mvOn;
+    }
     // 進片場掌鏡：開 MV 的掌鏡模式拍第一段副歌；拍完按「用這段」存鏡頭，拍好前第一次照框得準不準加品質（最多 +10）
     function mvShoot() {
         const sv = S.five && S.five.saved, R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV;
         const mv = sv && ((R.mvOf && R.mvOf(sv.id)) || R.mvCur());
         if (!sv || !mv || !MVP) return;
         S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
-        const st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id);
-        const members = st.members.filter(m => ids.includes(m.id)), center = mv.center || (sv.parts && sv.parts.center) || '';
         const mine = S;
-        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members, charOf: (x) => costumeChar(x, center), secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { if (S === mine) S.mvOn = null; },
-            shoot: { onDone: (cam, pct) => {
+        mvPlay(sv, { shoot: { onDone: (cam, pct) => {
                 if (S !== mine) return;
                 const first = !mv.camBonus && mv.state !== 'done', bonus = Math.round(Math.max(0, Math.min(100, pct)) / 10);
                 R.mvSetCam(sv.id, cam, bonus);
@@ -1906,11 +1958,7 @@
         const sv = S.five && S.five.saved, R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV;
         const mv = sv && R.mvOf ? R.mvOf(sv.id) : null;
         if (!sv || !mv || mv.state !== 'done' || !MVP) return;
-        S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
-        const st = R.get(), ids = sv.singers && sv.singers.length ? sv.singers : st.members.map(m => m.id);
-        const members = st.members.filter(m => ids.includes(m.id));
-        const center = mv.center || (sv.parts && sv.parts.center) || '';
-        S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members, charOf: (x) => costumeChar(x, center), secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { S.mvOn = null; } });
+        mvPlay(sv, {});
     }
     // ── 定裝（12-10）：規則和六套在 OS_RAW（COSTUMES／setCostume／costumeOf）。穿上舞台裝的人＝拿他平常那個衣櫥角色的包另做一個（LobbyEmber.packChar，
     //   不動大廳那份），再 restyle 換衣服（約 0.1 秒）；關錄音室時拆掉。MV 看的時候現場畫，所以換定裝以後舊的 MV 也跟著換
@@ -2349,6 +2397,7 @@
             case 'mv': openMv(); break;
             case 'mvstory': mvStory(); break;
             case 'mvshoot': mvShoot(); break;
+            case 'mvblock': mvBlockOpen(); break;
             case 'costume': costumeSheet(); break;
             case 'cosmix': cosMix(); break;
             case 'cosfit': cosFit(); break;

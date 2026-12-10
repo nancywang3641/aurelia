@@ -1,0 +1,72 @@
+/* ----------------------------------------------------------------
+   素顏企劃・MV 走位編排（os_phone/os/os_raw_mvblock.js）
+   蓋在錄音室上一層（MV 預覽 .rmv 再蓋在它上面）；窗固定大小，只有左邊段落那條自己捲。
+   電腦：左段落｜中片場俯視圖｜右鏡頭畫面＋鏡頭選項＋這段的走位分；手機：段落橫排一條、片場、鏡頭和分數並排一列。
+   ---------------------------------------------------------------- */
+.rawa:has(.rmb) > .rawa-homebtn { display: none; }   /* 走位編排有自己的頂列和關閉鈕，遊戲左上的主頁鈕會壓到標題 */
+.rmb { position: absolute; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; background: #0b0709d9; color: #f3e6df; }
+.rmb-win { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(1180px, 100%); height: min(760px, 100%); padding: 14px 16px; box-sizing: border-box; border-radius: 18px; background: #2a1a24; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
+.rmb-head { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.rmb-head b { font-family: var(--rawa-serif, serif); font-size: 20px; color: var(--rawa-gold, #f0cc8b); letter-spacing: .08em; }
+.rmb-head span { font-size: 14px; color: #c9a5a0; }
+.rmb-close { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #f0cc8b8c; background: #1a1015; color: #f3e6df; font-size: 16px; cursor: pointer; }
+.rmb-body { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(260px, 320px); gap: 12px; min-height: 0; }
+.rmb-secs { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+.rmb-sec { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; border-radius: 10px; border: 1px solid #5c3a48; background: #1a1015; color: #f3e6df; font: inherit; text-align: left; cursor: pointer; }
+.rmb-sec b { font-size: 14px; font-weight: 500; }
+.rmb-sec small { font-size: 11px; color: #b4979a; }
+.rmb-sec.is-on { border-color: var(--rawa-gold, #f0cc8b); box-shadow: 0 0 0 1px var(--rawa-gold, #f0cc8b); }
+.rmb-sec em { font-style: normal; }
+.rmb-sec .is-ok, .rmb-checks .is-ok { color: #8fd3a3; }
+.rmb-sec .is-bad, .rmb-checks .is-bad { color: #f0a0a0; }
+.rmb-floorbox { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.rmb-floor { flex: 1 1 auto; min-height: 0; width: 100%; border-radius: 12px; background: #2a1d26; touch-action: none; }
+.rmb-floor .rmb-man, .rmb-floor .rmb-bend { cursor: grab; }
+.rmb-floor text { pointer-events: none; user-select: none; }
+.rmb-tip { font-size: 11px; color: #b4979a; }
+.rmb-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.rmb-cam { position: relative; flex: none; aspect-ratio: 3 / 2; border-radius: 12px; overflow: hidden; background: #140b14; border: 1px solid #5c3a48; touch-action: none; }
+.rmb-cam.is-hand { cursor: grab; border-color: var(--rawa-gold, #f0cc8b); }
+.rmb-cam-in { position: absolute; inset: 0; transform-origin: 0 0; transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--s, 1)); transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+.rmb-cam-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rmb-cam-ppl { position: absolute; inset: 0; }
+.rmb-cam-man { position: absolute; left: var(--x); top: var(--y); height: var(--h); aspect-ratio: .6; transform: translate(-50%, -100%); }
+.rmb-cam-man::before { content: ""; position: absolute; left: 18%; right: 18%; bottom: 0; height: 52%; border-radius: 40% 40% 20% 20%; background: var(--c); }
+.rmb-cam-man i { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; color: #3b2a4a; background: #f1d3bd; box-shadow: 0 0 0 2px var(--c); }
+.rmb-cam-man.is-sing i { box-shadow: 0 0 0 2px var(--c), 0 0 0 4px #f5d27a; }
+.rmb-cam > small { position: absolute; left: 8px; bottom: 6px; z-index: 2; padding: 2px 8px; border-radius: 999px; background: #140b14cc; font-size: 11px; color: #f3e6df; }
+.rmb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rmb-chip { min-height: 30px; padding: 3px 11px; border-radius: 999px; border: 1px solid #5c3a48; background: #1a1015; color: #e8d6cf; font: inherit; font-size: 13px; cursor: pointer; }
+.rmb-chip.is-on { background: #f7e4da; color: #4a293d; border-color: var(--rawa-gold, #f0cc8b); }
+.rmb-checks { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 10px; border-radius: 12px; background: #1a1015; }
+.rmb-checks p { display: flex; align-items: baseline; gap: 6px; margin: 3px 0; font-size: 13px; line-height: 1.45; }
+.rmb-checks .rmb-ck-h { color: #f3e6df; }
+.rmb-ck-h b { font-weight: 500; }
+.rmb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.rmb-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #c9a5a0; }
+.rmb-sel select { min-height: 34px; padding: 2px 8px; border-radius: 10px; border: 1px solid #5c3a48; background: #1a1015; color: #f3e6df; font: inherit; font-size: 14px; }
+.rmb-score { margin-left: auto; font-size: 13px; color: #c9a5a0; }
+.rmb-score b { color: var(--rawa-gold, #f0cc8b); font-weight: 500; }
+.rmb-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 4px 14px; border-radius: 12px; border: 1px solid #5c3a48; background: #1a1015; color: #f3e6df; font: inherit; font-size: 14px; cursor: pointer; }
+.rmb-btn.is-gold { background: linear-gradient(180deg, #f6dca0, #e6b960); color: #3b2a1a; border-color: #c99a45; }
+.rmb-btn:disabled { opacity: .6; cursor: default; }
+@media (max-width: 720px) {
+  .rmb { padding: 0; }
+  .rmb-win { width: 100%; height: 100%; border-radius: 0; padding: 10px; gap: 8px; }
+  .rmb-head b { font-size: 17px; }
+  .rmb-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; }
+  .rmb-secs { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 0 2px; }
+  .rmb-sec { flex: none; padding: 5px 9px; }
+  .rmb-tip { display: none; }
+  .rmb-side { display: grid; grid-template-columns: 46% minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+  .rmb-cam { grid-row: 1 / 3; align-self: start; }
+  .rmb-chips { gap: 4px; }
+  .rmb-chip { min-height: 26px; padding: 2px 8px; font-size: 12px; }
+  .rmb-checks { max-height: 92px; padding: 5px 8px; }
+  .rmb-checks p { font-size: 12px; margin: 1px 0; }
+  .rmb-foot { gap: 6px; }
+  .rmb-sel { font-size: 12px; }
+  .rmb-sel select { min-height: 32px; font-size: 13px; }
+  .rmb-score { margin-left: 0; flex-basis: 100%; order: -1; }
+  .rmb-btn { min-height: 36px; padding: 3px 10px; font-size: 13px; }
+}

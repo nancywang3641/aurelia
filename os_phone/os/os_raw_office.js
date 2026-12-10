@@ -305,10 +305,12 @@
             pieces.clear();
             const base = new Image();
             base.className = 'rawo-base'; base.alt = ''; base.draggable = false; base.decoding = 'async';
-            base.src = srcOf('@base');
+            const mvSet = opts.mv && opts.mvBg && n === 'reh';   // MV 片場（12-11）：底圖換成那支 MV 的場景、不擺練習室的家具；地板座標照舊用練習室那份
+            base.src = mvSet ? opts.mvBg : srcOf('@base');
+            if (mvSet) base.classList.add('is-mvbg');
             curSrc = srcOf;
             scene.appendChild(base);
-            L.layers.forEach(l => {
+            if (!mvSet) L.layers.forEach(l => {
                 const im = new Image();
                 im.className = 'rawo-piece'; im.alt = ''; im.draggable = false; im.decoding = 'async';
                 im.src = srcOf(l.f);
@@ -531,6 +533,16 @@
             const order = opts.mv && opts.mvOrder ? opts.mvOrder() : null, rank = (p) => { const i = order ? order.indexOf(p.m.id) : -1; return i < 0 ? 99 : i; };
             const crew = Array.from(people.values()).filter(p => p.c && (opts.mv || p.m.sta >= 40) && p.mode !== 'clip').sort((a, b) => rank(a) - rank(b)).slice(0, 5);
             if (!crew.length) return;
+            // MV 照她排的走位（12-11）：opts.mvPlan(人 id 順序) 給整首的走位檔（拍子＝歌的秒數×2，opts.mvBeat 給現在第幾拍），人一開始就站在第一段的位置
+            const own = opts.mv && opts.mvPlan ? opts.mvPlan(crew.map(p => p.m.id)) : null;
+            if (own && own.steps && own.steps.length) {
+                crew.forEach(p => { if (p.front) { p.front.remove(); p.front = null; } p.mode = 'dance'; p.path = []; p.spot = null; });
+                const from = own.steps[0].to.map(xz => xz.slice());
+                crew.forEach((p, i) => { const [u, v] = hom.toPx(from[i][0], from[i][1]); p.x = u; p.y = v; });
+                show = { plan: MV.DANCE_SHOW.build(own, from), t0: now, crew, own: true };
+                show.end = MV.DANCE_SHOW.length(show.plan);
+                return;
+            }
             const n = crew.length, pick = SHOW_ORDER.slice(0, n);
             const D = MV.DEMO_SHOW;
             const plan0 = { bpm: D.bpm, loop: D.loop, steps: D.steps.map(s => {
@@ -573,9 +585,11 @@
                 return;
             }
             if (show) show.last = now;
-            if (!show) { if (now >= nextShow) { startShow(now); if (!show) nextShow = now + 5; } return; }
-            const MV = win.OS_RAW_MOVES, beat = (now - show.t0) * show.plan.bpm / 60;
-            if (beat >= show.end) { endShow(now); return; }
+            if (!show) { if (now >= nextShow) { startShow(now); if (!show) nextShow = now + (opts.mvPlan ? 0.3 : 5); } return; }
+            const MV = win.OS_RAW_MOVES;
+            let beat = (now - show.t0) * show.plan.bpm / 60;
+            if (show.own) beat = Math.max(0, Math.min(show.end - 0.01, opts.mvBeat ? opts.mvBeat() : beat));   // 跟著歌走：倒回去、跳著看都照那一刻站
+            else if (beat >= show.end) { endShow(now); return; }
             show.crew.forEach((p, i) => {
                 if (!people.has(p.m.id) || !p.c) return;
                 const q = MV.DANCE_SHOW.pose(show.plan, beat, i);
@@ -762,9 +776,12 @@
             const k = standAt(p.y) / BODY_U;
             return { x: p.x / CW, y: (p.y - BODY_U * k * 0.55) / CH, h: BODY_U * k / CH };
         }
-        return { setLevel, sync, tick, destroy, refit: fit, posOf, hold, get level() { return level; }, get _people() { return people; } };   // _people：測試用（看誰在演哪段）
+        // 地板公尺 → 畫面比例（0～1）：MV 掌鏡那段把她在走位編排拖的鏡頭點換成畫面上的點
+        function floorFrac(x, z) { if (!hom) return null; const [u, v] = hom.toPx(x, z); return { x: u / CW, y: v / CH }; }
+        function replan() { if (show && show.own) { show = null; nextShow = 0; } }   // MV 的歌長度晚一點才知道：段落時間換了就照新的重排一次
+        return { setLevel, sync, tick, destroy, refit: fit, posOf, hold, floorFrac, replan, get level() { return level; }, get _people() { return people; } };   // _people：測試用（看誰在演哪段）
     }
 
-    win.OS_RAW_OFFICE = { create, LAYOUTS };
+    win.OS_RAW_OFFICE = { create, LAYOUTS, homOf };   // homOf：MV 走位編排的鏡頭畫面照同一張地板換算
     window.OS_RAW_OFFICE = win.OS_RAW_OFFICE;
 })();
