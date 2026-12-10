@@ -422,3 +422,16 @@ button.rsd-part:hover { background: #f3d9c2; }
     .rsd-pol-pic b { font-size: 20px; }
     .rsd-pol.is-center::after { width: 18px; height: 18px; font-size: 10px; right: -5px; top: -5px; }
 }
+/* 抽屜上面「等錄的歌」：送去錄、課表還在錄的、錄好等聽的（pendHtml） */
+.rsd-pend { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 14px 16px; box-sizing: border-box; border-radius: 14px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: 0 12px 28px #000a; }
+.rsd-pend-t { margin: 0; font-family: var(--rawa-serif); font-size: 17px; font-weight: 600; color: var(--rawa-cream); }
+.rsd-pend-tip { margin: -4px 0 0; font-size: 13px; color: var(--rawa-sub); }
+.rsd-pend-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 12px; border-radius: 10px; background: #3a2134; border: 1px solid #f0cc8b33; }
+.rsd-pend-card.is-done { border-color: #f0cc8b99; box-shadow: 0 0 0 1px #f0cc8b33, 0 0 18px #f0cc8b22; }
+.rsd-pend-info { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
+.rsd-pend-info b { font-family: var(--rawa-serif); font-size: 16px; color: var(--rawa-cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rsd-pend-info small { font-size: 13px; color: var(--rawa-sub); }
+.rsd-pend-gen.is-run { color: #f0cc8bcc; }
+.rsd-pend-gen.is-err { color: var(--rawa-bad, #ff9b9b); }
+.rsd-pend-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.rsd-pend-btns .rsd-go { min-height: 40px; padding: 6px 14px; font-size: 15px; }

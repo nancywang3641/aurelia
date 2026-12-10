@@ -107,7 +107,8 @@
         char(look) {
             if (!look || !this.rt || !E() || !E().look) return Promise.resolve(null);
             let p = this.chars.get(look);
-            if (!p) { p = E().look(look).then(v => (v && v.c) || null, () => null); this.chars.set(look, p); }
+            // 沒做成（衣櫥正忙、還沒準備好）不記：記了以後每次都拿到空的，小人一直是名字那個字
+            if (!p) { p = E().look(look).then(v => { const c = (v && v.c) || null; if (!c) this.chars.delete(look); return c; }, () => { this.chars.delete(look); return null; }); this.chars.set(look, p); }
             return p;
         },
         // 頭像（靜態一格）
@@ -1710,10 +1711,10 @@ ${bondMarks(p)}</span>`;
         if (st.money < r.weeklyCost().total) out.push(['黎昂', '帳上又快見底了？週日來車廠，冰飲跟補貼都留著。']);
         else if (!st.sundayOutDone) out.push(['黎昂', '週日有空就過來，冰飲留了一箱。']);
         if (st.stage === 1) out.push(['莉安娜', `月考標準不會降：全團唱、跳、魅平均 34。現在是 ${r.avg('vocal')}／${r.avg('dance')}／${r.avg('charm')}。`]);
-        else if (st.stage === 2) out.push(['莉安娜', st.demo.finished ? (st.demo.final ? 'Demo 定稿了？粉絲到 500 就開公演。' : 'Demo 錄完了，去錄音室選一版定稿。') : 'Demo 錄到哪了？下週給我進度。']);
+        else if (st.stage === 2) out.push(['莉安娜', st.demo.finished ? (st.demo.final ? 'Demo 定稿了？粉絲到 500 就開公演。' : 'Demo 錄完了，去錄音室收進抽屜。') : R().demoCur && R().demoCur() ? 'Demo 錄到哪了？下週給我進度。' : '錄音室開給你們了，先寫一首歌。']);
         else out.push(['莉安娜', '出道以後的檔期表我讓人放在白板上了。']);
         const tri = st.bond && st.bond.tri;
-        if (tri && tri.last > 0) out.push(['TRI', st.demo.unlocked && !st.demo.finished ? '錄音那天別遲到。' : '有新東西就帶來給我聽。']);
+        if (tri && tri.last > 0) out.push(['TRI', R().demoCur && R().demoCur() ? '錄音那天別遲到。' : '有新東西就帶來給我聽。']);
         return out;
     }
     function openPhone() {
@@ -2016,7 +2017,7 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
             const st = R().get();
             if (R().showReady() || st.showcase) { openShow(); return; }
             const need = [];
-            if (!st.demo.finished) need.push(st.demo.unlocked ? `Demo 錄完（${st.demo.doneDays}/${st.demo.needDays} 天）` : '月考通過、錄完 Demo');
+            if (!st.demo.finished) { const dq = R().demoCur && R().demoCur(); need.push(dq ? `Demo 錄完（《${dq.title}》${dq.doneDays}/${dq.needDays} 天）` : st.demo.unlocked ? '在錄音室寫一首歌、排進課表錄完' : '月考通過、錄完 Demo'); }
             else if (!st.demo.final) need.push('去錄音室選一版 Demo 定稿');
             if (st.fans < 500) need.push(`粉絲 500（現在 ${st.fans}）`);
             toast('公演還要：' + need.join('、'));
@@ -2026,10 +2027,9 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${s
         else if (k === 'forum') { const rep = R().get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep ? 'report' : undefined); Home.render(); }
         else if (k === 'files') openFolder();
         else if (k === 'demo') {
-            const d = R().get().demo;   // 試聽要 Demo 錄完才有東西聽；還沒到就講還差什麼
-            if (d.finished) openDemo();
-            else if (d.unlocked) toast(`Demo 錄了 ${d.doneDays}/${d.needDays} 天：課表排「錄 Demo」就會往下錄`);
-            else toast('月考通過之後，課表才會多出「錄 Demo」');
+            const d = R().get().demo;   // 月考過了就能進錄音室寫歌；寫好的歌排進課表「錄 Demo」錄
+            if (d.unlocked || d.finished) openDemo();
+            else toast('月考通過之後，錄音室才會開');
         }
     }
     function onClick(e) {

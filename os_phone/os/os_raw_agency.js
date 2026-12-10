@@ -185,12 +185,12 @@
                   if (c.who.vocal >= 30) { c.who.vocal = clamp(c.who.vocal + 3, 0, 120); st.fans += 25; return `${c.who.name}錄了一版傳回去。TRI 回了一個字：「行。」唱功 +3，粉絲 +25。`; }
                   c.who.mood = clamp(c.who.mood - 6, 0, 100); return `${c.who.name}唱破了。TRI：「先去練基本功。」心情 -6。`;
               } },
-              { label: '先存起來，之後用', run: (st) => { if (st.demo.unlocked && !st.demo.finished) { st.demo.quality = clamp(st.demo.quality + 5, 0, 100); return '錄 Demo 時把這段旋律接進去，Demo 品質 +5。'; } return '先存在手機裡。'; } },
+              { label: '先存起來，之後用', run: (st) => { const dq = demoCur(); if (dq) { dq.q = clamp(dq.q + 5, 0, 100); return `錄《${dq.title}》時把這段旋律接進去，這首品質 +5。`; } return '先存在手機裡。'; } },
           ] },
         { key: 'tri_fight', npc: 'tri', title: 'TRI 跟你吵起來', text: () => 'TRI 把耳機丟在桌上：「這首 Demo 的副歌方向錯了，整段重錄。」',
-          when: (st) => st.demo.unlocked && !st.demo.finished,
+          when: (st) => !!demoCur(),
           choices: [
-              { label: '聽她的，整段重錄', run: (st) => { st.demo.quality = clamp(st.demo.quality + 8, 0, 100); st.members.forEach(m => m.mood = clamp(m.mood - 3, 0, 100)); return 'Demo 品質 +8，大家累到不想說話，心情 -3。'; } },
+              { label: '聽她的，整段重錄', run: (st) => { const dq = demoCur(); if (dq) dq.q = clamp(dq.q + 8, 0, 100); st.members.forEach(m => m.mood = clamp(m.mood - 3, 0, 100)); return `${dq ? '這首' : 'Demo '}品質 +8，大家累到不想說話，心情 -3。`; } },
               { label: '堅持我們自己的', run: (st) => { st.rep = clamp(st.rep + 2, 0, 100); st.members.forEach(m => m.mood = clamp(m.mood + 4, 0, 100)); return 'TRI：「……那你們自己負責。」她走了，但沒把耳機帶走。口碑 +2，心情 +4。'; } },
           ] },
     );
@@ -429,8 +429,37 @@
     // ── 排課
     function brushes() {
         const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
-        if (st.demo.unlocked && !st.demo.finished) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${st.demo.doneDays}/${st.demo.needDays} 天` });
+        const dq = demoCur();
+        if (dq) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${dq.doneDays}/${dq.needDays} 天` });
         return list;
+    }
+    // ── 等錄的歌（12-10）：錄音室寫好詞、排好位置按「送去錄」排進來（歌同時在背景生），課表排「錄 Demo」一天錄一格，
+    //   照那天那個人的唱跳魅加這首的品質；錄滿那首評等就定了，錄音室才聽得到、才能收進抽屜。一次錄排最前面那首。
+    //   錄音室「進棚盯一下」小遊戲每首可以玩一次，打得好加品質（demoBonus），不玩照常錄完
+    const DEMO_NEED = 3, DEMO_BASE = 25;
+    const demoGrade = (q) => q >= 85 ? 'S' : q >= 68 ? 'A' : 'B';
+    function demoQueue() { if (!Array.isArray(st.demo.queue)) st.demo.queue = []; return st.demo.queue; }
+    function demoCur() { return st && st.demo ? demoQueue().find(x => x.state === 'rec') || null : null; }
+    function demoAdd(p) {
+        const e = Object.assign({ state: 'rec', doneDays: 0, needDays: DEMO_NEED, q: DEMO_BASE, grade: '', mini: false, at: Date.now() }, p);
+        demoQueue().push(e);
+        st.demo.unlocked = true;
+        save(); emit();
+        return e;
+    }
+    function demoBonus(id, n) {
+        const e = demoQueue().find(x => x.id === id);
+        if (!e || e.mini) return null;
+        e.mini = true; e.q = clamp(e.q + n, 0, 100);
+        if (e.state === 'done') e.grade = demoGrade(e.q);
+        save(); emit();
+        return e;
+    }
+    function demoDrop(id) {
+        const before = demoQueue().length;
+        st.demo.queue = demoQueue().filter(x => x.id !== id);
+        if (!demoCur()) st.members.forEach(x => { x.sched = (x.sched || []).map(s => s === 'demo_rec' ? 'rest' : s); });   // 沒歌要錄了，課表上的錄音格換回休息
+        if (st.demo.queue.length !== before) { save(); emit(); }
     }
     // 個人粉（12-08 起）：接什麼通告長什麼粉，哪種最多就是這個人的路線；全團粉絲 st.fans 照舊另外算（個人粉跟團粉可以重疊）
     const FAN_KIND = {
@@ -847,23 +876,24 @@
                 } else out.push(_fx(m, b.bubble, `體力 +${b.sta}`, 'good', 'idle', 'calm'));
                 continue;
             }
-            if (sid === 'demo_rec' && st.demo.unlocked && !st.demo.finished) {
+            if (sid === 'demo_rec') {
+                const dq = demoCur();
+                if (!dq) { m.doing = '休息'; m.sta = clamp(m.sta + 6, 0, 100); out.push(_fx(m, '錄音室今天沒有要錄的歌', '體力 +6', '', 'idle', 'calm')); continue; }
                 if (st.money < DEMO_COST) { m.doing = '缺錄音費'; out.push(_fx(m, '錄音室欠費進不去', `缺 ℛ${DEMO_COST}`, 'bad', 'idle', 'fret')); continue; }
                 st.money -= DEMO_COST; rep.spent += DEMO_COST;
                 m.sta = clamp(m.sta - 14, 0, 100); m.doing = '錄 Demo';
-                st.demo.doneDays++;
-                // TRI 在錄音室指導：錄音日每天多 +2，這週第一次錄時週報記她一句
-                st.demo.quality = clamp(st.demo.quality + (helperOn('vocal') ? 2 : 0) + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
+                dq.doneDays++;
+                // 那天進棚的人唱跳魅越好這首越好；TRI 在錄音室指導每天多 +2，這週第一次錄時週報記她一句
+                dq.q = clamp(dq.q + (helperOn('vocal') ? 2 : 0) + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
                 if (!rep.triSaid) { rep.triSaid = true; meet('tri', 2); rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
-                if (st.demo.doneDays >= st.demo.needDays) {
-                    st.demo.finished = true;
-                    circleNote({ kind: 'demo', text: '第一首 Demo 錄完了' });
-                    st.demo.grade = st.demo.quality >= 85 ? 'S' : st.demo.quality >= 68 ? 'A' : 'B';
-                    rep.notes.push(`首張 Demo 完工，評級 ${st.demo.grade}，可以去試聽定稿了`);
+                if (dq.doneDays >= dq.needDays) {
+                    dq.state = 'done'; dq.grade = demoGrade(dq.q);
+                    if (!st.demo.finished) { st.demo.finished = true; circleNote({ kind: 'demo', text: '第一首 Demo 錄完了' }); }
+                    rep.notes.push(`《${dq.title}》錄完了，評級 ${dq.grade}，去錄音室聽`);
                     rep.demoDone = true;
-                    st.members.forEach(x => { x.sched = x.sched.map(s => s === 'demo_rec' ? 'rest' : s); });   // 錄完了，課表上剩下的錄音格換回休息
-                    out.push(_fx(m, 'Demo 終於錄完了！', `Demo ${st.demo.grade} 級`, 'good', 'mic', 'beam'));
-                } else out.push(_fx(m, '再重錄一軌副歌', `Demo ${st.demo.doneDays}/${st.demo.needDays}`, '', 'mic', 'calm'));
+                    if (!demoCur()) st.members.forEach(x => { x.sched = x.sched.map(s => s === 'demo_rec' ? 'rest' : s); });   // 沒有下一首要錄，課表上剩下的錄音格換回休息
+                    out.push(_fx(m, `《${dq.title}》錄完了！`, `${dq.grade} 級`, 'good', 'mic', 'beam'));
+                } else out.push(_fx(m, '再重錄一軌副歌', `《${dq.title}》${dq.doneDays}/${dq.needDays}`, '', 'mic', 'calm'));
                 continue;
             }
             const pj = (st.projects || []).find(x => x.uid === sid);
@@ -943,7 +973,7 @@
     function forecast() {
         let train = 0, demo = 0, proj = 0, income = 0;
         const sched = (id) => st.members.reduce((s, m) => s + m.sched.filter(x => x === id).length, 0);
-        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += SLOTS[sid].cost; else if (sid === 'demo_rec' && st.demo.unlocked && !st.demo.finished) demo += DEMO_COST; }));
+        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += SLOTS[sid].cost; else if (sid === 'demo_rec' && demoCur()) demo += DEMO_COST; }));
         (st.projects || []).forEach(p => { if (st.members.some(m => m.sched.includes(p.uid))) proj += PROJ_KIND[p.kind].cost; });
         const short = [];
         st.activeJobs.forEach(j => {
@@ -1168,9 +1198,10 @@
               disabled: st.sundayOutDone || (st.stage === 1 && !canExam) },
             { id: 'dorm', icon: 'fa-house', title: '練習生宿舍', sub: '找大家談心', desc: '一起吃泡麵聊心事，全員體力和心情都會回來。', disabled: st.sundayOutDone },
             ...Object.entries(SPOTS).map(([id, p]) => ({ id, icon: p.icon, title: p.title, sub: p.sub, desc: p.desc, disabled: st.sundayOutDone, meet: true })),
-            { id: 'studio', icon: 'fa-sliders', title: '錄音室', sub: '試聽 Demo',
-              desc: st.demo.finished ? (st.demo.final ? `已定稿：${st.demo.final === 'clean' ? '清唱版' : '舞台版'}。可以重聽。` : 'Demo 錄完了，去試聽兩個版本、選一版定稿。') : st.demo.unlocked ? `Demo 錄製中（${st.demo.doneDays}/${st.demo.needDays} 天），在課表排「錄 Demo」。` : '通過月考後才會拿到首張 Demo 企劃。',
-              disabled: !st.demo.finished, free: true },
+            { id: 'studio', icon: 'fa-sliders', title: '錄音室', sub: '寫歌・聽 Demo',
+              desc: (() => { const dq = demoCur(), done = demoQueue().filter(x => x.state === 'done').length;
+                  return done ? `有 ${done} 首錄好了，去聽、收進抽屜。` : dq ? `《${dq.title}》錄製中（${dq.doneDays}/${dq.needDays} 天），在課表排「錄 Demo」。` : st.demo.unlocked ? '寫一首新歌，寫好排進課表錄。' : '通過月考後才能進錄音室。'; })(),
+              disabled: !st.demo.unlocked, free: true },
         ];
     }
     function goOut(id) {
@@ -1179,7 +1210,7 @@
         if (id === 'leon') { meet('leon', 8); st.money += 800; st.members.forEach(m => m.mood = clamp(m.mood + 10, 0, 100)); msg = '黎昂塞了 ℛ800 補貼和一箱冰飲，全員心情 +10'; }
         else if (id === 'exam') {
             meet('liana', st.stage === 1 ? 10 : 6);
-            if (st.stage === 1) { st.stage = 2; st.demo.unlocked = true; st.money += 2500; refreshJobBoard(); msg = '月考通過！獎金 ℛ2,500，課表多了「錄 Demo」'; }
+            if (st.stage === 1) { st.stage = 2; st.demo.unlocked = true; st.money += 2500; refreshJobBoard(); msg = '月考通過！獎金 ℛ2,500，錄音室開了：寫一首歌，排進課表錄'; }
             else { st.rep = clamp(st.rep + 8, 0, 100); msg = '莉安娜點頭認可進度，口碑 +8'; }
         } else if (id === 'dorm') { st.members.forEach(m => { m.sta = clamp(m.sta + 20, 0, 100); m.mood = clamp(m.mood + 18, 0, 100); }); msg = '全員體力 +20、心情 +18'; }
         else if (id === 'studio') return { studio: true };
@@ -1211,7 +1242,7 @@
                   : st.stage === 2 ? 'Demo 錄完、定稿以後，向她回報進度。' : '週日去會議室回報，能拉高口碑。' },
             { id: 'tri', name: 'TRI', role: 'VGB 製作人', place: 'VGB 錄音室',
               story: 'TRI（緹莉亞），母公司的前輩製作人，帶過蜜露少女的新人時期。嘴很毒，耳朵很準。',
-              next: st.demo.unlocked && !st.demo.finished ? '課表排「錄 Demo」，她會來錄音室盯。' : st.fans >= 150 ? '粉絲過 150 以後，她的 MV 伴舞通告偶爾會掛上白板。' : '她偶爾會來探班，或在半夜丟一段旋律來。' },
+              next: demoCur() ? '課表排「錄 Demo」，她會來錄音室盯。' : st.fans >= 150 ? '粉絲過 150 以後，她的 MV 伴舞通告偶爾會掛上白板。' : '她偶爾會來探班，或在半夜丟一段旋律來。' },
         ];
         const ago = (w) => { const d = st.week - w; return !w ? '進公司那天' : d <= 0 ? '這週' : d === 1 ? '上週' : `${d} 週前`; };
         const company = people.filter(p => b[p.id] && (p.id !== 'tri' || b[p.id].last > 0)).map(p => {
@@ -1427,6 +1458,7 @@
         REQ_KIND, isBlock, trayBlocks, canPlace, placeBlock, unplace, requestRoll, answerRequest, addMeet,
         scoutRoll, sign, release,
         addSpark, sparks, useSpark,
+        DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

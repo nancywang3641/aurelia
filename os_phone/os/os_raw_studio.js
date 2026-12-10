@@ -989,7 +989,7 @@
 <div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div></div>
   <div class="rsd-wish-box"${S.tape.custom ? '' : ' hidden'}>
     <textarea class="rsd-wish" data-wish rows="3" maxlength="2000" spellcheck="false" placeholder="寫你要的歌：什麼曲風、什麼聲音、快還是慢、誰唱哪段、寫給誰……">${S.esc(S.wish || '')}</textarea>
-    <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}不給 TRI 看，這張紙直接送進棚</button>
+    <button type="button" class="rsd-paper-link rsd-wish-raw" data-go="raw-go">${S.fa('fa-paper-plane')}不給 TRI 看，這張紙直接送去錄</button>
   </div>
   <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="auto">${S.fa('fa-wand-magic-sparkles')}全交給 TRI</button><button type="button" class="rsd-go" data-go="write">${S.fa('fa-pen-nib')}一起寫詞</button></div>
   ${engine().kind === 'suno' ? '<small class="rsd-credit" data-s="credit"></small>' : ''}
@@ -1083,7 +1083,7 @@
             S.autoSong = brief; S.songs = null;
             triSay(brief.tri || '副歌我定了，其他讓機器配。進去。');
             stage(`<div class="rsd-brief"><small>TRI 定了副歌，其他詞讓機器配著旋律寫</small><b>${S.esc(brief.hook || '')}</b>${brief.hookZh ? `<span>${S.esc(brief.hookZh)}</span>` : ''}</div>`);
-            setTimeout(() => { if (S && S.act === 3 && S.autoSong === brief) act4(brief); }, 2200);
+            setTimeout(() => { if (S && S.act === 3 && S.autoSong === brief) sendSong(brief); }, 2200);
             return;
         }
         if (!songs.length) {
@@ -1132,7 +1132,7 @@
   <p class="rsd-paper-tri">TRI：${S.esc(s.tri || '……')}</p>
   <div class="rsd-paper-acts">
     ${n ? `<button type="button" class="rsd-go" data-go="revise">${S.fa('fa-pen-nib')}交給 TRI 改（${n} 處）</button>` : ''}
-    <button type="button" class="rsd-go${n ? ' is-ghost' : ''}" data-go="sing">${S.fa('fa-microphone')}就唱這首</button>
+    <button type="button" class="rsd-go${n ? ' is-ghost' : ''}" data-go="sing">${S.fa('fa-microphone')}送去錄這首</button>
     <span class="rsd-paper-small">
       ${s.memo || (pop && pop.ln === 'all') ? '' : `<button type="button" class="rsd-paper-link" data-go="memo">${S.fa('fa-note-sticky')}整首寫一句</button>`}
       ${s.prev ? `<button type="button" class="rsd-paper-link" data-go="undo-rev">${S.fa('fa-rotate-left')}退回上一版</button>` : ''}
@@ -1207,25 +1207,27 @@
         stage(`<div class="rsd-book">
   <input class="rsd-book-title" data-own="title" maxlength="30" placeholder="歌名" value="${S.esc(prev.title)}">
   <textarea class="rsd-book-body" data-own="lyrics" spellcheck="false" placeholder="[Verse 1]&#10;……&#10;[Chorus]&#10;……">${S.esc(prev.lyrics)}</textarea>
-  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="back-songs">${S.fa('fa-arrow-left')}還是看她寫的</button><button type="button" class="rsd-go" data-go="sing-own">${S.fa('fa-microphone')}就唱這首</button></div>
+  <div class="rsd-row"><button type="button" class="rsd-go is-ghost" data-go="back-songs">${S.fa('fa-arrow-left')}還是看她寫的</button><button type="button" class="rsd-go" data-go="sing-own">${S.fa('fa-microphone')}送去錄這首</button></div>
   <p class="rsd-err" data-s="err" hidden></p>
 </div>`);
     }
 
-    async function act4(song) {
+    // mini＝「進棚盯一下」（12-10）：歌已經在背景做、課表在錄，這裡只玩打拍子，MINI_ROUNDS 輪結束照準度加這首的品質（規則層 demoBonus），每首一次
+    const MINI_ROUNDS = 6;
+    async function act4(song, mini) {
         setAct(4);
         stopBooth();
         S.song = song;
-        S.take = { round: 0, asks: 0, hits: 0, beatN: 0, beatHit: 0, idle: 0, done: false, blob: null, err: '', busy: true, paused: false, phase: '', notes: [], who: null };
+        S.take = { round: 0, asks: 0, hits: 0, beatN: 0, beatHit: 0, idle: 0, done: false, blob: null, err: '', busy: true, paused: false, phase: '', notes: [], who: null, mini: !!mini };
         const m = S.member, many = S.crew.length > 1;
-        triSay(many ? '全部進去。燈亮到誰，誰就跟著拍子唱。' : m.name + '，進去吧。燈亮了就跟著拍子唱。');
+        triSay(mini ? (many ? '我來盯。燈亮到誰，誰就跟著拍子唱。' : m.name + '，我來盯。燈亮了就跟著拍子唱。') : many ? '全部進去。燈亮到誰，誰就跟著拍子唱。' : m.name + '，進去吧。燈亮了就跟著拍子唱。');
         stage('');
         await band(m);
         if (!S || S.act !== 4) return;
         S.el.classList.add('is-booth');
         const myRun = ++S.run;
-        if (engine().kind !== 'suno') paintCover(song);   // Suno 錄的歌自己帶封面（CD 盒貼 Suno 那張），不另外叫生圖
-        sing(singPrompt(song), () => S && S.run === myRun, song).then(o => { if (S && S.run === myRun) { S.take.blob = o.blob; S.take.audioUrl = o.url; S.take.suno = o.suno || ''; S.take.by = o.by || ''; S.take.byId = o.byId || ''; S.take.done = true; if (!S.take.busy) nextRound(); } })
+        if (!mini && engine().kind !== 'suno') paintCover(song);   // Suno 錄的歌自己帶封面（CD 盒貼 Suno 那張），不另外叫生圖
+        if (!mini) sing(singPrompt(song), () => S && S.run === myRun, song).then(o => { if (S && S.run === myRun) { S.take.blob = o.blob; S.take.audioUrl = o.url; S.take.suno = o.suno || ''; S.take.by = o.by || ''; S.take.byId = o.byId || ''; S.take.done = true; if (!S.take.busy) nextRound(); } })
             .catch(e => { if (S && S.run === myRun && e.message !== 'closed') { S.take.err = e.message; S.take.done = true; if (!S.take.busy) nextRound(); } });
         boothLoop();
         await sleep(1400);
@@ -1287,6 +1289,7 @@
     function nextRound() {
         const t = S.take;
         if (S.act !== 4 || t.busy) return;
+        if (t.mini && t.round >= MINI_ROUNDS) t.done = true;
         if (t.done) { finishTake(); return; }
         if (t.paused) return;
         t.round++;
@@ -1368,6 +1371,7 @@
         setTimeout(() => {
             if (!S || S.act !== 4 || S.take !== t) return;
             t.busy = false;
+            if (t.idle >= 2 && !t.done && t.mini) { miniEnd(); return; }   // 盯一下是可選的：人走開就照打到的算、回抽屜，不停在棚裡等
             if (t.idle >= 2 && !t.done) {
                 t.paused = true;
                 triSay('人不在？要錄就按一下，我等你。');
@@ -1439,7 +1443,7 @@
     async function saveCover() {
         if (!S || !S.cover || !S.cover.blob || !S.result) return;
         const k = 'cover_' + S.result.id;
-        try { await songPut(k, S.cover.blob); S.result.cover = k; } catch (e) { console.warn('[RAW 錄音室] 封面沒存進資料庫', e); }
+        try { await songPut(k, S.cover.blob); S.result.cover = k; if (S.pend && S.result === S.pend) S.R.save(); } catch (e) { console.warn('[RAW 錄音室] 封面沒存進資料庫', e); }
     }
     function coverShow() {
         const c = S && S.el.querySelector('.rsd-cd-case');
@@ -1457,6 +1461,7 @@
     }
     async function finishTake() {
         const t = S.take;
+        if (t.mini) { miniEnd(); return; }
         if (t.err) {
             setAct(5);
             S.el.classList.remove('is-booth'); $('singer').hidden = true;
@@ -1471,6 +1476,115 @@
         if (t.blob) try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
         if (S.cover && S.cover.blob) await saveCover();
         act5(t.blob);
+    }
+    // ── 送去錄（12-10）：寫好詞、排好位置按「送去錄」＝排進課表等錄（規則層 demoAdd），歌同時在背景生，不用在棚裡等。
+    //   課表「錄 Demo」錄滿那首、歌也生好了，抽屜上面「等錄的歌」點開才聽得到（CD 盒照舊：聲音不對、重錄、收進抽屜）；
+    //   歌沒生成給「重做這首歌」；進棚打拍子改成可選的「進棚盯一下」。生歌那通開始前就把唱歌描述組好，之後關掉錄音室照樣生完
+    const GEN = new Set();   // 這次網頁開著時正在背景生的歌；重開網頁後還寫著 run 的＝那次沒生完
+    const queue = () => (S && S.R.demoQueue ? S.R.demoQueue() : []);
+    function sendSong(song) {
+        if (!S.R.demoAdd) { act4(song); return; }   // 規則層太舊：照舊進棚
+        partsOf(song);
+        const meta = { tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', spark: S.spark.k, sparkText: S.spark.t, sparkWho: S.spark.who || '', sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), lang: song.lang || S.lang };
+        if (S.spark.life && S.R.useSpark) S.R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
+        const p = S.R.demoAdd({ id: 'raw_' + Date.now().toString(36), title: song.title || '首張 Demo', song: JSON.parse(JSON.stringify(song)), meta, gen: 'run', err: '' });
+        S.songs = null;
+        genStart(p);
+        drawer(`送進去了。課表排「錄 Demo」，錄 ${p.needDays} 天就好。歌我先在這邊做著。`);
+    }
+    function genStart(p) {
+        if (GEN.has(p.id)) return;
+        const R = S.R, song = p.song;
+        let prompt = '';
+        try { prompt = singPrompt(song); } catch (e) { p.gen = 'err'; p.err = '唱歌描述組不起來'; R.save(); return; }
+        if (!song.raw) song.raw = '';
+        GEN.add(p.id);
+        p.gen = 'run'; p.err = ''; R.save();
+        sing(prompt, () => true, song).then(async (o) => {
+            if (o.blob) { try { await songPut(p.id, o.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); } }
+            Object.assign(p, { gen: 'ok', err: '', audioUrl: o.url || '', suno: o.suno || '', by: o.by || '', byId: o.byId || '' });
+        }).catch((e) => {
+            p.gen = 'err';
+            p.err = e && e.message === 'nokey' ? '機器還沒插電（設置 → 語音 → 音樂接上鑰匙）' : String((e && e.message) || '機器卡住了').replace(/[。.]$/, '');
+        }).finally(() => {
+            GEN.delete(p.id);
+            try { R.save(); } catch (x) {}
+            if (S && S.act === 6) paintPend();
+        });
+    }
+    function pendHtml() {
+        const q = queue();
+        if (!q.length) return '';
+        const card = (p) => {
+            const done = p.state === 'done', id = S.esc(p.id);
+            const state = done ? `錄好了・${S.esc(p.grade || '')}` : `錄製中 ${p.doneDays}/${p.needDays} 天`;
+            const gen = p.gen === 'run' ? '歌還在做' : p.gen === 'err' ? '歌沒做成：' + S.esc(p.err || '') : done ? '可以聽了' : '歌做好了，錄完就能聽';
+            const btns = (done && p.gen === 'ok' ? `<button type="button" class="rsd-go" data-pend-open="${id}">${S.fa('fa-headphones')}聽</button>` : '')
+                + (!done && !p.mini ? `<button type="button" class="rsd-go is-ghost" data-pend-mini="${id}">${S.fa('fa-microphone')}進棚盯一下</button>` : '')
+                + (p.gen === 'err' ? `<button type="button" class="rsd-go is-ghost" data-pend-gen="${id}">${S.fa('fa-rotate-right')}重做這首歌</button>` : '')
+                + `<button type="button" class="rsd-go is-ghost" data-pend-drop="${id}">${S.fa('fa-trash-can')}不錄了</button>`;
+            return `<div class="rsd-pend-card${done ? ' is-done' : ''}" data-pend="${id}"><div class="rsd-pend-info"><b>${S.esc(p.title || '首張 Demo')}</b><small>${state}${!done && p.mini ? '・盯過了' : ''}</small><small class="rsd-pend-gen is-${S.esc(p.gen || '')}">${gen}</small></div><div class="rsd-pend-btns">${btns}</div></div>`;
+        };
+        const recording = q.some(p => p.state !== 'done');
+        return `<section class="rsd-pend"><h3 class="rsd-pend-t">等錄的歌</h3>${recording ? '<p class="rsd-pend-tip">在課表排「錄 Demo」，排最前面那首先錄。</p>' : ''}${q.map(card).join('')}</section>`;
+    }
+    function paintPend() {
+        const box = S && S.el.querySelector('.rsd-pend');
+        if (box) box.outerHTML = pendHtml();
+    }
+    // 打開一首錄好的：照抽屜打開舊歌那樣把當時的卡帶、碎片、旋鈕接回來，CD 盒照新錄的那樣（聲音不對、重錄、收進抽屜）
+    function restoreMeta(p) {
+        const st = S.R.get(), m = p.meta || {};
+        S.pend = p;
+        S.song = p.song;
+        S.lang = m.lang || 'ko';
+        S.sweet = m.sweet == null ? 0.5 : m.sweet; S.fast = m.fast == null ? 0.5 : m.fast;
+        S.tape = m.tape === 'custom' ? customTape(m.styleNote || '') : (TAPES.find(x => x.k === m.tape) || TAPES[0]);
+        S.spark = Object.assign({}, SPARKS.concat(CONCEPTS).find(x => x.k === m.spark) || { k: m.spark, t: m.sparkText || '', who: m.sparkWho || '' }, { life: false });   // 送去錄時已經收起來了
+        S.member = st.members.find(x => x.id === m.singer) || S.member;
+    }
+    function openPend(id) {
+        const p = queue().find(x => x.id === id);
+        if (!p || p.state !== 'done' || p.gen !== 'ok') return;
+        restoreMeta(p);
+        p.score = p.q;
+        S.result = p;   // CD 盒讀 grade／suno／by／cover；收進抽屜讀 id／at／grade／score
+        S.finalized = false;
+        if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);
+        S.cover = null;
+        songGet(p.id).then(b => {
+            if (!S || S.pend !== p) return;
+            act5(b);
+            if (p.suno) return;
+            if (p.cover) songGet(p.cover).then(cb => { if (!cb || !S || S.pend !== p) return; S.cover = { p: (p.song && p.song.cover) || '', blob: cb, url: URL.createObjectURL(cb) }; coverShow(); });
+            else paintCover(S.song);
+        });
+    }
+    function miniStart(id) {
+        const p = queue().find(x => x.id === id);
+        if (!p || p.state === 'done' || p.mini) return;
+        restoreMeta(p);
+        act4(p.song, true);
+    }
+    function miniEnd() {
+        const t = S.take, p = S.pend;
+        stopBooth();
+        S.el.classList.remove('is-booth');
+        const sg = $('singer'); if (sg) sg.hidden = true;
+        const acc = t.beatN ? t.beatHit / t.beatN : 0.5;
+        const bonus = Math.max(0, Math.min(10, Math.round((acc - 0.4) * 14 + t.hits * 2 - (t.asks - t.hits))));
+        if (p && S.R.demoBonus) S.R.demoBonus(p.id, bonus);
+        S.pend = null;
+        drawer(bonus >= 7 ? `……行。這首品質 +${bonus}。` : bonus > 0 ? `還可以。這首品質 +${bonus}。` : '今天狀態不好，這首沒有加分。');
+    }
+    async function pendDrop(id) {
+        const p = queue().find(x => x.id === id), A = win.AUI || window.AUI;
+        if (!p) return;
+        const yes = A && A.confirm ? await A.confirm(`「${p.title || '首張 Demo'}」不錄了？錄過的天數、做好的歌都會丟掉。`, { title: '不錄這首？', okText: '不錄了', cancelText: '留著', danger: true }) : false;
+        if (!yes || !S) return;
+        S.R.demoDrop(id);
+        songDel([p.id, p.cover]).catch(() => {});
+        drawer('那就不錄。');
     }
     function act5(blob, saved, back) {
         setAct(5);
@@ -1586,6 +1700,7 @@
         if (first) { st.demo.song = rec; st.demo.grade = r.grade; R.finalizeDemo(mainVer(rec)); }
         else R.save();
         S.result = rec; S.song = rec;
+        if (S.pend) { if (S.R.demoDrop) S.R.demoDrop(S.pend.id); S.pend = null; }
         dormSong('add', rec);
         S.el.classList.add('is-final');
         const cr = R.creditSong ? R.creditSong(rec) : null;
@@ -1600,12 +1715,14 @@
         setAct(6);
         S.five = null; S.finalized = false; S.hearing = null;
         S.el.classList.remove('is-playing', 'is-final');
-        const list = shelf(), main = S.R.get().demo.song;
-        if (!list.length) { act1(); return; }
+        const list = shelf(), main = S.R.get().demo.song, q = queue();
+        S.pend = null;
+        if (!list.length && !q.length) { act1(); return; }
         (S.thumbs || []).forEach(u => URL.revokeObjectURL(u)); S.thumbs = [];
-        triSay(say || (list.length > 1 ? `抽屜裡 ${list.length} 張。要聽哪張？` : '抽屜裡這張。要聽，還是再做一首？'));
-        stage(`<div class="rsd-drawer"><div class="rsd-shelf">${list.map(sv => `<button type="button" class="rsd-disc${main && main.id === sv.id ? ' is-main' : ''}" data-disc="${S.esc(sv.id)}">
-  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}></span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : ''}</button>`).join('')}</div>
+        const ready = q.filter(p => p.state === 'done' && p.gen === 'ok').length;
+        triSay(say || (ready ? `有 ${ready} 首錄好了。去聽。` : q.length && !list.length ? '還在錄。排課表，錄完再來。' : list.length > 1 ? `抽屜裡 ${list.length} 張。要聽哪張？` : '抽屜裡這張。要聽，還是再做一首？'));
+        stage(`<div class="rsd-drawer">${pendHtml()}${list.length ? `<div class="rsd-shelf">${list.map(sv => `<button type="button" class="rsd-disc${main && main.id === sv.id ? ' is-main' : ''}" data-disc="${S.esc(sv.id)}">
+  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}></span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : ''}</button>`).join('')}</div>` : ''}
   <div class="rsd-row"><button type="button" class="rsd-go" data-go="new">${S.fa('fa-plus')}做新的一首</button></div></div>`);
         S.el.querySelectorAll('[data-cover]').forEach(el => songGet(el.dataset.cover).then(b => {
             if (!b || !S || !el.isConnected) return;
@@ -1655,6 +1772,12 @@
     function onClick(e) {
         const t = e.target;
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
+        if (S.act === 6) {
+            const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
+            const pm = t.closest('[data-pend-mini]'); if (pm) { miniStart(pm.dataset.pendMini); return; }
+            const pg = t.closest('[data-pend-gen]'); if (pg) { const p = queue().find(x => x.id === pg.dataset.pendGen); if (p) { restoreMeta(p); S.pend = null; genStart(p); paintPend(); } return; }
+            const pd = t.closest('[data-pend-drop]'); if (pd) { pendDrop(pd.dataset.pendDrop); return; }
+        }
         const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
         const tp = t.closest('[data-tape]'); if (tp) {
             if (tp.dataset.tape === 'custom') { if (!String(S.wish || '').trim()) S.wish = styleNote(); S.tape = customTape(S.wish); }
@@ -1709,14 +1832,14 @@
             case 'cast-ok': castSave(); act3(S.castMode); break;
             case 'cast-reset': S.cast = S.R.defaultCast(S.crew.map(x => x.id)); castRepaint(); triSay('照能力排了。唱最穩的主唱、聲音最低的 rap。'); break;
             case 'cast-back': delete S.el.dataset.cast; act2(); break;
-            case 'auto-go': if (S.autoSong) act4(S.autoSong); break;
-            case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; act4({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
+            case 'auto-go': if (S.autoSong) sendSong(S.autoSong); break;
+            case 'raw-go': if (!wishOf()) { triSay('紙是空的。先寫點什麼。'); break; } S.songs = null; sendSong({ title: S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, raw: wishOf(), lang: S.lang }); break;
             case 'desk': act2(); break;
             case 'beat-on': if (S.act === 4 && S.take && S.take.paused) { S.take.paused = false; S.take.idle = 0; stage(''); boothLoop(); nextRound(); } break;
             case 'own': ownBook(); break;
             case 'back-songs': if (S.songs && S.songs.length) { S.openSong = 0; triSay('回來了？紙在這。'); paintSongs(); } else act3(); break;
             case 'rewrite': act3(); break;
-            case 'sing': S.pop = null; act4(S.songs[S.openSong]); break;
+            case 'sing': S.pop = null; sendSong(S.songs[S.openSong]); break;
             case 'revise': revise(); break;
             case 'memo': S.pop = { ln: 'all', mode: 'memo' }; paintSongs(); break;
             case 'undo-rev': { const s = curSong(); if (s && s.prev) { S.songs[S.openSong] = Object.assign({}, s.prev); S.pop = null; triSay('退回去了。你確定？……隨你。'); paintSongs(); } break; }
@@ -1726,13 +1849,13 @@
                 const err = $('err');
                 if (!S.own.lyrics) { if (err) { err.textContent = '本子還是空的。'; err.hidden = false; } return; }
                 if (/[一-鿿]/.test(S.own.lyrics) && !/[가-힯]/.test(S.own.lyrics)) { if (err) { err.textContent = '全是中文，機器唱不了。換成韓文（或英文）再來。'; err.hidden = false; } return; }
-                act4({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true, lang: !/[가-힯]/.test(S.own.lyrics) ? 'en' : (S.own.lyrics.match(/[A-Za-z]+/g) || []).length > 12 ? 'mix' : 'ko' });
+                sendSong({ title: S.own.title || '無題', lyrics: S.own.lyrics, own: true, lang: !/[가-힯]/.test(S.own.lyrics) ? 'en' : (S.own.lyrics.match(/[A-Za-z]+/g) || []).length > 12 ? 'mix' : 'ko' });
                 break;
             }
-            case 'resing': act4(S.song); break;
+            case 'resing': if (S.pend) { S.pend.song = S.song; genStart(S.pend); drawer('重做了。做好再來聽。'); } else act4(S.song); break;
             case 'fix': fixPanel(); break;
             case 'fix-send': fixSend(); break;
-            case 'fix-cancel': S.fix = null; act5(S.take && S.take.blob); break;
+            case 'fix-cancel': S.fix = null; act5(S.five ? S.five.blob : S.take && S.take.blob); break;
             case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); go.innerHTML = S.fa('fa-pause') + '暫停'; S.el.classList.add('is-playing'); } else { a.pause(); go.innerHTML = S.fa('fa-play') + '播放'; S.el.classList.remove('is-playing'); } } break; }
             case 'final': finalize(); break;
             case 'hear': hear(); break;
@@ -1835,7 +1958,8 @@
         el.addEventListener('pointerdown', onDown);
         document.addEventListener('keydown', onBeatKey);
         el.addEventListener('pointermove', onMove, { passive: true });
-        if (shelf().length) drawer(); else act1();
+        queue().forEach(p => { if (p.gen === 'run' && !GEN.has(p.id)) { p.gen = 'err'; p.err = '上次網頁關掉時歌還沒做完'; } });
+        if (shelf().length || queue().length) drawer(); else act1();
         return true;
     }
     function busy() { return !!(S && S.act === 4 && S.take && !S.take.done); }
