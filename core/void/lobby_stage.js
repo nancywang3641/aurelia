@@ -2835,6 +2835,7 @@
         if (!p) {
             p = document.createElement('img');
             p.className = 'lstage-talk-portrait';
+            p.addEventListener('load', () => { if (p.classList.contains('is-docked')) _dockPortrait(); });   // 換人換圖：照新那張的空白重排
             left.appendChild(p);
             _portraitIn(p, left);
         }
@@ -2873,6 +2874,32 @@
     // 右邊停靠的面板（書咖櫃檯、世界門、占卜、造物、交易所、白板、混沌片場）開著時，立繪站在面板左邊旁邊，
     //   不是釘在畫面最左邊（面板窄的時候中間空一大塊、人離面板很遠）。電腦寬才排，手機照舊。窗大小變了重量
     const DOCK_WINS = '.wg-win, .oc-win, .lstage-wswin, .os-pt-dock, .snb-win, #chaos-modal-root.chaos-dock.active';
+    // 一張圖裡真的有畫東西的左右範圍（0～1），照透明度量，縮成 96 寬量就好；一張只量一次。量不了（跨網域被擋）當沒有空白
+    const _alphaBoxes = new Map();
+    function _alphaBox(src) {
+        if (!src) return null;
+        if (_alphaBoxes.has(src)) return _alphaBoxes.get(src);
+        _alphaBoxes.set(src, null);
+        const im = new Image();
+        if (!/^(data|blob):/.test(src)) im.crossOrigin = 'anonymous';
+        im.onload = () => {
+            let box = { l: 0, r: 1 };
+            try {
+                const W = 96, H = Math.max(1, Math.round(96 * im.naturalHeight / im.naturalWidth));
+                const c = document.createElement('canvas'); c.width = W; c.height = H;
+                const g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H);
+                const d = g.getImageData(0, 0, W, H).data;
+                let l = W, r = -1;
+                for (let x = 0; x < W; x++) for (let y = 0; y < H; y += 2) if (d[(y * W + x) * 4 + 3] > 24) { if (x < l) l = x; if (x > r) r = x; break; }
+                if (r >= l) box = { l: l / W, r: (r + 1) / W };
+            } catch (e) {}
+            _alphaBoxes.set(src, box);
+            if (document.querySelector('.lobby-left .lstage-talk-portrait.is-docked')) _dockPortrait();
+        };
+        im.onerror = () => _alphaBoxes.set(src, { l: 0, r: 1 });
+        im.src = src;
+        return null;
+    }
     function _dockPortrait() {
         const left = document.querySelector('.lobby-left');
         if (!left) return;
@@ -2882,7 +2909,11 @@
             if (!w || _narrowScreen()) { p.classList.remove('is-docked'); return; }
             const L = left.getBoundingClientRect(), R = w.getBoundingClientRect();
             if (!R.width || R.left - L.left < 200) { p.classList.remove('is-docked'); return; }
-            p.style.setProperty('--lstage-dock-r', Math.round(L.right - R.left + 8) + 'px');
+            // 圖右邊的透明空白（愛麗絲那張畫布比人寬很多）：照人真正的右緣貼面板，不照圖框
+            const ab = _alphaBox(p.currentSrc || p.src), P = p.getBoundingClientRect();
+            let pad = 0;
+            if (ab && p.naturalWidth && p.naturalHeight && P.height) { const dw = Math.min(P.width, P.height * p.naturalWidth / p.naturalHeight); pad = (1 - ab.r) * dw; }
+            p.style.setProperty('--lstage-dock-r', Math.round(L.right - R.left + 8 - pad) + 'px');
             p.classList.add('is-docked');
         };
         run(); requestAnimationFrame(run); setTimeout(run, 350);   // 面板開好、搬進位置要一下
