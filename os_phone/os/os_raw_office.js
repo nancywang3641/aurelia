@@ -536,7 +536,7 @@
             // MV 照她排的走位（12-11）：opts.mvPlan(人 id 順序) 給整首的走位檔（拍子＝歌的秒數×2，opts.mvBeat 給現在第幾拍），人一開始就站在第一段的位置
             const own = opts.mv && opts.mvPlan ? opts.mvPlan(crew.map(p => p.m.id)) : null;
             if (own && own.steps && own.steps.length) {
-                crew.forEach(p => { if (p.front) { p.front.remove(); p.front = null; } p.mode = 'dance'; p.path = []; p.spot = null; });
+                crew.forEach(p => { if (p.front) { p.front.remove(); p.front = null; } dropClipEls(p); p.mode = 'dance'; p.path = []; p.spot = null; });   // 錄好動作那層的手、家具前片（滑手機那種）一起收，不然留在原地飄著
                 const from = own.steps[0].to.map(xz => xz.slice());
                 crew.forEach((p, i) => { const [u, v] = hom.toPx(from[i][0], from[i][1]); p.x = u; p.y = v; });
                 show = { plan: MV.DANCE_SHOW.build(own, from), t0: now, crew, own: true };
@@ -553,6 +553,7 @@
             crew.forEach(p => {
                 if (p.mode === 'stay' && p.spot && p.spot.pose === 'sit' && p.spot.ap) { p.x = p.spot.ap[0]; p.y = p.spot.ap[1]; }
                 if (p.front) { p.front.remove(); p.front = null; }
+                dropClipEls(p);
                 p.mode = 'dance'; p.path = []; p.spot = null;
             });
             const from = crew.map(p => hom.toM(p.x, p.y));
@@ -579,7 +580,7 @@
                     if (!people.has(p.m.id) || !p.c) return;
                     const a = held[p.m.id], walk = a === 'walk';
                     p.dq = { view: walk ? 'side' : 'front', motion: walk ? 'walk' : a === 'phone' ? 'phone' : 'idle', mirror: false, seat: false };
-                    if (!show) p.mode = 'dance';
+                    if (!show) { dropClipEls(p); p.mode = 'dance'; }
                 });
                 if (show) show.last = now;
                 return;

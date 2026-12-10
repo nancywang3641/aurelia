@@ -167,7 +167,10 @@
             const rec = camAt(sec, t); if (rec) return rec;
             if (block && BLK) { const ks = ksecs[secs.indexOf(sec)]; if (ks) { const bt = BLK.camTarget(block, ks, members.map(m => m.id), faceId, (id) => room && room.posOf(id), t); if (bt) return bt; } }   // 她在走位編排挑的鏡頭
             if (sec.k === 'v1' || sec.k === 'v2') {
-                const w = whoOf(sec.k);
+                // 跟唱的人＝拍上半身（走位編排那支的 upperOf：照身高框頭到腰，幾個人一起唱就框住他們全部），慢慢推近一點
+                const w = whoOf(sec.k), list = w && w !== 'all' ? w : all;
+                const up = BLK && BLK.upperOf ? BLK.upperOf(list, (id) => room && room.posOf(id), false) : null;
+                if (up) return { s: up.s * (1 + u * 0.06), x: up.x, y: up.y };
                 if (w && w !== 'all' && w.length === 1) { const p = avgPos(w); if (p) return { s: 2.1 + u * 0.25, x: p.x, y: p.y }; }
                 const p = avgPos(w && w !== 'all' ? w : all); if (p) return { s: 1.45, x: p.x, y: p.y };
             }
@@ -196,7 +199,7 @@
                 root.classList.toggle('is-drama', !!cs);
                 paintSub(sec, t, true);
             }
-            const tg = target(sec, t), a = tg.raw ? 1 - Math.exp(-dt * 12) : 1 - Math.exp(-dt * 2.4);
+            const tg = target(sec, t), a = tg.raw ? 1 - Math.exp(-dt * 7) : 1 - Math.exp(-dt * 2.4);   // 她拍的鏡頭跟得緊一點，但不照每一下手抖硬甩
             cam.s += (tg.s - cam.s) * a; cam.x += (tg.x - cam.x) * a; cam.y += (tg.y - cam.y) * a;
             const W = el.offsetWidth, H = el.offsetHeight;
             let tx = W / 2 - cam.x * W * cam.s, ty = H / 2 - cam.y * H * cam.s;
@@ -311,7 +314,8 @@
             if (ended && x < 0.99) { ended = false; endEl.hidden = true; paused = false; if (audio) audio.play().catch(() => {}); paintPlay(); }   // 播完後點進度條＝從那裡接著看
         }
         function finish() { if (shoot) { if (sh && !sh.done) shootEnd(sh.all > 0 ? Math.round(sh.good / sh.all * 100) : 0); return; } ended = true; paused = true; paintPlay(); endEl.hidden = false; }
-        function again() { ended = false; endEl.hidden = true; seek(0); paused = false; if (audio) audio.play().catch(() => {}); else t0 = performance.now(); paintPlay(); }
+        // 再看一次：鏡頭直接回開頭的全景（不從結尾的特寫一路甩回來）、舞從頭排
+        function again() { ended = false; endEl.hidden = true; Object.assign(cam, { s: 1, x: 0.5, y: 0.5 }); lastK = null; if (room && room.replan) room.replan(); seek(0); paused = false; if (audio) audio.play().catch(() => {}); else t0 = performance.now(); paintPlay(); }
         root.querySelector('.rmv-play').addEventListener('click', togglePlay);
         root.querySelector('.rmv-again').addEventListener('click', again);
         root.querySelectorAll('.rmv-close').forEach(b => b.addEventListener('click', close));

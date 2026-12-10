@@ -133,7 +133,17 @@
         });
         return { bpm: 120, steps };
     }
-    // 那段的鏡頭：0 自動＝回 null 交給 MV 原本的運鏡；pos(id)→{x,y}（畫面比例）
+    // 跟拍唱歌的人＝拍上半身（12-11）：照人的身高 h 放大到框住頭到腰、對著胸口；幾個人一起唱就放大到剛好框住他們全部的上半身。
+    //   pos(id)→{x,y 身體中間,h 身高}（畫面比例，OS_RAW_OFFICE 的 posOf 那種）；沒給身高回 null（呼叫的照舊用自己的）。close＝特寫，再近一點只到胸口
+    function upperOf(list, pos, close) {
+        const ps = list.map(pos).filter(p => p && p.h > 0);
+        if (!ps.length) return null;
+        const h = ps.reduce((a, p) => a + p.h, 0) / ps.length;
+        const xs = ps.map(p => p.x), x = xs.reduce((a, v) => a + v, 0) / xs.length, y = ps.reduce((a, p) => a + p.y, 0) / ps.length - h * (close ? 0.18 : 0.13);
+        const sUp = 1 / ((close ? 0.8 : 1.1) * h), sW = 1 / (Math.max(...xs) - Math.min(...xs) + 0.6 * h);   // 畫面 3:2，人寬約身高×0.9 → 換成寬的比例×0.6
+        return { s: clamp(Math.min(sUp, sW), 1.2, 2.8), x, y };   // 最多 2.8 倍：小人烤好的格子和場景圖再放大就糊了
+    }
+    // 那段的鏡頭：0 自動＝回 null 交給 MV 原本的運鏡；pos(id)→{x,y,h}（畫面比例）
     function camTarget(block, sec, ids, faceId, pos, t) {
         const b = secOf(block, sec), mode = b ? (b.cam | 0) : 0;
         if (!mode) return null;
@@ -141,8 +151,10 @@
         if (mode === 4) { const h = b.hand || [0.5, 0.55, 1.6]; return { s: clamp(h[2], 1, 2.6), x: h[0], y: h[1] }; }
         if (mode === 1) { const p = avg(ids); return { s: 1.12, x: p.x + Math.sin((t || 0) * 0.3) * 0.04, y: p.y }; }
         const c = b.c && ids.includes(b.c) ? b.c : (sec.k === 'ch' || !Array.isArray(sec.sing)) ? (faceId && ids.includes(faceId) ? faceId : ids[0]) : sec.sing[0];
-        if (mode === 3) { const p = avg([c]); return { s: 2.3, x: p.x, y: p.y }; }
-        const who = Array.isArray(sec.sing) ? sec.sing.filter(id => ids.includes(id)) : ids, p = avg(who.length ? who : [c]);
+        if (mode === 3) { const u = upperOf([c], pos, true); if (u) return u; const p = avg([c]); return { s: 2.3, x: p.x, y: p.y }; }
+        const who = Array.isArray(sec.sing) ? sec.sing.filter(id => ids.includes(id)) : ids;
+        const u = upperOf(who.length ? who : [c], pos, false); if (u) return u;
+        const p = avg(who.length ? who : [c]);
         return { s: who.length === 1 ? 2.1 : 1.45, x: p.x, y: p.y };
     }
     function sceneOf(block) { const id = block && block.scene && block.scene.id; return SCENES.find(x => x.id === id) || (id === 'gen' ? { id: 'gen', name: '這首歌的場景' } : SCENES[0]); }
@@ -191,7 +203,7 @@
     <div class="rmb-chips" data-s="cams" hidden></div>
   </div>
   <button type="button" class="rmb-cliptab" data-a="clip">${fa('fa-clipboard')}場記本</button>
-  <div class="rmb-clip">${ART ? `<img class="rmb-clip-img" src="${ART}mv_clip.webp" alt="" draggable="false">` : ''}
+  <div class="rmb-clip"><i class="rmb-nail" aria-hidden="true"></i><i class="rmb-nail" aria-hidden="true"></i><i class="rmb-nail" aria-hidden="true"></i><i class="rmb-nail" aria-hidden="true"></i>
     <div class="rmb-paper">
       <h3>場記本</h3>
       <label class="rmb-sel"><span>場景</span><select data-s="scene" aria-label="MV 場景">${SCENES.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}<option value="gen">這首歌生成的</option></select></label>
@@ -246,7 +258,7 @@
             const f = posAt(block, secs, cur, ids, faceId), b = secOf(block, secs[cur]);
             const corner = [[0, 0], [1, 0], [1, 1], [0, 1]].map(q => PX(toFrac(q)));
             el('polygon', { points: corner.map(q => q.join(',')).join(' '), fill: '#f5d27a08', stroke: '#f5d27a', 'stroke-opacity': 0.25, 'stroke-dasharray': '6 6', 'vector-effect': 'non-scaling-stroke' }, paths);
-            const ct = camTarget(block, secs[cur], ids, faceId, (id) => { const q = toFrac(f[id]); return { x: q.x, y: q.y - tall(q.y) * 0.5 }; }, 0) || { s: 1.12, x: 0.5, y: 0.5 };
+            const ct = camTarget(block, secs[cur], ids, faceId, (id) => { const q = toFrac(f[id]), h = tall(q.y); return { x: q.x, y: q.y - h * 0.55, h }; }, 0) || { s: 1.12, x: 0.5, y: 0.5 };
             const lens = [430, 0.66 * SY], tx = clamp(ct.x, 0.04, 0.96) * SX, ty = clamp(ct.y, 0.1, 0.9) * SY, w = 260 / clamp(ct.s || 1.12, 1, 2.6);
             el('polygon', { points: `${lens[0]},${lens[1]} ${tx - w},${ty} ${tx + w},${ty}`, fill: '#f5d27a', opacity: 0.13 }, paths);
             el('polygon', { points: `${lens[0]},${lens[1]} ${tx - w},${ty} ${tx + w},${ty}`, fill: 'none', stroke: '#f5d27a', 'stroke-opacity': 0.5, 'vector-effect': 'non-scaling-stroke' }, paths);
@@ -279,9 +291,10 @@
                 const p = toFrac(f[id]), h = tall(p.y);
                 return `<span class="rmb-cam-man${sing.includes(id) ? ' is-sing' : ''}${id === c ? ' is-c' : ''}" style="--x:${(p.x * 100).toFixed(2)}%;--y:${(p.y * 100).toFixed(2)}%;--h:${(h * 100).toFixed(2)}%;--c:${col(id)}"><i>${esc(short(id))}</i></span>`;
             }).join('');
-            const ct = camTarget(block, s, ids, faceId, (id) => { const p = toFrac(f[id]), h = tall(p.y); return { x: p.x, y: p.y - h * 0.55 }; }, 0);
-            const t = ct || (s.k === 'v1' || s.k === 'v2' ? (() => { const w = sing.length ? sing : ids, ps = w.map(id => { const p = toFrac(f[id]); return { x: p.x, y: p.y - tall(p.y) * 0.55 }; }); return { s: w.length === 1 ? 2.1 : 1.45, x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: ps.reduce((a, p) => a + p.y, 0) / ps.length }; })() : { s: 1.12, x: 0.5, y: 0.55 });
-            const sc = clamp(t.s, 1, 2.6), tx = clamp(0.5 - t.x * sc, 1 - sc, 0), ty = clamp(0.5 - t.y * sc, 1 - sc, 0);
+            const posH = (id) => { const p = toFrac(f[id]), h = tall(p.y); return { x: p.x, y: p.y - h * 0.55, h }; };
+            const ct = camTarget(block, s, ids, faceId, posH, 0);
+            const t = ct || (s.k === 'v1' || s.k === 'v2' ? upperOf(sing.length ? sing : ids, posH, false) : null) || { s: 1.12, x: 0.5, y: 0.55 };   // 自動的主歌＝跟唱的人，跟 MV 那邊同一種拍法（上半身）
+            const sc = clamp(t.s, 1, 2.8), tx = clamp(0.5 - t.x * sc, 1 - sc, 0), ty = clamp(0.5 - t.y * sc, 1 - sc, 0);
             camIn.style.setProperty('--s', sc.toFixed(3)); camIn.style.setProperty('--tx', (tx * 100).toFixed(2) + '%'); camIn.style.setProperty('--ty', (ty * 100).toFixed(2) + '%');
             const b = secOf(block, s), mode = b ? (b.cam | 0) : 0, auto = s.k === 'v1' || s.k === 'v2' ? '跟唱的人' : '全景';
             $('camcap').textContent = mode ? CAMS[mode] : '自動（' + auto + '）';
@@ -385,6 +398,6 @@
         return { close, get _block() { return block; }, get _secs() { return secs; } };   // _block、_secs：測試用
     }
 
-    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, checks, score, sceneOf, posAt, open };
+    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, checks, score, sceneOf, posAt, open };
     if (win !== window) window.OS_RAW_MVBLOCK = win.OS_RAW_MVBLOCK;
 })();
