@@ -410,6 +410,16 @@
 }
 .acg-ex-trait.is-on { background: var(--acg-accent); border-color: var(--acg-accent); color: var(--acg-bg); }
 .acg-ex-trait:disabled { cursor: default; opacity: .6; }
+/* 空白臉（先用 Nano 擦五官）：選金鑰那一列；選了就不畫嘴和眼睛小圈（位置照畫回來的五官自己找） */
+.acg-ex-nanobox[hidden] { display: none; }
+.acg-ex-nano-in { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.acg-ex-nano-in .acg-ex-nano-sel { flex: 1 1 14em; }
+.acg-ex-nano-key {
+    flex: 1 1 14em; min-width: 0; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid var(--acg-line); background: var(--acg-card); color: var(--acg-ink); font-size: 16px; font-family: inherit;
+}
+.acg-ex-nano-key[hidden] { display: none; }
+.acg-ex.is-blank .acg-ex-mouth { display: none !important; }
 .acg-ex-foot { display: flex; justify-content: center; }
 .acg-ex-go { min-width: 200px; }
 .acg-ex-out:empty { display: none; }

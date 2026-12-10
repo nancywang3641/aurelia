@@ -5,9 +5,10 @@
 //   表情：臉裁下來（跟 ComfyUI 那條同一個圈、同一種裁法）排成 3×3，中間那格叫它不准動，一通畫完七個
 //         → 找黑線切九格 → 每格拿臉外面（頭髮、耳朵、衣領、背景）跟原圖比，量它挪了多少、放大多少，拉回原位
 //         → 臉圈外面那一圈的顏色照原圖對齊 → 只換臉圈裡的顏色，透明度一律照原圖，身體一個點都不碰。
+//   空白臉（12-11，選了 Nano 金鑰才走）：先擦掉五官成空白皮膚，表情、講話眨眼都只貼跟空白臉不一樣的點，見下面 makeBlank。
 //   動嘴、閉眼：第二通 3×4（直的），每張圖（預設、各表情）一排三格：左＝嘴微張、中＝嘴張開、右＝閉眼；
 //         只拿嘴那一小塊、兩隻眼睛那一塊（位置由圖鑑算好給）。一通最多四張圖（11-05 加閉眼前是 4×3、六張）。
-//   她 11-04 在 參考資料/EXPR_GPT_LAB.js 試過：「比anima準好多...簡直原生圖，anima肉眼看其實有色差」。
+//   11-04 參考資料/EXPR_GPT_LAB.js 試過：比 ComfyUI 那條準、沒有色差。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -329,7 +330,340 @@
         }));
     }
 
+    // ================================================================
+    // 🫥 空白臉（12-11，拆層實驗台 VER 59 試過照搬）
+    //   GPT 整圈換臉有兩個毛病：原本的五官還在底下（新嘴比較小時嘴角露出來）、每張表情的皮膚都是 GPT 各畫各的（換表情時頭微微抖）。
+    //   → 先叫 Nano 把臉那塊的眉毛、眼睛、嘴擦成空白皮膚（一個角色一次），之後每張表情只拿「跟空白臉不一樣的點」貼在空白臉上：
+    //     沒有五官的皮膚每張都是同一份，頭不抖；原本的五官被空白臉蓋掉，不會露。
+    //   講話、眨眼：嘴那半、眼睛那半各切一塊（分界＝眼睛和嘴之間最空的那一列），塊裡的五官連原本那份一起換，舞台照舊疊上去。
+    // ================================================================
+    const BLANK_PROMPT = [
+        'This is a close-up of a character\'s face. Return exactly the same image, the same size, with every pixel in the same position, with only these changes:',
+        '- Remove both eyebrows, both eyes (the whites, irises, highlights, eyelashes and eyelid lines) and the mouth (the lips, the mouth line, teeth and tongue). Also remove any blush, tears or sweat drops.',
+        '- Paint those areas over with the face\'s own skin, with the same soft shading as the skin around them, so the face is smooth blank skin there.',
+        '- Where hair or glasses cover an eye or an eyebrow, keep the hair and the glasses exactly as drawn and only paint the skin behind them.',
+        'Do NOT remove the nose: keep the nose bridge, the nose tip, both nostrils and any nose shading exactly as drawn. Keep everything else exactly as it is: the face outline and jaw, the ears, every strand of the hair and bangs, the neck, the clothes, the background, the lighting and the art style. Do not add anything, do not move or resize anything.',
+    ].join('\n');
+    // 跟空白臉差多少算五官：三色差加起來 BLANK_D0 以下當沒變（GPT 重畫的膚色飄移），BLANK_D0＋BLANK_D1 以上整個拿
+    const BLANK_D0 = 24, BLANK_D1 = 48;
+    const BLANK_Q = 1.35;   // 算的範圍＝臉圈的幾倍（五官、瀏海邊都在裡面）
+
+    // ---------- Nano（Gemini 畫圖）那一通：金鑰從設置裡找 Gemini 原生／Vertex、OpenRouter 那幾組 ----------
+    const NANO_MODEL = 'gemini-nano-banana-3', NANO_OR_MODEL = 'google/gemini-nano-banana-3';
+    const NANO_OWN_KEY = 'acg_nano_own_key', NANO_VPROJ_KEY = 'acg_nano_vertex_proj';
+    const LAB_OWN_KEY = 'sprite_layers_lab_own_key', LAB_VPROJ_KEY = 'sprite_layers_lab_vertex_proj';   // 拆層實驗台在這台存過的，第一次拿來帶
+    const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+    const lsPut = (k, v, zh) => { const A = win.AUI; if (A && A.lsSet) return A.lsSet(k, v, zh); try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+    function nanoOwnKeys() {
+        let o = null;
+        try { o = JSON.parse(lsGet(NANO_OWN_KEY) || 'null'); } catch (e) {}
+        if (!o || typeof o !== 'object') { try { o = JSON.parse(lsGet(LAB_OWN_KEY) || 'null'); } catch (e) {} }
+        return (o && typeof o === 'object') ? o : {};
+    }
+    // 自己貼的一種存一把：Vertex、AI Studio 都是 gemini 格式，但金鑰不通用，分開記
+    const NANO_OWN = [
+        { id: 'own-vertex', name: '自己貼 Vertex 金鑰', kind: 'gemini', slot: 'vertex', url: 'https://aiplatform.googleapis.com' },
+        { id: 'own-gemini', name: '自己貼 Gemini 金鑰（AI Studio）', kind: 'gemini', slot: 'gemini', url: '' },
+        { id: 'own-or', name: '自己貼 OpenRouter 金鑰', kind: 'or', slot: 'or', url: 'https://openrouter.ai/api/v1' },
+    ];
+    function nanoConns() {
+        const out = [];
+        const kindOf = (c) => /openrouter\.ai/i.test(c.url || '') ? 'or'
+            : (c.apiFormat === 'gemini' || /generativelanguage\.googleapis|aiplatform\.googleapis/i.test(c.url || '')) ? 'gemini' : '';
+        const add = (name, c) => {
+            if (!c || !c.key) return;
+            const kind = kindOf(c); if (!kind) return;
+            if (out.some(x => x.key === String(c.key) && x.kind === kind)) return;
+            out.push({ id: kind + '|' + name, name, url: c.url || '', key: String(c.key), kind });
+        };
+        try {
+            const S = win.OS_SETTINGS;
+            if (S) { add('主模型', S.getConfig && S.getConfig()); add('副模型', S.getSecondaryConfig && S.getSecondaryConfig()); }
+            let chs = []; try { chs = JSON.parse(lsGet('os_llm_channels') || '[]'); } catch (e) {}
+            (Array.isArray(chs) ? chs : []).forEach(c => add('通道：' + (c.name || c.model || '未命名'), c));
+            const IM = win.OS_IMAGE_MANAGER, cur = IM && IM.config && IM.config.customApi;
+            if (cur) add('生圖：自訂接口', { url: cur.url, key: cur.apiKey });
+            let nodes = []; try { nodes = JSON.parse(lsGet('os_img_capi_nodes') || '[]'); } catch (e) {}
+            (Array.isArray(nodes) ? nodes : []).forEach(n => n && add('生圖節點：' + (n.name || n.model || '未命名'), { url: n.url, key: n.apiKey }));
+        } catch (e) {}
+        const own = nanoOwnKeys();
+        NANO_OWN.forEach(o => out.push(Object.assign({}, o, { key: String(own[o.slot] || ''), own: true })));
+        return out;
+    }
+    function nanoSetOwn(slot, key) {
+        const o = nanoOwnKeys();
+        if (key) o[slot] = key; else delete o[slot];
+        return lsPut(NANO_OWN_KEY, JSON.stringify(o), '空白臉用的 Nano 金鑰');
+    }
+    function nanoEndpoint(c) {
+        if (!c || !c.key) throw new Error('沒有 Nano 的金鑰');
+        if (c.kind === 'or') return { kind: 'or', url: 'https://openrouter.ai/api/v1/chat/completions', key: c.key, model: NANO_OR_MODEL };
+        const u = String(c.url || '').trim();
+        if (/aiplatform\.googleapis\.com/i.test(u)) {
+            const hostU = (u.match(/^https?:\/\/[^/]+/i) || ['https://aiplatform.googleapis.com'])[0];
+            const pl = u.match(/\/projects\/([^/?#]+)\/locations\/([^/?#]+)/);
+            const proj = pl ? pl[1] : (lsGet(NANO_VPROJ_KEY) || lsGet(LAB_VPROJ_KEY));
+            const scope = proj ? '/projects/' + proj + '/locations/global' : '';
+            return { kind: 'gemini', url: hostU + '/v1' + scope + '/publishers/google/models/' + NANO_MODEL + ':generateContent', key: c.key };
+        }
+        const base = (win.OS_API && win.OS_API.nativeBase) ? win.OS_API.nativeBase('gemini', u || 'https://generativelanguage.googleapis.com') : 'https://generativelanguage.googleapis.com';
+        return { kind: 'gemini', url: base + '/v1beta/models/' + NANO_MODEL + ':generateContent', key: c.key };
+    }
+    // Vertex 的 API 金鑰沒帶專案路徑時，Google 照金鑰的預設地區找模型，新的畫圖模型只開在 global 會回 404（不收錢）：
+    //   從錯誤訊息拿到專案號碼記起來，改 locations/global 再送一次
+    async function nanoFetch(url, init) {
+        const res = await fetch(url, init);
+        if (res.status !== 404 || !/aiplatform\.googleapis\.com\/v1\/publishers\//i.test(url)) return res;
+        const txt = await res.clone().text().catch(() => '');
+        const m = txt.match(/projects\/([^/\s`'"]+)\/locations\/([a-z0-9-]+)\//i);
+        if (!m || m[2] === 'global') return res;
+        lsPut(NANO_VPROJ_KEY, m[1], '空白臉用的 Vertex 專案號碼');
+        return fetch(url.replace(/\/v1\/publishers\//, '/v1/projects/' + m[1] + '/locations/global/publishers/'), init);
+    }
+    // 送一張圖＋一段話，回 { image: dataURL, usage }。OpenRouter 一律串流（不串流時它先墊空白，等太久連線會被切、拿回整個空的）
+    async function nanoCall(conn, png, prompt, size) {
+        if (win.OS_MOCK && win.OS_MOCK.on && win.OS_MOCK.on()) return { image: png, usage: null };
+        const ep = nanoEndpoint(conn), isOr = ep.kind === 'or';
+        try { win.OS_USAGE && win.OS_USAGE.note({ source: isOr ? 'openrouter' : 'gemini', type: 'char' }); } catch (e) {}
+        const body = isOr ? {
+            model: ep.model, modalities: ['image', 'text'], image_config: { image_size: size }, stream: true,
+            messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: png } }] }],
+        } : {
+            contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/png', data: png.split(',')[1] } }, { text: prompt }] }],
+            generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: size } },
+        };
+        const headers = isOr ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ep.key, 'X-Title': 'Aurelia' }
+            : { 'Content-Type': 'application/json', 'x-goog-api-key': ep.key };
+        const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 420000);
+        let res, raw = '', j = null;
+        try {
+            res = await nanoFetch(ep.url, { method: 'POST', signal: ac.signal, headers, body: JSON.stringify(body) });
+            if (isOr && res.ok && res.body) {
+                const rd = res.body.getReader(), dec = new TextDecoder();
+                let buf = '', content = '', images = [], usage = null, err = null, fin = '';
+                const eat = (line) => {
+                    if (!line.startsWith('data:')) return;
+                    const d = line.slice(5).trim(); if (!d || d === '[DONE]') return;
+                    let c; try { c = JSON.parse(d); } catch (e) { return; }
+                    if (c.error) err = c.error;
+                    if (c.usage) usage = c.usage;
+                    const ch = c.choices && c.choices[0]; if (!ch) return;
+                    if (ch.error) err = ch.error;
+                    if (ch.finish_reason) fin = ch.finish_reason;
+                    const dl = ch.delta || ch.message || {};
+                    if (typeof dl.content === 'string') content += dl.content;
+                    if (Array.isArray(dl.images)) images = images.concat(dl.images);
+                };
+                for (;;) {
+                    const r = await rd.read(); if (r.done) break;
+                    buf += dec.decode(r.value, { stream: true });
+                    let k; while ((k = buf.indexOf('\n')) >= 0) { eat(buf.slice(0, k).replace(/\r$/, '')); buf = buf.slice(k + 1); }
+                }
+                eat(buf.trim());
+                j = { choices: [{ message: { content, images }, finish_reason: fin }], usage };
+                if (err) j.error = err;
+            } else {
+                raw = await res.text();
+                try { j = JSON.parse(raw); } catch (e) {}
+            }
+        } catch (e) {
+            throw new Error(e && e.name === 'AbortError' ? 'Nano 等了 7 分鐘沒回' : 'Nano 連線斷了：' + ((e && e.message) || e));
+        } finally { clearTimeout(timer); }
+        const errMsg = j && j.error && (j.error.message || JSON.stringify(j.error));
+        if (!res.ok || errMsg) {
+            let msg = 'Nano 回 ' + res.status + '：' + (errMsg || raw.slice(0, 300));
+            if (/free_tier/i.test(msg) && /limit:\s*0\b/.test(msg)) msg += '（這把是 AI Studio 免費層，畫圖模型額度是 0；換 Vertex 或開帳單）';
+            throw new Error(msg);
+        }
+        let image = '';
+        if (isOr) {
+            const msg = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
+            (msg.images || []).forEach(im => { const u = (im && im.image_url && im.image_url.url) || (im && im.url) || ''; if (!image && /^(data:image\/|https?:)/.test(u)) image = u; });
+        } else {
+            const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+            parts.forEach(p => {
+                if (p.thought || image) return;
+                const d = p.inlineData || p.inline_data;
+                if (d && /^image\//.test(d.mimeType || d.mime_type || '')) image = 'data:' + (d.mimeType || d.mime_type) + ';base64,' + d.data;
+            });
+        }
+        if (!image) {
+            const cand = (j && j.candidates && j.candidates[0]) || {}, ch = (j && j.choices && j.choices[0]) || {};
+            const why = [cand.finishReason, ch.finish_reason, j && j.promptFeedback && j.promptFeedback.blockReason].filter(Boolean).join('／');
+            throw new Error('Nano 沒回圖' + (why ? '（' + why + '）' : ''));
+        }
+        return { image, usage: (j && (j.usageMetadata || j.usage)) || null };
+    }
+
+    // ---------- 空白臉：臉那塊（跟 makeFaces 裁的同一塊）送 Nano 擦五官，拉回原位、校色 ----------
+    //   call＝(png, 提示詞, 大小) → { image, usage }；回 { blank: 畫布（臉那塊那麼大）, rect, usage }
+    async function makeBlank(src, ring, call) {
+        const { w, h } = sizeOf(src);
+        const rect = cropRect(ring, w, h, 1), crop = cropCanvas(src, rect);
+        const big = canvasOf(1024, Math.round(1024 * rect.ch / rect.cw));
+        big.getContext('2d').drawImage(crop, 0, 0, big.width, big.height);
+        const r = await call(big.toDataURL('image/png'), BLANK_PROMPT, '1K');
+        const im = await loadImg(r.image), s = sizeOf(im);
+        const t = register(crop, rect.oval, im, { x: 0, y: 0, w: s.w, h: s.h });
+        const blank = colorMatch(alignedPatch(im, { x: 0, y: 0, w: s.w, h: s.h }, rect.cw, rect.ch, t), crop, rect.oval);
+        return { blank, rect: { L: rect.L, T: rect.T, cw: rect.cw, ch: rect.ch }, usage: r.usage };
+    }
+
+    // 算的那塊（臉圈 BLANK_Q 倍）上的工具：抓圖、臉圈遮罩、空白臉、哪裡是五官
+    function blankKit(w, h, ring, blank, rect) {
+        const ext = ovalHalfOf(ring);
+        const x0 = Math.max(0, Math.floor(ring.cx - ext.w * BLANK_Q)), y0 = Math.max(0, Math.floor(ring.cy - ext.h * BLANK_Q));
+        const x1 = Math.min(w, Math.ceil(ring.cx + ext.w * BLANK_Q)), y1 = Math.min(h, Math.ceil(ring.cy + ext.h * BLANK_Q));
+        const Q = { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) }, N = Q.w * Q.h;
+        const grab = (im, ox, oy) => {
+            const c = canvasOf(Q.w, Q.h), g = c.getContext('2d');
+            g.drawImage(im, (ox || 0) - Q.x, (oy || 0) - Q.y);
+            return g.getImageData(0, 0, Q.w, Q.h);
+        };
+        const rc = canvasOf(Q.w, Q.h), rg = rc.getContext('2d');
+        softOval(rg, ring.cx - Q.x, ring.cy - Q.y, ring.rx, ring.ry, Math.max(rect.cw, rect.ch) * 0.03, ring.rot);   // 跟 compose 貼回去的圈一樣羽化
+        const rd = rg.getImageData(0, 0, Q.w, Q.h).data, RM = new Float32Array(N);
+        for (let i = 0; i < N; i++) RM[i] = rd[i * 4 + 3] / 255;
+        const BQ = grab(blank, rect.L, rect.T);
+        const copy = (I) => new ImageData(new Uint8ClampedArray(I.data), Q.w, Q.h);
+        // 照 a（再乘 wf）把 F 的顏色換進 out，透明度不動
+        const mix = (out, F, a, wf) => {
+            const d = out.data, f = F.data;
+            for (let p = 0; p < N; p++) {
+                let m = a[p]; if (!m) continue; if (wf) m *= wf[p]; if (m <= 0) continue;
+                const i = p * 4; d[i] += (f[i] - d[i]) * m; d[i + 1] += (f[i + 1] - d[i + 1]) * m; d[i + 2] += (f[i + 2] - d[i + 2]) * m;
+            }
+            return out;
+        };
+        const featOf = (F) => {
+            const a = new Float32Array(N), f = F.data, b = BQ.data;
+            for (let p = 0; p < N; p++) {
+                if (RM[p] < 0.01) continue;
+                const i = p * 4, dd = Math.abs(f[i] - b[i]) + Math.abs(f[i + 1] - b[i + 1]) + Math.abs(f[i + 2] - b[i + 2]);
+                a[p] = Math.min(1, Math.max(0, (dd - BLANK_D0) / BLANK_D1));
+            }
+            const s = blur3(a, Q.w, Q.h);   // 零星的雜點淡掉
+            for (let p = 0; p < N; p++) s[p] = Math.min(1, Math.max(0, (s[p] - 0.12) / 0.88)) * RM[p];
+            return s;
+        };
+        return { Q, N, RM, BQ, grab, copy, mix, featOf };
+    }
+    function ovalHalfOf(o) {
+        const t = o.rot || 0, c = Math.cos(t), s = Math.sin(t);
+        return { w: Math.sqrt((o.rx * c) ** 2 + (o.ry * s) ** 2), h: Math.sqrt((o.rx * s) ** 2 + (o.ry * c) ** 2) };
+    }
+    function blur3(a, w, h) {
+        const o = new Float32Array(a.length);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            let t = 0, n = 0;
+            for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; t += a[yy * w + xx]; n++; } }
+            o[y * w + x] = t / n;
+        }
+        return o;
+    }
+    function dilate(a, w, h, r) {   // 每點換成方圓 r 格裡最大的（先橫再直）
+        const t = new Float32Array(a.length), o = new Float32Array(a.length);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            let m = 0; for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) { const v = a[y * w + k]; if (v > m) m = v; }
+            t[y * w + x] = m;
+        }
+        for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
+            let m = 0; for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) { const v = t[k * w + x]; if (v > m) m = v; }
+            o[y * w + x] = m;
+        }
+        return o;
+    }
+
+    // 表情：makeFaces 畫好的整張 → 臉圈裡換成空白臉，只貼這張跟空白臉不一樣的點。faces＝{ 表情: 畫布 }，回同樣形狀
+    function blankFaces(src, ring, blank, rect, faces) {
+        const { w, h } = sizeOf(src), K = blankKit(w, h, ring, blank, rect);
+        const base = K.mix(K.copy(K.grab(src)), K.BQ, K.RM);
+        const out = {};
+        Object.keys(faces).forEach(k => {
+            const I = K.grab(faces[k]);
+            const c = canvasOf(w, h), g = c.getContext('2d');
+            g.drawImage(src, 0, 0);
+            g.putImageData(K.mix(K.copy(base), I, K.featOf(I)), K.Q.x, K.Q.y);
+            out[k] = c;
+        });
+        return out;
+    }
+    // 只有空白臉本身（看用的）：原圖臉圈裡換成空白臉
+    function blankSheet(src, ring, blank, rect) {
+        const { w, h } = sizeOf(src), K = blankKit(w, h, ring, blank, rect);
+        const c = canvasOf(w, h), g = c.getContext('2d');
+        g.drawImage(src, 0, 0);
+        g.putImageData(K.mix(K.copy(K.grab(src)), K.BQ, K.RM), K.Q.x, K.Q.y);
+        return c;
+    }
+    // 講話、眨眼：bases＝[{ img }]（同樣大小，最多四張），一通 GPT 畫回每張的嘴微張、嘴張開、閉眼整張臉，
+    //   再各切成兩塊：box＋half／open（嘴那半）、eye＋shut（眼睛那半）。塊裡＝空白臉＋那個樣子的五官，
+    //   透明度＝原本的五官和新的五官加起來再外擴一點（原本那份一起蓋掉），舞台照舊疊上去
+    async function blankTalk(bases, ring, blank, rect) {
+        if (!bases.length) return [];
+        const cs = cellSize(MOUTH_GRID), { w, h } = sizeOf(bases[0].img);
+        const mrect = cropRect(ring, w, h, cs.w / cs.h);   // 跟 makeMouths 裡裁的同一塊
+        // 小圈換成比臉圈大的圈、切的那塊換成整塊：拿回整張對好位置的臉
+        const wide = { cx: ring.cx, cy: ring.cy, rx: ring.rx * 1.6, ry: ring.ry * 1.6 };
+        if (ring.rot) wide.rot = ring.rot;
+        const box = { x: mrect.L, y: mrect.T, w: mrect.cw, h: mrect.ch };
+        const pats = await makeMouths(bases, ring, wide, box, [wide], box);
+        const K = blankKit(w, h, ring, blank, rect), Q = K.Q, N = K.N;
+        const grow = Math.max(2, Math.round(Math.max(ring.rx, ring.ry) * 0.025));
+        const out = [];
+        for (let q = 0; q < bases.length; q++) {
+            const EQ = K.grab(bases[q].img), BE = K.mix(K.copy(EQ), K.BQ, K.RM), aE = K.featOf(EQ);
+            const F = {}, a = {};
+            for (const s of ['half', 'open', 'shut']) if (pats[q] && pats[q][s]) { F[s] = K.grab(await loadImg(pats[q][s]), box.x, box.y); a[s] = K.featOf(F[s]); }
+            // 眼睛和嘴的分界：四個樣子加起來最空的那一列（臉圈中間偏上到嘴上面之間找）
+            const row = new Float32Array(Q.h);
+            [aE, a.half, a.open, a.shut].forEach(m => { if (m) for (let p = 0; p < N; p++) row[(p / Q.w) | 0] += m[p]; });
+            let best = -1, bv = Infinity;
+            for (let y = 1; y < Q.h - 1; y++) {
+                const v = (y + Q.y + 0.5 - ring.cy) / ring.ry; if (v < -0.3 || v > 0.45) continue;
+                const s = row[y - 1] + row[y] + row[y + 1]; if (s < bv) { bv = s; best = y; }
+            }
+            if (best < 0) best = Math.round(ring.cy - Q.y);
+            const f = Math.max(2, ring.ry * 0.04), up = new Float32Array(N), lo = new Float32Array(N);
+            for (let p = 0; p < N; p++) { const y = (p / Q.w) | 0, u = Math.min(1, Math.max(0, (best + f - y) / (2 * f))); up[p] = u; lo[p] = 1 - u; }
+            const maskOf = (m2, half) => {
+                const m = new Float32Array(N);
+                for (let p = 0; p < N; p++) m[p] = Math.max(aE[p], m2 ? m2[p] : 0);
+                const d = blur3(dilate(m, Q.w, Q.h, grow), Q.w, Q.h);
+                for (let p = 0; p < N; p++) d[p] = Math.min(1, d[p] * 1.5) * half[p] * K.RM[p];
+                return d;
+            };
+            const bbox = (ms) => {
+                let bx0 = Q.w, by0 = Q.h, bx1 = -1, by1 = -1;
+                ms.forEach(m => { for (let p = 0; p < N; p++) if (m[p] > 0.004) { const x = p % Q.w, y = (p / Q.w) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; } });
+                return bx1 < 0 ? null : { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 };
+            };
+            const patch = (F2, a2, m, b) => {
+                const C = K.mix(K.copy(BE), F2, a2), c = canvasOf(b.w, b.h), g = c.getContext('2d');
+                const id = g.createImageData(b.w, b.h), d = id.data, s = C.data;
+                for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+                    const p = (y + b.y) * Q.w + (x + b.x), i = p * 4, o = (y * b.w + x) * 4;
+                    d[o] = s[i]; d[o + 1] = s[i + 1]; d[o + 2] = s[i + 2]; d[o + 3] = Math.round(m[p] * s[i + 3]);
+                }
+                g.putImageData(id, 0, 0);
+                return c.toDataURL('image/png');
+            };
+            const r = { split: best + Q.y };
+            if (F.half && F.open) {
+                const mh = maskOf(a.half, lo), mo = maskOf(a.open, lo), b = bbox([mh, mo]);
+                if (b) { r.box = { x: b.x + Q.x, y: b.y + Q.y, w: b.w, h: b.h }; r.half = patch(F.half, a.half, mh, b); r.open = patch(F.open, a.open, mo, b); }
+            }
+            if (F.shut) {
+                const ms = maskOf(a.shut, up), b = bbox([ms]);
+                if (b) { r.eye = { x: b.x + Q.x, y: b.y + Q.y, w: b.w, h: b.h }; r.shut = patch(F.shut, a.shut, ms, b); }
+            }
+            out.push(r);
+        }
+        return out;
+    }
+
     win.OS_EXPR_GRID = { makeFaces, makeMouths, facePrompt, mouthPrompt, MOUTH_PER_CALL, FACE_CELLS,
-        _test: { cropRect, cellBox, cellSize, makeMother, findCuts, register, FACE_GRID, MOUTH_GRID } };
+        makeBlank, blankFaces, blankSheet, blankTalk, nanoConns, nanoCall, nanoSetOwn, BLANK_PROMPT,
+        _test: { cropRect, cellBox, cellSize, makeMother, findCuts, register, FACE_GRID, MOUTH_GRID, blankKit } };
     if (window !== win) window.OS_EXPR_GRID = win.OS_EXPR_GRID;
 })();
