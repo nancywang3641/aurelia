@@ -592,7 +592,8 @@
         const p = partsOf(song, true), cen = p && p.center;
         const one = (m, i) => `<figure class="rsd-pol${m.id === cen ? ' is-center' : ''}" data-pol="${S.esc(m.id)}" style="--r:${[-5, 4, -2, 6, -4, 3][i % 6]}deg;--z:${10 - i}"><span class="rsd-pol-pic"><b>${S.esc(m.name.slice(-1))}</b></span><figcaption>${S.esc(m.name)}</figcaption></figure>`;
         const half = Math.ceil(ms.length / 2);
-        return [`<div class="rsd-pols is-l">${ms.slice(0, half).map(one).join('')}</div>`, `<div class="rsd-pols is-r">${ms.slice(half).map((m, i) => one(m, i + half)).join('')}</div>`];
+        const n3 = half >= 3 ? ' is-n3' : '';
+        return [`<div class="rsd-pols is-l${n3}">${ms.slice(0, half).map(one).join('')}</div>`, `<div class="rsd-pols is-r${n3}">${ms.slice(half).map((m, i) => one(m, i + half)).join('')}</div>`];
     }
     function paintPols() {
         if (!S || !S.faceOf) return;
