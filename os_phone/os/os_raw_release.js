@@ -41,10 +41,14 @@
         wrap.className = 'rrl-host';
         wrap.innerHTML = `<div id="rrlRoot" class="rrl" data-scene="${state.desk}">
   <header class="rrl-top">
-    <button type="button" class="rrl-back" data-rrl="close" aria-label="關閉">${fa('fa-arrow-left')}</button>
-    <span class="rrl-top-sep" aria-hidden="true"></span>
-    <span class="rrl-brand">素顏企劃 RAW</span>
-    <div class="rrl-top-right"><span class="rrl-vocalist-btn">${fa('fa-compact-disc')}<span>《${esc(title)}》${center && n > 1 ? '・中心位：' + esc(center.name) : ''}</span></span></div>
+    <button type="button" class="rrl-back" data-rrl="close" aria-label="回抽屜">${fa('fa-arrow-left')}<span>回抽屜</span></button>
+    <div class="rrl-plaque">
+      <p class="rrl-plaque-t">${fa('fa-compact-disc')}實體 CD《${esc(title)}》${center && n > 1 ? '・中心位 ' + esc(center.name) : ''}</p>
+      <nav class="rrl-steps" aria-label="實體 CD 流程">
+        <span class="rrl-steps-ink" aria-hidden="true"></span>
+        ${STEP_ORDER.map((d, k) => `${k ? '<i class="rrl-step-line" aria-hidden="true"></i>' : ''}<button type="button" data-desk="${d}" class="rrl-tab-btn"><span class="rrl-tab-inner"><b class="rrl-tab-no">${k + 1}</b><span class="rrl-tab-name">${STEP_META[d].name}</span></span></button>`).join('')}
+      </nav>
+    </div>
   </header>
   <div class="rrl-viewport">
     <div class="rrl-bgvec" aria-hidden="true">
@@ -158,10 +162,6 @@
       </section>
     </main>
   </div>
-  <nav class="rrl-steps" aria-label="實體 CD 流程">
-    <span class="rrl-steps-ink" aria-hidden="true"></span>
-    ${STEP_ORDER.map(d => `<button type="button" data-desk="${d}" class="rrl-tab-btn"><span class="rrl-tab-inner"><span class="rrl-tab-name">${STEP_META[d].name}</span></span></button>`).join('')}
-  </nav>
 </div>`;
         host.appendChild(wrap);
         const root = wrap.firstElementChild, $ = (id) => root.querySelector('#' + id);

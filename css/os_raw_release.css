@@ -1815,3 +1815,33 @@
 .rrl-vocalist-btn > span { max-width: 46cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 手機上歌名＋中心位一行放不下：截斷，不換行把頂列撐高 */
 /* 小卡背面寫好的話用跟錄音室同一套筆跡字（芫荽，os_raw_studio.css 開頭載） */
 .rrl-host .rrl-pc-msg, .rrl-host .rrl-pc-sign { font-family: 'Iansui', var(--rawa-hand, serif); }
+
+/* ── 12-11 頂列改成遊戲標題牌：底部那條網頁式分頁拿掉，三步搬到上面正中間（菱形節點連線，走過的金、現在的亮紅）；
+   左上返回改成跟遊戲主頁鈕同長相的「回抽屜」藥丸。分頁鈕照舊 data-desk，切頁程式不動 */
+.rrl .rrl-top { position: relative; justify-content: center; min-height: 76px; padding: 8px 16px 6px; background: linear-gradient(180deg, #140b19f2, #140b1900); border-bottom: 0; }
+.rrl .rrl-back { position: absolute; left: 12px; top: 9px; width: auto; height: 44px; margin: 0; padding: 0 18px 0 14px; gap: 8px; border-radius: 22px; border: 1px solid #f0cc8b8c; background: #27172fee; color: var(--rrl-cream); font-family: var(--rrl-serif); font-size: 17px; letter-spacing: .1em; box-shadow: 0 4px 14px #0009; }
+.rrl .rrl-back:hover { border-color: #f0cc8b; background: #3a2140f2; }
+.rrl-plaque { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 26px 8px; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); background: linear-gradient(180deg, #2a1830, #1d1124); box-shadow: inset 0 0 0 1px #f0cc8b55; }
+.rrl-plaque-t { margin: 0; display: flex; align-items: center; gap: 6px; font-family: var(--rrl-serif); font-size: 12px; letter-spacing: .12em; color: #f0cc8bcc; white-space: nowrap; }
+.rrl .rrl-plaque .rrl-steps { min-height: 0; padding: 0; gap: 0; background: none; }
+.rrl .rrl-plaque .rrl-steps-ink { display: none; }
+.rrl .rrl-plaque .rrl-tab-btn { min-width: 0; height: auto; padding: 2px 6px; border-radius: 0; background: none; color: #b4979a; }
+.rrl .rrl-plaque .rrl-tab-btn::after { display: none; }
+.rrl .rrl-plaque .rrl-tab-inner { flex-direction: row; align-items: center; gap: 7px; }
+.rrl .rrl-plaque .rrl-tab-no { display: grid; place-items: center; width: 22px; height: 22px; rotate: 45deg; border: 1.5px solid #8a6a72; background: #1d1124; color: transparent; font-size: 0; }
+.rrl .rrl-plaque .rrl-tab-name { font-family: var(--rrl-serif); font-size: 16px; letter-spacing: .12em; }
+.rrl .rrl-plaque .rrl-tab-btn:hover { background: none; color: var(--rrl-cream); }
+.rrl .rrl-plaque .rrl-tab-btn.is-done { color: #e9cfa0; }
+.rrl .rrl-plaque .rrl-tab-btn.is-done .rrl-tab-no { border-color: #f0cc8b; background: #f0cc8b; }
+.rrl .rrl-plaque .rrl-tab-btn.is-active { color: #fff3dc; background: none; }
+.rrl .rrl-plaque .rrl-tab-btn.is-active .rrl-tab-no { border-color: #ff8a73; background: #e85d4a; box-shadow: 0 0 10px #e85d4a; }
+.rrl-step-line { width: 34px; height: 2px; margin: 0 2px; background: linear-gradient(90deg, #8a6a72, #f0cc8b66); }
+/* 沒封面時那格縮圖別撐滿（.rrl-noart 後面那條 100% 會蓋掉縮圖的 108px，發行頁的字被擠成直排） */
+.rrl-release-thumb.rrl-noart { width: 108px; height: 108px; }
+@media (max-width: 760px) {
+  .rrl .rrl-top { min-height: 108px; padding-top: 58px; }
+  .rrl-plaque { padding: 4px 18px 6px; }
+  .rrl .rrl-plaque .rrl-tab-name { font-size: 14px; }
+  .rrl-step-line { width: 16px; }
+  .rrl .rrl-plaque .rrl-tab-btn { flex: none; }
+}
