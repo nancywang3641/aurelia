@@ -184,6 +184,8 @@
             ink.style.setProperty('--ix', `${active.offsetLeft}px`); ink.style.setProperty('--iw', `${active.offsetWidth}px`);
         }
         const pack = () => R.CD_PACKS.find(p => p.id === state.packId) || R.CD_PACKS[1];
+        const unit = (p) => R.cdUnitCost ? R.cdUnitCost(p) : p.cost;   // 每盒成本＝規格＋小卡材質（錄音室小卡頁挑的）
+        const matNote = () => { const c = R.cardsOf && R.cardsOf(), m = c && R.cardMat ? R.cardMat() : null; return m ? `・小卡${m.name}${m.cost ? ' +ℛ ' + m.cost : ''}` : ''; };
 
         // ── 驗貨：成員小卡（照小樣的牌組，照片換成錄音室做好的小卡；沒做過就用封面）、禮盒內容
         function renderPhotocards() {
@@ -209,7 +211,7 @@
         }
         function renderBoxInclusions() {
             const p = pack();
-            $('boxRuleBadge').textContent = `目前版本：${p.name}（單張成本 ℛ ${p.cost}・話題加成 ×${p.hype.toFixed(2)}）`;
+            $('boxRuleBadge').textContent = `目前版本：${p.name}（單張成本 ℛ ${unit(p)}${matNote()}・話題加成 ×${p.hype.toFixed(2)}）`;
             $('boxGrid').innerHTML = BOX_ITEMS.map(item => {
                 const inc = p.tier >= item.minTier;
                 return `<div class="rrl-box-item${inc ? '' : ' is-locked'}"><div class="rrl-box-item-head"><span>${item.name}</span><span class="rrl-box-tag">${inc ? '已收錄' : item.badge}</span></div><div class="rrl-box-desc">${item.desc}</div></div>`;
@@ -315,7 +317,7 @@
             const grid = $('packGrid');
             grid.innerHTML = R.CD_PACKS.map(p => `<button type="button" class="rrl-pack-opt${state.packId === p.id ? ' is-active' : ''}" data-pack="${p.id}">
   <span class="rrl-pack-badge">PICK</span><span class="rrl-spec ${PACK_LOOK[p.id]}" aria-hidden="true"></span><span class="rrl-pack-name">${p.name}</span>
-  <span class="rrl-pack-incl">${p.incl}</span><span class="rrl-pack-meta"><span>成本 ℛ ${p.cost}</span><span>話題 ×${p.hype.toFixed(2)}</span></span></button>`).join('');
+  <span class="rrl-pack-incl">${p.incl}</span><span class="rrl-pack-meta"><span>成本 ℛ ${unit(p)}</span><span>話題 ×${p.hype.toFixed(2)}</span></span></button>`).join('');
             if (animatePick && canAnimate()) {
                 const picked = grid.querySelector('.rrl-pack-opt.is-active');
                 if (picked) picked.animate([{ transform: 'rotate(-8deg) translateY(-26px) scale(1.18)' }, { transform: 'rotate(-2deg) translateY(-12px) scale(1.04)' }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
@@ -324,18 +326,18 @@
         }
         function priceToDeg(price, cost) { const r = price / Math.max(1, cost), c = Math.max(0.8, Math.min(3.6, r)); return -85 + ((c - 0.8) / 2.8) * 170; }
         function updatePricing() {
-            const p = pack(), margin = state.price - p.cost, priceEl = $('priceDisplay');
+            const p = pack(), cost = unit(p), margin = state.price - cost, priceEl = $('priceDisplay');
             if (state.price !== lastPriceShown) {
                 rollNumber(priceEl, lastPriceShown, state.price, v => `ℛ ${v}`, 220); lastPriceShown = state.price;
                 const now = performance.now();
                 if (canAnimate() && now - tagSwingAt > 140) { tagSwingAt = now; $('priceTag').animate([{ transform: 'rotate(-5deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(-1deg)' }, { transform: 'none' }], { duration: 560, easing: 'ease-out' }); }
             } else priceEl.textContent = `ℛ ${state.price}`;
-            $('costMarginText').textContent = `成本 ℛ ${p.cost} ・ 毛利 ${margin >= 0 ? '+ℛ ' + margin : '-ℛ ' + Math.abs(margin)}`;
-            $('demandNeedle').style.setProperty('--deg', `${priceToDeg(state.price, p.cost).toFixed(1)}deg`);
+            $('costMarginText').textContent = `成本 ℛ ${cost} ・ 毛利 ${margin >= 0 ? '+ℛ ' + margin : '-ℛ ' + Math.abs(margin)}`;
+            $('demandNeedle').style.setProperty('--deg', `${priceToDeg(state.price, cost).toFixed(1)}deg`);
             const hint = $('demandHint'), prev = hint.textContent;
             if (margin <= 0) { hint.textContent = '賠本倒貼'; hint.className = 'rrl-demand is-bad'; }
-            else if (state.price <= p.cost * 1.9) { hint.textContent = '定價親民・好賣'; hint.className = 'rrl-demand is-good'; }
-            else if (state.price <= p.cost * 2.8) { hint.textContent = '利潤均衡'; hint.className = 'rrl-demand is-mid'; }
+            else if (state.price <= cost * 1.9) { hint.textContent = '定價親民・好賣'; hint.className = 'rrl-demand is-good'; }
+            else if (state.price <= cost * 2.8) { hint.textContent = '利潤均衡'; hint.className = 'rrl-demand is-mid'; }
             else { hint.textContent = '偏貴・靠死忠粉'; hint.className = 'rrl-demand is-bad'; }
             if (prev && prev !== hint.textContent) punch(hint, 1.25, 360);
         }
@@ -360,7 +362,7 @@
             rollNumber(net, 0, r.net, v => `${v >= 0 ? '+ℛ ' : '-ℛ '}${Math.abs(v).toLocaleString()}`, 900);
             rollNumber(fans, 0, r.fans, v => `+${v.toLocaleString()}`, 900);
             const P = R.CD_PACKS.find(x => x.id === r.pack) || pack(), M = R.CD_PROMOS.find(x => x.id === r.promo) || R.CD_PROMOS[0];
-            $('resSummary').textContent = `「${P.name}」搭配「${M.name}」，首週賣出 ${r.sales.toLocaleString()} 張；唱片行和通路抽成 ${Math.round(R.CD_CHANNEL_CUT * 100)}%，公司實拿已結算進帳本。`;
+            $('resSummary').textContent = `「${P.name}」搭配「${M.name}」，首週賣出 ${r.sales.toLocaleString()} 張；唱片行和通路抽成 ${Math.round(R.CD_CHANNEL_CUT * 100)}%，公司實拿已結算進帳本。${r.cardsPrinted ? `盒裡一共塞了 ${r.cardsPrinted.toLocaleString()} 張${(R.CARD_MATS.find(x => x.id === r.mat) || {}).name || ''}小卡。` : ''}`;
             punch($('resGrade'), 1.35, 520);
         }
         function publishSingle() {

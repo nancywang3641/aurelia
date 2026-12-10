@@ -2049,14 +2049,15 @@
     function cardSheet() {
         const R = S.R;
         if (!R.cardsOf) return;
-        setAct(8);
+        setAct(8); S.pcx = null;
         const st = R.get(), c = R.cardsOf(), sg = R.single ? R.single() : {}, cos = R.costume ? R.costume() : null;
         triSay(c ? '小卡印好了。點一張翻背面。要重拍就再按一次。' : cos ? `小卡一人一張，穿「${cos.name}」拍。` : '還沒定裝，拍出來會是平常的衣服。要先定裝就回抽屜。');
         const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0);
         const title = (sg.main && sg.main.title) || '首張單曲', notes = R.cardNotes ? R.cardNotes() : {}, miss = c && R.cardNotesMissing ? R.cardNotesMissing() : [];
         const noteBtn = c && S.cardWrite && miss.length ? `<button type="button" class="rsd-go is-ghost" data-go="pcnote">${S.fa('fa-pen-nib')}${miss.length < n ? '補寫背面' : '寫背面'}（1 通）</button>` : '';
         stage(`<div class="rsd-pcs">
-  <div class="rsd-pc-row" data-s="pcs">${st.members.map(m => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}</div>
+  <div class="rsd-pc-row" data-s="pcs" data-mat="${c && R.cardMat ? R.cardMat().id : 'gloss'}">${st.members.map(m => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}</div>
+  ${c && R.CARD_MATS ? `<div class="rsd-pc-mats"><span>小卡材質</span>${R.CARD_MATS.map(x => `<button type="button" class="rsd-pc-chip${R.cardMat().id === x.id ? ' is-on' : ''}" data-pcmat="${x.id}">${S.esc(x.name)}<small>${x.cost ? '每盒 +ℛ' + x.cost : '不加錢'}</small></button>`).join('')}</div>` : ''}
   <small class="rsd-cos-note" data-s="pcnote"></small>
   <div class="rsd-row">${S.cardShoot ? `<button type="button" class="rsd-go is-ghost" data-go="pcgpt">${S.fa('fa-camera')}${c && c.mode === 'gpt' ? '重拍' : '拍小卡'}（${calls} 通）</button>` : ''}<button type="button" class="rsd-go is-ghost" data-go="pcdoll">${S.fa('fa-person')}用小人拍（不花錢）</button>${noteBtn}<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
 </div>`);
@@ -2068,6 +2069,53 @@
         if (!note || !note.text) return `<span class="rsd-pc-b"><em>RAW</em><b>${S.esc(title)}</b><small>${S.esc(m.name)}</small></span>`;
         const d = DOODLE_FA[note.doodle];
         return `<span class="rsd-pc-b is-note"><i class="rsd-pc-hd">RAW · ${S.esc(title)}</i><span class="rsd-pc-msg">${S.esc(note.text)}</span><span class="rsd-pc-sign">${S.esc(note.sign || m.name)}${d ? S.fa(d) : ''}</span></span>`;
+    }
+    // 點一張＝推到前面放大（從原本的位置飛過來）；摸它會跟著轉、材質的光跟著走；點大卡翻面，點外面或 ✕ 飛回去
+    function pcShow(btn) {
+        if (S.pcx && S.pcx.ov.isConnected) return;
+        const host = S.el.querySelector('[data-s="stage"]'), row = btn.closest('.rsd-pc-row');
+        if (!host) return;
+        const ov = document.createElement('div');
+        ov.className = 'rsd-pcx';
+        ov.innerHTML = `<button type="button" class="rsd-pcx-close" aria-label="放回去">${S.fa('fa-xmark')}</button><div class="rsd-pcx-card rsd-pc" data-mat="${S.esc((row && row.dataset.mat) || 'gloss')}">${btn.innerHTML}</div><small class="rsd-pcx-tip">點卡片翻面</small>`;
+        host.appendChild(ov);
+        const card = ov.querySelector('.rsd-pcx-card');
+        if (btn.classList.contains('is-flip')) card.classList.add('is-flip');
+        S.pcx = { ov, card, from: btn };
+        const a = btn.getBoundingClientRect(), z = card.getBoundingClientRect();
+        if (a.width && z.width && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            card.style.setProperty('--fx', `${(a.left + a.width / 2) - (z.left + z.width / 2)}px`);
+            card.style.setProperty('--fy', `${(a.top + a.height / 2) - (z.top + z.height / 2)}px`);
+            card.style.setProperty('--fs', (a.width / z.width).toFixed(3));
+            card.classList.add('is-from');
+            void card.offsetWidth;
+        }
+        btn.classList.add('is-out');
+        requestAnimationFrame(() => { ov.classList.add('is-on'); card.classList.remove('is-from'); });
+    }
+    function pcHide() {
+        const x = S && S.pcx;
+        if (!x) return;
+        S.pcx = null;
+        const done = () => { x.ov.remove(); x.from.classList.remove('is-out'); };
+        if (!x.from.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+        x.card.style.setProperty('--rx', '0deg'); x.card.style.setProperty('--ry', '0deg');
+        x.ov.classList.remove('is-on'); x.card.classList.add('is-from');
+        setTimeout(done, 420);
+    }
+    function pcTilt(el, e) {
+        const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / (r.width || 1), y = (e.clientY - r.top) / (r.height || 1);
+        if (x < 0 || x > 1 || y < 0 || y > 1) return;
+        el.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); el.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+        const k = el.classList.contains('rsd-pcx-card') ? 18 : 10;
+        el.style.setProperty('--ry', ((x - 0.5) * k).toFixed(1) + 'deg'); el.style.setProperty('--rx', ((0.5 - y) * k).toFixed(1) + 'deg');
+    }
+    function pcMat(id) {
+        const m = S.R.setCardMat && S.R.setCardMat(id);
+        if (!m) return;
+        const row = S.el.querySelector('.rsd-pc-row'); if (row) row.dataset.mat = m.id;
+        S.el.querySelectorAll('[data-pcmat]').forEach(b => b.classList.toggle('is-on', b.dataset.pcmat === m.id));
+        triSay(m.id === 'holo' ? '雷射膜，粉絲最愛，壓片廠說每盒多 15。' : m.id === 'glitter' ? '閃粉，拿起來會亮一點。' : m.id === 'matte' ? '霧面，不反光，最省。' : '亮面相紙，最常見的那種。');
     }
     async function paintCards() {
         const box = S && S.el.querySelector('[data-s="pcs"]');
@@ -2100,19 +2148,23 @@
         const list = st.members.map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc ? R.costumeDesc(m.id, cId) : '' }));
         const mine = S;
         S.pcBusy = true; S.pcStep = '';
-        S.el.querySelectorAll('[data-go="pcgpt"],[data-go="pcdoll"]').forEach(b => { b.disabled = true; });
-        triSay('攝影棚約好了，一人一張。');
+        S.el.querySelectorAll('[data-go^="pc"]').forEach(b => { b.disabled = true; });
+        triSay('先問問他們這張想怎麼拍。');
         paintCards();
+        let plan = null;
         try {
+            if (S.cardWrite) {   // 第一通：照人設想每張怎麼拍＋背面的話（還不存）；沒想成就不畫，省一通圖
+                S.pcStep = '正在想每張怎麼拍…'; paintCards();
+                plan = (await S.cardWrite(st.members.map(m => m.id), { shot: true })).got;
+                if (S !== mine) return;
+                list.forEach(x => { const p = plan[x.id]; if (p) Object.assign(x, { shot: p.shot, wear: p.wear }); });
+                triSay('拍法想好了，一個一個拍。');
+            }
             const keys = await S.cardShoot(cos ? { name: cos.name, en: cos.en || cos.name } : null, (main && main.title) || 'debut single', list, (t) => { if (S !== mine) return; S.pcStep = t; const n = S.el.querySelector('[data-s="pcnote"]'); if (n) n.textContent = t; });
             if (S !== mine) return;
             const r = R.setCards('gpt', keys);
-            triSay(r.first ? '小卡印好了，粉絲那邊已經在問了。' : '重拍好了。');
-            if (S.cardWrite) {   // 照片好了再一通寫背面；沒寫成照片照樣留著，之後按「補寫背面」
-                S.pcStep = '照片好了，正在請他們寫背面…'; paintCards();
-                try { await S.cardWrite(st.members.map(m => m.id)); if (S === mine) triSay('背面也寫好了，翻過來看看。'); }
-                catch (e) { console.warn('[RAW 錄音室] 小卡背面沒寫成', e); if (S === mine && S.toast) S.toast('背面沒寫成：' + String((e && e.message) || e).slice(0, 60) + '。可以按「補寫背面」再試', 'bad'); }
-            }
+            if (plan && R.setCardNotes) R.setCardNotes(plan);   // 背面的話跟這次的照片一起存
+            triSay(r.first ? '小卡印好了，粉絲那邊已經在問了。點一張拿起來看。' : '重拍好了，背面也換了。');
         } catch (e) {
             console.warn('[RAW 錄音室] 小卡沒拍成', e);
             if (S === mine && S.toast) S.toast('小卡沒拍成：' + String((e && e.message) || e).slice(0, 80), 'bad');
@@ -2192,7 +2244,12 @@
         const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
         const cv = t.closest('[data-cosv]'); if (cv && S.act === 7) { cosView(cv.dataset.cosv); return; }
         const fp = t.closest('[data-fitpic]'); if (fp && S.act === 7) { fitView(fp.dataset.fitpic); return; }
-        const pc = t.closest('[data-pc]'); if (pc && S.act === 8) { pc.classList.toggle('is-flip'); return; }
+        if (S.act === 8) {
+            if (t.closest('.rsd-pcx-card')) { S.pcx && S.pcx.card.classList.toggle('is-flip'); return; }
+            if (t.closest('.rsd-pcx')) { pcHide(); return; }
+            const mt = t.closest('[data-pcmat]'); if (mt) { pcMat(mt.dataset.pcmat); return; }
+            const pc = t.closest('[data-pc]'); if (pc) { pcShow(pc); return; }
+        }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
             const pm = t.closest('[data-pend-mini]'); if (pm) { miniStart(pm.dataset.pendMini); return; }
@@ -2348,6 +2405,7 @@
     // 視差：三層跟著指標錯開（跟封面同一套做法）
     const PX = { raf: 0, tx: 0, ty: 0, cx: 0, cy: 0 };
     function onMove(e) {
+        if (S && S.act === 8 && e.target.closest) { const pc = e.target.closest('.rsd-pcx-card, .rsd-pc'); if (pc) pcTilt(pc, e); }
         if (!S || e.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const b = S.el.getBoundingClientRect();
         PX.tx = Math.max(-1, Math.min(1, ((e.clientX - b.left) / (b.width || 1) - 0.5) * 2));

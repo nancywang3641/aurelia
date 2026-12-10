@@ -590,6 +590,17 @@
         { id: 'ads', name: '全網短影音推流投放', cost: 800, mult: 2.1, desc: '高預算衝榜，放大首週聲量' },
     ];
     const CD_CHANNEL_CUT = 0.75, CD_PRICE = [80, 450];   // 公司實拿兩成五（唱片行、通路、壓片廠拿走其餘）：開局帳上 ℛ15000、一週開銷約 ℛ1700，首張平常發一次約進帳 ℛ4000～8000
+    // 小卡材質（12-11）：小卡頁挑，錢和效果算進實體 CD：每盒成本加 cost、話題乘 hype；盒裡幾張照 CD_PACKS.cards（0＝全員整套）
+    const CARD_MATS = [
+        { id: 'matte', name: '霧面', cost: 0, hype: 1.0 },
+        { id: 'gloss', name: '亮面', cost: 5, hype: 1.03 },
+        { id: 'glitter', name: '閃粉', cost: 10, hype: 1.06 },
+        { id: 'holo', name: '雷射', cost: 15, hype: 1.1 },
+    ];
+    function cardMat() { const c = cardsOf(); return CARD_MATS.find(m => m.id === (c && c.mat)) || CARD_MATS[1]; }
+    function setCardMat(id) { const c = cardsOf(), m = CARD_MATS.find(x => x.id === id); if (!c || !m) return null; c.mat = m.id; save(); emit(); return m; }
+    function cdUnitCost(pack) { return pack.cost + (cardsOf() ? cardMat().cost : 0); }
+    function cdCardsPer(pack) { return pack.cards || st.members.length; }
     function releaseOf() { const r = st.demo && st.demo.release; return r && r.at ? r : null; }
     // 算一次（畫面預覽也用）：quality＝主打分數（50 分＝1 倍）＋MV 評級；base＝185 起跳、粉絲多賣得多
     function cdForecast(packId, price, promoId) {
@@ -600,13 +611,14 @@
         const qualityMult = Math.max(0.6, 1 + (songQ - 50) / 100 + mvB);
         const base = 185 * Math.max(0.4, Math.min(1.8, 0.4 + st.fans / 1000));   // 粉絲 600 人＝小樣的 185 張起跳
         price = clamp(Math.round(Number(price) || 180), CD_PRICE[0], CD_PRICE[1]);
-        const elasticity = Math.max(0.35, 1.8 - (price / Math.max(40, pack.cost)) * 0.42);
-        const sales = Math.max(50, Math.round(base * qualityMult * pack.hype * promo.mult * elasticity));
-        const gross = sales * (price - pack.cost);
+        const unit = cdUnitCost(pack), mat = cardsOf() ? cardMat() : null;
+        const elasticity = Math.max(0.35, 1.8 - (price / Math.max(40, unit)) * 0.42);
+        const sales = Math.max(50, Math.round(base * qualityMult * pack.hype * (mat ? mat.hype : 1) * promo.mult * elasticity));
+        const gross = sales * (price - unit);
         const net = Math.round(gross * (1 - CD_CHANNEL_CUT)) - promo.cost;
         const newFans = Math.round(sales * 0.42);
         const grade = sales >= 460 ? 'S' : sales >= 280 ? 'A' : 'B';
-        return { pack, promo, price, sales, gross, net, newFans, grade, qualityMult: +qualityMult.toFixed(2), mvB };
+        return { pack, promo, price, sales, gross, net, newFans, grade, qualityMult: +qualityMult.toFixed(2), mvB, unit, mat, cardsPrinted: mat ? sales * cdCardsPer(pack) : 0 };
     }
     function releaseCd(packId, price, promoId) {
         const main = st.demo.song;
@@ -618,7 +630,7 @@
         const per = Math.round(f.newFans * PERSONAL_SHARE / Math.max(1, st.members.length));
         st.members.forEach(m => addFans(m, 'music', per));
         const title = main.title || '首張單曲';
-        st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false };
+        st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false, mat: f.mat ? f.mat.id : '', cardsPrinted: f.cardsPrinted };
         circleNote({ kind: 'cd', text: `首張單曲《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: st.members.map(m => m.id) });
         st.forum.push(`【唱片行】素顏企劃首張單曲《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
         save(); emit();
@@ -654,7 +666,7 @@
         return c.notes;
     }
     // 給模型的事實（中文）：這張單曲、每個人是誰、在主打唱了多少、跟其他人現在怎樣、最近發生的事
-    function cardBrief(ids) {
+    function cardBrief(ids, shot) {
         const main = st.demo.song, title = (main && main.title) || '首張單曲', parts = (main && main.parts) || null;
         const cId = (parts && parts.center) || showCenterDefault();
         const recent = circleState().feed.slice(-8).map(x => `第 ${x.week} 週：${x.text}`);
@@ -665,10 +677,13 @@
             const pl = parts ? partLines(parts, m.id) : null;
             return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}${m.id === cId && st.members.length > 1 ? '，這首站中心位' : ''}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
                 P.voice ? `講話：${P.voice}` : '', `心情 ${m.mood}`, pl ? `主打裡自己唱 ${Math.round(pl.lines)} 行` : '',
-                rel.length ? rel.join('；') : '', last ? `最近：${last.text}` : ''].filter(Boolean).join('；');
+                rel.length ? rel.join('；') : '', last ? `最近：${last.text}` : '',
+                shot && m.app && m.app.outfit ? `平常穿：${m.app.outfit}` : ''].filter(Boolean).join('；');
         };
+        const cos = costume();
         return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，首張單曲《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。`,
-            '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
+            shot ? (cos ? `這次的舞台裝：「${cos.name}」（${cos.en || ''}）` : '還沒定舞台裝。') : '',
+            shot ? '要拍小卡、寫背面的人：' : '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
             recent.length ? '最近發生的事：\n' + recent.join('\n') : ''].filter(Boolean).join('\n');
     }
     function reshuffleCostume() { st.demo.cosSeed = ((st.demo.cosSeed | 0) + 1) % 60; save(); emit(); return st.demo.cosSeed; }
@@ -1814,7 +1829,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

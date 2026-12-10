@@ -1813,3 +1813,5 @@
 .rrl-tab-btn[disabled] { opacity: .4; cursor: default; }
 .rawa:has(.rrl-host) > .rawa-homebtn { display: none; }   /* 做實體 CD 那層有自己的頂列和返回鈕，遊戲左上的主頁鈕會壓到它（同看 MV） */
 .rrl-vocalist-btn > span { max-width: 46cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 手機上歌名＋中心位一行放不下：截斷，不換行把頂列撐高 */
+/* 小卡背面寫好的話用跟錄音室同一套筆跡字（芫荽，os_raw_studio.css 開頭載） */
+.rrl-host .rrl-pc-msg, .rrl-host .rrl-pc-sign { font-family: 'Iansui', var(--rawa-hand, serif); }

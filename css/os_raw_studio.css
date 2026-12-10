@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Iansui&display=swap');   /* 小卡背面的筆跡字（芫荽，繁中；只下載用到的字） */
 /* ----------------------------------------------------------------
    素顏企劃・錄音室（os_phone/os/os_raw_studio.js）
    掛在 .rawa 底下，顏色借 --rawa-*。三層視差：.rsd-back 錄音間（動最少）→ .rsd-singer 人 → .rsd-front 窗框＋控音台（動最多），
@@ -566,8 +567,8 @@ button.rsd-part:hover { background: #f3d9c2; }
 /* 背面寫了話：奶油色紙、手寫字微斜、簽名右下 */
 .rsd-pc-b.is-note { align-items: stretch; justify-content: flex-start; gap: 8px; padding: 12px 11px 30px; box-sizing: border-box; background: #f6efe4; color: #3b2a4a; text-align: left; }
 .rsd-pc-hd { font-style: normal; font-family: var(--rawa-serif, serif); font-size: 10px; letter-spacing: .2em; color: #a5824a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rsd-pc-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; font-family: var(--rawa-hand, serif); font-size: 13px; line-height: 1.65; white-space: pre-line; transform: rotate(-1.5deg); }
-.rsd-pc-sign { position: absolute; right: 12px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; font-family: var(--rawa-hand, serif); font-size: 15px; color: #b8456a; transform: rotate(-6deg); white-space: nowrap; }
+.rsd-pc-msg { flex: 1 1 auto; min-height: 0; overflow: hidden; font-family: 'Iansui', var(--rawa-hand, serif); font-size: 13px; line-height: 1.65; white-space: pre-line; transform: rotate(-1.5deg); }
+.rsd-pc-sign { position: absolute; right: 12px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px; font-family: 'Iansui', var(--rawa-hand, serif); font-size: 15px; color: #b8456a; transform: rotate(-6deg); white-space: nowrap; }
 .rsd-pc-sign i { font-size: 11px; }
 .rsd-pc-pic { position: absolute; inset: 0 0 22px; display: flex; align-items: flex-end; justify-content: center; }
 .rsd-pc-pic img { width: 100%; height: 100%; object-fit: cover; }
@@ -576,11 +577,46 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pc-row.is-none .rsd-pc-f { background: repeating-linear-gradient(135deg, #3a2533, #3a2533 8px, #33202d 8px, #33202d 16px); }
 .rsd-pc-row.is-none .rsd-pc-f b { background: #ffffff22; color: #d8c6c0; }
 .rsd-pcs > .rsd-row { justify-content: center; flex-wrap: wrap; }
+/* 小卡會跟著游標微微轉；材質＝正面上面一層光（霧面沒有、亮面一道反光、閃粉游標附近亮點、雷射一道彩虹），游標沒在上面就停在左上 */
+.rsd-pc { --mx: 28%; --my: 22%; --rx: 0deg; --ry: 0deg; transition: transform .25s ease; }
+.rsd-pc-row .rsd-pc:hover { transform: rotateX(var(--rx)) rotateY(var(--ry)); }
+.rsd-pc.is-out { opacity: 0; }   /* 不能用 visibility：大卡是複製的 SVG，遮罩 id 會指回原本這張，藏起來大卡就空白 */
+.rsd-pc-fx { position: absolute; inset: 0 0 22px; pointer-events: none; }
+[data-mat="matte"] .rsd-pc-pic img { filter: saturate(.9) contrast(.94); }
+[data-mat="gloss"] .rsd-pc-fx { background: radial-gradient(circle at var(--mx) var(--my), #ffffff8c, transparent 45%); mix-blend-mode: overlay; }
+[data-mat="glitter"] .rsd-pc-fx { background-image: radial-gradient(#fff 1px, transparent 1.6px), radial-gradient(#ffe9a8 1px, transparent 1.6px); background-size: 13px 13px, 19px 19px; background-position: 0 0, 6px 9px; -webkit-mask: radial-gradient(circle at var(--mx) var(--my), #000, #0003 40%, #0000 75%); mask: radial-gradient(circle at var(--mx) var(--my), #000, #0003 40%, #0000 75%); opacity: .85; }
+[data-mat="holo"] .rsd-pc-fx { background: linear-gradient(115deg, transparent 25%, #ff7ec899 38%, #7ee0ff99 48%, #fff0a099 58%, #c8a0ff99 66%, transparent 78%) var(--mx) var(--my) / 260% 260%, radial-gradient(circle at var(--mx) var(--my), #ffffff55, transparent 40%); mix-blend-mode: color-dodge; opacity: .55; }
+.rsd-pc-mats { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: #c9a5a0; }
+.rsd-pc-mats > span { margin-right: 4px; }
+.rsd-pc-chip { display: inline-flex; align-items: baseline; gap: 5px; min-height: 30px; padding: 4px 11px; border-radius: 999px; border: 1px solid #5c3a48; background: #1a1015; color: #e8d6cf; font: inherit; font-size: 13px; cursor: pointer; }
+.rsd-pc-chip small { font-size: 10px; color: #b4979a; }
+.rsd-pc-chip.is-on { background: #f7e4da; color: #4a293d; border-color: var(--rawa-gold); }
+.rsd-pc-chip.is-on small { color: #8a5a6f; }
+/* 拿起來看：蓋在錄音室上面一層，卡從原本位置飛到中間放大 */
+.rsd-pcx { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #140b1400; transition: background .35s ease; perspective: 1100px; }
+.rsd-pcx.is-on { background: #140b14d9; }
+.rsd-pcx-card.rsd-pc { flex: none; width: auto; height: min(74%, 520px); aspect-ratio: 2 / 3; touch-action: none; cursor: pointer; transform: translate(0, 0) scale(1) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .45s cubic-bezier(.2, .85, .3, 1.05); }
+.rsd-pcx-card.rsd-pc.is-from { transform: translate(var(--fx), var(--fy)) scale(var(--fs)); }
+.rsd-pcx-card .rsd-pc-f, .rsd-pcx-card .rsd-pc-b { border-width: 5px; border-radius: 14px; }
+.rsd-pcx-card .rsd-pc-f b { height: 34px; line-height: 34px; font-size: 17px; }
+.rsd-pcx-card .rsd-pc-pic, .rsd-pcx-card .rsd-pc-fx { inset: 0 0 34px; }
+.rsd-pcx-card .rsd-pc-b.is-note { padding: 22px 20px 48px; gap: 14px; }
+.rsd-pcx-card .rsd-pc-hd { font-size: 13px; }
+.rsd-pcx-card .rsd-pc-msg { font-size: 21px; line-height: 1.75; }
+.rsd-pcx-card .rsd-pc-sign { font-size: 25px; right: 20px; bottom: 16px; }
+.rsd-pcx-card .rsd-pc-sign i { font-size: 17px; }
+.rsd-pcx-card .rsd-pc-b:not(.is-note) em { font-size: 40px; }
+.rsd-pcx-close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #f0cc8b8c; background: #27172fee; color: var(--rawa-cream, #f3e6df); font-size: 18px; cursor: pointer; opacity: 0; transition: opacity .3s; }
+.rsd-pcx-tip { font-size: 12px; color: #c9a5a0; opacity: 0; transition: opacity .3s; }
+.rsd-pcx.is-on .rsd-pcx-close, .rsd-pcx.is-on .rsd-pcx-tip { opacity: 1; }
 @media (max-width: 640px) {
   .rsd-pcs { padding: 12px; gap: 10px; }
   .rsd-pc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
   .rsd-pc-row:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 260px; }
   .rsd-pc { width: 100%; }
   .rsd-pc-b.is-note { padding: 8px 7px 22px; gap: 4px; } .rsd-pc-msg { font-size: 10.5px; line-height: 1.5; } .rsd-pc-sign { font-size: 12px; right: 8px; bottom: 6px; }
+  .rsd-pcx-card.rsd-pc { height: auto; width: min(82%, 320px); }
+  .rsd-pcx-card .rsd-pc-b.is-note { padding: 16px 14px 40px; } .rsd-pcx-card .rsd-pc-msg { font-size: 17px; line-height: 1.7; } .rsd-pcx-card .rsd-pc-sign { font-size: 21px; right: 16px; bottom: 12px; }
+  .rsd-pc-chip { padding: 4px 9px; font-size: 12px; }
   .rsd-pcs .rsd-go { min-height: 42px; padding: 0 12px; font-size: 14px; }
 }

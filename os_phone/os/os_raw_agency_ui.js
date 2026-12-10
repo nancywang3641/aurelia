@@ -404,18 +404,19 @@
         // ── 小卡（12-10）：直的 2×2（1024×1536，一格 512×768＝小卡 2:3），一通四張，沒有範本；參考圖用定裝照，沒有就用試鏡照。存 raw_card_<id>
         cardPrompt(team, cos, title, cells) {
             const POS = ['TOP LEFT', 'TOP RIGHT', 'BOTTOM LEFT', 'BOTTOM RIGHT'];
-            const who = team === 'girl' ? 'young adult woman, about 20, K-pop idol' : 'young adult man, about 20, K-pop idol';
+            const who = team === 'girl' ? 'young adult woman, about 20, K-pop idol trainee' : 'young adult man, about 20, K-pop idol trainee';
             const body = POS.map((pos, i) => {
                 const c = cells[i];
                 if (!c) return pos + '\nNo person: a soft pastel gradient with a few light sparkles.';
+                const wear = c.wear === 'own' ? `his or her own everyday clothes${c.own ? ': ' + c.own : ''}` : `stage outfit: ${c.desc || 'the group stage outfit'}`;
                 return [pos, `Person: ${who}. Reference photo ${c.ref} shows this exact person: copy the face, hairstyle and hair color exactly.`,
-                    `Outfit: ${c.desc || 'the group stage outfit'}.`, `Card mood: ${c.mood}.`].join('\n');
+                    `Shot: ${c.shot || 'a candid phone snapshot in the practice room'}.`, `Wearing: ${wear}.`].join('\n');
             }).join('\n\n');
             return [
                 'Generate one portrait sheet split into a 2x2 grid of four K-pop album photocards. Each quadrant is one photocard filled edge to edge, portrait orientation, with a thin even gap between quadrants so they can be cut apart.',
-                `These are the photocards for the debut single "${title}". Stage concept: ${cos ? cos.en : 'the group stage outfits'}.`,
-                'Each card: one person, upper body or close-up, a natural photocard pose (peace sign, chin on hand, looking over the shoulder, holding a flower, mirror selfie and so on; every card different), clean soft-colored studio backdrop that suits the person, bright soft lighting.',
-                'ART STYLE: detailed anime illustration with visible fine linework, softly painted skin, expressive eyes, layered hair. Same rendering style across all four cards.',
+                `These are the photocards inside the debut single "${title}"${cos ? ` (stage concept: ${cos.en})` : ''}. Photocards are not promotional posters: each one is a private, candid moment, as if taken on a phone or a small film camera by the person named in its shot.`,
+                'Follow every card\'s shot exactly: who holds the camera, the place, the camera angle and distance, what the person is doing and holding, and the expression. Real everyday locations with their own clutter and light, natural or practical lighting (window light, phone flash, fluorescent tubes, street lights), slightly imperfect casual framing. Not everyone looks at the camera. No studio backdrop unless the shot says a photographer took it in a studio.',
+                'ART STYLE: detailed anime illustration with visible fine linework, softly painted skin, expressive eyes, layered hair, rendered with a real snapshot feel (phone camera perspective, natural shadows). Same rendering style across all four cards.',
                 body,
                 'No text, no names, no logos, no numbers, no watermark anywhere.',
             ].join('\n\n');
@@ -438,7 +439,7 @@
             if (this.busy) throw new Error('正在畫別的照片');
             if (!this.ready()) throw new Error('設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口，才能拍小卡。');
             this.busy = true;
-            const out = {}, MOODS = ['bright and playful', 'calm and soft', 'cool and confident', 'shy and warm'];
+            const out = {};
             try {
                 const fit = st.demo && st.demo.fit && st.demo.fit.keys || {};
                 for (let g = 0; g < list.length; g += 4) {
@@ -447,7 +448,7 @@
                         const m = st.members.find(y => y.id === x.id), key = fit[x.id] || (m && m.photo) || '', u = key ? await this.url(key) : '';
                         let ref = '';
                         if (u) { try { imgs.push(await Hairs.dataUrl(u)); ref = '#' + imgs.length; } catch (e) { ref = ''; } }
-                        cells.push(Object.assign({}, x, { ref: ref || '(none: draw a fitting young idol)', mood: MOODS[(g + i) % MOODS.length] }));
+                        cells.push(Object.assign({}, x, { ref: ref || '(none: draw a fitting young idol)', own: (m && m.app && m.app.outfit) || '' }));
                     }
                     if (onStep) onStep(`正在拍小卡（第 ${g / 4 + 1} 張，約一分鐘）…`);
                     const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, this.cardPrompt(st.team, cos, title, cells), imgs, '1024x1536');
@@ -1888,34 +1889,47 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             '每人二到四句、合計 30～70 字，用他自己的口氣和講話方式；寫這陣子真的發生過的具體小事（錄音錄了幾遍、哪段唱不上去、跟哪個團員怎樣、宿舍、練習室），從給你的事實裡挑，不要編大事。',
             '像隨手寫的：可以有口頭禪、可以有點彆扭或冷淡、可以只寫一件小事加一句謝謝；每個人要明顯不一樣。',
             '不要「夢想」「閃耀」「一起加油」「我們是一家人」「永遠」「謝謝你的支持」這類套話，不要寫成感謝狀。',
-            '用繁體中文；他平常講話會夾韓文或英文的話可以夾一兩個字。',
-            '只回這個格式，一人一個：',
-            '<card who="名字" sign="他會怎麼簽（名字、暱稱或縮寫，8 字內）" doodle="heart|star|smile|note|sun|none 挑一個">留言內容</card>'].join('\n'),
+            '用繁體中文；他平常講話會夾韓文或英文的話可以夾一兩個字。'].join('\n'),
+        // 拍小卡那通多要「這張怎麼拍」：照人設和這陣子的事替每個人想一張真的小卡，畫圖那通照這個畫
+        SHOT: ['這次也要替每個人決定他那張小卡的照片怎麼拍。小卡不是宣傳海報：粉絲想看的是他私下的樣子、只有這張才看得到的瞬間。照他的個性和這陣子發生的事去想：',
+            '・誰拿的相機：他自己自拍、哪個團員偷拍或幫他拍、經紀人隨手拍、還是攝影師在棚裡拍',
+            '・在哪：他會待的地方（宿舍床上、練習室鏡子前、錄音間、便利商店、頂樓、車上…）',
+            '・角度和距離：手機舉高自拍、對鏡自拍、俯拍、仰拍、很近只拍半張臉、從門縫或背後拍',
+            '・在做什麼、手上拿什麼、什麼表情；不一定要看鏡頭、不一定要笑',
+            '・穿舞台裝（stage）還是自己平常的衣服（own），照這個場合合不合理決定',
+            '每個人的地點、角度、拿相機的人都不要重複。「正面看鏡頭比 V／托腮」只給真的會這樣拍的那個人。',
+            '背面的話要跟這張照片接得上（例如照片是誰拍的、那天在幹嘛）。',
+            '寫拍法用英文一句話（給畫圖的人看），裡面不要用雙引號。'].join('\n'),
+        fmt(shot) {
+            return '只回這個格式，一人一個：\n<card who="名字" sign="他會怎麼簽（名字、暱稱或縮寫，8 字內）" doodle="heart|star|smile|note|sun|none 挑一個"' + (shot ? ' wear="stage 或 own"' : '') + '>\n' + (shot ? '<shot>英文拍法：who holds the camera, where, angle and distance, what he is doing or holding, expression</shot>\n' : '') + '<note>背面的話</note>\n</card>';
+        },
         parse(raw, st) {
             const out = {};
             String(raw || '').replace(/<card\b([^>]*)>([\s\S]*?)<\/card>/gi, (_, a, body) => {
                 const at = (k) => ((a.match(new RegExp(k + '\\s*=\\s*"([^"]*)"')) || [])[1] || '').trim();
+                const inner = (k) => { const m = body.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>', 'i')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
                 const m = st.members.find(x => x.name === at('who'));
-                const text = body.replace(/<[^>]+>/g, '').trim();
-                if (m && text) out[m.id] = { text, sign: at('sign') || m.name, doodle: at('doodle') };
+                const text = inner('note') || body.replace(/<shot>[\s\S]*?<\/shot>/i, '').replace(/<[^>]+>/g, '').trim();
+                if (m && text) out[m.id] = { text, sign: at('sign') || m.name, doodle: at('doodle'), shot: inner('shot'), wear: /^own/i.test(at('wear')) ? 'own' : 'stage' };
                 return '';
             });
             return out;
         },
-        // ids：要寫的人；回 { 寫到的人數 }，一個都沒寫到丟錯
-        async write(ids) {
-            const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+        // ids：要寫的人。opt.shot＝拍小卡前那通（多要拍法、不存，回 { got } 讓照片畫好才存）；平常＝補寫背面（直接存，回 { n }）
+        async write(ids, opt) {
+            const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, shot = !!(opt && opt.shot);
             if (this.busy) throw new Error('正在寫');
             if (!SP || !SP.ask) throw new Error('叫不到模型');
             ids = (ids || []).filter(id => st.members.some(m => m.id === id));
-            if (!ids.length) return { n: 0 };
+            if (!ids.length) return { n: 0, got: {} };
             this.busy = true;
             try {
-                const got = this.parse(await SP.ask([{ role: 'system', content: this.SYS }, { role: 'user', content: r.cardBrief(ids) }], { task: 'raw_card', preset: false, label: '素顏企劃・小卡背面' }), st);
+                const sys = this.SYS + '\n\n' + (shot ? this.SHOT + '\n\n' : '') + this.fmt(shot);
+                const got = this.parse(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: r.cardBrief(ids, shot) }], { task: 'raw_card', preset: false, label: shot ? '素顏企劃・小卡拍法和背面' : '素顏企劃・小卡背面' }), st);
                 const keep = {}; ids.forEach(id => { if (got[id]) keep[id] = got[id]; });
                 if (!Object.keys(keep).length) throw new Error('模型回的格式不對，沒寫到');
-                r.setCardNotes(keep);
-                return { n: Object.keys(keep).length };
+                if (!shot) r.setCardNotes(keep);
+                return { n: Object.keys(keep).length, got: keep };
             } finally { this.busy = false; }
         },
     };
@@ -2306,7 +2320,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
         const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
-        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), cardWrite: (ids) => CardNote.write(ids), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
+        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), cardWrite: (ids, opt) => CardNote.write(ids, opt), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
