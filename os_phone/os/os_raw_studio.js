@@ -1028,7 +1028,10 @@
         S.tape = S.tape || TAPES[0];
         triSay('「' + S.spark.t + '」……好。挑一卷帶子，旋鈕自己轉，好了交給我。');
         const knob = (k, l, r) => `<div class="rsd-knob" data-knob="${k}"><button type="button" class="rsd-knob-side" data-turn="${k}:-1">${l}</button><span class="rsd-knob-dial" data-dial="${k}" role="slider" tabindex="0" aria-label="${l}到${r}" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${Math.round(S[k] * 4)}"><i></i></span><button type="button" class="rsd-knob-side" data-turn="${k}:1">${r}</button></div>`;
+        // 第一幕挑的那張卡＝這首的情緒（旋鈕只管唱得甜還是狠）：放在調音台最上面看得到，點了回去重抽
+        const sk = S.spark || {};
         stage(`<div class="rsd-desk">
+  <button type="button" class="rsd-desk-spark" data-go="recard"><span class="rsd-desk-spark-ico">${S.fa(sk.fa || 'fa-heart')}</span><span class="rsd-desk-spark-t"><small>這首的情緒${sk.life && sk.who ? '・' + S.esc(sk.who) : ''}</small><b>${S.esc(sk.t || '')}</b></span><span class="rsd-desk-spark-go">${S.fa('fa-rotate')}換一張</span></button>
   <div class="rsd-tapes">${TAPES.map(t => `<button type="button" class="rsd-tape is-${t.c}${S.tape.k === t.k ? ' is-in' : ''}" data-tape="${t.k}"><span class="rsd-tape-label">${S.esc(t.t)}<small>${S.esc(t.sub)}</small></span><span class="rsd-tape-reels"><i></i><i></i></span></button>`).join('')}<button type="button" class="rsd-tape is-blank${S.tape.custom ? ' is-in' : ''}" data-tape="custom"><span class="rsd-tape-label">自訂<small>${S.fa('fa-pen')} 自己寫風格</small></span><span class="rsd-tape-reels"><i></i><i></i></span></button></div>
   <div class="rsd-desk-mid">  <div class="rsd-knobs"${S.tape.custom ? ' hidden' : ''}>${knob('sweet', '甜', '狠')}${knob('fast', '慢', '快')}</div>
 <div class="rsd-lang" role="radiogroup" aria-label="歌詞語言">${Object.keys(LANGS).map(k => `<button type="button" class="rsd-lang-btn${S.lang === k ? ' is-on' : ''}" data-lang="${k}" role="radio" aria-checked="${S.lang === k}">${LANGS[k].t}</button>`).join('')}</div></div>
@@ -1768,7 +1771,7 @@
         const ready = q.filter(p => p.state === 'done' && p.gen === 'ok').length;
         triSay(say || (ready ? `有 ${ready} 首錄好了。去聽。` : q.length && !list.length ? '還在錄。排課表，錄完再來。' : list.length > 1 ? `抽屜裡 ${list.length} 張。要聽哪張？` : '抽屜裡這張。要聽，還是再做一首？'));
         stage(`<div class="rsd-drawer">${pendHtml()}${list.length ? `<div class="rsd-shelf">${list.map(sv => `<button type="button" class="rsd-disc${main && main.id === sv.id ? ' is-main' : ''}" data-disc="${S.esc(sv.id)}">
-  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}></span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : ''}</button>`).join('')}</div>` : ''}
+  <span class="rsd-disc-art"${sv.cover ? ` data-cover="${S.esc(sv.cover)}"` : ''}>${!sv.cover && sv.suno ? `<img src="https://cdn2.suno.ai/image_large_${encodeURIComponent(sv.suno)}.jpeg" alt="" draggable="false" loading="lazy">` : ''}</span><b>${S.esc(sv.title || '首張 Demo')}</b><small>${S.esc(singersOf(sv))}</small><em>${S.esc(sv.grade || '')}</em>${main && main.id === sv.id ? '<i>主打</i>' : ''}</button>`).join('')}</div>` : ''}
   <div class="rsd-row"><button type="button" class="rsd-go" data-go="new">${S.fa('fa-plus')}做新的一首</button></div></div>`);
         S.el.querySelectorAll('[data-cover]').forEach(el => songGet(el.dataset.cover).then(b => {
             if (!b || !S || !el.isConnected) return;
@@ -1911,6 +1914,7 @@
                 if (shelf().length >= SHELF_MAX) { triSay(`抽屜滿了（${SHELF_MAX} 張）。先丟一張再做。`); break; }
                 S.songs = null; S.song = null; S.result = null; S.finalized = false; S.el.classList.remove('is-final'); act1(); break;
             case 'drawer': drawer(); break;
+            case 'recard': act1(); break;
             case 'main': makeMain(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
