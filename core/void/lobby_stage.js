@@ -1529,6 +1529,9 @@
         S.root.querySelector('.lstage-click').addEventListener('click', (e) => {
             if (S.edit) return;
             if (_lpSuppressClick) { _lpSuppressClick = false; return; }   // 長按剛開過選單→吃掉這次 click
+            // 點到對話立繪（人）不算點空地：立繪在這層底下點不到，照位置判斷
+            const tp = document.querySelector('.lobby-left .lstage-talk-portrait');
+            if (tp) { const q = tp.getBoundingClientRect(); if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) return; }
             if (S.talkTarget) { endTalk(); return; }
             hideDialog();   // 點空地=收起跟瀅瀅的對話框
             const r = S.world.getBoundingClientRect();
@@ -1968,18 +1971,14 @@
         if (!left || !S.active) return;
         left.classList.remove('lstage-dlg-hidden');
         // 立繪=說話對象的像素小人放大版（NPC=對方、跟瀅瀅聊=瀅瀅）
-        let p = left.querySelector('.lstage-talk-portrait');
-        if (!p) {
-            p = document.createElement('img');
-            p.className = 'lstage-talk-portrait';
-            left.appendChild(p);
-        }
+        const p = _portraitEl(left);
         const t = S.talkTarget;
         if (t) _setTalkImg(p, t);
         else { p.src = S.scene === 'hall' ? ASSET.alice : (S.scene === 'room404' ? ASSET.cheshire : ASSET.ying); p.classList.remove('is-doll', 'is-px'); }
         // 管理員（瀅瀅、愛麗絲、白兔、紫薇、帽匠、柴郡）只露上半身：全身圖放大、腳收在對話框底下（11-25 改，不用全身）。
         //   沒有對象＝跟這個場景的管理員講話，一樣算
         p.classList.toggle('is-bust', !t || BUST_KEYS.has(t.key));
+        _dockPortrait();
         // 11-25 起沒有「離開」鈕：點空地就結束對話（跟立繪版一樣）
         const box = document.getElementById('iris-dialogue-box');
         // 📱 收起鈕：手機上停靠面板(書咖/交易所/世界門)跟對話搶空間，面板會被擠到看不清。
@@ -2826,9 +2825,43 @@
     function _showPortraitOnly(npc) {
         const left = document.querySelector('.lobby-left');
         if (!left || !npc) return;
-        let p = left.querySelector('.lstage-talk-portrait');
-        if (!p) { p = document.createElement('img'); p.className = 'lstage-talk-portrait'; left.appendChild(p); }
+        const p = _portraitEl(left);
         _setTalkImg(p, npc);
+        _dockPortrait();
+    }
+    // 對話立繪那張圖：沒有就建（點到人不算點空地，在 .lstage-click 那邊照位置判斷）
+    function _portraitEl(left) {
+        let p = left.querySelector('.lstage-talk-portrait');
+        if (!p) {
+            p = document.createElement('img');
+            p.className = 'lstage-talk-portrait';
+            left.appendChild(p);
+        }
+        return p;
+    }
+    // 右邊停靠的面板（書咖櫃檯、世界門、占卜、造物、交易所、白板、混沌片場）開著時，立繪站在面板左邊旁邊，
+    //   不是釘在畫面最左邊（面板窄的時候中間空一大塊、人離面板很遠）。電腦寬才排，手機照舊。窗大小變了重量
+    const DOCK_WINS = '.wg-win, .oc-win, .lstage-wswin, .os-pt-dock, .snb-win, #chaos-modal-root.chaos-dock.active';
+    function _dockPortrait() {
+        const left = document.querySelector('.lobby-left');
+        if (!left) return;
+        const run = () => {
+            const p = left.querySelector('.lstage-talk-portrait'), w = left.querySelector(DOCK_WINS);
+            if (!p) return;
+            if (!w || _narrowScreen()) { p.classList.remove('is-docked'); return; }
+            const L = left.getBoundingClientRect(), R = w.getBoundingClientRect();
+            if (!R.width || R.left - L.left < 200) { p.classList.remove('is-docked'); return; }
+            p.style.setProperty('--lstage-dock-r', Math.round(L.right - R.left + 8) + 'px');
+            p.classList.add('is-docked');
+        };
+        run(); requestAnimationFrame(run); setTimeout(run, 350);   // 面板開好、搬進位置要一下
+        if (!_dockPortrait.bound) {
+            _dockPortrait.bound = true;
+            const again = () => { const p = left.querySelector('.lstage-talk-portrait'); if (p && (p.classList.contains('is-docked') || left.querySelector(DOCK_WINS))) _dockPortrait(); };   // 沒面板也沒排過＝不用量
+            window.addEventListener('resize', again);
+            // 從對話裡開的面板（跟瀅瀅講話→開櫃檯）不走家具那條：面板掛上、拆掉時重排（只看 .lobby-left 直屬的增減，不看子樹）
+            new MutationObserver(again).observe(left, { childList: true });
+        }
     }
 
     // 🍸 記憶迴廊（lobby_memory.js）：整個畫面換成紫薇的抽卡片，先把大廳上的窗、對話收乾淨
@@ -3173,6 +3206,7 @@
         if (npc && panel.win && !_narrowScreen()) _showPortraitOnly(npc);
         try { panel.open(); }
         catch (e) { console.warn('[LobbyStage] 開面板失敗', npcKey, e); }
+        _dockPortrait();
         const left = document.querySelector('.lobby-left');
         if (!left || !panel.win) return;
         const dropPortrait = () => { if (!S.talkTarget) left.querySelector('.lstage-talk-portrait')?.remove(); };

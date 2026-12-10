@@ -339,6 +339,8 @@
 .lobby-left.lstage-dlg-hidden:has(.oc-win) .lstage-talk-portrait,
 .lobby-left.lstage-dlg-hidden:has(#chaos-modal-root.chaos-dock.active) .lstage-talk-portrait,
 .lobby-left.lstage-dlg-hidden:has(.os-pt-dock) .lstage-talk-portrait { bottom:0; height:82%; }
+/* 立繪站到面板左邊旁邊（lobby_stage.js 的 _dockPortrait 量面板左緣寫 --lstage-dock-r，電腦寬才掛 is-docked） */
+.lobby-left .lstage-talk-portrait.is-docked { left:auto; right:var(--lstage-dock-r); object-position:right bottom; }
 
 /* 🔮 占卜桌熱點：
    ① 預設熱點是藍色方框(科幻白大地圖用的)，小屋是暗紫酒紅金 → 換一套金的
