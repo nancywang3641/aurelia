@@ -487,7 +487,7 @@ button.rsd-part:hover { background: #f3d9c2; }
 /* ── 定裝（12-10）：六張舞台裝卡＋右邊中心位穿上的預覽；抽屜那行的「定裝」鈕 */
 .rsd-single-cos { margin-left: 4px; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--rawa-gold); background: transparent; color: var(--rawa-gold); font: inherit; font-size: 12px; cursor: pointer; }
 .rsd-single-cos i { margin-right: 5px; }
-.rsd-cos { display: grid; grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: auto auto; gap: 16px 22px; align-items: center; padding: 18px 22px; max-height: 100%; box-sizing: border-box; border-radius: 18px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
+.rsd-cos { display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid-template-rows: auto auto; gap: 16px 22px; align-items: center; padding: 18px 22px; max-height: 100%; box-sizing: border-box; border-radius: 18px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
 .rsd-cos > .rsd-row { grid-column: 1 / -1; justify-content: center; }
 .rsd-cos-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .rsd-cos-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid #5c3a48; background: #f7e4da; color: #4a293d; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 6px 14px #0008; transition: translate .2s, box-shadow .2s; }
@@ -498,9 +498,11 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-cos-dots { display: flex; gap: 4px; }
 .rsd-cos-dots i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #0003; }
 .rsd-cos-side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.rsd-cos-pre { position: relative; width: 180px; height: 220px; border-radius: 14px; background: radial-gradient(ellipse at 50% 85%, #f0cc8b33, transparent 60%), #1a1015; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
-.rsd-cos-pre svg { width: 100%; height: 100%; }
-.rsd-cos-pre span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12px; color: #f3e6df; text-shadow: 0 1px 3px #000; }
+.rsd-cos-pre { position: relative; width: 100%; height: 220px; border-radius: 14px; background: radial-gradient(ellipse at 50% 85%, #f0cc8b33, transparent 60%), #1a1015; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.rsd-cos-pre figure { position: relative; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; padding-bottom: 18px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; }
+.rsd-cos-pre figure svg { width: 100%; height: 88%; }
+.rsd-cos-pre figure.is-c svg { height: 100%; }
+.rsd-cos-pre span { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f3e6df; text-shadow: 0 1px 3px #000; }
 .rsd-cos-pre.is-wait::after { content: "換裝中…"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: #d8c6c0; background: #1a1015cc; }
 .rsd-cos-note { font-size: 11px; color: #c9a5a0; }
-@media (max-width: 640px) { .rsd-cos { grid-template-columns: 1fr; padding: 14px; gap: 12px; } .rsd-cos-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rsd-cos-card { padding: 9px 11px; } .rsd-cos-card b { font-size: 15px; } .rsd-cos-side { flex-direction: row; justify-content: center; } .rsd-cos-pre { width: 110px; height: 134px; } }
+@media (max-width: 640px) { .rsd-cos { grid-template-columns: 1fr; padding: 14px; gap: 12px; } .rsd-cos-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rsd-cos-card { padding: 9px 11px; } .rsd-cos-card b { font-size: 15px; } .rsd-cos-side { width: 100%; } .rsd-cos-pre { height: 140px; } }

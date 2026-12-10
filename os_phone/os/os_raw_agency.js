@@ -461,44 +461,98 @@
         save(); emit();
         return true;
     }
-    // ── 定裝（12-10）：六套舞台裝挑一張，全團換上（頭髮、臉、膚色不動，只換衣服）；MV、公演、小卡都穿這套。
+    // ── 定裝（12-10）：六張舞台裝卡挑一張，全團換上（頭髮、臉、膚色不動，只換衣服）；MV、公演、小卡都穿這套。
+    //   一張卡＝一個概念＋一組顏色，每個人穿的款式不一樣（現實的團體定裝是同色系、各自不同件）：boy／girl 各一串搭法 looks，
+    //   中心位拿第一套（最華麗）再多一個亮色，其他人照順序拿剩下的；「換個搭法」＝st.demo.cosSeed 加一，其他人輪換。
     //   衣服全是衣櫥現成的樣板（ember-runtime 的 templates：上衣／外套／下身／鞋）＋顏色，交給角色的 restyle（約 0.1 秒、不重做角色包）。
-    //   boy／girl 下身和鞋不一樣；center＝中心位那位多一個亮色（只改顏色）。沒挑＝穿平常的衣服
+    //   accent＝中心位那件的亮色，套在最外面那件（有外套套外套，沒有套上衣）。沒挑＝穿平常的衣服
+    const L4 = (top, outer, bottom, shoes, colors) => ({ top, outer, bottom, shoes, colors });
     const COSTUMES = [
-        { k: 'suit', name: '黑金西裝', sub: '三件式・金色重點', dots: ['#1b1b22', '#c9a04a', '#f4efe6'],
-          boy: { top: 'shirt', outer: 'suit3', bottom: 'brown', shoes: 'blackshoe', colors: { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' } },
-          girl: { top: 'shirt', outer: 'suit3', bottom: 'pencil', shoes: 'maryjane', colors: { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' } },
-          center: { outer: '#c9a04a' } },
-        { k: 'white', name: '白色制服', sub: '純白・出道舞台', dots: ['#f4efe6', '#d9d4cc', '#e8c26a'],
-          boy: { top: 'blueshirt', outer: 'blazer', bottom: 'brown', shoes: 'lorde', colors: { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' } },
-          girl: { top: 'blueshirt', outer: 'blazer', bottom: 'navyskirt', shoes: 'maryjane', colors: { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' } },
-          center: { outer: '#e8c26a' } },
-        { k: 'street', name: '街頭', sub: '帽 T・工作褲・球鞋', dots: ['#2b2f3a', '#8a8f99', '#c0392b'],
-          boy: { top: 'hoodie', outer: 'none', bottom: 'cargo', shoes: 'sneaker', colors: { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' } },
-          girl: { top: 'hoodie', outer: 'none', bottom: 'cargo', shoes: 'sneaker', colors: { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' } },
-          center: { top: '#c0392b' } },
-        { k: 'rock', name: '皮衣搖滾', sub: '黑皮夾克・破牛仔', dots: ['#1d1d22', '#3b4a6b', '#7a1f2b'],
-          boy: { top: 'tee-v', outer: 'bikercrop', bottom: 'ripped', shoes: 'blackboot', colors: { top: '#2b2f3a', outer: '#1d1d22', shoes: '#1d1d22' } },
-          girl: { top: 'tee-v', outer: 'bikercrop', bottom: 'pleat', shoes: 'blackboot', colors: { top: '#2b2f3a', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' } },
-          center: { outer: '#7a1f2b' } },
-        { k: 'prep', name: '學院風', sub: '毛衣背心・領帶・樂福鞋', dots: ['#2b3a5a', '#f4efe6', '#8a5ad6'],
-          boy: { top: 'sweatervest', outer: 'none', bottom: 'brown', shoes: 'burgundy', colors: { bottom: '#2b3a5a', shoes: '#4a2a22' } },
-          girl: { top: 'sweatervest', outer: 'none', bottom: 'navyskirt', shoes: 'burgundy', colors: { shoes: '#4a2a22' } },
-          center: { top: '#8a5ad6' } },
-        { k: 'pastel', name: '粉彩夢', sub: '針織・短外套・淺色', dots: ['#f3d4dc', '#d9d2e8', '#e48aa8'],
-          boy: { top: 'knit', outer: 'creamcrop', bottom: 'culottes', shoes: 'sneaker', colors: { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' } },
-          girl: { top: 'knit', outer: 'creamcrop', bottom: 'puffy', shoes: 'maryjane', colors: { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' } },
-          center: { outer: '#e48aa8' } },
+        { k: 'suit', name: '黑金西裝', sub: '三件式・金色重點', dots: ['#1b1b22', '#c9a04a', '#f4efe6'], accent: '#c9a04a',
+          boy: [L4('shirt', 'suit3', 'brown', 'blackshoe', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
+                L4('lorde', 'none', 'brown', 'lorde', { top: '#1b1b22', bottom: '#1b1b22' }),
+                L4('shirt', 'leathervest', 'brown', 'blackshoe', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
+                L4('tee-v', 'blazer', 'brown', 'blackshoe', { top: '#1b1b22', outer: '#1b1b22', bottom: '#2a2a33', shoes: '#1b1b22' }),
+                L4('shirt', 'none', 'brown', 'lorde', { top: '#1b1b22', bottom: '#f4efe6' })],
+          girl: [L4('shirt', 'suit3', 'pencil', 'maryjane', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
+                L4('lorde', 'none', 'pleat', 'blackboot', { top: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
+                L4('shirt', 'leathervest', 'brown', 'blackshoe', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' }),
+                L4('tee-v', 'blazer', 'pencil', 'maryjane', { top: '#1b1b22', outer: '#1b1b22', bottom: '#2a2a33', shoes: '#1b1b22' }),
+                L4('shirt', 'tweed', 'navyskirt', 'maryjane', { top: '#f4efe6', outer: '#1b1b22', bottom: '#1b1b22', shoes: '#1b1b22' })] },
+        { k: 'white', name: '白色制服', sub: '純白・出道舞台', dots: ['#f4efe6', '#d9d4cc', '#e8c26a'], accent: '#e8c26a',
+          boy: [L4('blueshirt', 'blazer', 'brown', 'lorde', { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('shirt', 'suit3', 'brown', 'blackshoe', { top: '#ebe6dc', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('knit', 'creamcrop', 'culottes', 'sneaker', { top: '#f4efe6', outer: '#ebe6dc', bottom: '#d9d4cc', shoes: '#f4efe6' }),
+                L4('sweatervest', 'none', 'brown', 'burgundy', { top: '#ebe6dc', bottom: '#f4efe6', shoes: '#d9d4cc' }),
+                L4('shirt', 'none', 'shorts', 'lorde', { top: '#f4efe6', bottom: '#d9d4cc', shoes: '#f4efe6' })],
+          girl: [L4('blueshirt', 'blazer', 'navyskirt', 'maryjane', { top: '#f4efe6', outer: '#f4efe6', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('bridal', 'tweed', 'pleat', 'maryjane', { top: '#f4efe6', outer: '#ebe6dc', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('pinafore', 'none', 'navyskirt', 'maryjane', { top: '#ebe6dc', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('knit', 'creamcrop', 'puffy', 'sneaker', { top: '#f4efe6', outer: '#ebe6dc', bottom: '#d9d4cc', shoes: '#f4efe6' }),
+                L4('shirt', 'none', 'brown', 'lorde', { top: '#f4efe6', bottom: '#d9d4cc', shoes: '#f4efe6' })] },
+        { k: 'street', name: '街頭', sub: '帽 T・工作褲・球鞋', dots: ['#2b2f3a', '#8a8f99', '#c0392b'], accent: '#c0392b',
+          boy: [L4('hoodie', 'none', 'cargo', 'sneaker', { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' }),
+                L4('tee-round', 'overshirt', 'ripped', 'sneaker', { top: '#f4efe6', outer: '#2b2f3a', shoes: '#2b2f3a' }),
+                L4('tee-v', 'anorak', 'cargo', 'workboot', { top: '#2b2f3a', outer: '#8a8f99', bottom: '#2b2f3a' }),
+                L4('varsity', 'none', 'shorts', 'sneaker', { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' }),
+                L4('tee-round', 'chorejacket', 'coverallpants', 'blackboot', { top: '#8a8f99', outer: '#2b2f3a', bottom: '#2b2f3a' })],
+          girl: [L4('hoodie', 'none', 'cargo', 'sneaker', { top: '#2b2f3a', bottom: '#8a8f99', shoes: '#f4efe6' }),
+                L4('tee-round', 'overshirt', 'shorts', 'sneaker', { top: '#f4efe6', outer: '#2b2f3a', bottom: '#2b2f3a', shoes: '#2b2f3a' }),
+                L4('tee-v', 'anorak', 'pleat', 'blackboot', { top: '#2b2f3a', outer: '#8a8f99', bottom: '#2b2f3a' }),
+                L4('varsity', 'none', 'ripped', 'sneaker', { top: '#2b2f3a', shoes: '#f4efe6' }),
+                L4('tee-round', 'bikercrop', 'cargo', 'workboot', { top: '#8a8f99', outer: '#2b2f3a', bottom: '#2b2f3a' })] },
+        { k: 'rock', name: '皮衣搖滾', sub: '黑皮夾克・破牛仔', dots: ['#1d1d22', '#3b4a6b', '#7a1f2b'], accent: '#7a1f2b',
+          boy: [L4('tee-v', 'bikercrop', 'ripped', 'blackboot', { top: '#2b2f3a', outer: '#1d1d22', shoes: '#1d1d22' }),
+                L4('tee-round', 'leathervest', 'ripped', 'blackboot', { top: '#1d1d22', outer: '#1d1d22', shoes: '#1d1d22' }),
+                L4('shirt', 'bikercrop', 'brown', 'blackboot', { top: '#3b4a6b', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' }),
+                L4('tee-v', 'none', 'ripped', 'workboot', { top: '#1d1d22', shoes: '#1d1d22' }),
+                L4('tee-round', 'overshirt', 'brown', 'blackboot', { top: '#1d1d22', outer: '#3b4a6b', bottom: '#1d1d22', shoes: '#1d1d22' })],
+          girl: [L4('tee-v', 'bikercrop', 'pleat', 'blackboot', { top: '#2b2f3a', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' }),
+                L4('tee-round', 'leathervest', 'ripped', 'blackboot', { top: '#1d1d22', outer: '#1d1d22', shoes: '#1d1d22' }),
+                L4('shirt', 'bikercrop', 'pencil', 'blackboot', { top: '#3b4a6b', outer: '#1d1d22', bottom: '#1d1d22', shoes: '#1d1d22' }),
+                L4('tee-v', 'none', 'shorts', 'blackboot', { top: '#1d1d22', bottom: '#3b4a6b', shoes: '#1d1d22' }),
+                L4('tee-round', 'overshirt', 'ripped', 'workboot', { top: '#1d1d22', outer: '#3b4a6b' })] },
+        { k: 'prep', name: '學院風', sub: '毛衣背心・領帶・樂福鞋', dots: ['#2b3a5a', '#f4efe6', '#8a5ad6'], accent: '#8a5ad6',
+          boy: [L4('sweatervest', 'none', 'brown', 'burgundy', { bottom: '#2b3a5a', shoes: '#4a2a22' }),
+                L4('blueshirt', 'blazer', 'brown', 'burgundy', { outer: '#2b3a5a', bottom: '#2b3a5a', shoes: '#4a2a22' }),
+                L4('cardigan', 'none', 'shorts', 'lorde', { top: '#2b3a5a', bottom: '#2b3a5a' }),
+                L4('blueshirt', 'none', 'shorts', 'burgundy', { bottom: '#2b3a5a', shoes: '#4a2a22' }),
+                L4('knit', 'none', 'brown', 'burgundy', { top: '#f4efe6', bottom: '#2b3a5a', shoes: '#4a2a22' })],
+          girl: [L4('sweatervest', 'none', 'navyskirt', 'burgundy', { shoes: '#4a2a22' }),
+                L4('pinafore', 'none', 'navyskirt', 'maryjane', { top: '#2b3a5a', bottom: '#2b3a5a' }),
+                L4('blueshirt', 'blazer', 'pleat', 'burgundy', { outer: '#2b3a5a', bottom: '#2b3a5a', shoes: '#4a2a22' }),
+                L4('cardigan', 'none', 'navyskirt', 'maryjane', { top: '#2b3a5a' }),
+                L4('knit', 'none', 'burgundyskirt', 'burgundy', { top: '#f4efe6', bottom: '#2b3a5a', shoes: '#4a2a22' })] },
+        { k: 'pastel', name: '粉彩夢', sub: '針織・短外套・淺色', dots: ['#f3d4dc', '#d9d2e8', '#e48aa8'], accent: '#e48aa8',
+          boy: [L4('knit', 'creamcrop', 'culottes', 'sneaker', { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' }),
+                L4('tee-round', 'rosecardi', 'brown', 'sneaker', { top: '#f4efe6', outer: '#d9d2e8', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('shirt', 'tweed', 'shorts', 'sneaker', { top: '#d9d2e8', outer: '#f3d4dc', bottom: '#f4efe6', shoes: '#f4efe6' }),
+                L4('cardigan', 'none', 'culottes', 'sneaker', { top: '#d9d2e8', bottom: '#f3d4dc', shoes: '#f4efe6' }),
+                L4('knit', 'none', 'brown', 'sneaker', { top: '#d9d2e8', bottom: '#f4efe6', shoes: '#f3d4dc' })],
+          girl: [L4('knit', 'creamcrop', 'puffy', 'maryjane', { top: '#f3d4dc', outer: '#f4efe6', bottom: '#d9d2e8', shoes: '#f4efe6' }),
+                L4('bridal', 'rosecardi', 'pleat', 'maryjane', { top: '#f4efe6', outer: '#d9d2e8', bottom: '#f3d4dc', shoes: '#f4efe6' }),
+                L4('tee-round', 'tweed', 'culottes', 'sneaker', { top: '#f4efe6', outer: '#f3d4dc', bottom: '#d9d2e8', shoes: '#f4efe6' }),
+                L4('pinafore', 'none', 'puffy', 'maryjane', { top: '#d9d2e8', bottom: '#d9d2e8', shoes: '#f4efe6' }),
+                L4('cardigan', 'none', 'navyskirt', 'sneaker', { top: '#f3d4dc', bottom: '#f4efe6', shoes: '#f4efe6' })] },
     ];
     function costume() { const k = st && st.demo && st.demo.costume; return COSTUMES.find(c => c.k === k) || null; }
     function setCostume(k) { st.demo.costume = COSTUMES.some(c => c.k === k) ? k : null; save(); emit(); return costume(); }
-    // 某位團員這套要怎麼換（交給 c.restyle）：中心位多那個亮色；沒定裝回 null
+    // 換個搭法：中心位那套不變，其他人輪換
+    function reshuffleCostume() { st.demo.cosSeed = ((st.demo.cosSeed | 0) + 1) % 60; save(); emit(); return st.demo.cosSeed; }
+    // 某位團員這套要怎麼換（交給 c.restyle）：中心位第一套＋亮色、其他人照順序拿剩下的；沒定裝回 null
     function costumeOf(memberId, centerId) {
         const c = costume();
         if (!c) return null;
-        const base = c[st.team === 'girl' ? 'girl' : 'boy'];
+        const looks = c[st.team === 'girl' ? 'girl' : 'boy'], ms = st.members, solo = ms.length <= 1;
+        const cid = !solo && ms.some(m => m.id === centerId) ? centerId : '';
+        let base;
+        if (solo || memberId === cid) base = looks[0];
+        else {
+            const others = ms.filter(m => m.id !== cid).map(m => m.id), i = Math.max(0, others.indexOf(memberId)), rest = looks.length - (cid ? 1 : 0);
+            base = looks[(cid ? 1 : 0) + (i + (st.demo.cosSeed | 0)) % rest];
+        }
         const out = { top: base.top, outer: base.outer, bottom: base.bottom, shoes: base.shoes, acc: [], print: false, emblem: false, colors: Object.assign({ top: null, outer: null, bottom: null, shoes: null, hat: null }, base.colors) };
-        if (centerId && memberId === centerId && st.members.length > 1) Object.assign(out.colors, c.center);
+        if (cid && memberId === cid) out.colors[base.outer && base.outer !== 'none' ? 'outer' : 'top'] = c.accent;
         return out;
     }
     // 首張單曲：主打＋B 面（丟掉的歌、換成主打的歌自動拿掉）
@@ -1560,7 +1614,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;
