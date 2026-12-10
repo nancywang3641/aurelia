@@ -1691,10 +1691,16 @@
             '</div>';
         host.appendChild(box);
         _winEl = box;
+        // 開關窗：大廳工具窗共用那套串串（PxBase.winFx，咖啡色）；切塊只留給換場景。等窗被搬進窗格、排好位置再量
+        const PX = win.PxBase || window.PxBase, FX = { tint: '138,92,52' };
+        if (PX && PX.winFx) requestAnimationFrame(() => { if (_winEl === box) try { PX.winFx(box, 'in', FX); } catch (e) {} });
+        let closing = false;
         box.querySelector('.oc-close').addEventListener('click', () => {
-            // ✕=連對話一起結束(同白兔成例);endTalk 會回呼 closeWorkshop,單獨關窗也安全
-            try { win.LobbyStage?.endTalk?.(); } catch (e) {}
-            closeWorkshop();
+            if (closing) return;
+            closing = true;
+            // ✕=連對話一起結束(同白兔成例);endTalk 會回呼 closeWorkshop,單獨關窗也安全。窗先倒著收完再拆
+            const end = () => { if (_winEl !== box) return; try { win.LobbyStage?.endTalk?.(); } catch (e) {} closeWorkshop(); };
+            if (PX && PX.winFx) PX.winFx(box, 'out', FX).then(end, end); else end();
         });
         const body = box.querySelector('.oc-body');
         const tabs = box.querySelectorAll('.oc-tab');

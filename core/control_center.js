@@ -176,7 +176,19 @@
     //    進場等面板內容出來才開始拼（這一格底色是黑的，先拼會先蓋一片黑）；出場在使用者按關閉鈕那一下攔下來，
     //    先一格格收掉、露回大廳，再交回原本的關閉（原本的關閉會先清內容，等它清完再收就只剩黑格子在退）。
     let _vnSeq = 0;
-    const _vnTF = () => window.AURELIA_TILEFX || null;
+    // 藏書、章節這一格的進出場（12-11 起）：切塊只留給換場景，窗口一律走大廳工具窗那套 PxBase.winFx（L 型串串＋網格長出來）。
+    //   包成跟切塊引擎同一組用法（canRun／hide／run／clear），底下 showVnPanel、_vnCloseCapture 不用改流程。
+    const _VN_FX = {
+        canRun: () => !!(window.PxBase && window.PxBase.winFx),
+        hide(el) { el.style.visibility = 'hidden'; clearTimeout(el._vnFxT); el._vnFxT = setTimeout(() => { el.style.visibility = ''; }, 3000); },   // 內容出來前先藏著，3 秒沒開演自己放出來
+        run(el, dir, cb) {
+            clearTimeout(el._vnFxT); el.style.visibility = '';
+            const p = window.PxBase.winFx(el, dir === 'out' ? 'out' : 'in');
+            if (cb) p.then(cb, cb);
+        },
+        clear(el) { clearTimeout(el._vnFxT); el.style.visibility = ''; if (el._pxbFx) { try { el._pxbFx(false); } catch (e) {} } el.style.pointerEvents = ''; },
+    };
+    const _vnTF = () => _VN_FX.canRun() ? _VN_FX : null;
     function _vnBackToLobby() {
         const pg = document.getElementById('page-game');
         return !!(pg && pg.classList.contains('hidden'));   // 劇情頁沒在顯示＝這一關就是回大廳
@@ -814,8 +826,9 @@
     //    掛 panel.dataset.fx='pxb'，關窗（含 Esc）倒著播完才藏。
     //    _panelClosing 回 Promise（藏好那一刻 resolve），app 要等窗收完才拆自己的東西（地圖的大圖）就接它。
     let _panelSeq = 0;   // 每開一次窗口 +1：收到一半又開了別的窗口，舊的那趟收完不准把新的藏掉
+    // 12-11 起這一格開的 app 全部走 winFx（切塊只留給大廳換場景 lobby_stage.js 的 _sceneTileSwap）；PXB_APPS 留著當名冊
     const PXB_APPS = { map: 1, '地圖': 1 };
-    function _pxbFor(name) { const PX = window.PxBase; return (PXB_APPS[name] && PX && PX.winFx) ? PX : null; }
+    function _pxbFor(name) { const PX = window.PxBase; return (PX && PX.winFx) ? PX : null; }
     function _panelOpening(panel) {
         _panelSeq++;
         delete panel.dataset.tileOut;
@@ -902,7 +915,7 @@
         div.style.cssText = 'position:relative; width:100%; height:100%; overflow:auto;';
         appContainer.appendChild(div);
 
-        const selfAnimated = key === 'journal';   // 故事日誌自己演切塊（配開書闔書）
+        const selfAnimated = false;   // 12-11 起日誌也走 winFx（書照樣自己開闔，窗口交給這裡）
         const doClose = () => _panelClosing(panel, selfAnimated);
 
         if (window.PhoneSystem) window.PhoneSystem.goHome = doClose;

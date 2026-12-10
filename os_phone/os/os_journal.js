@@ -399,13 +399,14 @@
         //    日誌自己演、control_center 開日誌時跳過它那一套，因為日誌多了開書／闔書：
         //    進場時書晚 0.3 秒才翻開；出場跟闔書同時跑，兩邊都好了才回大廳。
         //    🚨 演的時候窗口是被剪掉的：引擎自己有保險計時器；回大廳之後一定 _tileClear，下一個開在這格的 app 才不會被剪。
-        const TF = win.AURELIA_TILEFX || window.AURELIA_TILEFX || null;
+        // 12-11 起：窗口開關交給 control_center 的 PxBase.winFx（切塊只留給換場景），日誌不再自己切塊；TILE.host 一直是 null，底下切塊那幾處都不會跑
+        const TF = null;
         const TILE = { on: false, host: null };
         const BK_LATE = 300;   // 切塊進場時，書晚 0.3 秒才翻開（她在小樣裡試了 1 秒、0.5 秒、0.3 秒，定 0.3）
         const _tileClear = () => { if (TF && TILE.host) TF.clear(TILE.host); };
         // 一開始就先把窗口整格藏起來：等資料、畫好之前那一下不要先露一整片空窗口（3 秒內沒開始演，引擎會自己放出來）
         try {
-            if (TF && TF.canRun()) {
+            if (TF && TF.canRun && TF.canRun()) {
                 TILE.host = container.closest('#aurelia-panel-container') || container;
                 TF.hide(TILE.host);
             }
