@@ -74,6 +74,10 @@
         complainN: 4, keep: 7, routine: 0.03, // 7 天內客訴滿 4 件 → 衛生局一兩天內來；平常每天 3% 抽查
         fineWarn: 100, fineFail: 300,
         cleanCost: 80, pestCost: 100,        // 叫清潔公司：基本 80，有蟲鼠再加 100
+        // 12-10：在班的店員客人一走就收桌（清掉那位弄髒的一部分）、下班前收拾一次（晚班＝打烊收拾）。
+        //   以前只靠每段大腦挑擦桌（一班最多 3 段），一位客人 +3，兩位普通店員一天 8 位客人就壓不住，衛生局幾乎每次不合格
+        bus: 0.5, busPer: 0.08,              // 收桌比例＝0.5＋勤快×0.08（勤快 3＝74%）；偷懶 −0.15、勤奮 +0.1
+        closeBase: 10, closePer: 6,          // 打烊收拾清掉 10＋勤快×6（勤快 3＝28）；偷懶 ×0.6
     };
     const PEST = { rat: '老鼠', roach: '蟑螂' };
     const INSP_RES = { good: '衛生優良', warn: '警告', fail: '不合格' };
@@ -281,6 +285,12 @@
             let q, pop;
             if (m) {
                 const x = shOf(ev.day, ev.slot), c = cardOf(m);
+                {   // 下班前收拾：掃地擦桌（晚班＝打烊收拾；停業整頓那天照樣有人來上班，照平常的量收，不是整間大掃除）
+                    const d0 = hy.dirt;
+                    hy.dirt = Math.max(0, hy.dirt - (HYG.closeBase + _clamp(m.stats.dili, 1, 5) * HYG.closePer) * (c && c.pk === 'lazy' ? 0.6 : 1));
+                    if (d0 - hy.dirt >= 1) x.closeUp = [Math.round(d0), Math.round(hy.dirt)];
+                    if (c) NB.bump(c, { sta: -3 });
+                }
                 const qEnd = c ? _clamp(NB.serviceQ(c, m.stats.sweet) + x.adj - dirtPen(), 0, 100) : 50;
                 q = Math.round((qNow(ev.day, ev.slot, m) + qEnd) / 2);
                 pop = Math.round((q - 50) / 10) + Math.round((x.greet + x.recOk) / 4) - x.seen;
@@ -289,6 +299,8 @@
                 if (x.rec) bits.push('推薦 ' + x.rec + ' 次（' + x.recOk + ' 次多賣出一份）');
                 if (x.chores) bits.push('整理了店裡');
                 if (x.fridge) bits.push('清了冰箱（倒掉過期的' + x.fridge + '）');
+                if (x.bus) bits.push('收了 ' + x.bus + ' 桌');
+                if (x.closeUp) bits.push((ev.slot === 'pm' ? '打烊收拾' : '交班前收拾') + '（髒度 ' + x.closeUp[0] + ' → ' + x.closeUp[1] + '）');
                 if (x.review) bits.push(x.review + ' 位客人說很喜歡這裡');
                 if (x.rude) bits.push('被客人抱怨 ' + x.rude + ' 次');
                 if (x.chat) bits.push('跟熟客聊天');
@@ -553,7 +565,18 @@
                 if (x.addOn > 0) { x.addOn--; addOn = true; }
                 return Object.assign(base, { nobody: false, leave: 0, mul, addOn, q, who: on.m.name });
             },
-            mess(n) { hy.dirt = _clamp(hy.dirt + (n == null ? HYG.perGuest : n) * GEAR_DIRT[_clamp((o.gear || {}).decor || 0, 0, 2)], 0, 100); },   // 客人坐過＝變髒
+            // 客人坐過＝變髒；帶 day、t 時看那一刻有沒有店員在班，有就收桌（清掉一部分）
+            mess(n, day, t) {
+                let add = (n == null ? HYG.perGuest : n) * GEAR_DIRT[_clamp((o.gear || {}).decor || 0, 0, 2)];
+                const on = day != null ? onDuty(day, t) : null;
+                if (on) {
+                    const c = cardOf(on.m);
+                    const bus = _clamp(HYG.bus + _clamp(on.m.stats.dili, 1, 5) * HYG.busPer + (c && c.pk === 'lazy' ? -0.15 : c && c.pk === 'diligent' ? 0.1 : 0), 0.3, 0.95);
+                    add *= 1 - bus;
+                    if (n == null) shOf(day, on.slot).bus = (shOf(day, on.slot).bus || 0) + 1;
+                }
+                hy.dirt = _clamp(hy.dirt + add, 0, 100);
+            },
             complain(day, why, w) { hy.complaints.push({ day, why, w: w || 1 }); },             // 正式客訴（打電話給衛生局那種）
             popHit(n) { popAdd += n; },
             chatted(day, t) { const on = onDuty(day, t); if (!on) return; const c = cardOf(on.m); if (c) NB.bump(c, { mood: 2 }); },   // 客人跟店員聊兩句
@@ -997,7 +1020,7 @@
             '每班有一個服務分：嘴甜、心情好、有精神就高。服務分高，客人付得多、比較常回來、書咖人氣往上；被客人看到滑手機，服務分和人氣會掉。早班看手腳快不快，晚班看嘴甜。\n' +
             '沒人在班（沒雇人、請假、放假）時，一半客人看沒人顧就走了，留下的也少付一成，人氣每班 −3，賣完也沒人補。「人手・排班」下面挑一位店員值班顧店，就不會被扣。\n' +
             '按鈕：誇獎、請他吃（花 ' + TREAT_COST + '）、加薪、扣薪、責備、放假一天，每顆每人一天按一次。薪水分低、平、高：給得低好感每天掉，給得高要多花錢。好感太低又心情差，他會說不想做，再不理他就辭職；誇獎或加薪可以留住他。\n\n' +
-            '店況：客人坐過、每天打烊，店裡都會變髒；店員會自己挑時間擦桌、整理書櫃（越髒越會去擦），小機值班每天打烊會順手掃一次。太髒服務分會掉、客人心情變差；髒度 60 以上，晚上可能跑出老鼠或蟑螂，客人看到多半直接走，要連幾天保持乾淨才會搬走。\n' +
+            '店況：客人坐過、每天打烊，店裡都會變髒；在班的店員客人一走就會收桌（越勤快收得越乾淨），下班前會收拾一次，也會自己挑時間擦桌、整理書櫃（越髒越會去擦）；小機值班每天打烊會順手掃一次。太髒服務分會掉、客人心情變差；髒度 60 以上，晚上可能跑出老鼠或蟑螂，客人看到多半直接走，要連幾天保持乾淨才會搬走。\n' +
             '備的料放滿兩天就過期，要有人倒掉：店員備料時會看一眼冰箱，也會挑時間清冰箱。沒倒掉的話，偶爾會被拿去用，客人回家吃壞肚子。\n' +
             '客人等太久會抱怨（嘴甜的店員安撫得了），再久就走掉，之後一陣子比較少來；心情好的會多點一份、說很喜歡這裡（店員會記得）。\n' +
             '一週內客訴（等太久走掉、看到蟲鼠、吃壞肚子、嫌髒）累積 4 件，衛生局一兩天內會來檢查；平常也偶爾突然抽查。乾淨＝人氣 +5；有點髒或冰箱有過期的料＝警告罰 ' + HYG.fineWarn + '；有蟲鼠、很髒或有人吃壞肚子＝不合格罰 ' + HYG.fineFail + '，隔天停業整頓一天（不營業，店裡照舊，要自己找人打掃）。\n' +

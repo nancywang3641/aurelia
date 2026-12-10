@@ -1078,7 +1078,7 @@
             const opt = { traits, key: e.key };
             const want = _pickItem(menu, st, e.day, recId, opt);
             if (!want) {
-                if (crew) crew.mess(1);
+                if (crew) crew.mess(1, e.day, e.t);
                 if (traits.includes('picky') && menu.length) log({ line: pre + (L.pickyNone || TPL.browse), price: 0 });
                 else if (pre || Math.random() < 0.4) log({ line: pre + TPL.browse, price: 0 });
                 continue;
@@ -1125,7 +1125,7 @@
             if (crew) crew.sold(m.id, day, e.t);
             let line = missed ? _fill(L.soldSwitch || '想點{want},賣完了,改點了{item}。', { want: missed, item: m.name }) : (TPL[lineKey] || TPL.normal).replace('{item}', m.name);
             const tail = (t) => { line = line.replace(/[。.]$/, '') + '，' + t + '。'; };
-            if (crew) crew.mess();
+            if (crew) crew.mess(null, day, e.t);
             let sick = false;
             if (sv && sv.stale && sv.stale.has(m.id) && Math.random() < (HY.poison || 0) * (sv.poisonMul || 1)) {
                 sick = true; mood = 0; st.badUntil = day + 14;
