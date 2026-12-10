@@ -1,63 +1,53 @@
 /* =========================================================
  * os_pc_sync.css — 手機看電腦的進度（os_phone/os/os_pc_sync.js，pcs-）
- * 只看的窗用大廳白藍皮（.pxb-win.pxb-lobby 的 --pxb-* 顏色）；窗的大小固定，只有內容那格自己捲。
- * 書咖那扇帶 .oc-win：大廳搬進窗格（.lb-pv-body > .oc-win）、手機版排位置（.lobby-left.void-dock-open .oc-win）都照書咖櫃檯那套。
+ * 手機開的是原本那扇窗（書咖櫃檯 .oc-win.oc-book 掛 .pcs-ro；素顏企劃掛在外面那一格 .pcs-ro-host）：
+ *   上面多一行「電腦上的進度」，會改東西的按鈕變灰。哪些算「會改東西」跟 os_pc_sync.js 的
+ *   CAFE_NAV（書咖白名單）、RAW_ACT（素顏企劃黑名單）同一份，改一邊要改另一邊。
  * ========================================================= */
-.pcs-win {
-    display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
-    background: var(--pxb-bg); color: var(--pxb-ink);
-    border: 1px solid var(--pxb-line); border-radius: 18px;
-    box-shadow: 0 16px 42px rgba(31, 58, 104, .22);
-    font: 14px/1.5 "Noto Sans TC", sans-serif;
-}
-.pcs-win > *:not(.pxb-net) { position: relative; z-index: 1; }
-/* 桌機：浮在大廳右邊，位置大小跟書咖櫃檯一樣（手機寬由 lobby.css 那條 .oc-win 規則接手） */
-.pcs-win.pcs-cafe {
-    position: absolute; right: max(2.2%, calc(50% - 410px)); top: 50%; transform: translateY(-50%); z-index: 3350;
-    width: 420px; max-width: 52%; height: min(720px, 82%);
-}
-/* 素顏企劃：鋪滿手機殼開的那一格 */
-.pcs-win.pcs-raw { position: absolute; inset: 0; border: 0; border-radius: 0; box-shadow: none; }
 
-.pcs-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 12px 6px 16px; }
-.pcs-head .pxb-ttl { flex: 1 1 auto; }
-.pcs-close {
-    flex: 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
-    border: 0; border-radius: 10px; background: none; color: var(--pxb-ink2); font-size: 18px; cursor: pointer;
+/* ── 上面那一行 ── */
+.pcs-ro-note {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-width: 0;
+    font: 500 12px/1.4 "Noto Sans TC", sans-serif; letter-spacing: .02em;
 }
-.pcs-close:hover { color: var(--pxb-ink); box-shadow: inset 0 0 0 1px var(--pxb-line); }
-.pcs-note {
-    flex: 0 0 auto; display: flex; align-items: flex-start; gap: 8px; margin: 2px 16px 8px; padding: 8px 12px;
-    border-radius: 10px; background: rgba(95, 132, 196, .1); color: var(--pxb-ink); font-size: 13px;
+.pcs-ro-note > i { flex: 0 0 auto; }
+.pcs-ro-note > span { flex: 1 1 auto; min-width: 0; }
+.pcs-ro-note .pcs-ro-local {
+    flex: 0 0 auto; min-height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+    font: 500 12px/1 "Noto Sans TC", sans-serif; white-space: nowrap; background: transparent;
 }
-.pcs-note i { margin-top: 3px; color: var(--pxb-axis); }
-.pcs-tabs { flex: 0 0 auto; margin: 0 16px; overflow-x: auto; scrollbar-width: none; }
-.pcs-tabs::-webkit-scrollbar { display: none; }
-.pcs-tab { height: 44px; }
-.pcs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px; -webkit-overflow-scrolling: touch; }
-.pcs-bar { flex: 0 0 auto; padding: 8px 16px 10px; border-top: 1px solid var(--pxb-line); }
-.pcs-bar .pcs-local { width: 100%; min-height: 44px; }
+/* 書咖：菜單冊的紙色，夾在頂列和書籤耳中間 */
+.oc-win.pcs-ro .pcs-ro-note {
+    margin: 4px 14px 6px; padding: 6px 6px 6px 12px; border-radius: 10px;
+    background: rgba(107, 73, 50, .08); border: 1px dashed rgba(107, 73, 50, .35); color: #5a4130;
+}
+.oc-win.pcs-ro .pcs-ro-note > i { color: #8a5f3e; }
+.oc-win.pcs-ro .pcs-ro-note .pcs-ro-local { border: 1px solid rgba(107, 73, 50, .45); color: #5a4130; }
+/* 素顏企劃：掛在外面那一格（.pcs-ro-host），最上面一條、遊戲往下讓開，遊戲整片重畫也不會蓋掉 */
+.pcs-ro-host > .pcs-ro-note.is-raw {
+    position: absolute; z-index: 5; top: 0; left: 0; right: 0; height: 40px; padding: 0 6px 0 12px;
+    background: #1d1124; border-bottom: 1px solid #ae73905c; color: #faded2;
+}
+.pcs-ro-host > .pcs-ro-note.is-raw > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcs-ro-host > .pcs-ro-note.is-raw > i { color: #f0cc8b; }
+.pcs-ro-host > .pcs-ro-note.is-raw .pcs-ro-local { border: 1px solid #ae7390; color: #faded2; }
+.pcs-ro-host > .rawa { top: 40px; }
 
-.pcs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.pcs-kv { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--pxb-line); border-radius: 10px; background: rgba(255, 255, 255, .72); }
-.pcs-kv span { color: var(--pxb-ink2); font-size: 12px; }
-.pcs-kv b { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
-.pcs-cap { margin: 16px 0 8px; color: var(--pxb-ink2); font-size: 12px; letter-spacing: .08em; }
-.pcs-list { display: grid; gap: 8px; }
-.pcs-item { padding: 10px 12px; border: 1px solid var(--pxb-line); border-radius: 10px; background: rgba(255, 255, 255, .72); }
-.pcs-item.is-done { opacity: .7; }
-.pcs-item-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pcs-item-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pcs-num { margin-left: auto; flex: 0 0 auto; color: var(--pxb-ink); font-weight: 700; }
-.pcs-tag { flex: 0 0 auto; padding: 1px 8px; border-radius: 999px; background: rgba(95, 132, 196, .14); color: var(--pxb-ink); font-size: 12px; font-style: normal; }
-.pcs-sub { margin-top: 2px; color: var(--pxb-ink); font-size: 13px; overflow-wrap: anywhere; }
-.pcs-meta { margin-top: 2px; color: var(--pxb-ink2); font-size: 12px; }
-.pcs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; margin-top: 6px; color: var(--pxb-ink2); font-size: 12px; }
-.pcs-stats b { color: var(--pxb-ink); font-size: 14px; }
-.pcs-empty { padding: 28px 8px; text-align: center; color: var(--pxb-ink2); font-size: 13px; }
-.pcs-wait { padding: 40px 16px; text-align: center; color: rgba(31, 58, 104, .7); font-size: 14px; }
+/* ── 會改東西的按鈕變灰（點了也被 os_pc_sync.js 擋下、跳一句「在電腦上玩才能改」） ── */
+.oc-win.pcs-ro :is(button, [role="button"]):not(.oc-tab, .oc-sub, .oc-close, .oc-more, .oc-pick-tab, .oc-pick-close, .och-back, .ocs-ptab, .ock-back, .ocw-bar-x, .pcs-ro-local),
+.pcs-ro-host .rawa :is([data-act="go"], [data-act="skip"], [data-act="undo"], [data-act="weekdays"], [data-act="all"], [data-act="proj"], [data-act="proj-ok"],
+    [data-act="reset-yes"], [data-act="show-start"], [data-act="show-finish"], [data-act="scout"], [data-act="shoot"], [data-act="out"], [data-act="later-play"],
+    [data-home="out"], [data-home="show"], [data-sign], [data-sign-p], [data-hire-p], [data-job-take], [data-job-push], [data-job-aud], [data-meet], [data-ask],
+    [data-brush], [data-block], [data-hair-make], [data-hair-do], [data-hair-adj], [data-hair-edit], [data-cc-set], [data-proj-kind], [data-proj-m],
+    [data-show-ch], [data-show-center], [data-rel-now], [data-style], [data-team], [data-tier], [data-ev], [data-xtool], [data-cand-photo], [data-run]) {
+    opacity: .42 !important; filter: grayscale(.7); cursor: not-allowed !important;
+}
+/* 排課表的格子、擺東西的位置照樣看得到，只是不給點 */
+.pcs-ro-host .rawa :is([data-grid], [data-place], [data-mid], [data-day]) { cursor: not-allowed !important; }
+.oc-win.pcs-ro :is(input, select, textarea, [contenteditable="true"]),
+.pcs-ro-host .rawa :is(input, select, textarea, [contenteditable="true"]) { pointer-events: none !important; opacity: .55; }
 
-/* 設置 → 備份頁那一格 */
+/* ── 設置 → 備份與系統那一格 ── */
 #pcsync-group .pcs-url { margin-top: 8px; }
 #pcsync-group .pcs-token { margin-top: 8px; }
 .pcs-set-bar { display: flex; gap: 8px; margin-top: 10px; }

@@ -2,17 +2,16 @@
 // [檔案] os_phone/os/os_pc_sync.js
 // 職責：手機看得到電腦的進度（只看）——書咖、素顏企劃兩個遊戲。
 //   電腦（酒館）：OS_DB 的 app_data 寫進 book_cafe／raw_agency 之後，等一段時間併成一次，寄一份到托管伺服器。
-//   手機（網頁版）：打開書咖櫃檯、素顏企劃時，先抓伺服器最新那份，開一扇「只看」的窗；不寫回手機本機、不寫回伺服器。
+//   手機（網頁版）：打開書咖櫃檯、素顏企劃時，先抓伺服器最新那份，開原本那扇窗、資料換成電腦那份（OS_DB.mirror），只能看：
+//   寫入不落地、不叫模型不生圖不往外送，會改東西的按鈕變灰；不寫回手機本機、不寫回伺服器。
 // 伺服器：借後院存檔那組端點 GET/POST /v1/farm/<slot>（版號、留最近十版），slot 固定 pc-sync，伺服器不用改。
 //   網址與通行碼跟「伺服器代跑回覆」、自動備份同一組（aurelia_relay_cfg，照 OS_BACKUP.relayOf 整理）。
 //   沒填伺服器、或開關沒開＝這支什麼都不做，兩個遊戲照舊開手機自己那份。
-// 只送遊戲進度：書咖那幾塊（錢、菜單、做好的料、倉庫、店員、值班日記、願望、訪客）＋素顏企劃 save。
+// 只送遊戲進度：書咖 app_data（book_cafe 的 global 那幾塊，照片不送）＋素顏企劃 save。
 //   圖片（data:／blob:、很長的字串）一律剝掉；名字帶 key／token／secret／password 的欄位整個拿掉。
-// 為什麼手機不開原本那扇窗：書咖櫃檯一打開會補算離線那幾天、收宿舍鄰居的點餐（寫伺服器）、店員值班叫模型；
-//   素顏企劃一打開會替沒照片的團員補畫試鏡照。只看的時候這些都不能跑，所以另開一扇只讀資料的窗。
 // 入口接法：這支排在 os_cafe.js、os_raw_agency_ui.js 後面，載入時把 OS_CAFE.openWorkshop／closeWorkshop、
 //   OS_RAW_UI.launch 包一層（大廳、手機殼都是點下去那一刻才去拿這幾個函式，所以包了就生效）。
-// 不常駐：電腦這邊只有寫入後那一個計時器；手機這邊只在打開那一下抓一次。
+// 不常駐：電腦這邊只有寫入後那一個計時器；手機這邊打開那一下抓一次，看的時候每秒看一次窗還在不在。
 // =========================================================
 (function () {
     'use strict';
@@ -24,8 +23,10 @@
     const GAP_MS = 60000;           // 兩次寄出至少隔這麼久
     const MAX_BYTES = 3500000;      // 伺服器一般請求上限 4MB，留一點
     const APPS = { book_cafe: 1, raw_agency: 1 };
-    // 書咖送哪幾塊：key → 留最後幾筆（0＝整份）
-    const CAFE_KEYS = { fund: 0, shop: 0, menu: 0, stock: 0, pantry: 0, staff2: 0, staff: 0, shifts: 10, wishes: 0, books: 0, visits: 80, tally: 0, week: 0 };
+    // 書咖整個 app 的 global 那幾塊都送（手機開的是原本那扇窗，菜單、研發、人手、訪客、書單每頁讀的都要有）；
+    //   照片那幾塊（菜單照片 dimg_、願望照片 wimg_）不送；長清單只留最後幾筆
+    const CAFE_SKIP = /^(dimg_|wimg_)/;
+    const CAFE_TRIM = { visits: 80, shifts: 10 };
     const SECRET_RE = /(api_?key|token|secret|password|passwd|authorization|bearer)/i;
 
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,15 +72,16 @@
         const DB = g('OS_DB');
         if (!DB || !DB.getAppData) throw new Error('資料庫還沒載入');
         const cafe = {};
-        for (const k of Object.keys(CAFE_KEYS)) {
-            let v = null;
-            try { v = await DB.getAppData('book_cafe', k); } catch (e) {}
-            if (v == null) continue;
-            const keep = CAFE_KEYS[k];
+        let rows = [];
+        try { rows = await DB.getAppDataByApp('book_cafe'); } catch (e) {}
+        (rows || []).forEach(r => {
+            if (!r || r.scope !== 'global' || CAFE_SKIP.test(r.key) || r.value == null) return;
+            let v = r.value;
+            const keep = CAFE_TRIM[r.key];
             if (keep && Array.isArray(v)) v = v.slice(-keep);
-            if (k === 'staff2' && v && Array.isArray(v.diary)) v = Object.assign({}, v, { diary: v.diary.slice(-80) });
-            cafe[k] = clean(v);
-        }
+            if (r.key === 'staff2' && v && Array.isArray(v.diary)) v = Object.assign({}, v, { diary: v.diary.slice(-80) });
+            cafe[r.key] = clean(v);
+        });
         let raw = null;
         try { raw = await DB.getAppData('raw_agency', 'save'); } catch (e) {}
         return { v: 1, at: Date.now(), cafe, raw: raw ? clean(raw) : null };
@@ -177,199 +179,176 @@
         const d = new Date(ts), p = (n) => String(n).padStart(2, '0');
         return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
     }
-    // 一扇只看的窗：頂列（標題＋✕）、一句說明、分頁、內容（只有這格自己捲）、底下「玩手機這份」
-    function _shell(kind, title, en, data, tabs) {
-        const PX = g('PxBase');
-        const head = PX && PX.title ? PX.title(title, en) : '<b>' + esc(title) + '</b>';
-        return '<div class="pcs-head">' + head + '<button type="button" class="pcs-close" title="關閉" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>'
-            + '<div class="pcs-note"><i class="fa-solid fa-display"></i><span>這是電腦上的進度（' + esc(_when(data.at)) + ' 寄來的）。手機只能看，在電腦上玩才能改。</span></div>'
-            + '<div class="pcs-tabs pxb-tabs">' + tabs.map((t, i) => '<button type="button" class="pcs-tab pxb-tab' + (i ? '' : ' is-on') + '" data-tab="' + t[0] + '">' + esc(t[1]) + '</button>').join('') + '</div>'
-            + '<div class="pcs-body"></div>'
-            + '<div class="pcs-bar"><button type="button" class="pcs-local pxb-btn">玩手機這份（跟電腦分開）</button></div>'
-            + (PX && PX.foot ? PX.foot({ name: kind === 'cafe' ? 'CAFE' : 'RAW', mid: 'PC COPY', end: 'READ ONLY' }) : '');
-    }
-    function _wire(box, render, onClose, onLocal) {
-        const body = box.querySelector('.pcs-body');
-        const tabsEl = box.querySelector('.pcs-tabs');
-        const PX = g('PxBase');
-        const go = (k) => {
-            box.querySelectorAll('.pcs-tab').forEach(t => t.classList.toggle('is-on', t.dataset.tab === k));
-            body.innerHTML = render(k);
-            body.scrollTop = 0;
-            try { if (PX && PX.tabsPlace) PX.tabsPlace(tabsEl, true); } catch (e) {}
+
+    // ── 只看的時候：開原本那扇窗，資料換成電腦那份 ──
+    //   讀寫在 OS_DB.mirror 那層換掉（讀電腦那份、寫入不落地）。這裡再擋三條會花錢、會寫到外面的路：
+    //   叫模型（task／route 開頭 cafe、raw）、生圖（用途開頭 cafe、raw）、往外送的 fetch（fal 生歌、托管伺服器上書咖和留言板那幾條）。
+    //   按鈕：書咖照白名單（只放行換頁、分頁、關閉、⋯、返回，新加的按鈕預設就擋）；
+    //   素顏企劃畫面裡多半是翻看用的按鈕，改用黑名單列會改東西的，錄音室、做 CD、MV 那幾扇小窗只放行關閉和返回。
+    let _view = null;   // { app, appId, el, iv, miss }
+    const TASK_RE = /^(cafe|raw)/i;
+    const FETCH_RE = /(^https?:\/\/([a-z0-9-]+\.)*fal\.(run|ai|media)\/)|\/v1\/(cafe-|board)/i;
+    const STOP = '只看電腦的進度時不動這個';
+    const CAFE_NAV = '.oc-tab, .oc-sub, .oc-close, .oc-more, .oc-pick-tab, .oc-pick-close, .och-back, .ocs-ptab, .ock-back, .ocw-bar-x, .pcs-ro-local';
+    const CAFE_ACT = 'button, input, select, textarea, label, [role="button"], [contenteditable="true"]';
+    const RAW_ACT = ['[data-act="go"]', '[data-act="skip"]', '[data-act="undo"]', '[data-act="weekdays"]', '[data-act="all"]', '[data-act="proj"]', '[data-act="proj-ok"]',
+        '[data-act="reset-yes"]', '[data-act="show-start"]', '[data-act="show-finish"]', '[data-act="scout"]', '[data-act="shoot"]', '[data-act="out"]', '[data-act="later-play"]',
+        '[data-home="out"]', '[data-home="show"]', '[data-sign]', '[data-sign-p]', '[data-hire-p]', '[data-job-take]', '[data-job-push]', '[data-job-aud]', '[data-meet]', '[data-ask]',
+        '[data-brush]', '[data-block]', '[data-place]', '[data-grid]', '[data-mid]', '[data-day]', '[data-hair-make]', '[data-hair-do]', '[data-hair-adj]', '[data-hair-edit]',
+        '[data-cc-set]', '[data-proj-kind]', '[data-proj-m]', '[data-show-ch]', '[data-show-center]', '[data-rel-now]', '[data-style]', '[data-team]', '[data-tier]', '[data-ev]',
+        '[data-xtool]', '[data-cand-photo]', '[data-run]', 'input', 'select', 'textarea', '[contenteditable="true"]'].join(', ');
+    const RAW_SUB = '.rsd, .rrl-host, .rmb, .rmv';   // 錄音室、做實體 CD、MV 走位、MV
+    const RAW_SUB_NAV = '[class*="close"], [class*="back"], [class*="home"], [data-act="sheet-close"], .pcs-ro-local';
+
+    let _guarded = false;
+    function _guard() {
+        if (_guarded) return;
+        _guarded = true;
+        const A = g('OS_API');
+        if (A && typeof A.chat === 'function') {
+            const chat0 = A.chat;
+            A.chat = function (messages, config, onChunk, onFinish, onError, options) {
+                const o = options || {};
+                if (_view && (TASK_RE.test(String(o.task || '')) || TASK_RE.test(String(o.route || '')))) {
+                    try { if (onError) onError(new Error(STOP)); } catch (e) {}
+                    return Promise.resolve();
+                }
+                return chat0.apply(this, arguments);
+            };
+        }
+        const M = g('OS_IMAGE_MANAGER');
+        if (M) {
+            if (typeof M.generate === 'function') { const f0 = M.generate; M.generate = function (p, t, o) { if (_view && TASK_RE.test(String((o && o.use) || ''))) return Promise.reject(new Error(STOP)); return f0.apply(this, arguments); }; }
+            if (typeof M.generateBackgroundAsync === 'function') { const f0 = M.generateBackgroundAsync; M.generateBackgroundAsync = function (p, o) { if (_view && TASK_RE.test(String((o && o.use) || ''))) return Promise.reject(new Error(STOP)); return f0.apply(this, arguments); }; }
+            if (typeof M.capiEdit === 'function') { const f0 = M.capiEdit; M.capiEdit = function (use) { if (_view && TASK_RE.test(String(use || ''))) return Promise.reject(new Error(STOP)); return f0.apply(this, arguments); }; }
+        }
+        const f0 = win.fetch;
+        win.fetch = function (input) {
+            if (_view) { const u = typeof input === 'string' ? input : (input && input.url) || ''; if (FETCH_RE.test(u)) return Promise.reject(new TypeError(STOP)); }
+            return f0.apply(this, arguments);
         };
-        box.addEventListener('click', (e) => {
-            const t = e.target.closest('.pcs-tab'); if (t) { go(t.dataset.tab); return; }
-            if (e.target.closest('.pcs-close')) { onClose(); return; }
-            if (e.target.closest('.pcs-local')) onLocal();
-        });
-        go(box.querySelector('.pcs-tab').dataset.tab);
-        try { if (PX && PX.tabsPlace) PX.tabsPlace(tabsEl); } catch (e) {}
-        try { if (PX && PX.mountNet) PX.mountNet(box); } catch (e) {}
+        const doc = win.document;
+        ['click', 'pointerdown', 'mousedown', 'touchstart', 'keydown', 'change', 'input', 'dragstart'].forEach(type => doc.addEventListener(type, _onBlock, { capture: true, passive: false }));
     }
-    const row = (k, v) => '<div class="pcs-kv"><span>' + esc(k) + '</span><b>' + v + '</b></div>';
-    const empty = (t) => '<div class="pcs-empty">' + esc(t) + '</div>';
-
-    // ── 書咖 ──
-    const TIER = { S: '招牌', A: '優良', B: '平庸', C: '翻車' };
-    const DAY_MS = 86400000;
-    function _dayNum(ts) { return Math.floor((ts - new Date(ts).getTimezoneOffset() * 60000) / DAY_MS); }
-    function _hm(t) { return t == null ? '' : String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
-    function cafeHtml(data, tab) {
-        const c = data.cafe || {};
-        const fund = c.fund || {}, shop = c.shop || {}, menu = Array.isArray(c.menu) ? c.menu : [];
-        const at = data.at || Date.now(), today = _dayNum(at), d0 = new Date(at), nowMin = d0.getHours() * 60 + d0.getMinutes();
-        const stock = c.stock || {};
-        const left = (id) => (stock[id] || []).filter(b => b && b.day === today && (b.t == null || b.t <= nowMin)).reduce((n, b) => n + Math.max(0, b.qty || 0), 0);
-        if (tab === 'home') {
-            const pan = (c.pantry && c.pantry.items) || {};
-            const panN = Object.keys(pan).reduce((n, k) => n + ((pan[k] && pan[k].n) || 0), 0);
-            const logs = Array.isArray(c.visits) ? c.visits : [];
-            const sold = logs.filter(l => l && l.day === today && !l.ev && l.price).length;
-            return '<div class="pcs-grid">'
-                + row('書咖帳戶', (fund.coins != null ? esc(fund.coins) : '—') + ' 元')
-                + row('體力', fund.stamina != null ? esc(fund.stamina) : '—')
-                + row('人氣', esc(shop.popularity || 0))
-                + row('累計營收', esc(shop.revenue || 0) + ' PT')
-                + row('上架', menu.length + ' 款')
-                + row('那天賣出', sold + ' 杯')
-                + row('倉庫的料', panN + ' 份')
-                + '</div>';
+    function _blocked(t) {
+        if (!_view || !t || !t.closest) return false;
+        if (_view.app === 'cafe') {
+            if (!_view.el || !_view.el.contains(t) || t.closest(CAFE_NAV)) return false;
+            return !!t.closest(CAFE_ACT);
         }
-        if (tab === 'menu') {
-            if (!menu.length) return empty('電腦上還沒有上架的品項');
-            return '<div class="pcs-list">' + menu.map(m => {
-                const n = left(m.id);
-                return '<div class="pcs-item"><div class="pcs-item-top"><b>' + esc(m.name) + '</b>'
-                    + (m.tier ? '<i class="pcs-tag">' + esc(TIER[m.tier] || m.tier) + '</i>' : '') + '<span class="pcs-num">' + esc(m.price || 0) + ' PT</span></div>'
-                    + (m.blurb ? '<div class="pcs-sub">' + esc(m.blurb) + '</div>' : '')
-                    + '<div class="pcs-meta">售出 ' + esc(m.sold || 0) + '・有料 ' + n + ' 份</div></div>';
-            }).join('') + '</div>';
-        }
-        if (tab === 'crew') {
-            const s2 = c.staff2 || {}, slots = s2.slots || {};
-            let h = '<div class="pcs-grid">'
-                + row('早班', slots.am ? esc(slots.am.name || '') + (slots.am.wage ? '（日薪 ' + esc(slots.am.wage) + '）' : '') : '沒人')
-                + row('晚班', slots.pm ? esc(slots.pm.name || '') + (slots.pm.wage ? '（日薪 ' + esc(slots.pm.wage) + '）' : '') : '沒人')
-                + row('應徵中', ((s2.applicants || []).length) + ' 位')
-                + '</div>';
-            const diary = (Array.isArray(s2.diary) ? s2.diary : []).slice(-30).reverse();
-            h += '<div class="pcs-cap">值班日記</div>';
-            h += diary.length ? '<div class="pcs-list">' + diary.map(x => '<div class="pcs-item"><div class="pcs-meta">' + esc(x.name || '') + (x.t != null ? '・' + _hm(x.t) : '') + '</div><div class="pcs-sub">' + esc(x.text || '') + '</div></div>').join('') + '</div>'
-                : empty('還沒有日記');
-            return h;
-        }
-        if (tab === 'wish') {
-            const w = c.wishes || {}, list = Array.isArray(w.list) ? w.list : [];
-            if (!list.length) return empty('這週還沒有願望');
-            return '<div class="pcs-list">' + list.map(x => '<div class="pcs-item' + (x.done ? ' is-done' : '') + '"><div class="pcs-item-top"><b>' + esc(x.who || '') + '</b>'
-                + '<span class="pcs-num">' + (x.done ? '完成了' : '還沒') + '</span></div><div class="pcs-sub">' + esc(x.line || '') + '</div></div>').join('') + '</div>';
-        }
-        return '';
+        if (!t.closest('.pcs-ro-host .rawa, ' + RAW_SUB)) return false;
+        if (t.closest('.pcs-ro-local')) return false;
+        if (t.closest(RAW_SUB)) return !t.closest(RAW_SUB_NAV) && !!t.closest(CAFE_ACT);
+        return !!t.closest(RAW_ACT);
     }
-
-    // ── 素顏企劃 ──
-    const STAGE = { 1: '練習生班', 2: '錄首張 Demo', 3: '出道' };
-    function rawHtml(data, tab) {
-        const s = data.raw;
-        if (!s || s.phase === 'start') return empty('電腦上還沒開局');
-        const ms = Array.isArray(s.members) ? s.members : [];
-        if (tab === 'home') {
-            const demo = s.demo || {};
-            let h = '<div class="pcs-grid">'
-                + row('第幾週', '第 ' + esc(s.week || 1) + ' 週')
-                + row('階段', esc(STAGE[s.stage] || s.stage || ''))
-                + row('團', s.team === 'girl' ? '女團' : '男團')
-                + row('公司的錢', esc(s.money || 0))
-                + row('粉絲', esc(s.fans || 0))
-                + row('口碑', esc(s.rep || 0))
-                + row('團員', ms.length + ' 位')
-                + (demo.unlocked ? row(demo.title || 'Demo', demo.finished ? '錄好了' + (demo.grade ? '（' + esc(demo.grade) + '）' : '') : esc(demo.doneDays || 0) + '／' + esc(demo.needDays || 0) + ' 天') : '')
-                + '</div>';
-            const notes = (s.lastReport && Array.isArray(s.lastReport.notes)) ? s.lastReport.notes : [];
-            if (notes.length) h += '<div class="pcs-cap">上週週報</div><div class="pcs-list">' + notes.slice(0, 20).map(n => '<div class="pcs-item"><div class="pcs-sub">' + esc(n) + '</div></div>').join('') + '</div>';
-            return h;
+    let _toastAt = 0;
+    function _onBlock(e) {
+        if (!_blocked(e.target)) return;
+        if (e.type === 'keydown' && !/^(Enter| |Spacebar)$/.test(e.key) && !e.target.closest('input, textarea, select, [contenteditable="true"]')) return;   // 只擋會按下去、會打字的鍵
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === 'click' && Date.now() - _toastAt > 1500) {
+            _toastAt = Date.now();
+            const A = g('AUI'); if (A && A.toast) A.toast('這是電腦上的進度，在電腦上玩才能改');
         }
-        if (tab === 'members') {
-            if (!ms.length) return empty('還沒有團員');
-            return '<div class="pcs-list">' + ms.map(m => '<div class="pcs-item"><div class="pcs-item-top"><b>' + esc(m.name || '') + '</b>'
-                + (m.role ? '<i class="pcs-tag">' + esc(m.role) + '</i>' : '') + '<span class="pcs-num">' + '★'.repeat(Math.max(0, Math.min(3, m.stars || 0))) + '</span></div>'
-                + '<div class="pcs-stats"><span>唱功 <b>' + esc(m.vocal || 0) + '</b></span><span>舞技 <b>' + esc(m.dance || 0) + '</b></span><span>魅力 <b>' + esc(m.charm || 0) + '</b></span>'
-                + '<span>體力 <b>' + esc(m.sta || 0) + '</b></span><span>心情 <b>' + esc(m.mood || 0) + '</b></span><span>信任 <b>' + esc(m.trust || 0) + '</b></span></div></div>').join('') + '</div>';
-        }
-        if (tab === 'jobs') {
-            const jobs = Array.isArray(s.activeJobs) ? s.activeJobs : [];
-            let h = jobs.length ? '<div class="pcs-list">' + jobs.map(j => '<div class="pcs-item"><div class="pcs-item-top"><b>' + esc(j.title || '') + '</b><span class="pcs-num">' + esc(j.days || '') + (j.days ? ' 天' : '') + '</span></div>'
-                + '<div class="pcs-meta">' + esc(j.from || '') + (j.pay ? '・酬勞 ' + esc(j.pay) : '') + '</div></div>').join('') + '</div>' : empty('現在沒有接的通告');
-            const forum = (Array.isArray(s.forum) ? s.forum : []).slice(-10).reverse();
-            if (forum.length) h += '<div class="pcs-cap">論壇</div><div class="pcs-list">' + forum.map(f => '<div class="pcs-item"><div class="pcs-sub">' + esc(typeof f === 'string' ? f : (f && (f.text || f.title)) || '') + '</div></div>').join('') + '</div>';
-            return h;
-        }
-        return '';
+    }
+    function _note(at) {
+        return '<div class="pcs-ro-note" title="這是電腦寄來的進度，在電腦上玩才能改"><i class="fa-solid fa-display"></i><span>電腦的進度 ' + esc(_when(at)) + '・只能看</span>'
+            + '<button type="button" class="pcs-ro-local">看手機這份</button></div>';
+    }
+    function _startView(app, appId, map) {
+        _endView();
+        _guard();
+        const DB = g('OS_DB');
+        if (DB && DB.mirror) DB.mirror(appId, map);
+        _view = { app, appId, el: null, iv: 0, miss: 0 };
+    }
+    // 掛上「只看」：書咖那扇窗本身掛 .pcs-ro、說明那行夾在頂列和書籤耳中間；
+    //   素顏企劃整個畫面常整片重畫，所以掛在外面那一格（.pcs-ro-host），說明那行是那一格最上面一條，遊戲往下讓一條的高度。
+    //   窗被拿掉、整格藏起來（手機殼那一格關窗是 display:none）就收：每秒看一次，連兩次看不到才算（搬進窗格那一下會短暫不在）
+    function _attach(el, at, onLocal) {
+        if (!_view || !el) { _endView(); return; }
+        const v = _view, raw = v.app === 'raw';
+        v.el = el;
+        el.classList.add(raw ? 'pcs-ro-host' : 'pcs-ro');
+        const put = () => {
+            const n = win.document.createElement('div');
+            n.innerHTML = _note(at);
+            const note = n.firstChild;
+            note.querySelector('.pcs-ro-local').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); onLocal(); });
+            if (raw) { note.classList.add('is-raw'); el.insertBefore(note, el.firstChild); return; }
+            const host = el.querySelector(':scope > .oc-paper') || el;
+            const head = host.querySelector(':scope > .oc-head');
+            if (head) head.insertAdjacentElement('afterend', note); else host.insertBefore(note, host.firstChild);
+        };
+        put();
+        v.iv = setInterval(() => {
+            if (_view !== v) { clearInterval(v.iv); return; }
+            const gone = !el.isConnected || !el.getClientRects().length;
+            v.miss = gone ? v.miss + 1 : 0;
+            if (v.miss >= 2) { _endView(); return; }
+            if (!gone && !el.querySelector('.pcs-ro-note')) put();   // 遊戲自己重開了一次（整格清掉重畫）
+        }, 1000);
+    }
+    function _endView() {
+        const v = _view;
+        if (!v) return;
+        _view = null;
+        clearInterval(v.iv);
+        if (v.el) { v.el.classList.remove('pcs-ro', 'pcs-ro-host'); const n = v.el.querySelector('.pcs-ro-note'); if (n) n.remove(); }
+        const DB = g('OS_DB');
+        // 讀回本機；寫入再擋一下，遊戲記憶體裡還是電腦那份，排著的存檔不能落到手機
+        if (DB && DB.mirrorEnd) DB.mirrorEnd(v.appId, 2000);
+        if (v.app === 'raw') { const R = g('OS_RAW'); if (R && R.load) R.load().catch(() => {}); }
+    }
+    function _noData(err) {
+        const A = g('AUI');
+        if (A && A.toast) A.toast(err ? '拿不到電腦的進度（' + err + '），先開手機這份' : '電腦還沒寄過進度，先開手機這份', { type: 'warn' });
     }
 
     // ── 包入口 ──
-    let _cafeBox = null;
-    function _closeCafeView() { if (_cafeBox) { try { _cafeBox.remove(); } catch (e) {} _cafeBox = null; } }
     function _wrap() {
         const C = g('OS_CAFE');
         if (C && C.openWorkshop && !C.openWorkshop.__pcs) {
             const open0 = C.openWorkshop, close0 = C.closeWorkshop;
             const open = async function () {
-                if (!viewing()) return open0.apply(this, arguments);
+                if (!viewing()) { _endView(); return open0.apply(this, arguments); }
                 let data = null, err = '';
                 try { data = await fetchPc(); } catch (e) { err = e.message; }
-                if (!data) {
-                    const A = g('AUI'); if (A && A.toast) A.toast(err ? '拿不到電腦的進度（' + err + '），先開手機這份' : '電腦還沒寄過進度，先開手機這份', { type: 'warn' });
-                    return open0.apply(this, arguments);
-                }
-                try { if (close0) close0(); } catch (e) {}
-                _closeCafeView();
-                const doc = win.document;
-                const host = doc.querySelector('.lobby-left') || doc.body;
-                host.classList.add('void-dock-open');
-                const box = doc.createElement('div');
-                // 帶 oc-win：大廳把書咖櫃檯搬進窗格、手機版排位置，認的都是這個 class
-                box.className = 'oc-win pcs-win pcs-cafe pxb-win pxb-lobby';
-                box.innerHTML = _shell('cafe', '書咖櫃檯', 'PC COPY', data, [['home', '帳戶'], ['menu', '菜單'], ['crew', '人手'], ['wish', '願望']]);
-                host.appendChild(box);
-                _cafeBox = box;
-                _wire(box, (k) => cafeHtml(data, k), () => {
-                    try { const L = g('LobbyStage'); if (L && L.endTalk) L.endTalk(); } catch (e) {}
-                    C.closeWorkshop();
-                }, () => { _closeCafeView(); open0(); });
+                if (!data || !data.cafe) { _endView(); _noData(err); return open0.apply(this, arguments); }
+                _startView('cafe', 'book_cafe', data.cafe);
+                const r = await open0.apply(this, arguments);
+                _attach(win.document.querySelector('.oc-win.oc-book'), data.at, () => { C.closeWorkshop(); open0(); });
+                return r;
             };
             open.__pcs = true;
             C.openWorkshop = open;
             C.closeWorkshop = function () {
-                const had = !!_cafeBox;
-                _closeCafeView();
-                if (had) { try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {} }
+                if (_view && _view.app === 'cafe') _endView();
                 return close0 ? close0.apply(this, arguments) : undefined;
             };
+            // 大廳舞台上點店員走 _b.openTab：櫃台還沒開就先走上面那個入口開，才會是電腦那份
+            const B = C._b;
+            if (B && typeof B.openTab === 'function') {
+                const tab0 = B.openTab;
+                B.openTab = async function () {
+                    if (viewing() && !win.document.querySelector('.oc-win.oc-book')) await C.openWorkshop();
+                    return tab0.apply(this, arguments);
+                };
+            }
         }
         const R = g('OS_RAW_UI');
         if (R && R.launch && !R.launch.__pcs) {
             const launch0 = R.launch;
             const launch = async function (container) {
-                if (!viewing() || !container) return launch0.apply(this, arguments);
-                container.innerHTML = '<div class="pcs-wait">正在拿電腦的進度…</div>';
+                if (!viewing() || !container) { _endView(); return launch0.apply(this, arguments); }
                 let data = null, err = '';
                 try { data = await fetchPc(); } catch (e) { err = e.message; }
                 if (!container.isConnected) return;
-                if (!data) {
-                    const A = g('AUI'); if (A && A.toast) A.toast(err ? '拿不到電腦的進度（' + err + '），先開手機這份' : '電腦還沒寄過進度，先開手機這份', { type: 'warn' });
-                    container.innerHTML = '';
-                    return launch0.call(this, container);
-                }
-                container.innerHTML = '';
-                const box = win.document.createElement('div');
-                box.className = 'pcs-win pcs-raw pxb-win pxb-lobby';
-                box.innerHTML = _shell('raw', '素顏企劃', 'PC COPY', data, [['home', '公司'], ['members', '團員'], ['jobs', '通告']]);
-                container.appendChild(box);
-                _wire(box, (k) => rawHtml(data, k), () => {
-                    const P = g('PhoneSystem'); if (P && P.goHome) P.goHome();
-                }, () => { container.innerHTML = ''; launch0.call(R, container); });
+                if (!data || !data.raw) { _endView(); _noData(err); return launch0.apply(this, arguments); }
+                _startView('raw', 'raw_agency', { save: data.raw });
+                await launch0.call(this, container);
+                _attach(container, data.at, () => { _endView(); launch0.call(R, container); });
             };
             launch.__pcs = true;
             R.launch = launch;
@@ -448,6 +427,6 @@
         });
     }
 
-    win.OS_PC_SYNC = { cfg, setCfg, collect, push, fetchPc, viewing, mount, _cafeHtml: cafeHtml, _rawHtml: rawHtml, SLOT };
+    win.OS_PC_SYNC = { cfg, setCfg, collect, push, fetchPc, viewing, mount, SLOT, get view() { return _view ? _view.app : ''; } };
     if (win !== window) window.OS_PC_SYNC = win.OS_PC_SYNC;
 })();

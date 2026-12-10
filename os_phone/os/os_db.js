@@ -96,8 +96,22 @@
     //   只在交易真的完成後才叫；聽的人出錯不影響存檔
     const _appWriteFns = [];
     function _emitAppWrite(ids) { _appWriteFns.forEach(function (fn) { try { fn(ids); } catch (e) {} }); }
+    // 看別台的那份（os_pc_sync.js：手機只看電腦的進度）：某個 app 的 global 資料改從 data 讀，寫入一律不寫、照常回成功。
+    //   mirrorEnd 之後讀回本機，但寫入再擋 hold 毫秒（遊戲記憶體裡還是別台那份，排著的存檔不能落到本機）
+    const _mirror = {};
+    function _mirrorRead(appId, chatId) { const m = !chatId && _mirror[String(appId || 'app')]; return (m && m.data) ? m.data : null; }
+    function _mirrorBlocks(appId) { const m = _mirror[String(appId || 'app')]; return !!(m && (m.data || Date.now() < m.until)); }
+    function _copy(v) { return v == null ? null : JSON.parse(JSON.stringify(v)); }
 
     win.OS_DB = {
+        mirror: function (appId, data) { _mirror[String(appId)] = { data: (data && typeof data === 'object') ? data : {}, until: 0 }; },
+        mirrorEnd: function (appId, hold) {
+            const k = String(appId), m = _mirror[k];
+            if (!m) return;
+            m.data = null; m.until = Date.now() + (hold || 0);
+            setTimeout(function () { if (_mirror[k] === m) delete _mirror[k]; }, (hold || 0) + 50);
+        },
+        mirrored: function (appId) { return !!_mirrorRead(appId); },
         onAppWrite: function (fn) { if (typeof fn === 'function') _appWriteFns.push(fn); return function () { const i = _appWriteFns.indexOf(fn); if (i >= 0) _appWriteFns.splice(i, 1); }; },
         currentChatId: function() { return _curTavernChatId(); },
         LOBBY_ID: LOBBY_ID,   // 聊天室的「大廳」章：常駐角色
@@ -231,6 +245,7 @@
 
         // --- 📦 通用 App 資料庫（創作室生的 app 用 st.dbSave/dbLoad；id = appId::scope::key）---
         saveAppData: async function(appId, key, value, chatId) {
+            if (_mirrorBlocks(appId)) return true;
             const db = await this.init();
             const id = String(appId || 'app') + '::' + (chatId ? ('chat:' + chatId) : 'global') + '::' + String(key || '');
             return new Promise((resolve, reject) => {
@@ -249,6 +264,7 @@
             const db = await this.init();
             const list = Array.isArray(entries) ? entries : [];
             if (!list.length) return true;
+            if (list.some(e => _mirrorBlocks(e.appId || appId))) return true;   // 同一筆交易要嘛全寫要嘛全不寫
             return new Promise((resolve, reject) => {
                 try {
                     const tx = db.transaction(STORE_NAME_APP_DATA, 'readwrite');
@@ -265,6 +281,8 @@
             });
         },
         getAppData: async function(appId, key, chatId) {
+            const mr = _mirrorRead(appId, chatId);
+            if (mr) return _copy(mr[String(key || '')]);
             const db = await this.init();
             const id = String(appId || 'app') + '::' + (chatId ? ('chat:' + chatId) : 'global') + '::' + String(key || '');
             return new Promise((resolve, reject) => {
@@ -277,6 +295,7 @@
         },
         // 刪掉一筆 app_data（10-19：以前要刪只能寫 null 進去，資料庫裡留著空殼）。
         deleteAppData: async function(appId, key, chatId) {
+            if (_mirrorBlocks(appId)) return true;
             const db = await this.init();
             const id = String(appId || 'app') + '::' + (chatId ? ('chat:' + chatId) : 'global') + '::' + String(key || '');
             return new Promise((resolve, reject) => {
@@ -293,6 +312,7 @@
         //   照編號範圍刪，不用整個 store 掃過去；keyPrefix 不能是空的（要整個 app 清掉用 deleteAppDataByApp）
         deleteAppDataByPrefix: async function(appId, keyPrefix, chatId) {
             if (!keyPrefix) throw new Error('deleteAppDataByPrefix 要給 keyPrefix');
+            if (_mirrorBlocks(appId)) return true;
             const db = await this.init();
             const pre = String(appId || 'app') + '::' + (chatId ? ('chat:' + chatId) : 'global') + '::' + String(keyPrefix);
             return new Promise((resolve, reject) => {
@@ -308,6 +328,7 @@
         // 刪掉某 app 的所有 app_data（id = appId::scope::key，前綴 appId:: 全清；卸載 app 用，避免孤兒數據）。
         // 用 '::' 當邊界 → 不會誤刪 appId 前綴相同的別的 app（app_12 不會吃到 app_123）。
         deleteAppDataByApp: async function(appId) {
+            if (_mirrorBlocks(appId)) return true;
             const db = await this.init();
             const pre = String(appId || '') + '::';
             return new Promise((resolve, reject) => {
@@ -323,6 +344,8 @@
         },
         // 整批讀某 app 的 app_data（給「記憶回傳酒館」統一注入用）：回 [{key,scope,value}]，只收 global + 指定 chat。
         getAppDataByApp: async function(appId, chatId) {
+            const mr = _mirrorRead(appId);
+            if (mr) return Object.keys(mr).map(k => ({ key: k, scope: 'global', value: _copy(mr[k]) }));
             const db = await this.init();
             const pre = String(appId || '') + '::';
             const wantChat = chatId ? ('chat:' + chatId) : null;
