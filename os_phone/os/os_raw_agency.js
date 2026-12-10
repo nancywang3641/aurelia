@@ -574,6 +574,20 @@
     function costume() { const k = st && st.demo && st.demo.costume; return COSTUMES.find(c => c.k === k) || null; }
     function setCostume(k) { st.demo.costume = COSTUMES.some(c => c.k === k) ? k : null; save(); emit(); return costume(); }
     // 換個搭法：中心位那套不變，其他人輪換
+    // 小卡（12-10）：首張單曲的小卡，每人一張，穿定裝。錄音室「小卡」那頁拍：GPT 畫（一通四張，存 raw_card_<id>）或用小人拍（不花錢、現場畫）。
+    //   st.demo.cards＝{ mode 'gpt'|'doll', k 那時的舞台裝, at, keys:{ 團員 id: 圖 key } }；第一次出小卡漲一點個人粉（顏粉）、星圈記一筆（想要他個人周邊、全團一起的大粉會滿足）
+    function cardsOf() { const c = st.demo && st.demo.cards; return c && c.at ? c : null; }
+    function setCards(mode, keys) {
+        const first = !cardsOf();
+        st.demo.cards = { mode: mode === 'gpt' ? 'gpt' : 'doll', k: (costume() || {}).k || '', at: Date.now(), keys: Object.assign({}, keys || {}) };
+        if (first && st.members.length) {
+            st.members.forEach(m => addFans(m, 'face', 25));
+            st.fans += 15 * st.members.length;
+            circleNote({ kind: 'card', text: '首張單曲的小卡出了', whoAll: st.members.map(m => m.id) });
+        }
+        save(); emit();
+        return { first, cards: st.demo.cards };
+    }
     function reshuffleCostume() { st.demo.cosSeed = ((st.demo.cosSeed | 0) + 1) % 60; save(); emit(); return st.demo.cosSeed; }
     // 某位團員這套要怎麼換（交給 c.restyle）：中心位第一套＋亮色、其他人照順序拿剩下的；沒定裝回 null
     function costumeOf(memberId, centerId) {
@@ -1349,12 +1363,12 @@
         const has = (fn) => mine.some(fn);
         switch (f.want) {
             case 'stage': return !has(x => x.kind === 'snub') && (has(x => x.kind === 'job' && (x.fan === 'stage' || x.fan === 'music')) || has(x => x.kind === 'show' || x.kind === 'center'));
-            case 'solo': return !has(x => x.kind === 'snub') && (has(x => x.kind === 'job' || x.kind === 'center') || has(x => x.kind === 'part' && x.n >= 8));
+            case 'solo': return !has(x => x.kind === 'snub') && (has(x => x.kind === 'job' || x.kind === 'center' || x.kind === 'card') || has(x => x.kind === 'part' && x.n >= 8));
             case 'variety': return has(x => x.kind === 'job' && x.fan === 'variety');
             case 'drama': return has(x => x.kind === 'job' && x.fan === 'drama');
             case 'cp': return has(x => x.kind === 'live' && x.n === 2);
             case 'care': return !has(x => x.kind === 'tired');
-            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show');
+            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show' || x.kind === 'card');
         }
         return false;
     }
@@ -1715,7 +1729,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, costumeDesc, setFit, fitOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

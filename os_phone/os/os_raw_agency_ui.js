@@ -401,6 +401,67 @@
             } finally { this.busy = false; }
             return out;
         },
+        // ── 小卡（12-10）：直的 2×2（1024×1536，一格 512×768＝小卡 2:3），一通四張，沒有範本；參考圖用定裝照，沒有就用試鏡照。存 raw_card_<id>
+        cardPrompt(team, cos, title, cells) {
+            const POS = ['TOP LEFT', 'TOP RIGHT', 'BOTTOM LEFT', 'BOTTOM RIGHT'];
+            const who = team === 'girl' ? 'young adult woman, about 20, K-pop idol' : 'young adult man, about 20, K-pop idol';
+            const body = POS.map((pos, i) => {
+                const c = cells[i];
+                if (!c) return pos + '\nNo person: a soft pastel gradient with a few light sparkles.';
+                return [pos, `Person: ${who}. Reference photo ${c.ref} shows this exact person: copy the face, hairstyle and hair color exactly.`,
+                    `Outfit: ${c.desc || 'the group stage outfit'}.`, `Card mood: ${c.mood}.`].join('\n');
+            }).join('\n\n');
+            return [
+                'Generate one portrait sheet split into a 2x2 grid of four K-pop album photocards. Each quadrant is one photocard filled edge to edge, portrait orientation, with a thin even gap between quadrants so they can be cut apart.',
+                `These are the photocards for the debut single "${title}". Stage concept: ${cos ? cos.en : 'the group stage outfits'}.`,
+                'Each card: one person, upper body or close-up, a natural photocard pose (peace sign, chin on hand, looking over the shoulder, holding a flower, mirror selfie and so on; every card different), clean soft-colored studio backdrop that suits the person, bright soft lighting.',
+                'ART STYLE: detailed anime illustration with visible fine linework, softly painted skin, expressive eyes, layered hair. Same rendering style across all four cards.',
+                body,
+                'No text, no names, no logos, no numbers, no watermark anywhere.',
+            ].join('\n\n');
+        },
+        async cutCards(dataUrl) {
+            const im = await this.img(dataUrl);
+            const out = [], W = im.width / 2, H = im.height / 2, inset = 0.01;
+            for (let i = 0; i < 4; i++) {
+                const cv = document.createElement('canvas'); cv.width = 400; cv.height = 600;
+                const sx = (i % 2) * W + W * inset, sy = Math.floor(i / 2) * H + H * inset, sw = W * (1 - 2 * inset), sh = H * (1 - 2 * inset);
+                // 格子不一定剛好 2:3：照 2:3 從中間切
+                const r = 2 / 3, cw = Math.min(sw, sh * r), ch = cw / r;
+                cv.getContext('2d').drawImage(im, sx + (sw - cw) / 2, sy + (sh - ch) / 2, cw, ch, 0, 0, 400, 600);
+                out.push(await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.88)));
+            }
+            return out;
+        },
+        async cards(cos, title, list, onStep) {
+            const st = R().get();
+            if (this.busy) throw new Error('正在畫別的照片');
+            if (!this.ready()) throw new Error('設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口，才能拍小卡。');
+            this.busy = true;
+            const out = {}, MOODS = ['bright and playful', 'calm and soft', 'cool and confident', 'shy and warm'];
+            try {
+                const fit = st.demo && st.demo.fit && st.demo.fit.keys || {};
+                for (let g = 0; g < list.length; g += 4) {
+                    const grp = list.slice(g, g + 4), imgs = [], cells = [];
+                    for (const [i, x] of grp.entries()) {
+                        const m = st.members.find(y => y.id === x.id), key = fit[x.id] || (m && m.photo) || '', u = key ? await this.url(key) : '';
+                        let ref = '';
+                        if (u) { try { imgs.push(await Hairs.dataUrl(u)); ref = '#' + imgs.length; } catch (e) { ref = ''; } }
+                        cells.push(Object.assign({}, x, { ref: ref || '(none: draw a fitting young idol)', mood: MOODS[(g + i) % MOODS.length] }));
+                    }
+                    if (onStep) onStep(`正在拍小卡（第 ${g / 4 + 1} 張，約一分鐘）…`);
+                    const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, this.cardPrompt(st.team, cos, title, cells), imgs, '1024x1536');
+                    const blobs = await this.cutCards(r.image);
+                    for (let i = 0; i < grp.length; i++) {
+                        const key = 'raw_card_' + grp[i].id;
+                        await win.OS_DB.saveImage(key, blobs[i]);
+                        this.urls.delete(key);
+                        out[grp[i].id] = key;
+                    }
+                }
+            } finally { this.busy = false; }
+            return out;
+        },
     };
 
     // ── 簽下來的人的小人頭髮：試鏡照＋衣櫥光頭兩張圖，照三欄髮片版型畫一張（前髮、後髮各一片，有顏色），拆成小人自己的一頂（core/void/lobby_hair_sheet.js）。
@@ -2206,7 +2267,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
         const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
-        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
+        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 

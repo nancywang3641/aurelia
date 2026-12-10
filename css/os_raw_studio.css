@@ -542,3 +542,30 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-cos-again .rsd-go, .rsd-cos-empty .rsd-go { min-height: 30px; padding: 4px 12px; font-size: 12px; }
 .rsd-cos-pre.is-shoot::after { content: "拍照中…"; }
 @media (max-width: 640px) { .rsd-cos { grid-template-columns: 1fr; padding: 14px; gap: 12px; } .rsd-cos-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rsd-cos-card { padding: 9px 11px; } .rsd-cos-card b { font-size: 15px; } .rsd-cos-side { width: 100%; } .rsd-cos-pre { height: 140px; } }
+
+/* 小卡（12-10）：一排直的卡（2:3），點一張翻背面；人多就自己縮，不往下長 */
+.rsd-pcs { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(100%, 960px); max-height: 100%; padding: 18px 22px; box-sizing: border-box; border-radius: 18px; background: #2a1a24f0; border: 1px solid #5c3a48; box-shadow: inset 0 2px 0 #ffffff12, 0 20px 40px #000b; }
+.rsd-pc-row { display: flex; justify-content: center; gap: 14px; width: 100%; }
+.rsd-pc { position: relative; flex: 0 1 150px; min-width: 0; aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; perspective: 800px; }
+.rsd-pc-f, .rsd-pc-b { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; backface-visibility: hidden; transition: transform .5s ease; box-shadow: 0 8px 18px #000a; }
+.rsd-pc-f { background: linear-gradient(160deg, #f7e4da, #e8c9d6); border: 3px solid #fff; }
+.rsd-pc-b { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 50% 30%, #4a2a3a, #1d1216); border: 3px solid #fff; color: #f3e6df; }
+.rsd-pc.is-flip .rsd-pc-f { transform: rotateY(-180deg); }
+.rsd-pc.is-flip .rsd-pc-b { transform: rotateY(0); }
+.rsd-pc-b em { font-style: normal; font-family: var(--rawa-serif, serif); font-size: 26px; letter-spacing: .3em; color: var(--rawa-gold); }
+.rsd-pc-b b { font-size: 13px; padding: 0 8px; text-align: center; }
+.rsd-pc-b small { font-size: 11px; color: #c9a5a0; }
+.rsd-pc-pic { position: absolute; inset: 0 0 22px; display: flex; align-items: flex-end; justify-content: center; }
+.rsd-pc-pic img { width: 100%; height: 100%; object-fit: cover; }
+.rsd-pc-pic.is-doll svg { width: 120%; height: 100%; }
+.rsd-pc-f b { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; line-height: 22px; text-align: center; font-size: 12px; color: #4a293d; background: #fff; }
+.rsd-pc-row.is-none .rsd-pc-f { background: repeating-linear-gradient(135deg, #3a2533, #3a2533 8px, #33202d 8px, #33202d 16px); }
+.rsd-pc-row.is-none .rsd-pc-f b { background: #ffffff22; color: #d8c6c0; }
+.rsd-pcs > .rsd-row { justify-content: center; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .rsd-pcs { padding: 12px; gap: 10px; }
+  .rsd-pc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+  .rsd-pc-row:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 260px; }
+  .rsd-pc { width: 100%; }
+  .rsd-pcs .rsd-go { min-height: 42px; padding: 0 12px; font-size: 14px; }
+}

@@ -1788,7 +1788,7 @@
         const sg = R.single();
         if (!sg.main) return '';
         const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `MV 拍好了（${S.esc(mv.grade)}）` : `MV 還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
-        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em>${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}</p>`;
+        return `<p class="rsd-single">${S.fa('fa-compact-disc')}首張單曲：<b>${S.esc(sg.main.title || '首張 Demo')}</b>${sg.b.map(x => `<span>B 面「${S.esc(x.title || '')}」</span>`).join('')}${sg.b.length < (R.BSIDE_MAX || 2) ? '<small>（打開別首可以放 B 面）</small>' : ''}<em>${mvTxt}</em>${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}</p>`;
     }
     function openDisc(id) {
         const st = S.R.get(), sv = shelf().find(x => x.id === id);
@@ -2034,6 +2034,71 @@
         triSay(c ? `「${c.name}」。${R.get().members.length > 1 ? '中間那個穿亮一點的。' : ''}` : '那就穿平常的。');
         paintCosPre();
     }
+    // ── 小卡（12-10）：首張單曲每人一張，穿定裝。GPT 拍（照定裝照或試鏡照，一通四張）或用小人拍（不花錢、現場畫）；點一張翻到背面
+    function cardSheet() {
+        const R = S.R;
+        if (!R.cardsOf) return;
+        setAct(8);
+        const st = R.get(), c = R.cardsOf(), sg = R.single ? R.single() : {}, cos = R.costume ? R.costume() : null;
+        triSay(c ? '小卡印好了。點一張翻背面。要重拍就再按一次。' : cos ? `小卡一人一張，穿「${cos.name}」拍。` : '還沒定裝，拍出來會是平常的衣服。要先定裝就回抽屜。');
+        const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4));
+        stage(`<div class="rsd-pcs">
+  <div class="rsd-pc-row" data-s="pcs">${st.members.map(m => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><b>${S.esc(m.name)}</b></span><span class="rsd-pc-b"><em>RAW</em><b>${S.esc((sg.main && sg.main.title) || '首張單曲')}</b><small>${S.esc(m.name)}</small></span></button>`).join('')}</div>
+  <small class="rsd-cos-note" data-s="pcnote"></small>
+  <div class="rsd-row">${S.cardShoot ? `<button type="button" class="rsd-go is-ghost" data-go="pcgpt">${S.fa('fa-camera')}${c && c.mode === 'gpt' ? '重拍' : '拍小卡'}（${calls} 通）</button>` : ''}<button type="button" class="rsd-go is-ghost" data-go="pcdoll">${S.fa('fa-person')}用小人拍（不花錢）</button><button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-check')}好了</button></div>
+</div>`);
+        paintCards();
+    }
+    async function paintCards() {
+        const box = S && S.el.querySelector('[data-s="pcs"]');
+        if (!box) return;
+        const R = S.R, st = R.get(), c = R.cardsOf(), note = S.el.querySelector('[data-s="pcnote"]');
+        const main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
+        box.classList.toggle('is-none', !c);
+        if (note) note.textContent = S.pcBusy ? (S.pcStep || '正在拍小卡…') : !c ? '還沒拍：GPT 拍或用小人拍，拍好星圈的粉絲會知道' : c.mode === 'gpt' ? '小卡照定裝照（沒有就照試鏡照）畫的' : '用小人拍的；想要畫的就按「拍小卡」';
+        if (!c) return;
+        for (const m of st.members) {
+            const pic = box.querySelector(`[data-pc="${CSS.escape(m.id)}"] .rsd-pc-pic`);
+            if (!pic) continue;
+            if (c.mode === 'gpt' && c.keys[m.id] && S.photoUrl) {
+                const u = await S.photoUrl(c.keys[m.id]);
+                if (u && pic.isConnected) pic.innerHTML = `<img src="${S.esc(u)}" alt="">`;
+                continue;
+            }
+            const ch = await costumeChar(m, centerId);
+            let svg = '';
+            try { svg = ch ? ch.frame({ view: 'front', t: 0.6, motion: 'idle', expr: 'happy' }) : ''; } catch (e) { svg = ''; }
+            if (svg && pic.isConnected) { pic.innerHTML = svg; pic.classList.add('is-doll'); }
+        }
+    }
+    async function cardGpt() {
+        const R = S.R, st = R.get();
+        if (!S.cardShoot || S.pcBusy) return;
+        if (S.fitReady && !S.fitReady()) { S.toast && S.toast('拍不了：設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口', 'bad'); return; }
+        const main = st.demo.song, cId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : ''), cos = R.costume ? R.costume() : null;
+        const list = st.members.map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc ? R.costumeDesc(m.id, cId) : '' }));
+        const mine = S;
+        S.pcBusy = true; S.pcStep = '';
+        S.el.querySelectorAll('[data-go="pcgpt"],[data-go="pcdoll"]').forEach(b => { b.disabled = true; });
+        triSay('攝影棚約好了，一人一張。');
+        paintCards();
+        try {
+            const keys = await S.cardShoot(cos ? { name: cos.name, en: cos.en || cos.name } : null, (main && main.title) || 'debut single', list, (t) => { if (S !== mine) return; S.pcStep = t; const n = S.el.querySelector('[data-s="pcnote"]'); if (n) n.textContent = t; });
+            if (S !== mine) return;
+            const r = R.setCards('gpt', keys);
+            triSay(r.first ? '小卡印好了，粉絲那邊已經在問了。' : '重拍好了。');
+        } catch (e) {
+            console.warn('[RAW 錄音室] 小卡沒拍成', e);
+            if (S === mine && S.toast) S.toast('小卡沒拍成：' + String((e && e.message) || e).slice(0, 80), 'bad');
+        } finally { if (S === mine) { S.pcBusy = false; if (S.act === 8) cardSheet(); } }
+    }
+    function cardDoll() {
+        const R = S.R;
+        if (S.pcBusy) return;
+        const r = R.setCards('doll', {});
+        triSay(r.first ? '先用這個印一版，粉絲那邊已經在問了。' : '換成小人拍的這版。');
+        cardSheet();
+    }
     function makeMain() {
         const R = S.R, st = R.get(), sv = S.five && S.five.saved;
         if (!sv) return;
@@ -2062,6 +2127,7 @@
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
         const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
         const cv = t.closest('[data-cosv]'); if (cv && S.act === 7) { cosView(cv.dataset.cosv); return; }
+        const pc = t.closest('[data-pc]'); if (pc && S.act === 8) { pc.classList.toggle('is-flip'); return; }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
             const pm = t.closest('[data-pend-mini]'); if (pm) { miniStart(pm.dataset.pendMini); return; }
@@ -2164,6 +2230,9 @@
             case 'costume': costumeSheet(); break;
             case 'cosmix': cosMix(); break;
             case 'cosfit': cosFit(); break;
+            case 'cards': cardSheet(); break;
+            case 'pcgpt': cardGpt(); break;
+            case 'pcdoll': cardDoll(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
             case 'close': close(); break;
@@ -2244,7 +2313,7 @@
             el.classList.add('has-producer');
             producerPic(prod).then(u => { const im = el.querySelector('.rsd-say-pic'); if (!im || !im.isConnected) return; if (u) { im.src = u; im.classList.add('is-pet'); } else im.classList.add('is-none'); }).catch(() => {});   // 畫不出他的樣子（網頁版沒有宿舍那套）就不放圖，別頂著 TRI 的臉
         }
-        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, cardShoot: o.cardShoot || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         S.producer = prod;
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
