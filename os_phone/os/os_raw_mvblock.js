@@ -117,22 +117,40 @@
     }
 
     // ── 給 MV：走位檔。x、y → 練習室地板公尺（x −1.7～1.7、z 0.7 前～2.4 後）；拍子＝秒×2（bpm 120）
+    //   沒有人會在同一個點站十秒：每段開頭站到她排的位置，之後一直邊跳邊挪（DANCE_SHOW 的 step＝跳著挪，move:'face' 一律面向鏡頭），
+    //   每一小段最多 LEG 拍（約 4 秒）：先在她排的位置附近換幾個點（每人方向不同、一段左一段右），最後一小段滑到下一段的位置；
+    //   下一段有繞路點（bend）就先經過那點。最後一段沒有下一段＝在原位附近一直換點。
     const toM = (p) => [+((p[0] - 0.5) * 3.4).toFixed(3), +(0.7 + (1 - p[1]) * 1.7).toFixed(3)];
+    const LEG = 8, SWAY = [[0.22, 0.1], [-0.2, -0.08], [0.16, -0.12], [-0.24, 0.1], [0.18, 0.14]];
     function planOf(block, secs, ids, faceId) {
         if (!block || !block.secs || !Object.keys(block.secs).length || !secs.length) return null;
-        const steps = [];
+        const steps = [], P = secs.map((s, i) => posAt(block, secs, i, ids, faceId));
+        const near = (f, i, n) => ids.map((id, k) => { const o = SWAY[(k + n) % SWAY.length], sg = ((i + n) % 2 ? -1 : 1); const m = toM(f[id]); return [+clamp(m[0] + o[0] * sg, -1.85, 1.85).toFixed(3), +clamp(m[1] + o[1] * sg, 0.6, 2.45).toFixed(3)]; });
         secs.forEach((s, i) => {
-            const f = posAt(block, secs, i, ids, faceId), b = secOf(block, s), to = ids.map(id => toM(f[id]));
-            const c = ids.indexOf(centerAt(block, secs, i, ids, faceId)), dance = DANCE_OF[s.k] || 'dance1';
+            const f = P[i], c = ids.indexOf(centerAt(block, secs, i, ids, faceId)), dance = DANCE_OF[s.k] || 'dance1';
             const len = Math.max(1, ((i === 0 ? s.end : s.end - s.start)) * 2);
-            if (i === 0) { steps.push({ walk: 0, to, dance, beats: len, center: c }); return; }
-            const walk = Math.min(6, Math.max(2, len * 0.35)), bends = b && b.bend ? ids.filter(id => b.bend[id]) : [];
-            if (bends.length) {   // 有人繞路：先一起走到半路（繞路的人走到那個點、其他人走到直線中間），再走到位
-                const pf = posAt(block, secs, i - 1, ids, faceId);
-                steps.push({ walk: walk / 2, to: ids.map(id => toM(b.bend[id] || [(pf[id][0] + f[id][0]) / 2, (pf[id][1] + f[id][1]) / 2])), center: c });
-                steps.push({ walk: walk / 2, to, dance, beats: Math.max(1, len - walk), center: c });
-            } else steps.push({ walk, to, dance, beats: Math.max(1, len - walk), center: c });
+            const nx = i + 1 < secs.length ? P[i + 1] : null, nb = nx ? secOf(block, secs[i + 1]) : null;
+            const bends = nb && nb.bend ? ids.filter(id => nb.bend[id]) : [];
+            // 最後滑進下一段那一小段：要走多遠就給多久（最少 3 拍、最多 LEG 拍，段太短就整段都在走）
+            //   每一步都從舞的第一拍重來（引擎的 walk 段不接上一段的拍子），所以換點那幾步一律 4 拍的倍數，接起來看不出斷
+            const far = nx ? Math.max(...ids.map(id => dist(f[id], nx[id]))) : 0;
+            const want = nx ? Math.min(len, Math.max(3, Math.min(LEG, far * 14))) : 0;
+            const legs = [];
+            let left = len - want;
+            while (left >= LEG) { legs.push(LEG); left -= LEG; }
+            if (left >= 4) { const x = Math.floor(left / 4) * 4; legs.push(x); left -= x; }
+            const tail = want + left;   // 剩下不到 4 拍的併進最後那一步
+            legs.forEach((w, k) => steps.push({ walk: w, move: 'face', dance, to: near(f, i, k), center: c }));
+            if (!nx && tail > 0) steps.push({ walk: tail, move: 'face', dance, to: near(f, i, legs.length), center: c });
+            if (nx) {
+                if (bends.length) {
+                    steps.push({ walk: tail / 2, move: 'face', dance, to: ids.map(id => toM(nb.bend[id] || [(f[id][0] + nx[id][0]) / 2, (f[id][1] + nx[id][1]) / 2])), center: c });
+                    steps.push({ walk: tail / 2, move: 'face', dance, to: ids.map(id => toM(nx[id])), center: c });
+                } else steps.push({ walk: tail, move: 'face', dance, to: ids.map(id => toM(nx[id])), center: c });
+            }
         });
+        // 開頭：人一開始就站在第一段的位置（office 拿 steps[0].to 當起點），所以前面墊一個 0 拍、到第一段位置的步
+        steps.unshift({ walk: 0, to: ids.map(id => toM(P[0][id])), dance: DANCE_OF[secs[0].k] || 'dance1', beats: 0, center: ids.indexOf(centerAt(block, secs, 0, ids, faceId)) });
         return { bpm: 120, steps };
     }
     // 跟拍唱歌的人＝拍上半身（12-11）：照人的身高 h 放大到框住頭到腰、對著胸口；幾個人一起唱就放大到剛好框住他們全部的上半身。
