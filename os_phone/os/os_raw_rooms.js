@@ -54,9 +54,44 @@
         c.who = m.name;
         return c;
     }
-    // 12-12：以前這裡掛了一包自己寫的事（看電視、沙發小睡、書桌滑手機、寫手帳、床上滑手機、泡咖啡、洗碗、辦公椅坐著聊天），
-    //   動作在小人專案家具目錄（os_room_acts.js 的 CAT）都有，條件是這邊自己編的（看電視還掛錯在沙發上）→ 整包拿掉。
-    //   挑事只剩 NpcLife 內建那份；CAT 的動作怎麼接進 NpcLife 還沒有現成接法，等定了再接
+    // ── 小人專案家具目錄（os_room_acts.js 的 CAT）有、NpcLife 內建沒有的十個動作：什麼時候做（12-12 定的條件）
+    //   動作本身、哪件家具做得到全照 CAT（房間帶 room.cat，NpcLife 照 kind 查家具）；這裡只寫「什麼時候」。
+    //   只用 NpcLife 現有的需要；數字照內建最像的那件抄（括號裡）：基本分 base、做幾分鐘 dur、做完需要加減 fx、體力心情 card。
+    //   事的 id 用 NpcLife 的 MBTI 表已經認得的名字（napSofa、brewDrink、tv、writeDesk），E/I、S/N、J/P 那些加乘照它現成的。
+    function catPack() {
+        const L = NL();
+        if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
+        const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
+        const off = [[WORK[1], WORK[0], 1]];   // 下班時間
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'snack', 'chop', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+            // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
+            napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
+                when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
+            // 2 辦公椅：上班時間在辦公室（排企劃的人）坐這張當工作，不吃需要（基本分同煮東西 cook、時間同坐著發呆 sit）
+            deskWork: { name: '坐辦公桌做企劃', furn: ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'], kind: 'bench', cat: 'W', base: 10, dur: 30,
+                when: { hours: [[WORK[0], WORK[1], 1]], other: 0 } },
+            // 3 冰箱偷吃點心：餓，只在有點餓（30～60，URGE 的「有點」那段；很餓走做飯、出門）（開冰箱找吃的 snack）
+            snackBite: { name: '偷吃點心', furn: 'fridge', kind: 'snack', base: 5, dur: 5, fx: { hunger: -15 },
+                when: { need: 'hunger', min: 30, max: 60 } },
+            // 4 做一整套菜（切菜→下鍋→煮→盛盤→端去餐桌吃，隔壁 chain 接好的）：餓，只在 7～9、12～13、18～21 點（煮東西 cook＋坐下吃飯 eat 加起來）
+            cookMeal: { name: '做一整套菜', furn: 'kitchenCounter', kind: 'chop', cat: 'W', base: 10, dur: 45, fx: { dirty: 2, bored: -25, hunger: -90 }, card: { sta: -3, mood: 1 }, fixes: 'hunger',
+                when: { need: 'hunger', min: 50, hours: [[7, 9, 1], [12, 13, 1], [18, 21, 1]], other: 0 } },
+            // 5 泡咖啡：睏，只在早上和上班時間（7～19 點）（開冰箱找吃的 snack 的分量）
+            brewDrink: { name: '泡咖啡', furn: 'kitchenCounter', kind: 'brew', base: 5, dur: 5, fx: { sleepy: -15 },
+                when: { need: 'sleepy', min: 30, hours: [[7, WORK[1], 1]], other: 0 } },
+            // 6 洗碗：同一個人吃完飯接著做（家事 W，J 型照 MBTI 現成的 W 加乘）（洗手 wash 的基本分、開冰箱的時間）
+            washDishes: { name: '洗碗收拾', furn: 'kitchenCounter', kind: 'washDish', cat: 'W', base: 3, dur: 5,
+                when: { after: ['eat', 'cookMeal'] } },
+            // 7 看電視：無聊；家具照 CAT＝要有電視櫃（看書 read）
+            tv: Object.assign({ name: '看電視', furn: 'tvStand', kind: 'tv', when: { need: 'bored', min: 30 } }, READ),
+            // 8 床上滑手機：無聊，只在睡前一小時（NpcLife 21 點後睡）或放假在宿舍（上班時間還在宿舍＝那天休息、請假）（看書 read）
+            bedPhone: Object.assign({ name: '躺床滑手機', furn: 'singleBed', kind: 'bedPhone', when: { need: 'bored', min: 30, hours: [[20, 21, 1], [WORK[0], WORK[1], 1]], other: 0 } }, READ),
+            // 9 寫手帳：無聊，I 型照 MBTI 現成的 writeDesk 加乘（看書 read）
+            writeDesk: Object.assign({ name: '寫手帳', furn: 'deskChair', kind: 'write', when: { need: 'bored', min: 30 } }, READ),
+            // 10 書桌滑手機：無聊，一般情況（看書 read）
+            phoneDesk: Object.assign({ name: '書桌滑手機', furn: 'deskChair', kind: 'phone', when: { need: 'bored', min: 30 } }, READ),
+        } });
+    }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
     const atWork = (min) => { const h = hourOf(min); return h >= WORK[0] && h < WORK[1]; };
@@ -197,18 +232,18 @@
             } catch (e) { console.warn('[RAW 房間] 拿不到家具目錄', key, e); }
             return (CATS[fam] = cat);
         }
+        const CATMAP = {};   // 那幾間 → 翻好的 { 動作: [家具] }（每格每人都要，翻一次就好）
         function roomFor(keys) {
-            const furniture = [], cat = [];
-            keys.forEach(k => { itemsOf(k).forEach(it => furniture.push({ id: k + '|' + it.id, type: it.type })); cat.push(...catOf(k)); });
+            const furniture = [], ck = keys.join(',');
+            keys.forEach(k => itemsOf(k).forEach(it => furniture.push({ id: k + '|' + it.id, type: it.type })));
             const L = NL();
-            return L && L.fromCat ? { furniture, cat: L.fromCat(cat) } : { furniture };
+            if (!CATMAP[ck] && L && L.fromCat) { const cat = []; keys.forEach(k => cat.push(...catOf(k))); CATMAP[ck] = L.fromCat(cat); }
+            return CATMAP[ck] ? { furniture, cat: CATMAP[ck] } : { furniture };
         }
-        let CAN = null;
         function lifeTick() {
             const L = NL();
             if (!L || !H) return;
-            // 做得出來的動作＝隔壁家具目錄 CAT 每件家具的 acts／act（扣掉 SKIP）
-            if (!CAN) { const ks = new Set(); (H.CAT || []).forEach(c => { (c.acts || []).forEach(a => ks.add(a[0])); if (c.act) ks.add(c.act); }); CAN = [...ks].filter(k => !SKIP.has(k)); }
+            catPack();
             const S = lifeState(), min = Math.floor(S.min), busy = {};
             let moved = false;
             members.forEach((m, i) => {
@@ -217,7 +252,9 @@
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine) delete b[mine];
                 let cur;
-                try { cur = L.at(c, roomFor(keys), min, { can: CAN, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
+                // 做得出來的動作＝那幾間的家具目錄 CAT 有的動作（扣掉 SKIP）
+                const room = roomFor(keys), can = Object.keys(room.cat || {}).filter(k => !SKIP.has(k));
+                try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid != null) busy[cur.fid] = true;
                 const prev = S.loc[m.id];

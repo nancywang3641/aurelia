@@ -25,7 +25,8 @@
 //     { id, name,
 //       acts:  { 事的id: { name, furn: 家具type或陣列, kind: 動作名, cat: 'W'|'R'|'', base, dur, fx: {需求: ±}, card: { sta, mood }, asleep, furnOptional,
 //                         fixes: 解決哪個需求（房間有這件事，那個需求就不會逼他出門）,
-//                         when: { need: 看哪個需求, min: 至少多少才做, hours: [[從幾點, 到幾點, 倍率]…]（照他自己的作息，夜貓會往後挪）, other: 不在這些時段的倍率 },
+//                         when: { need: 看哪個需求, min: 至少多少才做, max: 到多少就不做（12-12，沒寫＝不設上限）, hours: [[從幾點, 到幾點, 倍率]…]（照他自己的作息，夜貓會往後挪）, other: 不在這些時段的倍率,
+//                                 after: ['事的id'…]（12-12：上一件剛做完的是這幾件才做，像上完廁所接著洗手那樣接在後面） },
 //                         pers: { 個性: 倍率 } } },
 //       kinds: ['這個包帶來的動作名'…]（畫面做得出來的動作；沒列在 READY 也沒列在這裡的事不會挑）,
 //       pers:  { 個性: { 事的id: 倍率 } }（也可以調內建那幾件）,
@@ -246,6 +247,8 @@
             const w = a.when && typeof a.when === 'object' ? a.when : {};
             o.when = { need: NEEDS[w.need] ? w.need : null, min: _num(w.min, 0, 100, 30), other: _num(w.other, 0, 10, 1),
                 hours: (Array.isArray(w.hours) ? w.hours : []).slice(0, 6).filter(h => Array.isArray(h) && h.length >= 2).map(h => [_num(h[0], 0, 24, 0), _num(h[1], 0, 24, 24), _num(h[2], 0, 10, 1)]) };
+            if (w.max != null) o.when.max = _num(w.max, 0, 100, 100);
+            if (w.after != null) { const af = (Array.isArray(w.after) ? w.after : [w.after]).filter(x => RE_ID.test(String(x))).slice(0, 5); if (af.length) o.when.after = af; }
             if (a.pers && typeof a.pers === 'object') { o.pers = {}; for (const pk of Object.keys(a.pers)) if (PKS.includes(pk)) o.pers[pk] = _num(a.pers[pk], 0, 5, 1); }
             pack.acts[aid] = o;
         }
@@ -430,7 +433,8 @@
     function _packMul(a, L, hs) {
         const w = a.when || {};
         let m = 1;
-        if (w.need) { if (L[w.need] < w.min) return null; m = urge(L[w.need]); }
+        if (w.need) { if (L[w.need] < w.min || (w.max != null && L[w.need] >= w.max)) return null; m = urge(L[w.need]); }
+        if (w.after && !w.after.includes(L.last)) return null;
         if (w.hours && w.hours.length) {
             const h = (hs + 5) % 24;   // 換回時鐘的幾點（已照他的作息挪過）
             const hit = w.hours.find(([a0, a1]) => a0 <= a1 ? (h >= a0 && h < a1) : (h >= a0 || h < a1));
@@ -542,6 +546,7 @@
             if (S.cur && S.cur.until > now) break;
             if (S.cur) {
                 _finish(c, S.cur, room, opts.can);
+                S.last = S.cur.id;   // 上一件做完的事（包的 when.after 看這個）
                 if (opts.log) opts.log.push(Object.assign({ name: _act(S.cur.id).name }, S.cur));
                 S.t = S.cur.until; S.cur = null;
             }
