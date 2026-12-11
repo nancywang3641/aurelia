@@ -910,7 +910,7 @@
     <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
   </section>
   <nav class="rawa-clip-tabs" aria-label="夾板分頁">
-    <button type="button" class="rawa-clip-tab is-on" aria-current="page">本週排程</button>
+    <button type="button" class="rawa-clip-tab is-on" data-act="sched" aria-current="page">本週排程</button>
     <button type="button" class="rawa-clip-tab" data-act="jobs">通告</button>
     <button type="button" class="rawa-clip-tab" data-act="proj">企劃</button>
     <button type="button" class="rawa-clip-tab" data-act="contacts">名片盒<b class="rawa-clip-n" data-r="boxN" hidden></b></button>
@@ -919,6 +919,7 @@
   <section class="rawa-board" data-r="boardWrap">
     <div class="rawa-board-top"><div class="rawa-board-mini" data-r="mini"></div><div class="rawa-board-id" data-r="bhead"></div></div>
     <div class="rawa-board-in" data-r="board"></div>
+    <div class="rawa-board-book" data-r="book" hidden></div>
   </section>
 </div>${homeHtml()}
 <button type="button" class="rawa-homebtn" data-act="home" aria-label="回主頁">${fa('fa-house')}<span>主頁</span></button>`;
@@ -1419,7 +1420,9 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (st.phase !== 'play') { renderStart(); return; }
         const start = root.querySelector('.rawa-start');
         if (start) start.remove();
+        if (ui.running) ui.book = null;
         renderTop(); renderCam(); renderPols(); renderBoard(); syncDolls(); Home.render();
+        if (ui.book && !ui.room && !ui.home) openBook(null); else markClip();
         if (st.showcase && !root.querySelector('.rawa-show')) openShow();
     }
 
@@ -1517,13 +1520,26 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
 ${jobs.length ? jobs.map(card).join('') : '<p class="rawa-note">這週沒有新的通告了。下週日會再刷新。</p>'}`, { wide: true, cls: 'is-whiteboard' });
     }
 
-    // ── 筆記本（12-11）：課表旁的通告、企劃、名片、帳本收成同一本，右緣索引貼切頁；窗的大小位置不變，只翻頁。
-    //   左頁＝清單、右頁＝點開的那一項；手機一次看一頁（點了清單換右頁，右頁左上回清單）。辦公室的家具（白板、名片盒、帳冊）照舊開那件東西
+    // ── 筆記本（12-11）：課表旁的通告、企劃、名片、帳本收成同一本。左頁＝清單、右頁＝點開的那一項；手機一次看一頁（點了清單換右頁，右頁左上回清單）。
+    //   課表頁點夾板右緣的分頁耳＝夾板裡直接換成那一頁（不另外浮一扇窗，分頁耳就是夾板那排）；ui.book 空＝本週排程。
+    //   從主頁、辦公室打開（夾板不在畫面上）才浮一本，自帶索引貼。辦公室的家具（白板、名片盒、帳冊）照舊開那件東西
     const BOOK_TABS = [['jobs', '通告'], ['proj', '企劃'], ['cards', '名片'], ['ledger', '帳本']];
+    const CLIP_OF = { jobs: 'jobs', proj: 'proj', cards: 'contacts', ledger: 'ledger' };
+    // 夾板現在是課表還是筆記本哪一頁：分頁耳亮哪顆、夾板裡顯示哪一層
+    function markClip() {
+        const wrap = $('boardWrap'), host = $('book'), on = !ui.room && !ui.home && ui.book ? ui.book : null;
+        if (!wrap || !host) return;
+        wrap.classList.toggle('is-book', !!on);
+        host.hidden = !on;
+        if (!on) host.innerHTML = '';
+        const want = on ? CLIP_OF[on] : 'sched';
+        root.querySelectorAll('.rawa-clip-tab').forEach(b => { const me = b.dataset.act === want; b.classList.toggle('is-on', me); if (me) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    }
     function openBook(tab, o) {
         o = o || {};
         if (tab) { if (tab !== ui.book) ui.bookDetail = false; ui.book = tab; }
         tab = ui.book || 'jobs';
+        const inBoard = !ui.room && !ui.home && !ui.running;
         if (o.detail != null) ui.bookDetail = o.detail;
         const r = R(), st = r.get(), m = cur();
         let L = '', Rt = '', after = null;
@@ -1577,9 +1593,20 @@ ${st.activeJobs.length ? `<h4>已接下（在待排區）</h4>${st.activeJobs.ma
         }
         const tabs = BOOK_TABS.map(([k, n]) => `<button type="button" class="rawa-bk-tab${k === tab ? ' is-on' : ''}" data-bk-tab="${k}"${k === tab ? ' aria-current="page"' : ''}>${n}</button>`).join('');
         const back = `<button type="button" class="rawa-bk-back" data-bk-back="1">${fa('fa-arrow-left')}${{ jobs: '全部通告', proj: '選人', cards: '全部名片', ledger: '回前一頁' }[tab]}</button>`;
-        const body = sheet({ jobs: '通告', proj: '企劃', cards: '名片', ledger: '帳本' }[tab], `<div class="rawa-bk${ui.bookDetail ? ' is-detail' : ''}" data-tab="${tab}">
-<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>
-<div class="rawa-lg rawa-bk-spread"><div class="rawa-lg-page rawa-bk-page is-l">${L}</div><div class="rawa-lg-page rawa-bk-page is-r">${back}${Rt}</div></div></div>`, { wide: true, cls: 'is-obj is-book' });
+        const spread = (nav) => `<div class="rawa-bk${ui.bookDetail ? ' is-detail' : ''}${nav ? '' : ' is-inboard'}" data-tab="${tab}">
+${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` : ''}
+<div class="rawa-lg rawa-bk-spread"><div class="rawa-lg-page rawa-bk-page is-l">${L}</div><div class="rawa-lg-page rawa-bk-page is-r">${back}${Rt}</div></div></div>`;
+        let body;
+        if (inBoard) {
+            closeSheet();
+            body = $('book');
+            if (!body) return;
+            // 換頁時兩頁捲到哪留著（點清單換右頁、按鈕重畫都不跳回頂）
+            const keep = [...body.querySelectorAll('.rawa-bk-page')].map(x => x.scrollTop), same = body.firstElementChild && body.firstElementChild.dataset.tab === tab;
+            body.innerHTML = spread(false);
+            if (same) body.querySelectorAll('.rawa-bk-page').forEach((x, i) => { x.scrollTop = keep[i] || 0; });
+            markClip();
+        } else body = sheet({ jobs: '通告', proj: '企劃', cards: '名片', ledger: '帳本' }[tab], spread(true), { wide: true, cls: 'is-obj is-book' });
         if (after) after(body);
     }
 
@@ -1588,7 +1615,7 @@ ${st.activeJobs.length ? `<h4>已接下（在待排區）</h4>${st.activeJobs.ma
         if (res.job && res.job.inviteFor && R().get().members.some(x => x.id === res.job.inviteFor)) ui.sel = res.job.inviteFor;   // 指名誰就回誰的課表
         toast(res.msg + (res.job ? '，放進待排區了' : ''), res.pass === false || res.royal ? 'bad' : 'good');
         if (res.pass === false) { openJobs(); return; }
-        closeSheet();
+        closeSheet(); ui.book = null;   // 接下來的通告放在待排區：回課表那頁
         renderAll();
     }
 
@@ -2748,12 +2775,13 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'unfold': ui.room = false; renderAll(); break;
             case 'all': openAll(); break;
             case 'rel': openRel(); break;
+            case 'sched': ui.book = null; renderAll(); break;
             case 'jobs': ui.openJob = null; openJobs(); break;
             case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) toast('週一到週五排好了，週六和通告格沒動'); else toast('企劃只排一天，點一個日期就好'); } break; }
             case 'proj': ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); break;
             case 'proj-ok': {
                 const p = r.makeProject(ui.projKind, ui.projPick);
-                if (p) { closeSheet(); renderAll(); toast(`${p.name}放進待排區了：拖到一天，參加的人那天會一起排上`, 'good'); }
+                if (p) { closeSheet(); ui.book = null; renderAll(); toast(`${p.name}放進待排區了：拖到一天，參加的人那天會一起排上`, 'good'); }
                 break;
             }
             case 'undo': if (r.undo()) toast('復原了一步'); break;
