@@ -1679,17 +1679,16 @@
             : ly && ly.own && (song.lang || S.lang) !== 'zh' && !String(song.zh || '').trim() ? `<button type="button" class="rsd-go is-ghost" data-go="zh">${S.fa('fa-language')}中文意思</button>` : '';
         const shelfN = shelf().length, main = S.R.get().demo.song, isMain = !!(saved && main && main.id === saved.id);
         const btns = saved
-            ? `<button type="button" class="rsd-go is-ghost" data-go="drawer">${S.fa('fa-box-archive')}回抽屜</button>${saved.suno && saved.by && dormBase() ? (saved.boardPost ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-check')}貼過留言板</span>` : `<button type="button" class="rsd-go is-ghost" data-go="board">${S.fa('fa-thumbtack')}貼到留言板</button>`) : ''}${isMain ? mvBtn(saved) : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button>${bsideBtn(saved)}<button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
+            ? `${saved.suno && saved.by && dormBase() ? (saved.boardPost ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-check')}貼過留言板</span>` : `<button type="button" class="rsd-go is-ghost" data-go="board">${S.fa('fa-thumbtack')}貼到留言板</button>`) : ''}${isMain ? mvBtn(saved) : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button>${bsideBtn(saved)}<button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
             : S.finalized ? `<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-box-archive')}看抽屜</button>`
             : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}${main ? '收進抽屜' : '定稿'}</button>`;
         const pols = polsHtml(song); S.polSong = song;
         stage(`<div class="rsd-out${ly ? ' has-lyr' : ''}${pols[0] ? ' has-pols' : ''}">
   <div class="rsd-top">${pols[0]}<div class="rsd-mid"><div class="rsd-cd${S.url ? '' : ' is-empty'}"><div class="rsd-cd-disc"></div><div class="rsd-cd-case"><b>${S.esc(song.title || '首張 Demo')}</b><span>${S.esc(singersOf(song))}</span>${creditOf(r, song)}<em>${S.esc(r.grade || '')}</em>${isMain ? '<i class="rsd-cd-main">主打</i>' : ''}</div></div>
-  ${saved ? `<div class="rsd-ops"><button type="button" class="rsd-ops-tab" data-go="ops" aria-expanded="false">${S.fa('fa-ellipsis')}<span>唱片操作</span></button><div class="rsd-ops-menu" hidden>${hearBtn}${btns}</div></div>` : ''}
   ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>${playerHtml()}` : r.suno ? sunoFrame(r.suno) : '<p class="rsd-nofile">這首的錄音檔不在這台裝置上。</p>'}</div>${pols[1]}</div>
   ${ly ? lyricsBox(ly, song) : ''}
   ${saved ? '' : `<div class="rsd-row">${hearBtn}${btns}</div>`}
-</div>`);
+</div>${saved ? `<button type="button" class="rsd-backbtn" data-go="drawer">${S.fa('fa-arrow-left')}回抽屜</button><nav class="rsd-rail" aria-label="這張唱片">${hearBtn}${btns}</nav>` : ''}`);
         bindPlayer();
         if (ly) { followLyrics(); bindLyrStep(); }
         paintPols();
@@ -1899,7 +1898,7 @@
         if (!mv) return '';
         const story = mv.story ? `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-clapperboard')}MV 劇本《${S.esc(mv.story.title || '')}》</button>` : `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-pen-nib')}寫 MV 劇本</button>`;
         const blk = (win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK) ? `<button type="button" class="rsd-go${mv.block ? ' is-ghost' : ''}" data-go="mvblock">${S.fa('fa-person-walking-arrow-right')}${mv.block ? '改走位' : '排走位'}</button>` : '';
-        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍副歌鏡頭</button>`;
+        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍鏡頭</button>`;
         return blk + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍鏡頭' : '進片場掌鏡'}</button>` + story;
     }
     // MV 劇本：一通模型（task raw_studio，交給代班的住戶或任務分流那列），寫這支 MV 的小劇場；有了再按＝看一眼、要重寫再叫一次
@@ -2432,8 +2431,6 @@
 
     function onClick(e) {
         const t = e.target;
-        const om = S.el.querySelector('.rsd-ops-menu:not([hidden])');   // 唱片操作開著：點外面收起來（點裡面的鈕照常做事）
-        if (om && !t.closest('.rsd-ops')) { om.hidden = true; const tb = S.el.querySelector('.rsd-ops-tab'); if (tb) tb.setAttribute('aria-expanded', 'false'); }
         const dc = t.closest('[data-disc]'); if (dc && S.act === 6) { openDisc(dc.dataset.disc); return; }
         const cs = t.closest('[data-cos]'); if (cs && S.act === 7) { pickCostume(cs.dataset.cos); return; }
         const cv = t.closest('[data-cosv]'); if (cv && S.act === 7) { cosView(cv.dataset.cosv); return; }
@@ -2535,7 +2532,6 @@
             case 'fix-send': fixSend(); break;
             case 'fix-cancel': S.fix = null; act5(S.five ? S.five.blob : S.take && S.take.blob); break;
             case 'play': { const a = $('audio'); if (a) { if (a.paused) { a.play().catch(() => {}); playIcon(go, true); S.el.classList.add('is-playing'); } else { a.pause(); playIcon(go, false); S.el.classList.remove('is-playing'); } } break; }
-            case 'ops': { const m = S.el.querySelector('.rsd-ops-menu'); if (m) { m.hidden = !m.hidden; go.setAttribute('aria-expanded', String(!m.hidden)); } break; }
             case 'final': finalize(); break;
             case 'hear': hear(); break;
             case 'zh': meaning(); break;

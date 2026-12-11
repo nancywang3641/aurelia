@@ -722,21 +722,8 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pl-bar::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #e9a6dc; border: 0; }
 .rsd-pl-bar::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #e9a6dc; border: 0; }
 .rsd-mid { position: relative; }
-.rsd-ops { position: absolute; z-index: 6; left: calc(50% + 128px); top: 108px; translate: 0 -50%; }
-.rsd-out.has-lyr .rsd-ops { top: 86px; }
-.rsd-ops-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; min-height: 64px; padding: 8px 4px; border-radius: 0 14px 14px 0; border: 1px solid #f0cc8b88; border-left: 0; background: #2a1830ee; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 13px; line-height: 1.2; cursor: pointer; box-shadow: 4px 6px 16px #0009; }
-.rsd-ops-tab > i { color: var(--rawa-gold); font-size: 16px; }
-.rsd-ops-tab:hover, .rsd-ops-tab[aria-expanded="true"] { background: #3a2140f2; border-color: var(--rawa-gold); }
-.rsd-ops-menu { position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: #1d1124f4; border: 1px solid #f0cc8b66; box-shadow: 0 14px 30px #000c; }
-.rsd-ops-menu[hidden] { display: none; }
-.rsd-ops-menu .rsd-go { min-height: 44px; padding: 6px 16px; font-size: 15px; white-space: nowrap; justify-content: flex-start; }
 @media (max-width: 760px) {
-    .rsd-ops { left: auto; right: 0; top: 98px; }
-    .rsd-out.has-lyr .rsd-ops { top: 76px; }
-    .rsd-ops-tab { width: 54px; min-height: 56px; font-size: 11px; padding: 6px 2px; }
-    .rsd-ops-menu { left: auto; right: 0; top: calc(50% + 40px); translate: 0 0; }
 }
-@media (min-width: 761px) { .rsd-out:has(.rsd-ops) .rsd-top { gap: 40px 100px; } }   /* 右邊留出耳朵的位置，不壓到拍立得 */
 
 /* ── 小卡桌（12-11）：底圖 studio_v1/card_desk.webp（2336×1752）照比例蓋滿窗，道具和小卡的位置都是場景的百分比（照 Nano 拆的底圖量）。
    手機直的左右滑，整個窗不捲 */
@@ -841,3 +828,23 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-fo.is-fitv.is-narrow .rsd-cos-pre figure.is-fit { flex: 0 1 28%; height: auto; }
 .rsd-fo.is-fitv.is-narrow .rsd-fo-back { left: calc(var(--vl) + 10px); top: 6.5%; }
 .rsd-fo.is-fitv.is-narrow .rsd-fo-note { left: calc(var(--vl) + var(--vw) / 2); top: 87%; max-width: none; }
+
+/* CD 盒（12-11）：回抽屜在左上、主頁鈕右邊（跟主頁鈕同一種長相，多一個往回的箭頭）；這張唱片能做的事排成右邊一直列的錄音室鈕，
+   不再從唱片盒旁邊彈單子蓋住拍立得和歌詞。手機：一排橫的放在 TRI 那句話上面，太多就左右滑 */
+.rsd-backbtn { position: absolute; left: 124px; top: -55px; z-index: 8; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; border: 1px solid #f0cc8b8c; background: #27172fee; color: var(--rawa-cream); font-family: var(--rawa-serif); font-size: 17px; cursor: pointer; }
+.rsd-backbtn > i { color: var(--rawa-gold); }
+.rsd-backbtn:hover { border-color: var(--rawa-gold); color: #fff3dc; background: #3a2140f2; }
+.rsd-backbtn:active { scale: .96; }
+.rsd-rail { position: absolute; right: 22px; top: 50%; translate: 0 -50%; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 210px; }
+.rsd-rail .rsd-go { min-height: 46px; padding: 6px 16px; font-size: 15px; justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rsd-rail .rsd-go > i { flex: none; width: 18px; text-align: center; }
+@media (max-width: 1180px) {
+    .rsd-rail { width: 176px; right: 12px; }
+    .rsd-rail .rsd-go { font-size: 14px; padding: 6px 12px; }
+}
+@media (max-width: 860px) {
+    .rsd-backbtn { left: 108px; top: -55px; padding: 0 14px 0 12px; font-size: 16px; }
+    .rsd-rail { top: auto; bottom: -42px; translate: none; left: 8px; right: 8px; width: auto; flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .rsd-rail::-webkit-scrollbar { display: none; }
+    .rsd-rail .rsd-go { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; }
+}
