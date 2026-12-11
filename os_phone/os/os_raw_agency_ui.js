@@ -506,7 +506,10 @@
                 if (!key || this.loaded.has(key)) continue;
                 try {
                     let parts = await win.OS_DB.getAppData('raw_agency', key);
-                    if (parts && this.oldAdj(parts)) { parts = this.fixAdj(parts); win.OS_DB.saveAppData('raw_agency', key, parts).catch(() => {}); }
+                    let dirty = false;
+                    if (parts && this.oldAdj(parts)) { parts = this.fixAdj(parts); dirty = true; }
+                    if (parts && this.needCut(parts)) { const np = await this.fixCut(parts, m.look).catch(e => { console.warn('[RAW] 側面頭髮沒改成橫切', key, e); return null; }); if (np) { parts = np; dirty = true; } }
+                    if (dirty) win.OS_DB.saveAppData('raw_agency', key, parts).catch(() => {});
                     if (parts) { H.setHair(key, parts); this.loaded.add(key); this.parts.set(key, parts); }
                 } catch (e) { console.warn('[RAW] 小人頭髮讀不回來', key, e); }
             }
@@ -519,6 +522,25 @@
             const a = parts.adj, one = { dx: a.dx || 0, dy: a.dy || 0, s: a.s || 1 };
             return Object.assign({}, parts, { adj: { front: one, back: { dx: -one.dx, dy: one.dy, s: one.s }, side: { dx: 0, dy: 0, s: 1 } },
                 sideFront: parts.orig.sideFront, sideBack: parts.orig.sideBack });
+        },
+        // 側面改成照下巴橫切（lobby_hair_sheet.js fromQuad 的 sideCut）：下巴以上整片在頭前面，縮放、挪動都不露頭皮。
+        //   之前照頭的輪廓切成兩片的存檔沒留原圖重拆，改用裁切：頭後面那片下巴以上那截複製到頭前面、以下留在身體後面，效果同橫切
+        needCut: (parts) => !!(parts && parts.sideBack && parts.sideCut == null),
+        async fixCut(parts, look) {
+            const S = win.LobbyHairSheet || window.LobbyHairSheet;
+            const k = S && S.kit && await S.kit(String(look).slice(4).split('|')[0]);
+            const V = k && k.views && k.views.side;
+            if (!V || !V.cal || !V.cal.d || !V.skin) return null;
+            const y = (V.skin.y1 - V.cal.f) / V.cal.d, ov = 2 / Math.abs(V.cal.d), tag = Math.random().toString(36).slice(2, 8);
+            const clip = (str, nm, y0, y1) => String(str).replace('<g data-hair-sheet="1">',
+                `<g data-hair-sheet="1" clip-path="url(#${nm})"><defs><clipPath id="${nm}"><rect x="-4000" y="${y0.toFixed(2)}" width="8000" height="${(y1 - y0).toFixed(2)}"/></clipPath></defs>`);
+            // 搬到前面那截描一圈同色細邊：跟原本頭前面那片是沿著頭的輪廓接起來的，兩邊反鋸齒會透出一點點亮縫
+            const seal = (str) => String(str).replace(/fill="(#[0-9a-f]{6})"/gi, 'fill="$1" stroke="$1" stroke-width="1.2" stroke-linejoin="round"');
+            const split = (f, b) => !b ? { f, b } : { f: clip(seal(b), 'rhcT' + tag, -4000, y + ov) + (f || ''), b: clip(b, 'rhcB' + tag, y, 4000) };
+            const cur = split(parts.sideFront, parts.sideBack);
+            const out = Object.assign({}, parts, { sideFront: cur.f, sideBack: cur.b, sideCut: y });
+            if (parts.orig) { const o = split(parts.orig.sideFront, parts.orig.sideBack); out.orig = Object.assign({}, parts.orig, { sideFront: o.f, sideBack: o.b }); }
+            return out;
         },
         // hand＝從個人資料那顆按的：已經有自己那頂也重畫一次；畫不了要講原因（簽約時自動跑的那次不講）
         async make(id, hand) {

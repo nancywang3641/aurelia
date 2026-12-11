@@ -258,11 +258,6 @@
                 const b = bbox(hm, CW);
                 // 皮膚範圍換成小人畫面座標（左右最寬＝耳朵外緣、最下緣＝下巴）
                 v.skin = { x0: BOX.x + b.x0 * sx, x1: BOX.x + (b.x1 + 1) * sx, y1: BOX.y + (b.y1 + 1) * sy };
-                // 側面另外留整顆頭的範圍（光頭＝頭皮也是皮膚）：四格的側臉那格拆頭髮時，落在頭上的算臉前面那層、頭外面的算頭後面那層
-                if (view === 'side') {
-                    const head = morph(fillHoles(close(hm, CW, CH, 3), CW, CH, null), CW, CH, 2, true);
-                    v.head = { m: head, w: CW, h: CH, sx, sy };
-                }
                 if (view === 'front') {
                     // 正面光頭參考圖：頭以外塗白，裁成正方形（頭寬 1.5 倍）
                     const keep = morph(fillHoles(close(hm, CW, CH, 3), CW, CH, null), CW, CH, 3, true), d = id.data;
@@ -427,18 +422,18 @@
             const fx = (px) => flip ? pw - 1 - px : px;
             const noseX = flip ? pw - 1 - gS.b.x1 : gS.b.x0;   // 翻完之後最前緣（左邊）
             const toSide = ([px, py]) => [S.skin.x0 + (fx(px) - noseX) * s, S.skin.y1 + (py - (gS.b.y1 + 1)) * s];
-            // 光頭側面那顆頭（畫面座標）上的頭髮＝臉前面那層，頭外面的＝頭後面那層
-            const HM = S.head;
-            const onHead = (px, py) => {
-                const [x, y] = toSide([px, py]);
-                const ix = Math.round((x - BOX.x) / HM.sx), iy = Math.round((y - BOX.y) / HM.sy);
-                return ix >= 0 && iy >= 0 && ix < HM.w && iy < HM.h && HM.m[iy * HM.w + ix];
-            };
-            const fr = new Uint8Array(hm3.length), bk = new Uint8Array(hm3.length);
-            for (let i = 0; i < hm3.length; i++) if (hm3[i]) { const x = i % pw, y = (i / pw) | 0; (onHead(x, y) ? fr : bk)[i] = 1; }
-            const lf = layersOf(P3, fr), lb = layersOf(P3, bk);
-            out.sideFront = layerSvg(lf.layers, pw, H, (p) => sideC(toSide(p)), eps);
-            out.sideBack = layerSvg(lb.layers, pw, H, (p) => sideC(toSide(p)), eps);
+            // 下巴那條橫線以上整片放頭前面（蓋住整顆頭），以下才放身體後面（長髮垂在背後）。
+            //   以前照「落在光頭上／頭外面」切：切口貼著頭的輪廓，修整時一縮放、一挪動，切口離開頭的邊就露出一圈頭皮。
+            //   橫切的話兩片一起動，切口永遠在頭髮裡面；兩片同一套顏色（整頂一起分色再切），重疊幾列免得接縫透光
+            const all = layersOf(P3, hm3), cut = gS.b.y1 + 1, OV = 3;
+            const rows = (keep) => all.layers.map(([hex, mm]) => {
+                const o = new Uint8Array(mm.length);
+                for (let i = 0; i < mm.length; i++) if (mm[i] && keep((i / pw) | 0)) o[i] = 1;
+                return [hex, o];
+            });
+            out.sideFront = layerSvg(rows(y => y <= cut + OV), pw, H, (p) => sideC(toSide(p)), eps);
+            out.sideBack = layerSvg(rows(y => y > cut), pw, H, (p) => sideC(toSide(p)), eps);
+            out.sideCut = sideC([0, S.skin.y1])[1];
         }
         return out;
     }
