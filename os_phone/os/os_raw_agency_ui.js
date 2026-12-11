@@ -1125,9 +1125,15 @@
         const html = dormRooms().map(d => `<button type="button" data-dorm="${d.id}" class="${d.id === ui.dormRoom ? 'is-on' : ''}">${d.name}${n[d.id] ? `<small>${n[d.id]}</small>` : ''}</button>`).join('');
         if (dsw.innerHTML !== html) dsw.innerHTML = html;
     }
+    // 排練室（舊畫法）：只放課表這一天、這個時段該在排練室上課的人（OS_RAW_ROOMS.placeNow）；拿不到就照舊全團
+    function rehMembers() {
+        const st = R().get(), RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS;
+        return RR && RR.placeNow ? st.members.filter(m => RR.placeNow(m) === 'rehearsal') : st.members;
+    }
     function sceneMembers() {
         const st = R().get();
         if (office && office.impl === 'rooms') return st.members;   // 新畫法：全團交進去，誰在這間由過日子決定
+        if (ui.place === 'rehearsal') return rehMembers();
         if (ui.place !== 'dorm') return st.members;
         const w = dormWhere();
         return st.members.filter(m => w[m.id] === ui.dormRoom);
@@ -1208,12 +1214,20 @@
             if (old) old.outerHTML = svg; else d.el.insertAdjacentHTML('afterbegin', svg);
         });
     }
-    let lastDraw = 0;
+    let lastDraw = 0, rehSig = '', rehAt = 0;
     function tick() {
         if (!root || !root.isConnected) { stop(); return; }
         if (ui.home) return;   // 封面整個蓋住房間和課表：小人看不到就不畫（公演的小人另外在 drawShow 畫）
         const now = performance.now();
         if (office && officeOn()) office.tick(now);
+        // 排練室是舊的那支在畫：過日子的鐘由這裡推，每秒看一次該在排練室的人換了沒（下課、上課）
+        if (office && officeOn() && office.impl === 'office' && ui.place === 'rehearsal' && now - rehAt > 1000) {
+            rehAt = now;
+            const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS;
+            if (RR && RR.advance) RR.advance(now);
+            const list = rehMembers(), sig = list.map(m => m.id).join(',');
+            if (sig !== rehSig) { rehSig = sig; office.sync(list, ui.sel); }
+        }
         if (now - lastDraw < (ui.room ? 160 : 100)) return;
         lastDraw = now;
         if (ui.room) drawDolls(now / 1000);

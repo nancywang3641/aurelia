@@ -4,7 +4,8 @@
 //   這支不算姿勢、不擺手腳、不切遮擋，只做三件事：
 //     ① 照畫面要看哪間，開一個 home（辦公室 office:1／2／3；宿舍 dorm:DORM_HOME，房型 dormCommon／dormRoomN／dormShower）、把那間的練習生放進去；
 //     ② 過日子（12-10 換掉原本隨機挑家具的小導演）：誰在哪、做什麼照 NpcLife（os_npc_life.js：餓、睏、髒、無聊、想講話＋時間＋個性），
-//        白天在辦公室、其他時間在宿舍，宿舍三間（客廳、自己那間寢室、淋浴間）一起交給規則挑，挑到哪間的家具人就在哪間；
+//        上班時間（遊戲裡 10～19 點）照課表那一天去該去的地方（schedPlace：上課→排練室、通告錄音→出門、休息→宿舍、其他→辦公室），
+//        其他時間在宿舍，宿舍三間（客廳、自己那間寢室、淋浴間）一起交給規則挑，挑到哪間的家具人就在哪間；
 //        這間只放人在這裡的，要去別間就走到那扇門口離開、從門口進來；接法照 tmp/npc_life_pack/room_life.js（房間工作台的「過日子」LAB）；
 //     ③ 每格 H.frame() → scene.frame → scene.paint 畫到 canvas；宿舍的門做成可點的（換房間，交回畫面那支 onEntry）。
 //   跟舊的 os_raw_office.js 同一個介面：create(host, { level, room, charOf, onEntry, entryOk, officeLevel, onMove }) → { setLevel(layout, keep, room), sync(members), tick(now), destroy, refit, level, where() }。
@@ -53,13 +54,14 @@
         c.who = m.name;
         return c;
     }
-    // 宿舍、辦公室現成家具做得出來、規則裡沒有的事：用內容包加（tv、沙發小睡照 room_life.js 那份 LAB）
+    // 宿舍、辦公室現成家具做得出來、規則裡沒有的事：用內容包加。每件的 furn 照小人專案家具目錄（os_room_acts.js 的 CAT）那件家具自己的 acts：
+    //   看電視掛在電視櫃 tvStand 上（doAct 會自己找電視前的沙發坐），不掛沙發，沒電視的房間（辦公室）就不會挑到
     function lifePack() {
         const L = NL();
         if (!L || L.packs().some(p => p.id === 'raw_rooms')) return;
         const chairs = ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'];
         L.addPack({ id: 'raw_rooms', name: '素顏企劃房間', kinds: ['tv', 'nap', 'phone', 'write', 'bedPhone', 'brew', 'washDish', 'bench'], acts: {
-            tv: { name: '窩在沙發看電視', furn: 'sofa', kind: 'tv', cat: 'R', base: 6, dur: 45, fixes: 'bored', fx: { bored: -55, sleepy: 5, hunger: 8 }, card: { mood: 3 },
+            tv: { name: '窩在沙發看電視', furn: 'tvStand', kind: 'tv', cat: 'R', base: 6, dur: 45, fixes: 'bored', fx: { bored: -55, sleepy: 5, hunger: 8 }, card: { mood: 3 },
                 when: { need: 'bored', min: 30, hours: [[13, 23, 1.5]], other: 0.4 }, pers: { lazy: 1.5, nightowl: 1.4, chatty: 1.3, diligent: 0.7 } },
             napSofa: { name: '沙發橫躺小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 35, asleep: true, fx: { sleepy: -28, bored: -10 }, card: { sta: 6 },
                 when: { need: 'sleepy', min: 25, hours: [[11, 18, 1.2]], other: 0.1 }, pers: { lazy: 1.8, perfect: 0.6, diligent: 0.6 } },
@@ -80,17 +82,43 @@
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
     const atWork = (min) => { const h = hourOf(min); return h >= WORK[0] && h < WORK[1]; };
+    // ── 上班時間去哪：照課表那一天（過日子的鐘一天＝課表一格，0～5＝週一～六，6＝週日全放假）
+    //   上課（聲樂、舞蹈、魅力）→ 排練室；通告、錄 Demo、拍 MV → 出門；休息 → 留宿舍；企劃、見面、請求 → 辦公室。
+    //   以前上班時間一律全團進辦公室、排練室一律全團都在＝不管點哪間都是全員集合
+    const WD = ['一', '二', '三', '四', '五', '六', '日'];
+    const weekdayOf = (min) => ((Math.floor(min / 1440) % 7) + 7) % 7;
+    const RAW = () => win.OS_RAW || window.OS_RAW;
+    function slotOf(m, min) {
+        const wd = weekdayOf(min);
+        if (wd === 6) return { kind: 'rest', name: '週日放假' };
+        const sid = m.sched && m.sched[wd], r = RAW();
+        const info = r && r.slotInfo ? r.slotInfo(sid) : { kind: 'rest', name: '休息' };
+        return { kind: info.kind || 'rest', name: info.name || '休息' };
+    }
+    const SLOT_PLACE = { train: 'rehearsal', job: 'job', demo: 'job', rest: 'dorm', proj: 'office', req: 'office', meet: 'office' };
+    function schedPlace(m, min) {
+        if (!atWork(min)) return 'dorm';
+        return SLOT_PLACE[slotOf(m, min).kind] || 'office';
+    }
     // 地方的鑰匙 → 畫面那支用的房間 id
     function uiPlace(loc) {
         if (!loc) return null;
         if (/^office/.test(loc)) return 'office';
+        if (loc === 'rehearsal') return 'rehearsal';
         if (loc === 'dormCommon') return 'dorm_common';
         if (loc === 'dormShower') return 'dorm_bath';
         const n = /^dormRoom(\d+)$/.exec(loc); if (n) return 'dorm_bed_' + n[1];
         return 'out';
     }
-    const LOC_NAME = { dormCommon: '客廳', dormShower: '淋浴間', out: '出門' };
+    const LOC_NAME = { dormCommon: '客廳', dormShower: '淋浴間', rehearsal: '排練室', out: '出門' };
     const locName = (loc) => { if (/^office/.test(loc)) return '辦公室'; const n = /^dormRoom(\d+)$/.exec(loc); return n ? n[1] + ' 號房' : LOC_NAME[loc] || ''; };
+    // 遊戲時鐘：只在看著房間時走（一次最多補 1 秒，切出去回來不會暴衝）。排練室還是舊的那支在畫，畫面那支照樣每格叫 advance 讓鐘繼續走
+    let lastClock = 0;
+    function advance(ms) {
+        const t = (ms != null ? ms : performance.now()) / 1000;
+        if (lastClock) lifeState().min += Math.min(1, Math.max(0, t - lastClock)) * SPEED / 60;
+        lastClock = t;
+    }
 
     function supported(layout) { return /^[123]$/.test(String(layout)) || /^dorm_/.test(String(layout)); }
     function roomType(layout, room) {
@@ -166,7 +194,9 @@
         }
         const bedroomOf = (i) => 'dormRoom' + Math.min(5, Math.floor(i / 2) + 1);   // 跟畫面那支 dormWhere 一樣兩人一間
         function placesFor(m, i, min) {
-            if (atWork(min)) { const lv = opts.officeLevel ? opts.officeLevel() : (/^office/.test(viewKey || '') ? +viewKey.slice(6) : 1); return ['office' + lv]; }
+            const sp = schedPlace(m, min);
+            if (sp === 'office') { const lv = opts.officeLevel ? opts.officeLevel() : (/^office/.test(viewKey || '') ? +viewKey.slice(6) : 1); return ['office' + lv]; }
+            if (sp === 'rehearsal' || sp === 'job') return [sp];   // 不在這支畫的地方：沒家具，人只是不在這間
             return ['dormCommon', bedroomOf(i), 'dormShower'];
         }
         function roomFor(keys) {
@@ -292,10 +322,11 @@
             members.forEach(m => {
                 const loc = S.loc[m.id]; if (!loc || loc === viewKey) return;
                 const c = S.cards[m.id], cur = c && c.life && c.life.cur, L = NL();
-                const what = cur ? (cur.away ? '出門一下' : (L && L.act(cur.id) || {}).name || '') : '';
+                const what = loc === 'rehearsal' || loc === 'job' ? slotOf(m, S.min).name.replace(/中$/, '')
+                    : cur ? (cur.away ? '出門一下' : (L && L.act(cur.id) || {}).name || '') : '';
                 parts.push('<span><b>' + esc(m.name) + '</b>' + esc(locName(loc) + (what ? '・' + what : '')) + '</span>');
             });
-            const html = '<em>' + hhmm(S.min) + '</em>' + parts.join('');
+            const html = '<em>週' + WD[weekdayOf(S.min)] + ' ' + hhmm(S.min) + '</em>' + parts.join('');
             if (html !== awayTxt) { awayTxt = html; away.innerHTML = html; }
         }
         const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -335,13 +366,11 @@
             }
             finally { painting = false; }
         }
-        let lastDraw = 0, lastLife = 0, lastClock = 0, lastAway = 0, lastObjs = null;
+        let lastDraw = 0, lastLife = 0, lastAway = 0, lastObjs = null;
         function tick(now) {
             if (!alive || !H) return;
             const t = (now != null ? now : performance.now()) / 1000;
-            // 遊戲時鐘只在看著房間時走（一次最多補 1 秒，切出去回來不會暴衝）；過日子一秒算 4 次就夠
-            if (lastClock) lifeState().min += Math.min(1, Math.max(0, t - lastClock)) * SPEED / 60;
-            lastClock = t;
+            advance(t * 1000);   // 過日子一秒算 4 次就夠
             if (!lastLife || t - lastLife >= 0.25) { lastLife = t; lifeTick(); }
             if (t - lastAway >= 1) { lastAway = t; paintAway(); }
             if (t - lastDraw < 0.09) return;   // 一秒最多畫 10 格（一位約 50ms，五位一格也在 0.1 秒內）
@@ -421,6 +450,8 @@
         return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: Object.keys(chars).map(k => !!chars[k]) }; } };   // _home、_dbg：測試用
     }
 
-    win.OS_RAW_ROOMS = { create, supported, _life: () => lifeState() };   // _life：測試撥時鐘用
+    // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去
+    function placeNow(m) { return schedPlace(m, lifeState().min); }
+    win.OS_RAW_ROOMS = { create, supported, advance, placeNow, _life: () => lifeState() };   // _life：測試撥時鐘用
     if (win !== window) window.OS_RAW_ROOMS = win.OS_RAW_ROOMS;
 })();
