@@ -403,6 +403,7 @@
 .rawo-hot:focus-visible { outline: 2px solid var(--rawa-gold); outline-offset: 0; }
 .rawo-tip { position: absolute; z-index: 7500; pointer-events: none; transform: translate(-50%, -100%); padding: 5px 11px; border-radius: 6px; border: 1px solid var(--rawa-gold); background: #27172ff5; color: var(--rawa-ink); font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 5px 11px #170b19a0; }
 .rawo-doll { position: absolute; pointer-events: none; }
+.rawo-doll.is-mvwait { visibility: hidden; }   /* MV 片場：舞排好之前不露面 */
 .rawo-doll > svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .rawo-doll.is-mirror > svg { transform: scaleX(-1); }
 .rawo-doll-fb { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); width: 46%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--rawa-serif); font-size: 20px; color: var(--rawa-paper-ink); background: var(--rawa-cream); box-shadow: 0 6px 16px #0006; }

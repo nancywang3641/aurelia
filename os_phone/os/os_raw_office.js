@@ -275,6 +275,7 @@
         const people = new Map();      // 練習生 id → 狀態
         let panMode = false, firstFit = true, curSrc = (f) => f;
         let hom = null, show = null, nextShow = 0;
+        const mvAt = performance.now() / 1000;
 
         const pct = (v, of) => (v / of * 100) + '%';
         function place(el, x, y, w, h, z) {
@@ -299,7 +300,7 @@
             level = n; L = LAYOUTS[n];
             // MV 片場換了舞台：地板四點、人多高照那張舞台（opts.mvFloor＝{ fl, standY }，走位編排 OS_RAW_MVBLOCK.floorOf 給的）
             if (opts.mv && opts.mvBg && opts.mvFloor && n === 'reh') L = Object.assign({}, L, opts.mvFloor);
-            hom = homOf(L.fl); show = null; nextShow = performance.now() / 1000 + (opts.mv ? 1 : SHOW_FIRST);
+            hom = homOf(L.fl); show = null; nextShow = performance.now() / 1000 + (opts.mv ? 0 : SHOW_FIRST);
             const dir = (L.art || ART) + (L.dir || ('office_l' + n + '/'));   // L.art＝測試時換成本機那份
             const srcOf = (f) => dir + (f === '@base' ? (L.base || 'base') : f) + '.webp';
             grid = makeGrid(L);
@@ -502,6 +503,8 @@
             const p = { m, el, c: null, look: null, x: door.x, y: door.y, path: [], mode: 'stay', t0: 0, until: 0, spot: null, view: 'front', mirror: false, front: null, ph: Math.random() * 3 };
             people.set(m.id, p);
             const now = performance.now() / 1000;
+            // MV 片場：不過練習室的日子（坐椅子、喝水、走去別處）；舞排好之前先藏著，開跳那一刻才站上去（不然開頭一瞬間會拍到）
+            if (opts.mv) { p.mode = 'dance'; p.dq = null; el.classList.add('is-mvwait'); return p; }
             const s = pickNext(p);
             if (s && scatter) { p.spot = s; const a = s.ap || [s.x, s.y]; p.x = a[0]; p.y = a[1]; settle(p, now); p.until = now + rnd(2, STAY[1]); }
             else if (s) goTo(p, s, now);
@@ -533,8 +536,11 @@
             if (!MV || !MV.DANCE_SHOW || !hom) return;
             // MV（opts.mv）：不看精神、照 opts.mvOrder 排（第一位＝中心位，站最前面中間），跳完馬上再來
             const order = opts.mv && opts.mvOrder ? opts.mvOrder() : null, rank = (p) => { const i = order ? order.indexOf(p.m.id) : -1; return i < 0 ? 99 : i; };
+            // MV：等全團小人都載好才開跳（先載好的先跳，後面的就排不進走位）；4 秒還沒好的不等
+            if (opts.mv && now - mvAt < 4 && Array.from(people.values()).some(p => !p.c)) return;
             const crew = Array.from(people.values()).filter(p => p.c && (opts.mv || p.m.sta >= 40) && p.mode !== 'clip').sort((a, b) => rank(a) - rank(b)).slice(0, 5);
             if (!crew.length) return;
+            if (opts.mv) crew.forEach(p => p.el.classList.remove('is-mvwait'));
             // MV 照她排的走位（12-11）：opts.mvPlan(人 id 順序) 給整首的走位檔（拍子＝歌的秒數×2，opts.mvBeat 給現在第幾拍），人一開始就站在第一段的位置
             const own = opts.mv && opts.mvPlan ? opts.mvPlan(crew.map(p => p.m.id)) : null;
             if (own && own.steps && own.steps.length) {
@@ -583,7 +589,7 @@
                     if (!people.has(p.m.id) || !p.c) return;
                     const a = held[p.m.id], walk = a === 'walk';
                     p.dq = { view: walk ? 'side' : 'front', motion: walk ? 'walk' : a === 'phone' ? 'phone' : 'idle', mirror: false, seat: false };
-                    if (!show) { dropClipEls(p); p.mode = 'dance'; }
+                    if (!show) { dropClipEls(p); p.mode = 'dance'; p.el.classList.remove('is-mvwait'); }   // 開頭就是小劇場：演戲的人照樣露面
                 });
                 if (show) show.last = now;
                 return;

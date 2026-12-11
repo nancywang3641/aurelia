@@ -206,7 +206,7 @@
             const W = el.offsetWidth, H = el.offsetHeight;
             let tx = W / 2 - cam.x * W * cam.s, ty = H / 2 - cam.y * H * cam.s;
             tx = clamp(tx, W - W * cam.s, 0); ty = clamp(ty, H - H * cam.s, 0);
-            const sk = t - shakeT < 0.35 ? (1 - (t - shakeT) / 0.35) * 6 : 0;   // 進副歌震一下
+            const sk = t >= shakeT && t - shakeT < 0.35 ? (1 - (t - shakeT) / 0.35) * 6 : 0;   // 進副歌震一下（倒回副歌前面＝t 比 shakeT 小，不算剛進副歌：以前會一直震、越倒回去震越大）
             if (sk) { tx += (Math.random() - 0.5) * sk; ty += (Math.random() - 0.5) * sk; }
             el.style.transformOrigin = '0 0';
             el.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${cam.s.toFixed(3)})`;
@@ -338,12 +338,13 @@
         }
         function seek(x) {
             const t = clamp(x, 0, 1) * dur;
+            shakeT = -9;   // 跳著看不震（震一下只給一路播進副歌那一刻）
             if (audio) audio.currentTime = t; else { t0 = performance.now() - t * 1000; pauseAt = t; }
             if (ended && x < 0.99) { ended = false; endEl.hidden = true; paused = false; if (audio) audio.play().catch(() => {}); paintPlay(); }   // 播完後點進度條＝從那裡接著看
         }
         function finish() { if (shoot) { if (sh && !sh.done) shootEnd(); return; } ended = true; paused = true; paintPlay(); endEl.hidden = false; }
         // 再看一次：鏡頭直接回開頭的全景（不從結尾的特寫一路甩回來）、舞從頭排
-        function again() { ended = false; endEl.hidden = true; Object.assign(cam, { s: 1, x: 0.5, y: 0.5 }); lastK = null; if (room && room.replan) room.replan(); seek(0); paused = false; if (audio) audio.play().catch(() => {}); else t0 = performance.now(); paintPlay(); }
+        function again() { ended = false; endEl.hidden = true; Object.assign(cam, { s: 1, x: 0.5, y: 0.5 }); lastK = null; shakeT = -9; if (room && room.replan) room.replan(); seek(0); paused = false; if (audio) audio.play().catch(() => {}); else t0 = performance.now(); paintPlay(); }
         root.querySelector('.rmv-play').addEventListener('click', togglePlay);
         root.querySelector('.rmv-again').addEventListener('click', again);
         root.querySelectorAll('.rmv-close').forEach(b => b.addEventListener('click', close));
