@@ -38,6 +38,7 @@
                             <div class="api-subtab" data-apitab="sec-llm" onclick="window._switchApiTab && window._switchApiTab('sec-llm')">副模型</div>
                             <div class="api-subtab" data-apitab="route" onclick="window._switchApiTab && window._switchApiTab('route')">任務分流</div>
                             <div class="api-subtab" data-apitab="jev" onclick="window._switchApiTab && window._switchApiTab('jev')">決策模型</div>
+                            <div class="api-subtab" data-apitab="music" onclick="window._switchApiTab && window._switchApiTab('music')">音樂生成</div>
                         </div>
                     <div id="view-llm" class="api-subview">
                         <div class="set-group"${stHide}>
@@ -307,6 +308,25 @@
                             <div class="jev-field"><div class="set-label">金鑰</div><input class="set-input" id="jev-key" type="password" autocomplete="new-password"></div>
                             <div class="btn-test" id="jev-test-btn"><i class="fa-solid fa-plug"></i> 測試</div>
                             <div class="set-desc jev-test-result hidden" id="jev-test-result"></div>
+                        </div>
+                    </div>
+
+                    <!-- 音樂生成：素顏企劃錄音室唱歌用（fal 金鑰存 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把）；
+                         12-12 從「語音」搬來：它是一組接口，跟模型放一起。欄位 id 沒變，存檔照舊在 os_settings.js「保存所有設定」那段 -->
+                    <div id="view-music" class="api-subview" style="display:none;">
+                        <div class="set-group">
+                            <div class="set-label">fal 金鑰${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_fal_key') : ''}</div>
+                            <input class="set-input" id="fal-api-key" type="password" autocomplete="new-password" value="${_vcEsc((() => { try { const v = JSON.parse(localStorage.getItem('aurelia_demo_fal_config') || 'null'); return v && v.apiKey || ''; } catch (e) { return ''; } })())}">
+                        </div>
+                        <div class="set-group">
+                            <div class="set-label">錄音室唱歌</div>
+                            <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">fal（Lyria）</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
+                            <div class="set-desc demo-suno-state" id="demo-suno-state"></div>
+                        </div>
+                        <div class="set-group">
+                            <div class="set-label">錄音室寫詞</div>
+                            <select class="set-input" id="demo-writer">${(() => { const v = localStorage.getItem('aurelia_demo_writer') === 'model' ? 'model' : 'resident'; return `<option value="resident"${v === 'resident' ? ' selected' : ''}>唱歌的住戶自己寫</option><option value="model"${v === 'model' ? ' selected' : ''}>任務分流的模型</option>`; })()}</select>
+                            <div class="set-desc">唱歌交給宿舍住戶時才看這格；唱歌用 fal 時一律走任務分流的模型。</div>
                         </div>
                     </div>
                     </div><!-- /view-api -->
@@ -994,7 +1014,6 @@
                             <div class="api-subtab vcast-subtab" data-vctab="minimax">Minimax</div>
                             <div class="api-subtab vcast-subtab" data-vctab="elevenlabs">ElevenLabs</div>
                             <div class="api-subtab vcast-subtab" data-vctab="local">本機</div>
-                            <div class="api-subtab vcast-subtab" data-vctab="music">音樂</div>
                         </div>
 
                         <!-- 角色配音：誰用哪個聲音、未登記角色怎麼辦、旁白與系統音 -->
@@ -1131,24 +1150,6 @@
                                     <div class="vcast-result" id="el-test-result"></div>
                                 </div>
                         </div><!-- /vcview-elevenlabs -->
-
-                        <!-- 音樂：素顏企劃錄音室唱歌用的 fal 金鑰（存 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把） -->
-                        <div id="vcview-music" class="vcast-subview">
-                                <div class="set-group">
-                                    <div class="set-label">fal 金鑰${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_fal_key') : ''}</div>
-                                    <input class="set-input" id="fal-api-key" type="password" autocomplete="new-password" value="${_vcEsc((() => { try { const v = JSON.parse(localStorage.getItem('aurelia_demo_fal_config') || 'null'); return v && v.apiKey || ''; } catch (e) { return ''; } })())}">
-                                </div>
-                                <div class="set-group">
-                                    <div class="set-label">錄音室唱歌</div>
-                                    <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">fal（Lyria）</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
-                                    <div class="set-desc demo-suno-state" id="demo-suno-state"></div>
-                                </div>
-                                <div class="set-group">
-                                    <div class="set-label">錄音室寫詞</div>
-                                    <select class="set-input" id="demo-writer">${(() => { const v = localStorage.getItem('aurelia_demo_writer') === 'model' ? 'model' : 'resident'; return `<option value="resident"${v === 'resident' ? ' selected' : ''}>唱歌的住戶自己寫</option><option value="model"${v === 'model' ? ' selected' : ''}>任務分流的模型</option>`; })()}</select>
-                                    <div class="set-desc">唱歌交給宿舍住戶時才看這格；唱歌用 fal 時一律走任務分流的模型。</div>
-                                </div>
-                        </div><!-- /vcview-music -->
 
                         <!-- 本機：SoVITS／IndexTTS（vn_tts_panel inline 注入點，第一次切進來才畫） -->
                         <div id="vcview-local" class="vcast-subview">

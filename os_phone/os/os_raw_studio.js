@@ -208,7 +208,7 @@
         }
         return falFetch(resultUrl, key, { method: 'GET' });
     }
-    // 唱歌走哪台（設置 → 語音 → 音樂「錄音室唱歌」）：'fal'＝fal 上的 Lyria；'suno:<住戶 id>'＝交給宿舍那位住戶用 Suno 的 MCP 錄
+    // 唱歌走哪台（設置 → AI 模型 → 音樂生成「錄音室唱歌」）：'fal'＝fal 上的 Lyria；'suno:<住戶 id>'＝交給宿舍那位住戶用 Suno 的 MCP 錄
     const ENGINE_KEY = 'aurelia_demo_engine';
     function engine() { const v = String(localStorage.getItem(ENGINE_KEY) || 'fal'); const m = /^suno:([A-Za-z0-9_-]{1,64})$/.exec(v); return m ? { kind: 'suno', rid: m[1] } : { kind: 'fal' }; }
     async function sing(prompt, alive, song) {
@@ -428,7 +428,7 @@
         const CT = win.ClaudeTerminal, r = CT && CT.getResident ? CT.getResident(E.rid) : null;
         return { id: E.rid, name: (r && r.name) || E.rid, base: r && r.provider === 'codex' ? 'lorde' : 'crab', greeted: false };
     }
-    // 詞誰寫（設置 → 語音 → 音樂「錄音室寫詞」）：唱歌交給宿舍住戶、他也當了製作人時，
+    // 詞誰寫（設置 → AI 模型 → 音樂生成「錄音室寫詞」）：唱歌交給宿舍住戶、他也當了製作人時，
     //   'resident'（預設）＝寫詞、改詞、改聲音、中文意思這幾通也交給他（經 ClaudeTerminal.sendAs，在他自己家用他的訂閱寫）；
     //   'model'＝照舊走任務分流「素顏企劃・錄音室寫歌」那列（OS_SIDE_PLAY.ask）。唱歌走 fal 時沒有住戶，一律走任務分流
     const WRITER_KEY = 'aurelia_demo_writer';
@@ -541,7 +541,7 @@
         if (song.lyrics) { backToCd(); return; }
         const old = song.heard && song.heard.lines && song.heard.lines.length ? song.heard : null;
         if (old && (old.times || !five.blob)) { backToCd(); return; }   // 舊的沒記時間：重聽一次補上（翻譯同一份就沿用）
-        if (!falKey()) { triSay('機器還沒插電。去設置的「語音 → 音樂」那格，把鑰匙接上再來。'); return; }
+        if (!falKey()) { triSay('機器還沒插電。去設置的「AI 模型 → 音樂生成」那格，把鑰匙接上再來。'); return; }
         const lang = song.lang || S.lang, mine = S.hearing = { at: Date.now() };
         const alive = () => !!S && S.hearing === mine;
         triSay('我把歌送去給機器聽一遍，把它唱的字抄下來。', { think: true });
@@ -561,7 +561,7 @@
         } catch (e) {
             if (!alive()) return;
             S.hearing = null;
-            triSay(e.message === 'nokey' ? '機器還沒插電。去設置的「語音 → 音樂」那格，把鑰匙接上再來。' : (e.message || '機器卡住了。') + '等一下再試。');
+            triSay(e.message === 'nokey' ? '機器還沒插電。去設置的「AI 模型 → 音樂生成」那格，把鑰匙接上再來。' : (e.message || '機器卡住了。') + '等一下再試。');
             backToCd();
             return;
         }
@@ -1516,7 +1516,7 @@
         if (t.err) {
             setAct(5);
             S.el.classList.remove('is-booth'); $('singer').hidden = true;
-            if (t.err === 'nokey') triSay('機器還沒插電。去設置的「語音 → 音樂」那格，把鑰匙接上再來。');
+            if (t.err === 'nokey') triSay('機器還沒插電。去設置的「AI 模型 → 音樂生成」那格，把鑰匙接上再來。');
             else triSay(t.err + '今天先這樣，詞我幫你收著。');
             stage(`<div class="rsd-row"><button type="button" class="rsd-go" data-go="resing">${S.fa('fa-rotate-right')}再進棚一次</button><button type="button" class="rsd-go is-ghost" data-go="close">${S.fa('fa-door-open')}先回去</button></div>`);
             return;
@@ -1556,7 +1556,7 @@
             Object.assign(p, { gen: 'ok', err: '', audioUrl: o.url || '', suno: o.suno || '', by: o.by || '', byId: o.byId || '' });
         }).catch((e) => {
             p.gen = 'err';
-            p.err = e && e.message === 'nokey' ? '機器還沒插電（設置 → 語音 → 音樂接上鑰匙）' : String((e && e.message) || '機器卡住了').replace(/[。.]$/, '');
+            p.err = e && e.message === 'nokey' ? '機器還沒插電（設置 → AI 模型 → 音樂生成接上鑰匙）' : String((e && e.message) || '機器卡住了').replace(/[。.]$/, '');
         }).finally(() => {
             GEN.delete(p.id);
             try { R.save(); } catch (x) {}
