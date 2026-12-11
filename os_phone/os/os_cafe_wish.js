@@ -62,7 +62,8 @@
         const K0 = _K(), cat = K0 && K0.catalog ? K0.catalog() : { stations: [] };
         const stName = (cat.stations.find(s => s.k === w.st) || {}).name || w.st;
         const parts = [{ k: 'st', label: stName, ok: f.st === w.st }];
-        (w.has || []).forEach(n => parts.push({ k: 'has', label: '有' + n, ok: f.names.indexOf(n) >= 0 }));
+        const farm = new Set(cat.farm || []);   // 後院的作物只有倉庫有貨才拿得到，條件上寫清楚
+        (w.has || []).forEach(n => parts.push({ k: 'has', label: '有' + n + (farm.has(n) ? '（後院的）' : ''), ok: f.names.indexOf(n) >= 0 }));
         if (w.tag) parts.push({ k: 'tag', label: '吃得出' + w.tag, ok: f.top.indexOf(w.tag) >= 0 });
         if (w.avoid) parts.push({ k: 'avoid', label: '不要' + w.avoid, ok: f.all.indexOf(w.avoid) < 0 });
         parts.push({ k: 'tier', label: '至少' + TIER_NAME[w.tier], ok: tier ? (RANK[tier] || 0) >= RANK[w.tier] : null });

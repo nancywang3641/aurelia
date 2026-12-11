@@ -2344,11 +2344,15 @@
         const names = Array.from(new Set(Object.keys(TASTE).map(id => TASTE[id][2]).filter(Boolean)));
         const tagOf = {};   // 料名 → 它的味道（同名不同料味道不同時，記第一個）
         Object.keys(TASTE).forEach(id => { const n = TASTE[id][2], t = TASTE[id][0]; if (n && t && !tagOf[n]) tagOf[n] = t; });
-        return { stations: STATIONS.map(s => ({ k: s.k, name: s.name, oven: !!s.equip })), names, tags: tags(), tagOf };
+        return { stations: STATIONS.map(s => ({ k: s.k, name: s.name, oven: !!s.equip })), names, tags: tags(), tagOf, farm: Object.keys(FARM_NAME).filter(id => !KG[id]).map(id => FARM_NAME[id]) };   // 只有後院作物（牛奶、雞蛋、蜂蜜廚房買得到）
     }
+    // 同一樣東西在不同料盤叫法不同：飲料、後院那瓶短名是「奶」，麵包加料那匙是「牛奶」，打奶泡、倒奶泡也是牛奶做的。
+    //   願望寫「有牛奶」時哪一種都算（以前只認麵包加料那匙，飲料檯倒了牛奶也過不了）
+    const ALIAS = [['奶', '牛奶', '奶泡', '拿鐵']];
     function facts(sum) {
         const ids = Object.keys(sum.por || {}).filter(id => sum.por[id] > 0 && TASTE[id]);
         const names = Array.from(new Set(ids.map(id => TASTE[id][2]).concat(ids.map(id => SAY[id])).filter(Boolean)));
+        ALIAS.forEach(g => { if (g.some(n => names.includes(n))) ['奶', '牛奶'].forEach(n => { if (!names.includes(n)) names.push(n); }); });
         return { st: sum.st, names, top: _tagsOf(sum), all: Array.from(new Set(ids.map(id => TASTE[id][0]).filter(Boolean))), dish: _autoName(sum) };
     }
 
