@@ -1906,8 +1906,62 @@
         const story = mv.story ? `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-clapperboard')}MV 劇本《${S.esc(mv.story.title || '')}》</button>` : `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-pen-nib')}寫 MV 劇本</button>`;
         const blk = (win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK) ? `<button type="button" class="rsd-go${mv.block ? ' is-ghost' : ''}" data-go="mvblock">${S.fa('fa-person-walking-arrow-right')}${mv.block ? '改走位' : '排走位'}</button>` : '';
         const dnc = (win.OS_RAW_DANCE || window.OS_RAW_DANCE) ? `<button type="button" class="rsd-go is-ghost" data-go="mvdance">${S.fa('fa-shoe-prints')}${mv.dance ? '改編舞' : '編舞'}</button>` : '';
-        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + dnc + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍鏡頭</button>`;
-        return blk + dnc + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍鏡頭' : '進片場掌鏡'}</button>` + story;
+        // MV 風格（12-11）：舞台跳舞／生活版（字卡＋角色生活互動）／立繪＋字卡。生活版、立繪版用不到走位、編舞、掌鏡、小劇場，那幾顆收起來
+        const LF = win.OS_RAW_MVLIFE || window.OS_RAW_MVLIFE, style = mv.style || 'stage';
+        if (LF && R.mvSetStyle && style !== 'stage') {
+            const sty = `<button type="button" class="rsd-go is-ghost" data-go="mvstyle">${S.fa(MV_STYLE[style].icon)}風格：${MV_STYLE[style].name}</button>`;
+            const lw = style === 'life' ? `<button type="button" class="rsd-go${mv.life ? ' is-ghost' : ''}" data-go="mvlife">${S.fa('fa-pen-nib')}${mv.life ? '重寫生活版劇本' : '寫生活版劇本'}</button>` : '';
+            const see = mv.state === 'done' && (style === 'photo' || mv.life) ? `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` : '';
+            return see + lw + sty;
+        }
+        const sty = LF && R.mvSetStyle ? `<button type="button" class="rsd-go is-ghost" data-go="mvstyle">${S.fa(MV_STYLE.stage.icon)}風格：${MV_STYLE.stage.name}</button>` : '';
+        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + dnc + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍鏡頭</button>` + sty;
+        return blk + dnc + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍鏡頭' : '進片場掌鏡'}</button>` + story + sty;
+    }
+    const MV_STYLE = { stage: { name: '舞台', icon: 'fa-people-group', next: 'life', say: '舞台版：全團在 MV 片場跳。' },
+        life: { name: '生活', icon: 'fa-mug-hot', next: 'photo', say: '生活版：每段一個地方、一兩個人過日子，歌詞是字卡。' },
+        photo: { name: '立繪', icon: 'fa-image-portrait', next: 'stage', say: '立繪版：照片配字卡，不用另外拍。' } };
+    function mvStyle() {
+        const sv = S.five && S.five.saved, R = S.R;
+        const mv = sv && ((R.mvOf && R.mvOf(sv.id)) || R.mvCur());
+        if (!sv || !mv || !R.mvSetStyle) return;
+        const nx = MV_STYLE[mv.style || 'stage'].next;
+        R.mvSetStyle(sv.id, nx);
+        triSay(MV_STYLE[nx].say + (nx === 'life' && !mv.life ? '劇本還沒寫，按「寫生活版劇本」。' : ''));
+        act5(S.five.blob, sv, true);
+    }
+    // 生活版劇本：一通模型（同 MV 劇本走 raw_studio），每段寫在哪、誰、做什麼動作（動作照動作工坊的格式，規矩用工坊那份 system）
+    async function mvLife() {
+        const sv = S.five && S.five.saved, R = S.R, LF = win.OS_RAW_MVLIFE || window.OS_RAW_MVLIFE;
+        if (!sv || !LF || !R.mvSetLife || S.mvWriting) return;
+        const mv = (R.mvOf && R.mvOf(sv.id)) || R.mvCur();
+        if (!mv) return;
+        const A = win.AUI || window.AUI;
+        if (mv.life && (!A || !A.confirm || !(await A.confirm(`生活版劇本已經有了（${mv.life.scenes.length} 場）。\n\n重寫要再叫一次模型。要重寫嗎？`)))) return;
+        const mine = S, crew = mvCrew(sv);
+        S.mvWriting = true;
+        triSay('我想一下每段要拍他們在做什麼……');
+        let life = null;
+        try {
+            const MP = await LF.loadPlayer();
+            try { const LE = win.LobbyEmber || window.LobbyEmber, rt = LE && LE.runtime ? await LE.runtime() : null; if (rt && rt.expressions) MP.setExprs(rt.expressions()); } catch (e) {}
+            const b = LF.brief(lyricsOf(sv), secKey, sv.parts || null);
+            const sys = MP.system() + '\n\n' + [
+                '這次是素顏企劃一首歌的「生活版 MV」：不跳舞，每一段一個生活場景，一兩個團員在過日子、互動（喝東西、滑手機、打鬧、牽手、轉圈、坐著聊天、靠肩膀睡著…），畫面上配歌詞字卡。',
+                '每一段寫一場：在哪（只能從清單挑 id）、誰（團員名字，一或兩個）、focus（鏡頭主要拍誰，寫名字）、what（一句中文講這場在演什麼，20 字內）、motion（一個動作，格式照上面的規矩；people 照 who 的人數；len 2～6 秒；一直重播的動作頭尾要接得起來）。',
+                '這一場不能用物件（objects）；可以用拳頭拿東西（item）。整支要有一條看得懂的小故事，跟歌詞在講的事對得上；副歌那幾場動作大一點、主歌安靜一點。',
+                '只回一個 JSON：{"title":"片名","scenes":[{"key":"段落的 key","place":"地方 id","who":["名字"],"focus":"名字","what":"…","motion":{…}}]}，每個段落 key 一場，不要漏。',
+            ].join('\n');
+            const user = [`歌名：${sv.title || '主打'}`, `團員：${crew.map(whoIs).join('\n')}`, `能去的地方：${b.places}`,
+                '段落：\n' + b.secs.map(x => `${x.key}（${x.name}）${x.lines.length ? '：' + x.lines.join(' / ') : '（沒有歌詞）'}`).join('\n')].join('\n\n');
+            life = await LF.parse(await writeAsk([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_studio', preset: false, label: '素顏企劃・生活版 MV' }), crew);
+        } catch (e) { console.warn('[RAW 錄音室] 生活版劇本沒寫成', e); }
+        if (S !== mine) return;
+        S.mvWriting = false;
+        if (!life) { triSay('這次沒寫出來，等等再試一次。'); return; }
+        R.mvSetLife(sv.id, life);
+        triSay(`${life.title ? '《' + life.title + '》' : '劇本好了'}：${life.scenes.length} 場。${mv.state === 'done' ? '按「看 MV」。' : '課表拍完 MV 就能看。'}`);
+        act5(S.five.blob, sv, true);
     }
     // MV 劇本：一通模型（task raw_studio，交給代班的住戶或任務分流那列），寫這支 MV 的小劇場；有了再按＝看一眼、要重寫再叫一次
     const MV_ACTS = ['idle', 'phone', 'walk'], MV_MOODS = ['calm', 'happy', 'tense', 'sad'];
@@ -2027,6 +2081,12 @@
         const center = mv.center || (sv.parts && sv.parts.center) || '', mine = S;
         if (S !== mine) return null;
         if (S.mvOn) { try { S.mvOn.close(); } catch (e) {} }
+        const LF = win.OS_RAW_MVLIFE || window.OS_RAW_MVLIFE;
+        if (LF && (mv.style === 'life' || mv.style === 'photo') && !x.shoot && !x.block) {
+            S.mvOn = LF.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members: mvCrew(sv), charOf: (m) => costumeChar(m, center), photoOf: (m) => m.photo && S.photoUrl ? S.photoUrl(m.photo) : '',
+                secKey, partName, mv, esc: S.esc, fa: S.fa, onClose: () => { if (S === mine) S.mvOn = null; } });
+            return S.mvOn;
+        }
         S.mvOn = MVP.play(S.el, { song: sv, blob: S.five.blob || null, lyrics: lyricsOf(sv), members: mvCrew(sv), charOf: (m) => costumeChar(m, center), secKey, partName, mv: x.preview ? Object.assign({}, mv, { story: mv.story }) : mv,
             bg, block, startKey: x.startKey || '', esc: S.esc, fa: S.fa, shoot: x.shoot || null, onClose: () => { if (S === mine) S.mvOn = null; } });
         return S.mvOn;
@@ -2569,6 +2629,8 @@
             case 'mvshoot': mvShoot(); break;
             case 'mvblock': mvBlockOpen(); break;
             case 'mvdance': mvDanceOpen(); break;
+            case 'mvstyle': mvStyle(); break;
+            case 'mvlife': mvLife(); break;
             case 'folder': { const fl = S.el.querySelector('.rsd-dw-file'); if (fl) fl.hidden = false; break; }
             case 'folder-x': { const fl = S.el.querySelector('.rsd-dw-file'); if (fl) fl.hidden = true; break; }
             case 'costume': costumeSheet(); break;

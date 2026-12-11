@@ -1,0 +1,43 @@
+/* 素顏企劃生活版、立繪版 MV（os_raw_mvlife.js）。外框、進度條、結尾鈕共用 os_raw_studio.css 的 .rmv-*；這裡只管畫面那一格裡面 */
+.rml .rml-cam { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.rml .rml-bg { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .6s ease; }
+.rml .rml-bg.is-on { opacity: 1; }
+.rml.is-photo .rml-bg { filter: blur(3px) brightness(.78); transform: scale(1.04); }
+.rml .rml-svg { position: absolute; left: 0; right: 0; bottom: 3%; width: 100%; height: 72%; overflow: visible; }
+.rml.is-photo .rml-svg { display: none; }
+.rml .rml-photo { display: none; }
+.rml.is-photo .rml-photo { display: block; position: absolute; right: 5%; bottom: 0; height: 90%; aspect-ratio: 1; background: #fbf7ef; padding: 2.2% 2.2% 7%; box-shadow: 0 10px 30px #0008; transform-origin: 50% 100%; opacity: 0; transform: translateY(3%) rotate(1.5deg); transition: opacity .5s, transform .7s cubic-bezier(.2, 1, .3, 1); }
+.rml.is-photo .rml-photo.is-on { opacity: 1; transform: none; }
+.rml .rml-photo i { display: grid; place-items: center; width: 100%; height: 100%; background: #3a2c33 center top / cover no-repeat; color: #f3e6df; font-style: normal; font-size: 64px; font-weight: 800; }
+.rml .rml-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rml .rml-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px; background: #000a; color: #e9dccf; font-size: 13px; }
+/* A：紙卡，字一個個浮上來 */
+.rml .rml-ca { position: absolute; left: 5%; bottom: 8%; max-width: 64%; padding: 1.4% 2.2% 1.2%; background: #fbf7efef; color: #1d1a22; border-radius: 4px; transform: rotate(-1.5deg); box-shadow: 0 6px 18px #0004; opacity: 0; transition: opacity .35s; }
+.rml .rml-ca.is-on { opacity: 1; }
+.rml .rml-ca-ln { font-size: clamp(14px, 2.9vw, 38px); font-weight: 800; line-height: 1.25; letter-spacing: .02em; }
+.rml .rml-ca-ln span { display: inline-block; opacity: 0; transform: translateY(14px); transition: opacity .3s, transform .42s cubic-bezier(.2, 1.4, .4, 1); }
+.rml .rml-ca.is-on .rml-ca-ln span { opacity: 1; transform: none; }
+.rml .rml-ca-zh { margin-top: 4px; font-size: clamp(11px, 1.25vw, 16px); color: #6a5f55; opacity: 0; transition: opacity .5s .45s; }
+.rml .rml-ca.is-on .rml-ca-zh { opacity: 1; }
+/* B：副歌貼紙字 */
+.rml .rml-stk { position: absolute; padding: .3em .8em; border-radius: 999px; font-weight: 800; font-size: clamp(15px, 2.6vw, 34px); color: #1d1a22; background: #ffe98a; box-shadow: 0 3px 0 #0004; white-space: nowrap; transform: scale(0) rotate(var(--r, 0deg)); animation: rmlPop .42s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+.rml .rml-stk.is-c1 { background: #ffc6d9; }
+.rml .rml-stk.is-c2 { background: #c9ecff; }
+@keyframes rmlPop { to { transform: scale(1) rotate(var(--r, 0deg)); } }
+.rml .rml-stk-zh { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); font-size: clamp(11px, 1.35vw, 17px); color: #fff; text-shadow: 0 1px 4px #000; white-space: nowrap; animation: rmlFade .4s .5s both; }
+@keyframes rmlFade { from { opacity: 0; } to { opacity: 1; } }
+/* 前奏：片名卡 */
+.rml .rml-tt { position: absolute; left: 6%; top: 34%; display: flex; flex-direction: column; gap: 6px; color: #fff; text-shadow: 0 3px 14px #0009; animation: rmlFade .8s both; }
+.rml .rml-tt b { font-size: clamp(22px, 4.6vw, 60px); font-weight: 900; letter-spacing: .03em; }
+.rml .rml-tt span { font-size: clamp(11px, 1.4vw, 17px); color: #efe2d2; letter-spacing: .12em; }
+/* D：立繪版，一行行從左邊滑進來 */
+.rml .rml-pv { position: absolute; left: 6%; top: 14%; width: 42%; }
+.rml .rml-pv .rml-tt { position: static; }
+.rml .rml-pv-ln { font-size: clamp(15px, 3.3vw, 44px); font-weight: 900; line-height: 1.2; color: #fff; text-shadow: 0 3px 14px #0009; opacity: 0; transform: translateX(-24px); transition: opacity .6s, transform .8s cubic-bezier(.2, 1, .3, 1); }
+.rml .rml-pv-ln.is-on { opacity: 1; transform: none; }
+.rml .rml-pv-ln.is-old { opacity: .35; transform: translateY(-6px) scale(.9); transform-origin: 0 50%; }
+.rml .rml-pv-zh { margin-top: 10px; font-size: clamp(11px, 1.35vw, 17px); color: #f1e6d3; text-shadow: 0 1px 4px #000; }
+@media (prefers-reduced-motion: reduce) {
+    .rml .rml-ca-ln span, .rml .rml-pv-ln, .rml .rml-photo { transition: none; }
+    .rml .rml-stk { animation: none; transform: rotate(var(--r, 0deg)); }
+}

@@ -483,6 +483,22 @@
         save(); emit();
         return mv;
     }
+    // MV 風格（12-11）：stage＝舞台跳舞（預設）、life＝生活版（字卡＋角色生活互動，劇本 mv.life 一通模型寫）、photo＝立繪＋字卡（不叫模型）
+    const MV_STYLES = ['stage', 'life', 'photo'];
+    function mvSetStyle(songId, style) {
+        const mv = mvOf(songId) || (st.demo.song && st.demo.song.id === songId ? mvCur() : null);
+        if (!mv || !MV_STYLES.includes(style)) return null;
+        if (style === 'stage') delete mv.style; else mv.style = style;
+        save(); emit();
+        return mv;
+    }
+    function mvSetLife(songId, life) {
+        const mv = mvOf(songId) || (st.demo.song && st.demo.song.id === songId ? mvCur() : null);
+        if (!mv) return null;
+        if (life && Array.isArray(life.scenes) && life.scenes.length) mv.life = life; else delete mv.life;
+        save(); emit();
+        return mv;
+    }
     function bsides() { if (!Array.isArray(st.demo.bside)) st.demo.bside = []; return st.demo.bside; }
     // 放上／拿下 B 面：主打那首不能當 B 面；滿了回 false
     function setBside(songId, on) {
@@ -1875,7 +1891,7 @@
         scoutRoll, sign, release,
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
-        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, bsides, setBside, single,
+        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, MV_STYLES, mvSetStyle, mvSetLife, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };
