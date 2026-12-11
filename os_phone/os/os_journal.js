@@ -1237,7 +1237,7 @@
                 hoverEl = el;
                 const now = Date.now();
                 if (samePos || now < quietUntil || now - hoverAt < 120) return;   // 掃過一整排也不要連環響
-                _sfx('card_pick');
+                // 12-12：滑過不出聲（原本這裡放抽卡聲 card_pick）
                 hoverAt = now;
             }, true);
             container.addEventListener('mouseout', (e) => {

@@ -1,5 +1,5 @@
 /**
- * core/void/ui_sfx.js — 大廳介面音效（點擊／滑過／開關／面板開合）
+ * core/void/ui_sfx.js — 大廳介面音效（點擊、開關、送出保存；12-12 起關閉、返回、滑過、換分頁不出聲）
  *
  * 作法：事件委派掛在 document（capture 階段），只認 #aurelia-home-tab 內、
  * 且命中白名單選擇器的元素 —— 不逐一改按鈕，也不會外洩到酒館原生 UI 或手機 App。
@@ -51,15 +51,15 @@
     // 點擊規則：由上往下比對，第一個命中的勝
     const CLICK_RULES = [
         ['.chx-nav', 'slide'],   // 章節選擇（量子白廳）的左右翻頁：滑過音當翻卡聲
-        // 關閉鈕不出聲（12-12 拿掉）：規則留著、對到 'none'，那幾顆才不會往下掉進一般按鈕那條又響 click
+        // 12-12 取捨：有結果的事才出聲，進出和移動不出聲。關閉、返回、取消編輯、換分類／分頁、刪除清空（按下去還沒確認）
+        //   對到 'none'：規則留著，那幾顆才不會往下掉進一般按鈕那條又響 click
         ['[data-act="close"], #ach-close-btn, #hist-close-btn, #lca-close, #close-bookshelf-btn, .lsd-close, .lstage-win-close', 'none'],
-        ['[data-act="back"]', 'cancel'],
+        ['[data-act="back"], .hist-edit-cancel-btn, .achv2-tab, .asw-nav-item', 'none'],
+        ['.danger, #hist-clear-btn, #ach-clear-btn, #hist-del-sel', 'none'],
         ['#iris-send-btn, #iris-retry-btn, [data-act="save"], .lep-done, .hist-edit-confirm-btn', 'confirm'],
-        ['.danger, #hist-clear-btn, #ach-clear-btn, #hist-del-sel', 'error'],
-        ['#lobby-bgm-toggle, #lstage-toggle, #aurelia-fullscreen-btn, .achv2-tab, .asw-nav-item, .asw-seg-btn, .asw-check, .hist-edit-cancel-btn', 'toggle'],
+        ['#lobby-bgm-toggle, #lstage-toggle, #aurelia-fullscreen-btn, .asw-seg-btn, .asw-check', 'toggle'],
         ['.lb-dock-btn, .lstage-set-btn, .lstage-edit-btn, .lstage-theater-btn, .lstage-city-btn, #lb-top-user, #iris-hist-btn, #cheshire-hist-btn, [data-app-launch], [data-os-launch], [data-proxy], .void-btn, .void-hist-btn, .lb-icon-btn, .hist-icon-btn, .hist-action-btn, .lep-btn, .lb-persona-item', 'click'],
     ];
-    const HOVER_SEL = '.lb-dock-btn, .lb-icon-btn, .lstage-set-btn, .lstage-edit-btn, .lstage-theater-btn, .lstage-city-btn, .void-hist-btn, .void-btn, .achv2-tab';
 
     // ===== 開關／音量 =====
     // 這兩個 key 每次點擊都會讀 → 讀不到（沙箱/隱私模式擋 localStorage）也不能讓事件處理器炸掉
@@ -98,7 +98,6 @@
         return null;
     }
 
-    let _hoverEl = null, _hoverAt = 0;
     function _bind() {
         document.addEventListener('click', (e) => {
             if (!isOn()) return;
@@ -108,22 +107,7 @@
             if (kind) play(kind);
         }, true);
 
-        // 滑過音只給真滑鼠：觸控裝置的 tap 會補一次 mouseover，會變成兩聲
-        if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
-        document.addEventListener('mouseover', (e) => {
-            if (!isOn()) return;
-            const t = e.target;
-            if (!t || !t.closest || !t.closest(ROOT_SEL)) return;
-            const el = t.closest(HOVER_SEL);
-            if (!el || el === _hoverEl) return;
-            const now = Date.now();
-            if (now - _hoverAt < 120) { _hoverEl = el; return; }   // 掃過一排按鈕不要連環響
-            _hoverEl = el; _hoverAt = now;
-            play('hover');
-        }, true);
-        document.addEventListener('mouseout', (e) => {
-            if (_hoverEl && e.target === _hoverEl) _hoverEl = null;
-        }, true);
+        // 滑鼠滑過按鈕不出聲（12-12 拿掉：掃過一排就一直響，沒告訴人任何事）
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _bind);
