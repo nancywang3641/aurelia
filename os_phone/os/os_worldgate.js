@@ -607,7 +607,7 @@
     async function _drawSeeds(hint) {
         const prompt =
             '你是一位資深的跑團世界觀設計師,替玩家設計可以長期生活、探索的異世界。請生成 4 顆世界種子。只回傳純 JSON 陣列:\n' +
-            '[{"genre":"{題材類型,不超過8字,例如:劍與魔法/仙俠修真/神話史詩/海洋與深淵/蒸汽工業/民俗怪談}","type":"{基調,不超過6字}","name":"{世界名,不超過8字,有記憶點}","concept":"{一句話概念,不超過25字}","twist":"{一條違反常識的核心規則,不超過45字}","daily":"{這條規則讓當地人每天實際在做什麼,不超過25字}","style":"{視覺風格,名詞短語,不超過5字}","lure":"{這個世界最吸引人的那樣東西,名詞短語,不超過5字}","danger":"{主要危險,名詞短語,不超過5字}","crisis":"{這個世界現在正在發生、玩家會撞上的事,不超過20字}"}]\n' +
+            '[{"genre":"{題材類型,不超過8字,例如:劍與魔法/仙俠修真/神話史詩/海洋與深淵/蒸汽工業/民俗怪談}","type":"{基調,不超過6字}","name":"{世界名,不超過8字,有記憶點}","concept":"{一句話概念,不超過25字}","twist":"{這個世界跟別處最不一樣的地方:這裡本來就是這樣運作的,不是哪個人或機構定出來要大家照辦的程序,不超過45字}","daily":"{因為它,這裡的人最想要、最怕失去的是什麼,不超過25字}","style":"{視覺風格,名詞短語,不超過5字}","lure":"{這個世界最吸引人的那樣東西,名詞短語,不超過5字}","danger":"{主要危險,名詞短語,不超過5字}","crisis":"{這個世界現在正在發生、玩家會撞上的事,不超過20字}"}]\n' +
             // 🚨type 一樣不給清單(理由同下面 twist 那段)。只講它是哪一個維度、以及四顆要拉開。
             '【基調 type】type 跟 genre 是兩件事:genre 是題材,type 是玩家住進去會過什麼樣的日子、故事讀起來是什麼味道。不要把題材再寫一次當 type。\n' +
             '4 顆種子的 type 必須明顯不同,而且**不是每個世界都要背著沉重的使命或世界級危機**——至少要有一顆是低風險、可以慢慢過日子的走向。\n' +
@@ -621,17 +621,19 @@
             '【用詞守則】世界名、地名、貨幣、職業、勢力、規則全部都要用該題材自己的語彙。除非題材本身就是科幻,否則不得出現系統、數據、程式、介面、協議、迴路、晶片、義體、賽博等科技說法,也不要把世界寫成模擬空間或遊戲副本——它就是一個真實存在的世界。\n' +
             // 🚨別在這裡列「領域清單」或造句範例:模型會直接照著清單輪流填,四顆種子就變成同一個模子印的。
             //    只描述要什麼特質、以及不要哪一種句型,把想法留給模型自己長。
-            'twist 是種子的靈魂,必須是「規則」不是「景觀」:一條會左右這裡的人怎麼謀生、怎麼往來的規矩,不是只是看起來奇特。\n' +
+            // 12-12：twist／daily 以前寫「左右怎麼謀生、往來的規矩」「長出行當生意、玩家能交易鑽空子」「多出什麼營生」，
+            //   世界核心長成辦事章程、劇情變成接差事跑腿（同一個病 12-10 已在白板 SEED_FMT 改過）；照白板那份改成世界本身的性質＋人因此在乎什麼
+            'twist 是種子的靈魂,寫的是這個世界本來就怎麼運作,不是景觀:它讓這裡的人怎麼活、在乎什麼、怕什麼,不是只是看起來奇特。\n' +
             // 🚨這裡以前寫「這裡的人被什麼事情限制住、因此不得不怎麼做」,結果四顆種子全變成
             //    「全民禁止某事＋所有人每天做某個服從動作」——整個世界只剩遵守與違反,沒得探險。
             'twist 不可以是「全體禁止某件事」或「所有人都必須做某個動作」這種一體適用的禁令。' +
             '那種世界走到哪裡都在應付同一條規定,除了守規矩之外沒別的事可做。' +
             '這裡的日常——吃住、走路、講話、做買賣——本來就該是通的,規則只改變其中一部分,不是把生活整個換成服從流程。\n' +
-            'twist 要打開可能性,不是關掉:它應該讓這個世界長出別處沒有的行當、生意、糾紛與機會,' +
-            '是玩家可以利用、交易、鑽空子、拿來解決問題的東西,不是一條他只能服從的規定。\n' +
+            'twist 要打開可能性,不是關掉:它讓這裡的人有別處沒有的盼望、恐懼、牽扯與爭執,' +
+            '不是一條人人只能服從的規定,也不是哪個人或機構定出來要大家照辦的程序。\n' +
             '寫 twist 時不要用「某個抽象概念等於、變成或存放在某個具體東西」的句型——那是同一個套路換皮,四顆並排會像同一個模子印出來的。句子裡要看得見人在做什麼,不是只有一個奇觀設定。\n' +
             '4 顆種子的 twist 不可以是同一種句型,也不要全都圍著同一件事打轉。用該題材自己的語言寫。\n' +
-            'daily 寫的是這條規矩讓當地人多出了什麼營生、什麼往來、什麼熱鬧,不是他們為了守規矩而做的例行動作。具體到看得見場面,不要抽象形容。\n' +
+            'daily 寫的是因為它,這裡的人最想要、最怕失去的是什麼,不是他們為了守規矩而做的例行動作,也不是靠它做什麼買賣。具體到看得見人,不要抽象形容。\n' +
             '世界必須適合多目的探索(可戰鬥/解謎/交易/採集/調查/純閒逛),不要設計成單一主線。\n' +
             (await _usedNamesLine()) +
             '語言:繁體中文。';
@@ -5904,7 +5906,7 @@
                   '<div class="wgbp-empty-nm">請愛麗絲調出新世界</div>' +
                   (planN ? '<div class="wgbp-empty-cc"><i class="fa-solid fa-chalkboard"></i> 白板送來 ' + planN + ' 份企劃,點進去看</div>' : '') +
                   '<div class="wgbp-empty-cc">' + (worlds.length ? '這一格還沒測繪。' : '檔案庫還是空的。') +
-                    '請愛麗絲調出新世界時，會請它幫忙兩次（先抽選，再展開）；之後再進入已經有的世界，就不會再花額度。</div>' +
+                    '請愛麗絲調出新世界：先抽種子，挑一顆寫成一本書放到上面的「書」，再召集旅人；之後再進入已經有的世界，就不會再花額度。</div>' +
                 '</div>') +
             '</div>' +
             (_mgr
@@ -6465,7 +6467,7 @@
               '<button class="wg-btn ghost" data-act="back">返回</button>' +
               '<button class="wg-btn ghost" data-act="reroll"><i class="fa-solid fa-rotate-right"></i> 重抽一把</button>' +
             '</div>' +
-            '<div class="wg-note">先填上面那格再點種子,展開時會照著加進去。點選種子後會展開成完整世界並存進檔案庫(呼叫一次 AI)。</div>';
+            '<div class="wg-note">先填上面那格再點種子,展開時會照著加進去。點選種子後會寫成一本書放上書架,再召集第一批旅人(呼叫兩次 AI)。</div>';
         b.querySelector('[data-act="back"]').addEventListener('click', _renderSeedPage);
         b.querySelector('[data-act="reroll"]').addEventListener('click', () => { _seeds = []; _renderSeedPage(); });
         _bindPlanCards(b);
@@ -6497,6 +6499,7 @@
         // 第一批也照記住的年齡範圍找、找來再擋一次（以前只有「再召集一批」會管年齡）
         const age = await _travAge();
         const keep = _planTravNames(plan);
+        if (!plan) return _expandBook(seed, note, age, onFail);   // 📖 愛麗絲抽的種子：寫成一本書（12-12）
         if (B && B.world && B.world.text) {
             // 旅人不在收尾做（10-29：旅人本來就是每次隨機召集的）：開門時照企劃室寫的旅人提示召集第一批——開門唯一叫模型的一通
             _loading('正在召集前往「' + _esc(seed.name) + '」的旅人…');
@@ -6520,6 +6523,52 @@
         _busy = false;
         const g = _ageGate(trav, age, keep);
         return _saveNewWorld(seed, note, plan, r, g.list, pt, achv, onFail, g.dropped);
+    }
+    // 📖 愛麗絲抽的種子展開成一本書（12-12）：世界＝書（11-18 三層），之後白板的角色卡、新地方才掛得進來。
+    //   書的寫法、讀回覆、交出去那份全借白板寫新書那套（OS_SN_BOARD.bookKit），存進書架走 receiveBook，跟白板開的新書同一種；
+    //   寫好接著召集第一批旅人（同「召集旅人」那顆）。書跟白板的新書一樣沒有結束畫面、主題、成就、概念圖；舊的獨立世界照放著。
+    //   _busy 由 _expandFrom 設好，這裡收
+    function _bookPrompt(seed, note, used) {
+        const K = (win.OS_SN_BOARD || window.OS_SN_BOARD || {}).bookKit;
+        const U = '玩家';
+        return '你是一位資深的跑團世界觀設計師。' + K.what(U) + '\n' +
+            '下面這顆世界種子就是這個點子:照它的題材、基調、核心規矩寫這本書的底;種子裡「正在發生的事」放進「世界自己在轉的事」,不要寫成玩家要辦的事。\n' +
+            '【世界種子】' + JSON.stringify(seed) + '\n' +
+            _genreLine(seed) + _toneLine(seed) +
+            (used.length ? '世界門已經有這些世界和書,名字不要撞:' + used.join('、') + '\n' : '') +
+            K.shape + '\n' +
+            '・書名照種子的世界名「' + seed.name + '」。\n' +
+            K.fmt(U).join('\n') + '\n' +
+            _noteLine(note) +
+            '語言:繁體中文。';
+    }
+    async function _expandBook(seed, note, age, onFail) {
+        const SN = win.OS_SN_BOARD || window.OS_SN_BOARD;
+        const K = SN && SN.bookKit;
+        if (!K) { _busy = false; _toast('白板模組還沒載好，等一下再試'); onFail(); return; }
+        _loading('正在寫「' + _esc(seed.name) + '」這本書…');
+        let used = [];
+        try { used = Array.from(new Set(((await _get(K_WORLDS, [])) || []).map(x => x && x.name).concat((await _bookEntries()).map(e => e.name)).filter(Boolean))); } catch (e) {}
+        const raw = await _callAI(_bookPrompt(seed, note, used), '世界門寫新書', 'worldgate_expand', true, true, true);
+        const r = raw ? K.read(raw) : null;
+        if (!r || !r.ok) { _busy = false; _toast('書沒寫成' + (r && r.why ? '（' + r.why + '）' : '') + '，請重試'); onFail(); return; }
+        const id = 'alice_' + _mkId();
+        const got = await receiveBook(K.bookOf(r.plan, id, '愛麗絲'));
+        const e = got && got.ok ? (await _bookEntries()).find(x => String(x.uid) === 'sn:' + id) : null;
+        if (!e) { _busy = false; _toast((got && got.why) || '書沒放上書架，請重試'); onFail(); return; }
+        const w = await _openBook(e);
+        // 種子的題材、基調、規矩、追加要求留著：之後「召集旅人」照它找人（_openBook 每次開書不會蓋掉這幾格）
+        Object.assign(w, { genre: seed.genre || '', type: seed.type || '', twist: seed.twist || '', crisis: seed.crisis || '', note: note || '' });
+        await _saveWorld(w, ['genre', 'type', 'twist', 'crisis', 'note']);
+        _loading('正在召集前往「' + _esc(w.name) + '」的旅人…');
+        const g = _ageGate(await _expandTravelers(seed, e.text, note, age, null).catch(err => { console.warn('[Worldgate③] 旅人召集失敗', err); return []; }), age, []);
+        w.travelers = _normTravelers(g.list);
+        await _saveWorld(w, ['travelers']);
+        _busy = false;
+        _seeds = [];
+        _toast('「' + w.name + '」放上書架了' + (w.travelers.length ? '' : '，旅人沒召集到——詳情頁可重新召集') +
+            (g.dropped > 0 ? '（' + g.dropped + ' 位旅人年齡不合已略過）' : '') + (g.dropped < 0 ? '（這批旅人年齡都不在範圍內,還是先收下了）' : ''));
+        _renderDetail(w);
     }
     // 世界檔案、旅人、結束畫面＋主題、成就到齊 → 存進檔案庫、寫條目、背景畫圖（愛麗絲當場生的、SN 收尾做好的都走這裡）
     async function _saveNewWorld(seed, note, plan, r, trav, pt, achv, onFail, ageDropped) {
@@ -6959,12 +7008,13 @@
               '<i class="fa-solid ' + x.i + '"></i>' + x.t + '</span>').join('<b>›</b>') + '</div>';
     }
     // 書的出發頁左欄：九宮格降生地對書沒有意義（地方是書寫好的、位置在地圖上）→ 放積木地圖（_mountSpawnMap 掛上去），點地方「從這裡出發」
-    // 出發頁地圖上那行說明：接了委託寫那件，沒接就教怎麼挑
+    // 出發頁地圖上那行說明：挑了衝著哪件事去就寫那件，沒挑就教怎麼挑
+    //   12-12：畫面上的字跟著 12-10 給模型的字改：住在那裡的人＋他的事不是委託，不寫「委託」「接這件」（接案口吻）
     function _jobLine(w) {
         const jc = _jobCard(w);
-        if (jc) return '委託：' + (jc.title || '') + (jc.people && jc.people[0] ? '（' + jc.people[0].name + '）' : '');
+        if (jc) return '衝著：' + (jc.title || '') + (jc.people && jc.people[0] ? '（' + jc.people[0].name + '）' : '');
         const n = _openCards(w).length;
-        return n ? '地圖上有 ' + n + ' 件委託，點有卷軸的地方「接這件」；不接也能直接挑地方出發' : '點地圖上的地方，看說明、換出發地';
+        return n ? '地圖上有 ' + n + ' 件正在發生的事，點有卷軸的地方「衝著這件去」；不挑也能直接挑地方出發' : '點地圖上的地方，看說明、換出發地';
     }
     function _bookSpawnHtml(w) {
         const at = w.spawn || _bookLanding(w);
@@ -6995,12 +7045,12 @@
             if (m) { m.textContent = _jobLine(w); m.classList.toggle('wgc-job', !!jc); }
             const d = b.querySelector('.wgc-desc:not(.wgc-desc-map)');
             if (d) d.textContent = '出發地：' + name + '。' + (w.pc ? '妳這一趟是：' + w.pc : '');
-            _toast(jc ? '接下「' + (jc.title || (jc.people[0] || {}).name || '委託') + '」，從「' + name + '」出發' : '從「' + name + '」出發');
+            _toast(jc ? '衝著「' + (jc.title || (jc.people[0] || {}).name || '這件事') + '」去，從「' + name + '」出發' : '從「' + name + '」出發');
         };
         _bm = BM.mount(box, data, {
             atLabel: data.inside ? '妳在這裡' : '出發地',
             pickLabel: canPick ? '從這裡出發' : '',
-            jobLabel: canPick ? '接這件，從這裡出發' : '',
+            jobLabel: canPick ? '衝著這件去，從這裡出發' : '',
             onPick(name) { return land(name, ''); },
             onJob(name, id) { return land(name, id); },
         });
@@ -7145,7 +7195,7 @@
             : paused ? '上次在' + (paused.paused.place ? '「' + paused.paused.place + '」' : '這裡') + '暫時下線，這次從那裡接著。'
             : (w.spawn ? (w.book ? '出發地：' : '降生地：') + w.spawn + '。' : '降生地沒選，落在哪由主持AI安排。') + (w.pc ? '妳這一趟是：' + w.pc : '');
         // 書：標籤只放地方數和危險（style 是「整本書」不用寫）；底下那段小字放「大規矩」那節，不放整本開頭（開頭就是上面的名字和一句話）
-        const tags = st === 1 ? (w.book ? [w.lure, w.danger, _openCards(w).length ? '委託 ' + _openCards(w).length + ' 件' : ''] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
+        const tags = st === 1 ? (w.book ? [w.lure, w.danger, _openCards(w).length ? '這裡的事 ' + _openCards(w).length + ' 件' : ''] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
         const core = st !== 1 ? '' : w.book ? _plainPreview(_bookSection(w.entryText || '', '大規矩'), 160) : (entryText ? _corePreview(entryText) : '');
         const mainBtn = st < 3
             ? '<button class="wg-btn wgc-go" data-act="next"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button>'

@@ -1032,6 +1032,24 @@
             '所以這一份寫的是世界的底，不是一件事：這個點子裡那件事先不寫，等書開了再當角色卡住進去。' +
             '進去的' + U + '和同行旅人都是奧瑞亞的人類，落地時這個世界的法則會把他們的身體改成能在這裡活下去的樣子，為人和性格不變。';
     }
+    // 新書那幾節的寫法＋回覆格式（白板寫新書、世界門愛麗絲調新世界共用；世界門照 bookKit 借）
+    function _bookFmt(U) {
+        return [
+            '・name：書名，十二個字以內。',
+            '・front：給' + U + '看的方向，兩三句：這是什麼樣的世界、住進去會過什麼樣的日子。',
+            '・line：一句話講這個世界。',
+            '・body：這本書的內容，用下面這幾節，每節開頭一行「## 節名」：',
+            '  ## 大規矩：這個世界本來就這樣運作的一兩條法則，它讓這裡的人怎麼活、在乎什麼、怕什麼（不是誰定的辦事程序）。',
+            '  ## 身體：從奧瑞亞進來的人落地時被改成什麼樣子、代價是什麼、當地人怎麼看他們。',
+            '  ## 錢：這裡拿什麼當錢、在哪裡才算數、窮和富差在哪。寫出感覺就好，不列價目表。',
+            '  ## 地方：三到五個地方，一行一個，寫成「- 地方名:一句話」；剛進來落腳的那個寫成「- 地方名(降生地):一句話」。地方名十二個字以內，不用頓號、冒號、括號。',
+            '  ## 路：地方之間怎麼走，一行一條，寫成「- 甲地→乙地:怎麼走、多久、路上會碰到什麼」，地方名跟上一節一字不差，每個地方至少接到一條路。',
+            '  ## 跨地方的勢力：兩三個，公開說要什麼、實際想要什麼、跟誰不對盤。',
+            '  ## 正史：兩三件以前發生、今天還碰得到後果的事。',
+            '  ## 世界自己在轉的事：這裡的人不管玩家來不來都在忙、在鬧的事。',
+            '・note：給挑毛病那位同事的一句話。',
+            '格式：', '<book name="書名">', '<front>方向</front>', '<line>一句話</line>', '<body>（上面那幾節）</body>', '<note>一句話</note>', '</book>'];
+    }
     // 🗺 新地方（dest place）：照那本書寫書裡新的一區；整本書（ctx.book.text）每班都帶
     function _placeWhat(U, i, bk) {
         const name = (i.book && i.book.name) || (bk && bk.name) || '';
@@ -1171,21 +1189,9 @@
             if (i.talk && i.talk.length) L.push('大家討論過的（' + U + '本人的話要照著寫）：', _talkText(i.talk, U));
             if (i.prev) L.push('這是回爐的新書。上一版「' + i.prev.title + '」，方向：' + i.prev.front, U + '回爐的理由：「' + (i.redo || '重寫') + '」照這個理由重寫。');
             if (ctx.usedNames && ctx.usedNames.length) L.push('世界門已經有這些世界和書，名字不要撞：' + ctx.usedNames.join('、'));
-            L.push(SHAPE_NEED,
-                '・name：書名，十二個字以內。',
-                '・front：給' + U + '看的方向，兩三句：這是什麼樣的世界、住進去會過什麼樣的日子。',
-                '・line：一句話講這個世界。',
-                '・body：這本書的內容，用下面這幾節，每節開頭一行「## 節名」：',
-                '  ## 大規矩：這個世界本來就這樣運作的一兩條法則，它讓這裡的人怎麼活、在乎什麼、怕什麼（不是誰定的辦事程序）。',
-                '  ## 身體：從奧瑞亞進來的人落地時被改成什麼樣子、代價是什麼、當地人怎麼看他們。',
-                '  ## 錢：這裡拿什麼當錢、在哪裡才算數、窮和富差在哪。寫出感覺就好，不列價目表。',
-                '  ## 地方：三到五個地方，一行一個，寫成「- 地方名:一句話」；剛進來落腳的那個寫成「- 地方名(降生地):一句話」。地方名十二個字以內，不用頓號、冒號、括號。',
-                '  ## 路：地方之間怎麼走，一行一條，寫成「- 甲地→乙地:怎麼走、多久、路上會碰到什麼」，地方名跟上一節一字不差，每個地方至少接到一條路。',
-                '  ## 跨地方的勢力：兩三個，公開說要什麼、實際想要什麼、跟誰不對盤。',
-                '  ## 正史：兩三件以前發生、今天還碰得到後果的事。',
-                '  ## 世界自己在轉的事：這裡的人不管玩家來不來都在忙、在鬧的事。',
-                '・note：給挑毛病那位同事的一句話。',
-                '格式：', '<book name="書名">', '<front>方向</front>', '<line>一句話</line>', '<body>（上面那幾節）</body>', '<note>一句話</note>', '</book>', SAY_FMT);
+            L.push(SHAPE_NEED);
+            L.push.apply(L, _bookFmt(U));
+            L.push(SAY_FMT);
         } else if (job.kind === 'plan' && job.dest === 'place') {
             const i = b.ideas.find(x => x.id === job.ideaId) || { text: '', from: [], talk: [] };
             L.push('【這班：寫新地方】', U + '孵化了這個點子：' + i.text, _placeWhat(U, i, ctx.book));
@@ -2291,6 +2297,10 @@
         waitCount, canHatch, countText, isAsleep, canWatch,
         runShift, tick, start, worldRefs, shiftBrief, isBusy: () => !!_busy,
         prepareWorld, commitWorld, undoWorld, attach, isAttached, deliverGate, takeBackGate, gateStatus, bookList, countPlan, planCountText, seedText: _seedText,
+        // 📖 世界門愛麗絲調新世界借白板寫新書那套（12-12）：說明、形狀、格式、讀回覆、交給 receiveBook 的那份
+        bookKit: { what: _bookWhat, shape: SHAPE_NEED, fmt: _bookFmt, seedFmt: SEED_FMT,
+            read: (text) => parseReply(text, { kind: 'plan', dest: 'book' }, {}),
+            bookOf: (plan, id, by) => bookOf({ id, title: plan.title, line: plan.line, body: plan.body, writer: by ? { name: by } : null }) },
         _lockDataForTest: _lockData, _saveBoardForTest: saveBoard,
         FIN, FIN_NAME,
         _pure: { emptyBoard, normBoard, waitCount, canHatch, isAsleep, nextSlot, unstick, pickJob, parseReply, applyResult, talkDone, addTalk, finStep, fixSections: _fixSections,

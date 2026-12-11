@@ -348,7 +348,7 @@
             el.className = 'bm-pin bm-k-' + z.kind + (z.name === data.at ? ' here' : '');
             el.dataset.name = z.name;
             el.innerHTML = (z.name === data.at ? '<i class="fa-solid fa-location-dot"></i>' : '') + '<span>' + esc(z.name) + '</span>' +
-                (counts[z.name] ? '<b title="還沒收的委託"><i class="fa-solid fa-scroll"></i>' + counts[z.name] + '</b>' : '');
+                (counts[z.name] ? '<b title="還沒收的事"><i class="fa-solid fa-scroll"></i>' + counts[z.name] + '</b>' : '');
             el.addEventListener('click', e => { e.stopPropagation(); pick(z.name); });
             pinLayer.appendChild(el);
             return { x: z.x / VW, y: z.y / VH, el };
@@ -397,8 +397,8 @@
             card.innerHTML = '<div class="bm-card-hd"><b>' + esc(name) + '</b>' + (name === data.at ? '<i>' + esc(opts.atLabel || '妳在這裡') + '</i>' : '') +
                 '<button type="button" class="bm-card-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
                 (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') +
-                (((data.events || {})[name] || []).length ? '<div class="bm-card-sub">' + (opts.jobLabel ? '這裡的委託' : '住在這裡的人') + '</div>' + data.events[name].map(e => '<div class="bm-ev' + (e.ended ? ' done' : '') + (e.id && e.id === data.job ? ' job' : '') + '"><b>' + esc(e.who || '（沒寫名字）') + '</b>' + (e.title ? '<span>' + esc(e.title) + '</span>' : '') +
-                    (e.ended ? '<small>這件事收了</small>' : e.id && e.id === data.job ? '<small class="bm-ev-on"><i class="fa-solid fa-check"></i>這一趟接了這件</small>' : opts.jobLabel && e.id ? '<button type="button" class="bm-ev-go" data-job="' + esc(e.id) + '">' + esc(opts.jobLabel) + '</button>' : '') + '</div>').join('') : '') +
+                (((data.events || {})[name] || []).length ? '<div class="bm-card-sub">' + (opts.jobLabel ? '這裡正在發生的事' : '住在這裡的人') + '</div>' + data.events[name].map(e => '<div class="bm-ev' + (e.ended ? ' done' : '') + (e.id && e.id === data.job ? ' job' : '') + '"><b>' + esc(e.who || '（沒寫名字）') + '</b>' + (e.title ? '<span>' + esc(e.title) + '</span>' : '') +
+                    (e.ended ? '<small>這件事收了</small>' : e.id && e.id === data.job ? '<small class="bm-ev-on"><i class="fa-solid fa-check"></i>這一趟衝著這件來</small>' : opts.jobLabel && e.id ? '<button type="button" class="bm-ev-go" data-job="' + esc(e.id) + '">' + esc(opts.jobLabel) + '</button>' : '') + '</div>').join('') : '') +
                 (rs && rs.length ? '<div class="bm-card-sub">從「' + esc(data.at) + '」過去</div>' + rs.map(r => '<div class="bm-road"><span>' + esc(r.a) + ' → ' + esc(r.b) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('')
                     : rs === null ? '<div class="bm-card-sub">書裡沒寫怎麼從「' + esc(data.at) + '」過去</div>'
                     : here.length ? '<div class="bm-card-sub">從這裡出發的路</div>' + here.map(r => '<div class="bm-road"><span>' + esc(r.a === name ? r.b : r.a) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('') : '') +
