@@ -233,6 +233,11 @@
             return (CATS[fam] = cat);
         }
         const CATMAP = {};   // 那幾間 → 翻好的 { 動作: [家具] }（每格每人都要，翻一次就好）
+        // 做得出來的動作＝那幾間的家具目錄 CAT 有的動作（扣掉 SKIP）；看電視照隔壁的前提：電視櫃＋沙發都要有（tvSofa 找不到沙發＝noSofa）
+        function canOf(room) {
+            const ks = Object.keys(room.cat || {}).filter(k => !SKIP.has(k)), has = (t) => room.furniture.some(f => f.type === t);
+            return ks.filter(k => k !== 'tv' || has('sofa'));
+        }
         function roomFor(keys) {
             const furniture = [], ck = keys.join(',');
             keys.forEach(k => itemsOf(k).forEach(it => furniture.push({ id: k + '|' + it.id, type: it.type })));
@@ -252,8 +257,7 @@
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine) delete b[mine];
                 let cur;
-                // 做得出來的動作＝那幾間的家具目錄 CAT 有的動作（扣掉 SKIP）
-                const room = roomFor(keys), can = Object.keys(room.cat || {}).filter(k => !SKIP.has(k));
+                const room = roomFor(keys), can = canOf(room);
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid != null) busy[cur.fid] = true;
@@ -484,7 +488,7 @@
 
         const ready = (W().ROOM_FURNITURE && W().ROOM_FURNITURE.ready) || Promise.resolve();
         ready.then(() => { if (alive) { setLevel(opts.level, false, opts.room); } });
-        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: Object.keys(chars).map(k => !!chars[k]) }; } };   // _home、_dbg：測試用
+        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: Object.keys(chars).map(k => !!chars[k]) }; } };   // _home、_dbg：測試用
     }
 
     // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去
