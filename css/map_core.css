@@ -72,17 +72,22 @@
         /* 四角高空雲（舞台座標，不跟地圖縮放）：一張去背的雲照角落鏡射，CSS 慢慢飄；夜裡淡、壓暗 */
         .am-imap-pcloud, .am-imap-veil { position: absolute; pointer-events: none; user-select: none; -webkit-user-drag: none; will-change: transform; }
         .am-imap-pcloud { opacity: 0.76; }
-        .am-imap-pcloud-tl { width: 36%; top: -9%; left: -10%; animation: amImapPcA 28s ease-in-out infinite; }
-        .am-imap-pcloud-tr { width: 32%; top: -11%; left: 44%; opacity: 0.56; animation: amImapPcD 38s ease-in-out infinite; }
-        .am-imap-pcloud-bl { width: 30%; bottom: -10%; left: -9%; opacity: 0.62; animation: amImapPcC 31s ease-in-out infinite; }
-        .am-imap-pcloud-br { width: 38%; bottom: -11%; right: -8%; animation: amImapPcB 34s ease-in-out infinite; }
+        .am-imap-sky { position: absolute; inset: 0; pointer-events: none; will-change: transform; transform-origin: 50% 50%; }
+        .am-imap-xcloud { position: absolute; pointer-events: none; user-select: none; -webkit-user-drag: none; width: 46%; top: 22%; left: 0; opacity: 0; will-change: transform, opacity; animation: amImapX 75s linear infinite; animation-delay: -20s; }
+        @keyframes amImapX { 0% { transform: translate3d(-110%, 0, 0) scale(1.1); opacity: 0; } 12% { opacity: 0.42; } 88% { opacity: 0.42; } 100% { transform: translate3d(240%, 60px, 0) scale(1.25); opacity: 0; } }
+        .am-imap[data-time="dusk"] .am-imap-xcloud { filter: sepia(0.35) saturate(1.3) brightness(0.92); }
+        .am-imap[data-time="night"] .am-imap-xcloud, .am-imap[data-time="predawn"] .am-imap-xcloud, .am-imap:has(.am-imap-loading) .am-imap-xcloud { display: none; }
+        .am-imap-pcloud-tl { width: 36%; top: -9%; left: -10%; animation: amImapPcA 19s ease-in-out infinite; }
+        .am-imap-pcloud-tr { width: 32%; top: -11%; left: 44%; opacity: 0.56; animation: amImapPcD 26s ease-in-out infinite; }
+        .am-imap-pcloud-bl { width: 30%; bottom: -10%; left: -9%; opacity: 0.62; animation: amImapPcC 22s ease-in-out infinite; }
+        .am-imap-pcloud-br { width: 38%; bottom: -11%; right: -8%; animation: amImapPcB 24s ease-in-out infinite; }
         .am-imap[data-time="dusk"] .am-imap-pcloud { opacity: 0.6; filter: sepia(0.35) saturate(1.3) brightness(0.92); }
         .am-imap[data-time="night"] .am-imap-pcloud, .am-imap[data-time="predawn"] .am-imap-pcloud { opacity: 0.34; filter: brightness(0.55) saturate(0.7); }
         .am-imap:has(.am-imap-loading) .am-imap-pcloud { visibility: hidden; }
-        @keyframes amImapPcA { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(26px, 10px, 0) scale(1.03); } }
-        @keyframes amImapPcB { 0%, 100% { transform: translate3d(0, 0, 0) scaleX(-1); } 50% { transform: translate3d(-28px, -12px, 0) scaleX(-1.03); } }
-        @keyframes amImapPcC { 0%, 100% { transform: translate3d(0, 0, 0) rotate(8deg); } 50% { transform: translate3d(22px, -8px, 0) rotate(10deg); } }
-        @keyframes amImapPcD { 0%, 100% { transform: translate3d(0, 0, 0) scaleX(-1) rotate(-6deg); } 50% { transform: translate3d(34px, 8px, 0) scaleX(-1) rotate(-4deg); } }
+        @keyframes amImapPcA { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(70px, 22px, 0) scale(1.07); } }
+        @keyframes amImapPcB { 0%, 100% { transform: translate3d(0, 0, 0) scale(-1, 1); } 50% { transform: translate3d(-76px, -26px, 0) scale(-1.08, 1.08); } }
+        @keyframes amImapPcC { 0%, 100% { transform: translate3d(0, 0, 0) rotate(8deg); } 50% { transform: translate3d(60px, -18px, 0) rotate(11deg) scale(1.06); } }
+        @keyframes amImapPcD { 0%, 100% { transform: translate3d(0, 0, 0) scaleX(-1) rotate(-6deg); } 50% { transform: translate3d(84px, 20px, 0) scaleX(-1.06) rotate(-3deg); } }
         /* 入場撥雲：四團大雲一開場蓋住城中心，鏡頭拉遠時往四角散開淡掉（位置、透明度由 map_image.js 每格寫） */
         .am-imap-veil { width: 68%; opacity: 0; z-index: 3; }
         .am-imap-veil-tl { top: -8%; left: -10%; } .am-imap-veil-tr { top: -6%; right: -10%; } .am-imap-veil-bl { bottom: -10%; left: -8%; } .am-imap-veil-br { bottom: -10%; right: -8%; }

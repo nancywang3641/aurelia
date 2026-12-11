@@ -66,8 +66,8 @@
     const CORNERS = ['tl', 'tr', 'bl', 'br'];
     const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     const dropImg = (el) => { if (el.tagName === 'IMG') el.src = BLANK; el.remove(); };   // 拆下的 <img> 換空白圖，別拿掉 src（見 mount 的 destroy）
-    function cloudImgs(stage, cls, before) {
-        return CORNERS.map(c => {
+    function cloudImgs(stage, cls, before, list) {
+        return (list || CORNERS).map(c => {
             const el = document.createElement('img');
             el.className = cls + ' ' + cls + '-' + c;
             el.alt = ''; el.draggable = false; el.decoding = 'async';
@@ -121,7 +121,20 @@
         const clouds = [];
         for (let i = 0; i < 2; i++) { const c = document.createElement('div'); c.className = 'am-imap-cloud am-imap-cloud-' + (i + 1); plane.appendChild(c); clouds.push(c); }
         // 四角高空雲：貼在舞台（不跟著地圖縮放），CSS 動畫慢慢飄，壓在圖釘底下不擋點
-        clouds.push(...cloudImgs(stage, 'am-imap-pcloud', stage.querySelector('.am-imap-pins')));
+        //   外面包一層 sky：雲自己的飄動是 CSS 動畫（transform），鏡頭視差寫在 sky 上，兩個 transform 不打架
+        const sky = document.createElement('div');
+        sky.className = 'am-imap-sky';
+        stage.insertBefore(sky, stage.querySelector('.am-imap-pins'));
+        clouds.push(sky, ...cloudImgs(sky, 'am-imap-pcloud'));
+        // 一團橫越全城的高空雲：很慢、半透明，CSS 動畫從左飄到右（夜裡藏）
+        clouds.push(...cloudImgs(sky, 'am-imap-xcloud', null, ['a']));
+        // 視差：雲比地面高，拖、捏地圖時雲多動三成五（離鏡頭近的動得多）；只在鏡頭動的那幾格寫，閒著不寫
+        function parallax() {
+            const k = st.scale, fit = Math.max(cw / W, ch / H) || k;
+            const dx = (st.px - (cw - W * k) / 2) * 0.35, dy = (st.py - (ch - H * k) / 2) * 0.35;
+            const z = 1 + (k / fit - 1) * 0.35;
+            sky.style.transform = 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) scale(' + z.toFixed(3) + ')';
+        }
         const ctx = cv.getContext('2d');
         const roads = LIVE.cars.map(r => ({ at: polyAt(r.pts), n: r.n, v: r.v }));
         const glints = [];
@@ -235,8 +248,10 @@
             }
             const s = st.px + ',' + st.py + ',' + st.scale;
             if (s !== sig || now - last >= 41) {   // 拖曳縮放那幾格一定跟，其他時候 24 格（點點慢慢動，夠了）
+                const moved = s !== sig;
                 sig = s; last = now;
                 size(); draw(now);
+                if (moved) parallax();
             }
             raf = requestAnimationFrame(loop);
         }
