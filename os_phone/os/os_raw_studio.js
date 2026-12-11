@@ -2135,7 +2135,8 @@
             if (!base || !base.pack || !E || !E.packChar || !E.queued) return base;
             const nc = await E.packChar(base.pack, (base.spec && base.spec.skin) || null);
             if (!nc) return base;
-            await E.queued(() => nc.restyle(cos));
+            const eye = (/~([0-9a-f]{6})$/i.exec(String(m.look || '').split('|')[5] || '') || [])[1];   // 眼睛顏色（長相 id 第六格）：另做的這份也要帶，款式在包裡已經是了
+            await E.queued(() => nc.restyle(eye ? Object.assign({}, cos, { eyeColor: '#' + eye }) : cos));
             if (S !== mine) { try { nc.dispose(); } catch (e) {} return null; }
             (mine.cosMade = mine.cosMade || []).push(nc);
             return nc;

@@ -113,7 +113,8 @@
             if (_isMix(id)) {   // 路過的客人：拿現成常客的包拼（不叫衣櫥重做）
                 const pack = await _mixPack(rt, id);
                 if (!pack) return null;
-                c = await rt.character({ id, skin: _parseMix(id).skin }, { pack });
+                const mx = _parseMix(id);
+                c = await rt.character(Object.assign({ id, skin: mx.skin }, mx.eyeColor ? { eyeColor: mx.eyeColor } : {}), { pack });
             } else if (_isRecipe(id)) {   // 造型店配的（lobby_styleshop.js）：衣櫥入口第 7 段那些欄位；髮型、整套是常客那幾套就拼現成的包，不叫衣櫥重做
                 const R = JSON.parse(id.slice(3)), q = await quickPack(rt, R).catch(() => null);
                 c = q ? await rt.character(q.spec, { pack: q.pack }) : await rt.character(R);
@@ -150,7 +151,12 @@
     const _isRecipe = (id) => typeof id === 'string' && id.indexOf('rx:') === 0;
     //   第四格（可選）＝染髮主色 6 位 hex（素顏企劃照試鏡照拼人用）：頭髮四塊照原本那頂的明暗關係換成這個色。
     //   第五格（可選）＝自己那頂頭髮的登記名（setHair），頭照常客、頭髮換成那頂。
-    function _parseMix(id) { const a = String(id).slice(4).split('|'); return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null, hair: a[4] || null }; }
+    //   第六格（可選）＝眼睛「款式~顏色 hex」（素顏企劃照試鏡照配）：款式＝衣櫥 eyeSets 的名字（空＝照常客原本那雙），顏色交給入口 eyeColor（0.1 秒）
+    function _parseMix(id) {
+        const a = String(id).slice(4).split('|'), e = String(a[5] || '').split('~');
+        return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null, hair: a[4] || null,
+            eyeSet: e[0] || null, eyeColor: /^[0-9a-f]{6}$/i.test(e[1] || '') ? '#' + e[1] : null };
+    }
     const _female = (id) => /-(woman|girl)$/.test(id);
     let _packsAt = 0, _packsP = null;
     // 現在衣櫥快取裡有哪幾位常客的包（一分鐘看一次）：常客 id → 包
@@ -207,6 +213,14 @@
         const head = outfit ? await _headPack(rt, m.head, !!(m.dye || m.hair)) : null;
         if (!head || !outfit) return null;
         let pack = Object.assign({}, head, { outfit });
+        // 換眼睛款式只動包裡 eyeDesign／sideFace 兩格（同 quickPack）：拿「店員戴這款」那包（每款每台裝置第一次要等衣櫥做一次，之後衣櫥快取）
+        if (m.eyeSet && typeof rt._packOf === 'function') {
+            try {
+                const donor = rt.cast().find(c => c.id === 'staff-female') || rt.cast()[0];
+                const pe = await rt._packOf(Object.assign({}, donor, { eyeSet: m.eyeSet }));
+                if (pe) EYE_KEYS.forEach(k => { pack[k] = pe[k]; });
+            } catch (e) { console.warn('[LobbyEmber] 眼睛款式沒換成（照原本那雙）', m.eyeSet, e); }
+        }
         // 自己的一頂頭髮（lobby_hair_sheet.js 從髮片圖拆的）：有給的那幾塊蓋掉常客的頭髮。還沒登記就先用常客的頭髮
         //   colored＝本來就有顏色：沒給的那幾塊（側面）照常客的頭髮染成這頂的主色，第四格的染色不套；
         //   沒 colored（灰階）＝蓋上去以後整頂照第四格染色

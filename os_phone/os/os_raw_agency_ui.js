@@ -51,6 +51,14 @@
     // 衣櫥色票的 caramel 偏深，插畫的 tan 其實只是小麥色；中性那排（sand、olive）在小人身上是灰黃、沒血色，一律對到帶紅的暖色（深的小麥、淺的蜜桃和粉杏）
     const SKIN_OF = { fair: 'peach', light: 'pinkpeach', 'warm beige': 'pinkpeach', tan: 'wheat', olive: 'wheat', golden: 'wheat' };
     const SKIN_DEF = 'peach';
+    // 眼睛（12-11）：顏色照試鏡照那個（衣櫥入口 eyeColor 換色 0.1 秒）；款式從衣櫥 eyeSets 挑六款，每人照 id 固定一款。
+    //   男團用細長的「跑團帥氣眼」、女團用大眼有睫毛的 LoRA 那六款；原本的眼色（紅、粉、藍）一律被試鏡照的顏色蓋掉。
+    //   每款每台裝置第一次用要等衣櫥做一次（約 10～20 秒），之後衣櫥快取。長相 id 第六格「款式~hex」（lobby_ember.js 的 _parseMix）
+    const EYE_HEX = { 'dark brown': '4a2e1f', hazel: '8a6a3a', grey: '6f7a86', amber: 'c07a1e', 'deep green': '2f6b4a', 'light brown': '9a6a44' };
+    const EYE_SETS = {
+        boy: ['跑團帥氣眼 04', '跑團帥氣眼 07', '跑團帥氣眼 12', '跑團帥氣眼 13', '跑團帥氣眼 21', '跑團帥氣眼 24'],
+        girl: ['LoRA 鮑伯頭', 'LoRA 包包頭', 'LoRA 縱捲雙馬尾', 'LoRA 側編辮', 'LoRA 編髮冠', 'LoRA 單眼遮髮'],
+    };
 
     // ── 衣櫥小人：長相分配、角色快取、畫一格
     const Looks = {
@@ -75,7 +83,19 @@
             const dye = HAIR_HEX[a.hairColor] || HAIR_HEX['dark brown'];
             return 'mix:' + h + '|' + outfit + '|' + (SKIN_OF[a.skin] || SKIN_DEF) + '|' + dye;
         },
-        dyed: (id) => /^mix:[^|]*\|[^|]*\|[^|]*\|[0-9a-f]{6}(\|[^|]+)?$/i.test(String(id || '')),
+        dyed: (id) => /^mix:[^|]*\|[^|]*\|[^|]*\|[0-9a-f]{6}(\|[^|]*)?(\|[^|]*)?$/i.test(String(id || '')),
+        // 眼睛那格：款式照 id 雜湊固定一款、顏色照試鏡照
+        eyeSeg(m, girl) {
+            const list = EYE_SETS[girl ? 'girl' : 'boy'];
+            let h = 0; for (const ch of String(m.id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            return list[h % list.length] + '~' + (EYE_HEX[m.app && m.app.eyes] || '');
+        },
+        withEyes(look, m, girl) {
+            const a = String(look).slice(4).split('|');
+            while (a.length < 5) a.push('');
+            a[5] = this.eyeSeg(m, girl);
+            return 'mix:' + a.join('|');
+        },
         // 每位練習生配一個衣櫥長相：先用常客（團別相同），用完再拼路人；存進存檔，之後固定
         async assign() {
             const st = R().get();
@@ -90,9 +110,10 @@
                 if (m.app && this.dyed(m.look)) {   // 已存檔的長相照現在的膚色對照表換掉膚色那格（對照表改過，舊檔才跟得上）
                     const p = m.look.slice(4).split('|'), want = SKIN_OF[m.app.skin] || SKIN_DEF;
                     if (p[2] !== want) { p[2] = want; m.look = 'mix:' + p.join('|'); changed = true; }
+                    if (!p[5]) { m.look = this.withEyes(m.look, m, girl); changed = true; }   // 12-11 以前配的：補上眼睛那格
                 }
                 if (m.app && guests.length && (m.photo || pool.includes(m)) && !this.dyed(m.look)) {
-                    m.look = this.fromApp(m.app, girl, guests); used.add(m.look); changed = true;
+                    m.look = this.withEyes(this.fromApp(m.app, girl, guests), m, girl); used.add(m.look); changed = true;
                     continue;
                 }
                 if (m.look) continue;
@@ -535,7 +556,7 @@
             await win.OS_DB.saveAppData('raw_agency', key, parts);
             H.setHair(key, parts); this.loaded.add(key); this.parts.set(key, parts);
             const now = (R().get().members || []).find(x => x.id === id);
-            if (now) { now.look = now.look.split('|').slice(0, 4).concat(key).join('|'); R().save(); }
+            if (now) { const a = now.look.split('|'); while (a.length < 5) a.push(''); a[4] = key; now.look = a.join('|'); R().save(); }   // 第六格（眼睛）留著
             if (old && old !== key) { this.parts.delete(old); if (win.OS_DB.deleteAppData) win.OS_DB.deleteAppData('raw_agency', old).catch(() => {}); }
             renderAll();
         },
@@ -2907,6 +2928,6 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         else if (Later.chain) { Later.chain = false; if (Later.list.length) setTimeout(() => { if (root && !ui.running) Later.playNext(); }, 700); }   // 剛演完一場、還有排著的就接著演
     }
 
-    win.OS_RAW_UI = { launch, close, addTool, _hairs: Hairs };   // _hairs：測試用（讀檔時舊格式的修整怎麼換）
+    win.OS_RAW_UI = { launch, close, addTool, _hairs: Hairs, _looks: Looks };   // _hairs、_looks：測試用（讀檔時舊格式的修整怎麼換、眼睛那格）
     window.OS_RAW_UI = win.OS_RAW_UI;
 })();
