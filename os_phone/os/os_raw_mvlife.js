@@ -5,6 +5,7 @@
 //           歌詞是字卡：一般段落＝紙卡、字一個個浮上來，鏡頭慢慢推向那段的主角；副歌＝貼紙字一塊塊彈出，每唱一行鏡頭一下放大到一個人。
 //           劇本（每段在哪、誰、做什麼動作）是 mv.life，錄音室那通模型寫的；沒寫到的段落接上一段的場景。
 //     photo＝成員照片（試鏡照）當立繪慢慢推近，歌詞一行行從左邊滑進來；誰唱那段放誰，全員唱就一行換一個人。不叫模型。
+//     劇情插圖：劇本那通也給最近畫過的 30 張劇情插圖（描述），模型可以讓某段改用插圖當背景（place＝p 幾），存 scene.pic＝圖庫那張的鑰匙。
 //   外框、進度條、結尾那兩顆跟舞台版共用（css/os_raw_studio.css 的 .rmv-*），這支只管畫面裡面那格。
 //   play(host, o) → { close }。o：{ song, blob, lyrics, members, charOf, photoOf, secKey, partName, mv, sceneUrl, esc, fa, onClose }
 // ----------------------------------------------------------------
@@ -28,6 +29,28 @@
     function places() {
         const BLK = win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK;
         return ROOMS.concat(BLK && BLK.SCENES ? BLK.SCENES.map(s => ({ id: s.id, name: s.name, url: s.url })) : []);
+    }
+
+    // 劇情插圖（12-11）：劇情播放器圖庫 scene_cache 裡畫過的圖，最近用過的 30 張連當初的描述一起給模型挑，挑到的那段拿它當背景。
+    //   只讀小帳（getAllMeta 不帶圖）；圖要播的時候才讀那一張
+    const PIC_MAX = 30;
+    async function pics() {
+        const VC = win.VN_Cache || window.VN_Cache;
+        if (!VC || !VC.getAllMeta) return [];
+        let all = [];
+        try { all = await VC.getAllMeta('scene_cache', { partial: true }); } catch (e) { return []; }
+        return all.filter(x => x && x.hasUrl && x.prompt).sort((a, b) => (b.lastUsed || 0) - (a.lastUsed || 0)).slice(0, PIC_MAX)
+            .map((x, i) => ({ id: 'p' + (i + 1), key: x.key, about: String(x.prompt).replace(/\s+/g, ' ').slice(0, 160) }));
+    }
+    async function picUrl(key) {
+        const VC = win.VN_Cache || window.VN_Cache;
+        if (!VC || !VC.getRaw || !key) return '';
+        try {
+            const rec = await VC.getRaw('scene_cache', key), u = rec && rec.url;
+            if (!u) return '';
+            if (typeof u === 'string' && u.startsWith('data:')) return URL.createObjectURL(await (await fetch(u)).blob());   // 大張 data: 換成 blob:，背景樣式別塞幾 MB 的字
+            return typeof u === 'string' ? u : (u instanceof Blob ? URL.createObjectURL(u) : '');
+        } catch (e) { return ''; }
     }
 
     // 動作播放器 131KB：打開生活版才載（同後院 os_farm.js 的做法，版本號照抄這支的）
@@ -84,7 +107,7 @@
 
         // ── 人：生活版要演到的人照劇本叫衣櫥（同舞台版先叫醒衣櫥）；立繪版拿照片
         const byId = (id) => members.find(m => m.id === id);
-        const chars = new Map();
+        const chars = new Map(), picUrls = new Map(), blobs = [];
         let MP = null, ready = false;
         async function prep() {
             if (style === 'photo') {
@@ -95,6 +118,7 @@
                 const LE = win.LobbyEmber || window.LobbyEmber;
                 if (LE && LE.runtime) { const rt = await LE.runtime(); if (rt && rt.asleep && rt.wake) await rt.wake(); try { if (rt && rt.expressions && MP) MP.setExprs(rt.expressions()); } catch (e) {} }
             } catch (e) { console.warn('[RAW MV 生活版] 衣櫥叫不醒', e); }
+            await Promise.all(life.scenes.filter(sc => sc.pic && !picUrls.has(sc.pic)).map(async sc => { const u = await picUrl(sc.pic); picUrls.set(sc.pic, u); if (u && u.startsWith('blob:')) blobs.push(u); }));
             const need = new Set();
             life.scenes.forEach(s => (s.who || []).forEach(id => need.add(id)));
             if (!need.size && members[0]) need.add(members[0].id);
@@ -254,7 +278,7 @@
             } else {
                 const sc = sceneAt(i);
                 if (sc !== curScene) { curScene = sc; sceneT = t; }
-                setBg((placeOf(sc.place) || {}).url);
+                setBg((sc.pic && picUrls.get(sc.pic)) || (placeOf(sc.place) || {}).url);
                 // 小人一秒 30 格；動作照這一場從頭算（一直重播的動作照圈數走）
                 if (MP && sc.motion && ms - lastDraw > 33) {
                     lastDraw = ms;
@@ -314,6 +338,7 @@
             document.removeEventListener('keydown', onKey, true);
             if (audio) { try { audio.pause(); } catch (e) {} audio.src = ''; }
             if (url) URL.revokeObjectURL(url);
+            blobs.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
             root.remove();
             try { o.onClose && o.onClose(); } catch (e) {}
         }
@@ -331,7 +356,7 @@
         };
     }
     // 讀模型回的劇本：{ title, scenes:[{ key, place, who:[名字], focus, motion }] } → 存檔那份（who 換成團員 id、動作照工坊規矩整理）
-    async function parse(txt, members) {
+    async function parse(txt, members, picList) {
         const MP = await loadPlayer();
         const s = String(txt || '').replace(/```(?:json)?/gi, ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
         if (a < 0 || b <= a) throw new Error('模型回的不是劇本');
@@ -346,12 +371,13 @@
             try { motion = MP.prep(Object.assign({}, x.motion, { people: who.length })); } catch (e) { return null; }
             delete motion.objects;   // 物件（家具、車）要她在工坊畫過才有；劇本裡的不收
             const fi = Math.max(0, who.indexOf(idOf(x.focus)));
-            return { key: String(x.key), place: ok.has(x.place) ? x.place : 'living', who, focus: fi, motion, what: String(x.what || '').slice(0, 40) };
+            const pic = (picList || []).find(p => p.id === x.place);
+            return Object.assign({ key: String(x.key), place: ok.has(x.place) ? x.place : 'living', who, focus: fi, motion, what: String(x.what || '').slice(0, 40) }, pic ? { pic: pic.key } : {});
         }).filter(Boolean);
         if (!scenes.length) throw new Error('劇本裡沒有能演的場景');
         return { title: String(j.title || '').slice(0, 20), scenes, at: Date.now() };
     }
 
-    const api = { play, places, brief, parse, loadPlayer, ROOMS };
+    const api = { play, places, pics, brief, parse, loadPlayer, ROOMS };
     win.OS_RAW_MVLIFE = api; window.OS_RAW_MVLIFE = api;
 })();

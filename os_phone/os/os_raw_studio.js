@@ -1945,16 +1945,17 @@
         try {
             const MP = await LF.loadPlayer();
             try { const LE = win.LobbyEmber || window.LobbyEmber, rt = LE && LE.runtime ? await LE.runtime() : null; if (rt && rt.expressions) MP.setExprs(rt.expressions()); } catch (e) {}
-            const b = LF.brief(lyricsOf(sv), secKey, sv.parts || null);
+            const b = LF.brief(lyricsOf(sv), secKey, sv.parts || null), pl = LF.pics ? await LF.pics() : [];
             const sys = MP.system() + '\n\n' + [
                 '這次是素顏企劃一首歌的「生活版 MV」：不跳舞，每一段一個生活場景，一兩個團員在過日子、互動（喝東西、滑手機、打鬧、牽手、轉圈、坐著聊天、靠肩膀睡著…），畫面上配歌詞字卡。',
                 '每一段寫一場：在哪（只能從清單挑 id）、誰（團員名字，一或兩個）、focus（鏡頭主要拍誰，寫名字）、what（一句中文講這場在演什麼，20 字內）、motion（一個動作，格式照上面的規矩；people 照 who 的人數；len 2～6 秒；一直重播的動作頭尾要接得起來）。',
+                pl.length ? 'place 也可以寫劇情插圖的 id（p1、p2…）：那一段改用那張之前畫過的圖當背景，人照樣站在前面演。適合回憶、夢、心事、轉場這種段落；看描述挑跟這段歌詞氣氛對得上的，不用每段都用。' : '',
                 '這一場不能用物件（objects）；可以用拳頭拿東西（item）。整支要有一條看得懂的小故事，跟歌詞在講的事對得上；副歌那幾場動作大一點、主歌安靜一點。',
                 '只回一個 JSON：{"title":"片名","scenes":[{"key":"段落的 key","place":"地方 id","who":["名字"],"focus":"名字","what":"…","motion":{…}}]}，每個段落 key 一場，不要漏。',
-            ].join('\n');
-            const user = [`歌名：${sv.title || '主打'}`, `團員：${crew.map(whoIs).join('\n')}`, `能去的地方：${b.places}`,
-                '段落：\n' + b.secs.map(x => `${x.key}（${x.name}）${x.lines.length ? '：' + x.lines.join(' / ') : '（沒有歌詞）'}`).join('\n')].join('\n\n');
-            life = await LF.parse(await writeAsk([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_studio', preset: false, label: '素顏企劃・生活版 MV' }), crew);
+            ].filter(Boolean).join('\n');
+            const user = [`歌名：${sv.title || '主打'}`, `團員：${crew.map(whoIs).join('\n')}`, `能去的地方：${b.places}`, pl.length ? '劇情插圖（id：畫的是什麼）：\n' + pl.map(x => x.id + '：' + x.about).join('\n') : '',
+                '段落：\n' + b.secs.map(x => `${x.key}（${x.name}）${x.lines.length ? '：' + x.lines.join(' / ') : '（沒有歌詞）'}`).join('\n')].filter(Boolean).join('\n\n');
+            life = await LF.parse(await writeAsk([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_studio', preset: false, label: '素顏企劃・生活版 MV' }), crew, pl);
         } catch (e) { console.warn('[RAW 錄音室] 生活版劇本沒寫成', e); }
         if (S !== mine) return;
         S.mvWriting = false;
