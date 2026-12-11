@@ -1072,7 +1072,7 @@
     .rawa-desk-pen { display: none; }
     .rawa-body:not(.is-room) .rawa-board { margin-right: 0; }
     .rawa-clip-tabs { position: relative; right: auto; top: auto; flex-direction: row; gap: 6px; padding-left: 14px; margin-bottom: -10px; }
-    .rawa-clip-tab { writing-mode: horizontal-tb; width: auto; padding: 8px 16px 14px; border-radius: 10px 10px 0 0; font-size: 15px; letter-spacing: .1em; }
+    .rawa-clip-tab { writing-mode: horizontal-tb; width: auto; flex: 1 1 auto; min-width: 0; padding: 8px 6px 14px; border-radius: 10px 10px 0 0; font-size: 14px; letter-spacing: .02em; white-space: nowrap; }   /* 五顆排一列：不換行 */
     .rawa-clip-tab:hover { transform: translateY(-2px); }
 }
 
@@ -1308,4 +1308,74 @@
   .rawa-rel-face { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-width: 2px; }
   .rawa-rel-face em { font-size: 12px; }
   .rawa-rel-foot { padding: 8px 16px 16px; font-size: 14px; }
+}
+
+/* ── 筆記本（12-11）：課表旁的通告、企劃、名片、帳本同一本。皮面和紙照帳本（.rawa-lg），右緣一排索引貼；
+   窗固定大小，兩頁各自捲。手機一次看一頁（.is-detail 看右頁），索引貼改排在上緣 */
+.rawa-sheet.is-book { position: relative; width: min(900px, calc(100% - 46px)); height: min(620px, 100%); margin-right: 40px; padding: 12px; overflow: visible; background: linear-gradient(135deg, #5b2a35, #3a1820); box-shadow: inset 0 0 0 2px #7a3a48, 0 30px 70px #000c; color: #2a2430; border: 0; }
+.rawa-sheet.is-book .rawa-sheet-head { position: absolute; right: 22px; top: 20px; z-index: 3; padding: 0; border: 0; }
+.rawa-sheet.is-book .rawa-sheet-head h2 { display: none; }
+.rawa-sheet.is-book .rawa-sheet-close { color: #7a5a5f; background: #00000010; border-color: transparent; }
+.rawa-sheet.is-book .rawa-sheet-body { padding: 0; height: 100%; overflow: visible; display: block; }
+.rawa-bk { position: relative; height: 100%; }
+.rawa-bk-spread { height: 100%; }
+.rawa-bk-page { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c9b89a transparent; }
+.rawa-bk-page.is-r { padding-right: 64px; }   /* 右上角的關閉鈕 */
+.rawa-bk-tabs { position: absolute; left: 100%; top: 34px; margin-left: 12px; display: flex; flex-direction: column; gap: 8px; }
+.rawa-bk-tab { min-width: 44px; min-height: 44px; width: 40px; padding: 14px 0 14px 2px; border: 0; border-radius: 0 10px 10px 0; writing-mode: vertical-rl; background: #c9a6a6; color: #4a2030; font-family: var(--rawa-hand); font-size: 16px; letter-spacing: .2em; box-shadow: 2px 3px 8px #0006; transition: transform .15s, background .15s; }
+.rawa-bk-tab:hover { transform: translateX(3px); background: #e2c4bf; }
+.rawa-bk-tab.is-on { background: #f6efe1; color: #a3263c; font-weight: 700; transform: translateX(4px); }
+.rawa-bk-back { display: none; align-items: center; gap: 8px; margin: 0 0 6px; padding: 4px 0; border: 0; background: none; font-family: var(--rawa-hand); font-size: 16px; color: #3b3a6e; }
+/* 清單（左頁）：寫在紙上的一行一項，點了那行畫底線、右頁換成它 */
+.rawa-bk-item { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 8px 6px; border: 0; border-bottom: 1px solid #c9d6dd; background: none; text-align: left; color: #2a2430; line-height: 1.4; }
+.rawa-bk-item .rawa-job-pic { width: 58px; height: 49px; border-radius: 4px; box-shadow: 0 1px 3px #0004; }
+.rawa-bk-item-t { display: grid; gap: 2px; min-width: 0; }
+.rawa-bk-item-t b { font-family: var(--rawa-serif); font-size: 17px; font-weight: 500; color: #1f2a5a; }
+.rawa-bk-item-t small { font-family: var(--rawa-hand); font-size: 13px; color: #7a6f66; }
+.rawa-bk-item:hover { background: #3b3a6e0d; }
+.rawa-bk-item.is-on { background: linear-gradient(transparent 62%, #f3d27a88 62%); }
+.rawa-bk-item.is-on .rawa-bk-item-t b { color: #a3263c; }
+/* 右頁：一項的內容 */
+.rawa-bk-from { margin: 0; font-family: var(--rawa-hand); font-size: 14px; color: #7a6f66; line-height: 26px; }
+.rawa-bk-ttl { margin: 0 0 4px; font-family: var(--rawa-serif); font-size: 24px; font-weight: 500; line-height: 1.35; color: #1f2a5a; }
+.rawa-bk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; line-height: 1.6; }
+.rawa-bk .rawa-tag { border-color: #b9a58c; color: #6a5648; background: #fffaf0; }
+.rawa-bk .rawa-tag.is-invite { border-color: #a3263c; color: #a3263c; }
+.rawa-bk-lines { margin: 0 0 10px; font-family: var(--rawa-hand); font-size: 16px; line-height: 30px; color: #2a2430; }
+.rawa-bk-lines p { margin: 0; }
+.rawa-bk-lines q { color: #3b3a6e; quotes: "「" "」"; }
+.rawa-bk .rawa-inks { margin-top: 8px; line-height: 1.4; }
+.rawa-bk .rawa-rate { margin-left: 4px; font-family: var(--rawa-serif); }
+.rawa-bk .rawa-rate.is-low { color: #a3263c; }
+/* 企劃那頁 */
+.rawa-bk .rawa-seg { border-color: #b9a58c; background: #fffaf0; margin: 4px 0 6px; line-height: 1.4; }
+.rawa-bk .rawa-seg button { color: #6a5648; font-family: var(--rawa-hand); font-size: 16px; }
+.rawa-bk .rawa-seg button.is-on { background: #3b3a6e; color: #f6efe1; }
+.rawa-bk .rawa-proj-members { margin: 6px 0; }
+.rawa-bk .rawa-face { background: #e8dcc6; box-shadow: 0 1px 4px #0003; }
+.rawa-bk .rawa-face.is-on { border-color: #a3263c; }
+/* 名片那頁：名片疊在紙上，點的那張浮起來；右頁那個人的名片在上、筆記紙在下 */
+.rawa-bk-ncs { display: grid; gap: 14px; padding: 6px 4px 10px; line-height: 1.4; }
+.rawa-bk-ncs .rawa-nc { box-shadow: 0 3px 10px #0003; }
+.rawa-bk-ncs .rawa-nc-btn.is-on .rawa-nc { transform: translateX(8px) rotate(0); box-shadow: -4px 0 0 #a3263c, 0 8px 18px #0004; }
+.rawa-bk .rawa-person { grid-template-columns: minmax(0, 1fr); gap: 14px; line-height: 1.5; }
+.rawa-bk .rawa-person-card { max-width: 340px; }
+.rawa-bk .rawa-nc-print { color: #5e4a3e; }
+.rawa-bk .rawa-npages { min-height: 0; }
+.rawa-bk .rawa-nfoot { margin-top: 12px; }
+.rawa-bk .rawa-notepaper { box-shadow: 0 3px 10px #0003; }
+@media (max-width: 700px) {
+    .rawa-mask:has(.rawa-sheet.is-book) { padding: 10px 8px; }
+    .rawa-sheet.is-book { width: 100%; margin: 0; padding: 50px 8px 8px; }
+    .rawa-bk-tabs { left: 0; right: 56px; top: -44px; margin: 0; flex-direction: row; gap: 4px; }
+    .rawa-bk-tab { writing-mode: horizontal-tb; width: auto; flex: 1 1 0; min-height: 40px; padding: 6px 0; border-radius: 10px 10px 0 0; font-size: 15px; letter-spacing: .1em; box-shadow: none; }
+    .rawa-bk-tab:hover { transform: none; }
+    .rawa-bk-tab.is-on { transform: none; }
+    .rawa-sheet.is-book .rawa-sheet-head { top: 10px; right: 12px; }
+    .rawa-bk-spread { grid-template-columns: minmax(0, 1fr); background: #f6efe1; }
+    .rawa-bk-page { padding: 14px 16px 18px; }
+    .rawa-bk-page.is-r { display: none; padding-right: 16px; }
+    .rawa-bk.is-detail .rawa-bk-page.is-l { display: none; }
+    .rawa-bk.is-detail .rawa-bk-page.is-r { display: block; }
+    .rawa-bk-back { display: inline-flex; }
 }
