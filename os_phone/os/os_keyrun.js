@@ -7,10 +7,12 @@
 //   開關開著時這裡去那邊拿（_loop），跑完交回同一站。開關關著＝根本不去拿。127.0.0.1 只有這台電腦連得到。
 //   沒走橋（cc-bridge）的 /v1/aurelia 那條：那是住戶的門，45 秒就放棄、不帶音檔，丹也拿不到橋的通行碼。
 // 通行碼：每次打開產生一組（三組四碼），只顯示在這一格、只放記憶體（重整就關、碼作廢），她複製給丹。
+//   「記住」（12-12）：打勾後不限時，簽名用的那把（由碼算出來、不可匯出的 CryptoKey）存進自己的小資料庫 aurelia_keyrun，
+//   碼本身不存；之後只要奧瑞亞開著就自己打開、沿用同一把。關掉開關＝停借並忘掉；「換一組」＝產新碼、舊碼作廢。
 //   工作和結果都用它簽名（PBKDF2 → HMAC-SHA256），碼本身不在線上傳：住戶或網頁就算先佔了那個埠、
 //   偷看了排隊的工作，也拿不到碼、做不出能用的工作。同一件只做一次（記編號，十分鐘內送來的才收）。
-// 只收白名單四種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、text（OS_API 照「哪件事走哪個模型」叫，11-18）、
-//   jev（決策模型，11-18）。不收程式碼、不回設定或金鑰；
+// 只收白名單五種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、text（OS_API 照「哪件事走哪個模型」叫，11-18）、
+//   jev（決策模型，11-18）、nano（12-12：Nano 拆圖改圖，走 OS_EXPR_GRID 的 nanoConns／nanoCall，工作格式跟拆層實驗台「借給丹」那套一樣）。不收程式碼、不回設定或金鑰；
 //   找不到接口時列出來的只有名字、模型、編號，沒有網址和金鑰。
 // 每件記一行在這一格底下（aurelia_keyrun_log，最近 60 筆；紀錄檔不進備份）；生圖照舊由生圖那支記進 OS_USAGE，
 //   念台詞這裡記一筆 kind:'voice'。
@@ -35,6 +37,9 @@
     const KDF = { salt: 'aurelia-keyrun-v1', iter: 150000 };   // 丹那邊的小程式用同一組
     const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';           // 不放 0O1IL，她抄的時候不會看錯
     const IDLE_MS = 3000;          // 對方沒開站時多久再看一次
+    const KEEP_IDLE_MS = 10000;    // 記住模式、對方很久沒來：放慢到十秒看一次（奧瑞亞開著就一直借，別一直敲）
+    const KEEP_FLAG = 'aurelia_keyrun_keep';
+    const KEEP_DB = 'aurelia_keyrun', KEEP_STORE = 'k';
 
     // 官方價目（2026-11-02 查的，只拿來估「大概多少錢」）。
     //   GPT 圖片：每百萬 token 的美元（文字輸入／圖片輸入／圖片輸出）；只有接到 OpenAI 官方時才算錢，公益站、代理各算各的。
@@ -47,7 +52,7 @@
     ];
     const TTS_RATES = { io: { turbo: 60, hd: 100 }, cn: { turbo: 2, hd: 3.5 } };
 
-    let _on = false, _until = 0, _code = '', _hkey = null;
+    let _on = false, _until = 0, _code = '', _hkey = null, _keep = false;
     let _offTimer = null, _loopId = 0, _pollCtl = null, _tick = null;
     let _peer = 0, _busy = '';
     let _stats = { n: 0, usd: 0, cny: 0 };
@@ -89,24 +94,83 @@
         try { return await crypto.subtle.verify('HMAC', key, b, _enc.encode(str)); } catch (e) { return false; }
     }
 
-    // ── 開、關、延長 ──
-    async function on(minutes) {
-        if (_on) return true;
-        if (!(win.crypto && crypto.subtle && win.fetch)) { _toast('這個頁面做不了通行碼，借不出去', 'error'); return false; }
+    // ── 記住：簽名那把存進自己的小資料庫（CryptoKey 不可匯出，頁面裡的程式拿不出碼）──
+    function _kdb() {
+        return new Promise((resolve, reject) => {
+            const rq = indexedDB.open(KEEP_DB, 1);
+            rq.onupgradeneeded = () => { if (!rq.result.objectStoreNames.contains(KEEP_STORE)) rq.result.createObjectStore(KEEP_STORE); };
+            rq.onsuccess = () => resolve(rq.result);
+            rq.onerror = () => reject(rq.error);
+        });
+    }
+    async function _kdo(mode, fn) {
+        const db = await _kdb();
+        try {
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(KEEP_STORE, mode), st = tx.objectStore(KEEP_STORE);
+                const rq = fn(st);
+                tx.oncomplete = () => resolve(rq && rq.result);
+                tx.onerror = () => reject(tx.error);
+            });
+        } finally { db.close(); }
+    }
+    const _keySave = (key) => _kdo('readwrite', st => st.put(key, 'hmac'));
+    const _keyLoad = () => _kdo('readonly', st => st.get('hmac'));
+    const _keyDrop = () => _kdo('readwrite', st => st.delete('hmac')).catch(() => {});
+    function _flag(v) {
+        try {
+            if (v) { if (win.AUI && win.AUI.lsSet) win.AUI.lsSet(KEEP_FLAG, '1', '借接口記住通行碼'); else localStorage.setItem(KEEP_FLAG, '1'); }
+            else localStorage.removeItem(KEEP_FLAG);
+        } catch (e) {}
+    }
+    // 打勾／取消「記住」
+    async function keep(v) {
+        if (!_on) return false;
+        if (v) {
+            try { await _keySave(_hkey); } catch (e) { _toast('記不住：' + ((e && e.message) || e), 'error'); _repaint(); return false; }
+            _flag(true); _keep = true; _until = Infinity;
+            if (_offTimer) { clearTimeout(_offTimer); _offTimer = null; }
+        } else {
+            await _keyDrop(); _flag(false); _keep = false;
+            _until = Date.now() + OPEN_MIN * 60000; _armOff();
+        }
+        _repaint();
+        return true;
+    }
+    // 換一組：產新碼、記住模式就把新的那把存起來，舊碼馬上作廢
+    async function renew() {
+        if (!_on) return false;
         const code = _newCode();
         let key;
         try { key = await _deriveKey(code); } catch (e) { _toast('通行碼做不出來：' + ((e && e.message) || e), 'error'); return false; }
-        _code = code; _hkey = key; _on = true;
-        _until = Date.now() + (minutes > 0 ? minutes : OPEN_MIN) * 60000;
+        if (_keep) { try { await _keySave(key); } catch (e) { _toast('記不住：' + ((e && e.message) || e), 'error'); return false; } }
+        _code = code; _hkey = key; _done.clear();
+        _repaint();
+        return true;
+    }
+
+    // ── 開、關、延長 ──
+    //   o.keyFromStore：記住模式自己打開（碼不在了，只有那把）
+    async function on(minutes, o) {
+        if (_on) return true;
+        if (!(win.crypto && crypto.subtle && win.fetch)) { _toast('這個頁面做不了通行碼，借不出去', 'error'); return false; }
+        let code = '', key = o && o.keyFromStore;
+        if (!key) {
+            code = _newCode();
+            try { key = await _deriveKey(code); } catch (e) { _toast('通行碼做不出來：' + ((e && e.message) || e), 'error'); return false; }
+        }
+        _code = code; _hkey = key; _on = true; _keep = !!(o && o.keyFromStore);
+        _until = _keep ? Infinity : Date.now() + (minutes > 0 ? minutes : OPEN_MIN) * 60000;
         _done.clear(); _peer = 0; _busy = ''; _stats = { n: 0, usd: 0, cny: 0 };
-        _armOff();
+        if (!_keep) _armOff();
         _loop(++_loopId);
         _repaint();
         return true;
     }
     function off(why) {
         if (!_on) return;
-        _on = false; _code = ''; _hkey = null; _until = 0; _peer = 0; _busy = '';
+        if (_keep && why === 'hand') { _keyDrop(); _flag(false); }   // 自己關掉開關＝停借，也忘掉記住的那把
+        _on = false; _keep = false; _code = ''; _hkey = null; _until = 0; _peer = 0; _busy = '';
         _loopId++;
         if (_offTimer) { clearTimeout(_offTimer); _offTimer = null; }
         if (_pollCtl) { try { _pollCtl.abort(); } catch (e) {} _pollCtl = null; }
@@ -114,13 +178,14 @@
         _repaint();
     }
     function more() {
-        if (!_on) return;
+        if (!_on || _keep) return;
         _until = Math.min(_until + MORE_MIN * 60000, Date.now() + LEFT_MAX_MIN * 60000);
         _armOff();
         _repaint();
     }
     function _armOff() {
         if (_offTimer) clearTimeout(_offTimer);
+        if (_keep) { _offTimer = null; return; }
         _offTimer = setTimeout(() => {
             _offTimer = null;
             if (!_on) return;
@@ -147,7 +212,7 @@
             if (!_on || id !== _loopId) return;
             if (!d || typeof d !== 'object') {
                 fails++;
-                await _sleep(fails > 40 ? IDLE_MS * 2 : IDLE_MS);
+                await _sleep(fails > 40 ? (_keep ? KEEP_IDLE_MS : IDLE_MS * 2) : IDLE_MS);
                 continue;
             }
             fails = 0;
@@ -174,7 +239,7 @@
         _done.add(id);
         const kind = String(job.kind || '');
         const H = Object.prototype.hasOwnProperty.call(JOBS, kind) ? JOBS[kind] : null;
-        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、叫文字模型 text、問 Jev jev）。' },
+        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
             { kind: '', what: '不收的工作' + (kind ? '：' + kind.slice(0, 24) : ''), quiet: true });
         let args;
         try { args = H.check((job.args && typeof job.args === 'object' && !Array.isArray(job.args)) ? job.args : {}); }
@@ -208,7 +273,7 @@
     const REFUSE = {
         bad:  { tell: '看不懂這件工作。',                         log: '看不懂的工作' },
         off:  { tell: '借接口的開關沒開。',                       log: '開關沒開的時候送來的' },
-        code: { tell: '通行碼不對（要用她這次打開時畫面上那組）。', log: '通行碼不對' },
+        code: { tell: '通行碼不對（要用她這次打開時畫面上那組；記住模式是記住的那組，換過一組就要用新的）。', log: '通行碼不對' },
         dup:  { tell: '這件做過了，不再做第二次。',               log: '同一件又送一次' },
         old:  { tell: '這件工作太舊了，重新送一次。',             log: '太久以前的工作' },
     };
@@ -529,6 +594,50 @@
             },
             what(a) { return ['問 Jev', Object.keys(a.questions).length + ' 題'].join('・'); },
         },
+        // Nano 拆圖改圖（12-12）：工作格式照拆層實驗台「借給丹」那套（{ prompt, images:[dataURL…], size, label }），
+        //   回每一張圖＋模型的話，text 尾巴接 TOKENS {…}（丹那邊照價目算錢；Vertex 不回錢）。
+        //   用哪組金鑰：conn 寫名字或編號；不寫＝角色中心「生表情」選的那組（沒選就自己貼的 Vertex，再沒有就第一組有金鑰的）
+        nano: {
+            name: '叫 Nano',
+            busy: '在叫 Nano…',
+            check(a) {
+                _onlyKeys(a, ['prompt', 'images', 'size', 'label', 'conn'], 'nano ');
+                const prompt = _str(a.prompt, 20000, 'prompt');
+                if (!prompt) throw new Error('少了 prompt');
+                if (!Array.isArray(a.images) || !a.images.length || a.images.length > 4) throw new Error('images 要是 1～4 張圖');
+                const images = a.images.map((u, i) => {
+                    if (typeof u !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/.test(u)) throw new Error('第 ' + (i + 1) + ' 張圖要是 data:image 的 png／jpeg／webp');
+                    if (u.length > REF_MAX * 1.4) throw new Error('第 ' + (i + 1) + ' 張圖太大');
+                    return u;
+                });
+                return { prompt, images, size: /^(1K|2K|4K)$/.test(a.size || '') ? a.size : '1K', label: _str(a.label, 60, 'label'), conn: _str(a.conn, 80, 'conn') };
+            },
+            async run(a) {
+                const G = win.OS_EXPR_GRID;
+                if (!G || typeof G.nanoCall !== 'function' || typeof G.nanoConns !== 'function') throw new Error('這裡沒有 Nano 的接法（表情那支沒載到）');
+                const list = G.nanoConns().filter(c => c.key);
+                if (!list.length) throw new Error('奧瑞亞裡沒有 Nano 能用的金鑰（設置的 Gemini／Vertex／OpenRouter，或生表情那裡自己貼的）');
+                let conn = null;
+                if (a.conn) {
+                    const ql = a.conn.toLowerCase();
+                    const hits = list.filter(c => c.id === a.conn || c.name.toLowerCase().indexOf(ql) >= 0);
+                    if (hits.length !== 1) throw new Error((hits.length ? '「' + a.conn + '」對到好幾組' : '找不到「' + a.conn + '」') + '。這裡有：' + list.map(c => c.name + ' [' + c.id + ']').join('；'));
+                    conn = hits[0];
+                } else {
+                    let pick = ''; try { pick = localStorage.getItem('acg_expr_nano') || ''; } catch (e) {}
+                    conn = list.find(c => c.id === pick) || list.find(c => c.id === 'own-vertex') || list[0];
+                }
+                const v = await G.nanoCall(conn, a.images, a.prompt, a.size);
+                const pics = (v.images && v.images.length ? v.images : [v.image]).filter(u => /^data:image\//.test(u || ''));
+                if (!pics.length) throw new Error('Nano 沒回圖');
+                const u = v.usage || {};
+                const usage = { cost: u.cost != null ? u.cost : null, prompt: u.promptTokenCount || u.prompt_tokens || 0, out: u.candidatesTokenCount || u.completion_tokens || 0, think: u.thoughtsTokenCount || 0, total: u.totalTokenCount || u.total_tokens || 0 };
+                const mimeOf = (p) => (p.match(/^data:([^;]+)/) || [0, 'image/png'])[1];
+                return { ok: true, text: (v.text ? v.text + '\n' : '') + 'TOKENS ' + JSON.stringify(usage), cost: u.cost != null ? { usd: +u.cost } : null,
+                    files: pics.map(p => ({ name: 'nano.' + _ext(mimeOf(p)), mime: mimeOf(p), b64: p.split(',')[1] })) };
+            },
+            what(a, res) { return ['叫 Nano', a.label, (res && res.files ? res.files.length + ' 張' : '')].filter(Boolean).join('・'); },
+        },
     };
 
     // ── 記錄 ──
@@ -613,11 +722,17 @@
         if (_on) {
             const sum = _stats.n ? '這次做了 ' + _stats.n + ' 件' + (_money(_stats.usd, _stats.cny) ? '・約 ' + _money(_stats.usd, _stats.cny) : '') : '';
             h += '<div class="keyrun-live">'
-                + '<div class="keyrun-row"><span class="keyrun-left">' + _left() + '</span>'
-                + '<button type="button" class="set-btn keyrun-more">多 ' + MORE_MIN + ' 分鐘</button></div>'
+                + (_keep
+                    ? '<div class="keyrun-row"><span class="keyrun-left">奧瑞亞開著就借</span>'
+                      + '<button type="button" class="set-btn keyrun-renew">換一組</button></div>'
+                    : '<div class="keyrun-row"><span class="keyrun-left">' + _left() + '</span>'
+                      + '<button type="button" class="set-btn keyrun-more">多 ' + MORE_MIN + ' 分鐘</button></div>')
+                + '<label class="keyrun-keep"><input type="checkbox" class="keyrun-keep-box"' + (_keep ? ' checked' : '') + '> 記住這組碼，奧瑞亞開著就自動借</label>'
                 + '<div class="keyrun-cap">通行碼</div>'
-                + '<div class="keyrun-row"><input class="set-input keyrun-code" readonly value="' + _esc(_code) + '">'
-                + '<button type="button" class="set-btn keyrun-copy"><i class="fa-regular fa-copy"></i> 複製</button></div>'
+                + (_code
+                    ? '<div class="keyrun-row"><input class="set-input keyrun-code" readonly value="' + _esc(_code) + '">'
+                      + '<button type="button" class="set-btn keyrun-copy"><i class="fa-regular fa-copy"></i> 複製</button></div>'
+                    : '<div class="keyrun-state">記住了，不再顯示；要換就按「換一組」</div>')
                 + '<div class="keyrun-state' + (_busy ? ' is-busy' : '') + '">' + _esc(_stateText()) + '</div>'
                 + (sum ? '<div class="keyrun-sum">' + _esc(sum) + '</div>' : '')
                 + '</div>';
@@ -639,7 +754,7 @@
         if (!_on) return;
         _views.forEach(el => {
             const l = el.querySelector('.keyrun-left');
-            if (l) l.textContent = _left();
+            if (l && !_keep) l.textContent = _left();
             const s = el.querySelector('.keyrun-state');
             if (s) s.textContent = _stateText();
         });
@@ -659,8 +774,8 @@
     function _regHelp() {
         if (!(win.AUI && win.AUI.registerHelp)) return;
         win.AUI.registerHelp({ keyrun: { title: '本機 AI 借用接口',
-            body: '打開後，這台電腦上的 AI（像丹）可以請奧瑞亞用妳接好的接口畫圖、念台詞、叫文字模型、問 Jev，只拿得到圖、聲音和模型回的字，拿不到金鑰。叫文字模型照妳「哪件事走哪個模型」那張表走。'
-                + '它要有這次的通行碼才叫得動，時間到或重整頁面就自己關。瀏覽器問要不要讓網頁連到這台裝置，按允許。' } });
+            body: '打開後，這台電腦上的 AI（像丹）可以請奧瑞亞用妳接好的接口畫圖、念台詞、叫文字模型、問 Jev、叫 Nano 拆圖，只拿得到圖、聲音和模型回的字，拿不到金鑰。叫文字模型照妳「哪件事走哪個模型」那張表走。'
+                + '它要有這次的通行碼才叫得動，時間到或重整頁面就自己關。勾「記住」就不限時、重開奧瑞亞也自己打開，碼只要給一次；關掉開關就忘掉，按「換一組」舊碼馬上作廢。瀏覽器問要不要讓網頁連到這台裝置，按允許。' } });
     }
     function mount(el) {
         if (!el) return;
@@ -670,6 +785,8 @@
         if (!el._keyrunBound) {
             el._keyrunBound = true;
             el.addEventListener('change', (e) => {
+                const kb = e.target.closest && e.target.closest('.keyrun-keep-box');
+                if (kb) { keep(kb.checked); return; }
                 const sw = e.target.closest && e.target.closest('.keyrun-switch');
                 if (!sw) return;
                 if (sw.checked) on().then(ok => { if (!ok) _repaint(); });
@@ -679,6 +796,10 @@
                 const t = e.target.closest && e.target.closest('button');
                 if (!t || !el.contains(t)) return;
                 if (t.classList.contains('keyrun-more')) more();
+                else if (t.classList.contains('keyrun-renew')) {
+                    const ask = win.AUI && win.AUI.confirm ? win.AUI.confirm('換一組通行碼？舊的那組馬上不能用，新的要再貼給丹。') : Promise.resolve(true);
+                    Promise.resolve(ask).then(ok => { if (ok) renew(); });
+                }
                 else if (t.classList.contains('keyrun-copy')) _copy(el);
                 else if (t.classList.contains('keyrun-clear')) {
                     const ask = win.AUI && win.AUI.confirm ? win.AUI.confirm('清掉借接口的記錄？') : Promise.resolve(true);
@@ -691,11 +812,21 @@
 
     // 通行碼不對外給：頁面裡別的程式（創作室做的 app 那種）拿不到，只有這一格畫面上看得到
     win.OS_KEYRUN = {
-        on: on, off: off, more: more, mount: mount, clearLog: clearLog,
+        on: on, off: off, more: more, keep: keep, renew: renew, mount: mount, clearLog: clearLog,
         isOn: () => _on,
+        isKept: () => _keep,
         leftMs: () => _on ? Math.max(0, _until - Date.now()) : 0,
         log: () => _logLoad(),
         PORT: PORT,
     };
     if (win !== window) window.OS_KEYRUN = win.OS_KEYRUN;
+
+    // 記住模式：奧瑞亞一開就自己打開（等開機忙完幾秒；記住的那把讀不到＝當作沒記住）
+    try {
+        if (localStorage.getItem(KEEP_FLAG) === '1' && win.indexedDB && win.crypto && crypto.subtle) {
+            setTimeout(() => {
+                _keyLoad().then(k => { if (k && !_on) on(0, { keyFromStore: k }); else if (!k) _flag(false); }).catch(() => {});
+            }, 4000);
+        }
+    } catch (e) {}
 })();

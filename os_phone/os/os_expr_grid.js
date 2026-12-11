@@ -421,15 +421,18 @@
         return fetch(url.replace(/\/v1\/publishers\//, '/v1/projects/' + m[1] + '/locations/global/publishers/'), init);
     }
     // 送一張圖＋一段話，回 { image: dataURL, usage }。OpenRouter 一律串流（不串流時它先墊空白，等太久連線會被切、拿回整個空的）
+    //   png 也可以給一串（照順序＝圖 1、圖 2…，最多 4 張）；多回 images（回來的每一張）和 text（模型順便講的話），拆層要好幾層時用
     async function nanoCall(conn, png, prompt, size) {
-        if (win.OS_MOCK && win.OS_MOCK.on && win.OS_MOCK.on()) return { image: png, usage: null };
+        const pngs = (Array.isArray(png) ? png : [png]).filter(Boolean).slice(0, 4);
+        if (win.OS_MOCK && win.OS_MOCK.on && win.OS_MOCK.on()) return { image: pngs[0], images: pngs.slice(0, 1), text: '', usage: null };
+        const mimeOf = (u) => (String(u).match(/^data:([^;,]+)/) || [0, 'image/png'])[1];
         const ep = nanoEndpoint(conn), isOr = ep.kind === 'or';
         try { win.OS_USAGE && win.OS_USAGE.note({ source: isOr ? 'openrouter' : 'gemini', type: 'char' }); } catch (e) {}
         const body = isOr ? {
             model: ep.model, modalities: ['image', 'text'], image_config: { image_size: size }, stream: true,
-            messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: png } }] }],
+            messages: [{ role: 'user', content: [{ type: 'text', text: prompt }].concat(pngs.map(u => ({ type: 'image_url', image_url: { url: u } }))) }],
         } : {
-            contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/png', data: png.split(',')[1] } }, { text: prompt }] }],
+            contents: [{ role: 'user', parts: pngs.map(u => ({ inlineData: { mimeType: mimeOf(u), data: String(u).split(',')[1] } })).concat([{ text: prompt }]) }],
             generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { imageSize: size } },
         };
         const headers = isOr ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ep.key, 'X-Title': 'Aurelia' }
@@ -475,24 +478,27 @@
             if (/free_tier/i.test(msg) && /limit:\s*0\b/.test(msg)) msg += '（這把是 AI Studio 免費層，畫圖模型額度是 0；換 Vertex 或開帳單）';
             throw new Error(msg);
         }
-        let image = '';
+        const images = []; let text = '';
         if (isOr) {
             const msg = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
-            (msg.images || []).forEach(im => { const u = (im && im.image_url && im.image_url.url) || (im && im.url) || ''; if (!image && /^(data:image\/|https?:)/.test(u)) image = u; });
+            (msg.images || []).forEach(im => { const u = (im && im.image_url && im.image_url.url) || (im && im.url) || ''; if (/^(data:image\/|https?:)/.test(u)) images.push(u); });
+            if (typeof msg.content === 'string') text = msg.content;
         } else {
             const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
             parts.forEach(p => {
-                if (p.thought || image) return;
+                if (p.thought) return;
                 const d = p.inlineData || p.inline_data;
-                if (d && /^image\//.test(d.mimeType || d.mime_type || '')) image = 'data:' + (d.mimeType || d.mime_type) + ';base64,' + d.data;
+                if (d && /^image\//.test(d.mimeType || d.mime_type || '')) images.push('data:' + (d.mimeType || d.mime_type) + ';base64,' + d.data);
+                else if (typeof p.text === 'string') text += p.text;
             });
         }
+        const image = images[0] || '';
         if (!image) {
             const cand = (j && j.candidates && j.candidates[0]) || {}, ch = (j && j.choices && j.choices[0]) || {};
             const why = [cand.finishReason, ch.finish_reason, j && j.promptFeedback && j.promptFeedback.blockReason].filter(Boolean).join('／');
             throw new Error('Nano 沒回圖' + (why ? '（' + why + '）' : ''));
         }
-        return { image, usage: (j && (j.usageMetadata || j.usage)) || null };
+        return { image, images, text: text.trim(), usage: (j && (j.usageMetadata || j.usage)) || null };
     }
 
     // ---------- 空白臉：臉那塊（跟 makeFaces 裁的同一塊）送 Nano 擦五官，拉回原位、校色 ----------

@@ -23,3 +23,5 @@
 .keyrun-what { min-width: 0; word-break: break-word; }
 .keyrun-cost { color: var(--os-ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .keyrun-note { grid-column: 3 / 5; color: #a33d18; word-break: break-word; }
+.keyrun-keep { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--os-ink); cursor: pointer; }
+.keyrun-keep input { margin: 0; flex: none; }
