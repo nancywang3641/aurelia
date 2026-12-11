@@ -17,7 +17,7 @@
         cancel: 'ui-cancel',       // 返回上一層
         error:  'ui-error',        // 清空／刪除
         slide:  'ui-hover',        // 章節卡片左右翻頁（跟滑過同一顆音，但當點擊回饋用，音量給足）
-        close:  'ui-panel_close',  // 關面板
+        close:  'ui-panel_close',  // 關面板（12-12 起關閉鈕不出聲，點擊委派對到 'none'；留著給要直接點播的地方）
         toggle: 'ui-toggle',       // 開關／分頁切換
         ping:   'ui-ping',         // 世界頻道新訊息
         unlock: 'ui-unlock',       // 兌換成功
@@ -51,7 +51,8 @@
     // 點擊規則：由上往下比對，第一個命中的勝
     const CLICK_RULES = [
         ['.chx-nav', 'slide'],   // 章節選擇（量子白廳）的左右翻頁：滑過音當翻卡聲
-        ['[data-act="close"], #ach-close-btn, #hist-close-btn, #lca-close, #close-bookshelf-btn, .lsd-close, .lstage-win-close', 'close'],
+        // 關閉鈕不出聲（12-12 拿掉）：規則留著、對到 'none'，那幾顆才不會往下掉進一般按鈕那條又響 click
+        ['[data-act="close"], #ach-close-btn, #hist-close-btn, #lca-close, #close-bookshelf-btn, .lsd-close, .lstage-win-close', 'none'],
         ['[data-act="back"]', 'cancel'],
         ['#iris-send-btn, #iris-retry-btn, [data-act="save"], .lep-done, .hist-edit-confirm-btn', 'confirm'],
         ['.danger, #hist-clear-btn, #ach-clear-btn, #hist-del-sel', 'error'],
