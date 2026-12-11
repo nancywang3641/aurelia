@@ -15,9 +15,6 @@
     const ART = SF + 'studio_v1/';
     const TRI_PIC = SF + 'tri_studio.webp';
     const COVER_ART = SF + 'cover_v1/';
-    const FAL_KEY = 'aurelia_demo_fal_config';
-    const FAL_QUEUE = 'https://queue.fal.run/';
-    const FAL_APP = 'fal-ai/lyria3/pro', FAL_BASE = 'fal-ai/lyria3';
 
     // 第一幕：靈感卡（不叫模型，從這裡抽三張）
     // 第一幕：靈感卡＝一種情緒（不是一個場面）。寫場面的話，TRI 會照著把那件事描述一遍，歌就變成在交代經過
@@ -172,51 +169,18 @@
     async function songDel(ids) { const db = await songDb(); return new Promise((res) => { const t = db.transaction('songs', 'readwrite'); ids.filter(Boolean).forEach(k => t.objectStore('songs').delete(k)); t.oncomplete = () => { db.close(); res(true); }; t.onerror = () => { db.close(); res(false); }; }); }
     async function songGet(id) { const db = await songDb(); return new Promise((res) => { const t = db.transaction('songs', 'readonly'); const g = t.objectStore('songs').get(id); g.onsuccess = () => { db.close(); res(g.result || null); }; g.onerror = () => { db.close(); res(null); }; }); }
 
-    // ── 唱歌那邊（fal 排隊：送出 → 每 3 秒問 → 好了拿音檔）
-    function falKey() { try { const v = JSON.parse(localStorage.getItem(FAL_KEY) || 'null'); return v && typeof v.apiKey === 'string' ? v.apiKey.trim() : ''; } catch (e) { return ''; } }
-    function falSay(status, data) {
-        const msg = String((data && (data.detail && (data.detail.message || data.detail[0] && data.detail[0].msg) || data.message || data.error)) || '');
-        if (status === 401) return '機器的鑰匙不對。';
-        if (status === 403 && /balance|locked/i.test(msg)) return '錄音室的預算花完了。';
-        if (status === 403) return '這把鑰匙開不了這台機器。';
-        return '機器卡住了。';
-    }
-    async function falFetch(url, key, init) {
-        if (typeof url !== 'string' || url.indexOf(FAL_QUEUE) !== 0) throw new Error('機器回的東西看不懂。');
-        let res;
-        try { res = await fetch(url, Object.assign({ credentials: 'omit', redirect: 'error' }, init, { headers: Object.assign({ Authorization: 'Key ' + key, Accept: 'application/json' }, init && init.headers) })); }
-        catch (e) { throw new Error('連不上錄音室的機器。'); }
-        const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(falSay(res.status, data));
-        return data;
-    }
-    async function falRun(app, base, input, alive) {
-        const key = falKey();
-        if (!key) throw new Error('nokey');
-        const sub = await falFetch(FAL_QUEUE + app, key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
-        const id = sub && /^[\w-]{1,80}$/.test(String(sub.request_id || '')) ? sub.request_id : '';
-        if (!id) throw new Error('機器沒有接單。');
-        const statusUrl = sub.status_url || (FAL_QUEUE + base + '/requests/' + id + '/status');
-        const resultUrl = sub.response_url || (FAL_QUEUE + base + '/requests/' + id);
-        const t0 = Date.now();
-        for (;;) {
-            if (!alive()) throw new Error('closed');
-            if (Date.now() - t0 > 6 * 60 * 1000) throw new Error('等太久了，這次先放棄（錢可能已經扣了）。');
-            await sleep(3000);
-            const s = await falFetch(statusUrl, key, { method: 'GET' });
-            if (s && s.status === 'COMPLETED') break;
-        }
-        return falFetch(resultUrl, key, { method: 'GET' });
-    }
+    // ── 唱歌那邊：送去設置→AI 模型→音樂生成「現在用的那組」（OS_MUSIC_API，哪一家由那邊的轉接器處理）
+    const MUSIC = () => win.OS_MUSIC_API || window.OS_MUSIC_API || null;
+    function falKey() { const M = MUSIC(); return !!(M && M.ready()); }
     // 唱歌走哪台（設置 → AI 模型 → 音樂生成「錄音室唱歌」）：'fal'＝fal 上的 Lyria；'suno:<住戶 id>'＝交給宿舍那位住戶用 Suno 的 MCP 錄
     const ENGINE_KEY = 'aurelia_demo_engine';
     function engine() { const v = String(localStorage.getItem(ENGINE_KEY) || 'fal'); const m = /^suno:([A-Za-z0-9_-]{1,64})$/.exec(v); return m ? { kind: 'suno', rid: m[1] } : { kind: 'fal' }; }
     async function sing(prompt, alive, song) {
         const E = engine();
         if (E.kind === 'suno') return sunoSing(E.rid, prompt, song, alive);
-        const out = await falRun(FAL_APP, FAL_BASE, { prompt: prompt.slice(0, 5000) }, alive);
-        const url = out && out.audio && out.audio.url;
-        if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error('機器做完了，但沒有吐出歌。');
+        const M = MUSIC();
+        if (!M) throw new Error('nokey');
+        const url = (await M.sing(prompt, alive)).url;
         const r = await fetch(url, { credentials: 'omit' });
         const blob = r.ok ? await r.blob() : null;
         if (!blob || !blob.size) throw new Error('歌抓不下來。');
@@ -486,14 +450,15 @@
         c.insertAdjacentHTML('afterbegin', `<img class="rsd-cd-art" src="https://cdn2.suno.ai/image_large_${encodeURIComponent(id)}.jpeg" alt="" draggable="false">`);
         c.classList.add('has-art');
     }
-    // ── 看歌詞：一起寫詞那條本來就有詞，直接攤開；讓機器自己寫的，按了才送去聽寫（fal 的 whisper，跟唱歌同一把鑰匙），
+    // ── 看歌詞：一起寫詞那條本來就有詞，直接攤開；讓機器自己寫的，按了才送去聽寫（音樂生成那組的聽寫：fal 是 whisper，跟唱歌同一把鑰匙），
     //   不是英文的再請 TRI 逐行給中文意思（一通）。聽過的記在這首身上，下次直接看、不再花錢
-    const HEAR_APP = 'fal-ai/whisper';
     const blobUrl = (b) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsDataURL(b); });
     async function listen(r, blob, lang, alive) {
         const input = { task: 'transcribe', chunk_level: 'segment' };
         if (lang === 'ko' || lang === 'en') input.language = lang;   // 韓英摻讓它自己聽是哪種
-        const tryIt = (src) => falRun(HEAR_APP, HEAR_APP, Object.assign({ audio_url: src }, input), alive);
+        const M = MUSIC();
+        if (!M) throw new Error('nokey');
+        const tryIt = (src) => M.hear(Object.assign({ audio_url: src }, input), alive);
         let out = null;
         try { if (r && r.audioUrl) out = await tryIt(r.audioUrl); } catch (e) { if (e.message === 'closed' || e.message === 'nokey') throw e; out = null; }   // fal 上那份過期了就改傳這台裝置上的
         if (!out) {

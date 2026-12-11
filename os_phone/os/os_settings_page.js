@@ -311,22 +311,49 @@
                         </div>
                     </div>
 
-                    <!-- 音樂生成：素顏企劃錄音室唱歌用（fal 金鑰存 localStorage aurelia_demo_fal_config，跟本機 Demo 試錄面板同一把）；
-                         12-12 從「語音」搬來：它是一組接口，跟模型放一起。欄位 id 沒變，存檔照舊在 os_settings.js「保存所有設定」那段 -->
+                    <!-- 音樂生成：素顏企劃錄音室唱歌、聽寫用的接口（OS_MUSIC_API，os_music_api.js）。12-12 從「語音」搬來，同日改成跟生圖接口同一套：
+                         上面「節點」＝存好的好幾組（下拉、存成節點、刪除走 os_settings.js 的 IMG_NODE_KINDS.music），下面四格＝現在用的那組，
+                         按「保存所有設定」寫進 aurelia_music_conn。服務商的下拉照 OS_MUSIC_API 的轉接器畫，只列做好的。 -->
                     <div id="view-music" class="api-subview" style="display:none;">
+                        ${(() => { const M = (window.parent && window.parent.OS_MUSIC_API) || window.OS_MUSIC_API; const c = M ? M.conn() : { provider: 'fal', url: 'https://queue.fal.run/', apiKey: '', model: 'fal-ai/lyria3/pro' }; const P = M ? M.providers() : [{ id: 'fal', label: 'fal', models: [] }]; const cur = P.find(x => x.id === c.provider) || P[0]; return `
                         <div class="set-group">
-                            <div class="set-label">fal 金鑰${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_fal_key') : ''}</div>
-                            <input class="set-input" id="fal-api-key" type="password" autocomplete="new-password" value="${_vcEsc((() => { try { const v = JSON.parse(localStorage.getItem('aurelia_demo_fal_config') || 'null'); return v && v.apiKey || ''; } catch (e) { return ''; } })())}">
-                        </div>
+                            <div class="set-label"><span><i class="fa-solid fa-music"></i> 音樂生成${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_music_api') : ''}</span></div>
+                            <div class="field-row">
+                                <div class="set-label" title="將服務商、位址、金鑰、模型存成一個節點，切換時從選單選擇即可整組套用。">節點</div>
+                                <div class="capi-pack-row img-node-row">
+                                    <select class="set-select" id="music-node">${_imgNodeOptionsHTML('music', c)}</select>
+                                    <button class="set-btn" id="music-node-save" type="button" title="將下方服務商、位址、金鑰、模型存成一個節點" aria-label="存成節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text">存成節點</span></button>
+                                    <button class="set-btn" id="music-node-del" type="button" title="刪除選取的節點（不影響下方欄位）"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                                <div class="set-desc" id="music-node-status"></div>
+                            </div>
+                            <div class="field-row">
+                                <div class="set-label">服務商</div>
+                                <select class="set-select" id="music-provider">${P.map(x => `<option value="${_vcEsc(x.id)}"${x.id === c.provider ? ' selected' : ''}>${_vcEsc(x.label)}</option>`).join('')}</select>
+                            </div>
+                            <div class="field-row">
+                                <div class="set-label" title="服務商的排隊接口位址。用官方就不用改。">接口位址</div>
+                                <input class="set-input" id="music-url" type="text" value="${_vcEsc(c.url)}">
+                            </div>
+                            <div class="field-row">
+                                <div class="set-label">金鑰</div>
+                                <input class="set-input" id="music-key" type="password" autocomplete="new-password" placeholder="服務提供的金鑰" value="${_vcEsc(c.apiKey)}">
+                            </div>
+                            <div class="field-row">
+                                <div class="set-label" title="可從清單選，也可以填服務商的其他模型名稱（需完全一致）。">模型</div>
+                                <input class="set-input" id="music-model" type="text" list="music-model-list" value="${_vcEsc(c.model)}">
+                                <datalist id="music-model-list">${(cur.models || []).map(m => `<option value="${_vcEsc(m.id)}">${_vcEsc(m.name)}</option>`).join('')}</datalist>
+                            </div>
+                        </div>`; })()}
                         <div class="set-group">
                             <div class="set-label">錄音室唱歌</div>
-                            <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">fal（Lyria）</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
+                            <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">音樂生成接口</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
                             <div class="set-desc demo-suno-state" id="demo-suno-state"></div>
                         </div>
                         <div class="set-group">
                             <div class="set-label">錄音室寫詞</div>
                             <select class="set-input" id="demo-writer">${(() => { const v = localStorage.getItem('aurelia_demo_writer') === 'model' ? 'model' : 'resident'; return `<option value="resident"${v === 'resident' ? ' selected' : ''}>唱歌的住戶自己寫</option><option value="model"${v === 'model' ? ' selected' : ''}>任務分流的模型</option>`; })()}</select>
-                            <div class="set-desc">唱歌交給宿舍住戶時才看這格；唱歌用 fal 時一律走任務分流的模型。</div>
+                            <div class="set-desc">唱歌交給宿舍住戶時才看這格；唱歌用音樂生成接口時，一律走任務分流的模型。</div>
                         </div>
                     </div>
                     </div><!-- /view-api -->

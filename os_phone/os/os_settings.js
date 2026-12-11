@@ -75,7 +75,7 @@
             ss_vc_others: { title: '未登記角色', body: '不在上面名單裡的角色，例如隨機 NPC、路人。「本機語音」照「本機」頁的 NPC 分類挑音色；「不朗讀」只顯示文字，不產生費用也不佔用顯卡。名單上選了本機聲音的角色不受這格影響。' },
             ss_mm_mine: { title: '我的聲音', body: '你在 Minimax 複製或設計的聲音。按「讀取我的聲音」後，即可在角色配音的選單中選擇。官方內建的聲音在「瀏覽官方音色庫」裡，按「加進名單」直接變成一格角色。' },
             ss_el_key: { title: 'ElevenLabs 金鑰', body: '在 ElevenLabs 網站左邊選單「開發者 → API Keys」建立。權限開「文字轉語音」跟「聲音（讀取）」就夠了，也可以幫這把金鑰設用量上限。' },
-            ss_fal_key: { title: 'fal 金鑰', body: '素顏企劃的錄音室唱歌用。在 fal.ai 網站 Dashboard → API Keys 建立，一首歌大約 0.08 美金，從 fal 的儲值扣。金鑰有設 Allowed models 的話，要包含 fal-ai/lyria3*。' },
+            ss_music_api: { title: '音樂生成', body: '素顏企劃錄音室唱歌和聽寫用。可以存好幾組節點（不同服務商、不同金鑰），選一組套用後按「保存所有設定」。目前支援 fal：Lyria 3 Pro（整首約 US$0.08）、Lyria 3、Lyria 3.5、MiniMax Music 2.6；金鑰在 fal.ai 的 Dashboard → API Keys 建立，有設 Allowed models 的話要包含用到的模型和 fal-ai/whisper。' },
             ss_el_model: { title: '模型', body: 'v4 最自然，會照角色當下的表情在句子前面加語氣（像是笑、嘆氣、小聲說）。Multilingual v2 跟 Flash 不吃語氣，只照字念。' },
             ss_2413: { title: '顯示位置', body: '換了要重整酒館才會挪過去。' },
             ss_2420: { title: '高度', body: '100 就是跟對話框一樣高。調矮的話窗留在正中間，上下兩截露出聊天，改完當場就變。' },
@@ -124,6 +124,10 @@
                 fields: { url: '#img-nai-url', token: '#img-nai-token', model: '#img-nai-model' } },   // 模型 12-05 加：兩個站各用各的模型；之前存的節點沒有這欄＝不管模型
         capi: { key: 'os_img_capi_nodes', cfgKey: 'customApi', idPrefix: 'capin_', select: '#img-capi-node', status: '#img-capi-node-status',
                 fields: { url: '#img-capi-url', apiKey: '#img-capi-key', model: '#img-capi-model', refImages: '#img-capi-ref' } },
+        // 🎵 音樂生成（AI 模型頁那一頁）：同一套節點；現在用的那組不在圖片設定裡，換節點時交給 OS_MUSIC_API 寫（apply）
+        music: { key: 'aurelia_music_nodes', idPrefix: 'musn_', select: '#music-node', status: '#music-node-status',
+                fields: { provider: '#music-provider', url: '#music-url', apiKey: '#music-key', model: '#music-model' },
+                apply: (patch) => { const M = (window.parent && window.parent.OS_MUSIC_API) || window.OS_MUSIC_API; if (M) M.setConn(patch); } },
     };
     // 開關類的欄位（帶參考圖）在節點裡存 '1'／''，跟文字格一樣比對；設定檔裡可能是 true/false，一律先換成字串
     const _nodeVal = (v) => (v === true ? '1' : (v === false || v == null ? '' : String(v).trim()));
@@ -1258,6 +1262,19 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
               de.value = cur;
           }).catch(() => {}); }
 
+        // 音樂生成：換服務商＝位址、模型換成那一家的預設，模型清單也換
+        container.addEventListener('change', (ev) => {
+            const sel = ev.target && ev.target.closest && ev.target.closest('#music-provider');
+            if (!sel) return;
+            const MA = (window.parent && window.parent.OS_MUSIC_API) || window.OS_MUSIC_API;
+            const P = MA && MA.providers().find(x => x.id === sel.value);
+            if (!P) return;
+            const u = container.querySelector('#music-url'), m = container.querySelector('#music-model'), dl = container.querySelector('#music-model-list');
+            if (u) u.value = P.url;
+            if (m) m.value = P.defModel;
+            if (dl) { dl.textContent = ''; P.models.forEach(x => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; dl.appendChild(o); }); }
+        });
+
         const tabs = container.querySelectorAll('.set-tab[data-tab]');
         const views = container.querySelectorAll('.tab-view');
         tabs.forEach(tab => {
@@ -2059,6 +2076,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (el && el.type === 'checkbox') el.checked = patch[f] === '1';
                 else if (el) el.value = patch[f];
             });
+            if (K.apply) { K.apply(patch); return; }   // 不存在圖片設定裡的那種（音樂生成）
             try {
                 const saved = JSON.parse(localStorage.getItem(IMG_STORAGE_KEY) || '{}');
                 saved[K.cfgKey] = Object.assign({}, saved[K.cfgKey] || {}, patch);
@@ -3332,9 +3350,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         apiKey:  (container.querySelector('#el-api-key')?.value || '').trim(),
                         modelId: container.querySelector('#el-model')?.value || 'eleven_v4'
                     }) && _saveOk;
-                    { const fk = (container.querySelector('#fal-api-key')?.value || '').trim(), A = VW.AUI || window.AUI;   // 錄音室唱歌用（os_raw_studio.js 讀）
-                      if (fk) _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_fal_config', JSON.stringify({ apiKey: fk }), 'fal 金鑰') !== false : true) && _saveOk;
-                      else { try { localStorage.removeItem('aurelia_demo_fal_config'); } catch (e) {} }
+                    { const A = VW.AUI || window.AUI, MA = VW.OS_MUSIC_API, q = (id) => (container.querySelector(id)?.value || '').trim();
+                      // 音樂生成：現在用的那組（AI 模型→音樂生成那四格），錄音室唱歌、聽寫讀它（os_music_api.js）
+                      if (MA && container.querySelector('#music-key')) _saveOk = MA.setConn({ provider: q('#music-provider'), url: q('#music-url'), apiKey: q('#music-key'), model: q('#music-model') }) !== false && _saveOk;
                       const de = container.querySelector('#demo-engine')?.value || 'fal';   // 錄音室唱歌走哪台：fal 的 Lyria，或宿舍住戶用 Suno（os_raw_studio.js 讀）
                       _saveOk = (A && A.lsSet ? A.lsSet('aurelia_demo_engine', de, '錄音室唱歌') !== false : true) && _saveOk;
                       const dw = container.querySelector('#demo-writer')?.value === 'model' ? 'model' : 'resident';   // 唱歌交給住戶時，詞也給他寫，還是照任務分流（os_raw_studio.js 讀）

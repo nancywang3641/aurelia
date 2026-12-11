@@ -280,6 +280,7 @@ const PHONE_FILES = [
     'os/os_raw_release.js',   //    首張單曲做實體 CD（OS_RAW_RELEASE；Nova 錄音室控音台小樣的定價／驗貨／發行）
     'os/os_raw_rooms.js',     //    辦公室、宿舍房間（OS_RAW_ROOMS；接 OS_ROOM_ACTS／OS_ROOM_LIVE，要排在它們和畫面那支前面）
     'os/os_raw_agency_ui.js', //    畫面（OS_RAW_UI.launch；要排在規則層後面）
+    'os/os_music_api.js',     //    音樂生成接口：現在用哪一組＋每家一個轉接器（OS_MUSIC_API；錄音室唱歌、聽寫走它）
     'os/os_raw_studio.js',    //    錄音室：跟 TRI 做一首真的 Demo（OS_RAW_STUDIO；畫面那支的 openDemo 叫它）
     'os/os_raw_test.js',      //    測試捷徑（封面右上燒瓶；正式上線前刪這支＋這行＋index.html 那行）
     'os/os_pc_sync.js',       // 📲 手機看電腦的進度（書咖、素顏企劃；要排在 os_cafe.js、os_raw_agency_ui.js 後面，它包那兩個入口）

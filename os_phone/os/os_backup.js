@@ -19,6 +19,8 @@
         'os_minimax_config',          // Minimax 語音設定
         'os_elevenlabs_config',       // ElevenLabs 語音設定
         'aurelia_demo_fal_config',    // fal 金鑰（素顏企劃錄音室唱歌用）
+        'aurelia_music_conn',         // 音樂生成：現在用的那組（服務商、位址、金鑰、模型）
+        'aurelia_music_nodes',        // 音樂生成：存好的節點
         'aurelia_demo_engine',        // 錄音室唱歌走哪台（fal／宿舍住戶用 Suno）
         'aurelia_demo_writer',        // 唱歌交給住戶時，詞也給他寫還是照任務分流
         'os_voice_cast',              // 角色配音名單（誰用哪個聲音）
