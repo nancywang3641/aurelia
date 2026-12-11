@@ -1082,9 +1082,12 @@
     let office = null, officeLast = null;
     const officeOn = () => ui.room && ['office', 'rehearsal', 'dorm'].includes(ui.place) && !!(win.OS_RAW_OFFICE || window.OS_RAW_OFFICE);
     // 宿舍：客廳、寢室（兩人一間，人多了才開下一間，最多 5 間）、淋浴間。寢室五間共用 os_raw_office.js 的 dorm_bed 那一份
-    const DORM_PER_ROOM = 2;
+    // 兩人一間、最多幾間：照隔壁 DORM_HOME 的住宿名單（PER_ROOM／MAX_ROOMS），拿不到才用 2／5
+    const DORM_HOME_ = () => win.DORM_HOME || window.DORM_HOME || {};
+    let DORM_PER_ROOM = 2;
     function dormRooms() {
-        const n = Math.max(1, Math.min(5, Math.ceil(R().get().members.length / DORM_PER_ROOM)));
+        DORM_PER_ROOM = DORM_HOME_().PER_ROOM || 2;
+        const n = Math.max(1, Math.min(DORM_HOME_().MAX_ROOMS || 5, Math.ceil(R().get().members.length / DORM_PER_ROOM)));
         const beds = Array.from({ length: n }, (_, i) => ({ id: 'dorm_bed_' + (i + 1), name: (i + 1) + ' 號房', layout: 'dorm_bed' }));
         return [{ id: 'dorm_common', name: '客廳', layout: 'dorm_common' }].concat(beds, [{ id: 'dorm_bath', name: '淋浴間', layout: 'dorm_bath' }]);
     }
@@ -1106,7 +1109,7 @@
         const st = R().get(), out = {};
         let bath = false;
         st.members.forEach((m, i) => {
-            const own = 'dorm_bed_' + Math.min(5, Math.floor(i / DORM_PER_ROOM) + 1);
+            const own = 'dorm_bed_' + Math.min(DORM_HOME_().MAX_ROOMS || 5, Math.floor(i / DORM_PER_ROOM) + 1);
             let h = 7; for (const ch of m.id + ':' + st.week) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
             const r = h % 100;
             let at = m.sta < 40 ? own : r < 55 ? 'dorm_common' : r < 92 ? own : 'dorm_bath';
@@ -1147,7 +1150,7 @@
         if (k === 'room:pick') {
             const beds = dormRooms().filter(d => d.layout === 'dorm_bed'), w = dormWhere(), st = R().get();
             if (beds.length === 1) { ui.dormRoom = beds[0].id; renderAll(); return; }
-            sheet('去哪一間', `<div class="rawa-picks">${beds.map(d => { const who = st.members.filter((m, i) => 'dorm_bed_' + Math.min(5, Math.floor(i / DORM_PER_ROOM) + 1) === d.id).map(m => m.name);
+            sheet('去哪一間', `<div class="rawa-picks">${beds.map(d => { const who = st.members.filter((m, i) => 'dorm_bed_' + Math.min(DORM_HOME_().MAX_ROOMS || 5, Math.floor(i / DORM_PER_ROOM) + 1) === d.id).map(m => m.name);
                 return `<button type="button" class="rawa-pick" data-dorm="${d.id}">${fa('fa-bed')}<b>${esc(d.name)}</b><small>${esc(who.length ? who.join('、') : '空房')}</small></button>`; }).join('')}</div>`);
             return;
         }
@@ -1214,7 +1217,7 @@
             if (old) old.outerHTML = svg; else d.el.insertAdjacentHTML('afterbegin', svg);
         });
     }
-    let lastDraw = 0, rehSig = '', rehAt = 0;
+    let lastDraw = 0, rehSig = '', rehAt = 0, rehWaking = null;
     function tick() {
         if (!root || !root.isConnected) { stop(); return; }
         if (ui.home) return;   // 封面整個蓋住房間和課表：小人看不到就不畫（公演的小人另外在 drawShow 畫）
@@ -1226,7 +1229,12 @@
             const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS;
             if (RR && RR.advance) RR.advance(now);
             const list = rehMembers(), sig = list.map(m => m.id).join(',');
-            if (sig !== rehSig) { rehSig = sig; office.sync(list, ui.sel); }
+            // 排練室常常空著：衣櫥共用面板沒人畫會睡，睡著時舊的那支畫人會丟錯 → 有人要畫先叫醒（同 os_raw_mv.js、os_raw_rooms.js）
+            const LE = win.LobbyEmber || window.LobbyEmber;
+            if (list.length && LE && LE.runtime && !rehWaking) {
+                rehWaking = LE.runtime().then(rt => (rt && rt.asleep && rt.wake ? rt.wake() : null)).catch(e => console.warn('[RAW] 衣櫥叫不醒', e)).finally(() => { rehWaking = null; });
+            }
+            if (sig !== rehSig) { rehSig = sig; (rehWaking || Promise.resolve()).then(() => { if (office && office.impl === 'office' && ui.place === 'rehearsal') office.sync(rehMembers(), ui.sel); }); }
         }
         if (now - lastDraw < (ui.room ? 160 : 100)) return;
         lastDraw = now;

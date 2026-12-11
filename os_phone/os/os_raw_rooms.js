@@ -54,43 +54,22 @@
         c.who = m.name;
         return c;
     }
-    // 宿舍、辦公室現成家具做得出來、規則裡沒有的事：用內容包加。每件的 furn 照小人專案家具目錄（os_room_acts.js 的 CAT）那件家具自己的 acts：
-    //   看電視掛在電視櫃 tvStand 上（doAct 會自己找電視前的沙發坐），不掛沙發，沒電視的房間（辦公室）就不會挑到
-    function lifePack() {
-        const L = NL();
-        if (!L || L.packs().some(p => p.id === 'raw_rooms')) return;
-        const chairs = ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'];
-        L.addPack({ id: 'raw_rooms', name: '素顏企劃房間', kinds: ['tv', 'nap', 'phone', 'write', 'bedPhone', 'brew', 'washDish', 'bench'], acts: {
-            tv: { name: '窩在沙發看電視', furn: 'tvStand', kind: 'tv', cat: 'R', base: 6, dur: 45, fixes: 'bored', fx: { bored: -55, sleepy: 5, hunger: 8 }, card: { mood: 3 },
-                when: { need: 'bored', min: 30, hours: [[13, 23, 1.5]], other: 0.4 }, pers: { lazy: 1.5, nightowl: 1.4, chatty: 1.3, diligent: 0.7 } },
-            napSofa: { name: '沙發橫躺小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 35, asleep: true, fx: { sleepy: -28, bored: -10 }, card: { sta: 6 },
-                when: { need: 'sleepy', min: 25, hours: [[11, 18, 1.2]], other: 0.1 }, pers: { lazy: 1.8, perfect: 0.6, diligent: 0.6 } },
-            deskPhone: { name: '坐在書桌滑手機', furn: 'deskChair', kind: 'phone', cat: 'R', base: 5, dur: 20, fixes: 'social', fx: { bored: -30, social: -25 }, card: { mood: 1 },
-                when: { need: 'bored', min: 20 }, pers: { chatty: 1.5, lazy: 1.3, diligent: 0.7 } },
-            diary: { name: '寫手帳', furn: 'deskChair', kind: 'write', cat: 'W', base: 2, dur: 20, fx: { bored: -25 }, card: { mood: 2 },
-                when: { need: 'bored', min: 25, hours: [[20, 24, 1.3]], other: 0.5 }, pers: { perfect: 1.6, diligent: 1.4, quirky: 1.3, lazy: 0.5 } },
-            bedPhone: { name: '躺在床上滑手機', furn: 'singleBed', kind: 'bedPhone', cat: 'R', base: 5, dur: 25, fixes: 'social', fx: { bored: -35, social: -20, sleepy: 4 },
-                when: { need: 'bored', min: 15, hours: [[21, 2, 1.8]], other: 0.3 }, pers: { nightowl: 1.8, lazy: 1.5, perfect: 0.6 } },
-            brew: { name: '泡咖啡', furn: 'kitchenCounter', kind: 'brew', base: 4, dur: 8, fx: { sleepy: -10, bored: -8 },
-                when: { hours: [[7, 11, 2], [14, 17, 1.4]], other: 0.3 }, pers: { foodie: 1.4, nightowl: 1.3 } },
-            dishes: { name: '洗碗收拾', furn: 'kitchenCounter', kind: 'washDish', cat: 'W', base: 3, dur: 10, fx: { bored: -5 }, card: { sta: -2 },
-                pers: { diligent: 1.8, perfect: 1.6, honest: 1.3, lazy: 0.3 } },
-            benchSit: { name: '坐著跟大家聊天', furn: chairs, kind: 'bench', cat: 'R', base: 8, dur: 30, fixes: 'social', fx: { bored: -15, social: -40 }, card: { sta: 2, mood: 2 },
-                when: { hours: [[10, 19, 1.5]], other: 0.2 }, pers: { chatty: 1.8, showoff: 1.4, timid: 0.6 } },
-        } });
-    }
+    // 12-12：以前這裡掛了一包自己寫的事（看電視、沙發小睡、書桌滑手機、寫手帳、床上滑手機、泡咖啡、洗碗、辦公椅坐著聊天），
+    //   動作在小人專案家具目錄（os_room_acts.js 的 CAT）都有，條件是這邊自己編的（看電視還掛錯在沙發上）→ 整包拿掉。
+    //   挑事只剩 NpcLife 內建那份；CAT 的動作怎麼接進 NpcLife 還沒有現成接法，等定了再接
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
     const atWork = (min) => { const h = hourOf(min); return h >= WORK[0] && h < WORK[1]; };
-    // ── 上班時間去哪：照課表那一天（過日子的鐘一天＝課表一格，0～5＝週一～六，6＝週日全放假）
-    //   上課（聲樂、舞蹈、魅力）→ 排練室；通告、錄 Demo、拍 MV → 出門；休息 → 留宿舍；企劃、見面、請求 → 辦公室。
+    // ── 上班時間去哪：照課表那一天（過日子的鐘一天＝課表一格，0～5＝週一～六，6＝週日休整）
+    //   上課（聲樂、舞蹈、魅力）→ 排練室；通告、錄 Demo、拍 MV → 出門；休息 → 留宿舍；企劃、見面、請求 → 辦公室（照 OS_RAW.slotInfo 的 kind）。
+//   上班時段 WORK（10～19 點）是這支自己定的，課表本身沒有鐘點
     //   以前上班時間一律全團進辦公室、排練室一律全團都在＝不管點哪間都是全員集合
     const WD = ['一', '二', '三', '四', '五', '六', '日'];
     const weekdayOf = (min) => ((Math.floor(min / 1440) % 7) + 7) % 7;
     const RAW = () => win.OS_RAW || window.OS_RAW;
     function slotOf(m, min) {
         const wd = weekdayOf(min);
-        if (wd === 6) return { kind: 'rest', name: '週日放假' };
+        if (wd === 6) return { kind: 'rest', name: '週日休整' };   // 規則層 endWeek 把全團 doing 設成「週日休整」；週日外出 goOut 是經紀人自己出門，不帶團員
         const sid = m.sched && m.sched[wd], r = RAW();
         const info = r && r.slotInfo ? r.slotInfo(sid) : { kind: 'rest', name: '休息' };
         return { kind: info.kind || 'rest', name: info.name || '休息' };
@@ -110,7 +89,7 @@
         const n = /^dormRoom(\d+)$/.exec(loc); if (n) return 'dorm_bed_' + n[1];
         return 'out';
     }
-    const LOC_NAME = { dormCommon: '客廳', dormShower: '淋浴間', rehearsal: '排練室', out: '出門' };
+    const LOC_NAME = { dormCommon: '客廳', dormShower: '淋浴間', rehearsal: '排練室', job: '外出', out: '出門' };
     const locName = (loc) => { if (/^office/.test(loc)) return '辦公室'; const n = /^dormRoom(\d+)$/.exec(loc); return n ? n[1] + ' 號房' : LOC_NAME[loc] || ''; };
     // 遊戲時鐘：只在看著房間時走（一次最多補 1 秒，切出去回來不會暴衝）。排練室還是舊的那支在畫，畫面那支照樣每格叫 advance 讓鐘繼續走
     let lastClock = 0;
@@ -192,7 +171,8 @@
             } catch (e) { console.warn('[RAW 房間] 拿不到家具', key, e); }
             return (ROOM_ITEMS[key] = items.map(i => ({ id: i.id, type: i.type })));
         }
-        const bedroomOf = (i) => 'dormRoom' + Math.min(5, Math.floor(i / 2) + 1);   // 跟畫面那支 dormWhere 一樣兩人一間
+        // 住哪間：照隔壁 DORM_HOME 的住宿名單（st.dorm.residents＝全團照順序，PER_ROOM 人一間，最多 MAX_ROOMS 間）
+        const bedroomOf = (i) => { const DH = W().DORM_HOME || {}; return 'dormRoom' + Math.min(DH.MAX_ROOMS || 5, Math.floor(i / (DH.PER_ROOM || 2)) + 1); };
         function placesFor(m, i, min) {
             const sp = schedPlace(m, min);
             if (sp === 'office') { const lv = opts.officeLevel ? opts.officeLevel() : (/^office/.test(viewKey || '') ? +viewKey.slice(6) : 1); return ['office' + lv]; }
@@ -208,12 +188,13 @@
         function lifeTick() {
             const L = NL();
             if (!L || !H) return;
-            if (!CAN) CAN = ['lie', 'bench'].concat(Object.keys(H.AIDS || {})).filter(k => !SKIP.has(k));
-            lifePack();
+            // 做得出來的動作＝隔壁家具目錄 CAT 每件家具的 acts／act（扣掉 SKIP）
+            if (!CAN) { const ks = new Set(); (H.CAT || []).forEach(c => { (c.acts || []).forEach(a => ks.add(a[0])); if (c.act) ks.add(c.act); }); CAN = [...ks].filter(k => !SKIP.has(k)); }
             const S = lifeState(), min = Math.floor(S.min), busy = {};
             let moved = false;
             members.forEach((m, i) => {
                 const c = cardOf(m), keys = placesFor(m, i, min);
+                if (c.life && c.life.cur && !L.act(c.life.cur.id)) c.life.cur = null;   // 存檔裡正在做的事已經沒有了（12-12 拿掉的那包）：丟掉重挑，不然 NpcLife 收尾那步每格丟錯
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine) delete b[mine];
                 let cur;
