@@ -3955,7 +3955,7 @@
             const cells = [...meta.querySelectorAll('.vncc-cell')];
             const hit = cells.find(c => (c.querySelector('.vncc-cell-k') || {}).textContent === 'BGM');
             if (hit) { hit.querySelector('.vncc-cell-v').textContent = id; return; }
-            meta.insertAdjacentHTML('beforeend', '<div class="vncc-cell"><span class="vncc-cell-k">BGM</span><span class="vncc-cell-v">' + this._ccEsc(id) + '</span></div>');
+            meta.insertAdjacentHTML('beforeend', '<div class="vncc-cell" data-k="bgm"><span class="vncc-cell-k">BGM</span><span class="vncc-cell-v">' + this._ccEsc(id) + '</span></div>');
         },
         _showChapterCard: function(d) {
             const el = document.getElementById('vn-chapter-card');
@@ -3980,11 +3980,12 @@
             if (meta) {
                 meta.innerHTML = [['Protagonist', d.who], ['Location', d.where], ['BGM', d.bgm]]
                     .filter(c => c[1])
-                    .map(c => '<div class="vncc-cell"><span class="vncc-cell-k">' + this._ccEsc(c[0]) +
+                    .map(c => '<div class="vncc-cell" data-k="' + c[0].toLowerCase() + '"><span class="vncc-cell-k">' + this._ccEsc(c[0]) +
                               '</span><span class="vncc-cell-v">' + this._ccEsc(c[1]) + '</span></div>')
                     .join('');
             }
             this._ccSkin();
+            this._ccLayout();
             el.classList.remove('hidden');
             this._ccOpen = true;
             // 🚨 對話框要明確收起來：hideOverlays() 每次推進都把 text-panel-wrapper 設回 block，
@@ -3996,11 +3997,9 @@
             if (wrap) wrap.style.display = 'none';
             return true;
         },
-        // 🎨 跟著劇情主題走：主題是「一段自由 CSS」（vn_theme），作者/AI 寫的多半只針對
-        //    #text-panel 那幾個選擇器 —— 卡片若自己一套顏色，換了主題就只有對話框變、卡片還是舊皮。
-        //    → 開卡前把對話框「當下實際算出來的皮」抄過來：底、字色、框線、圓角、陰影、字體。
-        //    #text-panel 有三態(char/nar/inner)，取 nar-mode（敘述者聲音，語氣最接近章節卡）。
-        //    主題想單獨設計這張卡 → 在自訂 CSS 裡對 #vncc-box 寫規則並加 !important 即可蓋過。
+        // 🎨 卡片沒有框（字直接疊在背景上），所以不抄對話框的底、框線、陰影，也不抄字色——
+        //    淺色主題的對話框字是深色，抄過來疊在背景的暗影上會看不見。只抄字型，換主題時字型跟著變。
+        //    主題想單獨設計這張卡 → 在自訂 CSS 裡對 #vncc-box 或裡面的字寫規則並加 !important。
         _ccSkin: function() {
             try {
                 const panel = document.getElementById('text-panel');
@@ -4008,29 +4007,23 @@
                 if (!panel || !box) return;
                 const had = panel.className;
                 panel.className = 'nar-mode';                     // 同步借用，讀完立刻還原、畫面不會閃
-                const cs = getComputedStyle(panel);
-                const skin = {
-                    background: cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : cs.backgroundColor,
-                    backgroundColor: cs.backgroundColor,
-                    border: cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor,
-                    borderRadius: cs.borderRadius,
-                    boxShadow: cs.boxShadow,
-                    color: cs.color,
-                    fontFamily: cs.fontFamily,
-                    backdropFilter: cs.backdropFilter,
-                };
+                const font = getComputedStyle(panel).fontFamily;
                 panel.className = had;
-                if (skin.background && skin.background !== 'none') box.style.backgroundImage = skin.background;
-                if (skin.backgroundColor) box.style.backgroundColor = skin.backgroundColor;
-                if (skin.border && !/^0px/.test(skin.border)) box.style.border = skin.border;
-                if (skin.borderRadius) box.style.borderRadius = skin.borderRadius;
-                if (skin.boxShadow && skin.boxShadow !== 'none') box.style.boxShadow = skin.boxShadow;
-                // 字色走 CSS 變數：卡片裡每個字都寫 var(--text-color, …)，設在盒子上就整張跟著翻，
-                // 不會像直接設 color 那樣被子元素自己的宣告蓋掉（換淺色主題時標題才不會白底白字）
-                if (skin.color) box.style.setProperty('--text-color', skin.color);
-                if (skin.fontFamily) box.style.fontFamily = skin.fontFamily;
-                if (skin.backdropFilter && skin.backdropFilter !== 'none') box.style.backdropFilter = skin.backdropFilter;
-            } catch (e) { /* 讀不到就用 CSS 裡的預設皮，不影響出場 */ }
+                if (font) box.style.fontFamily = font;
+            } catch (e) { /* 讀不到就用 CSS 裡的預設字型，不影響出場 */ }
+        },
+        // 🎬 排法：下方置中 b（預設）／左側片頭 a／右側直排 c，存在劇情設定 VN_Settings.data.ccLayout；
+        //    演出動畫關掉（大廳設置 aurelia_reveal_fx＝'0'）就不演進場，直接定在最後的樣子
+        CC_LAYOUTS: ['b', 'a', 'c'],
+        _ccLayout: function() {
+            const el = document.getElementById('vn-chapter-card');
+            if (!el) return;
+            let k = 'b';
+            try { const S = window.VN_Settings; if (S) { if (S.ensure) S.ensure(); if (S.data && this.CC_LAYOUTS.includes(S.data.ccLayout)) k = S.data.ccLayout; } } catch (e) {}
+            this.CC_LAYOUTS.forEach(x => el.classList.toggle('vncc-' + x, x === k));
+            let still = false;
+            try { still = localStorage.getItem('aurelia_reveal_fx') === '0'; } catch (e) {}
+            el.classList.toggle('vncc-still', still);
         },
         closeChapterCard: function() {
             const el = document.getElementById('vn-chapter-card');

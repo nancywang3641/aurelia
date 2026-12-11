@@ -2613,92 +2613,216 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 /* ═══════════════════════════════════════════════════════════════
    📖 章節卡（內建固定版型）
    <ChapterCard> 是 prompt 規定每輪必出的結構，所以做成內建、不靠煉丹爐。
-   視覺刻意跟對話框同源：底、字色、主色、襯線字都吃同一組主題變數，
-   在應用工坊換劇情主題時兩邊一起變，不會只換了對話框、卡片還是舊皮。
+   沒有框：字直接疊在這章的背景和立繪上，靠 #vn-chapter-card 自己那層漸層陰影托字，
+   畫面先看到人和地方，再看到字。三種排法用同一份 DOM，class 掛在 #vn-chapter-card：
+     .vncc-b 下方置中（預設）／.vncc-a 左側片頭／.vncc-c 右側直排章名
+   哪一種由劇情→畫面與聲音的「章節開場」選（VN_Settings.data.ccLayout）。
+   字色不吃 --text-color（那顆是台詞顏色，玩家可能調成深色），用自己的 --vncc-ink；
+   金色吃 --gold、字型吃對話框當下的字型（_ccSkin 只抄字型）。
    自訂 VN 組件優先——做了組件就由組件接管，這張不出場。
    ═══════════════════════════════════════════════════════════════ */
 #vn-chapter-card {
+    --vncc-ink: #f4ecdc;
+    --vncc-sub: rgba(244, 236, 220, 0.82);
+    --vncc-shade: 6, 5, 4;
+    --vncc-glow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.55);
     position: absolute; inset: 0; z-index: 60;
-    display: flex; align-items: center; justify-content: center;
-    padding: 24px;
-    background: rgba(0, 0, 0, 0.55);
-    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-    animation: vnccIn 0.35s ease both;
+    display: flex; align-items: flex-end; justify-content: center;
+    box-sizing: border-box;
+    padding: 24px 6vw max(34px, calc(env(safe-area-inset-bottom, 0px) + 22px));
+    /* 由下往上淡掉：字落在最暗那段，人的臉和背景上半留給畫面 */
+    background: linear-gradient(to top,
+        rgba(var(--vncc-shade), 0.9) 0%, rgba(var(--vncc-shade), 0.78) 24%,
+        rgba(var(--vncc-shade), 0.42) 46%, rgba(var(--vncc-shade), 0) 66%);
+    animation: vnccIn 0.5s ease both;
 }
 #vn-chapter-card.hidden { display: none; }
 @keyframes vnccIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vnccUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
 #vncc-box {
-    width: 100%; max-width: 520px;
+    width: 100%; max-width: 760px;
     box-sizing: border-box;
-    padding: 38px 42px 32px;
+    padding: 0;
     text-align: center;
-    border-radius: 4px;
-    /* ← 跟 #text-panel.nar-mode 同一個底 */
-    background: var(--vn-dialog-bg, linear-gradient(180deg, rgba(12,12,16,0.88) 0%, rgba(4,4,6,0.95) 100%));
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
-    -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px);
-    animation: vnccRise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    color: var(--vncc-ink);
+    text-shadow: var(--vncc-glow);
+    background: none; border: 0; border-radius: 0; box-shadow: none;
 }
-@keyframes vnccRise { from { transform: translateY(14px); } to { transform: translateY(0); } }
+#vncc-box > * { animation: vnccUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#vncc-story   { animation-delay: 0.08s !important; }
+#vncc-num     { animation-delay: 0.14s !important; }
+#vncc-rule    { animation-delay: 0.14s !important; }
+#vncc-title   { animation-delay: 0.22s !important; }
+#vncc-preface { animation-delay: 0.34s !important; }
+#vncc-meta    { animation-delay: 0.42s !important; }
+#vncc-enter   { animation-delay: 0.52s !important; }
+/* 演出動畫關掉（大廳設置）或系統要求減少動態：直接定在最後的樣子 */
+#vn-chapter-card.vncc-still, #vn-chapter-card.vncc-still #vncc-box > * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+    #vn-chapter-card, #vncc-box > * { animation: none !important; }
+}
 
 #vncc-story {
-    font-family: var(--font-classic); font-size: 0.8rem;
-    letter-spacing: 4px; color: var(--text-color, #b8b4ac); opacity: 0.55;
-    margin-bottom: 22px;
+    font-family: var(--font-classic); font-size: 0.82rem;
+    letter-spacing: 4px; color: var(--vncc-sub);
+    margin-bottom: 14px;
 }
+#vncc-story:empty { display: none; }
 #vncc-num {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
     font-family: var(--font-classic); font-size: 0.82rem;
     letter-spacing: 5px; color: var(--gold, #d4af37);
     text-transform: uppercase; margin-bottom: 10px;
 }
+#vncc-num:empty { display: none; }
+#vncc-num::before, #vncc-num::after {
+    content: ''; width: 46px; height: 1px; flex: none;
+    background: var(--gold, #d4af37); opacity: 0.7; box-shadow: none;
+}
 #vncc-title {
-    font-family: var(--font-classic); font-size: 2rem; font-weight: 700;
-    letter-spacing: 4px; color: var(--text-color, #f0e8d0); line-height: 1.3;
+    font-family: var(--font-classic); font-weight: 700;
+    font-size: clamp(1.7rem, 3.4vw, 2.6rem);
+    letter-spacing: 4px; line-height: 1.3;
+    color: var(--vncc-ink);
+    text-wrap: balance;
 }
-#vncc-rule {
-    width: 46px; height: 1px; margin: 20px auto;
-    background: var(--gold, #d4af37); opacity: 0.5;
-}
+/* 下方置中時章號兩邊已經有金線，這條短線只給另外兩種排法 */
+#vncc-rule { display: none; width: 46px; height: 1px; margin: 16px 0; background: var(--gold, #d4af37); opacity: 0.75; }
 #vncc-preface {
-    font-size: 0.95rem; font-style: italic; line-height: 1.9;
-    color: var(--text-color, #b8b4ac); opacity: 0.78;
-    margin-bottom: 26px;
+    max-width: 640px; margin: 14px auto 0;
+    font-size: 1rem; line-height: 1.85; letter-spacing: 0.5px;
+    color: var(--vncc-ink);
+    /* 摘要太長只顯示四行，不把整張往上撐 */
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 #vncc-preface:empty { display: none; }
 
-#vncc-meta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 28px; }
+/* 主角｜地點｜BGM 一行，中間細直線隔開；標籤字只在左側片頭顯示 */
+#vncc-meta {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+    row-gap: 4px; margin-top: 14px;
+    font-size: 0.86rem; color: var(--vncc-sub);
+}
 #vncc-meta:empty { display: none; }
-.vncc-cell {
-    min-width: 92px; padding: 9px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 3px;
-    background: rgba(255, 255, 255, 0.03);
-}
+.vncc-cell { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 14px; border: 0; background: none; min-width: 0; }
+.vncc-cell + .vncc-cell { border-left: 1px solid rgba(244, 236, 220, 0.38); }
 .vncc-cell-k {
-    display: block; font-family: var(--font-classic); font-size: 0.6rem;
-    letter-spacing: 2px; text-transform: uppercase;
-    color: var(--text-color, #b8b4ac); opacity: 0.45; margin-bottom: 4px;
+    display: none;
+    font-family: var(--font-classic); font-size: 0.64rem;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--vncc-sub); opacity: 0.75;
 }
-.vncc-cell-v { display: block; font-size: 0.85rem; color: var(--text-color, #e8e4dc); }
+.vncc-cell-v { display: inline; color: var(--vncc-ink); }
+.vncc-cell[data-k="bgm"] .vncc-cell-v::before { content: '♪ '; color: var(--gold, #d4af37); }
 
 #vncc-enter {
-    padding: 12px 42px; cursor: pointer;
-    font-family: var(--font-classic); font-size: 0.9rem; letter-spacing: 3px;
-    color: var(--gold, #d4af37); background: transparent;
-    border: 1px solid var(--gold, #d4af37); border-radius: 2px;
-    transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+    display: inline-flex; align-items: center; gap: 12px;
+    min-height: 44px; margin-top: 20px; padding: 6px 6px 4px;
+    cursor: pointer;
+    font-family: var(--font-classic); font-size: 1.05rem; letter-spacing: 5px;
+    color: var(--gold, #d4af37); text-shadow: var(--vncc-glow);
+    background: none; border: 0; border-bottom: 1px solid var(--gold, #d4af37); border-radius: 0;
+    transition: color 0.25s, letter-spacing 0.25s, text-shadow 0.25s;
 }
-#vncc-enter:hover {
-    background: var(--gold, #d4af37); color: #0a0a0c;
-    box-shadow: 0 0 18px rgba(212, 175, 55, 0.35);
+#vncc-enter::after { content: '→'; letter-spacing: 0; font-family: var(--font-sans, sans-serif); transition: transform 0.25s; }
+#vncc-enter:hover, #vncc-enter:focus-visible {
+    color: var(--gold-light, #f3e5ab); outline: none;
+    text-shadow: 0 0 12px rgba(212, 175, 55, 0.55), var(--vncc-glow);
 }
+#vncc-enter:hover::after, #vncc-enter:focus-visible::after { transform: translateX(4px); }
+
+/* ── 左側片頭：章名分兩行、靠左，左邊那半壓暗 ── */
+#vn-chapter-card.vncc-a {
+    align-items: center; justify-content: flex-start;
+    padding-left: max(28px, 7vw);
+    background:
+        linear-gradient(to right, rgba(var(--vncc-shade), 0.86) 0%, rgba(var(--vncc-shade), 0.66) 30%,
+                                  rgba(var(--vncc-shade), 0.22) 50%, rgba(var(--vncc-shade), 0) 64%),
+        linear-gradient(to top, rgba(var(--vncc-shade), 0.45) 0%, rgba(var(--vncc-shade), 0) 30%);
+}
+.vncc-a #vncc-box { max-width: 460px; text-align: left; }
+.vncc-a #vncc-num { justify-content: flex-start; margin-bottom: 0; }
+.vncc-a #vncc-num::before, .vncc-a #vncc-num::after { display: none; }
+.vncc-a #vncc-rule { display: block; }
+.vncc-a #vncc-title { font-size: clamp(2rem, 4.2vw, 3.1rem); line-height: 1.25; letter-spacing: 6px; }
+.vncc-a #vncc-preface { margin: 18px 0 0; }
+.vncc-a #vncc-meta { flex-direction: column; align-items: flex-start; margin-top: 18px; }
+.vncc-a .vncc-cell { padding: 0; border: 0; }
+.vncc-a .vncc-cell-k { display: inline-block; min-width: 122px; }
+.vncc-a .vncc-cell[data-k="bgm"] .vncc-cell-v::before { content: none; }
+
+/* ── 右側直排：章名豎著站在右邊，摘要和入口在左下 ── */
+#vn-chapter-card.vncc-c {
+    align-items: stretch; justify-content: stretch;
+    padding: max(64px, 9vh) max(28px, 6vw) max(34px, calc(env(safe-area-inset-bottom, 0px) + 22px));
+    background:
+        linear-gradient(to left, rgba(var(--vncc-shade), 0.78) 0%, rgba(var(--vncc-shade), 0.5) 22%, rgba(var(--vncc-shade), 0) 40%),
+        linear-gradient(to top, rgba(var(--vncc-shade), 0.86) 0%, rgba(var(--vncc-shade), 0.55) 22%, rgba(var(--vncc-shade), 0) 42%);
+}
+.vncc-c #vncc-box {
+    max-width: none; height: 100%;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+    text-align: left;
+}
+.vncc-c #vncc-story, .vncc-c #vncc-num, .vncc-c #vncc-rule, .vncc-c #vncc-title { grid-column: 2; justify-self: end; text-align: right; }
+.vncc-c #vncc-story { grid-row: 1; }
+.vncc-c #vncc-num { grid-row: 2; margin-bottom: 0; }
+.vncc-c #vncc-num::before, .vncc-c #vncc-num::after { display: none; }
+.vncc-c #vncc-rule { grid-row: 3; display: block; width: 84px; }
+.vncc-c #vncc-title {
+    grid-row: 4; align-self: start;
+    writing-mode: vertical-rl; text-orientation: mixed;
+    font-size: clamp(2rem, 4.4vw, 3.2rem); letter-spacing: 0.18em; line-height: 1.5;
+    max-height: 100%; text-wrap: wrap;
+}
+.vncc-c #vncc-preface, .vncc-c #vncc-meta, .vncc-c #vncc-enter { grid-column: 1 / -1; justify-self: start; }
+.vncc-c #vncc-preface { grid-row: 5; margin: 16px 0 0; max-width: 620px; }
+.vncc-c #vncc-meta { grid-row: 6; justify-content: flex-start; }
+.vncc-c .vncc-cell:first-child { padding-left: 0; }
+.vncc-c #vncc-enter { grid-row: 7; }
 
 @media (max-width: 600px) {
-    #vncc-box { padding: 30px 24px 26px; }
-    #vncc-title { font-size: 1.6rem; letter-spacing: 3px; }
-    #vncc-preface { font-size: 0.9rem; }
-    .vncc-cell { min-width: 80px; padding: 8px 12px; }
+    #vn-chapter-card {
+        padding: 20px 20px max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px));
+        background: linear-gradient(to top,
+            rgba(var(--vncc-shade), 0.92) 0%, rgba(var(--vncc-shade), 0.82) 30%,
+            rgba(var(--vncc-shade), 0.45) 52%, rgba(var(--vncc-shade), 0) 72%);
+    }
+    #vncc-title { font-size: 1.7rem; letter-spacing: 3px; }
+    #vncc-preface { font-size: 0.92rem; line-height: 1.75; }
+    #vncc-meta { font-size: 0.8rem; }
+    .vncc-cell { padding: 0 10px; }
+    /* 手機直的放不下左半邊：左側片頭改成貼在下面、靠左 */
+    #vn-chapter-card.vncc-a { align-items: flex-end; padding-left: 20px;
+        background: linear-gradient(to top,
+            rgba(var(--vncc-shade), 0.92) 0%, rgba(var(--vncc-shade), 0.8) 34%,
+            rgba(var(--vncc-shade), 0.42) 56%, rgba(var(--vncc-shade), 0) 76%); }
+    .vncc-a #vncc-title { font-size: 2rem; }
+    .vncc-a .vncc-cell-k { min-width: 106px; }
+    /* 手機右上三顆鈕直排到約 160px，故事名和章號從它們下面開始 */
+    #vn-chapter-card.vncc-c { padding: 172px 20px max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px)); }
+    .vncc-c #vncc-title { font-size: 2rem; }
+}
+/* 手機橫拿這種矮畫面：字收小、摘要兩行、陰影往上多鋪一點；直排章名站不下，改成橫的靠右 */
+@media (max-height: 520px) {
+    #vn-chapter-card, #vn-chapter-card.vncc-a {
+        align-items: flex-end; padding-top: 64px;
+        background: linear-gradient(to top,
+            rgba(var(--vncc-shade), 0.92) 0%, rgba(var(--vncc-shade), 0.8) 40%,
+            rgba(var(--vncc-shade), 0.45) 68%, rgba(var(--vncc-shade), 0) 92%);
+    }
+    #vncc-story { margin-bottom: 4px; }
+    #vncc-num { margin-bottom: 4px; }
+    #vncc-title, .vncc-a #vncc-title { font-size: 1.55rem; line-height: 1.25; }
+    #vncc-rule, .vncc-a #vncc-rule { margin: 8px 0; }
+    #vncc-preface, .vncc-a #vncc-preface, .vncc-c #vncc-preface { margin-top: 8px; -webkit-line-clamp: 2; font-size: 0.9rem; line-height: 1.65; }
+    #vncc-meta, .vncc-a #vncc-meta { margin-top: 8px; }
+    .vncc-a #vncc-meta { flex-direction: row; }
+    .vncc-a .vncc-cell { padding: 0 12px 0 0; }
+    .vncc-a .vncc-cell-k { display: none; }
+    #vncc-enter { margin-top: 8px; }
+    .vncc-c #vncc-title { writing-mode: horizontal-tb; align-self: end; letter-spacing: 4px; font-size: 1.55rem; line-height: 1.25; }
 }
 
 /* 💳 掃碼付款卡（內建固定樣式 [QrPay|…]）：顯示在共用彈窗裡，置中由彈窗外框負責 */

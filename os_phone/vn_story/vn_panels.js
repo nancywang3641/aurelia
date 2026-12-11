@@ -217,6 +217,9 @@
                         color('台詞', 'gs-text-color') + color('心聲', 'gs-inner-color') + color('名字', 'gs-name-color') + '</span></div>' +
                       '<div class="asw-row asw-row-end"><button type="button" class="asw-btn" data-vnset="reset-colors">還原預設顏色</button></div>' +
                     '</section>' +
+                    '<section class="asw-group"><h3 class="asw-group-title">章節開場</h3>' +
+                      chips('章名和摘要擺哪', 'gs-cc-layout') +
+                    '</section>' +
                     '<div class="asw-note"><b class="asw-note-title">拉桿後立刻生效</b>修改後立即套用，不需保存。</div>' +
                   '</div>' +
                   '<div class="asw-col">' +
@@ -238,12 +241,32 @@
             this._applyColors();   // 預覽那句的顏色吃的是整頁的 --text-color／--em-color／--name-color；沒進過劇情時還沒設過
             this._syncUI();
             this.renderWorldQuick();
+            this.renderCcLayout();
             const on = (id, fn) => { const el = box.querySelector('#' + id); if (el) el.addEventListener('input', () => fn.call(this, el.value)); };
             on('gs-font-size', this.applyFontSize); on('gs-tw-speed', this.applyTwSpeed); on('gs-danmu-speed', this.applyDanmuSpeed);
             on('gs-bgm-vol', this.applyBgmVol); on('gs-sfx-vol', this.applySfxVol); on('gs-tts-vol', this.applyTtsVol);
             on('gs-text-color', this.applyTextColor); on('gs-inner-color', this.applyInnerColor); on('gs-name-color', this.applyNameColor);
             const rst = box.querySelector('[data-vnset="reset-colors"]');
             if (rst) rst.addEventListener('click', () => this.resetColors());
+        },
+
+        // 🎬 每章開頭那張章節卡的排法（vn_core.js 的 _ccLayout 讀 data.ccLayout）；卡片正開著就當場換
+        CC_LAYOUT_OPTS: [['b', '下方置中'], ['a', '左側片頭'], ['c', '右側直排']],
+        renderCcLayout: function() {
+            const box = document.getElementById('gs-cc-layout');
+            if (!box) return;
+            const cur = this.CC_LAYOUT_OPTS.some(o => o[0] === this.data.ccLayout) ? this.data.ccLayout : 'b';
+            box.replaceChildren(...this.CC_LAYOUT_OPTS.map(([k, label]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'asw-chip' + (k === cur ? ' is-on' : '');
+                b.textContent = label;
+                b.onclick = () => {
+                    this.data.ccLayout = k; this.save(); this.renderCcLayout();
+                    if (window.VN_Core && window.VN_Core._ccLayout) window.VN_Core._ccLayout();
+                };
+                return b;
+            }));
         },
 
         // 🌍 世界題材／BGM／音效增補快捷（取代原本「開啟應用」那顆鈕，2026-09-16）
