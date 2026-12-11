@@ -1663,6 +1663,13 @@
         if (btn.classList.contains('rsd-pl-btn')) { btn.innerHTML = S.fa(on ? 'fa-pause' : 'fa-play'); btn.setAttribute('aria-label', on ? '暫停' : '播放'); }
         else btn.innerHTML = S.fa(on ? 'fa-pause' : 'fa-play') + (on ? '暫停' : '播放');
     }
+    // CD 盒右下那塊控制板（12-11）：一格一顆鈕、亮的那顆（不是 is-ghost）佔兩格；剩下的格子補暗掉的空鍵，排滿三欄、至少兩排，看起來才像一整塊打擊墊
+    function padFill(html) {
+        let n = 0;
+        String(html).replace(/class="rsd-go([^"]*)"/g, (m, c) => { n += /is-ghost/.test(c) ? 1 : 2; return m; });
+        const want = Math.max(6, Math.ceil(n / 3) * 3);
+        return '<i class="rsd-pad-off" aria-hidden="true"></i>'.repeat(Math.max(0, want - n));
+    }
     function act5(blob, saved, back) {
         setAct(5);
         S.five = { blob, saved };
@@ -1688,7 +1695,7 @@
   ${S.url ? `<audio data-s="audio" src="${S.url}" preload="auto"></audio>${playerHtml()}` : r.suno ? sunoFrame(r.suno) : '<p class="rsd-nofile">這首的錄音檔不在這台裝置上。</p>'}</div>${pols[1]}</div>
   ${ly ? lyricsBox(ly, song) : ''}
   ${saved ? '' : `<div class="rsd-row">${hearBtn}${btns}</div>`}
-</div>${saved ? `<button type="button" class="rsd-backbtn" data-go="drawer">${S.fa('fa-arrow-left')}回抽屜</button><nav class="rsd-rail" aria-label="這張唱片">${hearBtn}${btns}</nav>` : ''}`);
+</div>${saved ? `<button type="button" class="rsd-backbtn" data-go="drawer">${S.fa('fa-arrow-left')}回抽屜</button><nav class="rsd-rail" aria-label="這張唱片">${hearBtn}${btns}${padFill(hearBtn + btns)}</nav>` : ''}`);
         bindPlayer();
         if (ly) { followLyrics(); bindLyrStep(); }
         paintPols();

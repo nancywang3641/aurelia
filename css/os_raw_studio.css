@@ -835,16 +835,45 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-backbtn > i { color: var(--rawa-gold); }
 .rsd-backbtn:hover { border-color: var(--rawa-gold); color: #fff3dc; background: #3a2140f2; }
 .rsd-backbtn:active { scale: .96; }
-.rsd-rail { position: absolute; right: 22px; top: 50%; translate: 0 -50%; z-index: 6; display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 210px; }
-.rsd-rail .rsd-go { min-height: 46px; padding: 6px 16px; font-size: 15px; justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rsd-rail .rsd-go > i { flex: none; width: 18px; text-align: center; }
+/* 唱片能做的事＝右下角一塊打擊墊控制板（12-11 改）：方格鍵、每顆一個燈色，亮著的主鈕佔兩格，空格是暗掉的鍵；
+   TRI 那句話的框右邊讓出控制板的寬，兩個不疊。手機：控制板放不下，改成 TRI 上面一排橫的鍵，多了左右滑 */
+.rsd-rail { position: absolute; right: 22px; bottom: -130px; z-index: 6; width: 372px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 30px 14px 14px; border-radius: 18px; background: linear-gradient(180deg, #2a1830, #150b17); border: 1px solid #f0cc8b40; box-shadow: inset 0 1px 0 #ffffff17, inset 0 -2px 0 #0008, 0 18px 40px #000b; }
+.rsd-rail::before { content: ""; position: absolute; left: 18px; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: #f0cc8b; box-shadow: 0 0 6px #f0cc8b, 13px 0 0 #7fd6e0, 26px 0 0 #f3a6c8, 39px 0 0 #3b2a40, 52px 0 0 #3b2a40; }
+.rsd-rail::after { content: ""; position: absolute; right: 18px; top: 12px; width: 60px; height: 6px; border-radius: 3px; background: repeating-linear-gradient(90deg, #ffffff1c 0 2px, transparent 2px 6px); }
+.rsd-rail .rsd-go, .rsd-pad-off { --led: #f0cc8b; aspect-ratio: 1.08; min-height: 0; border-radius: 10px; box-shadow: 0 3px 0 #0a050b, 0 6px 12px #0007; }
+.rsd-rail .rsd-go { flex-direction: column; justify-content: center; gap: 7px; padding: 8px 6px; font-size: 14px; letter-spacing: .04em; line-height: 1.25; text-align: center; white-space: normal; overflow: hidden; color: #fff3dc;
+    background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--led) 26%, #2b1a31), #1b0f1e 78%); border: 1px solid color-mix(in srgb, var(--led) 45%, transparent);
+    transition: translate .1s, box-shadow .15s, background .15s; }
+.rsd-rail .rsd-go > i, .rsd-rail .rsd-go > svg { flex: none; font-size: 22px; width: auto; color: var(--led); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--led) 70%, transparent)); }
+.rsd-rail .rsd-go:hover { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--led) 42%, #2b1a31), #24142a 80%); box-shadow: 0 3px 0 #0a050b, 0 0 18px color-mix(in srgb, var(--led) 50%, transparent); }
+.rsd-rail .rsd-go:active { translate: 0 2px; box-shadow: 0 1px 0 #0a050b, 0 0 22px color-mix(in srgb, var(--led) 60%, transparent); }
+.rsd-rail .rsd-go:not(.is-ghost) { grid-column: span 2; aspect-ratio: auto; color: #4a2a14; background: linear-gradient(180deg, #ffe7b3, #e8bd72); border-color: #ffe9bd; box-shadow: 0 3px 0 #9c6b2c, 0 0 22px #f0cc8b80; }
+.rsd-rail .rsd-go:not(.is-ghost) > i, .rsd-rail .rsd-go:not(.is-ghost) > svg { color: #4a2a14; filter: none; }
+.rsd-rail .rsd-go:not(.is-ghost):active { box-shadow: 0 1px 0 #9c6b2c, 0 0 26px #f0cc8b99; }
+.rsd-rail .rsd-go.is-done { opacity: .55; }
+.rsd-rail .rsd-go.is-on { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--led) 55%, #2b1a31), #24142a 80%); }
+.rsd-pad-off { display: block; background: #1b111e; border: 1px solid #ffffff0d; pointer-events: none; }
+.rsd-rail [data-go="board"] { --led: #7fd6e0; }
+.rsd-rail [data-go="mvblock"] { --led: #f3a6c8; }
+.rsd-rail [data-go="mvstory"] { --led: #b9a0ff; }
+.rsd-rail [data-go="mvshoot"] { --led: #8fe3b0; }
+.rsd-rail [data-go="bside"] { --led: #9fc6ff; }
+.rsd-rail [data-go="toss"] { --led: #ff8f8f; }
+.rsd-rail [data-go="hear"], .rsd-rail [data-go="zh"] { --led: #d8c8ff; }
+.rsd:has(.rsd-rail) .rsd-say { right: 420px; }
 @media (max-width: 1180px) {
-    .rsd-rail { width: 176px; right: 12px; }
-    .rsd-rail .rsd-go { font-size: 14px; padding: 6px 12px; }
+    .rsd-rail { width: 312px; right: 12px; gap: 8px; padding: 28px 12px 12px; }
+    .rsd-rail .rsd-go { font-size: 13px; gap: 5px; }
+    .rsd-rail .rsd-go > i, .rsd-rail .rsd-go > svg { font-size: 19px; }
+    .rsd:has(.rsd-rail) .rsd-say { right: 344px; }
 }
 @media (max-width: 860px) {
     .rsd-backbtn { left: 108px; top: -55px; padding: 0 14px 0 12px; font-size: 16px; }
-    .rsd-rail { top: auto; bottom: -42px; translate: none; left: 8px; right: 8px; width: auto; flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .rsd-rail { bottom: -42px; left: 8px; right: 8px; width: auto; display: flex; gap: 8px; padding: 6px; border-radius: 14px; overflow-x: auto; scrollbar-width: none; }
     .rsd-rail::-webkit-scrollbar { display: none; }
-    .rsd-rail .rsd-go { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; }
+    .rsd-rail::before, .rsd-rail::after, .rsd-pad-off { display: none; }
+    .rsd-rail .rsd-go { flex: none; flex-direction: row; aspect-ratio: auto; min-height: 44px; padding: 0 14px; gap: 8px; white-space: nowrap; }
+    .rsd-rail .rsd-go > i, .rsd-rail .rsd-go > svg { font-size: 16px; }
+    .rsd:has(.rsd-rail) .rsd-say { right: 10px; }
 }
+
