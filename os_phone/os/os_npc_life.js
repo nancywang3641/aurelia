@@ -9,6 +9,7 @@
 //   房間裡解決不了的需求（沒廚房、沒廁所、沒事做）頂到快受不了，他會「出門一下」（回傳 away: true，畫面自己決定人不在還是站著）。
 // 家具名（type）、動作名（kind）跟小人專案的房間工作台同一套（tmp/房產空房間/房間工作台.html 的 CAT、room-furniture.js），
 //   房間就是工作台「匯出擺法」那份的 furniture：[{ id, type, parent }]。
+//   房間可以多帶 cat：NpcLife.fromCat(那邊的 CAT) 翻出來的 { 動作名: [家具 type] }，帶了就每件事要哪件家具一律照 CAT 查（12-12）。
 // 生活的東西存在卡片的 life 裡（跟著呼叫端的存檔走）：
 //   { hunger, sleepy, bladder, dirty, bored, social（11-27 加，舊存檔沒有就從 0 起）, t: 算到哪一分鐘, cur: 正在做的事, hands: 上完廁所還沒洗手, wet: 手還濕的, meal: 飯幾點煮好的, up: 剛起床還沒做的事, brPM: 哪一天睡前刷過牙 }
 // 體力、心情用的是大腦卡片上那兩格：睡覺回體力、醒著慢慢掉、睡醒心情往 50 靠。
@@ -347,10 +348,23 @@
         for (const f of list) if (f && types.includes(f.type) && !(busy && busy[f.id])) return f;
         return null;
     }
+    // ── 家具能做什麼照小人專案的家具目錄（os_room_acts.js 的 CAT：每件家具的 acts／act）
+    //   fromCat(CAT) → { 動作名: [家具 type…] }；房間帶 room.cat＝這張表時，每件事要哪件家具一律只看 CAT（照事的 kind 查），
+    //   事自己寫的 furn 不算數。只是翻譯，不改任何事的條件、數字。沒帶 room.cat＝照舊用 furn
+    function fromCat(cat) {
+        const out = {};
+        (cat || []).forEach(c => {
+            if (!c || !c.type) return;
+            const ks = (c.acts || []).map(a => a && a[0]).concat(c.act ? [c.act] : []);
+            ks.forEach(k => { if (!k) return; (out[k] = out[k] || []); if (!out[k].includes(c.type)) out[k].push(c.type); });
+        });
+        return out;
+    }
+    const _want = (a, room) => (room && room.cat && a.kind ? (room.cat[a.kind] || []) : a.furn);
     function _has(room, type) { return ((room && room.furniture) || []).some(f => f && f.type === type); }
     // 這個需求在這個房間、這個畫面解決得了嗎
     function _fixable(need, room, can) {
-        return _fixActs(need).some(id => { const a = _act(id); return (!a.kind || can.includes(a.kind)) && (!a.furn || !!_furn(room, a.furn)); });
+        return _fixActs(need).some(id => { const a = _act(id), w = _want(a, room); return (!a.kind || can.includes(a.kind)) && (!w || !!_furn(room, w)); });
     }
 
     // 這件事現在的倍率和原因；回 null＝現在不會做
@@ -434,7 +448,8 @@
             const a = _act(id);
             if (a.kind && !can.includes(a.kind)) continue;
             let f = null;
-            if (a.furn) { f = _furn(room, a.furn, opts.busy); if (!f && !a.furnOptional) continue; }
+            const want = _want(a, room);
+            if (want) { f = _furn(room, want, opts.busy); if (!f && !a.furnOptional) continue; }
             const r = _mul(id, c, t, room, can);
             if (!r || !(r.m > 0)) continue;
             const pl = _pl(c.pk, id) * _mbtiAct(c, id, a);
@@ -598,5 +613,5 @@
     }
 
     return { NEEDS, URGE, ACTS, READY, PERS_LIFE, PERS_NEED, PERS_SHIFT, NEED_FIX, CFG, urge, newLife, ensure, options, at, run, drop, clock, view,
-        check, addPack, removePack, packs, line, act: _act, ready: _ready, MBTI, MBTI_PK, pkOfMbti: (m) => MBTI_PK[_mbti({ mbti: m })] || null };
+        check, addPack, removePack, packs, line, act: _act, fromCat, ready: _ready, MBTI, MBTI_PK, pkOfMbti: (m) => MBTI_PK[_mbti({ mbti: m })] || null };
 });

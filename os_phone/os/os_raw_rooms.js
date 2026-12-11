@@ -4,7 +4,7 @@
 //   這支不算姿勢、不擺手腳、不切遮擋，只做三件事：
 //     ① 照畫面要看哪間，開一個 home（辦公室 office:1／2／3；宿舍 dorm:DORM_HOME，房型 dormCommon／dormRoomN／dormShower）、把那間的練習生放進去；
 //     ② 過日子（12-10 換掉原本隨機挑家具的小導演）：誰在哪、做什麼照 NpcLife（os_npc_life.js：餓、睏、髒、無聊、想講話＋時間＋個性），
-//        上班時間（遊戲裡 10～19 點）照課表那一天去該去的地方（schedPlace：上課→排練室、通告錄音→出門、休息→宿舍、其他→辦公室），
+//        上班時間（遊戲裡 10～19 點）照課表那一天去該去的地方（schedPlace：上課、加練→排練室；通告、錄音、約見面→出門；休息、請假→宿舍；企劃→辦公室），
 //        其他時間在宿舍，宿舍三間（客廳、自己那間寢室、淋浴間）一起交給規則挑，挑到哪間的家具人就在哪間；
 //        這間只放人在這裡的，要去別間就走到那扇門口離開、從門口進來；接法照 tmp/npc_life_pack/room_life.js（房間工作台的「過日子」LAB）；
 //     ③ 每格 H.frame() → scene.frame → scene.paint 畫到 canvas；宿舍的門做成可點的（換房間，交回畫面那支 onEntry）。
@@ -61,7 +61,7 @@
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
     const atWork = (min) => { const h = hourOf(min); return h >= WORK[0] && h < WORK[1]; };
     // ── 上班時間去哪：照課表那一天（過日子的鐘一天＝課表一格，0～5＝週一～六，6＝週日休整）
-    //   上課（聲樂、舞蹈、魅力）→ 排練室；通告、錄 Demo、拍 MV → 出門；休息 → 留宿舍；企劃、見面、請求 → 辦公室（照 OS_RAW.slotInfo 的 kind）。
+    //   上課（聲樂、舞蹈、魅力）、加練 → 排練室；通告、錄 Demo、拍 MV、約見面 → 出門；休息、請假 → 留宿舍；企劃 → 辦公室（照 OS_RAW.slotInfo 的 kind）。
 //   上班時段 WORK（10～19 點）是這支自己定的，課表本身沒有鐘點
     //   以前上班時間一律全團進辦公室、排練室一律全團都在＝不管點哪間都是全員集合
     const WD = ['一', '二', '三', '四', '五', '六', '日'];
@@ -72,9 +72,12 @@
         if (wd === 6) return { kind: 'rest', name: '週日休整' };   // 規則層 endWeek 把全團 doing 設成「週日休整」；週日外出 goOut 是經紀人自己出門，不帶團員
         const sid = m.sched && m.sched[wd], r = RAW();
         const info = r && r.slotInfo ? r.slotInfo(sid) : { kind: 'rest', name: '休息' };
-        return { kind: info.kind || 'rest', name: info.name || '休息' };
+        // 請求照規則層 runReq 分：請假＝那天在宿舍休息、加練＝自己留下來練一項（REQ_KIND）
+        const kind = info.kind === 'req' && info.req ? (info.req.kind === 'leave' ? 'leave' : 'extra') : info.kind;
+        return { kind: kind || 'rest', name: info.name || '休息' };
     }
-    const SLOT_PLACE = { train: 'rehearsal', job: 'job', demo: 'job', rest: 'dorm', proj: 'office', req: 'office', meet: 'office' };
+    // 約見面（runMeet）＝帶一位練習生去見聯絡簿上的人＝出門
+    const SLOT_PLACE = { train: 'rehearsal', extra: 'rehearsal', job: 'job', demo: 'job', meet: 'job', rest: 'dorm', leave: 'dorm', proj: 'office' };
     function schedPlace(m, min) {
         if (!atWork(min)) return 'dorm';
         return SLOT_PLACE[slotOf(m, min).kind] || 'office';
@@ -179,10 +182,26 @@
             if (sp === 'rehearsal' || sp === 'job') return [sp];   // 不在這支畫的地方：沒家具，人只是不在這間
             return ['dormCommon', bedroomOf(i), 'dormShower'];
         }
+        // 這幾間的家具能做什麼：照隔壁那一組房型（辦公室 N 級／宿舍）的家具目錄 CAT，交給 NpcLife.fromCat 翻成 { 動作: [家具] }
+        const CATS = {};
+        function catOf(key) {
+            const fam = /^office/.test(key) ? key : /^dorm/.test(key) ? 'dorm' : null;
+            if (!fam) return [];
+            if (CATS[fam]) return CATS[fam];
+            let cat = [];
+            try {
+                const A = W().OS_ROOM_ACTS, DH = W().DORM_HOME, now = () => performance.now() / 1000;
+                if (H && (fam === viewKey || (fam === 'dorm' && /^dorm/.test(viewKey || '')))) cat = H.CAT || [];
+                else if (fam === 'dorm') { const sp = DH.special.dormCommon; cat = A.home({ state: { type: 'dormCommon', nid: 2000, parcels: [], items: sp.def(), people: [], dorm: { residents: [] } }, chars: {}, now, dorm: DH }).CAT || []; }
+                else cat = A.home({ chars: {}, now, office: +fam.slice(6) }).CAT || [];
+            } catch (e) { console.warn('[RAW 房間] 拿不到家具目錄', key, e); }
+            return (CATS[fam] = cat);
+        }
         function roomFor(keys) {
-            const furniture = [];
-            keys.forEach(k => itemsOf(k).forEach(it => furniture.push({ id: k + '|' + it.id, type: it.type })));
-            return { furniture };
+            const furniture = [], cat = [];
+            keys.forEach(k => { itemsOf(k).forEach(it => furniture.push({ id: k + '|' + it.id, type: it.type })); cat.push(...catOf(k)); });
+            const L = NL();
+            return L && L.fromCat ? { furniture, cat: L.fromCat(cat) } : { furniture };
         }
         let CAN = null;
         function lifeTick() {
