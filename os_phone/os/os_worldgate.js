@@ -1744,10 +1744,11 @@
         return ((w && w.cards) || []).filter(c => c && c.place === at);
     }
     // 書的「企劃」：live＝只要事還沒收的（場記表用）；不帶＝連收了的也算（岔路圖、播到 [Ending] 時認得出是誰）
-    function _planOf(w, live) {
+    //   all＝整本書每張卡都算（認代號用：同一章裡走到結局又換了地方，那一章的標記是前一個地方那張卡的）
+    function _planOf(w, live, all) {
         if (!w) return null;
         if (!w.book) return w.plan || null;
-        const cards = _cardsHere(w).filter(c => !live || !_cardEnded(w, c));
+        const cards = (all ? (w.cards || []).filter(Boolean) : _cardsHere(w)).filter(c => !live || !_cardEnded(w, c));
         if (!cards.length) return null;
         const nodes = [], endings = [], sec = [];
         cards.forEach(c => {
@@ -2086,8 +2087,8 @@
     //   after/from 是白板寫的名字,這裡換成代號;寫錯名字的丟掉。
     //   岔路一條都沒接上＝接在開頭;結局一條都沒接上＝接在最底層那幾個岔路(沒有別的岔路接在它後面的)。
     //   linked＝這份企劃有沒有連線(10-29 以前寫的企劃沒有,第一次打開岔路圖時 fillPlanLinks 叫模型補一次)
-    function _planTree(w) {
-        const p = _planOf(w, false);
+    function _planTree(w, all) {
+        const p = _planOf(w, false, all);
         if (!p || !((p.nodes || []).length || (p.endings || []).length)) return null;
         const nodes = (p.nodes || []).map((n, i) => ({ code: n.code || 'N' + (i + 1), name: String(n.name || ''), when: String(n.when || ''), _raw: n.after }));
         const byKey = {};
@@ -2108,10 +2109,11 @@
     }
     // 現在這個世界的岔路圖,放在手邊給播放器同步查:播到 [Ending|E1] 那一刻要當場跳卡,
     //   等資料庫回來的那幾毫秒玩家點一下就會把下一句先播掉(syncTheme 會叫 _setPlanNow,時機剛好是換世界那幾個)
-    let _planNow = null;   // { id, name, tree }
+    let _planNow = null;   // { id, name, tree, all }（all＝書的整本，代號在這個地方找不到時用）
     function _setPlanNow(w) {
         const T = w ? _planTree(w) : null;
-        _planNow = T ? { id: w.id, name: String(w.name || ''), tree: T } : null;
+        const A = (w && w.book) ? _planTree(w, true) : null;
+        _planNow = (T || A) ? { id: w.id, name: String(w.name || ''), tree: T || A, all: A } : null;
     }
     function _planProgress(T, plus) {
         const has = c => !!T.hit[c] || c === plus;
@@ -2122,8 +2124,9 @@
     function planCodeNow(code) {
         const c = String(code || '').trim().toUpperCase();
         if (!_planNow || !/^[NE]\d{1,2}$/.test(c)) return null;
-        const T = _planNow.tree;
-        const x = (c[0] === 'N' ? T.nodes : T.endings).find(y => y.code === c);
+        let T = _planNow.tree;
+        let x = (c[0] === 'N' ? T.nodes : T.endings).find(y => y.code === c);
+        if (!x && _planNow.all) { T = _planNow.all; x = (c[0] === 'N' ? T.nodes : T.endings).find(y => y.code === c); }
         if (!x) return null;
         const h = T.hit[c] || {};
         return Object.assign({ code: c, type: c[0] === 'N' ? 'node' : 'ending', name: x.name, kind: x.kind || '', world: _planNow.name,
@@ -2164,7 +2167,7 @@
         const id = await _getCurrentId();
         if (!id) return;
         const w = await _worldById(id);
-        const T = _planTree(w);
+        const T = _planTree(w, true);   // 書：整本的代號都認（這一章寫完時人可能已經走到下一個地方）
         if (!T) return;
         const codes = new Set(T.nodes.concat(T.endings).map(x => x.code));
         const re = /\[(?:Branch|Ending)\|\s*([NEne]\d{1,2})\s*(?:\|[^\]\n]*)?\]/g;
@@ -2518,7 +2521,10 @@
         } else if (progressed) { L.stall = 0; L.off = 0; }
         const hintFlip = !again && !!(L.hint && L.hint.next && !L.hint.used);
         if (hintFlip) L.hint = Object.assign({}, L.hint, { used: true });   // 下一幕方向只送一次
-        const place = _placeOf(ctx.text);
+        // 書：[Bg] 設施名寫成「地方・某處」（_placeBlock 這樣教的），換個房間不算換場，換到書裡另一個地方才算；
+        //   以前整串比，站裡走動一下就叫一次監製（主模型）。認不出是哪個地方（還在路上）＝這章不算換場
+        const rawPlace = _placeOf(ctx.text);
+        const place = (w.book && rawPlace) ? _placeHit(w, rawPlace) : rawPlace;
         const moved = !again && !!(place && L.place && place !== L.place);
         if (place) L.place = place;
         const first = !L.started;
@@ -2532,7 +2538,10 @@
         if (!ctx.floorMoved && ends.length) _confirmEnding(h, ends, ctx).catch(() => {});
         let push = 'normal';
         try { const D = win.OS_STATE_RUNTIME && win.OS_STATE_RUNTIME.director; const f = D && D.getFocus ? D.getFocus() : null; if (f && LOG_STALL[f.push]) push = f.push; } catch (e) {}
-        const why = again ? '' : first ? '開門' : moved ? '換場' : L.off >= 2 ? '脫稿' : L.stall >= LOG_STALL[push] ? '卡住' : '';
+        // 岔路全走過、結局還沒定局：「卡住」「脫稿」都是拿剩下的岔路量的，沒有岔路可走時每章都會成立，
+        //   之前每隔幾章就叫一次監製、監製手上只剩世界檔案的瑣事可給。這時只看結局（記帳那段照跑），不再叫監製
+        const nodesLeft = FL.nodes.some(n => !hit[n.code] && !done.some(x => x.code === n.code));
+        const why = again ? '' : first ? '開門' : moved ? '換場' : !nodesLeft ? '' : L.off >= 2 ? '脫稿' : L.stall >= LOG_STALL[push] ? '卡住' : '';
         if (why && !ctx.floorMoved) _think(h.id, why, h.paras).catch(() => {});
         console.log('[Worldgate③] 🎬 場記：' + fresh.name + ' 第 ' + L.chapters + ' 章' + (near.length ? ' 靠近 ' + near.map(x => x.code).join('、') : '') + (done.length ? ' 走過 ' + done.map(x => x.code).join('、') : '') + (ends.length ? ' 結局待確認 ' + ends.map(x => x.code).join('、') : '') + (why ? ' → 想下一步（' + why + '）' : '') + '（卡住 ' + L.stall + '、脫稿 ' + L.off + '）');
     }
@@ -2645,7 +2654,13 @@
         try {
             const id = await _getCurrentId();
             const w = id ? await _worldById(id) : null;
-            const T = _planTree(w);
+            // 書：片尾演的是最近走到結局那張卡所在地方的岔路圖（同一章走到結局又換了地方，人現在站的地方不是那件事的）
+            let at = '';
+            if (w && w.book) {
+                let best = -1;
+                (w.cards || []).forEach(c => (c && c.endings || []).forEach((e, i) => { const h = (w.planHit || {})[_cardCode(c, 'E', i)]; if (h && (h.at || 0) > best) { best = h.at || 0; at = c.place; } }));
+            }
+            const T = _planTree(at ? Object.assign({}, w, { at }) : w);
             if (!T) return null;
             const chs = await _planRawChapters(w.name);
             const scenes = [], seen = {}, talk = {}, mc = {};
@@ -3774,6 +3789,12 @@
         } else worlds[i] = w;
         await _set(K_WORLDS, worlds);
     }
+    // 進門那一刻換成資料庫裡最新那份：出發頁開著的那段時間，白板可能交來角色卡或新地方、場記可能記了東西，
+    //   拿畫面手上那份去寫條目、整份存回去，會把這些蓋掉（出發頁改過的出發地、身分、接的那件、入隊當下就存過了）
+    async function _freshen(w) {
+        try { const f = await _worldById(w.id); if (f) Object.assign(w, f); } catch (e) {}
+        return w;
+    }
     async function _worldById(id) {
         const worlds = await _get(K_WORLDS, []);
         return worlds.find(x => x.id === id) || null;
@@ -4741,6 +4762,7 @@
         const fromHome = !!(opts && opts.fromHome);
         const gate = _gate();
         if (!gate) return { ok: false, msg: '切書模組不可用' };
+        await _freshen(w);
         const r = await gate.enterParallax();
         if (!r.ok) return r;
         // 🚨自由模式要在開場指令送出「之前」切好:送出的下一瞬間酒館就開始組 prompt 讀世界書,
@@ -4781,10 +4803,7 @@
         w.visits = (w.visits || 0) + 1;
         // 🚪 進的就是通知的那扇（不管是章末自己進、還是玩家在詳情頁直接 DIVE）：通知用掉了
         try { const inv = await _get(K_INVITE, null, _cid()); if (inv && inv.id === w.id) await _setInvite(null); } catch (e) {}
-        const worlds = await _get(K_WORLDS, []);
-        const i = worlds.findIndex(x => x.id === w.id);
-        if (i >= 0) worlds[i] = w;
-        await _set(K_WORLDS, worlds);
+        await _saveWorld(w, ['visits', 'at']);
         _clearTravelers(); _closeMeet();
         // 大廳那層對話也要收:DIVE 是點愛麗絲開的面板,面板收掉後她的對話框還亮著＝
         // 人已經穿越到別的世界了,畫面卻還停在跟她講話。
@@ -5975,8 +5994,10 @@
         await _syncWorldLamps('', '撤離');   // 世界條目全部關掉，免得回到主世界還在吃異世界設定
         try { window.WORLD_RULES && window.WORLD_RULES.sync('撤離'); } catch (e) {}
         if (!from || !r.ok) return r;   // 不是奧瑞亞卡（notOurs）：清掉世界就好，不收行李、不送回程章（同以前）
+        let tripAt = 0;   // 這一趟幾點進門：回程章、行李單只算這一趟走到的結局（K_TRIP 下面就清掉了，先拿）
+        try { const t = await _get(K_TRIP, null, _cid()); tripAt = (t && t.id === from.id && t.at) || 0; } catch (e) {}
         // 行李撤離成功了才收：紀念品、交給白兔的、通訊錄（撤不成就什麼都沒寫）
-        if (pack) { try { pack.done = await P.settle(from.name, pack, _tripEnd(from)); } catch (e) { console.warn('[Worldgate③] 回程行李沒收好', e); } }
+        if (pack) { try { pack.done = await P.settle(from.name, pack, _tripEnd(from, tripAt)); } catch (e) { console.warn('[Worldgate③] 回程行李沒收好', e); } }
         // 📅 那個世界裡約好、還沒赴的：先列進回程指令讓主角在走之前交代，再標成取消（不然回奧瑞亞還掛在「近期約定」）
         let left = [];
         try { left = await _tripPlans(from); } catch (e) {}
@@ -5989,7 +6010,7 @@
         } catch (e) { console.warn('[Worldgate③] 時鐘沒撥回奧瑞亞', e); back = null; }
         try { await _set(K_TRIP, null, _cid()); } catch (e) {}
         // 🧳 回程章：書和燈都切回主世界了才送（同 DIVE 點燈要在送出之前那條）
-        const sent = await _toChat(_returnPrompt(from, pack, left, back));
+        const sent = await _toChat(_returnPrompt(from, pack, left, back, tripAt));
         if (sent === 'sent') return { ok: true, back: sent, msg: '已返回主世界，回程這一章開始寫了' };
         if (sent === 'stuck') return { ok: true, back: sent, msg: '已返回主世界，但回程指令送不出去（還沒設定 AI？）。內容留在輸入框，設定好再按送出就接得上。' };
         const why = { noapi: '還沒設定 AI', busy: '劇情那邊正在寫上一段', nofield: _pwa() ? '劇情畫面打不開' : '找不到酒館輸入框' };
@@ -6035,6 +6056,7 @@
         if (!trip) return _dive(w);
         const gate = _gate();
         if (!gate) return { ok: false, msg: '切書模組不可用' };
+        await _freshen(w);
         const r = await gate.enterParallax();
         if (!r.ok) return r;
         await _syncFreeMode();
@@ -6066,7 +6088,7 @@
             return { ok: false, msg: (why[sent] || why.nofield) + '，先留在奧瑞亞' };
         }
         w.visits = (w.visits || 0) + 1;
-        await _saveWorld(w);
+        await _saveWorld(w, ['visits', 'at']);
         _clearTravelers(); _closeMeet();
         try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
         return sent === 'stuck'
@@ -6253,9 +6275,11 @@
     function _exitWay(w) {
         const t = String((w && w.entryText) || '');
         if (!t) return '';
+        // 書沒有編號的十節（標題是「## 地方」「## 世界自己在轉的事」那種）：找不到第十節就整本找，
+        //   以前照樣切到第一個「##」為止，只看得到書名和一句話，書的離開方式永遠抄不到
         const k = t.search(/##\s*十[、.]/);
         let sec = k >= 0 ? t.slice(k) : t;
-        const nx = sec.slice(3).search(/\n##\s/);
+        const nx = k >= 0 ? sec.slice(3).search(/\n##\s/) : -1;
         if (nx >= 0) sec = sec.slice(0, nx + 3);
         const m = sec.match(/[^。\n]*(?:離開|离开)(?:這個世界|这个世界|這裡|这里)[^。\n]*。?/);
         if (!m) return '';
@@ -6264,10 +6288,15 @@
         return s;
     }
     // 這一趟走到的結局(走過好幾個的話——從岔路圖重看片尾那種——取最近那個)。沒有回 ''
-    function _tripEnd(w) {
-        const T = _planTree(w);
+    //   since＝這一趟 DIVE 的時間（K_TRIP.at）：之前幾趟走到的結局不算這一趟（同一個世界進第二次，回程章不再報上一趟的）；0＝認不出，照舊全算。
+    //   書：結局分在各地方的角色卡上，_planTree 只看得到人現在站的那個地方，這裡每張卡都看（撤離時人可能已經走到別的地方）
+    function _tripEnd(w, since) {
+        const list = (w && w.book)
+            ? ((w.cards || []).reduce((a, c) => a.concat((c.endings || []).map((e, i) => ({ code: _cardCode(c, 'E', i), name: String(e.name || '') }))), []))
+            : ((_planTree(w) || {}).endings || []);
+        const hit = (w && w.planHit) || {};
         let end = null;
-        if (T) T.endings.forEach(e => { const h = T.hit[e.code]; if (h && (!end || (h.at || 0) > end.at)) end = { name: e.name, at: h.at || 0 }; });
+        list.forEach(e => { const h = hit[e.code]; if (h && (h.at || 0) >= (since || 0) && (!end || (h.at || 0) > end.at)) end = { name: e.name, at: h.at || 0 }; });
         return end ? end.name : '';
     }
     // 🧳 這一趟拿到的東西:進這個世界以後的劇本裡所有 [Item|名字|說明|外觀],同名的留最後一次寫的
@@ -6291,9 +6320,9 @@
     //   不多叫模型：這一章本來就是玩家的下一章；送進聊天是一則訊息，重新生成照樣帶得到。
     //   送的時候視差那本和世界條目已經收掉了（跑團主持規範讀不到），所以帶不回來的東西、旅人回來是誰，
     //   照規範第 6、8 條在這裡講一次——只講回程用得到的，不複述整份。
-    // back：{ clock, worldMins, homeMins }（_homeClockBack）；沒有＝這一趟沒記進門時間，不寫時間那條
-    function _returnPrompt(w, pack, left, back) {
-        const endName = _tripEnd(w);
+    // back：{ clock, worldMins, homeMins }（_homeClockBack）；沒有＝這一趟沒記進門時間，不寫時間那條；since＝這一趟進門時間（_tripEnd）
+    function _returnPrompt(w, pack, left, back, since) {
+        const endName = _tripEnd(w, since);
         const teamAll = (w.travelers || []).filter(t => t && t.recruited && !t.gone);
         const team = teamAll.map(t => String(t.name || '')).filter(Boolean);
         // 🧳 回程行李頁玩家選的（沒有那頁＝舊的寫法，照這一趟處得怎麼樣自己寫）
