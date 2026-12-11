@@ -125,6 +125,12 @@
         const mine = new Map();   // 常客 key → 舞台上的他
         let first = true, busy = false, tickT = null, pollT = null, serveT = null, walkT = null, guestT = null, guestPT = null;
         const _isWalker = (k) => String(k).indexOf('w_') === 0;   // 路過的客人（不在常客名冊、不在到店紀錄）
+        // 舞台被蓋住（開了別的 app、劇情、切走分頁）時大廳的迴圈睡著、人不會動，計時器卻照跑：
+        //   以前照樣排人進門、叫人出門，全卡在門口或原位，回來那一刻一起走 → 一窩蜂。
+        //   現在蓋著就不排；蓋超過 AWAY_MS 回來＝當作沒在看的這段時間已經過完：該走的直接不在、該來的直接坐好。
+        const AWAY_MS = 15000;
+        const hidden = () => { try { return !!(_b.stageHidden && _b.stageHidden()); } catch (e) { return false; } };
+        let hidAt = 0, catchUp = false;
 
         const stop = () => { try { window.LobbyCafePests && window.LobbyCafePests.stop(); } catch (e) {} clearInterval(tickT); clearInterval(pollT); clearInterval(serveT); clearInterval(walkT); clearInterval(guestT); clearInterval(guestPT); if (_live && _live.world === world) _live = null; };
         const remove = (n) => {
@@ -277,7 +283,7 @@
             S.npcs.forEach(n => { if (n && n._gMove && !n.dest) { n._gMove = false; _settle(n); } });
         };
         const guestIdle = () => {
-            if (document.hidden) return;
+            if (hidden()) return;
             S.npcs.forEach(n => {
                 if (!_dollGuest(n) || n._gSit || n._gMove || _busy(n) || n.dest) return;
                 const r = Math.random();
@@ -518,7 +524,10 @@
         const tick = async () => {
             if (busy) return;
             if (!alive()) { stop(); return; }
+            if (hidden()) return;   // 沒在看：不排人，回來再一次對齊（poll 看到回來會叫）
             busy = true;
+            const quick = first || catchUp;   // 第一次看、離開很久回來：直接站好坐好，不從門口走
+            catchUp = false;
             try {
                 try { await B.settleQuiet(); } catch (e) {}   // 到時間的客人放進來（不叫模型）
                 if (!alive()) return;
@@ -535,7 +544,7 @@
                 (pend || []).forEach(p => { if (p && p.day === today && /^g_/.test(p.key || '')) consider(p, p.t + STAY_PEND); });
                 for (const [k, n] of mine) {
                     if (_isWalker(k)) continue;   // 路過的客人不在到店紀錄裡：自己的時間到了才走（walkin）
-                    if (!inn.has(k)) { if (!n._leaving) leave(n); }
+                    if (!inn.has(k)) { if (quick) { remove(n); mine.delete(k); } else if (!n._leaving) leave(n); }
                     else n._entry = inn.get(k);
                 }
                 let count = 0; mine.forEach(n => { if (!n._leaving) count++; });
@@ -545,7 +554,7 @@
                     if (!p || !p.look) continue;
                     const sheet = await _sheetOf(p.look);
                     if (!sheet || !alive() || mine.has(k)) continue;
-                    mine.set(k, spawn(p, e, sheet, !first));   // 第一次看＝本來就在店裡的直接站好；之後到的從門口跳進來
+                    mine.set(k, spawn(p, e, sheet, !quick));   // 第一次看／離開很久回來＝本來就在店裡的直接坐好；之後到的從門口走進來
                     count++;
                 }
                 first = false;
@@ -555,6 +564,18 @@
         // 走到了：有椅子的坐下，沒有的轉回正面站好；要走的走到門口就收掉
         const poll = () => {
             if (!alive()) { stop(); return; }
+            if (hidden()) { if (!hidAt) hidAt = Date.now(); return; }
+            if (hidAt) {   // 剛回來
+                const long = Date.now() - hidAt > AWAY_MS, now = Date.now();
+                hidAt = 0;
+                if (long) {
+                    catchUp = true;
+                    for (const [k, n] of mine) {   // 走到一半要出門的、路過時間到了的：直接不在了
+                        if (n._leaving || (_isWalker(k) && now > n._until)) { remove(n); mine.delete(k); }
+                    }
+                }
+                tick();
+            }
             for (const [k, n] of mine) {
                 if (S.npcs.indexOf(n) < 0) { mine.delete(k); continue; }
                 if (n._leaving) { if (!n.dest) { remove(n); mine.delete(k); } continue; }
@@ -575,7 +596,7 @@
             const now = Date.now();
             for (const [k, n] of mine) if (_isWalker(k) && !n._leaving && now > n._until) leave(n);
             const LE = window.LobbyEmber;
-            if (!LE || !LE.mixLook || document.hidden) return;
+            if (!LE || !LE.mixLook || hidden()) return;
             let walkers = 0, count = 0;
             mine.forEach((n, k) => { if (n._leaving) return; count++; if (_isWalker(k)) walkers++; });
             if (walkers >= WALKIN_MAX || count >= MAX_IN || !freeSeat() || Math.random() > WALKIN_P) return;
@@ -677,9 +698,11 @@
             } catch (e) { console.warn('[Walkers] 路人沒進來', scene, e); }
             finally { busy = false; }
         };
+        const hidden = () => { try { return !!(_b.stageHidden && _b.stageHidden()); } catch (e) { return false; } };   // 同書咖：蓋著不排人
+        let hidAt = 0;
         const tick = async () => {
             if (!alive()) { stop(); return; }
-            if (document.hidden) return;
+            if (hidden()) return;
             const now = Date.now();
             for (const [, n] of mine) {
                 if (n._leaving || S.talkTarget === n || n._theaterFrozen) continue;
@@ -696,6 +719,15 @@
         // 走到了：轉回正面站好；要走的走到門口就收掉
         const poll = () => {
             if (!alive()) { stop(); return; }
+            if (hidden()) { if (!hidAt) hidAt = Date.now(); return; }
+            if (hidAt) {   // 剛回來；離開很久＝走到一半要出門的、時間到了的直接不在
+                const now = Date.now();
+                if (now - hidAt > 15000) for (const [k, n] of mine) {
+                    if (S.talkTarget === n || n._theaterFrozen) continue;
+                    if (n._leaving || now > n._until) { remove(n); mine.delete(k); }
+                }
+                hidAt = 0;
+            }
             for (const [k, n] of mine) {
                 if (S.npcs.indexOf(n) < 0) { mine.delete(k); continue; }
                 if (n._leaving) { if (!n.dest) { remove(n); mine.delete(k); } continue; }
