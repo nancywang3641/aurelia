@@ -475,6 +475,14 @@
         save(); emit();
         return { mv, added };
     }
+    // 編舞（12-11）：主歌／副歌／橋段各一段四拍，存 mv.dance（格式見 os_raw_dance.js）；不加品質，改了就照新的跳
+    function mvSetDance(songId, dance) {
+        const mv = mvOf(songId) || (st.demo.song && st.demo.song.id === songId ? mvCur() : null);
+        if (!mv || !dance) return null;
+        if (Object.keys(dance).length) mv.dance = dance; else delete mv.dance;
+        save(); emit();
+        return mv;
+    }
     function bsides() { if (!Array.isArray(st.demo.bside)) st.demo.bside = []; return st.demo.bside; }
     // 放上／拿下 B 面：主打那首不能當 B 面；滿了回 false
     function setBside(songId, on) {
@@ -1867,7 +1875,7 @@
         scoutRoll, sign, release,
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
-        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, bsides, setBside, single,
+        MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };

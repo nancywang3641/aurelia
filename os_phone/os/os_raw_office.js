@@ -549,6 +549,7 @@
             const D = MV.DEMO_SHOW;
             const plan0 = { bpm: D.bpm, loop: D.loop, steps: D.steps.map(s => {
                 const o = Object.assign({}, s, { to: pick.map(j => s.to[j]) });
+                if (opts.mvDance && s.dance) o.dance = opts.mvDance(s.dance);   // MV：她編的舞換掉示範的 dance1／2／3
                 if (s.center != null) { const k = pick.indexOf(s.center); if (k >= 0) o.center = k; else delete o.center; }
                 return o;
             }) };

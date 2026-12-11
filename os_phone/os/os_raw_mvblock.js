@@ -122,12 +122,14 @@
     //   下一段有繞路點（bend）就先經過那點。最後一段沒有下一段＝在原位附近一直換點。
     const toM = (p) => [+((p[0] - 0.5) * 3.4).toFixed(3), +(0.7 + (1 - p[1]) * 1.7).toFixed(3)];
     const LEG = 8, SWAY = [[0.22, 0.1], [-0.2, -0.08], [0.16, -0.12], [-0.24, 0.1], [0.18, 0.14]];
-    function planOf(block, secs, ids, faceId) {
+    // dances（可不給）＝她編的舞 { ve, ch, br: 衣櫥動作名 }（OS_RAW_DANCE.register），沒編的那段照 DANCE_OF
+    function planOf(block, secs, ids, faceId, dances) {
+        const danceOf = (k) => (dances && dances[k === 'ch' || k === 'br' ? k : 've']) || DANCE_OF[k] || 'dance1';
         if (!block || !block.secs || !Object.keys(block.secs).length || !secs.length) return null;
         const steps = [], P = secs.map((s, i) => posAt(block, secs, i, ids, faceId));
         const near = (f, i, n) => ids.map((id, k) => { const o = SWAY[(k + n) % SWAY.length], sg = ((i + n) % 2 ? -1 : 1); const m = toM(f[id]); return [+clamp(m[0] + o[0] * sg, -1.85, 1.85).toFixed(3), +clamp(m[1] + o[1] * sg, 0.6, 2.45).toFixed(3)]; });
         secs.forEach((s, i) => {
-            const f = P[i], c = ids.indexOf(centerAt(block, secs, i, ids, faceId)), dance = DANCE_OF[s.k] || 'dance1';
+            const f = P[i], c = ids.indexOf(centerAt(block, secs, i, ids, faceId)), dance = danceOf(s.k);
             const len = Math.max(1, ((i === 0 ? s.end : s.end - s.start)) * 2);
             const nx = i + 1 < secs.length ? P[i + 1] : null, nb = nx ? secOf(block, secs[i + 1]) : null;
             const bends = nb && nb.bend ? ids.filter(id => nb.bend[id]) : [];
@@ -150,7 +152,7 @@
             }
         });
         // 開頭：人一開始就站在第一段的位置（office 拿 steps[0].to 當起點），所以前面墊一個 0 拍、到第一段位置的步
-        steps.unshift({ walk: 0, to: ids.map(id => toM(P[0][id])), dance: DANCE_OF[secs[0].k] || 'dance1', beats: 0, center: ids.indexOf(centerAt(block, secs, 0, ids, faceId)) });
+        steps.unshift({ walk: 0, to: ids.map(id => toM(P[0][id])), dance: danceOf(secs[0].k), beats: 0, center: ids.indexOf(centerAt(block, secs, 0, ids, faceId)) });
         return { bpm: 120, steps };
     }
     // 跟拍唱歌的人＝拍上半身（12-11）：照人的身高 h 放大到框住頭到腰、對著胸口；幾個人一起唱就放大到剛好框住他們全部的上半身。

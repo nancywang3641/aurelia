@@ -855,6 +855,7 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pad-off { display: block; background: #1b111e; border: 1px solid #ffffff0d; pointer-events: none; }
 .rsd-rail [data-go="board"] { --led: #7fd6e0; }
 .rsd-rail [data-go="mvblock"] { --led: #f3a6c8; }
+.rsd-rail [data-go="mvdance"] { --led: #ffb37a; }
 .rsd-rail [data-go="mvstory"] { --led: #b9a0ff; }
 .rsd-rail [data-go="mvshoot"] { --led: #8fe3b0; }
 .rsd-rail [data-go="bside"] { --led: #9fc6ff; }

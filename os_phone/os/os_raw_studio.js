@@ -1905,8 +1905,9 @@
         if (!mv) return '';
         const story = mv.story ? `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-clapperboard')}MV 劇本《${S.esc(mv.story.title || '')}》</button>` : `<button type="button" class="rsd-go is-ghost" data-go="mvstory">${S.fa('fa-pen-nib')}寫 MV 劇本</button>`;
         const blk = (win.OS_RAW_MVBLOCK || window.OS_RAW_MVBLOCK) ? `<button type="button" class="rsd-go${mv.block ? ' is-ghost' : ''}" data-go="mvblock">${S.fa('fa-person-walking-arrow-right')}${mv.block ? '改走位' : '排走位'}</button>` : '';
-        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍鏡頭</button>`;
-        return blk + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍鏡頭' : '進片場掌鏡'}</button>` + story;
+        const dnc = (win.OS_RAW_DANCE || window.OS_RAW_DANCE) ? `<button type="button" class="rsd-go is-ghost" data-go="mvdance">${S.fa('fa-shoe-prints')}${mv.dance ? '改編舞' : '編舞'}</button>` : '';
+        if (mv.state === 'done') return `<button type="button" class="rsd-go" data-go="mv">${S.fa('fa-video')}看 MV</button>` + blk + dnc + story + `<button type="button" class="rsd-go is-ghost" data-go="mvshoot">${S.fa('fa-camera')}重拍鏡頭</button>`;
+        return blk + dnc + `<button type="button" class="rsd-go${mv.block ? '' : ' is-ghost'}" data-go="mvshoot">${S.fa('fa-camera')}${mv.cam ? '重拍鏡頭' : '進片場掌鏡'}</button>` + story;
     }
     // MV 劇本：一通模型（task raw_studio，交給代班的住戶或任務分流那列），寫這支 MV 的小劇場；有了再按＝看一眼、要重寫再叫一次
     const MV_ACTS = ['idle', 'phone', 'walk'], MV_MOODS = ['calm', 'happy', 'tense', 'sad'];
@@ -2003,6 +2004,19 @@
                 if (!r) return;
                 triSay(r.added ? `走位分 ${sc.ok}／${sc.all}，MV 品質 +${r.added}。拍的時候照這份走。` : `走位存好了（${sc.ok}／${sc.all}）。MV 照這份走。`);
             } });
+    }
+    // 編舞（12-11）：主歌／副歌／橋段各編四拍，畫面上的小人是這首的中心；改一下就存（mv.dance），MV 照它跳
+    function mvDanceOpen() {
+        const sv = S.five && S.five.saved, R = S.R, DN = win.OS_RAW_DANCE || window.OS_RAW_DANCE;
+        const mv = sv && ((R.mvOf && R.mvOf(sv.id)) || R.mvCur());
+        if (!sv || !mv || !DN || !R.mvSetDance || S.dnOn) return;
+        S.el.querySelectorAll('audio').forEach(a => { try { a.pause(); } catch (e) {} });
+        const mine = S, faceId = mv.center || (sv.parts && sv.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
+        const crew = mvCrew(sv), who = crew.find(m => m.id === faceId) || crew[0];
+        triSay('一段四拍。一拍擺一個姿勢，拖拳頭和腳就好；懶得擺就從影片抓。');
+        S.dnOn = DN.open(S.el, { song: sv, dance: mv.dance || null, charOf: () => who ? costumeChar(who, faceId) : null, esc: S.esc, fa: S.fa, toast: S.toast,
+            onSave: (d) => { R.mvSetDance(sv.id, d); },
+            onClose: () => { if (S === mine) { S.dnOn = null; act5(S.five.blob, sv, true); } } });
     }
     // 開 MV（看、掌鏡、走位編排的預覽）：場景照存的那張、走位照她排的（預覽帶的是還沒存的那份）
     async function mvPlay(sv, x) {
@@ -2554,6 +2568,7 @@
             case 'mvstory': mvStory(); break;
             case 'mvshoot': mvShoot(); break;
             case 'mvblock': mvBlockOpen(); break;
+            case 'mvdance': mvDanceOpen(); break;
             case 'folder': { const fl = S.el.querySelector('.rsd-dw-file'); if (fl) fl.hidden = false; break; }
             case 'folder-x': { const fl = S.el.querySelector('.rsd-dw-file'); if (fl) fl.hidden = true; break; }
             case 'costume': costumeSheet(); break;
