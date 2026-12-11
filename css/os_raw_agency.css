@@ -1243,8 +1243,10 @@
 .rawa-hair-view.is-big { grid-row: 1 / span 2; aspect-ratio: 380 / 405; }
 .rawa-hair-view svg { display: block; width: 100%; height: 100%; }
 .rawa-hair-view:not(.is-big) svg { max-height: 190px; }
-.rawa-hair.is-edit .rawa-hair-view.is-big { cursor: grab; touch-action: none; border: 2px solid var(--rawa-gold); }
-.rawa-hair.is-edit .rawa-hair-view.is-big:active { cursor: grabbing; }
+/* 修整：三面各調各的，三張都能拖；正在調的那張（大小鈕、方向鍵調它）框金色 */
+.rawa-hair.is-edit .rawa-hair-view { cursor: grab; touch-action: none; border: 2px dashed #9f657d66; }
+.rawa-hair.is-edit .rawa-hair-view.is-cur { border: 2px solid var(--rawa-gold); }
+.rawa-hair.is-edit .rawa-hair-view:active { cursor: grabbing; }
 .rawa-hair .rawa-note { margin: 0; }
 
 /* ── 團員小事件（12-10）：那張卡 */
