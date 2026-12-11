@@ -61,6 +61,21 @@
     //   舞台不在畫面上（地圖收起來、切到別頁）改成半秒看一次，不畫；演出動畫關掉或系統要求減少動態＝整層不開。
     const MAX_PX = 1.6;
     const CAR_COLORS = ['#e2504a', '#f6c445', '#f8fafc', '#2f5d9b', '#3a3f4a', '#f8fafc'];
+    // 雲：一張去背的雲（560×315 WebP），四角常駐飄的、入場撥開的都用它，不同位置靠鏡射和大小
+    const CLOUD = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@69d2d05/aseets/map3d/map_cloud_v1.webp';
+    const CORNERS = ['tl', 'tr', 'bl', 'br'];
+    const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const dropImg = (el) => { if (el.tagName === 'IMG') el.src = BLANK; el.remove(); };   // 拆下的 <img> 換空白圖，別拿掉 src（見 mount 的 destroy）
+    function cloudImgs(stage, cls, before) {
+        return CORNERS.map(c => {
+            const el = document.createElement('img');
+            el.className = cls + ' ' + cls + '-' + c;
+            el.alt = ''; el.draggable = false; el.decoding = 'async';
+            el.src = CLOUD;
+            stage.insertBefore(el, before || null);
+            return el;
+        });
+    }
     const LIVE = {
         cars: [   // 路：點列（比例）、幾台、一秒走全長的幾分之一
             { pts: [[0.555, 0.256], [0.625, 0.236], [0.700, 0.198]], n: 4, v: 0.045 },
@@ -105,6 +120,8 @@
         const plane = stage.querySelector('.am-imap-plane');
         const clouds = [];
         for (let i = 0; i < 2; i++) { const c = document.createElement('div'); c.className = 'am-imap-cloud am-imap-cloud-' + (i + 1); plane.appendChild(c); clouds.push(c); }
+        // 四角高空雲：貼在舞台（不跟著地圖縮放），CSS 動畫慢慢飄，壓在圖釘底下不擋點
+        clouds.push(...cloudImgs(stage, 'am-imap-pcloud', stage.querySelector('.am-imap-pins')));
         const ctx = cv.getContext('2d');
         const roads = LIVE.cars.map(r => ({ at: polyAt(r.pts), n: r.n, v: r.v }));
         const glints = [];
@@ -231,7 +248,7 @@
             raf = idle = 0;
             cv.width = cv.height = 0;
             cv.remove();
-            clouds.forEach(c => c.remove());
+            clouds.forEach(dropImg);
         }
         raf = requestAnimationFrame(loop);
         return { destroy };
@@ -281,6 +298,29 @@
         const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin', maxPx: city ? MAX_PX : 0 });
         const st = pz.st;
         const fx = (city && !fxOff()) ? live(stage, st, W, H, () => curTime) : null;
+        // 入場（打開地圖那一次，map_core 帶 intro）：鏡頭從城中心近景拉遠到整張，同時四團雲從中間往四角撥開、淡掉。
+        //   底圖載到才開始（不然拉遠的是一片 LOADING）；演出動畫關掉就不演。
+        let introDone = !(city && opts.intro && fx);
+        function playIntro() {
+            introDone = true;
+            const veil = cloudImgs(stage, 'am-imap-veil');   // 排在最上面：一開場整片蓋住
+            const night = curTime === 'night' || curTime === 'predawn';
+            const put = (el, x, y, sx, sy, a) => { el.style.opacity = a; el.style.transform = 'translate3d(' + x.toFixed(1) + '%,' + y.toFixed(1) + '%,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')'; };
+            const step = (q) => {
+                const e = 1 - Math.pow(1 - q, 2.4);
+                const a = ((q < 0.2 ? 0.94 : Math.max(0, 0.94 * (1 - Math.pow((q - 0.2) / 0.8, 1.5)))) * (night ? 0.55 : 1)).toFixed(3);
+                const sx = 24 - e * 88, sy = 18 - e * 72, k = 1.28 + e * 0.42;
+                put(veil[0], sx, sy, k, k, a);
+                put(veil[1], -sx, sy * 0.9, -k, k, a);
+                put(veil[2], sx * 0.95, -sy, k * 0.96, k * 0.96, a);
+                put(veil[3], -sx * 0.95, -sy, -k * 0.98, k * 0.98, a);
+            };
+            step(0);
+            pz.flyOut(0.54, 0.36, 2.05, 2.35, step).then(() => {
+                veil.forEach(dropImg);
+                if (st.alive && st.auto) pz.fit();   // 拉遠途中窗變了大小：落地後照現在的大小再鋪一次
+            });
+        }
         // 尺寸照 MAPS（或現畫的 w/h）早就知道：掛上去當下先鋪好，別等圖片載完才縮放。
         //   以前等 onload 才 fit，從區域退回大地圖那一格大圖會先用原尺寸露出來、下一格才縮回去，看起來像被拉回原位
         pz.fit(true);
@@ -303,7 +343,7 @@
             const my = ++token;
             timeEl.textContent = TIME_LABELS[time] || '';
             stage.dataset.time = time;   // 活動層的雲影照時段（夜裡、凌晨不飄）
-            img.onload = () => { if (!st.alive || my !== token) return; loading.remove(); pz.fit(); };
+            img.onload = () => { if (!st.alive || my !== token) return; loading.remove(); pz.fit(); if (!introDone) playIntro(); };
             img.onerror = () => { if (!st.alive || my !== token) return; console.warn('[MapImage] 圖片載入失敗', opts.mapId, time); destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
             img.src = imageUrl(opts.mapId, time);
         };
@@ -403,25 +443,62 @@
             paint();
         }
         // 鏡頭推近 (rx, ry) 那一點：放大到現在的 1.7 倍（上限多給三成，推的那半秒糊一點看不出來），先快後慢；回 Promise
-        let flyRaf = 0;
+        let flyRaf = 0, flyEnd = null;
+        // 鏡頭正在飛的時候人一拖、一捏、一滾：停在原地交還給人（Promise 照樣收尾，入場的雲也跟著收）
+        function stopFly() {
+            if (flyRaf) cancelAnimationFrame(flyRaf);
+            flyRaf = 0;
+            const f = flyEnd; flyEnd = null;
+            if (f) f();
+        }
+        // 入場：鏡頭從 (rx, ry) 近景（現在鋪滿的 zoomK 倍）沿緩進緩出拉遠回到現在這個鋪滿的位置；onStep(q) 每格給 0～1 進度
+        function flyOut(rx, ry, zoomK, sec, onStep) {
+            stopFly();
+            const { w, h } = size();
+            const s1 = st.scale, x1 = st.px, y1 = st.py;
+            const s0 = Math.min(s1 * zoomK, st.maxScale * 1.3);
+            const x0 = clamp(w / 2 - rx * W * s0, w - W * s0, 0), y0 = clamp(h / 2 - ry * H * s0, h - H * s0, 0);
+            st.scale = s0; st.px = x0; st.py = y0;
+            plane.style.transform = 'translate(' + x0 + 'px,' + y0 + 'px) scale(' + s0 + ')';
+            paint();
+            const ms = (sec || 2.3) * 1000;
+            let t0 = 0;
+            return new Promise((done) => {
+                flyEnd = () => { if (onStep) onStep(1); done(); };
+                const step = (now) => {
+                    flyRaf = 0;
+                    if (!st.alive) { stopFly(); return; }
+                    if (!t0) t0 = now;
+                    const q = Math.min(1, (now - t0) / ms), e = q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;
+                    st.scale = s0 + (s1 - s0) * e;
+                    st.px = x0 + (x1 - x0) * e;
+                    st.py = y0 + (y1 - y0) * e;
+                    paint();
+                    if (onStep) onStep(q);
+                    if (q < 1) flyRaf = requestAnimationFrame(step); else { flyEnd = null; done(); }
+                };
+                flyRaf = requestAnimationFrame(step);
+            });
+        }
         function fly(rx, ry, sec) {
             st.auto = false;
-            if (flyRaf) cancelAnimationFrame(flyRaf);
+            stopFly();
             const { w, h } = size();
             const s0 = st.scale, x0 = st.px, y0 = st.py;
             const s1 = Math.min(s0 * 1.7, st.maxScale * 1.3);
             const x1 = w / 2 - rx * W * s1, y1 = h / 2 - ry * H * s1;
             const ms = (sec || 0.55) * 1000, t0 = performance.now();
             return new Promise((done) => {
+                flyEnd = done;
                 const step = (now) => {
                     flyRaf = 0;
-                    if (!st.alive) { done(); return; }
+                    if (!st.alive) { stopFly(); return; }
                     const q = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - q, 3);
                     st.scale = s0 + (s1 - s0) * e;
                     st.px = x0 + (x1 - x0) * e;
                     st.py = y0 + (y1 - y0) * e;
                     paint();
-                    if (q < 1) flyRaf = requestAnimationFrame(step); else done();
+                    if (q < 1) flyRaf = requestAnimationFrame(step); else { flyEnd = null; done(); }
                 };
                 flyRaf = requestAnimationFrame(step);
             });
@@ -438,6 +515,7 @@
             if (e.button !== 0 && e.pointerType === 'mouse') return;
             if (e.target.closest(pinSel)) return;
             st.auto = false;
+            stopFly();
             pointers.set(e.pointerId, local(e));
             try { stage.setPointerCapture(e.pointerId); } catch (err) {}
             stage.classList.add('dragging');
@@ -469,6 +547,7 @@
         const onWheel = (e) => {
             e.preventDefault();
             st.auto = false;
+            stopFly();
             const p = local(e);
             zoomAt(Math.exp(-clamp(e.deltaY, -180, 180) * 0.0015), p.x, p.y);
         };
@@ -486,13 +565,13 @@
         stage.addEventListener('dblclick', onDbl);
 
         let ro = null;
-        if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { if (!st.alive) return; if (st.auto) { fit(); return; } constrain(); paint(); }); ro.observe(stage); }
+        if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { if (!st.alive) return; if (flyRaf) return; if (st.auto) { fit(); return; } constrain(); paint(); }); ro.observe(stage); }
 
         function destroy() {
             if (!st.alive) return;
             st.alive = false;
             if (st.frame) cancelAnimationFrame(st.frame);
-            if (flyRaf) cancelAnimationFrame(flyRaf);
+            stopFly();
             stage.removeEventListener('pointerdown', onDown);
             stage.removeEventListener('pointermove', onMove);
             stage.removeEventListener('pointerup', onUp);
@@ -502,7 +581,7 @@
             if (ro) { try { ro.disconnect(); } catch (err) {} }
             stage.classList.remove('dragging');
         }
-        return { st, fit, zoomAt, center, fly, paint, setPins(p) { pins = p || []; paint(); }, destroy };
+        return { st, fit, zoomAt, center, fly, flyOut, stopFly, paint, setPins(p) { pins = p || []; paint(); }, destroy };
     }
 
     win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, activeHandle, pickTime, imageUrl, attach, TIME_LABELS, BASE };

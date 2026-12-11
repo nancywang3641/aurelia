@@ -601,6 +601,7 @@ ${facilityText}
 
     // === 4. UI 渲染 ===
 
+    let _cityIntro = false;
     function launchMap(container) {
         // 借地圖出門的那份只給「設好之後打開的這一次」：之後從大廳出門、或沒走 exitMap 就被收掉再打開，都不殘留
         if (_guest) { if (_guest.__armed) _guest.__armed = false; else _guest = null; }
@@ -608,6 +609,7 @@ ${facilityText}
         STATE.view = 'home';
         STATE.currentZoneId = null;
         _openSeq++;
+        _cityIntro = true;   // 這次打開第一次掛上全城圖時演入場（拉遠＋撥雲）；從區域退回來、重挑時段都不再演
 
         renderStructure();
         updatePreviewBanner();
@@ -1008,7 +1010,8 @@ ${facilityText}
         selector.innerHTML = '<div class="am-imap-stage" id="am-imap-home"></div>';
         chips.forEach(html => { const chip = document.createElement('div'); chip.className = 'am-imap-dyn'; chip.innerHTML = html; selector.appendChild(chip); });
         const stage = document.getElementById('am-imap-home');
-        m.mount(stage, { mapId: 'CITY', pins, sig, onFail: () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); } });
+        const intro = _cityIntro; _cityIntro = false;
+        m.mount(stage, { mapId: 'CITY', pins, sig, intro, onFail: () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); } });
     }
 
     function _renderHomeCards(selector, sortedIds, dynamicId, labels) {
