@@ -251,7 +251,7 @@
         },
 
         // 🎬 每章開頭那張章節卡的排法（vn_core.js 的 _ccLayout 讀 data.ccLayout）；卡片正開著就當場換
-        CC_LAYOUT_OPTS: [['b', '下方置中'], ['a', '左側片頭'], ['c', '右側直排']],
+        CC_LAYOUT_OPTS: [['b', '置中'], ['a', '左側片頭'], ['c', '右側直排']],
         renderCcLayout: function() {
             const box = document.getElementById('gs-cc-layout');
             if (!box) return;

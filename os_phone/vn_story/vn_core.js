@@ -4012,7 +4012,7 @@
                 if (font) box.style.fontFamily = font;
             } catch (e) { /* 讀不到就用 CSS 裡的預設字型，不影響出場 */ }
         },
-        // 🎬 排法：下方置中 b（預設）／左側片頭 a／右側直排 c，存在劇情設定 VN_Settings.data.ccLayout；
+        // 🎬 排法：畫面正中間 b（預設）／左側片頭 a／右側直排 c，存在劇情設定 VN_Settings.data.ccLayout；
         //    演出動畫關掉（大廳設置 aurelia_reveal_fx＝'0'）就不演進場，直接定在最後的樣子
         CC_LAYOUTS: ['b', 'a', 'c'],
         _ccLayout: function() {

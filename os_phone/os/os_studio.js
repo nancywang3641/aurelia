@@ -1381,7 +1381,7 @@ demoFormat 就是告訴劇本 AI「要填哪些欄位、什麼結構」，用明
 畫面正下方橫著一條對話框，貼著底、佔畫面寬度的八成多。玩家點一下跳一句話，就這樣一句一句把整個故事讀完——幾百輪都在看這一條。
 對話框的左上角掛著一塊名牌，寫著現在是誰在說話；輪到旁白時它會自己隱形。
 對話框的上緣浮著三顆小鈕：翻對話紀錄、跳過、還有一顆漢堡；按漢堡會往上浮出一小疊其他功能。
-每一章開頭會出現章節開場：沒有框，故事名、第幾章、章名、一段引言、一行資訊、一顆「開始閱讀」直接疊在這章的背景上，靠一層由下往上淡掉的陰影托著字；玩家按了才進正文。
+每一章開頭會出現章節開場：沒有框，故事名、第幾章、章名、一段引言、一行資訊、一顆「開始閱讀」直接疊在這章的背景正中間，靠一片以字為中心往外淡掉的陰影托著字；玩家按了才進正文。
 一章讀完，對話框會收起來，畫面中央直排浮出一組收尾鈕：最上面一顆大的「資料中心」，底下四顆同寬的「CTX」「日誌」「地圖」「重新生成」；右上三顆功能鍵還在。玩家從這裡決定下一步。
 按右上的「設定」，整個畫面暗下來，中央浮出一扇設定視窗：上面一條標題列帶關閉鈕，底下是可以往下捲的內容——一段一段的小標，每段裡有滑桿列（左邊名稱、中間滑桿、右邊數值）、一排排可點選的小籤、幾格選顏色的色塊，最底一顆重置鈕。
 你要做的是把這一整套變成「同一個世界裡真的會有的介面」——那個世界的材質、工藝、時代、階級都該看得出來，而不是在遊戲上套一層皮。
@@ -1448,7 +1448,7 @@ demoFormat 就是告訴劇本 AI「要填哪些欄位、什麼結構」，用明
 - #top-badge：左上角的「場景牌」，顯示當前時間・地點（例如「黃昏 南城舊巷」，文字兩側有金色短線裝飾，那是 ::before / ::after）。可重新設計它的外觀（底色/漸隱/邊框/圓角/字體/裝飾線）配合主題，但「位置不要動」（固定左上）。註：直播模式時同樣內容會改顯示在 #stream-scene-row（內含 #stream-scene-label），請一併配合上色。
 - #vn-panel-controls 與 .vn-panel-btn：對話框上緣那排小鈕。外面只有三顆：LOG（翻對話紀錄）、SKIP（跳過）、☰（其他功能）；按 ☰ 會往上浮出 #vn-more-menu，裡面是同款的 .vn-panel-btn。你只要把 .vn-panel-btn 設計好，浮窗裡的鈕自動跟著。（.vn-panel-btn.active 為啟用態。）「位置不要動」，只重新上色/造型配合主題。
 - #btn-home、#btn-settings、#btn-phone：畫面右上角的頂部按鈕（返回 / 設定 / 應用）。「位置不要動」，只重新統一它們的外觀配合主題。
-- #vn-chapter-card 與 #vncc-box：章節開場（每一章開頭出現：故事名 #vncc-story、章號 #vncc-num、章名 #vncc-title、短金線 #vncc-rule、引言 #vncc-preface、一行資訊 .vncc-cell/.vncc-cell-k/.vncc-cell-v、開始閱讀鈕 #vncc-enter）。它刻意沒有框：字直接疊在這章的背景和人物上，由 #vn-chapter-card 自己那層由下往上淡掉的陰影托字，玩家先看到人和地方、再看到字。排法（下方置中／左側片頭／右側直排）是玩家在設定裡挑的，掛在 #vn-chapter-card 的 .vncc-b／.vncc-a／.vncc-c 上，位置、排列和寫字方向維持原樣。可以換的是字型、字色、金色、陰影層的顏色深淺、#vncc-enter 的樣子；#vncc-box 維持沒有底板和外框，加了就變回一張蓋住畫面的卡。字疊在明亮雜亂的背景圖上，字色要淺、帶文字陰影，陰影層要夠深才讀得清。對這組寫的宣告一律加 !important 才蓋得過預設。
+- #vn-chapter-card 與 #vncc-box：章節開場（每一章開頭出現：故事名 #vncc-story、章號 #vncc-num、章名 #vncc-title、短金線 #vncc-rule、引言 #vncc-preface、一行資訊 .vncc-cell/.vncc-cell-k/.vncc-cell-v、開始閱讀鈕 #vncc-enter）。它刻意沒有框：字直接疊在這章的背景和人物上，由一片往外淡掉的陰影托字（置中那種畫在 #vncc-box::before、以字為中心；另外兩種畫在 #vn-chapter-card、從邊緣淡進來），玩家先看到人和地方、再看到字。排法（置中／左側片頭／右側直排）是玩家在設定裡挑的，掛在 #vn-chapter-card 的 .vncc-b／.vncc-a／.vncc-c 上，位置、排列和寫字方向維持原樣。可以換的是字型、字色、金色、陰影層的顏色深淺、#vncc-enter 的樣子；#vncc-box 維持沒有底板和外框，加了就變回一張蓋住畫面的卡。字疊在明亮雜亂的背景圖上，字色要淺、帶文字陰影，陰影層要夠深才讀得清。對這組寫的宣告一律加 !important 才蓋得過預設。
 - #vn-end-basic.vne-brief（章末簡報卡）與裡面的 .vne-head／.vne-points／.vne-tile／#vn-end-btn-go／.vne-ring／#vn-end-btn-regen：這是一章的句點，玩家在這裡看一眼這章發生什麼、按「繼續」接著玩——做成那個世界裡「一章結束時會出現的東西」（一張卷宗、一封信、一塊終端機螢幕…），跟對話框同一套語言。「繼續」要一眼看得出是主鈕，五個入口同款，重新生成要低調。外觀全部開放（卡片的底、邊框、角花、字體、圓圈、clip-path、::before/::after 都可以）；🚨 這組的預設樣式是兩層 id 寫的，你的選擇器要照同樣寫法才蓋得過：卡片本身寫 #vn-end-basic.vne-brief，裡面的東西寫成 #vn-end-basic.vne-brief #vn-end-btn-go、#vn-end-basic.vne-brief .vne-ring 這樣；只寫單層 #vn-end-btn-go 會被預設蓋掉。排列不動（不改 display／grid／flex、不改卡片位置與寬度），字級、內距、圓圈大小可以調。卡片底下沒有對話框墊著，直接疊在明亮雜亂的背景圖上，卡片的底要實心或 alpha ≥ 0.8。
 - #game-settings-window 與裡面的 #gs-titlebar／#gs-body／.gs-*：設定視窗。它跟對話框一樣要是那個世界裡的一件實體物件，標題列、小標、滑桿（.gs-slider 的軌道，與 .gs-slider::-webkit-slider-thumb 滑塊）、小籤（.gs-chip 與選中的 .gs-chip.on）、色塊外框、重置鈕都要跟著換，不要只換視窗外框、裡面還是預設金黑。這扇窗是拿來讀和調的：視窗底要實心或 alpha ≥ 0.9，名稱與數值跟底強對比，選中的小籤要一眼跟沒選中的分得出來。版型不動：視窗置中、標題列在上、內容區捲動、滑桿列左名稱右數值；內距可以調，視窗寬度別比原本寬（原本是畫面寬扣 30px、上限 410px）。滑桿的原生外觀已經關掉了，軌道直接畫在 .gs-slider 本身（高度、底色），滑塊畫在 .gs-slider::-webkit-slider-thumb。色塊 .gs-color-input 只改外框，裡面那格顏色是玩家選的，別蓋。暗幕 #game-settings-overlay 只准改顏色與模糊程度。
 
@@ -1577,10 +1577,11 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
 #btn-settings{top:48px;right:8px;padding:6px 12px;font-size:0.78rem;min-width:56px;box-sizing:border-box;text-align:center;}
 #btn-phone{top:86px;right:8px;padding:6px 10px;font-size:0.78rem;min-width:56px;box-sizing:border-box;text-align:center;}
 }
-/* 📖 章節開場（跟 css/vn_styles.css 那份同一套數值，只放預設的「下方置中」；字型開卡前抄對話框的，見 _vthSkinCard） */
-#vn-chapter-card{--vncc-ink:#f4ecdc;--vncc-sub:rgba(244,236,220,0.82);--vncc-shade:6,5,4;--vncc-glow:0 1px 2px rgba(0,0,0,0.85),0 0 14px rgba(0,0,0,0.55);position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;padding:24px 6vw 34px;background:linear-gradient(to top,rgba(var(--vncc-shade),0.9) 0%,rgba(var(--vncc-shade),0.78) 24%,rgba(var(--vncc-shade),0.42) 46%,rgba(var(--vncc-shade),0) 66%);}
+/* 📖 章節開場（跟 css/vn_styles.css 那份同一套數值，只放預設的「置中」；字型開卡前抄對話框的，見 _vthSkinCard） */
+#vn-chapter-card{--vncc-ink:#f4ecdc;--vncc-sub:rgba(244,236,220,0.82);--vncc-shade:6,5,4;--vncc-glow:0 1px 2px rgba(0,0,0,0.85),0 0 14px rgba(0,0,0,0.55);position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;padding:72px 6vw 72px;background:rgba(var(--vncc-shade),0.16);}
 #vn-chapter-card.hidden{display:none;}
-#vncc-box{width:100%;max-width:760px;box-sizing:border-box;padding:0;text-align:center;color:var(--vncc-ink);text-shadow:var(--vncc-glow);background:none;border:0;border-radius:0;box-shadow:none;}
+#vncc-box{width:100%;max-width:760px;box-sizing:border-box;padding:0;text-align:center;color:var(--vncc-ink);text-shadow:var(--vncc-glow);background:none;border:0;border-radius:0;box-shadow:none;position:relative;isolation:isolate;margin:auto 0;}
+#vncc-box::before{content:'';position:absolute;inset:-22% -16%;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(var(--vncc-shade),0.8) 0%,rgba(var(--vncc-shade),0.72) 46%,rgba(var(--vncc-shade),0.4) 74%,rgba(var(--vncc-shade),0) 100%);}
 #vncc-story{font-family:var(--font-classic);font-size:0.82rem;letter-spacing:4px;color:var(--vncc-sub);margin-bottom:14px;}
 #vncc-num{display:flex;align-items:center;justify-content:center;gap:14px;font-family:var(--font-classic);font-size:0.82rem;letter-spacing:5px;color:var(--gold,#d4af37);text-transform:uppercase;margin-bottom:10px;}
 #vncc-num::before,#vncc-num::after{content:'';width:46px;height:1px;flex:none;background:var(--gold,#d4af37);opacity:0.7;}
@@ -1595,7 +1596,8 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
 #vncc-enter{display:inline-flex;align-items:center;gap:12px;min-height:44px;margin-top:20px;padding:6px 6px 4px;cursor:pointer;font-family:var(--font-classic);font-size:1.05rem;letter-spacing:5px;color:var(--gold,#d4af37);text-shadow:var(--vncc-glow);background:none;border:0;border-bottom:1px solid var(--gold,#d4af37);border-radius:0;}
 #vncc-enter::after{content:'→';letter-spacing:0;}
 @media(max-width:600px){
-#vn-chapter-card{padding:20px 20px 26px;background:linear-gradient(to top,rgba(var(--vncc-shade),0.92) 0%,rgba(var(--vncc-shade),0.82) 30%,rgba(var(--vncc-shade),0.45) 52%,rgba(var(--vncc-shade),0) 72%);}
+#vn-chapter-card{padding:172px 20px 172px;}
+#vncc-box::before{inset:-18% -10%;}
 #vncc-title{font-size:1.7rem;letter-spacing:3px;}
 #vncc-preface{font-size:0.92rem;line-height:1.75;}
 #vncc-meta{font-size:0.8rem;}

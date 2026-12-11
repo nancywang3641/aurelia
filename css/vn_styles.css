@@ -2613,9 +2613,10 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 /* ═══════════════════════════════════════════════════════════════
    📖 章節卡（內建固定版型）
    <ChapterCard> 是 prompt 規定每輪必出的結構，所以做成內建、不靠煉丹爐。
-   沒有框：字直接疊在這章的背景和立繪上，靠 #vn-chapter-card 自己那層漸層陰影托字，
-   畫面先看到人和地方，再看到字。三種排法用同一份 DOM，class 掛在 #vn-chapter-card：
-     .vncc-b 下方置中（預設）／.vncc-a 左側片頭／.vncc-c 右側直排章名
+   沒有框：字直接疊在這章的背景和立繪上，靠一層漸層陰影托字，畫面先看到人和地方，再看到字。
+   三種排法用同一份 DOM，class 掛在 #vn-chapter-card：
+     .vncc-b 畫面正中間（預設；陰影是 #vncc-box::before 以字為中心往外淡的一片，跟著字的多寡長大）
+     .vncc-a 左側片頭／.vncc-c 右側直排章名（陰影畫在 #vn-chapter-card 本身，從邊緣淡進來）
    哪一種由劇情→畫面與聲音的「章節開場」選（VN_Settings.data.ccLayout）。
    字色不吃 --text-color（那顆是台詞顏色，玩家可能調成深色），用自己的 --vncc-ink；
    金色吃 --gold、字型吃對話框當下的字型（_ccSkin 只抄字型）。
@@ -2627,13 +2628,11 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
     --vncc-shade: 6, 5, 4;
     --vncc-glow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.55);
     position: absolute; inset: 0; z-index: 60;
-    display: flex; align-items: flex-end; justify-content: center;
-    box-sizing: border-box;
-    padding: 24px 6vw max(34px, calc(env(safe-area-inset-bottom, 0px) + 22px));
-    /* 由下往上淡掉：字落在最暗那段，人的臉和背景上半留給畫面 */
-    background: linear-gradient(to top,
-        rgba(var(--vncc-shade), 0.9) 0%, rgba(var(--vncc-shade), 0.78) 24%,
-        rgba(var(--vncc-shade), 0.42) 46%, rgba(var(--vncc-shade), 0) 66%);
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; overflow: hidden;
+    /* 上下各留 72px（上面是右上三顆鈕）；整張只淡淡壓一層，主要的暗交給字後面那片 */
+    padding: 72px 6vw max(72px, calc(env(safe-area-inset-bottom, 0px) + 22px));
+    background: rgba(var(--vncc-shade), 0.16);
     animation: vnccIn 0.5s ease both;
 }
 #vn-chapter-card.hidden { display: none; }
@@ -2648,7 +2647,19 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
     color: var(--vncc-ink);
     text-shadow: var(--vncc-glow);
     background: none; border: 0; border-radius: 0; box-shadow: none;
+    position: relative; isolation: isolate;
+    /* 上下用 auto 置中：字太多放不下時自動退成從上面排起，不會往上衝出畫面 */
+    margin: auto 0;
 }
+/* 托字的那一片：以整組字為中心往四周淡掉，比字大一圈 */
+#vncc-box::before {
+    content: ''; position: absolute; inset: -22% -16%; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side,
+        rgba(var(--vncc-shade), 0.8) 0%, rgba(var(--vncc-shade), 0.72) 46%,
+        rgba(var(--vncc-shade), 0.4) 74%, rgba(var(--vncc-shade), 0) 100%);
+}
+.vncc-a #vncc-box, .vncc-c #vncc-box { margin: 0; }
+.vncc-a #vncc-box::before, .vncc-c #vncc-box::before { display: none; }
 #vncc-box > * { animation: vnccUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 #vncc-story   { animation-delay: 0.08s !important; }
 #vncc-num     { animation-delay: 0.14s !important; }
@@ -2687,7 +2698,7 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
     color: var(--vncc-ink);
     text-wrap: balance;
 }
-/* 下方置中時章號兩邊已經有金線，這條短線只給另外兩種排法 */
+/* 置中時章號兩邊已經有金線，這條短線只給另外兩種排法 */
 #vncc-rule { display: none; width: 46px; height: 1px; margin: 16px 0; background: var(--gold, #d4af37); opacity: 0.75; }
 #vncc-preface {
     max-width: 640px; margin: 14px auto 0;
@@ -2783,18 +2794,15 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 .vncc-c #vncc-enter { grid-row: 7; }
 
 @media (max-width: 600px) {
-    #vn-chapter-card {
-        padding: 20px 20px max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px));
-        background: linear-gradient(to top,
-            rgba(var(--vncc-shade), 0.92) 0%, rgba(var(--vncc-shade), 0.82) 30%,
-            rgba(var(--vncc-shade), 0.45) 52%, rgba(var(--vncc-shade), 0) 72%);
-    }
+    /* 手機右上三顆鈕直排到約 160px：上下各留 172px 讓整組落在正中；字多到放不下時從 172 往下排，會吃進下面那段留白、不會碰到鈕 */
+    #vn-chapter-card { padding: 172px 20px max(172px, calc(env(safe-area-inset-bottom, 0px) + 22px)); }
+    #vncc-box::before { inset: -18% -10%; }
     #vncc-title { font-size: 1.7rem; letter-spacing: 3px; }
     #vncc-preface { font-size: 0.92rem; line-height: 1.75; }
     #vncc-meta { font-size: 0.8rem; }
     .vncc-cell { padding: 0 10px; }
     /* 手機直的放不下左半邊：左側片頭改成貼在下面、靠左 */
-    #vn-chapter-card.vncc-a { align-items: flex-end; padding-left: 20px;
+    #vn-chapter-card.vncc-a { align-items: flex-end; padding: 20px 20px max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px));
         background: linear-gradient(to top,
             rgba(var(--vncc-shade), 0.92) 0%, rgba(var(--vncc-shade), 0.8) 34%,
             rgba(var(--vncc-shade), 0.42) 56%, rgba(var(--vncc-shade), 0) 76%); }
@@ -2804,9 +2812,10 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
     #vn-chapter-card.vncc-c { padding: 172px 20px max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px)); }
     .vncc-c #vncc-title { font-size: 2rem; }
 }
-/* 手機橫拿這種矮畫面：字收小、摘要兩行、陰影往上多鋪一點；直排章名站不下，改成橫的靠右 */
+/* 手機橫拿這種矮畫面：字收小、摘要兩行；左側片頭貼下面、陰影往上多鋪一點；直排章名站不下，改成橫的靠右 */
 @media (max-height: 520px) {
-    #vn-chapter-card, #vn-chapter-card.vncc-a {
+    #vn-chapter-card { padding-top: 64px; padding-bottom: max(14px, env(safe-area-inset-bottom, 0px)); }
+    #vn-chapter-card.vncc-a {
         align-items: flex-end; padding-top: 64px;
         background: linear-gradient(to top,
             rgba(var(--vncc-shade), 0.92) 0%, rgba(var(--vncc-shade), 0.8) 40%,
