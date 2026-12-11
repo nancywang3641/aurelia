@@ -146,10 +146,17 @@
         const days = [day - 3, day - 2, day - 1].filter(d => tally && tally[d] && Object.keys(tally[d]).length);
         const out = {};
         if (!days.length) { for (const m of menu) out[m.id] = menu.length ? NO_DATA_GUESTS / menu.length : 0; return out; }
+        const fresh = [];
         for (const m of menu) {
-            let sum = 0;
-            for (const d of days) { const v = tally[d][m.id]; if (v) sum += (v[0] || 0) + (v[1] || 0); }
+            let sum = 0, seen = false;
+            for (const d of days) { const v = tally[d][m.id]; if (v) { seen = true; sum += (v[0] || 0) + (v[1] || 0); } }
             out[m.id] = sum / days.length;
+            if (!seen && !(m.sold > 0)) fresh.push(m.id);
+        }
+        // 剛上架、一份都還沒賣過的菜：照前幾天估是 0，沒人備就永遠賣不出去（客人一直撲空）。先照其他菜平均一道的量備，至少 1 份；賣過之後就照帳
+        if (fresh.length) {
+            const old = menu.filter(m => !fresh.includes(m.id)), avg = old.length ? old.reduce((a, m) => a + out[m.id], 0) / old.length : NO_DATA_GUESTS / menu.length;
+            fresh.forEach(id => { out[id] = Math.max(1, avg); });
         }
         return out;
     }
