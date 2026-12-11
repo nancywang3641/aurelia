@@ -61,8 +61,8 @@
     //   舞台不在畫面上（地圖收起來、切到別頁）改成半秒看一次，不畫；演出動畫關掉或系統要求減少動態＝整層不開。
     const MAX_PX = 1.6;
     const CAR_COLORS = ['#e2504a', '#f6c445', '#f8fafc', '#2f5d9b', '#3a3f4a', '#f8fafc'];
-    // 雲：一張去背的雲（560×315 WebP），四角常駐飄的、入場撥開的都用它，不同位置靠鏡射和大小
-    const CLOUD = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@69d2d05/aseets/map3d/map_cloud_v1.webp';
+    // 雲：一張去背的雲（560×315 WebP；v2 四邊四角羽化到全透明，原圖左右是直接裁掉的、看得出貼圖直邊），四角常駐飄的、入場撥開的都用它，不同位置靠鏡射和大小
+    const CLOUD = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@5c20580/aseets/map3d/map_cloud_v2.webp';
     const CORNERS = ['tl', 'tr', 'bl', 'br'];
     const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     const dropImg = (el) => { if (el.tagName === 'IMG') el.src = BLANK; el.remove(); };   // 拆下的 <img> 換空白圖，別拿掉 src（見 mount 的 destroy）
