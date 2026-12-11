@@ -60,6 +60,15 @@
         .am-imap-plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
         .am-imap-plane img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
         .am-imap-pins { position: absolute; inset: 0; pointer-events: none; }
+        /* 全城圖的活動層（map_image.js 的 live）：車流、船、塔燈、反光；四邊壓一圈淡暗角，看起來像從高空往下看 */
+        .am-imap-fx { position: absolute; left: 0; top: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 58%, rgba(4,14,24,0.42) 100%); }
+        /* 雲影：跟著圖縮放（放在 plane 裡），從左飄過整張圖；夜裡、凌晨不飄，黃昏淡一點 */
+        .am-imap-cloud { position: absolute; left: -45%; pointer-events: none; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(8,24,40,0.13) 0%, rgba(8,24,40,0.06) 50%, rgba(8,24,40,0) 72%); will-change: transform; animation: amImapCloud 80s linear infinite; }
+        .am-imap-cloud-1 { top: 6%; width: 42%; height: 36%; }
+        .am-imap-cloud-2 { top: 48%; width: 52%; height: 42%; animation-duration: 104s; animation-delay: -55s; }
+        .am-imap[data-time="dusk"] .am-imap-cloud { opacity: 0.55; }
+        .am-imap[data-time="night"] .am-imap-cloud, .am-imap[data-time="predawn"] .am-imap-cloud { display: none; }
+        @keyframes amImapCloud { from { transform: translateX(0); } to { transform: translateX(360%); } }
         .am-imap-pin { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0 0 12px; margin: 0; background: none; border: 0; color: #D4AF37; font-family: inherit; cursor: pointer; pointer-events: auto; }
         .am-imap-pin::after { content: ""; position: absolute; bottom: 0; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #D4AF37; box-shadow: 0 0 0 3px rgba(0,0,0,0.6), 0 0 10px rgba(212,175,55,0.8); }
         .am-imap-pin-icon { font-size: 20px; line-height: 1; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9)); }

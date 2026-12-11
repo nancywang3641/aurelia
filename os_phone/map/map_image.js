@@ -51,6 +51,191 @@
         return slotFromHour(new Date().getHours());
     }
     function imageUrl(mapId, time) { return (BASE_OF[mapId] || BASE) + 'MAP3D-' + mapId + '-' + time + '.webp'; }
+
+    // === 全城圖的活動層（只給 CITY）===
+    //   底圖是 AI 畫的，小房子放大就糊成一團：所以全城圖最多只准放到 MAX_PX（一個原圖點最多佔幾個螢幕點），
+    //   要看近的就飛進那一區（zone_painter 現畫的街區，放多大都利）。
+    //   活的東西都畫在一張跟舞台一樣大的 canvas 上（不跟著圖縮放，點點放大也不糊）：橋上車流、海上的船、塔頂警示燈、海面反光、
+    //   C 區噴泉、雲影。座標是圖寬高的比例，對過 v2 五時段那張（五張同構圖）。
+    //   效能：一個舞台一張 canvas、一條 rAF；畫面沒變就 24 格／秒，拖曳縮放那幾格照跟；雲影是 CSS 動畫（合成器跑）；
+    //   舞台不在畫面上（地圖收起來、切到別頁）改成半秒看一次，不畫；演出動畫關掉或系統要求減少動態＝整層不開。
+    const MAX_PX = 1.6;
+    const CAR_COLORS = ['#e2504a', '#f6c445', '#f8fafc', '#2f5d9b', '#3a3f4a', '#f8fafc'];
+    const LIVE = {
+        cars: [   // 路：點列（比例）、幾台、一秒走全長的幾分之一
+            { pts: [[0.555, 0.256], [0.625, 0.236], [0.700, 0.198]], n: 4, v: 0.045 },
+            { pts: [[0.520, 0.398], [0.580, 0.424], [0.642, 0.418], [0.705, 0.376], [0.745, 0.342]], n: 6, v: 0.036 },
+            { pts: [[0.720, 0.275], [0.738, 0.330], [0.778, 0.376], [0.808, 0.410]], n: 3, v: 0.05 },
+            { pts: [[0.098, 0.485], [0.092, 0.605], [0.116, 0.735], [0.178, 0.818]], n: 4, v: 0.03 },
+        ],
+        boats: [   // 起點、終點、一秒走幾分之一、起始位置
+            { a: [0.88, 0.72], b: [0.755, 0.685], v: 0.011, p: 0.1 },
+            { a: [0.64, 0.945], b: [0.89, 0.84], v: 0.009, p: 0.55 },
+            { a: [0.54, 0.095], b: [0.68, 0.135], v: 0.008, p: 0.82 },
+        ],
+        beacons: [   // 中央金頂塔尖＋港區五座通訊塔
+            { x: 0.4255, y: 0.042, c: '251,191,36', r: 1.25, sp: 2.1, ph: 0 },
+            { x: 0.5305, y: 0.513, c: '239,68,68', r: 1, sp: 2.6, ph: 0.4 },
+            { x: 0.5600, y: 0.523, c: '239,68,68', r: 1, sp: 2.6, ph: 1.1 },
+            { x: 0.5925, y: 0.536, c: '239,68,68', r: 1, sp: 2.6, ph: 1.8 },
+            { x: 0.6225, y: 0.549, c: '239,68,68', r: 1, sp: 2.6, ph: 2.5 },
+            { x: 0.6515, y: 0.564, c: '239,68,68', r: 1, sp: 2.6, ph: 3.2 },
+        ],
+        water: [[0.02, 0.11, 0.05, 0.30], [0.49, 0.74, 0.45, 0.53], [0.74, 0.96, 0.62, 0.92], [0.53, 0.66, 0.04, 0.16]],   // x0 x1 y0 y1
+        fountain: { x: 0.197, y: 0.263 },
+    };
+    function fxOff() {
+        try { if (localStorage.getItem('aurelia_reveal_fx') === '0') return true; } catch (e) {}
+        try { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+    }
+    function polyAt(pts) {
+        const segs = []; let len = 0;
+        for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push([pts[i - 1], pts[i], l, len]); len += l; }
+        return (t) => {
+            const d = t * len;
+            for (const [a, b, l, s0] of segs) if (d <= s0 + l) { const k = l ? (d - s0) / l : 0; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+            const e = segs[segs.length - 1]; return e[1];
+        };
+    }
+    // live(stage, st, W, H, getTime) → { destroy }
+    function live(stage, st, W, H, getTime) {
+        const cv = document.createElement('canvas');
+        cv.className = 'am-imap-fx';
+        stage.insertBefore(cv, stage.querySelector('.am-imap-pins'));
+        const plane = stage.querySelector('.am-imap-plane');
+        const clouds = [];
+        for (let i = 0; i < 2; i++) { const c = document.createElement('div'); c.className = 'am-imap-cloud am-imap-cloud-' + (i + 1); plane.appendChild(c); clouds.push(c); }
+        const ctx = cv.getContext('2d');
+        const roads = LIVE.cars.map(r => ({ at: polyAt(r.pts), n: r.n, v: r.v }));
+        const glints = [];
+        let raf = 0, idle = 0, last = 0, sig = '', dpr = 1, cw = 0, ch = 0, alive = true;
+        const t0 = performance.now();
+
+        function size() {
+            const w = stage.clientWidth, h = stage.clientHeight;
+            dpr = Math.min(1.5, win.devicePixelRatio || 1);
+            if (w === cw && h === ch && cv.width) return;
+            cw = w; ch = h;
+            cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
+            cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        }
+        function draw(now) {
+            const t = (now - t0) / 1000, time = getTime() || 'day';
+            const night = time === 'night' || time === 'predawn', dusk = time === 'dusk';
+            const k = st.scale;   // 一個原圖點＝幾個螢幕點
+            const X = (x) => st.px + x * W * k, Y = (y) => st.py + y * H * k;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, cw, ch);
+            if (!(k > 0) || !isFinite(st.px) || !isFinite(st.py) || !cw) return;   // 舞台還沒量到大小（剛掛上、正在收起來）
+
+            // （雲影不在這裡畫：是 plane 裡兩個 CSS 動畫的 .am-imap-cloud，交給合成器跑，主執行緒不用每格重畫大片漸層）
+
+            // 海面反光：白天、黃昏（金色）；夜裡不閃
+            if (!night) {
+                if (glints.length < 12 && Math.random() < 0.25) {
+                    const z = LIVE.water[(Math.random() * LIVE.water.length) | 0];
+                    glints.push({ x: z[0] + Math.random() * (z[1] - z[0]), y: z[2] + Math.random() * (z[3] - z[2]), b: t, life: 0.9 + Math.random() * 0.8 });
+                }
+                ctx.strokeStyle = dusk ? 'rgba(255,214,150,0.9)' : 'rgba(255,255,255,0.9)';
+                ctx.lineWidth = 1;
+                for (let i = glints.length - 1; i >= 0; i--) {
+                    const g = glints[i], q = (t - g.b) / g.life;
+                    if (q >= 1) { glints.splice(i, 1); continue; }
+                    const s = Math.sin(q * Math.PI), r = (1.2 + 2.2 * s) * Math.max(0.7, k);
+                    ctx.globalAlpha = s * 0.85;
+                    const x = X(g.x), y = Y(g.y);
+                    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r * 0.6); ctx.lineTo(x, y + r * 0.6); ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            // 船：直線慢慢開，頭尾淡進淡出，後面拖兩道白浪
+            for (const b of LIVE.boats) {
+                const u = (b.p + t * b.v) % 1, fade = Math.sin(u * Math.PI);
+                const x = X(b.a[0] + (b.b[0] - b.a[0]) * u), y = Y(b.a[1] + (b.b[1] - b.a[1]) * u);
+                const dx = (b.b[0] - b.a[0]) * W, dy = (b.b[1] - b.a[1]) * H, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+                const wl = 26 * k, sp = 7 * k;
+                ctx.globalAlpha = fade * (night ? 0.25 : 0.45);
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(0.8, 0.9 * k);
+                ctx.beginPath();
+                ctx.moveTo(x, y); ctx.lineTo(x - ux * wl - uy * sp, y - uy * wl + ux * sp);
+                ctx.moveTo(x, y); ctx.lineTo(x - ux * wl + uy * sp, y - uy * wl - ux * sp);
+                ctx.stroke();
+                ctx.globalAlpha = fade;
+                ctx.fillStyle = night ? 'rgba(255,220,150,0.95)' : '#f8fafc';
+                ctx.beginPath(); ctx.ellipse(x, y, 3.2 * k, 1.5 * k, Math.atan2(uy, ux), 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // 車流：一條路一半往前一半往回；夜裡往前白黃頭燈、往回紅尾燈，多一圈光暈
+            for (const r of roads) {
+                for (let i = 0; i < r.n; i++) {
+                    const back = i % 2 === 1;
+                    let u = (i / r.n + t * r.v * (back ? 0.85 : 1)) % 1;
+                    if (back) u = 1 - u;
+                    const p = r.at(u), x = X(p[0]), y = Y(p[1]) + (back ? 1.2 : -1.2) * k;
+                    if (night || dusk) {
+                        const c = back ? '255,90,90' : '255,226,150';
+                        ctx.fillStyle = 'rgba(' + c + ',0.22)';
+                        ctx.beginPath(); ctx.arc(x, y, 4 * k, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = 'rgba(' + c + ',0.95)';
+                        ctx.beginPath(); ctx.arc(x, y, Math.max(1, 1.5 * k), 0, Math.PI * 2); ctx.fill();
+                        continue;
+                    }
+                    // 白天：橋面是淺灰，白點看不見 → 小車上色＋一圈深色邊
+                    ctx.fillStyle = CAR_COLORS[(i + r.n) % CAR_COLORS.length];
+                    ctx.strokeStyle = 'rgba(20,28,40,0.55)'; ctx.lineWidth = 0.8;
+                    ctx.beginPath(); ctx.arc(x, y, Math.max(1.3, 1.8 * k), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                }
+            }
+
+            // 塔頂警示燈：一明一暗輪流閃，夜裡光暈大一圈
+            for (const b of LIVE.beacons) {
+                const s = Math.pow(0.5 + 0.5 * Math.sin(t * b.sp + b.ph), 3);
+                const x = X(b.x), y = Y(b.y), rr = (night ? 9 : 5) * b.r * k;
+                const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+                g.addColorStop(0, 'rgba(' + b.c + ',' + (0.75 * s) + ')'); g.addColorStop(1, 'rgba(' + b.c + ',0)');
+                ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.7 * s) + ')';
+                ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, 1.1 * b.r * k), 0, Math.PI * 2); ctx.fill();
+            }
+
+            // C 區噴泉：每兩秒往外推一圈水紋
+            {
+                const f = LIVE.fountain, q = (t % 2) / 2;
+                ctx.strokeStyle = night ? 'rgba(125,211,252,' + (0.8 * (1 - q)) + ')' : 'rgba(255,255,255,' + (0.7 * (1 - q)) + ')';
+                ctx.lineWidth = Math.max(0.8, 1 * k);
+                ctx.beginPath(); ctx.ellipse(X(f.x), Y(f.y), (3 + 12 * q) * k, (1.6 + 6 * q) * k, 0, 0, Math.PI * 2); ctx.stroke();
+            }
+        }
+        function loop(now) {
+            raf = 0;
+            if (!alive) return;
+            if (!stage.isConnected || !st.alive) { destroy(); return; }
+            if (!stage.offsetParent || document.hidden) {   // 收起來了：不畫，半秒再看一次
+                idle = setTimeout(() => { idle = 0; if (alive) raf = requestAnimationFrame(loop); }, 500);
+                return;
+            }
+            const s = st.px + ',' + st.py + ',' + st.scale;
+            if (s !== sig || now - last >= 41) {   // 拖曳縮放那幾格一定跟，其他時候 24 格（點點慢慢動，夠了）
+                sig = s; last = now;
+                size(); draw(now);
+            }
+            raf = requestAnimationFrame(loop);
+        }
+        function destroy() {
+            if (!alive) return;
+            alive = false;
+            if (raf) cancelAnimationFrame(raf);
+            if (idle) clearTimeout(idle);
+            raf = idle = 0;
+            cv.width = cv.height = 0;
+            cv.remove();
+            clouds.forEach(c => c.remove());
+        }
+        raf = requestAnimationFrame(loop);
+        return { destroy };
+    }
     function has(mapId) { return Object.prototype.hasOwnProperty.call(MAPS, mapId); }
     function pinsOf(mapId) { return has(mapId) ? MAPS[mapId].pins : []; }
 
@@ -81,12 +266,21 @@
             el.className = 'am-imap-pin';
             el.dataset.id = p.id;
             el.innerHTML = p.html || '';
-            el.addEventListener('click', (e) => { e.stopPropagation(); if (typeof p.onClick === 'function') p.onClick(p.id); });
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (typeof p.onClick !== 'function' || flying) return;
+                // 全城圖：先往那一區推近一下再進去（演出動畫關掉就直接進）
+                if (city && !fxOff()) { flying = true; pz.fly(p.x, p.y, 0.55).then(() => { flying = false; if (st.alive) p.onClick(p.id); }); return; }
+                p.onClick(p.id);
+            });
             pinLayer.appendChild(el);
             return { x: p.x, y: p.y, el };
         });
-        const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin' });
+        const city = !opts.src;
+        let flying = false;
+        const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin', maxPx: city ? MAX_PX : 0 });
         const st = pz.st;
+        const fx = (city && !fxOff()) ? live(stage, st, W, H, () => curTime) : null;
         // 尺寸照 MAPS（或現畫的 w/h）早就知道：掛上去當下先鋪好，別等圖片載完才縮放。
         //   以前等 onload 才 fit，從區域退回大地圖那一格大圖會先用原尺寸露出來、下一格才縮回去，看起來像被拉回原位
         pz.fit(true);
@@ -108,6 +302,7 @@
             curTime = time;
             const my = ++token;
             timeEl.textContent = TIME_LABELS[time] || '';
+            stage.dataset.time = time;   // 活動層的雲影照時段（夜裡、凌晨不飄）
             img.onload = () => { if (!st.alive || my !== token) return; loading.remove(); pz.fit(); };
             img.onerror = () => { if (!st.alive || my !== token) return; console.warn('[MapImage] 圖片載入失敗', opts.mapId, time); destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
             img.src = imageUrl(opts.mapId, time);
@@ -117,6 +312,7 @@
         function destroy() {
             if (!st.alive) return;
             pz.destroy();
+            if (fx) fx.destroy();
             img.onload = img.onerror = null;
             // 停掉還在下載的底圖：換成一張 1×1 的空白圖讓這次載入「做完」。
             //   🚨 不能 removeAttribute('src')：舞台這時通常已經被地圖 app 從畫面拆下來（重開地圖先清容器才 mount 新的），
@@ -179,6 +375,8 @@
             const contain = Math.min(w / W, h / H), cover = Math.max(w / W, h / H);
             st.minScale = contain;
             st.maxScale = Math.max(contain * (o.maxK || 5), cover * (o.maxCover || 2));
+            // maxPx：AI 畫的底圖放太大會糊（全城圖的小房子）：一個原圖點最多佔幾個螢幕點，但至少要能鋪滿舞台
+            if (o.maxPx) st.maxScale = Math.max(cover, Math.min(st.maxScale, o.maxPx));
             st.scale = o.startK ? contain * o.startK : Math.min(cover, contain * 4);
             st.px = (w - W * st.scale) / 2;
             st.py = (h - H * st.scale) / 2;
@@ -203,6 +401,30 @@
             st.py = h / 2 - ry * H * st.scale;
             constrain();
             paint();
+        }
+        // 鏡頭推近 (rx, ry) 那一點：放大到現在的 1.7 倍（上限多給三成，推的那半秒糊一點看不出來），先快後慢；回 Promise
+        let flyRaf = 0;
+        function fly(rx, ry, sec) {
+            st.auto = false;
+            if (flyRaf) cancelAnimationFrame(flyRaf);
+            const { w, h } = size();
+            const s0 = st.scale, x0 = st.px, y0 = st.py;
+            const s1 = Math.min(s0 * 1.7, st.maxScale * 1.3);
+            const x1 = w / 2 - rx * W * s1, y1 = h / 2 - ry * H * s1;
+            const ms = (sec || 0.55) * 1000, t0 = performance.now();
+            return new Promise((done) => {
+                const step = (now) => {
+                    flyRaf = 0;
+                    if (!st.alive) { done(); return; }
+                    const q = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - q, 3);
+                    st.scale = s0 + (s1 - s0) * e;
+                    st.px = x0 + (x1 - x0) * e;
+                    st.py = y0 + (y1 - y0) * e;
+                    paint();
+                    if (q < 1) flyRaf = requestAnimationFrame(step); else done();
+                };
+                flyRaf = requestAnimationFrame(step);
+            });
         }
         function local(e) { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
         function resetGesture() {
@@ -270,6 +492,7 @@
             if (!st.alive) return;
             st.alive = false;
             if (st.frame) cancelAnimationFrame(st.frame);
+            if (flyRaf) cancelAnimationFrame(flyRaf);
             stage.removeEventListener('pointerdown', onDown);
             stage.removeEventListener('pointermove', onMove);
             stage.removeEventListener('pointerup', onUp);
@@ -279,7 +502,7 @@
             if (ro) { try { ro.disconnect(); } catch (err) {} }
             stage.classList.remove('dragging');
         }
-        return { st, fit, zoomAt, center, paint, setPins(p) { pins = p || []; paint(); }, destroy };
+        return { st, fit, zoomAt, center, fly, paint, setPins(p) { pins = p || []; paint(); }, destroy };
     }
 
     win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, activeHandle, pickTime, imageUrl, attach, TIME_LABELS, BASE };
