@@ -87,6 +87,7 @@
         // 常客和店員的包還沒做過的，安靜的時候先做（一次最多做一位；做過的只是讀快取，一路讀過去）：
         //   第一次進書咖、造型店換成那位的髮型或整套（quickPack 要拿那位的包）就不用等衣櫥
         if (typeof rt._packOf !== 'function' || !rt.cast) return;
+        // 眼睛那十二款不在這裡先做：一款要衣櫥整段忙 10～20 秒，閒著時連做會把大廳拖到每秒忙八成（12-12 量過），用到哪款才做哪款
         if (!_warmLeft) { const cast = rt.cast(); _warmLeft = cast.concat(cast.map(c => _hairSrc(cast, c))); }   // 每位的包＋每頂頭髮戴在店員身上那包（造型店拼包要用）
         if (!_warmLeft.length) return;
         _queue = _queue.then(async () => {
@@ -110,13 +111,17 @@
             if (!rt) return null;
             if (rt.asleep && rt.wake) await rt.wake();   // 共用面板睡著：做人、量框都要它醒著
             let c;
-            if (_isMix(id)) {   // 路過的客人：拿現成常客的包拼（不叫衣櫥重做）
-                const pack = await _mixPack(rt, id);
+            if (_isMix(id)) {   // 路過的客人：拿現成常客的包拼（不叫衣櫥重做）；沒寫眼睛的照 id 補一雙
+                const eid = _eyedMix(id);
+                const pack = await _mixPack(rt, eid);
                 if (!pack) return null;
-                const mx = _parseMix(id);
+                const mx = _parseMix(eid);
                 c = await rt.character(Object.assign({ id, skin: mx.skin }, mx.eyeColor ? { eyeColor: mx.eyeColor } : {}), { pack });
             } else if (_isRecipe(id)) {   // 造型店配的（lobby_styleshop.js）：衣櫥入口第 7 段那些欄位；髮型、整套是常客那幾套就拼現成的包，不叫衣櫥重做
                 const R = JSON.parse(id.slice(3)), q = await quickPack(rt, R).catch(() => null);
+                c = q ? await rt.character(q.spec, { pack: q.pack }) : await rt.character(R);
+            } else if (rt.cast && rt.cast().some(g => g.id === id)) {   // 常客、店員：照 id 配眼睛（拼包，拼不成才叫衣櫥做）
+                const R = _eyedCast(id), q = await quickPack(rt, R).catch(() => null);
                 c = q ? await rt.character(q.spec, { pack: q.pack }) : await rt.character(R);
             }
             else c = await rt.character(id);
@@ -157,7 +162,38 @@
         return { head: a[0], outfit: a[1], skin: a[2] || null, dye: /^[0-9a-f]{6}$/i.test(a[3] || '') ? a[3] : null, hair: a[4] || null,
             eyeSet: e[0] || null, eyeColor: /^[0-9a-f]{6}$/i.test(e[1] || '') ? '#' + e[1] : null };
     }
-    const _female = (id) => /-(woman|girl)$/.test(id);
+    const _female = (id) => /-(woman|girl|female)$/.test(id);
+
+    // ---------- 眼睛：所有衣櫥小人共用一套（12-12）----------
+    //   以前只有素顏企劃的團員配了眼睛，書咖常客、店員、路人、主角全是衣櫥預設那一雙，同款同色。
+    //   現在長相 id 沒寫眼睛的，一律照 id 雜湊固定配一款＋一個眼色（同一個人每次都一樣、每台裝置都一樣）；有寫的照寫的。
+    //   款式只用這十二款：每款要拿「店員戴這款」那包換 eyeDesign／sideFace（每款每台裝置第一次要等衣櫥做一次，之後快取），
+    //   款式越多第一次越慢。顏色走入口 eyeColor（0.1 秒）。素顏企劃那邊照試鏡照挑眼色，也是叫這裡的 EYE_SETS 和 eyeSeg。
+    const EYE_SETS = {
+        m: ['跑團帥氣眼 04', '跑團帥氣眼 07', '跑團帥氣眼 12', '跑團帥氣眼 13', '跑團帥氣眼 21', '跑團帥氣眼 24'],
+        f: ['LoRA 鮑伯頭', 'LoRA 包包頭', 'LoRA 縱捲雙馬尾', 'LoRA 側編辮', 'LoRA 編髮冠', 'LoRA 單眼遮髮'],
+    };
+    const EYE_TONES = ['4a2e1f', '8a6a3a', '6f7a86', 'c07a1e', '2f6b4a', '9a6a44', '3b2a24', '5c4033'];
+    function _hash(s) { let h = 0; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+    // 某人的眼睛那格「款式~hex」：seed＝固定這人的字（id），female 決定挑哪一組款式；hex 給了就用給的顏色
+    function eyeSeg(seed, female, hex) {
+        const h = _hash(seed), list = EYE_SETS[female ? 'f' : 'm'];
+        return list[h % list.length] + '~' + (/^[0-9a-f]{6}$/i.test(hex || '') ? hex : EYE_TONES[Math.floor(h / 7) % EYE_TONES.length]);
+    }
+    // 拼出來的人（mix:）沒寫眼睛那格 → 照 id 補上
+    function _eyedMix(id) {
+        const m = _parseMix(id);
+        if (m.eyeSet || m.eyeColor) return id;
+        const a = String(id).slice(4).split('|');
+        while (a.length < 5) a.push('');
+        a[5] = eyeSeg(id, _female(m.head));
+        return 'mix:' + a.join('|');
+    }
+    // 衣櫥名單裡的人（常客、店員；主角挑的現成樣子也是）照 id 配眼睛，寫成配方給 quickPack 拼
+    function _eyedCast(id) {
+        const e = eyeSeg(id, _female(id)).split('~');
+        return { id, eyeSet: e[0], eyeColor: '#' + e[1] };
+    }
     let _packsAt = 0, _packsP = null;
     // 現在衣櫥快取裡有哪幾位常客的包（一分鐘看一次）：常客 id → 包
     function _packs(rt) {
@@ -202,7 +238,7 @@
         if (!head && bake && rt.cast().some(g => g.id === gid)) {
             const c0 = await rt.character(gid);
             head = c0.pack;
-            if (!_chars.has(gid)) _chars.set(gid, { used: Date.now(), p: Promise.resolve({ c: c0, geo: _measure(c0) }) });
+            // 12-12 起不把這個人留成「那位常客」：常客畫出來要配自己那雙眼睛（charOf 走 _eyedCast），這個是衣櫥預設眼睛的底包
             _packsP = null;
         }
         return head || null;
@@ -679,6 +715,7 @@
     window.LobbyEmber = {
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
         bind, unbind,
+        eyeSeg, EYE_SETS,           // 👀 大家共用的眼睛：eyeSeg(固定這人的字, 女生?, 眼色hex) → 長相 id 第六格「款式~hex」（素顏企劃照試鏡照挑色也叫這個）
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
         look: charOf,
         // 造型店（lobby_styleshop.js）：拿衣櫥入口做事，跟大廳的小人排同一條隊（衣櫥本體同時只能點一套）
