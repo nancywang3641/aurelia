@@ -25,6 +25,7 @@
 
         _overlay = document.createElement('div');
         _overlay.id = 'vn-reader-sa';
+        _overlay.className = 'pxb-win pxb-noir';   // 視差底黑金皮（12-12）：軸標題、網格（show 時 keepNet）
         _overlay.style.cssText = [
             'position:absolute;inset:0;',
             'background:rgba(6,6,10,0.98);',
@@ -38,9 +39,7 @@
             <div id="vn-reader-sa-hd" style="display:flex;justify-content:space-between;align-items:center;
                  padding:calc(14px + env(safe-area-inset-top,0px)) 20px 14px;
                  border-bottom:1px solid rgba(212,175,55,0.2);flex-shrink:0;box-sizing:border-box;">
-                <div style="color:#d4af37;font-size:1rem;letter-spacing:2px;
-                            font-family:'Playfair Display','Noto Serif TC',serif;">
-                    <i class="fa-solid fa-book-open vrd-hd-ico"></i> 劇情閱讀器</div>
+                <div class="vrd-ttl">${(window.PxBase && window.PxBase.title) ? window.PxBase.title('劇情閱讀器', 'Reader') : '<i class="fa-solid fa-book-open vrd-hd-ico"></i> 劇情閱讀器'}</div>
                 <div style="display:flex;align-items:center;gap:10px;">
                     <div id="vn-reader-sa-close" class="vrd-hd-icobtn vrd-hd-close">
                         <i class="fa-solid fa-xmark"></i></div>
@@ -785,6 +784,7 @@
         async show(mountInto, opts) {
             const overlay = _ensureDOM(mountInto);
             overlay.style.display = 'flex';
+            try { if (window.PxBase && window.PxBase.keepNet) window.PxBase.keepNet(overlay); } catch (e) {}
             overlay.querySelector('#vn-reader-sa-close').onclick = () => VN_READER.hide();   // 以前手機殼會把這顆改成回主畫面，重開一律收回來
             _readerShown = PAGE;
 

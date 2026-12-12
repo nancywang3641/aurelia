@@ -3122,3 +3122,30 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 #vn-log-overlay.pxb-noir .vn-log-close:hover, #vn-summary-overlay.pxb-noir .vn-log-close:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); transform: none; }
 #vn-log-overlay.pxb-noir .vn-log-item { border-radius: 0; border-left: 1px solid var(--pxb-axis); background: rgba(255,255,255,0.025); }
 #vn-log-overlay.pxb-noir .vn-log-item:hover { border-left-color: var(--pxb-lit); background: rgba(244,192,106,0.05); }
+
+/* ── 劇情閱讀器（vn_reader.js，章節面板左上開）：軸標題、網格墊底、卡片和按鈕直角細框 ── */
+#vn-reader-sa.pxb-noir > .pxb-net { z-index: 0; }
+#vn-reader-sa.pxb-noir > :not(.pxb-net) { position: relative; z-index: 1; }
+#vn-reader-sa.pxb-noir #vn-reader-sa-hd { align-items: flex-end; padding-top: calc(22px + env(safe-area-inset-top, 0px)); border-bottom-color: var(--pxb-line); }
+#vn-reader-sa.pxb-noir .vrd-ttl .pxb-ttl { --pxb-rise: 22px; }
+#vn-reader-sa.pxb-noir .vrd-hd-icobtn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--pxb-line); color: var(--pxb-ink2); }
+#vn-reader-sa.pxb-noir .vrd-hd-icobtn:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); }
+#vn-reader-sa.pxb-noir .vrd-card, #vn-reader-sa.pxb-noir .vrd-hit, #vn-reader-sa.pxb-noir .vrd-more, #vn-reader-sa.pxb-noir .vrd-mode-btn,
+#vn-reader-sa.pxb-noir .vrd-search, #vn-reader-sa.pxb-noir .vrd-fold-hd, #vn-reader-sa.pxb-noir .vrd-fold-body { border-radius: 0; border-color: var(--pxb-line); }
+#vn-reader-sa.pxb-noir .vrd-card { background: rgba(255,255,255,0.025); }
+#vn-reader-sa.pxb-noir .vrd-card:hover, #vn-reader-sa.pxb-noir .vrd-hit:hover { border-color: var(--pxb-lit); }
+#vn-reader-sa.pxb-noir .vrd-card-no { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--pxb-node); }
+
+/* ── 章節選擇（12-09 已經是視差底的軸標題、圖示鈕、頁點、資訊列）：12-12 皮從白藍換黑金，同一組 --chx-* 換值；
+   背景那張白廳壓暗、白霧換成暗霧。404 房那組（#aurelia-phone-screen.mode-404 #chapter-window，兩層 id）照舊蓋過這裡 ── */
+#chapter-window.pxb-noir {
+    --chx-ink: #e8e2d8; --chx-sub: #a8a297; --chx-gold: #d4af37;
+    --chx-line: rgba(212, 175, 55, 0.26); --chx-glass: rgba(14, 13, 11, 0.86); --chx-glass-strong: rgba(18, 17, 14, 0.94);
+    --chx-shadow: rgba(0, 0, 0, 0.55); --chx-accent: #d4af37;
+    --chx-btn-top: #e6c25e; --chx-btn-bot: #b28a2c; --chx-btn-hi: rgba(255, 255, 255, 0.3); --chx-btn-edge: #f3dfa6; --chx-btn-line: rgba(255, 255, 255, 0.45);
+    --chx-axis: #9c8442;
+    background: #0a0a0c;
+}
+#chapter-window.pxb-noir .chx-bg { filter: brightness(0.3) saturate(0.6) sepia(0.25); }
+#chapter-window.pxb-noir .chx-veil { background: linear-gradient(180deg, rgba(8,8,10,0.55) 0%, rgba(8,8,10,0.2) 30%, rgba(8,8,10,0.25) 60%, rgba(8,8,10,0.85) 100%); }
+#chapter-window.pxb-noir .chx-enter { color: #1c1407; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25); }
