@@ -847,14 +847,15 @@
     HOME_ICONS.show = `<path class="rhi-beam" d="M6 3h10l20 45H18z"/><path class="rhi-beam" d="M48 3h10L46 48H28z"/>
 <path class="rhi-w" d="M3 47h58l-5 12H8z"/><path class="rhi-c" d="M3 45h58v5H3z"/><polygon class="rhi-star" transform="translate(32 27) scale(2.1)" points="${STAR}"/>`;
     const homeIcon = (k) => `<svg class="rawa-home-svg" viewBox="0 0 64 64" aria-hidden="true">${HOME_ICONS[k]}</svg>`;
+    // 封面＝雜誌封面（12-12）：課表是大標，其他六個是封面小標（英文小字＋名字＋一行說明＋圖示）；hot＝有事時小字後面多一句（取代以前看不懂的小金點）
     const HOME_BTNS = [
-        { k: 'sched', size: 'hero', name: '課表', quote: '「這週的課表排好了嗎？」' },
-        { k: 'out', size: 'mid', name: '外出', quote: '「週日要不要出去走走？」' },
-        { k: 'forum', size: 'mid', name: '八卦板', quote: '「論壇上又有人在聊我們了。週報也在筆電裡。」' },
-        { k: 'show', size: 'mid', name: '公演', quote: '「Demo 定稿、粉絲過 500，就能開出道公演。」' },
-        { k: 'files', name: '練習生', quote: '「要看一下大家的資料跟狀態嗎？」' },
-        { k: 'demo', name: '錄音室', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
-        { k: 'watch', name: '監控', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
+        { k: 'sched', size: 'hero', name: '課表', en: 'THIS WEEK', sub: '排這週的課', quote: '「這週的課表排好了嗎？」' },
+        { k: 'out', name: '外出', en: 'OUTING', sub: '週日出門走走', hot: '這週還沒去', quote: '「週日要不要出去走走？」' },
+        { k: 'forum', name: '八卦板', en: 'GOSSIP', sub: '論壇和週報', hot: '有新週報', quote: '「論壇上又有人在聊我們了。週報也在筆電裡。」' },
+        { k: 'show', name: '公演', en: 'DEBUT STAGE', sub: '出道公演', hot: '可以開了', quote: '「Demo 定稿、粉絲過 500，就能開出道公演。」' },
+        { k: 'files', name: '練習生', en: 'TRAINEES', sub: '大家的資料', quote: '「要看一下大家的資料跟狀態嗎？」' },
+        { k: 'demo', name: '錄音室', en: 'STUDIO', sub: '寫歌錄歌', quote: '「Demo 的幾個版本都在這，要聽聽看嗎？」' },
+        { k: 'watch', name: '監控', en: 'CCTV', sub: '看看大家在幹嘛', quote: '「辦公室、排練室跟宿舍的監視器都開著。」' },
     ];
     const HOME_TOOLS = [
         { act: 'restart', icon: 'fa-rotate-left', name: '重來' },
@@ -863,27 +864,23 @@
     const extraTools = [];
     function addTool(t) { if (t && t.name && typeof t.run === 'function') { extraTools.push(t); if (root) Home.render(); } }
     const toolApi = () => ({ sheet: (title, body, o) => sheet(title, body, o), closeSheet, toast, renderAll, R });
+    // rawa-home-busy＝之後「派出去」的誰在忙那排（沒人出門就藏著）；quote-go＝之後封面提醒句的「去看」（還沒接，先藏著）
     function homeHtml() {
-        const btn = (b) => `<button type="button" class="${b.size === 'hero' ? 'rawa-home-big' : b.size === 'mid' ? 'rawa-home-mid' : 'rawa-home-sub'}" data-home="${b.k}" data-quote="${esc(b.quote)}">
-<span class="rawa-home-in"><span class="rawa-home-ico">${homeIcon(b.k)}</span><span class="rawa-home-lb">${b.name}</span></span></button>`;
+        const btn = (b) => `<button type="button" class="rawa-home-ln${b.size === 'hero' ? ' is-head' : ''}" data-home="${b.k}" data-quote="${esc(b.quote)}">
+<span class="rawa-home-in"><span class="rawa-home-ico">${homeIcon(b.k)}</span><span class="rawa-home-txt"><small class="rawa-home-k">${b.en}${b.hot ? `<b class="rawa-home-tag">${b.hot}</b>` : ''}</small><span class="rawa-home-lb">${b.name}</span><em class="rawa-home-note">${b.sub}</em></span></span></button>`;
         return `<section class="rawa-home is-stand" data-r="home" hidden>
   <div class="rawa-home-bg"><img class="rawa-home-hero" data-r="hero" alt="" draggable="false"></div>
   <div class="rawa-home-figbox"><img class="rawa-home-fig is-half" data-r="fig" alt="" draggable="false"></div>
   <header class="rawa-home-top">
     <div class="rawa-home-logo"><img src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"></div>
-    <div class="rawa-home-stat" data-r="hstat"></div>
     <div class="rawa-home-tools"><span class="rawa-home-xtools" data-r="xtools"></span>${HOME_TOOLS.map(x => `<button type="button" class="rawa-ico" data-act="${x.act}" title="${x.name}" aria-label="${x.name}">${fa(x.icon)}</button>`).join('')}
       <button type="button" class="rawa-ico" data-act="close-game" title="離開" aria-label="離開">${fa('fa-xmark')}</button></div>
   </header>
+  <div class="rawa-home-mast"><span class="rawa-home-vol" data-r="hvol"></span><div class="rawa-home-stat" data-r="hstat"></div></div>
+  <div class="rawa-home-busy" data-r="busy" hidden></div>
   <div class="rawa-home-fg">
-    <div class="rawa-home-side">
-      <div class="rawa-home-quote" data-r="quote">${HOME_IDLE}</div>
-    </div>
-    <nav class="rawa-home-menu" aria-label="主頁入口">
-      <div class="rawa-home-bigs">${HOME_BTNS.filter(b => b.size === 'hero').map(btn).join('')}</div>
-      <div class="rawa-home-mids">${HOME_BTNS.filter(b => b.size === 'mid').map(btn).join('')}</div>
-      <div class="rawa-home-subs">${HOME_BTNS.filter(b => !b.size).map(btn).join('')}</div>
-    </nav>
+    <blockquote class="rawa-home-quote"><span data-r="quote">${HOME_IDLE.replace(/^「|」$/g, '')}</span><button type="button" class="rawa-home-go" data-r="quote-go" hidden>去看</button></blockquote>
+    <nav class="rawa-home-menu" aria-label="主頁入口">${HOME_BTNS.map(btn).join('')}</nav>
   </div>
 </section>`;
     }
@@ -938,6 +935,7 @@
     const $ = (k) => root.querySelector('[data-r="' + k + '"]');
 
     // ── 封面：立繪、本週狀態、滑過入口換一句話、滑鼠視差（只在指標移動時跑 rAF，停了就收；觸控不跑）
+    const unq = (t) => String(t || '').replace(/^「|」$/g, '');   // 封面引言的引號是畫上去的大「，字裡不再帶
     const Home = {
         raf: 0, tx: 0, ty: 0, cx: 0, cy: 0,
         // 這一團的開局主唱（去背、畫到膝上）站在經紀公司辦公室空景前；背景稍微糊一點、壓暗，人才跳得出來
@@ -958,6 +956,7 @@
             root.classList.toggle('is-home', show);
             if (!show) { this.still(); return; }
             const day = ui.running && ui.day >= 0 ? `週${r.DAYS[ui.day]}` : '週日';
+            $('hvol').textContent = 'VOL.' + String(st.week).padStart(2, '0');
             $('hstat').innerHTML = `<span>第 ${st.week} 週・${day}</span><span>粉絲 ${st.fans.toLocaleString()}</span><span class="${st.money < r.weeklyCost().total ? 'is-low' : ''}">${money(st.money)}</span>`;
             const tool = (k) => el.querySelector('[data-act="' + k + '"]');
             const showOk = r.showReady() || !!st.showcase;
@@ -973,7 +972,7 @@
             const ob = el.querySelector('[data-home="out"]'); if (ob) ob.classList.toggle('is-hot', !st.sundayOutDone && !ui.running);   // 這週還沒出門
             const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
-            if (!ui.quoteHold) $('quote').textContent = ui.running ? '「這週進行中，碰到事情會叫你。」' : HOME_IDLE;
+            if (!ui.quoteHold) $('quote').textContent = unq(ui.running ? '「這週進行中，碰到事情會叫你。」' : HOME_IDLE);
             this.paintHero();
         },
         bind() {
@@ -989,7 +988,7 @@
             el.addEventListener('pointerover', (e) => {
                 const b = e.target.closest && e.target.closest('[data-quote]');
                 if (!b || ui.running || e.pointerType === 'touch') return;   // 手機點一下會觸發 over、不一定有 out：台詞會卡住
-                ui.quoteHold = true; $('quote').textContent = b.dataset.quote;
+                ui.quoteHold = true; $('quote').textContent = unq(b.dataset.quote);
             });
             el.addEventListener('pointerout', (e) => {
                 const b = e.target.closest && e.target.closest('[data-quote]');
