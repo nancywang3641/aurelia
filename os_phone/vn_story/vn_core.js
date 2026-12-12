@@ -2874,6 +2874,17 @@
                 { const _vc = (window.parent || window).OS_VOICE_CAST; if (_vc && (_vc.localWill ? !_vc.localWill(charName) : _vc.has(charName))) continue; }   // 雲端念的、不會念的（沒在名單又設不念），本機都不用先生
                 lines.push({ charName, text, emotion: this._mapExprToEmotion(rawExp), typeHint });
             }
+            // 劇情手機聊天裡的語音訊息：點的時候念的是 _speakAs(sender, text, '', '')，這裡照同一組參數先生
+            const _VP = (window.parent || window).VN_Phone || window.VN_Phone;
+            if (_VP && _VP.voiceItems) {
+                const _vc = (window.parent || window).OS_VOICE_CAST;
+                for (const it of _VP.voiceItems(this.script)) {
+                    const text = this._cleanTextForSoVITS(it.text);
+                    if (!text || (VN_TTS._resolveModel && !VN_TTS._resolveModel(it.charName, ''))) continue;
+                    if (_vc && (_vc.localWill ? !_vc.localWill(it.charName) : _vc.has(it.charName))) continue;
+                    lines.push({ charName: it.charName, text, emotion: '', typeHint: '' });
+                }
+            }
             if (lines.length) {
                 VN_TTS.prewarm(lines);
                 console.log(`[VN] VN_TTS 預生成：${lines.length} 條語音排入佇列`);

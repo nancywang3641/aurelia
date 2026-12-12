@@ -736,6 +736,37 @@
         },
 
         // ==========================================
+        //  🎙 劇情手機聊天裡的語音訊息 → 預熱清單
+        //  正文預熱（_prewarmSoVITS）和串流早鳥（_voiceScan）只抓 [Char|] 行，<chat> 裡的 [某人] [語音: …]
+        //  一直是點下去才現生。這裡把它們挑出來，字照 _voiceTap 念的那份走（WX_VIEW 去引號後的 cleanTxt），
+        //  表情、聲線都留空，跟點的時候 _speakAs(sender, text, '', '') 一樣，快取鍵才對得上。
+        //  lines＝已切好的行；final=false 時呼叫端自己先丟掉尾行。回 [{ charName, text }]（text 還沒清洗）。
+        // ==========================================
+        voiceItems: function(lines) {
+            const out = [];
+            let inChat = false;
+            const voiceRe = /\[([^\]\[:：]+)[：:]\s*([^\]]*)\]/g;
+            for (const raw of (lines || [])) {
+                const line = String(raw || '').trim();
+                if (/^<chat\b/i.test(line)) { inChat = true; continue; }
+                if (/^<\/chat>/i.test(line)) { inChat = false; continue; }
+                if (!inChat) continue;
+                const m = line.match(/^\[([^\]]+)\]\s*([\s\S]*)$/);
+                if (!m) continue;
+                const sender = m[1].trim();
+                if (!sender || /^(系統|系统|System|旁白|Narrator|Time)$/i.test(sender) || this._isMeName(sender)) continue;
+                let v;
+                voiceRe.lastIndex = 0;
+                while ((v = voiceRe.exec(m[2])) !== null) {
+                    if (!this._isAliasTag('[' + v[1] + ':', this._VOICE_ALIAS)) continue;
+                    const text = String(v[2] || '').replace(/['"]/g, '').trim();
+                    if (text) out.push({ charName: sender, text: text });
+                }
+            }
+            return out;
+        },
+
+        // ==========================================
         //  📝 提供給 Skip 功能掃描紀錄使用
         // ==========================================
         scanLog: function(line, mode, core) {

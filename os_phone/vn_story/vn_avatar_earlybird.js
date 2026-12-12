@@ -84,6 +84,20 @@
                 { const _vc = (win.parent || win).OS_VOICE_CAST; if (_vc && (_vc.localWill ? !_vc.localWill(charName) : _vc.has(charName))) continue; }   // 雲端念的、不會念的（沒在名單又設不念），本機都不用先生
                 batch.push({ charName, text: t, emotion: VN._mapExprToEmotion ? VN._mapExprToEmotion(rawExp) : '', typeHint });
             }
+            // 劇情手機聊天裡的語音訊息（[某人] [語音: …]）：參數照點的時候那份（表情、聲線留空），快取鍵才對得上
+            const VP = win.VN_Phone || (win.parent && win.parent.VN_Phone);
+            if (VP && VP.voiceItems) {
+                const _vc = (win.parent || win).OS_VOICE_CAST;
+                for (const it of VP.voiceItems(lines)) {
+                    const key = 'pv|' + it.charName + '|' + it.text;
+                    if (_voiceSeen.has(key)) continue;
+                    _voiceSeen.add(key);
+                    const t = VN._cleanTextForSoVITS(it.text);
+                    if (!t || (TTS._resolveModel && !TTS._resolveModel(it.charName, ''))) continue;
+                    if (_vc && (_vc.localWill ? !_vc.localWill(it.charName) : _vc.has(it.charName))) continue;
+                    batch.push({ charName: it.charName, text: t, emotion: '', typeHint: '' });
+                }
+            }
             if (batch.length) {
                 TTS.prewarm(batch);
                 console.log('[VN_AvatarEarlybird] 🎙 語音便車：' + batch.length + ' 條台詞排入預熱佇列');
