@@ -19,7 +19,13 @@
 //     reenter 時 scene = OS_ROOM_LIVE.scene(fr.R, { light: fr.light }) 再 enter(fr.statics)；changed 有東西時 scene.update(fr.changed)；
 //     每格 scene.frame(fr.dyn, fr.people)。up＝畫面上緣要多留多少（房門、電視比牆高）。
 //   H.compose(fr) → 整張 svg 字串（跟房間工作台同一格逐字一樣，對答案用）
-//   H.doAct(人, 家具, kind)、H.stop(人)、H.walk(人, {x,z})、H.sitFloor(人, {x,z})（練習室靠牆坐地上）、H.CAT（家具目錄）
+//   H.doAct(人, 家具, kind, { since })、H.stop(人)、H.walk(人, {x,z})、H.sitFloor(人, {x,z}, { since })（練習室靠牆坐地上）、H.CAT（家具目錄）
+//     since：這件事 since 秒前就開始了（例如切過來看時他早就在做）＝不走過去、直接落在家具的位置，act.t0＝now()－since，
+//       開場那段（坐下、躺下）照秒數算；會串下一段的（tv 拿遙控器、soak／shower 接浴袍、chop→toPot→cook→plate→eat、wash→dry、門進出）
+//       照秒數一段段接到現在該在的那段，中間的路當作走完；長凳、坐地上（bench、sitFloor）一樣。沒帶 since＝照舊走過去。
+//     doAct 在第一格 frame() 之前叫也可以（家具還沒生就先生一次，不然站位找不到）。
+//   opts.travel(人, 門)：有給＝人從門出去（doorOut）走完不換房（不 goThrough）、記成 p.out 交給呼叫端（一間一個畫面、自己管切哪間的用）；
+//     沒給＝照舊：門有接「通往」就換到那間、從那扇門走進來，沒接就留在門外。
 // ----------------------------------------------------------------
 (function () {
   const S = window.OS_ROOM_SVG, RF = window.ROOM_FURNITURE, LIVE = window.OS_ROOM_LIVE;
@@ -83,6 +89,9 @@
     const later = fn => { queue.push(fn); };
     const flush = () => { while (queue.length) { const q = queue; queue = []; q.forEach(fn => fn()); } };
     const changed = why => { if (opts.onChange) opts.onChange(why); };
+    // settleAct 要當場接完下一段（工作台那份是收起 setTimeout，這裡是 chain＋flush）；門出去走完交給呼叫端（opts.travel）
+    const chainNow = tt => { chain(tt); flush(); };
+    const travel = typeof opts.travel === 'function' ? opts.travel : null;
     const listOnly = () => { };
     const save = () => changed('save');
     const render = () => changed('render');
@@ -280,7 +289,7 @@
       const id = Math.max(8, L.nid || 0, ...L.items.map(i => i.id + 1)); L.items.push(Object.assign({ id }, BALCONY_DOOR())); L.nid = id + 1;
     });
     // 存檔時正在走路的人：直接當作走到了、開始做那件事
-    st.people.forEach(p => { if (p.walk) { const e = p.walk.path[p.walk.path.length - 1]; p.x = e.x; p.z = e.z; if (p.walk.then) p.act = Object.assign({ t0: 0, at: { x: e.x, z: e.z } }, p.walk.then); p.walk = null; } });
+    st.people.forEach(p => landWalk(p, 0));
     const chars = opts.chars || {}, seatYs = {};
     // 屁股高度：衣櫥側面坐姿那格的椅子圖 y（每個角色量一次）
     const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
@@ -744,6 +753,26 @@
       });
       if (ch) later(() => { listOnly(); save(); }, 0);
     }
+    function landWalk(p, at0) {
+      if (!p.walk) return;
+      const e = p.walk.path[p.walk.path.length - 1]; p.x = e.x; p.z = e.z;
+      if (p.walk.then) p.act = Object.assign({ t0: at0, at: { x: e.x, z: e.z } }, p.walk.then);
+      p.walk = null;
+    }
+    function settleAct(p, since) {
+      const now = nowS();
+      let left = Math.max(0, +since || 0);
+      for (let k = 0; k < 12; k++) {
+        if (p.walk) landWalk(p, now - left);
+        const a = p.act; if (!a) return;
+        if (a.t0 == null || a.t0 > now - left) a.t0 = now - left;
+        const L = actLen(a.kind, a);
+        if (!(L <= left)) return;
+        chainNow(now);
+        if (p.act === a && !p.walk) return;
+        left = Math.max(0, left - L);
+      }
+    }
     function chain(t) {
       st.people.forEach(p => {
         if (p.act && p.act.meal && p.act.kind === 'cook' && p.act.endAt == null) p.act.endAt = (p.act.t0 || 0) + actLen('cook');
@@ -765,7 +794,7 @@
         if (a.kind === 'shoes') { a.chained = true; later(() => { if (p.act === a) { p.shoes = a.dir === 'out' ? null : 'slide'; stopPerson(p); if (a.home && a.dir !== 'out') { homeNext(p, 'door'); render(); } listOnly(); save(); } }, 0); }
         if (a.kind === 'dress') { a.chained = true; later(() => { if (p.act === a) { p.outfit = a.dir === 'out' ? null : 'home'; stopPerson(p); listOnly(); save(); } }, 0); }
         if (a.kind === 'lamp') { a.chained = true; later(() => { if (p.act === a) { const it = st.items.find(i => i.id === a.fid); if (it) it.opt.on = a.dir === 'on'; stopPerson(p); listOnly(); save(); } }, 0); }
-        if (a.kind === 'doorOut') { a.chained = true; later(() => { if (p.act !== a) return; const it = st.items.find(i => i.id === a.fid); if (it && goesElsewhere(it)) { goThrough(p, it); return; } p.out = { fid: a.fid }; p.act = null; p.x = a.plan.I.x; p.z = a.plan.I.z; listOnly(); save(); }, 0); }
+        if (a.kind === 'doorOut') { a.chained = true; later(() => { if (p.act !== a) return; const it = st.items.find(i => i.id === a.fid); if (it && goesElsewhere(it) && !travel) { goThrough(p, it); return; } p.out = { fid: a.fid }; p.act = null; p.x = a.plan.I.x; p.z = a.plan.I.z; if (travel) travel(p, it); listOnly(); save(); }, 0); }
         if (a.kind === 'doorIn') { a.chained = true; later(() => { if (p.act === a) { p.act = null; p.x = a.plan.S.x; p.z = a.plan.S.z; if (a.home) { homeNext(p, 'shoes'); render(); } listOnly(); save(); } }, 0); }
         if (a.kind === 'dry') { a.chained = true; later(() => { if (p.act === a) { stopPerson(p); listOnly(); save(); } }, 0); }
       });
@@ -1891,6 +1920,8 @@
       if (fr.up > 0) svg = svg.replace(/^<svg viewBox="0 0 ([\d.]+) ([\d.]+)"/, (m, w, h) => '<svg viewBox="0 ' + (-fr.up).toFixed(1) + ' ' + w + ' ' + (+h + fr.up).toFixed(1) + '"');
       return svg;
     }
+    // 第一格 frame() 之前就叫 doAct：家具還沒生（OBJS 空的），站位、沙發格子、門的路線都找不到。先生一次（只生家具，不推進走路、不接下一段）
+    function objsReady() { if (!Object.keys(OBJS).length) { ensureRoom(); OBJS = build(R, nowS()); feet(R, OBJS); } }
     const person = p => typeof p === 'object' ? p : st.people.find(q => q.id === p);
     const item = it => typeof it === 'object' ? it : st.items.find(i => i.id === it);
     return {
@@ -1898,9 +1929,9 @@
       get state() { return st; },
       get R() { return R; },
       frame, statics, compose, room: ensureRoom,
-      doAct: (p, it, kind) => act(person(p), item(it), kind),
+      doAct: (p, it, kind, o) => { objsReady(); p = person(p); act(p, item(it), kind); if (o && o.since != null) settleAct(p, o.since); },
       stop: p => { p = person(p); if (p.act && p.act.kind === 'bench') return benchBusy(p, p.act, nowS(), null); if (!putRemoteBack(p, null)) stopPerson(p); },
-      sitFloor: (p, pt) => { ensureRoom(); floorClick(person(p), pt); },
+      sitFloor: (p, pt, o) => { ensureRoom(); objsReady(); p = person(p); floorClick(p, pt); if (o && o.since != null) settleAct(p, o.since); },
       seatsOf: id => OBJS[id] && OBJS[id].spec && (OBJS[id].spec.seats || OBJS[id].spec.seat) ? seatsOf(OBJS[id]) : null,
       walk: (p, to) => { p = person(p); stopPerson(p); walkTo(p, to, null); },
       seatedOn: p => seatedOn(person(p), nowS()),

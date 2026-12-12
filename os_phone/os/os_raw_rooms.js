@@ -16,7 +16,8 @@
     'use strict';
     const win = window.parent || window;
     const W = () => (win.OS_ROOM_ACTS ? win : window);
-    // 不替人挑的動作：開門、進出門、換鞋、開關燈、穿浴袍（會改到家具狀態、或要接下一段的；開門以前會被挑到＝開了又不出去）
+    // 不讓小導演挑來當「要做的事」的動作：開門、進出門、換鞋、開關燈、穿浴袍（會改到家具狀態、或要接下一段的；開門以前會被挑到＝開了又不出去）。
+    //   只是挑事清單排掉：換房間時進出門照樣播隔壁的 doorOut／doorIn（leave、stage 叫）
     const SKIP = new Set(['blockDoor', 'doorOut', 'doorIn', 'shoes', 'lamp', 'robe', 'dress', 'remoteGet', 'remoteBack']);
     const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -207,6 +208,8 @@
         const away = document.createElement('div'); away.className = 'rawr-away'; box.appendChild(away);
         const bubbles = new Map();   // 練習生 id → { text, until, el }
 
+        // 人從門出去走完：一間一個畫面、切哪間是這支管的，不讓隔壁換房（goThrough），直接從這間拿掉（opts.travel）
+        const travel = (p) => { if (H) H.state.people = H.state.people.filter(q => q !== p); };
         // ── 換房間：開一個新的 home，把這間的人放進去
         function setLevel(layout, keep, room) {
             level = String(layout); roomId = room || roomId;
@@ -218,9 +221,9 @@
                 const type = roomType(level, roomId), sp = DH && DH.special[type];
                 if (!sp) return;
                 const state = { type, nid: 2000, parcels: [], items: sp.def(), people: [], dorm: { residents: members.map(m => m.id) } };
-                H = A.home({ state, chars, now: nowS, dorm: DH, nameOf: id => (members.find(m => m.id === id) || {}).name || '' });
+                H = A.home({ state, chars, now: nowS, dorm: DH, travel, nameOf: id => (members.find(m => m.id === id) || {}).name || '' });
             } else {
-                H = A.home({ chars, now: nowS, office: +level });
+                H = A.home({ chars, now: nowS, office: +level, travel });
             }
             viewKey = /^dorm_/.test(level) ? roomType(level, roomId) : 'office' + level;
             Object.keys(seen).forEach(k => delete seen[k]);
@@ -324,34 +327,59 @@
             keepLife();
         }
         // 畫面上：這位要不要在這間、在的話照這件事做
+        //   切過來看（這個畫面第一次看到他，或他本來就在這間）：他早就在做了＝直接擺在動作中（doAct 帶 since：不走路、開場那段算演完、串好的下一段接到現在那段），頭上那句用做事中的（phase ''）；
+        //   真的從別間走過來：從那扇門開門進來（隔壁 doorIn），站定了才去做；要走去別間：走到門口開門出去（doorOut），沒有門（辦公室）才走到畫面前緣
         function stage(m, cur, loc) {
             const st = H.state, key = cur.id + '@' + cur.t0, was = seen[m.id];
             let p = st.people.find(q => q.who === m.id);
             const here = loc === viewKey && !!chars[m.id];
-            if (p && p._leaving) { if (!p.walk) { st.people = st.people.filter(q => q !== p); p = null; } else return; }
+            if (p && p._leaving) { if (p.out || (!p.walk && !p.act)) { st.people = st.people.filter(q => q !== p); p = null; } else return; }
+            if (p && p._entering) {
+                if (here && p.act && p.act.kind === 'doorIn') return;   // 還在開門進來
+                p._entering = false;
+                if (here) { seen[m.id] = { key, loc }; apply(p, cur); lineOf(m, cur, 'start'); return; }
+            }
             if (was && was.key === key && was.loc === loc && (!!p === here)) { midLine(m, cur); return; }
             seen[m.id] = { key, loc };
             if (p && !here) { leave(p, loc); return; }
             if (!here) return;
             if (!p) {
-                const from = was ? was.loc : null, spot = was ? doorSpot(from) : null;
+                const from = was && was.loc !== loc ? was.loc : null;
+                p = { id: st.nid++, who: m.id, x: 0, z: 0, act: null };
+                if (from) {
+                    const door = doorFor(from);
+                    if (door) {
+                        p.out = { fid: door.id }; st.people.push(p);
+                        try { H.doAct(p, door, 'doorIn'); } catch (e) { console.warn('[RAW 房間] 開門進來沒接上', e); }
+                        if (p.act && p.act.kind === 'doorIn') { p._entering = true; return; }
+                        p.out = null;   // 門的路線算不出來：照舊從門口走過去
+                    } else st.people.push(p);
+                    const at = doorSpot(from); p.x = at.x; p.z = at.z;
+                    apply(p, cur); lineOf(m, cur, 'start'); return;
+                }
                 const D = (H.R || H.room()).dims;
-                const at = spot || { x: rnd(D.iL + 0.5, D.iR - 0.5), z: (D.iF + D.iB) / 2 + rnd(-0.3, 0.3) };
-                p = { id: st.nid++, who: m.id, x: at.x, z: at.z, act: null };
+                p.x = rnd(D.iL + 0.5, D.iR - 0.5); p.z = (D.iF + D.iB) / 2 + rnd(-0.3, 0.3);
                 st.people.push(p);
+                apply(p, cur, Math.max(0, (lifeState().min - cur.t0) * 60 / SPEED));
+                lineOf(m, cur, '');
+                return;
             }
             apply(p, cur);
+            lineOf(m, cur, 'start');
+        }
+        function lineOf(m, cur, phase) {
             const L = NL(), c = cardOf(m), t = Math.floor(lifeState().min);
-            const ln = L.line(c, cur.id, { phase: 'start', t }) || L.line(c, cur.id, { phase: '', t });
+            const ln = (phase && L.line(c, cur.id, { phase, t })) || L.line(c, cur.id, { phase: '', t });
             say(m.id, ln ? ln.text : null);
             bubbles.get(m.id) && (bubbles.get(m.id).mid = performance.now() + 9000);
         }
-        function apply(p, cur) {
+        // since：這件事幾秒前就開始了（切過來看時直接擺在動作中）；沒給＝現在才開始、走過去
+        function apply(p, cur, since) {
             const fid = cur.fid != null ? String(cur.fid).split('|') : null;
             const it = fid && fid[0] === viewKey && H.state.items.find(i => String(i.id) === fid[1]);
             if (it && cur.kind) {
                 try {
-                    H.doAct(p, it, cur.kind);
+                    H.doAct(p, it, cur.kind, since != null ? { since } : undefined);
                     // 這件事做到遊戲裡幾點＝現實第幾秒結束：動作快結束才播收尾那段（關電視、跳下床）
                     const endAt = performance.now() / 1000 + (cur.until - lifeState().min) * 60 / SPEED, tgt = p.walk ? p.walk.then : p.act;
                     if (tgt) tgt.endAt = endAt;
@@ -376,9 +404,17 @@
             const D = (H.R || H.room()).dims, cn = camNear(H.R || H.room());
             return { x: (D.iL + D.iR) / 2 + rnd(-0.6, 0.6), z: cn.front + cn.dir * 0.1 };
         }
+        // 要走去別間：有門＝走到門口開門出去（隔壁 doorOut，出去走完 travel 把他從這間拿掉）；客廳通寢室那扇先記去哪間（p.dest）
         function leave(p, loc) {
-            p._leaving = true;
+            p._leaving = true; p._entering = false;
+            const b = bubbles.get(p.who); if (b && b.el) b.el.remove();   // 只從表裡拿掉的話，畫好的那顆留在畫面上（paintSays 只收表裡有的）
             bubbles.delete(p.who);
+            const door = doorFor(loc);
+            if (door) {
+                if (/^dormRoom/.test(loc)) p.dest = loc;
+                try { H.doAct(p, door, 'doorOut'); } catch (e) { console.warn('[RAW 房間] 開門出去沒接上', e); }
+                if (p.out || p.walk || (p.act && p.act.kind === 'doorOut')) return;
+            }
             try { H.walk(p, doorSpot(loc)); } catch (e) { H.state.people = H.state.people.filter(q => q !== p); }
         }
         // ── 頭上冒一句（台詞包 os_npc_life_lines.js 照個性挑）
