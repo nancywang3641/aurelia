@@ -1929,8 +1929,8 @@ ${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}
                 const el = body.querySelector('[data-cand-photo="' + CSS.escape(c.id) + '"]');
                 if (!el || !u) return;
                 const im = document.createElement('img'); im.alt = c.name; im.src = u;
-                if (fresh && FX()) FX().develop(im, i);
                 el.insertBefore(im, el.firstChild);   // 名字那行留著，蓋在拍立得下面的留白上
+                if (fresh && FX()) FX().develop(im, i);   // 先掛進畫面再顯影：不在畫面上的 img 拿不到 CSS 動畫，顯影聲跟不上
             });
         });
     }
