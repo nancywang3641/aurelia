@@ -50,6 +50,9 @@
 
 /* 第一幕：三張靈感卡 */
 .rsd-cards { display: flex; gap: 26px; align-items: center; justify-content: center; perspective: 900px; }
+/* 第一幕：三張卡＋底下「換一批」疊成一欄（stage 本身是橫排） */
+.rsd-cards-wrap { display: flex; flex-direction: column; align-items: center; gap: 22px; max-width: 100%; }
+.rsd-cards-row { justify-content: center; }
 .rsd-card { width: 170px; height: 236px; border-radius: 14px; background: #f7e4da; color: #4a293d; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; box-shadow: 0 16px 30px #000b, inset 0 0 0 6px #f7e4da, inset 0 0 0 7px #c99a7a; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s; animation: rsd-deal .55s cubic-bezier(.2, .9, .3, 1.2) both; }
 .rsd-card:nth-child(1) { rotate: -7deg; animation-delay: .05s; }
 .rsd-card:nth-child(2) { translate: 0 -14px; animation-delay: .15s; }

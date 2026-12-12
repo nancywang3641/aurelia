@@ -1039,17 +1039,41 @@
     }
 
     // 第一幕先抽練習生的生活碎片（小劇場、每週事件留下的，st.sparks）最多兩張，剩下的從 SPARKS 補，至少一張是別種情緒
-    function act1() {
+    // 靈感卡翻牌聲（sound-files 的 zhiwei_draw_v2/card_flip_v2.mp3，素顏企劃用；紫薇吧檯那個不是這個）：卡出現、挑一張、換一批時放。
+    //   音量照「設置→劇情→畫面與聲音」的音效音量（VN_Settings.sfxVolume，0＝不出聲）
+    const FLIP_SFX = 'https://raw.githubusercontent.com/nancywang3641/sound-files/f526723b/zhiwei_draw_v2/card_flip_v2.mp3';
+    let flipAu = null;
+    function flipSfx() {
+        try {
+            const VS = win.VN_Settings || window.VN_Settings, v = VS && VS.data && VS.data.sfxVolume !== undefined ? parseInt(VS.data.sfxVolume, 10) / 100 : 0.5;
+            if (!(v > 0)) return;
+            if (!flipAu) { flipAu = new Audio(FLIP_SFX); flipAu.preload = 'auto'; }
+            flipAu.volume = Math.min(1, v); flipAu.currentTime = 0; const pr = flipAu.play(); if (pr && pr.catch) pr.catch(() => {});
+        } catch (e) {}
+    }
+    // 同一批不准同一張：生活碎片照「卡面那句＋心裡那句」去重（同一個每週事件發給兩個人，會留下兩張一模一樣、只差名字的）；
+    //   換一批不抽回剛剛那三張（key），不夠才放寬
+    function drawCards(avoid) {
+        const seen = new Set(), no = avoid || new Set();
+        const lifeAll = ((S.R.sparks && S.R.sparks()) || []).map(x => ({ k: x.id, life: true, t: x.feel || x.heart || x.moment, who: x.who, from: x.from, heart: x.feel ? x.heart : '' }));
+        const uniq = (list) => list.filter(c => { const sig = c.t + '|' + (c.heart || ''); if (seen.has(sig)) return false; seen.add(sig); return true; });
+        const fresh = (list) => { const f = list.filter(c => !no.has(c.k) && !no.has(c.t + '|' + (c.heart || ''))); return f.length ? f : list; };   // 剛剛那批：同 id 或同內容（同事件給兩個人那種雙胞胎）都不再抽
+        const life = uniq(pick(fresh(lifeAll), lifeAll.length)).slice(0, 2);
+        const rest = 3 - life.length, nC = rest >= 2 ? 1 : (Math.random() < 0.5 ? 1 : 0);
+        const fill = (pool, n) => uniq(pick(fresh(pool), pool.length)).slice(0, n);
+        return life.concat(fill(CONCEPTS, nC), fill(SPARKS, rest - nC));
+    }
+    function act1(again) {
         S.markHint = false;
         setAct(1);
         // 卡面大字是情緒；偶遇寫的舊碎片沒有情緒，拿心裡那句頂上（場面不上卡、也不送 TRI）
-        const life = pick((S.R.sparks && S.R.sparks()) || [], 2).map(x => ({ k: x.id, life: true, t: x.feel || x.heart || x.moment, who: x.who, from: x.from, heart: x.feel ? x.heart : '' }));
-        const rest = 3 - life.length, nC = rest >= 2 ? 1 : (Math.random() < 0.5 ? 1 : 0);
-        S.cards = life.concat(pick(CONCEPTS, nC), pick(SPARKS, rest - nC));
+        const life = (S.cards = drawCards(again && S.cards ? new Set(S.cards.flatMap(c => [c.k, c.t + '|' + (c.heart || '')])) : null)).filter(c => c.life);
         triSay(life.length ? '這幾張是他們最近心裡卡著的，還有幾張我塞的。挑一張。' : '挑一張。一個感覺，或一個詞，歌就從這裡開始。');
-        stage(`<div class="rsd-cards">${S.cards.map((c, i) => c.life
+        stage(`<div class="rsd-cards-wrap"><div class="rsd-cards">${S.cards.map((c, i) => c.life
             ? `<button type="button" class="rsd-card is-life" data-spark="${i}"><span class="rsd-card-who">${S.esc(c.who)}・${S.esc(c.from)}</span><b>${S.esc(c.t)}</b>${c.heart ? `<q>${S.esc(c.heart)}</q>` : ''}</button>`
-            : `<button type="button" class="rsd-card${c.concept ? ' is-concept' : ''}" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>`);
+            : `<button type="button" class="rsd-card${c.concept ? ' is-concept' : ''}" data-spark="${i}"><span class="rsd-card-ico">${S.fa(c.fa)}</span><b>${S.esc(c.t)}</b></button>`).join('')}</div>
+<div class="rsd-row rsd-cards-row"><button type="button" class="rsd-go is-ghost" data-go="reroll">${S.fa('fa-rotate')}換一批</button></div></div>`);
+        flipSfx();
     }
     function act2() {
         setAct(2);
@@ -2562,7 +2586,7 @@
             const fl = S.el.querySelector('.rsd-dw-file');
             if (fl && !fl.hidden && t === fl) { fl.hidden = true; return; }   // 點攤開的資料外面＝收起來
         }
-        const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); setTimeout(() => S && act2(), 450); return; }
+        const c = t.closest('[data-spark]'); if (c && S.act === 1) { S.spark = S.cards[+c.dataset.spark]; c.classList.add('is-pick'); flipSfx(); setTimeout(() => S && act2(), 450); return; }
         const tp = t.closest('[data-tape]'); if (tp) {
             if (tp.dataset.tape === 'custom') { if (!String(S.wish || '').trim()) S.wish = styleNote(); S.tape = customTape(S.wish); }
             else S.tape = TAPES.find(x => x.k === tp.dataset.tape) || S.tape;
@@ -2650,6 +2674,7 @@
                 S.songs = null; S.song = null; S.result = null; S.finalized = false; S.el.classList.remove('is-final'); act1(); break;
             case 'drawer': drawer(); break;
             case 'recard': act1(); break;
+            case 'reroll': act1(true); break;   // 換一批：本機抽、不叫模型、不限次數
             case 'main': makeMain(); break;
             case 'bside': toggleBside(); break;
             case 'mv': openMv(); break;
