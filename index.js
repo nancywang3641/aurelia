@@ -281,6 +281,7 @@ const PHONE_FILES = [
     'os/os_raw_rooms.js',     //    辦公室、宿舍房間（OS_RAW_ROOMS；接 OS_ROOM_ACTS／OS_ROOM_LIVE，要排在它們和畫面那支前面）
     'os/os_raw_fx.js',        //    素顏企劃的轉場（OS_RAW_FX；畫面那支和錄音室叫，演完不留東西）
     'os/os_raw_bgm.js',       //    素顏企劃自己的背景音樂（OS_RAW_BGM；畫面那支開關遊戲叫、錄音室開著時先停）
+    'os/os_raw_sfx.js',       //    素顏企劃的音效（OS_RAW_SFX.play；程式現算＋sound-files 錄好的檔，音量跟劇情音效）
     'os/os_raw_agency_ui.js', //    畫面（OS_RAW_UI.launch；要排在規則層後面）
     'os/os_music_api.js',     //    音樂生成接口：現在用哪一組＋每家一個轉接器（OS_MUSIC_API；錄音室唱歌、聽寫走它）
     'os/os_raw_studio.js',    //    錄音室：跟 TRI 做一首真的 Demo（OS_RAW_STUDIO；畫面那支的 openDemo 叫它）

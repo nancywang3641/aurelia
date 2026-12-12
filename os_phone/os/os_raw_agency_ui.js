@@ -1143,6 +1143,8 @@
     }
     // 轉場（os_raw_fx.js）：拿不到就直接換
     const FX = () => win.OS_RAW_FX || window.OS_RAW_FX || null;
+    // 音效（os_raw_sfx.js）：sfx(名字, { at: 晚幾秒, fx: 跟著演出動畫開關 })
+    const sfx = (n, o) => { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; return S ? S.play(n, o) : null; };
     // 監控換房間：整個監控開著（不是課表旁邊那格小的）才演錄影機切鏡，房間那張圖跟著推近拉回
     function camGo(swap) {
         const fx = FX(), cam = $('cam');
@@ -1649,6 +1651,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
 
     function afterWin(res) {
         if (!res || !res.ok) return;
+        sfx(res.pass === false ? 'down' : 'stamp');
         if (res.job && res.job.inviteFor && R().get().members.some(x => x.id === res.job.inviteFor)) ui.sel = res.job.inviteFor;   // 指名誰就回誰的課表
         toast(res.msg + (res.job ? '，放進待排區了' : ''), res.pass === false || res.royal ? 'bad' : 'good');
         if (res.pass === false) { openJobs(); return; }
@@ -1742,6 +1745,8 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
             r.get().members.forEach(m => { const b = before[m.id] || []; ui.delta[m.id] = STATS.map((k, i) => ({ k, v: (m[k] || 0) - (b[i] || 0) })).filter(x => x.v).slice(0, 3); });
             ui.spentToday = (rep.spent || 0) - spent0;
             renderAll();
+            sfx('day');
+            if (!ui.skip) { const ds = Object.values(ui.delta).flat().filter(x => x.k !== 'mood' && x.k !== 'trust'); if (ds.some(x => x.v > 0)) sfx('up', { at: .15 }); else if (ds.some(x => x.v < 0)) sfx('down', { at: .15 }); }
             showFx(fx);
             Pair.onDay(d, rep);
             if (plan.eventDay === d) { ui.skip = false; await eventSheet(plan.event, rep); if (!root) return; renderAll(); }
@@ -1753,6 +1758,8 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
         ui.day = -1; ui.fx = {}; ui.delta = {}; ui.paused = false; runDolls.clear();
         if (Pair.queue.length) { await Pair.showQueued(); if (!root) return; }
         const done = r.endWeek(rep);
+        sfx('week');
+        if ((rep.earned || 0) > 0) sfx('money', { at: .35 });
         Circle.onWeek();
         ui.running = false;
         ui.room = true; ui.place = 'office';   // 週日回辦公室
@@ -2478,6 +2485,7 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
             if (!SP || !SP.ask) { this.note = '這個版本叫不到模型，星圈刷新不了。'; return false; }
             const r = R(), cs = r.circles().map(c => c.id);
             this.busy = true; this.note = '粉絲們正在發文…';
+            if (how !== 'auto') sfx('typing');
             if (ui.web === 'circle') openLaptop('circle');
             let ok = false;
             try {
@@ -2492,6 +2500,7 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
                 this.note = '刷新失敗：' + String((e && e.message) || e).slice(0, 80);
             }
             this.busy = false;
+            if (ok && root) sfx('post');
             if (root && ui.web === 'circle') openLaptop('circle');
             else if (ok && how === 'auto') toast('星圈有新貼文了，筆電上看得到');
             return ok;
@@ -2742,7 +2751,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         }
         else if (k === 'out') goOutMap();
         else if (k === 'forum') { const rep = R().get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep ? 'report' : undefined); Home.render(); }
-        else if (k === 'files') openFolder();
+        else if (k === 'files') { sfx('folder'); openFolder(); }
         else if (k === 'demo') {
             const d = R().get().demo;   // 月考過了就能進錄音室寫歌；寫好的歌排進課表「錄 Demo」錄
             if (d.unlocked || d.finished) bigGo(openDemo);
@@ -2789,11 +2798,11 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const jp = t.closest('[data-job-push]');
         if (jp) { afterWin(r.pushIn(jp.dataset.jobPush, cur().id)); return; }
         const gc = t.closest('[data-grid]');
-        if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); openAll(); return; }
+        if (gc) { r.beginEdit(); r.paint(gc.dataset.grid, +gc.dataset.day, ui.brush); sfx('slot'); openAll(); return; }
         const tier = t.closest('[data-tier]');
-        if (tier) { if (r.scoutRoll(tier.dataset.tier)) { const pool = (r.get().scoutPool || []).slice(); writePeople(pool, tier.dataset.tier).then(() => Looks.assign()).then(() => { if (root && root.querySelector('[data-cand-photo]')) openScout(); }); openScout(); } return; }
+        if (tier) { if (r.scoutRoll(tier.dataset.tier)) { sfx('instax'); const pool = (r.get().scoutPool || []).slice(); writePeople(pool, tier.dataset.tier).then(() => Looks.assign()).then(() => { if (root && root.querySelector('[data-cand-photo]')) openScout(); }); openScout(); } return; }
         const spb = t.closest('[data-sign-p]');
-        if (spb) { const m = r.signPerson(spb.dataset.signP); if (m) { toast(`${m.name}簽下來了`, 'good'); ui.sel = m.id; Hairs.make && m.app && Hairs.make(m.id); closeSheet(); renderAll(); } return; }
+        if (spb) { const m = r.signPerson(spb.dataset.signP); if (m) { sfx('stamp'); sfx('sign', { at: .3 }); toast(`${m.name}簽下來了`, 'good'); ui.sel = m.id; Hairs.make && m.app && Hairs.make(m.id); closeSheet(); renderAll(); } return; }
         const rpb = t.closest('[data-replay-p]');
         if (rpb) { const pp = r.personById(rpb.dataset.replayP); closeSheet(); pendingCard = null; playScene(pp).then(ok => { if (!ok) toast('劇情畫面打不開', 'bad'); }); return; }
         const hpb = t.closest('[data-hire-p]');
@@ -2801,7 +2810,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const mtb = t.closest('[data-meet]');
         if (mtb) { if (r.addMeet(mtb.dataset.meet)) toast('約好了，課表的待排區多一塊', 'good'); openPerson(mtb.dataset.meet); return; }
         const fl = t.closest('[data-file]');
-        if (fl) { openFolder(fl.dataset.file); return; }
+        if (fl) { sfx('folder'); openFolder(fl.dataset.file); return; }
         const rl = t.closest('[data-release-id]');
         if (rl) { if (!rl.dataset.sure) { rl.dataset.sure = '1'; rl.textContent = '確定解約？'; rl.classList.add('is-sure'); return; } const m = r.get().members.find(x => x.id === rl.dataset.releaseId); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); if (ui.sel === m.id) ui.sel = null; openLedger(false); } return; }
         const ps = t.closest('[data-person]');
@@ -2817,9 +2826,9 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const pf = t.closest('[data-profile]');
         if (pf) { openProfile(pf.dataset.profile); return; }
         const sg = t.closest('[data-sign]');
-        if (sg) { const c = (r.get().scoutPool || []).find(x => x.id === sg.dataset.sign); if (r.sign(sg.dataset.sign)) { toast(`簽下${c ? c.name : ''}`, 'good'); if (c) Hairs.make(c.id); } openScout(); return; }
+        if (sg) { const c = (r.get().scoutPool || []).find(x => x.id === sg.dataset.sign); if (r.sign(sg.dataset.sign)) { sfx('stamp'); sfx('sign', { at: .3 }); toast(`簽下${c ? c.name : ''}`, 'good'); if (c) Hairs.make(c.id); } openScout(); return; }
         const sc = t.closest('[data-show-ch]');
-        if (sc) { const ok = r.showChoose(+sc.dataset.showCh); toast(ok ? '成功！' : '有點小瑕疵', ok ? 'good' : 'bad'); openShow(); return; }
+        if (sc) { const ok = r.showChoose(+sc.dataset.showCh); sfx(ok ? 'up' : 'down'); toast(ok ? '成功！' : '有點小瑕疵', ok ? 'good' : 'bad'); openShow(); return; }
         const xb = t.closest('[data-xtool]');
         if (xb) { const x = extraTools[+xb.dataset.xtool]; if (x) { try { x.run(toolApi()); } catch (err) { console.warn('[RAW] 掛上來的按鈕出錯', err); } } return; }
         const act = t.closest('[data-act]');
@@ -2846,22 +2855,22 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'rel': openRel(); break;
             case 'sched': ui.book = null; renderAll(); break;
             case 'jobs': ui.openJob = null; openJobs(); break;
-            case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) toast('週一到週五排好了，週六和通告格沒動'); else toast('企劃只排一天，點一個日期就好'); } break; }
+            case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) { sfx('slot'); toast('週一到週五排好了，週六和通告格沒動'); } else toast('企劃只排一天，點一個日期就好'); } break; }
             case 'proj': ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); break;
             case 'proj-ok': {
                 const p = r.makeProject(ui.projKind, ui.projPick);
-                if (p) { closeSheet(); ui.book = null; renderAll(); toast(`${p.name}放進待排區了：拖到一天，參加的人那天會一起排上`, 'good'); }
+                if (p) { sfx('stamp'); closeSheet(); ui.book = null; renderAll(); toast(`${p.name}放進待排區了：拖到一天，參加的人那天會一起排上`, 'good'); }
                 break;
             }
-            case 'undo': if (r.undo()) toast('復原了一步'); break;
+            case 'undo': if (r.undo()) { sfx('tap'); toast('復原了一步'); } break;
             case 'out': goOutMap(); break;
             case 'contacts': openContacts(); break;
             case 'laptop': { const rep = r.get().lastReport; if (rep) ui.seenReport = rep.week; openLaptop(rep && ui.home ? 'report' : undefined); Home.render(); break; }
-            case 'files': openFolder(); break;
+            case 'files': sfx('folder'); openFolder(); break;
             case 'report': if (r.get().lastReport) openLaptop('report'); break;
             case 'circle': openLaptop('circle'); break;
             case 'scout': openScout(); break;
-            case 'shoot': shootPhotos(); break;
+            case 'shoot': sfx('shutter'); shootPhotos(); break;
             case 'ledger': openLedger(false); break;
             case 'reset': openLedger(true); break;
             case 'restart': sheet('重來', `<p class="rawa-note">清空這一局，回到選男團、女團。</p>
@@ -2869,9 +2878,9 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; ui.home = true; renderAll(); break;
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
-            case 'show-start': { r.showStart(ui.showCenter); openShow(); const el = root.querySelector('.rawa-show'); if (el && FX()) FX().spot(el); break; }
+            case 'show-start': { r.showStart(ui.showCenter); openShow(); const el = root.querySelector('.rawa-show'); if (el && FX()) FX().spot(el, { onHit: (j) => { const h = sfx('scream'); if (h) j.snd.push(h); } }); break; }   // 光打下來那一格觀眾才叫；點一下跳完跟著收
             case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); break; }
-            case 'show-finish': { r.showFinish(); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); renderAll(); break; }
+            case 'show-finish': { r.showFinish(); sfx('cheer'); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); renderAll(); break; }
         }
     }
     // 連刷：按下去那一格開始，拖過的格子都刷；放開算一筆（復原一次回到按下去之前）
@@ -2904,7 +2913,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (cell0 && m0 && ui.pick && !cell0.disabled) {
             e.preventDefault();
             const d = +cell0.dataset.day;
-            if (R().placeBlock(ui.pick, m0.id, d)) { ui.pick = null; renderBoard(); }
+            if (R().placeBlock(ui.pick, m0.id, d)) { sfx('slot'); ui.pick = null; renderBoard(); }
             else toast('這一天放不下（要連著幾天、不能跨到週日、不能壓到別的方塊）', 'bad');
             return;
         }
@@ -2917,6 +2926,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         R().beginEdit();
         ui.painting = true;
         R().paint(m.id, +cell.dataset.day, ui.brush);
+        sfx('slot');
     }
     function onMove(e) {
         if (ui.drag && root) { dragMove(e); return; }
@@ -3036,6 +3046,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         container.innerHTML = '';
         container.appendChild(root);
         { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.start(root); }   // 自己的背景音樂（大廳那首開遊戲時已經停了）
+        { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; if (S) S.prime(root); }   // 音效：點第一下才建音訊、開始抓錄好的檔（iOS 要點過才出聲）   // 自己的背景音樂（大廳那首開遊戲時已經停了）
         root.innerHTML = '<div class="rawa-loading">讀取存檔…</div>';
         await R().load();
         if (!root) return;

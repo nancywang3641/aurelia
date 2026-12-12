@@ -20,7 +20,8 @@
         try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
     }
     // 一段補間：rAF 推進；job.skip（點一下）或保險計時器到了就直接跳到終點
-    function run(job, ms, fn) {
+    //   cue＝這一段的聲音名字：在這段動畫畫出第一格的那一刻才叫（不是叫 run 的那一刻），跳完的不叫
+    function run(job, ms, fn, cue, cueOpts) {
         return new Promise(res => {
             let done = false, t0 = 0, safe = 0;
             const fin = () => { if (done) return; done = true; clearTimeout(safe); try { fn(1); } catch (e) {} res(); };
@@ -29,7 +30,7 @@
             const f = now => {
                 if (done) return;
                 if (job.skip) return fin();
-                if (!t0) t0 = now;
+                if (!t0) { t0 = now; if (cue) sfx(job, cue, cueOpts); mark(cue || 'seg', ms); }
                 const p = cl((now - t0) / ms);
                 try { fn(p); } catch (e) {}
                 if (p < 1) requestAnimationFrame(f); else fin();
@@ -38,6 +39,17 @@
         });
     }
     const wait = (job, ms) => run(job, ms, () => {});
+    // 轉場的聲音（os_raw_sfx.js）：只在真的有演的時候叫（演出動畫關掉的路徑走不到這裡）；
+    //   記在 job 上，點一下跳完時 skipNow 把正在響的收掉、還沒響的不再響，最多補放收尾那一下（job.tail）
+    function sfx(j, n, o) {
+        if (j && j.skip) return null;
+        const S = win.OS_RAW_SFX || window.OS_RAW_SFX;
+        const h = S && S.play(n, Object.assign({ late: .08 }, o));
+        if (h && j) { j.snd.push(h); if (n === j.tail) j.tailDone = true; }
+        return h;
+    }
+    // 測對拍：OS_RAW_FX.trace 設成陣列就記下每段動畫第一格的時間
+    function mark(n, ms) { const T = api.trace; if (Array.isArray(T)) T.push({ n, t: performance.now(), ms }); }
     // 蓋在 host 上的一層（擋點擊；點一下＝跳完）
     function job(host, z) {
         const r = host && host.getBoundingClientRect();
@@ -47,8 +59,8 @@
         lay.className = 'rfx-layer';
         if (z) lay.style.zIndex = z;
         host.appendChild(lay);
-        const j = { host, lay, W: r.width, H: r.height, skip: false };
-        lay.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); j.skip = true; });
+        const j = { host, lay, W: r.width, H: r.height, skip: false, snd: [], tail: null, tailDone: false };
+        lay.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); skipNow(j); });
         j.canvas = () => {
             const c = document.createElement('canvas'), dpr = 1;   // 動的時候看不出糊，1 倍省一半以上的填色量
             c.width = Math.round(j.W * dpr); c.height = Math.round(j.H * dpr);
@@ -58,6 +70,13 @@
         };
         j.end = () => { lay.remove(); };
         return j;
+    }
+    function skipNow(j) {
+        if (j.skip) return;
+        j.snd.forEach(h => h.stop(60)); j.snd = [];
+        const tail = !j.tailDone && j.tail;
+        j.skip = true;
+        if (tail) { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; if (S) S.play(tail); }
     }
     // 換畫面那一下：同步或 Promise 都收；出錯也要把層拆掉
     async function doSwap(swap) { try { await swap(); } catch (e) { console.warn('[RAW 轉場] 換畫面出錯', e); } }
@@ -100,8 +119,8 @@
             const fh = hold(o.from, ['transform', 'filter', 'opacity', 'transformOrigin']);
             fh.set({ transformOrigin: '50% 50%' });
             await Promise.all([
-                o.from ? run(j, 560, p => { const e = E.io(p); fh.set({ transform: `scale(${1 - .06 * e}) translateY(${-2 * e}%)`, filter: `brightness(${1 - .5 * e})`, opacity: String(1 - .3 * e) }); }) : null,
-                run(j, 1250, p => bridge(p, p)),
+                o.from ? run(j, 560, p => { const e = E.io(p); fh.set({ transform: `scale(${1 - .06 * e}) translateY(${-2 * e}%)`, filter: `brightness(${1 - .5 * e})`, opacity: String(1 - .3 * e) }); }, 'wipe.back') : null,
+                run(j, 1250, p => bridge(p, p), 'wipe.sweep'),
             ]);
             await doSwap(swap);
             fh.back();
@@ -116,7 +135,7 @@
                 }
                 g.fill();
                 g.globalCompositeOperation = 'source-over';
-            });
+            }, 'wipe.open');
         } finally { j.end(); }
     }
 
@@ -125,6 +144,7 @@
         o = o || {};
         const j = !off() && job(host, 30);
         if (!j) { await doSwap(swap); return; }
+        j.tail = 'cut.switch';
         let tick = 0;
         try {
             j.lay.classList.add('rfx-rec');
@@ -134,7 +154,7 @@
             const zh = () => hold(o.zoom && o.zoom(), ['transform', 'filter', 'translate', 'transformOrigin']);
             let z = zh(); z.set({ transformOrigin: '50% 50%' });
             j.lay.style.opacity = 0;
-            await run(j, 420, p => { const e = E.out(p); j.lay.style.setProperty('--ins', (e * 7) + '%'); j.lay.style.opacity = cl(p * 3); const k = E.io(p); z.set({ transform: `scale(${1 + .07 * k})`, filter: `saturate(${1 - .55 * k})` }); });
+            await run(j, 420, p => { const e = E.out(p); j.lay.style.setProperty('--ins', (e * 7) + '%'); j.lay.style.opacity = cl(p * 3); const k = E.io(p); z.set({ transform: `scale(${1 + .07 * k})`, filter: `saturate(${1 - .55 * k})` }); }, 'cut.rec');
             const g = j.canvas(), W = j.W, H = j.H; g.canvas.style.mixBlendMode = 'screen';
             let swapped = false, swapP = null;
             await run(j, 340, p => {
@@ -143,9 +163,9 @@
                     for (let i = 0; i < 16; i++) { const y = Math.random() * H, h = 1 + Math.random() * 9; g.fillStyle = `rgba(${Math.random() < .5 ? '229,167,179' : '245,212,200'},${.2 + Math.random() * .5})`; g.fillRect(0, y, W, h); }
                     g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(0, ((p * 1.6) % 1) * H, W, H * .09);
                 }
-                if (p >= .5 && !swapped) { swapped = true; z.back(); swapP = doSwap(swap); st.textContent = 'CAM 2 ▸ LIVE'; }
+                if (p >= .5 && !swapped) { swapped = true; z.back(); swapP = doSwap(swap); st.textContent = 'CAM 2 ▸ LIVE'; if (!j.skip) { sfx(j, 'cut.switch'); mark('cut.switch'); } }   // 掉格直接跳過一半也照樣在換台那一格響；點掉的交給 skipNow 補收尾
                 if (!swapped) z.set({ translate: `${(Math.random() - .5) * 16}px 0` });
-            });
+            }, 'cut.jam');
             if (!swapped) { z.back(); await doSwap(swap); } else if (swapP) await swapP;
             z = zh(); z.set({ transformOrigin: '50% 50%' });
             g.canvas.remove();
@@ -156,7 +176,9 @@
     }
 
     // ── 舞台追光（畫面已經畫好；這層從全黑開兩個光洞，最後全亮）
-    async function spot(host) {
+    //   o.onHit：光打下來那一格叫（公演接觀眾尖叫）
+    async function spot(host, o) {
+        o = o || {};
         const j = !off() && job(host, 95);
         if (!j) return;
         try {
@@ -167,8 +189,10 @@
                 g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - 4, y0); g.lineTo(x0 + 4, y0); g.lineTo(x1 + half, y1); g.lineTo(x1 - half, y1); g.fill();
             };
             const hole = (x, y, r) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, '#000'); gr.addColorStop(.55, '#000'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); };
-            await run(j, 360, p => { g.clearRect(0, 0, W, H); g.fillStyle = `rgba(7,4,10,${.96 * E.out(p)})`; g.fillRect(0, 0, W, H); });
+            await run(j, 360, p => { g.clearRect(0, 0, W, H); g.fillStyle = `rgba(7,4,10,${.96 * E.out(p)})`; g.fillRect(0, 0, W, H); }, 'spot.dark');
+            let hit = false;
             await run(j, 1300, p => {
+                if (!hit) { hit = true; if (!j.skip && o.onHit) { try { o.onHit(j); } catch (e) {} } }
                 const m = E.io(cl(p / .7)), grow = E.in(cl((p - .55) / .45)), a = cl(p * 4) * (1 - cl((p - .75) / .25));
                 const x1 = lerp(4, 40, m), y1 = lerp(78, 62, m), x2 = lerp(96, 62, m), y2 = lerp(30, 60, m), rad = lerp(Math.min(W, H) * .2, Math.hypot(W, H), grow);
                 g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
@@ -176,7 +200,7 @@
                 g.globalCompositeOperation = 'destination-out'; hole(x1 / 100 * W, y1 / 100 * H, rad); hole(x2 / 100 * W, y2 / 100 * H, rad);
                 g.globalCompositeOperation = 'screen'; beam(18, x1, y1, a); beam(82, x2, y2, a);
                 g.globalCompositeOperation = 'source-over';
-            });
+            }, 'spot');   // 錄好的燈聲開頭就是「咚」
         } finally { j.end(); }
     }
 
@@ -193,7 +217,7 @@
             const put = (x, y, w, h, s, sh) => { box.style.left = (x - hr.left) + 'px'; box.style.top = (y - hr.top) + 'px'; box.style.width = w + 'px'; box.style.height = h + 'px'; box.style.transform = `scale(${s})`; box.style.filter = `drop-shadow(0 ${10 * sh}px ${14 * sh}px #000a)`; };
             put(a.left, a.top, a.width, a.height, 1, 0);
             const sv = hold(src, ['visibility']); sv.set({ visibility: 'hidden' });
-            await run(j, 170, p => put(a.left, a.top - 6 * E.out(p), a.width, a.height, 1 + .08 * E.out(p), p));
+            await run(j, 170, p => put(a.left, a.top - 6 * E.out(p), a.width, a.height, 1 + .08 * E.out(p), p), 'fly.lift');
             await doSwap(swap);
             sv.back();
             const dst = findDst && findDst();
@@ -205,7 +229,8 @@
                 const e = E.io(p);
                 put(lerp(a.left, b.left, e), lerp(a.top - 6, b.top, e) - Math.sin(e * Math.PI) * j.H * .1, lerp(a.width, b.width, e), lerp(a.height, b.height, e), 1.08 - .08 * e, 1 - e);
                 c2.style.opacity = cl((p - .3) / .4); c1.style.opacity = 1 - cl((p - .35) / .4);
-            });
+            }, 'fly.swish');
+            sfx(j, 'fly.land'); mark('fly.land');   // 落到頭像上那一格
             dv.back();
         } finally { j.end(); }
     }
@@ -213,6 +238,7 @@
     // ── 一般窗輕開關（Web Animations：跑完自己結束；保險計時器收尾）
     function sheetIn(mask) {
         if (off() || !mask || !mask.animate) return;
+        sfx(null, 'sheet', { late: .6 }); mark('sheet');   // 跟窗出現同一格；陪襯：同一下已經有別的聲音（資料夾、筆電）就不出
         const sh = mask.firstElementChild, side = mask.classList.contains('is-drawer');
         mask.animate([{ backgroundColor: 'rgba(14,7,16,0)' }, { backgroundColor: getComputedStyle(mask).backgroundColor }], { duration: 240, easing: 'ease-out' });
         if (sh) sh.animate([{ opacity: 0, transform: side ? 'translateX(18px)' : 'translateY(14px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)' });
@@ -243,7 +269,11 @@
         if (!img || off()) return;
         img.style.setProperty('--rfx-d', ((i || 0) * .26) + 's');
         img.classList.add('rfx-dev');
+        // 一批照片只響第一張；照這張 CSS 動畫自己的進度，過了 --rfx-d 那段延遲、真的開始顯影那一格才出聲
+        const S = win.OS_RAW_SFX || window.OS_RAW_SFX;
+        if (!i && S && S.follow && img.getAnimations) { const an = img.getAnimations().find(a => a.animationName === 'rfx-dev'); if (an) S.follow(an, [[0, 'develop', { late: .6 }]], null, mark); }
     }
 
-    win.OS_RAW_FX = window.OS_RAW_FX = { off, cover, cut, spot, fly, sheetIn, sheetOut, milk, unmilk, develop };
+    const api = { off, cover, cut, spot, fly, sheetIn, sheetOut, milk, unmilk, develop, trace: null };
+    win.OS_RAW_FX = window.OS_RAW_FX = api;
 })();
