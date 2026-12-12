@@ -187,13 +187,22 @@
             const d = z => Math.hypot(xc - c[0], c[1], z - c[2]);
             return d(D.iF) < d(D.iB) ? { front: D.iF, back: D.iB, dir: D.iB > D.iF ? 1 : -1 } : { front: D.iB, back: D.iF, dir: D.iF > D.iB ? 1 : -1 };
         }
+        // 要小人：衣櫥還沒好、正忙時 charOf 會回空。以前回空就丟著，要等下一次 sync（畫面重畫）才再要，停在房間不動時那幾位一直畫不出來；
+        //   現在記下來，由 tick 照 1、2、4…最多 15 秒再要一次（不另開計時器）；同一位同時只要一通
+        const loading = new Set(), retryAt = {};
+        function loadChar(m) {
+            if (!opts.charOf || chars[m.id] || loading.has(m.id)) return;
+            loading.add(m.id);
+            const miss = () => { const r = retryAt[m.id] || { n: 0 }; r.n++; r.at = performance.now() + Math.min(15000, 1000 * Math.pow(2, r.n - 1)); retryAt[m.id] = r; };
+            Promise.resolve().then(() => opts.charOf(m)).then(c => { if (!alive) return; if (c) { chars[m.id] = c; delete retryAt[m.id]; } else miss(); }, miss).finally(() => loading.delete(m.id));
+        }
+        function retryChars() {
+            const now = performance.now();
+            members.forEach(m => { const r = retryAt[m.id]; if (r && now >= r.at && !chars[m.id]) loadChar(m); });
+        }
         function sync(list) {
             members = (list || []).slice();
-            members.forEach(m => {
-                if (chars[m.id] || !opts.charOf) return;
-                chars[m.id] = null;
-                opts.charOf(m).then(c => { if (c && alive) chars[m.id] = c; else delete chars[m.id]; }).catch(() => { delete chars[m.id]; });
-            });
+            members.forEach(loadChar);
             if (H) { const ids = new Set(members.map(m => m.id)); H.state.people = H.state.people.filter(p => ids.has(p.who)); }
         }
 
@@ -473,7 +482,7 @@
             if (!alive || !H) return;
             const t = (now != null ? now : performance.now()) / 1000;
             advance(t * 1000);   // 過日子一秒算 4 次就夠
-            if (!lastLife || t - lastLife >= 0.25) { lastLife = t; lifeTick(); }
+            if (!lastLife || t - lastLife >= 0.25) { lastLife = t; retryChars(); lifeTick(); }
             if (t - lastAway >= 1) { lastAway = t; paintAway(); }
             if (t - lastDraw < 0.09) return;   // 一秒最多畫 10 格（一位約 50ms，五位一格也在 0.1 秒內）
             lastDraw = t;
@@ -550,7 +559,7 @@
 
         const ready = (W().ROOM_FURNITURE && W().ROOM_FURNITURE.ready) || Promise.resolve();
         ready.then(() => { if (alive) { setLevel(opts.level, false, opts.room); } });
-        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, _say: (id, text, to) => say(id, text, to), get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: Object.keys(chars).map(k => !!chars[k]) }; } };   // _home、_dbg、_say：測試用
+        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, _say: (id, text, to) => say(id, text, to), get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: members.map(m => !!chars[m.id]) }; }, _dropChars: () => { Object.keys(chars).forEach(k => delete chars[k]); } };   // _home、_dbg、_say、_dropChars：測試用
     }
 
     // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去
