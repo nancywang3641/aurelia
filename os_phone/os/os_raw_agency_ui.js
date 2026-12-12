@@ -1141,20 +1141,28 @@
         const w = dormWhere();
         return st.members.filter(m => w[m.id] === ui.dormRoom);
     }
+    // 轉場（os_raw_fx.js）：拿不到就直接換
+    const FX = () => win.OS_RAW_FX || window.OS_RAW_FX || null;
+    // 監控換房間：整個監控開著（不是課表旁邊那格小的）才演錄影機切鏡，房間那張圖跟著推近拉回
+    function camGo(swap) {
+        const fx = FX(), cam = $('cam');
+        if (!fx || !ui.room || ui.home || !cam) { swap(); return; }
+        fx.cut(cam, swap, { zoom: () => $('office') });
+    }
     // 房間只拿來看（12-07）：家具不做成可點的，功能都從封面進；留下換房間的門（宿舍的門、地墊回辦公室）
     const isDoor = (k) => /^(room|place):/.test(k);
     function openEntry(k) {
         if (k === 'schedule') { ui.room = false; renderAll(); return; }
         // 宿舍的門：左門淋浴間、右門選寢室（只有一間就直接進去）、寢室和淋浴間門口地墊回客廳；客廳和練習室門口地墊回辦公室
-        if (k === 'room:bath' || k === 'room:common') { ui.dormRoom = k === 'room:bath' ? 'dorm_bath' : 'dorm_common'; renderAll(); return; }
+        if (k === 'room:bath' || k === 'room:common') { camGo(() => { ui.dormRoom = k === 'room:bath' ? 'dorm_bath' : 'dorm_common'; renderAll(); }); return; }
         if (k === 'room:pick') {
             const beds = dormRooms().filter(d => d.layout === 'dorm_bed'), w = dormWhere(), st = R().get();
-            if (beds.length === 1) { ui.dormRoom = beds[0].id; renderAll(); return; }
+            if (beds.length === 1) { camGo(() => { ui.dormRoom = beds[0].id; renderAll(); }); return; }
             sheet('去哪一間', `<div class="rawa-picks">${beds.map(d => { const who = st.members.filter((m, i) => 'dorm_bed_' + Math.min(DORM_HOME_().MAX_ROOMS || 5, Math.floor(i / DORM_PER_ROOM) + 1) === d.id).map(m => m.name);
                 return `<button type="button" class="rawa-pick" data-dorm="${d.id}">${fa('fa-bed')}<b>${esc(d.name)}</b><small>${esc(who.length ? who.join('、') : '空房')}</small></button>`; }).join('')}</div>`);
             return;
         }
-        if (k === 'place:office') { ui.place = 'office'; renderAll(); return; }
+        if (k === 'place:office') { camGo(() => { ui.place = 'office'; renderAll(); }); return; }
         if (ui.running) { toast('這週跑完再來辦公室'); return; }
         if (k === 'notice') { ui.openJob = null; openJobs(); }
         else if (k === 'contacts') openContacts();
@@ -1474,7 +1482,8 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     // ── 單子（浮在上面）
     function sheet(title, body, opts) {
         opts = opts || {};
-        closeSheet();
+        const had = root && root.querySelector('.rawa-mask:not(.rfx-closing)');   // 窗換窗（換分頁、換人）不演，只有從沒有窗到有窗才浮上來
+        closeSheet(true);
         const mask = document.createElement('div');
         mask.className = 'rawa-mask' + (opts.drawer ? ' is-drawer' : '');
         // opts.pxb：這扇窗套共用的視差底（core/aurelia_pxbase.js）；拿不到 PxBase 就照舊的長相
@@ -1485,9 +1494,15 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (!opts.noClose) mask.addEventListener('click', (e) => { if (e.target === mask) closeSheet(); });
         root.appendChild(mask);
         if (PX) opts.pxb.seed = PX.mountNet(mask.querySelector('.rawa-sheet'), opts.pxb.seed);
+        if (!had && FX()) FX().sheetIn(mask);
         return mask.querySelector('.rawa-sheet-body');
     }
-    function closeSheet() { ui.relOn = false; if (root) root.querySelectorAll('.rawa-mask').forEach(x => x.remove()); stopTake(); }
+    // now＝馬上拆（接著要開別的窗）；平常收窗演一下淡出，正在淡出的那扇不擋點擊、再收一次就直接拆
+    function closeSheet(now) {
+        ui.relOn = false;
+        if (root) root.querySelectorAll('.rawa-mask').forEach(x => { if (now === true || x.classList.contains('rfx-closing') || !FX()) x.remove(); else FX().sheetOut(x); });
+        stopTake();
+    }
     // 窗底狀態列：遊戲名、第幾週星期幾、座標（照開場登入頁的座標小字）
     function pxbFoot() { const st = R().get(), day = ui.running && ui.day >= 0 ? `週${R().DAYS[ui.day]}` : '週日'; return { name: '素顏企劃 RAW', mid: `第 ${st.week} 週・${day}`, end: 'X +0.0 Z 15.6' }; }
 
@@ -1900,12 +1915,14 @@ ${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}
 <button type="button" class="rawa-btn ${c.signed ? '' : 'is-gold'}" data-sign="${esc(c.id)}" ${c.signed || full || st.money < c.signFee || People.busy ? 'disabled' : ''}>${c.signed ? '已簽下' : full ? '人數已滿' : `簽下 ${money(c.signFee)}`}</button></div>`).join('');
         const body = sheet('星探', `<p class="rawa-note">現在 ${st.members.length}／${r.MAX_MEMBERS} 人。選一種方式找人，會帶回四卷試鏡帶。</p>
 <div class="rawa-row">${tiers}</div>${shot}${cands ? `<div class="rawa-cands">${cands}</div>` : ''}`, { wide: true });
-        pool.forEach(c => {
+        const fresh = Photos.fresh; Photos.fresh = false;   // 剛拍好的那一輪：照片一張張顯影
+        pool.forEach((c, i) => {
             if (!c.photo) return;
             Photos.url(c.photo).then(u => {
                 const el = body.querySelector('[data-cand-photo="' + CSS.escape(c.id) + '"]');
                 if (!el || !u) return;
                 const im = document.createElement('img'); im.alt = c.name; im.src = u;
+                if (fresh && FX()) FX().develop(im, i);
                 el.insertBefore(im, el.firstChild);   // 名字那行留著，蓋在拍立得下面的留白上
             });
         });
@@ -1936,8 +1953,10 @@ ${(st.members || []).includes(p) && p.photo ? `<div class="rawa-row"><button typ
     async function shootPhotos() {
         const step = (t) => { Photos.note = t; const n = root && root.querySelector('[data-r="shoot-note"]'); if (n) n.textContent = t; };
         const btn = root.querySelector('[data-act="shoot"]'); if (btn) btn.disabled = true;
-        try { await Photos.shoot(step); Photos.note = ''; toast('試鏡照拍好了', 'good'); }
-        catch (e) { Photos.note = ''; toast((e && e.message) || '試鏡照沒拍成', 'bad'); }
+        const fx = FX(), cells = () => root ? [...root.querySelectorAll('[data-cand-photo]')] : [];
+        if (fx && Photos.ready()) cells().forEach(el => fx.milk(el));
+        try { await Photos.shoot(step); Photos.note = ''; Photos.fresh = true; toast('試鏡照拍好了', 'good'); }
+        catch (e) { Photos.note = ''; if (fx) cells().forEach(el => fx.unmilk(el)); toast((e && e.message) || '試鏡照沒拍成', 'bad'); }
         if (root && root.querySelector('[data-cand-photo]')) openScout();
     }
     // ── 辦公室的單子：每一樣都畫成那件東西本身（帳冊、電話留言便條、名片、牛皮紙資料夾、筆電螢幕），不再是深色框裡疊卡片
@@ -2520,6 +2539,24 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     }
 
     // 檔案櫃：牛皮紙資料夾，上面一排人名索引標籤，翻到誰就是誰的檔案
+    // 從資料夾去監控看他：照課表這一刻他在哪（OS_RAW_ROOMS.placeNow）開那間；資料夾那張照片飛到監控底下他的頭像
+    function watchMember(id) {
+        const st = R().get(), m = st.members.find(x => x.id === id);
+        if (!m) return;
+        const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS, pl = RR && RR.placeNow ? RR.placeNow(m) : 'office';
+        if (pl === 'job') { toast(`${m.name}出門了（通告、錄音或見面），房間裡看不到`); return; }
+        const src = root.querySelector('.rawa-mask:not(.rfx-closing) [data-r="file-photo"]');
+        const swap = () => {
+            closeSheet(true);
+            ui.home = false; ui.room = true; ui.quoteHold = false; ui.sel = m.id;
+            ui.place = pl === 'rehearsal' ? 'rehearsal' : pl === 'dorm' ? 'dorm' : 'office';
+            renderAll();
+            if (ui.place === 'dorm') { const w = liveWhere() || dormWhere(); if (w[m.id] && /^dorm_/.test(w[m.id]) && w[m.id] !== ui.dormRoom) { ui.dormRoom = w[m.id]; renderAll(); } }
+        };
+        const fx = FX();
+        if (!fx || !src) { swap(); return; }
+        fx.fly(root, src, swap, () => root.querySelector('[data-r="strip"] [data-face="' + CSS.escape(m.id) + '"]'));
+    }
     function openFolder(id) {
         ui.relOn = false;
         const st = R().get(), r = R();
@@ -2529,13 +2566,13 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         const f = m.profile || {};
         const body = sheet('練習生資料夾', `<div class="rawa-tabs">${st.members.map(x => `<button type="button" class="rawa-tabx${x.id === m.id ? ' is-on' : ''}" data-file="${esc(x.id)}">${esc(x.name)}</button>`).join('')}${st.members.length > 1 ? `<button type="button" class="rawa-tabx" data-act="rel">${fa('fa-people-arrows')}他們之間</button>` : ''}${st.members.length < r.MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>
 <div class="rawa-dossier">
-  <div class="rawa-dossier-photo" data-r="file-photo"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
+  <div class="rawa-dossier-photo" data-r="file-photo" data-file-watch="${esc(m.id)}" role="button" tabindex="0" title="去監控看他"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
     <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('心情', m.mood)}</div>
-    <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
+    <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-watch="${esc(m.id)}">${fa('fa-video')}去看他</button><button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
   </div>
 </div>`, { wide: true, cls: 'is-obj is-folder' });
         body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
@@ -2681,6 +2718,12 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
 
     // ── 事件
     // 封面六顆入口：課表、監控換整頁（左上的房子回封面）；其他照舊開單子，蓋在封面上
+    // 封面 → 錄音室、公演這種大進場：網點擦拭＋視差（封面退後、三層掃過、開孔露出新畫面）
+    function bigGo(open) {
+        const fx = FX();
+        if (!fx || !ui.home) { open(); return; }
+        fx.cover(root, open, { from: root.querySelector('[data-r="home"]') });
+    }
     function homeGo(k) {
         if (k === 'sched' || k === 'watch') {
             ui.home = false; ui.room = k === 'watch'; ui.quoteHold = false;
@@ -2690,7 +2733,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (ui.running) { toast('這週跑完再來'); return; }
         if (k === 'show') {
             const st = R().get();
-            if (R().showReady() || st.showcase) { openShow(); return; }
+            if (R().showReady() || st.showcase) { bigGo(openShow); return; }
             const need = [];
             if (!st.demo.finished) { const dq = R().demoCur && R().demoCur(); need.push(dq ? `Demo 錄完（《${dq.title}》${dq.doneDays}/${dq.needDays} 天）` : st.demo.unlocked ? '在錄音室寫一首歌、排進課表錄完' : '月考通過、錄完 Demo'); }
             else if (!st.demo.final) need.push('去錄音室選一版 Demo 定稿');
@@ -2702,7 +2745,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         else if (k === 'files') openFolder();
         else if (k === 'demo') {
             const d = R().get().demo;   // 月考過了就能進錄音室寫歌；寫好的歌排進課表「錄 Demo」錄
-            if (d.unlocked || d.finished) openDemo();
+            if (d.unlocked || d.finished) bigGo(openDemo);
             else toast('月考通過之後，錄音室才會開');
         }
     }
@@ -2728,9 +2771,9 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const br = t.closest('[data-brush]');
         if (br && !ui.running) { ui.brush = br.dataset.brush; renderBoard(); return; }
         const dr = t.closest('[data-dorm]');
-        if (dr) { closeSheet(); ui.dormRoom = dr.dataset.dorm; renderAll(); return; }   // 宿舍分頁鈕、右門的選房間單子
+        if (dr) { closeSheet(); if (dr.dataset.dorm === ui.dormRoom) return; camGo(() => { ui.dormRoom = dr.dataset.dorm; renderAll(); }); return; }   // 宿舍分頁鈕、右門的選房間單子
         const pl = t.closest('[data-place]');
-        if (pl) { ui.place = pl.dataset.place; renderCam(); syncDolls(); return; }
+        if (pl) { if (pl.dataset.place === ui.place) return; camGo(() => { ui.place = pl.dataset.place; renderCam(); syncDolls(); }); return; }
         const bkt = t.closest('[data-bk-tab]');
         if (bkt) { openBook(bkt.dataset.bkTab); return; }
         if (t.closest('[data-bk-back]')) { openBook(null, { detail: false }); return; }
@@ -2763,6 +2806,8 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (rl) { if (!rl.dataset.sure) { rl.dataset.sure = '1'; rl.textContent = '確定解約？'; rl.classList.add('is-sure'); return; } const m = r.get().members.find(x => x.id === rl.dataset.releaseId); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); if (ui.sel === m.id) ui.sel = null; openLedger(false); } return; }
         const ps = t.closest('[data-person]');
         if (ps) { openPerson(ps.dataset.person); return; }
+        const fwt = t.closest('[data-file-watch]');
+        if (fwt) { watchMember(fwt.dataset.fileWatch); return; }
         const fs = t.closest('[data-file-sched]');
         if (fs) { ui.sel = fs.dataset.fileSched; ui.room = false; closeSheet(); renderAll(); return; }
         const hmk = t.closest('[data-hair-make]');
@@ -2824,7 +2869,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; ui.home = true; renderAll(); break;
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
-            case 'show-start': r.showStart(ui.showCenter); openShow(); break;
+            case 'show-start': { r.showStart(ui.showCenter); openShow(); const el = root.querySelector('.rawa-show'); if (el && FX()) FX().spot(el); break; }
             case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); break; }
             case 'show-finish': { r.showFinish(); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); renderAll(); break; }
         }

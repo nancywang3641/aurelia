@@ -1410,3 +1410,37 @@
     .rawa-bk.is-detail .rawa-bk-page.is-r { display: block; }
     .rawa-bk-back { display: inline-flex; }
 }
+
+/* ── 轉場（os_phone/os/os_raw_fx.js 的 OS_RAW_FX）：蓋在畫面上的那層、錄影機框、照片飛過去、生圖等待的相紙 */
+.rfx-layer { position: absolute; inset: 0; z-index: 90; overflow: hidden; cursor: pointer; }
+.rfx-layer > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rfx-rec { --ins: 0%; font-family: ui-monospace, Consolas, monospace; color: #f5d4c8; pointer-events: auto; }
+.rfx-rec .rfx-cn { position: absolute; width: 7%; aspect-ratio: 1; border: 0 solid #f5d4c8; }
+.rfx-rec .tl { left: var(--ins); top: var(--ins); border-width: 3px 0 0 3px; } .rfx-rec .tr { right: var(--ins); top: var(--ins); border-width: 3px 3px 0 0; }
+.rfx-rec .bl { left: var(--ins); bottom: var(--ins); border-width: 0 0 3px 3px; } .rfx-rec .br { right: var(--ins); bottom: var(--ins); border-width: 0 3px 3px 0; }
+.rfx-rec-t { position: absolute; right: calc(var(--ins) + 18px); top: calc(var(--ins) + 14px); font-size: 15px; letter-spacing: .1em; }
+.rfx-rec-t em { display: inline-block; width: .75em; height: .75em; border-radius: 50%; background: #ff5b6b; margin-right: .4em; animation: rawa-blink .5s steps(2) infinite; }
+.rfx-rec-tc { position: absolute; left: calc(var(--ins) + 18px); bottom: calc(var(--ins) + 14px); font-size: 13px; }
+.rfx-rec-st { position: absolute; left: calc(var(--ins) + 18px); top: calc(var(--ins) + 14px); font-size: 12px; color: #e5a7b3; }
+.rfx-x { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+.rfx-x::before, .rfx-x::after { content: ""; position: absolute; background: #f5d4c8aa; } .rfx-x::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; } .rfx-x::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; }
+.rfx-fly { position: absolute; margin: 0; }
+.rfx-fly > * { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; rotate: none !important; transform: none !important; }
+.rawa-mask.rfx-closing { pointer-events: none; }
+/* 生圖等待：乳白相紙（rfx-pol 蓋滿格子），只在等的時候在；照片到了 img 掛 rfx-dev 顯影一次 */
+.rfx-waiting { position: relative; }
+.rfx-pol { position: absolute; inset: 0; z-index: 3; display: block; background: #fbf3e8; padding: 7% 7% 22%; box-shadow: 0 6px 14px #0008; border-radius: 2px; }
+.rfx-pol.is-bare { background: none; box-shadow: none; }
+.rfx-pol.is-bare .rfx-milk { inset: 0; }
+.rfx-pol.is-bare > b { bottom: 8px; color: #6a4a5a; text-shadow: 0 1px 0 #fff8; }
+.rawa-dossier-photo[data-file-watch] { cursor: pointer; }
+.rfx-milk { position: absolute; inset: 7% 7% 22%; overflow: hidden; background: #d8d0c4; display: block; }
+.rfx-milk::before { content: ""; position: absolute; inset: -60%; background: conic-gradient(from 0deg, #e9e3d8, #cfc7d0, #e6dccd, #d2c4c8, #e9e3d8); filter: blur(10px); animation: rfx-milk 5s linear infinite; }
+.rfx-milk::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 40% 45%, #ffffff66, transparent 45%); animation: rfx-glow 2.6s ease-in-out infinite alternate; }
+.rfx-pol > b { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center; font: 600 13px "Iansui", "Klee One", "KaiTi", var(--rawa-serif, serif); color: #8a5a6f; }
+.rfx-pol.is-still .rfx-milk::before, .rfx-pol.is-still .rfx-milk::after { animation: none; }
+@keyframes rfx-milk { to { rotate: 360deg; } }
+@keyframes rfx-glow { from { opacity: .35; } to { opacity: .9; } }
+.rfx-dev { animation: rfx-dev 1.3s ease-in-out var(--rfx-d, 0s) both; }
+@keyframes rfx-dev { from { opacity: 0; filter: sepia(.8) brightness(1.7) contrast(.5) blur(4px); } 30% { opacity: 1; } to { opacity: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .rfx-milk::before, .rfx-milk::after, .rfx-dev { animation: none; } }

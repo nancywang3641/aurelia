@@ -2165,11 +2165,12 @@
         triSay(on ? '那這首先不放了。' : `「${sv.title || '這首'}」放 B 面。`);
         act5(S.five.blob, sv, true);
     }
+    const rawFx = () => win.OS_RAW_FX || window.OS_RAW_FX || null;   // 轉場（os_raw_fx.js）
     function openMv() {
         const sv = S.five && S.five.saved, R = S.R, MVP = win.OS_RAW_MV || window.OS_RAW_MV;
         const mv = sv && R.mvOf ? R.mvOf(sv.id) : null;
         if (!sv || !mv || mv.state !== 'done' || !MVP) return;
-        mvPlay(sv, {});
+        Promise.resolve(mvPlay(sv, {})).then(on => { const FXr = rawFx(); if (on && FXr && S && S.el) FXr.spot(S.el); });
     }
     // ── 定裝（12-10）：規則和六套在 OS_RAW（COSTUMES／setCostume／costumeOf）。穿上舞台裝的人＝拿他平常那個衣櫥角色的包另做一個（LobbyEmber.packChar，
     //   不動大廳那份），再 restyle 換衣服（約 0.1 秒）；關錄音室時拆掉。MV 看的時候現場畫，所以換定裝以後舊的 MV 也跟著換
@@ -2229,8 +2230,16 @@
         const R = S.R, st = R.get(), cur = R.costume(), f = R.fitOf ? R.fitOf() : null, note = S.el.querySelector('[data-s="cosnote"]');
         box.classList.remove('is-wait');
         const btn = (label) => S.fitShoot ? `<button type="button" class="rsd-go is-ghost rsd-cos-shoot" data-go="cosfit"${cur && !S.fitBusy ? '' : ' disabled'}>${S.fa('fa-camera')}${label}（${fitCalls()} 通）</button>` : '';
-        if (S.fitBusy) { box.classList.add('is-wait', 'is-shoot'); if (note) note.textContent = S.fitStep || '正在拍定裝照…'; return; }
         box.classList.remove('is-shoot');
+        if (S.fitBusy) {
+            if (!box.querySelector('.rsd-fit-wait')) {
+                const FXr = rawFx();
+                box.innerHTML = st.members.map(m => `<figure class="is-fit rsd-fit-wait"><span class="rsd-fit-pic"></span><span>${S.esc(m.name)}</span></figure>`).join('');
+                box.querySelectorAll('.rsd-fit-pic').forEach(el => { if (FXr) FXr.milk(el, '拍照中…', true); });
+            }
+            if (note) note.textContent = S.fitStep || '正在拍定裝照…';
+            return;
+        }
         if (!f) {
             box.innerHTML = `<div class="rsd-cos-empty">${cur ? `還沒拍「${S.esc(cur.name)}」的定裝照。<br>照每個人的試鏡照畫，穿他自己那套，一通畫四個人。` : '先挑一張舞台裝。'}${btn('拍定裝照')}</div>`;
             if (note) note.textContent = '定裝照之後做小卡用';
@@ -2238,10 +2247,11 @@
         }
         const ms = st.members.filter(m => f.keys[m.id]);
         box.innerHTML = ms.map(m => `<figure class="is-fit" data-m="${S.esc(m.id)}"><button type="button" class="rsd-fit-pic" data-fitpic="${S.esc(m.id)}" aria-label="看大張：${S.esc(m.name)}"></button><span>${S.esc(m.name)}</span></figure>`).join('') + `<div class="rsd-cos-again">${btn('重拍')}</div>`;
-        for (const m of ms) {
+        const fresh = S.fitFresh; S.fitFresh = false;   // 剛拍好那一輪：一張張顯影
+        for (const [i, m] of ms.entries()) {
             const u = S.photoUrl ? await S.photoUrl(f.keys[m.id]) : '';
             const fg = box.querySelector(`[data-fitpic="${CSS.escape(m.id)}"]`);
-            if (u && fg) fg.insertAdjacentHTML('afterbegin', `<img src="${S.esc(u)}" alt="">`);
+            if (u && fg) { fg.insertAdjacentHTML('afterbegin', `<img src="${S.esc(u)}" alt="">`); if (fresh && rawFx()) rawFx().develop(fg.firstElementChild, i); }
         }
         if (note) note.textContent = f.stale ? '換過搭法了，照片還是之前那版' : '定裝照之後做小卡用';
     }
@@ -2267,7 +2277,7 @@
         try {
             const keys = await S.fitShoot({ name: cos.name, en: cos.en || cos.name }, list, (t) => { if (S !== mine) return; S.fitStep = t; const n = S.el.querySelector('[data-s="cosnote"]'); if (n) n.textContent = t; });
             if (S !== mine) return;
-            R.setFit(keys);
+            R.setFit(keys); S.fitFresh = true;
             triSay('拍好了。這幾張之後拿去做小卡。');
         } catch (e) {
             console.warn('[RAW 錄音室] 定裝照沒拍成', e);
@@ -2449,13 +2459,19 @@
         box.classList.toggle('is-none', !c);
         const hasNote = c && R.cardNotesMissing && R.cardNotesMissing().length < st.members.length;
         if (note) note.textContent = S.pcBusy ? (S.pcStep || '正在拍小卡…') : !c ? '還沒拍：GPT 拍或用小人拍，拍好星圈的粉絲會知道' : hasNote ? '點一張翻到背面，看他寫給粉絲的話' : c.mode === 'gpt' ? '小卡照定裝照（沒有就照試鏡照）畫的' : '用小人拍的；想要畫的就按「拍小卡」';
+        if (S.pcBusy && S.pcShooting) {   // GPT 正在畫：照片位換成乳白相紙
+            const FXr = rawFx();
+            box.querySelectorAll('.rsd-pc-pic').forEach(el => { if (FXr) FXr.milk(el, '沖洗中…', true); });
+            return;
+        }
         if (!c) return;
-        for (const m of st.members) {
+        const fresh = S.pcFresh; S.pcFresh = false;
+        for (const [i, m] of st.members.entries()) {
             const pic = box.querySelector(`[data-pc="${CSS.escape(m.id)}"] .rsd-pc-pic`);
             if (!pic) continue;
             if (c.mode === 'gpt' && c.keys[m.id] && S.photoUrl) {
                 const u = await S.photoUrl(c.keys[m.id]);
-                if (u && pic.isConnected) pic.innerHTML = `<img src="${S.esc(u)}" alt="">`;
+                if (u && pic.isConnected) { pic.innerHTML = `<img src="${S.esc(u)}" alt="">`; if (fresh && rawFx()) rawFx().develop(pic.firstElementChild, i); }
                 continue;
             }
             const ch = await costumeChar(m, centerId);
@@ -2484,15 +2500,16 @@
                 list.forEach(x => { const p = plan[x.id]; if (p) Object.assign(x, { shot: p.shot, wear: p.wear }); });
                 triSay('拍法想好了，一個一個拍。');
             }
+            S.pcShooting = true; paintCards();
             const keys = await S.cardShoot(cos ? { name: cos.name, en: cos.en || cos.name } : null, (main && main.title) || 'debut single', list, (t) => { if (S !== mine) return; S.pcStep = t; const n = S.el.querySelector('[data-s="pcnote"]'); if (n) n.textContent = t; });
             if (S !== mine) return;
-            const r = R.setCards('gpt', keys);
+            const r = R.setCards('gpt', keys); S.pcFresh = true;
             if (plan && R.setCardNotes) R.setCardNotes(plan);   // 背面的話跟這次的照片一起存
             triSay(r.first ? '小卡印好了，粉絲那邊已經在問了。點一張拿起來看。' : '重拍好了，背面也換了。');
         } catch (e) {
             console.warn('[RAW 錄音室] 小卡沒拍成', e);
             if (S === mine && S.toast) S.toast('小卡沒拍成：' + String((e && e.message) || e).slice(0, 80), 'bad');
-        } finally { if (S === mine) { S.pcBusy = false; if (S.act === 8) cardSheet(); } }
+        } finally { if (S === mine) { S.pcBusy = false; S.pcShooting = false; if (S.act === 8) cardSheet(); } }
     }
     async function cardNote() {
         const R = S.R;
