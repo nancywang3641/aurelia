@@ -145,15 +145,18 @@
             const gl = out({ wet: .7 }); bell(gl, A6, T + .01, .14, 2.2); bell(gl, E7, T + .03, .08, 2);
             return 2.5;
         },
-        // ── 網點擦拭：封面退後（wipe.back）、色塊弧線掃過 1.25 秒（wipe.sweep）、換好畫面後底下一排排開孔 1 秒（wipe.open）；只有擦過去的聲音，沒有音高
-        'wipe.back'(t) { const lo = out({ wet: .2 }); noise(lo, { t, a: .3, pk: .1, d: .3, type: 'lowpass', f: 260, f2: 140, ft: .55, q: .5 }); return .7; },
-        'wipe.sweep'(t) {
-            const w = out({ wet: .22, pan: -.8, pan2: .8, t0: t, t1: t + 1.2 }); noise(w, { t: t + .03, a: .5, pk: .38, d: .7, f: 350, f2: 4200, ft: 1.2, q: .9 });
-            const br = out({ wet: .15, pan: -.6, pan2: .7, t0: t + .05, t1: t + 1.15 }); wobble(br, t + .05, 1.15, { type: 'highpass', f: 3500, pk: .12, a: .45, hold: 0, base: .6, shape: 'sine', rate: 17 });
-            return 1.4;
+        // ── 網點擦拭：封面退後（wipe.back）、色塊弧線掃過（wipe.sweep）、換好畫面後底下一排排開孔（wipe.open）；只有擦過去的聲音，沒有音高
+        //   長度照 os_raw_fx.js 的 WIPE 三段（0.32／0.7／0.6 秒），聲音在那段結束時收乾淨；opts.len（秒）可以照實際那段長度伸縮
+        //   每次換整頁、從大廳進遊戲都會響：音量壓低、殘響少，聽多了不吵
+        'wipe.back'(t, o) { const L = (o && o.len) || .32; const lo = out({}); noise(lo, { t, a: L * .35, pk: .12, d: L * .6, type: 'lowpass', f: 260, f2: 140, ft: L, q: .5 }); return L + .3; },
+        'wipe.sweep'(t, o) {
+            const L = (o && o.len) || .7;
+            const w = out({ wet: .04, pan: -.8, pan2: .8, t0: t, t1: t + L }); noise(w, { t: t + .02, a: L * .35, hold: L * .25, pk: .26, d: L * .35, f: 350, f2: 4200, ft: L * .95, q: .9 });
+            const br = out({ wet: .03, pan: -.6, pan2: .7, t0: t + .03, t1: t + L }); wobble(br, t + .03, L * .92, { type: 'highpass', f: 3500, pk: .08, a: L * .35, hold: 0, base: .6, shape: 'sine', rate: 17 });
+            return L + .4;
         },
-        'wipe.open'(t) { const up = out({ wet: .3 }); noise(up, { t, a: .3, pk: .1, d: .7, f: 600, f2: 3000, ft: 1, q: .7 }); return 1.2; },
-        wipe(t) { SYN['wipe.back'](t); SYN['wipe.sweep'](t); return SYN['wipe.open'](t + 1.25) + 1.25; },   // 一口氣聽（小樣用）
+        'wipe.open'(t, o) { const L = (o && o.len) || .6; const up = out({ wet: .04 }); noise(up, { t, a: L * .3, hold: L * .2, pk: .08, d: L * .45, f: 600, f2: 3000, ft: L, q: .7 }); return L + .4; },
+        wipe(t) { SYN['wipe.back'](t); SYN['wipe.sweep'](t); return SYN['wipe.open'](t + .72) + .72; },   // 一口氣聽（小樣用）
         // ── 錄影機切鏡：四角內收、REC 亮起（cut.rec）→ 雜訊卡一下（cut.jam）→ 跳到另一台（cut.switch）
         'cut.rec'(t) {
             const b = out({}); tone(b, { type: 'square', f: 1000, t: t + .13, a: .003, pk: .06, d: .06, lp: 2800 }); tone(b, { type: 'square', f: 1000, t: t + .24, a: .003, pk: .06, d: .06, lp: 2800 });
@@ -259,7 +262,7 @@
             if (SYN[name]) {
                 const when = AC.currentTime + delay;   // 不墊時間：對拍要準，排在現在就是馬上出聲
                 CUR = gr; let len = 1;
-                try { len = SYN[name](when); } finally { CUR = null; }
+                try { len = SYN[name](when, opts); } finally { CUR = null; }
                 note(name, when); napLater(len + delay);
                 return h;
             }
