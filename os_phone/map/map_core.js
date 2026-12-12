@@ -973,10 +973,21 @@ ${facilityText}
     }
     function _imapHomeReady(world) { const m = _imap(); return !!(m && world && world.isDefault && m.has('CITY')); }
 
-    function _renderHomeImage(selector, sortedIds, dynamicId, labels, onFail) {
-        const m = _imap();
+    // 程式畫的全城（city_painter.js）：時段照故事時鐘，同一個時段畫一次（存在 city_painter 的快取），圖釘位置跟著畫出來的圖
+    const _cp = () => { const P = win.CITY_PAINTER || window.CITY_PAINTER; return P && P.cityFor ? P : null; };
+    let _cityTok = 0;
+    async function _renderHomeImage(selector, sortedIds, dynamicId, labels, onFail) {
+        const m = _imap(), CP = _cp();
+        const my = ++_cityTok;
+        let vec = null;
+        if (CP) {
+            // 還沒掛過：先放一個空舞台（有 LOADING 字），畫好再掛
+            if (!_imapHomeAlive()) { _imapUnmount(); selector.classList.remove('am-marker-mode'); selector.classList.add('am-imap-mode'); selector.style.backgroundImage = ''; selector.innerHTML = '<div class="am-imap-stage am-imap" id="am-imap-home"><div class="am-imap-loading">LOADING</div></div>'; }
+            try { const time = await m.pickTime(); vec = await CP.cityFor(time); } catch (e) { console.warn('[Map] 全城圖畫不出來，改用舊圖', e); vec = null; }
+            if (my !== _cityTok || !selector.isConnected) return;   // 等的時候又重畫了一次，或地圖關了
+        }
         const coords = {};
-        m.pinsOf('CITY').forEach(p => { coords[p.id] = p; });
+        (vec ? vec.pins : m.pinsOf('CITY')).forEach(p => { coords[p.id] = p; });
         const pins = [], chips = [];
         sortedIds.forEach(id => {
             const zone = WORLD().getZone(id);
@@ -997,9 +1008,10 @@ ${facilityText}
             });
         });
         // 同一張圖、同一組圖釘和漂流卡、舞台還掛著：不拆掉重掛，只重挑時段（時段沒變就什麼都不做）
-        const sig = JSON.stringify([pins.map(p => [p.id, p.x, p.y, p.html]), chips]);
+        const mapId = vec ? 'CITYSVG' : 'CITY';
+        const sig = JSON.stringify([pins.map(p => [p.id, p.x, p.y, p.html]), chips, vec ? vec.time : '']);
         const a = m.activeHandle ? m.activeHandle() : null;
-        if (a && a.mapId === 'CITY' && a.sig === sig && a.stage && a.stage.id === 'am-imap-home' && a.stage.isConnected && selector.contains(a.stage)) {
+        if (a && a.mapId === mapId && a.sig === sig && a.stage && a.stage.id === 'am-imap-home' && a.stage.isConnected && selector.contains(a.stage)) {
             if (a.retime) a.retime();
             return;
         }
@@ -1011,7 +1023,10 @@ ${facilityText}
         chips.forEach(html => { const chip = document.createElement('div'); chip.className = 'am-imap-dyn'; chip.innerHTML = html; selector.appendChild(chip); });
         const stage = document.getElementById('am-imap-home');
         const intro = _cityIntro; _cityIntro = false;
-        m.mount(stage, { mapId: 'CITY', pins, sig, intro, onFail: () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); } });
+        const fail = () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); };
+        if (vec) {
+            m.mount(stage, { mapId, city: true, raster: vec.raster, w: vec.w, h: vec.h, time: vec.time, live: vec.live, midAt: 1.8, maxK: 9, maxCover: 6, pins, sig, intro, onFail: fail });
+        } else m.mount(stage, { mapId: 'CITY', pins, sig, intro, onFail: fail });
     }
 
     function _renderHomeCards(selector, sortedIds, dynamicId, labels) {
@@ -1644,10 +1659,18 @@ ${facilityText}
         // 畫面直的（手機直拿）就畫直的那張：橫的街區塞進直的畫面只看得到中間一小段
         const portrait = _zoneTall(innerLayer);
         STATE.zonePortrait = portrait;
-        const r = P.paintZone({ id: (world.isDefault ? 'AUREALIS' : worldId) + '|' + zoneId, theme, facilities: list }, { saved, portrait });
+        // 七區的配色（A～G）用程式畫的斜角街區（city_painter.js，跟全城同一套）；其他世界的風格照舊平面
+        const CP = _cp(), slant = !!(CP && CP.paintDistrict && CP.THEMES && CP.THEMES.indexOf(theme) >= 0);
+        let time = 'day';
+        if (slant) { try { time = await m.pickTime(); } catch (e) {} if (STATE.currentZoneId !== zoneId || STATE.view !== 'zone') return; }
+        const zone = { id: (world.isDefault ? 'AUREALIS' : worldId) + '|' + zoneId, theme, facilities: list };
+        const r = slant ? CP.paintDistrict(zone, { saved, portrait, time }) : P.paintZone(zone, { saved, portrait });
+        if (slant) r.svg = r.svgs.mid;
         if (JSON.stringify(r.cells) !== JSON.stringify(saved || {})) { try { if (win.OS_DB) win.OS_DB.saveAppData('map', saveKey, r.cells, worldId); } catch (e) {} }
         _zpDrop();
-        _zpUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
+        // 斜角街區走點陣模式（CITY_PAINTER.rasterFor：底圖＋放大切塊，有快取）；平面的照舊掛 SVG
+        const ras = slant && CP.rasterFor ? CP.rasterFor(r) : null;
+        if (!ras) _zpUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
         innerLayer.classList.add('am-imap-full');
         gridEl.classList.add('am-imap-mode');
         gridEl.innerHTML = '<div class="am-imap-stage" id="am-imap-zone"></div>';
@@ -1659,7 +1682,10 @@ ${facilityText}
                 onClick: gs ? () => _guestGo(gs.id) : (k) => openFacilityDetail(k),
             };
         });
-        m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId + (portrait ? '|tall' : ''), src: _zpUrl, w: r.vw, h: r.vh, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
+        const zfail = () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData);
+        if (ras) m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId + (portrait ? '|tall' : '') + '|svg', city: false, raster: ras, w: r.vw, h: r.vh, time, live: r.live, midAt: 99, maxK: 6, maxCover: 4, pins, onFail: zfail });
+        else if (slant) m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId + (portrait ? '|tall' : '') + '|svg', city: false, srcs: { far: _zpUrl, mid: _zpUrl }, w: r.vw, h: r.vh, time, live: r.live, midAt: 99, maxK: 6, maxCover: 4, pins, onFail: zfail });
+        else m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId + (portrait ? '|tall' : ''), src: _zpUrl, w: r.vw, h: r.vh, pins, onFail: zfail });
     }
 
     function _zoneTall(el) {

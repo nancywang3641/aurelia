@@ -233,7 +233,8 @@
     }
 
     // zone＝{ id, theme, facilities:[{ key, icon, x?, y? }] }；opt.saved＝上次的 cells（{ 設施key: 格id }）
-    function paintZone(zone, opt) {
+    // 街廓怎麼切、設施在哪一格、哪幾格併成一塊：俯視（這支）和斜角（city_painter.js）共用同一份，存檔 zone_cells:: 才對得上
+    function layout(zone, opt) {
         opt = opt || {};
         const T = THEMES[zone.theme] || THEMES._;
         const seed = 'zone|' + (zone.id || zone.name || '');
@@ -253,6 +254,11 @@
             if (n && !byCell[c.id] && !byCell[n.id] && rng() < 0.45) { merged.add(n.id); blocks.push({ id: c.id, x0: c.x0, x1: n.x1, y0: c.y0, y1: c.y1, join: i }); }
             else blocks.push(c);
         }
+        return { T, seed, rng, facs, g, at, byCell, cellAt, merged, blocks };
+    }
+    function paintZone(zone, opt) {
+        opt = opt || {};
+        const { T, seed, facs, g, at, byCell, cellAt, merged, blocks } = layout(zone, opt);
         // 直的（opt.portrait，手機直拿）：同一張街區沿對角線翻過來（x↔y），街廓、設施位置、存的格子都同一份，只是橫的路變直的；
         //   俯視的影子本來往右下，翻過來還是右下，不用改畫法
         const tall = !!opt.portrait;
@@ -289,6 +295,6 @@
         return { svg: s, pins, cells: at, vw: VW, vh: VH };
     }
 
-    win.ZONE_PAINTER = { paintZone, THEMES, VW, VH };
+    win.ZONE_PAINTER = { paintZone, layout, kindOf, inner, THEMES, VW, VH, RW, WALK };
     if (win !== window) window.ZONE_PAINTER = win.ZONE_PAINTER;
 })();

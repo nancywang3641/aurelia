@@ -108,26 +108,32 @@
         for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push([pts[i - 1], pts[i], l, len]); len += l; }
         return (t) => {
             const d = t * len;
-            for (const [a, b, l, s0] of segs) if (d <= s0 + l) { const k = l ? (d - s0) / l : 0; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+            // 第三個數（有的話）＝那一點的前後深度（程式畫的圖給高架、橋上的車用）
+            for (const [a, b, l, s0] of segs) if (d <= s0 + l) { const k = l ? (d - s0) / l : 0; return a.length > 2 ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
             const e = segs[segs.length - 1]; return e[1];
         };
     }
-    // live(stage, st, W, H, getTime) → { destroy }
-    function live(stage, st, W, H, getTime) {
+    // live(stage, st, W, H, getTime, table) → { destroy }；table＝座標表（程式畫的圖自己帶一份，沒帶就用上面那份舊圖的）
+    function live(stage, st, W, H, getTime, table) {
+        const LV = table || LIVE;
         const cv = document.createElement('canvas');
         cv.className = 'am-imap-fx';
         stage.insertBefore(cv, stage.querySelector('.am-imap-pins'));
         const plane = stage.querySelector('.am-imap-plane');
         const clouds = [];
-        for (let i = 0; i < 2; i++) { const c = document.createElement('div'); c.className = 'am-imap-cloud am-imap-cloud-' + (i + 1); plane.appendChild(c); clouds.push(c); }
+        const noCloud = LV.clouds === false;   // 進到一區的街區：不飄雲（雲影會把整區蓋成一層白霧）
+        for (let i = 0; i < (noCloud ? 0 : 2); i++) { const c = document.createElement('div'); c.className = 'am-imap-cloud am-imap-cloud-' + (i + 1); plane.appendChild(c); clouds.push(c); }
         // 四角高空雲：貼在舞台（不跟著地圖縮放），CSS 動畫慢慢飄，壓在圖釘底下不擋點
         //   外面包一層 sky：雲自己的飄動是 CSS 動畫（transform），鏡頭視差寫在 sky 上，兩個 transform 不打架
         const sky = document.createElement('div');
         sky.className = 'am-imap-sky';
         stage.insertBefore(sky, stage.querySelector('.am-imap-pins'));
-        clouds.push(sky, ...cloudImgs(sky, 'am-imap-pcloud'));
-        // 一團橫越全城的高空雲：很慢、半透明，CSS 動畫從左飄到右（夜裡藏）
-        clouds.push(...cloudImgs(sky, 'am-imap-xcloud', null, ['a']));
+        clouds.push(sky);
+        if (!noCloud) {
+            clouds.push(...cloudImgs(sky, 'am-imap-pcloud'));
+            // 一團橫越全城的高空雲：很慢、半透明，CSS 動畫從左飄到右（夜裡藏）
+            clouds.push(...cloudImgs(sky, 'am-imap-xcloud', null, ['a']));
+        }
         // 視差：雲比地面高，拖、捏地圖時雲多動三成五（離鏡頭近的動得多）；只在鏡頭動的那幾格寫，閒著不寫
         function parallax() {
             const k = st.scale, fit = Math.max(cw / W, ch / H) || k;
@@ -136,7 +142,12 @@
             sky.style.transform = 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) scale(' + z.toFixed(3) + ')';
         }
         const ctx = cv.getContext('2d');
-        const roads = LIVE.cars.map(r => ({ at: polyAt(r.pts), n: r.n, v: r.v }));
+        const roads = (LV.cars || []).map(r => ({ at: polyAt(r.pts), n: r.n, v: r.v, elev: !!r.elev }));
+        // 擋車的樓外框（程式畫的圖才有）：地面的車開到樓後面，畫完照外框擦掉；橋上、高架的車不擦
+        const occ = (LV.occ || []).map(o => { const h = o.h || o, xs = h.map(p => p[0]), ys = h.map(p => p[1]); return { h, d: o.d, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; });
+        const inHull = (h, x, y) => { let c = false; for (let i = 0, j = h.length - 1; i < h.length; j = i++) if ((h[i][1] > y) !== (h[j][1] > y) && x < (h[j][0] - h[i][0]) * (y - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0]) c = !c; return c; };
+        // 高架、橋上的車：比它近的樓蓋住它就不畫（它也可能在樓前面，所以不能整片擦）
+        const hidden = (p, dy) => p.length > 2 && occ.some(o => o.d != null && o.d > p[2] + 0.5 && p[0] > o.x0 && p[0] < o.x1 && p[1] + dy > o.y0 && p[1] + dy < o.y1 && inHull(o.h, p[0], p[1] + dy));
         const glints = [];
         let raf = 0, idle = 0, last = 0, sig = '', dpr = 1, cw = 0, ch = 0, alive = true;
         const t0 = performance.now();
@@ -150,7 +161,7 @@
             cv.style.width = w + 'px'; cv.style.height = h + 'px';
         }
         function draw(now) {
-            const t = (now - t0) / 1000, time = getTime() || 'day';
+            const t = Math.max(0, (now - t0) / 1000), time = getTime() || 'day';   // rAF 給的時間可能比建立時的 performance.now() 早一點，負的會讓噴泉半徑變負數
             const night = time === 'night' || time === 'predawn', dusk = time === 'dusk';
             const k = st.scale;   // 一個原圖點＝幾個螢幕點
             const X = (x) => st.px + x * W * k, Y = (y) => st.py + y * H * k;
@@ -162,8 +173,8 @@
 
             // 海面反光：白天、黃昏（金色）；夜裡不閃
             if (!night) {
-                if (glints.length < 12 && Math.random() < 0.25) {
-                    const z = LIVE.water[(Math.random() * LIVE.water.length) | 0];
+                if (glints.length < 12 && LV.water && LV.water.length && Math.random() < 0.25) {
+                    const z = LV.water[(Math.random() * LV.water.length) | 0];
                     glints.push({ x: z[0] + Math.random() * (z[1] - z[0]), y: z[2] + Math.random() * (z[3] - z[2]), b: t, life: 0.9 + Math.random() * 0.8 });
                 }
                 ctx.strokeStyle = dusk ? 'rgba(255,214,150,0.9)' : 'rgba(255,255,255,0.9)';
@@ -180,7 +191,7 @@
             }
 
             // 船：直線慢慢開，頭尾淡進淡出，後面拖兩道白浪
-            for (const b of LIVE.boats) {
+            for (const b of (LV.boats || [])) {
                 const u = (b.p + t * b.v) % 1, fade = Math.sin(u * Math.PI);
                 const x = X(b.a[0] + (b.b[0] - b.a[0]) * u), y = Y(b.a[1] + (b.b[1] - b.a[1]) * u);
                 const dx = (b.b[0] - b.a[0]) * W, dy = (b.b[1] - b.a[1]) * H, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
@@ -198,18 +209,43 @@
             ctx.globalAlpha = 1;
 
             // 車流：一條路一半往前一半往回；夜裡往前白黃頭燈、往回紅尾燈，多一圈光暈
+            const hits = [];
+            for (let pass = 0; pass < 2; pass++) {
+            if (pass === 1 && hits.length) {
+                // 車畫在樓的外框裡＝在樓後面：把那幾個外框挖掉（只挖車附近的，整張不重畫）
+                const pad = 0.008, use = occ.filter(o => hits.some(p => p[0] > o.x0 - pad && p[0] < o.x1 + pad && p[1] > o.y0 - pad && p[1] < o.y1 + pad));
+                if (use.length) {
+                    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.beginPath();
+                    for (const o of use) { o.h.forEach((p, j) => j ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath(); }
+                    ctx.fill(); ctx.restore();
+                }
+            }
             for (const r of roads) {
+                if ((r.elev ? 1 : 0) !== pass) continue;
                 for (let i = 0; i < r.n; i++) {
                     const back = i % 2 === 1;
                     let u = (i / r.n + t * r.v * (back ? 0.85 : 1)) % 1;
                     if (back) u = 1 - u;
-                    const p = r.at(u), x = X(p[0]), y = Y(p[1]) + (back ? 1.2 : -1.2) * k;
+                    const p = r.at(u), x = X(p[0]), y = Y(p[1]) + (back ? 1 : -1) * (LV.carLen ? LV.carLen * 0.45 : 1.2) * k;
+                    if (!pass && occ.length) hits.push(p);
+                    if (pass && occ.length && hidden(p, (y - Y(p[1])) / (H * k))) continue;
                     if (night || dusk) {
                         const c = back ? '255,90,90' : '255,226,150';
-                        ctx.fillStyle = 'rgba(' + c + ',0.22)';
-                        ctx.beginPath(); ctx.arc(x, y, 4 * k, 0, Math.PI * 2); ctx.fill();
+                        // 程式畫的圖（carLen）夜裡只畫實心燈點，不加一圈淡光
+                        if (!LV.carLen) { ctx.fillStyle = 'rgba(' + c + ',0.22)'; ctx.beginPath(); ctx.arc(x, y, 4 * k, 0, Math.PI * 2); ctx.fill(); }
                         ctx.fillStyle = 'rgba(' + c + ',0.95)';
                         ctx.beginPath(); ctx.arc(x, y, Math.max(1, 1.5 * k), 0, Math.PI * 2); ctx.fill();
+                        continue;
+                    }
+                    // 程式畫的圖（座標表帶 carLen）：畫成一台順著路的小車（車身＋車頂＋深色邊），放大看才不會是一顆顆點
+                    if (LV.carLen) {
+                        const q = r.at(Math.min(1, u + 0.004)), q0 = r.at(Math.max(0, u - 0.004));
+                        const ang = Math.atan2((q[1] - q0[1]) * H, (q[0] - q0[0]) * W), Lc = LV.carLen * k, Wc = Lc * 0.48;
+                        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+                        ctx.fillStyle = CAR_COLORS[(i + r.n) % CAR_COLORS.length]; ctx.strokeStyle = 'rgba(20,28,40,0.6)'; ctx.lineWidth = Math.max(0.6, 0.12 * k);
+                        ctx.beginPath(); ctx.rect(-Lc / 2, -Wc / 2, Lc, Wc); ctx.fill(); ctx.stroke();
+                        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(-Lc * 0.12, -Wc * 0.36, Lc * 0.34, Wc * 0.72);
+                        ctx.restore();
                         continue;
                     }
                     // 白天：橋面是淺灰，白點看不見 → 小車上色＋一圈深色邊
@@ -218,11 +254,17 @@
                     ctx.beginPath(); ctx.arc(x, y, Math.max(1.3, 1.8 * k), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
                 }
             }
+            }
 
             // 塔頂警示燈：一明一暗輪流閃，夜裡光暈大一圈
-            for (const b of LIVE.beacons) {
+            for (const b of (LV.beacons || [])) {
                 const s = Math.pow(0.5 + 0.5 * Math.sin(t * b.sp + b.ph), 3);
                 const x = X(b.x), y = Y(b.y), rr = (night ? 9 : 5) * b.r * k;
+                if (LV.carLen) {   // 程式畫的圖：塔頂燈只是一顆實心紅點一明一暗，不暈開
+                    ctx.fillStyle = 'rgba(' + b.c + ',' + (0.35 + 0.65 * s) + ')';
+                    ctx.beginPath(); ctx.arc(x, y, Math.max(1, 1.2 * b.r * k), 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
                 const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
                 g.addColorStop(0, 'rgba(' + b.c + ',' + (0.75 * s) + ')'); g.addColorStop(1, 'rgba(' + b.c + ',0)');
                 ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
@@ -231,8 +273,8 @@
             }
 
             // C 區噴泉：每兩秒往外推一圈水紋
-            {
-                const f = LIVE.fountain, q = (t % 2) / 2;
+            if (LV.fountain) {
+                const f = LV.fountain, q = (t % 2) / 2;
                 ctx.strokeStyle = night ? 'rgba(125,211,252,' + (0.8 * (1 - q)) + ')' : 'rgba(255,255,255,' + (0.7 * (1 - q)) + ')';
                 ctx.lineWidth = Math.max(0.8, 1 * k);
                 ctx.beginPath(); ctx.ellipse(X(f.x), Y(f.y), (3 + 12 * q) * k, (1.6 + 6 * q) * k, 0, 0, Math.PI * 2); ctx.stroke();
@@ -280,11 +322,13 @@
 
     function mount(stage, opts) {
         destroyActive();
-        const map = opts.src ? { w: opts.w, h: opts.h } : MAPS[opts.mapId];
+        const map = (opts.src || opts.srcs || opts.raster) ? { w: opts.w, h: opts.h } : MAPS[opts.mapId];
         if (!stage || !map) return null;
 
         stage.classList.add('am-imap');
         stage.innerHTML = '<div class="am-imap-plane"><img alt="" draggable="false"></div><div class="am-imap-pins"></div><div class="am-imap-loading">LOADING</div><div class="am-imap-time"></div>';
+        // 程式畫的圖：窗比圖高（或寬）時，圖外面那一塊填這張圖的底色（海），不露黑邊
+        { const bgc = opts.bg || (opts.live && opts.live.bg); if (bgc) stage.style.background = bgc; }
         const plane = stage.querySelector('.am-imap-plane');
         const img = plane.querySelector('img');
         const pinLayer = stage.querySelector('.am-imap-pins');
@@ -308,11 +352,36 @@
             pinLayer.appendChild(el);
             return { x: p.x, y: p.y, el };
         });
-        const city = !opts.src;
+        const city = opts.city != null ? !!opts.city : !opts.src;
         let flying = false;
-        const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin', maxPx: city ? MAX_PX : 0 });
+        // 點陣模式（opts.raster＝city_painter 的 rasterSrc）：舞台上只放點陣圖——1× 整張底圖＋放大用的切塊。
+        //   拖曳、縮放只動圖片；停手 320ms 後（閒著）才照現在的倍數補細的切塊，一次一塊，人一動就停
+        const rs = opts.raster || null;
+        // 程式畫的 SVG（city_painter.js）：opts.srcs＝{ far, mid }，放大過 opts.midAt（一個圖單位幾個螢幕點）換成細的那份；
+        //   SVG 放多大都利，不用 MAX_PX；opts.live＝這張圖自己的活動層座標；opts.time＝畫的是哪個時段
+        const vec = !!opts.srcs || !!rs;
+        let lod = '', onScale = null;
+        if (rs) onScale = () => tiles.poke();
+        else if (vec) onScale = (s) => { const want = s.scale >= (opts.midAt || 2) ? 'mid' : 'far'; if (want !== lod && opts.srcs[want]) { lod = want; stage.dataset.lod = want; swapSrc(opts.srcs[want]); } };
+        const pz = attach(stage, plane, W, H, { pins, pinSel: '.am-imap-pin', maxPx: city && !vec ? MAX_PX : 0, maxK: opts.maxK, maxCover: opts.maxCover, onScale, settle: vec, pinXform: !!rs });
         const st = pz.st;
-        const fx = (city && !fxOff()) ? live(stage, st, W, H, () => curTime) : null;
+        const tiles = rs ? tileLayer(stage, plane, st, W, H, rs, opts.midAt || 2) : null;
+        const fx = ((city || opts.live) && !fxOff()) ? live(stage, st, W, H, () => curTime, opts.live) : null;
+        // 換細節：新那張解碼好才換上（舊的那張不先拿掉，換的那一格不閃白）。
+        //   大張 SVG 第一次解碼要在主執行緒排版幾萬個元件（電腦 0.2 秒），所以圖一載好就趁閒先把另一份解好、留著，放大過門檻時直接換
+        let swapTok = 0;
+        const ready = {}, warm = [];
+        function prewarm() {
+            if (!vec || rs) return;
+            const run = () => { for (const k in opts.srcs) { const u = opts.srcs[k]; if (ready[u] || !st.alive) continue; const n = new Image(); n.src = u; warm.push(n); (n.decode ? n.decode() : Promise.resolve()).then(() => { ready[u] = true; }, () => {}); } };
+            if (win.requestIdleCallback) win.requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 400);
+        }
+        function swapSrc(url) {
+            const my = ++swapTok;
+            if (!img.getAttribute('src') || ready[url]) { img.src = url; return; }
+            const n = new Image(); n.decoding = 'async'; n.src = url; warm.push(n);
+            (n.decode ? n.decode() : Promise.resolve()).catch(() => {}).then(() => { ready[url] = true; if (my === swapTok && st.alive) img.src = url; });
+        }
         // 入場（打開地圖那一次，map_core 帶 intro）：鏡頭從城中心近景拉遠到整張，同時四團雲從中間往四角撥開、淡掉。
         //   底圖載到才開始（不然拉遠的是一片 LOADING）；演出動畫關掉就不演。
         let introDone = !(city && opts.intro && fx);
@@ -331,7 +400,8 @@
                 put(veil[3], -sx * 0.95, -sy, -k * 0.98, k * 0.98, a);
             };
             step(0);
-            pz.flyOut(0.54, 0.36, 2.05, 2.35, step).then(() => {
+            const ic = (opts.live && opts.live.intro) || [0.54, 0.36];
+            pz.flyOut(ic[0], ic[1], 2.05, 2.35, step).then(() => {
                 veil.forEach(dropImg);
                 if (st.alive && st.auto) pz.fit();   // 拉遠途中窗變了大小：落地後照現在的大小再鋪一次
             });
@@ -342,8 +412,39 @@
 
         // 載圖：先挑時段再載；載到才把 LOADING 拿掉，載不到交給 onFail（map_core 會退回原本的格子）。
         //   retime＝同一個舞台重挑時段：時段沒變就什麼都不做（不重載大圖），變了才換那張。
-        let token = 0, curTime = '';
+        let token = 0, curTime = '', baseUrl = '';
         const load = async () => {
+            if (rs) {   // 點陣模式：底圖由 rasterSrc 給（有快取就是讀一張圖，沒有就現印）
+                if (curTime) return;
+                curTime = opts.time || 'day';
+                timeEl.textContent = TIME_LABELS[curTime] || '';
+                stage.dataset.time = curTime;
+                const fail = () => { if (!st.alive) return; destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
+                let b = null;
+                try { b = await rs.base(); } catch (e) { console.warn('[MapImage] 底圖印不出來', e); }
+                if (!st.alive) return;
+                if (!b) { fail(); return; }
+                baseUrl = URL.createObjectURL(b);
+                img.onload = () => {
+                    if (!st.alive) return;
+                    const intro = !introDone;
+                    if (loading.isConnected) { loading.remove(); if (intro) playIntro(); tiles.poke(); }
+                };
+                img.onerror = fail;
+                img.decoding = 'async';
+                img.src = baseUrl;
+                return;
+            }
+            if (vec) {   // 程式畫的 SVG：時段跟兩份細節都是呼叫的人給的
+                if (curTime) return;
+                curTime = opts.time || 'day';
+                timeEl.textContent = TIME_LABELS[curTime] || '';
+                stage.dataset.time = curTime;
+                img.onload = () => { if (!st.alive) return; if (loading.isConnected) { loading.remove(); if (!introDone) playIntro(); prewarm(); } };
+                img.onerror = () => { if (!st.alive) return; destroy(); if (typeof opts.onFail === 'function') opts.onFail(); };
+                onScale(st);
+                return;
+            }
             if (opts.src) {   // 現畫的圖只有一張，載過就不重載
                 if (curTime) return;
                 curTime = 'src';
@@ -368,18 +469,81 @@
             if (!st.alive) return;
             pz.destroy();
             if (fx) fx.destroy();
+            if (tiles) tiles.destroy();
+            if (typeof warm !== 'undefined') warm.splice(0).forEach(n => { n.src = BLANK; });
             img.onload = img.onerror = null;
             // 停掉還在下載的底圖：換成一張 1×1 的空白圖讓這次載入「做完」。
             //   🚨 不能 removeAttribute('src')：舞台這時通常已經被地圖 app 從畫面拆下來（重開地圖先清容器才 mount 新的），
             //   拆下來的 <img> 拿掉 src 後瀏覽器會一直留著它等「圖片更新」做完，連同整個地圖畫面、圓點和監聽都放不掉
             //   （10-20 手機記憶體巡查：每開一次地圖多 148 個節點、17 個監聽，快照追到 document 抓著這些沒有 src 的 <img>）
             img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            if (baseUrl) { const u = baseUrl; baseUrl = ''; setTimeout(() => URL.revokeObjectURL(u), 0); }
             stage.classList.remove('am-imap');
             if (active && active.stage === stage) active = null;
         }
 
         active = { stage, destroy, mapId: opts.mapId, sig: opts.sig || '', retime: () => { if (st.alive) load(); } };
         return active;
+    }
+    // === 點陣模式的切塊層 ===
+    //   tileLayer(stage, plane, st, W, H, rs, midAt) → { poke, destroy }
+    //   切塊是 <img>（blob 網址），擺在 plane 裡照圖座標放，跟底圖一起被 plane 的 transform 縮放。
+    //   要哪一級：一個圖單位佔幾個裝置像素（scale×dpr）挑最接近的 2／4／8 倍；放大過 midAt 改印「近」那份（窗、門、斑馬線）。
+    //   只在停手 320ms 後補，一次叫 rs.tile 一塊（沒快取就現印，一塊幾十 ms），人一動（poke）就停；看不到的拆掉、最多留 48 塊。
+    function tileLayer(stage, plane, st, W, H, rs, midAt) {
+        const layer = document.createElement('div');
+        layer.className = 'am-imap-tiles';
+        plane.insertBefore(layer, plane.firstChild.nextSibling);
+        const have = new Map();
+        let t = 0, gen = 0, busy = false, again = false, alive = true;
+        const idle = (fn) => (win.requestIdleCallback ? win.requestIdleCallback(fn, { timeout: 800 }) : setTimeout(fn, 30));
+        function poke() { gen++; clearTimeout(t); if (alive) t = setTimeout(update, 320); }
+        function drop(k) { const o = have.get(k); if (!o) return; have.delete(k); o.el.remove(); o.el.src = BLANK; URL.revokeObjectURL(o.url); }
+        function want() {
+            const dpr = Math.min(3, win.devicePixelRatio || 1), need = st.scale * dpr;
+            const w = stage.clientWidth || 1, h = stage.clientHeight || 1;
+            const view = [-st.px / st.scale, -st.py / st.scale, (w - st.px) / st.scale, (h - st.py) / st.scale];
+            if (!(need > 1.15)) return { view, list: [] };
+            const L = rs.levels.find(l => l >= need * 0.9) || rs.levels[rs.levels.length - 1];
+            const lod = st.scale >= midAt ? 'mid' : 'far', u = rs.tileSize / L;
+            const cx = (view[0] + view[2]) / 2, cy = (view[1] + view[3]) / 2, list = [];
+            for (let ty = Math.max(0, Math.floor(view[1] / u)); ty <= Math.min(Math.ceil(H / u) - 1, Math.floor(view[3] / u)); ty++)
+                for (let tx = Math.max(0, Math.floor(view[0] / u)); tx <= Math.min(Math.ceil(W / u) - 1, Math.floor(view[2] / u)); tx++)
+                    list.push({ tx, ty, d: Math.hypot((tx + 0.5) * u - cx, (ty + 0.5) * u - cy) });
+            list.sort((a, b) => a.d - b.d);
+            return { view, list, L, lod, u };
+        }
+        async function update() {
+            if (!alive || !st.alive) return;
+            if (busy) { again = true; return; }
+            busy = true;
+            const my = gen, w = want(), v = w.view, mx = (v[2] - v[0]) * 0.25, my2 = (v[3] - v[1]) * 0.25;
+            // 看不到的、整張縮回底圖就夠的：拆掉
+            for (const [k, o] of [...have]) if (!w.list.length || o.x1 < v[0] - mx || o.x0 > v[2] + mx || o.y1 < v[1] - my2 || o.y0 > v[3] + my2) drop(k);
+            try {
+                for (const c of w.list) {
+                    if (my !== gen || !alive || !st.alive) break;
+                    const k = w.lod + w.L + '|' + c.tx + ',' + c.ty;
+                    if (have.has(k)) continue;
+                    const b = await new Promise(res => idle(() => { if (my !== gen || !alive) { res(null); return; } rs.tile(w.lod, w.L, c.tx, c.ty).then(res, () => res(null)); }));
+                    if (!b || !alive || !st.alive || have.has(k)) continue;
+                    const url = URL.createObjectURL(b), el = new Image();
+                    el.className = 'am-imap-tile'; el.alt = ''; el.draggable = false; el.decoding = 'async'; el.src = url;
+                    try { if (el.decode) await el.decode(); } catch (e) {}
+                    if (!alive) { URL.revokeObjectURL(url); break; }
+                    const x0 = c.tx * w.u, y0 = c.ty * w.u, tw = Math.min(w.u + 1, W - x0), th = Math.min(w.u + 1, H - y0);
+                    el.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + tw + 'px;height:' + th + 'px;z-index:' + (w.L * 2 + (w.lod === 'mid' ? 1 : 0));
+                    layer.appendChild(el);
+                    have.set(k, { el, url, x0, y0, x1: x0 + tw, y1: y0 + th });
+                    if (have.size > 48) { const far = [...have].filter(([kk]) => kk !== k).sort((a, b) => Math.hypot((b[1].x0 + b[1].x1) / 2 - (v[0] + v[2]) / 2, (b[1].y0 + b[1].y1) / 2 - (v[1] + v[3]) / 2) - Math.hypot((a[1].x0 + a[1].x1) / 2 - (v[0] + v[2]) / 2, (a[1].y0 + a[1].y1) / 2 - (v[1] + v[3]) / 2)); for (let i = 0; i < have.size - 48 && i < far.length; i++) drop(far[i][0]); }
+                }
+            } finally {
+                busy = false;
+                if (again && alive) { again = false; clearTimeout(t); t = setTimeout(update, 60); }
+            }
+        }
+        function destroy() { alive = false; clearTimeout(t); for (const k of [...have.keys()]) drop(k); layer.remove(); }
+        return { poke, destroy };
     }
     function destroyActive() { if (active) { try { active.destroy(); } catch (e) {} active = null; } }
     // 現在活著的舞台（map_core 首頁重畫時拿來比：同一張圖、同一組圖釘就不拆掉重掛）
@@ -395,6 +559,8 @@
         plane.style.height = H + 'px';
         let pins = o.pins || [];
         const pinSel = o.pinSel || '.am-imap-pin';
+        // pinXform：圖釘用 transform 擺（各自一層、不重排不重畫）；不然照舊寫 left/top
+        if (o.pinXform) for (const p of pins) p.el.classList.add('am-imap-pin-x');
         // auto＝還沒被人拖過、捏過：舞台大小變了（換全螢幕、拉視窗、開場那段窗還在長）就整個重新鋪滿；動過手就只把圖夾回邊內
         const st = { minScale: 1, maxScale: 1, scale: 1, px: 0, py: 0, frame: 0, alive: true, auto: true };
         const pointers = new Map();
@@ -412,12 +578,19 @@
             st.px = bw <= w ? (w - bw) / 2 : clamp(st.px, w - bw, 0);
             st.py = bh <= h ? (h - bh) / 2 : clamp(st.py, h - bh, 0);
         }
+        let settleT = 0;
         function paint() {
             if (st.frame || !st.alive) return;
+            if (o.settle) {   // CSS 預設 will-change: transform（點陣底圖用），向量圖停手後要改回 auto 才會照新倍數重畫、放大才利
+                if (plane.style.willChange !== 'transform') plane.style.willChange = 'transform';
+                clearTimeout(settleT);
+                settleT = setTimeout(() => { if (st.alive) plane.style.willChange = 'auto'; }, 180);
+            }
             st.frame = requestAnimationFrame(() => {
                 st.frame = 0;
                 plane.style.transform = 'translate(' + st.px + 'px,' + st.py + 'px) scale(' + st.scale + ')';
-                for (const p of pins) {
+                if (o.pinXform) for (const p of pins) p.el.style.transform = 'translate3d(' + (st.px + p.x * W * st.scale).toFixed(1) + 'px,' + (st.py + p.y * H * st.scale).toFixed(1) + 'px,0) translate(-50%,-100%)';
+                else for (const p of pins) {
                     p.el.style.left = (st.px + p.x * W * st.scale) + 'px';
                     p.el.style.top = (st.py + p.y * H * st.scale) + 'px';
                 }
@@ -518,7 +691,14 @@
                 flyRaf = requestAnimationFrame(step);
             });
         }
-        function local(e) { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+        // 舞台位置量一次記著（每次 pointermove 都量會逼瀏覽器在事件裡先把上一格的樣式算完）；按下去、滾輪停過半秒、窗變大小才重量
+        let rect = null, rectAt = 0;
+        function local(e, fresh) {
+            const now = performance.now();
+            if (fresh || !rect || now - rectAt > 500) rect = stage.getBoundingClientRect();
+            rectAt = now;
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
         function resetGesture() {
             const a = [...pointers.values()];
             gesture = a.length >= 2
@@ -531,7 +711,7 @@
             if (e.target.closest(pinSel)) return;
             st.auto = false;
             stopFly();
-            pointers.set(e.pointerId, local(e));
+            pointers.set(e.pointerId, local(e, true));
             try { stage.setPointerCapture(e.pointerId); } catch (err) {}
             stage.classList.add('dragging');
             resetGesture();
@@ -580,12 +760,13 @@
         stage.addEventListener('dblclick', onDbl);
 
         let ro = null;
-        if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { if (!st.alive) return; if (flyRaf) return; if (st.auto) { fit(); return; } constrain(); paint(); }); ro.observe(stage); }
+        if (win.ResizeObserver) { ro = new win.ResizeObserver(() => { rect = null; if (!st.alive) return; if (flyRaf) return; if (st.auto) { fit(); return; } constrain(); paint(); }); ro.observe(stage); }
 
         function destroy() {
             if (!st.alive) return;
             st.alive = false;
             if (st.frame) cancelAnimationFrame(st.frame);
+            clearTimeout(settleT);
             stopFly();
             stage.removeEventListener('pointerdown', onDown);
             stage.removeEventListener('pointermove', onMove);

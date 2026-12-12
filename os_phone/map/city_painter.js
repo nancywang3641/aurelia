@@ -1,0 +1,2373 @@
+// ----------------------------------------------------------------
+// [檔案] city_painter.js
+// 路徑：os_phone/map/city_painter.js
+// 職責：奧瑞亞預設世界的大地圖全部由程式畫成斜角 2.5D SVG（全城總覽＋進到一區的街區），放多大都利。
+//   畫法照 Vproject 的住宅區 LAB（CITY_DISTRICT_SVG_LAB/src/district.js）：同一套比例（房子 9.5、街廓 84×44、巷 9、大路 15）、
+//   同一套房子、屋頂、樹、公園、公寓、鐘樓、圓頂的畫法；這裡把它鋪到整座城（七區各自的個性）、加時段、加夜裡的燈。
+//   投影：正交，yaw 30°、pitch 42°，光從左前上；平行的邊畫出來一定平行。
+//   細節兩級：f＝看全城的大小（房子、屋頂、樹、路、大路虛線）、n＝放大（窗、門、煙囪、籬笆、巷子虛線、斑馬線）。
+//     同一次產生、輸出兩份 SVG（svgs.far／svgs.mid），舞台照放大倍數換。
+//   時段五種：同一份幾何，顏色照時段換；夜裡底色轉冷、窗戶一格格隨機亮、路燈一盞盞、霓虹、塔燈。
+//   會動的（車、船、塔燈閃、噴泉）交給 map_image.js 的活動層：這裡輸出 live 座標表。
+//   paintCity({ time }) → { svgs:{ far, mid }, w, h, pins:[{ id, x, y }], live }
+//   paintDistrict(zone, { saved, portrait, time }) → { svgs:{ far, mid }, pins:[{ key, x, y }], cells, vw, vh, live }
+//   設施放哪一格照 zone_painter 的積木規則（ZONE_PAINTER.layout，存檔 zone_cells:: 共用），只換畫法。
+// ----------------------------------------------------------------
+(function CITY_PAINTER_MAIN() {
+    'use strict';
+    const win = window.parent || window;
+    const D2R = Math.PI / 180;
+
+    // ---------- 小工具 ----------
+    function hashStr(s) { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+    function rngOf(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    const h2r = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const r2h = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+    const mix = (a, b, t) => { const A = h2r(a), B = h2r(b); return r2h(A.map((v, i) => v + (B[i] - v) * t)); };
+    const mul = (h, f) => r2h(h2r(h).map(v => v * f));
+    const f1 = v => Math.round(v * 10) / 10;
+    const pip = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    function smooth(pts, closed, per) {   // Catmull-Rom 取樣
+        const out = [], n = pts.length, k = per || 6;
+        const P = i => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+        for (let i = 0; i < (closed ? n : n - 1); i++) {
+            const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+            for (let s = 0; s < k; s++) {
+                const t = s / k, t2 = t * t, t3 = t2 * t;
+                out.push([0, 1].map(d => 0.5 * ((2 * p1[d]) + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
+            }
+        }
+        if (!closed) out.push(pts[n - 1].slice());
+        return out;
+    }
+    function offsetLine(pts, d, closed) {   // 折線往一側推 d（沿兩邊法線平均）
+        const n = pts.length, out = [];
+        for (let i = 0; i < n; i++) {
+            const a = pts[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = pts[i], c = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
+            let nx = 0, ny = 0;
+            for (const [p, q] of [[a, b], [b, c]]) { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); if (!l) continue; nx += -dy / l; ny += dx / l; }
+            const l = Math.hypot(nx, ny) || 1;
+            out.push([b[0] + nx / l * d, b[1] + ny / l * d]);
+        }
+        return out;
+    }
+    // 多邊形掃描成格子遮罩（每 step 一格）：之後問「在不在裡面」只查表，不用每次跑 pip
+    function mask(poly, step) {
+        const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
+        const x0 = Math.floor(Math.min(...xs)) - step, y0 = Math.floor(Math.min(...ys)) - step, W = Math.ceil((Math.max(...xs) - x0) / step) + 2, H = Math.ceil((Math.max(...ys) - y0) / step) + 2;
+        const m = new Uint8Array(W * H);
+        for (let r = 0; r < H; r++) {
+            const y = y0 + (r + 0.5) * step, hits = [];
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y)) hits.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); }
+            hits.sort((a, b) => a - b);
+            for (let h = 0; h + 1 < hits.length; h += 2) { const c0 = Math.max(0, Math.ceil((hits[h] - x0) / step - 0.5)), c1 = Math.min(W - 1, Math.floor((hits[h + 1] - x0) / step - 0.5)); for (let c = c0; c <= c1; c++) m[r * W + c] = 1; }
+        }
+        return (x, y) => { const c = Math.floor((x - x0) / step), r = Math.floor((y - y0) / step); return c >= 0 && r >= 0 && c < W && r < H && m[r * W + c] === 1; };
+    }
+    const area = pp => { let a = 0; for (let i = 0; i < pp.length; i++) { const p = pp[i], q = pp[(i + 1) % pp.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+    function alongPts(pts, step, phase) {
+        const out = []; let acc = phase || 0;
+        for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            while (acc <= l) { const t = l ? acc / l : 0; out.push({ x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dx: (b[0] - a[0]) / (l || 1), dy: (b[1] - a[1]) / (l || 1) }); acc += step; }
+            acc -= l;
+        }
+        return out;
+    }
+
+    // ---------- 時段 ----------
+    //   白天是底；別的時段：先乘亮度、再往天色混。夜裡往冷的藍混得多（底色真的變冷，不是蓋一層黑），燈另外畫、不調色。
+    const GRADE = {
+        day: { k: 1, tint: '#ffffff', t: 0, sun: 1, lit: 0, lamp: 0 },
+        morning: { k: 1, tint: '#ffd9b0', t: 0.12, sun: 0.92, lit: 0.05, lamp: 0 },
+        dusk: { k: 0.84, tint: '#ff9a62', t: 0.24, sun: 0.7, lit: 0.22, lamp: 0.6 },
+        night: { k: 0.6, tint: '#1b2c5c', t: 0.46, sun: 0.3, lit: 0.48, lamp: 1 },
+        predawn: { k: 0.5, tint: '#262a58', t: 0.52, sun: 0.25, lit: 0.16, lamp: 0.85 },
+    };
+    const WATER = { day: ['#1f7fb4', '#1a6d9c', '#3a93c4'], morning: ['#3486b4', '#2c78a6', '#62a5c8'], dusk: ['#36628f', '#2d5580', '#cc8f6c'], night: ['#0f2a4c', '#0b2342', '#1d4170'], predawn: ['#152748', '#112140', '#283f66'] };
+    const LAMP = '#ffc978', WINLIT = ['#ffcf7a', '#ffd88f', '#ffc56a', '#ffe0a6', '#ffcf7a', '#cfe1ff'];
+
+    // ---------- 色票（照 LAB 住宅區取的；七區各自 5～6 個主色） ----------
+    const PAL = {
+        water: '#1f7fb4', grass: '#8ebd5c', lawn: '#9ac868', park: '#86b95a', hill: ['#86b85a', '#7cb054', '#72a64d'],
+        asphalt: '#b4b7ba', asphaltDk: '#a9acb0', line: '#eef0f0', sidewalk: '#dcd8cf', curb: '#c9c5bb', plaza: '#e4ddcd', path: '#e9e1cf', pond: '#4fa3c9', hedge: '#6f9d4a',
+        sand: '#e9dcb9', rock: '#9b9384', rockDk: '#7f786b', seawall: '#b9b2a3', seawallDk: '#8c8576',
+        wall: ['#efe4cf', '#e6ddd0', '#f2ead9', '#dcd6cc'], glass: '#5f7f9e', door: '#7a5a43', chimney: '#b98d72',
+        treeDk: ['#3d7a35', '#447f3a', '#36702f'], treeLt: ['#6aa648', '#73ac4c', '#62a043'], conifer: '#2f6b3a', trunk: '#6d5a44',
+        outline: '#2a3038', shadow: 'rgba(28,48,40,0.24)',
+    };
+    const DIST = {
+        A: { walls: ['#efe6d6', '#e6dac6', '#f4f1ea', '#d8c8b0', '#c99b7e'], roofs: ['#b3ada2', '#a8a296', '#9ea5ac'], glass: ['#4f86b8', '#3f74a6', '#5b95c6', '#3f8f9e'], podium: '#d9d3c6', hi: '#d4a640', midGlass: ['#5f7f9e', '#6b8aa6'] },
+        B: { walls: ['#f2e0e7', '#e6ddf0', '#dcecec', '#f4e7d5'], roofs: ['#8a6f9e', '#c06c84', '#5e8aa8', '#d58a6a'], glass: ['#6a78a8'], hi: '#ff6ad5', neon: ['#ff4fb8', '#a66bff', '#3fd8ff', '#ffcf4f'] },
+        C: { walls: ['#f3ead8', '#efe4cf', '#e9dfcc'], roofs: ['#d8744a', '#c8735a', '#b9603f', '#d99b6c'], glass: ['#6f8fae'], hi: '#d98a3d' },
+        D: { walls: ['#faf7f0', '#f3eee4', '#f1e8d6'], roofs: ['#b8643f', '#c47a4a', '#a85a3a', '#9a6a48'], glass: ['#6f9ac4'], hi: '#c9a24a' },   // 象牙高地：米白石牆、暖色屋頂
+        E: { walls: PAL.wall, roofs: ['#d8744a', '#6d8fb3', '#7f8b99', '#6f9aa0'], glass: [PAL.glass], hi: '#e0a050' },
+        F: { walls: ['#dcdad4', '#e6e2d8'], roofs: ['#8ea3b8', '#6f8fa8', '#b4583e', '#9aaabb'], glass: ['#5d7f99'], hi: '#e0903a', box: ['#c0533c', '#3f6e88', '#d9a441', '#5f8a5a', '#c97a3a', '#4f6fa0'] },
+        G: { walls: ['#f6f1e4', '#efe6cf'], roofs: ['#d9c27a', '#e9dcc0', '#b8943e'], glass: ['#7fa3cf', '#5e86c2'], hi: '#f0cc6a', neon: ['#ffd36a', '#ffe9a8'] },
+    };
+
+    // ---------- 相機 ----------
+    function makeCam(yaw, pitch, s, ox, oy) {
+        const t = yaw * D2R, p = pitch * D2R, c = Math.cos(t), sn = Math.sin(t), cP = Math.cos(p), sP = Math.sin(p);
+        const W = [sn * cP, c * cP, sP], L0 = [-0.62, 0.38, 0.72], ln = Math.hypot(...L0), L = L0.map(v => v / ln);
+        s = s || 1; ox = ox || 0; oy = oy || 0;
+        return {
+            c, sn, cP, sP, W, L, s,
+            pr(x, y, z) { return [ox + s * (x * c - y * sn), oy + s * ((x * sn + y * c) * sP - (z || 0) * cP)]; },
+            inv(X, Y) { const u = (X - ox) / s, v = (Y - oy) / (s * sP); return [u * c + v * sn, -u * sn + v * c]; },
+            depth(x, y) { return x * W[0] + y * W[1]; },
+            vis(n) { return n[0] * W[0] + n[1] * W[1] + n[2] * W[2] > 1e-6; },
+            lit(n) { const l = Math.hypot(...n) || 1; return (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / l; },
+            sh(h) { return [-L[0] / L[2] * h, -L[1] / L[2] * h]; },
+        };
+    }
+
+    // 活動層用的擋車外框：只留車道附近那幾個（換算成 0～1 座標），其他用不到
+    function occFor(S, cars, toN, pad) {
+        const mk = list => (bx0, by0, bx1, by1) => list.some(([a, b]) => {
+            const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad, y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
+            if (bx1 < x0 || bx0 > x1 || by1 < y0 || by0 > y1) return false;
+            const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9, cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
+            const u = Math.max(0, Math.min(1, ((cx - a[0]) * dx + (cy - a[1]) * dy) / L2)), px = a[0] + dx * u, py = a[1] + dy * u;
+            return Math.abs(px - cx) <= (bx1 - bx0) / 2 + pad && Math.abs(py - cy) <= (by1 - by0) / 2 + pad;
+        });
+        const segs = [], esegs = [];
+        for (const c of cars) for (let i = 0; i + 1 < c.pts.length; i++) (c.elev ? esegs : segs).push([c.pts[i], c.pts[i + 1]]);
+        const near = mk(segs), elevNear = mk(esegs);
+        const out = [];
+        for (const o of S.occ) {
+            const h = o.h, n = h.map(p => toN(p[0], p[1]));
+            const xs = n.map(p => p[0]), ys = n.map(p => p[1]);
+            if (near(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) || elevNear(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) out.push({ h: n.map(p => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]), d: Math.round(o.d * 10) / 10 });
+        }
+        return out;
+    }
+
+    // ---------- 一張圖：圖層、深度排序、細節分級、時段調色 ----------
+    function makeScene(cam, time) {
+        const G = GRADE[time] || GRADE.day;
+        const night = G.lit >= 0.3;
+        const layers = { ground: [], road: [], lot: [], mark: [], lamp: [], shadow: [], obj: [], top: [] };   // lot＝街廓裡的地面（人行道、草地、廣場），蓋在柏油上
+        const memo = new Map();
+        const S = {
+            cam, time, G, night, lamps: G.lamp, defs: [], ow: 0.22, occ: [],
+            g(c) { if (!c || c[0] !== '#') return c; let v = memo.get(c); if (v) return v; v = mix(mul(c, G.k), G.tint, G.t); memo.set(c, v); return v; },
+            P(x, y, z) { const q = cam.pr(x, y, z); return f1(q[0]) + ',' + f1(q[1]); },
+            pts(arr) { return arr.map(p => S.P(p[0], p[1], p[2])).join(' '); },
+            dpath(arr) { return 'M' + arr.map(p => S.P(p[0], p[1], p[2])).join('L') + 'Z'; },
+            poly(arr, fill, extra) { return `<polygon points="${S.pts(arr)}" fill="${fill}"${extra || ''}/>`; },
+            // 一面的顏色：照那面朝哪、太陽多亮
+            shade(base, n, k) { const l = Math.max(0, cam.lit(n)); return S.g(mul(base, (k || 0.66) + 0.42 * l * (0.5 + 0.5 * G.sun))); },
+            add(layer, s, lod) { if (s) layers[layer].push({ s, lod: lod || '' }); },
+            obj(d, s, lod) { if (s) layers.obj.push({ d, s, lod: lod || '' }); },
+            render(lod, box, bg) {
+                const keep = it => !it.lod || it.lod === lod;
+                const join = arr => arr.filter(keep).map(it => it.s).join('');
+                const objs = layers.obj.filter(keep).sort((a, b) => a.d - b.d).map(o => o.s).join('');
+                const W = f1(box.w), H = f1(box.h);
+                return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f1(box.x)} ${f1(box.y)} ${W} ${H}" width="${W}" height="${H}">`
+                    + `<defs>${S.defs.join('')}</defs>` + (bg || '')
+                    + `<g>${join(layers.ground)}</g><g>${join(layers.road)}</g><g>${join(layers.lot)}</g><g>${join(layers.mark)}</g><g>${join(layers.lamp)}</g><g>${join(layers.shadow)}</g>`
+                    + `<g stroke="${night ? '#0a1024' : PAL.outline}" stroke-opacity="${night ? 0.45 : 0.5}" stroke-width="${S.ow}" stroke-linejoin="round">${objs}</g>`
+                    + `<g>${join(layers.top)}</g></svg>`;
+            },
+        };
+        return S;
+    }
+
+    // ================================================================
+    // 畫法（照 LAB）：方盒、斜屋頂、房子、樹、樹叢、窗
+    // ================================================================
+    function Kit(S) {
+        const { cam } = S, g = c => S.g(c);
+        const rect = (x0, y0, x1, y1, z) => [[x0, y0, z || 0], [x1, y0, z || 0], [x1, y1, z || 0], [x0, y1, z || 0]];
+        const FACES = (x0, y0, x1, y1, z0, z1) => [
+            { n: [0, -1, 0], p: [[x1, y0, z0], [x0, y0, z0], [x0, y0, z1], [x1, y0, z1]], L: x1 - x0 },
+            { n: [0, 1, 0], p: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], L: x1 - x0 },
+            { n: [-1, 0, 0], p: [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], L: y1 - y0 },
+            { n: [1, 0, 0], p: [[x1, y1, z0], [x1, y0, z0], [x1, y0, z1], [x1, y1, z1]], L: y1 - y0 },
+        ];
+        const onFace = (f, s0, s1, t0, t1) => { const [A, B, , Dp] = f.p; const at = (s, t) => [0, 1, 2].map(i => A[i] + (B[i] - A[i]) * s + (Dp[i] - A[i]) * t); return [at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)]; };
+        function hull(points) {
+            const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+            const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+            const lo = [], up = [];
+            for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+            for (const q of p.slice().reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+            return lo.slice(0, -1).concat(up.slice(0, -1));
+        }
+        const SHC = () => S.night ? 'rgba(4,8,22,0.3)' : PAL.shadow;
+        function shadow(x0, y0, x1, y1, h, z0, lod) {
+            const [dx, dy] = cam.sh(h), pp = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+            S.add('shadow', S.poly(hull(pp.concat(pp.map(p => [p[0] + dx, p[1] + dy]))).map(p => [p[0], p[1], z0 || 0]), SHC(), ' stroke="none"'), lod);
+        }
+        // 窗：一面牆一格格（白天玻璃，南面稍亮；夜裡隨機亮，亮的是暖色）。全部併成兩三條 path、不描邊
+        //   o：{ floor 層高, first 第一層窗的底, col 窗距, ww 窗寬, wh 窗高比例, lit 亮的機率倍數, glass, litC, onlyLit, rng }
+        //   兩種畫法：
+        //   ・房子（o.house）：白天一格格窗；夜裡只亮一兩扇，沒亮的不畫（看到的是牆）
+        //   ・其他樓（塔樓整天、矮樓夜裡）：一層一條虛線（短橫段＋空隙），夜裡亮的段是暖色、沒亮的就是缺段，底下是一面深色玻璃
+        function windows(seen, z0, z1, o) {
+            const rnd = o.rng || Math.random, litP = S.G.lit * (o.lit == null ? 1 : o.lit);
+            const nightMode = !!(S.night && S.G.lit);
+            const glass = o.glass || PAL.glass;
+            const d = arr => arr.map(q => S.dpath(q)).join('');
+            const H = z1 - z0;
+            if (o.house) {
+                const fl = o.floor || 3.4, first = o.first || 1.1, n = Math.max(1, Math.floor((H - first + 0.4) / fl));
+                const dayG = [], dayS = [], litQ = [];
+                const want = nightMode ? (rnd() < Math.min(0.9, litP) ? 1 + (rnd() < 0.45 ? 1 : 0) : 0) : 0, cc = WINLIT[(rnd() * 4) | 0];
+                const cells = [];
+                for (const f of seen) {
+                    const cols = Math.max(1, Math.round(f.L / (o.col || 3.4)));
+                    for (let s2 = 0; s2 < n; s2++) for (let c = 0; c < cols; c++) {
+                        const a = (c + 0.5) / cols, w = (o.ww || 1.3) / f.L, zb = s2 * fl + first, zt = zb + fl * (o.wh || 0.47);
+                        if (zt > H - 0.2) continue;
+                        cells.push({ f, q: onFace(f, a - w / 2, a + w / 2, zb / H, zt / H) });
+                    }
+                }
+                const pickI = new Set(); for (let t = 0; t < want && cells.length; t++) pickI.add((rnd() * cells.length) | 0);
+                cells.forEach((cl, i) => { if (pickI.has(i)) litQ.push(cl.q); else if (!o.onlyLit && !nightMode) (cl.f.n[1] > 0 ? dayS : dayG).push(cl.q); });
+                let s = '';
+                if (dayG.length) s += `<path d="${d(dayG)}" fill="${g(glass)}" stroke="none"/>`;
+                if (dayS.length) s += `<path d="${d(dayS)}" fill="${g(mix(glass, '#ffffff', 0.12))}" stroke="none"/>`;
+                if (litQ.length) s += `<path d="${d(litQ)}" fill="${cc}" stroke="none"/>`;
+                return s;
+            }
+            const fl = (o.floor || 3.4) * (o.coarse || nightMode ? 1.45 : 1), first = o.first || 1.1;
+            const n = Math.max(1, Math.floor((H - first + 0.4) / fl));
+            if (!o.coarse && !nightMode) {   // 矮樓白天：照舊一格格窗
+                const dayG = [], dayS = [];
+                for (const f of seen) {
+                    const cols = Math.max(1, Math.round(f.L / (o.col || 3.4)));
+                    for (let s2 = 0; s2 < n; s2++) for (let c = 0; c < cols; c++) {
+                        const a = (c + 0.5) / cols, w = (o.ww || 1.3) / f.L, zb = s2 * fl + first, zt = zb + fl * (o.wh || 0.47);
+                        if (zt > H - 0.2) continue;
+                        if (!o.onlyLit) (f.n[1] > 0 ? dayS : dayG).push(onFace(f, a - w / 2, a + w / 2, zb / H, zt / H));
+                    }
+                }
+                let s = '';
+                if (dayG.length) s += `<path d="${d(dayG)}" fill="${g(glass)}" stroke="none"/>`;
+                if (dayS.length) s += `<path d="${d(dayS)}" fill="${g(mix(glass, '#ffffff', 0.12))}" stroke="none"/>`;
+                return s;
+            }
+            // 虛線：樓層亮法整棟一份（兩面同一層一起亮、轉角接得上）；亮的連 2～4 層，有幾層全暗
+            const target = Math.min(0.4, 0.5 * litP), base = (rnd() * 1e9) | 0;
+            const mode = []; let runLeft = 0;
+            for (let s2 = 0; s2 < n; s2++) {
+                if (runLeft > 0) { mode.push('lit'); runLeft--; continue; }
+                const r = rnd();
+                if (r < target * 0.45) { mode.push('lit'); runLeft = 1 + ((rnd() * 3) | 0); }
+                else mode.push(r < target * 0.45 + 0.42 ? 'dark' : 'mix');
+            }
+            const floorC = mode.map(() => rnd() < 0.1 ? '#cfe1ff' : WINLIT[(base % 4)]);
+            const DL = o.coarse ? 2.3 : 2.1, GP = DL / 2.5, rowH = Math.min(1.5, fl * 0.34);
+            const lit = {}, rows = [], back = [];
+            for (const f of seen) {
+                const m0 = 0.9 / f.L, span = f.L - 1.8, k = Math.max(1, Math.floor((span + GP) / (DL + GP)));
+                const used = k * DL + (k - 1) * GP, off = (span - used) / 2 / f.L + m0;
+                if (nightMode && !o.onlyLit) back.push(onFace(f, m0 * 0.6, 1 - m0 * 0.6, (first * 0.5) / H, Math.min(1, ((n - 1) * fl + first + rowH + 0.6) / H)));
+                for (let s2 = 0; s2 < n; s2++) {
+                    const zb = s2 * fl + first, zt = zb + rowH;
+                    if (zt > H - 0.2) continue;
+                    const fr = rngOf(base + s2 * 7919);   // 每層一支：兩面同一層長得一樣
+                    let on = fr() < 0.5;
+                    for (let j = 0; j < k; j++) {
+                        const r = fr();
+                        const a0 = off + j * (DL + GP) / f.L, a1 = a0 + DL / f.L;
+                        const q = onFace(f, a0, a1, zb / H, zt / H);
+                        if (!nightMode) { if (!o.onlyLit) rows.push(q); continue; }
+                        let isLit = false;
+                        if (mode[s2] === 'lit') isLit = r > 0.1;
+                        else if (mode[s2] === 'mix') { on = on ? r < 0.62 : r < target * 0.55; isLit = on; }
+                        if (isLit) (lit[floorC[s2]] = lit[floorC[s2]] || []).push(q);
+                    }
+                }
+            }
+            let s = '';
+            if (rows.length) s += `<path d="${d(rows)}" fill="${g(mix(glass, '#e8f4ff', 0.28))}" stroke="none"/>`;
+            if (back.length) {
+                // 夜裡的深色玻璃：一面一道由上往下的淡反光
+                const id = 'ngl' + hashStr(glass);
+                if (!S._ngl) S._ngl = {};
+                if (!S._ngl[id]) { S._ngl[id] = 1; const top = mix(mix(g(glass), '#0a1430', 0.5), '#8aa0c0', 0.18), bot = mix(g(glass), '#0a1430', 0.72); S.defs.push(`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".55" stop-color="${mix(top, bot, 0.6)}"/><stop offset="1" stop-color="${bot}"/></linearGradient>`); }
+                for (const q of back) s += `<path d="${S.dpath(q)}" fill="url(#${id})" stroke="none"/>`;
+            }
+            for (const c in lit) s += `<path d="${d(lit[c])}" fill="${c}" stroke="none"/>`;
+            return s;
+        }
+        // 方盒：看得到的牆＋頂（top：null＝不畫頂）；回 { s, seen }
+        function boxF(x0, y0, x1, y1, z0, z1, color, top) {
+            let s = '';
+            const seen = [];
+            for (const f of FACES(x0, y0, x1, y1, z0, z1)) if (cam.vis(f.n)) { s += S.poly(f.p, S.shade(color, f.n)); seen.push(f); }
+            if (top !== null) s += S.poly(rect(x0, y0, x1, y1, z1), S.shade(top || color, [0, 0, 1], 0.6));
+            if (z1 - z0 >= 3.5) occBox(x0, y0, x1, y1, z0, z1);
+            return { s, seen };
+        }
+        const box = (x0, y0, x1, y1, z0, z1, color, top) => boxF(x0, y0, x1, y1, z0, z1, color, top).s;
+        // 斜屋頂（LAB 原樣）
+        // 擋車的外框：樓的投影外框（凸包）記下來，活動層的車開到樓後面時照它擦掉（車永遠不會畫在牆上）
+        function occBox(x0, y0, x1, y1, z0, z1) {
+            const pts = [];
+            for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) pts.push(cam.pr(x, y, z));
+            S.occ.push({ h: hull(pts), d: cam.depth((x0 + x1) / 2, (y0 + y1) / 2) });
+        }
+        function roof(x0, y0, x1, y1, zb, rh, ov, along, kind, color, wallC) {
+            occBox(x0 - ov, y0 - ov, x1 + ov, y1 + ov, zb, zb + rh);
+            const X0 = x0 - ov, X1 = x1 + ov, Y0 = y0 - ov, Y1 = y1 + ov, zt = zb + rh, faces = [];
+            if (along === 'x') {
+                const ym = (y0 + y1) / 2, ins = kind === 'hip' ? Math.min((Y1 - Y0) / 2, (X1 - X0) / 2 - 0.5) : 0, rx0 = X0 + ins, rx1 = X1 - ins;
+                if (kind === 'gable') { faces.push({ n: [-1, 0, 0], p: [[x0, y0, zb], [x0, y1, zb], [x0, ym, zt]], wall: 1 }); faces.push({ n: [1, 0, 0], p: [[x1, y1, zb], [x1, y0, zb], [x1, ym, zt]], wall: 1 }); }
+                else { faces.push({ n: [-rh, 0, ins || 1], p: [[X0, Y0, zb], [X0, Y1, zb], [rx0, ym, zt]] }); faces.push({ n: [rh, 0, ins || 1], p: [[X1, Y1, zb], [X1, Y0, zb], [rx1, ym, zt]] }); }
+                faces.push({ n: [0, -rh, ym - Y0], p: [[X1, Y0, zb], [X0, Y0, zb], [rx0, ym, zt], [rx1, ym, zt]] });
+                faces.push({ n: [0, rh, Y1 - ym], p: [[X0, Y1, zb], [X1, Y1, zb], [rx1, ym, zt], [rx0, ym, zt]] });
+            } else {
+                const xm = (x0 + x1) / 2, ins = kind === 'hip' ? Math.min((X1 - X0) / 2, (Y1 - Y0) / 2 - 0.5) : 0, ry0 = Y0 + ins, ry1 = Y1 - ins;
+                if (kind === 'gable') { faces.push({ n: [0, -1, 0], p: [[x1, y0, zb], [x0, y0, zb], [xm, y0, zt]], wall: 1 }); faces.push({ n: [0, 1, 0], p: [[x0, y1, zb], [x1, y1, zb], [xm, y1, zt]], wall: 1 }); }
+                else { faces.push({ n: [0, -rh, ins || 1], p: [[X1, Y0, zb], [X0, Y0, zb], [xm, ry0, zt]] }); faces.push({ n: [0, rh, ins || 1], p: [[X0, Y1, zb], [X1, Y1, zb], [xm, ry1, zt]] }); }
+                faces.push({ n: [-rh, 0, xm - X0], p: [[X0, Y0, zb], [X0, Y1, zb], [xm, ry1, zt], [xm, ry0, zt]] });
+                faces.push({ n: [rh, 0, X1 - xm], p: [[X1, Y1, zb], [X1, Y0, zb], [xm, ry0, zt], [xm, ry1, zt]] });
+            }
+            const cd = f => { const c = f.p.reduce((a, q) => [a[0] + q[0], a[1] + q[1], a[2] + q[2]], [0, 0, 0]); return cam.depth(c[0], c[1]) + c[2] * 0.001; };
+            let s = '';
+            for (const f of faces.filter(f => f.wall)) if (cam.vis(f.n)) s += S.poly(f.p, S.shade(wallC || PAL.wall[0], f.n));
+            for (const f of faces.filter(f => !f.wall).sort((a, b) => cd(a) - cd(b))) if (cam.vis(f.n)) s += S.poly(f.p, S.shade(color, f.n, 0.7));
+            return s;
+        }
+        // 一棟住家（LAB 那棟）：牆、窗門（n）、斜頂、煙囪（n）、影子。door＝門開在哪一面（'S'/'N'/'E'/'W'）
+        //   回 { f, n }：f＝看全城大小那份（夜裡只畫亮的窗），n＝放大那份
+        function house(x0, y0, x1, y1, o) {
+            const z = o.z || 0, st = o.stories || 1, wh = 3.4 * st + 0.6, w = x1 - x0, d = y1 - y0;
+            const along = o.along || (w >= d ? 'x' : 'y'), kind = o.kind || 'gable', rh = o.rh || (kind === 'gable' ? 3.4 : 2.8);
+            const rnd = o.rng || Math.random;
+            const walls = boxF(x0, y0, x1, y1, z, z + wh, o.wall, null);
+            const rf = roof(x0, y0, x1, y1, z + wh, rh, 0.55, along, kind, o.roof, o.wall);
+            const seed = (rnd() * 1e9) | 0;
+            const winF = windows(walls.seen, z, z + wh, { floor: 3.4, first: 1.2, col: 3.4, ww: 1.3, rng: rngOf(seed), onlyLit: true, lit: o.lit, house: true });
+            let det = windows(walls.seen, z, z + wh, { floor: 3.4, first: 1.2, col: 3.4, ww: 1.3, rng: rngOf(seed), lit: o.lit, house: true });
+            const nd = { S: [0, 1, 0], N: [0, -1, 0], E: [1, 0, 0], W: [-1, 0, 0] }[o.door || 'S'];
+            for (const f of walls.seen) if (f.n[0] === nd[0] && f.n[1] === nd[1]) { const L = f.L; det += S.poly(onFace(f, 0.18, 0.18 + 1.4 / L, 0, 2.6 / wh), S.night ? '#3a2a20' : g(PAL.door), ' stroke="none"'); }
+            let chim = '';
+            if (o.chimney) {
+                const cx = x0 + w * (0.25 + rnd() * 0.5), cy = (y0 + y1) / 2 + d * 0.18;
+                const cz = z + wh + rh * (1 - 0.18 * d / (d / 2 + 0.55));
+                chim = box(cx - 0.6, cy - 0.6, cx + 0.6, cy + 0.6, cz - 0.6, z + wh + rh + 0.9, PAL.chimney);
+            }
+            if (o.shadow !== false) shadow(x0, y0, x1, y1, wh + rh * 0.6, z);
+            return { f: walls.s + winF + rf, n: walls.s + det + rf + chim };
+        }
+        // 樹叢：一群樹併成幾條 path（影、樹幹、暗冠、亮冠、放大才有的亮點和暗點），元件少、長相照 LAB 的樹
+        function grove(list) {
+            if (!list.length) return { f: '', n: '' };
+            let sh = '', tr = '', dk = '', lt = '', hl = '', lo = '', cn = '', cnl = '';
+            const C = (cx, cy, R) => `M${f1(cx - R)},${f1(cy)}a${f1(R)},${f1(R)} 0 1,0 ${f1(R * 2)},0a${f1(R)},${f1(R)} 0 1,0 ${f1(-R * 2)},0`;
+            const s = cam.s;
+            for (const t of list) {
+                const z = t.z || 0, r = t.r, th = r * 0.9, zc = z + th + r * 0.85, b = cam.pr(t.x, t.y, z), c = cam.pr(t.x, t.y, zc), R = r * s;
+                const [sx, sy] = cam.sh((zc - z) * 0.8), sp = cam.pr(t.x + sx, t.y + sy, z);
+                sh += `M${f1(sp[0] - R * 1.05)},${f1(sp[1])}a${f1(R * 1.05)},${f1(R * 1.05 * cam.sP)} 0 1,0 ${f1(R * 2.1)},0a${f1(R * 1.05)},${f1(R * 1.05 * cam.sP)} 0 1,0 ${f1(-R * 2.1)},0`;
+                if (t.kind === 'conifer') {
+                    const top = cam.pr(t.x, t.y, zc + r * 1.6), base = cam.pr(t.x, t.y, z + th * 0.7), w = R * 0.95;
+                    cn += `M${f1(top[0])},${f1(top[1])}L${f1(base[0] + w)},${f1(base[1])}Q${f1(base[0])},${f1(base[1] + w * 0.35)} ${f1(base[0] - w)},${f1(base[1])}Z`;
+                    cnl += `M${f1(top[0])},${f1(top[1])}L${f1(base[0] - w)},${f1(base[1])}L${f1(base[0] - w * 0.15)},${f1(base[1] + w * 0.12)}Z`;
+                    continue;
+                }
+                tr += `M${f1(b[0] - R * 0.12)},${f1(c[1])}h${f1(R * 0.24)}V${f1(b[1])}h${f1(-R * 0.24)}Z`;
+                dk += C(c[0], c[1], R);
+                lt += C(c[0] - R * 0.2, c[1] - R * 0.24, R * 0.72);
+                hl += C(c[0] - R * 0.36, c[1] - R * 0.42, R * 0.3);
+                lo += C(c[0] + R * 0.42, c[1] + R * 0.18, R * 0.34);
+            }
+            const dark = PAL.treeDk[1], light = PAL.treeLt[1];
+            const base = `<path d="${sh}" fill="${S.night ? 'rgba(4,8,22,0.25)' : 'rgba(28,48,40,0.15)'}" stroke="none"/>` + (tr ? `<path d="${tr}" fill="${g(PAL.trunk)}" stroke="none"/>` : '')
+                + (cn ? `<path d="${cn}" fill="${g(PAL.conifer)}"/><path d="${cnl}" fill="${g(mul(PAL.conifer, 1.28))}" stroke="none"/>` : '')
+                + (dk ? `<path d="${dk}" fill="${g(dark)}"/><path d="${lt}" fill="${g(light)}" stroke="none"/>` : '');
+            const near = dk ? `<path d="${hl}" fill="${g(mix(light, '#ffffff', 0.18))}" stroke="none"/><path d="${lo}" fill="${g(mul(dark, 0.9))}" stroke="none"/>` : '';
+            return { f: base, n: base + near };
+        }
+        // 放一群樹：照位置切成小塊各自排深度
+        function trees(list, cell) {
+            const by = new Map(), cs = cell || 30;
+            for (const t of list) { const k = Math.floor(t.x / cs) + ',' + Math.floor(t.y / cs); if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+            for (const arr of by.values()) {
+                arr.sort((a, b) => cam.depth(a.x, a.y) - cam.depth(b.x, b.y));
+                const m = arr.reduce((a, t) => [a[0] + t.x, a[1] + t.y], [0, 0]), d = cam.depth(m[0] / arr.length, m[1] / arr.length) + 0.02;
+                const gv = grove(arr);
+                S.obj(d, gv.f, 'f'); S.obj(d, gv.n, 'n');
+            }
+        }
+        return { rect, FACES, onFace, hull, shadow, windows, boxF, box, roof, house, grove, trees, SHC, occBox };
+    }
+
+    // ================================================================
+    // 街廓（照 LAB）：住宅、公園、公寓、鐘樓廣場、圓頂；再加各區的：辦公、娛樂、市政、倉庫、貨櫃、吊車、宅邸
+    //   b：街廓（含人行道）{ x0, y0, x1, y1 }；T：那一區的色票；R：亂數
+    // ================================================================
+    function Blocks(S, k, R) {
+        const { cam } = S, g = c => S.g(c);
+        const pick = arr => arr[Math.floor(R() * arr.length)];
+        const SW = 3;
+        const R4 = (x0, y0, x1, y1, z) => S.dpath(k.rect(x0, y0, x1, y1, z));
+        const acc = { side: '', lawn: '', park: '', plaza: '', path: '', hedge: '', pave: '', concrete: '' };
+        const trees = [];
+        function base(b, fill) {   // 人行道一圈＋裡面
+            acc.side += R4(b.x0, b.y0, b.x1, b.y1, b.z);
+            const i = { x0: b.x0 + SW, y0: b.y0 + SW, x1: b.x1 - SW, y1: b.y1 - SW, z: b.z };
+            if (fill) acc[fill] += R4(i.x0, i.y0, i.x1, i.y1, b.z);
+            return i;
+        }
+        function obj(x, y, v, dz) { const d = cam.depth(x, y) + (dz || 0); if (typeof v === 'string') S.obj(d, v); else { S.obj(d, v.f, 'f'); S.obj(d, v.n, 'n'); } }
+        // 住宅街廓：兩排、每排 4～6 塊地、同一排屋頂一個主色（75%）、退縮留前院、兩成有車庫、四成後院一棵樹、地塊之間矮籬（n）
+        function homes(b, T, o) {
+            o = o || {};
+            const i = base(b, 'lawn'), LOT_D = (i.y1 - i.y0) / 2;
+            for (const side of [0, 1]) {
+                const main = pick(T.roofs), alt = pick(T.roofs.filter(c => c !== main));
+                const ly0 = side ? i.y0 + LOT_D : i.y0, ly1 = ly0 + LOT_D;
+                const nl = Math.max(2, Math.round((i.x1 - i.x0) / 13) - (R() < 0.45 ? 1 : 0) - (R() < 0.2 ? 1 : 0)), LW = (i.x1 - i.x0) / nl, big = LW / 13;
+                const rowStories = R() < 0.35 ? 2 : 1;
+                for (let q = 0; q < nl; q++) {
+                    const lx0 = i.x0 + q * LW, lx1 = lx0 + LW;
+                    if (q) acc.hedge += R4(lx0 - 0.25, ly0 + 1, lx0 + 0.25, ly1 - 1);
+                    const w = Math.min(LW - 1.6, (8.5 + R() * 1.6) * Math.min(big, 1.45)), d = Math.min(LOT_D - 5.2, (9 + R() * 2) * Math.min(1 + (big - 1) * 0.4, 1.2));
+                    const hx0 = lx0 + (LW - w) / 2 + (R() - 0.5) * 0.8, hx1 = hx0 + w, setback = Math.min(4.2, LOT_D - d - 1);
+                    const hy0 = side ? ly1 - setback - d : ly0 + setback, hy1 = hy0 + d;
+                    const stories = R() < 0.82 ? rowStories : 3 - rowStories, kind = R() < 0.65 ? 'gable' : 'hip';
+                    obj((hx0 + hx1) / 2, (hy0 + hy1) / 2, k.house(hx0, hy0, hx1, hy1, { wall: pick(T.walls), roof: R() < 0.75 ? main : alt, stories, kind, along: 'x', door: side ? 'S' : 'N', chimney: R() < 0.45, rng: R, lit: 1.5 }));
+                    if (R() < 0.2 && LW - w > 5.5) {   // 車庫（平頂矮房）
+                        const gx0 = hx1 + 0.2, gx1 = Math.min(lx1 - 0.6, gx0 + 4), gy0 = side ? hy1 - 6 : hy0, gy1 = gy0 + 6;
+                        obj((gx0 + gx1) / 2, (gy0 + gy1) / 2, k.box(gx0, gy0, gx1, gy1, 0, 2.8, T.walls[0], mul('#7f8b99', 1.1)));
+                        k.shadow(gx0, gy0, gx1, gy1, 2.8);
+                    }
+                    if (R() < 0.4) trees.push({ x: (lx0 + lx1) / 2 + (R() - 0.5) * LW * 0.3, y: side ? ly0 + 3 : ly1 - 3, r: 2 + R() * 0.6 });
+                }
+            }
+        }
+        // 公園：十字步道＋水池，四個象限各一群樹（互距 ≥5、不壓步道水池）
+        function park(b, o) {
+            o = o || {};
+            const i = base(b, 'park'), cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2;
+            acc.path += R4(i.x0, cy - 1.5, i.x1, cy + 1.5) + R4(cx - 1.5, i.y0, cx + 1.5, i.y1);
+            const pc = cam.pr(cx, cy, 0), s = cam.s, pr = o.big ? Math.min(20, (i.y1 - i.y0) * 0.22) : Math.min(9, (i.y1 - i.y0) * 0.24);
+            S.add('lot', `<ellipse cx="${f1(pc[0])}" cy="${f1(pc[1])}" rx="${f1((pr + (o.fountain ? 4 : 0)) * s)}" ry="${f1((pr + (o.fountain ? 4 : 0)) * s * cam.sP)}" fill="${g(o.fountain ? PAL.plaza : PAL.path)}"/><ellipse cx="${f1(pc[0])}" cy="${f1(pc[1])}" rx="${f1((pr - 2) * s)}" ry="${f1((pr - 2) * s * cam.sP)}" fill="${S.night ? '#2f7fb4' : g(PAL.pond)}"/>`);
+            if (o.fountain) { const t = cam.pr(cx, cy, 3); S.obj(cam.depth(cx, cy), `<ellipse cx="${f1(pc[0])}" cy="${f1(pc[1])}" rx="${f1(2.4 * s)}" ry="${f1(2.4 * s * cam.sP)}" fill="${g('#d8d2c4')}"/><path d="M${f1(pc[0] - 0.8 * s)},${f1(pc[1])}L${f1(t[0])},${f1(t[1])}L${f1(pc[0] + 0.8 * s)},${f1(pc[1])}Z" fill="${g('#e9eef2')}"/>`); }
+            const placed = [], per = o.n || 7;
+            for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+                const gx = cx + qx * (i.x1 - i.x0) / 4, gy = cy + qy * (i.y1 - i.y0) / 4;
+                let tries = 0, n = 0;
+                while (n < per && tries++ < 90) {
+                    const tx = gx + (R() - 0.5) * (i.x1 - i.x0) * 0.4, ty = gy + (R() - 0.5) * (i.y1 - i.y0) * 0.34;
+                    if (Math.abs(tx - cx) < 4.5 || Math.abs(ty - cy) < 4.5) continue;
+                    if (Math.hypot(tx - cx, (ty - cy) * 1.2) < pr + 4) continue;
+                    if (tx < i.x0 + 2.5 || tx > i.x1 - 2.5 || ty < i.y0 + 2.5 || ty > i.y1 - 2.5) continue;
+                    if (placed.some(p => Math.hypot(p[0] - tx, p[1] - ty) < 5)) continue;
+                    placed.push([tx, ty]); n++;
+                    trees.push({ x: tx, y: ty, r: 2.2 + R() * 0.9, kind: R() < 0.3 ? 'conifer' : 'round' });
+                }
+            }
+            return [cx, cy];
+        }
+        // 公寓、市政樓（LAB 的公寓街廓）：兩棟平頂樓、中庭步道兩排樹、頂樓機房（n）
+        function apts(b, T, o) {
+            o = o || {};
+            const i = base(b, 'lawn'), D = i.y1 - i.y0, slab = Math.min(13, D * 0.34);
+            acc.path += R4(i.x0 + 4, i.y0 + slab + 3, i.x1 - 4, i.y1 - slab - 3);
+            for (const side of [0, 1]) {
+                const ay0 = side ? i.y1 - slab - 2 : i.y0 + 2, ay1 = ay0 + slab, ax0 = i.x0 + 5, ax1 = i.x1 - 5;
+                const H = (o.h || 13) + (side ? 0 : 3.4) + (R() < 0.3 ? 3.4 : 0), wall = pick(T.walls), rc = o.roof || mix(pick(T.roofs), '#c9ced3', 0.4);
+                const bf = k.boxF(ax0, ay0, ax1, ay1, 0, H, wall, rc);
+                const top = S.poly(k.rect(ax0 + 0.6, ay0 + 0.6, ax1 - 0.6, ay1 - 0.6, H), g(mul(rc, 0.86)), ' stroke="none"');
+                const seed = (R() * 1e9) | 0, wo = { floor: 3.4, first: 1.1, col: 3, ww: 1.5, rng: rngOf(seed), glass: pick(T.glass) };
+                const mech = k.box(ax0 + 5, ay0 + 4, ax0 + 11, ay0 + 9, H, H + 2.4, '#c9ced3') + k.box(ax1 - 14, ay0 + 5, ax1 - 9, ay0 + 8, H, H + 1.6, '#c9ced3');
+                obj((ax0 + ax1) / 2, (ay0 + ay1) / 2, { f: bf.s + top + k.windows(bf.seen, 0, H, Object.assign({ onlyLit: true }, wo)), n: bf.s + k.windows(bf.seen, 0, H, wo) + top + mech });
+                k.shadow(ax0, ay0, ax1, ay1, H);
+            }
+            for (let q = 0; q < 6; q++) { const x = i.x0 + 8 + q * (i.x1 - i.x0 - 16) / 5; trees.push({ x, y: i.y0 + slab + 4.6, r: 2.1 }, { x, y: i.y1 - slab - 4.6, r: 2.1 }); }
+        }
+        // 鐘樓廣場（LAB 原樣）
+        function clockTower(b, o) {
+            o = o || {};
+            const i = base(b, 'plaza'), cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2;
+            for (const [px, py] of [[i.x0 + 6, i.y0 + 6], [i.x1 - 6, i.y0 + 6], [i.x0 + 6, i.y1 - 6], [i.x1 - 6, i.y1 - 6]]) { acc.lawn += R4(px - 4, py - 4, px + 4, py + 4); trees.push({ x: px, y: py, r: 2.6 }); }
+            S.add('lot', `<path d="${R4(cx - 14, cy - 10, cx + 14, cy + 10)}" fill="${g(mul(PAL.plaza, 0.95))}"/>`);
+            const tw = '#cfc8bb', td = '#a89f90';
+            S.obj(cam.depth(cx, cy - 2), k.box(cx - 9, cy - 6, cx + 9, cy + 6, 0, 7, tw, td) + k.roof(cx - 9, cy - 6, cx + 9, cy + 6, 7, 3, 0.5, 'x', 'hip', '#7f8b99', tw));
+            const t1 = k.boxF(cx - 4, cy - 4, cx + 4, cy + 4, 0, 30, tw, td);
+            let t = t1.s + k.box(cx - 4.6, cy - 4.6, cx + 4.6, cy + 4.6, 30, 31.2, td);
+            const t2 = k.boxF(cx - 3.2, cy - 3.2, cx + 3.2, cy + 3.2, 31.2, 37, tw, null);
+            t += t2.s;
+            for (const f of t2.seen) {
+                const pts = Array.from({ length: 20 }, (_, q) => { const gg = q / 20 * Math.PI * 2, s2 = 0.5 + Math.cos(gg) * 1.9 / 6.4, tt = 0.5 + Math.sin(gg) * 1.9 / 5.8; return k.onFace(f, s2, s2, tt, tt)[0]; });
+                const c = k.onFace(f, 0.2, 0.8, 0.2, 0.8).reduce((m, q) => [m[0] + q[0] / 4, m[1] + q[1] / 4, m[2] + q[2] / 4], [0, 0, 0]), pc = cam.pr(...c);
+                t += S.poly(pts, S.night ? '#ffe7b0' : g('#f7f1e1'), ` stroke="${PAL.outline}" stroke-width="${f1(0.2 * cam.s)}"`) + `<circle cx="${f1(pc[0])}" cy="${f1(pc[1])}" r="${f1(0.25 * cam.s)}" fill="${PAL.outline}" stroke="none"/>`;
+            }
+            t += k.roof(cx - 3.2, cy - 3.2, cx + 3.2, cy + 3.2, 37, 5, 0.3, 'x', 'hip', '#7f8b99', tw);
+            for (const f of t1.seen) for (let q = 0; q < 4; q++) t += S.poly(k.onFace(f, 0.38, 0.62, 0.18 + q * 0.19, 0.3 + q * 0.19), S.night && q % 2 ? WINLIT[0] : g(PAL.glass), ' stroke="none"');
+            k.shadow(cx - 9, cy - 6, cx + 9, cy + 6, 8); k.shadow(cx - 4, cy - 4, cx + 4, cy + 4, 40);
+            S.obj(cam.depth(cx, cy) + 0.01, t);
+            return [cx, cy];
+        }
+        // 圓頂（LAB 原樣）＋外圍一圈樹
+        function domeShape(cx, cy, r, hb, o) {
+            o = o || {};
+            const z0 = o.z || 0, s = cam.s, R = r * s, ry = R * cam.sP, c0 = cam.pr(cx, cy, z0), c1 = cam.pr(cx, cy, z0 + hb), fl = o.flat || 1, Rz = R * fl;
+            const glass = o.glass || '#7fa9cf', baseC = o.base || '#d9d3c7', rib = o.rib || '#e8eef4';
+            let out = `<path d="M${f1(c0[0] - R)},${f1(c0[1])}A${f1(R)},${f1(ry)} 0 0 0 ${f1(c0[0] + R)},${f1(c0[1])}L${f1(c1[0] + R)},${f1(c1[1])}A${f1(R)},${f1(ry)} 0 0 1 ${f1(c1[0] - R)},${f1(c1[1])}Z" fill="${g(baseC)}"/>`;
+            if (o.band) out += `<path d="M${f1(c0[0] - R)},${f1((c0[1] + c1[1]) / 2)}A${f1(R)},${f1(ry)} 0 0 0 ${f1(c0[0] + R)},${f1((c0[1] + c1[1]) / 2)}" fill="none" stroke="${o.band}" stroke-width="${f1(Math.max(0.5, hb * 0.22 * s))}" stroke-opacity="1"/>`;
+            out += `<path d="M${f1(c1[0] - R)},${f1(c1[1])}A${f1(R)},${f1(Rz)} 0 0 1 ${f1(c1[0] + R)},${f1(c1[1])}A${f1(R)},${f1(ry)} 0 0 1 ${f1(c1[0] - R)},${f1(c1[1])}Z" fill="${o.glassRaw || g(glass)}"/>`;
+            out += `<path d="M${f1(c1[0] - R * 0.82)},${f1(c1[1] - Rz * 0.2)}A${f1(R * 0.9)},${f1(Rz * 0.9)} 0 0 1 ${f1(c1[0] - R * 0.05)},${f1(c1[1] - Rz * 0.92)}A${f1(R * 0.7)},${f1(Rz * 0.9)} 0 0 0 ${f1(c1[0] - R * 0.82)},${f1(c1[1] - Rz * 0.2)}Z" fill="rgba(255,255,255,${S.night ? 0.1 : 0.28})" stroke="none"/>`;
+            const sph = (a, e) => [cx + r * Math.cos(e) * Math.cos(a), cy + r * Math.cos(e) * Math.sin(a), z0 + hb + r * fl * Math.sin(e)];
+            const visP = (a, e) => cam.vis([Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e) / fl]);
+            let d = '';
+            const ribs = o.ribs || 16;
+            for (let m = 0; m < ribs; m++) {
+                const a = m / ribs * Math.PI * 2, pp = [];
+                for (let e = 0; e <= 14; e++) { const el = e / 14 * Math.PI / 2; if (visP(a, el)) pp.push(cam.pr(...sph(a, el))); }
+                if (pp.length > 1) d += 'M' + pp.map(p => f1(p[0]) + ',' + f1(p[1])).join('L');
+            }
+            for (const el of [0.35, 0.7, 1.05]) {
+                let seg = [];
+                const flush = () => { if (seg.length > 1) d += 'M' + seg.map(p => f1(p[0]) + ',' + f1(p[1])).join('L'); seg = []; };
+                for (let q = 0; q <= 40; q++) { const a = q / 40 * Math.PI * 2; if (visP(a, el)) seg.push(cam.pr(...sph(a, el))); else flush(); }
+                flush();
+            }
+            const lw = (o.lw || 0.35) * s;
+            out += `<path d="${d}" fill="none" stroke="${o.ribC || g(rib)}" stroke-width="${f1(lw)}" stroke-opacity="1"/>`;
+            const tp = cam.pr(cx, cy, z0 + hb + r * fl);
+            out += `<circle cx="${f1(tp[0])}" cy="${f1(tp[1])}" r="${f1(Math.max(0.9, r * 0.075) * s)}" fill="${g(o.hi || rib)}"/>`;
+            const [dx, dy] = cam.sh(r * fl), sc = cam.pr(cx + dx * 0.6, cy + dy * 0.6, z0);
+            S.add('shadow', `<ellipse cx="${f1(sc[0])}" cy="${f1(sc[1])}" rx="${f1(R * 1.1)}" ry="${f1(R * 1.1 * cam.sP)}" fill="${k.SHC()}"/>`);
+            return out;
+        }
+        function dome(b, o) {
+            o = o || {};
+            const i = base(b, 'lawn'), cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2, r = o.r || Math.min(14, (i.y1 - i.y0) * 0.37), hb = o.hb || 3.2;
+            const pc = cam.pr(cx, cy, 0), s = cam.s;
+            S.add('lot', `<ellipse cx="${f1(pc[0])}" cy="${f1(pc[1])}" rx="${f1((r + 4) * s)}" ry="${f1((r + 4) * s * cam.sP)}" fill="${g(PAL.plaza)}"/>`);
+            const ring = 26;
+            for (let q = 0; q < ring; q++) { const gg = q / ring * Math.PI * 2, tx = cx + Math.cos(gg) * Math.min((i.x1 - i.x0) / 2 - 4, r + 19), ty = cy + Math.sin(gg) * Math.min((i.y1 - i.y0) / 2 - 2.5, r + 1); if (tx > i.x0 + 2 && tx < i.x1 - 2 && ty > i.y0 + 2 && ty < i.y1 - 2) trees.push({ x: tx, y: ty, r: 2 }); }
+            S.obj(cam.depth(cx, cy), domeShape(cx, cy, r, hb, o));
+            return [cx, cy, r];
+        }
+        // 高樓：底座（石材＋玻璃大廳）＋塔身（窗框色牆、玻璃一格格）＋退縮＋頂冠＋頂樓機房；夜裡窗隨機亮
+        function tower(cx, cy, w, d, h, o) {
+            o = o || {};
+            const z0 = o.z || 0, glass = o.glass || '#4f86b8', frame = o.frame || mix(glass, '#e3e9ef', 0.62), seed = (R() * 1e9) | 0;
+            let f = '', n = '';
+            const both = s => { f += s; n += s; };
+            let zb = z0, pw = w, pd = d;
+            if (o.podium !== false) {
+                const pw2 = w + 5, pd2 = d + 5, ph = 6.5, pc = o.podiumC || '#d9d3c6';
+                const pb = k.boxF(cx - pw2 / 2, cy - pd2 / 2, cx + pw2 / 2, cy + pd2 / 2, z0, z0 + ph, pc, mix(pc, '#8a9099', 0.2));
+                let lob = '';
+                for (const ff of pb.seen) lob += S.poly(k.onFace(ff, 0.07, 0.93, 0.08, 0.62), S.night ? '#f3d9a0' : g(mix(glass, '#cfe6f2', 0.5)), ' stroke="none"');
+                both(pb.s + lob);
+                k.shadow(cx - pw2 / 2, cy - pd2 / 2, cx + pw2 / 2, cy + pd2 / 2, ph, z0);
+                zb = z0 + ph;
+            }
+            let ti = 0;
+            for (const [kk, hk] of (o.tiers || [[1, 1]])) {
+                const tw = w * kk, td = d * kk, top = zb + h * hk;
+                const bf = k.boxF(cx - tw / 2, cy - td / 2, cx + tw / 2, cy + td / 2, zb, top, frame, null);
+                both(bf.s);
+                const wo = { floor: o.floor || 3.6, first: 0.5, col: o.col || 2.4, ww: (o.col || 2.4) * 0.74, wh: 0.66, rng: rngOf(seed + ti), glass, lit: o.lit == null ? 1.25 : o.lit, coarse: true };
+                const ws = k.windows(bf.seen, zb, top, wo);
+                both(ws);
+                if (!S.night) for (const ff of bf.seen) both(S.poly(k.onFace(ff, 0.1, 0.2, 0.02, 0.98), 'rgba(255,255,255,0.13)', ' stroke="none"'));
+                both(S.poly(k.rect(cx - tw / 2, cy - td / 2, cx + tw / 2, cy + td / 2, top), S.shade(mix(frame, '#9aa6b2', 0.25), [0, 0, 1], 0.6)) + S.poly(k.rect(cx - tw / 2 + 0.6, cy - td / 2 + 0.6, cx + tw / 2 - 0.6, cy + td / 2 - 0.6, top), g(mul(frame, 0.8)), ' stroke="none"'));
+                zb = top; pw = tw; pd = td; ti++;
+            }
+            const crown = o.crown || 'flat', hi = o.hi || '#d4a640';
+            if (crown === 'spire') {
+                const r = Math.min(pw, pd) * 0.34, top = zb + (o.spire || h * 0.4);
+                const a = cam.pr(cx - r, cy, zb), b2 = cam.pr(cx + r, cy, zb), c2 = cam.pr(cx, cy + r * 0.7, zb), t = cam.pr(cx, cy, top);
+                both(`<path d="M${f1(a[0])},${f1(a[1])}L${f1(c2[0])},${f1(c2[1])}L${f1(b2[0])},${f1(b2[1])}L${f1(t[0])},${f1(t[1])}Z" fill="${g(hi)}"/><path d="M${f1(a[0])},${f1(a[1])}L${f1(c2[0])},${f1(c2[1])}L${f1(t[0])},${f1(t[1])}Z" fill="${g(mul(hi, 1.18))}" stroke="none"/>`);
+                S.occ.push({ h: k.hull([a, b2, c2, t, cam.pr(cx, cy + r * 0.7, zb), cam.pr(cx, cy - r, zb)]), d: cam.depth(cx, cy) });
+                if (o.tip) o.tip(cx, cy, top);
+            } else if (crown === 'crown') {
+                both(k.box(cx - pw * 0.34, cy - pd * 0.34, cx + pw * 0.34, cy + pd * 0.34, zb, zb + 3.2, hi) + k.box(cx - pw * 0.18, cy - pd * 0.18, cx + pw * 0.18, cy + pd * 0.18, zb + 3.2, zb + 7, hi));
+                if (o.tip) o.tip(cx, cy, zb + 9);
+            } else if (crown === 'slant') {
+                const x0 = cx - pw / 2, x1 = cx + pw / 2, y0 = cy - pd / 2, y1 = cy + pd / 2, rh = pw * 0.55;
+                both(S.poly([[x1, y1, zb], [x1, y0, zb], [x1, y0, zb + rh]], S.shade(frame, [1, 0, 0])) + S.poly([[x0, y1, zb], [x1, y1, zb], [x1, y1, zb + rh]], S.shade(frame, [0, 1, 0])) + S.poly([[x0, y0, zb], [x0, y1, zb], [x1, y1, zb + rh], [x1, y0, zb + rh]], S.shade(mix(glass, '#dfe6ee', 0.4), [-rh, 0, pw], 0.7)));
+                if (o.tip) o.tip(x1, cy, zb + rh);
+            } else {
+                n += k.box(cx - pw * 0.3, cy - pd * 0.26, cx + pw * 0.04, cy + pd * 0.08, zb, zb + 2.4, '#c9ced3') + cylTank(cx + pw * 0.2, cy + pd * 0.18, Math.min(pw, pd) * 0.1, zb, zb + 2.6);
+                if (o.tip) o.tip(cx, cy, zb + 2.6);
+            }
+            if (S.lamps && (zb - z0) > 50) both(`<circle cx="${f1(cam.pr(cx, cy, zb + 0.5)[0])}" cy="${f1(cam.pr(cx, cy, zb + 0.5)[1])}" r="${f1(0.7 * cam.s)}" fill="#ff5a4a" stroke="none"/>`);
+            k.shadow(cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2, (zb - z0) * 0.7, z0);
+            return { f, n, top: zb };
+        }
+        function cylTank(x, y, r, z0, z1) {
+            const a = cam.pr(x, y, z0), b = cam.pr(x, y, z1), Rr = r * cam.s, ry = Rr * cam.sP;
+            return `<path d="M${f1(a[0] - Rr)},${f1(a[1])}A${f1(Rr)},${f1(ry)} 0 0 0 ${f1(a[0] + Rr)},${f1(a[1])}L${f1(b[0] + Rr)},${f1(b[1])}A${f1(Rr)},${f1(ry)} 0 0 1 ${f1(b[0] - Rr)},${f1(b[1])}Z" fill="${g('#cfd3d6')}"/><ellipse cx="${f1(b[0])}" cy="${f1(b[1])}" rx="${f1(Rr)}" ry="${f1(ry)}" fill="${g('#e4e7ea')}"/>`;
+        }
+        // 平頂中層樓：一樓店面一圈玻璃、上面一格格窗、頂樓機房（n）；sign＝直立招牌（夜裡霓虹）、billboard＝屋頂看板
+        function midrise(x0, y0, x1, y1, h, T, o) {
+            o = o || {};
+            const wall = o.wall || pick(T.walls), rc = o.roof || pick(T.roofs), seed = (R() * 1e9) | 0, z = o.z || 0;
+            const bf = k.boxF(x0, y0, x1, y1, z, z + h, wall, rc);
+            const wo = { floor: 3.4, first: 4.1, col: 3, ww: 1.5, rng: rngOf(seed), glass: pick(T.midGlass || T.glass) };
+            let shop = '';
+            for (const ff of bf.seen) shop += S.poly(k.onFace(ff, 0.06, 0.94, 0.05, 3.1 / h), S.night ? '#f1d39b' : g(mix(pick(T.glass), '#d6ecf4', 0.45)), ' stroke="none"');
+            const top = S.poly(k.rect(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, z + h), g(mul(rc, 0.88)), ' stroke="none"');
+            let mech = k.box(x0 + 2, y0 + 2, x0 + 2 + (x1 - x0) * 0.25, y0 + 2 + (y1 - y0) * 0.3, z + h, z + h + 2.2, '#c9ced3') + (R() < 0.5 ? cylTank(x1 - 3, y0 + 3, 1.3, z + h, z + h + 3) : '');
+            let set = '';
+            if (!o.flatTop && h > 11 && R() < 0.32) {   // 退縮的頂樓（玻璃多一點）
+                const ix = (x1 - x0) * 0.18, iy = (y1 - y0) * 0.18, sb = k.boxF(x0 + ix, y0 + iy, x1 - ix, y1 - iy, z + h, z + h + 3.6, mix(wall, '#ffffff', 0.2), rc);
+                set = sb.s + k.windows(sb.seen, z + h, z + h + 3.6, { floor: 3.4, first: 0.5, col: 2.6, ww: 1.9, wh: 0.7, rng: rngOf(seed + 7), glass: pick(T.midGlass || T.glass) });
+                mech = '';
+            }
+            let sign = '';
+            if (o.sign) {
+                const nc = pick(T.neon || [T.hi]), ff = bf.seen.find(f => f.n[1] > 0) || bf.seen[0];
+                if (ff) {
+                    const q = k.onFace(ff, 0.05, 0.05 + Math.min(0.14, 2.2 / ff.L), 0.3, 0.88);
+                    sign += S.poly(q, (S.night || S.time === 'dusk') ? nc : g(mix(nc, '#ffffff', 0.3)), ' stroke="none"');
+                }
+            }
+            if (o.billboard) {
+                const bx0 = x0 + (x1 - x0) * 0.3, bx1 = x0 + (x1 - x0) * 0.78, by = (y0 + y1) / 2, nc = pick(T.neon || [T.hi]);
+                sign += `<path d="M${S.P(bx0 + 1, by, z + h)}L${S.P(bx0 + 1, by, z + h + 2.5)}M${S.P(bx1 - 1, by, z + h)}L${S.P(bx1 - 1, by, z + h + 2.5)}" stroke="${g('#6b6f78')}" stroke-width="${f1(0.5 * cam.s)}" fill="none"/>`
+                    + S.poly([[bx0, by, z + h + 2.5], [bx1, by, z + h + 2.5], [bx1, by, z + h + 6.5], [bx0, by, z + h + 6.5]], S.night ? nc : g(pick(['#f4d35e', '#ee6c4d', '#3d8eb9', '#e8eef2'])));
+            }
+            k.shadow(x0, y0, x1, y1, h, z);
+            return { f: bf.s + shop + k.windows(bf.seen, z, z + h, Object.assign({ onlyLit: true }, wo)) + top + set + sign, n: bf.s + shop + k.windows(bf.seen, z, z + h, wo) + top + set + mech + sign };
+        }
+        // 辦公街廓（A）：切成兩三格，高樓（有底座）、中層樓、小廣場；街廓前兩邊行道樹
+        function offices(b, T, o) {
+            o = o || {};
+            const i = base(b, R() < 0.55 ? 'lawn' : 'pave'), w = i.x1 - i.x0, d = i.y1 - i.y0;
+            const nx = Math.max(1, Math.round(w / 36)), ny = Math.max(1, Math.round(d / 30)), cw = w / nx, ch = d / ny;
+            for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) {
+                const x0 = i.x0 + a * cw + 3, y0 = i.y0 + c * ch + 3, x1 = x0 + cw - 6, y1 = y0 + ch - 6, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = R();
+                if (r < (o.parkP == null ? 0.14 : o.parkP)) { acc.lawn += R4(x0, y0, x1, y1); for (let t = 0; t < 4; t++) trees.push({ x: x0 + 2.5 + R() * (x1 - x0 - 5), y: y0 + 2.5 + R() * (y1 - y0 - 5), r: 2 + R() * 0.7 }); continue; }
+                if (r < (o.towerP == null ? 0.62 : o.towerP)) {
+                    const H = (o.hmin || 28) + R() * ((o.hmax || 70) - (o.hmin || 28)), tw = Math.min(x1 - x0, y1 - y0) * (0.6 + R() * 0.12);
+                    obj(cx, cy, tower(cx, cy, tw, tw * (0.82 + R() * 0.28), H, { glass: pick(T.glass), tiers: H > 55 && R() < 0.5 ? [[1, 0.72], [0.8, 0.28]] : [[1, 1]], crown: R() < 0.22 ? 'slant' : 'flat', podiumC: T.podium }));
+                } else obj(cx, cy, midrise(x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5, 10 + R() * 12, T, { wall: pick(T.walls) }));
+                trees.push({ x: x1 + 1.5, y: y1 + 1.5, r: 1.9 + R() * 0.5 });
+            }
+            for (const p of alongPts([[b.x0 + 2, b.y1 - 1.5], [b.x1 - 2, b.y1 - 1.5]], 9, 4)) trees.push({ x: p.x, y: p.y, r: 1.8 });
+            for (const p of alongPts([[b.x1 - 1.5, b.y0 + 2], [b.x1 - 1.5, b.y1 - 2]], 9, 4)) trees.push({ x: p.x, y: p.y, r: 1.8 });
+        }
+        // 娛樂街廓（B）：中間一條步行街，兩排彩色中層樓、直立招牌、頂樓看板
+        function fun(b, T) {
+            const i = base(b, 'pave'), w = i.x1 - i.x0, mid = (i.y0 + i.y1) / 2;
+            acc.plaza += R4(i.x0, mid - 2.5, i.x1, mid + 2.5);
+            for (const side of [0, 1]) {
+                const n = Math.max(2, Math.round(w / 20)), lw = w / n;
+                for (let q = 0; q < n; q++) {
+                    const x0 = i.x0 + q * lw + 1, x1 = x0 + lw - 2, y0 = side ? mid + 3.5 : i.y0 + 1, y1 = side ? i.y1 - 1 : mid - 3.5;
+                    obj((x0 + x1) / 2, (y0 + y1) / 2, midrise(x0, y0, x1, y1, 8 + R() * 14, T, { sign: R() < 0.75, billboard: R() < 0.3 }));
+                }
+            }
+            for (const p of alongPts([[i.x0 + 3, mid], [i.x1 - 3, mid]], 10, 4)) trees.push({ x: p.x, y: p.y, r: 1.6 });
+        }
+        // 市政口字樓（C）：四面翼樓圍一塊綠地、四坡頂
+        function courtyard(b, T, o) {
+            o = o || {};
+            const i = base(b, 'lawn'), m = 2.5, t = 8, h = (o.h || 10) + R() * 3.4, rc = pick(T.roofs), wall = pick(T.walls);
+            const x0 = i.x0 + m, x1 = i.x1 - m, y0 = i.y0 + m, y1 = i.y1 - m;
+            acc.park += R4(x0 + t, y0 + t, x1 - t, y1 - t);
+            trees.push({ x: (x0 + x1) / 2 - 5, y: (y0 + y1) / 2, r: 2.4 }, { x: (x0 + x1) / 2 + 6, y: (y0 + y1) / 2 + 1, r: 2.2 });
+            const wings = [[x0, y0, x1, y0 + t], [x0, y0 + t, x0 + t, y1 - t], [x1 - t, y0 + t, x1, y1 - t], [x0, y1 - t, x1, y1]];
+            for (const [a, bb, c, d] of wings) {
+                const bf = k.boxF(a, bb, c, d, 0, h, wall, null), rf = k.roof(a, bb, c, d, h, 3, 0.45, (c - a) >= (d - bb) ? 'x' : 'y', 'hip', rc, wall), seed = (R() * 1e9) | 0, wo = { floor: 3.4, first: 1.2, col: 3, ww: 1.4, rng: rngOf(seed), glass: pick(T.glass) };
+                obj((a + c) / 2, (bb + d) / 2, { f: bf.s + k.windows(bf.seen, 0, h, Object.assign({ onlyLit: true }, wo)) + rf, n: bf.s + k.windows(bf.seen, 0, h, wo) + rf });
+            }
+            k.shadow(x0, y0, x1, y1, h);
+            return [(x0 + x1) / 2, (y0 + y1) / 2, h];
+        }
+        // 倉庫（F）：長長一棟、低人字頂、捲門、屋頂肋條（n）
+        function warehouse(x0, y0, x1, y1, T) {
+            const h = 8 + R() * 3, wall = pick(T.walls), rc = pick(T.roofs), along = (x1 - x0) >= (y1 - y0);
+            const bf = k.boxF(x0, y0, x1, y1, 0, h, wall, null), rf = k.roof(x0, y0, x1, y1, h, 3, 0.6, along ? 'x' : 'y', 'gable', rc, wall);
+            let doors = '';
+            for (const ff of bf.seen) { const n = Math.max(1, Math.floor(ff.L / 10)); for (let q = 0; q < n; q++) { const a = (q + 0.5) / n, w2 = 3.6 / ff.L; doors += S.poly(k.onFace(ff, a - w2 / 2, a + w2 / 2, 0, 4.2 / h), S.night ? (R() < 0.45 ? '#ffd38a' : '#2a3040') : g('#9aa3ab'), ' stroke="none"'); } }
+            let ribs = '';
+            for (let q = 1; q < 9; q++) { if (along) { const x = x0 + (x1 - x0) * q / 9; ribs += `M${S.P(x, y0 - 0.6, h)}L${S.P(x, (y0 + y1) / 2, h + 3)}L${S.P(x, y1 + 0.6, h)}`; } else { const y = y0 + (y1 - y0) * q / 9; ribs += `M${S.P(x0 - 0.6, y, h)}L${S.P((x0 + x1) / 2, y, h + 3)}L${S.P(x1 + 0.6, y, h)}`; } }
+            k.shadow(x0, y0, x1, y1, h + 2);
+            return { f: bf.s + doors + rf, n: bf.s + doors + rf + `<path d="${ribs}" fill="none" stroke="${g(mul(rc, 0.82))}" stroke-width="${f1(0.22 * cam.s)}" stroke-opacity="1"/>` };
+        }
+        // 貨櫃場：一排排長的（一段 3～4 個貨櫃連在一起），顏色只用兩三色加灰，遠看才是整齊的一條條
+        function containers(x0, y0, x1, y1, T) {
+            // 貨櫃堆場：兩排一組的長列、組跟組中間留走道；一組一個顏色（多半灰），偶爾斷一截
+            const cols = ['#b5583f', '#4f7791', '#c9a24a'], grey = ['#9aa3a9', '#a9b0b5'], U6 = 6.6, BW = 2.5;
+            const run = (x, y, len, hgt, c) => {
+                const bf = k.boxF(x, y, x + len, y + BW, 0, hgt, c, null);
+                const sv = bf.s + S.poly(k.rect(x, y, x + len, y + BW, hgt), S.shade(c, [0, 0, 1], 0.62));
+                let ln = '';
+                for (let q = U6; q < len - 1; q += U6) ln += `M${S.P(x + q, y + BW, 0)}L${S.P(x + q, y + BW, hgt)}L${S.P(x + q, y, hgt)}`;
+                S.obj(cam.depth(x + len / 2, y + 1.2), sv);
+                if (ln) S.obj(cam.depth(x + len / 2, y + 1.2) + 0.001, `<path d="${ln}" fill="none" stroke="${g(mul(c, 0.7))}" stroke-width="${f1(0.2 * cam.s)}" stroke-opacity="1"/>`, 'n');
+                k.shadow(x, y, x + len, y + BW, hgt);
+            };
+            const full = Math.floor((x1 - x0) / U6) * U6;
+            if (full < 13) return;
+            let y = y0 + 0.5, row = 0;
+            while (y + BW * 2 + 0.3 <= y1) {
+                if (row > 0 && R() < 0.22) { y += BW * 2 + 5.5; row++; continue; }
+                const c = R() < 0.6 ? grey[row % 2] : cols[Math.floor(R() * cols.length)];
+                for (let r2 = 0; r2 < 2; r2++) {
+                    const yy = y + r2 * (BW + 0.3), hgt = r2 === 0 ? 5.2 : (R() < 0.5 ? 5.2 : 2.6);
+                    if (R() < 0.3 && full >= 33) {   // 中間斷一截
+                        const cut = Math.max(2, Math.floor(R() * (full / U6 - 3)) + 1) * U6;
+                        run(x0, yy, cut, hgt, c); run(x0 + cut + U6, yy, full - cut - U6, hgt, R() < 0.5 ? c : grey[0]);
+                    } else run(x0, yy, full, hgt, c);
+                }
+                y += BW * 2 + 0.3 + 5.5; row++;
+            }
+        }
+        // 碼頭吊車：四腳門型、頂上機房、往海伸的吊臂
+        function crane(x, y, dir) {
+            const col = '#e0862a', h = 18, s = cam.s;
+            let o = '';
+            for (const [lx, ly] of [[x - 3, y - 3], [x + 3, y - 3], [x - 3, y + 3], [x + 3, y + 3]]) o += k.box(lx - 0.5, ly - 0.5, lx + 0.5, ly + 0.5, 0, h, col);
+            o += k.box(x - 3.6, y - 3.6, x + 3.6, y + 3.6, h, h + 1.8, col) + k.box(x - 1.6, y - 2, x + 1.6, y + 2, h + 1.8, h + 4.6, '#f2f2ee');
+            const a = cam.pr(x - 9 * dir[0], y - 9 * dir[1], h + 1), b2 = cam.pr(x + 24 * dir[0], y + 24 * dir[1], h + 1), hk0 = cam.pr(x + 17 * dir[0], y + 17 * dir[1], h + 1), hk1 = cam.pr(x + 17 * dir[0], y + 17 * dir[1], 7);
+            o += `<path d="M${f1(a[0])},${f1(a[1])}L${f1(b2[0])},${f1(b2[1])}" stroke="${g(mul(col, 0.8))}" stroke-width="${f1(1.6 * s)}" stroke-opacity="1" stroke-linecap="round"/><path d="M${f1(a[0])},${f1(a[1])}L${f1(b2[0])},${f1(b2[1])}" stroke="${g(col)}" stroke-width="${f1(1 * s)}" stroke-opacity="1" stroke-linecap="round"/><path d="M${f1(hk0[0])},${f1(hk0[1])}L${f1(hk1[0])},${f1(hk1[1])}" stroke="${g('#3a3f48')}" stroke-width="${f1(0.3 * s)}" stroke-opacity="1"/>`;
+            if (S.lamps) o += `<circle cx="${f1(b2[0])}" cy="${f1(b2[1])}" r="${f1(0.7 * s)}" fill="#ff5a4a" stroke="none"/>`;
+            k.shadow(x - 3.6, y - 3.6, x + 3.6, y + 3.6, h);
+            S.obj(cam.depth(x, y) + 0.05, o);
+        }
+        // 宅邸（D）：兩層、四坡頂、院子、泳池（n）、一棵樹一棵杉
+        function villa(x, y, z, T, big) {
+            const w = (big ? 15 : 11) + R() * 3, d = (big ? 11 : 8.5) + R() * 1.5;
+            const yard = { x0: x - w / 2 - 5, y0: y - d / 2 - 4, x1: x + w / 2 + 5, y1: y + d / 2 + 8 };
+            S.add('lot', `<path d="${R4(yard.x0, yard.y0, yard.x1, yard.y1, z)}" fill="${g(PAL.lawn)}"/>`);
+            S.add('lot', `<path d="${R4(yard.x0 + 0.6, yard.y0 + 0.6, yard.x1 - 0.6, yard.y1 - 0.6, z)}" fill="none" stroke="${g(PAL.hedge)}" stroke-width="${f1(0.5 * cam.s)}"/>`, 'n');
+            S.add('lot', `<path d="${R4(x + w / 2 - 7, y + d / 2 + 2, x + w / 2 + 1, y + d / 2 + 6.4, z)}" fill="${S.night ? '#3d8fd0' : g('#5fc0e8')}" stroke="${g('#f2efe6')}" stroke-width="${f1(0.4 * cam.s)}"/>`);
+            obj(x, y, k.house(x - w / 2, y - d / 2, x + w / 2, y + d / 2, { wall: pick(T.walls), roof: pick(T.roofs), stories: 2, kind: 'hip', door: 'S', chimney: R() < 0.5, rng: R, z }));
+            trees.push({ x: yard.x0 + 2.2, y: yard.y1 - 2.2, r: 2.2, z }, { x: yard.x1 - 2.2, y: yard.y0 + 2.2, r: 2.3, z, kind: 'conifer' });
+        }
+        // 一次收：人行道、草地、廣場、步道、籬笆（n）、樹
+        function flush() {
+            S.add('lot', `<path d="${acc.side}" fill="${g(PAL.sidewalk)}"/>`);
+            S.add('lot', `<path d="${acc.side}" fill="none" stroke="${g(PAL.curb)}" stroke-width="${f1(0.25 * cam.s)}"/>`, 'n');
+            if (acc.pave) S.add('lot', `<path d="${acc.pave}" fill="${g(PAL.plaza)}"/>`);
+            if (acc.concrete) S.add('lot', `<path d="${acc.concrete}" fill="${g('#d0ccc2')}"/>`);
+            if (acc.lawn) S.add('lot', `<path d="${acc.lawn}" fill="${g(PAL.lawn)}"/>`);
+            if (acc.park) S.add('lot', `<path d="${acc.park}" fill="${g(PAL.park)}"/>`);
+            if (acc.plaza) S.add('lot', `<path d="${acc.plaza}" fill="${g(mul(PAL.plaza, 0.96))}"/>`);
+            if (acc.path) S.add('lot', `<path d="${acc.path}" fill="${g(PAL.path)}"/>`);
+            if (acc.hedge) S.add('lot', `<path d="${acc.hedge}" fill="${g(PAL.hedge)}"/>`, 'n');
+            k.trees(trees.splice(0), 26);
+            for (const key in acc) acc[key] = '';
+        }
+        return { base, homes, park, apts, clockTower, dome, domeShape, tower, midrise, offices, fun, courtyard, warehouse, containers, crane, villa, flush, trees, acc, R4, cylTank, obj, pick };
+    }
+
+    // ================================================================
+    // 路：格子路網（每一格從路中心到路中心鋪柏油）、大路虛線、巷子虛線（n）、斑馬線（n）、彎路（帶狀）、路燈
+    // ================================================================
+    function Roads(S, k) {
+        const { cam } = S, g = c => S.g(c);
+        let asph = '', dash = '', dashN = '', zebra = '';
+        const lamps = [];
+        const R4 = (x0, y0, x1, y1) => S.dpath(k.rect(x0, y0, x1, y1, 0));
+        const api = {
+            rect(x0, y0, x1, y1) { asph += R4(x0, y0, x1, y1); },
+            dashes(along, c, a, b, major) {   // 直路中線：along 'x'＝沿 x 走
+                let s = '';
+                for (let t = a + 2; t < b - 2; t += 6) { const e = Math.min(t + 3, b - 2); s += along === 'x' ? R4(t, c - 0.25, e, c + 0.25) : R4(c - 0.25, t, c + 0.25, e); }
+                if (major) dash += s; else dashN += s;
+            },
+            zebra(cx0, cy0, wx, wy) {   // 路口四邊的斑馬線（cx0,cy0＝路口左上角，wx/wy＝兩條路的寬）
+                const n = Math.max(3, Math.floor((Math.min(wx, wy) - 2) / 2.1));
+                for (let q = 0; q < n; q++) {
+                    const ox = 1.2 + q * (wx - 2.4) / n, oy = 1.2 + q * (wy - 2.4) / n;
+                    zebra += R4(cx0 + ox, cy0 - 2.6, cx0 + ox + 1.1, cy0 - 0.4) + R4(cx0 + ox, cy0 + wy + 0.4, cx0 + ox + 1.1, cy0 + wy + 2.6) + R4(cx0 - 2.6, cy0 + oy, cx0 - 0.4, cy0 + oy + 1.1) + R4(cx0 + wx + 0.4, cy0 + oy, cx0 + wx + 2.6, cy0 + oy + 1.1);
+                }
+            },
+            curve(pts, w, closed, major) {   // 彎路：中心線 pts、寬 w
+                const L = offsetLine(pts, w / 2, closed), Rr = offsetLine(pts, -w / 2, closed);
+                const d = closed ? `M${L.map(p => S.P(p[0], p[1], 0)).join('L')}ZM${Rr.slice().reverse().map(p => S.P(p[0], p[1], 0)).join('L')}Z` : `M${L.concat(Rr.slice().reverse()).map(p => S.P(p[0], p[1], 0)).join('L')}Z`;
+                S.add('road', `<path d="${d}" fill="${g(PAL.asphalt)}" fill-rule="evenodd"/>`);
+                if (S.lamps) S.add('lamp', `<path d="${d}" fill="none" stroke="#ffd58c" stroke-width="${f1(0.9 * cam.s)}" stroke-opacity="${0.55 * S.lamps}"/>`);
+                let s = '';
+                for (const p of alongPts(closed ? pts.concat([pts[0]]) : pts, 6, 1)) { const nx = -p.dy * 0.25, ny = p.dx * 0.25, ex = p.dx * 3, ey = p.dy * 3; s += S.dpath([[p.x + nx, p.y + ny, 0], [p.x + ex + nx, p.y + ey + ny, 0], [p.x + ex - nx, p.y + ey - ny, 0], [p.x - nx, p.y - ny, 0]]); }
+                if (major) dash += s; else dashN += s;
+                return [L, Rr];
+            },
+            lamp(x, y) { lamps.push([x, y]); },
+            flush() {
+                S.add('road', `<path d="${asph}" fill="${g(PAL.asphalt)}"/>`);
+                // 夜裡路面沿邊一條暖光（路燈照的），比一圈圈光斑自然
+                // 全城（S.cityGlow）遠看要看得出一條條暖色的路網：外面寬淡光＋裡面一條亮線；進區照原本那層淡光
+                // 夜裡路邊一條細的暖線（不畫外面那圈淡光：糊）
+                if (S.lamps) S.add('lamp', `<path d="${asph}" fill="none" stroke="#ffd58c" stroke-width="${f1(0.7 * cam.s)}" stroke-opacity="${0.55 * S.lamps}"/>`);
+                const lc = S.night ? '#cfd2cc' : g(PAL.line);
+                if (dash) S.add('mark', `<path d="${dash}" fill="${lc}"/>`);
+                if (dashN) S.add('mark', `<path d="${dashN}" fill="${lc}"/>`, 'n');
+                if (zebra) S.add('mark', `<path d="${zebra}" fill="${lc}"/>`, 'n');
+                if (!lamps.length) return;
+                let pool = '', dot = '', pole = '';
+                const s = cam.s;
+                for (const [x, y] of lamps) {
+                    const q = cam.pr(x, y, 0), t = cam.pr(x, y, 4.4), r = 3.6 * s;
+                    pool += `M${f1(q[0] - r)},${f1(q[1])}a${f1(r)},${f1(r * cam.sP)} 0 1,0 ${f1(2 * r)},0a${f1(r)},${f1(r * cam.sP)} 0 1,0 ${f1(-2 * r)},0`;
+                    dot += `M${f1(t[0] - 0.5 * s)},${f1(t[1])}a${f1(0.5 * s)},${f1(0.5 * s)} 0 1,0 ${f1(s)},0a${f1(0.5 * s)},${f1(0.5 * s)} 0 1,0 ${f1(-s)},0`;
+                    pole += `M${f1(q[0])},${f1(q[1])}L${f1(t[0])},${f1(t[1])}`;
+                }
+                // 燈桿和燈頭跟樓一起照深度排（以前畫在最上層，樓後面的燈會浮在牆上）
+                const dotC = S.lamps ? '#fff0c4' : g('#eef1f3'), poleC = S.lamps ? '#262b36' : g('#5d6470');
+                for (const [x, y] of lamps) {
+                    const q = cam.pr(x, y, 0), t = cam.pr(x, y, 4.4), r = 0.5 * s, dp = `M${f1(t[0] - r)},${f1(t[1])}a${f1(r)},${f1(r)} 0 1,0 ${f1(2 * r)},0a${f1(r)},${f1(r)} 0 1,0 ${f1(-2 * r)},0`;
+                    const dd = cam.depth(x, y) + 0.02;
+                    S.obj(dd, `<path d="M${f1(q[0])},${f1(q[1])}L${f1(t[0])},${f1(t[1])}${dp}" fill="${dotC}" stroke="${poleC}" stroke-width="${f1(0.24 * s)}" stroke-opacity="1"/>`, 'n');
+                    if (S.lamps) S.obj(dd, `<path d="${dp}" fill="${dotC}" stroke="none"/>`, 'f');
+                }
+            },
+        };
+        return api;
+    }
+
+    // ================================================================
+    // 全城總覽
+    // ================================================================
+    //   地形照舊全城圖的構圖（圖上的點換回地面座標）：主島（C 西北、B 西、A 填海金融區、E 西南舊城、F 東南港）、
+    //   東北的 D 半島（山坡宅邸）、右邊浮在海上的 G 天城；A 到 D、D 到 G 有空軌。街廓、路寬、房子跟 LAB 同一個比例。
+    const CW0 = 1774, CH0 = 887;   // 描點用的座標系（ISLAND、PENINSULA、各處描的點都照這張）
+    // 畫布四周多留一圈海：D 半島整座畫得完、拖到邊也只看到海（描點的座標不變，鏡頭整個平移）
+    const ML = 40, MT = 230, MR = 250, MB = 40, CW = CW0 + ML + MR, CH = CH0 + MT + MB;
+    const ISLAND = [[205, 172], [268, 140], [345, 114], [432, 104], [520, 110], [585, 130], [640, 158], [690, 196], [720, 250], [735, 330], [748, 400], [790, 450], [860, 488], [940, 512], [1030, 540], [1120, 566], [1185, 588], [1215, 640], [1195, 705], [1140, 762], [1060, 800], [965, 826], [880, 800], [815, 778], [740, 790], [640, 800], [540, 828], [440, 818], [345, 805], [262, 790], [190, 752], [118, 700], [74, 640], [52, 566], [44, 480], [58, 410], [92, 352], [118, 296], [140, 246], [170, 204]];
+    const PENINSULA = [[1190, 160], [1238, 128], [1300, 98], [1372, 66], [1440, 34], [1500, 8], [1572, -28], [1650, -82], [1740, -118], [1840, -122], [1922, -84], [1966, -12], [1972, 72], [1948, 150], [1890, 206], [1812, 230], [1738, 238], [1676, 270], [1600, 306], [1520, 330], [1440, 344], [1372, 372], [1312, 372], [1270, 340], [1236, 292], [1212, 236]];
+    const REGION = {
+        C: [[190, 170], [330, 112], [470, 100], [600, 132], [660, 210], [600, 290], [470, 300], [300, 305], [150, 290], [120, 230]],
+        B: [[100, 290], [300, 305], [470, 300], [620, 290], [700, 340], [700, 440], [600, 480], [430, 500], [250, 500], [110, 470], [60, 400]],
+        E: [[60, 470], [250, 500], [430, 500], [600, 480], [700, 470], [770, 540], [760, 650], [720, 790], [540, 830], [340, 810], [190, 760], [90, 690]],
+        F: [[700, 470], [790, 452], [900, 500], [1200, 580], [1240, 700], [1160, 790], [970, 840], [770, 790], [760, 650], [770, 540]],
+    };
+    const BW = 84, BD = 44;
+    const wx = k => (((k % 4) + 4) % 4 === 0 ? 15 : 9), wy = j => (((j % 3) + 3) % 3 === 0 ? 15 : 9);
+
+    function paintCity(opt) {
+        opt = opt || {};
+        const time = GRADE[opt.time] ? opt.time : 'day';
+        const cam = makeCam(30, 42, 1, ML, MT);
+        const S = makeScene(cam, time), k = Kit(S), g = c => S.g(c);
+        S.ow = 0.2; S.cityGlow = true;
+        if (S.night) S.G = Object.assign({}, S.G, { lit: 0.58 });   // 全城遠看：窗多亮一些
+        const R = rngOf(hashStr('aurealis-city-v2'));
+        const B = Blocks(S, k, R), RD = Roads(S, k);
+        const pick = arr => arr[Math.floor(R() * arr.length)];
+        const W2 = p => cam.inv(p[0] + ML, p[1] + MT);   // 描點座標 → 世界
+        const N2 = (x, y) => [(x * CW0 + ML) / CW, (y * CH0 + MT) / CH];   // 舊畫布的 0～1 → 新畫布的 0～1
+        const live = { cars: [], boats: [], beacons: [], water: [], fountain: null };
+        const pinAt = {};
+        const toR = (x, y, z) => { const q = cam.pr(x, y, z); return [q[0] / CW, q[1] / CH]; };
+        const tipBeacon = (c, r, sp) => (x, y, z) => { const q = toR(x, y, z); live.beacons.push({ x: Math.round(q[0] * 1e4) / 1e4, y: Math.round(q[1] * 1e4) / 1e4, c, r, sp, ph: live.beacons.length * 0.7 }); };
+
+        // ---------- 海岸線：描的點再細分、中點推一點（固定亂數），平滑 ----------
+        const rough = (pts, amp, seed) => { const r = rngOf(hashStr(seed)); let a = pts; for (let it = 0; it < 3; it++) { const o = []; for (let i = 0; i < a.length; i++) { const p = a[i], q = a[(i + 1) % a.length], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, m = (r() - 0.5) * amp * (it === 0 ? 1 : it === 1 ? 0.55 : 0.3) * Math.min(1, l / 40); o.push(p, [(p[0] + q[0]) / 2 - dy / l * m, (p[1] + q[1]) / 2 + dx / l * m]); } a = o; } return a; };
+        // ---------- 格子：路中心線 ----------
+        const xs = {}, ys = {};
+        { xs[0] = 0; for (let k2 = 0; k2 < 40; k2++) xs[k2 + 1] = xs[k2] + wx(k2) / 2 + BW + wx(k2 + 1) / 2; for (let k2 = 0; k2 > -40; k2--) xs[k2 - 1] = xs[k2] - wx(k2) / 2 - BW - wx(k2 - 1) / 2; }
+        { ys[0] = 0; for (let j = 0; j < 40; j++) ys[j + 1] = ys[j] + wy(j) / 2 + BD + wy(j + 1) / 2; for (let j = 0; j > -40; j--) ys[j - 1] = ys[j] - wy(j) / 2 - BD - wy(j - 1) / 2; }
+        const cellRect = (i, j) => ({ x0: xs[i] + wx(i) / 2, x1: xs[i + 1] - wx(i + 1) / 2, y0: ys[j] + wy(j) / 2, y1: ys[j + 1] - wy(j + 1) / 2 });
+        const aC = W2([840, 300]), fC = W2([1030, 660]);
+        const inA = (cx, cy) => Math.abs(cx - aC[0]) < 150 && Math.abs(cy - aC[1]) < 82;
+        // A 填海平台：先照格子算出那塊地，島的輪廓再繞過它（平台跟島連成一塊、只有朝海那兩邊是直的岸壁）
+        const A = (() => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = -30; i < 30; i++) for (let j = -30; j < 30; j++) { const r = cellRect(i, j); if (!inA((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)) continue; x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i + 1]); y0 = Math.min(y0, ys[j]); y1 = Math.max(y1, ys[j + 1]); } return { x0: x0 - wx(0) / 2 - 3, x1: x1 + wx(0) / 2 + 3, y0: y0 - 10, y1: y1 + 10 }; })();
+        const island = (() => {
+            const base = smooth(rough(ISLAND, 40, 'isl').map(W2), true, 3);
+            const near = (x, y) => { let bi = 0, bd = 1e9; base.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; bi = i; } }); return bi; };
+            const i1 = near(A.x0, A.y0), i2 = near(A.x1, A.y1);
+            if (i2 <= i1) return base;
+            return base.slice(0, i1 + 1).concat([[A.x0 + 4, A.y0], [A.x1, A.y0], [A.x1, A.y1]], base.slice(i2));
+        })();
+        const pen = smooth(rough(PENINSULA, 30, 'pen').map(W2), true, 3);
+        const IN = area(offsetLine(island, 10, true)) * Math.sign(area(island)) < Math.abs(area(island)) ? 1 : -1;   // 往內是 +d 還是 −d
+        const inward = (poly, d) => offsetLine(poly, IN * d, true);
+
+        const ringC = inward(island, 13);   // 環島路中心線
+        const inRing = mask(ringC, 3), inIsl = mask(island, 2);
+        const deepIn = (x, y, m) => inIsl(x, y) && [[m, 0], [-m, 0], [0, m], [0, -m], [m * 0.7, m * 0.7], [-m * 0.7, -m * 0.7], [m * 0.7, -m * 0.7], [-m * 0.7, m * 0.7]].every(([a, b]) => inIsl(x + a, y + b));
+        const regionOf = (x, y) => { const q0 = cam.pr(x, y, 0), q = [q0[0] - ML, q0[1] - MT]; for (const id of ['F', 'C', 'B', 'E']) if (pip(q, REGION[id])) return id; return null; };
+        const cells = new Map();
+        for (let i = -30; i < 30; i++) for (let j = -30; j < 30; j++) {
+            const r = cellRect(i, j), cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+            if (cx < -300 || cx > 2600 || cy < -1000 || cy > 1300) continue;
+            let d = null;
+            let port = false;
+            if (inA(cx, cy)) { d = 'A'; port = true; }
+            else if (Math.abs(cx - fC[0]) < 165 && Math.abs(cy - fC[1]) < 70) { d = 'F'; port = true; }
+            else if ([[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].every(p => deepIn(p[0], p[1], 20))) d = regionOf(cx, cy);
+            if (d) cells.set(i + ',' + j, Object.assign({ i, j, d, cx, cy, port }, r));
+        }
+        // A 平台、F 港區的地：那幾格外擴到路外一點（直的海堤）
+        const landRect = id => { const cs = [...cells.values()].filter(c => c.d === id && c.port); return { x0: Math.min(...cs.map(c => xs[c.i])) - wx(0) / 2 - 3, x1: Math.max(...cs.map(c => xs[c.i + 1])) + wx(0) / 2 + 3, y0: Math.min(...cs.map(c => ys[c.j])) - 10, y1: Math.max(...cs.map(c => ys[c.j + 1])) + 10 }; };
+        const F = landRect('F');
+        const piers = [];
+        for (let q = 0; q < 3; q++) { const y = F.y0 + 14 + q * 38; piers.push({ x0: F.x1 - 4, x1: F.x1 + 62 + (q % 2) * 18, y0: y, y1: y + 12 }); }
+        const rectPoly = r => [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]];
+        const onLand = (x, y) => inIsl(x, y) || (x > A.x0 && x < A.x1 && y > A.y0 && y < A.y1) || (x > F.x0 && x < F.x1 && y > F.y0 && y < F.y1) || piers.some(p => x > p.x0 && x < p.x1 && y > p.y0 && y < p.y1);
+
+        // ---------- 海 ----------
+        const WC = WATER[time];
+        S.defs.push(`<linearGradient id="cw" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="${WC[2]}"/><stop offset=".5" stop-color="${WC[0]}"/><stop offset="1" stop-color="${WC[1]}"/></linearGradient>`);
+        let bg = `<rect x="-40" y="-40" width="${CW + 80}" height="${CH + 80}" fill="url(#cw)"/>`;
+        if (!S.night) bg += `<ellipse cx="${1420 + ML}" cy="${660 + MT}" rx="430" ry="160" fill="${WC[2]}" opacity=".16"/><ellipse cx="${320 + ML}" cy="${50 + MT}" rx="380" ry="80" fill="${WC[2]}" opacity=".12"/>`;   // 夜裡海面一片平的，不放淡色反光塊
+
+        // ---------- 海岸：浪花、岩壁兩層、沙灘一條（寬窄不一）、草地；岩石一顆顆 ----------
+        const ring = (poly, z) => S.dpath(poly.map(p => [p[0], p[1], z]));
+        const foam = S.night ? 'rgba(160,200,235,.35)' : 'rgba(255,255,255,.6)';
+        const sandIn = (poly, seed) => { const r = rngOf(hashStr(seed)); let ph = r() * 6; return poly.map((p, i, a) => { ph += 0.13; const w = 2.5 + 3.5 * (0.5 + 0.5 * Math.sin(ph + Math.sin(ph * 0.37) * 2)); const q = offsetLine([a[(i - 1 + a.length) % a.length], p, a[(i + 1) % a.length]], IN * w, false)[1]; return q; }); };
+        let coast = '';
+        for (const p of [island, pen]) coast += `<path d="${ring(p, -10)}" fill="${g(PAL.rockDk)}" stroke="${foam}" stroke-width="1.5"/><path d="${ring(p, -5)}" fill="${g(PAL.rock)}"/>`;
+        // A、F：直的岸壁（朝海那幾面看得到；朝島那面被島的地蓋掉）
+        for (const r of [A, F].concat(piers)) coast += `<path d="${ring(rectPoly(r), -10)}" fill="${g(PAL.seawallDk)}" stroke="${foam}" stroke-width="1.2"/><path d="${ring(rectPoly(r), -5)}" fill="${g(PAL.seawall)}"/>`;
+        coast += `<path d="${ring(island, 0)}" fill="${g(PAL.sand)}"/><path d="${ring(sandIn(island, 'si'), 0)}" fill="${g(PAL.grass)}"/>`;
+        coast += `<path d="${ring(pen, 0)}" fill="${g(PAL.rock)}"/><path d="${ring(sandIn(pen, 'sp'), 0)}" fill="${g('#6f9e4c')}"/>`;   // D：岩岸（沒有沙灘），草色深一點
+        coast += `<path d="${ring(rectPoly(A), 0)}" fill="${g(PAL.plaza)}"/><path d="${ring(rectPoly(F), 0)}" fill="${g('#d3cfc5')}"/>`;
+        for (const r of piers) coast += `<path d="${ring(rectPoly(r), 0)}" fill="${g('#cdc8bd')}"/>`;
+        // 海邊的岩石：沿岸外一顆顆（併一條 path）
+        {
+            let rocks = '', rr = rngOf(hashStr('rocks'));
+            for (const p of alongPts(offsetLine(island, -IN * 1.5, true).concat([island[0]]), 7)) {
+                if (rr() < 0.55) continue;
+                const q = cam.pr(p.x, p.y, -9), r = 1 + rr() * 1.6;
+                rocks += `M${f1(q[0] - r)},${f1(q[1])}a${f1(r)},${f1(r * 0.6)} 0 1,0 ${f1(2 * r)},0a${f1(r)},${f1(r * 0.6)} 0 1,0 ${f1(-2 * r)},0`;
+            }
+            coast += `<path d="${rocks}" fill="${g('#a39b8b')}" stroke="${g(PAL.rockDk)}" stroke-width=".3"/>`;
+        }
+        S.add('ground', coast);
+
+        // 木棧橋＋小船：沙灘那幾段伸進海裡
+        {
+            const spots = [[120, 610], [330, 800], [610, 806], [300, 132]];
+            for (const sp of spots) {
+                const w = W2(sp);
+                let best = null, bd = 1e9;
+                for (let i = 0; i < island.length; i++) { const d = Math.hypot(island[i][0] - w[0], island[i][1] - w[1]); if (d < bd) { bd = d; best = i; } }
+                const a = island[(best - 2 + island.length) % island.length], c = island[(best + 2) % island.length], p = island[best];
+                const tx = c[0] - a[0], ty = c[1] - a[1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl * -IN, ny = tx / tl * -IN;   // 往海那邊
+                const L0 = -3, L1 = 20, hw = 1.2, ux = tx / tl, uy = ty / tl;
+                const quad = [[p[0] + nx * L0 - ux * hw, p[1] + ny * L0 - uy * hw, -1], [p[0] + nx * L1 - ux * hw, p[1] + ny * L1 - uy * hw, -1], [p[0] + nx * L1 + ux * hw, p[1] + ny * L1 + uy * hw, -1], [p[0] + nx * L0 + ux * hw, p[1] + ny * L0 + uy * hw, -1]];
+                S.obj(cam.depth(p[0] + nx * 10, p[1] + ny * 10) - 200, S.poly(quad, g('#b08b62')));
+                const bt = cam.pr(p[0] + nx * 17 + ux * 4, p[1] + ny * 17 + uy * 4, -9);
+                S.add('ground', `<ellipse cx="${f1(bt[0])}" cy="${f1(bt[1])}" rx="3.2" ry="1.3" fill="${g('#f6f4ee')}" stroke="${g('#7d8794')}" stroke-width=".3"/>`);
+            }
+        }
+
+        // ---------- D 半島：一層層的坡，路沿著坡繞 ----------
+        const TZ = 13;   // 坡一層多高
+        const terraces = [pen];
+        for (let i = 1; i <= 3; i++) terraces.push(inward(terraces[i - 1], i === 1 ? 30 : 26));
+        {
+            let s = '';
+            for (let i = 1; i < terraces.length; i++) {
+                const z = i * TZ, hc = PAL.hill[Math.min(2, i - 1)];
+                // 坡面是米白石砌的擋土牆（上下兩道暗縫），頂面是深綠的坡地
+                s += `<path d="${ring(terraces[i], z - TZ)}" fill="${g('#b9ad95')}"/><path d="${ring(terraces[i], z - TZ * 0.62)}" fill="${g('#cfc4ab')}"/><path d="${ring(terraces[i], z - TZ * 0.3)}" fill="${g('#ddd3bc')}"/><path d="${ring(terraces[i], z)}" fill="${g(mix(hc, '#c4dc80', 0.1 + 0.14 * i))}"/><path d="${ring(terraces[i], z)}" fill="none" stroke="${g(mix(hc, '#eef2b0', 0.55))}" stroke-width="1.6" stroke-linejoin="round"/>`;
+            }
+            S.add('ground', s);
+        }
+        const inFrame = (x, y, z) => { const q = cam.pr(x, y, z); return q[0] < CW + 30 && q[1] > -30; };
+        const penRoads = [inward(pen, 15), inward(terraces[1], 13), inward(terraces[2], 12)].map((rd, i) => rd.filter(p => inFrame(p[0], p[1], i * TZ)));
+        penRoads.forEach((rd, i) => {
+            const L = offsetLine(rd, 4.2, false), Rr = offsetLine(rd, -4.2, false);
+            S.add('ground', `<path d="M${L.concat(Rr.slice().reverse()).map(p => S.P(p[0], p[1], i * TZ + 0.1)).join('L')}Z" fill="${g(PAL.asphalt)}"/>`);
+            let s = '';
+            for (const p of alongPts(rd, 6, 1)) { const nx = -p.dy * 0.25, ny = p.dx * 0.25; s += S.dpath([[p.x + nx, p.y + ny, i * TZ + 0.1], [p.x + p.dx * 3 + nx, p.y + p.dy * 3 + ny, i * TZ + 0.1], [p.x + p.dx * 3 - nx, p.y + p.dy * 3 - ny, i * TZ + 0.1], [p.x - nx, p.y - ny, i * TZ + 0.1]]); }
+            S.add('mark', `<path d="${s}" fill="${S.night ? '#cfd2cc' : g(PAL.line)}"/>`, 'n');
+            if (S.lamps) { S.add('lamp', `<path d="M${rd.map(p => S.P(p[0], p[1], i * TZ)).join('L')}" fill="none" stroke="#ffd58c" stroke-width="0.7" stroke-opacity="${0.55 * S.lamps}" stroke-linejoin="round"/>`); let dd = ''; for (const p of alongPts(rd, 16)) { const q = cam.pr(p.x - p.dy * 4.6, p.y + p.dx * 4.6, i * TZ + 4); dd += `M${f1(q[0] - 0.5)},${f1(q[1])}a.5,.5 0 1,0 1,0a.5,.5 0 1,0 -1,0`; } S.add('top', `<path d="${dd}" fill="#fff0c4"/>`); }
+        });
+
+        // ---------- 地標 ----------
+        const take = (img, kind, pred) => { const w = W2(img); let best = null, bd = 1e9; for (const c of cells.values()) { if (c.taken || (pred && !pred(c))) continue; const d = Math.hypot(c.cx - w[0], c.cy - w[1]); if (d < bd) { bd = d; best = c; } } if (best) best.taken = kind; return best; };
+        const takeBig = (img, kind, id) => {   // 同區相鄰四格併成一塊（中間的路不畫）
+            const w = W2(img); let best = null, bd = 1e9;
+            for (const c of cells.values()) {
+                if (c.d !== id || c.taken) continue;
+                const n = [[1, 0], [0, 1], [1, 1]].map(([a, b]) => cells.get((c.i + a) + ',' + (c.j + b)));
+                if (!n.every(x => x && x.d === id && !x.taken)) continue;
+                const d = Math.hypot(xs[c.i + 1] - w[0], ys[c.j + 1] - w[1]);
+                if (d < bd) { bd = d; best = [c].concat(n); }
+            }
+            if (!best) return null;
+            best.forEach(c => { c.taken = kind; c.merged = true; });
+            const r = { x0: best[0].x0, y0: best[0].y0, x1: best[3].x1, y1: best[3].y1, cells: best };
+            r.cx = (r.x0 + r.x1) / 2; r.cy = (r.y0 + r.y1) / 2;
+            return r;
+        };
+        // B：路克薩巨蛋（四格併一塊、外面一圈圓環路）、NOVA 環形百貨
+        const luxa = takeBig([300, 400], 'luxa', 'B');
+        const nova = take([510, 430], 'nova', c => c.d === 'B');
+        // C：噴泉公園、公民廳（口字樓＋圓頂）、醫院
+        const fount = take([352, 232], 'fountain', c => c.d === 'C');
+        const hall = take([450, 170], 'hall', c => c.d === 'C');
+        const hosp = take([520, 250], 'hosp', c => c.d === 'C');
+        // E：殘塔、錯位圓頂
+        const ruin = take([330, 600], 'ruin', c => c.d === 'E');
+        const odd = take([505, 610], 'odd', c => c.d === 'E');
+        // A：日耀尖塔、總部、金融塔、轉運站
+        const spire = take([810, 255], 'spire', c => c.d === 'A');
+        const hq = take([900, 250], 'hq', c => c.d === 'A');
+        const orion = take([745, 320], 'orion', c => c.d === 'A');
+        const hub = take([935, 360], 'hub', c => c.d === 'A');
+
+        // ---------- 路：每一格從路中心到路中心鋪柏油；相鄰兩格之間畫中線 ----------
+        // 舊城兩條彎彎曲曲的老街（不照格子走）：路經過的那幾格不放房子，留給路和路邊的樹
+        const oldStreets = [[[95, 575], [220, 610], [330, 655], [450, 690], [560, 745], [680, 770]], [[300, 505], [345, 575], [318, 650], [352, 730], [330, 800]]].map(l => smooth(l.map(W2), false, 8));
+        const nearCurve = (x, y, m) => oldStreets.some(l => l.some(p => Math.abs(p[0] - x) < m && Math.abs(p[1] - y) < m && Math.hypot(p[0] - x, p[1] - y) < m));
+        for (const [key, c] of cells) {
+            if (c.taken || c.d === 'A' || c.d === 'F') continue;
+            const pts = [[c.x0, c.y0], [c.x1, c.y0], [c.x1, c.y1], [c.x0, c.y1], [c.cx, c.cy], [c.cx, c.y0], [c.cx, c.y1], [c.x0, c.cy], [c.x1, c.cy]];
+            if (oldStreets.some(l => l.some(p => p[0] > c.x0 - 8 && p[0] < c.x1 + 8 && p[1] > c.y0 - 8 && p[1] < c.y1 + 8))) cells.delete(key);
+        }
+        // 大一點的公園：C 一座、E 一座（四格併一塊）
+        const cpark = takeBig([430, 215], 'cpark', 'C'), epark = takeBig([610, 700], 'epark', 'E');
+        const blocks = [...cells.values()];
+        for (const c of blocks) {
+            if (c.taken === 'luxa') continue;   // 巨蛋那四格：廣場鋪在地上、圓環路蓋在上面
+            RD.rect(xs[c.i], ys[c.j], xs[c.i + 1], ys[c.j + 1]);
+            const L = cells.get((c.i - 1) + ',' + c.j), T = cells.get(c.i + ',' + (c.j - 1));
+            if (L && !(c.merged && L.merged && c.taken === L.taken)) RD.dashes('y', xs[c.i], ys[c.j], ys[c.j + 1], wx(c.i) === 15);
+            if (T && !(c.merged && T.merged && c.taken === T.taken)) RD.dashes('x', ys[c.j], xs[c.i], xs[c.i + 1], wy(c.j) === 15);
+            if (wx(c.i) === 15 && wy(c.j) === 15 && L && T && cells.get((c.i - 1) + ',' + (c.j - 1))) RD.zebra(xs[c.i] - 7.5, ys[c.j] - 7.5, 15, 15);
+            if (R() < 0.7) RD.lamp(c.x0 - 1.5, c.y1 + 1.5);
+            if (R() < 0.5) RD.lamp(c.x1 + 1.5, (c.y0 + c.y1) / 2);
+        }
+        // 併起來的大塊：中間的路蓋回地面（巨蛋廣場）
+        // 大路往外接到環島路：沿大路走，在環島路裡面的那幾段鋪路、畫線
+        const arterialRuns = [];
+        for (let i = -30; i < 30; i++) if (wx(i) === 15) {
+            const x = xs[i]; let run = null;
+            for (let y = -1000; y <= 1300; y += 4) {
+                const ok = inRing(x, y) && !(x > A.x0 - 2 && x < A.x1 + 2 && y > A.y0 && y < A.y1);
+                if (ok && !run) run = [y, y]; else if (ok) run[1] = y; else if (run) { if (run[1] - run[0] > 30) arterialRuns.push(['y', x, run[0] - 4, run[1] + 4]); run = null; }
+            }
+        }
+        for (let j = -30; j < 30; j++) if (wy(j) === 15) {
+            const y = ys[j]; let run = null;
+            for (let x = -300; x <= 2600; x += 4) {
+                const ok = inRing(x, y) && !(x > A.x0 && x < A.x1 && y > A.y0 - 2 && y < A.y1 + 2);
+                if (ok && !run) run = [x, x]; else if (ok) run[1] = x; else if (run) { if (run[1] - run[0] > 30) arterialRuns.push(['x', y, run[0] - 4, run[1] + 4]); run = null; }
+            }
+        }
+        for (const [ax, c, a, b] of arterialRuns) {
+            if (ax === 'y') RD.rect(c - 7.5, a, c + 7.5, b); else RD.rect(a, c - 7.5, b, c + 7.5);
+            RD.dashes(ax === 'y' ? 'y' : 'x', c, a, b, true);
+            for (let t = a + 10; t < b - 5; t += 22) RD.lamp(ax === 'y' ? c + 8.5 : t, ax === 'y' ? t : c + 8.5);
+        }
+        // 環島路（彎的）＋兩邊行道樹
+        RD.curve(ringC, 9, true, true);
+        for (const l of oldStreets) { const lr = l.filter(p => onLand(p[0], p[1])); if (lr.length > 4) { RD.curve(lr, 11, false, true); for (const p of alongPts(lr, 16, 4)) RD.lamp(p.x - p.dy * 7, p.y + p.dx * 7); } }
+        for (const p of alongPts(ringC.concat([ringC[0]]), 20, 5)) RD.lamp(p.x - p.dy * 5.5 * IN, p.y + p.dx * 5.5 * IN);
+        // 巨蛋外的圓環路
+        if (luxa) {
+            const rr = 44, cc = []; for (let q = 0; q < 48; q++) { const t = q / 48 * Math.PI * 2; cc.push([luxa.cx + Math.cos(t) * rr, luxa.cy + Math.sin(t) * rr * 0.72]); }
+            RD.curve(cc, 8, true, true);
+            for (const p of alongPts(cc.concat([cc[0]]), 14)) RD.lamp(p.x - p.dy * 5, p.y + p.dx * 5);
+        }
+        RD.flush();
+
+        // ---------- 海岸帶的樹：環島路兩邊一排、海邊零散、空地一片片 ----------
+        {
+            const list = [], rr = rngOf(hashStr('coastTrees'));
+            for (const off of [7, -7]) for (const p of alongPts(offsetLine(ringC, IN * off, true), 6.5, rr() * 3)) {
+                const x = p.x, y = p.y;
+                if (!onLand(x, y) || (x > A.x0 - 3 && x < A.x1 + 3 && y > A.y0 - 3 && y < A.y1 + 3) || (x > F.x0 - 3 && x < F.x1 + 3 && y > F.y0 - 3 && y < F.y1 + 3)) continue;
+                if (rr() < 0.15) continue;
+                list.push({ x, y, r: 2.1 + rr() * 0.6 });
+            }
+            // 海和環島路之間、環島路和街廓之間的空地：一片片樹林（照 5 的格子撒、抖一點）
+            const nearRoad = (x, y) => arterialRuns.some(([ax, c, a2, b2]) => ax === 'y' ? Math.abs(x - c) < 10 && y > a2 && y < b2 : Math.abs(y - c) < 10 && x > a2 && x < b2);
+            const ringSet = new Set(ringC.map(p => Math.floor(p[0] / 12) + ',' + Math.floor(p[1] / 12)));
+            const nearRing = (x, y) => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (ringSet.has((Math.floor(x / 12) + dx) + ',' + (Math.floor(y / 12) + dy))) { return ringC.some(p => Math.abs(p[0] - x) < 9.5 && Math.abs(p[1] - y) < 9.5); } return false; };
+            const bx = island.map(p => p[0]), by = island.map(p => p[1]);
+            const idx = (arr, v) => { for (let q = -30; q < 30; q++) if (v >= arr[q] && v < arr[q + 1]) return q; return -99; };
+            const blockAt = (x, y) => { for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (cells.has(idx(xs, x + dx) + ',' + idx(ys, y + dy))) return true; return false; };
+            for (let x = Math.min(...bx); x < Math.max(...bx); x += 5.2) for (let y = Math.min(...by); y < Math.max(...by); y += 5.2) {
+                if (rr() < 0.22) continue;
+                const tx = x + (rr() - 0.5) * 2.6, ty = y + (rr() - 0.5) * 2.6;
+                if (!deepIn(tx, ty, 6.5)) continue;
+                if (tx > A.x0 - 4 && tx < A.x1 + 4 && ty > A.y0 - 4 && ty < A.y1 + 4) continue;
+                if (tx > F.x0 - 4 && tx < F.x1 + 4 && ty > F.y0 - 4 && ty < F.y1 + 4) continue;
+                if (nearRing(tx, ty) || nearRoad(tx, ty) || blockAt(tx, ty) || nearCurve(tx, ty, 9)) continue;
+                list.push({ x: tx, y: ty, r: 2.2 + rr() * 1, kind: rr() < 0.22 ? 'conifer' : 'round' });
+            }
+            k.trees(list, 34);
+        }
+
+        // ---------- 各區的街廓 ----------
+        for (const c of blocks) {
+            if (c.taken) continue;
+            const T = DIST[c.d], r = R();
+            if (c.d === 'E') { if (r < 0.07) B.park(c); else if (r < 0.15) B.apts(c, T); else if (r < 0.5) { const m = (c.x0 + c.x1) / 2; B.homes({ x0: c.x0, y0: c.y0, x1: m - 3.5, y1: c.y1 }, T); B.homes({ x0: m + 3.5, y0: c.y0, x1: c.x1, y1: c.y1 }, T); } else B.homes(c, T); }
+            else if (c.d === 'C') { if (r < 0.2) B.park(c); else if (r < 0.5) B.courtyard(c, T); else if (r < 0.62) B.apts(c, T); else B.homes(c, T); }
+            else if (c.d === 'B') { if (r < 0.08) B.park(c); else if (r < 0.62) B.fun(c, T); else if (r < 0.78) B.apts(c, T, { h: 16 }); else B.homes(c, T); }
+            else if (c.d === 'A') B.offices(c, T, { hmin: 34, hmax: 95, towerP: 0.82, parkP: 0.08 });
+            else if (c.d === 'F') {
+                const i = B.base(c, 'concrete');
+                if (r < 0.45) B.containers(i.x0 + 2, i.y0 + 2, i.x1 - 2, i.y1 - 2, T);
+                else { const mid = (i.x0 + i.x1) / 2; B.obj((i.x0 + mid) / 2, (i.y0 + i.y1) / 2, B.warehouse(i.x0 + 2, i.y0 + 3, mid - 2, i.y1 - 3, T)); if (R() < 0.6) B.obj((mid + i.x1) / 2, (i.y0 + i.y1) / 2, B.warehouse(mid + 2, i.y0 + 3, i.x1 - 2, i.y1 - 3, T)); else B.containers(mid + 2, i.y0 + 2, i.x1 - 2, i.y1 - 2, T); }
+            }
+        }
+        // 大路兩側的行道樹（LAB：固定間距 11，種在人行道上）
+        for (const c of blocks) {
+            if (c.d === 'F' || c.d === 'A' || c.merged) continue;
+            const T = [];
+            if (wx(c.i) === 15) for (const p of alongPts([[c.x0 + 1.4, c.y0 + 3], [c.x0 + 1.4, c.y1 - 3]], 11)) T.push({ x: p.x, y: p.y, r: 2.1 });
+            if (wx(c.i + 1) === 15) for (const p of alongPts([[c.x1 - 1.4, c.y0 + 3], [c.x1 - 1.4, c.y1 - 3]], 11)) T.push({ x: p.x, y: p.y, r: 2.1 });
+            if (wy(c.j) === 15) for (const p of alongPts([[c.x0 + 3, c.y0 + 1.4], [c.x1 - 3, c.y0 + 1.4]], 11)) T.push({ x: p.x, y: p.y, r: 2.1 });
+            if (wy(c.j + 1) === 15) for (const p of alongPts([[c.x0 + 3, c.y1 - 1.4], [c.x1 - 3, c.y1 - 1.4]], 11)) T.push({ x: p.x, y: p.y, r: 2.1 });
+            B.trees.push(...T);
+        }
+        for (const pk of [cpark, epark]) if (pk) B.park({ x0: pk.x0, y0: pk.y0, x1: pk.x1, y1: pk.y1 }, { n: 34, big: true });
+        // 地標
+        const glowB = S.night || time === 'dusk';
+        if (luxa) {
+            const i = { x0: luxa.x0, y0: luxa.y0, x1: luxa.x1, y1: luxa.y1 };
+            S.add('ground', `<path d="${S.dpath(k.rect(xs[luxa.cells[0].i] - 2, ys[luxa.cells[0].j] - 2, xs[luxa.cells[3].i + 1] + 2, ys[luxa.cells[3].j + 1] + 2, 0))}" fill="${g(PAL.plaza)}"/>`);
+            // 圓環裡是草地、外面四個角廣場種樹
+            const lawnE = []; for (let q = 0; q < 40; q++) { const t = q / 40 * Math.PI * 2; lawnE.push([luxa.cx + Math.cos(t) * 39.5, luxa.cy + Math.sin(t) * 27.5, 0]); }
+            S.add('lot', `<path d="${S.dpath(lawnE)}" fill="${g(PAL.lawn)}"/>`);
+            for (const [ax, ay] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let q = 0; q < 4; q++) B.trees.push({ x: luxa.cx + ax * (52 + R() * 8), y: luxa.cy + ay * (40 + R() * 4), r: 2.2 });
+            S.obj(cam.depth(luxa.cx, luxa.cy), B.domeShape(luxa.cx, luxa.cy, 30, 8, { glass: glowB ? '#6b55d0' : '#c7cbd8', base: '#e3dbe4', rib: '#ffffff', ribs: 24, flat: 0.62, band: glowB ? '#ff4fb8' : '#c06c84', ribC: glowB ? '#e2b8ff' : null, glow: glowB ? '#b47cff' : null, lw: 0.45 }));
+            for (const [ax, ay] of [[-34, -6], [34, -10], [-28, 18], [30, 20]]) S.obj(cam.depth(luxa.cx + ax, luxa.cy + ay), B.domeShape(luxa.cx + ax, luxa.cy + ay, 5.5, 5, { glass: glowB ? '#5568d8' : '#8fa3c9', base: '#ece4ea', ribs: 8 }));
+            pinAt.B = toR(luxa.cx, luxa.cy, 26);
+        }
+        if (nova) {
+            const i = B.base(nova, 'plaza'), cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2, R1 = 17, R0 = 8;
+            const ringP = (r, z) => { const a = cam.pr(cx, cy, z); return `M${f1(a[0] - r)},${f1(a[1])}a${f1(r)},${f1(r * cam.sP)} 0 1,0 ${f1(2 * r)},0a${f1(r)},${f1(r * cam.sP)} 0 1,0 ${f1(-2 * r)},0`; };
+            const a0 = cam.pr(cx, cy, 0), a1 = cam.pr(cx, cy, 12), ry = R1 * cam.sP;
+            let s = `<path d="M${f1(a0[0] - R1)},${f1(a0[1])}A${R1},${f1(ry)} 0 0 0 ${f1(a0[0] + R1)},${f1(a0[1])}L${f1(a1[0] + R1)},${f1(a1[1])}A${R1},${f1(ry)} 0 0 1 ${f1(a1[0] - R1)},${f1(a1[1])}Z" fill="${g('#efe3ea')}"/>`;
+            for (let fl = 0; fl < 3; fl++) { const za = 1.2 + fl * 3.6, zb = za + 2, p = cam.pr(cx, cy, za), q = cam.pr(cx, cy, zb); s += `<path d="M${f1(p[0] - R1 * 0.99)},${f1(p[1])}A${f1(R1 * 0.99)},${f1(ry * 0.99)} 0 0 0 ${f1(p[0] + R1 * 0.99)},${f1(p[1])}L${f1(q[0] + R1 * 0.99)},${f1(q[1])}A${f1(R1 * 0.99)},${f1(ry * 0.99)} 0 0 1 ${f1(q[0] - R1 * 0.99)},${f1(q[1])}Z" fill="${glowB ? (fl === 1 ? '#ff8ad8' : '#ffd99a') : g('#7f8fb6')}" stroke="none"/>`; }
+            s += `<path d="M${f1(a0[0] + R1 * 0.2)},${f1(a0[1] + ry)}A${R1},${f1(ry)} 0 0 0 ${f1(a0[0] + R1)},${f1(a0[1])}L${f1(a1[0] + R1)},${f1(a1[1])}A${R1},${f1(ry)} 0 0 1 ${f1(a1[0] + R1 * 0.2)},${f1(a1[1] + ry)}Z" fill="rgba(10,20,40,.16)" stroke="none"/>`;
+            s += `<path d="${ringP(R1, 12) + ringP(R0, 12)}" fill="${g('#d8c4d2')}" fill-rule="evenodd"/><path d="${ringP(R0, 3)}" fill="${g(PAL.lawn)}" stroke="none"/><path d="${ringP(R1 - 2, 12.2)}" fill="none" stroke="${glowB ? '#ff4fb8' : g('#b48aa8')}" stroke-width="${glowB ? 1 : 0.5}"/>`;
+            S.obj(cam.depth(cx, cy) + 1, s);
+            k.shadow(cx - R1, cy - R1 * 0.5, cx + R1, cy + R1 * 0.5, 12);
+        }
+        if (fount) { const [cx, cy] = B.park(fount, { fountain: true, n: 5 }); const q = toR(cx, cy, 0); live.fountain = { x: Math.round(q[0] * 1e4) / 1e4, y: Math.round(q[1] * 1e4) / 1e4 }; pinAt.C = toR(cx, cy, 2); }
+        if (hall) { const [cx, cy, h] = B.courtyard(hall, DIST.C, { h: 12 }); S.obj(cam.depth(cx, cy) + 0.3, B.domeShape(cx, cy, 9, 15, { glass: '#a9c1d8', base: '#f3ead8', ribs: 12 })); }
+        if (hosp) {
+            const i = B.base(hosp, 'lawn'), x0 = i.x0 + 6, x1 = i.x1 - 6, y0 = i.y0 + 5, y1 = i.y1 - 8, H = 20;
+            B.obj((x0 + x1) / 2, (y0 + y1) / 2, B.midrise(x0, y0, x1, y1, H, { walls: ['#f7f6f2'], roofs: ['#e8e9ea'], glass: ['#7fa8c8'] }, { wall: '#f7f6f2', roof: '#e3e6e8' }));
+            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            S.obj(cam.depth(cx, cy) + 0.2, S.poly(k.rect(cx - 1.4, cy - 5, cx + 1.4, cy + 5, H + 0.1), '#e04848', ' stroke="none"') + S.poly(k.rect(cx - 5, cy - 1.4, cx + 5, cy + 1.4, H + 0.1), '#e04848', ' stroke="none"'));
+        }
+        if (ruin) { const [cx, cy] = B.clockTower(ruin); pinAt.E = toR(cx, cy, 30); }
+        if (odd) B.dome(odd, { glass: S.night ? '#3f72b8' : '#7fa9cf', ribC: S.night ? '#9fe8ff' : null });
+        // A：平台邊的行道樹、尖塔群
+        const At = DIST.A;
+        if (spire) { B.base(spire, 'pave'); const v = B.tower(spire.cx, spire.cy, 26, 24, 150, { glass: '#4c86bd', tiers: [[1, 0.42], [0.8, 0.36], [0.58, 0.22]], crown: 'spire', spire: 95, hi: '#e0b24a', podiumC: At.podium, tip: tipBeacon('251,191,36', 1.25, 2.1) }); B.obj(spire.cx, spire.cy, v, 0.5); pinAt.A = toR(spire.cx, spire.cy, 110); }
+        if (hq) { B.base(hq, 'pave'); B.obj(hq.cx, hq.cy, B.tower(hq.cx - 4, hq.cy - 2, 26, 20, 118, { glass: '#5b95c6', tiers: [[1, 0.7], [0.82, 0.3]], crown: 'slant', podiumC: At.podium })); }
+        if (orion) { B.base(orion, 'pave'); B.obj(orion.cx, orion.cy, B.tower(orion.cx, orion.cy, 24, 24, 128, { glass: '#3f74a6', tiers: [[1, 0.6], [0.86, 0.25], [0.7, 0.15]], crown: 'crown', podiumC: At.podium, tip: tipBeacon('239,68,68', 0.9, 2.4) })); }
+        if (hub) {
+            const i = B.base(hub, 'pave'), x0 = i.x0 + 3, x1 = i.x1 - 3, y0 = i.y0 + 6, y1 = i.y1 - 6;
+            const bf = k.boxF(x0, y0, x1, y1, 0, 8, '#eef1f4', null);
+            let lob = ''; for (const ff of bf.seen) lob += S.poly(k.onFace(ff, 0.04, 0.96, 0.1, 0.8), S.night ? '#f3d9a0' : g('#a9cfe6'), ' stroke="none"');
+            B.obj((x0 + x1) / 2, (y0 + y1) / 2, bf.s + lob + k.roof(x0, y0, x1, y1, 8, 7, 1, 'x', 'gable', '#c9d6e0', '#eef1f4'));
+            k.shadow(x0, y0, x1, y1, 12);
+        }
+        for (const p of alongPts([[A.x0 + 3, A.y1 - 4], [A.x1 - 3, A.y1 - 4]], 8, 2)) B.trees.push({ x: p.x, y: p.y, r: 2 });
+        for (const p of alongPts([[A.x1 - 4, A.y0 + 3], [A.x1 - 4, A.y1 - 3]], 8, 2)) B.trees.push({ x: p.x, y: p.y, r: 2 });
+        // F：碼頭吊車、一艘貨櫃船、五座通訊塔
+        {
+            for (const p of piers) for (const fx of [0.3, 0.62]) B.crane(p.x0 + (p.x1 - p.x0) * fx, p.y0 + 4, [0, -1]);
+            for (let q = 0; q < 3; q++) B.crane(F.x1 - 8, F.y0 + 30 + q * 38, [1, 0]);
+            // 貨櫃船：停在第二座碼頭北邊
+            const sp = piers[1], sx0 = sp.x0 + 8, sx1 = sp.x1 - 4, sy0 = sp.y0 - 15, sy1 = sp.y0 - 4;
+            let ship = k.box(sx0, sy0, sx1, sy1, -9, -4, '#3a4a66', '#c94b3c');
+            const bow = [[sx1, sy0, -4], [sx1 + 8, (sy0 + sy1) / 2, -4], [sx1, sy1, -4]];
+            ship += S.poly(bow, g('#c94b3c')) + S.poly([[sx1, sy1, -9], [sx1 + 8, (sy0 + sy1) / 2, -9], [sx1 + 8, (sy0 + sy1) / 2, -4], [sx1, sy1, -4]], S.shade('#3a4a66', [1, 1, 0]));
+            for (let x = sx0 + 10; x < sx1 - 4; x += 6.4) for (let y = sy0 + 1; y < sy1 - 2; y += 3) { const hh = 1 + Math.floor(R() * 2); for (let z = 0; z < hh; z++) ship += k.box(x, y, x + 6, y + 2.6, -4 + z * 2.6, -4 + z * 2.6 + 2.5, pick(DIST.F.box)); }
+            ship += k.box(sx0 + 1, sy0 + 1, sx0 + 8, sy1 - 1, -4, 5, '#f2f0ea', '#d8d4cc');
+            S.obj(cam.depth((sx0 + sx1) / 2, (sy0 + sy1) / 2) - 1, ship);
+            for (let q = 0; q < 5; q++) {
+                const x = F.x0 + 34 + q * 44, y = F.y0 + 6, h = 62;
+                const b0 = cam.pr(x - 2.2, y, 0), b1 = cam.pr(x + 2.2, y, 0), t0 = cam.pr(x - 0.6, y, h), t1 = cam.pr(x + 0.6, y, h);
+                let s = `<path d="M${f1(b0[0])},${f1(b0[1])}L${f1(t0[0])},${f1(t0[1])}L${f1(t1[0])},${f1(t1[1])}L${f1(b1[0])},${f1(b1[1])}Z" fill="${g('#f2f2f0')}"/>`;
+                for (const zz of [0.5, 0.7, 0.88]) { const a = cam.pr(x - 2.2 + 1.6 * zz, y, h * zz), b2 = cam.pr(x + 2.2 - 1.6 * zz, y, h * zz), a2 = cam.pr(x - 2.2 + 1.6 * (zz + 0.06), y, h * (zz + 0.06)), b3 = cam.pr(x + 2.2 - 1.6 * (zz + 0.06), y, h * (zz + 0.06)); s += `<path d="M${f1(a[0])},${f1(a[1])}L${f1(b2[0])},${f1(b2[1])}L${f1(b3[0])},${f1(b3[1])}L${f1(a2[0])},${f1(a2[1])}Z" fill="${g('#d8473b')}" stroke="none"/>`; }
+                const pl = cam.pr(x, y, h * 0.62); s += `<ellipse cx="${f1(pl[0])}" cy="${f1(pl[1])}" rx="3.4" ry="1.5" fill="${g('#e6e6e2')}"/>`;
+                S.obj(cam.depth(x, y) + 0.2, s);
+                k.shadow(x - 1, y - 1, x + 1, y + 1, h);
+                tipBeacon('239,68,68', 1, 2.6)(x, y, h + 1);
+            }
+            pinAt.F = toR((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2 + 6, 0);
+            // 港區夜裡的探照燈
+        }
+        // D 象牙高地的地標（照參考圖的位置：右邊私人機場、中間高爾夫＋馬場、左中黑曜會所、左邊守望塔酒店、
+        //   左下沿岸商店長廊和高架軌道、靠天城那側的遊艇港＋防波堤）。都蓋在最上一層坪上，畫之前先量放不放得下
+        const Z3 = 3 * TZ, topT = terraces[3];
+        const reserved = [];
+        const fitsTop = (cx, cy, hw, hd) => [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]].every(([a, b]) => pip([cx + a * (hw + 4), cy + b * (hd + 4)], topT));
+        const placeTop = (sx, sy, hw, hd) => {   // 從描點那一點往外找第一個放得下、不壓到別的地標的地方
+            const c0 = W2([sx, sy]);
+            for (let r = 0; r < 160; r += 6) for (let a = 0; a < (r ? 16 : 1); a++) {
+                const x = c0[0] + Math.cos(a / 16 * Math.PI * 2) * r, y = c0[1] + Math.sin(a / 16 * Math.PI * 2) * r;
+                if (fitsTop(x, y, hw, hd) && !reserved.some(o => Math.abs(o.x - x) < o.hw + hw + 6 && Math.abs(o.y - y) < o.hd + hd + 6)) { const o = { x, y, hw, hd }; reserved.push(o); return o; }
+            }
+            return null;
+        };
+        const inReserved = (x, y, m) => reserved.some(o => Math.abs(o.x - x) < o.hw + (m || 0) && Math.abs(o.y - y) < o.hd + (m || 0));
+        const lawnAt = (o, z, c) => S.add('lot', `<path d="${S.dpath(k.rect(o.x - o.hw, o.y - o.hd, o.x + o.hw, o.y + o.hd, z))}" fill="${g(c || '#86b85a')}"/>`);
+        const Dtrees = [];
+        {
+            // 私人機場：跑道（虛線、兩端白條）、滑行道、停機坪、航廈、三架小飛機
+            const af = placeTop(1800, 30, 118, 44);
+            if (af) {
+                const { x: X0, y: Y0 } = af, z = Z3 + 0.05, K = 1.75, x = X0, y = Y0;
+                const sx = v => X0 + (v - X0) * K, sy = v => Y0 + (v - Y0) * K;
+                lawnAt(af, z, '#9ac868');
+                S.add('lot', `<path d="${S.dpath(k.rect(x - 64 * K, y + 6 * K, x + 64 * K, y + 18 * K, z))}" fill="${g('#8e9298')}"/><path d="${S.dpath(k.rect(x - 50 * K, y - 6 * K, x + 30 * K, y + 6 * K, z))}" fill="${g('#c9c6bd')}"/>`);
+                let dsh = ''; for (let q = x - 56 * K; q < x + 52 * K; q += 10) dsh += S.dpath(k.rect(q, y + 11.6 * K, q + 5.5, y + 12.4 * K, z));
+                for (const e of [x - 62 * K, x + 58 * K]) for (let q = 0; q < 4; q++) dsh += S.dpath(k.rect(e, y + 7.5 * K + q * 2.6, e + 4, y + 8.5 * K + q * 2.6, z));
+                S.add('mark', `<path d="${dsh}" fill="${g('#f4f4ef')}"/>`);
+                const bf = k.boxF(x - 46 * K, y - 22 * K, x - 6 * K, y - 9 * K, Z3, Z3 + 6, '#f3eee4', null);
+                let lob = ''; for (const ff of bf.seen) lob += S.poly(k.onFace(ff, 0.03, 0.97, 0.15, 0.85), S.night ? '#f3d9a0' : g('#a9cfe6'), ' stroke="none"');
+                B.obj(x - 26 * K, y - 15 * K, bf.s + lob + k.roof(x - 46 * K, y - 22 * K, x - 6 * K, y - 9 * K, Z3 + 6, 4, 0.8, 'x', 'gable', '#cfd8e0', '#f3eee4'));
+                for (const [px, py] of [[x - 36 * K, y - 1 * K], [x - 18 * K, y - 2 * K], [x + 2 * K, y - 1 * K]]) {
+                    const pl = [[px - 4.6 * K, py, z + 0.5], [px + 4.6 * K, py, z + 0.5]], wg = [[px - 0.6 * K, py - 4.6 * K, z + 0.5], [px + 1 * K, py - 4.6 * K, z + 0.5], [px + 1 * K, py + 4.6 * K, z + 0.5], [px - 0.6 * K, py + 4.6 * K, z + 0.5]];
+                    S.obj(cam.depth(px, py), `<path d="M${S.P(...pl[0])}L${S.P(...pl[1])}" stroke="${g('#f6f6f2')}" stroke-width="1.3" stroke-linecap="round"/>` + S.poly(wg, g('#f6f6f2'), ` stroke="${g('#8b95a0')}" stroke-width=".15"`));
+                }
+                for (let q = x - 64 * K; q < x + 64 * K; q += 9) Dtrees.push({ x: q, y: y + 23 * K, r: 1.8, z: Z3, kind: 'conifer' });
+            }
+            // 高爾夫球場（淺綠球道、沙坑、果嶺旗、小池塘）＋馬場（沙色橢圓跑道、白圍欄、馬廄）
+            const gf = placeTop(1640, 120, 84, 52);
+            if (gf) {
+                const { x, y } = gf, z = Z3 + 0.05, K = 1.7;
+                const blob = (cx, cy, rx, ry, c, lyr, dz) => { const pts = []; for (let q = 0; q < 18; q++) { const t = q / 18 * Math.PI * 2; pts.push([cx + Math.cos(t) * rx * (0.85 + 0.15 * Math.sin(t * 3)), cy + Math.sin(t) * ry * (0.85 + 0.15 * Math.cos(t * 2)), z + (dz || 0)]); } S.add(lyr || 'lot', `<path d="${S.dpath(pts)}" fill="${c}"/>`); };
+                blob(x, y, 50 * K, 30 * K, g('#8cc35a')); blob(x - 18 * K, y - 6 * K, 24 * K, 10 * K, g('#a6d470')); blob(x + 16 * K, y + 6 * K, 22 * K, 9 * K, g('#a6d470'));
+                blob(x + 30 * K, y + 10 * K, 5 * K, 3.4 * K, g('#c3e58a')); blob(x - 34 * K, y - 10 * K, 5 * K, 3.4 * K, g('#c3e58a'));
+                for (const [bx, by] of [[x - 8 * K, y + 2 * K], [x + 6 * K, y - 4 * K], [x + 24 * K, y + 2 * K]]) blob(bx, by, 3.2 * K, 2 * K, g('#ece0b4'), 'mark');
+                blob(x + 2 * K, y + 18 * K, 7 * K, 4 * K, S.night ? '#1d4f7a' : g('#4fa3c9'), 'mark');
+                for (const [fx, fy] of [[x + 30 * K, y + 10 * K], [x - 34 * K, y - 10 * K]]) { const a = cam.pr(fx, fy, z), b2 = cam.pr(fx, fy, z + 4); S.obj(cam.depth(fx, fy), `<path d="M${f1(a[0])},${f1(a[1])}L${f1(b2[0])},${f1(b2[1])}" stroke="${g('#f4f4ef')}" stroke-width=".3"/><path d="M${f1(b2[0])},${f1(b2[1])}l1.6,.5l-1.6,.7Z" fill="#e0453a"/>`, 'n'); }
+                const eq = placeTop(1540, 50, 26, 18);
+                if (eq) {
+                    const pts = []; for (let q = 0; q < 24; q++) { const t = q / 24 * Math.PI * 2; pts.push([eq.x + Math.cos(t) * 22, eq.y + Math.sin(t) * 14, Z3 + 0.06]); }
+                    S.add('lot', `<path d="${S.dpath(pts)}" fill="${g('#d9c49a')}" stroke="${g('#f6f4ee')}" stroke-width=".6"/>`);
+                    B.obj(eq.x, eq.y - 17, k.house(eq.x - 12, eq.y - 21, eq.x + 12, eq.y - 15, { wall: '#efe4cf', roof: '#8a5a3a', kind: 'gable', door: 'S', z: Z3, rng: R }));
+                }
+                for (let q = 0; q < 26; q++) { const t = q / 26 * Math.PI * 2; Dtrees.push({ x: x + Math.cos(t) * 86, y: y + Math.sin(t) * 55, r: 2.1, z: Z3, kind: q % 2 ? 'conifer' : 'round' }); }
+            }
+            // 黑曜會所（拍賣會）：深色多角的建築、斜切屋頂、前面一池倒影水
+            const ob = placeTop(1480, 175, 34, 34);
+            if (ob) {
+                const { x, y } = ob, z = Z3, OS = 1.55;
+                S.add('lot', `<path d="${S.dpath(k.rect(x - 31, y - 31, x + 31, y + 31, z + 0.04))}" fill="${g('#e8e0cc')}"/>`);
+                const oct = (r, zz) => Array.from({ length: 8 }, (_, q) => { const t = (q + 0.5) / 8 * Math.PI * 2; return [x + Math.cos(t) * r, y - 5 + Math.sin(t) * r, zz]; });
+                const lo = oct(12 * OS, z), hi = oct(12 * OS, z + 12), top = [x, y - 5, z + 22];
+                let s2 = '';
+                for (let q = 0; q < 8; q++) {
+                    const a = lo[q], b2 = lo[(q + 1) % 8], c = hi[(q + 1) % 8], dd = hi[q], n = [(a[0] + b2[0]) / 2 - x, (a[1] + b2[1]) / 2 - (y - 5), 0];
+                    if (!cam.vis(n)) continue;
+                    s2 += S.poly([a, b2, c, dd], S.shade('#3a3d46', n)) + S.poly([[a[0], a[1], z + 2.5], [b2[0], b2[1], z + 2.5], [b2[0], b2[1], z + 3.6], [a[0], a[1], z + 3.6]], S.night ? '#f3c97a' : g('#55607a'), ' stroke="none"');
+                }
+                for (let q = 0; q < 8; q++) { const a = hi[q], b2 = hi[(q + 1) % 8], n = [(a[0] + b2[0]) / 2 - x, (a[1] + b2[1]) / 2 - (y - 5), 9]; if (!cam.vis(n)) continue; s2 += S.poly([a, b2, top], S.shade('#2a2c33', n, 0.7)); }
+                B.obj(x, y - 5, s2); k.shadow(x - 19, y - 24, x + 19, y + 14, 22, z);
+                S.add('lot', `<path d="${S.dpath(k.rect(x - 14, y + 15, x + 14, y + 28, z + 0.05))}" fill="${g('#f1ece1')}"/><path d="${S.dpath(k.rect(x - 12.4, y + 16.4, x + 12.4, y + 26.6, z + 0.06))}" fill="${S.night ? '#1d3f66' : g('#3f86b8')}"/>`);
+            }
+        }
+        // D：坡上的宅邸（沿路兩邊）、頂上一片樹林、守望塔醫院
+        {
+            const T = DIST.D, spots = [];
+            for (let i = 0; i < 3; i++) for (const p of alongPts(penRoads[i], 20, 8)) {
+                const off = (R() < 0.5 ? 1 : -1) * 13, x = p.x - p.dy * off, y = p.y + p.dx * off, z = i * TZ;
+                if (!inFrame(x, y, z) || !pip([x, y], terraces[i]) || !pip([x, y], inward(terraces[i], 4)) || (terraces[i + 1] && pip([x, y], offsetLine(terraces[i + 1], -IN * 6, true)))) continue;
+                if (spots.some(s => Math.hypot(s.x - x, s.y - y) < 30) || (i === 3 && inReserved(x, y, 10))) continue;
+                spots.push({ x, y, z });
+            }
+            const xs2 = topT.map(p => p[0]), ys2 = topT.map(p => p[1]);
+            if (opt.__dbg) { opt.__dbg.top = topT.map(p => cam.pr(p[0], p[1], 0)).map(q => [Math.round(q[0] - ML), Math.round(q[1] - MT)]); opt.__dbg.t1 = terraces[1].map(p => cam.pr(p[0], p[1], 0)).map(q => [Math.round(q[0] - ML), Math.round(q[1] - MT)]); }
+            const forest = [];
+            for (let n = 0; n < 4200; n++) {
+                const x = Math.min(...xs2) + R() * (Math.max(...xs2) - Math.min(...xs2)), y = Math.min(...ys2) + R() * (Math.max(...ys2) - Math.min(...ys2));
+                if (!pip([x, y], topT) || !pip([x, y], inward(topT, 4)) || !inFrame(x, y, 3 * TZ) || inReserved(x, y, 4)) continue;
+                if (R() < 0.09 && !inReserved(x, y, 16) && !spots.some(s => Math.hypot(s.x - x, s.y - y) < 38)) { spots.push({ x, y, z: 3 * TZ, big: true }); continue; }
+                if (spots.some(s => Math.hypot(s.x - x, s.y - y) < 16)) continue;
+                if (forest.some(t => Math.abs(t.x - x) < 4.2 && Math.abs(t.y - y) < 4.2)) continue;
+                forest.push({ x, y, r: 2.4 + R() * 1.1, z: 3 * TZ, kind: R() < 0.48 ? 'conifer' : 'round' });   // 柏樹多一點
+            }
+            // 坡面（每一層的邊）也種一圈
+            for (let i = 1; i <= 3; i++) for (const p of alongPts(inward(terraces[i], 3), 6)) if (inFrame(p.x, p.y, i * TZ) && R() < 0.14 && !spots.some(s => Math.hypot(s.x - p.x, s.y - p.y) < 12)) forest.push({ x: p.x, y: p.y, r: 2.3 + R() * 0.8, z: i * TZ });
+            k.trees(forest.concat(Dtrees), 30);
+            let hospS = null, hd = 1e9;
+            for (const s of spots) { const q = cam.pr(s.x, s.y, s.z), d = Math.hypot(q[0] - 1340, q[1] - 140); if (d < hd) { hd = d; hospS = s; } }
+            for (const s of spots) {
+                if (s === hospS) {
+                    S.add('lot', `<path d="${S.dpath(k.rect(s.x - 16, s.y - 10, s.x + 16, s.y + 12, s.z))}" fill="${g(PAL.plaza)}"/>`);
+                    // 守望塔酒店：米白高樓＋兩翼裙樓＋門廊
+                    B.obj(s.x, s.y, B.tower(s.x, s.y, 12, 11, 78, { z: s.z, glass: '#7fa9cf', frame: '#f3ecdc', tiers: [[1, 0.78], [0.82, 0.22]], crown: 'crown', hi: '#d8c49a', podiumC: '#f6f2ea' }));
+                    B.obj(s.x - 13, s.y + 4, B.midrise(s.x - 20, s.y - 3, s.x - 8, s.y + 10, 9, T, { z: s.z, wall: '#f3ecdc', roof: '#b8643f' }));
+                    B.obj(s.x + 13, s.y + 4, B.midrise(s.x + 8, s.y - 3, s.x + 20, s.y + 10, 9, T, { z: s.z, wall: '#f3ecdc', roof: '#b8643f' }));
+                    continue;
+                }
+                B.villa(s.x, s.y, s.z, T, s.big);
+            }
+            B.flush();
+            const dc = W2([1467, 182]); pinAt.D = toR(dc[0], dc[1], 27);
+        }
+        B.flush();
+
+        // ---------- 空軌（A→D、D→G） ----------
+        const G0 = W2([1545, 487]), GH = 86;
+        // 橋兩頭一定落在岸上的路：A 那頭接 A 填海地的沿岸路、D 那頭接半島的環岸路；中間照描的點，兩端各一段引道從路面爬上去
+        const nearOn = (poly, p, closed) => {
+            let best = null, bd = 1e9;
+            const n = poly.length, m = closed ? n : n - 1;
+            for (let i = 0; i < m; i++) {
+                const a = poly[i], b = poly[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-9;
+                const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)), q = [a[0] + dx * u, a[1] + dy * u], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+                if (d < bd) { bd = d; best = q; best.t = [dx, dy]; }
+            }
+            return best;
+        };
+        // 從路面垂直開出去一段再轉向對岸（不然引道會在岸邊打個勾）
+        const leadOut = (q, toward, len) => { const l = Math.hypot(q.t[0], q.t[1]) || 1; let nx = -q.t[1] / l, ny = q.t[0] / l; if ((toward[0] - q[0]) * nx + (toward[1] - q[1]) * ny < 0) { nx = -nx; ny = -ny; } return [q[0] + nx * len, q[1] + ny * len]; };
+        // A 朝海的兩面：y0 那面（朝北、上面那座橋）、x1 那面（朝東、下面那座橋）；路在岸壁內側一條
+        const aH = wx(0) / 2 + 3, aNorth = [[A.x0 + aH + 40, A.y0 + 10], [A.x1 - aH, A.y0 + 10]], aEast = [[A.x1 - aH, A.y0 + 10], [A.x1 - aH, A.y1 - 10]];
+        const dRoad = inward(pen, 15);
+        // ends: [道路, 描的點]；zTop＝橋面高；zEnd＝函式時照比例給高度（往天城那條）
+        function bridge(startRoad, mids, endRoad, zTop, zFn) {
+            // 描的點只留海上的：上了對岸就從第一個落地點接路；離岸邊太近的點也拿掉（會打勾）
+            const wet = p => !onLand(p[0], p[1]) && !pip(p, pen);
+            const firstDry = endRoad ? mids.findIndex((p, i) => i > 0 && !wet(p)) : -1;
+            const a = nearOn(startRoad, mids[0], startRoad.length > 2), b = endRoad ? nearOn(endRoad, mids[firstDry > 0 ? firstDry : mids.length - 1], true) : null;
+            const inner = mids.slice(1, endRoad ? (firstDry > 0 ? firstDry : -1) : mids.length).filter(p => !endRoad || wet(p)).filter(p => Math.hypot(p[0] - a[0], p[1] - a[1]) > 55 && (!b || Math.hypot(p[0] - b[0], p[1] - b[1]) > 55));
+            const pts = [a, leadOut(a, inner[0] || mids[mids.length - 1], 30)].concat(inner).concat(b ? [leadOut(b, inner[inner.length - 1] || a, 30), b] : []);
+            const sm = smooth(pts, false, 6);
+            const cum = [0]; for (let i = 1; i < sm.length; i++) cum.push(cum[i - 1] + Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][1] - sm[i - 1][1]));
+            const Lt = cum[cum.length - 1], Lr = 48, ez = t => t * t * (3 - 2 * t);
+            const zs = cum.map((c, i) => zFn ? 0.3 + (zFn(i / (sm.length - 1)) - 0.3) * ez(Math.min(1, c / Lr)) : 0.3 + (zTop - 0.3) * ez(Math.min(1, c / Lr, (Lt - c) / Lr)));
+            rail(sm, zs);
+            return [a, b];
+        }
+        function rail(sm, zs) {
+            const L = sm.length;
+            const deck = sm.map((p, i) => [p[0], p[1], zs[i]]);
+            let s = '';
+            for (let i = 3; i < L - 2; i += 3) { const p = deck[i]; if (p[2] < 4) continue; const land = onLand(p[0], p[1]) || pip([p[0], p[1]], pen); s += k.box(p[0] - 1.1, p[1] - 1.1, p[0] + 1.1, p[1] + 1.1, land ? 0 : -9, p[2] - 1.6, '#cfcbc1'); }
+            const line = 'M' + deck.map(p => S.P(p[0], p[1], p[2])).join('L'), under = 'M' + deck.map(p => S.P(p[0], p[1], p[2] - 1.6)).join('L');
+            s += `<path d="${under}" fill="none" stroke="${g('#8f8b83')}" stroke-width="4.4" stroke-opacity="1" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${g('#ebe8e0')}" stroke-width="3.6" stroke-opacity="1" stroke-linecap="round"/><path d="${line}" fill="none" stroke="${g('#b9b5ab')}" stroke-width=".4" stroke-opacity="1"/>`;
+            if (S.lamps) s += `<path d="${line}" fill="none" stroke="#fff0c4" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round" stroke-opacity="${S.lamps}"/>`;
+            const mid = sm[Math.floor(L / 2)];
+            S.obj(cam.depth(mid[0], mid[1]) + 2, s);
+            live.cars.push({ pts: deck.filter((p, i) => i % 3 === 0 || i === L - 1).map(p => toR(p[0], p[1], p[2] + 1).map(v => Math.round(v * 1e4) / 1e4).concat([Math.round(cam.depth(p[0], p[1]) * 10) / 10])), n: Math.max(3, Math.round(L / 6)), v: 0.04, elev: true });
+        }
+        const brU = bridge(aNorth, [[985, 238], [1060, 216], [1140, 200], [1236, 190]].map(W2), dRoad, 16);
+        const brL = bridge(aEast, [[1000, 372], [1010, 398], [1110, 390], [1210, 352], [1290, 320]].map(W2), dRoad, 14);
+        {   // D → 天城：從 D 的環岸路爬上去，落在天城平台邊上（平台是 G0 為中心、150×80 的橢圓，高 GH）
+            const d0 = W2([1392, 362]), ga = Math.atan2((d0[1] - G0[1]) / 80, (d0[0] - G0[0]) / 150), gEnd = [G0[0] + Math.cos(ga) * 150 * 0.9, G0[1] + Math.sin(ga) * 80 * 0.9];
+            const mid = [(d0[0] + gEnd[0]) / 2, (d0[1] + gEnd[1]) / 2];
+            bridge(dRoad, [d0, mid, gEnd], null, 0, t => 22 + (GH - 22) * Math.pow(t, 1.2));
+        }
+        // D 沿岸：兩座橋落地點之間，岸邊一條高架軌道（照參考圖左下那條）＋內側一排有拱廊的商店長廊（白金長廊）
+        if (brU[1] && brL[1]) {
+            const near = q => { let bi = 0, bd = 1e9; dRoad.forEach((p, i) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; bi = i; } }); return bi; };
+            let i0 = near(brU[1]), i1 = near(brL[1]);
+            const n = dRoad.length, fwd = (i1 - i0 + n) % n, back = (i0 - i1 + n) % n;
+            const seg = []; if (fwd <= back) for (let q = 0; q <= fwd; q++) seg.push(dRoad[(i0 + q) % n]); else for (let q = 0; q <= back; q++) seg.push(dRoad[(i0 - q + n) % n]);
+            if (seg.length > 6) {
+                const out = offsetLine(seg, -IN * 9, false).slice(2, -2);   // 往海那邊推一點，沿著岸
+                const sm = smooth(out.filter((_, q) => q % 2 === 0), false, 4);
+                rail(sm, sm.map(() => 10));
+                const inner = offsetLine(seg, IN * 15, false).slice(3, -3);
+                let last = null;
+                for (const p of alongPts(inner, 15, 8)) {
+                    if (last && Math.hypot(p.x - last[0], p.y - last[1]) < 14) continue;
+                    if (!pip([p.x, p.y], pen) || pip([p.x, p.y], terraces[1])) continue;
+                    last = [p.x, p.y];
+                    const x0 = p.x - 6, x1 = p.x + 6, y0 = p.y - 4.5, y1 = p.y + 4.5, h = 7;
+                    const bf = k.boxF(x0, y0, x1, y1, 0, h, '#f3ecdc', '#c9b48a');
+                    let arc = '';
+                    for (const ff of bf.seen) { const m = Math.max(2, Math.round(ff.L / 3)); for (let q = 0; q < m; q++) { const a = (q + 0.2) / m, b2 = (q + 0.8) / m; arc += S.poly(k.onFace(ff, a, b2, 0, 0.42), S.night ? '#f3c97a' : g('#8a7a62'), ' stroke="none"'); } }
+                    B.obj(p.x, p.y, bf.s + arc + S.poly(k.rect(x0 + 0.5, y0 + 0.5, x1 - 0.5, y1 - 0.5, h + 0.05), g('#e2d6bc'), ' stroke="none"'));
+                }
+            }
+        }
+        // 遊艇港的防波堤：從岸邊伸出去一道彎的岩石堤，堤內停幾艘白色遊艇（遠看也看得到）
+        {
+            const mt = W2([1760, 300]); let ci = 0, cd = 1e9; pen.forEach((p, i) => { const d = Math.hypot(p[0] - mt[0], p[1] - mt[1]); if (d < cd) { cd = d; ci = i; } });   // 港在 D 南岸偏右（天城東邊）
+            const pa = pen[(ci - 3 + pen.length) % pen.length], pb = pen[(ci + 3) % pen.length], pc = pen[ci], tl = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1;
+            let nx = -(pb[1] - pa[1]) / tl, ny = (pb[0] - pa[0]) / tl; if (pip([pc[0] + nx * 10, pc[1] + ny * 10], pen)) { nx = -nx; ny = -ny; }
+            const c = [pc[0] + nx * 20, pc[1] + ny * 20];   // 岸邊往海那側 20：港池中心
+            const ux = -ny, uy = nx, cc = [pc[0] + nx * 4, pc[1] + ny * 4];
+            const arm = []; for (let q = 0; q <= 12; q++) { const t = q / 12 * Math.PI * 0.82; arm.push([cc[0] + ux * Math.cos(t) * 52 + nx * Math.sin(t) * 44, cc[1] + uy * Math.cos(t) * 52 + ny * Math.sin(t) * 44]); }
+            let pont = '';   // 三條浮橋從岸邊伸進港池
+            for (const o of [-24, -8, 8, 24]) { const a = [pc[0] + ux * o + nx * 4, pc[1] + uy * o + ny * 4], b2 = [a[0] + nx * 28, a[1] + ny * 28]; pont += S.dpath([[a[0] - ux * 0.8, a[1] - uy * 0.8, -8.6], [b2[0] - ux * 0.8, b2[1] - uy * 0.8, -8.6], [b2[0] + ux * 0.8, b2[1] + uy * 0.8, -8.6], [a[0] + ux * 0.8, a[1] + uy * 0.8, -8.6]]); }
+            S.add('ground', `<path d="${pont}" fill="${g('#efece4')}"/>`);
+            const L2 = offsetLine(arm, 2.6, false), R2 = offsetLine(arm, -2.6, false);
+            const poly = z => L2.concat(R2.slice().reverse()).map(p => [p[0], p[1], z]);
+            S.obj(cam.depth(c[0], c[1]) - 60, S.poly(poly(-9), g(PAL.rockDk)) + S.poly(poly(-5.5), g(PAL.rock), ` stroke="${S.night ? 'rgba(160,200,235,.5)' : 'rgba(255,255,255,.7)'}" stroke-width=".5"`));
+            let yachts = '';
+            for (const [du, dn, L] of [[-16, 12, 6.5], [0, 18, 8], [-16, 24, 5.5], [16, 10, 6], [0, 30, 7], [16, 26, 5], [32, 14, 7.5]]) { const p = cam.pr(pc[0] + ux * du + nx * dn, pc[1] + uy * du + ny * dn, -9); yachts += `<path d="M${f1(p[0] - L)},${f1(p[1])}q${f1(L)},-2.4 ${f1(L * 2)},0q${f1(-L)},2.2 ${f1(-L * 2)},0Z" fill="${g('#fbfbf7')}" stroke="${g('#7d8794')}" stroke-width=".25"/>`; }
+            S.add('ground', `<path d="" />` + yachts.replace(/<path d="" \/>/, ''));
+        }
+        // 大路上的車（活動層）：挑最長的幾條
+        arterialRuns.slice().sort((a, b) => (b[3] - b[2]) - (a[3] - a[2])).slice(0, 4).forEach(([ax, c, a, b]) => {
+            const p0 = ax === 'y' ? [c, a + 10] : [a + 10, c], p1 = ax === 'y' ? [c, b - 10] : [b - 10, c];
+            live.cars.push({ pts: [toR(p0[0], p0[1], 1), toR(p1[0], p1[1], 1)].map(q => q.map(v => Math.round(v * 1e4) / 1e4)), n: 4, v: 0.025 });
+        });
+
+        // ---------- G：浮在港上的天城 ----------
+        {
+            const T = DIST.G, cx = G0[0], cy = G0[1], rx = 150, ry = 80, N = 64;
+            const ell = (z, sc) => Array.from({ length: N }, (_, i) => { const t = i / N * Math.PI * 2; return [cx + Math.cos(t) * rx * (sc || 1), cy + Math.sin(t) * ry * (sc || 1), z]; });
+            const [sx, sy] = cam.sh(GH * 0.5), sc = cam.pr(cx + sx, cy + sy, -9);
+            S.defs.push(`<radialGradient id="gsh"><stop offset="0" stop-color="#06162c" stop-opacity="${S.night ? 0.45 : 0.3}"/><stop offset="1" stop-color="#06162c" stop-opacity="0"/></radialGradient>`);
+            S.add('ground', `<ellipse cx="${f1(sc[0])}" cy="${f1(sc[1])}" rx="${f1(rx * 1.2)}" ry="${f1(ry * 0.8)}" fill="${S.night ? 'rgba(4,10,26,0.35)' : 'url(#gsh)'}"/>`);
+            const top = ell(GH), bot = ell(GH - 9), under = ell(GH - 17, 0.5);
+            let s = `<polygon points="${k.hull(bot.concat(under).map(p => cam.pr(p[0], p[1], p[2]))).map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${g('#8b8679')}"/>`;
+            s += `<polygon points="${k.hull(top.concat(bot).map(p => cam.pr(p[0], p[1], p[2]))).map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${g('#ebe4d2')}"/>`;
+            s += `<path d="${S.dpath(top)}" fill="${g(PAL.lawn)}"/><path d="${S.dpath(ell(GH + 0.05, 0.84))}" fill="${g('#ece4d0')}"/>`;
+            s += `<path d="${S.dpath(ell(GH - 4.5))}" fill="none" stroke="${S.lamps ? '#ffd98a' : g('#d4b35a')}" stroke-width="${S.lamps ? 1.4 : 0.9}" stroke-opacity="1"/>`;
+            S.obj(cam.depth(cx, cy) + 5, s);
+            const z = GH, Gb = rngOf(7);
+            const rimT = [];
+            for (let i = 0; i < 46; i++) { const t = i / 46 * Math.PI * 2; if (Math.sin(t) > 0.55 && Math.abs(Math.cos(t)) < 0.35) continue; rimT.push({ x: cx + Math.cos(t) * rx * 0.79, y: cy + Math.sin(t) * ry * 0.77, r: 2.5, z }); }
+            const back = k.grove(rimT.filter(t => t.y < cy)), front = k.grove(rimT.filter(t => t.y >= cy));
+            S.obj(cam.depth(cx, cy) + 5.05, back.f, 'f'); S.obj(cam.depth(cx, cy) + 5.05, back.n, 'n');
+            const wing = (x0, y0, x1, y1, steps) => { let f = '', n = '', zz = z; steps.forEach(([ins, h], i) => { const v = B.midrise(x0 + ins, y0 + ins, x1 - ins, y1 - ins, h, T, { z: zz, wall: T.walls[0], roof: i === steps.length - 1 ? '#d9c27a' : '#e9dcc0' }); f += v.f; n += v.n; zz += h; }); return { f, n }; };
+            const put = (d, v) => { S.obj(cam.depth(cx, cy) + d, v.f, 'f'); S.obj(cam.depth(cx, cy) + d, v.n, 'n'); };
+            put(5.1, B.tower(cx + 4, cy - 46, 16, 14, 60, { z, glass: '#5e86c2', frame: '#f4efe2', tiers: [[1, 0.65], [0.78, 0.25], [0.55, 0.1]], crown: 'spire', spire: 18, hi: '#e0b24a', podium: false }));
+            put(5.12, wing(cx - 108, cy - 26, cx - 46, cy + 22, [[0, 12], [6, 10], [13, 9]]));
+            put(5.14, wing(cx + 46, cy - 22, cx + 108, cy + 26, [[0, 12], [7, 11], [15, 8]]));
+            const glowG = S.night || time === 'dusk';
+            const core = B.midrise(cx - 30, cy - 22, cx + 30, cy + 24, 15, T, { z, wall: '#f6f1e4', roof: '#efe6cf' });
+            const domeS = B.domeShape(cx, cy, 17, 12, { z: z + 15, glass: glowG ? '#e7b84f' : '#5e86c2', base: '#f4efe2', rib: '#f8f2e0', ribs: 14, hi: '#f0cc6a', glow: glowG ? '#ffd36a' : null });
+            put(5.2, { f: core.f + domeS, n: core.n + domeS });
+            put(5.3, (() => { const v = k.house(cx - 22, cy + 40, cx + 22, cy + 56, { wall: T.walls[0], roof: '#d4a640', stories: 2, kind: 'hip', door: 'S', z, rng: Gb }); return v; })());
+            S.obj(cam.depth(cx, cy) + 5.4, front.f, 'f'); S.obj(cam.depth(cx, cy) + 5.4, front.n, 'n');
+            tipBeacon('251,211,106', 1.1, 1.6)(cx, cy, z + 15 + 12 + 17);
+            pinAt.G = toR(cx, cy, z + 12);
+        }
+
+        // ---------- 夜裡的光暈（亮的地方往外暈開一點）＋港區岸邊一排燈 ----------
+        if (S.lamps) {
+            // 港區岸邊、碼頭一排燈
+            let dots = '', halo = '';
+            for (const seg of [[[F.x1, F.y0], [F.x1, F.y1]], [[F.x0, F.y1], [F.x1, F.y1]]].concat(piers.map(p => [[p.x0, p.y0], [p.x1, p.y0], [p.x1, p.y1], [p.x0, p.y1]]))) for (const p of alongPts(seg, 9)) { const q = cam.pr(p.x, p.y, 3); dots += `M${f1(q[0] - 0.7)},${f1(q[1])}a.7,.7 0 1,0 1.4,0a.7,.7 0 1,0 -1.4,0`; halo += `M${f1(q[0] - 4)},${f1(q[1])}a4,4 0 1,0 8,0a4,4 0 1,0 -8,0`; }
+            S.add('top', `<path d="${dots}" fill="#fff4d6" opacity="${S.lamps}"/>`);
+        }
+
+        // ---------- 夜裡：海面倒影（A 岸邊、天城底下）：一段段橫的碎光，越往下越短越淡 ----------
+        if (S.lamps) {
+            const rr = rngOf(3), lines = [[], [], []];
+            const rip = (x, y, z) => { const q = cam.pr(x, y, z); for (let n = 0; n < 4; n++) { const w = (4 - n) * (0.9 + rr() * 0.8), yy = q[1] + 3 + n * (2.4 + rr() * 1.6), xx = q[0] + (rr() - 0.5) * 2; lines[Math.min(2, n >> 1)].push(`M${f1(xx - w)},${f1(yy)}h${f1(w * 2)}`); } };
+            for (const p of alongPts([[A.x0, A.y1], [A.x1, A.y1], [A.x1, A.y0]], 7)) if (rr() < 0.75) rip(p.x, p.y, -10);
+            for (const p of alongPts([[F.x1, F.y0], [F.x1, F.y1], [F.x0, F.y1]], 8)) if (rr() < 0.7) rip(p.x, p.y, -10);
+            for (const p of piers) for (const q of alongPts([[p.x0, p.y1], [p.x1, p.y1]], 8)) rip(q.x, q.y, -10);
+            // 天城浮在空中：正下方海面一團暖光，塔和圓頂各拉一條直的碎光
+            for (const [dx, dy, n] of [[60, -28, 9], [0, 0, 7], [-50, 30, 6], [70, 40, 5]]) { const q = cam.pr(G0[0] + dx, G0[1] + dy, -10); for (let j = 0; j < n; j++) { const w = (n - j) * (0.6 + rr() * 0.5), yy = q[1] - 10 + j * (3 + rr() * 1.5), xx = q[0] + (rr() - 0.5) * 2.5; lines[j < 3 ? 0 : 1].push(`M${f1(xx - w)},${f1(yy)}h${f1(w * 2)}`); } }
+            S.add('ground', `<path d="${lines[0].join('')}" stroke="#ffd48a" stroke-width="1.4" stroke-linecap="round" opacity="${0.7 * S.lamps}" fill="none"/><path d="${lines[1].join('')}" stroke="#ffd48a" stroke-width="1" stroke-linecap="round" opacity="${0.4 * S.lamps}" fill="none"/>`);
+        }
+
+        // ---------- 船道、海面反光區（活動層） ----------
+        const water = (x, y) => { const w = cam.inv(x * CW, y * CH); return !onLand(w[0], w[1]) && !pip(w, pen); };
+        [[[0.88, 0.72], [0.755, 0.685]], [[0.64, 0.95], [0.89, 0.84]], [[0.54, 0.075], [0.66, 0.12]], [[0.03, 0.2], [0.05, 0.42]]].map(ln => ln.map(q => N2(q[0], q[1]).map(v => Math.round(v * 1e4) / 1e4))).forEach((ln, i) => { if (water(...ln[0]) && water(...ln[1])) live.boats.push({ a: ln[0], b: ln[1], v: 0.008 + i * 0.0015, p: (i * 0.37) % 1 }); });
+        live.water = [[0.02, 0.1, 0.05, 0.3], [0.5, 0.72, 0.47, 0.55], [0.74, 0.96, 0.66, 0.94], [0.53, 0.66, 0.03, 0.14]].map(z => { const a = N2(z[0], z[2]), b = N2(z[1], z[3]); return [a[0], b[0], a[1], b[1]].map(v => Math.round(v * 1e4) / 1e4); });
+        live.intro = N2(0.54, 0.36);   // 入場鏡頭拉遠的中心（舊畫布 0.54,0.36）
+        live.bg = WATER[time][0];
+
+        const box = { x: 0, y: 0, w: CW, h: CH };
+        const pins = Object.keys(pinAt).map(id => ({ id, x: Math.round(pinAt[id][0] * 1e4) / 1e4, y: Math.round(pinAt[id][1] * 1e4) / 1e4 }));
+        live.carLen = 4; live.clouds = false;
+        live.occ = occFor(S, live.cars, (x, y) => [x / CW, y / CH], 0.012);
+        return { svgs: { far: S.render('f', box, bg), mid: S.render('n', box, bg) }, w: CW, h: CH, pins, live, time };
+    }
+
+    // ================================================================
+    // 進到一區：照 zone_painter 的街廓（同一套格子、同一份 zone_cells 存檔），畫成跟全城同一套
+    // ================================================================
+    //   平面圖單位是 zone_painter 的 1600×900；除以 U＝3 換成世界座標：大路 10、一格街廓約 74×85，跟 LAB 同一個比例。
+    //   一般的格子切成兩三條街廓（中間一條巷子），每條街廓都面向路；設施那一格整格給地標。
+    //   框：整個區塊投影後的外框；框裡區塊外面的角落照樣畫「隔壁的街」（不罩霧），區塊邊界畫一圈金色虛線。
+    //   直的（手機直拿）：平面翻過對角線、深度拉長，鏡頭轉到 yaw 14（還看得到兩面牆），斜 30 度的長方形塞不進直的畫面。
+    const U = 3;
+    function kindOf2(f) {
+        const n = String(f.name || ''), i = String(f.icon || '');
+        if (/尖塔|spire/i.test(n) || i === 'star') return 'spire';
+        if (/公寓/.test(n)) return 'cluster';
+        if (/拳/.test(n)) return 'gym';
+        if (/殘塔/.test(n)) return 'ruin';
+        if (/塔群/.test(n)) return 'towers';
+        if (/loft/i.test(n)) return 'loft';
+        if (/食堂|餐|food/i.test(n)) return 'canteen';
+        if (/轉運|車站|站$|station/i.test(n) || /train|subway/.test(i)) return 'station';
+        if (/醫院|hospital/i.test(n) || /hospital/.test(i)) return 'hospital';
+        if (/學|school|university/i.test(n) || /school|graduation/.test(i)) return 'school';
+        if (/酒店|旅館|hotel/i.test(n) || /hotel|user-secret/.test(i)) return 'hotel';
+        if (/機場|airport/i.test(n) || /plane|helicopter/.test(i)) return 'airport';
+        if (/碼頭|港口|dock|port/i.test(n) || /(^|-)ship($|-)/.test(i)) return 'dock';
+        if (/老宅|府|宅|estate/i.test(n) || /chess-rook/.test(i)) return 'estate';
+        if (/賭|層|casino/i.test(n) || /dice/.test(i)) return 'casino';
+        if (/總部|大樓|中心|廳|局|議會|headquarter/i.test(n) || /^building/.test(i)) return 'hall';
+        const ZP = win.ZONE_PAINTER || window.ZONE_PAINTER;
+        return ZP && ZP.kindOf ? ZP.kindOf(f) : 'hall';
+    }
+
+    function paintDistrict(zone, opt) {
+        opt = opt || {};
+        const ZP = win.ZONE_PAINTER || window.ZONE_PAINTER;
+        const L = ZP.layout(zone, opt);
+        const time = GRADE[opt.time] ? opt.time : 'day', tall = !!opt.portrait;
+        const id = DIST[zone.theme] ? zone.theme : 'A', T = DIST[id];
+        const VW = ZP.VW, VH = ZP.VH, RW = ZP.RW;
+        const DK = tall ? 1.9 : 1;
+        const cam = makeCam(tall ? 14 : 30, tall ? 50 : 42, 1, 0, 0);
+        const S = makeScene(cam, time), k = Kit(S), g = c => S.g(c);
+        const R = rngOf(hashStr(L.seed + '|slant2'));
+        const B = Blocks(S, k, R), RD = Roads(S, k);
+        const pick = arr => arr[Math.floor(R() * arr.length)];
+        const pw = (px, py) => tall ? [py / U, px / U * DK] : [px / U, py / U];
+        const pr = (x0, y0, x1, y1) => { const a = pw(x0, y0), b = pw(x1, y1); return { x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) }; };
+        const plan = pr(0, 0, VW, L.g.bottom);
+        const corners = [[plan.x0, plan.y0], [plan.x1, plan.y0], [plan.x1, plan.y1], [plan.x0, plan.y1]].map(p => cam.pr(p[0], p[1], 0));
+        const bx0 = Math.min(...corners.map(p => p[0])), bx1 = Math.max(...corners.map(p => p[0])), by0 = Math.min(...corners.map(p => p[1])), by1 = Math.max(...corners.map(p => p[1]));
+        let topY = by0 - 30;
+        const tallMark = (x, y, z) => { const q = cam.pr(x, y, z); if (q[1] - 8 < topY) topY = q[1] - 8; };
+        const pinsW = [], liveCars = [], liveBoats = [];
+        const HK = tall ? 0.7 : 1;
+
+        // ---------- 格子（含框外隔壁的街）：路中心線就是平面的 xs／ys，往外照平均格距延伸 ----------
+        const pxs = VW / L.g.nx, pys = L.g.bottom / L.g.ny;
+        const gx = i => i < 0 ? i * pxs : i > L.g.nx ? VW + (i - L.g.nx) * pxs : L.g.xs[i];
+        const gy = j => j < 0 ? j * pys : j > L.g.ny ? L.g.bottom + (j - L.g.ny) * pys : L.g.ys[j];
+        const cells = [];
+        const sea = L.T.water === 'sea';
+        const canalY = L.T.water === 'river' && L.g.ys.length > 2 ? L.g.ys[1] : null;   // C 區：一條橫的大路換成運河，直的路變橋
+        const sky = id === 'G';   // 幻冠天城：整區是一塊浮在海上的平台，框外沒有隔壁的街
+        for (let i = sky ? 0 : -3; i < L.g.nx + (sky ? 0 : 3); i++) for (let j = sky ? 0 : -3; j < L.g.ny + (sea || sky ? 0 : 3); j++) {
+            const c = { x0: gx(i), x1: gx(i + 1), y0: gy(j), y1: gy(j + 1), i, j, inside: i >= 0 && j >= 0 && i < L.g.nx && j < L.g.ny };
+            const r = pr(c.x0, c.y0, c.x1, c.y1), q = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map(p => cam.pr(p[0], p[1], 0));
+            if (Math.max(...q.map(p => p[0])) < bx0 - 10 || Math.min(...q.map(p => p[0])) > bx1 + 10 || Math.max(...q.map(p => p[1])) < by0 - 120 || Math.min(...q.map(p => p[1])) > by1 + 10) continue;
+            cells.push(c);
+        }
+        // 區塊裡的格子照 layout 的併法（兩格併成一塊的用併好的那塊）
+        const inside = L.blocks.map(b => Object.assign({ inside: true }, b));
+        const outside = cells.filter(c => !c.inside);
+        const all = inside.concat(outside);
+        // 柏油：每一塊從路中心到路中心
+        for (const c of all) { const r = pr(c.x0, c.y0, c.x1, c.y1); RD.rect(r.x0, r.y0, r.x1, r.y1); }
+        // 路中線：區塊裡的每條路（大路）
+        const ext = sky ? 0 : 3;
+        L.g.ys.slice(1, -1).forEach(y => { if (y === canalY) return; const a = pw(-ext * pxs, y), b = pw(VW + ext * pxs, y); if (tall) RD.dashes('y', a[0], a[1], b[1], true); else RD.dashes('x', a[1], a[0], b[0], true); });
+        L.g.xs.slice(1, -1).forEach(x => { const a = pw(x, -ext * pys), b = pw(x, L.g.bottom + (sea || sky ? 0 : 3 * pys)); if (tall) RD.dashes('x', a[1], a[0], b[0], true); else RD.dashes('y', a[0], a[1], b[1], true); });
+        for (const x of L.g.xs.slice(1, -1)) for (const y of L.g.ys.slice(1, -1)) { if (y === canalY) continue; const c = pw(x, y), w = RW / U, w2 = tall ? w : w; RD.zebra(c[0] - w2 / 2, c[1] - (tall ? w * DK : w) / 2, w2, tall ? w * DK : w); }
+        // 活動層的車：區塊裡的大路
+        const toRb = (x, y, z) => cam.pr(x, y, z);
+        L.g.ys.slice(1, -1).forEach(y => { if (y !== canalY) liveCars.push([pw(0, y), pw(VW, y)]); });
+        L.g.xs.slice(1, -1).forEach(x => liveCars.push([pw(x, 0), pw(x, L.g.bottom)]));
+
+        // ---------- 一格切成幾條街廓（中間巷子），各自面向路 ----------
+        const AL = 9;   // 巷寬
+        function split(r) {
+            const w = r.x1 - r.x0, d = r.y1 - r.y0, out = [];
+            const ny = Math.max(1, Math.round((d + AL) / (44 + AL))), nx = Math.max(1, Math.round((w + AL) / (96 + AL)));
+            const bw = (w - (nx - 1) * AL) / nx, bd = (d - (ny - 1) * AL) / ny;
+            for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) out.push({ x0: r.x0 + a * (bw + AL), y0: r.y0 + c * (bd + AL), x1: r.x0 + a * (bw + AL) + bw, y1: r.y0 + c * (bd + AL) + bd });
+            // 巷子的中線（放大才看得到）、巷口路燈
+            for (let a = 1; a < nx; a++) { const x = r.x0 + a * (bw + AL) - AL / 2; RD.dashes('y', x, r.y0, r.y1, false); }
+            for (let c = 1; c < ny; c++) { const y = r.y0 + c * (bd + AL) - AL / 2; RD.dashes('x', y, r.x0, r.x1, false); RD.lamp(r.x0 + 2, y + AL / 2 + 1.5); }
+            return out;
+        }
+        const roadHalf = RW / 2 / U;
+        const blockOf = c => { const r = pr(c.x0, c.y0, c.x1, c.y1); return { x0: r.x0 + roadHalf, y0: r.y0 + roadHalf * (tall ? 1 : 1), x1: r.x1 - roadHalf, y1: r.y1 - roadHalf }; };
+        function fill(r) {
+            const subs = split(r);
+            for (const b of subs) {
+                const v = R();
+                if (id === 'A') B.offices(b, T, { hmin: 16 * HK, hmax: 46 * HK, towerP: 0.38, parkP: 0.16 });
+                else if (id === 'G') {   // 天城：米白宮殿樓、金色屋頂、小圓頂、棕櫚
+                    if (v < 0.14) B.park(b, { fountain: true });
+                    else { const i = B.base(b, 'plaza'), n = Math.max(1, Math.round((i.x1 - i.x0) / 30)), lw = (i.x1 - i.x0) / n;
+                        for (let q = 0; q < n; q++) { const x0 = i.x0 + q * lw + 2, x1 = x0 + lw - 4, y0 = i.y0 + 3, y1 = i.y1 - 3, h = (12 + R() * 16) * HK;
+                            at((x0 + x1) / 2, (y0 + y1) / 2, B.midrise(x0, y0, x1, y1, h, T, { wall: pick(['#f6f1e4', '#efe6cf', '#f3ead6']), roof: pick(['#d9c27a', '#c9a24a', '#e9dcc0']) }));
+                            if (R() < 0.35) S.obj(cam.depth((x0 + x1) / 2, (y0 + y1) / 2) + 0.05, B.domeShape((x0 + x1) / 2, (y0 + y1) / 2, Math.min(x1 - x0, y1 - y0) * 0.22, 3, { z: h, glass: S.night ? '#e7b84f' : '#d9c27a', base: '#f4efe2', ribs: 10 })); }
+                        for (let x = i.x0 + 3; x < i.x1 - 2; x += 9) B.trees.push({ x, y: i.y1 - 1.5, r: 1.6, kind: 'conifer' }); }
+                }
+                else if (id === 'E') {   // 空塔街坊：鏽色鐵皮屋擠成一片、偶爾一棟爛尾樓、地上是黑泥地
+                    const i = B.base(b, 'pave');
+                    S.add('mark', `<path d="${S.dpath(k.rect(i.x0, i.y0, i.x1, i.y1, 0.02))}" fill="${g('#7a7266')}"/>`);
+                    if (v < 0.12) { const h = (24 + R() * 20) * HK, cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2, hw = Math.min(14, (i.x1 - i.x0) / 3), hd = Math.min(11, (i.y1 - i.y0) / 3);
+                        at(cx, cy, B.midrise(cx - hw, cy - hd, cx + hw, cy + hd, h, T, { wall: '#8f877a', roof: '#5d5a54' }) );
+                        S.obj(cam.depth(cx, cy) + 0.04, k.box(cx - hw, cy - hd, cx - hw * 0.2, cy + hd, h, h + 5, '#8f877a') + k.box(cx + hw * 0.3, cy - hd, cx + hw, cy - hd * 0.3, h, h + 2.5, '#8f877a')); }
+                    else for (let y = i.y0 + 1.5; y < i.y1 - 4; y += 7.5 + R() * 2) for (let x = i.x0 + 1.5; x < i.x1 - 4; x += 6.5 + R() * 3) {
+                        const w2 = 4.5 + R() * 3, d2 = 4 + R() * 3, h = 2.6 + R() * (R() < 0.25 ? 6 : 2.5), wall = pick(['#8a7a6a', '#6f655a', '#9a8470', '#7d6f62', '#8f6f5a']), roof = pick(['#8f5a3a', '#6f7a80', '#a0683f', '#5d6268', '#7a4a3a', '#6f9094']);
+                        const x1 = Math.min(i.x1 - 1, x + w2), y1 = Math.min(i.y1 - 1, y + d2);
+                        const bf = k.boxF(x, y, x1, y1, 0, h, wall, null);
+                        let win2 = ''; if (S.night && R() < 0.35) for (const ff of bf.seen) { if (ff.n[1] <= 0) continue; win2 += S.poly(k.onFace(ff, 0.35, 0.6, 0.35, 0.65), '#f3b860', ' stroke="none"'); }
+                        at((x + x1) / 2, (y + y1) / 2, bf.s + win2 + S.poly(k.rect(x - 0.3, y - 0.3, x1 + 0.3, y1 + 0.3, h + 0.05), g(roof)));
+                    }
+                }
+                else if (id === 'B') { if (v < 0.75) B.fun(b, T); else B.apts(b, T, { h: 16 }); }
+                else if (id === 'F') { const i = B.base(b, 'concrete'); if (v < 0.5) B.containers(i.x0 + 2, i.y0 + 2, i.x1 - 2, i.y1 - 2, T); else B.obj((i.x0 + i.x1) / 2, (i.y0 + i.y1) / 2, B.warehouse(i.x0 + 2, i.y0 + 3, i.x1 - 2, i.y1 - 3, T)); }
+                else if (id === 'C') { if (v < 0.18) B.park(b); else if (v < 0.4) B.courtyard(b, T); else B.homes(b, T); }
+                else if (id === 'D') {   // 象牙高地：大宅（游泳池、柏樹）、前緣一道石砌擋土牆；偶爾一塊高爾夫球道或馬場
+                    if (v < 0.1) DX.golf(b);
+                    else if (v < 0.15) DX.ring(b);
+                    else { B.base(b, 'lawn'); const n = Math.max(1, Math.round((b.x1 - b.x0) / 40)), lw = (b.x1 - b.x0) / n; for (let q = 0; q < n; q++) B.villa(b.x0 + lw * (q + 0.5), (b.y0 + b.y1) / 2 - 3, 0, T, R() < 0.45); DX.wall(b); for (let q = 0; q < 3; q++) B.trees.push({ x: b.x0 + 3 + R() * (b.x1 - b.x0 - 6), y: b.y0 + 3, r: 1.8, kind: 'conifer' }); }
+                }
+                else { if (v < 0.1) B.park(b); else if (v < 0.2) B.apts(b, T); else B.homes(b, T); }
+            }
+            for (const b of subs) { RD.lamp(b.x0 - 1.6, b.y1 + 1.6); if (R() < 0.6) RD.lamp(b.x1 + 1.6, (b.y0 + b.y1) / 2); }
+        }
+
+        // ---------- 各種設施的長相（整格一個；跟全城同一套積木） ----------
+        const at = (x, y, v, dz) => B.obj(x, y, v, dz);
+        const lawnR = (x0, y0, x1, y1) => { B.acc.lawn += B.R4(x0, y0, x1, y1); };
+        const winBox = (x0, y0, x1, y1, z0, z1, wall, roof, glass) => { const bf = k.boxF(x0, y0, x1, y1, z0, z1, wall, roof); return bf.s + k.windows(bf.seen, z0, z1, { floor: 3.4, first: 1.4, col: 3, ww: 1.5, rng: rngOf((R() * 1e9) | 0), glass: glass || pick(T.glass) }); };
+        const flatOn = (x0, y0, x1, y1, z, c) => S.poly(k.rect(x0, y0, x1, y1, z), c, ' stroke="none"');
+        const DX = {   // 象牙高地（D）專用的幾樣
+            wall(b) {   // 街廓前緣一道米白石牆（看起來像一層層的坡）
+                const bf = k.boxF(b.x0, b.y1 - 1.2, b.x1, b.y1, -0.2, 1.6, '#e2d6bc', '#efe7d4');
+                S.obj(cam.depth((b.x0 + b.x1) / 2, b.y1) + 0.5, bf.s);
+            },
+            golf(b) {   // 一塊球道：深淺兩種綠、沙坑、果嶺旗、小池
+                const i = B.base(b, 'lawn'), cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2, w = i.x1 - i.x0, d = i.y1 - i.y0;
+                const blob = (x, y, rx, ry, c, lyr) => { const pts = []; for (let q = 0; q < 18; q++) { const t = q / 18 * Math.PI * 2; pts.push([x + Math.cos(t) * rx * (0.86 + 0.14 * Math.sin(t * 3)), y + Math.sin(t) * ry * (0.86 + 0.14 * Math.cos(t * 2)), 0.05]); } S.add(lyr || 'lot', `<path d="${S.dpath(pts)}" fill="${c}"/>`); };
+                blob(cx, cy, w * 0.44, d * 0.36, g('#a6d470')); blob(cx + w * 0.32, cy - d * 0.1, w * 0.08, d * 0.14, g('#c3e58a'));
+                blob(cx - w * 0.1, cy + d * 0.12, w * 0.05, d * 0.07, g('#ece0b4'), 'mark'); blob(cx + w * 0.15, cy - d * 0.16, w * 0.04, d * 0.06, g('#ece0b4'), 'mark');
+                blob(cx - w * 0.3, cy - d * 0.05, w * 0.07, d * 0.1, S.night ? '#1d4f7a' : g('#4fa3c9'), 'mark');
+                const fx = cx + w * 0.32, fy = cy - d * 0.1, a = cam.pr(fx, fy, 0), t = cam.pr(fx, fy, 4.5);
+                S.obj(cam.depth(fx, fy), `<path d="M${f1(a[0])},${f1(a[1])}L${f1(t[0])},${f1(t[1])}" stroke="${g('#f4f4ef')}" stroke-width=".35"/><path d="M${f1(t[0])},${f1(t[1])}l2,.6l-2,.9Z" fill="#e0453a"/>`);
+                for (let q = 0; q < 8; q++) B.trees.push({ x: i.x0 + 3 + q * (w - 6) / 7, y: i.y0 + 2.5, r: 1.9, kind: 'conifer' });
+            },
+            ring(b) {   // 馬場：沙色橢圓跑道、白圍欄、一棟馬廄
+                const i = B.base(b, 'lawn'), cx = (i.x0 + i.x1) / 2, cy = (i.y0 + i.y1) / 2 + 3, rx = (i.x1 - i.x0) * 0.34, ry = (i.y1 - i.y0) * 0.3;
+                const pts = []; for (let q = 0; q < 28; q++) { const t = q / 28 * Math.PI * 2; pts.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry, 0.05]); }
+                S.add('lot', `<path d="${S.dpath(pts)}" fill="${g('#d9c49a')}" stroke="${g('#f6f4ee')}" stroke-width="${f1(0.5 * cam.s)}"/>`);
+                B.obj(i.x0 + 8, i.y0 + 4, k.house(i.x0 + 2, i.y0 + 1, i.x0 + 16, i.y0 + 7, { wall: '#efe4cf', roof: '#8a5a3a', kind: 'gable', door: 'S', rng: R }));
+            },
+        };
+        const LM = {
+            hospital(o) {   // 白色兩翼＋屋頂紅十字＋前院直升機坪（D 的守望塔：米白高塔＋兩翼）
+                if (id === 'D') {
+                    const { cx, cy, w, d, m, i } = o;
+                    const v = B.tower(cx, cy - d * 0.08, m * 0.3, m * 0.28, 96 * HK, { glass: '#7fa9cf', frame: '#f3ecdc', tiers: [[1, 0.76], [0.82, 0.24]], crown: 'crown', hi: '#d8c49a', podiumC: '#f6f2ea' });
+                    at(cx, cy - d * 0.08, v); tallMark(cx, cy, v.top + 12);
+                    at(cx - w * 0.3, cy + d * 0.12, B.midrise(i.x0 + 3, cy - d * 0.02, cx - m * 0.2, cy + d * 0.26, 10, T, { wall: '#f3ecdc', roof: '#b8643f' }));
+                    at(cx + w * 0.3, cy + d * 0.12, B.midrise(cx + m * 0.2, cy - d * 0.02, i.x1 - 3, cy + d * 0.26, 10, T, { wall: '#f3ecdc', roof: '#b8643f' }));
+                    o.pin(60 * HK); B.trees.push(...o.ring.filter((_, j) => j % 2).map(t => Object.assign(t, { kind: 'conifer' })));
+                    return;
+                }
+                const { i } = o, x0 = i.x0 + 4, x1 = i.x1 - 4, y0 = i.y0 + 4, y1 = i.y1 - 4, ym = y0 + (y1 - y0) * 0.46, H = 20 * HK;
+                at((x0 + x1) / 2, (y0 + ym) / 2, B.midrise(x0, y0, x1, ym, H, T, { wall: '#f6f7f8', roof: '#dfe4e8' }));
+                at(x0 + (x1 - x0) * 0.18, (ym + y1) / 2, B.midrise(x0, ym, x0 + (x1 - x0) * 0.36, y1, H * 0.55, T, { wall: '#eef2f5', roof: '#d5dce2' }));
+                const rx = x0 + (x1 - x0) * 0.62, ry = (y0 + ym) / 2;
+                S.obj(cam.depth((x0 + x1) / 2, (y0 + ym) / 2) + 0.02, flatOn(rx - 4.5, ry - 1.3, rx + 4.5, ry + 1.3, H + 0.15, g('#e0453a')) + flatOn(rx - 1.3, ry - 4.5, rx + 1.3, ry + 4.5, H + 0.15, g('#e0453a')));
+                const hx = x0 + (x1 - x0) * 0.7, hy = ym + (y1 - ym) * 0.55, hr = Math.min(9, (y1 - ym) * 0.38), q = cam.pr(hx, hy, 0);
+                lawnR(x0 + (x1 - x0) * 0.4, ym + 2, x1, y1);
+                S.add('lot', `<ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1(hr * cam.s)}" ry="${f1(hr * cam.s * cam.sP)}" fill="${g('#9aa0a6')}" stroke="${g('#f2f2ee')}" stroke-width="${f1(0.5 * cam.s)}"/>`);
+                S.add('mark', `<path d="${S.dpath([[hx - 2.6, hy - 3, 0], [hx - 1.6, hy - 3, 0], [hx - 1.6, hy + 3, 0], [hx - 2.6, hy + 3, 0]]) + S.dpath([[hx + 1.6, hy - 3, 0], [hx + 2.6, hy - 3, 0], [hx + 2.6, hy + 3, 0], [hx + 1.6, hy + 3, 0]]) + S.dpath([[hx - 1.6, hy - 0.5, 0], [hx + 1.6, hy - 0.5, 0], [hx + 1.6, hy + 0.5, 0], [hx - 1.6, hy + 0.5, 0]])}" fill="${g('#f2f2ee')}"/>`, 'n');
+                o.pin(H); B.trees.push(...o.ring.filter((_, j) => j % 2));
+            },
+            school(o) {   // ㄇ字三層校舍圍中庭＋前面操場（跑道）
+                const { i } = o, x0 = i.x0 + 3, x1 = i.x1 - 3, y0 = i.y0 + 3, y1 = i.y1 - 3, yb = y0 + (y1 - y0) * 0.5, D2 = 9, H = 11 * HK, wall = '#f1e6d2', roof = '#c46a4a';
+                at((x0 + x1) / 2, y0 + D2 / 2, B.midrise(x0, y0, x1, y0 + D2, H, T, { wall, roof }));
+                at(x0 + D2 / 2, (y0 + yb) / 2 + 3, B.midrise(x0, y0 + D2, x0 + D2, yb, H, T, { wall, roof }));
+                at(x1 - D2 / 2, (y0 + yb) / 2 + 3, B.midrise(x1 - D2, y0 + D2, x1, yb, H, T, { wall, roof }));
+                lawnR(x0 + D2 + 1, y0 + D2 + 1, x1 - D2 - 1, yb);
+                const tx0 = x0 + 2, tx1 = x1 - 2, ty0 = yb + 3, ty1 = y1 - 1, tcx = (tx0 + tx1) / 2, tcy = (ty0 + ty1) / 2;
+                S.add('lot', `<path d="${S.dpath(k.rect(tx0, ty0, tx1, ty1, 0))}" fill="${g('#c4664a')}"/><path d="${S.dpath(k.rect(tx0 + 3, ty0 + 3, tx1 - 3, ty1 - 3, 0))}" fill="${g('#7fb556')}"/>`);
+                S.add('mark', `<path d="${S.dpath(k.rect(tx0 + 1.4, ty0 + 1.4, tx1 - 1.4, ty1 - 1.4, 0))}" fill="none" stroke="${g('#f4efe6')}" stroke-width="${f1(0.3 * cam.s)}"/><path d="M${S.P(tcx, ty0 + 3, 0)}L${S.P(tcx, ty1 - 3, 0)}" stroke="${g('#f4efe6')}" stroke-width="${f1(0.3 * cam.s)}"/>`, 'n');
+                o.pin(H);
+            },
+            hotel(o) {   // 細長的旅館塔＋前面泳池
+                const { cx, cy, w, d, m, i } = o;
+                const v = B.tower(cx - w * 0.12, cy - d * 0.12, m * 0.34, m * 0.24, 62 * HK, { glass: '#7f9fc0', frame: '#efe7da', tiers: [[1, 0.82], [0.86, 0.18]], crown: 'flat', podiumC: T.podium || '#e8dfcf' });
+                at(cx - w * 0.12, cy - d * 0.12, v); tallMark(cx, cy, v.top + 6);
+                const px0 = cx + w * 0.08, py0 = cy + d * 0.14, px1 = i.x1 - 5, py1 = i.y1 - 5;
+                S.add('lot', `<path d="${S.dpath(k.rect(px0 - 1.2, py0 - 1.2, px1 + 1.2, py1 + 1.2, 0))}" fill="${g('#f1ece2')}"/><path d="${S.dpath(k.rect(px0, py0, px1, py1, 0))}" fill="${S.night ? '#2f7fbf' : g('#5fc0e8')}"/>`);
+                o.pin(40 * HK); B.trees.push(...o.ring.filter((_, j) => j % 2));
+            },
+            airport(o) {   // 跑道＋航廈（弧頂長條）＋塔台＋停機坪上一架飛機
+                const { i } = o, x0 = i.x0 + 2, x1 = i.x1 - 2, y0 = i.y0 + 2, y1 = i.y1 - 2, rw0 = y1 - (y1 - y0) * 0.34, rw1 = y1 - 3;
+                S.add('lot', `<path d="${S.dpath(k.rect(x0, rw0, x1, rw1, 0))}" fill="${g('#8e9298')}"/>`);
+                let dsh = ''; for (let x = x0 + 4; x < x1 - 6; x += 9) dsh += S.dpath(k.rect(x, (rw0 + rw1) / 2 - 0.4, x + 5, (rw0 + rw1) / 2 + 0.4, 0));
+                S.add('mark', `<path d="${dsh}" fill="${g('#f4f4ef')}"/>`);
+                const tx0 = x0 + 4, tx1 = x1 - 14, ty0 = y0 + 3, ty1 = y0 + (y1 - y0) * 0.36;
+                const bf = k.boxF(tx0, ty0, tx1, ty1, 0, 7, '#eef1f4', null);
+                let lob = ''; for (const ff of bf.seen) lob += S.poly(k.onFace(ff, 0.03, 0.97, 0.12, 0.85), S.night ? '#f3d9a0' : g('#a9cfe6'), ' stroke="none"');
+                at((tx0 + tx1) / 2, (ty0 + ty1) / 2, bf.s + lob + k.roof(tx0, ty0, tx1, ty1, 7, 4, 0.8, 'x', 'gable', '#cfd8e0', '#eef1f4'));
+                const cx2 = x1 - 6, cy2 = y0 + 8;
+                at(cx2, cy2, k.box(cx2 - 1.4, cy2 - 1.4, cx2 + 1.4, cy2 + 1.4, 0, 20, '#e6e2d8') + k.box(cx2 - 2.6, cy2 - 2.6, cx2 + 2.6, cy2 + 2.6, 20, 23.5, S.night ? '#f3d9a0' : '#6f9ac4') + k.box(cx2 - 2.2, cy2 - 2.2, cx2 + 2.2, cy2 + 2.2, 23.5, 24.4, '#d8d4ca'));
+                const ax = (x0 + x1) / 2, ay = (ty1 + rw0) / 2, pl = [[ax - 7, ay, 0.6], [ax + 7, ay, 0.6]], wg = [[ax - 1, ay - 7, 0.6], [ax + 1.5, ay - 7, 0.6], [ax + 1.5, ay + 7, 0.6], [ax - 1, ay + 7, 0.6]];
+                S.obj(cam.depth(ax, ay), `<path d="M${S.P(...pl[0])}L${S.P(...pl[1])}" stroke="${g('#f6f6f2')}" stroke-width="${f1(1.8 * cam.s)}" stroke-linecap="round"/>` + S.poly(wg, g('#f6f6f2')) + S.poly([[ax - 6.5, ay - 2.5, 0.6], [ax - 5, ay - 2.5, 0.6], [ax - 5, ay + 2.5, 0.6], [ax - 6.5, ay + 2.5, 0.6]], g('#e8e8e2')));
+                o.pin(10);
+            },
+            dock(o) {   // D：遊艇會館＋小港池；F：吊車＋貨櫃
+                const { i, cx, cy } = o;
+                if (id === 'D') {
+                    const bx0 = i.x0 + 4, bx1 = i.x0 + (i.x1 - i.x0) * 0.5, by0 = i.y0 + 4, by1 = i.y0 + (i.y1 - i.y0) * 0.42;
+                    at((bx0 + bx1) / 2, (by0 + by1) / 2, k.house(bx0, by0, bx1, by1, { wall: '#fbf8f1', roof: '#2f5f8f', stories: 2, kind: 'hip', door: 'S', rng: R }));
+                    const px0 = i.x0 + 3, px1 = i.x1 - 3, py0 = (by1 + i.y1) / 2 - 8, py1 = i.y1 - 3;
+                    S.add('lot', `<path d="${S.dpath(k.rect(px0 - 1.4, py0 - 1.4, px1 + 1.4, py1 + 1.4, 0))}" fill="${g('#d8d2c4')}"/><path d="${S.dpath(k.rect(px0, py0, px1, py1, -0.4))}" fill="${S.night ? '#1d4f7a' : g('#3d93c6')}"/>`);
+                    for (let x = px0 + 3; x < px1 - 4; x += 8) { S.add('lot', `<path d="${S.dpath(k.rect(x, py0, x + 0.9, py0 + (py1 - py0) * 0.6, 0.1))}" fill="${g('#efe9dc')}"/>`); const q = cam.pr(x + 4, py0 + (py1 - py0) * 0.35, 0.2); S.add('lot', `<ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1(1.2 * cam.s)}" ry="${f1(2.4 * cam.s * cam.sP)}" fill="${g('#fbfbf7')}" stroke="${g('#8b95a0')}" stroke-width="${f1(0.12 * cam.s)}"/>`); }
+                    o.pin(9);
+                } else {
+                    B.containers(i.x0 + 3, i.y0 + 3, i.x1 - 3, cy - 2, T);
+                    B.crane(i.x0 + (i.x1 - i.x0) * 0.3, cy + 8, [0, 1]); B.crane(i.x0 + (i.x1 - i.x0) * 0.7, cy + 8, [0, 1]);
+                    o.pin(20);
+                }
+            },
+            loft(o) {   // 港邊紅磚倉庫改的 Loft：大窗、屋頂一排天窗
+                const { i } = o, x0 = i.x0 + 4, x1 = i.x1 - 4, y0 = i.y0 + 6, y1 = i.y1 - 6;
+                at((x0 + x1) / 2, (y0 + y1) / 2, B.midrise(x0, y0, x1, y1, 14 * HK, T, { wall: '#b0613f', roof: '#7a6b5f', glass: ['#3f5f78'] }));
+                o.pin(14 * HK); B.trees.push(...o.ring.filter((_, j) => j % 3 === 0));
+            },
+            canteen(o) {   // 港邊食堂：一層長屋、紅白遮雨棚、戶外桌
+                const { i, cy } = o, x0 = i.x0 + 5, x1 = i.x1 - 5, y0 = i.y0 + 5, y1 = cy + 4;
+                at((x0 + x1) / 2, (y0 + y1) / 2, B.midrise(x0, y0, x1, y1, 6, T, { wall: '#f2e6d2', roof: '#9c4a3a', sign: true }));
+                const awn = S.poly([[x0 + 0.5, y1, 4.6], [x1 - 0.5, y1, 4.6], [x1 - 0.5, y1 + 3, 3.2], [x0 + 0.5, y1 + 3, 3.2]], g('#d9503f'));
+                S.obj(cam.depth((x0 + x1) / 2, y1 + 1.5), awn);
+                for (let x = x0 + 4; x < x1 - 3; x += 7) for (const y of [y1 + 7, y1 + 13]) at(x, y, k.box(x - 1.3, y - 1.3, x + 1.3, y + 1.3, 0, 1.1, '#e7dccb'));
+                o.pin(7);
+            },
+            estate(o) {   // 十家老宅：一格裡幾棟大宅、圍牆、老樹
+                const { i } = o;
+                lawnR(i.x0, i.y0, i.x1, i.y1);
+                const nx = 2, ny = 2, lw = (i.x1 - i.x0) / nx, ld = (i.y1 - i.y0) / ny;
+                for (let a = 0; a < nx; a++) for (let c = 0; c < ny; c++) B.villa(i.x0 + lw * (a + 0.5), i.y0 + ld * (c + 0.5) - 2, 0, T, true);
+                o.pin(10);
+            },
+            casino(o) {   // 一層層往上縮的賭場（金邊）＋頂上招牌
+                const { cx, cy, w, d, i } = o, wall = id === 'G' ? '#efe2c2' : '#e8dcf0', trim = id === 'G' ? '#d4a640' : '#c06c84';
+                let z = 0, s2 = '', top = 0;
+                const tiers = [[0.86, 9], [0.66, 8], [0.46, 8]];
+                for (const [kk, h] of tiers) {
+                    const hw = (i.x1 - i.x0) * kk / 2, hd = (i.y1 - i.y0) * kk / 2;
+                    s2 += winBox(cx - hw, cy - hd, cx + hw, cy + hd, z, z + h, wall, mix(wall, '#9a8a6a', 0.25), '#7d6a9a');
+                    s2 += `<path d="${S.dpath(k.rect(cx - hw, cy - hd, cx + hw, cy + hd, z + h + 0.05))}" fill="none" stroke="${S.night ? (id === 'G' ? '#ffd36a' : '#ff6ad5') : g(trim)}" stroke-width="${f1(0.9 * cam.s)}" stroke-opacity="1"/>`;   // 每層頂邊一圈金邊（夜裡是實心亮色的細線，不暈開）
+                    z += h; top = z;
+                }
+                const sw = (i.x1 - i.x0) * 0.2;
+                s2 += k.box(cx - sw, cy - 0.5, cx + sw, cy + 0.5, top, top + 4.5, S.night ? trim : '#f6efe0');
+                at(cx, cy, s2); k.shadow(i.x0 + 2, i.y0 + 2, i.x1 - 2, i.y1 - 2, top);
+                o.pin(top);
+            },
+            mall(o) {   // 環形百貨：一圈圓樓、中間有天井
+                const { cx, cy, m } = o, R1 = m * 0.36 * cam.s, R0 = R1 * 0.45, H = 13, glow = S.night || time === 'dusk';
+                const ringP = (r, z) => { const a = cam.pr(cx, cy, z); return `M${f1(a[0] - r)},${f1(a[1])}a${f1(r)},${f1(r * cam.sP)} 0 1,0 ${f1(2 * r)},0a${f1(r)},${f1(r * cam.sP)} 0 1,0 ${f1(-2 * r)},0`; };
+                const a0 = cam.pr(cx, cy, 0), a1 = cam.pr(cx, cy, H), ry = R1 * cam.sP;
+                let s2 = `<path d="M${f1(a0[0] - R1)},${f1(a0[1])}A${f1(R1)},${f1(ry)} 0 0 0 ${f1(a0[0] + R1)},${f1(a0[1])}L${f1(a1[0] + R1)},${f1(a1[1])}A${f1(R1)},${f1(ry)} 0 0 1 ${f1(a1[0] - R1)},${f1(a1[1])}Z" fill="${g('#efe3ea')}"/>`;
+                for (let fl = 0; fl < 3; fl++) { const za = 1.4 + fl * 3.9, zb = za + 2.1, p2 = cam.pr(cx, cy, za), q = cam.pr(cx, cy, zb); s2 += `<path d="M${f1(p2[0] - R1 * 0.99)},${f1(p2[1])}A${f1(R1 * 0.99)},${f1(ry * 0.99)} 0 0 0 ${f1(p2[0] + R1 * 0.99)},${f1(p2[1])}L${f1(q[0] + R1 * 0.99)},${f1(q[1])}A${f1(R1 * 0.99)},${f1(ry * 0.99)} 0 0 1 ${f1(q[0] - R1 * 0.99)},${f1(q[1])}Z" fill="${glow ? (fl === 1 ? '#ff8ad8' : '#ffd99a') : g('#7f8fb6')}" stroke="none"/>`; }
+                s2 += `<path d="${ringP(R1, H) + ringP(R0, H)}" fill="${g('#d8c4d2')}" fill-rule="evenodd"/><path d="${ringP(R0, 3)}" fill="${g(PAL.lawn)}" stroke="none"/><path d="${ringP(R1 - 2, H + 0.2)}" fill="none" stroke="${glow ? '#ff4fb8' : g('#b48aa8')}" stroke-width="${glow ? 1 : 0.5}"/>`;
+                S.obj(cam.depth(cx, cy) + 1, s2); k.shadow(cx - R1, cy - R1 * 0.5, cx + R1, cy + R1 * 0.5, H);
+                S.occ.push({ h: k.hull([[a0[0] - R1, a0[1]], [a0[0] + R1, a0[1]], [a1[0] - R1, a1[1] - ry], [a1[0] + R1, a1[1] - ry], [a0[0], a0[1] + ry], [a1[0], a1[1] - ry]]), d: cam.depth(cx, cy) });
+                o.pin(H);
+            },
+            club(o) {   // 夜店：深色方盒、一圈霓虹帶、門口直立招牌（D 的貴族會所：米白兩層大宅＋兩翼、前庭）
+                if (id === 'D') {
+                    const { i, cx, cy, w, d } = o;
+                    at(cx, cy - d * 0.08, k.house(cx - w * 0.22, cy - d * 0.26, cx + w * 0.22, cy + d * 0.08, { wall: '#f6f0e2', roof: '#a85a3a', stories: 2, kind: 'hip', door: 'S', rng: R }));
+                    for (const sg of [-1, 1]) at(cx + sg * w * 0.32, cy, k.house(cx + sg * w * 0.22 - (sg > 0 ? 0 : w * 0.18), cy - d * 0.16, cx + sg * w * 0.22 + (sg > 0 ? w * 0.18 : 0), cy + d * 0.12, { wall: '#f3ecdc', roof: '#b8643f', stories: 1, kind: 'hip', door: 'S', rng: R }));
+                    lawnR(i.x0 + 3, cy + d * 0.16, i.x1 - 3, i.y1 - 3);
+                    B.trees.push(...o.ring.map(t => Object.assign(t, { kind: 'conifer' })));
+                    o.pin(10); return;
+                }
+                const { i, cx, cy } = o, x0 = i.x0 + 6, x1 = i.x1 - 6, y0 = i.y0 + 8, y1 = i.y1 - 8, H = 12, nc = (T.neon || ['#ff4fb8'])[(R() * (T.neon || [1]).length) | 0];
+                const v = B.midrise(x0, y0, x1, y1, H, T, { wall: id === 'D' ? '#f3eee4' : '#3b3346', roof: id === 'D' ? '#8a7a5a' : '#2a2433', sign: true });
+                const bf = k.FACES(x0, y0, x1, y1, H - 2.2, H - 1.2).filter(ff => cam.vis(ff.n)).map(ff => S.poly(ff.p, S.night || id !== 'D' ? nc : g('#c9a24a'), ' stroke="none"')).join('');
+                at(cx, cy, { f: v.f + bf, n: v.n + bf });
+                o.pin(H);
+            },
+            gym(o) {   // 拳館：老廠房改的方盒、大招牌
+                const { i, cx, cy } = o, x0 = i.x0 + 14, x1 = i.x1 - 14, y0 = i.y0 + 12, y1 = i.y1 - 12;
+                at(cx, cy, B.midrise(x0, y0, x1, y1, 9, T, { wall: '#d9cfc0', roof: '#9a8f80', sign: true, billboard: true }));
+                B.acc.pave += B.R4(i.x0 + 2, y1 + 2, i.x1 - 2, i.y1 - 2);
+                o.pin(10);
+            },
+            plaza(o) { const [x, y] = B.park(o.r, { fountain: true, n: 6 }); o.pin(2); },
+            market(o) {   // 市集／夜市：一排排小攤（彩色棚頂）、夜裡一串串燈點
+                const { i } = o, cols = ['#e07a5f', '#3d8eb9', '#f2c14e', '#81b29a', '#c06c84', '#f4f1ea'];
+                B.acc.plaza += B.R4(i.x0, i.y0, i.x1, i.y1);
+                let lights = '';
+                for (let y = i.y0 + 4; y < i.y1 - 6; y += 11) {
+                    for (let x = i.x0 + 3; x < i.x1 - 6; x += 7) {
+                        const c = cols[(R() * cols.length) | 0];
+                        at(x + 2.6, y + 2, k.box(x, y, x + 5.2, y + 4, 0, 2.4, '#d9d2c4', null) + k.roof(x, y, x + 5.2, y + 4, 2.4, 1.4, 0.3, 'x', 'gable', c, '#d9d2c4'));
+                    }
+                    if (S.lamps) for (let x = i.x0 + 3; x < i.x1 - 3; x += 2.2) { const q = cam.pr(x, y + 7.5, 4); lights += `M${f1(q[0] - 0.4)},${f1(q[1])}a.4,.4 0 1,0 .8,0a.4,.4 0 1,0 -.8,0`; }
+                }
+                if (lights) S.add('top', `<path d="${lights}" fill="#ffe4a0"/>`);
+                o.pin(4);
+            },
+            cluster(o) {   // 老公寓／違建群：擠在一起高高低低
+                const { i } = o;
+                for (let y = i.y0 + 2; y < i.y1 - 6; y += 13) for (let x = i.x0 + 2; x < i.x1 - 6; x += 12) {
+                    const w2 = 9 + R() * 2, d2 = 9 + R() * 3, h = (6 + R() * (id === 'E' ? 10 : 18)) * HK;
+                    at(x + w2 / 2, y + d2 / 2, B.midrise(x, y, Math.min(i.x1 - 1, x + w2), Math.min(i.y1 - 1, y + d2), h, T, { sign: R() < 0.2 }));
+                }
+                o.pin(14);
+            },
+            factory(o) {   // 鏽蝕中樞：大廠房＋兩根紅白煙囪＋圓槽
+                const { i, cx, cy } = o;
+                at(cx - 4, cy + 4, B.warehouse(i.x0 + 4, i.y0 + 14, i.x1 - 18, i.y1 - 4, T));
+                for (const [x, y] of [[i.x1 - 10, i.y0 + 8], [i.x1 - 4, i.y0 + 14]]) { let st = ''; for (let b2 = 0; b2 < 5; b2++) st += k.box(x - 1.3, y - 1.3, x + 1.3, y + 1.3, b2 * 6, b2 * 6 + 6, b2 % 2 ? '#e8e4dc' : '#b5583f', b2 === 4 ? undefined : null); at(x, y, st); }
+                at(i.x0 + 10, i.y0 + 7, B.cylTank(i.x0 + 10, i.y0 + 7, 4.5, 0, 9));
+                o.pin(16);
+            },
+            garage(o) {   // 車庫：一排鐵捲門、外面停幾台車
+                const { i, cy } = o, x0 = i.x0 + 4, x1 = i.x1 - 4, y0 = i.y0 + 5, y1 = cy + 2, H = 6;
+                const bf = k.boxF(x0, y0, x1, y1, 0, H, '#c9cdd0', '#8e959b');
+                let doors = ''; for (const ff of bf.seen) { if (ff.n[1] <= 0) continue; const n = Math.max(2, Math.floor(ff.L / 7)); for (let q = 0; q < n; q++) { const a = (q + 0.5) / n, w2 = 4.6 / ff.L; doors += S.poly(k.onFace(ff, a - w2 / 2, a + w2 / 2, 0, 0.7), S.night ? (R() < 0.5 ? '#ffd38a' : '#3a4250') : g('#9aa3ab'), ' stroke="none"'); } }
+                at((x0 + x1) / 2, (y0 + y1) / 2, bf.s + doors);
+                const cc = ['#d64545', '#3d6fb6', '#e8e8e2', '#2f2f35', '#f2c14e'];
+                for (let x = x0 + 3; x < x1 - 4; x += 7) { const y = y1 + 6, c = cc[(R() * cc.length) | 0]; at(x + 2, y, k.box(x, y - 1.2, x + 4, y + 1.2, 0, 1.5, c) + k.box(x + 1, y - 1, x + 3, y + 1, 1.5, 2.4, mix(c, '#cfe3f0', 0.5))); }
+                o.pin(H);
+            },
+            ruin(o) {   // 殘塔：高樓頂上斷掉一截、斷口參差
+                const { cx, cy, m } = o;
+                const v = B.tower(cx, cy, m * 0.3, m * 0.28, 78 * HK, { glass: '#6f8a8f', frame: '#a8a29a', tiers: [[1, 1]], crown: 'flat', podiumC: '#8f877a', lit: 0.4 });
+                at(cx, cy, v);
+                const top = v.top, hw = m * 0.15, hd = m * 0.14;
+                const jag = k.box(cx - hw, cy - hd, cx - hw * 0.2, cy + hd, top, top + 7, '#a8a29a') + k.box(cx - hw * 0.2, cy - hd, cx + hw * 0.4, cy - hd * 0.2, top, top + 3.5, '#a8a29a');
+                S.obj(cam.depth(cx, cy) + 0.03, jag); tallMark(cx, cy, top + 8);
+                o.pin(top * 0.6);
+            },
+            towers(o) {   // 以太塔群：三棟高樓一組
+                const { cx, cy, m } = o;
+                for (const [dx, dy, hk] of [[-0.22, -0.18, 1], [0.2, -0.1, 0.8], [-0.02, 0.22, 0.65]]) { const x = cx + dx * m, y = cy + dy * m, v = B.tower(x, y, m * 0.22, m * 0.22, 80 * HK * hk, { glass: pick(T.glass), tiers: [[1, 0.8], [0.8, 0.2]], crown: 'flat', podium: false }); at(x, y, v); tallMark(x, y, v.top + 6); }
+                o.pin(50 * HK);
+            },
+        };
+
+        // ---------- 設施的地標（整格一個） ----------
+        function landmark(r, f) {
+            const kd = kindOf2(f), cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2, w = r.x1 - r.x0, d = r.y1 - r.y0, m = Math.min(w, d);
+            const i = B.base(r, 'pave');
+            const ring = [];
+            for (const [a, c] of [[[i.x0 + 3, i.y0 + 3], [i.x1 - 3, i.y0 + 3]], [[i.x0 + 3, i.y1 - 3], [i.x1 - 3, i.y1 - 3]], [[i.x0 + 3, i.y0 + 3], [i.x0 + 3, i.y1 - 3]], [[i.x1 - 3, i.y0 + 3], [i.x1 - 3, i.y1 - 3]]]) for (const p of alongPts([a, c], 8)) ring.push({ x: p.x, y: p.y, r: 2.1 });
+            const pin = (z) => pinsW.push({ key: f.key, x: cx, y: cy, z });
+            if (kd === 'spire') {
+                B.acc.lawn += B.R4(cx - m * 0.4, cy - m * 0.4, cx + m * 0.4, cy + m * 0.4);
+                const v = B.tower(cx, cy, m * 0.3, m * 0.28, 120 * HK, { glass: '#4c86bd', tiers: [[1, 0.42], [0.8, 0.36], [0.58, 0.22]], crown: 'spire', spire: 75 * HK, hi: '#e0b24a', podiumC: T.podium });
+                B.obj(cx, cy, v); tallMark(cx, cy, v.top + 75 * HK); pin(50 * HK);
+                B.trees.push(...ring);
+            } else if (kd === 'tower') {
+                const v = B.tower(cx, cy, m * 0.34, m * 0.32, 100 * HK, { glass: '#3f74a6', tiers: [[1, 0.6], [0.86, 0.25], [0.7, 0.15]], crown: 'crown', podiumC: T.podium });
+                B.obj(cx, cy, v); tallMark(cx, cy, v.top + 10); pin(45 * HK);
+                B.trees.push(...ring);
+            } else if (kd === 'hall' && id === 'D') {   // 黑曜會所：深色八角、尖頂、前面一池倒影水
+                const z = 0, OS = m * 0.02;
+                B.acc.plaza += B.R4(i.x0 + 2, i.y0 + 2, i.x1 - 2, i.y1 - 2);
+                const R8 = m * 0.24, oy = cy - d * 0.1;
+                const oct = (r, zz) => Array.from({ length: 8 }, (_, q) => { const t = (q + 0.5) / 8 * Math.PI * 2; return [cx + Math.cos(t) * r, oy + Math.sin(t) * r, zz]; });
+                const lo = oct(R8, z), hi = oct(R8, z + 10), top = [cx, oy, z + 19];
+                let s2 = '';
+                for (let q = 0; q < 8; q++) { const a = lo[q], b2 = lo[(q + 1) % 8], c = hi[(q + 1) % 8], dd = hi[q], n = [(a[0] + b2[0]) / 2 - cx, (a[1] + b2[1]) / 2 - oy, 0]; if (!cam.vis(n)) continue; s2 += S.poly([a, b2, c, dd], S.shade('#3a3d46', n)) + S.poly([[a[0], a[1], 2.4], [b2[0], b2[1], 2.4], [b2[0], b2[1], 3.6], [a[0], a[1], 3.6]], S.night ? '#f3c97a' : g('#55607a'), ' stroke="none"'); }
+                for (let q = 0; q < 8; q++) { const a = hi[q], b2 = hi[(q + 1) % 8], n = [(a[0] + b2[0]) / 2 - cx, (a[1] + b2[1]) / 2 - oy, 9]; if (!cam.vis(n)) continue; s2 += S.poly([a, b2, top], S.shade('#2a2c33', n, 0.7)); }
+                at(cx, oy, s2); k.shadow(cx - R8, oy - R8, cx + R8, oy + R8, 19);
+                const py0 = oy + R8 + 3, py1 = i.y1 - 4;
+                S.add('lot', `<path d="${S.dpath(k.rect(cx - R8, py0, cx + R8, py1, 0.05))}" fill="${S.night ? '#1d3f66' : g('#3f86b8')}" stroke="${g('#f1ece1')}" stroke-width="${f1(0.8 * cam.s)}"/>`);
+                pin(12); B.trees.push(...ring.filter((_, j) => j % 2).map(t => Object.assign(t, { kind: 'conifer' })));
+            } else if (kd === 'hall' && id !== 'A') {   // 公家機關：兩層石造大樓、正面一排柱子、前廣場、旗桿
+                const x0 = i.x0 + 6, x1 = i.x1 - 6, y0 = i.y0 + 5, y1 = cy + d * 0.12, H = 12 * HK, wall = '#f1ece1';
+                at(cx, (y0 + y1) / 2, B.midrise(x0, y0, x1, y1, H, T, { wall, roof: '#b9b2a3' }));
+                let col = ''; const nc = Math.max(4, Math.round((x1 - x0) / 5)); for (let q = 0; q <= nc; q++) { const x = x0 + 2 + q * (x1 - x0 - 4) / nc; col += k.box(x - 0.6, y1 + 1.4, x + 0.6, y1 + 2.6, 0, H * 0.82, '#f7f4ec'); }
+                col += k.box(x0 + 1, y1, x1 - 1, y1 + 3.4, H * 0.82, H * 0.82 + 1.4, '#e8e2d4');
+                S.obj(cam.depth(cx, y1 + 2) , col);
+                B.acc.plaza += B.R4(x0, y1 + 4, x1, i.y1 - 2);
+                const fx = cx, fy = i.y1 - 6, q1 = cam.pr(fx, fy, 0), q2 = cam.pr(fx, fy, 14);
+                S.obj(cam.depth(fx, fy), `<path d="M${f1(q1[0])},${f1(q1[1])}L${f1(q2[0])},${f1(q2[1])}" stroke="${g('#d8d8d2')}" stroke-width="${f1(0.3 * cam.s)}"/><path d="M${f1(q2[0])},${f1(q2[1])}l${f1(4 * cam.s)},${f1(1 * cam.s)}l${f1(-4 * cam.s)},${f1(1.6 * cam.s)}Z" fill="${g('#c9a24a')}"/>`);
+                pin(H); B.trees.push(...ring.filter((_, j) => j % 2));
+            } else if (kd === 'hall') {   // 總部：斜頂高樓＋旁邊一棟玻璃大廳
+                const v = B.tower(cx - w * 0.1, cy - d * 0.12, m * 0.38, m * 0.3, 88 * HK, { glass: '#5b95c6', tiers: [[1, 0.72], [0.82, 0.28]], crown: 'slant', podiumC: T.podium });
+                B.obj(cx - w * 0.1, cy - d * 0.12, v); tallMark(cx, cy, v.top + 20);
+                B.obj(cx + w * 0.22, cy + d * 0.22, B.midrise(cx + w * 0.06, cy + d * 0.1, cx + w * 0.38, cy + d * 0.36, 10, T, { wall: '#eef1f4', roof: '#c9d3dc' }));
+                pin(40 * HK); B.trees.push(...ring);
+            } else if (kd === 'station') {   // 轉運站：長條弧頂站體、兩條高架軌道穿過、月台
+                const x0 = i.x0 + 3, x1 = i.x1 - 3, y0 = cy - d * 0.2, y1 = cy + d * 0.2;
+                const bf = k.boxF(x0, y0, x1, y1, 0, 8, '#eef1f4', null);
+                let lob = ''; for (const ff of bf.seen) lob += S.poly(k.onFace(ff, 0.04, 0.96, 0.1, 0.8), S.night ? '#f3d9a0' : g('#a9cfe6'), ' stroke="none"');
+                B.obj(cx, cy, bf.s + lob + k.roof(x0, y0, x1, y1, 8, 7, 1, 'x', 'gable', '#c9d6e0', '#eef1f4'));
+                k.shadow(x0, y0, x1, y1, 12);
+                for (const yy of [y0 - 6, y1 + 6]) {
+                    let s = '';
+                    for (let x = r.x0 - 40; x <= r.x1 + 40; x += 13) s += k.box(x - 0.8, yy - 0.8, x + 0.8, yy + 0.8, 0, 11, '#c9c5bb');
+                    const a = cam.pr(r.x0 - 44, yy, 12), c = cam.pr(r.x1 + 44, yy, 12), a2 = cam.pr(r.x0 - 44, yy, 10.6), c2 = cam.pr(r.x1 + 44, yy, 10.6);
+                    s += `<path d="M${f1(a2[0])},${f1(a2[1])}L${f1(c2[0])},${f1(c2[1])}" stroke="${g('#8f8b83')}" stroke-width="3.2" stroke-opacity="1"/><path d="M${f1(a[0])},${f1(a[1])}L${f1(c[0])},${f1(c[1])}" stroke="${g('#ebe8e0')}" stroke-width="2.6" stroke-opacity="1"/>`;
+                    S.obj(cam.depth(cx, yy) + 0.3, s);
+                    liveCars.push([[r.x0 - 44, yy, 13], [r.x1 + 44, yy, 13]]);
+                }
+                pin(14);
+            } else if (kd === 'street' && id === 'D') {   // 白金長廊：兩排米白拱廊（一樓一排拱門）、中間石板步道、遮陽傘
+                const mid = cy;
+                B.acc.plaza += B.R4(i.x0, mid - 6, i.x1, mid + 6);
+                for (const side of [0, 1]) {
+                    const y0 = side ? mid + 7 : i.y0 + 3, y1 = side ? i.y1 - 3 : mid - 7, x0 = i.x0 + 3, x1 = i.x1 - 3, h = 9;
+                    const bf = k.boxF(x0, y0, x1, y1, 0, h, '#f3ecdc', '#c9b48a');
+                    let arc = ''; for (const ff of bf.seen) { const n = Math.max(3, Math.round(ff.L / 3.2)); for (let q = 0; q < n; q++) arc += S.poly(k.onFace(ff, (q + 0.18) / n, (q + 0.82) / n, 0, 0.42), S.night ? '#f3c97a' : g('#8a7a62'), ' stroke="none"'); }
+                    const top = S.poly(k.rect(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, h + 0.05), g('#b8643f'), ' stroke="none"');
+                    at((x0 + x1) / 2, (y0 + y1) / 2, bf.s + arc + top);
+                }
+                for (let x = i.x0 + 6; x < i.x1 - 4; x += 8) { const q = cam.pr(x, mid, 3); S.obj(cam.depth(x, mid), `<ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1(2.2 * cam.s)}" ry="${f1(1.1 * cam.s)}" fill="${g(['#f4f1ea', '#c9a24a', '#b8643f'][(x | 0) % 3])}"/>`); }
+                pin(10);
+            } else if (kd === 'street') {   // 商店街：中間步行街、兩排店面（遮雨棚、招牌）
+                const mid = cy;
+                B.acc.plaza += B.R4(i.x0, mid - 4, i.x1, mid + 4);
+                const n = Math.max(3, Math.round((i.x1 - i.x0) / 12)), lw = (i.x1 - i.x0) / n, colors = ['#e07a5f', '#3d8eb9', '#f2c14e', '#81b29a', '#c06c84'];
+                for (const side of [0, 1]) for (let q = 0; q < n; q++) {
+                    const x0 = i.x0 + q * lw + 0.4, x1 = x0 + lw - 0.8, y0 = side ? mid + 5 : i.y0 + 2, y1 = side ? i.y1 - 2 : mid - 5, h = 8 + R() * 8;
+                    const v = B.midrise(x0, y0, x1, y1, h, T, { wall: pick(PAL.wall), sign: R() < 0.4 });
+                    const aw = colors[(q + side * 2) % colors.length], ay = side ? y0 : y1, dir = side ? -1 : 1;
+                    const awn = S.poly([[x0 + 0.4, ay, 4.2], [x1 - 0.4, ay, 4.2], [x1 - 0.4, ay + dir * 2.2, 3], [x0 + 0.4, ay + dir * 2.2, 3]], g(aw));
+                    B.obj((x0 + x1) / 2, (y0 + y1) / 2, { f: v.f + awn, n: v.n + awn });
+                }
+                for (const p of alongPts([[i.x0 + 4, mid], [i.x1 - 4, mid]], 12, 4)) B.trees.push({ x: p.x, y: p.y, r: 1.7 });
+                pin(12);
+            } else if (kd === 'dome') {
+                const [x, y, rr] = B.dome(r, { r: m * 0.3, hb: 5 }); pin(rr);
+            } else if (LM[kd]) {
+                LM[kd]({ r, i, cx, cy, w, d, m, f, pin, ring });
+            } else {   // 其他：一棟有特色的中層樓
+                B.obj(cx, cy, B.midrise(i.x0 + 6, i.y0 + 6, i.x1 - 6, i.y1 - 6, 18, T, { sign: true }));
+                pin(18); B.trees.push(...ring);
+            }
+        }
+
+        // ---------- 放 ----------
+        for (const c of all) {
+            const r = blockOf(c), key = c.inside ? L.byCell[c.id] : null;
+            if (key) landmark(r, L.facs.find(x => x.key === key)); else fill(r);
+        }
+        const WC = WATER[time];
+        // 運河（C）：路面那條換成石岸＋水，直的路過河變成橋
+        if (canalY != null) {
+            const st = pr(-4 * pxs, canalY - RW / 2, VW + 4 * pxs, canalY + RW / 2), wt = pr(-4 * pxs, canalY - RW / 2 + 3, VW + 4 * pxs, canalY + RW / 2 - 3);
+            S.add('mark', `<path d="${S.dpath(k.rect(st.x0, st.y0, st.x1, st.y1, 0))}" fill="${g('#b9b2a3')}"/><path d="${S.dpath(k.rect(wt.x0, wt.y0, wt.x1, wt.y1, -1.2))}" fill="${WC[0]}"/>`);
+            for (const x of L.g.xs.slice(1, -1)) {
+                const bd = pr(x - RW / 2 + 2, canalY - RW / 2 - 1, x + RW / 2 - 2, canalY + RW / 2 + 1), c = [(bd.x0 + bd.x1) / 2, (bd.y0 + bd.y1) / 2];
+                const along = tall ? 'x' : 'y';   // 橋面沿著直的路
+                let sb = S.poly(k.rect(bd.x0, bd.y0, bd.x1, bd.y1, 0.35), g(PAL.asphalt));
+                if (along === 'y') sb += k.box(bd.x0, bd.y0, bd.x0 + 0.5, bd.y1, 0.35, 1.3, '#e8e2d4') + k.box(bd.x1 - 0.5, bd.y0, bd.x1, bd.y1, 0.35, 1.3, '#e8e2d4');
+                else sb += k.box(bd.x0, bd.y0, bd.x1, bd.y0 + 0.5, 0.35, 1.3, '#e8e2d4') + k.box(bd.x0, bd.y1 - 0.5, bd.x1, bd.y1, 0.35, 1.3, '#e8e2d4');
+                S.obj(cam.depth(c[0], c[1]) - 30, sb);
+            }
+        }
+        // 海（D、F）：最下面那條路外面一條濱海步道、行道樹、岸壁，再出去是海；整張底色也是海（不會露黑角）
+        let seaBg = '';
+        if (sky) {   // 天城平台：四邊一圈金邊欄杆、平台厚度往下收，底下是海
+            const P = pr(0, 0, VW, L.g.bottom), e = 6;
+            const c4 = [[P.x0 - e, P.y0 - e], [P.x1 + e, P.y0 - e], [P.x1 + e, P.y1 + e], [P.x0 - e, P.y1 + e]];
+            let side = '';
+            for (let q = 0; q < 4; q++) { const a = c4[q], b2 = c4[(q + 1) % 4], n = [(b2[1] - a[1]), -(b2[0] - a[0]), 0]; if (!cam.vis(n)) continue; side += S.poly([[a[0], a[1], 0], [b2[0], b2[1], 0], [b2[0], b2[1], -10], [a[0], a[1], -10]], S.shade('#e9e2d0', n)) + S.poly([[a[0], a[1], -10], [b2[0], b2[1], -10], [b2[0] * 0.98 + a[0] * 0.02, b2[1] * 0.98 + a[1] * 0.02, -16], [a[0] * 0.98 + b2[0] * 0.02, a[1] * 0.98 + b2[1] * 0.02, -16]], S.shade('#9a8f7a', n)) + S.poly([[a[0], a[1], -1.2], [b2[0], b2[1], -1.2], [b2[0], b2[1], -2], [a[0], a[1], -2]], S.night ? '#ffd36a' : g('#d4a640'), ' stroke="none"'); }
+            S.add('ground', S.poly(c4.map(p => [p[0], p[1], 0]), g('#efe8d6')));
+            S.add('lot', side);
+            seaBg = `<rect x="-99999" y="-99999" width="199999" height="199999" fill="${WC[0]}"/>`;
+        }
+        if (sea) {
+            const E = L.g.bottom + RW / 2 + 16, half = pr(-14 * pxs, L.g.bottom, VW + 14 * pxs, L.g.bottom + RW / 2), walk = pr(-14 * pxs, L.g.bottom + RW / 2, VW + 14 * pxs, E);
+            S.add('lot', `<path d="${S.dpath(k.rect(half.x0, half.y0, half.x1, half.y1, 0))}" fill="${g(PAL.asphalt)}"/><path d="${S.dpath(k.rect(walk.x0, walk.y0, walk.x1, walk.y1, 0))}" fill="${g(id === 'D' ? '#6f9e4c' : PAL.sidewalk)}"/>`);
+            const a = pw(-14 * pxs, E), b = pw(VW + 14 * pxs, E), sr = pr(-14 * pxs, E, VW + 14 * pxs, VH + 30 * pys);
+            S.add('ground', `<path d="${S.dpath(k.rect(sr.x0, sr.y0, sr.x1, sr.y1, -8))}" fill="${WC[0]}"/>`);
+            if (id === 'D') {   // 岩岸：不規則的岩壁一段段往下，岸邊一排石頭
+                let cl = '', rk = '';
+                for (let x = -14 * pxs; x < VW + 14 * pxs; x += 18) {
+                    const j1 = 2 + R() * 5, j2 = 2 + R() * 5, p0 = pw(x, E + j1), p1 = pw(x + 18, E + j2);
+                    cl += S.poly([[p0[0], p0[1], 0], [p1[0], p1[1], 0], [p1[0], p1[1], -8], [p0[0], p0[1], -8]], g(R() < 0.5 ? PAL.rock : PAL.rockDk), ' stroke="none"');
+                    const r0 = pw(x + 9, E + 9 + R() * 6), q = cam.pr(r0[0], r0[1], -8);
+                    rk += `<ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1((1.6 + R() * 1.6) * cam.s)}" ry="${f1((0.9 + R()) * cam.s)}" fill="${g(PAL.rockDk)}"/>`;
+                }
+                S.add('lot', cl); S.add('ground', rk);
+                // 遊艇港的防波堤：整區偏右那段海上
+                const mx = VW * 0.66, mc = pw(mx, E + 46), arm = [];
+                for (let q = 0; q <= 12; q++) { const t = q / 12 * Math.PI * 0.85; arm.push(pw(mx - Math.cos(t) * 150, E + Math.sin(t) * 120)); }
+                const L2 = offsetLine(arm, 2.6, false), R2 = offsetLine(arm, -2.6, false), poly = z => L2.concat(R2.slice().reverse()).map(p => [p[0], p[1], z]);
+                S.add('lot', S.poly(poly(-8), g(PAL.rockDk)) + S.poly(poly(-4.5), g(PAL.rock), ` stroke="${S.night ? 'rgba(160,200,235,.5)' : 'rgba(255,255,255,.7)'}" stroke-width="${f1(0.5 * cam.s)}"`));
+                let pont = '', yt = '';
+                for (let q = 0; q < 4; q++) { const x = mx - 110 + q * 60, a2 = pw(x, E), b2 = pw(x, E + 70); pont += S.dpath([[a2[0] - 0.8, a2[1] - 0.8, -7.6], [b2[0] - 0.8, b2[1] - 0.8, -7.6], [b2[0] + 0.8, b2[1] + 0.8, -7.6], [a2[0] + 0.8, a2[1] + 0.8, -7.6]]); for (let w2 = 0; w2 < 3; w2++) { const yp = pw(x + 18, E + 14 + w2 * 20), qq = cam.pr(yp[0], yp[1], -8); yt += `<path d="M${f1(qq[0] - 6)},${f1(qq[1])}q6,-2 12,0q-6,1.8 -12,0Z" fill="${g('#fbfbf7')}" stroke="${g('#7d8794')}" stroke-width=".25"/>`; } }
+                S.add('lot', `<path d="${pont}" fill="${g('#efece4')}"/>` + yt);
+                // 沿岸高架軌道：柱子＋軌道面，上面跑一列車
+                let rl = ''; const za = 10;
+                for (let x = -14 * pxs; x <= VW + 14 * pxs; x += 40) { const q = pw(x, E - 6); rl += k.box(q[0] - 0.9, q[1] - 0.9, q[0] + 0.9, q[1] + 0.9, 0, za, '#d8d2c4'); }
+                const r0 = pw(-14 * pxs, E - 6), r1 = pw(VW + 14 * pxs, E - 6), A1 = cam.pr(r0[0], r0[1], za + 1), A2 = cam.pr(r1[0], r1[1], za + 1), B1 = cam.pr(r0[0], r0[1], za - 0.4), B2 = cam.pr(r1[0], r1[1], za - 0.4);
+                rl += `<path d="M${f1(B1[0])},${f1(B1[1])}L${f1(B2[0])},${f1(B2[1])}" stroke="${g('#8f8b83')}" stroke-width="${f1(3.4 * cam.s)}"/><path d="M${f1(A1[0])},${f1(A1[1])}L${f1(A2[0])},${f1(A2[1])}" stroke="${g('#ebe8e0')}" stroke-width="${f1(2.8 * cam.s)}"/>`;
+                if (S.lamps) rl += `<path d="M${f1(A1[0])},${f1(A1[1])}L${f1(A2[0])},${f1(A2[1])}" stroke="#fff0c4" stroke-width="${f1(0.9 * cam.s)}" stroke-dasharray="1 5"/>`;
+                S.obj(cam.depth((r0[0] + r1[0]) / 2, (r0[1] + r1[1]) / 2) + 5, rl);
+                liveCars.unshift([[r0[0], r0[1], za + 1.5], [r1[0], r1[1], za + 1.5]]);
+            } else S.add('lot', S.poly([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], -8], [a[0], a[1], -8]], g(PAL.seawallDk), ` stroke="${S.night ? 'rgba(160,200,235,.5)' : 'rgba(255,255,255,.7)'}" stroke-width="${f1(0.6 * cam.s)}"`));
+            const tr = (L.g.bottom + RW / 2 + E) / 2;
+            for (let x = -12 * pxs; x < VW + 12 * pxs; x += 30) { const q = pw(x, tr); B.trees.push({ x: q[0], y: q[1], r: 2 }); }
+            if (id === 'F') {   // 蒸穹港：一排吊車、往海伸出去的長條碼頭（突堤）、靠著幾艘貨輪、岸邊幾座紅白無線電塔
+                for (let x = 40; x < VW; x += 210) { const q = pw(x, E - 4); B.crane(q[0], q[1], tall ? [1, 0] : [0, 1]); }
+                let piers = '';
+                for (let x = 120; x < VW - 40; x += 300) {
+                    const p0 = pr(x, E - 2, x + 70, E + 190), sh = [];
+                    piers += S.poly([[p0.x0, p0.y0, 0], [p0.x1, p0.y0, 0], [p0.x1, p0.y1, 0], [p0.x0, p0.y1, 0]], g('#cfc8b8')) + S.poly(tall ? [[p0.x1, p0.y0, 0], [p0.x1, p0.y1, 0], [p0.x1, p0.y1, -8], [p0.x1, p0.y0, -8]] : [[p0.x0, p0.y1, 0], [p0.x1, p0.y1, 0], [p0.x1, p0.y1, -8], [p0.x0, p0.y1, -8]], g(PAL.seawallDk));
+                    const sp = pr(x + 80, E + 30, x + 120, E + 170), hullC = pick(['#b5583f', '#3f6e88', '#2f3a48']);
+                    const hb = k.boxF(sp.x0, sp.y0, sp.x1, sp.y1, -8, -4, hullC, '#e8e4dc');
+                    let deck = ''; const cs = ['#b5583f', '#4f7791', '#c9a24a', '#9aa3a9'];
+                    for (let q = 0; q < 4; q++) { const t0 = 0.12 + q * 0.17, a = tall ? [sp.x0 + (sp.x1 - sp.x0) * t0, sp.y0 + 2] : [sp.x0 + 2, sp.y0 + (sp.y1 - sp.y0) * t0]; deck += tall ? k.box(a[0], sp.y0 + 2, a[0] + (sp.x1 - sp.x0) * 0.14, sp.y1 - 2, -4, -2, cs[q]) : k.box(sp.x0 + 2, a[1], sp.x1 - 2, a[1] + (sp.y1 - sp.y0) * 0.14, -4, -2, cs[q]); }
+                    const br = tall ? k.box(sp.x1 - (sp.x1 - sp.x0) * 0.14, sp.y0 + 1, sp.x1 - 1, sp.y1 - 1, -4, 1.5, '#f2efe6') : k.box(sp.x0 + 1, sp.y1 - (sp.y1 - sp.y0) * 0.14, sp.x1 - 1, sp.y1 - 1, -4, 1.5, '#f2efe6');
+                    S.obj(cam.depth((sp.x0 + sp.x1) / 2, (sp.y0 + sp.y1) / 2) - 20, hb.s + deck + br);
+                }
+                S.add('lot', piers);
+                for (let x = 260; x < VW; x += 420) { const q = pw(x, L.g.bottom + RW / 2 + 9); let m = ''; for (let b2 = 0; b2 < 6; b2++) m += k.box(q[0] - 0.7 + b2 * 0.08, q[1] - 0.7 + b2 * 0.08, q[0] + 0.7 - b2 * 0.08, q[1] + 0.7 - b2 * 0.08, b2 * 4, b2 * 4 + 4, b2 % 2 ? '#f2efe6' : '#c9483a'); B.obj(q[0], q[1], m); }
+            }
+            const bxy = pw(VW * 0.5, E + 60), q0 = cam.pr(bxy[0], bxy[1], -8);
+            seaBg = `<rect x="-99999" y="-99999" width="199999" height="199999" fill="${WC[0]}"/>`;
+            liveBoats.push([pw(-2 * pxs, E + 50), pw(VW + 2 * pxs, E + 90)], [pw(VW + 2 * pxs, E + 140), pw(-2 * pxs, E + 120)]);
+        }
+        B.flush();
+        RD.flush();
+
+        const box = { x: bx0, y: Math.min(topY, by0), w: bx1 - bx0, h: by1 - Math.min(topY, by0) };
+        const toR = (x, y, z) => { const q = cam.pr(x, y, z); return [(q[0] - box.x) / box.w, (q[1] - box.y) / box.h]; };
+        const rnd4 = v => Math.round(v * 1e4) / 1e4;
+        const pins = pinsW.map(p => { const q = toR(p.x, p.y, p.z); return { key: p.key, x: rnd4(q[0]), y: rnd4(q[1]) }; });
+        const cars = liveCars.slice(0, 8).map(([a, b]) => ({ pts: [toR(a[0], a[1], a[2] || 0.8).map(rnd4).concat(a[2] ? [Math.round(cam.depth(a[0], a[1]) * 10) / 10] : []), toR(b[0], b[1], b[2] || 0.8).map(rnd4).concat(a[2] ? [Math.round(cam.depth(b[0], b[1]) * 10) / 10] : [])], n: a[2] ? 2 : 3, v: a[2] ? 0.07 : 0.03, elev: !!a[2] }));
+        const svg = S.render('n', box, seaBg);
+        const boats = liveBoats.map(([a, b], j) => ({ a: toR(a[0], a[1], -8).map(rnd4), b: toR(b[0], b[1], -8).map(rnd4), v: 0.012 + j * 0.004, p: j * 0.43 }));
+        const occ = occFor(S, cars, (x, y) => [(x - box.x) / box.w, (y - box.y) / box.h], 0.012);
+        return { svgs: { far: svg, mid: svg }, pins, cells: L.at, vw: Math.round(box.w), vh: Math.round(box.h), live: { cars, boats, beacons: [], water: [], fountain: null, carLen: 4, clouds: false, occ, bg: sea || sky ? WC[0] : g(PAL.sidewalk) }, time };
+    }
+
+    // ================================================================
+    // 點陣化＋快取：大張 SVG（全城遠 1.5 萬、近 2 萬個元件）每次縮放都要在主執行緒重排重畫，拖曳縮放會卡。
+    //   所以畫好的 SVG 只拿來「印」點陣圖：整張 1× 一張（底圖），放大用 2×／4×／8× 的 512px 切塊（閒著才印、一次印一塊）。
+    //   舞台上只擺點陣圖（map_image.js 的 raster 模式），拖曳縮放只動圖片。
+    //   全城：一個時段畫一次，幾何（圖釘、活動層座標）、SVG 字串、底圖、切塊都存在獨立的 IndexedDB（不進備份、不升主資料庫版本）。
+    //   PAINT_VER：畫法改了就換，舊的整批作廢；區圖照 SVG 內容的雜湊當鑰匙，設施一變就是新的一組。
+    // ================================================================
+    const PAINT_VER = '20261213e', MEM = new Map();
+    const TILE = 512, LEVELS = [2, 4, 8], KEEP_DAYS = 14;
+    let dbP = null;
+    function cacheDb() {
+        if (dbP) return dbP;
+        dbP = new Promise(res => {
+            try {
+                const rq = indexedDB.open('aurelia_map_cache', 2);
+                rq.onupgradeneeded = () => { const db = rq.result; ['city', 'tiles'].forEach(n => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n); }); };
+                rq.onsuccess = () => { const db = rq.result; res(db); setTimeout(() => prune(db), 4000); };
+                rq.onerror = rq.onblocked = () => res(null);
+            } catch (e) { res(null); }
+        });
+        return dbP;
+    }
+    const idbGet = (db, store, key) => new Promise(res => { try { const rq = db.transaction(store).objectStore(store).get(key); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); } catch (e) { res(null); } });
+    const idbPut = (db, store, key, val) => { try { db.transaction(store, 'readwrite').objectStore(store).put(val, key); } catch (e) {} };
+    // 別的畫法版本留下的整批刪；切塊、底圖超過兩週沒再印過的也刪（區圖的設施改過，舊那組就用不到了）
+    function prune(db) {
+        try {
+            const tx = db.transaction(['city', 'tiles'], 'readwrite'), old = Date.now() - KEEP_DAYS * 864e5;
+            const c = tx.objectStore('city').openCursor();
+            c.onsuccess = () => { const cur = c.result; if (!cur) return; if (String(cur.key).split('|')[0] !== PAINT_VER) cur.delete(); cur.continue(); };
+            const t = tx.objectStore('tiles').openCursor();
+            t.onsuccess = () => { const cur = t.result; if (!cur) return; const v = cur.value; if (String(cur.key).split('|')[1] !== PAINT_VER || !v || !(v.t > old)) cur.delete(); cur.continue(); };
+        } catch (e) {}
+    }
+    const nap = ms => new Promise(r => setTimeout(r, ms));
+    // 點陣圖存 webp（Safari 不支援就照它給的 PNG）。
+    //   canvas.toBlob 要在主執行緒等 GPU 把整塊畫完再讀回像素（一塊 40ms 上下），所以交給一支共用的小 worker：
+    //   主執行緒只拍一張 ImageBitmap（不用等）丟過去，讀回、壓縮都在 worker 做。沒有 OffscreenCanvas／worker 被擋就照舊在主執行緒壓。
+    //   整頁一支，一分鐘沒用就收掉
+    let encW = null, encN = 0, encT = 0;
+    const encQ = new Map();
+    function encoder() {
+        if (encW !== null) return encW;
+        encW = false;
+        try {
+            if (typeof OffscreenCanvas === 'undefined' || !window.Worker || !window.createImageBitmap) return encW;
+            const src = 'onmessage=async e=>{const d=e.data;let b=null;try{const c=new OffscreenCanvas(d.bm.width,d.bm.height);c.getContext("2d").drawImage(d.bm,0,0);d.bm.close();b=await c.convertToBlob({type:"image/webp",quality:0.92});}catch(err){}postMessage({id:d.id,b});};';
+            const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+            const w = new Worker(u);
+            URL.revokeObjectURL(u);
+            w.onmessage = e => { const f = encQ.get(e.data.id); encQ.delete(e.data.id); if (f) f(e.data.b || null); };
+            w.onerror = () => { encQ.forEach(f => f(null)); encQ.clear(); try { w.terminate(); } catch (e) {} encW = false; };
+            encW = w;
+        } catch (e) { encW = false; }
+        return encW;
+    }
+    const blobMain = cv => new Promise(res => { try { cv.toBlob(b => res(b || null), 'image/webp', 0.92); } catch (e) { res(null); } });
+    async function blobOf(cv) {
+        const w = encoder();
+        if (w) {
+            clearTimeout(encT);
+            encT = setTimeout(() => { if (encW && !encQ.size) { try { encW.terminate(); } catch (e) {} encW = null; } }, 60000);
+            try {
+                const bm = await createImageBitmap(cv), id = ++encN;
+                const b = await new Promise(res => { encQ.set(id, res); w.postMessage({ id, bm }, [bm]); });
+                if (b) return b;
+            } catch (e) {}
+        }
+        return blobMain(cv);
+    }
+    function svgImage(svg) {
+        const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image();
+        im.decoding = 'async'; im.src = u;
+        const ok = im.decode ? im.decode() : new Promise((res, rej) => { im.onload = res; im.onerror = rej; });
+        return ok.then(() => { URL.revokeObjectURL(u); return im; }, e => { URL.revokeObjectURL(u); throw e; });
+    }
+    // ---- SVG 切區索引：印一塊切塊只解碼「外框碰到那塊」的元件 ----
+    //   整張「近」的 SVG 有兩萬個元件，解碼一次是一整段 0.2 秒（CPU 慢四倍時 0.9 秒）卡住的主執行緒；
+    //   畫出來的 SVG 很單純（開頭 defs＋底色、八個 <g> 圖層、圖層裡全是單一元件），所以照每個元件的外框分區，
+    //   一塊切塊只拼出它那一小塊的 SVG 來解碼。索引在閒著時分段建（一段 6ms），不會一口氣卡住。
+    const NUM = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+    const ATR = {};
+    const ARGN = { M: 2, L: 2, T: 2, H: 1, V: 1, Q: 4, S: 4, C: 6, A: 7, Z: 0 };
+    function boxOf(el) {   // 一個元件的外框 [x0,y0,x1,y1]；看不懂的回 null（那就每一塊都放）
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, pad = 0;
+        const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+        const at = (n) => { const m = (ATR[n] || (ATR[n] = new RegExp(' ' + n + '="([^"]*)"'))).exec(el); return m ? m[1] : null; };
+        const tag = el.slice(1, 8);
+        if (tag.startsWith('polygon') || tag.startsWith('polylin')) {
+            const v = (at('points') || '').match(NUM) || [];
+            for (let i = 0; i + 1 < v.length; i += 2) add(+v[i], +v[i + 1]);
+        } else if (tag.startsWith('path')) {
+            const d = at('d') || '', re = /([MLHVQSCATZmlhvqscatz])([^MLHVQSCATZmlhvqscatz]*)/g;
+            let m, cx = 0, cy = 0, sx = 0, sy = 0;
+            while ((m = re.exec(d))) {
+                const c = m[1], C = c.toUpperCase(), rel = c !== C, a = (m[2].match(NUM) || []).map(Number), n = ARGN[C];
+                if (C === 'Z') { cx = sx; cy = sy; continue; }
+                if (!n) return null;
+                for (let i = 0; i + n <= a.length; i += n) {
+                    const ox = rel ? cx : 0, oy = rel ? cy : 0;
+                    if (C === 'H') { cx = a[i] + ox; add(cx, cy); continue; }
+                    if (C === 'V') { cy = a[i] + oy; add(cx, cy); continue; }
+                    if (C === 'A') { pad = Math.max(pad, a[i], a[i + 1]); cx = a[i + 5] + ox; cy = a[i + 6] + oy; add(cx, cy); continue; }
+                    for (let j = 0; j < n; j += 2) add(a[i + j] + ox, a[i + j + 1] + oy);
+                    cx = a[i + n - 2] + ox; cy = a[i + n - 1] + oy;
+                    if (C === 'M' && i === 0) { sx = cx; sy = cy; }
+                }
+            }
+        } else if (tag.startsWith('ellipse') || tag.startsWith('circle')) {
+            const x = +at('cx'), y = +at('cy'), r = +(at('r') || 0), rx = +(at('rx') || r), ry = +(at('ry') || r);
+            add(x - rx, y - ry); add(x + rx, y + ry);
+        } else if (tag.startsWith('rect')) {
+            const x = +at('x'), y = +at('y'); add(x, y); add(x + +at('width'), y + +at('height'));
+        } else if (tag.startsWith('line')) { add(+at('x1'), +at('y1')); add(+at('x2'), +at('y2')); }
+        else return null;
+        if (!(x1 >= x0) || !isFinite(x0 + y0 + x1 + y1)) return null;
+        const sw = +(at('stroke-width') || 0) || 0;
+        pad += sw + 2;
+        return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+    }
+    // 很長的 path（海岸線、台地邊、一整串石頭／樹叢合成一條）每一區都會被整條帶進去，解碼的大頭都花在它們身上。
+    //   能精確切的才切（切完那一區裡的像素一模一樣）：
+    //   ① 好幾段子路徑（每段都用大寫 M 起頭）→ 只留外框碰到這區的那幾段（不碰到的段對區內每一點的填色、描邊都沒有貢獻）
+    //   ② 只有 M／L／Z 的一整段：有填色、有封口＝多邊形，照區的範圍＋邊距裁（Sutherland–Hodgman）；沒填色的線＝照範圍剪成幾段
+    //   切出來的新邊都在邊距外（邊距比描邊寬），印的時候本來就裁掉。有虛線的不切（虛線的起點會跑掉）
+    const CUT_MIN = 1200, CUT_PAD = 8;
+    const r1 = v => Math.round(v * 10) / 10;
+    function splitterOf(el, box) {
+        const m = / d="([^"]*)"/.exec(el);
+        if (!m || / stroke-dasharray=/.test(el)) return null;
+        const d = m[1], pre = el.slice(0, m.index + 4), post = el.slice(m.index + 4 + d.length);
+        const fill = (/ fill="([^"]*)"/.exec(el) || [])[1];
+        if (/^M/.test(d) && !/m/.test(d) && (d.match(/M/g) || []).length > 1) {
+            const subs = d.split(/(?=M)/).map(t => ({ t, b: boxOf('<path d="' + t + '"' + post) }));
+            if (subs.some(x => !x.b)) return null;
+            return (x0, y0, x1, y1) => { let o = ''; for (const x of subs) if (x.b[2] >= x0 && x.b[0] <= x1 && x.b[3] >= y0 && x.b[1] <= y1) o += x.t; return o ? pre + o + post : ''; };
+        }
+        if (!/^M[-\d.,\sLe]*Z?\s*$/.test(d)) return null;
+        const v = (d.match(NUM) || []).map(Number), P = [];
+        for (let i = 0; i + 1 < v.length; i += 2) P.push([v[i], v[i + 1]]);
+        if (P.length < 3) return null;
+        const closed = /Z\s*$/.test(d);
+        if (closed && fill !== 'none') {
+            return (x0, y0, x1, y1) => {
+                const X0 = x0 - CUT_PAD, Y0 = y0 - CUT_PAD, X1 = x1 + CUT_PAD, Y1 = y1 + CUT_PAD;
+                if (box[0] >= X0 && box[2] <= X1 && box[1] >= Y0 && box[3] <= Y1) return el;
+                let pts = P;
+                const clip = (inside, cut) => { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], ia = inside(a), ib = inside(b); if (ia) out.push(a); if (ia !== ib) out.push(cut(a, b)); } pts = out; };
+                const ix = (a, b, x) => [x, a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])], iy = (a, b, y) => [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]), y];
+                clip(p => p[0] >= X0, (a, b) => ix(a, b, X0)); if (pts.length) clip(p => p[0] <= X1, (a, b) => ix(a, b, X1));
+                if (pts.length) clip(p => p[1] >= Y0, (a, b) => iy(a, b, Y0)); if (pts.length) clip(p => p[1] <= Y1, (a, b) => iy(a, b, Y1));
+                if (pts.length < 3) return '';
+                return pre + 'M' + pts.map(p => r1(p[0]) + ',' + r1(p[1])).join('L') + 'Z' + post;
+            };
+        }
+        if (fill === 'none' || !closed) {
+            if (fill !== 'none') return null;   // 沒封口但有填色：照填色規則會自己補一條邊，剪了就不一樣
+            const Q = closed ? P.concat([P[0]]) : P;
+            return (x0, y0, x1, y1) => {
+                const X0 = x0 - CUT_PAD, Y0 = y0 - CUT_PAD, X1 = x1 + CUT_PAD, Y1 = y1 + CUT_PAD;
+                if (box[0] >= X0 && box[2] <= X1 && box[1] >= Y0 && box[3] <= Y1) return el;
+                let o = '', open = false;
+                for (let i = 0; i + 1 < Q.length; i++) {   // Liang–Barsky 一段段剪，連著的接成同一段
+                    const a = Q[i], b = Q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1];
+                    let t0 = 0, t1 = 1, ok = true;
+                    for (const [pp, qq] of [[-dx, a[0] - X0], [dx, X1 - a[0]], [-dy, a[1] - Y0], [dy, Y1 - a[1]]]) {
+                        if (pp === 0) { if (qq < 0) { ok = false; break; } continue; }
+                        const t = qq / pp;
+                        if (pp < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; } else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; }
+                    }
+                    if (!ok) { open = false; continue; }
+                    const s0 = [a[0] + dx * t0, a[1] + dy * t0], s1 = [a[0] + dx * t1, a[1] + dy * t1];
+                    if (!open || t0 > 0) o += 'M' + r1(s0[0]) + ',' + r1(s0[1]);
+                    o += 'L' + r1(s1[0]) + ',' + r1(s1[1]);
+                    open = t1 >= 1;
+                }
+                return o ? pre + o + post : '';
+            };
+        }
+        return null;
+    }
+    async function svgIndex(svg, alive) {
+        const g0 = svg.indexOf('<g');
+        if (g0 < 0) return null;
+        const head = svg.slice(0, g0), groups = [];
+        let i = g0, t = performance.now();
+        while (i >= 0 && svg.startsWith('<g', i)) {
+            const oe = svg.indexOf('>', i), close = svg.indexOf('</g>', oe);
+            if (oe < 0 || close < 0) return null;
+            const gp = { open: svg.slice(i, oe + 1), items: [], box: [], cut: [] };
+            let j = oe + 1;
+            while (j < close) {
+                if (svg.charCodeAt(j) !== 60) { j++; continue; }   // '<'
+                const e = svg.indexOf('/>', j);
+                if (e < 0 || e > close) return null;   // 有非自閉合的元件（目前畫法沒有）：不切區
+                const el = svg.slice(j, e + 2);
+                const bx = boxOf(el);
+                gp.items.push(el); gp.box.push(bx); gp.cut.push(bx && el.length > CUT_MIN && el.startsWith('<path') ? splitterOf(el, bx) : null);
+                j = e + 2;
+                if (performance.now() - t > 6) { await nap(0); if (alive && !alive()) return null; t = performance.now(); }
+            }
+            groups.push(gp);
+            i = close + 4;
+        }
+        const tail = svg.slice(i);
+        // 圖座標（0～寬）→ SVG 自己的座標：區圖的 viewBox 不是從 0,0 起
+        const vb = (/viewBox="([^"]*)"/.exec(head) || [])[1], wd = +((/ width="([^"]*)"/.exec(head) || [])[1]), hd = +((/ height="([^"]*)"/.exec(head) || [])[1]);
+        const v = vb ? vb.split(/[\s,]+/).map(Number) : [0, 0, wd, hd];
+        const kx = wd ? v[2] / wd : 1, ky = hd ? v[3] / hd : 1;
+        return {
+            // 那一塊（圖座標）的 SVG：同一個 viewBox，只放外框碰到的元件
+            region(px0, py0, px1, py1) {
+                const x0 = v[0] + px0 * kx, x1 = v[0] + px1 * kx, y0 = v[1] + py0 * ky, y1 = v[1] + py1 * ky;
+                let out = head;
+                for (const gp of groups) {
+                    out += gp.open;
+                    for (let k = 0; k < gp.items.length; k++) { const b = gp.box[k]; if (!b || (b[2] >= x0 && b[0] <= x1 && b[3] >= y0 && b[1] <= y1)) out += gp.cut[k] ? gp.cut[k](x0, y0, x1, y1) : gp.items[k]; }
+                    out += '</g>';
+                }
+                return out + tail;
+            },
+        };
+    }
+    // rasterSrc(鑰匙, 拿 SVG 的函式, 寬, 高) → { base(), tile(lod, 倍數, tx, ty), tileSize, levels, release() }
+    //   底圖（整張 1×）解碼整份「遠」的 SVG 一次（開圖時、還在 LOADING）；切塊照上面的索引只解碼那一小塊。
+    //   SVG 字串、解好的圖、索引 60 秒沒再印就放掉，要再印才重新讀
+    function rasterSrc(key, getSvgs, W, H) {
+        const mem = new Map();
+        let relT = 0, svgP = null, idx = {}, gen = 0;
+        function release() { clearTimeout(relT); svgP = null; idx = {}; gen++; }
+        const touch = () => { clearTimeout(relT); relT = setTimeout(release, 60000); };
+        const svgs = () => svgP || (svgP = Promise.resolve(getSvgs()));
+        function indexOf(lod) {
+            touch();
+            if (!idx[lod]) { const my = gen; idx[lod] = svgs().then(s => svgIndex(s[lod] || s.far, () => my === gen)).catch(() => null); }
+            return idx[lod];
+        }
+        async function draw(svg, L, x0, y0, w, h) {
+            const im = await svgImage(svg);
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.ceil(w * L)); cv.height = Math.max(1, Math.ceil(h * L));
+            const g = cv.getContext('2d');
+            g.setTransform(L, 0, 0, L, -x0 * L, -y0 * L);
+            g.drawImage(im, 0, 0, W, H);
+            im.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            const b = await blobOf(cv);
+            cv.width = cv.height = 0;
+            return b;
+        }
+        // 一塊大的（2 倍那級一塊 256 圖單位）分成 2×2 小塊各自解碼、各自裁進同一張畫布：一次解碼的元件少，主執行緒一段不超過十幾 ms
+        //   每小塊照自己的範圍裁（clip），跨兩塊的半透明元件（影子）才不會畫兩次變深
+        const SUB = 130;
+        async function print(lod, L, x0, y0, w, h) {
+            touch();
+            const ix = await indexOf(lod);
+            if (!ix) { const s = await svgs(); return draw(s[lod] || s.far, L, x0, y0, w, h); }
+            const nx = Math.max(1, Math.ceil(w / SUB)), ny = Math.max(1, Math.ceil(h / SUB));
+            if (nx * ny === 1) return draw(ix.region(x0, y0, x0 + w, y0 + h), L, x0, y0, w, h);
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.ceil(w * L)); cv.height = Math.max(1, Math.ceil(h * L));
+            const g = cv.getContext('2d');
+            const sw = Math.ceil(w / nx), sh = Math.ceil(h / ny);
+            for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+                const sx = x0 + i * sw, sy = y0 + j * sh, ex = Math.min(x0 + w, sx + sw), ey = Math.min(y0 + h, sy + sh);
+                if (ex <= sx || ey <= sy) continue;
+                const im = await svgImage(ix.region(sx, sy, ex, ey));
+                g.save();
+                g.setTransform(1, 0, 0, 1, 0, 0);
+                g.beginPath(); g.rect(Math.round((sx - x0) * L), Math.round((sy - y0) * L), Math.round((ex - x0) * L) - Math.round((sx - x0) * L), Math.round((ey - y0) * L) - Math.round((sy - y0) * L)); g.clip();
+                g.setTransform(L, 0, 0, L, -x0 * L, -y0 * L);
+                g.drawImage(im, 0, 0, W, H);
+                g.restore();
+                im.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+                await nap(0);
+            }
+            const b = await blobOf(cv);
+            cv.width = cv.height = 0;
+            return b;
+        }
+        async function cached(k, make) {
+            if (mem.has(k)) { const b = mem.get(k); mem.delete(k); mem.set(k, b); return b; }
+            const db = await cacheDb();
+            const v = db ? await idbGet(db, 'tiles', k) : null;
+            let b = v && v.b;
+            if (!b) { b = await make(); if (b && db) idbPut(db, 'tiles', k, { b, t: Date.now() }); }
+            if (b) { mem.set(k, b); if (mem.size > 120) mem.delete(mem.keys().next().value); }
+            return b || null;
+        }
+        // 切塊：倍數 L 一塊 TILE 像素＝TILE/L 圖單位；多印 1 圖單位跟右邊、下面那塊疊著，放大時接縫不露底
+        const u = L => TILE / L;
+        function tile(lod, L, tx, ty) {
+            const x0 = tx * u(L), y0 = ty * u(L);
+            if (x0 >= W || y0 >= H) return Promise.resolve(null);
+            return cached(key + '|' + lod + L + '|' + tx + ',' + ty, () => print(lod, L, x0, y0, Math.min(u(L) + 1, W - x0), Math.min(u(L) + 1, H - y0)));
+        }
+        const base = () => cached(key + '|base', async () => { touch(); const s = await svgs(); return draw(s.far, 1, 0, 0, W, H); });
+        // 預先建好切區索引（測試腳本用；舞台不預先建：沒放大就不讀 SVG、不花這段）
+        const warm = () => indexOf('far').then(() => indexOf('mid'));
+        return { base, tile, warm, tileSize: TILE, levels: LEVELS, w: W, h: H, release };
+    }
+    // 區圖（paintDistrict 的結果）：同一套點陣化，鑰匙照 SVG 內容
+    function rasterFor(r) {
+        const s = r.svgs || {}, far = s.far || s.mid || '', mid = s.mid || far;
+        const key = 'd|' + PAINT_VER + '|' + hashStr(mid).toString(36) + (far === mid ? '' : hashStr(far).toString(36)) + '|' + mid.length;
+        return rasterSrc(key, () => ({ far, mid }), r.vw || r.w, r.vh || r.h);
+    }
+    // 在 worker 裡畫全城（約 0.6 秒、手機更久，畫的時候主執行緒不卡、LOADING 照動）：
+    //   這支檔整份的原始碼（CITY_PAINTER_MAIN）丟進一支一次性的 worker 跑 paintCity，畫完就收掉；只用字串和數學，不碰畫面。
+    //   worker 建不起來（被擋、太舊）就照舊在這裡畫
+    function paintOff(time) {
+        return new Promise(res => {
+            let w = null, done = false;
+            const fin = (r) => { if (done) return; done = true; if (w) { try { w.terminate(); } catch (e) {} } if (r && r.svgs) res(r); else nap(30).then(() => res(paintCity({ time }))); };
+            try {
+                if (!window.Worker) throw 0;
+                const src = 'self.window=self;(' + CITY_PAINTER_MAIN.toString() + ')();onmessage=function(e){var r=null;try{r=self.CITY_PAINTER.paintCity(e.data);}catch(err){}postMessage(r);};';
+                const u = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+                w = new Worker(u);
+                URL.revokeObjectURL(u);
+                w.onmessage = e => fin(e.data);
+                w.onerror = () => fin(null);
+                w.postMessage({ time });
+            } catch (e) { fin(null); }
+        });
+    }
+    // 全城：一個時段畫一次（約 0.6 秒、手機更久）。打開地圖只要讀幾何＋一張底圖；SVG 字串等要印切塊才讀
+    async function cityFor(time) {
+        const t = GRADE[time] ? time : 'day', key = PAINT_VER + '|' + t;
+        if (MEM.has(key)) return MEM.get(key);
+        const db = await cacheDb();
+        let meta = db ? await idbGet(db, 'city', key) : null, fresh = null;
+        if (!meta || !meta.pins) {
+            const r = await paintOff(t);
+            fresh = r.svgs;
+            meta = { time: r.time, w: r.w, h: r.h, pins: r.pins, live: r.live };
+            if (db) { idbPut(db, 'city', key, meta); idbPut(db, 'city', key + '|svg', r.svgs); }
+        }
+        const getSvgs = async () => {
+            if (fresh) { const s = fresh; fresh = null; return s; }   // 剛畫好的那份用一次就放掉（之後從資料庫讀）
+            const s = db ? await idbGet(db, 'city', key + '|svg') : null;
+            return s && s.far ? s : paintCity({ time: t }).svgs;
+        };
+        const r = Object.assign({}, meta, { raster: rasterSrc('c|' + key, getSvgs, meta.w, meta.h) });
+        for (const [k, v] of MEM) { if (v.raster) v.raster.release(); MEM.delete(k); }   // 記憶體只留現在這個時段
+        MEM.set(key, r);
+        return r;
+    }
+
+    win.CITY_PAINTER_KIT = { paintOff, hashStr, rngOf, mix, mul, f1, pip, smooth, offsetLine, area, alongPts, GRADE, WATER, PAL, DIST, makeCam, makeScene, Kit, Blocks, Roads };
+    win.CITY_PAINTER = { paintCity, paintDistrict, cityFor, rasterFor, kindOf: kindOf2, CW, CH, VER: PAINT_VER, THEMES: Object.keys(DIST) };
+    if (win !== window) { window.CITY_PAINTER = win.CITY_PAINTER; window.CITY_PAINTER_KIT = win.CITY_PAINTER_KIT; }
+})();
