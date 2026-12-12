@@ -108,7 +108,7 @@
         // ── 人：生活版要演到的人照劇本叫衣櫥（同舞台版先叫醒衣櫥）；立繪版拿照片
         const byId = (id) => members.find(m => m.id === id);
         const chars = new Map(), picUrls = new Map(), blobs = [];
-        let MP = null, ready = false;
+        let MP = null, ready = false, rt = null, waking = null;
         async function prep() {
             if (style === 'photo') {
                 await Promise.all(members.map(async m => { try { m._ph = o.photoOf ? await o.photoOf(m) : ''; } catch (e) { m._ph = ''; } }));
@@ -116,7 +116,7 @@
             }
             try {
                 const LE = win.LobbyEmber || window.LobbyEmber;
-                if (LE && LE.runtime) { const rt = await LE.runtime(); if (rt && rt.asleep && rt.wake) await rt.wake(); try { if (rt && rt.expressions && MP) MP.setExprs(rt.expressions()); } catch (e) {} }
+                if (LE && LE.runtime) { rt = await LE.runtime(); if (rt && rt.asleep && rt.wake) await rt.wake(); try { if (rt && rt.expressions && MP) MP.setExprs(rt.expressions()); } catch (e) {} }
             } catch (e) { console.warn('[RAW MV 生活版] 衣櫥叫不醒', e); }
             await Promise.all(life.scenes.filter(sc => sc.pic && !picUrls.has(sc.pic)).map(async sc => { const u = await picUrl(sc.pic); picUrls.set(sc.pic, u); if (u && u.startsWith('blob:')) blobs.push(u); }));
             const need = new Set();
@@ -280,7 +280,9 @@
                 if (sc !== curScene) { curScene = sc; sceneT = t; }
                 setBg((sc.pic && picUrls.get(sc.pic)) || (placeOf(sc.place) || {}).url);
                 // 小人一秒 30 格；動作照這一場從頭算（一直重播的動作照圈數走）
-                if (MP && sc.motion && ms - lastDraw > 33) {
+                // 衣櫥的共用面板沒人畫時會睡（lobby_ember.js），播到一半睡著＝畫人丟錯、畫面停在上一場：叫醒前這幾格不畫人（同 os_raw_mv.js）
+                if (rt && rt.asleep && rt.wake) { if (!waking) waking = rt.wake().catch(e => console.warn('[RAW MV 生活版] 衣櫥叫不醒', e)).finally(() => { waking = null; }); }
+                else if (MP && sc.motion && ms - lastDraw > 33) {
                     lastDraw = ms;
                     const list = (sc.who || []).map(id => chars.get(id)).filter(Boolean);
                     if (list.length) { try { MP.render(svgEl, sc.motion.people === 2 && list.length < 2 ? Object.assign({}, sc.motion, { people: 1, tracks: sc.motion.tracks.slice(0, 1) }) : sc.motion, list, Math.max(0, t - sceneT)); } catch (e) { if (!frame.warned) { frame.warned = true; console.warn('[RAW MV 生活版] 這一格沒畫成', e); } } }
