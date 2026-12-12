@@ -1874,7 +1874,15 @@
       let hit = k && L.find(e => e.k === k);
       if (!hit) {
         const ob = par ? rf(it.type)(RR, par, o) : rf(it.type)(RR, o);
-        if (ob && it.decals && window.OFFICE_WALLS) ob.svg = ob.svg.replace(/<\/g>$/, window.OFFICE_WALLS.decals(RR, ob._frame, it.decals) + '</g>');   // 現成家具上的補丁、舊痕（辦公室第 1 級沙發）
+        if (ob && it.decals && window.OFFICE_WALLS) {   // 現成家具上的補丁、舊痕（辦公室第 1 級沙發）
+          const add = ds => window.OFFICE_WALLS.decals(RR, ob._frame, ds), pi = o.lying ? ob.svg.indexOf('<g class="rf-person"') : -1;
+          if (pi < 0) ob.svg = ob.svg.replace(/<\/g>$/, add(it.decals) + '</g>');
+          else {
+            // 有人躺在上面（小睡，人畫在沙發裡）：坐墊、靠墊上的補丁要在人底下，只有扶手側面那幾片（plane 'u'）還是畫在最後（扶手蓋在人前面）
+            const ci = ob.svg.lastIndexOf('<clipPath', pi), at = ci >= 0 && /^<clipPath[^>]*>[\s\S]*?<\/clipPath><g clip-path="url\(#[^)]+\)">$/.test(ob.svg.slice(ci, pi)) ? ci : pi;
+            ob.svg = ob.svg.slice(0, at) + add(it.decals.filter(d => d.plane !== 'u')) + ob.svg.slice(at).replace(/<\/g>$/, add(it.decals.filter(d => d.plane === 'u')) + '</g>');
+          }
+        }
         if (!k || !ob) return ob;
         hit = { k, ob }; L.unshift(hit); if (L.length > 4) L.pop();
       } else if (L[0] !== hit) { L.splice(L.indexOf(hit), 1); L.unshift(hit); }

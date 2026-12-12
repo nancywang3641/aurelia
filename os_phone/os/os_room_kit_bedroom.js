@@ -306,7 +306,7 @@
         var seatP = F.at(deskObj._kneeU, (v0 + v1) / 2 - 0.02, SEAT + 0.03);
         var stP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.16), (v0 + v1) / 2, 0);
         var fmP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.26), v1 + 0.08, 0);
-        return { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0)), boxes: _endCollect(),
+        return { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: Math.min(_camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0)), deskObj.depth - 0.001),   // 椅子一律排在自己那張書桌前面（書桌靠側牆時桌子中心反而離鏡頭近，整張桌子連後桌腳蓋到椅墊上） boxes: _endCollect(),
             layers: { front: isSide ? '' : (b1 + b2 + b3) },
             spots: { sit: { seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
     }

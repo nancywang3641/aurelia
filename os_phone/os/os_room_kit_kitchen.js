@@ -719,7 +719,9 @@
         var side = opt.side === 'left' ? 'left' : 'right', sg = side === 'right' ? 1 : -1;
         var small = opt.size ? opt.size === 'compact' : tableObj._small;
         var CW = small ? 0.27 : 0.30, CD = small ? 0.27 : 0.30, SEAT = 0.20, ST = 0.03, CUSH = 0.04, LEG = 0.032, BACK = 0.50;
-        var cx = tableObj._c.x + sg * (tableObj._R - 0.03 + CD / 2), cz = tableObj._c.z;
+        // 椅子離桌緣多拉開一點（12-13）：小圓桌兩人對坐，原本坐好時兩顆頭在桌面正上方撞在一起、下巴落在桌面後面被桌緣蓋住（衣櫥的頭那一組不含下半臉，補畫到桌面上也蓋不回來）
+        var CHAIR_OUT = 0.10;
+        var cx = tableObj._c.x + sg * (tableObj._R - 0.03 + CD / 2 + CHAIR_OUT), cz = tableObj._c.z;
         var F = turnFrame(_F0, cx, cz, -sg * Math.PI / 2);   // v＝從桌子往椅背（右邊那張 v 朝 +x）
         var C = Object.assign({ wood: '#c98e58', cushion: '#f6ecd6' }, opt.colors || {});
         var wood = tone(C.wood), cush = tone(C.cushion, -0.3);
