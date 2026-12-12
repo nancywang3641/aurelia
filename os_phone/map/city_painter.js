@@ -359,7 +359,7 @@
         // 樹叢：一群樹併成幾條 path（影、樹幹、暗冠、亮冠、放大才有的亮點和暗點），元件少、長相照 LAB 的樹
         function grove(list) {
             if (!list.length) return { f: '', n: '' };
-            let sh = '', tr = '', dk = '', lt = '', hl = '', lo = '', cn = '', cnl = '';
+            let sh = '', tr = '', dk = '', lt = '', hl = '', lo = '', cn = '', cnl = '', pt = '', pf = '', pl = '';
             const C = (cx, cy, R) => `M${f1(cx - R)},${f1(cy)}a${f1(R)},${f1(R)} 0 1,0 ${f1(R * 2)},0a${f1(R)},${f1(R)} 0 1,0 ${f1(-R * 2)},0`;
             const s = cam.s;
             for (const t of list) {
@@ -372,6 +372,18 @@
                     cnl += `M${f1(top[0])},${f1(top[1])}L${f1(base[0] - w)},${f1(base[1])}L${f1(base[0] - w * 0.15)},${f1(base[1] + w * 0.12)}Z`;
                     continue;
                 }
+                if (t.kind === 'palm') {   // 棕櫚：細長微彎的樹幹＋頂上一圈往下垂的葉子
+                    const tp = cam.pr(t.x, t.y, z + r * 3.4), my = (b[1] + tp[1]) / 2, lean = R * 0.22;
+                    pt += `M${f1(b[0] - R * 0.11)},${f1(b[1])}Q${f1(b[0] + lean - R * 0.08)},${f1(my)} ${f1(tp[0] - R * 0.07)},${f1(tp[1])}L${f1(tp[0] + R * 0.07)},${f1(tp[1])}Q${f1(b[0] + lean + R * 0.1)},${f1(my)} ${f1(b[0] + R * 0.11)},${f1(b[1])}Z`;
+                    const a0 = (t.x * 0.37 + t.y * 0.21) % 1 * Math.PI;
+                    for (let q = 0; q < 7; q++) {
+                        const a = a0 + q / 7 * Math.PI * 2, ux = Math.cos(a), uy = Math.sin(a) * 0.62, L = R * 1.35, tx = tp[0] + ux * L, ty = tp[1] + uy * L + R * 0.5;
+                        const mx = tp[0] + ux * L * 0.5, myy = tp[1] + uy * L * 0.5 - R * 0.32, px = -uy * R * 0.3, py = ux * R * 0.3;
+                        const leaf = `M${f1(tp[0])},${f1(tp[1])}Q${f1(mx + px)},${f1(myy + py)} ${f1(tx)},${f1(ty)}Q${f1(mx - px * 0.4)},${f1(myy - py * 0.4 + R * 0.14)} ${f1(tp[0])},${f1(tp[1])}Z`;
+                        if (q % 2) pl += leaf; else pf += leaf;
+                    }
+                    continue;
+                }
                 tr += `M${f1(b[0] - R * 0.12)},${f1(c[1])}h${f1(R * 0.24)}V${f1(b[1])}h${f1(-R * 0.24)}Z`;
                 dk += C(c[0], c[1], R);
                 lt += C(c[0] - R * 0.2, c[1] - R * 0.24, R * 0.72);
@@ -381,7 +393,8 @@
             const dark = PAL.treeDk[1], light = PAL.treeLt[1];
             const base = `<path d="${sh}" fill="${S.night ? 'rgba(4,8,22,0.25)' : 'rgba(28,48,40,0.15)'}" stroke="none"/>` + (tr ? `<path d="${tr}" fill="${g(PAL.trunk)}" stroke="none"/>` : '')
                 + (cn ? `<path d="${cn}" fill="${g(PAL.conifer)}"/><path d="${cnl}" fill="${g(mul(PAL.conifer, 1.28))}" stroke="none"/>` : '')
-                + (dk ? `<path d="${dk}" fill="${g(dark)}"/><path d="${lt}" fill="${g(light)}" stroke="none"/>` : '');
+                + (dk ? `<path d="${dk}" fill="${g(dark)}"/><path d="${lt}" fill="${g(light)}" stroke="none"/>` : '')
+                + (pt ? `<path d="${pt}" fill="${g('#9a7b55')}" stroke="none"/><path d="${pf}" fill="${g('#3f7a3a')}"/><path d="${pl}" fill="${g('#5e9a48')}" stroke="none"/>` : '');
             const near = dk ? `<path d="${hl}" fill="${g(mix(light, '#ffffff', 0.18))}" stroke="none"/><path d="${lo}" fill="${g(mul(dark, 0.9))}" stroke="none"/>` : '';
             return { f: base, n: base + near };
         }
@@ -1418,8 +1431,19 @@
             s += `<path d="${S.dpath(ell(GH - 4.5))}" fill="none" stroke="${S.lamps ? '#ffd98a' : g('#d4b35a')}" stroke-width="${S.lamps ? 1.4 : 0.9}" stroke-opacity="1"/>`;
             S.obj(cam.depth(cx, cy) + 5, s);
             const z = GH, Gb = rngOf(7);
-            const rimT = [];
-            for (let i = 0; i < 46; i++) { const t = i / 46 * Math.PI * 2; if (Math.sin(t) > 0.55 && Math.abs(Math.cos(t)) < 0.35) continue; rimT.push({ x: cx + Math.cos(t) * rx * 0.79, y: cy + Math.sin(t) * ry * 0.77, r: 2.5, z }); }
+            // 外圈花園：一條彎的米白步道、幾個圓水池、步道兩邊棕櫚和圓樹，夜裡步道邊一排清楚的小燈點
+            const wf = t => 0.915 + 0.022 * Math.sin(7 * t + 0.5), ring = Array.from({ length: 120 }, (_, i) => { const t = i / 120 * Math.PI * 2; return [cx + Math.cos(t) * rx * wf(t), cy + Math.sin(t) * ry * wf(t)]; });
+            const zr = pp => pp.map(p => [p[0], p[1], GH + 0.08]);
+            let gd = `<path d="${S.dpath(zr(offsetLine(ring, 1.5, true)))}${S.dpath(zr(offsetLine(ring, -1.5, true)))}" fill="${g('#f3ecdc')}" fill-rule="evenodd"/>`;
+            const gPools = [0.3, 1.9, 3.5, 5.0].map(t => [cx + Math.cos(t) * rx * 0.875, cy + Math.sin(t) * ry * 0.86]);
+            gd += `<path d="${gPools.map(c => S.dpath(Array.from({ length: 14 }, (_, j) => [c[0] + Math.cos(j / 14 * Math.PI * 2) * 3.4, c[1] + Math.sin(j / 14 * Math.PI * 2) * 3.4, GH + 0.1]))).join('')}" fill="${S.night ? '#2f7fbf' : g('#5fc0e8')}" stroke="${g('#f4efe2')}" stroke-width="0.4"/>`;
+            const rimT = [], gLamp = [];
+            const freeG = (x, y) => gPools.every(c => Math.hypot(x - c[0], y - c[1]) > 5.5);
+            for (const p of alongPts(ring.concat([ring[0]]), 7)) for (const sd of [1, -1]) { const x = p.x - p.dy * 3.6 * sd, y = p.y + p.dx * 3.6 * sd; if (Math.hypot((x - cx) / rx, (y - cy) / ry) > 0.975 || Math.hypot((x - cx) / rx, (y - cy) / ry) < 0.85 || !freeG(x, y)) continue; rimT.push({ x, y, z, r: sd > 0 ? 1.7 : 2.1, kind: (rimT.length % 3) ? 'palm' : undefined }); }
+            for (const p of alongPts(ring.concat([ring[0]]), 9, 4)) gLamp.push([p.x - p.dy * 1.9, p.y + p.dx * 1.9]);
+            for (const c of gPools) for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2; rimT.push({ x: c[0] + Math.cos(a) * 5.2, y: c[1] + Math.sin(a) * 5.2, z, r: 1.4, kind: 'palm' }); }
+            S.obj(cam.depth(cx, cy) + 5.02, gd);
+            if (S.lamps) for (const half of [0, 1]) { let d = ''; for (const [x, y] of gLamp) if ((y >= cy) === !!half) { const q = cam.pr(x, y, GH + 2.4); d += `M${f1(q[0] - 0.55)},${f1(q[1])}a.55,.55 0 1,0 1.1,0a.55,.55 0 1,0 -1.1,0`; } S.obj(cam.depth(cx, cy) + (half ? 5.41 : 5.06), `<path d="${d}" fill="#fff4d6" stroke="none" opacity="${S.lamps}"/>`); }
             const back = k.grove(rimT.filter(t => t.y < cy)), front = k.grove(rimT.filter(t => t.y >= cy));
             S.obj(cam.depth(cx, cy) + 5.05, back.f, 'f'); S.obj(cam.depth(cx, cy) + 5.05, back.n, 'n');
             const wing = (x0, y0, x1, y1, steps) => { let f = '', n = '', zz = z; steps.forEach(([ins, h], i) => { const v = B.midrise(x0 + ins, y0 + ins, x1 - ins, y1 - ins, h, T, { z: zz, wall: T.walls[0], roof: i === steps.length - 1 ? '#d9c27a' : '#e9dcc0' }); f += v.f; n += v.n; zz += h; }); return { f, n }; };
@@ -2077,6 +2101,8 @@
                 if (!cam.vis(n)) continue;
                 side += S.poly([top[q], top[q2], mid[q2], mid[q]], S.shade('#ece4d2', n)) + S.poly([mid[q], mid[q2], bot[q2], bot[q]], S.shade('#b9ae98', n));
                 side += S.poly([[top[q][0], top[q][1], -3], [top[q2][0], top[q2][1], -3], [top[q2][0], top[q2][1], -4.2], [top[q][0], top[q][1], -4.2]], gold, ' stroke="none"');
+                const tq = (q + 0.5) / NS * Math.PI * 2, tl = tq > Math.PI ? tq - Math.PI * 2 : tq;
+                if ((tl > Math.PI * 0.12 && tl < Math.PI * 0.34) || (tl > -Math.PI * 0.03 && tl < Math.PI * 0.06)) { const a = top[q], b2 = top[q2], m = (w, z) => [a[0] * (1 - w) + b2[0] * w, a[1] * (1 - w) + b2[1] * w, z]; side += S.poly([m(0.12, -5.6), m(0.88, -5.6), m(0.88, -10.5), m(0.12, -10.5)], S.night ? '#ffe3a0' : g('#7fa3c0'), ` stroke="${gold}" stroke-width="${f1(0.3 * cam.s)}"`); continue; }
                 if (q % 4 === 0) { const a = top[q], b2 = top[q2]; side += S.poly([[a[0] * 0.7 + b2[0] * 0.3, a[1] * 0.7 + b2[1] * 0.3, -6.5], [a[0] * 0.3 + b2[0] * 0.7, a[1] * 0.3 + b2[1] * 0.7, -6.5], [a[0] * 0.3 + b2[0] * 0.7, a[1] * 0.3 + b2[1] * 0.7, -9.5], [a[0] * 0.7 + b2[0] * 0.3, a[1] * 0.7 + b2[1] * 0.3, -9.5]], S.night ? '#ffe3a0' : g('#7fa3c0'), ' stroke="none"'); }
             }
             for (const p of bot) { const q = cam.pr(p[0], p[1], p[2]); if (q[1] + 6 > botY) botY = q[1] + 6; }
@@ -2085,17 +2111,99 @@
             S.add('ground', S.poly(top, g(cream)));
             S.add('lot', side);
             S.add('lot', `<path d="${S.dpath(ell(0.985, 0.05))}" fill="none" stroke="${gold}" stroke-width="${f1(0.7 * cam.s)}"/>`);
-            // 外圈花園＋放射步道＋水池
-            S.add('lot', `<path d="${S.dpath(ell(0.92, 0.04))}${S.dpath(ell(0.62, 0.04))}" fill="${g(PAL.lawn)}" fill-rule="evenodd"/>`);
-            const spokes = 10; let sp = '', pools = '';
-            for (let q = 0; q < spokes; q++) {
-                const t = (q + 0.5) / spokes * Math.PI * 2, a = pt(0.6, t, 0.06), b2 = pt(0.95, t, 0.06), ux = b2[0] - a[0], uy = b2[1] - a[1], ul = Math.hypot(ux, uy), nx = -uy / ul * 1.8, ny = ux / ul * 1.8;
-                sp += S.dpath([[a[0] + nx, a[1] + ny, 0.06], [b2[0] + nx, b2[1] + ny, 0.06], [b2[0] - nx, b2[1] - ny, 0.06], [a[0] - nx, a[1] - ny, 0.06]]);
-                if (q % 2 === 0) { const c = pt(0.77, t + Math.PI / spokes, 0.08); pools += S.dpath(Array.from({ length: 16 }, (_, j) => [c[0] + Math.cos(j / 16 * Math.PI * 2) * 6, c[1] + Math.sin(j / 16 * Math.PI * 2) * 3.4, 0.08])); }
-                for (let f = 0.66; f < 0.92; f += 0.05) { const p = pt(f, t, 0), o2 = 3.6; B.trees.push({ x: p[0] + nx / 1.8 * o2, y: p[1] + ny / 1.8 * o2, r: 1.2, kind: 'conifer' }, { x: p[0] - nx / 1.8 * o2, y: p[1] - ny / 1.8 * o2, r: 1.2, kind: 'conifer' }); }
+            // 外圈花園：草地上鋪米白石的步道（裡一圈彎的、外圈一條寬的環形步道、中間彎彎的小路接起來、正前方一條大道），
+            //   步道交會的小廣場放噴泉或涼亭，草地上幾個圓水池、成叢的棕櫚柏樹圓樹，步道邊一排路燈，廣場上幾個人
+            S.add('lot', `<path d="${S.dpath(ell(0.93, 0.04))}${S.dpath(ell(0.6, 0.04))}" fill="${g(PAL.lawn)}" fill-rule="evenodd"/>`);
+            const water = S.night ? '#2f7fbf' : g('#5fc0e8'), wEdge = g('#f4efe2'), fOf = (x, y) => Math.hypot((x - cx) / RX, (y - cy) / RY);
+            const segs = [], obst = [];   // 步道中線（半寬）、圓形的佔位：種樹、擺東西都要避開
+            const addLine = (line, hw, closed) => { for (let i = 0; i + 1 < line.length + (closed ? 1 : 0); i++) { const a = line[i], b2 = line[(i + 1) % line.length]; segs.push([a[0], a[1], b2[0], b2[1], hw]); } };
+            const clear = (x, y, m) => {
+                for (const s of segs) { const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy || 1e-9; let u = ((x - s[0]) * dx + (y - s[1]) * dy) / L2; u = u < 0 ? 0 : u > 1 ? 1 : u; const ex = s[0] + dx * u - x, ey = s[1] + dy * u - y, rr = s[4] + m; if (ex * ex + ey * ey < rr * rr) return false; }
+                for (const o of obst) if (Math.hypot(x - o[0], y - o[1]) < o[2] + m) return false;
+                return true;
+            };
+            const xy = p => [p[0], p[1]];
+            // 設施的位置先佔起來（跟下面放設施同一套算法），樹和水池不壓到
+            {
+                const l0 = L.facs.slice(), tk = kd => { const j = l0.findIndex(f => kindOf2(f) === kd); return j < 0 ? null : l0.splice(j, 1)[0]; };
+                for (let q = 0; q < 3; q++) tk('casino');
+                if (tk('hotel')) { const p = pt(0.74, -0.15, 0); obst.push([p[0], p[1], 22]); }
+                if (tk('dome')) { const p = pt(0.68, Math.PI + 0.25, 0); obst.push([p[0] + 5, p[1] + 4, 30]); }
+                tk('gym');
+                l0.forEach((f, j) => { const p = pt(0.76, Math.PI * (1.15 + j * 0.24), 0); obst.push([p[0], p[1], 20]); });
             }
-            S.add('lot', `<path d="${sp}" fill="${g(pave)}"/><path d="${pools}" fill="${S.night ? '#2f7fbf' : g('#5fc0e8')}" stroke="${g('#f4efe2')}" stroke-width="${f1(0.5 * cam.s)}"/>`);
-            for (let q = 0; q < 60; q++) { const t = q / 60 * Math.PI * 2; if (Math.abs(((t / (Math.PI * 2) * spokes) % 1) - 0.5) < 0.12) continue; const p = pt(0.885, t, 0); B.trees.push({ x: p[0], y: p[1], r: 1.5, kind: q % 3 ? 'conifer' : undefined }); }
+            // 步道
+            const inner = Array.from({ length: 160 }, (_, q) => { const t = q / 160 * Math.PI * 2; return xy(pt(0.69 + 0.014 * Math.sin(6 * t + 0.4), t, 0)); });
+            const conns = [];
+            for (let q = 0; q < 12; q++) {
+                const tq = (q + 0.5) / 12 * Math.PI * 2, sg = q % 2 ? 1 : -1;
+                conns.push(Array.from({ length: 17 }, (_, j) => xy(pt(0.585 + j / 16 * 0.3, tq + sg * 0.075 * Math.sin(j / 16 * Math.PI * 2), 0))));
+            }
+            const ax0 = pt(0.58, Math.PI / 2, 0), ax1 = pt(0.845, Math.PI / 2, 0), AW = 6;   // 正前方大道（宮殿台階到平台邊的大階梯）
+            const zp = pp => pp.map(p => [p[0], p[1], 0.06]);
+            const band = (line, hw, closed) => { const a = offsetLine(line, hw, closed), b2 = offsetLine(line, -hw, closed); return closed ? S.dpath(zp(a)) + S.dpath(zp(b2)) : S.dpath(zp(a.concat(b2.reverse()))); };
+            let pv = `<path d="${band(inner, 2.4, true)}${S.dpath(ell(0.93, 0.06))}${S.dpath(ell(0.875, 0.06))}" fill="${g(pave)}" fill-rule="evenodd"/>`;
+            for (const c of conns) pv += `<path d="${band(c, 1.7, false)}" fill="${g(pave)}"/>`;
+            pv += `<path d="${S.dpath([[ax0[0] - AW, ax0[1], 0.06], [ax0[0] + AW, ax0[1], 0.06], [ax1[0] + AW, ax1[1], 0.06], [ax1[0] - AW, ax1[1], 0.06]])}" fill="${g(pave)}"/>`;
+            addLine(inner, 2.4, true); conns.forEach(c => addLine(c, 1.7, false)); addLine([xy(ax0), xy(ax1)], AW, false);
+            addLine(Array.from({ length: 120 }, (_, q) => xy(pt(0.902, q / 120 * Math.PI * 2, 0))), 0.028 * Math.min(RX, RY), true);
+            // 小廣場：小路跟裡圈交會的地方
+            const plazas = conns.map((c, q) => ({ x: c[6][0], y: c[6][1], q }));
+            for (const p of plazas) { pv += `<path d="${S.dpath(Array.from({ length: 20 }, (_, j) => [p.x + Math.cos(j / 20 * Math.PI * 2) * 5, p.y + Math.sin(j / 20 * Math.PI * 2) * 5, 0.07]))}" fill="${g(pave)}" stroke="${g('#e2d6bc')}" stroke-width="${f1(0.3 * cam.s)}"/>`; obst.push([p.x, p.y, 5]); }
+            // 大道前端：一個圓廣場＋大噴泉；兩邊兩條長的倒影池，池裡一排小噴泉
+            const fz = pt(0.625, Math.PI / 2, 0);
+            pv += `<path d="${S.dpath(Array.from({ length: 28 }, (_, j) => [fz[0] + Math.cos(j / 28 * Math.PI * 2) * 10, fz[1] + Math.sin(j / 28 * Math.PI * 2) * 10, 0.07]))}" fill="${g(pave)}" stroke="${g('#e2d6bc')}" stroke-width="${f1(0.3 * cam.s)}"/>`;
+            obst.push([fz[0], fz[1], 10]);
+            const pyA = pt(0.665, Math.PI / 2, 0)[1], pyB = pt(0.815, Math.PI / 2, 0)[1], rp = [];
+            let pools = '';
+            for (const sx of [-1, 1]) { const x0 = ax0[0] + sx * (AW + 1.2), x1 = x0 + sx * 4.2; pools += S.dpath([[x0, pyA, 0.09], [x1, pyA, 0.09], [x1, pyB, 0.09], [x0, pyB, 0.09]]); addLine([[(x0 + x1) / 2, pyA], [(x0 + x1) / 2, pyB]], 2.6, false); for (let j = 1; j <= 3; j++) rp.push([(x0 + x1) / 2, pyA + (pyB - pyA) * j / 4]); }
+            // 草地上的圓水池（每隔兩格一個，避開大道和設施）
+            const sect = [];
+            for (let q = 0; q < 12; q++) { const t = q / 12 * Math.PI * 2, p = pt(0.785, t, 0); if (Math.abs(Math.atan2(Math.sin(t - Math.PI / 2), Math.cos(t - Math.PI / 2))) < 0.3) continue; sect.push({ x: p[0], y: p[1], q }); }
+            for (const s of sect) {
+                s.kind = s.q % 3;
+                if (s.kind === 0 && clear(s.x, s.y, 6.5)) { pools += S.dpath(Array.from({ length: 24 }, (_, j) => [s.x + Math.cos(j / 24 * Math.PI * 2) * 6, s.y + Math.sin(j / 24 * Math.PI * 2) * 6, 0.09])); obst.push([s.x, s.y, 6.5]); }
+                else if (s.kind === 1 && clear(s.x, s.y, 4)) { obst.push([s.x, s.y, 4]); s.gaz = true; pv += `<path d="${S.dpath(Array.from({ length: 20 }, (_, j) => [s.x + Math.cos(j / 20 * Math.PI * 2) * 4, s.y + Math.sin(j / 20 * Math.PI * 2) * 4, 0.07]))}" fill="${g(pave)}"/>`; }
+                else s.kind = 2;
+            }
+            S.add('lot', pv + `<path d="${pools}" fill="${water}" stroke="${wEdge}" stroke-width="${f1(0.55 * cam.s)}"/>`);
+            // 噴泉：一層層的圓盆＋中間一根往上的水柱
+            const cylS = (x, y, r, z0, z1, c, topC) => { const a = cam.pr(x, y, z0), b2 = cam.pr(x, y, z1), Rr = r * cam.s, ry = Rr * cam.sP; return `<path d="M${f1(a[0] - Rr)},${f1(a[1])}A${f1(Rr)},${f1(ry)} 0 0 0 ${f1(a[0] + Rr)},${f1(a[1])}L${f1(b2[0] + Rr)},${f1(b2[1])}A${f1(Rr)},${f1(ry)} 0 0 1 ${f1(b2[0] - Rr)},${f1(b2[1])}Z" fill="${g(c)}"/><ellipse cx="${f1(b2[0])}" cy="${f1(b2[1])}" rx="${f1(Rr)}" ry="${f1(ry)}" fill="${topC || g(mul(c, 0.95))}"/>`; };
+            const fountain = (x, y, s2, z = 0) => {
+                let o2 = cylS(x, y, 3.2 * s2, z, z + 0.7, '#efe7d4', water) + cylS(x, y, 0.45 * s2, z + 0.7, z + 1.9, '#e9e0cb') + cylS(x, y, 1.6 * s2, z + 1.9, z + 2.3, '#efe7d4', water) + cylS(x, y, 0.28 * s2, z + 2.3, z + 3.2, '#e9e0cb') + cylS(x, y, 0.75 * s2, z + 3.2, z + 3.45, '#efe7d4', water);
+                const j0 = cam.pr(x, y, z + 3.45), j1 = cam.pr(x, y, z + 3.45 + 2.2 * s2);
+                o2 += `<path d="M${f1(j0[0])},${f1(j0[1])}L${f1(j1[0])},${f1(j1[1])}" stroke="${S.night ? '#cfe6ff' : '#ffffff'}" stroke-width="${f1(0.35 * cam.s * s2)}" stroke-linecap="round"/>`;
+                S.obj(cam.depth(x, y), o2);
+            };
+            fountain(fz[0], fz[1], 1.5);
+            for (const p of rp) fountain(p[0], p[1], 0.42);
+            plazas.forEach(p => { if (p.q % 2 === 0) fountain(p.x, p.y, 0.6); });
+            // 涼亭：白柱子圓頂
+            const gazebo = (x, y) => S.obj(cam.depth(x, y), cylS(x, y, 2.6, 0, 0.35, '#efe7d4') + B.domeShape(x, y, 2.4, 2.4, { z: 0.35, glass: '#f6f1e4', base: '#e3dac6', ribs: 8, flat: 0.7, hi: '#ffffff' }));
+            sect.forEach(s => { if (s.gaz) gazebo(s.x, s.y); });
+            plazas.forEach(p => { if (p.q % 4 === 1) gazebo(p.x, p.y); });
+            // 樹：小路兩邊棕櫚和柏樹輪流、裡圈外側一排棕櫚、水池和涼亭外圍一圈、草地上一叢叢圓樹
+            const tree = (x, y, r, kind) => { const f = fOf(x, y); if (f < 0.6 || f > 0.868) return false; if (!clear(x, y, r * 0.8 + 0.4)) return false; B.trees.push({ x, y, r, kind }); obst.push([x, y, r * 0.8]); return true; };
+            conns.forEach((c, q) => { let n = 0; for (const p of alongPts(c, 6.5, 3)) for (const sd of [1, -1]) { const o2 = 1.7 + 2.2; tree(p.x - p.dy * o2 * sd, p.y + p.dx * o2 * sd, 1.25, (n++ + q) % 2 ? 'palm' : 'conifer'); } });
+            for (const p of alongPts(inner.concat([inner[0]]), 8.5, 2)) { tree(p.x - p.dy * 4.6, p.y + p.dx * 4.6, 1.3, 'palm'); tree(p.x + p.dy * 4.4, p.y - p.dx * 4.4, 1.1, 'conifer'); }
+            for (const s of sect) { const ring = s.kind === 0 ? 9 : s.kind === 1 ? 6.5 : 0; if (ring) for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + 0.2; tree(s.x + Math.cos(a) * ring, s.y + Math.sin(a) * ring, s.kind === 0 ? 1.4 : 1.6, s.kind === 0 ? 'palm' : undefined); } else for (let j = 0; j < 16; j++) { const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 11; tree(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 1.7 + R() * 1.1, R() < 0.2 ? 'conifer' : undefined); } }
+            for (const p of alongPts(Array.from({ length: 121 }, (_, q) => xy(pt(0.862, q / 120 * Math.PI * 2, 0))), 7)) tree(p.x, p.y, 1.4, R() < 0.55 ? 'palm' : undefined);
+            for (let q = 0; q < 220; q++) { const t = R() * Math.PI * 2, f = 0.61 + R() * 0.25, p = pt(f, t, 0); const n = 1 + (R() * 4 | 0), r0 = 1.4 + R() * 1.2; for (let j = 0; j < n; j++) tree(p[0] + (R() - 0.5) * 6, p[1] + (R() - 0.5) * 6, r0 + R() * 0.4, R() < 0.15 ? 'conifer' : undefined); }
+            // 路燈、人：照位置切小塊，夜裡燈頭是清楚的小亮點（不暈）
+            const bits = new Map(), circ = (x, y, r) => `M${f1(x - r)},${f1(y)}a${f1(r)},${f1(r)} 0 1,0 ${f1(r * 2)},0a${f1(r)},${f1(r)} 0 1,0 ${f1(-r * 2)},0`;
+            const bit = (x, y) => { const key = Math.floor(x / 30) + ',' + Math.floor(y / 30); let b2 = bits.get(key); if (!b2) bits.set(key, b2 = { post: '', head: '', ppl: ['', '', ''], hd: '', sx: 0, sy: 0, n: 0 }); b2.sx += x; b2.sy += y; b2.n++; return b2; };
+            const lamp = (x, y) => { const b2 = bit(x, y), a = cam.pr(x, y, 0), h = cam.pr(x, y, 3.4); b2.post += `M${f1(a[0])},${f1(a[1])}L${f1(h[0])},${f1(h[1])}`; b2.head += circ(h[0], h[1], (S.night ? 0.55 : 0.42) * cam.s); };
+            const person = (x, y) => { const b2 = bit(x, y), a = cam.pr(x, y, 0.2), h = cam.pr(x, y, 1.45), hh = cam.pr(x, y, 1.85); b2.ppl[R() * 3 | 0] += `M${f1(a[0])},${f1(a[1])}L${f1(h[0])},${f1(h[1])}`; b2.hd += circ(hh[0], hh[1], 0.3 * cam.s); };
+            for (const p of alongPts(inner.concat([inner[0]]), 9)) { lamp(p.x - p.dy * 2.9, p.y + p.dx * 2.9); }
+            for (const p of alongPts(inner.concat([inner[0]]), 9, 4.5)) lamp(p.x + p.dy * 2.9, p.y - p.dx * 2.9);
+            conns.forEach(c => { for (const p of alongPts(c, 9, 4)) lamp(p.x - p.dy * 2.2, p.y + p.dx * 2.2); });
+            for (const p of alongPts(Array.from({ length: 121 }, (_, q) => xy(pt(0.879, q / 120 * Math.PI * 2, 0))), 8)) { const f = Math.atan2((p.y - cy) / RY, (p.x - cx) / RX); if (Math.abs(f - Math.PI / 2) > 0.06) lamp(p.x, p.y); }
+            for (let y = ax0[1] + 4; y < ax1[1]; y += 6) for (const sx of [-1, 1]) lamp(ax0[0] + sx * (AW - 0.6), y);
+            for (const p of plazas) for (let j = 0; j < 3; j++) { const a = R() * Math.PI * 2; person(p.x + Math.cos(a) * 3.6, p.y + Math.sin(a) * 3.6); }
+            for (let j = 0; j < 16; j++) person(ax0[0] + (R() - 0.5) * (AW * 1.6), ax0[1] + 12 + R() * (ax1[1] - ax0[1] - 14));
+            for (let j = 0; j < 7; j++) { const a = R() * Math.PI * 2; person(fz[0] + Math.cos(a) * 7.5, fz[1] + Math.sin(a) * 7.5); }
+            for (let j = 0; j < 40; j++) { const t = R() * Math.PI * 2, p = pt(0.885 + R() * 0.035, t, 0); person(p[0], p[1]); }
+            for (let j = 0; j < 18; j++) { const p = inner[R() * inner.length | 0]; person(p[0] + (R() - 0.5) * 2.4, p[1] + (R() - 0.5) * 2.4); }
             // 中間兩層圓台
             const terrace = (f, z0, z1, c) => {
                 let s2 = S.poly(ell(f, z1, 64), g(c));
@@ -2104,6 +2212,28 @@
                 S.add('lot', s2 + `<path d="${S.dpath(ell(f, z1 + 0.05, 64))}" fill="none" stroke="${gold}" stroke-width="${f1(0.45 * cam.s)}"/>`);
             };
             terrace(0.58, 0, 2.4, pave); terrace(0.42, 2.4, 4.6, '#f6f1e4');
+            // 上層圓台宮殿兩旁：四塊草地花圃圍一座噴泉，外圍一圈花盆種棕櫚，台邊一排小柏樹
+            {
+                const mR = Math.min(RX, RY) * 0.4, ZT = 4.6;
+                let beds = '';
+                for (const sx of [-1, 1]) {
+                    const fx = cx + sx * (mR + (RX * 0.42 - mR) * 0.5), fy = cy;
+                    for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x0 = fx + ox * 2.6, y0 = fy + oy * 2.2, x1 = fx + ox * 10, y1 = fy + oy * 7.5; beds += S.dpath([[x0, y0, ZT + 0.05], [x1, y0, ZT + 0.05], [x1, y1, ZT + 0.05], [x0, y1, ZT + 0.05]]); }
+                    fountain(fx, fy, 0.75, ZT);
+                    for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + Math.PI / 8, x = fx + Math.cos(a) * 13, y = fy + Math.sin(a) * 9.5; at(x, y, k.box(x - 0.8, y - 0.8, x + 0.8, y + 0.8, ZT, 0.9, '#e3d8bf')); B.trees.push({ x, y, z: ZT + 0.9, r: 1.15, kind: j % 2 ? 'palm' : 'conifer' }); }
+                    for (let j = 0; j < 5; j++) { const a = R() * Math.PI * 2; person(fx + Math.cos(a) * 5, fy + Math.sin(a) * 4); }
+                }
+                S.add('lot', `<path d="${beds}" fill="${g(PAL.lawn)}" stroke="${g('#d8cdb2')}" stroke-width="${f1(0.3 * cam.s)}"/>`);
+                for (let q = 0; q < 56; q++) { const t = q / 56 * Math.PI * 2, p = pt(0.405, t, 0); if (Math.hypot(p[0] - cx, p[1] - cy) < mR + 3) continue; B.trees.push({ x: p[0], y: p[1], z: ZT, r: 0.9, kind: 'conifer' }); }
+            }
+            const PPL = ['#2f3a56', '#a8383c', '#ece4d2'];
+            for (const b2 of bits.values()) {
+                let s2 = '';
+                if (b2.post) s2 += `<path d="${b2.post}" fill="none" stroke="${S.night ? '#3a3f4e' : g('#6f6656')}" stroke-width="${f1(0.26 * cam.s)}"/><path d="${b2.head}" fill="${S.night ? '#fff4d6' : g('#f7f0dc')}" stroke="none"/>`;
+                b2.ppl.forEach((d, j) => { if (d) s2 += `<path d="${d}" fill="none" stroke="${g(PPL[j])}" stroke-width="${f1(0.7 * cam.s)}" stroke-linecap="round"/>`; });
+                if (b2.hd) s2 += `<path d="${b2.hd}" fill="${g('#e2b893')}" stroke="none"/>`;
+                S.obj(cam.depth(b2.sx / b2.n, b2.sy / b2.n) + 0.03, s2);
+            }
             // 一圈弧形的樓（一段段，各自排深度）：外牆、內牆看得到的那面、屋頂、一條窗帶
             const arcBld = (f0, f1, ta, tb, z0, h, wall, roof) => {
                 const nS = Math.max(1, Math.ceil((tb - ta) / 0.07)), dt = (tb - ta) / nS;
@@ -2118,9 +2248,59 @@
                 }
             };
             for (let q = 0; q < 4; q++) { const a0 = q * Math.PI / 2 + 0.22, a1 = (q + 1) * Math.PI / 2 - 0.22; arcBld(0.45, 0.555, a0, a1, 2.4, 8, '#f4efe2', '#d9c27a'); }
-            for (const [a0, a1] of [[Math.PI * 1.05, Math.PI * 1.32], [Math.PI * 1.42, Math.PI * 1.58], [Math.PI * 1.68, Math.PI * 1.95]]) arcBld(0.925, 0.985, a0, a1, 0, 7, '#f6f1e4', '#c9a24a');
-            // 花園裡再多一些圓的樹
-            for (let q = 0; q < 140; q++) { const t = R() * Math.PI * 2, f = 0.65 + R() * 0.22; if (Math.abs(((t / (Math.PI * 2) * spokes) % 1) - 0.5) < 0.14) continue; const p = pt(f, t, 0); B.trees.push({ x: p[0], y: p[1], r: 1.6 + R() * 1.2 }); }
+            // 圓台上的花盆（樓跟樓之間的缺口）＋正前方往下的台階
+            for (let q = 0; q < 4; q++) for (const dt2 of [-0.12, 0.12]) for (const f of [0.47, 0.535]) { const p = pt(f, q * Math.PI / 2 + dt2, 0); at(p[0], p[1], k.box(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1, 2.4, 1, '#e3d8bf')); B.trees.push({ x: p[0], y: p[1], z: 3.4, r: 1.2, kind: q % 2 ? 'palm' : 'conifer' }); }
+            { const yt = pt(0.58, Math.PI / 2, 0)[1]; let st = ''; for (let j = 0; j < 4; j++) st += k.box(ax0[0] - AW + 1, yt - 1 + j * 1.1, ax0[0] + AW - 1, yt + 0.1 + j * 1.1, 0, 2.4 * (4 - j) / 4.4, j % 2 ? '#e8dfca' : '#f1ebdd'); S.obj(cam.depth(ax0[0], yt + 2), st); }
+            // 平台邊一排店：拱廊、條紋遮陽棚、棚下戶外桌（棚和桌子朝看得到的那面）
+            const AWN = ['#efe2c2', '#a8383c', '#d4a640', '#2f5f7a'];
+            const shopRow = (fa, fb, ta, tb, h, wall, roof) => {
+                const nS = Math.max(1, Math.ceil((tb - ta) / 0.06)), dt = (tb - ta) / nS;
+                for (let q = 0; q < nS; q++) {
+                    const t0 = ta + q * dt, t1 = t0 + dt, tm = (t0 + t1) / 2, no = nrm(tm), out = cam.vis(no), fv = out ? fb : fa, n = out ? no : [-no[0], -no[1], 0], sd = out ? 1 : -1;
+                    let o2 = '', fr = '';
+                    if (cam.vis(n)) {
+                        o2 += S.poly([pt(fv, t0, 0), pt(fv, t1, 0), pt(fv, t1, h), pt(fv, t0, h)], S.shade(wall, n));
+                        for (let a = 0; a < 3; a++) {   // 拱廊：三個拱門
+                            const u0 = t0 + dt * (a + 0.18) / 3, u1 = t0 + dt * (a + 0.82) / 3, um = (u0 + u1) / 2;
+                            o2 += S.poly([pt(fv, u0, 0.2), pt(fv, u1, 0.2), pt(fv, u1, h * 0.42), pt(fv, um, h * 0.54), pt(fv, u0, h * 0.42)], S.night ? '#ffd98f' : g('#7c6f5c'), ' stroke="none"');
+                            o2 += S.poly([pt(fv, u0, h * 0.68), pt(fv, u1, h * 0.68), pt(fv, u1, h * 0.84), pt(fv, u0, h * 0.84)], S.night && a % 2 ? '#ffd98f' : g('#9fbcd4'), ' stroke="none"');
+                        }
+                        const fo = fv + sd * 0.014, fo2 = fv + sd * 0.03;
+                        for (let a = 0; a < 2; a++) {   // 遮陽棚兩段不同顏色
+                            const u0 = t0 + dt * a / 2, u1 = u0 + dt / 2;
+                            fr += S.poly([pt(fv, u0, h * 0.6), pt(fv, u1, h * 0.6), pt(fo, u1, h * 0.46), pt(fo, u0, h * 0.46)], g(AWN[(q * 2 + a) % AWN.length]), ` stroke="${g('#8a7a5a')}" stroke-width="${f1(0.15 * cam.s)}"`);
+                            const p = pt(fo2, (u0 + u1) / 2, 0), pp = cam.pr(p[0], p[1], 0), pu = cam.pr(p[0], p[1], 1.7), Ru = 1.1 * cam.s;
+                            fr += `<path d="M${f1(pp[0])},${f1(pp[1])}L${f1(pu[0])},${f1(pu[1])}" stroke="${g('#6f6656')}" stroke-width="${f1(0.2 * cam.s)}"/><path d="M${f1(pu[0] - Ru)},${f1(pu[1] + Ru * 0.25)}Q${f1(pu[0])},${f1(pu[1] - Ru * 0.55)} ${f1(pu[0] + Ru)},${f1(pu[1] + Ru * 0.25)}Z" fill="${g(a ? '#f4efe2' : '#a8383c')}" stroke="none"/>`;
+                        }
+                    }
+                    const nb = out ? [-no[0], -no[1], 0] : no;
+                    if (cam.vis(nb)) o2 = S.poly([pt(out ? fa : fb, t0, 0), pt(out ? fa : fb, t1, 0), pt(out ? fa : fb, t1, h), pt(out ? fa : fb, t0, h)], S.shade(wall, nb)) + o2;
+                    o2 += S.poly([pt(fa, t0, h), pt(fb, t0, h), pt(fb, t1, h), pt(fa, t1, h)], g(roof));
+                    const mp = pt((fa + fb) / 2, tm, 0);
+                    S.obj(cam.depth(mp[0], mp[1]), o2 + fr);
+                }
+            };
+            // 後半圈是高一點的店屋（拱廊朝裡、桌子擺在環形步道上），左前方一排矮的咖啡店（朝外、桌子擺在平台邊）
+            for (const [a0, a1] of [[Math.PI * 1.05, Math.PI * 1.15], [Math.PI * 1.29, Math.PI * 1.34], [Math.PI * 1.42, Math.PI * 1.58], [Math.PI * 1.68, Math.PI * 1.95]]) shopRow(0.93, 0.985, a0, a1, 7, '#f6f1e4', '#c9a24a');
+            shopRow(0.83, 0.868, Math.PI * 0.62, Math.PI * 0.88, 4.2, '#f6f1e4', '#d9c27a');
+            // 平台邊嵌進去的玻璃頂休息室（右前方兩間）：矮牆＋一道玻璃拱頂，夜裡裡面亮
+            const lounge = (ta, tb) => {
+                const fa = 0.935, fb = 0.99, fm = (fa + fb) / 2, nS = Math.max(1, Math.ceil((tb - ta) / 0.05)), dt = (tb - ta) / nS, hw = (fb - fa) / 2, K = 6, h0 = 1.8;
+                for (let q = 0; q < nS; q++) {
+                    const t0 = ta + q * dt, t1 = t0 + dt, tm = (t0 + t1) / 2, no = nrm(tm), nl = Math.hypot(no[0], no[1]);
+                    let o2 = '';
+                    for (const [f, n] of [[fa, [-no[0], -no[1], 0]], [fb, no]]) if (cam.vis(n)) o2 += S.poly([pt(f, t0, 0), pt(f, t1, 0), pt(f, t1, h0), pt(f, t0, h0)], S.shade('#efe8d6', n));
+                    const rr = hw * Math.min(RX, RY) * 0.9;
+                    for (let j = 0; j < K; j++) {
+                        const p0 = j / K * Math.PI, p1 = (j + 1) / K * Math.PI, pm = (p0 + p1) / 2, n = [no[0] / nl * Math.cos(pm), no[1] / nl * Math.cos(pm), Math.sin(pm)];
+                        if (!cam.vis(n)) continue;
+                        o2 += S.poly([pt(fm + hw * Math.cos(p0), t0, h0 + rr * Math.sin(p0)), pt(fm + hw * Math.cos(p0), t1, h0 + rr * Math.sin(p0)), pt(fm + hw * Math.cos(p1), t1, h0 + rr * Math.sin(p1)), pt(fm + hw * Math.cos(p1), t0, h0 + rr * Math.sin(p1))], S.night ? '#ffe3a0' : S.shade('#a9cde4', n), ` stroke="${gold}" stroke-width="${f1(0.2 * cam.s)}"`);
+                    }
+                    const mp = pt(fm, tm, 0);
+                    S.obj(cam.depth(mp[0], mp[1]), o2);
+                }
+            };
+            lounge(Math.PI * 0.12, Math.PI * 0.34); lounge(-Math.PI * 0.03, Math.PI * 0.06);
             // 宮殿：三層圓鼓
             const m0 = Math.min(RX, RY) * 0.4, cyl = (r2, z0, z1, c, lit) => {
                 const a = cam.pr(cx, cy, z0), b2 = cam.pr(cx, cy, z1), Rr = r2 * cam.s, ry = Rr * cam.sP;
@@ -2167,8 +2347,28 @@
             const A1 = cam.pr(s0[0], s0[1], 7), A2 = cam.pr(far[0], far[1], 7), B1 = cam.pr(s0[0], s0[1], 5.6), B2 = cam.pr(far[0], far[1], 5.6);
             rl += `<path d="M${f1(B1[0])},${f1(B1[1])}L${f1(B2[0])},${f1(B2[1])}" stroke="${g('#8f8b83')}" stroke-width="${f1(3.2 * cam.s)}"/><path d="M${f1(A1[0])},${f1(A1[1])}L${f1(A2[0])},${f1(A2[1])}" stroke="${g('#ebe8e0')}" stroke-width="${f1(2.6 * cam.s)}"/>`;
             S.obj(cam.depth(s0[0], s0[1]) - 40, rl);
-            const sb = pt(0.9, t0, 0);
-            at(sb[0], sb[1], k.boxF(sb[0] - 7, sb[1] - 5, sb[0] + 7, sb[1] + 5, 0, 6, '#f1ece0', null).s + k.roof(sb[0] - 7, sb[1] - 5, sb[0] + 7, sb[1] + 5, 6, 3.4, 1, 'x', 'gable', '#cfd8e0', '#f1ece0'));
+            // 單軌落地的車站：順著軌道的一棟長樓，玻璃窗帶＋白色弧形拱頂（半圓一條條），兩頭半圓山牆
+            {
+                const u = [dir[0] / dl, dir[1] / dl], v = [-u[1], u[0]], c = [s0[0] - u[0] * 13, s0[1] - u[1] * 13], Lh = 17, Wh = 7, zb = 7.2, rr = 5.6;
+                const P2 = (a, b2, z) => [c[0] + u[0] * a + v[0] * b2, c[1] + u[1] * a + v[1] * b2, z];
+                let o2 = '';
+                for (const [n, A, B2] of [[[u[0], u[1], 0], [Lh, -Wh], [Lh, Wh]], [[-u[0], -u[1], 0], [-Lh, Wh], [-Lh, -Wh]], [[v[0], v[1], 0], [-Lh, Wh], [Lh, Wh]], [[-v[0], -v[1], 0], [Lh, -Wh], [-Lh, -Wh]]]) {
+                    if (!cam.vis(n)) continue;
+                    o2 += S.poly([P2(A[0], A[1], 0), P2(B2[0], B2[1], 0), P2(B2[0], B2[1], zb), P2(A[0], A[1], zb)], S.shade('#f1ece0', n));
+                    const m = (a, z) => P2(A[0] + (B2[0] - A[0]) * a, A[1] + (B2[1] - A[1]) * a, z);
+                    o2 += S.poly([m(0.06, zb * 0.32), m(0.94, zb * 0.32), m(0.94, zb * 0.78), m(0.06, zb * 0.78)], S.night ? '#ffe3a0' : g('#8fb0cc'), ' stroke="none"');
+                }
+                const K = 8;
+                for (let j = 0; j < K; j++) {
+                    const p0 = j / K * Math.PI, p1 = (j + 1) / K * Math.PI, pm = (p0 + p1) / 2, n = [v[0] * Math.cos(pm), v[1] * Math.cos(pm), Math.sin(pm)];
+                    if (!cam.vis(n)) continue;
+                    o2 += S.poly([P2(-Lh, Wh * Math.cos(p0), zb + rr * Math.sin(p0)), P2(Lh, Wh * Math.cos(p0), zb + rr * Math.sin(p0)), P2(Lh, Wh * Math.cos(p1), zb + rr * Math.sin(p1)), P2(-Lh, Wh * Math.cos(p1), zb + rr * Math.sin(p1))], j === 3 || j === 4 ? (S.night ? '#cfe6ff' : S.shade('#bcd6ea', n)) : S.shade('#f4f1ea', n));
+                }
+                for (const [sg, n] of [[1, [u[0], u[1], 0]], [-1, [-u[0], -u[1], 0]]]) { if (!cam.vis(n)) continue; o2 += S.poly(Array.from({ length: 9 }, (_, j) => P2(sg * Lh, Wh * Math.cos(j / 8 * Math.PI), zb + rr * Math.sin(j / 8 * Math.PI))), S.night ? '#ffe3a0' : S.shade('#bcd6ea', n), ` stroke="${gold}" stroke-width="${f1(0.25 * cam.s)}"`); }
+                at(c[0], c[1], o2);
+                const hp = []; for (const a2 of [-Lh, Lh]) for (const b2 of [-Wh, Wh]) for (const z of [0, zb]) hp.push(cam.pr(...P2(a2, b2, z))); for (const a2 of [-Lh, Lh]) hp.push(cam.pr(...P2(a2, 0, zb + rr)));
+                S.occ.push({ h: k.hull(hp), d: cam.depth(c[0], c[1]) });   // 單軌車開進站裡就被擋住
+            }
             liveCars.push([[far[0], far[1], 8], [s0[0], s0[1], 8]]);
         }
 
@@ -2312,7 +2512,7 @@
     //   全城：一個時段畫一次，幾何（圖釘、活動層座標）、SVG 字串、底圖、切塊都存在獨立的 IndexedDB（不進備份、不升主資料庫版本）。
     //   PAINT_VER：畫法改了就換，舊的整批作廢；區圖照 SVG 內容的雜湊當鑰匙，設施一變就是新的一組。
     // ================================================================
-    const PAINT_VER = '20261213f', MEM = new Map();
+    const PAINT_VER = '20261213g', MEM = new Map();
     const TILE = 512, LEVELS = [2, 4, 8], KEEP_DAYS = 14;
     let dbP = null;
     function cacheDb() {
