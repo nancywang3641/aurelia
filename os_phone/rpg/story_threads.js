@@ -987,7 +987,13 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         return keys.filter(k => seen.indexOf(k) < 0).length;
     }
 
-    function _sfx(kind) { try { (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind); } catch (e) {} }
+    // 劇情畫面開著＝同一個檔、開關音量跟劇情（VN_UiSfx.story）；在大廳打開照舊走大廳那套
+    function _sfx(kind) {
+        try {
+            const U = win.VN_UiSfx || window.VN_UiSfx;
+            if (U && U.story) U.story(kind); else (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind);
+        } catch (e) {}
+    }
 
     // 這一格在畫面上真正看得到的範圍（被捲動容器、視窗切掉的不算）
     function _visRect(el) {

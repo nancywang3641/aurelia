@@ -923,6 +923,7 @@
             const r = _isTavernMode() ? await updateTavernChapter(ch, ta.value) : await updateChapter(ch.id, ta.value);
             if (!r.ok) { AUI.alert('存不進去：' + (r.why || '未知原因')); if (btnBar) btnBar.classList.remove('busy'); return; }
             ch.content = ta.value; delete ch._plain; delete ch._sum;
+            try { (win.VN_UiSfx || window.VN_UiSfx)?.play('confirm'); } catch (e) {}   // 存好了
             if (r.avs && r.avs.ok === false && !r.avs.skipped) {
                 AUI.alert('內容已存起來。這章沒有留下開始時的數值（舊章節），所以數值沒有重算。');
             }

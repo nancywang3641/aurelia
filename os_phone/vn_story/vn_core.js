@@ -1710,6 +1710,7 @@
                     return;
                 }
                 if (!await AUI.confirm('重新生成這一章？\n\n最新這則 AI 回覆會換成重新寫的一版。')) return;
+                try { (win.VN_UiSfx || window.VN_UiSfx)?.play('confirm'); } catch (e) {}
                 this._leaveEndScreen();
                 this._tavernRegenerate();
                 return;
@@ -1734,6 +1735,7 @@
             if (!win.OS_API || (!config.url && !config.useSystemApi)) { AUI.alert('還沒設定 API，沒辦法重新生成。'); return; }
             if (!await AUI.confirm('重新生成這一章？\n\n這一章會刪掉（數值退回這章開始前、這章的記憶一起清掉），再用同樣的內容請 AI 重寫一次。')) return;
             this._regenBusy = true;
+            try { (win.VN_UiSfx || window.VN_UiSfx)?.play('confirm'); } catch (e) {}
             try {
                 const r = await win.VN_READER?.deleteChapter?.(last.id);
                 if (!r || !r.ok) { AUI.alert('刪不掉這一章：' + ((r && r.why) || '閱讀器沒有載入')); return; }
@@ -1769,6 +1771,7 @@
             if (!val) return false;
             const ld = document.getElementById('vn-start-loader');
             if (ld && ld.style.display === 'flex') return false;
+            try { (win.VN_UiSfx || window.VN_UiSfx)?.play('confirm'); } catch (e) {}   // 送出一句話＝定案
             const arc = window.VN_StandaloneArchive;
             if (arc) {
                 arc._pendingChoices = null;
@@ -3632,7 +3635,9 @@
                 //    收藏冊與紀錄才不會出現 A1 這種東西。不是代碼、或問不到世界 → 照原樣。
                 const _unlock = (n, d) => {
                     this.addLog("成就解鎖", `${n}${d ? ' — ' + d : ''}`);
-                    if (win.OS_ACHIEVEMENT?.unlock) win.OS_ACHIEVEMENT.unlock(emotion, n, d);
+                    // 只有第一次解鎖才響（重複的 unlock 回 false）；成就在劇情裡沒有畫面提示，這聲就是提示
+                    if (win.OS_ACHIEVEMENT?.unlock) Promise.resolve(win.OS_ACHIEVEMENT.unlock(emotion, n, d))
+                        .then(r => { if (r === true) try { (win.VN_UiSfx || window.VN_UiSfx)?.play('chime'); } catch (e) {} }).catch(() => {});
                 };
                 const _wg = win.OS_WORLDGATE || window.OS_WORLDGATE;
                 if (_wg?.resolveAchvCode && /^[A-Za-z]\d{1,2}$/.test(String(name).trim())) {
@@ -3729,6 +3734,7 @@
                 document.getElementById('item-title').innerText = itemName;
                 document.getElementById('item-desc').innerText  = parts[1] || '';
                 document.getElementById('item-overlay').classList.add('active');
+                try { (win.VN_UiSfx || window.VN_UiSfx)?.play('chime'); } catch (e) {}   // 拿到東西
                 this.hideVNPanel();
                 this._itemShowImg(itemName, '');   // 先歸零：舞台回到「等圖」狀態，不會殘留上一件的圖
                 const memUrl = this._itemMemCache[itemName];
@@ -3751,6 +3757,7 @@
             if (/^\[QrPay\|/i.test(line)) {
                 const q = this._parseQrPay(line);
                 if (!q) { this.next(); return; }
+                try { (win.VN_UiSfx || window.VN_UiSfx)?.play(q.dir === 'in' ? 'chime' : 'click'); } catch (e) {}   // 收款＝拿到錢；付款、轉帳只滴一聲
                 const _e = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
                 let me = '';
                 try { me = (window.VN_DynamicParser && window.VN_DynamicParser._meName) ? window.VN_DynamicParser._meName() : ''; } catch (e) {}
@@ -4107,6 +4114,7 @@
                     (hint ? `<div class="quest-toast-hint">${esc(hint)}</div>` : '') +
                 `</div>`;
             stack.appendChild(card);
+            try { (win.VN_UiSfx || window.VN_UiSfx)?.play('chime', 0.7); } catch (e) {}   // 支線、岔路：拿到線索，比道具輕一點
             const hold = 4200 + Math.min(2400, (hint || '').length * 60);   // 字多停久一點，封頂 6.6 秒
             setTimeout(() => {
                 card.classList.add('leaving');
@@ -4272,6 +4280,7 @@
         // 回傳「剛剛真的收了一個開著的選單」，給 handlePanelClick 判斷要不要吃掉這一下點擊
         retrySceneCgFromMenu: function() {
             this.closeMore();
+            try { (win.VN_UiSfx || window.VN_UiSfx)?.play('click'); } catch (e) {}
             try { AUI.toastr.info('插圖重新生成中…'); } catch (e) {}
             try { this.retrySceneCg(); } catch (e) {}
         },
@@ -4402,6 +4411,7 @@
         regenCurrentTTS: async function() {
             const { charName, text, emotion, expression, typeHint } = this._currentChar || {};
             if (!charName || !text) return;
+            try { (win.VN_UiSfx || window.VN_UiSfx)?.play('click'); } catch (e) {}
 
             const btn = document.getElementById('vn-btn-regen');
 

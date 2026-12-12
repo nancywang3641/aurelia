@@ -740,6 +740,7 @@
         if (S.busy || S.over) return;
         const cur = S.order[S.oi];
         if (!cur || cur.side !== 'me') return;
+        try { window.VN_UiSfx && window.VN_UiSfx.play('click'); } catch (e) {}
         S.busy = true; actsEnabled(false); closeSkills();
         S.me.guard = false; renderMe();
 
@@ -822,6 +823,7 @@
     function useSkill(key) {
         const sk = S.skills && S.skills[key];
         if (!sk || S.busy || S.over || S.me.sp < sk.cost) return;
+        try { window.VN_UiSfx && window.VN_UiSfx.play('click'); } catch (e) {}
         S.busy = true; actsEnabled(false); closeSkills();
         S.me.guard = false;
         S.me.sp -= sk.cost;
@@ -1070,6 +1072,7 @@
         btn.addEventListener('click', () => close(result));
         panel.appendChild(btn);
         S.root.appendChild(panel);
+        if (outcome === 'win') try { window.VN_UiSfx && window.VN_UiSfx.play('chime'); } catch (e) {}   // 打贏才響；輸了、逃掉不響
     }
 
     function esc(s) { return String(s).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }

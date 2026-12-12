@@ -110,7 +110,7 @@
             }
         }
 
-        if (!name) return;
+        if (!name) return false;
 
         // 確保快取已載入
         if (_achievements.length === 0) await load();
@@ -121,7 +121,7 @@
         // 防重複：全域內，同名成就只記一次
         if (_achievements.some(a => a.name === name)) {
             console.log(`[OS_ACHIEVEMENT] 成就 "${name}" 已存在，略過重複解鎖`);
-            return;
+            return false;   // 回 true＝這次是新解鎖（劇情那邊照這個決定響不響）
         }
 
         const entry = {
@@ -150,6 +150,7 @@
         if (win.VoidTerminal && win.VoidTerminal.refreshAchievementPanel) {
             win.VoidTerminal.refreshAchievementPanel();
         }
+        return true;
     }
 
     // ================================================================

@@ -23,7 +23,13 @@
     function _b() { const P = win.VN_EndPanel || window.VN_EndPanel; return (P && P._b) || null; }
     function _wg() { return win.OS_WORLDGATE || window.OS_WORLDGATE; }
     function _esc(s) { return String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])); }
-    function _sfx(kind) { try { (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind); } catch (e) {} }
+    // 劇情畫面開著＝同一個檔、開關音量跟劇情（VN_UiSfx.story）；在大廳打開照舊走大廳那套
+    function _sfx(kind) {
+        try {
+            const U = win.VN_UiSfx || window.VN_UiSfx;
+            if (U && U.story) U.story(kind); else (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind);
+        } catch (e) {}
+    }
     function _motionOk() { const B = _b(); return !!(B && B.motionOk()); }
     const _sleep = ms => new Promise(r => setTimeout(r, ms));
     const SV = 'http://www.w3.org/2000/svg';

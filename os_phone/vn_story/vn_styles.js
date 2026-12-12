@@ -90,7 +90,7 @@
                              浮窗裡的鈕沿用同一個 .vn-panel-btn，主題套什麼它們就長什麼，不必為它另外設計。 -->
                         <div id="vn-panel-controls">
                             <button class="vn-panel-btn" id="vn-btn-log" onclick="window.VN_Core.showLog(); event.stopPropagation();">LOG</button>
-                            <button class="vn-panel-btn" id="vn-btn-skip" onclick="window.VN_Core.toggleSkip(); event.stopPropagation();">SKIP</button>
+                            <button class="vn-panel-btn" id="vn-btn-skip" onclick="window.VN_UiSfx && window.VN_UiSfx.play('click'); window.VN_Core.toggleSkip(); event.stopPropagation();">SKIP</button>
                             <button class="vn-panel-btn" id="vn-btn-more" onclick="window.VN_Core.toggleMore(); event.stopPropagation();" title="其他"><i class="fa-solid fa-bars"></i></button>
                             <div id="vn-more-menu" onclick="event.stopPropagation()">
                                 <button class="vn-panel-btn" id="vn-btn-think" onclick="window.VN_PLAYER.showThinkPopup(); window.VN_Core.closeMore(); event.stopPropagation();" title="本章思考鏈">COT</button>

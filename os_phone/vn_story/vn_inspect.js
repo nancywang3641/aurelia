@@ -251,6 +251,7 @@
                     const b = document.getElementById(`ue-choice-btn-${i}`);
                     if (!b) return;
                     b.onclick = () => {
+                        try { (win.VN_UiSfx || window.VN_UiSfx)?.play('click'); } catch (e) {}   // 挑了一個（還沒送出）
                         if (inp) { inp.value = opt; inp.focus({ preventScroll: true }); }
                         // 高亮選中
                         options.forEach((_, j) => {
@@ -276,6 +277,7 @@
                         chipBox.querySelectorAll('.ue-mission-chip').forEach(btn => {
                             btn.onclick = () => {
                                 const t = list[+btn.dataset.i].title;
+                                try { (win.VN_UiSfx || window.VN_UiSfx)?.play('click'); } catch (e) {}
                                 if (settle.has(t)) settle.delete(t); else settle.add(t);
                                 btn.classList.toggle('picked', settle.has(t));
                             };
@@ -290,6 +292,7 @@
                     if (!val) return;
                     if (settle.size) val += '\n[結算委託] ' + [...settle].join('、');
                     this._pendingChoices = null;
+                    try { (win.VN_UiSfx || window.VN_UiSfx)?.play('confirm'); } catch (e) {}   // 送出＝定案
 
                     // 生成中的進度畫面：卡片面板「送出一句話」也要一模一樣 → 收成 VN_Core 一支
                     const vc = window.VN_Core;

@@ -380,9 +380,12 @@
         `;
     }
 
-    // 🔊 書類紙質音：音檔／開關／音量都掛在大廳那套 VoidUiSfx（設置關掉時這裡自然不響）
+    // 🔊 書類紙質音：音檔是大廳那套 VoidUiSfx 的。劇情畫面開著時開關音量跟劇情（VN_UiSfx.story），在大廳打開照舊走大廳的
     function _sfx(kind) {
-        try { (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind); } catch (e) { }
+        try {
+            const U = win.VN_UiSfx || window.VN_UiSfx;
+            if (U && U.story) U.story(kind); else (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind);
+        } catch (e) { }
     }
 
     async function launch(container) {

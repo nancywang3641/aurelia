@@ -38,6 +38,7 @@
         //  📱 Chat 模式邏輯
         // ==========================================
         initChat: function(core, line) {
+            const _wasChat = core.mode === 'chat';   // 已經在聊天裡接下一段＝不是新跳出來的
             core.mode = 'chat';
             this.currentCallKey = '';   // 進聊天室＝劇情離開通話 → 之後同人來電要正常響鈴(不誤判續接)
             // 📱 誰的手機（右邊泡泡）：owner="名" 屬性明寫才換視角；沒寫＝主角。不再看 [With] 的排序（AI 守不住順序）
@@ -76,6 +77,7 @@
             try { const B = win.WX_BUBBLE_SETTINGS; if (B && B.applyStyleForRoom) B.applyStyleForRoom(newName, newKey); } catch (e) {}
             // 背景同理：對得到聯絡人就用他在微信那邊的聊天背景，對不到才用這裡自己挑的那張
             try { const P = window.VN_Panels || win.VN_Panels; if (P && P.applyChatBgForRoom) P.applyChatBgForRoom(newName, newKey); } catch (e) {}
+            if (!_wasChat) try { (win.VN_UiSfx || window.VN_UiSfx)?.play('msg'); } catch (e) {}   // 手機跳出來那一下＝新訊息；後面每一則等於翻下一句，不響
             core.toggleUI('phone-chat');
             core.next();
         },

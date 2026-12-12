@@ -226,6 +226,15 @@
                     '<section class="asw-group"><h3 class="asw-group-title">聲音</h3>' +
                       slide('背景音樂', 'gs-bgm-vol', 0, 100) +
                       slide('音效', 'gs-sfx-vol', 0, 100) +
+                      '<label class="asw-row"><span class="asw-row-tx">按鈕提示音</span><input type="checkbox" class="asw-check" id="gs-ui-sfx"></label>' +
+                      '<div class="asw-row"><span class="asw-row-tx">訊息音</span><span class="asw-hint" id="gs-msg-sfx-name"></span></div>' +
+                      '<div class="asw-row asw-row-end">' +
+                        '<button type="button" class="asw-btn" data-vnmsg="try">試聽</button>' +
+                        '<button type="button" class="asw-btn" data-vnmsg="file">上傳</button>' +
+                        '<button type="button" class="asw-btn" data-vnmsg="url">網址</button>' +
+                        '<button type="button" class="asw-btn" data-vnmsg="def">預設</button>' +
+                        '<input type="file" accept="audio/*" id="gs-msg-sfx-file" hidden>' +
+                      '</div>' +
                       slide('角色語音', 'gs-tts-vol', 0, 100) +
                     '</section>' +
                     '<section class="asw-group"><h3 class="asw-group-title">這個世界</h3>' +
@@ -248,6 +257,75 @@
             on('gs-text-color', this.applyTextColor); on('gs-inner-color', this.applyInnerColor); on('gs-name-color', this.applyNameColor);
             const rst = box.querySelector('[data-vnset="reset-colors"]');
             if (rst) rst.addEventListener('click', () => this.resetColors());
+            this.bindUiSfx(box);
+        },
+
+        // 🔔 劇情的介面提示音（vn_ui_sfx.js）：開關、劇情手機的訊息音換成上傳的檔或網址。
+        //    上傳的檔放 app_data vn_ui_sfx/msg（localStorage 塞不下音檔），這裡只記用哪一種和名字
+        MSG_SFX_MAX: 1.5 * 1024 * 1024,
+        renderMsgSfx: function() {
+            const el = document.getElementById('gs-msg-sfx-name');
+            if (!el) return;
+            const k = this.data.msgSfx || '';
+            let t = '預設';
+            if (k === 'file') t = this.data.msgSfxName || '上傳的檔';
+            else if (k === 'url') t = (this.data.msgSfxUrl || '').replace(/^https?:\/\//i, '').split(/[?#]/)[0].split('/').pop() || '網址';
+            el.textContent = t.length > 18 ? t.slice(0, 17) + '…' : t;
+            el.title = k === 'url' ? (this.data.msgSfxUrl || '') : t;
+        },
+        bindUiSfx: function(box) {
+            const U = () => win.VN_UiSfx || window.VN_UiSfx;
+            const A = win.AUI || window.AUI;
+            const chk = box.querySelector('#gs-ui-sfx');
+            if (chk) {
+                chk.checked = this.data.uiSfx !== false;
+                chk.addEventListener('change', () => {
+                    this.data.uiSfx = !!chk.checked;
+                    if (this.save() === false) { chk.checked = !chk.checked; this.data.uiSfx = !!chk.checked; return; }
+                    if (chk.checked && U()) U().play('confirm', 0.67);
+                });
+            }
+            this.renderMsgSfx();
+            const fileIn = box.querySelector('#gs-msg-sfx-file');
+            const set = (kind, extra) => {
+                const old = { msgSfx: this.data.msgSfx, msgSfxUrl: this.data.msgSfxUrl, msgSfxName: this.data.msgSfxName };
+                Object.assign(this.data, { msgSfx: kind }, extra || {});
+                if (this.save() === false) { Object.assign(this.data, old); return false; }
+                if (U()) U().forgetMsg();
+                this.renderMsgSfx();
+                if (U()) U().preview('msg');
+                return true;
+            };
+            box.querySelectorAll('[data-vnmsg]').forEach(b => b.addEventListener('click', async () => {
+                const act = b.dataset.vnmsg;
+                if (act === 'try') { if (U()) U().preview('msg'); return; }
+                if (act === 'def') { set('', { msgSfxUrl: '', msgSfxName: '' }); return; }
+                if (act === 'file') { if (fileIn) { fileIn.value = ''; fileIn.click(); } return; }
+                if (act === 'url') {
+                    const v = A && A.prompt ? await A.prompt('訊息音的網址（mp3、m4a、wav）', this.data.msgSfxUrl || '') : null;
+                    if (v == null) return;
+                    const url = String(v).trim();
+                    if (!url) return;
+                    if (!/^https?:\/\//i.test(url)) { if (A) A.alert('網址要以 http:// 或 https:// 開頭。'); return; }
+                    set('url', { msgSfxUrl: url, msgSfxName: '' });
+                }
+            }));
+            if (fileIn) fileIn.addEventListener('change', () => {
+                const f = fileIn.files && fileIn.files[0];
+                if (!f) return;
+                if (f.size > this.MSG_SFX_MAX) { if (A) A.alert('這個檔太大了，訊息音請用 1.5MB 以內的短音檔。'); return; }
+                const rd = new FileReader();
+                rd.onload = async () => {
+                    const DB = win.OS_DB || window.OS_DB;
+                    try {
+                        if (!DB || !DB.saveAppData) throw new Error('no db');
+                        await DB.saveAppData('vn_ui_sfx', 'msg', { name: f.name, data: rd.result });
+                    } catch (e) { if (A) A.alert('沒存到，請再試一次。'); return; }
+                    set('file', { msgSfxName: f.name, msgSfxUrl: '' });
+                };
+                rd.onerror = () => { if (A) A.alert('讀不到這個檔。'); };
+                rd.readAsDataURL(f);
+            });
         },
 
         // 🎬 每章開頭那張章節卡的排法（vn_core.js 的 _ccLayout 讀 data.ccLayout）；卡片正開著就當場換
