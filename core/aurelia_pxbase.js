@@ -195,7 +195,7 @@
         el._pxbFx = finish;
         const draw = (p, T) => {
             cx.clearRect(0, 0, cw, ch);
-            el.style.opacity = _eio(_seg(p, FXC.panel[0], FXC.panel[1])).toFixed(3);
+            if (!o.keepOpaque) el.style.opacity = _eio(_seg(p, FXC.panel[0], FXC.panel[1])).toFixed(3);   // keepOpaque：從別的 app 換過來，窗一直是不透明的
             el.style.setProperty('--pxb-co', _seg(p, FXC.co, 1).toFixed(3));
             el.style.setProperty('--pxb-no', _seg(p, FXC.net[0], FXC.net[1]).toFixed(3));
             if (scrim) scrim.style.opacity = _seg(p, 0, .3).toFixed(3);

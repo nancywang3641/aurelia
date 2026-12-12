@@ -831,6 +831,8 @@
     function _pxbFor(name) { const PX = window.PxBase; return (PX && PX.winFx) ? PX : null; }
     function _panelOpening(panel) {
         _panelSeq++;
+        // 這一格本來就開著（不是收到一半）＝從一個 app 直接換到另一個：開窗不要從透明淡入，不然中間會露出底下的大廳
+        panel._swapIn = panel.style.display !== 'none' && panel.dataset.tileOut !== '1' && panel.getClientRects().length > 0;
         delete panel.dataset.tileOut;
         delete panel.dataset.fx;
         if (panel._pxbFx) { try { panel._pxbFx(false); } catch (e) {} }   // 上一個窗口的串串還在播：收掉（拆 canvas、透明度回 1）
@@ -840,7 +842,7 @@
         if (TF) TF.clear(panel);   // 上一個窗口收到一半就換人：先清乾淨（要在新 app 自己藏窗口之前）
     }
     function _panelShown(panel, selfAnimated) {
-        if (panel.dataset.fx === 'pxb' && window.PxBase) { window.PxBase.winFx(panel, 'in'); return; }
+        if (panel.dataset.fx === 'pxb' && window.PxBase) { window.PxBase.winFx(panel, 'in', panel._swapIn ? { keepOpaque: true } : undefined); panel._swapIn = false; return; }
         const TF = window.AURELIA_TILEFX;
         if (!TF || selfAnimated || !TF.canRun()) return;
         TF.run(panel, 'in');   // 這一下同步就先剪成全藏，所以不會先閃一整格再開始拼

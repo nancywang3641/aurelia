@@ -3078,9 +3078,14 @@
                             }
                             requestAnimationFrame(() => veil.classList.add('on'));
                             panel.classList.remove('vn-appwarp-in', 'vn-appwarp-out');
-                            void panel.offsetWidth;   // 連開兩次也要重播，不然第二次沒動畫
-                            panel.classList.add('vn-appwarp-in');
-                            setTimeout(() => panel.classList.remove('vn-appwarp-in'), 340);
+                            // 這一格的 app 12-11 起由 control_center 播 PxBase.winFx（dataset.fx='pxb'，管透明度）；
+                            //   再疊這組縮放淡入會跟它搶 opacity：先淡入一次、拿掉 class 那刻又掉回 0 重淡一次＝閃一下再抖
+                            const selfFx = panel.dataset.fx === 'pxb';
+                            if (!selfFx) {
+                                void panel.offsetWidth;   // 連開兩次也要重播，不然第二次沒動畫
+                                panel.classList.add('vn-appwarp-in');
+                                setTimeout(() => panel.classList.remove('vn-appwarp-in'), 340);
+                            }
                             // 關閉偵測用面板 display 變化：返回鍵被 launchGameApp 的攔截器直接 doClose、不經 goHome，
                             // 掛 goHome 會漏——observer 兩條關閉路徑都蓋得到，觸發即自拆（不累積）
                             //   🚨關閉是「一瞬間 display:none」，來不及演 → 先把它擋回可見演完收場再真的收掉，
@@ -3090,6 +3095,13 @@
                                 if (closing || panel.style.display !== 'none') return;
                                 closing = true;
                                 ob.disconnect();
+                                if (selfFx) {   // winFx 已經演完收場才藏：不要再把它擋回來重演一次
+                                    veil.classList.remove('on');
+                                    if (hdrWasHidden && hdr) hdr.style.display = 'none';
+                                    panel.style.zIndex = prevZ || '';
+                                    setTimeout(() => { try { veil.remove(); } catch (e) {} }, 260);
+                                    return;
+                                }
                                 panel.style.display = 'flex';
                                 panel.classList.add('vn-appwarp-out');
                                 veil.classList.remove('on');

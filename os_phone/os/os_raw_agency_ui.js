@@ -1829,8 +1829,10 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
                 });
             }
         }
-        try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}   // 先收掉素顏企劃，地圖才不會被蓋住
-        setTimeout(() => { try { CC.showOsApp('map'); } catch (e) {} }, 300);
+        // 收掉自己（計時器、音樂、房間），窗不關：直接在同一格換成地圖。以前先 goHome 收窗再等 300ms 開地圖，
+        //   收窗淡出那段會露出底下的大廳（書咖）閃一下
+        stop();
+        try { CC.showOsApp('map'); } catch (e) {}
     }
     function runOut(id) {
         const r = R();
