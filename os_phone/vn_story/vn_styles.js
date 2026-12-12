@@ -415,7 +415,7 @@
             </div>
 
             <div id="chapter-overlay">
-                <div id="chapter-window" class="pxb-win pxb-noir">
+                <div id="chapter-window">
                     <div class="chx-bg"></div>
                     <div class="chx-veil"></div>
                     <div class="chx-top">
