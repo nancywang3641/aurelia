@@ -11,7 +11,7 @@
 //   碼本身不存；之後只要奧瑞亞開著就自己打開、沿用同一把。關掉開關＝停借並忘掉；「換一組」＝產新碼、舊碼作廢。
 //   工作和結果都用它簽名（PBKDF2 → HMAC-SHA256），碼本身不在線上傳：住戶或網頁就算先佔了那個埠、
 //   偷看了排隊的工作，也拿不到碼、做不出能用的工作。同一件只做一次（記編號，十分鐘內送來的才收）。
-// 只收白名單六種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、text（OS_API 照「哪件事走哪個模型」叫，11-18）、
+// 只收白名單六種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、text（OS_API 照「哪件事走哪個模型」叫，11-18；12-13 起可帶 channel 直接指定「我的通道」裡的一條）、
 //   jev（決策模型，11-18）、nano（12-12：Nano 拆圖改圖，走 OS_EXPR_GRID 的 nanoConns／nanoCall，工作格式跟拆層實驗台「借給丹」那套一樣）。不收程式碼、不回設定或金鑰；
 //   找不到接口時列出來的只有名字、模型、編號，沒有網址和金鑰。
 // 每件記一行在這一格底下（aurelia_keyrun_log，最近 60 筆；紀錄檔不進備份）；生圖照舊由生圖那支記進 OS_USAGE，
@@ -373,6 +373,23 @@
         return cost;
     }
 
+    // ── 叫文字模型：直接指定「我的通道」裡的哪一條（12-13）。不寫＝照舊走分流表。
+    //   對法跟畫圖挑接口一樣：編號一字不差優先，再找名字、模型；對到好幾條或沒對到就列出來（只列名字、模型、編號，不給網址和金鑰）
+    function _pickChannel(S, q) {
+        if (!q) return null;
+        const list = (S && typeof S.getChannels === 'function' ? S.getChannels() : []).map(c => ({ id: String(c.id), name: String(c.name || '') || _plainName(c.url), model: String(c.model || ''), ok: !!(c.url && c.key) }));
+        const line = (c) => (c.name || '（沒取名）') + (c.model && c.name.indexOf(c.model) < 0 ? '（' + c.model + '）' : '') + ' [' + c.id + ']' + (c.ok ? '' : '・沒填完');
+        if (!list.length) throw new Error('還沒有自訂通道（設置 → AI 模型 → 副模型頁下面「我的通道」）');
+        const ql = q.toLowerCase();
+        let hits = list.filter(c => c.id === q);
+        if (!hits.length) hits = list.filter(c => c.name.toLowerCase().indexOf(ql) >= 0 || c.model.toLowerCase().indexOf(ql) >= 0);
+        if (hits.length > 1) { const exact = hits.filter(c => c.name.toLowerCase() === ql || c.model.toLowerCase() === ql); if (exact.length === 1) hits = exact; }
+        if (!hits.length) throw new Error('找不到「' + q + '」這條通道。這裡有：' + list.map(line).join('；'));
+        if (hits.length > 1) throw new Error('「' + q + '」對到好幾條通道，寫清楚或直接寫方括號裡的編號：' + hits.map(line).join('；'));
+        if (!hits[0].ok) throw new Error('「' + hits[0].name + '」這條通道網址或金鑰沒填完');
+        return hits[0];
+    }
+
     // ── 念台詞：花多少 ──
     function _ttsCost(MM, t0) {
         const info = typeof MM.lastInfo === 'function' ? MM.lastInfo() : null;
@@ -397,7 +414,7 @@
     const QUALITY_NAME = { low: '低畫質', medium: '中畫質', high: '高畫質' };
     const VOICE_KEYS = ['text', 'voice', 'lang', 'speed', 'emotion'];
     const SFX_KEYS = ['text', 'duration', 'influence', 'loop'];
-    const TEXT_KEYS = ['system', 'user', 'task', 'via'];
+    const TEXT_KEYS = ['system', 'user', 'task', 'via', 'channel'];
     const JEV_KEYS = ['state', 'questions'];
     const JOBS = {
         image: {
@@ -554,13 +571,24 @@
                 const row = tasks.find(t => t.id === task);
                 if (tasks.length && !row) throw new Error('「' + task + '」不是「模型分配」裡的一列。這裡有：' + tasks.map(t => t.id + '（' + t.name + '）').join('、'));
                 const via = _str(a.via, 10, '走哪個入口（via）', /^(sec|main)$/) || 'sec';
-                return { system: _str(a.system, 20000, '系統指令（system）'), user: user, task: task, taskName: row ? row.name : task, via: via };
+                const ch = _pickChannel(S, _str(a.channel, 80, '哪條自訂通道（channel）'));
+                return { system: _str(a.system, 20000, '系統指令（system）'), user: user, task: task, taskName: row ? row.name : task, via: via,
+                    channel: ch ? ch.id : '', channelName: ch ? ch.name : '' };
             },
             async run(a) {
-                const API = win.OS_API;
-                const fn = API && (a.via === 'main' ? API.chatMain : API.chatSecondary);
-                if (typeof fn !== 'function') throw new Error('這個頁面叫不到文字模型');
+                const API = win.OS_API, S = win.OS_SETTINGS;
                 const messages = (a.system ? [{ role: 'system', content: a.system }] : []).concat([{ role: 'user', content: a.user }]);
+                // 指定了自訂通道：直接用那條的設定叫 chat（noRoute＝不再被分流表換掉；task 照記帳、前置指令卡照那件事挑的）
+                let fn;
+                if (a.channel) {
+                    const cfg = S && S.getChannelConfig ? S.getChannelConfig(a.channel, a.task) : null;
+                    if (!cfg) throw new Error('「' + a.channelName + '」這條通道現在用不了（被刪了或網址、金鑰沒填）');
+                    if (!API || typeof API.chat !== 'function') throw new Error('這個頁面叫不到文字模型');
+                    fn = (msgs, onChunk, onFinish, onError, opts) => API.chat(msgs, cfg, onChunk, onFinish, onError, Object.assign({ stream: true, noRoute: true }, opts));
+                } else {
+                    fn = API && (a.via === 'main' ? API.chatMain : API.chatSecondary);
+                    if (typeof fn !== 'function') throw new Error('這個頁面叫不到文字模型');
+                }
                 const reply = await new Promise((resolve, reject) => {
                     let done = false;
                     const timer = setTimeout(() => { if (done) return; done = true; reject(new Error('模型 5 分鐘沒回')); }, 300000);
@@ -573,7 +601,7 @@
                 return { ok: true, text: '回好了（' + _chars(reply) + ' 字）',
                     files: [{ name: 'reply.txt', mime: 'text/plain', b64: await _blobB64(new Blob([reply], { type: 'text/plain' })) }] };
             },
-            what(a) { return ['叫文字模型', a.taskName, _chars(a.system) + _chars(a.user) + ' 字'].join('・'); },
+            what(a) { return ['叫文字模型', a.taskName, a.channel ? '通道 ' + a.channelName : '', _chars(a.system) + _chars(a.user) + ' 字'].filter(Boolean).join('・'); },
         },
         jev: {
             name: '問 Jev', busy: '正在問 Jev…',

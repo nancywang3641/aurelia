@@ -323,10 +323,13 @@
         const pick = routes[task] || (t ? t.def : 'main');
         if (pick === 'main') return loadLlmConfig();
         if (pick === 'sec') return loadSecLlmConfig();
-        const ch = loadChannels().find(c => c.id === pick);
-        if (!ch) return (t && t.def === 'sec') ? loadSecLlmConfig() : loadLlmConfig();
         const base = (t && t.def === 'sec') ? loadSecLlmConfig() : loadLlmConfig();
-        // 自訂通道＝直連：把連線那幾欄蓋掉，其餘（串流、思考鏈…）沿用同性質的預設
+        return _channelCfg(loadChannels().find(c => c.id === pick), base) || base;   // 指到被刪掉／還沒填完的通道 → 照舊走預設，不要讓使用者的對話整個斷掉
+    }
+    // 自訂通道＝直連：把連線那幾欄蓋掉，其餘（串流、思考鏈…）沿用 base（同性質的預設）。通道不在或沒填完網址、金鑰回 null。
+    //   分流表（_routeConfig）和借接口直接指定通道（getChannelConfig）共用這一份
+    function _channelCfg(ch, base) {
+        if (!ch) return null;
         const cfg = Object.assign({}, base, {
             url: ch.url || '', key: ch.key || '', model: ch.model || '',
             useSystemApi: false, useGenerateRaw: false, stProfileId: '',
@@ -336,8 +339,13 @@
             apiFormat: ch.apiFormat || base.apiFormat || 'openai',          // 通道自己選的請求格式；沒選過的舊通道照舊沿用
             _channel: ch.id, _channelName: ch.name || ''
         });
-        if (!cfg.url || !cfg.key) return base;   // 這條還沒填完 → 照舊走預設，不要讓使用者的對話整個斷掉
-        return cfg;
+        return (cfg.url && cfg.key) ? cfg : null;
+    }
+    // 直接指定某條自訂通道（借接口的文字工作用）：task 只決定 base 用主還是副模型那份的其餘設定；回 null＝通道不在或沒填完
+    function getChannelConfig(id, task) {
+        const t = LLM_TASKS.find(x => x.id === task);
+        const base = (t && t.def === 'sec') ? loadSecLlmConfig() : loadLlmConfig();
+        return _channelCfg(loadChannels().find(c => c.id === id), base);
     }
     // 中央 chat 用：這件事她有沒有改過走哪條。沒改過（或指到沒填完的通道）回 null＝呼叫端自己組的設定照舊；
     // 改過才回那條的設定，由 chat 換掉連線那幾欄。這樣名冊加一列、預設填對主／副，就不會改到任何既有行為。
@@ -600,6 +608,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         getConfigFor: getConfigForTask,
         getRouteOverride: getRouteOverride,
         getChannels: loadChannels,
+        getChannelConfig: getChannelConfig,
         getCotCards: loadCotCards,
         saveCotCards: saveCotCards,
         getTaskCots: loadTaskCots,
