@@ -376,6 +376,7 @@
             { id: 'map',    name: '小地圖',     type: 'map'   },
             { id: 'phone',  name: '手機照片',   type: 'scene' },
             { id: 'app',    name: '應用內圖片', type: 'item'  },
+            { id: 'sticker', name: '表情包',    type: 'item'  },   // 聊天裡寫了表情包庫查不到的 [表情包: 描述]：一張畫四個（2×2）切開補上（os_sticker_gen.js）
             { id: 'expr',   name: '立繪表情',   type: 'char'  },   // 角色圖鑑「生一組表情」：只重畫臉；ComfyUI（comfyInpaint）或自訂接口 GPT 九宮格（capiEdit＋OS_EXPR_GRID），看 exprEngine
             { id: 'doll',   name: '不倒翁小人', type: 'char'  },   // 角色中心「裝扮」頁的「生成不倒翁小人」（lobby_dress.js 的 _genDoll）：單獨一張，不跟立繪共用畫風；接自訂接口時一張三隻（正面／側面／背面）
             { id: 'pv',     name: '世界宣傳片', type: 'bg'    },   // SN 收尾做的新世界宣傳片：一句旁白一張畫面（OS_WORLDGATE.pvDraw；阿洛值班時他自己畫，沒畫成才走這列）

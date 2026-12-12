@@ -333,6 +333,7 @@
             /* 表情包找不到圖：佔一個跟圖一樣大的正方形、名字放中間，看得出「這裡是一張表情包」，
                不是一顆普通的字泡泡（表情包要有正方形容器） */
             .wx-stk-fallback-box { background: var(--wx-surface); border: 1px solid var(--wx-line); border-radius: 8px; padding: 10px; box-sizing: border-box; width: 110px; height: 110px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; line-height: 1.4; color: var(--wx-ink-2); word-break: break-word; overflow: hidden; }
+            .wx-img-block.wx-stk-gen { max-width: 120px; }   /* 照描述畫出來的表情包（os_sticker_gen.js）：跟庫裡的表情包一樣大 */
             .wx-stk-empty { grid-column: 1/-1; text-align: center; color: var(--wx-ink-dim); font-size: 12px; padding: 20px; }
             .wx-stk-manage-area { max-height: 0; overflow: hidden; transition: max-height 0.2s ease; background: var(--wx-surface); border-top: 1px solid var(--wx-line); }
             .wx-stk-manage-area.open { max-height: 210px; overflow-y: auto; flex-shrink: 0; }

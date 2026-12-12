@@ -843,8 +843,14 @@
                 }
                 const label = content.replace(/^.*\//, '').replace(/\.(gif|jpg|jpeg|png)$/i, '') || content;
                 const safeLabel = _attr(label);
+                // 查不到圖：灰框先放著，交給 OS_STICKER_GEN 照描述畫（畫好會把同一句的灰框換成圖；沒接接口就一直是灰框）
                 if (src) {
-                    return `<img src="${_attr(src)}" class="wx-img-block" data-stk-label="${safeLabel}" style="max-width:120px; border-radius:4px;" alt="${safeLabel}" onerror="(function(el){el.style.display='none';var d=el.ownerDocument.createElement('div');d.className='wx-stk-fallback-box';d.textContent=el.dataset.stkLabel;el.parentNode.insertBefore(d,el.nextSibling);})(this)">`;
+                    return `<img src="${_attr(src)}" class="wx-img-block" data-stk-label="${safeLabel}" style="max-width:120px; border-radius:4px;" alt="${safeLabel}" onerror="(function(el){el.style.display='none';var d=el.ownerDocument.createElement('div');d.className='wx-stk-fallback-box';d.textContent=el.dataset.stkLabel;var G=(window.parent||window).OS_STICKER_GEN;if(G){d.dataset.stkGen=G.keyOf(el.dataset.stkLabel);G.want(el.dataset.stkLabel);}el.parentNode.insertBefore(d,el.nextSibling);})(this)">`;
+                }
+                const _G = _w.OS_STICKER_GEN;
+                if (_G && !/\.(gif|jpg|jpeg|png|webp)$/i.test(content)) {
+                    const _k = _G.want(content);
+                    return `<div class="wx-stk-fallback-box" data-stk-gen="${_attr(_k)}">${safeLabel}</div>`;
                 }
                 return `<div class="wx-stk-fallback-box">${safeLabel}</div>`;
             });
