@@ -4,23 +4,26 @@
  * 作法：事件委派掛在 document（capture 階段），只認 #aurelia-home-tab 內、
  * 且命中白名單選擇器的元素 —— 不逐一改按鈕，也不會外洩到酒館原生 UI 或手機 App。
  * 開關／音量：大廳設置 → 選項（localStorage lobby_ui_sfx_on / lobby_ui_sfx_vol）。
- * 音檔在 sound-files 的 aseets/sfx/ui-*.mp3。
+ * 音檔在 sound-files 的 aseets/sfx/ui-*.mp3；12-12 換的 *_v2 鎖在上傳那一版（V2），舊檔留著。
  */
 (function (VoidUiSfx) {
     'use strict';
 
     const BASE = 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/sfx/';
+    // 12-12 換 ElevenLabs 新版：每顆切開頭空白、去 80Hz 以下、響度照 K 加權瞬時最大對齊舊那顆，處理完 WAV 才轉 mp3。
+    //   點擊那顆原本幾乎全在 100Hz（手機喇叭放不出），用它自己飽和出的泛音疊回去，聽起來同一個音高
+    const V2 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/f526723b4f3574142721d7afa8ffd97fe80bcb92/aseets/sfx/';
     const FILES = {
-        click:  'ui-click',        // 一般按鈕（含 dock 開面板：開場音跟點擊音色不搭，已退掉）
+        click:  V2 + 'ui-click_v2.mp3',     // 一般按鈕（悶悶的水滴雷射）
         hover:  'ui-hover',        // 滑過
-        confirm:'ui-confirm',      // 送出／保存
+        confirm:V2 + 'ui-confirm_v2.mp3',   // 送出／保存（磁吸卡榫）
         cancel: 'ui-cancel',       // 返回上一層
         error:  'ui-error',        // 清空／刪除
         slide:  'ui-hover',        // 章節卡片左右翻頁（跟滑過同一顆音，但當點擊回饋用，音量給足）
         close:  'ui-panel_close',  // 關面板（12-12 起關閉鈕不出聲，點擊委派對到 'none'；留著給要直接點播的地方）
-        toggle: 'ui-toggle',       // 開關／分頁切換
-        ping:   'ui-ping',         // 世界頻道新訊息
-        unlock: 'ui-unlock',       // 兌換成功
+        toggle: V2 + 'ui-confirm_v2.mp3',   // 開關（跟保存同一顆，音量照舊開關那顆調小）
+        ping:   V2 + 'ui-chime_v2.mp3',     // 世界頻道新訊息（暖玻璃雙音）
+        unlock: V2 + 'ui-chime_v2.mp3',     // 兌換成功、成就解鎖（同一顆，音量照舊解鎖那顆）
         // 書類紙質音：故事日誌那套書裝介面用，由 os_journal.js 直接點播（不走下面的點擊委派）
         book_open:  'ui-book_open',    // 翻開書（打開日誌）
         book_close: 'ui-book_close',   // 闔上書（關閉日誌）
@@ -37,8 +40,8 @@
     };
     // 各音效的相對音量：滑過最輕，提示音最響（總音量之外再乘一層）
     const GAIN = {
-        hover: 0.4, slide: 0.7, click: 0.75, toggle: 0.8, cancel: 0.8, close: 0.8,
-        error: 0.9, confirm: 1, ping: 1, unlock: 1,
+        hover: 0.4, slide: 0.7, click: 0.75, toggle: 0.67, cancel: 0.8, close: 0.8,
+        error: 0.9, confirm: 1, ping: 1, unlock: 0.84,   // toggle／unlock 跟 confirm／ping 共用新檔，乘這兩個數才等於舊開關、舊解鎖的音量
         // 紙質音本身錄得比介面音小聲，整體往上帶；滑過那顆維持最輕
         paper_slide: 0.55, card_pick: 0.6, page_turn: 0.9, book_riffle: 0.9, pen_write: 1,
         book_open: 1, book_close: 1, book_stamp: 0.9, paper_tear: 0.9,
@@ -79,7 +82,7 @@
     const _pool = {};
     function _audio(kind) {
         let a = _pool[kind];
-        if (!a) { a = _pool[kind] = new Audio(BASE + FILES[kind] + '.mp3'); a.preload = 'auto'; }
+        if (!a) { a = _pool[kind] = new Audio(/^https?:/.test(FILES[kind]) ? FILES[kind] : BASE + FILES[kind] + '.mp3'); a.preload = 'auto'; }
         return a;
     }
     function play(kind) {

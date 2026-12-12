@@ -31,10 +31,12 @@
     const RAW2 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/c159eb263aaa7b40b297c1116d27fb812a2daaef/zhiwei_draw_v2/';
     // 翻牌、走進回憶拉近的兩個音效（11-27 生成）：剪掉前後空白、音量對齊 chime，本機 tmp/zhiwei/sfx/
     const RAW3 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/1ae6f80b38b117afa261268c544b802ad00f2701/zhiwei_draw_v2/';
+    // 12-12 翻牌換 ElevenLabs 新版（厚卡翻面）：切開頭空白、去 80Hz 以下、響度對齊舊翻牌（K 加權瞬時最大約 -16），舊檔留在 RAW3
+    const RAW4 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/f526723b4f3574142721d7afa8ffd97fe80bcb92/zhiwei_draw_v2/';
     const A = {
         ask: RAW2 + 'ask.mp4', askVoice: RAW2 + 'ask_voice_xuejie3.m4a', wait: RAW + 'wait.mp4', draw: RAW + 'draw.mp4',
         bgm: RAW + 'bgm.mp3', chime: RAW + 'chime.mp3', leave: RAW + 'leave.mp3',
-        flip: RAW3 + 'card_flip.mp3', zoom: RAW3 + 'zoom_in.mp3',
+        flip: RAW4 + 'card_flip_v2.mp3', zoom: RAW3 + 'zoom_in.mp3',
         plate: RAW + 'plate.webp', back: RAW + 'card_back.webp',
         mem: [1, 2, 3, 4, 5, 6].map(i => RAW + 'mem' + i + '.webp'),
     };
