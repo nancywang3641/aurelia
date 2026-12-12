@@ -104,9 +104,9 @@
       +       '<div class="ws-home-hd"><button class="ws-back ws-home-back" type="button" title="返回桌面"><i class="fa-solid fa-chevron-left"></i></button><div class="ws-home-hd-tx"><div class="ws-home-title">應用工坊 <i class="fa-solid fa-wand-magic-sparkles ws-spark"></i></div><div class="ws-home-sub">創造屬於你的專屬應用</div></div></div>'
       // 🎩 做給劇情用的那半（VN 組件／製作互動面板／特效工坊／劇情主題）2026-08-26 搬去廣場的
       //    帽匠工坊（core/void/lobby_workshop.js）＝走得進去的一間店。
-      //    世界書／我的角色 2026-09-20 搬去書咖那張單人沙發組（沙發＝我的角色、圓几＝世界書），
+      //    世界書／我的角色 2026-09-20 搬去書咖（現在是右後牆書櫃那一顆「角色與世界書」，一扇窗兩個分頁），
       //    兌現上一版註解裡那句「書咖還沒做，現在搬過去會變孤兒」—— 書咖做好了。
-      //    🚨 入口跟著東西走，不留第二份：走進書咖、點沙發就是唯一的入口。
+      //    🚨 入口跟著東西走，不留第二份：走進書咖、點書櫃就是唯一的入口。
       //    匯入應用留在這裡：匯進來的是「手機上的應用」，安裝完就住手機桌面。
       +       '<button class="ws-card ws-card-sm ws-card-im" data-go="import" type="button"><img class="ws-card-ic" data-asset="im-icon" alt=""><span class="ws-card-tx"><span class="ws-card-t">匯入應用</span><span class="ws-card-d">貼上或載入現成 HTML，安裝到手機桌面</span></span><span class="ws-card-go"><i class="fa-solid fa-chevron-right"></i></span></button>'
       +     '</div>'

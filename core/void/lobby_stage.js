@@ -117,15 +117,15 @@
                 { file: "lobby_cafe_obj_bar_v5.svg", x: 342, y: 91, w: 1259, h: 903, footH: 200, s: 0.309 },   // 咖啡吧台(左後牆，含咖啡機與水槽)
                 { file: "lobby_cafe_obj_counter_v5.svg", x: 323, y: 387, w: 1956, h: 593, footH: 180, s: 0.224 },   // 點心櫃檯(瀅瀅站這裡)
                 { file: "lobby_cafe_obj_plant_back_v5.svg", x: 154, y: 254, w: 876, h: 1056, footH: 130, s: 0.104 },   // 大盆栽(左後角)
-                { file: "lobby_cafe_obj_shelf_v5.svg", x: 1294, y: 135, w: 760, h: 1113, footH: 150, s: 0.217 },   // 書櫃(右後牆)
+                { file: "lobby_cafe_obj_shelf_v5.svg", x: 1294, y: 135, w: 760, h: 1113, footH: 150, s: 0.217 },   // 🎯 書櫃(右後牆；互動點＝角色與世界書)
                 { file: "lobby_cafe_obj_cabinet_v5.svg", x: 732, y: 170, w: 680, h: 1099, footH: 150, s: 0.182 },   // 玻璃展示櫃(後牆中央)
                 { file: "lobby_cafe_obj_console_v5.svg", x: 70, y: 559, w: 643, h: 904, footH: 200, s: 0.277, zb: -446 },   // 畫架＋盆栽(左牆；zb 把它壓回牆邊)
                 { file: "lobby_cafe_obj_table_v5.svg", x: 451, y: 587, w: 861, h: 1133, footH: 300, footW: 408, s: 0.116 },   // 四組座位之一
                 { file: "lobby_cafe_obj_chair_l_v5.svg", x: 400, y: 610, w: 648, h: 1240, footH: 320, footW: 578, s: 0.087 },
                 { file: "lobby_cafe_obj_chair_r_v5.svg", x: 549, y: 608, w: 658, h: 1238, footH: 320, footW: 592, s: 0.089 },
                 { file: "lobby_cafe_obj_rug_v5.svg", x: 1163, y: 365, w: 1186, h: 869, footH: 0, s: 0.184, layer: "floor", noCollide: true },   // 圓毯(沙發組底下，平貼地板)
-                { file: "lobby_cafe_obj_sofa_v5.svg", x: 1199, y: 312, w: 877, h: 859, footH: 560, footW: 703, s: 0.134 },   // 🎯 單人沙發(互動點＝我的角色)
-                { file: "lobby_cafe_obj_teatable_v5.svg", x: 1243, y: 383, w: 835, h: 785, footH: 230, footW: 385, s: 0.142 },   // 🎯 圓几＋茶具(互動點＝世界書)
+                { file: "lobby_cafe_obj_sofa_v5.svg", x: 1199, y: 312, w: 877, h: 859, footH: 560, footW: 703, s: 0.134 },   // 單人沙發
+                { file: "lobby_cafe_obj_teatable_v5.svg", x: 1243, y: 383, w: 835, h: 785, footH: 230, footW: 385, s: 0.142 },   // 圓几＋茶具
                 { file: "lobby_cafe_obj_cart_v5.svg", x: 852, y: 223, w: 698, h: 1129, footH: 150, s: 0.127 },   // 邊桌推車
                 { file: "lobby_cafe_obj_plant_right_v5.svg", x: 1213, y: 247, w: 735, h: 1074, footH: 130, s: 0.099 },   // 龜背芋
                 { file: "lobby_cafe_obj_chair_r_v5.svg", x: 996, y: 781, w: 658, h: 1238, footH: 320, footW: 592, s: 0.089 },
@@ -157,15 +157,11 @@
             // 🚨 觸發區要整個落在 boundary 裡面，不然走不到門＝被關在店裡（同占卜小屋那條）
             doors: [ { x: 640, y: 895, w: 200, h: 44, to: 'city', spawn: { x: 384, y: 400 } } ],  // 底部大門→街區（落在書咖建築門口）
             doorsV: 3,
-            // 🎯 單人沙發那組＝兩顆互動點（2026-09-20 從手機的應用工坊搬過來的）。
-            //    坐的那張沙發＝我的角色，旁邊的圓几＝世界書；兩件事分開，各自直接開，不再多一層選單。
-            //    一顆管一件家具（沙發一張圖、圓几一張圖）→ 不用再切比例框，滑過去亮的就是那一件本身。
-            //    照樣跟著家具走：在擺設模式挪沙發或圓几，熱點自己跟上。
+            // 🎯 書櫃＝角色與世界書（一顆熱點開一扇窗，窗裡兩個分頁：我的角色／世界書；以前是沙發、圓几各一顆）。
+            //    照樣跟著家具走：在擺設模式挪書櫃，熱點自己跟上。
             hotspots: [
-                { obj: 'obj_sofa_v5', label: '我的角色', icon: 'fa-user-pen',
-                  open: 'persona', cls: 'hs-cafe', lit: true },
-                { obj: 'obj_teatable_v5', label: '世界書', icon: 'fa-book-open',
-                  open: 'worldbook', cls: 'hs-cafe', lit: true },
+                { obj: 'obj_shelf_v5', label: '角色與世界書', icon: 'fa-book-open',
+                  open: 'shelfBook', cls: 'hs-cafe', lit: true },
                 // 10-14 新加：菜單放書咖櫃台上面，像核心那樣直接打開面板
                 //   菜單在櫃檯桌面上，人只能站到櫃檯前面（腳離它約 80px）→ reach 多給 50，站在櫃檯前就亮
                 { obj: 'obj_menu_v1', label: '菜單', icon: 'fa-receipt', open: 'cafeCounter', cls: 'hs-cafe', lit: true, reach: 50 },
@@ -3001,40 +2997,73 @@
         else box.innerHTML = '<div class="lws-fail">造物工坊面板載入失敗</div>';
     }
 
-    // ── 📚 書咖的沙發組：點沙發＝我的角色，點旁邊的圓几＝世界書 ──
-    //    浮窗跟帽匠工坊同一種（同一個 class、同一套開關與互斥），差別只在裡面直接放創作室那一頁，
-    //    不再先給一張卡片首頁 —— 一顆熱點就是一件事。
-    // 🚨 創作室自己會生一層覆蓋層蓋滿容器、返回鈕把自己移除；所以這裡不必畫返回，只要給它一個盒子。
-    function _openCafeStudio(mode, label) {
+    // ── 📚 書咖書櫃＝「角色與世界書」一扇窗：上面兩個分頁（我的角色／世界書） ──
+    //    外框照大廳工具窗（房產手帳那套）：.pxb-win.pxb-lobby 白藍皮、標題軸、分頁軸、狀態列、PxBase.winFx 開關、掛在奧瑞亞主窗口那一格。
+    //    內容不另寫：直接叫創作室拆出去的兩支（os_studio_persona.js／os_studio_worldbook.js）往固定 id 的盒子畫，
+    //    兩支的樣式全吃 --jrpg-* 變數，這扇窗在 .lsb-book 上換成白藍那組（css 在 lobby_stage.css「角色與世界書」那段）。
+    //    🚨 兩個盒子的 id 跟創作室裡那兩格同名（那兩支用 getElementById 找）：開這扇窗前把開著的創作室收掉，同一時間只留一份。
+    let _shelfTab = 'persona', _shelfClosing = null;
+    function _shelfHost() {
+        const shown = el => !!(el && el.getClientRects().length && el.clientWidth > 0 && el.clientHeight > 0);
+        if (shown(document.getElementById('aurelia-phone-shell'))) return null;
+        const scr = document.getElementById('aurelia-phone-screen');
+        return (shown(scr) && scr.parentElement && scr.parentElement !== document.body) ? scr.parentElement : null;
+    }
+    function _openShelfBook(tab) {
         _closeWins();
-        endTalk();      // 正在跟瀅瀅聊 → 結束（同占卜桌那條：辦事跟講話不同時發生）
-        hideDialog();   // 沒在聊但框還浮著 → 也收掉
-        _showPortraitOnly(S.npcs.find(n => n.key === 'ying'));   // 🧍 人留著，收的是白框與輸入列
-        const box = document.createElement('div');
-        box.className = 'lstage-wswin lstage-cafewin';
-        const host = document.querySelector('.lobby-left') || S.root;
+        endTalk(); hideDialog();
+        if (_shelfClosing) { try { _shelfClosing.remove(); } catch (e) {} _shelfClosing = null; }
+        try { const st = document.getElementById('os_studio_app'); if (st) st.remove(); } catch (e) {}
+        if (tab) _shelfTab = tab;
+        const PX = window.PxBase;
+        const root = document.createElement('div');
+        root.className = 'lsb-root';
+        root.innerHTML = ''
+            + '<div class="lsb-book pxb-win pxb-lobby">'
+            + '<button class="lsb-close pxb-btn is-ic" type="button" title="關上"><i class="fa-solid fa-xmark"></i></button>'
+            + '<div class="lsb-title-row">' + (PX ? PX.title('角色與世界書', 'Archive') : '<div class="lsb-h1">角色與世界書</div>') + '</div>'
+            + '<div class="lsb-tabs pxb-tabs" role="tablist"><i class="pxb-tink" aria-hidden="true"></i>'
+            + '<button class="lsb-tab pxb-tab" type="button" role="tab" data-tab="persona">我的角色</button>'
+            + '<button class="lsb-tab pxb-tab" type="button" role="tab" data-tab="worldbook">世界書</button>'
+            + '</div>'
+            + '<div class="lsb-page">'
+            + '<div id="studio-persona-content" class="lsb-pane" data-tab="persona"></div>'
+            + '<div id="studio-worldbook-content" class="lsb-pane" data-tab="worldbook"></div>'
+            + '</div>'
+            + (PX ? PX.foot({ name: 'PARALLAX ARCHIVE', mid: 'PERSONA · LOREBOOK', end: 'LUNA-VII' }) : '')
+            + '</div>';
+        const host = _shelfHost();
+        if (host) root.classList.add('lsb-in-screen');
+        (host || document.body).appendChild(root);
+        const book = root.querySelector('.lsb-book');
+        let netSeed = 0, netH = 0, ro = null, raf = 0;
+        const net = () => { if (!PX || !book.isConnected) return; const h = book.clientHeight; if (netSeed && Math.abs(h - netH) < 2) return; netH = h; netSeed = PX.mountNet(book, netSeed); };
+        try { if (PX && window.ResizeObserver) { ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; net(); }); }); ro.observe(book); } } catch (e) {}
+        const show = (t, slide) => {
+            _shelfTab = t;
+            root.querySelectorAll('.lsb-tab').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+            root.querySelectorAll('.lsb-pane').forEach(p => p.classList.toggle('on', p.dataset.tab === t));
+            try { if (PX && PX.tabsPlace) PX.tabsPlace(root.querySelector('.lsb-tabs'), !!slide); } catch (e) {}
+            try {
+                if (t === 'persona') window.OS_STUDIO_MC?.renderPersonaPanel?.();
+                else window.OS_STUDIO_WB?.renderWorldbookPanel?.();
+            } catch (e) { console.warn('[LobbyStage] 角色與世界書那頁畫不出來', t, e); }
+        };
         const close = _regOnce(() => {
-            box.remove();
-            _wsWin = null;
-            if (!S.talkTarget) _dropPortrait(host);
-            try { host.classList.remove('void-dock-open'); } catch (e) {}
+            if (ro) { try { ro.disconnect(); } catch (e) {} ro = null; }
+            if (raf) { cancelAnimationFrame(raf); raf = 0; }
+            _shelfClosing = root;
+            // 拆之前先把兩格的 id 拿掉：關窗動畫播的那一下，創作室若被打開，那兩支會畫進創作室自己那格、不畫進這扇要拆的窗
+            root.querySelectorAll('.lsb-pane').forEach(p => p.removeAttribute('id'));
+            const done = () => { try { root.remove(); } catch (e) {} if (_shelfClosing === root) _shelfClosing = null; };
+            if (PX && PX.winFx) { root.classList.add('lsb-leaving'); PX.winFx(book, 'out', { scrim: root }).then(done, done); }
+            else done();
         });
-        _wsWin = close;
-        host.appendChild(box);
-        host.classList.add('void-dock-open');   // 手機版靠這個 class 讓面板改吃滿寬（同世界門/交易所/帽匠）
-        if (window.OS_STUDIO && window.OS_STUDIO.launch) {
-            window.OS_STUDIO.launch(box, mode);
-            // 創作室的返回鈕是把它自己那層移除 → 盒子空了就等於按了返回，把浮窗一起收掉
-            if (window.MutationObserver) {
-                const ob = new MutationObserver(() => {
-                    if (box.querySelector('#os_studio_app')) return;
-                    ob.disconnect(); close();
-                });
-                ob.observe(box, { childList: true, subtree: true });
-            }
-        } else {
-            box.innerHTML = '<div class="lws-fail">創作室還沒載入（' + label + '）</div>';
-        }
+        root.querySelector('.lsb-close').onclick = close;
+        root.querySelectorAll('.lsb-tab').forEach(b => { b.onclick = () => { if (b.dataset.tab !== _shelfTab) show(b.dataset.tab, true); }; });
+        show(_shelfTab, false);
+        try { if (PX && PX.winFx) PX.winFx(book, 'in', { scrim: root }); } catch (e) {}
+        net();
     }
 
     // ── 🏪 黑市（404 房點圓桌）：面板本體是蓋滿畫面的 overlay（panels.js 的 store-panel-overlay），
@@ -3286,8 +3315,9 @@
         store: () => _openStorePanel(),
         // 📚 書咖那張單人沙發組：2026-09-20 從手機的應用工坊搬過來的兩樣東西。
         //    當初那兩張卡的註解就寫著「書咖還沒做，現在搬過去會變孤兒」——書咖做好了，兌現。
-        persona:   () => _openCafeStudio('persona',   '我的角色'),
-        worldbook: () => _openCafeStudio('worldbook', '整理世界書'),
+        shelfBook: () => _openShelfBook(),
+        persona:   () => _openShelfBook('persona'),     // 舊熱點名字照樣開那扇窗、停在那一頁
+        worldbook: () => _openShelfBook('worldbook'),
         worldgate:   () => _openPanelFromObject('alice'),   // 純白大廳中央的核心
         cafeCounter: () => _openPanelFromObject('ying'),
         exchange:    () => _openPanelFromObject('rabbit'),
