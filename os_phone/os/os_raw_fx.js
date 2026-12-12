@@ -1,6 +1,6 @@
 // ----------------------------------------------------------------
 // 素顏企劃 RAW 的轉場（OS_RAW_FX）：六種，各接在一個切換上
-//   cover  網點擦拭＋視差：封面→錄音室、封面→公演這種大進場。舊畫面退後 → 色塊／弧線／小點三層不同速度掃過、蓋滿 → 換畫面 → 蓋住那層下緣開孔、一排排往上露出新畫面
+//   cover  網點擦拭＋視差：素顏企劃換整頁一律用它（os_raw_agency_ui.js 的 pageGo）；打開素顏企劃那一下是 enter（同一套，蓋在大廳那一格上）。舊畫面退後 → 色塊／弧線／小點三層不同速度掃過、蓋滿 → 換畫面 → 蓋住那層下緣開孔、一排排往上露出新畫面
 //   cut    錄影機切鏡：監控換房間。取景框四角內收、REC、時間碼 → 一下雜訊（換房間在這裡）→ 四角退回
 //   spot   舞台追光：公演正式播出、MV 開播。燈暗 → 兩道光從兩邊掃進來、照到哪亮哪 → 全亮（只蓋在已經畫好的畫面上）
 //   fly    照片飛過去：資料夾那張照片飛到監控底下他的頭像，其他東西直接換
@@ -87,10 +87,11 @@
         return { set(o) { Object.keys(o).forEach(k => { el.style[k] = o[k]; }); }, back() { props.forEach(k => { el.style[k] = was[k]; }); } };
     }
 
-    // ── 網點擦拭＋視差
+    // ── 網點擦拭＋視差（素顏企劃換整頁一律用它）：封面退後 BACK、三層掃過蓋滿 SWEEP、換畫面、底下一排排開孔 OPEN，合計約 1.3 秒
+    const WIPE = { BACK: 320, SWEEP: 700, OPEN: 600 };
     async function cover(host, swap, o) {
         o = o || {};
-        const j = !off() && job(host, 90);
+        const j = !off() && job(host, o.z || 90);
         if (!j) { await doSwap(swap); return; }
         try {
             const g = j.canvas(), W = j.W, H = j.H, sk = H * .2, step = Math.max(16, W / 44);
@@ -119,13 +120,13 @@
             const fh = hold(o.from, ['transform', 'filter', 'opacity', 'transformOrigin']);
             fh.set({ transformOrigin: '50% 50%' });
             await Promise.all([
-                o.from ? run(j, 560, p => { const e = E.io(p); fh.set({ transform: `scale(${1 - .06 * e}) translateY(${-2 * e}%)`, filter: `brightness(${1 - .5 * e})`, opacity: String(1 - .3 * e) }); }, 'wipe.back') : null,
-                run(j, 1250, p => bridge(p, p), 'wipe.sweep'),
+                o.from ? run(j, WIPE.BACK, p => { const e = E.io(p); fh.set({ transform: `scale(${1 - .06 * e}) translateY(${-2 * e}%)`, filter: `brightness(${1 - .5 * e})`, opacity: String(1 - .3 * e) }); }, 'wipe.back') : null,
+                run(j, WIPE.SWEEP, p => bridge(p, p), 'wipe.sweep'),
             ]);
             await doSwap(swap);
             fh.back();
             const cell = Math.max(14, W / 30), R = cell * .76;
-            await run(j, 1000, p => {
+            await run(j, WIPE.OPEN, p => {
                 bridge(1, 1 + p * .5);
                 g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath();
                 for (let y = H + cell / 2, row = 0; y > -cell; y -= cell * .87, row++) {
@@ -137,6 +138,17 @@
                 g.globalCompositeOperation = 'source-over';
             }, 'wipe.open');
         } finally { j.end(); }
+    }
+
+    // ── 打開素顏企劃那一下（control_center.js 的 launchGameApp('raw') 叫）：大廳那一格先透明、遊戲先藏著，
+    //   三層掃過蓋住大廳 → 等遊戲畫好（ready＝launch 回的 Promise，最多等 5 秒）→ 開孔露出遊戲
+    async function enter(panel, content, ready) {
+        const ch = hold(content, ['visibility']), ph = hold(panel, ['background']);
+        const show = () => { ph.back(); ch.back(); };
+        if (off()) { show(); return; }
+        ch.set({ visibility: 'hidden' }); ph.set({ background: 'transparent' });
+        try { await cover(panel, () => { show(); return Promise.race([ready, new Promise(r => setTimeout(r, 5000))]); }, { z: 2147483000 }); }
+        finally { show(); }
     }
 
     // ── 錄影機切鏡（zoom＝房間那張圖，跟著推近再拉回）
@@ -176,7 +188,7 @@
     }
 
     // ── 舞台追光（畫面已經畫好；這層從全黑開兩個光洞，最後全亮）
-    //   o.onHit：光打下來那一格叫（公演接觀眾尖叫）
+    //   o.onHit：舞台真的被照亮那一格叫（光洞開始長大，第二段 p≈.55；公演接觀眾尖叫）。燈「咚」在光束出現那格
     async function spot(host, o) {
         o = o || {};
         const j = !off() && job(host, 95);
@@ -192,7 +204,7 @@
             await run(j, 360, p => { g.clearRect(0, 0, W, H); g.fillStyle = `rgba(7,4,10,${.96 * E.out(p)})`; g.fillRect(0, 0, W, H); }, 'spot.dark');
             let hit = false;
             await run(j, 1300, p => {
-                if (!hit) { hit = true; if (!j.skip && o.onHit) { try { o.onHit(j); } catch (e) {} } }
+                if (!hit && p >= .55) { hit = true; if (!j.skip) { mark('spot.hit'); if (o.onHit) { try { o.onHit(j); } catch (e) {} } } }
                 const m = E.io(cl(p / .7)), grow = E.in(cl((p - .55) / .45)), a = cl(p * 4) * (1 - cl((p - .75) / .25));
                 const x1 = lerp(4, 40, m), y1 = lerp(78, 62, m), x2 = lerp(96, 62, m), y2 = lerp(30, 60, m), rad = lerp(Math.min(W, H) * .2, Math.hypot(W, H), grow);
                 g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
@@ -274,6 +286,6 @@
         if (!i && S && S.follow && img.getAnimations) { const an = img.getAnimations().find(a => a.animationName === 'rfx-dev'); if (an) S.follow(an, [[0, 'develop', { late: .6 }]], null, mark); }
     }
 
-    const api = { off, cover, cut, spot, fly, sheetIn, sheetOut, milk, unmilk, develop, trace: null };
+    const api = { off, cover, enter, cut, spot, fly, sheetIn, sheetOut, milk, unmilk, develop, trace: null };
     win.OS_RAW_FX = window.OS_RAW_FX = api;
 })();

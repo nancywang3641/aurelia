@@ -1039,18 +1039,8 @@
     }
 
     // 第一幕先抽練習生的生活碎片（小劇場、每週事件留下的，st.sparks）最多兩張，剩下的從 SPARKS 補，至少一張是別種情緒
-    // 靈感卡翻牌聲（sound-files 的 zhiwei_draw_v2/card_flip_v2.mp3，素顏企劃用；紫薇吧檯那個不是這個）：卡出現、挑一張、換一批時放。
-    //   音量照「設置→劇情→畫面與聲音」的音效音量（VN_Settings.sfxVolume，0＝不出聲）
-    const FLIP_SFX = 'https://raw.githubusercontent.com/nancywang3641/sound-files/f526723b/zhiwei_draw_v2/card_flip_v2.mp3';
-    let flipAu = null;
-    function flipSfx() {
-        try {
-            const VS = win.VN_Settings || window.VN_Settings, v = VS && VS.data && VS.data.sfxVolume !== undefined ? parseInt(VS.data.sfxVolume, 10) / 100 : 0.5;
-            if (!(v > 0)) return;
-            if (!flipAu) { flipAu = new Audio(FLIP_SFX); flipAu.preload = 'auto'; }
-            flipAu.volume = Math.min(1, v); flipAu.currentTime = 0; const pr = flipAu.play(); if (pr && pr.catch) pr.catch(() => {});
-        } catch (e) {}
-    }
+    // 靈感卡翻牌聲：卡出現、挑一張、換一批時放。走素顏企劃音效 OS_RAW_SFX 的 'flip'（同一個檔，跟其他音效共用音量和壓縮）
+    function flipSfx() { const X = win.OS_RAW_SFX || window.OS_RAW_SFX; if (X) X.play('flip'); }
     // 同一批不准同一張：生活碎片照「卡面那句＋心裡那句」去重（同一個每週事件發給兩個人，會留下兩張一模一樣、只差名字的）；
     //   換一批不抽回剛剛那三張（key），不夠才放寬
     function drawCards(avoid) {

@@ -931,9 +931,13 @@
             if (attr.includes('goHome')) { e.preventDefault(); e.stopPropagation(); doClose(); }
         }, true);
 
-        launchFn(div);
+        // 素顏企劃自己的進場：網點擦拭（os_raw_fx.js 的 enter：先掃過蓋住底下、等遊戲畫好再開孔露出來）；關窗照舊走上面那套
+        const RFX = key === 'raw' ? window.OS_RAW_FX : null;
+        const rawIn = !!(RFX && RFX.enter && !RFX.off());
+        const ready = launchFn(div);
         panel.style.display = 'flex';
-        _panelShown(panel, selfAnimated);
+        if (rawIn) RFX.enter(panel, appContainer, ready);
+        else _panelShown(panel, selfAnimated);
         if (window.VoidTerminal && window.VoidTerminal.suspendLobbyActivity) window.VoidTerminal.suspendLobbyActivity('panel', _panelAlive(panel));
     };
 

@@ -1449,7 +1449,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     function renderAll() {
         if (!root || !R().get()) return;
         const st = R().get();
-        if (st.phase !== 'play') { renderStart(); return; }
+        if (st.phase !== 'play') { const hm = root.querySelector('[data-r="home"]'); if (hm) hm.hidden = true; renderStart(); return; }   // 重來回選團：封面（z 比選團頁高）要藏起來，不然蓋住選團那兩顆
         const start = root.querySelector('.rawa-start');
         if (start) start.remove();
         if (ui.running) ui.book = null;
@@ -2727,16 +2727,21 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
 
     // ── 事件
     // 封面六顆入口：課表、監控換整頁（左上的房子回封面）；其他照舊開單子，蓋在封面上
-    // 封面 → 錄音室、公演這種大進場：網點擦拭＋視差（封面退後、三層掃過、開孔露出新畫面）
-    function bigGo(open) {
-        const fx = FX();
-        if (!fx || !ui.home) { open(); return; }
-        fx.cover(root, open, { from: root.querySelector('[data-r="home"]') });
+    // 換整頁一律網點擦拭＋視差（現在這頁退後、三層掃過蓋滿、換頁、開孔露出新的一頁）：
+    //   選團→封面、封面↔課表／監控／錄音室／公演、回封面、公演收掉、重來；小窗、換房間（錄影機切鏡）、照片飛不走這裡
+    function curPage() {
+        if (!root) return null;
+        return root.querySelector('.rawa-show') || root.querySelector('.rsd') || root.querySelector('.rawa-start') || root.querySelector(ui.home ? '[data-r="home"]' : '[data-r="body"]');
     }
+    function pageGo(swap, from) {
+        const fx = FX();
+        if (!fx || !root) { swap(); return; }
+        fx.cover(root, swap, { from: from === undefined ? curPage() : from });
+    }
+    const bigGo = (open) => pageGo(open);
     function homeGo(k) {
         if (k === 'sched' || k === 'watch') {
-            ui.home = false; ui.room = k === 'watch'; ui.quoteHold = false;
-            renderAll();
+            pageGo(() => { ui.home = false; ui.room = k === 'watch'; ui.quoteHold = false; renderAll(); });
             return;
         }
         if (ui.running) { toast('這週跑完再來'); return; }
@@ -2762,7 +2767,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const t = e.target;
         const r = R();
         const team = t.closest('[data-team]');
-        if (team) { ui.home = true; r.startGame(team.dataset.team); ui.sel = null; writePeople(r.get().members.filter(m => !m.lead), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); return; }   // 開局主唱是固定的人，資料不叫模型寫
+        if (team) { const k = team.dataset.team; pageGo(() => { ui.home = true; r.startGame(k); ui.sel = null; writePeople(r.get().members.filter(m => !m.lead), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); }); return; }   // 開局主唱是固定的人，資料不叫模型寫
         const hm = t.closest('[data-home]');
         if (hm) { homeGo(hm.dataset.home); return; }
         const pk = t.closest('[data-proj-kind]');
@@ -2818,7 +2823,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const fwt = t.closest('[data-file-watch]');
         if (fwt) { watchMember(fwt.dataset.fileWatch); return; }
         const fs = t.closest('[data-file-sched]');
-        if (fs) { ui.sel = fs.dataset.fileSched; ui.room = false; closeSheet(); renderAll(); return; }
+        if (fs) { const go = () => { ui.sel = fs.dataset.fileSched; ui.home = false; ui.room = false; closeSheet(); renderAll(); }; if (ui.home) pageGo(go); else go(); return; }   // 從封面的資料夾按：換到課表那一頁
         const hmk = t.closest('[data-hair-make]');
         if (hmk) { closeSheet(); Hairs.make(hmk.dataset.hairMake, true); return; }
         const hed = t.closest('[data-hair-edit]');
@@ -2840,10 +2845,11 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
                 const S = Studio();
                 if (S && S.busy()) {
                     const A = win.AUI || window.AUI;
-                    if (A && A.confirm) { A.confirm('歌還在錄。現在離開，這首就不要了（已經付出去的不會退）。', { title: '離開錄音室' }).then(ok => { if (ok) { S.close(); closeSheet(); ui.home = true; renderAll(); } }); break; }
+                    if (A && A.confirm) { A.confirm('歌還在錄。現在離開，這首就不要了（已經付出去的不會退）。', { title: '離開錄音室' }).then(ok => { if (ok) pageGo(() => { S.close(); closeSheet(); ui.home = true; renderAll(); }); }); break; }
                 }
-                if (S) S.close();
-                closeSheet(); ui.home = true; renderAll(); break;
+                const back = () => { if (S) S.close(); closeSheet(); ui.home = true; renderAll(); };
+                if (!ui.home || root.querySelector('.rsd')) pageGo(back); else back();   // 已經在封面（只是關窗）就不擦
+                break;
             }
             case 'close-game': close(); break;
             case 'go': runWeek(); break;
@@ -2875,12 +2881,12 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'reset': openLedger(true); break;
             case 'restart': sheet('重來', `<p class="rawa-note">清空這一局，回到選男團、女團。</p>
 <div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="reset-yes">確定重來</button></div>`); break;
-            case 'reset-yes': closeSheet(); r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; ui.home = true; renderAll(); break;
+            case 'reset-yes': closeSheet(); pageGo(() => { r.reset(); ui.sel = null; dolls.forEach(d => d.el.remove()); dolls.clear(); if (office) { office.destroy(); office = null; } ui.room = true; ui.place = 'office'; ui.home = true; renderAll(); }); break;
             case 'release': { const m = cur(); if (m && r.release(m.id)) { toast(`和${m.name}解約了`); ui.sel = null; closeSheet(); } break; }
             case 'show': openShow(); break;
-            case 'show-start': { r.showStart(ui.showCenter); openShow(); const el = root.querySelector('.rawa-show'); if (el && FX()) FX().spot(el, { onHit: (j) => { const h = sfx('scream'); if (h) j.snd.push(h); } }); break; }   // 光打下來那一格觀眾才叫；點一下跳完跟著收
-            case 'show-close': { const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); break; }
-            case 'show-finish': { r.showFinish(); sfx('cheer'); const el = root.querySelector('.rawa-show'); if (el) el.remove(); showDispose(); renderAll(); break; }
+            case 'show-start': { r.showStart(ui.showCenter); openShow(); const el = root.querySelector('.rawa-show'); if (el && FX() && !FX().off()) FX().spot(el, { onHit: (j) => { const h = sfx('scream'); if (h) j.snd.push(h); } }); else sfx('scream'); break; }   // 舞台被照亮那一格觀眾才叫、點一下跳完跟著收；演出動畫關掉＝公演開始那一下直接叫
+            case 'show-close': { const el = root.querySelector('.rawa-show'); pageGo(() => { if (el) el.remove(); showDispose(); }, el); break; }
+            case 'show-finish': { r.showFinish(); sfx('cheer'); const el = root.querySelector('.rawa-show'); pageGo(() => { if (el) el.remove(); showDispose(); renderAll(); }, el); break; }
         }
     }
     // 連刷：按下去那一格開始，拖過的格子都刷；放開算一筆（復原一次回到按下去之前）
@@ -3046,7 +3052,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         container.innerHTML = '';
         container.appendChild(root);
         { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.start(root); }   // 自己的背景音樂（大廳那首開遊戲時已經停了）
-        { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; if (S) S.prime(root); }   // 音效：點第一下才建音訊、開始抓錄好的檔（iOS 要點過才出聲）   // 自己的背景音樂（大廳那首開遊戲時已經停了）
+        { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; if (S) S.prime(root); }   // 音效：點第一下才建音訊、開始抓錄好的檔（iOS 要點過才出聲）
         root.innerHTML = '<div class="rawa-loading">讀取存檔…</div>';
         await R().load();
         if (!root) return;
