@@ -916,7 +916,6 @@
     <div class="rawa-dormsw" data-r="dormsw" hidden></div>
     <div class="rawa-floor" data-r="floor"><div class="rawa-office-host" data-r="office" hidden></div></div>
     <div class="rawa-strip" data-r="strip"></div>
-    <button type="button" class="rawa-board-tab" data-act="unfold" hidden>課表</button>
   </section>
   <nav class="rawa-clip-tabs" aria-label="夾板分頁">
     <button type="button" class="rawa-clip-tab is-on" data-act="sched" aria-current="page">本週排程</button>
@@ -1065,7 +1064,6 @@
         $('rec').classList.toggle('is-live', ui.running);
         $('roomsw').hidden = !ui.room;
         root.querySelectorAll('[data-place]').forEach(b => b.classList.toggle('is-on', b.dataset.place === ui.place));
-        root.querySelector('[data-act="unfold"]').hidden = !ui.room;
         $('body').classList.toggle('is-room', ui.room);
         // 頭像列
         const strip = $('strip');
@@ -2868,7 +2866,6 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'skip': ui.skip = true; ui.paused = false; break;
             case 'pause': ui.paused = !ui.paused; renderBoard(); break;
             case 'fold': ui.room = true; renderAll(); break;
-            case 'unfold': ui.room = false; renderAll(); break;
             case 'all': openAll(); break;
             case 'rel': openRel(); break;
             case 'sched': ui.book = null; renderAll(); break;

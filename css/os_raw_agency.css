@@ -135,7 +135,6 @@
 .rawa-go-btn { min-height: 56px; min-width: 220px; padding: 8px 30px; border-radius: 999px; border: 2px solid #c99a4f; background: linear-gradient(180deg, #f6d998, #e3b562); color: #3b2230; font-family: var(--rawa-serif); font-size: 22px; font-weight: 700; display: inline-flex; align-items: center; gap: 12px; box-shadow: 0 6px 16px #8a5a2a55; }
 .rawa-go-note { font-size: 13px; color: var(--rawa-paper-sub); text-align: center; }
 .rawa-go-note.is-bad { color: #b4475a; }
-.rawa-board-tab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 7; writing-mode: vertical-rl; padding: 16px 10px; border-radius: 12px 0 0 12px; border: 2px solid #c9a46a; border-right: 0; background: var(--rawa-paper); color: var(--rawa-paper-ink); font-family: var(--rawa-serif); font-size: 17px; letter-spacing: .25em; box-shadow: -4px 0 14px #0005; }
 .rawa-fold { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #9f657d44; background: transparent; color: var(--rawa-paper-sub); }
 
 /* 房間模式：木板收起來、左邊鋪滿 */
@@ -549,7 +548,7 @@
 .rawa-board-id { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 .rawa-board-in { display: flex; flex-direction: column; gap: 12px; }
 .rawa-cam.is-mini { position: absolute; inset: 0; flex: none; height: auto; min-height: 0; border-radius: 6px; border: 5px solid #fbf3ea; box-shadow: 0 6px 14px #0005; transform: rotate(-1.5deg); }
-.rawa-cam.is-mini .rawa-strip, .rawa-cam.is-mini .rawa-roomsw, .rawa-cam.is-mini .rawa-cam-hud, .rawa-cam.is-mini .rawa-board-tab { display: none !important; }
+.rawa-cam.is-mini .rawa-strip, .rawa-cam.is-mini .rawa-roomsw, .rawa-cam.is-mini .rawa-cam-hud { display: none !important; }
 .rawa-cam.is-mini .rawa-place { left: 7px; top: 5px; font-size: 12px; }
 .rawa-cam.is-mini .rawa-rec { right: 7px; top: 6px; font-size: 10px; }
 .rawa-cam.is-mini .rawa-doll { height: 84%; bottom: 3%; }
