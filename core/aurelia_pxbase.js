@@ -243,6 +243,8 @@
             }
         };
         draw(open ? 0 : 1, 0);
+        // 跟著這扇窗一起演的東西（大廳停靠面板旁邊的對話立繪）聽這個，照同一段時間進出
+        try { el.dispatchEvent(new CustomEvent('pxbfx', { bubbles: true, detail: { dir: open ? 'in' : 'out', ms: D } })); } catch (e) {}
         return new Promise((res) => {
             resolveFn = res;
             const step = (now) => {

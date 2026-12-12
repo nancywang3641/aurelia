@@ -2832,7 +2832,16 @@
     // 對話立繪那張圖：沒有就建（點到人不算點空地，在 .lstage-click 那邊照位置判斷）；新建的那張演一次入場
     function _portraitEl(left) {
         let p = left.querySelector('.lstage-talk-portrait');
-        if (p && p.classList.contains('is-out')) _portraitRevive(p);   // 正在退場又被叫回來（收對話框→馬上開面板）：停在原地，不重演入場
+        if (p && p.classList.contains('is-out')) _portraitRevive(p);
+        if (!left._pxbfxBound) {
+            left._pxbfxBound = true;
+            // 停靠面板開始倒著收（PxBase.winFx 'out' 發的 pxbfx）：旁邊的立繪同一刻、同一段時間一起退場，不等面板拆掉才收
+            left.addEventListener('pxbfx', (e) => {
+                const d = e.detail || {};
+                if (d.dir !== 'out' || S.talkTarget || !e.target.matches || !e.target.matches(DOCK_WINS)) return;
+                _portraitOut(left.querySelector('.lstage-talk-portrait:not(.is-out)'), d.ms);
+            });
+        }   // 正在退場又被叫回來（收對話框→馬上開面板）：停在原地，不重演入場
         if (!p) {
             p = document.createElement('img');
             p.className = 'lstage-talk-portrait';
@@ -2874,7 +2883,7 @@
     }
     // 🎬 立繪退場＝入場倒著播（金線從頭頂往下掃回腳底，掃過的地方人消失），比入場快一點；演出動畫關著＝直接收
     const POUT_MS = 520;
-    function _portraitOut(p) {
+    function _portraitOut(p, ms) {
         if (!p || p.classList.contains('is-out')) return;
         if (_orbStill() || !p.animate || !p.isConnected) { p.remove(); return; }
         const left = p.parentNode, L = left.getBoundingClientRect(), R = p.getBoundingClientRect();
@@ -2883,7 +2892,7 @@
         p.style.pointerEvents = 'none';
         try { p.getAnimations().forEach(a => a.cancel()); } catch (e) {}
         let a;
-        try { a = p.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }], { duration: POUT_MS, easing: PIN_EASE, fill: 'forwards' }); } catch (e) { p.remove(); return; }
+        try { a = p.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }], { duration: ms || POUT_MS, easing: PIN_EASE, fill: 'forwards' }); } catch (e) { p.remove(); return; }
         const ln = document.createElement('i');
         ln.className = 'lstage-pin-line';
         ln.style.left = (R.left - L.left - 20) + 'px';
@@ -2891,7 +2900,7 @@
         ln.style.top = (R.top - L.top - 1) + 'px';
         ln.style.zIndex = String((parseInt(getComputedStyle(p).zIndex, 10) || 4) + 1);
         left.appendChild(ln);
-        const la = ln.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .08 }, { transform: 'translateY(' + R.height + 'px)', opacity: 1 }], { duration: POUT_MS, easing: PIN_EASE, fill: 'forwards' });
+        const la = ln.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .08 }, { transform: 'translateY(' + R.height + 'px)', opacity: 1 }], { duration: ms || POUT_MS, easing: PIN_EASE, fill: 'forwards' });
         p._pout = { a, ln, la };
         a.onfinish = () => { if (p._pout && p._pout.a === a) { ln.remove(); p.remove(); } };
     }
