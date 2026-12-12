@@ -830,19 +830,46 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         });
         const people = {};
         lines.forEach((L, i) => L.people.forEach(p => { (people[p] = people[p] || []).push(i); }));
-        return { mc, lines, links: Object.keys(links).map(k => links[k]), people };
+        const heads = await _headsOf(Object.keys(people).concat(mc ? [mc] : []));
+        return { mc, lines, links: Object.keys(links).map(k => links[k]), people, heads };
+    }
+    // 人名節點的頭像：照名字去 avatar_cache 找（OS_ZH.pick，簡繁不同也認得），圖一律問 VN_Cache.headOf
+    //   （有自拍給自拍，沒有才是全身立繪，那種從頭頂裁）。找不到的人不放空框，照舊只有名字。
+    async function _headsOf(names) {
+        const out = {};
+        const V = win.VN_Cache || window.VN_Cache;
+        if (!V || !V.keys || !names.length) return out;
+        let keys = [];
+        try { keys = (await V.keys('avatar_cache')) || []; } catch (e) {}
+        if (!keys.length) return out;
+        const tbl = {}; keys.forEach(k => { tbl[k] = 1; });
+        const Z = win.OS_ZH || window.OS_ZH;
+        await Promise.all(names.map(async n => {
+            const k = (Z && Z.pick) ? Z.pick(tbl, n) : (tbl[n] ? n : null);
+            if (!k) return;
+            try {
+                const rec = await V.get('avatar_cache', k);
+                const u = V.headOf ? V.headOf(rec) : '';
+                if (u) out[n] = { u, face: !!(rec && rec.face) };
+            } catch (e) {}
+        }));
+        return out;
     }
 
     const NS = 'http://www.w3.org/2000/svg';
     function _svg(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
     function _tw(s, fs) { let w = 0; for (let i = 0; i < s.length; i++) w += /[\x00-\xff]/.test(s.charAt(i)) ? fs * 0.58 : fs; return w; }
-    let _nodes = [];
+    let _nodes = [], _hdSeq = 0;
     function _drawGraph() {
         if (!_panel || !_graphData) return;
         _rvEnd();
         const graph = _panel.querySelector('.sthr-graph');
         if (!graph) return;
         const { mc, lines, links, people } = _graphData;
+        const heads = _graphData.heads || {};
+        // 有頭像的人名節點多留一顆圓的寬（直徑＝節點高減 4，再加 3 的間隔）
+        const pW = p => _tw(p, 11.5) + 14 + (heads[p] ? 20 : 0);
+        const mcW = mc ? _tw(mc, 13) + 20 + (heads[mc] ? 25 : 0) : 0;
         const pNames = Object.keys(people);
         const W = Math.max(300, Math.round(graph.clientWidth || 600));
         // 沒有外圈的人就不用留那一圈的位置（圖會空一大塊）
@@ -864,11 +891,11 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         }
         const clampX = (x, w) => Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x));
         const clampY = (y) => Math.max(14, Math.min(H - 14, y));
-        const boxes = []; if (mc) boxes.push({ x: cx, y: cy, w: _tw(mc, 13) + 20, h: 26 });
+        const boxes = []; if (mc) boxes.push({ x: cx, y: cy, w: mcW, h: 26 });
         lines.forEach(L => { const w = _tw(L.label, 12) + 18; boxes.push({ x: clampX(L.x, w), y: clampY(L.y), w, h: 24 }); });
         const pPos = {};
         ps.forEach(P => {
-            const w = _tw(P.n, 11.5) + 14, h = 21;
+            const w = pW(P.n), h = 21;
             const b = { x: clampX(cx + rx2 * Math.cos(P.a), w), y: clampY(cy + ry2 * Math.sin(P.a)), w, h };
             for (let k = 0; k < 24; k++) {
                 let hit = null;
@@ -881,17 +908,27 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
             boxes.push(b); pPos[P.n] = { x: b.x, y: b.y };
         });
         const gE = _svg('g', {}, svg), gN = _svg('g', {}, svg);
-        const node = (cls, x, y, w, h, label) => {
+        const node = (cls, x, y, w, h, label, head) => {
             const g = _svg('g', { 'class': cls, transform: 'translate(' + x + ',' + y + ')' }, gN);
             _svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2 }, g);
-            const t = _svg('text', { x: 0, y: 0.5 }, g); t.textContent = label;
+            let tx = 0;
+            if (head) {
+                const d = h - 4, ax = -w / 2 + 2, id = 'sthr-hd-' + (++_hdSeq);
+                const cp = _svg('clipPath', { id }, g);
+                _svg('circle', { cx: ax + d / 2, cy: 0, r: d / 2 }, cp);
+                const im = _svg('image', { x: ax, y: -d / 2, width: d, height: d, preserveAspectRatio: head.face ? 'xMidYMid slice' : 'xMidYMin slice', 'clip-path': 'url(#' + id + ')' }, g);
+                im.setAttribute('href', head.u);
+                _svg('circle', { cx: ax + d / 2, cy: 0, r: d / 2 - 0.5, 'class': 'sthr-hd-ring' }, g);
+                tx = (d + 2) / 2;   // 字擺在頭像右邊那段的正中
+            }
+            const t = _svg('text', { x: tx, y: 0.5 }, g); t.textContent = label;
             const o = { g }; _nodes.push(o); return o;
         };
-        if (mc) { const o = node('sthr-nd sthr-n-mc', cx, cy, _tw(mc, 13) + 20, 26, mc); o.kind = 'mc'; }
+        if (mc) { const o = node('sthr-nd sthr-n-mc', cx, cy, mcW, 26, mc, heads[mc]); o.kind = 'mc'; }
         lines.forEach((L, i) => {
             const w = _tw(L.label, 12) + 18, x = clampX(L.x, w), y = clampY(L.y); L.x = x; L.y = y;
             if (L.mcIn && mc) { const e = _svg('line', { x1: cx, y1: cy, x2: x, y2: y, 'class': 'sthr-e sthr-e-mc' }, gE); e.dataset.l = i; }
-            L.people.forEach(p => { const q = pPos[p]; const pw = _tw(p, 11.5) + 14; const e = _svg('line', { x1: x, y1: y, x2: clampX(q.x, pw), y2: clampY(q.y), 'class': 'sthr-e' }, gE); e.dataset.l = i; e.dataset.p = p; });
+            L.people.forEach(p => { const q = pPos[p]; const pw = pW(p); const e = _svg('line', { x1: x, y1: y, x2: clampX(q.x, pw), y2: clampY(q.y), 'class': 'sthr-e' }, gE); e.dataset.l = i; e.dataset.p = p; });
             const o = node('sthr-nd sthr-n-line' + (L.mark ? ' sthr-st-' + L.mark : '') + (L.pick ? ' sthr-pk-' + L.pick : ''), x, y, w, 24, L.label);
             o.kind = 'line'; o.key = L.key; o.i = i;
             o.g.addEventListener('click', (ev) => { ev.stopPropagation(); _sel = (_sel === L.key) ? null : L.key; _paint(); });
@@ -903,8 +940,8 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
             e.dataset.a = k[0]; e.dataset.b = k[1]; gE.insertBefore(e, gE.firstChild);
         });
         pNames.forEach(p => {
-            const q = pPos[p]; const pw = _tw(p, 11.5) + 14;
-            const o = node('sthr-nd sthr-n-p', clampX(q.x, pw), clampY(q.y), pw, 21, p); o.kind = 'p'; o.n = p;
+            const q = pPos[p]; const pw = pW(p);
+            const o = node('sthr-nd sthr-n-p', clampX(q.x, pw), clampY(q.y), pw, 21, p, heads[p]); o.kind = 'p'; o.n = p;
             o.g.addEventListener('click', (ev) => { ev.stopPropagation(); _sel = (_sel === '@' + p) ? null : '@' + p; _paint(); });
         });
         svg.addEventListener('click', () => { _sel = null; _paint(); });
