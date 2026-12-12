@@ -1641,7 +1641,10 @@ ${facilityText}
         if (STATE.currentZoneId !== zoneId || STATE.view !== 'zone') return;   // 讀存檔的時候已經換區或回首頁了
         const style = world.worldMap && world.worldMap.painted && world.worldMap.painted.style;
         const theme = world.isDefault ? zoneId : (_ZP_STYLE[style] || '_');
-        const r = P.paintZone({ id: (world.isDefault ? 'AUREALIS' : worldId) + '|' + zoneId, theme, facilities: list }, { saved });
+        // 畫面直的（手機直拿）就畫直的那張：橫的街區塞進直的畫面只看得到中間一小段
+        const portrait = _zoneTall(innerLayer);
+        STATE.zonePortrait = portrait;
+        const r = P.paintZone({ id: (world.isDefault ? 'AUREALIS' : worldId) + '|' + zoneId, theme, facilities: list }, { saved, portrait });
         if (JSON.stringify(r.cells) !== JSON.stringify(saved || {})) { try { if (win.OS_DB) win.OS_DB.saveAppData('map', saveKey, r.cells, worldId); } catch (e) {} }
         _zpDrop();
         _zpUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
@@ -1656,8 +1659,27 @@ ${facilityText}
                 onClick: gs ? () => _guestGo(gs.id) : (k) => openFacilityDetail(k),
             };
         });
-        m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId, src: _zpUrl, w: r.vw, h: r.vh, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
+        m.mount(document.getElementById('am-imap-zone'), { mapId: zoneId + (portrait ? '|tall' : ''), src: _zpUrl, w: r.vw, h: r.vh, pins, onFail: () => _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) });
     }
+
+    function _zoneTall(el) {
+        const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        const w = r && r.width > 40 ? r.width : (win.innerWidth || 0), h = r && r.height > 40 ? r.height : (win.innerHeight || 0);
+        return h > w * 1.15;
+    }
+    // 轉了方向（手機橫過來、視窗拉窄）：在區裡就照新方向重畫一張。整頁一個監聽，不跟著開關地圖多掛
+    let _zoneFlipT = 0;
+    win.addEventListener('resize', () => {
+        clearTimeout(_zoneFlipT);
+        _zoneFlipT = setTimeout(() => {
+            if (STATE.view !== 'zone' || !STATE.currentZoneId) return;
+            const inner = document.getElementById('am-inner-layer'), gridEl = document.getElementById('am-grid');
+            if (!inner || !gridEl || !inner.isConnected || !gridEl.classList.contains('am-imap-mode')) return;
+            if (_zoneTall(inner) === !!STATE.zonePortrait) return;
+            const zd = WORLD().getZone(STATE.currentZoneId);
+            if (zd && _zp() && _imap()) { _imapUnmount(); _renderZonePainted(gridEl, inner, STATE.currentZoneId, zd); }
+        }, 250);
+    });
 
     function _renderZoneCards(gridEl, innerLayer, zoneId, zoneData) {
         innerLayer.classList.remove('am-imap-full');

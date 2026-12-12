@@ -6,7 +6,8 @@
 //   這支畫的是一區裡面的街：設施＝一個街廓裡的地標，其他街廓塞民房、樹、空地。
 //   位置（積木規則，跟 block_map 一樣）：放過的設施記住在哪一格（saved），之後多一個設施只往空格放，舊的不動。
 //   亂數照「區＋設施名」各用各的，同一份資料每次畫出來一模一樣。
-//   paintZone(zone, opt) → { svg, pins:[{ key, x, y }], cells }；x、y 是圖寬高的比例（0～1），跟 map_image 的圖釘同一種。
+//   paintZone(zone, opt) → { svg, pins:[{ key, x, y }], cells, vw, vh }；x、y 是圖寬高的比例（0～1），跟 map_image 的圖釘同一種。
+//   opt.portrait＝畫成直的（手機直拿）：同一張翻過對角線，寬高對調。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -252,7 +253,12 @@
             if (n && !byCell[c.id] && !byCell[n.id] && rng() < 0.45) { merged.add(n.id); blocks.push({ id: c.id, x0: c.x0, x1: n.x1, y0: c.y0, y1: c.y1, join: i }); }
             else blocks.push(c);
         }
-        let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid slice">`;
+        // 直的（opt.portrait，手機直拿）：同一張街區沿對角線翻過來（x↔y），街廓、設施位置、存的格子都同一份，只是橫的路變直的；
+        //   俯視的影子本來往右下，翻過來還是右下，不用改畫法
+        const tall = !!opt.portrait;
+        let s = tall
+            ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VH} ${VW}" preserveAspectRatio="xMidYMid slice"><g transform="matrix(0 1 1 0 0 0)">`
+            : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMid slice">`;
         s += `<rect width="${VW}" height="${VH}" fill="${T.road}"/>`;
         if (T.water === 'sea') s += `<path d="M0 ${g.bottom + 10}C${VW * 0.3} ${g.bottom - 10} ${VW * 0.6} ${g.bottom + 30} ${VW} ${g.bottom + 4}V${VH}H0Z" fill="#7fa9bd"/><path d="M0 ${g.bottom + 12}C${VW * 0.3} ${g.bottom - 8} ${VW * 0.6} ${g.bottom + 32} ${VW} ${g.bottom + 6}" fill="none" stroke="#e8f1f3" stroke-width="5" opacity=".7"/>`;
         // 有路的那幾段：橫的整條；直的除了被併掉的那幾格
@@ -278,7 +284,8 @@
                 pins.push({ key, x: (b.x + b.w / 2) / VW, y: (b.y + b.h / 2) / VH });
             } else s += filler(b, T, rngOf(hashStr(seed + '|cell|' + c.id)));
         });
-        s += '</svg>';
+        s += tall ? '</g></svg>' : '</svg>';
+        if (tall) return { svg: s, pins: pins.map(p => ({ key: p.key, x: p.y, y: p.x })), cells: at, vw: VH, vh: VW };
         return { svg: s, pins, cells: at, vw: VW, vh: VH };
     }
 
