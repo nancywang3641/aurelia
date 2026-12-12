@@ -355,12 +355,88 @@
             secs: list.map(s => ({ key: s.key, name: s.name, lines: (s.lines || []).map(x => String(lines[x.i] || '') + (zh[x.i] ? '（' + zh[x.i] + '）' : '')).slice(0, 6) })),
         };
     }
+    // 劇本一份動輒上萬字、二三十個動作，模型常寫壞一兩處就整份 JSON.parse 失敗（一通的錢白花）。
+    // fixJson 補常見寫法錯：字串裡沒跳脫的引號和換行、沒加引號的鍵（工坊規矩的範例本身就是 {dx:-25}）、
+    // 註解、多出來的逗號、漏掉的逗號、.5 這種數字、引號外的裸字
+    function fixJson(t) {
+        const n = t.length, WS = /\s/;
+        let o = '', inStr = false, last = '', lastComma = -1;
+        const isEnd = (c) => c === '"' || c === '}' || c === ']' || /[\w.]/.test(c);
+        const val = (piece) => { if (last && isEnd(last) && last !== ':' ) { o += ','; } o += piece; };
+        for (let i = 0; i < n; i++) {
+            const c = t[i];
+            if (inStr) {
+                if (c === '\\') { o += c + (t[i + 1] || ''); i++; continue; }
+                if (c === '"') {
+                    let k = i + 1; while (k < n && WS.test(t[k])) k++;
+                    const nx = t[k];
+                    // 後面接 , : } ] 或下一個 "鍵": 才是真的收尾（後者＝漏了逗號）；其他是字裡的引號
+                    const close = k >= n || nx === ',' || nx === ':' || nx === '}' || nx === ']' || (nx === '"' && /^"[^"\n]{0,40}"\s*:/.test(t.slice(k, k + 48)));
+                    if (close) { inStr = false; o += '"'; last = '"'; } else o += '\\"';
+                    continue;
+                }
+                if (c === '\n') { o += '\\n'; continue; }
+                if (c === '\r') continue;
+                if (c === '\t') { o += '\\t'; continue; }
+                o += c; continue;
+            }
+            if (WS.test(c)) { o += c; continue; }
+            if (c === '/' && t[i + 1] === '/') { while (i < n && t[i] !== '\n') i++; continue; }
+            if (c === '/' && t[i + 1] === '*') { const e = t.indexOf('*/', i + 2); i = e < 0 ? n : e + 1; continue; }
+            if (c === '"') { val('"'); inStr = true; continue; }
+            if (c === ',') { if (last === ',' || last === '{' || last === '[' || !last) continue; lastComma = o.length; o += ','; last = ','; continue; }
+            if (c === '}' || c === ']') { if (last === ',') { o = o.slice(0, lastComma) + o.slice(lastComma + 1); } o += c; last = c; continue; }
+            if (c === ':') { o += c; last = ':'; continue; }
+            if (c === '{' || c === '[') { val(c); last = c; continue; }
+            if (/[A-Za-z_$]/.test(c)) {
+                let k = i; while (k < n && /[\w$]/.test(t[k])) k++;
+                const w = t.slice(i, k); let m = k; while (m < n && WS.test(t[m])) m++;
+                if (t[m] === ':') val('"' + w + '"');
+                else val(/^(true|false|null)$/.test(w) ? w : JSON.stringify(w));
+                last = '"'; i = k - 1; continue;
+            }
+            if (/[-+.\d]/.test(c)) {
+                let k = i; while (k < n && /[-+.\deE]/.test(t[k])) k++;
+                let num = t.slice(i, k).replace(/^\+/, '').replace(/^(-?)\./, '$10.').replace(/\.$/, '');
+                if (!/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(num)) num = String(parseFloat(num) || 0);
+                val(num); last = '0'; i = k - 1;
+                while (i + 1 < n && !WS.test(t[i + 1]) && !/[,}\]:"]/.test(t[i + 1])) i++;   // 3秒、300px 這種單位丟掉
+                continue;
+            }
+            // 引號外的中文或怪字：丟掉
+        }
+        return o;
+    }
+    // 先照規矩讀、再補過讀；整份還是壞的就一場一場撈，寫壞的那場丟掉、其他照收
+    function looseParse(s) {
+        try { return JSON.parse(s); } catch (e) {}
+        const f = fixJson(s);
+        try { return JSON.parse(f); } catch (e) {}
+        // 每場從 {"key": 切開（括號爛掉也不會吞到下一場），每段從尾巴往前找一個 } 讀得通就收
+        const starts = [], re = /\{\s*"key"\s*:/g;
+        let m;
+        while ((m = re.exec(f))) starts.push(m.index);
+        if (!starts.length) throw new Error('模型回的劇本讀不懂');
+        const scenes = [];
+        starts.forEach((st, k) => {
+            const seg = f.slice(st, k + 1 < starts.length ? starts[k + 1] : f.length);
+            let e = seg.length;
+            for (let tries = 0; tries < 6; tries++) {
+                e = seg.lastIndexOf('}', e - 1);
+                if (e < 0) break;
+                try { const o = JSON.parse(seg.slice(0, e + 1)); if (o && o.key) { scenes.push(o); break; } } catch (err) {}
+            }
+        });
+        const tm = f.match(/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+        console.warn('[RAW 生活版] 劇本有寫壞的地方，一場一場撈回 ' + scenes.length + ' 場');
+        return { title: tm ? JSON.parse('"' + tm[1] + '"') : '', scenes };
+    }
     // 讀模型回的劇本：{ title, scenes:[{ key, place, who:[名字], focus, motion }] } → 存檔那份（who 換成團員 id、動作照工坊規矩整理）
     async function parse(txt, members, picList) {
         const MP = await loadPlayer();
         const s = String(txt || '').replace(/```(?:json)?/gi, ''), a = s.indexOf('{'), b = s.lastIndexOf('}');
         if (a < 0 || b <= a) throw new Error('模型回的不是劇本');
-        const j = JSON.parse(s.slice(a, b + 1));
+        const j = looseParse(s.slice(a, b + 1));
         const ok = new Set(places().map(p => p.id));
         const idOf = (n) => { const m = members.find(x => x.name === n || x.id === n); return m ? m.id : null; };
         const scenes = (Array.isArray(j.scenes) ? j.scenes : []).map(x => {
@@ -378,6 +454,6 @@
         return { title: String(j.title || '').slice(0, 20), scenes, at: Date.now() };
     }
 
-    const api = { play, places, pics, brief, parse, loadPlayer, ROOMS };
+    const api = { play, places, pics, brief, parse, loadPlayer, ROOMS, looseParse };
     win.OS_RAW_MVLIFE = api; window.OS_RAW_MVLIFE = api;
 })();
