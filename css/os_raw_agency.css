@@ -391,8 +391,24 @@
 .rawr-door:hover, .rawr-door:focus-visible { background: #f0cc8b26; border-radius: 6px; }
 /* 過日子（12-10）：頭上冒的那句、角落那條「幾點、別人在哪」。位置由 os_raw_rooms.js 照人算百分比 */
 .rawr-says { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.rawr-say { position: absolute; transform: translate(-50%, -100%); max-width: 46%; padding: 3px 9px; border-radius: 10px; background: #fffdf8; border: 1px solid #d9c7a6; color: #4a3b2c; font-size: 12px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 6px #0000001f; animation: rawrSayIn .18s ease-out; }
-.rawr-say::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -5px; border: 5px solid transparent; border-top-color: #fffdf8; }
+/* 頭上泡泡（12-12 重做）：長相照衣櫥 talk-bubble.js 的對話框（奶油底、3px 淺金框、圓體、棕字、底下一條實心影）。
+   位置由 os_raw_rooms.js 的 paintSays 用 px 算好（頭頂正上方置中、碰邊往內推），--tx＝尾巴／小圓點要往哪邊挪才指著頭；不轉、不歪。
+   is-think＝自己做事時的想法：圓潤的框＋底下三顆由大到小的小圓點；is-talk＝對別人講話：較方的框＋一根尖尾巴（同 talk-bubble 兩層三角） */
+.rawr-say { --tx: 0px; --lift: 0px; --sb-bg: #FFF8DC; --sb-edge: #F0E3B8; position: absolute; box-sizing: border-box; width: max-content; max-width: min(15em, 62%); padding: 7px 13px 8px;
+  background: var(--sb-bg); border: 3px solid var(--sb-edge); color: #7A5C3E; box-shadow: 0 4px 0 rgba(0,0,0,.10);
+  font-family: 'Hiragino Maru Gothic ProN', 'Yuanti TC', 'YuanTi', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-size: 14px; font-weight: 600; line-height: 1.45; text-align: center;
+  animation: rawrSayIn .18s ease-out; }
+.rawr-say-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; overflow-wrap: anywhere; }
+.rawr-say.is-one .rawr-say-t { -webkit-line-clamp: 1; }   /* 擠不下時收成一行 */
+.rawr-say.is-think { border-radius: 24px; }
+.rawr-say.is-talk { border-radius: 14px; }
+.rawr-say-tail { position: absolute; pointer-events: none; }
+.rawr-say.is-talk .rawr-say-tail { left: calc(50% + var(--tx)); bottom: calc(-13px - var(--lift)); width: 20px; height: calc(13px + var(--lift)); margin-left: -10px; }
+.rawr-say.is-talk .rawr-say-tail::before, .rawr-say.is-talk .rawr-say-tail::after { content: ""; position: absolute; left: 0; top: 0; border-style: solid; border-width: calc(13px + var(--lift)) 10px 0 10px; border-color: var(--sb-edge) transparent transparent transparent; }
+.rawr-say.is-talk .rawr-say-tail::after { left: 4px; top: -1px; border-width: calc(9px + var(--lift)) 6px 0 6px; border-color: var(--sb-bg) transparent transparent transparent; }
+.rawr-say.is-think .rawr-say-tail { left: calc(50% + var(--tx) * .5); bottom: calc(-14px - var(--lift) * .25); width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--sb-bg); border: 2px solid #D8BE80; box-sizing: border-box; box-shadow: 0 2px 0 rgba(0,0,0,.10); }
+.rawr-say.is-think .rawr-say-tail::before { content: ""; position: absolute; left: calc(2px + var(--tx) * .25); top: calc(10px + var(--lift) * .35); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-bg); border: 2px solid #D8BE80; box-sizing: border-box; }
+.rawr-say.is-think .rawr-say-tail::after { content: ""; position: absolute; left: calc(4px + var(--tx) * .5); top: calc(19px + var(--lift) * .7); width: 5px; height: 5px; border-radius: 50%; background: #D8BE80; }
 @keyframes rawrSayIn { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 .rawr-away { position: absolute; left: 10px; bottom: 10px; z-index: 3; max-width: min(60%, 420px); display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; font-size: 11px; line-height: 1.35; }
 .rawr-away em, .rawr-away span { padding: 2px 8px; border-radius: 999px; background: #1d1a16b3; color: #f3e8d4; font-style: normal; white-space: nowrap; }

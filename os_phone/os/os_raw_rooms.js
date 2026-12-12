@@ -328,10 +328,12 @@
             try { H.walk(p, doorSpot(loc)); } catch (e) { H.state.people = H.state.people.filter(q => q !== p); }
         }
         // ── 頭上冒一句（台詞包 os_npc_life_lines.js 照個性挑）
-        function say(id, text) {
+        // to：對誰講（有＝講話泡泡、帶尖尾巴；沒有＝自己做事時的想法泡泡、底下一串小圓點）
+        function say(id, text, to) {
             const b = bubbles.get(id);
             if (!text) { if (b) b.until = 0; return; }
-            bubbles.set(id, Object.assign(b || {}, { text, until: performance.now() + 5000 }));
+            const now = performance.now();
+            bubbles.set(id, Object.assign(b || {}, { text, to: to || null, until: now + 5000, born: b && b.text === text ? b.born : now }));   // born：誰後冒出來（疊到時後來的那顆讓）
         }
         function midLine(m, cur) {
             const b = bubbles.get(m.id), now = performance.now();
@@ -339,22 +341,81 @@
             b.mid = now + 9000 + Math.random() * 6000;
             if (Math.random() < 0.5) { const ln = NL().line(cardOf(m), cur.id, { phase: '', t: Math.floor(lifeState().min) }); if (ln) say(m.id, ln.text); }
         }
+        // 頭在哪：這個人這一格的 svg（房間座標）放進一張藏起來、有排版的 svg 量頭那塊的外框；跟腳底投影點的差記起來，
+        //   換動作（坐下、躺下、走路）才重量，平常每格只是腳底投影＋這個差（不另開計時器、不每格量）
+        let meas = null;
+        function headOff(q, R) {
+            try {
+                if (!meas) { meas = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); meas.setAttribute('aria-hidden', 'true'); meas.style.cssText = 'position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none'; document.body.appendChild(meas); }
+                meas.setAttribute('viewBox', vb.join(' ')); meas.setAttribute('width', vb[2]); meas.setAttribute('height', vb[3]);
+                meas.innerHTML = q.svg;
+                const hd = meas.querySelector('[data-mochi="head"]') || meas.querySelector('[data-mochi="head-back"]') || meas.firstElementChild;
+                const r = hd.getBoundingClientRect(), o = meas.getBoundingClientRect(), fp = R.project(q.x, 0, q.z);
+                meas.innerHTML = '';
+                if (!r.width) return null;
+                return { dx: r.left - o.left + vb[0] + r.width / 2 - fp[0], dy: r.top - o.top + vb[1] - fp[1], hw: r.width };
+            } catch (e) { return null; }
+        }
         function paintSays(fr) {
             const now = performance.now(), list = H.state.people.filter(p => chars[p.who] && !p.out);
-            const pos = {};
-            if (fr && fr.people && fr.people.length === list.length) list.forEach((p, i) => { pos[p.who] = fr.people[i]; });
-            const live = new Set();
+            const pos = {}, who = {};
+            if (fr && fr.people && fr.people.length === list.length) list.forEach((p, i) => { pos[p.who] = fr.people[i]; who[p.who] = p; });
+            const live = new Set(), place = [], bw = says.clientWidth, bh = says.clientHeight, PAD = 6;
+            // 畫面看得到的那塊（手機上場景比框寬、會跟著人平移）：碰邊照這塊推，不是照整張場景
+            const sr = bubbles.size ? says.getBoundingClientRect() : null, vr = sr ? box.getBoundingClientRect() : null;
+            const minX = sr ? Math.max(0, vr.left - sr.left) + PAD : PAD, maxX = sr ? Math.min(bw, vr.right - sr.left) - PAD : bw - PAD;
+            // 上緣：畫面頂，也不蓋到上面那排換房間的鈕（同一個鏡頭框裡、有顯示的那幾排）
+            let minY = sr ? Math.max(0, vr.top - sr.top) + PAD : PAD;
+            const cam = sr && box.closest('.rawa-cam'), keep = [];   // keep：鏡頭框上的字牌（房名、REC），泡泡當它們是已經放好的框、避開
+            if (cam) { cam.querySelectorAll('.rawa-roomsw:not([hidden]), .rawa-dormsw:not([hidden])').forEach(e => { const r = e.getBoundingClientRect(); if (r.height) minY = Math.max(minY, r.bottom - sr.top + PAD); });
+                cam.querySelectorAll('.rawa-place, .rawa-rec').forEach(e => { const r = e.getBoundingClientRect(); if (r.width) keep.push({ l: r.left - sr.left, t: r.top - sr.top, w: r.width, h: r.height }); }); }
             bubbles.forEach((b, id) => {
                 const q = pos[id];
-                if (!q || b.until < now || q.x == null) return;
+                if (!q || b.until < now || q.x == null || !bw) return;
                 live.add(id);
-                if (!b.el) { b.el = document.createElement('div'); b.el.className = 'rawr-say'; says.appendChild(b.el); }
-                if (b.el.textContent !== b.text) b.el.textContent = b.text;
-                const sp = fr.R.project(q.x, 1.45, q.z);
-                b.el.style.left = ((sp[0] - vb[0]) / vb[2] * 100) + '%';
-                b.el.style.top = ((sp[1] - vb[1]) / vb[3] * 100) + '%';
+                const kind = b.to ? 'is-talk' : 'is-think';
+                if (!b.el) { b.el = document.createElement('div'); b.el.innerHTML = '<span class="rawr-say-t"></span><i class="rawr-say-tail" aria-hidden="true"></i>'; says.appendChild(b.el); b.w = 0; }
+                if (b.kind !== kind) { b.el.className = 'rawr-say ' + kind; b.kind = kind; b.w = 0; }
+                const t = b.el.firstChild; if (t.textContent !== b.text) { t.textContent = b.text; b.w = 0; if (b.one) { b.one = false; b.el.classList.remove('is-one'); } }
+                // 動作換了（或還沒量過）才重量頭
+                const p = who[id], sig = (p && p.act ? p.act.kind + '|' + (p.act.fid || '') : '') + (p && p.walk ? '|w' : '');
+                if (b.sig !== sig || !b.off) { b.off = headOff(q, fr.R) || b.off || { dx: 0, dy: -1.1 * (fr.R.project(q.x, 0, q.z)[1] - fr.R.project(q.x, 1, q.z)[1]) }; b.sig = sig; }
+                // 窄螢幕（手機，照看得到的那塊量，場景本身比框寬）：框最寬＝人寬（頭寬）1.6 倍，兩行放不下收成「…」
+                const mw = maxX - minX < 600 && b.off && b.off.hw ? Math.max(96, Math.round(b.off.hw / vb[2] * bw * 1.6)) + 'px' : '';
+                if (b.el.style.maxWidth !== mw) { b.el.style.maxWidth = mw; b.w = 0; }
+                if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; }
+                const fp = fr.R.project(q.x, 0, q.z), ax = (fp[0] + b.off.dx - vb[0]) / vb[2] * bw, ay = (fp[1] + b.off.dy - vb[1]) / vb[3] * bh;
+                place.push({ b, ax, ay, gap: kind === 'is-think' ? 26 : 16 });
             });
-            bubbles.forEach((b, id) => { if (b.el && !live.has(id)) { b.el.remove(); b.el = null; } });
+            // 頭頂正上方置中；靠牆、靠畫面邊整顆往內推。兩顆框疊到：先冒出來的不動，後來的往上推到不疊；推到畫面頂還疊就往旁邊挪。
+            //   尾巴／小圓點跟著挪回去指著自己那個人的頭（--tx），往上推多少就拉長多少（--lift）
+            place.sort((a, c) => (a.b.born || 0) - (c.b.born || 0));
+            const done = keep.slice(), M = 4, hit = (l, t, w, h) => done.find(r => l < r.l + r.w + M && l + w + M > r.l && t < r.t + r.h + M && t + h + M > r.t);
+            // 找一個不疊的位置：先往上（每 6px 一格），不行再往左右（照離頭多遠算代價，往旁邊比往上貴）
+            const spot = (ax, top0, w, h) => {
+                const left0 = Math.max(minX, Math.min(maxX - w, ax - w / 2));
+                if (!hit(left0, top0, w, h)) return { l: left0, t: top0 };
+                let best = null;
+                for (let dx = 0; dx <= bw; dx += 12) for (const sg of dx ? [-1, 1] : [1]) {
+                    const l = left0 + sg * dx; if (l < minX || l + w > maxX) continue;
+                    for (let dy = 0; top0 - dy >= minY; dy += 6) { const c = dy + dx * 1.6; if (best && c >= best.c) break; if (!hit(l, top0 - dy, w, h)) { best = { l, t: top0 - dy, c }; break; } }
+                }
+                return best;
+            };
+            place.forEach(({ b, ax, ay, gap }) => {
+                let w = b.w, h = b.h, top0 = Math.max(minY, ay - gap - h), at = spot(ax, top0, w, h);
+                // 還是擠不下（手機上人站很近、上面沒空間）：這顆收成一行「…」再找一次；換一句話才放回兩行
+                if (!at && !b.one) { b.one = true; b.el.classList.add('is-one'); w = b.w = b.el.offsetWidth; h = b.h = b.el.offsetHeight; top0 = Math.max(minY, ay - gap - h); at = spot(ax, top0, w, h); }
+                // 連一行都擠不下：這顆先藏著排隊，前面那顆說完（5 秒）有位置再冒出來；排太久（冒出來算起 8 秒）就算了
+                if (!at) { b.el.style.visibility = 'hidden'; if (now - (b.born || now) < 8000) b.until = Math.max(b.until, now + 400); return; }
+                b.el.style.visibility = '';
+                const left = at.l, top = at.t;
+                done.push({ l: left, t: top, w, h });
+                const tx = Math.max(-(w / 2 - 18), Math.min(w / 2 - 18, ax - (left + w / 2))), lift = Math.max(0, top0 - top);
+                b.el.style.left = left.toFixed(1) + 'px'; b.el.style.top = top.toFixed(1) + 'px';
+                b.el.style.setProperty('--tx', tx.toFixed(1) + 'px'); b.el.style.setProperty('--lift', lift.toFixed(1) + 'px');
+            });
+            bubbles.forEach((b, id) => { if (b.el && !live.has(id)) { b.el.remove(); b.el = null; b.kind = null; } });
         }
         // 角落那一條：幾點、不在這間的人在哪做什麼
         let awayTxt = '';
@@ -483,12 +544,13 @@
             ro.disconnect();
             if (SCN) SCN.clear();
             SCN = null; H = null;
+            if (meas) { meas.remove(); meas = null; }   // 量頭用的藏起來的 svg 掛在 body 上，關房間一起拆
             box.remove();
         }
 
         const ready = (W().ROOM_FURNITURE && W().ROOM_FURNITURE.ready) || Promise.resolve();
         ready.then(() => { if (alive) { setLevel(opts.level, false, opts.room); } });
-        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: Object.keys(chars).map(k => !!chars[k]) }; } };   // _home、_dbg：測試用
+        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, _say: (id, text, to) => say(id, text, to), get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: Object.keys(chars).map(k => !!chars[k]) }; } };   // _home、_dbg、_say：測試用
     }
 
     // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去
