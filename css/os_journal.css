@@ -1187,3 +1187,15 @@
 .jrnl-desk .jrnl-bk .jrnl-right.jrnl-bk-hold { left: 50.33%; top: 6.74%; width: 43.76%; height: 84.59%; z-index: 0; }
 /* 複本定格在複製那一刻:換書籤是靠 root 上的 class 切區塊,不鎖住的話複本會跟著變成新的那頁 */
 .jrnl-desk .jrnl-bk .jrnl-d-section.jrnl-bk-keep { display: block; }
+
+/* ── 🖤 從劇情裡打開＝視差底黑金皮（12-12，os_journal.js 掛 .pxb-win.pxb-noir）：書外面那圈換黑底＋網格、左上軸標題、關閉鈕直角細框；
+   書、頁籤、紙籤照舊（那件東西本身）。窄的版型整片是紙，網格收起來 ── */
+.jrnl-root.jrnl-desk.pxb-noir { background: radial-gradient(ellipse at 50% 50%, #17140f 0%, #0a0a0c 70%); }
+.jrnl-root.pxb-noir > .pxb-net { z-index: 0; }
+.jrnl-root.pxb-noir:not(.jrnl-desk) > .pxb-net { display: none; }
+.jrnl-desk.pxb-noir .jrnl-topbar-desk { align-items: flex-end; top: 3.4%; }
+.jrnl-desk.pxb-noir .jrnl-topbar-desk .pxb-ttl { --pxb-rise: 30px; }
+.jrnl-desk.pxb-noir .jrnl-topbar-desk::after { background: linear-gradient(90deg, var(--pxb-line), transparent); }
+.jrnl-desk.pxb-noir .jrnl-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; font-size: 16px; border: 1px solid var(--pxb-line); color: var(--pxb-ink2); }
+.jrnl-desk.pxb-noir .jrnl-close:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); }
+.jrnl-desk.pxb-noir .jrnl-close { border-radius: 0; }

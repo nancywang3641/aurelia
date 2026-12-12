@@ -506,6 +506,17 @@
 
         // 🕮 書裝開關:看「容器」寬(手機殼/窄窗維持原版型),同入場精靈的判定思路
         const rootEl = container.querySelector('.jrnl-root');
+        // 🖤 從劇情裡打開（劇情畫面開著）＝視差底黑金皮（12-12）：書外面那圈換黑底網格、軸標題；書本身是那件東西，照舊。
+        //   只在桌面書裝（.jrnl-desk）時看得到；窄的版型整片是紙，不動。從大廳打開照舊白藍雪景
+        try {
+            const P = win.PxBase || window.PxBase, U = win.VN_UiSfx || window.VN_UiSfx;
+            if (P && U && U.storyShown && U.storyShown()) {
+                rootEl.classList.add('pxb-win', 'pxb-noir');
+                const tb = rootEl.querySelector('.jrnl-topbar-desk');
+                if (tb) tb.innerHTML = P.title('故事日誌', 'Story Journal');
+                if (P.keepNet) P.keepNet(rootEl);
+            }
+        } catch (e) {}
         const launchedAt = Date.now();
         try {
             const ro = new ResizeObserver(() => {
