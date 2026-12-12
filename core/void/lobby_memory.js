@@ -933,14 +933,7 @@
               '<video class="lmem-v" data-v="draw" playsinline preload="auto"></video>' +
             '</div>' +
             '<div class="lmem-vig"></div>' +
-            '<div class="lmem-pop lmem-choice"><div class="lmem-choice-row"><button type="button" class="lmem-btn breathe" data-act="self">問問自己的事</button><button type="button" class="lmem-btn breathe" data-act="pick">聽一段別人的往事</button></div>' +
-              '<div class="lmem-choice-row"><button type="button" class="lmem-link" data-act="shelf" hidden>看收過的牌</button><button type="button" class="lmem-link" data-act="later">改天吧</button></div></div>' +
-            '<div class="lmem-pop lmem-ask"><div class="lmem-pick-box"><p class="lmem-pick-title">想問自己什麼？</p>' +
-              '<textarea class="lmem-ask-in" rows="2" maxlength="200" placeholder="把想問的事寫在這裡"></textarea>' +
-              '<div class="lmem-pick-foot lmem-ask-foot"><button type="button" class="lmem-btn" data-act="self-go">就問這個</button><button type="button" class="lmem-link" data-act="back">返回</button></div></div></div>' +
             '<div class="lmem-pop lmem-shelf"><div class="lmem-pick-box"><p class="lmem-pick-title">收過的牌</p><div class="lmem-shelf-list"></div><div class="lmem-shelf-act"></div>' +
-              '<div class="lmem-pick-foot"><button type="button" class="lmem-link" data-act="back">返回</button></div></div></div>' +
-            '<div class="lmem-pop lmem-pick"><div class="lmem-pick-box"><p class="lmem-pick-title">想看誰的記憶？</p><div class="lmem-pick-list"></div><p class="lmem-pick-note" hidden></p>' +
               '<div class="lmem-pick-foot"><button type="button" class="lmem-link" data-act="back">返回</button></div></div></div>' +
             '<img class="lmem-plate" alt="">' +
             '<div class="lmem-slot">' +
@@ -953,13 +946,38 @@
             '<div class="lmem-corner"><button type="button" class="lmem-mini" data-act="skip" hidden>略過</button><button type="button" class="lmem-mini lmem-close" data-act="close" title="關閉">✕</button></div>' +
         '</div>';
     }
+    // 12-12 改版（小樣 參考資料/ZHIWEI_BAR_REDESIGN_LAB.html）：入口＝片頭字幕、選人＝一疊疊牌攤成扇形、寫問題＝一對引號中間一條線。
+    //   這幾層不放在影片框裡（框是滿版裁切的，直的手機只看得到中間那條），照整個窗排；沒在用時 visibility 藏（影片上面不准一直重畫）
+    function _layersHtml() {
+        return '<div class="lmem-layer lmem-choice">' +
+              '<div class="lmem-ent-shade"></div>' +
+              '<div class="lmem-ent-block"><span class="lmem-kick">ZIWEI · MEMORY BAR</span><p class="lmem-ent-q">今天，想聽什麼？</p>' +
+                '<button type="button" class="lmem-ch" data-act="self"><span class="no">01</span><span class="big">問問自己的事</span><span class="en">A QUESTION FOR YOURSELF</span></button>' +
+                '<button type="button" class="lmem-ch" data-act="pick"><span class="no">02</span><span class="big">聽一段別人的往事</span><span class="en">SOMEONE\'S PAST · THREE ACTS</span></button></div>' +
+              '<div class="lmem-ent-foot"><button type="button" class="lmem-link" data-act="shelf" hidden>收過的牌<b class="lmem-shelf-n"></b></button><button type="button" class="lmem-link" data-act="later">改天吧</button></div>' +
+            '</div>' +
+            '<div class="lmem-layer lmem-pick">' +
+              '<div class="lmem-pk-head"><p class="lmem-pk-ask">想看誰的記憶？</p><p class="lmem-pk-story"></p><p class="lmem-pick-note" hidden></p></div>' +
+              '<div class="lmem-decks"></div>' +
+              '<div class="lmem-pk-cap"><b></b><span></span></div>' +
+              '<div class="lmem-fan"></div>' +
+              '<div class="lmem-pk-pager" hidden><button type="button" data-act="pk-pg" data-d="-1" aria-label="上一疊">‹</button><span></span><button type="button" data-act="pk-pg" data-d="1" aria-label="下一疊">›</button></div>' +
+              '<button type="button" class="lmem-link lmem-pk-back" data-act="back">返回</button>' +
+              '<div class="lmem-dim" data-act="pk-put"></div><div class="lmem-focus"></div>' +
+            '</div>' +
+            '<div class="lmem-layer lmem-ask"><div class="lmem-qw"><span class="lmem-kick">A QUESTION FOR YOURSELF</span><p class="lmem-qw-t">想問自己什麼？</p>' +
+              '<div class="lmem-qw-ln"><span>「</span><textarea class="lmem-ask-in" rows="2" maxlength="200" placeholder="把想問的事寫在這裡"></textarea><span>」</span></div>' +
+              '<div class="lmem-qw-bt"><button type="button" class="lmem-link" data-act="back">返回</button><button type="button" class="lmem-go" data-act="self-go">就問這個</button></div></div>' +
+            '</div>';
+    }
 
     function _mount() {
         const vnPanel = document.getElementById('aurelia-vn-panel');
         const host = (vnPanel && vnPanel.parentElement) || document.querySelector('#aurelia-phone-screen') || document.body;
         const root = document.createElement('div');
         root.className = 'lmem';
-        root.innerHTML = _html() + _tarotLayer();
+        root.innerHTML = _html() + _layersHtml() + _tarotLayer();
+        root.style.setProperty('--back', "url('" + A.back + "')");
         host.appendChild(root);
         const q = (s) => root.querySelector(s);
         const v = { ask: q('[data-v="ask"]'), wait: q('[data-v="wait"]'), draw: q('[data-v="draw"]') };
@@ -976,6 +994,8 @@
         R.volTimer = setInterval(() => { if (R) R.bgm.volume = Math.max(0, Math.min(1, R.bgm.volume + (R.bgmGoal - R.bgm.volume) * .15)); }, 50);
         root.addEventListener('click', _onClick);
         _bindCard();
+        _bindPick();
+        _bindSelf();
     }
     function open() {
         if (R) return;
@@ -991,7 +1011,7 @@
         };
         Object.values(R.ready).forEach(p => p.catch(() => {}));
         // 這個故事收過的牌：有才露出「看收過的牌」
-        _migrateDraws(R.sid).then(() => _loadDraws()).then(list => { if (!R || R.tok !== tok) return; R.draws = list.map(_norm).reverse(); R.q('[data-act="shelf"]').hidden = !R.draws.length; });
+        _migrateDraws(R.sid).then(() => _loadDraws()).then(list => { if (!R || R.tok !== tok) return; R.draws = list.map(_norm).reverse(); _shelfLink(); });
         Promise.all([set(v.ask, _vid(A.ask)), set(R.askVoice, _aud(A.askVoice)), set(R.bgm, _aud(A.bgm)), _seen()])
             .then(r => { if (R && R.tok === tok) { R.seen = r[3]; _toAsk(); } })
             .catch(e => {
@@ -1042,24 +1062,31 @@
         _later(() => { if (R.step === 'wait') R.q('.lmem-vig').classList.add('on'); }, 900);
         _later(() => { if (R.step === 'wait') R.q('.lmem-choice').classList.add('on'); }, 1800);
     }
+    function _shelfLink() {
+        const b = R.q('[data-act="shelf"]'); if (!b) return;
+        const n = (R.draws || []).length;
+        b.hidden = !n; R.q('.lmem-shelf-n').textContent = n ? String(n) : '';
+    }
     async function _toPick() {
         if (R.step !== 'wait') return;
         R.step = 'pick';
         R.q('.lmem-choice').classList.remove('on');
-        const list = R.q('.lmem-pick-list');
-        list.innerHTML = '<div class="lmem-pick-empty">……</div>';
+        R.pkStory = null; R.pkPage = 0; R.groups = null; R.pkGroups = null;
+        _pkPut();
+        R.q('.lmem-decks').innerHTML = ''; R.q('.lmem-fan').innerHTML = ''; R.q('.lmem-pk-story').textContent = ''; R.q('.lmem-pk-pager').hidden = true;
         R.q('.lmem-pick').classList.add('on');
-        _pickNote('');
+        _pickNote('……');
         const tok = R.tok;
         const groups = await _people();
         if (!R || R.tok !== tok || R.step !== 'pick') return;
         if (!_flat(groups).length) {
-            list.innerHTML = '<div class="lmem-pick-empty">這個故事裡還沒有認識的人。<br>先去故事裡走一走，回來再看吧。</div>';
+            _pickNote('這個故事裡還沒有認識的人。先去故事裡走一走，回來再看吧。');
             return;
         }
         try { await _attachPasts(groups); } catch (e) { console.warn('[LobbyMemory] 往事線索沒讀到', e); }
         if (!R || R.tok !== tok || R.step !== 'pick') return;
         R.groups = groups;
+        _pickNote('');
         _renderPick();
         // 舊故事第一次打開：補一次往事線索（好幾個故事併一通副模型）
         const need = _fillNeed(groups);
@@ -1071,33 +1098,105 @@
         if (!R || R.tok !== tok) return;
         R.filling = false;
         if (R.step !== 'pick') return;
+        R.pkStory = null;
+        _pkPut();
         _renderPick();
         _pickNote(err ? '翻不到你們過去的事（' + err + '），晚點再來看看。' : '');
     }
-    // 名單：每個故事裡抽得了的排前面，沒線索的變灰排後面（R.people 照畫出來的順序，data-i 對得上）
+    // 選人（12-12 改版）：每個故事是一疊牌（電腦在左邊一直排、手機在扇形上面一排），點哪疊就把那疊的人攤成扇形；
+    //   抽得了的排前面、沒線索的蓋著排後面。R.people 收全部的人，牌上 data-i 對得上
+    const STORY_NO = ['壹', '貳', '參', '肆', '伍', '陸', '柒', '捌', '玖', '拾'];
+    const FAN_MAX = 16;   // 一次攤幾張（再多就翻下一疊，扇形太擠名字看不到）
+    const _fresh = (p) => !!(p && p.fresh && p.fresh.length);
+    const _gTitle = (g) => g.story || (g.here ? '這個故事' : '別的故事');
     function _renderPick() {
         const people = [];
-        R.q('.lmem-pick-list').innerHTML = R.groups.map(g => {
-            const list = g.list.filter(p => p.fresh && p.fresh.length).concat(g.list.filter(p => !(p.fresh && p.fresh.length)));
-            return '<p class="lmem-pick-group">' + (g.here ? '這個故事' + (g.story ? '・《' + esc(g.story) + '》' : '') : '《' + esc(g.story || '別的故事') + '》') + '</p>' +
-                list.map(p => {
-                    const off = !(p.fresh && p.fresh.length);
-                    const why = !off ? '' : (p.pasts && p.pasts.length) ? '他讓你看見的過去都翻過了' : '還不熟';
-                    return '<button type="button" class="lmem-who' + (off ? ' off' : '') + '" data-i="' + (people.push(p) - 1) + '"><b>' + esc(p.name) + '</b>' +
-                        (p.hook ? '<span>' + esc(p.hook) + '</span>' : '') + (off ? '<em>' + why + '</em>' : '') + '</button>';
-                }).join('');
-        }).join('');
+        R.pkGroups = R.groups.map(g => ({ g, list: g.list.filter(_fresh).concat(g.list.filter(p => !_fresh(p))).map(p => ({ p, i: people.push(p) - 1 })) }));
         R.people = people;
+        if (R.pkStory == null || !R.pkGroups[R.pkStory]) {
+            const k = R.pkGroups.findIndex(x => x.list.some(o => _fresh(o.p)));
+            R.pkStory = k < 0 ? 0 : k; R.pkPage = 0;
+        }
+        R.q('.lmem-decks').innerHTML = R.pkGroups.map((x, k) => {
+            const n = x.list.filter(o => _fresh(o.p)).length;
+            return '<button type="button" class="lmem-deck' + (k === R.pkStory ? ' on' : '') + '" data-act="pk-deck" data-k="' + k + '">' +
+                '<span class="stk"><span></span><span></span><span></span></span>' +
+                '<span class="dl"><i>' + (STORY_NO[k] || String(k + 1)) + '</i><b>' + esc(_gTitle(x.g)) + '</b><em>' + (n ? n + ' 段可以聽' : '還沒有能聽的') + '</em></span></button>';
+        }).join('');
+        _paintFan(true);
     }
+    function _paintFan(deal) {
+        const x = R.pkGroups && R.pkGroups[R.pkStory];
+        const all = x ? x.list : [];
+        const pages = Math.max(1, Math.ceil(all.length / FAN_MAX));
+        R.pkPage = Math.max(0, Math.min(R.pkPage || 0, pages - 1));
+        const list = all.slice(R.pkPage * FAN_MAX, R.pkPage * FAN_MAX + FAN_MAX);
+        R.q('.lmem-pk-story').textContent = x ? (x.g.here ? '這個故事・' : '') + '《' + _gTitle(x.g) + '》' : '';
+        const pg = R.q('.lmem-pk-pager');
+        pg.hidden = pages < 2;
+        if (pages > 1) {
+            pg.querySelector('span').textContent = '第 ' + (R.pkPage + 1) + ' 疊／共 ' + pages + ' 疊';
+            pg.querySelector('[data-d="-1"]').disabled = !R.pkPage; pg.querySelector('[data-d="1"]').disabled = R.pkPage >= pages - 1;
+        }
+        // 扇形：牌繞著畫面下方很遠的一點轉開（半徑、牌寬跟 CSS 的 .lmem-fan 同一組數）；
+        //   相鄰兩張疊太多＝dense：左邊那張壓右邊、名字靠右，每張露出來的就是名字那一欄
+        const W = R.root.clientWidth || 1, H = R.root.clientHeight || 1, tall = H >= W;
+        const n = list.length, step = Math.min(6, (tall ? 34 : 40) / Math.max(1, n - 1));
+        const rad = tall ? H * .6 : H * 1.2, cw = tall ? Math.min(H * .1, W * .21) : H * .11;
+        const fan = R.q('.lmem-fan');
+        fan.classList.toggle('dense', rad * step * Math.PI / 180 < cw * .75);
+        fan.innerHTML = list.map((o, k) => _ncHtml(o.p, o.i, k, (k - (n - 1) / 2) * step)).join('');
+        R.q('.lmem-pk-cap').classList.remove('on');
+        if (deal) { fan.classList.remove('deal'); void fan.offsetWidth; fan.classList.add('deal'); }
+    }
+    function _offWhy(p) { return p.pasts && p.pasts.length ? '都翻過了' : '還不熟'; }
+    function _ncHtml(p, i, k, a) {
+        const off = !_fresh(p);
+        return '<button type="button" class="lmem-nc' + (off ? ' off' : '') + '" data-act="pk-card" data-i="' + i + '" style="--k:' + k + ';--a:' + a.toFixed(2) + 'deg">' +
+            '<span class="nm">' + esc(p.name) + '</span>' + (p.hook ? '<span class="hk">' + esc(p.hook) + '</span>' : '') +
+            (off ? '<span class="off-tag">' + _offWhy(p) + '</span>' : '') + '</button>';
+    }
+    // 滑過哪張：扇形上面浮出他的名字（滑鼠才有；手機點了直接放大那張）
+    function _bindPick() {
+        const fan = R.q('.lmem-fan'), cap = R.q('.lmem-pk-cap');
+        fan.addEventListener('pointerover', (e) => {
+            if (e.pointerType === 'touch' || !R) return;
+            const el = e.target.closest('.lmem-nc'); const p = el && R.people && R.people[+el.dataset.i]; if (!p) return;
+            cap.querySelector('b').textContent = p.name;
+            cap.querySelector('span').textContent = _fresh(p) ? (p.hook || '') : _offWhy(p);
+            cap.classList.add('on');
+        });
+        fan.addEventListener('pointerleave', () => cap.classList.remove('on'));
+    }
+    // 點一張：那張從原位飛到正中間放大，下面「就是這張／放回去」；沒線索的那張紫薇說為什麼
+    function _pkFocus(i, el) {
+        const p = R.people && R.people[i];
+        if (!p || R.step !== 'pick') return;
+        if (R.filling && !_fresh(p)) { _pickOff(p); return; }
+        const off = !_fresh(p);
+        const why = !off ? '' : p.pasts && p.pasts.length ? '「他讓你看見的過去，我都翻過了。再多相處一陣子吧。」' : '「你們還不夠熟，我翻不到' + esc(p.name) + '的過去。」';
+        const f = R.q('.lmem-focus');
+        f.innerHTML = '<div class="lmem-nc big' + (off ? ' dimmed' : '') + '"><span class="nm">' + esc(p.name) + '</span>' + (p.hook ? '<span class="hk">' + esc(p.hook) + '</span>' : '') + '</div>' +
+            (off ? '<p class="lmem-focus-why">' + why + '</p><div class="lmem-focus-acts"><button type="button" class="lmem-go" data-act="pk-put">放回去</button></div>'
+                 : '<div class="lmem-focus-acts"><button type="button" class="lmem-go" data-act="pk-go" data-i="' + i + '">就是這張</button><button type="button" class="lmem-link" data-act="pk-put">放回去</button></div>');
+        R.q('.lmem-pick').classList.add('focus');
+        R.q('.lmem-pk-cap').classList.remove('on');
+        const nc = f.querySelector('.lmem-nc');
+        try {
+            const a = el.getBoundingClientRect(), b = nc.getBoundingClientRect();
+            if (a.width && b.width) nc.animate([{ transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + (a.width / b.width) + ')' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' });
+        } catch (e) {}
+    }
+    function _pkPut() { const k = R && R.q('.lmem-pick'); if (k) k.classList.remove('focus'); }
     function _pickNote(t) { const n = R && R.q('.lmem-pick-note'); if (n) { n.textContent = t; n.hidden = !t; } }
-    // 點到灰的：紫薇說為什麼抽不了
+    // 補線索補到一半點到灰的：紫薇說等一下
     function _pickOff(p) {
         if (R.filling) { _pickNote('等我一下，還在翻。'); return; }
         _pickNote(p.pasts && p.pasts.length ? '「他讓你看見的過去，我都翻過了。再多相處一陣子吧。」' : '「你們還不夠熟，我翻不到' + p.name + '的過去。」');
     }
     function _backToWait() {
         R.step = 'wait';
-        R.q('.lmem-pick').classList.remove('on'); R.q('.lmem-shelf').classList.remove('on'); R.q('.lmem-ask').classList.remove('on');
+        _pkPut(); R.q('.lmem-pick').classList.remove('on'); R.q('.lmem-shelf').classList.remove('on'); R.q('.lmem-ask').classList.remove('on');
         _later(() => { if (R.step === 'wait') R.q('.lmem-choice').classList.add('on'); }, 300);
     }
     // ── 展示櫃：這個故事收過的牌（一段回憶一張）。演完的「再走一次」、走到一半的「接著走」，都不叫模型重寫已經有的幕 ──
@@ -1143,7 +1242,7 @@
         }).catch(e => console.warn('[LobbyMemory] 牌沒丟掉', e)));
         if (!R || R.tok !== tok) return;
         R.draws = R.draws.filter(x => x.id !== d.id);
-        R.q('[data-act="shelf"]').hidden = !R.draws.length;
+        _shelfLink();
         if (!R.draws.length) { _backToWait(); return; }
         R.step = 'wait'; _toShelf();
     }
@@ -1170,7 +1269,7 @@
     }
     function _startDraw(person) {
         R.step = 'draw'; R.result = null; R.failed = null;
-        R.q('.lmem-pick').classList.remove('on'); R.q('.lmem-vig').classList.remove('on');
+        _pkPut(); R.q('.lmem-pick').classList.remove('on'); R.q('.lmem-vig').classList.remove('on');
         R.v.draw.currentTime = 0; const p = R.v.draw.play(); if (p && p.catch) p.catch(() => {});
         _show('draw'); R.bgmGoal = BGM.duck;
         _later(() => { R.v.wait.pause(); }, 450);
@@ -1213,23 +1312,32 @@
     //   問題 → 紫薇挑牌陣（一通）→ 扇形牌堆挑牌 → 翻開 → 解讀（一通）→ 追問（一問一通）／她提議時補抽一張（一通）
     //   畫面在 .lmem-tarot：橫的螢幕疊在影片上（人在上面、牌擺在吧檯上）；直的螢幕影片靠上、牌和解讀放在影片下面
     const FAN = 22;   // 扇形攤開幾張（整副洗過，從最上面攤）
+    // 12-12 改版：寫問題＝一對引號中間一條線（.lmem-ask）→ 抽牌＝只剩牌陣和那句問題 → 解讀＝牌放吧檯中間、牌義寫在旁邊，
+    //   問題變成吧檯角落一張紙條（點了再寫一句＝追問），紫薇的話像字幕一句一句出、點一下換下一句。沒有聊天框。
     function _tarotLayer() {
-        return '<div class="lmem-tarot" style="--back:url(' + A.back + ')">' +
-            '<p class="lmem-tt-note"></p>' +
+        return '<div class="lmem-tarot">' +
+            '<p class="lmem-tt-note"><span class="t"></span><small class="q"></small></p>' +
             '<div class="lmem-tt-slots"></div>' +
+            '<div class="lmem-tt-side"><b class="nm"></b><span class="en"></span><span class="kw"></span></div>' +
             '<div class="lmem-tt-fan"></div>' +
-            '<div class="lmem-tt-act"><button type="button" class="lmem-btn breathe" data-act="self-flip">翻開</button></div>' +
-            '<div class="lmem-read"><div class="lmem-read-log"></div>' +
-              '<div class="lmem-read-in"><input type="text" maxlength="200" placeholder="還想問什麼？"><button type="button" class="lmem-mini" data-act="self-ask">問</button></div>' +
-              '<div class="lmem-read-foot"><button type="button" class="lmem-link" data-act="self-again">再問一個問題</button><button type="button" class="lmem-link" data-act="close">收起來</button></div>' +
-            '</div>' +
+            '<div class="lmem-tt-act"><button type="button" class="lmem-go" data-act="self-flip">翻開</button></div>' +
+            '<div class="lmem-note" data-act="self-note"><div class="lmem-note-lines"></div><div class="lmem-note-pen">✎ 再寫一句</div>' +
+              '<div class="lmem-note-edit"><textarea maxlength="200" rows="2" placeholder="還想問什麼，寫在這裡"></textarea>' +
+              '<div class="lmem-note-go"><button type="button" data-act="self-note-x">算了</button><button type="button" data-act="self-ask">交給紫薇 →</button></div></div></div>' +
+            '<div class="lmem-say" data-act="self-next"><span class="t"></span><span class="more">▼</span></div>' +
+            '<div class="lmem-outs"><button type="button" class="lmem-link" data-act="self-note">在紙條上再寫一句</button><button type="button" class="lmem-link" data-act="self-more" hidden>再抽一張</button>' +
+              '<button type="button" class="lmem-link" data-act="self-again">再問一個問題</button><button type="button" class="lmem-link" data-act="close">收起來</button></div>' +
         '</div>';
     }
     const _T = () => win.OS_TAROT || window.OS_TAROT;
-    function _rich(t) {   // 紫薇（模型）寫的字：照格式顯示、什麼都不准跑
-        const U = win.AUI || window.AUI;
-        const h = String(t == null ? '' : t).replace(/\n/g, '<br>');
-        return U && U.safeHtml ? U.safeHtml(h) : esc(t).replace(/\n/g, '<br>');
+    function _bindSelf() {
+        const ta = R.q('.lmem-ask-in');
+        ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); _selfGo(); } });
+        const nt = R.q('.lmem-note-edit textarea');
+        nt.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); _selfAsk(); }
+            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _noteClose(); }
+        });
     }
     function _toSelf() {
         if (R.step !== 'wait') return;
@@ -1241,12 +1349,7 @@
         R.step = 'self-ask';
         R.q('.lmem-choice').classList.remove('on');
         R.q('.lmem-ask').classList.add('on');
-        const ta = R.q('.lmem-ask-in');
-        if (!ta.dataset.bound) {
-            ta.dataset.bound = '1';
-            ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); _selfGo(); } });
-        }
-        _later(() => { try { ta.focus({ preventScroll: true }); } catch (e) {} }, 500);
+        _later(() => { try { R.q('.lmem-ask-in').focus({ preventScroll: true }); } catch (e) {} }, 500);
     }
     function _selfGo() {
         if (R.step !== 'self-ask') return;
@@ -1258,12 +1361,13 @@
         R.q('.lmem-vig').classList.add('deep');
         R.root.classList.add('self');
         const note = R.q('.lmem-tt-note');
-        note.textContent = '……'; note.classList.add('on');
+        note.querySelector('.t').textContent = '……'; note.querySelector('.q').textContent = '「' + q + '」';
+        note.classList.add('on');
         const tok = R.tok;
         _T().pickSpread(q).then(p => {
             if (!R || R.tok !== tok || R.step !== 'self-spread') return;
-            R.self = { sess: _T().session(q, p.spread), deck: _T().newDeck(), cards: [], need: p.spread.count, busy: false };
-            note.textContent = p.note || (p.spread.name + '，' + p.spread.count + '張。');
+            R.self = { sess: _T().session(q, p.spread), deck: _T().newDeck(), cards: [], need: p.spread.count, busy: false, lines: [q], say: null, more: false };
+            note.querySelector('.t').textContent = p.note || (p.spread.name + '，' + p.spread.count + '張。');
             _laySlots(p.spread.positions);
             _layFan();
             R.step = 'self-pick';
@@ -1304,7 +1408,7 @@
         R.q('.lmem-tt-fan').classList.remove('on');
         if (R.step === 'self-pick1') {
             R.step = 'self-flip';
-            _later(() => { slot.classList.add('up'); _later(() => _selfAddRead(card), 900); }, 500);
+            _later(() => { slot.classList.add('up'); _sfx(R.flip, true); _later(() => _selfAddRead(card), 900); }, 500);
             return;
         }
         R.step = 'self-ready';
@@ -1314,79 +1418,125 @@
         if (R.step !== 'self-ready') return;
         R.step = 'self-flip';
         R.q('.lmem-tt-act').classList.remove('on');
+        R.q('.lmem-tt-note').classList.remove('on');
+        R.root.classList.add('reading');   // 牌先移到吧檯中間放大，再一張一張翻
         const slots = [...R.q('.lmem-tt-slots').children];
         slots.forEach((el, i) => _later(() => {
             el.classList.add('up');
             _sfx(R.flip, true);
             if (i === 0) try { R.chime.currentTime = 0; R.chime.play().catch(() => {}); } catch (e) {}
-        }, i * 520));
-        _later(() => _selfRead(), slots.length * 520 + 700);
+        }, 600 + i * 520));
+        _later(() => _selfRead(), 600 + slots.length * 520 + 600);
     }
-    function _logAdd(cls, html) {
-        const log = R.q('.lmem-read-log');
-        const d = document.createElement('div');
-        d.className = 'lmem-rl ' + cls;
-        d.innerHTML = html;
-        log.appendChild(d);
-        log.scrollTop = log.scrollHeight;
-        return d;
+    // 牌旁邊那欄（只有一張的時候）：牌名、英文、正逆位、牌義兩三個詞
+    function _side() {
+        const S = R.self, T = _T(), one = S.cards.length === 1;
+        R.root.classList.toggle('one', one);
+        if (!one) return;
+        const c = S.cards[0];
+        const box = R.q('.lmem-tt-side');
+        box.querySelector('.nm').textContent = T.zhName(c);
+        box.querySelector('.en').textContent = (T.enName ? T.enName(c) + ' · ' : '') + (c.isReversed ? '逆位' : '正位');
+        const kw = T.meaningOf ? String(T.meaningOf(c) || '').split(/[、，,]/).map(x => x.trim()).filter(Boolean).slice(0, 3) : [];
+        box.querySelector('.kw').innerHTML = kw.map(k => '<span>' + esc(k) + '</span>').join('');
     }
-    // 叫模型解讀／追問／補抽都走這支：紫薇那塊先出「……」，字邊寫邊出來；她提議補抽＝下面多一顆「抽一張」
-    function _selfTalk(job) {
-        const S = R.self, tok = R.tok;
-        S.busy = true;
-        const box = _logAdd('zw', '<span class="lmem-rl-wait">……</span>');
-        const log = R.q('.lmem-read-log');
-        const onText = (t) => { if (!R || R.tok !== tok || !t) return; box.innerHTML = _rich(t); log.scrollTop = log.scrollHeight; };
-        return job(onText).then(res => {
-            if (!R || R.tok !== tok) return;
-            box.innerHTML = _rich(res.text || '……');
-            if (res.more) _logAdd('more', '<button type="button" class="lmem-btn" data-act="self-more">抽一張</button>');
-            log.scrollTop = log.scrollHeight;
-        }).catch(e => {
-            console.warn('[LobbyMemory] 紫薇沒讀出來', e);
-            if (!R || R.tok !== tok) return;
-            box.innerHTML = '<span class="lmem-rl-err">牌面今天有點模糊……再問一次看看。</span>';
-        }).finally(() => { if (R && R.tok === tok && R.self === S) S.busy = false; });
+    function _noteLines() {
+        const S = R.self; if (!S) return;
+        R.q('.lmem-note-lines').innerHTML = S.lines.slice(-3).map((t, i, a) => '<div class="ln' + (i < a.length - 1 ? ' old' : '') + '">' + esc(t) + '</div>').join('');
     }
     function _selfRead() {
         const S = R.self; if (!S) return;
         R.step = 'self-read';
         R.root.classList.add('reading');
-        R.q('.lmem-tt-note').classList.remove('on');
-        _logAdd('you', esc(S.sess.question));
-        _bindReadInput();
+        _side(); _noteLines();
         _selfTalk((onText) => _T().read(S.sess, S.cards, onText));
     }
-    function _bindReadInput() {
-        const inp = R.q('.lmem-read-in input');
-        if (inp.dataset.bound) return;
-        inp.dataset.bound = '1';
-        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); _selfAsk(); } });
+    // 紫薇的話：模型寫的字拆成一句一句，當字幕出；寫到一半也照樣先出第一句
+    function _plain(t) {
+        const d = document.createElement('div');
+        d.innerHTML = _rich(t).replace(/<br\s*\/?>/gi, '\n');
+        return (d.textContent || '').replace(/\*\*|__|^#+\s*/gm, '').replace(/[ \t]+/g, ' ').trim();
     }
+    function _sents(t) {
+        const out = [];
+        (_plain(t).match(/[^。！？!?\n]+[。！？!?」』）)…～~]*/g) || []).map(x => x.trim()).filter(Boolean).forEach(x => {
+            if (out.length && (x.length < 4 || /^[」』）)]/.test(x))) out[out.length - 1] += x; else out.push(x);
+        });
+        return out;
+    }
+    function _rich(t) {   // 紫薇（模型）寫的字：照格式讀、什麼都不准跑
+        const U = win.AUI || window.AUI;
+        const h = String(t == null ? '' : t).replace(/\n/g, '<br>');
+        return U && U.safeHtml ? U.safeHtml(h) : esc(t).replace(/\n/g, '<br>');
+    }
+    function _paintSay() {
+        const S = R.self, say = S && S.say, box = R.q('.lmem-say');
+        if (!say) { box.classList.remove('on'); R.root.classList.remove('said'); return; }
+        const ss = _sents(say.text);
+        say.i = Math.max(0, Math.min(say.i, ss.length - 1));
+        box.querySelector('.t').textContent = ss.length ? ss[say.i] : '……';
+        const last = say.i >= ss.length - 1;
+        box.classList.toggle('more', !last);
+        box.classList.toggle('err', !!say.err);
+        box.classList.add('on');
+        R.root.classList.toggle('said', !!say.done && last);
+        R.q('.lmem-outs [data-act="self-more"]').hidden = !S.more;
+    }
+    function _sayNext() {
+        const S = R.self, say = S && S.say; if (!say) return;
+        if (say.i < _sents(say.text).length - 1) { say.i++; _paintSay(); }
+    }
+    // 叫模型解讀／追問／補抽都走這支：字幕先出「……」，字邊寫邊出；她提議補抽＝下面多一個「再抽一張」
+    function _selfTalk(job) {
+        const S = R.self, tok = R.tok;
+        S.busy = true; S.more = false;
+        S.say = { text: '', i: 0, done: false, err: false };
+        _paintSay();
+        const onText = (t) => { if (!R || R.tok !== tok || R.self !== S || !t) return; S.say.text = t; _paintSay(); };
+        return job(onText).then(res => {
+            if (!R || R.tok !== tok || R.self !== S) return;
+            S.say.text = res.text || '……'; S.say.done = true; S.more = !!res.more;
+            _paintSay();
+        }).catch(e => {
+            console.warn('[LobbyMemory] 紫薇沒讀出來', e);
+            if (!R || R.tok !== tok || R.self !== S) return;
+            S.say = { text: '牌面今天有點模糊……再問一次看看。', i: 0, done: true, err: true };
+            _paintSay();
+        }).finally(() => { if (R && R.tok === tok && R.self === S) S.busy = false; });
+    }
+    // 追問：點紙條（或下面「在紙條上再寫一句」）＝紙條拿到正中間寫一句，交給紫薇
+    function _noteOpen() {
+        const S = R.self;
+        if (!S || R.step !== 'self-read' || S.busy) return;
+        const n = R.q('.lmem-note'); if (n.classList.contains('big')) return;
+        n.classList.add('big'); R.root.classList.add('noting');
+        const ta = n.querySelector('textarea'); ta.value = '';
+        _later(() => { try { ta.focus({ preventScroll: true }); } catch (e) {} }, 450);
+    }
+    function _noteClose() { if (!R) return; R.q('.lmem-note').classList.remove('big'); R.root.classList.remove('noting'); }
     function _selfAsk() {
         const S = R.self;
         if (!S || R.step !== 'self-read' || S.busy) return;
-        const inp = R.q('.lmem-read-in input');
-        const t = inp.value.trim(); if (!t) return;
-        inp.value = '';
-        _logAdd('you', esc(t));
+        const ta = R.q('.lmem-note-edit textarea');
+        const t = ta.value.trim();
+        if (!t) { ta.classList.remove('nudge'); void ta.offsetWidth; ta.classList.add('nudge'); return; }
+        S.lines.push(t); _noteLines(); _noteClose();
         _selfTalk((onText) => _T().ask(S.sess, t, onText));
     }
     // 她提議補抽：扇形再攤一次（已經攤開的牌不在裡面），多一格「補抽」，抽了直接翻、紫薇讀那一張
     function _selfMore() {
         const S = R.self;
-        if (!S || R.step !== 'self-read' || S.busy) return;
-        R.q('.lmem-read-log').querySelectorAll('.lmem-rl.more').forEach(x => x.remove());
+        if (!S || R.step !== 'self-read' || S.busy || !S.more) return;
+        S.more = false; S.say = null; _paintSay(); _noteClose();
         R.step = 'self-pick1';
-        R.root.classList.remove('reading');
+        R.root.classList.remove('reading', 'one');
         const box = R.q('.lmem-tt-slots');
         box.insertAdjacentHTML('beforeend', _slotHtml('補抽'));
         R.q('.lmem-tarot').style.setProperty('--n', String(box.children.length));
         S.need = S.cards.length + 1;
         const used = new Set(S.cards.map(c => c.id));
         S.deck = _T().newDeck().filter(c => !used.has(c.id));
-        const note = R.q('.lmem-tt-note'); note.textContent = '再抽一張。'; note.classList.add('on');
+        const note = R.q('.lmem-tt-note'); note.querySelector('.t').textContent = '再抽一張。'; note.querySelector('.q').textContent = '「' + S.lines[0] + '」'; note.classList.add('on');
         _layFan();
     }
     function _selfAddRead(card) {
@@ -1394,16 +1544,17 @@
         R.step = 'self-read';
         R.root.classList.add('reading');
         R.q('.lmem-tt-note').classList.remove('on');
-        _logAdd('you', '補抽：' + esc(_T().zhName(card) + (card.isReversed ? '・逆位' : '')));
+        _side(); _noteLines();
         _selfTalk((onText) => _T().addCard(S.sess, card, onText));
     }
     // 再問一個問題：桌面收乾淨，回到寫問題那格
     function _selfAgain() {
         if (!R.self || R.self.busy) return;
         R.self = null;
-        R.root.classList.remove('reading', 'self');
+        R.root.classList.remove('reading', 'self', 'one', 'said', 'noting');
         R.q('.lmem-tt-slots').innerHTML = ''; R.q('.lmem-tt-fan').innerHTML = ''; R.q('.lmem-tt-fan').classList.remove('on');
-        R.q('.lmem-read-log').innerHTML = ''; R.q('.lmem-tt-note').classList.remove('on'); R.q('.lmem-tt-act').classList.remove('on');
+        R.q('.lmem-tt-note').classList.remove('on'); R.q('.lmem-tt-act').classList.remove('on');
+        R.q('.lmem-say').classList.remove('on'); _noteClose();
         R.q('.lmem-vig').classList.remove('deep');
         R.q('.lmem-ask-in').value = '';
         R.step = 'wait';
@@ -1838,9 +1989,8 @@
         if (R.step === 'epi' && !e.target.closest('[data-act="close"]')) { _stow(); return; }
         const fc = e.target.closest('.lmem-fc');
         if (fc) { _selfPick(fc); return; }
-        const b = e.target.closest('[data-act], .lmem-who, .lmem-keep');
+        const b = e.target.closest('[data-act], .lmem-keep');
         if (!b) return;
-        if (b.classList.contains('lmem-who')) { const p = R.people && R.people[+b.dataset.i]; if (p && R.step === 'pick') { if (p.fresh && p.fresh.length) _toDraw(p); else _pickOff(p); } return; }
         if (b.classList.contains('lmem-keep')) { if (R.step === 'shelf') _shelfPick(+b.dataset.i); return; }
         const act = b.dataset.act;
         if (act === 'self') _toSelf();
@@ -1849,6 +1999,14 @@
         else if (act === 'self-ask') _selfAsk();
         else if (act === 'self-more') _selfMore();
         else if (act === 'self-again') _selfAgain();
+        else if (act === 'self-note') _noteOpen();
+        else if (act === 'self-note-x') _noteClose();
+        else if (act === 'self-next') _sayNext();
+        else if (act === 'pk-deck') { if (R.step === 'pick' && R.pkGroups) { R.pkStory = +b.dataset.k; R.pkPage = 0; _pkPut(); _renderPick(); } }
+        else if (act === 'pk-pg') { if (R.step === 'pick' && !b.disabled) { R.pkPage += +b.dataset.d; _paintFan(true); } }
+        else if (act === 'pk-card') _pkFocus(+b.dataset.i, b);
+        else if (act === 'pk-put') _pkPut();
+        else if (act === 'pk-go') { const p = R.people && R.people[+b.dataset.i]; if (p && _fresh(p) && R.step === 'pick') _toDraw(p); }
         else if (act === 'pick') _toPick();
         else if (act === 'shelf') _toShelf();
         else if (act === 'replay' || act === 'resume') _fromShelf(act);

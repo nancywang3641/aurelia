@@ -12,7 +12,8 @@
     font-family: 'Noto Serif TC', 'PMingLiU', serif; color: #f1dfb8;
     -webkit-user-select: none; user-select: none;
 }
-.lmem-frame { position: relative; width: min(100%, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+/* 12-12 起影片框滿版（cover）：框還是 16:9、比窗大就裁掉兩邊或上下，框裡用百分比定位的真牌照樣對得上；直的手機剛好裁到紫薇那一條 */
+.lmem-frame { position: relative; flex: none; width: max(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
 .lmem { container-type: size; }
 .lmem-frame video, .lmem-plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .lmem-cam { position: absolute; inset: 0; opacity: .996; }
@@ -60,32 +61,15 @@
 }
 .lmem-link:hover { color: rgba(241,223,184,.9); }
 
-/* 選人：想看誰的記憶 */
-.lmem-pick, .lmem-shelf { top: 50%; transform: translateY(-46%); }
-.lmem-pick.on, .lmem-shelf.on { transform: translateY(-50%); }
+/* 展示櫃那格（選人、寫問題 12-12 起改走 .lmem-layer，見檔尾） */
+.lmem-shelf { top: 50%; transform: translateY(-46%); }
+.lmem-shelf.on { transform: translateY(-50%); }
 .lmem-pick-box {
-    width: min(78%, 620px); max-height: 70cqh; overflow-y: auto; padding: 18px 20px 14px; border-radius: 14px;
+    width: min(78cqw, 620px); max-height: 70cqh; overflow-y: auto; padding: 18px 20px 14px; border-radius: 14px;
     background: linear-gradient(180deg, rgba(26,16,20,.9), rgba(12,8,14,.94)); border: 1px solid rgba(230,200,138,.45);
     box-shadow: 0 18px 60px rgba(0,0,0,.6);
 }
 .lmem-pick-title { text-align: center; font-size: clamp(14px, 1.6cqw, 20px); letter-spacing: .3em; margin: 0 0 14px; color: #f6e6c2; }
-.lmem-pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px; }
-.lmem-who {
-    appearance: none; cursor: pointer; text-align: left; font: inherit; color: #f1dfb8; padding: 10px 12px; border-radius: 10px;
-    background: rgba(255,236,200,.05); border: 1px solid rgba(230,200,138,.25); transition: border-color .2s, background .2s;
-}
-.lmem-who:hover { border-color: rgba(230,200,138,.8); background: rgba(255,236,200,.1); }
-.lmem-who b { display: block; font-size: 15px; font-weight: 600; }
-.lmem-who span { display: block; margin-top: 3px; font-size: 12px; color: rgba(241,223,184,.6); line-height: 1.4; }
-/* 選人：按故事分組（11-26 起跨故事，這個故事排第一） */
-.lmem-pick-group { grid-column: 1 / -1; margin: 6px 0 0; padding-bottom: 4px; font-size: 13px; letter-spacing: .2em; color: rgba(230,200,138,.75); border-bottom: 1px solid rgba(230,200,138,.18); }
-.lmem-pick-group:first-child { margin-top: 0; }
-/* 沒往事線索的人（11-26）：還不熟／過去都翻過了，灰掉、點了紫薇說為什麼 */
-.lmem-who.off { opacity: .42; cursor: default; }
-.lmem-who.off:hover { border-color: rgba(230,200,138,.25); background: rgba(255,236,200,.05); }
-.lmem-who em { display: block; margin-top: 4px; font-size: 11px; font-style: normal; letter-spacing: .1em; color: rgba(241,223,184,.55); }
-.lmem-pick-note { margin: 12px 0 0; text-align: center; font-size: 13px; line-height: 1.7; color: rgba(246,230,194,.85); }
-.lmem-pick-empty { text-align: center; font-size: 14px; line-height: 1.8; color: rgba(241,223,184,.75); padding: 10px 0 4px; }
 .lmem-pick-foot { display: flex; justify-content: center; margin-top: 10px; }
 
 /* 改天吧：整片往下滑出去、暗掉，字幕在正中間 */
@@ -219,7 +203,7 @@
 .lmem-mini[hidden] { display: none; }
 
 /* ── 展示櫃：收過的牌（一段回憶一張）── */
-.lmem-shelf .lmem-pick-box { width: min(86%, 720px); }
+.lmem-shelf .lmem-pick-box { width: min(90cqw, 720px); }
 .lmem-shelf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); gap: 12px; }
 .lmem-keep {
     appearance: none; cursor: pointer; font: inherit; color: #f6e6c2; position: relative; aspect-ratio: 5 / 7.4; padding: 0; overflow: hidden;
@@ -332,59 +316,183 @@
 .lmem-shelf-act .lmem-drop { flex-basis: 100%; font-size: 12px; color: rgba(240,169,138,.6); }
 .lmem-shelf-act .lmem-drop:hover { color: #f0a98a; }
 
-/* ── 等待那步：兩顆入口（11-26）＋下面一排小字 ── */
-.lmem-choice { top: 70%; gap: 10px; }
-.lmem-choice-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 18px; }
-.lmem-choice-row .lmem-btn { letter-spacing: .24em; text-indent: .24em; padding: .85em 1.9em; }
-
-/* ── 問問自己的事：寫問題那格 ── */
-.lmem-ask { top: 50%; transform: translateY(-46%); }
-.lmem-ask.on { transform: translateY(-50%); }
-.lmem-ask-in {
-    display: block; width: 100%; box-sizing: border-box; resize: none; font: inherit; font-size: 16px; line-height: 1.6;
-    color: #f6e6c2; padding: 10px 14px; border-radius: 10px; -webkit-user-select: text; user-select: text;
-    background: rgba(255,236,200,.05); border: 1px solid rgba(230,200,138,.35); outline: none;
+/* ================================================================
+   12-12 改版（小樣 參考資料/ZHIWEI_BAR_REDESIGN_LAB.html）：入口、選人、問問自己的事
+   這幾層照整個窗排（不在影片框裡）；單位用 cq（.lmem 是 size container）。
+   🚨 沒在用的層一律 visibility:hidden、沒有無限動畫（影片上面一直重畫＝影片閃）
+   ================================================================ */
+.lmem-layer {
+    position: absolute; inset: 0; z-index: 5; pointer-events: none;
+    opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility 0s linear .7s;
 }
-.lmem-ask-in::placeholder { color: rgba(241,223,184,.4); }
-.lmem-ask-in:focus { border-color: rgba(230,200,138,.8); }
-.lmem-ask-in.nudge { animation: lmem-nudge .35s ease; }
-@keyframes lmem-nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-.lmem-ask-foot { gap: 14px; align-items: center; margin-top: 14px; }
-.lmem-ask-foot .lmem-btn { font-size: 14px; padding: .7em 2em; }
+.lmem-layer.on { opacity: 1; visibility: visible; transition: opacity .7s ease, visibility 0s; }
+.lmem-layer.on > * { pointer-events: auto; }
+.lmem-kick { font-family: Georgia, 'Times New Roman', serif; font-style: italic; letter-spacing: .32em; font-size: max(10px, 1.3cqh); color: rgba(230,200,138,.75); }
+.lmem-go {
+    appearance: none; background: none; border: 0; border-bottom: 1px solid #e6c88a; cursor: pointer; font: inherit;
+    font-size: max(14px, 1.9cqh); letter-spacing: .45em; text-indent: .45em; color: #fbecc9; padding: .5em 0 .4em;
+    text-shadow: 0 0 12px rgba(255,200,130,.45); transition: text-shadow .3s, letter-spacing .4s;
+}
+.lmem-go:hover { text-shadow: 0 0 18px rgba(255,210,140,.8); letter-spacing: .55em; }
+@keyframes lmem-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes lmem-fade { from { opacity: 0; } }
 
-/* ── 占卜那層：不在影片框裡（框是 16:9，直的手機只剩一條）。
-      橫的螢幕＝蓋在影片框正上方同一塊；直的螢幕＝影片框靠上、這層放在框下面那一大塊 ── */
+/* ── 入口：片頭字幕（左邊壓暗、兩行大字、滑過去金線拉長；沒有框、沒有膠囊鈕） ── */
+.lmem-layer.on > .lmem-ent-shade { pointer-events: none; }
+.lmem-ent-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,2,4,.88) 0%, rgba(4,2,4,.55) 30%, transparent 52%); }
+.lmem-ent-block { position: absolute; left: 7cqw; top: 50%; transform: translateY(-46%); }
+.lmem-ent-block .lmem-kick { display: block; }
+.lmem-ent-q { margin: 1.4cqh 0 3.6cqh; font-size: max(13px, 1.7cqh); letter-spacing: .2em; color: rgba(241,223,184,.7); }
+.lmem-ch {
+    appearance: none; display: grid; grid-template-columns: 6.5cqh auto; align-items: end; background: none; border: 0; padding: 0; margin: 0 0 3.4cqh;
+    cursor: pointer; text-align: left; position: relative; font: inherit; color: inherit;
+}
+.lmem-ch .no { font-family: Georgia, serif; font-size: max(13px, 2cqh); color: #e6c88a; letter-spacing: .1em; padding-bottom: .9cqh; }
+.lmem-ch .big { font-size: max(22px, 4.6cqh); font-weight: 500; letter-spacing: .14em; color: #fbecc9; line-height: 1.15; transition: letter-spacing .5s ease, text-shadow .4s; }
+.lmem-ch .en { grid-column: 2; font-family: Georgia, serif; font-style: italic; font-size: max(10px, 1.35cqh); letter-spacing: .36em; color: rgba(230,200,138,.6); margin-top: .7cqh; }
+.lmem-ch::after { content: ''; position: absolute; left: 6.5cqh; bottom: -1.3cqh; height: 1px; width: 3cqh; background: #e6c88a; transition: width .6s cubic-bezier(.3,.7,.2,1); }
+.lmem-ch:hover::after, .lmem-ch:focus-visible::after { width: calc(100% - 6.5cqh); }
+.lmem-ch:hover .big { letter-spacing: .2em; text-shadow: 0 0 24px rgba(255,200,130,.45); }
+.lmem-ent-foot { position: absolute; left: 7cqw; bottom: 6cqh; display: flex; gap: 3cqh; }
+.lmem-ent-foot .lmem-link { padding: .4em 0; text-indent: 0; }
+.lmem-ent-foot .lmem-link b { font-family: Georgia, serif; font-weight: 400; color: #e6c88a; margin-left: .6em; }
+.lmem-choice.on .lmem-ent-shade { animation: lmem-fade 1.2s ease backwards; }
+.lmem-choice.on .lmem-kick { animation: lmem-rise .8s ease .2s backwards; }
+.lmem-choice.on .lmem-ent-q { animation: lmem-rise .8s ease .4s backwards; }
+.lmem-choice.on .lmem-ch { animation: lmem-rise .9s cubic-bezier(.2,.8,.3,1) .6s backwards; }
+.lmem-choice.on .lmem-ch + .lmem-ch { animation-delay: .85s; }
+.lmem-choice.on .lmem-ent-foot { animation: lmem-fade 1s ease 1.3s backwards; }
+
+/* ── 選人：一疊一疊的牌（故事）＋攤成扇形的名字牌 ── */
+.lmem-pk-head { position: absolute; left: 0; right: 0; top: 6cqh; text-align: center; pointer-events: none !important;
+    text-shadow: 0 0 12px #000, 0 0 22px #000, 0 0 18px rgba(255,200,130,.25); }
+.lmem-pk-ask { margin: 0; font-size: max(15px, 2.4cqh); letter-spacing: .16em; color: #f6e6c2; }
+.lmem-pk-story { margin: .8cqh 0 0; font-size: max(11px, 1.4cqh); letter-spacing: .3em; color: rgba(230,200,138,.75); min-height: 1.2em; }
+.lmem-pick-note { margin: 1.4cqh auto 0; max-width: 80cqw; font-size: max(13px, 1.6cqh); line-height: 1.7; letter-spacing: .1em; color: rgba(246,230,194,.88); }
+.lmem-decks {
+    position: absolute; left: 4cqw; top: 50%; transform: translateY(-50%); max-height: 76cqh; overflow-y: auto; scrollbar-width: none;
+    display: flex; flex-direction: column; gap: 3.6cqh; padding: 1cqh 1cqh 1cqh 0; z-index: 2;
+}
+.lmem-decks::-webkit-scrollbar { display: none; }
+.lmem-deck { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; gap: 1.8cqh; text-align: left; color: inherit; font: inherit; flex: none; }
+.lmem-deck .stk { position: relative; flex: none; width: 7cqh; height: 11.9cqh; transition: transform .35s ease, filter .35s ease; filter: brightness(.55) saturate(.7); }
+.lmem-deck .stk span { position: absolute; inset: 0; border-radius: 5px; background: #160d12 var(--back) center / cover no-repeat; border: 1px solid rgba(230,200,138,.45); box-shadow: 0 4px 10px rgba(0,0,0,.6); }
+.lmem-deck .stk span:nth-child(1) { transform: translate(4px, 3px) rotate(4deg); }
+.lmem-deck .stk span:nth-child(2) { transform: translate(2px, 1.5px) rotate(-2.5deg); }
+.lmem-deck .dl { display: flex; flex-direction: column; gap: .5cqh; max-width: 19cqh; }
+.lmem-deck .dl i { font-style: normal; font-family: Georgia, serif; font-size: max(10px, 1.3cqh); letter-spacing: .3em; color: rgba(230,200,138,.55); display: flex; align-items: center; gap: .8em; }
+.lmem-deck .dl b { font-weight: 500; font-size: max(12px, 1.75cqh); letter-spacing: .12em; line-height: 1.45; color: rgba(241,223,184,.5); transition: color .3s; }
+.lmem-deck .dl em { font-style: normal; font-size: max(10px, 1.2cqh); letter-spacing: .2em; color: rgba(241,223,184,.38); }
+.lmem-deck:hover .dl b { color: rgba(251,236,201,.85); }
+.lmem-deck:hover .stk { filter: brightness(.8); }
+.lmem-deck.on .stk { filter: none; transform: translateX(.6cqh); }
+.lmem-deck.on .stk span:last-child { box-shadow: 0 0 0 1px #e6c88a, 0 0 18px rgba(255,200,130,.45); }
+.lmem-deck.on .dl i { color: #e6c88a; }
+.lmem-deck.on .dl i::after { content: ''; width: 3.4cqh; height: 1px; background: #e6c88a; }
+.lmem-deck.on .dl b { color: #fbecc9; text-shadow: 0 0 14px rgba(255,200,130,.35); }
+.lmem-deck.on .dl em { color: rgba(241,223,184,.65); }
+
+/* 名字牌：黑紙燙金、名字直排；沒線索的蓋著（牌背）寫「還不熟」 */
+.lmem-nc {
+    --w: 11cqh; appearance: none; font: inherit; color: inherit; margin: 0; cursor: pointer; position: relative; width: var(--w); aspect-ratio: 300 / 513; border-radius: 6% / 3.6%;
+    background: radial-gradient(120% 70% at 50% 0%, rgba(255,214,150,.13), transparent 60%), linear-gradient(180deg, #24161b, #120a0f);
+    border: 1px solid rgba(230,200,138,.8);
+    box-shadow: 0 10px 26px rgba(0,0,0,.6), inset 0 0 0 calc(var(--w) * .045) #160d12, inset 0 0 0 calc(var(--w) * .05) rgba(230,200,138,.55);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: calc(var(--w) * .2) 0 0; gap: calc(var(--w) * .06);
+}
+.lmem-nc::before, .lmem-nc::after { content: '✦'; position: absolute; left: 0; right: 0; text-align: center; font-size: calc(var(--w) * .11); line-height: 1; color: rgba(230,200,138,.8); }
+.lmem-nc::before { top: calc(var(--w) * .08); }
+.lmem-nc::after { bottom: calc(var(--w) * .08); color: rgba(230,200,138,.5); }
+.lmem-nc .nm { writing-mode: vertical-rl; font-size: calc(var(--w) * .22); letter-spacing: .12em; color: #f8e9c6; font-weight: 600; text-shadow: 0 0 10px rgba(255,200,130,.35); white-space: nowrap; max-height: 52%; overflow: hidden; }
+.lmem-nc .hk { writing-mode: vertical-rl; font-size: calc(var(--w) * .1); letter-spacing: .08em; color: rgba(241,223,184,.62); max-height: 46%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lmem-nc.off { cursor: pointer; background: #160d12 var(--back) center / cover no-repeat; border-color: rgba(230,200,138,.3); box-shadow: 0 10px 26px rgba(0,0,0,.6); }
+.lmem-nc.off::after, .lmem-nc.off::before, .lmem-nc.off .nm, .lmem-nc.off .hk { display: none; }
+.lmem-nc.off::before { content: none; }
+.lmem-nc.off { filter: brightness(.45) saturate(.6); }
+.lmem-nc .off-tag { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-size: calc(var(--w) * .12); letter-spacing: .2em; color: #fff; }
+
+.lmem-fan { position: absolute; left: 50%; bottom: 7cqh; width: 0; height: 0; --R: 120cqh; }
+.lmem-fan .lmem-nc {
+    position: absolute; left: calc(var(--w) / -2); bottom: 0; transform-origin: 50% calc(100% + var(--R)); transform: rotate(var(--a));
+    transition: translate .25s ease, box-shadow .25s ease;
+}
+.lmem-fan.deal .lmem-nc { animation: lmem-fan-deal .7s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--k) * 40ms); }
+@keyframes lmem-fan-deal { from { transform: rotate(0deg); opacity: 0; } 30% { opacity: 1; } }
+@media (hover: hover) {
+    .lmem-fan .lmem-nc:hover { translate: 0 -3.6cqh; z-index: 200; }
+    .lmem-fan .lmem-nc:not(.off):hover { box-shadow: 0 16px 30px rgba(0,0,0,.65), 0 0 24px rgba(255,200,130,.45), inset 0 0 0 calc(var(--w) * .045) #160d12, inset 0 0 0 calc(var(--w) * .05) rgba(230,200,138,.55); }
+}
+/* 牌疊太密（程式算的）：左邊那張壓右邊、名字靠右，每張露出來的那條就是名字 */
+.lmem-fan.dense .lmem-nc { z-index: calc(100 - var(--k)); flex-direction: row-reverse; align-items: flex-start; justify-content: flex-start; gap: calc(var(--w) * .04); padding: calc(var(--w) * .2) calc(var(--w) * .1) 0 0; }
+.lmem-fan.dense .lmem-nc::before { left: auto; right: calc(var(--w) * .1); width: calc(var(--w) * .3); }
+.lmem-pk-cap { position: absolute; left: 0; right: 0; bottom: 42cqh; text-align: center; pointer-events: none !important; opacity: 0; transition: opacity .25s; }
+.lmem-pk-cap.on { opacity: 1; }
+.lmem-pk-cap b { display: block; font-size: max(18px, 3cqh); font-weight: 500; letter-spacing: .3em; color: #fbecc9; text-shadow: 0 0 14px #000, 0 0 24px rgba(255,200,130,.35); }
+.lmem-pk-cap span { display: block; margin-top: .6cqh; font-size: max(12px, 1.5cqh); letter-spacing: .16em; color: rgba(241,223,184,.75); text-shadow: 0 0 10px #000; }
+.lmem-pk-pager { position: absolute; right: 5cqw; bottom: 5cqh; display: flex; align-items: center; gap: 1.6cqh; font-size: max(11px, 1.4cqh); letter-spacing: .2em; color: rgba(241,223,184,.6); z-index: 2; }
+.lmem-pk-pager[hidden] { display: none; }
+.lmem-pk-pager button { appearance: none; background: none; border: 0; color: #e6c88a; cursor: pointer; font-size: max(18px, 2.4cqh); padding: 0 1cqh; }
+.lmem-pk-pager button:disabled { opacity: .25; cursor: default; }
+.lmem-pk-back { position: absolute; left: 4cqw; bottom: 4cqh; text-indent: 0; }
+/* 點一張：飛到正中間放大 */
+.lmem-dim { position: absolute; inset: 0; background: rgba(0,0,0,.6); z-index: 8; opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s linear .4s; }
+.lmem-focus { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 2cqh; visibility: hidden; }
+.lmem-pick.focus .lmem-dim { opacity: 1; visibility: visible; transition: opacity .4s, visibility 0s; }
+.lmem-pick.focus .lmem-focus { visibility: visible; }
+.lmem-focus .lmem-nc.big { --w: 22cqh; cursor: default; }
+.lmem-focus .lmem-nc.dimmed .nm, .lmem-focus .lmem-nc.dimmed .hk { opacity: .45; }
+.lmem-focus-why { margin: 0; max-width: min(46cqh, 84cqw); text-align: center; font-size: max(13px, 1.6cqh); line-height: 1.7; letter-spacing: .12em; color: rgba(241,223,184,.85); animation: lmem-fade .5s ease .35s backwards; }
+.lmem-focus-acts { display: flex; align-items: center; gap: 3cqh; white-space: nowrap; animation: lmem-fade .5s ease .45s backwards; }
+
+/* ── 問問自己的事・寫問題：大字問句，問題寫在一對引號中間那條線上 ── */
+.lmem-ask { background: rgba(4,2,4,.62); }
+.lmem-qw { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: min(70cqh, 86cqw); text-align: center; }
+.lmem-qw .lmem-kick { display: block; }
+.lmem-qw-t { font-weight: 500; font-size: max(22px, 4.4cqh); letter-spacing: .24em; margin: 1.4cqh 0 4cqh; color: #fbecc9; }
+.lmem-qw-ln { display: flex; align-items: flex-end; gap: 1.2cqh; font-size: max(30px, 6cqh); color: #e6c88a; line-height: 1; }
+.lmem-ask-in {
+    flex: 1; min-width: 0; resize: none; font: inherit; font-size: max(16px, 2.6cqh); line-height: 1.6; color: #fbecc9; text-align: center;
+    background: none; border: 0; border-bottom: 1px solid rgba(230,200,138,.55); padding: 1cqh 0; outline: none; letter-spacing: .14em;
+    -webkit-user-select: text; user-select: text;
+}
+.lmem-ask-in::placeholder { color: rgba(241,223,184,.35); }
+.lmem-ask-in:focus { border-bottom-color: #e6c88a; }
+.lmem-ask-in.nudge, .lmem-note-edit textarea.nudge { animation: lmem-nudge .35s ease; }
+@keyframes lmem-nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.lmem-qw-bt { margin-top: 4cqh; display: flex; justify-content: center; align-items: center; gap: 4cqh; }
+.lmem-ask.on .lmem-kick { animation: lmem-rise .7s ease backwards; }
+.lmem-ask.on .lmem-qw-t { animation: lmem-rise .7s ease .15s backwards; }
+.lmem-ask.on .lmem-qw-ln { animation: lmem-rise .7s ease .3s backwards; }
+.lmem-ask.on .lmem-qw-bt { animation: lmem-fade .7s ease .6s backwards; }
+
+/* ── 問問自己的事・抽牌和解讀 ── */
 .lmem-tarot {
-    --fw: min(100cqw, calc(100cqh * 16 / 9)); --fh: calc(var(--fw) * 9 / 16); --n: 3;
-    --cw: min(calc(var(--fh) * .2), calc(var(--fw) * .84 / var(--n) - 12px));
-    --fcw: calc(var(--fh) * .1); --step: 3.6deg;
-    position: absolute; z-index: 8; pointer-events: none;
-    left: calc((100cqw - var(--fw)) / 2); top: calc((100cqh - var(--fh)) / 2); width: var(--fw); height: var(--fh);
-    visibility: hidden;
+    --n: 1; --cw: min(10cqh, calc(60cqw / var(--n) - 2cqh)); --fcw: 8.5cqh;
+    position: absolute; inset: 0; z-index: 5; pointer-events: none; visibility: hidden;
 }
 .lmem.self .lmem-tarot { visibility: visible; }
-.lmem-tarot > * { pointer-events: auto; }
+.lmem.self .lmem-tarot > * { pointer-events: auto; }
+.lmem.reading .lmem-tarot { --cw: min(21cqh, calc(45cqh / var(--n))); }
+/* 抽牌：紫薇挑的牌陣一句＋妳的問題（字幕的樣子） */
 .lmem-tt-note {
-    position: absolute; left: 0; right: 0; top: 27%; margin: 0; text-align: center; pointer-events: none;
-    font-size: clamp(13px, calc(var(--fw) * .016), 22px); letter-spacing: .22em; color: #f6e6c2;
-    text-shadow: 0 0 12px rgba(0,0,0,.95), 0 0 18px rgba(255,200,130,.35);
-    opacity: 0; transition: opacity .6s ease;
+    position: absolute; left: 0; right: 0; top: 40cqh; margin: 0; text-align: center; pointer-events: none !important;
+    font-size: max(15px, 2.4cqh); letter-spacing: .16em; color: #f6e6c2; text-shadow: 0 0 12px #000, 0 0 22px #000, 0 0 18px rgba(255,200,130,.25);
+    opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s;
 }
-.lmem-tt-note.on { opacity: 1; }
-
-/* 牌陣的位置：一格一張（位置名在上、翻開後牌名在下） */
+.lmem-tt-note.on { opacity: 1; visibility: visible; transition: opacity .6s ease, visibility 0s; }
+.lmem-tt-note small { display: block; margin-top: 1cqh; font-size: max(12px, 1.5cqh); letter-spacing: .2em; color: rgba(230,200,138,.75); }
+/* 牌陣：抽牌時小小一排在扇形上面；翻開時移到吧檯正中間放大 */
 .lmem-tt-slots {
-    position: absolute; left: 0; right: 0; top: 36%; display: flex; justify-content: center; align-items: flex-start;
-    gap: 12px; pointer-events: none; transition: top .7s ease, left .7s ease, right .7s ease;
+    position: absolute; left: 50%; bottom: 24cqh; transform: translateX(-50%); display: flex; justify-content: center; align-items: flex-end;
+    gap: 2cqh; pointer-events: none !important; transition: bottom .8s cubic-bezier(.3,.7,.2,1), gap .8s ease;
 }
-.lmem-ts { width: var(--cw); display: flex; flex-direction: column; align-items: center; gap: 6px; transition: width .7s ease; }
-.lmem-ts-pos, .lmem-ts-name {
-    font-size: clamp(11px, calc(var(--cw) * .11), 15px); letter-spacing: .14em; text-indent: .14em; white-space: nowrap;
-    color: rgba(241,223,184,.75); text-shadow: 0 0 8px rgba(0,0,0,.95);
-}
-.lmem-ts-name { color: #f6e6c2; min-height: 1.3em; opacity: 0; transition: opacity .5s ease .45s; }
+.lmem.reading .lmem-tt-slots { bottom: 21cqh; gap: 3cqh; }
+.lmem-ts { width: var(--cw); display: flex; flex-direction: column; align-items: center; gap: 1cqh; transition: width .8s cubic-bezier(.3,.7,.2,1); }
+.lmem-ts-pos, .lmem-ts-name { font-size: max(11px, 1.35cqh); letter-spacing: .24em; text-indent: .24em; white-space: nowrap; color: rgba(241,223,184,.6); text-shadow: 0 0 8px #000; }
+.lmem-ts-name { color: #fbecc9; font-size: max(12px, 1.7cqh); min-height: 1.3em; opacity: 0; transition: opacity .5s ease .45s; }
 .lmem-ts.up .lmem-ts-name { opacity: 1; }
-.lmem-tcd { position: relative; width: 100%; aspect-ratio: 300 / 513; perspective: 900px; border-radius: 7px; outline: 1px dashed rgba(230,200,138,.4); outline-offset: 2px; }
+.lmem.reading.one .lmem-ts-name, .lmem.reading.one .lmem-ts-pos { opacity: 0; }   /* 一張的時候牌名寫在旁邊那欄 */
+.lmem-tcd { position: relative; width: 100%; aspect-ratio: 300 / 513; perspective: 900px; border-radius: 6% / 3.6%; outline: 1px dashed rgba(230,200,138,.4); outline-offset: 2px; }
 .lmem-ts.in .lmem-tcd { outline-color: transparent; }
 .lmem-tcd-in {
     position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(180deg); opacity: 0;
@@ -393,78 +501,119 @@
 .lmem-ts.in .lmem-tcd-in { opacity: 1; animation: lmem-deal .5s cubic-bezier(.2,.8,.3,1); }
 .lmem-ts.up .lmem-tcd-in { transform: rotateY(0deg); }
 @keyframes lmem-deal { from { translate: 0 40%; } }
-.lmem-tcd-f { position: absolute; inset: 0; border-radius: 7px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 8px 22px rgba(0,0,0,.6); }
-.lmem-tcd-back { transform: rotateY(180deg); background: #1a1014 var(--back) center / cover no-repeat; border: 1px solid rgba(230,200,138,.45); }
-.lmem-tcd-front { background: #f3ead6; border: 1px solid rgba(230,200,138,.8); }
+.lmem-tcd-f { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 10px 28px rgba(0,0,0,.65); }
+.lmem-tcd-back { transform: rotateY(180deg); background: #160d12 var(--back) center / cover no-repeat; border: 1px solid rgba(230,200,138,.45); }
+.lmem-tcd-front { background: #f3ead6; border: 1px solid rgba(230,200,138,.85); }
 .lmem-tcd-img { position: absolute; inset: 0; background: center / cover no-repeat; }
 .lmem-ts.rev .lmem-tcd-img { transform: rotate(180deg); }
-
-/* 扇形牌堆：背朝上攤在下面，點一張＝抽那張 */
-.lmem-tt-fan { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fcw) * 2.2); overflow: visible; visibility: hidden; }
+.lmem-ts.up .lmem-tcd::before { content: ''; position: absolute; inset: -12%; border-radius: 20%; pointer-events: none; z-index: -1; background: radial-gradient(closest-side, rgba(255,210,140,.42), transparent 70%); filter: blur(6px); animation: lmem-fade .8s ease .3s backwards; }
+/* 扇形牌堆：背朝上攤在吧檯下緣，點一張＝抽那張 */
+.lmem-tt-fan { position: absolute; left: 50%; bottom: 4cqh; width: 0; height: 0; --R: 110cqh; --step: 3.3deg; visibility: hidden; }
 .lmem-tt-fan.on { visibility: visible; }
 .lmem-fc {
-    appearance: none; cursor: pointer; padding: 0; position: absolute; left: 50%; bottom: calc(var(--fcw) * -.55);
-    width: var(--fcw); aspect-ratio: 300 / 513; margin-left: calc(var(--fcw) / -2); border-radius: 5px;
-    background: #1a1014 var(--back) center / cover no-repeat; border: 1px solid rgba(230,200,138,.5);
-    box-shadow: 0 4px 12px rgba(0,0,0,.55);
-    transform-origin: 50% 480%; transform: rotate(calc((var(--i) - var(--m)) * var(--step)));
+    appearance: none; cursor: pointer; padding: 0; position: absolute; left: calc(var(--fcw) / -2); bottom: 0; width: var(--fcw); aspect-ratio: 300 / 513; border-radius: 6% / 3.6%;
+    background: #160d12 var(--back) center / cover no-repeat; border: 1px solid rgba(230,200,138,.5); box-shadow: 0 4px 12px rgba(0,0,0,.55);
+    transform-origin: 50% calc(100% + var(--R)); transform: rotate(calc((var(--i) - var(--m)) * var(--step)));
     transition: translate .2s ease, opacity .35s ease, box-shadow .2s ease;
 }
 .lmem-tt-fan.on .lmem-fc { animation: lmem-fan .6s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--i) * 18ms); }
 @keyframes lmem-fan { from { opacity: 0; transform: rotate(0deg); } }
-@media (hover: hover) { .lmem-fc:hover { translate: 0 -14%; box-shadow: 0 6px 18px rgba(0,0,0,.6), 0 0 18px rgba(255,200,130,.45); } }
+@media (hover: hover) { .lmem-fc:hover { translate: 0 -3cqh; box-shadow: 0 6px 18px rgba(0,0,0,.6), 0 0 18px rgba(255,200,130,.45); } }
 .lmem-fc.gone { opacity: 0; pointer-events: none; }
-
-.lmem-tt-act { position: absolute; left: 0; right: 0; top: 84%; display: flex; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+.lmem-tt-act { position: absolute; left: 0; right: 0; bottom: 9cqh; display: flex; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
 .lmem-tt-act.on { opacity: 1; visibility: visible; transition: opacity .6s ease, visibility 0s; }
-.lmem-tt-act:not(.on) .lmem-btn { animation: none; }
-.lmem-tt-act.on .lmem-btn.breathe { animation: lmem-breathe 2.6s ease-in-out infinite; }
-
-/* 解讀：橫的螢幕牌往左收、右邊開一塊紫薇的話 */
-.lmem.reading .lmem-tarot { --cw: min(calc(var(--fh) * .17), calc(var(--fw) * .36 / min(var(--n), 3) - 12px)); }
-.lmem.reading .lmem-tt-slots { left: 2%; right: 60%; top: 14%; flex-wrap: wrap; row-gap: 14px; }
-.lmem-read {
-    position: absolute; right: 2.5%; top: max(5%, 62px); bottom: 5%; width: 40%; display: flex; flex-direction: column; gap: 10px;
-    padding: 16px 18px 12px; box-sizing: border-box; border-radius: 14px;
-    background: linear-gradient(180deg, rgba(26,16,20,.9), rgba(12,8,14,.94)); border: 1px solid rgba(230,200,138,.45);
-    box-shadow: 0 18px 60px rgba(0,0,0,.6);
-    opacity: 0; visibility: hidden; transform: translateX(14px); transition: opacity .7s ease, transform .7s ease, visibility 0s linear .7s;
+/* 解讀・牌旁邊那欄（只有一張時） */
+.lmem-tt-side {
+    position: absolute; left: calc(50% + var(--cw) / 2 + 4cqh); bottom: 32cqh; display: flex; flex-direction: column; gap: .6cqh; text-shadow: 0 0 10px #000;
+    opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s linear .8s;
 }
-.lmem.reading .lmem-read { opacity: 1; visibility: visible; transform: none; transition: opacity .7s ease .2s, transform .7s ease .2s, visibility 0s; }
-.lmem-read-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; -webkit-user-select: text; user-select: text; }
-.lmem-rl { font-size: 15px; line-height: 1.85; letter-spacing: .04em; color: #f1dfb8; overflow-wrap: anywhere; }
-.lmem-rl.you { align-self: flex-end; max-width: 86%; padding: 6px 12px; border-radius: 12px 12px 4px 12px; background: rgba(255,236,200,.08); border: 1px solid rgba(230,200,138,.25); font-size: 14px; color: rgba(246,230,194,.85); }
-.lmem-rl.zw { color: #f6e6c2; }
-.lmem-rl.more { align-self: center; }
-.lmem-rl.more .lmem-btn { font-size: 13px; padding: .6em 1.8em; }
-.lmem-rl-wait { color: rgba(241,223,184,.55); letter-spacing: .3em; }
-.lmem-rl-err { color: #f0a98a; }
-.lmem-read-in { display: flex; gap: 8px; flex: 0 0 auto; }
-.lmem-read-in input {
-    flex: 1 1 auto; min-width: 0; font: inherit; font-size: 16px; color: #f6e6c2; padding: 9px 14px; border-radius: 12px;
-    background: rgba(255,236,200,.05); border: 1px solid rgba(230,200,138,.3); outline: none; -webkit-user-select: text; user-select: text;
+.lmem.reading.one .lmem-tt-side { opacity: 1; visibility: visible; transition: opacity .8s ease .5s, visibility 0s; }
+.lmem-tt-side .nm { font-weight: 500; font-size: max(20px, 3.4cqh); letter-spacing: .3em; color: #fbecc9; }
+.lmem-tt-side .en { font-family: Georgia, serif; font-style: italic; font-size: max(10px, 1.3cqh); letter-spacing: .28em; color: rgba(230,200,138,.8); }
+.lmem-tt-side .kw { display: flex; flex-direction: column; gap: .6cqh; margin-top: 1cqh; font-size: max(12px, 1.5cqh); letter-spacing: .16em; color: rgba(241,223,184,.78); }
+.lmem-tt-side .kw span::before { content: '—  '; color: rgba(230,200,138,.5); }
+/* 問題紙條：吧檯角落一張，點了拿到正中間再寫一句 */
+.lmem-note {
+    position: absolute; left: 5cqw; bottom: 6cqh; width: 26cqh; z-index: 3; --lh: 2.8cqh; cursor: pointer;
+    padding: 1.6cqh 2cqh 1.2cqh; transform: rotate(-5deg); line-height: var(--lh); font-size: max(13px, 1.8cqh);
+    background: #ece1c8 repeating-linear-gradient(180deg, transparent 0 calc(var(--lh) - 1px), rgba(120,90,60,.22) calc(var(--lh) - 1px) var(--lh));
+    color: #3a2a20; font-family: 'DFKai-SB', 'BiauKai', 'KaiTi', 'STKaiti', 'Kaiti TC', serif; box-shadow: 0 10px 24px rgba(0,0,0,.55); border-radius: 2px;
+    opacity: 0; visibility: hidden;
+    transition: left .7s cubic-bezier(.3,.7,.2,1), bottom .7s cubic-bezier(.3,.7,.2,1), width .7s cubic-bezier(.3,.7,.2,1), transform .7s cubic-bezier(.3,.7,.2,1), opacity .6s ease, visibility 0s linear .6s;
 }
-.lmem-read-in input::placeholder { color: rgba(241,223,184,.4); }
-.lmem-read-in input:focus { border-color: rgba(230,200,138,.75); }
-.lmem-read-in .lmem-mini { padding: 0 16px; }
-.lmem-read-foot { display: flex; justify-content: center; gap: 6px; flex: 0 0 auto; }
+.lmem-note::before { content: ''; position: absolute; left: 50%; top: -1.2cqh; width: 7cqh; height: 2.2cqh; margin-left: -3.5cqh; background: rgba(230,215,180,.6); transform: rotate(-3deg); }
+.lmem.reading .lmem-note { opacity: 1; visibility: visible; transition: left .7s cubic-bezier(.3,.7,.2,1), bottom .7s cubic-bezier(.3,.7,.2,1), width .7s cubic-bezier(.3,.7,.2,1), transform .7s cubic-bezier(.3,.7,.2,1), opacity .6s ease .4s, visibility 0s; }
+@media (hover: hover) { .lmem-note:not(.big):hover { transform: rotate(-3deg) translateY(-1cqh); } }
+.lmem-note-lines .ln { overflow-wrap: anywhere; }
+.lmem-note-lines .ln.old { color: #6a5a4a; }
+.lmem-note-pen { font-size: max(10px, 1.25cqh); color: #8a6a4a; letter-spacing: .15em; margin-top: .4cqh; }
+.lmem-note-edit { display: none; }
+.lmem-note.big { left: calc(50% - min(23cqh, 42cqw)); bottom: 38cqh; width: min(46cqh, 84cqw); transform: rotate(-1deg); cursor: default; z-index: 6; font-size: max(15px, 2.2cqh); --lh: 3.4cqh; padding: 2.4cqh 3cqh 2cqh; }
+.lmem-note.big .lmem-note-pen { display: none; }
+.lmem-note.big .lmem-note-edit { display: block; }
+.lmem-note-edit textarea {
+    display: block; width: 100%; height: calc(var(--lh) * 2); resize: none; border: 0; background: none; outline: none; font: inherit; font-size: max(16px, 1em);
+    color: inherit; line-height: var(--lh); padding: 0; -webkit-user-select: text; user-select: text;
+}
+.lmem-note-edit textarea::placeholder { color: rgba(58,42,32,.4); }
+.lmem-note-go { display: flex; justify-content: space-between; align-items: center; margin-top: 1cqh; }
+.lmem-note-go button { appearance: none; border: 0; background: none; cursor: pointer; font-family: inherit; font-size: max(15px, 1.9cqh); color: #6a2a20; letter-spacing: .1em; }
+.lmem-note-go button[data-act="self-note-x"] { color: #8a6a4a; font-size: max(13px, 1.5cqh); }
+.lmem.noting .lmem-say, .lmem.noting .lmem-outs { opacity: .15; pointer-events: none !important; }
+/* 紫薇的話：電影字幕，一句一句出，點一下換下一句 */
+.lmem-say {
+    position: absolute; left: 0; right: 0; bottom: 6.5cqh; padding: 0 22cqw; text-align: center; cursor: pointer;
+    font-size: max(15px, 2.5cqh); line-height: 1.7; letter-spacing: .12em; color: #f6e6c2;
+    text-shadow: 0 0 12px #000, 0 0 22px #000, 0 0 18px rgba(255,200,130,.25);
+    opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s linear .5s;
+    -webkit-user-select: text; user-select: text;
+}
+.lmem-say.on { opacity: 1; visibility: visible; transition: opacity .5s ease, visibility 0s; }
+.lmem-say .more { display: none; margin-left: .5em; font-size: .7em; color: #e6c88a; opacity: .75; }
+.lmem-say.more .more { display: inline-block; }
+.lmem-say.err .t { color: #f0a98a; }
+.lmem-outs { position: absolute; left: 0; right: 0; bottom: 2.4cqh; display: flex; justify-content: center; flex-wrap: wrap; gap: .6cqh 4cqh; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+.lmem.said .lmem-outs { opacity: 1; visibility: visible; transition: opacity .6s ease, visibility 0s; }
+.lmem-outs .lmem-link { font-size: max(12px, 1.4cqh); }
+.lmem-outs .lmem-link[hidden] { display: none; }
 
-/* 直的螢幕：影片框靠上，牌和解讀放在框下面（框只有一條，疊上去什麼都看不清） */
+/* ── 直的螢幕（手機）：影片框滿版裁到紫薇那一條，這幾層改成上下排 ── */
 @container (max-aspect-ratio: 1 / 1) {
-    .lmem.self .lmem-frame { align-self: flex-start; }
-    /* 兩顆入口：影片框在直的手機只剩一條，鈕縮小、往上挪，「改天吧」才不會被切掉 */
-    .lmem-choice { top: 46%; gap: 6px; }
-    .lmem-choice-row { gap: 6px 10px; }
-    .lmem-choice-row .lmem-btn { font-size: 12px; letter-spacing: .1em; text-indent: .1em; padding: .7em 1.1em; }
-    .lmem-choice-row .lmem-link { padding: .2em .8em; }
-    .lmem-tarot {
-        left: 0; width: 100cqw; top: calc(100cqw * 9 / 16); height: calc(100cqh - 100cqw * 9 / 16);
-        --cw: min(26cqw, calc((100cqw - 28px) / var(--n) - 10px)); --fcw: 13cqw; --step: 3deg;
-    }
-    .lmem-tt-note { top: 14px; font-size: 14px; }
-    .lmem-tt-slots { top: 48px; gap: 8px; flex-wrap: wrap; row-gap: 10px; }
-    .lmem-tt-act { top: auto; bottom: 18px; }
-    .lmem.reading .lmem-tarot { --cw: min(15cqw, calc((100cqw - 28px) / var(--n) - 8px)); }
-    .lmem.reading .lmem-tt-slots { left: 0; right: 0; top: 12px; flex-wrap: nowrap; }
-    .lmem-read { left: 10px; right: 10px; width: auto; top: calc(var(--cw) * 513 / 300 + 64px); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); transform: translateY(14px); }
+    .lmem-vig.on { background: linear-gradient(180deg, transparent 30%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.82) 100%); }
+    .lmem-vig.deep { background: linear-gradient(180deg, rgba(0,0,0,.2) 0%, rgba(0,0,0,.45) 45%, rgba(0,0,0,.9) 100%); }
+    .lmem-ent-shade { background: linear-gradient(0deg, rgba(4,2,4,.94) 0%, rgba(4,2,4,.75) 38%, transparent 62%); }
+    .lmem-ent-block { left: 7cqw; right: 7cqw; top: auto; bottom: 11cqh; transform: none; }
+    .lmem-ch { grid-template-columns: 9cqw auto; margin-bottom: 2.8cqh; }
+    .lmem-ch .big { font-size: min(4.2cqh, 8.4cqw); }
+    .lmem-ch::after { left: 9cqw; }
+    .lmem-ent-foot { left: 7cqw; bottom: 4cqh; }
+
+    .lmem-decks { left: 0; right: 0; top: auto; bottom: 36cqh; transform: none; max-height: none; flex-direction: row; gap: 3cqw; padding: 1cqh 4cqw; overflow-x: auto; overflow-y: hidden; justify-content: safe center; align-items: flex-start; }
+    .lmem-deck { flex-direction: column; gap: 1cqh; width: 27cqw; }
+    .lmem-deck .stk { width: min(6cqh, 12cqw); height: calc(min(6cqh, 12cqw) * 1.7); }
+    .lmem-deck.on .stk { transform: translateY(-.6cqh); }
+    .lmem-deck .dl { align-items: center; text-align: center; max-width: none; }
+    .lmem-deck .dl i { display: none; }
+    .lmem-deck .dl b { font-size: max(12px, 1.4cqh); letter-spacing: .06em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .lmem-fan { --R: 60cqh; bottom: 6cqh; }
+    .lmem-nc { --w: min(10cqh, 21cqw); }
+    .lmem-pk-cap { bottom: 52cqh; }
+    .lmem-pk-back { left: 4cqw; top: 2.2cqh; bottom: auto; }
+    .lmem-pk-pager { right: 4cqw; bottom: auto; top: 58cqh; }
+    .lmem-focus .lmem-nc.big { --w: min(22cqh, 44cqw); }
+
+    .lmem-tarot { --cw: min(9cqh, calc(80cqw / var(--n) - 3cqw)); --fcw: min(8cqh, 15cqw); }
+    .lmem.reading .lmem-tarot { --cw: min(19cqh, 40cqw, calc(80cqw / var(--n) - 3cqw)); }
+    .lmem-tt-note { top: 42cqh; padding: 0 6cqw; }
+    .lmem-tt-slots { bottom: 25cqh; }
+    .lmem.reading .lmem-tt-slots { bottom: 35cqh; }
+    .lmem-tt-fan { --R: 60cqh; --step: 2.6deg; }
+    .lmem-tt-side { left: 0; right: 0; bottom: 25cqh; text-align: center; align-items: center; }
+    .lmem-tt-side .nm { font-size: max(18px, 2.6cqh); }
+    .lmem-tt-side .kw { flex-direction: row; justify-content: center; gap: 3cqw; margin-top: .6cqh; font-size: max(11px, 1.35cqh); letter-spacing: .08em; }
+    .lmem-tt-side .kw span::before { content: none; }
+    .lmem-note { left: 4cqw; top: 9cqh; bottom: auto; width: 40cqw; transition: left .7s cubic-bezier(.3,.7,.2,1), top .7s cubic-bezier(.3,.7,.2,1), width .7s cubic-bezier(.3,.7,.2,1), transform .7s cubic-bezier(.3,.7,.2,1), opacity .6s ease, visibility 0s linear .6s; }
+    .lmem.reading .lmem-note { transition: left .7s cubic-bezier(.3,.7,.2,1), top .7s cubic-bezier(.3,.7,.2,1), width .7s cubic-bezier(.3,.7,.2,1), transform .7s cubic-bezier(.3,.7,.2,1), opacity .6s ease .4s, visibility 0s; }
+    .lmem-note.big { left: 8cqw; top: 22cqh; width: 84cqw; }
+    .lmem-say { padding: 0 6cqw; bottom: 9cqh; font-size: max(15px, 2.1cqh); }
 }

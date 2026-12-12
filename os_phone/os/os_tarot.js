@@ -340,7 +340,10 @@ ${readingHint}牌義參考只是你的內部依據，禁止照抄條列，必須
         return _reply(s, s.history, onText);
     }
 
-    win.OS_TAROT = { SPREADS, newDeck, imgOf, majorArt, zhName, pickSpread, session, read, ask, addCard };
+    // 畫面用（吧檯解讀時牌旁邊那欄）：英文牌名（拿掉括號裡的中文）、這張正位或逆位的牌義
+    const enName = (card) => String(card.name || '').replace(/\s*[（(][^）)]*[）)]\s*/g, '').trim();
+    const meaningOf = (card) => { const m = TAROT_MEANINGS[card.id]; return m ? (card.isReversed ? m.rev : m.up) : ''; };
+    win.OS_TAROT = { SPREADS, newDeck, imgOf, majorArt, zhName, enName, meaningOf, pickSpread, session, read, ask, addCard };
     try { if (win !== window) window.OS_TAROT = win.OS_TAROT; } catch (e) {}
 
 })();
