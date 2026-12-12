@@ -13,10 +13,11 @@
 //   chat.hbOn（開關）、chat.hbMins（多久一次，分鐘）、chat.hbChance（機率 %）
 //   chat.hbLast（上次他主動的時間）、chat.hbAhead（離開時預約了哪幾則，回來取消後拿它把 hbLast 退回來）
 // 對外：OS_HEARTBEAT.tickNow() / scheduleAhead() / clearAhead() / defaults()
+// 規則（多久一次、機率怎麼讀、兩道門檻、擲骰）走共用的 OS_TRIGGER（os_trigger.js 的 every／gapDue／roll）；
+//   每分鐘那一下不自己開計時器，登記在 OS_WAKE（os_wake.js）。設置「自喚醒」頁照 status()／items() 畫。
 // ----------------------------------------------------------------
 (function () {
     const win = window.parent || window;
-    const TICK_MS = 60 * 1000;
     const DEF = { mins: 180, chance: 60 };     // 沒設過的聊天室：三小時、六成
     const AHEAD_HOURS = 12;                    // 離開前最多排未來幾小時
     const PER_CHAT_MAX = 6;                    // 同一個人一次最多先排幾則（10 分鐘一次的話＝一小時份）
@@ -27,14 +28,9 @@
     function _chats() {
         try { return (win.wxApp && win.wxApp.GLOBAL_CHATS) || {}; } catch (e) { return {}; }
     }
+    function _T() { return win.OS_TRIGGER || window.OS_TRIGGER; }
     function cfgOf(chat) {
-        const mins = parseInt(chat && chat.hbMins, 10);
-        const chance = parseInt(chat && chat.hbChance, 10);
-        return {
-            on: !!(chat && chat.hbOn),
-            mins: (isFinite(mins) && mins > 0) ? mins : DEF.mins,
-            chance: (isFinite(chance) && chance >= 0) ? Math.min(100, chance) : DEF.chance
-        };
+        return _T().every(chat ? { on: chat.hbOn, mins: chat.hbMins, chance: chat.hbChance } : null, DEF);
     }
     // 這間最後一則訊息的時間（她打的有 timestamp；劇情同步進來的沒有，就用同步時間退一步）
     function lastTalkAt(chat) {
@@ -54,13 +50,12 @@
         if (!c.on || !chat || chat.isGroup || chat.wxRemoved) return null;
         if (_notFriends(chat) && _reqPending(chat)) return null;
         const gap = c.mins * 60 * 1000;
-        const last = chat.hbLast || 0;
-        const talk = lastTalkAt(chat);
-        if (now - last < gap) return null;      // 距上次他主動不夠久
-        if (talk && now - talk < gap) return null;   // 距最後一則訊息不夠久（剛聊完不插話）
-        return { chat: chat, gap: gap, chance: c.chance, at: Math.max(last, talk) + gap };
+        // 距上次他主動、距最後一則訊息（剛聊完不插話）都要隔滿；hbLast 被預約推到未來的一律還沒到
+        const g = _T().gapDue([chat.hbLast || 0, lastTalkAt(chat)], gap, now);
+        if (!g.due) return null;
+        return { chat: chat, gap: gap, chance: c.chance, at: g.at };
     }
-    function roll(chance) { return Math.random() * 100 < chance; }
+    function roll(chance) { return _T().roll(chance); }
 
     // 要送出去的那一包：跟她自己按送出時同一條路（buildContext），多一段「現在是你主動開口」
     //   opts.tools：這間有勾工具就把工具說明與查到的結果也帶上（10-01：心跳跟聊天室一樣照勾選）。
@@ -149,6 +144,7 @@
         const messages = await buildPayload(chat, 0, { tools: tools, fromTool: !!fromTool });
         if (!messages) return false;
         chat.hbLast = Date.now();
+        try { _tally().add(); } catch (e) {}   // 設置「自喚醒」頁的「今天幾次」（只記，不擋）
         let apiConfig = {};
         try { apiConfig = JSON.parse(localStorage.getItem('wx_phone_api_config') || '{}'); } catch (e) {}
         try { const S = win.OS_SETTINGS; if (S) { const b = S.getConfigFor ? S.getConfigFor('heartbeat') : (S.getConfig && S.getConfig()); if (b) apiConfig = Object.assign({}, b, apiConfig); } } catch (e) {}
@@ -299,22 +295,53 @@
         }
     }
 
-    let _timer = null;
-    function start() {
-        if (_timer) return;
-        _timer = setInterval(function () { tickNow().catch(function () {}); }, TICK_MS);
+    // 設置「自喚醒」頁用：這一類的現況、每一間的設定和下次最早什麼時候
+    let _tl = null;
+    function _tally() { return _tl || (_tl = _T().tally('heartbeat')); }
+    function items(now) {
+        now = now || Date.now();
+        const chats = _chats(), out = [];
+        for (const id in chats) {
+            const chat = chats[id];
+            if (!chat || chat.isGroup || chat.wxRemoved) continue;
+            const c = cfgOf(chat);
+            if (!c.on) continue;
+            const blocked = _notFriends(chat) && _reqPending(chat);
+            const g = _T().gapDue([chat.hbLast || 0, lastTalkAt(chat)], c.mins * 60000, now);
+            out.push({ id: id, name: chat.name || id, on: !blocked, mins: c.mins, chance: c.chance, nextAt: blocked ? 0 : g.at, ahead: !!(chat.hbAhead && (chat.hbLast || 0) > now) });
+        }
+        return out;
     }
+    function status(now) {
+        now = now || Date.now();
+        const its = items(now), on = its.filter(function (x) { return x.on; });
+        const ms = on.map(function (x) { return x.mins; });
+        return {
+            mode: on.length ? 'auto' : 'off', count: on.length,
+            mins: ms.length && ms.every(function (m) { return m === ms[0]; }) ? ms[0] : (ms.length ? -1 : 0),   // -1＝各間不一樣
+            perDay: 0, today: _tally().today(now),
+            nextAt: on.length ? Math.min.apply(null, on.map(function (x) { return x.nextAt; })) : 0,
+            loaded: !!(win.wxApp && win.wxApp.GLOBAL_CHATS)
+        };
+    }
+    // 每分鐘那一下：登記在共用的排程（os_wake.js）。background＝分頁看不到也照跑（縮小的電腦酒館照樣會來，跟以前一樣）
+    try {
+        const W = win.OS_WAKE || window.OS_WAKE;
+        if (W) W.register('heartbeat', {
+            name: '主動傳訊', group: '手機', task: 'heartbeat', background: true,
+            where: '各聊天室設定', tick: function () { return tickNow(); }, status: status, items: items
+        });
+    } catch (e) {}
     try {
         win.document.addEventListener('visibilitychange', function () {
             if (win.document.visibilityState === 'hidden') scheduleAhead().catch(function () {});
             else clearAhead().catch(function () {});
         });
     } catch (e) {}
-    setTimeout(start, 8000);
 
     // 心跳那次叫了工具、結果回來了：接著再叫一次，讓他把原本想做的事做完（wx_core._afterTools 叫）
     function followUp(chat) { return fire(chat, true); }
-    win.OS_HEARTBEAT = { followUp: followUp, tickNow: tickNow, scheduleAhead: scheduleAhead, clearAhead: clearAhead, cfgOf: cfgOf, dueOf: dueOf, buildPayload: buildPayload, defaults: function () { return Object.assign({}, DEF); } };
+    win.OS_HEARTBEAT = { followUp: followUp, tickNow: tickNow, status: status, items: items, scheduleAhead: scheduleAhead, clearAhead: clearAhead, cfgOf: cfgOf, dueOf: dueOf, buildPayload: buildPayload, defaults: function () { return Object.assign({}, DEF); } };
     if (win !== window) window.OS_HEARTBEAT = win.OS_HEARTBEAT;
     console.log('💓 [心跳] 已載入（角色主動找她）');
 })();

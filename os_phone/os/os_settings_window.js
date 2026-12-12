@@ -18,7 +18,7 @@
 //       手機寬兩套都鋪滿，上面一排分類、左上返回，只差顏色和字級。內容的 HTML 只有一份。
 //       顏色、圓角、字級、間距全在 css/os_settings_window.css 最上面那幾組變數，不跟手機主題。
 // 入口：window.OS_SETTINGS_WINDOW.open(分類 id, { onClose, sub })／close()／isOpen()／go(分類 id, 小分頁 id)。
-//       分類 id：home（總覽）／ai／img／voice／story／lobby／sys。沒有那個分類就開第一個。
+//       分類 id：home（總覽）／ai／wake（自喚醒）／img／voice／story／lobby／sys。沒有那個分類就開第一個。
 //       總覽＝這支自己畫（mountHome）：四列現況——寫故事的模型接了沒、圖片還有幾個地方沒選、角色語音開沒開、上次什麼時候備份；
 //         每次切回來都重看一次（改完設定回來就是新的）。
 // ----------------------------------------------------------------
@@ -37,6 +37,8 @@
     const SECTIONS = [
         { id: 'home', name: '總覽', short: '總覽', icon: 'fa-table-cells-large', fresh: true, mount: function (box) { mountHome(box); } },   // fresh＝每次切到都重畫
         { id: 'ai', name: 'AI 模型', short: '模型', icon: 'fa-plug', sys: 'api' },
+        // ⏱ 自喚醒（12-12）：沒人按、自己叫模型的功能一頁看全部（os_wake.js 畫）；fresh＝每次切到都重看今天幾次、下次什麼時候
+        { id: 'wake', name: '自喚醒', short: '喚醒', icon: 'fa-clock-rotate-left', fresh: true, mount: function (box) { const W = win.OS_WAKE || window.OS_WAKE; if (W && W.mount) return W.mount(box); box.textContent = '自喚醒還沒載入完整，請重新整理一次。'; } },
         { id: 'img', name: '圖片', short: '圖片', icon: 'fa-image', sys: 'img' },
         { id: 'voice', name: '語音', short: '語音', icon: 'fa-volume-high', sys: 'voice' },
         { id: 'story', name: '劇情', short: '劇情', icon: 'fa-book-open', subs: [

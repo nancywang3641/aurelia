@@ -218,6 +218,8 @@ const PHONE_FILES = [
     'os/os_image_manager.js',
     'os/os_keyrun.js',           // 🔑 本機 AI 借用接口：限時開關＋通行碼，只收畫圖、念台詞（用到生圖、MiniMax，排在它們後面）
     'os/os_relay.js',           // 📡 回覆交給伺服器跑（請求托管）：手機睡著也跑得完
+    'os/os_trigger.js',          // ⏱ 自喚醒的共用規則（12-08；手動／自動、綁事件、每天上限、間隔、機率；純規則）
+    'os/os_wake.js',             // ⏱ 自喚醒的共用排程（12-12；一個計時器＋遊戲事件，設置「自喚醒」頁；要排在 os_trigger 後、心跳和 app_tools 前）
     'os/os_heartbeat.js',        // 💓 角色主動找使用者：一間一組開關/節奏/機率
     'os/os_app_tools.js',        // 🧰 創作室 app 用的手機工具：故事時鐘、分享到聊天室、錢包、紅點、通知、自己動
     'os/os_keepalive.js',        // ☕ 沒有伺服器的守候：靜音音訊／螢幕不關／畫中畫小窗＋本機通知
@@ -246,7 +248,6 @@ const PHONE_FILES = [
     'os/os_cafe_wish.js',     // 🎯 書咖這週的願望：故事角色每週留一個想吃的、做出來端給他（要排在 os_cafe_kitchen.js 後面）
     'os/os_cafe_staff.js',    // 🧑‍🍳 書咖店員：她挑人、照時間上班、值班日記（要排在 os_cafe.js 後面）
     'os/os_npc_brain.js',     // 🧠 NPC 共用大腦：個性、狀態、記憶、照分數挑事做（11-24；純函式，os_cafe_hire.js 用，之後後院小精靈也用）
-    'os/os_trigger.js',       // ⏱ 什麼時候自己動一下的共用規則（12-08；手動／自動、綁事件、每天上限、間隔、機率；純規則，星圈先用）
     'os/os_npc_life.js',      // 🏠 NPC 在家的生活清單：餓睏髒＋時間＋家具，問「現在他在做什麼」（11-26；純函式，要排在大腦後面；還沒接畫面）
     'os/os_npc_life_lines.js', // 💬 在家生活的內建台詞包（11-27；由 tmp/npc_life_pack/make_lines.py 從台詞稿轉出，要排在 os_npc_life.js 後面）
     'os/os_cafe_hire.js',     // 🧑‍🍳 書咖員工：徵人、面試、早班／晚班看帳備料（要排在 os_cafe.js 後面；結算時找它）

@@ -144,6 +144,7 @@
         'vn_theme_css::',             // 劇情面板的自訂樣式（每本故事）
         'vn_free_mode_',              // 這張卡的自由模式（酒館）
         'sp_director_focus::',        // 這個故事的導演重點、劇情推進力道（設置 → 劇情 → 導演）
+        'aurelia_trigger_cfg::',      // 自喚醒每一項的手動／自動、上限、間隔、機率（os_trigger.js；叫了幾次的 aurelia_trigger_log:: 不收，只是計數）
         'vn_expr_side_', 'vn_expr_px_',                            // 這張卡的表情交給副模型（主世界、視差世界各一把）
         'wx_custom_contacts_v1__', 'wx_contact_tags__',             // 聊天 app 通訊錄、標籤（每本故事、常駐角色）
         'wx_chat_settings_',          // 每間聊天室的設定

@@ -10,6 +10,8 @@
 //   ・自己動（wake）      app 詳情頁「自己動」：開關＋多久一次＋機率，跟聊天室「他會主動找我」同一套節奏。
 //                        時間到就在背景把那個 app 開起來（看不見），跑它用 st.onWake 登記的那段，跑完關掉。
 //                        🚨 只有手機（酒館或 PWA 那一頁）開著時才叫得醒——app 自己的程式只能在頁面裡跑，伺服器替不了。
+//                        多久一次、機率怎麼讀、到點沒、擲骰走共用的 OS_TRIGGER（every／gapDue／roll）；
+//                        每分鐘那一下登記在 OS_WAKE（os_wake.js），不自己開計時器。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -112,16 +114,10 @@
     const WAKE_KEY = 'aurelia_app_wake';
     const WAKE_DEF = { mins: 180, chance: 60 };
     const WAKE_TIMEOUT = 120 * 1000;     // app 的那段最多跑這麼久（叫 AI 會等一陣子）
-    const TICK_MS = 60 * 1000;
+    function _T() { return win.OS_TRIGGER || window.OS_TRIGGER; }
     function wakeCfg(appId) {
         const c = _ls(WAKE_KEY, {})[String(appId)] || {};
-        const mins = parseInt(c.mins, 10), chance = parseInt(c.chance, 10);
-        return {
-            on: !!c.on,
-            mins: (isFinite(mins) && mins > 0) ? mins : WAKE_DEF.mins,
-            chance: (isFinite(chance) && chance >= 0) ? Math.min(100, chance) : WAKE_DEF.chance,
-            last: c.last || 0
-        };
+        return Object.assign(_T().every(c, WAKE_DEF), { last: c.last || 0 });
     }
     function setWakeCfg(appId, patch) {
         const all = _ls(WAKE_KEY, {});
@@ -179,19 +175,54 @@
         const apps = (await D.getAllPhoneApps()) || [];
         for (let i = 0; i < ids.length; i++) {
             const c = wakeCfg(ids[i]);
-            if (now - c.last < c.mins * 60 * 1000) continue;
+            if (!_T().gapDue([c.last], c.mins * 60 * 1000, now).due) continue;
             const rec = apps.find(function (a) { return a && String(a.id) === ids[i]; });
             if (!rec || !canWake(rec)) continue;
             if (win.AppRuntime && win.AppRuntime.needsConsent && win.AppRuntime.needsConsent(rec)) continue;   // 別人做的、她還沒同意過：背景問不了她，先不叫
             setWakeCfg(ids[i], { last: now });                  // 不管擲中沒，重新計時
             if (_isOpen(ids[i])) continue;                      // 她正開著這個 app：不在背後再開一份
-            if (Math.random() * 100 >= c.chance) continue;
+            if (!_T().roll(c.chance)) continue;
             console.log('⏰ [自己動] 叫醒「' + (rec.name || rec.id) + '」');
+            try { _wakeTally().add(now); } catch (e) {}   // 設置「自喚醒」頁的「今天幾次」（只記，不擋）
             await runWake(rec);
             break;                                              // 一次只叫一個
         }
     }
-    setTimeout(function () { setInterval(function () { tickWake().catch(function () {}); }, TICK_MS); }, 15000);
+    // 設置「自喚醒」頁用：開著「自己動」的 app、各自多久一次、下次最早什麼時候（名字要讀 OS_DB，所以是 async）
+    let _wt = null;
+    function _wakeTally() { return _wt || (_wt = _T().tally('app_wake')); }
+    async function wakeItems(now) {
+        now = now || Date.now();
+        const cfgAll = _ls(WAKE_KEY, {});
+        const ids = Object.keys(cfgAll).filter(function (id) { return cfgAll[id] && cfgAll[id].on; });
+        if (!ids.length) return [];
+        let apps = [];
+        try { const D = _db(); apps = (D && D.getAllPhoneApps) ? ((await D.getAllPhoneApps()) || []) : []; } catch (e) {}
+        return ids.map(function (id) {
+            const c = wakeCfg(id), rec = apps.find(function (a) { return a && String(a.id) === id; });
+            return { id: id, name: (rec && rec.name) || id, on: !!(rec && canWake(rec)), mins: c.mins, chance: c.chance, nextAt: _T().gapDue([c.last], c.mins * 60000, now).at };
+        });
+    }
+    async function wakeStatus(now) {
+        now = now || Date.now();
+        const its = (await wakeItems(now)).filter(function (x) { return x.on; });
+        const ms = its.map(function (x) { return x.mins; });
+        return {
+            mode: its.length ? 'auto' : 'off', count: its.length,
+            mins: ms.length && ms.every(function (m) { return m === ms[0]; }) ? ms[0] : (ms.length ? -1 : 0),
+            perDay: 0, today: _wakeTally().today(now),
+            nextAt: its.length ? Math.min.apply(null, its.map(function (x) { return x.nextAt; })) : 0,
+            needStory: _cid() == null
+        };
+    }
+    // 每分鐘那一下：登記在共用的排程（os_wake.js）；background＝分頁看不到也照跑（跟以前一樣）
+    try {
+        const W = win.OS_WAKE || window.OS_WAKE;
+        if (W) W.register('app_wake', {
+            name: '應用自己動', group: '手機', task: 'apps', background: true,
+            where: '各應用的詳情頁', tick: function () { return tickWake(); }, status: wakeStatus, items: wakeItems
+        });
+    } catch (e) {}
 
     // 📦 這個應用要不要吃某一個提示詞包（她在應用的設定裡指名的那一包）。
     //    跟「自己動」一樣是整台手機一份、不分故事：包是這個應用的性格，不是這本故事的東西。
