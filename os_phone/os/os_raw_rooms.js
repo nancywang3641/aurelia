@@ -64,7 +64,7 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'snack', 'chop', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -89,8 +89,10 @@
             bedPhone: Object.assign({ name: '躺床滑手機', furn: 'singleBed', kind: 'bedPhone', when: { need: 'bored', min: 30, hours: [[20, 21, 1], [WORK[0], WORK[1], 1]], other: 0 } }, READ),
             // 9 寫手帳：無聊，I 型照 MBTI 現成的 writeDesk 加乘（看書 read）
             writeDesk: Object.assign({ name: '寫手帳', furn: 'deskChair', kind: 'write', when: { need: 'bored', min: 30 } }, READ),
-            // 10 書桌滑手機：無聊，一般情況（看書 read）
-            phoneDesk: Object.assign({ name: '書桌滑手機', furn: 'deskChair', kind: 'phone', when: { need: 'bored', min: 30 } }, READ),
+            // 10 坐著滑手機：沙發、餐椅、書桌椅那件改由 NpcLife 內建的 phoneSit 挑（12-13，kind phone 照家具目錄，不再只有書桌椅）；
+            //    辦公室的椅子、長凳是正面坐那套（benchPhone）：無聊、坐著休息時滑一下手機，分量同 phoneSit
+            benchPhone: { name: '坐著滑手機', furn: ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'], kind: 'benchPhone', cat: 'R', base: 4, dur: 15, fx: { bored: -40 }, card: { mood: 2 }, fixes: 'bored',
+                when: { need: 'bored', min: 30 } },
         } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
@@ -367,9 +369,12 @@
             apply(p, cur);
             lineOf(m, cur, 'start');
         }
+        // 台詞包沒有自己那組的事，借同一件事的台詞（坐著滑手機＝書桌滑手機那組）
+        const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk' };
+        const lineAt = (c, id, o) => NL().line(c, id, o) || (LINE_AS[id] ? NL().line(c, LINE_AS[id], o) : null);
         function lineOf(m, cur, phase) {
-            const L = NL(), c = cardOf(m), t = Math.floor(lifeState().min);
-            const ln = (phase && L.line(c, cur.id, { phase, t })) || L.line(c, cur.id, { phase: '', t });
+            const c = cardOf(m), t = Math.floor(lifeState().min);
+            const ln = (phase && lineAt(c, cur.id, { phase, t })) || lineAt(c, cur.id, { phase: '', t });
             say(m.id, ln ? ln.text : null);
             bubbles.get(m.id) && (bubbles.get(m.id).mid = performance.now() + 9000);
         }
@@ -429,7 +434,7 @@
             const b = bubbles.get(m.id), now = performance.now();
             if (!b || !b.mid || now < b.mid) return;
             b.mid = now + 9000 + Math.random() * 6000;
-            if (Math.random() < 0.5) { const ln = NL().line(cardOf(m), cur.id, { phase: '', t: Math.floor(lifeState().min) }); if (ln) say(m.id, ln.text); }
+            if (Math.random() < 0.5) { const ln = lineAt(cardOf(m), cur.id, { phase: '', t: Math.floor(lifeState().min) }); if (ln) say(m.id, ln.text); }
         }
         // 頭在哪：這個人這一格的 svg（房間座標）放進一張藏起來、有排版的 svg 量頭那塊的外框；跟腳底投影點的差記起來，
         //   換動作（坐下、躺下、走路）才重量，平常每格只是腳底投影＋這個差（不另開計時器、不每格量）

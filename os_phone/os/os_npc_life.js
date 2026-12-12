@@ -87,12 +87,14 @@
         read:   { name: '看書',         furn: ['bigBookcase', 'bookshelf'], kind: 'read',  cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 } },
         game:   { name: '打電動',       furn: ['deskPC', 'gamingChair'],    kind: 'game',   cat: 'R', base: 6,  dur: 60, fx: { bored: -80 }, card: { mood: 5 } },
         dress:  { name: '換衣服',       furn: 'wardrobe',       kind: 'dress',  cat: 'W', base: 8,  dur: 5 },
+        // 坐著滑手機（12-13）：坐在沙發、餐椅、書桌椅上掏手機滑（隔壁 phoneDesk 那套）；無聊時的小事，分量比看書、看電視輕（base、fx 都小一點）
+        phoneSit: { name: '坐著滑手機', furn: ['sofa', 'diningChair', 'deskChair'], kind: 'phone', cat: 'R', base: 4, dur: 25, fx: { bored: -40 }, card: { mood: 2 } },
         idle:   { name: '站著發呆',     kind: null, base: 2, dur: 20 },
         // 房間裡解決不了的需求快受不了：出門解決（away＝人不在房間）
         out:    { name: '出門一下',     kind: null, base: 10, dur: 40, away: true },
     };
     // 小人專案已經做好的動作（11-26 房間工作台有的）
-    const READY = ['lie', 'cook', 'fridge', 'sit', 'brush', 'wash', 'dry', 'toilet', 'soak', 'shower'];
+    const READY = ['lie', 'cook', 'fridge', 'sit', 'brush', 'wash', 'dry', 'toilet', 'soak', 'shower', 'phone'];
 
     // ── 個性在生活上的偏好（大腦那十種；沒寫＝1）──
     const PERS_LIFE = {
@@ -118,7 +120,7 @@
         sleepy:  { acts: ['sleep'],          why: '沒有床，出去睡' },
         bladder: { acts: ['toilet'],         why: '房間沒廁所，出去上' },
         dirty:   { acts: ['shower', 'soak'], why: '房間沒得洗，出去洗' },
-        bored:   { acts: ['read', 'game'],   why: '太無聊，出門晃晃' },
+        bored:   { acts: ['read', 'game', 'phoneSit'], why: '太無聊，出門晃晃' },
         social:  { acts: [],                 why: '想找人說話，出門串門子' },
     };
 
@@ -414,6 +416,7 @@
                 return { m: urge(L.dirty) * (_in(hs, 14, 19) ? 1.5 : 0.2), why: '泡個澡' };
             case 'read': return L.bored < 30 ? null : { m: urge(L.bored), why: '找本書看' };
             case 'game': return L.bored < 30 ? null : { m: urge(L.bored) * (hs >= 14 ? 1.5 : 1), why: '想玩一下' };
+            case 'phoneSit': return L.bored < 30 ? null : { m: urge(L.bored) * 0.7, why: '坐著滑一下手機' };   // 小事：比看書、看電視少挑一點
             case 'dress': return L.up.dress ? { m: 5, why: '起床換衣服' } : null;
             case 'idle': return { m: 1, why: '沒什麼事' };
             case 'out': {

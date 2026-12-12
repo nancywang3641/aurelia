@@ -1171,6 +1171,20 @@
     sit: [{ t: 0, v: 0 }, { t: .16, v: 0 }, { t: .25, v: 1 }, { t: .8, v: 1 }, { t: .88, v: 0 }, { t: 1, v: 0 }],
     land: [.25, .3] };
 
+  // 📱 坐著滑手機（正面，12-13）：坐下、坐好繞的那段、站起來全照 sitBench（同一條 sit／land／stay／up，benchAt 照 sitBench 算時間）；
+  //   只多兩件：坐好後兩隻拳頭舉到胸前捧著（keys 的 fists，拳頭 dx／dy 從坐姿那格算，同定點舞的寫法）、拇指那隻上下點（tap），
+  //   phone＝這段時間在兩拳中間畫手機（os_room_acts 的 phoneFront）。表情照床上滑手機那套（calm／happy／beam）。
+  if (RF && RF.ACTIONS && !RF.ACTIONS.benchPhone) RF.ACTIONS.benchPhone = { name: '坐著滑手機', len: 7.0, view: 'front', stay: [.36, .72], up: .78,
+    keys: [{ t: 0 }, { t: .3 },
+      { t: .36, head: { rot: -6, dy: 3 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -40 }], expr: 'calm' },
+      { t: .45, head: { rot: -5, dy: 3 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -43 }], expr: 'happy' },
+      { t: .54, head: { rot: -7, dy: 4 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -40 }], expr: 'happy' },
+      { t: .63, head: { rot: -4, dy: 2 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -43 }], expr: 'beam' },
+      { t: .72, head: { rot: -6, dy: 3 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -40 }], expr: 'calm' },
+      { t: .78 }, { t: 1 }],
+    sit: [{ t: 0, v: 0 }, { t: .16, v: 0 }, { t: .25, v: 1 }, { t: .8, v: 1 }, { t: .88, v: 0 }, { t: 1, v: 0 }],
+    land: [.25, .3], phone: [.35, .74] };
+
   // 定點舞第 1 批（原地跳、不走位）：一圈 4 拍、120 BPM＝2 秒。每拍身體往下彈（膝蓋微彎）再回來，
   //   兩個拳頭在胸前一上一下、每拍換手；身體、頭跟著每兩拍左右小晃。用 installAction 的 keys（body/head dy、rot，fists dx/dy/rot）。
   //   拳頭的 dx/dy 是從站著那格（正面 x 100／280、y 318）算：clap 拍手時兩拳在 x 157／223、y 260＝胸前。

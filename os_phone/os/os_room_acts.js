@@ -57,7 +57,7 @@
         blk[tp(spec.id)] = spec.on
           ? (R, par, o) => { const ob = buildBlock(R, spec, (o && o.open) || 0); ob.depth = par.depth - 0.001; return fix(ob); }
           : (R, o) => fix(buildBlock(R, spec, (o && o.open) || 0));
-        cat.push(Object.assign({ type: tp(spec.id), name: spec.label || spec.name || spec.id, kind: spec.on ? 'child' : 'wall', block: spec, acts: spec.seats || spec.seat ? [['bench', '坐下']] : [] }, spec.on ? { parent: tp(spec.on), max: 1 } : {}));
+        cat.push(Object.assign({ type: tp(spec.id), name: spec.label || spec.name || spec.id, kind: spec.on ? 'child' : 'wall', block: spec, acts: spec.seats || spec.seat ? [['bench', '坐下'], ['benchPhone', '滑手機']] : [] }, spec.on ? { parent: tp(spec.on), max: 1 } : {}));
       });
       LV.rf.forEach(d => { if (d.make) { blk[tp(d.id)] = (R, o) => d.make(R, o); cat.push({ type: tp(d.id), name: d.id, kind: 'free' }); } });
       special[k] = {
@@ -115,7 +115,7 @@
       { type: 'kitchenCounter', name: '廚房檯面', kind: 'wall', acts: [['cook', '煮東西'], ['chop', '做飯吃（切菜→下鍋→煮→盛盤）'], ['brew', '泡咖啡'], ['washDish', '洗碗收拾']], opts: [['oven', '爐台下放烤箱', false], ['upper', '吊櫃＋抽油煙機', true], ['appliances', '小家電', true]] },
       { type: 'fridge', name: '冰箱', kind: 'wall', acts: [['fridge', '開冰箱'], ['snack', '偷吃點心']] },
       { type: 'diningTable', name: '小圓餐桌', kind: 'free' },
-      { type: 'diningChair', name: '餐椅', kind: 'child', parent: 'diningTable', max: 2, act: 'sit', actName: '坐下' },
+      { type: 'diningChair', name: '餐椅', kind: 'child', parent: 'diningTable', max: 2, acts: [['sit', '坐下'], ['phone', '滑手機']] },
       { type: 'trashBin', name: '垃圾桶', kind: 'wall', acts: [['trash', '倒垃圾'], ['sweep', '掃地'], ['mop', '拖地']] },
       { type: 'islandCart', name: '中島推車', kind: 'wall' },
       { type: 'bathSink', name: '洗手台＋鏡櫃', kind: 'wall', acts: [['brush', '刷牙'], ['wash', '洗手']] },
@@ -124,7 +124,7 @@
       { type: 'toilet', name: '馬桶', kind: 'wall', walls: ['leftWall', 'rightWall'], act: 'toilet', actName: '上廁所' },
       { type: 'bathtub', name: '浴缸（兼淋浴）', kind: 'wall', walls: ['back'], acts: [['soak', '泡澡'], ['shower', '淋浴']] },
       { type: 'bathMat', name: '踏墊', kind: 'child', parent: 'bathtub', max: 1 },
-      { type: 'sofa', name: '雙人沙發', kind: 'wall', walls: ['leftWall', 'rightWall'], acts: [['sit', '坐下'], ['nap', '沙發小睡']] },
+      { type: 'sofa', name: '雙人沙發', kind: 'wall', walls: ['leftWall', 'rightWall'], acts: [['sit', '坐下'], ['nap', '沙發小睡'], ['phone', '滑手機']] },
       { type: 'tvStand', name: '電視櫃＋電視', kind: 'wall', acts: [['tv', '看電視']] },
       { type: 'coffeeTable', name: '茶几', kind: 'free' },
       { type: 'livingRug', name: '地毯', kind: 'free' },
@@ -461,7 +461,7 @@
         if (q === p) return;
         [q.act, q.walk && q.walk.then, q.act && q.act.next, q.walk && q.walk.then && q.walk.then.next].forEach(a => {
           if (!a || (a.seat || a.fid) !== sid) return;
-          if (a.kind === 'nap') nap = q; else if (a.kind === 'sit' || a.kind === 'tv' || a.kind === 'lie') { used[a.slot || 0] = true; by[a.slot || 0] = q; }
+          if (a.kind === 'nap') nap = q; else if (a.kind === 'sit' || a.kind === 'tv' || a.kind === 'lie' || a.kind === 'phone') { used[a.slot || 0] = true; by[a.slot || 0] = q; }
         });
       });
       return { used, by, nap };
@@ -713,11 +713,11 @@
         if (a.kind === 'game' || a.kind === 'write' || a.kind === 'phone') {
           const AID = AIDS[a.kind], it = st.items.find(i => i.id === a.fid);
           const chair = it && it.type === 'deskPC' ? st.items.find(x => x.parent === it.parent && (x.type === 'gamingChair' || x.type === 'deskChair')) : null;
-          const seatOb = (chair && objs[chair.id]) || ob, sp = seatOb.spots.sit;
-          const key = RF.installAction(c, AID, {}), pos = RF.actionSeat(AID, at, sp), vw = sp.view || 'back';
+          const seatOb = (chair && objs[chair.id]) || ob, sp = seatSpot(seatOb, a.slot), side = it && (it.type === 'sofa' || it.type === 'diningChair'), tb = it && it.type === 'diningChair' ? objs[it.parent] : null;
+          const key = RF.installAction(c, AID, {}), pos = RF.actionSeat(AID, at, sp), vw = sp.view || (side ? 'side' : 'back');
           const inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: vw, t: at, expr: RF.actionExpr(AID, at) || undefined })), vw);
           const skip = [a.fid, it && it.parent, chair && chair.id].filter(Boolean);
-          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), front: seatOb.layers && seatOb.layers.front, noHandFront: vw === 'back' }), pos.x, pos.z, pos.sit > 0.05 ? skip : []);
+          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), front: (tb && tb.layers && tb.layers.front) || (seatOb.layers && seatOb.layers.front), noHandFront: vw === 'back' }), pos.x, pos.z, pos.sit > 0.05 ? skip : []);
         }
       }
       const inner = strip(c.frame({ motion: 'idle', view: 'front', t }));
@@ -824,7 +824,7 @@
       if ((kind === 'soak' || kind === 'shower') && isBath(p.outfit)) p.outfit = p.outfit.prev || null;
       const holding = remoteAway(p, nowS()) != null;
       if (holding && kind !== 'remoteBack' && !(kind === 'tv' && p.act && p.act.kind === 'tv' && p.act.fid === it.id)) { if (putRemoteBack(p, { fid: it.id, kind })) { sel = p.id; render(); return; } }
-      const bySeat = (it.type === 'sofa' && (kind === 'sit' || kind === 'nap')) || (kind === 'tv' && it.type === 'tvStand') || (kind === 'lie' && it.type === 'doubleBed');
+      const bySeat = (it.type === 'sofa' && (kind === 'sit' || kind === 'nap' || kind === 'phone')) || (kind === 'tv' && it.type === 'tvStand') || (kind === 'lie' && it.type === 'doubleBed');
       if (!bySeat) st.people.forEach(q => { if (q !== p && q.act && q.act.fid === it.id) stopPerson(q); if (q !== p && q.walk && q.walk.then && q.walk.then.fid === it.id) q.walk.then = null; });
       if (kind === 'doorOut' || kind === 'doorIn') {
         if (kind === 'doorOut' && p.out) return;
@@ -841,7 +841,7 @@
         if (q === p) return; const on = a => a && ((a.seat || a.fid) === it.id || (a.next && a.next.seat === it.id));
         if (on(q.act)) stopPerson(q); else if (q.walk && on(q.walk.then)) q.walk.then = null;
       });
-      if ((kind === 'sit' && it.type === 'sofa') || (kind === 'lie' && it.type === 'doubleBed')) slot = claimSlot(it, p);
+      if (((kind === 'sit' || kind === 'phone') && it.type === 'sofa') || (kind === 'lie' && it.type === 'doubleBed')) slot = claimSlot(it, p);
       if (kind === 'tv' && it.type === 'tvStand') {
         let so = tvSofa(p); if (!so) { const s0 = st.items.find(i => i.type === 'sofa'); if (s0) so = { it: s0, slot: claimSlot(s0, p) }; }
         if (!so) { hint('noSofa'); return; }
@@ -914,16 +914,17 @@
     }
     const benchBusy = (p, a, t, next) => { if (a.upAt == null) a.upAt = t; if (next) a.next = next; };
     // 點有坐位的那件：沒坐＝走到最近的空位坐下；已經坐在這件＝站起來
-    function goSit(p, fid) {
+    //   phone＝坐下後滑手機（benchPhone：坐法同長凳，畫的時候換 ACTIONS.benchPhone、兩拳中間畫手機）
+    function goSit(p, fid, phone) {
       const t = nowS(), ob = OBJS[fid]; if (!ob || !ob.spec || !(ob.spec.seats || ob.spec.seat)) return;
-      if (p.act && p.act.kind === 'bench') { if (p.act.fid === fid) { if (p.act.upAt == null) p.act.upAt = t; } else benchBusy(p, p.act, t, [fid, 'bench']); return; }
+      if (p.act && p.act.kind === 'bench') { if (p.act.fid === fid) { if (p.act.upAt == null) p.act.upAt = t; } else benchBusy(p, p.act, t, [fid, phone ? 'benchPhone' : 'bench']); return; }
       const taken = new Set(st.people.filter(q => q !== p).map(q => { const a = q.act || (q.walk && q.walk.then); return a ? a.fid + '/' + a.slot : ''; }));
       const from = p.walk ? walkAt(p.walk, t) : { x: p.x, z: p.z }, spots = seatsOf(ob, from);
       let best = -1, bd = Infinity;
       spots.forEach((s, i) => { if (taken.has(fid + '/' + i)) return; const d = Math.hypot(s.stand.x - from.x, s.stand.z - from.z); if (d < bd) { bd = d; best = i; } });
       if (best < 0) return;
       const sp = spots[best];
-      walkTo(p, sp.stand, { kind: 'bench', fid, slot: best, spot: sp });
+      walkTo(p, sp.stand, Object.assign({ kind: 'bench', fid, slot: best, spot: sp }, phone ? { phone: true } : {}));
     }
     // 點地板：坐著＝站起來；LV.floorSit 那條靠牆的地板＝走過去、背靠牆坐地上（後牆臉朝鏡頭；左右牆側面、臉朝房間中間）；其他＝走過去
     function floorClick(p, pt) {
@@ -955,19 +956,39 @@
     }
     function benchSvg(R, p, objs, t, c) {
       if (p.act.spot.lab) return floorSvg(R, p, t, c);
-      const a = p.act, at = benchAt(a, t);
-      const key = RF.installAction(c, 'sitBench', {}), pos = RF.actionSeat('sitBench', at, a.spot);
-      const vw = a.spot.view || 'front', inner = strip(c.frame({ motion: key, view: vw, t: at }));
+      const a = p.act, at = benchAt(a, t), AID = a.phone && RF.ACTIONS.benchPhone ? 'benchPhone' : 'sitBench';
+      const key = RF.installAction(c, AID, {}), pos = RF.actionSeat('sitBench', at, a.spot);
+      const vw = a.spot.view || 'front', inner = phoneFront(strip(c.frame({ motion: key, view: vw, t: at, expr: a.phone ? RF.actionExpr(AID, at) || undefined : undefined })), AID, at);
       // 坐地上：衣櫥地上影子坐下時會拿掉（坐椅子時影子在椅子下），屁股那點補一塊地上影子，不然看起來浮著
       let sh = '';
       if (a.slot === 'floor') { const cc = R.project(pos.x, 0, pos.z), l = R.project(pos.x - 0.16, 0, pos.z), r = R.project(pos.x + 0.16, 0, pos.z), rx = Math.abs(r[0] - l[0]) / 2;
         sh = '<ellipse cx="' + cc[0].toFixed(1) + '" cy="' + (cc[1] + rx * 0.12).toFixed(1) + '" rx="' + rx.toFixed(1) + '" ry="' + (rx * 0.32).toFixed(1) + '" fill="#3a2018" opacity="' + (0.22 * pos.sit).toFixed(3) + '"/>'; }
       return { svg: '<g data-pid="' + p.id + '">' + sh + RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: !!a.spot.mirror, seatY: seatYOf(c) }) + '</g>', x: pos.x, z: pos.z, after: a.fid != null ? [a.fid] : [], ...(a.spot.before && a.spot.before.length ? { before: a.spot.before } : {}) };
     }
-    // 叫人做事的入口：坐在長凳／地上時先站起來再做；kind 'bench'＝坐那件的空位
+    // 📱 兩拳中間畫手機（benchPhone 的 phone 那段）：粉紅手機背面朝鏡頭（同床上滑手機那支；螢幕往上的冷光正面坐時會變成臉上一條，不畫），夾在身體和兩隻拳頭中間（拳頭捧在兩側）
+    function phoneFront(inner, AID, at) {
+      const A = RF.ACTIONS[AID]; if (!A || !A.phone) return inner;
+      const u = at / A.len; if (u < A.phone[0] || u > A.phone[1]) return inner;
+      const pos = n => { const m = inner.match(new RegExp('<g data-mochi="' + n + '" transform="translate\\(([-\\d.]+) ([-\\d.]+)\\)')); return m ? { x: +m[1], y: +m[2] } : null; };
+      const fl = pos('fist-left'), fr = pos('fist-right'), k = inner.indexOf('<g data-mochi="fist-');
+      if (!fl || !fr || k < 0) return inner;
+      const cx = (fl.x + fr.x) / 2, cy = Math.min(fl.y, fr.y) - 8;   // 1.6 倍大（小了像 BB 機），下緣還是夾在兩拳中間、上緣不蓋到鼻子
+      const ph = '<g class="rf-phone-front" transform="translate(' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ') rotate(-3) scale(1.6)">' +
+        '<rect x="-13" y="-20" width="26" height="38" rx="6" fill="#f2a7b8" stroke="#a8606f" stroke-width="2.2"/>' +
+        '<path d="M -8 -19.5 L 8 -19.5" stroke="#dff5ff" stroke-width="2.4" stroke-linecap="round" opacity="0.9"/>' +
+        '<rect x="-10" y="-16.5" width="20" height="31" rx="4" fill="#f7bac8" opacity="0.45"/>' +
+        '<rect x="-9.6" y="-16" width="10.8" height="12.2" rx="3" fill="#df899d" stroke="#a8606f" stroke-width="1.2"/>' +
+        '<circle cx="-6.6" cy="-12.8" r="2.1" fill="#4f323c"/><circle cx="-6.6" cy="-7.2" r="2.1" fill="#4f323c"/>' +
+        '<circle cx="-1.8" cy="-9.9" r="1.2" fill="#fff5d6"/><circle cx="0" cy="3" r="2.6" fill="#fff3f6" opacity="0.72"/></g>';
+      return inner.slice(0, k) + ph + inner.slice(k);
+    }
+    // 叫人做事的入口：坐在長凳／地上時先站起來再做；kind 'bench'＝坐那件的空位；'benchPhone'＝坐下滑手機（已經坐在那張＝直接換成滑手機／不滑，不站起來）
     function act(p, it, kind) {
-      if (p.act && p.act.kind === 'bench') { if (kind === 'bench' && it && p.act.fid === it.id) return goSit(p, it.id); benchBusy(p, p.act, nowS(), [it.id, kind]); return; }
-      if (kind === 'bench') return goSit(p, it.id);
+      const benchy = kind === 'bench' || kind === 'benchPhone';
+      if (p.act && p.act.kind === 'bench') {
+        if (benchy && it && p.act.fid === it.id && p.act.upAt == null && !!p.act.phone !== (kind === 'benchPhone')) { p.act.phone = kind === 'benchPhone'; return; }
+        if (kind === 'bench' && it && p.act.fid === it.id) return goSit(p, it.id); benchBusy(p, p.act, nowS(), [it.id, kind]); return; }
+      if (benchy) return goSit(p, it.id, kind === 'benchPhone');
       doAct(p, it, kind);
     }
     // ── 坐地上（後牆正面、左右牆側面）：動作工坊匯出的兩個動作＋工坊的兩節腿 ──

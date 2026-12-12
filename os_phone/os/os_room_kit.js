@@ -1184,8 +1184,8 @@
             if (A.phone && u >= A.phone[0] && u <= A.phone[1]) {
                 var fm = svg.match(/<g data-mochi="fist-left" transform="translate\(([-\d.]+) ([-\d.]+)\)/);
                 if (fm) {
-                    var px = +fm[1] - 4, py = +fm[2] - 16;
-                    add += '<g class="rf-phone" transform="translate(' + _f(px) + ' ' + _f(py) + ') rotate(-18) scale(1.5)">' +
+                    var px = +fm[1] - 6, py = +fm[2] - 28;   // 手機放大到 2.3 倍（1.5 倍看起來像 BB 機）：下緣照舊落在拳頭裡，中心往上挪
+                    add += '<g class="rf-phone" transform="translate(' + _f(px) + ' ' + _f(py) + ') rotate(-18) scale(2.3)">' +
                         '<ellipse cx="7" cy="0" rx="9" ry="15" fill="#bfe6ff" opacity="0.35"/>' +
                         '<rect x="-5" y="-15" width="10" height="30" rx="3.5" fill="#f2a7b8" stroke="#a8606f" stroke-width="1.5"/>' +
                         '<rect x="3" y="-12.5" width="2.4" height="25" rx="1.2" fill="#e6f6ff"/>' +
