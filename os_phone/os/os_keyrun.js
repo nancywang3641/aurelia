@@ -25,6 +25,8 @@
 
     const PORT = 47231;
     const BASE = 'http://127.0.0.1:' + PORT + '/keyrun';
+    // 這一頁的身分：同時開著別的借接口頁（拆層台）時，keyrun 記得哪一頁碼對不上、工作就不再交給那頁
+    const PAGE_ID = 'a' + Math.random().toString(36).slice(2, 10);
     const LOG_KEY = 'aurelia_keyrun_log';
     const LOG_MAX = 60;
     const SHOW_MAX = 20;
@@ -204,7 +206,7 @@
             const t0 = Date.now();
             let d = null;
             try {
-                const r = await fetch(BASE + '/next', { cache: 'no-store', signal: ctl.signal });
+                const r = await fetch(BASE + '/next?p=' + PAGE_ID + '&who=aurelia', { cache: 'no-store', signal: ctl.signal });
                 if (r.ok) d = await r.json();
             } catch (e) { d = null; }
             clearTimeout(t);
