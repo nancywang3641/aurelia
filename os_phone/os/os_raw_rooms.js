@@ -119,6 +119,17 @@
         keepLife(true);
     }
     const RAW = () => win.OS_RAW || window.OS_RAW;
+    // ── 🧹 房間的亂（12-13）：一個家一份（宿舍三間共用一份、辦公室一份），存在作息那份（S.mess）；規則在 NpcLife（newMess／messTick／messAfter，誰會去收照 TIDY_PK）。
+    //   這支只做：時間走就讓地上變髒（照那個家裡有幾個人）、誰做完一件事就記下多了什麼／收掉什麼、問 NpcLife 時把亂和今天值日的人放進 room。
+    //   宿舍值日（只有素顏企劃宿舍開）：OS_RAW.dutyOf（一天一位照名單輪）；值日的人髒到門檻還沒收，室友唸一句（一天最多一次），心情、熟度小扣
+    const homeOf = (loc) => /^dorm/.test(loc || '') ? 'dorm' : /^office/.test(loc || '') ? 'office' : null;
+    function messOf(home) {
+        const S = lifeState(), L = NL();
+        if (!home || !L || !L.newMess) return null;
+        S.mess = S.mess || {};
+        return S.mess[home] || (S.mess[home] = L.newMess());
+    }
+    const dutyMember = (min) => { const r = RAW(); return home => home === 'dorm' && r && r.dutyOf ? r.dutyOf(wdOf(min)) : null; };
     // ── 週日（規則層 endWeek 把全團 doing 設成「週日休整」，沒有課表）：休息日不是關禁閉，照個性和能力各自過
     //   勤奮、完美主義、愛表現、能力落在全團平均後面的，挑一段時間去排練室自己練（kind extra）；
     //   剩下的人裡最多一位（五人以上兩位）偏愛坐桌子的，下午去辦公室坐一下（kind proj，辦公室那邊照 deskWork 坐辦公桌）；其他人留宿舍。
@@ -206,6 +217,7 @@
         const chars = {};      // 練習生 id → 衣櫥角色
         const seen = {};       // 練習生 id → { key: 這件事, loc: 在哪 }（這個畫面上次看到的）
         let viewKey = null;    // 這間的鑰匙：office1～3、dormCommon、dormShower、dormRoomN
+        let messSig = '', messParts = {}, messCount = 0;
         const says = document.createElement('div'); says.className = 'rawr-says'; sceneEl.appendChild(says);
         const away = document.createElement('div'); away.className = 'rawr-away'; box.appendChild(away);
         const bubbles = new Map();   // 練習生 id → { text, until, el }
@@ -230,6 +242,7 @@
             viewKey = /^dorm_/.test(level) ? roomType(level, roomId) : 'office' + level;
             Object.keys(seen).forEach(k => delete seen[k]);
             bubbles.clear(); says.innerHTML = '';
+            messParts = {}; messSig = ''; messCount = 0;
             firstFit = true;
         }
         function camNear(R) {
@@ -310,23 +323,86 @@
             catPack();
             const S = lifeState(), min = Math.floor(S.min), busy = {};
             let moved = false;
+            // 地上照時間和人數變髒（一個家一份）
+            if (L.messTick) {
+                const dt = S.messAt != null ? S.min - S.messAt : 0;
+                if (dt > 0) ['dorm', 'office'].forEach(h => { const n = members.filter(m => homeOf(S.loc[m.id]) === h).length; L.messTick(messOf(h), Math.min(dt, 1440), n); });
+                S.messAt = S.min;
+            }
+            const duty = dutyMember(min);
             members.forEach((m, i) => {
                 const c = cardOf(m), keys = placesFor(m, i, min);
                 if (c.life && c.life.cur && !L.act(c.life.cur.id)) c.life.cur = null;   // 存檔裡正在做的事已經沒有了（12-12 拿掉的那包）：丟掉重挑，不然 NpcLife 收尾那步每格丟錯
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine) delete b[mine];
                 let cur;
-                const room = roomFor(keys), can = canOf(room);
+                const room = roomFor(keys), can = canOf(room), hm = homeOf(keys[0]), dm = duty(hm);
+                if (hm) { room.mess = messOf(hm); if (dm) room.duty = cardOf(dm).who; }
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid != null) busy[cur.fid] = true;
+                tidyStep(m, c, cur, keys);
                 const prev = S.loc[m.id];
                 const loc = cur.away ? 'out' : cur.fid != null ? String(cur.fid).split('|')[0] : (prev && keys.includes(prev) ? prev : keys[0]);
                 if (loc !== prev) { S.loc[m.id] = loc; moved = true; }
                 stage(m, cur, loc);
             });
             if (moved && opts.onMove) { try { opts.onMove(); } catch (e) { } }
+            dutyNag(min);
             keepLife();
+        }
+        // 做完一件事：弄亂的記下來（誰弄的）、收拾的清掉（收的人心情小加）；開始收別人弄的＝邊收邊唸那個人（家事碎念那組台詞，一次）
+        const CLEAN = new Set(['tidyDishes', 'washDishes', 'trashOut', 'sweepFloor', 'mopFloor']);
+        function tidyStep(m, c, cur, keys) {
+            const S = lifeState(), L = NL(), key = cur.id + '@' + cur.t0;
+            S.prev = S.prev || {};
+            const pv = S.prev[m.id];
+            if (pv && pv.key === key) return;
+            S.prev[m.id] = { key, id: cur.id, home: homeOf(keys[0]) };
+            if (!L.messAfter) return;
+            if (pv && pv.home && L.messAfter(messOf(pv.home), pv.id, m.id) === 'clean') c.mood = Math.min(100, (+c.mood || 0) + 2);
+            const ms = messOf(homeOf(keys[0]));
+            if (!CLEAN.has(cur.id) || !ms || !ms.by || ms.by === m.id) return;
+            const who = members.find(x => x.id === ms.by);
+            ms.by = '';
+            if (!who) return;
+            nag(m, who, 1, cur.id === 'trashOut' ? 'trash' : 'plates');
+        }
+        // 唸人：a 唸 b；兩邊心情小扣，值日沒收那種熟度也記一筆。
+        //   台詞：「家事碎念與親密互動」那組混著碎念和親密（碰拳、抱一下），碎念只有兩句、照家事種類分（空盤＝完美主義唸懶鬼那句、零食垃圾＝勤奮唸吃貨那句），
+        //   所以照這次是哪種亂借那一對的個性去挑、通用的親密句排掉；兩個人的個性不用剛好是那一對
+        const NAG_AS = { plates: ['perfect', 'lazy'], trash: ['diligent', 'foodie'] }, NAG_TOPIC = '家事碎念與親密互動';
+        function nagLine(kind, a) {
+            const L = NL(), pr = NAG_AS[kind];
+            if (!pr) return null;
+            const generic = new Set();
+            for (let i = 0; i < 8; i++) { const g = L.line({ pk: '_' }, NAG_TOPIC, { partner: { pk: '_' } }); if (g) generic.add(g.text); }
+            for (let i = 0; i < 10; i++) { const ln = L.line({ pk: pr[0], who: cardOf(a).who }, NAG_TOPIC, { partner: { pk: pr[1] } }); if (ln && ln.text && !generic.has(ln.text)) return ln; }
+            return null;
+        }
+        function nag(a, b, level, kind) {
+            const ca = cardOf(a), cb = cardOf(b), ln = nagLine(kind, a);
+            if (ln) { say(a.id, ln.text, b.id); if (ln.text2) setTimeout(() => { if (alive) say(b.id, ln.text2, a.id); }, 2200); }
+            lifeState().lastNag = { a: a.id, b: b.id, text: ln ? ln.text : '', text2: ln ? ln.text2 || '' : '', kind, duty: level > 1 };   // 唸人的人不一定在看的這間（泡泡看不到）：最後一次記著
+            ca.mood = Math.max(0, (+ca.mood || 0) - 1); cb.mood = Math.max(0, (+cb.mood || 0) - 2);
+            const r = RAW();
+            if (level > 1 && r && r.relApply) { try { r.relApply(a.id, b.id, { delta: -3, text: a.name + '唸' + b.name + '：值日沒收' }); } catch (e) { } }
+        }
+        // 值日的人偷懶：宿舍髒到門檻（碗盤 3、垃圾 3 包、地上 70）他還沒在收，挑一位在宿舍、最愛乾淨、不是懶鬼的室友唸他（遊戲裡一天最多一次）
+        function dutyNag(min) {
+            const S = lifeState(), L = NL(), dm = dutyMember(min)('dorm'), ms = messOf('dorm');
+            if (!dm || !ms || !L.tidyOf) return;
+            const dayKey = (DAY ? DAY.key : 'd' + Math.floor(min / 1440)) + '|' + dm.id;
+            S.nagged = S.nagged || {};
+            if (S.nagged[dayKey]) return;
+            const dirty = (+ms.plates || 0) + (+ms.dishes || 0) >= 3 || (+ms.trash || 0) >= 3 || (+ms.dust || 0) >= 70;
+            if (!dirty || !hourOf(min) || hourOf(min) < 8) return;
+            const cd = cardOf(dm), cur = cd.life && cd.life.cur;
+            if (cur && CLEAN.has(cur.id)) return;
+            const pick = members.filter(x => x.id !== dm.id && homeOf(S.loc[x.id]) === 'dorm' && cardOf(x).pk !== 'lazy').sort((x, y) => L.tidyOf(cardOf(y), {}) - L.tidyOf(cardOf(x), {}))[0];
+            if (!pick) return;
+            S.nagged = { [dayKey]: true };   // 只留今天那筆
+            nag(pick, dm, 2, (+ms.trash || 0) >= 3 && (+ms.plates || 0) + (+ms.dishes || 0) < 3 ? 'trash' : 'plates');
         }
         // 畫面上：這位要不要在這間、在的話照這件事做
         //   切過來看（這個畫面第一次看到他，或他本來就在這間）：他早就在做了＝直接擺在動作中（doAct 帶 since：不走路、開場那段算演完、串好的下一段接到現在那段），頭上那句用做事中的（phase ''）；
@@ -370,7 +446,7 @@
             lineOf(m, cur, 'start');
         }
         // 台詞包沒有自己那組的事，借同一件事的台詞（坐著滑手機＝書桌滑手機那組）
-        const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk' };
+        const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk', tidyDishes: 'washDishes', sweepFloor: 'cleanFloor', mopFloor: 'cleanFloor' };
         const lineAt = (c, id, o) => NL().line(c, id, o) || (LINE_AS[id] ? NL().line(c, LINE_AS[id], o) : null);
         function lineOf(m, cur, phase) {
             const c = cardOf(m), t = Math.floor(lifeState().min);
@@ -512,6 +588,61 @@
             });
             bubbles.forEach((b, id) => { if (b.el && !live.has(id)) { b.el.remove(); b.el = null; b.kind = null; } });
         }
+        // 🧹 房間的亂當成這一格的動態物件交給 os_room_live 排前後（跟家具、人一起排，有 key 會進快取）：
+        //   地上＝書咖那套髒汙向量圖（LobbyCafePests.STAIN／stainPlan：髒度 30 起有碎屑腳印、60 起打翻的、80 起紙杯紙巾；位置照這間的編號固定、躲開家具），
+        //     排在最遠（depth 1e4：在家具和人底下）；餐桌空盤排在桌子前一點、水槽那段髒碗排在餐檯前一點；
+        //   垃圾（宿舍沒有垃圾桶）：綁好的袋子堆在客廳門口地墊旁、等人拿出去
+        function messOfFrame(fr) {
+            const home = homeOf(viewKey), ms = home && (lifeState().mess || {})[home], P = win.LobbyCafePests || window.LobbyCafePests;
+            if (!ms) { messCount = 0; return {}; }
+            const sig = [viewKey, Math.floor((+ms.dust || 0) / 10), Math.floor(+ms.plates || 0), Math.floor(+ms.dishes || 0), Math.floor(+ms.trash || 0)].join('|');
+            if (sig === messSig) return messParts;
+            messSig = sig;
+            const R = fr.R, D = R.dims, k = (R.personH || 160) / 160, objs = fr.objs || {}, f = (x) => x.toFixed(1), cam = R.cam || [0, 0, 0];
+            const dep = (x, y, z) => Math.hypot(x - cam[0], y - cam[1], z - cam[2]);
+            const inFoot = (x, z) => Object.values(objs).some(o => !o.flat && o._foot && o._foot.length > 2 && (() => { let c = false; const P0 = o._foot; for (let i = 0, j = P0.length - 1; i < P0.length; j = i++) if ((P0[i].z > z) !== (P0[j].z > z) && x < (P0[j].x - P0[i].x) * (z - P0[i].z) / (P0[j].z - P0[i].z) + P0[i].x) c = !c; return c; })());
+            const out = {}; let n = 0;
+            if (P && P.stainPlan && P.STAIN) {
+                let h = 7; for (const ch of String(viewKey)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+                const rng = P.rng(h), z0 = Math.min(D.iF, D.iB), z1 = Math.max(D.iF, D.iB);
+                let g = '';
+                P.stainPlan(+ms.dust || 0).forEach(kind => {
+                    const st = P.STAIN[kind]; let x = 0, z = 0;
+                    for (let t = 0; t < 6; t++) { x = D.iL + 0.25 + rng() * (D.iR - D.iL - 0.5); z = z0 + 0.25 + rng() * (z1 - z0 - 0.5); if (!inFoot(x, z)) break; }
+                    const q = R.project(x, 0, z), w = st.w / 2.4 * k * 0.9, hh = st.h / 2.4 * k * 0.9;
+                    g += '<svg x="' + f(q[0] - w / 2) + '" y="' + f(q[1] - hh / 2) + '" width="' + f(w) + '" height="' + f(hh) + '" ' + st.svg.slice(5).replace(/\swidth="100%"\sheight="100%"/, ''); n++;   // 原圖自帶 width／height：重複屬性在畫成圖（嚴格 XML）時會整段失敗
+                });
+                if (g) out['mess:floor'] = { svg: '<g class="rawr-mess-floor">' + g + '</g>', depth: 1e4, flat: true, key: 'mess:floor|' + sig };
+            }
+            const items = H ? H.state.items : [];
+            const tbl = items.find(i => i.type === 'diningTable'), tob = tbl && objs[tbl.id], np = Math.min(3, Math.floor(+ms.plates || 0));
+            if (tob && tob._c && np) {
+                let g = '';
+                for (let i = 0; i < np; i++) {
+                    const a = (i / Math.max(1, np)) * Math.PI * 2 + 0.6, q = R.project(tob._c.x + Math.cos(a) * (tob._R || 0.25) * 0.45, tob._H || 0.4, tob._c.z + Math.sin(a) * (tob._R || 0.25) * 0.45), r = 7 * k;
+                    g += '<ellipse cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" rx="' + f(r) + '" ry="' + f(r * 0.45) + '" fill="#fbf7ef" stroke="#a89880" stroke-width="' + f(0.8 * k) + '"/><ellipse cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" rx="' + f(r * 0.55) + '" ry="' + f(r * 0.24) + '" fill="#e9dfcf"/><path d="M' + f(q[0] - r * 0.3) + ' ' + f(q[1] - r * 0.05) + ' q' + f(r * 0.2) + ' ' + f(-r * 0.12) + ' ' + f(r * 0.45) + ' 0" stroke="#c48a4c" stroke-width="' + f(1.1 * k) + '" fill="none" stroke-linecap="round"/>'; n++;
+                }
+                out['mess:table'] = { svg: '<g class="rawr-mess-plates">' + g + '</g>', depth: (tob.depth || 0) - 0.002, key: 'mess:table|' + sig };
+            }
+            const kc = items.find(i => i.type === 'kitchenCounter'), kob = kc && objs[kc.id], wsp = kob && kob.spots && (kob.spots.wash || kob.spots.use), nd = Math.min(4, Math.floor(+ms.dishes || 0));
+            if (wsp && nd) {
+                const zz = wsp.z + (D.iB > D.iF ? 0.22 : -0.22), q = R.project(wsp.x, 0.43, zz), r = 6 * k;
+                let g = '';
+                for (let i = 0; i < nd; i++) { g += '<ellipse cx="' + f(q[0] + (i % 2 ? 2 : -1) * k) + '" cy="' + f(q[1] - i * 3.2 * k) + '" rx="' + f(r) + '" ry="' + f(r * 0.4) + '" fill="' + (i % 2 ? '#f4efe6' : '#dfe8ee') + '" stroke="#8d8070" stroke-width="' + f(0.8 * k) + '"/>'; n++; }
+                out['mess:sink'] = { svg: '<g class="rawr-mess-dishes">' + g + '</g>', depth: (kob.depth || 0) - 0.002, key: 'mess:sink|' + sig };
+            }
+            const ex = viewKey === 'dormCommon' && items.find(i => i.type === 'dormExit'), eob = ex && objs[ex.id], esp = eob && eob.spots && eob.spots.use, nt = Math.min(4, Math.floor(+ms.trash || 0));
+            if (esp && nt) {
+                let g = '';
+                for (let i = 0; i < nt; i++) {
+                    const bx = esp.x + 0.42 + (i % 2) * 0.1, bz = esp.z - 0.05 - Math.floor(i / 2) * 0.12, q = R.project(bx, 0, bz), r = 7 * k;
+                    g += '<path d="M' + f(q[0] - r) + ' ' + f(q[1]) + ' q0 ' + f(-r * 1.4) + ' ' + f(r) + ' ' + f(-r * 1.5) + ' q' + f(r) + ' ' + f(r * 0.1) + ' ' + f(r) + ' ' + f(r * 1.5) + ' z" fill="#4c5560" stroke="#2c3138" stroke-width="' + f(0.8 * k) + '"/><path d="M' + f(q[0] - 2 * k) + ' ' + f(q[1] - r * 1.5) + ' l' + f(2 * k) + ' ' + f(-3 * k) + ' l' + f(2 * k) + ' ' + f(3 * k) + '" stroke="#2c3138" stroke-width="' + f(0.9 * k) + '" fill="none"/>'; n++;
+                }
+                out['mess:trash'] = { svg: '<g class="rawr-mess-trash">' + g + '</g>', depth: dep(esp.x + 0.45, 0, esp.z - 0.1), key: 'mess:trash|' + sig };
+            }
+            messParts = out; messCount = n;
+            return out;
+        }
         // 角落那一條：幾點、不在這間的人在哪做什麼
         let awayTxt = '';
         function paintAway() {
@@ -523,7 +654,8 @@
                     : cur ? (cur.away ? '出門一下' : (L && L.act(cur.id) || {}).name || '') : '';
                 parts.push('<span><b>' + esc(m.name) + '</b>' + esc(locName(loc) + (what ? '・' + what : '')) + '</span>');
             });
-            const html = '<em>週' + WD[wdOf(S.min)] + ' ' + hhmm(S.min) + '</em>' + parts.join('');
+            const dm = /^dorm/.test(viewKey || '') ? dutyMember(S.min)('dorm') : null;
+            const html = '<em>週' + WD[wdOf(S.min)] + ' ' + hhmm(S.min) + '</em>' + (dm ? '<em class="rawr-duty">今日值日・' + esc(dm.name) + '</em>' : '') + parts.join('');
             if (html !== awayTxt) { awayTxt = html; away.innerHTML = html; }
         }
         const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -553,6 +685,7 @@
                     SCN = s; cv.width = s.width; cv.height = s.height; fit(); doors(fr);
                 } else if (fr.changed) SCN.update(fr.changed);
                 lastObjs = fr.objs;
+                Object.assign(fr.dyn, messOfFrame(fr));
                 const f2 = SCN.frame(fr.dyn, fr.people);
                 await SCN.paint(ctx, f2);
                 if (g === gen) paintSays(fr);
@@ -645,7 +778,7 @@
 
         const ready = (W().ROOM_FURNITURE && W().ROOM_FURNITURE.ready) || Promise.resolve();
         ready.then(() => { if (alive) { setLevel(opts.level, false, opts.room); } });
-        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, _say: (id, text, to) => say(id, text, to), get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: members.map(m => !!chars[m.id]) }; }, _dropChars: () => { Object.keys(chars).forEach(k => delete chars[k]); } };   // _home、_dbg、_say、_dropChars：測試用
+        return { setLevel, sync, tick, destroy, refit: fit, where: () => { const S = lifeState(), o = {}; members.forEach(m => { o[m.id] = uiPlace(S.loc[m.id]); }); return o; }, get level() { return level; }, get _home() { return H; }, _canOf: canOf, _say: (id, text, to) => say(id, text, to), get _scn() { return SCN; }, get _dbg() { return { H: !!H, SCN: !!SCN, painting, asleep: !!(rtNow && rtNow.asleep), chars: members.map(m => !!chars[m.id]), mess: messCount }; }, _dropChars: () => { Object.keys(chars).forEach(k => delete chars[k]); } };   // _home、_dbg、_say、_dropChars：測試用
     }
 
     // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去

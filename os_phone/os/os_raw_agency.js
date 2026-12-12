@@ -735,6 +735,20 @@
         return a.notes;
     }
     // 給模型的事實（中文）：這張單曲、每個人是誰、在主打唱了多少、跟其他人現在怎樣、最近發生的事
+    // 宿舍值日表（12-13）：一天一位照名單輪（週日也輪：放假待在宿舍最久、最需要有人收）；名單存 st.duty.order（新簽的人排最後、走了的拿掉），
+    //   哪天輪誰＝(第幾週×7＋星期幾) 對名單取餘數，同一天重開不變。值日的人收拾加成高（os_raw_rooms.js 放進 room.duty 給 NpcLife）
+    function dutyOrder() {
+        st.duty = st.duty && Array.isArray(st.duty.order) ? st.duty : { order: [] };
+        const ids = st.members.map(m => m.id);
+        st.duty.order = st.duty.order.filter(id => ids.includes(id)).concat(ids.filter(id => !st.duty.order.includes(id)));
+        return st.duty.order;
+    }
+    function dutyOf(wd) {
+        const o = dutyOrder();
+        if (!o.length) return null;
+        const i = ((((st.week | 0) * 7 + (wd | 0)) % o.length) + o.length) % o.length;
+        return st.members.find(m => m.id === o[i]) || null;
+    }
     // album＝順便要專輯視覺照兩張的拍法和背面：多給這首歌的副歌、中文歌詞、曲風（主題照照這首歌的意境拍）
     function cardBrief(ids, shot, album) {
         const main = st.demo.song, title = (main && main.title) || '首張單曲', parts = (main && main.parts) || null;
@@ -1930,7 +1944,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, MV_STYLES, mvSetStyle, mvSetLife, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, dutyOf, dutyOrder, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

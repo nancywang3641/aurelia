@@ -390,6 +390,7 @@
 .rawr-door:hover, .rawr-door:focus-visible { background: #f0cc8b26; border-radius: 6px; }
 /* 過日子（12-10）：頭上冒的那句、角落那條「幾點、別人在哪」。位置由 os_raw_rooms.js 照人算百分比 */
 .rawr-says { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.rawr-away em.rawr-duty { background: #d9e8d4e6; color: #24402a; }
 /* 頭上泡泡（12-12 重做）：長相照衣櫥 talk-bubble.js 的對話框（奶油底、3px 淺金框、圓體、棕字、底下一條實心影）。
    位置由 os_raw_rooms.js 的 paintSays 用 px 算好（頭頂正上方置中、碰邊往內推），--tx＝尾巴／小圓點要往哪邊挪才指著頭；不轉、不歪。
    is-think＝自己做事時的想法：圓潤的框＋底下三顆由大到小的小圓點；is-talk＝對別人講話：較方的框＋一根尖尾巴（同 talk-bubble 兩層三角） */

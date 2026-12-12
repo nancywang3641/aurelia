@@ -251,5 +251,6 @@
         mount, stop,
         refresh: () => { if (_live) _live.refresh(); },   // 書咖叫完清潔公司馬上換畫面
         _live: () => _live,   // console 診斷用
+        STAIN, stainPlan: _stainPlan, rng: _rng,   // 素顏企劃房間地上的髒汙照這套畫（os_raw_rooms.js，12-13）
     };
 })();

@@ -87,6 +87,11 @@
         read:   { name: '看書',         furn: ['bigBookcase', 'bookshelf'], kind: 'read',  cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 } },
         game:   { name: '打電動',       furn: ['deskPC', 'gamingChair'],    kind: 'game',   cat: 'R', base: 6,  dur: 60, fx: { bored: -80 }, card: { mood: 5 } },
         dress:  { name: '換衣服',       furn: 'wardrobe',       kind: 'dress',  cat: 'W', base: 8,  dur: 5 },
+        // 收拾（12-13）：看房間的亂（room.mess，見下面 MESS）才會做；誰比較會去收照 TIDY_PK、MBTI J／P、值日（room.duty）
+        tidyDishes: { name: '收拾碗盤', furn: 'kitchenCounter', kind: 'washDish', cat: 'W', base: 6, dur: 10, fx: { bored: -5 } },
+        trashOut:   { name: '倒垃圾',   furn: 'trashBin',       kind: 'trash',    cat: 'W', base: 6, dur: 6 },
+        sweepFloor: { name: '掃地',     furn: 'trashBin',       kind: 'sweep',    cat: 'W', base: 6, dur: 15 },
+        mopFloor:   { name: '拖地',     furn: 'trashBin',       kind: 'mop',      cat: 'W', base: 5, dur: 20 },
         // 坐著滑手機（12-13）：坐在沙發、餐椅、書桌椅上掏手機滑（隔壁 phoneDesk 那套）；無聊時的小事，分量比看書、看電視輕（base、fx 都小一點）
         phoneSit: { name: '坐著滑手機', furn: ['sofa', 'diningChair', 'deskChair'], kind: 'phone', cat: 'R', base: 4, dur: 25, fx: { bored: -40 }, card: { mood: 2 } },
         idle:   { name: '站著發呆',     kind: null, base: 2, dur: 20 },
@@ -372,6 +377,41 @@
         return _fixActs(need).some(id => { const a = _act(id), w = _want(a, room); return (!a.kind || can.includes(a.kind)) && (!w || !!_furn(room, w)); });
     }
 
+    // ── 🧹 房間的亂（12-13，點子.md C-1）：亂不做成每個人身上的需求條（不然懶鬼也天天掃地），是房間自己的狀態 room.mess：
+    //   { plates 餐桌空盤, dishes 水槽髒碗, trash 垃圾桶幾包, dust 地上髒度 0～100, by 最後弄亂的人 }。呼叫端一間（一個家）存一份，
+    //   問 at() 時放進 room.mess（值日的人放 room.duty＝他的 who）；時間走 messTick（照幾個人在）、做完一件事叫 messAfter 記下多了什麼／收掉什麼。
+    //   誰會去收：TIDY_PK（完美主義、勤奮、老實高，懶鬼 0.1＝垃圾滿出來照樣躺）×MBTI J 1.3／P 0.85 ×值日（輪到的 3、其他人 0.35）。
+    const MESS = { dustPerHour: 1.0, dustPerPerson: 0.8, trashMax: 6, dishMax: 8 };
+    const TIDY_PK = { perfect: 2.5, diligent: 2, honest: 1.6, timid: 1.1, quirky: 1, chatty: 0.9, showoff: 0.8, nightowl: 0.7, foodie: 0.6, lazy: 0.1 };
+    const MESS_MAKE = { eat: { plates: 1 }, cookMeal: { plates: 1, dishes: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewDrink: { dishes: 0.5 } };
+    const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0 }, washDishes: { plates: 0, dishes: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0 } };
+    function newMess() { return { plates: 0, dishes: 0, trash: 0, dust: 0, by: '' }; }
+    function messTick(m, min, n) {
+        if (!m || !(min > 0)) return m;
+        m.dust = Math.min(100, (+m.dust || 0) + min / 60 * (MESS.dustPerHour + MESS.dustPerPerson * Math.max(0, n || 0)));
+        return m;
+    }
+    // 做完 id 這件事：弄亂的記多少、記是誰；收拾的清掉。回 'made'｜'clean'｜null
+    function messAfter(m, id, who) {
+        if (!m) return null;
+        const mk = MESS_MAKE[id], cl = MESS_CLEAN[id];
+        if (mk) {
+            if (mk.plates) m.plates = Math.min(MESS.dishMax, (+m.plates || 0) + mk.plates);
+            if (mk.dishes) m.dishes = Math.min(MESS.dishMax, (+m.dishes || 0) + mk.dishes);
+            if (mk.trash) m.trash = Math.min(MESS.trashMax, (+m.trash || 0) + mk.trash);
+            if (who) m.by = String(who);
+            return 'made';
+        }
+        if (cl) {
+            Object.keys(cl).forEach(k => { m[k] = cl[k] < 0 ? Math.max(0, (+m[k] || 0) + cl[k]) : cl[k]; });
+            return 'clean';
+        }
+        return null;
+    }
+    function _tidy(c, room) {
+        const mb = _mbti(c);
+        return (TIDY_PK[c.pk] != null ? TIDY_PK[c.pk] : 1) * (mb ? (mb.includes('J') ? 1.3 : mb.includes('P') ? 0.85 : 1) : 1) * (room && room.duty ? (room.duty === c.who ? 3 : 0.35) : 1);   // 有值日：今天輪到的 ×3，其他人先等他收（×0.35，堆多了受不了才去收）
+    }
     // 這件事現在的倍率和原因；回 null＝現在不會做
     function _mul(id, c, t, room, can) {
         const L = c.life, hs = _hs(c, t), dn = _dn(c, t);
@@ -419,6 +459,10 @@
             case 'phoneSit': return L.bored < 30 ? null : { m: urge(L.bored) * 0.7, why: '坐著滑一下手機' };   // 小事：比看書、看電視少挑一點
             case 'dress': return L.up.dress ? { m: 5, why: '起床換衣服' } : null;
             case 'idle': return { m: 1, why: '沒什麼事' };
+            case 'tidyDishes': { const ms = room && room.mess, k = ms ? (+ms.plates || 0) + (+ms.dishes || 0) : 0; return k >= 1 ? { m: k * 1.5 * _tidy(c, room), why: '碗盤堆著了' } : null; }
+            case 'trashOut': { const k = room && room.mess ? +room.mess.trash || 0 : 0; return k >= 2 ? { m: k * 1.5 * _tidy(c, room), why: '垃圾桶滿了' } : null; }
+            case 'sweepFloor': { const d = room && room.mess ? +room.mess.dust || 0 : 0; return d >= 40 ? { m: (d - 30) / 12 * _tidy(c, room), why: '地上好髒' } : null; }
+            case 'mopFloor': { const d = room && room.mess ? +room.mess.dust || 0 : 0; return d >= 70 ? { m: (d - 60) / 12 * _tidy(c, room), why: '地板黏黏的' } : null; }
             case 'out': {
                 let m = 0, top = null;
                 for (const k of Object.keys(NEED_FIX)) {
@@ -621,5 +665,6 @@
     }
 
     return { NEEDS, URGE, ACTS, READY, PERS_LIFE, PERS_NEED, PERS_SHIFT, NEED_FIX, CFG, urge, newLife, ensure, options, at, run, drop, clock, view,
-        check, addPack, removePack, packs, line, act: _act, fromCat, ready: _ready, MBTI, MBTI_PK, pkOfMbti: (m) => MBTI_PK[_mbti({ mbti: m })] || null };
+        check, addPack, removePack, packs, line, act: _act, fromCat, ready: _ready, MBTI, MBTI_PK, pkOfMbti: (m) => MBTI_PK[_mbti({ mbti: m })] || null,
+        MESS, TIDY_PK, newMess, messTick, messAfter, tidyOf: _tidy };
 });
