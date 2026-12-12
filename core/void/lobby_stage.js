@@ -1530,7 +1530,7 @@
             if (S.edit) return;
             if (_lpSuppressClick) { _lpSuppressClick = false; return; }   // 長按剛開過選單→吃掉這次 click
             // 點到對話立繪（人）不算點空地：立繪在這層底下點不到，照位置判斷
-            const tp = document.querySelector('.lobby-left .lstage-talk-portrait');
+            const tp = document.querySelector('.lobby-left .lstage-talk-portrait:not(.is-out)');
             if (tp) { const q = tp.getBoundingClientRect(); if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) return; }
             if (S.talkTarget) { endTalk(); return; }
             hideDialog();   // 點空地=收起跟瀅瀅的對話框
@@ -1997,7 +1997,7 @@
         const left = document.querySelector('.lobby-left');
         if (!left) return;
         left.classList.add('lstage-dlg-hidden');
-        left.querySelector('.lstage-talk-portrait')?.remove();
+        _dropPortrait(left);
         // 戳戳反應框一起收：開聊招呼走反應框（不受 lstage-dlg-hidden 管，漫遊戳戳要能冒泡）
         // → 按 ✖ 關對話時它會自己留到計時器到期（最長15s）＝「背景關不掉」。這裡直接收掉。
         const rb = document.getElementById('iris-reaction-box');
@@ -2832,6 +2832,7 @@
     // 對話立繪那張圖：沒有就建（點到人不算點空地，在 .lstage-click 那邊照位置判斷）；新建的那張演一次入場
     function _portraitEl(left) {
         let p = left.querySelector('.lstage-talk-portrait');
+        if (p && p.classList.contains('is-out')) _portraitRevive(p);   // 正在退場又被叫回來（收對話框→馬上開面板）：停在原地，不重演入場
         if (!p) {
             p = document.createElement('img');
             p.className = 'lstage-talk-portrait';
@@ -2871,6 +2872,38 @@
         p.addEventListener('load', go);
         setTimeout(() => { if (!done) { done = true; p.removeEventListener('load', go); p.classList.remove('is-pin-wait'); } }, 3000);   // 圖一直沒來：別讓人整個藏著
     }
+    // 🎬 立繪退場＝入場倒著播（金線從頭頂往下掃回腳底，掃過的地方人消失），比入場快一點；演出動畫關著＝直接收
+    const POUT_MS = 520;
+    function _portraitOut(p) {
+        if (!p || p.classList.contains('is-out')) return;
+        if (_orbStill() || !p.animate || !p.isConnected) { p.remove(); return; }
+        const left = p.parentNode, L = left.getBoundingClientRect(), R = p.getBoundingClientRect();
+        if (!R.width || !R.height) { p.remove(); return; }
+        p.classList.add('is-out');
+        p.style.pointerEvents = 'none';
+        try { p.getAnimations().forEach(a => a.cancel()); } catch (e) {}
+        let a;
+        try { a = p.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }], { duration: POUT_MS, easing: PIN_EASE, fill: 'forwards' }); } catch (e) { p.remove(); return; }
+        const ln = document.createElement('i');
+        ln.className = 'lstage-pin-line';
+        ln.style.left = (R.left - L.left - 20) + 'px';
+        ln.style.width = (R.width + 40) + 'px';
+        ln.style.top = (R.top - L.top - 1) + 'px';
+        ln.style.zIndex = String((parseInt(getComputedStyle(p).zIndex, 10) || 4) + 1);
+        left.appendChild(ln);
+        const la = ln.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .08 }, { transform: 'translateY(' + R.height + 'px)', opacity: 1 }], { duration: POUT_MS, easing: PIN_EASE, fill: 'forwards' });
+        p._pout = { a, ln, la };
+        a.onfinish = () => { if (p._pout && p._pout.a === a) { ln.remove(); p.remove(); } };
+    }
+    function _portraitRevive(p) {
+        const o = p._pout; p._pout = null;
+        if (o) { try { o.a.onfinish = null; o.a.cancel(); o.la.cancel(); } catch (e) {} o.ln.remove(); }
+        p.classList.remove('is-out');
+        p.style.pointerEvents = '';
+    }
+    function _dropPortrait(host) {
+        if (host) _portraitOut(host.querySelector('.lstage-talk-portrait:not(.is-out)'));
+    }
     // 右邊停靠的面板（書咖櫃檯、世界門、占卜、造物、交易所、白板、混沌片場）開著時，立繪站在面板左邊旁邊，
     //   不是釘在畫面最左邊（面板窄的時候中間空一大塊、人離面板很遠）。電腦寬才排，手機照舊。窗大小變了重量
     const DOCK_WINS = '.wg-win, .oc-win, .lstage-wswin, .os-pt-dock, .snb-win, #chaos-modal-root.chaos-dock.active';
@@ -2904,7 +2937,7 @@
         const left = document.querySelector('.lobby-left');
         if (!left) return;
         const run = () => {
-            const p = left.querySelector('.lstage-talk-portrait'), w = left.querySelector(DOCK_WINS);
+            const p = left.querySelector('.lstage-talk-portrait:not(.is-out)'), w = left.querySelector(DOCK_WINS);
             if (!p) return;
             if (!w || _narrowScreen()) { p.classList.remove('is-docked'); return; }
             const L = left.getBoundingClientRect(), R = w.getBoundingClientRect();
@@ -2919,7 +2952,7 @@
         run(); requestAnimationFrame(run); setTimeout(run, 350);   // 面板開好、搬進位置要一下
         if (!_dockPortrait.bound) {
             _dockPortrait.bound = true;
-            const again = () => { const p = left.querySelector('.lstage-talk-portrait'); if (p && (p.classList.contains('is-docked') || left.querySelector(DOCK_WINS))) _dockPortrait(); };   // 沒面板也沒排過＝不用量
+            const again = () => { const p = left.querySelector('.lstage-talk-portrait:not(.is-out)'); if (p && (p.classList.contains('is-docked') || left.querySelector(DOCK_WINS))) _dockPortrait(); };   // 沒面板也沒排過＝不用量
             window.addEventListener('resize', again);
             // 從對話裡開的面板（跟瀅瀅講話→開櫃檯）不走家具那條：面板掛上、拆掉時重排（只看 .lobby-left 直屬的增減，不看子樹）
             new MutationObserver(again).observe(left, { childList: true });
@@ -2949,7 +2982,7 @@
         const close = _regOnce(() => {
             box.remove();
             _wsWin = null;
-            if (!S.talkTarget) host.querySelector('.lstage-talk-portrait')?.remove();
+            if (!S.talkTarget) _dropPortrait(host);
             try { host.classList.remove('void-dock-open'); } catch (e) {}
         });
         _wsWin = close;
@@ -2974,7 +3007,7 @@
         const close = _regOnce(() => {
             box.remove();
             _wsWin = null;
-            if (!S.talkTarget) host.querySelector('.lstage-talk-portrait')?.remove();
+            if (!S.talkTarget) _dropPortrait(host);
             try { host.classList.remove('void-dock-open'); } catch (e) {}
         });
         _wsWin = close;
@@ -3271,7 +3304,7 @@
         _dockPortrait();
         const left = document.querySelector('.lobby-left');
         if (!left || !panel.win) return;
-        const dropPortrait = () => { if (!S.talkTarget) left.querySelector('.lstage-talk-portrait')?.remove(); };
+        const dropPortrait = () => { if (!S.talkTarget) _dropPortrait(left); };
         let seen = !!left.querySelector(panel.win);
         const closer = _regOnce(() => { obs.disconnect(); try { panel.close && panel.close(); } catch (e) {} dropPortrait(); });
         const obs = new MutationObserver(() => {
@@ -3496,7 +3529,7 @@
         if (_left) {
             _left.classList.remove('lstage-on', 'lstage-dlg-hidden');
             delete _left.dataset.lbh;
-            _left.querySelector('.lstage-talk-portrait')?.remove();
+            _left.querySelectorAll('.lstage-talk-portrait, .lstage-pin-line').forEach(el => el.remove());   // 整個舞台拆掉：直接收，不演
             _left.querySelector('.lstage-chat-fab')?.remove();
         }
         _closeTalkPick();
