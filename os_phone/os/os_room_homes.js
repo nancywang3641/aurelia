@@ -1172,15 +1172,15 @@
     land: [.25, .3] };
 
   // 📱 坐著滑手機（正面，12-13）：坐下、坐好繞的那段、站起來全照 sitBench（同一條 sit／land／stay／up，benchAt 照 sitBench 算時間）；
-  //   只多兩件：坐好後兩隻拳頭舉到胸前捧著（keys 的 fists，拳頭 dx／dy 從坐姿那格算，同定點舞的寫法）、拇指那隻上下點（tap），
+  //   只多兩件：坐好後兩隻拳頭捧在胸口（keys 的 fists，拳頭 dx／dy 從坐姿那格算，同定點舞的寫法；舉到下巴會整片蓋住嘴）、頭低下來看手機、拇指那隻上下點，
   //   phone＝這段時間在兩拳中間畫手機（os_room_acts 的 phoneFront）。表情照床上滑手機那套（calm／happy／beam）。
   if (RF && RF.ACTIONS && !RF.ACTIONS.benchPhone) RF.ACTIONS.benchPhone = { name: '坐著滑手機', len: 7.0, view: 'front', stay: [.36, .72], up: .78,
     keys: [{ t: 0 }, { t: .3 },
-      { t: .36, head: { rot: -6, dy: 3 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -40 }], expr: 'calm' },
-      { t: .45, head: { rot: -5, dy: 3 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -43 }], expr: 'happy' },
-      { t: .54, head: { rot: -7, dy: 4 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -40 }], expr: 'happy' },
-      { t: .63, head: { rot: -4, dy: 2 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -43 }], expr: 'beam' },
-      { t: .72, head: { rot: -6, dy: 3 }, fists: [{ dx: 46, dy: -40 }, { dx: -46, dy: -40 }], expr: 'calm' },
+      { t: .36, body: { rot: 0, dy: 1 }, head: { rot: -11, dy: 7 }, fists: [{ dx: 44, dy: -13 }, { dx: -44, dy: -13 }], expr: 'calm' },
+      { t: .45, body: { rot: 0, dy: 1 }, head: { rot: -10, dy: 7 }, fists: [{ dx: 44, dy: -13 }, { dx: -44, dy: -16 }], expr: 'happy' },
+      { t: .54, body: { rot: 0, dy: 1 }, head: { rot: -12, dy: 8 }, fists: [{ dx: 44, dy: -13 }, { dx: -44, dy: -13 }], expr: 'happy' },
+      { t: .63, body: { rot: 0, dy: 1 }, head: { rot: -9, dy: 6 }, fists: [{ dx: 44, dy: -13 }, { dx: -44, dy: -16 }], expr: 'beam' },
+      { t: .72, body: { rot: 0, dy: 1 }, head: { rot: -11, dy: 7 }, fists: [{ dx: 44, dy: -13 }, { dx: -44, dy: -13 }], expr: 'calm' },
       { t: .78 }, { t: 1 }],
     sit: [{ t: 0, v: 0 }, { t: .16, v: 0 }, { t: .25, v: 1 }, { t: .8, v: 1 }, { t: .88, v: 0 }, { t: 1, v: 0 }],
     land: [.25, .3], phone: [.35, .74] };

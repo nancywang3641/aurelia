@@ -713,11 +713,11 @@
         if (a.kind === 'game' || a.kind === 'write' || a.kind === 'phone') {
           const AID = AIDS[a.kind], it = st.items.find(i => i.id === a.fid);
           const chair = it && it.type === 'deskPC' ? st.items.find(x => x.parent === it.parent && (x.type === 'gamingChair' || x.type === 'deskChair')) : null;
-          const seatOb = (chair && objs[chair.id]) || ob, sp = seatSpot(seatOb, a.slot), side = it && (it.type === 'sofa' || it.type === 'diningChair'), tb = it && it.type === 'diningChair' ? objs[it.parent] : null;
+          const seatOb = (chair && objs[chair.id]) || ob, sp = seatSpot(seatOb, a.slot), side = it && (it.type === 'sofa' || it.type === 'diningChair');
           const key = RF.installAction(c, AID, {}), pos = RF.actionSeat(AID, at, sp), vw = sp.view || (side ? 'side' : 'back');
           const inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: vw, t: at, expr: RF.actionExpr(AID, at) || undefined })), vw);
           const skip = [a.fid, it && it.parent, chair && chair.id].filter(Boolean);
-          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), front: (tb && tb.layers && tb.layers.front) || (seatOb.layers && seatOb.layers.front), noHandFront: vw === 'back' }), pos.x, pos.z, pos.sit > 0.05 ? skip : []);
+          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), front: seatOb.layers && seatOb.layers.front, noHandFront: vw === 'back' }), pos.x, pos.z, pos.sit > 0.05 ? skip : []);
         }
       }
       const inner = strip(c.frame({ motion: 'idle', view: 'front', t }));
