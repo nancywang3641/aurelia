@@ -568,7 +568,7 @@ label.asw-row { cursor: pointer; }
 .asw-root.pxb-win { position: fixed; }
 .asw-root.pxb-win.asw-in-screen { position: absolute; }
 .asw-root.pxb-win > .asw-frame { position: relative; z-index: 1; }
-.asw-root.pxb-win > .pxb-net { color: #5f84c4; }
+.asw-root.pxb-win.pxb-lobby > .pxb-net { color: #5f84c4; }
 .asw-root.pxb-win.asw-float {
     --asw-r-win: 18px; --asw-r-panel: 14px; --asw-r-nav: 10px;
     --asw-shadow: 0 14px 40px rgba(31, 58, 104, .4), inset 0 0 0 1px rgba(42, 74, 128, .16);
@@ -580,12 +580,12 @@ label.asw-row { cursor: pointer; }
 .asw-side-px { display: none; }
 .asw-root.pxb-win.asw-wide .asw-side-px { display: block; padding: 12px 8px 18px 10px; }
 .asw-root.pxb-win .asw-side-px .pxb-ttl { --pxb-rise: 30px; }
-.asw-root.pxb-win .asw-side-px .pxb-ttl b { font-size: 22px; color: #1f3a68; }
+.asw-root.pxb-win .asw-side-px .pxb-ttl b { font-size: 22px; color: var(--pxb-ink); }
 .asw-root.pxb-win .asw-side-title { display: none; }
 /* 分類：直軸串節點；選到的照舊白底、圓角跟視差底的按鈕一樣 10 */
 .asw-root.pxb-win .asw-nav:not(.pxb-list) > .pxb-ink, .asw-root.pxb-win .asw-nav:not(.pxb-list) > .pxb-hxv { display: none; }
 .asw-root.pxb-win.asw-wide .asw-nav.pxb-list { padding-left: 18px; }
-.asw-root.pxb-win.asw-wide .asw-nav-item.is-on { box-shadow: 0 2px 10px rgba(47, 95, 196, .12), inset 0 0 0 1px rgba(42, 74, 128, .14); }
+.asw-root.pxb-win.pxb-lobby.asw-wide .asw-nav-item.is-on { box-shadow: 0 2px 10px rgba(47, 95, 196, .12), inset 0 0 0 1px rgba(42, 74, 128, .14); }
 /* 小分頁：底線軸＋金線（原本的底線和藍色那條收掉） */
 .asw-root.pxb-win .asw-subtabs.pxb-tabs { border-bottom: 0; }
 .asw-root.pxb-win .asw-subtab.pxb-tab.is-on::after { opacity: 0; }

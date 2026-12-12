@@ -226,7 +226,9 @@
         const T = _threads();
         if (side && side.querySelector('.sthr-embed') && T && typeof T.closePanel === 'function') { try { T.closePanel(); } catch (e) {} }
     }
-    const _sh = (t, s) => '<div class="vne-sh"><span class="vne-sh-t">' + esc(t) + '</span>' + (s ? '<span class="vne-sh-s">' + esc(s) + '</span>' : '') + '</div>';
+    // 每一頁的標題＝視差底的軸標題（黑金皮，12-12）；沒有 PxBase 退回原本的字
+    const SH_EN = { '做出選擇': 'Choose', '日誌': 'Journal', '上下文': 'Context', '今天的行程': 'Today', '這一章的狀態變化': 'Changes', '線索': 'Threads' };
+    const _sh = (t, s) => { const P = win.PxBase || window.PxBase; return '<div class="vne-sh">' + (P && t ? P.title(t, SH_EN[t] || '') : '<span class="vne-sh-t">' + esc(t) + '</span>') + (s ? '<span class="vne-sh-s">' + esc(s) + '</span>' : '') + '</div>'; };
     const _more = (act, label) => '<button type="button" class="vne-side-more" data-vne-act="' + act + '">' + esc(label) + '<i class="fa-solid fa-chevron-right"></i></button>';
     const _wait = (t, msg) => _sh(t) + '<div class="vne-sc"><div class="vne-empty">' + esc(msg) + '</div></div>';
     const SIDE_FILL = {
@@ -305,12 +307,18 @@
             };
             // 選項：點了填進輸入框、亮起來（選項卡自己就有選項的話不另外列，免得同一組選項出現兩次）
             const listOpts = () => {
-                optBox.innerHTML = opts.map((o, i) => '<button type="button" class="vne-opt" data-i="' + i + '"><span class="vne-opt-k">' + String.fromCharCode(65 + i) + '</span><span class="vne-opt-t">' + esc(o) + '</span></button>').join('');
+                // 選項＝視差底的清單零件：一根直軸串起每個選項，點了那顆亮金、金點滑過去（PxBase.list／listPlace）
+                const P = win.PxBase || window.PxBase;
+                const rows = opts.map((o, i) => '<button type="button" class="vne-opt' + (P ? ' pxb-li' : '') + '" data-i="' + i + '"><span class="vne-opt-k">' + String.fromCharCode(65 + i) + '</span><span class="vne-opt-t">' + esc(o) + '</span></button>').join('');
+                optBox.innerHTML = P ? P.list(rows, 'vne-opt-list') : rows;
+                const lst = optBox.querySelector('.pxb-list');
+                let ty = null;
                 optBox.querySelectorAll('.vne-opt').forEach(b => {
                     b.onclick = () => {
                         inp.value = opts[+b.dataset.i];
                         if (tv) tv.push();
-                        optBox.querySelectorAll('.vne-opt').forEach(x => x.classList.toggle('vne-on', x === b));
+                        optBox.querySelectorAll('.vne-opt').forEach(x => { x.classList.toggle('vne-on', x === b); x.classList.toggle('is-on', x === b); });
+                        if (lst && P) ty = P.listPlace(lst, { from: ty });
                         try { inp.focus({ preventScroll: true }); } catch (e) {}
                     };
                 });

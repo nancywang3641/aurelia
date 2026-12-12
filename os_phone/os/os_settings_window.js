@@ -166,8 +166,9 @@
         }).join('');
     }
 
-    // 大廳那套換上視差底（12-09，core/aurelia_pxbase.js）：標題軸、分類直軸串節點、小分頁金線、網格、狀態列、串串開關窗；劇情那套不動
-    function PXof(skin) { const P = win.PxBase || window.PxBase; return (skin === 'lobby' && P) ? P : null; }
+    // 視差底（core/aurelia_pxbase.js）：標題軸、分類直軸串節點、小分頁金線、網格、狀態列、串串開關窗。
+    //   大廳那套掛白藍皮 pxb-lobby（12-09），劇情那套掛黑金皮 pxb-noir（12-12，劇情＝視差底的黑金變體）
+    function PXof() { return win.PxBase || window.PxBase || null; }
     let closing = null;   // 正在播關窗的那一扇：播的時候又打開就先直接拆掉（系統設置頁一次只能掛一份，id 會撞）
     function open(section, opts) {
         if (S) { go(section, opts && opts.sub); return; }
@@ -202,7 +203,7 @@
           + '</div>';
         const PX = PXof(skin);
         if (PX) {
-            root.classList.add('pxb-win', 'pxb-lobby');
+            root.classList.add('pxb-win', skin === 'lobby' ? 'pxb-lobby' : 'pxb-noir');
             root.querySelector('.asw-side').insertAdjacentHTML('afterbegin', '<div class="asw-side-px">' + PX.title('設置', 'Settings') + '</div>');
             // 分類那排＝清單零件（直軸、每顆一顆節點、選到的金點滑過去）：先放好金點和螺旋，夠寬時才掛 .pxb-list（fit 切）
             const tmp = doc.createElement('div'); tmp.innerHTML = PX.list('');

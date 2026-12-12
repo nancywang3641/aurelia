@@ -80,7 +80,7 @@
             const content = document.getElementById('vn-summary-content');
             const title   = document.getElementById('vn-summary-title');
             if (!overlay || !content) return;
-            if (title) title.textContent = `大總結（第 ${count} 次）`;
+            if (title) { const b = title.querySelector('.pxb-ttl > b'); if (b) b.textContent = `大總結（第 ${count} 次）`; else title.textContent = `大總結（第 ${count} 次）`; }   // 標題是視差底軸標題，只換大字
             // 轉換 markdown 表格為 HTML table，其餘保留 pre-wrap
             content.innerHTML = this._renderMarkdownTables(text);
             overlay.classList.add('active');

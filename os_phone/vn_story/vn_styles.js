@@ -203,18 +203,18 @@
                     </div>
                 </div>
 
-                <div id="vn-log-overlay">
+                <div id="vn-log-overlay" class="pxb-win pxb-noir">
                     <div id="vn-log-header">
-                        <div id="vn-log-title">對話紀錄</div>
+                        <div id="vn-log-title"><span class="pxb-ttl"><b>對話紀錄</b><small>Log<i>// LUNA-VII</i></small></span></div>
                         <div class="vn-log-close" onclick="window.VN_Core.hideLog()">✕</div>
                     </div>
                     <div id="vn-log-content"></div>
                 </div>
 
                 <!-- 📝 大總結 overlay -->
-                <div id="vn-summary-overlay">
+                <div id="vn-summary-overlay" class="pxb-win pxb-noir">
                     <div id="vn-summary-header">
-                        <div id="vn-summary-title"><i class="fa-solid fa-pen-to-square"></i> 大總結</div>
+                        <div id="vn-summary-title"><span class="pxb-ttl"><b>大總結</b><small>Summary<i>// LUNA-VII</i></small></span></div>
                         <div class="vn-log-close" onclick="window.VN_Summary.hideResult()">✕</div>
                     </div>
                     <div id="vn-summary-content"></div>

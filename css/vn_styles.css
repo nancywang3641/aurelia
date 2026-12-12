@@ -3098,3 +3098,27 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 #aurelia-extractor-phone-overlay.pxb-noir::before { background: linear-gradient(180deg, rgba(6,6,8,0.88) 0%, rgba(6,6,8,0.93) 55%, rgba(6,6,8,0.96) 100%); }
 /* 狀態列沒有右邊那段時，中間那段推滿、最後的「+」靠右 */
 .ue-foot > .ue-foot-mid, .sthr-foot > .sthr-ft { margin-right: auto; }
+
+/* ── 章末旁邊那欄每一頁的標題（軸標題）、做出選擇（選項＝清單零件、發送＝主要鈕） ── */
+#vn-end-side.pxb-noir .vne-sh { align-items: flex-end; padding: 20px 16px 10px 62px; border-bottom: 0; }
+#vn-end-side.pxb-noir .vne-sh .pxb-ttl { --pxb-rise: 20px; }
+#vn-end-side.pxb-noir .vne-sh-s { font: 10.5px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.1em; color: var(--pxb-ink2); }
+#vn-end-side.pxb-noir .vne-opt-list { gap: 8px; margin-left: 2px; }
+#vn-end-side.pxb-noir .vne-opt { margin: 0; border-radius: var(--pxb-r, 0); border: 1px solid var(--pxb-line); background: rgba(255,255,255,0.02); color: var(--pxb-ink); }
+#vn-end-side.pxb-noir .vne-opt:hover { border-color: var(--pxb-node); background: rgba(212,175,55,0.06); }
+#vn-end-side.pxb-noir .vne-opt.vne-on { border-color: var(--pxb-lit); background: rgba(244,192,106,0.08); }
+#vn-end-side.pxb-noir .vne-opt-k { color: var(--pxb-node); font-family: 'Playfair Display', serif; }
+#vn-end-side.pxb-noir .vne-go-bar { border-top: 1px solid var(--pxb-line); background: var(--pxb-footbg); }
+#vn-end-side.pxb-noir .vne-go-in { border-radius: var(--pxb-r, 0); border-color: var(--pxb-line); background: #0d0c0a; }
+#vn-end-side.pxb-noir .vne-go-in:focus { border-color: var(--pxb-lit); }
+#vn-end-side.pxb-noir .vne-go-send { position: relative; padding: 0 16px 0 28px; border: 0; border-radius: var(--pxb-r, 0); background: var(--pxb-accent); color: var(--pxb-accent-ink); box-shadow: none; text-shadow: none; }
+#vn-end-side.pxb-noir .vne-go-send::before { content: ''; position: absolute; left: 11px; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border-radius: 50%; background: var(--pxb-lit); box-shadow: 0 0 0 2px #0a0a0c, 0 0 6px 1px var(--pxb-lit); }
+
+/* ── 對話紀錄、大總結：整頁鋪滿、沒有框 → 只換軸標題，不鋪網格、不放狀態列（第 1.5 節取捨）；紀錄一條一條直角、左邊一根軸色細線 ── */
+#vn-log-overlay.pxb-noir #vn-log-header, #vn-summary-overlay.pxb-noir #vn-summary-header { align-items: flex-end; padding-top: 22px; border-bottom: 1px solid var(--pxb-line); }
+#vn-log-overlay.pxb-noir #vn-log-title, #vn-summary-overlay.pxb-noir #vn-summary-title { font-size: 14px; letter-spacing: 0; color: var(--pxb-ink); }
+#vn-log-overlay.pxb-noir .pxb-ttl, #vn-summary-overlay.pxb-noir .pxb-ttl { --pxb-rise: 22px; }
+#vn-log-overlay.pxb-noir .vn-log-close, #vn-summary-overlay.pxb-noir .vn-log-close { display: grid; place-items: center; width: 36px; height: 36px; font-size: 1.1rem; border: 1px solid var(--pxb-line); color: var(--pxb-ink2); }
+#vn-log-overlay.pxb-noir .vn-log-close:hover, #vn-summary-overlay.pxb-noir .vn-log-close:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); transform: none; }
+#vn-log-overlay.pxb-noir .vn-log-item { border-radius: 0; border-left: 1px solid var(--pxb-axis); background: rgba(255,255,255,0.025); }
+#vn-log-overlay.pxb-noir .vn-log-item:hover { border-left-color: var(--pxb-lit); background: rgba(244,192,106,0.05); }
