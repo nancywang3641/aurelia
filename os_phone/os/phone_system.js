@@ -27,7 +27,7 @@
             //    現在跟 control_center 收窗口同一個收法：直接藏起來。
             if (panel) { panel.style.display = 'none'; panel.style.transform = ''; }
             if (window.VoidTerminal && window.VoidTerminal.resumeLobbyActivity) {
-                window.VoidTerminal.resumeLobbyActivity();
+                window.VoidTerminal.resumeLobbyActivity('panel');   // 跟 control_center 收窗同一把鎖
             }
         },
         show:      function() {},

@@ -971,10 +971,8 @@
             bgmGoal: 0, zTop: 1, job: null, result: null, person: null, sid: _storyId(), seen: false, raf: 0, vnObs: null,
         };
         R.bgm.loop = true; R.bgm.volume = 0; R.chime.volume = .7; R.flip.volume = .85; R.zoom.volume = .8;
-        // 大廳自己的背景音樂先停（紫薇這邊有自己的），收起來再接回去
-        const lb = document.getElementById('lobby-bgm-player');
-        R.lobbyBgm = (lb && !lb.paused) ? lb : null;
-        if (R.lobbyBgm) try { R.lobbyBgm.pause(); } catch (e) {}
+        // 大廳自己的背景音樂先停（紫薇這邊有自己的）：掛一把鎖（VoidAmbient.lock），收起來再解開
+        try { const VT = window.VoidTerminal; if (VT && VT.suspendLobbyActivity) VT.suspendLobbyActivity('memory', () => !!R); } catch (e) {}
         R.volTimer = setInterval(() => { if (R) R.bgm.volume = Math.max(0, Math.min(1, R.bgm.volume + (R.bgmGoal - R.bgm.volume) * .15)); }, 50);
         root.addEventListener('click', _onClick);
         _bindCard();
@@ -1871,8 +1869,8 @@
         Object.keys(r.v).forEach(k => { try { r.v[k].pause(); r.v[k].removeAttribute('src'); r.v[k].load(); } catch (e) {} });
         if (r.speckUrl) try { URL.revokeObjectURL(r.speckUrl); } catch (e) {}
         try { r.root.remove(); } catch (e) {}
-        // 要去播回憶的話大廳音樂不接回（VN 自己有）；回大廳時 resumeLobbyActivity 會接
-        if (r.lobbyBgm && !(opt && opt.toVn)) try { r.lobbyBgm.play().catch(() => {}); } catch (e) {}
+        // 解開紫薇這把鎖；要去播回憶的話劇情會自己掛 'vn' 那把，大廳照樣安靜
+        try { const VT = window.VoidTerminal; if (VT && VT.resumeLobbyActivity) VT.resumeLobbyActivity('memory'); } catch (e) {}
     }
 
     const api = { open, close, isOpen: () => !!R, epilogue: _epilogue, youngSprite, lifeHas, lifeAsk, lifeMake };   // life*：角色卡「想靠近」替他排過去年表（vn_core_stage.js 的 _pickLean）   // youngSprite(名字)：舞台問這個人現在是不是小時候、放哪張   // epilogue(抽過的那筆)：之後回憶清單重看收尾也走這支

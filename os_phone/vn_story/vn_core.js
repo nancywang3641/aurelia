@@ -4797,10 +4797,11 @@
         // 進入 VN 劇情時暫停大廳 BGM，避免兩條音樂重疊；離開時恢復
         try {
             if (id === 'page-game') {
-                if (win.VoidTerminal?.suspendLobbyActivity) win.VoidTerminal.suspendLobbyActivity();
+                // 劇情那把鎖：問「劇情頁還在畫面上嗎」，被別的路關掉沒來解的，大廳要放音樂前會自己當解開
+                if (win.VoidTerminal?.suspendLobbyActivity) win.VoidTerminal.suspendLobbyActivity('vn', () => { const g = document.getElementById('page-game'); return !!(g && g.isConnected && !g.classList.contains('hidden') && g.getClientRects().length); });
                 else if (win.VoidAmbient?.pauseBgm) win.VoidAmbient.pauseBgm();
             } else {
-                if (win.VoidTerminal?.resumeLobbyActivity) win.VoidTerminal.resumeLobbyActivity();
+                if (win.VoidTerminal?.resumeLobbyActivity) win.VoidTerminal.resumeLobbyActivity('vn');
             }
         } catch(e) {}
     }

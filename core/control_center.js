@@ -324,7 +324,7 @@
         // 🎬 離開劇情：還原全域 header
         { const _hdr = document.querySelector('.void-top-bar'); if (_hdr) _hdr.style.display = ''; }
 
-        if (window.VoidTerminal && window.VoidTerminal.resumeLobbyActivity) window.VoidTerminal.resumeLobbyActivity();
+        if (window.VoidTerminal && window.VoidTerminal.resumeLobbyActivity) window.VoidTerminal.resumeLobbyActivity('vn');   // 只解劇情那把鎖：還有遊戲、紫薇開著就照樣安靜
     }
 
     function createTabContainer(parentDoc) {
@@ -847,13 +847,15 @@
         if (!TF || selfAnimated || !TF.canRun()) return;
         TF.run(panel, 'in');   // 這一下同步就先剪成全藏，所以不會先閃一整格再開始拼
     }
+    // 大廳背景音樂的鎖（VoidAmbient.lock）問「這格還開著嗎」：被別的路藏掉、沒來解鎖的，下次要放音樂時就當解開
+    function _panelAlive(panel) { return () => !!(panel && panel.isConnected && panel.style.display !== 'none' && panel.getClientRects().length); }
     function _panelHideNow(panel) {
         delete panel.dataset.tileOut;
         panel.style.display = 'none';
         panel.style.pointerEvents = '';   // winFx 關窗時把整格設成點不到，藏好放回來（下一個開在這格的 app 才點得到）
         const TF = window.AURELIA_TILEFX;
         if (TF) TF.clear(panel);   // 清掉剪裁，下一個開在這格的 app 才不會被剪
-        if (window.VoidTerminal && window.VoidTerminal.resumeLobbyActivity) window.VoidTerminal.resumeLobbyActivity();
+        if (window.VoidTerminal && window.VoidTerminal.resumeLobbyActivity) window.VoidTerminal.resumeLobbyActivity('panel');   // 只解這一格的鎖（劇情還開著就照樣安靜）
     }
     // 關窗口：要演就一格格收掉再藏；selfAnimated＝那個 app 自己已經演完了（故事日誌），直接藏
     function _panelClosing(panel, selfAnimated) {
@@ -932,7 +934,7 @@
         launchFn(div);
         panel.style.display = 'flex';
         _panelShown(panel, selfAnimated);
-        if (window.VoidTerminal && window.VoidTerminal.suspendLobbyActivity) window.VoidTerminal.suspendLobbyActivity();
+        if (window.VoidTerminal && window.VoidTerminal.suspendLobbyActivity) window.VoidTerminal.suspendLobbyActivity('panel', _panelAlive(panel));
     };
 
     AureliaControlCenter.showOsApp = function(appName) {
@@ -1001,7 +1003,7 @@
             }
         }
         if (panel) { panel.style.display = 'flex'; _panelShown(panel, false); }
-        if (window.VoidTerminal && window.VoidTerminal.suspendLobbyActivity) window.VoidTerminal.suspendLobbyActivity();
+        if (window.VoidTerminal && window.VoidTerminal.suspendLobbyActivity) window.VoidTerminal.suspendLobbyActivity('panel', panel ? _panelAlive(panel) : null);
     };
 
     setTimeout(() => { if (!phoneModal) phoneModal = createPhoneModal(); }, 0);

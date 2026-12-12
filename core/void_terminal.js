@@ -72,6 +72,8 @@
     let lastFailedInput = '';        // 最後一次失敗的輸入內容
     let pendingRestoreLobby = false; // 等用戶讀完再返回大廳的旗標
     let _isActivitySuspended = false; // 控制大廳活動是否被暫停 (避免與App或劇情重疊)
+    // 12-12：真正看的是 VoidAmbient 的鎖（鎖會因為窗已經關了自己失效），這個變數只是沒有 VoidAmbient 時的退路
+    const _susp = () => (window.VoidAmbient && VoidAmbient.locked) ? VoidAmbient.locked() : _isActivitySuspended;
     let _currentChatId = null;       // 當前載入的 chatId (對話存檔鍵)
     let _saveDebounceTimer = null;   // 防抖存檔計時器
     let _irisAbortCtrl = null;       // 瀅瀅 / 柴郡聊天的 AbortController（送出中可點 ⏹ 停止）
@@ -190,7 +192,7 @@ const IRIS_IDLE = [
     }
 
     function pokeIris() {
-        if (_pokeOnCooldown || _isActivitySuspended) return;
+        if (_pokeOnCooldown || _susp()) return;
         _pokeOnCooldown = true;
         setTimeout(() => { _pokeOnCooldown = false; }, 800);
 
@@ -242,7 +244,7 @@ const IRIS_IDLE = [
     function startIdleTimer() {
         stopIdleTimer();
         _idleTimer = setInterval(() => {
-            if (_isActivitySuspended) return; // 如果被暫停，就不觸發放置語音
+            if (_susp()) return; // 如果被暫停，就不觸發放置語音
             try { if (localStorage.getItem('lobby_stage_on') !== '0') return; } catch (e) {}  // 🎭 舞台模式：瀅瀅/柴郡不自動跳出來說話（走路時不搭）
             const homeTab = document.getElementById('aurelia-home-tab');
             if (!homeTab || homeTab.style.display === 'none') return;
@@ -277,7 +279,7 @@ const IRIS_IDLE = [
             if (!_hiddenByTab) return;
             _hiddenByTab = false;
             // 面板沒開就不恢復 BGM
-            if (!_isPanelOpen || _isActivitySuspended) return;
+            if (!_isPanelOpen || _susp()) return;
             VoidAmbient.playBgm(is404Room ? '404' : 'lobby');
             startIdleTimer();
         }
@@ -287,7 +289,7 @@ const IRIS_IDLE = [
     VoidTerminal.onShow = async function() {
         _isPanelOpen = true;
         applyLayoutMode(); // 確保重新開啟時佈局正確
-        if (_isActivitySuspended) return;
+        if (_susp()) return;
         VoidAmbient.playBgm(is404Room ? '404' : 'lobby');
         startIdleTimer();
         
@@ -330,16 +332,22 @@ const IRIS_IDLE = [
     };
 
     // ===== 外部控制大廳活動 API =====
-    VoidTerminal.suspendLobbyActivity = function() {
+    // 12-12 起是一把一把的鎖（VoidAmbient.lock）：key＝誰掛的，alive＝問它還開著沒（可選）。
+    //   沒給 key 的舊呼叫算 'misc'。_isActivitySuspended 只是「現在有沒有鎖」，大廳閒聊語音也看它。
+    VoidTerminal.suspendLobbyActivity = function(key, alive) {
         _isActivitySuspended = true;
+        if (VoidAmbient.lock) VoidAmbient.lock(key || 'misc', true, alive);
         VoidAmbient.pauseBgm();
         stopIdleTimer();
         if (_currentVoice) { _currentVoice.pause(); _currentVoice.currentTime = 0; }
         _hideReactionBox();
     };
 
-    VoidTerminal.resumeLobbyActivity = function() {
-        _isActivitySuspended = false;
+    // key＝解開自己那把；沒給 key＝不解任何鎖，只是「該放的話放」（例如回到大廳分頁）。還有別的鎖就照樣安靜
+    VoidTerminal.resumeLobbyActivity = function(key) {
+        if (VoidAmbient.lock && key) VoidAmbient.lock(key, false);
+        _isActivitySuspended = !!(VoidAmbient.locked && VoidAmbient.locked());
+        if (_isActivitySuspended) return;
         // 只有面板真的在開啟狀態才恢復 BGM，避免 VN 退出時把背景音樂吹進關閉的面板
         if (_isPanelOpen) {
             const audio = VoidAmbient.getBgmEl();
@@ -2549,7 +2557,7 @@ ${sections}`;
         // lobby_stage.js — 場景切換時更新左上場景牌
         setSceneBadge: (place) => setSceneBadge(place),
         // ambient.js
-        isActivitySuspended: () => _isActivitySuspended,
+        isActivitySuspended: () => _susp(),
         isPanelOpen:         () => _isPanelOpen,
     };
 

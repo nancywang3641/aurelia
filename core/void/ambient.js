@@ -39,8 +39,36 @@
     const BGM_MAX_RETRY = 5;
     const BGM_RETRY_DELAY = 8000;
 
+    // ===== 鎖（12-12）：誰開著、大廳那首就不准響 =====
+    //   以前只有一個「暫停中」開關：任何一個窗關掉叫 resume 就整個打開，劇情、遊戲、紫薇那些自己有聲音的還開著，大廳那首也冒出來。
+    //   現在每個要大廳安靜的地方各掛一把鎖（key），全部解開才放；誰掛的誰解，不會互相解掉別人的。
+    //   alive（可選）＝問「你還開著嗎」：窗被別的路關掉、沒來解鎖的，下次要放之前問一下，答 false 就當解開（不會一直卡住沒聲音）。
+    //   最後一道：大廳那個 <audio> 不管被誰叫了 play，只要還有鎖就馬上停（舊程式直接 play 的也擋得住）。
+    //   新的窗要大廳安靜：開的時候 VoidAmbient.lock('名字', true, 還開著嗎)、關的時候 lock('名字', false)；
+    //   或叫 VoidTerminal.suspendLobbyActivity('名字')／resumeLobbyActivity('名字')（同一套鎖，順便停大廳的閒聊語音）。
+    const _locks = new Map();   // key → alive 函式或 null
+    function _prune() {
+        for (const [k, alive] of [..._locks]) {
+            if (typeof alive !== 'function') continue;
+            let on = true; try { on = !!alive(); } catch (e) { on = false; }
+            if (!on) _locks.delete(k);
+        }
+    }
+    function locked() { _prune(); return _locks.size > 0; }
+    function lock(key, on, alive) {
+        key = String(key || 'misc');
+        if (on) { _locks.set(key, typeof alive === 'function' ? alive : null); const a = getLobbyBgmEl(); if (a && !a.paused) a.pause(); }
+        else _locks.delete(key);
+        return _locks.size;
+    }
+    document.addEventListener('play', (e) => {   // play 不冒泡，掛 capture
+        if (!e.target || e.target.id !== 'lobby-bgm-player') return;
+        if (locked()) { try { e.target.pause(); } catch (err) {} }
+    }, true);
+
     function playLobbyBgm(url) {
         const br = _bridge();
+        if (locked()) return;
         if (br && br.isActivitySuspended()) return; // 如果被暫停，就不播放
         if (br && br.isPanelOpen && !br.isPanelOpen()) return; // 奧瑞亞面板沒打開 → 不播
         const audio = getLobbyBgmEl();
@@ -71,6 +99,7 @@
     function switchLobbyBgm(url) {
         const br = _bridge();
         if (br && br.isPanelOpen && !br.isPanelOpen()) return; // 面板沒打開直接不切換（也不播）
+        if (locked()) return;   // 有鎖：不切也不播（換場景只記著，解鎖後 playBgm 照腳下挑）
         const audio = getLobbyBgmEl();
         if (!audio) return;
         // 換場景和 404 進出常常前後各叫一次：已經在放這首、或正在淡出換成這首，就別再來一遍；
@@ -125,6 +154,9 @@
         if (a.src !== url) switchLobbyBgm(url);
     };
     VoidAmbient.pauseBgm     = () => { const a = getLobbyBgmEl(); if (a) a.pause(); };
+    VoidAmbient.lock         = lock;
+    VoidAmbient.locked       = locked;
+    VoidAmbient.locks        = () => { _prune(); return [..._locks.keys()]; };
     VoidAmbient.toggleBgm    = toggleLobbyBgm;
     VoidAmbient.isEnabled    = () => bgmEnabled;
     VoidAmbient.currentBgUrl = () => '';   // 見最上面：舊大廳時段底圖從來不存在
