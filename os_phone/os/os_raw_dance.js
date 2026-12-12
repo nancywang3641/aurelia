@@ -208,6 +208,11 @@
             if (!waking) waking = (async () => { try { if (!rt && LE && LE.runtime) rt = await LE.runtime(); if (rt && rt.asleep && rt.wake) await rt.wake(); } catch (e) { console.warn('[RAW DANCE] 衣櫥叫不醒', e); } })().finally(() => { waking = null; });
             return waking;
         }
+        // 腿走動作工坊（os_motion_play.js 的 legRig／legs）：張腿、單腳抬的褲管照工坊的骨架畫；播放器打開編舞台才載，載好重畫這一格
+        let MP = win.OS_MOTION_PLAY || window.OS_MOTION_PLAY || null;
+        const MVL = win.OS_RAW_MVLIFE || window.OS_RAW_MVLIFE;
+        if (!MP && MVL && MVL.loadPlayer) MVL.loadPlayer().then(m => { MP = m || null; if (alive && !playing && MP) drawFrame(selected); }).catch(() => {});
+        const rig = (key) => { try { return MP && MP.legRig && ch ? MP.legRig(ch, key) : key; } catch (e) { return key; } };
         function drawPose(motion, t) {
             if (!ch || !alive) return;
             if (asleep()) { wake().then(() => { if (alive && !playing) drawFrame(selected); }); return; }
@@ -217,11 +222,12 @@
             // 衣櫥的 frame 會照這一格的外框自動取景：拳頭甩出去整隻就縮小。固定一個框（舞步試排每個點能拖到的範圍都在裡面），播放時大小不跳
             const sv = $('doll').querySelector('svg');
             if (sv) { sv.setAttribute('viewBox', '-20 0 420 400'); sv.removeAttribute('width'); sv.removeAttribute('height'); sv.setAttribute('preserveAspectRatio', 'xMidYMid meet'); }
+            if (sv && MP && MP.legs && /~leg$/.test(motion)) { try { MP.legs(sv, sv, ch, motion, 'front', t); } catch (e) { console.warn('[RAW DANCE] 工坊的腿', e); } }   // 要掛在畫面上量（getScreenCTM）
         }
         function install(id, action) {
             if (!MV || !ch || asleep()) return 'idle';
             MV.ACTIONS[id] = action;
-            try { if (ch.M && ch.M.MOTIONS) delete ch.M.MOTIONS['rf_' + id]; return MV.installAction(ch, id, {}) || 'idle'; } catch (e) { return 'idle'; }
+            try { if (ch.M && ch.M.MOTIONS) delete ch.M.MOTIONS['rf_' + id]; return rig(MV.installAction(ch, id, {}) || 'idle'); } catch (e) { return 'idle'; }
         }
         function drawFrame(i) {
             if (!ch || !alive) return;
@@ -232,7 +238,7 @@
             drawPose(install('__rdn_one', actionOf(one)), 0);
             hands(!playing);
         }
-        function baseMotion() { const s = slotOf(slot); if (!MV || !ch || asleep()) return 'idle'; try { return MV.installAction(ch, s.base, {}) || 'idle'; } catch (e) { return 'idle'; } }
+        function baseMotion() { const s = slotOf(slot); if (!MV || !ch || asleep()) return 'idle'; try { return rig(MV.installAction(ch, s.base, {}) || 'idle'); } catch (e) { return 'idle'; } }
         // 手把放在衣櫥畫出來的拳頭和鞋上（量畫面上的位置，不猜座標）
         const PICK = ['[data-mochi="fist-left"]', '[data-mochi="fist-right"]'];
         let unit = 1;

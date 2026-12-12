@@ -67,7 +67,7 @@
     const FRAMES = 10, BAKE_PER_TICK = 2;
     const films = new WeakMap();   // 衣櫥角色 → Map(key → film)
     const bakeQueue = new Set();
-    let bakeSv = null;
+    let bakeSv = null, legLoad = null;   // legLoad：動作工坊播放器載入中（跳舞第一次才載）
     //   q.fps：照拍子播的動作（跳舞）一圈 10 張太跳，改成一秒幾張（一圈長的就多烤幾張）
     function filmOf(c, G, q, expr) {
         let m = films.get(c);
@@ -138,6 +138,9 @@
                 let inner = f.c.inner({ motion: f.motion, view: f.view, t, expr: f.expr, clock: t });
                 if (f.dec && MV && MV.decorateFrame) inner = MV.decorateFrame(f.c, f.dec, 0, inner, f.view);   // 手上拿的（端盤走路那盤菜）
                 bakeSv.innerHTML = inner;
+                // 跳舞那幾段的腿走動作工坊（legRig 包過的動作名帶 ~leg）：衣櫥畫完、拍成圖之前補畫；bakeSv 有排版，工坊量得到位置
+                const MP = win.OS_MOTION_PLAY || window.OS_MOTION_PLAY;
+                if (MP && MP.legs && /~leg$/.test(f.motion)) { try { MP.legs(bakeSv, bakeSv, f.c, f.motion, f.view, t); } catch (e2) { console.warn('[RAW OFFICE] 工坊的腿', e2); } }   // 補腿失敗就用衣櫥原本那格，不讓整格空白
             }
         } catch (err) { f.frames[i] = ''; return; }
         bakeSv.querySelectorAll(e ? STRIP : (f.seat || f.motion === 'walk' ? STRIP_SIT : STRIP)).forEach(x => x.remove());
@@ -606,7 +609,11 @@
                 const [u, v] = hom.toPx(q.x, q.z);
                 p.x = u; p.y = v;
                 if (q.mode === 'dance' || q.mode === 'step') {
-                    const key = q.mode === 'dance' ? MV.installAction(p.c, q.motion, {}) : MV.DANCE_SHOW.stepMotion(p.c, q.motion);
+                    let key = q.mode === 'dance' ? MV.installAction(p.c, q.motion, {}) : MV.DANCE_SHOW.stepMotion(p.c, q.motion);
+                    // 腿走動作工坊：播放器（os_motion_play.js）第一次跳舞才載，載好之後的格子才換成工坊的腿
+                    const MP = win.OS_MOTION_PLAY || window.OS_MOTION_PLAY;
+                    if (MP && MP.legRig) { try { key = MP.legRig(p.c, key); } catch (e) {} }
+                    else if (!legLoad && (win.OS_RAW_MVLIFE || window.OS_RAW_MVLIFE)) legLoad = (win.OS_RAW_MVLIFE || window.OS_RAW_MVLIFE).loadPlayer().catch(() => {});
                     const A = MV.ACTIONS[q.motion];
                     p.dq = { view: 'front', motion: key, mirror: false, seat: false, t: q.at, len: A.len, fps: DANCE_FPS };
                 } else if (q.mode === 'walk') {

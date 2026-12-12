@@ -2,6 +2,7 @@
 //   產生方式：tmp/motion_play/build.py 從 參考資料/MOTION_AI_LAB.js 原樣抽出播放那幾段，別手改這支；要改回工坊改再重跑。
 //   不帶：編輯器、存檔清單、叫模型的連線（正式版走 OS_API）、物件積木生成、換衣服工作台。
 //   用法：OS_MOTION_PLAY.render(svg 元素, 動作, [甲的衣櫥角色, 乙的], 第幾秒) → 畫一格；parse(模型回的字) → 動作；system() → 給模型的規矩
+//         legRig(衣櫥角色, 動作名)／legs(svg, g, 衣櫥角色, 動作名, 面向, 第幾秒)：衣櫥自己的動作（跳舞）腳也走工坊的腿
 (function () {
     'use strict';
     const W = window.parent || window;
@@ -124,7 +125,7 @@
             ]}] },
     ];
 
-    // ── 照搬 MOTION_AI_LAB.js 第 486～892 行：數學：平滑、坐上去、走路、關鍵格取樣、裝進衣櫥、兩節腿、踮腳
+    // ── 照搬 MOTION_AI_LAB.js 第 486～928 行：數學：平滑、坐上去、走路、關鍵格取樣、裝進衣櫥、兩節腿、踮腳
 
     // ── 動作數字 → 衣櫥的姿勢 ──
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, +v || 0));
@@ -396,6 +397,11 @@
     const LEG = { root: .2, rootUp: .6, thigh: [.05, 1.55], shin: [.15, .62], clear: .1 };
     // 正面膝蓋往前：hip＝腿根在腰線到屁股底的哪裡（0 腰線～1 屁股底）；往前一單位＝畫面往下 down、往外 out
     const FRONT_LEG = { hip: .55, down: .3, out: .22, bare: 1, knee: 1.15, len: 1.1 };   // len：褲管這條管子多長＝褲頭到屁股底的高度幾倍（1＝站著時管子頂剛好在腿根＝褲頭一半；1.1：正面坐地、鞋子貼近下襬那種姿勢，1 時管子頂離褲頭只差 2% 沒相交、看不到膝蓋；微蹲、坐地上腿打直仍不相交）   // knee：膝蓋那顆的直徑＝褲管寬幾倍   // bare：腿根往下幾個褲管寬不描外框
+    // 正面往旁邊張腿／旁抬（12-12）：踩地（plant）的腳往外放很開、或往旁邊抬出身體輪廓 → 腿＝從藏在身體裡的腿根（FRONT_LEG.hip）斜出去的一根，
+    //   SPREAD：from 度以下照舊（站、走、內建動作逐字一樣），超過後 span 度內轉滿到 max；LIFT_OUT：旁抬時腿根往屁股外緣移，
+    //   移多少＝抬 lift[0]→lift[1] px × 腳中心出身體輪廓（inset 裡面→out 外面）兩個平滑漸變相乘，edge＝腿根停在輪廓內多少
+    const CUFF_TILT = 25;   // 跨腳長褲的褲口：跟管子垂直的方向最多往鞋子的角度轉幾度
+    const SPREAD = { from: 20, span: 35, max: 8 }, LIFT_OUT = { lift: [6, 14], out: 8, inset: 6, edge: 5, down: 4 };
     const kneesForward = (pose, side) => !side && pose.feet.some(f => hasLegRig(f) && !f.plant && Math.abs(+f.hip || 0) > 20);
     const autoLayerOrder = (pose, side) => kneesForward(pose, side) ? ['rightHand', 'leftHand', 'legs', 'head', 'body', 'lowerBody', 'backHair'] : null;   // 膝蓋朝鏡頭＝離鏡頭最近，排在頭上面（手放膝上，手再上面）
     const smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
@@ -448,7 +454,37 @@
             const sink = flat - (rest.y + f.dy - LEG.clear * H * fold[1]);
             if (sink > 0) { root.y -= sink; knee = {x:knee.x, y:knee.y-sink}; ankle = {x:ankle.x, y:ankle.y-sink}; }
         }
-        return {active:hasLegRig(f), root,root0,knee,ankle,rest,lens,H,axis,angles,fold:Math.max(...fold),waist};
+        let spread = null, hipRoot = null, hemLen = null;
+        if (!side && f.plant) {
+            const top = Math.min(...shape.body.map(v => v.y)), wy = top + model.waist * (base - top), hy = wy + FRONT_LEG.hip * (base - wy);
+            const tf = (px, py) => { const qx = (px - cx) * pose.body.sx, qy = (py - base) * pose.body.sy; return { x: cx + qx * Math.cos(a) - qy * Math.sin(a), y: base + pose.body.dy + qx * Math.sin(a) + qy * Math.cos(a) }; };
+            // 身體在 y 那一高的半寬（身體那圈控制點連成的多邊形）
+            const half = y0 => { let w = 0; const P = shape.body; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; if ((p.y - y0) * (q.y - y0) <= 0 && p.y !== q.y) w = Math.max(w, Math.abs(p.x + (q.x - p.x) * (y0 - p.y) / (q.y - p.y) - cx)); } return w; };
+            const sg = i ? 1 : -1, W = tf(cx, wy), out = sg * (ankle.x - rest.x), deg = Math.atan2(out, Math.max(1, ankle.y - W.y)) / radians - SPREAD.from;
+            const kS = out > 0 && deg > 0 ? smooth(deg / SPREAD.span) : 0;
+            const tilt = kS > 0 ? -sg * SPREAD.max * (1 - Math.cos(Math.PI * Math.min(1, deg / SPREAD.span))) / 2 : 0;   // 左腳往外＝順時針（正）
+            const fy = ankle.y - pose.body.dy, up = rest.y - ankle.y, dOut = Math.abs(ankle.x - cx) - (fy >= top && fy <= base ? half(fy) + 1.5 : 0);
+            const kA = smooth((up - LIFT_OUT.lift[0]) / (LIFT_OUT.lift[1] - LIFT_OUT.lift[0])) * smooth((dOut + LIFT_OUT.inset) / LIFT_OUT.out);
+            if (kS > 0 || kA > 0) {
+                const jx = rest.x + (cx + sg * (half(hy) - LIFT_OUT.edge) - rest.x) * kA, jy = hy + LIFT_OUT.down * kA;
+                spread = { root: tf(jx, jy), tilt, k: Math.max(kS, kA) };
+            }
+            hipRoot = tf(rest.x, hy);   // 另一隻腳張開時，這隻（沒張）也改從腿根畫：衣櫥褲子整件裁掉了，兩條褲管都要補
+        }
+        if (!side && f.plant && hipRoot) {
+            // 短褲多長：站好時衣櫥那件露在身體外面那段＝褲口（腳中心往下 1，同衣櫥 leg()）到身體輪廓底的距離；
+            //   跨腳時從腿離開身體輪廓那點沿腿再量同一段 → 站好和跨腳露出來的短褲一樣長。hemLen＝從腿根沿腿量到褲口的長度
+            // 身體那圈控制點只有半邊：照中線對折量（同上面 spread 的 half）
+            const P = shape.body, top0 = Math.min(...P.map(v => v.y)), hw = y0 => { let w = 0; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; if ((p.y - y0) * (q.y - y0) <= 0 && p.y !== q.y) w = Math.max(w, Math.abs(p.x + (q.x - p.x) * (y0 - p.y) / (q.y - p.y) - cx)); } return w; };
+            const inPoly = (mx, my) => my >= top0 && my <= base && Math.abs(mx - cx) <= hw(my);
+            const toModel = (px, py) => { const dx = px - cx, dy = py - base - pose.body.dy, qx = dx * Math.cos(a) + dy * Math.sin(a), qy = -dx * Math.sin(a) + dy * Math.cos(a); return [cx + qx / (pose.body.sx || 1), base + qy / (pose.body.sy || 1)]; };
+            const rx = cx + Math.abs(rest.x - cx); let bot = -Infinity; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; if ((p.x - rx) * (q.x - rx) <= 0 && p.x !== q.x) bot = Math.max(bot, p.y + (q.y - p.y) * (rx - p.x) / (q.x - p.x)); }
+            const vis = Math.max(2, ft.y + 1 - (isFinite(bot) ? bot : base)) * pose.body.sy;
+            const r0 = spread ? spread.root : hipRoot, dl = Math.hypot(ankle.x - r0.x, ankle.y - r0.y) || 1, ux = (ankle.x - r0.x) / dl, uy = (ankle.y - r0.y) / dl;
+            let t = 0; while (t < 200 && inPoly(...toModel(r0.x + ux * t, r0.y + uy * t))) t += .5;
+            hemLen = t + vis;
+        }
+        return {active:hasLegRig(f), root,root0,knee,ankle,rest,lens,H,axis,angles,fold:Math.max(...fold),waist,spread,hipRoot,hemLen};
     }
     function make1(M, m, track, side, H) {
         return { name: m.name, len: m.len, at(t) {
@@ -950,11 +986,11 @@
         });
     }
 
-    // ── 照搬 MOTION_AI_LAB.js 第 2101～2102 行：螢幕座標換成畫布座標（睡覺字、道具用）
+    // ── 照搬 MOTION_AI_LAB.js 第 2137～2138 行：螢幕座標換成畫布座標（睡覺字、道具用）
     const toSvg = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(svg.getScreenCTM().inverse()); };
     const linInv = (M, dx, dy) => { const det = M.a * M.d - M.b * M.c; return det ? { x: (M.d * dx - M.c * dy) / det, y: (-M.b * dx + M.a * dy) / det } : { x: 0, y: 0 }; };
 
-    // ── 照搬 MOTION_AI_LAB.js 第 2435～2918 行：睡覺字、擺手腳的圖層、腿和褲管、牽手、搭對方
+    // ── 照搬 MOTION_AI_LAB.js 第 2471～3025 行：睡覺字、擺手腳的圖層、腿和褲管、牽手、搭對方
     function drawSleepLetters(g, u) {
         const head = g.querySelector('[data-mochi="head"]');
         if (!head) return;
@@ -1084,6 +1120,7 @@
                 const {angles} = solveLeg(model,side,i,pose);
                 rotation += angles.knee-angles.hip;
             }
+            if (face === 'front' && foot.plant) { const sp = solveLeg(model, side, i, pose).spread; if (sp && sp.tilt) rotation += sp.tilt; }   // 正面張腿：腳跟著腿往外轉
             if (!rotation) return;
             const index = face === 'back' ? 1 - i : i;
             const nodes = footLayers(g, side, index, pose.sit, true).filter(el => el && !['clipPath','defs','filter'].includes(el.localName));
@@ -1108,6 +1145,7 @@
     }
 
     // 把兩節固定長度的腿畫進原角色的衣服層。左／右側身的鏡射由整人外層處理。
+    let seatSeq = 0;   // 正面張腿裁褲子那份 clipPath 的流水號（同 id 只認第一個）
     function drawLegRig(g, person) {
         const {pose,face,model} = person;
         const side = face==='right' || face==='left', body = g.querySelector('[data-mochi="body"]');
@@ -1130,6 +1168,7 @@
                 for (const x of [b.x, b.x + b.width]) m = Math.max(m, new DOMPoint(x, b.y + b.height).matrixTransform(M).y); }
             return isFinite(m) ? m : null;
         })();
+        const spreadAny = !side && [0, 1].some(j => pose.feet[j] && pose.feet[j].plant && solveLeg(model, side, j, pose).spread);   // 正面有一隻張腿／旁抬
         for (const i of [1,0]) {
             const leg = solveLeg(model,side,i,pose);
             if (!leg.active && !skirt) continue;
@@ -1181,6 +1220,74 @@
                 end = new DOMPoint(cx, shoeY).matrixTransform(toFrame.multiply(outline.getScreenCTM()));
             }
             if (!leg.active && (!outline || Math.hypot(end.x-root.x,end.y-root.y) < leg.H*.32)) continue;
+            // 正面往旁邊張腿／旁抬（solveLeg 的 spread）：衣櫥的褲子裁到身體輪廓裡只剩褲頭，褲管＝從藏在身體裡的腿根斜到鞋口的一根
+            //   長褲：一根布色管子，蓋在鞋口上（排在腳那層後面、身體前面）；短褲：一根膚色腿墊在腳後面＋短褲管到腳中心往下 1（同衣櫥 leg() 的褲口）。
+            //   身體（上衣、褲頭）蓋在兩者上面，所以腿根那頭藏在身體裡。腳踩地時不畫蓋在短褲上的小腿（下面 show 那份）
+            const sRoot = spreadAny && leg.hipRoot ? (leg.spread ? leg.spread.root : leg.hipRoot) : null;
+            if (sRoot && outline) {
+                const torso = body.querySelector(':scope > [data-mochi="torso"]'), legsG = body.querySelector(':scope > [data-mochi="legs"]');
+                if (torso && !torso.dataset.rigSeat) {   // 一個人只裁一次：衣櫥褲子（褲頭＋兩條褲管同一圈）只留身體輪廓裡那塊
+                    const loop = torso.querySelector(':scope > g > path'), pants = [...torso.querySelectorAll(':scope > [data-cloth="bottom"]')];
+                    if (loop && pants.length) {
+                        const cid = 'mlab-seat-' + person.i + '-' + (++seatSeq), top = Math.min(...pants.map(el => el.getBBox().y));
+                        torso.insertAdjacentHTML('afterbegin', '<clipPath id="' + cid + '" clipPathUnits="userSpaceOnUse"><path d="' + loop.getAttribute('d') + '"/></clipPath>' +
+                            '<clipPath id="' + cid + 'b" clipPathUnits="userSpaceOnUse"><rect x="-9999" y="' + (top + 1) + '" width="19999" height="99999"/></clipPath>');
+                        pants.forEach(el => el.setAttribute('clip-path', 'url(#' + cid + ')'));
+                        // 裁完褲子邊上露出身體那圈的膚色外框：褲頭以下那段身體外框改描褲子的線色（粗細照身體外框）
+                        const lw = +loop.getAttribute('stroke-width') || 2.6, rim = D.createElementNS(svg.namespaceURI, 'path');
+                        rim.setAttribute('d', loop.getAttribute('d')); rim.setAttribute('fill', 'none'); rim.setAttribute('stroke', (clothPaint && clothPaint.line) || edge); rim.setAttribute('stroke-width', lw);
+                        rim.setAttribute('clip-path', 'url(#' + cid + 'b)'); rim.dataset.rigSeatRim = 1;
+                        loop.parentNode.after(rim);
+                    }
+                    torso.dataset.rigSeat = 1;
+                }
+                const sr = project(sRoot), L = Math.hypot(end.x - sr.x, end.y - sr.y) || 1, u = { x: (end.x - sr.x) / L, y: (end.y - sr.y) / L };
+                // 跨腳的褲管＝腿根一顆球（球形關節：褲子同色同框、直徑＝褲管寬）＋從球心斜到腳的一根管子；管子兩邊自然切在球上，接起來是圓的、沒有尖角。
+                //   畫法同膝蓋那顆（外框全部先畫、填色後畫，框線接成同一條）；整份排在身體前一層 → 上半顆被褲頭蓋住，只露下半圈；腳併攏時整顆藏在褲頭底下。
+                //   cut：褲口不垂直管子、照鞋子在畫面上的角度斜切（鞋平放＝褲口跟地面平行），管子先往外多伸一個褲管寬再裁
+                const shoeEl = footPieces.map(el => el && (el.matches('[data-cloth="shoe"]') ? el : el.querySelector('[data-cloth="shoe"]'))).find(Boolean);
+                const shoeAng = shoeEl ? (() => { const M = toFrame.multiply(shoeEl.getScreenCTM()); return Math.atan2(M.b, M.a); })() : 0;
+                const tube = (from, to, w, c, line, where, o = {}) => {
+                    const part = D.createElementNS(svg.namespaceURI, 'g');
+                    part.dataset.rigLeg = index; part.dataset.rigSpread = 1;
+                    if (where) where.before(part); else body.before(part);
+                    const map = part.parentNode.getScreenCTM().inverse().multiply(frame.getScreenCTM());
+                    part.setAttribute('transform', 'matrix(' + [map.a, map.b, map.c, map.d, map.e, map.f].join(' ') + ')');
+                    const tl = Math.hypot(to.x - from.x, to.y - from.y) || 1, v = { x: (to.x - from.x) / tl, y: (to.y - from.y) / tl }, nrm = { x: -v.y, y: v.x };
+                    const tip = o.cut != null ? { x: to.x + v.x * w, y: to.y + v.y * w } : to;
+                    const pa = (d, col, ww, cap) => { const e = D.createElementNS(svg.namespaceURI, 'path'); e.setAttribute('d', d); e.setAttribute('fill', 'none'); e.setAttribute('stroke', col); e.setAttribute('stroke-width', ww); e.setAttribute('stroke-linecap', cap); e.setAttribute('stroke-linejoin', 'round'); return e; };
+                    const ball = 'M' + point(from) + ' L' + point({ x: from.x + v.x * .01, y: from.y + v.y * .01 }), shaft = 'M' + point(from) + ' L' + point(tip);
+                    const body2 = D.createElementNS(svg.namespaceURI, 'g'); part.append(body2);
+                    for (const [col, ww] of [[line, w + 2.6], [c, w]]) {   // 外框兩份先、填色兩份後
+                        if (o.ball) body2.append(pa(ball, col, ww, 'round'));
+                        body2.append(pa(shaft, col, ww, o.round ? 'round' : 'butt'));
+                    }
+                    if (o.cut != null) {   // 褲口斜切：只留褲口線靠腿那側（半平面）＋補褲口外框和紋路
+                        // 褲口線＝跟管子垂直的方向往鞋子角度轉，最多轉 CUFF_TILT 度：腳抬起、管子幾乎橫的時候照鞋子平切會切出一條細長的刀片
+                        let th = Math.atan2(Math.sin(o.cut - Math.atan2(nrm.y, nrm.x)), Math.cos(o.cut - Math.atan2(nrm.y, nrm.x)));
+                        if (th > Math.PI / 2) th -= Math.PI; else if (th < -Math.PI / 2) th += Math.PI;
+                        const lim = CUFF_TILT * Math.PI / 180, ang = Math.atan2(nrm.y, nrm.x) + Math.max(-lim, Math.min(lim, th)), dn = { x: Math.cos(ang), y: Math.sin(ang) };
+                        let n = { x: -dn.y, y: dn.x }; if ((from.x - to.x) * n.x + (from.y - to.y) * n.y < 0) n = { x: -n.x, y: -n.y };
+                        const B = 9999, q = (k, m) => point({ x: to.x + dn.x * k + n.x * m, y: to.y + dn.y * k + n.y * m });
+                        const cid = 'mlab-cuff-' + person.i + '-' + index + '-' + (++seatSeq);
+                        part.insertAdjacentHTML('afterbegin', '<clipPath id="' + cid + '" clipPathUnits="userSpaceOnUse"><path d="M' + q(-B, -.01) + ' L' + q(B, -.01) + ' L' + q(B, B) + ' L' + q(-B, B) + 'Z"/></clipPath>');
+                        body2.setAttribute('clip-path', 'url(#' + cid + ')');
+                        const half = (w / 2 + 1.3) / Math.abs(dn.x * nrm.x + dn.y * nrm.y), edgeL = pa('M' + q(-half, 0) + ' L' + q(half, 0), line, 2.6, 'round');
+                        part.append(edgeL);
+                        if (o.hem && clothPaint?.hem) { const k = frontS, h = (w / 2 - 1.6 * k) / Math.abs(dn.x * nrm.x + dn.y * nrm.y); part.append(pa('M' + q(-h, 2.3 * k) + ' L' + q(h, 2.3 * k), clothPaint.hem, (long ? 2.6 : 1.8) * k, 'round')); }
+                    }
+                    return part;
+                };
+                if (long) tube(sr, end, width, fill, edge, torso, { ball: true, cut: shoeAng, hem: true });
+                else {
+                    tube(sr, end, width, fill, edge, null);   // 膚色腿：墊在腳後面
+                    if (clothPaint && !skirt) {   // 短褲：球＋管子，長度＝站好時衣櫥那件的長度（leg.hemLen），褲口平切，下面露小腿
+                        const hl = Math.min(L, leg.hemLen > 0 ? leg.hemLen : L * .5), hem = { x: sr.x + u.x * hl, y: sr.y + u.y * hl };
+                        tube(sr, hem, (frontW || 28.5) + 10 * frontS, clothPaint.fabric, clothPaint.line, torso, { ball: true, cut: 0 });   // 褲口往水平切（最多偏 CUFF_TILT，同長褲）：圓頭會多出半個褲管寬像一顆球；垂直腿平切斜腿時只露出一個尖角
+                    }
+                }
+                continue;
+            }
             const far = side && i===1, flatHem = long;   // 長褲褲管一律畫成長方形（兩頭平切）：圓頭會從鞋口、下襬冒出一顆
             let clipSeq = 0;
             const layer =(d, over, alpha, dEdge, clipY, wd, clipTo, roundCap) => {   // wd：這份的粗細（膝蓋那顆比褲管粗一點）；clipTo：只留這個 y 以上
@@ -1273,7 +1380,7 @@
                 }
             }
             const show = clamp((leg.fold - .3) / .25, 0, 1);
-            if (!pose.layerOrder && !autoLayerOrder(pose, side) && !long && !skirt && !far && show > 0) {
+            if (!pose.layerOrder && !autoLayerOrder(pose, side) && !long && !skirt && !far && show > 0 && !(face === 'front' && pose.feet[i].plant)) {   // 正面腳踩地：不畫蓋在短褲上的小腿
                 const back = Math.min(1, width * .9 / Math.max(leg.lens[0], 1e-6));   // 從膝蓋往回一小段大腿
                 const from = {x:knee.x+(root.x-knee.x)*back, y:knee.y+(root.y-knee.y)*back};
                 const over = layer('M'+point(from)+' L'+point(knee)+' L'+point(end), true, show);
@@ -1438,7 +1545,7 @@
         }));
     }
 
-    // ── 照搬 MOTION_AI_LAB.js 第 3062～3125 行：表情清單、給模型的動作規矩（system）、讀模型回的動作
+    // ── 照搬 MOTION_AI_LAB.js 第 3169～3232 行：表情清單、給模型的動作規矩（system）、讀模型回的動作
     const EXPR_MOOD = {
         calm: '中性：平常、沒事', star: '開心：超興奮、崇拜', love: '開心：心動、喜歡對方', happy: '開心', cry: '不開心：難過哭',
         teary: '不開心：委屈、快哭出來，不是感動', meh: '不開心：嫌棄', shock: '不開心：驚慌', shy: '開心：害羞、被誇', dizzy: '中性：暈頭轉向',
@@ -1571,10 +1678,48 @@
         if (duo) placePartnerLimbs(people, m, u);
         drawProps(m, u, people);
     }
+    // ── 給別的畫面接腿（12-12）：衣櫥自己的動作（例：OS_RAW_MOVES.installAction 裝的跳舞、編舞台）腳也走工坊的腿，不另做一套
+    //   legRig(c, key)：另裝一份 key+'~leg'（原動作不動）。每格先照原動作算，腳當成踩地的骨架腳（plant），
+    //     照 solveLeg（legReach 從腳的位置反推）放到腿搆得到的地方；同 make1 對 hasLegRig 腳的做法。
+    //   legs(el, g, c, key, view, t)：衣櫥照那個 key 畫好這一格（g 底下有 data-mochi="body"、el 是它所在的 <svg>）之後，
+    //     照 render 的順序補腿：turnAnkles → drawLegRig（兩節腿、褲管）。
+    function legPose(M, side, p) {
+        const r = side ? M.restSide() : M.rest(), n = (v) => +v || 0;
+        return { body: { dy: n(p.body.dy) - n(r.body.dy), rot: n(p.body.rot) - n(r.body.rot), sx: (+p.body.sx || 1) / (+r.body.sx || 1), sy: (+p.body.sy || 1) / (+r.body.sy || 1) },
+            feet: p.feet.map((f, i) => ({ dx: n(f.dx) - n(r.feet[i].dx), dy: n(f.dy) - n(r.feet[i].dy), rot: 0, plant: true })),
+            fists: [], tip: 0, sit: 0, rest: r };
+    }
+    function legRig(c, key) {
+        const M = c && c.M;
+        if (!M || !M.MOTIONS || !M.MOTIONS[key] || /~leg$/.test(key)) return key;
+        const k2 = key + '~leg';
+        [false, true].forEach(side => {
+            const T = side ? M.SIDE_MOTIONS : M.MOTIONS, base = T && T[key];
+            if (!base || (T[k2] && T[k2].__base === base)) return;   // 同名動作重裝過（編舞台每改一格就重裝同一個名字）→ 包新的那份，不沿用舊的
+            T[k2] = Object.assign({}, base, { __base: base, at(t) {
+                const p = base.at(t);
+                if (!p || !p.feet) return p;
+                const s = legPose(M, side, p), n = (v) => +v || 0;
+                p.feet.forEach((f, i) => { const leg = solveLeg(M.D, side, i, s); f.dx = n(s.rest.feet[i].dx) + leg.ankle.x - leg.rest.x; f.dy = n(s.rest.feet[i].dy) + leg.ankle.y - leg.rest.y; });
+                p.plant = true; p.sit = 0;
+                return p;
+            } });
+        });
+        return M.MOTIONS[k2] ? k2 : key;
+    }
+    function legs(el, g, c, key, view, t) {
+        const M = c && c.M, side = view === 'side', T = M && (side ? M.SIDE_MOTIONS : M.MOTIONS), mo = T && T[key];
+        if (!mo || !g || !g.querySelector('[data-mochi="body"]')) return false;
+        const pose = legPose(M, side, mo.at(t)), face = side ? 'left' : view === 'back' ? 'back' : 'front';
+        svg = el; chars = { a: c, b: null };
+        turnAnkles(g, pose, face, M.D);
+        drawLegRig(g, { i: 0, face, view, pose, model: M.D });
+        return true;
+    }
     // 這段動作一圈幾秒（含 stay 停的）；once 的播到最後一格停
     const lengthOf = (m) => cycleOf(m);
     function parse(txt, over) { return prep(parseMotion(txt, over)); }
     function setExprs(list) { exprs = Array.isArray(list) ? list : []; }
-    const api = { render, parse, prep, norm, system, lengthOf, setExprs, builtin: () => BUILTIN.map(prep), objects: () => Object.keys(objLib || {}), props: () => Object.keys(Object.assign({}, PRESET_PROPS, propLib || {})) };
+    const api = { render, parse, prep, norm, system, lengthOf, setExprs, legRig, legs, builtin: () => BUILTIN.map(prep), objects: () => Object.keys(objLib || {}), props: () => Object.keys(Object.assign({}, PRESET_PROPS, propLib || {})) };
     W.OS_MOTION_PLAY = api; window.OS_MOTION_PLAY = api;
 })();
