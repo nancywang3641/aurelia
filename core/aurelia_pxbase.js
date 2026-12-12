@@ -46,6 +46,26 @@
     }
 
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    // 網格跟著窗：先鋪一次，窗大小變了用同一個 seed 重鋪（一幀最多一次）；同一扇窗再叫一次＝照現在的大小重鋪。
+    //   鋪的時候窗可能還藏著（display:none 量到 0）：記下「鋪的是多大」(_pxbW/_pxbH)，出現時大小對不上就重鋪。
+    //   同一段程式裡先藏再亮（大小在一幀之內 0→原樣）ResizeObserver 看不到變化，所以鋪完下一幀再自己對一次
+    function keepNet(host, seed) {
+        if (!host) return seed;
+        const lay = () => { host._pxbSeed = mountNet(host, host._pxbSeed); host._pxbW = host.clientWidth; host._pxbH = host.clientHeight; };
+        const fix = () => { const w = host.clientWidth, h = host.clientHeight; if (w && h && (Math.abs(w - host._pxbW) >= 2 || Math.abs(h - host._pxbH) >= 2)) lay(); };
+        if (seed) host._pxbSeed = seed;
+        lay();
+        requestAnimationFrame(fix);
+        if (!host._pxbRo && win.ResizeObserver) {
+            let raf = 0;
+            host._pxbRo = new win.ResizeObserver(() => {
+                if (raf) return;
+                raf = requestAnimationFrame(() => { raf = 0; fix(); });
+            });
+            host._pxbRo.observe(host);
+        }
+        return host._pxbSeed;
+    }
     function title(zh, en) { return `<span class="pxb-ttl"><b>${esc(zh)}</b>${en ? `<small>${esc(en)}<i>// LUNA-VII</i></small>` : ''}</span>`; }
     function foot(p) {
         p = p || {};
@@ -260,7 +280,7 @@
         });
     }
 
-    const api = { net, mountNet, title, foot, list, listPlace, tabsPlace, winFx };
+    const api = { net, mountNet, keepNet, title, foot, list, listPlace, tabsPlace, winFx };
     win.PxBase = api;
     if (win !== window) window.PxBase = api;
 })();

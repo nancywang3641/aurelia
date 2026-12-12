@@ -618,7 +618,7 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         el.innerHTML = `
             <div class="sthr-stage">
                 <div class="sthr-head">
-                    <div class="sthr-title">線索 ${_help('threads_what')}</div>
+                    <div class="sthr-title">${_ttl()} ${_help('threads_what')}</div>
                     <label class="sthr-switch"><input type="checkbox" class="sthr-on"><span>每章記一次</span></label>
                 </div>
                 <div class="sthr-body"><div class="sthr-loading">讀取中…</div></div>
@@ -659,10 +659,28 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         body.insertBefore(d, body.firstChild);
     }
 
+    // 視差底黑金皮（12-12）：標題＝軸標題；原本頂上那排數字（還沒下文 3、這章新線 1…）收進底下的狀態列。
+    //   在資料中心裡：資料中心自己有一條狀態列，這頁的數字記在分頁上（dataset.pxbMid），那條換到這頁時讀它
+    function _ttl() { const P = win.PxBase || window.PxBase; return P ? P.title('線索', 'Threads') : '線索'; }
+    function _footSet(el, chips) {
+        if (!el) return;
+        let f = el.querySelector(':scope > .sthr-foot');
+        if (!f) {
+            el.insertAdjacentHTML('beforeend', '<div class="pxb-foot sthr-foot" aria-hidden="true"><span class="plus">+</span><b>THREADS</b><span class="on">ONLINE</span><span class="sthr-ft"></span><span class="plus">+</span></div>');
+            f = el.querySelector(':scope > .sthr-foot');
+        }
+        f.querySelector('.sthr-ft').innerHTML = chips.map(c => '<span' + (/^這章新線/.test(c) ? ' class="sthr-ft-new"' : '') + '>' + _esc(c) + '</span>').join(' · ');
+        const pane = el.closest('.ue-tab-pane');
+        if (!pane) return;
+        pane.dataset.pxbMid = chips.join(' · ');
+        const ov = el.closest('#aurelia-extractor-phone-overlay'), m = ov && ov.querySelector('.ue-foot-mid');
+        if (m && pane.classList.contains('active')) m.textContent = '線索' + (pane.dataset.pxbMid ? ' · ' + pane.dataset.pxbMid : '');
+    }
     async function _render() {
         if (!_panel) return;
         _rvEnd();
         const panel = _panel;
+        _footSet(panel, []);
         const body = panel.querySelector('.sthr-body');
         let s = null;
         try { s = await snapshot(); } catch (e) {}
@@ -700,9 +718,9 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         if (nClosedNow) chips.push(`這章收場 ${nClosedNow}`);
         if (cnt.want) chips.push(`想看 ${cnt.want}`);
         if (cnt.hold) chips.push(`先放著 ${cnt.hold}`);
+        _footSet(panel, chips);
 
         body.innerHTML = `
-            <div class="sthr-sum">${chips.map(c => `<span${/^這章新線/.test(c) ? ' class="sthr-sum-new"' : ''}>${_esc(c)}</span>`).join('')}</div>
             ${s.open.length ? '<div class="sthr-graph"></div>' : ''}
             <div class="sthr-list"></div>`;
         _gateCard(body, gate);
@@ -1132,9 +1150,9 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
 
         await wait(450); if (!alive()) return;
 
-        // ① 「新線索」閃一下，上面那排「這章新線」跟著跳
+        // ① 「新線索」閃一下，狀態列裡的「這章新線」跟著跳
         anim(rv.flash, [{ opacity: 0, transform: 'translate(-50%,-6px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%,0) scale(1.08)', offset: .5 }, { opacity: 1, transform: 'translate(-50%,0) scale(1)' }], 420);
-        const chip = panel.querySelector('.sthr-sum-new');
+        const chip = panel.querySelector('.sthr-ft-new');
         if (chip) anim(chip, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .4 }, { transform: 'scale(1)' }], 520, { fill: 'none' });
         await wait(350); if (!alive()) return;
 

@@ -17,6 +17,17 @@
     --pxb-bg: #ffffff; --pxb-ink: #1f3a68; --pxb-ink2: #6a7fa6; --pxb-line: rgba(42, 74, 128, .22);
     --pxb-axis: #5f84c4; --pxb-node: #7fa6e6; --pxb-accent: #1f3a68; --pxb-accent-ink: #f4efe3; --pxb-footbg: rgba(238, 243, 251, .9);
 }
+/* 劇情黑金皮（12-12）：劇情裡有框的窗（章末簡報卡、旁邊那欄、資料中心）。金分兩層：黃銅金 #d4af37 是皮（框、軸、主要鈕），
+ *   --pxb-lit 照全站只給選到的／正在的。窗框和按鈕直角（--pxb-r）。對話框、立繪那層、點了就收的小卡不掛 */
+.pxb-win.pxb-noir {
+    --pxb-bg: #0a0a0c; --pxb-ink: #e8e2d8; --pxb-ink2: #a8a297; --pxb-line: rgba(212, 175, 55, .26);
+    --pxb-axis: #9c8442; --pxb-node: #c9ad62; --pxb-accent: #d4af37; --pxb-accent-ink: #0a0a0c; --pxb-footbg: rgba(7, 7, 8, .94);
+    --pxb-r: 0px;
+}
+.pxb-win.pxb-noir > .pxb-net .ln { opacity: .1; }
+.pxb-win.pxb-noir > .pxb-net .on { opacity: .3; }
+.pxb-noir .pxb-ttl b { font-family: 'Playfair Display', 'Noto Serif TC', 'Songti TC', serif; }
+.pxb-noir .pxb-foot { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: .12em; }
 /* 白底上兩條串接線比深色皮顯眼，壓淡一點，別搶標題 */
 .pxb-win.pxb-lobby > .pxb-net .ln { opacity: .12; }
 .pxb-win.pxb-lobby > .pxb-net .on { opacity: .35; }
@@ -50,7 +61,7 @@
 .pxb-ttl small i { font-style: normal; font-family: "Noto Sans TC", sans-serif; opacity: .75; margin-left: .5em; }
 
 /* ── 一般按鈕：圓角 10 細框、字前一顆淡節點；主要的塗皮的重點色、節點亮金；圖示鈕不放節點 */
-.pxb-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 18px 6px 24px; border: 0; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px var(--pxb-line); color: var(--pxb-ink); font: 500 14px/1.2 "Noto Sans TC", sans-serif; white-space: nowrap; cursor: pointer; transition: background .15s, box-shadow .15s, color .15s; }
+.pxb-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 6px 18px 6px 24px; border: 0; border-radius: var(--pxb-r, 10px); background: none; box-shadow: inset 0 0 0 1px var(--pxb-line); color: var(--pxb-ink); font: 500 14px/1.2 "Noto Sans TC", sans-serif; white-space: nowrap; cursor: pointer; transition: background .15s, box-shadow .15s, color .15s; }
 .pxb-btn::before { content: ""; position: absolute; left: 11px; top: 50%; width: 5px; height: 5px; translate: 0 -50%; border-radius: 50%; background: var(--pxb-axis); opacity: .6; }
 .pxb-btn:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--pxb-axis); }
 .pxb-btn:active:not(:disabled) { scale: .97; }
@@ -58,7 +69,7 @@
 .pxb-btn.is-main { background: var(--pxb-accent); color: var(--pxb-accent-ink); box-shadow: none; }
 .pxb-btn.is-main::before { background: var(--pxb-lit); opacity: 1; box-shadow: 0 0 6px 1px var(--pxb-lit); }
 .pxb-btn.is-main:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--pxb-lit); }
-.pxb-btn.is-ic { padding: 0; width: 40px; border-radius: 8px; } .pxb-btn.is-ic::before { display: none; }
+.pxb-btn.is-ic { padding: 0; width: 40px; border-radius: min(var(--pxb-r, 8px), 8px); } .pxb-btn.is-ic::before { display: none; }
 
 /* ── 分頁：一條底線軸，每格底下一顆淡節點；選到的那格底下一段金線帶一顆亮金點，換格時滑過去（PxBase.tabsPlace 量位置）
  * 結構：.pxb-tabs > i.pxb-tink ＋ button.pxb-tab（選到的 .is-on） */

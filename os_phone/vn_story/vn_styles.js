@@ -172,7 +172,7 @@
                     <div id="vn-end-panel"></div>
                     <!-- 📜 章末簡報（11-08）：沒有世界面板時整張卡（.vne-brief）；有世界面板時只把它漏做的那幾顆照舊直排補上來。
                          六顆鈕的編號沿用舊的：劇情主題（創作室）是照這些編號上樣式的 -->
-                    <div id="vn-end-basic">
+                    <div id="vn-end-basic" class="pxb-win pxb-noir">
                         <span class="vne-cn vne-tl"></span><span class="vne-cn vne-tr"></span><span class="vne-cn vne-bl"></span><span class="vne-cn vne-br"></span>
                         <div class="vne-crest"><b></b><i></i><b></b></div>
                         <div class="vne-head">
@@ -197,7 +197,7 @@
                          寬的畫面在卡片右邊；窄的畫面卡片縮成一條（章名＋繼續），這欄拿上面整塊。內容由 vn_end_brief.js 填。
                          11-15 起世界門的世界（自己的章末面板亮著）也用這一欄：當成小窗浮在正中間，後面墊 #vn-end-scrim（點一下收起來） -->
                     <div id="vn-end-scrim"></div>
-                    <div id="vn-end-side">
+                    <div id="vn-end-side" class="pxb-win pxb-noir">
                         <button type="button" class="vne-side-back" title="返回"><i class="fa-solid fa-chevron-left"></i></button>
                         <div class="vne-side-body"></div>
                     </div>

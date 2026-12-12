@@ -140,6 +140,7 @@
                 rootWrapper.querySelector('#ue-input-area').appendChild(formSheld);
             }
 
+            this._pxbDress(overlay);
             void overlay.offsetWidth;
             overlay.classList.add('show');
             this.isVisible = true;
@@ -503,6 +504,23 @@
             contentArea.appendChild(pane);
         },
 
+        // 視差底黑金皮（12-12）：標題換軸標題、窗底一條狀態列、網格跟著窗大小重鋪；換分頁時狀態列中間寫那一頁的名字
+        //   （線索那頁自己把數字記在分頁上 dataset.pxbMid，story_threads.js 的 _footSet）。網頁版 vn_inspect.js 有同樣兩支
+        _pxbDress(overlay) {
+            const P = (window.parent || window).PxBase || window.PxBase;
+            if (!P || !overlay) return;
+            overlay.classList.add('pxb-win', 'pxb-noir');
+            const w = overlay.querySelector('#ue-root-wrapper');
+            const t = overlay.querySelector('.ue-title');
+            if (t) t.innerHTML = P.title('資料中心', 'Aurealis Core');
+            if (w && !w.querySelector(':scope > .ue-foot')) w.insertAdjacentHTML('beforeend', '<div class="pxb-foot ue-foot" aria-hidden="true"><span class="plus">+</span><b>AUREALIS CORE</b><span class="on">ONLINE</span><span class="ue-foot-mid"></span><span class="plus">+</span></div>');
+            if (w && P.keepNet) P.keepNet(w);
+        },
+        _pxbMid(overlay, name, pane) {
+            const m = overlay && overlay.querySelector('.ue-foot-mid');
+            if (m) m.textContent = String(name || '').trim() + (pane && pane.dataset.pxbMid ? ' · ' + pane.dataset.pxbMid : '');
+        },
+
         switchTab(id) {
             const win = window.parent || window;
             const doc = win.document || document;
@@ -516,6 +534,7 @@
 
             overlay.querySelectorAll('.ue-tab-pane').forEach(p => p.classList.remove('active'));
             const pane = overlay.querySelector(`#tab-pane-${id}`);
+            this._pxbMid(overlay, btn ? ((btn.firstChild && btn.firstChild.nodeType === 3) ? btn.firstChild.textContent : btn.textContent) : '', pane);   // 只拿分頁名（後面可能掛紅點數字）
             if(pane) {
                 pane.classList.add('active');
                 this.fixIframes(pane);

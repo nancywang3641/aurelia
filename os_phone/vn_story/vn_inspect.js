@@ -46,9 +46,27 @@
 
             overlay.querySelector('#ue-btn-close').onclick = () => this.hide();
             overlay.querySelector('#ue-btn-refresh').onclick = () => this._renderContent(overlay);
+            this._pxbDress(overlay);
             void overlay.offsetWidth;
             overlay.classList.add('show');
             this._renderContent(overlay);
+        },
+
+        // 視差底黑金皮（12-12）：標題換軸標題、窗底一條狀態列、網格跟著窗大小重鋪；換分頁時狀態列中間寫那一頁的名字
+        //   （線索那頁自己把數字記在分頁上 dataset.pxbMid，story_threads.js 的 _footSet）。酒館版 core/html_extractor.js 有同樣兩支
+        _pxbDress(overlay) {
+            const P = (window.parent || window).PxBase || window.PxBase;
+            if (!P || !overlay) return;
+            overlay.classList.add('pxb-win', 'pxb-noir');
+            const w = overlay.querySelector('#ue-root-wrapper');
+            const t = overlay.querySelector('.ue-title');
+            if (t) t.innerHTML = P.title('資料中心', 'Aurealis Core');
+            if (w && !w.querySelector(':scope > .ue-foot')) w.insertAdjacentHTML('beforeend', '<div class="pxb-foot ue-foot" aria-hidden="true"><span class="plus">+</span><b>AUREALIS CORE</b><span class="on">ONLINE</span><span class="ue-foot-mid"></span><span class="plus">+</span></div>');
+            if (w && P.keepNet) P.keepNet(w);
+        },
+        _pxbMid(overlay, name, pane) {
+            const m = overlay && overlay.querySelector('.ue-foot-mid');
+            if (m) m.textContent = String(name || '').trim() + (pane && pane.dataset.pxbMid ? ' · ' + pane.dataset.pxbMid : '');
         },
 
         hide() {
@@ -171,10 +189,12 @@
                 contentArea.querySelectorAll('.ue-tab-pane').forEach(p => p.classList.remove('active'));
                 btn.classList.add('active');
                 contentArea.querySelector(`#tab-pane-${id}`)?.classList.add('active');
+                this._pxbMid(tabBar.closest('#aurelia-extractor-phone-overlay'), name, pane);
                 if (onShow) onShow(pane);
             };
             tabBar.appendChild(btn);
             contentArea.appendChild(pane);
+            if (active) this._pxbMid(tabBar.closest('#aurelia-extractor-phone-overlay'), name, pane);
             if (active && onShow) onShow(pane);
         },
 

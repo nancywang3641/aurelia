@@ -2990,3 +2990,111 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 .ue-mission-chip { font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; cursor: pointer; color: #b9ad86; background: transparent; border: 1px dashed rgba(212,175,55,0.38); transition: background .2s, color .2s, border-color .2s; }
 .ue-mission-chip:hover { color: #e0d4a8; border-color: rgba(212,175,55,0.6); }
 .ue-mission-chip.picked { color: #1a1408; background: #D4AF37; border: 1px solid #D4AF37; }
+
+/* ═══ 🖤 劇情黑金皮＝視差底的黑金變體（12-12）═══
+   章末簡報卡、章末旁邊那欄、資料中心掛 .pxb-win.pxb-noir（皮在 css/aurelia_pxbase.css）：左上軸標題、網格墊底、窗底狀態列、直角細框。
+   拿掉的裝飾：雙框、四角菱形、頂上徽記、繼續鈕的掃光和金漸層、入口圈的光暈。黃銅金 #d4af37 是皮，亮金 --pxb-lit 只給選到的。
+   線索頁 .sthr-* 只出現在這兩種窗裡：標題換軸標題（story_threads.js）、頂上那排數字收進狀態列、自己不再一層框（不框中框）。
+   權重：上面的規則是 #vn-end-basic.vne-brief（id＋1 class）和 :is(#vn-threads-overlay, .sthr-embed)（id 級），這裡一律再多一個 class 才蓋得過 */
+
+/* ── 章末簡報卡 ── */
+#vn-end-basic.vne-brief.pxb-noir { padding: 22px 26px 0; border: 1px solid var(--pxb-line); border-radius: 0; overflow: hidden;
+    background: linear-gradient(180deg, rgba(14,13,11,0.95), rgba(8,8,10,0.97)); box-shadow: 0 30px 80px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(0,0,0,0.5); }
+#vn-end-basic.vne-brief.pxb-noir::before, #vn-end-basic.vne-brief.pxb-noir .vne-cn, #vn-end-basic.vne-brief.pxb-noir .vne-crest { display: none; }
+#vn-end-basic.vne-brief.pxb-noir > :not(.pxb-net):not(.vne-cn):not(.vne-crest) { position: relative; z-index: 1; }
+#vn-end-basic:not(.vne-brief) > .pxb-net, #vn-end-basic:not(.vne-brief) > .pxb-foot { display: none; }
+/* 標題：章名＝軸標題的大字、Chapter 03 在底下、時間地點靠右等寬小字 */
+#vn-end-basic.vne-brief.pxb-noir .vne-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: end; padding-left: 16px; margin-bottom: 16px; }
+#vn-end-basic.vne-brief.pxb-noir .vne-head::before { content: ''; position: absolute; left: 0; top: -22px; bottom: 2px; width: 1px; background: linear-gradient(180deg, transparent, var(--pxb-axis) 40%, var(--pxb-axis)); }
+#vn-end-basic.vne-brief.pxb-noir .vne-head::after { content: ''; position: absolute; left: -3px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--pxb-lit); box-shadow: 0 0 8px 1px var(--pxb-lit); }
+#vn-end-basic.vne-brief.pxb-noir .vne-title { grid-column: 1; grid-row: 1; margin: 0; text-align: left; font: 700 22px/1.3 'Playfair Display', 'Noto Serif TC', serif; letter-spacing: 0.08em; color: var(--pxb-ink); text-shadow: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#vn-end-basic.vne-brief.pxb-noir .vne-kicker { grid-column: 1; grid-row: 2; margin-top: 4px; text-align: left; text-indent: 0; font: 10px/1 'Noto Serif TC', serif; letter-spacing: 0.24em; color: var(--pxb-ink2); }
+#vn-end-basic.vne-brief.pxb-noir .vne-meta { grid-column: 2; grid-row: 1 / span 2; align-self: end; justify-content: flex-end; gap: 4px 14px; font: 10.5px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.08em; color: var(--pxb-ink2); }
+#vn-end-basic.vne-brief.pxb-noir .vne-meta i { color: var(--pxb-node); }
+#vn-end-basic.vne-brief.pxb-noir .vne-divider { display: none; }
+/* 這一章、小牌子 */
+#vn-end-basic.vne-brief.pxb-noir .vne-sec { color: var(--pxb-ink2); letter-spacing: 0.3em; }
+#vn-end-basic.vne-brief.pxb-noir .vne-points li::before { color: var(--pxb-node); }
+#vn-end-basic.vne-brief.pxb-noir .vne-tile { border-color: var(--pxb-line); background: rgba(255,255,255,0.02); }
+#vn-end-basic.vne-brief.pxb-noir .vne-tile:hover { border-color: var(--pxb-lit); background: rgba(244,192,106,0.06); }
+#vn-end-basic.vne-brief.pxb-noir .vne-orb { border-color: var(--pxb-line); background: #0d0c0a; color: var(--pxb-node); }
+#vn-end-basic.vne-brief.pxb-noir .vne-tile-k { color: var(--pxb-ink2); }
+/* 繼續：平的黃銅金、左邊一顆亮金節點（主要鈕） */
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-go { height: 48px; border: 0; border-radius: var(--pxb-r, 0); background: var(--pxb-accent); color: var(--pxb-accent-ink); box-shadow: none;
+    font: 600 16px/1 'Noto Serif TC', serif; letter-spacing: 0.5em; text-indent: 0.5em; }
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-go::after { display: none; }
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-go::before { content: ''; position: absolute; left: 22px; top: 50%; width: 7px; height: 7px; translate: 0 -50%; border-radius: 50%;
+    background: var(--pxb-lit); box-shadow: 0 0 0 2px #0a0a0c, 0 0 8px 1px var(--pxb-lit); }
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-go:hover { filter: brightness(1.08); }
+/* 五個入口串在一條橫軸上；圈改細框沒光暈，開著的那頁和滑過的亮金 */
+#vn-end-basic.vne-brief.pxb-noir .vne-ents { margin-top: 20px; }
+#vn-end-basic.vne-brief.pxb-noir .vne-ents::before { content: ''; position: absolute; left: 10%; right: 10%; top: 26px; height: 1px; background: linear-gradient(90deg, transparent, var(--pxb-axis) 12%, var(--pxb-axis) 88%, transparent); opacity: 0.55; }
+#vn-end-basic.vne-brief.pxb-noir .vne-ring { position: relative; background: #0d0c0a; border-color: var(--pxb-line); color: var(--pxb-node); font-size: 16px; }
+#vn-end-basic.vne-brief.pxb-noir .vne-ents button:hover .vne-ring, #vn-end-basic.vne-brief.pxb-noir .vne-ents button.vne-on .vne-ring { border-color: var(--pxb-lit); color: var(--pxb-lit); box-shadow: 0 0 10px rgba(244,192,106,0.35); }
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-data, #vn-end-basic.vne-brief.pxb-noir #vn-end-btn-ctx, #vn-end-basic.vne-brief.pxb-noir #vn-end-btn-journal,
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-threads, #vn-end-basic.vne-brief.pxb-noir #vn-end-btn-map { font-family: 'Noto Sans TC', sans-serif; letter-spacing: 0.1em; color: var(--pxb-ink2); }
+#vn-end-basic.vne-brief.pxb-noir .vne-foot { border-top: 0; margin-top: 8px; padding-top: 0; }
+#vn-end-basic.vne-brief.pxb-noir #vn-end-btn-regen { font-family: 'Noto Sans TC', sans-serif; color: var(--pxb-ink2); }
+/* 狀態列貼齊卡片兩邊、最底 */
+#vn-end-basic.vne-brief.pxb-noir > .pxb-foot { margin: 12px -26px 0; }
+/* 窄的畫面旁邊那欄開著：卡片縮成貼底的一條（章名＋繼續），照舊直角、不要圓頂 */
+@container vneo (max-width: 719px) {
+    #vn-end-basic.vne-brief.pxb-noir.vne-side-open { padding: 14px 18px 0; border-width: 1px 0 0; border-radius: 0; }
+    #vn-end-basic.vne-brief.pxb-noir.vne-side-open .vne-title { font-size: 18px; }
+    #vn-end-basic.vne-brief.pxb-noir.vne-side-open .vne-head { margin-bottom: 10px; }
+    #vn-end-basic.vne-brief.pxb-noir.vne-side-open > .pxb-foot { margin: 10px -18px 0; padding-bottom: env(safe-area-inset-bottom, 0px); height: calc(28px + env(safe-area-inset-bottom, 0px)); }
+    #vn-end-side.pxb-noir { border-radius: 0; }
+}
+@container vneo (max-width: 600px) { #vn-end-basic.vne-brief.pxb-noir .vne-meta { display: none; } }
+
+/* ── 章末旁邊那欄 ── */
+#vn-end-side.pxb-noir { border: 1px solid var(--pxb-line); border-radius: 0; background: linear-gradient(180deg, rgba(14,13,11,0.97), rgba(8,8,10,0.98)); }
+#vn-end-side.pxb-noir > .vne-side-body { position: relative; z-index: 1; }
+#vn-end-side.pxb-noir .vne-side-back { border-radius: var(--pxb-r, 0); border: 1px solid var(--pxb-line); background: rgba(8,8,10,0.6); color: var(--pxb-ink2); }
+#vn-end-side.pxb-noir .vne-side-back:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); }
+
+/* ── 線索頁（旁邊那欄、資料中心） ── */
+.pxb-noir .sthr-embed { padding: 0; border-radius: 0; background: transparent; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-head { border-bottom: 0; padding: 18px 18px 6px 26px; }
+#vn-end-side.pxb-noir .sthr-embed .sthr-head { padding-left: 62px; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-title { font-size: 14px; letter-spacing: 0; color: var(--pxb-ink); }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-title .pxb-ttl { --pxb-rise: 18px; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-switch { color: var(--pxb-ink2); }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-n-line rect, .pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-n-p rect { fill: #121110; stroke: var(--pxb-line); }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-n-line text { fill: var(--pxb-ink); }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-n-mc rect { fill: var(--pxb-accent); stroke: none; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-e { stroke: var(--pxb-axis); opacity: 0.55; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-e.sthr-e-mc { stroke: var(--pxb-node); opacity: 0.85; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-hd-bg { fill: #121110; }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-row { border-radius: 0; background: rgba(255,255,255,0.025); border-left-width: 1px; border-left-color: var(--pxb-axis); }
+.pxb-noir :is(#vn-threads-overlay, .sthr-embed) .sthr-row.sthr-sel { border-left-color: var(--pxb-lit); background: rgba(244,192,106,0.08); }
+/* 線索頁自己的狀態列（數字）：旁邊那欄貼底；在資料中心裡收起來，改寫進資料中心那條 */
+.sthr-embed > .sthr-foot { flex: none; margin-top: auto; }
+.sthr-foot .sthr-ft-new { display: inline-block; color: var(--pxb-lit); }
+#aurelia-extractor-phone-overlay .sthr-embed > .sthr-foot { display: none; }
+
+/* ── 資料中心（網頁版 vn_inspect.js、酒館 html_extractor.js 同一副骨架） ── */
+#aurelia-extractor-phone-overlay.pxb-noir #ue-root-wrapper > .pxb-net { z-index: 0; }
+#aurelia-extractor-phone-overlay.pxb-noir #ue-root-wrapper > :not(.pxb-net) { position: relative; z-index: 1; }
+#aurelia-extractor-phone-overlay.pxb-noir #ue-toolbar { min-height: 64px; align-items: flex-end; padding-bottom: 10px; background: rgba(7,7,8,0.6); border-bottom: 0; }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-title { font-size: 14px; letter-spacing: 0; text-transform: none; }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-title .pxb-ttl { --pxb-rise: 26px; }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-icon-btn { border: 1px solid var(--pxb-line); border-radius: var(--pxb-r, 0); color: var(--pxb-ink2); }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-icon-btn:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); background: none; }
+/* 分頁＝視差分頁：一條底線軸、每格一顆淡節點，選到的那格一段金線＋亮金點 */
+#aurelia-extractor-phone-overlay.pxb-noir #ue-tab-bar { background: transparent; border-bottom: 0; padding: 0 16px 3px; }
+#aurelia-extractor-phone-overlay.pxb-noir #ue-tab-bar::before { content: ''; position: absolute; left: 16px; right: 16px; bottom: 3px; height: 1px; background: linear-gradient(90deg, var(--pxb-axis), color-mix(in srgb, var(--pxb-axis) 10%, transparent)); opacity: 0.7; }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-tab-item { position: relative; padding: 12px 16px; border-bottom: 0; font: 500 13px/1 'Noto Sans TC', sans-serif; letter-spacing: 0.1em; color: var(--pxb-ink2); }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-tab-item::after { content: ''; position: absolute; left: 50%; bottom: -2px; width: 5px; height: 5px; translate: -50% 0; border-radius: 50%; background: var(--pxb-axis); opacity: 0.55; }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-tab-item.active { color: var(--pxb-ink); font-weight: 700; }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-tab-item.active::after { width: 7px; height: 7px; bottom: -3px; opacity: 1; background: var(--pxb-lit); box-shadow: 0 0 8px 1px var(--pxb-lit); }
+#aurelia-extractor-phone-overlay.pxb-noir .ue-tab-item.active::before { content: ''; position: absolute; left: 0; right: 0; bottom: -0.5px; height: 2px; background: linear-gradient(90deg, transparent, var(--pxb-lit) 50%, transparent); }
+#aurelia-extractor-phone-overlay.pxb-noir #ue-root-wrapper > .ue-foot { flex: none; padding-bottom: env(safe-area-inset-bottom, 0px); height: calc(28px + env(safe-area-inset-bottom, 0px)); }
+#vn-end-side.pxb-noir .sthr-embed { padding-top: 0; }
+/* 資料中心裡分頁已經寫了「線索」：頁裡那個軸標題藏起來（留著位置給「每章記一次」） */
+#aurelia-extractor-phone-overlay.pxb-noir .sthr-embed .sthr-title { visibility: hidden; }
+#aurelia-extractor-phone-overlay.pxb-noir .sthr-embed .sthr-head { padding-top: 10px; }
+/* 線索頁那層框拿掉後背景圖透得太多：資料中心整片壓暗一點（原本靠那層框的底色擋） */
+#aurelia-extractor-phone-overlay.pxb-noir::before { background: linear-gradient(180deg, rgba(6,6,8,0.88) 0%, rgba(6,6,8,0.93) 55%, rgba(6,6,8,0.96) 100%); }
+/* 狀態列沒有右邊那段時，中間那段推滿、最後的「+」靠右 */
+.ue-foot > .ue-foot-mid, .sthr-foot > .sthr-ft { margin-right: auto; }

@@ -186,6 +186,7 @@
         box.classList.toggle('vne-tiles-grid', list.length >= 3);
         box.querySelectorAll('[data-vne]').forEach(b => { b.onclick = () => _tileClick(b.dataset.vne); });
         root.classList.toggle('vne-has-new', t.nNew > 0);
+        _foot(root);
         if (_sideKey) _measure();   // 小牌子變多變少＝卡片變高變矮，旁邊那欄跟著
     }
     function _tileClick(k) {
@@ -481,6 +482,7 @@
         };
         if (!side.classList.contains('vne-side-on')) {
             side.classList.add('vne-side-on');
+            _net(side);
             requestAnimationFrame(() => { if (!float) _measure(); requestAnimationFrame(() => { if (seq === _sideSeq) side.classList.add('vne-side-in'); }); });
         } else if (!float) _measure();
         if (!float) setTimeout(() => { if (seq === _sideSeq) _measure(); }, 420);   // 卡片往左讓／縮成一條要 0.38 秒，站穩了再量一次
@@ -538,7 +540,19 @@
         } catch (e) { return []; }
     }
 
+    // 視差底的狀態列（黑金皮，12-12）：卡片最底一條等寬字——新線索幾條、CTX 用了多少。網格由 PxBase.keepNet 鋪、跟著卡片大小重鋪
+    let _ctxP = null;
+    function _foot(root) {
+        const P = win.PxBase || window.PxBase;
+        if (!P || !root) return;
+        const html = P.foot({ name: 'STORY', mid: (_tile && _tile.nNew > 0) ? '新線索 ' + _tile.nNew : '', end: _ctxP != null ? 'CTX ' + _ctxP + '%' : '' });
+        const f = root.querySelector(':scope > .pxb-foot');
+        if (f) f.outerHTML = html; else root.insertAdjacentHTML('beforeend', html);
+    }
+    function _net(el) { const P = win.PxBase || window.PxBase; if (P && P.keepNet && el) { try { P.keepNet(el); } catch (e) {} } }
     function _setCtx(root, pct) {
+        _ctxP = (pct == null || !isFinite(pct)) ? null : Math.max(0, Math.min(100, Math.round(pct)));
+        _foot(root);
         const ring = root.querySelector('.vne-ctx');
         const lab = root.querySelector('.vne-pct');
         if (!ring || !lab) return;
@@ -565,6 +579,7 @@
         const ch = _chapterOf(core);
         const where = (core && core._sceneName) || ch.where;
         _renderHead(root, ch, '', where);
+        _net(root);
         const lines = _sumLines(core);
         root.querySelector('.vne-points').innerHTML = lines.map(s => '<li>' + esc(s) + '</li>').join('');
         root.querySelector('.vne-sum').classList.toggle('vne-off', !lines.length);
