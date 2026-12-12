@@ -5,7 +5,8 @@
 //   場記板「存分鏡・開拍」存好就關掉這頁、叫 o.onShoot 開 MV 那支的掌鏡全畫面，整首自己用滑鼠拍。
 //   舊存檔裡每段的 cam（1～4，以前在這頁挑的）MV 照樣播（camTarget），這頁不再給挑。
 //   片場的地板照 MV 那支同一張換算（OS_RAW_OFFICE.homOf＋那個場景的 fl），排的站位就是 MV 站的。
-//   走位分：副歌 C 位要是門面、站正中間前面；其他段只看唱的人有沒有被擋；每段看有沒有人撞在一起、走太遠來不及到位。整首換算 MV 品質最多 +10（第一次存、MV 拍好前才加）。
+//   C 位跟著段落走（autoCenter）：誰的 part 誰站 C（副歌也一樣，誰唱這段副歌誰站）；全員唱、沒人唱的群舞段門面大多站 C、少數段讓別人站（照段落鑰匙算、每次一樣）；點人可以改。
+//   走位分：副歌和群舞段 C 位站正中間前面、沒人出畫面；有人唱的段看唱的人有沒有被擋；每段看有沒有人撞在一起、走太遠來不及到位。整首換算 MV 品質最多 +10（第一次存、MV 拍好前才加）。
 //
 //   資料（存在 OS_RAW 那支 MV 上 mv.block）：
 //     { v: 1, scene: { id: 預設場景 id | 'gen', key（生成那張存錄音室資料庫的鑰匙）}, secs: { 段落鑰匙: { pos: { 團員 id: [x, y] }, bend: { 團員 id: [x, y] }, c: 團員 id, cam: 0～4, hand: [x, y, z] } } }
@@ -47,7 +48,7 @@
             return Object.assign({}, s, { key: k + '#' + n, name: LABEL[s.k] || s.label || '段落', sing });
         });
     }
-    // 一開始的隊形（人數 1～5）：門面在前面中間
+    // 一開始的隊形（人數 1～5）：第一個人（這段的 C）在前面中間
     const BASE = {
         1: [[0.5, 0.62]], 2: [[0.4, 0.62], [0.6, 0.62]], 3: [[0.5, 0.66], [0.3, 0.5], [0.7, 0.5]],
         4: [[0.5, 0.66], [0.33, 0.52], [0.67, 0.52], [0.18, 0.4]], 5: [[0.5, 0.68], [0.32, 0.55], [0.68, 0.55], [0.17, 0.42], [0.83, 0.42]],
@@ -74,28 +75,39 @@
     // 某一段實際站哪：這段沒排就照前面最近排過的那段，都沒排＝預設隊形
     function posAt(block, secs, i, ids, faceId) {
         for (let k = i; k >= 0; k--) { const b = block && block.secs && block.secs[secs[k].key]; if (b && b.pos) { const out = {}; ids.forEach(id => { out[id] = (b.pos[id] || defaultPos(ids, faceId)[id]).slice(); }); return out; } }
-        return defaultPos(ids, faceId);
+        return defaultPos(ids, autoCenter(secs[i], ids, faceId));   // 都沒排＝預設隊形，這段的 C 站前面中間
     }
     const secOf = (block, sec) => (block && block.secs && block.secs[sec.key]) || null;
+    // 這段沒點過人時誰站 C：有人唱的段＝唱的第一個（不分主歌副歌）；群舞段（全員唱／沒人唱）＝門面占四分之三的段落，其他段落輪別人，
+    //   照段落鑰匙算 hash，同一首每次排出來一樣
+    function autoCenter(s, ids, faceId) {
+        if (Array.isArray(s.sing)) { const x = s.sing.find(id => ids.includes(id)); if (x) return x; }
+        const face = faceId && ids.includes(faceId) ? faceId : ids[0];
+        if (ids.length < 2) return face;
+        const k = String(s.key || s.k || ''); let h = 0;
+        for (let j = 0; j < k.length; j++) h = (h * 31 + k.charCodeAt(j)) >>> 0;
+        if (h % 4) return face;
+        const others = ids.filter(x => x !== face);
+        return others[(h >>> 2) % others.length];
+    }
     function centerAt(block, secs, i, ids, faceId) {
-        const b = secOf(block, secs[i]), s = secs[i];
+        const b = secOf(block, secs[i]);
         if (b && b.c && ids.includes(b.c)) return b.c;
-        if (s.k === 'ch' || s.sing === 'all' || !s.sing) return faceId && ids.includes(faceId) ? faceId : ids[0];
-        return s.sing.find(id => ids.includes(id)) || ids[0];
+        return autoCenter(secs[i], ids, faceId);
     }
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
     // ── 走位分：每段幾項、過了幾項；name(id) 給字用
     function checks(block, secs, i, ids, faceId, name) {
         const s = secs[i], f = posAt(block, secs, i, ids, faceId), out = [], nm = name || (x => x);
-        if (s.k === 'ch') {
+        if (s.k === 'ch' || !Array.isArray(s.sing)) {
             const c = centerAt(block, secs, i, ids, faceId), p = f[c];
-            out.push(!faceId || c === faceId ? { ok: 1, t: `副歌的 C 位是門面（${nm(c)}）` } : { ok: 0, t: `副歌 C 位該是門面 ${nm(faceId)}，現在是 ${nm(c)}` });
             const mid = Math.abs(p[0] - 0.5) < 0.12, front = ids.every(id => id === c || f[id][1] <= p[1] + 0.05);
             out.push(mid && front ? { ok: 1, t: `${nm(c)} 在正中間前面` } : { ok: 0, t: nm(c) + (mid ? ' 被別人站到前面' : ' 沒站正中間') });
             const off = ids.filter(id => f[id][0] < 0.08 || f[id][0] > 0.92);
             out.push(off.length ? { ok: 0, t: off.map(nm).join('、') + ' 站出畫面' } : { ok: 1, t: '全員都在畫面裡' });
-        } else if (Array.isArray(s.sing)) {
+        }
+        if (Array.isArray(s.sing)) {
             s.sing.filter(id => ids.includes(id)).forEach(sid => {
                 const b = ids.find(j => j !== sid && Math.abs(f[j][0] - f[sid][0]) < 0.07 && f[j][1] > f[sid][1] + 0.05);
                 out.push(b ? { ok: 0, t: `${nm(sid)} 在唱，被 ${nm(b)} 擋住` } : { ok: 1, t: `${nm(sid)} 在唱，鏡頭拍得到` });
@@ -172,7 +184,7 @@
         const avg = (list) => { const ps = list.map(pos).filter(Boolean); return ps.length ? { x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: ps.reduce((a, p) => a + p.y, 0) / ps.length } : { x: 0.5, y: 0.5 }; };
         if (mode === 4) { const h = b.hand || [0.5, 0.55, 1.6]; return { s: clamp(h[2], 1, 2.6), x: h[0], y: h[1] }; }
         if (mode === 1) { const p = avg(ids); return { s: 1.12, x: p.x + Math.sin((t || 0) * 0.3) * 0.04, y: p.y }; }
-        const c = b.c && ids.includes(b.c) ? b.c : (sec.k === 'ch' || !Array.isArray(sec.sing)) ? (faceId && ids.includes(faceId) ? faceId : ids[0]) : sec.sing[0];
+        const c = b.c && ids.includes(b.c) ? b.c : autoCenter(sec, ids, faceId);
         if (mode === 3) { const u = upperOf([c], pos, true); if (u) return u; const p = avg([c]); return { s: 2.3, x: p.x, y: p.y }; }
         const who = Array.isArray(sec.sing) ? sec.sing.filter(id => ids.includes(id)) : ids;
         const u = upperOf(who.length ? who : [c], pos, false); if (u) return u;
@@ -387,6 +399,6 @@
         return { close, get _block() { return block; }, get _secs() { return secs; } };   // _block、_secs：測試用
     }
 
-    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, floorOf, checks, score, sceneOf, posAt, open };
+    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, floorOf, checks, score, sceneOf, posAt, centerAt, open };
     if (win !== window) window.OS_RAW_MVBLOCK = win.OS_RAW_MVBLOCK;
 })();
