@@ -61,6 +61,17 @@
     };
 
     // ── 衣櫥小人：長相分配、角色快取、畫一格
+    // 一段 svg 裡自己定義的 id 全部加同一個尾巴（引用的 url(#…)、href="#…" 跟著改；引用外面的不動）
+    let idSeq = 0;
+    function uniqIds(svg) {
+        if (!svg) return svg;
+        const ids = new Set(); svg.replace(/\sid="([^"]+)"/g, (m, id) => { ids.add(id); return m; });
+        if (!ids.size) return svg;
+        const sfx = '-u' + (++idSeq).toString(36);
+        return svg.replace(/(\sid=")([^"]+)(")/g, (m, a, id, c) => a + id + sfx + c)
+            .replace(/url\((['"]?)#([^)'"]+)\1\)/g, (m, q, id) => ids.has(id) ? 'url(' + q + '#' + id + sfx + q + ')' : m)
+            .replace(/(href=")#([^"]+)(")/g, (m, a, id, c) => ids.has(id) ? a + '#' + id + sfx + c : m);
+    }
     const Looks = {
         rt: null, tried: false, chars: new Map(), faces: new Map(),
         female: (id) => { const s = String(id || ''); const head = s.indexOf('mix:') === 0 ? s.slice(4).split('|')[0] : s; return /-(woman|girl)$/.test(head); },
@@ -132,16 +143,17 @@
             if (!p) { p = E().look(look).then(v => { const c = (v && v.c) || null; if (!c) this.chars.delete(look); return c; }, () => { this.chars.delete(look); return null; }); this.chars.set(look, p); }
             return p;
         },
-        // 頭像（靜態一格）
+        // 頭像（靜態一格）。每次交出去都換一組 id：同一張臉同時放在好幾處（監控底下那排、課表拍立得、企劃單子…）時，
+        //   url(#id) 會拿整頁第一個同名的；那份若在藏起來（display:none）的地方，漸層、遮罩畫不出來＝臉變色、沒眼睛
         async face(look, expr) {
             const k = look + '|' + (expr || 'calm');
-            if (this.faces.has(k)) return this.faces.get(k);
+            if (this.faces.has(k)) return uniqIds(this.faces.get(k));
             const c = await this.char(look);
             if (!c) return '';
             let svg = '';
             try { svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: expr || 'calm' }); } catch (e) { svg = ''; }
             this.faces.set(k, svg);
-            return svg;
+            return uniqIds(svg);
         },
     };
 
