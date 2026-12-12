@@ -781,6 +781,30 @@ button.rsd-part:hover { background: #f3d9c2; }
 .rsd-pd .rsd-pc-f, .rsd-pd .rsd-pc-b { box-shadow: 0 .5cqw .9cqw #000a; }
 .rsd-pd-note { position: absolute; left: 52%; top: 31%; translate: -50% 0; max-width: 40%; text-align: center; color: #f3e6df; text-shadow: 0 1px 4px #000; pointer-events: none; }
 @media (max-width: 760px) { .rsd-pd .rsd-pc-b.is-note { padding: 8px 7px 22px; } }
+/* 專輯視覺照（12-13）：團體明信片、主題視覺照，比小卡大一號的橫照，放在小卡兩旁；點了跟小卡一樣拿起來、翻背面 */
+.rsd-pd .rsd-pc.is-wide { width: 16.5%; aspect-ratio: 4 / 3; }
+.rsd-pd-scene:has(.rsd-pc.is-wide) .rsd-pd-note { top: 15%; }   /* 大照立在桌子後緣：提示字移到上面那面牆 */
+.rsd-pc.is-wide .rsd-pc-f { background: #2a1d26; }
+.rsd-pc.is-wide .rsd-pc-pic { overflow: hidden; border-radius: 7px 7px 0 0; }
+.rsd-pc.is-wide .rsd-pc-f b { letter-spacing: .22em; font-family: var(--rawa-serif, serif); font-size: 10px; }
+.rsd-pcx-card.rsd-pc.is-wide { height: auto; width: min(84%, 760px); aspect-ratio: 4 / 3; }
+.rsd-pcx-card.rsd-pc.is-wide .rsd-pc-f b { font-size: 14px; height: 30px; line-height: 30px; }
+.rsd-pcx-card.rsd-pc.is-wide .rsd-pc-pic { inset: 0 0 30px; }
+.rsd-pc-pic .rsd-al-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rsd-pc-pic.is-doll .rsd-al-doll svg { width: 100%; height: auto; display: block; }
+.rsd-pc-pic.is-al-group .rsd-al-doll { position: absolute; bottom: 3%; left: calc(12% + (var(--i) + .5) * 76% / var(--n)); width: min(30%, calc(115% / var(--n))); translate: -50% 0; }
+.rsd-pc-pic.is-al-theme .rsd-al-bg { filter: saturate(.8) brightness(.78); }
+.rsd-pc-pic.is-al-theme::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 66% 38%, #ffe9c400 22%, #120a14b0 100%); pointer-events: none; }
+.rsd-pc-pic.is-al-theme .rsd-al-doll { position: absolute; bottom: 1%; left: calc(24% + var(--i) * 13%); width: 27%; translate: -50% 0; z-index: 1; }
+.rsd-pc-b.is-al { padding: 12px 16px 14px; }
+.rsd-pc-b.is-al .rsd-pc-msg { flex: 0 1 auto; font-size: 14px; }
+.rsd-pc-b.is-al.is-theme { justify-content: center; text-align: center; background: #1d1418; color: #f4e6d2; }
+.rsd-pc-b.is-al.is-theme .rsd-pc-msg { font-size: 16px; transform: none; }
+.rsd-al-signs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 14px; margin-top: auto; font-family: 'Iansui', var(--rawa-hand, serif); font-size: 15px; color: #b8456a; }
+.rsd-al-signs span { transform: rotate(calc(-8deg + var(--i) * 5deg)); white-space: nowrap; }
+.rsd-pcx-card .rsd-pc-b.is-al .rsd-pc-msg { font-size: 22px; }
+.rsd-pcx-card .rsd-al-signs { font-size: 26px; gap: 6px 24px; }
+@media (max-width: 760px) { .rsd-pd .rsd-pc.is-wide { width: 17%; } .rsd-pc.is-wide .rsd-pc-f b { font-size: 7px; letter-spacing: .1em; } .rsd-al-signs { font-size: 11px; gap: 0 8px; } }
 
 /* ── 定裝間（12-11）：底圖 studio_v1/fit_room.webp（2336×1752）照比例蓋滿窗；衣架、掛鉤、展示台、桌上道具的位置是場景的百分比 */
 .rsd-stage:has(> .rsd-fo) { top: 0; bottom: 0; padding: 0; }

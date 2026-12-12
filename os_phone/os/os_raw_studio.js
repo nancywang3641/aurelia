@@ -2330,7 +2330,7 @@
         setAct(8); S.pcx = null;
         const st = R.get(), c = R.cardsOf(), sg = R.single ? R.single() : {}, cos = R.costume ? R.costume() : null;
         triSay(c ? '小卡印好了。點一張翻背面。要重拍就再按一次。' : cos ? `小卡一人一張，穿「${cos.name}」拍。` : '還沒定裝，拍出來會是平常的衣服。要先定裝就回抽屜。');
-        const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0);
+        const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0) + (S.albumShoot ? 1 : 0), al = R.albumOf ? R.albumOf() : null;
         const title = (sg.main && sg.main.title) || '首張單曲', notes = R.cardNotes ? R.cardNotes() : {}, miss = c && R.cardNotesMissing ? R.cardNotesMissing() : [];
         const noteBtn = c && S.cardWrite && miss.length ? `<button type="button" class="rsd-go is-ghost" data-go="pcnote">${S.fa('fa-pen-nib')}${miss.length < n ? '補寫背面' : '寫背面'}（1 通）</button>` : '';
         // 12-11 改成一張桌子：底圖 studio_v1/card_desk.webp（2336×1752）照比例蓋滿窗；左邊材質樣本夾（四個分頁耳＝材質）、
@@ -2345,7 +2345,7 @@
   <button type="button" class="rsd-pd-doll" data-go="pcdoll"><img src="${D}card_standee.webp" alt="" draggable="false"><span class="rsd-pd-face" data-pdface="${S.esc(first ? first.id : '')}"></span><span class="rsd-pd-lbl">用小人拍<small>不花錢</small></span></button>
   ${noteBtn ? `<button type="button" class="rsd-pd-pen" data-go="pcnote"><img src="${D}card_pen.webp" alt="" draggable="false"><span class="rsd-pd-lbl">${miss.length < n ? '補寫背面' : '寫背面'}<small>1 通</small></span></button>` : ''}
   <button type="button" class="rsd-pd-box" data-go="drawer"><img src="${D}card_box.webp" alt="" draggable="false"><svg class="rsd-pd-slot" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="6,73 29,52 79,54 57,87"/></svg><span class="rsd-pd-lbl">${c ? '收進卡盒' : '先不拍'}<small>${c ? '拖一張進來也行' : '回抽屜'}</small></span></button>
-  <div class="rsd-pc-row" data-s="pcs" data-mat="${mat ? mat.id : 'gloss'}">${st.members.map((m, k) => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡" style="--x:${spots[k][0]}%;--y:${spots[k][1]}%;--r:${spots[k][2]}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}</div>
+  <div class="rsd-pc-row" data-s="pcs" data-mat="${mat ? mat.id : 'gloss'}">${st.members.map((m, k) => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡" style="--x:${spots[k][0]}%;--y:${spots[k][1]}%;--r:${spots[k][2]}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}${c && al ? AL_SPOTS.map(([k, x, y, r]) => `<button type="button" class="rsd-pc is-wide" data-al="${k}" aria-label="${k === 'group' ? '團體明信片' : '主題視覺照'}" style="--x:${x}%;--y:${y}%;--r:${r}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${k === 'group' ? 'GROUP POSTCARD' : 'THEME VISUAL'}</b></span>${alBack(k, al, st.members, notes, title)}</button>`).join('') : ''}</div>
   <small class="rsd-cos-note rsd-pd-note" data-s="pcnote"></small>
 </div></div>`);
         pdBind();
@@ -2385,6 +2385,20 @@
             card.addEventListener('pointermove', mv); card.addEventListener('pointerup', up); card.addEventListener('pointercancel', up);
         });
     }
+    // 專輯視覺照（12-13）：團體明信片、主題視覺照兩張橫的，比小卡大一號，立在桌子後緣、小卡後面（場景的百分比：中心 x、中心 y、轉幾度）。
+    //   桌面前半有相機、立牌、鋼筆、卡盒和 TRI 的字幕，放前面會蓋到按鈕
+    const AL_SPOTS = [['group', 45, 29.5, -3], ['theme', 63.5, 29.5, 3]];
+    //   背面：團體明信片＝全員各簽一個名＋一句團體的話；主題照＝一句歌詞或概念短句。還沒寫＝RAW、歌名
+    function alBack(k, al, members, notes, title) {
+        const n = (al && al.notes && al.notes[k]) || null;
+        if (k === 'group') {
+            if (!n || !n.line) return `<span class="rsd-pc-b"><em>RAW</em><b>${S.esc(title)}</b><small>GROUP POSTCARD</small></span>`;
+            const signs = members.map(m => (n.signs && n.signs[m.id]) || (notes[m.id] && notes[m.id].sign) || m.name);
+            return `<span class="rsd-pc-b is-note is-al"><i class="rsd-pc-hd">RAW · ${S.esc(title)}</i><span class="rsd-pc-msg">${S.esc(n.line)}</span><span class="rsd-al-signs">${signs.map((x, i) => `<span style="--i:${i}">${S.esc(x)}</span>`).join('')}</span></span>`;
+        }
+        if (!n || !n.line) return `<span class="rsd-pc-b"><em>RAW</em><b>${S.esc(title)}</b><small>THEME VISUAL</small></span>`;
+        return `<span class="rsd-pc-b is-note is-al is-theme"><i class="rsd-pc-hd">RAW · ${S.esc(title)}</i><span class="rsd-pc-msg">${S.esc(n.line)}</span></span>`;
+    }
     // 背面：有寫好的話＝他手寫給粉絲的一段＋簽名＋小塗鴉；還沒寫＝RAW、歌名、名字
     const DOODLE_FA = { heart: 'fa-heart', star: 'fa-star', smile: 'fa-face-smile', note: 'fa-music', sun: 'fa-sun' };
     function pcBack(m, note, title) {
@@ -2399,7 +2413,7 @@
         if (!host) return;
         const ov = document.createElement('div');
         ov.className = 'rsd-pcx';
-        ov.innerHTML = `<button type="button" class="rsd-pcx-close" aria-label="放回去">${S.fa('fa-xmark')}</button><div class="rsd-pcx-card rsd-pc" data-mat="${S.esc((row && row.dataset.mat) || 'gloss')}">${btn.innerHTML}</div><small class="rsd-pcx-tip">點卡片翻面</small>`;
+        ov.innerHTML = `<button type="button" class="rsd-pcx-close" aria-label="放回去">${S.fa('fa-xmark')}</button><div class="rsd-pcx-card rsd-pc${btn.classList.contains('is-wide') ? ' is-wide' : ''}" data-mat="${S.esc((row && row.dataset.mat) || 'gloss')}">${btn.innerHTML}</div><small class="rsd-pcx-tip">點卡片翻面</small>`;
         host.appendChild(ov);
         const card = ov.querySelector('.rsd-pcx-card');
         if (btn.classList.contains('is-flip')) card.classList.add('is-flip');
@@ -2469,6 +2483,40 @@
             try { svg = ch ? ch.frame({ view: 'front', t: 0.6, motion: 'idle', expr: 'happy' }) : ''; } catch (e) { svg = ''; }
             if (svg && pic.isConnected) { pic.innerHTML = svg; pic.classList.add('is-doll'); }
         }
+        await paintAlbum(box, centerId, fresh);
+    }
+    // 專輯視覺照：GPT 拍的照存的圖；小人拍＝主打 MV 的舞台場景（沒排過 MV 走位＝第一個場景）上擺全員、穿定裝。
+    //   團體明信片全員正面站一排；主題照只有 MV 場景加構圖：中心位和下一位背對鏡頭站在左邊三分之一、場景壓暗留光
+    async function paintAlbum(box, centerId, fresh) {
+        const R = S.R, al = R.albumOf ? R.albumOf() : null;
+        if (!al) return;
+        for (const [i, k] of ['group', 'theme'].entries()) {
+            const pic = box.querySelector(`[data-al="${k}"] .rsd-pc-pic`);
+            if (!pic) continue;
+            const a = await albumHtml(k, centerId);
+            if (!a || !pic.isConnected) continue;
+            pic.innerHTML = a.html;
+            if (a.doll) pic.classList.add('is-doll', 'is-al-' + k);
+            else if (fresh && rawFx()) rawFx().develop(pic.firstElementChild, S.R.get().members.length + i);
+        }
+    }
+    // 一張專輯視覺照的畫面（小卡桌、實體 CD 驗貨共用）→ { html, doll }；沒拍過回 null
+    async function albumHtml(k, centerId) {
+        const R = S.R, al = R.albumOf ? R.albumOf() : null;
+        if (!al) return null;
+        if (al.mode === 'gpt' && al.keys[k] && S.photoUrl) { const u = await S.photoUrl(al.keys[k]); return u ? { html: `<img src="${S.esc(u)}" alt="" draggable="false">`, doll: false } : null; }
+        const st = R.get(), main = st.demo.song, mv = main && R.mvOf ? R.mvOf(main.id) : null;
+        let bg = '';
+        try { bg = await mvSceneUrl(mv && mv.block && mv.block.scene); } catch (e) { bg = ''; }
+        const ms = k === 'group' ? st.members.slice() : [st.members.find(m => m.id === centerId) || st.members[0], st.members.find(m => m.id !== centerId)].filter(Boolean).slice(0, st.members.length > 1 ? 2 : 1);
+        let html = bg ? `<img class="rsd-al-bg" src="${S.esc(bg)}" alt="" draggable="false">` : '';
+        for (const [j, m] of ms.entries()) {
+            const ch = await costumeChar(m, centerId);
+            let svg = '';
+            try { svg = ch ? ch.frame({ view: k === 'group' ? 'front' : 'back', t: 0.6, motion: 'idle', expr: 'happy' }) : ''; } catch (e) { svg = ''; }
+            if (svg) html += `<span class="rsd-al-doll" style="--i:${j};--n:${ms.length}">${svg}</span>`;
+        }
+        return { html, doll: true };
     }
     async function cardGpt() {
         const R = S.R, st = R.get();
@@ -2485,7 +2533,8 @@
         try {
             if (S.cardWrite) {   // 第一通：照人設想每張怎麼拍＋背面的話（還不存）；沒想成就不畫，省一通圖
                 S.pcStep = '正在想每張怎麼拍…'; paintCards();
-                plan = (await S.cardWrite(st.members.map(m => m.id), { shot: true })).got;
+                const w = await S.cardWrite(st.members.map(m => m.id), { shot: true, album: !!S.albumShoot });
+                plan = w.got; S.alPlan = w.album || null;
                 if (S !== mine) return;
                 list.forEach(x => { const p = plan[x.id]; if (p) Object.assign(x, { shot: p.shot, wear: p.wear }); });
                 triSay('拍法想好了，一個一個拍。');
@@ -2495,29 +2544,49 @@
             if (S !== mine) return;
             const r = R.setCards('gpt', keys); S.pcFresh = true;
             if (plan && R.setCardNotes) R.setCardNotes(plan);   // 背面的話跟這次的照片一起存
+            if (S.albumShoot && R.setAlbum) {   // 團體明信片＋主題照：兩張一通；沒拍成小卡照樣留著
+                try {
+                    S.pcStep = '正在拍團體明信片和主題照…'; paintCards();
+                    const ak = await S.albumShoot(cos ? { name: cos.name, en: cos.en || cos.name } : null, (main && main.title) || 'debut single', S.alPlan || {}, (t) => { if (S !== mine) return; S.pcStep = t; const n = S.el.querySelector('[data-s="pcnote"]'); if (n) n.textContent = t; });
+                    if (S !== mine) return;
+                    R.setAlbum('gpt', ak);
+                    albumNotesSave(S.alPlan, plan);
+                } catch (e) { console.warn('[RAW 錄音室] 團體明信片沒拍成', e); if (S === mine && S.toast) S.toast('小卡拍好了；團體明信片沒拍成：' + String((e && e.message) || e).slice(0, 60), 'bad'); }
+            }
             triSay(r.first ? '小卡印好了，粉絲那邊已經在問了。點一張拿起來看。' : '重拍好了，背面也換了。');
         } catch (e) {
             console.warn('[RAW 錄音室] 小卡沒拍成', e);
             if (S === mine && S.toast) S.toast('小卡沒拍成：' + String((e && e.message) || e).slice(0, 80), 'bad');
         } finally { if (S === mine) { S.pcBusy = false; S.pcShooting = false; if (S.act === 8) cardSheet(); } }
     }
+    // 團體明信片背面的簽名＝各人小卡背面那個簽法；那一句、主題照那一句是拍法那通寫的
+    function albumNotesSave(ap, plan) {
+        const R = S.R;
+        if (!ap || !R.setAlbumNotes) return;
+        const st = R.get(), notes = R.cardNotes ? R.cardNotes() : {}, signs = {};
+        st.members.forEach(m => { signs[m.id] = (plan && plan[m.id] && plan[m.id].sign) || (notes[m.id] && notes[m.id].sign) || m.name; });
+        R.setAlbumNotes({ group: ap.groupLine ? { line: ap.groupLine, signs } : null, theme: ap.themeLine ? { line: ap.themeLine } : null });
+    }
     async function cardNote() {
         const R = S.R;
         if (!S.cardWrite || S.pcBusy || !R.cardsOf()) return;
+        const al = R.albumOf ? R.albumOf() : null, alMiss = !!(al && !(al.notes && al.notes.group && al.notes.group.line && al.notes.theme && al.notes.theme.line));
         const miss = R.cardNotesMissing(), mine = S;
-        if (!miss.length) return;
+        if (!miss.length && !alMiss) return;
         S.pcBusy = true; S.pcStep = '正在請他們寫背面…';
         S.el.querySelectorAll('[data-go^="pc"]').forEach(b => { b.disabled = true; });
         triSay('拿筆給他們了，一人寫一張。');
         paintCards();
-        try { const r = await S.cardWrite(miss); if (S === mine) triSay(r.n < miss.length ? `寫好 ${r.n} 張，還有人沒交。` : '寫好了，翻過來看看。'); }
+        try { const r = await S.cardWrite(miss.length ? miss : st0ids().slice(0, 1), { album: alMiss, keep: !miss.length }); if (alMiss && r.album) albumNotesSave(r.album, r.got); if (S === mine) triSay(r.n < miss.length ? `寫好 ${r.n} 張，還有人沒交。` : '寫好了，翻過來看看。'); }
         catch (e) { console.warn('[RAW 錄音室] 小卡背面沒寫成', e); if (S === mine && S.toast) S.toast('背面沒寫成：' + String((e && e.message) || e).slice(0, 80), 'bad'); }
         finally { if (S === mine) { S.pcBusy = false; if (S.act === 8) cardSheet(); } }
     }
+    const st0ids = () => S.R.get().members.map(m => m.id);
     function cardDoll() {
         const R = S.R;
         if (S.pcBusy) return;
         const r = R.setCards('doll', {});
+        if (R.setAlbum) R.setAlbum('doll', {});   // 團體明信片、主題照也用小人拍（主打 MV 的舞台場景）
         triSay(r.first ? '先用這個印一版，粉絲那邊已經在問了。' : '換成小人拍的這版。');
         cardSheet();
     }
@@ -2542,7 +2611,8 @@
             try { return ch ? ch.frame({ view: 'front', t: 0.6, motion: 'idle', expr: 'happy' }) : ''; } catch (e) { return ''; }
         };
         triSay(R.releaseOf() ? '首週戰報在這。' : '壓片廠在等規格。挑一種，定個價。');
-        S.cdOn = P.open(S.el, { R, members: st.members, center: centerId, cover, cardPic, noteOf: (m) => { const x = R.cardNotes ? R.cardNotes()[m.id] : null; return x && x.text ? x : null; }, esc: S.esc, fa: S.fa, toast: S.toast,
+        const albumPic = R.albumOf && R.albumOf() ? async (k) => { const a = await albumHtml(k, centerId); return a ? (a.doll ? `<div class="rsd-pc-pic is-doll is-al-${k}" style="inset:0">${a.html}</div>` : a.html) : ''; } : null;
+        S.cdOn = P.open(S.el, { R, members: st.members, center: centerId, cover, cardPic, albumPic, noteOf: (m) => { const x = R.cardNotes ? R.cardNotes()[m.id] : null; return x && x.text ? x : null; }, esc: S.esc, fa: S.fa, toast: S.toast,
             onDone: (r) => { if (S === mine) triSay(`《${r.release.title}》首週 ${r.release.sales} 張。${r.release.grade === 'S' ? '小唱片行斷貨了。' : '還不錯。'}`); },
             onClose: () => { if (S === mine) { S.cdOn = null; if (S.el && S.el.isConnected && S.act === 6) drawer(); } } });
     }
@@ -2579,7 +2649,7 @@
             if (t.closest('.rsd-pcx-card')) { S.pcx && S.pcx.card.classList.toggle('is-flip'); return; }
             if (t.closest('.rsd-pcx')) { pcHide(); return; }
             const mt = t.closest('[data-pcmat]'); if (mt) { pcMat(mt.dataset.pcmat); return; }
-            const pc = t.closest('[data-pc]'); if (pc) { if (!S.pdSkip) pcShow(pc); return; }
+            const pc = t.closest('[data-pc], [data-al]'); if (pc) { if (!S.pdSkip) pcShow(pc); return; }
         }
         if (S.act === 6) {
             const po = t.closest('[data-pend-open]'); if (po) { openPend(po.dataset.pendOpen); return; }
@@ -2782,7 +2852,7 @@
             el.classList.add('has-producer');
             producerPic(prod).then(u => { const im = el.querySelector('.rsd-say-pic'); if (!im || !im.isConnected) return; if (u) { im.src = u; im.classList.add('is-pet'); } else im.classList.add('is-none'); }).catch(() => {});   // 畫不出他的樣子（網頁版沒有宿舍那套）就不放圖，別頂著 TRI 的臉
         }
-        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, cardShoot: o.cardShoot || null, cardWrite: o.cardWrite || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, albumShoot: o.albumShoot || null, cardShoot: o.cardShoot || null, cardWrite: o.cardWrite || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         S.producer = prod;
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);

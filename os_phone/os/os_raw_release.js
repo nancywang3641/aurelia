@@ -6,7 +6,7 @@
 //   搬過來改的地方：class／id 前綴 rawa→rrl（遊戲本體也用 rawa-）、假團員換成真的團員和小卡、封面換主打封面、曲目換主打＋B 面、
 //   銷量交給規則層 OS_RAW.cdForecast／releaseCd（照小樣的公式再加粉絲數、主打分數、MV 評級、通路抽成），
 //   滑鼠視差的監聽關掉時拆掉；提示走遊戲的 toast；小樣的合成音效沒搬。
-//   open(host, o) → { close }。o：{ R, members, center, cover（網址）, cardPic(m)→Promise<html>, noteOf(m)→{ text, sign }|null, esc, fa, toast, onDone(res), onClose }
+//   open(host, o) → { close }。o：{ R, members, center, cover（網址）, cardPic(m)→Promise<html>, albumPic(k 'group'|'theme')→Promise<html>（拍過專輯視覺照才給）, noteOf(m)→{ text, sign }|null, esc, fa, toast, onDone(res), onClose }
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -21,6 +21,11 @@
         { name: '64P 概念寫真冊', desc: '排練室與深夜錄音棚實拍寫真，硬殼精裝裝幀', minTier: 2, badge: '精裝以上' },
         { name: '摺疊海報＋貼紙組', desc: 'A2 折疊概念海報配成員塗鴉手繪貼紙', minTier: 2, badge: '精裝以上' },
         { name: '磁吸禮盒＋壓克力立牌', desc: '燙金磁吸收藏外箱、全員小立牌與預購雙人拍立得', minTier: 3, badge: '禮盒限定' },
+    ];
+    // 專輯視覺照（12-13，錄音室小卡桌拍的）：拍過才收進精裝、禮盒，格子裡放那張照片（o.albumPic(k)）
+    const AL_ITEMS = [
+        { k: 'group', name: '團體明信片', desc: '全員穿定裝的團體照，背面全員親簽＋一句團體的話', minTier: 2, badge: '精裝以上' },
+        { k: 'theme', name: '主題視覺照', desc: '照主打意境拍的概念照，背面印一句歌詞', minTier: 2, badge: '精裝以上' },
     ];
     const ROLE_EN = { 主唱: 'MAIN VOCAL', 主舞: 'MAIN DANCER', 門面: 'VISUAL', Rap: 'RAPPER' };
     const ROTS = ['-5deg', '-1.8deg', '1.8deg', '5deg', '-3deg', '3deg', '-4deg', '4deg'];
@@ -212,10 +217,15 @@
         function renderBoxInclusions() {
             const p = pack();
             $('boxRuleBadge').textContent = `目前版本：${p.name}（單張成本 ℛ ${unit(p)}${matNote()}・話題加成 ×${p.hype.toFixed(2)}）`;
-            $('boxGrid').innerHTML = BOX_ITEMS.map(item => {
+            const items = BOX_ITEMS.concat(o.albumPic ? AL_ITEMS : []);
+            $('boxGrid').innerHTML = items.map(item => {
                 const inc = p.tier >= item.minTier;
-                return `<div class="rrl-box-item${inc ? '' : ' is-locked'}"><div class="rrl-box-item-head"><span>${item.name}</span><span class="rrl-box-tag">${inc ? '已收錄' : item.badge}</span></div><div class="rrl-box-desc">${item.desc}</div></div>`;
+                return `<div class="rrl-box-item${inc ? '' : ' is-locked'}${item.k ? ' is-al' : ''}"${item.k ? ` data-al="${item.k}"` : ''}><div class="rrl-box-item-head"><span>${item.name}</span><span class="rrl-box-tag">${inc ? '已收錄' : item.badge}</span></div>${item.k ? '<div class="rrl-box-al"></div>' : ''}<div class="rrl-box-desc">${item.desc}</div></div>`;
             }).join('');
+            if (o.albumPic) AL_ITEMS.forEach(it => Promise.resolve(o.albumPic(it.k)).then(html => {
+                const el = $('boxGrid').querySelector(`[data-al="${it.k}"] .rrl-box-al`);
+                if (el && html && alive) el.innerHTML = html;
+            }).catch(() => {}));
         }
         function setInspectMode(mode) {
             state.inspectMode = mode;

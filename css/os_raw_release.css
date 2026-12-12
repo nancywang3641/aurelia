@@ -1845,3 +1845,8 @@
   .rrl-step-line { width: 16px; }
   .rrl .rrl-plaque .rrl-tab-btn { flex: none; }
 }
+
+/* 專輯視覺照（12-13）：精裝、禮盒收的團體明信片和主題照，格子裡放那張照片（4:3） */
+.rrl-box-al { position: relative; aspect-ratio: 4 / 3; margin: 6px 0; border-radius: 6px; overflow: hidden; background: #2a1d26; }
+.rrl-box-al > img, .rrl-box-al > .rsd-al-wrap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rrl-box-item.is-locked .rrl-box-al { filter: grayscale(.7) brightness(.7); }

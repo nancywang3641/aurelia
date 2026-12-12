@@ -467,6 +467,57 @@
             }
             return out;
         },
+        // 專輯視覺照（12-13）：團體明信片＋主題視覺照兩張一通（直的一張紙上下兩半，各切成 4:3 橫照）；全員的定裝照（沒有就試鏡照）當參考
+        albumPrompt(team, cos, title, plan, refs) {
+            const who = team === 'girl' ? 'young adult women, about 20, a K-pop idol girl group' : 'young adult men, about 20, a K-pop idol boy group';
+            return [
+                'Generate one portrait sheet split into two equal horizontal halves (top and bottom) with a thin even gap between them. Each half is one landscape photo (4:3) filled edge to edge, so the sheet can be cut into two photos.',
+                `These are the two large photos inside the deluxe edition of the debut single "${title}"${cos ? ` (stage concept: ${cos.en})` : ''}.`,
+                `TOP HALF: the group postcard, like the group photo on the back of an album. All ${refs.length} members of ${who} stand together wearing the stage outfits, full or three-quarter body, everyone's face clearly visible. ${plan.groupShot || 'A clean styled group photo that fits the song.'}`,
+                `BOTTOM HALF: the theme visual photo, a concept photo of the song's mood. The scene, the light and the props are the subject; people may be all members, or only one or two seen from behind or from the side. ${plan.themeShot || 'A cinematic concept photo of the song.'}`,
+                'Members (copy each face, hairstyle and hair color exactly from the reference photo): ' + refs.map(x => `${x.ref}: ${x.desc ? 'stage outfit: ' + x.desc : 'the group stage outfit'}`).join('; ') + '.',
+                'ART STYLE: detailed anime illustration with visible fine linework, softly painted skin, expressive eyes, layered hair, polished album photography lighting. Same rendering style in both halves.',
+                'No text, no names, no logos, no numbers, no watermark anywhere.',
+            ].join('\n\n');
+        },
+        async cutAlbum(dataUrl) {
+            const im = await this.img(dataUrl);
+            const out = [], W = im.width, H = im.height / 2, inset = 0.01;
+            for (let i = 0; i < 2; i++) {
+                const cv = document.createElement('canvas'); cv.width = 800; cv.height = 600;
+                const sx = W * inset, sy = i * H + H * inset, sw = W * (1 - 2 * inset), sh = H * (1 - 2 * inset);
+                const r = 4 / 3, cw = Math.min(sw, sh * r), ch = cw / r;   // 半張不一定剛好 4:3：照 4:3 從中間切
+                cv.getContext('2d').drawImage(im, sx + (sw - cw) / 2, sy + (sh - ch) / 2, cw, ch, 0, 0, 800, 600);
+                out.push(await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.88)));
+            }
+            return out;
+        },
+        async album(cos, title, plan, onStep) {
+            const st = R().get();
+            if (this.busy) throw new Error('正在畫別的照片');
+            if (!this.ready()) throw new Error('設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口，才能拍。');
+            this.busy = true;
+            try {
+                const fit = st.demo && st.demo.fit && st.demo.fit.keys || {}, imgs = [], refs = [];
+                const main = st.demo.song, cId = (main && main.parts && main.parts.center) || (R().showCenterDefault ? R().showCenterDefault() : '');
+                for (const m of st.members) {
+                    const key = fit[m.id] || m.photo || '', u = key ? await this.url(key) : '';
+                    let ref = '';
+                    if (u) { try { imgs.push(await Hairs.dataUrl(u)); ref = 'Reference photo #' + imgs.length; } catch (e) { ref = ''; } }
+                    refs.push({ ref: ref || 'a fitting young idol (no reference)', desc: R().costumeDesc ? R().costumeDesc(m.id, cId) : '' });
+                }
+                if (onStep) onStep('正在拍團體明信片和主題照（一張，約一分鐘）…');
+                const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, this.albumPrompt(st.team, cos, title, plan || {}, refs), imgs, '1024x1536');
+                const blobs = await this.cutAlbum(r.image), keys = {};
+                for (const [i, k] of ['group', 'theme'].entries()) {
+                    const key = 'raw_al_' + k;
+                    await win.OS_DB.saveImage(key, blobs[i]);
+                    this.urls.delete(key);
+                    keys[k] = key;
+                }
+                return keys;
+            } finally { this.busy = false; }
+        },
         async cards(cos, title, list, onStep) {
             const st = R().get();
             if (this.busy) throw new Error('正在畫別的照片');
@@ -2143,21 +2194,36 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             });
             return out;
         },
+        // 專輯視覺照（12-13）：拍小卡那通順便要兩張大照的拍法和背面（不另開一通）
+        ALBUM: ['這次還要拍兩張比小卡大的橫照，放進精裝版和限量版：',
+            '① 團體明信片：全員穿這次的舞台裝站在一起，像專輯封底的團體照；照這首歌的主題決定在哪、怎麼站、光從哪來。',
+            '② 主題視覺照：照這首歌的意境拍的概念照，重點在場景、光、道具；人可以是全員，也可以只露一兩個人的背影或側臉。',
+            '兩張的拍法各用英文一句話（給畫圖的人看，裡面不要用雙引號）；背面：團體明信片寫一句全團一起說的話（12～30 字，不要套話），主題照寫一句歌詞或概念短句（20 字內，從歌詞挑或照意境寫）。',
+            '格式（放在所有 card 後面，只要一組）：\n<album>\n<group_shot>英文一句</group_shot>\n<theme_shot>英文一句</theme_shot>\n<group_line>一句團體的話</group_line>\n<theme_line>一句歌詞或概念短句</theme_line>\n</album>'].join('\n'),
+        parseAlbum(raw) {
+            const b = (String(raw || '').match(/<album>([\s\S]*?)<\/album>/i) || [])[1];
+            if (!b) return null;
+            const g = (k) => { const m = b.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>', 'i')); return m ? m[1].replace(/<[^>]+>/g, '').replace(/"/g, '').trim() : ''; };
+            const a = { groupShot: g('group_shot'), themeShot: g('theme_shot'), groupLine: g('group_line'), themeLine: g('theme_line') };
+            return a.groupShot || a.themeShot || a.groupLine || a.themeLine ? a : null;
+        },
         // ids：要寫的人。opt.shot＝拍小卡前那通（多要拍法、不存，回 { got } 讓照片畫好才存）；平常＝補寫背面（直接存，回 { n }）
+        //   opt.album＝順便要專輯視覺照兩張的拍法和背面（回 { album }，畫好才存）
         async write(ids, opt) {
-            const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, shot = !!(opt && opt.shot);
+            const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, shot = !!(opt && opt.shot), album = !!(opt && opt.album);
             if (this.busy) throw new Error('正在寫');
             if (!SP || !SP.ask) throw new Error('叫不到模型');
             ids = (ids || []).filter(id => st.members.some(m => m.id === id));
             if (!ids.length) return { n: 0, got: {} };
             this.busy = true;
             try {
-                const sys = this.SYS + '\n\n' + (shot ? this.SHOT + '\n\n' : '') + this.fmt(shot);
-                const got = this.parse(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: r.cardBrief(ids, shot) }], { task: 'raw_card', preset: false, label: shot ? '素顏企劃・小卡拍法和背面' : '素顏企劃・小卡背面' }), st);
+                const sys = this.SYS + '\n\n' + (shot ? this.SHOT + '\n\n' : '') + this.fmt(shot) + (album ? '\n\n' + this.ALBUM : '');
+                let rawOut = '';
+                const got = this.parse(rawOut = await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: r.cardBrief(ids, shot, album) }], { task: 'raw_card', preset: false, label: shot ? '素顏企劃・小卡拍法和背面' : '素顏企劃・小卡背面' }), st);
                 const keep = {}; ids.forEach(id => { if (got[id]) keep[id] = got[id]; });
                 if (!Object.keys(keep).length) throw new Error('模型回的格式不對，沒寫到');
-                if (!shot) r.setCardNotes(keep);
-                return { n: Object.keys(keep).length, got: keep };
+                if (!shot && !(opt && opt.keep)) r.setCardNotes(keep);   // keep＝只為了兩張大照的背面叫的（小卡背面都寫好了），小卡那段不存
+                return { n: Object.keys(keep).length, got: keep, album: album ? this.parseAlbum(rawOut) : null };
             } finally { this.busy = false; }
         },
     };
@@ -2631,7 +2697,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
         const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
-        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), cardWrite: (ids, opt) => CardNote.write(ids, opt), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
+        S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), albumShoot: (cos, title, plan, step) => Photos.album(cos, title, plan, step), cardWrite: (ids, opt) => CardNote.write(ids, opt), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 

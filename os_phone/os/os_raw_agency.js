@@ -647,12 +647,13 @@
         price = clamp(Math.round(Number(price) || 180), CD_PRICE[0], CD_PRICE[1]);
         const unit = cdUnitCost(pack), mat = cardsOf() ? cardMat() : null;
         const elasticity = Math.max(0.35, 1.8 - (price / Math.max(40, unit)) * 0.42);
-        const sales = Math.max(50, Math.round(base * qualityMult * pack.hype * (mat ? mat.hype : 1) * promo.mult * elasticity));
+        const alb = albumOf() && pack.tier >= 2 ? ALBUM_HYPE : 1;   // 精裝、限量版多收專輯視覺照兩張
+        const sales = Math.max(50, Math.round(base * qualityMult * pack.hype * (mat ? mat.hype : 1) * alb * promo.mult * elasticity));
         const gross = sales * (price - unit);
         const net = Math.round(gross * (1 - CD_CHANNEL_CUT)) - promo.cost;
         const newFans = Math.round(sales * 0.42);
         const grade = sales >= 460 ? 'S' : sales >= 280 ? 'A' : 'B';
-        return { pack, promo, price, sales, gross, net, newFans, grade, qualityMult: +qualityMult.toFixed(2), mvB, unit, mat, cardsPrinted: mat ? sales * cdCardsPer(pack) : 0 };
+        return { pack, promo, price, sales, gross, net, newFans, grade, qualityMult: +qualityMult.toFixed(2), mvB, unit, mat, cardsPrinted: mat ? sales * cdCardsPer(pack) : 0, album: alb > 1 };
     }
     function releaseCd(packId, price, promoId) {
         const main = st.demo.song;
@@ -674,6 +675,7 @@
     function setCards(mode, keys) {
         const old = cardsOf(), first = !old;
         st.demo.cards = { mode: mode === 'gpt' ? 'gpt' : 'doll', k: (costume() || {}).k || '', at: Date.now(), keys: Object.assign({}, keys || {}), notes: Object.assign({}, (old && old.notes) || {}) };   // 背面的話換照片不丟
+        if (old && old.al) st.demo.cards.al = old.al;   // 專輯視覺照另外拍（重拍小卡、大照沒拍成也不丟）
         if (first && st.members.length) {
             st.members.forEach(m => addFans(m, 'face', 25));
             st.fans += 15 * st.members.length;
@@ -699,8 +701,42 @@
         save(); emit();
         return c.notes;
     }
+    // 專輯視覺照（12-13）：小卡桌上多兩張、比小卡大一號的橫照——團體明信片（全員穿定裝站一起，像專輯封底）、主題視覺照（照這首歌的意境拍的概念照）。
+    //   跟小卡同兩種拍法：GPT（兩張一通，存 raw_al_group／raw_al_theme）或小人拍（主打 MV 的舞台場景擺全員，現場畫）。
+    //   存在小卡同一筆：st.demo.cards.al＝{ mode, at, keys:{ group, theme }, notes:{ group:{ line, signs:{ 團員 id: 簽名 } }, theme:{ line } } }；舊存檔沒有＝沒拍過，照常玩
+    //   用處：實體 CD 精裝寫真盒、限量禮盒多收這兩張（cdForecast 首週 ×ALBUM_HYPE）；第一次出星圈記一筆（kind postcard，全團的大粉會滿足）
+    const ALBUM_HYPE = 1.05;   // 精裝、限量版多兩張大照：首週話題小加一點（材質最好的雷射小卡是 ×1.1，這兩張不該壓過它）
+    function albumOf() { const c = cardsOf(); return c && c.al && c.al.at ? c.al : null; }
+    function setAlbum(mode, keys) {
+        const c = cardsOf();
+        if (!c) return null;
+        const old = albumOf(), first = !old;
+        c.al = { mode: mode === 'gpt' ? 'gpt' : 'doll', at: Date.now(), keys: Object.assign({}, keys || {}), notes: Object.assign({}, (old && old.notes) || {}) };   // 背面的話換照片不丟
+        if (first && st.members.length) {
+            st.fans += 5 * st.members.length;
+            const main = st.demo.song;
+            circleNote({ kind: 'postcard', text: `《${(main && main.title) || '首張單曲'}》的團體明信片和主題照出了：全員穿舞台裝站在一起`, whoAll: st.members.map(m => m.id) });
+        }
+        save(); emit();
+        return { first, al: c.al };
+    }
+    // 背面：團體明信片＝全員各簽一個名＋一句團體的話；主題照＝一句歌詞或概念短句
+    function setAlbumNotes(n) {
+        const a = albumOf();
+        if (!a || !n) return null;
+        a.notes = Object.assign({}, a.notes || {});
+        if (n.group && (n.group.line || n.group.signs)) {
+            const signs = {};
+            Object.keys(n.group.signs || {}).forEach(id => { if (st.members.some(m => m.id === id)) signs[id] = String(n.group.signs[id] || '').slice(0, 16); });
+            a.notes.group = { line: String(n.group.line || '').slice(0, 60), signs };
+        }
+        if (n.theme && n.theme.line) a.notes.theme = { line: String(n.theme.line).slice(0, 60) };
+        save(); emit();
+        return a.notes;
+    }
     // 給模型的事實（中文）：這張單曲、每個人是誰、在主打唱了多少、跟其他人現在怎樣、最近發生的事
-    function cardBrief(ids, shot) {
+    // album＝順便要專輯視覺照兩張的拍法和背面：多給這首歌的副歌、中文歌詞、曲風（主題照照這首歌的意境拍）
+    function cardBrief(ids, shot, album) {
         const main = st.demo.song, title = (main && main.title) || '首張單曲', parts = (main && main.parts) || null;
         const cId = (parts && parts.center) || showCenterDefault();
         const recent = circleState().feed.slice(-8).map(x => `第 ${x.week} 週：${x.text}`);
@@ -718,7 +754,9 @@
         return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，首張單曲《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。`,
             shot ? (cos ? `這次的舞台裝：「${cos.name}」（${cos.en || ''}）` : '還沒定舞台裝。') : '',
             shot ? '要拍小卡、寫背面的人：' : '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
-            recent.length ? '最近發生的事：\n' + recent.join('\n') : ''].filter(Boolean).join('\n');
+            recent.length ? '最近發生的事：\n' + recent.join('\n') : '',
+            album && main ? [`這首歌：${main.hook ? '副歌那句「' + main.hook + '」' + (main.hookZh ? '（' + main.hookZh + '）' : '') : ''}${main.sound ? '；曲風：' + String(main.sound).slice(0, 160) : ''}`,
+                (main.zh || main.lyrics) ? '歌詞（中文）：\n' + String(main.zh || main.lyrics).slice(0, 600) : ''].filter(Boolean).join('\n') : ''].filter(Boolean).join('\n');
     }
     function reshuffleCostume() { st.demo.cosSeed = ((st.demo.cosSeed | 0) + 1) % 60; save(); emit(); return st.demo.cosSeed; }
     // 某位團員這套要怎麼換（交給 c.restyle）：中心位第一套＋亮色、其他人照順序拿剩下的；沒定裝回 null
@@ -1520,7 +1558,7 @@
             case 'drama': return has(x => x.kind === 'job' && x.fan === 'drama');
             case 'cp': return has(x => x.kind === 'live' && x.n === 2);
             case 'care': return !has(x => x.kind === 'tired');
-            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show' || x.kind === 'card' || x.kind === 'cd');
+            case 'all': return has(x => x.kind === 'live' && x.n > 2) || has(x => x.kind === 'demo' || x.kind === 'show' || x.kind === 'card' || x.kind === 'postcard' || x.kind === 'cd');
         }
         return false;
     }
@@ -1892,7 +1930,7 @@
         addSpark, sparks, useSpark,
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, MV_STYLES, mvSetStyle, mvSetLife, bsides, setBside, single,
-        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
+        COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;
