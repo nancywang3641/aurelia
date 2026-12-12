@@ -289,7 +289,10 @@
                 return;
             }
             const s = st.px + ',' + st.py + ',' + st.scale;
-            if (s !== sig || now - last >= 41) {   // 拖曳縮放那幾格一定跟，其他時候 24 格（點點慢慢動，夠了）
+            // 入場拉遠那 2.3 秒（st.intro）：整層先藏著不畫（雲正蓋著城、車小到看不見），落地才出來
+            if (st.intro) { if (cv.style.visibility !== 'hidden') cv.style.visibility = 'hidden'; raf = requestAnimationFrame(loop); return; }
+            if (cv.style.visibility) cv.style.visibility = '';
+            if ((s !== sig && !(st.flying && now - last < 30)) || now - last >= 41) {   // 拖曳縮放那幾格一定跟（鏡頭自己飛的時候最多 30 格一秒），其他時候 24 格（點點慢慢動，夠了）
                 const moved = s !== sig;
                 sig = s; last = now;
                 size(); draw(now);
@@ -389,7 +392,7 @@
             introDone = true;
             const veil = cloudImgs(stage, 'am-imap-veil');   // 排在最上面：一開場整片蓋住
             const night = curTime === 'night' || curTime === 'predawn';
-            const put = (el, x, y, sx, sy, a) => { el.style.opacity = a; el.style.transform = 'translate3d(' + x.toFixed(1) + '%,' + y.toFixed(1) + '%,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')'; };
+            let put = (el, x, y, sx, sy, a) => { el.style.opacity = a; el.style.transform = 'translate3d(' + x.toFixed(1) + '%,' + y.toFixed(1) + '%,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')'; };
             const step = (q) => {
                 const e = 1 - Math.pow(1 - q, 2.4);
                 const a = ((q < 0.2 ? 0.94 : Math.max(0, 0.94 * (1 - Math.pow((q - 0.2) / 0.8, 1.5)))) * (night ? 0.55 : 1)).toFixed(3);
@@ -399,9 +402,23 @@
                 put(veil[2], sx * 0.95, -sy, k * 0.96, k * 0.96, a);
                 put(veil[3], -sx * 0.95, -sy, -k * 0.98, k * 0.98, a);
             };
-            step(0);
+            // 四團雲用 Web Animations 一次排好整段（合成器自己跑，主執行緒不用每格改樣式）；舊瀏覽器沒有才每格寫
+            let onStep = step;
+            if (veil.every(el => el.animate)) {
+                const N = 24, frames = veil.map(() => []);
+                const cap = veil.map(el => ({ t: '', o: '' })), put0 = put;
+                for (let j = 0; j <= N; j++) {
+                    const q = j / N;
+                    veil.forEach((el, i) => { put = (e2, x, y, sx, sy, a) => { if (e2 === el) { cap[i].t = 'translate3d(' + x.toFixed(1) + '%,' + y.toFixed(1) + '%,0) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')'; cap[i].o = a; } }; step(q); frames[i].push({ offset: q, transform: cap[i].t, opacity: cap[i].o }); });
+                }
+                put = put0;
+                veil.forEach((el, i) => { el.style.transform = frames[i][0].transform; el.style.opacity = frames[i][0].opacity; el.animate(frames[i], { duration: 2350, easing: 'linear', fill: 'forwards' }); });
+                onStep = null;
+            } else step(0);
             const ic = (opts.live && opts.live.intro) || [0.54, 0.36];
-            pz.flyOut(ic[0], ic[1], 2.05, 2.35, step).then(() => {
+            st.intro = true;
+            pz.flyOut(ic[0], ic[1], 2.05, 2.35, onStep).then(() => {
+                st.intro = false;
                 veil.forEach(dropImg);
                 if (st.alive && st.auto) pz.fit();   // 拉遠途中窗變了大小：落地後照現在的大小再鋪一次
             });
@@ -651,7 +668,9 @@
             paint();
             const ms = (sec || 2.3) * 1000;
             let t0 = 0;
-            return new Promise((done) => {
+            st.flying = true;
+            return new Promise((done0) => {
+                const done = () => { st.flying = false; done0(); };
                 flyEnd = () => { if (onStep) onStep(1); done(); };
                 const step = (now) => {
                     flyRaf = 0;
