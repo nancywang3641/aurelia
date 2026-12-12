@@ -96,6 +96,27 @@
         return await res.blob();
     }
 
+    // 音效生成（POST /v1/sound-generation）：照英文描述生一段音效，回 mp3。
+    //   o.duration＝秒數（0.5～30，不給讓它自己決定）、o.influence＝多照字面（0～1）、o.loop＝做成能無縫接回開頭的循環。
+    //   目前只給借接口（os_keyrun.js 的 sfx）用；跟念台詞同一把金鑰。
+    async function callSfx(text, o, cfg) {
+        const body = { text: text, model_id: 'eleven_text_to_sound_v2' };
+        if (o.duration != null) body.duration_seconds = o.duration;
+        if (o.influence != null) body.prompt_influence = o.influence;
+        if (o.loop) body.loop = true;
+        const res = await fetch(`${API}/v1/sound-generation?output_format=mp3_44100_128`, {
+            method: 'POST',
+            headers: { 'xi-api-key': cfg.apiKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+            body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+            let msg = res.statusText;
+            try { const j = await res.json(); msg = (j.detail && (j.detail.message || j.detail.status || JSON.stringify(j.detail))) || msg; } catch (e) {}
+            throw new Error(`API ${res.status}: ${msg}`);
+        }
+        return await res.blob();
+    }
+
     // --- 播放狀態（跟 OS_MINIMAX 同一套：開始要求就算在念，電話靠它等一句念完）---
     let _isPlaying = false;
     let _isIntentionalStop = false;
@@ -155,6 +176,12 @@
         },
         /** 現在選的模型吃不吃 [laughs] 這種語氣標籤（v4／v3 吃，Multilingual v2、Flash 不吃） */
         tagsSupported() { return TAG_MODELS.has(this.getConfig().modelId || DEFAULT_CONFIG.modelId); },
+        /** 照英文描述生一段音效，回 mp3 Blob。沒填金鑰丟 NO_KEY。o：{ duration, influence, loop } */
+        async soundGen(text, o) {
+            const cfg = this.getConfig();
+            if (!cfg.apiKey) throw new Error('NO_KEY');
+            return callSfx(String(text || ''), o || {}, cfg);
+        },
         isPlaying() { return _isPlaying; },
 
         stop() {

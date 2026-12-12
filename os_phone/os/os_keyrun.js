@@ -11,7 +11,7 @@
 //   碼本身不存；之後只要奧瑞亞開著就自己打開、沿用同一把。關掉開關＝停借並忘掉；「換一組」＝產新碼、舊碼作廢。
 //   工作和結果都用它簽名（PBKDF2 → HMAC-SHA256），碼本身不在線上傳：住戶或網頁就算先佔了那個埠、
 //   偷看了排隊的工作，也拿不到碼、做不出能用的工作。同一件只做一次（記編號，十分鐘內送來的才收）。
-// 只收白名單五種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、text（OS_API 照「哪件事走哪個模型」叫，11-18）、
+// 只收白名單六種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、text（OS_API 照「哪件事走哪個模型」叫，11-18）、
 //   jev（決策模型，11-18）、nano（12-12：Nano 拆圖改圖，走 OS_EXPR_GRID 的 nanoConns／nanoCall，工作格式跟拆層實驗台「借給丹」那套一樣）。不收程式碼、不回設定或金鑰；
 //   找不到接口時列出來的只有名字、模型、編號，沒有網址和金鑰。
 // 每件記一行在這一格底下（aurelia_keyrun_log，最近 60 筆；紀錄檔不進備份）；生圖照舊由生圖那支記進 OS_USAGE，
@@ -239,7 +239,7 @@
         _done.add(id);
         const kind = String(job.kind || '');
         const H = Object.prototype.hasOwnProperty.call(JOBS, kind) ? JOBS[kind] : null;
-        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
+        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、生音效 sfx、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
             { kind: '', what: '不收的工作' + (kind ? '：' + kind.slice(0, 24) : ''), quiet: true });
         let args;
         try { args = H.check((job.args && typeof job.args === 'object' && !Array.isArray(job.args)) ? job.args : {}); }
@@ -390,10 +390,11 @@
         try { win.OS_USAGE && win.OS_USAGE.note({ kind: 'voice', source: 'minimax', model: (cost && cost.model) || '', chars: (cost && cost.chars) || 0, ok: ok }); } catch (e) {}
     }
 
-    // ── 白名單：只有這四種 ──
+    // ── 白名單：只有這幾種 ──
     const IMG_KEYS = ['prompt', 'conn', 'width', 'height', 'quality', 'type', 'raw', 'model', 'refs'];
     const QUALITY_NAME = { low: '低畫質', medium: '中畫質', high: '高畫質' };
     const VOICE_KEYS = ['text', 'voice', 'lang', 'speed', 'emotion'];
+    const SFX_KEYS = ['text', 'duration', 'influence', 'loop'];
     const TEXT_KEYS = ['system', 'user', 'task', 'via'];
     const JEV_KEYS = ['state', 'questions'];
     const JOBS = {
@@ -497,6 +498,44 @@
                 return { ok: true, text: '念好了', files: [{ name: 'voice.mp3', mime: 'audio/mpeg', b64: await _blobB64(blob) }], cost: cost };
             },
             what(a) { return ['念台詞', a.voice, _chars(a.text) + ' 字'].join('・'); },
+        },
+        // 12-12 加：生音效，走她語音設置裡 ElevenLabs 那把金鑰（OS_ELEVENLABS.soundGen），一件一段 mp3。
+        //   描述寫英文；秒數不給＝讓它自己決定。記帳記一筆 kind:'voice'、source:'elevenlabs'、model:'sfx'。
+        sfx: {
+            name: '生音效', busy: '正在生音效…',
+            check(a) {
+                _onlyKeys(a, SFX_KEYS, '生音效');
+                const text = _str(a.text, 450, '音效描述（text）');
+                if (!text) throw new Error('少了音效描述（text）');
+                const out = { text: text };
+                if (a.duration != null) {
+                    const d = Number(a.duration);
+                    if (!(d >= 0.5 && d <= 30)) throw new Error('秒數（duration）要在 0.5～30 之間');
+                    out.duration = d;
+                }
+                if (a.influence != null) {
+                    const p = Number(a.influence);
+                    if (!(p >= 0 && p <= 1)) throw new Error('照字面程度（influence）要在 0～1 之間');
+                    out.influence = p;
+                }
+                if (a.loop != null) out.loop = a.loop === true || a.loop === 'true';
+                return out;
+            },
+            async run(a) {
+                const EL = win.OS_ELEVENLABS;
+                if (!EL || typeof EL.soundGen !== 'function') throw new Error('這個頁面沒有 ElevenLabs');
+                const note = (ok) => { try { win.OS_USAGE && win.OS_USAGE.note({ kind: 'voice', source: 'elevenlabs', model: 'sfx', chars: 0, ok: ok }); } catch (e) {} };
+                let blob;
+                try { blob = await EL.soundGen(a.text, { duration: a.duration, influence: a.influence, loop: a.loop }); }
+                catch (e) {
+                    note(false);
+                    const m = (e && e.message) || String(e);
+                    throw new Error(m === 'NO_KEY' ? 'ElevenLabs 還沒填金鑰（奧瑞亞設置的語音那頁）' : m);
+                }
+                note(true);
+                return { ok: true, text: '生好了', files: [{ name: 'sfx.mp3', mime: 'audio/mpeg', b64: await _blobB64(blob) }] };
+            },
+            what(a) { return ['生音效', a.duration ? a.duration + ' 秒' : '', a.text.slice(0, 40)].filter(Boolean).join('・'); },
         },
         // 11-18 加：叫文字模型、問 Jev（世界門場記表要先拿舊章考「判岔路準不準」）。
         //   照她設置裡「哪件事走哪個模型」那張表走（task＝那一列，預設 extract＝每輪記狀態那通），回覆存成文字檔交回。
@@ -774,7 +813,7 @@
     function _regHelp() {
         if (!(win.AUI && win.AUI.registerHelp)) return;
         win.AUI.registerHelp({ keyrun: { title: '本機 AI 借用接口',
-            body: '打開後，這台電腦上的 AI（像丹）可以請奧瑞亞用妳接好的接口畫圖、念台詞、叫文字模型、問 Jev、叫 Nano 拆圖，只拿得到圖、聲音和模型回的字，拿不到金鑰。叫文字模型照妳「哪件事走哪個模型」那張表走。'
+            body: '打開後，這台電腦上的 AI（像丹）可以請奧瑞亞用妳接好的接口畫圖、念台詞、生音效、叫文字模型、問 Jev、叫 Nano 拆圖，只拿得到圖、聲音和模型回的字，拿不到金鑰。叫文字模型照妳「哪件事走哪個模型」那張表走。'
                 + '它要有這次的通行碼才叫得動，時間到或重整頁面就自己關。勾「記住」就不限時、重開奧瑞亞也自己打開，碼只要給一次；關掉開關就忘掉，按「換一組」舊碼馬上作廢。瀏覽器問要不要讓網頁連到這台裝置，按允許。' } });
     }
     function mount(el) {
