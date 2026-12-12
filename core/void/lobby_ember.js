@@ -122,6 +122,7 @@
                 c = q ? await rt.character(q.spec, { pack: q.pack }) : await rt.character(R);
             } else if (rt.cast && rt.cast().some(g => g.id === id)) {   // 常客、店員：照 id 配眼睛（拼包，拼不成才叫衣櫥做）
                 const R = _eyedCast(id), q = await quickPack(rt, R).catch(() => null);
+                if (q) { const own = await rt._packOf(rt.cast().find(g => g.id === id)).catch(() => null); _ownLashes(q.pack, own); }
                 c = q ? await rt.character(q.spec, { pack: q.pack }) : await rt.character(R);
             }
             else c = await rt.character(id);
@@ -189,6 +190,27 @@
         a[5] = eyeSeg(id, _female(m.head));
         return 'mix:' + a.join('|');
     }
+    // 睫毛、眼線照這個人原本的深色（12-12）：每款眼型自己帶的眼線、側臉睫毛（ink）是跟著那款眼珠調的（綠眼那款睫毛偏綠），
+    //   骰出來的配上去很醜；只有造型店自己調的（rx: 配方）才照調的。衣櫥 tintEyes 不換已經寫好的 liner，側臉 ink 不在換色表裡，所以先寫死就留得住。
+    //   眼線算法照衣櫥 tintEyes：deep 混 #150d10 六成二。donor 的包是衣櫥快取共用的，一律複製再改。
+    function _mixHex(a, b, t) { const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v * (1 - t) + y[i] * t).toString(16).padStart(2, '0')).join(''); }
+    function _ownLashes(pack, own) {
+        if (!pack || !own) return pack;
+        const HX = /^#[0-9a-f]{6}$/i, oe = own.eyeDesign && own.eyeDesign.colors, os = own.sideFace && own.sideFace.colors;
+        const liner = oe && (HX.test(oe.liner || '') ? oe.liner : HX.test(oe.deep || '') ? _mixHex(oe.deep, '#150d10', .62) : null);
+        if (liner && pack.eyeDesign && pack.eyeDesign.colors) {
+            const E = JSON.parse(JSON.stringify(pack.eyeDesign));
+            E.colors.liner = liner;
+            if (E.colors.lowLiner != null) E.colors.lowLiner = (oe && HX.test(oe.lowLiner || '')) ? oe.lowLiner : liner;
+            pack.eyeDesign = E;
+        }
+        if (os && HX.test(os.ink || '') && pack.sideFace && pack.sideFace.colors) {
+            const S = JSON.parse(JSON.stringify(pack.sideFace));
+            S.colors.ink = os.ink;
+            pack.sideFace = S;
+        }
+        return pack;
+    }
     // 衣櫥名單裡的人（常客、店員；主角挑的現成樣子也是）照 id 配眼睛，寫成配方給 quickPack 拼
     function _eyedCast(id) {
         const e = eyeSeg(id, _female(id)).split('~');
@@ -254,7 +276,7 @@
             try {
                 const donor = rt.cast().find(c => c.id === 'staff-female') || rt.cast()[0];
                 const pe = await rt._packOf(Object.assign({}, donor, { eyeSet: m.eyeSet }));
-                if (pe) EYE_KEYS.forEach(k => { pack[k] = pe[k]; });
+                if (pe) { EYE_KEYS.forEach(k => { pack[k] = pe[k]; }); _ownLashes(pack, head); }   // 睫毛眼線照這顆頭原本的
             } catch (e) { console.warn('[LobbyEmber] 眼睛款式沒換成（照原本那雙）', m.eyeSet, e); }
         }
         // 自己的一頂頭髮（lobby_hair_sheet.js 從髮片圖拆的）：有給的那幾塊蓋掉常客的頭髮。還沒登記就先用常客的頭髮
