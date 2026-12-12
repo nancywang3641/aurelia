@@ -5,7 +5,8 @@
 //   場記板「存分鏡・開拍」存好就關掉這頁、叫 o.onShoot 開 MV 那支的掌鏡全畫面，整首自己用滑鼠拍。
 //   舊存檔裡每段的 cam（1～4，以前在這頁挑的）MV 照樣播（camTarget），這頁不再給挑。
 //   片場的地板照 MV 那支同一張換算（OS_RAW_OFFICE.homOf＋那個場景的 fl），排的站位就是 MV 站的。
-//   C 位跟著段落走（autoCenter）：誰的 part 誰站 C（副歌也一樣，誰唱這段副歌誰站）；全員唱、沒人唱的群舞段門面大多站 C、少數段讓別人站（照段落鑰匙算、每次一樣）；點人可以改。
+//   C 位跟著段落走（autoCenter）：誰的 part 誰站 C（副歌也一樣，誰唱這段副歌誰站）；全員唱、沒人唱的群舞段門面大多站 C、少數段讓別人站（照段落鑰匙算、每次一樣）；沒人唱的舞段（間奏 break）給主舞；
+//     長副歌（≥16 秒）C 和主舞輪流：前半照上面挑的 C，後半兩人換位、主舞站 C（swapOf）。點人可以改前半那位。
 //   走位分：副歌和群舞段 C 位站正中間前面、沒人出畫面；有人唱的段看唱的人有沒有被擋；每段看有沒有人撞在一起、走太遠來不及到位。整首換算 MV 品質最多 +10（第一次存、MV 拍好前才加）。
 //
 //   資料（存在 OS_RAW 那支 MV 上 mv.block）：
@@ -37,7 +38,9 @@
     const DANCE_OF = { ch: 'dance2', br: 'dance3' };   // 副歌跳第二套、橋段第三套，其他第一套
 
     // ── 段落：OS_RAW_MV.sections 的結果加上鑰匙、名字、誰唱
-    function secList(lyrics, secKey, parts, dur) {
+    // members（可不給，每人帶 role）：團裡第一位主舞記在每段的 dancer，長副歌換位、舞段 C 位用
+    function secList(lyrics, secKey, parts, dur, members) {
+        const dm = (members || []).find(m => m && m.role === '主舞'), dancer = dm ? dm.id : null;
         const MVP = win.OS_RAW_MV || window.OS_RAW_MV;
         const raw = MVP && MVP.sections ? MVP.sections(lyrics, dur || 150, secKey) : [{ k: '', label: '', start: 0, end: dur || 150, lines: [] }];
         const seen = {};
@@ -45,7 +48,7 @@
             const k = s.k || 'x', n = seen[k] = (seen[k] == null ? 0 : seen[k] + 1);
             const v = parts && s.k ? parts[s.k] : null;
             const sing = !s.k || s.k === 'in' || s.k === 'out' ? null : v === 'all' ? 'all' : Array.isArray(v) ? v : v ? [v] : (s.k === 'ch' ? 'all' : null);
-            return Object.assign({}, s, { key: k + '#' + n, name: LABEL[s.k] || s.label || '段落', sing });
+            return Object.assign({}, s, { key: k + '#' + n, name: LABEL[s.k] || s.label || '段落', sing, dancer });
         });
     }
     // 一開始的隊形（人數 1～5）：第一個人（這段的 C）在前面中間
@@ -82,13 +85,21 @@
     //   照段落鑰匙算 hash，同一首每次排出來一樣
     function autoCenter(s, ids, faceId) {
         if (Array.isArray(s.sing)) { const x = s.sing.find(id => ids.includes(id)); if (x) return x; }
-        const face = faceId && ids.includes(faceId) ? faceId : ids[0];
+        const face = faceId && ids.includes(faceId) ? faceId : ids[0], dancer = s.dancer && ids.includes(s.dancer) ? s.dancer : null;
         if (ids.length < 2) return face;
+        if (!s.sing && dancer && s.k !== 'in' && s.k !== 'out') return dancer;   // 沒人唱的舞段（間奏）＝主舞的 part
         const k = String(s.key || s.k || ''); let h = 0;
         for (let j = 0; j < k.length; j++) h = (h * 31 + k.charCodeAt(j)) >>> 0;
         if (h % 4) return face;
+        if (dancer && dancer !== face) return dancer;
         const others = ids.filter(x => x !== face);
         return others[(h >>> 2) % others.length];
+    }
+    // 長副歌後半換主舞站 C：回 { id: 主舞, at: 換位那一秒 }；C 已經是主舞、沒有主舞、不是副歌、太短＝null
+    const SWAP_MIN = 16;
+    function swapOf(s, c, ids) {
+        if (!s || s.k !== 'ch' || !s.dancer || s.dancer === c || !ids.includes(s.dancer) || (s.end - s.start) < SWAP_MIN) return null;
+        return { id: s.dancer, at: (s.start + s.end) / 2 };
     }
     function centerAt(block, secs, i, ids, faceId) {
         const b = secOf(block, secs[i]);
@@ -141,8 +152,14 @@
         const steps = [], P = secs.map((s, i) => posAt(block, secs, i, ids, faceId));
         const near = (f, i, n) => ids.map((id, k) => { const o = SWAY[(k + n) % SWAY.length], sg = ((i + n) % 2 ? -1 : 1); const m = toM(f[id]); return [+clamp(m[0] + o[0] * sg, -1.85, 1.85).toFixed(3), +clamp(m[1] + o[1] * sg, 0.6, 2.45).toFixed(3)]; });
         secs.forEach((s, i) => {
-            const f = P[i], c = ids.indexOf(centerAt(block, secs, i, ids, faceId)), dance = danceOf(s.k);
+            const cid = centerAt(block, secs, i, ids, faceId), dance = danceOf(s.k);
             const len = Math.max(1, ((i === 0 ? s.end : s.end - s.start)) * 2);
+            // 長副歌後半：C 和主舞換位、主舞站 C（前半照排的站）
+            const sw = swapOf(s, cid, ids), half = sw ? len - (s.end - sw.at) * 2 : len;
+            const f0 = P[i], f2 = sw ? Object.assign({}, f0, { [cid]: f0[sw.id], [sw.id]: f0[cid] }) : f0;
+            const c0 = ids.indexOf(cid), c2 = sw ? ids.indexOf(sw.id) : c0;
+            let f = f0, c = c0, beat = 0;
+            const legAt = (w) => { if (sw && beat >= half) { f = f2; c = c2; } beat += w; };
             const nx = i + 1 < secs.length ? P[i + 1] : null, nb = nx ? secOf(block, secs[i + 1]) : null;
             const bends = nb && nb.bend ? ids.filter(id => nb.bend[id]) : [];
             // 最後滑進下一段那一小段：要走多遠就給多久（最少 3 拍、最多 LEG 拍，段太短就整段都在走）
@@ -154,7 +171,8 @@
             while (left >= LEG) { legs.push(LEG); left -= LEG; }
             if (left >= 4) { const x = Math.floor(left / 4) * 4; legs.push(x); left -= x; }
             const tail = want + left;   // 剩下不到 4 拍的併進最後那一步
-            legs.forEach((w, k) => steps.push({ walk: w, move: 'face', dance, to: near(f, i, k), center: c }));
+            legs.forEach((w, k) => { legAt(w); steps.push({ walk: w, move: 'face', dance, to: near(f, i, k), center: c }); });
+            legAt(0);
             if (!nx && tail > 0) steps.push({ walk: tail, move: 'face', dance, to: near(f, i, legs.length), center: c });
             if (nx) {
                 if (bends.length) {
@@ -184,7 +202,8 @@
         const avg = (list) => { const ps = list.map(pos).filter(Boolean); return ps.length ? { x: ps.reduce((a, p) => a + p.x, 0) / ps.length, y: ps.reduce((a, p) => a + p.y, 0) / ps.length } : { x: 0.5, y: 0.5 }; };
         if (mode === 4) { const h = b.hand || [0.5, 0.55, 1.6]; return { s: clamp(h[2], 1, 2.6), x: h[0], y: h[1] }; }
         if (mode === 1) { const p = avg(ids); return { s: 1.12, x: p.x + Math.sin((t || 0) * 0.3) * 0.04, y: p.y }; }
-        const c = b.c && ids.includes(b.c) ? b.c : autoCenter(sec, ids, faceId);
+        let c = b.c && ids.includes(b.c) ? b.c : autoCenter(sec, ids, faceId);
+        const sw = swapOf(sec, c, ids); if (sw && t != null && t >= sw.at) c = sw.id;
         if (mode === 3) { const u = upperOf([c], pos, true); if (u) return u; const p = avg([c]); return { s: 2.3, x: p.x, y: p.y }; }
         const who = Array.isArray(sec.sing) ? sec.sing.filter(id => ids.includes(id)) : ids;
         const u = upperOf(who.length ? who : [c], pos, false); if (u) return u;
@@ -198,7 +217,7 @@
     function open(host, o) {
         const esc = o.esc || (x => String(x == null ? '' : x)), fa = o.fa || (n => `<i class="fa-solid ${n}"></i>`);
         const members = (o.members || []).slice(0, 5), ids = members.map(m => m.id), faceId = o.faceId && ids.includes(o.faceId) ? o.faceId : ids[0];
-        const secs = secList(o.lyrics, o.secKey, o.song && o.song.parts, 150);
+        const secs = secList(o.lyrics, o.secKey, o.song && o.song.parts, 150, members);
         const nm = (id) => (members.find(m => m.id === id) || {}).name || '';
         // 片場上的小字：名字最後一個字，撞到別人就多拿一個字
         const shorts = {};
@@ -309,7 +328,7 @@
         const singOf = (s) => Array.isArray(s.sing) ? s.sing : s.sing === 'all' ? ids : [];
         function paintSide() {
             const cs = checks(block, secs, cur, ids, faceId, nm), c = centerAt(block, secs, cur, ids, faceId);
-            $('checks').innerHTML = `<p class="rmb-ck-h"><b>${esc(secs[cur].name)}</b>　C 位：${esc(nm(c))}</p>` + cs.map(x => `<p class="${x.ok ? 'is-ok' : 'is-bad'}">${fa(x.ok ? 'fa-check' : 'fa-xmark')}${esc(x.t)}</p>`).join('');
+            $('checks').innerHTML = `<p class="rmb-ck-h"><b>${esc(secs[cur].name)}</b>　C 位：${esc(nm(c))}${(() => { const sw = swapOf(secs[cur], c, ids); return sw ? `，後半換主舞 ${esc(nm(sw.id))}` : ''; })()}</p>` + cs.map(x => `<p class="${x.ok ? 'is-ok' : 'is-bad'}">${fa(x.ok ? 'fa-check' : 'fa-xmark')}${esc(x.t)}</p>`).join('');
         }
         // 分鏡條：每段一格縮圖（場景＋每個人一個點），底下段落名和狀態
         function paintSecs() {
@@ -399,6 +418,6 @@
         return { close, get _block() { return block; }, get _secs() { return secs; } };   // _block、_secs：測試用
     }
 
-    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, floorOf, checks, score, sceneOf, posAt, centerAt, open };
+    win.OS_RAW_MVBLOCK = { SCENES, CAMS, secList, planOf, camTarget, upperOf, floorOf, checks, score, sceneOf, posAt, centerAt, swapOf, open };
     if (win !== window) window.OS_RAW_MVBLOCK = win.OS_RAW_MVBLOCK;
 })();

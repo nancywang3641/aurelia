@@ -113,7 +113,7 @@
             audio.play().catch(() => { paused = true; paintPlay(); });
         }
         let secs = sections(o.lyrics, dur, o.secKey);
-        function rekey() { ksecs = BLK ? BLK.secList(o.lyrics, o.secKey, parts, dur) : secs.map(x => Object.assign({ key: '' }, x)); if (ksecs.length !== secs.length) ksecs = secs.map((x, i) => Object.assign({}, ksecs[i] || {}, x)); }
+        function rekey() { ksecs = BLK ? BLK.secList(o.lyrics, o.secKey, parts, dur, members) : secs.map(x => Object.assign({ key: '' }, x)); if (ksecs.length !== secs.length) ksecs = secs.map((x, i) => Object.assign({}, ksecs[i] || {}, x)); }
         rekey();
         const now = () => audio ? audio.currentTime : paused ? pauseAt : (performance.now() - t0) / 1000;
         // 走位編排的「預覽這段」：從那一段開頭播
