@@ -705,8 +705,8 @@
             '- 押韻大概押到就好，近似音也算。',
             '- 不要陽光打氣、不要中二台詞；這些詞一首最多出現一個：' + L.cliche + '。',
             '- 每一行都要是有意思的字；只出聲不帶意思的字（噢、啊、啦、yeah、oh 這類）不拿來湊行數，整首最多一處' + (many() ? '（括號裡團員的回話和短喊不算）' : '') + '。',
-            // 括號裡的回話會唱成另一層團員聲音在回主唱，聽得出一來一往。但寫成大寫、驚嘆號、口號，整首會變成一直在喊麥，所以回話一律用唱的、輕輕的，短喊最多一聲
-            many() ? '- 整團唱：主唱唱一句，別的團員在句尾括號裡用唱的輕輕重複主唱最後幾個字（像「다시 한 번（한 번）」），括號寫在同一行裡、不算一行；回話不寫大寫、不加驚嘆號、不是喊的。副歌最多兩行有回話；主歌、橋段一段最多一個。短喊（Hey!、Come on! 這類）整首最多一聲，可以沒有；不寫全團一起喊的口號。' : '',
+            // 句尾括號回音每首都有＝過時的老套寫法，模型又愛挑虛字、單音節來喊，大寫口號變成一直喊麥：預設不用，團員靠換人接唱分出來；短喊最多一聲
+            many() ? '- 整團唱：靠換人接唱分出每個人，不靠回音。句尾括號回音（別的團員重複最後幾個字）預設不用，只有這首的情境真的是兩個人在對話、對喊時才用，整首最多一處：只重複主唱那句裡有意思的關鍵詞，不挑虛字、語助詞、單個音節或句中隨便一個字；用唱的，不喊、不寫大寫和驚嘆號。短喊（Hey!、Come on! 這類）整首最多一聲，可以沒有；不寫全團一起喊的口號。' : '',
         ].filter(Boolean).join('\n');
     }
     function feel() { return { mood: S.sweet < 0.4 ? '甜、溫柔' : S.sweet > 0.6 ? '狠、帶刺' : '甜裡帶一點倔', pace: S.fast < 0.4 ? '慢' : S.fast > 0.6 ? '快' : '中速' }; }
@@ -763,11 +763,16 @@
         const br = partWho2(pp && pp.br).find(id => id !== 'all');
         return br || (S.crew[0] && S.crew[0].id);
     }
+    // 最後一次副歌接後兩行的人：橋段那位、主歌一、主歌二裡第一個不是帶副歌的，都沒有就隨團員順序
+    function secondOf(pp, lead) {
+        const pool = ['br', 'v1', 'v2'].map(k => partWho2(pp && pp[k])).reduce((a, b) => a.concat(b), []).concat(S.crew.map(m => m.id));
+        return pool.find(id => id && id !== 'all' && id !== lead) || null;
+    }
     const isMainChorus = (label) => /chorus|副歌/i.test(label) && !/pre|post|前|後/i.test(label);
     // 送去唱的段落標籤：段落＋團員名字＋這個人整首固定的唱法，例 [Verse 1 – 名字 / Soft Vocal]。
     //   聽得出好幾個人的團歌都是這種寫法，換名字＝讓機器看出換人了；名字和音色的對照寫在曲風那段（singPrompt）。
     //   沒有「全員一起唱」：一起唱會唱成合唱團，一起喊又變成整首在喊麥。全員的段落一律給帶副歌的人唱旋律；
-    //   副歌前幾次主唱自己帶，最後一次才標團員用唱的輕輕跟幾句，讓最後一段比前面厚一點。
+    //   副歌前幾次主唱自己帶，最後一次換人接唱：主唱唱前兩行、另一個團員接後兩行（不合唱、不喊、不回音），讓最後一段跟前面不一樣。
     //   誰唱哪段照 song.parts（不照寫詞那邊標籤上的名字，分段後來改過也對）；一段兩個人的，第三行前面插一個同段的新標籤換人
     function tagLyrics(lyrics, pp) {
         if (!pp || !many()) return lyrics;
@@ -785,7 +790,9 @@
                 if (k === 'ch' && isMainChorus(label)) {
                     chN++;
                     const id = v === 'all' ? lead : [].concat(v)[0];
-                    out.push('[' + label + (who(id) ? ' – ' + who(id) : '') + (chN === chTotal && chTotal > 1 ? ', Members Softly Echo' : '') + ']');
+                    out.push('[' + label + (who(id) ? ' – ' + who(id) : '') + ']');
+                    const two = chN === chTotal && chTotal > 1 ? secondOf(pp, id) : null;
+                    if (two && who(two)) split = '[' + label + ' – ' + who(two) + ']';
                     return;
                 }
                 if (v === 'all') { out.push('[' + label + (who(lead) ? ' – ' + who(lead) : '') + ']'); return; }
@@ -806,7 +813,7 @@
         const W = (k) => { const v = p[k]; return Array.isArray(v) ? oneName(v[0]) + '（前兩行）、' + oneName(v[1]) + '（後兩行）' : oneName(v); };
         const rap = (p.rap || []).length && (Array.isArray(p.v2) ? p.v2 : [p.v2]).some(id => (p.rap || []).indexOf(id) >= 0);
         const role = (id) => { const w = (S.cast && S.cast.who && S.cast.who[id]) || {}; return (w.roles || []).map(r => ({ main: '主唱', sub: '副唱', rap: 'Rap' })[r]).filter(Boolean).join('、') || '副唱'; };
-        return '分段是經紀人排好的，照這份寫，不要改人：Verse 1：' + W('v1') + '；Chorus：' + oneName(leadOf(p)) + ' 唱旋律、其他人在括號裡輕輕唱回最後幾個字（不要大家一起唱、不要喊）；Verse 2' + (rap ? '（Rap）' : '') + '：' + W('v2') + '；Bridge：' + W('br') + '。'
+        return '分段是經紀人排好的，照這份寫，不要改人：Verse 1：' + W('v1') + '；Chorus：' + oneName(leadOf(p)) + ' 唱，最後一次副歌後兩行換 ' + oneName(secondOf(p, leadOf(p))) + ' 接（不要大家一起唱、不要喊、不要回音）；Verse 2' + (rap ? '（Rap）' : '') + '：' + W('v2') + '；Bridge：' + W('br') + '。'
             + '段落標籤寫上誰唱，例如 [Verse 1: ' + oneName(Array.isArray(p.v1) ? p.v1[0] : p.v1) + ']、一段兩個人寫 [Verse 1: 甲 / 乙]（前兩行甲、後兩行乙），每個人唱的那幾行照他的聲音和位置寫。\n'
             + '  位置：' + S.crew.map(x => x.name + ' ' + role(x.id)).join('、') + '；站中間：' + oneName(p.center) + '。';
     }
@@ -815,15 +822,15 @@
         const c = S.crew;
         if (S.castParts) return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
             + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色，誰唱哪段照下面的分段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
-            + '  ・一個人唱完句尾，另一個人用唱的輕輕重複最後那幾個字（call-and-response、soft sung echoes）；\n'
+            + '  ・換人接唱：一個人唱完自己那幾行，下一個人接下去唱新的詞（members trading lines），不寫回音、合唱、喊口號；\n'
             + (S.castParts.rap && S.castParts.rap.length ? '  ・Rap 那段進來前編曲先抽到只剩鼓和貝斯（beat strips back to punchy drums and bass for the rap verse）；\n' : '')
-            + '  ・音色高低錯開：主唱扛副歌旋律，其他人在底下輕輕唱回；副歌一個人唱旋律、其他人只在句尾輕輕重複最後幾個字，不寫合唱、和聲、喊口號。\n- ' + castNote();
+            + '  ・音色高低錯開：主唱扛副歌旋律，副歌一個人唱，最後一次副歌後半換另一個人接；不寫合唱、和聲、回音、喊口號。\n- ' + castNote();
         return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
             + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色和誰唱哪一段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
             + '  ・主歌不讓一個人唱滿，每兩到四小節換一個聲音接下去（vocal tag-team、trading verses）；\n'
-            + '  ・一個人唱完句尾，另一個人用唱的輕輕重複最後那幾個字（call-and-response、soft sung echoes）；\n'
+            + '  ・換人接唱：一個人唱完自己那幾行，下一個人接下去唱新的詞（members trading lines），不寫回音、合唱、喊口號；\n'
             + '  ・第二段主歌給聲音最低、最有顆粒感的人 rap，進 rap 前編曲先抽到只剩鼓和貝斯（beat strips back to punchy drums and bass for the rap verse）；\n'
-            + '  ・音色高低錯開：最清亮的高音扛副歌旋律，其他人在底下 rap、輕輕唱回；副歌一個人唱旋律、其他人只在句尾輕輕重複最後幾個字，不寫合唱、和聲、喊口號。';
+            + '  ・音色高低錯開：最清亮的高音扛副歌旋律，其他人在主歌 rap、接唱；副歌一個人唱，最後一次副歌後半換另一個人接；不寫合唱、和聲、回音、喊口號。';
     }
     const styleNote = () => { try { return String(S.R.get().demo.styleNote || ''); } catch (e) { return ''; } };
     // 自訂那卷的紙：用中文自己寫想要的歌（曲風、聲音、快慢、寫給誰），選了別卷就不算數
@@ -973,16 +980,16 @@
             String(song.sound || '').trim() || soundBase(),
             VOICE_LOCK[team].replace('a K-pop idol group of ', 'a K-pop idol group of ' + (S.crew.length > 1 ? S.crew.length + ' ' : '')) + ' ' + lang.sing,
             // 聽得出好幾個人的團歌，Style 欄都有這組詞（讓機器換人）；範本裡的 Explosive 不收，唱的那邊會推爆（見 SOUND_RULES）。
-            //   不寫 harmonies／choir／Full Group（會唱成合唱團），也不寫 shouts／chants（會一直喊麥）：團員只用唱的輕輕跟
+            //   不寫 harmonies／choir／Full Group（會唱成合唱團）、shouts／chants（會一直喊麥）、Call And Response／echoes（每首都回音很老套）：團員靠輪流接唱分出來
             many() ? [
                 'Powerful ' + Sex + ' Group Vocals', mains >= 2 ? 'Twin ' + Sex + ' Lead Vocals' : '', (pp ? (pp.rap || []).length : true) ? 'Dynamic Rap Exchanges' : '',
-                'Call And Response', 'soft sung echoes', 'Catchy Rhythmic Vocal Hooks', 'contrasting solo vocal colors',
-            ].filter(Boolean).join(', ') + '. Sung by ' + N + ' distinct ' + sex + ' voices. Every melodic line is sung by a single solo voice; the other members only softly sing back the lead\'s last few words. Members and their voices: '
+                'members trading lines', 'Catchy Rhythmic Vocal Hooks', 'contrasting solo vocal colors',
+            ].filter(Boolean).join(', ') + '. Sung by ' + N + ' distinct ' + sex + ' voices. Every line is sung by a single solo voice and the members take turns, each singing their own lines; the last chorus is handed from the lead to a second member halfway through. Members and their voices: '
                 + S.crew.map(m => m.name + (dv[m.id] ? ' (' + dv[m.id] + ')' : '') + ' – ' + vt[m.id]).join('; ') + '.'
-                + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are the other members softly singing back the lead\'s last words.' : '')
+                + (song.lyrics && /\([^)]+\)/.test(song.lyrics) ? ' Words in parentheses are sung by another member, once.' : '')
                 + (pp ? (v2rap ? ' The beat strips back to punchy drums and bass for the rap verse.' : '')
                     // 沒給詞（全交給 TRI）就沒有段落標籤可以帶人，誰唱哪段寫在這裡
-                    + (song.lyrics ? '' : ' Section assignment: ' + [['Verse 1', 'v1'], ['Verse 2', 'v2'], ['Bridge', 'br'], ['Chorus', 'ch']].map(([t, k]) => { const nm = (id) => (S.crew.find(x => x.id === (id === 'all' ? leadOf(pp, dv) : id)) || {}).name || ''; return t + ' – ' + partWho2(pp[k]).map(nm).join(' then ') + (k === 'ch' ? ', the others softly echo the last words, a little more in the last chorus' : ''); }).join('; ') + '.')
+                    + (song.lyrics ? '' : ' Section assignment: ' + [['Verse 1', 'v1'], ['Verse 2', 'v2'], ['Bridge', 'br'], ['Chorus', 'ch']].map(([t, k]) => { const nm = (id) => (S.crew.find(x => x.id === (id === 'all' ? leadOf(pp, dv) : id)) || {}).name || ''; return t + ' – ' + partWho2(pp[k]).map(nm).join(' then ') + (k === 'ch' ? ', and in the last chorus ' + nm(secondOf(pp, leadOf(pp, dv))) + ' takes over the second half' : ''); }).join('; ') + '.')
                     : ' Verse 2 is a rap by the lowest, grittiest voice, and the beat strips back to punchy drums and bass for it. The brightest high voice carries the chorus melody while the others answer underneath.')
                 : 'Lead voice: ' + voiceOf(S.member) + '.',
             S.spark && S.spark.en && !song.brief && (song.auto || !song.sound) ? (S.spark.concept ? 'The whole song is built around one concept: ' + S.spark.en + '.' : 'The whole song carries one feeling: ' + S.spark.en + '.') : '',
@@ -998,12 +1005,12 @@
     // 曲風描述怎麼寫（寫詞那通、聽完說哪裡不對那通共用）。照偶像團歌 Style 欄常見的骨架（男團、女團兩份範本抽出來的順序，不給整句範本，免得每首都抄同一串），
     //   BPM 和調性照 Lyria 官方指南留著；範本收尾常用的 anthem／explosive 那類詞不收，見最後一條
     const SOUND_RULES = [
-        '<sound> 是給唱歌那台機器的曲風描述：英文、60～110 個字，用逗號隔開的短語照這個骨架接下去（照骨架自己填，不抄別首的整句）：主曲風＋融合的一兩種曲風 → 鼓和低音怎麼打 → 唱法（rap 段、主唱、副歌各一個形容，像 rhythmic rap verses、emotional yet strong vocals、catchy melodic chorus）→ 主旋律樂器或合成器 → 一句舞台感（像 energetic dance performance）→ 三個氣質詞（像 confident, playful, stylish）→ modern J-pop/K-pop inspired idol sound → 速度（幾 BPM）和調性 → 最後一句寫最後一段怎麼收（像 lead vocal carries the last chorus with soft echoes）。幾人團、男女、年紀、語言另外會補上，不用寫。',
+        '<sound> 是給唱歌那台機器的曲風描述：英文、60～110 個字，用逗號隔開的短語照這個骨架接下去（照骨架自己填，不抄別首的整句）：主曲風＋融合的一兩種曲風 → 鼓和低音怎麼打 → 唱法（rap 段、主唱、副歌各一個形容，像 rhythmic rap verses、emotional yet strong vocals、catchy melodic chorus）→ 主旋律樂器或合成器 → 一句舞台感（像 energetic dance performance）→ 三個氣質詞（像 confident, playful, stylish）→ modern J-pop/K-pop inspired idol sound → 速度（幾 BPM）和調性 → 最後一句寫最後一段怎麼收（像 last chorus handed between two members）。幾人團、男女、年紀、語言另外會補上，不用寫。',
         '- 聲音要像這個人、這份情緒：他是什麼樣的人、這首要讓人感覺到什麼，就寫成那樣的聲音；卡帶和旋鈕給的是起點，可以照這首調整。',
         '- 可以寫誰唱哪一段、用什麼音色和唱法（tenor、baritone、rap 這類），但不寫男女、年紀、語言（另外會補上）；不寫真實的歌手、團名、歌名。',
         '- 想避開的東西改成正面寫出想要的樣子，不寫 no、not、without（機器看不懂否定，寫了反而會加進去）。',
         '- 不用把音量和規模往上堆的詞（explosive、massive、stadium、anthem、epic、huge、wall of sound、supersaw 這類）：機器會把每個頻段推到紅線，破音、糊成一團。要有力量就寫清楚是哪個樂器在哪一段推上去；合成器寫清脆的撥弦或乾淨的和弦。',
-        '- 不寫 choir、gospel、harmonies、full group 這類合唱的詞（會唱成合唱團），也不寫 shouts、chant、hype（會一直喊麥）；團員回話寫 soft sung echoes。',
+        '- 不寫 choir、gospel、harmonies、full group 這類合唱的詞（會唱成合唱團），也不寫 shouts、chant、hype（會一直喊麥）、echo、call and response（每首都回音很老套）；團員分工寫成輪流接唱（members trading lines）。',
     ].join('\n');
 
     // ── 畫面
