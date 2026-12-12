@@ -2911,9 +2911,13 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 :is(#vn-threads-overlay, .sthr-embed) .sthr-n-mc rect { fill: #d8b45a; stroke: #f3dfa6; }
 :is(#vn-threads-overlay, .sthr-embed) .sthr-n-mc text { fill: #1a160c; font-weight: 800; }
 :is(#vn-threads-overlay, .sthr-embed) .sthr-nd image { pointer-events: none; }
-/* 人名節點的小圓頭像：細框跟節點同色系，主角那顆用深色框壓在金底上 */
-:is(#vn-threads-overlay, .sthr-embed) .sthr-hd-ring { fill: none; stroke: rgba(230,225,214,0.42); stroke-width: 1; pointer-events: none; }
-:is(#vn-threads-overlay, .sthr-embed) .sthr-n-mc .sthr-hd-ring { stroke: rgba(26,22,12,0.55); }
+/* 有頭像的人：一顆大圓頭像當節點、名字在底下（沒有膠囊框）。名字描一圈底色，壓在連線上也讀得到 */
+:is(#vn-threads-overlay, .sthr-embed) .sthr-hd-bg { fill: #1b1a1f; }
+:is(#vn-threads-overlay, .sthr-embed) .sthr-hd-ring { fill: none; stroke: rgba(230,225,214,0.5); stroke-width: 1.5; pointer-events: none; }
+:is(#vn-threads-overlay, .sthr-embed) .sthr-n-mc .sthr-hd-ring { stroke: #d8b45a; stroke-width: 2.5; }
+:is(#vn-threads-overlay, .sthr-embed) .sthr-nd.sthr-hd text { font-size: 12.5px; fill: #e6e1d6; stroke: #0c0c0e; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+:is(#vn-threads-overlay, .sthr-embed) .sthr-n-mc.sthr-hd text { font-size: 13.5px; fill: #e9c975; font-weight: 800; }
+:is(#vn-threads-overlay, .sthr-embed) .sthr-nd.sthr-hd.sthr-sel .sthr-hd-ring { stroke: #fff; stroke-width: 2.5; }
 :is(#vn-threads-overlay, .sthr-embed) .sthr-nd.sthr-sel rect { stroke: #fff; stroke-width: 2; }
 :is(#vn-threads-overlay, .sthr-embed) .sthr-dim { opacity: .16; }
 :is(#vn-threads-overlay, .sthr-embed) .sthr-list { display: flex; flex-direction: column; gap: 5px; }

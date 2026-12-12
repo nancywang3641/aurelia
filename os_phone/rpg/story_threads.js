@@ -867,9 +867,15 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         if (!graph) return;
         const { mc, lines, links, people } = _graphData;
         const heads = _graphData.heads || {};
-        // 有頭像的人名節點多留一顆圓的寬（直徑＝節點高減 4，再加 3 的間隔）
-        const pW = p => _tw(p, 11.5) + 14 + (heads[p] ? 20 : 0);
-        const mcW = mc ? _tw(mc, 13) + 20 + (heads[mc] ? 25 : 0) : 0;
+        // 有頭像的人不塞進膠囊：一顆大圓頭像當節點、名字寫在底下（窗本來就小，膠囊裡的小圓看不出是誰）。
+        //   節點佔的格子＝寬取頭像和名字較寬的、高＝頭像＋一行名字；圓心比格子中心高 (h-d)/2，連線接到圓心
+        const W0 = Math.max(300, Math.round(graph.clientWidth || 600));
+        const HD = W0 < 420 ? 36 : 42, HDM = HD + 10;
+        const pW = p => heads[p] ? Math.max(HD, _tw(p, 11.5)) + 8 : _tw(p, 11.5) + 14;
+        const pH = p => heads[p] ? HD + 20 : 21;
+        const mcW = !mc ? 0 : heads[mc] ? Math.max(HDM, _tw(mc, 13)) + 8 : _tw(mc, 13) + 20;
+        const mcH = mc && heads[mc] ? HDM + 22 : 26;
+        const hdOff = (h, d) => (d - h) / 2;   // 圓心離格子中心多遠（負的＝往上）
         const pNames = Object.keys(people);
         const W = Math.max(300, Math.round(graph.clientWidth || 600));
         // 沒有外圈的人就不用留那一圈的位置（圖會空一大塊）
@@ -890,45 +896,46 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
             }
         }
         const clampX = (x, w) => Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x));
-        const clampY = (y) => Math.max(14, Math.min(H - 14, y));
-        const boxes = []; if (mc) boxes.push({ x: cx, y: cy, w: mcW, h: 26 });
+        const clampY = (y, h) => { const m = h ? h / 2 + 3 : 14; return Math.max(m, Math.min(H - m, y)); };
+        const boxes = []; if (mc) boxes.push({ x: cx, y: cy, w: mcW, h: mcH });
         lines.forEach(L => { const w = _tw(L.label, 12) + 18; boxes.push({ x: clampX(L.x, w), y: clampY(L.y), w, h: 24 }); });
         const pPos = {};
         ps.forEach(P => {
-            const w = pW(P.n), h = 21;
-            const b = { x: clampX(cx + rx2 * Math.cos(P.a), w), y: clampY(cy + ry2 * Math.sin(P.a)), w, h };
+            const w = pW(P.n), h = pH(P.n);
+            const b = { x: clampX(cx + rx2 * Math.cos(P.a), w), y: clampY(cy + ry2 * Math.sin(P.a), h), w, h };
             for (let k = 0; k < 24; k++) {
                 let hit = null;
                 for (const o of boxes) { if (Math.abs(b.x - o.x) < (b.w + o.w) / 2 + 4 && Math.abs(b.y - o.y) < (b.h + o.h) / 2 + 3) { hit = o; break; } }
                 if (!hit) break;
                 let dir = (b.y >= hit.y ? 1 : -1);
-                if ((dir > 0 && b.y > H - 24) || (dir < 0 && b.y < 24)) dir = -dir;
-                b.y = clampY(hit.y + dir * ((b.h + hit.h) / 2 + 4));
+                if ((dir > 0 && b.y > H - h / 2 - 10) || (dir < 0 && b.y < h / 2 + 10)) dir = -dir;
+                b.y = clampY(hit.y + dir * ((b.h + hit.h) / 2 + 4), h);
             }
             boxes.push(b); pPos[P.n] = { x: b.x, y: b.y };
         });
         const gE = _svg('g', {}, svg), gN = _svg('g', {}, svg);
-        const node = (cls, x, y, w, h, label, head) => {
-            const g = _svg('g', { 'class': cls, transform: 'translate(' + x + ',' + y + ')' }, gN);
-            _svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2 }, g);
-            let tx = 0;
-            if (head) {
-                const d = h - 4, ax = -w / 2 + 2, id = 'sthr-hd-' + (++_hdSeq);
-                const cp = _svg('clipPath', { id }, g);
-                _svg('circle', { cx: ax + d / 2, cy: 0, r: d / 2 }, cp);
-                const im = _svg('image', { x: ax, y: -d / 2, width: d, height: d, preserveAspectRatio: head.face ? 'xMidYMid slice' : 'xMidYMin slice', 'clip-path': 'url(#' + id + ')' }, g);
-                im.setAttribute('href', head.u);
-                _svg('circle', { cx: ax + d / 2, cy: 0, r: d / 2 - 0.5, 'class': 'sthr-hd-ring' }, g);
-                tx = (d + 2) / 2;   // 字擺在頭像右邊那段的正中
+        const node = (cls, x, y, w, h, label, head, d) => {
+            const g = _svg('g', { 'class': cls + (head ? ' sthr-hd' : ''), transform: 'translate(' + x + ',' + y + ')' }, gN);
+            if (!head) {
+                _svg('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: h / 2 }, g);
+                const t = _svg('text', { x: 0, y: 0.5 }, g); t.textContent = label;
+                const o = { g }; _nodes.push(o); return o;
             }
-            const t = _svg('text', { x: tx, y: 0.5 }, g); t.textContent = label;
+            const oy = hdOff(h, d), id = 'sthr-hd-' + (++_hdSeq);
+            _svg('circle', { cx: 0, cy: oy, r: d / 2 + 1, 'class': 'sthr-hd-bg' }, g);
+            const cp = _svg('clipPath', { id }, g);
+            _svg('circle', { cx: 0, cy: oy, r: d / 2 }, cp);
+            const im = _svg('image', { x: -d / 2, y: oy - d / 2, width: d, height: d, preserveAspectRatio: head.face ? 'xMidYMid slice' : 'xMidYMin slice', 'clip-path': 'url(#' + id + ')' }, g);
+            im.setAttribute('href', head.u);
+            _svg('circle', { cx: 0, cy: oy, r: d / 2, 'class': 'sthr-hd-ring' }, g);
+            const t = _svg('text', { x: 0, y: h / 2 - 7 }, g); t.textContent = label;
             const o = { g }; _nodes.push(o); return o;
         };
-        if (mc) { const o = node('sthr-nd sthr-n-mc', cx, cy, mcW, 26, mc, heads[mc]); o.kind = 'mc'; }
+        if (mc) { const o = node('sthr-nd sthr-n-mc', cx, cy, mcW, mcH, mc, heads[mc], HDM); o.kind = 'mc'; }
         lines.forEach((L, i) => {
             const w = _tw(L.label, 12) + 18, x = clampX(L.x, w), y = clampY(L.y); L.x = x; L.y = y;
-            if (L.mcIn && mc) { const e = _svg('line', { x1: cx, y1: cy, x2: x, y2: y, 'class': 'sthr-e sthr-e-mc' }, gE); e.dataset.l = i; }
-            L.people.forEach(p => { const q = pPos[p]; const pw = pW(p); const e = _svg('line', { x1: x, y1: y, x2: clampX(q.x, pw), y2: clampY(q.y), 'class': 'sthr-e' }, gE); e.dataset.l = i; e.dataset.p = p; });
+            if (L.mcIn && mc) { const e = _svg('line', { x1: cx, y1: cy + (heads[mc] ? hdOff(mcH, HDM) : 0), x2: x, y2: y, 'class': 'sthr-e sthr-e-mc' }, gE); e.dataset.l = i; }
+            L.people.forEach(p => { const q = pPos[p]; const pw = pW(p), ph = pH(p); const e = _svg('line', { x1: x, y1: y, x2: clampX(q.x, pw), y2: clampY(q.y, ph) + (heads[p] ? hdOff(ph, HD) : 0), 'class': 'sthr-e' }, gE); e.dataset.l = i; e.dataset.p = p; });
             const o = node('sthr-nd sthr-n-line' + (L.mark ? ' sthr-st-' + L.mark : '') + (L.pick ? ' sthr-pk-' + L.pick : ''), x, y, w, 24, L.label);
             o.kind = 'line'; o.key = L.key; o.i = i;
             o.g.addEventListener('click', (ev) => { ev.stopPropagation(); _sel = (_sel === L.key) ? null : L.key; _paint(); });
@@ -940,8 +947,8 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
             e.dataset.a = k[0]; e.dataset.b = k[1]; gE.insertBefore(e, gE.firstChild);
         });
         pNames.forEach(p => {
-            const q = pPos[p]; const pw = pW(p);
-            const o = node('sthr-nd sthr-n-p', clampX(q.x, pw), clampY(q.y), pw, 21, p, heads[p]); o.kind = 'p'; o.n = p;
+            const q = pPos[p]; const pw = pW(p), ph = pH(p);
+            const o = node('sthr-nd sthr-n-p', clampX(q.x, pw), clampY(q.y, ph), pw, ph, p, heads[p], HD); o.kind = 'p'; o.n = p;
             o.g.addEventListener('click', (ev) => { ev.stopPropagation(); _sel = (_sel === '@' + p) ? null : '@' + p; _paint(); });
         });
         svg.addEventListener('click', () => { _sel = null; _paint(); });
