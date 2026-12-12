@@ -2945,6 +2945,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         document.removeEventListener('pointercancel', onUp);
         stopTake();
         { const S = Studio(); if (S) S.close(); }
+        { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.stop(); }
         Home.still();
         dolls.clear(); showDispose();
         if (office) { office.destroy(); office = null; }
@@ -2987,6 +2988,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         root.className = 'rawa';
         container.innerHTML = '';
         container.appendChild(root);
+        { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.start(root); }   // 自己的背景音樂（大廳那首開遊戲時已經停了）
         root.innerHTML = '<div class="rawa-loading">讀取存檔…</div>';
         await R().load();
         if (!root) return;

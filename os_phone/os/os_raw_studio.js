@@ -2789,6 +2789,7 @@
         el.addEventListener('pointermove', onMove, { passive: true });
         queue().forEach(p => { if (p.gen === 'run' && !GEN.has(p.id)) { p.gen = 'err'; p.err = '上次網頁關掉時歌還沒做完'; } });
         if (shelf().length || queue().length) drawer(); else act1();
+        { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.hold('studio', true); }   // 錄音室要放歌、MV、編舞：背景音樂先停
         return true;
     }
     function busy() { return !!(S && S.act === 4 && S.take && !S.take.done); }
@@ -2808,6 +2809,7 @@
         const a = s.el.querySelector('audio'); if (a) { try { a.pause(); } catch (e) {} a.removeAttribute('src'); }
         if (s.url) URL.revokeObjectURL(s.url);
         s.el.remove();
+        { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.hold('studio', false); }
         if (s.onClose) try { s.onClose(); } catch (e) {}
     }
 
