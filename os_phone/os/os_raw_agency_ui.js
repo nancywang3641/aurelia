@@ -1461,6 +1461,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (!root || !R().get()) return;
         const st = R().get();
         if (st.phase !== 'play') { const hm = root.querySelector('[data-r="home"]'); if (hm) hm.hidden = true; renderStart(); return; }   // 重來回選團：封面（z 比選團頁高）要藏起來，不然蓋住選團那兩顆
+        { const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS, gd = ui.running && ui.day >= 0 ? ui.day : 6; if (RR && RR.setDay) RR.setDay(st.week + ':' + gd, gd); }   // 房間的星期幾跟頂列同一天（跑一週時那天、沒在跑＝週日）
         const start = root.querySelector('.rawa-start');
         if (start) start.remove();
         if (ui.running) ui.book = null;

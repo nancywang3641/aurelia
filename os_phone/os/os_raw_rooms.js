@@ -101,10 +101,55 @@
     //   以前上班時間一律全團進辦公室、排練室一律全團都在＝不管點哪間都是全員集合
     const WD = ['一', '二', '三', '四', '五', '六', '日'];
     const weekdayOf = (min) => ((Math.floor(min / 1440) % 7) + 7) % 7;
+    // 星期幾一律照遊戲現在是哪天（畫面那支 setDay 告訴這裡：跑一週時那天、沒在跑＝週日），頂列跟房間不會對不上；
+    //   鐘點照舊自己走（看房間時現實 1 秒＝1 分鐘），過了半夜也還是遊戲那天。
+    //   遊戲換天（跑到下一天、一週跑完）：鐘往前撥到下一個 9:30。只往前撥不倒回：NpcLife 正在做的事記著幾點結束，倒回去會卡在那件事上
+    let DAY = null;
+    const wdOf = (min) => DAY ? DAY.wd : weekdayOf(min);
+    function setDay(key, wd) {
+        DAY = { key: String(key), wd: ((Math.floor(wd) % 7) + 7) % 7 };
+        const S = lifeState();
+        if (S.gday === DAY.key) return;
+        const tod = ((Math.floor(S.min) % 1440) + 1440) % 1440;
+        S.min = Math.floor(S.min) + (tod <= 570 ? 570 - tod : 1440 - tod + 570);
+        S.gday = DAY.key;
+        keepLife(true);
+    }
     const RAW = () => win.OS_RAW || window.OS_RAW;
+    // ── 週日（規則層 endWeek 把全團 doing 設成「週日休整」，沒有課表）：休息日不是關禁閉，照個性和能力各自過
+    //   勤奮、完美主義、愛表現、能力落在全團平均後面的，挑一段時間去排練室自己練（kind extra）；
+    //   剩下的人裡最多一位（五人以上兩位）偏愛坐桌子的，下午去辦公室坐一下（kind proj，辦公室那邊照 deskWork 坐辦公桌）；其他人留宿舍。
+    //   誰去、幾點到幾點：照練習生 id＋遊戲那天（DAY.key）算雜湊，同一天重開畫面結果一樣、不會閃
+    const PK_SELF = { diligent: 3, perfect: 3, showoff: 2, honest: 1, quirky: 0, timid: 0, chatty: -1, foodie: -1, nightowl: -2, lazy: -3 };
+    const PK_DESK = { perfect: 2, quirky: 2, honest: 1, diligent: 1, timid: 1 };
+    const hashOf = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+    let SUN = null;   // { key, plan: { 練習生 id: { kind, from, to } } }
+    function sundayOf(m, min) {
+        const key = DAY ? DAY.key : 'd' + Math.floor(min / 1440);
+        if (!SUN || SUN.key !== key || !SUN.plan[m.id]) {
+            const r = RAW(), st = r && r.get ? r.get() : null;
+            const team = (st && st.members && st.members.length ? st.members : [m]).filter(Boolean);
+            if (!team.some(x => x.id === m.id)) team.push(m);
+            const sk = (x) => ((+x.vocal || 0) + (+x.dance || 0) + (+x.charm || 0)) / 3, avg = team.reduce((a, x) => a + sk(x), 0) / team.length;
+            const plan = {}, desk = [];
+            team.forEach(x => {
+                const h = hashOf(x.id + '|' + key), pk = cardOf(x).pk, jit = (h % 1000) / 500 - 1;
+                const self = (PK_SELF[pk] || 0) + Math.min(3, Math.max(0, (avg - sk(x)) / 5)) + (x.sta != null && +x.sta < 40 ? -3 : 0) + jit;
+                if (self >= 1.5) { const from = 10 + (h >>> 10) % 4; plan[x.id] = { kind: 'extra', from, to: from + 2 + (h >>> 14) % 3 }; }
+                else { plan[x.id] = { kind: 'rest' }; desk.push({ x, s: (PK_DESK[pk] || 0) + jit, h }); }
+            });
+            desk.sort((a, b) => b.s - a.s).slice(0, team.length >= 5 ? 2 : 1).filter(d => d.s >= 1.2).forEach(d => {
+                const from = 13 + (d.h >>> 18) % 3; plan[d.x.id] = { kind: 'proj', from, to: from + 2 };
+            });
+            SUN = { key, plan };
+        }
+        const p = SUN.plan[m.id], hr = hourOf(min);
+        if (p.kind !== 'rest' && hr >= p.from && hr < p.to) return { kind: p.kind, name: p.kind === 'extra' ? '週日自己練習' : '週日到辦公室' };
+        return { kind: 'rest', name: '週日休整' };
+    }
     function slotOf(m, min) {
-        const wd = weekdayOf(min);
-        if (wd === 6) return { kind: 'rest', name: '週日休整' };   // 規則層 endWeek 把全團 doing 設成「週日休整」；週日外出 goOut 是經紀人自己出門，不帶團員
+        const wd = wdOf(min);
+        if (wd === 6) return sundayOf(m, min);
         const sid = m.sched && m.sched[wd], r = RAW();
         const info = r && r.slotInfo ? r.slotInfo(sid) : { kind: 'rest', name: '休息' };
         // 請求照規則層 runReq 分：請假＝那天在宿舍休息、加練＝自己留下來練一項（REQ_KIND）
@@ -437,7 +482,7 @@
                     : cur ? (cur.away ? '出門一下' : (L && L.act(cur.id) || {}).name || '') : '';
                 parts.push('<span><b>' + esc(m.name) + '</b>' + esc(locName(loc) + (what ? '・' + what : '')) + '</span>');
             });
-            const html = '<em>週' + WD[weekdayOf(S.min)] + ' ' + hhmm(S.min) + '</em>' + parts.join('');
+            const html = '<em>週' + WD[wdOf(S.min)] + ' ' + hhmm(S.min) + '</em>' + parts.join('');
             if (html !== awayTxt) { awayTxt = html; away.innerHTML = html; }
         }
         const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -564,6 +609,6 @@
 
     // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去
     function placeNow(m) { return schedPlace(m, lifeState().min); }
-    win.OS_RAW_ROOMS = { create, supported, advance, placeNow, _life: () => lifeState() };   // _life：測試撥時鐘用
+    win.OS_RAW_ROOMS = { create, supported, advance, placeNow, setDay, _life: () => lifeState(), _sunday: (m, min) => sundayOf(m, min != null ? min : lifeState().min) };   // _life：測試撥時鐘用；_sunday：測試看週日計畫
     if (win !== window) window.OS_RAW_ROOMS = win.OS_RAW_ROOMS;
 })();
