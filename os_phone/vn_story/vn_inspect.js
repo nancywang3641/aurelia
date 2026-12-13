@@ -47,6 +47,7 @@
             overlay.querySelector('#ue-btn-close').onclick = () => this.hide();
             overlay.querySelector('#ue-btn-refresh').onclick = () => this._renderContent(overlay);
             this._pxbDress(overlay);
+            this._castPlace(overlay);
             void overlay.offsetWidth;
             overlay.classList.add('show');
             this._renderContent(overlay);
@@ -63,6 +64,33 @@
             if (t) t.innerHTML = P.title('資料中心', 'Aurealis Core');
             if (w && !w.querySelector(':scope > .ue-foot')) w.insertAdjacentHTML('beforeend', '<div class="pxb-foot ue-foot" aria-hidden="true"><span class="plus">+</span><b>AUREALIS CORE</b><span class="on">ONLINE</span><span class="ue-foot-mid"></span><span class="plus">+</span></div>');
             if (w && P.keepNet) P.keepNet(w);
+        },
+        // 這一章出場的人：兩張照片（VN_Core.chapterCast：舞台上放過的立繪、台詞最多的兩位）。沒有就整塊不放、不留空框；
+        //   圖載不到那張自己拿掉。電腦寬＝內容右邊一欄，窄＝分頁底下一條（css/vn_styles.css「資料中心的照片」）。另一份資料中心有同一支
+        _castPlace(overlay) {
+            const w = overlay && overlay.querySelector('#ue-root-wrapper');
+            if (!w) return;
+            const old = w.querySelector(':scope > .ue-cast');
+            if (old) old.remove();
+            w.classList.remove('ue-has-cast');
+            const V = (window.parent || window).VN_Core || window.VN_Core;
+            let cast = [];
+            try { cast = (V && V.chapterCast) ? V.chapterCast(2) : []; } catch (e) {}
+            if (!cast.length) return;
+            const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const box = document.createElement('div');
+            box.className = 'ue-cast';
+            box.innerHTML = '<div class="ue-cast-h"><b>本章出場</b><i>CAST</i></div><div class="ue-cast-ps">'
+                + cast.map(c => '<figure class="ue-cast-p"><div class="ue-cast-img"><img alt="" draggable="false" src="' + esc(c.url) + '"></div><figcaption>' + esc(c.name) + '</figcaption></figure>').join('')
+                + '</div>';
+            box.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
+                const f = im.closest('.ue-cast-p');
+                if (f) f.remove();
+                if (!box.querySelector('.ue-cast-p')) { box.remove(); w.classList.remove('ue-has-cast'); }
+            }, { once: true }));
+            const tabBar = w.querySelector('#ue-tab-bar');
+            if (tabBar) tabBar.after(box); else w.prepend(box);
+            w.classList.add('ue-has-cast');
         },
         _pxbMid(overlay, name, pane) {
             const m = overlay && overlay.querySelector('.ue-foot-mid');
