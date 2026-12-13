@@ -370,7 +370,7 @@
         if (ob && ob.doorLayers) ob.doorLayers.forEach(L => { objs[it.id + ':' + L.name] = { svg: L.svg.replace(/^<g /, '<g data-id="' + it.id + '" '), footprint: L.footprint, depth: L.depth, doorOf: it.id }; });
         if (ob && ap && (ap.act.kind === 'soak' || ap.act.kind === 'shower')) {
           const c = chars[ap.who], AID = AIDS[ap.act.kind], at = actT(ap, t), key = RF.installAction(c, AID, {}), pos = RF.actionTubPos(AID, at, ob.spots.bath);
-          ob.svg = '<g data-id="' + it.id + '">' + RF.personBathing(R, ob, pos, { inner: strip(c.frame({ motion: key, view: 'front', t: at, expr: RF.actionExpr(AID, at) || undefined })), box: c.box({ motion: 'idle', view: 'front' }) }) + '</g>';
+          ob.svg = '<g data-id="' + it.id + '">' + RF.personBathing(R, ob, pos, { inner: RF.withOutfit(c, RF.actionBare && RF.actionBare(AID, at) ? 'bare' : outfitNow(ap, t), () => RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: 'front', t: at, expr: RF.actionExpr(AID, at) || undefined })), 'front')), box: c.box({ motion: 'idle', view: 'front' }) }) + '</g>';
         }
       }
       return objs;

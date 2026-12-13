@@ -796,7 +796,14 @@
     // 暫時換掉衣櫥小人的衣服（不動鞋子，讓 withShoes 獨立運作），畫完 fn() 立刻換回
     function withOutfit(c, outfit, fn) {
         var O = c && c.M && c.M.OUTFIT; if (!O || !outfit) return fn();
-        var keep = { top: O.top, outer: O.outer, bottom: O.bottom, acc: O.acc, colors: O.colors ? Object.assign({}, O.colors) : null };
+        var keep = { top: O.top, outer: O.outer, bottom: O.bottom, acc: O.acc, colors: O.colors ? Object.assign({}, O.colors) : null, shoes: O.shoes, emblem: O.emblem, print: O.print }, U = c.M.ui, dress = U ? U.dress : null;
+        // 'bare'＝光身體（洗澡）：衣櫥身體面板的「穿衣服」關掉，衣服、鞋、帽子都不畫（跟衣櫥 LoRA 裸體三視圖同一個開關）
+        if (outfit === 'bare' || outfit.kind === 'bare') { if (U) U.dress = false; }
+        // 'practice'＝練習服：衣櫥圓領 T（素面）＋長褲＋奶油球鞋；顏色 top／bottom 可帶，預設黑 T、灰褲
+        if (outfit === 'practice' || outfit.kind === 'practice') {
+            O.top = 'tee-round'; O.outer = 'none'; O.bottom = outfit.bottom || 'long'; O.shoes = 'sneaker'; O.emblem = 'none'; O.print = undefined;
+            O.colors = Object.assign({}, O.colors || {}, { top: outfit.top || '#2f3035', bottom: outfit.pants || '#8a8f96' }); delete O.colors.outer; delete O.colors.shoes;
+        }
         if (outfit === 'home') {
             O.top = 'hoodie'; O.outer = 'none'; O.bottom = 'shorts';
             O.colors = Object.assign({}, O.colors || {}, { top: '#b8d4a7', bottom: '#7b8794' });
@@ -809,7 +816,7 @@
             if (outfit.robe) O.colors.top = outfit.robe;
             if (outfit.hat) O.colors.hat = outfit.hat;
         }
-        try { return fn(); } finally { O.top = keep.top; O.outer = keep.outer; O.bottom = keep.bottom; O.acc = keep.acc; O.colors = keep.colors; }
+        try { return fn(); } finally { O.top = keep.top; O.outer = keep.outer; O.bottom = keep.bottom; O.acc = keep.acc; O.colors = keep.colors; O.shoes = keep.shoes; O.emblem = keep.emblem; O.print = keep.print; if (U) U.dress = dress; }
     }
         // 📖 抽書來看：站大書櫃前 → 伸手抽一本書（架上少一本）→ 攤開捧在胸前看、翻兩頁、偶爾微笑 → 合起來插回書櫃。
         ACTIONS.readBook = { name: '抽書來看', len: 9.0, view: 'side', keys: [

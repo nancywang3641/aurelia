@@ -733,7 +733,8 @@
           hop: [{ t: 0, v: 0 }, { t: .08, v: 0 }, { t: .18, v: 1 }, { t: .86, v: 1 }, { t: .96, v: 0 }, { t: 1, v: 0 }],
           sink: [{ t: 0, v: 0 }, { t: .18, v: 0 }, { t: .27, v: 1 }, { t: .79, v: 1 }, { t: .86, v: 0 }, { t: 1, v: 0 }],
           fill: 1,
-          steam: [{ t: 0, v: .6 }, { t: .3, v: 1 }, { t: .85, v: 1 }, { t: 1, v: .6 }] };
+          steam: [{ t: 0, v: .6 }, { t: .3, v: 1 }, { t: .85, v: 1 }, { t: 1, v: .6 }],
+          bare: [.13, .91], sparkles: [[.05, .21], [.83, .98]] };   // 跳進缸那一下冒星光換成光身體、跳出來那一下換回（actionBare）；光身體正面腰上貼馬賽克（decorateFrame）
         // 🚿 淋浴：跨進空缸、站在蓮蓬頭下 → 拉上浴簾（curtain）→ 開水（shower）→ 兩手在頭上搓洗頭（rub；簾子上看得到剪影）、哼歌、冒熱氣
         //   → 關水 → 拉開浴簾 → 跨出來回踏墊。
         ACTIONS.takeShower = { name: '淋浴', len: 10.0, view: 'front', tubSpot: 'shower', keys: [
@@ -751,7 +752,8 @@
           curtain: [{ t: 0, v: 0 }, { t: .17, v: 0 }, { t: .25, v: 1 }, { t: .78, v: 1 }, { t: .86, v: 0 }, { t: 1, v: 0 }],
           shower: [{ t: 0, v: 0 }, { t: .26, v: 0 }, { t: .29, v: 1 }, { t: .74, v: 1 }, { t: .77, v: 0 }, { t: 1, v: 0 }],
           steam: [{ t: 0, v: 0 }, { t: .3, v: 0 }, { t: .45, v: 1 }, { t: .8, v: 1 }, { t: .95, v: 0 }, { t: 1, v: 0 }],
-          rub: { u0: .32, u1: .64, hz: 2.5, amp: 6 } };
+          rub: { u0: .32, u1: .64, hz: 2.5, amp: 6 },
+          bare: [.11, .925], sparkles: [[.03, .19], [.86, .99]] };
     // 🧥 穿浴袍：站掛勾前（後牆＝背對鏡頭，掛勾被頭擋住）→ 伸手拿（robeGrab 起掛勾空了）→ 轉過來面向鏡頭、浴袍抱在胸前（robeHeld）
     //   → 轉一圈冒星光（sparkle，跟衣櫃換衣服同一套）→ robeSwap 那一下換上浴袍＋浴帽 → 面向鏡頭開心。
     //   脫浴袍＝倒過來：先轉一圈換回原本的衣服 → 抱著浴袍 → 轉身掛回去（robeHang 起掛勾上有）。
@@ -873,6 +875,8 @@
     RF.bathMat = bathMat;
     RF.personBathing = personBathing;
     RF.actionBath = actionBath;
+    // 洗澡這一刻是不是光身體（A.bare 那段）：衣服怎麼脫＝臥室檔 withOutfit 的 'bare'
+    RF.actionBare = function (id, t) { var A = ACTIONS[id]; if (!A || !A.bare) return false; var u = t / A.len; return u >= A.bare[0] && u < A.bare[1]; };
     RF.actionTubPos = actionTubPos;
     RF.actionSink = actionSink;
     RF.actionTowel = actionTowel;

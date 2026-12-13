@@ -1156,8 +1156,9 @@
             }
         }
         // ✨ 換衣服轉圈瞬間：身體周圍冒出幾顆淡金色四角星光
-        if (A.sparkle && u >= A.sparkle[0] && u <= A.sparkle[1]) {
-            var sk = (u - A.sparkle[0]) / (A.sparkle[1] - A.sparkle[0]), sop = Math.sin(Math.PI * sk);
+        var SPK = (A.sparkles || (A.sparkle ? [A.sparkle] : [])).filter(function (w) { return u >= w[0] && u <= w[1]; })[0];   // sparkles＝好幾段（洗澡跳進、跳出各一次）
+        if (SPK) {
+            var sk = (u - SPK[0]) / (SPK[1] - SPK[0]), sop = Math.sin(Math.PI * sk);
             var sp = '<g class="rf-sparkle" opacity="' + _f(0.35 + 0.65 * sop) + '">';
             [[125, 255, 16], [260, 240, 14], [110, 325, 12], [272, 315, 15], [190, 200, 13]].forEach(function (q, qi) {
                 var rr = q[2] * (0.65 + 0.55 * Math.sin(Math.PI * ((sk + qi * 0.17) % 1))), cx = q[0] + (qi % 2 ? 1 : -1) * sk * 14, cy = q[1] - sk * 18;
@@ -1179,6 +1180,14 @@
             svg = /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, dz + '</svg>') : svg + dz;
         }
         // 📱 手機（近手拿著，畫在拳頭上面）＋ 🟪 腿上的粉彩方格馬賽克（坐著才有，顏色慢慢換）
+        // 🟪 光身體（洗澡 A.bare 那段）正面腰上一塊粉彩方格馬賽克：跟上廁所同一套格子和顏色，位置＝嘴往下 mosaicFront
+        if (view === 'front' && A.bare && u >= A.bare[0] && u < A.bare[1]) {
+            var kf = installAction(c, id, {}), pf = M.MOTIONS[kf].at(t), mf = M.mouthAt('front', pf), of = A.mosaicFront || [0, 96];
+            var fx0 = mf.x + of[0], fy0 = mf.y + of[1], fcs = 15, fpal = ['#f9c6d3', '#c9e7d2', '#d8cdf2', '#fbe3a6', '#bfe1f5'], fsh = Math.floor(t * 3), fz = '<g class="rf-mosaic">';
+            for (var fi = 0; fi < 4; fi++) for (var fj = 0; fj < 3; fj++) fz += '<rect x="' + _f(fx0 + (fi - 2) * fcs) + '" y="' + _f(fy0 + (fj - 1.5) * fcs) + '" width="' + fcs + '" height="' + fcs + '" rx="1.6" fill="' + fpal[(fi * 7 + fj * 3 + fsh) % 5] + '" stroke="#ffffff" stroke-width="1.2"/>';
+            fz += '</g>';
+            svg = /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, fz + '</svg>') : svg + fz;
+        }
         if (view === 'side' && (A.phone || A.mosaic)) {
             var add = '', mo2 = null, key2 = installAction(c, id, {}), p2 = M.SIDE_MOTIONS[key2].at(t);
             if (A.phone && u >= A.phone[0] && u <= A.phone[1]) {

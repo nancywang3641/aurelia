@@ -72,7 +72,7 @@
     function filmOf(c, G, q, expr) {
         let m = films.get(c);
         if (!m) { m = new Map(); films.set(c, m); }
-        const key = q.motion + '|' + q.view + '|' + (q.seat ? 1 : 0) + '|' + expr + (q.dec ? '|' + q.dec : '');
+        const key = q.motion + '|' + q.view + '|' + (q.seat ? 1 : 0) + '|' + expr + (q.dec ? '|' + q.dec : '') + (q.wear ? '|' + q.wear : '');
         let f = m.get(key);
         if (!f) {
             let len = 2.4;
@@ -81,21 +81,21 @@
             const cx = q.seat ? G.sitCx : (G.cx[q.view] != null ? G.cx[q.view] : G.cx.front);
             const top = q.seat ? G.sitHip - BOX_H * HIP_AT : G.ground - BOX_H;
             const N = q.fps ? Math.max(FRAMES, Math.round(len * q.fps)) : FRAMES;
-            f = { c, len, n: N, frames: new Array(N).fill(null), next: 0, motion: q.motion, view: q.view, seat: q.seat, expr, dec: q.dec || null,
+            f = { c, len, n: N, frames: new Array(N).fill(null), next: 0, motion: q.motion, view: q.view, seat: q.seat, expr, dec: q.dec || null, wear: q.wear || null,
                 vb: [cx - BOX_W / 2, top, BOX_W, BOX_H].map(v => v.toFixed(1)).join(' ') };
             m.set(key, f);
         }
         return f;
     }
     // 錄好的動作那一段的格子：一格對錄下來的一格（不繞圈），每格自己的面向 → 自己的框
-    function clipFilmOf(c, G, clip, cid, expr) {
+    function clipFilmOf(c, G, clip, cid, expr, wear) {
         let m = films.get(c);
         if (!m) { m = new Map(); films.set(c, m); }
-        const key = 'clip|' + cid + '|' + expr;
+        const key = 'clip|' + cid + '|' + expr + (wear ? '|' + wear : '');
         let f = m.get(key);
         if (!f) {
             const n = clip.seq.length;
-            f = { c, len: clip.len, n, frames: new Array(n).fill(null), hands: new Array(n).fill(null), next: 0, expr, seq: clip.seq,
+            f = { c, len: clip.len, n, frames: new Array(n).fill(null), hands: new Array(n).fill(null), next: 0, expr, seq: clip.seq, wear: wear || null,
                 vbs: clip.seq.map(e => { const cx = G.cx[e.v] != null ? G.cx[e.v] : G.cx.front; return [cx - BOX_W / 2, G.ground - BOX_H, BOX_W, BOX_H].map(v => v.toFixed(1)).join(' '); }) };
             m.set(key, f);
         }
@@ -109,12 +109,14 @@
         }
         const t = i / f.n * f.len;
         // 錄好的動作（clip）：每一格照錄下來的動作名、面向、時間、表情畫，手上道具照錄下來的 decorateFrame 補
-        const e = f.seq && f.seq[i], MV = win.OS_RAW_MOVES;
+        const e = f.seq && f.seq[i], MV = win.OS_RAW_MOVES, RFK = win.ROOM_FURNITURE;
+        // f.wear＝這一圈穿別套（練習室＝'practice' 練習服）：衣櫥畫那一格時暫時換掉衣服，畫完換回（房間的 withOutfit）
+        const inn = (o) => f.wear && RFK && RFK.withOutfit ? RFK.withOutfit(f.c, f.wear, () => f.c.inner(o)) : f.c.inner(o);
         try {
             if (e) {
                 if (!e.m) { f.frames[i] = ''; return; }
                 const key = (e.act && MV && MV.installAction(f.c, e.act, { hand: e.hand })) || e.mo;
-                let inner = f.c.inner({ motion: key, view: e.v, t: e.t, expr: e.ex || f.expr, clock: e.t, blink: e.bl || 0 });
+                let inner = inn({ motion: key, view: e.v, t: e.t, expr: e.ex || f.expr, clock: e.t, blink: e.bl || 0 });
                 if (e.dec && MV && MV.decorateFrame) inner = MV.decorateFrame(f.c, e.dec[0], e.dec[1], inner, e.dec[2], e.dec[3] || undefined);
                 // 坐著（工作台 personSeated）：扶手／桌緣前景層蓋在人上面，前景層上面再補畫手（餐桌：遠手、頭、近手，手往回收 dx）；
                 //   身體那張照工作台先拿掉拳頭（不然收回來的手原位那顆會從桌腳間露出來）
@@ -135,7 +137,7 @@
                 }
                 bakeSv.innerHTML = inner;
             } else {
-                let inner = f.c.inner({ motion: f.motion, view: f.view, t, expr: f.expr, clock: t });
+                let inner = inn({ motion: f.motion, view: f.view, t, expr: f.expr, clock: t });
                 if (f.dec && MV && MV.decorateFrame) inner = MV.decorateFrame(f.c, f.dec, 0, inner, f.view);   // 手上拿的（端盤走路那盤菜）
                 bakeSv.innerHTML = inner;
                 // 跳舞那幾段的腿走動作工坊（legRig 包過的動作名帶 ~leg）：衣櫥畫完、拍成圖之前補畫；bakeSv 有排版，工坊量得到位置
@@ -267,6 +269,8 @@
     //   opts: { level, charOf(member) → Promise<衣櫥角色>, exprOf(member), onEntry(entry), entryOk(entry) → 這個入口要不要做成可點的（沒給＝全部） }
     function create(host, opts) {
         let L = null, level = 0, grid = null, alive = true;
+        // 練習室（不是 MV 片場）大家穿統一練習服；辦公室、宿舍、MV、公演照穿自己的
+        const wearNow = () => level === 'reh' && !opts.mv ? 'practice' : null;
         const box = document.createElement('div');
         box.className = 'rawo';
         box.innerHTML = '<div class="rawo-pan" tabindex="0" role="region" aria-label="辦公室，可以左右拖著看"><div class="rawo-scene"></div></div><div class="rawo-track" hidden><span></span></div>';
@@ -678,7 +682,7 @@
             const el = p.el, clip = p.clip, i = Math.max(0, p.ck), e = clip.seq[i];
             el.style.visibility = e && !e.m ? 'hidden' : '';
             if (!p.c || !p.geo || !e || !e.m) return;
-            const film = clipFilmOf(p.c, p.geo, clip, p.cid, opts.exprOf ? opts.exprOf(p.m) : 'calm');
+            const film = clipFilmOf(p.c, p.geo, clip, p.cid, opts.exprOf ? opts.exprOf(p.m) : 'calm', wearNow());
             if (!film.frames[i]) bakeQueue.add(film);
             let url = film.frames[i];
             for (let j = i - 1; !url && j >= 0; j--) url = film.frames[j];
@@ -760,7 +764,7 @@
                 el.style.top = pct(p.y - (q.seat ? SIT_LIFT : 0) - h * hipAt, CH);
                 if (!p.c || !p.geo) return;
                 // 畫格：同一個動作先烤成一圈 FRAMES 張圖，之後只換圖（大廳 11-23 的教訓：大場景的動作一律烤成格子）
-                const film = filmOf(p.c, p.geo, q, opts.exprOf ? opts.exprOf(p.m) : 'calm');
+                const film = filmOf(p.c, p.geo, Object.assign({}, q, { wear: wearNow() }), opts.exprOf ? opts.exprOf(p.m) : 'calm');
                 const ft = q.t != null ? q.t : now + p.ph;   // 跳舞、走位照拍子給的那一刻
                 const fi = Math.floor(((ft % film.len) + film.len) % film.len / film.len * film.n) % film.n;
                 if (!film.frames[fi]) bakeQueue.add(film);
