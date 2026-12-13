@@ -1386,7 +1386,9 @@
       { id: 8, type: 'diningTable', opt: { at: { x: 0.7, z: 0.95 }, colors: { top: '#c48a5c', leg: WOOD.wood } } },
       { id: 9, type: 'diningChair', parent: 8, opt: { side: 'left' } },
       { id: 10, type: 'diningChair', parent: 8, opt: { side: 'right' } },
-      { id: 11, type: 'dormExit', opt: { to: 'outside' } }
+      { id: 11, type: 'dormExit', opt: { to: 'outside' } },
+      // 垃圾桶：右牆最前面（電視櫃前面那段空牆），在門口地墊旁、不擋從門口進來的路；倒垃圾、掃地、拖地都從這裡開始
+      { id: 12, type: 'trashBin', opt: { place: 'rightWall', along: 2.55 } }
     ];
   }
 

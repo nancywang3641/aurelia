@@ -378,17 +378,18 @@
     }
 
     // ── 🧹 房間的亂（12-13，點子.md C-1）：亂不做成每個人身上的需求條（不然懶鬼也天天掃地），是房間自己的狀態 room.mess：
-    //   { plates 餐桌空盤, dishes 水槽髒碗, trash 垃圾桶幾包, dust 地上髒度 0～100, by 最後弄亂的人 }。呼叫端一間（一個家）存一份，
+    //   { plates 餐桌空盤, dishes 水槽髒碗, trash 垃圾桶幾包, dust 地上髒度 0～100, sinceMop 幾分鐘沒拖地, by 最後弄亂的人 }。呼叫端一間（一個家）存一份，
     //   問 at() 時放進 room.mess（值日的人放 room.duty＝他的 who）；時間走 messTick（照幾個人在）、做完一件事叫 messAfter 記下多了什麼／收掉什麼。
     //   誰會去收：TIDY_PK（完美主義、勤奮、老實高，懶鬼 0.1＝垃圾滿出來照樣躺）×MBTI J 1.3／P 0.85 ×值日（輪到的 3、其他人 0.35）。
-    const MESS = { dustPerHour: 1.0, dustPerPerson: 0.8, trashMax: 6, dishMax: 8 };
+    const MESS = { dustPerHour: 1.0, dustPerPerson: 0.8, trashMax: 6, dishMax: 8, mopEvery: 2880 };   // mopEvery：幾分鐘沒拖地就想拖（有掃地時髒度到不了拖地門檻，拖地改成照天數）
     const TIDY_PK = { perfect: 2.5, diligent: 2, honest: 1.6, timid: 1.1, quirky: 1, chatty: 0.9, showoff: 0.8, nightowl: 0.7, foodie: 0.6, lazy: 0.1 };
     const MESS_MAKE = { eat: { plates: 1 }, cookMeal: { plates: 1, dishes: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewDrink: { dishes: 0.5 } };
-    const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0 }, washDishes: { plates: 0, dishes: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0 } };
-    function newMess() { return { plates: 0, dishes: 0, trash: 0, dust: 0, by: '' }; }
+    const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0 }, washDishes: { plates: 0, dishes: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0, sinceMop: 0 } };
+    function newMess() { return { plates: 0, dishes: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
     function messTick(m, min, n) {
         if (!m || !(min > 0)) return m;
         m.dust = Math.min(100, (+m.dust || 0) + min / 60 * (MESS.dustPerHour + MESS.dustPerPerson * Math.max(0, n || 0)));
+        m.sinceMop = (+m.sinceMop || 0) + min;
         return m;
     }
     // 做完 id 這件事：弄亂的記多少、記是誰；收拾的清掉。回 'made'｜'clean'｜null
@@ -462,7 +463,7 @@
             case 'tidyDishes': { const ms = room && room.mess, k = ms ? (+ms.plates || 0) + (+ms.dishes || 0) : 0; return k >= 1 ? { m: k * 1.5 * _tidy(c, room), why: '碗盤堆著了' } : null; }
             case 'trashOut': { const k = room && room.mess ? +room.mess.trash || 0 : 0; return k >= 2 ? { m: k * 1.5 * _tidy(c, room), why: '垃圾桶滿了' } : null; }
             case 'sweepFloor': { const d = room && room.mess ? +room.mess.dust || 0 : 0; return d >= 40 ? { m: (d - 30) / 12 * _tidy(c, room), why: '地上好髒' } : null; }
-            case 'mopFloor': { const d = room && room.mess ? +room.mess.dust || 0 : 0; return d >= 70 ? { m: (d - 60) / 12 * _tidy(c, room), why: '地板黏黏的' } : null; }
+            case 'mopFloor': { const ms = room && room.mess, d = ms ? +ms.dust || 0 : 0; if (d >= 70) return { m: (d - 60) / 12 * _tidy(c, room), why: '地板黏黏的' }; return ms && (+ms.sinceMop || 0) >= MESS.mopEvery && d >= 15 ? { m: 1.2 * _tidy(c, room), why: '好幾天沒拖地了' } : null; }
             case 'out': {
                 let m = 0, top = null;
                 for (const k of Object.keys(NEED_FIX)) {
