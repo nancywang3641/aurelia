@@ -32,25 +32,58 @@
     const DEMO_COST = 250;
     const STAT_NAME = { vocal: '唱功', dance: '舞技', charm: '魅力' };
 
-    // ── 通告（原型 JOB_TEMPLATES＋設計稿的發件人）。mode：direct 直接接｜audition 公開試鏡｜invite 指名邀請（刷出時才變）
-    //   type 決定卡片小圖：stage 舞台、variety 綜藝訪談、drama 戲劇短片、ad_food 食品、ad_wear 服飾、ad_drink 飲品、fan 粉絲活動
+    // ── 通告（原型 JOB_TEMPLATES＋設計稿的發件人）。mode：direct 直接接｜audition 公開試鏡｜invite 指名邀請（刷出時才變；only＝只會以指名出現）
+    //   type 決定卡片小圖：stage 舞台、variety 綜藝訪談、drama 戲劇短片、ad_food 食品、ad_wear 服飾、ad_drink 飲品、ad_shoot 小業配短影音、ad_brand 品牌推廣、ad_luxury 精品、fan 粉絲活動、mv
     //   scale：街區／城市／頭部
+    //   12-14 擴到 33 種、數字照一套算（JOB_TIER）：門檻粉絲數定檔次，酬勞和粉絲＝那一檔 1 天的量 ×（2 天 3.2、3 天 3.5）×（試鏡 1.1）× 這張的 k；
+    //   sta 是每天扣的體力（1 天 -10～15、2 天合計 -20～25、3 天合計 -35～45）；面試的 pushCost＝酬勞的四成五
+    const JOB_TIER = [[0, 800, 70], [100, 950, 85], [200, 1400, 120], [400, 1700, 150], [600, 2000, 170], [1200, 2600, 220], [2000, 3200, 280], [3500, 4200, 360], [5000, 5200, 450]];
+    const JOB_DAYS = { 1: 1, 2: 3.2, 3: 3.5 }, JOB_STA = { 1: -12, 2: -11, 3: -13 };
+    function J(o) {
+        const t = JOB_TIER.filter(x => o.minFans >= x[0]).pop(), m = JOB_DAYS[o.days] * (o.mode === 'audition' ? 1.1 : 1) * (o.k || 1);
+        const j = Object.assign({ expireW: o.days >= 2 ? 3 : 2, sta: JOB_STA[o.days] }, o, { pay: Math.round(t[1] * m / 50) * 50, fans: Math.round(t[2] * m / 5) * 5 });
+        if (j.mode === 'audition' && j.pushCost == null) j.pushCost = Math.round(j.pay * 0.45 / 50) * 50;
+        delete j.k;
+        return j;
+    }
     const JOBS = [
-        { key: 'cafe',    mode: 'direct',   minStage: 1, minFans: 0,   from: '港邊食堂',         type: 'stage',   scale: '街區', title: '週末駐唱打工',       days: 2, expireW: 2, pay: 1100, fans: 45,  reqStat: 'vocal', reqVal: 20, sta: -12 },
-        { key: 'street',  mode: 'direct',   minStage: 1, minFans: 0,   from: '聲波廢墟',         type: 'stage',   scale: '街區', title: '拼盤夜暖場',         days: 1, expireW: 2, pay: 900,  fans: 95,  reqStat: 'dance', reqVal: 20, sta: -15, note: '同場：渡口頻率' },
-        { key: 'live',    mode: 'direct',   minStage: 1, minFans: 0,   from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '街區', title: '深夜素顏直播',       days: 1, expireW: 2, pay: 650,  fans: 75,  reqStat: 'charm', reqVal: 18, sta: -9 },
-        { key: 'unbox',   mode: 'audition', minStage: 1, minFans: 60,  from: '維斯頓娛樂 VGB',   type: 'variety', scale: '城市', title: '棚錄《練習室開箱》', days: 2, expireW: 3, pay: 2000, fans: 160, reqStat: 'charm', reqVal: 30, sta: -12, pushCost: 1100, q: '導播把燈打到最亮：「三秒內，介紹你們練習室最丟臉的一樣東西。」' },
-        { key: 'photo',   mode: 'audition', minStage: 1, minFans: 0,   from: 'NOVA 百貨環廊',    type: 'ad_wear', scale: '城市', title: '獨立潮牌平面試拍',   days: 2, expireW: 3, pay: 2400, fans: 140, reqStat: 'charm', reqVal: 32, sta: -14, pushCost: 1200, q: '攝影師皺眉：「我們要的是冷感素顏，不要營業假笑，你現場怎麼接？」' },
-        { key: 'drama',   mode: 'audition', minStage: 1, minFans: 80,  from: 'E 區獨立製作',     type: 'drama',   scale: '城市', title: '短劇《末班車》試鏡', days: 3, expireW: 3, pay: 2800, fans: 150, reqStat: 'charm', reqVal: 34, sta: -15, pushCost: 1500, q: '導演遞來一頁劇本：「你錯過末班車，手機剩 3% 電，打給誰？演給我看。」', note: '同場讀本：沈霧' },
-        { key: 'radio',   mode: 'audition', minStage: 1, minFans: 100, from: '深夜音樂電台',     type: 'variety', scale: '城市', title: '電台訪談清唱',       days: 2, expireW: 3, pay: 2600, fans: 170, reqStat: 'vocal', reqVal: 34, sta: -12, pushCost: 1400, q: '主持人突然遞過吉他：「聽說你們不做修音，現場清唱兩句聽聽？」' },
-        { key: 'food',    mode: 'audition', minStage: 2, minFans: 200, from: '埃格蒙德 AGRICORP', type: 'ad_food', scale: '城市', title: '港口早餐短片',       days: 2, expireW: 3, pay: 3600, fans: 220, reqStat: 'charm', reqVal: 36, sta: -12, pushCost: 1800, q: '導演說：「吃第一口飯的表情，要像三天沒回家。」' },
-        { key: 'osign',   mode: 'audition', minStage: 2, minFans: 240, from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '城市', title: '線上視訊簽售',       days: 2, expireW: 3, pay: 3000, fans: 230, reqStat: 'charm', reqVal: 38, sta: -12, pushCost: 1600, q: '主辦方問：「萬一彈幕有人刷你們是維斯頓邊角料，怎麼回？」' },
-        { key: 'drink',   mode: 'audition', minStage: 2, minFans: 300, from: 'NOVA 百貨環廊',    type: 'ad_drink', scale: '城市', title: '週末飲品快閃',      days: 1, expireW: 2, pay: 2200, fans: 260, reqStat: 'dance', reqVal: 38, sta: -14, pushCost: 1300, q: '場方要求：「一邊跳副歌一邊把飲料遞給第一排，不能灑。」' },
-        { key: 'fsign',   mode: 'audition', minStage: 2, minFans: 400, from: '維斯頓娛樂 VGB',   type: 'fan',     scale: '城市', title: '線下見面簽售',       days: 3, expireW: 3, pay: 4800, fans: 390, reqStat: 'dance', reqVal: 44, sta: -18, pushCost: 2200, q: '場地方要求現場先走一段 30 秒高強度副歌驗收體能。' },
-        { key: 'honey',   mode: 'audition', minStage: 3, minFans: 600, from: '維斯頓娛樂 VGB',   type: 'variety', scale: '頭部', title: '蜜露少女幕後綜藝客串', days: 2, expireW: 2, pay: 6200, fans: 520, reqStat: 'vocal', reqVal: 48, sta: -14, pushCost: 3000, q: '蜜露少女的經紀人看著你：「前輩們的節目，不是讓新人來混臉熟的。準備了什麼？」' },
-        { key: 'ccg',     mode: 'audition', minStage: 3, minFans: 700, from: '白家天冠集團 CCG', type: 'stage',   scale: '頭部', title: '幻冠天城開幕夜暖場', days: 3, expireW: 3, pay: 8200, fans: 480, reqStat: 'dance', reqVal: 50, sta: -18, pushCost: 3200, q: '活動總監：「開幕夜只給你們四分鐘，第一個八拍就要讓全場抬頭。」' },
+        // 階段 1（練習生）：各路線的入門、低門檻現金流
+        J({ key: 'cafe',    mode: 'direct',   minStage: 1, minFans: 0,    from: '港邊食堂',           type: 'stage',    scale: '街區', title: '週末駐唱打工',         days: 2, reqStat: 'vocal', reqVal: 20, k: 0.85 }),
+        J({ key: 'street',  mode: 'direct',   minStage: 1, minFans: 0,    from: '聲波廢墟',           type: 'stage',    scale: '街區', title: '拼盤夜暖場',           days: 1, reqStat: 'dance', reqVal: 20, sta: -14, note: '同場：渡口頻率' }),
+        J({ key: 'live',    mode: 'direct',   minStage: 1, minFans: 0,    from: '維斯頓娛樂 VGB',     type: 'fan',      scale: '街區', title: '深夜素顏直播',         days: 1, reqStat: 'charm', reqVal: 18, sta: -10, k: 0.85 }),
+        J({ key: 'quiz',    mode: 'direct',   minStage: 1, minFans: 0,    from: '脈動街街訪頻道',     type: 'variety',  scale: '街區', title: '街訪快問快答',         days: 1, reqStat: 'charm', reqVal: 18, sta: -10 }),
+        J({ key: 'shop',    mode: 'direct',   minStage: 1, minFans: 30,   from: '藝術街區小店聯盟',   type: 'ad_shoot', scale: '街區', title: '在地小店探店短影音',   days: 1, reqStat: 'charm', reqVal: 20, sta: -11, k: 1.1 }),
+        J({ key: 'mall',    mode: 'direct',   minStage: 1, minFans: 60,   from: 'NOVA 百貨環廊',      type: 'stage',    scale: '街區', title: '商場中庭路演',         days: 1, reqStat: 'vocal', reqVal: 22, sta: -14 }),
+        J({ key: 'film',    mode: 'direct',   minStage: 1, minFans: 40,   from: '象牙學園影視社',     type: 'drama',    scale: '街區', title: '學生短片客串',         days: 1, reqStat: 'charm', reqVal: 20, sta: -11 }),
+        J({ key: 'qa',      mode: 'direct',   minStage: 1, minFans: 100,  from: '維斯頓娛樂 VGB',     type: 'fan',      scale: '街區', title: '練舞室限時問答',       days: 1, reqStat: 'charm', reqVal: 22, sta: -10 }),
+        J({ key: 'unbox',   mode: 'audition', minStage: 1, minFans: 60,   from: '維斯頓娛樂 VGB',     type: 'variety',  scale: '城市', title: '棚錄《練習室開箱》',   days: 2, reqStat: 'charm', reqVal: 30, q: '導播把燈打到最亮：「三秒內，介紹你們練習室最丟臉的一樣東西。」' }),
+        J({ key: 'photo',   mode: 'audition', minStage: 1, minFans: 0,    from: 'NOVA 百貨環廊',      type: 'ad_wear',  scale: '城市', title: '獨立潮牌平面試拍',     days: 2, reqStat: 'charm', reqVal: 32, sta: -12, q: '攝影師皺眉：「我們要的是冷感素顏，不要營業假笑，你現場怎麼接？」' }),
+        J({ key: 'drama',   mode: 'audition', minStage: 1, minFans: 80,   from: 'E 區獨立製作',       type: 'drama',    scale: '城市', title: '短劇《末班車》試鏡',   days: 3, reqStat: 'charm', reqVal: 34, q: '導演遞來一頁劇本：「你錯過末班車，手機剩 3% 電，打給誰？演給我看。」', note: '同場讀本：蜜露少女的練習生' }),
+        J({ key: 'radio',   mode: 'audition', minStage: 1, minFans: 100,  from: '深夜音樂電台',       type: 'variety',  scale: '城市', title: '電台訪談清唱',         days: 2, reqStat: 'vocal', reqVal: 34, sta: -10, q: '主持人突然遞過吉他：「聽說你們不做修音，現場清唱兩句聽聽？」' }),
         // 母公司製作人前輩 TRI 的新歌：粉絲給得多；她不收公關費，所以沒有帶資進組
-        { key: 'tri_mv',  mode: 'audition', minStage: 1, minFans: 150, from: 'TRI（VGB 製作人）', type: 'mv',      scale: '城市', title: 'TRI 新歌 MV 伴舞', days: 2, expireW: 2, pay: 2600, fans: 420, reqStat: 'dance', reqVal: 36, sta: -16, npc: 'tri', q: 'TRI 按下播放鍵：「八拍給你。我不缺伴舞，我缺敢看鏡頭的人。」' },
+        J({ key: 'tri_mv',  mode: 'audition', minStage: 1, minFans: 150,  from: 'TRI（VGB 製作人）',  type: 'mv',       scale: '城市', title: 'TRI 新歌 MV 伴舞',     days: 2, reqStat: 'dance', reqVal: 36, npc: 'tri', pushCost: 0, q: 'TRI 按下播放鍵：「八拍給你。我不缺伴舞，我缺敢看鏡頭的人。」' }),
+        // 階段 2（Demo 籌備）：補直接接、中階路線
+        J({ key: 'food',    mode: 'audition', minStage: 2, minFans: 200,  from: '埃格蒙德 AGRICORP',  type: 'ad_food',  scale: '城市', title: '港口早餐短片',         days: 2, reqStat: 'charm', reqVal: 36, q: '導演說：「吃第一口飯的表情，要像三天沒回家。」' }),
+        J({ key: 'dradio',  mode: 'direct',   minStage: 2, minFans: 200,  from: '深夜音樂電台',       type: 'fan',      scale: '城市', title: '出道倒數電台連麥',     days: 1, reqStat: 'vocal', reqVal: 34, sta: -10 }),
+        J({ key: 'webshow', mode: 'audition', minStage: 2, minFans: 220,  from: '娛樂中樞網播平台',   type: 'variety',  scale: '城市', title: '網播新人團綜企劃',     days: 2, reqStat: 'charm', reqVal: 38, q: '企劃組攤開一張白板：「給你們一天，在宿舍裡做一件能拍成一集的事。做什麼？」' }),
+        J({ key: 'osign',   mode: 'audition', minStage: 2, minFans: 240,  from: '維斯頓娛樂 VGB',     type: 'fan',      scale: '城市', title: '線上視訊簽售',         days: 2, reqStat: 'charm', reqVal: 38, sta: -10, q: '主辦方問：「萬一彈幕有人刷你們是維斯頓邊角料，怎麼回？」' }),
+        J({ key: 'campus',  mode: 'direct',   minStage: 2, minFans: 260,  from: '象牙學園學生會',     type: 'stage',    scale: '城市', title: '校園音樂祭暖場',       days: 1, reqStat: 'vocal', reqVal: 36, sta: -14 }),
+        J({ key: 'drink',   mode: 'audition', minStage: 2, minFans: 300,  from: 'NOVA 百貨環廊',      type: 'ad_drink', scale: '城市', title: '週末飲品快閃',         days: 1, reqStat: 'dance', reqVal: 38, sta: -14, q: '場方要求：「一邊跳副歌一邊把飲料遞給第一排，不能灑。」' }),
+        J({ key: 'micro',   mode: 'audition', minStage: 2, minFans: 300,  from: 'E 區獨立製作',       type: 'drama',    scale: '城市', title: '網路微短劇配角',       days: 2, reqStat: 'charm', reqVal: 40, q: '導演只給一句台詞：「同一句『我沒事』，說三種不同的意思。」' }),
+        J({ key: 'catalog', mode: 'direct',   minStage: 2, minFans: 320,  from: 'NOVA 百貨環廊',      type: 'ad_shoot', scale: '城市', title: '平價運動彩妝型錄拍攝', days: 2, reqStat: 'charm', reqVal: 36, sta: -10 }),
+        J({ key: 'fsign',   mode: 'audition', minStage: 2, minFans: 400,  from: '維斯頓娛樂 VGB',     type: 'fan',      scale: '城市', title: '線下見面簽售',         days: 3, reqStat: 'dance', reqVal: 44, q: '場地方要求現場先走一段 30 秒高強度副歌驗收體能。' }),
+        J({ key: 'cameo',   mode: 'audition', minStage: 2, minFans: 450,  from: '維斯頓娛樂 VGB',     type: 'mv',       scale: '城市', title: '蜜露少女新歌 MV 客串', days: 1, reqStat: 'dance', reqVal: 42, sta: -14, q: '蜜露少女的隊長看了你一眼：「鏡頭只會帶到你兩秒。兩秒，讓人記得你。」' }),
+        // 階段 3（出道後）：1000～5000 粉的咖位階梯
+        J({ key: 'honey',   mode: 'audition', minStage: 3, minFans: 600,  from: '維斯頓娛樂 VGB',     type: 'variety',  scale: '頭部', title: '蜜露少女幕後綜藝客串', days: 2, reqStat: 'vocal', reqVal: 48, q: '蜜露少女的經紀人看著你：「前輩們的節目，不是讓新人來混臉熟的。準備了什麼？」' }),
+        J({ key: 'ccg',     mode: 'audition', minStage: 3, minFans: 700,  from: '白家天冠集團 CCG',   type: 'stage',    scale: '頭部', title: '幻冠天城開幕夜暖場',   days: 3, reqStat: 'dance', reqVal: 50, sta: -14, q: '活動總監：「開幕夜只給你們四分鐘，第一個八拍就要讓全場抬頭。」' }),
+        J({ key: 'brand',   mode: 'direct',   minStage: 3, minFans: 1000, from: '白金長廊潮牌選物',   type: 'ad_brand', scale: '城市', title: '潮牌飲品季度推廣',     days: 1, reqStat: 'charm', reqVal: 46, sta: -11 }),
+        J({ key: 'shake',   mode: 'direct',   minStage: 3, minFans: 1200, from: '維斯頓娛樂 VGB',     type: 'fan',      scale: '城市', title: '回歸專場簽售擊掌會',   days: 2, reqStat: 'dance', reqVal: 46, sta: -12 }),
+        J({ key: 'fest',    mode: 'audition', minStage: 3, minFans: 1500, from: '光語廣場夏日音樂節', type: 'stage',    scale: '頭部', title: '大型音樂節舞台',       days: 2, reqStat: 'vocal', reqVal: 52, sta: -12, q: '音樂節的舞監指著空蕩蕩的草地：「下午三點、太陽最大、沒人認識你們。第一首怎麼把人叫過來？」' }),
+        J({ key: 'prime',   mode: 'audition', minStage: 3, minFans: 1800, from: '娛樂中樞電視台',     type: 'variety',  scale: '頭部', title: '黃金檔棚內熱門綜藝',   days: 2, reqStat: 'charm', reqVal: 54, q: '製作人翻著企劃書：「這集的嘉賓都比你們紅。你們要搶哪一段的鏡頭？」' }),
+        J({ key: 'series',  mode: 'audition', minStage: 3, minFans: 2200, from: '日耀尖塔影視',       type: 'drama',    scale: '頭部', title: '懸疑劇重要配角',       days: 3, reqStat: 'charm', reqVal: 56, q: '選角導演關掉燈：「你剛發現最好的朋友就是兇手，他正朝你走過來。不准說話。」' }),
+        J({ key: 'tri_sp',  mode: 'audition', minStage: 3, minFans: 2500, from: 'TRI（VGB 製作人）',  type: 'mv',       scale: '頭部', title: 'TRI 跨刀特別企劃',     days: 2, reqStat: 'vocal', reqVal: 56, npc: 'tri', pushCost: 0, q: 'TRI 把耳機丟過來：「這首我寫給你們的。唱給我聽，唱錯我就收回。」' }),
+        J({ key: 'lux',     mode: 'audition', only: 'invite', minStage: 3, minFans: 3000, from: '黃金層精品廊', type: 'ad_luxury', scale: '頭部', title: '精品雜誌封面合作',   days: 2, reqStat: 'charm', reqVal: 60 }),
+        J({ key: 'award',   mode: 'audition', only: 'invite', minStage: 3, minFans: 4000, from: '白家天冠集團 CCG', type: 'stage', scale: '頭部', title: '年末頒獎典禮合作舞台', days: 3, reqStat: 'dance', reqVal: 64, sta: -15 }),
     ];
     // ── 母公司前輩：製作人 TRI（蜜露少女新人時期的御用製作人）。事件、Demo 指導、MV 通告會出現她
     const TRI = {
@@ -354,20 +387,35 @@
     }
 
     // ── 通告板
+    // 每週 6～7 張（上限 8）：階段 1 直接接 3＋試鏡 2（指名 0～1）、階段 2 直接接 3＋試鏡 3＋指名 1、階段 3 直接接 2＋試鏡 3＋指名 1～2（口碑 70 以上多一張）；
+    //   同類型一週最多 2 張；保底一張 1 天的短通告；門檻接近現在粉絲數的那幾張比較常刷到（越早的越少）
+    const BOARD_MIX = { 1: { direct: 3, audition: 2, invite: 1 }, 2: { direct: 3, audition: 3, invite: 1 }, 3: { direct: 2, audition: 3, invite: 2 } }, BOARD_MIN = 6, BOARD_MAX = 8, TYPE_MAX = 2;
     function refreshJobBoard() {
+        const mix = BOARD_MIX[Math.min(3, Math.max(1, st.stage))];
         const pool = JOBS.filter(j => j.minStage <= st.stage && j.minFans <= st.fans);
-        const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
-        const direct = shuffle(pool.filter(j => j.mode === 'direct'));
-        const aud = shuffle(pool.filter(j => j.mode === 'audition'));
-        const picked = [];
-        const take = (j, extra) => picked.push(Object.assign({ uid: uid('j_') }, j, { doneDays: 0, leftW: j.expireW, failed: false }, extra || {}));
-        direct.slice(0, 2).forEach(j => take(j));
-        aud.slice(0, 2).forEach(j => take(j));
-        // 指名邀請：有人單項 ≥ 32 或粉絲 ≥ 120，七成機會刷出一張（免試、酬勞 +25%）
-        if (st.members.length && (st.fans >= 120 || st.members.some(m => Math.max(m.vocal, m.dance, m.charm) >= 32)) && Math.random() < 0.72) {
-            const star = st.members.slice().sort((a, b) => Math.max(b.vocal, b.dance, b.charm) - Math.max(a.vocal, a.dance, a.charm))[0];
-            const base = aud[2] || aud[3] || direct[2];   // 不拿已經放上板的那幾張，免得同一份工作出現兩次
-            if (base) take(base, { mode: 'invite', inviteFor: star.id, inviteName: star.name, pay: Math.round(base.pay * 1.25), fans: Math.round(base.fans * 1.2), leftW: 2 });
+        const wpick = (list) => list.map(j => [Math.random() * (1 + 2 * Math.min(1, j.minFans / Math.max(200, st.fans))), j]).sort((p, q) => q[0] - p[0]).map(p => p[1]);
+        const picked = [], nType = {};
+        const take = (j, extra) => { picked.push(Object.assign({ uid: uid('j_') }, j, { doneDays: 0, leftW: j.expireW, failed: false }, extra || {})); nType[j.type] = (nType[j.type] || 0) + 1; };
+        const fill = (list, n) => { let k = 0; for (const j of list) { if (k >= n || picked.length >= BOARD_MAX) break; if ((nType[j.type] || 0) >= TYPE_MAX || picked.some(x => x.key === j.key)) continue; take(j); k++; } };
+        const direct = wpick(pool.filter(j => j.mode === 'direct')), aud = wpick(pool.filter(j => j.mode === 'audition' && !j.only));
+        fill(direct, mix.direct);
+        fill(aud, mix.audition);
+        // 保底一張 1 天的（直接接優先）
+        if (!picked.some(x => x.days === 1)) { const one = direct.concat(aud).find(j => j.days === 1 && (nType[j.type] || 0) < TYPE_MAX && !picked.some(x => x.key === j.key)); if (one) take(one); }
+        if (picked.length < BOARD_MIN) fill(direct.concat(aud), BOARD_MIN - picked.length);   // 階段 1 配比只有 5 張：補到 6
+        // 指名邀請：免試、酬勞 +25%；階段 1～2 照舊（有人單項 ≥ 32 或粉絲 ≥ 120，七成機會），階段 3 一張保底、口碑 70 以上兩張；只給指名的那幾張（精品、頒獎）優先
+        const star = st.members.slice().sort((a, b) => Math.max(b.vocal, b.dance, b.charm) - Math.max(a.vocal, a.dance, a.charm))[0];
+        let nInv = 0;
+        if (star) {
+            if (st.stage >= 3) nInv = (st.rep || 0) >= 70 ? mix.invite : 1;
+            else if ((st.fans >= 120 || st.members.some(m => Math.max(m.vocal, m.dance, m.charm) >= 32)) && Math.random() < 0.72) nInv = 1;
+        }
+        const invPool = wpick(pool.filter(j => j.only === 'invite')).concat(aud).filter(j => !picked.some(x => x.key === j.key));
+        for (const base of invPool) {
+            if (nInv <= 0 || picked.length >= BOARD_MAX) break;
+            if ((nType[base.type] || 0) >= TYPE_MAX) continue;
+            take(base, { mode: 'invite', inviteFor: star.id, inviteName: star.name, pay: Math.round(base.pay * 1.25), fans: Math.round(base.fans * 1.2), leftW: 2 });
+            nInv--;
         }
         st.boardJobs = picked;
     }
@@ -831,6 +879,10 @@
         variety: { n: '綜藝粉', route: '綜藝路線' }, drama: { n: '劇粉', route: '演員路線' }, face: { n: '顏粉', route: '代言路線' },
     };
     const PERSONAL_SHARE = 0.6;   // 通告帶來的粉絲裡，算進那個人個人粉的比例
+    // 跑完一場通告的個人粉（12-14）：照現在的階段，1 天 3～5／5～8／8～12，2 天 ×1.5、3 天 ×2（3～5 場同類通告才看得出路線）；
+    //   全團粉絲照舊照通告的 fans 算。以前是那場粉絲的六成（一場就開路線），舊存檔已經漲上去的照現值、不往回扣
+    const JOB_PF = { 1: [3, 5], 2: [5, 8], 3: [8, 12] }, JOB_PF_DAYS = { 1: 1, 2: 1.5, 3: 2 };
+    function jobPersonalFans(job) { const r = JOB_PF[Math.min(3, Math.max(1, st.stage))]; return Math.round(rand(r[0], r[1]) * (JOB_PF_DAYS[job.days] || 1)); }
     const ROUTE_MIN = 30;         // 個人粉滿這麼多才看得出路線
     function fanKindOf(job) {
         if (!job) return 'stage';
@@ -953,7 +1005,7 @@
         });
     }
     function resSince() { return st.resSince || 1; }
-    const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', fan: 'fa-heart', mv: 'fa-music' };
+    const TYPE_ICON = { stage: 'fa-microphone-lines', variety: 'fa-headphones', drama: 'fa-clapperboard', ad_food: 'fa-bowl-rice', ad_wear: 'fa-shirt', ad_drink: 'fa-bottle-water', ad_shoot: 'fa-mobile-screen', ad_brand: 'fa-bag-shopping', ad_luxury: 'fa-gem', fan: 'fa-heart', mv: 'fa-music' };
     // ── 自營企劃：拍物料或開直播，勾幾個人就是幾人企劃（一人＝單人直播、兩人＝雙人直播（帶 CP 話題）、三人以上＝團播）
     //   主要養粉、維持曝光；排進課表時參加的人同一天一起排上，做完就收掉
     const PROJ_KIND = {
@@ -1308,7 +1360,7 @@
                     const perf = m[job.reqStat] >= job.reqVal ? 1.15 : 0.9;
                     const pay = Math.round(job.pay * perf * (job.onBest ? 1.1 : 1)), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
                     st.money += pay; st.fans += fg; rep.earned += pay;
-                    const fk = fanKindOf(job), pf = addFans(m, fk, Math.round(fg * PERSONAL_SHARE));
+                    const fk = fanKindOf(job), pf = addFans(m, fk, jobPersonalFans(job));
                     circleNote({ kind: 'job', who: m.id, fan: fk, text: m.name + '跑完《' + job.title + '》' });
                     { const rr = resOf(m.id); rr.solo++; rr.jobs[fk] = (rr.jobs[fk] || 0) + 1; }
                     rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉，${m.name}的${FAN_KIND[fk].n} +${pf}${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
@@ -1560,7 +1612,7 @@
     // ── 星圈（12-08 起）：全團一個圈＋每人一個圈，照粉絲數排。每個圈的大粉是固定的帳號，各有一個執念（want）；
     //   誰會出現、對這陣子的事開不開心、什麼時候爬牆，都在這裡用規則算。模型只在「刷新星圈」那一通把話寫出來、替新大粉取名字和個性。
     //   這週發生的事記在 circle.feed（通告殺青、直播、Demo、公演、八卦板），刷新時交給模型當材料，刷完清掉已經寫過的
-    const CIRCLE_SLOTS = { group: [200, 800, 2000], member: [40, 160, 400] };   // 粉絲數到這些門檻，圈裡多一個大粉
+    const CIRCLE_SLOTS = { group: [200, 800, 2000], member: [15, 45, 100] };   // 粉絲數到這些門檻，圈裡多一個大粉（個人圈 12-14 照通告個人粉變少一起降）
     const WANTS = {
         stage: '想看他站上舞台、唱跳的現場', solo: '想要他有個人的歌和個人的通告', variety: '想看他多上綜藝、展現個性',
         drama: '想看他演戲', cp: '在嗑他跟某個團員', care: '心疼他，怕公司把他操壞', all: '只想看全團一起的活動',
@@ -1597,7 +1649,8 @@
             let want;
             if (cir.group) want = pick(['all', 'stage', 'cp', 'care'].filter(w => !used.has(w)) .concat(['all']));
             else {
-                const rt = routeOf(m), first = rt ? WANT_OF_KIND[rt.kind] : null;
+                const fk = (m && m.fanKinds) || {}, lead = Object.keys(fk).filter(k => FAN_KIND[k] && fk[k] > 0).sort((x, y) => fk[y] - fk[x])[0];   // 還沒成路線（個人粉 30 以下、15 就有第一個大粉）：照他現在最多的那種粉
+                const rt = routeOf(m), first = rt ? WANT_OF_KIND[rt.kind] : lead ? WANT_OF_KIND[lead] : null;
                 const pool = Object.keys(WANTS).filter(w => w !== 'all' && !used.has(w));
                 want = first && !used.has(first) ? first : pick(pool.length ? pool : ['solo']);
             }
@@ -1974,7 +2027,7 @@
 
     win.OS_RAW = {
         REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief,
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,
         startGame,

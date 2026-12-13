@@ -1428,7 +1428,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     // 開始這週：一人一扇小窗，小人在做今天排的事，中上大字標週幾、一到六一格一格亮過去，底下是這一天的數字變化
     //   小窗背景是阿洛畫的七間（sound-files raw_agency_v1/week_v1/）：照今天做的事挑一間
     const RUN_BG = { vocal: 'vocal', demo: 'vocal', dance: 'dance', charm: 'charm', rest: 'rest', req: 'rest', meet: 'talk' };
-    const JOB_BG = { stage: 'stage', fan: 'stage', variety: 'talk', drama: 'photo', ad_wear: 'photo', ad_food: 'photo', ad_drink: 'photo', mv: 'stage' };
+    const JOB_BG = { stage: 'stage', fan: 'stage', variety: 'talk', drama: 'photo', ad_wear: 'photo', ad_food: 'photo', ad_drink: 'photo', ad_shoot: 'photo', ad_brand: 'photo', ad_luxury: 'photo', mv: 'stage' };
     function runBg(m, d) {
         const r = R(), st = r.get(), sid = m.sched[d], info = r.slotInfo(sid);
         if (/休養|休息|自習/.test(m.doing || '')) return 'rest';
@@ -1570,7 +1570,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     function pxbFoot() { const st = R().get(), day = ui.running && ui.day >= 0 ? `週${R().DAYS[ui.day]}` : '週日'; return { name: '素顏企劃 RAW', mid: `第 ${st.week} 週・${day}`, end: 'X +0.0 Z 15.6' }; }
 
     // 通告卡的封面：阿洛的六格拼圖（舞台、棚內耳機、場記板、衣架、米飯、汽水瓶），直播用耳機、簽售和 MV 用舞台
-    const COVER = { stage: 'stage', variety: 'variety', drama: 'drama', ad_wear: 'wear', ad_food: 'food', ad_drink: 'drink', mv: 'stage' };
+    const COVER = { stage: 'stage', variety: 'variety', drama: 'drama', ad_wear: 'wear', ad_food: 'food', ad_drink: 'drink', ad_shoot: 'food', ad_brand: 'drink', ad_luxury: 'wear', mv: 'stage' };   // 新的三種廣告借最像的那張
     const coverOf = (j) => j.type === 'fan' ? (j.key === 'live' ? 'variety' : 'stage') : (COVER[j.type] || 'stage');
     // 通告抽屜
     const SCALE_TAG = { '街區': '街區', '城市': '城市', '頭部': '頭部檔期' };
