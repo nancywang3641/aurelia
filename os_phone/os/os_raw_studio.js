@@ -176,9 +176,26 @@
     // 唱歌走哪台（設置 → AI 模型 → 音樂生成「錄音室唱歌」）：'fal'＝fal 上的 Lyria；'suno:<住戶 id>'＝交給宿舍那位住戶用 Suno 的 MCP 錄
     const ENGINE_KEY = 'aurelia_demo_engine';
     function engine() { const v = String(localStorage.getItem(ENGINE_KEY) || 'fal'); const m = /^suno:([A-Za-z0-9_-]{1,64})$/.exec(v); return m ? { kind: 'suno', rid: m[1] } : { kind: 'fal' }; }
+    // 假回覆測試開著：不叫 fal、不交給住戶（Suno），從圖庫兩首做好的歌挑一首當成生好的歌交回（錄音室、CD 盒、MV、編舞照真的歌放）；
+    //   這首有自己的詞又還沒有時間軸的，照歌詞行把整首長度平均分，歌詞跟得上。圖庫拿不到才退回幾秒假音
+    const MOCK_SONGS = ['flip_table.mp3', 'stay_lazy.mp3'].map(f => 'https://raw.githubusercontent.com/nancywang3641/sound-files/f4824e6ae59e48ab3cb532304da7dafede2cdc3d/aseets/mock_songs_v1/' + f);
+    const blobSecs = (blob) => new Promise((res) => {
+        const u = URL.createObjectURL(blob), a = new Audio(), done = (v) => { clearTimeout(t); URL.revokeObjectURL(u); res(v); };
+        const t = setTimeout(() => done(0), 5000);
+        a.preload = 'metadata'; a.onloadedmetadata = () => done(isFinite(a.duration) ? a.duration : 0); a.onerror = () => done(0); a.src = u;
+    });
+    const evenTimes = (n, secs) => { const d = (secs || 180) / Math.max(1, n); return Array.from({ length: n }, (_, i) => Math.round(i * d * 100) / 100); };
+    async function mockSing(K, song) {
+        const url = MOCK_SONGS[Math.floor(Math.random() * MOCK_SONGS.length)];
+        let blob = null;
+        try { const r = await fetch(url, { credentials: 'omit' }); blob = r.ok ? await r.blob() : null; } catch (e) { blob = null; }
+        if (!blob || !blob.size) { blob = K.audioBlob(4); return { blob, url: URL.createObjectURL(blob) }; }
+        if (song && song.lyrics && !song.times) song.times = evenTimes(lineArr(song.lyrics).length, await blobSecs(blob));
+        return { blob, url };
+    }
     async function sing(prompt, alive, song) {
         const K = MOCK();
-        if (K) { const blob = K.audioBlob(4); return { blob, url: URL.createObjectURL(blob) }; }
+        if (K) return mockSing(K, song);
         const E = engine();
         if (E.kind === 'suno') return sunoSing(E.rid, prompt, song, alive);
         const M = MUSIC();
@@ -460,7 +477,7 @@
     async function listen(r, blob, lang, alive) {
         const input = { task: 'transcribe', chunk_level: 'segment' };
         if (lang === 'ko' || lang === 'en') input.language = lang;   // 韓英摻讓它自己聽是哪種
-        if (MOCK()) return { lines: ['[Verse 1]', '假歌詞第一句', '假歌詞第二句', '[Chorus]', '假副歌第一句', '假副歌第二句'], times: null };   // 測試模式不叫聽寫，給幾行假字讓後面「歌詞意思」那通接得下去
+        if (MOCK()) { const lines = ['[Verse 1]', '假歌詞第一句', '假歌詞第二句', '[Chorus]', '假副歌第一句', '假副歌第二句']; return { lines, times: blob ? evenTimes(lines.length, await blobSecs(blob)) : null }; }   // 測試模式不叫聽寫，給幾行假字讓後面「歌詞意思」那通接得下去
         const M = MUSIC();
         if (!M) throw new Error('nokey');
         const tryIt = (src) => M.hear(Object.assign({ audio_url: src }, input), alive);

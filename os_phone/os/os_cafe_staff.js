@@ -366,7 +366,9 @@
     }
 
     // ── Jev 出題：一位客人一題，一通（最多 10 位）；沒鑰匙或失敗＝本地擲骰 ──
+    const _mockOn = () => { const K = _g('OS_MOCK'); return !!(K && K.on && K.on()); };   // 假回覆測試開著：不打外部接口、不交給宿舍住戶
     async function _jevAsk(body) {
+        if (_mockOn()) return null;   // 走本地擲骰
         const J = _g('OS_JEV_CONN');
         const c = J && J.get ? J.get() : {};
         let last = '';
@@ -449,7 +451,7 @@
     }
     const _cfg = { CALL_TIMEOUT: 180000, DORM_TIMEOUT: 480000 };   // 模型三分鐘不回＝這班沒上成（不然整個分頁永遠卡在「上班中」）；宿舍住戶經過橋比較慢，給八分鐘
     function _call(who, msgs) {
-        if (who.dorm) {
+        if (who.dorm && !_mockOn()) {   // 假回覆開著改走下面 OS_API.chat，由自動骰回值班格式
             const CT = _g('ClaudeTerminal');
             if (!CT || !CT.sendAs) return Promise.reject(new Error('宿舍還沒載入'));
             const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;

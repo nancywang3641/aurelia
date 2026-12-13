@@ -649,8 +649,11 @@ const VN_TTS = {
         }
     },
 
+    _mockOn() { try { const K = (window.parent || window).OS_MOCK; return !!(K && K.on && K.on()); } catch (e) { return false; } },
+
     // ── 播放入口 ────────────────────────────────────────────────────────
     async play(charName, rawText, emotion, typeHint) {
+        if (this._mockOn()) return;   // 假回覆測試開著：不打本機語音服務
         if (!this.config.enabled) return;
         const model = this._resolveModel(charName, typeHint);
         if (!model) return;
@@ -679,6 +682,7 @@ const VN_TTS = {
 
     // ── 系統語音播放入口 ────────────────────────────────────────────────
     async playSystem(sysName, rawText, emotion) {
+        if (this._mockOn()) return;   // 假回覆測試開著：不打本機語音服務
         if (!this.config.enabled) return;
         const model = this._resolveSystemModel(sysName);
         if (!model) return;
@@ -691,6 +695,7 @@ const VN_TTS = {
     // ── 旁白語音播放入口 ─────────────────────────────────────────────────
     //   IndexTTS / Kokoro 開了優先（獨立小服務、不碰 SoVITS GPU 佇列）；否則退 SoVITS 旁白音色（指派了才念）
     async playNarration(rawText, emotion) {
+        if (this._mockOn()) return;   // 假回覆測試開著：不打本機語音服務
         // 🚨 IndexTTS 旁白只在引擎是 IndexTTS 時才算數：本機二選一，服務換成 SoVITS 之後
         //    這條還開著的話，旁白會繼續去打 8881（Kokoro／MiniMax 是另外的服務，不受影響）。
         const ic = this.config.narratorIndex || {};
@@ -886,6 +891,7 @@ const VN_TTS = {
 
     // ── 預生成佇列（串行，非串流，只建快取）────────────────────────────
     prewarm(lines) {
+        if (this._mockOn()) return;   // 假回覆測試開著：不打本機語音服務
         if (!this.config.enabled) return;
         for (const { charName, text, emotion, typeHint } of lines) {
             const model = this._resolveModel(charName, typeHint);

@@ -187,6 +187,7 @@
     // 她要離開了：把接下來該開口的人連同那一包預約到伺服器
     async function scheduleAhead() {
         const R = win.OS_RELAY;
+        { const K = win.OS_MOCK; if (K && K.on && K.on()) return 0; }   // 假回覆測試開著：不把真的連線預約到伺服器（那邊會真的叫模型）
         if (!R || !R.enabled()) return 0;
         const chats = _chats();
         const now = Date.now();

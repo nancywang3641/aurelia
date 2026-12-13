@@ -100,6 +100,7 @@
 
     // 抽離 API 呼叫，供 play() 與 prefetch 共用；回傳 Blob（不是 URL）
     async function _callTtsApi(textForTts, voiceId, options, cfg) {
+        const _MK = win.OS_MOCK; if (_MK && _MK.on && _MK.on()) return _MK.audioBlob(1);   // 假回覆測試開著：不叫接口，回一秒假音
         const baseUrl = cfg.provider === 'io'
             ? 'https://api.minimax.io'
             : 'https://api.minimaxi.com';

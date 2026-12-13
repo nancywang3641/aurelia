@@ -972,7 +972,13 @@ ${withPrev.join('\n')}
             const lines = String(cur.content);
             const re = /【配角近況】[\s\S]*?(?=\n【|$)/;
             const next = re.test(lines) ? lines.replace(re, '【配角近況】\n' + body + '\n') : lines.trimEnd() + '\n\n【配角近況】\n' + body;
-            await win.OS_DB.saveTavernSummary(chatId, Object.assign({}, cur, { content: next }));
+            // 網頁版的大總結在 vn_grand_summaries（_loadTavernSummary 讀的是最新那版），寫回同一筆；寫 tavern_summary 會寫到讀不到的地方
+            if (_isStandalone()) {
+                const list = (await win.OS_DB.getGrandSummaries(chatId)) || [];
+                const latest = list.length ? list.reduce((a, b) => ((a.count || 0) >= (b.count || 0) ? a : b)) : null;
+                if (!latest) return false;
+                await win.OS_DB.saveGrandSummary(Object.assign({}, latest, { content: next }));
+            } else await win.OS_DB.saveTavernSummary(chatId, Object.assign({}, cur, { content: next }));
             try { win.OS_SUMMARY_INJECT?.invalidate?.(chatId); } catch (e) {}
             console.log('👥 [大總結] 配角近況寫好了（' + rows.length + ' 人）');
             return true;

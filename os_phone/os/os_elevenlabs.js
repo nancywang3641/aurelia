@@ -83,6 +83,7 @@
     }
 
     async function callTts(fullText, voiceId, cfg) {
+        const _MK = win.OS_MOCK; if (_MK && _MK.on && _MK.on()) return _MK.audioBlob(1);   // 假回覆測試開著：不叫接口，回一秒假音
         const res = await fetch(`${API}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
             method: 'POST',
             headers: { 'xi-api-key': cfg.apiKey, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
@@ -100,6 +101,7 @@
     //   o.duration＝秒數（0.5～30，不給讓它自己決定）、o.influence＝多照字面（0～1）、o.loop＝做成能無縫接回開頭的循環。
     //   目前只給借接口（os_keyrun.js 的 sfx）用；跟念台詞同一把金鑰。
     async function callSfx(text, o, cfg) {
+        const _MK = win.OS_MOCK; if (_MK && _MK.on && _MK.on()) return _MK.audioBlob(1);   // 假回覆測試開著：不叫接口，回一秒假音
         const body = { text: text, model_id: 'eleven_text_to_sound_v2' };
         if (o.duration != null) body.duration_seconds = o.duration;
         if (o.influence != null) body.prompt_influence = o.influence;

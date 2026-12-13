@@ -304,6 +304,7 @@
         return new Blob([arr], { type: m[1] });
     }
     async function _capiEdit(node, prompt, refDataUrls, size) {
+        { const K = win.OS_MOCK; if (K && K.on && K.on()) return K.img('房間'); }   // 假回覆測試開著：不叫生圖接口（這條自己 fetch，不經 OS_IMAGE_MANAGER）
         if (!node || !node.url) throw new Error('房間用的自訂接口還沒填網址，先到設置的圖片頁填好。');
         try { win.OS_USAGE && win.OS_USAGE.note({ source: 'custom_api', type: 'room' }); } catch (e) {}
         const b = String(node.url).trim().replace(/\/+$/, '');

@@ -498,7 +498,7 @@ status = "正常"`;
                         worldTitle: keyword || '自訂世界',
                         worldDesc:  desc.replace(/<[^>]*>/g, '').trim() + (loreBlock ? loreBlock.slice(0, 500) : ''),
                         variables,
-                        callApi: (k, m) => window.OS_API_ENGINE?.generateText?.(k, m)
+                        callApi: (k, m) => window.OS_API_ENGINE?.generateText?.(k, m, { task: 'avs_design' })   // 跟規則窗口同一件事：帶 task 才進得了任務分流和假回覆
                     });
                 }
                 // 把 worldId 記下來，等下建世界物件時用

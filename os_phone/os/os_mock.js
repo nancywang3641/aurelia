@@ -17,8 +17,9 @@
     // 內建文本包（os_mock_packs.js 有七十多 KB，加上 os_mock_packs_lobby.js）只有選「自動骰」才載（照這支自己的網址找隔壁那幾支，酒館和網頁版都對）
     const SELF_SRC = (() => { try { const c = document.currentScript; return c && c.src ? c.src : ''; } catch (e) { return ''; } })();
     let _packsP = null;
-    // 內建包一支檔一包：素顏企劃（raw）、大廳對話和地圖探索（lobby）
-    const BUILTIN_FILES = [['raw', 'os_mock_packs.js'], ['lobby', 'os_mock_packs_lobby.js']];
+    // 內建包一支檔一包：素顏企劃（raw）、大廳對話和地圖探索（lobby）、劇情（story）、手機（phone）、大廳與世界（world）、經營與世界門（biz）
+    const BUILTIN_FILES = [['raw', 'os_mock_packs.js'], ['lobby', 'os_mock_packs_lobby.js'], ['story', 'os_mock_packs_story.js'],
+        ['phone', 'os_mock_packs_phone.js'], ['world', 'os_mock_packs_world.js'], ['biz', 'os_mock_packs_biz.js']];
     function ensurePacks() {
         if (_packsP) return _packsP;
         const have = (id) => !!(win.OS_MOCK_PACKS && win.OS_MOCK_PACKS.some(p => p && p.id === id));

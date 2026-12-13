@@ -115,12 +115,16 @@
     function canHear() { const c = conn(); const P = providerOf(c.provider); return !!(P && P.hear && c.apiKey); }
 
     // 生一首：回 { url }（音檔網址，呼叫端自己抓下來存）。沒金鑰丟 'nokey'，呼叫端停了（alive() 變 false）丟 'closed'
+    // 假回覆測試開著：不叫接口，生歌回一段假音、聽寫回幾行假字（照 fal whisper 的樣子）
+    const _mock = () => { const K = win.OS_MOCK; return K && K.on && K.on() ? K : null; };
     async function sing(prompt, alive) {
+        const K = _mock(); if (K) return { url: URL.createObjectURL(K.audioBlob(6)) };
         const c = conn(), P = providerOf(c.provider);
         if (!P || !c.apiKey) throw new Error('nokey');
         return P.sing(c, prompt, alive || (() => true));
     }
     async function hear(input, alive) {
+        if (_mock()) return { text: '（測試回覆）假歌詞第一句 假歌詞第二句', chunks: [{ text: '（測試回覆）假歌詞第一句', timestamp: [0, 2] }, { text: '假歌詞第二句', timestamp: [2, 4] }] };
         const c = conn(), P = providerOf(c.provider);
         if (!P || !c.apiKey) throw new Error('nokey');
         if (!P.hear) throw new Error('現在用的這家不支援聽寫。');
