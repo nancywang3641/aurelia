@@ -147,10 +147,33 @@
                     imageUrl: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/location_img/landmarks_v1/D_Ivory_High_School.webp',
                     desc: '象牙小學到高中一條龍，加上皇家藝術學院，年學費三十到五十萬。豪門子弟的學校，家長日比董事會還政治。',
                     regulars: ['陸鳴野', '盧卡斯·貝爾德（畢業生）', '白星澤（畢業生）'] },
-                'Manor_District': { sceneId: 'D_Manor_District', name: '十家老宅', icon: 'chess-rook', shortName: '老宅', className: 'facility-manor-district', characters: [],
-                    imageUrl: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/location_img/landmarks_v1/D_Manor_District.webp',
-                    desc: '十家的老宅都在 D 區山上：主府、堡苑、光府、石堡、清館、舞館、雲頂府、雲府等。家宴、回家、聯姻、族會全在這裡發生；沒 D 區 ID 連門口的路都進不去。',
-                    regulars: ['十家全員'] },
+                'Lorde_Manor': { sceneId: 'D_Lorde_Manor', name: '洛爾德主府', icon: 'landmark', shortName: '主府', className: 'facility-manor', characters: [],
+                    desc: 'D 區正中、最高那一階的一大塊地。灰藍石板頂的長翼大宅，正面一排白柱廊，往下一層層的階梯花園、中軸一條水道。家宴、族會在這裡。',
+                    regulars: ['洛爾德家'] },
+                'Carlisle_Keep': { sceneId: 'D_Carlisle_Keep', name: '卡萊爾堡苑', icon: 'chess-rook', shortName: '堡苑', className: 'facility-manor', characters: [],
+                    desc: 'D 區東邊。灰花崗岩的口字祖宅、兩座有城垛的方塔，前面一大片剪平的草坪、兩排直直的柏樹。',
+                    regulars: ['卡萊爾家'] },
+                'Lancaster_Lumen': { sceneId: 'D_Lancaster_Lumen', name: '蘭開斯特光府', icon: 'solar-panel', shortName: '光府', className: 'facility-manor', characters: [],
+                    desc: 'D 區西邊山脊最邊，一角懸出坡外。整片金框太陽能玻璃的大廳、旁邊一座車庫，草地上一條小賽道。',
+                    regulars: ['蘭開斯特家'] },
+                'Ktros_Stronghold': { sceneId: 'D_Ktros_Stronghold', name: '克特羅斯石堡', icon: 'dungeon', shortName: '石堡', className: 'facility-manor', characters: [],
+                    desc: 'D 區北邊、貼著海崖。黑色玄武岩的厚牆石堡、三座細尖塔，四周密林，山腳一座小碼頭。',
+                    regulars: ['克特羅斯家'] },
+                'Baird_Clearhall': { sceneId: 'D_Baird_Clearhall', name: '貝爾德清館', icon: 'cube', shortName: '清館', className: 'facility-manor', characters: [],
+                    desc: 'D 區南邊。幾棟白色平頂小屋圍成田字，每個小中庭一棵大樹，正中一棟沒有窗的白盒子。',
+                    regulars: ['貝爾德家'] },
+                'Weston_Dancehall': { sceneId: 'D_Weston_Dancehall', name: '維斯頓舞館', icon: 'masks-theater', shortName: '舞館', className: 'facility-manor', characters: [],
+                    desc: 'D 區藝文那一帶。奶油白金邊的圓弧形正面、正門大階梯，前面噴泉、雕像、宴會草坪；晚上整棟打亮。',
+                    regulars: ['維斯頓家'] },
+                'Bai_Cloudtop': { sceneId: 'D_Bai_Cloudtop', name: '白家雲頂府', icon: 'cloud', shortName: '雲頂府', className: 'facility-manor', characters: [],
+                    desc: 'D 區東南、看得到天城那一側。下面是中式方院（錦鯉池、月洞門），上面玻璃盒一層層疊高，頂上一個懸浮接駁台。',
+                    regulars: ['白家'] },
+                'Yun_Courtyard': { sceneId: 'D_Yun_Courtyard', name: '雲家雲府', icon: 'tree', shortName: '雲府', className: 'facility-manor', characters: [],
+                    desc: 'D 區藝文那一帶，九家裡最小最矮的一塊。灰瓦鑊耳山牆的低矮合院，院子正中一棵特別大的老樹，旁邊一間鑑定展廳。',
+                    regulars: ['雲家'] },
+                'Lin_Manor': { sceneId: 'D_Lin_Manor', name: '林家老宅', icon: 'house-chimney', shortName: '林宅', className: 'facility-manor', characters: [],
+                    desc: 'D 區靠 C 區那一側。紅磚紅瓦的長方大洋樓、中間一個天井、一樓一圈拱廊，院子修得整整齊齊。',
+                    regulars: ['林家'] },
             }
         },
         'E': {
@@ -254,8 +277,16 @@
     };
 
     // 掛載到全局
+    // 拆掉、改名的地點：舊存檔（委託、排程、事件）裡的 sceneId／設施鍵照這張換成現在的
+    const LEGACY = {
+        scene: { 'D_Manor_District': 'D_Lorde_Manor' },
+        key: { 'D|Manor_District': 'Lorde_Manor' },
+    };
+
     window.AUREALIS_DATA = {
         zones: AUREALIS_DB,
+        legacyScene: id => LEGACY.scene[id] || id,
+        legacyKey: (zoneId, key) => LEGACY.key[zoneId + '|' + key] || key,
 
         // 獲取指定區域的數據
         getZone: function(zoneId) {

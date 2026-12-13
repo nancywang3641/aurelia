@@ -22,6 +22,8 @@
 
     // 統一從 WORLD_RUNTIME 取資料（容器內已包奧瑞亞當預設世界）
     const WORLD = () => win.WORLD_RUNTIME;
+    // 拆掉、改名的地點（舊存檔裡的 sceneId）換成現在的（map_data 的 LEGACY）
+    const _legacy = id => { const A = win.AUREALIS_DATA || window.AUREALIS_DATA; return id && A && A.legacyScene ? A.legacyScene(id) : id; };
 
     // === 0. 任務模板庫 (AI 演出的劇本種子) ===
     const MISSION_TEMPLATES = [
@@ -361,7 +363,7 @@ ${facilityText}
 
                 // 🔥 將事件根據 sceneId 精確分配到設施
                 events.forEach((event, i) => {
-                    const sceneId = event.sceneId;
+                    const sceneId = _legacy(event.sceneId);
                     if (!sceneId) return;
                     
                     let foundZone = null;
@@ -421,7 +423,7 @@ ${facilityText}
                 // 失敗時使用後備模板
                 const events = generateFallbackEvents(zoneIds);
                 events.forEach((event, i) => {
-                    const sceneId = event.sceneId;
+                    const sceneId = _legacy(event.sceneId);
                     if (!sceneId) return;
                     
                     let foundZone = null;
@@ -1501,7 +1503,7 @@ ${facilityText}
         }
         const locName = (locId) => {
             if (!locId || locId === 'Home') return '家';
-            return facMap[locId] || locId;
+            return facMap[locId] || facMap[_legacy(locId)] || locId;
         };
 
         const tabsHtml = periods.map(p => {
@@ -1526,7 +1528,7 @@ ${facilityText}
                     const loc = s.location_id === 'Home' ? '家'
                         : (s.location_id && s.location_id.startsWith('DYNAMIC:'))
                             ? `<i class="fa-solid fa-hurricane"></i> ${_h(s.location_id.substring(8))}（地圖外）`
-                            : _h(facMap[s.location_id] || s.location_id);
+                            : _h(facMap[s.location_id] || facMap[_legacy(s.location_id)] || s.location_id);
                     const until = s.until_period ? `· 直到 ${_h(s.until_period)}` : '';
                     return `<div style="border-left:2px solid #ff8c42; padding:4px 0 4px 8px; margin-bottom:4px;">
                         <div style="font-size:11px;"><span style="color:#ffaa50; font-weight:bold;">${_h(name)}</span>
@@ -2196,7 +2198,10 @@ ${facilityText}
         try {
             const d = win.OS_DB;
             const v = (d && d.getAppData) ? await d.getAppData(MISSION_APP, MISSION_KEY, _missionScope()) : null;
-            return Array.isArray(v) ? v : [];
+            if (!Array.isArray(v)) return [];
+            const A = win.AUREALIS_DATA || window.AUREALIS_DATA;
+            v.forEach(r => { if (!r) return; if (r.sceneId) r.sceneId = _legacy(r.sceneId); if (r.facKey && r.zoneId && A && A.legacyKey) r.facKey = A.legacyKey(r.zoneId, r.facKey); });
+            return v;
         } catch (e) { return []; }
     }
     async function _missionSave(list) {

@@ -51,12 +51,25 @@
 
     // ── 設施放哪一格（積木）：存過的照舊 → 有座標的（舊圖的圖釘）放最近的空格 → 都沒有的（新長出來的）照名字挑一格空的
     //   有座標的一律先放，新的才不會搶走舊設施原本那一格
-    function place(facs, cells, saved) {
+    //   fixed（{ 鍵: { fix:[x,y], span } }）：指定放哪的先放（span 2＝連右邊那格一起佔），存過的格子被佔走的改放那格附近；spans 記佔兩格的第二格
+    function place(facs, cells, saved, fixed, spans) {
         const out = {}, used = new Set();
         const cx = c => (c.x0 + c.x1) / 2 / VW, cy = c => (c.y0 + c.y1) / 2 / VH;
-        facs.forEach(f => { const s = saved && saved[f.key]; if (s && cells.some(c => c.id === s) && !used.has(s)) { out[f.key] = s; used.add(s); } });
+        const byId = id => cells.find(c => c.id === id), right = c => cells.find(n => n.j === c.j && n.i === c.i + 1);
+        if (fixed) facs.forEach(f => {
+            const fx = fixed[f.key]; if (!fx) return;
+            const ok = c => !used.has(c.id) && (fx.span !== 2 || (right(c) && !used.has(right(c).id)));
+            const dd = c => Math.hypot(cx(c) + (fx.span === 2 ? (c.x1 - c.x0) / 2 / VW : 0) - fx.fix[0], cy(c) - fx.fix[1]);
+            const c = cells.filter(ok).sort((a, b) => dd(a) - dd(b))[0];
+            if (!c) return;
+            out[f.key] = c.id; used.add(c.id);
+            if (fx.span === 2) { const n = right(c); used.add(n.id); if (spans) spans[f.key] = n.id; }
+        });
+        const moved = [];
+        facs.forEach(f => { if (out[f.key]) return; const s = saved && saved[f.key]; if (s && byId(s)) { if (!used.has(s)) { out[f.key] = s; used.add(s); } else moved.push([f, byId(s)]); } });
         const nearest = (x, y) => cells.filter(c => !used.has(c.id)).sort((a, b) => Math.hypot(cx(a) - x, cy(a) - y) - Math.hypot(cx(b) - x, cy(b) - y))[0];
         const put = (f, x, y) => { const c = nearest(x, y); if (c) { out[f.key] = c.id; used.add(c.id); } };
+        moved.forEach(([f, c]) => put(f, cx(c), cy(c)));
         facs.forEach(f => { if (!out[f.key] && f.x != null && f.y != null) put(f, f.x, f.y); });
         facs.forEach(f => { if (out[f.key]) return; const r = rngOf(hashStr('pos|' + f.key)); put(f, 0.15 + r() * 0.7, 0.15 + r() * 0.7); });
         return out;
@@ -241,20 +254,25 @@
         const rng = rngOf(hashStr(seed));
         const facs = zone.facilities || [];
         const g = grid(rng, facs.length, T.water);
-        const at = place(facs, g.cells, opt.saved);
+        const spans = {};
+        const at = place(facs, g.cells, opt.saved, opt.fixed, spans);
         const byCell = {}; Object.keys(at).forEach(k => { byCell[at[k]] = k; });
         // 兩格都是一般民房的，有些併成一大塊（左右併），街廓才不會每塊一樣大
         const cellAt = (i, j) => g.cells[j * g.nx + i];
         const merged = new Set();
         const blocks = [];
+        const spanOf = {}; Object.keys(spans).forEach(k2 => { spanOf[at[k2]] = spans[k2]; });
+        const spanned = new Set(Object.values(spans));
         for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
             const c = cellAt(i, j);
             if (merged.has(c.id)) continue;
             const n = i + 1 < g.nx ? cellAt(i + 1, j) : null;
+            if (n && spanOf[c.id] === n.id) { merged.add(n.id); blocks.push({ id: c.id, x0: c.x0, x1: n.x1, y0: c.y0, y1: c.y1, join: i }); continue; }
+            if (n && spanned.has(n.id)) { blocks.push(c); continue; }
             if (n && !byCell[c.id] && !byCell[n.id] && rng() < 0.45) { merged.add(n.id); blocks.push({ id: c.id, x0: c.x0, x1: n.x1, y0: c.y0, y1: c.y1, join: i }); }
             else blocks.push(c);
         }
-        return { T, seed, rng, facs, g, at, byCell, cellAt, merged, blocks };
+        return { T, seed, rng, facs, g, at, byCell, cellAt, merged, blocks, spans };
     }
     function paintZone(zone, opt) {
         opt = opt || {};

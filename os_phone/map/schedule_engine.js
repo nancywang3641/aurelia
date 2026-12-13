@@ -403,7 +403,8 @@ ${facilityText}
         names.forEach(name => {
             const act = getCurrentActivity(name, time);
             if (!act) return;
-            if (act.location_id === sceneId || act.location_id === facSceneId) {
+            const A = win.AUREALIS_DATA || window.AUREALIS_DATA, loc = A && A.legacyScene ? A.legacyScene(act.location_id) : act.location_id;   // 舊存檔的地點換成現在的
+            if (loc === sceneId || loc === facSceneId) {
                 hits.push({
                     name,
                     role: '',
