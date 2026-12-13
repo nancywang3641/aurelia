@@ -64,7 +64,7 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -104,7 +104,11 @@
             toiletLazy: { name: '上完不沖不洗手', furn: 'toilet', kind: 'toiletLazy', base: 2.5, dur: 4, fx: { bladder: -100 }, fixes: 'bladder',
                 pers: { lazy: 4, nightowl: 2, quirky: 1.5, chatty: 1.2, honest: 0.4, timid: 0.5, diligent: 0.2, perfect: 0.05 },
                 when: { need: 'bladder', min: 45 } },
-        }, mbti: { P: { cookMealLazy: 2.5, toiletLazy: 2.5 }, J: { cookMealLazy: 0.3, toiletLazy: 0.3 } } });
+            // 12 洗臉（隔壁 face，跟洗手同一個站位，洗完照洗手那樣走去擦）：刷完牙接著洗（早上起床、睡前那兩次都是）；懶散、P 型常刷完就走
+            washFace: { name: '洗臉', furn: 'bathSink', kind: 'face', cat: 'W', base: 8, dur: 3, fx: { dirty: -5 },
+                pers: { lazy: 0.2, nightowl: 0.5, perfect: 1.5, diligent: 1.3 },
+                when: { after: ['brush'] } },
+        }, mbti: { P: { cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5 }, J: { cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3 } } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
@@ -529,7 +533,11 @@
                     const endAt = performance.now() / 1000 + (cur.until - lifeState().min) * 60 / SPEED, tgt = p.walk ? p.walk.then : p.act;
                     if (tgt) tgt.endAt = endAt;
                     return;
-                } catch (e) { console.warn('[RAW 房間] 動作沒接上', cur.kind, e); }
+                } catch (e) {
+                    // 衣櫥快取剛把這位收掉（跟 draw 那段同一種）：丟掉手上那份、重新要，下一輪再接這件事
+                    if (/dispose/i.test(String(e && e.message))) { members.forEach(m => { delete chars[m.id]; }); sync(members); return; }
+                    console.warn('[RAW 房間] 動作沒接上', cur.kind, e);
+                }
             }
             // 站著發呆、沒椅子站著吃：在地上走走
             const D = (H.R || H.room()).dims;

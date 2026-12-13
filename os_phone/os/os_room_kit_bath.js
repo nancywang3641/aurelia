@@ -662,6 +662,30 @@
           rub: { u0: .16, u1: .62, hz: 3, amp: 5 },
           shake: { u0: .75, u1: .89, hz: 6, amp: 6 },
           water: [{ t: 0, v: 0 }, { t: .06, v: 0 }, { t: .1, v: 1 }, { t: .66, v: 1 }, { t: .7, v: 0 }, { t: 1, v: 0 }] };
+        // 🫧 洗臉（12-14）：跟洗手同一個站位（背對鏡頭、面對鏡子）→ 開水、兩手伸進洗手盆捧水 → 低頭把水捧到臉上，兩次
+        //   → 關水、手放下 → 開心。背面兩隻手照洗手那套（backBoth、foreBoth）；捧到臉上那幾格手在頭前面＝被頭擋住
+        ACTIONS.washFace = { name: '洗臉', len: 6.0, view: 'back', keys: [   // 側面（洗手台在側牆）：彎腰兩手伸進洗手盆 → 捧到臉前
+            { t: 0 },
+            { t: .1, body: { rot: -5, dy: 2 }, head: { rot: -8, dy: 4 }, fists: [{ dx: -64, dy: -40 }, { dx: -58, dy: -38 }] },
+            { t: .2, body: { rot: -3, dy: 1 }, head: { rot: -10, dy: 6 }, fists: [{ dx: -40, dy: -150, rot: 30 }, { dx: -34, dy: -146, rot: 30 }] },
+            { t: .3, body: { rot: -5, dy: 2 }, head: { rot: -8, dy: 4 }, fists: [{ dx: -64, dy: -40 }, { dx: -58, dy: -38 }] },
+            { t: .4, body: { rot: -3, dy: 1 }, head: { rot: -10, dy: 6 }, fists: [{ dx: -40, dy: -150, rot: 30 }, { dx: -34, dy: -146, rot: 30 }] },
+            { t: .56, body: { rot: -3, dy: 1 }, head: { rot: -10, dy: 6 }, fists: [{ dx: -40, dy: -150, rot: 30 }, { dx: -34, dy: -146, rot: 30 }] },
+            { t: .66 },
+            { t: .9, expr: 'happy' },
+            { t: 1 } ],
+          keysBack: [
+            { t: 0 },
+            { t: .1, body: { rot: -3, dy: 1 }, head: { rot: -4, dy: 3 }, fists: [{ dx: -40, dy: -74 }, { dx: -34, dy: -70 }] },
+            { t: .2, body: { rot: -5, dy: 2 }, head: { rot: -6, dy: 9 }, fists: [{ dx: -26, dy: -118 }, { dx: -20, dy: -114 }] },
+            { t: .3, body: { rot: -3, dy: 1 }, head: { rot: -4, dy: 3 }, fists: [{ dx: -40, dy: -74 }, { dx: -34, dy: -70 }] },
+            { t: .4, body: { rot: -5, dy: 2 }, head: { rot: -6, dy: 9 }, fists: [{ dx: -26, dy: -118 }, { dx: -20, dy: -114 }] },
+            { t: .56, body: { rot: -5, dy: 2 }, head: { rot: -6, dy: 9 }, fists: [{ dx: -26, dy: -118 }, { dx: -20, dy: -114 }] },
+            { t: .66, fists: [{ dx: 10, dy: -30 }, { dx: -10, dy: -30 }] },
+            { t: .9, fists: [{ dx: 10, dy: -30 }, { dx: -10, dy: -30 }], expr: 'happy' },
+            { t: 1 } ],
+          backBoth: true, foreBoth: [.06, .62],
+          water: [{ t: 0, v: 0 }, { t: .06, v: 0 }, { t: .1, v: 1 }, { t: .56, v: 1 }, { t: .6, v: 0 }, { t: 1, v: 0 }] };
         // 🧺 擦手：站毛巾架正前面、臉朝牆 → 兩手舉高抓毛巾 → 拿下來到肚子前面（架上毛巾不見）
         //   → 毛巾包著兩手搓一搓（rub）→ 舉回去掛好 → 開心。毛巾在手上那段（towelHeld）由 decorateFrame 畫在近手後面、遠手前面。
         // 呼叫端可以在洗手做完、房間有毛巾架時接著走過去擦手（擦完就站著）。
