@@ -209,15 +209,64 @@
         opt = opt || {};
         var D = room.dims, small = isSmall(room, opt), W = small ? 1.0 : 1.25, L = small ? 0.8 : 0.95;
         var at = opt.at || { x: (D.iL + (small ? 0.55 : 0.61) + D.iR - (small ? 0.33 : 0.35)) / 2, z: _livingZ(room) };
-        var C = Object.assign({ mat: '#fbf6ec', edge: '#c3dab4' }, opt.colors || {});
+        var C = Object.assign({ mat: '#fbf6ec', edge: '#c3dab4', stripe: '#9fb7a8', trim: '#e2c48c', check: '#e9b9a2' }, opt.colors || {}), style = opt.style || 'plain';
         var pxm = room.personH / 1.7, g = '';
         function S(p) { return room.project(p[0], p[1], p[2]); }
         function quad(a, b, y) { return [[at.x - a, y, at.z - b], [at.x + a, y, at.z - b], [at.x + a, y, at.z + b], [at.x - a, y, at.z + b]].map(S); }
-        var ed = tone(C.edge, -0.4);
-        g += '<path d="' + roundPath(quad(W / 2, L / 2, 0.003), pxm * 0.05) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + _f(Math.max(1, pxm * 0.007)) + '"/>';
-        g += '<path d="' + roundPath(quad(W / 2 - 0.08, L / 2 - 0.08, 0.005), pxm * 0.035) + '" fill="' + C.mat + '"/>';
-        g += '<path d="' + roundPath(quad(W / 2 - 0.12, L / 2 - 0.12, 0.006), pxm * 0.03) + '" fill="none" stroke="' + C.edge + '" stroke-width="' + _f(Math.max(1, pxm * 0.009)) + '" opacity="0.9"/>';
-        return { name: '地毯', size: { w: W, l: L, h: 0.01 }, svg: '<g class="rf-rug" data-furniture="livingRug">' + g + '</g>', footprint: quad(W / 2, L / 2, 0), depth: _camDist(room, [at.x, 0, at.z]) + 100, flat: true };
+        var ed = tone(C.edge, -0.4), lw = _f(Math.max(1, pxm * 0.007)), fp = quad(W / 2, L / 2, 0);
+        // opt.style：plain 素面（原本那款）／oval 橢圓／round 圓／star 星星／stripe 條紋／persian 波斯花紋／check 格紋；顏色照 opt.colors（mat 底、edge 邊、stripe 條紋、trim 花紋、check 格子）
+        function rect(x0, z0, x1, z1, y) { return [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]].map(S); }
+        function ell(a, b, y) { var pts = []; for (var i = 0; i < 32; i++) { var t = i / 32 * Math.PI * 2; pts.push(S([at.x + Math.cos(t) * a, y, at.z + Math.sin(t) * b])); } return pts; }
+        function dia(cx, cz, a, b, y) { return [[cx - a, y, cz], [cx, y, cz - b], [cx + a, y, cz], [cx, y, cz + b]].map(S); }
+        if (style === 'oval') {
+            fp = ell(W / 2, L / 2, 0);
+            g += '<path d="' + _polyD(ell(W / 2, L / 2, 0.003)) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + lw + '" stroke-linejoin="round"/>';
+            g += '<path d="' + _polyD(ell(W / 2 - 0.07, L / 2 - 0.07, 0.005)) + '" fill="' + C.mat + '"/>';
+            g += '<path d="' + _polyD(ell(W / 2 - 0.13, L / 2 - 0.13, 0.006)) + '" fill="none" stroke="' + C.edge + '" stroke-width="' + _f(Math.max(1, pxm * 0.009)) + '" opacity="0.8"/>';
+            g += '<path d="' + _polyD(ell(W / 2 - 0.25, L / 2 - 0.25, 0.006)) + '" fill="none" stroke="' + C.edge + '" stroke-width="' + _f(Math.max(1, pxm * 0.006)) + '" opacity="0.55"/>';
+        } else if (style === 'round') {   // 正圓（地上是圓的，鏡頭斜看像橢圓）
+            var rr = Math.min(W, L) / 2 + 0.06;
+            fp = ell(rr, rr, 0);
+            g += '<path d="' + _polyD(ell(rr, rr, 0.003)) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + lw + '" stroke-linejoin="round"/>';
+            g += '<path d="' + _polyD(ell(rr - 0.06, rr - 0.06, 0.005)) + '" fill="' + C.mat + '"/>';
+            [0.16, 0.27, 0.38].forEach(function (k, i) { g += '<path d="' + _polyD(ell(rr - k, rr - k, 0.006)) + '" fill="none" stroke="' + (i % 2 ? C.trim : C.edge) + '" stroke-width="' + _f(Math.max(1, pxm * 0.008)) + '" opacity="0.85"/>'; });
+        } else if (style === 'star') {   // 五角星：外圈邊色、往裡縮一圈底色、正中一顆小星
+            var star = function (Ro, Ri, y) { var pts = []; for (var i = 0; i < 10; i++) { var t = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? Ri : Ro; pts.push(S([at.x + Math.cos(t) * r, y, at.z - Math.sin(t) * r])); } return pts; };
+            var Ro = Math.min(W, L) / 2 + 0.16, Ri = Ro * 0.45;
+            fp = star(Ro, Ri, 0);
+            g += '<path d="' + _polyD(star(Ro, Ri, 0.003)) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + lw + '" stroke-linejoin="round"/>';
+            g += '<path d="' + _polyD(star(Ro - 0.09, Ri - 0.04, 0.005)) + '" fill="' + C.mat + '" stroke-linejoin="round"/>';
+            g += '<path d="' + _polyD(star(Ro * 0.32, Ri * 0.32, 0.006)) + '" fill="' + C.trim + '"/>';
+        } else if (style === 'stripe') {
+            var x0 = at.x - W / 2, n = 9, bw = W / n;
+            g += '<path d="' + roundPath(quad(W / 2, L / 2, 0.003), pxm * 0.02) + '" fill="' + C.mat + '" stroke="' + ed.edge + '" stroke-width="' + lw + '"/>';
+            for (var i = 1; i < n; i += 2) g += '<path d="' + _polyD(rect(x0 + i * bw, at.z - L / 2, x0 + (i + 1) * bw, at.z + L / 2, 0.005)) + '" fill="' + (i % 4 === 1 ? C.stripe : C.edge) + '"/>';
+            [at.x - W / 2, at.x + W / 2].forEach(function (xe, k) {   // 兩頭的流蘇
+                for (var j = 1; j < 12; j++) { var z = at.z - L / 2 + L * j / 12, a = S([xe, 0.004, z]), b = S([xe + (k ? 0.04 : -0.04), 0.004, z]); g += '<line x1="' + _f(a[0]) + '" y1="' + _f(a[1]) + '" x2="' + _f(b[0]) + '" y2="' + _f(b[1]) + '" stroke="' + C.mat + '" stroke-width="' + lw + '" stroke-linecap="round"/>'; }
+            });
+        } else if (style === 'persian') {
+            g += '<path d="' + _polyD(quad(W / 2, L / 2, 0.003)) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + lw + '"/>';
+            g += '<path d="' + _polyD(quad(W / 2 - 0.06, L / 2 - 0.06, 0.005)) + '" fill="' + C.trim + '"/>';
+            g += '<path d="' + _polyD(quad(W / 2 - 0.08, L / 2 - 0.08, 0.006)) + '" fill="' + C.mat + '"/>';
+            g += '<path d="' + _polyD(quad(W / 2 - 0.14, L / 2 - 0.14, 0.007)) + '" fill="none" stroke="' + C.trim + '" stroke-width="' + _f(Math.max(1, pxm * 0.007)) + '"/>';
+            g += '<path d="' + _polyD(dia(at.x, at.z, W * 0.24, L * 0.26, 0.007)) + '" fill="' + C.edge + '" stroke="' + C.trim + '" stroke-width="' + _f(Math.max(1, pxm * 0.006)) + '"/>';
+            g += '<path d="' + _polyD(dia(at.x, at.z, W * 0.1, L * 0.11, 0.008)) + '" fill="' + C.trim + '"/>';
+            [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { g += '<path d="' + _polyD(dia(at.x + q[0] * (W / 2 - 0.23), at.z + q[1] * (L / 2 - 0.22), 0.06, 0.05, 0.008)) + '" fill="' + C.trim + '"/>'; });
+            [at.x - W / 2, at.x + W / 2].forEach(function (xe, k) {   // 兩頭的流蘇
+                for (var j = 1; j < 14; j++) { var z = at.z - L / 2 + L * j / 14, a = S([xe, 0.004, z]), b = S([xe + (k ? 0.045 : -0.045), 0.004, z]); g += '<line x1="' + _f(a[0]) + '" y1="' + _f(a[1]) + '" x2="' + _f(b[0]) + '" y2="' + _f(b[1]) + '" stroke="' + C.trim + '" stroke-width="' + lw + '" stroke-linecap="round"/>'; }
+            });
+        } else if (style === 'check') {
+            var iw = W - 0.16, il = L - 0.16, nx = Math.max(4, Math.round(iw / 0.13)), nz = Math.max(3, Math.round(il / 0.13)), cw = iw / nx, cl = il / nz, cx0 = at.x - iw / 2, cz0 = at.z - il / 2, cells = '';
+            g += '<path d="' + roundPath(quad(W / 2, L / 2, 0.003), pxm * 0.03) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + lw + '"/>';
+            g += '<path d="' + _polyD(quad(iw / 2, il / 2, 0.005)) + '" fill="' + C.mat + '"/>';
+            for (var cx = 0; cx < nx; cx++) for (var cz = 0; cz < nz; cz++) if ((cx + cz) % 2) cells += '<path d="' + _polyD(rect(cx0 + cx * cw, cz0 + cz * cl, cx0 + (cx + 1) * cw, cz0 + (cz + 1) * cl, 0.006)) + '"/>';
+            g += '<g fill="' + C.check + '">' + cells + '</g>';
+        } else {
+            g += '<path d="' + roundPath(quad(W / 2, L / 2, 0.003), pxm * 0.05) + '" fill="' + C.edge + '" stroke="' + ed.edge + '" stroke-width="' + lw + '"/>';
+            g += '<path d="' + roundPath(quad(W / 2 - 0.08, L / 2 - 0.08, 0.005), pxm * 0.035) + '" fill="' + C.mat + '"/>';
+            g += '<path d="' + roundPath(quad(W / 2 - 0.12, L / 2 - 0.12, 0.006), pxm * 0.03) + '" fill="none" stroke="' + C.edge + '" stroke-width="' + _f(Math.max(1, pxm * 0.009)) + '" opacity="0.9"/>';
+        }
+        return { name: '地毯', size: { w: W, l: L, h: 0.01 }, svg: '<g class="rf-rug" data-furniture="livingRug">' + g + '</g>', footprint: fp, depth: _camDist(room, [at.x, 0, at.z]) + 100, flat: true };
     }
     // ═══ 客廳：鞋櫃、落地燈、盆栽（進門換鞋／開燈的動作在後面）═══
     // 鞋櫃：奶油白櫃身、淺木檯面、底下一條踢腳、前面兩扇鼠尾草綠門（木頭圓把手）。0.65×0.28 高 0.62（小房 0.50×0.26×0.55）。

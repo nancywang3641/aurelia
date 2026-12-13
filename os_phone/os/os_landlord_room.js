@@ -493,13 +493,17 @@
         const old = root.querySelector('.llr-fabs');
         if (old) old.remove();
         const box = d.createElement('div'); box.className = 'llr-fabs';
-        // 🛋 自己家（預設房）：只有換地板（布置、擋路、重新生成是生圖那條的，出租戶才有）
+        // 🛋 自己家（預設房）：只有換地板、換地毯（布置、擋路、重新生成是生圖那條的，出租戶才有）
         if (_ctx && _ctx.preset) {
             const fl = d.createElement('button');
             fl.type = 'button'; fl.className = 'llr-fab';
             fl.innerHTML = '<i class="fa-solid fa-table-cells"></i> 地板樣式';
-            fl.onclick = function () { _openFloors(root); };
-            box.appendChild(fl);
+            fl.onclick = function () { _openStyles(root, 'floor'); };
+            const rg = d.createElement('button');
+            rg.type = 'button'; rg.className = 'llr-fab';
+            rg.innerHTML = '<i class="fa-solid fa-rug"></i> 地毯樣式';
+            rg.onclick = function () { _openStyles(root, 'rug'); };
+            box.appendChild(fl); box.appendChild(rg);
             root.appendChild(box);
             return;
         }
@@ -1174,7 +1178,7 @@
 
     // ── 🛋 你的家・預設房（12-13）：房間工作台的積木房（os_room_homes.js 的 MY_HOME，原檔 tmp/房產空房間/dorm-blocks.js），
     //   家具、坐沙發坐餐椅、站起來照工作台那套（os_room_acts.js 正式碼）。自己家一律開這間（取代生圖那間；出租戶照舊走生圖）；
-    //   地板選哪款存在 aurelia_myhome_preset＝{ floor }。
+    //   地板、地毯選哪款存在 aurelia_myhome_preset＝{ floor, rug }。
     //   畫法同素顏企劃房間（os_raw_rooms.js）：OS_ROOM_ACTS.home 每格算＋OS_ROOM_LIVE.scene 畫到 canvas，canvas 鋪在舞台世界層、地圖上面。
     //   主角在這間由房間那套畫（家具前後、坐姿才對）：大廳的主角藏起來、每格移到房間裡那個人腳下（鏡頭、柱子的觸發區照舊是舞台的）。
     //   出口：舞台的出口條往前推到地板外面（平常走到前緣不會誤出門），點門口地墊＝走出去，走完才把主角放進出口條。
@@ -1184,16 +1188,16 @@
     function _presetCfg() {
         let c = null;
         try { c = JSON.parse(localStorage.getItem(PRESET_KEY) || 'null'); } catch (e) {}
-        return Object.assign({ floor: 'wood' }, c || {});
+        return Object.assign({ floor: 'wood', rug: 'plain' }, c || {});
     }
     function _presetSave(c) {
         const A = win.AUI || window.AUI, s = JSON.stringify(c);
         if (A && typeof A.lsSet === 'function') return A.lsSet(PRESET_KEY, s, '我的家的預設房');
         try { localStorage.setItem(PRESET_KEY, s); return true; } catch (e) { return false; }
     }
-    async function _presetFloor(floor) {
+    async function _presetStyle(kind, k) {
         const c = _presetCfg();
-        c.floor = floor;
+        c[kind] = k;
         if (!_presetSave(c)) { _sorry(null, '這次沒存起來，再按一次。'); return; }
         await openHome();
     }
@@ -1213,7 +1217,7 @@
         if (typeof stage.isOn === 'function' && !stage.isOn()) { _sorry(null, '舞台目前是關的，先按大廳右上的手把圖示把它打開就能走進房間。'); return true; }
         _injectStyle();
         const cfg = _presetCfg();
-        MH.setFloor(cfg.floor);
+        MH.setFloor(cfg.floor); if (MH.setRug) MH.setRug(cfg.rug);
         try {
             const c = await _presetChar();
             const T0 = performance.now(), now = () => (performance.now() - T0) / 1000;
@@ -1423,19 +1427,19 @@
         });
         return best;
     }
-    // 換地板：五款（原木／白方磚／黑白棋盤格／人字拼／水磨石，MY_HOME.FLOORS），選了存起來、重進房間
-    function _openFloors(root) {
-        const MH = win.MY_HOME;
-        if (!root || !MH || root.querySelector('.llr-sheet')) return;
+    // 換地板（MY_HOME.FLOORS 五款）／換地毯（MY_HOME.RUGS 七款）：選了存起來、重進房間
+    function _openStyles(root, kind) {
+        const MH = win.MY_HOME, list = MH && (kind === 'rug' ? MH.RUGS : MH.FLOORS);
+        if (!root || !list || root.querySelector('.llr-sheet')) return;
         const cfg = _presetCfg();
         const sheet = d.createElement('div'); sheet.className = 'llr-sheet';
         const card = d.createElement('div'); card.className = 'llr-card';
-        const title = d.createElement('div'); title.className = 'llr-card-title'; title.textContent = '地板樣式';
+        const title = d.createElement('div'); title.className = 'llr-card-title'; title.textContent = kind === 'rug' ? '地毯樣式' : '地板樣式';
         const row = d.createElement('div'); row.className = 'llr-floors';
-        Object.keys(MH.FLOORS).forEach((k) => {
-            const b = _btn('fa-solid fa-table-cells', _esc(MH.FLOORS[k].label), k === cfg.floor ? 'is-now' : '');
-            b.dataset.floor = k;
-            b.onclick = async () => { sheet.remove(); if (k !== cfg.floor) await _presetFloor(k); };
+        Object.keys(list).forEach((k) => {
+            const b = _btn(kind === 'rug' ? 'fa-solid fa-rug' : 'fa-solid fa-table-cells', _esc(list[k].label), k === cfg[kind] ? 'is-now' : '');
+            b.dataset[kind] = k;
+            b.onclick = async () => { sheet.remove(); if (k !== cfg[kind]) await _presetStyle(kind, k); };
             row.appendChild(b);
         });
         const bar = d.createElement('div'); bar.className = 'llr-card-bar';

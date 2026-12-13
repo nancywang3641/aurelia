@@ -1523,7 +1523,17 @@
     chevron: { label: '人字拼木地板', room: 'carpet', floor: { pattern: 'chevron', base: '#c99561', col: 0.56, plank: 0.12, light: '#e2b47c', mid: '#c99561', dark: '#a9733f', seam: '#6e4a2b', seamOp: 0.55 } },
     terrazzo: { label: '水磨石', room: 'carpet', floor: { pattern: 'terrazzo', base: '#e9e4db', density: 38 } }
   };
-  var mineFloor = 'wood';
+  // 地毯可換（livingRug 的 opt.style＋顏色，畫法在 room-furniture-living.js）：setRug(k) 之後重新拿 def() 才換得到
+  var MINE_RUGS = {
+    plain: { label: '素面奶油', opt: { style: 'plain', colors: { mat: '#fbf6ec', edge: '#c3dab4' } } },
+    round: { label: '圓形', opt: { style: 'round', colors: { mat: '#f2e4cc', edge: '#c9a46c', trim: '#e9cfa4' } } },
+    oval: { label: '橢圓', opt: { style: 'oval', colors: { mat: '#efe7f2', edge: '#a98bb5' } } },
+    star: { label: '星星', opt: { style: 'star', colors: { mat: '#fbe7a8', edge: '#e0a93e', trim: '#fff6d8' } } },
+    stripe: { label: '條紋', opt: { style: 'stripe', colors: { mat: '#f4ede0', edge: '#3f5d57', stripe: '#9fb7a8' } } },
+    persian: { label: '波斯花紋', opt: { style: 'persian', colors: { mat: '#9c3b34', edge: '#4a2a2e', trim: '#e2c48c' } } },
+    check: { label: '格紋', opt: { style: 'check', colors: { mat: '#f6f1e6', edge: '#b5654a', check: '#e9b9a2' } } }
+  };
+  var mineFloor = 'wood', mineRug = 'plain';
   function mineLook() {
     var F = MINE_FLOORS[mineFloor] || MINE_FLOORS.wood;
     return look({ paint: '#b9c6b4', paintSide: '#a8b6a3', wain: '#4d6a61', wainSide: '#425c54', wainH: 0.035, trim: '#c8a668', base: '#2e3f39',
@@ -1539,7 +1549,7 @@
       { id: 1, type: 'bigBookcase', opt: { place: 'back', along: 0.25 } },
       { id: 2, type: 'wallArt', opt: { place: 'back', along: 1.95 } },
       { id: 3, type: 'sofa', opt: { place: 'rightWall', along: 0.85, colors: { frame: '#c08a3a', seat: '#d39d48', back: '#c08a3a', trim: '#a8742c', pillow: '#f2e6cf', leg: '#5b3d27' } } },
-      { id: 4, type: 'livingRug', opt: { at: { x: 0.85, z: 1.85 } } },
+      { id: 4, type: 'livingRug', opt: Object.assign({ at: { x: 0.85, z: 1.85 } }, (MINE_RUGS[mineRug] || MINE_RUGS.plain).opt) },
       { id: 5, type: 'coffeeTable', opt: { at: { x: 0.9, z: 1.8 }, colors: { top: '#8a6448', leg: '#4a3324' } } },
       { id: 6, type: 'tvStand', opt: { place: 'leftWall', along: 1.05, colors: { body: '#3e4a47', top: '#57655f', knob: '#c8a668' } } },
       { id: 7, type: 'diningTable', opt: { at: { x: -1.0, z: 0.8 }, colors: { top: '#e9e2d4', leg: '#3a3a3e' } } },
@@ -1559,6 +1569,7 @@
     install: installMine,
     initial: function () { return { type: 'myLiving', nid: 20, parcels: [], items: mineDefault(), people: [] }; },
     FLOORS: MINE_FLOORS, floor: function () { return mineFloor; }, setFloor: function (k) { if (MINE_FLOORS[k]) mineFloor = k; },
+    RUGS: MINE_RUGS, rug: function () { return mineRug; }, setRug: function (k) { if (MINE_RUGS[k]) mineRug = k; },
     key: 'roomWorkbench.mine.v1'   // 房間工作台 ?home=mine 存擺法的那把
   };
 
