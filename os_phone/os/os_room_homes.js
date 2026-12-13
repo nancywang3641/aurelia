@@ -1511,7 +1511,7 @@
 
   // ── 你的家・客廳（12-13，大廳房產「我的家」的預設房）：跟宿舍不同的一間——寬一點（5.0×3.6）、灰綠牆＋深綠腰牆、
   //   後牆左邊落地大書櫃、中間掛畫、右邊開窗；沙發靠右牆（芥末黃）、電視櫃靠左牆對著它、中間茶几＋地毯；左前方白桌面小圓餐桌兩張椅子；
-  //   右後角落地燈、左前角盆栽（右前角留給自己家加蓋樓層那根柱子）；前面門口地墊＝出門（同宿舍那塊）。家具、坐法、動作全是工作台現成的。
+  //   右後角落地燈、右前角盆栽（左前角留給自己家加蓋樓層那根柱子）；前面門口地墊＝出門（同宿舍那塊）。家具、坐法、動作全是工作台現成的。
   //   地板可換（MINE_FLOORS：原木／白方磚／黑白棋盤格／人字拼／水磨石，畫法在 office-walls.js 的 floorTiles）：setFloor(k) 之後重新 make 才換得到。
   var MINE = { w: 5.0, d: 3.6 };
   var MINE_WIN = { u0: 3.05, u1: 3.95, y0: 0.24, y1: 0.56 };
@@ -1545,7 +1545,7 @@
       { id: 8, type: 'diningChair', parent: 7, opt: { side: 'left' } },
       { id: 9, type: 'diningChair', parent: 7, opt: { side: 'right' } },
       { id: 10, type: 'floorLamp', opt: { at: { x: 2.05, z: 3.15 }, on: true } },
-      { id: 11, type: 'pottedPlant', opt: { at: { x: -2.05, z: 0.5 } } },
+      { id: 11, type: 'pottedPlant', opt: { at: { x: 2.05, z: 0.6 } } },
       { id: 12, type: 'dormExit', opt: { to: 'outside' } }
     ];
   }

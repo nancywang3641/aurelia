@@ -1247,7 +1247,8 @@
             const me = H.state.people[0], sp = me ? P(me.x, me.z) : P((D.iL + D.iR) / 2, D.iF + 0.75);
             let doors = null;
             if (info.lift) {
-                const bea = await _placeBeacon(base, [inner[1], inner[0]], personPx, info.liftFloor || 1);   // 前緣靠右那頭（左前方是餐桌）
+                const cn = P(D.iL + 0.25, D.iF + 0.22);   // 左前角（沙發在右邊、餐桌椅離牆角還有一段）：兩點給同一個＝柱子正好立在那一點
+                const bea = await _placeBeacon(base, [cn, cn], personPx, info.liftFloor || 1);
                 base = bea.base; if (bea.door) doors = [bea.door];
                 pv.beacon = bea.img ? bea : null;
             }
