@@ -2041,9 +2041,12 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
             padding: 20px; box-sizing: border-box;
             cursor: pointer;
         }
+        /* 三角形用 SVG 畫在背景右邊：字元 U+25B6 在 iPhone 會被畫成彩色 emoji、缺字型的系統會變方框 */
         #html-block-overlay::after {
-            content: '點擊繼續 ▶'; position: absolute; bottom: 18px; right: 24px;
+            content: '點擊繼續'; position: absolute; bottom: 18px; right: 24px;
             color: rgba(212,175,55,0.7); font-size: 0.85rem; letter-spacing: 1px;
+            padding-right: 1.3em;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1L9 5 1.5 9Z' fill='rgb(212,175,55)' fill-opacity='0.7'/%3E%3C/svg%3E") right 0 top 55% / 0.85em no-repeat;
             animation: pulseOp 2s infinite;
         }
 
