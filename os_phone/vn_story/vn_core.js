@@ -667,7 +667,6 @@
                     })
                 : [];
 
-            this._castShots = {};   // 這一章舞台上放過的立繪（資料中心的照片 chapterCast 用），換章就清
             this.script = storyText.split('\n').map(l=>l.trim()).filter(l=>l!=='');
             // 移除 HTML 註解行（如作者思維鏈 <!-- 分析內容 --> 等），含跨行註解
             this.script = this.script.join('\n').replace(/<!--[\s\S]*?-->/g, '').split('\n').map(l=>l.trim()).filter(l=>l!=='');
@@ -4755,7 +4754,6 @@
             // 不用等下一句對話才補正（治「單人先卡左位、隔幾句才滑去中間」）
             const relight = () => { if (isSlot) { try { this._applyStageLighting(this._lastLightIdx != null ? this._lastLightIdx : -1); } catch (e) {} } };
             if (src !== undefined) el.src = src;
-            if (isSlot && src) this._castShot(el.id === 'game-char' ? 0 : 1, src);
             // 已經在顯示同一張圖 → 只確保亮著，不重跑淡入（避免同角色連說 / 旁白後再開口時閃爍）
             if (sameSrc && visible) { el.style.display = 'block'; el.style.opacity = '1'; relight(); return; }
             el.style.transition = 'none';
@@ -4773,25 +4771,48 @@
 
         // 換圖：先把新圖預載好，再「設版型 class + 換 src + 淡入」一起做 →
         // 避免同一格從頭像換成立繪時，舊圖殘留在新版型位置一兩幀
-        // 舞台那一格真的放上去的那張圖，記在那格現在站的人名下（只留網址，不另外讀圖）。
-        //   立繪的來源有好幾層（官方、圖鑑上傳、世界書、立繪庫、AI 生成），這裡不再找一次，舞台放了哪張就是哪張
-        _castShot: function(idx, src) {
-            const st = this._stage && this._stage[idx];
-            if (!st || !st.name || typeof src !== 'string') return;
-            (this._castShots || (this._castShots = {}))[st.name] = src;
-        },
-        // 資料中心的照片：這一章舞台上出現過、台詞最多的 n 位 → [{ name, url }]；劇情沒開著、這章沒放過立繪＝空陣列
-        chapterCast: function(n) {
-            const shots = this._castShots || {};
-            const names = Object.keys(shots);
-            if (!names.length) return [];
+        // 資料中心的照片：這一章劇本裡的插畫（[Scene|id|…] 和 <scene> 區塊，跟 _prewarmScenes 同一種讀法），
+        //   相簿 scene_cache 裡真的有圖的第一張和最後一張 → [{ id, url }]。只讀挑中的那兩筆，不列整個相簿；
+        //   data: 轉成 blob: 記進 _sceneMemCache（播放器同一份，換章時 resetState 一起收）。劇情沒開著、這章沒有插畫＝空陣列
+        chapterPics: async function() {
             const S = win.VN_UiSfx || window.VN_UiSfx;
             if (S && S.storyShown && !S.storyShown()) return [];
-            const lines = Array.isArray(this.script) ? this.script : [];
-            const said = nm => { const k = '|' + nm + '|'; let c = 0; for (const l of lines) if (l.indexOf(k) >= 0) c++; return c; };
-            return names.map((nm, i) => ({ name: nm, url: shots[nm], c: said(nm), i }))
-                .sort((a, b) => (b.c - a.c) || (a.i - b.i))
-                .slice(0, n || 2).map(x => ({ name: x.name, url: x.url }));
+            let lines = [];
+            try { lines = this._linesOutsideDynBlocks ? this._linesOutsideDynBlocks() : (this.script || []); } catch (e) { lines = this.script || []; }
+            const ids = [];
+            for (let i = 0; i < lines.length; i++) {
+                const l = String(lines[i] || '');
+                if (l.startsWith('[Scene|')) { const id = l.slice(7, -1).split('|')[0]; if (id) ids.push(id); }
+                else if (l === '<scene>') {
+                    const raw = []; let j = i + 1;
+                    while (j < lines.length && lines[j] !== '</scene>') raw.push(lines[j++]);
+                    const r = this._parseSceneBlock ? this._parseSceneBlock(raw) : null;
+                    if (r && r.cacheId) ids.push(r.cacheId);
+                    i = j;
+                }
+            }
+            const uniq = Array.from(new Set(ids));
+            if (!uniq.length) return [];
+            const V = win.VN_Cache || window.VN_Cache;
+            const urlOf = async id => {
+                const mem = this._sceneMemCache && this._sceneMemCache[id];
+                if (mem) return mem;
+                let rec = null;
+                try { rec = V ? await V.get('scene_cache', id) : null; } catch (e) {}
+                const u = rec && rec.url;
+                if (!u || typeof u !== 'string' || u.startsWith('blob:')) return '';
+                if (u.startsWith('data:') && this._toObjectUrl) {
+                    const o = await this._toObjectUrl(u);
+                    if (o) { (this._sceneMemCache || (this._sceneMemCache = {}))[id] = o; return o; }
+                }
+                return u;
+            };
+            const out = [];
+            let first = -1;
+            for (let i = 0; i < uniq.length && first < 0; i++) { const u = await urlOf(uniq[i]); if (u) { out.push({ id: uniq[i], url: u }); first = i; } }
+            if (first < 0) return [];
+            for (let i = uniq.length - 1; i > first; i--) { const u = await urlOf(uniq[i]); if (u) { out.push({ id: uniq[i], url: u }); break; } }
+            return out;
         },
 
         _swapImage: function(img, url, isAvatar, isStale, onShown) {
