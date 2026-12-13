@@ -1278,6 +1278,8 @@
 .rawa-pe-rel { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; }
 .rawa-pe-rel span { font-size: 12px; color: var(--rawa-sub); }
 .rawa-pe-rel em { font-style: normal; font-size: 12px; color: var(--rawa-sub); }
+.rawa-pe-note { margin: 0; font-size: 12px; color: var(--rawa-sub); }
+.rawa-pe [data-pe="skip"].is-on { opacity: .6; }
 .rawa-pe-rel em.is-warm { color: var(--rawa-gold); } .rawa-pe-rel em.is-cold { color: #8fa7c9; }
 /* 資料夾「他們之間」：跟練習生檔案同一張牛皮紙，左邊關係圖、右邊那一對，底下設定；整張不往下長，只有右邊那欄自己捲 */
 .rawa-rel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; height: min(420px, 62vh); padding: 28px 30px 12px; background: #e3c48e; border-radius: 0 6px 0 0; position: relative; color: #2a2430; }
