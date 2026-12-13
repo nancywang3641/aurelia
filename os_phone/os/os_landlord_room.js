@@ -29,7 +29,8 @@
         const s = d.createElement('style'); s.id = 'llr-style';
         s.textContent = [
             // 房間右下角的浮鈕組：跟舞台既有的聊天浮鈕同一種語言，位置錯開，由下往上疊
-            '.llr-fabs{position:absolute;right:18px;bottom:96px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end}',
+            // 左上、地點名牌底下（右下會被電腦寬右邊那條 dock、手機的聊天鈕蓋住）
+            '.llr-fabs{position:absolute;left:18px;top:112px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
             '.llr-fab{display:flex;align-items:center;gap:7px;',
             '  padding:10px 14px;border-radius:22px;border:1px solid rgba(217,176,106,.55);background:rgba(14,16,21,.86);',
             '  color:#f0e2c6;font-size:13px;font-family:inherit;cursor:pointer}',
@@ -240,7 +241,7 @@
         let saved = null, floors = 0;
         try { if (LL) saved = await LL.getRoom(HOME_ID); } catch (e) {}
         try { if (LL) floors = ((await LL.getState()).floors) || 0; } catch (e) {}
-        return _enter(null, {
+        const info = {
             id: HOME_ID,
             name: '你的家',
             badge: floors > 0 ? (_bldg(HOME_FLOOR) + '樓 · 你的家') : '你的家',   // 蓋了公寓才有樓層可言
@@ -248,7 +249,10 @@
             // 蓋了公寓＝自己那戶開在走廊上,走出來要回走廊;還沒蓋才是直接走回城市
             exit: floors > 0 ? { panel: 'apartment-back', floor: HOME_FLOOR, unitId: HOME_ID } : { to: 'city', spawn: CITY_SPAWN },
             lift: true, liftFloor: Math.max(1, floors),   // 自己家裡看得到那根柱子
-        });
+        };
+        // 🛋 自己家＝預設房（積木房，12-13 起取代生圖那間）；預設房的程式沒載到（載入失敗）才退回生圖那條
+        if (await _enterPreset(info)) return;
+        return _enter(null, info);
     }
     // 走進城市裡自己那棟房子的門（lobby_stage 的 panel 型門發的事件；大廳地點「我的家」也發這個）
     // 🏢 蓋了公寓就先進一樓大廳（11-23：一樓是大廳，搭電梯到二樓以上才是房間），搭電梯上樓才是走廊；還沒蓋＝那棟就是自己家,直接進。
@@ -290,16 +294,18 @@
         // 🚨 觸發區要往地板「內側」鋪，不能跨到地板外緣：
         //    柱子立在地板前緣，往外那半塊根本走不到，可走的只剩十幾像素＝走過去常常踩不到。
         const door = { x: bx - bw / 2, y: by - 62, w: Math.max(80, bw), h: 62, panel: 'apartment-lift', floor: floor || 1 };
-        let base = baseUrl;
+        let base = baseUrl, img = null;
         try {
             const imgs = await Promise.all([_loadImg(CDN + BEACON.file), _loadImg(baseUrl)]);
+            img = imgs[0];
             const cv = d.createElement('canvas'); cv.width = 1536; cv.height = 1024;
             const cx = cv.getContext('2d');
             cx.drawImage(imgs[1], 0, 0);
             cx.drawImage(imgs[0], bx - bw / 2, by - bh, bw, bh);   // 底部中心對齊地板上那一點
             base = cv.toDataURL('image/png');
         } catch (e) { console.warn('[LandlordRoom] 控制錨點的圖畫不上去，觸發區還在', e); }
-        return { base: base, door: door };
+        // img／rect：預設房的房間是每格現畫的一張 canvas（蓋在底圖上），柱子要每格再畫上去
+        return { base: base, door: door, img: img, rect: { x: bx - bw / 2, y: by - bh, w: bw, h: bh } };
     }
 
     function _bldg(floor) { return (floor || 0) + 1; }   // 房東的第幾層 → 這棟的幾樓
@@ -477,6 +483,7 @@
             const root = stage && stage._S && stage._S.root;
             if (!root) return;
             _injectStyle();
+            if (_ctx.preset) _presetMount(_ctx.preset);
             _mountFabs(root);
         } catch (err) { console.warn('[LandlordRoom] 房間工具掛載失敗', err); }
     });
@@ -486,6 +493,16 @@
         const old = root.querySelector('.llr-fabs');
         if (old) old.remove();
         const box = d.createElement('div'); box.className = 'llr-fabs';
+        // 🛋 自己家（預設房）：只有換地板（布置、擋路、重新生成是生圖那條的，出租戶才有）
+        if (_ctx && _ctx.preset) {
+            const fl = d.createElement('button');
+            fl.type = 'button'; fl.className = 'llr-fab';
+            fl.innerHTML = '<i class="fa-solid fa-table-cells"></i> 地板樣式';
+            fl.onclick = function () { _openFloors(root); };
+            box.appendChild(fl);
+            root.appendChild(box);
+            return;
+        }
         const deco = d.createElement('button');
         deco.type = 'button'; deco.className = 'llr-fab';
         deco.innerHTML = '<i class="fa-solid fa-box-open"></i> 布置這間房';
@@ -1155,6 +1172,278 @@
         }
     }
 
+    // ── 🛋 你的家・預設房（12-13）：房間工作台的積木房（os_room_homes.js 的 MY_HOME，原檔 tmp/房產空房間/dorm-blocks.js），
+    //   家具、坐沙發坐餐椅、站起來照工作台那套（os_room_acts.js 正式碼）。自己家一律開這間（取代生圖那間；出租戶照舊走生圖）；
+    //   地板選哪款存在 aurelia_myhome_preset＝{ floor }。
+    //   畫法同素顏企劃房間（os_raw_rooms.js）：OS_ROOM_ACTS.home 每格算＋OS_ROOM_LIVE.scene 畫到 canvas，canvas 鋪在舞台世界層、地圖上面。
+    //   主角在這間由房間那套畫（家具前後、坐姿才對）：大廳的主角藏起來、每格移到房間裡那個人腳下（鏡頭、柱子的觸發區照舊是舞台的）。
+    //   出口：舞台的出口條往前推到地板外面（平常走到前緣不會誤出門），點門口地墊＝走出去，走完才把主角放進出口條。
+    //   衣櫥做不出主角（自己上傳的圖、網頁版拿不到衣櫥）：房間照畫、主角照舊用大廳那張走，只是不能坐。
+    const PRESET_KEY = 'aurelia_myhome_preset';
+    const SIT_KINDS = { sit: 1 };
+    function _presetCfg() {
+        let c = null;
+        try { c = JSON.parse(localStorage.getItem(PRESET_KEY) || 'null'); } catch (e) {}
+        return Object.assign({ floor: 'wood' }, c || {});
+    }
+    function _presetSave(c) {
+        const A = win.AUI || window.AUI, s = JSON.stringify(c);
+        if (A && typeof A.lsSet === 'function') return A.lsSet(PRESET_KEY, s, '我的家的預設房');
+        try { localStorage.setItem(PRESET_KEY, s); return true; } catch (e) { return false; }
+    }
+    async function _presetFloor(floor) {
+        const c = _presetCfg();
+        c.floor = floor;
+        if (!_presetSave(c)) { _sorry(null, '這次沒存起來，再按一次。'); return; }
+        await openHome();
+    }
+    // 主角的衣櫥角色：開場行李箱挑的（skin.preset）或造型店配的（skin.recipe），跟大廳站著呼吸那層同一個
+    async function _presetChar() {
+        const stage = _STAGE(), E = win.LobbyEmber || window.LobbyEmber;
+        let sk = null;
+        try { sk = stage && stage._b && stage._b.skins ? (stage._b.skins() || {}).player : null; } catch (e) {}
+        const id = sk && (sk.preset || (sk.recipe && E && E.recipeId ? E.recipeId(sk.recipe) : ''));
+        if (!id || !E || typeof E.look !== 'function') return null;
+        try { const v = await E.look(id); return (v && v.c) || null; } catch (e) { console.warn('[LandlordRoom] 主角的衣櫥小人沒做成', e); return null; }
+    }
+    function _presetImg(cv) { return cv.toDataURL('image/png'); }
+    async function _enterPreset(info) {
+        const A = win.OS_ROOM_ACTS, LIVE = win.OS_ROOM_LIVE, MH = win.MY_HOME, stage = _STAGE();
+        if (!A || !LIVE || !MH || !stage || typeof stage.enterRoom !== 'function') return false;
+        if (typeof stage.isOn === 'function' && !stage.isOn()) { _sorry(null, '舞台目前是關的，先按大廳右上的手把圖示把它打開就能走進房間。'); return true; }
+        _injectStyle();
+        const cfg = _presetCfg();
+        MH.setFloor(cfg.floor);
+        try {
+            const c = await _presetChar();
+            const T0 = performance.now(), now = () => (performance.now() - T0) / 1000;
+            const pv = { c, now, info, standing: false, pending: null };
+            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, travel: () => _presetLeave(pv) });
+            pv.H = H;
+            const R = H.room(), D = R.dims;
+            if (c) H.state.people.push({ id: 1, who: 'me', x: (D.iL + D.iR) / 2 + 0.35, z: D.iF + 0.75, act: null });
+            const fr = H.frame();
+            const vb0 = (/viewBox="([^"]+)"/.exec(fr.R.svg) || [0, '0 0 100 100'])[1].split(/\s+/).map(Number);
+            const vb = fr.up > 0 ? [vb0[0], vb0[1] - fr.up, vb0[2], vb0[3] + fr.up] : vb0;
+            const scn = LIVE.scene(fr.R, { light: fr.light, viewBox: vb, scale: Math.min(2, Math.max(1, 1600 / vb[2])) });
+            await scn.enter(fr.statics || H.statics());
+            // 底圖＝沒有人的那一格（進場淡入、canvas 還沒掛上那一下看到的）
+            const one = d.createElement('canvas'); one.width = scn.width; one.height = scn.height;
+            await scn.paint(one.getContext('2d'), scn.frame(fr.dyn, []));
+            const MW = 1536, MHH = 1024, s = Math.min(MW / vb[2], MHH / vb[3]), ox = (MW - vb[2] * s) / 2, oy = (MHH - vb[3] * s) / 2;
+            const toStage = (x, y) => [ox + (x - vb[0]) * s, oy + (y - vb[1]) * s];
+            const big = d.createElement('canvas'); big.width = MW; big.height = MHH;
+            const bg = big.getContext('2d'); bg.fillStyle = '#14161c'; bg.fillRect(0, 0, MW, MHH);
+            bg.drawImage(one, ox, oy, vb[2] * s, vb[3] * s);
+            let base = _presetImg(big);
+            const P = (x, z) => { const q = R.project(x, 0, z); return toStage(q[0], q[1]); };
+            const inner = [P(D.iL, D.iF), P(D.iR, D.iF), P(D.iR, D.iB), P(D.iL, D.iB)];
+            // 舞台的出口條貼著地板多邊形最下緣：前兩角往門外推 0.6 公尺，出口條就落在門外（走出門口才踩得到）
+            const floorStage = [P(D.iL, D.iF - 0.6), P(D.iR, D.iF - 0.6), inner[2], inner[3]];
+            const mk = d.createElement('canvas'); mk.width = MW; mk.height = MHH;
+            const mg = mk.getContext('2d'); mg.fillStyle = '#000'; mg.fillRect(0, 0, MW, MHH); mg.fillStyle = '#fff';
+            mg.beginPath(); inner.forEach((q, i) => (i ? mg.lineTo(q[0], q[1]) : mg.moveTo(q[0], q[1]))); mg.closePath(); mg.fill();
+            const personPx = (R.personH || 120) * s;
+            const me = H.state.people[0], sp = me ? P(me.x, me.z) : P((D.iL + D.iR) / 2, D.iF + 0.75);
+            let doors = null;
+            if (info.lift) {
+                const bea = await _placeBeacon(base, [inner[1], inner[0]], personPx, info.liftFloor || 1);   // 前緣靠右那頭（左前方是餐桌）
+                base = bea.base; if (bea.door) doors = [bea.door];
+                pv.beacon = bea.img ? bea : null;
+            }
+            Object.assign(pv, { vb, s, ox, oy, scn, R, toStage, P, fr });
+            _ctx = { unitId: info.id, unitName: info.name, spec: null, room: null, viewBox: null, fit: null, floor: null, exit: info.exit, items: null, deco: null, preset: pv };
+            stage.enterRoom({
+                base: base, mask: mk.toDataURL('image/png'), floorStage: floorStage,
+                header: { name: info.name, badge: info.badge || (info.name + '的房間'), ph: c ? '點地板走過去、點沙發或椅子坐下，再點一下站起來；點門口地墊出門…' : '在房裡走走；用造型店配的小人才能坐沙發、坐椅子…' },
+                exit: info.exit, doors: doors, actorPx: personPx, spawn: { x: sp[0], y: sp[1] },
+            });
+            try { if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome(); } catch (e) {}
+            return true;
+        } catch (e) {
+            console.warn('[LandlordRoom] 預設房開不起來，照舊進原本那間', e);
+            return false;
+        }
+    }
+    // 舞台掛好了：房間那張 canvas 鋪上世界層、主角交給房間畫、開始每格畫
+    function _presetMount(pv) {
+        const stage = _STAGE(), S = stage && stage._S, world = S && S.world;
+        if (!world || pv.cv) return;
+        const cv = d.createElement('canvas');
+        cv.className = 'llr-mine'; cv.width = pv.scn.width; cv.height = pv.scn.height;
+        Object.assign(cv.style, { position: 'absolute', left: pv.ox + 'px', top: pv.oy + 'px', width: (pv.vb[2] * pv.s) + 'px', height: (pv.vb[3] * pv.s) + 'px', zIndex: '1', touchAction: 'none' });
+        if (!pv.c) cv.style.pointerEvents = 'none';   // 沒有房間裡的主角：點地板照舊交給舞台走
+        world.appendChild(cv);
+        pv.cv = cv; pv.g = cv.getContext('2d'); pv.alive = true; pv.hid = [];
+        _presetHide(pv, S);
+        cv.addEventListener('pointerdown', (e) => _presetClick(pv, e));
+        const onScene = (e) => { if (!e.detail || e.detail.scene !== 'room' || !_ctx || _ctx.preset !== pv) _presetStop(pv); };
+        pv.onScene = onScene; win.addEventListener('lstage-scene', onScene);
+        let last = 0, busy = false;
+        const loop = async (t) => {
+            if (!pv.alive) return;
+            if (!cv.isConnected || !_ctx || _ctx.preset !== pv) { _presetStop(pv); return; }
+            pv.raf = requestAnimationFrame(loop);
+            if (busy || t - last < 90) return;   // 一秒最多 10 格（同素顏企劃房間）
+            if (stage._b && stage._b.stageHidden && stage._b.stageHidden()) return;   // 舞台被蓋住（劇情、app）：不畫（同大廳的 tick）
+            last = t; busy = true;
+            try { await _presetDraw(pv, S); } catch (e) { if (!pv.warn) { pv.warn = true; console.warn('[LandlordRoom] 預設房這一格沒畫成', e); } }
+            busy = false;
+        };
+        pv.raf = requestAnimationFrame(loop);
+    }
+    function _presetStop(pv) {
+        if (!pv || !pv.alive) return;
+        pv.alive = false;
+        if (pv.raf) cancelAnimationFrame(pv.raf);
+        if (pv.onScene) win.removeEventListener('lstage-scene', pv.onScene);
+        (pv.hid || []).forEach((el) => { el.style.visibility = ''; }); pv.hid = [];
+        try { if (pv.cv) pv.cv.remove(); } catch (e) {}
+    }
+    // 大廳的主角藏起來：換造型（_swapActorSrc）會換一個新的元素、站著呼吸那層（LobbyEmber）另外一層，每格都看一次
+    function _presetHide(pv, S) {
+        const P0 = S && S.player;
+        if (!pv.c || !P0) return;
+        [P0.el, P0._ember && P0._ember.el].forEach((el) => {
+            if (!el || el.style.visibility === 'hidden') return;
+            el.style.visibility = 'hidden'; pv.hid.push(el);
+        });
+    }
+    async function _presetDraw(pv, S) {
+        const E = win.LobbyEmber || window.LobbyEmber;
+        if (pv.c && E && E.runtime) {   // 衣櫥的共用面板沒人畫時會睡：睡著時畫人會丟錯，先叫醒（同 os_raw_rooms.js）
+            const rt = await E.runtime().catch(() => null);
+            if (rt && rt.asleep && rt.wake) { await rt.wake().catch(() => {}); return; }
+        }
+        _presetHide(pv, S);
+        const H = pv.H, fr = H.frame();
+        if (fr.changed) pv.scn.update(fr.changed);
+        pv.fr = fr;
+        await pv.scn.paint(pv.g, pv.scn.frame(fr.dyn, fr.people));
+        if (pv.beacon) {   // 加蓋樓層的柱子（舞台座標 → 這張 canvas 的座標）
+            const k = pv.cv.width / (pv.vb[2] * pv.s), r = pv.beacon.rect;
+            pv.g.drawImage(pv.beacon.img, (r.x - pv.ox) * k, (r.y - pv.oy) * k, r.w * k, r.h * k);
+        }
+        // 大廳的主角（藏著）跟著房間裡那個人：鏡頭跟著走、走到柱子那格照舊會觸發
+        const who = fr.people && fr.people[0], P0 = S.player;
+        if (who && P0 && pv.c && isFinite(who.x) && isFinite(who.z)) {
+            const q = pv.P(who.x, who.z);
+            if (!pv.leaving) { P0.x = q[0]; P0.y = q[1]; P0.dest = null; }
+        }
+        // 搖桿（手機）、方向鍵：舞台那邊推的是藏著的主角，這裡改成叫房間裡的人往那個方向走一小段（每 0.25 秒換一次目標）；坐著＝先站起來
+        if (pv.c && !pv.leaving && who && !pv.standing) {
+            const K = S.keys || {}, p = H.state.people[0];
+            let jx = 0, jy = 0;
+            if (K['arrowleft'] || K['a']) jx -= 1; if (K['arrowright'] || K['d']) jx += 1;
+            if (K['arrowup'] || K['w']) jy -= 1; if (K['arrowdown'] || K['s']) jy += 1;
+            if (S.joy && (S.joy.x || S.joy.y)) { jx = S.joy.x; jy = S.joy.y; }
+            const t = pv.now();
+            if (p && (jx || jy)) {
+                if (p.act && SIT_KINDS[p.act.kind] && !p.walk) _presetStand(pv, p, null);
+                else if (!pv.joyT || t - pv.joyT > 0.25) {
+                    pv.joyT = t;
+                    const D = pv.R.dims, n = Math.hypot(jx, jy) || 1, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+                    H.walk(p, { x: cl(who.x + jx / n * 0.7, D.iL + 0.15, D.iR - 0.15), z: cl(who.z - jy / n * 0.7, Math.min(D.iF, D.iB) + 0.15, Math.max(D.iF, D.iB) - 0.15) });   // 畫面往上＝往後牆（z 變大）
+                }
+            }
+        }
+    }
+    // 走出去：門口地墊那段走完（opts.travel）→ 把主角放進出口條，舞台照平常出門（回走廊或城市）
+    function _presetLeave(pv) {
+        const stage = _STAGE(), S = stage && stage._S, B = stage && stage._b;
+        const door = B && B.SCENES && B.SCENES.room && B.SCENES.room.doors && B.SCENES.room.doors[0];
+        if (!S || !S.player || !door || !_ctx || _ctx.preset !== pv) return;
+        pv.leaving = true;
+        S.player.x = door.x + door.w / 2; S.player.y = door.y + door.h / 2; S.player.dest = null;
+    }
+    // 點一下：坐著＝先站起來（再去做點的那件）；沙發、餐椅＝走過去坐；門口地墊＝出門；地板＝走過去
+    function _presetClick(pv, e) {
+        e.preventDefault(); e.stopPropagation();
+        if (!pv.c || !pv.fr || pv.leaving) return;
+        const r = pv.cv.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const q = [pv.vb[0] + (e.clientX - r.left) / r.width * pv.vb[2], pv.vb[1] + (e.clientY - r.top) / r.height * pv.vb[3]];
+        const hit = _presetHit(pv, q), H = pv.H, p = H.state.people[0];
+        if (!p) return;
+        if (pv.standing) { pv.pending = { hit, q }; return; }
+        const a = p.act;
+        if (a && SIT_KINDS[a.kind] && !p.walk) {
+            const same = hit && hit.kind === 'sit' && String(hit.it.id) === String(a.fid);
+            _presetStand(pv, p, same ? null : { hit, q });
+            return;
+        }
+        _presetGo(pv, p, hit, q);
+    }
+    function _presetGo(pv, p, hit, q) {
+        const H = pv.H, D = pv.R.dims;
+        if (hit && hit.kind === 'sit') { H.doAct(p, hit.it, 'sit'); return; }
+        if (hit && hit.kind === 'exit') { H.doAct(p, hit.it, 'doorOut'); return; }
+        const pt = H.floorAt(q[0], q[1]);
+        if (!pt || pt.x < D.iL || pt.x > D.iR || pt.z < Math.min(D.iF, D.iB) || pt.z > Math.max(D.iF, D.iB)) return;
+        H.walk(p, pt);
+    }
+    // 站起來：坐姿那段（sitChair）的收尾就是站起來（工作台坐下那支的 0→1 坐下、1→0 站起來）。從「坐著呼吸」那段的尾巴接著播收尾，
+    //   播完放開、站在位子前面；有排著要做的就接著做
+    function _presetStand(pv, p, then) {
+        const RF = win.ROOM_FURNITURE || window.ROOM_FURNITURE, A = RF && RF.ACTIONS && RF.ACTIONS.sitChair, a = p.act;
+        const L = (A && A.len) || 7, B = 0.72 * L, t = pv.now();
+        a.t0 = t - B; a.endAt = t + (L - B);
+        pv.standing = true; pv.pending = then;
+        setTimeout(() => {
+            pv.standing = false;
+            if (!pv.alive || p.act !== a) return;
+            pv.H.stop(p);
+            const nx = pv.pending; pv.pending = null;
+            if (nx) _presetGo(pv, p, nx.hit, nx.q);
+        }, (L - B) * 1000 + 80);
+    }
+    // 點到哪件：沙發、餐椅（能坐的）、門口地墊；畫面上的家具＝地上那塊往上長家具的高度
+    function _presetHit(pv, q) {
+        const H = pv.H, objs = (pv.fr && pv.fr.objs) || {}, R = pv.R;
+        let best = null;
+        H.state.items.forEach((it) => {
+            const cat = H.catOf(it.type), acts = cat ? H.actsOf(cat).map(x => x[0]) : [];
+            const kind = it.type === 'dormExit' ? 'exit' : acts.indexOf('sit') >= 0 ? 'sit' : null;
+            const ob = objs[it.id];
+            if (!kind || !ob) return;
+            let x0, x1, y0, y1;
+            const fp = ob.footprint && ob.footprint.length ? ob.footprint : null;
+            if (fp) {
+                const xs = fp.map(v => v[0]), ys = fp.map(v => v[1]);
+                x0 = Math.min.apply(null, xs); x1 = Math.max.apply(null, xs); y1 = Math.max.apply(null, ys);
+                const c = ob.spots && ob.spots.use, hh = ob.size && ob.size.h ? ob.size.h : 0.5;
+                const g0 = R.project(c ? c.x : 0, 0, c ? c.z : 0), g1 = R.project(c ? c.x : 0, hh, c ? c.z : 0);
+                y0 = Math.min.apply(null, ys) - Math.abs(g0[1] - g1[1]);
+            } else if (ob.spots && ob.spots.use) {
+                const u = R.project(ob.spots.use.x, 0, ob.spots.use.z); x0 = u[0] - 40; x1 = u[0] + 40; y0 = u[1] - 30; y1 = u[1] + 16;
+            } else return;
+            if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) return;
+            if (!best || y1 > best.y1) best = { it, kind, y1 };   // 疊在一起：離鏡頭近的那件
+        });
+        return best;
+    }
+    // 換地板：五款（原木／白方磚／黑白棋盤格／人字拼／水磨石，MY_HOME.FLOORS），選了存起來、重進房間
+    function _openFloors(root) {
+        const MH = win.MY_HOME;
+        if (!root || !MH || root.querySelector('.llr-sheet')) return;
+        const cfg = _presetCfg();
+        const sheet = d.createElement('div'); sheet.className = 'llr-sheet';
+        const card = d.createElement('div'); card.className = 'llr-card';
+        const title = d.createElement('div'); title.className = 'llr-card-title'; title.textContent = '地板樣式';
+        const row = d.createElement('div'); row.className = 'llr-floors';
+        Object.keys(MH.FLOORS).forEach((k) => {
+            const b = _btn('fa-solid fa-table-cells', _esc(MH.FLOORS[k].label), k === cfg.floor ? 'is-now' : '');
+            b.dataset.floor = k;
+            b.onclick = async () => { sheet.remove(); if (k !== cfg.floor) await _presetFloor(k); };
+            row.appendChild(b);
+        });
+        const bar = d.createElement('div'); bar.className = 'llr-card-bar';
+        const closeBtn = _btn('fa-solid fa-xmark', '關上'); closeBtn.onclick = () => sheet.remove();
+        bar.appendChild(closeBtn);
+        card.appendChild(title); card.appendChild(row); card.appendChild(bar);
+        sheet.appendChild(card); root.appendChild(sheet);
+    }
+
     // 重進「現在這一間」：調完數值要立刻看效果時用（測試面板按鈕接這個）
     async function reenter() {
         if (!_ctx) return false;
@@ -1163,7 +1452,7 @@
         return true;
     }
 
-    win.OS_LANDLORD_ROOM = { open, openHome, openCorridor, reenter };
+    win.OS_LANDLORD_ROOM = { open, openHome, openCorridor, reenter, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
     if (win !== window) { try { window.OS_LANDLORD_ROOM = win.OS_LANDLORD_ROOM; } catch (e) {} }
     console.log('[LandlordRoom] 房間（舞台版）已載入');
 })();

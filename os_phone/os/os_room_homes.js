@@ -103,7 +103,7 @@
       var iE = svg.indexOf('</g>', iW);   // 地板那組（clipFloor）的結尾：牆腳在地板上的暗影插這裡，才會被地板形狀裁
       svg = svg.slice(0, iE) + fin.floor + svg.slice(iE).replace(/<\/svg>\s*$/, fin.lip + '</svg>');   // 前面矮牆那幾片在最後一段，蓋在它們後面
       var iFl = F.floor ? svg.indexOf('fill="url(#gFloor', iW) : -1;
-      if (iFl > 0) { iFl = svg.indexOf('/>', iFl) + 2; svg = svg.slice(0, iFl) + floorBoards(room, svg, F, id, lw) + svg.slice(iFl); }
+      if (iFl > 0) { iFl = svg.indexOf('/>', iFl) + 2; svg = svg.slice(0, iFl) + (F.floor.pattern ? floorTiles : floorBoards)(room, svg, F, id, lw) + svg.slice(iFl); }
     }   // 房間 SVG 長得不一樣了：不改
     return Object.assign({}, room, { svg: svg.slice(0, iW) + out + svg.slice(iW) });
   }
@@ -119,6 +119,50 @@
   }
   // 地板（look.finish.floor）：makeRoom 的板縫是整排橫線；這裡把每排切成一片片長短不一、錯開的木板，
   //   每片深淺、偏色差一點，接縫一條短線，最上面鋪一層壓扁的木紋小圖。全部在地板那組 clip 裡。
+  // 地板換花樣（look.finish.floor.pattern）：不畫木板，先拿地板那塊整片塗底色（蓋掉 makeRoom 的地板漸層），再照地板座標鋪：
+  //   'tile' 方磚（size 邊長、每塊深淺差一點、grout 磚縫）／'checker' 黑白棋盤格（alt 另一色）／
+  //   'chevron' 人字拼木地板（一欄 col 寬、左右兩半斜著接在中線、plank 板寬）／'terrazzo' 水磨石（底色上灑碎石 chips，density 每平方公尺幾顆）。
+  //   全部在地板那組 clip 裡，超出地板的部分會被裁掉；房間用 floor:'carpet'（makeRoom 不畫板縫）才不會有線疊在上面。
+  function floorTiles(room, svg, F, id, lw) {
+    var D = room.dims, P = room.project, W = F.floor, r = rnd(W.seed || 5), o = '', pat = W.pattern;
+    var poly = function (pts) { return polyD(pts.map(function (q) { return P(q[0], 0, q[1]); })); };
+    var line = function (a, b) { var p = P(a[0], 0, a[1]), q = P(b[0], 0, b[1]); return '<line x1="' + f(p[0]) + '" y1="' + f(p[1]) + '" x2="' + f(q[0]) + '" y2="' + f(q[1]) + '"/>'; };
+    var m = /<path d="([^"]+)" fill="url\(#gFloor[\w-]*\)"\/>/.exec(svg);
+    if (m) o += '<path d="' + m[1] + '" fill="' + (W.base || '#ece8e0') + '"/>';
+    var x0 = D.iL, x1 = D.iR, z0 = D.iF, z1 = D.iB;
+    if (pat === 'tile' || pat === 'checker') {
+      var s = W.size || 0.4, nx = Math.ceil((x1 - x0) / s), nz = Math.ceil((z1 - z0) / s), alt = '', tone = '', grout = '';
+      for (var i = 0; i < nx; i++) for (var j = 0; j < nz; j++) {
+        var a = x0 + i * s, b = Math.min(a + s, x1), c = z0 + j * s, d = Math.min(c + s, z1), q = poly([[a, c], [b, c], [b, d], [a, d]]);
+        if (pat === 'checker' && (i + j) % 2) alt += '<path d="' + q + '"/>';
+        var op = r() * (W.tone || 0.05);
+        if (op > 0.004) tone += '<path d="' + q + '" fill="' + (r() < 0.5 ? F.shadow : (W.light || '#ffffff')) + '" opacity="' + f(op * 1000) / 1000 + '"/>';
+      }
+      for (i = 1; i < nx; i++) grout += line([x0 + i * s, z0], [x0 + i * s, z1]);
+      for (j = 1; j < nz; j++) grout += line([x0, z0 + j * s], [x1, z0 + j * s]);
+      o += (alt ? '<g fill="' + (W.alt || '#2c2c31') + '">' + alt + '</g>' : '') + tone;
+      o += '<g stroke="' + (W.grout || '#c9c2b6') + '" stroke-width="' + f(lw * (W.groutW || 0.8)) + '" opacity="' + (W.groutOp || 0.85) + '">' + grout + '</g>';
+    } else if (pat === 'chevron') {
+      var cw = W.col || 0.6, pw = W.plank || 0.13, h = cw / 2, planks = '', seams = '', cols = [W.light || '#e8c08a', W.mid || '#c99561', W.dark || '#a8743f'];
+      for (var x = x0 - r() * cw; x < x1; x += cw) {
+        var xc = x + h, xr = x + cw;
+        for (var z = z0 - h - r() * pw; z < z1 + pw; z += pw) {
+          var L = [[x, z], [xc, z + h], [xc, z + h + pw], [x, z + pw]], R = [[xc, z + h], [xr, z], [xr, z + pw], [xc, z + h + pw]];
+          [L, R].forEach(function (pp) { var v = r(), k = v < 0.42 ? 1 : v < 0.75 ? 0 : 2; planks += '<path d="' + poly(pp) + '" fill="' + cols[k] + '"/>'; seams += '<path d="' + poly(pp) + '"/>'; });
+        }
+      }
+      o += planks + '<g fill="none" stroke="' + (W.seam || '#7a5230') + '" stroke-width="' + f(lw * 0.7) + '" opacity="' + (W.seamOp || 0.5) + '" stroke-linejoin="round">' + seams + '</g>';
+    } else if (pat === 'terrazzo') {
+      var n = Math.round((x1 - x0) * (z1 - z0) * (W.density || 36)), chips = {}, CH = W.chips || ['#b8a796', '#7f8f8b', '#d9a690', '#8d8279', '#f7f3ec', '#5f6a70'];
+      for (var k = 0; k < n; k++) {
+        var cx = x0 + r() * (x1 - x0), cz = z0 + r() * (z1 - z0), rr = 0.012 + r() * r() * 0.04, col = CH[Math.floor(r() * CH.length)], pts = [];
+        for (var t = 0; t < 5; t++) { var ang = (t / 5 + r() * 0.12) * Math.PI * 2, rad = rr * (0.6 + r() * 0.5); pts.push([cx + Math.cos(ang) * rad, cz + Math.sin(ang) * rad]); }
+        chips[col] = (chips[col] || '') + '<path d="' + poly(pts) + '"/>';
+      }
+      Object.keys(chips).forEach(function (col) { o += '<g fill="' + col + '">' + chips[col] + '</g>'; });
+    }
+    return o;
+  }
   function floorBoards(room, svg, F, id, lw) {
     var D = room.dims, P = room.project, W = F.floor, r = rnd(W.seed || 3), NP = Math.max(4, Math.round(D.d * 3)), o = '', seams = '';
     var cols = [F.shadow, W.light || '#fff1d6', W.warm || '#a4471c'];
@@ -1464,6 +1508,58 @@
     W.CAT.push({ type: 'showerStall', name: '玻璃淋浴間', kind: 'wall', walls: ['back'], acts: [['shower', '淋浴']] });
     W.CAT.push({ type: 'dormExit', name: '門口地墊（出門）', kind: 'free', block: MAT, acts: [['doorOut', '從門口出去'], ['doorIn', '從門口進來']] });
   }
+
+  // ── 你的家・客廳（12-13，大廳房產「我的家」的預設房）：跟宿舍不同的一間——寬一點（5.0×3.6）、灰綠牆＋深綠腰牆、
+  //   後牆左邊落地大書櫃、中間掛畫、右邊開窗；沙發靠右牆（芥末黃）、電視櫃靠左牆對著它、中間茶几＋地毯；左前方白桌面小圓餐桌兩張椅子；
+  //   右後角落地燈、左前角盆栽（右前角留給自己家加蓋樓層那根柱子）；前面門口地墊＝出門（同宿舍那塊）。家具、坐法、動作全是工作台現成的。
+  //   地板可換（MINE_FLOORS：原木／白方磚／黑白棋盤格／人字拼／水磨石，畫法在 office-walls.js 的 floorTiles）：setFloor(k) 之後重新 make 才換得到。
+  var MINE = { w: 5.0, d: 3.6 };
+  var MINE_WIN = { u0: 3.05, u1: 3.95, y0: 0.24, y1: 0.56 };
+  var MINE_FLOORS = {
+    wood: { label: '原木地板', room: 'oak', floorCol: ['#c6935f', '#d6a874', '#ad7c4c'], floor: { light: '#fff3e0', warm: '#b07a45', tone: 0.03, grain: 0.001, seamOp: 0.4 } },
+    tile: { label: '白色方磚', room: 'carpet', floor: { pattern: 'tile', base: '#eeebe5', size: 0.42, tone: 0.05, light: '#ffffff', grout: '#cdc6ba' } },
+    checker: { label: '黑白棋盤格', room: 'carpet', floor: { pattern: 'checker', base: '#efebe3', alt: '#2e2d33', size: 0.36, tone: 0.03, light: '#ffffff', grout: '#9c958b', groutOp: 0.6 } },
+    chevron: { label: '人字拼木地板', room: 'carpet', floor: { pattern: 'chevron', base: '#c99561', col: 0.56, plank: 0.12, light: '#e2b47c', mid: '#c99561', dark: '#a9733f', seam: '#6e4a2b', seamOp: 0.55 } },
+    terrazzo: { label: '水磨石', room: 'carpet', floor: { pattern: 'terrazzo', base: '#e9e4db', density: 38 } }
+  };
+  var mineFloor = 'wood';
+  function mineLook() {
+    var F = MINE_FLOORS[mineFloor] || MINE_FLOORS.wood;
+    return look({ paint: '#b9c6b4', paintSide: '#a8b6a3', wain: '#4d6a61', wainSide: '#425c54', wainH: 0.035, trim: '#c8a668', base: '#2e3f39',
+      rim: ['#c9d3c4', '#aebaa8', '#b9c4b3', '#97a491'], floorCol: F.floorCol || null,
+      finish: Object.assign({}, LOOK.finish, { shadow: '#26332f', floor: F.floor }),
+      windows: [{ u0: MINE_WIN.u0, u1: MINE_WIN.u1, y0: MINE_WIN.y0, y1: MINE_WIN.y1, scene: 'city', seed: 9 }],
+      glows: [{ at: [2.0, 0.5, 3.1], r: 0.3, flat: 1.4, color: '#ffd9a0', op: 0.45 }] });
+  }
+  var MINE_DECO = [curtains('curtain', MINE_WIN.u0, MINE_WIN.u1, MINE_WIN.y0, MINE_WIN.y1, '#e6d8bd')];
+  function mineMake() { var F = MINE_FLOORS[mineFloor] || MINE_FLOORS.wood; return maker('mine', { w: MINE.w, d: MINE.d, floor: F.room }, mineLook(), MINE_DECO)(); }
+  function mineDefault() {
+    return [
+      { id: 1, type: 'bigBookcase', opt: { place: 'back', along: 0.25 } },
+      { id: 2, type: 'wallArt', opt: { place: 'back', along: 1.95 } },
+      { id: 3, type: 'sofa', opt: { place: 'rightWall', along: 0.85, colors: { frame: '#c08a3a', seat: '#d39d48', back: '#c08a3a', trim: '#a8742c', pillow: '#f2e6cf', leg: '#5b3d27' } } },
+      { id: 4, type: 'livingRug', opt: { at: { x: 0.85, z: 1.85 } } },
+      { id: 5, type: 'coffeeTable', opt: { at: { x: 0.9, z: 1.8 }, colors: { top: '#8a6448', leg: '#4a3324' } } },
+      { id: 6, type: 'tvStand', opt: { place: 'leftWall', along: 1.05, colors: { body: '#3e4a47', top: '#57655f', knob: '#c8a668' } } },
+      { id: 7, type: 'diningTable', opt: { at: { x: -1.0, z: 0.8 }, colors: { top: '#e9e2d4', leg: '#3a3a3e' } } },
+      { id: 8, type: 'diningChair', parent: 7, opt: { side: 'left' } },
+      { id: 9, type: 'diningChair', parent: 7, opt: { side: 'right' } },
+      { id: 10, type: 'floorLamp', opt: { at: { x: 2.05, z: 3.15 }, on: true } },
+      { id: 11, type: 'pottedPlant', opt: { at: { x: -2.05, z: 0.5 } } },
+      { id: 12, type: 'dormExit', opt: { to: 'outside' } }
+    ];
+  }
+  function installMine(W) {
+    W.BLK.dormExit = dormExit;
+    W.CAT.push({ type: 'dormExit', name: '門口地墊（出門）', kind: 'free', block: MAT, acts: [['doorOut', '從門口出去'], ['doorIn', '從門口進來']] });
+  }
+  window.MY_HOME = {
+    special: { myLiving: { make: mineMake, def: mineDefault, key: 'myLivingLayout', label: '你的家・客廳', light: function (R) { return lighter(mineLook())(R); }, top: 0.16 } },
+    install: installMine,
+    initial: function () { return { type: 'myLiving', nid: 20, parcels: [], items: mineDefault(), people: [] }; },
+    FLOORS: MINE_FLOORS, floor: function () { return mineFloor; }, setFloor: function (k) { if (MINE_FLOORS[k]) mineFloor = k; },
+    key: 'roomWorkbench.mine.v1'   // 房間工作台 ?home=mine 存擺法的那把
+  };
 
   window.DORM_HOME = { special: special, install: install, initial: initial, assign: assign, roomList: roomList, roomCount: roomCount, residents: residents, MAX_ROOMS: MAX_ROOMS, PER_ROOM: PER_ROOM };
 })();
