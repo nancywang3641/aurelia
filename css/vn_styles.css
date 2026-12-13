@@ -1651,8 +1651,10 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         }
         #text-panel.inner-mode #dialogue-text { color: var(--em-color); font-style: italic; letter-spacing: 1px; }
 
-        /* 角落裝飾 ✧ */
-        #text-panel::after { content: '✧'; position: absolute; bottom: 15px; right: 20px; color: var(--gold-dark); font-size: 1.2rem; animation: pulseOp 2s infinite; font-family: var(--font-classic); }
+        /* 角落的繼續記號（四角星外框）：用 SVG 遮罩畫，顏色照舊走 color（主題改 --gold-dark 或 color 都跟著），background 取 currentColor。
+           以前是字元 U+2727，標題那兩支字型都沒有這個字，Windows 借 Segoe UI Symbol 畫得出來，沒有符號字型的系統會變缺字方框 */
+        #text-panel::after { content: ''; position: absolute; bottom: 15px; right: 20px; width: 16px; height: 16px; color: var(--gold-dark); background: currentColor;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5C12.7 8.6 15.4 11.3 21.5 12 15.4 12.7 12.7 15.4 12 21.5 11.3 15.4 8.6 12.7 2.5 12 8.6 11.3 11.3 8.6 12 2.5Z' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5C12.7 8.6 15.4 11.3 21.5 12 15.4 12.7 12.7 15.4 12 21.5 11.3 15.4 8.6 12.7 2.5 12 8.6 11.3 11.3 8.6 12 2.5Z' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; animation: pulseOp 2s infinite; pointer-events: none; }
         @keyframes pulseOp { 0%,100%{opacity:0.3;} 50%{opacity:1;} }
         
         #speaker-name {
