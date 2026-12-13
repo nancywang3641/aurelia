@@ -352,11 +352,12 @@
         var W = 0.38, L = 0.62, TH = 0.58, SEAT = 0.25;
         var F = wallLine(room, place, along, W, gap);
         var C = Object.assign({ body: '#f6efe2', lid: '#b7cba8', button: '#bdb6ad', water: '#bfe2f2', swirl: '#5aa9d6' }, opt.colors || {});
+        if (opt.unflushed) C.water = '#e3cf73';   // 上完沒沖（習慣差的人留下的）：水是黃的、蓋子掀著，下一個人用完沖掉才恢復
         var bodyC = tone(C.body, -0.36), lidC = tone(C.lid, -0.42), btn = tone(C.button, -0.4);
         var pxm = room.personH / 1.7, id = 'rf' + (++_rfState.UIDN), g = '', sw = Math.max(1, pxm * 0.008);
         function S(p) { return room.project(p[0], p[1], p[2]); }
         function oval(cu, cv, ru, rv, y) { var o = []; for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2; o.push(F.at(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, y)); } return o; }
-        var lid = Math.max(0, Math.min(1, opt.lid || 0)), fl = Math.max(0, Math.min(1, opt.flush || 0));
+        var lid = Math.max(0, Math.min(1, opt.lid != null ? opt.lid : opt.unflushed ? 1 : 0)), fl = Math.max(0, Math.min(1, opt.flush || 0));
         var cu = W / 2, cv = 0.38, ru = 0.17, rv = 0.215;
         _rfState._collect = [];
         g += _shadowUnder(room, F, W, L, id, 0.2);
@@ -715,6 +716,11 @@
           tap: { u0: .36, u1: .66, hz: 2.5, amp: 1.6 },
           mosaic: true,
           flush: [{ t: 0, v: 0 }, { t: .83, v: 0 }, { t: .98, v: 1 }, { t: 1, v: 1 }] };
+        // 🚽 上完不沖水（習慣差版，12-14）：前面跟上廁所一樣，站起來就走——不往後按沖水、不蓋蓋子（蓋子一直掀著、沒有漩渦）
+        ACTIONS.useToiletLazy = Object.assign({}, ACTIONS.useToilet, { name: '上廁所不沖水',
+          keys: ACTIONS.useToilet.keys.filter(function (k) { return k.t <= .74; }).concat([{ t: 1 }]),
+          lid: [{ t: 0, v: 0 }, { t: .13, v: 0 }, { t: .17, v: 1 }, { t: 1, v: 1 }],
+          flush: [{ t: 0, v: 0 }, { t: 1, v: 0 }] });
         // 🛁 泡澡：站踏墊上、面向鏡頭 → 蹲一下跨進缸裡（hop：手舉起來平衡）→ 蹲進泡泡水裡只露頭（sink）
         //   → 笑瞇瞇左右晃、哼歌 → 站起來 → 跨出來回踏墊。水一直是滿的、熱氣一直冒；浴簾收在右邊。人在哪照 actionTubPos、缸照 actionBath。
         ACTIONS.soakBath = { name: '泡澡', len: 10.0, view: 'front', keys: [

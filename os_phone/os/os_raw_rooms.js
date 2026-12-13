@@ -64,7 +64,7 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -99,7 +99,12 @@
             //    辦公室的椅子、長凳是正面坐那套（benchPhone）：無聊、坐著休息時滑一下手機，分量同 phoneSit
             benchPhone: { name: '坐著滑手機', furn: ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'], kind: 'benchPhone', cat: 'R', base: 4, dur: 15, fx: { bored: -40 }, card: { mood: 2 }, fixes: 'bored',
                 when: { need: 'bored', min: 30 } },
-        }, mbti: { P: { cookMealLazy: 2.5 }, J: { cookMealLazy: 0.3 } } });
+            // 11 上完不沖水、不洗手就走（隔壁 toiletLazy：蓋子掀著、水黃的留在那，下一個好好上的人沖掉）：想上廁所；基本分是內建上廁所的四分之一，
+            //   個性、MBTI 照 4b 那套。做完沒有「剛上完廁所」的記號＝不會接著去洗手
+            toiletLazy: { name: '上完不沖不洗手', furn: 'toilet', kind: 'toiletLazy', base: 2.5, dur: 4, fx: { bladder: -100 }, fixes: 'bladder',
+                pers: { lazy: 4, nightowl: 2, quirky: 1.5, chatty: 1.2, honest: 0.4, timid: 0.5, diligent: 0.2, perfect: 0.05 },
+                when: { need: 'bladder', min: 45 } },
+        }, mbti: { P: { cookMealLazy: 2.5, toiletLazy: 2.5 }, J: { cookMealLazy: 0.3, toiletLazy: 0.3 } } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
@@ -494,9 +499,10 @@
             // 還在路上：開門進來、走路、還在收上一件（從沙發站起來）、先去拿遙控器
             if (p._entering || p.walk || !p.act || WALK_KINDS.has(p.act.kind) || String(p.act.fid) !== String(cur.fid).split('|')[1]) { cur.until = Math.max(cur.until, now + 0.5); return; }
             cur.arr = true;
-            if (w <= 0) return;
-            cur.walk = w; cur.until = now + cur.dur0;
-            if (p.act.endAt != null) p.act.endAt = performance.now() / 1000 + cur.dur0 * 60 / SPEED;
+            const need = H.minLen ? H.minLen(cur.kind) * SPEED / 60 : 0;   // 這件事的動作最短要播多久（開頭＋收尾）：短過它的話收尾（沖水、站起來）還沒播完就被下一件換掉
+            if (w <= 0 && !(need > cur.dur0)) return;
+            cur.walk = Math.max(0, w); cur.until = now + Math.max(cur.dur0, need);
+            if (p.act.endAt != null) p.act.endAt = performance.now() / 1000 + (cur.until - now) * 60 / SPEED;
         }
         // 台詞包沒有自己那組的事，借同一件事的台詞（坐著滑手機＝書桌滑手機那組）
         const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk', tidyDishes: 'washDishes', sweepFloor: 'cleanFloor' };   // 拖地有自己那組台詞，不借掃地的
