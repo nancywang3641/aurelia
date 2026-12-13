@@ -64,7 +64,7 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -77,6 +77,11 @@
             // 4 做一整套菜（切菜→下鍋→煮→盛盤→端去餐桌吃，隔壁 chain 接好的）：餓就做（煮東西 cook＋坐下吃飯 eat 加起來）；
             //   內建「煮東西」只攪鍋、不給挑了（canOf），時段倍率照它的 _mealT：三餐 7～9、12～13、18～21 點 ×2，半夜 ×0.2，其他 ×0.5
             cookMeal: { name: '做一整套菜', furn: 'kitchenCounter', kind: 'chop', cat: 'W', base: 10, dur: 45, fx: { dirty: 2, bored: -25, hunger: -90 }, card: { sta: -3, mood: 1 }, fixes: 'hunger',
+                when: { need: 'hunger', min: 50, hours: [[7, 9, 2], [12, 13, 2], [18, 21, 2], [23, 5, 0.2]], other: 0.5 } },
+            // 4b 習慣差的做飯：同一串做菜，盛好端去沙發坐著吃（隔壁 chopLap；沙發沒空位就照舊去餐椅）。不歸家事類（W），照個性和 MBTI J／P 挑：
+            //   基本分是上面那件的三成；懶鬼、夜貓多，完美主義、勤奮少；P 型 ×2.5、J 型 ×0.3（下面 mbti）
+            cookMealLazy: { name: '做菜端去沙發吃', furn: 'kitchenCounter', kind: 'chopLap', base: 3, dur: 45, fx: { dirty: 2, bored: -25, hunger: -90 }, card: { sta: -3, mood: 1 }, fixes: 'hunger',
+                pers: { lazy: 4, nightowl: 2, foodie: 1.5, chatty: 1.2, honest: 0.4, timid: 0.6, diligent: 0.2, perfect: 0.1 },
                 when: { need: 'hunger', min: 50, hours: [[7, 9, 2], [12, 13, 2], [18, 21, 2], [23, 5, 0.2]], other: 0.5 } },
             // 5 泡咖啡：睏，只在早上和上班時間（7～19 點）（開冰箱找吃的 snack 的分量）
             brewDrink: { name: '泡咖啡', furn: 'kitchenCounter', kind: 'brew', base: 5, dur: 5, fx: { sleepy: -15 },
@@ -94,7 +99,7 @@
             //    辦公室的椅子、長凳是正面坐那套（benchPhone）：無聊、坐著休息時滑一下手機，分量同 phoneSit
             benchPhone: { name: '坐著滑手機', furn: ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'], kind: 'benchPhone', cat: 'R', base: 4, dur: 15, fx: { bored: -40 }, card: { mood: 2 }, fixes: 'bored',
                 when: { need: 'bored', min: 30 } },
-        } });
+        }, mbti: { P: { cookMealLazy: 2.5 }, J: { cookMealLazy: 0.3 } } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
@@ -354,9 +359,12 @@
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine != null && !(--b[mine] > 0)) delete b[mine];   // 自己手上那件不算別人在用
                 let cur;
-                const room = roomFor(keys), cooking = c.life && c.life.cur && c.life.cur.id === 'cookMeal', hm = homeOf(keys[0]), dm = duty(hm);
-                const can = canOf(room, min);
-                if (!cooking && !room.furniture.some(f => f.type === 'diningChair' && !b[f.id])) room.furniture.forEach(f => { if (f.type === 'kitchenCounter') b[f.id] = (b[f.id] || 0) + 1; });   // 沒空餐椅：檯面當作有人在用（等，不是房間沒得吃、出門）
+                const room = roomFor(keys), cooking = c.life && c.life.cur && /^cookMeal/.test(c.life.cur.id), hm = homeOf(keys[0]), dm = duty(hm);
+                let can = canOf(room, min);
+                if (!cooking && !room.furniture.some(f => f.type === 'diningChair' && !b[f.id])) {   // 沒空餐椅：好好吃的那串先不做；有沙發的話習慣差的照樣端去沙發吃，沒沙發＝檯面當作有人在用（等，不是房間沒得吃、出門）
+                    if (can.includes('chopLap') && room.furniture.some(f => f.type === 'sofa')) can = can.filter(k => k !== 'chop');
+                    else room.furniture.forEach(f => { if (f.type === 'kitchenCounter') b[f.id] = (b[f.id] || 0) + 1; });
+                }
                 if (hm) { room.mess = messOf(hm); if (dm) room.duty = cardOf(dm).who; }
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;

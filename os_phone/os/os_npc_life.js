@@ -383,7 +383,7 @@
     //   誰會去收：TIDY_PK（完美主義、勤奮、老實高，懶鬼 0.1＝垃圾滿出來照樣躺）×MBTI J 1.3／P 0.85 ×值日（輪到的 3、其他人 0.35）。
     const MESS = { dustPerHour: 1.0, dustPerPerson: 0.8, trashMax: 6, dishMax: 8, mopEvery: 2880 };   // mopEvery：幾分鐘沒拖地就想拖（有掃地時髒度到不了拖地門檻，拖地改成照天數）
     const TIDY_PK = { perfect: 2.5, diligent: 2, honest: 1.6, timid: 1.1, quirky: 1, chatty: 0.9, showoff: 0.8, nightowl: 0.7, foodie: 0.6, lazy: 0.1 };
-    const MESS_MAKE = { eat: { plates: 1 }, cookMeal: { plates: 1, dishes: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewDrink: { dishes: 0.5 } };
+    const MESS_MAKE = { eat: { plates: 1 }, cookMeal: { plates: 1, dishes: 1 }, cookMealLazy: { plates: 1, dishes: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewDrink: { dishes: 0.5 } };
     const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0 }, washDishes: { plates: 0, dishes: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0, sinceMop: 0 } };
     function newMess() { return { plates: 0, dishes: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
     function messTick(m, min, n) {

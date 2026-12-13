@@ -1162,8 +1162,35 @@
             var MAP = { '#f6dfa7': '#f6a15a', '#e9cb8a': '#e0843d', '#fff8e7': '#ffc488', '#c3a475': '#a5521c' };
             return svg.slice(0, q[0]) + svg.slice(q[0], q[1]).replace(/#(f6dfa7|e9cb8a|fff8e7|c3a475)/gi, function (h) { return MAP[h.toLowerCase()]; }) + svg.slice(q[1]);
         }
+        if (id === 'eatLap') return _lapPlate(svg, extra && extra.fill != null ? extra.fill : 1);
         return svg;
     });
+    // 🛋 端盤坐沙發吃（習慣差版，12-14）：衣櫥「叉子吃一口」「坐在桌前」那幾格自己帶書咖的桌椅和蛋糕盤 → 桌椅拿掉、只留那個盤子
+    //   （盤子在胸前、叉子點得到＝端著吃），盤子裡換成這盤菜；fill＝還剩幾成（0～1，吃一口少一份，跟餐桌那盤同一套）
+    function _lapPlate(svg, fill) {
+        var cut = function (s, attr) { var r; while ((r = _gAttr(s, attr))) s = s.slice(0, r[0]) + s.slice(r[1]); return s; };
+        var pr = _gAttr(svg, 'data-mochi="plate"'), pl = '';
+        if (pr) { var grp = svg.slice(pr[0], pr[1]), open = grp.slice(0, grp.indexOf('>') + 1); pl = open + '<g transform="translate(0 -4) scale(1.5) translate(0 4)">' + _lapDish(fill) + '</g></g>'; }   // 盤子比蛋糕盤大一圈：一整盤菜
+        var s = cut(cut(svg, 'data-mochi="chair"'), 'data-mochi="table"').replace(/<ellipse data-mochi="table-shadow"[^>]*\/>/g, '');   // 桌子的影子是一顆橢圓（不是一組），坐沙發時會落在沙發前的地上
+        var nr = _gAttr(s, 'data-mochi="table-near"');
+        return nr ? s.slice(0, nr[0]) + pl + s.slice(nr[1]) : s;
+    }
+    // 盤子本身（衣櫥蛋糕盤那組的座標：中心 (0,-4)、半寬 21）
+    function _lapDish(fill) {
+        fill = Math.max(0, Math.min(1, fill));
+        var g = '<ellipse cx="0" cy="-2" rx="24" ry="6.5" fill="#d9d2c4"/>';
+        g += '<ellipse cx="0" cy="-4.5" rx="24" ry="6.5" fill="#fbf8f1" stroke="#b9a98f" stroke-width="1.6"/>';
+        g += '<ellipse cx="0" cy="-4.5" rx="16" ry="4" fill="none" stroke="#7cb4e0" stroke-width="1.2" opacity="0.8"/>';
+        if (fill > 0.01) {
+            var k = Math.sqrt(fill);
+            g += '<ellipse cx="0" cy="-6" rx="' + _f(14 * k) + '" ry="' + _f(4.4 * k) + '" fill="#f0c27a" stroke="#c98a3c" stroke-width="1"/>';
+            [[-7, -7], [3, -8.5], [8, -5.5], [-2, -4.5], [-10, -5], [5, -4]].slice(0, Math.round(fill * 6)).forEach(function (q) {
+                g += '<ellipse cx="' + q[0] + '" cy="' + q[1] + '" rx="3" ry="1.8" fill="#f6a15a" stroke="#a5521c" stroke-width="0.8"/>';
+            });
+            if (fill > 0.4) [[-4, -8], [6, -6.5]].forEach(function (q) { g += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="1.3" fill="#6fb35a"/>'; });
+        }
+        return g;
+    }
     // drinkBottle 手上的保特瓶：插在拿瓶那隻拳頭前一層（拳頭蓋在瓶身上＝握住）。原點＝拳頭中心＝瓶身下半 (0,8)，放大 1.4 倍，瓶口離拳頭約 64
     //   側面轉 rot×135°（瓶口朝右下＝嘴、瓶底朝左上）；背面也轉 rot×135°，左右照 _fistAt 的 flip
     function _bottle(rot, water, pour) {
