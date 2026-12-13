@@ -1354,14 +1354,15 @@
 
   // ── 掛牆的小東西（畫進房間底圖，不擋路、不排前後）
   // 窗簾：窗兩側各一片垂下來的布＋上面一根銅桿（u0～u1＝窗的左右緣，沿後牆從左牆角量；y0～y1＝窗上下緣）
+  //   零件的 y 是離地多高（積木從地上量），不是從窗下緣量：桿子架在窗上緣再高一點，兩片布從桿子垂到窗下緣再低一點
   function curtains(id, u0, u1, y0, y1, cloth) {
-    var W = u1 - u0 + 0.3, H = y1 - y0 + 0.1, P = 0.12;
-    return { id: id, name: '窗簾', w: W, d: 0.06, h: H + 0.04, at: { place: 'back', along: u0 - 0.15, gap: 0 },
+    var W = u1 - u0 + 0.3, P = 0.12, top = y1 + 0.04, bot = Math.max(0.02, y0 - 0.06);
+    return { id: id, name: '窗簾', w: W, d: 0.06, h: top + 0.02, at: { place: 'back', along: u0 - 0.15, gap: 0 },
       colors: { cloth: cloth || '#9e4d58', rod: CU },
       parts: [
-        { shape: 'cyl', axis: 'u', x: W / 2, z: 0.03, y: H, w: W, d: 0.018, h: 0.018, color: 'rod' },
-        { shape: 'box', x: P / 2 + 0.02, z: 0.035, y: 0.02, w: P, d: 0.03, h: H - 0.02, color: 'cloth', round: 0.7 },
-        { shape: 'box', x: W - P / 2 - 0.02, z: 0.035, y: 0.02, w: P, d: 0.03, h: H - 0.02, color: 'cloth', round: 0.7 } ] };
+        { shape: 'cyl', axis: 'u', x: W / 2, z: 0.03, y: top, w: W, d: 0.018, h: 0.018, color: 'rod' },
+        { shape: 'box', x: P / 2 + 0.02, z: 0.035, y: bot, w: P, d: 0.03, h: top - bot, color: 'cloth', round: 0.7 },
+        { shape: 'box', x: W - P / 2 - 0.02, z: 0.035, y: bot, w: P, d: 0.03, h: top - bot, color: 'cloth', round: 0.7 } ] };
   }
   // 壁燈（辦公室第 1 級那兩盞；沒載 office-blocks.js 就不畫）
   function sconces(list) {
