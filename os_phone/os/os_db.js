@@ -787,6 +787,19 @@
                 } catch(e) { j(e); }
             });
         },
+        // 有幾份「玩過」的大廳存檔（開場拿來分辨真正第一次來的人）：自己講過話才算（preview＝最後一句使用者的話），
+        // 一打開大廳自動存下的那份不算
+        countLobbyHistory: async function() {
+            const db = await this.init();
+            return new Promise((r, j) => {
+                try {
+                    let n = 0;
+                    const req = db.transaction(STORE_NAME_LOBBY, 'readonly').objectStore(STORE_NAME_LOBBY).openCursor();
+                    req.onsuccess = () => { const c = req.result; if (!c) { r(n); return; } if (c.value && c.value.preview) n++; c.continue(); };
+                    req.onerror = () => j(req.error);
+                } catch(e) { j(e); }
+            });
+        },
         deleteLobbyHistory: async function(chatId) {
             const db = await this.init();
             return new Promise((r, j) => {

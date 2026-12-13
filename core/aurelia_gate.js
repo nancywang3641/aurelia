@@ -8,7 +8,13 @@
    行李箱只認兩樣東西，都是奧瑞亞原本就有的，這裡不另存一份：
    - 名字：酒館＝使用者角色（OS_PERSONA，只讀）；網頁版＝吊牌可以改，出發時寫回目前那個人設（OS_PERSONA.setName）。
    - 樣子：大廳那個小人（LobbyStage.playerLook，裝扮頁換過的造型，沒有就是剪影）。按「到裝扮頁換樣子」＝回到大廳後開裝扮頁。
-   SEEN_KEY 記第一次走完的時間：有它＝回訪（吊牌、標題、托運單的字換成回訪那套）。 */
+   SEEN_KEY 記第一次走完的時間：有它＝回訪（吊牌、標題、托運單的字換成回訪那套）。
+
+   兩種演法（decide 決定）：
+   - 完整版：真正第一次來的人（沒有 SEEN_KEY，也沒有自己講過話的大廳存檔；查存檔逾時＝當老玩家）。
+     一打開就是行李箱 → 出發 → 穿梭（TRAV 秒）→ 壞掉＋撕開空間（core/aurelia_gate_rift.js）→ 雨夜 → 全黑 → 掉進 404 房
+     （VoidTerminal.enter404Room，不播 404 那支開場片、柴郡先不講話）。大廳設置「重看開場」也演完整版，但播完回原地。
+   - 一般版：其他人。連線入口 → 行李箱 → 抵達，跟以前一樣；連線衝刺時偶爾（MINI_ODDS）打嗝三下（rift 的 mini）。 */
 (function () {
 'use strict';
 const win = window.parent || window;
@@ -20,8 +26,12 @@ const HZ = .6, DIVE = 2.4;
 const W = 300, H = 200, D = 48, D2 = 24, T = 10;   // 行李箱：長、寬、箱身深、箱蓋深、殼厚
 const CHIME_UP = [1, 1.125, 1.25, 1.5];            // 東西依序浮出來時的音高倍率：一、二、三、五度往上
 const STEPS = ['離開地球 ONLINE', '對準座標', '行李交寄'];
+const TRAV = 3.6, TRAV_STEPS = ['離開地球 ONLINE', '對準座標'];   // 完整版：正常穿梭幾秒才開始出狀況
+const MINI_ODDS = .3;                                             // 一般版連線時打嗝的機率
 
 let root = null, sea = null, timers = [], ivs = [], phase = 'off', resolveDone = null, busy = false;
+let prep = null, rift = null;
+const M = { full: false, land: false };   // 這次演哪一版、演完要不要掉進 404 房
 const $ = (s) => root && root.querySelector(s);
 const later = (f, ms) => timers.push(setTimeout(f, ms));
 const sfx = () => win.VoidSfx || window.VoidSfx || null;
@@ -93,6 +103,7 @@ function build() {
             '<div class="ag-dest"><div class="d1"></div><div class="d2"></div><div class="d3"></div></div>' +
         '</div>' +
         '<div class="ag-white"></div>' +
+        '<div class="ag-black"></div>' +
         '<div class="ag-toast"></div>' +
         '<button class="ag-skip" id="aurelia-gate-close" type="button" title="略過開場">略過</button>';
     doc.body.appendChild(root);
@@ -101,6 +112,8 @@ function build() {
 function teardown() {
     timers.splice(0).forEach(clearTimeout);
     ivs.splice(0).forEach(clearInterval);
+    if (rift) { rift.destroy(); rift = null; }
+    if (prep) { prep.close(300); prep = null; }
     if (sea) { sea.destroy(); sea = null; }
     win.removeEventListener('resize', fitHz);
     if (root) { root.remove(); root = null; }
@@ -152,6 +165,11 @@ function connect() {
     if (!reduce) play('dive');
     if (reduce) { $('.ag-white').classList.add('show'); later(startCase, 750); return; }
     STEPS.forEach((t, i) => later(() => say(i === 1 && sea.pick ? t + '　' + win.VoidSea.coord(sea.pick.X, sea.pick.Z) : t), i * 650));
+    const AR = win.AureliaRift || window.AureliaRift;
+    if (AR && Math.random() < MINI_ODDS) {   // 偶爾訊號不穩：打嗝三下就好，不壞、不撕
+        prep = AR.prepare({ only: ['glitch'] });
+        later(() => { if (root && sea) rift = prep.run(root, sea, { mini: true }); }, 250);
+    }
     later(() => sea.signalAhead(), 650);    // 「對準座標」那一句出來時送一道訊號帶路
     later(() => { $('.ag-status').classList.remove('show'); $('.ag-white').classList.add('show'); }, DIVE * 1000 - 650);
     later(startCase, DIVE * 1000 + 120);
@@ -365,6 +383,17 @@ function depart() {
     later(() => $('.ag-case').classList.remove('ag-unlock'), 1250);
     let t = 1500;
     if (showLine) { later(() => typeLine('上一次打包的人，帶走的是自己。'), t); t += 3300; }
+    if (M.full) {
+        const AR = win.AureliaRift || window.AureliaRift;
+        if (AR) prep = AR.prepare({});   // 這一下是使用者點的，聲音現在建才出得了聲
+        later(() => {
+            saveName(); saveLook();
+            const A = win.AUI || window.AUI;
+            if (A && A.lsSet) A.lsSet(SEEN_KEY, String(Date.now()), '開場看過的紀錄');
+            traverse();
+        }, t);
+        return;
+    }
     later(() => {
         saveName(); saveLook();
         const A = win.AUI || window.AUI;
@@ -381,6 +410,53 @@ function depart() {
         if (wantDress) setTimeout(openDress, 500);
     }, t + 2200);
 }
+/* ================= 完整版：穿梭 → 壞掉 → 撕開空間 → 掉進 404 ================= */
+function traverse() {
+    if (!root) return;
+    phase = 'trav';
+    const w = $('.ag-white'); w.classList.add('show');
+    const s0 = sfx(); if (s0) s0.fade(900);   // 行李箱那頁的背景聲收掉，穿梭只留衝出去那一聲
+    later(() => {
+        if (!root) return;
+        root.classList.remove('ag-p2'); root.classList.add('ag-trav');
+        if (sea) { sea.destroy(); sea = null; }
+        const VS = win.VoidSea || window.VoidSea;
+        sea = VS ? VS.mount($('.ag-sea'), { horizon: HZ, interactive: false, params: { space: 'white', sea: 'dots', amp: 55, speed: 35, ghost: true, air: true, sig: false } }) : null;
+        w.classList.remove('show');
+        const reduce = !sea || sea.reduce;
+        const AR = win.AureliaRift || window.AureliaRift;
+        if (!reduce) {
+            sea.dive(8); play('dive');
+            TRAV_STEPS.forEach((s, i) => later(() => say(i ? s + '　' + VS.coord(12.4, 31) : s), i * 1300));
+            later(() => sea && sea.signalAhead(), 1300);
+        }
+        later(() => {
+            if (!root) return;
+            $('.ag-status').classList.remove('show');
+            if (!AR || !prep) { land(); return; }
+            rift = prep.run(root, sea, {});
+            rift.done.then(() => later(land, 600));
+        }, reduce ? 600 : TRAV * 1000);
+    }, 720);
+}
+function goto404() {
+    const VT = win.VoidTerminal || window.VoidTerminal;
+    if (!VT || !VT.enter404Room) return;
+    try { VT.enter404Room({ noOpening: true, intro: '' }); } catch (e) { console.warn('[開場] 沒進到 404 房', e); }
+}
+function land() {
+    if (!root || phase === 'landing') return;
+    phase = 'landing';
+    root.classList.add('ag-landing');
+    $('.ag-black').classList.add('show');
+    if (prep) { const p = prep; prep = null; p.close(900); }
+    later(() => { if (M.land) goto404(); }, 750);
+    later(() => {
+        const wantDress = C.wantDress;
+        finish({ name: C.name.trim(), host: C.host, firstRun: true, landed404: M.land });
+        if (wantDress) setTimeout(openDress, 1400);
+    }, 750 + 900);
+}
 function openDress() {
     const LD = win.LobbyDress || window.LobbyDress;
     const LS = win.LobbyStage || window.LobbyStage;
@@ -392,27 +468,45 @@ function openDress() {
 }
 
 /* ================= 對外 ================= */
+// 真正第一次來的人：沒看過開場，也沒有自己講過話的大廳存檔（12-03 以前就在玩的人沒有 SEEN_KEY）。查不到、逾時＝當老玩家
+async function isNewcomer() {
+    if (seen()) return false;
+    const DB = win.OS_DB || window.OS_DB;
+    if (!DB || !DB.countLobbyHistory) return false;
+    try {
+        const n = await Promise.race([DB.countLobbyHistory(), new Promise(r => setTimeout(() => r(-1), 1500))]);
+        return n === 0;
+    } catch (e) { return false; }
+}
 // 播一次開場。回 Promise：走完（或略過）才 resolve。已經在播就回同一個
+// opts.mode：'full'＝完整版、演完掉進 404；'replay'＝完整版、播完回原地（設置的重看開場）；沒給＝一般版
 let _running = null;
 function play_(opts) {
     if (_running) return _running;
     if (!doc.body) return Promise.resolve({ skipped: true });
+    const mode = (opts && opts.mode) || 'replay';
+    M.full = mode !== 'short'; M.land = mode === 'full';
     busy = true;
     _running = new Promise(res => {
         resolveDone = (r) => { busy = false; _running = null; res(r); };
         build();
-        root.querySelector('.ag-skip').onclick = () => finish({ skipped: true });
-        startGate();
+        root.querySelector('.ag-skip').onclick = () => {
+            if (M.land && phase !== 'landing') { phase = 'landing'; goto404(); }
+            finish({ skipped: true, landed404: M.land });
+        };
+        if (M.full) { fitHz(); win.addEventListener('resize', fitHz); startCase(); }
+        else startGate();
         requestAnimationFrame(() => requestAnimationFrame(() => root && root.classList.add('ag-in')));
     });
     return _running;
 }
-// 照規矩決定要不要播：網頁版每次、酒館只有第一次；設置裡關掉就都不播
-function auto() {
-    if (!autoOn()) return Promise.resolve({ skipped: true });
-    if (!isStandalone() && seen()) return Promise.resolve({ skipped: true });
-    try { if (/[?&]nogate\b/.test(win.location.search)) return Promise.resolve({ skipped: true }); } catch (e) {}
-    return play_();
+// 照規矩決定要不要播：網頁版每次、酒館只有第一次；設置裡關掉就都不播。真正第一次來的人演完整版
+async function auto() {
+    if (!autoOn()) return { skipped: true };
+    if (!isStandalone() && seen()) return { skipped: true };
+    try { if (/[?&]nogate\b/.test(win.location.search)) return { skipped: true }; } catch (e) {}
+    if (_running) return _running;
+    return play_({ mode: (await isNewcomer()) ? 'full' : 'short' });
 }
 function setAuto(on) {
     const A = win.AUI || window.AUI;

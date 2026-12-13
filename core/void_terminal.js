@@ -1408,9 +1408,12 @@ const IRIS_IDLE = [
         }, { once: true });
     }
 
-    function enter404Room() {
+    // opts（都可省）：noOpening＝不播第一次的開場片（開場穿梭掉進來的人剛看過自己那支）；
+    //   intro＝柴郡那段開場字串，'' 就不講（沒帶＝照舊那段，那段是寫給打 ERR_404 進來的人）
+    function enter404Room(opts) {
+        opts = (opts && typeof opts === 'object') ? opts : {};
         is404Room = true; visit404Count++;
-        if (visit404Count === 1) _play404OpeningVideo();   // 第一次踏進 404 才播全片；之後照常 glitch 短轉場
+        if (visit404Count === 1 && !opts.noOpening) _play404OpeningVideo();   // 第一次踏進 404 才播全片；之後照常 glitch 短轉場
         // 🎮 舞台切到404號房場景（柴郡的駭客車庫）
         if (window.LobbyStage?.enter404Stage) window.LobbyStage.enter404Stage();
         _irisHistoryBackup = [...IRIS_STATE.history];
@@ -1454,7 +1457,8 @@ const IRIS_IDLE = [
 
             document.getElementById('aurelia-phone-screen')?.classList.add('mode-404');
 
-            playIrisSequence("[Nar|純白大廳的訊號如舊電視機碎裂，螢光綠代碼瀑布般傾瀉。那個天然呆店長消失了。]\n[Audio|https://files.catbox.moe/1xanb2.mp3]\n[Char|柴郡|smirk|*(停下手中轉動的魔術方塊，從連帽衫的陰影中抬起頭)* 嘖——居然真的有人無聊到輸入那串代碼。這裡沒有新手教學，也沒有那個假笑的寫作機器。別碰左邊那串代碼，除非你想讓神經接續裝置燒成焦炭。……算了，我幫你鎖起來了，真麻煩。]");
+            if (typeof opts.intro === 'string') { if (opts.intro) playIrisSequence(opts.intro); }
+            else playIrisSequence("[Nar|純白大廳的訊號如舊電視機碎裂，螢光綠代碼瀑布般傾瀉。那個天然呆店長消失了。]\n[Audio|https://files.catbox.moe/1xanb2.mp3]\n[Char|柴郡|smirk|*(停下手中轉動的魔術方塊，從連帽衫的陰影中抬起頭)* 嘖——居然真的有人無聊到輸入那串代碼。這裡沒有新手教學，也沒有那個假笑的寫作機器。別碰左邊那串代碼，除非你想讓神經接續裝置燒成焦炭。……算了，我幫你鎖起來了，真麻煩。]");
             debouncedSave();
         }, 580);
     }

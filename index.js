@@ -115,6 +115,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'aurelia_seek', path: _AURELIA_EXT_BASE + '/core/aurelia_seek.js', key: 'aureliaSeek' },   // ⌖ 全站共用的等待動畫（座標鎖定準星）：聊天正在輸入、劇情開場、大廳等待
     { name: 'aurelia_pxbase', path: _AURELIA_EXT_BASE + '/core/aurelia_pxbase.js', key: 'aureliaPxBase' },   // ✦ 各遊戲共用的視差底（PxBase：網格、標題、狀態列、清單；樣式 css/aurelia_pxbase.css）
     { name: 'aurelia_void_sea', path: _AURELIA_EXT_BASE + '/core/aurelia_void_sea.js', key: 'aureliaVoidSea' },   // 🌊 開場的粒子海和音效（VoidSea／VoidSfx）
+    { name: 'aurelia_gate_rift', path: _AURELIA_EXT_BASE + '/core/aurelia_gate_rift.js', key: 'aureliaGateRift' },   // 🌀 開場穿梭的壞掉＋撕開空間（AureliaRift，要在 aurelia_void_sea 後面）
     { name: 'aurelia_gate', path: _AURELIA_EXT_BASE + '/core/aurelia_gate.js', key: 'aureliaGate' },   // 🧳 開場：連線入口→行李箱（AureliaGate，要在 aurelia_void_sea 後面）
     { name: 'aurelia_dive_ice', path: _AURELIA_EXT_BASE + '/core/aurelia_dive_ice.js', key: 'aureliaDiveIce' },   // 🌀 世界門 DIVE 的穿梭（DiveIce；只在按 DIVE 時跑一張 canvas）
     { name: 'ui_utilities', path: _AURELIA_EXT_BASE + '/core/ui_utilities.js', key: 'utilities' },

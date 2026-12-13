@@ -43,6 +43,7 @@ function mount(cv,opts){
   const cam={x:0,z:0,tx:0,hs:0,ths:0};
   const ripples=[],tracks=[],hits=[],MOTES=[],ptr={x:-999,y:-999,on:false};
   let phase='idle',diveT=0,diveLen=2.4,last=0,time=0,raf=0,running=false,nextSig=3,hover=null,pick=null,drift=1,dead=false;
+  let thr=1;   /* 油門：1＝照常；0＝卡在原地；負的＝往回退。只有開場的「穿梭壞掉」那段會動它 */
 
   /* 幽靈粒子：位置存在一個跟著鏡頭捲動的盒子裡（超出就從另一邊繞回來），各自慢慢飄、亮度各自呼吸 */
   for(let i=0;i<170;i++)MOTES.push({x:Math.random()*BOX.w,y:.3+Math.random()*15,z:Math.random()*BOX.d,
@@ -241,10 +242,10 @@ function mount(cv,opts){
     raf=W.requestAnimationFrame(frame);
     const dt=Math.min(.05,(now-last)/1000||0);last=now;time+=dt;
     let e=0;
-    if(phase==='dive'){diveT+=dt;const u=clamp(diveT/diveLen,0,1);e=u*u*(3-2*u)}
+    if(phase==='dive'){diveT+=dt*Math.max(0,thr);const u=clamp(diveT/diveLen,0,1);e=u*u*(3-2*u)}
     /* 選定座標後停止往前漂（不然那顆會慢慢飄到身後），取消選定再慢慢恢復 */
     drift+=((pick&&phase==='idle'?0:1)-drift)*Math.min(1,dt*2.5);
-    const speed=(reduce?0:P.speed/100*4*drift)+e*e*80;
+    const speed=((reduce?0:P.speed/100*4*drift)+e*e*80)*thr;
     cam.z+=speed*dt;
     if(pick&&phase==='idle'&&pick.Z-cam.z<6)pick=null;
     const lag=Math.min(1,dt*3);
@@ -256,7 +257,7 @@ function mount(cv,opts){
     ctx.clearRect(0,0,Wd,Hd);
     ctx.globalCompositeOperation=dark?'lighter':'source-over';
     if(P.air||tracks.length||pick)drawAir(f,camH,hy);else hits.length=0;
-    drawSea(f,camH,hy,A,Math.max(0,speed-8)*.035);
+    drawSea(f,camH,hy,A,Math.max(0,Math.abs(speed)-8)*.035);
     if(P.ghost)drawGhost(f,camH,hy);
     if(interactive){
       const h=ptr.on&&phase==='idle'?hitAt(ptr.x,ptr.y):null;
@@ -304,8 +305,12 @@ function mount(cv,opts){
     stop(){running=false;W.cancelAnimationFrame(raf);ctx.clearRect(0,0,Wd,Hd)},
     destroy(){if(dead)return;dead=true;api.stop();offs.splice(0).forEach(f=>f())},
     /* 貼著海面往前衝 sec 秒（加速、視野拉寬、鏡頭壓低）。衝完不會自己回來，要呼叫 reset() */
-    dive(sec){phase='dive';diveT=0;diveLen=sec||2.4},
-    reset(){phase='idle';diveT=0;tracks.length=0;nextSig=time+3;pick=null;cam.tx=0},
+    dive(sec){phase='dive';diveT=0;diveLen=sec||2.4;thr=1},
+    reset(){phase='idle';diveT=0;tracks.length=0;nextSig=time+3;pick=null;cam.tx=0;thr=1},
+    /* 衝刺的油門（見 thr）：開場穿梭到一半壞掉時用來卡住、倒退、再猛衝 */
+    throttle(v){thr=+v||0},
+    /* 整張畫布（給開場的錯位條紋拿去切） */
+    canvas:cv,
     signal(){if(phase==='idle')randomTrack()},
     /* 往前送一道訊號。沒選座標＝正前方往地平線，中線兩側的十字一路亮到底；
        有選＝朝那顆傳過去（延長到它後面），鏡頭左右也對過去 */

@@ -13,6 +13,13 @@
 #aurelia-gate button{font:inherit}
 #aurelia-gate .ag-sea{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #aurelia-gate .ag-sea.pick{cursor:pointer}
+/* 穿梭壞掉、撕裂那張畫布（core/aurelia_gate_rift.js）：蓋在海上、字和按鈕下面 */
+#aurelia-gate .ar-fx{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:20;pointer-events:none}
+/* 完整版穿梭：只留海和狀態列；演完先全黑再掉進 404 房 */
+#aurelia-gate.ag-trav .ag-case-page,#aurelia-gate.ag-trav .ag-hero,#aurelia-gate.ag-trav .ag-hud{display:none}
+#aurelia-gate .ag-black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:55;transition:opacity .7s ease-in}
+#aurelia-gate .ag-black.show{opacity:1}
+#aurelia-gate.ag-landing .ag-skip{opacity:0;pointer-events:none}
 #aurelia-gate .ag-white{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50;transition:opacity .7s ease-in}
 #aurelia-gate .ag-white.show{opacity:1}
 #aurelia-gate .ag-skip{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:60;font-size:12.5px;letter-spacing:.1em;padding:6px 14px;border:1px solid rgba(59,120,216,.45);border-radius:20px;background:rgba(255,255,255,.75);color:var(--ag-mute);cursor:pointer;transition:opacity .4s,color .2s,border-color .2s}
