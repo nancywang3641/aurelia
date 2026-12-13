@@ -564,7 +564,7 @@
         const w = walkAt(p.walk, t), q0 = R.project(w.x, 0, w.z), q1 = R.project(w.x + w.dx, 0, w.z + w.dz);
         const sx = q1[0] - q0[0], sy = q1[1] - q0[1], view = Math.abs(sx) > Math.abs(sy) * 1.1 ? 'side' : sy > 0 ? 'front' : 'back';
         const carry = p.walk.then && p.walk.then.kind === 'eat';
-        let inner = strip(c.frame({ motion: carry ? (view === 'side' ? 'trayWalk' : 'tray') : 'walk', view, t: t - p.walk.t0 }));
+        let inner = strip(c.frame({ motion: carry ? (view === 'side' ? 'trayWalk' : 'tray') : 'walk', view, t: (t - p.walk.t0) * WALKK }));
         if (carry) { inner = RF.decorateFrame(c, 'carryPlate', 0, inner, view); if (view !== 'side') inner = '<g transform="translate(0 ' + (-Math.abs(Math.sin((t - p.walk.t0) * Math.PI / 0.45)) * 6).toFixed(1) + ')">' + inner + '</g>'; }
         const rid = remoteAway(p, t);
         if (rid != null) inner = RF.remoteWalk(R, inner, { pos: { x: w.x, z: w.z, y: 0, sit: 0 }, box: c.box({ motion: 'idle', view }), mirror: view === 'side' && sx > 0, table: objs[rid], tv: objs[(st.items.find(i => i.type === 'tvStand') || {}).id] });
@@ -726,7 +726,7 @@
     var R = null, OBJS = {};
     // 開門、洗衣服時拳頭要伸到哪（personSvg0 記下來，人畫好後照門把座標挪）
     // ── 走路：找路、走到第幾段跟 os_room_live 同一套
-    const SPEED = 0.55, PR = 0.13, CELL = 0.06;
+    const SPEED = (+opts.speed > 0 ? +opts.speed : 0.55), WALKK = SPEED / 0.55, PR = 0.13, CELL = 0.06;
     function feet(R, objs) { Object.values(objs).forEach(o => { o._foot = (o.footprint || []).map(q => floorAt(q[0], q[1], R)); }); }
     const camD = (R, x, z) => { const c = R.cam; return Math.hypot(x - c[0], c[1], z - c[2]); };
     function segNear(p, a, b) { const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / L)) : 0; return { x: a.x + dx * u, z: a.z + dz * u }; }

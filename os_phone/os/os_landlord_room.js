@@ -1234,7 +1234,8 @@
             const c = await _presetChar();
             const T0 = performance.now(), now = () => (performance.now() - T0) / 1000;
             const pv = { c, now, info, standing: false, pending: null };
-            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, travel: () => _presetLeave(pv) });
+            // speed：房間的人預設每秒 0.55 公尺（NPC 散步），玩家自己走會覺得一進房突然變慢（大廳約每秒 320 舞台像素、這裡只剩 120）；1.0＝約 220、步伐照倍率跟著快
+            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: 1.0, travel: () => _presetLeave(pv) });
             pv.H = H;
             const R = H.room(), D = R.dims;
             if (c) H.state.people.push({ id: 1, who: 'me', x: (D.iL + D.iR) / 2 + 0.35, z: D.iF + 0.75, act: null });
