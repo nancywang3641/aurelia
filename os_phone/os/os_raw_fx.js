@@ -107,8 +107,9 @@
                 g.fill();
                 g.lineCap = 'round';
                 for (let i = 0; i < 3; i++) {
-                    const q = E.io(cl((p - .06 - i * .07) / .62)); if (q <= 0) continue;
-                    const r = W * (.62 + i * .2), head = lerp(-.05, -1.45, q), tail = head + lerp(.15, .55, Math.sin(q * Math.PI));
+                    // 線尾在 q＝1 收到跟線頭同一點、走完就不畫：舊版尾巴留 0.15 弧度，直手機上那截停在左下角，等換畫面時一直掛著
+                    const q = E.io(cl((p - .06 - i * .07) / .62)); if (q <= 0 || q >= 1) continue;
+                    const r = W * (.62 + i * .2), head = lerp(-.05, -1.45, q), tail = head + .55 * Math.sin(q * Math.PI);
                     g.strokeStyle = i === 1 ? 'rgba(240,204,139,.95)' : 'rgba(245,212,200,.8)'; g.lineWidth = Math.max(2, W / (i === 1 ? 260 : 380));
                     g.beginPath(); g.arc(-W * .18, H * 1.25, r, tail, head, true); g.stroke();
                 }
