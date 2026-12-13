@@ -2389,13 +2389,20 @@
     function _sentLine(d) {
         return '「' + d.title + '」' + (d.dest === 'card' ? '住進「' + ((d.book && d.book.name) || '') + '」的' + (d.place || '') : d.dest === 'place' ? '加進「' + ((d.book && d.book.name) || '') + '」' : '放上世界門的書架');
     }
-    // 🧹 規矩換第 2 版（12-14）：舊規矩剪的素材、湊的野生點子作廢（素材裡混了使用者私下說的事）。
-    //   她自己丟的素材、在做的、交出去的都不動；點子直接拿掉、不放進「放棄過」（那份清單每次湊點子都會送給模型）
+    // 🧹 規矩換第 2 版（12-14）：舊規矩湊的野生點子作廢、直接拿掉，不放進「放棄過」（那份清單每次湊點子都會送給模型）。
+    //   值班的人剪的舊素材（混了使用者私下說的事）不刪：搬進封存 materials_old（{ ver, at, items }），白板畫面、任何送給模型的地方都不讀它；
+    //   要翻回來或真的刪另外問她。她自己丟的素材、在做的、交出去的都不動。先寫封存再存白板：中途斷掉頂多封存多一份，不會丟
     const RULES_VER = 2;
     async function _rulesUpgrade() {
         if (((await _get('rules_ver', 0)) | 0) >= RULES_VER) return false;
         await _lockData(async () => {
             const b = await getBoard();
+            const old = b.materials.filter(m => m.by !== 'rae');
+            if (old.length) {
+                const arc = (await _get('materials_old', [])) || [];
+                arc.push({ ver: RULES_VER - 1, at: Date.now(), items: old });
+                await _set('materials_old', arc);
+            }
             b.ideas = b.ideas.filter(i => i.state !== 'wild');
             b.materials = b.materials.filter(m => m.by === 'rae');
             await saveBoard(b);
