@@ -31,7 +31,8 @@
         if (a && a.registerHelp) a.registerHelp({
             sn_board: { title: 'SN 32 樓白板', body:
                 '值班的人照時間來上班，一次只做一件事：先剪素材，攢到 10 張再湊成點子。\n' +
-                '妳覺得哪個點子有意思就按「孵化」，挑這份企劃要交到哪裡（現在先開世界門）。兩位值班的人會輪流討論幾段，妳可以在點子頁插一句話；討論完寫成企劃書，另一位挑過毛病，才放進「等妳看」。\n' +
+                '孵化交給值班的人：他們自己挑點子、決定做成角色卡、新地方還是新書，輪流討論幾段（妳可以在點子頁插一句話），寫好再由另一位挑毛病。挑過毛病就直接交給世界門，不用等妳看。\n' +
+                '交出去的都在「收進世界」那欄，標「新」的是妳還沒翻過的；點進去可以看，不喜歡就按「收回來」，它會回到白板上，妳再回爐或放棄。\n' +
                 '企劃書不是劇本：寫的是那個世界裡有誰、有哪幾個岔路、可能怎麼收（好的、壞的、出乎意料的都有），讓演故事的 AI 照妳的選擇走。\n' +
                 '點開一份企劃書：左邊是方向，右邊封起來的是整份內容。「我要當玩家」不按偷看就看不到；「我要當作者」整份攤開。\n' +
                 '「好，交給愛麗絲」會放進世界門「調出新世界」那頁；妳點了它，愛麗絲才照它展開成世界（會叫模型）。進到那個世界以後，每一輪都會把岔路和結局帶給演故事的 AI。\n' +
@@ -39,11 +40,11 @@
                 '「回爐」寫一句為什麼，他們會照著重寫；放棄的點子，他們之後不會再提類似的。\n' +
                 '「丟素材」寫一句妳的感覺，可以再貼一個連結。貼 YouTube 的歌，會先讀歌詞（字幕）剪成素材卡：連結停在哪首（或一句話裡寫「第五首」）就剪那首，都沒有就整張歌單挑最有故事的一到三首，後面重播的不算。讀歌詞要宿舍的連線開著。\n' +
                 '有的歌沒有字幕（例如英文歌單裡夾一首韓文歌），讀不到歌詞；設置「模型分配」的「白板看影片／讀歌詞」指到看得了影片的通道（例如 Gemini）的話，連結停在那首（或寫第幾首）再丟一次，會叫它只聽那首。一次丟只叫一次模型。\n' +
-                '等妳看最多 3 份（討論中的也算），滿了就先不孵新的；兩週沒打開白板，白板會睡著、不排班，按「叫醒」再繼續。' },
+                '同時在做的最多 3 份，滿了就先不孵新的；兩週沒打開白板，白板會睡著、不排班，按「叫醒」再繼續。' },
             sn_board_staff: { title: '值班', body:
                 '挑一位或兩位值班的人。小機用他自己的門卡（會花錢）；宿舍住戶要宿舍的連線開著才叫得到（用會員額度）。\n' +
                 '每個上班時間只叫一個人，兩位輪流。一班只叫一次；沒事做的那班不叫。\n' +
-                '只排一位的話，沒人跟他討論、也沒人挑毛病，他寫好的企劃書會直接放進「等妳看」。\n' +
+                '只排一位的話，沒人跟他討論、也沒人挑毛病，他寫好的直接交給世界門。\n' +
                 '奧瑞亞關著的時候不上班；下次打開，錯過的只補一班。' },
         });
     } catch (e) {}
@@ -161,10 +162,11 @@
         const tag = i.state === 'hatching' ? '<span class="snb-tag snb-t-run">' + _hatchingLabel(i) + '</span>' : '';
         return '<div class="snb-note ' + (i.state === 'hatching' ? 'snb-w is-pending' : 'snb-y') + '"><button class="snb-note-hit" data-snb="open-idea" data-id="' + esc(i.id) + '">' + tag + '<span class="snb-note-tx">' + esc(i.text) + '</span>' +
             '<span class="snb-meta">' + esc(i.byName || '') + (i.hatchBy ? '・' + esc(i.hatchBy.name) + ' 挑來孵' : '') + '・' + _ago(i.at) + '</span></button>' +
-            (i.state === 'wild' ? '<button class="snb-hatch" data-snb="hatch" data-id="' + esc(i.id) + '"' + (can ? '' : ' disabled') + '><i class="fa-solid fa-egg"></i>' + (can ? '孵化' : '先看完再孵') + '</button>' : '') + '</div>';
+            (i.state === 'wild' ? '<button class="snb-hatch" data-snb="hatch" data-id="' + esc(i.id) + '"' + (can ? '' : ' disabled') + '><i class="fa-solid fa-egg"></i>' + (can ? '孵化' : '在做的滿了') + '</button>' : '') + '</div>';
     }
     function _draftCard(d) {
         const tag = d.state === 'check' ? '<span class="snb-tag snb-t-run">挑毛病中</span>' : d.state === 'finish' ? '<span class="snb-tag snb-t-run">收尾中</span>'
+            : d.held ? '<span class="snb-tag snb-t-hot">妳收回來的</span>' : d.sendFail ? '<span class="snb-tag snb-t-hot">交不過去</span>'
             : d.unchecked ? '<span class="snb-tag snb-t-hot">沒人挑過</span>' : '<span class="snb-tag snb-t-hot">等妳看</span>';
         return '<div class="snb-note snb-w"><button class="snb-note-hit" data-snb="open-draft" data-id="' + esc(d.id) + '">' + tag + '<span class="snb-note-tx">' + esc(d.title) + '</span>' +
             '<span class="snb-meta">' + (d.dest ? esc(S.DESTS[d.dest] || '') + '企劃書・' : '') + esc(d.writer && d.writer.name) + ' 寫' + (d.checker ? '・' + esc(d.checker.name) + ' 挑過' : '') + '・' + _ago(d.at) + '</span></button></div>';
@@ -188,16 +190,16 @@
                     (st.slots.some(Boolean) ? '值班的人上班時會先剪素材；妳也可以按「丟素材」丟一句話' : '先到「值班」排人，他們上班時會先剪素材') + '</small></div>';
             } else {
                 const wc = S.waitCount(b);
-                // 孵化中／回爐中的點子算在「等妳看」那 3 份裡，就排在那一欄（不然那欄寫 1／3 卻是空的）
+                // 「在做的」：孵化中、回爐中的點子＋還在挑毛病、收尾的；停在白板等她的（她收回來的、交不過去的、舊的稿）也排在這欄，不算進 3 份
                 const wild = b.ideas.filter(i => i.state === 'wild'), hatching = b.ideas.filter(i => i.state === 'hatching');
                 h += '<div class="snb-cols">' +
                     '<section class="snb-col snb-c-idea"><div class="snb-ch"><i class="fa-solid fa-lightbulb"></i>野生點子<small>' + wild.length + '／' + S.CAPS.IDEAS + '</small></div>' +
                         (wild.length ? wild.map(i => _ideaCard(i, b)).join('') : '<div class="snb-slot">素材攢到 10 張，他們會湊點子</div>') + '</section>' +
-                    '<section class="snb-col snb-c-wait"><div class="snb-ch"><i class="fa-solid fa-hourglass-half"></i>等妳看<small>' + wc + '／' + S.CAPS.WAIT + '</small></div>' +
-                        (wc ? hatching.map(i => _ideaCard(i, b)).join('') + b.drafts.map(_draftCard).join('') : '<div class="snb-slot">孵化一個點子，他們會寫成稿</div>') +
-                        (wc >= S.CAPS.WAIT ? '<div class="snb-quiet"><i class="fa-solid fa-circle-pause"></i>滿了，先看完再孵</div>' : '') + '</section>' +
+                    '<section class="snb-col snb-c-wait"><div class="snb-ch"><i class="fa-solid fa-hourglass-half"></i>在做的<small>' + wc + '／' + S.CAPS.WAIT + '</small></div>' +
+                        ((hatching.length || b.drafts.length) ? hatching.map(i => _ideaCard(i, b)).join('') + b.drafts.map(_draftCard).join('') : '<div class="snb-slot">他們會挑一個點子孵化，寫好、挑過毛病就交給世界門</div>') +
+                        (wc >= S.CAPS.WAIT ? '<div class="snb-quiet"><i class="fa-solid fa-circle-pause"></i>滿了，做完一份再孵</div>' : '') + '</section>' +
                     '<section class="snb-col snb-c-done"><div class="snb-ch"><i class="fa-solid fa-book-bookmark"></i>收進世界<small>' + b.world.length + '</small></div>' +
-                        (b.world.length ? b.world.map(w => '<div class="snb-note snb-g"><button class="snb-note-hit" data-snb="open-world" data-id="' + esc(w.id) + '"><span class="snb-tag snb-t-ok">' + (w.dest ? '交給愛麗絲' : '已進世界書') + '</span><span class="snb-note-tx">' + esc(w.title) + '</span>' +
+                        (b.world.length ? b.world.map(w => '<div class="snb-note snb-g"><button class="snb-note-hit" data-snb="open-world" data-id="' + esc(w.id) + '">' + (w.auto && w.seen === false ? '<span class="snb-tag snb-t-hot">新</span>' : '') + '<span class="snb-tag snb-t-ok">' + (w.dest === 'card' ? '住進書裡' : w.dest === 'place' ? '加進書裡' : w.dest === 'book' ? '開了新書' : w.dest ? '交給愛麗絲' : '已進世界書') + '</span><span class="snb-note-tx">' + esc(w.title) + '</span>' +
                             '<span class="snb-meta">' + esc(w.dest ? S.planCountText(w.plan || {}) : S.countText(w.count)) + '・' + _when(w.at) + '</span></button></div>').join('') : '<div class="snb-slot">還沒有</div>') + '</section>' +
                     '</div>';
             }
@@ -314,7 +316,7 @@
                 '<small>' + (d.checker ? esc(d.checker.name) + (d.dest === 'place' ? ' 挑過毛病：跟整本書對過了' : d.dest === 'book' ? ' 挑過毛病：地方、路、規矩都對過了' : ' 挑過毛病：岔路、結局走不走得到都看過了') : d.state === 'check' ? '還在等另一位挑毛病' : '沒人挑過毛病') +
                     (d.state === 'finish' ? '；正在收尾' : d.built ? '；收尾做完了' : '') + '</small></div></div>';
         const c = S.countPlan(d);
-        const tags = [d.untalked ? '沒討論過' : '', d.unchecked ? '沒人挑過' : ''].filter(Boolean);
+        const tags = [d.untalked ? '沒討論過' : '', d.unchecked ? '沒人挑過' : '', d.held ? '妳收回來的' : '', d.sendFail ? '上次交不過去：' + d.sendFail : ''].filter(Boolean);
         return '<div class="snb-page snb-open">' + _pageHead(d.title, _modeHtml()) +
             '<div class="snb-two"><div class="snb-front"><h4><i class="fa-solid fa-compass"></i>方向</h4><p>' + esc(d.front) + '</p>' +
                 '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>交到：' + esc(_destText(d)) + (tags.length ? '・' + tags.join('・') : '') + '</p>' +
@@ -376,7 +378,8 @@
             (where ? '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>' + esc(where) + '</p>' : '') +
             (d && showAll ? '<div class="snb-back is-open">' + _planHtml(d) + '</div>' : '<p class="snb-quiet">內容先不給妳看，免得劇透。</p>') +
             (back ? '<div class="snb-acts"><button class="snb-drop" data-snb="take-back" data-id="' + esc(w.id) + '"><i class="fa-solid fa-rotate-left"></i>收回來</button></div><p class="snb-foot">' +
-                (isBook ? '還沒有角色卡、新地方掛上去，也沒人進去過才收得回來；收回來會從書架拿掉，回到「等妳看」。' : isPlace ? '還沒有人住進去、也沒人站在那裡才收得回來；收回來會從書裡拿掉，回到「等妳看」。' : card ? '還沒碰過他才收得回來；收回來會從書裡拿掉，角色卡回到「等妳看」。' : '收回來會從愛麗絲那裡拿掉，企劃書回到「等妳看」。') + '</p>' : '') + '</div>';
+                (isBook ? '還沒有角色卡、新地方掛上去，也沒人進去過才收得回來；收回來會從書架拿掉，回到白板上。' : isPlace ? '還沒有人住進去、也沒人站在那裡才收得回來；收回來會從書裡拿掉，回到白板上。' : card ? '還沒碰過他才收得回來；收回來會從書裡拿掉，角色卡回到白板上。' : '收回來會從愛麗絲那裡拿掉，企劃書回到白板上。') +
+                (card ? '回到白板的不會再自動交出去，要回爐、放棄還是再交一次由妳。' : '') + '</p>' : '') + '</div>';
     }
     async function _worldPage(id) {
         const b = await S.getBoard();
@@ -606,7 +609,7 @@
         if (k === 'open-mats') { _view = { kind: 'mats' }; return _render(); }
         if (k === 'open-idea') { _view = { kind: 'idea', id }; return _render(); }
         if (k === 'open-draft') { _view = { kind: 'draft', id }; return _render(); }
-        if (k === 'open-world') { _view = { kind: 'world', id }; return _render(); }
+        if (k === 'open-world') { _view = { kind: 'world', id }; S.act.seen(id).catch(() => {}); return _render(); }
         if (k === 'undo-world') {
             if (a && !(await a.confirm('改回去？這幾條會從【' + S.BOOK.replace(/[【】]/g, '') + '】拿掉，稿回到「等妳看」。'))) return;
             t.disabled = true;
@@ -627,7 +630,7 @@
             return _render();
         }
         if (k === 'take-back') {
-            if (a && !(await a.confirm('收回來？會回到「等妳看」。'))) return;
+            if (a && !(await a.confirm('收回來？會回到白板上，不會再自動交出去；之後要回爐、放棄還是再交一次由妳。'))) return;
             t.disabled = true;
             const r = await S.takeBackGate(id);
             if (!r.ok) { if (a) a.alert(r.why); return _render(); }
