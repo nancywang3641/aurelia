@@ -4,7 +4,7 @@
 //   鍵＝「任務/標籤」（優先）或只寫任務（同任務沒對到標籤時用）；值＝一串候選，字串或 (ctx) => 字串。
 //   每則回覆照那一通 system 要的格式寫，並且過得了那一通的解析：
 //     raw_people → os_raw_agency_ui.js People.write；raw_meet → Meet.write＋OS_SIDE_PLAY.content；
-//     raw_card → CardNote.parse／parseAlbum；raw_pair → Pair.parse、Pair.backfill、Pair.bigScene；raw_live → Live.write；
+//     raw_card → CardNote.parse／parseAlbum；raw_pair → Pair.parse、Pair.backfill、Pair.bigScene；raw_live／raw_pair 這週的戲 → Batch.write（=== 第N場 === 分場＋每場 <memo id="第N場">）；
 //     raw_circle → Circle.parse＋OS_RAW.circleApply；raw_studio → os_raw_studio.js 的 briefParse／lyricParse／replyParse／
 //     mvStoryParse、<zh>／<sound> 那幾段，生活版 MV → OS_RAW_MVLIFE.parse（動作過 os_motion_play.js 的 prep）。
 //   名字、段落 key、圈 id、大粉 id 一律從 prompt 抓（抓不到才退回 ctx.members），解析時才對得上；
@@ -293,7 +293,10 @@
         ];
         return vnScene({ place: at(['練習室', '宿舍廚房', '宿舍頂樓'], v), bgObj: at(['大鏡子, 木地板, 音響', '冰箱, 流理台, 餐桌', '水塔, 曬衣繩, 欄杆'], v), bgDesc: at(['只剩一排燈亮著的練習室', '深夜沒開燈的宿舍廚房', '風很大的公寓頂樓'], v), season: '冬', rows: at(R, v).map(r => r.length === 2 ? ['', '', r[1]] : r) });
     }
-    function pairAny(c, v) { const s = sysOf(c); return /<pair a=/.test(s) ? pairFill(c, v) : /<line who=/.test(s) ? pairEvent(c, v) : pairScene(c, v); }
+    const PAIR_MEMO = ['兩人為中心位冷戰過，表面客氣；說好公演後再談', '一起被經紀人抓到偷吃宵夜，之後常互相掩護', '錄音時互相糾正咬字，誰也不讓誰；還欠對方一頓飯'];
+    // 演出來單場那通：劇本外另回一段兩人的記事
+    function pairSceneMemo(c, v) { return pairScene(c, v) + '\n<memo>' + at(PAIR_MEMO, v) + '</memo>'; }
+    function pairAny(c, v) { const s = sysOf(c); return /=== 第N場 ===/.test(s) ? weekPlays(c, v) : /<pair a=/.test(s) ? pairFill(c, v) : /<line who=/.test(s) ? pairEvent(c, v) : pairSceneMemo(c, v); }
 
     // ── 直播（raw_live）：三種場面（深夜素顏聊天、吃宵夜被問私事、唱到一半斷訊），出鏡一到三人都排得開
     function live(c, v) {
@@ -337,6 +340,22 @@
         return vnScene({ place: plc, bgObj: at(['手機支架, 泡麵, 沙發', '關東煮, 紙碗, 摺疊桌', '大鏡子, 水壺, 木地板'], v), bgDesc: at(['深夜開著一盞小燈的宿舍客廳', '擺滿宵夜的宿舍餐桌', '下著雨的夜晚練習室'], v), season: '冬', rows });
     }
 
+    // ── 這週的戲併成一通（raw_live／raw_pair，Batch.write）：user 一場一段「第N場（直播／團員小事件）」，照那段寫、每場前面一行 === 第N場 ===，
+    //   劇本包一個 <content>，劇本外每場一段 <memo id="第N場">
+    const LIVE_MEMO = ['聊過宵夜和背景的襪子；彈幕一直刷「襪子」；說好下次化妝再開', '被問有沒有喜歡的人沒答；貢丸梗；經紀人在鏡頭外舉牌', '唱到一半斷訊被截圖；粉絲等完整版；雨天訊號梗'];
+    function weekPlays(c, v) {
+        const secs = userOf(c).split(/\n\n(?=第\d+場（)/).filter(x => /^第\d+場（/.test(x));
+        const body = [], memos = [];
+        secs.forEach((sec, i) => {
+            const isLive = /^第\d+場（直播）/.test(sec), sub = Object.assign({}, c, { user: sec });
+            const sc = (isLive ? live(sub, v + i) : pairScene(sub, v + i)).replace(/<\/?content>/g, '').trim();
+            body.push('=== 第' + (i + 1) + '場 ===\n' + sc);
+            memos.push('<memo id="第' + (i + 1) + '場">' + (isLive ? at(LIVE_MEMO, v + i) : at(PAIR_MEMO, v + i)) + '</memo>');
+        });
+        return '<content>\n' + body.join('\n') + '\n</content>\n' + memos.join('\n');
+    }
+    function liveAny(c, v) { return /=== 第N場 ===/.test(sysOf(c)) ? weekPlays(c, v) : live(c, v); }
+
     // ── 星圈（raw_circle）
     const HANDLES = ['宿舍監視器', '中心位守門員', '半夜聽Demo的人', '排練室常駐', '一號小卡收藏家', '今天也在等官宣', '拉表組組長', '溫柔路過', '鞋帶又鬆了', '頂樓的風'];
     const TAGS = ['站姐', '數據組', '老粉', '事業粉', '媽粉', 'CP粉', '路人轉粉'];
@@ -367,7 +386,7 @@
             }
             const nPass = Math.max(1, 3 - own.length);
             for (let k = 0; k < nPass; k++) own.push('<post by="' + at(PASSERS, pi++) + '">' + fill(at(POSTS.pass, pi + k), { c: name }) + '</post>');
-            posts.push('<circle id="' + id + '">' + own.join('') + '</circle>');
+            posts.push('<circle id="' + id + '">' + own.join('') + '</circle><memo id="' + id + '">' + at(['大家在等新歌消息；有人嫌公司資源給得少', '上週的直播截圖還在傳；兩派在吵中心位', '粉絲在數他出鏡幾次；新來的大粉跟老粉有點不對盤'], v + bi) + '</memo>');
         });
         // 拉表：資源帳有不是 0 的數字才拉，數字照抄
         if (v === 2 && blocks.length) {
@@ -575,10 +594,9 @@
             'raw_card': V3(card),
             'raw_pair/素顏企劃・團員小事件': V3(pairEvent),
             'raw_pair/素顏企劃・補上團員關係': V3(pairFill),
-            'raw_pair/素顏企劃・團員小事件演出來': V3(pairScene),
+            'raw_pair/素顏企劃・團員小事件演出來': V3(pairSceneMemo),
             'raw_pair': V3(pairAny),
-            'raw_live/素顏企劃・直播': V3(live),
-            'raw_live': V3(live),
+            'raw_live': V3(liveAny),
             'raw_circle': V3(circle),
             'raw_studio/錄音室歌詞意思': V3(studioMeaning),
             'raw_studio/錄音室全交給 TRI': V3(studioBrief),

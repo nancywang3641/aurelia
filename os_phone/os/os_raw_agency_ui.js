@@ -2349,7 +2349,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             toast('正在把這一場寫成劇情…');
             this.bigScene(ev, A, B).then(c => { if (c) playTheater(`${A.name}和${B.name}`, c); else toast('這次沒寫出來，等等再試一次', 'bad'); });
         },
-        SYS: '把素顏企劃兩個練習生之間剛發生的這件事，寫成一場完整的小劇場（10～20 句），照原本那幾句往前補來龍去脈、往後寫到這件事落定。照兩人的個性和講話方式寫，不說教。',
+        SCENE_SYS: '把素顏企劃兩個練習生之間剛發生的這件事，寫成一場完整的小劇場（10～20 句），照原本那幾句往前補來龍去脈、往後寫到這件事落定。照兩人的個性和講話方式寫，不說教。',
         briefOf(ev, A, B) {
             const nm = (id) => id === A.id ? A.name : id === B.id ? B.name : '';
             return R().pairBrief(A.id, B.id, ev.d, []) + '\n\n剛發生的：\n' + ev.lines.map(x => (nm(x.who) ? nm(x.who) + '：' : '') + x.text).join('\n') + '\n兩人現在：' + (ev.rel || '');
@@ -2357,7 +2357,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
         async bigScene(ev, A, B) {
             const r = R(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             if (!SP || !SP.ask) return '';
-            const sys = this.SYS + '\n\n劇本寫完另外輸出 <memo>…</memo>（放在劇本外面）：' + r.MEMO_ASK + '寫這兩人之間的。\n\n' + (await SP.rules()), user = this.briefOf(ev, A, B);
+            const sys = this.SCENE_SYS + '\n\n劇本寫完另外輸出 <memo>…</memo>（放在劇本外面）：' + r.MEMO_ASK + '寫這兩人之間的。\n\n' + (await SP.rules()), user = this.briefOf(ev, A, B);
             let scene = '';
             try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } })); scene = SP.content(raw.text); if (raw.memos['']) r.relMemo(A.id, B.id, raw.memos['']); }
             catch (e) { console.warn('[RAW 小事件] 劇情沒寫成', e); }
@@ -2399,7 +2399,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             const sys = [`這一通要寫 ${jobs.length} 場，照 user 列的順序一場一場寫。每場開頭單獨一行寫「=== 第N場 ===」（N 從 1 起），其他地方不要出現這種行；每場各自完整，不要把幾場串成一場。`,
                 `每場寫完另外輸出 <memo id="第N場">…</memo>（放在劇本外面）：${r.MEMO_ASK}直播那幾場共用一份直播記事，後面的直播接著前面的寫；團員小事件寫那兩人之間的。`,
                 '有「之前的記事」「上次的重點」的場，照著往下接，同一通裡後面的場也接著前面的場。',
-                hasLive ? '【直播那幾場】\n' + Live.SYS : '', hasPair ? '【團員小事件那幾場】\n' + Pair.SYS : ''].filter(Boolean).join('\n\n') + '\n\n' + (await SP.rules());
+                hasLive ? '【直播那幾場】\n' + Live.SYS : '', hasPair ? '【團員小事件那幾場】\n' + Pair.SCENE_SYS : ''].filter(Boolean).join('\n\n') + '\n\n' + (await SP.rules());
             const user = jobs.map((j, i) => `第${i + 1}場（${j.kind === 'live' ? '直播' : '團員小事件'}）\n${j.brief}`).join('\n\n');
             let text = '';
             let memos = {};
