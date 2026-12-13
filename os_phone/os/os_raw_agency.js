@@ -246,6 +246,8 @@
             if (ok === false) console.warn('[RAW] 存檔沒存到');
         } catch (e) { console.warn('[RAW] 存檔沒存到', e); }
     }
+    // 還沒寫出去的存檔（save 等 200ms）現在寫完：畫面重開前叫，不然 load 讀到舊的、剛改的被蓋掉（演完一場戲馬上回來就會碰到）
+    async function flush() { if (st && _saveT) { clearTimeout(_saveT); _saveT = 0; await _saveNow(); } }
     async function load() {
         let data = null;
         try { if (win.OS_DB && win.OS_DB.getAppData) data = await win.OS_DB.getAppData(APP_ID, 'save'); } catch (e) { console.warn('[RAW] 讀資料庫失敗', e); }
@@ -1429,6 +1431,39 @@
         return { rent, wages, total: rent + wages };
     }
     function royalty() { return st.stage >= 3 ? Math.round(st.fans * 0.9) : 0; }
+    // ── 劇本延續記事（12-14）：叫模型寫的那幾種各存一份滾動的短記事——星圈每個圈 st.memo['cir:圈id']、直播 st.memo.live（加上一場三句 last）、
+    //   團員兩兩記在 st.rel 那份的 memo。寫的那通帶舊的＋上次的重點，同一通回 <memo> 覆蓋；沒回、格式壞＝留舊的，不另外叫。舊存檔沒有＝從空的開始
+    //   週日偶遇不用：第二次以後不叫模型（第一次那通就寫好 again1／again2）
+    const MEMO_MAX = 200;
+    const MEMO_ASK = `把到這次為止之後還用得到的事，更新成 2～4 行、${MEMO_MAX} 字內：聊過的話題、反覆出現的梗、誰跟誰的心結、還沒收尾在等的事。下次會照它往下接。`;
+    const MEMO_AGAIN = '上面這些已經寫過了，不要重複，要往下接。';
+    function memoBook() { if (!st.memo || typeof st.memo !== 'object') st.memo = {}; return st.memo; }
+    function memoGet(key) { const m = memoBook()[key]; return m && typeof m === 'object' ? m : null; }
+    function memoText(key) { const m = memoGet(key); return m && m.text ? m.text : ''; }
+    const memoClean = (t) => String(t || '').replace(/<[^>]+>/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim().slice(0, MEMO_MAX);
+    function memoSet(key, text, extra) {
+        const t = memoClean(text), old = memoGet(key) || {};
+        if (!t && !extra) return false;
+        memoBook()[key] = Object.assign({}, old, t ? { text: t, w: st.week } : {}, extra || {});
+        save();
+        return !!t;
+    }
+    // 回覆裡的 <memo id="…">…</memo> 全部拿出來（id 沒寫＝''），回傳拿掉之後的字
+    function memoPull(raw) {
+        const memos = {};
+        const text = String(raw || '').replace(/<memo\b([^>]*)>([\s\S]*?)<\/memo>/gi, (_, a, b) => { const id = ((a.match(/id\s*=\s*"([^"]*)"/) || [])[1] || '').trim(); memos[id] = b; return ''; });
+        return { text, memos };
+    }
+    // 一場劇本的三句重點（下一場帶著）：頭、中、尾各一句角色台詞，彈幕和旁白不算
+    function liveRecap(scene) {
+        const said = [];
+        String(scene || '').split('\n').forEach(l => {
+            let m = l.match(/\[Char\|([^|\]]+)\|[^|\]]*\|\s*「?([^」\]]+)/) || l.match(/^\s*([^\s：:\[\]]{1,12})\s*[：:]\s*「([^」]+)/);
+            if (m && !/彈幕|旁白/.test(m[1])) said.push(m[1].trim() + '：' + m[2].trim().slice(0, 40));
+        });
+        if (said.length <= 3) return said;
+        return [said[0], said[Math.floor(said.length / 2)], said[said.length - 1]];
+    }
     // 直播那場給模型的事實（中文）：誰開、哪種直播、每個人現在怎樣、彼此的關係、這陣子粉絲在聊的、這場數字
     function liveBrief(lv, notes) {
         const who = st.members.filter(m => lv.who.includes(m.id));
@@ -1445,7 +1480,13 @@
         return [`第 ${st.week} 週週${DAYS[lv.d] || ''}晚上，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}。`,
             '這場：' + kind, '出鏡的人：', ...who.map(one), rel.length ? '他們之間：' + rel.join('；') : '',
             feed.length ? '粉絲最近在聊：' + feed.join('；') : '', notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : '',
-            `這場結果：粉絲 +${lv.fans}${lv.extra ? '，' + lv.extra : ''}`].filter(Boolean).join('\n');
+            `這場結果：粉絲 +${lv.fans}${lv.extra ? '，' + lv.extra : ''}`, ...memoLines('live')].filter(Boolean).join('\n');
+    }
+    // 記事＋上次的重點（沒有就不帶），接在給模型的事實後面
+    function memoLines(key, recent) {
+        const m = memoGet(key), last = recent || (m && m.last) || [];
+        if (!(m && m.text) && !last.length) return [];
+        return [m && m.text ? '之前的記事：' + m.text : '', last.length ? '上次的重點：' + last.join('；') : '', MEMO_AGAIN];
     }
     function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [] }; }
     // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
@@ -1455,6 +1496,7 @@
     function relKey(a, b) { return [a, b].sort().join('|'); }
     function rels() { if (!st.rel || typeof st.rel !== 'object') st.rel = {}; return st.rel; }
     function relOf(a, b) { return rels()[relKey(a, b)] || null; }
+    function relMemo(a, b, text) { const r = relOf(a, b), t = memoClean(text); if (!r || !t) return false; r.memo = t; save(); return true; }   // 演出來那場回的記事
     function relCfg() { const c = Object.assign({ perWeek: 2 }, st && st.relCfg || {}); c.perWeek = clamp(Math.round(c.perWeek), 0, REL_MAX_WEEK); return c; }
     function setRelCfg(c) { st.relCfg = Object.assign(relCfg(), c || {}); st.relCfg.perWeek = clamp(Math.round(st.relCfg.perWeek), 0, REL_MAX_WEEK); save(); emit(); return relCfg(); }
     function relApply(a, b, o) {
@@ -1509,7 +1551,8 @@
             one(A), one(B),
             (notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : ''),
             r && r.line ? `兩人現在：${r.line}（冷熱 ${r.v}）` : '兩人之前沒什麼交集。',
-            r && r.log.length ? '之前發生過：' + r.log.slice(0, 3).map(x => `第 ${x.w} 週：${x.text}`).join('；') : ''].filter(Boolean).join('\n');
+            r && r.log.length ? '之前發生過：' + r.log.slice(0, 3).map(x => `第 ${x.w} 週：${x.text}`).join('；') : '',
+            r && r.memo ? '之前的記事：' + r.memo : '', r && (r.memo || r.log.length) ? MEMO_AGAIN : ''].filter(Boolean).join('\n');
     }
 
     // 週六晚上結算：固定開銷、版稅、通告期限、下一週
@@ -1603,7 +1646,9 @@
             circles: circles().map(cir => ({
                 id: cir.id, name: cir.name, group: cir.group, fans: cir.fans, role: cir.role || '', route: cir.route ? cir.route.name : '',
                 news: (cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id))).map(x => x.text).filter(Boolean).slice(-6),
-                bigFans: fanMood.filter(x => x.cir.id === cir.id).map(x => ({ id: x.f.id, handle: x.f.handle, persona: x.f.persona, tag: x.f.tag, want: WANTS[x.f.want], stance: x.f.stance, isNew: !x.f.handle })),
+                bigFans: fanMood.filter(x => x.cir.id === cir.id).map(x => ({ id: x.f.id, handle: x.f.handle, persona: x.f.persona, tag: x.f.tag, want: WANTS[x.f.want], stance: x.f.stance, isNew: !x.f.handle,
+                    last: (c.posts.slice().reverse().find(p => p.fan === x.f.id && p.circle === cir.id) || {}).text || '' })),
+                memo: memoText('cir:' + cir.id),
             })),
         };
     }
@@ -1619,6 +1664,7 @@
             const f = p.fan ? byId[p.fan] : null;
             c.posts.push({ id: uid('cp_'), at, week: st.week, circle: p.circle, fan: f ? f.id : null, by: f ? (f.handle || '大粉') : String(p.by || '路人').slice(0, 16), tag: f ? f.tag : '', kind: p.kind === 'table' ? 'table' : '', text: String(p.text).slice(0, 220), likes: 5 + Math.floor(Math.random() * (f ? 300 : 60)), replies: Math.floor(Math.random() * (f ? 60 : 12)) });
         });
+        Object.keys(res.memos || {}).forEach(id => { if (circles().some(x => x.id === id)) memoSet('cir:' + id, res.memos[id]); });
         Object.keys(c.fans).forEach(k => { c.fans[k].forEach(f => { if (f.next) { f.love = f.next.love; f.unmet = f.next.unmet; delete f.next; } if (f.stance === 'leaving') f.gone = st.week; }); });
         const keep = {};
         c.posts = c.posts.slice().reverse().filter(p => { keep[p.circle] = (keep[p.circle] || 0) + 1; return keep[p.circle] <= POSTS_KEEP; }).reverse();
@@ -1928,7 +1974,7 @@
 
     win.OS_RAW = {
         REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief,
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, circlePosts, circleFans,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,
         startGame,

@@ -2357,9 +2357,9 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
         async bigScene(ev, A, B) {
             const r = R(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             if (!SP || !SP.ask) return '';
-            const sys = this.SYS + '\n\n' + (await SP.rules()), user = this.briefOf(ev, A, B);
+            const sys = this.SYS + '\n\n劇本寫完另外輸出 <memo>…</memo>（放在劇本外面）：' + r.MEMO_ASK + '寫這兩人之間的。\n\n' + (await SP.rules()), user = this.briefOf(ev, A, B);
             let scene = '';
-            try { scene = SP.content(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } })); }
+            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } })); scene = SP.content(raw.text); if (raw.memos['']) r.relMemo(A.id, B.id, raw.memos['']); }
             catch (e) { console.warn('[RAW 小事件] 劇情沒寫成', e); }
             return scene ? SP.avatars(scene, [{ name: A.name, look: lookText(A) }, { name: B.name, look: lookText(B) }]) : '';
         },
@@ -2395,13 +2395,23 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             if (!SP || !SP.ask || !jobs.length) return [];
             const hasLive = jobs.some(j => j.kind === 'live'), hasPair = jobs.some(j => j.kind === 'pair');
+            const r = R();
             const sys = [`這一通要寫 ${jobs.length} 場，照 user 列的順序一場一場寫。每場開頭單獨一行寫「=== 第N場 ===」（N 從 1 起），其他地方不要出現這種行；每場各自完整，不要把幾場串成一場。`,
+                `每場寫完另外輸出 <memo id="第N場">…</memo>（放在劇本外面）：${r.MEMO_ASK}直播那幾場共用一份直播記事，後面的直播接著前面的寫；團員小事件寫那兩人之間的。`,
+                '有「之前的記事」「上次的重點」的場，照著往下接，同一通裡後面的場也接著前面的場。',
                 hasLive ? '【直播那幾場】\n' + Live.SYS : '', hasPair ? '【團員小事件那幾場】\n' + Pair.SYS : ''].filter(Boolean).join('\n\n') + '\n\n' + (await SP.rules());
             const user = jobs.map((j, i) => `第${i + 1}場（${j.kind === 'live' ? '直播' : '團員小事件'}）\n${j.brief}`).join('\n\n');
             let text = '';
-            try { text = SP.content(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: hasLive ? 'raw_live' : 'raw_pair', label: `素顏企劃・這週的戲（${jobs.length} 場）`, meta: { keepCodeFences: true } })) || ''; }
+            let memos = {};
+            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: hasLive ? 'raw_live' : 'raw_pair', label: `素顏企劃・這週的戲（${jobs.length} 場）`, meta: { keepCodeFences: true } })); memos = raw.memos; text = SP.content(raw.text) || ''; }
             catch (e) { console.warn('[RAW 這週的戲] 劇情沒寫成', e); }
             const parts = this.split(text, jobs.length);
+            // 收記事：直播照順序蓋（最後一場的最新）、上一場三句重點跟著換；小事件記在那兩人的關係上
+            jobs.forEach((j, i) => {
+                const mm = memos['第' + (i + 1) + '場'] || '';
+                if (j.kind === 'live' && parts[i]) r.memoSet('live', mm, { last: r.liveRecap(parts[i]) });
+                if (j.kind === 'pair' && mm && j.cast[1]) r.relMemo(j.cast[0].id, j.cast[1].id, mm);
+            });
             return jobs.map((j, i) => parts[i] ? SP.avatars(parts[i], j.cast.map(m => ({ name: m.name, look: lookText(m) }))) : '');
         },
         split(text, n) {
@@ -2559,15 +2569,19 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
                 '只輸出下面這些標籤，標籤外不要有別的字：',
                 '<fan id="大粉的 id"><handle>帳號名</handle><persona>一句話</persona><tag>身分標籤</tag></fan>（只有新大粉要，一位一個）',
                 '<circle id="圈的 id"><post fan="大粉的 id">內文</post><post by="路人暱稱">內文</post><post fan="大粉的 id" kind="table">拉表的內文</post></circle>（每個圈一個）',
+                '<memo id="圈的 id">這個圈的記事</memo>（每個圈一個）：' + R().MEMO_ASK + '寫這個圈最近在吵什麼、誰跟誰不對盤、大家在等什麼。',
+                '- 每個圈有「之前的記事」「大粉上次說的」的話，照著往下接：吵過的串接著吵或吵出結果，大粉記得自己說過什麼，不要把上次的話換句話再說一次。',
             ].join('\n');
             const lines = ['這是第 ' + b.week + ' 週。'];
             b.circles.forEach(c => {
                 lines.push('', '【圈】id=' + c.id + '　' + c.name + '（' + (c.group ? '全團的圈' : '個人圈，' + c.role + (c.route ? '，' + c.route : '')) + '，粉絲 ' + c.fans + '）');
                 lines.push('這陣子：' + (c.news.length ? c.news.join('；') : '沒什麼新消息'));
+                if (c.memo) lines.push('之前的記事：' + c.memo);
                 c.bigFans.forEach(f => lines.push(f.isNew
                     ? '新大粉 id=' + f.id + '　執念：' + f.want + '　心情：' + STANCE[f.stance]
-                    : '大粉 id=' + f.id + '　帳號：' + f.handle + '（' + f.persona + '）　執念：' + f.want + '　心情：' + STANCE[f.stance]));
+                    : '大粉 id=' + f.id + '　帳號：' + f.handle + '（' + f.persona + '）　執念：' + f.want + '　心情：' + STANCE[f.stance] + (f.last ? '　上次說：「' + f.last.slice(0, 60) + '」' : '')));
             });
+            if (b.circles.some(c => c.memo || c.bigFans.some(f => f.last))) lines.push('', R().MEMO_AGAIN);
             lines.push('', '【資源帳】從第 ' + b.resSince + ' 週開始記。每項「嚴格算／寬鬆算」：');
             (b.res || []).forEach(x => lines.push(x.name + '（' + x.role + '）：唱段 只算自己獨唱 ' + x.lines + ' 行／連合唱 ' + x.linesAll + ' 行；站中間 ' + x.center + ' 次；'
                 + '出鏡 只算個人通告和站中間 ' + x.seen + ' 次／連團體露面、參加的歌、公演都算 ' + x.seenAll + ' 次；'
@@ -2585,7 +2599,8 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
                 b.replace(/<post\b([^>]*)>([\s\S]*?)<\/post>/gi, (__, pa, pt) => { const t = pt.replace(/<[^>]+>/g, '').trim(); if (t) posts.push({ circle: cid, fan: attr(pa, 'fan'), by: attr(pa, 'by'), kind: attr(pa, 'kind'), text: t }); return ''; });
                 return '';
             });
-            return { fans, posts };
+            const memos = R().memoPull(txt).memos;
+            return { fans, posts, memos };
         },
         async refresh(how) {
             if (this.busy) return false;
@@ -3161,6 +3176,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.start(root); }   // 自己的背景音樂（大廳那首開遊戲時已經停了）
         { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; if (S) S.prime(root); }   // 音效：點第一下才建音訊、開始抓錄好的檔（iOS 要點過才出聲）
         root.innerHTML = '<div class="rawa-loading">讀取存檔…</div>';
+        if (R().flush) await R().flush();
         await R().load();
         if (!root) return;
         shell();
