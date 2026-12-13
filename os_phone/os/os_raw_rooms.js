@@ -342,6 +342,11 @@
             if (L.messTick) {
                 const dt = S.messAt != null ? S.min - S.messAt : 0;
                 if (dt > 0) ['dorm', 'office'].forEach(h => { const n = members.filter(m => homeOf(S.loc[m.id]) === h).length; L.messTick(messOf(h), Math.min(dt, 1440), n); });
+                // 辦公室沒有垃圾桶和掃具、團員不打掃：公司請的清潔人員每晚 22:00 後來一次（錢算在房租雜支裡），隔天早上是乾淨的；白天有人待著照樣慢慢變髒
+                if (dt > 0 && S.messAt != null && Math.floor((S.messAt - 1320) / 1440) < Math.floor((S.min - 1320) / 1440)) {
+                    const om = messOf('office'), fresh = L.newMess ? L.newMess() : null;
+                    if (om && fresh) Object.keys(om).forEach(k => { om[k] = fresh[k] != null ? fresh[k] : 0; });
+                }
                 S.messAt = S.min;
             }
             const duty = dutyMember(min);
@@ -694,8 +699,14 @@
             if (esp && nt) {
                 let g = '';
                 for (let i = 0; i < nt; i++) {
-                    const bx = esp.x + 0.42 + (i % 2) * 0.1, bz = esp.z - 0.05 - Math.floor(i / 2) * 0.12, q = R.project(bx, 0, bz), r = 7 * k;
-                    g += '<path d="M' + f(q[0] - r) + ' ' + f(q[1]) + ' q0 ' + f(-r * 1.4) + ' ' + f(r) + ' ' + f(-r * 1.5) + ' q' + f(r) + ' ' + f(r * 0.1) + ' ' + f(r) + ' ' + f(r * 1.5) + ' z" fill="#4c5560" stroke="#2c3138" stroke-width="' + f(0.8 * k) + '"/><path d="M' + f(q[0] - 2 * k) + ' ' + f(q[1] - r * 1.5) + ' l' + f(2 * k) + ' ' + f(-3 * k) + ' l' + f(2 * k) + ' ' + f(3 * k) + '" stroke="#2c3138" stroke-width="' + f(0.9 * k) + '" fill="none"/>'; n++;
+                    const bx = esp.x + 0.42 + (i % 2) * 0.1, bz = esp.z - 0.05 - Math.floor(i / 2) * 0.12, q = R.project(bx, 0, bz), r = 9 * k;
+                    // 跟倒垃圾時手上拎的同一個袋子（os_room_kit.js 的 rf-trashbag）：白色鼓鼓的袋身＋兩道皺褶＋頂上兔耳結，底下一小片影子；縮小後放在地上
+                    const sc = r / 30;
+                    g += '<ellipse cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" rx="' + f(r * 1.05) + '" ry="' + f(r * 0.32) + '" fill="rgba(40,30,20,.22)"/>'
+                        + '<g transform="translate(' + f(q[0]) + ' ' + f(q[1] - 70 * sc) + ') scale(' + sc.toFixed(3) + ')">'
+                        + '<path d="M -8 0 Q -34 18 -30 52 Q -26 70 0 70 Q 26 70 30 52 Q 34 18 8 0 Z" fill="#fbf9f3" stroke="#8f897f" stroke-width="3" stroke-linejoin="round"/>'
+                        + '<path d="M -10 18 Q -14 38 -8 56" fill="none" stroke="#d4cec4" stroke-width="2.4" stroke-linecap="round"/><path d="M 10 18 Q 14 36 8 54" fill="none" stroke="#d4cec4" stroke-width="2.4" stroke-linecap="round"/>'
+                        + '<path d="M -3 -4 Q -14 -20 -4 -22 Q 2 -14 0 -4 Q 6 -20 14 -16 Q 10 -6 3 -4 Z" fill="#fbf9f3" stroke="#8f897f" stroke-width="2.6" stroke-linejoin="round"/></g>'; n++;
                 }
                 out['mess:trash'] = { svg: '<g class="rawr-mess-trash">' + g + '</g>', depth: dep(esp.x + 0.45, 0, esp.z - 0.1), key: 'mess:trash|' + sig };
             }
