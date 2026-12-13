@@ -33,20 +33,37 @@
     //   1.15×0.58 座面 0.23（小房 0.95×0.52）。預設靠左牆、臉朝房間；只能靠左右側牆（坐的人是側面）。
     // 每塊都是 softBox（3D 圓角方塊投影）＋電競椅那套排序；不用眼睛照 3D 圖重畫。
     //   spots.sit 跟餐椅同格式（坐靠鏡頭那個位子）；layers.front＝靠鏡頭那支扶手（坐上去後蓋在人前面）。
+    // 積木沙發（sofa 的 opt.block＝一份積木清單，格式同 BLOCK_FURNITURE）：樣子照清單畫，坐的位子、小睡、靠鏡頭那側扶手蓋在人前面照 sofa 這支算。
+    //   扶手寬＝清單裡貼 x=0 那頭、比座面高的零件最外到哪；靠鏡頭那側扶手的零件拆成自己一層（layers.front）。
+    function _blockArmW(spec, seat) {
+        var w = 0;
+        (spec.parts || []).forEach(function (o) { var x1 = +o.x + (+o.w || 0) / 2; if (x1 <= 0.3 && +o.y + (+o.h || 0) >= seat + 0.06) w = Math.max(w, x1); });
+        return Math.max(0.08, Math.min(0.26, w || 0.14));
+    }
+    function _blockSofaSvg(room, spec, F, W, AW, nearW, key) {
+        var s2 = JSON.parse(JSON.stringify(spec)); s2.noShadow = true; if (s2.lineK == null) s2.lineK = 1;
+        (s2.parts || []).forEach(function (o) { var x0 = +o.x - (+o.w || 0) / 2, x1 = +o.x + (+o.w || 0) / 2; if (nearW ? x0 >= W - AW - 0.03 : x1 <= AW + 0.03) o.layer = 'armNear'; });
+        var it = win.BLOCK_FURNITURE.build(room, s2, { frame: F, frameKey: key, splitDoors: true });
+        var arm = (it.partLayers || []).filter(function (l) { return l.name === 'armNear'; })[0];
+        return { body: it.svg, arm: arm ? arm.svg : '' };
+    }
     function sofa(room, opt) {
         opt = opt || {};
+        var blk = opt.block && win.BLOCK_FURNITURE && opt.block.parts ? opt.block : null;
         var small = isSmall(room, opt), W = small ? 0.95 : 1.15, L = small ? 0.52 : 0.58, gap = opt.gap != null ? opt.gap : 0.03;
+        if (blk) { W = +blk.w; L = +blk.d; }
         var place = opt.place === 'rightWall' ? 'rightWall' : 'leftWall', along = opt.along != null ? opt.along : _alongFor(room, W, gap);
         var F = wallLine(room, place, along, W, gap);
         var C = Object.assign({ frame: '#f6efe2', seat: '#bcd3a8', back: '#d3e3c3', leg: '#c98e58', pillow: '#fbf6ec', trim: '#a9c793' }, opt.colors || {});
         var lit = function (c, e) { return { top: c, side: shade(c, -0.1), front: shade(c, -0.24), edge: shade(c, e + (opt.edgeK || 0)) }; };
         var fr = lit(C.frame, -0.36), seat = lit(C.seat, -0.4), back = lit(C.back, -0.38), leg = tone(C.leg), pil = { top: C.pillow, side: shade(C.pillow, -0.08), front: shade(C.pillow, -0.18), edge: shade(C.trim, -0.15) };
         var id = 'rf' + (++_rfState.UIDN), g = '', AW = small ? 0.12 : 0.14, LEG = 0.05, SEAT = 0.23, ARM = 0.37, BACK = 0.54;
+        if (blk) { SEAT = blk.seat ? +blk.seat.y - 0.02 : SEAT; AW = _blockArmW(blk, SEAT); BACK = +blk.h; }
         function S(p) { return room.project(p[0], p[1], p[2]); }
         _rfState._collect = [];
         g += _shadowUnder(room, F, W, L, id, 0.22);
         [[0.05, 0.05], [W - 0.09, 0.05], [0.05, L - 0.09], [W - 0.09, L - 0.09]].sort(function (a, b) { return _camDist(room, F.at(b[0], b[1], 0)) - _camDist(room, F.at(a[0], a[1], 0)); })
-            .forEach(function (p) { g += box(room, F, p[0], p[0] + 0.04, p[1], p[1] + 0.04, 0, LEG + 0.01, leg, { round: 0.012 }); });
+            .forEach(function (p) { if (!blk) g += box(room, F, p[0], p[0] + 0.04, p[1], p[1] + 0.04, 0, LEG + 0.01, leg, { round: 0.012 }); });
         var nearW = _camDist(room, F.at(W, L / 2, 0.2)) < _camDist(room, F.at(0, L / 2, 0.2));
         var mid = W / 2, a0 = AW, a1 = W - AW, pu = nearW ? a0 + 0.02 : a1 - 0.24;
         var parts = [
@@ -62,11 +79,12 @@
         ];
         ['底座', '椅背', '扶手0', '扶手W', '靠墊A', '靠墊B', '坐墊A', '坐墊B', '抱枕'].forEach(function (nm, i) { parts[i].nm = nm; });
         var armNear = nearW ? parts[3] : parts[2], ord = _stackOrder(parts, room.cam);
+        var bk = blk ? _blockSofaSvg(room, blk, F, W, AW, nearW, 'sofa|' + place + '|' + along + '|' + gap) : null;
         var uHead = nearW ? AW + 0.12 : W - AW - 0.12, uFeet = nearW ? W - AW - 0.04 : AW + 0.04, vMid = 0.40;
         var napSpot = { head: F.at(uHead, vMid, SEAT + 0.18), feet: F.at(uFeet, vMid, SEAT + 0.08) };
         var lie = opt.lying;
         if (lie && lie.inner) {
-            ord.forEach(function (pt) { if (pt !== armNear) g += pt.svg; });
+            if (bk) g += bk.body; else ord.forEach(function (pt) { if (pt !== armNear) g += pt.svg; });
             var hd = S(napSpot.head), ft = S(napSpot.feet), ux = hd[0] - ft[0], uy = hd[1] - ft[1], ul = Math.hypot(ux, uy) || 1;
             var nx = ux / ul, ny = uy / ul, tx = -ny, ty = nx;
             var cNear = S(F.at(nearW ? W - 0.015 : 0.015, vMid, SEAT));
@@ -77,7 +95,7 @@
                 [cNear[0] - tx * 700 + nx * 900, cNear[1] - ty * 700 + ny * 900]
             ];
             g += personOnSpot(room, napSpot, Object.assign({ flat: false, headFrac: 0.30, clip: clip }, lie));
-            g += armNear.svg;
+            g += bk ? bk.arm : armNear.svg;
             // 淡淡的 Zzz 往上飄（照房間垂直方向，從頭頂上方飄出去不壓頭髮）
             var pxm = room.personH / 1.7, zt = lie.t || 0, zz = '<g class="rf-zzz" font-family="\'Microsoft JhengHei\',sans-serif" font-weight="700">';
             [0, 0.33, 0.66].forEach(function (ph, idx) {
@@ -88,7 +106,7 @@
             });
             g += zz + '</g>';
         } else {
-            ord.forEach(function (pt) { g += pt.svg; });
+            if (bk) g += bk.body + bk.arm; else ord.forEach(function (pt) { g += pt.svg; });
         }
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S);
         // 坐的位子照長度切：兩扶手中間每 0.34 公尺一格；seats[0]＝靠鏡頭那格＝spots.sit
@@ -102,7 +120,7 @@
         }
         seats.sort(function (a, b) { return a._d - b._d; });
         return { name: '雙人沙發', place: place, size: { w: W, l: L, h: BACK }, svg: '<g class="rf-sofa" data-furniture="sofa">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, L / 2, 0)), boxes: _endCollect(),
-            layers: { front: armNear.svg }, _frame: F, _small: small, _order: ord.map(function (q) { return q.nm + ' y0=' + _f(q.y0) + ' hd=' + _f(q.hd) + ' x' + _f(q.x0) + '~' + _f(q.x1) + ' z' + _f(q.z0) + '~' + _f(q.z1); }),
+            layers: { front: bk ? bk.arm : armNear.svg }, _frame: F, _small: small, _order: ord.map(function (q) { return q.nm + ' y0=' + _f(q.y0) + ' hd=' + _f(q.hd) + ' x' + _f(q.x0) + '~' + _f(q.x1) + ' z' + _f(q.z0) + '~' + _f(q.z1); }),
             spots: { sit: seats[0], seats: seats,
                 nap: { head: napSpot.head, feet: napSpot.feet, from: seats[0].from } } };
     }
@@ -172,8 +190,76 @@
     }
     // 茶几：淺木小圓桌 直徑 0.52（小房 0.44）、桌面 0.19（比沙發座面低）、四支斜腳；桌上一支奶油白遙控器。
     //   opt.at＝{x,z} 中心；不給＝沙發和電視櫃中間、對齊客廳中線。opt.remote:false＝遙控器拿走了。
+    // 長方茶几（opt.style＝marble 岩板軟包／wood 木質收納／uframe U 型鐵腳）：長邊朝鏡頭（x 方向 0.86、z 方向 0.44、高 0.2），抽屜、層板、U 型腳畫在朝鏡頭那面才看得到。
+    //   遙控器放在 +x 那頭（靠沙發）；size.d 給長邊：看電視去拿遙控器時站在桌子中心往人那邊 d/2＋0.17（os_room_acts.js remoteSpot），哪個方向來都站在桌外。
+    function _coffeeRect(room, opt, D, small) {
+        var L = small ? 0.74 : 0.86, W = small ? 0.38 : 0.44, H = small ? 0.18 : 0.2, hu = L / 2, hv = W / 2, style = opt.style;
+        var at = opt.at || { x: (D.iL + (small ? 0.55 : 0.61) + D.iR - (small ? 0.33 : 0.35)) / 2, z: _livingZ(room) };
+        // 長邊跟沙發平行、抽屜那面（v＝-hv）朝沙發：沙發靠右牆＝朝 -x 坐，所以整張轉 90°，-hv 朝 +x（opt.ang 可以自己給）
+        var F = turnFrame(_F0, at.x, at.z, opt.ang != null ? opt.ang : Math.PI / 2);
+        var DEF = {
+            marble: { top: '#f1efea', vein: '#b9b6b0', body: '#6c7075', drawer: '#73777c', leg: '#2c2c30', pull: '#2c2c30' },
+            wood: { top: '#b67c4a', body: '#a86f40', inner: '#5a3a22', drawer: '#b98352', leg: '#c99a64', pull: '#6e4a2b', books: ['#c95b4c', '#e8d6b0', '#5f7d8c', '#d9a43c', '#7b9a6a'] },
+            uframe: { top: '#ddb784', shelf: '#d2ab76', frame: '#232326' }
+        }[style];
+        var C = Object.assign({ remote: '#fbf6ec' }, DEF, opt.colors || {});
+        var pxm = room.personH / 1.7, id = 'rf' + (++_rfState.UIDN), g = '', lw = _f(Math.max(1, pxm * 0.006));
+        function S(p) { return room.project(p[0], p[1], p[2]); }
+        function front(u0, u1, y0, y1, col, v) {   // 朝鏡頭那面（v＝-hv）上的扁片：抽屜面、門片
+            var vv = v != null ? v : -hv - 0.002, q = [F.at(u0, vv, y0), F.at(u1, vv, y0), F.at(u1, vv, y1), F.at(u0, vv, y1)].map(S);
+            return '<path d="' + roundPath(q, pxm * 0.008) + '" fill="' + col + '" stroke="' + tone(col, -0.4).edge + '" stroke-width="' + lw + '"/>';
+        }
+        function pull(u, y, v) { var vv = v != null ? v : -hv - 0.004, a = S(F.at(u - 0.035, vv, y)), b = S(F.at(u + 0.035, vv, y)); return '<line x1="' + _f(a[0]) + '" y1="' + _f(a[1]) + '" x2="' + _f(b[0]) + '" y2="' + _f(b[1]) + '" stroke="' + C.pull + '" stroke-width="' + _f(Math.max(1.4, pxm * 0.012)) + '" stroke-linecap="round"/>'; }
+        _rfState._collect = [];
+        var sh = [F.at(-hu * 0.96, -hv * 0.96, 0), F.at(hu * 0.96, -hv * 0.96, 0), F.at(hu * 0.96, hv * 0.96, 0), F.at(-hu * 0.96, hv * 0.96, 0)].map(S);
+        g += '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.03) + '"/></filter></defs>';
+        g += '<path d="' + roundPath(sh, pxm * 0.03) + '" fill="#2b1a0c" opacity="0.2" filter="url(#' + id + 'b)"/>';
+        var corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]].sort(function (a, b) { return _camDist(room, F.at(b[0] * hu, b[1] * hv, 0)) - _camDist(room, F.at(a[0] * hu, a[1] * hv, 0)); });   // 遠的先畫
+        var faceVis = _camDist(room, F.at(0, -hv, H / 2)) < _camDist(room, F.at(0, hv, H / 2));   // 抽屜那面（-hv）鏡頭看不看得到；看不到就不畫面上的抽屜、門片（不然會透過桶身畫出來）
+        if (style === 'marble') {
+            var LH = 0.05, TT = 0.028, IN = 0.05;
+            corners.forEach(function (q) { var u = q[0] * (hu - IN), v = q[1] * (hv - IN); g += slantLeg(room, F, [u + q[0] * 0.012, v + q[1] * 0.012], [u, v], 0.011, 0.016, 0, LH + 0.004, tone(C.leg)); });
+            g += box(room, F, -hu + 0.012, hu - 0.012, -hv + 0.012, hv - 0.012, LH, H - TT, tone(C.body, -0.3), { round: 0.045 });   // 灰色軟包桶身（圓角）
+            if (faceVis) [[-hu + 0.06, -0.01], [0.01, hu - 0.06]].forEach(function (r) { g += front(r[0], r[1], LH + 0.016, H - TT - 0.014, C.drawer, -hv + 0.01) + pull((r[0] + r[1]) / 2, (LH + H - TT) / 2 + 0.01, -hv + 0.008); });   // 朝鏡頭兩格抽屜
+            g += box(room, F, -hu, hu, -hv, hv, H - TT, H, tone(C.top, -0.12), { round: 0.04 });   // 雪白岩板
+            var vr = [[[-hu * 0.9, -hv * 0.5], [-hu * 0.4, -hv * 0.1], [-hu * 0.05, hv * 0.2], [hu * 0.35, hv * 0.75]], [[-hu * 0.2, -hv * 0.85], [hu * 0.15, -hv * 0.35], [hu * 0.7, -hv * 0.1]], [[hu * 0.45, hv * 0.4], [hu * 0.7, hv * 0.55], [hu * 0.9, hv * 0.9]]];
+            vr.forEach(function (ln, k) { g += '<path d="M' + ln.map(function (p) { var s2 = S(F.at(p[0], p[1], H + 0.001)); return _f(s2[0]) + ' ' + _f(s2[1]); }).join('L') + '" fill="none" stroke="' + C.vein + '" stroke-width="' + _f(Math.max(0.8, pxm * (k ? 0.004 : 0.006))) + '" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>'; });
+        } else if (style === 'wood') {
+            var B0 = 0.04, B1 = H - 0.026, CAB = 0.26, DRW = 0.28, bodyC = tone(C.body, -0.3);
+            if (!faceVis) {   // 開放格、抽屜都在背對鏡頭那面：看到的是整塊櫃身的背面
+                corners.forEach(function (q) { var u = q[0] * (hu - 0.05), v = q[1] * (hv - 0.04); g += slantLeg(room, F, [u + q[0] * 0.02, v + q[1] * 0.02], [u, v], 0.012, 0.016, 0, B0 + 0.004, tone(C.leg)); });
+                g += box(room, F, -hu + 0.01, hu - 0.01, -hv + 0.01, hv - 0.01, B0, B1, bodyC, { round: 0.008 });
+                g += box(room, F, -hu - 0.012, hu + 0.012, -hv - 0.012, hv + 0.012, B1, H, tone(C.top, -0.12), { round: 0.02 });
+            } else {
+            corners.forEach(function (q) { var u = q[0] * (hu - 0.05), v = q[1] * (hv - 0.04); g += slantLeg(room, F, [u + q[0] * 0.02, v + q[1] * 0.02], [u, v], 0.012, 0.016, 0, B0 + 0.004, tone(C.leg)); });
+            g += box(room, F, -hu + 0.01, hu - 0.01, hv - 0.02, hv - 0.01, B0, B1, tone(C.inner, -0.2), {});   // 背板（開放格看得到的那片）
+            g += box(room, F, -hu + 0.01, hu - 0.01, -hv + 0.01, hv - 0.01, B0, B0 + 0.016, bodyC, { round: 0.004 });   // 底板
+            var bu = -hu + 0.01 + CAB + 0.03; (C.books || []).forEach(function (col, i) { var u0 = bu + i * 0.034; g += box(room, F, u0, u0 + 0.026, -hv + 0.06, hv - 0.06, B0 + 0.016, B0 + 0.085 + (i % 3) * 0.012, tone(col, -0.3), { round: 0.004 }); });   // 中間開放格立著幾本書
+            g += box(room, F, -hu + 0.01, -hu + 0.01 + CAB, -hv + 0.01, hv - 0.01, B0, B1, bodyC, { round: 0.008 });   // 左邊收納櫃
+            g += front(-hu + 0.03, -hu + CAB - 0.01, B0 + 0.014, B1 - 0.012, C.drawer) + '<circle cx="' + _f(S(F.at(-hu + CAB - 0.04, -hv - 0.004, (B0 + B1) / 2))[0]) + '" cy="' + _f(S(F.at(-hu + CAB - 0.04, -hv - 0.004, (B0 + B1) / 2))[1]) + '" r="' + _f(Math.max(1.6, pxm * 0.01)) + '" fill="' + C.pull + '"/>';
+            g += box(room, F, hu - 0.01 - DRW, hu - 0.01, -hv + 0.01, hv - 0.01, B0, (B0 + B1) / 2 + 0.01, bodyC, { round: 0.008 });   // 右下抽屜
+            g += front(hu - DRW + 0.01, hu - 0.03, B0 + 0.012, (B0 + B1) / 2, C.drawer) + pull(hu - 0.01 - DRW / 2, (B0 + (B0 + B1) / 2) / 2 + 0.004);
+            g += box(room, F, -hu - 0.012, hu + 0.012, -hv - 0.012, hv + 0.012, B1, H, tone(C.top, -0.12), { round: 0.02 });   // 桌面（四邊出一點簷）
+            }
+        } else {   // uframe：兩頭各一個 U 型鐵框（在 v-y 那面），中間下層板
+            var FT = 0.028, SY = 0.05, ends = [-hu + 0.035, hu - 0.035], PV = hv - 0.018;
+            var post = function (u, s2) { var v = s2 * PV; return box(room, F, u - FT / 2, u + FT / 2, v - FT / 2, v + FT / 2, 0.02, H - 0.018, tone(C.frame), { round: 0.01 }); };
+            var bar = function (u, y0, y1) { return box(room, F, u - FT / 2, u + FT / 2, -PV - FT / 2, PV + FT / 2, y0, y1, tone(C.frame), { round: 0.012 }); };
+            var nearS = faceVis ? -1 : 1;
+            g += bar(ends[0], 0, 0.026) + bar(ends[1], 0, 0.026) + post(ends[0], -nearS) + post(ends[1], -nearS);   // 遠的那兩根柱子＋地上的橫條
+            g += box(room, F, ends[0] + FT / 2, ends[1] - FT / 2, -hv + 0.03, hv - 0.03, SY, SY + 0.018, tone(C.shelf, -0.15), { round: 0.01 });   // 下層板（夾在兩個 U 框中間）
+            g += post(ends[0], nearS) + post(ends[1], nearS) + bar(ends[0], H - 0.04, H - 0.018) + bar(ends[1], H - 0.04, H - 0.018);   // 朝鏡頭那兩根＋桌面底下的橫條
+            g += box(room, F, -hu, hu, -hv, hv, H - 0.022, H, tone(C.top, -0.12), { round: 0.012 });   // 桌面
+        }
+        var RF2 = turnFrame(F, hu * 0.12, -hv * 0.4, 0.35);   // 遙控器：靠沙發那一側（-hv）
+        if (opt.remote !== false) g += _remoteSvg(room, RF2, H, C.remote);
+        var fp = [F.at(-hu, -hv, 0), F.at(hu, -hv, 0), F.at(hu, hv, 0), F.at(-hu, hv, 0)].map(S);
+        return { name: '茶几', size: { d: L, w: L, l: W, h: H }, svg: '<g class="rf-ctable" data-furniture="coffeeTable" data-style="' + style + '">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(0, 0, 0)), boxes: _endCollect(), _c: at,
+            _remote: { frame: RF2, y: H, color: C.remote, on: opt.remote !== false } };
+    }
     function coffeeTable(room, opt) {
         opt = opt || {};
+        if (opt.style === 'marble' || opt.style === 'wood' || opt.style === 'uframe') return _coffeeRect(room, opt, room.dims, isSmall(room, opt));
         var D = room.dims, small = isSmall(room, opt), R = (small ? 0.44 : 0.52) / 2, H = 0.19, TT = 0.035;
         var at = opt.at || { x: (D.iL + (small ? 0.55 : 0.61) + D.iR - (small ? 0.33 : 0.35)) / 2, z: _livingZ(room) };
         var F = turnFrame(_F0, at.x, at.z, 0);

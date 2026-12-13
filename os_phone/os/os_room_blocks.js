@@ -58,15 +58,29 @@
     function gridBox(o) {
         var hu = o.w / 2, hv = o.d / 2, hy = o.h / 2, r = Math.max(0.004, Math.min(hu, hv, hy) * (o.round == null ? 0.25 : Math.max(0.02, Math.min(1, o.round))) - 1e-4);
         var iu = hu - r, iv = hv - r, iy = hy - r, M = 12, NN = 20, G = [], N = [];
+        var tw = o.topW == null ? 1 : Math.max(0.05, +o.topW), td = o.topD == null ? 1 : Math.max(0.05, +o.topD), tz = +o.topZ || 0;
         function cl(x) { return Math.max(-1, Math.min(1, x * 60)); }
         for (var i = 0; i <= M; i++) {
             var ph = -Math.PI / 2 + Math.PI * i / M, row = [], nr = [];
             for (var j = 0; j < NN; j++) {
                 var th = Math.PI * 2 * j / NN, nu = Math.cos(ph) * Math.cos(th), ny = Math.sin(ph), nv = Math.cos(ph) * Math.sin(th);
-                row.push([iu * cl(nu) + r * nu, hy + iy * cl(ny) + r * ny, iv * cl(nv) + r * nv]); nr.push([nu, ny, nv]);
+                var py = hy + iy * cl(ny) + r * ny, f = hy > 0 ? py / (2 * hy) : 0;   // 頂面縮放（o.topW／o.topD＝頂面是底面的幾倍寬、幾倍深；o.topZ＝頂面往房間挪幾公尺）：上窄下寬的楔形靠墊、梯形櫃
+                row.push([(iu * cl(nu) + r * nu) * (1 + (tw - 1) * f), py, (iv * cl(nv) + r * nv) * (1 + (td - 1) * f) + tz * f]); nr.push([nu, ny, nv]);
             }
             G.push(row); N.push(nr);
         }
+        return { G: G, N: N, closedJ: true };
+    }
+    // 軟墊（shape 'cushion'）：借軟形狀工具 ROOM_SOFT.soft（手做沙發的抱枕、坐墊同一套）：中間鼓、四邊圓、整塊沒有平面。
+    //   w d h＝寬、深、高；stand:true＝靠墊（立著，鼓的那面朝房間）、沒寫＝坐墊（鼓的那面朝上）；crown＝鼓多少公尺（預設最薄那邊的 1/4）；lean＝往牆仰幾度。
+    //   方塊（box）的平面跟隔壁貼得很近會一排鋸齒、留縫又一條深色陰影；軟墊並排貼著放，交界只剩一條圓弧的縫。沒載軟形狀工具就退回圓角方塊。
+    function gridCushion(o) {
+        var RS = win.ROOM_SOFT; if (!RS || !RS.soft) return gridBox(o);
+        var a = o.w / 2, b = o.h / 2, c = o.d / 2, F0 = { U: [1, 0], V: [0, 1], at: function (u, v, y) { return [u, y, v]; } };
+        var s = RS.soft(F0, { u: 0, v: 0, y: 0, a: a, b: b, c: c, thin: o.stand ? 'v' : 'y', e1: o.e1 == null ? 0.6 : +o.e1, e2: o.e2 == null ? 0.4 : +o.e2,
+            crown: o.crown == null ? Math.min(a, b, c) * 0.25 : +o.crown, lean: (+o.lean || 0) * RAD, nu: 24, nv: 12 });
+        var G = [], N = [];
+        s.grid.forEach(function (row) { var gr = [], nr = []; row.forEach(function (k) { var q = s.pts[k]; gr.push([q.p[0], q.p[1] + b, q.p[2]]); nr.push(q.n.slice()); }); G.push(gr); N.push(nr); });
         return { G: G, N: N, closedJ: true };
     }
     function gridQuad(o, e1, e2) {   // 圓柱、球、圓錐（超橢球＋收頂）
@@ -194,10 +208,19 @@
         if (o.flatShade) col = Object.assign({}, col, { front: col.side });   // 朝鏡頭那面不另外壓暗（薄板幾乎側看時，厚度那面會變成一大條深色）
         if (sh === 'box') mesh = gridBox(o);
         else if (sh === 'ball') mesh = gridQuad(o, 1, 1);
+        else if (sh === 'cushion') mesh = gridCushion(o);
         else if (sh === 'cyl') mesh = gridQuad(o, o.round == null ? 0.3 : Math.max(0.12, o.round), 1);
         else if (sh === 'lathe') mesh = gridLathe(o);
         else if (sh === 'extrude') mesh = gridExtrude(o);
         else return [];
+        if (sh === 'cushion' && mesh.G && win.ROOM_SOFT && win.ROOM_SOFT.draw) {   // 軟墊整塊交給軟形狀那支畫（亮面、暗面是滑順的兩片，不是一格一格的小面），當成一個「面」跟別塊排前後
+            var P = placer(F, o, mesh.pivotV, mv), pts = [], cen = [0, 0, 0];
+            mesh.G.forEach(function (row, i) { row.forEach(function (g, j) { var w = P.pt(g); pts.push({ p: w, n: P.nv(mesh.N[i][j]) }); cen[0] += w[0]; cen[1] += w[1]; cen[2] += w[2]; }); });
+            cen = cen.map(function (v) { return v / pts.length; });
+            var cam = room.cam, near = pts.reduce(function (m, q) { var d = Math.hypot(q.p[0] - cam[0], q.p[1] - cam[1], q.p[2] - cam[2]); return d < m[0] ? [d, q.p] : m; }, [1e9, cen])[1];   // 排前後拿離鏡頭最近那一點：墊子整塊壓在底座、靠背上面（拿中心排的話底座、靠背的小面會一片片蓋回墊子，交界一排鋸齒）
+            var svg = win.ROOM_SOFT.draw(room, { pts: pts, kind: 'cushion', seam: [] }, { top: col.top, body: col.side, front: col.front, edge: col.edge }, { edgeW: 0.012 * (spec.lineK || 1.6) });
+            return [{ ps: [cen], c: near, n: [0, 1, 0], v: true, edges: [], col: col, k: 'side', svg: svg }];
+        }
         return meshFaces(room, mesh, placer(F, o, mesh.pivotV, mv), col);
     }
 
@@ -222,9 +245,9 @@
         for (i = P.length - 1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], P[i]) <= 0) up.pop(); up.push(P[i]); }
         return lo.slice(0, -1).concat(up.slice(0, -1));
     }
-    function paint(room, faces, perPart) {
+    function paint(room, faces, perPart, lineK) {   // lineK＝spec.lineK：描邊粗細倍率（沒寫＝1.6，積木家具原本的粗細；跟手刻家具一樣粗寫 1）
         var lines = {}, lastOf = {}, firstOf = {}, hulls = {}, masks = {};
-        var cam = room.cam, pxm = room.personH / 1.7, sw = f2(Math.max(1.2, pxm * 0.012) * 1.6), out = '', cur = null, buf = '';
+        var cam = room.cam, pxm = room.personH / 1.7, sw = f2(Math.max(1.2, pxm * 0.012) * (lineK || 1.6)), out = '', cur = null, buf = '';
         var S = function (p) { var s = room.project(p[0], p[1], p[2]); return f2(s[0]) + ' ' + f2(s[1]); };
         faces.forEach(function (f) { f.d = Math.hypot(f.c[0] - cam[0], f.c[1] - cam[1], f.c[2] - cam[2]) + (f.first ? 100 : 0); });   // first：零件寫 drawFirst（嵌在框裡的玻璃），整塊先畫、框條後畫
         faces.sort(function (x, y) { return y.d - x.d; });
@@ -261,6 +284,7 @@
         }
         function flush() { if (buf) out += '<path d="' + buf + '" fill="' + cur.split('|')[0] + '" stroke="' + cur.split('|')[0] + '" stroke-width="0.7" stroke-linejoin="round"/>'; buf = ''; }
         faces.forEach(function (f, fi) {
+            if (f.svg) { flush(); cur = null; out += f.svg; return; }   // 軟墊：整塊畫好的
             if (f.hl && hulls[f.pid] && firstOf[f.pid] === fi) { flush(); cur = null; out += '<path d="' + hulls[f.pid] + '" fill="' + f.col.side + '" stroke="' + f.col.edge + '" stroke-width="' + f2(sw * 2) + '" stroke-linejoin="round"/>'; }
             var key = f.col[f.k] + '|', d = 'M ' + f.ps.map(S).join(' L ') + ' Z ';
             if (key !== cur) { flush(); cur = key; }
@@ -425,9 +449,9 @@
             fs.forEach(function (f) { f.pid = pi; f.lp = !o.linesPerFace; if (o.drawFirst) f.first = true;f.hl = pp === 'hull' && !o.linesPerFace && /^(box|cyl|ball)$/.test(o.shape || 'box'); });
             if (split && o.layer) { out = lFaces[o.layer] = lFaces[o.layer] || []; (lParts[o.layer] = lParts[o.layer] || []).push(o); }
             else if (split && dm && dm.open > 0.01) { out = dFaces[o.door] = dFaces[o.door] || []; (dParts[o.door] = dParts[o.door] || []).push(o); }
-            fs.forEach(function (f) { var s = splitFace(f, 0.05); for (var i = 0; i < s.length; i++) out.push(s[i]); });
+            fs.forEach(function (f) { if (f.svg) { out.push(f); return; } var s = splitFace(f, 0.05); for (var i = 0; i < s.length; i++) out.push(s[i]); });
         });
-        var g = (spec.noShadow ? '' : K.shadowUnder(room, F, W, Dp, id, 0.2)) + paint(room, faces, pp);
+        var g = (spec.noShadow ? '' : K.shadowUnder(room, F, W, Dp, id, 0.2)) + paint(room, faces, pp, spec.lineK);
         var fp = [[0, 0], [W, 0], [W, Dp], [0, Dp]].map(function (q) { var w = F.at(q[0], q[1], 0); return room.project(w[0], w[1], w[2]); });
         var nmTag = String(spec.name || 'block').replace(/"/g, ''), doorLayers = [];
         Object.keys(dFaces).forEach(function (nm) {
@@ -435,14 +459,14 @@
             dParts[nm].forEach(function (o) { var b = partBox(o); B[0] = Math.min(B[0], b[0]); B[1] = Math.max(B[1], b[1]); B[2] = Math.min(B[2], b[2]); B[3] = Math.max(B[3], b[3]); });
             var ws = [[B[0], B[2]], [B[1], B[2]], [B[1], B[3]], [B[0], B[3]]].map(function (q) { var m = moveXZ(mv, q[0], q[1]); return F.at(m[0], m[1], 0); });
             var c = ws.reduce(function (a, w) { return [a[0] + w[0] / 4, 0, a[2] + w[2] / 4]; }, [0, 0, 0]);
-            doorLayers.push({ name: nm, svg: '<g class="rf-block rf-block-door" data-furniture="' + nmTag + '" data-door="' + String(nm).replace(/"/g, '') + '">' + paint(room, dFaces[nm], pp) + '</g>', footprint: ws.map(function (w) { return room.project(w[0], w[1], w[2]); }), depth: K.camDist(room, c) });
+            doorLayers.push({ name: nm, svg: '<g class="rf-block rf-block-door" data-furniture="' + nmTag + '" data-door="' + String(nm).replace(/"/g, '') + '">' + paint(room, dFaces[nm], pp, spec.lineK) + '</g>', footprint: ws.map(function (w) { return room.project(w[0], w[1], w[2]); }), depth: K.camDist(room, c) });
         });
         return { name: spec.name, place: place, svg: '<g class="rf-block" data-furniture="' + nmTag + '">' + g + '</g>', footprint: fp, depth: K.camDist(room, F.at(W / 2, Dp / 2, 0)), frame: F, open: open, handles: handles, hasDoors: Object.keys(DM).length > 0, doorLayers: doorLayers, partLayers: Object.keys(lFaces).map(function (nm) {
             // 地上那塊＋遠近照這層零件的框；'under'（貼牆的門後那間）沒有地上範圍、遠近推到牆後面，永遠在人後面
             var B = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; lParts[nm].forEach(function (o) { var b = partBox(o); for (var i = 0; i < 6; i++) B[i] = i % 2 ? Math.max(B[i], b[i]) : Math.min(B[i], b[i]); });
             var under = nm === 'under', c = under ? F.at((B[0] + B[1]) / 2, -0.3, 0) : F.at((B[0] + B[1]) / 2, (B[2] + B[3]) / 2, (B[4] + B[5]) / 2);
             var foot = under ? null : [[B[0], B[2]], [B[1], B[2]], [B[1], B[3]], [B[0], B[3]]].map(function (q) { var w = F.at(q[0], q[1], 0); return room.project(w[0], w[1], w[2]); });
-            return { name: nm, svg: '<g class="rf-block rf-block-layer" data-furniture="' + nmTag + '" data-layer="' + nm + '">' + paint(room, lFaces[nm], pp) + '</g>', depth: K.camDist(room, c), footprint: foot };
+            return { name: nm, svg: '<g class="rf-block rf-block-layer" data-furniture="' + nmTag + '" data-layer="' + nm + '">' + paint(room, lFaces[nm], pp, spec.lineK) + '</g>', depth: K.camDist(room, c), footprint: foot };
         }) };
     }
 

@@ -1533,7 +1533,28 @@
     persian: { label: '波斯花紋', opt: { style: 'persian', colors: { mat: '#9c3b34', edge: '#4a2a2e', trim: '#e2c48c' } } },
     check: { label: '格紋', opt: { style: 'check', colors: { mat: '#f6f1e6', edge: '#b5654a', check: '#e9b9a2' } } }
   };
-  var mineFloor = 'wood', mineRug = 'plain';
+  // 餐桌可換（diningTable 的 opt.shape、diningChair 的 opt.cushion，畫法在 room-furniture-kitchen.js）
+  var MINE_TABLES = {
+    round: { label: '圓桌・方椅墊', table: {}, chair: {} },
+    roundRound: { label: '圓桌・圓椅墊', table: {}, chair: { cushion: 'round' } },
+    square: { label: '方桌・方椅墊', table: { shape: 'square' }, chair: {} },
+    squareRound: { label: '方桌・圓椅墊', table: { shape: 'square' }, chair: { cushion: 'round' } }
+  };
+  // 茶几可換（coffeeTable 的 opt.style：沒給＝小圓茶几；marble／wood／uframe＝長方，畫法在 room-furniture-living.js）
+  var MINE_COFFEES = {
+    round: { label: '小圓茶几', opt: { colors: { top: '#8a6448', leg: '#4a3324' } } },
+    marble: { label: '岩板軟包', opt: { style: 'marble', at: { x: 0.9, z: 1.85 } } },
+    wood: { label: '木質收納', opt: { style: 'wood', at: { x: 0.9, z: 1.85 } } },
+    uframe: { label: 'U 型鐵腳', opt: { style: 'uframe', at: { x: 0.9, z: 1.85 } } }
+  };
+  // 沙發可換：classic＝原本手做那張（sofa 本身）；其他三款是積木清單（sofa 的 opt.block，畫法 BLOCK_FURNITURE，坐的位子照 sofa 算），原檔 D:/Vproject/SOFA_LAB/sofas.js
+  var MINE_SOFAS = {
+    classic: { label: '圓潤雙人沙發', opt: { colors: { frame: '#c08a3a', seat: '#d39d48', back: '#c08a3a', trim: '#a8742c', pillow: '#f2e6cf', leg: '#5b3d27' } } },
+    wood: { label: '日式木框絨布', opt: { block: {"name":"日式實木框絨布沙發","w":1.26,"d":0.6,"h":0.52,"lineK":1,"colors":{"frame":"#7c4e2d","seat":"#4e7d47","back":"#477341","leg":"#6e4324","pillow":"#eadcc0"},"seat":{"x":0.63,"z":0.49,"y":0.25},"parts":[{"shape":"cyl","x":0.06,"z":0.1,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"cyl","x":1.2,"z":0.1,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"cyl","x":0.06,"z":0.53,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"cyl","x":1.2,"z":0.53,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"box","x":0.06,"z":0.315,"y":0.11,"w":0.04,"d":0.41,"h":0.05,"color":"frame","round":0.25},{"shape":"box","x":1.2,"z":0.315,"y":0.11,"w":0.04,"d":0.41,"h":0.05,"color":"frame","round":0.25},{"shape":"box","x":0.63,"z":0.53,"y":0.11,"w":1.12,"d":0.042,"h":0.05,"color":"frame","round":0.25},{"shape":"box","x":0.63,"z":0.31,"y":0.12,"w":1.1,"d":0.4,"h":0.04,"color":"frame","round":0.2},{"shape":"box","x":0.63,"z":0.11,"y":0.14,"w":1.12,"d":0.045,"h":0.12,"color":"frame","round":0.25},{"shape":"box","x":0.06,"z":0.315,"y":0.325,"w":0.12,"d":0.54,"h":0.04,"color":"frame","round":0.5},{"shape":"box","x":1.2,"z":0.315,"y":0.325,"w":0.12,"d":0.54,"h":0.04,"color":"frame","round":0.5},{"shape":"cushion","x":0.375,"z":0.39,"y":0.15,"w":0.53,"d":0.39,"h":0.1,"color":"seat"},{"shape":"cushion","x":0.885,"z":0.39,"y":0.15,"w":0.53,"d":0.39,"h":0.1,"color":"seat"},{"shape":"cushion","stand":true,"lean":13,"x":0.375,"z":0.22,"y":0.21,"w":0.53,"d":0.14,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":13,"x":0.885,"z":0.22,"y":0.21,"w":0.53,"d":0.14,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":14,"x":0.3,"z":0.45,"y":0.24,"w":0.21,"d":0.09,"h":0.19,"crown":0.035,"color":"pillow"}]} } },
+    chester: { label: '切斯特菲爾德皮沙發', opt: { block: {"name":"切斯特菲爾德油蠟皮沙發","w":1.38,"d":0.64,"h":0.51,"lineK":1,"colors":{"frame":"#925d37","seat":"#b0784b","back":"#a16940","leg":"#4e3322"},"seat":{"x":0.69,"z":0.54,"y":0.25},"parts":[{"shape":"lathe","x":0.11,"z":0.11,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":1.27,"z":0.11,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":0.11,"z":0.55,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":1.27,"z":0.55,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"box","x":0.69,"z":0.1,"y":0.045,"w":1.3,"d":0.19,"h":0.44,"color":"frame","round":0.45},{"shape":"box","x":0.69,"z":0.39,"y":0.045,"w":1.08,"d":0.47,"h":0.12,"color":"frame","round":0.3},{"shape":"cushion","x":0.095,"z":0.335,"y":0.045,"w":0.175,"d":0.6,"h":0.355,"crown":0.065,"color":"frame"},{"shape":"cushion","x":1.285,"z":0.335,"y":0.045,"w":0.175,"d":0.6,"h":0.355,"crown":0.065,"color":"frame"},{"shape":"cushion","stand":true,"lean":11,"x":0.34,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":0.69,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":1.04,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","x":0.435,"z":0.44,"y":0.15,"w":0.53,"d":0.39,"h":0.105,"color":"seat"},{"shape":"cushion","x":0.945,"z":0.44,"y":0.15,"w":0.53,"d":0.39,"h":0.105,"color":"seat"}]} } },
+    cloud: { label: '奶油雲朵沙發', opt: { block: {"name":"意式奶油雲朵模組沙發","w":1.34,"d":0.64,"h":0.49,"lineK":1,"colors":{"frame":"#ecdcc3","seat":"#f8eedc","back":"#f4e7d1","leg":"#b59066","pillow":"#eab97b","pillow2":"#e9a89a"},"seat":{"x":0.67,"z":0.54,"y":0.25},"parts":[{"shape":"cyl","x":0.14,"z":0.14,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cyl","x":1.2,"z":0.14,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cyl","x":0.14,"z":0.52,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cyl","x":1.2,"z":0.52,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cushion","x":0.42,"z":0.34,"y":0.015,"w":0.52,"d":0.59,"h":0.14,"crown":0.03,"color":"frame"},{"shape":"cushion","x":0.92,"z":0.34,"y":0.015,"w":0.52,"d":0.59,"h":0.14,"crown":0.03,"color":"frame"},{"shape":"cushion","x":0.42,"z":0.44,"y":0.14,"w":0.52,"d":0.4,"h":0.11,"crown":0.035,"color":"seat"},{"shape":"cushion","x":0.92,"z":0.44,"y":0.14,"w":0.52,"d":0.4,"h":0.11,"crown":0.035,"color":"seat"},{"shape":"cushion","x":0.085,"z":0.34,"y":0.015,"w":0.16,"d":0.59,"h":0.2,"crown":0.035,"color":"frame"},{"shape":"cushion","x":0.085,"z":0.34,"y":0.195,"w":0.16,"d":0.57,"h":0.165,"crown":0.04,"color":"seat"},{"shape":"cushion","x":1.255,"z":0.34,"y":0.015,"w":0.16,"d":0.59,"h":0.2,"crown":0.035,"color":"frame"},{"shape":"cushion","x":1.255,"z":0.34,"y":0.195,"w":0.16,"d":0.57,"h":0.165,"crown":0.04,"color":"seat"},{"shape":"cushion","stand":true,"lean":11,"x":0.33,"z":0.19,"y":0.18,"w":0.36,"d":0.22,"h":0.31,"crown":0.05,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":0.67,"z":0.19,"y":0.18,"w":0.36,"d":0.22,"h":0.31,"crown":0.05,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":1.01,"z":0.19,"y":0.18,"w":0.36,"d":0.22,"h":0.31,"crown":0.05,"color":"back"},{"shape":"cushion","stand":true,"lean":14,"x":0.31,"z":0.42,"y":0.24,"w":0.22,"d":0.1,"h":0.2,"crown":0.04,"color":"pillow2"},{"shape":"cushion","stand":true,"lean":14,"x":0.86,"z":0.42,"y":0.24,"w":0.21,"d":0.1,"h":0.19,"crown":0.04,"color":"pillow"}]} } }
+  };
+  var mineFloor = 'wood', mineRug = 'plain', mineTable = 'round', mineCoffee = 'round', mineSofa = 'classic';
   function mineLook() {
     var F = MINE_FLOORS[mineFloor] || MINE_FLOORS.wood;
     return look({ paint: '#b9c6b4', paintSide: '#a8b6a3', wain: '#4d6a61', wainSide: '#425c54', wainH: 0.035, trim: '#c8a668', base: '#2e3f39',
@@ -1548,13 +1569,13 @@
     return [
       { id: 1, type: 'bigBookcase', opt: { place: 'back', along: 0.25 } },
       { id: 2, type: 'wallArt', opt: { place: 'back', along: 1.95 } },
-      { id: 3, type: 'sofa', opt: { place: 'rightWall', along: 0.85, colors: { frame: '#c08a3a', seat: '#d39d48', back: '#c08a3a', trim: '#a8742c', pillow: '#f2e6cf', leg: '#5b3d27' } } },
+      { id: 3, type: 'sofa', opt: Object.assign({ place: 'rightWall', along: 0.85 }, (MINE_SOFAS[mineSofa] || MINE_SOFAS.classic).opt) },
       { id: 4, type: 'livingRug', opt: Object.assign({ at: { x: 0.85, z: 1.85 } }, (MINE_RUGS[mineRug] || MINE_RUGS.plain).opt) },
-      { id: 5, type: 'coffeeTable', opt: { at: { x: 0.9, z: 1.8 }, colors: { top: '#8a6448', leg: '#4a3324' } } },
+      { id: 5, type: 'coffeeTable', opt: Object.assign({ at: { x: 0.9, z: 1.8 } }, (MINE_COFFEES[mineCoffee] || MINE_COFFEES.round).opt) },
       { id: 6, type: 'tvStand', opt: { place: 'leftWall', along: 1.05, colors: { body: '#3e4a47', top: '#57655f', knob: '#c8a668' } } },
-      { id: 7, type: 'diningTable', opt: { at: { x: -1.0, z: 0.8 }, colors: { top: '#e9e2d4', leg: '#3a3a3e' } } },
-      { id: 8, type: 'diningChair', parent: 7, opt: { side: 'left' } },
-      { id: 9, type: 'diningChair', parent: 7, opt: { side: 'right' } },
+      { id: 7, type: 'diningTable', opt: Object.assign({ at: { x: -1.0, z: 0.8 }, colors: { top: '#e9e2d4', leg: '#3a3a3e' } }, (MINE_TABLES[mineTable] || MINE_TABLES.round).table) },
+      { id: 8, type: 'diningChair', parent: 7, opt: Object.assign({ side: 'left' }, (MINE_TABLES[mineTable] || MINE_TABLES.round).chair) },
+      { id: 9, type: 'diningChair', parent: 7, opt: Object.assign({ side: 'right' }, (MINE_TABLES[mineTable] || MINE_TABLES.round).chair) },
       { id: 10, type: 'floorLamp', opt: { at: { x: 2.05, z: 3.15 }, on: true } },
       { id: 11, type: 'pottedPlant', opt: { at: { x: 2.05, z: 0.6 } } },
       { id: 12, type: 'dormExit', opt: { to: 'outside' } }
@@ -1570,6 +1591,9 @@
     initial: function () { return { type: 'myLiving', nid: 20, parcels: [], items: mineDefault(), people: [] }; },
     FLOORS: MINE_FLOORS, floor: function () { return mineFloor; }, setFloor: function (k) { if (MINE_FLOORS[k]) mineFloor = k; },
     RUGS: MINE_RUGS, rug: function () { return mineRug; }, setRug: function (k) { if (MINE_RUGS[k]) mineRug = k; },
+    TABLES: MINE_TABLES, table: function () { return mineTable; }, setTable: function (k) { if (MINE_TABLES[k]) mineTable = k; },
+    COFFEES: MINE_COFFEES, coffee: function () { return mineCoffee; }, setCoffee: function (k) { if (MINE_COFFEES[k]) mineCoffee = k; },
+    SOFAS: MINE_SOFAS, sofa: function () { return mineSofa; }, setSofa: function (k) { if (MINE_SOFAS[k]) mineSofa = k; },
     key: 'roomWorkbench.mine.v1'   // 房間工作台 ?home=mine 存擺法的那把
   };
 

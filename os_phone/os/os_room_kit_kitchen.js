@@ -683,7 +683,10 @@
         var g = '';
         _rfState._collect = [];
         // 影子：桌子底下一圈糊開
+        // opt.shape＝'square'：方桌（邊長＝圓桌直徑，_R 照舊是半邊長：椅子離桌緣、盤子位置、坐著的人被桌面蓋住那層都跟圓桌同一套）；沒給＝圓桌
+        var sq = opt.shape === 'square';
         var sh = []; for (var i = 0; i < 20; i++) { var an = i / 20 * Math.PI * 2; sh.push(S(F.at(Math.cos(an) * R * 0.95, Math.sin(an) * R * 0.95, 0))); }
+        if (sq) sh = [F.at(-R * 0.95, -R * 0.95, 0), F.at(R * 0.95, -R * 0.95, 0), F.at(R * 0.95, R * 0.95, 0), F.at(-R * 0.95, R * 0.95, 0)].map(S);
         g += '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.035) + '"/></filter></defs>';
         g += '<path d="' + _polyD(sh) + '" fill="#2b1a0c" opacity="0.22" filter="url(#' + id + 'b)"/>';
         // 四支腳：頂在桌面下 0.5R、往外斜到地上 0.8R；離鏡頭遠的先畫
@@ -692,10 +695,21 @@
             return { a: [cs * R * 0.8, sn * R * 0.8], b: [cs * R * 0.5, sn * R * 0.5], d: _camDist(room, F.at(cs * R * 0.65, sn * R * 0.65, H / 2)) };
         }).sort(function (p, q) { return q.d - p.d; });
         var legS = legs.map(function (l) { return slantLeg(room, F, l.a, l.b, 0.018, 0.024, 0, H - TT, wood); });
+        if (sq) {   // 方桌：四角直腳（離鏡頭遠的先畫）
+            var LG = 0.034, IN = 0.035;
+            legS = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (q) {
+                var u = q[0] < 0 ? -R + IN : R - IN - LG, v = q[1] < 0 ? -R + IN : R - IN - LG;
+                return { s: box(room, F, u, u + LG, v, v + LG, 0, H - TT, wood, { round: 0.008 }), d: _camDist(room, F.at(u + LG / 2, v + LG / 2, H / 2)) };
+            }).sort(function (p, q) { return q.d - p.d; }).map(function (o) { return o.s; });
+        }
         g += legS.join('');
         // 厚圓桌面＋上面淡一圈木紋光
         var ring = []; for (var j = 0; j < 32; j++) { var aj = j / 32 * Math.PI * 2; ring.push(S(F.at(Math.cos(aj) * (R - 0.045), Math.sin(aj) * (R - 0.045), H))); }
         var topS = cyl(room, F, 0, 0, R, R, H - TT, H, top) + '<path d="' + _polyD(ring) + '" fill="' + shade(C.top, 0.1) + '" opacity="0.55"/>';
+        if (sq) {   // 方桌面（圓角）＋上面淡一圈內框光
+            var ri = R - 0.045, inner = [F.at(-ri, -ri, H), F.at(ri, -ri, H), F.at(ri, ri, H), F.at(-ri, ri, H)].map(S);
+            topS = box(room, F, -R, R, -R, R, H - TT, H, top, { round: 0.02 }) + '<path d="' + roundPath(inner, pxm * 0.02) + '" fill="' + shade(C.top, 0.1) + '" opacity="0.55"/>';
+        }
         g += topS;
         // opt.plates＝[{ side:'right'|'left', fill:0～1, t }]：坐那張餐椅的人面前一盤菜（端去餐桌那段動作用；跟檯面盛盤同一個畫法）；沒給＝不畫
         // 盤子中心在桌子中心往那側 PLATE_OFF×半徑（衣櫥「叉子吃一口」叉子點下去那裡）
@@ -707,7 +721,8 @@
         // 前景層：完整圓桌面＋前面兩支腳，坐在旁邊的人畫好之後蓋上去（完整圓弧自然遮住桌下腿部，不會水平腰斬身體；雙手再補畫在桌面上）
         var front = '<g class="rf-dtable-front">' + legS.slice(2).join('') + topS + platesS + '</g>';
         var fp = []; for (var q = 0; q < 8; q++) { var aq = q / 8 * Math.PI * 2; fp.push(S(F.at(Math.cos(aq) * R, Math.sin(aq) * R, 0))); }
-        return { name: '小圓餐桌', size: { d: R * 2, h: H }, svg: '<g class="rf-dtable" data-furniture="diningTable">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(0, 0, 0)), boxes: _endCollect(),
+        if (sq) fp = [F.at(-R, -R, 0), F.at(R, -R, 0), F.at(R, R, 0), F.at(-R, R, 0)].map(S);
+        return { name: sq ? '小方餐桌' : '小圓餐桌', size: { d: R * 2, h: H }, svg: '<g class="rf-dtable" data-furniture="diningTable">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(0, 0, 0)), boxes: _endCollect(),
             layers: { front: front }, _c: at, _R: R, _H: H, _small: small };
     }
     // 餐椅：一定跟著一張餐桌（diningTable 回傳的那個），side＝'right'｜'left'（桌子右邊／左邊，面向桌子）。
@@ -745,7 +760,8 @@
         low.sort(byD).forEach(function (o) { g += o.s; });
         g += box(room, F, u0, u1, v0, v1, SEAT - ST, SEAT, wood, { round: 0.014 });
         var upper = [
-            { s: box(room, F, u0 + 0.015, u1 - 0.015, v0 + 0.01, v1 - 0.05, SEAT, SEAT + CUSH, cush, { round: 0.035 }), d: _camDist(room, F.at(0, (v0 + v1 - 0.04) / 2, SEAT + CUSH / 2)) }
+            // opt.cushion＝'round'：圓椅墊（同一塊位置換成圓的軟墊）；沒給＝方的
+            { s: opt.cushion === 'round' ? cyl(room, F, 0, (v0 + v1 - 0.04) / 2, (CW - 0.03) / 2, (CW - 0.05) / 2, SEAT, SEAT + CUSH, cush) : box(room, F, u0 + 0.015, u1 - 0.015, v0 + 0.01, v1 - 0.05, SEAT, SEAT + CUSH, cush, { round: 0.035 }), d: _camDist(room, F.at(0, (v0 + v1 - 0.04) / 2, SEAT + CUSH / 2)) }
         ];
         [[u0 + 0.012, v1 - 0.012 - LEG], [u1 - 0.012 - LEG, v1 - 0.012 - LEG]].forEach(function (p) {
             upper.push({ s: box(room, F, p[0], p[0] + LEG, p[1], p[1] + LEG, SEAT, BACK - 0.02, wood, { round: 0.01 }), d: _camDist(room, F.at(p[0] + LEG / 2, p[1] + LEG / 2, SEAT + CUSH / 2)) });
