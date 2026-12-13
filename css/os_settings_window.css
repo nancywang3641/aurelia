@@ -298,6 +298,7 @@
 /* 分類旁邊的小牌子（例：AI 模型還沒接） */
 .asw-nav-tag { flex: 0 0 auto; padding: 1px 7px; border-radius: var(--asw-r-pill); font-size: var(--asw-fs-tag); font-weight: 700; line-height: 1.6; background: var(--asw-warn-bg); color: var(--asw-warn-ink); }
 .asw-nav-item.is-on .asw-nav-tag { background: var(--asw-nav-on-tag-bg); color: var(--asw-nav-on-tag-ink); }
+.asw-nav-tag.is-mock { background: var(--asw-ok-bg); color: var(--asw-ok-ink); }   /* 假回覆測試開著：藍的，跟「未設定」的黃牌分開 */
 .asw-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: var(--asw-main-pad-top) var(--asw-main-pad-x) 12px; }
 .asw-title { margin: 0; font-size: var(--asw-fs-title); font-weight: var(--asw-fw-title); line-height: 1.2; color: var(--asw-ink); }
 .asw-x {

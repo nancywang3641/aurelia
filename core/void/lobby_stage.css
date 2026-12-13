@@ -1,5 +1,8 @@
 /* core/void/lobby_stage.css — 書咖俯視舞台 */
 .lstage-root { position:absolute; inset:0; overflow:hidden; background:#141210; z-index:1; }
+/* 舞台上的小窗（小劇場、快轉地圖、角色選單、裝扮室、對話紀錄）掛在 .lstage-root 裡，自己的 z-index 再大也出不了這一層（1）；
+   對話立繪（4）、對話框（5）是 .lobby-left 的直接子層，會蓋在窗上。開著這幾種窗時把整層抬到對話那疊上面，關了就回來 */
+.lstage-root:has(> .lstage-theater-win2, > .lstage-citymap, > .lstage-actor-menu, > .lstage-dress) { z-index:6; }
 .lstage-world { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
 .lstage-map { position:absolute; left:0; top:0; display:block; image-rendering:pixelated; user-select:none; -webkit-user-drag:none; pointer-events:none; z-index:0; }
 /* 🌳 前景上層：蓋在所有角色(z≤~1026)之上→走到樹後被遮；建構模式隱藏免擋操作 */

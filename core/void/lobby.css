@@ -399,6 +399,9 @@
 /* ── 2a. 左欄：合成立繪（人物＋背景同圖）＋ 疊字 ── */
 .lobby-left {
     position:relative; flex:1 1 100%; min-width:0; overflow:hidden;
+    /* clip：超出的照樣裁掉，但這一格不能被捲。對話立繪（半身那張放大到 150% 往下沉）會超出底邊，
+       hidden 的話 scrollIntoView／瀏覽器替輸入框找位置會把整格往下捲幾百 px，場景和右邊 dock 被切掉；不支援 clip 的照舊 hidden */
+    overflow:clip;
     background: url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/yingying.png) center top / cover no-repeat;
 }
 /* MAIN MENU 右欄已退役：功能全走左側 dock。DOM 留著（dock 代理點擊那些按鈕），只是永不顯示 */

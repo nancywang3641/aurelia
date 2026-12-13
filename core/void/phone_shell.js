@@ -1358,6 +1358,7 @@
     //    寫 transform 會把縮小蓋掉；translate 是另一個屬性，兩個疊在一起。
     const SLIDE_IN_MS = 380, SLIDE_OUT_MS = 260, SLIDE_ID = 'aps-slide';
     let _closing = 0;   // 退場跑到一半：收尾計時器。中途又被打開就取消它
+    let _openTok = 0;   // 滑上來的保險計時器只管自己那一次（關了又開，舊的別去取消新的）
     function _calm() {
         try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
     }
@@ -1393,6 +1394,13 @@
                 { id: SLIDE_ID, duration: SLIDE_IN_MS, easing: 'cubic-bezier(.2,.8,.2,1)' });
             ov.animate([{ backgroundColor: 'rgba(0, 0, 0, 0)' }, { backgroundColor: bg }],
                 { id: SLIDE_ID, duration: 240, easing: 'ease-out' });
+            // 動畫時間不前進的瀏覽器（藏著的分頁、自動化代理）滑上來會停在半路，手機底部一直出界，
+            //   要等點進 app 取消動畫才歸位。時間到還沒播完就直接取消，外框回到原位（關的那邊同一個理由用計時器收尾）
+            const tok = ++_openTok;
+            setTimeout(function () {
+                if (tok !== _openTok || _closing || ov.style.display === 'none') return;
+                [ov, fr].forEach(function (el) { if (el.getAnimations) el.getAnimations().forEach(function (a) { if (a.id === SLIDE_ID && a.playState !== 'finished') a.cancel(); }); });
+            }, SLIDE_IN_MS + 120);
         } catch (e) {}   // 不支援就照舊直接出現
     }
     // instant＝不演、馬上收（開「大面板」那種 app：手機殼要立刻讓位給它）

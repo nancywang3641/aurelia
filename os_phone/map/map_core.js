@@ -709,7 +709,7 @@ ${facilityText}
 
                 <div id="am-detail-view" class="am-detail-overlay">
                     <div class="am-detail-header">
-                        <div class="am-btn-icon" onclick="window.AUREALIS_MAP.closeDetail()">‹</div>
+                        <button type="button" class="am-btn-icon am-detail-back" onclick="window.AUREALIS_MAP.closeDetail()" title="返回" aria-label="返回"><i class="fa-solid fa-chevron-left"></i></button>
                         <div class="am-detail-title-wrap">
                             <div class="am-detail-zone" id="am-detail-zone-text"></div>
                             <div class="am-detail-facility" id="am-detail-facility-text"></div>
@@ -2907,6 +2907,9 @@ ${facilityText}
             }
         });
     }
+
+    // 地點頁（探索此地那一層）沒有叫 close 的鈕：Esc 照返回鈕退回區域
+    try { const _A = win.AUI || window.AUI; if (_A && _A.escLayer) _A.escLayer(() => document.querySelector('#am-detail-view.active .am-detail-back'), () => closeDetail()); } catch (e) {}
 
     // 掛載全域
     window.AUREALIS_MAP = {

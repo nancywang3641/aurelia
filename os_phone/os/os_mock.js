@@ -14,18 +14,24 @@
     'use strict';
     const win = window.parent || window;
     const KEY = 'os_mock_replies';
-    // 內建文本包 os_mock_packs.js 有七十多 KB，只有選「自動骰」才載（照這支自己的網址找隔壁那支，酒館和網頁版都對）
+    // 內建文本包（os_mock_packs.js 有七十多 KB，加上 os_mock_packs_lobby.js）只有選「自動骰」才載（照這支自己的網址找隔壁那幾支，酒館和網頁版都對）
     const SELF_SRC = (() => { try { const c = document.currentScript; return c && c.src ? c.src : ''; } catch (e) { return ''; } })();
     let _packsP = null;
+    // 內建包一支檔一包：素顏企劃（raw）、大廳對話和地圖探索（lobby）
+    const BUILTIN_FILES = [['raw', 'os_mock_packs.js'], ['lobby', 'os_mock_packs_lobby.js']];
     function ensurePacks() {
         if (_packsP) return _packsP;
-        if (win.OS_MOCK_PACKS && win.OS_MOCK_PACKS.some(p => p && p.id === 'raw')) return (_packsP = Promise.resolve(true));
-        const src = SELF_SRC ? SELF_SRC.replace(/os_mock\.js(?=[?#]|$)/, 'os_mock_packs.js') : 'os_phone/os/os_mock_packs.js';
-        _packsP = new Promise(res => {
-            const doc = win.document || document, s = doc.createElement('script');
-            s.src = src; s.onload = () => res(true); s.onerror = () => { _packsP = null; res(false); };
-            (doc.head || doc.documentElement).appendChild(s);
-        });
+        const have = (id) => !!(win.OS_MOCK_PACKS && win.OS_MOCK_PACKS.some(p => p && p.id === id));
+        const one = ([id, file]) => {
+            if (have(id)) return Promise.resolve(true);
+            const src = SELF_SRC ? SELF_SRC.replace(/os_mock\.js(?=[?#]|$)/, file) : 'os_phone/os/' + file;
+            return new Promise(res => {
+                const doc = win.document || document, s = doc.createElement('script');
+                s.src = src; s.onload = () => res(true); s.onerror = () => res(false);
+                (doc.head || doc.documentElement).appendChild(s);
+            });
+        };
+        _packsP = Promise.all(BUILTIN_FILES.map(one)).then(r => { const ok = r.every(Boolean); if (!ok) _packsP = null; return ok; });
         return _packsP;
     }
     const MAX_SHOW = 60000;   // 要送出的內容超過這麼多字只顯示頭尾（整包照樣可以按「複製」拿走）

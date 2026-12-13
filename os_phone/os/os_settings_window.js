@@ -105,7 +105,10 @@
     function mountHome(box) {
         const llm = llmState(), img = imgState(), vo = voiceOn(), bk = backupLast(), st = isStandalone();
         let h = '<p class="asw-lead">設定第一項即可開始，其他項目可稍後設定。</p><div class="asw-cards">';
-        h += llm.ok
+        const mk = mockMode();
+        h += mk !== 'off'
+            ? card('ai', '寫作模型', mk === 'dice' ? '假回覆・自動骰' : '假回覆・手貼', 'ok', '假回覆測試開著：每一通都不叫模型，' + (mk === 'dice' ? '照預設文本骰一則回覆' : '跳框等人貼回覆') + '。關掉在 AI 模型 → 任務分流最上面。')
+            : llm.ok
             ? card('ai', '寫作模型', '已設定', 'ok', '負責撰寫劇情、聊天與電話。' + (llm.via === 'tavern' ? '目前使用酒館連線。' : '目前模型：' + llm.model + '。'))
             : card('ai', '寫作模型', '未設定', 'warn', '負責撰寫劇情、聊天與電話。未設定時，所有功能都不會回應。', true);
         if (img) {
@@ -134,11 +137,15 @@
         if (!S) return;
         const b = S.root.querySelector('.asw-nav-item[data-sec="ai"]');
         if (!b) return;
-        const need = !llmState().ok;
+        // 假回覆測試開著：不管模型接了沒，每一通都不叫模型，牌子寫這個（不然會以為是模型沒接才沒回應）
+        const mk = mockMode();
+        const text = mk !== 'off' ? (mk === 'dice' ? '假回覆・自動骰' : '假回覆・手貼') : (!llmState().ok ? '未設定' : '');
         let tag = b.querySelector('.asw-nav-tag');
-        if (need && !tag) { tag = doc.createElement('span'); tag.className = 'asw-nav-tag'; tag.textContent = '未設定'; b.appendChild(tag); }
-        else if (!need && tag) tag.remove();
+        if (text && !tag) { tag = doc.createElement('span'); b.appendChild(tag); }
+        if (text) { tag.className = 'asw-nav-tag' + (mk !== 'off' ? ' is-mock' : ''); tag.textContent = text; }
+        else if (tag) tag.remove();
     }
+    function mockMode() { try { const M = win.OS_MOCK || window.OS_MOCK; return M && M.mode ? M.mode() : 'off'; } catch (e) { return 'off'; } }
 
     let S = null;   // 開著的那一個窗：{ root, scrim, host, sec, sub:{分類:小分頁}, pages:{鍵:el}, sysBox, offs:[], onClose, onResize }
 
@@ -227,6 +234,7 @@
         S.onResize = function () { fit(); };
         try { win.addEventListener('resize', S.onResize); } catch (e) {}
         root.addEventListener('click', onClick);
+        root.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'os-mock-mode') win.setTimeout(updateTags, 0); });   // 假回覆開關一換就改左邊牌子
         doc.addEventListener('keydown', onKey, true);
         fit();
         go(section, opts && opts.sub);
