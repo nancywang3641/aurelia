@@ -1534,14 +1534,14 @@
             try {
                 const _MK = win.OS_MOCK;
                 if (_MK && _MK.on() && !(options && options._probe)) {   // 接口體檢那幾通照真的叫
-                    const _mr = await _MK.ask({ task: (options && options.task) || '', label: (config && config.route) || (options && options.label) || '', messages });
+                    const _mr = await _MK.ask({ task: (options && options.task) || '', label: (options && options.label) || (config && config.route) || '', messages });
                     if (_mr && _mr.mode === 'fake') {
                         const _out = cleanRawOutput(String(_mr.text || ''), _keepFences);
                         if (onChunk) { try { onChunk(_out); } catch (e) {} }
                         if (onFinish) onFinish(_out);
                         return;
                     }
-                    if (_mr && _mr.mode === 'fail') { if (onError) onError(new Error('假回覆測試：這一通當作失敗')); return; }
+                    if (_mr && _mr.mode === 'fail') { if (onError) onError(new Error('假回覆測試：' + (_mr.why || '這一通當作失敗'))); return; }
                 }
             } catch (e) { console.warn('[OS_API] 假回覆測試出錯，這一通照常叫模型', e); }
 

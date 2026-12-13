@@ -171,11 +171,14 @@
 
     // ── 唱歌那邊：送去設置→AI 模型→音樂生成「現在用的那組」（OS_MUSIC_API，哪一家由那邊的轉接器處理）
     const MUSIC = () => win.OS_MUSIC_API || window.OS_MUSIC_API || null;
-    function falKey() { const M = MUSIC(); return !!(M && M.ready()); }
+    const MOCK = () => { const K = win.OS_MOCK || window.OS_MOCK; return K && K.on && K.on() ? K : null; };   // 假回覆測試開著：唱歌給假音檔、寫詞不交給住戶，一律不花錢
+    function falKey() { if (MOCK()) return true; const M = MUSIC(); return !!(M && M.ready()); }
     // 唱歌走哪台（設置 → AI 模型 → 音樂生成「錄音室唱歌」）：'fal'＝fal 上的 Lyria；'suno:<住戶 id>'＝交給宿舍那位住戶用 Suno 的 MCP 錄
     const ENGINE_KEY = 'aurelia_demo_engine';
     function engine() { const v = String(localStorage.getItem(ENGINE_KEY) || 'fal'); const m = /^suno:([A-Za-z0-9_-]{1,64})$/.exec(v); return m ? { kind: 'suno', rid: m[1] } : { kind: 'fal' }; }
     async function sing(prompt, alive, song) {
+        const K = MOCK();
+        if (K) { const blob = K.audioBlob(4); return { blob, url: URL.createObjectURL(blob) }; }
         const E = engine();
         if (E.kind === 'suno') return sunoSing(E.rid, prompt, song, alive);
         const M = MUSIC();
@@ -322,6 +325,7 @@
         return c && c.url && c.key ? { base: String(c.url).replace(/\/v1\/chat\/completions\/?$/, ''), key: c.key } : null;
     }
     async function dormPost(path, body) {
+        if (MOCK()) return {};   // 測試模式不寄東西到宿舍的橋
         const b = dormBase();
         if (!b) throw new Error('宿舍沒接上。');
         const r = await (win.fetch || fetch).call(win, b.base + path, { method: 'POST', headers: { Authorization: 'Bearer ' + b.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -402,7 +406,7 @@
         return String(localStorage.getItem(WRITER_KEY) || 'resident') === 'model' ? null : P;
     }
     async function writeAsk(msgs, opts) {
-        const P = writerOf();
+        const P = MOCK() ? null : writerOf();
         if (!P) {
             const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             if (!SP) throw new Error('nospeak');
@@ -456,6 +460,7 @@
     async function listen(r, blob, lang, alive) {
         const input = { task: 'transcribe', chunk_level: 'segment' };
         if (lang === 'ko' || lang === 'en') input.language = lang;   // 韓英摻讓它自己聽是哪種
+        if (MOCK()) return { lines: ['[Verse 1]', '假歌詞第一句', '假歌詞第二句', '[Chorus]', '假副歌第一句', '假副歌第二句'], times: null };   // 測試模式不叫聽寫，給幾行假字讓後面「歌詞意思」那通接得下去
         const M = MUSIC();
         if (!M) throw new Error('nokey');
         const tryIt = (src) => M.hear(Object.assign({ audio_url: src }, input), alive);
