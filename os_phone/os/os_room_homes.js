@@ -1609,13 +1609,31 @@
   }
   // 加蓋樓層的柱子（公寓有電梯時才擺）：原本是一張寫實的圖貼在房間上，跟積木家具畫風不搭 → 改成積木（木座、石台、黃銅環、淡藍水晶），
   //   擺法跟放地上的家具一樣（opt.at，布置時能搬），走到它旁邊開「加蓋樓層」由 os_landlord_room.js 照它的位置放觸發區
-  var LIFT = { name: '加蓋樓層的柱子', w: 0.36, d: 0.36, h: 0.78, lineK: 1,
-    colors: { wood: '#7a5236', stone: '#ece5d6', brass: '#c8a668', core: '#8fd6ff' },
+  var LIFT = { name: '加蓋樓層的柱子', w: 0.36, d: 0.36, h: 0.86, lineK: 1,
+    colors: { wood: '#5e3d29', stone: '#efe8da', stone2: '#ddd3c0', brass: '#c9a35c', brass2: '#a5813f', ice: '#a9e2f7' },
     parts: [
-      { shape: 'cyl', x: 0.18, z: 0.18, y: 0, w: 0.36, d: 0.36, h: 0.05, color: 'wood', round: 0.4 },
-      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.045, w: 0.22, d: 0.22, h: 0.4, color: 'stone', top: 0.8, round: 0.3 },
-      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.44, w: 0.27, d: 0.27, h: 0.045, color: 'brass', round: 0.5 },
-      { shape: 'ball', x: 0.18, z: 0.18, y: 0.48, w: 0.17, d: 0.17, h: 0.27, color: 'core' }
+      // 兩層方座：深木底＋淺石台階（台階直邊，斜邊跟木座貼太近會畫出鋸齒）
+      { shape: 'box', x: 0.18, z: 0.18, y: 0, w: 0.34, d: 0.34, h: 0.04, color: 'wood', round: 0.2 },
+      { shape: 'box', x: 0.18, z: 0.18, y: 0.035, w: 0.25, d: 0.25, h: 0.035, color: 'stone2', round: 0.3 },
+      // 柱腳線腳（兩圈往上收）
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.065, w: 0.2, d: 0.2, h: 0.03, color: 'stone', round: 0.6 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.09, w: 0.165, d: 0.165, h: 0.025, color: 'stone2', top: 0.9, round: 0.5 },
+      // 柱身＋兩圈黃銅箍（箍要比柱身粗一截，太貼會跟柱身的邊互咬成鋸齒）
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.11, w: 0.13, d: 0.13, h: 0.32, color: 'stone', top: 0.86, round: 0.15 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.17, w: 0.165, d: 0.165, h: 0.026, color: 'brass', round: 0.6 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.33, w: 0.155, d: 0.155, h: 0.026, color: 'brass', round: 0.6 },
+      // 柱頭：收口一圈 → 往外開 → 黃銅頂板
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.425, w: 0.135, d: 0.135, h: 0.022, color: 'stone2', round: 0.5 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.442, w: 0.15, d: 0.15, h: 0.035, color: 'stone', top: 1.3, round: 0.3 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.475, w: 0.215, d: 0.215, h: 0.022, color: 'brass2', round: 0.5 },
+      // 黃銅托座托一顆寶珠，四顆銅爪扣住下半圈，頂上小銅珠
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.495, w: 0.07, d: 0.07, h: 0.04, color: 'brass', top: 1.6, round: 0.4 },
+      { shape: 'ball', x: 0.18, z: 0.18, y: 0.525, w: 0.17, d: 0.17, h: 0.2, color: 'ice' },
+      { shape: 'ball', x: 0.1, z: 0.18, y: 0.54, w: 0.028, d: 0.028, h: 0.042, color: 'brass' },
+      { shape: 'ball', x: 0.26, z: 0.18, y: 0.54, w: 0.028, d: 0.028, h: 0.042, color: 'brass' },
+      { shape: 'ball', x: 0.18, z: 0.1, y: 0.54, w: 0.028, d: 0.028, h: 0.042, color: 'brass' },
+      { shape: 'ball', x: 0.18, z: 0.26, y: 0.54, w: 0.028, d: 0.028, h: 0.042, color: 'brass' },
+      { shape: 'ball', x: 0.18, z: 0.18, y: 0.716, w: 0.045, d: 0.045, h: 0.045, color: 'brass' }
     ] };
   function liftBeacon(room, opt) {
     opt = opt || {};
