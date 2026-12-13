@@ -644,10 +644,15 @@
 .am-container.am-pxb:has(.am-navi-entry) .am-hbtn.pxb-btn.is-danger, .am-container.am-pxb:has(.am-navi-loading) .am-hbtn.pxb-btn.is-danger { color: #b8483c; box-shadow: inset 0 0 0 1px rgba(184, 72, 60, .35); }
 .am-container.am-pxb:has(.am-navi-entry) .am-hbtn.pxb-btn.is-danger i, .am-container.am-pxb:has(.am-navi-loading) .am-hbtn.pxb-btn.is-danger i { color: #b8483c; }
 
-/* ── 別的玩法借地圖出門（AUREALIS_MAP.setGuest，例：素顏企劃週日外出）：地點上的金色標記＋左下那張小卡 ── */
+/* ── 別的玩法借地圖出門（AUREALIS_MAP.setGuest，例：素顏企劃週日外出）：地點上的金色標記＋一張小卡（電腦寬放右下、手機放底下） ── */
 .am-guest { position: absolute; left: 14px; bottom: 14px; z-index: 30; width: 250px; max-width: calc(100% - 28px); padding: 10px 10px 8px; box-sizing: border-box;
     background: rgba(12, 9, 4, 0.9); border: 1px solid rgba(212, 175, 55, 0.6); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6); color: #f3e3bb; font-family: 'Playfair Display', serif; }
 .am-guest.is-zone { top: 72px; bottom: auto; width: 210px; }
+/* 首頁（整個城市）：小卡放右下、地點兩欄排矮一點——預設城市圖右下是海，左下是 B、E 兩區的標記（1280×720 會整個蓋住 E）；進區之後照上面縮到左上 */
+@media (min-width: 601px) {
+    .am-guest:not(.is-zone) { left: auto; right: 14px; width: 460px; }
+    .am-guest:not(.is-zone) .am-guest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .am-guest-head { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; letter-spacing: 1px; color: #D4AF37; }
 .am-guest-tip { margin: 3px 0 6px; font-size: 12px; color: rgba(243, 227, 187, 0.75); }
 .am-guest-list { display: flex; flex-direction: column; gap: 5px; }

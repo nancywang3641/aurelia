@@ -1920,10 +1920,12 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     function runOut(id) {
         const r = R();
         if (Meet.busy) return;
+        const o = (r.outings() || []).find(x => x.id === id);
         const res = r.goOut(id);
         if (res && res.studio) { openDemo(); return; }
         if (res && res.meet) { meetScene(res); return; }
-        if (res && res.msg) { toast(res.msg, 'good'); closeSheet(); }
+        // 沒碰到人：結果放一張單子等人按「回去」——從地圖切回來那一下提示條一閃就沒了，看起來像點了沒反應
+        if (res && res.msg) sheet(o ? `在${o.title}` : '週日外出', `<p class="rawa-note">${esc(res.msg)}</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`);
     }
     // 偶遇那一幕：又碰到＝模型當初寫好的那句；新的人＝現在叫模型寫，寫好給名片
     async function meetScene(res) {
@@ -2663,7 +2665,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         ui.web = onCir ? 'circle' : onRep ? 'report' : 'forum';
         sheet('筆電', `<div class="rawa-web">
   <div class="rawa-web-bar"><i></i><i></i><i></i>
-    <button type="button" class="rawa-web-tab${onRep || onCir ? '' : ' is-on'}" data-act="laptop">練習生八卦板</button>
+    <button type="button" class="rawa-web-tab${onRep || onCir ? '' : ' is-on'}" data-act="forum">練習生八卦板</button>
     <button type="button" class="rawa-web-tab is-short${onCir ? ' is-on' : ''}" data-act="circle">星圈</button>
     <button type="button" class="rawa-web-tab${onRep ? ' is-on' : ''}" data-act="report" ${rep ? '' : 'disabled'}>${rep ? `第 ${rep.week} 週週報` : '週報（跑完一週才有）'}</button></div>
   <div class="rawa-web-page">${onCir ? Circle.html() : onRep ? reportPaper(rep) : `<div class="rawa-web-head"><b>練習生八卦板</b><span>維斯頓娛樂 VGB 討論區</span></div>${forumHtml(posts)}`}</div>
@@ -2997,6 +2999,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'files': sfx('folder'); openFolder(); break;
             case 'report': if (r.get().lastReport) openLaptop('report'); break;
             case 'circle': openLaptop('circle'); break;
+            case 'forum': openLaptop('forum'); break;   // 筆電裡的分頁：'laptop' 是封面那顆，有週報會直接翻到週報，分頁不能共用它
             case 'scout': openScout(); break;
             case 'shoot': sfx('shutter'); shootPhotos(); break;
             case 'ledger': openLedger(false); break;

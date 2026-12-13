@@ -615,6 +615,7 @@
 .rawa-ink:hover:not(:disabled) { background: #3b3a6e14; }
 .rawa-ink.is-red { color: #a3263c; border-width: 2px; }
 .rawa-ink.is-gilt { color: #e0b25a; border-width: 2px; }   /* 週報下面「先看這週的戲」：蓋在暗底上要亮一點 */
+.rawa-sheet.is-report .rawa-ink.is-red { color: #f7b0bc; background: #a3263c40; }   /* 週報那張紙外面是暗的遮罩：紅墨水在紙上才看得清，紙外改亮一點的粉紅＋淡紅底 */
 .rawa-ink:disabled { opacity: .45; }
 
 /* ── 名片盒：深色木盒，名片直接躺在木頭上 */
@@ -1150,6 +1151,8 @@
 .rawa-tm-foot { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #9f657d33; }
 .rawa-tm-foot .rawa-est { flex: 1 1 auto; width: auto; padding: 6px 14px; }
 .rawa-tm-foot .rawa-go-btn { flex: 0 0 auto; }
+/* 電腦寬：夾板內容比窗高時（人多、窗矮）只有中間那段捲，課表的「開始這週」、跑一週的「暫停／快轉」黏在夾板底邊（-18px＝夾板的下內距） */
+@container (min-width: 761px) { .rawa-board-in > .rawa-tm-foot, .rawa-run-foot { position: sticky; bottom: -18px; z-index: 3; padding-bottom: 12px; background: var(--rawa-paper); box-shadow: 0 -12px 12px -12px #4a293d40; } }
 
 /* 開始這週：一排小窗，中上大字週幾，一到六一格一格亮過去 */
 .rawa-run { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
@@ -1161,7 +1164,7 @@
 .rawa-run-tab.is-done { background: #7a4a5f; color: #fff; border-color: #7a4a5f; }
 .rawa-run-tab.is-now { background: linear-gradient(180deg, #f6d998, #e3b562); color: #3b2230; border-color: #c99a4f; font-weight: 700; }
 .rawa-run-wins { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-.rawa-run-win { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rawa-run-win { display: flex; flex-direction: column; gap: 8px; min-width: 0; width: 100%; max-width: 300px; justify-self: center; }   /* 只有一兩個人時一格不要撐滿整排（5:4 會比窗還高） */
 .rawa-run-cam { position: relative; aspect-ratio: 5 / 4; border-radius: 12px; overflow: hidden; border: 5px solid #fbf3ea; box-shadow: 0 6px 14px #4a293d40; background: #3a2533 center / cover no-repeat; }
 .rawa-run-cam.is-dance { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/dance.webp"); }
 .rawa-run-cam.is-vocal { background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/week_v1/vocal.webp"); }
