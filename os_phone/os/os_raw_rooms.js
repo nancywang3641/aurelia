@@ -71,12 +71,13 @@
             // 2 辦公椅：上班時間在辦公室（排企劃的人）坐這張當工作，不吃需要（基本分同煮東西 cook、時間同坐著發呆 sit）
             deskWork: { name: '坐辦公桌做企劃', furn: ['office:office1:chair', 'office:office2:chair', 'office:office3:chair'], kind: 'bench', cat: 'W', base: 10, dur: 30,
                 when: { hours: [[WORK[0], WORK[1], 1]], other: 0 } },
-            // 3 冰箱偷吃點心：餓，只在有點餓（30～60，URGE 的「有點」那段；很餓走做飯、出門）（開冰箱找吃的 snack）
+            // 3 冰箱偷吃點心：餓，只在有點餓（30～60，URGE 的「有點」那段；很餓走做飯、出門）（開冰箱找吃的 snack）；站冰箱前吃只在半夜（canOf 的 NIGHT）
             snackBite: { name: '偷吃點心', furn: 'fridge', kind: 'snack', base: 5, dur: 5, fx: { hunger: -15 },
                 when: { need: 'hunger', min: 30, max: 60 } },
-            // 4 做一整套菜（切菜→下鍋→煮→盛盤→端去餐桌吃，隔壁 chain 接好的）：餓，只在 7～9、12～13、18～21 點（煮東西 cook＋坐下吃飯 eat 加起來）
+            // 4 做一整套菜（切菜→下鍋→煮→盛盤→端去餐桌吃，隔壁 chain 接好的）：餓就做（煮東西 cook＋坐下吃飯 eat 加起來）；
+            //   內建「煮東西」只攪鍋、不給挑了（canOf），時段倍率照它的 _mealT：三餐 7～9、12～13、18～21 點 ×2，半夜 ×0.2，其他 ×0.5
             cookMeal: { name: '做一整套菜', furn: 'kitchenCounter', kind: 'chop', cat: 'W', base: 10, dur: 45, fx: { dirty: 2, bored: -25, hunger: -90 }, card: { sta: -3, mood: 1 }, fixes: 'hunger',
-                when: { need: 'hunger', min: 50, hours: [[7, 9, 1], [12, 13, 1], [18, 21, 1]], other: 0 } },
+                when: { need: 'hunger', min: 50, hours: [[7, 9, 2], [12, 13, 2], [18, 21, 2], [23, 5, 0.2]], other: 0.5 } },
             // 5 泡咖啡：睏，只在早上和上班時間（7～19 點）（開冰箱找吃的 snack 的分量）
             brewDrink: { name: '泡咖啡', furn: 'kitchenCounter', kind: 'brew', base: 5, dur: 5, fx: { sleepy: -15 },
                 when: { need: 'sleepy', min: 30, hours: [[7, WORK[1], 1]], other: 0 } },
@@ -306,9 +307,13 @@
         }
         const CATMAP = {};   // 那幾間 → 翻好的 { 動作: [家具] }（每格每人都要，翻一次就好）
         // 做得出來的動作＝那幾間的家具目錄 CAT 有的動作（扣掉 SKIP）；看電視照隔壁的前提：電視櫃＋沙發都要有（tvSofa 找不到沙發＝noSofa）
-        function canOf(room) {
-            const ks = Object.keys(room.cat || {}).filter(k => !SKIP.has(k)), has = (t) => room.furniture.some(f => f.type === t);
-            return ks.filter(k => k !== 'tv' || has('sofa'));
+        //   吃東西：站在冰箱前吃（fridge 開冰箱找吃的、snack 偷吃點心）只在半夜 NIGHT；
+        //   kind cook 只有攪鍋那一段（內建「煮東西」煮完接空手坐餐椅），不給挑——煮飯一律走 cookMeal 那整串（chop→toPot→cook→plate→端盤去空餐椅 eat）
+        const NIGHT = [23, 5], FRIDGE_KINDS = new Set(['fridge', 'snack']);
+        const isNight = (min) => { const h = hourOf(min); return h >= NIGHT[0] || h < NIGHT[1]; };
+        function canOf(room, min) {
+            const ks = Object.keys(room.cat || {}).filter(k => !SKIP.has(k)), has = (t) => room.furniture.some(f => f.type === t), night = isNight(min);
+            return ks.filter(k => (k !== 'tv' || has('sofa')) && k !== 'cook' && (night || !FRIDGE_KINDS.has(k)));
         }
         function roomFor(keys) {
             const furniture = [], ck = keys.join(',');
@@ -332,6 +337,16 @@
             const duty = dutyMember(min);
             // 誰正在用哪件：先把每個人手上那件都記上（以前是照名單順序邊挑邊記，排前面的人看不到排後面的人正在用的，兩個人會挑到同一個水槽疊在一起）
             members.forEach(m => { const cc = cardOf(m).life && cardOf(m).life.cur; if (cc && cc.fid != null) busy[cc.fid] = (busy[cc.fid] || 0) + 1; });
+            // 做一整套菜的人留一張餐椅：那串最後端盤走去「沒人坐的餐椅」坐下吃（隔壁 freeDiningChair，找不到就站在檯前收掉），
+            //   做飯那段被坐著發呆的人坐走就沒地方吃。做飯的人每格先佔一張（已經端著盤子走去、坐下吃的那張優先），記進 busy，別人不會再挑去坐；
+            //   一張空餐椅都沒有就不開始做（下面把檯面記成有人在用），等有人起來
+            const holdSeat = (m, fid) => {
+                const k = String(fid).split('|')[0], q = k === viewKey && H.state.people.find(z => z.who === m.id);
+                const at = q && (q.act && q.act.kind === 'eat' ? q.act.fid : q.walk && q.walk.then && q.walk.then.kind === 'eat' ? q.walk.then.fid : null);
+                const ch = at != null ? { id: at } : itemsOf(k).find(it => it.type === 'diningChair' && !busy[k + '|' + it.id]);
+                if (ch) busy[k + '|' + ch.id] = (busy[k + '|' + ch.id] || 0) + 1;
+            };
+            members.forEach(m => { const cc = cardOf(m).life && cardOf(m).life.cur; if (cc && cc.id === 'cookMeal' && cc.fid != null) holdSeat(m, cc.fid); });
             members.forEach((m, i) => {
                 const c = cardOf(m), keys = placesFor(m, i, min);
                 arrived(m, c, S.min);
@@ -339,13 +354,16 @@
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine != null && !(--b[mine] > 0)) delete b[mine];   // 自己手上那件不算別人在用
                 let cur;
-                const room = roomFor(keys), can = canOf(room), hm = homeOf(keys[0]), dm = duty(hm);
+                const room = roomFor(keys), cooking = c.life && c.life.cur && c.life.cur.id === 'cookMeal', hm = homeOf(keys[0]), dm = duty(hm);
+                const can = canOf(room, min);
+                if (!cooking && !room.furniture.some(f => f.type === 'diningChair' && !b[f.id])) room.furniture.forEach(f => { if (f.type === 'kitchenCounter') b[f.id] = (b[f.id] || 0) + 1; });   // 沒空餐椅：檯面當作有人在用（等，不是房間沒得吃、出門）
                 if (hm) { room.mess = messOf(hm); if (dm) room.duty = cardOf(dm).who; }
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid !== mine) {   // 換了一件：舊的那件少一個人、新的那件多一個
                     if (mine != null && !(--busy[mine] > 0)) delete busy[mine];
                     if (cur.fid != null) busy[cur.fid] = (busy[cur.fid] || 0) + 1;
+                    if (cur.id === 'cookMeal' && cur.fid != null) holdSeat(m, cur.fid);
                 }
                 tidyStep(m, c, cur, keys);
                 const prev = S.loc[m.id];
