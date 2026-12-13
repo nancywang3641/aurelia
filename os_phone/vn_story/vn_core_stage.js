@@ -1113,8 +1113,22 @@
             s.kfKey = '';
             if (s.head) s.head.style.display = 'none';
         },
+        // WebKit（iPhone／iPad 上所有瀏覽器、Mac Safari、WKWebView）不分頭：底下那張帶 drop-shadow 濾鏡、頭那張不帶，
+        //   WebKit 兩張畫出來的明暗不一樣（有濾鏡那張偏暗），脖子那條線變成一道看得到的方形接縫，頭也像浮在身體上。
+        //   這種引擎照舊整張一起呼吸。要在 WebKit 上分頭得先有 WebKit 可以量，再回來改。
+        _breathNoSplit: function() {
+            if (this._breathNoSplitV != null) return this._breathNoSplitV;
+            let v = false;
+            try {
+                const n = (win.navigator || navigator), ua = String(n.userAgent || '');
+                const ios = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && (n.maxTouchPoints || 0) > 1);
+                v = ios || (/AppleWebKit\//.test(ua) && !/(Chrome|Chromium|Edg|Android)\//.test(ua));
+            } catch (e) {}
+            return (this._breathNoSplitV = v);
+        },
         // 眨眼那邊每 0.12 秒巡一次（圖在畫面上才叫）
         _breathTick: function(img, st) {
+            if (this._breathNoSplit()) return;
             const s = this._breathOf(img);
             if (s.on) { if (!s.follow) this._breathSync(s); return; }   // 疊著：順便對一次（漏接的變化也補上）
             if (s.busy) return;
