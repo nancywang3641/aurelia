@@ -195,8 +195,8 @@
     function _coffeeRect(room, opt, D, small) {
         var L = small ? 0.74 : 0.86, W = small ? 0.38 : 0.44, H = small ? 0.18 : 0.2, hu = L / 2, hv = W / 2, style = opt.style;
         var at = opt.at || { x: (D.iL + (small ? 0.55 : 0.61) + D.iR - (small ? 0.33 : 0.35)) / 2, z: _livingZ(room) };
-        // 長邊跟沙發平行、抽屜那面（v＝-hv）朝沙發：沙發靠右牆＝朝 -x 坐，所以整張轉 90°，-hv 朝 +x（opt.ang 可以自己給）
-        var F = turnFrame(_F0, at.x, at.z, opt.ang != null ? opt.ang : Math.PI / 2);
+        // 長邊跟沙發平行、抽屜那面（v＝-hv）朝沙發：沙發靠右牆＝朝 -x 坐，所以預設轉 90°，-hv 朝 +x；opt.rot＝轉幾度（同晾衣架、洗衣籃，布置時每次加 90）
+        var F = turnFrame(_F0, at.x, at.z, (opt.rot == null ? 90 : +opt.rot) * Math.PI / 180);
         var DEF = {
             marble: { top: '#f1efea', vein: '#b9b6b0', body: '#6c7075', drawer: '#73777c', leg: '#2c2c30', pull: '#2c2c30' },
             wood: { top: '#b67c4a', body: '#a86f40', inner: '#5a3a22', drawer: '#b98352', leg: '#c99a64', pull: '#6e4a2b', books: ['#c95b4c', '#e8d6b0', '#5f7d8c', '#d9a43c', '#7b9a6a'] },
@@ -294,6 +294,7 @@
     function livingRug(room, opt) {
         opt = opt || {};
         var D = room.dims, small = isSmall(room, opt), W = small ? 1.0 : 1.25, L = small ? 0.8 : 0.95;
+        if ((((Math.round((+opt.rot || 0) / 90)) % 2) + 2) % 2 === 1) { var _w = W; W = L; L = _w; }   // opt.rot 轉 90／270 度：長寬對調（地毯前後左右對稱，轉 180 跟沒轉一樣）
         var at = opt.at || { x: (D.iL + (small ? 0.55 : 0.61) + D.iR - (small ? 0.33 : 0.35)) / 2, z: _livingZ(room) };
         var C = Object.assign({ mat: '#fbf6ec', edge: '#c3dab4', stripe: '#9fb7a8', trim: '#e2c48c', check: '#e9b9a2' }, opt.colors || {}), style = opt.style || 'plain';
         var pxm = room.personH / 1.7, g = '';

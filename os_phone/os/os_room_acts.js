@@ -126,16 +126,16 @@
       { type: 'bathMat', name: '踏墊', kind: 'child', parent: 'bathtub', max: 1 },
       { type: 'sofa', name: '雙人沙發', kind: 'wall', walls: ['leftWall', 'rightWall'], acts: [['sit', '坐下'], ['nap', '沙發小睡'], ['phone', '滑手機']] },
       { type: 'tvStand', name: '電視櫃＋電視', kind: 'wall', acts: [['tv', '看電視']] },
-      { type: 'coffeeTable', name: '茶几', kind: 'free' },
-      { type: 'livingRug', name: '地毯', kind: 'free' },
+      { type: 'coffeeTable', name: '茶几', kind: 'free', turn: 90 },
+      { type: 'livingRug', name: '地毯', kind: 'free', turn: 0 },
       { type: 'shoeCabinet', name: '鞋櫃', kind: 'wall', opts: [['open', '櫃門打開', false]], acts: [['shoes', '換鞋']] },
       { type: 'floorLamp', name: '落地燈', kind: 'free', opts: [['on', '開燈', false]], acts: [['lamp', '開關燈']] },
       { type: 'pottedPlant', name: '盆栽', kind: 'free' },
-      { type: 'dryingRack', name: '晾衣架', kind: 'free', opts: [['clothes', '掛著衣服', true]], acts: [['hang', '晾衣服']] },
-      { type: 'laundryBasket', name: '洗衣籃', kind: 'free', opts: [['clothes', '裝著衣服', true]] },
-      { type: 'wallArt', name: '掛畫', kind: 'wall', walls: ['back', 'leftWall', 'rightWall'] },
-      { type: 'wallPoster', name: '海報', kind: 'wall', walls: ['back', 'leftWall', 'rightWall'] },
-      { type: 'wallShelf', name: '牆架', kind: 'wall', walls: ['back', 'leftWall', 'rightWall'] }
+      { type: 'dryingRack', name: '晾衣架', kind: 'free', turn: 25, opts: [['clothes', '掛著衣服', true]], acts: [['hang', '晾衣服']] },
+      { type: 'laundryBasket', name: '洗衣籃', kind: 'free', turn: 0, opts: [['clothes', '裝著衣服', true]] },
+      { type: 'wallArt', name: '掛畫', kind: 'wall', hang: true, walls: ['back', 'leftWall', 'rightWall'] },
+      { type: 'wallPoster', name: '海報', kind: 'wall', hang: true, walls: ['back', 'leftWall', 'rightWall'] },
+      { type: 'wallShelf', name: '牆架', kind: 'wall', hang: true, walls: ['back', 'leftWall', 'rightWall'] }
     ];
     // ── 積木家具（os_room_blocks.js）：有門的多一個「開門」；站位＝離鏡頭近的那扇門把手前面、往門的活動邊讓開（門往門軸那邊轉開，掃不到人）
     //   reach：開房門用哪隻手（人面向牆時門軸在右＝右手）；拉門、抽屜不指定，照舊挑離把手近的拳頭
@@ -359,6 +359,7 @@
         } catch (e) { console.warn(it.type, e); }
         if (ob && R.crispShadow) ob.svg = ob.svg.replace(/(fill="#2b1a0c" opacity="[\d.]+") filter="url\(#[^)"]+\)"/g, '$1');
         if (ob) { ob.svg = ob.svg.replace(/^<g /, '<g data-id="' + it.id + '" '); objs[it.id] = ob; }
+        if (ob && it.bad) ob.svg = badSvg(ob.svg);
         if (ob && ob.partLayers) ob.partLayers.forEach(L => { objs[it.id + ':' + L.name] = { svg: L.svg.replace(/^<g /, '<g data-id="' + it.id + '" '), footprint: L.footprint || undefined, depth: L.depth, doorOf: it.id }; });
         if (ob && ob.partLayers) { const jl = objs[it.id + ':jambL'], jr = objs[it.id + ':jambR'], un = objs[it.id + ':under']; if (jl && jr) { const far = jl.depth > jr.depth ? jl : jr; far.depth = ob.depth + 0.002; } if (un) un.depth = ob.depth + 0.004; }
         if (ob && it.type === 'washer' && it.opt.running && !ap && !it.opt.open && ob.frame) {
@@ -879,6 +880,68 @@
       }
       st.type = to; sel = null; pending = null;
     }
+    // 點到的地方 → 擺法（工作台 optAt）；擺放規則：拖曳、轉 90 度、疊到別件放不下（12-13）
+    function optAt(type, f) {
+      const D = R.dims, c = catOf(type), k = c.kind, ok = c.walls || ['back', 'leftWall', 'rightWall'];
+      const dist = { back: D.iB - f.z, leftWall: f.x - D.iL, rightWall: D.iR - f.x }, wall = ok.slice().sort((a, b) => dist[a] - dist[b])[0];
+      if (k === 'corner') return { place: wall === 'back' ? (f.x < (D.iL + D.iR) / 2 ? 'backLeft' : 'backRight') : wall };
+      if (k === 'free') return { at: { x: f.x, z: f.z } };
+      let W = 0.5; try { const o = rf(type)(R, { place: wall, along: 0 }); W = +(o.size && o.size.w) || 0.5; } catch (e) { }
+      const along = wall === 'back' ? f.x - D.iL - W / 2 : D.iB - f.z - W / 2;
+      return { place: wall, along: Math.max(0, Math.round(along * 100) / 100) };
+    }
+    const CLASH_PAD = 0.02;
+    function defaultOptsOf(c) { return Object.fromEntries((c.opts || []).map(o => [o[0], o[2]])); }
+    function footBox(ob) {
+      if (!ob || ob.flat || !ob.footprint || !ob.footprint.length) return null;
+      const f = ob.footprint.map(q => floorAt(q[0], q[1], R)), xs = f.map(q => q.x), zs = f.map(q => q.z);
+      return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    }
+    function hangSpan(ob, opt) { const a = +(opt && opt.along) || 0; return { place: opt && opt.place, a0: a, a1: a + (+(ob && ob.size && ob.size.w) || 0.5) }; }
+    function winSpans() { const s = SPECIAL[st.type]; return (s && s.wins) || []; }
+    function probeOf(it, opt) {
+      const out = []; let ob = null;
+      try { ob = rf(it.type)(R, opt); } catch (e) { return out; }
+      if (!ob) return out;
+      out.push({ id: it.id, type: it.type, ob, opt });
+      st.items.forEach(k => { if (k.parent !== it.id) return; try { const kb = rf(k.type)(R, ob, k.opt); if (kb) out.push({ id: k.id, type: k.type, ob: kb, opt: k.opt }); } catch (e) { } });
+      return out;
+    }
+    function clashOf(it, opt) {
+      const mine = probeOf(it, opt), ids = new Set(mine.map(m => m.id));
+      for (const m of mine) {
+        const hang = !!catOf(m.type).hang, mb = hang ? null : footBox(m.ob), ms = hang ? hangSpan(m.ob, m.opt) : null;
+        if (!mb && !ms) continue;
+        if (hang) for (const w of winSpans()) if (w.place === ms.place && w.a0 < ms.a1 - CLASH_PAD && w.a1 > ms.a0 + CLASH_PAD) return 'window';
+        for (const o of st.items) {
+          if (ids.has(o.id) || !OBJS[o.id] || !!catOf(o.type).hang !== hang) continue;
+          if (hang) { const os = hangSpan(OBJS[o.id], o.opt); if (os.place === ms.place && os.a0 < ms.a1 - CLASH_PAD && os.a1 > ms.a0 + CLASH_PAD) return o.id; continue; }
+          const b = footBox(OBJS[o.id]); if (!b) continue;
+          if (b[0] < mb[1] - CLASH_PAD && b[1] > mb[0] + CLASH_PAD && b[2] < mb[3] - CLASH_PAD && b[3] > mb[2] + CLASH_PAD) return o.id;
+        }
+      }
+      return null;
+    }
+    function clashMsg(id) { if (id === 'window') return '那裡是窗戶，掛不了'; const o = st.items.find(i => i.id === id); return '那裡會疊到「' + (o ? catOf(o.type).name : '別的家具') + '」，放不下'; }
+    function tryPlace(it, opt) { const hit = clashOf(it, opt); if (hit != null) return { ok: false, hit }; it.opt = opt; return { ok: true }; }
+    function canTurn(it) { const c = catOf(it.type); return !it.parent && c.kind === 'free' && c.turn != null; }
+    function turnOpt(it) { const c = catOf(it.type), r = it.opt.rot == null ? c.turn : +it.opt.rot; return Object.assign({}, it.opt, { rot: (((Math.round(r / 90) + 1) * 90) % 360 + 360) % 360 }); }
+    function addItem(c, f) {
+      if (c.kind === 'child') {
+        const pars = st.items.filter(i => i.type === c.parent);
+        if (!pars.length) return { ok: false, msg: '先擺一件「' + catOf(c.parent).name + '」' };
+        const par = pars.find(p => st.items.filter(i => i.parent === p.id && (c.slot ? catOf(i.type).slot === c.slot : i.type === c.type)).length < c.max) || pars[pars.length - 1];
+        if (c.slot) st.items = st.items.filter(i => !(i.parent === par.id && catOf(i.type).slot === c.slot));
+        const same = st.items.filter(i => i.parent === par.id && i.type === c.type);
+        if (same.length >= c.max) { if (c.max === 1) st.items = st.items.filter(i => !same.includes(i)); else return { ok: false, msg: '這張' + catOf(c.parent).name + '已經有 ' + c.max + ' 張' + c.name + '了。' }; }
+        const it = { id: st.nid++, type: c.type, parent: par.id, opt: c.type === 'diningChair' ? { side: same.some(i => i.opt.side === 'right') ? 'left' : 'right' } : {} };
+        st.items.splice(st.items.indexOf(par) + 1, 0, it); return { ok: true, it };
+      }
+      const it = { id: st.nid, type: c.type, opt: Object.assign(defaultOptsOf(c), optAt(c.type, f)) };
+      const hit = clashOf(it, it.opt); if (hit != null) return { ok: false, hit };
+      st.nid++; st.items.push(it); return { ok: true, it };
+    }
+    function badSvg(svg) { return '<g filter="url(#rbBad)"><defs><filter id="rbBad" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.55 0.55 0.2 0 0.25  0.1 0.12 0.06 0 0.02  0.1 0.12 0.06 0 0.02  0 0 0 1 0"/></filter></defs>' + svg + '</g>'; }
 
     // ── 長凳（積木 spec.seats）、坐地上：正面坐（RF.ACTIONS.sitBench），同辦公室小樣那套。
     //   站位＝坐墊靠鏡頭那邊外面 0.2；屁股＝坐墊前緣再往外 fwd、再抬高 lift（坐太裡面鞋會壓在坐墊上、腳沒垂下來）。
@@ -1966,7 +2029,15 @@
       seatedOn: p => seatedOn(person(p), nowS()),
       remove: id => removeItem(id),
       switchTo: to => { switchTo(to); ensureRoom(); },
-      floorAt: (sx, sy) => floorAt(sx, sy, ensureRoom())
+      floorAt: (sx, sy) => floorAt(sx, sy, ensureRoom()),
+      // 擺放（12-13）：點到的地方 → 擺法、疊到別件就不改（回 { ok, hit }）、加一件、放地上的轉 90 度；規則在工作台「擺放規則」那段
+      optAt: (type, f) => { ensureRoom(); return optAt(type, f); },
+      clashOf: (it, o) => { ensureRoom(); objsReady(); return clashOf(item(it), o); },
+      tryPlace: (it, o) => { ensureRoom(); objsReady(); return tryPlace(item(it), o); },
+      addItem: (c, f) => { ensureRoom(); objsReady(); return addItem(typeof c === 'string' ? catOf(c) : c, f); },
+      canTurn: it => canTurn(item(it)),
+      turnOpt: it => turnOpt(item(it)),
+      clashMsg: id => clashMsg(id)
     };
   }
 

@@ -30,6 +30,46 @@
         s.textContent = [
             // 房間右下角的浮鈕組：跟舞台既有的聊天浮鈕同一種語言，位置錯開，由下往上疊
             // 左上、地點名牌底下（右下會被電腦寬右邊那條 dock、手機的聊天鈕蓋住）
+            // 我的家・布置：電腦＝下方一條（左邊浮鈕、右邊大廳工具列都不蓋），家具橫著捲、右邊一格放選中那件的按鈕；手機＝下半截、清單直著捲。整條固定大小，只有清單自己捲
+            '.llr-side{position:absolute;left:196px;right:108px;bottom:10px;height:244px;z-index:65;display:grid;grid-template-columns:minmax(0,1fr) 300px;',
+            '  grid-template-rows:auto auto minmax(0,1fr);background:rgba(23,26,33,.96);border:1px solid #2c3140;border-radius:12px;color:#e7eaf1;overflow:hidden;font-size:13px}',
+            '.llr-side-head{grid-column:1;padding:10px 14px 4px;color:#f0e2c6;font-size:15px;font-weight:700}',
+            '.llr-side-tabs{grid-column:1;display:flex;border-bottom:1px solid #2c3140;padding:0 6px}',
+            '.llr-side-tab{flex:0 0 auto;padding:7px 14px;background:none;border:0;color:#9aa1b0;font:inherit;cursor:pointer}',
+            '.llr-side-tab.is-on{color:#f0e2c6;box-shadow:inset 0 -2px #d9b06a}',
+            '.llr-side-list{grid-column:1;min-height:0;overflow-x:auto;overflow-y:hidden;padding:8px;display:flex;flex-direction:row;gap:8px;align-items:stretch}',
+            '.llr-side-item{flex:0 0 112px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1px solid #2c3140;border-radius:10px;background:#1d2029;color:inherit;font:inherit;text-align:center;cursor:pointer}',
+            '.llr-side-item:hover{border-color:#d98fb0}',
+            '.llr-side-item.is-on{border-color:#d9b06a}',
+            '.llr-side-item:disabled{opacity:.45;cursor:default}',
+            '.llr-side-pic{flex:none;width:64px;height:64px;border-radius:8px;background:#e9e3d6;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#5b4a35}',
+            '.llr-side-pic svg,.llr-side-pic img{width:100%;height:100%;object-fit:contain}',
+            '.llr-side-tx{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.35}',
+            '.llr-side-tx small{color:#9aa1b0;font-size:11px}',
+            '.llr-side-empty{color:#9aa1b0;padding:12px 6px;line-height:1.6;white-space:normal}',
+            '.llr-side-right{grid-column:2;grid-row:1 / span 3;display:flex;flex-direction:column;min-height:0;border-left:1px solid #2c3140}',
+            '.llr-side-sel{flex:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:8px}',
+            '.llr-side-selname{width:100%;color:#f0e2c6;font-weight:700}',
+            '.llr-side-sel .llr-btn{padding:7px 10px}',
+            '.llr-side-tip{padding:8px 12px;border-top:1px solid #2c3140;color:#d9b06a;line-height:1.5;min-height:20px}',
+            '.llr-side-foot{display:flex;gap:6px;padding:8px;border-top:1px solid #2c3140}',
+            '.llr-side-foot .llr-btn{flex:1;justify-content:center;white-space:nowrap}',
+            // 手機：貼在底下導覽列上面的一矮條（房間留最多），家具一樣橫著捲；布置時左上樣式鈕、搖桿收起（點空地＝走過去，鏡頭跟著）
+            '@media (max-width:760px){.llr-side{left:6px;right:6px;bottom:92px;height:auto;max-height:46%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}',
+            '  .llr-side-head{display:none}',
+            '  .llr-side-tab{padding:8px 12px}',
+            '  .llr-side-list{padding:6px}',
+            '  .llr-side-item{flex:0 0 84px;padding:5px}',
+            '  .llr-side-pic{width:48px;height:48px}',
+            '  .llr-side-tx small{display:none}',
+            '  .llr-side-right{grid-column:1;grid-row:3;border-left:0;border-top:1px solid #2c3140}',
+            '  .llr-side-sel{flex:none;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:6px}',
+            '  .llr-side-sel .llr-side-empty{white-space:normal;padding:2px 4px}',
+            '  .llr-side-selname{width:auto;flex:none;align-self:center;margin-right:4px}',
+            '  .llr-side-sel .llr-btn{flex:none;white-space:nowrap}',
+            '  .llr-side-tip{padding:6px 10px;font-size:12px}',
+            '  .llr-side-foot{padding:6px}}',
+            '.llr-arranging .llr-fabs,.llr-arranging .lstage-joy{display:none!important}',
             '.llr-fabs{position:absolute;left:18px;top:112px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-start}',
             '.llr-fab{display:flex;align-items:center;gap:7px;',
             '  padding:10px 14px;border-radius:22px;border:1px solid rgba(217,176,106,.55);background:rgba(14,16,21,.86);',
@@ -493,8 +533,13 @@
         const old = root.querySelector('.llr-fabs');
         if (old) old.remove();
         const box = d.createElement('div'); box.className = 'llr-fabs';
-        // 🛋 自己家（預設房）：只有換地板、地毯、餐桌、茶几、沙發（布置、擋路、重新生成是生圖那條的，出租戶才有）
+        // 🛋 自己家（預設房）：布置（積木家具擺放，見 _arrOpen）＋換地板、地毯、餐桌、茶几、沙發（包裹配送、擋路、重新生成是生圖那條的，出租戶才有）
         if (_ctx && _ctx.preset) {
+            const ar = d.createElement('button');
+            ar.type = 'button'; ar.className = 'llr-fab';
+            ar.innerHTML = '<i class="fa-solid fa-box-open"></i> 布置';
+            ar.onclick = function () { _arrOpen(root, _ctx && _ctx.preset); };
+            box.appendChild(ar);
             const fl = d.createElement('button');
             fl.type = 'button'; fl.className = 'llr-fab';
             fl.innerHTML = '<i class="fa-solid fa-table-cells"></i> 地板樣式';
@@ -1235,7 +1280,9 @@
             const T0 = performance.now(), now = () => (performance.now() - T0) / 1000;
             const pv = { c, now, info, standing: false, pending: null };
             // speed：房間的人預設每秒 0.55 公尺（NPC 散步），玩家自己走會覺得一進房突然變慢（大廳約每秒 320 舞台像素、這裡只剩 120）；1.0＝約 220、步伐照倍率跟著快
-            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: 1.0, travel: () => _presetLeave(pv) });
+            // 布置過＝照存的擺法（位置照存的、樣式照樣式鈕）；沒布置過＝MY_HOME 的預設擺法
+            const saved = Array.isArray(cfg.items) && cfg.items.length && MH.restyle ? { type: 'myLiving', nid: Math.max(+cfg.nid || 0, 20, ...cfg.items.map(i => (+i.id || 0) + 1)), parcels: [], items: MH.restyle(cfg.items), people: [] } : null;
+            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: 1.0, travel: () => _presetLeave(pv), state: saved || undefined });
             pv.H = H;
             const R = H.room(), D = R.dims;
             if (c) H.state.people.push({ id: 1, who: 'me', x: (D.iL + D.iR) / 2 + 0.35, z: D.iF + 0.75, act: null });
@@ -1313,6 +1360,7 @@
     function _presetStop(pv) {
         if (!pv || !pv.alive) return;
         pv.alive = false;
+        if (pv.arr) _arrClose(pv);
         if (pv.raf) cancelAnimationFrame(pv.raf);
         if (pv.onScene) win.removeEventListener('lstage-scene', pv.onScene);
         (pv.hid || []).forEach((el) => { el.style.visibility = ''; }); pv.hid = [];
@@ -1356,11 +1404,14 @@
             if (K['arrowup'] || K['w']) jy -= 1; if (K['arrowdown'] || K['s']) jy += 1;
             if (S.joy && (S.joy.x || S.joy.y)) { jx = S.joy.x; jy = S.joy.y; }
             const t = pv.now();
-            if (p && (jx || jy)) {
+            const out = p && ((p.act && p.act.kind === 'doorOut') || (p.walk && p.walk.then && p.walk.then.kind === 'doorOut'));   // 正在走出門：還按著方向鍵也別把這段蓋掉
+            if (p && (jx || jy) && !out) {
                 if (p.act && SIT_KINDS[p.act.kind] && !p.walk) _presetStand(pv, p, null);
                 else if (!pv.joyT || t - pv.joyT > 0.25) {
                     pv.joyT = t;
                     const D = pv.R.dims, n = Math.hypot(jx, jy) || 1, cl = (v, a, b) => Math.max(a, Math.min(b, v));
+                    // 走路的目標點夾在地板裡，人永遠踩不到門外：已經走到門前、還往門口（畫面下方）推＝照點門口地墊那樣出門
+                    if (jy / n > 0.5 && _presetAtDoor(pv, who.x, who.z - 0.35)) { const mat = H.state.items.find(i => i.type === 'dormExit'); if (mat && !p.walk) { H.doAct(p, mat, 'doorOut'); return; } }
                     H.walk(p, { x: cl(who.x + jx / n * 0.7, D.iL + 0.15, D.iR - 0.15), z: cl(who.z - jy / n * 0.7, Math.min(D.iF, D.iB) + 0.15, Math.max(D.iF, D.iB) - 0.15) });   // 畫面往上＝往後牆（z 變大）
                 }
             }
@@ -1376,6 +1427,7 @@
     }
     // 點一下：坐著＝先站起來（再去做點的那件）；沙發、餐椅＝走過去坐；門口地墊＝出門；地板＝走過去
     function _presetClick(pv, e) {
+        if (pv.arr) { _arrDown(pv, e); return; }   // 布置中：點＝選／放、按住＝拖
         e.preventDefault(); e.stopPropagation();
         if (!pv.c || !pv.fr || pv.leaving) return;
         const r = pv.cv.getBoundingClientRect();
@@ -1397,8 +1449,16 @@
         if (hit && hit.kind === 'sit') { H.doAct(p, hit.it, 'sit'); return; }
         if (hit && hit.kind === 'exit') { H.doAct(p, hit.it, 'doorOut'); return; }
         const pt = H.floorAt(q[0], q[1]);
+        if (pt && _presetAtDoor(pv, pt.x, pt.z)) { const mat = H.state.items.find(i => i.type === 'dormExit'); if (mat) { H.doAct(p, mat, 'doorOut'); return; } }   // 點在門外（門口地墊再往外）＝出門
         if (!pt || pt.x < D.iL || pt.x > D.iR || pt.z < Math.min(D.iF, D.iB) || pt.z > Math.max(D.iF, D.iB)) return;
         H.walk(p, pt);
+    }
+    // 這一點在不在門外：前牆再往外、左右落在門口地墊那段（地墊寬 ± 一點）
+    function _presetAtDoor(pv, x, z) {
+        const D = pv.R.dims, ob = pv.fr && pv.fr.objs && Object.values(pv.fr.objs).find(o => o && o.trip), mat = pv.H.state.items.find(i => i.type === 'dormExit');
+        const u = mat && pv.fr && pv.fr.objs[mat.id] && pv.fr.objs[mat.id].spots && pv.fr.objs[mat.id].spots.use;
+        const cx = u ? u.x : (D.iL + D.iR) / 2, half = ((ob && ob.size && ob.size.w) || 0.9) / 2 + 0.1;
+        return z < Math.min(D.iF, D.iB) && Math.abs(x - cx) <= half;
     }
     // 站起來：坐姿那段（sitChair）的收尾就是站起來（工作台坐下那支的 0→1 坐下、1→0 站起來）。從「坐著呼吸」那段的尾巴接著播收尾，
     //   播完放開、站在位子前面；有排著要做的就接著做
@@ -1439,6 +1499,199 @@
             if (!best || y1 > best.y1) best = { it, kind, y1 };   // 疊在一起：離鏡頭近的那件
         });
         return best;
+    }
+    // ── 🛋 我的家・布置（12-13）：擺放規則全在 os_room_acts.js（工作台原檔「擺放規則」那段：optAt／addItem／tryPlace／turnOpt，疊到別件放不下）。
+    //   這裡只管畫面：右邊一欄（家具／房內物件／紀念品）、點房間放下、按住拖曳、選中那件的按鈕；
+    //   擺法存在 aurelia_myhome_preset.items（只存位置欄位，樣式照樣式鈕；沒擺過＝MY_HOME 的預設擺法）。
+    //   紀念品＝掛畫（wallArt）用紀念品的縮圖（opt.img），跟掛畫同一套擺法；opt.souv 記是哪一件。
+    const ARR_SKIP = { dormExit: 1, roomDoor: 1 };   // 門口地墊、房門：位置固定，不列也不給搬
+    const ARR_THUMBS = {};
+    function _arrSave(pv) {
+        const MH = win.MY_HOME, c = _presetCfg(), items = pv.H.state.items.map(it => { const o = Object.assign({}, it); delete o.bad; return o; });
+        c.items = MH && MH.slim ? MH.slim(items) : items; c.nid = pv.H.state.nid;
+        if (!_presetSave(c)) _arrTip(pv, '這次沒存起來（瀏覽器空間滿了），再動一下試試。');
+    }
+    function _arrName(pv, it) { const c = pv.H.catOf(it.type); return it.opt && it.opt.souv ? it.opt.souv : (c ? c.name : it.type) + (it.type === 'diningChair' ? (it.opt.side === 'left' ? '（左）' : '（右）') : ''); }
+    function _arrTip(pv, msg) { const a = pv.arr; if (a && a.tip) a.tip.textContent = msg || (a.pending ? '點房間，放下「' + a.pending.label + '」' : '點家具選它；按住拖曳可以搬，疊到別的家具會變紅、放不下。'); }
+    // 點到哪件（布置用：每一件都算）；跟著主家具的（餐椅）回主家具＋自己
+    function _arrHit(pv, q) {
+        const objs = (pv.fr && pv.fr.objs) || {}, R = pv.R;
+        let best = null;
+        pv.H.state.items.forEach((it) => {
+            const ob = objs[it.id], fp = ob && ob.footprint && ob.footprint.length ? ob.footprint : null;
+            if (!fp || ARR_SKIP[it.type]) return;
+            const xs = fp.map(v => v[0]), ys = fp.map(v => v[1]), hh = ob.size && ob.size.h ? ob.size.h : 0.4;
+            const cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, fy = Math.max.apply(null, ys);
+            const g = pv.H.floorAt(cx, fy), g0 = R.project(g.x, 0, g.z), g1 = R.project(g.x, hh, g.z);
+            const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y1 = fy, y0 = Math.min.apply(null, ys) - Math.abs(g0[1] - g1[1]);
+            if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) return;
+            const flat = !!ob.flat;   // 地毯在最底下：別的家具優先
+            if (!best || (best.flat && !flat) || (best.flat === flat && y1 > best.y1)) best = { it, y1, flat };
+        });
+        return best && best.it;
+    }
+    function _arrPt(pv, e) {
+        const r = pv.cv.getBoundingClientRect();
+        if (!r.width || !r.height) return null;
+        return [pv.vb[0] + (e.clientX - r.left) / r.width * pv.vb[2], pv.vb[1] + (e.clientY - r.top) / r.height * pv.vb[3]];
+    }
+    function _arrInRoom(pv, f) { const D = pv.R.dims; return f && f.x >= D.iL && f.x <= D.iR && f.z >= Math.min(D.iF, D.iB) && f.z <= Math.max(D.iF, D.iB); }
+    function _arrDown(pv, e) {
+        e.preventDefault(); e.stopPropagation();
+        const a = pv.arr, q = _arrPt(pv, e); if (!q) return;
+        if (a.pending) {   // 放下新的／移位
+            const f = pv.H.floorAt(q[0], q[1]);
+            if (!_arrInRoom(pv, f)) { _arrTip(pv, '點房間裡面的地板或牆邊。'); return; }
+            const r = a.pending.drop(f); a.pending = null;
+            if (r && !r.ok) _arrTip(pv, r.msg || pv.H.clashMsg(r.hit)); else { _arrSave(pv); _arrTip(pv); }
+            _arrPaint(pv); return;
+        }
+        let it = _arrHit(pv, q);
+        if (it && it.parent) it = pv.H.state.items.find(i => i.id === it.parent) || it;   // 拖餐椅＝拖整張餐桌
+        a.sel = it ? it.id : null; _arrPaint(pv);
+        if (!it) {   // 點空地＝主角走過去（手機上鏡頭跟著走，才看得到房間另一頭）
+            const f = pv.H.floorAt(q[0], q[1]), p = pv.H.state.people[0];
+            if (p && pv.c && !pv.standing && _arrInRoom(pv, f) && !(p.act && SIT_KINDS[p.act.kind])) pv.H.walk(p, f);
+            return;
+        }
+        const x0 = e.clientX, y0 = e.clientY, orig = it.opt;
+        let on = false, bad = false;
+        const move = (ev) => {
+            if (!on && Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_SLOP) return;
+            on = true;
+            const p = _arrPt(pv, ev), f = p && pv.H.floorAt(p[0], p[1]);
+            if (!_arrInRoom(pv, f)) return;
+            const o = Object.assign({}, orig, pv.H.optAt(it.type, f));
+            bad = pv.H.clashOf(it, o) != null; it.opt = o;
+            if (bad) it.bad = true; else delete it.bad;
+        };
+        const up = () => {
+            win.removeEventListener('pointermove', move); win.removeEventListener('pointerup', up); win.removeEventListener('pointercancel', up);
+            delete it.bad;
+            if (!on) return;
+            if (bad) { it.opt = orig; _arrTip(pv, '那裡會疊到別的家具，放回原位了。'); } else { _arrSave(pv); _arrTip(pv); }
+            _arrPaint(pv);
+        };
+        win.addEventListener('pointermove', move); win.addEventListener('pointerup', up); win.addEventListener('pointercancel', up);
+    }
+    // 家具縮圖：每件單獨擺在標準房間裡、裁到那一件（同工作台 makeThumbs）；第一次打開那一頁才做，做一次留著
+    function _arrThumb(pv, c) {
+        if (ARR_THUMBS[c.type] != null) return ARR_THUMBS[c.type];
+        const S = _SVG(), RF = win.ROOM_FURNITURE, BF = win.BLOCK_FURNITURE;
+        let out = '';
+        try {
+            const R0 = S.makeRoom(S.specFor('standard')), mk = (t, par) => { const cc = pv.H.catOf(t); if (RF && RF[t]) return par ? RF[t](R0, par, {}) : RF[t](R0, {}); if (cc && cc.block && BF) return BF.build(R0, cc.block, { place: 'back' }); return null; };
+            const ob = c.kind === 'child' ? mk(c.type, mk(c.parent)) : mk(c.type);
+            if (ob && RF) {
+                const tmp = d.createElement('div'); tmp.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px';
+                d.body.appendChild(tmp);
+                try {
+                    tmp.innerHTML = RF.compose(R0, [ob]);
+                    const s = tmp.querySelector('svg'), g = s && s.querySelector('[data-furniture],.rf-block'), b = g && g.getBBox();
+                    if (b && b.width) {
+                        const m = Math.max(b.width, b.height) * 0.06, w = Math.max(b.width, b.height) + m * 2, i = s.innerHTML.indexOf('<g class="rf-');
+                        out = '<svg viewBox="' + (b.x + b.width / 2 - w / 2) + ' ' + (b.y + b.height / 2 - w / 2) + ' ' + w + ' ' + w + '">' + (i >= 0 ? s.innerHTML.slice(i) : s.innerHTML) + '</svg>';
+                    }
+                } finally { tmp.remove(); }
+            }
+        } catch (e) { out = ''; }
+        ARR_THUMBS[c.type] = out;
+        return out;
+    }
+    function _arrPaint(pv) {
+        const a = pv.arr; if (!a) return;
+        const H = pv.H, items = H.state.items;
+        a.tabs.forEach(b => b.classList.toggle('is-on', b.dataset.tab === a.tab));
+        a.list.innerHTML = '';
+        const row = (pic, name, sub, on, fn) => {
+            const b = d.createElement('button'); b.type = 'button'; b.className = 'llr-side-item' + (on ? ' is-on' : '');
+            b.innerHTML = '<span class="llr-side-pic">' + (pic || '<i class="fa-solid fa-couch"></i>') + '</span><span class="llr-side-tx"><b>' + _esc(name) + '</b>' + (sub ? '<small>' + _esc(sub) + '</small>' : '') + '</span>';
+            b.onclick = fn; a.list.appendChild(b); return b;
+        };
+        if (a.tab === 'cat') {
+            H.CAT.filter(c => !ARR_SKIP[c.type] && !/^block:/.test(c.type)).forEach((c) => {
+                const par = c.kind === 'child' && !items.some(i => i.type === c.parent);
+                const b = row(_arrThumb(pv, c), c.name, par ? '先擺一件「' + (H.catOf(c.parent) || {}).name + '」' : c.kind === 'child' ? '跟著' + (H.catOf(c.parent) || {}).name + '自動擺' : '點了再點房間放下', false, () => {
+                    if (c.kind === 'child') { const r = H.addItem(c); if (!r.ok) _arrTip(pv, r.msg); else { a.sel = r.it.id; _arrSave(pv); _arrTip(pv); } _arrPaint(pv); return; }
+                    a.pending = { label: c.name, drop: f => { const r = H.addItem(c, f); if (r.ok) a.sel = r.it.id; return r; } };
+                    _arrTip(pv); _arrPaint(pv);
+                });
+                b.disabled = !!par;
+            });
+        } else if (a.tab === 'room') {
+            items.filter(it => !ARR_SKIP[it.type]).forEach((it) => {
+                row(it.opt && it.opt.img ? '<img alt="" src="' + _esc(it.opt.img) + '">' : _arrThumb(pv, H.catOf(it.type) || { type: it.type }), _arrName(pv, it), it.parent ? '跟著' + _arrName(pv, items.find(i => i.id === it.parent) || it) : '', it.id === a.sel, () => { a.sel = it.id; _arrPaint(pv); });
+            });
+        } else {
+            const PK = win.OS_WG_PACK || window.OS_WG_PACK;
+            if (!a.souv) {
+                a.souv = [];
+                if (PK && PK.souvenirs) PK.souvenirs().then(list => { a.souv = list || []; if (pv.arr === a && a.tab === 'souv') _arrPaint(pv); }).catch(() => {});
+            }
+            if (!a.souv.length) { const p = d.createElement('div'); p.className = 'llr-side-empty'; p.textContent = '還沒有帶回來的紀念品（世界門撤離時選「留紀念」的東西會出現在這裡）。'; a.list.appendChild(p); }
+            a.souv.slice().reverse().forEach((s) => {
+                const name = String(s.name || '').slice(0, 20), placed = items.some(it => it.opt && it.opt.souv === name);
+                row(s.thumb ? '<img alt="" src="' + _esc(s.thumb) + '">' : '<i class="fa-solid fa-gem"></i>', name, (s.world || '') + (placed ? '・已掛' : '・點了再點牆邊掛上'), false, () => {
+                    a.pending = { label: name, drop: f => { const r = H.addItem('wallArt', f); if (r.ok) { r.it.opt.img = s.thumb || ''; r.it.opt.souv = name; a.sel = r.it.id; } return r; } };
+                    _arrTip(pv); _arrPaint(pv);
+                });
+            });
+        }
+        // 選中那件的按鈕
+        a.selBox.innerHTML = '';
+        const it = a.sel != null && items.find(i => i.id === a.sel);
+        if (!it) { const p = d.createElement('div'); p.className = 'llr-side-empty'; p.textContent = '點房間裡的家具選它，這裡會出現移位、轉向、收起。'; a.selBox.appendChild(p); }
+        if (it) {
+            const c = H.catOf(it.type) || {}, add = (icon, txt, fn) => { const b = _btn(icon, txt); b.onclick = fn; a.selBox.appendChild(b); return b; };
+            const ttl = d.createElement('div'); ttl.className = 'llr-side-selname'; ttl.textContent = _arrName(pv, it); a.selBox.appendChild(ttl);
+            if (!it.parent) add('fa-solid fa-up-down-left-right', '移位', () => { a.pending = { label: _arrName(pv, it), drop: f => H.tryPlace(it, Object.assign({}, it.opt, H.optAt(it.type, f))) }; _arrTip(pv); _arrPaint(pv); });
+            if (H.canTurn(it)) add('fa-solid fa-rotate-right', '轉 90 度', () => { const r = H.tryPlace(it, H.turnOpt(it)); if (!r.ok) _arrTip(pv, H.clashMsg(r.hit)); else { _arrSave(pv); _arrTip(pv); } _arrPaint(pv); });
+            if (it.type === 'diningChair') add('fa-solid fa-right-left', '換到另一邊', () => { it.opt = Object.assign({}, it.opt, { side: it.opt.side === 'left' ? 'right' : 'left' }); _arrSave(pv); _arrPaint(pv); });
+            (c.opts || []).forEach(([k, n, dflt]) => {
+                const on = it.opt[k] != null ? !!it.opt[k] : dflt;
+                add(on ? 'fa-solid fa-square-check' : 'fa-regular fa-square', n, () => { it.opt = Object.assign({}, it.opt, { [k]: !on }); _arrSave(pv); _arrPaint(pv); });
+            });
+            add('fa-solid fa-box-archive', '收起', () => { H.remove(it.id); a.sel = null; _arrSave(pv); _arrTip(pv); _arrPaint(pv); });
+        }
+    }
+    function _arrOpen(root, pv) {
+        if (!pv || pv.arr || root.querySelector('.llr-side')) return;
+        const side = d.createElement('div'); side.className = 'llr-side';
+        side.addEventListener('pointerdown', e => e.stopPropagation());
+        const head = d.createElement('div'); head.className = 'llr-side-head'; head.textContent = '布置你的家';
+        const tabs = d.createElement('div'); tabs.className = 'llr-side-tabs';
+        const tabBtns = [['cat', '家具'], ['room', '房內物件'], ['souv', '紀念品']].map(([k, n]) => { const b = d.createElement('button'); b.type = 'button'; b.className = 'llr-side-tab'; b.dataset.tab = k; b.textContent = n; b.onclick = () => { pv.arr.tab = k; _arrPaint(pv); }; tabs.appendChild(b); return b; });
+        const list = d.createElement('div'); list.className = 'llr-side-list';
+        const selBox = d.createElement('div'); selBox.className = 'llr-side-sel';
+        const tip = d.createElement('div'); tip.className = 'llr-side-tip';
+        const foot = d.createElement('div'); foot.className = 'llr-side-foot';
+        const reset = _btn('fa-solid fa-arrow-rotate-left', '回到預設擺法');
+        const done = _btn('fa-solid fa-check', '完成', 'is-go');
+        let armed = false;
+        reset.onclick = async () => {   // 按兩次才算（Tauri 擋 confirm）
+            if (!armed) { armed = true; reset.innerHTML = '<i class="fa-solid fa-arrow-rotate-left"></i> 再按一次確定'; setTimeout(() => { armed = false; reset.innerHTML = '<i class="fa-solid fa-arrow-rotate-left"></i> 回到預設擺法'; }, 2500); return; }
+            const c = _presetCfg(); delete c.items; delete c.nid;
+            if (!_presetSave(c)) { _arrTip(pv, '這次沒存起來，再按一次。'); return; }
+            await openHome();
+        };
+        done.onclick = () => _arrClose(pv);
+        foot.appendChild(reset); foot.appendChild(done);
+        const right = d.createElement('div'); right.className = 'llr-side-right';
+        right.appendChild(selBox); right.appendChild(tip); right.appendChild(foot);
+        side.appendChild(head); side.appendChild(tabs); side.appendChild(list); side.appendChild(right);
+        root.appendChild(side);
+        pv.arr = { side, tabs: tabBtns, list, selBox, tip, tab: 'cat', sel: null, pending: null, souv: null };
+        d.body.classList.add('llr-arranging');
+        if (pv.cv) pv.cv.style.pointerEvents = 'auto';   // 沒有房間裡的主角時平常不接點擊，布置時要接
+        _arrTip(pv); _arrPaint(pv);
+    }
+    function _arrClose(pv) {
+        const a = pv && pv.arr; if (!a) return;
+        pv.H.state.items.forEach(it => { delete it.bad; });
+        try { a.side.remove(); } catch (e) {}
+        d.body.classList.remove('llr-arranging');
+        pv.arr = null;
+        if (pv.cv && !pv.c) pv.cv.style.pointerEvents = 'none';
     }
     // 換地板（MY_HOME.FLOORS 五款）／換地毯（MY_HOME.RUGS 七款）／換餐桌（MY_HOME.TABLES 四款）／換茶几（MY_HOME.COFFEES 四款）／換沙發（MY_HOME.SOFAS 四款）：選了存起來、重進房間
     function _openStyles(root, kind) {

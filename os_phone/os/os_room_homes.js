@@ -1581,12 +1581,39 @@
       { id: 12, type: 'dormExit', opt: { to: 'outside' } }
     ];
   }
+  // 布置過的擺法（存在 aurelia_myhome_preset.items）換樣式：位置那幾個欄位照舊，樣式欄位換成現在選的那款，搬過的家具不會被樣式鈕洗掉
+  var MINE_POS = ['place', 'along', 'gap', 'at', 'rot', 'side'];
+  function mineStyleOf(type) {
+    var T = MINE_TABLES[mineTable] || MINE_TABLES.round;
+    return type === 'sofa' ? Object.assign({ place: 'rightWall', along: 0.85 }, (MINE_SOFAS[mineSofa] || MINE_SOFAS.classic).opt)
+      : type === 'coffeeTable' ? Object.assign({ at: { x: 0.9, z: 1.8 } }, (MINE_COFFEES[mineCoffee] || MINE_COFFEES.round).opt)
+      : type === 'livingRug' ? Object.assign({ at: { x: 0.85, z: 1.85 } }, (MINE_RUGS[mineRug] || MINE_RUGS.plain).opt)
+      : type === 'diningTable' ? Object.assign({ at: { x: -1.0, z: 0.8 }, colors: { top: '#e9e2d4', leg: '#3a3a3e' } }, T.table)
+      : type === 'diningChair' ? T.chair : null;
+  }
+  function mineRestyle(items) {
+    return (items || []).map(function (it) {
+      var s = mineStyleOf(it.type); if (!s) return it;
+      var o = JSON.parse(JSON.stringify(s));
+      MINE_POS.forEach(function (k) { if (it.opt && it.opt[k] !== undefined) o[k] = it.opt[k]; });
+      return Object.assign({}, it, { opt: o });
+    });
+  }
+  // 存檔只留位置欄位（樣式欄位進房時照樣式鈕重填；積木沙發的清單很長，不用每次存一份）
+  function mineSlim(items) {
+    return (items || []).map(function (it) {
+      if (!mineStyleOf(it.type)) return it;
+      var o = {}; MINE_POS.forEach(function (k) { if (it.opt && it.opt[k] !== undefined) o[k] = it.opt[k]; });
+      return Object.assign({}, it, { opt: o });
+    });
+  }
   function installMine(W) {
     W.BLK.dormExit = dormExit;
     W.CAT.push({ type: 'dormExit', name: '門口地墊（出門）', kind: 'free', block: MAT, acts: [['doorOut', '從門口出去'], ['doorIn', '從門口進來']] });
   }
   window.MY_HOME = {
-    special: { myLiving: { make: mineMake, def: mineDefault, key: 'myLivingLayout', label: '你的家・客廳', light: function (R) { return lighter(mineLook())(R); }, top: 0.16 } },
+    special: { myLiving: { make: mineMake, def: mineDefault, key: 'myLivingLayout', label: '你的家・客廳', light: function (R) { return lighter(mineLook())(R); }, top: 0.16,
+      wins: [{ place: 'back', a0: MINE_WIN.u0 - 0.15, a1: MINE_WIN.u1 + 0.15 }] } },   // 窗戶連窗簾那段：掛畫、紀念品掛不了（擺放規則 winSpans）
     install: installMine,
     initial: function () { return { type: 'myLiving', nid: 20, parcels: [], items: mineDefault(), people: [] }; },
     FLOORS: MINE_FLOORS, floor: function () { return mineFloor; }, setFloor: function (k) { if (MINE_FLOORS[k]) mineFloor = k; },
@@ -1594,6 +1621,7 @@
     TABLES: MINE_TABLES, table: function () { return mineTable; }, setTable: function (k) { if (MINE_TABLES[k]) mineTable = k; },
     COFFEES: MINE_COFFEES, coffee: function () { return mineCoffee; }, setCoffee: function (k) { if (MINE_COFFEES[k]) mineCoffee = k; },
     SOFAS: MINE_SOFAS, sofa: function () { return mineSofa; }, setSofa: function (k) { if (MINE_SOFAS[k]) mineSofa = k; },
+    restyle: mineRestyle, slim: mineSlim, defaults: mineDefault,
     key: 'roomWorkbench.mine.v1'   // 房間工作台 ?home=mine 存擺法的那把
   };
 
