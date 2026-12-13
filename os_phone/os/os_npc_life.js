@@ -532,7 +532,9 @@
     }
     // 一件事做完：需求照時間漲、照這件事加減，記下做過什麼
     function _finish(c, cur, room, can) {
-        const L = c.life, a = _act(cur.id), B = _brain(), dur = cur.until - cur.t0, dn = _dn(c, cur.t0);
+        // cur.walk：畫面上走過去花的分鐘（呼叫端走到才起算、把 until 往後挪的那段），醒著算、不算進這件事的長度
+        const L = c.life, a = _act(cur.id), B = _brain(), wk = Math.max(0, +cur.walk || 0), dur = cur.until - cur.t0 - wk, dn = _dn(c, cur.t0);
+        if (wk) _grow(c, wk, false, false);
         _grow(c, dur, !!a.asleep, !!a.away);
         const rested = () => B.bump(c, { sta: Math.round((100 - c.sta) * CFG.sleepSta * Math.min(1, dur / 480)) });
         if (cur.id === 'sleep') {

@@ -332,6 +332,7 @@
             const duty = dutyMember(min);
             members.forEach((m, i) => {
                 const c = cardOf(m), keys = placesFor(m, i, min);
+                arrived(m, c, S.min);
                 if (c.life && c.life.cur && !L.act(c.life.cur.id)) c.life.cur = null;   // 存檔裡正在做的事已經沒有了（12-12 拿掉的那包）：丟掉重挑，不然 NpcLife 收尾那步每格丟錯
                 const mine = c.life && c.life.cur && c.life.cur.fid;
                 const b = Object.assign({}, busy); if (mine) delete b[mine];
@@ -438,15 +439,36 @@
                 const D = (H.R || H.room()).dims;
                 p.x = rnd(D.iL + 0.5, D.iR - 0.5); p.z = (D.iF + D.iB) / 2 + rnd(-0.3, 0.3);
                 st.people.push(p);
-                apply(p, cur, Math.max(0, (lifeState().min - cur.t0) * 60 / SPEED));
+                { const lc = cardOf(m).life && cardOf(m).life.cur; if (lc) lc.arr = true; }   // 早就在做了：擺在動作中，不算走路（cur 是 at() 回的複本，記在卡片那份）
+                apply(p, cur, Math.max(0, (lifeState().min - cur.t0 - (cur.walk || 0)) * 60 / SPEED));
                 lineOf(m, cur, '');
                 return;
             }
             apply(p, cur);
             lineOf(m, cur, 'start');
         }
+        // 走到才起算：NpcLife 選到一件事就從那一分鐘算時間，畫面上的人還要先走過去（別間來的還要開門）；倒垃圾這種短的會被走路吃光、甚至還沒走到就結束（手機那頁慢、房間大更明顯）。
+        //   畫面上的人還在路上：結束時間頂在現在之後（這件事不會先結束）；走到、動作開始播：結束＝現在＋這件事原本的長度。
+        //   走路花的分鐘記在 cur.walk，NpcLife 結算時扣掉（睡覺吃飯的長度不變）；t0 不動（seen／tidyStep 的鑰匙用它）。
+        //   切過來看時直接擺在動作中的（since）記成已經走到；走超過 WALK_MAX 分鐘（卡住）就不等了
+        const WALK_KINDS = new Set(['doorIn', 'doorOut']), WALK_MAX = 20;
+        function arrived(m, c, now) {
+            const cur = c.life && c.life.cur;
+            if (!cur || cur.arr || cur.fid == null || !cur.kind || !H) return;
+            const p = H.state.people.find(q => q.who === m.id);
+            if (!p || p._leaving) return;
+            if (cur.dur0 == null) cur.dur0 = cur.until - cur.t0;
+            const w = now - cur.t0;
+            if (w > WALK_MAX) { cur.arr = true; return; }
+            // 還在路上：開門進來、走路、還在收上一件（從沙發站起來）、先去拿遙控器
+            if (p._entering || p.walk || !p.act || WALK_KINDS.has(p.act.kind) || String(p.act.fid) !== String(cur.fid).split('|')[1]) { cur.until = Math.max(cur.until, now + 0.5); return; }
+            cur.arr = true;
+            if (w <= 0) return;
+            cur.walk = w; cur.until = now + cur.dur0;
+            if (p.act.endAt != null) p.act.endAt = performance.now() / 1000 + cur.dur0 * 60 / SPEED;
+        }
         // 台詞包沒有自己那組的事，借同一件事的台詞（坐著滑手機＝書桌滑手機那組）
-        const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk', tidyDishes: 'washDishes', sweepFloor: 'cleanFloor', mopFloor: 'cleanFloor' };
+        const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk', tidyDishes: 'washDishes', sweepFloor: 'cleanFloor' };   // 拖地有自己那組台詞，不借掃地的
         const lineAt = (c, id, o) => NL().line(c, id, o) || (LINE_AS[id] ? NL().line(c, LINE_AS[id], o) : null);
         function lineOf(m, cur, phase) {
             const c = cardOf(m), t = Math.floor(lifeState().min);
