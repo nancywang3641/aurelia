@@ -1607,9 +1607,29 @@
       return Object.assign({}, it, { opt: o });
     });
   }
+  // 加蓋樓層的柱子（公寓有電梯時才擺）：原本是一張寫實的圖貼在房間上，跟積木家具畫風不搭 → 改成積木（木座、石台、黃銅環、淡藍水晶），
+  //   擺法跟放地上的家具一樣（opt.at，布置時能搬），走到它旁邊開「加蓋樓層」由 os_landlord_room.js 照它的位置放觸發區
+  var LIFT = { name: '加蓋樓層的柱子', w: 0.36, d: 0.36, h: 0.78, lineK: 1,
+    colors: { wood: '#7a5236', stone: '#ece5d6', brass: '#c8a668', core: '#8fd6ff' },
+    parts: [
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0, w: 0.36, d: 0.36, h: 0.05, color: 'wood', round: 0.4 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.045, w: 0.22, d: 0.22, h: 0.4, color: 'stone', top: 0.8, round: 0.3 },
+      { shape: 'cyl', x: 0.18, z: 0.18, y: 0.44, w: 0.27, d: 0.27, h: 0.045, color: 'brass', round: 0.5 },
+      { shape: 'ball', x: 0.18, z: 0.18, y: 0.48, w: 0.17, d: 0.17, h: 0.27, color: 'core' }
+    ] };
+  function liftBeacon(room, opt) {
+    opt = opt || {};
+    var D = room.dims, at = opt.at || { x: D.iL + 0.35, z: D.iF + 0.45 };   // 左前角往裡一點：前面矮牆不擋
+    var F = { U: [1, 0], V: [0, 1], at: function (u, v, y) { return [at.x - LIFT.w / 2 + u, y, at.z - LIFT.d / 2 + v]; } };   // 積木原點在角落，自由擺用中心（同洗衣籃）
+    var it = BF.build(room, LIFT, { frame: F, frameKey: JSON.stringify([at.x, at.z]) });
+    it.size = { w: LIFT.w, l: LIFT.d, h: LIFT.h }; it._c = at; it.lift = true;
+    return it;
+  }
   function installMine(W) {
     W.BLK.dormExit = dormExit;
     W.CAT.push({ type: 'dormExit', name: '門口地墊（出門）', kind: 'free', block: MAT, acts: [['doorOut', '從門口出去'], ['doorIn', '從門口進來']] });
+    W.BLK.liftBeacon = liftBeacon;
+    W.CAT.push({ type: 'liftBeacon', name: '加蓋樓層的柱子', kind: 'free' });
   }
   window.MY_HOME = {
     special: { myLiving: { make: mineMake, def: mineDefault, key: 'myLivingLayout', label: '你的家・客廳', light: function (R) { return lighter(mineLook())(R); }, top: 0.16,

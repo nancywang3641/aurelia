@@ -330,18 +330,23 @@
                 S.messAt = S.min;
             }
             const duty = dutyMember(min);
+            // 誰正在用哪件：先把每個人手上那件都記上（以前是照名單順序邊挑邊記，排前面的人看不到排後面的人正在用的，兩個人會挑到同一個水槽疊在一起）
+            members.forEach(m => { const cc = cardOf(m).life && cardOf(m).life.cur; if (cc && cc.fid != null) busy[cc.fid] = (busy[cc.fid] || 0) + 1; });
             members.forEach((m, i) => {
                 const c = cardOf(m), keys = placesFor(m, i, min);
                 arrived(m, c, S.min);
                 if (c.life && c.life.cur && !L.act(c.life.cur.id)) c.life.cur = null;   // 存檔裡正在做的事已經沒有了（12-12 拿掉的那包）：丟掉重挑，不然 NpcLife 收尾那步每格丟錯
                 const mine = c.life && c.life.cur && c.life.cur.fid;
-                const b = Object.assign({}, busy); if (mine) delete b[mine];
+                const b = Object.assign({}, busy); if (mine != null && !(--b[mine] > 0)) delete b[mine];   // 自己手上那件不算別人在用
                 let cur;
                 const room = roomFor(keys), can = canOf(room), hm = homeOf(keys[0]), dm = duty(hm);
                 if (hm) { room.mess = messOf(hm); if (dm) room.duty = cardOf(dm).who; }
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
-                if (cur.fid != null) busy[cur.fid] = true;
+                if (cur.fid !== mine) {   // 換了一件：舊的那件少一個人、新的那件多一個
+                    if (mine != null && !(--busy[mine] > 0)) delete busy[mine];
+                    if (cur.fid != null) busy[cur.fid] = (busy[cur.fid] || 0) + 1;
+                }
                 tidyStep(m, c, cur, keys);
                 const prev = S.loc[m.id];
                 const loc = cur.away ? 'out' : cur.fid != null ? String(cur.fid).split('|')[0] : (prev && keys.includes(prev) ? prev : keys[0]);

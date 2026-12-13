@@ -1285,6 +1285,10 @@
             const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: 1.0, travel: () => _presetLeave(pv), state: saved || undefined });
             pv.H = H;
             const R = H.room(), D = R.dims;
+            // 加蓋樓層的柱子＝房間裡的一件積木家具（MY_HOME 的 liftBeacon）：公寓有電梯才擺，沒有就拿掉
+            const hasB = H.state.items.some(i => i.type === 'liftBeacon');
+            if (info.lift && !hasB && H.catOf('liftBeacon')) H.state.items.push({ id: H.state.nid++, type: 'liftBeacon', opt: {} });
+            if (!info.lift && hasB) H.state.items = H.state.items.filter(i => i.type !== 'liftBeacon');
             if (c) H.state.people.push({ id: 1, who: 'me', x: (D.iL + D.iR) / 2 + 0.35, z: D.iF + 0.75, act: null });
             const fr = H.frame();
             const vb0 = (/viewBox="([^"]+)"/.exec(fr.R.svg) || [0, '0 0 100 100'])[1].split(/\s+/).map(Number);
@@ -1310,7 +1314,12 @@
             const personPx = (R.personH || 120) * s;
             const me = H.state.people[0], sp = me ? P(me.x, me.z) : P((D.iL + D.iR) / 2, D.iF + 0.75);
             let doors = null;
-            if (info.lift) {
+            const bi = info.lift && H.state.items.find(i => i.type === 'liftBeacon');
+            if (bi) {   // 觸發區照柱子現在擺的位置：圍著柱子一圈（柱子本身走不進去，人走到旁邊就踩得到）
+                const at = bi.opt.at || { x: D.iL + 0.35, z: D.iF + 0.45 }, q = P(at.x, at.z), q1 = P(at.x + 1, at.z), r = 0.5 * Math.hypot(q1[0] - q[0], q1[1] - q[1]);   // 半徑約 0.5 公尺
+                doors = [{ x: q[0] - r, y: q[1] - r * 0.8, w: r * 2, h: r * 1.3, panel: 'apartment-lift', floor: info.liftFloor || 1 }];
+                pv.beaconAt = JSON.stringify(bi.opt.at || null);
+            } else if (info.lift) {
                 const cn = P(D.iL + 0.25, D.iF + 0.22);   // 左前角（沙發在右邊、餐桌椅離牆角還有一段）：兩點給同一個＝柱子正好立在那一點
                 const bea = await _placeBeacon(base, [cn, cn], personPx, info.liftFloor || 1);
                 base = bea.base; if (bea.door) doors = [bea.door];
@@ -1609,7 +1618,7 @@
             b.onclick = fn; a.list.appendChild(b); return b;
         };
         if (a.tab === 'cat') {
-            H.CAT.filter(c => !ARR_SKIP[c.type] && !/^block:/.test(c.type)).forEach((c) => {
+            H.CAT.filter(c => !ARR_SKIP[c.type] && c.type !== 'liftBeacon' && !/^block:/.test(c.type)).forEach((c) => {
                 const par = c.kind === 'child' && !items.some(i => i.type === c.parent);
                 const b = row(_arrThumb(pv, c), c.name, par ? '先擺一件「' + (H.catOf(c.parent) || {}).name + '」' : c.kind === 'child' ? '跟著' + (H.catOf(c.parent) || {}).name + '自動擺' : '點了再點房間放下', false, () => {
                     if (c.kind === 'child') { const r = H.addItem(c); if (!r.ok) _arrTip(pv, r.msg); else { a.sel = r.it.id; _arrSave(pv); _arrTip(pv); } _arrPaint(pv); return; }
@@ -1651,7 +1660,7 @@
                 const on = it.opt[k] != null ? !!it.opt[k] : dflt;
                 add(on ? 'fa-solid fa-square-check' : 'fa-regular fa-square', n, () => { it.opt = Object.assign({}, it.opt, { [k]: !on }); _arrSave(pv); _arrPaint(pv); });
             });
-            add('fa-solid fa-box-archive', '收起', () => { H.remove(it.id); a.sel = null; _arrSave(pv); _arrTip(pv); _arrPaint(pv); });
+            if (it.type !== 'liftBeacon') add('fa-solid fa-box-archive', '收起', () => { H.remove(it.id); a.sel = null; _arrSave(pv); _arrTip(pv); _arrPaint(pv); });
         }
     }
     function _arrOpen(root, pv) {
@@ -1692,6 +1701,8 @@
         d.body.classList.remove('llr-arranging');
         pv.arr = null;
         if (pv.cv && !pv.c) pv.cv.style.pointerEvents = 'none';
+        const b = pv.H.state.items.find(i => i.type === 'liftBeacon');
+        if (b && pv.beaconAt != null && JSON.stringify(b.opt.at || null) !== pv.beaconAt && pv.alive) openHome();   // 柱子搬過：重進一次，加蓋樓層的觸發區跟著過去
     }
     // 換地板（MY_HOME.FLOORS 五款）／換地毯（MY_HOME.RUGS 七款）／換餐桌（MY_HOME.TABLES 四款）／換茶几（MY_HOME.COFFEES 四款）／換沙發（MY_HOME.SOFAS 四款）：選了存起來、重進房間
     function _openStyles(root, kind) {
