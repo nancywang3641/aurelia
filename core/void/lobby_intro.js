@@ -188,10 +188,10 @@
         await sleep(fxOff() ? 150 : 700);
         const wr = R.left.querySelector('.lw-wrist');
         const cafe = wr && wr.querySelector('[data-pl="cafe"]'), r404 = wr && wr.querySelector('[data-pl="room404"]');
-        bringIn(cafe); await sleep(60); ring(cafe, '書咖', 'li-ring-spot');
+        bringIn(cafe); await sleep(60); ring(cafe, '書咖', 'li-ring-spot li-ring-in');
         await sleep(1200);
         clearRings();   // 一次亮一顆：列表捲過，上一圈就對不上了
-        bringIn(r404); await sleep(60); ring(r404, '404', 'li-ring-spot li-ring-404');
+        bringIn(r404); await sleep(60); ring(r404, '404', 'li-ring-spot li-ring-in li-ring-404');
         await sleep(1400);
         clearRings();
         win.LobbyWrist?.close?.();

@@ -47,6 +47,8 @@
     background: rgba(20, 28, 48, .78); color: #fff4d6;
     font: 600 13px/1.3 "Noto Sans TC", sans-serif; letter-spacing: .1em;
 }
+/* 手環地點格的圈：小牌縮小放在格子裡的右上角（跟「在這裡」同一個位置），不壓格子的字、也不壓上面的標題 */
+.li-ring-in > span { left: auto; right: 13px; bottom: auto; top: 10px; transform: none; padding: 1px 7px; font-size: 10px; letter-spacing: .06em; line-height: 1.35; }
 @keyframes li-ring-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
 @keyframes li-breathe { 50% { box-shadow: 0 0 0 9px rgba(244, 213, 138, .12), 0 0 34px 10px rgba(244, 213, 138, .7); } }
 
