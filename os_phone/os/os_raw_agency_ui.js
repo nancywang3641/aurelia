@@ -1362,55 +1362,107 @@
         return `<div class="rawa-cmp"><p class="rawa-cmp-t">全團能力</p><div class="rawa-cmp-h"><span></span>${CMP_K.map(([, n]) => `<span>${n}</span>`).join('')}</div>${rows}${weak}</div>`;
     }
     // 排課表：一人一列、拍立得當列頭（點了選這個人，右邊看他的數字），一到六刷課、日鎖著；待排區、選中那位在右邊
-    // 週一方針（12-14）：課表第一層。左邊四張方針、右邊這週要接的通告（接過的一定排、板子上直接接的勾 1～2 張）＋自動排好的小表；
-    //   要自己調按「手排課表」（照方針排好的帶過去，進第二層那頁）。試鏡的通告照舊在通告抽屜試
+    // 週一安排（12-14 改版）：課表第一層。左邊每人一句提醒（唱／跳／魅／休息，訓練團員自己排）；
+    //   右邊這週的工作（接過的通告一定排、板子上直接接的勾 1～3 張、錄音、拍 MV）：點頭像派人、點日子換天，底下排好的樣子。
+    //   要自己調每一格按「手排課表」（照這頁排好的帶過去，進第二層那頁）。試鏡的通告照舊在通告抽屜試
+    const PL_STAT = { vocal: '唱', dance: '跳', charm: '魅' };
+    const PL_HINT = [['vocal', '唱', 'fa-microphone'], ['dance', '跳', 'fa-person-running'], ['charm', '魅', 'fa-star'], ['rest', '休息', 'fa-bed']];
     function planPicks() {
         const st = R().get();
-        if (ui.planWeek !== st.week) { ui.planWeek = st.week; ui.picks = []; ui.planK = (R().planNow() || {}).k || 'work'; }
+        if (ui.planWeek !== st.week) { ui.planWeek = st.week; ui.picks = []; ui.plWho = {}; ui.plDay = {}; ui.plDays = {}; ui.plOff = {}; ui.hints = Object.assign({}, R().planHints ? R().planHints() : {}); }
         const can = new Set(st.boardJobs.map(j => j.uid));
         ui.picks = (ui.picks || []).filter(id => can.has(id));
         return ui.picks;
     }
+    // 交給規則層的那份：板子上勾的＋接過的（帶派誰、哪天）＋錄音拍 MV（帶派誰、哪幾天、這週錄不錄）
+    function planArgs() {
+        const st = R().get(), ps = planPicks();
+        const list = ps.concat(st.activeJobs.map(j => j.uid)).map(uid => ({ uid, who: ui.plWho[uid], day: ui.plDay[uid] }));
+        ['demo_rec', 'mv_shoot'].forEach(sid => list.push({ uid: sid, off: !!ui.plOff[sid], who: ui.plWho[sid], days: ui.plDays[sid] }));
+        return list;
+    }
+    const plFace = (m, attrs, inner, on) => `<button type="button" class="rawa-plf${on ? ' is-on' : ''}" data-plf="${esc(m.id)}" ${attrs}><span class="rawa-plf-pic"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></span>${inner || ''}</button>`;
     function renderPlan(board) {
-        const r = R(), st = r.get(), picks = planPicks(), k = ui.planK || 'work', max = r.planJobMax(k);
+        const r = R(), st = r.get(), picks = planPicks(), max = r.planJobMax('self');
         const PX = win.PxBase, bt = PX ? 'pxb-btn' : 'rawa-btn';
         board.classList.toggle('pxb-paper', !!PX);
-        const cards = r.WEEK_PLANS.map(p => `<button type="button" class="rawa-pl-card${p.k === k ? ' is-on' : ''}" data-plan="${p.k}" aria-pressed="${p.k === k}">
-<b>${fa(p.icon)}${esc(p.name)}</b><span>${esc(p.sub)}</span><ul>${p.pros.map(x => `<li>${esc(x)}</li>`).join('')}${p.cons.map(x => `<li class="is-cost">${esc(x)}</li>`).join('')}</ul></button>`).join('');
-        const jobs = r.planJobs(), nNew = picks.length;
-        const jobHtml = jobs.length ? jobs.map(j => {
-            const on = j.have || picks.includes(j.uid), lock = j.have, full = !on && nNew >= max;
-            const tag = j.mode === 'red' ? (j.have ? '公司紅標・已接' : '公司紅標') : j.have ? '已接' : j.mode === 'invite' ? `指名・${esc(j.inviteName)}` : '直接接';
-            return `<button type="button" class="rawa-pl-job${on ? ' is-on' : ''}${lock ? ' is-lock' : ''}" data-pick="${esc(j.uid)}"${lock || full ? ' disabled' : ''} aria-pressed="${on}">
-<span class="rawa-pl-cb">${on ? fa('fa-check') : ''}</span><span class="rawa-pl-pic">${fa(r.TYPE_ICON[j.type] || 'fa-clipboard')}</span>
-<span class="rawa-pl-tt"><b>${esc(j.title)}</b><small>${esc(j.from || '')}・${j.days} 天・${money(j.pay)}${j.have && j.leftW <= 1 ? '・這週不做完就違約' : ''}</small></span><span class="rawa-pl-tag${j.mode === 'invite' || j.mode === 'red' ? ' is-red' : ''}">${tag}</span></button>`;
-        }).join('') : `<p class="rawa-pl-empty">板子上沒有直接接的通告。試鏡的在通告抽屜。</p>`;
-        // 自動排好的小表：照現在選的方針和勾的通告算（還沒接的通告先當成要做）
-        const pv = r.planPreview(k, picks), names = {};
+        const pv = r.planPreview('self', planArgs(), { hints: ui.hints }), at = pv.at || {}, miss = pv.miss || [];
+        const jobs = r.planJobs(), nNew = picks.length, names = {};
         jobs.forEach(j => { names[j.uid] = j.title; });
-        const cell = (sid) => {
-            if (names[sid]) return `<span class="is-job" title="${esc(names[sid])}">${esc(names[sid].slice(0, 4))}</span>`;
-            const info = r.slotInfo(sid), nm = { demo_rec: '錄音', mv_shoot: '拍 MV' }[sid] || info.name;
-            return `<span class="is-${info.kind === 'rest' ? 'rest' : info.kind === 'demo' ? 'demo' : info.kind === 'train' ? 'train' : 'job'}" title="${esc(info.name)}">${esc(nm.slice(0, 4))}</span>`;
+        const dayBtns = (key, on, best, attr) => `<span class="rawa-pl-days">${r.DAYS.map((d, i) => `<button type="button" class="${on.includes(i) ? 'is-on' : ''}${best === i ? ' is-best' : ''}" ${attr}="${esc(key)}" data-d="${i}" aria-pressed="${on.includes(i)}" title="${best === i ? '甲方希望這天開拍' : '週' + d}">${d}</button>`).join('')}</span>`;
+        // 左邊：每人一句提醒
+        const mems = st.members.map(m => {
+            const h = ui.hints[m.id] || '';
+            return `<div class="rawa-pl-mem">${plFace(m, 'tabindex="-1" disabled')}
+<span class="rawa-pl-mn"><b>${esc(m.name)}</b><small><i class="${m.sta < 30 ? 'is-low' : ''}">體力 ${m.sta}</i>・信任 ${m.trust != null ? m.trust : 60}</small></span>
+<span class="rawa-pl-hints">${PL_HINT.map(([k, n, ic]) => `<button type="button" class="${h === k ? 'is-on' : ''}${k === 'rest' ? ' is-rest' : ''}" data-hint="${esc(m.id)}" data-k="${k}" aria-pressed="${h === k}" title="提醒${esc(m.name)}${k === 'rest' ? '多休息' : '加強' + n}">${fa(ic)}<span>${n}</span></button>`).join('')}</span></div>`;
+        }).join('');
+        // 右邊：工作
+        const jobHtml = jobs.map(j => {
+            const on = j.have || picks.includes(j.uid), lock = j.have, full = !on && nNew >= max, bad = on && miss.includes(j.uid);
+            const tag = j.mode === 'red' ? (j.have ? '紅標・已接' : '公司紅標') : j.have ? '已接' : j.mode === 'invite' ? `指名・${esc(j.inviteName)}` : '直接接';
+            const place = at[j.uid], chose = !j.inviteFor && ui.plWho[j.uid] && ui.plWho[j.uid][0], lit = chose || (place && place.who);   // 排不下也亮玩家派的那個人
+            const who = j.inviteFor ? st.members.filter(m => m.id === j.inviteFor) : st.members;
+            const top = Math.max(...st.members.map(m => m[j.reqStat] || 0));
+            const assign = on ? `<div class="rawa-pl-as"><span class="rawa-pl-whos">${who.map(m => plFace(m, `data-who="${esc(j.uid)}" aria-pressed="${lit === m.id}" title="派${esc(m.name)}去（${PL_STAT[j.reqStat] || ''} ${m[j.reqStat] || 0}）"`, `<em class="${(m[j.reqStat] || 0) === top ? 'is-top' : ''}">${PL_STAT[j.reqStat] || ''}${m[j.reqStat] || 0}</em>`, lit === m.id)).join('')}${j.inviteFor ? `<small class="rawa-pl-lock">${fa('fa-lock')}只能指名的人去</small>` : ''}</span>
+${dayBtns(j.uid, place ? Array.from({ length: place.days }, (_, i) => place.day + i) : [], j.best, 'data-jday')}</div>` : '';
+            return `<div class="rawa-pl-job${on ? ' is-on' : ''}${lock ? ' is-lock' : ''}${bad ? ' is-miss' : ''}">
+<button type="button" class="rawa-pl-pk" data-pick="${esc(j.uid)}"${lock || full ? ' disabled' : ''} aria-pressed="${on}"><span class="rawa-pl-cb">${on ? fa('fa-check') : ''}</span><span class="rawa-pl-pic">${fa(r.TYPE_ICON[j.type] || 'fa-clipboard')}</span>
+<span class="rawa-pl-tt"><b>${esc(j.title)}</b><small><em class="${j.mode === 'invite' || j.mode === 'red' ? 'is-red' : ''}">${tag}</em>${esc(j.from || '')}・${j.days} 天・${money(j.pay)}${j.have && j.leftW <= 1 ? '・這週不做完就違約' : ''}</small></span></button>
+${assign}${bad ? `<p class="rawa-pl-miss">${fa('fa-triangle-exclamation')}這週排不下：換個人，或先把他別的工作挪開</p>` : ''}</div>`;
+        }).join('');
+        const works = r.planWorks().map(w => {
+            const off = !!ui.plOff[w.sid], cells = at[w.sid] || [], who = [...new Set(cells.map(c => c[0]))], days = [...new Set(cells.map(c => c[1]))];
+            const lack = pv.short && pv.short[w.sid];
+            const top = Math.max(...st.members.map(m => m[w.stat] || 0));
+            const nm = w.sid === 'demo_rec' ? '錄 Demo' : '拍 MV';
+            const assign = off ? '' : `<div class="rawa-pl-as"><span class="rawa-pl-whos">${st.members.map(m => plFace(m, `data-wwho="${w.sid}" aria-pressed="${who.includes(m.id)}" title="${who.includes(m.id) ? '不派' : '派'}${esc(m.name)}去${nm}"`, `<em class="${(m[w.stat] || 0) === top ? 'is-top' : ''}">${PL_STAT[w.stat]}${m[w.stat] || 0}</em>`, who.includes(m.id))).join('')}</span>
+${dayBtns(w.sid, days, null, 'data-wday')}</div>`;
+            return `<div class="rawa-pl-job is-work${off ? '' : ' is-on'}">
+<button type="button" class="rawa-pl-pk" data-woff="${w.sid}" aria-pressed="${!off}"><span class="rawa-pl-cb">${off ? '' : fa('fa-check')}</span><span class="rawa-pl-pic is-work">${fa(w.sid === 'demo_rec' ? 'fa-compact-disc' : 'fa-video')}</span>
+<span class="rawa-pl-tt"><b>${nm}《${esc(w.title)}》</b><small><em>作品</em>還差 ${w.need} 格・${off ? '這週不排' : `這週排 ${cells.length} 格${lack ? `，還差 ${lack}` : ''}`}</small></span></button>
+${assign}</div>`;
+        }).join('');
+        // 排好的樣子：一人一列，連著幾天的同一件事併成一塊；工作那塊疊上去的人的頭像
+        const hintOf = (m) => ui.hints[m.id] ? (ui.hints[m.id] === 'rest' ? '偏休息' : '偏' + PL_STAT[ui.hints[m.id]]) : '';
+        const kindOf = (sid) => {
+            if (names[sid]) return { k: 'job', key: sid, t: names[sid] };
+            if (sid === 'demo_rec' || sid === 'mv_shoot') return { k: 'work', key: sid, t: sid === 'demo_rec' ? '錄音' : '拍 MV' };
+            if (r.isBlock(sid) || sid === 'music_show') { const info = r.slotInfo(sid); return { k: 'blk', key: sid, t: info.name }; }
+            return { k: 'self', key: 'self', t: '' };
         };
-        const table = `<div class="rawa-pl-row is-head"><b></b>${r.DAYS.map(d => `<span>${d}</span>`).join('')}</div>`
-            + st.members.map(m => `<div class="rawa-pl-row"><b>${esc(m.name)}</b>${(pv[m.id] || []).map(cell).join('')}</div>`).join('');
+        const rows = st.members.map(m => {
+            const seg = [];
+            (pv[m.id] || []).forEach(sid => { const c = kindOf(sid), last = seg[seg.length - 1]; if (last && last.key === c.key) last.n++; else seg.push(Object.assign({ n: 1 }, c)); });
+            const face = `<span class="rawa-plf-pic is-sm" data-plf="${esc(m.id)}"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></span>`;
+            return `<div class="rawa-pl-row"><b>${esc(m.name)}</b>${seg.map(x => `<span class="is-${x.k}" data-n="${x.n}" title="${esc(x.t || '自己練')}">${x.k === 'job' || x.k === 'work' ? face : ''}<em>${esc(x.k === 'self' ? (x.n >= 2 ? '自己練' : '自練') + (x.n >= 3 && hintOf(m) ? '・' + hintOf(m) : '') : x.t)}</em></span>`).join('')}</div>`;
+        }).join('');
+        const table = `<div class="rawa-pl-row is-head"><b></b>${r.DAYS.map(d => `<span>${d}</span>`).join('')}</div>` + rows;
         const tray = r.trayBlocks().filter(b => b.kind === 'proj' || b.kind === 'meet');
-        const hint = !st.planHint && st.week > 1 ? `<p class="rawa-pl-hint">${fa('fa-circle-info')}排課改成選方針；想自己排，按底下的「手排課表」。</p>` : '';
+        const hint = !st.planHint && st.week > 1 ? `<p class="rawa-pl-hint">${fa('fa-circle-info')}訓練交給團員自己排，你給每人一句提醒就好；通告、錄音由你派人。</p>` : '';
         board.innerHTML = `
-<div class="rawa-pl">
+<div class="rawa-pl" data-pltab="${ui.plTab || 'work'}">
   <div class="rawa-pl-l">
-    <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('這週的方針', 'This Week') : '這週的方針'}</h2></div>
+    <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('這週的安排', 'This Week') : '這週的安排'}</h2></div>
     ${hint}
-    <div class="rawa-pl-cards">${cards}</div>
     ${r.redOpen && r.redOpen() ? `<p class="rawa-pl-red">${fa('fa-flag')}<span>紅標《${esc(r.redOpen().job.title)}》勾了就接；不接按拒絕（團員信任 +4），${r.redOpen().leftW} 週沒回當作沒接</span><button type="button" class="rawa-pl-no" data-act="red-no">拒絕</button></p>` : ''}
-    ${r.promoOn && r.promoOn() ? `<p class="rawa-pl-red is-promo">${fa('fa-tv')}<span>打歌期：每週${r.DAYS[r.PROMO_DAY]}全團錄音樂節目，已經排好${R().get().promo.final ? '，這週是決戰' : ''}</span></p>` : ''}
+    ${r.promoOn && r.promoOn() ? `<p class="rawa-pl-red is-promo">${fa('fa-tv')}<span>打歌期：每週${r.DAYS[r.PROMO_DAY]}全團錄音樂節目，已經排好${st.promo.final ? '，這週是決戰' : ''}</span></p>` : ''}
+    <div class="rawa-pl-tabs" role="tablist">${[['work', '工作', fa('fa-briefcase'), miss.length ? `<em class="is-bad">${miss.length}</em>` : ''], ['hint', '提醒', fa('fa-comment-dots'), `<em>${Object.keys(ui.hints).filter(id => st.members.some(m => m.id === id)).length}/${st.members.length}</em>`], ['pv', '排好的樣子', fa('fa-table-cells'), '']].map(([k, n, ic, badge]) => `<button type="button" role="tab" data-pltab-go="${k}" aria-selected="${(ui.plTab || 'work') === k}" class="${(ui.plTab || 'work') === k ? 'is-on' : ''}">${ic}<span>${n}</span>${badge}</button>`).join('')}</div>
+    <section class="rawa-pl-sec" data-sec="hint">
+      <p class="rawa-pl-h">給每個人一句提醒<em>不給就照他自己的判斷</em></p>
+      <div class="rawa-pl-mems">${mems}</div>
+      <p class="rawa-pl-note">提醒加強哪一項，團員自己排訓練會偏那邊；信任高比較聽，累了會自己休息。週報會寫有沒有照做。</p>
+    </section>
   </div>
   <div class="rawa-pl-r">
-    <p class="rawa-pl-h">這週要接的通告<em>勾 ${max === 2 ? '1～2' : '1～' + max} 張（${nNew}／${max}）</em></p>
-    <div class="rawa-pl-jobs">${jobHtml}</div>
-    <p class="rawa-pl-h">自動排好的樣子${tray.length ? `<em>待排區還有 ${tray.length} 塊，手排才放得進去</em>` : ''}</p>
-    <div class="rawa-pl-table">${table}</div>
+    <section class="rawa-pl-sec" data-sec="work">
+      <p class="rawa-pl-h">這週的工作<em>通告勾 1～${max} 張（${nNew}／${max}）・點頭像派人、點日子換天</em></p>
+      <div class="rawa-pl-jobs">${jobHtml}${works}${!jobs.length && !works ? `<p class="rawa-pl-empty">板子上沒有直接接的通告。試鏡的在通告抽屜。</p>` : ''}</div>
+    </section>
+    <section class="rawa-pl-sec" data-sec="pv">
+      <p class="rawa-pl-h">排好的樣子${miss.length ? `<em class="is-bad">${miss.length} 張這週排不下</em>` : tray.length ? `<em>待排區還有 ${tray.length} 塊，手排才放得進去</em>` : ''}</p>
+      <div class="rawa-pl-table">${table}</div>
+    </section>
   </div>
 </div>
 <div class="rawa-tm-foot">
@@ -1418,10 +1470,58 @@
   <span class="rawa-pl-gap"></span>
   <button type="button" class="rawa-go-btn" data-act="plan-go">${fa('fa-play')}開始這週</button>
 </div>${PX ? PX.foot(pxbFoot()) : ''}`;
+        board.querySelectorAll('.rawa-pl-row [data-n]').forEach(x => { x.style.gridColumn = 'span ' + x.dataset.n; });
+        paintPlFaces(board);
+    }
+    // 週一安排頁的頭像：同一個人的臉只要一次，貼到每個 data-plf 上（試鏡照優先，沒有用衣櫥頭像）
+    function paintPlFaces(box) {
+        const st = R().get();
+        st.members.forEach(m => {
+            const els = box.querySelectorAll(`[data-plf="${CSS.escape(m.id)}"]`);
+            if (!els.length) return;
+            const put = (html) => { if (!html) return; els.forEach(el => { const pic = el.classList.contains('rawa-plf-pic') ? el : el.querySelector('.rawa-plf-pic'); if (pic && el.isConnected) pic.innerHTML = html; }); };
+            if (m.photo) Photos.url(m.photo).then(u => { if (u) put(`<img src="${esc(u)}" alt="">`); else if (m.look) Looks.face(m.look, moodExpr(m)).then(put); });
+            else if (m.look) Looks.face(m.look, moodExpr(m)).then(put);
+        });
+    }
+    // 週一安排頁的點擊：回 true＝處理掉了
+    function planClick(t) {
+        if (ui.running) return false;
+        const tb = t.closest('[data-pltab-go]');
+        if (tb) { ui.plTab = tb.dataset.pltabGo; renderBoard(); return true; }
+        const hb = t.closest('[data-hint]');
+        if (hb) { const id = hb.dataset.hint, k = hb.dataset.k; if (ui.hints[id] === k) delete ui.hints[id]; else ui.hints[id] = k; renderBoard(); return true; }
+        const wb = t.closest('[data-who]');
+        if (wb && !wb.disabled) { ui.plWho[wb.dataset.who] = [wb.dataset.plf]; renderBoard(); return true; }
+        const jd = t.closest('[data-jday]');
+        if (jd) { ui.plDay[jd.dataset.jday] = +jd.dataset.d; renderBoard(); return true; }
+        // 錄音拍 MV：第一次點先把現在推薦的人和日子抄下來，再加減
+        const curW = (sid) => { const pv = R().planPreview('self', planArgs(), { hints: ui.hints }), cells = (pv.at && pv.at[sid]) || []; return { who: [...new Set(cells.map(c => c[0]))], days: [...new Set(cells.map(c => c[1]))] }; };
+        const ww = t.closest('[data-wwho]');
+        if (ww) {
+            const sid = ww.dataset.wwho, id = ww.dataset.plf, c = curW(sid);
+            const who = ui.plWho[sid] || c.who, days = ui.plDays[sid] || c.days;
+            ui.plWho[sid] = who.includes(id) ? who.filter(x => x !== id) : who.concat(id);
+            ui.plDays[sid] = days;
+            if (!ui.plWho[sid].length) ui.plOff[sid] = true;   // 一個人都不派＝這週不排
+            renderBoard(); return true;
+        }
+        const wd = t.closest('[data-wday]');
+        if (wd) {
+            const sid = wd.dataset.wday, d = +wd.dataset.d, c = curW(sid);
+            const days = ui.plDays[sid] || c.days;
+            ui.plWho[sid] = ui.plWho[sid] || c.who;
+            ui.plDays[sid] = days.includes(d) ? days.filter(x => x !== d) : days.concat(d);
+            if (!ui.plDays[sid].length) ui.plOff[sid] = true;
+            renderBoard(); return true;
+        }
+        const wo = t.closest('[data-woff]');
+        if (wo) { const sid = wo.dataset.woff; ui.plOff[sid] = !ui.plOff[sid]; if (!ui.plOff[sid] && ui.plWho[sid] && (!ui.plWho[sid].length || (ui.plDays[sid] && !ui.plDays[sid].length))) { delete ui.plWho[sid]; delete ui.plDays[sid]; } renderBoard(); return true; }
+        return false;
     }
     function planApply() {
-        const r = R(), st = r.get(), res = r.applyPlan(ui.planK || 'work', planPicks());
-        ui.picks = [];
+        const r = R(), st = r.get(), res = r.applyPlan('self', planArgs(), { hints: ui.hints });
+        ui.picks = []; ui.plWho = {}; ui.plDay = {}; ui.plDays = {}; ui.plOff = {};
         if (!st.planHint) { st.planHint = true; r.save(); }
         return res;
     }
@@ -1467,7 +1567,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         board.innerHTML = `
 <div class="rawa-tm">
   <div class="rawa-tm-main">
-    <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('本週排程', 'Schedule') : '本週排程'}</h2>${r.WEEK_PLANS ? `<button type="button" class="${bt}" data-act="plan-back">${fa('fa-chevron-left')}回方針</button>` : ''}<button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
+    <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('本週排程', 'Schedule') : '本週排程'}</h2>${r.WEEK_PLANS ? `<button type="button" class="${bt}" data-act="plan-back">${fa('fa-chevron-left')}回這週安排</button>` : ''}<button type="button" class="rawa-fold" data-act="fold" title="收起課表，看房間" aria-label="收起課表，看房間">${fa('fa-angles-right')}</button></div>
     <div class="rawa-brushes">${brushes}</div>
     <p class="rawa-sec">選一種，再點格子（可以一路刷過去）；點拍立得看那個人</p>
     <div class="rawa-tm-grid" data-r="days">${head}${rows}</div>
@@ -3158,10 +3258,9 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (t.closest('[data-cc-auto]')) { const T = Circle.trig(); if (T) { T.setCfg({ mode: T.cfg().mode === 'auto' ? 'manual' : 'auto' }, '素顏企劃星圈自動刷新'); openLaptop('circle'); } return; }
         const face = t.closest('[data-face]');
         if (face) { ui.sel = face.dataset.face; if (ui.pick && !R().trayBlocks().some(b => b.id === ui.pick)) ui.pick = null; renderAll(); return; }
-        const plc = t.closest('[data-plan]');
-        if (plc && !ui.running) { ui.planK = plc.dataset.plan; const mx = R().planJobMax(ui.planK); if ((ui.picks || []).length > mx) ui.picks = ui.picks.slice(0, mx); renderBoard(); return; }
+        if (planClick(t)) return;
         const pkb = t.closest('[data-pick]');
-        if (pkb && !ui.running && !pkb.disabled) { const id = pkb.dataset.pick, ps = planPicks(); ui.picks = ps.includes(id) ? ps.filter(x => x !== id) : ps.concat(id).slice(0, R().planJobMax(ui.planK || 'work')); renderBoard(); return; }
+        if (pkb && !ui.running && !pkb.disabled) { const id = pkb.dataset.pick, ps = planPicks(); ui.picks = ps.includes(id) ? ps.filter(x => x !== id) : ps.concat(id).slice(0, R().planJobMax('self')); renderBoard(); return; }
         const br = t.closest('[data-brush]');
         if (br && !ui.running) { ui.brush = br.dataset.brush; renderBoard(); return; }
         const dr = t.closest('[data-dorm]');

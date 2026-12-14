@@ -1179,55 +1179,132 @@
 /* 電腦寬：夾板內容比窗高時（人多、窗矮）只有中間那段捲，課表的「開始這週」、跑一週的「暫停／快轉」黏在夾板底邊（-18px＝夾板的下內距） */
 @container (min-width: 761px) { .rawa-board-in > .rawa-tm-foot, .rawa-run-foot { position: sticky; bottom: -18px; z-index: 3; padding-bottom: 12px; background: var(--rawa-paper); box-shadow: 0 -12px 12px -12px #4a293d40; } }
 
-/* 週一方針（12-14）：課表第一層。左四張方針、右通告勾選＋自動排好的小表；底下手排課表／開始這週 */
-.rawa-pl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
-.rawa-pl-l, .rawa-pl-r { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rawa-pl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.rawa-pl-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #d9c3ae; background: #fffaf3; color: var(--rawa-paper-ink); font: inherit; text-align: left; cursor: pointer; }
-.rawa-pl-card b { display: flex; align-items: center; gap: 8px; font-family: var(--rawa-serif); font-size: 19px; letter-spacing: .06em; }
-.rawa-pl-card b i { font-size: 18px; color: #8e2c40; }
-.rawa-pl-card > span { font-size: 13px; color: var(--rawa-paper-sub); }
-.rawa-pl-card ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; color: #5b4a55; }
-.rawa-pl-card li::before { content: "＋ "; color: #2e6a60; }
-.rawa-pl-card li.is-cost::before { content: "－ "; color: #b4475a; }
-.rawa-pl-card.is-on { border-color: #8e2c40; background: #fff3ea; box-shadow: 0 0 0 3px #a3243f22; }
-.rawa-pl-card.is-on::after { content: "\f00c"; position: absolute; right: 10px; top: 10px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #8e2c40; color: #fff; font: 900 12px "Font Awesome 6 Free"; }
+/* 週一安排（12-14 改版）：課表第一層。左邊每人一句提醒、右邊這週的工作（點頭像派人、點日子換天）＋排好的樣子；底下手排課表／開始這週。
+   清單只在自己那格捲，整頁不長 */
+.rawa-pl { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 22px; align-items: start; }
+.rawa-pl-l, .rawa-pl-r { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rawa-pl-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff3ea; border: 1px dashed #8e2c4066; font-size: 14px; color: #8e2c40; }
 .rawa-pl-hint i { margin-right: 6px; }
 .rawa-pl-h { display: flex; align-items: baseline; gap: 10px; margin: 0; font-family: var(--rawa-serif); font-size: 16px; letter-spacing: .12em; color: #8e2c40; }
-.rawa-pl-h em { margin-left: auto; font-style: normal; font-family: var(--rawa-type); font-size: 12px; letter-spacing: .04em; color: var(--rawa-paper-sub); }
-.rawa-pl-jobs { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border-top: 1px solid #ddc9b6; }
-.rawa-pl-job { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; padding: 6px 8px; border: 0; border-bottom: 1px solid #ddc9b6; background: transparent; color: var(--rawa-paper-ink); font: inherit; text-align: left; cursor: pointer; }
-.rawa-pl-job:disabled { cursor: default; }
-.rawa-pl-job:disabled:not(.is-lock):not(.is-on) { opacity: .5; }
+.rawa-pl-h em { margin-left: auto; font-style: normal; font-family: var(--rawa-type); font-size: 12px; letter-spacing: .04em; color: var(--rawa-paper-sub); text-align: right; }
+.rawa-pl-h em.is-bad { color: #b4475a; font-weight: 700; }
+.rawa-pl-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--rawa-paper-sub); }
+/* 頭像：拍立得小框（試鏡照或衣櫥頭像），派人用的會亮 */
+.rawa-plf { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.rawa-plf:disabled { cursor: default; }
+.rawa-plf-pic { position: relative; width: 36px; height: 40px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 3px; border: 3px solid #fffaf3; border-bottom-width: 6px; background: #e9d6c8; box-shadow: 0 1px 3px #4a293d40; }
+.rawa-plf-pic img, .rawa-plf-pic svg { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.rawa-plf-pic .rawa-pol-init { font-family: var(--rawa-serif); font-size: 16px; color: #8e2c40; }
+.rawa-plf em { font-style: normal; font-size: 11px; line-height: 1.2; color: var(--rawa-paper-sub); }
+.rawa-plf em.is-top { color: #2e6a60; font-weight: 700; }
+.rawa-plf[data-who], .rawa-plf[data-wwho] { opacity: .5; filter: saturate(.4); transition: opacity .15s, filter .15s, transform .15s; }
+.rawa-plf.is-on { opacity: 1; filter: none; transform: translateY(-2px); }
+.rawa-plf.is-on .rawa-plf-pic { border-color: #f6d998; box-shadow: 0 0 0 2px #b8842f, 0 3px 6px #4a293d55; }
+.rawa-plf.is-on em { color: #8e2c40; font-weight: 700; }
+.rawa-plf-pic.is-sm { width: 18px; height: 20px; flex: 0 0 auto; border-width: 1.5px; border-bottom-width: 3px; box-shadow: none; }
+.rawa-plf-pic.is-sm .rawa-pol-init { font-size: 10px; }
+/* 左：每人一句提醒 */
+.rawa-pl-mems { display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; border-top: 1px solid #ddc9b6; }
+.rawa-pl-mem { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid #ddc9b6; }
+.rawa-pl-mn { min-width: 0; }
+.rawa-pl-mn b { display: block; font-family: var(--rawa-serif); font-size: 16px; color: var(--rawa-paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-pl-mn small { display: block; font-size: 12px; color: var(--rawa-paper-sub); white-space: nowrap; }
+.rawa-pl-mn small i { font-style: normal; }
+.rawa-pl-mn small i.is-low { color: #b4475a; font-weight: 700; }
+.rawa-pl-hints { display: flex; gap: 4px; }
+.rawa-pl-hints button { min-width: 44px; min-height: 44px; padding: 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 10px; border: 1.5px solid #d9c3ae; background: #fffaf3; color: #7d5c62; font: inherit; font-size: 12px; cursor: pointer; }
+.rawa-pl-hints button i { font-size: 13px; }
+.rawa-pl-hints button.is-on { border-color: #8e2c40; background: #8e2c40; color: #fff; }
+.rawa-pl-hints button.is-rest.is-on { border-color: #2e6a60; background: #2e6a60; }
+/* 右：這週的工作 */
+.rawa-pl-jobs { display: flex; flex-direction: column; max-height: 262px; overflow-y: auto; border-top: 1px solid #ddc9b6; }
+.rawa-pl-job { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; border-bottom: 1px solid #ddc9b6; }
+.rawa-pl-job.is-on { background: #fff6ee; }
+.rawa-pl-job.is-miss { background: #fbe4e2; }
+.rawa-pl-pk { display: grid; grid-template-columns: 26px 36px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 44px; padding: 2px 8px; border: 0; background: transparent; color: var(--rawa-paper-ink); font: inherit; text-align: left; cursor: pointer; }
+.rawa-pl-pk:disabled { cursor: default; }
+.rawa-pl-job:not(.is-on) .rawa-pl-pk:disabled { opacity: .5; }
 .rawa-pl-cb { width: 22px; height: 22px; border: 1.5px solid #b79a86; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; }
 .rawa-pl-job.is-on .rawa-pl-cb { background: #8e2c40; border-color: #8e2c40; }
 .rawa-pl-job.is-lock .rawa-pl-cb { background: #7a5a6a; border-color: #7a5a6a; }
-.rawa-pl-pic { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #6b2c45; color: #f6d8c0; }
+.rawa-pl-pic { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #6b2c45; color: #f6d8c0; }
+.rawa-pl-pic.is-work { background: #b8842f; color: #fff6e4; }
 .rawa-pl-tt { min-width: 0; }
 .rawa-pl-tt b { display: block; font-family: var(--rawa-serif); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rawa-pl-tt small { display: block; font-size: 12px; color: var(--rawa-paper-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rawa-pl-tag { padding: 1px 8px; border-radius: 10px; border: 1px solid #c9a99a; font-size: 12px; color: #7d5c62; white-space: nowrap; }
-.rawa-pl-tag.is-red { border-color: #8e2c40; color: #8e2c40; }
+.rawa-pl-tt small em { margin-right: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid #c9a99a; font-style: normal; color: #7d5c62; }
+.rawa-pl-tt small em.is-red { border-color: #8e2c40; color: #8e2c40; }
+.rawa-pl-as { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 12px; padding: 0 8px 0 44px; }
+.rawa-pl-whos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.rawa-pl-lock { align-self: center; font-size: 12px; color: #8e2c40; }
+.rawa-pl-lock i { margin-right: 4px; }
+.rawa-pl-days { display: flex; gap: 3px; }
+.rawa-pl-days button { width: 30px; min-height: 30px; padding: 0; border-radius: 6px; border: 1px solid #d9c3ae; background: #fffaf3; color: #7d5c62; font: inherit; font-size: 13px; cursor: pointer; }
+.rawa-pl-days button.is-best { border-color: #b8842f; border-width: 2px; }
+.rawa-pl-days button.is-on { background: #8e2c40; border-color: #8e2c40; color: #fff; }
+.rawa-pl-job.is-work .rawa-pl-days button.is-on { background: #b8842f; border-color: #b8842f; }
+.rawa-pl-miss { margin: 0 8px 0 44px; font-size: 13px; color: #b4475a; font-weight: 700; }
+.rawa-pl-miss i { margin-right: 6px; }
 .rawa-pl-empty { margin: 10px 0; font-size: 14px; color: var(--rawa-paper-sub); }
-.rawa-pl-table { display: grid; gap: 4px; padding-top: 4px; border-top: 2px dashed #d7bfa9; }
-.rawa-pl-row { display: grid; grid-template-columns: 72px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 12px; }
+/* 排好的樣子：連著同一件事併成一塊，工作那塊帶派去那人的頭像 */
+.rawa-pl-table { display: grid; gap: 4px; max-height: 196px; overflow-y: auto; padding-top: 4px; border-top: 2px dashed #d7bfa9; }
+.rawa-pl-row { display: grid; grid-template-columns: 64px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 12px; }
 .rawa-pl-row b { font-family: var(--rawa-serif); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rawa-pl-row span { padding: 4px 0; border-radius: 4px; text-align: center; background: #efe2d2; color: #5b4a55; white-space: nowrap; overflow: hidden; }
-.rawa-pl-row span.is-job { background: #a3243f1f; color: #8e2c40; }
-.rawa-pl-row span.is-rest { background: #5f9e9226; color: #2e6a60; }
-.rawa-pl-row span.is-demo { background: #e9c97a44; color: #7a5a1c; }
-.rawa-pl-row.is-head span { background: none; color: var(--rawa-paper-sub); }
+.rawa-pl-row span { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 26px; padding: 2px 4px; border-radius: 4px; text-align: center; background: #efe2d2; color: #8a7480; white-space: nowrap; overflow: hidden; }
+.rawa-pl-row span em { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+.rawa-pl-row span.is-self { background: repeating-linear-gradient(-45deg, #efe2d2 0 6px, #f4ebe0 6px 12px); }
+.rawa-pl-row span.is-job { justify-content: flex-start; background: #a3243f26; color: #8e2c40; font-weight: 700; box-shadow: inset 3px 0 0 #8e2c40; }
+.rawa-pl-row span.is-work { justify-content: flex-start; background: #e9c97a55; color: #7a5a1c; font-weight: 700; box-shadow: inset 3px 0 0 #b8842f; }
+.rawa-pl-row span.is-blk { background: #5f9e9226; color: #2e6a60; }
+.rawa-pl-row.is-head span { min-height: 0; background: none; color: var(--rawa-paper-sub); }
 .rawa-pl-gap { flex: 1 1 auto; }
-@container (max-width: 1000px) { .rawa-pl { grid-template-columns: minmax(0, 1fr); } .rawa-pl-jobs { max-height: none; } }
+.rawa-pl-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* 手機才有的分頁：工作／提醒／排好的樣子一次只看一頁，整頁不往下長 */
+.rawa-pl-tabs { display: none; }
+/* 電腦寬：勾起來的工作一行放完（名字｜派誰｜哪天），清單才塞得進四列、整頁不捲 */
+@container (min-width: 1001px) {
+    .rawa-pl-jobs { max-height: 214px; }
+    .rawa-pl-job { display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: center; column-gap: 8px; padding: 2px 0; }
+    .rawa-pl-job > .rawa-pl-miss { grid-column: 1 / -1; margin: 0 8px 4px 44px; }
+    .rawa-pl-as { flex-wrap: wrap; justify-content: flex-end; align-items: center; padding: 2px 8px 2px 0; }
+    .rawa-pl-whos { gap: 4px; }
+    .rawa-pl-as .rawa-plf-pic { width: 28px; height: 31px; border-width: 2px; border-bottom-width: 4px; }
+    .rawa-pl-as .rawa-plf-pic .rawa-pol-init { font-size: 13px; }
+    .rawa-pl-as .rawa-plf em { font-size: 10px; }
+    .rawa-pl-days button { width: 27px; min-height: 28px; font-size: 12px; }
+    .rawa-pl-table { max-height: 168px; }
+    .rawa-pl-row span { min-height: 24px; }
+}
+@container (max-width: 1000px) { .rawa-pl { grid-template-columns: minmax(0, 1fr); } .rawa-pl-jobs, .rawa-pl-mems, .rawa-pl-table { max-height: none; } }
 @container (max-width: 760px) {
     .rawa-board-in > .rawa-pl + .rawa-tm-foot { position: sticky; bottom: 0; z-index: 3; flex-wrap: nowrap; margin-top: 0; padding: 10px 0; background: var(--rawa-paper); box-shadow: 0 -12px 12px -12px #4a293d40; }   /* 手機：方針頁往下捲時「開始這週」一直在底下 */
     .rawa-board-in > .rawa-pl + .rawa-tm-foot .rawa-go-btn { min-width: 0; min-height: 48px; padding: 6px 22px; font-size: 19px; }
-    .rawa-pl-card { padding: 10px; }
-    .rawa-pl-card b { font-size: 17px; }
-    .rawa-pl-card ul { font-size: 12px; }
-    .rawa-pl-row { grid-template-columns: 52px repeat(6, minmax(0, 1fr)); font-size: 11px; }
+    .rawa-pl-tabs { display: flex; gap: 6px; }
+    .rawa-pl-tabs button { flex: 1 1 0; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 6px; border-radius: 10px; border: 1.5px solid #d9c3ae; background: #fffaf3; color: #7d5c62; font: inherit; font-size: 14px; cursor: pointer; }
+    .rawa-pl-tabs button.is-on { border-color: #8e2c40; background: #8e2c40; color: #fff; }
+    .rawa-pl-tabs em { font-style: normal; font-size: 12px; opacity: .85; }
+    .rawa-pl-tabs em.is-bad { padding: 0 6px; border-radius: 8px; background: #b4475a; color: #fff; opacity: 1; }
+    .rawa-pl[data-pltab="work"] .rawa-pl-sec:not([data-sec="work"]), .rawa-pl[data-pltab="hint"] .rawa-pl-sec:not([data-sec="hint"]), .rawa-pl[data-pltab="pv"] .rawa-pl-sec:not([data-sec="pv"]) { display: none; }
+    .rawa-pl { gap: 10px; }
+    .rawa-pl-h { flex-wrap: wrap; row-gap: 2px; }
+    .rawa-pl-h em { flex: 1 1 100%; margin-left: 0; text-align: left; }
+    .rawa-pl-mem { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 8px; min-height: 52px; padding: 4px 2px; }
+    .rawa-pl-mn small { white-space: normal; line-height: 1.3; }
+    .rawa-pl-hints { gap: 3px; }
+    .rawa-pl-hints button { min-width: 42px; min-height: 44px; }
+    .rawa-pl-as { flex-wrap: wrap; align-items: center; padding: 0 8px; gap: 4px 8px; }
+    .rawa-pl-whos { gap: 4px; }
+    .rawa-pl-as .rawa-plf-pic { width: 28px; height: 31px; border-width: 2px; border-bottom-width: 4px; }
+    .rawa-pl-as .rawa-plf-pic .rawa-pol-init { font-size: 13px; }
+    .rawa-pl-as .rawa-plf em { font-size: 10px; }
+    .rawa-pl-days { gap: 2px; }
+    .rawa-pl-days button { width: 27px; min-height: 30px; font-size: 12px; }
+    .rawa-pl-miss { margin-left: 8px; }
+    /* 清單自己捲、整頁不長：扣掉頂列、標題、分頁鈕、底下開始這週 */
+    .rawa-pl-jobs, .rawa-pl-mems, .rawa-pl-table { max-height: max(220px, calc(100dvh - 550px)); overflow-y: auto; }
+    .rawa-pl-row { grid-template-columns: 46px repeat(6, minmax(0, 1fr)); font-size: 11px; }
     .rawa-pl-row b { font-size: 12px; }
+    .rawa-pl-row span { padding: 2px; }
 }
 
 /* 開始這週：一排小窗，中上大字週幾，一到六一格一格亮過去 */

@@ -1216,67 +1216,111 @@
         return `拒了紅標通告《${t.job.title}》：團員信任 +4，莉安娜記了一筆`;
     }
 
-    // ── 週一方針（12-14）：選一張方針＋勾這週要接的通告（最多 PLAN_JOB_MAX 張新的），每人六格自動排好；手排課表退到第二層（照舊那頁）。
-    //   排法：已經放好的企劃、約見面不動；通告（接過的、這次勾的）照甲方希望那天、交給那項最強的人（指名的給被指名的人）；
-    //   成員請求放提出的人、照他希望那天；剩下的格子照方針填課，體力低的人多一天休息
+    // ── 週一安排（12-14 改版）：工作玩家排、訓練團員自己排。
+    //   工作＝通告（接過的、這次勾的）、錄 Demo、拍 MV：誰去、哪天開始照玩家定的（pick.who／pick.day）；沒定照推薦
+    //   （那一項最強的人、甲方希望那天）；指名的只給被指名的人。定的人那天放不下換別天，整週放不下記 miss，不偷換人。
+    //   訓練：每人一句提醒（唱／跳／魅／休息），照信任決定幾堂聽，累了自己多睡；沒提醒照他自己的判斷（主項、弱項輪著練）。
+    //   WEEK_PLANS 舊四張方針留給舊存檔、舊呼叫；新畫面一律 k＝'self'
     const WEEK_PLANS = [
         { k: 'work', name: '衝作品', icon: 'fa-compact-disc', sub: '錄音、拍 MV 排滿', pros: ['作品進度', '唱跳底子'], cons: ['體力掉得多'] },
         { k: 'jobs', name: '跑通告', icon: 'fa-briefcase', sub: '多接一張通告', pros: ['錢、個人粉', '曝光'], cons: ['團員少有交集'] },
         { k: 'team', name: '合練磨合', icon: 'fa-people-group', sub: '全團一起練', pros: ['團員之間變熟', '群舞默契'], cons: ['這週沒什麼收入'] },
         { k: 'rest', name: '休養調整', icon: 'fa-mug-hot', sub: '課少、睡飽', pros: ['體力心情回來'], cons: ['進度停一週'] },
     ];
+    const SELF_PLAN = { k: 'self', name: '自己排', icon: 'fa-user-check', sub: '工作派人、訓練交給團員', pros: [], cons: [] };
+    const HINTS = { vocal: '唱', dance: '跳', charm: '魅', rest: '休息' };
     const PLAN_JOB_MAX = 2;
-    const planOf = (k) => WEEK_PLANS.find(x => x.k === k) || WEEK_PLANS[0];
-    function planJobMax(k) { return k === 'jobs' ? PLAN_JOB_MAX + 1 : PLAN_JOB_MAX; }
+    const WORK_SIDS = ['demo_rec', 'mv_shoot'];
+    const planOf = (k) => k === 'self' ? SELF_PLAN : WEEK_PLANS.find(x => x.k === k) || WEEK_PLANS[0];
+    function planJobMax(k) { return k === 'jobs' || k === 'self' ? PLAN_JOB_MAX + 1 : PLAN_JOB_MAX; }
     // 方針頁的通告清單：接過還沒做完的（一定排，不能取消）＋板子上直接接、指名的（可以勾）；試鏡的照舊去通告抽屜試
     function planJobs() {
-        const have = st.activeJobs.filter(j => j.days - j.doneDays > 0).map(j => ({ uid: j.uid, title: j.title, from: j.from, days: j.days - j.doneDays, pay: j.pay, type: j.type, mode: j.mode, inviteName: j.inviteName || '', have: true, leftW: j.leftW }));
-        const can = st.boardJobs.filter(j => j.mode !== 'audition').map(j => ({ uid: j.uid, title: j.title, from: j.from, days: j.days, pay: j.pay, type: j.type, mode: j.mode, inviteName: j.inviteName || '', have: false }));
+        const inv = (j) => j.mode === 'invite' && st.members.some(m => m.id === j.inviteFor) ? j.inviteFor : '';
+        const have = st.activeJobs.filter(j => j.days - j.doneDays > 0).map(j => ({ uid: j.uid, title: j.title, from: j.from, days: j.days - j.doneDays, pay: j.pay, type: j.type, mode: j.mode, inviteName: j.inviteName || '', inviteFor: inv(j), reqStat: j.reqStat, reqVal: j.reqVal, best: j.best, have: true, leftW: j.leftW }));
+        const can = st.boardJobs.filter(j => j.mode !== 'audition').map(j => ({ uid: j.uid, title: j.title, from: j.from, days: j.days, pay: j.pay, type: j.type, mode: j.mode, inviteName: j.inviteName || '', inviteFor: inv(j), reqStat: j.reqStat, reqVal: j.reqVal, best: null, have: false }));
         return have.concat(can);
     }
-    // 每格要排什麼：回 { [團員 id]: 六格 }；jobs＝要放的通告（{ uid, need, best, reqStat, inviteFor }），不動 st
-    function _planFill(k, jobs) {
-        const ms = st.members, out = {}, under = {};
+    // 方針頁右邊的錄音、拍 MV：還差幾格、看哪一項
+    function planWorks() {
+        const out = [], dq = demoCur(), mv = mvCur();
+        if (dq && dq.needDays - dq.doneDays > 0) out.push({ sid: 'demo_rec', title: dq.title, need: dq.needDays - dq.doneDays, stat: 'vocal' });
+        if (mv && mv.needDays - mv.doneDays > 0) out.push({ sid: 'mv_shoot', title: mv.title, need: mv.needDays - mv.doneDays, stat: 'dance' });
+        return out;
+    }
+    // picks：舊的是 uid 陣列；新的是 [{ uid, who:[團員 id], day }]，uid＝'demo_rec'／'mv_shoot' 時 who＝誰去、days＝哪幾天、off＝這週不排
+    function _pickMap(picks) {
+        const out = {};
+        (picks || []).forEach(p => { const o = typeof p === 'string' ? { uid: p } : p && p.uid ? p : null; if (o) out[o.uid] = o; });
+        return out;
+    }
+    const _pickIds = (picks) => (picks || []).map(p => typeof p === 'string' ? p : p && p.uid).filter(Boolean);
+    // 同一週、同一人、同一句提醒，聽幾堂是定的：預覽和真的排出來一樣，按來按去也不會變
+    function _seedRng(key) {
+        let h = 2166136261;
+        for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+    }
+    // 聽提醒的機率：信任 30＝五成多、60＝七成、90＝九成
+    const hintObey = (m) => clamp(0.35 + (m.trust != null ? m.trust : 60) / 100 * 0.6, 0.35, 0.95);
+    // 每格要排什麼：回 { [團員 id]: 六格 }，另帶（不列舉）miss＝排不下的通告 uid、at＝每件工作排在誰哪天、short＝錄音拍 MV 還差的格數。不動 st
+    function _planFill(k, jobs, opt) {
+        opt = opt || {};
+        const ms = st.members, out = {}, at = {}, short = {}, pk = opt.pk || {}, hints = opt.hints || {};
         const isJob = (sid) => st.activeJobs.some(j => j.uid === sid);
         ms.forEach(m => { out[m.id] = m.sched.map(sid => isBlock(sid) && !isJob(sid) && sid !== 'music_show' ? sid : null); });
         if (promoOn()) ms.forEach(m => { if (!out[m.id][PROMO_DAY]) out[m.id][PROMO_DAY] = 'music_show'; });   // 打歌那天全團鎖住
         const free = (id, d, n) => { for (let i = d; i < d + n; i++) if (i > 5 || out[id][i]) return false; return true; };
-        // 通告：甲方希望那天優先，放不下從週一往後找；人照那一項最強的。照希望那天放會卡住別張的話（有一張放不下），
-        //   改成長的先放、一律從週一往後塞再算一次，放得多的那次算數
+        // 通告：玩家定的那天（沒定照甲方希望那天）優先，放不下從週一往後找；人照玩家派的，沒派照那一項最強。
+        //   照希望那天放會卡住別張的話（有一張放不下），改成長的先放、一律從週一往後塞再算一次，放得少的那次不算
         const placeJobs = (useBest) => {
-            const base = {}; ms.forEach(m => { base[m.id] = out[m.id].slice(); });
+            const base = {}, where = {}; ms.forEach(m => { base[m.id] = out[m.id].slice(); });
             const fr = (id, d, n) => { for (let i = d; i < d + n; i++) if (i > 5 || base[id][i]) return false; return true; };
-            let miss = 0;
-            const order = useBest ? jobs : jobs.slice().sort((x, y) => y.need - x.need);
+            const miss = [];
+            const order = useBest ? jobs : jobs.slice().sort((x, y) => (y.day != null) - (x.day != null) || y.need - x.need);
             order.forEach(j => {
                 const n = Math.min(6, j.need);
-                const who = j.inviteFor && ms.some(m => m.id === j.inviteFor) ? [ms.find(m => m.id === j.inviteFor)] : ms.slice().sort((a, b) => (b[j.reqStat] || 0) - (a[j.reqStat] || 0));
-                const days = [useBest && j.best != null ? j.best : 0, 0, 1, 2, 3, 4, 5].filter((d, i, a) => a.indexOf(d) === i);
+                const inv = j.inviteFor && ms.find(m => m.id === j.inviteFor);
+                const set = inv ? [inv] : (j.who || []).map(id => ms.find(m => m.id === id)).filter(Boolean);
+                const who = set.length ? set : ms.slice().sort((a, b) => (b[j.reqStat] || 0) - (a[j.reqStat] || 0));
+                const first = j.day != null ? j.day : useBest && j.best != null ? j.best : 0;
+                const days = [first, 0, 1, 2, 3, 4, 5].filter((d, i, a) => a.indexOf(d) === i);
                 for (const m of who) {
                     const d = days.find(x => fr(m.id, x, n));
                     if (d == null) continue;
                     for (let i = d; i < d + n; i++) base[m.id][i] = j.uid;
+                    where[j.uid] = { who: m.id, day: d, days: n };
                     return;
                 }
-                miss++;
+                miss.push(j.uid);
             });
-            return { base, miss };
+            return { base, miss, where };
         };
         let jp = placeJobs(true);
-        if (jp.miss) { const alt = placeJobs(false); if (alt.miss < jp.miss) jp = alt; }
+        if (jp.miss.length) { const alt = placeJobs(false); if (alt.miss.length < jp.miss.length) jp = alt; }
         ms.forEach(m => { out[m.id] = jp.base[m.id]; });
+        Object.assign(at, jp.where);
         // 成員請求：放提出的人、照他希望那天
         (st.reqs || []).forEach(q => {
             if (ms.some(m => m.sched.includes(q.uid)) || !out[q.who]) return;
             const d = [q.best != null ? q.best : 0, 0, 1, 2, 3, 4, 5].find(x => free(q.who, x, 1));
             if (d != null) out[q.who][d] = q.uid;
         });
-        // 衝作品：錄 Demo、拍 MV 的格數照還差幾天，交給唱（錄音）、跳魅（拍 MV）最好的人
-        if (k === 'work') {
+        // 錄 Demo、拍 MV：格數照還差幾天。玩家派了人和日子就照那些格子放（日子先、人輪著）；沒派照推薦：唱（錄音）、跳魅（拍 MV）最好、體力 30 以上的人
+        if (k === 'work' || k === 'self') {
             const dq = demoCur(), mv = mvCur();
             const spread = (sid, need, key) => {
-                const order = ms.slice().sort((a, b) => key(b) - key(a));
-                for (let d = 0; d < 5 && need > 0; d++) for (const m of order) { if (need <= 0) break; if (!out[m.id][d] && m.sta >= 30) { out[m.id][d] = sid; need--; break; } }
+                const p = pk[sid], cells = [];
+                if (p && p.off) return;
+                if (p && p.who && p.who.length) {
+                    const who = p.who.filter(id => out[id]);
+                    const days = p.days && p.days.length ? p.days.slice().sort((a, b) => a - b) : [0, 1, 2, 3, 4, 5];
+                    for (const d of days) for (const id of who) { if (need <= 0) break; if (!out[id][d]) { out[id][d] = sid; cells.push([id, d]); need--; } }
+                } else {
+                    const order = ms.slice().sort((a, b) => key(b) - key(a));
+                    for (let d = 0; d < 5 && need > 0; d++) for (const m of order) { if (need <= 0) break; if (!out[m.id][d] && m.sta >= 30) { out[m.id][d] = sid; cells.push([m.id, d]); need--; break; } }
+                }
+                at[sid] = cells;
+                if (need > 0) short[sid] = need;
             };
             if (dq) spread('demo_rec', dq.needDays - dq.doneDays, m => m.vocal);
             if (mv) spread('mv_shoot', mv.needDays - mv.doneDays, m => m.dance + m.charm);
@@ -1293,34 +1337,66 @@
             // 練到頂的那項（上課不再加數字）：留第一堂維持招牌技，其他堂換成還沒到頂、最低的那項
             const alt = ['vocal', 'dance', 'charm'].filter(x => m[x] < STAT_TOP).sort((a, b) => m[a] - m[b])[0];
             if (alt) ['vocal', 'dance', 'charm'].filter(x => m[x] >= STAT_TOP).forEach(x => { let first = true; row.forEach((sid, d) => { if (sid === x) { if (first) first = false; else row[d] = alt; } }); });
+            // 提醒：每一堂照信任擲一次聽不聽；提醒的那項已經練到頂，他照自己的排
+            const h = k === 'self' && HINTS[hints[m.id]] ? hints[m.id] : '';
+            if (h && (h === 'rest' || m[h] < STAT_TOP)) {
+                const rng = _seedRng(st.week + '|' + m.id + '|' + h), p = hintObey(m);
+                row.forEach((sid, d) => { if (sid !== 'rest' && rng() < p) row[d] = h; });
+            }
             if (m.sta < 40 && k !== 'rest') row[2] = 'rest';   // 累了的人週三先睡一天
+            if (k === 'self' && m.sta < 25) row[4] = 'rest';   // 很累的再多睡週五
             for (let d = 0; d < 6; d++) if (!out[m.id][d]) out[m.id][d] = row[d];
         });
+        Object.defineProperty(out, 'miss', { value: jp.miss });
+        Object.defineProperty(out, 'at', { value: at });
+        Object.defineProperty(out, 'short', { value: short });
         return out;
     }
-    const _jobOf = (j) => ({ uid: j.uid, need: j.days - j.doneDays, best: j.best, reqStat: j.reqStat, inviteFor: j.mode === 'invite' ? j.inviteFor : '' });
-    // 預覽（方針頁那張小表）：勾的通告還沒接，先當成這週要做
-    function planPreview(k, picks) {
-        const jobs = st.activeJobs.filter(j => j.days - j.doneDays > 0).map(_jobOf)
-            .concat(st.boardJobs.filter(j => j.mode !== 'audition' && (picks || []).includes(j.uid)).slice(0, planJobMax(k)).map(j => Object.assign(_jobOf(j), { best: null })));
-        return _planFill(k, jobs);
+    const _jobOf = (j, p) => ({ uid: j.uid, need: j.days - j.doneDays, best: j.best, reqStat: j.reqStat, inviteFor: j.mode === 'invite' ? j.inviteFor : '', who: p && p.who, day: p && p.day != null ? p.day : null });
+    // 預覽（方針頁那張小表）：勾的通告還沒接，先當成這週要做。opt.hints＝{ 團員 id: vocal|dance|charm|rest }
+    function planPreview(k, picks, opt) {
+        const pk = _pickMap(picks), ids = _pickIds(picks);
+        const jobs = st.activeJobs.filter(j => j.days - j.doneDays > 0).map(j => _jobOf(j, pk[j.uid]))
+            .concat(ids.map(id => st.boardJobs.find(j => j.uid === id && j.mode !== 'audition')).filter(Boolean).slice(0, planJobMax(k)).map(j => Object.assign(_jobOf(j, pk[j.uid]), { best: null })));
+        return _planFill(k, jobs, { pk, hints: (opt && opt.hints) || {} });
     }
-    // 定下來：勾的通告接下來（直接接、指名的免試），再照方針把每人六格寫進課表；這週記住選了哪張
-    function applyPlan(k, picks) {
-        const plan = planOf(k);
-        (picks || []).filter(uid => st.boardJobs.some(j => j.uid === uid && j.mode !== 'audition')).slice(0, planJobMax(plan.k)).forEach(uid => _win(st.boardJobs.find(j => j.uid === uid)));
-        const fill = _planFill(plan.k, st.activeJobs.filter(j => j.days - j.doneDays > 0).map(_jobOf));
+    // 定下來：勾的通告接下來（直接接、指名的免試），再把每人六格寫進課表；這週記住選了哪張、給了誰什麼提醒
+    function applyPlan(k, picks, opt) {
+        const plan = planOf(k), pk = _pickMap(picks), hints = {};
+        Object.keys((opt && opt.hints) || {}).forEach(id => { if (HINTS[opt.hints[id]] && st.members.some(m => m.id === id)) hints[id] = opt.hints[id]; });
+        _pickIds(picks).filter(uid => st.boardJobs.some(j => j.uid === uid && j.mode !== 'audition')).slice(0, planJobMax(plan.k)).forEach(uid => _win(st.boardJobs.find(j => j.uid === uid)));
+        const fill = _planFill(plan.k, st.activeJobs.filter(j => j.days - j.doneDays > 0).map(j => _jobOf(j, pk[j.uid])), { pk, hints });
         beginEdit();
         st.members.forEach(m => {
             m.under = {};
             m.sched = fill[m.id].map((sid, d) => { if (isBlock(sid)) m.under[d] = 'rest'; return sid; });
         });
         st.activeJobs.forEach(j => { const d = st.members.reduce((x, m) => x >= 0 ? x : m.sched.indexOf(j.uid), -1); if (j.best != null && d >= 0) j.onBest = d === j.best; });
-        st.plan = { k: plan.k, week: st.week };
+        st.plan = { k: plan.k, week: st.week, hints };
         save(); emit();
-        return { ok: true, plan: plan.k, short: trayBlocks().filter(b => b.kind === 'job') };
+        return { ok: true, plan: plan.k, short: trayBlocks().filter(b => b.kind === 'job'), miss: fill.miss.slice() };
     }
     function planNow() { return st.plan && st.plan.week === st.week ? planOf(st.plan.k) : null; }
+    function planHints() { return st.plan && st.plan.week === st.week && st.plan.hints ? st.plan.hints : {}; }
+    // 週末：提醒有沒有照做（照真的課表數，手排改過也算）、一起練同一堂三天以上的兩個人熟一點、提醒休息又真的睡了三天的人狀態多回
+    function _hintWeek(rep) {
+        if (!(planNow() && planNow().k === 'self')) return {};
+        const hs = planHints(), restOk = {};
+        st.members.forEach(m => {
+            const h = hs[m.id];
+            if (!h) return;
+            const did = m.sched.filter(x => x === h).length;
+            if (h === 'rest') { if (did >= 3) restOk[m.id] = true; rep.notes.push(did >= 3 ? `${m.name}照你的提醒好好休息了 ${did} 天` : `提醒${m.name}休息，${m.name}只睡了 ${did} 天，其他天自己跑去練`); return; }
+            rep.notes.push(m[h] >= STAT_TOP ? `${m.name}的${HINTS[h]}已經練到頂，提醒加強也改練別的` : did >= 3 ? `${m.name}照你的提醒加強${HINTS[h]}（${did} 堂）` : `提醒${m.name}加強${HINTS[h]}，${m.name}照自己的想法練（只上了 ${did} 堂）`);
+        });
+        const pairs = [];
+        st.members.forEach((a, i) => st.members.slice(i + 1).forEach(b => {
+            const same = a.sched.filter((x, d) => ['vocal', 'dance', 'charm'].includes(x) && b.sched[d] === x).length;
+            if (same >= 3) { relApply(a.id, b.id, { delta: 3 }); pairs.push(a.name + '和' + b.name); }
+        }));
+        if (pairs.length) rep.notes.push(`這週常一起上同一堂的：${pairs.slice(0, 3).join('、')}${pairs.length > 3 ? '等' : ''}，熟了一點`);
+        return restOk;
+    }
 
     // ── 待排區：通告（接下的工作）、企劃、成員請求、約見面都是「方塊」，拖進某人的課表佔連續幾天（週一～週六）。
     //   方塊在不在待排區照課表算（課表上沒排滿＝還在），所以復原、舊存檔都對得上；底下原本的課程記在 m.under，拖回去就放回來。
@@ -1989,8 +2065,8 @@
 
     function endWeek(rep) {
         const fc = weeklyCost(), passive = royalty();
-        const restWk = planNow() && planNow().k === 'rest';
-        rep.form = st.members.map(m => { const f0 = formOf(m); m.form = clamp(f0 + FORM_WEEK + (restWk ? FORM_REST_WEEK : 0), 0, 100); return { id: m.id, name: m.name, form: f0, sigs: sigList(m).filter(s => s.on).map(s => s.name) }; });   // 週報記這週結束時的狀態（週日回之前）
+        const restWk = planNow() && planNow().k === 'rest', restOk = _hintWeek(rep);
+        rep.form = st.members.map(m => { const f0 = formOf(m); m.form = clamp(f0 + FORM_WEEK + (restWk || restOk[m.id] ? FORM_REST_WEEK : 0), 0, 100); return { id: m.id, name: m.name, form: f0, sigs: sigList(m).filter(s => s.on).map(s => s.name) }; });   // 週報記這週結束時的狀態（週日回之前）
         if (planNow() && planNow().k === 'team' && st.members.length > 1) {   // 合練磨合：全團一起練了一週，每一對熟一點
             st.members.forEach((a, i) => st.members.slice(i + 1).forEach(b => relApply(a.id, b.id, { delta: 3 })));
             rep.notes.push('這週全團一起合練，彼此熟了一點');
@@ -2354,7 +2430,7 @@
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, dutyOf, dutyOrder, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         FORM_DAY, FORM_WEEK, FORM_REST_WEEK, formOf, formMul, STAT_TOP, SIG_MAX, SIG_NEED, SIG_IDLE, SIG_BONUS, SIGS, sigsOf, sigList, sigOn,
         PROMO_WEEKS, PROMO_DAY, promoIdx, promoOn, promoStart, RED_LEFT, redMaybe, redOpen, refuseRed,
-        WEEK_PLANS, PLAN_JOB_MAX, planJobMax, planJobs, planPreview, applyPlan, planNow,
+        WEEK_PLANS, PLAN_JOB_MAX, planJobMax, planJobs, planPreview, applyPlan, planNow, HINTS, planHints, planWorks, hintObey,
         workNo, workName, workOfSong, nextWork, SHOW_WAIT, showLock, nextGoal,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };
