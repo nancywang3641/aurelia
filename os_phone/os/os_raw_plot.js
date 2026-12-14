@@ -132,7 +132,7 @@
             }
         }
         const P = s.plot;
-        ['done', 'daily', 'pl', 'pair', 'lowMood', 'routeSeen', 'snubSeen'].forEach(k => { if (!P[k] || typeof P[k] !== 'object') P[k] = {}; });
+        ['done', 'daily', 'pl', 'pair', 'lowMood', 'routeSeen', 'snubSeen', 'openNext'].forEach(k => { if (!P[k] || typeof P[k] !== 'object') P[k] = {}; });
         ['hist', 'debts', 'scandals'].forEach(k => { if (!Array.isArray(P[k])) P[k] = []; });
         return P;
     }
@@ -180,7 +180,7 @@
             const pl = P.pl[m.id] || { good: 0, bad: 0 }, t = m.trust != null ? m.trust : 60;
             if (s.week - lastPlayed(P, 'personal', m.id) < LINE_GAP) return;   // 同一個人的章節隔開幾週
             if (t < TRUST_BAD && pl.bad < PERSONAL.bad.length) out.push({ kind: 'personal', line: 'bad', tag: 'trust', who: m.id, ch: pl.bad, title: '個人線・' + m.name, premise: PERSONAL.bad[pl.bad], cast: [m.id] });
-            else if (pl.good < TRUST_LV.length && t >= TRUST_LV[pl.good]) out.push({ kind: 'personal', line: 'good', tag: 'pl:' + m.id, who: m.id, ch: pl.good, title: '個人線・' + m.name, premise: PERSONAL.good[pl.good], cast: [m.id] });
+            else if (pl.good < TRUST_LV.length && (t >= TRUST_LV[pl.good] || P.openNext[m.id])) out.push({ kind: 'personal', line: 'good', tag: 'pl:' + m.id, who: m.id, ch: pl.good, title: '個人線・' + m.name, premise: PERSONAL.good[pl.good], cast: [m.id] });
         });
         pairs(s, r).forEach(p => {
             const pr = P.pair[p.k] || { good: 0 };
@@ -261,7 +261,7 @@
         if (P.hist.length > 60) P.hist = P.hist.slice(-60);
         if (ev.kind === 'main') { skipBefore(P, ev.id); P.done[ev.id] = ev.week; }   // 里程碑演了，排在前面還沒演的也算錯過（出道了不再回頭演定主打）
         else if (ev.kind === 'daily') P.daily[ev.id] = ev.week;
-        else if (ev.kind === 'personal') { const pl = P.pl[ev.who] || (P.pl[ev.who] = { good: 0, bad: 0 }); pl[ev.line]++; }
+        else if (ev.kind === 'personal') { const pl = P.pl[ev.who] || (P.pl[ev.who] = { good: 0, bad: 0 }); pl[ev.line]++; if (ev.line === 'good') delete P.openNext[ev.who]; }
         else if (ev.kind === 'pair') { const pr = P.pair[ev.who] || (P.pair[ev.who] = { good: 0 }); pr.good++; }
         else if (ev.kind === 'state') {
             if (ev.tag === 'route') (ev.cast || []).forEach(id => { P.routeSeen[id] = ev.week; });
@@ -332,13 +332,92 @@
         const head = ev.kind === 'main' ? `主線・${ev.actName}：${ev.title}${ev.milestone ? '（里程碑）' : ''}` : ev.kind === 'state' ? `狀態：${ev.title}` : ev.kind === 'daily' ? '日常' : ev.title;
         const cast = (ev.cast || []).map(id => nameOf(s, id)).filter(Boolean);
         const db = debtBrief();
-        return [head, `題目：${ev.premise}`, cast.length ? `出場：${cast.join('、')}` : '', db ? `還掛著的帳：\n${db}` : ''].filter(Boolean).join('\n');
+        return [head, `題目：${ev.premise}`, cast.length ? `出場：${cast.join('、')}` : '', db ? `還掛著的帳，方括號裡是代號：\n${db}` : '',
+            ...(r.memoLines ? r.memoLines('plot') : [])].filter(Boolean).join('\n');
+    }
+
+    // ── 推進這週那一通（task raw_week_plot）回來的東西：劇本、2～3 個選擇（各帶收尾和效果）、一條星圈熱搜、記事、帳的開結。
+    //   效果只認固定幾種（FX），數字照上限夾；寫好先存 P.pend（演完回來才選），選了才套到存檔
+    const FX = { trust: { lim: 10, who: 1 }, mood: { lim: 10, who: 1 }, form: { lim: 10, who: 1 }, rel: { lim: 10, who: 2 }, rep: { lim: 5, who: 0 }, fans: { lim: 300, who: 0 }, money: { lim: 3000, who: 0 }, open: { lim: 1, who: 1 } };
+    const FX_NAME = { trust: '信任', mood: '心情', form: '本週狀態', rel: '關係', rep: '口碑', fans: '粉絲', money: '錢', open: '個人線提前開' };
+    const tagIn = (t, name) => (String(t).match(new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)<\\/' + name + '>', 'i')) || [])[1] || '';
+    function idByName(s, n) {
+        n = String(n || '').trim();
+        if (!n) return null;
+        const m = ms(s).find(x => x.name === n) || ms(s).find(x => x.name.includes(n) || n.includes(x.name));
+        return m ? m.id : null;
+    }
+    // 一行一項「種類 對象 數字」；認不得的行、對象對不上的丟掉，數字夾在上限內
+    function parseFx(s, text) {
+        return String(text || '').split(/\n|；|;/).map(l => l.trim()).filter(Boolean).map(l => {
+            const m = l.match(/^(trust|mood|form|rel|rep|fans|money|open)\s+(.+?)\s+([+\-−]?\d+)\s*$/i);
+            if (!m) return null;
+            const k = m[1].toLowerCase(), def = FX[k];
+            let v = parseInt(m[3].replace('−', '-'), 10);
+            if (!isFinite(v) || !v) return null;
+            v = k === 'open' ? 1 : clamp(v, -def.lim, def.lim);
+            const who = def.who ? m[2].split(/[+＋、,，]/).map(x => idByName(s, x)).filter(Boolean) : [];
+            if (def.who && who.length < def.who) return null;
+            return { k, who: who.slice(0, def.who), v };
+        }).filter(Boolean).slice(0, 8);
+    }
+    function parseWeek(raw) {
+        const r = R(), s = r && r.get(), text = String(raw || '');
+        const first = text.search(/<(choice|trend|memo|debt)\b/i);
+        const script = (first >= 0 ? text.slice(0, first) : text).trim();
+        const choices = [...text.matchAll(/<choice\b[^>]*>([\s\S]*?)<\/choice>/gi)]
+            .map(m => ({ label: tagIn(m[1], 'label').trim().slice(0, 60), after: tagIn(m[1], 'after').trim().slice(0, 600), fx: parseFx(s, tagIn(m[1], 'fx')) }))
+            .filter(c => c.label).slice(0, 3);
+        const debts = { open: [], close: [] };
+        for (const m of text.matchAll(/<debt\b([^>]*)>([\s\S]*?)<\/debt>/gi)) {
+            const a = m[1], body = m[2].trim(), act = (a.match(/act\s*=\s*"([^"]*)"/) || [])[1];
+            if (act === 'close') { const id = (a.match(/id\s*=\s*"([^"]*)"/) || [])[1]; if (id) debts.close.push({ id: id.trim(), how: body }); }
+            else if (body) debts.open.push({ text: body, who: ((a.match(/who\s*=\s*"([^"]*)"/) || [])[1] || '').split(/[、,，+＋]/).map(x => idByName(s, x)).filter(Boolean) });
+        }
+        return { script, choices, trend: tagIn(text, 'trend').trim().slice(0, 60), memo: tagIn(text, 'memo').trim(), debts };
+    }
+    // 寫好了：存起來等演完回來選（換頁、關掉遊戲再開都還在）
+    function setPend(ev, parsed) {
+        const r = R(), P = state();
+        if (!P || !ev || !parsed || !parsed.script || parsed.choices.length < 2) return null;
+        P.pend = { ev, script: parsed.script, choices: parsed.choices, trend: parsed.trend, memo: parsed.memo, debts: parsed.debts, chosen: -1, played: false, applied: null };
+        r.save();
+        return P.pend;
+    }
+    function pend() { const P = state(); return P && P.pend ? P.pend : null; }
+    function markPlayed() { const r = R(), p = pend(); if (!p) return false; p.played = true; r.save(); return true; }
+    function dropPend() { const r = R(), P = state(); if (P) { P.pend = null; r.save(); } }
+    // 套一個選擇：效果（夾過的數字）、帳的開結、熱搜進論壇、記事；演過記進歷史。回 { after, applied:[人看得懂的一行] }
+    function choose(i) {
+        const r = R(), s = r && r.get(), P = state(), p = P && P.pend;
+        if (!p || p.chosen >= 0) return null;
+        const c = p.choices[i];
+        if (!c) return null;
+        const applied = [];
+        c.fx.forEach(f => {
+            const who = f.who.map(id => ms(s).find(m => m.id === id)).filter(Boolean), names = who.map(m => m.name).join('×'), sign = (f.v > 0 ? '+' : '') + f.v;
+            if (f.k === 'trust' || f.k === 'mood' || f.k === 'form') { const m = who[0]; if (!m) return; m[f.k] = clamp((f.k === 'form' ? formOf(m) : (m[f.k] || 0)) + f.v, 0, 100); applied.push(`${names} ${FX_NAME[f.k]} ${sign}`); }
+            else if (f.k === 'rel') { if (who.length === 2 && r.relApply) { r.relApply(who[0].id, who[1].id, { delta: f.v }); applied.push(`${names} ${FX_NAME.rel} ${sign}`); } }
+            else if (f.k === 'rep') { s.rep = clamp((s.rep || 0) + f.v, 0, 100); applied.push(`口碑 ${sign}`); }
+            else if (f.k === 'fans') { s.fans = Math.max(0, s.fans + f.v); applied.push(`粉絲 ${sign}`); }
+            else if (f.k === 'money') { s.money += f.v; applied.push(`錢 ${f.v > 0 ? '+' : '−'}ℛ${Math.abs(f.v).toLocaleString()}`); }
+            else if (f.k === 'open' && who[0]) { P.openNext[who[0].id] = true; applied.push(`${names} 的個人線下一章提前開`); }
+        });
+        (p.debts.close || []).forEach(d => { if (debtClose(d.id, d.how)) applied.push('結掉一條帳'); });
+        (p.debts.open || []).slice(0, 1).forEach(d => { if (debtOpen(d.text, d.who.length ? d.who : (p.ev.cast || []))) applied.push('多掛一條帳：' + d.text); });
+        if (p.trend) s.forum.push('【星圈熱搜】' + p.trend);
+        if (p.memo && r.memoSet) r.memoSet('plot', p.memo);
+        p.chosen = i; p.applied = applied;
+        commit(p.ev);
+        r.save(); if (r.emit) r.emit();
+        return { after: c.after, applied };
     }
 
     win.OS_RAW_PLOT = {
         TAG_GAP, SHARE, DEBT_OPEN_MAX, DEBT_FADE, DEBT_BRIEF, TRUST_LV, TRUST_BAD, PAIR_GOOD, PAIR_BAD, SCANDAL_SEASON, SCANDAL_MAX,
         MAIN, ACT_NAME, TRIGGERS, DAILY, PERSONAL, PAIR, SCANDALS,
         state, candidates, pick, commit, brief,
+        FX, FX_NAME, parseFx, parseWeek, setPend, pend, markPlayed, dropPend, choose,
         debtOpen, debtTouch, debtClose, debts, debtBrief,
         addScandal, scandalRisk, scandalPick,
     };

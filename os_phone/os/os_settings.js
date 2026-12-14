@@ -228,6 +228,8 @@
         { group: '手機',       id: 'raw_pair',     name: '素顏企劃・團員小事件',       def: 'sec'  },   // 跑一週時偶爾挑兩個團員發生小事：三到五句對話、兩人現在的關係一句、冷熱；大轉折再按「演出來」多一通寫成劇情（os_raw_agency_ui.js 的 Pair）；他們之間頁「補上關係」一通
         { group: '手機',       id: 'raw_card',     name: '素顏企劃・小卡背面',         def: 'sec'  },   // 每個團員寫在小卡背面給粉絲的話＋簽名：拍小卡之後一通、缺的人「補寫背面」一通（os_raw_agency_ui.js 的 CardNote）
         { group: '手機',       id: 'raw_live',     name: '素顏企劃・直播',             def: 'sec'  },   // 開直播／深夜素顏直播那天的卡按「看直播」：一通寫成劇情、這週跑完借劇情畫面演（os_raw_agency_ui.js 的 Live）
+        { group: '手機',       id: 'raw_week_plot', name: '素顏企劃・這週的主戲',     def: 'main' },   // 跑一週週三挑好這週演什麼（OS_RAW_PLOT.pick），按「推進這週」一通寫劇本＋2～3 個選擇（各帶收尾和效果）＋星圈熱搜＋記事＋帳的開結；週報按「看這週的主戲」借劇情畫面演，回來才選（os_raw_agency_ui.js 的 Plot）
+        { group: '手機',       id: 'raw_week_end', name: '素顏企劃・主線大轉折結局',  def: 'main' },   // 主線里程碑那場選完，按「看完整結局」再寫一場長的收尾（os_raw_agency_ui.js 的 Plot.ending）
         { group: '手機',       id: 'raw_linepack', name: '素顏企劃・小人台詞包',       def: 'sec'  },   // 定時寫一包房間小人的候選台詞（自喚醒 os_wake.js 預留的 raw_linepack；那一通還沒寫）
         { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },

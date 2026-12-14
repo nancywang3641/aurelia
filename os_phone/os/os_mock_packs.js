@@ -5,6 +5,7 @@
 //   每則回覆照那一通 system 要的格式寫，並且過得了那一通的解析：
 //     raw_people → os_raw_agency_ui.js People.write；raw_meet → Meet.write＋OS_SIDE_PLAY.content；
 //     raw_card → CardNote.parse／parseAlbum；raw_pair → Pair.parse、Pair.backfill、Pair.bigScene；raw_live／raw_pair 這週的戲 → Batch.write（=== 第N場 === 分場＋每場 <memo id="第N場">）；
+//     raw_week_plot → OS_RAW_PLOT.parseWeek（劇本＋<choice>／<trend>／<memo>／<debt>）；raw_week_end → 劇本；
 //     raw_circle → Circle.parse＋OS_RAW.circleApply；raw_studio → os_raw_studio.js 的 briefParse／lyricParse／replyParse／
 //     mvStoryParse、<zh>／<sound> 那幾段，生活版 MV → OS_RAW_MVLIFE.parse（動作過 os_motion_play.js 的 prep）。
 //   名字、段落 key、圈 id、大粉 id 一律從 prompt 抓（抓不到才退回 ctx.members），解析時才對得上；
@@ -296,6 +297,31 @@
     const PAIR_MEMO = ['兩人為中心位冷戰過，表面客氣；說好公演後再談', '一起被經紀人抓到偷吃宵夜，之後常互相掩護', '錄音時互相糾正咬字，誰也不讓誰；還欠對方一頓飯'];
     // 演出來單場那通：劇本外另回一段兩人的記事
     function pairSceneMemo(c, v) { return pairScene(c, v) + '\n<memo>' + at(PAIR_MEMO, v) + '</memo>'; }
+    // ── 這週的主戲（raw_week_plot）→ OS_RAW_PLOT.parseWeek：劇本（停在要拿主意那刻）＋兩到三個 <choice>（label／after／fx）＋<trend>＋<memo>＋帳的開結。
+    //   名字從 user 的「名字（」行抓（主角排前面），帳的代號從「[db_…]」抓
+    const WEEK_PLOT = [
+        { place: '練習室', bgObj: '大鏡子, 木地板, 音響', bgDesc: '晚上只剩一排燈亮著的練習室', rows: [['', '題目是「{T}」。練習室裡只剩兩個人，音樂停在副歌前面。'], ['{A}', 'Think', '這段我們再對一次。'], ['{B}', 'Neutral', '對幾次都一樣，問題不在拍子。'], ['', '{A}把手機扣在地上，看著鏡子裡的{B}。'], ['{A}', 'Angry', '那你說問題在哪。'], ['{B}', 'Sad', '在我們兩個都不想讓。'], ['', '門外傳來腳步聲，兩個人同時轉頭看向你。']],
+          ch: [['讓兩個人今晚先回去休息', '兩個人一前一後走出練習室，誰都沒說話。到了宿舍門口，{B}回頭說了一句明天見。', 'mood {A} +4\nrel {A}+{B} -3\nform {A} +5'],
+               ['留下來陪他們把這段對完', '凌晨兩點，副歌終於對上了。{A}累到坐在地上，{B}丟了一瓶水過去。', 'rel {A}+{B} +6\nform {A} -6\nform {B} -6\ntrust {A} +3'],
+               ['把這段改成兩個人各唱一半', '分好段落以後，兩個人都鬆了一口氣，但{B}看起來有點不甘心。', 'trust {B} -4\nmood {A} +3\nrep 團 +1']] },
+        { place: '宿舍客廳', bgObj: '沙發, 矮桌, 泡麵', bgDesc: '深夜開著電視的宿舍客廳', rows: [['', '題目是「{T}」。宿舍客廳的電視開著，沒人在看。'], ['{A}', 'Neutral', '你也睡不著？'], ['{B}', 'Think', '在想明天的事。'], ['', '{B}的手機一直亮，是公司群組在跳訊息。'], ['{B}', 'Sad', '如果我跟不上，會不會拖累大家。'], ['{A}', 'Surprised', '你怎麼現在才講。'], ['', '兩個人一起看向剛進門的你。']],
+          ch: [['坐下來聽他把話說完', '{B}講了很久，講到泡麵都涼了。最後他說，說出來好多了。', 'trust {B} +6\nmood {B} +5\nopen {B} 1'],
+               ['叫他先睡，明天再談', '{B}點點頭回房間，門關上之前看了你一眼。', 'form {B} +6\ntrust {B} -3'],
+               ['讓{A}陪他去頂樓吹風', '頂樓的風很大，{A}沒有多問，只是陪他站著。', 'rel {A}+{B} +7\nmood {A} -2\nmoney 團 -200']] },
+    ];
+    function weekPlot(c, v) {
+        const u = userOf(c), ns = orMembers(c, nameLines(u)), A = ns[0], B = ns[1] || ns[0];
+        const T = g1(u, /題目：([^\n]+)/) || '這週的事', debt = g1(u, /\[(db_[^\]]+)\]/), E = at(WEEK_PLOT, v), F = (t) => fill(t, { A, B, T });
+        const script = vnScene({ place: E.place, bgObj: E.bgObj, bgDesc: E.bgDesc, season: '冬', rows: E.rows.map(r => r.length === 2 ? ['', '', F(r[1])] : [F(r[0]), r[1], F(r[2])]) });
+        const choices = E.ch.map(([l, a, f]) => '<choice><label>' + F(l) + '</label><after>（測試回覆）' + F(a) + '</after><fx>' + F(f) + '</fx></choice>').join('\n');
+        return script + '\n' + choices + '\n<trend>（測試回覆）' + A + '深夜還在練習室的照片被傳開</trend>\n<memo>（測試回覆）' + A + '和' + B + '這週為了「' + T + '」卡住，還沒真的說開</memo>'
+            + (v % 2 ? '\n<debt act="open" who="' + B + '">（測試回覆）' + B + '說好下週要給一個答案</debt>' : '') + (debt ? '\n<debt act="close" id="' + debt + '">（測試回覆）這週說開了</debt>' : '');
+    }
+    function weekEnd(c, v) {
+        const u = userOf(c), ns = orMembers(c, nameLines(u)), A = ns[0], B = ns[1] || ns[0];
+        const pickd = g1(u, /經紀人的選擇：([^\n]+)/) || '那個決定';
+        return vnScene({ place: at(['公司頂樓', '宿舍門口'], v), bgObj: '欄杆, 城市夜景', bgDesc: '夜裡的城市燈火', season: '冬', rows: [['', '', '（測試回覆）' + pickd + '之後過了一個禮拜。'], [A, 'Neutral', '那天你要是選別的，我們現在大概不會站在這裡。'], [B, 'Happy', '少來，你那天明明快哭了。'], ['', '', '風吹過來，兩個人都笑了。這件事就這樣留在這個團裡。']] });
+    }
     function pairAny(c, v) { const s = sysOf(c); return /=== 第N場 ===/.test(s) ? weekPlays(c, v) : /<pair a=/.test(s) ? pairFill(c, v) : /<line who=/.test(s) ? pairEvent(c, v) : pairSceneMemo(c, v); }
 
     // ── 直播（raw_live）：三種場面（深夜素顏聊天、吃宵夜被問私事、唱到一半斷訊），出鏡一到三人都排得開
@@ -597,6 +623,8 @@
             'raw_pair/素顏企劃・團員小事件演出來': V3(pairSceneMemo),
             'raw_pair': V3(pairAny),
             'raw_live': V3(liveAny),
+            'raw_week_plot': V3(weekPlot),
+            'raw_week_end': V3(weekEnd),
             'raw_circle': V3(circle),
             'raw_studio/錄音室歌詞意思': V3(studioMeaning),
             'raw_studio/錄音室全交給 TRI': V3(studioBrief),
