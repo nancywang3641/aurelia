@@ -1755,6 +1755,9 @@
                             .filter(p => p.content && p.content.trim())
                             .map(p => {
                                 let t = win.OS_API.expandVars(p.content, _local, _global);
+                                // presetNoChat：只要預設的文風條目、不要這段聊天（小劇場這種不接主線的戲）。條目裡抓聊天的巨集
+                                //   （常見寫法「以下是用户最新输入 {{lastUserMessage}}」）先換成空的，不然 substituteParams 會把主線最後一則填進來，模型就接著主線寫
+                                if (config.presetNoChat) t = t.replace(/\{\{\s*(?:lastMessage|lastUserMessage|lastCharMessage|lastMessageId|lastSwipe|firstIncludedMessageId|firstDisplayedMessageId|currentSwipeId|input)\s*\}\}/gi, '');
                                 if (_uName) t = t.replace(/\{\{\s*user\s*\}\}|<user>/gi, _uName);
                                 if (_stx && _stx.name2) t = t.replace(/\{\{\s*char\s*\}\}|<char>|<bot>/gi, String(_stx.name2));
                                 return { content: String(_sub(t) || '').trim() };   // 變數已經換掉了，剩下的（{{random}}、{{time}}…）交給酒館

@@ -15,6 +15,10 @@
     'use strict';
     const win = window.parent || window;
     const R = () => win.OS_RAW || window.OS_RAW;
+    // 寫戲那幾通（偶遇、團員小事件、主戲、結局、這週的戲）在酒館會帶寫作預設：預設條目照帶，但抓聊天的巨集清掉（OS_SIDE_PLAY.ask 的 noChat），
+    //   再寫明這場在素顏企劃自己的時間線，不接主線。預設裡常有「以下是用户最新输入」這種框，清空後模型可能還是會往主線想，所以兩邊都要
+    const RAW_ALONE = { noChat: true };
+    const rawTime = () => { const st = R() && R().get ? R().get() : null; return `【時間】這場戲發生在素顏企劃自己的時間線（第 ${(st && st.week) || 1} 週）。世界觀和人物設定照用，但跟主線故事分開：不接續、不推進任何主線劇情；前面預設裡提到的歷史故事、用戶最新輸入都跟這場無關，只照這裡的指示寫。`; };
     const E = () => win.LobbyEmber || window.LobbyEmber;
 
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -209,7 +213,7 @@
             const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             const sys = this.SYS + '\n\n' + (SP ? await SP.rules() : '');
             let raw = null;
-            try { raw = SP ? await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: lines.join('\n') }], { task: 'raw_meet', route: 'raw_meet', label: '素顏企劃・週日偶遇的人', config: People.cfg(), meta: { keepCodeFences: true } }) : null; }
+            try { raw = SP ? await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: lines.join('\n') }], Object.assign({}, RAW_ALONE, { task: 'raw_meet', route: 'raw_meet', label: '素顏企劃・週日偶遇的人', config: People.cfg(), meta: { keepCodeFences: true } })) : null; }
             catch (e) { console.warn('[RAW] 偶遇沒寫成', e); raw = null; }
             if (!raw) return null;
             const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
@@ -2649,7 +2653,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             if (!SP || !SP.ask) return '';
             const sys = this.SCENE_SYS + '\n\n劇本寫完另外輸出 <memo>…</memo>（放在劇本外面）：' + r.MEMO_ASK + '寫這兩人之間的。\n\n' + (await SP.rules()), user = this.briefOf(ev, A, B);
             let scene = '';
-            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } })); scene = SP.content(raw.text); if (raw.memos['']) r.relMemo(A.id, B.id, raw.memos['']); }
+            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } }))); scene = SP.content(raw.text); if (raw.memos['']) r.relMemo(A.id, B.id, raw.memos['']); }
             catch (e) { console.warn('[RAW 小事件] 劇情沒寫成', e); }
             return scene ? SP.avatars(scene, [{ name: A.name, look: lookText(A) }, { name: B.name, look: lookText(B) }]) : '';
         },
@@ -2719,7 +2723,7 @@ ${db.length ? `<div class="rawa-plot-debts"><b>還掛著的帳</b>${db.map(d => 
             me.p = (async () => {
                 try {
                     const sys = this.SYS() + '\n\n' + (await SP.rules());
-                    const raw = await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: this.user(ev, notes) }], { task: 'raw_week_plot', label: '素顏企劃・這週的主戲', meta: { keepCodeFences: true } });
+                    const raw = await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: this.user(ev, notes) }], Object.assign({}, RAW_ALONE, { task: 'raw_week_plot', label: '素顏企劃・這週的主戲', meta: { keepCodeFences: true } }));
                     const got = P.setPend(ev, P.parseWeek(raw));
                     if (!got) console.warn('[RAW 主戲] 回來的格式不對（劇本或選擇不夠）');
                     return got;
@@ -2793,7 +2797,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             try {
                 const sys = ['把這場主戲在經紀人做了選擇之後的完整結局寫成一場小劇場，二十到四十句：接著選擇之後的收尾往下演，演到這件事對這個團真正留下了什麼。照每個人的個性和現在的狀態寫，經紀人就是看戲的人，不替他說話。'].join('\n') + '\n\n' + (await SP.rules());
                 const user = [this.user(p.ev, []), `經紀人的選擇：${c.label}`, `選了以後：${c.after}`, p.applied && p.applied.length ? '結果：' + p.applied.join('；') : ''].filter(Boolean).join('\n');
-                raw = await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: 'raw_week_end', label: '素顏企劃・主線大轉折結局', meta: { keepCodeFences: true } });
+                raw = await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_week_end', label: '素顏企劃・主線大轉折結局', meta: { keepCodeFences: true } }));
             } catch (e) { console.warn('[RAW 主戲結局] 沒寫成', e); }
             const script = String(raw || '').replace(/<memo\b[\s\S]*?<\/memo>/gi, '').trim();
             if (!script) { toast('結局沒寫出來', 'bad'); return; }
@@ -2839,7 +2843,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             const user = jobs.map((j, i) => `第${i + 1}場（${j.kind === 'live' ? '直播' : '團員小事件'}）\n${j.brief}`).join('\n\n');
             let text = '';
             let memos = {};
-            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], { task: hasLive ? 'raw_live' : 'raw_pair', label: `素顏企劃・這週的戲（${jobs.length} 場）`, meta: { keepCodeFences: true } })); memos = raw.memos; text = SP.content(raw.text) || ''; }
+            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: hasLive ? 'raw_live' : 'raw_pair', label: `素顏企劃・這週的戲（${jobs.length} 場）`, meta: { keepCodeFences: true } }))); memos = raw.memos; text = SP.content(raw.text) || ''; }
             catch (e) { console.warn('[RAW 這週的戲] 劇情沒寫成', e); }
             const parts = this.split(text, jobs.length);
             // 收記事：直播照順序蓋（最後一場的最新）、上一場三句重點跟著換；小事件記在那兩人的關係上

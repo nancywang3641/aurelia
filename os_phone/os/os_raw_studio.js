@@ -427,7 +427,7 @@
         if (!P) {
             const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             if (!SP) throw new Error('nospeak');
-            return SP.ask(msgs, opts);
+            return SP.ask(msgs, Object.assign({ noChat: true }, opts));   // 寫詞、MV 劇本不接主線：預設照帶、聊天巨集清掉
         }
         const CT = win.ClaudeTerminal;
         if (!CT || !CT.sendAs) throw new Error('宿舍沒接上，叫不到住戶。');

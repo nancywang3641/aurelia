@@ -5,7 +5,9 @@
 //       預設帶上使用者的寫作預設：酒館＝OS_API 現成的 usePresetPrompts（正在用的那份，或設置裡指定的那份）；
 //       網頁版＝提示詞頁 vn_story 那幾包開著的條目（entriesOnly，不帶面板格式那格）。opt.preset:false 不帶（抽牌、年表那種短的）。
 //       生成期間設 __AURELIA_SUMMARIZING：狀態、記憶、人物檔案的抽取都查它，不擋的話會拿小劇場去抽、污染主線。
-//       回傳剝掉 <thinking>／<think> 的原文。opt：{ task, label, route, secondary, config, preset }
+//       opt.noChat：預設照帶，但條目裡抓這段聊天的巨集（{{lastUserMessage}} 那類）換成空的——不接主線的戲用（素顏企劃）。
+//         沒給＝照舊；記憶迴廊、地圖番外這種要接主線的別給。
+//       回傳剝掉 <thinking>／<think> 的原文。opt：{ task, label, route, secondary, config, preset, noChat }
 //   rules(opt)：劇本格式（VN 指令那一份）＋插圖規則；opt.scenes:false 不要插圖、opt.protocol 傳自己修過的那份指令。
 //   sceneRule(opt)：插圖規則（接了「插圖」那列生圖接口、劇情插圖沒關才給；畫面寫法照設置 → 圖片 → 插圖那格的規範）。
 //   content(raw)：抓 <content>…</content>；收尾被截掉就補上（尾端摘要那塊剝掉）；沒有回 ''（不包垃圾、免得黑屏）。
@@ -37,6 +39,7 @@
                     if (pre) msgs = [{ role: 'system', content: pre }].concat(msgs);
                 } catch (e) { console.warn('[SidePlay] 網頁版預設沒帶上', e); }
             } else cfg.usePresetPrompts = true;
+            if (opt.noChat) cfg.presetNoChat = true;
         }
         // 好幾通同時在寫（素顏企劃一週裡的小事件、背景寫的戲）：各自記「前一個值」的話，先寫完的那通 4 秒後把旗標放掉，
         //   還在寫的那通發 END 時就沒擋住，劇情播放器會把主線最新一樓當新劇本套上去。改成計數，最後一通收完才還原。
