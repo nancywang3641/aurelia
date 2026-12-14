@@ -2368,6 +2368,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
         // 每天跑完問一次：自動模式、這週還有額度、擲骰中了才挑一對寫（背景寫，不擋這週跑）
         onDay(d, rep) {
             const r = R(), T = this.trig();
+            if (win.OS_RAW_PLOT || window.OS_RAW_PLOT) return;   // 12-14 起團員之間的事併進每週主戲（兩人線、內鬨），跑一週不再另外擲骰寫小事件
             if (!this.week || this.week.left <= 0 || r.get().members.length < 2 || !T || T.cfg().mode !== 'auto') return;
             if (!T.check('day').ok) return;
             const pk = r.pairPick(d, this.week.used);
@@ -2745,8 +2746,8 @@ ${n < 2 ? '<p class="rawa-note">要兩個人以上才有「他們之間」。</p
   <div class="rawa-rel-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${pos.map(p => `<button type="button" class="rawa-rel-face" data-rel-face="${esc(p.m.id)}" data-x="${p.x}" data-y="${p.y}" title="${esc(p.m.name)}"><span class="rawa-pol-init">${esc(p.m.name.slice(-1))}</span><em>${esc(p.m.name)}</em></button>`).join('')}</div>
   <div class="rawa-rel-side">${detail}</div>
 </div>
-<div class="rawa-rel-foot"><span>跑一週時，一週最多</span><span class="rawa-seg is-mini" role="group" aria-label="一週最多幾場">${[0, 1, 2, 3].map(k => `<button type="button" data-rel-per="${k}" class="${cfg.perWeek === k ? 'is-on' : ''}">${k}</button>`).join('')}</span><span>場</span>
-<button type="button" class="rawa-ink${auto ? ' is-on' : ''}" data-rel-auto>${fa(auto ? 'fa-toggle-on' : 'fa-toggle-off')}${auto ? '自動發生' : '只在我按的時候'}</button>
+<div class="rawa-rel-foot">${(win.OS_RAW_PLOT || window.OS_RAW_PLOT) ? '<span>團員之間的事改在每週的主戲演（兩人線、內鬨）。</span>' : `<span>跑一週時，一週最多</span><span class="rawa-seg is-mini" role="group" aria-label="一週最多幾場">${[0, 1, 2, 3].map(k => `<button type="button" data-rel-per="${k}" class="${cfg.perWeek === k ? 'is-on' : ''}">${k}</button>`).join('')}</span><span>場</span>
+<button type="button" class="rawa-ink${auto ? ' is-on' : ''}" data-rel-auto>${fa(auto ? 'fa-toggle-on' : 'fa-toggle-off')}${auto ? '自動發生' : '只在我按的時候'}</button>`}
 ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-rel-fill${Pair.busy ? ' disabled' : ''}>${fa('fa-clock-rotate-left')}照這 ${st.week} 週補上關係（1 通）</button>` : ''}</div>`}`, { wide: true, cls: 'is-obj is-folder is-rel' });
         ui.relOn = true;
         body.querySelectorAll('[data-rel-face]').forEach(b => { b.style.left = b.dataset.x + '%'; b.style.top = b.dataset.y + '%'; });
@@ -3440,6 +3441,6 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         else if (Later.chain) { Later.chain = false; if (Later.list.length) setTimeout(() => { if (root && !ui.running) Later.playNext(); }, 700); }   // 剛演完一場、還有排著的就接著演
     }
 
-    win.OS_RAW_UI = { launch, close, addTool, _hairs: Hairs, _looks: Looks };   // _hairs、_looks：測試用（讀檔時舊格式的修整怎麼換、眼睛那格）
+    win.OS_RAW_UI = { launch, close, addTool, _hairs: Hairs, _looks: Looks, _setManual: (v) => { ui.manual = !!v; if (root) renderAll(); } };   // _setManual：測試直接排好課表時，跳過週一方針那層   // _hairs、_looks：測試用（讀檔時舊格式的修整怎麼換、眼睛那格）
     window.OS_RAW_UI = win.OS_RAW_UI;
 })();
