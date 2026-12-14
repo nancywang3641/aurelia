@@ -13,7 +13,8 @@
    兩種演法（decide 決定）：
    - 完整版：真正第一次來的人（沒有 SEEN_KEY，也沒有自己講過話的大廳存檔；查存檔逾時＝當老玩家）。
      一打開就是行李箱 → 出發 → 穿梭（TRAV 秒）→ 壞掉＋撕開空間（core/aurelia_gate_rift.js）→ 雨夜 → 全黑 → 掉進 404 房
-     （VoidTerminal.enter404Room，不播 404 那支開場片、柴郡先不講話）。大廳設置「重看開場」也演完整版，但播完回原地。
+     （VoidTerminal.enter404Room，不播 404 那支開場片、柴郡先不講話）→ 開場收掉後接新玩家的橋接劇本（core/void/lobby_intro.js，
+     LobbyIntro.play；略過開場也接，劇本自己有略過）。大廳設置「重看開場」也演完整版，但播完回原地、不接劇本。
    - 一般版：其他人。連線入口 → 行李箱 → 抵達，跟以前一樣；連線衝刺時偶爾（MINI_ODDS）打嗝三下（rift 的 mini）。 */
 (function () {
 'use strict';
@@ -127,6 +128,15 @@ function finish(result) {
     setTimeout(() => { if (root === r) teardown(); }, 950);
     const done = resolveDone; resolveDone = null;
     if (done) done(result || { skipped: true });
+    // 掉進 404 的那一次：開場收掉後演橋接劇本；挑了「到了先開造型店」的，劇本演完才開
+    if (result && result.landed404) {
+        const wantDress = C.wantDress;
+        setTimeout(() => {
+            const LI = win.LobbyIntro || window.LobbyIntro;
+            const run = (LI && LI.play) ? LI.play() : Promise.resolve();
+            run.catch(() => {}).then(() => { if (wantDress) setTimeout(openDress, 400); });
+        }, 1000);
+    }
 }
 function fitHz() { if (root) root.style.setProperty('--ag-hz', Math.round(win.innerHeight * HZ) + 'px'); }
 let _tt = 0;
@@ -452,7 +462,7 @@ function land() {
     if (prep) { const p = prep; prep = null; p.close(900); }
     later(() => { if (M.land) goto404(); }, 750);
     later(() => {
-        const wantDress = C.wantDress;
+        const wantDress = C.wantDress && !M.land;   // 掉進 404 的那次等橋接劇本演完才開（finish 裡）
         finish({ name: C.name.trim(), host: C.host, firstRun: true, landed404: M.land });
         if (wantDress) setTimeout(openDress, 1400);
     }, 750 + 900);

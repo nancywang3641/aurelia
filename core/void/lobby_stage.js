@@ -3679,6 +3679,7 @@
         _S: S,
         _b: {   // 🔌 拆檔橋：子模組專用（lobby_theater.js…），外部腳本別戳
             S,
+            ASSET,   // 管理員立繪那幾張（lobby_intro.js 的橋接劇本照說話的人換立繪）
             stageHidden: _stageHidden,   // 舞台被蓋住（劇情、app、切到別頁）：lobby_ember.js 的小人那層跟著睡
             get CFG() { return CFG; },   // CFG 會整顆換（_loadCfg），必須走 getter
             get MAP_W() { return MAP_W; }, get MAP_H() { return MAP_H; }, SCENES, SCENE_HEADER,   // getter：現在這間的地圖大小

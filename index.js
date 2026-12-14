@@ -130,6 +130,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_canvas', path: _AURELIA_EXT_BASE + '/core/void/canvas.js', key: 'voidCanvas' },
     { name: 'void_lobby_stage', path: _AURELIA_EXT_BASE + '/core/void/lobby_stage.js', key: 'voidLobbyStage' },
     { name: 'void_lobby_wrist', path: _AURELIA_EXT_BASE + '/core/void/lobby_wrist.js', key: 'voidLobbyWrist' },   // ⌚ 城市 ID 手環（舞台建好時由 lobby_stage 叫 mount；比舞台晚載就自己補掛）
+    { name: 'void_lobby_intro', path: _AURELIA_EXT_BASE + '/core/void/lobby_intro.js', key: 'voidLobbyIntro' },   // 🎬 新玩家第一次進場的橋接劇本（開場落進 404 後由 aurelia_gate 叫；要在 lobby_stage、lobby_wrist 後面）
     { name: 'void_lobby_loom', path: _AURELIA_EXT_BASE + '/core/void/lobby_loom.js', key: 'voidLobbyLoom' },   // 🎩 帽匠工坊的造物儀會動（環轉、小卡繞圈；lobby_stage 掛造物儀時叫它）
     { name: 'void_lobby_theater', path: _AURELIA_EXT_BASE + '/core/void/lobby_theater.js', key: 'voidLobbyTheater' },   // 🎭 小劇場（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_dress', path: _AURELIA_EXT_BASE + '/core/void/lobby_dress.js', key: 'voidLobbyDress' },   // 👗 裝扮室/右鍵選單/對話紀錄窗（拆自 lobby_stage，靠 _b 橋，必須排它後面）
@@ -568,6 +569,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/core/void/lobby.css');
         await loadCSS(_AURELIA_EXT_BASE + '/core/void/lobby_stage.css');
         await loadCSS(_AURELIA_EXT_BASE + '/core/void/lobby_wrist.css');
+        await loadCSS(_AURELIA_EXT_BASE + '/css/lobby_intro.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/phone_shell.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/app_store.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/lobby_memory.css');   // 🍸 紫薇的記憶迴廊

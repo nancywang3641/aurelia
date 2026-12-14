@@ -1,0 +1,82 @@
+/* 新玩家第一次進場的橋接劇本（core/void/lobby_intro.js）。
+   .li-catch＝蓋在大廳上的透明點擊層：底下的對話框、立繪、手環照大廳原本的樣子，只是點不到。 */
+.li-catch {
+    position: absolute; inset: 0; z-index: 9000;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+/* 演的時候大廳的輸入列、收起鈕、聊天浮鈕都先藏起來（這段不能打字） */
+.lobby-left.li-on .void-chat-input-row,
+.lobby-left.li-on .lstage-dlg-fold,
+.lobby-left.li-on .lstage-chat-fab { visibility: hidden !important; }
+/* 手環：柴郡講到最後一句才出現 */
+.lobby-left.li-noband .lw-wrist { opacity: 0 !important; pointer-events: none !important; }
+.lobby-left.li-bandin .lw-orb { animation: li-band-in 1.1s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes li-band-in {
+    0% { opacity: 0; transform: scale(.4); filter: brightness(3) blur(4px); }
+    55% { opacity: 1; transform: scale(1.12); filter: brightness(1.6) blur(0); }
+    100% { opacity: 1; transform: scale(1); filter: none; }
+}
+/* 只剩聲音的那幾句：立繪收起來 */
+.lstage-talk-portrait.li-gone { opacity: 0 !important; transition: opacity .3s; }
+
+/* 右上略過：跟開場那顆同一個樣子 */
+.li-skip {
+    position: absolute; top: 14px; right: 16px; z-index: 3;
+    padding: 6px 16px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .55);
+    background: rgba(20, 28, 48, .42); color: #fff;
+    font: 600 13px/1.2 "Noto Sans TC", sans-serif; letter-spacing: .12em;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    cursor: pointer;
+}
+.li-skip:hover { background: rgba(20, 28, 48, .62); }
+
+/* 亮起來的圈：手環那顆會一直呼吸；世界門、書咖、404 亮一下 */
+.li-rings { position: absolute; inset: 0; pointer-events: none; }
+.li-ring {
+    position: absolute; border-radius: 18px;
+    border: 2px solid #f4d58a;
+    box-shadow: 0 0 0 4px rgba(244, 213, 138, .25), 0 0 26px 6px rgba(244, 213, 138, .55);
+    animation: li-ring-in .45s ease-out both;
+}
+.li-ring-orb { border-radius: 50%; animation: li-ring-in .45s ease-out both, li-breathe 1.4s ease-in-out .45s infinite; }
+.li-ring-404 { border-color: #3dff7a; box-shadow: 0 0 0 4px rgba(61, 255, 122, .25), 0 0 26px 6px rgba(61, 255, 122, .5); }
+.li-ring > span {
+    position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+    padding: 3px 12px; border-radius: 999px; white-space: nowrap;
+    background: rgba(20, 28, 48, .78); color: #fff4d6;
+    font: 600 13px/1.3 "Noto Sans TC", sans-serif; letter-spacing: .1em;
+}
+@keyframes li-ring-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
+@keyframes li-breathe { 50% { box-shadow: 0 0 0 9px rgba(244, 213, 138, .12), 0 0 34px 10px rgba(244, 213, 138, .7); } }
+
+/* 手環展開後的小提示 */
+.li-hint {
+    position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
+    padding: 6px 16px; border-radius: 999px;
+    background: rgba(20, 28, 48, .7); color: #fff;
+    font: 500 13px/1.3 "Noto Sans TC", sans-serif; letter-spacing: .08em;
+    pointer-events: none; animation: li-ring-in .4s ease-out both;
+}
+
+/* 最後一句：像字幕放在畫面下方 */
+.li-sub {
+    position: absolute; left: 50%; bottom: 9%; transform: translate(-50%, 8px);
+    width: min(860px, 88%); text-align: center;
+    color: #fff; opacity: 0; transition: opacity .5s, transform .5s;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 14px rgba(0, 0, 0, .75);
+    pointer-events: none;
+}
+.li-sub.show { opacity: 1; transform: translate(-50%, 0); }
+.li-sub b { display: block; margin-bottom: 6px; color: #7dffa8; font: 600 13px/1 "Noto Sans TC", sans-serif; letter-spacing: .3em; }
+.li-sub span { font: 500 clamp(16px, 2.1vw, 21px)/1.6 "Noto Serif TC", "Noto Sans TC", serif; letter-spacing: .06em; }
+.li-catch.li-last::after {   /* 字幕那一下畫面下緣壓暗一點，白字才看得清 */
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34%;
+    background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent);
+    pointer-events: none; z-index: -1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lobby-left.li-bandin .lw-orb, .li-ring, .li-ring-orb, .li-hint { animation: none; }
+    .li-sub { transition: none; }
+}

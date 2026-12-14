@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION = 1780;                       // ← 每次部署 +1
+const CACHE_VERSION = 1781;                       // ← 每次部署 +1
 const CACHE_NAME    = `aurelia-shell-v${CACHE_VERSION}`;
 
 // App Shell 核心資源（用於離線備援）
@@ -20,6 +20,7 @@ const SHELL_ASSETS = [
     './core/void/lobby.css',
     './core/void/lobby_stage.css',
     './core/void/lobby_wrist.css',
+    './css/lobby_intro.css',
     // css/ 模組樣式（從各 JS 抽離後的集中區）
     //   🚨 index.html 新加 <link> 這裡也要加一列（10-19 對帳補了 13 支：手機殼、應用商城、主題、日誌、VN 特效…）
     './css/phone_shell.css',
