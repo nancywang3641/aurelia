@@ -196,7 +196,7 @@
         '[data-home="out"]', '[data-home="show"]', '[data-sign]', '[data-sign-p]', '[data-hire-p]', '[data-job-take]', '[data-job-push]', '[data-job-aud]', '[data-meet]', '[data-ask]',
         '[data-brush]', '[data-block]', '[data-place]', '[data-grid]', '[data-mid]', '[data-day]', '[data-hair-make]', '[data-hair-do]', '[data-hair-adj]', '[data-hair-edit]',
         '[data-cc-set]', '[data-proj-kind]', '[data-proj-m]', '[data-show-ch]', '[data-show-center]', '[data-rel-now]', '[data-style]', '[data-team]', '[data-tier]', '[data-ev]',
-        '[data-xtool]', '[data-cand-photo]', '[data-run]', 'input', 'select', 'textarea', '[contenteditable="true"]'].join(', ');
+        '[data-xtool]', '[data-cand-photo]', '[data-run]', '[data-plan]', '[data-pick]', '[data-act="plan-go"]', '[data-act="plan-manual"]', 'input', 'select', 'textarea', '[contenteditable="true"]'].join(', ');
     const RAW_SUB = '.rsd, .rrl-host, .rmb, .rmv';   // 錄音室、做實體 CD、MV 走位、MV
     const RAW_SUB_NAV = '[class*="close"], [class*="back"], [class*="home"], [data-act="sheet-close"], .pcs-ro-local';
 

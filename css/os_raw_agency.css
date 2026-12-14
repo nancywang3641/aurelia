@@ -1155,6 +1155,57 @@
 /* 電腦寬：夾板內容比窗高時（人多、窗矮）只有中間那段捲，課表的「開始這週」、跑一週的「暫停／快轉」黏在夾板底邊（-18px＝夾板的下內距） */
 @container (min-width: 761px) { .rawa-board-in > .rawa-tm-foot, .rawa-run-foot { position: sticky; bottom: -18px; z-index: 3; padding-bottom: 12px; background: var(--rawa-paper); box-shadow: 0 -12px 12px -12px #4a293d40; } }
 
+/* 週一方針（12-14）：課表第一層。左四張方針、右通告勾選＋自動排好的小表；底下手排課表／開始這週 */
+.rawa-pl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
+.rawa-pl-l, .rawa-pl-r { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rawa-pl-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rawa-pl-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #d9c3ae; background: #fffaf3; color: var(--rawa-paper-ink); font: inherit; text-align: left; cursor: pointer; }
+.rawa-pl-card b { display: flex; align-items: center; gap: 8px; font-family: var(--rawa-serif); font-size: 19px; letter-spacing: .06em; }
+.rawa-pl-card b i { font-size: 18px; color: #8e2c40; }
+.rawa-pl-card > span { font-size: 13px; color: var(--rawa-paper-sub); }
+.rawa-pl-card ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; color: #5b4a55; }
+.rawa-pl-card li::before { content: "＋ "; color: #2e6a60; }
+.rawa-pl-card li.is-cost::before { content: "－ "; color: #b4475a; }
+.rawa-pl-card.is-on { border-color: #8e2c40; background: #fff3ea; box-shadow: 0 0 0 3px #a3243f22; }
+.rawa-pl-card.is-on::after { content: "\f00c"; position: absolute; right: 10px; top: 10px; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #8e2c40; color: #fff; font: 900 12px "Font Awesome 6 Free"; }
+.rawa-pl-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff3ea; border: 1px dashed #8e2c4066; font-size: 14px; color: #8e2c40; }
+.rawa-pl-hint i { margin-right: 6px; }
+.rawa-pl-h { display: flex; align-items: baseline; gap: 10px; margin: 0; font-family: var(--rawa-serif); font-size: 16px; letter-spacing: .12em; color: #8e2c40; }
+.rawa-pl-h em { margin-left: auto; font-style: normal; font-family: var(--rawa-type); font-size: 12px; letter-spacing: .04em; color: var(--rawa-paper-sub); }
+.rawa-pl-jobs { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; border-top: 1px solid #ddc9b6; }
+.rawa-pl-job { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; padding: 6px 8px; border: 0; border-bottom: 1px solid #ddc9b6; background: transparent; color: var(--rawa-paper-ink); font: inherit; text-align: left; cursor: pointer; }
+.rawa-pl-job:disabled { cursor: default; }
+.rawa-pl-job:disabled:not(.is-lock):not(.is-on) { opacity: .5; }
+.rawa-pl-cb { width: 22px; height: 22px; border: 1.5px solid #b79a86; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; }
+.rawa-pl-job.is-on .rawa-pl-cb { background: #8e2c40; border-color: #8e2c40; }
+.rawa-pl-job.is-lock .rawa-pl-cb { background: #7a5a6a; border-color: #7a5a6a; }
+.rawa-pl-pic { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #6b2c45; color: #f6d8c0; }
+.rawa-pl-tt { min-width: 0; }
+.rawa-pl-tt b { display: block; font-family: var(--rawa-serif); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-pl-tt small { display: block; font-size: 12px; color: var(--rawa-paper-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-pl-tag { padding: 1px 8px; border-radius: 10px; border: 1px solid #c9a99a; font-size: 12px; color: #7d5c62; white-space: nowrap; }
+.rawa-pl-tag.is-red { border-color: #8e2c40; color: #8e2c40; }
+.rawa-pl-empty { margin: 10px 0; font-size: 14px; color: var(--rawa-paper-sub); }
+.rawa-pl-table { display: grid; gap: 4px; padding-top: 4px; border-top: 2px dashed #d7bfa9; }
+.rawa-pl-row { display: grid; grid-template-columns: 72px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 12px; }
+.rawa-pl-row b { font-family: var(--rawa-serif); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-pl-row span { padding: 4px 0; border-radius: 4px; text-align: center; background: #efe2d2; color: #5b4a55; white-space: nowrap; overflow: hidden; }
+.rawa-pl-row span.is-job { background: #a3243f1f; color: #8e2c40; }
+.rawa-pl-row span.is-rest { background: #5f9e9226; color: #2e6a60; }
+.rawa-pl-row span.is-demo { background: #e9c97a44; color: #7a5a1c; }
+.rawa-pl-row.is-head span { background: none; color: var(--rawa-paper-sub); }
+.rawa-pl-gap { flex: 1 1 auto; }
+@container (max-width: 1000px) { .rawa-pl { grid-template-columns: minmax(0, 1fr); } .rawa-pl-jobs { max-height: none; } }
+@container (max-width: 760px) {
+    .rawa-board-in > .rawa-pl + .rawa-tm-foot { position: sticky; bottom: 0; z-index: 3; flex-wrap: nowrap; margin-top: 0; padding: 10px 0; background: var(--rawa-paper); box-shadow: 0 -12px 12px -12px #4a293d40; }   /* 手機：方針頁往下捲時「開始這週」一直在底下 */
+    .rawa-board-in > .rawa-pl + .rawa-tm-foot .rawa-go-btn { min-width: 0; min-height: 48px; padding: 6px 22px; font-size: 19px; }
+    .rawa-pl-card { padding: 10px; }
+    .rawa-pl-card b { font-size: 17px; }
+    .rawa-pl-card ul { font-size: 12px; }
+    .rawa-pl-row { grid-template-columns: 52px repeat(6, minmax(0, 1fr)); font-size: 11px; }
+    .rawa-pl-row b { font-size: 12px; }
+}
+
 /* 開始這週：一排小窗，中上大字週幾，一到六一格一格亮過去 */
 .rawa-run { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
 .rawa-run-day { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 0; font-family: var(--rawa-serif); font-size: 46px; line-height: 1.1; color: var(--rawa-paper-ink); }
