@@ -1,5 +1,5 @@
 // 城市 ID 手環：大廳走路模式左下（電腦）／底列正中間（手機）那一顆。
-//   點開＝手環投影出一面螢幕：電腦是往兩邊翻開的弧形平板、手機是一支直的手機螢幕（Daily/Arc.html 小樣）。
+//   點開＝手環投影出一面螢幕：電腦是往兩邊翻開的雙頁平板、手機是一支直的手機螢幕（排法照 Daily/Arc.html 小樣，長相照視差底白藍皮）。
 //   左頁日常捷徑（素顏企劃，可自己挑）＋狀態檔案（手機另有應用），右頁地點（一點就移動過去，取代以前的快轉地圖），最底下一條世界頻道。
 //   手環圖照 Daily/Compact.html；每一顆都只叫既有入口，不另做功能：
 //     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝showOsApp('avs')、地點＝LobbyPlaces.list()（同一份地點清單）、
@@ -16,7 +16,7 @@
     const SEEN_KEY = 'aurelia_wrist_feed_seen';    // 頻道看到哪一條（最後一條的 tag|text）
     const FEED_KEY = 'lobby_feed_log';             // VoidTerminal 的世界頻道紀錄（只讀）
     const ITEMS = [
-        { id: 'raw',  name: '素顏企劃', icon: 'fa-star', card: 'linear-gradient(110deg,#4c3341f0 25%,#6f385461)', open: () => win.AureliaControlCenter?.launchGameApp?.('raw') },
+        { id: 'raw',  name: '素顏企劃', icon: 'fa-star', card: 'linear-gradient(110deg,#4c3341f0 25%,#6f385461)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/shadows.webp) right 46% / 148% auto no-repeat, url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/stage.webp) center / cover no-repeat', open: () => win.AureliaControlCenter?.launchGameApp?.('raw') },
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
@@ -52,20 +52,8 @@
         });
     }
     const ART = '<svg viewBox="0 0 100 94" aria-hidden="true"><defs><linearGradient id="lw-metal" x2=".9" y2=".5"><stop stop-color="#93816b"/><stop offset=".19" stop-color="#fff6dc"/><stop offset=".53" stop-color="#fefdfb"/><stop offset=".86" stop-color="#c7d6e0"/><stop offset="1" stop-color="#8591a1"/></linearGradient><radialGradient id="lw-glass" fx=".28" fy=".1"><stop stop-color="#5992a7"/><stop offset=".68" stop-color="#23364e"/><stop offset="1" stop-color="#0c223a"/></radialGradient><radialGradient id="lw-light"><stop stop-color="#8fffff"/><stop offset="1" stop-color="#98edff" stop-opacity="0"/></radialGradient><linearGradient id="lw-blk" x2=".9" y2=".5"><stop stop-color="#050807"/><stop offset=".22" stop-color="#3a423e"/><stop offset=".5" stop-color="#121614"/><stop offset=".8" stop-color="#2c3430"/><stop offset="1" stop-color="#040605"/></linearGradient><radialGradient id="lw-glass4" fx=".3" fy=".2"><stop stop-color="#0f4a1e"/><stop offset=".7" stop-color="#03160a"/><stop offset="1" stop-color="#010803"/></radialGradient><radialGradient id="lw-light4"><stop stop-color="#00ff41" stop-opacity=".55"/><stop offset="1" stop-color="#00ff41" stop-opacity="0"/></radialGradient><radialGradient id="lw-iris" fx=".5" fy=".45"><stop stop-color="#eaff6a"/><stop offset=".55" stop-color="#5dff5a"/><stop offset="1" stop-color="#0d9b33"/></radialGradient></defs><g class="lw-rain"><g class="lw-col"><text y="0">1</text><text y="9">ｱ</text><text y="18">0</text><text y="27">ﾈ</text></g><g class="lw-col"><text y="0">0</text><text y="9">ｺ</text><text y="18">1</text><text y="27">4</text></g><g class="lw-col"><text y="0">ﾈ</text><text y="9">0</text><text y="18">ｱ</text><text y="27">1</text></g><g class="lw-col"><text y="0">4</text><text y="9">ﾁ</text><text y="18">0</text><text y="27">ｦ</text></g><g class="lw-col"><text y="0">1</text><text y="9">ｦ</text><text y="18">0</text><text y="27">ﾂ</text></g><g class="lw-col"><text y="0">ｱ</text><text y="9">0</text><text y="18">4</text><text y="27">ﾈ</text></g></g><g transform="rotate(-24 50 46)"><ellipse class="lw-sh" cx="50" cy="42" rx="41" ry="27" fill="none" stroke="#53483f" stroke-width="10"/><ellipse class="lw-ms" cx="50" cy="37" rx="41" ry="25" fill="none" stroke="url(#lw-metal)" stroke-width="7"/><path class="lw-mf" d="M6 35Q10 58 50 58Q90 58 94 35V52C91 91 10 91 6 52Z" fill="url(#lw-metal)" stroke="#fcf1d7" stroke-width="1.5"/><path class="lw-c1" d="M8 49Q14 69 50 69T92 49" fill="none" stroke="#ad8549" stroke-width="3"/><path class="lw-c2" d="M10 48Q15 66 50 66T90 48" fill="none" stroke="#fffff3" stroke-width="2"/></g><circle class="lw-halo" cx="51" cy="57" r="55" fill="url(#lw-light)"/><circle class="lw-mf" cx="51" cy="57" r="25" fill="url(#lw-metal)" stroke="#fff5da" stroke-width="2"/><circle class="lw-gl" cx="51" cy="57" r="21" fill="url(#lw-glass)" stroke="#ba945c" stroke-width="2"/><circle class="lw-pulse" cx="51" cy="57" r="17" fill="none" stroke="#96efff" stroke-dasharray="36 6 4 8" stroke-width="1.6"/><g transform="rotate(-24 51 57)"><g class="lw-star"><path d="M51 44 Q53 55 62 57Q53 59 51 70Q49 59 40 57Q49 55 51 44" fill="#fff7d6"/><circle cx="60" cy="48" r="2" fill="white"/></g><g class="lw-cat"><path d="M37 57Q51 44 65 57Q51 70 37 57Z" fill="url(#lw-iris)"/><path d="M51 46.5Q54.6 57 51 67.5Q47.4 57 51 46.5Z" fill="#020a04"/><circle cx="55.5" cy="52.5" r="1.6" fill="#f4ffe9"/></g></g><g class="lw-frags"><path class="lw-frag" d="M0 0L5 1L2 5Z"/><path class="lw-frag" d="M0 0L4 0L4 4L0 4Z"/><path class="lw-frag" d="M0 0L6 2L1 4Z"/><path class="lw-frag" d="M0 0L3 0L3 3L0 3Z"/><path class="lw-frag" d="M0 0L5 3L0 5Z"/></g></svg>';
-    // 展開的螢幕（阿洛 Daily/Arc.html 小樣搬）：電腦＝往兩邊翻開的弧形平板（兩片 SVG 外殼＋中間轉軸），從手環投影出來；
+    // 展開的螢幕（阿洛 Daily/Arc.html 小樣的排法）：電腦＝往兩邊翻開的雙頁平板（兩片直角圓邊＋中間轉軸），從手環投影出來；
     //   手機只能直拿＝一支直的手機螢幕從手環往上投出來。左頁（手機是上半）日常，右頁（下半）地點，最底下世界頻道那條。
-    function shell(side) {
-        const l = side === 'l', g = 'lw-sg' + side;
-        const d = l ? 'M38 6 Q135 30 222 26 L222 403 Q135 399 38 423 Q6 429 6 392 Q-3 216 6 37 Q6 0 38 6Z'
-                    : 'M4 26 Q174 34 310 6 Q342 1 342 36 Q352 215 342 393 Q342 428 310 423 Q174 395 4 403Z';
-        return '<svg class="lw-shell" viewBox="0 0 ' + (l ? 226 : 348) + ' 429" preserveAspectRatio="none" aria-hidden="true"><defs>'
-            + '<linearGradient id="' + g + '" x2=".8" y2="1"><stop stop-color="#4c7284"/><stop offset=".31" stop-color="#243f58"/><stop offset=".67" stop-color="#15283e"/><stop offset="1" stop-color="#244959"/></linearGradient>'
-            + '<linearGradient id="' + g + 'm"><stop stop-color="#ffffed"/><stop offset=".18" stop-color="#829cac"/><stop offset=".6" stop-color="#ebffff"/><stop offset=".95" stop-color="#869bac"/><stop offset="1" stop-color="#e9ffff"/></linearGradient></defs>'
-            + '<path class="lw-sb" d="' + d + '" fill="#354859" stroke="#566f84" stroke-width="6" transform="translate(0 4)"/>'
-            + '<path class="lw-sf" d="' + d + '" fill="url(#' + g + ')" fill-opacity=".965" stroke="url(#' + g + 'm)" stroke-width="5"/>'
-            + '<path class="lw-si" d="' + d + '" fill="none" stroke="#b1fcff" opacity=".58" stroke-width="1" transform="translate(4 5) scale(.974 .977)"/>'
-            + '<rect class="lw-sn" x="' + (l ? 85 : 143) + '" y="31" width="56" height="7" rx="4" fill="#0c1e30"/><circle class="lw-sd" cx="' + (l ? 135 : 193) + '" cy="34.4" r="1.8" fill="#62f9fa"/></svg>';
-    }
     const fa = (ic) => '<i class="fa-solid ' + ic + '" aria-hidden="true"></i>';
     const PHONE = matchMedia('(max-width:760px)');
     let left = null, wrist = null, opened = false;
@@ -93,17 +81,18 @@
         if (!wrist) return;
         cancelAnimationFrame(raf); prog = 0; geo = null;
         const phone = PHONE.matches, pick = chosen(), pls = places();
-        const head = (en, zh, tail) => '<header class="lw-hd"><b><small>' + en + '</small>' + zh + '</b>' + (tail || '') + '</header>';
+        const ttl = (zh, en) => win.PxBase?.title ? win.PxBase.title(zh, en) : '<span class="pxb-ttl"><b>' + zh + '</b><small>' + en + '</small></span>';
+        const head = (en, zh, tail) => '<header class="lw-hd">' + ttl(zh, en) + (tail || '') + '</header>';
         const pen = '<button type="button" class="lw-hb lw-pen" aria-label="編輯日常" title="編輯日常">' + fa('fa-pen') + '</button>';
         const x = '<button type="button" class="lw-hb lw-x" aria-label="收起手環" title="收起">×</button>';
         wrist.innerHTML = '<canvas class="lw-rays" aria-hidden="true"></canvas>'
-            + '<div class="lw-dev ' + (phone ? 'is-one' : 'is-duo') + '">'
+            + '<div class="lw-dev pxb-win pxb-lobby ' + (phone ? 'is-one' : 'is-duo') + '">'
             + (phone
-                ? '<div class="lw-leaf lw-one"><div class="lw-in">' + head('DAILY', '我的日常', '<span class="lw-hbs">' + pen + x + '</span>') + '<div class="lw-daily"></div><div class="lw-row2"></div>'
-                    + head('PARALLAX', '前往地點') + '<div class="lw-pgrid"></div></div></div>'
-                : '<div class="lw-leaf lw-l">' + shell('l') + '<div class="lw-in">' + head('DAILY', '我的日常', pen) + '<div class="lw-daily"></div><div class="lw-row2"></div></div></div>'
+                ? '<div class="lw-leaf lw-one"><div class="lw-in">' + head('Daily', '我的日常', '<span class="lw-hbs">' + pen + x + '</span>') + '<div class="lw-daily"></div><div class="lw-row2"></div>'
+                    + head('Parallax', '前往地點') + '<div class="lw-pgrid"></div></div></div>'
+                : '<div class="lw-leaf lw-l"><div class="lw-in">' + head('Daily', '我的日常', pen) + '<div class="lw-daily"></div><div class="lw-row2"></div></div></div>'
                     + '<div class="lw-hinge"></div>'
-                    + '<div class="lw-leaf lw-r">' + shell('r') + '<div class="lw-in">' + head('PARALLAX', '前往地點', x) + '<div class="lw-pgrid"></div></div></div>')
+                    + '<div class="lw-leaf lw-r"><div class="lw-in">' + head('Parallax', '前往地點', x) + '<div class="lw-pgrid"></div></div></div>')
             + '</div><button type="button" class="lw-orb" aria-label="城市 ID 手環" title="城市 ID 手環" aria-expanded="false">' + ART + '</button>';
         wrist.querySelector('.lw-orb').addEventListener('click', (e) => { e.stopPropagation(); setOpen(!opened); });
         wrist.querySelector('.lw-pen').addEventListener('click', (e) => { e.stopPropagation(); setOpen(false); openPicker(); });
@@ -113,14 +102,14 @@
         const items = ITEMS.filter(i => pick.includes(i.id));
         items.forEach(i => {
             const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(i.open));
-            b.dataset.k = i.id; b.style.setProperty('--card', i.card);
+            b.dataset.k = i.id; b.style.setProperty('--card', i.card); if (i.bg) b.style.setProperty('--pic', i.bg);   // 卡片底是那個地方的圖＋一層色（照 Arc 小樣；素顏企劃＝選團那頁的剪影疊舞台）
             daily.appendChild(b);
         });
         if (!items.length) daily.innerHTML = '<p class="lw-none">還沒放日常，按右上的筆挑</p>';
         const row2 = wrist.querySelector('.lw-row2');
-        const st = btn('lw-state', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs')));
+        const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs')));
         st.dataset.k = 'state'; row2.appendChild(st);
-        if (phone) { const ap = btn('lw-state', fa('fa-mobile-screen') + '<span>應用</span>', '應用', () => go(() => document.getElementById('lb-dock-apps')?.click())); ap.dataset.k = 'app'; row2.appendChild(ap); }
+        if (phone) { const ap = btn('lw-state pxb-btn', fa('fa-mobile-screen') + '<span>應用</span>', '應用', () => go(() => document.getElementById('lb-dock-apps')?.click())); ap.dataset.k = 'app'; row2.appendChild(ap); }
         // 地點：兩欄，放不下在格子裡自己捲（整個螢幕不捲）
         _plSig = pls.map(p => p.id).join(',');
         const grid = wrist.querySelector('.lw-pgrid');
@@ -179,6 +168,9 @@
         }
         return G;
     }
+    // 射線的顏色跟視差底：大廳＝軸藍＋亮金帶頭（白底上用一般疊色），404＝綠（黑底上用加亮）
+    const RAY = { lobby: { a: '95,132,196', n: '127,166,230', op: 'source-over' }, v404: { a: '31,191,85', n: '0,255,65', op: 'lighter' } };
+    const LIT = '#f4c06a';
     function render(p) {
         const G = geo; if (!G) return;
         const t = clamp((p - .105) / .895), v = t * t * (2.65 - 1.65 * t), r = G.R * v;
@@ -190,59 +182,37 @@
         g.clearRect(0, 0, G.cw, G.ch);
         const rr = r * G.s;
         if (!bright || rr < 8) return;
-        g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = bright;
+        const C = in404() ? RAY.v404 : RAY.lobby, A = (o) => 'rgba(' + C.a + ',' + o + ')', N = (o) => 'rgba(' + C.n + ',' + o + ')';
+        g.save(); g.globalCompositeOperation = C.op; g.globalAlpha = bright;
         g.beginPath(); g.roundRect(G.clip[0], G.clip[1], G.clip[2], G.clip[3], 18); g.clip();
         g.translate(G.cx, G.cy);
         const lo = G.lo, hi = G.hi;
         const fan = g.createRadialGradient(0, 0, 0, 0, 0, rr);
-        fan.addColorStop(0, 'rgba(74,207,255,.2)'); fan.addColorStop(.62, 'rgba(69,187,246,.05)'); fan.addColorStop(.9, 'rgba(61,209,255,.11)'); fan.addColorStop(1, 'rgba(105,248,255,.5)');
+        fan.addColorStop(0, A(.12)); fan.addColorStop(.62, A(.03)); fan.addColorStop(.9, A(.07)); fan.addColorStop(1, N(.28));
         g.fillStyle = fan; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, rr, lo, hi); g.fill();
         for (let i = 0; i < 22; i++) {
             const a = lo + (hi - lo) * (i / 21), len = rr * (.92 + .08 * Math.cos(i * 7 + p * 6));
             g.beginPath(); g.moveTo(0, 0); g.lineTo(len * Math.cos(a), len * Math.sin(a));
-            g.lineWidth = i % 5 === 0 ? 1.4 : .6; g.strokeStyle = i % 5 === 0 ? 'rgba(147,244,255,.48)' : 'rgba(134,218,255,.19)'; g.stroke();
+            g.lineWidth = i % 5 === 0 ? 1.4 : .6; g.strokeStyle = i % 5 === 0 ? A(.45) : A(.17); g.stroke();
         }
-        for (const [d, w, c] of [[0, 12, '#3aafff38'], [0, 5, '#57e6ff80'], [0, 1.8, '#eeffff'], [-9, 1, '#9ef6ff99'], [-20, .75, '#6ad6f988']]) {
+        for (const [d, w, c] of [[0, 10, N(.16)], [0, 4, N(.34)], [0, 1.8, LIT], [-9, 1, A(.5)], [-20, .75, A(.35)]]) {
             if (rr + d < 1) continue;
             g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, rr + d, lo, hi); g.stroke();
         }
-        g.fillStyle = '#bbfaff';
+        g.fillStyle = A(.7);
         for (let i = 0; i < 50; i++) {
             const a = lo + (hi - lo) * ((i * .61803 + p * .06) % 1), rho = rr - 28 * ((i * .31 + t * 2) % 1), sz = i % 7 === 0 ? 2 : 1;
             g.fillRect(Math.cos(a) * rho, Math.sin(a) * rho, sz, sz);
         }
         g.restore();
     }
-    // 展開完留著一層淡淡的射線（投影的光還照在螢幕上）：只畫一次，不跑 rAF；收起時由 render 接手清掉
-    function hold() {
-        const G = geo, g = G?.ctx; if (!g) return;
-        g.clearRect(0, 0, G.cw, G.ch);
-        const rr = G.R * G.s, lo = G.lo, hi = G.hi;
-        g.save(); g.globalCompositeOperation = 'lighter';
-        g.beginPath(); g.roundRect(G.clip[0], G.clip[1], G.clip[2], G.clip[3], 18); g.clip();
-        g.translate(G.cx, G.cy);
-        const fan = g.createRadialGradient(0, 0, 0, 0, 0, rr);
-        fan.addColorStop(0, 'rgba(74,207,255,.13)'); fan.addColorStop(.55, 'rgba(69,187,246,.03)'); fan.addColorStop(1, 'rgba(61,209,255,.07)');
-        g.fillStyle = fan; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, rr, lo, hi); g.fill();
-        for (let i = 0; i < 22; i++) {
-            const a = lo + (hi - lo) * (i / 21), len = rr * (.92 + .08 * Math.cos(i * 7 + 6));
-            g.beginPath(); g.moveTo(0, 0); g.lineTo(len * Math.cos(a), len * Math.sin(a));
-            g.lineWidth = i % 5 === 0 ? 1.1 : .5; g.strokeStyle = i % 5 === 0 ? 'rgba(147,244,255,.32)' : 'rgba(134,218,255,.12)'; g.stroke();
-        }
-        g.fillStyle = 'rgba(187,250,255,.55)';
-        for (let i = 0; i < 26; i++) {
-            const a = lo + (hi - lo) * ((i * .61803) % 1), rho = rr * (.25 + .7 * ((i * .37) % 1));
-            g.fillRect(Math.cos(a) * rho, Math.sin(a) * rho, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
-        }
-        g.restore();
-    }
     function play(end) {
         cancelAnimationFrame(raf);
         if (!wrist) return;
-        if (end || !geo) geo = measure();
+        geo = measure();   // 每次開收都重量（開著時視窗可能變過大小）
         if (!geo) return;
         wrist.classList.remove('is-ready');
-        const finish = () => { wrist?.classList.toggle('is-ready', !!end); if (end) hold(); };
+        const finish = () => { wrist?.classList.toggle('is-ready', !!end); if (end && geo?.ctx) geo.ctx.clearRect(0, 0, geo.cw, geo.ch); };   // 展開完射線收掉，不擋螢幕
         if (fxOff()) { prog = end; render(prog); finish(); return; }
         const from = prog, span = (end ? 930 : 520) * Math.abs(end - from), at = performance.now();
         const frame = (now) => {
@@ -405,9 +375,6 @@
         }
         wrist?.remove(); wrist = null; left = null; opened = false;
     }
-    // 開著的時候視窗變大小：重量位置、重畫留著的射線（平常不聽）
-    let _rsT = 0;
-    window.addEventListener('resize', () => { if (!opened || prog < 1) return; clearTimeout(_rsT); _rsT = setTimeout(() => { if (opened && prog >= 1) { geo = measure(); hold(); } }, 150); });
     PHONE.addEventListener?.('change', () => { if (wrist) { opened = false; left?.classList.remove('lw-dial'); build(); } });
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !left?.querySelector('.lw-pick')) { setOpen(false); e.preventDefault(); } });

@@ -18,58 +18,73 @@
 .lw-wrist.is-open .lw-pulse { transform:rotate(135deg); }
 .lw-orb.is-new::before { content:""; position:absolute; right:8px; top:10px; width:15px; height:15px; border:2px solid #fff; border-radius:50%; background:#ea7754; z-index:2; }
 
-/* ── 展開的螢幕：平常藏著；投影途中（is-shown）看得到但不能點，投影完（is-ready）才能點 ── */
+/* ── 展開的螢幕：平常藏著；投影途中（is-shown）看得到但不能點，投影完（is-ready）才能點。
+   長相跟大廳的視差底（.pxb-win.pxb-lobby 白藍皮，css/aurelia_pxbase.css）：白玻璃、很淡的格線、標題左邊一根軸、
+   一般鈕細框＋節點、亮金只給「在這裡」和主要那顆。外形照 Arc 小樣（電腦兩頁弧形平板、手機直螢幕）。 ── */
 .lw-rays { position:absolute; pointer-events:none; z-index:2; }
-.lw-dev { position:absolute; visibility:hidden; pointer-events:none; color:#f5fbff; z-index:1; }
+.lw-wrist .lw-dev { position:absolute; visibility:hidden; pointer-events:none; color:var(--pxb-ink); z-index:1; }
 .lw-wrist.is-shown .lw-dev { visibility:visible; }
 .lw-wrist.is-ready .lw-dev { pointer-events:auto; }
-.lw-dev.is-duo { left:59px; bottom:24px; width:573px; height:429px; transform:scale(var(--ds, 1)); transform-origin:0 100%;
-  filter:drop-shadow(1px 13px 17px rgba(35,23,9,.28)); }
+.lw-wrist .lw-dev.is-duo { left:59px; bottom:24px; width:573px; height:429px; transform:scale(var(--ds, 1)); transform-origin:0 100%;
+  filter:drop-shadow(0 14px 22px rgba(31,58,104,.3)); }
 .lw-leaf { position:absolute; top:0; height:100%; isolation:isolate; }
-.lw-l { left:0; width:226px; }
-.lw-r { left:225px; width:348px; }
-.lw-shell { position:absolute; inset:0; width:100%; height:100%; z-index:-1; overflow:visible; }
-.lw-hinge { position:absolute; left:221px; width:9px; top:29px; bottom:29px; border-radius:6px; background:linear-gradient(90deg,#475867,#f4ffff,#8998ab,#182433,#6f8698);
-  box-shadow:0 2px 6px rgba(3,9,19,.47); }
-.lw-hinge::after { content:""; position:absolute; inset:30px 3px; border-radius:4px; background:linear-gradient(transparent,#99fffd,transparent); }
-.lw-in { position:absolute; inset:46px 21px 42px 23px; display:flex; flex-direction:column; }
-.lw-r .lw-in { inset:46px 24px 41px; }
-.lw-hd { display:flex; align-items:center; justify-content:space-between; height:45px; margin-bottom:12px; flex:none; }
-.lw-hd b { font-size:21px; letter-spacing:2px; font-weight:700; line-height:1.2; }
-.lw-hd small { display:block; color:#a2dce3; font:600 10px/1.2 Arial, sans-serif; letter-spacing:2.4px; margin-bottom:3px; }
+.lw-l { left:0; width:222px; }
+.lw-r { left:230px; width:343px; }
+/* 兩頁＝大廳工具窗那種白玻璃：直角圓邊 18（靠轉軸那邊 4）、很淡的 12px 格線、淡金屬邊；頂上一條小凹槽帶一顆亮金點 */
+.lw-l, .lw-r { background-color:#fff; background-image:linear-gradient(rgba(61,111,196,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(61,111,196,.06) 1px, transparent 1px), linear-gradient(178deg,#fff,#fbfcfe 55%,#f4f6fb);
+  background-size:12px 12px, 12px 12px, auto; box-shadow:inset 0 0 0 1px rgba(42,74,128,.16), 0 0 0 3px #e3eaf5, 0 0 0 4px #b9c7dc; }
+.lw-l { border-radius:18px 4px 4px 18px; }
+.lw-r { border-radius:4px 18px 18px 4px; }
+.lw-l::before, .lw-r::before { content:""; position:absolute; left:50%; top:14px; width:56px; height:6px; margin-left:-28px; border-radius:3px; background:#1f3a68; opacity:.85; }
+.lw-l::after, .lw-r::after { content:""; position:absolute; left:50%; top:15px; margin-left:22px; width:4px; height:4px; border-radius:50%; background:#f4c06a; box-shadow:0 0 5px #f4c06a; }
+.lw-hinge { position:absolute; left:222px; width:8px; top:29px; bottom:29px; border-radius:6px; background:linear-gradient(90deg,#b9c7dc,#ffffff,#d5deeb,#8fa3c2,#e8eef7);
+  box-shadow:0 2px 6px rgba(31,58,104,.25); }
+.lw-hinge::after { content:""; position:absolute; left:3px; right:3px; top:50%; height:7px; margin-top:-3.5px; border-radius:50%; background:var(--pxb-lit); box-shadow:0 0 8px 1px var(--pxb-lit); }
+.lw-in { position:absolute; inset:40px 18px 20px 20px; display:flex; flex-direction:column; }
+.lw-r .lw-in { inset:40px 20px 20px; }
+.lw-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; height:45px; margin-bottom:12px; flex:none; }
+.lw-hd .pxb-ttl b { font-size:19px; }
 .lw-hbs { display:flex; gap:6px; }
-.lw-wrist .lw-hb { width:38px; height:38px; flex:none; display:grid; place-items:center; padding:0; border:1px solid rgba(255,255,255,.2); border-radius:50%;
-  background:none; color:#d3eff6; font-size:15px; }
+.lw-wrist .lw-hb { width:38px; height:38px; flex:none; display:grid; place-items:center; padding:0; border:0; border-radius:10px;
+  background:none; box-shadow:inset 0 0 0 1px var(--pxb-line); color:var(--pxb-ink); font-size:14px; transition:box-shadow .15s, background .15s; }
 .lw-wrist .lw-hb.lw-x { font-size:22px; line-height:1; }
-.lw-wrist .lw-hb:hover { background:rgba(213,238,255,.13); border-color:#bffbff; }
+.lw-wrist .lw-hb:hover { box-shadow:inset 0 0 0 1px var(--pxb-axis); background:rgba(95,132,196,.08); }
 .lw-daily { display:grid; gap:7px; }
-.lw-wrist .lw-act { position:relative; height:62px; display:flex; align-items:center; gap:11px; padding:0 13px; border:1px solid rgba(255,255,255,.2); border-radius:12px;
-  background:var(--card, linear-gradient(110deg,#244a66f0 25%,#2d5f8261)); color:#fff; font-size:16px; font-weight:700; text-align:left;
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.13); text-shadow:0 1px 3px rgba(0,0,0,.5); overflow:hidden; }
-.lw-act > i { color:#fff4c9; font-size:17px; width:22px; text-align:center; }
-.lw-none { margin:4px 2px; color:#a9c6d6; font-size:13px; line-height:1.6; }
-.lw-row2 { display:flex; gap:8px; margin-top:11px; }
-.lw-wrist .lw-state { flex:1; height:48px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid rgba(140,218,233,.36); border-radius:12px;
-  background:rgba(117,202,255,.09); color:#b5f5ff; font-size:15px; font-weight:700; }
-.lw-wrist .lw-pgrid { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:43px; gap:5px 8px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
-  min-height:0; flex:1; align-content:start; }
-.lw-wrist .lw-pb { position:relative; display:flex; align-items:center; gap:8px; padding:0 6px 0 8px; height:43px; border:1px solid rgba(227,249,255,.09); border-radius:12px;
-  background:rgba(194,226,255,.05); color:#f5fbff; font-size:14px; font-weight:700; text-align:left; white-space:nowrap; }
+/* 日常＝那個地方的圖當底、上面一層斜的色（照阿洛 Arc 小樣的卡片），字和線稿圖示壓在色上 */
+.lw-wrist .lw-act { position:relative; height:62px; display:flex; align-items:center; gap:11px; padding:0 13px; border:1px solid rgba(255,255,255,.24); border-radius:12px;
+  background:var(--card, linear-gradient(110deg,#1f3a68f0 25%,#1f3a6861)), var(--pic, none), #3a2a33;
+  color:#fff; font:700 16px/1.2 "Noto Sans TC", sans-serif; letter-spacing:.06em; text-align:left; text-shadow:0 1px 3px rgba(0,0,0,.5);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.14), 0 4px 12px rgba(31,58,104,.2); overflow:hidden; transition:filter .15s, border-color .15s; }
+.lw-act > i { color:#fff4c9; font-size:18px; width:24px; text-align:center; }
+.lw-wrist .lw-act:hover { filter:brightness(1.15); border-color:#fff; }
+.lw-none { margin:4px 2px; color:var(--pxb-ink2); font-size:13px; line-height:1.6; }
+.lw-row2 { display:flex; gap:8px; margin-top:10px; }
+.lw-wrist .lw-state.pxb-btn { flex:1; min-height:44px; padding:6px 12px 6px 22px; background:rgba(255,255,255,.6); }
+.lw-state > i { color:var(--pxb-axis); font-size:14px; }
+/* 地點：兩欄細框鈕，左邊一張那裡的縮圖；所在地＝亮金節點＋「在這裡」 */
+.lw-wrist .lw-pgrid { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:43px; gap:6px 8px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  min-height:0; flex:1; align-content:start; padding:1px; }
+.lw-wrist .lw-pb { position:relative; display:flex; align-items:center; gap:8px; padding:0 8px 0 7px; height:43px; border:0; border-radius:10px;
+  background:rgba(255,255,255,.62); box-shadow:inset 0 0 0 1px var(--pxb-line); color:var(--pxb-ink); font:500 14px/1.2 "Noto Sans TC", sans-serif;
+  text-align:left; white-space:nowrap; transition:box-shadow .15s, background .15s; }
 .lw-pb span { overflow:hidden; text-overflow:ellipsis; }
-.lw-pi { width:28px; height:28px; flex:none; border-radius:9px; display:grid; place-items:center; background:var(--pic, none) center / cover no-repeat, rgba(122,215,235,.13);
-  color:#c2e7ff; box-shadow:0 0 0 1px rgba(255,255,255,.13); font-style:normal; font-size:13px; }
+.lw-pi { width:30px; height:30px; flex:none; border-radius:7px; display:grid; place-items:center; background:var(--pic, none) center / cover no-repeat, #eaf0f9; color:var(--pxb-axis);
+  box-shadow:0 0 0 1px rgba(42,74,128,.18); font-style:normal; font-size:13px; }
 .lw-pi.has-pic > i { visibility:hidden; }
-.lw-wrist .lw-pb.is-here { background:rgba(114,215,217,.18); border-color:rgba(136,234,229,.6); color:#acfff5; cursor:default; }
-.lw-pb.is-here::after { content:"在這裡"; position:absolute; top:4px; right:7px; font-size:10px; font-weight:400; color:#b4fff6; }
-.lw-wrist .lw-pb.is-v404 { color:#88f6c9; }
-.lw-wrist .lw-act:hover, .lw-wrist .lw-pb:not(.is-here):hover, .lw-wrist .lw-state:hover { filter:brightness(1.22); border-color:#bffbff; }
+.lw-wrist .lw-pb:not(.is-here):hover { box-shadow:inset 0 0 0 1px var(--pxb-axis); background:#fff; }
+.lw-wrist .lw-pb.is-here { background:#fff; box-shadow:inset 0 0 0 1px var(--pxb-axis); font-weight:700; cursor:default; }
+.lw-pb.is-here::before { content:""; position:absolute; left:-4px; top:50%; width:7px; height:7px; translate:0 -50%; border-radius:50%; background:var(--pxb-lit); box-shadow:0 0 8px 1px var(--pxb-lit); }
+.lw-pb.is-here::after { content:"在這裡"; position:absolute; top:4px; right:7px; font:10px/1 "Noto Sans TC", sans-serif; letter-spacing:.06em; color:#b07a1e; }
+.lw-wrist .lw-pb.is-v404 { color:#0b6b2a; }
 /* 世界頻道那條：螢幕最底下，平常顯示最新一條 */
-.lw-wrist .lw-talk { flex:none; display:flex; align-items:center; gap:9px; width:100%; height:42px; margin-top:10px; padding:0 12px; border-radius:22px;
-  border:1px solid rgba(188,216,255,.26); background:rgba(14,25,43,.67); color:#c5e0ee; font-size:13px; text-align:left; }
+.lw-wrist .lw-talk { flex:none; display:flex; align-items:center; gap:9px; width:100%; height:42px; margin-top:10px; padding:0 6px 0 14px; border:0; border-radius:21px;
+  background:#fff; box-shadow:inset 0 0 0 1px var(--pxb-line); color:var(--pxb-ink2); font-size:13px; text-align:left; }
 .lw-talk span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lw-talk > i { color:#8ee6fa; font-size:14px; flex:none; position:relative; }
-.lw-talk.is-new > i.lw-talk-ic::after { content:""; position:absolute; right:-5px; top:-4px; width:8px; height:8px; border:2px solid #15283e; border-radius:50%; background:#ea7754; }
-.lw-wrist .lw-talk:hover { border-color:#bffbff; }
+.lw-talk > i { flex:none; position:relative; }
+.lw-talk > i.lw-talk-ic { color:var(--pxb-axis); font-size:14px; }
+.lw-talk > i.lw-talk-go { width:30px; height:30px; display:grid; place-items:center; border-radius:50%; background:var(--pxb-accent); color:var(--pxb-accent-ink); font-size:12px; }
+.lw-talk.is-new > i.lw-talk-ic::after { content:""; position:absolute; right:-5px; top:-4px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
+.lw-wrist .lw-talk:hover { box-shadow:inset 0 0 0 1px var(--pxb-axis); }
 .lw-wrist.is-chat .lw-talk { visibility:hidden; }
 
 /* 世界頻道：從那條本身往上長出來（JS 把那條的位置寫進 --cl／--cw／--cb），最底下的發話框落在那條原本的位置 */
@@ -128,41 +143,39 @@
   .lw-orb { width:64px; height:60px; }
   .lw-orb.is-new::before { right:2px; top:-2px; width:14px; height:14px; }
   .lw-dev.is-one { bottom:78px; display:flex; flex-direction:column; }
-  .lw-one { position:relative; top:auto; height:auto; flex:1 1 auto; min-height:0; display:flex; border-radius:34px; background:linear-gradient(160deg,#4c7284,#243f58 31%,#15283e 67%,#244959);
-    box-shadow:inset 0 0 0 1px rgba(177,252,255,.55), 0 0 0 4px #869bac, 0 0 0 5px #e9ffff, 0 12px 26px rgba(20,14,6,.35); }
-  .lw-one::before { content:""; position:absolute; left:50%; top:13px; width:56px; height:7px; margin-left:-28px; border-radius:4px; background:#0c1e30; }
-  .lw-one::after { content:""; position:absolute; left:50%; top:14.6px; margin-left:22px; width:4px; height:4px; border-radius:50%; background:#62f9fa; }
+  .lw-one { position:relative; top:auto; height:auto; flex:1 1 auto; min-height:0; display:flex; border-radius:34px;
+    background-color:#fff; background-image:linear-gradient(rgba(61,111,196,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(61,111,196,.06) 1px, transparent 1px), linear-gradient(178deg,#fff,#fbfcfe 55%,#f4f6fb);
+    background-size:12px 12px, 12px 12px, auto;
+    box-shadow:inset 0 0 0 1px rgba(42,74,128,.16), 0 0 0 4px #dfe7f3, 0 0 0 5px #b9c7dc, 0 14px 30px rgba(31,58,104,.32); }
+  .lw-one::before { content:""; position:absolute; left:50%; top:13px; width:56px; height:7px; margin-left:-28px; border-radius:4px; background:#1f3a68; opacity:.85; }
+  .lw-one::after { content:""; position:absolute; left:50%; top:14.6px; margin-left:22px; width:4px; height:4px; border-radius:50%; background:#f4c06a; box-shadow:0 0 5px #f4c06a; }
   .lw-one .lw-in { position:relative; inset:auto; flex:1; min-height:0; padding:30px 18px 16px; }
   .lw-one .lw-hd { height:42px; margin-bottom:9px; }
-  .lw-one .lw-hd b { font-size:19px; }
-  .lw-one .lw-hd + .lw-daily + .lw-row2 + .lw-hd { margin-top:16px; }
-  .lw-wrist .lw-one .lw-act { height:56px; }
+  .lw-one .lw-hd + .lw-daily + .lw-row2 + .lw-hd { margin-top:18px; }
+  .lw-wrist .lw-one .lw-act { height:58px; }
   .lw-one .lw-row2 { margin-top:8px; }
-  .lw-wrist .lw-one .lw-state { height:46px; font-size:14px; }
+  .lw-wrist .lw-one .lw-state.pxb-btn { min-height:44px; font-size:14px; }
   .lw-wrist .lw-one .lw-pgrid { grid-auto-rows:44px; flex:0 1 auto; }
   .lw-wrist .lw-one .lw-pb { height:44px; }
   .lw-chan-list { max-height:min(260px, 42vh); }
   .lobby-left.lw-reading.lstage-on #lb-dock { opacity:1; }
 }
 
-/* 404：螢幕換黑底綠線 */
-.void-tab.mode-404 .lw-shell .lw-sb { fill:#000; stroke:#0b2a14; }
-.void-tab.mode-404 .lw-shell .lw-sf { fill:#020a05; stroke:#0b7a2a; }
-.void-tab.mode-404 .lw-shell .lw-si { stroke:#00ff41; opacity:.35; }
-.void-tab.mode-404 .lw-shell .lw-sd { fill:#00ff41; }
+/* 404：螢幕換黑底綠線（同一副骨架，皮換成 404 的綠） */
+.void-tab.mode-404 .lw-wrist .lw-dev { --pxb-lit:#00ff41; --pxb-ink:#c8ffd6; --pxb-ink2:#7fcf96; --pxb-line:rgba(0,255,65,.24); --pxb-axis:#1fbf55; --pxb-node:#00ff41;
+  --pxb-accent:#0b7a2a; --pxb-accent-ink:#eaffef; filter:drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
+.void-tab.mode-404 .lw-l, .void-tab.mode-404 .lw-r { background-color:#020a05; background-image:linear-gradient(rgba(0,255,65,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,65,.06) 1px, transparent 1px), linear-gradient(178deg,#04120a,#020a05 60%,#062012);
+  box-shadow:inset 0 0 0 1px rgba(0,255,65,.4), 0 0 0 3px #121614, 0 0 0 4px #0b7a2a; }
+.void-tab.mode-404 .lw-l::before, .void-tab.mode-404 .lw-r::before { background:#0b7a2a; }
+.void-tab.mode-404 .lw-l::after, .void-tab.mode-404 .lw-r::after { background:#00ff41; box-shadow:0 0 5px #00ff41; }
 .void-tab.mode-404 .lw-hinge { background:linear-gradient(90deg,#050807,#3a423e,#121614,#2c3430,#040605); }
-.void-tab.mode-404 .lw-hinge::after { background:linear-gradient(transparent,#00ff41,transparent); }
-.void-tab.mode-404 .lw-dev { color:#c8ffd6; }
-.void-tab.mode-404 .lw-hd small, .void-tab.mode-404 .lw-act > i { color:#00ff41; }
-.void-tab.mode-404 .lw-wrist .lw-hb { color:#9ef3b0; border-color:rgba(0,255,65,.3); }
-.void-tab.mode-404 .lw-wrist .lw-act { background:linear-gradient(110deg,#03140af0 25%,#0b3a1a80); border-color:rgba(0,255,65,.3); }
-.void-tab.mode-404 .lw-wrist .lw-state { color:#9ef3b0; border-color:rgba(0,255,65,.35); background:rgba(0,255,65,.06); }
-.void-tab.mode-404 .lw-wrist .lw-pb { color:#c8ffd6; border-color:rgba(0,255,65,.14); background:rgba(0,255,65,.04); }
-.void-tab.mode-404 .lw-pi { color:#7de89a; box-shadow:0 0 0 1px rgba(0,255,65,.3); }
-.void-tab.mode-404 .lw-wrist .lw-pb.is-here { color:#00ff41; border-color:rgba(0,255,65,.6); background:rgba(0,255,65,.12); }
+.void-tab.mode-404 .lw-hinge::after { background:#00ff41; box-shadow:0 0 8px 1px #00ff41; }
+.void-tab.mode-404 .lw-wrist .lw-state.pxb-btn, .void-tab.mode-404 .lw-wrist .lw-pb, .void-tab.mode-404 .lw-wrist .lw-talk { background:rgba(0,20,6,.7); }
+.void-tab.mode-404 .lw-wrist .lw-pb.is-here, .void-tab.mode-404 .lw-wrist .lw-pb:not(.is-here):hover { background:rgba(0,40,12,.85); }
+.void-tab.mode-404 .lw-pi { background-color:#03140a; box-shadow:0 0 0 1px rgba(0,255,65,.3); }
 .void-tab.mode-404 .lw-pb.is-here::after { color:#7dff9c; }
-.void-tab.mode-404 .lw-wrist .lw-talk { background:rgba(0,12,3,.85); border-color:rgba(0,255,65,.3); color:#9ef3b0; }
-.void-tab.mode-404 .lw-talk > i { color:#00ff41; }
+.void-tab.mode-404 .lw-wrist .lw-pb.is-v404 { color:#00ff41; }
+.void-tab.mode-404 .lw-talk.is-new > i.lw-talk-ic::after { border-color:#020a05; }
 .void-tab.mode-404 .lw-chan { background:rgba(0,12,3,.94); border-color:rgba(0,255,65,.35); color:#9ef3b0; box-shadow:0 4px 14px rgba(0,0,0,.45); }
 .void-tab.mode-404 .lw-chan-row { background:rgba(0,30,8,.7); color:#9ef3b0; }
 .void-tab.mode-404 .lw-chan-row.is-me { background:rgba(0,60,16,.75); }
@@ -172,9 +185,10 @@
 .void-tab.mode-404 .lw-chan-say button { background:#0b7a2a; }
 @media (max-width:760px) {
   .void-tab.mode-404 .lw-wrist::before { background:#06140a; border-color:rgba(0,255,65,.35); }
-  .void-tab.mode-404 .lw-one { background:linear-gradient(160deg,#04120a,#020a05 60%,#062012);
+  .void-tab.mode-404 .lw-one { background-color:#020a05; background-image:linear-gradient(rgba(0,255,65,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,65,.06) 1px, transparent 1px), linear-gradient(178deg,#04120a,#020a05 60%,#062012);
     box-shadow:inset 0 0 0 1px rgba(0,255,65,.4), 0 0 0 4px #121614, 0 0 0 5px #0b7a2a, 0 12px 26px rgba(0,0,0,.5); }
-  .void-tab.mode-404 .lw-one::after { background:#00ff41; }
+  .void-tab.mode-404 .lw-one::before { background:#0b7a2a; }
+  .void-tab.mode-404 .lw-one::after { background:#00ff41; box-shadow:0 0 5px #00ff41; }
 }
 /* 404：手環換黑戒＋綠線圈，中間柴郡的貓眼，兩旁代碼雨和碎片（平常藏著，只在 404 跑動畫） */
 .lw-orb .lw-rain, .lw-orb .lw-cat, .lw-orb .lw-frags { display:none; }
@@ -213,3 +227,9 @@
 .lw-orb .lw-frag:nth-child(5) { --fx:30px; --fy:-8px; animation-duration:5.6s; animation-delay:-.5s; }
 @keyframes lwFrag { from { transform:translate(var(--fx),var(--fy)) rotate(0deg); opacity:.5; } to { transform:translate(calc(var(--fx) + 4px),calc(var(--fy) - 7px)) rotate(70deg); opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .lw-wrist, .lw-wrist *, .lw-wrist::after, .lw-chan, .lw-pick-card { transition:none !important; animation:none !important; } }
+/* 標題的英文小字不換行；電腦左頁窄，「// LUNA-VII」那截不放 */
+.lw-hd .pxb-ttl { flex:1; }
+.lw-hd .pxb-ttl small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lw-l .lw-hd .pxb-ttl small i { display:none; }
+
+.void-tab.mode-404 .lw-wrist .lw-act { background:linear-gradient(110deg,#03140af0 25%,#0b3a1a80), var(--pic, none), #020a05; border-color:rgba(0,255,65,.3); }
