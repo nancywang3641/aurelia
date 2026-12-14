@@ -615,13 +615,15 @@
         if (wipePre || fxOff()) return;
         wipePre = CLOUDS.map(c => { const im = new Image(); im.decoding = 'async'; im.src = c.src; if (im.decode) im.decode().catch(() => {}); return im; });
     }
-    function ghostOf(from, box) {
+    //   pad＝畫面外再多拍幾 px（l/t/r/b）：推近還沒推完時畫面會往目標那邊平移，原本畫面外那一條會跟著移進來，沒拍到就露出底下的新頁
+    function ghostOf(from, box, pad) {
         const br = box.getBoundingClientRect(), W = Math.round(br.width), H = Math.round(br.height);
+        const P = pad || { l: 0, t: 0, r: 0, b: 0 }, CW = W + P.l + P.r, CH = H + P.t + P.b;
         const wrap = document.createElement('div');
         wrap.style.cssText = 'position:absolute;left:' + box.offsetLeft + 'px;top:' + box.offsetTop + 'px;width:' + W + 'px;height:' + H + 'px;z-index:24;overflow:hidden;pointer-events:none;';
         const cv = document.createElement('canvas'), dpr = Math.min(2, win.devicePixelRatio || 1);
-        cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
-        cv.style.cssText = 'position:absolute;left:0;top:0;width:' + W + 'px;height:' + H + 'px;';
+        cv.width = Math.max(1, Math.round(CW * dpr)); cv.height = Math.max(1, Math.round(CH * dpr));
+        cv.style.cssText = 'position:absolute;left:' + (-P.l) + 'px;top:' + (-P.t) + 'px;width:' + CW + 'px;height:' + CH + 'px;';
         const g = cv.getContext('2d');
         const bg = from && getComputedStyle(from).backgroundColor;
         if (bg && bg !== 'rgba(0, 0, 0, 0)') { g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); }
@@ -634,7 +636,7 @@
                 const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
                 const m = cs.transform && cs.transform !== 'none' ? new DOMMatrix(cs.transform) : null, fx = m && m.a < 0 ? -1 : 1, fy = m && m.d < 0 ? -1 : 1;
                 g.save(); g.globalAlpha = Math.min(1, op);
-                g.setTransform(dpr * fx, 0, 0, dpr * fy, dpr * (r.left - br.left + (fx < 0 ? r.width : 0)), dpr * (r.top - br.top + (fy < 0 ? r.height : 0)));
+                g.setTransform(dpr * fx, 0, 0, dpr * fy, dpr * (r.left - br.left + P.l + (fx < 0 ? r.width : 0)), dpr * (r.top - br.top + P.t + (fy < 0 ? r.height : 0)));
                 g.drawImage(el, 0, 0, r.width, r.height);
                 g.restore();
             } catch (e) {}
@@ -653,23 +655,34 @@
         const W0 = box ? box.offsetWidth : 0, H0 = box ? box.offsetHeight : 0;
         if (fxOff() || !host || !o.from || W0 < 40 || H0 < 40 || !Element.prototype.animate) { try { await doSwap().r; } catch (e) {} return; }
         // 舊畫面拍下來蓋在最上面，底下換頁
-        const gh = ghostOf(o.from, box), W = gh.W, H = gh.H;
-        host.appendChild(gh.wrap);
         // 推近還沒推完：拍下的畫面照同一條路線（同一條 ease-out）接著放大，推完就停
+        //   先算這段路上畫面會移進來多少，拍照時畫面外多拍那麼多（pad），右邊（或任一邊）才不會露出一條
         let camRaf = 0, camRaf2 = 0;
-        const cam = o.cam;
-        if (cam && cam.ms) {
-            const stAt = t => { const q = Math.min(1, Math.max(0, (t - cam.t0) / cam.ms)), e = 1 - Math.pow(1 - q, 3); return { q, s: cam.s0 + (cam.s1 - cam.s0) * e, x: cam.x0 + (cam.x1 - cam.x0) * e, y: cam.y0 + (cam.y1 - cam.y0) * e }; };
-            const a0 = stAt(performance.now()), ox = cam.left - gh.left, oy = cam.top - gh.top;
-            if (a0.q < 1) {
-                const step = t => {
-                    camRaf = 0;
-                    const c = stAt(t), kk = c.s / a0.s;
-                    gh.inner.style.transform = 'translate(' + (ox + c.x - (ox + a0.x) * kk).toFixed(2) + 'px,' + (oy + c.y - (oy + a0.y) * kk).toFixed(2) + 'px) scale(' + kk.toFixed(5) + ')';
-                    if (c.q < 1 && gh.wrap.isConnected) camRaf = requestAnimationFrame(step);
-                };
-                camRaf = requestAnimationFrame(step);
+        const cam = o.cam, br0 = box.getBoundingClientRect();
+        const stAt = t => { const q = Math.min(1, Math.max(0, (t - cam.t0) / cam.ms)), e = 1 - Math.pow(1 - q, 3); return { q, s: cam.s0 + (cam.s1 - cam.s0) * e, x: cam.x0 + (cam.x1 - cam.x0) * e, y: cam.y0 + (cam.y1 - cam.y0) * e }; };
+        const follow = !!(cam && cam.ms) && stAt(performance.now()).q < 1;
+        const a0 = follow ? stAt(performance.now()) : null, ox = follow ? cam.left - br0.left : 0, oy = follow ? cam.top - br0.top : 0;
+        const xf = c => { const kk = c.s / a0.s; return { kk, tx: ox + c.x - (ox + a0.x) * kk, ty: oy + c.y - (oy + a0.y) * kk }; };
+        const pad = { l: 0, t: 0, r: 0, b: 0 };
+        if (follow) {
+            const W1 = br0.width, H1 = br0.height;
+            for (let i = 1; i <= 8; i++) {   // 路上取八格：這一格畫面四角對回拍照那時候在哪
+                const c = stAt(cam.t0 + cam.ms * i / 8), m = xf(c);
+                pad.l = Math.max(pad.l, m.tx / m.kk); pad.t = Math.max(pad.t, m.ty / m.kk);
+                pad.r = Math.max(pad.r, (W1 - m.tx) / m.kk - W1); pad.b = Math.max(pad.b, (H1 - m.ty) / m.kk - H1);
             }
+            for (const kx of ['l', 't', 'r', 'b']) pad[kx] = Math.min(Math.ceil(pad[kx]) + 4, Math.round((kx === 'l' || kx === 'r' ? W1 : H1) * 0.8));
+        }
+        const gh = ghostOf(o.from, box, pad), W = gh.W, H = gh.H;
+        host.appendChild(gh.wrap);
+        if (follow) {
+            const step = t => {
+                camRaf = 0;
+                const c = stAt(t), m = xf(c);
+                gh.inner.style.transform = 'translate(' + m.tx.toFixed(2) + 'px,' + m.ty.toFixed(2) + 'px) scale(' + m.kk.toFixed(5) + ')';
+                if (c.q < 1 && gh.wrap.isConnected) camRaf = requestAnimationFrame(step);
+            };
+            camRaf = requestAnimationFrame(step);
         }
         const lay = document.createElement('div');
         lay.className = 'am-imap-wipe';
@@ -887,7 +900,9 @@
             const { w, h } = size();
             const s0 = st.scale, x0 = st.px, y0 = st.py;
             const s1 = Math.min(s0 * (zk || 1.7), st.maxScale * 1.3);
-            const x1 = w / 2 - rx * W * s1, y1 = h / 2 - ry * H * s1;
+            // 推到底時圖要蓋滿舞台：目標點太靠邊就不硬放正中間，停在圖的邊上（不然會露出圖外面那條底色）
+            const clampTo = (v, span, full) => (span >= full ? Math.min(0, Math.max(full - span, v)) : (full - span) / 2);
+            const x1 = clampTo(w / 2 - rx * W * s1, W * s1, w), y1 = clampTo(h / 2 - ry * H * s1, H * s1, h);
             const ms = (sec || 0.55) * 1000, t0 = performance.now();
             const r = stage.getBoundingClientRect();
             flyPlan = { s0, x0, y0, s1, x1, y1, t0, ms, left: r.left, top: r.top };
