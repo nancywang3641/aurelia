@@ -190,7 +190,8 @@
         return G;
     }
     // 射線的顏色跟視差底：大廳＝軸藍＋亮金帶頭（白底上用一般疊色），404＝綠（黑底上用加亮）
-    const RAY = { lobby: { a: '95,132,196', n: '127,166,230', op: 'source-over' }, v404: { a: '31,191,85', n: '0,255,65', op: 'lighter' } };
+    // d＝環的深色描邊：白玻璃上淡藍看不見，大廳用軸的深藍（#1f3a68）壓出輪廓；404 黑底照舊亮綠
+    const RAY = { lobby: { a: '95,132,196', n: '127,166,230', d: '31,58,104', op: 'source-over' }, v404: { a: '31,191,85', n: '0,255,65', d: '0,255,65', op: 'lighter' } };
     const LIT = '#f4c06a';
     function render(p) {
         const G = geo; if (!G) return;
@@ -216,7 +217,14 @@
             g.beginPath(); g.moveTo(0, 0); g.lineTo(len * Math.cos(a), len * Math.sin(a));
             g.lineWidth = i % 5 === 0 ? 1.4 : .6; g.strokeStyle = i % 5 === 0 ? A(.45) : A(.17); g.stroke();
         }
-        for (const [d, w, c] of [[0, 10, N(.16)], [0, 4, N(.34)], [0, 1.8, LIT], [-9, 1, A(.5)], [-20, .75, A(.35)]]) {
+        // 環＝投影的前緣：一圈淡藍光帶（往內淡掉）＋深藍描邊＋亮金線，白底也看得到圈在往外推
+        const D = (o) => 'rgba(' + C.d + ',' + o + ')';
+        if (rr > 40) {
+            const band = g.createRadialGradient(0, 0, rr - 40, 0, 0, rr + 8);
+            band.addColorStop(0, A(0)); band.addColorStop(.62, N(.2)); band.addColorStop(.83, A(.42)); band.addColorStop(1, A(0));
+            g.fillStyle = band; g.beginPath(); g.arc(0, 0, rr + 8, lo, hi); g.arc(0, 0, rr - 40, hi, lo, true); g.closePath(); g.fill();
+        }
+        for (const [d, w, c] of [[0, 3, D(.85)], [-4, 2.6, LIT], [-13, 1.2, D(.42)], [-27, .9, D(.24)]]) {
             if (rr + d < 1) continue;
             g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, rr + d, lo, hi); g.stroke();
         }
