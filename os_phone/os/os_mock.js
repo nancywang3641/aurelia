@@ -7,6 +7,7 @@
 //   給人或瀏覽器代理一個一個面板測：一毛錢都不花。框和按鈕都有固定的 id，代理照 id 找得到。
 //   另一種開法「自動骰預設文本」：不跳框，照文本包（內建 os_mock_packs.js＋別人貼的 JSON）每件事骰一則交回，
 //   沒文本的那件當失敗並記下來；同時收畫面上的警告錯誤。跑完 report() 看整個流程哪裡斷（代理用 OS_MOCK.loadPack／report）。
+//   跳框那種也收警告錯誤、記每一通貼了什麼（故意貼壞格式找 bug 用）；框上「放一則範例」從文本包拿這件事的一則放進輸入格給人改。
 //   開關在 設置 → AI 模型 → 任務分流 最上面（mountSetting），存 localStorage os_mock_replies，只存這台裝置、不進備份。
 // 暴露：window.OS_MOCK = { on, mode, set, ask, img, audioBlob, mountSetting, packs, loadPack, removePack, report, log, clearLog, … }
 // ----------------------------------------------------------------
@@ -43,7 +44,7 @@
     function set(v) {
         const A = win.AUI || window.AUI;
         const val = v === 'dice' ? 'dice' : (v ? '1' : '');
-        if (val) { const ok = A && A.lsSet ? A.lsSet(KEY, val, '假回覆測試開關') : (localStorage.setItem(KEY, val), true); if (val === 'dice') { ensurePacks(); watch(); } return ok; }
+        if (val) { const ok = A && A.lsSet ? A.lsSet(KEY, val, '假回覆測試開關') : (localStorage.setItem(KEY, val), true); if (val === 'dice') ensurePacks(); watch(); return ok; }
         try { localStorage.removeItem(KEY); } catch (e) {}
         return true;
     }
@@ -143,18 +144,19 @@
     }
     function clearLog() { _log = []; try { localStorage.removeItem(LOG_KEY); } catch (e) {} }
     let _watching = false;
+    // 兩種開法都收：跳框那種是人或代理故意貼壞格式找 bug，貼完畫面丟的警告錯誤一樣要記下來給 report()
     function watch() {
-        if (_watching || mode() !== 'dice') return;
+        if (_watching || mode() === 'off') return;
         _watching = true;
         const C = win.console || console;
         const str = (args) => Array.from(args).map(a => a instanceof Error ? (a.message + (a.stack ? ' @ ' + String(a.stack).split('\n')[1] : '')) : (typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch (e) { return String(a); } })())).join(' ');
         ['warn', 'error'].forEach(k => {
             const orig = C[k];
-            C[k] = function () { try { if (mode() === 'dice') logAdd({ kind: k, text: str(arguments) }); } catch (e) {} return orig.apply(this, arguments); };
+            C[k] = function () { try { if (on()) logAdd({ kind: k, text: str(arguments) }); } catch (e) {} return orig.apply(this, arguments); };
         });
         try {
-            win.addEventListener('error', (ev) => { if (mode() === 'dice') logAdd({ kind: 'error', text: (ev && ev.message) + ' @ ' + (ev && ev.filename || '').split('/').pop() + ':' + (ev && ev.lineno) }); });
-            win.addEventListener('unhandledrejection', (ev) => { if (mode() === 'dice') logAdd({ kind: 'error', text: '沒接住的錯誤：' + str([ev && ev.reason]) }); });
+            win.addEventListener('error', (ev) => { if (on()) logAdd({ kind: 'error', text: (ev && ev.message) + ' @ ' + (ev && ev.filename || '').split('/').pop() + ':' + (ev && ev.lineno) }); });
+            win.addEventListener('unhandledrejection', (ev) => { if (on()) logAdd({ kind: 'error', text: '沒接住的錯誤：' + str([ev && ev.reason]) }); });
         } catch (e) {}
     }
     // 給人或代理讀的一段字：缺文本的事、每件骰過幾次、警告錯誤（附前一通是哪件事）
@@ -214,7 +216,8 @@
     const queue = [];
     let busy = false;
     function ask(info) {
-        if (mode() === 'dice') { watch(); return ensurePacks().then(() => dice(info || {})); }
+        watch();
+        if (mode() === 'dice') return ensurePacks().then(() => dice(info || {}));
         return new Promise(resolve => { queue.push({ info: info || {}, resolve }); pump(); updQ(); });
     }
     // 框開著時又來一通：右上那行跟著改
@@ -253,6 +256,7 @@
             '<label class="os-mock-lab" for="os-mock-reply">貼上模型的回覆</label>' +
             '<textarea id="os-mock-reply" placeholder="照這件事該有的格式貼一段回覆"></textarea>' +
             '<div class="os-mock-acts">' +
+              '<button type="button" id="os-mock-sample">放一則範例</button>' +
               '<button type="button" id="os-mock-send" class="on">送出假回覆</button>' +
               '<button type="button" id="os-mock-real">這一通真的叫模型</button>' +
               '<button type="button" id="os-mock-fail">當作失敗</button>' +
@@ -265,13 +269,25 @@
             try { await (win.navigator || navigator).clipboard.writeText(full); box.querySelector('#os-mock-copy').textContent = '已複製'; }
             catch (e) { const t = box.querySelector('#os-mock-prompt'); t.focus(); t.select(); }
         };
+        // 範例＝自動骰那包裡這件事的一則，放進輸入格給人改（改壞格式、刪一段、塞怪字）再送
+        box.querySelector('#os-mock-sample').onclick = () => {
+            const b = box.querySelector('#os-mock-sample');
+            ensurePacks().then(() => {
+                if (!box.isConnected) return;
+                const r = pick(info);
+                if (!r || r.err) { b.textContent = r && r.err ? '範例自己出錯' : '這件事沒有範例'; b.disabled = true; return; }
+                const t = box.querySelector('#os-mock-reply');
+                t.value = r.text; t.classList.remove('need'); t.focus({ preventScroll: true });
+            });
+        };
         box.querySelector('#os-mock-send').onclick = () => {
             const v = box.querySelector('#os-mock-reply').value;
             if (!String(v).trim()) { box.querySelector('#os-mock-reply').classList.add('need'); box.querySelector('#os-mock-reply').focus({ preventScroll: true }); return; }
+            logAdd({ kind: 'call', task: info.task, label: info.label, key: '手動貼', text: '手動貼 ' + String(v).length + ' 字：' + String(v).replace(/\s+/g, ' ').slice(0, 200) });
             end({ mode: 'fake', text: v });
         };
         box.querySelector('#os-mock-real').onclick = () => end({ mode: 'real' });
-        box.querySelector('#os-mock-fail').onclick = () => end({ mode: 'fail' });
+        box.querySelector('#os-mock-fail').onclick = () => { logAdd({ kind: 'miss', task: info.task, label: info.label, text: '手動按了當作失敗' }); end({ mode: 'fail' }); };
         setTimeout(() => { try { box.querySelector('#os-mock-reply').focus({ preventScroll: true }); } catch (e) {} }, 0);
     }
 
@@ -309,6 +325,10 @@
                 '<option value="0"' + (m === 'off' ? ' selected' : '') + '>關閉</option>' +
                 '<option value="1"' + (m === 'paste' ? ' selected' : '') + '>開啟：不叫模型，每一通跳框貼回覆</option>' +
                 '<option value="dice"' + (m === 'dice' ? ' selected' : '') + '>開啟：不叫模型，每一通自動骰預設文本</option></select>' +
+                (m === 'paste' ? '<div class="os-mock-dice">' +
+                    '<div class="os-mock-sum" id="os-mock-summary">這輪貼了 ' + nCall + ' 通、當作失敗 ' + nMiss + ' 通、警告錯誤 <b' + (nBad ? ' class="bad"' : '') + '>' + nBad + '</b></div>' +
+                    '<div class="os-mock-acts"><button type="button" id="os-mock-report-copy">複製這輪紀錄</button><button type="button" id="os-mock-log-clear">清空紀錄</button></div>' +
+                '</div>' : '') +
                 (m === 'dice' ? '<div class="os-mock-dice">' +
                     '<div class="os-mock-sum" id="os-mock-summary">這輪叫了 ' + (nCall + nMiss) + ' 通：有文本 ' + nCall + '、缺文本 <b' + (nMiss ? ' class="bad"' : '') + '>' + nMiss + '</b>、警告錯誤 <b' + (nBad ? ' class="bad"' : '') + '>' + nBad + '</b></div>' +
                     '<div class="os-mock-acts"><button type="button" id="os-mock-report-copy">複製這輪紀錄</button><button type="button" id="os-mock-log-clear">清空紀錄</button></div>' +
@@ -444,5 +464,6 @@
 
     win.OS_MOCK = window.OS_MOCK = { on, mode, set, ask, img, audioBlob, mountSetting, groups, healthCheck, mountHealth, KEY,
         packs, loadPack, removePack, pick, dice, log, clearLog, report, ensurePacks };
-    if (mode() === 'dice') { ensurePacks(); watch(); }
+    if (mode() === 'dice') ensurePacks();
+    watch();
 })();
