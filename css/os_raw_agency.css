@@ -1266,9 +1266,9 @@
 /* 週一安排（12-14 改版；21 點重排）：課表第一層。夾板照內容高、貼在桌面上方（不撐滿整個窗，底下露出桌面，不會一大片空白紙）。
    上：這週的工作（卡片兩欄，勾起來的卡片裡點頭像派人、點日子換天）；下：團員表（一人一列＝拍立得＋名字、四顆提醒、這週一到六排好的樣子）；
    底：手排課表／開始這週。以前左邊提醒一欄、右邊排好的樣子又一欄，同一批人列兩次、左下空一大塊 */
-.rawa-body:not(.is-room) .rawa-board.is-plan { align-self: flex-start; max-height: 100%; overflow: hidden; }
+.rawa-body:not(.is-room) .rawa-board.is-plan:not(.is-book) { align-self: flex-start; max-height: 100%; overflow: hidden; }
 /* 窗矮的時候整張不捲：夾板 → 內頁 → 安排 一路 min-height:0，工作清單和團員表各自在自己那格捲 */
-.rawa-board.is-plan > .rawa-board-in { flex: 0 1 auto; min-height: 0; }
+.rawa-board.is-plan:not(.is-book) > .rawa-board-in { flex: 0 1 auto; min-height: 0; }
 .rawa-pl { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
 .rawa-pl > .rawa-pl-sec { flex: 0 1 auto; min-height: 140px; }
 .rawa-pl-top { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; }
@@ -1380,7 +1380,7 @@
     .rawa-pl-who .rawa-plf-pic { width: 34px; height: 38px; }
     .rawa-pl-hints button { min-height: 44px; }
     .rawa-pl-row span { min-height: 30px; }
-    .rawa-board.is-plan .pxb-foot { display: none; }   /* 底下那條裝飾狀態列先收起來，位子給兩張清單 */
+    .rawa-board.is-plan:not(.is-book) .pxb-foot { display: none; }   /* 底下那條裝飾狀態列先收起來，位子給兩張清單 */
     .rawa-board-in > .rawa-pl + .rawa-tm-foot { padding-top: 6px; padding-bottom: 4px; }
     .rawa-board-in > .rawa-pl + .rawa-tm-foot .rawa-go-btn { min-height: 46px; font-size: 19px; }
 }
@@ -1715,3 +1715,29 @@
 .rfx-dev { animation: rfx-dev 1.3s ease-in-out var(--rfx-d, 0s) both; }
 @keyframes rfx-dev { from { opacity: 0; filter: sepia(.8) brightness(1.7) contrast(.5) blur(4px); } 30% { opacity: 1; } to { opacity: 1; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .rfx-milk::before, .rfx-milk::after, .rfx-dev { animation: none; } }
+
+/* 筆記本內頁的字（通告／企劃／名片／帳本，夾板裡和浮出來的那本同一套）：跟主頁同一個層次——
+   小標＝細字寬字距的燙金色、標題＝粗襯線、說明＝黑體小一號；以前整本是楷體手寫，字距忽大忽小、跟主頁像兩個遊戲 */
+.rawa-bk, .rawa-lg { font-family: "Microsoft JhengHei UI", "Noto Sans TC", system-ui, sans-serif; color: #3a2a35; }
+.rawa-bk h4, .rawa-lg h4 { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; font-family: var(--rawa-serif); font-size: 13px; font-weight: 700; letter-spacing: .3em; line-height: 1.4; color: #a07636; }
+.rawa-bk h4::after, .rawa-lg h4::after { content: ''; flex: 1 1 auto; height: 1px; background: linear-gradient(90deg, #c9a36a99, transparent); }
+.rawa-bk h4:first-child, .rawa-lg h4:first-child { margin-top: 0; }
+.rawa-bk-ttl { margin: 2px 0 8px; font-family: var(--rawa-serif); font-size: 32px; font-weight: 900; letter-spacing: .1em; line-height: 1.25; color: #2a1830; }
+.rawa-bk-from { font-family: Georgia, var(--rawa-serif); font-size: 12px; letter-spacing: .24em; line-height: 1.6; color: #a07636; }
+.rawa-bk-lines { font-family: inherit; font-size: 15px; line-height: 1.8; letter-spacing: .04em; color: #4a3a44; }
+.rawa-bk-lines q { color: #2a1830; font-weight: 700; }
+.rawa-bk-item-t b { font-weight: 700; letter-spacing: .06em; color: #2a1830; }
+.rawa-bk-item-t small { font-family: inherit; font-size: 12.5px; letter-spacing: .04em; color: #8a7a80; }
+.rawa-bk .rawa-ink, .rawa-lg .rawa-ink { font-family: var(--rawa-serif); font-weight: 700; font-size: 15px; letter-spacing: .14em; }
+.rawa-bk .rawa-seg button { font-family: var(--rawa-serif); font-weight: 700; font-size: 15px; letter-spacing: .12em; }
+.rawa-bk-tab { font-family: var(--rawa-serif); font-size: 15px; font-weight: 700; letter-spacing: .24em; }
+.rawa-bk-back { font-family: var(--rawa-serif); font-size: 15px; font-weight: 700; letter-spacing: .1em; }
+.rawa-lg-row { font-family: inherit; font-size: 15px; letter-spacing: .04em; }
+.rawa-lg-row b { font-weight: 700; }
+.rawa-lg-row.is-pencil b, .rawa-lg-pencil, .rawa-lg-x, .rawa-lg-reset { font-family: inherit; }
+.rawa-lg-pencil { font-size: 14px; letter-spacing: .04em; color: #8a7a80; }
+.rawa-lg-cash { font-weight: 900; letter-spacing: .04em; }
+.rawa-bk .rawa-npage, .rawa-bk .rawa-note-ln p { font-family: inherit; font-size: 15px; letter-spacing: .04em; }
+.rawa-bk .rawa-note-ln b { font-family: var(--rawa-serif); font-size: 13px; font-weight: 700; letter-spacing: .2em; color: #a07636; }
+.rawa-bk h4, .rawa-lg h4 { font-size: 14px; }
+.rawa-bk-page.is-r > .rawa-bk-back + h4, .rawa-bk-page.is-r > h4:first-child { margin-top: 0; }
