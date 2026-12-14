@@ -307,6 +307,11 @@
             open: async () => { const C = win.AureliaControlCenter; if (C) C.showOsApp('map'); await wait(2500); },
             close: async () => { const C = win.AureliaControlCenter; if (C && C.closePanel) C.closePanel(); await wait(900); },
             root: () => doc.querySelector('#aurelia-panel-container .am-container') });
+        // SN 星聯創作樓層（大廳地點 sn32 那扇窗）：暮色底＋紙手記，自己一套皮
+        list.push({ id: 'sn_board', name: 'SN 星聯創作樓層', ownSkin: true,
+            open: async () => { const B = win.OS_SN_BOARD; if (B && B.open) B.open(); await wait(1200); },
+            close: async () => { const B = win.OS_SN_BOARD; if (B && B.close) B.close(); await wait(350); },
+            root: () => doc.querySelector('.snb-win') });
         // 手機：主畫面＋每個在手機裡開的 app，目前主題＋深色主題各一次（只暫時換根上的 class，不動她選的主題）
         const P = _phone();
         const ids = P && P.appIds ? P.appIds().filter(id => !['farm', 'raw'].includes(id)) : [];

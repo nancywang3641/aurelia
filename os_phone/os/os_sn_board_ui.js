@@ -1,16 +1,19 @@
 // ----------------------------------------------------------------
-// [檔案] os_phone/os/os_sn_board_ui.js — 🧑‍💼 SN 32 樓白板的畫面（掛回 OS_SN_BOARD）
-// 職責：32 樓場景（白板發亮、值班的兩位站旁邊）、白板三欄、素材頁、點子頁、稿頁、收進世界的單子、值班頁、空的／睡著的。
+// [檔案] os_phone/os/os_sn_board_ui.js — 🧑‍💼 SN 星聯創作樓層的畫面（掛回 OS_SN_BOARD）
+// 職責：三層樓（32F 研討室能點、31F 特效部和 30F 小人部只是擺設）＋右邊（窄的時候在下面）的工作手記：
+//   點子／素材／在做的／收進世界四個分頁、值班頁，第二層的點子頁、稿頁、收進世界那份，丟素材和收進世界的單子。
 // 資料與規則全在 os_sn_board.js；這支只畫和接按鈕。🚨 要排在 os_sn_board.js 後面載入。
 // 外框 .snb-win：大廳地點的「應用」窗格用 _mountFloating 認這個 class 搬進去。
-// 🚨 規矩：不准原地展開。長清單、要動手的東西一律換一頁（素材、點子、稿），頁首有返回鈕；白板上的卡只放看的東西＋孵化一顆。
+// 樓層底圖是三張 SVG，各自當 <img> 載（內聯會撞漸層 id）；放在 core/assets/sn_rey/。
+// 🚨 規矩：不准原地展開。長清單、要動手的東西一律換一頁（點子、稿、收進世界那份），頁首有返回鈕；整個窗不捲，只有手記內文那格捲。
+// 🚨 31F、30F 和燈塔只是畫面：不派單、不叫模型、不存檔。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
     const win = window.parent || window;
     const S = win.OS_SN_BOARD || window.OS_SN_BOARD;
     if (!S) { console.warn('[SNBoardUI] 本體沒載入'); return; }
-    const SCENE_IMG = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/lobby_pv_bg_sn32_v1.jpg';
+    const ASSET = (win.AURELIA_EXT_BASE || window.AURELIA_EXT_BASE || './scripts/extensions/third-party/my-tavern-extension') + '/core/assets/sn_rey/';
     const LS_MODE = 'aurelia_sn_board_mode';   // player｜author，每台機器自己記，預設玩家
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const A = () => win.AUI || window.AUI;
@@ -25,22 +28,24 @@
         return Math.round(m / 1440) + ' 天前';
     }
     function _when(t) { const d = new Date(t), p = n => String(n).padStart(2, '0'); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+    const _two = n => String(n).padStart(2, '0');
 
     try {
         const a = A();
         if (a && a.registerHelp) a.registerHelp({
-            sn_board: { title: 'SN 32 樓白板', body:
+            sn_board: { title: 'SN 32 樓研討室', body:
                 '值班的人照時間來上班，一次只做一件事：先剪素材，攢到 10 張再湊成點子。\n' +
                 '孵化交給值班的人：他們自己挑點子、決定做成角色卡、新地方還是新書，輪流討論幾段（妳可以在點子頁插一句話），寫好再由另一位挑毛病。挑過毛病就直接交給世界門，不用等妳看。\n' +
-                '交出去的都在「收進世界」那欄，標「新」的是妳還沒翻過的；點進去可以看，不喜歡就按「收回來」，它會回到白板上，妳再回爐或放棄。\n' +
+                '交出去的都在「收進世界」那頁，標「新」的是妳還沒翻過的；點進去可以看，不喜歡就按「收回來」，它會回到白板上，妳再回爐或放棄。\n' +
                 '企劃書不是劇本：寫的是那個世界裡有誰、有哪幾個岔路、可能怎麼收（好的、壞的、出乎意料的都有），讓演故事的 AI 照妳的選擇走。\n' +
-                '點開一份企劃書：左邊是方向，右邊封起來的是整份內容。「我要當玩家」不按偷看就看不到；「我要當作者」整份攤開。\n' +
+                '點開一份企劃書：上面是方向，下面封起來的是整份內容。「我要當玩家」不按偷看就看不到；「我要當作者」整份攤開。\n' +
                 '「好，交給愛麗絲」會放進世界門「調出新世界」那頁；妳點了它，愛麗絲才照它展開成世界（會叫模型）。進到那個世界以後，每一輪都會把岔路和結局帶給演故事的 AI。\n' +
                 '以前寫的稿照舊：「好，收進世界」寫進【奧瑞亞-白板】這本世界書。\n' +
                 '「回爐」寫一句為什麼，他們會照著重寫；放棄的點子，他們之後不會再提類似的。\n' +
                 '「丟素材」寫一句妳的感覺，可以再貼一個連結。貼 YouTube 的歌，會先讀歌詞（字幕）剪成素材卡：連結停在哪首（或一句話裡寫「第五首」）就剪那首，都沒有就整張歌單挑最有故事的一到三首，後面重播的不算。讀歌詞要宿舍的連線開著。\n' +
                 '有的歌沒有字幕（例如英文歌單裡夾一首韓文歌），讀不到歌詞；設置「模型分配」的「白板看影片／讀歌詞」指到看得了影片的通道（例如 Gemini）的話，連結停在那首（或寫第幾首）再丟一次，會叫它只聽那首。一次丟只叫一次模型。\n' +
-                '同時在做的最多 3 份，滿了就先不孵新的；兩週沒打開白板，白板會睡著、不排班，按「叫醒」再繼續。' },
+                '同時在做的最多 3 份，滿了就先不孵新的；兩週沒打開白板，白板會睡著、不排班，按「叫醒」再繼續。\n' +
+                '31F 特效部、30F 小人部還在籌備，現在只是擺設；長桌上的積木燈塔點了會亮，樓下試片螢幕也跟著亮，只是好看。' },
             sn_board_staff: { title: '值班', body:
                 '挑一位或兩位值班的人。小機用他自己的門卡（會花錢）；宿舍住戶要宿舍的連線開著才叫得到（用會員額度）。\n' +
                 '每個上班時間只叫一個人，兩位輪流。一班只叫一次；沒事做的那班不叫。\n' +
@@ -49,7 +54,54 @@
         });
     } catch (e) {}
 
-    let _win = null, _tab = 'board', _off = null, _view = null, _pickFor = -1;
+    // ── 畫面零件（樓牌、燈塔、試片螢幕上的小燈塔、試衣鏡裡的小人）：純畫面，沒有資料 ──
+    const LOGO = '<svg viewBox="0 0 42 100" fill="#e6c593" aria-hidden="true"><path d="M20 0H21.5V38L20 39ZM20 46L21.5 45V100H20ZM22 13C51 47 7 45 6 61C-4 34 46 44 22 13M6 55C7 72 37 72 26 91C47 73 6 70 6 55"/></svg>';
+    const BRICK = '<svg viewBox="0 0 104 114" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path class="snb-light" d="M52 25L-95 -15V58Z" fill="#fff5bfaa"/><g fill="#233745"><path d="M7 113V101H29V91H77V101H94V113Z M30 46V37H37V15H66V37H73V46Z M43 8V2H59V8Z"/><path fill="#a34430" d="M31 20V13H41V7H61V13H71V20ZM36 46H68V59H36ZM33 72H71V84H33Z"/><path fill="#f6e9ca" d="M34 59H70V72H34ZM30 84H74V99H30Z"/><path fill="#54626a" d="M42 23H61V35H42Z"/><path class="snb-light" fill="#fff59d" d="M42 23H61V35H42Z"/><g stroke="#724638" stroke-width="1"><path d="M52 47V59M47 59V72M54 72V84M42 84V98M63 84V98"/></g><path d="M48 99V90H57V99Z"/><path d="M15 98H23V101H15ZM81 98H89V101H81Z"/></g></svg>';
+    const LAMP = '<svg viewBox="0 0 100 70" aria-hidden="true"><path fill="#ffefaa88" d="M20 18L100 8V48Z"/><path fill="#fff4d2" d="M12 66L17 22H24L29 66Z"/><path fill="#a75c40" d="M16 31H25V39H15ZM14 48H27V55H13ZM12 14L20 7L29 14Z"/><path stroke="#091922" stroke-width="2" fill="#ffe489" d="M15 15H26V23H15Z"/></svg>';
+    const DOLL = '<svg class="snb-doll" viewBox="0 0 120 150" stroke="#462c38" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><ellipse cx="60" cy="142" rx="30" ry="4" fill="#42233a33" stroke="none"/><path fill="#39425a" d="M40 110H80L78 137H65L60 119L54 137H42Z"/><path fill="#522f34" d="M53 132H41Q31 137 39 142H54ZM66 132H79Q91 137 82 142H66Z"/><circle cx="31" cy="115" r="7" fill="#ffdebc"/><path fill="#f2e4cb" d="M45 82L25 108L37 115L42 108L39 117Q60 122 81 117L77 87Z"/><path fill="#fff6cc" d="M49 86L59 99L71 86M60 99V117"/><path fill="#ffdf86" d="M68 103h5v4h-5z"/><g><path fill="#493344" d="M21 80Q2 59 16 36Q23 15 53 14Q44 4 34 12Q55 -1 65 15Q104 11 108 51L104 77L92 70L86 87L31 87Z"/><rect x="22" y="27" width="76" height="61" rx="29" fill="#ffe0c2"/><path fill="#573946" d="M19 61Q9 27 45 18Q94 7 102 50L95 68L79 42L80 55L57 37Q52 49 38 53L42 42Z"/><path stroke="#91605b" stroke-width="5" d="M32 34L38 30M47 26L48 26"/><path stroke-width="7" d="M42 61V67M77 61V67"/><path stroke="white" stroke-width="2.4" d="M43 60h.4M78 60h.4"/><path stroke="#ff9f8b" stroke-width="5" d="M31 72h6M82 72h6"/><path d="M55 74q5 6 10 0" fill="none"/></g><g class="snb-arm"><circle cx="94" cy="114" r="7.5" fill="#ffdebc"/><path d="M74 87Q83 84 99 105L86 115L74 101" fill="#f2e4cb"/></g></svg>';
+    const TABS = [['idea', '點子'], ['mats', '素材'], ['doing', '在做的'], ['world', '收進世界']];
+
+    function _towerHtml() {
+        return '<section class="snb-fl snb-f32 is-on"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-32.svg"><div class="snb-sign"><span>32F</span>研討室</div>' +
+                '<button class="snb-o snb-o-idea" data-snb="tab" data-t="idea">野生點子<span data-k="ideas"></span></button>' +
+                '<button class="snb-o snb-o-mats" data-snb="tab" data-t="mats">素材 <span data-k="mats"></span></button>' +
+                '<button class="snb-o snb-o-folder" data-snb="tab" data-t="world">收進世界<i data-k="new" hidden>新</i></button>' +
+                '<button class="snb-brick" data-snb="lamp" title="點亮積木燈塔" aria-label="點亮積木燈塔" aria-pressed="false">' + BRICK + '</button>' +
+                '<img class="snb-bot" alt="" src="' + ASSET + 'robot.webp">' +
+                '<div class="snb-staffs"></div>' +
+                '<button class="snb-o snb-o-talk" data-snb="open-idea" hidden>來插一句？</button>' +
+                '<span class="snb-zz" hidden>z z</span></section>' +
+            '<section class="snb-fl snb-f31" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-31.svg"><div class="snb-sign"><span>31F</span>特效部</div>' +
+                '<div class="snb-monitor"><div class="snb-ray">' + LAMP + '</div><i class="snb-moon"></i><i class="snb-city"></i><span class="snb-lyric"></span></div>' +
+                '<img class="snb-op" alt="" src="' + ASSET + 'walker.webp"></section>' +
+            '<section class="snb-fl snb-f30" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-30.svg"><div class="snb-sign"><span>30F</span>小人部</div>' +
+                '<div class="snb-mirror">' + DOLL + '</div></section>';
+    }
+
+    // 暮色天際線：開窗、窗變大小時畫一次（不是動畫，不會一直跑）
+    function _sky() {
+        if (!_win) return;
+        const cv = _win.querySelector('.snb-sky');
+        if (!cv) return;
+        const w = Math.max(1, Math.round(_win.clientWidth)), h = Math.max(1, Math.round(_win.clientHeight));
+        if (cv.width === w && cv.height === h) return;
+        cv.width = w; cv.height = h;
+        const g = cv.getContext('2d');
+        let s = 700;
+        const rand = () => (s = s * 16807 % 2147483647) / 2147483647;
+        for (let i = 0; i < 42; i++) { g.fillStyle = 'rgba(255,245,212,' + rand() + ')'; g.fillRect(w * rand(), h * 0.63 * rand(), 2, 2); }
+        for (let l = 0; l < 3; l++) for (let x = -20; x < w;) {
+            const bw = 32 + Math.floor(rand() * 77), y = Math.round(h * (0.32 + 0.17 * l + 0.29 * rand()));
+            g.fillStyle = ['#5a647983', '#344357bd', '#142235ed'][l]; g.fillRect(x, y, bw, h - y); g.fillRect(x + 6, y - 8, bw * 0.6, 8);
+            if (rand() < 0.4) { g.fillRect(x + 12, y - 49, 2, 43); g.fillStyle = '#ffbf99'; g.fillRect(x + 11, y - 50, 4, 3); }
+            for (let j = x + 6; j < x + bw - 8; j += 11) for (let k = y + 7; k < h; k += 15) if (rand() < 0.34) { g.fillStyle = rand() > 0.53 ? '#ffe7ad80' : '#a7bac848'; g.fillRect(j, k, 5, 6); }
+            x += bw + 3;
+        }
+    }
+
+    let _win = null, _tab = null, _off = null, _view = null, _pickFor = -1, _ro = null, _lit = false;
+    let _figKey = '', _lyric = null, _faceKey = '';
+    const _looks = {};   // 值班的人在 32F 的小人圖：一次開窗只問一次
 
     function open() {
         close();
@@ -57,26 +109,33 @@
         const host = doc.querySelector('.lobby-left') || doc.body;
         host.classList.add('void-dock-open');
         const box = doc.createElement('div');
-        box.className = 'snb-win';
-        box.innerHTML =
-            '<div class="snb-head"><span class="snb-brand"><i class="fa-solid fa-building"></i><b>SN 32 樓</b><small>研討室</small></span>' +
-                '<span class="snb-tabs"><button class="snb-tab" data-tab="board"><i class="fa-solid fa-chalkboard"></i>白板</button>' +
-                '<button class="snb-tab" data-tab="staff"><i class="fa-solid fa-id-badge"></i>值班</button></span>' +
-                '<button class="snb-x" title="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
-            '<div class="snb-body"></div>';
+        box.className = 'snb-win snb-rey';
+        box.innerHTML = '<canvas class="snb-sky" aria-hidden="true"></canvas>' +
+            '<div class="snb-head"><span class="snb-logo">' + LOGO + '</span><b class="snb-brand">STELLAR NEXUS<span>星聯　創作樓層</span></b>' +
+                '<button class="snb-x" title="關閉" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
+            '<div class="snb-main"><div class="snb-lay"><div class="snb-tower">' + _towerHtml() + '</div>' +
+                '<aside class="snb-jr"><div class="snb-btop"><span class="snb-bava"><img alt="" src="' + ASSET + 'avatar.webp"></span>' +
+                    '<div class="snb-bt"><strong></strong><small></small></div>' +
+                    '<button class="snb-staffbtn" data-snb="tab" data-t="staff"><i class="fa-solid fa-id-badge"></i>值班<i class="snb-dot" hidden></i></button></div>' +
+                '<div class="snb-body"></div>' +
+                '<nav class="snb-ftabs">' + TABS.map(([k, n]) => '<button data-snb="tab" data-t="' + k + '">' + n + '</button>').join('') + '</nav></aside></div></div>';
         host.appendChild(box);
         _win = box;
         box.querySelector('.snb-x').addEventListener('click', close);
-        box.querySelectorAll('.snb-tab').forEach(t => t.addEventListener('click', () => { _tab = t.dataset.tab; _view = null; _pickFor = -1; _render(); }));
         box.addEventListener('click', _onClick);
-        _off = S.onChange(() => { if (!_view) _render(); });
-        _tab = 'board'; _view = null; _pickFor = -1;
+        _off = S.onChange(() => { if (!_view) _render(); else _refreshTower(); });
+        _tab = null; _view = null; _pickFor = -1; _lit = false; _figKey = ''; _lyric = null; _faceKey = '';
+        try {
+            _ro = new (win.ResizeObserver || window.ResizeObserver)(() => _sky());
+            _ro.observe(box);
+        } catch (e) { _sky(); }
         _render();
         // 🚨 「來過」只在打開時記一次：記的時候會 saveStaff → onChange → 重畫，放在 _render 裡會無限迴圈
         S.visit().catch(() => {});
     }
     function close() {
         if (_off) { _off(); _off = null; }
+        if (_ro) { try { _ro.disconnect(); } catch (e) {} _ro = null; }
         if (_win) _win.remove();
         _win = null;
         // 🚨 立繪模式時外框已經被搬進窗格，parentElement 不是 .lobby-left 了 → 一律回 .lobby-left 拿掉（同書咖、世界門、交易所）
@@ -88,19 +147,23 @@
     async function _render() {
         if (!_win) return;
         const my = ++_seq;   // 慢的那次畫完別蓋掉後來的
-        _win.querySelectorAll('.snb-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === _tab));
         const body = _win.querySelector('.snb-body');
         let html = '';
         try {
+            const st = await S.getStaff(), b = await S.getBoard();
+            if (my !== _seq || !_win) return;
+            // 第一次打開：有新交出去的先看那頁，有在做的看在做的，不然看點子
+            if (!_tab) _tab = b.world.some(w => w.auto && w.seen === false) ? 'world' : (b.drafts.length || b.ideas.some(i => i.state === 'hatching')) ? 'doing' : 'idea';
+            _paintTower(st, b);
+            _paintChrome(st);
             if (_view && _view.kind === 'draft') html = await _draftPage(_view.id);
             else if (_view && _view.kind === 'idea') html = await _ideaPage(_view.id);
             else if (_view && _view.kind === 'world') html = await _worldPage(_view.id);
-            else if (_view && _view.kind === 'mats') html = await _matsPage();
             else if (_tab === 'staff') html = await _staffPage();
-            else html = await _boardPage();
+            else html = _tabPage(st, b);
         } catch (e) { html = '<div class="snb-quiet">讀不到白板：' + esc((e && e.message) || '') + '</div>'; }
         if (my !== _seq || !_win) return;
-        if (html === null) { _view = null; return _render(); }   // 那一頁的東西不見了（被處理掉了）→ 回白板
+        if (html === null) { _view = null; return _render(); }   // 那一頁的東西不見了（被處理掉了）→ 回分頁
         // 換頁才捲回最上面；同一頁被背景重畫（有人在上班）就留在原地，不然使用者正在看的地方會一直跳走
         const pageKey = _tab + '|' + (_view ? _view.kind + ':' + (_view.id || '') : '');
         const keep = pageKey === _pageKey ? body.scrollTop : 0;
@@ -112,38 +175,100 @@
     let _pageKey = '';
     let _after = null;
     function _afterRender(body) { const f = _after; _after = null; if (f) f(body); }
+    async function _refreshTower() {
+        if (!_win) return;
+        try { const st = await S.getStaff(), b = await S.getBoard(); if (_win) { _paintTower(st, b); _paintChrome(st); } } catch (e) {}
+    }
 
-    // ── 場景：32 樓那張圖、白板發亮、值班的兩位 ──
+    // ── 三層樓：32F 上的數字、值班的人、睡著；31F 螢幕上是最近交出去的那份的名字；燈塔亮不亮 ──
     function _bubble(st, p) {
         if (st.running && st.runningWho === p.id) return (S.JOBS[st.runningJob] || '上班') + '中…';
         const s = (st.says || {})[p.id];
         if (s && Date.now() - s.at < 12 * 3600000) return s.text;
         return '下班了';
     }
-    function _sceneHtml(st, waiting) {
-        const who = st.slots.map((p, i) => p ? '<div class="snb-who snb-at-' + i + '"><div class="snb-bub">' + esc(_bubble(st, p)) + '</div>' +
-            '<span class="snb-fig" data-fig="' + i + '"></span><em>' + esc(p.name) + '</em></div>' : '').join('');
-        // .snb-stage＝整張圖＋疊在圖上的東西（座標都是整張圖的 %）；手機寬度只露中間白板那段（CSS 把 stage 放大平移）
-        return '<div class="snb-scene"><div class="snb-stage"><img class="snb-scene-img" alt="" src="' + SCENE_IMG + '">' +
-            '<div class="snb-hot' + (waiting ? ' is-lit' : '') + '">' + (waiting ? '<span>' + waiting + ' 份等妳看</span>' : '') + '</div>' + who + '</div>' +
-            '<div class="snb-floor"><i class="fa-solid fa-building"></i>SN · 32F 研討室</div></div>';
+    function _paintTower(st, b) {
+        const tw = _win && _win.querySelector('.snb-tower');
+        if (!tw) return;
+        const asleep = S.isAsleep(st, Date.now());
+        const wild = b.ideas.filter(i => i.state === 'wild').length;
+        const fresh = b.world.filter(w => w.auto && w.seen === false).length;
+        const q = k => tw.querySelector('[data-k="' + k + '"]');
+        q('ideas').textContent = _two(wild) + ' / ' + _two(S.CAPS.IDEAS);
+        q('mats').textContent = b.materials.length;
+        const nw = q('new'); nw.hidden = !fresh; nw.textContent = fresh > 1 ? '新 ' + fresh : '新';
+        tw.classList.toggle('is-asleep', asleep);
+        tw.querySelector('.snb-zz').hidden = !asleep;
+        tw.classList.toggle('is-lit', _lit);
+        // 有點子正在討論、還沒討論完 → 「來插一句？」直接開那個點子
+        const talk = tw.querySelector('.snb-o-talk');
+        const ti = asleep ? null : b.ideas.find(i => i.state === 'hatching' && i.dest && !i.talkDone);
+        talk.hidden = !ti;
+        if (ti) talk.dataset.id = ti.id;
+        // 值班的人：名單或泡泡變了才重畫，不然小人圖會一直閃
+        const key = st.slots.map(p => p ? p.id + '|' + p.name + '|' + _bubble(st, p) : '-').join('/');
+        if (key !== _figKey) {
+            _figKey = key;
+            tw.querySelector('.snb-staffs').innerHTML = st.slots.map((p, i) => p ? '<div class="snb-who snb-at-' + i + '"><div class="snb-bub">' + esc(_bubble(st, p)) + '</div>' +
+                '<span class="snb-fig" data-fig="' + i + '">' + (_looks[p.id] ? '<img alt="" src="' + esc(_looks[p.id]) + '">' : '') + '</span><em>' + esc(p.name) + '</em></div>' : '').join('');
+            st.slots.forEach((p, i) => {
+                if (!p || _looks[p.id]) return;
+                S.lookOf(p).then(u => {
+                    if (!u) return;
+                    _looks[p.id] = u;
+                    const el = _win && _win.querySelector('[data-fig="' + i + '"]');
+                    if (el && el.isConnected) el.innerHTML = '<img alt="" src="' + esc(u) + '">';
+                }).catch(() => {});
+            });
+        }
+        const title = String((b.world[0] && b.world[0].title) || '星聯').slice(0, 12);
+        if (title !== _lyric) {
+            _lyric = title;
+            tw.querySelector('.snb-lyric').innerHTML = Array.from(title).map((c, i) => '<em style="--k:' + i + '">' + esc(c) + '</em>').join('');
+        }
     }
-    function _figs(body, st) {
-        st.slots.forEach((p, i) => {
-            if (!p) return;
-            S.lookOf(p).then(u => { const el = body.querySelector('[data-fig="' + i + '"]'); if (u && el && el.isConnected) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; });
-        });
+    function _paintChrome(st) {
+        if (!_win) return;
+        const staff = !_view && _tab === 'staff';
+        _win.querySelector('.snb-bt strong').textContent = staff ? '值班' : '研討室';
+        _win.querySelector('.snb-bt small').textContent = staff ? '32F / 排班表' : '32F / 工作手記';
+        _win.querySelectorAll('.snb-ftabs [data-t]').forEach(x => x.setAttribute('aria-current', !_view && x.dataset.t === _tab ? 'true' : 'false'));
+        const sb = _win.querySelector('.snb-staffbtn');
+        sb.setAttribute('aria-current', staff ? 'true' : 'false');
+        sb.querySelector('.snb-dot').hidden = !st.unread;
+        // 手記頭像＝第一位值班的人；沒人值班用預設員工
+        const p = st.slots.find(Boolean);
+        const fk = p ? p.type + ':' + p.id : '';
+        if (fk !== _faceKey) {
+            _faceKey = fk;
+            const img = _win.querySelector('.snb-bava img');
+            img.src = ASSET + 'avatar.webp';
+            if (p) S.faceOf(p).then(u => { if (u && _faceKey === fk && img.isConnected) img.src = u; }).catch(() => {});
+        }
     }
+    function _lamp(t) {
+        _lit = !_lit;
+        const tw = _win && _win.querySelector('.snb-tower');
+        if (tw) tw.classList.toggle('is-lit', _lit);
+        t.setAttribute('aria-pressed', _lit ? 'true' : 'false');
+        t.title = _lit ? '熄燈' : '點亮積木燈塔';
+        t.setAttribute('aria-label', t.title);
+    }
+
     function _pageHead(title, extra) {
-        return '<div class="snb-oh"><button class="snb-back-btn" data-snb="back"><i class="fa-solid fa-arrow-left"></i>白板</button><h3>' + esc(title) + '</h3>' + (extra || '') + '</div>';
+        return '<div class="snb-oh"><button class="snb-back-btn" data-snb="back"><i class="fa-solid fa-chevron-left"></i>返回</button><h3>' + esc(title) + '</h3>' + (extra || '') + '</div>';
     }
     function _modeHtml() {
         const m = _mode();
         return '<span class="snb-mode" role="group"><button data-snb="mode" data-m="player" class="' + (m === 'player' ? 'on' : '') + '"><i class="fa-solid fa-gamepad"></i>我要當玩家</button>' +
             '<button data-snb="mode" data-m="author" class="' + (m === 'author' ? 'on' : '') + '"><i class="fa-solid fa-pen-nib"></i>我要當作者</button></span>';
     }
+    // 手記每頁開頭：小字（在哪／幾份）＋大標題，右邊放說明鈕或動作
+    function _kick(where, title, right) {
+        return '<div class="snb-kick"><small>' + esc(where) + '</small>' + (right || '') + '</div><h2 class="snb-h2">' + esc(title) + '</h2>';
+    }
 
-    // ── 第一層：白板 ──
+    // ── 手記的四個分頁 ──
     // 交到哪：角色卡多寫住在哪本書的哪裡
     function _destText(x) {
         const n = S.DESTS[x.dest] || '';
@@ -171,54 +296,47 @@
         return '<div class="snb-note snb-w"><button class="snb-note-hit" data-snb="open-draft" data-id="' + esc(d.id) + '">' + tag + '<span class="snb-note-tx">' + esc(d.title) + '</span>' +
             '<span class="snb-meta">' + (d.dest ? esc(S.DESTS[d.dest] || '') + '企劃書・' : '') + esc(d.writer && d.writer.name) + ' 寫' + (d.checker ? '・' + esc(d.checker.name) + ' 挑過' : '') + '・' + _ago(d.at) + '</span></button></div>';
     }
-    async function _boardPage() {
-        const st = await S.getStaff(), b = await S.getBoard();
-        const waiting = b.drafts.filter(d => d.state === 'wait').length;
-        let h = _sceneHtml(st, waiting);
-        if (S.isAsleep(st, Date.now())) {
-            h += '<div class="snb-board snb-mini is-asleep"><span class="snb-zz">z z</span><p>白板睡著了</p><small>兩週沒人看，大家先停手不花額度</small>' +
-                '<button class="snb-wake" data-snb="wake"><i class="fa-solid fa-sun"></i>叫醒</button></div>';
-        } else {
-            const empty = !b.materials.length && !b.ideas.length && !b.drafts.length && !b.world.length;
-            const a = A();
-            h += '<div class="snb-board"><div class="snb-tools">' +
-                '<button data-snb="open-mats"><i class="fa-solid fa-layer-group"></i>素材 ' + b.materials.length + '／' + S.CAPS.MATS + '</button>' +
-                '<button data-snb="add-mat"><i class="fa-solid fa-plus"></i>丟素材</button>' +
-                (a && a.helpBtn ? a.helpBtn('sn_board') : '') + '</div>';
-            if (empty) {
-                h += '<div class="snb-mini"><i class="fa-solid fa-thumbtack"></i><p>白板還是空的</p><small>' +
-                    (st.slots.some(Boolean) ? '值班的人上班時會先剪素材；妳也可以按「丟素材」丟一句話' : '先到「值班」排人，他們上班時會先剪素材') + '</small></div>';
-            } else {
-                const wc = S.waitCount(b);
-                // 「在做的」：孵化中、回爐中的點子＋還在挑毛病、收尾的；停在白板等她的（她收回來的、交不過去的、舊的稿）也排在這欄，不算進 3 份
-                const wild = b.ideas.filter(i => i.state === 'wild'), hatching = b.ideas.filter(i => i.state === 'hatching');
-                h += '<div class="snb-cols">' +
-                    '<section class="snb-col snb-c-idea"><div class="snb-ch"><i class="fa-solid fa-lightbulb"></i>野生點子<small>' + wild.length + '／' + S.CAPS.IDEAS + '</small></div>' +
-                        (wild.length ? wild.map(i => _ideaCard(i, b)).join('') : '<div class="snb-slot">素材攢到 10 張，他們會湊點子</div>') + '</section>' +
-                    '<section class="snb-col snb-c-wait"><div class="snb-ch"><i class="fa-solid fa-hourglass-half"></i>在做的<small>' + wc + '／' + S.CAPS.WAIT + '</small></div>' +
-                        ((hatching.length || b.drafts.length) ? hatching.map(i => _ideaCard(i, b)).join('') + b.drafts.map(_draftCard).join('') : '<div class="snb-slot">他們會挑一個點子孵化，寫好、挑過毛病就交給世界門</div>') +
-                        (wc >= S.CAPS.WAIT ? '<div class="snb-quiet"><i class="fa-solid fa-circle-pause"></i>滿了，做完一份再孵</div>' : '') + '</section>' +
-                    '<section class="snb-col snb-c-done"><div class="snb-ch"><i class="fa-solid fa-book-bookmark"></i>收進世界<small>' + b.world.length + '</small></div>' +
-                        (b.world.length ? b.world.map(w => '<div class="snb-note snb-g"><button class="snb-note-hit" data-snb="open-world" data-id="' + esc(w.id) + '">' + (w.auto && w.seen === false ? '<span class="snb-tag snb-t-hot">新</span>' : '') + '<span class="snb-tag snb-t-ok">' + (w.dest === 'card' ? '住進書裡' : w.dest === 'place' ? '加進書裡' : w.dest === 'book' ? '開了新書' : w.dest ? '交給愛麗絲' : '已進世界書') + '</span><span class="snb-note-tx">' + esc(w.title) + '</span>' +
-                            '<span class="snb-meta">' + esc(w.dest ? S.planCountText(w.plan || {}) : S.countText(w.count)) + '・' + _when(w.at) + '</span></button></div>').join('') : '<div class="snb-slot">還沒有</div>') + '</section>' +
-                    '</div>';
-            }
-            h += '</div>';
-        }
-        _after = body => _figs(body, st);
-        return h;
+    function _worldCard(w) {
+        return '<div class="snb-note snb-g"><button class="snb-note-hit" data-snb="open-world" data-id="' + esc(w.id) + '"><span class="snb-tags">' + (w.auto && w.seen === false ? '<span class="snb-tag snb-t-hot">新</span>' : '') +
+            '<span class="snb-tag snb-t-ok">' + (w.dest === 'card' ? '住進書裡' : w.dest === 'place' ? '加進書裡' : w.dest === 'book' ? '開了新書' : w.dest ? '交給愛麗絲' : '已進世界書') + '</span></span><span class="snb-note-tx">' + esc(w.title) + '</span>' +
+            '<span class="snb-meta">' + esc(w.dest ? S.planCountText(w.plan || {}) : S.countText(w.count)) + '・' + _when(w.at) + '</span></button></div>';
     }
-
-    // ── 第二層：素材 ──
-    async function _matsPage() {
-        const b = await S.getBoard();
-        return '<div class="snb-page">' + _pageHead('素材 ' + b.materials.length + '／' + S.CAPS.MATS, '<button class="snb-pill" data-snb="add-mat"><i class="fa-solid fa-plus"></i>丟素材</button>') +
-            (b.materials.length ? '<div class="snb-list">' + b.materials.map(m =>
-                '<div class="snb-row-item"><div class="snb-row-main"><span>' + esc(m.text) + '</span><small>' + esc([m.by === 'rae' ? '' : m.byName, m.why, m.source].filter(Boolean).join('・')) + '</small></div>' +
-                (m.link ? '<a class="snb-link" href="' + esc(m.link) + '" target="_blank" rel="noopener noreferrer" title="打開連結"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>' : '') +
-                (m.by === 'rae' ? '<button class="snb-mini-x" data-snb="drop-mat" data-id="' + esc(m.id) + '" title="拿掉"><i class="fa-solid fa-xmark"></i></button>' : '') + '</div>').join('') + '</div>'
-                : '<div class="snb-mini"><i class="fa-solid fa-layer-group"></i><p>還沒有素材</p><small>值班的人上班時會剪；妳也可以丟一句話</small></div>') +
-            '<p class="snb-foot">攢到 10 張，值班的人會挑 2～3 張湊成點子；妳丟的先用。</p></div>';
+    function _tabPage(st, b) {
+        const a = A();
+        const help = a && a.helpBtn ? a.helpBtn('sn_board') : '';
+        if (S.isAsleep(st, Date.now())) {
+            return '<div class="snb-mini is-asleep"><span class="snb-zz">z z</span><p>白板睡著了</p><small>兩週沒人看，大家先停手不花額度</small>' +
+                '<button class="snb-wake" data-snb="wake"><i class="fa-solid fa-sun"></i>叫醒</button></div>';
+        }
+        const empty = !b.materials.length && !b.ideas.length && !b.drafts.length && !b.world.length;
+        const emptyHtml = '<div class="snb-mini"><i class="fa-solid fa-thumbtack"></i><p>白板還是空的</p><small>' +
+            (st.slots.some(Boolean) ? '值班的人上班時會先剪素材；妳也可以到「素材」丟一句話' : '先按右上「值班」排人，他們上班時會先剪素材') + '</small></div>';
+        if (_tab === 'mats') {
+            return _kick('桌邊素材盒　／　' + b.materials.length + ' / ' + S.CAPS.MATS, '素材', help) +
+                '<div class="snb-acts"><button class="snb-go" data-snb="add-mat"><i class="fa-solid fa-plus"></i>丟素材</button></div>' +
+                (b.materials.length ? '<div class="snb-list">' + b.materials.map(m =>
+                    '<div class="snb-row-item"><div class="snb-row-main"><span>' + esc(m.text) + '</span><small>' + esc([m.by === 'rae' ? '' : m.byName, m.why, m.source].filter(Boolean).join('・')) + '</small></div>' +
+                    (m.link ? '<a class="snb-link" href="' + esc(m.link) + '" target="_blank" rel="noopener noreferrer" title="打開連結"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>' : '') +
+                    (m.by === 'rae' ? '<button class="snb-mini-x" data-snb="drop-mat" data-id="' + esc(m.id) + '" title="拿掉"><i class="fa-solid fa-xmark"></i></button>' : '') + '</div>').join('') + '</div>'
+                    : '<div class="snb-slot">還沒有素材：值班的人上班時會剪；妳也可以丟一句話</div>') +
+                '<p class="snb-foot">攢到 10 張，值班的人會挑 2～3 張湊成點子；妳丟的先用。</p>';
+        }
+        if (_tab === 'doing') {
+            const wc = S.waitCount(b);
+            // 「在做的」：孵化中、回爐中的點子＋還在挑毛病、收尾的；停在白板等人看的（被收回來的、交不過去的、舊的稿）也排在這頁，不算進 3 份
+            const hatching = b.ideas.filter(i => i.state === 'hatching');
+            return _kick('研討桌　／　' + wc + ' / ' + S.CAPS.WAIT, '在做的', help) +
+                (empty ? emptyHtml : (hatching.length || b.drafts.length) ? '<div class="snb-list">' + hatching.map(i => _ideaCard(i, b)).join('') + b.drafts.map(_draftCard).join('') + '</div>'
+                    : '<div class="snb-slot">他們會挑一個點子孵化，寫好、挑過毛病就交給世界門</div>') +
+                (wc >= S.CAPS.WAIT ? '<div class="snb-quiet"><i class="fa-solid fa-circle-pause"></i>滿了，做完一份再孵</div>' : '');
+        }
+        if (_tab === 'world') {
+            return _kick('收進世界　／　' + b.world.length + ' 份', '收進世界', help) +
+                (empty ? emptyHtml : b.world.length ? '<div class="snb-list">' + b.world.map(_worldCard).join('') + '</div>' : '<div class="snb-slot">還沒有交出去的</div>');
+        }
+        const wild = b.ideas.filter(i => i.state === 'wild');
+        return _kick('白板　／　' + _two(wild.length) + ' / ' + _two(S.CAPS.IDEAS), '野生點子', help) +
+            (empty ? emptyHtml : wild.length ? '<div class="snb-list">' + wild.map(i => _ideaCard(i, b)).join('') + '</div>' : '<div class="snb-slot">素材攢到 10 張，他們會湊點子</div>');
     }
 
     // ── 第二層：一個點子（從哪幾張素材來、放棄）──
@@ -606,7 +724,8 @@
         const said = r => { if (r && !r.ok && a) a.toast(r.why, { type: 'warn' }); return r; };
         if (k === 'mode') { _setMode(t.dataset.m); return _render(); }
         if (k === 'back') { _view = null; return _render(); }
-        if (k === 'open-mats') { _view = { kind: 'mats' }; return _render(); }
+        if (k === 'tab') { _tab = t.dataset.t; _view = null; _pickFor = -1; return _render(); }
+        if (k === 'lamp') return _lamp(t);   // 純畫面：不存、不叫模型
         if (k === 'open-idea') { _view = { kind: 'idea', id }; return _render(); }
         if (k === 'open-draft') { _view = { kind: 'draft', id }; return _render(); }
         if (k === 'open-world') { _view = { kind: 'world', id }; S.act.seen(id).catch(() => {}); return _render(); }
