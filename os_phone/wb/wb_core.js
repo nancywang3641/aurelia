@@ -776,7 +776,7 @@
                 messages.forEach(m => {
                     if (m.role === 'system' && typeof m.content === 'string' && m.content.includes('{{context}}')) {
                         m.content = m.content.replace('{{context}}', singleContext);
-                        m.content += `\n\n[SYSTEM IMPORTANT INSTRUCTION]\nUser is focusing on Post ID: ${postId}.\n1. DO NOT generate new [wb_post].\n2. ONLY generate [wb_reply] for [Target: ${postId}].\n3. Generate 2-3 interesting replies from different NPCs.`;
+                        m.content += `\n\n[SYSTEM IMPORTANT INSTRUCTION]\nUser is focusing on Post ID: ${postId}.\n1. DO NOT generate new [wb_post].\n2. ONLY generate [wb_reply] for [Target: ${postId}].\n3. Generate 2-4 replies following 【評論區要像真人】: they may answer earlier comments (start the Content with 「回覆 名字：」), and the post author may reply too.`;
                     }
                 });
                 // 設定：直接用主模型完整設定（含 useSystemApi/useGenerateRaw/stProfileId/url/key）跟創作室同源。

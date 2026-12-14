@@ -199,6 +199,13 @@
             `;
         },
 
+        // 評論開頭「回覆 名字：」（模型照提示詞寫、她自己按回覆也是這樣填）畫成回覆誰，其餘照舊
+        _cmtTo: function(text) {
+            const m = String(text == null ? '' : text).match(/^\s*回[覆复]\s*@?([^:：\s][^:：]{0,24}?)\s*[:：]\s*/);
+            if (!m) return _rich(text);
+            return `<span class="wb-cmt-to">回覆 <b>@${_esc(m[1])}</b>：</span>` + _rich(String(text).slice(m[0].length));
+        },
+
         // --- 2A. 渲染評論列表 (獨立方法，用於局部更新) ---
         renderCommentList: function(post) {
             const appRef = "(window.parent.wbApp || window.wbApp)";
@@ -243,7 +250,7 @@
                             <div class="wb-cmt-avatar" style="background-image:url('${_cssUrl(cAvatar)}')"></div>
                             <div class="wb-cmt-body">
                                 <div class="wb-cmt-user"><span style="${highlightStyle}">${_esc(displayCommentName)}</span> ${delHtml}</div>
-                                <div class="wb-cmt-content">${_rich(cContent)}</div>
+                                <div class="wb-cmt-content">${this._cmtTo(cContent)}</div>
                                 <div class="wb-cmt-time">剛剛 ${replyHtml}</div>
                             </div>
                         </div>`;

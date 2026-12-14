@@ -80,6 +80,9 @@
             .wb-cmt-reply { color: #576b95; font-size: 11px; cursor: pointer; margin-left: 10px; }
             .wb-cmt-reply:hover { opacity: 0.7; }
             .wb-dark .wb-cmt-reply { color: #7aa3cc; }
+            .wb-cmt-to { color: #888; }
+            .wb-cmt-to b { color: #576b95; font-weight: 500; }
+            .wb-dark .wb-cmt-to b { color: #7aa3cc; }
 
             /* 底部固定輸入框 */
             .wb-input-bar { position: absolute; bottom: 0; left: 0; width: 100%; height: 50px; background: #fff; border-top: 1px solid #e6e6e6; display: flex; align-items: center; padding: 0 10px; box-sizing: border-box; box-shadow: 0 -2px 5px rgba(0,0,0,0.03); z-index: 101; }
