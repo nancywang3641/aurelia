@@ -190,8 +190,8 @@
         return G;
     }
     // 射線的顏色跟視差底：大廳＝軸藍＋亮金帶頭（白底上用一般疊色），404＝綠（黑底上用加亮）
-    // d＝環的深色描邊：白玻璃上淡藍看不見，大廳用軸的深藍（#1f3a68）壓出輪廓；404 黑底照舊亮綠
-    const RAY = { lobby: { a: '95,132,196', n: '127,166,230', d: '31,58,104', op: 'source-over' }, v404: { a: '31,191,85', n: '0,255,65', d: '0,255,65', op: 'lighter' } };
+    // d＝環發光的顏色：白玻璃上淡藍看不見、深藍又不像光 → 用飽和的亮藍當光暈（shadowBlur），中間一條近白的芯；404 黑底照舊亮綠
+    const RAY = { lobby: { a: '95,132,196', n: '127,166,230', d: '52,128,255', op: 'source-over' }, v404: { a: '31,191,85', n: '0,255,65', d: '0,255,65', op: 'lighter' } };
     const LIT = '#f4c06a';
     function render(p) {
         const G = geo; if (!G) return;
@@ -217,17 +217,20 @@
             g.beginPath(); g.moveTo(0, 0); g.lineTo(len * Math.cos(a), len * Math.sin(a));
             g.lineWidth = i % 5 === 0 ? 1.4 : .6; g.strokeStyle = i % 5 === 0 ? A(.45) : A(.17); g.stroke();
         }
-        // 環＝投影的前緣：一圈淡藍光帶（往內淡掉）＋深藍描邊＋亮金線，白底也看得到圈在往外推
+        // 環＝投影的前緣：一圈淡藍光帶（往內淡掉）＋發光的亮藍圈（白芯）＋金線，白底也看得到圈在往外推
         const D = (o) => 'rgba(' + C.d + ',' + o + ')';
         if (rr > 40) {
             const band = g.createRadialGradient(0, 0, rr - 40, 0, 0, rr + 8);
             band.addColorStop(0, A(0)); band.addColorStop(.62, N(.2)); band.addColorStop(.83, A(.42)); band.addColorStop(1, A(0));
             g.fillStyle = band; g.beginPath(); g.arc(0, 0, rr + 8, lo, hi); g.arc(0, 0, rr - 40, hi, lo, true); g.closePath(); g.fill();
         }
-        for (const [d, w, c] of [[0, 3, D(.85)], [-4, 2.6, LIT], [-13, 1.2, D(.42)], [-27, .9, D(.24)]]) {
+        // [往內幾 px, 粗細, 顏色, 光暈大小, 光暈顏色]：外圈亮藍光暈＋近白的芯＋金線，往內兩圈細的淡藍
+        for (const [d, w, c, blur, sc] of [[0, 4, D(.5), 18, D(.95)], [0, 1.6, 'rgba(255,255,255,.95)', 8, D(1)], [-5, 2.2, LIT, 10, 'rgba(244,192,106,.9)'], [-14, 1.1, D(.32), 6, D(.5)], [-28, .8, D(.18), 0, '']]) {
             if (rr + d < 1) continue;
+            g.shadowBlur = blur; g.shadowColor = sc || 'transparent';
             g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, rr + d, lo, hi); g.stroke();
         }
+        g.shadowBlur = 0;
         g.fillStyle = A(.7);
         for (let i = 0; i < 50; i++) {
             const a = lo + (hi - lo) * ((i * .61803 + p * .06) % 1), rho = rr - 28 * ((i * .31 + t * 2) % 1), sz = i % 7 === 0 ? 2 : 1;
