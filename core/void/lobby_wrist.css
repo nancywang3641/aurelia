@@ -49,9 +49,9 @@
   background:none; box-shadow:inset 0 0 0 1px var(--pxb-line); color:var(--pxb-ink); font-size:14px; transition:box-shadow .15s, background .15s; }
 .lw-wrist .lw-hb.lw-x { font-size:22px; line-height:1; }
 .lw-wrist .lw-hb:hover { box-shadow:inset 0 0 0 1px var(--pxb-axis); background:rgba(95,132,196,.08); }
-.lw-daily { display:grid; gap:7px; }
+.lw-daily { display:grid; gap:6px; }
 /* 日常＝那個地方的圖當底、上面一層斜的色（照阿洛 Arc 小樣的卡片），字和線稿圖示壓在色上 */
-.lw-wrist .lw-act { position:relative; height:62px; display:flex; align-items:center; gap:11px; padding:0 13px; border:1px solid rgba(255,255,255,.24); border-radius:12px;
+.lw-wrist .lw-act { position:relative; height:46px; display:flex; align-items:center; gap:11px; padding:0 13px; border:1px solid rgba(255,255,255,.24); border-radius:12px;
   background:var(--card, linear-gradient(110deg,#1f3a68f0 25%,#1f3a6861)), var(--pic, none), #3a2a33;
   color:#fff; font:700 16px/1.2 "Noto Sans TC", sans-serif; letter-spacing:.06em; text-align:left; text-shadow:0 1px 3px rgba(0,0,0,.5);
   box-shadow:inset 0 1px 1px rgba(255,255,255,.14), 0 4px 12px rgba(31,58,104,.2); overflow:hidden; transition:filter .15s, border-color .15s; }
@@ -152,10 +152,13 @@
   .lw-one .lw-in { position:relative; inset:auto; flex:1; min-height:0; padding:30px 18px 16px; }
   .lw-one .lw-hd { height:42px; margin-bottom:9px; }
   .lw-one .lw-hd + .lw-daily + .lw-row2 + .lw-hd { margin-top:18px; }
-  .lw-wrist .lw-one .lw-act { height:58px; }
+  .lw-wrist .lw-one .lw-act { height:54px; }
+  /* 日常好幾張時兩欄排（地點那格才留得下高度）；單數最後一張佔滿一排 */
+  .lw-one .lw-daily { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .lw-one .lw-daily > .lw-act:last-child:nth-child(odd) { grid-column:1 / -1; }
   .lw-one .lw-row2 { margin-top:8px; }
   .lw-wrist .lw-one .lw-state.pxb-btn { min-height:44px; font-size:14px; }
-  .lw-wrist .lw-one .lw-pgrid { grid-auto-rows:44px; flex:0 1 auto; }
+  .lw-wrist .lw-one .lw-pgrid { grid-auto-rows:44px; flex:1 1 auto; align-content:start; }
   .lw-wrist .lw-one .lw-pb { height:44px; }
   .lw-chan-list { max-height:min(260px, 42vh); }
   .lobby-left.lw-reading.lstage-on #lb-dock { opacity:1; }

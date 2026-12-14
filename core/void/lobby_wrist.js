@@ -17,13 +17,24 @@
     const FEED_KEY = 'lobby_feed_log';             // VoidTerminal 的世界頻道紀錄（只讀）
     const ITEMS = [
         { id: 'raw',  name: '素顏企劃', icon: 'fa-star', card: 'linear-gradient(110deg,#4c3341f0 25%,#6f385461)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/shadows.webp) right 46% / 148% auto no-repeat, url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/raw_agency_v1/start_v1/stage.webp) center / cover no-repeat', open: () => win.AureliaControlCenter?.launchGameApp?.('raw') },
+        // 沒有走得進去的場景、點了直接開面板的（後院、研討白板、房產手帳）放日常，不放地點；開法照 LobbyPlaces 那一列，ready 沒過不給死鈕
+        { id: 'garden', place: 'garden', name: 'LUNA 苗圃', icon: 'fa-seedling', card: 'linear-gradient(110deg,#2f4a2cf0 25%,#4f7a3a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/farm/farm_base_v2_svg.svg) center / cover no-repeat' },
+        { id: 'sn32', place: 'sn32', name: 'SN 32 樓', icon: 'fa-building', card: 'linear-gradient(110deg,#263a5cf0 25%,#3d5c8a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_sn32_v1.jpg) center / cover no-repeat' },
+        { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open, open: () => win.OS_LANDLORD_BOOK.open() },
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
+    // 我的家：沒有 scene 也沒有 chip（開法是發 lstage-open-myhome，進積木預設房，不必先蓋房子），照地點清單的順序補進來
+    const DAILY_PL = () => ITEMS.map(i => i.place).filter(Boolean);
     function places() {
-        const L = win.LobbyPlaces?.list?.() || [];
-        return L.filter(p => p.scene || p.chip);
+        const LP = win.LobbyPlaces, L = LP?.list?.() || [], home = LP?.get?.('myhome'), daily = DAILY_PL();
+        const ok = L.filter(p => (p.scene || p.chip) && !daily.includes(p.id));
+        if (home && !ok.includes(home)) { const at = (LP.PLACES || []).indexOf(home), i = ok.findIndex(p => (LP.PLACES || []).indexOf(p) > at); ok.splice(i < 0 ? ok.length : i, 0, home); }
+        return ok;
     }
+    // 日常卡：place 那種照 LobbyPlaces 那一列開（ready 沒過＝模組沒載入，不出卡）
+    const itemOpen = (i) => i.open || (() => win.LobbyPlaces?.get?.(i.place)?.open?.());
+    const itemReady = (i) => { if (i.ready) { try { return !!i.ready(); } catch (e) { return false; } } if (!i.place) return true; try { const p = win.LobbyPlaces?.get?.(i.place); return !!p && (!p.ready || p.ready()); } catch (e) { return false; } };
     const plSig = () => places().map(p => p.id).join(',');
     let _plSig = '';
     function hereScene() { return in404() ? 'room404' : (win.LobbyStage?._S?.scene || ''); }
@@ -59,8 +70,17 @@
     let left = null, wrist = null, opened = false;
 
     const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    // 挑過日常之後才新加的日常（例：後院、白板）照樣出現：KNOWN_KEY 記挑的那時候有哪幾個，沒記過的算新的、預設放上
+    const KNOWN_KEY = 'aurelia_wrist_daily_known';
     function chosen() {
-        try { const a = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); if (Array.isArray(a)) return a.filter(k => ITEMS.some(i => i.id === k)); } catch (e) {}
+        try {
+            const a = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null');
+            if (Array.isArray(a)) {
+                let known; try { known = JSON.parse(localStorage.getItem(KNOWN_KEY) || 'null'); } catch (e) {}
+                if (!Array.isArray(known)) known = ['raw'];
+                return ITEMS.map(i => i.id).filter(k => a.includes(k) || !known.includes(k));
+            }
+        } catch (e) {}
         return ITEMS.map(i => i.id);
     }
     function feedLog() { try { const a = JSON.parse(localStorage.getItem(FEED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -99,9 +119,9 @@
         wrist.querySelector('.lw-x').addEventListener('click', (e) => { e.stopPropagation(); setOpen(false); });
         // 日常：一個一張卡
         const daily = wrist.querySelector('.lw-daily');
-        const items = ITEMS.filter(i => pick.includes(i.id));
+        const items = ITEMS.filter(i => pick.includes(i.id) && itemReady(i));
         items.forEach(i => {
-            const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(i.open));
+            const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(itemOpen(i)));
             b.dataset.k = i.id; b.style.setProperty('--card', i.card); if (i.bg) b.style.setProperty('--pic', i.bg);   // 卡片底是那個地方的圖＋一層色（照 Arc 小樣；素顏企劃＝選團那頁的剪影疊舞台）
             daily.appendChild(b);
         });
@@ -141,8 +161,9 @@
         const phone = dev.classList.contains('is-one');
         let s = 1;
         if (phone) {
-            const W = Math.min(360, left.clientWidth - 20), H = Math.max(300, Math.min(640, left.clientHeight - 168));
-            dev.style.width = W + 'px'; dev.style.maxHeight = H + 'px';   // 高度照內容，放不下時地點那格自己捲
+            // 直螢幕鋪到頂（底邊在手環那排上面＝離底 92、上面留 14）：多的高度給地點那格，放不下時那格自己捲
+            const W = Math.min(360, left.clientWidth - 20), H = Math.max(300, left.clientHeight - 106);
+            dev.style.width = W + 'px'; dev.style.height = H + 'px'; dev.style.maxHeight = '';
             dev.style.left = Math.round(32 - W / 2) + 'px';
         } else {
             s = Math.min(1, (left.clientHeight - 74) / 429, (left.clientWidth - 95) / 573);
@@ -325,7 +346,7 @@
             else if (a === 'none') { draft = []; paint(); }
             else if (a === 'ok') {
                 const keep = ITEMS.map(i => i.id).filter(k => draft.includes(k));
-                if (win.AUI.lsSet(DAILY_KEY, JSON.stringify(keep), '手環的日常') !== false) { close(); build(); }
+                if (win.AUI.lsSet(DAILY_KEY, JSON.stringify(keep), '手環的日常') !== false) { win.AUI.lsSet(KNOWN_KEY, JSON.stringify(ITEMS.map(i => i.id)), '手環的日常'); close(); build(); }
             }
         });
         paint();
