@@ -1320,6 +1320,21 @@ const IRIS_IDLE = [
         try { const a = JSON.parse(localStorage.getItem(FEED_LOG_KEY) || '[]'); if (Array.isArray(a) && a.length) return a; } catch (e) {}
         return [{ tag: 'SYS', text: 'LUNA-VII 敘事協議就緒 ▸ 等待靈感導入' }, { tag: 'SYS', text: '視差書咖待機中' }];
     }
+    // 舊版進 404 房每次都把 SYSTEM COMPROMISED 寫進紀錄（現在只演不記），存檔裡留了一排；同一句連著出現也併成一條
+    (function _feedTidy() {
+        let raw = null; try { raw = localStorage.getItem(FEED_LOG_KEY); } catch (e) {}
+        if (!raw) return;
+        let a; try { a = JSON.parse(raw); } catch (e) { return; }
+        if (!Array.isArray(a)) return;
+        const out = [];
+        a.forEach(function (e) {
+            if (!e || String(e.text || '').trim().toUpperCase() === 'SYSTEM COMPROMISED') return;
+            const p = out[out.length - 1];
+            if (p && p.tag === e.tag && p.text === e.text) return;
+            out.push(e);
+        });
+        if (out.length !== a.length && window.AUI?.lsSet) AUI.lsSet(FEED_LOG_KEY, JSON.stringify(out), '世界頻道的訊息');
+    })();
     let _feedDimTimer = null;
     // 頻道訊息是 AI 寫的：清單和泡泡都要轉義，同一支（以前只有清單轉，帶 < 的訊息在泡泡裡把版面弄壞）
     const _feedEsc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1370,7 +1385,8 @@ const IRIS_IDLE = [
             return;
         }
         if (!(opt && opt.transient)) {
-            const log = _feedLog();
+            const log = _feedLog(), _prev = log[log.length - 1];
+            if (_prev && _prev.tag === String(tag || 'SYS').toUpperCase() && _prev.text === String(text || '').trim()) return;   // 同一句連著來不重複記、不再冒一次
             log.push({ tag: String(tag || 'SYS').toUpperCase(), text: String(text || '').trim() });
             while (log.length > FEED_LOG_MAX) log.shift();
             AUI.lsSet(FEED_LOG_KEY, JSON.stringify(log), '世界頻道的訊息');
