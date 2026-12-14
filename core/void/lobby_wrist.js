@@ -214,7 +214,7 @@
         wrist.classList.remove('is-ready');
         const finish = () => { wrist?.classList.toggle('is-ready', !!end); if (end && geo?.ctx) geo.ctx.clearRect(0, 0, geo.cw, geo.ch); };   // 展開完射線收掉，不擋螢幕
         if (fxOff()) { prog = end; render(prog); finish(); return; }
-        const from = prog, span = (end ? 930 : 520) * Math.abs(end - from), at = performance.now();
+        const from = prog, span = (end ? 550 : 350) * Math.abs(end - from), at = performance.now();
         const frame = (now) => {
             const k = span ? clamp((now - at) / span) : 1;
             prog = from + (end - from) * k; render(prog);
