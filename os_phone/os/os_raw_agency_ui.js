@@ -2169,7 +2169,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     function reportSheet(rep, again) {
         if (again) { openLaptop('report'); return; }
         sheet(`第 ${rep.week} 週週報`, `<div class="rawa-rp-sheet">${reportPaper(rep)}</div>
-<div class="rawa-inks is-center">${Plot.ready() ? `<button type="button" class="rawa-ink is-gilt" data-act="plot-play">${fa('fa-masks-theater')}看這週的主戲（${Plot.job ? '1 通' : '寫好了'}）</button>` : ''}${Later.list.length ? `<button type="button" class="rawa-ink is-gilt" data-act="later-play">${fa('fa-clapperboard')}看這週的戲（${Later.list.length} 場${Later.pending().length ? '・1 通' : ''}）</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
+<div class="rawa-inks is-center">${Plot.ready() ? `<button type="button" class="rawa-ink is-gilt" data-act="plot-play">${fa('fa-masks-theater')}看這週的主戲</button>` : ''}${Later.list.length ? `<button type="button" class="rawa-ink is-gilt" data-act="later-play">${fa('fa-clapperboard')}看這週的戲（${Later.list.length} 場${Later.pending().length ? '・1 通' : ''}）</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
         if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
     }
 
