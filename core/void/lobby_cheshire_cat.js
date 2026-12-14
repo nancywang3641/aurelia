@@ -4,15 +4,16 @@
 //       T_OFF／T_GONE 從常數改成變數（叫 close() 才開始收）、laughAt 的起點改成 LAUGH0；尾巴和像素愛心照原檔，預設開。
 //       撕開前錯位的那幾條原本拿小樣的房間圖，這裡拿畫布底下那塊（mount 時抓一次）。
 //   - mode 'talk'（預設）＝講話用：drawTalk。零件照原檔（裂縫鋸齒邊、裂縫裡的點陣／往下掉的字／掃描線／404、綠色發光邊、噴碎片、
-//       黑三角綠邊耳朵、綠眼＋黑直瞳、咧嘴一排牙、張嘴露黑、抖臉瞇眼 ^ ^、兩隻圓腳掌＋腳趾線），為了講話改的地方：
-//       ① 形狀：橫的橢圓一團（原檔是兩頭尖的橫縫、要蓋住整張床；這裡兩邊收圓、比較小），耳朵長在那團的頂上；
+//       三角耳朵、綠眼＋黑直瞳、咧嘴一排牙、張嘴露黑、抖臉瞇眼 ^ ^、兩隻圓腳掌＋腳趾線），為了講話改的地方：
+//       ① 形狀：橫的橢圓一團（原檔是兩頭尖的橫縫、要蓋住整張床；這裡兩邊收圓、比較小）；耳朵只描綠邊、畫在那團裡面跟臉一起浮，不冒出頂；
 //       ② 錯位染綠只在那團周圍一小圈，大廳其他地方不動；
 //       ③ 嘴：talk(true) 時一開一合（借原檔笑的張嘴，幅度小、快）；talk(false) 停住；
 //       ④ 笑：不再一陣一陣循環，laugh() 才大笑一下（原檔那一陣：抖臉、瞇眼、嘴張大、耳朵抖、腳輪流踢）；
 //       ⑤ 眼睛：瞳孔看向 look 給的方向（主角那邊），笑的時候才瞇；
-//       ⑥ 尾巴縮小、從那一團右後方伸出來往上翹，大笑時甩快一點（畫法照原檔 ④）；沒有愛心。
+//       ⑥ 尾巴走原檔 ④ 的曲線、從那一團右後方伸出來往上翹，大笑時甩快一點；畫成一條條垂直的細線（條碼那樣、不規則、有斷有閃），
+//         尾端捲勾只剩散開的點和小方塊；沒有愛心。
 //   只開一張 canvas、一條 rAF；close() 收完或 destroy() 就停 rAF、拆節點。演出動畫關掉＝不演撕開，畫一張開著的靜止圖，收掉直接拆。
-//   誰叫：core/void/lobby_intro.js 新玩家橋接劇本 S3。
+//   誰叫：core/void/lobby_intro.js 新玩家開場（大廳世界門底座前那段）。
 (function () {
     'use strict';
     const win = window.parent || window;
@@ -204,7 +205,7 @@
 
     // ── 講話用（mode 'talk'）：畫布 240×300，那一團中心 BC、半寬 BW、最高半高 BH ──
     const TW = 280, TH = 300, BC = { x: 120, y: 172 }, BW = 82, BH = 52;   // 橫的橢圓身；右邊多留給尾巴
-    // 尾巴（原檔 ④ 的畫法：一樣粗的黑綠條紋、根部擺、尾端一撮毛＋問號勾），縮小、從那一團右後方伸出來往上翹
+    // 尾巴：沿原檔 ④ 那條曲線排一條條跟尾巴垂直的細線（像條碼），粗細、間距不規則、中間有空；越往尾端越疏，捲勾那段只剩點和小方塊
     const TT = { b: [BC.x + BW - 16, BC.y + 30], c1: [BC.x + BW + 50, BC.y + 46], c2: [BC.x + BW + 62, BC.y - 14], e: [BC.x + BW + 34, BC.y - 46] };
     function tBez(s2) {
         const u = 1 - s2, P = TT;
@@ -219,25 +220,52 @@
         const a = a0 + Math.PI + k * Math.PI * 1.15 * -1;
         return [cx + Math.cos(a) * T_CR * (1 - k * .25), cy + Math.sin(a) * T_CR * (1 - k * .25)];
     }
+    // 每條線的長相先算好（照 hash 固定，每次打開一樣）：s＝沿尾巴哪裡、w 粗細、len 長短倍率、br 中間斷開、fl 會閃、dk 黑線、off 斷開那半截錯開多少
+    const T_BARS = (() => {
+        const a = []; let s2 = .03, i = 0;
+        while (s2 < CUT * .98) {
+            const k = s2 / CUT;
+            a.push({ s: s2, i, w: lerp(2.4, .9, k) * (.55 + hash(i * 3.1) * .9), len: lerp(1.1, .65, k) * (.7 + hash(i * 5.7) * .6),
+                br: hash(i * 7.3) < .2, fl: hash(i * 9.1) < .15, dk: hash(i * 2.3) < .26, off: (hash(i * 4.4) - .5) * 5 });
+            s2 += lerp(.013, .05, Math.pow(k, 1.3)) * (.55 + hash(i * 1.9) * 1.1); i++;
+        }
+        return a;
+    })();
+    const T_SPECKS = Array.from({ length: 11 }, (_, j) => ({ s: CUT + (j + .3 + hash(j * 6.1) * .5) / 11 * (1 - CUT), i: j,
+        sq: hash(j * 3.7) < .55, r: 1.2 + hash(j * 8.3) * 1.6, d: (hash(j * 2.9) - .5) * 9 }));
     function tTail(g, t, lk) {
         const grow = ease(seg(t, T_ON - .15, T_ON + .45)) * (1 - ease(seg(t, T_OFF - .45, T_OFF + .05)));
         if (grow <= 0) return;
-        const sw = (Math.sin(t * 2.6) * .07 + lk * .12 * Math.sin(t * 14)) * seg(t, T_ON + .3, T_ON + .8), N = 120, n = Math.max(2, Math.floor(N * grow));
+        const sw = (Math.sin(t * 2.6) * .07 + lk * .12 * Math.sin(t * 14)) * seg(t, T_ON + .3, T_ON + .8);
         const rad = s2 => s2 < .85 ? lerp(9, 7, s2 / .85) : lerp(7, 9, (s2 - .85) / .15);
+        const f = Math.floor(t * 14);
+        const frame = s2 => { const [x, y] = tTailAt(s2), [x2, y2] = tTailAt(Math.min(1, s2 + .006)), a = Math.atan2(y2 - y, x2 - x); return [x, y, Math.cos(a), Math.sin(a)]; };
         g.save(); g.translate(TT.b[0], TT.b[1]); g.rotate(sw); g.translate(-TT.b[0], -TT.b[1]);
-        for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
-            const s2 = i / N, [x, y] = tTailAt(s2), r = rad(s2), fuzz = (hash(i * 1.7) - .5) * 2.4;
-            if (pass === 0) { g.fillStyle = '#020402'; g.beginPath(); g.arc(x, y + 1.2, r + 1.8 + fuzz, 0, Math.PI * 2); g.fill(); }
-            else { g.fillStyle = Math.floor(s2 * 18) % 2 ? G : DK; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-        }
-        if (n >= N - 1) {
-            const [tx, ty] = tTailAt(1), [px, py] = tTailAt(.97), an = Math.atan2(ty - py, tx - px), wag = Math.sin(t * 5) * 1;
-            for (let j = 0; j < 9; j++) {
-                const sp = (j - 4) * .22, L2 = 7 + hash(j + 40) * 4;
-                g.strokeStyle = j % 3 ? '#020402' : G2; g.lineWidth = 2.6; g.lineCap = 'round';
-                g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(an + sp) * L2 + wag, ty + Math.sin(an + sp) * L2); g.stroke();
-            }
-        }
+        g.lineCap = 'butt';
+        T_BARS.forEach(b => {
+            if (b.s > grow) return;
+            if (b.fl && hash(f * 13 + b.i * 7) < .45) return;   // 閃的那幾條：一陣有一陣沒有
+            const [x, y, tx, ty] = frame(b.s), nx = -ty, ny = tx, half = rad(b.s) * b.len;
+            const jit = (lk * Math.sin(t * 20 + b.i) * 1.6) + (b.fl ? (hash(f + b.i) - .5) * 1.4 : 0);
+            const cx = x + tx * jit, cy = y + ty * jit;
+            g.strokeStyle = b.dk ? '#020402' : (hash(b.i * 1.3) < .6 ? G : G2); g.lineWidth = b.w;
+            g.shadowColor = G; g.shadowBlur = b.dk ? 0 : 3;
+            g.beginPath();
+            if (b.br) {   // 斷成兩截，外面那截沿尾巴錯開一點
+                const gap = half * (.15 + hash(b.i * 5.1) * .25);
+                g.moveTo(cx - nx * half, cy - ny * half); g.lineTo(cx - nx * gap, cy - ny * gap);
+                g.moveTo(cx + tx * b.off + nx * gap * .6, cy + ty * b.off + ny * gap * .6); g.lineTo(cx + tx * b.off + nx * half, cy + ty * b.off + ny * half);
+            } else { g.moveTo(cx - nx * half, cy - ny * half); g.lineTo(cx + nx * half, cy + ny * half); }
+            g.stroke();
+        });
+        g.shadowBlur = 0;
+        T_SPECKS.forEach(p => {   // 捲勾那段：散掉的點和小方塊
+            if (p.s > grow || hash(f * 7 + p.i * 11) < .12) return;
+            const [x, y, tx, ty] = frame(p.s), px = x - ty * p.d, py = y + tx * p.d;
+            g.fillStyle = hash(p.i * 4.9) < .3 ? '#020402' : G;
+            if (p.sq) g.fillRect(px - p.r, py - p.r, p.r * 2, p.r * 2);
+            else { g.beginPath(); g.arc(px, py, p.r, 0, Math.PI * 2); g.fill(); }
+        });
         g.restore();
     }
     const TALK = { talking: false, laugh0: -1, look: [0, 1] };
@@ -291,17 +319,6 @@
             });
         }
         const ga = seg(t, T_ON + .2, T_ON + .6) * (1 - seg(t, T_GONE + .1, T_GONE + .6));
-        // 耳朵（原檔的黑三角綠邊）：長在那一團的頂上，跟臉一起浮出來；笑的時候往外抖
-        if (ga > 0 && hgt > 20) {
-            const topY = (x) => BC.y - hgt * tTaper((x - (BC.x - BW)) / (BW * 2));
-            g.save(); g.globalAlpha = ga;
-            [-1, 1].forEach(sx => {
-                const tw = sx * lk * 3 * Math.sin(t * 30), xa = BC.x + sx * 14, xb = BC.x + sx * 50, xt = BC.x + sx * 40 + tw;
-                g.fillStyle = '#020402'; g.strokeStyle = G; g.lineWidth = 1.6;
-                g.beginPath(); g.moveTo(xa, topY(xa) + 8); g.lineTo(xt, topY(xt) - 28 - lk * 3); g.lineTo(xb, topY(xb) + 8); g.closePath(); g.fill(); g.stroke();
-            });
-            g.restore();
-        }
         if (hgt > .5) {
             // ② 裂縫裡：404 的黑綠空間（點陣、往下掉的字、掃描線），照原檔
             g.save(); tPath(g, hgt); g.clip();
@@ -334,9 +351,16 @@
         if (ga > 0) {
             const talk = TALK.talking ? (.5 - .5 * Math.cos(t * 19)) * .42 : 0, mk = Math.max(lk, talk);
             const shake = Math.sin(t * 40) * 2.4 * lk;
-            const gx = BC.x, gy = BC.y - 22 + Math.sin(t * 2.4) * 1.5 + shake;
+            const gx = BC.x, gy = BC.y - 6 + Math.sin(t * 2.4) * 1.5 + shake;   // 臉整組往下放，耳朵才放得進那一團裡
             g.save(); g.globalAlpha = ga;
             g.translate(gx, gy); g.rotate(Math.sin(t * 2.1) * .04 + lk * .07); g.translate(-gx, -gy);
+            // 耳朵：原檔 ⑤ 那對三角（同線寬、同綠），只描邊、縮一點，畫在黑團裡、跟眼睛嘴巴一起浮；笑的時候往外抖
+            g.strokeStyle = G; g.lineWidth = 1.6; g.lineJoin = 'round'; g.shadowColor = G; g.shadowBlur = 4;
+            [-1, 1].forEach(sx => {
+                const tw = sx * lk * 3 * Math.sin(t * 30);
+                g.beginPath(); g.moveTo(gx + sx * 36, gy - 19); g.lineTo(gx + sx * 29 + tw, gy - 33 - lk * 2); g.lineTo(gx + sx * 16, gy - 25); g.closePath(); g.stroke();
+            });
+            g.shadowBlur = 0;
             if (lk > .3) {   // 眼睛瞇成 ^ ^
                 g.strokeStyle = G; g.lineWidth = 2.6; g.lineCap = 'round'; g.shadowColor = G; g.shadowBlur = 6;
                 [-16, 16].forEach(ex => { g.beginPath(); g.moveTo(gx + ex - 7, gy - 11); g.quadraticCurveTo(gx + ex, gy - 21 - lk * 2, gx + ex + 7, gy - 11); g.stroke(); });
@@ -361,24 +385,24 @@
             g.restore();
         }
     }
-    // 講話用那一團實際畫到的範圍（畫布座標，耳朵尖到腳底）：給叫的人排位置、測試量
-    const TALK_BOX = { l: BC.x - BW, r: BC.x + BW, t: BC.y - BH - 36, b: BC.y + BH + 2 + 12 + 11 };   // 那一團（不含尾巴）：排位置、比底座寬用
-    const TALK_FULL = { l: BC.x - BW, r: BC.x + BW + 76, t: BC.y - BH - 36, b: BC.y + BH + 2 + 12 + 11 };   // 連尾巴：量有沒有碰到主角、對話框用
+    // 講話用那一團實際畫到的範圍（畫布座標，頂到腳底；耳朵在團裡面）：給叫的人排位置、測試量
+    const TALK_BOX = { l: BC.x - BW, r: BC.x + BW, t: BC.y - BH - 6, b: BC.y + BH + 2 + 12 + 11 };   // 那一團（不含尾巴）：排位置、比底座寬用
+    const TALK_FULL = { l: BC.x - BW, r: BC.x + BW + 76, t: BC.y - BH - 10, b: BC.y + BH + 2 + 12 + 11 };   // 連尾巴：量有沒有碰到主角、對話框用
 
     function fxOff() { try { return localStorage.getItem('aurelia_reveal_fx') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
 
     let cur = null, frames = 0;   // frames＝畫了幾張（量演出動畫關掉時是不是只畫一張）
     // host：要掛的那層（position 不是 static）；where：{ cx, cy, w }＝畫布中心點（裂縫／那一團的中心）在 host 裡的位置、畫布寬（px）；
-    //   under：畫布底下那張圖（大廳地圖 <img>），撕開前錯位那幾條拿它的那一塊；opts：{ mode:'talk'|'cover', look:[dx,dy] 眼睛看的方向 }
+    //   under：畫布底下那張圖（大廳地圖 <img>），撕開前錯位那幾條拿它的那一塊；opts：{ mode:'talk'|'cover', look:[dx,dy] 眼睛看的方向, res, z }
     function mount(host, where, under, opts) {
         destroy();
         opts = opts || {};
         const talkMode = opts.mode !== 'cover', CW = talkMode ? TW : W, CH = talkMode ? TH : H, C = talkMode ? BC : RC;
-        const w = Math.max(40, where.w), h = w * CH / CW, dpr = Math.min(2, win.devicePixelRatio || 1);
+        const w = Math.max(20, where.w), h = w * CH / CW, dpr = Math.min(2, win.devicePixelRatio || 1) * (opts.res > 0 ? opts.res : 1);   // res＝掛在被縮放的那層（舞台）時的放大倍數，畫布照實際顯示大小開
         const cv = doc.createElement('canvas');
         cv.className = 'lcc-cat';
         cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-        cv.style.cssText = 'position:absolute;pointer-events:none;width:' + w + 'px;height:' + h + 'px;left:' + (where.cx - w * C.x / CW) + 'px;top:' + (where.cy - h * C.y / CH) + 'px';
+        cv.style.cssText = 'position:absolute;pointer-events:none;width:' + w + 'px;height:' + h + 'px;left:' + (where.cx - w * C.x / CW) + 'px;top:' + (where.cy - h * C.y / CH) + 'px' + (opts.z != null ? ';z-index:' + opts.z : '');
         host.appendChild(cv);
         const g = cv.getContext('2d');
         g.scale(cv.width / CW, cv.height / CH);

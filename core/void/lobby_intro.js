@@ -110,7 +110,7 @@
         }
         type();
     }
-    // 大肥貓：站在世界門底座前、主角頭頂上面，橫的跟主角對齊；高度約主角 1.3 倍（1～2 倍之間，耳朵尖到腳底），不比底座寬；
+    // 大肥貓：站在世界門底座前、主角頭頂上面，橫的跟主角對齊；高度約主角 1.06 倍（頂到腳底，耳朵在團裡），不比底座寬；
     //   腳底不碰主角、不碰對話框。眼睛看主角那邊
     function catSay() {
         const CC = win.LobbyCheshireCat || window.LobbyCheshireCat;
@@ -123,7 +123,7 @@
         const p = pl.getBoundingClientRect(), e = ped ? ped.getBoundingClientRect() : null;
         const dl = doc.getElementById('iris-dialogue-box'), d = dl && dl.offsetParent ? dl.getBoundingClientRect() : null;
         const [CW, CH] = CC.TALK_SIZE, B = CC.TALK_BOX;
-        let h = p.height * 1.3 * CH / (B.b - B.t);
+        let h = p.height * 1.06 * CH / (B.b - B.t);   // 1.06＝那一團（頂到腳底）約主角 1.06 倍高；耳朵在團裡，頂邊比以前低
         if (e && e.width) h = Math.min(h, e.width / ((B.r - B.l) / CW) * CH / CW);   // 那一團不比底座寬
         const w = h * CW / CH;
         const bottom = Math.min(p.top - 6, d && d.top > p.top - 200 ? d.top - 4 : Infinity);
