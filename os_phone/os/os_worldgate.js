@@ -5581,6 +5581,7 @@
     }
     function closeGate() {
         _bmOff();
+        try { (win.OS_WG_SHELF || window.OS_WG_SHELF)?.leave?.(); } catch (e) {}   // 藏書開場白頁的卡片面板（iframe、音樂）一起拆
         if (!_gatherPending) _gatherOff(700);   // 從集合場所去找人：鏡頭留在沙發
         _winEl?.remove(); _winEl = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
@@ -5641,6 +5642,11 @@
               '<path d="M30 8 L34 30 L30 52 L26 30 Z" fill="#2a4a80"/>' +
               '<path d="M30 8 L34 30 L30 30 Z" fill="#b9924f"/></svg>' +
             '';   // 右下角的圖紙標題欄（圖名、測繪、圖號、比例）11-25 拿掉：擋到底下的世界
+        // 入口分開：從藏書開只有「藏書」一格（世界門的牌子、暫離、撤離都不在）；從世界門開只有「世界門」一格。
+        //   兩件事各有各的入口，玩家要去世界門就得走到愛麗絲那裡
+        box.classList.add('wg-only-' + _tab);
+        box.querySelector('[data-wg-tab="' + (_tab === 'shelf' ? 'gate' : 'shelf') + '"]')?.remove();
+        if (_tab === 'shelf') box.querySelectorAll('[data-wg-mode],[data-wg-pause],[data-wg-leave]').forEach(x => x.remove());
         host.appendChild(box);
         _winEl = box;
         if (_fxOn()) { _cardsArm(360); _winFx(box, 'in'); }   // 卡片等白底浮出來（開窗 0.9 秒的四成）再一張張浮上來
@@ -5685,7 +5691,7 @@
     }
     // ── 📖 藏書那格 ──
     //   酒館：藏書＝這張角色卡的開場頁（開場白＋美化、切換開場、入場精靈，StoryExtractor）。這裡放一張卡，按了照舊打開那頁。
-    //   網頁版：書架上每一本（奧瑞亞、六本、自己寫的、匯入的角色卡）排成卡，按了照舊打開那本的書封；書架底下那三顆照搬。
+    //   網頁版：書架上每一本（奧瑞亞、六本、自己寫的、匯入的角色卡）排成卡，按了在這扇窗裡換頁（os_wg_shelf.js）。
     function _shelfStoryCard() {
         try {
             const ST = win.SillyTavern || window.SillyTavern;
@@ -5695,21 +5701,21 @@
             return { name: String(ch.name || c.name2 || ''), avatar: ch.avatar ? '/thumbnail?type=avatar&file=' + encodeURIComponent(ch.avatar) : '' };
         } catch (e) { return null; }
     }
-    function _shelfOverlay() { return win.document.getElementById('qb-bookshelf-overlay'); }
-    // 網頁版：打開書架那層（w＝要直接打開哪本的書封；act＝書架底下哪一顆）
+    // 網頁版：在這扇窗裡換頁打開一本書（w）或「加一本書」那幾顆（act）；頁面在 os_wg_shelf.js（OS_WG_SHELF）
     function _openShelf(w, act) {
-        const ov = _shelfOverlay();
-        const Q = win.QbBookshelf || window.QbBookshelf;
-        if (!ov || !Q) { _toast('書架還沒載好，等一下再按一次'); return; }
-        closeGate();
-        ov.style.display = 'flex';
-        Q.render();
-        if (w) Q.openCover(w);
-        else if (act) { const b = win.document.getElementById('qb-' + act + '-btn'); if (b) b.click(); }
+        const S = win.OS_WG_SHELF || window.OS_WG_SHELF;
+        if (!S || !_winEl) { _toast('藏書還沒載好，等一下再按一次'); return; }
+        _curDetailId = null;
+        S.open({
+            body: _body, winEl: () => _winEl, toast: _toast, modal: _openWgModal,
+            back: () => { if (_winEl) { _tab = 'shelf'; _renderShelf(); } },
+            close: closeGate,
+        }, w ? { book: w } : { act });
     }
     function _renderShelf() {
         const b = _body(); if (!b) return;
-        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
+        try { (win.OS_WG_SHELF || window.OS_WG_SHELF)?.leave?.(); } catch (e) {}
+        _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather', 'wgs-on'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步和藏書點進去的頁
         _curDetailId = null;
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
@@ -5972,8 +5978,8 @@
             _mgrOff();
             _renderList();
         });
-        // 去藏書：關掉世界門，按大廳的「藏書」那顆（側欄、更多選單也是照這顆轉按，data-proxy="void-quest-btn"）
-        b.querySelector('[data-act="shelf"]')?.addEventListener('click', () => _setTab('shelf'));
+        // 去藏書：入口分開，關掉世界門、改開只有藏書那格的窗
+        b.querySelector('[data-act="shelf"]')?.addEventListener('click', () => { closeGate(); openGate({ tab: 'shelf' }); });
         b.querySelector('[data-act="link"]')?.addEventListener('click', async (ev) => {
             ev.currentTarget.disabled = true;
             // 掛的是主世界那組(主書＋人物核心)。視差書刻意不掛:那本由切書機制在 DIVE 時才上,

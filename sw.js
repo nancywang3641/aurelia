@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION = 1786;                       // ← 每次部署 +1
+const CACHE_VERSION = 1787;                       // ← 每次部署 +1
 const CACHE_NAME    = `aurelia-shell-v${CACHE_VERSION}`;
 
 // App Shell 核心資源（用於離線備援）
@@ -32,6 +32,7 @@ const SHELL_ASSETS = [
     './css/os_story_tools.css',
     './css/os_exchange.css',
     './css/os_wg_pack.css',
+    './css/os_wg_shelf.css',
     './css/vn_fx.css',
     './css/vn_battle.css',
     './css/vn_gallery.css',
@@ -67,7 +68,6 @@ const SHELL_ASSETS = [
     './css/vn_end_show.css',
     './css/vn_core.css',
     './css/vn_tts_panel.css',
-    './css/qb_core.css',
     './css/qb_os_404_chaos.css',
     './css/wx_chat_settings.css',
     './css/map_core.css',
@@ -127,7 +127,7 @@ const SHELL_ASSETS = [
     './os_phone/vn_story/vn_tts.js',
     './os_phone/vn_story/vn_tts_panel.js',
     './os_phone/vn_story/vn_core.js',
-    './os_phone/qb/qb_bookshelf.js',
+    './os_phone/os/os_wg_shelf.js',
 ];
 
 // ── Install：預快取（直接從網路抓最新版）──────────────────────

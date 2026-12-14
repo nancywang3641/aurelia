@@ -10,7 +10,7 @@
  * 4. 解析 [LaunchApp|xxx] 標籤，與 Control Center 連動打開外部面板。
  * 5. 導出全局登入資訊 (getUserName / setUserName)，供其他面板 (App) 讀取。
  * 6. 管理 iOS 動態島/瀏海的安全區域與強制下移佈局。
- * 7. 渲染大廳專屬的「世界館藏書櫃」（書架本體在 os_phone/qb/qb_bookshelf.js）。
+ * 7. 渲染大廳專屬的「世界館藏書櫃」（書架在世界門窗的「藏書」那格：os_worldgate.js、os_wg_shelf.js）。
  */
 
 (function(VoidTerminal) {
@@ -29,7 +29,7 @@
     }
     applyLayoutMode(); // 初始化執行
 
-    // ===== 全域世界館藏 (書架 QbBookshelf 讀) =====
+    // ===== 全域世界館藏（世界門窗「藏書」那格讀：os_worldgate.js _renderShelf、os_wg_shelf.js） =====
     // 六本固定館藏的封面是阿洛照故事背景畫的（docs/五本固定館藏封面_20260915.md、
     //   docs/艾斯蘭登大陸封面補件_20260916.md），640x960 WebP 放介面圖庫、鎖 commit。
     const SHELF_COVER_URL = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@9ee3c282230f518b10da9305534783e2b452e811/aseets/bookshelf_ui/';
@@ -522,7 +522,7 @@ const IRIS_IDLE = [
         if (VoidTerminal._refreshPersonaAvatar) { try { VoidTerminal._refreshPersonaAvatar(); } catch (e) {} }
     }
 
-    // ── 書架視窗 → 已移至 os_phone/qb/qb_bookshelf.js（QbBookshelf 模組）──
+    // ── 書架視窗 → 世界門窗的「藏書」那格（os_worldgate.js、os_wg_shelf.js）──
     // 大廳左上角平常顯示什麼：獨立版有正在玩的篇章就顯示那條(＝酒館顯示 chatId 的位置)，
     //   沒有(還沒踏入任何故事)或酒館模式就用場景預設名。
     function _lobbyDefaultTitle() {
@@ -832,46 +832,6 @@ const IRIS_IDLE = [
                 </div>
             </div>
             
-            <!-- 藏書書架（銀藍版，阿洛的 B 稿 2026-09-15）：書框、書背、玻璃層板是 CSS，封面是圖片，
-                 書名是文字；書按頁左右滑。樣式全在 css/qb_core.css 的 .qbs-*。
-                 display:none 留在標籤上是開關狀態（開書架那顆鈕看它判斷要開還是關）。 -->
-            <div class="qb-bookshelf-overlay" id="qb-bookshelf-overlay" style="display:none;">
-                <div class="qb-shelf-titlebar">
-                    <span class="qbs-head-star">✧</span>
-                    <div class="qbs-head-txt">
-                        <div class="qbs-head-cn">館藏書架</div>
-                        <div class="qbs-head-en">STORY LIBRARY</div>
-                    </div>
-                    <button id="close-bookshelf-btn" class="qbs-close" title="關閉書架"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-
-                <div class="qbs-body">
-                    <div id="qb-shelf-stage" class="qbs-stage">
-                        <button id="qb-free-story-btn" class="qbs-free" type="button">
-                            <i class="qbs-free-ic fa-solid fa-feather-pointed"></i>
-                            <span class="qbs-free-txt"><strong>自由劇情</strong><small>書寫屬於你的故事</small></span>
-                            <i class="qbs-free-go fa-solid fa-chevron-right"></i>
-                        </button>
-                        <div id="qb-shelf-carousel" class="qbs-carousel" tabindex="0" aria-label="藏書，可左右滑動換頁"></div>
-                        <div id="qb-shelf-nav" class="qbs-pager">
-                            <button id="qb-page-prev" class="qbs-pg-btn" type="button" title="上一頁"><i class="fa-solid fa-chevron-left"></i></button>
-                            <div class="qbs-pg-mid">
-                                <div id="qb-page-dots" class="qbs-dots"></div>
-                                <span id="qb-page-label" class="qbs-pg-label"></span>
-                            </div>
-                            <button id="qb-page-next" class="qbs-pg-btn" type="button" title="下一頁"><i class="fa-solid fa-chevron-right"></i></button>
-                        </div>
-                        <div class="qbs-foot">
-                            <button id="qb-import-card-btn" class="qbs-foot-btn" type="button"><i class="fa-solid fa-file-import"></i><span>匯入角色卡</span></button>
-                            <i class="qbs-foot-sep"></i>
-                            <button id="qb-write-book-btn" class="qbs-foot-btn write" type="button"><i class="fa-solid fa-book-open"></i><span>撰寫新書</span></button>
-                        </div>
-                    </div>
-
-                    <div id="qb-book-cover-panel" class="qbs-cover-panel"></div>
-                </div>
-            </div>
-
 
             <div id="achievement-panel-overlay" class="pxb-win pxb-lobby" style="display:none;">
                 <button class="achv2-close pxb-btn is-ic" id="ach-close-btn" title="關閉"><i class="fa-solid fa-xmark"></i></button>
@@ -963,68 +923,26 @@ const IRIS_IDLE = [
                 };
             }
 
-            // 🔥 綁定 QUEST 按鈕觸發大廳書櫃
+            // 🔥 藏書（404 皮叫「禁庫」）：開世界門窗口、只有「藏書」那格（12-15 舊書架整層拆掉，網頁版的書也在那格裡換頁）
             const questBtn = tab.querySelector('#void-quest-btn');
-            const bookshelfOverlay = tab.querySelector('#qb-bookshelf-overlay');
-            const closeBookshelfBtn = tab.querySelector('#close-bookshelf-btn');
-            // 🚨 這顆鈕（藏書／404 皮叫「禁庫」）是共用的視差入場規劃窗口：快速把其他角色卡的開場白
-            //    融進來的那個區塊。它在哪個房間都是同一件事，不分岔（2026-09-02）。
+            // 🚨 這顆鈕是共用的開場入口：快速把其他角色卡的開場白融進來的那個區塊。它在哪個房間都是同一件事，不分岔（2026-09-02）。
             //    混沌片場(CHAOS_DIRECTOR.exe)曾經佔著 404 這條分支＝把共用窗口換掉了，已經拿掉；
             //    它之後掛在 404 房的電腦桌熱點上（見 lobby_stage.js room404.hotspots 的註記）。
-            if (questBtn && bookshelfOverlay) {
+            if (questBtn) {
                 questBtn.onclick = () => {
                     const isStandalone = window.OS_API?.isStandalone?.() ?? false;
-                    // 12-01：藏書收進世界門窗口的「藏書」那格（同一件事只留一個窗口，分類放）；世界門沒載到才走下面的舊路
                     const WG = (window.parent || window).OS_WORLDGATE || window.OS_WORLDGATE;
-                    if (WG && WG.openGate) {
-                        if (WG.gateTab && WG.gateTab() === 'shelf') { WG.closeGate(); return; }   // 再按一次藏書＝收起來
-                        if (bookshelfOverlay.style.display !== 'none') { closeBookshelfBtn && closeBookshelfBtn.click(); return; }
-                        WG.openGate({ tab: 'shelf' });
-                        if (isStandalone) playIrisSequence(`[Char|${is404Room ? '柴郡' : '瀅瀅'}|${is404Room ? 'smirk' : 'smile'}|${is404Room
-                            ? '「翻吧。別人的開場白而已，又不會咬人。」'
-                            : '「想幫我搜集什麼樣的故事素材？請從書架上挑選一本書吧！」'}]`);
-                        return;
-                    }
-                    if (!isStandalone) {
-                        // 酒館模式：直接開 VN panel 並觸發故事提取
-                        if (window.AureliaControlCenter && typeof window.AureliaControlCenter.showVnPanel === 'function') {
-                            window.AureliaControlCenter.showVnPanel('story');
-                        }
-                    } else {
-                        // 獨立模式：開書架
-                        const isOpening = bookshelfOverlay.style.display === 'none';
-                        bookshelfOverlay.style.display = isOpening ? 'flex' : 'none';
-                        if (isOpening) {
-                            window.QbBookshelf?.render();
-                            playIrisSequence(`[Char|${is404Room ? '柴郡' : '瀅瀅'}|${is404Room ? 'smirk' : 'smile'}|${is404Room
-                                ? '「翻吧。別人的開場白而已，又不會咬人。」'
-                                : '「想幫我搜集什麼樣的故事素材？請從書架上挑選一本書吧！」'}]`);
-                        }
-                    }
+                    if (!WG || !WG.openGate) { (window.parent || window).AUI?.toast?.('藏書還沒載好，等一下再按一次'); return; }
+                    if (WG.gateTab && WG.gateTab() === 'shelf') { WG.closeGate(); return; }   // 再按一次藏書＝收起來
+                    WG.openGate({ tab: 'shelf' });
+                    if (isStandalone) playIrisSequence(`[Char|${is404Room ? '柴郡' : '瀅瀅'}|${is404Room ? 'smirk' : 'smile'}|${is404Room
+                        ? '「翻吧。別人的開場白而已，又不會咬人。」'
+                        : '「想幫我搜集什麼樣的故事素材？請從書架上挑選一本書吧！」'}]`);
                 };
             }
 
             // 「故事」按鈕已移除：它跟「藏書」都是進書架（自由劇情就是書架第一格），
             //   留兩顆只是多一個要猜的入口。酒館版本來就把它藏起來，等於一直是空位。
-
-            if (closeBookshelfBtn) {
-                closeBookshelfBtn.onclick = () => {
-                    // 先還原書架狀態，再關閉 overlay
-                    bookshelfOverlay.classList.remove('qb-reading');   // 讀開場白的滿版態不能留到下次開書架
-                    const coverPanel = bookshelfOverlay.querySelector('#qb-book-cover-panel');
-                    if (coverPanel) { coverPanel.style.display = 'none'; coverPanel.innerHTML = ''; }
-                    const stage = bookshelfOverlay.querySelector('#qb-shelf-stage');   // 開著書封時書架層是藏的，下次開要是書架
-                    if (stage) stage.style.display = '';
-                    bookshelfOverlay.style.display = 'none';
-                };
-            }
-
-            // 「撰寫新書」「匯入角色卡」在書架底部那條 (見 QbBookshelf.render)
-
-            // 📥 角色卡匯入完成後：收掉匯入面板、書架層亮回來、重繪
-            window.addEventListener('CARD_IMPORT_COMPLETE', function _onCardImport() {
-                window.QbBookshelf?.showShelf?.();
-            });
 
             const bgmBtn = tab.querySelector('#lobby-bgm-toggle');
             if (bgmBtn) {
@@ -1130,13 +1048,7 @@ const IRIS_IDLE = [
                 if (!b.dataset.proxy) return;
                 // 右側欄＝換一個開，不是再疊一層（小斐 11-17 新玩家檢查第 6 條：藏書開著再點章節，疊出第二層）。
                 //   電腦寬時藏書是浮在大廳中間的一塊、全螢幕窗口也不蓋右側欄，兩者都還點得到旁邊這排
-                const toShelf = b.dataset.proxy === 'void-quest-btn';
-                const shelf = tab.querySelector('#qb-bookshelf-overlay');
-                if (shelf && shelf.style.display !== 'none') {
-                    if (toShelf) { tab.querySelector('#close-bookshelf-btn')?.click(); return; }   // 再按一次藏書＝收起來（原本就是這樣）
-                    tab.querySelector('#close-bookshelf-btn')?.click();
-                }
-                if (toShelf) window.AureliaControlCenter?.closePanel?.();
+                if (b.dataset.proxy === 'void-quest-btn') window.AureliaControlCenter?.closePanel?.();
                 const proxy = tab.querySelector('#' + b.dataset.proxy);
                 if (proxy) proxy.click();
             });
@@ -2535,7 +2447,7 @@ ${sections}`;
     try { if (window.CCR_LAUNCHER && window.CCR_LAUNCHER.refresh) window.CCR_LAUNCHER.refresh(); } catch (e) {}
 
     // ===== 導出全局介面 =====
-    // 暴露到外層，讓其他面板 (如書架 QbBookshelf) 能夠調用
+    // 暴露到外層，讓其他面板 (如世界門的藏書) 能夠調用
     VoidTerminal.playSequence = playIrisSequence;
     VoidTerminal.recompactNpcMemory = recompactNpcMemory;   // 大廳 NPC 記憶手動整理（actor menu 呼叫）
     VoidTerminal.primeStageDialog = primeStageDialog;       // 開聊/切換 NPC 清殘留對話框（lobby_stage 呼叫）

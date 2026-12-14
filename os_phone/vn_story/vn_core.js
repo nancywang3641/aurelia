@@ -5004,7 +5004,7 @@
                 console.log('[PhoneOS] 自動偵測：已套用暫存劇本');
             }, 150);
         }
-        // 自由劇情不再留紙條等這裡撿：書架直接 showVnPanel ＋ VN_PLAYER.runFreeDive（見 qb_bookshelf 踏入故事）
+        // 自由劇情不再留紙條等這裡撿：書架直接 showVnPanel ＋ VN_PLAYER.runFreeDive（見 os_wg_shelf.js 的 openFree）
     }
 
     function install() {

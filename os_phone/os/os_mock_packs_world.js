@@ -9,7 +9,7 @@
 //       os_phone/map/schedule_engine.js generateSchedules（[系統指令：動態角色排程生成]）→ extractJSON 要 { schedules: { 名字: { 時段: [分支] } } }，
 //         名字照【角色清單】、location_id 照【可選地點 location_id 清單】抓
 //       os_phone/map/world_generator.js generateForCurrentChat（[系統指令：動態世界地圖生成]）→ extractJSON → buildWorldData 要 zones／facilities
-//       os_phone/qb/qb_bookshelf.js createCustomWorld 兩通：世界描述（一段字）、變數清單（「名 = 值」一行一個）
+//       os_phone/os/os_wg_shelf.js createCustomWorld 兩通：世界描述（一段字）、變數清單（「名 = 值」一行一個）
 //     world_plan：world_generator.js _generatePainted → WORLD_PAINTER.parseWorldForm（<world-plan> 裡 WORLD／ZONE／PLACE 三種行）
 //     theater：core/void_terminal.js playDuoScene（【登場角色A：名】）、map/map_core.js playFacilityTheater（甲：「名」）
 //       → OS_SIDE_PLAY.content 抓 <content>，後面 <theater_summary> 滿 20 字才直接存記事（不然多叫一通 theater_note）
@@ -110,7 +110,7 @@
         });
         return JSON.stringify({ world_name: w.name, world_genre: 'fictional', world_map_prompt: 'test placeholder map, river, hills, small town', zones }, null, 1);
     }
-    // ④ 書架撰寫新書：描述一段、變數清單
+    // ④ 藏書撰寫新書：描述一段、變數清單
     const BOOK_DESC = ['（測試回覆）一座終年起霧的港口小鎮，夜裡燈塔會自己換顏色。', '（測試回覆）山腳下的老學院，每到滿月圖書館就多出一層樓。', '（測試回覆）雨一直沒停的城市，地鐵末班車會開到不存在的站。'];
     const BOOK_VARS = [['hp = 100', 'gold = 50', '好感度 = 0', 'status = "正常"', '線索 = 0'], ['體力 = 80', '金幣 = 120', '名聲 = 0', '心情 = "平靜"', '天數 = 1', '探索度 = 0'], ['hp = 100', 'mp = 30', '信任 = 10', 'location = "車站"', '時間 = 0']];
     function worldGen(c, v) {

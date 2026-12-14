@@ -612,7 +612,6 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/vn_battle.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/vn_gallery.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/vn_tts_panel.css');
-        await loadCSS(_AURELIA_EXT_BASE + '/css/qb_core.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/qb_os_404_chaos.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/wx_chat_settings.css');
         await loadCSS(_AURELIA_EXT_BASE + '/css/map_core.css');

@@ -312,6 +312,11 @@
             open: async () => { const B = win.OS_SN_BOARD; if (B && B.open) B.open(); await wait(1200); },
             close: async () => { const B = win.OS_SN_BOARD; if (B && B.close) B.close(); await wait(350); },
             root: () => doc.querySelector('.snb-win') });
+        // 藏書（網頁版）：世界門窗只有藏書那格，點第一本書進書的頁（滿屏片頭那套暗底金線，自己一套皮）
+        if (win.OS_WG_SHELF) list.push({ id: 'wg_shelf', name: '藏書・一本書', ownSkin: true,
+            open: async () => { const G = win.OS_WORLDGATE; if (G) await G.openGate({ tab: 'shelf' }); await wait(900); doc.querySelector('.wg-win .wgbp-blk[data-shelf-i]')?.click(); await wait(1600); },
+            close: async () => { const G = win.OS_WORLDGATE; if (G) G.closeGate(); await wait(350); },
+            root: () => doc.querySelector('.wg-win') });
         // 手機：主畫面＋每個在手機裡開的 app，目前主題＋深色主題各一次（只暫時換根上的 class，不動她選的主題）
         const P = _phone();
         const ids = P && P.appIds ? P.appIds().filter(id => !['farm', 'raw'].includes(id)) : [];

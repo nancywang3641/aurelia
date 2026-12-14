@@ -1,0 +1,186 @@
+/* =========================================================
+   os_wg_shelf.css — 世界門窗「藏書」點進去的頁（os_phone/os/os_wg_shelf.js）
+   底是世界門的滿屏片頭（.wgcine：.wgc-back／.wg-steps／.wgc-hero／.wgc-panel.wgc-dark／.wgc-go，
+   樣式在 os_worldgate.js 的 _ensureStyle），這裡只補它沒有的：
+   右邊那塊紙改成固定高、只有清單那格自己捲；分頁、篇章列、開場白、翻頁、刪書選項、匯入。
+   手機（≤760px，跟世界門同一條線）：書的頁用分頁切（書封／篇章／設定），整窗不捲。
+   ========================================================= */
+
+.wg-win.wgbp.wgcine .wgs-page { display: contents; }
+.wg-win.wgbp.wgcine .wgc-shade.wgs-noart {
+    background: radial-gradient(ellipse at 30% 40%, rgba(226,168,92,.10), transparent 60%),
+                linear-gradient(90deg, rgba(14,10,6,.92) 0%, rgba(14,10,6,.78) 100%);
+}
+
+/* 右上分頁：照世界門三步那排的長相；「書封」只有手機有 */
+.wg-win.wgbp.wgcine .wgs-tabs .wg-step[hidden],
+.wg-win.wgbp.wgcine .wgs-tabs .wgs-phone { display: none; }
+
+/* 左邊大字：簡介太長收在五行 */
+.wg-win.wgbp.wgcine .wgs-hero .wgc-desc {
+    display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wgs-dg { font-weight: 400; color: #e2a85c; letter-spacing: .1em; }
+.wgs-dg i { font-style: normal; opacity: .35; }
+
+/* 右邊那塊紙：固定高，裡面分「不捲的」和「自己捲的清單」 */
+.wg-win.wgbp.wgcine .wgc-panel.wgs-panel {
+    top: 15%; bottom: calc(6% + 72px); max-height: none;
+    display: flex; flex-direction: column; overflow: hidden;
+}
+/* 封面亮的書，字也要讀得清楚：底比世界門那塊深一點（要蓋過 .wgc-dark 那條，選擇器多一層） */
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark.wgs-panel { background: linear-gradient(180deg, rgba(12,9,6,.84), rgba(12,9,6,.76)); }
+.wgs-sec { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.wgs-page:not([data-t="set"]) .wgs-sec[data-sec="set"],
+.wgs-page[data-t="set"] .wgs-sec[data-sec="toc"] { display: none; }
+.wgs-fixed { display: flex; flex-direction: column; gap: 8px; flex: none; margin-bottom: 10px; }
+.wgs-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px;
+    scrollbar-width: thin; scrollbar-color: rgba(226,201,161,.35) transparent; }
+.wg-win.wgbp.wgcine .wgs-gap { margin-top: 16px; }
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-section-head[hidden] { display: none; }
+
+/* 篇章、過往開場、世界書條目：同一種列 */
+.wgs-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 6px; padding: 8px 10px;
+    border: 1px solid rgba(226,201,161,.28); background: rgba(255,255,255,.05);
+}
+.wgs-row:hover { border-color: rgba(226,201,161,.6); }
+.wgs-row.now { border-color: #e2a85c; background: rgba(226,168,92,.12); }
+.wgs-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.wgs-row-main b { font-size: 14px; font-weight: 500; color: #f3eadb; letter-spacing: .06em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wgs-row-main small { font-size: 12px; color: rgba(233,220,198,.72); letter-spacing: .04em; }
+.wgs-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.6; }
+.wgs-row-now { flex: none; font-size: 11px; letter-spacing: .16em; color: #e2a85c; }
+.wgs-row-x {
+    flex: none; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer;
+    background: none; border: 1px solid transparent; color: rgba(233,220,198,.55); font-size: 13px;
+}
+.wgs-row-x:hover { color: #e98b7a; border-color: rgba(233,139,122,.5); }
+.wgs-check { cursor: pointer; }
+.wgs-check input { flex: none; width: 16px; height: 16px; accent-color: #e2a85c; }
+
+/* 設定：書包、表情 */
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-chip i { color: rgba(233,220,198,.6); cursor: pointer; }
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-chip i:hover { color: #e98b7a; }
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgs-sel { width: 100%; margin-top: 6px; font-size: 14px; padding: 7px 10px; }
+.wgs-seg { display: flex; gap: 8px; }
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgs-seg .wg-mgr-btn { flex: 1; justify-content: center; padding: 8px 6px; font-size: 13px; }
+.wgs-tip { font-size: 12px; line-height: 1.7; color: rgba(233,220,198,.72); margin-top: 6px; }
+
+/* 錯的欄位閃一下 */
+.wg-win.wgbp.wgcine .wg-input.wgs-bad { border-color: #e98b7a; }
+
+/* ── 開場白（第二層）：中間一大塊紙，下面左翻頁、右主鈕 ── */
+.wg-win.wgbp.wgcine .wgs-read .wgc-panel.wgs-panel { left: 7%; right: 7%; width: auto; }
+.wgs-ghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid rgba(226,201,161,.3); color: #f3eadb; }
+.wgs-ghead [hidden] { display: none; }
+.wgs-gtext { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    font-size: 15px; line-height: 1.95; letter-spacing: .04em; color: #f3eadb;
+    white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word;
+    scrollbar-width: thin; scrollbar-color: rgba(226,201,161,.35) transparent; }
+.wgs-gtext[hidden] { display: none; }
+.wgs-gtext iframe.vn-regex-card { width: 100%; border: 0; display: block; background: transparent; margin: 8px 0; }
+.wgs-gtext.wgs-free { white-space: normal; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.wgs-gtext.wgs-free i { font-size: 34px; color: #e2a85c; }
+.wgs-gtext.wgs-free b { font-size: 18px; font-weight: 500; letter-spacing: .2em; }
+.wgs-gtext.wgs-free span { font-size: 13px; color: rgba(233,220,198,.72); }
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgs-gedit { flex: 1; min-height: 0; resize: none; font-size: 14px; line-height: 1.8; }
+.wgs-gedit[hidden], .wgs-erow[hidden] { display: none; }
+.wgs-erow { flex: none; display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+.wg-win.wgbp.wgcine .wgs-read ~ .wg-steps-foot { left: 4%; justify-content: space-between; }
+.wg-win.wgbp.wgcine .wgs-read ~ .wg-steps-foot .wg-btn.wgc-go { min-width: min(30vw, 380px); }
+.wgs-pager { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.wgs-pg {
+    flex: none; width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer;
+    background: none; border: 1px solid rgba(226,201,161,.5); border-radius: 50%; color: #f3eadb;
+}
+.wgs-pg:hover { border-color: #e2a85c; color: #e2a85c; }
+.wgs-dots { display: flex; flex-wrap: wrap; gap: 8px; max-width: 46vw; }
+.wgs-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(243,234,219,.32); cursor: pointer; }
+.wgs-dots i.free { background: transparent; border: 1px solid rgba(243,234,219,.5); width: 6px; height: 6px; }
+.wgs-dots i.on { background: #e2a85c; border-color: #e2a85c; scale: 1.3; }
+
+/* 右上「美化／原文」「取代」：跟分頁同一排，美化開著的亮金 */
+.wg-win.wgbp.wgcine .wgs-tools .wg-step.on { color: #f3eadb; border-bottom-color: #e2a85c; }
+
+/* ── 疊在上面的小卡（世界門 .wg-modal）裡的東西 ── */
+.wgs-mnote { font-size: 12px; line-height: 1.7; color: #5a6078; }
+.wgs-mnote:empty { display: none; }
+.wgs-opt { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; cursor: pointer;
+    border: 1px solid rgba(42,74,128,.2); background: rgba(255,255,255,.6); }
+.wgs-opt.on { border-color: #2a4a80; box-shadow: 0 0 0 1px #2a4a80 inset; }
+.wgs-opt input { margin-top: 3px; accent-color: #2a4a80; }
+.wgs-opt b { display: block; font-size: 13px; color: #1f3a68; }
+.wgs-opt small { display: block; font-size: 11.5px; line-height: 1.7; color: #5a6078; margin-top: 2px; }
+.wgs-opt input[value="all"]:checked + span b { color: #b8564a; }
+
+/* ── 匯入角色卡（os_card_import.js 畫在 .wgs-imp 裡）── */
+.wgs-imp { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.wgs-imp .ci-drop {
+    position: relative; flex: none; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 18px; cursor: pointer; text-align: center; overflow: hidden;
+    border: 1px dashed rgba(226,201,161,.55); background: rgba(255,255,255,.04); color: #e9dcc6;
+}
+.wgs-imp .ci-drop i { font-size: 28px; color: #e2a85c; }
+.wgs-imp .ci-drop small { font-size: 12px; color: rgba(233,220,198,.65); }
+.wgs-imp .ci-drop.over { border-color: #e2a85c; background: rgba(226,168,92,.1); }
+.wgs-imp .ci-drop.has { padding: 0; min-height: 0; height: 180px; border-style: solid; }
+.wgs-imp .ci-drop.has img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wgs-imp .ci-drop.has span { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; font-size: 12px; text-align: left;
+    background: linear-gradient(transparent, rgba(0,0,0,.7)); color: #f3eadb; }
+.wgs-imp .ci-prev { padding: 10px 12px; border: 1px solid rgba(226,201,161,.28); background: rgba(255,255,255,.05); }
+.wgs-imp .ci-prev b { display: block; font-size: 15px; font-weight: 500; color: #f3eadb; margin-bottom: 4px; }
+.wgs-imp .ci-prev p { margin: 0; font-size: 12.5px; line-height: 1.7; color: rgba(233,220,198,.75); }
+.wgs-imp .ci-prev small { display: block; margin-top: 6px; font-size: 12px; color: #e2a85c; }
+.wgs-imp .ci-prog small { display: block; font-size: 12px; color: rgba(233,220,198,.75); margin-bottom: 6px; }
+.wgs-imp .ci-prog div { height: 3px; background: rgba(226,201,161,.2); overflow: hidden; }
+.wgs-imp .ci-prog div i { display: block; height: 100%; width: 0; background: #e2a85c; transition: width .4s; }
+.wgs-imp .ci-done { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 10px 0; color: #f3eadb; }
+.wgs-imp .ci-done > i { font-size: 34px; color: #e2a85c; }
+.wgs-imp .ci-done b { font-size: 18px; font-weight: 500; letter-spacing: .12em; }
+.wgs-imp .ci-done p { margin: 0; font-size: 12.5px; line-height: 1.8; color: rgba(233,220,198,.75); max-width: 30em; }
+.wgs-imp [hidden] { display: none !important; }
+.wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgs-imp .wg-btn { margin-top: 0; padding: 11px 0; font-size: 14px; letter-spacing: .2em; }
+
+/* =========================================================
+   手機：書的頁三格分頁（書封＝左邊那段大字、篇章、設定），其他頁大字收小放上面
+   ========================================================= */
+@media (max-width: 760px) {
+    .wg-win.wgbp.wgcine .wgs-tabs .wgs-phone { display: inline-block; }
+    .wg-win.wgbp.wgcine .wgc-panel.wgs-panel { left: 4%; right: 4%; width: auto; top: calc(3.5% + 52px); bottom: calc(6% + 66px); padding: 14px; }
+
+    /* 書：書封那格只有大字、篇章和設定那兩格只有紙 */
+    .wgs-page[data-t="cover"] .wgs-panel { display: none !important; }
+    .wgs-page[data-t]:not([data-t="cover"]) .wgs-hero { display: none; }
+    .wg-win.wgbp.wgcine .wgs-page[data-t] .wgs-hero { top: auto; bottom: calc(6% + 72px); }
+    .wg-win.wgbp.wgcine .wgs-hero .wgc-title { font-size: clamp(30px, 9vw, 44px); }
+
+    /* 自由劇情、撰寫新書、匯入：大字收成一行標題放上面 */
+    .wg-win.wgbp.wgcine .wgs-form .wgs-hero { top: calc(3.5% + 44px); bottom: auto; }
+    .wg-win.wgbp.wgcine .wgs-form .wgs-hero .wgc-kicker,
+    .wg-win.wgbp.wgcine .wgs-form .wgs-hero .wgc-desc { display: none; }
+    .wg-win.wgbp.wgcine .wgs-form .wgs-hero .wgc-title { font-size: 26px; margin: 0; }
+    .wg-win.wgbp.wgcine .wgs-form .wgc-panel.wgs-panel { top: calc(3.5% + 96px); }
+
+    /* 開場白：下面翻頁一排、主鈕一排 */
+    .wg-win.wgbp.wgcine .wgs-read .wgc-panel.wgs-panel { left: 4%; right: 4%; bottom: calc(6% + 112px); }
+    .wg-win.wgbp.wgcine .wgs-read ~ .wg-steps-foot { left: 4%; right: 4%; flex-direction: column; align-items: stretch; gap: 10px; }
+    .wg-win.wgbp.wgcine .wgs-read ~ .wg-steps-foot .wg-btn.wgc-go { min-width: 0; }
+    .wgs-pager { justify-content: space-between; }
+    .wgs-dots { max-width: none; justify-content: center; flex: 1; }
+    .wgs-pg { width: 44px; height: 44px; }
+
+    .wgs-row-x { width: 44px; height: 44px; }
+    /* 返回、分頁、編輯：字和位置照世界門，點得到的範圍用透明的 ::after 撐到 44 */
+    .wg-win.wgbp.wgcine.wgs-on .wgs-tabs .wg-step { position: relative; }
+    .wg-win.wgbp.wgcine.wgs-on .wgc-back::after,
+    .wg-win.wgbp.wgcine.wgs-on .wgs-tabs .wg-step::after { content: ''; position: absolute; inset: -8px -6px; }
+    .wg-win.wgbp.wgcine .wgs-ghead .wg-mgr-btn { min-height: 36px; }
+    .wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wg-input,
+    .wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgs-sel { font-size: 16px; }
+    .wg-win.wgbp.wgcine .wgc-panel.wgc-dark .wgs-seg .wg-mgr-btn { min-height: 44px; }
+    .wg-win.wgbp.wgcine .wg-steps-foot .wg-btn.ghost { min-height: 44px; }
+}

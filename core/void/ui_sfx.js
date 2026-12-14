@@ -53,7 +53,7 @@
         ['.chx-nav', 'slide'],   // 章節選擇（量子白廳）的左右翻頁：滑過音當翻卡聲
         // 12-12 取捨：有結果的事才出聲，進出和移動不出聲。關閉、返回、取消編輯、換分類／分頁、刪除清空（按下去還沒確認）
         //   對到 'none'：規則留著，那幾顆才不會往下掉進一般按鈕那條又響 click
-        ['[data-act="close"], #ach-close-btn, #hist-close-btn, #lca-close, #close-bookshelf-btn, .lsd-close, .lstage-win-close', 'none'],
+        ['[data-act="close"], #ach-close-btn, #hist-close-btn, #lca-close, .lsd-close, .lstage-win-close', 'none'],
         ['[data-act="back"], .hist-edit-cancel-btn, .achv2-tab, .asw-nav-item', 'none'],
         ['.danger, #hist-clear-btn, #ach-clear-btn, #hist-del-sel', 'none'],
         ['#iris-send-btn, #iris-retry-btn, [data-act="save"], .lep-done, .hist-edit-confirm-btn', 'confirm'],

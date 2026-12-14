@@ -5,7 +5,7 @@
  * 上傳 PNG → 解析 tEXt/chara chunk → 取出 Base64 JSON
  * → 顯示預覽 → 確認後 AI 分析
  * → 建立世界 + 轉換核心人設為常駐條目 + 匯入世界書 + 變數包 + 條件規則
- * → 書架自動出現新書
+ * → 世界門藏書那格自動出現新書
  *
  * 依賴：os_db.js · os_avs_rules.js · OS_API (chat)
  * 暴露：window.OS_CARD_IMPORT.openImportPanel / parsePngCard
@@ -267,7 +267,7 @@
             const r = _saveWorlds(saved);
             // 🚨 存不下來就要炸：書沒進 localStorage，重載後書會不見,
             //    但它的世界書條目/自帶正則/之後產生的章節與追蹤數值都在 IDB → 全部變孤兒。
-            if (!r.ok) throw new Error('存不下這本書：瀏覽器的 localStorage 已滿。到書架刪掉幾本不玩的書再匯入一次。');
+            if (!r.ok) throw new Error('存不下這本書：瀏覽器的 localStorage 已滿。到藏書刪掉幾本不玩的書再匯入一次。');
             if (r.droppedCovers) console.warn('[CardImport] 空間不足 → 已捨棄部分書封（書本身都在）');
         }
 
@@ -322,175 +322,59 @@
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  匯入成功畫面
+    //  匯入成功畫面（畫在世界門藏書那頁給的那塊紙裡，樣式 css/os_wg_shelf.css 的 .wgs-imp）
     // ═══════════════════════════════════════════════════════════
-    function _showSuccess(panelEl, { name, worldDesc, importedEntryCount, regexCount, regexOn, railEl }) {
-        panelEl.innerHTML = `
-            <div style="position:absolute;inset:0;background:var(--qbs-page);"></div>
-            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
-                        justify-content:center;padding:28px;z-index:2;gap:14px;text-align:center;">
-                <div style="font-size:48px;filter:drop-shadow(0 2px 6px var(--qbs-shadow));"><i class="fa-solid fa-circle-check"></i></div>
-                <div style="font-size:18px;font-weight:900;color:var(--qbs-good);letter-spacing:2px;">匯入成功</div>
-                <div style="font-size:15px;font-weight:700;color:var(--qbk-ink);">${_esc(name)}</div>
-                <div style="font-size:11px;color:var(--qbk-ink-dim);line-height:1.7;max-width:260px;">
-                    ${_esc(worldDesc)}
-                </div>
-                <div style="font-size:11px;color:var(--qbs-good);line-height:2.4;
-                            background:var(--qbs-field);padding:10px 18px;border-radius:6px;">
-                    <i class="fa-solid fa-book"></i> 世界書條目　${importedEntryCount} 條${regexCount ? `<br><i class="fa-solid fa-wand-magic-sparkles"></i> 自帶美化面板　${regexCount} 條${regexOn === false ? '（先關著）' : ''}` : ''}
-                </div>
-                <button id="ci-go-back" style="
-                    margin-top:8px;background:var(--qbk-accent);
-                    color:#fff;font-weight:900;font-size:14px;padding:12px 36px;
-                    border:none;border-radius:3px;cursor:pointer;letter-spacing:2px;
-                    box-shadow:0 4px 20px rgba(26,28,40,0.15);
-                "><i class="fa-solid fa-book-open"></i> 回到書架</button>
-            </div>
-        `;
-
-        panelEl.querySelector('#ci-go-back').onclick = () => {
-            panelEl.style.display = 'none';
-            panelEl.innerHTML = '';
-            // 通知書架重新渲染（CARD_IMPORT_COMPLETE listener 會還原 shelves + render）
-            win.dispatchEvent(new CustomEvent('CARD_IMPORT_COMPLETE', {
-                detail: { worldId: null }
-            }));
-        };
+    let _onDone = null;
+    function _showSuccess(panelEl, { name, worldDesc, importedEntryCount, regexCount, regexOn }) {
+        panelEl.innerHTML =
+            '<div class="ci-done"><i class="fa-solid fa-circle-check"></i><b>匯入好了</b>' +
+              '<div>' + _esc(name) + '</div>' +
+              (worldDesc ? '<p>' + _esc(worldDesc) + '</p>' : '') +
+              '<p>世界書條目 ' + importedEntryCount + ' 條' + (regexCount ? '・自帶美化面板 ' + regexCount + ' 條' + (regexOn === false ? '（先關著）' : '') : '') + '</p>' +
+            '</div>' +
+            '<button class="wg-btn" id="ci-go-back">回到藏書</button>';
+        panelEl.querySelector('#ci-go-back').onclick = () => { const f = _onDone; _onDone = null; if (f) f(); };
     }
 
     // ═══════════════════════════════════════════════════════════
-    //  開啟匯入面板
+    //  開啟匯入面板：opts.host＝要畫在哪一塊（世界門藏書那頁的紙），opts.onDone＝匯入完按「回到藏書」
     // ═══════════════════════════════════════════════════════════
-    function openImportPanel(railEl) {
-        const panel = document.getElementById('qb-book-cover-panel');
+    function openImportPanel(opts) {
+        const panel = opts && opts.host;
         if (!panel) return;
-        // 藏起書架層（書、翻頁、底部那條都在裡面；與 openCover/openCreate 行為一致）
-        const _stage = document.getElementById('qb-shelf-stage');
-        if (_stage) _stage.style.display = 'none';
-
-        panel.innerHTML = `
-            <div style="position:absolute;inset:0;
-                background:var(--qbs-page);"></div>
-            <div style="position:absolute;inset:0;pointer-events:none;
-                background-image:repeating-linear-gradient(
-                    180deg,rgba(255,255,255,0.015) 0px,rgba(255,255,255,0.015) 1px,
-                    transparent 1px,transparent 20px);"></div>
-
-            <button id="ci-back" style="
-                position:absolute;top:12px;left:12px;
-                background:var(--qbs-field);backdrop-filter:blur(6px);
-                border:1px solid var(--qbk-line);color:var(--qbk-ink);
-                padding:6px 14px;border-radius:20px;cursor:pointer;
-                font-size:12px;letter-spacing:1px;z-index:30;">← 書架</button>
-
-            <div style="position:absolute;inset:0;display:flex;flex-direction:column;
-                        align-items:center;justify-content:center;
-                        padding:20px 28px;z-index:2;gap:0;">
-
-                <div style="font-size:30px;margin-bottom:14px;
-                            filter:drop-shadow(0 2px 6px var(--qbs-shadow));"><i class="fa-solid fa-download"></i></div>
-                <div style="font-size:16px;font-weight:800;color:var(--qbk-ink);
-                            letter-spacing:2px;margin-bottom:6px;">匯入角色卡</div>
-                <div style="font-size:11px;color:var(--qbk-ink-faint);
-                            letter-spacing:1px;margin-bottom:22px;">
-                    支援 SillyTavern PNG 角色卡（V1 / V2 / V3）
-                </div>
-
-                <div id="ci-drop-zone" style="
-                    width:100%;padding:28px 20px;
-                    border:2px dashed var(--qbs-cool-line);border-radius:8px;
-                    text-align:center;cursor:pointer;
-                    background:var(--qbs-soft);
-                    transition:background 0.2s,border-color 0.2s;
-                    display:flex;flex-direction:column;align-items:center;gap:10px;">
-                    <div style="font-size:32px;"><i class="fa-solid fa-image"></i></div>
-                    <div style="font-size:13px;color:var(--qbk-ink);">拖放角色卡 PNG 到此處</div>
-                    <div style="font-size:11px;color:var(--qbk-ink-faint);">或點擊選擇文件</div>
-                    <input id="ci-file-input" type="file" accept=".png,image/png" style="display:none;">
-                </div>
-
-                <div id="ci-preview" style="
-                    display:none;width:100%;margin-top:16px;padding:14px;
-                    background:var(--qbs-field);border-radius:6px;
-                    border:1px solid var(--qbs-cool-line);">
-                    <div style="font-size:11px;color:var(--qbs-cool);
-                                letter-spacing:1px;margin-bottom:8px;">✓ 讀取成功</div>
-                    <div id="ci-preview-name" style="font-size:15px;font-weight:700;
-                                                     color:var(--qbk-ink);margin-bottom:4px;"></div>
-                    <div id="ci-preview-desc" style="font-size:11px;color:var(--qbk-ink-dim);
-                                                     line-height:1.6;max-height:60px;overflow:hidden;"></div>
-                    <div id="ci-preview-stats" style="font-size:10px;
-                                                      color:var(--qbs-cool);margin-top:6px;"></div>
-                </div>
-
-                <div id="ci-progress-wrap" style="display:none;width:100%;margin-top:16px;">
-                    <div id="ci-progress-label" style="font-size:11px;
-                        color:var(--qbk-ink-faint);margin-bottom:6px;">準備中…</div>
-                    <div style="height:4px;background:var(--qbk-line);
-                                border-radius:2px;overflow:hidden;">
-                        <div id="ci-progress-bar" style="
-                            height:100%;width:0%;border-radius:2px;transition:width 0.4s;
-                            background:linear-gradient(90deg,#4a9eff,#a8ffcc);"></div>
-                    </div>
-                </div>
-
-                <button id="ci-submit" style="
-                    display:none;margin-top:20px;
-                    background:linear-gradient(135deg,#4a9eff,#6ab8ff);
-                    color:#fff;font-weight:900;font-size:14px;
-                    padding:12px 36px;border:none;border-radius:3px;cursor:pointer;
-                    letter-spacing:2px;box-shadow:0 4px 20px rgba(74,158,255,0.3);
-                    transition:opacity 0.2s;"
-                    onmouseover="this.style.opacity='0.85'"
-                    onmouseout="this.style.opacity='1'">
-                    <i class="fa-solid fa-rocket"></i> 開始匯入
-                </button>
-            </div>
-        `;
-
-        panel.style.display = 'block';
+        _onDone = opts.onDone || null;
+        panel.innerHTML =
+            '<div id="ci-drop-zone" class="ci-drop"><i class="fa-solid fa-image"></i>' +
+              '<div>把角色卡 PNG 拖到這裡</div><small>或點一下選檔案</small>' +
+              '<input id="ci-file-input" type="file" accept=".png,image/png" hidden></div>' +
+            '<div id="ci-preview" class="ci-prev" hidden><b id="ci-preview-name"></b><p id="ci-preview-desc"></p><small id="ci-preview-stats"></small></div>' +
+            '<div id="ci-progress-wrap" class="ci-prog" hidden><small id="ci-progress-label">準備中…</small><div><i id="ci-progress-bar"></i></div></div>' +
+            '<button id="ci-submit" class="wg-btn" hidden>開始匯入</button>';
 
         let parsedCard   = null;
         let coverDataUrl = null;
 
-        // 返回按鈕
-        panel.querySelector('#ci-back').onclick = () => {
-            window.QbBookshelf?.showShelf?.();
-        };
-
         // 拖放 + 點擊選擇
         const dropZone  = panel.querySelector('#ci-drop-zone');
         const fileInput = panel.querySelector('#ci-file-input');
-
         dropZone.onclick = () => fileInput.click();
-
-        dropZone.ondragover = (e) => {
-            e.preventDefault();
-            dropZone.style.borderColor = 'var(--qbs-cool)';
-            dropZone.style.background  = 'var(--qbs-soft-2)';
-        };
-        dropZone.ondragleave = () => {
-            dropZone.style.borderColor = 'var(--qbs-cool-line)';
-            dropZone.style.background  = 'var(--qbs-soft)';
-        };
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('over'); };
+        dropZone.ondragleave = () => dropZone.classList.remove('over');
         dropZone.ondrop = (e) => {
             e.preventDefault();
-            dropZone.style.borderColor = 'var(--qbs-cool-line)';
-            dropZone.style.background  = 'var(--qbs-soft)';
+            dropZone.classList.remove('over');
             const file = e.dataTransfer?.files?.[0];
             if (file) _handleFile(file);
         };
-        fileInput.onchange = () => {
-            if (fileInput.files?.[0]) _handleFile(fileInput.files[0]);
-        };
+        fileInput.onchange = () => { if (fileInput.files?.[0]) _handleFile(fileInput.files[0]); };
 
         // 確認按鈕
         panel.querySelector('#ci-submit').onclick = async () => {
             if (!parsedCard) return;
-            panel.querySelector('#ci-submit').style.display   = 'none';
-            panel.querySelector('#ci-progress-wrap').style.display = 'block';
+            panel.querySelector('#ci-submit').hidden = true;
+            panel.querySelector('#ci-progress-wrap').hidden = false;
             try {
-                await importCard(parsedCard, railEl, panel, coverDataUrl);
+                await importCard(parsedCard, null, panel, coverDataUrl);
             } catch (e) {
                 console.error('[CardImport] 匯入出錯', e);
                 _setProgress(panel, '匯入失敗：' + e.message, 0);
@@ -503,11 +387,9 @@
                 AUI.alert('請選擇 PNG 格式的角色卡文件！');
                 return;
             }
-
             // 同時讀兩次：ArrayBuffer 用來解析角色 JSON，DataURL 用來當封面圖
             const bufReader = new FileReader();
             const urlReader = new FileReader();
-
             // 整張 PNG 的 dataURL 只用來做縮圖，原圖不留（它就是撐爆 localStorage 的元凶）
             urlReader.onload = async (e) => { coverDataUrl = await _shrinkCover(e.target.result); };
             urlReader.readAsDataURL(file);
@@ -517,34 +399,17 @@
                     parsedCard = parsePngCard(e.target.result);
                     const card = normalizeCard(parsedCard);
                     const entryCount = card.lorebook?.entries?.length || 0;
-
-                    panel.querySelector('#ci-preview-name').textContent =
-                        card.name;
+                    panel.querySelector('#ci-preview-name').textContent = card.name;
                     panel.querySelector('#ci-preview-desc').textContent =
                         card.description.slice(0, 130) + (card.description.length > 130 ? '…' : '');
                     panel.querySelector('#ci-preview-stats').textContent =
-                        `世界書條目：${entryCount} 條　` +
-                        (card.scenario ? '有劇情背景　' : '') +
-                        (card.first_mes ? '有開場白' : '');
-
-                    panel.querySelector('#ci-preview').style.display = 'block';
-                    panel.querySelector('#ci-submit').style.display   = 'inline-block';
-
-                    // 拖放區換成角色卡縮圖預覽
-                    dropZone.style.borderColor = 'rgba(100,255,150,0.6)';
-                    dropZone.style.background  = 'none';
-                    dropZone.style.padding     = '0';
-                    dropZone.style.overflow    = 'hidden';
-                    dropZone.innerHTML = `
-                        <img src="${URL.createObjectURL(file)}"
-                             style="width:100%;height:100%;object-fit:cover;border-radius:6px;display:block;">
-                        <div style="position:absolute;bottom:0;left:0;right:0;
-                                    background:linear-gradient(transparent,rgba(0,0,0,0.7));
-                                    padding:6px 8px;font-size:11px;color:rgba(150,255,180,0.9);">
-                            <i class="fa-solid fa-circle-check"></i> ${_esc(file.name)}
-                        </div>
-                    `;
-                    dropZone.style.position = 'relative';
+                        `世界書條目：${entryCount} 條　` + (card.scenario ? '有劇情背景　' : '') + (card.first_mes ? '有開場白' : '');
+                    panel.querySelector('#ci-preview').hidden = false;
+                    panel.querySelector('#ci-submit').hidden = false;
+                    // 拖放區換成角色卡縮圖
+                    dropZone.classList.add('has');
+                    dropZone.innerHTML = '<img src="' + URL.createObjectURL(file) + '" alt=""><span><i class="fa-solid fa-circle-check"></i> ' + _esc(file.name) + '</span>';
+                    dropZone.appendChild(fileInput);
                 } catch (err) {
                     AUI.alert('讀取失敗：' + err.message);
                     console.error('[CardImport]', err);
@@ -597,7 +462,7 @@
     //  公開 API
     // ═══════════════════════════════════════════════════════════
     win.OS_CARD_IMPORT = {
-        /** 開啟匯入面板（書架底部「匯入角色卡」那顆叫） */
+        /** 開啟匯入面板（世界門藏書那頁叫：openImportPanel({ host, onDone })） */
         openImportPanel,
         /** 直接解析 PNG ArrayBuffer → 角色 JSON（供外部使用） */
         parsePngCard,
@@ -605,7 +470,7 @@
         backfillWbPacks,
         /** 把已存的大張書封就地縮成縮圖，把 localStorage 空間要回來 */
         reclaimCoverSpace,
-        /** 書架清單的配額安全寫入（書架那邊也走這支）→ { ok, droppedCovers } */
+        /** 藏書清單的配額安全寫入（藏書那頁也走這支）→ { ok, droppedCovers } */
         saveWorlds: _saveWorlds,
     };
 
