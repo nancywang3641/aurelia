@@ -442,7 +442,7 @@ function traverse() {
 function goto404() {
     const VT = win.VoidTerminal || window.VoidTerminal;
     if (!VT || !VT.enter404Room) return;
-    try { VT.enter404Room({ noOpening: true, intro: '' }); } catch (e) { console.warn('[開場] 沒進到 404 房', e); }
+    try { VT.enter404Room({ intro: '' }); } catch (e) { console.warn('[開場] 沒進到 404 房', e); }
 }
 function land() {
     if (!root || phase === 'landing') return;

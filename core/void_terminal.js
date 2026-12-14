@@ -1418,41 +1418,10 @@ const IRIS_IDLE = [
 
 
     // ===== 404 彩蛋系統 =====
-    // 🎬 404 開場片（cheshire_v1）：全屏蓋層播放，結尾鏡頭推進片尾的貓耳霓虹框內、
-    //    框內黑色撐滿全螢幕同時淡出 → 底下早就切好的 404 房露出來（不用黑屏硬切）。
-    function _play404OpeningVideo() {
-        const tab = document.getElementById('aurelia-home-tab');
-        if (!tab || document.getElementById('ch-open-ov')) return;
-        const ov = document.createElement('div');
-        ov.id = 'ch-open-ov';
-        ov.innerHTML =
-            '<video id="ch-open-vid" src="https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/opening/cheshire_v1.mp4" playsinline preload="auto"></video>' +
-            '<button id="ch-open-skip">跳過 <i class="fa-solid fa-forward"></i></button>';
-        tab.appendChild(ov);
-        const vid = ov.querySelector('video');
-        let _done = false;
-        const done = () => {
-            if (_done) return; _done = true;
-            new Audio('https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/sfx/glitch1.mp3').play().catch(() => {});
-            ov.classList.add('out');   // 推進框內 + 淡出（CSS transition）
-            setTimeout(() => { try { ov.remove(); } catch (e) {} }, 850);
-        };
-        ov.querySelector('#ch-open-skip').addEventListener('click', done);
-        vid.addEventListener('ended', done);
-        vid.addEventListener('error', done);
-        const loadT = setTimeout(() => { if (vid.readyState < 2) done(); }, 5000);   // CDN 載不動→別讓人黑屏乾等
-        vid.addEventListener('canplay', () => {
-            clearTimeout(loadT);
-            vid.play().catch(() => { vid.muted = true; vid.play().catch(done); });   // 帶聲播不了就靜音播
-        }, { once: true });
-    }
-
-    // opts（都可省）：noOpening＝不播第一次的開場片（開場穿梭掉進來的人剛看過自己那支）；
-    //   intro＝柴郡那段開場字串，'' 就不講（沒帶＝照舊那段，那段是寫給打 ERR_404 進來的人）
+    // opts（都可省）：intro＝柴郡那段開場字串，'' 就不講（沒帶＝照舊那段，那段是寫給打 ERR_404 進來的人）
     function enter404Room(opts) {
         opts = (opts && typeof opts === 'object') ? opts : {};
         is404Room = true; visit404Count++;
-        if (visit404Count === 1 && !opts.noOpening) _play404OpeningVideo();   // 第一次踏進 404 才播全片；之後照常 glitch 短轉場
         // 🎮 舞台切到404號房場景（柴郡的駭客車庫）
         if (window.LobbyStage?.enter404Stage) window.LobbyStage.enter404Stage();
         _irisHistoryBackup = [...IRIS_STATE.history];
@@ -2596,7 +2565,6 @@ ${sections}`;
     VoidTerminal.enter404Room = enter404Room;
     VoidTerminal.restoreLobby = restoreLobby;
     VoidTerminal.get404State = () => ({ unlocked: true, active: is404Room });   // 404 隨時進得去（手環、快轉地圖、立繪模式都不再等第一次闖進去才解鎖）
-    VoidTerminal.play404Opening = _play404OpeningVideo;   // 測試用：不動 visit404Count 直接重播開場片
 
     // ===== 內部橋（給 core/void/ 子模組借用核心狀態與函式）=====
     VoidTerminal._bridge = {
