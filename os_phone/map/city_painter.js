@@ -1296,18 +1296,19 @@
             };
             // 最上一層：洛爾德（正中最高）、維斯頓
             const estPlot = (o, z) => {   // 莊園輪廓：主宅外一圈修過的草地＋一圈樹（林帶）
-                const m = o.lv === 1 ? 4 : 6, r = { x0: o.x - o.hw - m, y0: o.y - o.hd - m, x1: o.x + o.hw + m, y1: o.y + o.hd + m };
-                S.add('lot', `<path d="${S.dpath(k.rect(r.x0, r.y0, r.x1, r.y1, z + 0.03))}" fill="${g('#9ccd68')}"/>`);
+                const m = o.lv === 1 ? 4 : 6, r = { x0: o.x - o.hw - m, y0: o.y - o.hd - m, x1: o.x + o.hw + m, y1: o.y + o.hd + m }, cc = Math.min(o.hw, o.hd) * 0.6;
+                if (o.lv !== 1) S.add('lot', `<path d="${S.dpath([[r.x0 + cc, r.y0, z + 0.03], [r.x1 - cc, r.y0, z + 0.03], [r.x1, r.y0 + cc, z + 0.03], [r.x1, r.y1 - cc, z + 0.03], [r.x1 - cc, r.y1, z + 0.03], [r.x0 + cc, r.y1, z + 0.03], [r.x0, r.y1 - cc, z + 0.03], [r.x0, r.y0 + cc, z + 0.03]])}" fill="${g('#9ccd68')}" stroke="${g('#e2d6bc')}" stroke-width="${f1(0.5 * cam.s)}"/>`);   // 切角的地＋一圈矮石牆
                 for (const p of alongPts([[r.x0, r.y1], [r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1]], 4.2)) if (p.y < o.y + o.hd * 0.5) Dtrees.push({ x: p.x + (R() - 0.5), y: p.y + (R() - 0.5), r: 1.9 + R() * 0.6, z, kind: R() < 0.4 ? 'conifer' : 'round' });
             };
-            const drawEst = (key, o, z) => {
+            const drawEst = (key, o, z, hs) => {   // hs：主宅整棟放大（不圍樹籬方框）
                 estPlot(o, z);
-                MN.draw(key, { x0: o.x - o.hw, y0: o.y - o.hd, x1: o.x + o.hw, y1: o.y + o.hd }, z);
+                const SV = scaledView(S, o.x, o.y, z, hs || 1), MNs = Manors(SV.S, SV.k, B, R, SV.cam, 1, SV), h2 = hs || 1;
+                MNs.draw(key, { x0: o.x - o.hw / h2, y0: o.y - o.hd / h2, x1: o.x + o.hw / h2, y1: o.y + o.hd / h2 }, z, { bare: true });
                 if (opt.__dbg) { const q = cam.pr(o.x, o.y, z); (opt.__dbg.manors = opt.__dbg.manors || []).push({ key, lv: o.lv, x: Math.round(q[0]), y: Math.round(q[1]) }); }
             };
-            for (const [key, sx, sy, hw, hd] of [['Lorde_Manor', 1590, 205, 34, 21], ['Weston_Dancehall', 1420, 150, 22, 18]]) {
+            for (const [key, sx, sy, hw, hd] of [['Lorde_Manor', 1590, 205, 40, 26], ['Weston_Dancehall', 1420, 150, 28, 22]]) {
                 const o = placeLvl(sx, sy, hw + 6, hd + 6, [3]) || placeLvl(sx, sy, hw + 1, hd + 1, [3]); if (!o) continue;
-                drawEst(key, { x: o.x, y: o.y, hw, hd, lv: 3 }, 3 * TZ);
+                drawEst(key, { x: o.x, y: o.y, hw, hd, lv: 3 }, 3 * TZ, 1.25);
             }
             // 第二層那一圈寬坡：沿海七家照方位（畫面上的角度，0＝右、往下為正）放，放不下就縮一點再找
             // 量離第二層坡邊多遠（大距離往內推多邊形會打結，改量點到邊的距離）
@@ -1329,11 +1330,11 @@
                 if (near.length > 3) {
                     const outer = near.map(c => [c.x + c.dy * IN * 16, c.y - c.dx * IN * 16]), inner = near.map(c => [c.x - c.dy * IN * 17, c.y + c.dx * IN * 17]);
                     const pp = outer.concat(inner.slice().reverse());
-                    S.add('lot', `<path d="${S.dpath(pp.map(p => [p[0], p[1], TZ + 0.025]))}" fill="${g('#9ccd68')}" stroke="${g('#4f7d39')}" stroke-width="${f1(0.7 * cam.s)}"/>`);
+                    S.add('lot', `<path d="${S.dpath(pp.map(p => [p[0], p[1], TZ + 0.025]))}" fill="${g('#9ccd68')}" stroke="${g('#e2d6bc')}" stroke-width="${f1(0.5 * cam.s)}"/>`);
                     estPolys.push(pp);
                     for (const p of alongPts([outer[0]].concat(inner).concat([outer[outer.length - 1]]), 4)) if (Math.hypot(p.x - o.x, p.y - o.y) > Math.max(o.hw, o.hd) + 2) Dtrees.push({ x: p.x + (R() - 0.5), y: p.y + (R() - 0.5), r: 2 + R() * 0.6, z: TZ, kind: R() < 0.4 ? 'conifer' : 'round' });
                 }
-                drawEst(key, { x: o.x, y: o.y, hw: o.hw - 4, hd: o.hd - 4, lv: 1 }, TZ);
+                drawEst(key, { x: o.x, y: o.y, hw: o.hw - 3, hd: o.hd - 3, lv: 1 }, TZ, 1.2);
             }
         }
         // D：坡上的宅邸（沿路兩邊）、頂上一片樹林、守望塔醫院
@@ -1342,7 +1343,7 @@
             for (let i = 0; i < 3; i++) for (const p of alongPts(penRoads[i], 20, 8)) {
                 const off = (R() < 0.5 ? 1 : -1) * 13, x = p.x - p.dy * off, y = p.y + p.dx * off, z = i * TZ;
                 if (!inFrame(x, y, z) || !pip([x, y], terraces[i]) || !pip([x, y], inward(terraces[i], 4)) || (terraces[i + 1] && pip([x, y], offsetLine(terraces[i + 1], -IN * 6, true)))) continue;
-                if (spots.some(s => Math.hypot(s.x - x, s.y - y) < 30) || inReserved(x, y, 22)) continue;
+                if (spots.some(s => Math.hypot(s.x - x, s.y - y) < 30) || inReserved(x, y, 32)) continue;
                 if (R() < 0.8) continue;   // 普通大宅少一點，空出來的是林子
                 spots.push({ x, y, z });
             }
@@ -1660,6 +1661,22 @@
     //   一般的格子切成兩三條街廓（中間一條巷子），每條街廓都面向路；設施那一格整格給地標。
     //   框：整個區塊投影後的外框；框裡區塊外面的角落照樣畫「隔壁的街」（不罩霧），區塊邊界畫一圈金色虛線。
     //   直的（手機直拿）：平面翻過對角線、深度拉長，鏡頭轉到 yaw 14（還看得到兩面牆），斜 30 度的長方形塞不進直的畫面。
+    // 放大畫一棟：同一張圖、同一組圖層，只是以 (cx,cy,zb) 為中心整棟（長寬高）放大 s 倍。莊園的主宅照原本的畫法、只是變大
+    function scaledView(S, cx, cy, zb, s) {
+        const c0 = S.cam, X = x => cx + (x - cx) * s, Y = y => cy + (y - cy) * s, Z = z => zb + ((z || 0) - zb) * s;
+        const cam = Object.assign({}, c0, {
+            s: c0.s * s,
+            pr(x, y, z) { return c0.pr(X(x), Y(y), Z(z)); },
+            depth(x, y) { return c0.depth(X(x), Y(y)); },
+            inv(a, b) { const p = c0.inv(a, b); return [cx + (p[0] - cx) / s, cy + (p[1] - cy) / s]; },
+        });
+        const S2 = Object.assign({}, S, { cam });
+        S2.P = (x, y, z) => { const q = cam.pr(x, y, z); return f1(q[0]) + ',' + f1(q[1]); };
+        S2.pts = arr => arr.map(p => S2.P(p[0], p[1], p[2])).join(' ');
+        S2.dpath = arr => 'M' + arr.map(p => S2.P(p[0], p[1], p[2])).join('L') + 'Z';
+        S2.poly = (arr, fill, extra) => `<polygon points="${S2.pts(arr)}" fill="${fill}"${extra || ''}/>`;
+        return { S: S2, k: Kit(S2), cam, X, Y, Z, s };
+    }
     // ---------- 象牙高地九家本家（區圖、全城共用）：一家一塊地、一根圖釘 ----------
     //   縮到一個街廓大也要分得出是哪家：靠佔地形狀、屋頂顏色、一個從上面看得到的招牌東西、院子。
     //   每家：一塊墊高的地（米白石擋土牆）＋樹籬，再照那家的樣子蓋；地的前緣（y1）朝路、朝鏡頭。
@@ -1691,16 +1708,17 @@
         Yun_Courtyard: [[-252, 263], [-86, 263], [-46, 290], [-34, 541], [-63, 584], [-231, 586], [-268, 552], [-271, 310]],
     };
     // 每家：主宅那一塊放哪（地界外框裡的比例）、多大（世界座標）、大門在哪條路上（平面座標）、車道經過哪、林帶多寬、整片密林
+    // w／d＝交給 Manors 的大小（放大前）、hs＝整棟放大幾倍（地放不下會自己縮）、z＝整塊地墊多高、zh＝主宅再高多少、rock＝崖是岩壁
     const EST_SPEC = {
-        Lorde_Manor: { at: [0.5, 0], w: 100, d: 64, gate: [760, 488], to: [770, -200], belt: 10 },
-        Carlisle_Keep: { at: [0.5, 0.62], w: 96, d: 72, gate: [1537, -6], belt: 12 },
-        Lancaster_Lumen: { at: [0.2, 0.5], w: 74, d: 38, gate: [-70, 254], belt: 14 },
-        Ktros_Stronghold: { at: [0.62, 0.42], w: 50, d: 38, gate: [-110, -136], dense: true },
-        Baird_Clearhall: { at: [0.5, 0.42], w: 72, d: 60, gate: [1503, 738], belt: 14 },
-        Weston_Dancehall: { at: [0.5, 0.28], w: 70, d: 54, gate: [200, 596], belt: 12 },
-        Bai_Cloudtop: { at: [0.66, 0.36], w: 68, d: 56, gate: [2000, 738], belt: 13 },
-        Lin_Manor: { at: [0.88, 0.5], w: 58, d: 36, gate: [262, 738], belt: 6 },
-        Yun_Courtyard: { at: [0.5, 0.55], w: 46, d: 42, gate: [-20, 430], belt: 10 },
+        Lorde_Manor: { at: [0.5, 0], w: 80, d: 50, hs: 1.35, z: 1.2, zh: 3.2, gate: [760, 488], to: [770, -200], belt: 10 },
+        Carlisle_Keep: { at: [0.5, 0.55], w: 76, d: 52, hs: 1.6, gate: [1537, -6], belt: 10 },
+        Lancaster_Lumen: { at: [0.2, 0.5], w: 60, d: 32, hs: 1.6, gate: [-70, 254], belt: 12 },
+        Ktros_Stronghold: { at: [0.6, 0.42], w: 40, d: 30, hs: 2.1, z: 4.5, rock: true, gate: [-110, -136], dense: true, noRow: true },
+        Baird_Clearhall: { at: [0.5, 0.42], w: 56, d: 46, hs: 1.7, gate: [1503, 738], belt: 12 },
+        Weston_Dancehall: { at: [0.5, 0.3], w: 54, d: 42, hs: 1.7, gate: [200, 596], belt: 10, noRow: true },
+        Bai_Cloudtop: { at: [0.66, 0.36], w: 52, d: 44, hs: 1.7, gate: [2000, 738], belt: 10 },
+        Lin_Manor: { at: [0.86, 0.5], w: 46, d: 28, hs: 1.5, gate: [262, 738], belt: 6 },
+        Yun_Courtyard: { at: [0.5, 0.55], w: 36, d: 32, hs: 1.5, gate: [-20, 430], belt: 9 },
     };
     // 彎路（平面座標，跟地界同一套）：繞著莊園和林子走，接回公共地點那幾條直路
     const EST_ROADS = [
@@ -1718,6 +1736,12 @@
         [[1782, -40], [1870, 120], [1900, 250], [1850, 368]],
         [[806, 490], [620, 494], [460, 490], [400, 520], [349, 592]],
     ];
+    // 林子裡的小湖（中心、半徑（世界座標）、從哪條路岔過去的步道）
+    const EST_LAKES = [
+        [1040, -300, 13, [[1080, -215], [1060, -260]]],
+        [1990, 170, 11, [[1880, 140], [1940, 160]]],
+        [250, -330, 10, [[300, -124], [270, -230]]],
+    ];
     // 西邊海岸（北→南）：克特羅斯那段往外凸成海岬
     const EST_COAST = [[-330, -900], [-340, -620], [-366, -500], [-362, -420], [-336, -340], [-306, -250], [-300, -150], [-294, -50], [-298, 40], [-289, 180], [-287, 300], [-285, 450], [-280, 600], [-274, 700], [-272, 800]];
     const EST = (() => {
@@ -1727,17 +1751,18 @@
         const coastX = y => { for (let i = 1; i < coast.length; i++) if (y <= coast[i][1]) { const a = coast[i - 1], b = coast[i], t = (y - a[1]) / ((b[1] - a[1]) || 1); return a[0] + (b[0] - a[0]) * Math.max(0, Math.min(1, t)); } return coast[coast.length - 1][0]; };
         return { P, coast, coastX, roads: EST_ROADS.map(r => r.map(EST_SQ)), at: p => EST_SQ(p), x0: x0 - 26, y0: y0 - 34, x1: x1 + 34 };
     })();
-    function Manors(S, k, B, R, cam, hk) {
+    function Manors(S, k, B, R, cam, hk, sc) {   // sc：scaledView 的放大（主宅整棟放大畫；排深度、種樹要換回真座標）
         const g = c => S.g(c), H = v => v * (hk || 1);
         const lot = (x0, y0, x1, y1, zz, c) => S.add('lot', S.poly(k.rect(x0, y0, x1, y1, zz), g(c), ' stroke="none"'));
-        const put = (x, y, s) => B.obj(x, y, s);
-        const tree = (x, y, r, z, kind) => B.trees.push({ x, y, r, z, kind });
+        const put = sc ? (x, y, s) => B.obj(sc.X(x), sc.Y(y), s) : (x, y, s) => B.obj(x, y, s);
+        const tree = sc ? (x, y, r, z, kind) => B.trees.push({ x: sc.X(x), y: sc.Y(y), r: r * sc.s, z: sc.Z(z), kind }) : (x, y, r, z, kind) => B.trees.push({ x, y, r, z, kind });
         const water = () => S.night ? '#2f7fbf' : g('#5fc0e8');
         const circ = (x, y, r, z, n) => Array.from({ length: n || 18 }, (_, q) => [x + Math.cos(q / (n || 18) * Math.PI * 2) * r, y + Math.sin(q / (n || 18) * Math.PI * 2) * r, z]);
         const cylS = (x, y, r, z0, z1, c, topC) => { const a = cam.pr(x, y, z0), b2 = cam.pr(x, y, z1), Rr = r * cam.s, ry = Rr * cam.sP; return `<path d="M${f1(a[0] - Rr)},${f1(a[1])}A${f1(Rr)},${f1(ry)} 0 0 0 ${f1(a[0] + Rr)},${f1(a[1])}L${f1(b2[0] + Rr)},${f1(b2[1])}A${f1(Rr)},${f1(ry)} 0 0 1 ${f1(b2[0] - Rr)},${f1(b2[1])}Z" fill="${g(c)}"/><ellipse cx="${f1(b2[0])}" cy="${f1(b2[1])}" rx="${f1(Rr)}" ry="${f1(ry)}" fill="${topC || g(mul(c, 0.95))}"/>`; };
         // 墊高的地：頂面、看得到的擋土牆、四周樹籬（前緣中間留門口）
         let ZB = 0, BARE = false;   // ZB：這塊地原本的地面高（全城那邊坡上有高度）；BARE：莊園版只蓋主宅那一塊，樹林、海、碼頭由外面整片畫
         function plinth(L, z, top, gate) {
+            if (BARE) return;   // 莊園版：主宅不墊高、不圍樹籬方框（地界在外面照折點畫）
             let s = S.poly(k.rect(L.x0, L.y0, L.x1, L.y1, z), g(top || '#7fb257'));
             for (const f of k.FACES(L.x0, L.y0, L.x1, L.y1, ZB, z)) if (cam.vis(f.n)) s += S.poly(f.p, S.shade('#e2d6bc', f.n));
             S.add('lot', s);
@@ -1769,9 +1794,11 @@
                 const w = L.x1 - L.x0, d = L.y1 - L.y0, cx = (L.x0 + L.x1) / 2, zl = ZB + (z - ZB) * 0.55, yb = L.y0 + d * 0.58;
                 plinth(L, zl, '#86b85a', 5);
                 // 上層台（後六成）再墊高
-                let up = S.poly(k.rect(L.x0 + 1.4, L.y0 + 1.4, L.x1 - 1.4, yb, z), g('#7fb257'));
-                for (const f of k.FACES(L.x0 + 1.4, L.y0 + 1.4, L.x1 - 1.4, yb, zl, z)) if (cam.vis(f.n)) up += S.poly(f.p, S.shade('#e9dfc8', f.n));
-                S.add('lot', up);
+                if (!BARE) {
+                    let up = S.poly(k.rect(L.x0 + 1.4, L.y0 + 1.4, L.x1 - 1.4, yb, z), g('#7fb257'));
+                    for (const f of k.FACES(L.x0 + 1.4, L.y0 + 1.4, L.x1 - 1.4, yb, zl, z)) if (cam.vis(f.n)) up += S.poly(f.p, S.shade('#e9dfc8', f.n));
+                    S.add('lot', up);
+                }
                 const slate = '#6f7d96', wall = '#f6f1e6', W = Math.min(w * 0.36, 46), cd = Math.min(d * 0.2, 12), wx = Math.min(w * 0.12, 13), wy1 = yb - 1.6, ty = L.y0 + d * 0.14;
                 // 中棟＋兩翼（翼往前伸）
                 const st = 2, hh = H(3.4 * st + 0.6);
@@ -2037,9 +2064,9 @@
         return { draw: (key, L, z0, o) => {
             const m = MANOR_KEYS[key]; if (!m) return null;
             ZB = z0 || 0; BARE = !!(o && o.bare);
-            const z = ZB + m.z, w = L.x1 - L.x0, d = L.y1 - L.y0;
+            const z = ZB + (BARE ? 0 : m.z), w = L.x1 - L.x0, d = L.y1 - L.y0;
             // 手機直拿時街廓很深：房子照正常比例蓋在前段，後段同一塊墊高的地種滿樹
-            if (d > w * 1.3) {
+            if (d > w * 1.3 && !BARE) {
                 const cut = L.y1 - w * 1.15, Lb = { x0: L.x0, y0: L.y0, x1: L.x1, y1: cut + 0.4 };
                 plinth(Lb, z, '#7fb257', false);
                 for (let y = Lb.y0 + 2.4; y < Lb.y1 - 1; y += 3.6) for (let x = Lb.x0 + 2.4; x < Lb.x1 - 1.6; x += 3.6) tree(x + (R() - 0.5) * 1.4, y + (R() - 0.5) * 1.4, 2 + R() * 0.8, z, R() < 0.35 ? 'conifer' : undefined);
@@ -2092,7 +2119,9 @@
         const pw = (px, py) => tall ? [py / U, px / U * DK] : [px / U, py / U];
         const pr = (x0, y0, x1, y1) => { const a = pw(x0, y0), b = pw(x1, y1); return { x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) }; };
         const plan = EST_ON ? pr(EST.x0, EST.y0, EST.x1, L.g.bottom) : pr(0, 0, VW, L.g.bottom);
-        const corners = [[plan.x0, plan.y0], [plan.x1, plan.y0], [plan.x1, plan.y1], [plan.x0, plan.y1]].map(p => cam.pr(p[0], p[1], 0));
+        // 莊園版：畫幅只框九家＋公共地點那一帶（長方形斜過去，四個角外面會多出一大片同樣的林子）
+        const corners = EST_ON ? Object.values(EST.P).flat().map(p => [p[0] + (p[0] > 800 ? 26 : -26), p[1] + (p[1] > 300 ? 34 : -26)]).concat([[0, 0], [VW, 0], [VW, L.g.bottom + 30], [EST.coastX(L.g.bottom), L.g.bottom + 30], EST.at([-440, -480])]).map(p => { const w = pw(p[0], p[1]); return cam.pr(w[0], w[1], 0); }).concat([[1e9, 1e9]]).filter(q => q[0] < 1e8)
+            : [[plan.x0, plan.y0], [plan.x1, plan.y0], [plan.x1, plan.y1], [plan.x0, plan.y1]].map(p => cam.pr(p[0], p[1], 0));
         const bx0 = Math.min(...corners.map(p => p[0])), bx1 = Math.max(...corners.map(p => p[0])), by0 = Math.min(...corners.map(p => p[1])), by1 = Math.max(...corners.map(p => p[1]));
         let topY = by0 - 30;
         const tallMark = (x, y, z) => { const q = cam.pr(x, y, z); if (q[1] - 8 < topY) topY = q[1] - 8; };
@@ -2998,29 +3027,80 @@
             }
             // 彎路：繞莊園、穿林子（私人路不畫中線）
             for (const rd of EST.roads) { const pts = smooth(rd.map(Wp), false, 5); RD.curve(pts, RWw, false, false, true); occLine(pts, RWw / 2 + 1.2); }
+            // 林子裡的變化：幾個小湖（岸邊一圈淺色）、從路岔進去的林間步道
+            for (const [lx, ly, lr, trail] of EST_LAKES) {
+                const c = Wp(EST.at([lx, ly])), rr = rngOf(hashStr('lake|' + lx + ',' + ly)), pts = [];
+                for (let q = 0; q < 9; q++) { const t = q / 9 * Math.PI * 2, f = 0.75 + rr() * 0.4; pts.push([c[0] + Math.cos(t) * lr * f * 1.25, c[1] + Math.sin(t) * lr * f]); }
+                const sm = smooth(pts, true, 4);
+                S.add('lot', S.poly(sm.map(p => [c[0] + (p[0] - c[0]) * 1.18, c[1] + (p[1] - c[1]) * 1.18, 0.02]), g('#b9d98a'), ' stroke="none"') + S.poly(sm.map(p => [p[0], p[1], 0.04]), S.night ? '#2a6aa6' : g('#5fb3dc'), ` stroke="${g('#e7efe0')}" stroke-width="${f1(0.4 * cam.s)}"`));
+                occPoly(sm.map(p => [c[0] + (p[0] - c[0]) * 1.3, c[1] + (p[1] - c[1]) * 1.3]), i => { occ[i] = 1; });
+                if (trail) { const tp = smooth(trail.map(p => Wp(EST.at(p))).concat([c]), false, 5); ribbon(tp, 1.8, 0.03, '#cdbf9f'); occLine(tp, 1.6); }
+            }
 
-            // 九家：主宅那一塊照舊（MN.draw 只蓋主宅，樹林外面畫）、車道、各家招牌的院子
+            // 九家：地界照折點（墊高的兩家畫崖、其他一圈矮石牆），主宅照原本的畫法整棟放大（scaledView），車道、前庭、花圃、招牌院子
             const specs = keys.map(kk => EST_SPEC[kk] || {});
+            const estZ = specs.map(sp => sp.z || 0);
             const XT = estExtras({ lot, lotP, ribbon, occRect, occLine, Wp, toPlan });
+            const gravel = '#e9e1cf';
             keys.forEach((kk, e) => {
-                const sp = specs[e], pp = polysW[e];
+                const sp = specs[e], pp = polysW[e], Z0 = estZ[e];
+                // 墊高的地（洛爾德最高、克特羅斯貼崖）：照地界整塊墊高，看得到的那幾面是石牆／岩壁
+                if (Z0 > 0) {
+                    let top = S.poly(pp.map(p => [p[0], p[1], Z0]), g(sp.rock ? '#5f8a46' : '#9ccd68'), ' stroke="none"');
+                    for (let q = 0; q < pp.length; q++) { const a2 = pp[q], b2 = pp[(q + 1) % pp.length], n = [b2[1] - a2[1], -(b2[0] - a2[0]), 0], sg = area(pp) > 0 ? 1 : -1; const nn = [n[0] * sg, n[1] * sg, 0]; if (!cam.vis(nn)) continue; top = S.poly([[a2[0], a2[1], 0], [b2[0], b2[1], 0], [b2[0], b2[1], Z0], [a2[0], a2[1], Z0]], S.shade(sp.rock ? '#6f6863' : '#e2d6bc', nn)) + top; }
+                    S.add('lot', top);
+                }
+                // 地界：一圈矮石牆（大門那裡留口）；墊高的那兩家牆蓋在崖邊上
+                {
+                    const gw = Wp(EST.at(sp.gate || [0, 0]));
+                    let wl = '';
+                    const ring = pp.concat([pp[0]]);
+                    for (const pt of alongPts(ring, 1.6)) {
+                        if (Math.hypot(pt.x - gw[0], pt.y - gw[1]) < 5) continue;
+                        const x0 = pt.x, y0 = pt.y, x1 = pt.x + pt.dx * 1.6, y1 = pt.y + pt.dy * 1.6, nx = -pt.dy * 0.35, ny = pt.dx * 0.35;
+                        wl += S.dpath([[x0 + nx, y0 + ny, Z0 + 0.9], [x1 + nx, y1 + ny, Z0 + 0.9], [x1 - nx, y1 - ny, Z0 + 0.9], [x0 - nx, y0 - ny, Z0 + 0.9]]);
+                    }
+                    const ed = ring.map(p => S.P(p[0], p[1], Z0 + 0.45)).join('L');
+                    S.add('lot', `<path d="M${ed}" fill="none" stroke="${g('#cfc4ab')}" stroke-width="${f1(0.9 * cam.s)}" stroke-linejoin="round"/><path d="${wl}" fill="${g('#efe7d4')}"/>`);
+                }
                 const ex = pp.map(p => p[0]), ey = pp.map(p => p[1]), ex0 = Math.min(...ex), ex1 = Math.max(...ex), ey0 = Math.min(...ey), ey1 = Math.max(...ey);
-                let w = sp.w || 50, d = sp.d || 40;
-                const bw = (ex1 - ex0) * 0.86, bh = (ey1 - ey0) * 0.86;
-                if (w > bw && d <= bw && w <= bh) { const t = w; w = d; d = t; }   // 手機直拿時窄長的地：主宅轉個方向放得下
-                w = Math.min(w, bw); d = Math.min(d, bh);
+                let w = sp.w || 50, d = sp.d || 40, hs = sp.hs || 1.5;
+                const bw = (ex1 - ex0) * 0.9, bh = (ey1 - ey0) * 0.9;
+                if (w * hs > bw && d * hs <= bw && w * hs <= bh) { const t = w; w = d; d = t; }   // 手機直拿時窄長的地：主宅轉個方向放得下
+                hs = Math.max(1, Math.min(hs, bw / w, bh / d));
+                const VW2 = w * hs, VD2 = d * hs;
                 const at2 = sp.at || [0.5, 0.5], fx = tall ? at2[1] : at2[0], fy = tall ? at2[0] : at2[1];
-                const cx = Math.max(ex0 + w / 2 + 3, Math.min(ex1 - w / 2 - 3, ex0 + (ex1 - ex0) * fx)), cy = Math.max(ey0 + d / 2 + 3, Math.min(ey1 - d / 2 - 3, ey0 + (ey1 - ey0) * fy));
-                const Lr = { x0: cx - w / 2, y0: cy - d / 2, x1: cx + w / 2, y1: cy + d / 2 };
-                const gate = Wp(EST.at(sp.gate || [0, 0])), front = [cx, Lr.y1 + 1.6];
+                const cx = Math.max(ex0 + VW2 / 2 + 3, Math.min(ex1 - VW2 / 2 - 3, ex0 + (ex1 - ex0) * fx)), cy = Math.max(ey0 + VD2 / 2 + 3, Math.min(ey1 - VD2 / 2 - 3, ey0 + (ey1 - ey0) * fy));
+                const Vr = { x0: cx - VW2 / 2, y0: cy - VD2 / 2, x1: cx + VW2 / 2, y1: cy + VD2 / 2 };   // 放大後佔的地
+                const Lr = { x0: cx - w / 2, y0: cy - d / 2, x1: cx + w / 2, y1: cy + d / 2 };          // 交給 Manors 的（放大前）
+                const zh = Z0 + (sp.zh || 0);
+                // 車道：大門 → 經過的點 → 前庭；前庭一塊碎石圓場，車道兩旁一排柏樹
+                const gate = Wp(EST.at(sp.gate || [0, 0])), front = [cx, Vr.y1 + 2.5];
                 const drive = sp.to ? [gate, Wp(EST.at(sp.to))] : [gate, [(gate[0] + front[0]) / 2 + (gate[1] - front[1]) * 0.12, (gate[1] + front[1]) / 2 + (front[0] - gate[0]) * 0.12], front];
                 const dv = smooth(drive, false, 6);
-                ribbon(dv, 3.6, 0.04, '#e9e1cf');
+                ribbon(dv, 3.6, Z0 + 0.04, gravel);
                 occLine(dv, 2.8);
-                occRect(Lr.x0, Lr.y0, Lr.x1, Lr.y1, 2);
-                const pn = MN.draw(kk, Lr, 0, { bare: true });
-                if (pn) { pinsW.push({ key: kk, x: pn.x, y: pn.y, z: pn.z }); tallMark(pn.x, pn.y, pn.z); }
-                const xf = XT[MANOR_KEYS[kk].style]; if (xf) xf(Lr, pp, sp);
+                if (!sp.to) {
+                    const cr = Math.min(VW2 * 0.22, 9);
+                    lotP(Array.from({ length: 22 }, (_, q) => [front[0] + Math.cos(q / 22 * Math.PI * 2) * cr, front[1] + 1 + Math.sin(q / 22 * Math.PI * 2) * cr * 0.6]), Z0 + 0.045, gravel);
+                    lotP(Array.from({ length: 16 }, (_, q) => [front[0] + Math.cos(q / 16 * Math.PI * 2) * cr * 0.4, front[1] + 1 + Math.sin(q / 16 * Math.PI * 2) * cr * 0.24]), Z0 + 0.05, '#a6d470');
+                    occRect(front[0] - cr - 1, front[1] - cr * 0.6, front[0] + cr + 1, front[1] + 2 + cr * 0.6);
+                    if (!sp.noRow) for (const pt of alongPts(dv, 4.5, 3)) { if (Math.hypot(pt.x - front[0], pt.y - front[1]) < cr + 3 || Math.hypot(pt.x - gate[0], pt.y - gate[1]) < 6) continue; for (const sg of [-1, 1]) B.trees.push({ x: pt.x - pt.dy * 3.4 * sg, y: pt.y + pt.dx * 3.4 * sg, r: 1.2, z: Z0, kind: 'conifer' }); }
+                    // 前庭兩側兩塊花圃（矮樹籬圍、中間一片花色）
+                    const fw = Math.min(VW2 * 0.2, 12), fd = 5;
+                    for (const sg of [-1, 1]) {
+                        const x0 = sg < 0 ? front[0] - cr - 3 - fw : front[0] + cr + 3, r2 = { x0, y0: front[1] - 1, x1: x0 + fw, y1: front[1] - 1 + fd };
+                        if (r2.x0 < Vr.x0 - 6 || r2.x1 > Vr.x1 + 6) continue;
+                        lot(r2.x0, r2.y0, r2.x1, r2.y1, Z0 + 0.05, '#a6d470'); lot(r2.x0 + 1, r2.y0 + 1, r2.x1 - 1, r2.y1 - 1, Z0 + 0.06, sg < 0 ? '#e7a0b8' : '#f2d77a');
+                        B.obj((r2.x0 + r2.x1) / 2, r2.y1, k.box(r2.x0, r2.y1 - 0.5, r2.x1, r2.y1, Z0, Z0 + 0.8, '#4f7d39'));
+                        occRect(r2.x0, r2.y0, r2.x1, r2.y1, 0.5);
+                    }
+                }
+                occRect(Vr.x0, Vr.y0, Vr.x1, Vr.y1, 2);
+                const SV = scaledView(S, cx, cy, zh, hs), MNs = Manors(SV.S, SV.k, B, R, SV.cam, tall ? 0.7 : 1, SV);
+                const xf = XT[MANOR_KEYS[kk].style]; if (xf) xf(Vr, pp, sp, { Z0, zh });
+                const pn = MNs.draw(kk, Lr, zh, { bare: true });
+                if (pn) { const px = SV.X(pn.x), py = SV.Y(pn.y), pz = SV.Z(pn.z); pinsW.push({ key: kk, x: px, y: py, z: pz }); tallMark(px, py, pz); }
             });
 
             // 林子：空地全種滿、莊園只種地界那一圈（克特羅斯整片密林）；樹冠成片畫
@@ -3034,9 +3114,9 @@
                 const jx = x + (R() - 0.5) * 1.8, jy = y + (R() - 0.5) * 1.8, i = gi(jx, jy);
                 if (i < 0 || occ[i] || !isLand(jx, jy)) continue;
                 const e = est[i];
-                if (e >= 0 && !specs[e].dense && dist[i] * CS > (specs[e].belt || 8) * beltK) { if (R() < 0.07) B.trees.push({ x: jx, y: jy, r: 2.1 + R() * 0.7 }); continue; }
+                if (e >= 0 && !specs[e].dense && dist[i] * CS > (specs[e].belt || 8) * beltK) { if (R() < 0.07) B.trees.push({ x: jx, y: jy, r: 2.1 + R() * 0.7, z: estZ[e] }); continue; }
                 if (e < 0 && noise(jx, jy) > 0.64) { if (R() < 0.05) B.trees.push({ x: jx, y: jy, r: 2.4 + R() * 0.8, kind: R() < 0.4 ? 'conifer' : undefined }); continue; }
-                B.trees.push({ x: jx, y: jy, r: 2.7 + R(), kind: R() < (e >= 0 ? 0.34 : 0.2) ? 'conifer' : undefined, dense: true, lt: true });
+                B.trees.push({ x: jx, y: jy, r: 2.7 + R(), z: e >= 0 ? estZ[e] : 0, kind: R() < (e >= 0 ? 0.34 : 0.2) ? 'conifer' : undefined, dense: true, lt: true });
             }
         }
         // 九家各自的招牌院子（只在莊園版畫）：洛爾德的階梯花園＋中軸水道、蘭開斯特的賽道和機庫、維斯頓的雕像步道、白家的假山池、林家的花圃、克特羅斯的崖下碼頭
@@ -3048,30 +3128,33 @@
             const hedgeBox = (r, z, hz, c) => k.box(r.x0, r.y0, r.x1, r.y0 + 0.5, z, hz, c) + k.box(r.x0, r.y1 - 0.5, r.x1, r.y1, z, hz, c) + k.box(r.x0, r.y0, r.x0 + 0.5, r.y1, z, hz, c) + k.box(r.x1 - 0.5, r.y0, r.x1, r.y1, z, hz, c);
             return {
                 // 洛爾德：主宅那一階往下四層花園台地，中軸一條水道一路流到大門；兩邊花圃（矮樹籬圍邊、中間菱形花紋）、水道兩旁柏樹
-                lorde(Lr) {
-                    const cp = [[Lr.x0, Lr.y0], [Lr.x1, Lr.y1]].map(p => o.toPlan(p[0], p[1]));
-                    const t0 = Math.max(cp[0][1], cp[1][1]) + 8, t1 = 459, n = 4, X0 = 480, X1 = 744, CX = 612;
+                lorde(Vr, pp, sp, inf) {
+                    const cp = [[Vr.x0, Vr.y0], [Vr.x1, Vr.y1]].map(p => o.toPlan(p[0], p[1]));
+                    const top = Math.min(...EST.P.Lorde_Manor.map(p => p[1])) + 8, hy1 = Math.max(cp[0][1], cp[1][1]) + 14;
+                    const X0 = 470, X1 = 754, CX = 612, t1 = 456, n = 4, Zb = inf.Z0, Zh = inf.zh;
+                    const terr = (ya, yb, z, c) => { const r = pr(X0, ya, X1, yb); let s2 = S.poly(k.rect(r.x0, r.y0, r.x1, r.y1, z), g(c)); for (const f of k.FACES(r.x0, r.y0, r.x1, r.y1, Zb, z)) if (cam.vis(f.n)) s2 += S.poly(f.p, S.shade('#e9dfc8', f.n)); S.add('lot', s2); return r; };
+                    terr(top, hy1, Zh, '#97cb62');   // 主宅那一階（最高）
+                    const t0 = hy1;
                     if (t1 - t0 < 60) return;
                     for (let q = 0; q < n; q++) {
-                        const ya = t0 + (t1 - t0) * q / n, yb = t0 + (t1 - t0) * (q + 1) / n, z = 2.8 - q * 0.65, r = pr(X0, ya, X1, yb);
-                        let s = S.poly(k.rect(r.x0, r.y0, r.x1, r.y1, z), g('#97cb62'));
-                        for (const f of k.FACES(r.x0, r.y0, r.x1, r.y1, 0, z)) if (cam.vis(f.n)) s += S.poly(f.p, S.shade('#e9dfc8', f.n));
-                        S.add('lot', s);
+                        const ya = t0 + (t1 - t0) * q / n, yb = t0 + (t1 - t0) * (q + 1) / n, z = Zh - (Zh - Zb - 0.4) * (q + 1) / n;
+                        terr(ya, yb, z, q % 2 ? '#9fd06a' : '#97cb62');
                         const cw = pr(CX - 13, ya, CX + 13, yb), wt = pr(CX - 8, ya + 2, CX + 8, yb - 2);
                         lot(cw.x0, cw.y0, cw.x1, cw.y1, z + 0.04, '#f1ebdd');
                         S.add('lot', S.poly(k.rect(wt.x0, wt.y0, wt.x1, wt.y1, z + 0.07), water(), ' stroke="none"'));
-                        for (const [a, b] of [[X0 + 12, CX - 26], [CX + 26, X1 - 12]]) {
-                            const bd = pr(a, ya + 12, b, yb - 12); if (bd.x1 - bd.x0 < 3 || bd.y1 - bd.y0 < 3) continue;
+                        for (const [a2, b2] of [[X0 + 12, CX - 26], [CX + 26, X1 - 12]]) {
+                            const bd = pr(a2, ya + 12, b2, yb - 12); if (bd.x1 - bd.x0 < 3 || bd.y1 - bd.y0 < 3) continue;
                             lot(bd.x0, bd.y0, bd.x1, bd.y1, z + 0.04, '#b5dc80');
                             const mx = (bd.x0 + bd.x1) / 2, my = (bd.y0 + bd.y1) / 2;
                             lotP([[mx, bd.y0 + 1.2], [bd.x1 - 1.2, my], [mx, bd.y1 - 1.2], [bd.x0 + 1.2, my]], z + 0.06, '#7fb257');
+                            lotP([[mx, my - (bd.y1 - bd.y0) * 0.18], [mx + (bd.x1 - bd.x0) * 0.18, my], [mx, my + (bd.y1 - bd.y0) * 0.18], [mx - (bd.x1 - bd.x0) * 0.18, my]], z + 0.07, q % 2 ? '#e7a0b8' : '#f2d77a');
                             put(mx, my, hedgeBox(bd, z, z + 0.8, '#4f7d39'));
                             for (const [px, py] of [[bd.x0, bd.y0], [bd.x1, bd.y0], [bd.x0, bd.y1], [bd.x1, bd.y1]]) B.trees.push({ x: px, y: py, r: 1.1, z, kind: 'conifer' });
                         }
-                        // 往下一階的台階（水道兩邊各一道）
-                        if (q < n - 1) for (const sx of [CX - 20, CX + 20]) { const st = pr(sx - 5, yb - 4, sx + 5, yb + 4); let sb = ''; for (let m = 0; m < 3; m++) sb += k.box(st.x0, st.y0, st.x1, st.y1, 0, z - 0.65 * m / 3, m % 2 ? '#e6dcc6' : '#f1ebdd'); put((st.x0 + st.x1) / 2, (st.y0 + st.y1) / 2 + 0.5, sb); }
+                        // 往上一階的台階（水道兩邊各一道）
+                        for (const sx of [CX - 20, CX + 20]) { const st = pr(sx - 5, ya - 4, sx + 5, ya + 4), zu = q ? Zh - (Zh - Zb - 0.4) * q / n : Zh; let sb = ''; for (let m = 0; m < 3; m++) sb += k.box(st.x0, st.y0, st.x1, st.y1, Zb, z + (zu - z) * (1 - m / 3), m % 2 ? '#e6dcc6' : '#f1ebdd'); put((st.x0 + st.x1) / 2, (st.y0 + st.y1) / 2 + 0.5, sb); }
                     }
-                    const all2 = pr(X0, t0, X1, t1); occRect(all2.x0, all2.y0, all2.x1, all2.y1, 1.5);
+                    const all2 = pr(X0, top, X1, t1); occRect(all2.x0, all2.y0, all2.x1, all2.y1, 1.5);
                 },
                 // 蘭開斯特：另一塊放賽道（S 彎＋髮夾、紅白路緣）和低的機庫
                 lancaster() {
@@ -3123,17 +3206,22 @@
                     }
                 },
                 // 克特羅斯：石堡到西邊海岬一條林間小徑，崖下一座小木碼頭、一艘小船
-                ktros(Lr) {
-                    const cape = Wp(EST.at([-352, -468])), sea2 = Wp(EST.at([-404, -470]));
-                    const path = smooth([[(Lr.x0 + Lr.x1) / 2, Lr.y0 - 1], Wp(EST.at([-230, -430])), cape], false, 6);
-                    ribbon(path, 2, 0.04, '#cdbf9f'); occLine(path, 2.2);
-                    const dx = sea2[0] - cape[0], dy = sea2[1] - cape[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx2 = -uy * 1, ny2 = ux * 1;
-                    const pier = [[cape[0] + nx2, cape[1] + ny2, 0.3], [sea2[0] + nx2, sea2[1] + ny2, 0.3], [sea2[0] - nx2, sea2[1] - ny2, 0.3], [cape[0] - nx2, cape[1] - ny2, 0.3]];
-                    let s = ''; for (let t = 3; t < l; t += 3) { const x = cape[0] + ux * t, y = cape[1] + uy * t; s += k.box(x - 0.25, y - 0.25, x + 0.25, y + 0.25, -2, 0.3, '#5a4632'); }
-                    s += S.poly(pier, g('#9a7a56'));
-                    const bxp = sea2[0] - ny2 * 3 - ux * 2, byp = sea2[1] + nx2 * 3 - uy * 2;
-                    s += k.box(bxp - 2.2, byp - 0.9, bxp + 2.2, byp + 0.9, -0.6, 0.4, '#f4f2ec', '#e2ddd2');
-                    put((cape[0] + sea2[0]) / 2, (cape[1] + sea2[1]) / 2, s);
+                ktros(Vr, pp, sp, inf) {
+                    const Zp = inf.Z0, cape = Wp(EST.at([-345, -466])), sea2 = Wp(EST.at([-425, -472]));
+                    const path = smooth([[(Vr.x0 + Vr.x1) / 2, Vr.y0 - 1], Wp(EST.at([-230, -440])), cape], false, 6);
+                    ribbon(path, 2.2, Zp + 0.05, '#cdbf9f'); occLine(path, 2.4);
+                    const dx = sea2[0] - cape[0], dy = sea2[1] - cape[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx2 = -uy * 1.3, ny2 = ux * 1.3;
+                    let s2 = '';
+                    for (let m = 0; m < 5; m++) { const x = cape[0] + ux * m * 1.4, y = cape[1] + uy * m * 1.4; s2 += k.box(x - 1.3, y - 1.3, x + 1.3, y + 1.3, 0, Zp * (1 - m / 5), m % 2 ? '#8a8378' : '#9b9384'); }   // 崖邊鑿出來的石階
+                    for (let t = 6; t < l; t += 3) { const x = cape[0] + ux * t, y = cape[1] + uy * t; s2 += k.box(x - 0.3, y - 0.3, x + 0.3, y + 0.3, -2, 0.3, '#5a4632'); }
+                    const st = [cape[0] + ux * 6, cape[1] + uy * 6];
+                    s2 += S.poly([[st[0] + nx2, st[1] + ny2, 0.3], [sea2[0] + nx2, sea2[1] + ny2, 0.3], [sea2[0] - nx2, sea2[1] - ny2, 0.3], [st[0] - nx2, st[1] - ny2, 0.3]], g('#9a7a56'));
+                    const bxp = sea2[0] - ny2 * 3 - ux * 3, byp = sea2[1] + nx2 * 3 - uy * 3;
+                    s2 += k.box(bxp - 3, byp - 1.1, bxp + 3, byp + 1.1, -0.6, 0.5, '#f4f2ec', '#e2ddd2') + k.box(bxp - 0.8, byp - 0.6, bxp + 1.2, byp + 0.6, 0.5, 1.6, '#e2ddd2', '#7f93a6');
+                    put((cape[0] + sea2[0]) / 2, (cape[1] + sea2[1]) / 2 + 2, s2);
+                    // 崖下一排黑礁石
+                    let rk = ''; for (const pt of alongPts(pp.concat([pp[0]]), 3)) { const pl = o.toPlan(pt.x, pt.y); if (pl[0] > EST.coastX(pl[1]) + 30) continue; const q = cam.pr(pt.x - 1.5 + R() * 3, pt.y - 1.5 + R() * 3, 0); rk += `<ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1((0.9 + R() * 1.2) * cam.s)}" ry="${f1((0.5 + R() * 0.7) * cam.s)}" fill="${g('#3a3638')}"/>`; }
+                    S.add('lot', rk);
                 },
             };
         }
@@ -3286,7 +3374,7 @@
     //   全城：一個時段畫一次，幾何（圖釘、活動層座標）、SVG 字串、底圖、切塊都存在獨立的 IndexedDB（不進備份、不升主資料庫版本）。
     //   PAINT_VER：畫法改了就換，舊的整批作廢；區圖照 SVG 內容的雜湊當鑰匙，設施一變就是新的一組。
     // ================================================================
-    const PAINT_VER = '20261214b', MEM = new Map();
+    const PAINT_VER = '20261214c', MEM = new Map();
     const TILE = 512, LEVELS = [2, 4, 8], KEEP_DAYS = 14;
     let dbP = null;
     function cacheDb() {
