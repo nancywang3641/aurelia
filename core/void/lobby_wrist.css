@@ -4,7 +4,7 @@
 .lw-wrist { display:none; position:absolute; left:20px; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); width:100px; height:94px; z-index:45;
   isolation:isolate; pointer-events:none; transition:transform .34s cubic-bezier(.2,.8,.25,1), opacity .3s ease; }
 .lobby-left.lstage-on.lstage-dlg-hidden:not(.lstage-picking):not(:has(> .lstage-root.lstage-editing)) > .lw-wrist { display:block; }
-.lobby-left.lw-on.lstage-on .lstage-chat-fab { display:none !important; }
+.lobby-left.lw-on.lstage-on:not(.lstage-talking) .lstage-chat-fab { display:none !important; }
 .lobby-left.lw-on.lstage-on > #lb-feed { display:none !important; }
 .lobby-left.lstage-walking > .lw-wrist:not(.is-open) { opacity:.35; }
 .lw-wrist button { pointer-events:auto; position:absolute; font:inherit; cursor:pointer; }
@@ -36,9 +36,9 @@
 .lw-ray.lw-archive > i { background:rgba(255,255,255,.13); color:#b6ecff; }
 .lw-ray.lw-custom { min-width:auto; height:40px; background:#fffaf0; color:#674b35; font-size:14px; }
 
-/* 對話輸入框＋頻道鈕：從手環側邊伸出來（電腦） */
-.lw-talk { top:99px; left:104px; width:330px; height:46px; display:flex; align-items:center; gap:8px; border-radius:23px; border:1px solid #fff;
-  background:rgba(255,255,255,.96); box-shadow:0 4px 14px rgba(54,34,15,.25); color:#7a879f; padding:0 7px 0 18px; font-size:15px; text-align:left;
+/* 世界頻道那條：從手環側邊伸出來（電腦），平常顯示最新一條 */
+.lw-talk { top:99px; left:104px; width:384px; height:46px; display:flex; align-items:center; gap:8px; border-radius:23px; border:1px solid #fff;
+  background:rgba(255,255,255,.96); box-shadow:0 4px 14px rgba(54,34,15,.25); color:#33405c; padding:0 7px 0 14px; font-size:15px; text-align:left;
   opacity:0; visibility:hidden; transform-origin:left center; transform:scaleX(.14); transition:opacity .12s, transform .2s ease, visibility 0s .2s; }
 .lw-wrist.is-open .lw-talk { opacity:1; visibility:visible; transform:scaleX(1); transition:opacity .16s .2s, transform .42s cubic-bezier(.2,.9,.3,1.08) .2s, visibility 0s .2s; }
 .lw-talk span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:0; transition:opacity .12s; }
@@ -47,11 +47,9 @@
   transform:scale(0); transition:transform .15s; }
 .lw-wrist.is-open .lw-talk > i { transform:scale(1); transition:transform .34s cubic-bezier(.3,1.6,.5,1) .52s; }
 .lw-talk:hover { border-color:#bcd2f0; }
-.lw-chan-btn { top:99px; left:442px; width:46px; height:46px; display:grid; place-items:center; border-radius:50%; border:1px solid #fff;
-  background:rgba(255,255,255,.96); box-shadow:0 4px 14px rgba(54,34,15,.25); color:#233d61; font-size:18px;
-  opacity:0; visibility:hidden; transform:scale(.2) rotate(-40deg); transition:opacity .12s, transform .18s ease, visibility 0s .18s; }
-.lw-wrist.is-open .lw-chan-btn { opacity:1; visibility:visible; transform:none; transition:opacity .18s .48s, transform .4s cubic-bezier(.3,1.6,.5,1) .48s, visibility 0s .48s; }
-.lw-chan-btn.is-new::after, .lw-ray.is-new::after { content:""; position:absolute; right:2px; top:2px; width:9px; height:9px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
+.lw-talk > i.lw-talk-ic { position:relative; width:20px; height:20px; background:none; color:#306b9d; font-size:14px; }
+.lw-talk.is-new > i.lw-talk-ic::after { content:""; position:absolute; right:-3px; top:-2px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
+.lw-ray.is-new::after { content:""; position:absolute; right:2px; top:2px; width:9px; height:9px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
 
 /* 世界頻道面板 */
 .lw-chan { position:absolute; left:170px; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); width:380px; max-width:calc(100% - 190px); z-index:46;
@@ -69,6 +67,13 @@
 .lw-chan-row > i { color:#b08a3e; font-size:12px; flex:none; }
 .lw-chan-row.is-echo > i { color:#8a6fd0; }
 .lw-chan-empty { text-align:center; padding:18px 0; background:rgba(255,255,255,.6); border-radius:16px; color:#4d5a78; font-size:14px; line-height:1.8; }
+.lw-chan-row.is-me { background:#dde9fb; margin-left:28px; }
+.lw-chan-row.is-me > b { flex:none; font-size:12px; color:#2f5fc4; }
+/* 發話：跟遊戲頻道框一樣底下一條 */
+.lw-chan-say { display:flex; gap:8px; margin-top:8px; }
+.lw-chan-say input { flex:1; min-width:0; height:42px; border-radius:21px; border:1px solid #cbd9ed; background:#fff; color:#23315e; padding:0 16px; font-size:16px; outline:none; }
+.lw-chan-say input:focus { border-color:#2f5fc4; }
+.lw-chan-say button { width:42px; height:42px; flex:none; border:0; border-radius:50%; background:#2f5fc4; color:#fff; font-size:15px; cursor:pointer; }
 .lw-chan-empty > i { display:block; margin:0 auto 6px; color:#5b80aa; font-size:24px; }
 
 /* 編輯日常 */
@@ -122,10 +127,14 @@
 }
 
 /* 404：黑底綠線 */
-.void-tab.mode-404 .lw-ray, .void-tab.mode-404 .lw-talk, .void-tab.mode-404 .lw-chan-btn, .void-tab.mode-404 .lw-chan {
+.void-tab.mode-404 .lw-ray, .void-tab.mode-404 .lw-talk, .void-tab.mode-404 .lw-chan {
   background:rgba(0,12,3,.9); border-color:rgba(0,255,65,.35); color:#9ef3b0; box-shadow:0 4px 14px rgba(0,0,0,.45); }
 .void-tab.mode-404 .lw-ray > i { background:rgba(0,255,65,.1); color:#7de89a; }
 .void-tab.mode-404 .lw-chan-row { background:rgba(0,30,8,.7); color:#9ef3b0; }
+.void-tab.mode-404 .lw-chan-row.is-me { background:rgba(0,60,16,.75); }
+.void-tab.mode-404 .lw-chan-row.is-me > b, .void-tab.mode-404 .lw-talk > i.lw-talk-ic { color:#00ff41; }
+.void-tab.mode-404 .lw-chan-say input { background:rgba(0,12,3,.9); border-color:rgba(0,255,65,.35); color:#9ef3b0; }
+.void-tab.mode-404 .lw-chan-say button, .void-tab.mode-404 .lw-talk > i:last-child { background:#0b7a2a; }
 @media (max-width:760px) {
   .void-tab.mode-404 .lw-ray { background:transparent; }
   .void-tab.mode-404 .lw-wrist::before { background:#06140a; border-color:rgba(0,255,65,.35); }

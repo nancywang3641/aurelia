@@ -1315,7 +1315,7 @@ const IRIS_IDLE = [
     // 📡 世界頻道：地點牌下面那一條。有新訊息亮起來、過一會兒淡成半透明留著；點開看最近幾條。
     //    瀅瀅每次回話會附 1～2 條（[FEED|SYS/ECHO|…]），柴郡偶爾。彩蛋，不搶戲。
     const FEED_LOG_KEY = 'lobby_feed_log';
-    const FEED_LOG_MAX = 7;
+    const FEED_LOG_MAX = 12;   // 玩家也會在手環的頻道發話（tag ME），多留幾條
     function _feedLog() {
         try { const a = JSON.parse(localStorage.getItem(FEED_LOG_KEY) || '[]'); if (Array.isArray(a) && a.length) return a; } catch (e) {}
         return [{ tag: 'SYS', text: 'LUNA-VII 敘事協議就緒 ▸ 等待靈感導入' }, { tag: 'SYS', text: '視差書咖待機中' }];
@@ -1350,8 +1350,25 @@ const IRIS_IDLE = [
         } else box.classList.add('is-dim');
     }
 
+    // 玩家在頻道發的話（tag ME）還沒人接的：下次跟管理員聊天時帶給她，她回話時順便在頻道接（不另叫模型）
+    function _feedPending() { return _feedLog().filter(function (e) { return String(e.tag).toUpperCase() === 'ME' && !e.ans; }); }
+    function _feedAnswered() {
+        const log = _feedLog(); let hit = false;
+        log.forEach(function (e) { if (String(e.tag).toUpperCase() === 'ME' && !e.ans) { e.ans = 1; hit = true; } });
+        if (hit) AUI.lsSet(FEED_LOG_KEY, JSON.stringify(log), '世界頻道的訊息');
+    }
+
     // opt.transient：只演一下（泡泡＋音效），不寫進紀錄、不算新訊息（進 404 房那句每次都會跑，寫進去會把頻道洗成一排同一句）
     function addFeedEntry(tag, text, opt) {
+        if (String(tag).toUpperCase() === 'ME') {   // 玩家自己發的：只記下來，不冒泡泡、不響
+            const log = _feedLog();
+            log.push({ tag: 'ME', text: String(text || '').trim().slice(0, 80) });
+            while (log.length > FEED_LOG_MAX) log.shift();
+            AUI.lsSet(FEED_LOG_KEY, JSON.stringify(log), '世界頻道的訊息');
+            _paintFeed(false);
+            window.LobbyWrist?.feed();
+            return;
+        }
         if (!(opt && opt.transient)) {
             const log = _feedLog();
             log.push({ tag: String(tag || 'SYS').toUpperCase(), text: String(text || '').trim() });
@@ -2103,6 +2120,9 @@ ${sections}`;
 
             // 🧭 大廳管理員（瀅瀅、柴郡、愛麗絲、白兔先生、紫薇老師、帽匠）知道奧瑞亞每個功能在哪：
             //    這句話像在問「在哪／怎麼用」才帶導覽表（core/void/guide_map.js），書卡來的客人不帶
+            const _feedWait = npcTarget ? [] : _feedPending();
+            const _feedAsk = _feedWait.length ? ('\n\n【訪客最近在世界頻道發的話】\n' + _feedWait.slice(-3).map(function (e) { return '- ' + e.text; }).join('\n')
+                + '\n這一輪的世界頻道訊息裡，挑其中一兩句接話，像頻道上其他人在回應（用 [FEED|ECHO|…]）；對話本身不用提起。') : '';
             const _isManager = !npcTarget || ['alice', 'rabbit', 'zhiwei', 'hatter'].indexOf(npcTarget.key) >= 0;
             const _guideSec = (_isManager && window.VoidGuide && window.VoidGuide.block) ? window.VoidGuide.block(text) : '';
             const sysPrompt = (npcTarget
@@ -2121,7 +2141,7 @@ ${sections}`;
                 visit404Count,
                 timeCtx: _buildTimeCtx(),
                 lobbyTemplateSec,
-                supplement: (fixedMemSummary ? ('\n\n【你和這位訪客先前的相處記憶】\n' + fixedMemSummary) : ''),
+                supplement: (fixedMemSummary ? ('\n\n【你和這位訪客先前的相處記憶】\n' + fixedMemSummary) : '') + _feedAsk,
                 justReturnedFrom404: _justReturnedFrom404,
                 journalCtx,
                 worldCtx,
@@ -2267,7 +2287,9 @@ ${sections}`;
 
             // 2. 世界頻道解析
             const feedRegex = /\[FEED\|([^|]+)\|([^\]]+)\]/g; let feedMatch;
-            while ((feedMatch = feedRegex.exec(reply)) !== null) addFeedEntry(feedMatch[1].trim(), feedMatch[2].trim());
+            let _feedGot = false;
+            while ((feedMatch = feedRegex.exec(reply)) !== null) { const _ft = feedMatch[1].trim(); if (_ft.toUpperCase() === 'ME') continue; addFeedEntry(_ft, feedMatch[2].trim()); _feedGot = true; }
+            if (_feedGot && !npcTarget) _feedAnswered();
             reply = reply.replace(/\[FEED\|[^\]]+\]/g, '').trim();
 
             // 3. 柴郡 404 返回解析

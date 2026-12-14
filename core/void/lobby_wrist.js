@@ -1,8 +1,11 @@
 // 城市 ID 手環：大廳走路模式左下（電腦）／底列正中間（手機）那一顆。
-//   點開＝日常捷徑（素顏企劃、書咖櫃檯、後院花園，可自己挑）＋狀態檔案＋編輯日常（手機另有應用、頻道）＋一條對話輸入框＋世界頻道。
+//   點開＝日常捷徑（素顏企劃、書咖櫃檯、後院花園，可自己挑）＋狀態檔案＋編輯日常（手機另有應用）＋底下一條世界頻道。
 //   畫法照 Daily/Compact.html 的小樣搬（手環圖、扇形展開、手機托盤），每一顆都只叫既有入口，不另做功能：
 //     素顏企劃／後院＝AureliaControlCenter.launchGameApp、書咖＝OS_CAFE.openWorkshop、狀態檔案＝showOsApp('avs')、
-//     應用＝底列那顆 #lb-dock-apps、對話＝舞台的 .lstage-chat-fab（showDialog）、頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
+//     應用＝底列那顆 #lb-dock-apps、頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
+//   世界頻道那條像遊戲的世界頻道框：平常顯示最新一條，點開看最近幾條、底下可以發話。
+//   玩家發的話記 tag 'ME'，不另叫模型：下次跟管理員（瀅瀅／柴郡）聊天時帶給她，她回話時順便在頻道接話（void_terminal.js 的 _feedPending）。
+//   跟人說話不在這裡：走到那個人旁邊點他頭上的泡泡（或 E 鍵）。
 //   只在 .lobby-left.lstage-on 掛（lobby_stage.js 建舞台時叫 mount、拆舞台時叫 unmount）；立繪模式不動。
 //   沒有計時器、沒有輪詢；有新頻道訊息由 VoidTerminal.addFeedEntry 叫 feed()。
 (function () {
@@ -53,7 +56,6 @@
         ITEMS.filter(i => pick.includes(i.id)).forEach(i => rays.push(ray(i.id, i.name, i.icon, i.ink, '', () => go(i.open))));
         if (phone) {
             rays.push(ray('app', '應用', 'fa-mobile-screen', '#3b6aa8', '', () => go(() => document.getElementById('lb-dock-apps')?.click())));
-            rays.push(ray('chan', '頻道', 'fa-tower-broadcast', '#306b9d', 'lw-chanray', () => go(openChannel)));
         }
         rays.push(ray('state', '狀態檔案', 'fa-file-lines', '#23395b', 'lw-archive', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs'))));
         rays.push(ray('pick', '編輯日常', 'fa-pen', '#775632', 'lw-custom', () => { setOpen(false); openPicker(); }));
@@ -72,18 +74,12 @@
             }
             wrist.appendChild(b);
         });
+        // 世界頻道那條：顯示最新一條，點了打開頻道（看最近幾條＋發話）
         const talk = document.createElement('button');
-        talk.type = 'button'; talk.className = 'lw-talk'; talk.setAttribute('aria-label', '開啟對話');
-        talk.innerHTML = '<span>和這裡的人說說話…</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>';
-        talk.addEventListener('click', (e) => { e.stopPropagation(); go(() => left?.querySelector('.lstage-chat-fab')?.click()); });
+        talk.type = 'button'; talk.className = 'lw-talk'; talk.setAttribute('aria-label', '世界頻道');
+        talk.innerHTML = '<i class="fa-solid fa-tower-broadcast lw-talk-ic" aria-hidden="true"></i><span></span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>';
+        talk.addEventListener('click', (e) => { e.stopPropagation(); go(() => openChannel(true)); });
         wrist.appendChild(talk);
-        if (!phone) {
-            const chan = document.createElement('button');
-            chan.type = 'button'; chan.className = 'lw-chan-btn'; chan.title = '世界頻道'; chan.setAttribute('aria-label', '世界頻道');
-            chan.innerHTML = '<i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>';
-            chan.addEventListener('click', (e) => { e.stopPropagation(); go(openChannel); });
-            wrist.appendChild(chan);
-        }
         wrist.classList.toggle('is-open', opened);
         feed();
     }
@@ -101,8 +97,17 @@
         if (p) return p;
         p = document.createElement('div');
         p.className = 'lw-chan'; p.hidden = true;
-        p.innerHTML = '<div class="lw-chan-head"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i><b>世界頻道</b><button type="button" class="lw-chan-close" aria-label="關閉">×</button></div><div class="lw-chan-list"></div>';
+        p.innerHTML = '<div class="lw-chan-head"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i><b>世界頻道</b><button type="button" class="lw-chan-close" aria-label="關閉">×</button></div><div class="lw-chan-list"></div>'
+            + '<form class="lw-chan-say"><input type="text" maxlength="80" enterkeyhint="send" placeholder="在世界頻道說點什麼…" aria-label="在世界頻道發話"><button type="submit" aria-label="送出"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button></form>';
         p.querySelector('.lw-chan-close').addEventListener('click', (e) => { e.stopPropagation(); closeChannel(); });
+        p.querySelector('.lw-chan-say').addEventListener('submit', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            const inp = p.querySelector('.lw-chan-say input'), t = inp.value.trim();
+            if (!t || !win.VoidTerminal?.addFeedEntry) return;
+            win.VoidTerminal.addFeedEntry('ME', t);
+            inp.value = '';
+            markRead();
+        });
         p.addEventListener('pointerdown', (e) => e.stopPropagation());
         left.appendChild(p);
         return p;
@@ -110,13 +115,18 @@
     function paintChannel() {
         const p = left?.querySelector('.lw-chan');
         if (!p || p.hidden) return;
-        const log = feedLog().slice().reverse(), list = p.querySelector('.lw-chan-list');
+        const log = feedLog(), list = p.querySelector('.lw-chan-list');
         list.innerHTML = log.length ? log.map(e => {
-            const echo = String(e.tag).toUpperCase() === 'ECHO';
+            const tag = String(e.tag).toUpperCase(), echo = tag === 'ECHO';
+            if (tag === 'ME') return '<div class="lw-chan-row is-me"><b>我</b><span>' + esc(e.text) + '</span></div>';
             return '<div class="lw-chan-row' + (echo ? ' is-echo' : '') + '"><i class="fa-solid ' + (echo ? 'fa-wave-square' : 'fa-tower-broadcast') + '" aria-hidden="true"></i><span>' + esc(e.text) + '</span></div>';
-        }).join('') : '<div class="lw-chan-empty"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>世界頻道待機中<br>和這裡的人說話時，有新動態會亮起來。</div>';
+        }).join('') : '<div class="lw-chan-empty"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>世界頻道待機中<br>在底下說點什麼，管理員下次跟你聊天時會順便接話。</div>';
+        list.scrollTop = list.scrollHeight;   // 跟遊戲的頻道框一樣：舊的在上、最新的在最下面
     }
-    function openChannel() { const p = chanPanel(); p.hidden = false; left.classList.add('lw-reading'); paintChannel(); markRead(); }
+    function openChannel(focus) {
+        const p = chanPanel(); p.hidden = false; left.classList.add('lw-reading'); paintChannel(); markRead();
+        if (focus && !PHONE.matches) p.querySelector('.lw-chan-say input')?.focus({ preventScroll: true });   // 手機不自動跳鍵盤
+    }
     function closeChannel() { const p = left?.querySelector('.lw-chan'); if (p) p.hidden = true; left?.classList.remove('lw-reading'); }
 
     // ── 編輯日常：挑哪幾個日常放進手環（可以一個都不放；狀態檔案、編輯日常常駐）──
@@ -153,9 +163,13 @@
         if (!wrist) return;
         const p = left?.querySelector('.lw-chan');
         if (p && !p.hidden) { paintChannel(); const log = feedLog(); if (log.length && sig(log[log.length - 1]) !== (localStorage.getItem(SEEN_KEY) || '')) win.AUI.lsSet(SEEN_KEY, sig(log[log.length - 1]), '世界頻道看到哪一條'); }
-        const on = unread();
+        const on = unread(), log = feedLog(), last = log[log.length - 1];
         wrist.querySelector('.lw-orb')?.classList.toggle('is-new', on);
-        wrist.querySelectorAll('.lw-chan-btn, .lw-chanray').forEach(b => b.classList.toggle('is-new', on));
+        const bar = wrist.querySelector('.lw-talk');
+        if (bar) {
+            bar.classList.toggle('is-new', on);
+            bar.querySelector('span').textContent = last ? (String(last.tag).toUpperCase() === 'ME' ? '我：' : '') + last.text : '世界頻道：說點什麼…';
+        }
     }
 
     function onOutside(e) {

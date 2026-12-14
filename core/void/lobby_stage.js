@@ -2128,6 +2128,7 @@
         const inTheater = !!(S.theater && !S.theater.playing && (npc === S.theater.a || npc === S.theater.b));
         _closeStorePanel();   // 🏪 同上：開聊＝收掉黑市（黑市改掛在圓桌上，不再跟著柴郡走）
         S.talkTarget = npc;
+        document.querySelector('.lobby-left')?.classList.add('lstage-talking');   // 手環在時對話浮鈕平常藏著，聊天中（對話框收起來）才露出來叫回對話
         S.npcs.forEach(n => { n.hint.style.display = 'none'; });
         const tagSpan = document.querySelector('#iris-name-tag span');
         const input = document.getElementById('iris-input');
@@ -2147,6 +2148,7 @@
         if (!S.talkTarget) return;
         const t = S.talkTarget;
         S.talkTarget = null;
+        document.querySelector('.lobby-left')?.classList.remove('lstage-talking');
         // 對話結束→NPC 轉回正面（朝下）；facePlayer 的(愛麗絲)下一幀會自己再面向玩家，不影響
         if (t) {
             if (t.sheet) { t.dir = 0; t.frame = 1; t.animT = 0; } else { t.flip = false; if (t.views) t.dir = 0; }
