@@ -412,7 +412,21 @@
         const heads = [...packs.keys()].filter(h => h !== mine);
         if (heads.length < 2) return null;
         const pick = (a) => a[Math.floor(Math.random() * a.length)];
-        const head = pick(heads);
+        // 同一個場景別撞髮型：舞台上已經有的人（路人、常客、店員，綁了衣櫥的 n._ember.id）用掉的髮型先排開；
+        //   常客裡不同人可能共用同一款頭髮（g.hair），所以比髮型不比人。全被用掉了才退回只避開同一顆頭
+        const cast = rt.cast(), hairOf = (id) => (cast.find(g => g.id === id) || {}).hair || id;
+        const usedHeads = new Set(), usedHair = new Set();
+        try {
+            for (const n of (window.LobbyStage?._b?.S?.npcs || [])) {
+                const id = n && !n._leaving && (n._ember?.id || n._look);
+                if (typeof id !== 'string' || !id || id.indexOf('rx:') === 0) continue;
+                const h = id.indexOf('mix:') === 0 ? id.slice(4).split('|')[0] : id;
+                usedHeads.add(h); usedHair.add(hairOf(h));
+            }
+        } catch (e) {}
+        const fresh = heads.filter(h => !usedHair.has(hairOf(h)));
+        const notSame = heads.filter(h => !usedHeads.has(h));
+        const head = pick(fresh.length ? fresh : notSame.length ? notSame : heads);
         const outfits = rt.cast().filter(g => g.kind === 'guest' && g.id !== head && _female(g.id) === _female(head) && _outfitOf(rt, g.id)).map(g => g.id);
         if (!outfits.length) return null;
         return 'mix:' + head + '|' + pick(outfits) + '|' + pick(MIX_SKINS);
