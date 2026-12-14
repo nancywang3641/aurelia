@@ -1506,7 +1506,7 @@
     W.BLK.dormExit = dormExit;
     // 玻璃淋浴間＝浴缸的 stall 模式：淋浴那套動作（走到開口前→跨進去→開水搓頭→出來）、人畫在玻璃後面都是浴缸現成的
     W.BLK.showerStall = function (R, o) { return window.ROOM_FURNITURE.bathtub(R, Object.assign({}, o, { stall: true })); };
-    W.CAT.push({ type: 'showerStall', name: '玻璃淋浴間', kind: 'wall', walls: ['back'], acts: [['shower', '淋浴']] });
+    W.CAT.push({ type: 'showerStall', name: '玻璃淋浴間', kind: 'wall', walls: ['back'], acts: [['shower', '淋浴（完擦頭髮）'], ['showerBlow', '淋浴完吹頭髮'], ['showerLazy', '淋浴完頭髮濕著就走（習慣差）']] });
     W.CAT.push({ type: 'dormExit', name: '門口地墊（出門）', kind: 'free', block: MAT, acts: [['doorOut', '從門口出去'], ['doorIn', '從門口進來']] });
   }
 

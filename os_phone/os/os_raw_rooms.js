@@ -64,7 +64,7 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'showerBlow', 'showerLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -108,7 +108,15 @@
             washFace: { name: '洗臉', furn: 'bathSink', kind: 'face', cat: 'W', base: 8, dur: 3, fx: { dirty: -5 },
                 pers: { lazy: 0.2, nightowl: 0.5, perfect: 1.5, diligent: 1.3 },
                 when: { after: ['brush'] } },
-        }, mbti: { P: { cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5 }, J: { cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3 } } });
+            // 13 淋浴的兩種（隔壁 showerBlow／showerLazy＝同一個淋浴，洗完照種類接）：一般的 shower 洗完走去毛巾架擦頭髮；
+            //   吹頭髮＝愛漂亮、做事仔細的比較常；濕著頭髮就走（頭髮滴水一陣子）＝懶散、夜貓、P 型比較常
+            showerBlow: { name: '淋浴完吹頭髮', furn: ['showerStall', 'bathtub'], kind: 'showerBlow', cat: 'W', base: 3, dur: 14, fx: { dirty: -100 }, card: { mood: 1 }, fixes: 'dirty',
+                pers: { showoff: 2.5, perfect: 2, diligent: 1.2, nightowl: 0.8, lazy: 0.3 },
+                when: { need: 'dirty', min: 55 } },
+            showerLazy: { name: '淋浴完頭髮濕著就走', furn: ['showerStall', 'bathtub'], kind: 'showerLazy', cat: 'W', base: 2.5, dur: 10, fx: { dirty: -100 }, fixes: 'dirty',
+                pers: { lazy: 4, nightowl: 2, quirky: 1.5, showoff: 0.3, diligent: 0.2, perfect: 0.05 },
+                when: { need: 'dirty', min: 55 } },
+        }, mbti: { P: { cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5, showerLazy: 2.5 }, J: { cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3, showerLazy: 0.3, showerBlow: 1.3 } } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
@@ -511,7 +519,7 @@
             const need = H.minLen ? H.minLen(cur.kind) * SPEED / 60 : 0;   // 這件事的動作最短要播多久（開頭＋收尾）：短過它的話收尾（沖水、站起來）還沒播完就被下一件換掉
             if (w <= 0 && !(need > cur.dur0)) return;
             cur.walk = Math.max(0, w); cur.until = now + Math.max(cur.dur0, need);
-            if (p.act.endAt != null) p.act.endAt = performance.now() / 1000 + (cur.until - now) * 60 / SPEED;
+            if (p.act.endAt != null) p.act.endAt = performance.now() / 1000 + (cur.until - now) * 60 / SPEED - (H.tailLen ? H.tailLen(cur.kind) : 0);   // 淋浴這種會一直繞的：留時間給洗完接著做的（擦頭髮）
         }
         // 台詞包沒有自己那組的事，借同一件事的台詞（坐著滑手機＝書桌滑手機那組）
         const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk', tidyDishes: 'washDishes', sweepFloor: 'cleanFloor' };   // 拖地有自己那組台詞，不借掃地的
@@ -530,7 +538,7 @@
                 try {
                     H.doAct(p, it, cur.kind, since != null ? { since } : undefined);
                     // 這件事做到遊戲裡幾點＝現實第幾秒結束：動作快結束才播收尾那段（關電視、跳下床）
-                    const endAt = performance.now() / 1000 + (cur.until - lifeState().min) * 60 / SPEED, tgt = p.walk ? p.walk.then : p.act;
+                    const endAt = performance.now() / 1000 + (cur.until - lifeState().min) * 60 / SPEED - (H.tailLen ? H.tailLen(cur.kind) : 0), tgt = p.walk ? p.walk.then : p.act;
                     if (tgt) tgt.endAt = endAt;
                     return;
                 } catch (e) {

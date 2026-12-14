@@ -712,6 +712,54 @@
           backBoth: true, foreBoth: [.06, .88],
           towelHeld: [.16, .8],
           rub: { u0: .3, u1: .66, hz: 3, amp: 5 } };
+        // 💇 擦頭髮（12-14 淋浴完接著做）：站毛巾架正前面 → 舉手拿毛巾（架上毛巾不見，同擦手 towelHeld）→ 蓋到頭上、兩手隔著毛巾在頭頂搓（towelHead 那段
+        //   由 decorateFrame 畫成蓋在頭上的毛巾，rub 讓手和毛巾一起晃）→ 拿下來掛回去 → 甩甩頭、開心。工作台：淋浴完、房間有毛巾架＝自己走過去擦。
+        ACTIONS.dryHair = { name: '擦頭髮', len: 8.0, view: 'side', keys: [
+            { t: 0 },
+            { t: .08, head: { rot: 2 }, fists: [{ dx: -58, dy: -34, rot: -15 }, { dx: -52, dy: -30, rot: -15 }] },   // 舉手抓毛巾
+            { t: .14, head: { rot: 2 }, fists: [{ dx: -58, dy: -34, rot: -15 }, { dx: -52, dy: -30, rot: -15 }] },
+            { t: .22, head: { rot: -8, dy: 4 }, fists: [{ dx: 4, dy: -252, rot: -30 }, { dx: 22, dy: -258, rot: 20 }], expr: 'hum' },   // 蓋到頭上、低一點頭（手在毛巾底下）
+            { t: .70, head: { rot: -8, dy: 4 }, fists: [{ dx: 4, dy: -252, rot: -30 }, { dx: 22, dy: -258, rot: 20 }], expr: 'hum' },
+            { t: .78, head: { rot: 2 }, fists: [{ dx: -58, dy: -34, rot: -15 }, { dx: -52, dy: -30, rot: -15 }] },   // 掛回去
+            { t: .84, head: { rot: 2 }, fists: [{ dx: -58, dy: -34, rot: -15 }, { dx: -52, dy: -30, rot: -15 }] },
+            { t: .89, head: { rot: -7 } }, { t: .92, head: { rot: 7 } }, { t: .95, head: { rot: 0 }, expr: 'happy' },   // 甩甩頭
+            { t: 1 } ],
+          keysBack: [
+            { t: 0 },
+            { t: .08, head: { rot: -4, dy: -2 }, fists: [{ dx: 26, dy: -96 }, { dx: -26, dy: -96 }] },
+            { t: .14, head: { rot: -4, dy: -2 }, fists: [{ dx: 26, dy: -96 }, { dx: -26, dy: -96 }] },
+            { t: .22, head: { dy: 4 }, fists: [{ dx: 50, dy: -228 }, { dx: -50, dy: -228 }], expr: 'hum' },
+            { t: .70, head: { dy: 4 }, fists: [{ dx: 50, dy: -228 }, { dx: -50, dy: -228 }], expr: 'hum' },
+            { t: .78, head: { rot: -4, dy: -2 }, fists: [{ dx: 26, dy: -96 }, { dx: -26, dy: -96 }] },
+            { t: .84, head: { rot: -4, dy: -2 }, fists: [{ dx: 26, dy: -96 }, { dx: -26, dy: -96 }] },
+            { t: .89, head: { rot: -7 } }, { t: .92, head: { rot: 7 } }, { t: .95, head: { rot: 0 }, expr: 'happy' },
+            { t: 1 } ],
+          backBoth: true, foreBoth: [.06, .88],
+          towelHeld: [.12, .82], towelHead: [.2, .74],
+          rub: { u0: .24, u1: .68, hz: 3, amp: 9 } };
+        // 💨 吹頭髮（12-14 淋浴完接著做，習慣好、愛漂亮的比較常吹）：站洗手台前（同洗手站位）→ 近手拿吹風機舉到頭側、遠手在頭頂撥頭髮
+        //   （dryerHeld 那段由 decorateFrame 畫吹風機＋往頭吹的風；rub 讓撥頭髮的手晃）→ 放下、摸摸頭髮、開心。
+        ACTIONS.blowDry = { name: '吹頭髮', len: 9.0, view: 'back', keys: [
+            { t: 0 },
+            { t: .1, fists: [{ dx: 70, dy: -170, rot: -40 }, { dx: -10, dy: -250, rot: 20 }], expr: 'hum' },
+            { t: .45, head: { rot: -6 }, fists: [{ dx: 76, dy: -160, rot: -40 }, { dx: -10, dy: -250, rot: 20 }], expr: 'hum' },
+            { t: .55, head: { rot: 6 }, fists: [{ dx: 62, dy: -200, rot: -30 }, { dx: -26, dy: -256, rot: 20 }], expr: 'hum' },
+            { t: .84, head: { rot: 0 }, fists: [{ dx: 62, dy: -200, rot: -30 }, { dx: -26, dy: -256, rot: 20 }], expr: 'hum' },
+            { t: .9, fists: [{ dx: 10, dy: -60 }, { dx: -10, dy: -200 }] },
+            { t: .96, expr: 'happy' },
+            { t: 1 } ],
+          keysBack: [
+            { t: 0 },
+            { t: .1, fists: [{ dx: 120, dy: -150 }, { dx: -40, dy: -230 }], expr: 'hum' },
+            { t: .45, head: { rot: -6 }, fists: [{ dx: 126, dy: -140 }, { dx: -40, dy: -230 }], expr: 'hum' },
+            { t: .55, head: { rot: 6 }, fists: [{ dx: 116, dy: -180 }, { dx: -20, dy: -238 }], expr: 'hum' },
+            { t: .84, head: { rot: 0 }, fists: [{ dx: 116, dy: -180 }, { dx: -20, dy: -238 }], expr: 'hum' },
+            { t: .9, fists: [{ dx: 30, dy: -60 }, { dx: -20, dy: -200 }] },
+            { t: .96, expr: 'happy' },
+            { t: 1 } ],
+          backBoth: true, foreBoth: [.06, .92],
+          dryerHeld: [.08, .9], dryerOn: [.12, .84],
+          rub: { u0: .14, u1: .82, hz: 2.2, amp: 7 } };
         // 🚽 上廁所：穿著衣服坐著滑手機、腿上一塊粉彩方格馬賽克（自繪圖樣）。
         //   走過來 → 手往後掀蓋（lid）→ 跳上去坐（sit／land，跟坐餐椅同一套 actionSeat／personSeated）→ 掏手機滑（toMouth 把近手舉到臉前、tap 拇指點點點、
         //   phone＝手機在手上那段、mosaic＝坐著就有馬賽克）→ 站起來 → 手往後按沖水（flush：馬桶裡藍色漩渦）→ 蓋上蓋子。

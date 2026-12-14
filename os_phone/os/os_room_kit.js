@@ -952,6 +952,78 @@
         var at = svg.indexOf('<g data-mochi="fist-left"');
         return at < 0 ? (/<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, g + '</svg>') : svg + g) : svg.slice(0, at) + g + svg.slice(at);
     }
+    // 頭在這一格的哪裡：衣櫥的頭那一層 <g data-mochi="head" transform="translate(dx dy) rotate(r 轉軸x 轉軸y)…">，轉軸＝頭的中心偏下（脖子上面一點）。
+    //   側面、正面、背面都有這層；回傳轉軸加上位移（畫面座標）、轉幾度。找不到＝null（呼叫的照舊不畫）
+    function _headAt(svg) {
+        var m = svg.match(/<g data-mochi="head" transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)/);
+        return m ? { x: +m[4] + +m[1], y: +m[5] + +m[2], rot: +m[3] } : null;
+    }
+    // 疊在頭髮上面那一層插在哪：近手（fist-left）排在頭髮後面＝插在近手前（手蓋在毛巾上）；背面近手排在頭髮前面＝接在最後
+    function _overHair(svg, g) {
+        var hair = Math.max(svg.lastIndexOf('<g data-mochi="head-hair"'), svg.lastIndexOf('<g data-mochi="side-hair"')), at = svg.indexOf('<g data-mochi="fist-left"');
+        if (at > hair && hair >= 0) return svg.slice(0, at) + g + svg.slice(at);
+        return /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, g + '</svg>') : svg + g;
+    }
+    // 💇 蓋在頭上的毛巾（擦頭髮 towelHead 那段）：一塊圓頂蓋住頭頂、兩邊垂下來，搓的時候整塊左右晃、皺褶跟著動。顏色同手上那條（_towelInHands）
+    function _towelOnHead(svg, t, A, u) {
+        var h = _headAt(svg); if (!h) return _towelInHands(svg, t, A, u);
+        var rubbing = A.rub && u >= A.rub.u0 && u <= A.rub.u1, wob = rubbing ? Math.sin(Math.PI * 2 * A.rub.hz * t) : 0;
+        var cx = h.x + 7 * wob, top = h.y - 214, col = '#c3dab4', ed = shade(col, -0.38), st = '#f6efe2';
+        var L = cx - 134, R = cx + 134, low = h.y - 44;
+        var d = 'M ' + _f(L) + ' ' + _f(low) + ' Q ' + _f(L - 14) + ' ' + _f(top + 30) + ' ' + _f(cx - 40) + ' ' + _f(top) +
+            ' Q ' + _f(cx + 6 * wob) + ' ' + _f(top - 10) + ' ' + _f(cx + 40) + ' ' + _f(top) +
+            ' Q ' + _f(R + 14) + ' ' + _f(top + 30) + ' ' + _f(R) + ' ' + _f(low) +
+            ' Q ' + _f(R - 4) + ' ' + _f(low + 14) + ' ' + _f(R - 18) + ' ' + _f(low + 12) +
+            ' Q ' + _f(cx + 60) + ' ' + _f(top + 116 + 4 * wob) + ' ' + _f(cx) + ' ' + _f(top + 122) +
+            ' Q ' + _f(cx - 60) + ' ' + _f(top + 116 - 4 * wob) + ' ' + _f(L + 18) + ' ' + _f(low + 12) +
+            ' Q ' + _f(L + 4) + ' ' + _f(low + 14) + ' ' + _f(L) + ' ' + _f(low) + ' Z';
+        var g = '<g class="rf-towel-head" transform="rotate(' + _f(h.rot + 3 * wob) + ' ' + _f(h.x) + ' ' + _f(h.y) + ')"><path d="' + d + '" fill="' + col + '" stroke="' + ed + '" stroke-width="2.6" stroke-linejoin="round"/>';
+        g += '<path d="M ' + _f(L + 10) + ' ' + _f(low - 4) + ' Q ' + _f(cx) + ' ' + _f(top + 70) + ' ' + _f(R - 10) + ' ' + _f(low - 4) + '" fill="none" stroke="' + st + '" stroke-width="7" stroke-linecap="round"/>';
+        [-0.5, -0.12, 0.3].forEach(function (k, i) {   // 三條皺褶，搓的時候跟著擺
+            var fx = cx + 150 * k + (i % 2 ? -1 : 1) * 5 * wob;
+            g += '<path d="M ' + _f(fx) + ' ' + _f(top + 14) + ' Q ' + _f(fx + 10 * (k < 0 ? -1 : 1)) + ' ' + _f(top + 60) + ' ' + _f(fx + 4 * wob) + ' ' + _f(low - 20) + '" fill="none" stroke="' + ed + '" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>';
+        });
+        g += '</g>';
+        return /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, g + '</svg>') : svg + g;   // 蓋在最上面：兩隻手在毛巾底下搓（看得到的是毛巾在晃）
+    }
+    // 💨 手上的吹風機（吹頭髮 dryerHeld 那段）：拿在離頭比較遠（左右差最多）那隻手，風口朝頭；dryerOn 那段風口吹出三道會流動的風
+    function _dryerInHand(svg, t, A, u) {
+        var h = _headAt(svg); if (!h) return svg;
+        var re = /<g data-mochi="(fist-left|fist-right)" transform="translate\(([-\d.]+) ([-\d.]+)\)/g, m, best = null;
+        while ((m = re.exec(svg))) { var dx = Math.abs(+m[2] - h.x); if (!best || dx > best.dx) best = { name: m[1], x: +m[2], y: +m[3], dx: dx }; }
+        if (!best) return svg;
+        var tx = h.x, ty = h.y - 130, ang = Math.atan2(ty - best.y, tx - best.x) * 180 / Math.PI;
+        var on = A.dryerOn && u >= A.dryerOn[0] && u <= A.dryerOn[1], buzz = on ? Math.sin(t * 90) * 1.2 : 0;
+        var g = '<g class="rf-dryer" transform="translate(' + _f(best.x) + ' ' + _f(best.y + buzz) + ') rotate(' + _f(ang) + ') scale(1.5)">';
+        g += '<rect x="-12" y="-6" width="16" height="44" rx="7" fill="#e7a7b4" stroke="#9c5a69" stroke-width="2.6" transform="rotate(-18)"/>';   // 握把（往拳頭下面伸）
+        g += '<rect x="-26" y="-22" width="74" height="40" rx="18" fill="#f3bcc7" stroke="#9c5a69" stroke-width="2.8"/>';                      // 機身
+        g += '<rect x="44" y="-15" width="22" height="26" rx="5" fill="#d98c9c" stroke="#9c5a69" stroke-width="2.6"/>';                        // 風口
+        g += '<circle cx="-8" cy="-2" r="7" fill="#fff5f7" stroke="#9c5a69" stroke-width="2"/>';
+        if (on) [-12, 0, 12].forEach(function (oy, i) {
+            var ph = ((t * 2.4 + i * 0.33) % 1), x0 = 72 + ph * 34, len = 30 + 14 * Math.sin(ph * Math.PI);
+            g += '<path d="M ' + _f(x0) + ' ' + _f(oy) + ' q ' + _f(len / 2) + ' ' + _f(-6) + ' ' + _f(len) + ' ' + _f(0) + '" fill="none" stroke="#9fd8f2" stroke-width="4" stroke-linecap="round" opacity="' + _f(0.9 - ph * 0.6) + '"/>';
+        });
+        g += '</g>';
+        var at = svg.indexOf('<g data-mochi="' + best.name + '"');
+        return svg.slice(0, at) + g + svg.slice(at);
+    }
+    // 💧 頭髮濕的（淋浴完沒擦就走）：頭髮兩側往下滴水、頭頂幾點水光。k＝濕到什麼程度（1 剛洗完、0 乾了），越乾越淡、滴得越慢。
+    //   接在這一格最上面一層（衣櫥那格整段 svg，走路、站著、坐著都一樣）
+    function wetDrips(svg, t, k) {
+        var h = _headAt(svg); if (!h || !(k > 0.02)) return svg;
+        var g = '<g class="rf-wet" opacity="' + _f(Math.min(1, 0.35 + k)) + '">', hz = 0.7 + 0.6 * k;
+        [[-134, -40, 0], [130, -50, 0.45], [-108, 8, 0.7], [112, 2, 0.2], [-60, 30, 0.85]].forEach(function (q, i) {
+            var ph = (t * hz + q[2]) % 1, x = h.x + q[0], y = h.y + q[1] + ph * 84, a = ph < 0.8 ? 1 : (1 - ph) / 0.2;
+            g += '<path d="M ' + _f(x) + ' ' + _f(y - 17) + ' Q ' + _f(x + 11) + ' ' + _f(y + 2) + ' ' + _f(x) + ' ' + _f(y + 8) + ' Q ' + _f(x - 11) + ' ' + _f(y + 2) + ' ' + _f(x) + ' ' + _f(y - 17) + ' Z" fill="#a8dcf5" stroke="#3d86b3" stroke-width="2.6" opacity="' + _f(a) + '"/>';
+            g += '<circle cx="' + _f(x - 3) + '" cy="' + _f(y - 1) + '" r="2.6" fill="#ffffff" opacity="' + _f(a * 0.9) + '"/>';
+        });
+        [[-70, -196], [20, -224], [96, -170]].forEach(function (q, i) {   // 頭頂水光
+            var tw = 0.55 + 0.45 * Math.sin(t * 3 + i * 2);
+            g += '<path d="M ' + _f(h.x + q[0]) + ' ' + _f(h.y + q[1] - 5) + ' L ' + _f(h.x + q[0] + 1.6) + ' ' + _f(h.y + q[1]) + ' L ' + _f(h.x + q[0]) + ' ' + _f(h.y + q[1] + 5) + ' L ' + _f(h.x + q[0] - 1.6) + ' ' + _f(h.y + q[1]) + ' Z" fill="#ffffff" opacity="' + _f(tw * k) + '"/>';
+        });
+        g += '</g>';
+        return /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, g + '</svg>') : svg + g;
+    }
     // 📺 手上的遙控器（看電視）：奶油白圓角遙控器從近手（fist-left）往前伸出去，插在近手後面＝被拳頭握著；按鍵瞬間尖端亮小紅點＋兩道紅外線弧
     function _remoteInHand(svg, A, u) {
         var at = svg.indexOf('<g data-mochi="fist-left"'), m = at < 0 ? null : svg.slice(at).match(/^<g data-mochi="fist-left" transform="translate\(([-\d.]+) ([-\d.]+)\)/);
@@ -1031,7 +1103,8 @@
     function decorateFrame(c, id, t, svg, view) {
         var A = ACTIONS[id], M = c && c.M; if (!A || !M) return svg;
         var u = Math.max(0, Math.min(0.9999, t / A.len));
-        if (A.towelHeld && u >= A.towelHeld[0] && u <= A.towelHeld[1]) svg = _towelInHands(svg, t, A, u);
+        if (A.towelHeld && u >= A.towelHeld[0] && u <= A.towelHeld[1]) svg = A.towelHead && u >= A.towelHead[0] && u <= A.towelHead[1] ? _towelOnHead(svg, t, A, u) : _towelInHands(svg, t, A, u);
+        if (A.dryerHeld && u >= A.dryerHeld[0] && u <= A.dryerHeld[1]) svg = _dryerInHand(svg, t, A, u);
         if (A.carry) svg = _shoesInHand(svg, A, u, arguments[5] || {});
         if (view === 'side' && A.remoteHeld && u >= A.remoteHeld[0] && u <= A.remoteHeld[1]) svg = _remoteInHand(svg, A, u);
         if (view === 'side' && A.bookHeld && u >= A.bookHeld[0] && u <= A.bookHeld[1]) svg = _bookInHand(svg, A, u);
@@ -1378,6 +1451,7 @@
     }
 
     win.ROOM_FURNITURE = { _kit: { softBox: softBox, wallLine: wallLine, stackOrder: _stackOrder, shadowUnder: _shadowUnder, camDist: _camDist, shade: shade, hull: hull, polyD: _polyD }, personOnSpot: personOnSpot, wallArt: wallArt, wallPoster: wallPoster, wallShelf: wallShelf, decorateFrame: decorateFrame, actionSeat: actionSeat, personSeated: personSeated, ACTIONS: ACTIONS, actionSpot: actionSpot, actionStir: actionStir, installAction: installAction, actionDoor: actionDoor, actionExpr: actionExpr, personStanding: personStanding, turnFrame: turnFrame, compose: compose, isSmall: isSmall, PLACES: ['backLeft', 'backRight', 'leftWall', 'rightWall'] };
+    win.ROOM_FURNITURE.wetDrips = wetDrips;
 
     // ── 核心與房間檔的分工：各房間的家具和動作在 os_room_kit_<房間>.js，這支是核心（投影、畫法工具、動作播放、各房間都用的）
     //   房間檔用 ROOM_FURNITURE._core 借核心的工具，用 RF.xxx = … 把自己的家具接上；載入順序（由外面的載入清單負責）：核心 → 臥室 → 廚房 → 浴室 → 客廳 → 陽台
