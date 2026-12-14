@@ -1001,8 +1001,9 @@
         if (st.fans < 500) need.push(`粉絲 500（現在 ${st.fans.toLocaleString()}）`);
         return need.length ? '出道公演還差：' + need.join('、') + '。' : '';
     }
-    // 公演第一次能開的演出（12-14）：照劇情線索頁的新線索演出（rpg/story_threads.js 的 _reveal）——
-    //   卡片從中間彈出（420ms、thread_new）→ 說明一個字一個字打 → 停 1.4 秒 → 縮小飛落到封面下方那顆入口（620ms）→ 落定 thread_slot；
+    // 公演第一次能開的演出（12-14）：照劇情線索頁的新線索演出（rpg/story_threads.js 的 _reveal）的節奏和聲音——
+    //   門面那位的 Q 版頭從旁邊彈出、旁邊冒對話泡泡（長相照「派出去」小樣的 Q 版頭＋泡泡；420ms、thread_new）→ 說明一個字一個字打 → 停 1.4 秒
+    //   → 頭和泡泡整組縮小飛落到封面下方那顆入口（620ms）→ 落定 thread_slot；
     //   擋板點一下跳一步、滾輪或右下「跳過」直接演完；演出動畫關掉不演。開始演就記在存檔 st.showRv（同一場不重演，沒過再開算新的一場）
     const rvSfx = (kind) => { try { const U = win.VN_UiSfx || window.VN_UiSfx; if (U && U.story) U.story(kind); else (win.VoidUiSfx || window.VoidUiSfx)?.play?.(kind); } catch (e) {} };
     const StageRv = {
@@ -1018,9 +1019,11 @@
         },
         why() {
             const r = R(), st = r.get(), t = st.demo.song && st.demo.song.title, f = st.fans.toLocaleString();
-            if (st.debut && !st.debut.passed) return `上次差一點，等了 ${r.SHOW_WAIT} 週。現在粉絲 ${f} 人，可以再上台一次。`;
-            return `${t ? `Demo《${t}》` : 'Demo'}定稿了，粉絲也到了 ${f} 人（要 500）。出道公演可以開了。`;
+            if (st.debut && !st.debut.passed) return `上次差一點，等了 ${r.SHOW_WAIT} 週。現在粉絲 ${f} 人，再上一次台吧。`;
+            return `${t ? `Demo《${t}》` : 'Demo'}定稿了，粉絲也到了 ${f} 人（要 500）。`;
         },
+        // 講話的人：團的門面（定位「門面」）→ 開局那位 → 第一位團員
+        who() { const ms = R().get().members; return ms.find(m => m.role === '門面') || ms.find(m => m.lead) || ms[0] || null; },
         end() {
             const rv = this.rv;
             if (!rv) return;
@@ -1038,19 +1041,23 @@
             const anim = (elm, kf, ms, opt) => { const a = elm.animate(kf, Object.assign({ duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }, opt || {})); rv.anims.add(a); return a.finished.catch(() => {}); };
             const mk = (tag, cls, html) => { const n = doc.createElement(tag); n.className = cls; if (html) n.innerHTML = html; home.appendChild(n); return n; };
             btn.classList.add('is-ghost');   // 位子先留著（量得到飛去哪），看不到
-            const why = this.why();
+            const why = this.why(), m = this.who();
             rv.shield = mk('div', 'rawa-srv-shield');
-            rv.card = mk('div', 'rawa-srv-card', `<i class="fa-solid fa-crown rawa-srv-ico" aria-hidden="true"></i><small class="rawa-srv-k">DEBUT STAGE</small><b class="rawa-srv-lb">公演開始</b>
-<p class="rawa-srv-tx"><span class="rawa-srv-typed"></span><span class="rawa-srv-caret"></span><span class="rawa-srv-rest">${esc(why)}</span></p><small class="rawa-srv-hint">點一下放到封面上</small>`);
+            rv.card = mk('div', 'rawa-srv-grp', `<span class="rawa-srv-head" data-r="srv-head"><span class="rawa-pol-init">${esc(m ? m.name.slice(-1) : '')}</span></span>
+<div class="rawa-srv-say"><b class="rawa-srv-lb">可以開始公演囉！</b><p class="rawa-srv-tx"><span class="rawa-srv-typed"></span><span class="rawa-srv-caret"></span><span class="rawa-srv-rest">${esc(why)}</span></p><small class="rawa-srv-hint">點一下放到封面上</small></div>`);
+            if (m && m.look) Looks.face(m.look, 'happy').then(svg => { const h = rv.card.querySelector('[data-r="srv-head"]'); if (svg && h && alive()) h.innerHTML = svg; });   // 衣櫥小人的頭，裁法同 .rawa-face
             rv.skip = mk('button', 'rawa-srv-skip', fa('fa-forward') + ' 跳過');
             rv.skip.type = 'button';
             rv.skip.addEventListener('click', (e) => { e.stopPropagation(); this.end(); });
             rv.shield.addEventListener('click', (e) => { e.stopPropagation(); if (rv.step) rv.step(); });
             rv.shield.addEventListener('wheel', () => this.end(), { passive: true });
-            const C = 'translate(-50%,-50%)';   // 卡片靠 left/top 50% 加這個置中，每一格動畫都要帶著，不然會被動畫的 transform 蓋掉
+            const head = rv.card.querySelector('.rawa-srv-head'), say = rv.card.querySelector('.rawa-srv-say');
             await wait(450); if (!alive()) return;
             rvSfx('thread_new');
-            await anim(rv.card, [{ opacity: 0, transform: C + ' translateY(-40px) scale(.3)' }, { opacity: 1, transform: C + ' scale(1)' }], 420);
+            rv.card.style.opacity = '1';
+            anim(head, [{ opacity: 0, transform: 'translateX(-70px) scale(.3)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], 420, { easing: 'cubic-bezier(.3,1.4,.6,1)' });
+            await wait(160); if (!alive()) return;
+            await anim(say, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], 380, { easing: 'cubic-bezier(.3,1.4,.6,1)' });
             if (!alive()) return;
             const typed = rv.card.querySelector('.rawa-srv-typed'), rest = rv.card.querySelector('.rawa-srv-rest');
             const chars = Array.from(why), per = Math.max(14, Math.min(38, Math.round(2600 / chars.length)));
@@ -1071,7 +1078,7 @@
             const E = home.getBoundingClientRect(), k = (home.offsetWidth && E.width) ? E.width / home.offsetWidth : 1;
             const a = rv.card.getBoundingClientRect(), b = btn.getBoundingClientRect();
             const dx = ((b.left + b.width / 2) - (a.left + a.width / 2)) / k, dy = ((b.top + b.height / 2) - (a.top + a.height / 2)) / k;
-            await anim(rv.card, [{ opacity: 1, transform: C + ' translate(0,0) scale(1)' }, { opacity: .9, transform: `${C} translate(${dx}px,${dy}px) scale(${b.width / a.width},${b.height / a.height})` }], 620, { easing: 'cubic-bezier(.5,0,.2,1)' });
+            await anim(rv.card, [{ opacity: 1, transform: 'translate(0,0) scale(1)' }, { opacity: .9, transform: `translate(${dx}px,${dy}px) scale(${b.width / a.width},${b.height / a.height})` }], 620, { easing: 'cubic-bezier(.5,0,.2,1)' });
             if (!alive()) return;
             btn.classList.add('is-just');
             setTimeout(() => btn.classList.remove('is-just'), 1600);
