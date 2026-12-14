@@ -109,6 +109,29 @@
         left?.classList.toggle('lw-dial', opened);
     }
 
+    // 404 裡發到世界頻道的話：頻道上存成亂碼（原句另存 raw，只交給管理員），接著頻道上有人冒問號（本機挑句子，不叫模型）
+    const GLYPH = '鍙戦€佷簡锛屾槸鐨勯儴鍒嗗搱▓▒░▚▞◢◣¿§ΞΨ#%&@ｱﾈｺﾁｦ01�';
+    function garble(t) {
+        let o = '';
+        for (let i = 0; i < t.length; i++) {
+            const c = t.charCodeAt(i);
+            if (c === 32) { o += ' '; continue; }
+            o += GLYPH[(c * 7 + i * 13 + Math.floor(Math.random() * 3)) % GLYPH.length];
+            if ((c + i) % 5 === 0) o += GLYPH[(c + i * 3) % GLYPH.length];   // 亂碼通常比原句長一點
+        }
+        return o.slice(0, 80);
+    }
+    const HUH = ['？？？', '？', '誰的手環壞了', '這串是什麼……密碼？', '訊號被吃掉了吧', '又是 404 那邊傳出來的', '管理員快來看一下頻道', '我的手環中毒了嗎', '看不懂，但好像很急', '截圖了，等人翻譯', '有人看得懂嗎', '……亂碼也要刷頻？'];
+    let _huhT = [];
+    function puzzled() {
+        _huhT.forEach(clearTimeout); _huhT = [];
+        const pool = HUH.slice(), n = 1 + Math.floor(Math.random() * 3);
+        for (let k = 0; k < n; k++) {
+            const line = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+            _huhT.push(setTimeout(() => win.VoidTerminal?.addFeedEntry?.('ECHO', line), 1200 + k * (900 + Math.random() * 900)));
+        }
+    }
+
     // ── 世界頻道：管理員回話時順便寫的 [FEED|…]，VoidTerminal 存在 lobby_feed_log（最近 7 條）──
     function chanPanel() {
         let p = left?.querySelector('.lw-chan');
@@ -122,7 +145,8 @@
             e.preventDefault(); e.stopPropagation();
             const inp = p.querySelector('.lw-chan-say input'), t = inp.value.trim();
             if (!t || !win.VoidTerminal?.addFeedEntry) return;
-            win.VoidTerminal.addFeedEntry('ME', t);
+            if (in404()) { win.VoidTerminal.addFeedEntry('ME', garble(t), { raw: t }); puzzled(); }
+            else win.VoidTerminal.addFeedEntry('ME', t);
             inp.value = '';
             markRead();
         });

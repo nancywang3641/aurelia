@@ -1377,7 +1377,9 @@ const IRIS_IDLE = [
     function addFeedEntry(tag, text, opt) {
         if (String(tag).toUpperCase() === 'ME') {   // 玩家自己發的：只記下來，不冒泡泡、不響
             const log = _feedLog();
-            log.push({ tag: 'ME', text: String(text || '').trim().slice(0, 80) });
+            const _me = { tag: 'ME', text: String(text || '').trim().slice(0, 80) };
+            if (opt && opt.raw) { _me.raw = String(opt.raw).trim().slice(0, 80); _me.g = 1; }   // 404 裡發的：頻道上是亂碼，原句只給管理員
+            log.push(_me);
             while (log.length > FEED_LOG_MAX) log.shift();
             AUI.lsSet(FEED_LOG_KEY, JSON.stringify(log), '世界頻道的訊息');
             _paintFeed(false);
@@ -2137,7 +2139,7 @@ ${sections}`;
             // 🧭 大廳管理員（瀅瀅、柴郡、愛麗絲、白兔先生、紫薇老師、帽匠）知道奧瑞亞每個功能在哪：
             //    這句話像在問「在哪／怎麼用」才帶導覽表（core/void/guide_map.js），書卡來的客人不帶
             const _feedWait = npcTarget ? [] : _feedPending();
-            const _feedAsk = _feedWait.length ? ('\n\n【訪客最近在世界頻道發的話】\n' + _feedWait.slice(-3).map(function (e) { return '- ' + e.text; }).join('\n')
+            const _feedAsk = _feedWait.length ? ('\n\n【訪客最近在世界頻道發的話】\n' + _feedWait.slice(-3).map(function (e) { return '- ' + (e.g ? (e.raw || e.text) + '（在 404 發的，頻道上的人只看到一串亂碼）' : e.text); }).join('\n')
                 + '\n這一輪的世界頻道訊息裡，挑其中一兩句接話，像頻道上其他人在回應（用 [FEED|ECHO|…]）；對話本身不用提起。') : '';
             const _isManager = !npcTarget || ['alice', 'rabbit', 'zhiwei', 'hatter'].indexOf(npcTarget.key) >= 0;
             const _guideSec = (_isManager && window.VoidGuide && window.VoidGuide.block) ? window.VoidGuide.block(text) : '';
