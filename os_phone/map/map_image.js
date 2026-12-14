@@ -603,11 +603,12 @@
     // 雲的圖（八朵不同形狀，900 寬透明 WebP）：src＋高寬比。1～2 寬扁雲堤、3～4 高積雲、5～6 蓬鬆雲團、7～8 薄雲絲
     const WIPE_CDN = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@7559360/aseets/map3d/cloud_wipe_v1/';
     const CLOUDS = [0.4067, 0.4078, 0.7733, 0.7733, 0.63, 0.6344, 0.5056, 0.5011].map((ar, i) => ({ src: WIPE_CDN + 'c' + (i + 1) + '.webp', ar }));
+    // grow＝這層每朵雲經過畫面中間時一朵接一朵放大（穿過雲層）：[進場倍數, 走到中間, 走過去, 走過去時的透明度]；前層放大到穿過鏡頭就淡掉
     // 三層：use＝這層挑哪幾朵（CLOUDS 的索引）、sz＝雲寬（對角線長的幾倍，最小～最大）、th＝這層多厚、n＝幾朵、op＝透明度、fl＝這層的濾鏡、core＝貼著中線排的一列（蓋切線）
     const WIPE_LAYERS = [
         { use: [0, 1, 6, 7, 4], sz: [0.17, 0.27], th: 0.95, n: 26, op: 0.9, fl: 'brightness(.86) saturate(.9)' },
-        { use: [0, 1, 4, 5, 2, 3], sz: [0.26, 0.38], th: 0.62, n: 18, op: 1, fl: '', core: 9 },
-        { use: [2, 3, 4, 5, 6], sz: [0.38, 0.58], th: 1.1, n: 8, op: 0.95, fl: 'brightness(1.05)' },
+        { use: [0, 1, 4, 5, 2, 3], sz: [0.26, 0.38], th: 0.62, n: 18, op: 1, fl: '', core: 9, grow: [0.92, 1.08, 1.2, 1] },
+        { use: [2, 3, 4, 5, 6], sz: [0.38, 0.58], th: 1.1, n: 8, op: 0.95, fl: 'brightness(1.05)', grow: [0.7, 1.25, 2.3, 0] },
     ];
     // 雲的圖先載好、解好碼（全城圖掛上去閒下來時叫一次），第一次換頁雲才不會晚一拍才冒出來
     let wipePre = null;
@@ -711,13 +712,15 @@
             WIPE_LAYERS.forEach((L, li) => {
                 const T = Dg * L.th, band = document.createElement('div');
                 let ext = 0;   // 雲最遠伸到中線外多少（沿掃的方向）
+                const grows = [];
                 const put = (cw, x, y) => {
-                    const c = CLOUDS[L.use[Math.floor(R() * L.use.length) % L.use.length]], ch = cw * c.ar;
+                    const c = CLOUDS[L.use[Math.floor(R() * L.use.length) % L.use.length]], ch = cw * c.ar, f = R() < 0.5 ? -1 : 1;
                     const el = document.createElement('img');
                     el.alt = ''; el.draggable = false; el.decoding = 'async'; el.src = c.src;
-                    el.style.cssText = 'position:absolute;pointer-events:none;width:' + cw.toFixed(1) + 'px;left:' + (x - cw / 2).toFixed(1) + 'px;top:' + (y - ch / 2).toFixed(1) + 'px;transform:scaleX(' + (R() < 0.5 ? -1 : 1) + ');';
+                    el.style.cssText = 'position:absolute;pointer-events:none;width:' + cw.toFixed(1) + 'px;left:' + (x - cw / 2).toFixed(1) + 'px;top:' + (y - ch / 2).toFixed(1) + 'px;transform:scaleX(' + f + ');';
                     band.appendChild(el); imgs.push(el);
-                    ext = Math.max(ext, Math.abs(y - T / 2) + ch * 0.42);
+                    ext = Math.max(ext, Math.abs(y - T / 2) + ch * 0.42 * (L.grow ? Math.max(1, L.grow[0], L.grow[1], L.grow[3] > 0.05 ? L.grow[2] : 0) : 1));   // 放大後還看得到的那幾格也要整朵走出畫面
+                    if (L.grow) grows.push({ el, f, d: y - T / 2 });   // d＝在中線前面多遠（沿掃的方向，帶子的 +y＝掃的方向）
                 };
                 const cwOf = () => Dg * (L.sz[0] + R() * (L.sz[1] - L.sz[0]));
                 // 中線那一列：一朵接一朵，蓋住新舊畫面的交界
@@ -732,6 +735,17 @@
                 band.style.cssText = 'position:absolute;left:' + ((W - Lw) / 2).toFixed(1) + 'px;top:' + ((H - T) / 2).toFixed(1) + 'px;width:' + Lw.toFixed(1) + 'px;height:' + T.toFixed(1) + 'px;will-change:transform;opacity:' + L.op + ';' + ((L.fl || o.night) ? 'filter:' + (L.fl || '') + (o.night ? ' brightness(.6) saturate(.85)' : '') + ';' : '') + 'transform:' + at(-far) + ';';
                 lay.appendChild(band);
                 anims.push(band.animate([{ transform: at(-far) }, { transform: at(far) }], k));
+                // 一朵接一朵放大：每朵在它走到畫面中間那一刻（帶子同一條曲線上的進度 pc）到中間倍數，之後繼續放大、照 grow[3] 淡掉
+                for (const g of grows) {
+                    const G = L.grow, pc = Math.min(0.9, Math.max(0.06, (far - g.d) / (2 * far))), pe = Math.min(0.99, pc + 0.3);
+                    const sc = v => 'scale(' + (g.f * v).toFixed(3) + ',' + v.toFixed(3) + ')';
+                    anims.push(g.el.animate([
+                        { offset: 0, transform: sc(G[0]), opacity: 1 },
+                        { offset: pc, transform: sc(G[1]), opacity: 1 },
+                        { offset: pe, transform: sc(G[2]), opacity: G[3] },
+                        { offset: 1, transform: sc(G[2]), opacity: G[3] },
+                    ], k));
+                }
             });
             // 舊畫面只留中層中線前面那半邊：切線過 (中心＋u·s)、沿 v＝(−uy, ux)
             const clip = s => { const cx = W / 2 + ux * s, cy = H / 2 + uy * s, vx = -uy * Dg * 2, vy = ux * Dg * 2, fx = ux * Dg * 2, fy2 = uy * Dg * 2; const P = [[cx + vx, cy + vy], [cx - vx, cy - vy], [cx - vx + fx, cy - vy + fy2], [cx + vx + fx, cy + vy + fy2]]; return 'polygon(' + P.map(p => p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')'; };
@@ -754,7 +768,7 @@
                 camRaf2 = requestAnimationFrame(guard);
                 await Promise.race([new Promise(r => { const t = setInterval(() => { if (isReady || skip) { clearInterval(t); r(); } }, 30); }), new Promise(r => setTimeout(r, WIPE.HOLD + 100))]);
             }
-            await Promise.race([Promise.all(anims.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, WIPE.MS + 400))]);
+            await Promise.race([Promise.all(anims.map(a => a.finished.catch(() => {}))), new Promise(r => { const tick = () => (lay.__hold ? setTimeout(tick, 200) : r()); setTimeout(tick, WIPE.MS + 400); })]);   // __hold：測試腳本一格格拍照時先別收
         } finally { if (camRaf) cancelAnimationFrame(camRaf); if (camRaf2) cancelAnimationFrame(camRaf2); if (wipeCur === skipNow) wipeCur = null; anims.forEach(a => { try { a.cancel(); } catch (e) {} }); imgs.forEach(dropImg); lay.remove(); gh.wrap.remove(); gh.cv.width = gh.cv.height = 0; }
     }
     // 換頁演到一半要再換（按返回鍵、Esc）：先跳完這一段
