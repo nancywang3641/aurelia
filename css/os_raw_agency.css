@@ -809,6 +809,14 @@
 .rawa-plot-debts span { padding: 2px 10px; border-radius: 999px; border: 1px dashed currentColor; opacity: .85; }
 .rawa-plot-fx { display: flex; flex-wrap: wrap; gap: 6px; }
 .rawa-plot-fx span { padding: 3px 10px; border-radius: 8px; background: #ffffff14; border: 1px solid #ffffff2e; font-size: 14px; }
+.rawa-rp-play { margin: 0 0 8px; padding: 8px 12px; border-left: 3px solid #a3263c; background: #a3263c0d; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
+.rawa-rp-play span { margin-right: 8px; font-family: var(--rawa-type); font-size: 12px; letter-spacing: .1em; color: #a3263c; }
+.rawa-rp-play b { margin-right: 8px; font-size: 16px; }
+.rawa-rp-since { margin-left: 8px; font-size: 12px; color: #8a8090; }
+.rawa-pl-red { margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid #8e2c4066; background: #fff3ea; font-size: 13px; line-height: 1.5; color: #8e2c40; }
+.rawa-pl-red span { flex: 1 1 auto; min-width: 0; }
+.rawa-pl-no { flex: 0 0 auto; min-height: 32px; padding: 2px 14px; border-radius: 999px; border: 1px solid #8e2c40; background: #fff; color: #8e2c40; font: inherit; cursor: pointer; }
+.rawa-pl-red.is-promo { border-color: #b8842f66; background: #fff6e4; color: #7a5a1c; }
 .rawa-rp-next { margin: 0; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
 .rawa-rp-warn { margin: 12px 0 0; color: #a3263c; font-family: var(--rawa-hand); font-size: 16px; }
 

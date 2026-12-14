@@ -24,26 +24,26 @@
     const MAIN_WAIT = 2;        // 主線下一節排得上、等了幾週沒抽到就直接演
     const SCANDAL_SEASON = 12, SCANDAL_MAX = 2;   // 風波：一季（12 週）最多兩次
 
-    // ── 主線章節：三幕照順序一節一節演；when＝條件到了才排得上，milestone＝里程碑（條件到的那週優先演）。
-    //   第三幕先只排位置（when 一律不成立）。打歌、紅標通告那幾節等第 6 段的規則接上才會成立
+    // ── 主線章節：三幕照順序一節一節演；when＝條件到了才排得上，until＝過了這個時機就不演（記成跳過），milestone＝里程碑（條件到的那週優先演），
+    //   free＝事情來了才有的那幾節（紅標通告、炎上、決戰夜），不必照順序。第三幕先只排位置（when 一律不成立）
     const ACT_NAME = { 1: '第一幕・活下來、出道', 2: '第二幕・站穩、回歸拿一位', 3: '第三幕' };
     const deb = (s) => s.debut && s.debut.passed;
     const MAIN = [
-        { id: 'm1_take', act: 1, title: '接手邊緣班', premise: '第一次走進儲藏室改的辦公室，見到這群快被砍掉的練習生', when: () => true },
-        { id: 'm1_press', act: 1, title: '月考施壓', premise: '公司放話月考不過就解散，這一週大家都繃著', when: (s) => s.stage === 1 && s.week >= 2 },
-        { id: 'm1_exam', act: 1, title: '月考當天', premise: '月考結果已經照規則算好，演出過關那一刻（或差一點）', when: (s) => s.stage >= 2 },
-        { id: 'm1_main', act: 1, title: '定主打', premise: 'Demo 定稿，誰唱副歌開始摩擦', when: (s) => !!(s.demo && (s.demo.song || (s.works || []).length)) },
-        { id: 'm1_center', act: 1, title: '搶中心位', premise: '公演站位，兩個人都想要中間', when: (s, r) => !!(r.showReady && r.showReady()) || !!s.debut },
+        { id: 'm1_take', act: 1, title: '接手邊緣班', premise: '第一次走進儲藏室改的辦公室，見到這群快被砍掉的練習生', when: () => true, until: (s) => s.week >= 4 },
+        { id: 'm1_press', act: 1, title: '月考施壓', premise: '公司放話月考不過就解散，這一週大家都繃著', when: (s) => s.stage === 1 && s.week >= 2, until: (s) => s.stage >= 2 },
+        { id: 'm1_exam', act: 1, title: '月考當天', premise: '月考結果已經照規則算好，演出過關那一刻（或差一點）', when: (s) => s.stage >= 2, until: (s) => !!s.debut },
+        { id: 'm1_main', act: 1, title: '定主打', premise: 'Demo 定稿，誰唱副歌開始摩擦', when: (s) => !!(s.demo && (s.demo.song || (s.works || []).length)), until: (s) => !!s.debut },
+        { id: 'm1_center', act: 1, title: '搶中心位', premise: '公演站位，兩個人都想要中間', when: (s, r) => !!(r.showReady && r.showReady()), until: (s) => !!s.debut },
         { id: 'm1_debut', act: 1, title: '出道公演', premise: '出道公演整場演出，分數已經照規則給了', milestone: true, when: (s) => !!s.debut },
         { id: 'm1_move', act: 1, title: '搬家', premise: 'VGB 分了一間真的辦公室給這個團', milestone: true, when: (s, r) => (r.officeLevel ? r.officeLevel() : 1) >= 2 },
-        { id: 'm2_party', act: 2, title: '慶功宴餘波', premise: '出道慶功宴上有人說錯一句話', when: (s) => deb(s) && s.week > s.debut.week },
+        { id: 'm2_party', act: 2, title: '慶功宴餘波', premise: '出道慶功宴上有人說錯一句話', when: (s) => deb(s) && s.week > s.debut.week, until: (s) => deb(s) && s.week > s.debut.week + 4 },
         { id: 'm2_cd', act: 2, title: 'CD 首週', premise: '實體 CD 首週銷量出來的那一週', milestone: true, when: (s, r) => !!(r.releaseOf && r.releaseOf()) || (s.works || []).some(w => w.release) },
-        { id: 'm2_red', act: 2, title: '公司紅標通告', premise: '公司丟來一張紅標通告，接了有錢、拒了顧到團員', when: (s) => !!(s.redTag && s.redTag.open) },
+        { id: 'm2_red', act: 2, title: '公司紅標通告', premise: '公司丟來一張紅標通告，接了有錢、拒了顧到團員', free: true, when: (s) => !!(s.redTag && s.redTag.open) },
         { id: 'm2_rival', act: 2, title: '敵團撞期', premise: '別家公司的新團同一週出道，注意力被搶走', when: (s) => deb(s) && s.week >= s.debut.week + 3 },
         { id: 'm2_concept', act: 2, title: '回歸定概念', premise: '第二張要換風格，團內意見分裂', when: (s) => (s.works || []).length >= 1 },
         { id: 'm2_music', act: 2, title: '第一次上音樂節目', premise: '第一次站上音樂節目的舞台', milestone: true, when: (s) => !!(s.promo && s.promo.shows > 0) },
-        { id: 'm2_crisis', act: 2, title: '輿論危機', premise: '黑料或炎上，整團被推上風口', when: (s) => deb(s) && (s.rep < 45 || s.week >= s.debut.week + 8) },
-        { id: 'm2_final', act: 2, title: '一位決戰夜', premise: '打歌最後一週，一位就看這一晚', when: (s) => !!(s.promo && s.promo.final) },
+        { id: 'm2_crisis', act: 2, title: '輿論危機', premise: '黑料或炎上，整團被推上風口', free: true, when: (s) => deb(s) && (s.rep < 45 || s.week >= s.debut.week + 8) },
+        { id: 'm2_final', act: 2, title: '一位決戰夜', premise: '打歌最後一週，一位就看這一晚', free: true, when: (s) => !!(s.promo && s.promo.final), until: (s) => !!(s.promo && s.promo.result) },
         { id: 'm2_win', act: 2, title: '拿到一位', premise: '拿到一位（或差一名）、安可舞台', milestone: true, when: (s) => !!(s.promo && s.promo.result) },
         { id: 'm3_floor', act: 3, title: '自己的一層樓', premise: '', when: () => false },
         { id: 'm3_leon', act: 3, title: '黎昂與 VGB 的暗線', premise: '', when: () => false },
@@ -155,19 +155,17 @@
     }
     function fill(s, text, cast) { return String(text).replace(/甲/g, nameOf(s, cast[0]) || '甲').replace(/乙/g, nameOf(s, cast[1]) || '乙'); }
 
-    // 主線：照順序第一個條件成立、還沒演的那節（錯過時機的那節不擋後面，演到後面那節時一起記成跳過；第三幕不排）
+    // 主線：照順序第一個條件成立、還沒演的那節；過了時機（until）的記成跳過（-1）不擋後面；第三幕不排
     function mainNext(s, r, P) {
         for (const n of MAIN) {
             if (P.done[n.id] != null || n.milestone) continue;
             if (n.act >= 3) return null;
+            let gone = false; try { gone = !!(n.until && n.until(s, r)); } catch (e) {}
+            if (gone) { P.done[n.id] = -1; continue; }
             let ok = false; try { ok = !!n.when(s, r); } catch (e) {}
             if (ok) return n;
         }
         return null;
-    }
-    // 演了主線某一節：排在它前面、還沒演的非里程碑節記成跳過（-1），之後不再回頭補
-    function skipBefore(P, id) {
-        for (const n of MAIN) { if (n.id === id) break; if (!n.milestone && P.done[n.id] == null) P.done[n.id] = -1; }
     }
     // 里程碑：條件到了就優先，不必照順序（舊的里程碑沒演到的也一起看）
     function milestoneNow(s, r, P) {
@@ -259,7 +257,7 @@
         if (P.hist.some(h => h.w === ev.week && h.id === ev.id)) return false;
         P.hist.push({ w: ev.week, id: ev.id, tag: ev.tag, key: ev.key || '', kind: ev.kind, who: ev.kind === 'main' ? 'main' : ev.who || '', cast: (ev.cast || []).slice(0, 3) });
         if (P.hist.length > 60) P.hist = P.hist.slice(-60);
-        if (ev.kind === 'main') { skipBefore(P, ev.id); P.done[ev.id] = ev.week; }   // 里程碑演了，排在前面還沒演的也算錯過（出道了不再回頭演定主打）
+        if (ev.kind === 'main') P.done[ev.id] = ev.week;
         else if (ev.kind === 'daily') P.daily[ev.id] = ev.week;
         else if (ev.kind === 'personal') { const pl = P.pl[ev.who] || (P.pl[ev.who] = { good: 0, bad: 0 }); pl[ev.line]++; if (ev.line === 'good') delete P.openNext[ev.who]; }
         else if (ev.kind === 'pair') { const pr = P.pair[ev.who] || (P.pair[ev.who] = { good: 0 }); pr.good++; }

@@ -461,6 +461,9 @@
             nInv--;
         }
         st.boardJobs = picked;
+        const rt = st.redTag && st.redTag.open && st.redTag.job;   // 紅標通告留在板子上，直到接、拒或過期
+        if (rt) st.boardJobs = st.boardJobs.filter(j => j.uid === rt.uid || j.key !== rt.key);   // 同一種通告不跟紅標那張並排
+        if (rt && !st.boardJobs.some(j => j.uid === rt.uid)) st.boardJobs.unshift(rt);
     }
     function passRate(m, job) {
         const base = clamp(Math.round(54 + (m[job.reqStat] - job.reqVal) * 2.4 + (m.traitKey === 'stage' ? 8 : 0) + (sigOn(m, job.reqStat) ? SIG_BONUS : 0)), 18, 95);
@@ -470,6 +473,7 @@
         const i = st.boardJobs.findIndex(x => x.uid === job.uid);
         if (i < 0) return null;
         const won = st.boardJobs.splice(i, 1)[0];
+        if (st.redTag && st.redTag.open && st.redTag.job && st.redTag.job.uid === won.uid) { st.redTag.open = false; st.redTag.taken = true; meet('liana', 6); }   // 接了紅標通告
         won.best = rand(0, Math.max(0, 6 - Math.min(won.days, 6)));   // 甲方希望週幾開拍（排得下整塊的那幾天裡抽）
         st.activeJobs.push(won);
         return won;
@@ -781,6 +785,7 @@
         const title = main.title || workName();
         st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false, mat: f.mat ? f.mat.id : '', cardsPrinted: f.cardsPrinted };
         circleNote({ kind: 'cd', text: `${workName()}《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: st.members.map(m => m.id) });
+        promoStart(title);   // 下週起打歌
         st.forum.push(`【唱片行】素顏企劃${workName()}《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
         save(); emit();
         return { ok: true, release: st.demo.release, forecast: f };
@@ -1101,6 +1106,7 @@
         if (SLOTS[id]) return { name: SLOTS[id].name, icon: SLOTS[id].icon, kind: SLOTS[id].kind };
         if (id === 'demo_rec') return { name: '錄 Demo', icon: 'fa-sliders', kind: 'demo' };
         if (id === 'mv_shoot') return { name: '拍 MV', icon: 'fa-video', kind: 'demo' };
+        if (id === 'music_show') return { name: '音樂節目', icon: 'fa-tv', kind: 'job' };
         const pj = (st.projects || []).find(x => x.uid === id);
         if (pj) return { name: pj.name, icon: PROJ_KIND[pj.kind].icon, kind: 'proj', proj: pj };
         const j = st.activeJobs.find(x => x.uid === id);
@@ -1148,6 +1154,68 @@
         return true;
     }
 
+    // ── 打歌（12-14）：實體 CD 發了以後接下來 PROMO_WEEKS 週，每週週四（PROMO_DAY）全團鎖一天錄音樂節目（課表那格 music_show，方針自動排、
+    //   手排拖不走）；每一場照全團唱跳魅×本週狀態＋粉絲＋口碑排名次，最後一週是決戰，拿一位（或差一名）。st.promo＝{ title, start, weeks, shows, pts, best, last, final, result }
+    const PROMO_WEEKS = 4, PROMO_DAY = 3;
+    function promoIdx() { const p = st.promo; return p && !p.result && st.week >= p.start && st.week < p.start + p.weeks ? st.week - p.start : -1; }
+    function promoOn() { return promoIdx() >= 0; }
+    function promoStart(title) {
+        st.promo = { title: title || '', start: st.week + 1, weeks: PROMO_WEEKS, shows: 0, pts: 0, best: 99, last: 0, doneWeek: 0, final: false, result: null };
+        return st.promo;
+    }
+    // 這週那一場：全團一起算一次（第一個輪到的人觸發），回名次
+    function promoShow(rep) {
+        const p = st.promo, idx = promoIdx();
+        if (!p || idx < 0) return 0;
+        if (p.doneWeek === st.week) return p.last;
+        const n = st.members.length || 1;
+        const avg3 = st.members.reduce((a, m) => a + (m.vocal + m.dance + m.charm) / 3, 0) / n;
+        const fAvg = st.members.reduce((a, m) => a + formOf(m), 0) / n;
+        let score = avg3 * formMul(fAvg) + Math.min(30, st.fans / 150) + (st.rep || 0) / 10 + (st.members.some(m => sigList(m).some(x => x.on)) ? 4 : 0);
+        const fin = idx === p.weeks - 1;
+        if (fin && p.shows) score += (p.pts / p.shows) * 0.25;   // 決戰：前幾週累積的聲量也算
+        const rank = clamp(Math.round(12 - score / 8 + rand(-1, 1)), 1, 10);
+        p.shows++; p.pts += score; p.last = rank; p.best = Math.min(p.best, rank); p.doneWeek = st.week;
+        if (p.shows === 1) { rep.notes.push(`第一次上音樂節目，《${p.title}》排第 ${rank} 名`); circleNote({ kind: 'promo', text: `第一次上音樂節目，《${p.title}》第 ${rank} 名`, whoAll: st.members.map(m => m.id) }); }
+        else rep.notes.push(`音樂節目《${p.title}》第 ${rank} 名${fin ? '（打歌最後一週・決戰）' : ''}`);
+        if (fin) {
+            p.result = rank === 1 ? 'win' : rank === 2 ? 'second' : 'miss';
+            const g = { win: [600, 6], second: [250, 2], miss: [100, 0] }[p.result];
+            st.fans += g[0]; st.rep = clamp((st.rep || 0) + g[1], 0, 100);
+            st.members.forEach(m => addFans(m, 'music', Math.round(g[0] * 0.1)));
+            const txt = p.result === 'win' ? `《${p.title}》拿下音樂節目一位` : p.result === 'second' ? `《${p.title}》差一名，第二` : `《${p.title}》打歌期結束，最好第 ${p.best} 名`;
+            rep.notes.push(txt + `，粉絲 +${g[0]}${g[1] ? '、口碑 +' + g[1] : ''}`);
+            circleNote({ kind: 'promo', text: txt, whoAll: st.members.map(m => m.id) });
+            st.forum.push(p.result === 'win' ? `【熱搜】素顏企劃《${p.title}》一位！安可舞台有人哭了。` : `【論壇】《${p.title}》打歌期結束，粉絲在算下一張什麼時候回歸。`);
+        }
+        return rank;
+    }
+    // ── 公司紅標通告（12-14）：出道以後每 3～4 週公司指派一張，酬勞高、比較操；接＝錢、莉安娜高興，拒＝團員信任漲、莉安娜記一筆，
+    //   兩週沒回當作沒接（莉安娜記更重的一筆）。st.redTag＝{ open, job, leftW, week, gap, taken, refused }
+    const RED_LEFT = 2;
+    function redMaybe(rep) {
+        const t = st.redTag;
+        if (st.stage < 3 || (t && t.open) || (t && st.week - t.week < t.gap)) return null;
+        const pool = JOBS.filter(j => j.mode === 'direct' && j.minStage <= 3 && j.minFans <= Math.max(200, st.fans));
+        if (!pool.length) return null;
+        const base = pick(pool.slice().sort((a, b) => b.pay - a.pay).slice(0, 6));
+        const job = Object.assign({}, base, { uid: uid('j_'), mode: 'red', from: '維斯頓娛樂 VGB（公司指派）', pay: Math.round(base.pay * 1.6), fans: Math.round(base.fans * 1.3), sta: (base.sta || -12) - 4, doneDays: 0, leftW: RED_LEFT + 1, expireW: RED_LEFT + 1, failed: false });
+        st.redTag = { open: true, job, leftW: RED_LEFT, week: st.week, gap: rand(3, 4), taken: false, refused: false };
+        if (rep) rep.notes.push(`公司丟來紅標通告《${job.title}》，${RED_LEFT} 週內要回覆`);
+        return st.redTag;
+    }
+    function redOpen() { return st.redTag && st.redTag.open ? st.redTag : null; }
+    function refuseRed() {
+        const t = redOpen();
+        if (!t) return null;
+        t.open = false; t.refused = true;
+        st.boardJobs = st.boardJobs.filter(j => j.uid !== t.job.uid);
+        st.members.forEach(m => { m.trust = clamp((m.trust != null ? m.trust : 60) + 4, 0, 100); });
+        if (st.bond && st.bond.liana) st.bond.liana.v = clamp(st.bond.liana.v - 8, 0, 100);
+        save(); emit();
+        return `拒了紅標通告《${t.job.title}》：團員信任 +4，莉安娜記了一筆`;
+    }
+
     // ── 週一方針（12-14）：選一張方針＋勾這週要接的通告（最多 PLAN_JOB_MAX 張新的），每人六格自動排好；手排課表退到第二層（照舊那頁）。
     //   排法：已經放好的企劃、約見面不動；通告（接過的、這次勾的）照甲方希望那天、交給那項最強的人（指名的給被指名的人）；
     //   成員請求放提出的人、照他希望那天；剩下的格子照方針填課，體力低的人多一天休息
@@ -1170,7 +1238,8 @@
     function _planFill(k, jobs) {
         const ms = st.members, out = {}, under = {};
         const isJob = (sid) => st.activeJobs.some(j => j.uid === sid);
-        ms.forEach(m => { out[m.id] = m.sched.map(sid => isBlock(sid) && !isJob(sid) ? sid : null); });
+        ms.forEach(m => { out[m.id] = m.sched.map(sid => isBlock(sid) && !isJob(sid) && sid !== 'music_show' ? sid : null); });
+        if (promoOn()) ms.forEach(m => { if (!out[m.id][PROMO_DAY]) out[m.id][PROMO_DAY] = 'music_show'; });   // 打歌那天全團鎖住
         const free = (id, d, n) => { for (let i = d; i < d + n; i++) if (i > 5 || out[id][i]) return false; return true; };
         // 通告：甲方希望那天優先，放不下從週一往後找；人照那一項最強的。照希望那天放會卡住別張的話（有一張放不下），
         //   改成長的先放、一律從週一往後塞再算一次，放得多的那次算數
@@ -1260,6 +1329,7 @@
         extra: { icon: 'fa-dumbbell', name: '加練' },
     };
     function isBlock(sid) {
+        if (sid === 'music_show') return promoOn();   // 打歌那天：只在打歌期間算方塊（排不走）
         return !!sid && (st.activeJobs.some(j => j.uid === sid) || (st.projects || []).some(p => p.uid === sid)
             || (st.reqs || []).some(q => q.uid === sid) || (st.meets || []).some(x => x.uid === sid));
     }
@@ -1319,7 +1389,7 @@
     function unplace(memberId, day) {
         const m = st.members.find(x => x.id === memberId);
         const id = m && m.sched[day];
-        if (!isBlock(id)) return false;
+        if (!isBlock(id) || id === 'music_show') return false;
         const pj = (st.projects || []).find(p => p.uid === id);
         const rows = pj ? st.members.filter(x => x.sched.includes(id)) : [m];
         rows.forEach(x => { x.sched = x.sched.map((s, d) => s === id ? ((x.under && x.under[d] && !isBlock(x.under[d])) ? x.under[d] : 'rest') : s); });
@@ -1438,7 +1508,7 @@
             let sid = m.sched[d];
             if (m._restNext) { sid = 'rest'; delete m._restNext; }
             {   // 本週狀態：照今天排的事扣或回；體力見底還在操再多扣
-                const fk = SLOTS[sid] ? (SLOTS[sid].kind === 'rest' ? 'rest' : 'train') : (sid === 'demo_rec' || sid === 'mv_shoot') ? 'demo'
+                const fk = SLOTS[sid] ? (SLOTS[sid].kind === 'rest' ? 'rest' : 'train') : (sid === 'demo_rec' || sid === 'mv_shoot') ? 'demo' : sid === 'music_show' ? 'job'
                     : st.activeJobs.some(j => j.uid === sid) ? 'job' : (st.projects || []).some(p => p.uid === sid) ? 'proj' : 'rest';
                 const forced = m.sta < 12 && sid !== 'rest';
                 m.form = clamp(formOf(m) + (forced ? -4 : FORM_DAY[fk] - (m.sta < 30 && fk !== 'rest' ? 3 : 0)), 0, 100);
@@ -1473,6 +1543,13 @@
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
                     out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
                 } else out.push(_fx(m, b.bubble, `體力 +${b.sta}`, 'good', 'idle', 'calm'));
+                continue;
+            }
+            if (sid === 'music_show') {
+                if (!promoOn()) { m.doing = '休息'; m.sta = clamp(m.sta + 6, 0, 100); out.push(_fx(m, '打歌期結束了', '體力 +6', '', 'idle', 'calm')); continue; }
+                const rank = promoShow(rep);
+                m.sta = clamp(m.sta - 12, 0, 100); m.doing = '錄音樂節目';
+                out.push(_fx(m, rank === 1 ? '一位！！' : rank <= 3 ? '前三名了！' : '下週再衝', `音樂節目第 ${rank} 名`, rank <= 3 ? 'good' : '', 'clap', rank <= 3 ? 'beam' : 'calm'));
                 continue;
             }
             if (sid === 'demo_rec') {
@@ -1722,7 +1799,7 @@
         if (!(m && m.text) && !last.length) return [];
         return [m && m.text ? '之前的記事：' + m.text : '', last.length ? '上次的重點：' + last.join('；') : '', MEMO_AGAIN];
     }
-    function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [] }; }
+    function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [], fans0: st ? st.fans : 0, rep0: st ? st.rep : 0 }; }
     // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
     //   跑一週時偶爾挑一對發生小事（叫模型那通在畫面那支 os_raw_agency_ui.js 的 Pair），寫完照它回的冷熱、那句話記進來；下一場帶著舊的寫。
     //   一週最多幾場、自動還是手動由她調（st.relCfg.perWeek 0～3；自動擲骰走 OS_TRIGGER 'raw_pair'）。
@@ -1940,7 +2017,19 @@
         st.week++;
         st.sundayOutDone = false;
         st.members.forEach(m => { m.doing = '週日休整'; });
+        // 紅標通告：沒回的倒數，過期當沒接；出道後照間隔丟新的一張
+        const rt = redOpen();
+        if (rt && --rt.leftW <= 0) {
+            rt.open = false; rt.expired = true;
+            if (st.bond && st.bond.liana) st.bond.liana.v = clamp(st.bond.liana.v - 10, 0, 100);
+            rep.notes.push(`紅標通告《${rt.job.title}》兩週沒回，公司記了一筆`);
+        }
+        redMaybe(rep);
         refreshJobBoard();
+        // 打歌：進到最後一週記決戰；打歌期過了把課表上剩的音樂節目格換回休息
+        if (st.promo && !st.promo.result) st.promo.final = promoIdx() === st.promo.weeks - 1;
+        if (!promoOn()) st.members.forEach(m => { m.sched = m.sched.map(x => x === 'music_show' ? 'rest' : x); });
+        rep.fansD = st.fans - (rep.fans0 != null ? rep.fans0 : st.fans); rep.repD = (st.rep || 0) - (rep.rep0 != null ? rep.rep0 : st.rep || 0);
         const ng = nextGoal();
         if (ng) rep.next = ng.text;
         st.lastReport = rep;
@@ -2264,6 +2353,7 @@
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, MV_STYLES, mvSetStyle, mvSetLife, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, dutyOf, dutyOrder, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         FORM_DAY, FORM_WEEK, FORM_REST_WEEK, formOf, formMul, STAT_TOP, SIG_MAX, SIG_NEED, SIG_IDLE, SIG_BONUS, SIGS, sigsOf, sigList, sigOn,
+        PROMO_WEEKS, PROMO_DAY, promoIdx, promoOn, promoStart, RED_LEFT, redMaybe, redOpen, refuseRed,
         WEEK_PLANS, PLAN_JOB_MAX, planJobMax, planJobs, planPreview, applyPlan, planNow,
         workNo, workName, workOfSong, nextWork, SHOW_WAIT, showLock, nextGoal,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,

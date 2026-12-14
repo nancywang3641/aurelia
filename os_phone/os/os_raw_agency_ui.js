@@ -1384,10 +1384,10 @@
         const jobs = r.planJobs(), nNew = picks.length;
         const jobHtml = jobs.length ? jobs.map(j => {
             const on = j.have || picks.includes(j.uid), lock = j.have, full = !on && nNew >= max;
-            const tag = j.have ? '已接' : j.mode === 'invite' ? `指名・${esc(j.inviteName)}` : '直接接';
+            const tag = j.mode === 'red' ? (j.have ? '公司紅標・已接' : '公司紅標') : j.have ? '已接' : j.mode === 'invite' ? `指名・${esc(j.inviteName)}` : '直接接';
             return `<button type="button" class="rawa-pl-job${on ? ' is-on' : ''}${lock ? ' is-lock' : ''}" data-pick="${esc(j.uid)}"${lock || full ? ' disabled' : ''} aria-pressed="${on}">
 <span class="rawa-pl-cb">${on ? fa('fa-check') : ''}</span><span class="rawa-pl-pic">${fa(r.TYPE_ICON[j.type] || 'fa-clipboard')}</span>
-<span class="rawa-pl-tt"><b>${esc(j.title)}</b><small>${esc(j.from || '')}・${j.days} 天・${money(j.pay)}${j.have && j.leftW <= 1 ? '・這週不做完就違約' : ''}</small></span><span class="rawa-pl-tag${j.mode === 'invite' ? ' is-red' : ''}">${tag}</span></button>`;
+<span class="rawa-pl-tt"><b>${esc(j.title)}</b><small>${esc(j.from || '')}・${j.days} 天・${money(j.pay)}${j.have && j.leftW <= 1 ? '・這週不做完就違約' : ''}</small></span><span class="rawa-pl-tag${j.mode === 'invite' || j.mode === 'red' ? ' is-red' : ''}">${tag}</span></button>`;
         }).join('') : `<p class="rawa-pl-empty">板子上沒有直接接的通告。試鏡的在通告抽屜。</p>`;
         // 自動排好的小表：照現在選的方針和勾的通告算（還沒接的通告先當成要做）
         const pv = r.planPreview(k, picks), names = {};
@@ -1407,6 +1407,8 @@
     <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('這週的方針', 'This Week') : '這週的方針'}</h2></div>
     ${hint}
     <div class="rawa-pl-cards">${cards}</div>
+    ${r.redOpen && r.redOpen() ? `<p class="rawa-pl-red">${fa('fa-flag')}<span>紅標《${esc(r.redOpen().job.title)}》勾了就接；不接按拒絕（團員信任 +4），${r.redOpen().leftW} 週沒回當作沒接</span><button type="button" class="rawa-pl-no" data-act="red-no">拒絕</button></p>` : ''}
+    ${r.promoOn && r.promoOn() ? `<p class="rawa-pl-red is-promo">${fa('fa-tv')}<span>打歌期：每週${r.DAYS[r.PROMO_DAY]}全團錄音樂節目，已經排好${R().get().promo.final ? '，這週是決戰' : ''}</span></p>` : ''}
   </div>
   <div class="rawa-pl-r">
     <p class="rawa-pl-h">這週要接的通告<em>勾 ${max === 2 ? '1～2' : '1～' + max} 張（${nNew}／${max}）</em></p>
@@ -1944,14 +1946,24 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
     }
     function reportPaper(rep) {
         const net = rep.earned - rep.spent;
+        const PL = win.OS_RAW_PLOT || window.OS_RAW_PLOT, pd = PL && PL.pend(), pc = pd && pd.chosen < 0 ? pd.ev : null;
+        const sg = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n | 0).toLocaleString();
+        const debts = PL ? PL.debts().slice(0, 4) : [];
+        let maybe = [];
+        try { const c = PL && PL.candidates(); if (c) maybe = [c.milestone, c.main].filter(Boolean).map(x => x.title).concat(c.state.map(x => x.title)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3); } catch (e) { maybe = []; }
+        const notes = (rep.notes || []).slice(0, 6).concat(rep.notes && rep.notes.length > 6 ? [`…還有 ${rep.notes.length - 6} 件`] : []);
         const row = (k, v, cls) => `<div class="rawa-lg-row${cls ? ' ' + cls : ''}"><span>${k}</span><i></i><b>${v}</b></div>`;
         const list = (h, arr) => arr && arr.length ? `<h5>${h}</h5><ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
         return `<div class="rawa-rp"><p class="rawa-rp-head">維斯頓娛樂 VGB・練習生班<b>第 ${rep.week} 週週報</b></p>
+${pc ? `<p class="rawa-rp-play"><span>這週的戲</span><b>${esc(pc.title)}</b>${esc(pc.premise)}</p>` : ''}
+${rep.fansD != null ? row('全團粉絲', sg(rep.fansD), rep.fansD > 0 ? 'is-green' : rep.fansD < 0 ? 'is-red' : '') : ''}${rep.repD ? row('口碑', sg(rep.repD), rep.repD > 0 ? 'is-green' : 'is-red') : ''}
 ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money(rep.spent), 'is-red')}
 ${row('其中房租雜支／薪水', `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
 ${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
-${list('完成的通告', rep.jobs)}${list('這週發生的事', rep.notes)}${list('論壇風向', rep.forum)}
+${list('完成的通告', rep.jobs)}${list('這週發生的事', notes)}${list('論壇風向', rep.forum)}
 ${rep.form && rep.form.length ? `<h5>本週狀態</h5><p class="rawa-rp-form">${rep.form.map(x => `<span class="${x.form < 30 ? 'is-low' : ''}">${esc(x.name)} <b>${x.form}</b>${x.sigs && x.sigs.length ? `<small>${x.sigs.map(esc).join('、')}</small>` : ''}</span>`).join('')}</p>` : ''}
+${debts.length ? `<h5>還掛著的帳</h5><ul>${debts.map(d => `<li>${esc(d.text)}<small class="rawa-rp-since">第 ${d.at} 週起</small></li>`).join('')}</ul>` : ''}
+${maybe.length ? `<h5>下週可能</h5><p class="rawa-rp-next">${maybe.map(esc).join('、')}</p>` : ''}
 ${rep.next ? `<h5>下一步</h5><p class="rawa-rp-next">${esc(rep.next)}</p>` : ''}
 ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}</div>`;
     }
@@ -3213,6 +3225,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'plan-go': { const res = planApply(); if (res.short.length) { ui.manual = true; renderAll(); toast(`《${res.short[0].title}》排不下，在手排課表自己放`); break; } runWeek(); break; }
             case 'plan-manual': planApply(); ui.manual = true; renderAll(); break;
             case 'plan-back': ui.manual = false; renderAll(); break;
+            case 'red-no': { const msg = r.refuseRed(); if (msg) toast(msg, 'good'); ui.picks = (ui.picks || []).filter(id => r.get().boardJobs.some(j => j.uid === id)); renderBoard(); break; }
             case 'skip': ui.skip = true; ui.paused = false; break;
             case 'pause': ui.paused = !ui.paused; renderBoard(); break;
             case 'fold': ui.room = true; renderAll(); break;
