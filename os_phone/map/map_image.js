@@ -712,8 +712,13 @@
             const k = { duration: WIPE.MS, easing: WIPE_EASE, fill: 'both' };
             const at = (s, l) => 'translate(' + (ux * s + vx * (l || 0)).toFixed(1) + 'px,' + (uy * s + vy * (l || 0)).toFixed(1) + 'px) rotate(' + ang.toFixed(4) + 'rad)';
             let farMid = 0, endMs = WIPE.MS;
+            // 起伏：沿著帶子方向（v 軸，t＝離中心多遠）的高低，三個不同長度的波疊起來。交界那條切線和中線那列雲照 waveCut 走，
+            //   每層散開的雲各自再照一條 waveOf 上下，整片的輪廓才不會是一條直邊
+            const waveOf = (amp) => { const ph = [R() * 6.28, R() * 6.28, R() * 6.28], l = [0.62, 0.27, 0.13].map(x => x * Dg * (0.85 + R() * 0.3)); return t => amp * (0.55 * Math.sin(t * 6.283 / l[0] + ph[0]) + 0.3 * Math.sin(t * 6.283 / l[1] + ph[1]) + 0.15 * Math.sin(t * 6.283 / l[2] + ph[2])); };
+            const waveCut = waveOf(Dg * 0.1);
+            const tvOf = x => Lw / 2 - x;   // 帶子裡的 x → v 軸位置（帶子轉過去以後 +x＝−v）
             WIPE_LAYERS.forEach((L) => {
-                const T = Dg * L.th, ng = L.groups || 1;
+                const T = Dg * L.th, ng = L.groups || 1, waveL = waveOf(T * 0.32);
                 // 每團：雲、伸多遠、要放大的；core 那團另外一組
                 const mk = (core) => ({ core, ext: 0, grows: [], band: document.createElement('div') });
                 const groups = Array.from({ length: ng }, () => mk(false)), coreG = L.core ? mk(true) : null;
@@ -728,11 +733,14 @@
                 };
                 const cwOf = () => Dg * (L.sz[0] + R() * (L.sz[1] - L.sz[0]));
                 // 中線那一列：一朵接一朵，蓋住新舊畫面的交界
-                for (let i = 0; i < (L.core || 0); i++) put(coreG, cwOf() * 1.05, Lw * (i + 0.5 + (R() - 0.5) * 0.35) / L.core, T / 2 + (R() - 0.5) * T * 0.08);
-                // 其他散開：沿帶子平均分格、每格亂一點，橫向位置偏中間；輪流分到各團
+                for (let i = 0; i < (L.core || 0); i++) { const x = Lw * (i + 0.5 + (R() - 0.5) * 0.35) / L.core; put(coreG, cwOf() * 1.05, x, T / 2 + waveCut(tvOf(x)) + (R() - 0.5) * T * 0.06); }
+                // 其他散開：沿帶子平均分格、每格亂一點，橫向位置偏中間＋這層自己的起伏
                 for (let i = 0; i < L.n; i++) {
                     const q = (R() + R() + R()) / 3;   // 偏中間的分布
-                    put(groups[Math.floor(R() * ng) % ng], cwOf(), Lw * (i + R()) / L.n, T * (0.08 + q * 0.84));
+                    const x = Lw * (i + R()) / L.n;
+                    // 照位置分團（帶子切成 ng 段，邊上互相摻一點）：每段各自早到晚到、快慢不同，前緣才會一段段錯開、不是一條直線
+                    const gi = Math.min(ng - 1, Math.max(0, Math.floor((x / Lw + (R() - 0.5) * 0.18) * ng)));
+                    put(groups[gi], cwOf(), x, T * (0.08 + q * 0.84) + waveL(tvOf(x)));
                 }
                 for (const G of (coreG ? [coreG] : []).concat(groups)) {
                     if (!G.band.childNodes.length) continue;
@@ -759,8 +767,8 @@
                     }
                 }
             });
-            // 舊畫面只留中層中線前面那半邊：切線過 (中心＋u·s)、沿 v＝(−uy, ux)
-            const clip = s => { const cx = W / 2 + ux * s, cy = H / 2 + uy * s, vx = -uy * Dg * 2, vy = ux * Dg * 2, fx = ux * Dg * 2, fy2 = uy * Dg * 2; const P = [[cx + vx, cy + vy], [cx - vx, cy - vy], [cx - vx + fx, cy - vy + fy2], [cx + vx + fx, cy + vy + fy2]]; return 'polygon(' + P.map(p => p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')'; };
+            // 舊畫面只留中層中線前面那半邊：切線是一條起伏的線（照 waveCut，中線那列雲跟著同一條），沿 v＝(−uy, ux) 取 41 點
+            const clip = s => { const P = [], N = 40; for (let j = 0; j <= N; j++) { const t = -Dg * 1.1 + Dg * 2.2 * j / N, d = s + waveCut(t); P.push([W / 2 + ux * d + vx * t, H / 2 + uy * d + vy * t]); } const fx = ux * Dg * 3, fy2 = uy * Dg * 3; P.push([P[N][0] + fx, P[N][1] + fy2], [P[0][0] + fx, P[0][1] + fy2]); return 'polygon(' + P.map(p => p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')'; };
             gh.wrap.style.clipPath = clip(-farMid);
             const cut = gh.wrap.animate([{ clipPath: clip(-farMid) }, { clipPath: clip(farMid) }], k);
             anims.push(cut);
