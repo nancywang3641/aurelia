@@ -1315,10 +1315,18 @@
     }
 
     // ── 畫：課表木板
-    const STAT_UI = { vocal: ['唱', 'fa-microphone', 120], dance: ['跳', 'fa-shoe-prints', 120], charm: ['魅', 'fa-wand-magic-sparkles', 120], sta: ['體力', 'fa-bolt', 100], mood: ['心情', 'fa-face-smile', 100], trust: ['信任', 'fa-handshake', 100] };
+    const STAT_UI = { vocal: ['唱', 'fa-microphone', 120], dance: ['跳', 'fa-shoe-prints', 120], charm: ['魅', 'fa-wand-magic-sparkles', 120], sta: ['體力', 'fa-bolt', 100], form: ['狀態', 'fa-heart-pulse', 100], mood: ['心情', 'fa-face-smile', 100], trust: ['信任', 'fa-handshake', 100] };
+    // 招牌技一行（12-14）：有的列名字（太久沒練的標「生疏」），沒有的說怎麼練出來
+    function sigLine(m) {
+        const r = R(), list = r.sigList ? r.sigList(m) : null;
+        if (!list) return '';
+        const top = ['vocal', 'dance', 'charm'].filter(k => m[k] >= r.STAT_TOP);
+        return `<p class="rawa-sigs">${fa('fa-star')}${list.length ? list.map(s => `<span class="${s.on ? '' : 'is-off'}">${esc(s.name)}${s.on ? '' : '（生疏）'}</span>`).join('')
+            : `<small>${top.length ? `${top.map(k => ({ vocal: '唱', dance: '跳', charm: '魅' })[k]).join('、')}到頂了，再上那堂課練出招牌技` : `唱跳魅練到 ${r.STAT_TOP} 以後，再上那堂課會練出招牌技`}</small>`}</p>`;
+    }
     function statBar(k, v, d) {
         const [n, ic, max] = STAT_UI[k];
-        return `<div class="rawa-stat s-${k}${k === 'sta' || k === 'mood' ? (v < 30 ? ' is-low' : '') : ''}" title="${n} ${v}"><span class="rawa-stat-ic">${fa(ic)}</span><span class="rawa-stat-n">${n}</span><i class="rawa-stat-bar"><b data-w="${Math.round(v / max * 100)}"></b></i><span class="rawa-stat-v">${v}</span>${d ? `<em class="${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</div>`;
+        return `<div class="rawa-stat s-${k}${k === 'sta' || k === 'mood' || k === 'form' ? (v < 30 ? ' is-low' : '') : ''}" title="${n} ${v}"><span class="rawa-stat-ic">${fa(ic)}</span><span class="rawa-stat-n">${n}</span><i class="rawa-stat-bar"><b data-w="${Math.round(v / max * 100)}"></b></i><span class="rawa-stat-v">${v}</span>${d ? `<em class="${d > 0 ? 'is-up' : 'is-down'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</div>`;
     }
     const meter = (lbl, v) => `<span class="rawa-meter${v < 30 ? ' is-low' : ''}"><span>${lbl}</span><i><b data-w="${v}"></b></i><span>${v}</span></span>`;
     function renderBoard() {
@@ -1478,7 +1486,8 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
       <div class="rawa-who"><span>${esc(m.role)}・${esc(m.trait)}</span></div>
       ${r.roleText(m.role) ? `<p class="rawa-cmp-grow">練起來：${esc(r.roleText(m.role))}</p>` : ''}
       <p class="rawa-cmp-grow">${fanLine(m)}</p>
-      <div class="rawa-stats">${['sta', 'mood', 'trust'].map(k => statBar(k, k === 'trust' ? (m.trust != null ? m.trust : 60) : m[k])).join('')}</div>
+      <div class="rawa-stats">${['sta', 'form', 'mood', 'trust'].map(k => statBar(k, k === 'trust' ? (m.trust != null ? m.trust : 60) : k === 'form' ? r.formOf(m) : m[k])).join('')}</div>
+      ${sigLine(m)}
     </div>
   </aside>
 </div>
@@ -1857,7 +1866,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
         closeSheet();
         const rep = r.newReport(), plan = r.weekPlan();
         renderAll();
-        const STATS = ['vocal', 'dance', 'charm', 'sta', 'mood', 'trust'];
+        const STATS = ['vocal', 'dance', 'charm', 'sta', 'form', 'mood', 'trust'];
         for (let d = 0; d < 6; d++) {
             if (!root) return;
             ui.day = d;
@@ -1940,6 +1949,7 @@ ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money
 ${row('其中房租雜支／薪水', `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
 ${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
 ${list('完成的通告', rep.jobs)}${list('這週發生的事', rep.notes)}${list('論壇風向', rep.forum)}
+${rep.form && rep.form.length ? `<h5>本週狀態</h5><p class="rawa-rp-form">${rep.form.map(x => `<span class="${x.form < 30 ? 'is-low' : ''}">${esc(x.name)} <b>${x.form}</b>${x.sigs && x.sigs.length ? `<small>${x.sigs.map(esc).join('、')}</small>` : ''}</span>`).join('')}</p>` : ''}
 ${rep.next ? `<h5>下一步</h5><p class="rawa-rp-next">${esc(rep.next)}</p>` : ''}
 ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}</div>`;
     }
@@ -2769,7 +2779,8 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
     <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
-    <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('心情', m.mood)}</div>
+    <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('狀態', R().formOf(m))}${bar('心情', m.mood)}</div>
+    ${sigLine(m)}
     <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-watch="${esc(m.id)}">${fa('fa-video')}去看他</button><button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
   </div>
 </div>`, { wide: true, cls: 'is-obj is-folder' });

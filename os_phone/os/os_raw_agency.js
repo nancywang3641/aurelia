@@ -31,6 +31,41 @@
     };
     const DEMO_COST = 250;
     const STAT_NAME = { vocal: '唱功', dance: '舞技', charm: '魅力' };
+    // 本週狀態（12-14）：m.form 0～100。排得越操掉越多（上課、錄音拍 MV、通告每天扣，體力見底再多扣），休息那天回；
+    //   週日回 FORM_WEEK，休養調整那週多回 FORM_REST_WEEK。檢定（試鏡、公演）算完成功率再乘 formMul：狀態 100＝1 倍、0＝0.55 倍，
+    //   所以能力練滿了、操爆照樣會失手
+    const FORM_DAY = { train: -6, demo: -6, job: -9, proj: -5, rest: 12 };
+    const FORM_WEEK = 10, FORM_REST_WEEK = 15, FORM_START = 80;
+    function formOf(m) { return m && typeof m.form === 'number' ? m.form : FORM_START; }
+    function formMul(f) { return 0.55 + Math.max(0, Math.min(100, f)) * 0.0045; }
+    // 招牌技（12-14）：唱跳魅練到 STAT_TOP 以後那一項上課不再加數字，改練招牌技：練滿 SIG_NEED 天解鎖一個（每人最多 SIG_MAX 個，清單固定）；
+    //   有那項招牌技的人上那堂課＝維持，SIG_IDLE 週沒練就先不算數（練回來又有）。檢定那一項有招牌技 +SIG_BONUS
+    const STAT_TOP = 100, SIG_MAX = 2, SIG_NEED = 3, SIG_IDLE = 4, SIG_BONUS = 6;
+    const SIGS = [
+        { k: 'highnote', stat: 'vocal', name: '高音王牌' }, { k: 'steady', stat: 'vocal', name: '現場不走音' },
+        { k: 'freeze', stat: 'dance', name: '定格殺' }, { k: 'power', stat: 'dance', name: '力量舞' },
+        { k: 'camera', stat: 'charm', name: '鏡頭感' }, { k: 'banter', stat: 'charm', name: '接話王' },
+    ];
+    const sigDef = (k) => SIGS.find(x => x.k === k) || null;
+    function sigsOf(m) { if (!Array.isArray(m.sigs)) m.sigs = []; return m.sigs; }
+    // 這個人的招牌技（含是不是還算數）
+    function sigList(m) { return sigsOf(m).map(s => { const d = sigDef(s.k); return d ? { k: s.k, stat: d.stat, name: d.name, week: s.week, on: st.week - (s.last | 0) < SIG_IDLE } : null; }).filter(Boolean); }
+    function sigOn(m, stat) { return sigList(m).some(s => s.stat === stat && s.on); }
+    // 那一項練到頂的上課日：有那項招牌技＝維持；還沒有＝累積，滿了解鎖一個（回解鎖的名字）
+    function trainTop(m, stat, rep) {
+        const have = sigsOf(m).filter(s => (sigDef(s.k) || {}).stat === stat);
+        if (have.length) { have.forEach(s => { s.last = st.week; }); return { keep: sigDef(have[0].k).name }; }
+        if (sigsOf(m).length >= SIG_MAX) return {};
+        m.sigXp = m.sigXp || {};
+        m.sigXp[stat] = (m.sigXp[stat] | 0) + 1;
+        if (m.sigXp[stat] < SIG_NEED) return { xp: m.sigXp[stat] };
+        const pool = SIGS.filter(x => x.stat === stat), def = pool[rand(0, pool.length - 1)];
+        m.sigs.push({ k: def.k, week: st.week, last: st.week });
+        m.sigXp[stat] = 0;
+        if (rep) rep.notes.push(`${m.name}練出招牌技「${def.name}」`);
+        circleNote({ kind: 'sig', who: m.id, text: `${m.name}練出招牌技「${def.name}」` });
+        return { got: def.name };
+    }
 
     // ── 通告（原型 JOB_TEMPLATES＋設計稿的發件人）。mode：direct 直接接｜audition 公開試鏡｜invite 指名邀請（刷出時才變；only＝只會以指名出現）
     //   type 決定卡片小圖：stage 舞台、variety 綜藝訪談、drama 戲劇短片、ad_food 食品、ad_wear 服飾、ad_drink 飲品、ad_shoot 小業配短影音、ad_brand 品牌推廣、ad_luxury 精品、fan 粉絲活動、mv
@@ -298,6 +333,8 @@
         st.members.forEach(m => {
             if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
             if (typeof m.trust !== 'number') m.trust = 60;
+            if (typeof m.form !== 'number') m.form = FORM_START;   // 12-14 起的本週狀態、招牌技
+            if (!Array.isArray(m.sigs)) m.sigs = [];
             if (!m.fanKinds || typeof m.fanKinds !== 'object') m.fanKinds = {};
         });
         return st;
@@ -328,7 +365,7 @@
             traitKey: tr.key, trait: tr.name, note: tr.note,
             stars, signFee: Math.round(rand(t.signMin, t.signMax) / 100) * 100,
             wage: stars === 3 ? 360 : stars === 2 ? 260 : 180,
-            vocal: v, dance: d, charm: c, sta: 92, mood: 82, trust: 60,
+            vocal: v, dance: d, charm: c, sta: 92, mood: 82, trust: 60, form: FORM_START, sigs: [],
             look: null, doing: '待機',
             app: pickLook(team, (also || []).map(x => x.app)),
             sched: role === '主唱' ? ['vocal', 'vocal', 'rest', 'vocal', 'charm', 'rest']
@@ -426,7 +463,8 @@
         st.boardJobs = picked;
     }
     function passRate(m, job) {
-        return clamp(Math.round(54 + (m[job.reqStat] - job.reqVal) * 2.4 + (m.traitKey === 'stage' ? 8 : 0)), 18, 95);
+        const base = clamp(Math.round(54 + (m[job.reqStat] - job.reqVal) * 2.4 + (m.traitKey === 'stage' ? 8 : 0) + (sigOn(m, job.reqStat) ? SIG_BONUS : 0)), 18, 95);
+        return clamp(Math.round(base * formMul(formOf(m))), 10, 95);   // 能力＋本週狀態：狀態差的人能力再好也會失手
     }
     function _win(job) {
         const i = st.boardJobs.findIndex(x => x.uid === job.uid);
@@ -1182,6 +1220,9 @@
             const tpl = k === 'team' ? TEAM : k === 'rest' ? ['rest', mn, 'rest', wk, 'rest', 'rest']
                 : k === 'jobs' ? ['charm', mn, 'charm', mn, 'charm', 'rest'] : [mn, wk, mn, wk, mn, 'rest'];
             const row = tpl.slice();
+            // 練到頂的那項（上課不再加數字）：留第一堂維持招牌技，其他堂換成還沒到頂、最低的那項
+            const alt = ['vocal', 'dance', 'charm'].filter(x => m[x] < STAT_TOP).sort((a, b) => m[a] - m[b])[0];
+            if (alt) ['vocal', 'dance', 'charm'].filter(x => m[x] >= STAT_TOP).forEach(x => { let first = true; row.forEach((sid, d) => { if (sid === x) { if (first) first = false; else row[d] = alt; } }); });
             if (m.sta < 40 && k !== 'rest') row[2] = 'rest';   // 累了的人週三先睡一天
             for (let d = 0; d < 6; d++) if (!out[m.id][d]) out[m.id][d] = row[d];
         });
@@ -1395,6 +1436,12 @@
         for (const m of st.members) {
             let sid = m.sched[d];
             if (m._restNext) { sid = 'rest'; delete m._restNext; }
+            {   // 本週狀態：照今天排的事扣或回；體力見底還在操再多扣
+                const fk = SLOTS[sid] ? (SLOTS[sid].kind === 'rest' ? 'rest' : 'train') : (sid === 'demo_rec' || sid === 'mv_shoot') ? 'demo'
+                    : st.activeJobs.some(j => j.uid === sid) ? 'job' : (st.projects || []).some(p => p.uid === sid) ? 'proj' : 'rest';
+                const forced = m.sta < 12 && sid !== 'rest';
+                m.form = clamp(formOf(m) + (forced ? -4 : FORM_DAY[fk] - (m.sta < 30 && fk !== 'rest' ? 3 : 0)), 0, 100);
+            }
             if (m.sta < 12 && sid !== 'rest') {
                 m.sta = clamp(m.sta + 22, 0, 100); m.mood = clamp(m.mood - 6, 0, 100); m.doing = '過勞休養';
                 rep.notes.push(`${m.name}週${DAYS[d]}體力透支，被迫休養`);
@@ -1413,9 +1460,15 @@
                 m.sta = clamp(m.sta + staD, 0, 100);
                 m.mood = clamp(m.mood + b.mood + (m.traitKey === 'moodmaker' && b.kind === 'train' ? 1 : 0), 0, 100);
                 m.doing = b.name + '中';
+                if (b.stat && m[b.stat] >= STAT_TOP) {   // 練到頂：不加數字，練招牌技
+                    const tt = trainTop(m, b.stat, rep);
+                    out.push(_fx(m, tt.got ? `練成了「${tt.got}」！` : b.bubble, tt.got ? `招牌技：${tt.got}` : tt.keep ? `維持「${tt.keep}」` : tt.xp ? `招牌技 ${tt.xp}/${SIG_NEED}` : `${b.name}到頂了`, tt.got ? 'good' : '', 'clap', tt.got ? 'beam' : 'calm'));
+                    continue;
+                }
                 if (b.stat) {
+                    sigsOf(m).forEach(s => { if ((sigDef(s.k) || {}).stat === b.stat) s.last = st.week; });   // 有那項招牌技的人上那堂課＝維持
                     const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * roleMul(m.role, b.stat) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
-                    m[b.stat] = clamp(m[b.stat] + g, 0, 120);
+                    m[b.stat] = clamp(m[b.stat] + g, 0, Math.max(STAT_TOP, m[b.stat]));   // 上課最多練到 STAT_TOP，再上去要靠招牌技
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
                     out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
                 } else out.push(_fx(m, b.bubble, `體力 +${b.sta}`, 'good', 'idle', 'calm'));
@@ -1858,6 +1911,8 @@
 
     function endWeek(rep) {
         const fc = weeklyCost(), passive = royalty();
+        const restWk = planNow() && planNow().k === 'rest';
+        rep.form = st.members.map(m => { const f0 = formOf(m); m.form = clamp(f0 + FORM_WEEK + (restWk ? FORM_REST_WEEK : 0), 0, 100); return { id: m.id, name: m.name, form: f0, sigs: sigList(m).filter(s => s.on).map(s => s.name) }; });   // 週報記這週結束時的狀態（週日回之前）
         if (planNow() && planNow().k === 'team' && st.members.length > 1) {   // 合練磨合：全團一起練了一週，每一對熟一點
             st.members.forEach((a, i) => st.members.slice(i + 1).forEach(b => relApply(a.id, b.id, { delta: 3 })));
             rep.notes.push('這週全團一起合練，彼此熟了一點');
@@ -2121,11 +2176,12 @@
         return { song, mv: mvP, cd, cos: cos ? cos.name : '', add: song.add + mvP.add + cd.add, mult: +(1 + song.mult + mvP.mult + cd.mult).toFixed(2) };
     }
     function showRate(stat) {
-        let r = 45 + avg(stat) * 0.9;
+        let r = 45 + avg(stat) * 0.9 + (st.members.some(m => sigOn(m, stat)) ? 5 : 0);
         if (st.demo.final === 'clean' && stat === 'vocal') r += 10;
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
         r += showPrep().add;
-        return clamp(Math.round(r), 25, 95);
+        const fAvg = st.members.length ? st.members.reduce((s, m) => s + formOf(m), 0) / st.members.length : FORM_START;
+        return clamp(Math.round(clamp(r, 25, 95) * formMul(fAvg)), 20, 95);   // 全團本週狀態平均
     }
     // 下一步（12-14）：公演打完以後封面、週報那句；照正在做的這張走到哪
     function nextGoal() {
@@ -2206,6 +2262,7 @@
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, MV_STYLES, mvSetStyle, mvSetLife, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, dutyOf, dutyOrder, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
+        FORM_DAY, FORM_WEEK, FORM_REST_WEEK, formOf, formMul, STAT_TOP, SIG_MAX, SIG_NEED, SIG_IDLE, SIG_BONUS, SIGS, sigsOf, sigList, sigOn,
         WEEK_PLANS, PLAN_JOB_MAX, planJobMax, planJobs, planPreview, applyPlan, planNow,
         workNo, workName, workOfSong, nextWork, SHOW_WAIT, showLock, nextGoal,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,

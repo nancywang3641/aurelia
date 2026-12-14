@@ -795,6 +795,14 @@
 .rawa-rp-head b { font-family: var(--rawa-serif); font-size: 22px; letter-spacing: .04em; color: #2a2730; }
 .rawa-rp h5 { margin: 14px 0 0; font-size: 13px; letter-spacing: .12em; color: #a3263c; line-height: 1.6; }
 .rawa-rp ul { margin: 0; padding-left: 20px; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
+.rawa-rp-form { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
+.rawa-rp-form b { font-weight: 600; }
+.rawa-rp-form .is-low b { color: #a3263c; }
+.rawa-rp-form small { margin-left: 6px; font-size: 12px; color: #8a6a2a; }
+.rawa-sigs { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--rawa-paper-sub); }
+.rawa-sigs > i { color: #b8842f; }
+.rawa-sigs span { padding: 1px 10px; border-radius: 999px; border: 1px solid #b8842f; color: #7a5a1c; background: #fff6e4; }
+.rawa-sigs span.is-off { border-style: dashed; opacity: .7; }
 .rawa-rp-next { margin: 0; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
 .rawa-rp-warn { margin: 12px 0 0; color: #a3263c; font-family: var(--rawa-hand); font-size: 16px; }
 
@@ -1284,7 +1292,7 @@
 .rawa-stats { display: grid; gap: 6px; }
 .rawa-stat { --c: #c27a92; display: grid; grid-template-columns: 26px 2.6em minmax(0, 1fr) 2.2em 3em; align-items: center; gap: 6px; font-size: 14px; color: var(--rawa-paper-ink); }
 .rawa-stat.s-vocal { --c: #d9708e; } .rawa-stat.s-dance { --c: #8a6fc4; } .rawa-stat.s-charm { --c: #d9a441; }
-.rawa-stat.s-sta { --c: #5fa877; } .rawa-stat.s-mood { --c: #e3925a; } .rawa-stat.s-trust { --c: #4f9aa3; }
+.rawa-stat.s-sta { --c: #5fa877; } .rawa-stat.s-form { --c: #c2577a; } .rawa-stat.s-mood { --c: #e3925a; } .rawa-stat.s-trust { --c: #4f9aa3; }
 .rawa-stat.is-low { --c: #b4475a; }
 .rawa-stat-ic { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; }
 .rawa-stat-n { color: var(--rawa-paper-sub); font-size: 13px; white-space: nowrap; }
