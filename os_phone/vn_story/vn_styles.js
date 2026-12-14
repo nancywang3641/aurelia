@@ -303,7 +303,7 @@
                                             <button class="chat-more-tab active" data-tab="bg" onclick="window.VN_Panels.switchChatMoreTab('bg')">背景</button>
                                             <button class="chat-more-tab" data-tab="bubble" onclick="window.VN_Panels.switchChatMoreTab('bubble')">泡泡</button>
                                             <button class="chat-more-tab" data-tab="sticker" onclick="window.VN_Panels.switchChatMoreTab('sticker')">表情包</button>
-                                            <button class="chat-more-tab" data-tab="sound" onclick="window.VN_Panels.switchChatMoreTab('sound')">聲音</button>
+                                            <button class="chat-more-tab" data-tab="sound" onclick="window.VN_Panels.switchChatMoreTab('sound')">提示音</button>
                                         </div>
                                         <button id="chat-bg-close" onclick="window.VN_PLAYER.closeChatBgPanel()">✕</button>
                                     </div>
@@ -329,7 +329,7 @@
                                         <div id="chat-sticker-hint"></div>
                                         <div id="chat-sticker-list"></div>
                                     </div>
-                                    <!-- 聲音：這間有新訊息時響哪個（對得到微信聯絡人就跟那邊同一個；vn_ui_sfx.js 的 msgTarget） -->
+                                    <!-- 提示音：這間有新訊息時響哪個（對得到微信聯絡人就跟那邊同一個；vn_ui_sfx.js 的 msgTarget） -->
                                     <div id="chat-more-sound" hidden>
                                         <div id="chat-sound-hint"></div>
                                         <div id="chat-sound-list"></div>

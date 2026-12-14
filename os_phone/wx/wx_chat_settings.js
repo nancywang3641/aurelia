@@ -500,7 +500,7 @@
                         </div>
                     </div>
                     <div class="ws-cell" id="row-msg-sfx">
-                        <div class="ws-label">提示音</div>
+                        <div class="ws-label">訊息音</div>
                         <div class="ws-right">
                             <select class="ws-input ws-select-plain" id="sel-msg-sfx"></select>
                             <input type="file" id="file-msg-sfx" class="ws-file-input-hidden" accept="audio/*">
@@ -772,7 +772,7 @@
                 if (win.WX_BUBBLE_SETTINGS && win.WX_BUBBLE_SETTINGS.open) win.WX_BUBBLE_SETTINGS.open(chatId);
             };
 
-            // 🔔 提示音：這間有新訊息時響哪個。跟劇情手機「···」→聲音同一份（vn_ui_sfx.js），選了當場存、試聽一次，不等底下的保存
+            // 🔔 訊息音：這間有新訊息時響哪個。跟劇情手機「···」→提示音同一份（vn_ui_sfx.js），選了當場存、試聽一次，不等底下的保存
             (function () {
                 const row = doc.getElementById('row-msg-sfx');
                 const sel = doc.getElementById('sel-msg-sfx');

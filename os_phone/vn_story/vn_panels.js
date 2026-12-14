@@ -235,7 +235,7 @@
                         '<button type="button" class="asw-btn" data-vnmsg="def">預設</button>' +
                         '<input type="file" accept="audio/*" id="gs-msg-sfx-file" hidden>' +
                       '</div>' +
-                      '<p class="asw-note" id="gs-msg-sfx-note">每間聊天室可以另外挑：劇情手機右上「···」→聲音，或聊天 app 的聊天設定→提示音（兩邊同一份）。</p>' +
+                      '<p class="asw-note" id="gs-msg-sfx-note">每間聊天室可以另外挑：劇情手機右上「···」→提示音，或聊天 app 的聊天設定→訊息音（兩邊同一份）。</p>' +
                       slide('角色語音', 'gs-tts-vol', 0, 100) +
                     '</section>' +
                     '<section class="asw-group"><h3 class="asw-group-title">這個世界</h3>' +
@@ -537,7 +537,7 @@
     }
 
     /* =========================================
-       🔔 聲音：這間有新訊息時響哪個
+       🔔 提示音：這間有新訊息時響哪個
        選項、存哪、怎麼響都在 vn_ui_sfx.js（msgTarget／msgOptions／msgPick）；聊天 app 的聊天設定那一列叫同一組。
        點一列＝選它並試聽一次。
        ========================================= */

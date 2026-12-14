@@ -3,7 +3,7 @@
  *
  * 三顆：click（一般點擊）、confirm（定案、存好）、chime（拿到東西、新訊息）；msg＝劇情手機新訊息，
  *   沒自訂時就是 chime，設置→劇情→畫面與聲音可以換成上傳的檔或網址（檔存 app_data vn_ui_sfx/msg）。
- *   每間聊天室還能各自挑一個（劇情手機「···」的提示音頁、聊天 app 的聊天設定），見下面 playMsg；沒挑的跟上面那一個。
+ *   每間聊天室還能各自挑一個（劇情手機「···」的提示音頁、聊天 app 聊天設定的訊息音），見下面 playMsg；沒挑的跟上面那一個。
  * 規矩：有結果才出聲；進出、返回、換分頁、翻下一句一律不出聲。所以不在 document 掛全頁點擊監聽，
  *   由各個有結果的那段程式自己叫 VN_UiSfx.play(kind, 倍率)。
  * 開關／音量：跟劇情的設定走（VN_Settings.data.uiSfx 預設開、sfxVolume 滑桿）；iPhone 改不了 .volume，走 VN_AudioGain。

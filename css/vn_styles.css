@@ -2283,7 +2283,7 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         .chat-sticker-count { font-size: 0.72rem; color: #999; flex-shrink: 0; }
         .chat-sticker-mark { font-size: 1rem; color: #d0d0d0; flex-shrink: 0; }
         .chat-sticker-row.selected .chat-sticker-mark { color: #07c160; }
-        /* 聲音那頁：列表照表情包那頁的列，只有列表自己捲；底下兩顆照「清除背景」那顆的灰鈕 */
+        /* 提示音那頁：列表照表情包那頁的列，只有列表自己捲；底下兩顆照「清除背景」那顆的灰鈕 */
         #chat-sound-hint { font-size: 0.72rem; line-height: 1.5; color: #8a8f9c; padding: 0 2px 8px; }
         #chat-sound-hint:empty { display: none; }
         #chat-sound-hint.error { color: #ff3b30; }
