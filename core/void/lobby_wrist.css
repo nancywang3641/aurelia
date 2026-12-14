@@ -51,10 +51,13 @@
 .lw-talk.is-new > i.lw-talk-ic::after { content:""; position:absolute; right:-3px; top:-2px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
 .lw-ray.is-new::after { content:""; position:absolute; right:2px; top:2px; width:9px; height:9px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
 
-/* 世界頻道面板 */
-.lw-chan { position:absolute; left:170px; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); width:380px; max-width:calc(100% - 190px); z-index:46;
-  border-radius:24px; padding:14px; background:linear-gradient(130deg,rgba(251,253,255,.98),rgba(230,239,252,.97)); border:1px solid #fff;
-  box-shadow:0 10px 34px rgba(40,22,3,.24); color:#23315e; animation:lwUp .23s ease-out; }
+/* 世界頻道：從那條本身往上長出來（JS 把那條的位置寫進 --cl／--cw／--cb），最底下的發話框落在那條原本的位置 */
+.lw-chan { position:absolute; left:var(--cl,124px); width:var(--cw,384px); bottom:var(--cb,24px); z-index:46; box-sizing:border-box;
+  display:flex; flex-direction:column; border-radius:23px; padding:12px 12px 0; background:linear-gradient(170deg,rgba(246,250,255,.97),rgba(228,238,252,.97));
+  border:1px solid #fff; box-shadow:0 10px 34px rgba(40,22,3,.24); color:#23315e; animation:lwGrow .34s cubic-bezier(.2,.9,.3,1.04); }
+@keyframes lwGrow { from { clip-path:inset(calc(100% - 46px) 0 0 0 round 23px); } to { clip-path:inset(0 0 0 0 round 23px); } }
+/* 聊頻道時手環上的卡片、光、那條先收起來（那條被發話框接手） */
+.lw-wrist.is-chat .lw-ray, .lw-wrist.is-chat .lw-talk, .lw-wrist.is-chat .lw-beam { opacity:0 !important; visibility:hidden !important; transition:none !important; }
 .lw-chan[hidden] { display:none; }
 @keyframes lwUp { from { opacity:.2; transform:translateY(18px) scale(.94); } }
 .lw-chan-head { display:flex; align-items:center; gap:8px; padding:0 2px 10px; font-size:15px; }
@@ -69,11 +72,12 @@
 .lw-chan-empty { text-align:center; padding:18px 0; background:rgba(255,255,255,.6); border-radius:16px; color:#4d5a78; font-size:14px; line-height:1.8; }
 .lw-chan-row.is-me { background:#dde9fb; margin-left:28px; }
 .lw-chan-row.is-me > b { flex:none; font-size:12px; color:#2f5fc4; }
-/* 發話：跟遊戲頻道框一樣底下一條 */
-.lw-chan-say { display:flex; gap:8px; margin-top:8px; }
-.lw-chan-say input { flex:1; min-width:0; height:42px; border-radius:21px; border:1px solid #cbd9ed; background:#fff; color:#23315e; padding:0 16px; font-size:16px; outline:none; }
-.lw-chan-say input:focus { border-color:#2f5fc4; }
-.lw-chan-say button { width:42px; height:42px; flex:none; border:0; border-radius:50%; background:#2f5fc4; color:#fff; font-size:15px; cursor:pointer; }
+/* 發話框＝那條本身：同高同圓角，貼齊面板底和兩邊 */
+.lw-chan-say { display:flex; align-items:center; gap:8px; height:46px; box-sizing:border-box; margin:8px -13px -1px; padding:0 6px 0 16px;
+  border-radius:23px; border:1px solid #cbd9ed; background:#fff; }
+.lw-chan-say:focus-within { border-color:#2f5fc4; }
+.lw-chan-say input { flex:1; min-width:0; height:100%; border:0; background:none; color:#23315e; padding:0; font-size:16px; outline:none; }
+.lw-chan-say button { width:34px; height:34px; flex:none; border:0; border-radius:50%; background:#2f5fc4; color:#fff; font-size:14px; cursor:pointer; }
 .lw-chan-empty > i { display:block; margin:0 auto 6px; color:#5b80aa; font-size:24px; }
 
 /* 編輯日常 */
@@ -121,7 +125,7 @@
     color:#7a879f; padding:0 6px 0 16px; font-size:14px; transform-origin:center; transform:scaleX(.1); }
   .lw-wrist.is-open .lw-talk { transition:opacity .16s .26s, transform .4s cubic-bezier(.2,.9,.3,1.08) .26s, visibility 0s .26s; }
   .lw-talk > i { width:32px; height:32px; font-size:13px; }
-  .lw-chan { left:12px; right:12px; width:auto; max-width:none; bottom:calc(96px + env(safe-area-inset-bottom, 0px)); padding:11px; }
+  .lw-wrist.is-chat.is-open::after { opacity:0; }
   .lw-chan-list { max-height:min(260px, 42vh); }
   .lobby-left.lw-reading.lstage-on #lb-dock { opacity:1; }
 }
@@ -133,7 +137,8 @@
 .void-tab.mode-404 .lw-chan-row { background:rgba(0,30,8,.7); color:#9ef3b0; }
 .void-tab.mode-404 .lw-chan-row.is-me { background:rgba(0,60,16,.75); }
 .void-tab.mode-404 .lw-chan-row.is-me > b, .void-tab.mode-404 .lw-talk > i.lw-talk-ic { color:#00ff41; }
-.void-tab.mode-404 .lw-chan-say input { background:rgba(0,12,3,.9); border-color:rgba(0,255,65,.35); color:#9ef3b0; }
+.void-tab.mode-404 .lw-chan-say { background:rgba(0,12,3,.95); border-color:rgba(0,255,65,.35); }
+.void-tab.mode-404 .lw-chan-say input { color:#9ef3b0; }
 .void-tab.mode-404 .lw-chan-say button, .void-tab.mode-404 .lw-talk > i:last-child { background:#0b7a2a; }
 @media (max-width:760px) {
   .void-tab.mode-404 .lw-ray { background:transparent; }

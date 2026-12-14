@@ -2593,7 +2593,7 @@ ${sections}`;
     // 供快轉地圖（lobby_stage._openCityMap）呼叫：404 進出走完整流程（glitch 特效/音效/BGM/柴郡開場）
     VoidTerminal.enter404Room = enter404Room;
     VoidTerminal.restoreLobby = restoreLobby;
-    VoidTerminal.get404State = () => ({ unlocked: visit404Count >= 1, active: is404Room });
+    VoidTerminal.get404State = () => ({ unlocked: true, active: is404Room });   // 404 隨時進得去（手環、快轉地圖、立繪模式都不再等第一次闖進去才解鎖）
     VoidTerminal.play404Opening = _play404OpeningVideo;   // 測試用：不動 visit404Count 直接重播開場片
 
     // ===== 內部橋（給 core/void/ 子模組借用核心狀態與函式）=====

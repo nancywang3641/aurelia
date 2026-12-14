@@ -1,9 +1,9 @@
 // 城市 ID 手環：大廳走路模式左下（電腦）／底列正中間（手機）那一顆。
-//   點開＝日常捷徑（素顏企劃、書咖櫃檯、後院花園，可自己挑）＋狀態檔案＋編輯日常（手機另有應用）＋底下一條世界頻道。
+//   點開＝日常捷徑（素顏企劃、書咖櫃檯、後院花園、404號房，可自己挑）＋狀態檔案＋編輯日常（手機另有應用）＋底下一條世界頻道。
 //   畫法照 Daily/Compact.html 的小樣搬（手環圖、扇形展開、手機托盤），每一顆都只叫既有入口，不另做功能：
 //     素顏企劃／後院＝AureliaControlCenter.launchGameApp、書咖＝OS_CAFE.openWorkshop、狀態檔案＝showOsApp('avs')、
 //     應用＝底列那顆 #lb-dock-apps、頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
-//   世界頻道那條像遊戲的世界頻道框：平常顯示最新一條，點開看最近幾條、底下可以發話。
+//   世界頻道那條像遊戲的世界頻道框：平常顯示最新一條，點了從那條本身往上長出最近幾條、那條變成發話框。
 //   玩家發的話記 tag 'ME'，不另叫模型：下次跟管理員（瀅瀅／柴郡）聊天時帶給她，她回話時順便在頻道接話（void_terminal.js 的 _feedPending）。
 //   跟人說話不在這裡：走到那個人旁邊點他頭上的泡泡（或 E 鍵）。
 //   只在 .lobby-left.lstage-on 掛（lobby_stage.js 建舞台時叫 mount、拆舞台時叫 unmount）；立繪模式不動。
@@ -18,11 +18,28 @@
         { id: 'raw',  name: '素顏企劃', icon: 'fa-star',     ink: '#a24d65', open: () => win.AureliaControlCenter?.launchGameApp?.('raw') },
         { id: 'cafe', name: '書咖櫃檯', icon: 'fa-mug-hot',  ink: '#916037', open: () => win.OS_CAFE?.openWorkshop?.() },
         { id: 'farm', name: '後院花園', icon: 'fa-seedling', ink: '#297962', open: () => win.AureliaControlCenter?.launchGameApp?.('farm') },
+        // 404 號房：隨時進得去；人在 404 時同一顆變「離開 404」，直接回去，不用自己走出口
+        { id: '404',  name: '404號房',  icon: 'fa-cat',      ink: '#1f6f3a', open: () => go404() },
     ];
+    const in404 = () => !!win.VoidTerminal?.get404State?.().active;
+    function go404() {
+        const VT = win.VoidTerminal; if (!VT) return;
+        if (in404()) VT.restoreLobby?.();
+        else VT.enter404Room?.({ intro: '' });
+    }
+    // 404 那顆的字和圖示照現在在不在 404 換（展開時算一次）
+    function paint404() {
+        const b = wrist?.querySelector('.lw-ray[data-k="404"]'); if (!b) return;
+        const on = in404();
+        b.querySelector('span').textContent = on ? '離開 404' : '404號房';
+        b.querySelector('i').className = 'fa-solid ' + (on ? 'fa-door-open' : 'fa-cat');
+        b.title = on ? '離開 404' : '404號房'; b.setAttribute('aria-label', b.title);
+    }
     const ART = '<svg viewBox="0 0 100 94" aria-hidden="true"><defs><linearGradient id="lw-metal" x2=".9" y2=".5"><stop stop-color="#93816b"/><stop offset=".19" stop-color="#fff6dc"/><stop offset=".53" stop-color="#fefdfb"/><stop offset=".86" stop-color="#c7d6e0"/><stop offset="1" stop-color="#8591a1"/></linearGradient><radialGradient id="lw-glass" fx=".28" fy=".1"><stop stop-color="#5992a7"/><stop offset=".68" stop-color="#23364e"/><stop offset="1" stop-color="#0c223a"/></radialGradient><radialGradient id="lw-light"><stop stop-color="#8fffff"/><stop offset="1" stop-color="#98edff" stop-opacity="0"/></radialGradient></defs><g transform="rotate(-24 50 46)"><ellipse cx="50" cy="42" rx="41" ry="27" fill="none" stroke="#53483f" stroke-width="10"/><ellipse cx="50" cy="37" rx="41" ry="25" fill="none" stroke="url(#lw-metal)" stroke-width="7"/><path d="M6 35Q10 58 50 58Q90 58 94 35V52C91 91 10 91 6 52Z" fill="url(#lw-metal)" stroke="#fcf1d7" stroke-width="1.5"/><path d="M8 49Q14 69 50 69T92 49" fill="none" stroke="#ad8549" stroke-width="3"/><path d="M10 48Q15 66 50 66T90 48" fill="none" stroke="#fffff3" stroke-width="2"/></g><circle class="lw-halo" cx="51" cy="57" r="55" fill="url(#lw-light)"/><circle cx="51" cy="57" r="25" fill="url(#lw-metal)" stroke="#fff5da" stroke-width="2"/><circle cx="51" cy="57" r="21" fill="url(#lw-glass)" stroke="#ba945c" stroke-width="2"/><circle class="lw-pulse" cx="51" cy="57" r="17" fill="none" stroke="#96efff" stroke-dasharray="36 6 4 8" stroke-width="1.6"/><path d="M51 44 Q53 55 62 57Q53 59 51 70Q49 59 40 57Q49 55 51 44" fill="#fff7d6"/><circle cx="60" cy="48" r="2" fill="white"/></svg>';
     const BEAM = '<svg class="lw-beam" viewBox="0 0 480 382" aria-hidden="true"><defs><radialGradient id="lw-sky" cx=".26" cy=".76" r=".68"><stop stop-color="#b0faff" stop-opacity=".7"/><stop offset="1" stop-color="#d9f8ff" stop-opacity="0"/></radialGradient></defs><path d="M118 293L115 13Q383 3 413 335Z" fill="url(#lw-sky)"/><g fill="none" stroke="#e2ffff" stroke-width="1.5" opacity=".88"><path d="M150 55A238 238 0 0 1 355 311" stroke-dasharray="2 6"/><path d="M142 123A171 171 0 0 1 288 310"/><path d="M137 152A142 142 0 0 1 259 306" opacity=".5"/></g></svg>';
-    // 電腦版扇形：照小樣的 xy 表（第 i 顆＝[i+1]），日常排前三格、狀態檔案第 4、編輯日常第 5
-    const FAN = [[-66, -221], [31, -215], [105, -166], [153, -108], [183, -45], [172, 18]];
+    // 電腦版扇形：照小樣的 xy 表，狀態檔案第 4 格、編輯日常第 5 格，日常從第 3 格往前排；
+    //   第 0 格是日常放滿四個才用到，小樣那格跟第 1 格同高會疊，往上拉開一排
+    const FAN = [[-20, -272], [31, -215], [105, -166], [153, -108], [183, -45], [172, 18]];
     const PHONE = matchMedia('(max-width:760px)');
     let left = null, wrist = null, opened = false;
 
@@ -67,10 +84,10 @@
                 b.style.setProperty('--y', '-152px');
                 b.style.setProperty('--wait', n * 28 + 'ms');
             } else {
-                const nDaily = rays.length - 2, slot = n < nDaily ? n + Math.max(0, 3 - nDaily) : 3 + (n - nDaily);
-                const [x, y] = FAN[slot + 1];
+                const nDaily = rays.length - 2, slot = n < nDaily ? 4 - nDaily + n : 4 + (n - nDaily);   // FAN 第 4 格狀態檔案、第 5 格編輯日常，日常往前排（最多 4 個）
+                const [x, y] = FAN[slot];
                 b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px');
-                b.style.setProperty('--wait', Math.max(0, slot) * 36 + 'ms');
+                b.style.setProperty('--wait', Math.max(0, slot - 1) * 36 + 'ms');
             }
             wrist.appendChild(b);
         });
@@ -78,7 +95,7 @@
         const talk = document.createElement('button');
         talk.type = 'button'; talk.className = 'lw-talk'; talk.setAttribute('aria-label', '世界頻道');
         talk.innerHTML = '<i class="fa-solid fa-tower-broadcast lw-talk-ic" aria-hidden="true"></i><span></span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>';
-        talk.addEventListener('click', (e) => { e.stopPropagation(); go(() => openChannel(true)); });
+        talk.addEventListener('click', (e) => { e.stopPropagation(); openChannel(true); });   // 從這條本身往上長出頻道，手環不收
         wrist.appendChild(talk);
         wrist.classList.toggle('is-open', opened);
         feed();
@@ -88,6 +105,7 @@
         if (!wrist) return;
         wrist.classList.toggle('is-open', opened);
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
+        if (opened) paint404(); else closeChannel();
         left?.classList.toggle('lw-dial', opened);
     }
 
@@ -123,11 +141,19 @@
         }).join('') : '<div class="lw-chan-empty"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>世界頻道待機中<br>在底下說點什麼，管理員下次跟你聊天時會順便接話。</div>';
         list.scrollTop = list.scrollHeight;   // 跟遊戲的頻道框一樣：舊的在上、最新的在最下面
     }
+    // 頻道從那條本身往上長：面板對齊那條的左右和底邊，最底下的發話框就落在那條原本的位置
     function openChannel(focus) {
-        const p = chanPanel(); p.hidden = false; left.classList.add('lw-reading'); paintChannel(); markRead();
+        const p = chanPanel(), bar = wrist?.querySelector('.lw-talk');
+        if (bar && left) {
+            const L = left.getBoundingClientRect(), r = bar.getBoundingClientRect();
+            p.style.setProperty('--cl', Math.round(r.left - L.left) + 'px');
+            p.style.setProperty('--cw', Math.round(r.width) + 'px');
+            p.style.setProperty('--cb', Math.round(L.bottom - r.bottom) + 'px');
+        }
+        p.hidden = false; left.classList.add('lw-reading'); wrist?.classList.add('is-chat'); paintChannel(); markRead();
         if (focus && !PHONE.matches) p.querySelector('.lw-chan-say input')?.focus({ preventScroll: true });   // 手機不自動跳鍵盤
     }
-    function closeChannel() { const p = left?.querySelector('.lw-chan'); if (p) p.hidden = true; left?.classList.remove('lw-reading'); }
+    function closeChannel() { const p = left?.querySelector('.lw-chan'); if (p) p.hidden = true; left?.classList.remove('lw-reading'); wrist?.classList.remove('is-chat'); }
 
     // ── 編輯日常：挑哪幾個日常放進手環（可以一個都不放；狀態檔案、編輯日常常駐）──
     function openPicker() {
@@ -176,7 +202,7 @@
         if (!left || !wrist) return;
         if (opened && !wrist.contains(e.target)) setOpen(false);
         const p = left.querySelector('.lw-chan');
-        if (p && !p.hidden && !p.contains(e.target) && !wrist.contains(e.target)) closeChannel();
+        if (p && !p.hidden && !p.contains(e.target) && !wrist.contains(e.target)) { closeChannel(); setOpen(false); }
     }
     function mount(el) {
         el = el || document.querySelector('.lobby-left.lstage-on');
