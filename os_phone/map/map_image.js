@@ -364,6 +364,8 @@
                 e.stopPropagation();
                 if (typeof p.onClick !== 'function' || flying) return;
                 // 全城圖：先往那一區推近一下再進去（演出動畫關掉就直接進）
+                //   opts.onPress：一按下去就先通知（map_core 趁推近那半秒在背景把區圖畫好，推完雲帶一掃就是新頁）
+                if (typeof opts.onPress === 'function') { try { opts.onPress(p.id); } catch (er) {} }
                 if (city && !fxOff()) { flying = true; pz.fly(p.x, p.y, 0.55).then(() => { flying = false; if (st.alive) p.onClick(p.id); }); return; }
                 p.onClick(p.id);
             });
@@ -578,6 +580,106 @@
         return { poke, destroy };
     }
     function destroyActive() { if (active) { try { active.destroy(); } catch (e) {} active = null; } }
+
+    // === 換頁雲帶（全城 ⇄ 區圖）：一條雲帶從一角一路掃到對角，前緣蓋過舊畫面、後面緊接著就是新畫面，一次掃完、中間不停 ===
+    //   照素顏企劃網點擦拭（os_raw_fx.js 的 cover）的做法：新頁先在底下畫好，再擦開；點一下跳完；演出動畫關掉（或系統要求減少動態）直接換；
+    //   保險計時器到了一樣收尾；演完整層拆掉，不留東西在背景跑。
+    //   舊畫面：換頁前把舊舞台（底圖、放大切塊、車流那張 canvas、會飄的雲）照螢幕上的樣子拍成一張 canvas，圖釘整層複製，疊在最上面；
+    //   換頁（swap）在它底下掛新頁，等新頁 LOADING 拿掉（最多 4 秒）才開始掃。掃的時候舊畫面照雲帶中線切掉（clip-path），雲帶蓋住那條切線。
+    //   雲只用地圖本來那張（CLOUD，有明暗的那種），不另外鋪平塗的底；整條帶子和切線都用 Web Animations（同一條曲線、同一個長度，兩個一起走）。
+    //   o.from＝舊舞台、o.box＝要蓋的那一塊、o.dir 'in'＝左上掃到右下（進區）／'out'＝右下掃回左上（回全城）、o.night＝夜裡雲壓暗
+    const WIPE = { MS: 1150, HOLD: 4000 }, WIPE_EASE = 'cubic-bezier(.65,0,.35,1)';
+    function ghostOf(from, box) {
+        const br = box.getBoundingClientRect(), W = Math.round(br.width), H = Math.round(br.height);
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:absolute;left:' + box.offsetLeft + 'px;top:' + box.offsetTop + 'px;width:' + W + 'px;height:' + H + 'px;z-index:24;overflow:hidden;pointer-events:none;';
+        const cv = document.createElement('canvas'), dpr = Math.min(2, win.devicePixelRatio || 1);
+        cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+        cv.style.cssText = 'position:absolute;left:0;top:0;width:' + W + 'px;height:' + H + 'px;';
+        const g = cv.getContext('2d');
+        const bg = from && getComputedStyle(from).backgroundColor;
+        if (bg && bg !== 'rgba(0, 0, 0, 0)') { g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); }
+        if (from) for (const el of from.querySelectorAll('img, canvas')) {
+            try {
+                if (el.tagName === 'IMG' && (!el.complete || !el.naturalWidth)) continue;
+                const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+                let op = 1; for (let n = el; n && n !== from; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity) || 0;
+                if (op <= 0.01) continue;
+                const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+                const m = cs.transform && cs.transform !== 'none' ? new DOMMatrix(cs.transform) : null, fx = m && m.a < 0 ? -1 : 1, fy = m && m.d < 0 ? -1 : 1;
+                g.save(); g.globalAlpha = Math.min(1, op);
+                g.setTransform(dpr * fx, 0, 0, dpr * fy, dpr * (r.left - br.left + (fx < 0 ? r.width : 0)), dpr * (r.top - br.top + (fy < 0 ? r.height : 0)));
+                g.drawImage(el, 0, 0, r.width, r.height);
+                g.restore();
+            } catch (e) {}
+        }
+        wrap.appendChild(cv);
+        const pins = from && from.querySelector('.am-imap-pins');
+        if (pins) { const pc = pins.cloneNode(true), pr = pins.getBoundingClientRect(); pc.style.cssText += ';position:absolute;left:' + (pr.left - br.left) + 'px;top:' + (pr.top - br.top) + 'px;width:' + pr.width + 'px;height:' + pr.height + 'px;pointer-events:none;'; wrap.appendChild(pc); }
+        return { wrap, cv, W, H };
+    }
+    async function cloudWipe(host, swap, o) {
+        o = o || {};
+        const doSwap = async () => { try { return await swap(); } catch (e) { console.warn('[地圖] 換頁出錯', e); return null; } };
+        const box = o.box || host;
+        const W0 = box ? box.offsetWidth : 0, H0 = box ? box.offsetHeight : 0;
+        if (fxOff() || !host || !o.from || W0 < 40 || H0 < 40 || !Element.prototype.animate) { await doSwap(); return; }
+        // 舊畫面拍下來蓋在最上面，底下換頁
+        const gh = ghostOf(o.from, box), W = gh.W, H = gh.H;
+        host.appendChild(gh.wrap);
+        const lay = document.createElement('div');
+        lay.className = 'am-imap-wipe';
+        lay.style.cssText = 'position:absolute;left:' + box.offsetLeft + 'px;top:' + box.offsetTop + 'px;width:' + W + 'px;height:' + H + 'px;z-index:25;overflow:hidden;pointer-events:auto;';
+        host.appendChild(lay);
+        let skip = false; const anims = [];
+        lay.__anims = anims;   // 測試腳本拿來暫停在某一格拍照
+        const skipNow = () => { skip = true; anims.forEach(a => { try { a.finish(); } catch (er) {} }); };
+        lay.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); skipNow(); });
+        wipeCur = skipNow;
+        const imgs = [];
+        try {
+            const ready = await doSwap();
+            if (ready && typeof ready.then === 'function') await Promise.race([ready, new Promise(r => setTimeout(r, WIPE.HOLD)), new Promise(r => { const t = setInterval(() => { if (skip) { clearInterval(t); r(); } }, 60); setTimeout(() => clearInterval(t), WIPE.HOLD + 100); })]);
+            if (skip) return;
+            // 雲帶：沿著跟掃的方向垂直的那條線排三排大雲團（中間那排最密，蓋住切線）；帶子整條一起移動
+            const Dg = Math.hypot(W, H), ux = W / Dg * (o.dir === 'out' ? -1 : 1), uy = H / Dg * (o.dir === 'out' ? -1 : 1);
+            const Lw = Dg * 1.3, T = Dg * 0.5, ang = Math.atan2(uy, ux) - Math.PI / 2;
+            const band = document.createElement('div');
+            band.style.cssText = 'position:absolute;left:' + ((W - Lw) / 2).toFixed(1) + 'px;top:' + ((H - T) / 2).toFixed(1) + 'px;width:' + Lw.toFixed(1) + 'px;height:' + T.toFixed(1) + 'px;will-change:transform;';
+            const R = (() => { let a = 11; return () => { a = (a * 9301 + 49297) % 233280; return a / 233280; }; })();
+            for (const [fy, n, wk] of [[0.3, 6, 0.3], [0.5, 7, 0.34], [0.7, 6, 0.3]]) {
+                for (let i = 0; i < n; i++) {
+                    const el = document.createElement('img');
+                    el.alt = ''; el.draggable = false; el.decoding = 'async'; el.src = CLOUD;
+                    const cw = Lw * wk * (0.85 + R() * 0.35), x = Lw * (i + 0.5 + (R() - 0.5) * 0.6) / n, y = T * (fy + (R() - 0.5) * 0.08);
+                    el.style.cssText = 'position:absolute;pointer-events:none;width:' + cw.toFixed(1) + 'px;left:' + (x - cw / 2).toFixed(1) + 'px;top:' + (y - cw * 0.28).toFixed(1) + 'px;transform:scaleX(' + (R() < 0.5 ? -1 : 1) + ');' + (o.night ? 'filter:brightness(.6) saturate(.85);' : '');
+                    band.appendChild(el); imgs.push(el);
+                }
+            }
+            lay.appendChild(band);
+            // s＝雲帶中線離畫面中心多遠（沿掃的方向）：從整條帶子都在畫面外，掃到另一頭也出畫面
+            const far = Dg / 2 + T * 0.75;
+            const at = s => 'translate(' + (ux * s).toFixed(1) + 'px,' + (uy * s).toFixed(1) + 'px) rotate(' + ang.toFixed(4) + 'rad)';
+            // 舊畫面只留雲帶前面那半邊：切線過 (中心＋u·s)、沿 v＝(−uy, ux)
+            const clip = s => { const cx = W / 2 + ux * s, cy = H / 2 + uy * s, vx = -uy * Dg * 2, vy = ux * Dg * 2, fx = ux * Dg * 2, fy2 = uy * Dg * 2; const P = [[cx + vx, cy + vy], [cx - vx, cy - vy], [cx - vx + fx, cy - vy + fy2], [cx + vx + fx, cy + vy + fy2]]; return 'polygon(' + P.map(p => p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')'; };
+            band.style.transform = at(far); gh.wrap.style.clipPath = clip(far);
+            const k = { duration: WIPE.MS, easing: WIPE_EASE, fill: 'forwards' };
+            anims.push(band.animate([{ transform: at(-far) }, { transform: at(far) }], k), gh.wrap.animate([{ clipPath: clip(-far) }, { clipPath: clip(far) }], k));
+            if (skip) anims.forEach(a => { try { a.finish(); } catch (er) {} });
+            await Promise.race([Promise.all(anims.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, WIPE.MS + 400))]);
+        } finally { if (wipeCur === skipNow) wipeCur = null; anims.forEach(a => { try { a.cancel(); } catch (e) {} }); imgs.forEach(dropImg); lay.remove(); gh.wrap.remove(); gh.cv.width = gh.cv.height = 0; }
+    }
+    // 換頁演到一半要再換（按返回鍵、Esc）：先跳完這一段
+    let wipeCur = null;
+    function wipeSkip() { if (wipeCur) wipeCur(); }
+    // 舞台畫好了沒（LOADING 拿掉）：換頁時雲牆等它
+    function stageReady(id, max) {
+        return new Promise(res => {
+            const t0 = Date.now();
+            const tick = () => { const el = document.getElementById(id); if ((el && el.querySelector('.am-imap-plane') && !el.querySelector('.am-imap-loading')) || Date.now() - t0 > (max || 4000)) { res(); return; } setTimeout(tick, 50); };
+            tick();
+        });
+    }
     // 現在活著的舞台（map_core 首頁重畫時拿來比：同一張圖、同一組圖釘就不拆掉重掛）
     function activeHandle() { return active; }
 
@@ -702,12 +804,12 @@
                 flyRaf = requestAnimationFrame(step);
             });
         }
-        function fly(rx, ry, sec) {
+        function fly(rx, ry, sec, zk) {
             st.auto = false;
             stopFly();
             const { w, h } = size();
             const s0 = st.scale, x0 = st.px, y0 = st.py;
-            const s1 = Math.min(s0 * 1.7, st.maxScale * 1.3);
+            const s1 = Math.min(s0 * (zk || 1.7), st.maxScale * 1.3);
             const x1 = w / 2 - rx * W * s1, y1 = h / 2 - ry * H * s1;
             const ms = (sec || 0.55) * 1000, t0 = performance.now();
             return new Promise((done) => {
@@ -814,7 +916,7 @@
         return { st, fit, zoomAt, center, fly, flyOut, stopFly, paint, setPins(p) { pins = p || []; paint(); }, destroy };
     }
 
-    win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, activeHandle, pickTime, imageUrl, attach, TIME_LABELS, BASE };
+    win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, activeHandle, pickTime, imageUrl, attach, cloudWipe, wipeSkip, stageReady, fxOff, TIME_LABELS, BASE };
     if (win !== window) window.AUREALIS_MAP_IMAGE = win.AUREALIS_MAP_IMAGE;
     console.log('[PhoneOS] 載入奧瑞亞圖片地圖 (map_image V1.0)');
 })();

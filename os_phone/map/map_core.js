@@ -1006,7 +1006,7 @@ ${facilityText}
             pins.push({
                 id, x: coords[id].x, y: coords[id].y,
                 html: `${hasEvent ? '<span class="am-zone-dot"></span>' : ''}${_hereZone(id) ? HERE_BADGE : ''}${_guestZone(id) ? '<span class="am-guest-mark"><i class="fa-solid fa-star"></i></span>' : ''}<span class="am-imap-pin-letter">${_h(id)}</span><span class="am-imap-pin-label">${_h(name)}</span>`,
-                onClick: (zid) => enterZone(zid),
+                onClick: (zid) => enterZone(zid, { wipe: true }),
             });
         });
         // 同一張圖、同一組圖釘和漂流卡、舞台還掛著：不拆掉重掛，只重挑時段（時段沒變就什麼都不做）
@@ -1027,8 +1027,8 @@ ${facilityText}
         const intro = _cityIntro; _cityIntro = false;
         const fail = () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); };
         if (vec) {
-            m.mount(stage, { mapId, city: true, raster: vec.raster, w: vec.w, h: vec.h, time: vec.time, live: vec.live, midAt: 1.8, maxK: 9, maxCover: 6, pins, sig, intro, onFail: fail });
-        } else m.mount(stage, { mapId: 'CITY', pins, sig, intro, onFail: fail });
+            m.mount(stage, { mapId, city: true, raster: vec.raster, w: vec.w, h: vec.h, time: vec.time, live: vec.live, midAt: 1.8, maxK: 9, maxCover: 6, pins, sig, intro, onPress: (zid) => _zonePrep(zid), onFail: fail });
+        } else m.mount(stage, { mapId: 'CITY', pins, sig, intro, onPress: (zid) => _zonePrep(zid), onFail: fail });
     }
 
     function _renderHomeCards(selector, sortedIds, dynamicId, labels) {
@@ -1609,7 +1609,31 @@ ${facilityText}
         await runScheduleGenerator();
     }
 
-    function enterZone(zoneId) {
+    // 全城 ⇄ 區圖換頁：鏡頭照舊先推近那一區，推完一條雲帶（map_image.js 的 cloudWipe）從左上一路掃到右下，掃過的地方就是區圖；回全城反過來。
+    //   區圖趁按下去、推近那半秒就在背景畫（_zonePrep：_zonePaint＋點陣底圖），推完只剩掛上去
+    let _wiping = false, _wipeP = null, _zpre = null;
+    const _wipeNight = () => { const el = document.querySelector('#am-home-layer .am-imap, #am-inner-layer .am-imap'); const t = el && el.dataset && el.dataset.time; return t === 'night' || t === 'predawn'; };
+    function _zonePrep(zoneId) {
+        if (_zpre && _zpre.zoneId === zoneId) return _zpre;
+        const zoneData = WORLD().getZone(zoneId), inner = document.getElementById('am-inner-layer');
+        if (!zoneData || !_zp() || !_imap() || !inner) return null;
+        const portrait = _zoneTall(inner);
+        _zpre = { zoneId, portrait, p: _zonePaint(zoneId, zoneData, portrait) };
+        _zpre.p.then(z => { if (z && z.ras && z.ras.base) z.ras.base(); }).catch(() => {});
+        return _zpre;
+    }
+    function enterZone(zoneId, o) {
+        const M = _imap(), home = document.getElementById('am-home-layer'), from = document.getElementById('am-imap-home');
+        let pre = _zpre && _zpre.zoneId === zoneId ? _zpre : null; _zpre = null;
+        if (o && o.wipe && M && M.cloudWipe && !M.fxOff() && home && from && !_wiping) {
+            if (!pre) { pre = _zonePrep(zoneId); _zpre = null; }
+            _wiping = true;
+            _wipeP = M.cloudWipe(home.parentElement, () => { _enterZoneNow(zoneId, pre); return pre ? M.stageReady('am-imap-zone') : null; }, { dir: 'in', box: home, from, night: _wipeNight() }).finally(() => { _wiping = false; });
+            return;
+        }
+        _enterZoneNow(zoneId, pre);
+    }
+    function _enterZoneNow(zoneId, pre) {
         queueMicrotask(_guestPaint);
         _imapUnmount();
         STATE.currentZoneId = zoneId;
@@ -1635,7 +1659,7 @@ ${facilityText}
 
         const gridEl = document.getElementById('am-grid');
         if (gridEl && zoneData) {
-            if (_zp() && _imap()) { _renderZonePainted(gridEl, innerLayer, zoneId, zoneData); return; }
+            if (_zp() && _imap()) { _renderZonePainted(gridEl, innerLayer, zoneId, zoneData, pre && pre.zoneId === zoneId ? pre : null); return; }
             _renderZoneCards(gridEl, innerLayer, zoneId, zoneData);
         }
     }
@@ -1647,7 +1671,8 @@ ${facilityText}
     const _ZP_STYLE = { modern: '_', scifi: 'B', wasteland: 'E', fantasy: 'C', historical: 'C', wuxia: 'C', japanese: 'C' };
     let _zpUrl = '';
     function _zpDrop() { if (_zpUrl) { try { URL.revokeObjectURL(_zpUrl); } catch (e) {} _zpUrl = ''; } }
-    async function _renderZonePainted(gridEl, innerLayer, zoneId, zoneData) {
+    // 畫一區（還沒掛上畫面）：讀存檔的街廓、挑時段、現畫，回 { r, ras, time, slant, portrait, facs }。換頁雲牆掃過的時候先在背景跑這段
+    async function _zonePaint(zoneId, zoneData, portrait) {
         const P = _zp(), m = _imap();
         const world = WORLD().getCurrentWorld() || {}, worldId = WORLD().getCurrentWorldId();
         const facs = zoneData.facilities || {};
@@ -1655,23 +1680,31 @@ ${facilityText}
         const saveKey = 'zone_cells::' + zoneId;
         let saved = null;
         try { saved = win.OS_DB ? await win.OS_DB.getAppData('map', saveKey, worldId) : null; } catch (e) {}
-        if (STATE.currentZoneId !== zoneId || STATE.view !== 'zone') return;   // 讀存檔的時候已經換區或回首頁了
         const style = world.worldMap && world.worldMap.painted && world.worldMap.painted.style;
         const theme = world.isDefault ? zoneId : (_ZP_STYLE[style] || '_');
-        // 畫面直的（手機直拿）就畫直的那張：橫的街區塞進直的畫面只看得到中間一小段
-        const portrait = _zoneTall(innerLayer);
-        STATE.zonePortrait = portrait;
         // 七區的配色（A～G）用程式畫的斜角街區（city_painter.js，跟全城同一套）；其他世界的風格照舊平面
         const CP = _cp(), slant = !!(CP && CP.paintDistrict && CP.THEMES && CP.THEMES.indexOf(theme) >= 0);
         let time = 'day';
-        if (slant) { try { time = await m.pickTime(); } catch (e) {} if (STATE.currentZoneId !== zoneId || STATE.view !== 'zone') return; }
+        if (slant) { try { time = await m.pickTime(); } catch (e) {} }
         const zone = { id: (world.isDefault ? 'AUREALIS' : worldId) + '|' + zoneId, theme, facilities: list };
         const r = slant ? CP.paintDistrict(zone, { saved, portrait, time }) : P.paintZone(zone, { saved, portrait });
         if (slant) r.svg = r.svgs.mid;
         if (JSON.stringify(r.cells) !== JSON.stringify(saved || {})) { try { if (win.OS_DB) win.OS_DB.saveAppData('map', saveKey, r.cells, worldId); } catch (e) {} }
-        _zpDrop();
         // 斜角街區走點陣模式（CITY_PAINTER.rasterFor：底圖＋放大切塊，有快取）；平面的照舊掛 SVG
         const ras = slant && CP.rasterFor ? CP.rasterFor(r) : null;
+        return { r, ras, time, slant, portrait, facs };
+    }
+    async function _renderZonePainted(gridEl, innerLayer, zoneId, zoneData, pre) {
+        const m = _imap();
+        // 畫面直的（手機直拿）就畫直的那張：橫的街區塞進直的畫面只看得到中間一小段
+        const portrait = pre ? pre.portrait : _zoneTall(innerLayer);
+        STATE.zonePortrait = portrait;
+        let z = null;
+        try { z = pre ? await pre.p : await _zonePaint(zoneId, zoneData, portrait); } catch (e) { console.warn('[Map] 區圖畫不出來', e); }
+        if (STATE.currentZoneId !== zoneId || STATE.view !== 'zone') return;   // 畫的時候已經換區或回首頁了
+        if (!z) { _renderZoneCards(gridEl, innerLayer, zoneId, zoneData); return; }
+        const { r, ras, time, slant, facs } = z;
+        _zpDrop();
         if (!ras) _zpUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
         innerLayer.classList.add('am-imap-full');
         gridEl.classList.add('am-imap-mode');
@@ -1741,11 +1774,23 @@ ${facilityText}
 
     function handleBack() {
         if (STATE.view === 'zone') {
-            STATE.view = 'home';
-            STATE.currentZoneId = null;
-            // 區內那張街區圖和圖釘先清掉：區內那層要淡出 0.3 秒，不清的話會看到圖已經收掉、圖釘還飄在暗畫面上
-            const _g = document.getElementById('am-grid'); if (_g) _g.innerHTML = '';
-            renderHome();
+            // 雲帶還在掃：先跳完那一段，換好再照常返回
+            if (_wiping) { const M0 = _imap(); if (M0 && M0.wipeSkip) M0.wipeSkip(); if (_wipeP) _wipeP.then(() => { if (STATE.view === 'zone') handleBack(); }); return; }
+            const back = () => {
+                STATE.view = 'home';
+                STATE.currentZoneId = null;
+                // 區內那張街區圖和圖釘先清掉：區內那層要淡出 0.3 秒，不清的話會看到圖已經收掉、圖釘還飄在暗畫面上
+                const _g = document.getElementById('am-grid'); if (_g) _g.innerHTML = '';
+                renderHome();
+            };
+            // 區圖是現畫的街區（點陣舞台）才走雲帶：底下先換回全城、畫好後雲帶從右下掃回左上揭開
+            const M = _imap(), inner = document.getElementById('am-inner-layer'), from = document.getElementById('am-imap-zone');
+            if (M && M.cloudWipe && !M.fxOff() && inner && from) {
+                _wiping = true;
+                _wipeP = M.cloudWipe(inner.parentElement, () => { back(); return document.getElementById('am-imap-home') ? M.stageReady('am-imap-home') : null; }, { dir: 'out', box: inner, from, night: _wipeNight() }).finally(() => { _wiping = false; });
+                return;
+            }
+            back();
         } else {
             exitMap();
         }
