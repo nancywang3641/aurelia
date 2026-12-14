@@ -1052,6 +1052,7 @@
             }
             if (ids.length > 1 && !pl.lines) {
                 m.mood = clamp(m.mood - 4, 0, 100); m.trust = clamp(m.trust - 3, 0, 100);
+                r.snub = (r.snub | 0) + 1;   // 整首沒段落第幾次了（每週那場戲的狀態觸發看它，OS_RAW_PLOT）
                 out.snub.push(m.name);
                 circleNote({ kind: 'snub', who: id, text: m.name + '在《' + title + '》沒有自己的段落，只有合唱' });
             } else if (pl.lines) circleNote({ kind: 'part', who: id, n: pl.lines, text: m.name + '在《' + title + '》唱 ' + pl.lines + ' 行' });
@@ -1578,7 +1579,7 @@
         else if (n === 1) f = Math.round(30 + avgC * 1.2);
         else if (n === 2) {
             f = Math.round((40 + avgC * 1.5) * 1.3);
-            if (Math.random() < 0.25) { st.rep = clamp(st.rep - 3, 0, 100); extra = '，但被說刻意炒 CP，口碑 -3'; st.forum.push(`【論壇】${names}雙人直播互動太刻意，有人說是公司安排的 CP。`); }
+            if (Math.random() < 0.25) { st.rep = clamp(st.rep - 3, 0, 100); extra = '，但被說刻意炒 CP，口碑 -3'; st.cpRumor = { who: who.map(x => x.id), week: st.week }; st.forum.push(`【論壇】${names}雙人直播互動太刻意，有人說是公司安排的 CP。`); }
             else st.forum.push(`【熱搜】${names}雙人直播的默契被剪成精華，CP 粉連夜做圖。`);
         } else { f = Math.round(25 + avgC + 6 * n); who.forEach(x => x.mood = clamp(x.mood + 6, 0, 100)); extra = '，大家心情 +6'; }
         who.forEach(x => { x.sta = clamp(x.sta + k.sta, 0, 100); x.mood = clamp(x.mood + 4, 0, 100); });

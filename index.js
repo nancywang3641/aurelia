@@ -274,6 +274,7 @@ const PHONE_FILES = [
     'os/os_landlord_book.js', // 🏢 房產手帳窗口：大廳 dock 開啟的獨立窗口＝收租帳+戶卡+藍圖冊（白藍視差皮）
     'os/os_farm.js',          // 🌱 後院（農場＋牧場）入口：只登記這一支，os_phone/farm/ 那批與 farm.css 第一次打開才自己載
     'os/os_raw_agency.js',    // 🎤 經紀公司養成「素顏企劃 RAW」規則層（OS_RAW）
+    'os/os_raw_plot.js',      //    每週那場戲演什麼＋還掛著的帳（OS_RAW_PLOT，純規則；要排在 OS_RAW 後面）
     'os/os_raw_moves.js',     //    房間裡的動作：跳舞走位（OS_RAW_MOVES；小人專案的檔產生的，辦公室那支執行時才讀）
     'os/os_raw_office.js',    //    練習室房間（OS_RAW_OFFICE；跳舞那段搬進 os_room_acts 前照舊）
     'os/os_raw_mv.js',        //    看主打的 MV（OS_RAW_MV；借練習室那套跳舞，要排在 os_raw_office 後面）
