@@ -1430,7 +1430,9 @@
     function renderBoard() {
         const st = R().get(), board = $('board');
         if (!cur()) { board.innerHTML = ''; return; }
-        if (ui.running) renderRun(board); else if (ui.manual || !R().WEEK_PLANS) renderTeam(board); else renderPlan(board);
+        const plan = !ui.running && !(ui.manual || !R().WEEK_PLANS);
+        const wrap = $('boardWrap'); if (wrap) wrap.classList.toggle('is-plan', plan);
+        if (ui.running) renderRun(board); else if (!plan) renderTeam(board); else renderPlan(board);
         board.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
         paintPols(board);
     }
@@ -1492,18 +1494,16 @@
         const jobs = r.planJobs(), nNew = picks.length, names = {};
         jobs.forEach(j => { names[j.uid] = j.title; });
         const dayBtns = (key, on, best, attr) => `<span class="rawa-pl-days">${r.DAYS.map((d, i) => `<button type="button" class="${on.includes(i) ? 'is-on' : ''}${best === i ? ' is-best' : ''}" ${attr}="${esc(key)}" data-d="${i}" aria-pressed="${on.includes(i)}" title="${best === i ? '甲方希望這天開拍' : '週' + d}">${d}</button>`).join('')}</span>`;
-        // 左邊：每人一句提醒
-        const mems = st.members.map(m => {
+        // 團員表的提醒那段（一人四顆：唱跳魅寫現在幾分、休息寫體力）
+        const hintBtns = (m) => {
             const h = ui.hints[m.id] || '';
             // 唱跳魅三顆鈕直接寫現在幾分（挑提醒要看得到誰哪項弱）：最低那項標出來；練到頂的那項提醒了也不會練（規則層 hint 跳過 STAT_TOP）
             const sv = ['vocal', 'dance', 'charm'].map(k => m[k] || 0), lo = Math.min(...sv);
             const val = (k) => k === 'rest' ? `<b>體${m.sta}</b>` : `<b>${(m[k] || 0) >= r.STAT_TOP ? '頂' : m[k] || 0}</b>`;
             const cls = (k) => k === 'rest' ? ' is-rest' : (m[k] || 0) >= r.STAT_TOP ? ' is-max' : (m[k] || 0) === lo ? ' is-weak' : '';
             const tip = (k, n) => k === 'rest' ? `提醒${m.name}多休息（體力 ${m.sta}）` : (m[k] || 0) >= r.STAT_TOP ? `${m.name}的${n}已經練到頂，提醒了也會改練別的` : `提醒${m.name}加強${n}（現在 ${m[k] || 0}${(m[k] || 0) === lo ? '，三項裡最弱' : ''}）`;
-            return `<div class="rawa-pl-mem">${plFace(m, 'tabindex="-1" disabled')}
-<span class="rawa-pl-mn"><b>${esc(m.name)}</b><small><i class="${m.sta < 30 ? 'is-low' : ''}">體力 ${m.sta}</i>・信任 ${m.trust != null ? m.trust : 60}</small></span>
-<span class="rawa-pl-hints">${PL_HINT.map(([k, n, ic]) => `<button type="button" class="${h === k ? 'is-on' : ''}${cls(k)}" data-hint="${esc(m.id)}" data-k="${k}" aria-pressed="${h === k}" title="${esc(tip(k, n))}">${fa(ic)}<span>${n}</span>${val(k)}</button>`).join('')}</span></div>`;
-        }).join('');
+            return `<span class="rawa-pl-hints">${PL_HINT.map(([k, n, ic]) => `<button type="button" class="${h === k ? 'is-on' : ''}${cls(k)}" data-hint="${esc(m.id)}" data-k="${k}" aria-pressed="${h === k}" title="${esc(tip(k, n))}">${fa(ic)}<span>${n}</span>${val(k)}</button>`).join('')}</span>`;
+        };
         // 右邊：工作
         const jobHtml = jobs.map(j => {
             const on = j.have || picks.includes(j.uid), lock = j.have, full = !on && nNew >= max, bad = on && miss.includes(j.uid);
@@ -1542,35 +1542,30 @@ ${assign}</div>`;
             const seg = [];
             (pv[m.id] || []).forEach(sid => { const c = kindOf(sid), last = seg[seg.length - 1]; if (last && last.key === c.key) last.n++; else seg.push(Object.assign({ n: 1 }, c)); });
             const face = `<span class="rawa-plf-pic is-sm" data-plf="${esc(m.id)}"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></span>`;
-            return `<div class="rawa-pl-row"><b>${esc(m.name)}</b>${seg.map(x => `<span class="is-${x.k}" data-n="${x.n}" title="${esc(x.t || '自己練')}">${x.k === 'job' || x.k === 'work' ? face : ''}<em>${esc(x.k === 'self' ? (x.n >= 2 ? '自己練' : '自練') + (x.n >= 3 && hintOf(m) ? '・' + hintOf(m) : '') : x.t)}</em></span>`).join('')}</div>`;
+            return `<div class="rawa-pl-mem"><span class="rawa-pl-who">${plFace(m, 'tabindex="-1" disabled')}<span class="rawa-pl-mn"><b>${esc(m.name)}</b><small><i class="${m.sta < 30 ? 'is-low' : ''}">體力 ${m.sta}</i>・信任 ${m.trust != null ? m.trust : 60}</small></span></span>${hintBtns(m)}<div class="rawa-pl-row" data-name="${esc(m.name)}">${seg.map(x => `<span class="is-${x.k}" data-n="${x.n}" title="${esc(x.t || '自己練')}">${x.k === 'job' || x.k === 'work' ? face : ''}<em>${esc(x.k === 'self' ? (x.n >= 2 ? '自己練' : '自練') + (x.n >= 3 && hintOf(m) ? '・' + hintOf(m) : '') : x.t)}</em></span>`).join('')}</div></div>`;
         }).join('');
-        const table = `<div class="rawa-pl-row is-head"><b></b>${r.DAYS.map(d => `<span>${d}</span>`).join('')}</div>` + rows;
+        const table = `<div class="rawa-pl-mem is-head"><span class="rawa-pl-who">團員</span><span class="rawa-pl-hh">提醒・點一下偏那項</span><div class="rawa-pl-row is-head">${r.DAYS.map(d => `<span>${d}</span>`).join('')}</div></div>` + rows;
         const tray = r.trayBlocks().filter(b => b.kind === 'proj' || b.kind === 'meet');
         const hint = !st.planHint && st.week > 1 ? `<p class="rawa-pl-hint">${fa('fa-circle-info')}訓練交給團員自己排，你給每人一句提醒就好；通告、錄音由你派人。</p>` : '';
+        const tabNow = ui.plTab === 'mem' ? 'mem' : 'work';
+        const nHint = Object.keys(ui.hints).filter(id => st.members.some(m => m.id === id)).length;
         board.innerHTML = `
-<div class="rawa-pl" data-pltab="${ui.plTab || 'work'}">
-  <div class="rawa-pl-l">
+<div class="rawa-pl" data-pltab="${tabNow}">
+  <div class="rawa-pl-top">
     <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('這週的安排', 'This Week') : '這週的安排'}</h2></div>
     ${hint}
     ${r.redOpen && r.redOpen() ? `<p class="rawa-pl-red">${fa('fa-flag')}<span>紅標《${esc(r.redOpen().job.title)}》勾了就接；不接按拒絕（團員信任 +4），${r.redOpen().leftW} 週沒回當作沒接</span><button type="button" class="rawa-pl-no" data-act="red-no">拒絕</button></p>` : ''}
     ${r.promoOn && r.promoOn() ? `<p class="rawa-pl-red is-promo">${fa('fa-tv')}<span>打歌期：每週${r.DAYS[r.PROMO_DAY]}全團錄音樂節目，已經排好${st.promo.final ? '，這週是決戰' : ''}</span></p>` : ''}
-    <div class="rawa-pl-tabs" role="tablist">${[['work', '工作', fa('fa-briefcase'), miss.length ? `<em class="is-bad">${miss.length}</em>` : ''], ['hint', '提醒', fa('fa-comment-dots'), `<em>${Object.keys(ui.hints).filter(id => st.members.some(m => m.id === id)).length}/${st.members.length}</em>`], ['pv', '排好的樣子', fa('fa-table-cells'), '']].map(([k, n, ic, badge]) => `<button type="button" role="tab" data-pltab-go="${k}" aria-selected="${(ui.plTab || 'work') === k}" class="${(ui.plTab || 'work') === k ? 'is-on' : ''}">${ic}<span>${n}</span>${badge}</button>`).join('')}</div>
-    <section class="rawa-pl-sec" data-sec="hint">
-      <p class="rawa-pl-h">給每個人一句提醒<em>不給就照他自己的判斷</em></p>
-      <div class="rawa-pl-mems">${mems}</div>
-      <p class="rawa-pl-note">提醒加強哪一項，團員自己排訓練會偏那邊；信任高比較聽，累了會自己休息。週報會寫有沒有照做。</p>
-    </section>
+    <div class="rawa-pl-tabs" role="tablist">${[['work', '工作', fa('fa-briefcase'), miss.length ? `<em class="is-bad">${miss.length}</em>` : ''], ['mem', '團員', fa('fa-users'), `<em>提醒 ${nHint}/${st.members.length}</em>`]].map(([k, n, ic, b]) => `<button type="button" role="tab" class="${tabNow === k ? 'is-on' : ''}" data-pltab-go="${k}" aria-selected="${tabNow === k}">${ic}${n}${b}</button>`).join('')}</div>
   </div>
-  <div class="rawa-pl-r">
-    <section class="rawa-pl-sec" data-sec="work">
-      <p class="rawa-pl-h">這週的工作<em>通告勾 1～${max} 張（${nNew}／${max}）・點頭像派人、點日子換天</em></p>
-      <div class="rawa-pl-jobs">${jobHtml}${works}${!jobs.length && !works ? `<p class="rawa-pl-empty">板子上沒有直接接的通告。試鏡的在通告抽屜。</p>` : ''}</div>
-    </section>
-    <section class="rawa-pl-sec" data-sec="pv">
-      <p class="rawa-pl-h">排好的樣子${miss.length ? `<em class="is-bad">${miss.length} 張這週排不下</em>` : tray.length ? `<em>待排區還有 ${tray.length} 塊，手排才放得進去</em>` : ''}</p>
-      <div class="rawa-pl-table">${table}</div>
-    </section>
-  </div>
+  <section class="rawa-pl-sec" data-sec="work">
+    <p class="rawa-pl-h">這週的工作<em>通告勾 1～${max} 張（${nNew}／${max}）・點頭像派人、點日子換天</em></p>
+    <div class="rawa-pl-jobs">${jobHtml}${works}${!jobs.length && !works ? `<p class="rawa-pl-empty">板子上沒有直接接的通告。試鏡的在通告抽屜。</p>` : ''}</div>
+  </section>
+  <section class="rawa-pl-sec" data-sec="mem">
+    <p class="rawa-pl-h">團員這週${miss.length ? `<em class="is-bad">${miss.length} 張這週排不下</em>` : tray.length ? `<em>待排區還有 ${tray.length} 塊，手排才放得進去</em>` : `<em>訓練團員自己排：提醒加強哪一項就偏那邊，信任高比較聽，累了會自己休息；週報寫有沒有照做</em>`}</p>
+    <div class="rawa-pl-team">${table}</div>
+  </section>
 </div>
 <div class="rawa-tm-foot">
   <button type="button" class="${bt}" data-act="plan-manual">${fa('fa-table-cells')}手排課表</button>
@@ -2742,12 +2737,17 @@ ${db.length ? `<div class="rawa-plot-debts"><b>還掛著的帳</b>${db.map(d => 
             this.job = null;
             const p = P && P.pend();
             if (!p || p.chosen >= 0) { toast('這週的主戲沒寫出來', 'bad'); return; }
-            const st = R().get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-            const cast = st.members.filter(m => (p.ev.cast || []).includes(m.id));
-            const content = SP && SP.avatars ? SP.avatars(p.script, cast.map(m => ({ name: m.name, look: lookText(m) }))) : p.script;
             P.markPlayed();
             await R().flush();
-            if (!playTheater(p.ev.title, content)) { toast('劇情畫面打不開，直接選', 'bad'); this.resume(true); }
+            if (!this.show(p)) { toast('劇情畫面打不開，直接選', 'bad'); this.resume(true); }
+        },
+        // 照存檔裡那份劇本（plot.pend.script）演；選之前從選擇單「再看一次」也走這裡，不再叫模型
+        show(p) {
+            const st = R().get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
+            if (!p || !p.script) return false;
+            const cast = st.members.filter(m => (p.ev.cast || []).includes(m.id));
+            const content = SP && SP.avatars ? SP.avatars(p.script, cast.map(m => ({ name: m.name, look: lookText(m) }))) : p.script;
+            return playTheater(p.ev.title, content);
         },
         // 演完回來（或剛打開遊戲）有一場演過還沒選的：開選擇單；選之前只看得到每個選擇的字
         resume(force) {
@@ -2759,8 +2759,14 @@ ${db.length ? `<div class="rawa-plot-debts"><b>還掛著的帳</b>${db.map(d => 
             const body = sheet(`這週的主戲・${p.ev.title}`, `<div class="rawa-pe is-plot">
 <div class="rawa-scene"><small>演完了，你怎麼做？</small>${esc(p.ev.premise)}</div>
 <div class="rawa-picks">${p.choices.map((c, i) => `<button type="button" class="rawa-pick" data-plc="${i}"><b>${esc(c.label)}</b></button>`).join('')}</div>
+<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-plr="1">${fa('fa-rotate-left')}再看一次這場</button></div>
 </div>`, { noClose: true, cls: 'is-pe' });
             body.addEventListener('click', (e) => {
+                if (e.target.closest('[data-plr]')) {   // 選之前再看一次：照存著的那份演，演完回來照樣給這張
+                    closeSheet(true); ui.plotAsked = '';
+                    if (!this.show(p)) { toast('劇情畫面打不開', 'bad'); this.resume(true); }
+                    return;
+                }
                 const b = e.target.closest('[data-plc]');
                 if (b) {
                     const out = P.choose(+b.dataset.plc);
