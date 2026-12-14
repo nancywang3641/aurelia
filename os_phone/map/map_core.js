@@ -1006,7 +1006,7 @@ ${facilityText}
             pins.push({
                 id, x: coords[id].x, y: coords[id].y,
                 html: `${hasEvent ? '<span class="am-zone-dot"></span>' : ''}${_hereZone(id) ? HERE_BADGE : ''}${_guestZone(id) ? '<span class="am-guest-mark"><i class="fa-solid fa-star"></i></span>' : ''}<span class="am-imap-pin-letter">${_h(id)}</span><span class="am-imap-pin-label">${_h(name)}</span>`,
-                onClick: (zid) => enterZone(zid, { wipe: true }),
+                onClick: (zid, cam) => enterZone(zid, { wipe: true, cam }),
             });
         });
         // 同一張圖、同一組圖釘和漂流卡、舞台還掛著：不拆掉重掛，只重挑時段（時段沒變就什麼都不做）
@@ -1027,8 +1027,8 @@ ${facilityText}
         const intro = _cityIntro; _cityIntro = false;
         const fail = () => { selector.classList.remove('am-imap-mode'); selector.querySelectorAll('.am-imap-dyn').forEach(n => n.remove()); onFail(); };
         if (vec) {
-            m.mount(stage, { mapId, city: true, raster: vec.raster, w: vec.w, h: vec.h, time: vec.time, live: vec.live, midAt: 1.8, maxK: 9, maxCover: 6, pins, sig, intro, onPress: (zid) => _zonePrep(zid), onFail: fail });
-        } else m.mount(stage, { mapId: 'CITY', pins, sig, intro, onPress: (zid) => _zonePrep(zid), onFail: fail });
+            m.mount(stage, { mapId, city: true, raster: vec.raster, w: vec.w, h: vec.h, time: vec.time, live: vec.live, midAt: 1.8, maxK: 9, maxCover: 6, pins, sig, intro, onPress: (zid) => _zonePrep(zid), flyLead: 200, onFail: fail });
+        } else m.mount(stage, { mapId: 'CITY', pins, sig, intro, onPress: (zid) => _zonePrep(zid), flyLead: 200, onFail: fail });
     }
 
     function _renderHomeCards(selector, sortedIds, dynamicId, labels) {
@@ -1609,7 +1609,7 @@ ${facilityText}
         await runScheduleGenerator();
     }
 
-    // 全城 ⇄ 區圖換頁：鏡頭照舊先推近那一區，推完一條雲帶（map_image.js 的 cloudWipe）從左上一路掃到右下，掃過的地方就是區圖；回全城反過來。
+    // 全城 ⇄ 區圖換頁：鏡頭照舊先推近那一區，推到一半（flyLead）就交棒：舊畫面拍下來照同一條路線接著推，同時一片雲（map_image.js 的 cloudWipe）從左上一路掃到右下，掃過的地方就是區圖；回全城反過來。
     //   區圖趁按下去、推近那半秒就在背景畫（_zonePrep：_zonePaint＋點陣底圖），推完只剩掛上去
     let _wiping = false, _wipeP = null, _zpre = null;
     const _wipeNight = () => { const el = document.querySelector('#am-home-layer .am-imap, #am-inner-layer .am-imap'); const t = el && el.dataset && el.dataset.time; return t === 'night' || t === 'predawn'; };
@@ -1628,7 +1628,7 @@ ${facilityText}
         if (o && o.wipe && M && M.cloudWipe && !M.fxOff() && home && from && !_wiping) {
             if (!pre) { pre = _zonePrep(zoneId); _zpre = null; }
             _wiping = true;
-            _wipeP = M.cloudWipe(home.parentElement, () => { _enterZoneNow(zoneId, pre); return pre ? M.stageReady('am-imap-zone') : null; }, { dir: 'in', box: home, from, night: _wipeNight() }).finally(() => { _wiping = false; });
+            _wipeP = M.cloudWipe(home.parentElement, () => { _enterZoneNow(zoneId, pre); return pre ? M.stageReady('am-imap-zone') : null; }, { dir: 'in', box: home, from, cam: o.cam, night: _wipeNight() }).finally(() => { _wiping = false; });
             return;
         }
         _enterZoneNow(zoneId, pre);

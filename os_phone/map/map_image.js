@@ -366,13 +366,22 @@
                 // 全城圖：先往那一區推近一下再進去（演出動畫關掉就直接進）
                 //   opts.onPress：一按下去就先通知（map_core 趁推近那半秒在背景把區圖畫好，推完雲帶一掃就是新頁）
                 if (typeof opts.onPress === 'function') { try { opts.onPress(p.id); } catch (er) {} }
-                if (city && !fxOff()) { flying = true; pz.fly(p.x, p.y, 0.55).then(() => { flying = false; if (st.alive) p.onClick(p.id); }); return; }
+                //   opts.flyLead（ms）：推近到一半就交棒（第二個參數＝這趟推近的路線，換頁那層照它把舊畫面接著推完），不等推完
+                if (city && !fxOff()) {
+                    flying = true;
+                    const lead = +opts.flyLead || 0; let gone = false;
+                    const go = () => { if (gone || !st.alive) return; gone = true; p.onClick(p.id, pz.plan()); };
+                    pz.fly(p.x, p.y, 0.55).then(() => { flying = false; go(); });
+                    if (lead > 0) setTimeout(go, lead);
+                    return;
+                }
                 p.onClick(p.id);
             });
             pinLayer.appendChild(el);
             return { x: p.x, y: p.y, el };
         });
         const city = opts.city != null ? !!opts.city : !opts.src;
+        if (city && opts.onPress) setTimeout(() => (win.requestIdleCallback ? win.requestIdleCallback(wipePreload, { timeout: 3000 }) : wipePreload()), 1500);
         let flying = false;
         // 點陣模式（opts.raster＝city_painter 的 rasterSrc）：舞台上只放點陣圖——1× 整張底圖＋放大用的切塊。
         //   拖曳、縮放只動圖片；停手 320ms 後（閒著）才照現在的倍數補細的切塊，一次一塊，人一動就停
@@ -585,10 +594,27 @@
     //   照素顏企劃網點擦拭（os_raw_fx.js 的 cover）的做法：新頁先在底下畫好，再擦開；點一下跳完；演出動畫關掉（或系統要求減少動態）直接換；
     //   保險計時器到了一樣收尾；演完整層拆掉，不留東西在背景跑。
     //   舊畫面：換頁前把舊舞台（底圖、放大切塊、車流那張 canvas、會飄的雲）照螢幕上的樣子拍成一張 canvas，圖釘整層複製，疊在最上面；
-    //   換頁（swap）在它底下掛新頁，等新頁 LOADING 拿掉（最多 4 秒）才開始掃。掃的時候舊畫面照雲帶中線切掉（clip-path），雲帶蓋住那條切線。
-    //   雲只用地圖本來那張（CLOUD，有明暗的那種），不另外鋪平塗的底；整條帶子和切線都用 Web Animations（同一條曲線、同一個長度，兩個一起走）。
+    //   換頁（swap）在它底下掛新頁，等新頁 LOADING 拿掉（最多 4 秒）才開始掃。掃的時候舊畫面照中間那層雲的中線切掉（clip-path），中間那層蓋住那條切線。
+    //   o.cam＝鏡頭推近還沒推完就交棒時那趟路線（map_image fly 的 plan）：拍下的舊畫面照同一條路線接著推到底，所以推近一半就能開始換頁、不卡。
+    //   雲分前、中、後三層（視差）：後層小、暗、走得慢；中層最密、帶著切線；前層大、稀、走得快。同一個時間走完，各層走的距離不同＝速度不同。
+    //   每層散開排、中間可以露出一點地圖；雲用 CLOUDS 那幾張（有明暗的那套），不另外鋪平塗的底。整層位移和切線都用 Web Animations。
     //   o.from＝舊舞台、o.box＝要蓋的那一塊、o.dir 'in'＝左上掃到右下（進區）／'out'＝右下掃回左上（回全城）、o.night＝夜裡雲壓暗
-    const WIPE = { MS: 1150, HOLD: 4000 }, WIPE_EASE = 'cubic-bezier(.65,0,.35,1)';
+    const WIPE = { MS: 1500, HOLD: 4000 }, WIPE_EASE = 'cubic-bezier(.3,.12,.55,1)';
+    // 雲的圖（八朵不同形狀，900 寬透明 WebP）：src＋高寬比。1～2 寬扁雲堤、3～4 高積雲、5～6 蓬鬆雲團、7～8 薄雲絲
+    const WIPE_CDN = 'https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@7559360/aseets/map3d/cloud_wipe_v1/';
+    const CLOUDS = [0.4067, 0.4078, 0.7733, 0.7733, 0.63, 0.6344, 0.5056, 0.5011].map((ar, i) => ({ src: WIPE_CDN + 'c' + (i + 1) + '.webp', ar }));
+    // 三層：use＝這層挑哪幾朵（CLOUDS 的索引）、sz＝雲寬（對角線長的幾倍，最小～最大）、th＝這層多厚、n＝幾朵、op＝透明度、fl＝這層的濾鏡、core＝貼著中線排的一列（蓋切線）
+    const WIPE_LAYERS = [
+        { use: [0, 1, 6, 7, 4], sz: [0.17, 0.27], th: 0.95, n: 26, op: 0.9, fl: 'brightness(.86) saturate(.9)' },
+        { use: [0, 1, 4, 5, 2, 3], sz: [0.26, 0.38], th: 0.62, n: 18, op: 1, fl: '', core: 9 },
+        { use: [2, 3, 4, 5, 6], sz: [0.38, 0.58], th: 1.1, n: 8, op: 0.95, fl: 'brightness(1.05)' },
+    ];
+    // 雲的圖先載好、解好碼（全城圖掛上去閒下來時叫一次），第一次換頁雲才不會晚一拍才冒出來
+    let wipePre = null;
+    function wipePreload() {
+        if (wipePre || fxOff()) return;
+        wipePre = CLOUDS.map(c => { const im = new Image(); im.decoding = 'async'; im.src = c.src; if (im.decode) im.decode().catch(() => {}); return im; });
+    }
     function ghostOf(from, box) {
         const br = box.getBoundingClientRect(), W = Math.round(br.width), H = Math.round(br.height);
         const wrap = document.createElement('div');
@@ -613,20 +639,38 @@
                 g.restore();
             } catch (e) {}
         }
-        wrap.appendChild(cv);
+        const inner = document.createElement('div');   // 拍下來的畫面（推近還沒推完時，整塊照鏡頭路線接著放大）
+        inner.style.cssText = 'position:absolute;left:0;top:0;width:' + W + 'px;height:' + H + 'px;transform-origin:0 0;';
+        inner.appendChild(cv); wrap.appendChild(inner);
         const pins = from && from.querySelector('.am-imap-pins');
-        if (pins) { const pc = pins.cloneNode(true), pr = pins.getBoundingClientRect(); pc.style.cssText += ';position:absolute;left:' + (pr.left - br.left) + 'px;top:' + (pr.top - br.top) + 'px;width:' + pr.width + 'px;height:' + pr.height + 'px;pointer-events:none;'; wrap.appendChild(pc); }
-        return { wrap, cv, W, H };
+        if (pins) { const pc = pins.cloneNode(true), pr = pins.getBoundingClientRect(); pc.style.cssText += ';position:absolute;left:' + (pr.left - br.left) + 'px;top:' + (pr.top - br.top) + 'px;width:' + pr.width + 'px;height:' + pr.height + 'px;pointer-events:none;'; inner.appendChild(pc); }
+        return { wrap, inner, cv, W, H, left: br.left, top: br.top };
     }
     async function cloudWipe(host, swap, o) {
         o = o || {};
-        const doSwap = async () => { try { return await swap(); } catch (e) { console.warn('[地圖] 換頁出錯', e); return null; } };
+        const doSwap = () => { try { return { r: swap() }; } catch (e) { console.warn('[地圖] 換頁出錯', e); return { r: null }; } };   // 不等新頁畫好（回傳那個 promise 由下面決定要不要等）
         const box = o.box || host;
         const W0 = box ? box.offsetWidth : 0, H0 = box ? box.offsetHeight : 0;
-        if (fxOff() || !host || !o.from || W0 < 40 || H0 < 40 || !Element.prototype.animate) { await doSwap(); return; }
+        if (fxOff() || !host || !o.from || W0 < 40 || H0 < 40 || !Element.prototype.animate) { try { await doSwap().r; } catch (e) {} return; }
         // 舊畫面拍下來蓋在最上面，底下換頁
         const gh = ghostOf(o.from, box), W = gh.W, H = gh.H;
         host.appendChild(gh.wrap);
+        // 推近還沒推完：拍下的畫面照同一條路線（同一條 ease-out）接著放大，推完就停
+        let camRaf = 0, camRaf2 = 0;
+        const cam = o.cam;
+        if (cam && cam.ms) {
+            const stAt = t => { const q = Math.min(1, Math.max(0, (t - cam.t0) / cam.ms)), e = 1 - Math.pow(1 - q, 3); return { q, s: cam.s0 + (cam.s1 - cam.s0) * e, x: cam.x0 + (cam.x1 - cam.x0) * e, y: cam.y0 + (cam.y1 - cam.y0) * e }; };
+            const a0 = stAt(performance.now()), ox = cam.left - gh.left, oy = cam.top - gh.top;
+            if (a0.q < 1) {
+                const step = t => {
+                    camRaf = 0;
+                    const c = stAt(t), kk = c.s / a0.s;
+                    gh.inner.style.transform = 'translate(' + (ox + c.x - (ox + a0.x) * kk).toFixed(2) + 'px,' + (oy + c.y - (oy + a0.y) * kk).toFixed(2) + 'px) scale(' + kk.toFixed(5) + ')';
+                    if (c.q < 1 && gh.wrap.isConnected) camRaf = requestAnimationFrame(step);
+                };
+                camRaf = requestAnimationFrame(step);
+            }
+        }
         const lay = document.createElement('div');
         lay.className = 'am-imap-wipe';
         lay.style.cssText = 'position:absolute;left:' + box.offsetLeft + 'px;top:' + box.offsetTop + 'px;width:' + W + 'px;height:' + H + 'px;z-index:25;overflow:hidden;pointer-events:auto;';
@@ -638,36 +682,67 @@
         wipeCur = skipNow;
         const imgs = [];
         try {
-            const ready = await doSwap();
-            if (ready && typeof ready.then === 'function') await Promise.race([ready, new Promise(r => setTimeout(r, WIPE.HOLD)), new Promise(r => { const t = setInterval(() => { if (skip) { clearInterval(t); r(); } }, 60); setTimeout(() => clearInterval(t), WIPE.HOLD + 100); })]);
+            // 新頁先掛上（還在畫也沒關係）：雲帶馬上開始走，前緣那段只是雲進場、還沒揭開任何東西；
+            //   真的走到要揭開了新頁還沒畫好，才停在那一格等（最多 HOLD），畫好接著走
+            const ready = doSwap().r;
+            let isReady = !(ready && typeof ready.then === 'function');
+            if (!isReady) Promise.race([ready, new Promise(r => setTimeout(r, WIPE.HOLD))]).then(() => { isReady = true; });
             if (skip) return;
-            // 雲帶：沿著跟掃的方向垂直的那條線排三排大雲團（中間那排最密，蓋住切線）；帶子整條一起移動
-            const Dg = Math.hypot(W, H), ux = W / Dg * (o.dir === 'out' ? -1 : 1), uy = H / Dg * (o.dir === 'out' ? -1 : 1);
-            const Lw = Dg * 1.3, T = Dg * 0.5, ang = Math.atan2(uy, ux) - Math.PI / 2;
-            const band = document.createElement('div');
-            band.style.cssText = 'position:absolute;left:' + ((W - Lw) / 2).toFixed(1) + 'px;top:' + ((H - T) / 2).toFixed(1) + 'px;width:' + Lw.toFixed(1) + 'px;height:' + T.toFixed(1) + 'px;will-change:transform;';
+            // 三層雲：每層一條帶子（沿著跟掃的方向垂直的那條線排開），整層一起移動
+            const Dg = Math.hypot(W, H), sg = o.dir === 'out' ? -1 : 1, ux = W / Dg * sg, uy = H / Dg * sg;
+            const Lw = Dg * 1.25, ang = Math.atan2(uy, ux) - Math.PI / 2;
             const R = (() => { let a = 11; return () => { a = (a * 9301 + 49297) % 233280; return a / 233280; }; })();
-            for (const [fy, n, wk] of [[0.3, 6, 0.3], [0.5, 7, 0.34], [0.7, 6, 0.3]]) {
-                for (let i = 0; i < n; i++) {
-                    const el = document.createElement('img');
-                    el.alt = ''; el.draggable = false; el.decoding = 'async'; el.src = CLOUD;
-                    const cw = Lw * wk * (0.85 + R() * 0.35), x = Lw * (i + 0.5 + (R() - 0.5) * 0.6) / n, y = T * (fy + (R() - 0.5) * 0.08);
-                    el.style.cssText = 'position:absolute;pointer-events:none;width:' + cw.toFixed(1) + 'px;left:' + (x - cw / 2).toFixed(1) + 'px;top:' + (y - cw * 0.28).toFixed(1) + 'px;transform:scaleX(' + (R() < 0.5 ? -1 : 1) + ');' + (o.night ? 'filter:brightness(.6) saturate(.85);' : '');
-                    band.appendChild(el); imgs.push(el);
-                }
-            }
-            lay.appendChild(band);
-            // s＝雲帶中線離畫面中心多遠（沿掃的方向）：從整條帶子都在畫面外，掃到另一頭也出畫面
-            const far = Dg / 2 + T * 0.75;
-            const at = s => 'translate(' + (ux * s).toFixed(1) + 'px,' + (uy * s).toFixed(1) + 'px) rotate(' + ang.toFixed(4) + 'rad)';
-            // 舊畫面只留雲帶前面那半邊：切線過 (中心＋u·s)、沿 v＝(−uy, ux)
-            const clip = s => { const cx = W / 2 + ux * s, cy = H / 2 + uy * s, vx = -uy * Dg * 2, vy = ux * Dg * 2, fx = ux * Dg * 2, fy2 = uy * Dg * 2; const P = [[cx + vx, cy + vy], [cx - vx, cy - vy], [cx - vx + fx, cy - vy + fy2], [cx + vx + fx, cy + vy + fy2]]; return 'polygon(' + P.map(p => p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')'; };
-            band.style.transform = at(far); gh.wrap.style.clipPath = clip(far);
             const k = { duration: WIPE.MS, easing: WIPE_EASE, fill: 'forwards' };
-            anims.push(band.animate([{ transform: at(-far) }, { transform: at(far) }], k), gh.wrap.animate([{ clipPath: clip(-far) }, { clipPath: clip(far) }], k));
+            const at = s => 'translate(' + (ux * s).toFixed(1) + 'px,' + (uy * s).toFixed(1) + 'px) rotate(' + ang.toFixed(4) + 'rad)';
+            let farMid = 0;
+            WIPE_LAYERS.forEach((L, li) => {
+                const T = Dg * L.th, band = document.createElement('div');
+                let ext = 0;   // 雲最遠伸到中線外多少（沿掃的方向）
+                const put = (cw, x, y) => {
+                    const c = CLOUDS[L.use[Math.floor(R() * L.use.length) % L.use.length]], ch = cw * c.ar;
+                    const el = document.createElement('img');
+                    el.alt = ''; el.draggable = false; el.decoding = 'async'; el.src = c.src;
+                    el.style.cssText = 'position:absolute;pointer-events:none;width:' + cw.toFixed(1) + 'px;left:' + (x - cw / 2).toFixed(1) + 'px;top:' + (y - ch / 2).toFixed(1) + 'px;transform:scaleX(' + (R() < 0.5 ? -1 : 1) + ');';
+                    band.appendChild(el); imgs.push(el);
+                    ext = Math.max(ext, Math.abs(y - T / 2) + ch * 0.42);
+                };
+                const cwOf = () => Dg * (L.sz[0] + R() * (L.sz[1] - L.sz[0]));
+                // 中線那一列：一朵接一朵，蓋住新舊畫面的交界
+                for (let i = 0; i < (L.core || 0); i++) put(cwOf() * 1.05, Lw * (i + 0.5 + (R() - 0.5) * 0.35) / L.core, T / 2 + (R() - 0.5) * T * 0.08);
+                // 其他散開：沿帶子平均分格、每格亂一點，橫向位置偏中間
+                for (let i = 0; i < L.n; i++) {
+                    const q = (R() + R() + R()) / 3;   // 偏中間的分布
+                    put(cwOf(), Lw * (i + R()) / L.n, T * (0.08 + q * 0.84));
+                }
+                const far = Dg / 2 + ext;
+                if (L.core) farMid = far;
+                band.style.cssText = 'position:absolute;left:' + ((W - Lw) / 2).toFixed(1) + 'px;top:' + ((H - T) / 2).toFixed(1) + 'px;width:' + Lw.toFixed(1) + 'px;height:' + T.toFixed(1) + 'px;will-change:transform;opacity:' + L.op + ';' + ((L.fl || o.night) ? 'filter:' + (L.fl || '') + (o.night ? ' brightness(.6) saturate(.85)' : '') + ';' : '') + 'transform:' + at(-far) + ';';
+                lay.appendChild(band);
+                anims.push(band.animate([{ transform: at(-far) }, { transform: at(far) }], k));
+            });
+            // 舊畫面只留中層中線前面那半邊：切線過 (中心＋u·s)、沿 v＝(−uy, ux)
+            const clip = s => { const cx = W / 2 + ux * s, cy = H / 2 + uy * s, vx = -uy * Dg * 2, vy = ux * Dg * 2, fx = ux * Dg * 2, fy2 = uy * Dg * 2; const P = [[cx + vx, cy + vy], [cx - vx, cy - vy], [cx - vx + fx, cy - vy + fy2], [cx + vx + fx, cy + vy + fy2]]; return 'polygon(' + P.map(p => p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px').join(',') + ')'; };
+            gh.wrap.style.clipPath = clip(-farMid);
+            const cut = gh.wrap.animate([{ clipPath: clip(-farMid) }, { clipPath: clip(farMid) }], k);
+            anims.push(cut);
             if (skip) anims.forEach(a => { try { a.finish(); } catch (er) {} });
+            else if (!isReady) {
+                // 切線走到畫面那一角（中心 −Dg/2）前一點點＝要開始揭開了
+                const edge = (farMid - Dg / 2) / (2 * farMid) - 0.015;
+                let held = false;
+                const guard = () => {
+                    camRaf2 = 0;
+                    if (skip || !lay.isConnected) return;
+                    if (isReady) { if (held) anims.forEach(a => { try { a.play(); } catch (er) {} }); return; }
+                    const pr = cut.effect && cut.effect.getComputedTiming().progress;
+                    if (!held && pr != null && pr >= edge) { held = true; anims.forEach(a => { try { a.pause(); } catch (er) {} }); }
+                    camRaf2 = requestAnimationFrame(guard);
+                };
+                camRaf2 = requestAnimationFrame(guard);
+                await Promise.race([new Promise(r => { const t = setInterval(() => { if (isReady || skip) { clearInterval(t); r(); } }, 30); }), new Promise(r => setTimeout(r, WIPE.HOLD + 100))]);
+            }
             await Promise.race([Promise.all(anims.map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, WIPE.MS + 400))]);
-        } finally { if (wipeCur === skipNow) wipeCur = null; anims.forEach(a => { try { a.cancel(); } catch (e) {} }); imgs.forEach(dropImg); lay.remove(); gh.wrap.remove(); gh.cv.width = gh.cv.height = 0; }
+        } finally { if (camRaf) cancelAnimationFrame(camRaf); if (camRaf2) cancelAnimationFrame(camRaf2); if (wipeCur === skipNow) wipeCur = null; anims.forEach(a => { try { a.cancel(); } catch (e) {} }); imgs.forEach(dropImg); lay.remove(); gh.wrap.remove(); gh.cv.width = gh.cv.height = 0; }
     }
     // 換頁演到一半要再換（按返回鍵、Esc）：先跳完這一段
     let wipeCur = null;
@@ -765,7 +840,9 @@
             paint();
         }
         // 鏡頭推近 (rx, ry) 那一點：放大到現在的 1.7 倍（上限多給三成，推的那半秒糊一點看不出來），先快後慢；回 Promise
-        let flyRaf = 0, flyEnd = null;
+        let flyRaf = 0, flyEnd = null, flyPlan = null;
+        // 這趟 fly 的路線（舞台座標；left/top＝舞台在螢幕上的位置）：換頁雲帶拍下舊畫面後照它接著推完
+        const plan = () => flyPlan;
         // 鏡頭正在飛的時候人一拖、一捏、一滾：停在原地交還給人（Promise 照樣收尾，入場的雲也跟著收）
         function stopFly() {
             if (flyRaf) cancelAnimationFrame(flyRaf);
@@ -812,6 +889,8 @@
             const s1 = Math.min(s0 * (zk || 1.7), st.maxScale * 1.3);
             const x1 = w / 2 - rx * W * s1, y1 = h / 2 - ry * H * s1;
             const ms = (sec || 0.55) * 1000, t0 = performance.now();
+            const r = stage.getBoundingClientRect();
+            flyPlan = { s0, x0, y0, s1, x1, y1, t0, ms, left: r.left, top: r.top };
             return new Promise((done) => {
                 flyEnd = done;
                 const step = (now) => {
@@ -913,7 +992,7 @@
             if (ro) { try { ro.disconnect(); } catch (err) {} }
             stage.classList.remove('dragging');
         }
-        return { st, fit, zoomAt, center, fly, flyOut, stopFly, paint, setPins(p) { pins = p || []; paint(); }, destroy };
+        return { st, fit, zoomAt, center, fly, flyOut, stopFly, plan, paint, setPins(p) { pins = p || []; paint(); }, destroy };
     }
 
     win.AUREALIS_MAP_IMAGE = { has, pinsOf, mount, destroyActive, activeHandle, pickTime, imageUrl, attach, cloudWipe, wipeSkip, stageReady, fxOff, TIME_LABELS, BASE };
