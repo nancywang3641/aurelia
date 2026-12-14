@@ -147,13 +147,22 @@
         const occ = (LV.occ || []).map(o => { const h = o.h || o, xs = h.map(p => p[0]), ys = h.map(p => p[1]); return { h, d: o.d, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; });
         const inHull = (h, x, y) => { let c = false; for (let i = 0, j = h.length - 1; i < h.length; j = i++) if ((h[i][1] > y) !== (h[j][1] > y) && x < (h[j][0] - h[i][0]) * (y - h[i][1]) / (h[j][1] - h[i][1]) + h[i][0]) c = !c; return c; };
         // 高架、橋上的車：比它近的樓蓋住它就不畫（它也可能在樓前面，所以不能整片擦）
-        const hidden = (p, dy) => p.length > 2 && occ.some(o => o.d != null && o.d > p[2] + 0.5 && p[0] > o.x0 && p[0] < o.x1 && p[1] + dy > o.y0 && p[1] + dy < o.y1 && inHull(o.h, p[0], p[1] + dy));
+        // 外框照位置分進一張 48×48 的格子：每格車只跟附近那幾個比（全城幾千個外框 × 幾百台車，一格一格全比會吃掉開圖那幾秒）
+        const OG = 48, OPAD = 0.008, ogrid = Array.from({ length: OG * OG }, () => []);
+        const ogc = v => Math.max(0, Math.min(OG - 1, Math.floor(v * OG)));
+        occ.forEach((o, i) => { for (let gy = ogc(o.y0 - OPAD); gy <= ogc(o.y1 + OPAD); gy++) for (let gx = ogc(o.x0 - OPAD); gx <= ogc(o.x1 + OPAD); gx++) ogrid[gy * OG + gx].push(i); });
+        const near = (x, y) => ogrid[ogc(y) * OG + ogc(x)];
+        const hidden = (p, dy) => p.length > 2 && near(p[0], p[1] + dy).some(i => { const o = occ[i]; return o.d != null && o.d > p[2] + 0.5 && p[0] > o.x0 && p[0] < o.x1 && p[1] + dy > o.y0 && p[1] + dy < o.y1 && inHull(o.h, p[0], p[1] + dy); });
+        const usedMark = new Uint8Array(occ.length);
         const glints = [];
-        let raf = 0, idle = 0, last = 0, sig = '', dpr = 1, cw = 0, ch = 0, alive = true;
+        let raf = 0, idle = 0, last = 0, sig = '', dpr = 1, cw = 0, ch = 0, alive = true, visT = -1e9, visOk = true;
         const t0 = performance.now();
 
+        // 舞台大小交給 ResizeObserver 記著（每格讀 clientWidth 一樣會逼瀏覽器重排版面）；沒有 ResizeObserver 才每格量
+        let roW = -1, roH = -1, ro = null;
+        try { ro = new ResizeObserver(() => { roW = stage.clientWidth; roH = stage.clientHeight; }); ro.observe(stage); } catch (e) { ro = null; }
         function size() {
-            const w = stage.clientWidth, h = stage.clientHeight;
+            const w = roW >= 0 ? roW : stage.clientWidth, h = roH >= 0 ? roH : stage.clientHeight;
             dpr = Math.min(1.5, win.devicePixelRatio || 1);
             if (w === cw && h === ch && cv.width) return;
             cw = w; ch = h;
@@ -213,7 +222,10 @@
             for (let pass = 0; pass < 2; pass++) {
             if (pass === 1 && hits.length) {
                 // 車畫在樓的外框裡＝在樓後面：把那幾個外框挖掉（只挖車附近的，整張不重畫）
-                const pad = 0.008, use = occ.filter(o => hits.some(p => p[0] > o.x0 - pad && p[0] < o.x1 + pad && p[1] > o.y0 - pad && p[1] < o.y1 + pad));
+                const pad = OPAD, ids = [];
+                for (const p of hits) for (const i of near(p[0], p[1])) { if (usedMark[i]) continue; const o = occ[i]; if (p[0] > o.x0 - pad && p[0] < o.x1 + pad && p[1] > o.y0 - pad && p[1] < o.y1 + pad) { usedMark[i] = 1; ids.push(i); } }
+                ids.sort((a, b) => a - b); ids.forEach(i => { usedMark[i] = 0; });
+                const use = ids.map(i => occ[i]);
                 if (use.length) {
                     ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.beginPath();
                     for (const o of use) { o.h.forEach((p, j) => j ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath(); }
@@ -284,7 +296,9 @@
             raf = 0;
             if (!alive) return;
             if (!stage.isConnected || !st.alive) { destroy(); return; }
-            if (!stage.offsetParent || document.hidden) {   // 收起來了：不畫，半秒再看一次
+            // 收起來了：不畫，半秒再看一次。offsetParent 每問一次就逼瀏覽器重排一次版面（開窗動畫那幾秒每格都在動），所以半秒才問一次
+            if (now - visT > 500) { visT = now; visOk = !!stage.offsetParent; }
+            if (!visOk || document.hidden) {
                 idle = setTimeout(() => { idle = 0; if (alive) raf = requestAnimationFrame(loop); }, 500);
                 return;
             }
@@ -303,6 +317,7 @@
         function destroy() {
             if (!alive) return;
             alive = false;
+            if (ro) { try { ro.disconnect(); } catch (e) {} ro = null; }
             if (raf) cancelAnimationFrame(raf);
             if (idle) clearTimeout(idle);
             raf = idle = 0;
