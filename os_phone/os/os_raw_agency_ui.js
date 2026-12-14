@@ -1021,20 +1021,22 @@
             $('hvol').textContent = 'VOL.' + String(st.week).padStart(2, '0');
             $('hstat').innerHTML = `<span>第 ${st.week} 週・${day}</span><span>粉絲 ${st.fans.toLocaleString()}</span><span class="${st.money < r.weeklyCost().total ? 'is-low' : ''}">${money(st.money)}</span>`;
             const tool = (k) => el.querySelector('[data-act="' + k + '"]');
-            const showOk = r.showReady() || !!st.showcase;
+            const lock = r.showLock ? r.showLock() : null, showOk = r.showReady() || !!st.showcase;
             tool('restart').disabled = ui.running;
             const xt = $('xtools');
             if (xt && xt.childElementCount !== extraTools.length) xt.innerHTML = extraTools.map((x, i) => `<button type="button" class="rawa-ico" data-xtool="${i}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${fa(x.icon || 'fa-flask')}</button>`).join('');
             const sb = el.querySelector('[data-home="show"]');
             if (sb) {
                 sb.classList.toggle('is-hot', showOk && !ui.running);
-                sb.classList.toggle('is-lock', !showOk);
-                sb.dataset.quote = showOk ? '「Demo 定好了，粉絲也夠了。要開出道公演嗎？」' : '「Demo 定稿、粉絲過 500，就能開出道公演。」';
+                sb.classList.toggle('is-lock', !showOk && !(lock && lock.done));
+                sb.dataset.quote = st.showcase ? '「公演還在播，回去接著演。」' : lock && lock.done ? '「出道公演打完了。點進來看那場的紀錄。」'
+                    : lock && lock.wait ? `「上次差一點。第 ${lock.at} 週可以再開。」` : showOk ? '「Demo 定好了，粉絲也夠了。要開出道公演嗎？」' : '「Demo 定稿、粉絲過 500，就能開出道公演。」';
             }
             const ob = el.querySelector('[data-home="out"]'); if (ob) ob.classList.toggle('is-hot', !st.sundayOutDone && !ui.running);   // 這週還沒出門
             const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
-            if (!ui.quoteHold) $('quote').textContent = unq(ui.running ? '「這週進行中，碰到事情會叫你。」' : HOME_IDLE);
+            const ng = r.nextGoal ? r.nextGoal() : null;   // 公演打完以後，平常那句換成下一步
+            if (!ui.quoteHold) $('quote').textContent = unq(ui.running ? '「這週進行中，碰到事情會叫你。」' : ng ? ng.text : HOME_IDLE);
             this.paintHero();
         },
         bind() {
@@ -1877,6 +1879,7 @@ ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money
 ${row('其中房租雜支／薪水', `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
 ${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
 ${list('完成的通告', rep.jobs)}${list('這週發生的事', rep.notes)}${list('論壇風向', rep.forum)}
+${rep.next ? `<h5>下一步</h5><p class="rawa-rp-next">${esc(rep.next)}</p>` : ''}
 ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}</div>`;
     }
     function reportSheet(rep, again) {
@@ -2750,6 +2753,18 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
+    // 出道公演打完的紀錄（12-14）：過了公演就鎖，封面那顆改開這張
+    function debutSheet() {
+        const r = R(), st = r.get(), d = st.debut;
+        if (!d) return;
+        const cm = st.members.find(m => m.id === d.center), ng = r.nextGoal ? r.nextGoal() : null;
+        const facts = d.old ? '<p class="rawa-note">這場是更早以前打的，只留下「通過」。</p>'
+            : `<div class="rawa-sum"><div>哪一週<b>第 ${d.week} 週</b></div><div>三段狀況<b>${d.score}／3 成功</b></div>
+<div>公演收入<b class="is-good">+${money(d.money)}</b></div><div>新增粉絲<b>+${(d.fans | 0).toLocaleString()}</b></div></div>
+${cm ? `<p class="rawa-note">站中間：${esc(cm.name)}${d.tries > 1 ? `・第 ${d.tries} 次上台才過` : ''}</p>` : d.tries > 1 ? `<p class="rawa-note">第 ${d.tries} 次上台才過</p>` : ''}`;
+        sheet('出道公演紀錄', `<div class="rawa-scene"><small>DEBUT STAGE</small>${d.passed ? '素顏企劃 RAW 正式出道。' : '這場沒過。'}</div>${facts}
+${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`);
+    }
     // 公演（蓋滿整個窗）
     const showDolls = [];
     function openShow() {
@@ -2873,6 +2888,9 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (k === 'show') {
             const st = R().get();
             if (R().showReady() || st.showcase) { bigGo(openShow); return; }
+            const lock = R().showLock ? R().showLock() : null;
+            if (lock && lock.done) { debutSheet(); return; }
+            if (lock && lock.wait) { toast(`上次公演沒過，第 ${lock.at} 週才能再開（還要 ${lock.wait} 週）`); return; }
             const need = [];
             if (!st.demo.finished) { const dq = R().demoCur && R().demoCur(); need.push(dq ? `Demo 錄完（《${dq.title}》${dq.doneDays}/${dq.needDays} 天）` : st.demo.unlocked ? '在錄音室寫一首歌、排進課表錄完' : '月考通過、錄完 Demo'); }
             else if (!st.demo.final) need.push('去錄音室選一版 Demo 定稿');

@@ -795,6 +795,7 @@
 .rawa-rp-head b { font-family: var(--rawa-serif); font-size: 22px; letter-spacing: .04em; color: #2a2730; }
 .rawa-rp h5 { margin: 14px 0 0; font-size: 13px; letter-spacing: .12em; color: #a3263c; line-height: 1.6; }
 .rawa-rp ul { margin: 0; padding-left: 20px; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
+.rawa-rp-next { margin: 0; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
 .rawa-rp-warn { margin: 12px 0 0; color: #a3263c; font-family: var(--rawa-hand); font-size: 16px; }
 
 /* ── 帳本：攤開的帳冊（皮面＋兩頁橫線紙，墨水數字） */

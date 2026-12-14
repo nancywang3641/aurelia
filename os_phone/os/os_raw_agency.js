@@ -249,6 +249,10 @@
             projects: [],       // 自營企劃（拍物料／直播），一個企劃排一天、參加的人同一天一起做
             demo: { unlocked: false, title: '首張 Demo', doneDays: 0, needDays: 6, quality: 0, grade: '', finished: false, final: '' },
             showcase: null,     // 公演進行中 { step, score, react }
+            // 出道公演打完的紀錄（12-14）：{ passed, week, score, center, money, fans, tries }；過了就鎖，沒過 SHOW_WAIT 週後可以再開
+            debut: null,
+            // 發完的作品（12-14）：「準備下一張」把 st.demo 那張（主打、B 面、定裝、小卡、CD）收成一筆，st.demo 換成下一張；抽屜和錄音佇列不動
+            works: [],
             forum: [],
             lastReport: null,
             // 聯絡簿：公司這三位的熟度（0～100）和上次見面是第幾週；last 0＝開局之後還沒見過（黎昂、莉安娜進公司那天見過，TRI 要等她出現）
@@ -288,6 +292,8 @@
         st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
         st.bond = Object.assign(newState().bond, st.bond || {});
         if (!Array.isArray(st.sparks)) st.sparks = [];
+        if (!Array.isArray(st.works)) st.works = [];
+        if (!st.debut && st.stage >= 3) st.debut = { passed: true, week: 0, score: 0, center: '', money: 0, fans: 0, tries: 1, old: true };   // 舊存檔已經出道：那場沒留紀錄，只記過了
         if (!data || !data.res || typeof st.res !== 'object') { st.res = {}; st.resSince = st.week; }   // 舊存檔：從讀進來這週開始記
         st.members.forEach(m => {
             if (!Array.isArray(m.sched) || m.sched.length !== 6) m.sched = ['rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
@@ -555,6 +561,7 @@
         const b = bsides(), main = st.demo.song;
         if (on) {
             if (main && main.id === songId) return false;
+            if (workOfSong(songId)) return false;   // 發過的歌不再收進新的一張
             if (b.includes(songId)) return true;
             if (b.length >= BSIDE_MAX) return false;
             b.push(songId);
@@ -686,6 +693,25 @@
     function cdUnitCost(pack) { return pack.cost + (cardsOf() ? cardMat().cost : 0); }
     function cdCardsPer(pack) { return pack.cards || st.members.length; }
     function releaseOf() { const r = st.demo && st.demo.release; return r && r.at ? r : null; }
+    // 第幾張（12-14）：發完的收在 st.works，正在做的是下一張
+    function workNo() { return (Array.isArray(st.works) ? st.works.length : 0) + 1; }
+    function workName() { const n = workNo(); return n === 1 ? '首張單曲' : `第 ${n} 張單曲`; }
+    // 這首歌屬於哪一張發完的（主打或 B 面）：回那筆作品；還在做的這張、沒用過的回 null
+    function workOfSong(songId) { return songId && Array.isArray(st.works) ? st.works.find(w => (w.song && w.song.id === songId) || (w.bside || []).includes(songId)) || null : null; }
+    // 準備下一張：這張要發過 CD 才能收（主打、B 面、定裝、小卡、CD 戰報、公演成績搬進 st.works），st.demo 換空的一張；
+    //   抽屜 songs、錄音佇列 queue、MV（mvs 照歌 id 存）、Demo 定稿那幾個旗子留著
+    function nextWork() {
+        const d = st.demo, main = d.song, rel = releaseOf();
+        if (!main || !rel) return { ok: false, why: main ? '這張還沒發 CD' : '這張還沒有主打' };
+        const mv = mvOf(main.id);
+        st.works.push({ no: workNo(), title: rel.title || main.title || '', song: main, bside: bsides().slice(), grade: d.grade || '',
+            costume: d.costume || null, cosSeed: d.cosSeed | 0, fit: d.fit || null, cards: d.cards || null, release: rel,
+            mv: mv ? { state: mv.state, grade: mv.grade || '' } : null, show: d.show || null, week: st.week });
+        d.song = null; d.grade = ''; d.bside = []; d.costume = null; d.cosSeed = 0; d.fit = null; d.cards = null; d.release = null; d.show = null;
+        circleNote({ kind: 'work', text: `開始準備${workName()}` });
+        save(); emit();
+        return { ok: true, no: workNo() };
+    }
     // 算一次（畫面預覽也用）：quality＝主打分數（50 分＝1 倍）＋MV 評級；base＝185 起跳、粉絲多賣得多
     function cdForecast(packId, price, promoId) {
         const pack = CD_PACKS.find(p => p.id === packId) || CD_PACKS[1], promo = CD_PROMOS.find(p => p.id === promoId) || CD_PROMOS[0];
@@ -714,10 +740,10 @@
         st.fans += f.newFans;
         const per = Math.round(f.newFans * PERSONAL_SHARE / Math.max(1, st.members.length));
         st.members.forEach(m => addFans(m, 'music', per));
-        const title = main.title || '首張單曲';
+        const title = main.title || workName();
         st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false, mat: f.mat ? f.mat.id : '', cardsPrinted: f.cardsPrinted };
-        circleNote({ kind: 'cd', text: `首張單曲《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: st.members.map(m => m.id) });
-        st.forum.push(`【唱片行】素顏企劃首張單曲《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
+        circleNote({ kind: 'cd', text: `${workName()}《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: st.members.map(m => m.id) });
+        st.forum.push(`【唱片行】素顏企劃${workName()}《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
         save(); emit();
         return { ok: true, release: st.demo.release, forecast: f };
     }
@@ -729,7 +755,7 @@
         if (first && st.members.length) {
             st.members.forEach(m => addFans(m, 'face', 25));
             st.fans += 15 * st.members.length;
-            circleNote({ kind: 'card', text: '首張單曲的小卡出了', whoAll: st.members.map(m => m.id) });
+            circleNote({ kind: 'card', text: workName() + '的小卡出了', whoAll: st.members.map(m => m.id) });
         }
         save(); emit();
         return { first, cards: st.demo.cards };
@@ -801,7 +827,7 @@
     }
     // album＝順便要專輯視覺照兩張的拍法和背面：多給這首歌的副歌、中文歌詞、曲風（主題照照這首歌的意境拍）
     function cardBrief(ids, shot, album) {
-        const main = st.demo.song, title = (main && main.title) || '首張單曲', parts = (main && main.parts) || null;
+        const main = st.demo.song, title = (main && main.title) || workName(), parts = (main && main.parts) || null;
         const cId = (parts && parts.center) || showCenterDefault();
         const recent = circleState().feed.slice(-8).map(x => `第 ${x.week} 週：${x.text}`);
         const one = (m) => {
@@ -815,7 +841,7 @@
                 shot && m.app && m.app.outfit ? `平常穿：${m.app.outfit}` : ''].filter(Boolean).join('；');
         };
         const cos = costume();
-        return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，首張單曲《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。`,
+        return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，${workName()}《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。`,
             shot ? (cos ? `這次的舞台裝：「${cos.name}」（${cos.en || ''}）` : '還沒定舞台裝。') : '',
             shot ? '要拍小卡、寫背面的人：' : '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
             recent.length ? '最近發生的事：\n' + recent.join('\n') : '',
@@ -1753,6 +1779,8 @@
         st.sundayOutDone = false;
         st.members.forEach(m => { m.doing = '週日休整'; });
         refreshJobBoard();
+        const ng = nextGoal();
+        if (ng) rep.next = ng.text;
         st.lastReport = rep;
         save(); emit();
         return rep;
@@ -1957,7 +1985,16 @@
 
     // ── Demo 定稿、公演（原型 renderStage 三段檢定；定稿那版讓對應的選項 +10%）
     function finalizeDemo(ver) { if (!st.demo.finished) return; st.demo.final = ver === 'stage' ? 'stage' : 'clean'; save(); emit(); }
-    function showReady() { return st.demo.finished && !!st.demo.final && st.fans >= 500; }
+    // 公演鎖（12-14）：過了就不再開（封面那顆改看紀錄）；沒過要等 SHOW_WAIT 週再開
+    const SHOW_WAIT = 3;
+    function showLock() {
+        const d = st.debut;
+        if (!d) return null;
+        if (d.passed) return { done: true };
+        const left = d.week + SHOW_WAIT - st.week;
+        return left > 0 ? { wait: left, at: d.week + SHOW_WAIT } : null;
+    }
+    function showReady() { return !showLock() && st.demo.finished && !!st.demo.final && st.fans >= 500; }
     function showScenes() {
         const by = (k) => st.members.slice().sort((a, b) => b[k] - a[k])[0] || {};
         const v = by('vocal').name || '主唱', d = by('dance').name || v;
@@ -1983,6 +2020,22 @@
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
         r += showPrep().add;
         return clamp(Math.round(r), 25, 95);
+    }
+    // 下一步（12-14）：公演打完以後封面、週報那句；照正在做的這張走到哪
+    function nextGoal() {
+        const d = st.demo, lock = showLock(), n = workNo(), name = workName();
+        if (lock && lock.wait) return { k: 'retry', text: `公演差一點。第 ${lock.at} 週可以再開，先把歌、MV 磨好、粉絲拉高。` };
+        if (!st.debut || !st.debut.passed) return null;
+        const pend = demoQueue(), rec = pend.find(x => x.state === 'rec'), done = pend.filter(x => x.state === 'done').length;
+        if (!d.song) {
+            if (done) return { k: 'drawer', text: `有 ${done} 首錄好了，去錄音室收進抽屜，挑${name}的主打。` };
+            if (rec) return { k: 'rec', text: `${name}：《${rec.title}》錄製中（${rec.doneDays}/${rec.needDays} 天），課表排「錄 Demo」。` };
+            return { k: 'write', text: n > 1 ? `準備回歸：去錄音室寫${name}的新歌。` : '去錄音室寫一首新歌。' };
+        }
+        const mv = mvOf(d.song.id);
+        if (!mv || mv.state !== 'done') return { k: 'mv', text: `${name}《${d.song.title || ''}》：課表排「拍 MV」把 MV 拍完。` };
+        if (!releaseOf()) return { k: 'cd', text: `${name}《${d.song.title || ''}》：去錄音室發行資料做實體 CD。` };
+        return { k: 'next', text: `《${d.song.title || ''}》發完了。想回歸就去錄音室發行資料按「準備下一張」。` };
     }
     // 公演站中間的人：沒挑就是魅力最高的那位
     function showCenterDefault() { const m = st.members.slice().sort((a, b) => b.charm - a.charm)[0]; return m ? m.id : ''; }
@@ -2020,6 +2073,9 @@
             circleNote({ kind: 'center', who: cm.id, text: cm.name + '站公演的中間' });
         }
         if (r.passed) st.stage = 3;
+        const prev = st.debut;
+        st.debut = { passed: r.passed, week: st.week, score: (st.showcase && st.showcase.score) | 0, center: (cm && cm.id) || '', money: r.money, fans: r.fans, tries: ((prev && prev.tries) | 0) + 1 };
+        st.demo.show = { passed: r.passed, week: st.week };
         st.showcase = null;
         refreshJobBoard();
         save(); emit();
@@ -2044,6 +2100,7 @@
         DEMO_NEED, demoGrade, demoQueue, demoCur, demoAdd, demoBonus, demoDrop,
         MV_NEED, MV_COST, BSIDE_MAX, mvOf, mvCur, mvSetStory, mvSetCam, mvSetBlock, mvSetDance, MV_STYLES, mvSetStyle, mvSetLife, bsides, setBside, single,
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, dutyOf, dutyOrder, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
+        workNo, workName, workOfSong, nextWork, SHOW_WAIT, showLock, nextGoal,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };
     window.OS_RAW = win.OS_RAW;

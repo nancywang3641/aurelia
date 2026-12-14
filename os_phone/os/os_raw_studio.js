@@ -1747,8 +1747,10 @@
         const hearBtn = needHear ? `<button type="button" class="rsd-go is-ghost" data-go="hear">${S.fa('fa-align-left')}${ly ? '讓歌詞跟著歌' : '看歌詞'}</button>`
             : ly && ly.own && (song.lang || S.lang) !== 'zh' && !String(song.zh || '').trim() ? `<button type="button" class="rsd-go is-ghost" data-go="zh">${S.fa('fa-language')}中文意思</button>` : '';
         const shelfN = shelf().length, main = S.R.get().demo.song, isMain = !!(saved && main && main.id === saved.id);
+        const pastW = saved && S.R.workOfSong ? S.R.workOfSong(saved.id) : null;   // 發過的那幾張裡的歌：只能聽、看 MV、丟掉，不再當主打或 B 面
+        const pastBtns = pastW ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-compact-disc')}第 ${pastW.no} 張的${pastW.song && pastW.song.id === saved.id ? '主打' : ' B 面'}</span>${S.R.mvOf && S.R.mvOf(saved.id) ? mvBtn(saved) : ''}<button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>` : '';
         const btns = saved
-            ? `${saved.suno && saved.by && dormBase() ? (saved.boardPost ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-check')}貼過留言板</span>` : `<button type="button" class="rsd-go is-ghost" data-go="board">${S.fa('fa-thumbtack')}貼到留言板</button>`) : ''}${isMain ? mvBtn(saved) : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button>${bsideBtn(saved)}<button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
+            ? `${saved.suno && saved.by && dormBase() ? (saved.boardPost ? `<span class="rsd-go is-ghost is-done">${S.fa('fa-check')}貼過留言板</span>` : `<button type="button" class="rsd-go is-ghost" data-go="board">${S.fa('fa-thumbtack')}貼到留言板</button>`) : ''}${pastW ? pastBtns : isMain ? mvBtn(saved) : `<button type="button" class="rsd-go is-ghost" data-go="main">${S.fa('fa-star')}當主打</button>${bsideBtn(saved)}<button type="button" class="rsd-go is-ghost" data-go="toss">${S.fa('fa-trash-can')}丟掉</button>`}`
             : S.finalized ? `<button type="button" class="rsd-go" data-go="drawer">${S.fa('fa-box-archive')}看抽屜</button>`
             : `<button type="button" class="rsd-go is-ghost" data-go="fix">${S.fa('fa-sliders')}聲音不對</button><button type="button" class="rsd-go is-ghost" data-go="resing">${S.fa('fa-rotate-right')}重錄</button><button type="button" class="rsd-go" data-go="final">${S.fa('fa-compact-disc')}${main ? '收進抽屜' : '定稿'}</button>`;
         const pols = polsHtml(song); S.polSong = song;
@@ -1849,7 +1851,8 @@
         dormSong('add', rec);
         S.el.classList.add('is-final');
         const cr = R.creditSong ? R.creditSong(rec) : null;
-        triSay((first ? '收好。這是你們的第一張。' : `收進抽屜了。現在 ${list.length} 張，主打還是「${st.demo.song.title || '首張 Demo'}」。`)
+        const nth = R.workNo ? R.workNo() : 1;   // 發過幾張（st.works）：第二張以後收第一首不再說「第一張」
+        triSay((first ? (nth > 1 ? `收好。這首先當${R.workName()}的主打。` : '收好。這是你們的第一張。') : `收進抽屜了。現在 ${list.length} 張，主打還是「${st.demo.song.title || '首張 Demo'}」。`)
             + (cr && cr.snub.length ? `${cr.snub.join('、')}這首沒有自己的段落。粉絲會數的。` : ''));
         S.finalized = true;
         act5(S.five && S.five.blob, null, true);
@@ -1902,7 +1905,7 @@
   <img class="rsd-dw-lip" src="${SF}studio_v1/drawer_plate.webp?v=2" alt="" draggable="false">
   <span class="rsd-dw-name">Demo 抽屜</span>
   ${pages > 1 ? `<button type="button" class="rsd-dw-pg is-prev" data-dw-pg="-1"${S.dwPage ? '' : ' disabled'} aria-label="上一格">${S.fa('fa-chevron-left')}</button><button type="button" class="rsd-dw-pg is-next" data-dw-pg="1"${S.dwPage < pages - 1 ? '' : ' disabled'} aria-label="下一格">${S.fa('fa-chevron-right')}</button><span class="rsd-dw-pgn">${S.dwPage + 1} / ${pages}</span>` : ''}
-  ${sg && sg.main ? `<button type="button" class="rsd-dw-folder" data-go="folder" aria-label="發行資料"><img src="${SF}studio_v1/drawer_folder.webp" alt="" draggable="false"><span>發行資料</span></button>` : ''}
+  ${(sg && sg.main) || (S.R.get().works || []).length ? `<button type="button" class="rsd-dw-folder" data-go="folder" aria-label="發行資料"><img src="${SF}studio_v1/drawer_folder.webp" alt="" draggable="false"><span>發行資料</span></button>` : ''}
 </div></div>
 <div class="rsd-dw-file" hidden><div class="rsd-dw-paper"><button type="button" class="rsd-dw-x" data-go="folder-x" aria-label="關閉">${S.fa('fa-xmark')}</button><h3>發行資料</h3>${singleHtml()}</div></div>`;
     }
@@ -1929,12 +1932,14 @@
     function singleHtml() {
         const R = S.R;
         if (!R.single) return '';
-        const sg = R.single();
-        if (!sg.main) return '';
+        const sg = R.single(), works = R.get().works || [];
+        const past = works.length ? `<div class="rsd-file-row"><dt>之前</dt><dd>${works.map(w => `<span>第 ${w.no} 張《${S.esc(w.title || '')}》${w.release ? `首週 ${w.release.sales} 張` : ''}</span>`).join('')}</dd></div>` : '';
+        if (!sg.main) return past ? `<div class="rsd-single"><dl>${past}<div class="rsd-file-row"><dt>這張</dt><dd><small>${S.esc(R.workName())}還沒有主打：寫新歌、錄好收進抽屜就是了</small></dd></div></dl></div>` : '';
         const mv = sg.mv, mvTxt = mv && mv.state === 'done' ? `拍好了（${S.esc(mv.grade)}）` : `還沒拍：課表排「拍 MV」${mv ? ` ${mv.doneDays}/${mv.needDays} 天` : ''}`;
         const row = (k, v) => `<div class="rsd-file-row"><dt>${k}</dt><dd>${v}</dd></div>`;
-        return `<div class="rsd-single"><dl>${row('主打', `<b>《${S.esc(sg.main.title || '首張 Demo')}》</b>`)}${row('B 面', sg.b.length ? sg.b.map(x => `<span>《${S.esc(x.title || '')}》</span>`).join('') + (sg.b.length < (R.BSIDE_MAX || 2) ? '<small>打開別首還能再放一首</small>' : '') : '<small>還沒放：打開別首，按「放 B 面」</small>')}${row('MV', `<em>${mvTxt}</em>`)}</dl>
-<div class="rsd-file-btns">${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}${R.releaseOf && (win.OS_RAW_RELEASE || window.OS_RAW_RELEASE) ? `<button type="button" class="rsd-single-cos" data-go="press">${S.fa('fa-compact-disc')}${R.releaseOf() ? `實體 CD：${R.releaseOf().sales} 張` : '做 CD'}</button>` : ''}</div></div>`;
+        const nextBtn = R.nextWork && R.releaseOf && R.releaseOf() ? `<button type="button" class="rsd-single-cos" data-go="nextwork">${S.fa('fa-forward')}準備下一張</button>` : '';
+        return `<div class="rsd-single"><dl>${past}${works.length ? row('這張', `<b>${S.esc(R.workName())}</b>`) : ''}${row('主打', `<b>《${S.esc(sg.main.title || '首張 Demo')}》</b>`)}${row('B 面', sg.b.length ? sg.b.map(x => `<span>《${S.esc(x.title || '')}》</span>`).join('') + (sg.b.length < (R.BSIDE_MAX || 2) ? '<small>打開別首還能再放一首</small>' : '') : '<small>還沒放：打開別首，按「放 B 面」</small>')}${row('MV', `<em>${mvTxt}</em>`)}</dl>
+<div class="rsd-file-btns">${R.COSTUMES ? `<button type="button" class="rsd-single-cos" data-go="costume">${S.fa('fa-shirt')}${R.costume() ? '定裝：' + S.esc(R.costume().name) : '還沒定裝'}</button>` : ''}${R.cardsOf ? `<button type="button" class="rsd-single-cos" data-go="cards">${S.fa('fa-id-badge')}${R.cardsOf() ? '小卡' : '還沒做小卡'}</button>` : ''}${R.releaseOf && (win.OS_RAW_RELEASE || window.OS_RAW_RELEASE) ? `<button type="button" class="rsd-single-cos" data-go="press">${S.fa('fa-compact-disc')}${R.releaseOf() ? `實體 CD：${R.releaseOf().sales} 張` : '做 CD'}</button>` : ''}${nextBtn}</div></div>`;
     }
     function openDisc(id) {
         const st = S.R.get(), sv = shelf().find(x => x.id === id);
@@ -2638,9 +2643,20 @@
             onDone: (r) => { if (S === mine) triSay(`《${r.release.title}》首週 ${r.release.sales} 張。${r.release.grade === 'S' ? '小唱片行斷貨了。' : '還不錯。'}`); },
             onClose: () => { if (S === mine) { S.cdOn = null; if (S.el && S.el.isConnected && S.act === 6) drawer(); } } });
     }
+    // 準備下一張（12-14）：這張（主打、B 面、定裝、小卡、CD）收成作品紀錄（OS_RAW.nextWork），抽屜裡的歌都留著、照樣聽得到
+    async function nextWork() {
+        const R = S.R, A = win.AUI || window.AUI, rel = R.releaseOf ? R.releaseOf() : null;
+        if (!rel || !R.nextWork) return;
+        const yes = A && A.confirm ? await A.confirm(`《${rel.title}》收成第 ${R.workNo()} 張的紀錄。接下來寫新歌、挑新主打、重新定裝做下一張；抽屜裡的歌都還在。`, { title: '準備下一張？', okText: '開始準備', cancelText: '再等等' }) : false;
+        if (!yes || !S) return;
+        const out = R.nextWork();
+        if (!out.ok) { triSay(out.why); return; }
+        drawer(`好，${R.workName()}。先寫歌。`);
+    }
     function makeMain() {
         const R = S.R, st = R.get(), sv = S.five && S.five.saved;
         if (!sv) return;
+        if (R.workOfSong && R.workOfSong(sv.id)) { triSay('這首發過了。新的一張要用新歌。'); return; }
         st.demo.song = sv; st.demo.grade = sv.grade;
         if (st.demo.finished) R.finalizeDemo(mainVer(sv)); else R.save();
         dormSong('main', sv);
@@ -2793,6 +2809,7 @@
             case 'pcdoll': cardDoll(); break;
             case 'pcnote': cardNote(); break;
             case 'press': openCd(); break;
+            case 'nextwork': nextWork(); break;
             case 'board': boardShare(); break;
             case 'toss': toss(); break;
             case 'close': close(); break;
