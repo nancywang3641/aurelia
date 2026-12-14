@@ -1291,6 +1291,12 @@
 .rawa-pl-hints button i { font-size: 13px; }
 .rawa-pl-hints button.is-on { border-color: #8e2c40; background: #8e2c40; color: #fff; }
 .rawa-pl-hints button.is-rest.is-on { border-color: #2e6a60; background: #2e6a60; }
+.rawa-pl-hints button > b { font-family: var(--rawa-serif); font-size: 13px; font-weight: 700; line-height: 1.1; color: #4a2f3a; }   /* 現在幾分 */
+.rawa-pl-hints button.is-rest > b { font-family: inherit; font-size: 10.5px; font-weight: 400; color: #8a7480; }
+.rawa-pl-hints button.is-weak > b { color: #b23a50; }
+.rawa-pl-hints button.is-weak:not(.is-on) { border-color: #e2a3ae; }   /* 三項裡最弱的那項 */
+.rawa-pl-hints button.is-max:not(.is-on) { opacity: .55; }   /* 練到頂：提醒了也會改練別的 */
+.rawa-pl-hints button.is-on > b { color: #fff; }
 /* 右：這週的工作 */
 .rawa-pl-jobs { display: flex; flex-direction: column; max-height: 262px; overflow-y: auto; border-top: 1px solid #ddc9b6; }
 .rawa-pl-job { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; border-bottom: 1px solid #ddc9b6; }

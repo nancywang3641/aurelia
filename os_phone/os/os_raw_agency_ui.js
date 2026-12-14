@@ -1495,9 +1495,14 @@
         // 左邊：每人一句提醒
         const mems = st.members.map(m => {
             const h = ui.hints[m.id] || '';
+            // 唱跳魅三顆鈕直接寫現在幾分（挑提醒要看得到誰哪項弱）：最低那項標出來；練到頂的那項提醒了也不會練（規則層 hint 跳過 STAT_TOP）
+            const sv = ['vocal', 'dance', 'charm'].map(k => m[k] || 0), lo = Math.min(...sv);
+            const val = (k) => k === 'rest' ? `<b>體${m.sta}</b>` : `<b>${(m[k] || 0) >= r.STAT_TOP ? '頂' : m[k] || 0}</b>`;
+            const cls = (k) => k === 'rest' ? ' is-rest' : (m[k] || 0) >= r.STAT_TOP ? ' is-max' : (m[k] || 0) === lo ? ' is-weak' : '';
+            const tip = (k, n) => k === 'rest' ? `提醒${m.name}多休息（體力 ${m.sta}）` : (m[k] || 0) >= r.STAT_TOP ? `${m.name}的${n}已經練到頂，提醒了也會改練別的` : `提醒${m.name}加強${n}（現在 ${m[k] || 0}${(m[k] || 0) === lo ? '，三項裡最弱' : ''}）`;
             return `<div class="rawa-pl-mem">${plFace(m, 'tabindex="-1" disabled')}
 <span class="rawa-pl-mn"><b>${esc(m.name)}</b><small><i class="${m.sta < 30 ? 'is-low' : ''}">體力 ${m.sta}</i>・信任 ${m.trust != null ? m.trust : 60}</small></span>
-<span class="rawa-pl-hints">${PL_HINT.map(([k, n, ic]) => `<button type="button" class="${h === k ? 'is-on' : ''}${k === 'rest' ? ' is-rest' : ''}" data-hint="${esc(m.id)}" data-k="${k}" aria-pressed="${h === k}" title="提醒${esc(m.name)}${k === 'rest' ? '多休息' : '加強' + n}">${fa(ic)}<span>${n}</span></button>`).join('')}</span></div>`;
+<span class="rawa-pl-hints">${PL_HINT.map(([k, n, ic]) => `<button type="button" class="${h === k ? 'is-on' : ''}${cls(k)}" data-hint="${esc(m.id)}" data-k="${k}" aria-pressed="${h === k}" title="${esc(tip(k, n))}">${fa(ic)}<span>${n}</span>${val(k)}</button>`).join('')}</span></div>`;
         }).join('');
         // 右邊：工作
         const jobHtml = jobs.map(j => {
