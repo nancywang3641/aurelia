@@ -1527,7 +1527,7 @@
             if (_lpSuppressClick) { _lpSuppressClick = false; return; }   // 長按剛開過選單→吃掉這次 click
             // 點到對話立繪（人）不算點空地：立繪在這層底下點不到，照位置判斷
             const tp = document.querySelector('.lobby-left .lstage-talk-portrait:not(.is-out)');
-            if (tp) { const q = tp.getBoundingClientRect(); if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) return; }
+            if (tp && _portraitHit(tp, e.clientX, e.clientY)) return;
             if (S.talkTarget) { endTalk(); return; }
             hideDialog();   // 點空地=收起跟瀅瀅的對話框
             const r = S.world.getBoundingClientRect();
@@ -2862,6 +2862,7 @@
             p.removeEventListener('load', go);
             if (!p.isConnected) return;
             p.classList.remove('is-pin-wait');
+            if (!left.querySelector(DOCK_WINS)) return;   // 一般對話直接出現；金線只給開著停靠面板（世界門、書咖櫃檯這類）時
             try { p.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: PIN_MS, easing: PIN_EASE }); } catch (e) { return; }
             // 金線：跟立繪同寬多一點，從圖底跑到圖頂（被 .lobby-left 裁掉的那段本來就看不到）
             const L = left.getBoundingClientRect(), R = p.getBoundingClientRect();
@@ -2884,6 +2885,7 @@
     function _portraitOut(p, ms) {
         if (!p || p.classList.contains('is-out')) return;
         if (_orbStill() || !p.animate || !p.isConnected) { p.remove(); return; }
+        if (!p.classList.contains('is-docked') && !p.parentNode.querySelector(DOCK_WINS)) { p.remove(); return; }   // 一般對話直接收
         const left = p.parentNode, L = left.getBoundingClientRect(), R = p.getBoundingClientRect();
         if (!R.width || !R.height) { p.remove(); return; }
         p.classList.add('is-out');
@@ -2932,6 +2934,9 @@
                 let l = W, r = -1;
                 for (let x = 0; x < W; x++) for (let y = 0; y < H; y += 2) if (d[(y * W + x) * 4 + 3] > 24) { if (x < l) l = x; if (x > r) r = x; break; }
                 if (r >= l) box = { l: l / W, r: (r + 1) / W };
+                const m = new Uint8Array(W * H);   // 點人判斷用：哪幾格真的有畫東西
+                for (let k = 0; k < W * H; k++) m[k] = d[k * 4 + 3] > 24 ? 1 : 0;
+                box.m = m; box.W = W; box.H = H;
             } catch (e) {}
             _alphaBoxes.set(src, box);
             if (document.querySelector('.lobby-left .lstage-talk-portrait.is-docked')) _dockPortrait();
@@ -2939,6 +2944,27 @@
         im.onerror = () => _alphaBoxes.set(src, { l: 0, r: 1 });
         im.src = src;
         return null;
+    }
+    // 點到的是不是立繪上真的有人的地方：照圖的透明度量（周圍放寬約 3% 圖寬），點在人旁邊的透明空白＝點空地。
+    //   還沒量好或量不了（跨網域被擋）：只認圖裡有畫東西的左右範圍，再不行才整個框都算
+    function _portraitHit(p, x, y) {
+        const R = p.getBoundingClientRect();
+        if (x < R.left || x > R.right || y < R.top || y > R.bottom) return false;
+        const nw = p.naturalWidth, nh = p.naturalHeight;
+        if (!nw || !nh) return true;
+        const k = Math.min(R.width / nw, R.height / nh), cw = nw * k, ch = nh * k;
+        const pos = getComputedStyle(p).objectPosition.split(' ');
+        const off = (v, free) => /%$/.test(v) ? free * parseFloat(v) / 100 : (parseFloat(v) || 0);
+        const cx = R.left + off(pos[0] || '50%', R.width - cw), cy = R.top + off(pos[1] || '50%', R.height - ch);
+        const u = (x - cx) / cw, v = (y - cy) / ch;
+        if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+        const box = _alphaBox(p.currentSrc || p.src);
+        if (!box) return true;
+        if (!box.m) return u >= box.l && u <= box.r;
+        const gx = Math.floor(u * box.W), gy = Math.floor(v * box.H), pad = 3;
+        for (let yy = Math.max(0, gy - pad); yy <= Math.min(box.H - 1, gy + pad); yy++)
+            for (let xx = Math.max(0, gx - pad); xx <= Math.min(box.W - 1, gx + pad); xx++) if (box.m[yy * box.W + xx]) return true;
+        return false;
     }
     function _dockPortrait() {
         const left = document.querySelector('.lobby-left');
