@@ -174,7 +174,7 @@
             const appRef = "(window.parent.wbApp || window.wbApp)";
             const clickAttr = isDetail ? '' : `onclick="${appRef}.openDetail('${post.id}')"`;
             const cardClass = isDetail ? 'wb-detail-card' : 'wb-card';
-            const deleteBtn = (post.isMe) ? `<span style="color:#576b95; font-size:12px; margin-left:auto; cursor:pointer;" onclick="event.stopPropagation(); ${appRef}.deletePost('${post.id}')">删除</span>` : '';
+            const deleteBtn = (post.isMe) ? `<span style="color:#2f5fc4; font-size:12px; margin-left:auto; cursor:pointer;" onclick="event.stopPropagation(); ${appRef}.deletePost('${post.id}')">删除</span>` : '';
 
             return `
                 <div class="${cardClass}" ${clickAttr}>
@@ -238,7 +238,7 @@
 
                     // 🔥 [全開刪除權限] 所有評論都可以刪除
                     const delHtml = `<span class="wb-cmt-del" onclick="${appRef}.deleteComment('${post.id}', ${index})">删除</span>`;
-                    const highlightStyle = isMyComment ? 'color:#ff8200;' : '';
+                    const highlightStyle = isMyComment ? 'color:#2f5fc4;' : '';
 
                     // 回覆按鈕：點擊後在輸入框填入 "回覆 名字: "
                     //   名字是模型寫的：以前只轉了單引號，一個雙引號就把 onclick 截斷、後面接什麼都會跑。照 JS 字串＋屬性兩層轉
@@ -269,7 +269,7 @@
                 <div class="wb-detail-page">
                     <div class="wb-header">
                         <div class="wb-header-btn" onclick="${appRef}.closeDetail()"><i class="fa-solid fa-chevron-left"></i></div>
-                        <div class="wb-header-title">微博正文</div>
+                        <div class="wb-header-title">貼文</div>
                     </div>
                     <div class="wb-detail-content">
                         ${this.renderCard(post, true)}
@@ -325,19 +325,19 @@
             const avatarStyle = account.avatar ? `background-image: url('${_cssUrl(account.avatar)}')` : `background-image: url('${_cssUrl(this.getAvatar(account.weiboNickname))}')`;
             const appRef = "(window.parent.wbApp || window.wbApp)";
 
-            const pageBg      = isDark ? '#111'     : '#fff';
-            const cardBg      = isDark ? '#1c1c1e'  : '#fff';
-            const borderColor = isDark ? '#2a2a2a'  : '#f0f0f0';
-            const textColor   = isDark ? '#f0f0f0'  : '#333';
+            const pageBg      = isDark ? '#0b1328'     : '#fff';
+            const cardBg      = isDark ? '#121d3a'  : '#fff';
+            const borderColor = isDark ? '#22305a'  : '#f0f0f0';
+            const textColor   = isDark ? '#f0f0f0'  : '#23315e';
             const subColor    = isDark ? '#666'     : '#999';
             const shadowStyle = isDark ? ''         : 'box-shadow: 0 2px 10px rgba(0,0,0,0.05);';
             const verColor    = isDark ? '#444'     : '#ccc';
             const darkBadge   = isDark
-                ? '<span style="background:#ff8200; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px;">已開啟</span>'
+                ? '<span style="background:#2f5fc4; color:#fff; font-size:11px; padding:2px 8px; border-radius:10px;">已開啟</span>'
                 : '<span style="background:#ddd; color:#999; font-size:11px; padding:2px 8px; border-radius:10px;">已關閉</span>';
 
             return `<div style="background: ${pageBg}; height: 100%; overflow-y: auto;">
-                    <div style="background: linear-gradient(to bottom, #ffae00, #ff8200); padding: 40px 20px 20px 20px; color: #fff; display:flex; flex-direction:column; align-items:center;">
+                    <div style="background: linear-gradient(to bottom, #5f84c4, #2f5fc4); padding: 40px 20px 20px 20px; color: #fff; display:flex; flex-direction:column; align-items:center;">
                         <div style="width: 70px; height: 70px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.5); ${avatarStyle}; background-size: cover; margin-bottom: 10px; background-color:#fff;"></div>
                         <div style="font-size: 18px; font-weight: bold; margin-bottom: 5px;">${_esc(account.weiboNickname)}</div>
                         <div style="font-size: 12px; opacity: 0.9; margin-bottom: 5px;">真名：${_esc(account.realName)}</div>
@@ -345,7 +345,7 @@
                         <div style="display:flex; gap: 30px; font-size: 13px; text-align:center;">
                             <div><div style="font-weight:bold; font-size:16px;">${(win.wbApp && win.wbApp.followList) ? win.wbApp.followList().length : account.following}</div><div>關注</div></div>
                             <div><div style="font-weight:bold; font-size:16px;">${account.followers}</div><div>粉絲</div></div>
-                            <div><div style="font-weight:bold; font-size:16px;">${account.posts}</div><div>微博</div></div>
+                            <div><div style="font-weight:bold; font-size:16px;">${account.posts}</div><div>貼文</div></div>
                         </div>
                     </div>
                     <div style="padding: 10px;">
@@ -354,7 +354,7 @@
                             <div class="wb-cell" onclick="${appRef}.editNickname()" style="padding: 15px; border-bottom: 1px solid ${borderColor}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;"><div style="display:flex; align-items:center; gap:10px;"><i class="wb-cell-icon fa-solid fa-tag"></i><span style="font-size:14px; font-weight:500; color:${textColor};">編輯暱稱</span></div><span style="color:${subColor};">›</span></div>
                             <div class="wb-cell" onclick="${appRef}.editBio()" style="padding: 15px; border-bottom: 1px solid ${borderColor}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;"><div style="display:flex; align-items:center; gap:10px;"><i class="wb-cell-icon fa-solid fa-pen-to-square"></i><span style="font-size:14px; font-weight:500; color:${textColor};">編輯個性簽名</span></div><span style="color:${subColor};">›</span></div>
                             <div class="wb-cell" onclick="${appRef}.toggleDarkMode()" style="padding: 15px; border-bottom: 1px solid ${borderColor}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;"><div style="display:flex; align-items:center; gap:10px;"><i class="wb-cell-icon fa-solid fa-moon"></i><span style="font-size:14px; font-weight:500; color:${textColor};">黑夜模式</span></div>${darkBadge}</div>
-                            <div class="wb-cell" onclick="${appRef}.clearAllData()" style="padding: 15px; border-top: 1px solid ${borderColor}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;"><div style="display:flex; align-items:center; gap:10px;"><i class="wb-cell-icon fa-solid fa-trash"></i><span style="font-size:14px; font-weight:500; color:#ff4444;">清空所有微博</span></div></div>
+                            <div class="wb-cell" onclick="${appRef}.clearAllData()" style="padding: 15px; border-top: 1px solid ${borderColor}; display:flex; justify-content:space-between; align-items:center; cursor:pointer;"><div style="display:flex; align-items:center; gap:10px;"><i class="wb-cell-icon fa-solid fa-trash"></i><span style="font-size:14px; font-weight:500; color:#ff4444;">清空所有貼文</span></div></div>
                         </div>
                         <div style="margin-top:20px; text-align:center; color:${verColor}; font-size:12px;">PhoneOS Weibo V3.7</div>
                     </div>
@@ -385,7 +385,7 @@
                 <div class="wb-shell${isDark ? ' wb-dark' : ''}">
                     <div class="wb-header">
                         <div class="wb-header-btn" onclick="(window.parent.PhoneSystem || window.PhoneSystem).goHome()"><i class="fa-solid fa-chevron-left"></i></div>
-                        <div class="wb-header-title">微博</div>
+                        <div class="wb-header-title wb-orbit-mark">Orbit<span>軌道</span></div>
                         <div class="wb-header-btn wb-header-btn--right${isLoading ? ' wb-spinning' : ''}" onclick="${appRef}.triggerPost()"><i class="fa-solid fa-rotate"></i></div>
                     </div>
                     <div class="wb-content" id="wb-feed">${contentArea}</div>

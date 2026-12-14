@@ -426,7 +426,7 @@
    🚨 只有「自己不吃 --os-page-bg」的 app 需要列在這裡：聊天 app 有自己那組顏色，微博是世界裡的
       一支 app、一律白底。其他 app 本來就吃 --os-page-bg，上面那行就對了。 */
 .aps-app[data-open="wx"] { background: var(--wx-page, #ededed); }
-.aps-app[data-open="wb"] { background: #ffffff; }
+.aps-app[data-open="wb"] { background: #eef2fa; }
 /* 📶 狀態列（09-27 改成預設、不再列清單）：
    以前是每個 app 的標頭自己往上長 40px 墊到狀態列底下，靠下面那張清單一個一個登記——
    新開的窗口、面板裡的子頁一漏登記就跟狀態列疊在一起，每開一個新窗口都要重調一次。

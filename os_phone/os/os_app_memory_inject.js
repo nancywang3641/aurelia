@@ -98,7 +98,7 @@
         // 分享卡片：聊天室裡畫成卡片，交給劇情的要講人話
         text = String(text == null ? '' : text)
             .replace(/\[\s*AppShare\s*[:：]\s*([^|\]]*)\|([^|\]]*)\|?([^\]]*)\]/gi, function (_, src, t, x) { return '（分享了「' + src.trim() + '」上的一則：' + t.trim() + (x.trim() ? '——' + x.trim() : '') + '）'; })
-            .replace(/\[\s*WbShare\s*[:：]\s*([^|\]]*)\|([^\]]*)\]/gi, function (_, au, x) { return '（分享了 @' + au.trim() + ' 的微博：' + x.trim() + '）'; });
+            .replace(/\[\s*WbShare\s*[:：]\s*([^|\]]*)\|([^\]]*)\]/gi, function (_, au, x) { return '（分享了 @' + au.trim() + ' 的 Orbit 貼文：' + x.trim() + '）'; });
         return `・${who}：${_cut(text)}`;
     }
     // 🚨 先挑出「手機上發生的」再取最後幾條。以前反過來（先取最後 6 條再濾）：
@@ -171,7 +171,7 @@
         for (let i = 0; i < recent.length; i++) {
             const p = recent[i];
             const c = _cut(p.content);
-            if (c) out.push(`・發了微薄：${c}`);
+            if (c) out.push(`・發了 Orbit 貼文：${c}`);
             if (Array.isArray(p.comments) && p.comments.length) {
                 p.comments.filter(function (cm) {
                     return !(before && myWb && cm && typeof cm === 'object' && cm.author === myWb && cm.time > before);
@@ -270,7 +270,7 @@
             if (!present.length) return '';
 
             const userName = _userName();
-            let block = `<手機記憶 規則="下列是更早以前角色在手機 app（微信/微薄/電話等）上跟${userName}的互動，都已經發生過、劇情也已經接過了。寫作時記得並延續，別當沒發生；但不是現在正在發生的事，不要再回應一次，也不要照抄這個格式。">`;
+            let block = `<手機記憶 規則="下列是更早以前角色在手機 app（聊天/Orbit/電話等）上跟${userName}的互動，都已經發生過、劇情也已經接過了。寫作時記得並延續，別當沒發生；但不是現在正在發生的事，不要再回應一次，也不要照抄這個格式。">`;
             let any = false;
             for (let i = 0; i < present.length; i++) {
                 const name = present[i];
@@ -372,20 +372,20 @@
             if (!p || (p.tavernChatId != null && p.tavernChatId !== cid && p.tavernChatId !== win.OS_DB.LOBBY_ID)) return;
             if (p.isMe && p.timestamp > from) {
                 const t = _cut(p.content) + _wbMedia(p.media);
-                if (t) evs.push({ at: p.timestamp, line: '・' + me + '發了一則微博：' + t });
+                if (t) evs.push({ at: p.timestamp, line: '・' + me + '發了一則 Orbit 貼文：' + t });
             }
             (Array.isArray(p.comments) ? p.comments : []).forEach(function (cm) {
                 if (!cm || typeof cm !== 'object' || !(cm.time > from)) return;
                 const txt = _cut(cm.content);
                 if (!txt) return;
                 const mine = !!myWb && cm.author === myWb;
-                if (mine) evs.push({ at: cm.time, line: '・' + me + '在' + (p.isMe ? '自己' : ((p.user || '別人') + '的')) + '微博底下留言：' + txt });
-                else if (p.isMe) evs.push({ at: cm.time, line: '・' + (cm.author || '有人') + '在' + me + '的微博底下留言：' + txt });
+                if (mine) evs.push({ at: cm.time, line: '・' + me + '在' + (p.isMe ? '自己' : ((p.user || '別人') + '的')) + ' Orbit 貼文底下留言：' + txt });
+                else if (p.isMe) evs.push({ at: cm.time, line: '・' + (cm.author || '有人') + '在' + me + '的 Orbit 貼文底下留言：' + txt });
             });
         });
         if (!evs.length) return [];
         evs.sort(function (a, b) { return a.at - b.at; });
-        return [{ name: '微博', last: evs[evs.length - 1].at, lines: evs.map(function (e) { return e.line; }) }];
+        return [{ name: 'Orbit', last: evs[evs.length - 1].at, lines: evs.map(function (e) { return e.line; }) }];
     }
 
     // 事件簿的創作室 app 來源：開了「記憶回傳酒館」的 app，有新東西才送一次

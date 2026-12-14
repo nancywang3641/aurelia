@@ -4845,7 +4845,7 @@
                 timestamp: Date.now()
             });
             GLOBAL_CHATS[chatId].lastTime = '剛剛';
-            GLOBAL_CHATS[chatId].lastPreview = `[微博] @${post.user}`;
+            GLOBAL_CHATS[chatId].lastPreview = `[Orbit] @${post.user}`;
 
             if (win.WX_DB && typeof win.WX_DB.saveApiChat === 'function') {
                 await win.WX_DB.saveApiChat(chatId, GLOBAL_CHATS[chatId]);

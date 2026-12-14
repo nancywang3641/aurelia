@@ -756,7 +756,7 @@
                'os_persona_current', 'vn_current_world_id', 'vn_story_index', 'os_vn_gen_presets', 'vn_free_history',
                'aurelia_greet_replace_rules', 'aurelia_map_theater_log'],
           prefixes: ['vn_charvoices::', 'vn_theme_css::', 'vn_free_mode_', 'vn_expr_side_', 'vn_expr_px_', 'sp_director_focus::'] },
-        { k: 'phone', label: '手機 app（聊天、微博、各 app 的資料、收藏的語音）', stores: ['api_chats', 'wb_posts', 'phone_apps', 'app_memory', 'app_data'],
+        { k: 'phone', label: '手機 app（聊天、Orbit、各 app 的資料、收藏的語音）', stores: ['api_chats', 'wb_posts', 'phone_apps', 'app_memory', 'app_data'],
           ls: ['aurelia_phone_apps', 'aurelia_phone_layout', 'aurelia_phone_theme', 'aurelia_phone_user_themes', 'aurelia_widgets', 'aurelia_widget_cfg',
                'os_unified_contacts', 'wx_custom_contacts_v1', 'wx_contact_tags', 'wx_user_profile', 'wx_room_fix', 'wx_room_id_remap',
                'wx_story_money_done', 'wx_bubble_gallery', 'os_sticker_libs', 'wb_accounts', 'wb_user_profile', 'wb_unfollowed',

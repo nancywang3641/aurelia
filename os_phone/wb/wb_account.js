@@ -141,7 +141,7 @@
         },
 
         saveAllAccounts: function(accounts) {
-            return win.AUI.lsSet('wb_accounts', JSON.stringify(accounts), '微博帳號');
+            return win.AUI.lsSet('wb_accounts', JSON.stringify(accounts), 'Orbit 帳號');
         },
 
         getDefaultAccount: function() {

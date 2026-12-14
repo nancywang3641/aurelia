@@ -581,7 +581,7 @@
 
             /* ========== 微博分享卡片 ========== */
             .wx-wb-share-card { width: 210px; background: var(--wx-surface); color: var(--wx-ink-2); border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid var(--wx-line); }
-            .wx-wb-share-top { background: #ff8200; padding: 6px 10px; display: flex; align-items: center; }
+            .wx-wb-share-top { background: #2f5fc4; padding: 6px 10px; display: flex; align-items: center; }
             .wx-wb-share-logo { color: var(--wx-on-accent); font-size: 11px; font-weight: bold; background: rgba(0,0,0,0.15); padding: 1px 6px; border-radius: 3px; letter-spacing: 1px; }
             .wx-wb-share-body { padding: 8px 10px 10px; }
             .wx-wb-share-author { font-size: 12px; color: var(--wx-link); font-weight: 500; margin-bottom: 4px; }

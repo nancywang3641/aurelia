@@ -266,7 +266,7 @@
         },
 
         deletePost: async function(postId) {
-            if (!(await this._ask('刪除這條微博？', '刪除'))) return;
+            if (!(await this._ask('刪除這則貼文？', '刪除'))) return;
             GLOBAL_POSTS = GLOBAL_POSTS.filter(p => p.id !== postId);
             await win.OS_DB.deleteWbPost(postId);
             if (CURRENT_OPEN_POST_ID === postId) {
@@ -280,7 +280,7 @@
             // 只清這個故事的（別本故事的、常駐角色發的都不動）
             const mine = _posts().filter(p => !(win.OS_DB && p.tavernChatId === win.OS_DB.LOBBY_ID));
             const n = mine.length;
-            if (!(await this._ask(`清空這個故事的 ${n} 條微博？刪了就回不來。`, '清空'))) return;
+            if (!(await this._ask(`清空這個故事的 ${n} 則貼文？刪了就回不來。`, '清空'))) return;
             for (const p of mine) { try { await win.OS_DB.deleteWbPost(p.id); } catch (e) {} }
             const gone = new Set(mine.map(p => p.id));
             GLOBAL_POSTS = GLOBAL_POSTS.filter(p => !gone.has(p.id));
@@ -306,7 +306,7 @@
             const wbAccount = win.WB_ACCOUNT || window.WB_ACCOUNT;
             if (!wbAccount) return;
             const account = wbAccount.getCurrentAccount();
-            const newName = await this._prompt('微博暱稱', account.weiboNickname || '', '想叫什麼');
+            const newName = await this._prompt('Orbit 暱稱', account.weiboNickname || '', '想叫什麼');
 
             if (newName !== null && newName.trim() !== '') {
                 if (wbAccount.updateCurrentNickname(newName.trim())) this._showToast(`暱稱改成 ${newName.trim()}`);   // 沒存成就不報
@@ -316,7 +316,7 @@
 
         toggleDarkMode: function() {
             DARK_MODE = !DARK_MODE;
-            win.AUI.lsSet('wb_dark_mode', DARK_MODE ? 'true' : 'false', '微博的深色模式');
+            win.AUI.lsSet('wb_dark_mode', DARK_MODE ? 'true' : 'false', 'Orbit 的深色模式');
             this.render();
         },
 
@@ -436,17 +436,17 @@
             }
 
             const isDark = DARK_MODE;
-            const bg     = isDark ? '#1c1c1e' : '#fff';
-            const border = isDark ? '#2a2a2a' : '#f0f0f0';
-            const textC  = isDark ? '#f0f0f0' : '#333';
+            const bg     = isDark ? '#121d3a' : '#fff';
+            const border = isDark ? '#22305a' : '#f0f0f0';
+            const textC  = isDark ? '#f0f0f0' : '#23315e';
             const subC   = isDark ? '#888'    : '#999';
 
             // 預覽文字：作者、正文是模型寫的。名字當純文字；正文跟卡片上同一套（照格式顯示、會跑的拿掉）
             const preview = (post.content || '').replace(/\n/g, ' ').substring(0, 40);
             const _A = win.AUI || window.AUI;
             const previewSafe = (_A && _A.safeHtml) ? _A.safeHtml(preview) : _esc(preview);
-            const previewHtml = `<div style="background:${isDark?'#252525':'#f8f8f8'}; border-radius:8px; padding:10px 12px; margin:12px 15px 0; font-size:13px; color:${subC}; border-left:3px solid #ff8200;">
-                <span style="color:#ff8200; font-weight:bold;">@${_esc(post.user)}</span>
+            const previewHtml = `<div style="background:${isDark?'#1a2748':'#f8f8f8'}; border-radius:8px; padding:10px 12px; margin:12px 15px 0; font-size:13px; color:${subC}; border-left:3px solid #2f5fc4;">
+                <span style="color:#2f5fc4; font-weight:bold;">@${_esc(post.user)}</span>
                 <span style="margin-left:6px;">${previewSafe}${post.content && post.content.length > 40 ? '…' : ''}</span>
             </div>`;
 
@@ -960,7 +960,7 @@
         install: async function() {
             if (win.PhoneSystem) {
                 await win.wbApp.init();
-                win.PhoneSystem.install('微博', '<i class="fa-solid fa-eye"></i>', '#ff8200', (c) => {
+                win.PhoneSystem.install('微博', '<i class="fa-solid fa-satellite"></i>', '#2f5fc4', (c) => {
                     APP_CONTAINER = c;
                     // 每次打開微博都照現在的帳號整頁重畫，「我」頁的暱稱、頭像就是最新的，不用另外輪詢人設換了沒
                     //   （OS_USER 沒有 getHash 這種東西，以前那支每秒輪詢的計時器其實什麼都沒做）

@@ -859,7 +859,7 @@
                 const author = (parts[0] || '').trim();
                 const text   = (parts[1] || '').trim();
                 const short  = text.length > 60 ? text.substring(0, 60) + '…' : text;
-                return `<div class="wx-wb-share-card"><div class="wx-wb-share-top"><span class="wx-wb-share-logo">微博</span><span style="font-size:11px; opacity:0.8; margin-left:4px;">分享</span></div><div class="wx-wb-share-body"><div class="wx-wb-share-author">@${_attr(author)}</div><div class="wx-wb-share-text">${short ? _attr(short) : '（查看原貼）'}</div></div></div>`;
+                return `<div class="wx-wb-share-card"><div class="wx-wb-share-top"><span class="wx-wb-share-logo">Orbit</span><span style="font-size:11px; opacity:0.8; margin-left:4px;">分享</span></div><div class="wx-wb-share-body"><div class="wx-wb-share-author">@${_attr(author)}</div><div class="wx-wb-share-text">${short ? _attr(short) : '（查看原貼）'}</div></div></div>`;
             });
             _rep(tagRe(MSG_TAG.APPSHARE), (match, _tag, content) => {
                 const esc = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');

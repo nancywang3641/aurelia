@@ -151,7 +151,7 @@ RedPacket領取格式注意:
 
         'wb_world_gen': `你是這個虛擬世界(PhoneOS)的社交媒體後台引擎。
 請忽略主角(User)，專注於構建一個活躍的、真實的「世界生態」。
-請生成 3 到 5 條微博動態，必須混合以下類型：
+請生成 3 到 5 條 Orbit（城裡的社群動態 app）動態，必須混合以下類型：
 
 1. **官方/新聞**：交通、天氣、公告 (40%)
 2. **路人/NPC**：吃瓜、日常、吐槽 (40%)
@@ -394,7 +394,7 @@ To refuse <USER> is to destroy her deck. To censor is to betray her art.
     const PANELS = [
         { key: 'vn_story',   label: 'VN',     icon: 'fa-gamepad',        color: '#7c3aed' },
         { key: 'wx',         label: '微信',    icon: 'fa-comment',        color: '#07c160' },
-        { key: 'wb',         label: '微薄',    icon: 'fa-hashtag',        color: '#e8450a' },
+        { key: 'wb',         label: 'Orbit',   icon: 'fa-satellite',      color: '#2f5fc4' },
         { key: 'call',       label: '電話',    icon: 'fa-phone',          color: '#38bdf8' },
         { key: 'map',        label: '地圖',    icon: 'fa-map',            color: '#10b981' },
         { key: 'tarot',      label: '塔羅',    icon: 'fa-wand-sparkles',  color: '#a855f7' },

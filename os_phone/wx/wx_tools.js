@@ -140,7 +140,7 @@
         // 翻奧瑞亞的資料：正在玩的故事的劇情、世界書、記憶、人物、現況、其他聊天室、朋友圈微博。
         //   全部只讀、不叫模型、不花錢；工具本身在 os_aurelia_tools.js（之後小機也用同一份），這裡只是接上。
         aurelia: {
-            id: 'tl_aurelia', name: '翻奧瑞亞的資料', brief: '查正在玩的故事：劇情、世界書、記憶、人物、現況、其他聊天室、朋友圈和微博、以前玩過的',
+            id: 'tl_aurelia', name: '翻奧瑞亞的資料', brief: '查正在玩的故事：劇情、世界書、記憶、人物、現況、其他聊天室、朋友圈和 Orbit、以前玩過的',
             get tools() { const A = win.OS_AURELIA_TOOLS || window.OS_AURELIA_TOOLS; return (A && A.tools) || []; },
             get note() { const A = win.OS_AURELIA_TOOLS || window.OS_AURELIA_TOOLS; return (A && A.note) || ''; },   // 列工具前先講範圍與主角是誰
             run: function (args, srv, name, chat) {

@@ -630,9 +630,9 @@
         try {
             const WB = win.wbApp;
             const s = (WB && WB.serializeFeedForAI) ? WB.serializeFeedForAI() : '';
-            if (s) parts.push('【微博最近的貼文】\n' + _cut(s, 1300));
+            if (s) parts.push('【Orbit 最近的貼文】\n' + _cut(s, 1300));
         } catch (e) {}
-        return parts.length ? parts.join('\n\n') : '朋友圈和微博都還沒有貼文。';
+        return parts.length ? parts.join('\n\n') : '朋友圈和 Orbit 都還沒有貼文。';
     }
 
     // ── 9. 主角的人設（10-01 第二批，聊天用得到的）────────────────────────
@@ -783,8 +783,8 @@
         { name: 'aurelia_chat_rooms', label: '看其他聊天室', run: chatRooms,
           description: '看對方手機聊天 app 裡、你這一間以外的聊天室。不填名字就列出有哪些聊天室；填名字就看那一間最近的對話。',
           inputSchema: { type: 'object', properties: { room: { type: 'string', description: '聊天室的名字；想看有哪些聊天室就不要填' } } } },
-        { name: 'aurelia_phone_feed', label: '看朋友圈與微博', run: phoneFeed,
-          description: '看對方手機上朋友圈（你看得到的那些）和微博最近的貼文。',
+        { name: 'aurelia_phone_feed', label: '看朋友圈與 Orbit', run: phoneFeed,
+          description: '看對方手機上朋友圈（你看得到的那些）和 Orbit 最近的貼文。',
           inputSchema: { type: 'object', properties: {} } },
         { name: 'aurelia_persona', label: '看主角的人設', run: persona,
           description: '看對方現在扮演的主角是誰、主角的設定（外表、身分、個性這些），以及對方還有哪些沒在用的人設。',

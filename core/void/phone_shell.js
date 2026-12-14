@@ -40,7 +40,7 @@
     //       'over' = 它自己開一個窗蓋在手機上面，手機留在主畫面不動（設置）
     const APPS = [
         { id: 'wx',     name: '微信', icon: 'fa-comment',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微信'], '微信')(c); } },
-        { id: 'wb',     name: '微薄', icon: 'fa-eye',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微博'], '微薄')(c); } },
+        { id: 'wb',     name: 'Orbit', icon: 'fa-satellite',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微博'], 'Orbit')(c); } },
         { id: 'cal',    name: '日曆', icon: 'fa-calendar-days',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['日曆'], '日曆')(c); } },
         // 🔮 塔羅已搬進廣場的占卜小屋（快轉地圖→占卜小屋→點紫薇→占卜）；手機不再重複開一個門。
         //    PWA 獨立版還是走手機那條（那邊沒有廣場），見 index.js / index.html 的 PhoneSystem.install。

@@ -1163,7 +1163,7 @@
 
             // 二、有 chatId 欄位 → cursor 批量刪（用 id 變體集合比對）
             await _safe('微信/電話', () => _purge(STORE_NAME_CHATS, v => v && v.data && _inSet(v.data.tavernChatId)));
-            await _safe('微博', () => _purge(STORE_NAME_WB, v => v && _inSet(v.tavernChatId)));
+            await _safe('Orbit', () => _purge(STORE_NAME_WB, v => v && _inSet(v.tavernChatId)));
             await _safe('大廳總結索引', () => _purge(STORE_NAME_LOBBY_SUM_IDX, v => v && _inSet(v.chatId)));
             // app_data：id = appId::chat:<chatId>::key → 綁這個聊天的整批刪（創作室面板、主角狀態、世界門等都在這）
             await _safe('app資料', () => _purge(STORE_NAME_APP_DATA, v => { const p = String(v && v.id || '').split('::'); return p.length >= 3 && p[1].indexOf('chat:') === 0 && _inSet(p[1].slice(5)); }));
