@@ -1491,6 +1491,11 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         #vn-end-side .vne-chg { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(212,175,55,0.1); font-size: 14px; }
         #vn-end-side .vne-chg-k { flex: 1; min-width: 0; color: #a8a08a; font-size: 13px; overflow-wrap: anywhere; }
         #vn-end-side .vne-chg-v { flex: none; max-width: 55%; text-align: right; overflow-wrap: anywhere; }
+        /* 一次好幾樣的欄位：名字一行、底下一顆一顆標籤（同狀態面板 .sth-tag 的長相） */
+        #vn-end-side .vne-chg.is-list { flex-direction: column; align-items: stretch; gap: 6px; }
+        #vn-end-side .vne-chg.is-list .vne-chg-v { max-width: none; text-align: left; }
+        #vn-end-side .vne-chg-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+        #vn-end-side .vne-chg-tag { padding: 3px 9px; border: 1px solid rgba(212,175,55,.26); background: rgba(212,175,55,.05); font-size: 12.5px; line-height: 1.4; }
         #vn-end-side .vne-jr { padding: 10px 0; border-bottom: 1px solid rgba(212,175,55,0.1); }
         #vn-end-side .vne-jr-d { font-size: 12px; color: #a8a08a; letter-spacing: 0.12em; }
         #vn-end-side .vne-jr-t { margin-top: 4px; font-size: 14px; line-height: 1.8; color: #ddd3bb; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -3165,13 +3170,9 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 #vn-log-overlay.pxb-noir .vn-log-item { border-radius: 0; border-left: 1px solid var(--pxb-axis); background: rgba(255,255,255,0.025); }
 #vn-log-overlay.pxb-noir .vn-log-item:hover { border-left-color: var(--pxb-lit); background: rgba(244,192,106,0.05); }
 
-/* ── 資料中心「狀態面板」沒煉過面板時：畫狀態檔案「目前狀態」那份（os_avs_state 的 .avs-st-*，原本是亮底）。
-   在這裡把它用的那幾個 --os-* 換成黑金皮的字色和底，結構照原樣；頁面改回自然高讓 #ue-content-area 捲（同煉丹面板那頁的修法） */
+/* ── 資料中心「狀態面板」沒煉過面板時：畫狀態檔案那份黑金狀態面板（.sth，皮在 css/os_avs.css「黑金狀態面板」那段）。
+   這裡只把那一頁改回自然高讓 #ue-content-area 捲（同煉丹面板那頁的修法）、底色交給窗本身（網格透上來） */
 #aurelia-extractor-phone-overlay #tab-pane-aurelia_state_panel.active:has(> .ue-avs-home) { display: block; flex: 0 0 auto; height: auto; }
-#aurelia-extractor-phone-overlay .ue-avs-home { --os-ink: #e8e2d8; --os-ink-rgb: 232, 226, 216; --os-ink-soft: #a8a297; --os-tint-rgb: 14, 13, 11;
-    padding: 34px 0 18px; color: var(--os-ink); font-family: 'Noto Sans TC', sans-serif; }   /* 上面留給右上那顆「本輪更新」（.avs-upd-dock 高 0、浮在上面），別壓到第一張卡的框 */
-#aurelia-extractor-phone-overlay .ue-avs-home .avs-st-section { border-radius: 0; border-color: rgba(212, 175, 55, .26); box-shadow: none; }
-#aurelia-extractor-phone-overlay .ue-avs-home .avs-st-section-hd { color: #d4af37; background: rgba(212, 175, 55, .06); border-bottom-color: rgba(212, 175, 55, .18); letter-spacing: .04em; }
-#aurelia-extractor-phone-overlay .ue-avs-home .avs-st-entity { border-radius: 0; }
-#aurelia-extractor-phone-overlay .ue-avs-home .avs-st-chip { color: #e8d9a8; background: rgba(212, 175, 55, .10); border-color: rgba(212, 175, 55, .3); }
-#aurelia-extractor-phone-overlay .ue-avs-home .avs-st-empty { border-radius: 0; }
+#aurelia-extractor-phone-overlay .ue-avs-home { padding: 6px 0 18px; }
+#aurelia-extractor-phone-overlay .ue-avs-home .sth { background: transparent; }
+#aurelia-extractor-phone-overlay .ue-avs-home .sth:not(.sth-none) { padding: 0; }

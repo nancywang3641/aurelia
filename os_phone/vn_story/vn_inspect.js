@@ -132,6 +132,7 @@
             }
             // 狀態排在選擇後面的第一頁、沒有選擇時預設開它（跟酒館資料中心的「狀態面板」一樣）
             this._addTab(tabBar, contentArea, 'avs',      '狀態',      await this._avsHtml(),       !hasChoices, _dropCards);
+            this._avsHeads(contentArea.querySelector('#tab-pane-avs'));
             // 🎴 卡片自帶的美化面板：一個面板一個分頁、名字取卡片的 <title>（跟酒館資訊中心同一條規則）
             const cards = await this._cardPanels();
             cards.forEach((c, i) => {
@@ -150,7 +151,7 @@
             // AVS_VARS_UPDATED 事件 → 自動刷新狀態 tab
             const _avsRefresh = async () => {
                 const pane = overlay.querySelector('#tab-pane-avs');
-                if (pane) pane.innerHTML = await this._avsHtml();
+                if (pane) { pane.innerHTML = await this._avsHtml(); this._avsHeads(pane); }
             };
             win.removeEventListener('AVS_VARS_UPDATED', this._avsListener);
             this._avsListener = _avsRefresh;
@@ -167,7 +168,7 @@
                     _btn.textContent = '回朔中...';
                     await this._avsReroll();
                     const pane = overlay.querySelector('#tab-pane-avs');
-                    if (pane) pane.innerHTML = await this._avsHtml();
+                    if (pane) { pane.innerHTML = await this._avsHtml(); this._avsHeads(pane); }
                 } else if (_btn && _btn.id === 'avs-copy-extract-btn') {
                     // 匯出全部診斷數據(引擎當前狀態 + 本輪抽取 + 持久化 patches/base) → 貼給工程師查覆蓋根因
                     try {
@@ -365,6 +366,12 @@
                 </div>`;
         },
 
+        // 狀態檔案那份（沒煉過面板時）角色卡上的頭像：放進畫面以後才去找
+        _avsHeads(pane) {
+            const S = win.OS_AVS_STATE;
+            if (pane && S && typeof S.fillHeads === 'function') S.fillHeads(pane);
+        },
+
         async _avsHtml() {
             const _txt = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const storyId = window.VN_Core?._currentStoryId || '';
@@ -424,8 +431,8 @@
                 panelHtml = (win.OS_AVS?.updatesBtnHtml ? win.OS_AVS.updatesBtnHtml() : '') + `<div class="native-render-wrapper">${rendered}</div>`;
             } else if (win.OS_AVS_STATE && typeof win.OS_AVS_STATE.currentHtml === 'function') {
                 // 沒煉過面板（例如用固定預設的狀態檔案）：畫狀態檔案「目前狀態」那份，同一支渲染
-                panelHtml = (win.OS_AVS?.updatesBtnHtml ? win.OS_AVS.updatesBtnHtml() : '')
-                    + '<div class="avs-st ue-avs-home">' + win.OS_AVS_STATE.currentHtml(state, { empty: '還沒有任何狀態紀錄。手環的「狀態檔案」打開「即時記錄」後，劇情推進時會自動記在這裡。' }) + '</div>';
+                panelHtml = '<div class="ue-avs-home">' + win.OS_AVS_STATE.currentHtml(state, { empty: '還沒有任何狀態紀錄。手環的「狀態檔案」打開「即時記錄」後，劇情推進時會自動記在這裡。',
+                    hudRight: win.OS_AVS?.updatesBtnHtml ? win.OS_AVS.updatesBtnHtml() : '' }) + '</div>';
             } else if (entries.length === 0) {
                 panelHtml = `<div style="padding:24px 0;text-align:center;color:#666;font-size:12px;">
                     目前沒有追蹤中的變數<br>

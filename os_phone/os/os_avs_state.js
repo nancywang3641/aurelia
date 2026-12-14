@@ -60,44 +60,124 @@
     // ── 人話版狀態渲染 ───────────────────────────────────────────
     function _isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
     function _scalar(v) { return (v === null || v === undefined || v === '') ? '—' : String(v); }
-    function _icon(k) {
-        if (/系[統统]|時間|时间|場景|场景|地[點点]|世界|環境|环境/.test(k)) return '<i class="fa-solid fa-map"></i>';
-        if (/角色|人物|npc|character/i.test(k)) return '<i class="fa-solid fa-masks-theater"></i>';
-        if (/玩家|主角|自己|player|我/i.test(k)) return '<i class="fa-solid fa-face-smile"></i>';
-        if (/背包|道具|物品|裝備|装备|inventory|item/i.test(k)) return '<i class="fa-solid fa-suitcase"></i>';
-        if (/任務|任务|目標|目标|quest|mission/i.test(k)) return '<i class="fa-solid fa-bullseye"></i>';
-        if (/關係|关系|好感|relation/i.test(k)) return '<i class="fa-solid fa-heart"></i>';
-        return '•';
+    // 黑金狀態面板（12-15）：照資料型態自動排，不認欄位名（別人的變數包也照這套畫）。
+    //   短值（數字、短字串）＝最上面一條 HUD 小格；清單（陣列、或被存成 "[\"a\",\"b\"]" 那種字串）＝一區標籤；
+    //   長字串＝區塊標題＋段落；物件裡有好幾個物件（每人一組屬性）＝一人一張小卡；其他物件＝區塊標題＋裡面照同一套再排一次。
+    //   class 一律 sth-，皮在 css/os_avs.css「黑金狀態面板」那段。資料中心（沒煉過面板時）和這裡第二層「目前狀態」都是這一支
+    const SHORT_MAX = 24;
+    // 被存成字串的清單／物件：先照 JSON 解；解不開但長得像 [a, b] 就拆開、剝掉引號
+    function _unwrap(v) {
+        if (typeof v !== 'string') return v;
+        const t = v.trim();
+        if (!/^\[[\s\S]*\]$/.test(t) && !/^\{[\s\S]*\}$/.test(t)) return v;
+        try { return JSON.parse(t); } catch (e) {}
+        if (t.charAt(0) !== '[') return v;
+        return t.slice(1, -1).split(/\s*(?:","|',\s*'|[,，、])\s*/).map(x => x.replace(/^[\s"'「『“]+|[\s"'」』”]+$/g, '')).filter(Boolean);
     }
-    function _renderRows(obj) {
-        return Object.entries(obj).map(([k, v]) =>
-            `<div class="avs-st-row"><span class="avs-st-row-k">${esc(k)}</span><span class="avs-st-row-v">${esc(_scalar(v))}</span></div>`
-        ).join('');
-    }
-    function _renderValue(v) {
-        if (Array.isArray(v)) {
-            if (!v.length) return '<div class="avs-st-dim">（空）</div>';
-            return `<div class="avs-st-chips">${v.map(x => `<span class="avs-st-chip">${esc(_isObj(x) ? Object.values(x).join(' · ') : _scalar(x))}</span>`).join('')}</div>`;
-        }
+    function _isNumLike(v) { return typeof v === 'number' || (typeof v === 'string' && /^\s*[-+]?\d+(\.\d+)?\s*(%|\/\s*\d+(\.\d+)?)?\s*$/.test(v)); }
+    function _kind(raw) {
+        const v = _unwrap(raw);
+        if (v === null || v === undefined || v === '') return { k: 'short', v: v };
+        if (typeof v === 'number' || typeof v === 'boolean') return { k: 'short', v: v };
+        if (Array.isArray(v)) return { k: 'list', v: v };
         if (_isObj(v)) {
-            const entries = Object.entries(v);
-            if (!entries.length) return '<div class="avs-st-dim">（空）</div>';
-            const allScalar = entries.every(([, vv]) => !_isObj(vv) && !Array.isArray(vv));
-            if (allScalar) return _renderRows(v);
-            return entries.map(([k, vv]) =>
-                `<div class="avs-st-entity"><div class="avs-st-entity-hd">${esc(k)}</div>${_renderValue(vv)}</div>`
-            ).join('');
+            const vals = Object.values(v), objN = vals.filter(_isObj).length;
+            return { k: (objN && (objN === vals.length || objN >= 2)) ? 'ents' : 'group', v: v };
         }
-        return `<div class="avs-st-row"><span class="avs-st-row-v solo">${esc(_scalar(v))}</span></div>`;
+        const str = String(v);
+        return { k: (str.length > SHORT_MAX || /\n/.test(str)) ? 'text' : 'short', v: str };
     }
-    function _humanize(cur) {
+    function _val(v) { return typeof v === 'boolean' ? (v ? '是' : '否') : _scalar(v); }
+    function _itemTxt(x) {
+        const u = _unwrap(x);
+        if (_isObj(u)) return Object.values(u).map(y => _isObj(y) || Array.isArray(y) ? '' : String(y)).filter(Boolean).join(' · ');
+        if (Array.isArray(u)) return u.map(_itemTxt).join('、');
+        return _scalar(u);
+    }
+    function _cell(k, v) {
+        const num = _isNumLike(v);
+        return `<div class="sth-cell${num ? ' is-num' : ''}"><span class="sth-k">${esc(k)}</span><b class="sth-v">${esc(_val(v))}</b></div>`;
+    }
+    function _tags(list) {
+        if (!list.length) return '<div class="sth-dim">（空）</div>';
+        return `<div class="sth-tags">${list.map(x => `<span class="sth-tag">${esc(_itemTxt(x))}</span>`).join('')}</div>`;
+    }
+    function _para(s) { return String(s).split(/\n+/).filter(x => x.trim()).map(x => `<p class="sth-p">${esc(x)}</p>`).join(''); }
+    function _bh(k, n, lv) { return `<div class="sth-bh${lv ? ' sub' : ''}"><span class="sth-bt">${esc(k)}</span>${n != null ? `<span class="sth-n">${n}</span>` : ''}</div>`; }
+    // 一個物件裡的東西：短的排成小格，其他照型態一塊一塊
+    function _body(obj, lv) {
+        const cells = [], rest = [];
+        Object.keys(obj).forEach(k => {
+            const c = _kind(obj[k]);
+            if (c.k === 'short') cells.push(_cell(k, c.v));
+            else rest.push(_block(k, c, lv));
+        });
+        return (cells.length ? `<div class="sth-hud sth-mini">${cells.join('')}</div>` : '') + rest.join('');
+    }
+    function _block(k, c, lv) {
+        if (c.k === 'list') return `<section class="sth-blk">${_bh(k, c.v.length, lv)}${_tags(c.v)}</section>`;
+        if (c.k === 'text') return `<section class="sth-blk">${_bh(k, null, lv)}${_para(c.v)}</section>`;
+        if (c.k === 'ents') return `<section class="sth-blk">${_bh(k, Object.values(c.v).filter(_isObj).length, lv)}${_cards(c.v)}</section>`;
+        const keys = Object.keys(c.v || {});
+        return `<section class="sth-blk">${_bh(k, null, lv)}${keys.length ? _body(c.v, (lv || 0) + 1) : '<div class="sth-dim">（空）</div>'}</section>`;
+    }
+    // 一人一張小卡：名字＋最多三個主要數值（先挑數字），其他小字；頭像位置先放名字第一個字，fillHeads 找到圖再換
+    function _cards(obj) {
+        const loose = [], cards = [];
+        Object.keys(obj).forEach(name => {
+            const ent = obj[name];
+            if (!_isObj(ent)) { loose.push(_cell(name, _unwrap(ent))); return; }
+            const ks = Object.keys(ent);
+            const main = ks.filter(f => _isNumLike(_unwrap(ent[f]))).slice(0, 3);
+            // 數字不到三個才拿很短的字補（心情「好奇」這種）；長一點的放下面小字，大字那排才不會擠成兩行
+            if (main.length < 3) ks.forEach(f => { if (main.length < 3 && main.indexOf(f) < 0 && _kind(ent[f]).k === 'short' && String(_val(ent[f])).length <= 3) main.push(f); });
+            const small = ks.filter(f => main.indexOf(f) < 0).map(f => {
+                const c = _kind(ent[f]);
+                if (c.k === 'list') return c.v.length ? `<div class="sth-sm"><span class="sth-smk">${esc(f)}</span>${c.v.map(x => `<span class="sth-tag sm">${esc(_itemTxt(x))}</span>`).join('')}</div>` : '';
+                if (c.k === 'ents' || c.k === 'group') return `<div class="sth-sm"><span class="sth-smk">${esc(f)}</span>${esc(Object.keys(c.v).map(x => x + '：' + _itemTxt(c.v[x])).join('；'))}</div>`;
+                return `<div class="sth-sm"><span class="sth-smk">${esc(f)}</span>${esc(_val(c.v))}</div>`;
+            }).join('');
+            const first = (String(name).trim().charAt(0) || '?');
+            cards.push(`<div class="sth-card"><div class="sth-ch"><span class="sth-av" data-sth-name="${esc(name)}">${esc(first)}</span><b class="sth-cn">${esc(name)}</b></div>`
+                + (main.length ? `<div class="sth-cm">${main.map(f => `<div class="sth-cv"><span>${esc(f)}</span><b>${esc(_val(_unwrap(ent[f])))}</b></div>`).join('')}</div>` : '')
+                + (small ? `<div class="sth-cs">${small}</div>` : '') + `</div>`);
+        });
+        return (loose.length ? `<div class="sth-hud sth-mini">${loose.join('')}</div>` : '') + `<div class="sth-cards">${cards.join('')}</div>`;
+    }
+    // opt.empty：沒有任何狀態時那句；opt.hudRight：HUD 右上放的東西（資料中心放「本輪更新」）
+    function _humanize(cur, opt) {
+        const o = opt || {};
         const keys = Object.keys(cur || {});
         if (!keys.length) {
-            return `<div class="avs-st-empty">還沒有任何狀態紀錄。<br>開啟上方「即時記錄」之後，跑團時系統會自動把角色數值、任務進度、身上的物品記在這裡。</div>`;
+            return `<div class="sth sth-none">${o.empty ? esc(o.empty) : '還沒有任何狀態紀錄。<br>開啟上方「即時記錄」之後，跑團時系統會自動把角色數值、任務進度、身上的物品記在這裡。'}</div>`;
         }
-        return keys.map(k =>
-            `<div class="avs-st-section"><div class="avs-st-section-hd">${_icon(k)} ${esc(k)}</div><div class="avs-st-section-body">${_renderValue(cur[k])}</div></div>`
-        ).join('');
+        const cells = [], blocks = [];
+        keys.forEach(k => {
+            const c = _kind(cur[k]);
+            if (c.k === 'short') cells.push(_cell(k, c.v));
+            else blocks.push(_block(k, c, 0));
+        });
+        const bar = `<div class="sth-bar"><span class="sth-bar-t">STATUS</span>${o.hudRight || ''}</div>`;
+        return `<div class="sth">${bar}${cells.length ? `<div class="sth-hud">${cells.join('')}</div>` : ''}${blocks.join('')}</div>`;
+    }
+    // 卡上的頭像：照名字去劇情頭像庫找（線索頁那支 headsOf：OS_ZH.pick 認簡繁、VN_Cache.headOf 有自拍給自拍），找不到就留那個字
+    async function fillHeads(root) {
+        const els = root ? Array.from(root.querySelectorAll('.sth-av[data-sth-name]:not(.has-img)')) : [];
+        const T = win.OS_STORY_THREADS || window.OS_STORY_THREADS;
+        if (!els.length || !T || typeof T.headsOf !== 'function') return;
+        let heads = {};
+        try { heads = (await T.headsOf(Array.from(new Set(els.map(e => e.dataset.sthName))))) || {}; } catch (e) { return; }
+        els.forEach(el => {
+            const h = heads[el.dataset.sthName];
+            if (!h || !h.u || !el.isConnected) return;
+            el.textContent = '';
+            const im = document.createElement('img');
+            im.alt = ''; im.draggable = false; im.src = h.u;
+            if (!h.face) im.className = 'is-full';   // 全身立繪：從頭頂那段裁
+            im.addEventListener('error', () => { im.remove(); el.classList.remove('has-img'); el.textContent = String(el.dataset.sthName || '').charAt(0); }, { once: true });
+            el.appendChild(im);
+            el.classList.add('has-img');
+        });
     }
 
     // ── 「✏️ 改數值」可編輯渲染：葉值→小格子；實體（如 NPC，多實體容器下的物件）→名稱可改 + 可標記刪除 ──
@@ -508,6 +588,7 @@
                 </div>
             </div>`;
             _bind(stateKey, snapCount);
+            if (!_editingValues) fillHeads(_host);
             return;
         }
 
@@ -1170,13 +1251,13 @@
     })();
 
     // 資料中心「狀態面板」那頁（沒有啟用中的煉丹面板時）借這份畫：跟「目前狀態」第二層同一支 _humanize，只讀不改。
-    //   cur 不給＝照 _build 的讀法拿引擎現在那份；empty＝沒有任何狀態時那句（那邊沒有「上方的即時記錄」可指）
+    //   cur 不給＝照 _build 的讀法拿引擎現在那份；opt.empty＝沒有任何狀態時那句（那邊沒有「上方的即時記錄」可指）、opt.hudRight＝HUD 右上放的鈕。
+    //   放進畫面以後叫 fillHeads(那一塊) 補角色卡頭像
     function currentHtml(cur, opt) {
         let c = cur;
         if (!c) { try { c = (win._AVS_ENGINE && win._AVS_ENGINE.read && win._AVS_ENGINE.read()) || {}; } catch (e) { c = {}; } }
-        if (!Object.keys(c || {}).length && opt && opt.empty) return `<div class="avs-st-empty">${esc(opt.empty)}</div>`;
-        return _humanize(c);
+        return _humanize(c, opt);
     }
-    win.OS_AVS_STATE = { renderInto, refresh, mountDirector, currentHtml, isHost: function (el) { return !!el && _host === el && el.isConnected; }, openStateManagerModal, startEditField, startAddField, cancelEditField, saveFieldEdit, deleteFieldConfirm };
+    win.OS_AVS_STATE = { renderInto, refresh, mountDirector, currentHtml, fillHeads, listOf: function (v) { const u = _unwrap(v); return Array.isArray(u) ? u.map(_itemTxt) : null; }, isHost: function (el) { return !!el && _host === el && el.isConnected; }, openStateManagerModal, startEditField, startAddField, cancelEditField, saveFieldEdit, deleteFieldConfirm };
     window.OS_AVS_STATE = win.OS_AVS_STATE;
 })();

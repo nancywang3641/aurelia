@@ -246,7 +246,13 @@
             const A = win.OS_AVS || window.OS_AVS;
             const u = (A && typeof A.updList === 'function') ? A.updList() : { n: 0, rows: [], empty: '狀態欄還在載入，等一下再按' };
             body.innerHTML = _sh('這一章的狀態變化', u.n ? u.n + ' 項' : '') + '<div class="vne-sc">'
-                + (u.n ? u.rows.map(r => '<div class="vne-chg"><span class="vne-chg-k">' + esc(r.k) + '</span><span class="vne-chg-v">' + esc(r.v) + '</span></div>').join('')
+                + (u.n ? u.rows.map(r => {
+                    // 一次好幾樣的欄位（值是 "[\"a\",\"b\"]" 這種）：拆成一顆一顆標籤，不印方括號引號（狀態面板同一支 listOf）
+                    const S = win.OS_AVS_STATE || window.OS_AVS_STATE;
+                    const list = (S && typeof S.listOf === 'function') ? S.listOf(r.v) : null;
+                    const v = list ? '<span class="vne-chg-tags">' + list.map(x => '<span class="vne-chg-tag">' + esc(x) + '</span>').join('') + '</span>' : esc(r.v);
+                    return '<div class="vne-chg' + (list ? ' is-list' : '') + '"><span class="vne-chg-k">' + esc(r.k) + '</span><span class="vne-chg-v">' + v + '</span></div>';
+                }).join('')
                        : '<div class="vne-empty">' + esc(u.empty || '這一章沒有變化') + '</div>')
                 + _more('avs', '完整的狀態欄在資料中心') + '</div>';
         },

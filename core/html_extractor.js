@@ -411,8 +411,8 @@
             else {
                 const S = win.OS_AVS_STATE;
                 if (!S || typeof S.currentHtml !== 'function') return false;
-                html = '<div class="avs-st ue-avs-home">' + S.currentHtml(null, { empty: '還沒有任何狀態紀錄。手環的「狀態檔案」打開「即時記錄」後，劇情推進時會自動記在這裡。' }) + '</div>';
-                if (_AV && _AV.updatesBtnHtml) html = _AV.updatesBtnHtml() + html;
+                html = '<div class="ue-avs-home">' + S.currentHtml(null, { empty: '還沒有任何狀態紀錄。手環的「狀態檔案」打開「即時記錄」後，劇情推進時會自動記在這裡。',
+                    hudRight: (_AV && _AV.updatesBtnHtml) ? _AV.updatesBtnHtml() : '' }) + '</div>';
             }
 
             // 建 tab（重複建立會留下舊的，先清掉）
@@ -424,6 +424,7 @@
 
             this.createTab('aurelia_state_panel', '狀態面板', html);
             if (_AV && _AV.bindUpdatesBtn) _AV.bindUpdatesBtn(overlay.querySelector('#tab-pane-aurelia_state_panel'), overlay);
+            if (!found && win.OS_AVS_STATE.fillHeads) win.OS_AVS_STATE.fillHeads(overlay.querySelector('#tab-pane-aurelia_state_panel'));
 
             // 把這個 tab 推到第一個位置（不在預設 tabOrder 內，加完是最後一個）
             const tabBar = overlay.querySelector('#ue-tab-bar');

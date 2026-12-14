@@ -1288,7 +1288,8 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
     win.OS_STORY_THREADS = {
         siteFor, addendum, commit, reconcile, snapshot, setPick, buildText, buildBlock,
         getLean, setLean, leanList,
-        mountInto, closePanel: _closePanel,   // 線索只畫在章末那一欄（VN_EndBrief.openSide('threads')）；舊的獨立窗 openPanel、資料中心的線索分頁都拿掉了
+        mountInto, closePanel: _closePanel,
+        headsOf: _headsOf,   // 名字→頭像（{ 名字: { u, face } }），狀態面板的角色卡也問這支   // 線索只畫在章末那一欄（VN_EndBrief.openSide('threads')）；舊的獨立窗 openPanel、資料中心的線索分頁都拿掉了
         unseenCount,                          // 📜 還沒看過的新線幾條（紅點）；看過了會廣播 aurelia:threads-seen
         isOn: _isOn, setOn: _setOn,
         revealOn: _revealOn, setRevealOn: _setRevealOn,   // 🎬 新線索演出（大廳設置 → 選項「演出動畫」）
