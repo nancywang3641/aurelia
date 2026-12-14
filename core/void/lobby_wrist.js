@@ -96,7 +96,7 @@
         const head = (en, zh, tail) => '<header class="lw-hd"><b><small>' + en + '</small>' + zh + '</b>' + (tail || '') + '</header>';
         const pen = '<button type="button" class="lw-hb lw-pen" aria-label="編輯日常" title="編輯日常">' + fa('fa-pen') + '</button>';
         const x = '<button type="button" class="lw-hb lw-x" aria-label="收起手環" title="收起">×</button>';
-        wrist.innerHTML = (phone ? '' : '<canvas class="lw-rays" aria-hidden="true"></canvas>')
+        wrist.innerHTML = '<canvas class="lw-rays" aria-hidden="true"></canvas>'
             + '<div class="lw-dev ' + (phone ? 'is-one' : 'is-duo') + '">'
             + (phone
                 ? '<div class="lw-leaf lw-one"><div class="lw-in">' + head('DAILY', '我的日常', '<span class="lw-hbs">' + pen + x + '</span>') + '<div class="lw-daily"></div><div class="lw-row2"></div>'
@@ -173,6 +173,9 @@
             G.ctx = cv.getContext('2d'); G.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             G.cw = bw; G.ch = bh; G.cx = cx - bx; G.cy = cy - by;
             G.clip = [D.left - bx, D.top - by, D.width, D.height];
+            // 扇形照螢幕四個角的方向張開：電腦手環在平板左下角＝往右上的四分之一圈，手機手環在螢幕正下方＝往上的半圈
+            const ang = [[D.left, D.top], [D.right, D.top], [D.left, D.bottom], [D.right, D.bottom]].map(([x, y]) => Math.atan2(y - cy, x - cx));
+            G.lo = Math.min(...ang) - .05; G.hi = Math.max(...ang) + .05;
         }
         return G;
     }
@@ -190,7 +193,7 @@
         g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = bright;
         g.beginPath(); g.roundRect(G.clip[0], G.clip[1], G.clip[2], G.clip[3], 18); g.clip();
         g.translate(G.cx, G.cy);
-        const lo = -Math.PI / 2 - .05, hi = .03;
+        const lo = G.lo, hi = G.hi;
         const fan = g.createRadialGradient(0, 0, 0, 0, 0, rr);
         fan.addColorStop(0, 'rgba(74,207,255,.2)'); fan.addColorStop(.62, 'rgba(69,187,246,.05)'); fan.addColorStop(.9, 'rgba(61,209,255,.11)'); fan.addColorStop(1, 'rgba(105,248,255,.5)');
         g.fillStyle = fan; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, rr, lo, hi); g.fill();
@@ -210,13 +213,36 @@
         }
         g.restore();
     }
+    // 展開完留著一層淡淡的射線（投影的光還照在螢幕上）：只畫一次，不跑 rAF；收起時由 render 接手清掉
+    function hold() {
+        const G = geo, g = G?.ctx; if (!g) return;
+        g.clearRect(0, 0, G.cw, G.ch);
+        const rr = G.R * G.s, lo = G.lo, hi = G.hi;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        g.beginPath(); g.roundRect(G.clip[0], G.clip[1], G.clip[2], G.clip[3], 18); g.clip();
+        g.translate(G.cx, G.cy);
+        const fan = g.createRadialGradient(0, 0, 0, 0, 0, rr);
+        fan.addColorStop(0, 'rgba(74,207,255,.13)'); fan.addColorStop(.55, 'rgba(69,187,246,.03)'); fan.addColorStop(1, 'rgba(61,209,255,.07)');
+        g.fillStyle = fan; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, rr, lo, hi); g.fill();
+        for (let i = 0; i < 22; i++) {
+            const a = lo + (hi - lo) * (i / 21), len = rr * (.92 + .08 * Math.cos(i * 7 + 6));
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(len * Math.cos(a), len * Math.sin(a));
+            g.lineWidth = i % 5 === 0 ? 1.1 : .5; g.strokeStyle = i % 5 === 0 ? 'rgba(147,244,255,.32)' : 'rgba(134,218,255,.12)'; g.stroke();
+        }
+        g.fillStyle = 'rgba(187,250,255,.55)';
+        for (let i = 0; i < 26; i++) {
+            const a = lo + (hi - lo) * ((i * .61803) % 1), rho = rr * (.25 + .7 * ((i * .37) % 1));
+            g.fillRect(Math.cos(a) * rho, Math.sin(a) * rho, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1);
+        }
+        g.restore();
+    }
     function play(end) {
         cancelAnimationFrame(raf);
         if (!wrist) return;
         if (end || !geo) geo = measure();
         if (!geo) return;
         wrist.classList.remove('is-ready');
-        const finish = () => { wrist?.classList.toggle('is-ready', !!end); };
+        const finish = () => { wrist?.classList.toggle('is-ready', !!end); if (end) hold(); };
         if (fxOff()) { prog = end; render(prog); finish(); return; }
         const from = prog, span = (end ? 930 : 520) * Math.abs(end - from), at = performance.now();
         const frame = (now) => {
@@ -379,6 +405,9 @@
         }
         wrist?.remove(); wrist = null; left = null; opened = false;
     }
+    // 開著的時候視窗變大小：重量位置、重畫留著的射線（平常不聽）
+    let _rsT = 0;
+    window.addEventListener('resize', () => { if (!opened || prog < 1) return; clearTimeout(_rsT); _rsT = setTimeout(() => { if (opened && prog >= 1) { geo = measure(); hold(); } }, 150); });
     PHONE.addEventListener?.('change', () => { if (wrist) { opened = false; left?.classList.remove('lw-dial'); build(); } });
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !left?.querySelector('.lw-pick')) { setOpen(false); e.preventDefault(); } });
