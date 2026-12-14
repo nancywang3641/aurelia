@@ -1350,12 +1350,16 @@ const IRIS_IDLE = [
         } else box.classList.add('is-dim');
     }
 
-    function addFeedEntry(tag, text) {
-        const log = _feedLog();
-        log.push({ tag: String(tag || 'SYS').toUpperCase(), text: String(text || '').trim() });
-        while (log.length > FEED_LOG_MAX) log.shift();
-        AUI.lsSet(FEED_LOG_KEY, JSON.stringify(log), '世界頻道的訊息');
-        _paintFeed(true);
+    // opt.transient：只演一下（泡泡＋音效），不寫進紀錄、不算新訊息（進 404 房那句每次都會跑，寫進去會把頻道洗成一排同一句）
+    function addFeedEntry(tag, text, opt) {
+        if (!(opt && opt.transient)) {
+            const log = _feedLog();
+            log.push({ tag: String(tag || 'SYS').toUpperCase(), text: String(text || '').trim() });
+            while (log.length > FEED_LOG_MAX) log.shift();
+            AUI.lsSet(FEED_LOG_KEY, JSON.stringify(log), '世界頻道的訊息');
+            _paintFeed(true);
+            window.LobbyWrist?.feed();
+        }
         const layer = document.getElementById('void-bubble-layer');
         if (!layer) { window.VoidUiSfx?.play('ping'); return; }
         const pal = FEED_PALETTE_MAP[tag.toUpperCase()] || FEED_PALETTE_MAP.SYS;
@@ -1453,7 +1457,7 @@ const IRIS_IDLE = [
             if (cheshireHistBtn404) cheshireHistBtn404.style.display = '';
 
             const layer = document.getElementById('void-bubble-layer');
-            if (layer) { layer.innerHTML = ''; addFeedEntry('SYS', 'SYSTEM COMPROMISED'); }
+            if (layer) { layer.innerHTML = ''; addFeedEntry('SYS', 'SYSTEM COMPROMISED', { transient: true }); }
 
             document.getElementById('aurelia-phone-screen')?.classList.add('mode-404');
 

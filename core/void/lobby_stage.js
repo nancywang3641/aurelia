@@ -3252,6 +3252,7 @@
         fab.innerHTML = '<i class="fa-solid fa-comment-dots"></i>';
         fab.addEventListener('click', (e) => { e.stopPropagation(); showDialog(); });
         left.appendChild(fab);
+        window.LobbyWrist?.mount(left);   // ⌚ 城市 ID 手環（lobby_wrist.js）：日常捷徑＋對話＋世界頻道，取代上面這顆浮鈕的位置
         if (!isStatic) _setupJoystick(root);   // 🕹️ 手機左下角虛擬搖桿（靜態地圖沒走路→不需要）
         S.root = root; S.world = root.querySelector('.lstage-world'); S.active = true;
         // 🖱 點地板的那層要有地圖那麼大：世界層裡的東西全是 absolute，世界層本身是 0×0，
@@ -3570,6 +3571,7 @@
             delete _left.dataset.lbh;
             _left.querySelectorAll('.lstage-talk-portrait, .lstage-pin-line').forEach(el => el.remove());   // 整個舞台拆掉：直接收，不演
             _left.querySelector('.lstage-chat-fab')?.remove();
+            window.LobbyWrist?.unmount();
         }
         _closeTalkPick();
         S.root = S.world = null;

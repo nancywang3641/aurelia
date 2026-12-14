@@ -1,0 +1,197 @@
+// 城市 ID 手環：大廳走路模式左下（電腦）／底列正中間（手機）那一顆。
+//   點開＝日常捷徑（素顏企劃、書咖櫃檯、後院花園，可自己挑）＋狀態檔案＋編輯日常（手機另有應用、頻道）＋一條對話輸入框＋世界頻道。
+//   畫法照 Daily/Compact.html 的小樣搬（手環圖、扇形展開、手機托盤），每一顆都只叫既有入口，不另做功能：
+//     素顏企劃／後院＝AureliaControlCenter.launchGameApp、書咖＝OS_CAFE.openWorkshop、狀態檔案＝showOsApp('avs')、
+//     應用＝底列那顆 #lb-dock-apps、對話＝舞台的 .lstage-chat-fab（showDialog）、頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
+//   只在 .lobby-left.lstage-on 掛（lobby_stage.js 建舞台時叫 mount、拆舞台時叫 unmount）；立繪模式不動。
+//   沒有計時器、沒有輪詢；有新頻道訊息由 VoidTerminal.addFeedEntry 叫 feed()。
+(function () {
+    'use strict';
+    const win = window.parent || window;
+    const DAILY_KEY = 'aurelia_wrist_daily';      // 挑了哪幾個日常（JSON 陣列）
+    const SEEN_KEY = 'aurelia_wrist_feed_seen';    // 頻道看到哪一條（最後一條的 tag|text）
+    const FEED_KEY = 'lobby_feed_log';             // VoidTerminal 的世界頻道紀錄（只讀）
+    const ITEMS = [
+        { id: 'raw',  name: '素顏企劃', icon: 'fa-star',     ink: '#a24d65', open: () => win.AureliaControlCenter?.launchGameApp?.('raw') },
+        { id: 'cafe', name: '書咖櫃檯', icon: 'fa-mug-hot',  ink: '#916037', open: () => win.OS_CAFE?.openWorkshop?.() },
+        { id: 'farm', name: '後院花園', icon: 'fa-seedling', ink: '#297962', open: () => win.AureliaControlCenter?.launchGameApp?.('farm') },
+    ];
+    const ART = '<svg viewBox="0 0 100 94" aria-hidden="true"><defs><linearGradient id="lw-metal" x2=".9" y2=".5"><stop stop-color="#93816b"/><stop offset=".19" stop-color="#fff6dc"/><stop offset=".53" stop-color="#fefdfb"/><stop offset=".86" stop-color="#c7d6e0"/><stop offset="1" stop-color="#8591a1"/></linearGradient><radialGradient id="lw-glass" fx=".28" fy=".1"><stop stop-color="#5992a7"/><stop offset=".68" stop-color="#23364e"/><stop offset="1" stop-color="#0c223a"/></radialGradient><radialGradient id="lw-light"><stop stop-color="#8fffff"/><stop offset="1" stop-color="#98edff" stop-opacity="0"/></radialGradient></defs><g transform="rotate(-24 50 46)"><ellipse cx="50" cy="42" rx="41" ry="27" fill="none" stroke="#53483f" stroke-width="10"/><ellipse cx="50" cy="37" rx="41" ry="25" fill="none" stroke="url(#lw-metal)" stroke-width="7"/><path d="M6 35Q10 58 50 58Q90 58 94 35V52C91 91 10 91 6 52Z" fill="url(#lw-metal)" stroke="#fcf1d7" stroke-width="1.5"/><path d="M8 49Q14 69 50 69T92 49" fill="none" stroke="#ad8549" stroke-width="3"/><path d="M10 48Q15 66 50 66T90 48" fill="none" stroke="#fffff3" stroke-width="2"/></g><circle class="lw-halo" cx="51" cy="57" r="55" fill="url(#lw-light)"/><circle cx="51" cy="57" r="25" fill="url(#lw-metal)" stroke="#fff5da" stroke-width="2"/><circle cx="51" cy="57" r="21" fill="url(#lw-glass)" stroke="#ba945c" stroke-width="2"/><circle class="lw-pulse" cx="51" cy="57" r="17" fill="none" stroke="#96efff" stroke-dasharray="36 6 4 8" stroke-width="1.6"/><path d="M51 44 Q53 55 62 57Q53 59 51 70Q49 59 40 57Q49 55 51 44" fill="#fff7d6"/><circle cx="60" cy="48" r="2" fill="white"/></svg>';
+    const BEAM = '<svg class="lw-beam" viewBox="0 0 480 382" aria-hidden="true"><defs><radialGradient id="lw-sky" cx=".26" cy=".76" r=".68"><stop stop-color="#b0faff" stop-opacity=".7"/><stop offset="1" stop-color="#d9f8ff" stop-opacity="0"/></radialGradient></defs><path d="M118 293L115 13Q383 3 413 335Z" fill="url(#lw-sky)"/><g fill="none" stroke="#e2ffff" stroke-width="1.5" opacity=".88"><path d="M150 55A238 238 0 0 1 355 311" stroke-dasharray="2 6"/><path d="M142 123A171 171 0 0 1 288 310"/><path d="M137 152A142 142 0 0 1 259 306" opacity=".5"/></g></svg>';
+    // 電腦版扇形：照小樣的 xy 表（第 i 顆＝[i+1]），日常排前三格、狀態檔案第 4、編輯日常第 5
+    const FAN = [[-66, -221], [31, -215], [105, -166], [153, -108], [183, -45], [172, 18]];
+    const PHONE = matchMedia('(max-width:760px)');
+    let left = null, wrist = null, opened = false;
+
+    const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    function chosen() {
+        try { const a = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null'); if (Array.isArray(a)) return a.filter(k => ITEMS.some(i => i.id === k)); } catch (e) {}
+        return ITEMS.map(i => i.id);
+    }
+    function feedLog() { try { const a = JSON.parse(localStorage.getItem(FEED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+    const sig = (e) => e ? (e.tag || '') + '|' + (e.text || '') : '';
+    function unread() { const log = feedLog(); return !!log.length && sig(log[log.length - 1]) !== (localStorage.getItem(SEEN_KEY) || ''); }
+    function markRead() { const log = feedLog(); if (log.length) win.AUI.lsSet(SEEN_KEY, sig(log[log.length - 1]), '世界頻道看到哪一條'); feed(); }
+
+    function ray(id, name, icon, ink, cls, act) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'lw-ray' + (cls ? ' ' + cls : ''); b.dataset.k = id;
+        b.title = name; b.setAttribute('aria-label', name);
+        b.style.setProperty('--ink', ink);
+        b.innerHTML = '<i class="fa-solid ' + icon + '" aria-hidden="true"></i><span>' + esc(name) + '</span>';
+        b.addEventListener('click', (e) => { e.stopPropagation(); act(); });
+        return b;
+    }
+    function go(fn) { setOpen(false); try { fn(); } catch (e) { console.warn('[LobbyWrist] 開不了', e); } }
+
+    function build() {
+        if (!wrist) return;
+        const phone = PHONE.matches, pick = chosen();
+        wrist.innerHTML = BEAM + '<button type="button" class="lw-orb" aria-label="城市 ID 手環" title="城市 ID 手環">' + ART + '</button>';
+        wrist.querySelector('.lw-orb').addEventListener('click', (e) => { e.stopPropagation(); setOpen(!opened); });
+        const rays = [];
+        ITEMS.filter(i => pick.includes(i.id)).forEach(i => rays.push(ray(i.id, i.name, i.icon, i.ink, '', () => go(i.open))));
+        if (phone) {
+            rays.push(ray('app', '應用', 'fa-mobile-screen', '#3b6aa8', '', () => go(() => document.getElementById('lb-dock-apps')?.click())));
+            rays.push(ray('chan', '頻道', 'fa-tower-broadcast', '#306b9d', 'lw-chanray', () => go(openChannel)));
+        }
+        rays.push(ray('state', '狀態檔案', 'fa-file-lines', '#23395b', 'lw-archive', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs'))));
+        rays.push(ray('pick', '編輯日常', 'fa-pen', '#775632', 'lw-custom', () => { setOpen(false); openPicker(); }));
+        rays.forEach((b, n) => {
+            if (phone) {
+                const K = rays.length, W = (left?.clientWidth || 390) - 16, gap = Math.min(52, Math.floor(W / K));
+                wrist.style.setProperty('--pw', (K * gap + 14) + 'px');
+                b.style.setProperty('--x', (32 - K * gap / 2 + n * gap + (gap - 50) / 2) + 'px');
+                b.style.setProperty('--y', '-152px');
+                b.style.setProperty('--wait', n * 28 + 'ms');
+            } else {
+                const nDaily = rays.length - 2, slot = n < nDaily ? n + Math.max(0, 3 - nDaily) : 3 + (n - nDaily);
+                const [x, y] = FAN[slot + 1];
+                b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px');
+                b.style.setProperty('--wait', Math.max(0, slot) * 36 + 'ms');
+            }
+            wrist.appendChild(b);
+        });
+        const talk = document.createElement('button');
+        talk.type = 'button'; talk.className = 'lw-talk'; talk.setAttribute('aria-label', '開啟對話');
+        talk.innerHTML = '<span>和這裡的人說說話…</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>';
+        talk.addEventListener('click', (e) => { e.stopPropagation(); go(() => left?.querySelector('.lstage-chat-fab')?.click()); });
+        wrist.appendChild(talk);
+        if (!phone) {
+            const chan = document.createElement('button');
+            chan.type = 'button'; chan.className = 'lw-chan-btn'; chan.title = '世界頻道'; chan.setAttribute('aria-label', '世界頻道');
+            chan.innerHTML = '<i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>';
+            chan.addEventListener('click', (e) => { e.stopPropagation(); go(openChannel); });
+            wrist.appendChild(chan);
+        }
+        wrist.classList.toggle('is-open', opened);
+        feed();
+    }
+    function setOpen(v) {
+        opened = !!v;
+        if (!wrist) return;
+        wrist.classList.toggle('is-open', opened);
+        wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
+        left?.classList.toggle('lw-dial', opened);
+    }
+
+    // ── 世界頻道：管理員回話時順便寫的 [FEED|…]，VoidTerminal 存在 lobby_feed_log（最近 7 條）──
+    function chanPanel() {
+        let p = left?.querySelector('.lw-chan');
+        if (p) return p;
+        p = document.createElement('div');
+        p.className = 'lw-chan'; p.hidden = true;
+        p.innerHTML = '<div class="lw-chan-head"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i><b>世界頻道</b><button type="button" class="lw-chan-close" aria-label="關閉">×</button></div><div class="lw-chan-list"></div>';
+        p.querySelector('.lw-chan-close').addEventListener('click', (e) => { e.stopPropagation(); closeChannel(); });
+        p.addEventListener('pointerdown', (e) => e.stopPropagation());
+        left.appendChild(p);
+        return p;
+    }
+    function paintChannel() {
+        const p = left?.querySelector('.lw-chan');
+        if (!p || p.hidden) return;
+        const log = feedLog().slice().reverse(), list = p.querySelector('.lw-chan-list');
+        list.innerHTML = log.length ? log.map(e => {
+            const echo = String(e.tag).toUpperCase() === 'ECHO';
+            return '<div class="lw-chan-row' + (echo ? ' is-echo' : '') + '"><i class="fa-solid ' + (echo ? 'fa-wave-square' : 'fa-tower-broadcast') + '" aria-hidden="true"></i><span>' + esc(e.text) + '</span></div>';
+        }).join('') : '<div class="lw-chan-empty"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i>世界頻道待機中<br>和這裡的人說話時，有新動態會亮起來。</div>';
+    }
+    function openChannel() { const p = chanPanel(); p.hidden = false; left.classList.add('lw-reading'); paintChannel(); markRead(); }
+    function closeChannel() { const p = left?.querySelector('.lw-chan'); if (p) p.hidden = true; left?.classList.remove('lw-reading'); }
+
+    // ── 編輯日常：挑哪幾個日常放進手環（可以一個都不放；狀態檔案、編輯日常常駐）──
+    function openPicker() {
+        if (!left) return;
+        left.querySelector('.lw-pick')?.remove();
+        let draft = chosen();
+        const ov = document.createElement('div');
+        ov.className = 'lw-pick';
+        ov.innerHTML = '<div class="lw-pick-card" role="dialog" aria-label="我的日常"><button type="button" class="lw-pick-close" aria-label="關閉">×</button><h3>我的日常</h3><p>想把哪些放進手環？可以複選，也可以一個都不放。</p><div class="lw-pick-list"></div><div class="lw-pick-foot"><button type="button" data-a="all">全選</button><button type="button" data-a="none">全不選</button><button type="button" class="lw-pick-ok" data-a="ok">完成</button></div></div>';
+        const paint = () => {
+            ov.querySelector('.lw-pick-list').innerHTML = ITEMS.map(i => '<button type="button" class="lw-pick-item" data-k="' + i.id + '" aria-pressed="' + draft.includes(i.id) + '"><i class="fa-solid ' + i.icon + '" aria-hidden="true"></i>' + esc(i.name) + '<em>' + (draft.includes(i.id) ? '<i class="fa-solid fa-check"></i>' : '') + '</em></button>').join('');
+        };
+        const close = () => ov.remove();
+        ov.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === ov) close(); });
+        ov.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const it = e.target.closest('.lw-pick-item'), a = e.target.closest('[data-a]')?.dataset.a;
+            if (e.target.closest('.lw-pick-close')) return close();
+            if (it) { const k = it.dataset.k; draft = draft.includes(k) ? draft.filter(x => x !== k) : draft.concat(k); paint(); return; }
+            if (a === 'all') { draft = ITEMS.map(i => i.id); paint(); }
+            else if (a === 'none') { draft = []; paint(); }
+            else if (a === 'ok') {
+                const keep = ITEMS.map(i => i.id).filter(k => draft.includes(k));
+                if (win.AUI.lsSet(DAILY_KEY, JSON.stringify(keep), '手環的日常') !== false) { close(); build(); }
+            }
+        });
+        paint();
+        left.appendChild(ov);
+    }
+
+    // ── 新頻道訊息：手環亮紅點（電腦版頻道鈕、手機版頻道那顆也亮），頻道開著就直接刷新、算已讀 ──
+    function feed() {
+        if (!wrist) return;
+        const p = left?.querySelector('.lw-chan');
+        if (p && !p.hidden) { paintChannel(); const log = feedLog(); if (log.length && sig(log[log.length - 1]) !== (localStorage.getItem(SEEN_KEY) || '')) win.AUI.lsSet(SEEN_KEY, sig(log[log.length - 1]), '世界頻道看到哪一條'); }
+        const on = unread();
+        wrist.querySelector('.lw-orb')?.classList.toggle('is-new', on);
+        wrist.querySelectorAll('.lw-chan-btn, .lw-chanray').forEach(b => b.classList.toggle('is-new', on));
+    }
+
+    function onOutside(e) {
+        if (!left || !wrist) return;
+        if (opened && !wrist.contains(e.target)) setOpen(false);
+        const p = left.querySelector('.lw-chan');
+        if (p && !p.hidden && !p.contains(e.target) && !wrist.contains(e.target)) closeChannel();
+    }
+    function mount(el) {
+        el = el || document.querySelector('.lobby-left.lstage-on');
+        if (!el) return;
+        if (left && left !== el) unmount();
+        left = el;
+        if (!wrist || !wrist.isConnected) {
+            wrist = document.createElement('div');
+            wrist.className = 'lw-wrist';
+            left.appendChild(wrist);
+            left.addEventListener('pointerdown', onOutside);
+        }
+        left.classList.add('lw-on');
+        opened = false;
+        build();
+    }
+    function unmount() {
+        if (left) {
+            left.removeEventListener('pointerdown', onOutside);
+            left.classList.remove('lw-on', 'lw-dial', 'lw-reading');
+            left.querySelectorAll('.lw-chan, .lw-pick').forEach(n => n.remove());
+        }
+        wrist?.remove(); wrist = null; left = null; opened = false;
+    }
+    PHONE.addEventListener?.('change', () => { if (wrist) { opened = false; left?.classList.remove('lw-dial'); build(); } });
+    // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !left?.querySelector('.lw-pick')) { setOpen(false); e.preventDefault(); } });
+
+    win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, open: () => setOpen(true), close: () => setOpen(false) };
+    // 大廳可能比這支先建好（舞台早就掛了）→ 載入時補掛一次
+    if (document.querySelector('.lobby-left.lstage-on')) mount();
+})();
