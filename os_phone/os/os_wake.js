@@ -89,12 +89,11 @@
     let _timer = null;
     setTimeout(function () { if (!_timer) _timer = setInterval(beat, BEAT); }, FIRST);
 
-    // ── 預留、還沒自己登記的：規則在遊戲裡問的兩個（只列出來給她看和改），和台詞包（還沒接上那一通） ──
-    //   預設值跟 os_raw_agency_ui.js 的 Circle.trig／Pair.trig 同一組；那邊之後改成自己 register 時這兩列拿掉
+    // ── 預留、還沒自己登記的：規則在遊戲裡問的星圈（只列出來給她看和改），和台詞包（還沒接上那一通） ──
+    //   預設值跟 os_raw_agency_ui.js 的 Circle.trig 同一組；那邊之後改成自己 register 時這列拿掉。
+    //   團員小事件（raw_pair）12-14 起併進每週主戲、跑一週不再自己擲骰，這裡不列了（舊設定 aurelia_trigger_cfg::raw_pair 留著不清）
     register('raw_circle', { name: '星圈貼文', group: '素顏企劃', task: 'raw_circle', driver: '素顏企劃', events: ['week'],
         trigger: { mode: 'manual', events: ['week'], perDay: 3, mins: 60, chance: 50 }, where: '素顏企劃筆電「星圈」' });
-    register('raw_pair', { name: '團員小事件', group: '素顏企劃', task: 'raw_pair', driver: '素顏企劃', events: ['day'],
-        trigger: { mode: 'auto', events: ['day'], perDay: 0, mins: 0, chance: 45 }, where: '素顏企劃資料夾「他們之間」', note: '一週最多幾場在「他們之間」調。' });
     register('raw_linepack', { name: '小人台詞包', group: '素顏企劃', task: 'raw_linepack', events: [],
         trigger: { mode: 'manual', events: [], perDay: 1, mins: 7 * 1440, chance: 100 }, note: '叫模型那一通還沒接上，自動也不會叫。' });
 

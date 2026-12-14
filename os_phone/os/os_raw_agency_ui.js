@@ -272,11 +272,7 @@
         win._lobbyPendingChapter = { title: `在${p.place}遇見${p.name}`, storyId: 'raw_theater', storyTitle: '素顏企劃', content: scene, createdAt: Date.now() };
         window._lobbyPendingChapter = win._lobbyPendingChapter;
         // 演完（vn_core.js 交回來）：關掉劇情、重開素顏企劃，接著給名片。半路按退出的話 stopGame 會把這個鉤子收掉
-        const back = () => {
-            try { (win.VN_PLAYER || window.VN_PLAYER).stopGame(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
-            pendingCard = p.id;
-            setTimeout(() => { try { CC.launchGameApp('raw'); } catch (e) {} }, 300);
-        };
+        const back = () => backToRaw(() => { pendingCard = p.id; });
         win.__AURELIA_SIDE_STORY_END = back; window.__AURELIA_SIDE_STORY_END = back;
         CC.showVnPanel('autoload');
         return true;
@@ -2683,6 +2679,24 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             });
         });
     }
+    // 演完回素顏企劃：先蓋一層深色，再關劇情、重開素顏企劃（這次不演進場擦拭），畫好才淡出；
+    //   以前關劇情和重開中間露出大廳書咖、擦拭再從大廳掃過去，看起來像跳出遊戲又進來
+    function backToRaw(after) {
+        const CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        const cov = document.createElement('div');
+        cov.className = 'rawa-back-cover';
+        document.body.appendChild(cov);
+        try { (win.VN_PLAYER || window.VN_PLAYER).stopGame(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
+        if (after) after();
+        setTimeout(() => {
+            win.__RAW_SKIP_ENTER = window.__RAW_SKIP_ENTER = true;
+            try { CC.launchGameApp('raw'); } catch (e) {}
+            const t0 = Date.now();
+            const done = () => { cov.classList.add('is-out'); setTimeout(() => cov.remove(), 450); };
+            const wait = () => { const r = document.querySelector('.rawa'); if ((r && r.childElementCount && Date.now() - t0 > 1300) || Date.now() - t0 > 4000) done(); else setTimeout(wait, 100); };   // 等整格開窗的動畫跑完（約 1.2 秒）才淡出，不然透出大廳
+            wait();
+        }, 300);
+    }
     // 借劇情播放器演一場（偶遇那場的同一條路，演完回素顏企劃，不給名片）
     function playTheater(title, content) {
         const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
@@ -2691,10 +2705,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
         V._enterTheater('raw_theater', '素顏企劃');
         win._lobbyPendingChapter = { title, storyId: 'raw_theater', storyTitle: '素顏企劃', content, createdAt: Date.now() };
         window._lobbyPendingChapter = win._lobbyPendingChapter;
-        const back = () => {
-            try { (win.VN_PLAYER || window.VN_PLAYER).stopGame(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
-            setTimeout(() => { try { CC.launchGameApp('raw'); } catch (e) {} }, 300);
-        };
+        const back = () => backToRaw();
         win.__AURELIA_SIDE_STORY_END = back; window.__AURELIA_SIDE_STORY_END = back;
         CC.showVnPanel('autoload');
         return true;

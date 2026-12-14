@@ -20,7 +20,7 @@
 //   OS_TRIGGER.roll(機率, 骰子)                     → 中了沒
 //   OS_TRIGGER.tally(id)                            → { add(), today() }：只記叫了幾次（給畫面看，不擋）
 //
-// 用的：素顏企劃星圈 raw_circle、團員小事件 raw_pair、台詞包 raw_linepack（預留）；手機角色主動找你（os_heartbeat.js 的 dueOf）、
+// 用的：素顏企劃星圈 raw_circle、台詞包 raw_linepack（預留）；手機角色主動找你（os_heartbeat.js 的 dueOf）、
 //   自己做的 app 定時醒來（os_app_tools.js 的 wakeCfg）用上面那組。什麼時候來問由 os_wake.js（OS_WAKE）統一排。
 // ============================================================
 (function (root, factory) {
