@@ -832,7 +832,8 @@
 .rawa-pl-red span { flex: 1 1 auto; min-width: 0; }
 .rawa-pl-no { flex: 0 0 auto; min-height: 32px; padding: 2px 14px; border-radius: 999px; border: 1px solid #8e2c40; background: #fff; color: #8e2c40; font: inherit; cursor: pointer; }
 .rawa-pl-red.is-promo { border-color: #b8842f66; background: #fff6e4; color: #7a5a1c; }
-.rawa-back-cover { position: fixed; inset: 0; z-index: 2147483600; background: #27172f; opacity: 1; transition: opacity .35s ease; pointer-events: none; }   /* 演完劇情回素顏企劃那一下：蓋住大廳 */
+.rawa-back-cover { position: absolute; inset: 0; z-index: 2147483600; background: #27172f; opacity: 1; transition: opacity .35s ease; pointer-events: none; }   /* 演完劇情回素顏企劃那一下：蓋住大廳 */
+.rawa-back-cover.is-page { position: fixed; }
 .rawa-back-cover.is-out { opacity: 0; }
 .rawa-rp-next { margin: 0; font-family: var(--rawa-serif); font-size: 14px; line-height: 1.7; }
 .rawa-rp-warn { margin: 12px 0 0; color: #a3263c; font-family: var(--rawa-hand); font-size: 16px; }

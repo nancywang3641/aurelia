@@ -18,7 +18,7 @@
     // 寫戲那幾通（偶遇、團員小事件、主戲、結局、這週的戲）在酒館會帶寫作預設：預設條目照帶，但抓聊天的巨集清掉（OS_SIDE_PLAY.ask 的 noChat），
     //   再寫明這場在素顏企劃自己的時間線，不接主線。預設裡常有「以下是用户最新输入」這種框，清空後模型可能還是會往主線想，所以兩邊都要
     const RAW_ALONE = { noChat: true };
-    const rawTime = () => { const st = R() && R().get ? R().get() : null; return `【時間】這場戲發生在素顏企劃自己的時間線（第 ${(st && st.week) || 1} 週）。世界觀和人物設定照用，但跟主線故事分開：不接續、不推進任何主線劇情；前面預設裡提到的歷史故事、用戶最新輸入都跟這場無關，只照這裡的指示寫。`; };
+    const rawTime = () => { const st = R() && R().get ? R().get() : null; return `【時間】這場戲發生在素顏企劃自己的時間線（第 ${(st && st.week) || 1} 週）。世界觀和人物設定照用，但跟主線故事分開：不接續、不推進任何主線劇情；前面預設裡提到的歷史故事、用戶最新輸入都跟這場無關，只照這裡的指示寫。劇本、選擇、旁白一律用繁體中文。`; };
     const E = () => win.LobbyEmber || window.LobbyEmber;
 
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2901,9 +2901,11 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
     //   以前關劇情和重開中間露出大廳書咖、擦拭再從大廳掃過去，看起來像跳出遊戲又進來
     function backToRaw(after) {
         const CC = win.AureliaControlCenter || window.AureliaControlCenter;
-        const cov = document.createElement('div');
-        cov.className = 'rawa-back-cover';
-        document.body.appendChild(cov);
+        // 蓋在奧瑞亞那一格裡（酒館的奧瑞亞是個浮窗，蓋 body 會整個瀏覽器閃一片紫）；找不到那一格才退回整頁
+        const D = (win.document || document), host = D.getElementById('aurelia-phone-screen');
+        const cov = D.createElement('div');
+        cov.className = 'rawa-back-cover' + (host ? '' : ' is-page');
+        (host || D.body).appendChild(cov);
         try { (win.VN_PLAYER || window.VN_PLAYER).stopGame(); } catch (e) { try { CC.hideVnPanel(); } catch (x) {} }
         if (after) after();
         setTimeout(() => {
