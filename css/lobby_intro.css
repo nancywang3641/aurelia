@@ -7,7 +7,8 @@
 /* 演的時候大廳的輸入列、收起鈕、聊天浮鈕都先藏起來（這段不能打字） */
 .lobby-left.li-on .void-chat-input-row,
 .lobby-left.li-on .lstage-dlg-fold,
-.lobby-left.li-on .lstage-chat-fab { visibility: hidden !important; }
+.lobby-left.li-on .lstage-chat-fab,
+.lobby-left.li-on .lstage-hotspot-chip { visibility: hidden !important; }   /* 家具的名字小牌（世界門…）會疊到大肥貓上 */
 /* 手環：柴郡講到最後一句才出現 */
 .lobby-left.li-noband .lw-wrist { opacity: 0 !important; pointer-events: none !important; }
 .lobby-left.li-bandin .lw-orb { animation: li-band-in 1.1s cubic-bezier(.2, .9, .3, 1.2) both; }

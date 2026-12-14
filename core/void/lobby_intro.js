@@ -5,7 +5,8 @@
 //   上面蓋一層透明的點擊層 .li-catch：演的時候點哪裡都是「下一句」，大廳的走路、右邊那排、上面的鈕都點不到。
 //   一段一段：
 //     404 裡柴郡三句 → 手環出現（最後一句才出現，玩家點一下展開，再點一下收起）
-//     → 404 雜訊轉場回純白大廳（VoidTerminal.restoreLobby('hall')）→ 柴郡只剩聲音一句
+//     → 404 雜訊轉場回純白大廳（VoidTerminal.restoreLobby('hall')）→ 世界門和主角之間的地上撕開裂縫、柴郡的大肥貓型態冒出來講一句
+//       （LobbyCheshireCat：字在打時嘴一開一合、那句打完大笑一下；換下一個人講之前縮回去、裂縫合上；立繪那格空著）
 //     → 愛麗絲兩句 → 瀅瀅兩句 → 世界門、手環上的書咖和 404 各亮一下 → 柴郡一句字幕 → 交給玩家。
 //   右上「略過」隨時結束：還在 404 就送回大廳，手環照常露出來。
 //   演完或略過都記 DONE_KEY；沒有計時器常駐，演完拆乾淨。
@@ -26,7 +27,7 @@
         { who: '柴郡', pic: 'cheshire', say: '點一下，會展開。要去哪、找誰，都在裡面。', band: true },
         { act: 'tapBand' },
         { act: 'toHall' },
-        { who: '柴郡', say: '門在右邊，雖然你應該用不到。想回來，手環上點 404。' },
+        { who: '柴郡', say: '門在右邊，雖然你應該用不到。想回來，手環上點 404。', cat: true },   // cat＝在大廳地上撕開裂縫冒出大肥貓講（lobby_cheshire_cat.js）
         { who: '愛麗絲', pic: 'alice', say: '歡迎來到純白大廳。您的城市 ID 已同步，認知檔案無異常。' },
         { who: '愛麗絲', pic: 'alice', say: '這裡是世界門。想去哪個世界，告訴我就好。今天不去也可以。' },
         { who: '瀅瀅', pic: 'ying', say: '哇、新面孔！你是新來的委託人嗎？' },
@@ -86,13 +87,49 @@
         R.left.classList.remove('lstage-dlg-hidden');
         L.showDialog();
         setPic(st.pic);
-        R.typing = true; R.cur = st.say;
         const nx = doc.getElementById('iris-next'); if (nx) nx.style.display = 'none';
-        V.playSequence('[Char|' + st.who + '|smirk|' + st.say + ']', () => {
+        const type = () => {
             if (!R) return;
-            R.typing = false;
-            const n = doc.getElementById('iris-next'); if (n) { n.textContent = '▼'; n.style.display = 'block'; }
-        });
+            if (st.cat) R.cat?.talk(true);   // 大肥貓：打字時嘴一開一合
+            R.typing = true; R.cur = st.say;
+            V.playSequence('[Char|' + st.who + '|smirk|' + st.say + ']', () => {
+                if (!R) return;
+                R.typing = false;
+                if (st.cat && R.cat) { R.cat.talk(false); R.cat.laugh(); }   // 這句講完才大笑一下
+                const n = doc.getElementById('iris-next'); if (n) { n.textContent = '▼'; n.style.display = 'block'; }
+            });
+        };
+        // 大肥貓第一次出來：先撕開、臉浮出來（約 1.3 秒），才開口；這段點擊不算
+        if (st.cat && !R.cat) {
+            catSay();
+            if (R.cat && !fxOff()) {
+                V.playSequence('[Char|' + st.who + '|smirk|\u00a0]');   // 停掉 restoreLobby 那段還在打的旁白，框裡先空著
+                R.wait = 'busy'; later(() => { if (R) R.wait = null; type(); }, 1300);
+                return;
+            }
+        }
+        type();
+    }
+    // 大肥貓：站在世界門底座前、主角頭頂上面，橫的跟主角對齊；高度約主角 1.3 倍（1～2 倍之間，耳朵尖到腳底），不比底座寬；
+    //   腳底不碰主角、不碰對話框。眼睛看主角那邊
+    function catSay() {
+        const CC = win.LobbyCheshireCat || window.LobbyCheshireCat;
+        if (!CC || !R) return;
+        if (R.cat) return;
+        const L = LS(), S = L && L._S, box = R.catch.getBoundingClientRect();
+        const pl = S && S.player && S.player.el, map = R.left.querySelector('img.lstage-map');
+        if (!pl || !map) return;
+        const ped = R.left.querySelector('img.lstage-obj[src*="pedestal"]');
+        const p = pl.getBoundingClientRect(), e = ped ? ped.getBoundingClientRect() : null;
+        const dl = doc.getElementById('iris-dialogue-box'), d = dl && dl.offsetParent ? dl.getBoundingClientRect() : null;
+        const [CW, CH] = CC.TALK_SIZE, B = CC.TALK_BOX;
+        let h = p.height * 1.3 * CH / (B.b - B.t);
+        if (e && e.width) h = Math.min(h, e.width / ((B.r - B.l) / CW) * CH / CW);   // 那一團不比底座寬
+        const w = h * CW / CH;
+        const bottom = Math.min(p.top - 6, d && d.top > p.top - 200 ? d.top - 4 : Infinity);
+        const top = bottom - h * B.b / CH;
+        const cx = p.left + p.width / 2 - box.left, cy = top + h * 172 / CH - box.top;
+        R.cat = CC.mount(R.catch, { cx, cy, w }, map, { mode: 'talk', look: [0, 1] });   // 掛在點擊層自己那層（亮圈那層會被 clearRings 清空）
     }
     function hideBox() {
         const p = portrait(); if (p) p.classList.remove('li-gone');
@@ -147,6 +184,11 @@
         if (!R) return;
         R.i++;
         const st = STEPS[R.i];
+        if (R.cat && !(st && st.cat)) {   // 大肥貓講完了：縮回去、裂縫合上，再換下一個
+            const c = R.cat; R.cat = null; R.wait = 'busy';
+            const r = R; await c.close(); if (R !== r) return;
+            R.wait = null;
+        }
         if (!st) { end(); return; }
         if (st.act === 'tapBand') {
             // 對話框收起來，免得蓋到手環；等玩家點手環
@@ -237,6 +279,7 @@
         if (!R) return;
         const r = R; R = null;
         r.timers.forEach(clearTimeout);
+        if (r.cat) { try { r.cat.destroy(); } catch (e) {} }
         r.catch.remove();
         r.left.classList.remove('li-on', 'li-noband', 'li-bandin');
         const p = r.left.querySelector('.lstage-talk-portrait'); if (p) p.classList.remove('li-gone');
