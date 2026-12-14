@@ -1,8 +1,8 @@
 /* core/void/lobby_stage.css — 書咖俯視舞台 */
 .lstage-root { position:absolute; inset:0; overflow:hidden; background:#141210; z-index:1; }
-/* 舞台上的小窗（小劇場、快轉地圖、角色選單、裝扮室、對話紀錄）掛在 .lstage-root 裡，自己的 z-index 再大也出不了這一層（1）；
+/* 舞台上的小窗（小劇場、角色選單、裝扮室、對話紀錄）掛在 .lstage-root 裡，自己的 z-index 再大也出不了這一層（1）；
    對話立繪（4）、對話框（5）是 .lobby-left 的直接子層，會蓋在窗上。開著這幾種窗時把整層抬到對話那疊上面，關了就回來 */
-.lstage-root:has(> .lstage-theater-win2, > .lstage-citymap, > .lstage-actor-menu, > .lstage-dress) { z-index:6; }
+.lstage-root:has(> .lstage-theater-win2, > .lstage-actor-menu, > .lstage-dress) { z-index:6; }
 .lstage-world { position:absolute; left:0; top:0; transform-origin:0 0; will-change:transform; }
 .lstage-map { position:absolute; left:0; top:0; display:block; image-rendering:pixelated; user-select:none; -webkit-user-drag:none; pointer-events:none; z-index:0; }
 /* 🌳 前景上層：蓋在所有角色(z≤~1026)之上→走到樹後被遮；建構模式隱藏免擋操作 */
@@ -287,30 +287,27 @@
 /* 🧱 切塊換場：墊在新場景底下的舊場景定格（整棵複製的），只給看、點不到 */
 .lstage-snap, .lstage-snap * { pointer-events:none !important; }
 
-/* ── 右上舞台工具列（擺設/設置/小劇場/快轉）：白玻璃皮跟左側 dock 同一家 ── */
-.lstage-edit-btn, .lstage-set-btn, .lstage-city-btn {
+/* ── 右上舞台工具列（擺設/設置/小劇場）：白玻璃皮跟左側 dock 同一家 ── */
+.lstage-edit-btn, .lstage-set-btn {
   position:absolute; top:10px; z-index:3000; width:34px; height:34px;
   border:1px solid rgba(60,80,130,.28); border-radius:11px;
   background:rgba(255,255,255,.82); color:#2b3652; cursor:pointer; font-size:14px;
   box-shadow:0 4px 14px rgba(40,60,110,.18);
   -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
-.lstage-edit-btn:hover, .lstage-set-btn:hover, .lstage-city-btn:hover {
+.lstage-edit-btn:hover, .lstage-set-btn:hover {
   background:rgba(255,255,255,.95); box-shadow:0 6px 18px rgba(40,60,110,.28); }
 .lstage-edit-btn { right:10px; }
 /* ⚙️ 設置鈕（放擺設鈕左邊，同一組角落控制群；點了開「設置」窗口、停在「大廳」） */
 .lstage-set-btn { right:52px; }
-/* 🏙 快轉地圖：接在小劇場右邊(94+42)，跟其他控制鈕成同一排 */
-.lstage-city-btn { right:136px; }
-.lstage-editing .lstage-city-btn { display:none; }
 /* 擺設模式：左上角場景名牌、底下那條動態在舞台那層外面、圖層比較高，會疊在工具面板的標題上（10-13 面板改白色後很明顯），擺設時先藏 */
 .lobby-left:has(> .lstage-root.lstage-editing) :is(#lb-scene-badge, #lb-feed) { display:none; }
 /* 404 房：跟 dock 同款暗綠皮 */
 .void-tab.mode-404 .lstage-edit-btn, .void-tab.mode-404 .lstage-set-btn,
-.void-tab.mode-404 .lstage-city-btn, .void-tab.mode-404 .lstage-theater-btn {
+.void-tab.mode-404 .lstage-theater-btn {
   background:rgba(0,10,2,.75); border:1px solid rgba(0,255,65,.3); color:#7de89a;
   box-shadow:0 4px 14px rgba(0,0,0,.5); }
 .void-tab.mode-404 .lstage-edit-btn:hover, .void-tab.mode-404 .lstage-set-btn:hover,
-.void-tab.mode-404 .lstage-city-btn:hover, .void-tab.mode-404 .lstage-theater-btn:hover {
+.void-tab.mode-404 .lstage-theater-btn:hover {
   background:rgba(0,18,4,.9); }
 .lstage-editing .lstage-edit-btn { background:#23315e; border-color:#23315e; color:#fff; }
 .lstage-editable { pointer-events:auto !important; cursor:grab; }
@@ -374,45 +371,6 @@
 /* 🏘 地塊隱藏面：遊玩=整個藏起來；擺設模式=半透明灰階(看得到、可調位置) */
 .lstage-plot-off { display:none; }
 .lstage-editing .lstage-plot-off { display:block; opacity:.4; filter:grayscale(.6); }
-/* 🗺 快轉小地圖(🏙鈕)：廣場俯瞰縮圖,點哪傳哪;建築熱點懸停亮框。白色系＝跟收藏冊/小劇場同一家(白+深藍+金) */
-.lstage-citymap { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:5100;
-  background:rgba(255,255,255,.96); border:0; border-radius:16px;
-  padding:16px 12px 12px; box-shadow:0 12px 34px rgba(40,60,110,.28), inset 0 0 0 1px rgba(42,74,128,.18); color:#23315e; font-size:12px;
-  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
-  width:min-content; }   /* 跟著地圖寬：底下地點鈕放不下就換排，不把整個窗撐寬（手機上會被右側欄蓋住） */
-/* 手機寬：置中的話右邊會壓到側欄那排鈕（11-18 量到），改靠左、邊距縮一點 */
-@media (max-width: 480px) { .lstage-citymap { left:8px; transform:translateY(-50%); padding:8px; } }
-/* 標題＝共用標題縮小版（左邊一根軸從卡片上緣垂下來）＋一行小字說怎麼用＋關閉鈕；12-09 換掉圖示＋「快轉——…」那行 */
-.lcm-title { display:flex; align-items:flex-end; gap:10px; padding:0 2px 10px 4px; white-space:nowrap; color:#23315e; }
-.lcm-title .pxb-ttl { --pxb-rise:16px; }
-.lcm-title .pxb-ttl b { font-size:16px; color:#1f3a68; }
-.lcm-title .pxb-ttl small { font-size:9px; }
-.lcm-hint { font-size:11px; color:#6a7fa6; letter-spacing:.06em; margin-bottom:1px; overflow:hidden; text-overflow:ellipsis; min-width:0; }
-.lstage-citymap .lcm-title .lcm-close { margin-left:auto; width:30px; min-height:30px; color:#1f3a68; font-size:13px; align-self:flex-start; }
-.lcm-map { position:relative; overflow:hidden; border-radius:10px; cursor:crosshair; background:#dfe5f2; border:1px solid rgba(60,80,130,.18); }
-.lcm-obj { position:absolute; display:block; image-rendering:pixelated; pointer-events:none; user-select:none; }
-.lcm-spot { position:absolute; z-index:4500; background:transparent; border:1px dashed transparent; border-radius:6px;
-  cursor:pointer; padding:0; display:flex; align-items:flex-end; justify-content:center; }
-.lcm-spot span { background:rgba(255,255,255,.92); color:#23315e; font-size:10px; font-weight:700; padding:2px 7px; border-radius:6px;
-  border:1px solid rgba(60,80,130,.3); margin-bottom:2px; transition:background .12s, color .12s; pointer-events:none; white-space:nowrap; }
-/* 地標名牌一直亮著（11-18：以前滑過才出現，手機沒有滑過、地圖上看不出哪棟是哪裡） */
-.lcm-spot:hover { border-color:#4a78d8; background:rgba(74,120,216,.15); }
-.lcm-spot:hover span { background:#23315e; color:#fff; }
-.lcm-map.is-loading .lcm-obj, .lcm-map.is-loading .lcm-spot { visibility:hidden; }
-.lcm-wait { position:absolute; inset:0; display:none; flex-direction:column; gap:10px; align-items:center; justify-content:center; color:#6b7590; font-size:12px; letter-spacing:1px; }
-.lcm-wait b { font-weight:400; }
-.lcm-wait .au-seek { color:#2f5fc4; }   /* 等待中＝全站共用的準星（core/aurelia_seek.js） */
-.lcm-map.is-loading .lcm-wait { display:flex; }
-.lcm-chips { display:flex; gap:6px; padding-top:9px; flex-wrap:wrap; }
-/* 地點名不准斷成兩行（11-18：「占卜小屋」被拆成兩行）：放不下就整顆換到下一排 */
-/* 地點鈕＝共用一般按鈕的小號：圓角細框、字前一顆淡節點；人在的那個地方灰掉 */
-.lcm-chip { position:relative; flex:1 1 auto; min-width:44px; white-space:nowrap; background:rgba(255,255,255,.9); border:0; box-shadow:inset 0 0 0 1px rgba(42,74,128,.28);
-  color:#23315e; border-radius:9px; padding:5px 10px 5px 20px; cursor:pointer; font-size:12px; font-weight:600; letter-spacing:1px; }
-.lcm-chip::before { content:""; position:absolute; left:9px; top:50%; width:4px; height:4px; translate:0 -50%; border-radius:50%; background:#5f84c4; opacity:.6; }
-.lcm-chip:hover { background:#1f3a68; color:#fff; box-shadow:none; }
-.lcm-chip:hover::before { background:#f4c06a; opacity:1; box-shadow:0 0 5px 1px #f4c06a; }
-.lcm-chip:disabled { opacity:.35; cursor:default; background:rgba(255,255,255,.9); color:#23315e; box-shadow:inset 0 0 0 1px rgba(42,74,128,.28); }
-.lcm-chip:disabled::before { background:#5f84c4; box-shadow:none; opacity:.6; }
 
 
 /* 🌦 天氣層(小雨/小雪)：蓋過場景與前景牆(4000)、壓在編輯面板(5000)下;不吃滑鼠

@@ -1,7 +1,7 @@
 // 城市 ID 手環：大廳走路模式左下（電腦）／底列正中間（手機）那一顆。
-//   點開＝日常捷徑（素顏企劃、書咖櫃檯、後院花園、404號房，可自己挑）＋狀態檔案＋編輯日常（手機另有應用）＋底下一條世界頻道。
+//   點開＝日常捷徑（素顏企劃，可自己挑）＋狀態檔案＋編輯日常（手機另有應用）＋地點（一點就移動過去，取代以前的快轉地圖）＋底下一條世界頻道。
 //   畫法照 Daily/Compact.html 的小樣搬（手環圖、扇形展開、手機托盤），每一顆都只叫既有入口，不另做功能：
-//     素顏企劃／後院＝AureliaControlCenter.launchGameApp、書咖＝OS_CAFE.openWorkshop、狀態檔案＝showOsApp('avs')、
+//     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝showOsApp('avs')、地點＝LobbyPlaces.list()（同一份地點清單）、
 //     應用＝底列那顆 #lb-dock-apps、頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
 //   世界頻道那條像遊戲的世界頻道框：平常顯示最新一條，點了從那條本身往上長出最近幾條、那條變成發話框。
 //   玩家發的話記 tag 'ME'，不另叫模型：下次跟管理員（瀅瀅／柴郡）聊天時帶給她，她回話時順便在頻道接話（void_terminal.js 的 _feedPending）。
@@ -16,24 +16,39 @@
     const FEED_KEY = 'lobby_feed_log';             // VoidTerminal 的世界頻道紀錄（只讀）
     const ITEMS = [
         { id: 'raw',  name: '素顏企劃', icon: 'fa-star',     ink: '#a24d65', open: () => win.AureliaControlCenter?.launchGameApp?.('raw') },
-        { id: 'cafe', name: '書咖櫃檯', icon: 'fa-mug-hot',  ink: '#916037', open: () => win.OS_CAFE?.openWorkshop?.() },
-        { id: 'farm', name: '後院花園', icon: 'fa-seedling', ink: '#297962', open: () => win.AureliaControlCenter?.launchGameApp?.('farm') },
-        // 404 號房：隨時進得去；人在 404 時同一顆變「離開 404」，直接回去，不用自己走出口
-        { id: '404',  name: '404號房',  icon: 'fa-cat',      ink: '#1f6f3a', open: () => go404() },
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
-    function go404() {
-        const VT = win.VoidTerminal; if (!VT) return;
-        if (in404()) VT.restoreLobby?.();
-        else VT.enter404Room?.({ intro: '' });
+    // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
+    function places() {
+        const L = win.LobbyPlaces?.list?.() || [];
+        return L.filter(p => p.scene || p.chip);
     }
-    // 404 那顆的字和圖示照現在在不在 404 換（展開時算一次）
-    function paint404() {
-        const b = wrist?.querySelector('.lw-ray[data-k="404"]'); if (!b) return;
-        const on = in404();
-        b.querySelector('span').textContent = on ? '離開 404' : '404號房';
-        b.querySelector('i').className = 'fa-solid ' + (on ? 'fa-door-open' : 'fa-cat');
-        b.title = on ? '離開 404' : '404號房'; b.setAttribute('aria-label', b.title);
+    const plSig = () => places().map(p => p.id).join(',');
+    let _plSig = '';
+    function hereScene() { return in404() ? 'room404' : (win.LobbyStage?._S?.scene || ''); }
+    // 移動：進 404 走 enter404Room、從 404 出去走 restoreLobby（各自的轉場和換皮），其他照舞台換場；沒有場景的直接開它的面板
+    function travel(p) {
+        if (!p.scene) { p.open?.(); return; }
+        const VT = win.VoidTerminal, cur = hereScene();
+        if (p.scene === cur) return;
+        if (p.scene === 'room404') { VT?.enter404Room?.({ intro: '' }); return; }
+        if (cur === 'room404') { VT?.restoreLobby?.(p.scene); return; }
+        win.LobbyStage?._b?.goScene?.(p.scene);
+    }
+    const plName = (p) => p.id === 'room404' ? '404號房' : p.name;
+    // 展開時標「在這裡」、縮圖第一次展開才抓（LobbyPlaces.thumb 縮成小圖、抓過的留著）
+    function paintPlaces() {
+        if (!wrist) return;
+        const cur = hereScene();
+        wrist.querySelectorAll('[data-pl]').forEach(b => {
+            const p = places().find(x => x.id === b.dataset.pl); if (!p) return;
+            b.classList.toggle('is-here', !!p.scene && p.scene === cur);
+            const ic = b.querySelector('i');
+            if (p.bg && !ic.dataset.pic && win.LobbyPlaces?.thumb) {
+                ic.dataset.pic = '1';
+                win.LobbyPlaces.thumb(p.bg).then(u => { if (u) { ic.style.setProperty('--pic', 'url("' + u + '")'); ic.classList.add('has-pic'); } }).catch(() => {});
+            }
+        });
     }
     const ART = '<svg viewBox="0 0 100 94" aria-hidden="true"><defs><linearGradient id="lw-metal" x2=".9" y2=".5"><stop stop-color="#93816b"/><stop offset=".19" stop-color="#fff6dc"/><stop offset=".53" stop-color="#fefdfb"/><stop offset=".86" stop-color="#c7d6e0"/><stop offset="1" stop-color="#8591a1"/></linearGradient><radialGradient id="lw-glass" fx=".28" fy=".1"><stop stop-color="#5992a7"/><stop offset=".68" stop-color="#23364e"/><stop offset="1" stop-color="#0c223a"/></radialGradient><radialGradient id="lw-light"><stop stop-color="#8fffff"/><stop offset="1" stop-color="#98edff" stop-opacity="0"/></radialGradient><linearGradient id="lw-blk" x2=".9" y2=".5"><stop stop-color="#050807"/><stop offset=".22" stop-color="#3a423e"/><stop offset=".5" stop-color="#121614"/><stop offset=".8" stop-color="#2c3430"/><stop offset="1" stop-color="#040605"/></linearGradient><radialGradient id="lw-glass4" fx=".3" fy=".2"><stop stop-color="#0f4a1e"/><stop offset=".7" stop-color="#03160a"/><stop offset="1" stop-color="#010803"/></radialGradient><radialGradient id="lw-light4"><stop stop-color="#00ff41" stop-opacity=".55"/><stop offset="1" stop-color="#00ff41" stop-opacity="0"/></radialGradient><radialGradient id="lw-iris" fx=".5" fy=".45"><stop stop-color="#eaff6a"/><stop offset=".55" stop-color="#5dff5a"/><stop offset="1" stop-color="#0d9b33"/></radialGradient></defs><g class="lw-rain"><g class="lw-col"><text y="0">1</text><text y="9">ｱ</text><text y="18">0</text><text y="27">ﾈ</text></g><g class="lw-col"><text y="0">0</text><text y="9">ｺ</text><text y="18">1</text><text y="27">4</text></g><g class="lw-col"><text y="0">ﾈ</text><text y="9">0</text><text y="18">ｱ</text><text y="27">1</text></g><g class="lw-col"><text y="0">4</text><text y="9">ﾁ</text><text y="18">0</text><text y="27">ｦ</text></g><g class="lw-col"><text y="0">1</text><text y="9">ｦ</text><text y="18">0</text><text y="27">ﾂ</text></g><g class="lw-col"><text y="0">ｱ</text><text y="9">0</text><text y="18">4</text><text y="27">ﾈ</text></g></g><g transform="rotate(-24 50 46)"><ellipse class="lw-sh" cx="50" cy="42" rx="41" ry="27" fill="none" stroke="#53483f" stroke-width="10"/><ellipse class="lw-ms" cx="50" cy="37" rx="41" ry="25" fill="none" stroke="url(#lw-metal)" stroke-width="7"/><path class="lw-mf" d="M6 35Q10 58 50 58Q90 58 94 35V52C91 91 10 91 6 52Z" fill="url(#lw-metal)" stroke="#fcf1d7" stroke-width="1.5"/><path class="lw-c1" d="M8 49Q14 69 50 69T92 49" fill="none" stroke="#ad8549" stroke-width="3"/><path class="lw-c2" d="M10 48Q15 66 50 66T90 48" fill="none" stroke="#fffff3" stroke-width="2"/></g><circle class="lw-halo" cx="51" cy="57" r="55" fill="url(#lw-light)"/><circle class="lw-mf" cx="51" cy="57" r="25" fill="url(#lw-metal)" stroke="#fff5da" stroke-width="2"/><circle class="lw-gl" cx="51" cy="57" r="21" fill="url(#lw-glass)" stroke="#ba945c" stroke-width="2"/><circle class="lw-pulse" cx="51" cy="57" r="17" fill="none" stroke="#96efff" stroke-dasharray="36 6 4 8" stroke-width="1.6"/><g transform="rotate(-24 51 57)"><g class="lw-star"><path d="M51 44 Q53 55 62 57Q53 59 51 70Q49 59 40 57Q49 55 51 44" fill="#fff7d6"/><circle cx="60" cy="48" r="2" fill="white"/></g><g class="lw-cat"><path d="M37 57Q51 44 65 57Q51 70 37 57Z" fill="url(#lw-iris)"/><path d="M51 46.5Q54.6 57 51 67.5Q47.4 57 51 46.5Z" fill="#020a04"/><circle cx="55.5" cy="52.5" r="1.6" fill="#f4ffe9"/></g></g><g class="lw-frags"><path class="lw-frag" d="M0 0L5 1L2 5Z"/><path class="lw-frag" d="M0 0L4 0L4 4L0 4Z"/><path class="lw-frag" d="M0 0L6 2L1 4Z"/><path class="lw-frag" d="M0 0L3 0L3 3L0 3Z"/><path class="lw-frag" d="M0 0L5 3L0 5Z"/></g></svg>';
     const BEAM = '<svg class="lw-beam" viewBox="0 0 480 382" aria-hidden="true"><defs><radialGradient id="lw-sky" cx=".26" cy=".76" r=".68"><stop stop-color="#b0faff" stop-opacity=".7"/><stop offset="1" stop-color="#d9f8ff" stop-opacity="0"/></radialGradient></defs><path d="M118 293L115 13Q383 3 413 335Z" fill="url(#lw-sky)"/><g fill="none" stroke="#e2ffff" stroke-width="1.5" opacity=".88"><path d="M150 55A238 238 0 0 1 355 311" stroke-dasharray="2 6"/><path d="M142 123A171 171 0 0 1 288 310"/><path d="M137 152A142 142 0 0 1 259 306" opacity=".5"/></g></svg>';
@@ -66,7 +81,7 @@
 
     function build() {
         if (!wrist) return;
-        const phone = PHONE.matches, pick = chosen();
+        const phone = PHONE.matches, pick = chosen(), pls = places();
         wrist.innerHTML = BEAM + '<button type="button" class="lw-orb" aria-label="城市 ID 手環" title="城市 ID 手環">' + ART + '</button>';
         wrist.querySelector('.lw-orb').addEventListener('click', (e) => { e.stopPropagation(); setOpen(!opened); });
         const rays = [];
@@ -79,7 +94,7 @@
         rays.forEach((b, n) => {
             if (phone) {
                 const K = rays.length, W = (left?.clientWidth || 390) - 16, gap = Math.min(52, Math.floor(W / K));
-                wrist.style.setProperty('--pw', (K * gap + 14) + 'px');
+                wrist.style.setProperty('--pw', Math.max(K * gap + 14, pls.length ? W : 0) + 'px');   // 有地點那排就撐滿寬，才滑得開
                 b.style.setProperty('--x', (32 - K * gap / 2 + n * gap + (gap - 50) / 2) + 'px');
                 b.style.setProperty('--y', '-152px');
                 b.style.setProperty('--wait', n * 28 + 'ms');
@@ -89,6 +104,24 @@
                 b.style.setProperty('--x', x + 'px'); b.style.setProperty('--y', y + 'px');
                 b.style.setProperty('--wait', Math.max(0, slot - 1) * 36 + 'ms');
             }
+            wrist.appendChild(b);
+        });
+        // 地點：電腦＝跟著那串膠囊往旁邊排（每串五個，第二串、第三串…同一個斜度）；手機＝托盤上面多一排，左右滑
+        _plSig = pls.map(p => p.id).join(',');
+        let row = null;
+        if (phone && pls.length) { row = document.createElement('div'); row.className = 'lw-places'; wrist.appendChild(row); }
+        wrist.classList.toggle('has-pl', !!(phone && pls.length));
+        pls.forEach((p, i) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = phone ? 'lw-pc' : 'lw-ray lw-pl'; b.dataset.pl = p.id;
+            if (p.id === 'room404') b.classList.add('is-v404');
+            b.title = plName(p); b.setAttribute('aria-label', '移動到' + plName(p));
+            b.innerHTML = '<i class="fa-solid ' + (p.icon || 'fa-location-dot') + '" aria-hidden="true"></i><span>' + esc(plName(p)) + '</span>';
+            b.addEventListener('click', (e) => { e.stopPropagation(); go(() => travel(p)); });
+            if (row) { row.appendChild(b); return; }
+            const [x, y] = FAN[1 + (i % 5)], col = 1 + Math.floor(i / 5);
+            b.style.setProperty('--x', (x + col * 172) + 'px'); b.style.setProperty('--y', y + 'px');
+            b.style.setProperty('--wait', (90 + i * 26) + 'ms');
             wrist.appendChild(b);
         });
         // 世界頻道那條：顯示最新一條，點了打開頻道（看最近幾條＋發話）
@@ -103,9 +136,10 @@
     function setOpen(v) {
         opened = !!v;
         if (!wrist) return;
+        if (opened && plSig() !== _plSig) build();   // 地點清單變了（買了房子、廣場鎖了）才重排
         wrist.classList.toggle('is-open', opened);
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
-        if (opened) paint404(); else closeChannel();
+        if (opened) paintPlaces(); else closeChannel();
         left?.classList.toggle('lw-dial', opened);
     }
 

@@ -5262,7 +5262,7 @@
             '.lobby-left.wg-gathering .wg-trav-hint{display:block !important;cursor:pointer;}' +   // 集合場所：旅人頭上的對話泡泡一直亮著
             // 集合場所時大廳自己的介面（地點標籤、動態、右邊那排、右上小鈕、聊天鈕）先收起來：世界門那幾顆鈕才是這頁的操作
             '.lobby-left.wg-gathering #lb-scene-badge,.lobby-left.wg-gathering #lb-feed,.lobby-left.wg-gathering #lb-dock,.lobby-left.wg-gathering .lstage-set-btn,.lobby-left.wg-gathering .lstage-edit-btn,' +
-              '.lobby-left.wg-gathering .lstage-theater-btn,.lobby-left.wg-gathering .lstage-city-btn,.lobby-left.wg-gathering .lstage-chat-fab,.lobby-left.wg-gathering .lstage-joy{visibility:hidden;}' +
+              '.lobby-left.wg-gathering .lstage-theater-btn,.lobby-left.wg-gathering .lstage-chat-fab,.lobby-left.wg-gathering .lstage-joy{visibility:hidden;}' +
             '.wgc-gather .wgm-top{background:linear-gradient(180deg,rgba(14,10,6,.82),rgba(14,10,6,0));}' +
             '.wgc-maphero .wgc-kicker{font-size:clamp(12px,1vw,15px);color:#e2a85c;}' +
             '.wgc-maphero .wgc-title{font-size:clamp(30px,3.4vw,54px);margin:.08em 0 .12em;}' +

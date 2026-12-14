@@ -696,7 +696,7 @@
         'lobby_hall_obj_deco_02_v5.png': 'lobby_hall_obj_deco_02_v7.svg',
     };
     // 🌱 10-11 npc01 那塊地蓋成 LUNA 苗圃：舊存檔（layoutFull）裡還是那間鄰居房＋空地框 → 換成苗圃，調過的其他東西照留。
-    //    走進廣場（_loadCfg）跟快轉縮圖（_openCityMap）各自讀存檔，兩邊都要過這支。
+    //    走進廣場（_loadCfg）讀存檔時要過這支。
     const NURSERY_FILE = 'city/obj/luna_nursery_day.png';
     const NPC01_OLD = ['city/obj/npc_house_01.png', 'city/obj/plot_frame_day_npc01.png', 'city/obj/plot_frame_small_02_day.png'];
     function _fixCityLayout(layout) {
@@ -2695,126 +2695,6 @@
         base.addEventListener('pointercancel', onUp);
     }
 
-    // ── 🗺 快轉小地圖（🏙 鈕）：廣場俯瞰縮圖＝點哪傳哪；點建築＝直接進室內/落它門口；下排快捷區 ──
-    function _openCityMap() {
-        _closeWins();
-        const K = 0.2;   // 縮圖比例（1536×1024 → 307×205）
-        const isNight = _sceneIsNight(SCENES.city);
-        // 城市佈局跨場景讀：存檔(layoutFull)優先,沒有用預設——當前 CFG 是本場景的,不能用
-        let layout = SCENES.city.layout || [];
-        try {
-            const saved = JSON.parse(localStorage.getItem(SCENES.city.cfgKey) || 'null');
-            if (saved && Array.isArray(saved.layoutFull) && saved.layoutFull.length) layout = _fixCityLayout(saved.layoutFull);
-        } catch (e) {}
-        const _vt = window.VoidTerminal || {};   // jump() 進出 404 要用（enter404Room/restoreLobby）
-        const locked = _cityLocked();   // 🔒 廣場鎖上：不給「廣場」這個目的地，地圖本身還是照畫（它就是這張快轉圖）
-        // 🧭 chip 與熱點都讀 lobby_places 的地點清單（單一真相）——以前寫死在這裡，
-        //    加一個地方就要記得回來改，占卜小屋上線時就漏過一次。
-        const PLACES = (window.LobbyPlaces && window.LobbyPlaces.list()) || [];
-        const chips = PLACES.filter(p => p.scene || p.chip).map(p => [p.id, p.name]);   // chip：沒有場景的地點（SN 32 樓）也給一顆，點了直接開面板
-        // 🚪 統一跳場口：進 404 走 enter404Room（glitch 特效+音效+柴郡開場）；從 404 離開走 restoreLobby 還原流程再落到目標
-        const jump = (to, spawn) => {
-            if (to === 'room404' && S.scene !== 'room404') {
-                if (_vt.enter404Room) { _vt.enter404Room(); return; }
-            } else if (S.scene === 'room404' && to !== 'room404') {
-                if (_vt.restoreLobby) { _vt.restoreLobby(to, spawn); return; }
-            }
-            goScene(to, spawn);
-        };
-        const box = document.createElement('div');
-        // 標題和框照共用的視差底（css/aurelia_pxbase.css 的 .pxb-win.pxb-lobby、PxBase.title）；這是點了就收的小卡，不鋪網格、不放狀態列
-        const PX = window.PxBase || (window.parent || window).PxBase;
-        box.className = 'lstage-citymap pxb-win pxb-lobby';
-        const closeMap = _regOnce(() => box.remove());
-        box.innerHTML =
-            '<div class="lcm-title">' + (PX ? PX.title('快轉', 'Fast Travel') : '<b>快轉</b>') +
-              '<span class="lcm-hint">' + (locked ? '點地圖上的地標' : '點地圖上任何地方') + '</span>' +
-              '<button class="lcm-close pxb-btn is-ic" title="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
-            '<div class="lcm-map is-loading" style="width:' + Math.round((SCENES.city.mapW || MAP_W0) * K) + 'px;height:' + Math.round(MAP_H * K) + 'px"><span class="lcm-wait">' + (window.AureliaSeek ? window.AureliaSeek.html('mid') : '') + '<b>地圖載入中…</b></span></div>' +
-            '<div class="lcm-chips">' +
-              chips.map(c => '<button class="lcm-chip" data-go="' + c[0] + '"' + (S.scene === c[0] ? ' disabled' : '') + '>' + c[1] + '</button>').join('') +
-            '</div>';
-        const map = box.querySelector('.lcm-map');
-        const df = (f) => (isNight && CITY_NIGHT[f]) ? CITY_NIGHT[f] : f;   // 日夜對照
-        const put = (fileOrRef, x, y, w, z, flip) => {
-            const im = document.createElement('img');
-            im.className = 'lcm-obj';
-            im.style.left = Math.round(x * K) + 'px';
-            im.style.top = Math.round(y * K) + 'px';
-            im.style.width = Math.round(w * K) + 'px';
-            im.style.zIndex = String(z);
-            if (flip) im.style.transform = 'scaleX(-1)';
-            resolveRef(typeof fileOrRef === 'string' ? { file: fileOrRef } : fileOrRef).then(src => { if (src) im.src = src; });
-            map.appendChild(im);
-            return im;
-        };
-        // 底板 + 前後牆框（跟真場景同一套圖與層級）
-        //   底板還沒到時先寫「載入中」，別只露一塊灰框（小斐 11-17：圖片先出現空白灰框）
-        const CW = SCENES.city.mapW || MAP_W0;   // 大地圖預覽：照城市自己的寬（人可能正在別間）
-        const baseIm = put(df(SCENES.city.base), 0, 0, CW, 1);
-        const mapReady = () => map.classList.remove('is-loading');
-        baseIm.addEventListener('load', mapReady); baseIm.addEventListener('error', mapReady);
-        setTimeout(mapReady, 6000);
-        (Array.isArray(SCENES.city.lower) ? SCENES.city.lower : (SCENES.city.lower ? [SCENES.city.lower] : [])).forEach(f => put(df(f), 0, 0, CW, 2));
-        (Array.isArray(SCENES.city.upper) ? SCENES.city.upper : (SCENES.city.upper ? [SCENES.city.upper] : [])).forEach(f => put(df(f), 0, 0, CW, 4000));
-        // 物件（地塊空↔房照真實狀態）
-        layout.forEach(o => {
-            if ((o.plot && !_plotOccupied(o.plot)) || (o.plotFrame && _plotOccupied(o.plotFrame))) return;
-            const s = o.s || 1;
-            const z = o.layer === 'floor' ? 1 : o.layer === 'back' ? 2 : 2 + Math.round(o.y + Math.round(o.h * s) + (o.zb || 0));
-            const nf = isNight ? (o.nightFile || CITY_NIGHT[o.file]) : null;
-            put(nf ? { file: nf } : o, o.x, o.y, o.w * s, z, o.flipX);
-        });
-        // 建築熱點：認 PLACES 裡的 obj（檔名片段）。書咖/大廳/占卜小屋＝直接進室內，
-        //   所以廣場鎖著也照樣能點；我的家＝直接進屋（不是傳到門口再走一次）。
-        const dests = [];
-        layout.forEach(o => {
-            const f = String(o.file || ''), s = o.s || 1;
-            const front = { x: Math.round(o.x + o.w * s / 2), y: Math.round(o.y + o.h * s + 18) };
-            const P = PLACES.find(p => p.obj && f.indexOf(p.obj) >= 0);
-            if (P && (!o.plot || _plotOccupied(o.plot))) {
-                dests.push({ o, label: P.name, go: () => (P.scene ? jump(P.scene) : (P.open && P.open())) });
-                return;
-            }
-            // 鄰居家沒有屋內可進（廣場裡也沒有給它們的門），它的作用就是傳到那戶門口 → 廣場鎖上就沒有落點，整顆收起來
-            if (!locked && /npc_house/.test(f) && (!o.plot || _plotOccupied(o.plot))) dests.push({ o, label: '鄰居家', go: () => jump('city', front) });
-        });
-        dests.forEach(d => {
-            const o = d.o, s = o.s || 1;
-            const hs = document.createElement('button');
-            hs.className = 'lcm-spot';
-            hs.style.left = Math.round(o.x * K) + 'px';
-            hs.style.top = Math.round(o.y * K) + 'px';
-            hs.style.width = Math.round(o.w * s * K) + 'px';
-            hs.style.height = Math.round(o.h * s * K) + 'px';
-            hs.innerHTML = '<span>' + d.label + '</span>';
-            hs.addEventListener('click', (e) => { e.stopPropagation(); closeMap(); d.go(); });
-            map.appendChild(hs);
-        });
-        // 點空地＝傳送到廣場的該點（落點若在牆裡,掛載後的遮罩檢查會自動彈到最近可走處）
-        // 🔒 廣場鎖上時整個關掉：那是唯一一條「走進廣場」的捷徑，留著等於鎖了個寂寞
-        if (!locked) {
-            map.addEventListener('click', (e) => {
-                const r = map.getBoundingClientRect();
-                const x = Math.round((e.clientX - r.left) / K), y = Math.round((e.clientY - r.top) / K);
-                closeMap();
-                jump('city', { x, y });
-            });
-        }
-        // 按 ✕（Esc 也是按它）：倒著播完才收；點地點／跳場景照舊馬上收
-        box.querySelector('.lcm-close').addEventListener('click', () => {
-            if (PX && PX.winFx) PX.winFx(box, 'out').then(closeMap); else closeMap();
-        });
-        box.querySelectorAll('.lcm-chip').forEach(b => b.addEventListener('click', () => {
-            closeMap();
-            const P = PLACES.find(p => p.id === b.dataset.go);
-            if (P && !P.scene && P.open) { P.open(); return; }   // chip:true 那種：沒有場景，直接開面板
-            jump(b.dataset.go);
-        }));
-        S.root.appendChild(box);
-        try { if (PX && PX.winFx) PX.winFx(box, 'in'); } catch (e) {}
-    }
-
     // ── 🔮 占卜面板（小屋裡點紫薇）：塔羅 app 本來就吃容器，直接掛進浮窗、面板一行都不用改 ──
     //    ❮ 返回鈕：塔羅的 HTML 寫死呼叫 PhoneSystem.goHome（它原本住在手機殼裡）。
     //    小屋沒有手機 → 開窗時暫借這個方法指向「關窗」，關窗再還原，跟 phone_shell 借法一致。
@@ -3258,12 +3138,8 @@
             '<div class="lstage-click"></div></div>' +
             '<button class="lstage-set-btn" title="設置"><i class="fa-solid fa-gear"></i></button>' +
             '<button class="lstage-edit-btn" title="擺設模式"><i class="fa-solid fa-pen-ruler"></i></button>' +
-            '<button class="lstage-theater-btn" title="小劇場"><i class="fa-solid fa-clapperboard"></i><span class="ltb-badge"></span></button>' +
-            // 🏙 快轉地圖：每個走得到的場景都要有（404 進出走完整轉場流程，見 _openCityMap 的 jump）
-            //    room＝住家／房客的房／公寓走廊。廣場鎖上之後那裡面唯一的出路是走到門口，
-            //    別的地方都能一鍵跳、只有屋裡要用走的說不過去。
-            (['cafe', 'hall', 'exchange', 'city', 'room404', 'room', 'tarot', 'workshop', 'aptlobby', 'aptcorr'].indexOf(S.scene) >= 0
-                ? '<button class="lstage-city-btn" title="快轉地圖"><i class="fa-solid fa-map-location-dot"></i></button>' : '');
+            '<button class="lstage-theater-btn" title="小劇場"><i class="fa-solid fa-clapperboard"></i><span class="ltb-badge"></span></button>';
+            // 移動（以前的快轉地圖）搬進城市 ID 手環的地點那串（lobby_wrist.js）
             // ☕ 書咖櫃檯入口=跟瀅瀅開聊(startTalk 掛鉤,同白兔成例);獨立鈕已退役
         left.appendChild(root);
         if (S._theaterTimer) clearInterval(S._theaterTimer);
@@ -3271,7 +3147,6 @@
         root.querySelector('.lstage-set-btn').addEventListener('click', () => _openLobbySettings());
         // 🎬 小劇場窗口：有未查看的配對→開「正在對話」，否則直接看「回顧」
         root.querySelector('.lstage-theater-btn').addEventListener('click', () => window.LobbyTheater?.openWin(S.theater && !S.theater.playing ? 'live' : 'review'));
-        root.querySelector('.lstage-city-btn')?.addEventListener('click', () => _openCityMap());   // 🏙 快轉地圖（廣場俯瞰縮圖,點哪去哪）
         left.classList.add('lstage-on', 'lstage-dlg-hidden');   // 對話框預設收起，開聊才浮出
         // 💬 聊天符號（自由漫遊時的浮鈕）：點了浮出「對話框＋輸入框」一組
         const fab = document.createElement('button');
@@ -3795,7 +3670,6 @@
             return { src: (localStorage.getItem('lobby_stage_mc') === 'm') ? ASSET.mcM : ASSET.mcF };
         },
         plotOccupied: _plotOccupied,
-        openCityMap: _openCityMap,          // 🧭 快轉地圖（lobby_places 的統一入口在舞台模式下走這條）
         openMemory: _openMemory,            // 🍸 紫薇的記憶吧檯（占卜＋記憶迴廊；立繪模式也從這裡開）
         openWorkshopPanel: _openWorkshopPanel,   // 🎩 造物工坊面板（同上：立繪模式沒有工坊可以走進去）
         rollGuestPool: () => window.LobbyNpcs?.rollGuestPool(),   // console 診斷用：看日誌 NPC 池撈到誰（無 F12 環境靠這個；懶解析到 lobby_npcs.js，async 透傳）

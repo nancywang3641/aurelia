@@ -1,7 +1,7 @@
 // ----------------------------------------------------------------
 // [檔案] core/void/lobby_places.js — 🧭 地點清單（單一真相）＋ 立繪模式的地點面板
 // 職責：所有「可以去的地方」只定義在這一份 PLACES。
-//   舞台模式：lobby_stage 的快轉地圖（_openCityMap）讀這份畫 chip 與建築熱點。
+//   舞台模式：城市 ID 手環（lobby_wrist.js）讀這份排地點那串，一點就移動過去。
 //   立繪模式：沒有場景可以走，同一份改畫成一排按鈕，直接開該地點的面板。
 //   → 新增一間店只寫一筆，兩邊自動都有。
 //
@@ -1040,14 +1040,8 @@
         if (_more && t.closest('#lb-dock .lb-dock-btn')) closeMoreSheet();
     });
 
-    // ── 統一入口：同一顆鈕，兩種畫法 ────────────────────────────
-    //   舞台掛著 → 開快轉地圖（空間感，看得到廣場長怎樣）
-    //   舞台關著 → 開按鈕清單（沒有場景可以畫，就直接列能辦的事）
-    function open() {
-        const st = _stage();
-        if (st && st.isActive && st.isActive() && st.openCityMap) { st.openCityMap(); return; }
-        openHome();
-    }
+    // ── 統一入口：開按鈕清單（舞台模式移動改走城市 ID 手環的地點那串，lobby_wrist.js）──
+    function open() { openHome(); }
 
     // speaker()：對話模式的主畫面開著時，回傳現在對話框的主人 key（沒在對話＝''）；沒開視圖回 undefined。
     //   void_terminal 靠它決定話要送給誰、放置台詞該不該由瀅瀅說。
@@ -1064,6 +1058,6 @@
         });
     }
     try { win.addEventListener('lobby-place-who', refreshWho); } catch (e) {}
-    win.LobbyPlaces = { list, get, open, openHome, openView, closeView, openScenePicker, closeScenePicker, openMoreSheet, closeMoreSheet, speaker, reprime, refreshWho, HOME_ID, PLACES };
+    win.LobbyPlaces = { list, get, open, openHome, thumb: _thumb, openView, closeView, openScenePicker, closeScenePicker, openMoreSheet, closeMoreSheet, speaker, reprime, refreshWho, HOME_ID, PLACES };
     console.log('✅ LobbyPlaces（地點清單）模組就緒');
 })();
