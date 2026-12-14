@@ -3131,8 +3131,15 @@
                         data: () => _actData(),
                         ctx: _actCtx,
                         journal: () => _openPhoneAppAboveVN('journal'),
-                        // 🧵 線索帳搬進資料中心當一頁（10-13：跟狀態、選擇放同一個窗）；有人按到線索就直接開到那頁
-                        threads: () => _actData({ tab: 'threads' }),
+                        // 🧵 線索只在章末那一欄（VN_EndBrief.openSide，簡報卡收著時它自己浮在中間）；資料中心沒有線索頁了。
+                        //   那一欄開不成（章末畫面已經拆掉）就跳一句，不開資料中心
+                        threads: () => {
+                            const EB = win.VN_EndBrief || window.VN_EndBrief;
+                            const r = (EB && typeof EB.openSide === 'function') ? EB.openSide('threads') : null;
+                            const miss = () => { try { (win.AUI || window.AUI).toast('線索在這一章結束的畫面裡看'); } catch (e) {} };
+                            if (r && typeof r.then === 'function') r.then(ok => { if (!ok) miss(); }).catch(miss);
+                            else miss();
+                        },
                         // 📜 章末簡報卡（11-09）：「角色卡畫面」小牌子＝資料中心開到角色卡作者做的第一頁；「狀態變化」那欄底下＝開到狀態
                         card: () => _actData({ tab: 'card' }),
                         avs: () => _actData({ tab: 'avs' }),

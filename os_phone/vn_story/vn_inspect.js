@@ -16,7 +16,7 @@
     const VN_StandaloneArchive = {
         _pendingChoices: null,  // [Choice|] 帶入的選項陣列
         _choiceCallback: null,  // 選項選定後的回調
-        // opt.tab='threads'＝直接開到線索那頁
+        // opt.tab：'card'＝開到角色卡作者做的第一頁、'avs'＝狀態（線索不在這裡，在章末那一欄 VN_EndBrief.openSide('threads')）
         show(opt) {
             this._wantTab = (opt && opt.tab) || null;
             const parentEl = document.getElementById('page-game') || document.body;
@@ -54,7 +54,7 @@
         },
 
         // 視差底黑金皮（12-12）：標題換軸標題、窗底一條狀態列、網格跟著窗大小重鋪；換分頁時狀態列中間寫那一頁的名字
-        //   （線索那頁自己把數字記在分頁上 dataset.pxbMid，story_threads.js 的 _footSet）。酒館版 core/html_extractor.js 有同樣兩支
+        //   （分頁可以把數字記在自己的 dataset.pxbMid）。酒館版 core/html_extractor.js 有同樣兩支
         _pxbDress(overlay) {
             const P = (window.parent || window).PxBase || window.PxBase;
             if (!P || !overlay) return;
@@ -130,30 +130,14 @@
             if (hasChoices) {
                 this._addTab(tabBar, contentArea, 'choices', '做出選擇', this._choicesHtml(), true, _dropCards);
             }
+            // 狀態排在選擇後面的第一頁、沒有選擇時預設開它（跟酒館資料中心的「狀態面板」一樣）
+            this._addTab(tabBar, contentArea, 'avs',      '狀態',      await this._avsHtml(),       !hasChoices, _dropCards);
             // 🎴 卡片自帶的美化面板：一個面板一個分頁、名字取卡片的 <title>（跟酒館資訊中心同一條規則）
             const cards = await this._cardPanels();
             cards.forEach((c, i) => {
-                this._addTab(tabBar, contentArea, 'card' + i, c.title, '', !hasChoices && i === 0,
+                this._addTab(tabBar, contentArea, 'card' + i, c.title, '', false,
                     (pane) => this._mountCard(contentArea, pane, c.html));
             });
-            this._addTab(tabBar, contentArea, 'avs',      '狀態',      await this._avsHtml(),       !hasChoices && !cards.length, _dropCards);
-            // 🧵 線索：跟狀態、選擇放同一個窗（10-13：拆成獨立窗口要來回切很卡手）；點到才畫
-            const T = win.OS_STORY_THREADS || window.OS_STORY_THREADS;
-            if (T && typeof T.mountInto === 'function') {
-                this._addTab(tabBar, contentArea, 'threads', '線索', '', false, (pane) => {
-                    _dropCards();
-                    tBtn.querySelector('.ue-tab-dot')?.remove();   // 📜 點進來就算看過（線索頁那邊會記帳）
-                    if (!pane._sthrMounted) { pane._sthrMounted = true; T.mountInto(pane); }
-                });
-                const tBtn = tabBar.lastElementChild;
-                // 📜 還沒看過的新線：分頁名字旁掛紅色數字（跟章末簡報卡同一個數）
-                if (typeof T.unseenCount === 'function') {
-                    T.unseenCount().then(n => {
-                        if (n > 0 && tBtn.isConnected && !tBtn.classList.contains('active') && !tBtn.querySelector('.ue-tab-dot')) tBtn.insertAdjacentHTML('beforeend', '<span class="ue-tab-dot">' + n + '</span>');
-                    }).catch(() => {});
-                }
-                if (this._wantTab === 'threads') tBtn.click();
-            }
             // 📜 章末簡報卡指名要的那頁（11-09）：'card'＝角色卡作者做的第一頁、'avs'＝狀態
             if (this._wantTab === 'card' || this._wantTab === 'avs') {
                 const b = tabBar.querySelector(this._wantTab === 'card' ? '[data-tab^="card"]' : '[data-tab="avs"]');
@@ -438,6 +422,10 @@
                 }
                 // 🔬 右上角「本輪更新」鈕（os_avs 那份，跟酒館資訊中心同一份長相）；點了在下面的委派裡開小窗
                 panelHtml = (win.OS_AVS?.updatesBtnHtml ? win.OS_AVS.updatesBtnHtml() : '') + `<div class="native-render-wrapper">${rendered}</div>`;
+            } else if (win.OS_AVS_STATE && typeof win.OS_AVS_STATE.currentHtml === 'function') {
+                // 沒煉過面板（例如用固定預設的狀態檔案）：畫狀態檔案「目前狀態」那份，同一支渲染
+                panelHtml = (win.OS_AVS?.updatesBtnHtml ? win.OS_AVS.updatesBtnHtml() : '')
+                    + '<div class="avs-st ue-avs-home">' + win.OS_AVS_STATE.currentHtml(state, { empty: '還沒有任何狀態紀錄。手環的「狀態檔案」打開「即時記錄」後，劇情推進時會自動記在這裡。' }) + '</div>';
             } else if (entries.length === 0) {
                 panelHtml = `<div style="padding:24px 0;text-align:center;color:#666;font-size:12px;">
                     目前沒有追蹤中的變數<br>

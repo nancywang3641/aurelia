@@ -221,7 +221,7 @@
         const root = _root(), side = _side();
         if (root && side) side.style.setProperty('--vne-card-h', root.offsetHeight + 'px');
     }
-    // 線索頁是同一份（資料中心的線索分頁也掛它）：只拆還掛在這欄裡的那份
+    // 線索頁是同一份（OS_STORY_THREADS 同時只掛一處）：只拆還掛在這欄裡的那份
     function _dropThreads(side) {
         const T = _threads();
         if (side && side.querySelector('.sthr-embed') && T && typeof T.closePanel === 'function') { try { T.closePanel(); } catch (e) {} }

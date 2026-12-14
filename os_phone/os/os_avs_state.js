@@ -1169,6 +1169,14 @@
         });
     })();
 
-    win.OS_AVS_STATE = { renderInto, refresh, mountDirector, isHost: function (el) { return !!el && _host === el && el.isConnected; }, openStateManagerModal, startEditField, startAddField, cancelEditField, saveFieldEdit, deleteFieldConfirm };
+    // 資料中心「狀態面板」那頁（沒有啟用中的煉丹面板時）借這份畫：跟「目前狀態」第二層同一支 _humanize，只讀不改。
+    //   cur 不給＝照 _build 的讀法拿引擎現在那份；empty＝沒有任何狀態時那句（那邊沒有「上方的即時記錄」可指）
+    function currentHtml(cur, opt) {
+        let c = cur;
+        if (!c) { try { c = (win._AVS_ENGINE && win._AVS_ENGINE.read && win._AVS_ENGINE.read()) || {}; } catch (e) { c = {}; } }
+        if (!Object.keys(c || {}).length && opt && opt.empty) return `<div class="avs-st-empty">${esc(opt.empty)}</div>`;
+        return _humanize(c);
+    }
+    win.OS_AVS_STATE = { renderInto, refresh, mountDirector, currentHtml, isHost: function (el) { return !!el && _host === el && el.isConnected; }, openStateManagerModal, startEditField, startAddField, cancelEditField, saveFieldEdit, deleteFieldConfirm };
     window.OS_AVS_STATE = win.OS_AVS_STATE;
 })();

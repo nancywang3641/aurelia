@@ -72,7 +72,7 @@
         },
 
 
-        // opt.tab='threads'＝直接開到線索那頁（VN 末尾、世界面板的「線索」鍵）
+        // opt.tab：'card'＝開到角色卡作者做的第一頁；不給或 'avs'＝狀態面板（線索不在這裡，在章末那一欄 VN_EndBrief.openSide('threads')）
         show(opt) {
             console.log('[Extractor] 🔍 show() 被調用');
             this._wantTab = (opt && opt.tab) || null;
@@ -245,9 +245,8 @@
 
             if (this._scanning) return;   // 防連點刷新疊兩條等待迴圈
             this._scanning = true;
-            // 📜 章末簡報卡指名要的那頁（11-09）：'card'＝角色卡作者做的第一頁、'avs'＝狀態面板；有指名就不跳回上次停的線索
+            // 📜 章末簡報卡指名要的那頁（11-09）：'card'＝角色卡作者做的第一頁、'avs'＝狀態面板（沒指名也是開狀態面板）
             const wantTab = this._wantTab;
-            const wantThreads = wantTab === 'threads' || (!wantTab && this.activeTab === 'aurelia_threads');   // 指名要線索、或上次停在線索
             this._wantTab = null;
             contentArea.innerHTML = `<div style="padding:20px; text-align:center; color:#999; margin-top:50px;">
                 <div style="font-size:40px; margin-bottom:10px;"><i class="fa-solid fa-hourglass-half"></i></div>讀取劇情數據中...
@@ -266,7 +265,7 @@
                 contentArea.innerHTML = `<div style="padding:20px; text-align:center; color:#999; margin-top:50px;">
                     <div style="font-size:40px; margin-bottom:10px;"><i class="fa-solid fa-inbox"></i></div>無對話數據。
                 </div>`;
-                this._injectThreadsTab(wantThreads);
+                await this._openStatePanel([], wantTab);
                 return;
             }
 
@@ -331,26 +330,28 @@
                     <div style="font-size:40px; margin-bottom:10px;"><i class="fa-solid fa-magnifying-glass"></i></div>
                     未提取到符合規格的內容或面板。
                 </div>`;
-                this._injectThreadsTab(wantThreads);
+                await this._openStatePanel([], wantTab);
                 return;
             }
 
             tabOrder.forEach(id => {
                 this.createTab(id, extractedData[id].name, extractedData[id].html.join(''));
             });
+            await this._openStatePanel(tabOrder, wantTab);
+        },
 
-            if (wantTab === 'card' || !this.activeTab || !tabOrder.includes(this.activeTab)) {
-                this.activeTab = tabOrder[0];
-            }
-            this.switchTab(this.activeTab);
-
-            // 異步注入「狀態面板」固定 tab（從展廳啟用的 UI 模板渲染 + 當前變數值）
-            // chatId-aware：不同 chat 對應不同 pack 的 active 模板
-            this._injectStatePanelTab().then(() => {
-                const ov = doc.getElementById('aurelia-extractor-phone-overlay');
-                if (wantTab === 'avs' && ov && ov.querySelector('#tab-btn-aurelia_state_panel')) this.switchTab('aurelia_state_panel');
-            }).catch(e => console.warn('[Extractor] 狀態面板注入失敗:', e));
-            this._injectThreadsTab(wantThreads);
+        // 「狀態面板」放第一頁、預設開它（chatId-aware：煉過面板的照面板畫，沒有就畫狀態檔案那份）；
+        //   指名 'card' 才開角色卡作者做的第一頁。狀態面板加不上（狀態模組沒載）就開第一頁，連一頁都沒有就留著那行提示
+        async _openStatePanel(tabOrder, wantTab) {
+            const win = window.parent || window;
+            const doc = win.document || document;
+            let ok = false;
+            try { ok = await this._injectStatePanelTab(); } catch (e) { console.warn('[Extractor] 狀態面板注入失敗:', e); }
+            const ov = doc.getElementById('aurelia-extractor-phone-overlay');
+            if (!ov) return;
+            if (ok) ov.querySelectorAll('#ue-content-area > :not(.ue-tab-pane)').forEach(n => n.remove());   // 「無對話數據」那行提示
+            const first = (wantTab === 'card' && tabOrder.length) ? tabOrder[0] : (ok ? 'aurelia_state_panel' : tabOrder[0]);
+            if (first) this.switchTab(first);
         },
 
         // 📜 章末簡報卡問：這一章角色卡作者做了哪幾頁（只要名字，給「角色卡畫面」那塊小牌子）。
@@ -382,59 +383,58 @@
             return Array.from(last.querySelectorAll('.TH-render')).map(th => Object.assign(this._panelInfo(th), { html: th.outerHTML }));
         },
 
-        // 🧵 線索：跟狀態、選擇放同一個窗（10-13：拆成獨立窗口時，一邊看線索一邊要回資訊中心，很卡手）
-        //   點到這頁才畫（線索要讀資料庫、畫關係圖）；沒有面板只有一行提示時，點過來順便把那行收掉
-        _injectThreadsTab(want) {
-            const win = window.parent || window;
-            const T = win.OS_STORY_THREADS || window.OS_STORY_THREADS;
-            if (!T || typeof T.mountInto !== 'function') return;
-            const doc = win.document || document;
-            const overlay = doc.getElementById('aurelia-extractor-phone-overlay');
-            if (!overlay) return;
-            overlay.querySelector('#tab-btn-aurelia_threads')?.remove();
-            overlay.querySelector('#tab-pane-aurelia_threads')?.remove();
-            this.createTab('aurelia_threads', '線索', '');
-            const btn = overlay.querySelector('#tab-btn-aurelia_threads');
-            const pane = overlay.querySelector('#tab-pane-aurelia_threads');
-            if (!btn || !pane) return;
-            let mounted = false;
-            const go = () => {
-                overlay.querySelectorAll('#ue-content-area > :not(.ue-tab-pane)').forEach(n => n.remove());
-                btn.querySelector('.ue-tab-dot')?.remove();   // 📜 點進來就算看過（線索頁那邊會記帳）
-                this.switchTab('aurelia_threads');
-                if (!mounted) { mounted = true; T.mountInto(pane); }
-            };
-            btn.onclick = go;
-            // 📜 還沒看過的新線：分頁名字旁掛紅色數字（跟章末簡報卡同一個數）
-            if (typeof T.unseenCount === 'function') {
-                T.unseenCount().then(n => {
-                    if (n > 0 && btn.isConnected && !btn.classList.contains('active') && !btn.querySelector('.ue-tab-dot')) btn.insertAdjacentHTML('beforeend', '<span class="ue-tab-dot">' + n + '</span>');
-                }).catch(() => {});
-            }
-            if (want) go();
-        },
-
-        async _injectStatePanelTab() {
-            const win = window.parent || window;
-            if (!win.OS_DB?.getAllUITemplates || !win.OS_AVS_ADAPTER) return;
-
+        // 這個 chat 啟用中的煉丹面板＋它綁的 pack；沒有就回 null
+        async _activeStateTpl(win) {
+            if (!win.OS_DB?.getAllUITemplates || !win.OS_AVS_ADAPTER) return null;
             const chatId = win.OS_AVS_ADAPTER.getCurrentChatId?.() || '';
-            if (!chatId) return;
-
+            if (!chatId) return null;
             // 找當前 chat 對應的 pack（!pack.chatId 視為通用 fallback）
             const allPacks = await win.OS_DB.getAllVarPacks();
             const myPacks = (allPacks || []).filter(p => !p.chatId || p.chatId === chatId);
-            if (!myPacks.length) return;
+            if (!myPacks.length) return null;
             const myPackIds = myPacks.map(p => p.id);
-
             // 找啟用中的 UI 模板（綁定我這些 pack 的）
             const templates = await win.OS_DB.getAllUITemplates();
-            const activeTpl = (templates || []).find(t => t.isActive && myPackIds.includes(t.packId));
-            if (!activeTpl) return;   // 沒煉丹過 / 沒啟用任何模板 → 不注入
+            const tpl = (templates || []).find(t => t.isActive && myPackIds.includes(t.packId));
+            return tpl ? { tpl, pack: myPacks.find(p => p.id === tpl.packId) } : null;
+        },
 
-            // 找此模板綁定的 pack（給第二層 fallback 用）
-            const tplPack = myPacks.find(p => p.id === activeTpl.packId);
+        // 「狀態面板」那頁一定有：煉過面板就畫面板；沒有（例如用固定預設的狀態檔案）就畫狀態檔案「目前狀態」那份（OS_AVS_STATE.currentHtml）。
+        //   兩樣都拿不到（狀態模組沒載）才不加這頁，回 false
+        async _injectStatePanelTab() {
+            const win = window.parent || window;
+            let found = null;
+            try { found = await this._activeStateTpl(win); } catch (e) { console.warn('[Extractor] 讀煉丹面板失敗:', e); }
+            const _AV = win.OS_AVS;
+            let html;
+            if (found) html = await this._statePanelTplHtml(win, found.tpl, found.pack);
+            else {
+                const S = win.OS_AVS_STATE;
+                if (!S || typeof S.currentHtml !== 'function') return false;
+                html = '<div class="avs-st ue-avs-home">' + S.currentHtml(null, { empty: '還沒有任何狀態紀錄。手環的「狀態檔案」打開「即時記錄」後，劇情推進時會自動記在這裡。' }) + '</div>';
+                if (_AV && _AV.updatesBtnHtml) html = _AV.updatesBtnHtml() + html;
+            }
 
+            // 建 tab（重複建立會留下舊的，先清掉）
+            const doc = win.document || document;
+            const overlay = doc.getElementById('aurelia-extractor-phone-overlay');
+            if (!overlay) return false;
+            overlay.querySelector('#tab-btn-aurelia_state_panel')?.remove();
+            overlay.querySelector('#tab-pane-aurelia_state_panel')?.remove();
+
+            this.createTab('aurelia_state_panel', '狀態面板', html);
+            if (_AV && _AV.bindUpdatesBtn) _AV.bindUpdatesBtn(overlay.querySelector('#tab-pane-aurelia_state_panel'), overlay);
+
+            // 把這個 tab 推到第一個位置（不在預設 tabOrder 內，加完是最後一個）
+            const tabBar = overlay.querySelector('#ue-tab-bar');
+            const newBtn = overlay.querySelector('#tab-btn-aurelia_state_panel');
+            if (tabBar && newBtn && tabBar.firstChild !== newBtn) {
+                tabBar.insertBefore(newBtn, tabBar.firstChild);
+            }
+            return true;
+        },
+
+        async _statePanelTplHtml(win, activeTpl, tplPack) {
             // 用展廳/資訊中心那支「共用渲染引擎」(os_avs.renderTemplate) → 三處完全一致
             // （剝掉自包裝範本=不會有鬼角色、攤平舊「形象」巢狀、逐實體補初值），不再各寫一份分岔
             const state = win._AVS_ENGINE?.read?.() || {};
@@ -458,25 +458,7 @@
             // 🔬 本輪更新了什麼：面板右上角一顆小鈕，點了跳小窗（10-13：以前摺在最底下不美觀）；鈕和小窗是 os_avs 那份，PWA 資料中心同一份
             const _AV = win.OS_AVS;
             if (_AV && _AV.updatesBtnHtml) html = _AV.updatesBtnHtml() + html;
-
-            // 建 tab（重複建立會留下舊的，先清掉）
-            const doc = win.document || document;
-            const overlay = doc.getElementById('aurelia-extractor-phone-overlay');
-            if (!overlay) return;
-            const oldBtn  = overlay.querySelector('#tab-btn-aurelia_state_panel');
-            const oldPane = overlay.querySelector('#tab-pane-aurelia_state_panel');
-            if (oldBtn)  oldBtn.remove();
-            if (oldPane) oldPane.remove();
-
-            this.createTab('aurelia_state_panel', '狀態面板', html);
-            if (_AV && _AV.bindUpdatesBtn) _AV.bindUpdatesBtn(overlay.querySelector('#tab-pane-aurelia_state_panel'), overlay);
-
-            // 把這個 tab 推到第一個位置（不在預設 tabOrder 內，加完是最後一個）
-            const tabBar = overlay.querySelector('#ue-tab-bar');
-            const newBtn = overlay.querySelector('#tab-btn-aurelia_state_panel');
-            if (tabBar && newBtn && tabBar.firstChild !== newBtn) {
-                tabBar.insertBefore(newBtn, tabBar.firstChild);
-            }
+            return html;
         },
 
         createTab(id, name, contentHtml) {
@@ -506,7 +488,7 @@
         },
 
         // 視差底黑金皮（12-12）：標題換軸標題、窗底一條狀態列、網格跟著窗大小重鋪；換分頁時狀態列中間寫那一頁的名字
-        //   （線索那頁自己把數字記在分頁上 dataset.pxbMid，story_threads.js 的 _footSet）。網頁版 vn_inspect.js 有同樣兩支
+        //   （分頁可以把數字記在自己的 dataset.pxbMid）。網頁版 vn_inspect.js 有同樣兩支
         _pxbDress(overlay) {
             const P = (window.parent || window).PxBase || window.PxBase;
             if (!P || !overlay) return;
