@@ -503,7 +503,7 @@
                 try { if (side && H && H.forView) { const h = H.forView(H.get(id), 'side'); if (h && h.id) id = h.id; } } catch (e) {}
                 f.hand = id;
             });
-            p.fists.forEach((f, i) => { const o = s.fists[i]; f.x += clamp(o.dx, -160, 160); f.y += clamp(o.dy, -200, 80); f.rot = (f.rot || 0) + clamp(o.rot, -120, 120); f.s *= clamp(o.s, .6, 1.6); });
+            p.fists.forEach((f, i) => { const o = s.fists[i]; f.x += clamp(o.dx, -160, 160); f.y += clamp(o.dy, -320, 80); f.rot = (f.rot || 0) + clamp(o.rot, -120, 120); f.s *= clamp(o.s, .6, 1.6); });
             const ww = walkAmt(m, track, u0);
             p.feet.forEach((f, i) => {
                 const o = s.feet[i];
