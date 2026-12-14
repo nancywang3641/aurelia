@@ -152,6 +152,17 @@
         S.mess = S.mess || {};
         return S.mess[home] || (S.mess[home] = L.newMess());
     }
+    // 叫清潔來掃一趟：那個家的亂全部歸零、扣錢。回 { ok, why }
+    const TIDY_COST = 300;
+    function callCleaner(home) {
+        const r = RAW(), st = r && r.get && r.get(), ms = messOf(home), L = NL();
+        if (!st || !ms || !L || !L.newMess) return { ok: false, why: '還沒準備好' };
+        if (st.money < TIDY_COST) return { ok: false, why: '錢不夠（要 ℛ' + TIDY_COST + '）' };
+        st.money -= TIDY_COST;
+        const fresh = L.newMess(); Object.keys(ms).forEach(k => { ms[k] = fresh[k] != null ? fresh[k] : 0; });
+        keepLife(true); if (r.save) r.save(); if (r.emit) r.emit();
+        return { ok: true };
+    }
     const dutyMember = (min) => { const r = RAW(); return home => home === 'dorm' && r && r.dutyOf ? r.dutyOf(wdOf(min)) : null; };
     // ── 週日（規則層 endWeek 把全團 doing 設成「週日休整」，沒有課表）：休息日不是關禁閉，照個性和能力各自過
     //   勤奮、完美主義、愛表現、能力落在全團平均後面的，挑一段時間去排練室自己練（kind extra）；
@@ -243,6 +254,15 @@
         let messSig = '', messParts = {}, messCount = 0;
         const says = document.createElement('div'); says.className = 'rawr-says'; sceneEl.appendChild(says);
         const away = document.createElement('div'); away.className = 'rawr-away'; box.appendChild(away);
+        const tidy = document.createElement('div'); tidy.className = 'rawr-tidy'; tidy.hidden = true; box.appendChild(tidy);
+        tidy.addEventListener('click', (e) => {
+            const b = e.target.closest && e.target.closest('[data-tidy]');
+            if (!b) return;
+            e.stopPropagation();
+            const res = callCleaner(b.dataset.tidy), A = win.AUI || window.AUI;
+            if (A && A.toast) A.toast(res.ok ? '清潔來掃過了，地上乾淨了' : res.why, res.ok ? 'success' : 'warn');
+            messSig = ''; tidyTxt = null; paintTidy();   // null：剛清乾淨 html 是空字串，跟上次比也要重畫一次把那塊收起來
+        });
         const bubbles = new Map();   // 練習生 id → { text, until, el }
 
         // 人從門出去走完：一間一個畫面、切哪間是這支管的，不讓隔壁換房（goThrough），直接從這間拿掉（opts.travel）
@@ -353,7 +373,8 @@
             // 地上照時間和人數變髒（一個家一份）
             if (L.messTick) {
                 const dt = S.messAt != null ? S.min - S.messAt : 0;
-                if (dt > 0) ['dorm', 'office'].forEach(h => { const n = members.filter(m => homeOf(S.loc[m.id]) === h).length; L.messTick(messOf(h), Math.min(dt, 1440), n); });
+                // 一次超過 2 小時＝換天撥鐘（不是看著房間一分一分走）：那段大多是晚上，大家的位置還停在撥之前，辦公室照「沒人」算，不然一撥就髒到底
+                if (dt > 0) ['dorm', 'office'].forEach(h => { const n = h === 'office' && dt > 120 ? 0 : members.filter(m => homeOf(S.loc[m.id]) === h).length; L.messTick(messOf(h), Math.min(dt, 1440), n); });
                 // 辦公室沒有垃圾桶和掃具、團員不打掃：公司請的清潔人員每晚 22:00 後來一次（錢算在房租雜支裡），隔天早上是乾淨的；白天有人待著照樣慢慢變髒
                 if (dt > 0 && S.messAt != null && Math.floor((S.messAt - 1320) / 1440) < Math.floor((S.min - 1320) / 1440)) {
                     const om = messOf('office'), fresh = L.newMess ? L.newMess() : null;
@@ -729,6 +750,26 @@
             messParts = out; messCount = n;
             return out;
         }
+        // 右下角：這間亂了就說一聲、給一顆「叫清潔」（辦公室平常晚上 10 點清潔會來；宿舍平常是值日的人收）
+        let tidyTxt = '';
+        function paintTidy() {
+            const home = homeOf(viewKey), ms = home && (lifeState().mess || {})[home];
+            let html = '';
+            if (ms) {
+                const dust = +ms.dust || 0, piles = (+ms.plates || 0) + (+ms.dishes || 0), trash = +ms.trash || 0;
+                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = bad || dust >= 45 || piles >= 3 || trash >= 3;
+                if (some) {
+                    const what = [dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
+                    const dm = home === 'dorm' ? dutyMember(lifeState().min)('dorm') : null;
+                    const note = home === 'office' ? '清潔晚上 10 點會來' : dm ? '今天值日：' + dm.name : '';
+                    const r = RAW(), money = r && r.get ? r.get().money : 0;
+                    html = '<span class="rawr-tidy-t"><b>' + (home === 'office' ? '辦公室' : '宿舍') + (bad ? '很髒' : '有點亂') + '</b>' + esc(what) + (note ? '・' + esc(note) : '') + '</span>'
+                        + '<button type="button" data-tidy="' + home + '"' + (money < TIDY_COST ? ' disabled title="錢不夠"' : '') + '>現在叫清潔　ℛ' + TIDY_COST + '</button>';
+                }
+            }
+            if (html === tidyTxt) return;
+            tidyTxt = html; tidy.innerHTML = html; tidy.hidden = !html;
+        }
         // 角落那一條：幾點、不在這間的人在哪做什麼
         let awayTxt = '';
         function paintAway() {
@@ -788,7 +829,7 @@
             const t = (now != null ? now : performance.now()) / 1000;
             advance(t * 1000);   // 過日子一秒算 4 次就夠
             if (!lastLife || t - lastLife >= 0.25) { lastLife = t; retryChars(); lifeTick(); }
-            if (t - lastAway >= 1) { lastAway = t; paintAway(); }
+            if (t - lastAway >= 1) { lastAway = t; paintAway(); paintTidy(); }
             if (t - lastDraw < 0.09) return;   // 一秒最多畫 10 格（一位約 50ms，五位一格也在 0.1 秒內）
             lastDraw = t;
             draw();
@@ -869,6 +910,6 @@
 
     // 排練室（還是舊的 os_raw_office.js 在畫）：這一刻誰該在排練室，畫面那支照這個挑人放進去
     function placeNow(m) { return schedPlace(m, lifeState().min); }
-    win.OS_RAW_ROOMS = { create, supported, advance, placeNow, setDay, _life: () => lifeState(), _sunday: (m, min) => sundayOf(m, min != null ? min : lifeState().min) };   // _life：測試撥時鐘用；_sunday：測試看週日計畫
+    win.OS_RAW_ROOMS = { create, supported, advance, placeNow, setDay, callCleaner, TIDY_COST, _life: () => lifeState(), _sunday: (m, min) => sundayOf(m, min != null ? min : lifeState().min) };   // _life：測試撥時鐘用；_sunday：測試看週日計畫
     if (win !== window) window.OS_RAW_ROOMS = win.OS_RAW_ROOMS;
 })();

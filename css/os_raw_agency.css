@@ -414,6 +414,15 @@
 .rawr-away em, .rawr-away span { padding: 2px 8px; border-radius: 999px; background: #1d1a16b3; color: #f3e8d4; font-style: normal; white-space: nowrap; }
 .rawr-away em { background: #f0cc8be6; color: #3b2a14; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rawr-away b { margin-right: 4px; font-weight: 700; }
+/* 這間亂了：右下角一塊說明＋「現在叫清潔」（os_raw_rooms.js 的 paintTidy） */
+.rawr-tidy { position: absolute; right: 10px; bottom: 10px; z-index: 4; display: flex; align-items: center; gap: 8px; max-width: min(46%, 380px); padding: 5px 5px 5px 12px; border-radius: 14px; background: #1d1a16d9; color: #f3e8d4; font-size: 12px; line-height: 1.35; box-shadow: 0 4px 12px #0008; }
+.rawr-tidy[hidden] { display: none; }
+.rawr-tidy-t { min-width: 0; }
+.rawr-tidy-t b { display: block; color: #f3c46a; font-size: 13px; }
+.rawr-tidy button { flex: 0 0 auto; min-height: 44px; padding: 4px 12px; border-radius: 10px; border: 1px solid #f0cc8b; background: #f0cc8b; color: #3b2a14; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.rawr-tidy button:hover { background: #f6dca6; }
+.rawr-tidy button:disabled { opacity: .5; cursor: default; }
+@container (max-width: 760px) { .rawr-tidy { right: 6px; bottom: 6px; max-width: calc(100% - 12px); font-size: 11px; } .rawr-away { bottom: 64px; } }
 @media (prefers-reduced-motion: reduce) { .rawr-say { animation: none; } }
 .rawo-hot { position: absolute; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; }
 .rawo-hot:focus-visible { outline: 2px solid var(--rawa-gold); outline-offset: 0; }
