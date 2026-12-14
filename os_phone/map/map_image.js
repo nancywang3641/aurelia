@@ -364,17 +364,20 @@
                 e.stopPropagation();
                 if (typeof p.onClick !== 'function' || flying) return;
                 // 全城圖：先往那一區推近一下再進去（演出動畫關掉就直接進）
-                //   opts.onPress：一按下去就先通知（map_core 趁推近那半秒在背景把區圖畫好，推完雲帶一掃就是新頁）
-                if (typeof opts.onPress === 'function') { try { opts.onPress(p.id); } catch (er) {} }
+                //   opts.onPress：通知 map_core 趁推近那半秒在背景把區圖畫好。推近的時候等推近先畫出第一格再叫（區圖開頭那段很吃主執行緒，先叫會讓推近晚起步）
+                const press = () => { if (typeof opts.onPress === 'function') { try { opts.onPress(p.id); } catch (er) {} } };
                 //   opts.flyLead（ms）：推近到一半就交棒（第二個參數＝這趟推近的路線，換頁那層照它把舊畫面接著推完），不等推完
                 if (city && !fxOff()) {
                     flying = true;
                     const lead = +opts.flyLead || 0; let gone = false;
                     const go = () => { if (gone || !st.alive) return; gone = true; p.onClick(p.id, pz.plan()); };
                     pz.fly(p.x, p.y, 0.55).then(() => { flying = false; go(); });
-                    if (lead > 0) setTimeout(go, lead);
+                    requestAnimationFrame(() => requestAnimationFrame(press));
+                    // 推近至少真的畫出 3 格才交棒（主執行緒忙的時候不會還沒動就被雲蓋掉）
+                    if (lead > 0) setTimeout(function wait() { const fp = pz.plan(); if (fp && fp.frames < 3 && flying) { requestAnimationFrame(wait); return; } go(); }, lead);
                     return;
                 }
+                press();
                 p.onClick(p.id);
             });
             pinLayer.appendChild(el);
@@ -662,9 +665,13 @@
         //   先算這段路上畫面會移進來多少，拍照時畫面外多拍那麼多（pad），右邊（或任一邊）才不會露出一條
         let camRaf = 0, camRaf2 = 0;
         const cam = o.cam, br0 = box.getBoundingClientRect();
-        const stAt = t => { const q = Math.min(1, Math.max(0, (t - cam.t0) / cam.ms)), e = 1 - Math.pow(1 - q, 3); return { q, s: cam.s0 + (cam.s1 - cam.s0) * e, x: cam.x0 + (cam.x1 - cam.x0) * e, y: cam.y0 + (cam.y1 - cam.y0) * e }; };
-        const follow = !!(cam && cam.ms) && stAt(performance.now()).q < 1;
-        const a0 = follow ? stAt(performance.now()) : null, ox = follow ? cam.left - br0.left : 0, oy = follow ? cam.top - br0.top : 0;
+        // 從交棒時畫面真正停的地方（cam.cur）接著走到終點，用推近剩下那段曲線（ease-out 的後半）
+        const easeAt = t => { const q = Math.min(1, Math.max(0, (t - cam.t0) / cam.ms)); return { q, e: 1 - Math.pow(1 - q, 3) }; };
+        const h0 = cam && cam.ms ? easeAt(performance.now()) : null;
+        const follow = !!h0 && h0.q < 1;
+        const c0 = follow ? (cam.cur || { s: cam.s0 + (cam.s1 - cam.s0) * h0.e, x: cam.x0 + (cam.x1 - cam.x0) * h0.e, y: cam.y0 + (cam.y1 - cam.y0) * h0.e }) : null;
+        const stAt = t => { const a = easeAt(t), r = h0.e >= 0.999 ? 1 : Math.max(0, (a.e - h0.e) / (1 - h0.e)); return { q: a.q, s: c0.s + (cam.s1 - c0.s) * r, x: c0.x + (cam.x1 - c0.x) * r, y: c0.y + (cam.y1 - c0.y) * r }; };
+        const a0 = follow ? c0 : null, ox = follow ? cam.left - br0.left : 0, oy = follow ? cam.top - br0.top : 0;
         const xf = c => { const kk = c.s / a0.s; return { kk, tx: ox + c.x - (ox + a0.x) * kk, ty: oy + c.y - (oy + a0.y) * kk }; };
         const pad = { l: 0, t: 0, r: 0, b: 0 };
         if (follow) {
@@ -889,7 +896,8 @@
         // 鏡頭推近 (rx, ry) 那一點：放大到現在的 1.7 倍（上限多給三成，推的那半秒糊一點看不出來），先快後慢；回 Promise
         let flyRaf = 0, flyEnd = null, flyPlan = null;
         // 這趟 fly 的路線（舞台座標；left/top＝舞台在螢幕上的位置）：換頁雲帶拍下舊畫面後照它接著推完
-        const plan = () => flyPlan;
+        // cur＝交棒這一刻畫面上真正停在哪（主執行緒忙的時候可能還沒走幾格，不能照時間推算）
+        const plan = () => (flyPlan ? Object.assign({}, flyPlan, { cur: { s: st.scale, x: st.px, y: st.py } }) : null);
         // 鏡頭正在飛的時候人一拖、一捏、一滾：停在原地交還給人（Promise 照樣收尾，入場的雲也跟著收）
         function stopFly() {
             if (flyRaf) cancelAnimationFrame(flyRaf);
@@ -939,7 +947,7 @@
             const x1 = clampTo(w / 2 - rx * W * s1, W * s1, w), y1 = clampTo(h / 2 - ry * H * s1, H * s1, h);
             const ms = (sec || 0.55) * 1000, t0 = performance.now();
             const r = stage.getBoundingClientRect();
-            flyPlan = { s0, x0, y0, s1, x1, y1, t0, ms, left: r.left, top: r.top };
+            flyPlan = { s0, x0, y0, s1, x1, y1, t0, ms, left: r.left, top: r.top, frames: 0 };
             return new Promise((done) => {
                 flyEnd = done;
                 const step = (now) => {
@@ -950,6 +958,7 @@
                     st.px = x0 + (x1 - x0) * e;
                     st.py = y0 + (y1 - y0) * e;
                     paint();
+                    if (flyPlan) flyPlan.frames++;
                     if (q < 1) flyRaf = requestAnimationFrame(step); else { flyEnd = null; done(); }
                 };
                 flyRaf = requestAnimationFrame(step);
