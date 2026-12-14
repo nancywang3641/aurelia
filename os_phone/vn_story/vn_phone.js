@@ -77,7 +77,7 @@
             try { const B = win.WX_BUBBLE_SETTINGS; if (B && B.applyStyleForRoom) B.applyStyleForRoom(newName, newKey); } catch (e) {}
             // 背景同理：對得到聯絡人就用他在微信那邊的聊天背景，對不到才用這裡自己挑的那張
             try { const P = window.VN_Panels || win.VN_Panels; if (P && P.applyChatBgForRoom) P.applyChatBgForRoom(newName, newKey); } catch (e) {}
-            if (!_wasChat) try { (win.VN_UiSfx || window.VN_UiSfx)?.play('msg'); } catch (e) {}   // 手機跳出來那一下＝新訊息；後面每一則等於翻下一句，不響
+            if (!_wasChat) try { const U = win.VN_UiSfx || window.VN_UiSfx; if (U && U.playMsg) U.playMsg(U.msgTarget(newName, newKey)); else if (U) U.play('msg'); } catch (e) {}   // 手機跳出來那一下＝新訊息（這間挑過自己的提示音就響那個）；後面每一則等於翻下一句，不響
             core.toggleUI('phone-chat');
             core.next();
         },

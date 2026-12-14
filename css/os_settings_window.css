@@ -403,6 +403,8 @@
     .asw-late { order: 2; }
     .asw-note { order: 3; }
 }
+/* 夾在一堆設定裡、講上面那一列的說明：一欄時照樣留在那一列底下，不跟頁面級的說明一起排到最後 */
+#gs-msg-sfx-note { order: 0; }
 /* 一堆設定：大廳那套是一張淡藍的卡片；劇情那套沒有卡片，一列一條線 */
 .asw-group { display: flex; flex-direction: column; min-width: 0; padding: var(--asw-card-pad-y) var(--asw-card-pad-x); border-radius: var(--asw-r-card); background: var(--asw-card); }
 .asw-group-title { margin: 0 0 4px; font-size: var(--asw-fs-group); font-weight: 700; letter-spacing: var(--asw-ls-group); color: var(--asw-group-ink); }

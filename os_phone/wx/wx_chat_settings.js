@@ -499,6 +499,13 @@
                             <select class="ws-input ws-select-plain" id="sel-sticker-lib">${_stkLibOpts}</select>
                         </div>
                     </div>
+                    <div class="ws-cell" id="row-msg-sfx">
+                        <div class="ws-label">提示音</div>
+                        <div class="ws-right">
+                            <select class="ws-input ws-select-plain" id="sel-msg-sfx"></select>
+                            <input type="file" id="file-msg-sfx" class="ws-file-input-hidden" accept="audio/*">
+                        </div>
+                    </div>
                 </div>
                 
                 <div class="ws-section-header">記憶關聯</div>
@@ -764,6 +771,34 @@
             doc.getElementById('btn-bubble-settings').onclick = () => {
                 if (win.WX_BUBBLE_SETTINGS && win.WX_BUBBLE_SETTINGS.open) win.WX_BUBBLE_SETTINGS.open(chatId);
             };
+
+            // 🔔 提示音：這間有新訊息時響哪個。跟劇情手機「···」→聲音同一份（vn_ui_sfx.js），選了當場存、試聽一次，不等底下的保存
+            (function () {
+                const row = doc.getElementById('row-msg-sfx');
+                const sel = doc.getElementById('sel-msg-sfx');
+                const fin = doc.getElementById('file-msg-sfx');
+                const U = win.VN_UiSfx;
+                if (!row || !sel) return;
+                if (!U || !U.msgOptions) { row.style.display = 'none'; return; }
+                const t = U.msgTargetOfChat(chatId);
+                const paint = () => {
+                    sel.innerHTML = U.msgOptions(t).map(o => `<option value="${_esc(o.v)}"${o.on ? ' selected' : ''}>${_esc(o.label)}</option>`).join('')
+                        + '<option value="__up">上傳音檔…</option><option value="__url">貼網址…</option>';
+                };
+                paint();
+                sel.onchange = async () => {
+                    const v = sel.value;
+                    if (v === '__up') { paint(); if (fin) { fin.value = ''; fin.click(); } return; }
+                    if (v === '__url') { paint(); await U.msgAskUrl(t); paint(); return; }
+                    U.msgPick(t, v);
+                    paint();
+                };
+                if (fin) fin.onchange = async () => {
+                    const f = fin.files && fin.files[0];
+                    if (f) await U.msgSaveFile(t, f);
+                    paint();
+                };
+            })();
 
             // 忘掉它記住的我的樣子 → 下次進來會重看一次
             (function () {

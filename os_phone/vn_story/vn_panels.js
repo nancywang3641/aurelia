@@ -235,6 +235,7 @@
                         '<button type="button" class="asw-btn" data-vnmsg="def">預設</button>' +
                         '<input type="file" accept="audio/*" id="gs-msg-sfx-file" hidden>' +
                       '</div>' +
+                      '<p class="asw-note" id="gs-msg-sfx-note">每間聊天室可以另外挑：劇情手機右上「···」→聲音，或聊天 app 的聊天設定→提示音（兩邊同一份）。</p>' +
                       slide('角色語音', 'gs-tts-vol', 0, 100) +
                     '</section>' +
                     '<section class="asw-group"><h3 class="asw-group-title">這個世界</h3>' +
@@ -525,13 +526,49 @@
        對得到同名聯絡人的聊天室，挑了會寫進他的微信設定——同一個人兩邊同款。
        ========================================= */
     function switchChatMoreTab(tab) {
-        const panes = { bg: 'chat-more-bg', bubble: 'chat-more-bubble', sticker: 'chat-more-sticker' };
+        const panes = { bg: 'chat-more-bg', bubble: 'chat-more-bubble', sticker: 'chat-more-sticker', sound: 'chat-more-sound' };
         if (!panes[tab]) tab = 'bg';
         Object.keys(panes).forEach(k => { const el = document.getElementById(panes[k]); if (el) el.hidden = (k !== tab); });
         document.querySelectorAll('.chat-more-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
         if (tab === 'bg') _paintChatBgHint();
         else if (tab === 'bubble') _renderBubbleList();
+        else if (tab === 'sound') _renderSoundPick();
         else _renderStickerPick();
+    }
+
+    /* =========================================
+       🔔 聲音：這間有新訊息時響哪個
+       選項、存哪、怎麼響都在 vn_ui_sfx.js（msgTarget／msgOptions／msgPick）；聊天 app 的聊天設定那一列叫同一組。
+       點一列＝選它並試聽一次。
+       ========================================= */
+    function _renderSoundPick() {
+        const list = document.getElementById('chat-sound-list');
+        const hint = document.getElementById('chat-sound-hint');
+        if (!list || !hint) return;
+        const U = win.VN_UiSfx || window.VN_UiSfx;
+        hint.classList.remove('error');
+        if (!U || !U.msgTarget) { list.innerHTML = '<div class="chat-bubble-empty">提示音沒載入到，重整一次看看</div>'; hint.textContent = ''; return; }
+        const room = _vnRoom();
+        const t = U.msgTarget(room.name, room.key);
+        if (!t) { list.innerHTML = '<div class="chat-bubble-empty">還不知道是哪一間，等聊天開始再設</div>'; hint.textContent = ''; return; }
+        hint.textContent = t.via === 'contact' ? `跟微信的「${room.name}」同一個，這裡換了那邊也會換` : '這間有新訊息時響哪個';
+        const esc = _esc;
+        list.innerHTML = U.msgOptions(t).map(o => `<div class="chat-sticker-row${o.on ? ' selected' : ''}" data-v="${esc(o.v)}">` +
+            `<span class="chat-sticker-name">${esc(o.label)}</span>${o.sub ? `<span class="chat-sticker-count">${esc(o.sub)}</span>` : ''}` +
+            `<i class="fa-solid ${o.on ? 'fa-circle-check' : 'fa-circle'} chat-sticker-mark"></i></div>`).join('');
+        const fail = () => { hint.classList.add('error'); hint.textContent = '存不進去，瀏覽器的空間滿了'; };
+        list.querySelectorAll('.chat-sticker-row').forEach(el => {
+            el.onclick = () => { if (U.msgPick(t, el.dataset.v || '') === false) return fail(); _renderSoundPick(); };
+        });
+        const fileIn = document.getElementById('chat-sound-file');
+        const up = document.getElementById('chat-sound-up');
+        const url = document.getElementById('chat-sound-url');
+        if (up && fileIn) up.onclick = () => { fileIn.value = ''; fileIn.click(); };
+        if (fileIn) fileIn.onchange = async () => {
+            const f = fileIn.files && fileIn.files[0];
+            if (f && await U.msgSaveFile(t, f)) _renderSoundPick();
+        };
+        if (url) url.onclick = async () => { if (await U.msgAskUrl(t)) _renderSoundPick(); };
     }
 
     /* =========================================

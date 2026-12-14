@@ -150,6 +150,7 @@
         'wx_custom_contacts_v1__', 'wx_contact_tags__',             // 聊天 app 通訊錄、標籤（每本故事、常駐角色）
         'wx_chat_settings_',          // 每間聊天室的設定
         'wx_bubble_style_', 'vn_bubble_room::',                     // 每間聊天室的泡泡
+        'aurelia_msg_sfx::',          // 每間聊天室的提示音（劇情手機和聊天 app 共用，vn_ui_sfx.js）
         'wx_cards_', 'wx_redpacket_', 'wx_transfer_',               // 紅包和轉帳的領取紀錄（新帳本＋舊鍵）
         'wx_removed::',               // 刪好友的紀錄
         'wx_seeme_memory::',          // 角色對使用者頭像的印象

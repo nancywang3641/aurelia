@@ -3,6 +3,7 @@
  *
  * 三顆：click（一般點擊）、confirm（定案、存好）、chime（拿到東西、新訊息）；msg＝劇情手機新訊息，
  *   沒自訂時就是 chime，設置→劇情→畫面與聲音可以換成上傳的檔或網址（檔存 app_data vn_ui_sfx/msg）。
+ *   每間聊天室還能各自挑一個（劇情手機「···」的提示音頁、聊天 app 的聊天設定），見下面 playMsg；沒挑的跟上面那一個。
  * 規矩：有結果才出聲；進出、返回、換分頁、翻下一句一律不出聲。所以不在 document 掛全頁點擊監聽，
  *   由各個有結果的那段程式自己叫 VN_UiSfx.play(kind, 倍率)。
  * 開關／音量：跟劇情的設定走（VN_Settings.data.uiSfx 預設開、sfxVolume 滑桿）；iPhone 改不了 .volume，走 VN_AudioGain。
@@ -115,7 +116,165 @@
         _fire('lobby:' + kind, src, true, _vol() * (LOBBY_GAIN[kind] || 1));
     }
 
-    const API = { play, preview, story, isOn, storyShown, forgetMsg, FILES };
+    // ===== 每間聊天室自己的訊息音（劇情手機和聊天 app 共用一份） =====
+    // 誰：聊天 app 的聊天室 id＝'c:'+id；劇情手機的聊天室名字對得到聊天 app 聯絡人就用他那把（兩邊同一個聲音），
+    //   對不到（群聊、路人）記在劇情這邊的接續 key 'r:'+key——跟泡泡主題同一套規矩（wx_bubble_settings.js 的 roomState）。
+    // 存：選哪個記 localStorage 'aurelia_msg_sfx::'+誰（備份用前綴收）；上傳的檔太大，放 app_data vn_ui_sfx/'msg::'+誰。
+    //   沒選過＝跟設置→劇情「訊息音」那一個。開關、音量照舊跟劇情的設定。
+    const SF_UI = 'https://raw.githubusercontent.com/nancywang3641/sound-files/5d73c6f243346cbe721ace6b8332d0ad29029768/aseets/';
+    const MSG_LIB = [
+        { id: 'chime',   name: '暖玻璃',  src: FILES.chime },
+        { id: 'message', name: '訊息',    src: SF_UI + 'ui_sfx/message.mp3' },
+        { id: 'notify',  name: '通知',    src: SF_UI + 'ui_sfx/notify.mp3' },
+        { id: 'notice',  name: '提醒',    src: SF_UI + 'sfx/ui-notification.mp3' },
+        { id: 'popup',   name: '彈出',    src: SF_UI + 'ui_sfx/pop_up01.mp3' },
+        { id: 'pop',     name: '啵',      src: SF_UI + 'ui_sfx/happy-pop-2.mp3' },
+        { id: 'tap',     name: '輕點',    src: SF_UI + 'ui_sfx/pop-click.mp3' },
+    ];
+    const MSG_KEY = 'aurelia_msg_sfx::';
+    const MSG_FILE_MAX = 1.5 * 1024 * 1024;
+    function _contactIdByName(name) {
+        try { const B = win.WX_BUBBLE_SETTINGS; return (B && B._contactIdByName && name) ? (B._contactIdByName(name) || '') : ''; } catch (e) { return ''; }
+    }
+    function msgTarget(roomName, roomKey) {
+        const id = _contactIdByName(roomName);
+        if (id) return { key: 'c:' + id, via: 'contact' };
+        const k = roomKey || roomName;
+        return k ? { key: 'r:' + k, via: 'room' } : null;
+    }
+    function msgTargetOfChat(chatId) { return chatId ? { key: 'c:' + chatId, via: 'contact' } : null; }
+    function _tk(t) { return t && (typeof t === 'string' ? t : t.key) || ''; }
+    function msgGet(t) {
+        const k = _tk(t);
+        if (!k) return null;
+        try { return JSON.parse(localStorage.getItem(MSG_KEY + k) || 'null'); } catch (e) { return null; }
+    }
+    const _roomData = new Map();   // 誰 → 上傳那個檔的 dataURL（最近用過的幾間，讀一次留著）
+    function _forgetRoom(k) { _roomData.delete(k); }
+    // 回 false＝沒存到（lsSet 會自己跳提示）
+    function msgSet(t, cfg) {
+        const k = _tk(t);
+        if (!k) return false;
+        const A = win.AUI || window.AUI;
+        _forgetRoom(k);
+        const old = msgGet(k);
+        let ok = true;
+        if (!cfg) { try { localStorage.removeItem(MSG_KEY + k); } catch (e) {} }
+        else {
+            const s = JSON.stringify(cfg);
+            if (A && A.lsSet) ok = A.lsSet(MSG_KEY + k, s, '聊天室提示音');
+            else { try { localStorage.setItem(MSG_KEY + k, s); } catch (e) { ok = false; } }
+        }
+        // 換掉上傳的那個檔：檔一起刪，不留在資料庫佔空間
+        if (ok && old && old.k === 'file' && !(cfg && cfg.k === 'file')) {
+            try { win.OS_DB?.deleteAppData?.('vn_ui_sfx', 'msg::' + k)?.catch?.(() => {}); } catch (e) {}
+        }
+        return ok;
+    }
+    async function _roomSrc(k) {
+        const c = msgGet(k);
+        if (!c) return null;   // 沒選過：跟預設
+        if (c.k === 'mute') return { mute: true };
+        if (c.k === 'lib') { const it = MSG_LIB.find(x => x.id === c.id); return it ? { src: it.src, cors: true } : null; }
+        if (c.k === 'url' && /^https?:\/\//i.test(c.url || '')) return { src: c.url, cors: false };
+        if (c.k === 'file') {
+            if (_roomData.has(k)) return { src: _roomData.get(k), cors: false };
+            try {
+                const rec = await win.OS_DB?.getAppData?.('vn_ui_sfx', 'msg::' + k);
+                if (rec && rec.data) {
+                    _roomData.set(k, rec.data);
+                    if (_roomData.size > 4) _roomData.delete(_roomData.keys().next().value);
+                    return { src: rec.data, cors: false };
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+    let _lastMsgAt = 0;
+    // 這間有新訊息：一輪回覆只響一聲（同一則回覆順便傳到別間的不再疊一聲）
+    function playMsg(t, opts) {
+        if (!isOn()) return;
+        const now = Date.now();
+        if (now - _lastMsgAt < 1500) return;
+        _lastMsgAt = now;
+        const v = _vol() * GAIN.msg;
+        if (v <= 0) return;
+        const k = _tk(t);
+        (k ? _roomSrc(k) : Promise.resolve(null))
+            .then(s => s || _msgSrc())
+            .then(s => { if (!s.mute) _fire('msg', s.src, s.cors, v); })
+            .catch(() => {});
+    }
+    function previewMsg(t) {
+        const v = Math.max(0.15, _vol()) * GAIN.msg;
+        const k = _tk(t);
+        (k ? _roomSrc(k) : Promise.resolve(null))
+            .then(s => s || _msgSrc())
+            .then(s => { if (!s.mute) _fire('msg', s.src, s.cors, v); })
+            .catch(() => {});
+    }
+    // 兩邊畫選單用：[{ v, label, sub, on }]（sub＝列右邊的小字）；v＝'' 跟預設、'mute'、'lib:<id>'、'file'（已經上傳的那個）、'url'（已經貼的網址）
+    function msgOptions(t) {
+        const c = msgGet(t);
+        const cur = !c ? '' : c.k === 'lib' ? 'lib:' + c.id : c.k;
+        const out = [{ v: '', label: '預設', sub: '設置→劇情的訊息音' }, { v: 'mute', label: '不響' }]
+            .concat(MSG_LIB.map(x => ({ v: 'lib:' + x.id, label: x.name })));
+        if (c && c.k === 'file') out.push({ v: 'file', label: '上傳的：' + (c.name || '音檔') });
+        if (c && c.k === 'url') out.push({ v: 'url', label: '網址：' + ((c.url || '').replace(/^https?:\/\//i, '').split(/[?#]/)[0].split('/').pop() || '音檔') });
+        out.forEach(o => { o.on = o.v === cur; });
+        return out;
+    }
+    // 選一個（'' / 'mute' / 'lib:<id>'），選完試聽；回 false＝沒存到
+    function msgPick(t, v) {
+        const k = _tk(t);
+        if (!k) return false;
+        if (v === 'file' || v === 'url') { previewMsg(k); return true; }   // 已經是它：只試聽
+        let ok;
+        if (!v) ok = msgSet(k, null);
+        else if (v === 'mute') ok = msgSet(k, { k: 'mute' });
+        else if (/^lib:/.test(v) && MSG_LIB.some(x => 'lib:' + x.id === v)) ok = msgSet(k, { k: 'lib', id: v.slice(4) });
+        else return false;
+        if (ok) previewMsg(k);
+        return ok;
+    }
+    // 貼網址（AUI.prompt）；回 true＝換好了
+    async function msgAskUrl(t) {
+        const k = _tk(t), A = win.AUI || window.AUI;
+        if (!k || !A || !A.prompt) return false;
+        const c = msgGet(k);
+        const v = await A.prompt('提示音的網址（mp3、m4a、wav）', c && c.k === 'url' ? c.url : '');
+        if (v == null) return false;
+        const url = String(v).trim();
+        if (!url) return false;
+        if (!/^https?:\/\//i.test(url)) { A.alert && A.alert('網址要以 http:// 或 https:// 開頭。'); return false; }
+        if (!msgSet(k, { k: 'url', url })) return false;
+        previewMsg(k);
+        return true;
+    }
+    // 上傳一個檔（file 是 <input type=file> 拿到的）；回 true＝換好了
+    function msgSaveFile(t, f) {
+        const k = _tk(t), A = win.AUI || window.AUI;
+        return new Promise(resolve => {
+            if (!k || !f) return resolve(false);
+            if (f.size > MSG_FILE_MAX) { A && A.alert && A.alert('這個檔太大了，提示音請用 1.5MB 以內的短音檔。'); return resolve(false); }
+            const rd = new FileReader();
+            rd.onload = async () => {
+                const DB = win.OS_DB || window.OS_DB;
+                try {
+                    if (!DB || !DB.saveAppData) throw new Error('no db');
+                    await DB.saveAppData('vn_ui_sfx', 'msg::' + k, { name: f.name, data: rd.result });
+                } catch (e) { A && A.alert && A.alert('沒存到，請再試一次。'); return resolve(false); }
+                if (!msgSet(k, { k: 'file', name: f.name })) return resolve(false);
+                previewMsg(k);
+                resolve(true);
+            };
+            rd.onerror = () => { A && A.alert && A.alert('讀不到這個檔。'); resolve(false); };
+            rd.readAsDataURL(f);
+        });
+    }
+
+    const API = { play, preview, story, isOn, storyShown, forgetMsg, FILES,
+        MSG_LIB, msgTarget, msgTargetOfChat, msgGet, msgSet, msgOptions, msgPick, msgAskUrl, msgSaveFile, playMsg, previewMsg };
     win.VN_UiSfx = API;
     if (win !== window) window.VN_UiSfx = API;
 })();

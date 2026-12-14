@@ -1148,6 +1148,18 @@
         if (!any) out.push({ chat: cur || null, text: src.replace(/<\/?chat\b[^>]*>/gi, '') });
         return out;
     }
+    // 🔔 有人開口就響這間的提示音（vn_ui_sfx.js 的 playMsg：這間挑過的、沒挑跟設置→劇情的訊息音；開關音量跟劇情）。
+    //   只在聊天 app 開著、頁面看得到時響；一輪回覆只響一聲（順便傳到別間的不再疊，playMsg 自己擋）。
+    function _ringFor(chat, msgs) {
+        try {
+            if (!chat || !APP_CONTAINER || !APP_CONTAINER.isConnected) return;
+            if (win.document && win.document.visibilityState === 'hidden') return;
+            const said = (msgs || []).some(function (m) { return m && !m.isMe && !m.isLoading && m.type !== 'system'; });
+            if (!said) return;
+            const U = win.VN_UiSfx;
+            if (U && U.playMsg) U.playMsg(U.msgTargetOfChat(chat.id));
+        } catch (e) {}
+    }
     // 傳到別間的訊息：放進那一間、標未讀；她不在前景就通知，在前景就跳一行提示。
     //   她人在某一間裡時不整頁重畫（別打斷她正在看的那間）；在聊天列表才重畫一次讓未讀看得到。
     async function _deliverOtherRooms(others) {
@@ -1159,6 +1171,7 @@
             chat.unread = true;
             chat.pushedCount = chat.messages.length;
             chat.renderedCount = chat.messages.length;
+            _ringFor(chat, o.msgs);
             if (win.WX_DB && win.WX_DB.saveApiChat) { try { await win.WX_DB.saveApiChat(chat.id, chat); } catch (e) {} }
             const first = o.msgs.find(function (m) { return m && !m.isMe && !m.recalled && typeof m.content === 'string' && m.content.trim(); });
             const body = (first ? first.content.replace(/\[[^\]]*\]/g, '').trim() : '') || '傳了訊息給妳';
@@ -3117,6 +3130,7 @@
             return;
         }
 
+        _ringFor(chat, newMsgs);
         if (prev === chat.id && APP_CONTAINER) {
             await win.wxApp.simulateTypingStream(newMsgs, chat);
         } else {
@@ -4559,6 +4573,7 @@
                 _attachThinking(newMsgs, _thinkingSince(_thinkT0));   // 💭 這一輪的思考掛在第一則上
 
                 // 🔥 啟動氣泡流 (逐條顯示)
+                _ringFor(currentChat, newMsgs);
                 await this.simulateTypingStream(newMsgs, currentChat);
                 await _deliverOtherRooms(newMsgs.others);   // 同一則回覆裡順便傳到別間的（例如群裡聊著、有人另外私訊她）
 

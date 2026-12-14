@@ -2283,6 +2283,15 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         .chat-sticker-count { font-size: 0.72rem; color: #999; flex-shrink: 0; }
         .chat-sticker-mark { font-size: 1rem; color: #d0d0d0; flex-shrink: 0; }
         .chat-sticker-row.selected .chat-sticker-mark { color: #07c160; }
+        /* 聲音那頁：列表照表情包那頁的列，只有列表自己捲；底下兩顆照「清除背景」那顆的灰鈕 */
+        #chat-sound-hint { font-size: 0.72rem; line-height: 1.5; color: #8a8f9c; padding: 0 2px 8px; }
+        #chat-sound-hint:empty { display: none; }
+        #chat-sound-hint.error { color: #ff3b30; }
+        #chat-sound-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+        #chat-sound-list .chat-sticker-row { padding: 8px 12px; flex-shrink: 0; }
+        #chat-sound-btns { display: flex; gap: 8px; margin-top: 12px; }
+        #chat-sound-btns button { flex: 1; background: #f5f5f5; border: none; color: #888; padding: 10px; cursor: pointer; font-size: 0.85rem; border-radius: 8px; transition: 0.2s; font-weight: bold; }
+        #chat-sound-btns button:hover { background: #e9e9e9; color: #555; }
         /* 有自訂背景圖時，群聊人名與系統字的對比：跟聊天 app 同一組（wx_theme.js 的 .wx-page-room.has-bg） */
         /* 人名不套膠囊（太突兀），字色也不借主題的 --wx-on-accent（黃色重點色的主題會給深字，疊在深色照片上就隱形） */
         #phone-chat.has-bg .wx-group-name { color: #fff; text-shadow: 0 0 1px rgba(0,0,0,0.95), 0 0 2px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.6); }
