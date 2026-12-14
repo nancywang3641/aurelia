@@ -299,10 +299,14 @@
 .lb-top-brand { display:flex; align-items:center; gap:9px; flex:1; min-width:0; }
 .lb-logo {
     width:24px; height:32px; flex-shrink:0;
-    background: url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/LOGO.png) center/contain no-repeat;
-    /* LOGO.png 是黑底白紋章 → screen 混合去黑底，留白色紋章（兩皮膚底色都夠暗）*/
-    mix-blend-mode: screen;
+    /* 紋章描成向量當遮罩，顏色跟著皮膚走：白底頂列深藍漸層、404 綠。
+       舊的 LOGO.png 是黑底白紋章靠 screen 混合去底，頂列改白底後整個看不見 */
+    --lb-logo-svg: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 609 1098'><path fill='%23000' d='M82 198 L80 606 L3 698 L3 932 L104 1046 L106 999 L95 985 L94 802 L145 738 L146 417 L129 351 L157 406 L156 292Z M453 292 L452 406 L480 351 L463 417 L464 738 L515 802 L514 985 L503 999 L505 1046 L606 932 L606 698 L529 606 L527 198Z M96 193 L170 284 L171 431 L173 249 L126 193Z M483 193 L436 249 L438 431 L439 284 L513 193Z M297 9 L244 62 L191 143 L190 954 L133 1006 L132 1077 L145 1091 L270 1028 L293 1028 L225 971 L214 942 L216 931 L243 898 L243 104 L279 48Z M330 48 L366 104 L366 898 L393 931 L395 942 L384 971 L316 1028 L339 1028 L464 1091 L477 1077 L476 1006 L419 954 L418 143 L365 62 L312 9Z M297 928 L242 960 L241 964 L247 969 L257 958 L272 961 L292 950 L296 946Z M313 946 L317 950 L337 961 L352 958 L362 969 L368 964 L367 960 L312 928Z M263 978 L270 990 L278 998 L297 1010 L296 1002 L285 992 L285 988 L276 974 L270 974Z M339 974 L333 974 L324 988 L324 992 L313 1002 L312 1010 L331 998 L339 990 L346 978Z M302 94 L307 94 L307 195 L302 195Z'/></svg>");
+    background: linear-gradient(170deg, #1ea7e8 0%, #12305e 62%);
+    -webkit-mask: var(--lb-logo-svg) center/contain no-repeat;
+            mask: var(--lb-logo-svg) center/contain no-repeat;
 }
+.void-tab.mode-404 .lb-logo { background: var(--lb-ink); }
 .lb-top-brand-text { min-width:0; }
 .void-top-sub-label {
     font-size:9px; color:var(--lb-ink-dim); text-transform:uppercase;
