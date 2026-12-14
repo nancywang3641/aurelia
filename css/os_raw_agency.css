@@ -632,32 +632,38 @@
 .rawa-sheet.is-cardbox .rawa-sheet-head { padding: 22px 26px 4px; }
 .rawa-sheet.is-cardbox .rawa-sheet-head h2 { font-family: var(--rawa-hand); color: #f6dfc4; letter-spacing: .2em; }
 .rawa-sheet.is-cardbox .rawa-sheet-body { padding: 8px 26px 26px; }
-.rawa-ncs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px 18px; }
+.rawa-ncs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 300px)); gap: 18px 20px; }
 .rawa-nc-btn { padding: 0; border: 0; background: none; text-align: left; color: inherit; }
 .rawa-nc-btn:nth-child(3n+1) .rawa-nc { transform: rotate(-.8deg); }
 .rawa-nc-btn:nth-child(3n+2) .rawa-nc { transform: rotate(.6deg); }
 .rawa-nc-btn:hover .rawa-nc { transform: translateY(-3px) rotate(0); box-shadow: 0 10px 18px #0008; }
-.rawa-nc { position: relative; display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 6px 12px; padding: 14px 16px 12px; min-height: 140px; align-content: center; background: #fbf6ec; color: #2f2730; border-radius: 3px; box-shadow: 0 5px 10px #0007; transition: transform .15s, box-shadow .15s; }
-.rawa-nc.is-co { background: linear-gradient(90deg, #27172f 0 7px, #fbf6ec 7px); }
-.rawa-nc-pic { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; object-position: 50% 8%; background: #e9ddd0; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--rawa-serif); font-size: 22px; color: #7a5a66; }
-.rawa-nc-pic.has-face svg { width: 120%; height: auto; margin-top: 22%; }
-.rawa-nc-txt { display: grid; gap: 2px; min-width: 0; align-content: center; padding-right: 40px; }
-.rawa-nc-txt b { font-family: var(--rawa-serif); font-size: 21px; font-weight: 600; letter-spacing: .06em; }
-.rawa-nc-txt small { font-size: 12px; color: #6b5a64; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rawa-nc-txt small.rawa-nc-where { color: #9a8790; white-space: normal; }
-.rawa-nc-stamp { position: absolute; right: 12px; top: 10px; padding: 1px 7px; border: 2px solid #b8323f; border-radius: 4px; color: #b8323f; font-family: var(--rawa-hand); font-size: 13px; transform: rotate(8deg); opacity: .8; }
-.rawa-nc-bond { grid-column: 1 / 3; display: flex; align-items: center; gap: 5px; }
-.rawa-nc-bond i { width: 26px; height: 5px; border-radius: 3px; background: #e2d6cc; }
-.rawa-nc-bond i.is-full { background: #b07285; }
-.rawa-nc-bond i.is-now { background: linear-gradient(90deg, #b07285 50%, #e2d6cc 50%); }
-.rawa-nc-bond em { margin-left: 6px; font-style: normal; font-size: 12px; color: #8a6a78; }
+/* 名片（12-14 改）：照真名片的比例 91:55、白卡紙，不畫左邊色條。左上印單位、中間職稱＋大名、右邊一張小證件照、底下一條細線＋上次見面和熟度刻度；
+   熟到哪一格是右下角蓋的紅印。公司的人（is-co）印的是公司色：單位字用深紫、卡紙偏暖，右上角燙一個金色小菱形 */
+.rawa-nc { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "org pic" "txt pic" "foot foot"; grid-template-rows: auto 1fr auto; gap: 0 14px; width: 100%; aspect-ratio: 91 / 55; padding: 14px 16px 10px 18px; background: #fffdf8; color: #2a2230; border-radius: 3px; box-shadow: 0 1px 0 #e4dccd, 0 4px 10px #0003; transition: transform .15s, box-shadow .15s; overflow: hidden; }
+.rawa-nc.is-co { background: #fbf5ea; }
+.rawa-nc.is-co::after { content: ''; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; background: linear-gradient(135deg, #f3d48e, #b8873a); transform: rotate(45deg); }
+.rawa-nc-org { grid-area: org; font-family: Georgia, var(--rawa-serif); font-size: 11px; letter-spacing: .22em; color: #9a8a90; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-nc.is-co .rawa-nc-org { color: #5a2e4a; font-weight: 700; }
+.rawa-nc-pic { grid-area: pic; align-self: center; width: 58px; height: 70px; border-radius: 2px; object-fit: cover; object-position: 50% 12%; background: #ece3d8; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--rawa-serif); font-size: 22px; color: #7a5a66; box-shadow: inset 0 0 0 1px #0000000f; }
+.rawa-nc-pic.has-face svg { width: 130%; height: auto; margin-top: 30%; }
+.rawa-nc-txt { grid-area: txt; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
+.rawa-nc-txt small { font-size: 11.5px; letter-spacing: .12em; color: #7a6a72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-nc-txt b { font-family: var(--rawa-serif); font-size: 24px; font-weight: 900; letter-spacing: .16em; line-height: 1.2; color: #241a2a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rawa-nc-foot { grid-area: foot; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 7px; border-top: 1px solid #e6ddd0; font-size: 11px; letter-spacing: .06em; color: #9a8a90; white-space: nowrap; }
+.rawa-nc-stamp { position: absolute; right: 52px; bottom: 26px; padding: 0 6px; border: 1.5px solid #b8323f; border-radius: 3px; color: #b8323f; font-family: var(--rawa-serif); font-size: 12px; font-weight: 700; letter-spacing: .1em; transform: rotate(-9deg); opacity: .72; mix-blend-mode: multiply; pointer-events: none; }
+.rawa-nc-bond { display: flex; align-items: center; gap: 4px; }
+.rawa-nc-bond i { width: 16px; height: 3px; border-radius: 2px; background: #e6ddd0; }
+.rawa-nc-bond i.is-full { background: #a86a80; }
+.rawa-nc-bond i.is-now { background: linear-gradient(90deg, #a86a80 50%, #e6ddd0 50%); }
+.rawa-nc-bond em { display: none; }
 .rawa-box-note { margin: 2px 0 0; font-family: var(--rawa-hand); font-size: 15px; color: #e8cdb3; }
 .rawa-box-back { justify-self: start; display: inline-flex; gap: 8px; align-items: center; border: 0; background: none; color: #f6dfc4; font-family: var(--rawa-hand); font-size: 16px; padding: 2px 0; }
 .rawa-person { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .rawa-person-card .rawa-nc { transform: rotate(-1.5deg); }
-.rawa-nc.is-big { grid-template-columns: 70px minmax(0, 1fr); min-height: 170px; }
-.rawa-nc.is-big .rawa-nc-pic { width: 70px; height: 70px; }
-.rawa-nc.is-big .rawa-nc-txt b { font-size: 25px; }
+.rawa-nc.is-big { padding: 18px 20px 12px 22px; }
+.rawa-nc.is-big .rawa-nc-pic { width: 72px; height: 88px; }
+.rawa-nc.is-big .rawa-nc-txt b { font-size: 30px; }
+.rawa-nc.is-big .rawa-nc-stamp { right: 66px; bottom: 32px; font-size: 13px; }
 .rawa-nc-print { margin: 12px 4px 0; font-family: var(--rawa-hand); font-size: 14px; color: #e8cdb3; line-height: 1.5; }
 .rawa-notepaper { padding: 18px 20px 16px 46px; background: #fdfaf2 repeating-linear-gradient(180deg, transparent 0 29px, #b8cfe2 29px 30px); color: #2f2a3a; border-radius: 2px; box-shadow: 0 8px 18px #0008; position: relative; line-height: 30px; transform: rotate(.6deg); }
 .rawa-notepaper::before { content: ""; position: absolute; left: 32px; top: 0; bottom: 0; width: 2px; background: #e29aa5; }
@@ -1647,7 +1653,8 @@
 /* 名片那頁：名片疊在紙上，點的那張浮起來；右頁那個人的名片在上、筆記紙在下 */
 .rawa-bk-ncs { display: grid; gap: 14px; padding: 6px 4px 10px; line-height: 1.4; }
 .rawa-bk-ncs .rawa-nc { box-shadow: 0 3px 10px #0003; }
-.rawa-bk-ncs .rawa-nc-btn.is-on .rawa-nc { transform: translateX(8px) rotate(0); box-shadow: -4px 0 0 #a3263c, 0 8px 18px #0004; }
+.rawa-bk-ncs { grid-template-columns: repeat(auto-fill, minmax(240px, 300px)); }
+.rawa-bk-ncs .rawa-nc-btn.is-on .rawa-nc { transform: translateY(-4px) rotate(0); box-shadow: 0 0 0 2px #a3263c, 0 10px 20px #0004; }   /* 選到的那張抬起來、外圈一道紅線（不畫左邊色條） */
 .rawa-bk .rawa-person { grid-template-columns: minmax(0, 1fr); gap: 14px; line-height: 1.5; }
 .rawa-bk .rawa-person-card { max-width: 340px; }
 .rawa-bk .rawa-nc-print { color: #5e4a3e; }

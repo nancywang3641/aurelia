@@ -2332,9 +2332,9 @@ ${(st.members || []).includes(p) && p.photo ? `<div class="rawa-row"><button typ
     // 熟度：四格鉛筆刻度（陌生／認識／熟／願意），走到哪一格塗到哪
     const bondMarks = (p) => `<span class="rawa-nc-bond" aria-label="熟度 ${p.score}／100，${esc(p.stage)}">${[0, 1, 2, 3].map(i => `<i class="${i < p.stageIdx ? 'is-full' : i === p.stageIdx ? 'is-now' : ''}"></i>`).join('')}<em>${esc(p.stage)}</em></span>`;
     const nameCard = (p, big) => `<span class="rawa-nc${big ? ' is-big' : ''}${p.company ? ' is-co' : ''}">
-<span class="rawa-nc-stamp">${esc(p.stage)}</span>${picOf(p, 'rawa-nc-pic')}
-<span class="rawa-nc-txt"><b>${esc(p.name)}</b><small>${esc(p.role)}</small><small class="rawa-nc-where">${esc(p.place)}・上次見面 ${esc(p.last)}</small></span>
-${bondMarks(p)}</span>`;
+<span class="rawa-nc-org">${esc(p.place)}</span>${picOf(p, 'rawa-nc-pic')}
+<span class="rawa-nc-txt"><small>${esc(p.role)}</small><b>${esc(p.name)}</b></span>
+<span class="rawa-nc-foot"><span>上次見面 ${esc(p.last)}</span>${bondMarks(p)}</span><span class="rawa-nc-stamp">${esc(p.stage)}</span></span>`;
 
     // 名片盒（辦公室的軟木板、課表上的名片盒都開這個）：木盒裡一張張名片
     function openContacts() {
