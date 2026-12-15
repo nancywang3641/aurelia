@@ -121,7 +121,7 @@
     //    正在用的那組照舊存在 os_image_config（生圖只讀那裡），節點只是「一鍵填回去」的清單。
     const IMG_NODE_KINDS = {
         nai:  { key: 'os_img_nai_nodes',  cfgKey: 'novelai',   idPrefix: 'nain_',  select: '#img-nai-node',  status: '#img-nai-node-status',
-                fields: { url: '#img-nai-url', token: '#img-nai-token', model: '#img-nai-model' } },   // 模型 12-05 加：兩個站各用各的模型；之前存的節點沒有這欄＝不管模型
+                fields: { url: '#img-nai-url', token: '#img-nai-token', model: '#img-nai-model', quotaUrl: '#img-nai-quota-url' } },   // 模型 12-05 加：兩個站各用各的模型；之前存的節點沒有這欄＝不管模型
         capi: { key: 'os_img_capi_nodes', cfgKey: 'customApi', idPrefix: 'capin_', select: '#img-capi-node', status: '#img-capi-node-status',
                 fields: { url: '#img-capi-url', apiKey: '#img-capi-key', model: '#img-capi-model', refImages: '#img-capi-ref' } },
         // 🎵 音樂生成（AI 模型頁那一頁）：同一套節點；現在用的那組不在圖片設定裡，換節點時交給 OS_MUSIC_API 寫（apply）
@@ -398,6 +398,7 @@
             novelai: {
                 token: '',
                 url: 'https://image.novelai.net/ai/generate-image',
+                quotaUrl: '',        // 站方給的查額度網址（設置 NAI 那格「查額度」用；不參與生圖）
                 model: 'nai-diffusion-3',
                 capFreeSize: true,   // 🛡️ 防超免費尺寸（防誤扣 Anlas）
                 sampler: 'k_euler_ancestral',
@@ -2065,6 +2066,65 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
 
         // 🎨 自訂接口的底詞包、底詞格：2026-11-17 併進「我的畫風」（併成一份），這裡的事件拿掉了。舊資料怎麼轉見 _mergeCapiBase。
         const _capiAUI = () => (window.parent && window.parent.AUI) || window.AUI;   // 下面節點那段也用
+
+        // 🪙 NAI「查額度」：站方後台給的查額度網址。回 JSON＝挑看起來像額度的數字顯示；回網頁或被跨網域擋＝給一個連結自己點開
+        //    （不在 await 之後 window.open：點擊的授權早就過了，會被擋彈窗）。只讀不寫，不記帳。
+        const _quotaPick = (j) => {
+            const hit = [], all = [];
+            const KEY = /balance|quota|remain|left|credit|anlas|point|usage|used|total|limit|餘額|額度|剩|點數/i;
+            const walk = (v, path, d) => {
+                if (d > 4 || all.length > 40) return;
+                if (typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()))) {
+                    const k = path.join('.') || '額度', last = path.length ? String(path[path.length - 1]) : '額度';
+                    const name = /remain|left|剩/i.test(last) ? '剩下' : /used|usage|用掉/i.test(last) ? '用掉' : /balance|餘額/i.test(last) ? '餘額'
+                        : /total|limit|quota|總/i.test(last) ? '總共' : /anlas/i.test(last) ? 'Anlas' : last;
+                    (KEY.test(k) ? hit : all).push(name + '：' + v); return;
+                }
+                if (v && typeof v === 'object') Object.keys(v).forEach(k => walk(v[k], Array.isArray(v) ? path : path.concat(k), d + 1));
+            };
+            walk(j, [], 0);
+            const lines = (hit.length ? hit : all).slice(0, 5);
+            if (!lines.length && j && typeof j === 'object') {
+                const m = (j.error && j.error.message) || j.message || j.msg || j.error;
+                if (typeof m === 'string' && m) lines.push('站方回：' + m.slice(0, 120));
+            }
+            return lines;
+        };
+        const _quotaSay = (msg, link) => {
+            const el = container.querySelector('#img-nai-quota-status');
+            if (!el) return;
+            el.textContent = msg;
+            if (link) {
+                const a = document.createElement('a');
+                a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '打開看';
+                el.appendChild(document.createTextNode(' ')); el.appendChild(a);
+            }
+        };
+        container.addEventListener('click', async (ev) => {
+            const btn = ev.target && ev.target.closest && ev.target.closest('#img-nai-quota-btn');
+            if (!btn || btn.disabled) return;
+            const url = (container.querySelector('#img-nai-quota-url')?.value || '').trim();
+            if (!/^https?:\/\//i.test(url)) { _quotaSay('先把站方給的查額度網址貼進左邊那格（http 開頭）。'); return; }
+            btn.disabled = true; _quotaSay('查詢中…');
+            const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+            try {
+                let resp;
+                try { resp = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit' }); }
+                catch (e) { _quotaSay(e && e.name === 'AbortError' ? '站方 12 秒沒回應。' : '這個站不讓別的網頁直接讀，點右邊自己看：', e && e.name === 'AbortError' ? '' : url); return; }
+                const text = await resp.text();
+                if (!resp.ok) { _quotaSay('站方回 ' + resp.status + (resp.status === 401 || resp.status === 403 ? '：連結裡的金鑰不對或過期。' : '。'), url); return; }
+                let j; try { j = JSON.parse(text); } catch (e) { j = undefined; }
+                if (j === undefined) {
+                    const t = text.trim();
+                    if (t && t.length <= 120 && !/<[a-z!]/i.test(t)) _quotaSay('額度：' + t);
+                    else _quotaSay('站方回的是網頁：', url);
+                    return;
+                }
+                const lines = _quotaPick(j);
+                if (lines.length) _quotaSay(lines.join('　'));
+                else _quotaSay('站方有回，但認不出額度在哪：', url);
+            } finally { clearTimeout(tm); btn.disabled = false; }
+        });
 
         // 🔌 節點：換節點＝把那組填回格子，而且當下寫進設定（不必再按儲存）。事件一律委派在 container，理由同底下「測試」鈕。
         const _nodeCur = (kind) => {
@@ -4349,6 +4409,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 
                 imageManager.config.novelai.token = elNaiToken.value.trim();
                 imageManager.config.novelai.url = (container.querySelector('#img-nai-url')?.value || '').trim();
+                imageManager.config.novelai.quotaUrl = (container.querySelector('#img-nai-quota-url')?.value || '').trim();
                 if (elNaiModel) imageManager.config.novelai.model = elNaiModel.value;
                 imageManager.config.novelai.capFreeSize = container.querySelector('#img-nai-cap-free')?.checked ?? true;
                 imageManager.config.novelai.sampler = container.querySelector('#img-nai-sampler')?.value || 'k_euler_ancestral';

@@ -394,6 +394,7 @@
 .capi-pack-row { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
 .capi-pack-row .set-select { flex: 1; min-width: 0; padding: 8px 10px; }
 .capi-pack-row .set-btn { flex-shrink: 0; white-space: nowrap; }
+.capi-pack-row .set-input { flex: 1; min-width: 0; margin: 0; }
 /* 節點那排：看的是這一排自己的寬度，不是視窗寬度——酒館桌機上的手機殼視窗很寬、殼裡很窄。
    窄到名字會被擠掉時，「存成節點」只留磁片圖示，讓節點名字顯示完整 */
 .img-node-row { container-type: inline-size; }

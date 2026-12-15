@@ -784,6 +784,14 @@
                                         <input class="set-input" id="img-nai-token" type="password" autocomplete="new-password" placeholder="pst-..." value="${_capiEsc(imgConfig.novelai.token)}">
                                     </div>
                                     <div class="field-row">
+                                        <div class="set-label" title="站方後台給的查額度網址。按「查額度」：站方回數字就顯示在下面，回的是網頁就給一個連結打開看。跟著節點一起存。">額度連結</div>
+                                        <div class="capi-pack-row img-node-row">
+                                            <input class="set-input" id="img-nai-quota-url" type="password" autocomplete="off" placeholder="站方給的查額度網址" value="${_capiEsc(imgConfig.novelai.quotaUrl || '')}">
+                                            <button class="set-btn" id="img-nai-quota-btn" type="button" title="查這個站還剩多少額度" aria-label="查額度"><i class="fa-solid fa-coins"></i><span class="img-node-btn-text"> 查額度</span></button>
+                                        </div>
+                                        <div class="set-desc" id="img-nai-quota-status"></div>
+                                    </div>
+                                    <div class="field-row">
                                         <div class="set-label" title="開啟＝NAI 生圖超過 1024×1024（Opus 免 Anlas 上限）自動等比縮回，防誤設大圖扣點數。想花 Anlas 出大圖再關。"><span><i class="fa-solid fa-shield-halved"></i> 自動縮回免費尺寸${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1919') : ''}</span><label class="toggle-switch"><input type="checkbox" id="img-nai-cap-free" ${imgConfig.novelai.capFreeSize !== false ? 'checked' : ''}><span class="slider"></span></label></div>
                                     </div>
                                     <div class="field-row">
