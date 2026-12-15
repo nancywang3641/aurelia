@@ -2131,6 +2131,7 @@
         const SC = SCENES[S.scene];
         S.scale = S.edit ? Math.min(vw / MAP_W, vh / MAP_H) * 0.9 * (S.edit.zoom || 1)   // 擺設模式：滾輪縮放(zoom≥1 放大看細節)
             : (SC && SC.staticMap) ? Math.min(vw / MAP_W, vh / MAP_H)
+            : (SC && SC.stack && S.aptStack) ? _aptFit(vw, vh)   // 🏢 公寓剖面：整棟（或三層的門到 1F 地板）放進沒被按鈕蓋住的那塊
             : Math.max(vw / MAP_W, vh / MAP_H);
         S._camX = S._camY = null;   // 縮放變了→強制重寫 transform（applyCamera 有快取）
         applyCamera();
@@ -2151,6 +2152,9 @@
         const rangeX = MAP_W * sc - vw, rangeY = MAP_H * sc - vh;
         if (SCENES[S.scene] && SCENES[S.scene].staticMap) {
             cx = rangeX / 2; cy = rangeY / 2;   // 靜態地圖：整張置中（contain 時 range 為負→自動 letterbox 置中）
+        } else if (!S.edit && !hold && S._aptCam && SCENES[S.scene] && SCENES[S.scene].stack) {
+            const c = _aptCamXY(sc, vw);   // 🏢 公寓剖面：上下固定、左右照 _aptFit 算的那塊跟人（超出樓的地方是夜空）
+            cx = c.x; cy = c.y;
         } else if (S.edit) {
             // 建構模式：允許超出邊界平移（看到外圈黑邊、把被面板擋住的角落拖出來）
             const overX = vw * 1.2, overY = vh * 1.2;
@@ -2555,10 +2559,8 @@
                 b:    { o: [1049, 45], hit: [1053, 49, 176, 202], lab: [1269, 137] } },
         ART: { 'home-occupied': 1, 'home-empty': 1, 'neighbor-occupied': 1, 'neighbor-empty': 1 },
     };
-    // 夜空：只是一張漸層，給 .lstage-map 當底（住家層蓋不到的上半）
-    const APT_SKY = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 1536 1024">' +
-        '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1230"/><stop offset=".6" stop-color="#1a2a5c"/><stop offset="1" stop-color="#2c3f78"/></linearGradient></defs>' +
-        '<rect width="1536" height="1024" fill="url(#g)"/></svg>');
+    // 夜空不畫在地圖上：.lstage-map 是一張透明的，夜空是整個舞台的底色（.lstage-apt-root），樓左右、上下多出來的地方都接得上
+    const APT_SKY = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024"/>');
     const _aptTop = b => MAP_H - b * APT.H;   // 第 b 層（1＝大廳）頂邊的 y
     function _aptHeaderOf(at) {
         const F = (at || 0) + 1;
@@ -2587,12 +2589,14 @@
             bands.push({ x0: APT.X[0], x1: APT.X[1], y0: top + APT.FEET[0] - FOOT_H, y1: top + APT.FEET[1], floor: at });
             const lr = b === 1 ? APT.lift : APT.rlift;
             doors.push(trig(top, lr, { panel: 'apartment-lift', floor: at }));
-            hotspots.push({ x: lr[0], y: top + lr[1], w: lr[2], h: lr[3], label: '搭電梯', icon: 'fa-elevator', open: 'aptLift' });
+            // cls hs-apt：提示字卡放在框的最上面（電梯頂、櫃台上方的牆），不壓到站在前面的人頭上
+            hotspots.push({ x: lr[0], y: top + lr[1], w: lr[2], h: lr[3], label: '搭電梯', icon: 'fa-elevator', open: 'aptLift', cls: 'hs-apt' });
             if (b === 1) {
                 // 玻璃大門＝出去回城市（🔒 廣場鎖上時過門判定改回進這棟之前待的場景）
                 doors.push(trig(top, APT.entrance, { to: 'city', spawn: { x: 364, y: 892 } }));
-                const c = APT.counter;
-                hotspots.push({ x: c[0], y: top + c[1], w: c[2], h: c[3], label: '房產手帳', icon: 'fa-book', open: 'landlordBook' });
+                // 框往上包到櫃台上方那片牆（字卡放那裡）；走近判定看框的下半截，還是落在櫃台那一帶
+                const c = APT.counter, up = 108;
+                hotspots.push({ x: c[0], y: top + c[1] - up, w: c[2], h: c[3] + up, label: '房產手帳', icon: 'fa-book', open: 'landlordBook', cls: 'hs-apt' });
                 continue;
             }
             const slots = (levels[at - 1] && levels[at - 1].slots) || {};
@@ -2658,9 +2662,58 @@
         const hw = (S.player.hw || 24) + 2;
         return { x: Math.max(b.x0 + hw, Math.min(b.x1 - hw, p.x)), y: Math.max(b.y0 + FOOT_H + 1, Math.min(b.y1 - 1, p.y)) };
     }
+    // 🎥 公寓的鏡頭：一般場景是 cover 填滿畫面跟著人跑，這裡改成「放進沒被蓋住的那塊」：
+    //   先量舞台上蓋著的東西（右上那排鈕和場景牌、底下那排按鈕或右邊停靠列、左下的搖桿和手環），扣掉之後剩下的那塊叫安全區。
+    //   直的畫面（手機直立）＝整棟縮小放進安全區正中，不左右捲；橫的（電腦、手機橫放）＝三層的門頂到 1F 地板整段放進安全區上下，
+    //   左下角那塊（搖桿、手環）當成左邊一條不給人站，左右跟著人捲。縮放最大到一般場景的 cover，不會比平常大。
+    //   小人、門、樓一起縮（整個世界層一個倍率），比例不變。
+    function _aptFit(vw, vh) {
+        const rr = S.root.getBoundingClientRect();
+        const rel = (sel) => {
+            const e = document.querySelector(sel);
+            if (!e || !e.getClientRects().length) return null;
+            const r = e.getBoundingClientRect();
+            if (!r.width || !r.height) return null;
+            return { l: r.left - rr.left, t: r.top - rr.top, r: r.right - rr.left, b: r.bottom - rr.top, w: r.width, h: r.height };
+        };
+        let T = 0, B = vh, L = 0, R = 0;
+        ['.lstage-set-btn', '.lstage-theater-btn', '#lb-scene-badge'].forEach(s => { const r = rel(s); if (r && r.b > 0 && r.t < vh / 2) T = Math.max(T, r.b + 6); });
+        const dock = rel('#lb-dock');
+        if (dock && dock.w > dock.h && dock.t > vh / 2) B = Math.min(B, dock.t - 6);   // 手機直立：底下那排
+        else if (dock && dock.h >= dock.w && dock.l > vw / 2) R = Math.max(R, vw - dock.l + 6);   // 電腦、橫放：右邊停靠列
+        const corners = ['.lstage-joy', '.lw-wrist'].map(rel).filter(r => r && r.l < vw / 2 && r.b > vh / 2 && r.t < B);
+        const n = S.aptStack.n;
+        const cover = Math.max(vw / MAP_W, vh / MAP_H);
+        let mode, y0, y1;
+        if (vh > vw) {
+            mode = 'fit';
+            corners.forEach(r => { B = Math.min(B, r.t - 6); });
+            y0 = _aptTop(n) - 6; y1 = MAP_H;   // 屋頂到 1F 地板最下緣
+        } else {
+            mode = 'follow';
+            corners.forEach(r => { L = Math.max(L, r.r + 6); });
+            y0 = _aptTop(n) + 30; y1 = MAP_H - 14;   // 最上層的門頂到 1F 地板
+        }
+        const safeW = Math.max(60, vw - L - R), safeH = Math.max(60, B - T);
+        let sc = Math.min(cover, safeH / (y1 - y0));
+        if (mode === 'fit') sc = Math.min(sc, safeW / MAP_W);
+        S._aptCam = { mode, T, B, L, R, safeW, mid: (y0 + y1) / 2 };
+        return sc;
+    }
+    function _aptCamXY(sc, vw) {
+        const C = S._aptCam, W = MAP_W * sc;
+        const cy = C.mid * sc - (C.T + C.B) / 2;
+        if (C.mode === 'fit' || W <= C.safeW || !S.player) return { x: (W - C.safeW) / 2 - C.L, y: cy };
+        const want = S.player.x * sc - (C.L + C.safeW / 2);
+        return { x: Math.max(-C.L, Math.min(W - (C.L + C.safeW), want)), y: cy };
+    }
     // 畫這棟：每層底圖、屋頂、各戶的門、門牌。全是不會動的 <img>／字，掛一次就好（每格不重畫）
     function _mountAptStack() {
         if (!SCENES[S.scene] || !SCENES[S.scene].stack || !S.aptStack || !S.world) return;
+        S.root.classList.add('lstage-apt-root');
+        // 搖桿、手環、停靠列有的比舞台晚排好：掛好後再量兩次鏡頭
+        const root = S.root;
+        [300, 1200].forEach(ms => setTimeout(() => { if (S.root === root && S.active) fitCamera(); }, ms));
         const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const add = (file, x, y, w, h) => {
             const im = document.createElement('img');

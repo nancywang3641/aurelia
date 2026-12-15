@@ -888,6 +888,13 @@
 .ldc-status { color:#b07a1e; font-size:12px; min-height:1.4em; }
 /* 🏢 公寓剖面（12-15，lobby_stage.js 的 _mountAptStack）：每層底圖、屋頂、門都是不會動的 SVG <img>，壓在家具和人底下 */
 .lstage-apt-layer { position:absolute; display:block; user-select:none; -webkit-user-drag:none; pointer-events:none; z-index:1; }
+/* 夜空＝整個舞台的底色：鏡頭把整棟縮進畫面時，樓的左右、上下多出來的地方都是它 */
+.lstage-root.lstage-apt-root { background:linear-gradient(180deg, #0a1130 0%, #15224f 55%, #22336a 100%); }
+/* 公寓的電梯、櫃台：提示字卡放在框最上面，不壓到站在前面的人頭上 */
+.lstage-hotspot.hs-apt { align-items:flex-start; padding-bottom:0; padding-top:6px; }
+/* 框不上色：框蓋在人上面（z 1500），站在電梯、櫃台前的人會被染成一片藍；走近、滑過只看字卡 */
+.lstage-hotspot.hs-apt:hover, .lstage-hotspot.hs-apt.is-near, .lstage-hotspot.hs-apt.is-flash { background:none; box-shadow:none; }
+.lstage-hotspot.hs-apt.is-near .lstage-hotspot-chip { border-color:rgba(150,210,255,.95); box-shadow:0 0 0 3px rgba(140,200,255,.45), 0 4px 14px rgba(0,0,0,.45); }
 /* 門牌：疊在門旁那塊 54×22 的小牌子正中，誰住寫在牌子下面；不擋點、不擋走 */
 .lstage-apt-plate { position:absolute; z-index:1400; transform:translate(-50%,-50%); text-align:center; pointer-events:none; user-select:none; }
 .lstage-apt-plate b { display:block; font:800 14px/22px "Noto Sans TC", system-ui, sans-serif; color:#4a2614; letter-spacing:.04em; white-space:nowrap; text-shadow:0 1px 0 rgba(255,236,214,.7); }
