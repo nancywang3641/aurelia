@@ -1056,3 +1056,14 @@
         transition-duration: 0.01ms !important; scroll-behavior: auto !important;
     }
 }
+
+/* 📱 收進手環螢幕（phone_shell.js 的 dock，lobby_wrist.js 叫）：整支搬進手環那一頁，填滿那一格；
+   外框、側鍵、動態島、叉叉、螢幕邊那圈都不要——框是手環那片玻璃。手機寬的那條全螢幕規則也一起蓋掉。 */
+.aps-overlay.aps-docked { position: absolute !important; inset: 0 !important; z-index: auto !important; display: flex; align-items: stretch; justify-content: stretch;
+    background: none !important; padding: 0 !important; margin: 0 !important; height: auto !important; }
+.aps-overlay.aps-docked .aps-frame { position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; transform: none !important; translate: none !important; overflow: hidden; }
+.aps-overlay.aps-docked .aps-frame::before, .aps-overlay.aps-docked .aps-frame::after,
+.aps-overlay.aps-docked .aps-notch, .aps-overlay.aps-docked .aps-close, .aps-overlay.aps-docked .aps-screen::after { display: none !important; }
+.aps-overlay.aps-docked .aps-screen { border-radius: 0 !important; }
+.aps-overlay.aps-docked .aps-homebar { position: absolute; left: 0; right: 0; bottom: 4px; z-index: 8; }

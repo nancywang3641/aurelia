@@ -236,3 +236,40 @@
 .lw-l .lw-hd .pxb-ttl small i { display:none; }
 
 .void-tab.mode-404 .lw-wrist .lw-act { background:linear-gradient(110deg,#03140af0 25%,#0b3a1a80), var(--pic, none), #020a05; border-color:rgba(0,255,65,.3); }
+
+/* ── 手機收進手環（lobby_wrist.js 的 setPage／bindPages）：框不動，框裡兩頁並排、往左推＝換成手機 ──
+   手機版是整片直螢幕（.lw-one）、電腦版只有右頁（.lw-r）；--lw-p 0＝手環那頁、1＝手機那頁，手指拖的時候程式直接寫數字跟著走 */
+.lw-box { position:absolute; inset:0; overflow:hidden; border-radius:inherit; }
+.lw-pg { position:absolute; inset:0; transition:transform .42s cubic-bezier(.2,.8,.2,1); }
+.lw-pg1 { transform:translateX(calc(var(--lw-p, 0) * -100%)); touch-action:pan-y; }
+.lw-pg2 { transform:translateX(calc((1 - var(--lw-p, 0)) * 100%)); }
+.lw-leaf.is-p2 { --lw-p:1; }
+.lw-leaf.is-drag .lw-pg { transition:none; }
+.lw-one .lw-pg1 { display:flex; flex-direction:column; }
+.lw-r .lw-pg2 .aps-overlay.aps-docked { zoom:.84; }   /* 電腦右頁比手機矮：整支縮一點，主畫面三排放得下 */
+.lw-r .lw-pg2 .aps-docked .aps-icon-name, .lw-r .lw-pg2 .aps-docked .aps-dock .aps-icon-name { font-size:12px; }   /* 縮完還要有 10px：名字照縮放補回來 */
+/* 邊上的拉環：右邊緣「手機」，手機頁時左邊緣「手環／地點」；點的範圍往外撐到 44 寬 */
+.lw-sw { position:absolute; top:50%; width:18px; height:70px; margin-top:-35px; z-index:4; border:0; padding:0; display:flex; align-items:center; justify-content:center;
+  writing-mode:vertical-rl; letter-spacing:2px; color:#fff; font:700 11px/1.1 inherit; cursor:pointer; transition:opacity .2s;
+  background:linear-gradient(180deg,#3d6fc4,#2a4a80); box-shadow:0 0 0 1px rgba(255,255,255,.6) inset, 0 3px 8px rgba(31,58,104,.3); }
+.lw-sw::before { content:""; position:absolute; inset:-6px -13px; }
+.lw-sw2 { right:0; border-radius:9px 0 0 9px; }
+.lw-sw1 { left:0; border-radius:0 9px 9px 0; opacity:0; pointer-events:none; }
+.lw-leaf.is-p2 > .lw-sw2 { opacity:0; pointer-events:none; }
+.lw-leaf.is-p2 > .lw-sw1 { opacity:1; pointer-events:auto; }
+.lw-leaf.is-drag > .lw-sw { opacity:0; pointer-events:none; }
+.lw-sw2.is-new::after { content:""; position:absolute; left:-5px; top:-5px; width:9px; height:9px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
+/* 手機頁往回滑只認左邊緣這條（裡面的主畫面自己會左右翻頁）；上下各留一段，app 的返回鈕、底下分頁點得到 */
+.lw-edge { position:absolute; left:0; top:22%; bottom:22%; width:16px; z-index:3; display:none; touch-action:none; }
+.lw-leaf.is-p2 > .lw-edge { display:block; }
+.lw-sw1 { touch-action:none; }
+html.lw-noswipe, html.lw-noswipe body { overscroll-behavior-x:none; }
+.void-tab.mode-404 .lw-sw { background:linear-gradient(180deg,#0f3a1c,#04150a); color:#00ff41; box-shadow:0 0 0 1px rgba(0,255,65,.45) inset, 0 3px 8px rgba(0,0,0,.4); }
+@media (prefers-reduced-motion: reduce) { .lw-pg, .lw-sw { transition:none; } }
+/* 手機上在手環裡的 app 打字（AUI 鍵盤跟隨給 #aurelia-phone-shell 掛 aui-kb-open、量好 --aui-kb-top／--aui-kb-h）：
+   手環那片太小，打字時整支手機殼暫時鋪到鍵盤上面那一塊（跟以前手機版撐滿螢幕一樣），收起鍵盤就回到手環裡。
+   停在手機頁時那一頁不留 transform，不然 fixed 會被困在那一頁裡 */
+@media (max-width:760px) {
+  .lw-leaf.is-p2:not(.is-drag) .lw-pg2 { transform:none; }
+  .aps-overlay.aps-docked.aui-kb-open { position:fixed !important; inset:auto 0 auto 0 !important; top:var(--aui-kb-top, 0px) !important; height:var(--aui-kb-h, 100%) !important; z-index:99990 !important; zoom:1; }
+}

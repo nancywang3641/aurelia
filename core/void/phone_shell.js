@@ -1377,7 +1377,45 @@
         return '0 ' + Math.ceil(h - fr.getBoundingClientRect().top + 24) + 'px';
     }
 
+    // ── 收進手環螢幕（大廳走路模式，lobby_wrist.js）：整支手機殼搬進手環那一頁，外框、按鍵、動態島、叉叉藏起來，
+    //    螢幕就是手環那片玻璃。別的地方（劇情的手機鈕）叫 open() 會先搬回 body，照舊開浮窗。
+    let _dockHost = null;
+    function _clearApp(ov) {
+        _appSlideStop();
+        _runLeave();
+        _restoreGoHome();
+        const body = ov.querySelector('#aps-app-body');
+        if (body) body.innerHTML = '';
+        ov.querySelector('#aps-app').style.display = 'none';
+    }
+    function dock(host) {
+        if (!host) return null;
+        const ov = _el || _build();
+        _stopSlide(ov);
+        if (_closing) { clearTimeout(_closing); _closing = 0; }
+        if (ov.parentNode !== host) { if (_dockHost !== host) { _clearApp(ov); ov.style.display = 'none'; } host.appendChild(ov); }
+        _dockHost = host;
+        ov.classList.add('aps-docked');
+        ov.style.pointerEvents = '';
+        if (ov.style.display === 'none') {
+            _home(true); _applyTheme(); _tickClock(); _paintMood(); _paintBadges();
+            ov.style.display = 'flex';
+        }
+        return ov;
+    }
+    function undock() {
+        if (!_el || !_dockHost) return;
+        const ov = _el;
+        _setEditing(false);
+        _clearApp(ov);
+        ov.style.display = 'none';
+        ov.classList.remove('aps-docked');
+        _dockHost = null;
+        document.body.appendChild(ov);
+    }
+
     function open() {
+        if (_dockHost) undock();
         const ov = _el || _build();
         const wasShown = ov.style.display !== 'none' && !_closing;   // 已經開著（劇情的手機鈕再按一次）就不重演
         _stopSlide(ov);
@@ -1410,6 +1448,8 @@
         if (!_el) return;
         // 🎮 模擬市民模式（os_sims.js）：疊在遊戲上的小窗本身就是手機，收起來只剩一片空白、也沒有大廳可回 → 回主畫面
         if (win.OS_SIMS && win.OS_SIMS.active) { _home(); return; }
+        // 收在手環裡：回主畫面、收起手環（開大面板那種 app 要讓位，素顏企劃、後院）
+        if (_dockHost) { _setEditing(false); _home(true); if (win.LobbyWrist && win.LobbyWrist.close) win.LobbyWrist.close(); return; }
         const ov = _el;
         _setEditing(false);
         try { window.AUI?.kbReset?.(); } catch (e) {}   // 打字打到一半關掉：別讓下次打開還縮在鍵盤上面（AUI 的鍵盤跟隨）
@@ -1447,7 +1487,7 @@
     try { _injectUserThemeCss(); } catch (e) {}
     try { _applyThemeClass(_loadTheme().themeId || DEFAULT_THEME); } catch (e) {}
 
-    win.VoidPhoneShell = { open: open, close: close, toggle: toggle, addApp: addApp, removeApp: removeApp, home: _home, hiddenApps: hiddenApps, unhide: unhide,
+    win.VoidPhoneShell = { open: open, close: close, toggle: toggle, dock: dock, undock: undock, docked: function () { return _dockHost; }, addApp: addApp, removeApp: removeApp, home: _home, hiddenApps: hiddenApps, unhide: unhide,
         // 🎮 模擬市民模式（os_sims.js）用：開機直接打開聊天 app、第一次把桌面收成只剩那幾個
         openApp: _openApp, appIds: function () { return APPS.map(function (a) { return a.id; }); },
         appName: function (id) { const a = APPS.find(function (x) { return x.id === id; }); return a ? a.name : id; },   // 樣式體檢報告用畫面上那個名字

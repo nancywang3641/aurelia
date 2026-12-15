@@ -1007,6 +1007,7 @@ const IRIS_IDLE = [
             // 📱 應用（手機殼浮窗）—— 所有 app 從這開
             const appsBtn = tab.querySelector('#void-apps-btn');
             if (appsBtn) appsBtn.addEventListener('click', function () {
+                if (window.LobbyWrist && window.LobbyWrist.openPhone && window.LobbyWrist.openPhone()) return;   // 走路模式：手機收在手環裡，展開手環停在手機那頁（lobby_wrist.js）
                 if (window.VoidPhoneShell && window.VoidPhoneShell.open) window.VoidPhoneShell.open();
             });
 
@@ -2359,6 +2360,7 @@ ${sections}`;
         try {
             const els = document.querySelectorAll('#lb-dock-apps, #void-apps-btn');
             for (let i = 0; i < els.length; i++) els[i].classList.toggle('has-pending', !!on);
+            window.LobbyWrist?.phoneBadge?.(!!on);   // 走路模式手機收在手環裡：手環的「手機」拉環也亮
         } catch (e) {}
     };
 

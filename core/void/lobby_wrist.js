@@ -3,7 +3,9 @@
 //   左頁日常捷徑（素顏企劃，可自己挑）＋狀態檔案（手機另有應用），右頁地點（一點就移動過去，取代以前的快轉地圖），最底下一條世界頻道。
 //   手環圖照 Daily/Compact.html；每一顆都只叫既有入口，不另做功能：
 //     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝showOsApp('avs')、地點＝LobbyPlaces.list()（同一份地點清單）、
-//     應用＝底列那顆 #lb-dock-apps、頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
+//     頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
+//   手機收進手環：螢幕裡的畫面往左滑（或點邊上的「手機」拉環）＝換成手機主畫面，app 也在這片裡開（phone_shell.js 的 dock）。
+//     手機版整片換；電腦版左頁日常不動，只有右頁「前往地點」換成手機。手機頁往回：左邊緣往右滑或點「手環／地點」拉環。
 //   世界頻道那條像遊戲的世界頻道框：平常顯示最新一條，點了從那條本身往上長出最近幾條、那條變成發話框。
 //   玩家發的話記 tag 'ME'，不另叫模型：下次跟管理員（瀅瀅／柴郡）聊天時帶給她，她回話時順便在頻道接話（void_terminal.js 的 _feedPending）。
 //   跟人說話不在這裡：走到那個人旁邊點他頭上的泡泡（或 E 鍵）。
@@ -101,19 +103,23 @@
     function build() {
         if (!wrist) return;
         cancelAnimationFrame(raf); prog = 0; geo = null;
+        const VP = win.VoidPhoneShell, dk = VP?.docked?.();
+        if (dk && wrist.contains(dk)) VP.undock();   // 手機殼收在要重畫的那頁裡：先搬出去，不然跟著 innerHTML 一起被拆掉
         const phone = PHONE.matches, pick = chosen(), pls = places();
         const ttl = (zh, en) => win.PxBase?.title ? win.PxBase.title(zh, en) : '<span class="pxb-ttl"><b>' + zh + '</b><small>' + en + '</small></span>';
         const head = (en, zh, tail) => '<header class="lw-hd">' + ttl(zh, en) + (tail || '') + '</header>';
         const pen = '<button type="button" class="lw-hb lw-pen" aria-label="編輯日常" title="編輯日常">' + fa('fa-pen') + '</button>';
         const x = '<button type="button" class="lw-hb lw-x" aria-label="收起手環" title="收起">×</button>';
+        // 邊上的拉環：右邊緣「手機」、手機頁時左邊緣「手環／地點」；點了也能換（滑鼠不好滑）。沒有手機殼就不給
+        const sw = (back) => win.VoidPhoneShell?.dock ? '<button type="button" class="lw-sw lw-sw2" aria-label="換到手機" title="手機">手機</button><button type="button" class="lw-sw lw-sw1" aria-label="換回' + back + '" title="' + back + '">' + back + '</button><i class="lw-edge" aria-hidden="true"></i>' : '';
         wrist.innerHTML = '<canvas class="lw-rays" aria-hidden="true"></canvas>'
             + '<div class="lw-dev pxb-win pxb-lobby ' + (phone ? 'is-one' : 'is-duo') + '">'
             + (phone
-                ? '<div class="lw-leaf lw-one"><div class="lw-in">' + head('Daily', '我的日常', '<span class="lw-hbs">' + pen + x + '</span>') + '<div class="lw-daily"></div><div class="lw-row2"></div>'
-                    + head('Parallax', '前往地點') + '<div class="lw-pgrid"></div></div></div>'
+                ? '<div class="lw-leaf lw-one"><div class="lw-box"><div class="lw-pg lw-pg1"><div class="lw-in">' + head('Daily', '我的日常', '<span class="lw-hbs">' + pen + x + '</span>') + '<div class="lw-daily"></div><div class="lw-row2"></div>'
+                    + head('Parallax', '前往地點') + '<div class="lw-pgrid"></div></div></div><div class="lw-pg lw-pg2"></div></div>' + sw('手環') + '</div>'
                 : '<div class="lw-leaf lw-l"><div class="lw-in">' + head('Daily', '我的日常', pen) + '<div class="lw-daily"></div><div class="lw-row2"></div></div></div>'
                     + '<div class="lw-hinge"></div>'
-                    + '<div class="lw-leaf lw-r"><div class="lw-in">' + head('Parallax', '前往地點', x) + '<div class="lw-pgrid"></div></div></div>')
+                    + '<div class="lw-leaf lw-r"><div class="lw-box"><div class="lw-pg lw-pg1"><div class="lw-in">' + head('Parallax', '前往地點', x) + '<div class="lw-pgrid"></div></div></div><div class="lw-pg lw-pg2"></div></div>' + sw('地點') + '</div>')
             + '</div><button type="button" class="lw-orb" aria-label="城市 ID 手環" title="城市 ID 手環" aria-expanded="false">' + ART + '</button>';
         wrist.querySelector('.lw-orb').addEventListener('click', (e) => { e.stopPropagation(); setOpen(!opened); });
         wrist.querySelector('.lw-pen').addEventListener('click', (e) => { e.stopPropagation(); setOpen(false); openPicker(); });
@@ -130,7 +136,6 @@
         const row2 = wrist.querySelector('.lw-row2');
         const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs')));
         st.dataset.k = 'state'; row2.appendChild(st);
-        if (phone) { const ap = btn('lw-state pxb-btn', fa('fa-mobile-screen') + '<span>應用</span>', '應用', () => go(() => document.getElementById('lb-dock-apps')?.click())); ap.dataset.k = 'app'; row2.appendChild(ap); }
         // 地點：兩欄，放不下在格子裡自己捲（整個螢幕不捲）
         _plSig = pls.map(p => p.id).join(',');
         const grid = wrist.querySelector('.lw-pgrid');
@@ -143,6 +148,7 @@
         // 世界頻道那條：最底下，顯示最新一條；點了從那條本身往上長出頻道
         const talk = btn('lw-talk', '<i class="fa-solid fa-tower-broadcast lw-talk-ic" aria-hidden="true"></i><span></span><i class="fa-solid fa-paper-plane lw-talk-go" aria-hidden="true"></i>', '世界頻道', () => openChannel(true));
         wrist.querySelector(phone ? '.lw-one .lw-in' : '.lw-r .lw-in').appendChild(talk);
+        bindPages();
         wrist.classList.toggle('is-open', false);
         feed();
         if (opened) { prog = 0; setOpen(true); }
@@ -260,10 +266,77 @@
         if (!wrist) return;
         if (opened && plSig() !== _plSig) { build(); return; }   // 地點清單變了（買了房子、廣場鎖了）才重排；build 會再叫回來
         wrist.classList.toggle('is-open', opened);
+        document.documentElement.classList.toggle('lw-noswipe', opened);   // 開著時左右滑不准變成瀏覽器的上一頁／下一頁
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
-        if (opened) paintPlaces(); else closeChannel();
+        if (opened) { paintPlaces(); setPage(page); }
+        else { closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
+    }
+
+    // ── 手機頁：螢幕裡的畫面往左滑＝換成手機（框不動，只有裡面那層推過去）──
+    //   第一頁整片可以往左滑；手機頁只認左邊緣那條（裡面的主畫面自己會左右翻頁），或點拉環。只認手指，滑鼠用拉環。
+    let page = 1, phoneNew = false;
+    const pageHost = () => wrist?.querySelector('.lw-one, .lw-r');
+    function setPage(n) {
+        const host = pageHost(), VP = win.VoidPhoneShell;
+        if (!host) return;
+        page = (n === 2 && VP?.dock) ? 2 : 1;
+        if (page === 2) { VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
+        host.classList.toggle('is-p2', page === 2);
+        host.style.removeProperty('--lw-p');
+    }
+    function bindPages() {
+        const host = pageHost();
+        if (!host || !host.querySelector('.lw-sw')) return;
+        host.querySelector('.lw-sw2').addEventListener('click', (e) => { e.stopPropagation(); setPage(2); });
+        host.querySelector('.lw-sw1').addEventListener('click', (e) => { e.stopPropagation(); setPage(1); });
+        let s = null, eatClick = 0;
+        const start = (e, fromEdge) => {
+            if (e.pointerType === 'mouse' || !opened || s) return;
+            if ((page === 1) === !!fromEdge) return;
+            s = { x: e.clientX, y: e.clientY, id: e.pointerId, w: host.getBoundingClientRect().width, on: false, dx: 0, t: performance.now() };
+        };
+        host.querySelector('.lw-pg1').addEventListener('pointerdown', (e) => start(e, false));
+        // 左邊緣那條和「手環／地點」拉環都能往右拖回去；往右滑在瀏覽器眼裡也是「上一頁」手勢，這兩個上面的觸控移動一律吃掉
+        host.querySelectorAll('.lw-edge, .lw-sw1').forEach(el => {
+            el.addEventListener('pointerdown', (e) => { start(e, true); try { el.setPointerCapture(e.pointerId); } catch (er) {} });
+            el.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+        });
+        host.addEventListener('pointermove', (e) => {
+            if (!s || e.pointerId !== s.id) return;
+            const dx = e.clientX - s.x, dy = e.clientY - s.y;
+            if (!s.on) {
+                if (Math.abs(dx) < 10) { if (Math.abs(dy) > 12) s = null; return; }
+                if (Math.abs(dx) < Math.abs(dy) * 1.3 || (page === 1 ? dx > 0 : dx < 0)) { s = null; return; }
+                s.on = true; host.classList.add('is-drag');
+                if (page === 1) win.VoidPhoneShell?.dock?.(host.querySelector('.lw-pg2'));   // 手機那頁跟著手指推進來，要先放好
+            }
+            s.dx = dx;
+            const k = Math.min(1, Math.abs(dx) / s.w);
+            host.style.setProperty('--lw-p', (page === 1 ? k : 1 - k).toFixed(3));
+        });
+        const end = (e) => {
+            if (!s || e.pointerId !== s.id) return;
+            const was = s; s = null;
+            if (!was.on) return;
+            host.classList.remove('is-drag');
+            const k = Math.abs(was.dx) / was.w, fast = Math.abs(was.dx) / Math.max(1, performance.now() - was.t) > .5;
+            eatClick = performance.now();
+            setPage((k > .3 || fast) ? (page === 1 ? 2 : 1) : page);
+        };
+        host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
+        host.addEventListener('click', (e) => { if (performance.now() - eatClick < 350) { e.stopPropagation(); e.preventDefault(); } }, true);   // 滑完那一下不算點到底下的地點
+        host.querySelector('.lw-sw2').classList.toggle('is-new', phoneNew);
+    }
+    // 聊天 app 有人在等她回（void_terminal.js 的 markPhoneUnread）：「手機」拉環亮紅點
+    function phoneBadge(on) { phoneNew = !!on; wrist?.querySelector('.lw-sw2')?.classList.toggle('is-new', phoneNew); }
+    // 別處叫「打開手機」（大廳右邊那排的「應用」）：手環展開、直接停在手機頁
+    function openPhone() {
+        if (!wrist || !win.VoidPhoneShell?.dock) return false;
+        page = 2;
+        if (opened) setPage(2); else setOpen(true);
+        return true;
     }
 
     // 404 裡發到世界頻道的話：頻道上存成亂碼（原句另存 raw，只交給管理員），接著頻道上有人冒問號（本機挑句子，不叫模型）
@@ -402,13 +475,17 @@
             left.addEventListener('pointerdown', onOutside);
         }
         left.classList.add('lw-on');
-        opened = false;
+        opened = false; page = 1;
         build();
     }
     function unmount() {
+        const VP = win.VoidPhoneShell, dk = VP?.docked?.();
+        if (dk && wrist?.contains(dk)) VP.undock();
+        page = 1;
         if (left) {
             left.removeEventListener('pointerdown', onOutside);
             left.classList.remove('lw-on', 'lw-dial', 'lw-reading');
+            document.documentElement.classList.remove('lw-noswipe');
             left.querySelectorAll('.lw-chan, .lw-pick').forEach(n => n.remove());
         }
         wrist?.remove(); wrist = null; left = null; opened = false;
@@ -417,7 +494,7 @@
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !left?.querySelector('.lw-pick')) { setOpen(false); e.preventDefault(); } });
 
-    win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, open: () => setOpen(true), close: () => setOpen(false) };
+    win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, open: () => setOpen(true), close: () => setOpen(false), openPhone, phoneBadge, page: () => page };
     // 大廳可能比這支先建好（舞台早就掛了）→ 載入時補掛一次
     if (document.querySelector('.lobby-left.lstage-on')) mount();
 })();
