@@ -248,6 +248,7 @@
         { group: '大廳與世界', id: 'memory_life',  name: '記憶迴廊・排過去年表',       def: 'main' },   // 角色卡按「想靠近」、他狀態裡沒有好感度時單獨叫這通（lobby_memory.js lifeMake）；有好感度時併進生好感規則那通   // 照牌面寫成那段外傳的劇本（lobby_memory.js _writeScript）
         { group: '大廳與世界', id: 'theater_note', name: '小劇場記事 / 角色記憶整理',  def: 'sec'  },
         { group: '大廳與世界', id: 'lobby_chat',   name: '大廳角色對話與小遊戲',       def: 'sec'  },
+        { group: '大廳與世界', id: 'intro',        name: '新玩家開場序章',             def: 'main' },   // 第一次進場三段序章，每段一通、玩家回話一通（core/void/lobby_intro.js）
         { group: '大廳與世界', id: 'cafe',         name: '書咖・值班、每週願望',       def: 'sec'  },
         { group: '大廳與世界', id: 'cafe_line',    name: '書咖・短句（命名、留言、台詞、試吃）', def: 'sec', inherit: 'cafe' },   // 12-07 從 cafe 拆出：短、照幾行回，可以單獨交給小模型；沒選過照 cafe 那列（inherit）
         { group: '大廳與世界', id: 'cafe_hire',    name: '書咖應聘（履歷、面試）',     def: 'sec'  },   // 一批應徵者的履歷一通、面試她每問一句一通（os_cafe_hire.js）

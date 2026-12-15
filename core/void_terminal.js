@@ -233,7 +233,7 @@ const IRIS_IDLE = [
         const inputField = document.getElementById('iris-input');
         if (inputField) inputField.placeholder = on ? '...你最好有話說。' : '跟瀅瀅說說想要什麼故事…';
         const nameBox = document.getElementById('iris-name-tag');
-        if (nameBox) { nameBox.style.display = 'block'; const _s = nameBox.querySelector('span'); if (_s) _s.textContent = on ? 'CHESHIRE / 柴郡' : '瀅瀅'; }
+        if (nameBox) _roomName(nameBox, on ? 'CHESHIRE / 柴郡' : '瀅瀅');
         const iH = document.getElementById('iris-hist-btn');
         const cH = document.getElementById('cheshire-hist-btn');
         if (iH) iH.style.display = on ? 'none' : '';
@@ -458,7 +458,7 @@ const IRIS_IDLE = [
             const inputField = document.getElementById('iris-input');
             if (inputField) inputField.placeholder = '...你最好有話說。';
             const nameBox = document.getElementById('iris-name-tag');
-            if (nameBox) { nameBox.style.display = 'block'; const _s=nameBox.querySelector('span'); if(_s) _s.textContent='CHESHIRE / 柴郡'; }
+            if (nameBox) _roomName(nameBox, 'CHESHIRE / 柴郡');
             const iH = document.getElementById('iris-hist-btn');
             const cH = document.getElementById('cheshire-hist-btn');
             if (iH) iH.style.display = 'none';
@@ -478,7 +478,7 @@ const IRIS_IDLE = [
             const inputField = document.getElementById('iris-input');
             if (inputField) inputField.placeholder = '跟瀅瀅說說想要什麼故事…';
             const nameBox = document.getElementById('iris-name-tag');
-            if (nameBox) { nameBox.style.display = 'block'; const _s=nameBox.querySelector('span'); if(_s) _s.textContent='瀅瀅'; }
+            if (nameBox) _roomName(nameBox, '瀅瀅');
             const iH = document.getElementById('iris-hist-btn');
             const cH = document.getElementById('cheshire-hist-btn');
             if (iH) iH.style.display = '';
@@ -494,7 +494,7 @@ const IRIS_IDLE = [
             if (box) box.innerHTML = is404Room
                 ? `<span style="color:#00cc33;font-style:italic;">(對話歷史已載入...)</span>`
                 : `<span class="void-nar" style="color:#5c3a28;font-style:italic;">(素材檔案已載入，繼續吧。)</span>`;
-            if (nameBox) nameBox.style.display = 'none';
+            if (nameBox) _narMode(nameBox, true);
         } else {
             if (is404Room) {
                 playIrisSequence("[Nar|純白大廳的訊號如舊電視機碎裂，螢光綠代碼瀑布般傾瀉。那個假笑人偶消失了。]\n[Audio|https://files.catbox.moe/1xanb2.mp3]\n[Char|柴郡|smirk|*(停下手中轉動的魔術方塊，從連帽衫的陰影中抬起頭)* 嘖——居然真的有人無聊到輸入那串代碼。這裡沒有新手教學，也沒有那個寫小說的天然呆。別碰左邊那串代碼，除非你想讓神經接續裝置燒成焦炭。……算了，我幫你鎖起來了，真麻煩。]");
@@ -1364,7 +1364,7 @@ const IRIS_IDLE = [
             const inputField = document.getElementById('iris-input');
             if (inputField) inputField.placeholder = '...你最好有話說。';
             const nameBox = document.getElementById('iris-name-tag');
-            if (nameBox) { nameBox.style.display = 'block'; const _s=nameBox.querySelector('span'); if(_s) _s.textContent='CHESHIRE / 柴郡'; }
+            if (nameBox) _roomName(nameBox, 'CHESHIRE / 柴郡');
             setSceneBadge('404號房');
 
             const irisHistBtn404 = document.getElementById('iris-hist-btn');
@@ -1415,7 +1415,7 @@ const IRIS_IDLE = [
             const inputField = document.getElementById('iris-input');
             if (inputField) inputField.placeholder = '跟瀅瀅說說想要什麼故事…';
             const nameBox = document.getElementById('iris-name-tag');
-            if (nameBox) { nameBox.style.display = 'block'; const _s=nameBox.querySelector('span'); if(_s) _s.textContent='瀅瀅'; }
+            if (nameBox) _roomName(nameBox, '瀅瀅');
             setSceneBadge('視差書咖');
 
             const irisHistBtnRestore = document.getElementById('iris-hist-btn');
@@ -1472,6 +1472,18 @@ const IRIS_IDLE = [
         advanceIrisVn();
     }
 
+    // 這一句是旁白還是台詞：在決定的當下（清字、開始打字之前）就把 is-nar 掛到對話框外層，名牌和字的樣子只看這個 class；
+    //   不能等字打出來再看框裡有沒有 .void-nar，第一格字還是空的，會先閃一格名牌和正體字
+    function _narMode(nameBox, on, disp) {
+        nameBox.style.display = on ? 'none' : (disp != null ? disp : 'block');
+        const box = nameBox.closest('.void-dialogue-box'); if (box) box.classList.toggle('is-nar', !!on);
+    }
+    // 換房間時換預設名牌：框裡正在播旁白（is-nar）就只換名字、不把名牌叫出來，下一句台詞自己會掛上
+    function _roomName(nameBox, name) {
+        const _s = nameBox.querySelector('span'); if (_s) _s.textContent = name;
+        const box = nameBox.closest('.void-dialogue-box');
+        if (!(box && box.classList.contains('is-nar'))) _narMode(nameBox, false);
+    }
     function advanceIrisVn() {
         const textContent = document.getElementById('iris-text');
         const nameBox = document.getElementById('iris-name-tag');
@@ -1508,8 +1520,8 @@ const IRIS_IDLE = [
             advanceIrisVn(); return;
         }
 
-        if (msg.type === 'Nar') { nameBox.style.display = 'none'; IRIS_STATE.fullText = msg.text; }
-        else { nameBox.style.display = 'block'; const _s=nameBox.querySelector('span'); if(_s) _s.textContent=msg.name; IRIS_STATE.fullText = msg.text; }
+        if (msg.type === 'Nar') { _narMode(nameBox, true); IRIS_STATE.fullText = msg.text; }
+        else { _narMode(nameBox, false); const _s=nameBox.querySelector('span'); if(_s) _s.textContent=msg.name; IRIS_STATE.fullText = msg.text; }
 
         IRIS_STATE.isTyping = true; textContent.innerHTML = '';
         let i = 0; const speed = 25;
@@ -1899,7 +1911,7 @@ ${sections}`;
             if (_reactionHideTimer) { clearTimeout(_reactionHideTimer); _reactionHideTimer = null; }
             _hideReactionBox();
             const nameBox = document.getElementById('iris-name-tag');
-            if (nameBox) { nameBox.style.display = ''; const s = nameBox.querySelector('span'); if (s) s.textContent = npc.name; }
+            if (nameBox) { _narMode(nameBox, false, ''); const s = nameBox.querySelector('span'); if (s) s.textContent = npc.name; }
             const box = document.getElementById('iris-text');
             if (!box) return;
             let hist = [];
@@ -1981,7 +1993,7 @@ ${sections}`;
 
         const box = document.getElementById('iris-text');
         const nameBox = document.getElementById('iris-name-tag');
-        if (nameBox) nameBox.style.display = 'none';
+        if (nameBox) _narMode(nameBox, true);
         box.innerHTML = `<span class="void-nar" style="color:${is404Room ? '#00cc33' : '#5c3a28'}; font-style:italic;">${is404Room ? '(404::柴郡思考中...)' : (npcTarget ? `(${_aiEsc(npcTarget.name)}想了想...)` : '(瀅瀅咬著羽毛筆思索中...)')}</span>`;   // 書卡客人的名字來自角色卡：轉義
 
         if (!window.OS_API) {

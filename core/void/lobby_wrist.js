@@ -40,6 +40,7 @@
     function hereScene() { return in404() ? 'room404' : (win.LobbyStage?._S?.scene || ''); }
     // 移動：進 404 走 enter404Room、從 404 出去走 restoreLobby（各自的轉場和換皮），其他照舞台換場；沒有場景的直接開它的面板
     function travel(p) {
+        if (win.LobbyIntro?.canTravel && !win.LobbyIntro.canTravel(p)) return;   // 新玩家序章演到一半：只能去那段要去的地方（lobby_intro.js）
         if (!p.scene) { p.open?.(); return; }
         const VT = win.VoidTerminal, cur = hereScene();
         if (p.scene === cur) return;
@@ -300,7 +301,10 @@
         p.querySelector('.lw-chan-say').addEventListener('submit', (e) => {
             e.preventDefault(); e.stopPropagation();
             const inp = p.querySelector('.lw-chan-say input'), t = inp.value.trim();
-            if (!t || !win.VoidTerminal?.addFeedEntry) return;
+            if (!t) return;
+            // 新玩家序章停下來等玩家時，這裡打的話是回給序章那一段的人（lobby_intro.js 收下就不發到頻道）
+            if (win.LobbyIntro?.hear?.(t)) { inp.value = ''; closeChannel(); setOpen(false); return; }
+            if (!win.VoidTerminal?.addFeedEntry) return;
             if (in404()) { win.VoidTerminal.addFeedEntry('ME', garble(t), { raw: t }); puzzled(); }
             else win.VoidTerminal.addFeedEntry('ME', t);
             inp.value = '';
@@ -330,6 +334,8 @@
             p.style.setProperty('--cw', Math.round(r.width) + 'px');
             p.style.setProperty('--cb', Math.round(L.bottom - r.bottom) + 'px');
         }
+        const inp = p.querySelector('.lw-chan-say input'), ph = win.LobbyIntro?.placeholder?.();
+        if (inp) inp.placeholder = ph || '在世界頻道說點什麼…';
         p.hidden = false; left.classList.add('lw-reading'); wrist?.classList.add('is-chat'); paintChannel(); markRead();
         if (focus && !PHONE.matches) p.querySelector('.lw-chan-say input')?.focus({ preventScroll: true });   // 手機不自動跳鍵盤
     }

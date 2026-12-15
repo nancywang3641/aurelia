@@ -1,9 +1,22 @@
-/* 新玩家第一次進場的橋接劇本（core/void/lobby_intro.js）。
-   .li-catch＝蓋在大廳上的透明點擊層：底下的對話框、立繪、手環照大廳原本的樣子，只是點不到。 */
+/* 新玩家第一次進場的序章（core/void/lobby_intro.js）。
+   .li-catch＝演的時候蓋在大廳上的透明點擊層：底下的對話框、立繪、手環照大廳原本的樣子，只是點不到（停下來等玩家時拆掉）。
+   .li-layer＝一直在、但點得穿的那層：右上略過、字幕。 */
 .li-catch {
     position: absolute; inset: 0; z-index: 9000;
     cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
+.li-layer { position: absolute; inset: 0; z-index: 9001; pointer-events: none; }
+.li-layer .li-skip { pointer-events: auto; }
+/* 發亮：手環那顆、愛麗絲（世界門那顆用大廳原本的亮法） */
+.lw-wrist .lw-orb.li-glow .lw-halo { opacity: 1; }
+.lw-wrist .lw-orb.li-glow::after {
+    content: ''; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+    border: 2px solid #f4d58a; box-shadow: 0 0 0 4px rgba(244, 213, 138, .25), 0 0 26px 6px rgba(244, 213, 138, .6);
+    animation: li-breathe 1.4s ease-in-out infinite;
+}
+.li-glow-npc { filter: drop-shadow(0 0 6px #f4d58a) drop-shadow(0 0 14px rgba(244, 213, 138, .8)) !important; }
+/* 等玩家那段：手環上的地點都變淡（只准回大廳，見 canTravel） */
+.lobby-left.li-notravel .lw-wrist [data-pl] { opacity: .38; }
 /* 演的時候大廳的輸入列、收起鈕、聊天浮鈕都先藏起來（這段不能打字） */
 .lobby-left.li-on .void-chat-input-row,
 .lobby-left.li-on .lstage-dlg-fold,
@@ -32,35 +45,7 @@
 }
 .li-skip:hover { background: rgba(20, 28, 48, .62); }
 
-/* 亮起來的圈：手環那顆會一直呼吸；世界門、書咖、404 亮一下 */
-.li-rings { position: absolute; inset: 0; pointer-events: none; }
-.li-ring {
-    position: absolute; border-radius: 18px;
-    border: 2px solid #f4d58a;
-    box-shadow: 0 0 0 4px rgba(244, 213, 138, .25), 0 0 26px 6px rgba(244, 213, 138, .55);
-    animation: li-ring-in .45s ease-out both;
-}
-.li-ring-orb { border-radius: 50%; animation: li-ring-in .45s ease-out both, li-breathe 1.4s ease-in-out .45s infinite; }
-.li-ring-404 { border-color: #3dff7a; box-shadow: 0 0 0 4px rgba(61, 255, 122, .25), 0 0 26px 6px rgba(61, 255, 122, .5); }
-.li-ring > span {
-    position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
-    padding: 3px 12px; border-radius: 999px; white-space: nowrap;
-    background: rgba(20, 28, 48, .78); color: #fff4d6;
-    font: 600 13px/1.3 "Noto Sans TC", sans-serif; letter-spacing: .1em;
-}
-/* 手環地點格的圈：小牌縮小放在格子裡的右上角（跟「在這裡」同一個位置），不壓格子的字、也不壓上面的標題 */
-.li-ring-in > span { left: auto; right: 13px; bottom: auto; top: 10px; transform: none; padding: 1px 7px; font-size: 10px; letter-spacing: .06em; line-height: 1.35; }
-@keyframes li-ring-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
 @keyframes li-breathe { 50% { box-shadow: 0 0 0 9px rgba(244, 213, 138, .12), 0 0 34px 10px rgba(244, 213, 138, .7); } }
-
-/* 手環展開後的小提示 */
-.li-hint {
-    position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
-    padding: 6px 16px; border-radius: 999px;
-    background: rgba(20, 28, 48, .7); color: #fff;
-    font: 500 13px/1.3 "Noto Sans TC", sans-serif; letter-spacing: .08em;
-    pointer-events: none; animation: li-ring-in .4s ease-out both;
-}
 
 /* 最後一句：像字幕放在畫面下方 */
 .li-sub {
@@ -73,13 +58,79 @@
 .li-sub.show { opacity: 1; transform: translate(-50%, 0); }
 .li-sub b { display: block; margin-bottom: 6px; color: #7dffa8; font: 600 13px/1 "Noto Sans TC", sans-serif; letter-spacing: .3em; }
 .li-sub span { font: 500 clamp(16px, 2.1vw, 21px)/1.6 "Noto Serif TC", "Noto Sans TC", serif; letter-spacing: .06em; }
-.li-catch.li-last::after {   /* 字幕那一下畫面下緣壓暗一點，白字才看得清 */
+.li-layer.li-last::after {   /* 字幕那一下畫面下緣壓暗一點，白字才看得清 */
     content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34%;
     background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent);
     pointer-events: none; z-index: -1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .lobby-left.li-bandin .lw-orb, .li-ring, .li-ring-orb, .li-hint { animation: none; }
-    .li-sub { transition: none; }
+/* P1 等主角回一句：貼在對話框裡面的下緣（404 的黑綠）；寫死版兩顆、模型版一格打字 */
+.li-ask {
+    position: absolute; transform: translateY(-100%); z-index: 2;
+    display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+    pointer-events: auto; opacity: 0; transition: opacity .25s;
 }
+.li-ask.show { opacity: 1; }
+.li-ask.li-ask-type { flex-wrap: nowrap; }
+.li-ask-c, .li-ask-go {
+    padding: 8px 16px; border: 1px solid rgba(61, 255, 122, .6); border-radius: 4px;
+    background: rgba(4, 12, 6, .86); color: #c8ffd8; cursor: pointer;
+    font: 500 14px/1.3 "Noto Sans TC", sans-serif; letter-spacing: .06em;
+}
+.li-ask-c:hover, .li-ask-go:hover { background: rgba(28, 70, 40, .92); color: #fff; border-color: #3dff7a; }
+.li-ask-go { flex: none; }
+.li-ask-in {
+    flex: 1; min-width: 0; height: 38px; padding: 0 12px;
+    border: 1px solid rgba(61, 255, 122, .55); border-radius: 4px;
+    background: rgba(2, 8, 4, .9); color: #e6ffe9; outline: none;
+    font: 16px/1.2 "Noto Sans TC", sans-serif;   /* 16px：iPhone 點下去才不會自己放大 */
+}
+.li-ask-in::placeholder { color: rgba(200, 255, 216, .45); }
+.li-ask-in:focus { border-color: #3dff7a; box-shadow: 0 0 0 2px rgba(61, 255, 122, .2); }
+
+@media (prefers-reduced-motion: reduce) {
+    .lobby-left.li-bandin .lw-orb, .lw-wrist .lw-orb.li-glow::after { animation: none; }
+    .li-sub, .li-ask { transition: none; }
+}
+
+/* 指引標籤（lobby_intro.js 的 tipAt）：白藍小卡＋箭頭指著那顆；404 裡換黑綠。點得穿 */
+.li-tips { position: absolute; inset: 0; z-index: 9001; pointer-events: none; }
+.li-tip {
+    position: absolute; max-width: min(280px, calc(100% - 16px)); box-sizing: border-box;
+    padding: 9px 14px 10px; border-radius: 12px;
+    background: #ffffff; color: #23315e; border: 1px solid rgba(47, 95, 196, .35);
+    box-shadow: 0 10px 28px rgba(31, 58, 104, .28);
+    pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .3s;
+}
+.li-tip.below { transform: translateY(-6px); }
+.li-tip.show { opacity: 1; transform: none; }
+.li-tip b { display: block; font: 700 14px/1.3 "Noto Serif TC", serif; color: #2f5fc4; letter-spacing: .06em; }
+.li-tip span { display: block; margin-top: 2px; font: 500 13px/1.45 "Noto Sans TC", sans-serif; color: #4d5a78; }
+.li-tip::after {   /* 箭頭：放在那顆上面就朝下、下面就朝上，橫的位置跟著那顆（--ax） */
+    content: ''; position: absolute; left: var(--ax, 50%); top: 100%; width: 12px; height: 12px;
+    background: inherit; border: inherit; border-top: 0; border-left: 0;
+    transform: translate(-50%, -6px) rotate(45deg);
+}
+.li-tip.below::after { top: auto; bottom: 100%; transform: translate(-50%, 6px) rotate(225deg); }
+.li-tip.li-tip-404 { background: rgba(0, 16, 5, .92); color: #b8ffcb; border-color: rgba(0, 255, 65, .5); box-shadow: 0 0 18px rgba(0, 255, 65, .18); }
+.li-tip.li-tip-404 b { color: #7dffa8; }
+.li-tip.li-tip-404 span { color: #b8ffcb; }
+/* 手環第一次：四周壓暗、手環那一圈留亮，手環放大（用 scale 不動 transform，跟出場動畫不打架） */
+.li-dim {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
+    background: radial-gradient(circle at var(--hx, 50%) var(--hy, 90%), transparent 0 var(--hr, 40px), rgba(0, 0, 0, .5) calc(var(--hr, 40px) + 36px));
+}
+.li-dim.show { opacity: 1; }
+.lw-wrist .lw-orb.li-spot { scale: 1.3; transition: scale .35s cubic-bezier(.2, .9, .3, 1.2); }
+/* 設置齒輪亮一下 */
+.li-glow-btn { box-shadow: 0 0 0 2px #f4c06a, 0 0 18px 4px rgba(244, 192, 106, .7) !important; animation: li-btn 1.4s ease-in-out infinite; }
+@keyframes li-btn { 50% { box-shadow: 0 0 0 3px #f4c06a, 0 0 28px 8px rgba(244, 192, 106, .85) !important; } }
+@media (prefers-reduced-motion: reduce) {
+    .li-tip, .li-dim, .lw-wrist .lw-orb.li-spot { transition: none; }
+    .li-glow-btn { animation: none; }
+}
+/* 標籤點錯地方時閃一下（P1 手環那張） */
+.li-tip { transition: opacity .3s, transform .3s, left .25s linear, top .25s linear; }
+.li-tip.li-tip-flash { animation: li-tip-flash .7s ease-in-out 2; }
+@keyframes li-tip-flash { 50% { box-shadow: 0 0 0 3px #f4c06a, 0 10px 28px rgba(31, 58, 104, .28); transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .li-tip.li-tip-flash { animation: none; } }

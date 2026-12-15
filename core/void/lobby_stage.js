@@ -1501,6 +1501,7 @@
         return best;
     }
     const HS_PAD = 60;   // 同 NPC talkRect 的預設 talkPad
+    const _hsQuiet = (h) => { try { const I = window.LobbyIntro; return !!(I && I.quietHs && I.quietHs(h)); } catch (e) { return false; } };
     // 亮／不亮：熱點掛 is-near（走近）或 is-flash（第一次進場閃一下），家具本身照 lit 那套鑲光
     function _hsLight(h, on, cls) {
         if (on) {
@@ -1519,7 +1520,8 @@
         const list = S.hotspots || [];
         if (!list.length && !S.hsNear) return;
         const i = (S.talkTarget || S.edit || !p) ? -1 : _hsNearest(list, p.x, p.y, HS_PAD);
-        const h = i < 0 ? null : list[i];
+        let h = i < 0 ? null : list[i];
+        if (h && _hsQuiet(h)) h = null;   // 新玩家序章停著等玩家時，世界門走近不亮、不展開（lobby_intro.js 的 quietHs）
         if (h === S.hsNear) return;
         if (S.hsNear) _hsLight(S.hsNear, false, 'is-near');
         S.hsNear = h;
@@ -3378,7 +3380,7 @@
             const litCls = ['lstage-obj-lit'].concat(hs.litCls ? [hs.litCls] : []);   // litCls＝這間的光換顏色（帽匠工坊是紫的）
             const H = { el, box, litEl, litCls, reach: hs.reach || 0, orbit: !!(hs.orbit && litEl && !isStatic) };
             if (litEl) {
-                el.addEventListener('mouseenter', () => { litEl.classList.add(...litCls); if (H.orbit) _orbOpen(H); });
+                el.addEventListener('mouseenter', () => { if (_hsQuiet(H)) return; litEl.classList.add(...litCls); if (H.orbit) _orbOpen(H); });
                 el.addEventListener('mouseleave', () => {
                     if (!el.classList.contains('is-near') && !el.classList.contains('is-flash')) litEl.classList.remove(...litCls);
                     if (H.orbit && !el.classList.contains('is-near')) _orbClose();

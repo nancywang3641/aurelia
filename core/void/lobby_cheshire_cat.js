@@ -460,6 +460,6 @@
         if (me.closing) { const f = me.closing; me.closing = null; f(); }
     }
 
-    const API = { mount, destroy, OPT, TALK_BOX, TALK_FULL, TALK_SIZE: [TW, TH], get active() { return !!cur; }, get frames() { return frames; } };
+    const API = { mount, destroy, OPT, TALK_BOX, TALK_FULL, TALK_SIZE: [TW, TH], TALK_BC: BC, get active() { return !!cur; }, get frames() { return frames; } };
     win.LobbyCheshireCat = API; window.LobbyCheshireCat = API;
 })();
