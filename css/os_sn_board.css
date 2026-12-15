@@ -48,8 +48,6 @@
 .snb-brick .snb-light{transform:scaleX(-1);transform-origin:52px 25px}
 .snb-light,.snb-ray{opacity:0;transition:opacity .55s}
 .snb-tower.is-lit .snb-light,.snb-tower.is-lit .snb-ray{opacity:1}
-.snb-bot{position:absolute;left:76.5%;bottom:6%;width:8%;pointer-events:none;filter:drop-shadow(0 .45cqw .38cqw #3f302979);animation:snb-float 3.4s ease-in-out 3}
-@keyframes snb-float{50%{translate:0 -6%}}
 /* 值班的人站在 32F 右邊的窗前 */
 .snb-who{position:absolute;bottom:4%;display:flex;flex-direction:column;align-items:center;gap:.2cqw;transform:translateX(-50%);z-index:2;pointer-events:none}
 .snb-at-0{left:70%}.snb-at-1{left:90%}
@@ -58,7 +56,7 @@
 .snb-who em{font-style:normal;font-size:1.25cqw;background:#fffaf0eb;border:1px solid #927859;border-radius:3px;padding:0 .7cqw;white-space:nowrap;color:#203449}
 .snb-bub{background:#fffaf0;border:1px solid #927859;border-radius:12px;padding:.25cqw .9cqw;font-size:1.25cqw;white-space:nowrap;max-width:12em;overflow:hidden;text-overflow:ellipsis;color:#203449;box-shadow:0 2px 6px #47280d23}
 .snb-f32 .snb-zz{position:absolute;left:46%;top:8%;font:700 3cqw Georgia,serif;color:#f4eddc;text-shadow:0 2px 6px #0008;z-index:4}
-.snb-tower.is-asleep .snb-f32 .snb-flbg,.snb-tower.is-asleep .snb-f32 .snb-o,.snb-tower.is-asleep .snb-f32 .snb-bot{filter:grayscale(.55) brightness(.78)}
+.snb-tower.is-asleep .snb-f32 .snb-flbg,.snb-tower.is-asleep .snb-f32 .snb-o{filter:grayscale(.55) brightness(.78)}
 /* 31F 試片螢幕：最近交出去那份的名字；燈塔亮的時候螢幕上的小燈塔也亮、字才一個個浮出來（循環動畫只在亮燈時跑）。
    機器人飄、小人揮手只演幾次就停：開著放著不一直重畫 */
 .snb-monitor{position:absolute;left:32.95%;top:17.1%;width:27.1%;height:45%;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:linear-gradient(155deg,#172737,#435669);color:#fff6e4}
@@ -71,13 +69,7 @@
 .snb-lyric em{font-style:normal;display:inline-block}
 .snb-tower.is-lit .snb-lyric em{animation:snb-fade 5s both infinite;animation-delay:calc(var(--k)*80ms)}
 @keyframes snb-fade{0%{opacity:0;translate:0 12px}21%,88%{opacity:1;translate:none}100%{opacity:0}}
-.snb-op{position:absolute;left:66%;bottom:1%;width:10%;pointer-events:none;filter:drop-shadow(0 3px 2px #31183160)}
-/* 30F 試衣鏡裡的小人 */
-.snb-mirror{position:absolute;left:43.1%;bottom:10%;width:8.6%;height:76%;pointer-events:none}
-.snb-doll{position:absolute;left:50%;bottom:2%;height:69%;translate:-50% 0;filter:drop-shadow(0 3px 1px #3a221e35)}
-.snb-arm{transform-origin:76px 92px;animation:snb-wave 3s ease-in-out 2}
-@keyframes snb-wave{0%,70%,100%{rotate:0deg}22%,48%{rotate:-136deg}35%,56%{rotate:-102deg}}
-@media (prefers-reduced-motion:reduce){.snb-bot,.snb-arm,.snb-tower.is-lit .snb-lyric em{animation:none}}
+@media (prefers-reduced-motion:reduce){.snb-tower.is-lit .snb-lyric em{animation:none}}
 
 /* 工作手記 */
 .snb-jr{position:relative;flex:none;width:clamp(320px,33cqw,440px);height:min(100%,740px);display:flex;flex-direction:column;overflow:hidden;background:#f5f1e7;border:3px solid #9c8667;border-radius:10px;box-shadow:0 13px 28px #060e195e,inset 0 0 0 2px #e5d8be}
@@ -271,14 +263,11 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
   .snb-o-talk{font-size:clamp(11px,2.8cqw,14px);padding:1cqw 1.8cqw;right:2%;top:5%}
   .snb-brick{left:58%;width:11%;height:54%}
   .snb-brick:before{inset:-10px -6px}
-  .snb-bot{left:79%;width:11%}
   .snb-bub{display:none}
   .snb-fig img{height:12cqw}
   .snb-who em{display:none}
   .snb-at-0{left:72%}.snb-at-1{left:91%}
   .snb-lyric{font-size:clamp(11px,2.9cqw,16px);letter-spacing:0}
-  .snb-mirror{left:40%;width:14%}
-  .snb-op{width:12%;left:63%}
   .snb-f32 .snb-zz{font-size:clamp(14px,4cqw,22px)}
 }
 @media (max-width:560px),(max-height:500px){

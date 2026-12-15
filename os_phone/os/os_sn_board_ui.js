@@ -54,11 +54,10 @@
         });
     } catch (e) {}
 
-    // ── 畫面零件（樓牌、燈塔、試片螢幕上的小燈塔、試衣鏡裡的小人）：純畫面，沒有資料 ──
+    // ── 畫面零件（樓牌、燈塔、試片螢幕上的小燈塔）：純畫面，沒有資料 ──
     const LOGO = '<svg viewBox="0 0 42 100" fill="#e6c593" aria-hidden="true"><path d="M20 0H21.5V38L20 39ZM20 46L21.5 45V100H20ZM22 13C51 47 7 45 6 61C-4 34 46 44 22 13M6 55C7 72 37 72 26 91C47 73 6 70 6 55"/></svg>';
     const BRICK = '<svg viewBox="0 0 104 114" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path class="snb-light" d="M52 25L-95 -15V58Z" fill="#fff5bfaa"/><g fill="#233745"><path d="M7 113V101H29V91H77V101H94V113Z M30 46V37H37V15H66V37H73V46Z M43 8V2H59V8Z"/><path fill="#a34430" d="M31 20V13H41V7H61V13H71V20ZM36 46H68V59H36ZM33 72H71V84H33Z"/><path fill="#f6e9ca" d="M34 59H70V72H34ZM30 84H74V99H30Z"/><path fill="#54626a" d="M42 23H61V35H42Z"/><path class="snb-light" fill="#fff59d" d="M42 23H61V35H42Z"/><g stroke="#724638" stroke-width="1"><path d="M52 47V59M47 59V72M54 72V84M42 84V98M63 84V98"/></g><path d="M48 99V90H57V99Z"/><path d="M15 98H23V101H15ZM81 98H89V101H81Z"/></g></svg>';
     const LAMP = '<svg viewBox="0 0 100 70" aria-hidden="true"><path fill="#ffefaa88" d="M20 18L100 8V48Z"/><path fill="#fff4d2" d="M12 66L17 22H24L29 66Z"/><path fill="#a75c40" d="M16 31H25V39H15ZM14 48H27V55H13ZM12 14L20 7L29 14Z"/><path stroke="#091922" stroke-width="2" fill="#ffe489" d="M15 15H26V23H15Z"/></svg>';
-    const DOLL = '<svg class="snb-doll" viewBox="0 0 120 150" stroke="#462c38" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><ellipse cx="60" cy="142" rx="30" ry="4" fill="#42233a33" stroke="none"/><path fill="#39425a" d="M40 110H80L78 137H65L60 119L54 137H42Z"/><path fill="#522f34" d="M53 132H41Q31 137 39 142H54ZM66 132H79Q91 137 82 142H66Z"/><circle cx="31" cy="115" r="7" fill="#ffdebc"/><path fill="#f2e4cb" d="M45 82L25 108L37 115L42 108L39 117Q60 122 81 117L77 87Z"/><path fill="#fff6cc" d="M49 86L59 99L71 86M60 99V117"/><path fill="#ffdf86" d="M68 103h5v4h-5z"/><g><path fill="#493344" d="M21 80Q2 59 16 36Q23 15 53 14Q44 4 34 12Q55 -1 65 15Q104 11 108 51L104 77L92 70L86 87L31 87Z"/><rect x="22" y="27" width="76" height="61" rx="29" fill="#ffe0c2"/><path fill="#573946" d="M19 61Q9 27 45 18Q94 7 102 50L95 68L79 42L80 55L57 37Q52 49 38 53L42 42Z"/><path stroke="#91605b" stroke-width="5" d="M32 34L38 30M47 26L48 26"/><path stroke-width="7" d="M42 61V67M77 61V67"/><path stroke="white" stroke-width="2.4" d="M43 60h.4M78 60h.4"/><path stroke="#ff9f8b" stroke-width="5" d="M31 72h6M82 72h6"/><path d="M55 74q5 6 10 0" fill="none"/></g><g class="snb-arm"><circle cx="94" cy="114" r="7.5" fill="#ffdebc"/><path d="M74 87Q83 84 99 105L86 115L74 101" fill="#f2e4cb"/></g></svg>';
     const TABS = [['idea', '點子'], ['mats', '素材'], ['doing', '在做的'], ['world', '收進世界']];
 
     function _towerHtml() {
@@ -67,15 +66,12 @@
                 '<button class="snb-o snb-o-mats" data-snb="tab" data-t="mats">素材 <span data-k="mats"></span></button>' +
                 '<button class="snb-o snb-o-folder" data-snb="tab" data-t="world">收進世界<i data-k="new" hidden>新</i></button>' +
                 '<button class="snb-brick" data-snb="lamp" title="點亮積木燈塔" aria-label="點亮積木燈塔" aria-pressed="false">' + BRICK + '</button>' +
-                '<img class="snb-bot" alt="" src="' + ASSET + 'robot.webp">' +
                 '<div class="snb-staffs"></div>' +
                 '<button class="snb-o snb-o-talk" data-snb="open-idea" hidden>來插一句？</button>' +
                 '<span class="snb-zz" hidden>z z</span></section>' +
             '<section class="snb-fl snb-f31" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-31.svg"><div class="snb-sign"><span>31F</span>特效部</div>' +
-                '<div class="snb-monitor"><div class="snb-ray">' + LAMP + '</div><i class="snb-moon"></i><i class="snb-city"></i><span class="snb-lyric"></span></div>' +
-                '<img class="snb-op" alt="" src="' + ASSET + 'walker.webp"></section>' +
-            '<section class="snb-fl snb-f30" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-30.svg"><div class="snb-sign"><span>30F</span>小人部</div>' +
-                '<div class="snb-mirror">' + DOLL + '</div></section>';
+                '<div class="snb-monitor"><div class="snb-ray">' + LAMP + '</div><i class="snb-moon"></i><i class="snb-city"></i><span class="snb-lyric"></span></div></section>' +
+            '<section class="snb-fl snb-f30" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-30.svg"><div class="snb-sign"><span>30F</span>小人部</div></section>';
     }
 
     // 暮色天際線：開窗、窗變大小時畫一次（不是動畫，不會一直跑）
