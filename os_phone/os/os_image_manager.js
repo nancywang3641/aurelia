@@ -451,12 +451,15 @@
             try { nodes = JSON.parse(localStorage.getItem('os_img_nai_nodes') || '[]'); } catch (e) {}
             return (Array.isArray(nodes) ? nodes : []).filter(n => n && n.id && n.url);
         },
-        // NAI 包裡會換的那幾欄（底詞、負詞、取樣器、步數…）；網址、Token、模型不在包裡
+        // NAI 包裡會換的那幾欄（底詞、負詞、取樣器、步數…）；網址、Token 不在包裡。
+        //   模型：從圖拖進來的包記著那張圖用的模型（長相很大一部分靠它），有就換；手動「存成預設」的包沒存模型＝照設定頁那格。
+        //   選的是「節點＋包」時，節點存的模型在 _resolveConn 疊在包後面，站子限定的模型優先。
         _naiPackPick: function(packId) {
             const p = ((this.config.novelai || {}).naiPresets || []).find(x => x && x.id === packId);
             if (!p) return null;
             const pick = {};
             ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset'].forEach(k => { if (p[k] !== undefined) pick[k] = p[k]; });
+            if (typeof p.model === 'string' && /^nai-diffusion/.test(p.model)) pick.model = p.model;
             return pick;
         },
         // 選項 → 要換成哪個接口、帶哪組參數。對不到（包被刪了、節點沒了）回 null＝照舊
