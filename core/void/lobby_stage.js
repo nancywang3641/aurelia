@@ -2592,8 +2592,9 @@
             // cls hs-apt：提示字卡放在框的最上面（電梯頂、櫃台上方的牆），不壓到站在前面的人頭上
             hotspots.push({ x: lr[0], y: top + lr[1], w: lr[2], h: lr[3], label: '搭電梯', icon: 'fa-elevator', open: 'aptLift', cls: 'hs-apt' });
             if (b === 1) {
-                // 玻璃大門＝出去回城市（🔒 廣場鎖上時過門判定改回進這棟之前待的場景）
-                doors.push(trig(top, APT.entrance, { to: 'city', spawn: { x: 364, y: 892 } }));
+                // 玻璃大門＋門前地墊（印 EXIT）＝出門：跟家具一樣走近亮起、點或按 E 才出去。
+                //   不做成踩到就換場的門：大門在走道中間，沿走道走過去會被誤判成要出去。
+                hotspots.push({ x: APT.entrance[0], y: top + APT.entrance[1], w: APT.entrance[2], h: APT.entrance[3] + 40, label: '出門', icon: 'fa-door-open', open: 'aptOut', cls: 'hs-apt' });
                 // 框往上包到櫃台上方那片牆（字卡放那裡）；走近判定看框的下半截，還是落在櫃台那一帶
                 const c = APT.counter, up = 108;
                 hotspots.push({ x: c[0], y: top + c[1] - up, w: c[2], h: c[3] + up, label: '房產手帳', icon: 'fa-book', open: 'landlordBook', cls: 'hs-apt' });
@@ -3306,6 +3307,7 @@
         cafeCounter: () => _openPanelFromObject('ying'),
         exchange:    () => _openPanelFromObject('rabbit'),
         landlordBook: () => { try { window.OS_LANDLORD_BOOK?.open?.(); } catch (e) { console.warn('[LobbyStage] 房產手帳開不了', e); } },   // 🏢 公寓一樓的管理櫃台
+        aptOut:      () => { if (_cityLocked()) goScene(S.aptFrom || 'hall'); else goScene('city', { x: 364, y: 892 }); },   // 🏢 公寓一樓玻璃大門：出去回城市（🔒 廣場鎖上回進這棟之前待的場景）
         aptLift:     () => window.dispatchEvent(new CustomEvent('lstage-open-apartment-lift', { detail: { door: { floor: S.aptFloor || 0 } } })),   // 🏢 每層的電梯：這棟樓
         chaos:       () => _openPanelFromObject('cheshire'),   // 404 房的大電腦＝混沌片場（11-20 從柴郡身上搬來）  // 交易所櫃檯（11-20 白兔走近只剩對話，交易所改點櫃檯）    // 書咖櫃檯上的菜單立牌（櫃檯窗本來就開在「菜單」那頁）
     };

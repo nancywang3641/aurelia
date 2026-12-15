@@ -1292,6 +1292,7 @@
         if (!id || !E || typeof E.look !== 'function') return null;
         try { const v = await E.look(id); return (v && v.c) || null; } catch (e) { console.warn('[LandlordRoom] 主角的衣櫥小人沒做成', e); return null; }
     }
+    const PRESET_SPEED = 1.0;   // 自己家裡走路每秒幾公尺（房間那套預設 0.55 是 NPC 散步）；方向鍵補步伐那段也照這個算
     function _presetImg(cv) { return cv.toDataURL('image/png'); }
     async function _enterPreset(info) {
         const A = win.OS_ROOM_ACTS, LIVE = win.OS_ROOM_LIVE, MH = win.MY_HOME, stage = _STAGE();
@@ -1307,7 +1308,7 @@
             // speed：房間的人預設每秒 0.55 公尺（NPC 散步），玩家自己走會覺得一進房突然變慢（大廳約每秒 320 舞台像素、這裡只剩 120）；1.0＝約 220、步伐照倍率跟著快
             // 布置過＝照存的擺法（位置照存的、樣式照樣式鈕）；沒布置過＝MY_HOME 的預設擺法
             const saved = Array.isArray(cfg.items) && cfg.items.length && MH.restyle ? { type: 'myLiving', nid: Math.max(+cfg.nid || 0, 20, ...cfg.items.map(i => (+i.id || 0) + 1)), parcels: [], items: MH.restyle(cfg.items), people: [] } : null;
-            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: 1.0, travel: () => _presetLeave(pv), state: saved || undefined });
+            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: PRESET_SPEED, travel: () => _presetLeave(pv), state: saved || undefined });
             pv.H = H;
             const R = H.room(), D = R.dims;
             // 加蓋樓層的柱子＝房間裡的一件積木家具（MY_HOME 的 liftBeacon）：公寓有電梯才擺，沒有就拿掉
@@ -1383,7 +1384,11 @@
             if (!pv.alive) return;
             if (!cv.isConnected || !_ctx || _ctx.preset !== pv) { _presetStop(pv); return; }
             pv.raf = requestAnimationFrame(loop);
-            if (busy || t - last < 90) return;   // 一秒最多 10 格（同素顏企劃房間）
+            // 一秒最多 10 格（同素顏企劃房間）；玩家自己在走（按著方向鍵、搖桿、點了地板在走）就拉到 30 格：
+            //   10 格是給自己過日子的 NPC 看的，玩家操作的小人只畫 10 格，按鍵到看見動、放開到停下都慢半拍
+            const me0 = pv.H && pv.H.state.people[0], K = S.keys || {};
+            const driving = !!(me0 && me0.walk) || !!(S.joy && (S.joy.x || S.joy.y)) || K['arrowleft'] || K['arrowright'] || K['arrowup'] || K['arrowdown'] || K['a'] || K['d'] || K['w'] || K['s'];
+            if (busy || t - last < (driving ? 30 : 90)) return;
             if (stage._b && stage._b.stageHidden && stage._b.stageHidden()) return;   // 舞台被蓋住（劇情、app）：不畫（同大廳的 tick）
             last = t; busy = true;
             try { await _presetDraw(pv, S); } catch (e) { if (!pv.warn) { pv.warn = true; console.warn('[LandlordRoom] 預設房這一格沒畫成', e); } }
@@ -1441,17 +1446,42 @@
             const out = p && ((p.act && p.act.kind === 'doorOut') || (p.walk && p.walk.then && p.walk.then.kind === 'doorOut'));   // 正在走出門：還按著方向鍵也別把這段蓋掉
             if (p && (jx || jy) && !out) {
                 if (p.act && SIT_KINDS[p.act.kind] && !p.walk) _presetStand(pv, p, null);
-                else if (!pv.joyT || t - pv.joyT > 0.25) {
+                else if (!pv.joyT || t - pv.joyT > 0.08) {
+                    // 玩家自己按方向鍵＝直接操作：每 0.08 秒往按的方向看 0.35 公尺、照房間的找路走（家具照樣擋），
+                    //   走路動畫的步伐從按下那一刻接著算（路徑前面補一段「已經走過」的，t0 不重設），不會一卡一卡重起步。
+                    //   房間那套走到點再停、0.25 秒換一次目標是給自己過日子的 NPC 用的，套在玩家身上鍵盤會慢半拍。
                     pv.joyT = t;
                     const D = pv.R.dims, n = Math.hypot(jx, jy) || 1, cl = (v, a, b) => Math.max(a, Math.min(b, v));
-                    // 走路的目標點夾在地板裡，人永遠踩不到門外：已經走到門前、還往門口（畫面下方）推＝照點門口地墊那樣出門
-                    if (jy / n > 0.5 && _presetAtDoor(pv, who.x, who.z - 0.35)) { const mat = H.state.items.find(i => i.type === 'dormExit'); if (mat && !p.walk) { H.doAct(p, mat, 'doorOut'); return; } }
-                    H.walk(p, { x: cl(who.x + jx / n * 0.7, D.iL + 0.15, D.iR - 0.15), z: cl(who.z - jy / n * 0.7, Math.min(D.iF, D.iB) + 0.15, Math.max(D.iF, D.iB) - 0.15) });   // 畫面往上＝往後牆（z 變大）
+                    // 走路的目標點夾在地板裡，人永遠踩不到門外：已經走到門前、還往門口（畫面下方）推＝出門
+                    if (jy / n > 0.5 && _presetAtDoor(pv, who.x, who.z - 0.35)) { _presetExitNow(pv); return; }
+                    if (pv.kt0 == null) pv.kt0 = t;
+                    H.walk(p, { x: cl(who.x + jx / n * 0.35, D.iL + 0.15, D.iR - 0.15), z: cl(who.z - jy / n * 0.35, Math.min(D.iF, D.iB) + 0.15, Math.max(D.iF, D.iB) - 0.15) });   // 畫面往上＝往後牆（z 變大）
+                    const w = p.walk;
+                    if (w && w.path && w.path.length > 1) {
+                        const a = w.path[0], b2 = w.path[1], L = Math.hypot(b2.x - a.x, b2.z - a.z) || 1, d0 = (t - pv.kt0) * PRESET_SPEED;
+                        w.path = [{ x: a.x - (b2.x - a.x) / L * d0, z: a.z - (b2.z - a.z) / L * d0 }].concat(w.path);
+                        w.len += d0; w.t0 = pv.kt0;
+                    }
                 }
+            } else if (p && !(jx || jy) && pv.kt0 != null) {
+                pv.kt0 = null;   // 放開方向鍵＝馬上停（點地板走過去的那種不歸這裡管）
+                if (p.walk && !p.walk.then) H.stop(p);
             }
         }
     }
     // 走出去：門口地墊那段走完（opts.travel）→ 把主角放進出口條，舞台照平常出門（回走廊或城市）
+    // 玩家自己出門＝馬上出去：不播工作台給 NPC 用的開門走出去那段（那段會接管操作好幾秒），
+    //   也不靠「把大廳主角塞進出口條、等舞台過門判定」那條（判定沒武裝就會卡在房裡出不去）。
+    //   照這間的出口直接走：公寓戶回那棟那扇門前（panel 事件），沒蓋公寓回城市。
+    function _presetExitNow(pv) {
+        if (!pv || pv.leaving || !_ctx || _ctx.preset !== pv) return;
+        pv.leaving = true;
+        const ex = (pv.info && pv.info.exit) || { to: 'city', spawn: CITY_SPAWN }, stage = _STAGE();
+        if (ex.panel) { win.dispatchEvent(new CustomEvent('lstage-open-' + ex.panel, { detail: { door: ex } })); return; }
+        const go = stage && stage._b && stage._b.goScene;
+        if (typeof go === 'function') go(ex.to || 'city', ex.spawn || CITY_SPAWN);
+        else _presetLeave(pv);
+    }
     function _presetLeave(pv) {
         const stage = _STAGE(), S = stage && stage._S, B = stage && stage._b;
         const door = B && B.SCENES && B.SCENES.room && B.SCENES.room.doors && B.SCENES.room.doors[0];
@@ -1481,9 +1511,9 @@
     function _presetGo(pv, p, hit, q) {
         const H = pv.H, D = pv.R.dims;
         if (hit && hit.kind === 'sit') { H.doAct(p, hit.it, 'sit'); return; }
-        if (hit && hit.kind === 'exit') { H.doAct(p, hit.it, 'doorOut'); return; }
+        if (hit && hit.kind === 'exit') { _presetExitNow(pv); return; }
         const pt = H.floorAt(q[0], q[1]);
-        if (pt && _presetAtDoor(pv, pt.x, pt.z)) { const mat = H.state.items.find(i => i.type === 'dormExit'); if (mat) { H.doAct(p, mat, 'doorOut'); return; } }   // 點在門外（門口地墊再往外）＝出門
+        if (pt && _presetAtDoor(pv, pt.x, pt.z)) { _presetExitNow(pv); return; }   // 點在門外（門口地墊再往外）＝出門
         if (!pt || pt.x < D.iL || pt.x > D.iR || pt.z < Math.min(D.iF, D.iB) || pt.z > Math.max(D.iF, D.iB)) return;
         H.walk(p, pt);
     }
