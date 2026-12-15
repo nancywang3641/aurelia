@@ -32,6 +32,7 @@
     let _wbView = 'picker';  // picker|entries|detail|chat|confirm（5 換頁，任何時刻只顯示一頁）
     let _wbChat = [];        // [{role,content}]
     let _wbLastError = null; // 上次 AI 呼叫的錯誤（畫在聊天尾巴的錯誤泡泡＋重試鈕；null=沒錯誤）
+    let _wbNotice = null;    // 上次回覆讀得到、但有改動被略過或沒寫完（畫在聊天尾巴的提示＋重試鈕；null=沒事）
     let _wbEntries = [];     // 目前條目快取
     let _wbPending = null;   // 待套用 ops（跨輪累積的 diff；每輪 AI 只吐新改動、程式自己 merge）
     let _wbTempUid = -1;     // 待新增條目的臨時 uid（負數，跟酒館真 uid≥0 不撞）→ 讓「還沒寫入的新條目」也能被再次改/刪
@@ -55,7 +56,7 @@
         return _wbRenderPicker(host);
     }
     function _wbEnter(name) {   // 進入某本書 → 條目瀏覽頁
-        _wbWorking = name; _wbChat = []; _wbPending = null; _wbTempUid = -1; _wbEntries = []; _wbLastError = null;
+        _wbWorking = name; _wbChat = []; _wbPending = null; _wbTempUid = -1; _wbEntries = []; _wbLastError = null; _wbNotice = null;
         _wbSearch = ''; _wbFilter = 'all'; _wbView = 'entries';
         renderWorldbookPanel();
     }
@@ -303,6 +304,7 @@
         return String(text || '')
             .replace(/<wb\b[^>]*\/>/gi, '')              // 自閉合(刪除)
             .replace(/<wb\b[^>]*>[\s\S]*?<\/wb>/gi, '')  // 區塊
+            .replace(/<wb\b[^>]*>[\s\S]*$/i, '')         // 沒收尾的最後一塊（回覆被切掉）
             .replace(/\n{3,}/g, '\n\n')
             .trim();
     }
@@ -316,9 +318,14 @@
         }).join('');
         // 錯誤泡泡＋重試（API錯誤頁/空回應/截斷都會落在這，不會再被當正常回覆收進對話）
         if (_wbLastError) html += `<div class="swb-bubble swb-assistant studio-error-bubble"><div class="studio-error-msg"><i class="fa-solid fa-circle-xmark"></i> 錯誤：${String(_wbLastError).replace(/</g, '&lt;').slice(0, 200)}</div><button class="studio-retry-btn"><i class="fa-solid fa-rotate"></i> 重試</button></div>`;
+        else if (_wbNotice) html += `<div class="swb-bubble swb-assistant studio-error-bubble"><div class="studio-error-msg"><i class="fa-solid fa-circle-info"></i> ${_sgcEsc(_wbNotice)}</div><button class="studio-retry-btn" data-wb-redo="1"><i class="fa-solid fa-rotate"></i> 重寫這一則</button></div>`;
         el.innerHTML = html;
         const rb = el.querySelector('.studio-retry-btn');
-        if (rb) rb.onclick = () => { _wbLastError = null; _wbPaintChat(host); _wbCall(host); };
+        if (rb) rb.onclick = () => {
+            // 提示的重試＝把上一則回覆收回、用同一段對話再叫一次（上一則的可用改動已併進待改動，同標題新增會併成一條）
+            if (rb.dataset.wbRedo) { const last = _wbChat[_wbChat.length - 1]; if (last && last.role === 'assistant') _wbChat.pop(); _wbNotice = null; }
+            _wbLastError = null; _wbPaintChat(host); _wbCall(host);
+        };
         el.scrollTop = el.scrollHeight;
     }
     function _wbPaintPendBar(host) {
@@ -361,7 +368,7 @@
         const api = (window.parent || window).OS_API || window.OS_API;
         if (!api || (typeof api.chatSecondary !== 'function' && typeof api.chatMain !== 'function')) { AUI.alert('AI 不可用，請先到「寫作 → API 設置」設好模型'); return; }
         _wbChat.push({ role: 'user', content: msg }); ta.value = '';
-        _wbLastError = null;
+        _wbLastError = null; _wbNotice = null;
         _wbPaintChat(host);
         _wbCall(host);
     }
@@ -383,8 +390,14 @@
             _wbLastError = null;
             _wbChat.push({ role: 'assistant', content: reply });
             // 真 diff：AI 只吐這輪的改動 → merge 進已累積的待改動（不替換、不丟、沒提到的不碰）
-            _wbPending = _wbMergeOps(_wbPending, _wbParseOps(reply));
+            const ops = _wbParseOps(reply), sk = ops.skipped;
+            _wbPending = _wbMergeOps(_wbPending, ops);
             if (!_wbPending || !_wbPending.length) _wbPending = null;
+            const why = [];
+            if (sk.open) why.push(`有 ${sk.open} 項改動沒寫完（少了收尾），讀不到`);
+            if (sk.blankAdd) why.push(`有 ${sk.blankAdd} 條新增沒有內容，沒放進建議`);
+            if (sk.blankUpd) why.push(`有 ${sk.blankUpd} 條修改的內容是空的，保留原本的內容`);
+            _wbNotice = why.length ? why.join('；') + '。' : null;
             _wbPaintChat(host); _wbPaintPendBar(host);
         };
         const errCb = (err) => { if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; } _wbLastError = (err && err.message) || String(err || '未知錯誤'); _wbPaintChat(host); };
@@ -397,13 +410,27 @@
     }
     function _wbParseOps(text) {
         const ops = []; const re = /<wb\s+op="(add|update|del)"(?:\s+uid="(-?\d+)")?\s*(?:\/>|>([\s\S]*?)<\/wb>)/gi; let m;   // uid 容許負數＝待新增條目的臨時 uid
+        // skipped：讀到但沒收的（給聊天尾巴的提示）。空正文的修改照套會把原文清掉、空的新增會建一條空白條目，兩種都不收
+        const skipped = { open: 0, blankAdd: 0, blankUpd: 0 }; let seen = 0;
         while ((m = re.exec(text)) !== null) {
+            seen++;
             const op = m[1].toLowerCase(); const uid = m[2] ? parseInt(m[2], 10) : null; const inner = m[3] || '';
             if (op === 'del') { if (uid != null) ops.push({ op: 'del', uid }); continue; }
             const pick = (tag) => { const mm = inner.match(new RegExp('<' + tag + '>([\\s\\S]*?)<\\/' + tag + '>', 'i')); return mm ? mm[1].trim() : null; };
             const keysRaw = pick('keys');
-            ops.push({ op, uid, comment: pick('comment'), keys: keysRaw != null ? keysRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean) : null, content: pick('content') });
+            let comment = pick('comment'), content = pick('content');
+            if (op === 'add' && !content) { skipped.blankAdd++; continue; }
+            if (op === 'update') {
+                if (content === '') { content = null; skipped.blankUpd++; }
+                if (comment === '') comment = null;
+                if (comment == null && keysRaw == null && content == null) continue;
+            }
+            ops.push({ op, uid, comment, keys: keysRaw != null ? keysRaw.split(/[,，、]/).map(s => s.trim()).filter(Boolean) : null, content });
         }
+        // 開了 <wb op=…> 卻沒收尾（回覆被切掉）：上面的正則抓不到，數開頭比對
+        const opened = (String(text || '').match(/<wb\s+op="(?:add|update|del)"/gi) || []).length;
+        if (opened > seen) skipped.open = opened - seen;
+        ops.skipped = skipped;
         return ops;
     }
     // 真 diff 累積：把 AI 這輪吐的 ops 併進「已累積的待改動」。沒提到的待改動原封不動、絕不碰沒提到的條目。
@@ -508,8 +535,8 @@
         for (const o of _wbPending) {
             // 真 uid≥0 才送酒館；負數＝待新增的臨時 uid（merge 後只會出現在 op='add'，del/update 不該帶負 uid，防呆擋掉）
             if (o.op === 'del') { if (o.uid != null && o.uid >= 0) dels.push(o.uid); }
-            else if (o.op === 'add') { const k = o.keys || []; adds.push({ comment: o.comment || '', keys: k, content: o.content || '', enabled: true, type: k.length ? 'selective' : 'constant' }); }
-            else if (o.op === 'update' && o.uid != null && o.uid >= 0) { const u = { uid: o.uid }; if (o.comment != null) u.comment = o.comment; if (o.keys != null) u.keys = o.keys; if (o.content != null) u.content = o.content; updates.push(u); }
+            else if (o.op === 'add') { if (!o.content) continue; const k = o.keys || []; adds.push({ comment: o.comment || '', keys: k, content: o.content || '', enabled: true, type: k.length ? 'selective' : 'constant' }); }
+            else if (o.op === 'update' && o.uid != null && o.uid >= 0) { const u = { uid: o.uid }; if (o.comment != null) u.comment = o.comment; if (o.keys != null) u.keys = o.keys; if (o.content) u.content = o.content; updates.push(u); }
         }
         const btn = host.querySelector('#swb-apply'); if (btn) { btn.disabled = true; btn.textContent = '套用中…'; }
         // 🚨 三步各自成功就先把那一類從待套用拿掉：以前新增成功、修改失敗時整份還掛著，

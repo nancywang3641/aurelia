@@ -1334,6 +1334,8 @@
             if (!div.isConnected) return;
             if (body.querySelector('.aps-fail')) return;
             if (div.children.length || String(div.innerHTML).trim()) return;
+            // 有的 app 把自己的畫面掛在外層 #aps-app（角色中心 pickHost 找的就是它），不在 div 裡：外層多了別的東西就不算空
+            if (Array.prototype.some.call(appEl.children, function (c) { return c !== body; })) return;
             fail(new Error(app.name + '：開起來了，但畫面上什麼都沒有（那支程式沒有把東西畫進來）'));
         };
         try {

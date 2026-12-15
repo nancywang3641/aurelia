@@ -503,9 +503,8 @@
     function renderRanchElves() {
         elfEls.forEach(function (x) { x.pos.remove(); });
         elfEls = [];
-        var o = elvesDoc && elvesDoc.owners && elvesDoc.owners[G.slot];
-        if (!o || elfDead) return;
-        var E = window.FarmElfDraw, n = 0;
+        var E = window.FarmElfDraw, o = E.roster(elvesDoc, G.slot), n = 0;   // 同 id 一隻、缺 id 找回原本的、名字截短（farm_elf_draw.js 的 roster）
+        if (o.bad || elfDead) return;
         (o.elves || []).forEach(function (e) {
             var v = E.view(e, o.log || [], state.day, night, !!state.ranch.animals.length);
             if (v.where !== 'ranch' || v.pose === 'away') return;

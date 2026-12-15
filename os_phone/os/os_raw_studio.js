@@ -902,19 +902,21 @@
         ].filter(Boolean).join('\n');
         return [{ role: 'system', content: sys }, { role: 'user', content: user }];
     }
+    // 歌名是一行字：模型帶進來的標籤、粗體記號拿掉，空白併成一格，最長 30 字（跟自己填歌名那格一樣）
+    const songTitle = (t) => Array.from(String(t || '').replace(/<[^>]*>/g, '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim()).slice(0, 30).join('');
     function briefParse(raw) {
         const m = String(raw || '').match(/<brief>([\s\S]*?)<\/brief>/i);
         if (!m) return null;
         const g = (t) => { const x = m[1].match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return x ? x[1].trim() : ''; };
         const sound = g('sound');
         if (!sound) return null;
-        return { title: g('title') || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), hookZh: g('hook_zh'), images: g('images'), cover: g('cover'), tri: g('tri') };
+        return { title: songTitle(g('title')) || S.tape.t + ' Demo', lyrics: '', zh: '', auto: true, brief: true, lang: S.lang, sound, hook: g('hook').replace(/["“”]/g, '').trim(), hookZh: g('hook_zh'), images: g('images'), cover: g('cover'), tri: g('tri') };
     }
     function lyricParse(raw) {
         const out = [];
         String(raw || '').replace(/<song>([\s\S]*?)<\/song>/gi, (_, b) => {
             const g = (t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
-            const s = { title: g('title'), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri'), sound: g('sound'), cover: g('cover') };
+            const s = { title: songTitle(g('title')), hook: g('hook'), hookZh: g('hook_zh'), lyrics: g('lyrics'), zh: g('zh'), tri: g('tri'), sound: g('sound'), cover: g('cover') };
             if (s.lyrics && s.title) { s.lang = S && S.lang || 'ko'; out.push(s); }
             return '';
         });

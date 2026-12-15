@@ -309,10 +309,10 @@
         }
 
         // ── 小精靈（11-23）──────────────────────────────
-        var elvesDoc = null, elfT = 0, elfEls = [], elvesWrap = null;
+        var elvesDoc = null, elfT = 0, elfEls = [], elvesWrap = null, elvesErr = '';   // elvesErr：還沒拿到過能用的資料時，讀不到／格式不對的原因
         var ELF_MS = 60000;
         var SLOTN = { am: '早班', pm: '晚班' };
-        function myElves() { var o = elvesDoc && elvesDoc.owners && elvesDoc.owners[who.slot]; return o || { elves: [], log: [], plan: {} }; }
+        function myElves() { var R = window.FarmElfDraw.roster(elvesDoc, who.slot); return R.bad ? { elves: [], log: [], plan: {} } : R; }
         function elfLog() { return myElves().log || []; }
         // 牠現在在哪、什麼樣子：跟牧場那邊同一套（farm_elf_draw.js 的 view）；在牧場的不畫在這裡
         function elfView(e) { return window.FarmElfDraw.view(e, elfLog(), guest && guest.day, !!(ctx.night && ctx.night()), !!(guest && guest.ranch && guest.ranch.animals.length)); }
@@ -356,11 +356,18 @@
             if (dead || !Cloud.elves) return;
             Cloud.elves().then(function (d) {
                 if (dead) return;
-                elvesDoc = d;
+                if (window.FarmElfDraw.roster(d, who.slot).bad) { if (!elvesDoc) elvesErr = '伺服器回的小精靈資料格式不對'; }
+                else { elvesDoc = d; elvesErr = ''; }
                 renderElves();
                 if (stage) stage.refresh();
                 if (elvesWrap && !elvesWrap.hidden) renderElvesPanel();
-            }, function () {}).then(function () { if (!dead) elfT = setTimeout(loadElves, ELF_MS); });
+            }, function (err) {
+                // 「off」＝沒開雲端，本來就沒有小精靈；其他（不是 JSON、伺服器錯）且還沒拿到過資料才記下來
+                if (dead || elvesDoc || (err && err.message === 'off')) return;
+                var why = String((err && err.message) || '');
+                elvesErr = '讀不到小精靈的資料（' + (/[\u4e00-\u9fff]/.test(why) ? why.slice(0, 40) : why ? '伺服器回的不是能讀的資料' : '連不上') + '）';
+                if (elvesWrap && !elvesWrap.hidden) renderElvesPanel();
+            }).then(function () { if (!dead) elfT = setTimeout(loadElves, ELF_MS); });
         }
         // 「回來一個畫面就看得到」：他雇了誰、交代什麼、今天和前三天每天賺多少賣了什麼、小精靈每班做了什麼
         function dayReport(d) { return ((guest.ship && guest.ship.history) || []).find(function (r) { return r.day === d; }) || null; }
@@ -381,7 +388,8 @@
                     '<small>' + esc(SLOTN[e.slot] + '・一天 ' + e.wage + 'G・上過 ' + e.shifts + ' 班' + (e.unpaid ? '・欠薪 ' + e.unpaid + ' 天' : '') + _trainText(e.train)) + '</small>' +
                     _statHtml(e) +   // 伺服器 12-08 起才給，舊的沒有就不寫
                     (e.quirk ? '<small>怪毛病：' + esc(e.quirk) + '</small>' : '') + mindHtml(e.mind) + '</div></div>';
-            }).join('') : '<p class="fd-empty">' + esc(who.name) + '現在沒有雇小精靈，雜事他自己做。</p>';
+            }).join('') : elvesErr ? '<p class="fd-empty">' + esc(elvesErr) + '，不是沒雇；一分鐘後會再拿一次。</p>'
+                : '<p class="fd-empty">' + esc(who.name) + '現在沒有雇小精靈，雜事他自己做。</p>';
             var crop = plan.crop && plan.crop !== 'same' && core.CROPS[plan.crop] ? '空地種' + core.CROPS[plan.crop].name : '收完照原本那種補種';
             var orders = '<p class="fe-plan">' + esc(who.name) + '的交代：' + esc(crop) + '；收成' + (plan.sell === 'merchant' ? '晚班全部放進出貨箱賣給商人' : '留在倉庫，他自己決定賣給誰') + '</p>';
             var days = [];
@@ -400,7 +408,7 @@
                       '<small>' + (rep.sold && rep.sold.length ? '賣了：' + esc(rep.sold.map(function (x) { return x.name + '×' + x.qty; }).join('、')) : '那天沒賣東西') + '</small>'
                     : (d === guest.day ? '<small>今天還沒結算（清晨 4 點）</small>' : '');
                 return '<div class="fd-diary-day fe-day"><h5>第 ' + d + ' 日' + (d === guest.day ? '（今天）' : '') + '</h5><div class="fe-money">' + money + '</div>' +
-                    (lines.length ? '<ul>' + lines.map(function (l) { return '<li' + (l.bad ? ' class="bad"' : '') + '>' + esc(l.t) + '</li>'; }).join('') + '</ul>' : '<p class="fd-empty">小精靈沒有紀錄。</p>') + '</div>';
+                    (lines.length ? '<ul>' + lines.map(function (l) { return '<li' + (l.bad ? ' class="bad"' : '') + '>' + esc(l.t) + '</li>'; }).join('') + '</ul>' : '<p class="fd-empty">' + (elvesErr ? '資料沒讀到，這天的紀錄看不到。' : '小精靈沒有紀錄。') + '</p>') + '</div>';
             }).join('');
             elvesWrap.innerHTML = '<section class="fd-card" role="dialog" aria-label="' + esc(who.name) + '的小精靈">' +
                 '<header class="fd-head"><strong>' + fa('fa-people-group') + esc(who.name) + '的小精靈和這幾天</strong><button type="button" class="fd-close" aria-label="關上">' + fa('fa-xmark') + '</button></header>' +

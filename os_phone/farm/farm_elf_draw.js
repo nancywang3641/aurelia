@@ -117,5 +117,31 @@
     }
     function title(e) { return '小精靈' + e.name + '（' + e.kindName + '・' + SLOTN[e.slot] + '）'; }
 
-    window.FarmElfDraw = { svg: svg, lookOf: lookOf, safeColor: safeColor, view: view, say: say, node: node, title: title, seedOf: seedOf, SLOTN: SLOTN };
+    // 伺服器那份小精靈資料讀進來先過這裡（後院、牧場、名冊同一份）：
+    //   bad＝整份格式不對（不是物件、沒有 owners），跟「真的沒雇」分開；
+    //   同 id 只留第一隻；缺 id 的先照班表日誌的名字找回原本的 id（牠在牧場還是後院靠日誌對 id），找不到照名冊順序給一個固定的鍵；
+    //   名字空的給預設稱呼、太長的截短（名牌只有一行）
+    var NAME_MAX = 12;
+    function roster(doc, slot) {
+        if (!doc || typeof doc !== 'object' || !doc.owners || typeof doc.owners !== 'object') return { bad: true, elves: [], log: [], plan: {} };
+        var o = doc.owners[slot] || {};
+        var log = Array.isArray(o.log) ? o.log : [], list = Array.isArray(o.elves) ? o.elves : [];
+        var ids = {}, out = [];
+        list.forEach(function (e) { if (e && e.id != null && e.id !== '') ids[e.id] = 1; });
+        list.forEach(function (e, i) {
+            if (!e || typeof e !== 'object') return;
+            var id = e.id != null && e.id !== '' ? String(e.id) : '';
+            if (!id) {
+                var hit = log.find(function (r) { return r && r.elf != null && !ids[r.elf] && r.name != null && String(r.name) === String(e.name || ''); });
+                id = hit ? String(hit.elf) : 'noid' + i;
+            }
+            if (out.some(function (x) { return x.id === id; })) return;
+            ids[id] = 1;
+            var nm = Array.from(String(e.name == null ? '' : e.name).replace(/\s+/g, ' ').trim());
+            out.push(Object.assign({}, e, { id: id, name: !nm.length ? '沒取名的小精靈' : nm.length > NAME_MAX ? nm.slice(0, NAME_MAX).join('') + '…' : nm.join('') }));
+        });
+        return { bad: false, elves: out, log: log, plan: o.plan && typeof o.plan === 'object' ? o.plan : {} };
+    }
+
+    window.FarmElfDraw = { svg: svg, lookOf: lookOf, safeColor: safeColor, view: view, say: say, node: node, title: title, seedOf: seedOf, roster: roster, SLOTN: SLOTN };
 })();

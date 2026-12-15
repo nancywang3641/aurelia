@@ -591,7 +591,7 @@
 .aurelia-farm .fv-host .fw-img {image-rendering: pixelated;}
 .aurelia-farm .fv-host.is-dot .fw-body {aspect-ratio: 1.2; border-radius: 40%; background: #d97757;}
 .aurelia-farm .fv-name {position: absolute; left: 50%; top: 100%; transform: translate(-50%, 3px); padding: 1px 7px; border-radius: 999px;
-    background: rgba(39,51,36,.82); color: #fffdf2; font-size: clamp(9px, 1.2cqw, 12px); font-weight: 700; white-space: nowrap;}
+    background: rgba(39,51,36,.82); color: #fffdf2; font-size: clamp(9px, 1.2cqw, 12px); font-weight: 700; white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis;}
 .aurelia-farm .fv-say {position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: min(260px, 40cqw);
     padding: 6px 10px; border: 2px solid #8b5a2b; border-radius: 12px; background: rgba(255,252,241,.97); color: #3f2a12;
     font-size: clamp(10px, 1.3cqw, 13px); line-height: 1.45; white-space: normal; box-shadow: 0 6px 16px rgba(35,49,34,.25);}
@@ -660,7 +660,7 @@
 /* 「小精靈」那一頁 */
 .aurelia-farm .fe-cards {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; margin-bottom: 8px;}
 .aurelia-farm .fe-card {display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 2px solid #d9bf8f; border-radius: 12px; background: #fffaf0;}
-.aurelia-farm .fe-card strong {display: block; color: #4b3217; font-size: 14px;}
+.aurelia-farm .fe-card strong {display: block; color: #4b3217; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 .aurelia-farm .fe-card small {display: block; color: #7a5a35; font-size: 12px; line-height: 1.45;}
 .aurelia-farm .fe-card > div {flex: 1; min-width: 0;}
 .aurelia-farm .fe-bars {display: flex; flex-direction: column; gap: 2px; margin: 3px 0 2px;}

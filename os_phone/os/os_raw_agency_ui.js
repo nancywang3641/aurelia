@@ -2552,7 +2552,11 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             '<delta>-10 到 10 的整數：變近是正、變遠是負</delta>',
             '<big>yes 或 no：是不是兩人關係的大轉折（吵翻、和好、說開了）；大部分是 no</big>'].join('\n'),
         parse(raw, A, B) {
-            const txt = String(raw || ''), tag = (k) => { const m = txt.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>', 'i')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
+            let txt = String(raw || '');
+            // 整份貼兩次時只讀第一份：第一個 <rel> 之後又出現 <line>＝第二份開始，從那裡切掉
+            const r0 = txt.search(/<rel>/i), r1 = r0 >= 0 ? txt.slice(r0).search(/<line\b/i) : -1;
+            if (r1 > 0) txt = txt.slice(0, r0 + r1);
+            const tag = (k) => { const m = txt.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>', 'i')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
             const lines = [];
             txt.replace(/<line\b([^>]*)>([\s\S]*?)<\/line>/gi, (_, a, b) => {
                 const n = ((a.match(/who\s*=\s*"([^"]*)"/) || [])[1] || '').trim(), t = b.replace(/<[^>]+>/g, '').trim();
@@ -2951,7 +2955,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             const body = sheet(`${A.name} × ${B.name}`, `<div class="rawa-pe">
 <div class="rawa-pe-who">${face(A)}<i class="${tone[0]}">${fa(ev.delta < -2 ? 'fa-heart-crack' : 'fa-link')}</i>${face(B)}</div>
 <div class="rawa-pe-lines">${ev.lines.map(x => `<p${x.who ? '' : ' class="is-nar"'}>${nm(x.who) ? `<b>${esc(nm(x.who))}</b>` : ''}${esc(x.text)}</p>`).join('')}</div>
-<p class="rawa-pe-rel"><span>現在</span>${esc(ev.rel || '')}<em class="${tone[0]}">${tone[1]}</em></p>
+<p class="rawa-pe-rel">${ev.rel ? `<span>現在</span>${esc(ev.rel)}` : ''}<em class="${tone[0]}">${tone[1]}</em></p>
 <div class="rawa-row">${ev.big ? `<button type="button" class="rawa-btn is-dark" data-pe="big">${fa('fa-clapperboard')}演出來（1 通）</button>` : ''}<button type="button" class="rawa-btn is-gold" data-pe="ok">${fa('fa-play')}${ui.running ? '繼續' : '好'}</button></div>
 </div>`, { noClose: true, cls: 'is-pe' });
             [A, B].forEach(m => {
@@ -3060,10 +3064,17 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
             const attr = (a, k) => { const m = a.match(new RegExp(k + '\\s*=\\s*"([^"]*)"')); return m ? m[1].trim() : ''; };
             const tag = (b, t) => { const m = b.match(new RegExp('<' + t + '>([\\s\\S]*?)<\\/' + t + '>', 'i')); return m ? m[1].trim() : ''; };
             const fans = [], posts = [];
-            txt.replace(/<fan\b([^>]*)>([\s\S]*?)<\/fan>/gi, (_, a, b) => { fans.push({ id: attr(a, 'id'), handle: tag(b, 'handle'), persona: tag(b, 'persona'), tag: tag(b, 'tag') }); return ''; });
+            // 模型偶爾把整份回覆貼兩次：同一通裡同圈同作者同內文的貼文、同 id 的大粉只收第一份
+            const seenFan = new Set(), seenPost = new Set();
+            txt.replace(/<fan\b([^>]*)>([\s\S]*?)<\/fan>/gi, (_, a, b) => { const id = attr(a, 'id'); if (seenFan.has(id)) return ''; seenFan.add(id); fans.push({ id, handle: tag(b, 'handle'), persona: tag(b, 'persona'), tag: tag(b, 'tag') }); return ''; });
             txt.replace(/<circle\b([^>]*)>([\s\S]*?)<\/circle>/gi, (_, a, b) => {
                 const cid = attr(a, 'id');
-                b.replace(/<post\b([^>]*)>([\s\S]*?)<\/post>/gi, (__, pa, pt) => { const t = pt.replace(/<[^>]+>/g, '').trim(); if (t) posts.push({ circle: cid, fan: attr(pa, 'fan'), by: attr(pa, 'by'), kind: attr(pa, 'kind'), text: t }); return ''; });
+                b.replace(/<post\b([^>]*)>([\s\S]*?)<\/post>/gi, (__, pa, pt) => {
+                    const t = pt.replace(/<[^>]+>/g, '').trim(), p = { circle: cid, fan: attr(pa, 'fan'), by: attr(pa, 'by'), kind: attr(pa, 'kind'), text: t };
+                    const k = [p.circle, p.fan, p.by, p.kind, t].join('\u0001');
+                    if (t && !seenPost.has(k)) { seenPost.add(k); posts.push(p); }
+                    return '';
+                });
                 return '';
             });
             const memos = R().memoPull(txt).memos;
