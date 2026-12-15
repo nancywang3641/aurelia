@@ -476,7 +476,7 @@
                 if (!pick) return null;
                 const site = { url: n.url, token: n.token || '' };
                 if (n.model) site.model = n.model;
-                return { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick, site) };
+                return { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick, site), _naiPack: !!packId };
             }
             if (conn === 'poll')   return null;   // 2026-11-17 拿掉 Pollinations：舊存的這格當作沒選
             if (conn === 'tavern') return { provider: 'tavern_sd' };
@@ -491,7 +491,7 @@
             }
             if (kind === 'nai') {
                 const pick = this._naiPackPick(key);
-                return pick ? { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick) } : null;
+                return pick ? { provider: 'novelai', _naiCfg: Object.assign({}, this.config.novelai, pick), _naiPack: true } : null;
             }
             if (kind === 'capi') {
                 let nodes = [];
@@ -1854,11 +1854,19 @@
             // 這裡再前置 NAI 品質底詞（masterpiece, best quality…）
             // options.raw = true 完全跳過底詞 / 負詞注入（立繪用，自己帶模板）
             let finalPrompt = prompt;
+            // 物品這類 raw 送的（generateItem）：這一列選了某個 NAI 預設包＝用包的物品底詞、物品負詞（沒填就照舊不加）
+            if (options.raw && options._naiPack && type === 'item') {
+                const _ib = String(cfg.itemBasePrompt || '').replace(/^[\s,]+|[\s,]+$/g, '');
+                if (_ib) finalPrompt = _ib + ', ' + prompt;
+                if (String(cfg.itemNegPrompt || '').trim() && !options.negativePrompt) options = Object.assign({}, options, { negativePrompt: cfg.itemNegPrompt });
+            }
             if (!options.raw) {
-                if (isChar && cfg.charBasePrompt) {
-                    finalPrompt = cfg.charBasePrompt + ', ' + prompt;
-                } else if (!isChar && cfg.itemBasePrompt) {
-                    finalPrompt = cfg.itemBasePrompt + ', ' + prompt;
+                // 底詞頭尾多的逗號剝掉（底詞欄常以「, 」開頭，接起來會變成「, , 」）
+                const _cb = String(cfg.charBasePrompt || '').replace(/^[\s,]+|[\s,]+$/g, ''), _ib2 = String(cfg.itemBasePrompt || '').replace(/^[\s,]+|[\s,]+$/g, '');
+                if (isChar && _cb) {
+                    finalPrompt = _cb + ', ' + prompt;
+                } else if (!isChar && _ib2) {
+                    finalPrompt = _ib2 + ', ' + prompt;
                 }
             }
 
@@ -2094,7 +2102,16 @@
                 }
                 if (_bgSvc === 'novelai' && ((options._naiCfg && options._naiCfg.token) || (this.config.novelai && this.config.novelai.token))) {
                     // raw=true：跳過 NAI 物品底詞(white background/no background…會毀背景)，只用 bgBasePrompt + bgNegPrompt
-                    return await this._genNovelAI(optimizedPrompt, _tp, { ..._bgOpts, raw: true });
+                    //   這一列選了某個 NAI 預設包（_naiPack）：背景、小地圖用包的角色底詞＋角色負詞（場景類共用角色底詞，
+                    //   物品底詞多半是白底商品照那種）。以前這裡一律 raw，加上 NAI 不疊畫風，選了包只換到取樣參數、底詞完全沒送。
+                    let _bgP = optimizedPrompt;
+                    const _pk = options._naiPack ? options._naiCfg : null;
+                    if (_pk) {
+                        const _pb = String(_pk.charBasePrompt || '').replace(/^[\s,]+|[\s,]+$/g, '');
+                        if (_pb) _bgP = _pb + ', ' + _bgP;
+                        if (String(_pk.charNegPrompt || '').trim()) _bgOpts.negativePrompt = _pk.charNegPrompt;
+                    }
+                    return await this._genNovelAI(_bgP, _tp, { ..._bgOpts, raw: true });
                 } else if (_bgSvc === 'comfyui_direct') {
                     return await this._genComfyuiDirect(optimizedPrompt, _tp, _bgOpts);
                 } else if (_bgSvc === 'tavern_sd') {
