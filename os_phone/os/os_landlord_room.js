@@ -1356,8 +1356,11 @@
             const floorStage = [P(D.iL, D.iF - 0.6), P(D.iR, D.iF - 0.6), inner[2], inner[3]];
             const mk = d.createElement('canvas'); mk.width = MW; mk.height = MHH;
             const mg = mk.getContext('2d'); mg.fillStyle = '#000'; mg.fillRect(0, 0, MW, MHH); mg.fillStyle = '#fff';
-            mg.beginPath(); inner.forEach((q, i) => (i ? mg.lineTo(q[0], q[1]) : mg.moveTo(q[0], q[1]))); mg.closePath(); mg.fill();
+            // 拿不到衣櫥小人（網頁版沒有衣櫥）＝大廳那個主角自己在房裡走：能走的範圍要連到門外那條出口，不然走不出去
+            mg.beginPath(); (c ? inner : floorStage).forEach((q, i) => (i ? mg.lineTo(q[0], q[1]) : mg.moveTo(q[0], q[1]))); mg.closePath(); mg.fill();
             const personPx = (R.personH || 120) * s;
+            // 大廳主角是一般人身比例（衣櫥小人頭大身短），同一個「一個人多高」放進來看起來大一截：縮到跟衣櫥小人差不多高
+            const actorPx = c ? personPx : personPx * 0.7;
             const me = H.state.people[0], sp = me ? P(me.x, me.z) : P((D.iL + D.iR) / 2, D.iF + 0.75);
             let doors = null;
             const bi = info.lift && H.state.items.find(i => i.type === 'liftBeacon');
@@ -1376,7 +1379,7 @@
             stage.enterRoom({
                 base: base, mask: mk.toDataURL('image/png'), floorStage: floorStage,
                 header: { name: info.name, badge: info.badge || (info.name + '的房間'), ph: c ? '點地板走過去、點沙發或椅子坐下，再點一下站起來；點門口地墊出門…' : '在房裡走走；用造型店配的小人才能坐沙發、坐椅子…' },
-                exit: info.exit, doors: doors, actorPx: personPx, spawn: { x: sp[0], y: sp[1] },
+                exit: info.exit, doors: doors, actorPx: actorPx, spawn: { x: sp[0], y: sp[1] },
             });
             try { if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome(); } catch (e) {}
             return true;
@@ -1394,6 +1397,18 @@
         Object.assign(cv.style, { position: 'absolute', left: pv.ox + 'px', top: pv.oy + 'px', width: (pv.vb[2] * pv.s) + 'px', height: (pv.vb[3] * pv.s) + 'px', zIndex: '1', touchAction: 'none' });
         if (!pv.c) cv.style.pointerEvents = 'none';   // 沒有房間裡的主角：點地板照舊交給舞台走
         world.appendChild(cv);
+        // 沒有衣櫥小人（網頁版拿不到衣櫥）：點門口地墊照樣馬上出門。舞台那層在上面，搶在它的 click 前面看點到的是不是地墊
+        if (!pv.c && S.root) {
+            pv.onTap = (e) => {
+                if (!pv.alive || pv.leaving || pv.arr || !pv.fr) return;
+                const r = cv.getBoundingClientRect();
+                if (!r.width || !r.height) return;
+                const hit = _presetHit(pv, [pv.vb[0] + (e.clientX - r.left) / r.width * pv.vb[2], pv.vb[1] + (e.clientY - r.top) / r.height * pv.vb[3]]);
+                if (hit && hit.kind === 'exit') { e.preventDefault(); e.stopPropagation(); _presetExitNow(pv); }
+            };
+            S.root.addEventListener('click', pv.onTap, true);
+            pv.tapRoot = S.root;
+        }
         pv.cv = cv; pv.g = cv.getContext('2d'); pv.alive = true; pv.hid = [];
         _presetHide(pv, S);
         cv.addEventListener('pointerdown', (e) => _presetClick(pv, e));
@@ -1422,6 +1437,7 @@
         if (pv.arr) _arrClose(pv);
         if (pv.raf) cancelAnimationFrame(pv.raf);
         if (pv.onScene) win.removeEventListener('lstage-scene', pv.onScene);
+        if (pv.onTap && pv.tapRoot) pv.tapRoot.removeEventListener('click', pv.onTap, true);
         (pv.hid || []).forEach((el) => { el.style.visibility = ''; }); pv.hid = [];
         try { if (pv.cv) pv.cv.remove(); } catch (e) {}
     }
@@ -1513,7 +1529,7 @@
     function _presetClick(pv, e) {
         if (pv.arr) { _arrDown(pv, e); return; }   // 布置中：點＝選／放、按住＝拖
         e.preventDefault(); e.stopPropagation();
-        if (!pv.c || !pv.fr || pv.leaving) return;
+        if (!pv.fr || pv.leaving) return;
         const r = pv.cv.getBoundingClientRect();
         if (!r.width || !r.height) return;
         const q = [pv.vb[0] + (e.clientX - r.left) / r.width * pv.vb[2], pv.vb[1] + (e.clientY - r.top) / r.height * pv.vb[3]];

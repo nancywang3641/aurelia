@@ -169,11 +169,15 @@
         let s = 1;
         if (phone) {
             // 直螢幕鋪到頂（底邊在手環那排上面＝離底 92、上面留 14）：多的高度給地點那格，放不下時那格自己捲
-            const W = Math.min(360, left.clientWidth - 20), H = Math.max(300, left.clientHeight - 106);
+            //   頂上那條（.void-top-bar）在 iPhone 會多墊狀態列那段（safe-area、layout-pad-ios 62px），比大廳那格高：照它的底邊量，螢幕從它底下 8px 開始
+            let gap = 28;
+            const bar = (left.closest('.void-tab') || document).querySelector('.void-top-bar');
+            if (bar && bar.getClientRects().length) gap = Math.max(gap, Math.ceil(bar.getBoundingClientRect().bottom - left.getBoundingClientRect().top) + 8);
+            const W = Math.min(360, left.clientWidth - 20), H = Math.max(300, left.clientHeight - 78 - gap);
             dev.style.width = W + 'px'; dev.style.height = H + 'px'; dev.style.maxHeight = '';
             dev.style.left = Math.round(32 - W / 2) + 'px';
         } else {
-            s = Math.min(1, (left.clientHeight - 74) / 429, (left.clientWidth - 95) / 573);
+            s = Math.min(1, (left.clientHeight - 74) / 510, (left.clientWidth - 95) / 573);   // 平板高 510（12-15 加高：右頁要放得下手機）
             dev.style.setProperty('--ds', s.toFixed(3));
         }
         const D = dev.getBoundingClientRect(), O = orb.getBoundingClientRect(), Wr = wrist.getBoundingClientRect();

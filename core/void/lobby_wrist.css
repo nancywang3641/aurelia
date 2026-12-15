@@ -25,7 +25,7 @@
 .lw-wrist .lw-dev { position:absolute; visibility:hidden; pointer-events:none; color:var(--pxb-ink); z-index:1; }
 .lw-wrist.is-shown .lw-dev { visibility:visible; }
 .lw-wrist.is-ready .lw-dev { pointer-events:auto; }
-.lw-wrist .lw-dev.is-duo { left:59px; bottom:24px; width:573px; height:429px; transform:scale(var(--ds, 1)); transform-origin:0 100%;
+.lw-wrist .lw-dev.is-duo { left:59px; bottom:24px; width:573px; height:510px; transform:scale(var(--ds, 1)); transform-origin:0 100%;
   filter:drop-shadow(0 14px 22px rgba(31,58,104,.3)); }
 .lw-leaf { position:absolute; top:0; height:100%; isolation:isolate; }
 .lw-l { left:0; width:222px; }
@@ -246,8 +246,8 @@
 .lw-leaf.is-p2 { --lw-p:1; }
 .lw-leaf.is-drag .lw-pg { transition:none; }
 .lw-one .lw-pg1 { display:flex; flex-direction:column; }
-.lw-r .lw-pg2 .aps-overlay.aps-docked { zoom:.84; }   /* 電腦右頁比手機矮：整支縮一點，主畫面三排放得下 */
-.lw-r .lw-pg2 .aps-docked .aps-icon-name, .lw-r .lw-pg2 .aps-docked .aps-dock .aps-icon-name { font-size:12px; }   /* 縮完還要有 10px：名字照縮放補回來 */
+.lw-r .lw-pg2 .aps-overlay.aps-docked { zoom:.92; }   /* 電腦右頁比手機矮：整支縮一點，主畫面三排放得下 */
+.lw-r .lw-pg2 .aps-docked .aps-icon-name, .lw-r .lw-pg2 .aps-docked .aps-dock .aps-icon-name { font-size:11px; }   /* 縮完還要有 10px */
 /* 邊上的拉環：右邊緣「手機」，手機頁時左邊緣「手環／地點」；點的範圍往外撐到 44 寬 */
 .lw-sw { position:absolute; top:50%; width:18px; height:70px; margin-top:-35px; z-index:4; border:0; padding:0; display:flex; align-items:center; justify-content:center;
   writing-mode:vertical-rl; letter-spacing:2px; color:#fff; font:700 11px/1.1 inherit; cursor:pointer; transition:opacity .2s;
