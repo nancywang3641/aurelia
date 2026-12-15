@@ -886,11 +886,13 @@
 .ldc-polybar[hidden], .ldc-loading[hidden] { display:none; }
 .ldc-polybar .lep-btn { flex:0 0 auto; padding:7px 12px; }
 .ldc-status { color:#b07a1e; font-size:12px; min-height:1.4em; }
-/* 🏢 公寓樓上走廊的門牌（11-23）：疊在門上那塊銅牌上，誰住寫在牌子下面；不擋點、不擋走 */
+/* 🏢 公寓剖面（12-15，lobby_stage.js 的 _mountAptStack）：每層底圖、屋頂、門都是不會動的 SVG <img>，壓在家具和人底下 */
+.lstage-apt-layer { position:absolute; display:block; user-select:none; -webkit-user-drag:none; pointer-events:none; z-index:1; }
+/* 門牌：疊在門旁那塊 54×22 的小牌子正中，誰住寫在牌子下面；不擋點、不擋走 */
 .lstage-apt-plate { position:absolute; z-index:1400; transform:translate(-50%,-50%); text-align:center; pointer-events:none; user-select:none; }
-.lstage-apt-plate b { display:block; font:800 21px/1.25 "Noto Sans TC", system-ui, sans-serif; color:#4a2614; letter-spacing:.08em; text-shadow:0 1px 0 rgba(255,236,214,.7); }
-.lstage-apt-plate small { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:7px; white-space:nowrap;
-    font:700 15px/1.2 "Noto Sans TC", system-ui, sans-serif; color:#fff6ea; padding:2px 8px; border-radius:999px; background:rgba(40,22,14,.55); }
+.lstage-apt-plate b { display:block; font:800 14px/22px "Noto Sans TC", system-ui, sans-serif; color:#4a2614; letter-spacing:.04em; white-space:nowrap; text-shadow:0 1px 0 rgba(255,236,214,.7); }
+.lstage-apt-plate small { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:8px; white-space:nowrap;
+    font:700 11px/1.2 "Noto Sans TC", system-ui, sans-serif; color:#fff6ea; padding:2px 7px; border-radius:999px; background:rgba(40,22,14,.55); }
 .lstage-editing .lstage-apt-plate { display:none; }
 
 /* ── 書咖書櫃「角色與世界書」那扇窗（lobby_stage.js 的 _openShelfBook）──

@@ -264,7 +264,7 @@
             return;
         }
         // 空房也進得去（空房就是拿來布置的），標題別假裝有房客
-        // 走出這一戶＝回到那層走廊（公寓戶一定是從走廊進來的）
+        // 走出這一戶＝回到這棟、站那層那扇門前（公寓戶一定是從樓裡進來的）
         const at = unit.floor ? (_bldg(unit.floor) + '樓 · ') : '';
         return _enter(container, {
             id: unitId,
@@ -286,7 +286,7 @@
             name: '你的家',
             badge: floors > 0 ? (_bldg(HOME_FLOOR) + '樓 · 你的家') : '你的家',   // 蓋了公寓才有樓層可言
             spec: _specOfKey((saved && saved.roomTypeKey) || HOME_TYPE),
-            // 蓋了公寓＝自己那戶開在走廊上,走出來要回走廊;還沒蓋才是直接走回城市
+            // 蓋了公寓＝自己那戶在 2 樓,走出來回到樓裡那扇門前;還沒蓋才是直接走回城市
             exit: floors > 0 ? { panel: 'apartment-back', floor: HOME_FLOOR, unitId: HOME_ID } : { to: 'city', spawn: CITY_SPAWN },
             lift: true, liftFloor: Math.max(1, floors),   // 自己家裡看得到那根柱子
         };
@@ -295,20 +295,21 @@
         return _enter(null, info);
     }
     // 走進城市裡自己那棟房子的門（lobby_stage 的 panel 型門發的事件；大廳地點「我的家」也發這個）
-    // 🏢 蓋了公寓就先進一樓大廳（11-23：一樓是大廳，搭電梯到二樓以上才是房間），搭電梯上樓才是走廊；還沒蓋＝那棟就是自己家,直接進。
+    // 🏢 蓋了公寓就先進這棟（剖面三層同一張畫面，人站在 1 樓大門內），搭電梯換樓層；還沒蓋＝那棟就是自己家,直接進。
     win.addEventListener('lstage-open-myhome', function () {
         (async function () {
             let floors = 0;
             try { const LL = _LL(); if (LL) floors = ((await LL.getState()).floors) || 0; }
             catch (e) { console.warn('[LandlordRoom] 讀樓層失敗,當作還沒蓋公寓', e); }
-            if (floors > 0) openLobby();
+            if (floors > 0) await openStack(0);
             else await openHome();
         })().catch(function (e) { console.warn('[LandlordRoom] 進自己那棟失敗', e); });
     });
 
-    // ── 🏢 公寓大樓：一樓大廳＋樓上一層一條走廊（11-23 換成 Vproject 畫的 SVG，場景在 lobby_stage.js 的 aptlobby／aptcorr）──
+    // ── 🏢 公寓大樓：剖面三層疊在同一張畫面（12-15 起，場景在 lobby_stage.js 的 aptstack；取代一樓大廳＋每層一條走廊）──
     //   房東這邊的「第 1 層」＝這棟的 2 樓（一樓是大廳）：畫面上寫樓層一律走 _bldg。
-    //   走廊每層同一張圖、三扇門：最左木門＝你家（只在 2 樓，其他樓那扇鎖著）、兩扇藍門＝那層的 A、B 兩戶。
+    //   畫面最多畫到 3 樓（房東第 1、2 層）；蓋到 4 樓以上的資料照留，那幾層的房間從房產手帳進。
+    //   每層三扇門：自住那層最左是自家木門、其他樓換鄰居門；有人住的門亮、空房的門暗。
     const CITY_SPAWN = { x: 364, y: 892 };   // 從樓裡出來站的位置＝自家門口外
     // 🕹 走廊裡那根控制錨點：加蓋樓層／換樓層都走它（先借城市的信標素材頂著）
     const CDN = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/';
@@ -355,56 +356,76 @@
         if (typeof stage.isOn === 'function' && !stage.isOn()) { _sorry(null, '舞台目前是關的，先按大廳右上的手把圖示把它打開就能走進公寓。'); return null; }
         return stage;
     }
-    // 一樓大廳（fromLift＝搭電梯下來，站電梯門口；不然是從前面樓梯走進來）
-    function openLobby(fromLift) {
-        const stage = _stageReady();
-        if (!stage) return;
-        _ctx = null;
-        stage.enterApt('aptlobby', { fromLift: !!fromLift });
-        try { if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome(); } catch (e) {}
+    const STACK_MAX = 2;   // 剖面最多畫房東的前兩層（＝2、3 樓）
+    // 某一層的三扇門：門通到哪一戶、門牌、用哪張門（floor＝房東的第幾層）
+    function _floorSlots(floor, units) {
+        const F = _bldg(floor);
+        // 門牌＝樓層＋戶別（2 樓的 a 戶 → 2A）；名字太長會擠爆，截短
+        const slotOf = function (u) {
+            return u ? { panel: 'apartment', unitId: u.id, plate: F + String.fromCharCode(65 + (u.slot || 0)), sub: u.tenantName ? String(u.tenantName).slice(0, 6) : '空房',
+                         art: u.tenantName ? 'neighbor-occupied' : 'neighbor-empty' }
+                : { panel: 'apartment-locked', plate: '', sub: '', art: 'neighbor-empty' };
+        };
+        const bySlot = function (k) { return units.find(function (u) { return (u.slot || 0) === k; }) || null; };
+        // 三扇門（左、中、右）：自住那層＝自家（木門）＋A、B；其他樓三扇都是鄰居門＝A、B、C
+        const mine = floor === HOME_FLOOR;
+        const doorSlot = mine ? { a: 0, b: 1 } : { home: 0, a: 1, b: 2 };   // 那扇門＝第幾戶
+        return {
+            doorSlot: doorSlot,
+            slots: {
+                home: mine ? { panel: 'apartment', unitId: HOME_ID, plate: '我家', sub: '', art: 'home-occupied' } : slotOf(bySlot(0)),
+                a: slotOf(bySlot(doorSlot.a)),
+                b: slotOf(bySlot(doorSlot.b)),
+            },
+        };
     }
-    // 樓上走廊（floor＝房東的第幾層；fromUnit＝從哪一戶走出來，就站那扇門前）
-    async function openCorridor(floor, fromUnit) {
+    // 走進這棟（floor＝人在房東的第幾層，0＝1 樓大廳）：
+    //   opts.fromUnit＝從哪一戶走出來，就站那扇門前；opts.fromLift＝搭電梯過來，站那層電梯前；都沒有＝從大門走進來
+    //   畫不出來的樓層（4 樓以上）一律落在 1 樓電梯前。
+    async function openStack(floor, opts) {
+        opts = opts || {};
         const LL = _LL();
         if (!LL) { _sorry(null, '房間功能還沒載入完，稍等一下再試。'); return; }
         const stage = _stageReady();
         if (!stage) return;
-        let units = [];
-        try {
-            const state = await LL.getState();
-            units = (state.units || []).filter(function (u) { return (u.floor || 1) === floor; });
-        } catch (e) { console.warn('[LandlordRoom] 讀樓層失敗', e); _sorry(null, '這一層暫時上不去。'); return; }
-        const F = _bldg(floor);
-        // 門牌＝樓層＋戶別（2 樓的 a 戶 → 2A）；名字太長會擠爆，截短
-        const slotOf = function (u) {
-            return u ? { panel: 'apartment', unitId: u.id, plate: F + String.fromCharCode(65 + (u.slot || 0)), sub: u.tenantName ? String(u.tenantName).slice(0, 6) : '空房' }
-                : { panel: 'apartment-locked', plate: '', sub: '' };
-        };
-        const bySlot = function (k) { return units.find(function (u) { return (u.slot || 0) === k; }) || null; };
-        // 三扇門（電梯旁那扇、中間、右邊）：自住那層＝自家（木門）＋A、B；其他樓三扇都是藍門＝A、B、C（11-23：只有主角自家是紅門，其他預設藍門）
-        const mine = floor === HOME_FLOOR;
-        const doorSlot = mine ? { a: 0, b: 1 } : { home: 0, a: 1, b: 2 };   // 那扇門＝第幾戶
-        const slots = {
-            home: mine ? { panel: 'apartment', unitId: HOME_ID, plate: '我家', sub: '' } : slotOf(bySlot(0)),
-            a: slotOf(bySlot(doorSlot.a)),
-            b: slotOf(bySlot(doorSlot.b)),
-        };
+        let state;
+        try { state = await LL.getState(); }
+        catch (e) { console.warn('[LandlordRoom] 讀樓層失敗', e); _sorry(null, '這棟樓的資料暫時讀不到，再走過來一次。'); return; }
+        const shown = Math.min(state.floors || 0, STACK_MAX);
+        const all = state.units || [];
+        const levels = [];
         let spawnSlot = null;
-        if (fromUnit === HOME_ID) spawnSlot = 'home';
-        else if (fromUnit) {
-            const u = units.find(function (x) { return x.id === fromUnit; });
-            if (u) spawnSlot = Object.keys(doorSlot).find(function (k) { return doorSlot[k] === (u.slot || 0); }) || null;
+        for (let f = 1; f <= shown; f++) {
+            const units = all.filter(function (u) { return (u.floor || 1) === f; });
+            const fs = _floorSlots(f, units);
+            levels.push({ slots: fs.slots });
+            if (f === floor && opts.fromUnit) {
+                if (opts.fromUnit === HOME_ID && f === HOME_FLOOR) spawnSlot = 'home';
+                else {
+                    const u = units.find(function (x) { return x.id === opts.fromUnit; });
+                    if (u) spawnSlot = Object.keys(fs.doorSlot).find(function (k) { return fs.doorSlot[k] === (u.slot || 0); }) || null;
+                }
+            }
         }
-        _ctx = null;   // 走廊不是「站在某一間房裡」，布置那套不能作用
-        stage.enterApt('aptcorr', {
-            floor: floor, slots: slots, spawnSlot: spawnSlot, homeDoor: mine,   // homeDoor：第一扇是不是自家的木門（不是就換藍門）
-            // 🚨 樓層要寫在 badge（左上角那條）：name 是對話框的名字標籤，走廊沒有對話對象＝看不到
-            header: { name: F + '樓', badge: '公寓 ' + F + '樓', ph: '走到門口進各戶，點電梯換樓層、加蓋或回 1 樓…' },
-        });
+        let at = floor || 0, fromLift = !!opts.fromLift;
+        if (at > shown) { at = 0; fromLift = true; }   // 4 樓以上那幾戶走出來：回 1 樓電梯前
+        if (opts.fromUnit && !spawnSlot) fromLift = true;
+        _ctx = null;   // 樓裡不是「站在某一間房裡」，布置那套不能作用
+        stage.enterApt('aptstack', { levels: levels, at: at, spawnSlot: spawnSlot, fromLift: fromLift });
         try { if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome(); } catch (e) {}
     }
+    // 舊名字照樣能叫（別的地方、舊測試）
+    function openLobby(fromLift) { return openStack(0, { fromLift: !!fromLift }); }
+    function openCorridor(floor, fromUnit) { return openStack(floor || 1, fromUnit ? { fromUnit: fromUnit } : { fromLift: true }); }
+    // 換到某一層：已經在樓裡就直接搭過去（不重掛、大廳的人不重刷）；從自己家那根柱子來的才整棟重進
+    function _goFloor(i) {
+        const stage = _STAGE();
+        const S = stage && stage._S;
+        if (S && S.scene === 'aptstack' && typeof stage.aptGoFloor === 'function' && stage.aptGoFloor(i)) return Promise.resolve();
+        return openStack(i, { fromLift: true });
+    }
 
-    // 🕹 搭電梯（一樓大廳、樓上走廊都有）／自己家裡那根控制柱：加蓋一層、換到其他樓層
+    // 🕹 搭電梯（每層都有）／自己家裡那根控制柱：加蓋一層、換到其他樓層
     async function _openLift(floor) {
         // 🚨 樣式一定要在這裡補注入：走「城市→走廊→柱子」一路過來的人從沒進過任何房間，
         //   _injectStyle 只掛在進房那條路上＝.llr-sheet 沒有樣式，面板掛了也是透明的一片
@@ -450,22 +471,26 @@
         if (!sheet.isConnected) return;   // 讀的時候玩家已經換場了，別再往一個被丟掉的面板填東西
 
         const cfg = LL._cfg || {};
-        const maxFloors = cfg.maxFloors || 4, perFloor = (cfg.unitsPerFloor || 2) + 1, price = cfg.floorPrice || 600;   // 加蓋的都不是自住那層：一層 3 間
+        const maxFloors = Math.min(cfg.maxFloors || 4, STACK_MAX), perFloor = (cfg.unitsPerFloor || 2) + 1, price = cfg.floorPrice || 600;   // 加蓋的都不是自住那層：一層 3 間；畫面最多畫到 3 樓
         const floors = state.floors || 0;
+        // 在自己家裡那根柱子打開的：人不在這棟的哪一層，沒有「現在這層」
+        const inStack = !!(stage && stage._S && stage._S.scene === 'aptstack');
+        const now = inStack ? floor : -1;
+        const go = function (i) { close(); _goFloor(i).catch(function (err) { console.warn('[LandlordRoom] 換樓層失敗', err); }); };
 
         // 一樓大廳（floor 0＝人就在大廳）
-        const lob = _btn('fa-solid fa-door-open', '1樓 大廳', floor === 0 ? 'is-now' : '');
-        if (floor === 0) lob.disabled = true;
-        else lob.onclick = function () { close(); openLobby(true); };
+        const lob = _btn('fa-solid fa-door-open', '1樓 大廳', now === 0 ? 'is-now' : '');
+        if (now === 0) lob.disabled = true;
+        else lob.onclick = function () { go(0); };
         list.appendChild(lob);
-        for (let i = 1; i <= floors; i++) {
-            const b = _btn('fa-solid fa-building', _bldg(i) + '樓' + (i === HOME_FLOOR ? '（你家）' : ''), i === floor ? 'is-now' : '');
-            if (i === floor) b.disabled = true;
-            else b.onclick = function () { close(); openCorridor(i).catch(function (err) { console.warn('[LandlordRoom] 換樓層失敗', err); }); };
+        for (let i = 1; i <= Math.min(floors, STACK_MAX); i++) {
+            const b = _btn('fa-solid fa-building', _bldg(i) + '樓' + (i === HOME_FLOOR ? '（你家）' : ''), i === now ? 'is-now' : '');
+            if (i === now) b.disabled = true;
+            else b.onclick = (function (k) { return function () { go(k); }; })(i);
             list.appendChild(b);
         }
-        msg.textContent = floors >= maxFloors
-            ? ('已經蓋到 ' + _bldg(floors) + ' 樓，不能再往上了。')
+        msg.textContent = floors > STACK_MAX ? (_bldg(STACK_MAX + 1) + ' 樓以上的房間在房產手帳裡管理。')
+            : floors >= maxFloors ? ('已經蓋到 ' + _bldg(floors) + ' 樓，不能再往上了。')
             : ('再加一層，就多 ' + perFloor + ' 間可以出租。');
 
         const add = floors < maxFloors ? _btn('fa-solid fa-layer-group', '加蓋一層（' + price + '）', 'is-go') : null;
@@ -475,7 +500,7 @@
             let r;
             try { r = await LL.addFloor(); }
             catch (e) { console.warn('[LandlordRoom] 加蓋失敗', e); r = { ok: false, reason: 'save' }; }
-            if (r && r.ok) { close(); await openCorridor(r.floors); return; }   // 蓋好就直接上去看
+            if (r && r.ok) { close(); await openStack(r.floors, { fromLift: true }); return; }   // 蓋好就整棟重畫、直接站到新那層的電梯前
             msg.className = 'llr-msg is-bad';
             msg.textContent = r && r.reason === 'poor' ? ('還差 ' + r.short + ' 才蓋得起這一層。')
                 : r && r.reason === 'nohouse' ? '要先在城市裡有自己的房子。'
@@ -491,17 +516,17 @@
         _openLift(isFinite(f) ? f : 1).catch(function (err) { console.warn('[LandlordRoom] 開控制錨點失敗', err); });
     });
 
-    // 從某一戶走出來＝回到那層走廊、站在那扇門前（不是一路彈回城市）
+    // 從某一戶走出來＝回到這棟、站在那層那扇門前（不是一路彈回城市）
     win.addEventListener('lstage-open-apartment-back', function (e) {
         const door = (e && e.detail && e.detail.door) || null;
-        openCorridor((door && door.floor) || 1, door && door.unitId).catch(function (err) { console.warn('[LandlordRoom] 回走廊失敗', err); });
+        openStack((door && door.floor) || 1, { fromUnit: door && door.unitId }).catch(function (err) { console.warn('[LandlordRoom] 回這棟失敗', err); });
     });
     // 3 樓以上最左那扇木門：你家只在 2 樓
     win.addEventListener('lstage-open-apartment-locked', function () {
         _sorry(null, '這扇門鎖著。你家在 ' + _bldg(HOME_FLOOR) + ' 樓。');
     });
 
-    // 走廊上的門：自己那戶走自宅那條，其他走出租戶那條
+    // 樓裡各戶的門：自己那戶走自宅那條，其他走出租戶那條
     win.addEventListener('lstage-open-apartment', function (e) {
         const door = (e && e.detail && e.detail.door) || null;
         if (!door || !door.unitId) return;
@@ -1734,7 +1759,7 @@
         return true;
     }
 
-    win.OS_LANDLORD_ROOM = { open, openHome, openCorridor, reenter, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
+    win.OS_LANDLORD_ROOM = { open, openHome, openStack, openLobby, openCorridor, reenter, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
     if (win !== window) { try { window.OS_LANDLORD_ROOM = win.OS_LANDLORD_ROOM; } catch (e) {} }
     console.log('[LandlordRoom] 房間（舞台版）已載入');
 })();

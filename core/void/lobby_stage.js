@@ -412,89 +412,17 @@
                   lit: true, litCls: 'lstage-obj-lit-violet' },
             ],
         },
-        // 🏢 公寓大樓（11-23 Vproject 畫的 SVG，交接單「物業大樓_SVG_20261123」；一樓是大廳，搭電梯到二樓以上才是房間）
-        //   兩間都是固定的圖；誰住哪、門通到哪、門牌寫什麼全交給 os_landlord_room.js（蓋了公寓才有這棟，走進自己那棟＝一樓大廳）。
-        //   座標從拆件包的 1586×992 等比縮到 1536×1024（上下各留約 32px，跟 <img> 裡 SVG 自己置中同一個算法），產生器在本機 tmp/farm_svg/apt_scene.py。
-        //   碰撞吃 boundary（地板＋前面樓梯口那塊）；沒有 cfgKey、擺設鈕藏起來：樓上走廊的門每層不一樣，存擺設會把門釘死。
+        // 🏢 公寓大樓＝剖面三層疊在同一張畫面（12-15 起取代「一樓大廳 aptlobby＋每層一條走廊 aptcorr」，長相照 SN 白板三層樓）。
+        //   畫面底部對齊往上疊：1F 大廳＋已蓋的住家層（最多畫到 3F），最上層頂端疊屋頂，上面空的是夜空。
+        //   底圖、門、可走帶、門和熱點全是 enterApt 照那棟現在蓋了幾層算出來寫進這裡（每次進樓都重算），素材在 repo 的 core/assets/apt_stack/。
         //   房東那邊的「第 1 層」＝這棟的 2 樓（一樓是大廳），畫面上的樓層一律 +1。
-        aptlobby: {
+        //   碰撞吃 bands（每層一條橫帶，三層各自分開、不能直接走到別層；換樓層只能搭電梯）。沒有 cfgKey、擺設鈕藏起來。
+        aptstack: {
             apt: true,
-            base: 'property_lobby_base_svg_v1.svg',
-            upper: 'property_lobby_front_svg_v1.svg',   // 前景矮牆、樓梯側擋板：蓋在家具和人物上面
-            layout: [
-                { file: 'property_lobby_obj_noticeboard_svg_v1.svg', x: 281, y: 203, w: 236, h: 115, s: 1, footH: 0, layer: 'back', noCollide: true },
-                { file: 'property_lobby_obj_mailboxes_svg_v1.svg', x: 253, y: 317, w: 291, h: 168, s: 1, footH: 0, layer: 'back', noCollide: true },
-                { file: 'property_lobby_obj_elevator_svg_v1.svg', x: 632, y: 182, w: 358, h: 353, s: 1, footH: 0, layer: 'back', noCollide: true },
-                { file: 'property_lobby_obj_entrance_mat_svg_v1.svg', x: 679, y: 688, w: 181, h: 46, s: 1, footH: 0, layer: 'floor', noCollide: true },
-                { file: 'property_lobby_obj_bench_svg_v1.svg', x: 1171, y: 445, w: 190, h: 171, s: 1, footH: 58 },
-                { file: 'property_lobby_obj_planter_svg_v1.svg', x: 1073, y: 332, w: 133, h: 207, s: 1, footH: 48 },
-                // 11-23 管理機台（手帳柱）拿掉了，改用信箱上的木板當入口：房產手帳改點信箱上面那塊公告板（hotspots 那顆）
-            ],
-            points: {
-                player: { x: 767, y: 743 },
-                arrive: { x: 767, y: 743 },   // 從前面樓梯走上來
-                boundary: [
-                    { x: 254, y: 529 }, { x: 1259, y: 529 }, { x: 1402, y: 682 }, { x: 876, y: 682 },
-                    { x: 876, y: 808 }, { x: 659, y: 808 }, { x: 659, y: 682 }, { x: 136, y: 682 },
-                ],
-                // 故事角色刷位、閒晃換位置只在這塊（地板、前牆線以內）：前面樓梯和地墊可以走，但不會有人站在那擋路
-                //   （11-23：禁區直接在這個位置生成，主角可以走，但別讓 NPC 站在那擋路）
-                npcZone: { x: 210, y: 545, w: 1110, h: 120 },
-                actorScale: 1.2,
-            },
-            liftSpot: { x: 806, y: 598 },   // 搭電梯下來站的地方（電梯門口）
-            walls: [],
-            doors: [
-                // 前面樓梯走下去＝出這棟（回自己那塊地門口）；🔒 廣場鎖上時回進這棟之前待的場景（過門判定那段）
-                { x: 678, y: 775, w: 179, h: 33, to: 'city', spawn: { x: 364, y: 892 } },
-                // 電梯門口：「這棟樓」面板（換樓層、加蓋；os_landlord_room.js 的 _openLift，floor 0＝人在一樓）
-                { x: 712, y: 531, w: 199, h: 33, panel: 'apartment-lift', floor: 0 },
-            ],
-            hotspots: [
-                { obj: 'lobby_obj_elevator', label: '搭電梯', icon: 'fa-elevator', open: 'aptLift', lit: true },
-                // 公告板掛在牆上、離地板遠（板子下緣 y 318，地板最裡面 529）：reach 放寬到站在信箱前面就搆得到
-                { obj: 'lobby_obj_noticeboard', label: '房產手帳', icon: 'fa-book', open: 'landlordBook', lit: true, reach: 175 },
-            ],
-        },
-        aptcorr: {
-            // 🛗 11-23 v2（走廊在紅門旁邊再拉長一個區塊、把電梯搬過來，只有一樓有前方樓梯，柱子退休；
-            //   拉長後視角跟書咖一樣：地圖是地圖、鏡頭是鏡頭）：
-            //   走廊往左多一格放電梯（用一樓大廳那座），樓上沒有前面的樓梯（前牆接成一整片），管理機台拿掉，換樓層、加蓋、下樓都點電梯。
-            //   圖比畫面寬（1963×992，mapW 1902），鏡頭照舊跟著人左右移。產生器：本機 tmp/farm_svg/corr_wide/room_wide.py（從 Vproject 的 room.py 抄來改，那邊不動）。
-            //   座標：原本那三扇門以右整排往右挪 366（多的那一格 378 × 縮放 0.969）。
-            apt: true,
-            mapW: 1902,
-            base: 'property_corridor_base_svg_v2.svg',
-            upper: 'property_corridor_front_svg_v2.svg',
-            layout: [
-                { file: 'property_lobby_obj_elevator_svg_v1.svg', x: 245, y: 215, w: 358, h: 353, s: 0.86, footH: 0, layer: 'back', noCollide: true },
-                { file: 'property_corridor_obj_door_home_svg_v2.svg', x: 627, y: 186, w: 264, h: 334, s: 1, footH: 0, layer: 'back', noCollide: true, homeDoor: true },   // 第一扇：自住那層是木門，其他樓換藍門（enterApt 照 opts.homeDoor 換；v2＝左框扶正）
-                { file: 'property_corridor_obj_door_1a_svg_v1.svg', x: 1003, y: 185, w: 263, h: 335, s: 1, footH: 0, layer: 'back', noCollide: true },
-                { file: 'property_corridor_obj_door_1b_svg_v1.svg', x: 1377, y: 185, w: 243, h: 335, s: 1, footH: 0, layer: 'back', noCollide: true },
-                { file: 'property_corridor_obj_planter_svg_v1.svg', x: 1527, y: 359, w: 115, h: 175, s: 1, footH: 48 },
-                { file: 'property_corridor_obj_bench_svg_v1.svg', x: 1600, y: 455, w: 154, h: 160, s: 1, footH: 58 },
-            ],
-            points: {
-                player: { x: 399, y: 590 },
-                arrive: { x: 399, y: 590 },   // 搭電梯上來：站在電梯門口
-                boundary: [ { x: 254, y: 529 }, { x: 1626, y: 529 }, { x: 1769, y: 683 }, { x: 136, y: 683 } ],
-                npcZone: { x: 210, y: 545, w: 1470, h: 120 },   // 故事角色站的範圍（同一樓大廳：地板上、前牆線以內）
-                actorScale: 1.2,
-            },
-            liftSpot: { x: 399, y: 590 },
-            // 三扇門的位置（觸發區貼門下緣、門牌框中心、從那戶走出來站哪）；通到哪由 enterApt 照那層填
-            slots: {
-                home: { x: 657, y: 529, w: 205, h: 33, plate: { x: 767, y: 259, w: 97 }, out: { x: 759, y: 589 } },
-                a:    { x: 1032, y: 529, w: 206, h: 33, plate: { x: 1135, y: 258, w: 97 }, out: { x: 1135, y: 589 } },
-                b:    { x: 1403, y: 529, w: 192, h: 33, plate: { x: 1493, y: 258, w: 97 }, out: { x: 1499, y: 589 } },
-            },
-            // 電梯門口：「這棟樓」面板（換樓層、加蓋、回 1 樓）；floor 由 enterApt 照那層填
-            liftDoor: { x: 300, y: 529, w: 198, h: 33, panel: 'apartment-lift' },
-            walls: [],
-            doors: [],
-            hotspots: [
-                { obj: 'lobby_obj_elevator', label: '搭電梯', icon: 'fa-elevator', open: 'aptLift', lit: true },
-            ],
+            stack: true,
+            base: '',
+            layout: [], walls: [], doors: [], hotspots: [], bands: [],
+            points: { player: { x: 1081, y: 984 }, arrive: { x: 1081, y: 984 }, actorScale: 0.713 },
         },
         room: {   // 🏠 房間：底圖與碰撞遮罩不是素材，是「進門當下」餵進來的（見 enterRoom）
             //   房間圖＝生成的那張、可走區＝房間地板多邊形轉的白遮罩，所以每一間都不一樣、也不吃 CDN 素材。
@@ -813,7 +741,7 @@
         //    🚨 先套完存檔座標再濾：存檔的門照「整份門清單」的序號存。以前濾完才套，大廳鎖著時存的
         //       [交易所門] 在解鎖後會套到第 0 扇（通往廣場那扇）上，兩扇門座標錯位。
         const allDoors = (SC.doors || []).map((d, i) => Object.assign({}, d, { _i: i }));
-        const _doorGated = d => d.to === 'city' && S.scene !== 'room' && S.scene !== 'tarot' && S.scene !== 'workshop' && S.scene !== 'aptlobby';   // 廣場上鎖時會被濾掉的那種
+        const _doorGated = d => d.to === 'city' && S.scene !== 'room' && S.scene !== 'tarot' && S.scene !== 'workshop' && S.scene !== 'aptstack';   // 廣場上鎖時會被濾掉的那種
         const _doorOff = d => _doorGated(d) && _cityLocked();
         let baseOverride = null, maskOverride = null;
         try {
@@ -894,9 +822,10 @@
         tarotFrom: '',              // 進占卜小屋之前待的場景（同上：小屋的門對外是廣場，鎖上時得回得去）
         workshopFrom: '',           // 進帽匠工坊之前待的場景（同上）
         aptFrom: '',                // 進公寓大樓之前待的場景（同上；enterApt 記）
-        aptHeader: null,            // 樓上走廊的抬頭（幾樓，enterApt 給）
+        aptHeader: null,            // 公寓的抬頭（現在在幾樓，enterApt／aptGoFloor 給）
         aptFloor: 0,                // 人在這棟的第幾層（房東那邊的算法：0＝一樓大廳）
-        aptPlates: null,            // 樓上走廊的門牌（enterApt 給）
+        aptPlates: null,            // 公寓各層的門牌（enterApt 給）
+        aptStack: null,             // 公寓疊幾層、每扇門用哪張圖（enterApt 給，_mountAptStack 畫）
         doorCd: 0,                  // 過門冷卻（防止落地瞬間又觸發）
         doorArm: false,             // 門武裝狀態：落地後走出門區一次才重新啟動
         transitioning: false,
@@ -1101,6 +1030,7 @@
     function _wallAt(x, y) {
         const SC = SCENES[S.scene];
         if (SC && SC.grid) return _gridBlocked(SC.grid, x, y);        // 🟦 格子碰撞（寫死、永不載入失敗）
+        if (SC && SC.bands && SC.bands.length) return !SC.bands.some(b => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1);   // 🏢 公寓剖面：每層一條橫帶，帶外＝牆
         if (SC && SC.mask && !(S.mask && S.mask.ok)) return !S.maskFailed;   // 遮罩載入中→空窗期全擋防穿牆
         if (S.mask && S.mask.ok) {
             const mi = ((Math.round(y) * MAP_W) + Math.round(x)) * 4;
@@ -1532,7 +1462,7 @@
             hideDialog();   // 點空地=收起跟瀅瀅的對話框
             const r = S.world.getBoundingClientRect();
             const k = _viewScale();   // 鏡頭停著放大時（camHold）點地板也要換算回地圖座標
-            S.player.dest = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+            S.player.dest = _bandClamp({ x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k });
         });
         // 🔍 擺設模式滾輪縮放：放大精細擺家具、縮小看全景。掛在 S.root（祖層）→滑到物件上也收得到；unmount 移除防累積。
         S.onWheel = (e) => {
@@ -2171,13 +2101,12 @@
         city:    { name: '街區',   badge: '視差城市', ph: '在街區走走、點路人聊聊，或走進書咖／純白大廳...' },
         exchange:{ name: '白兔先生', badge: '交易所', ph: '走近白兔先生，兌換屬於你的一席之地...' },
         tarot:   { name: '紫薇老師', badge: '記憶吧檯', ph: '和紫薇老師聊聊，或點吧檯入座...' },
-        aptlobby:{ name: '1樓', badge: '公寓 1樓大廳', ph: '走到電梯上樓，點信箱上面的公告板看房產手帳，或從前面樓梯走出去...' },
         workshop:{ name: '帽匠',   badge: '奇想工坊', ph: '和帽匠聊聊，或點中央的造物儀開始做東西...' },
     };
     function _applySceneHeader() {
         // 房間：抬頭跟著是誰的房間走（進門時給），不是固定文案
         const H = (SCENES[S.scene] && SCENES[S.scene].dynamic && S.dyn && S.dyn.header)
-            || (S.scene === 'aptcorr' && S.aptHeader)
+            || (S.scene === 'aptstack' && S.aptHeader)
             || SCENE_HEADER[S.scene] || SCENE_HEADER.cafe;
         const tagSpan = document.querySelector('#iris-name-tag span');
         if (tagSpan) tagSpan.textContent = H.name;
@@ -2451,7 +2380,7 @@
                             goScene(S.tarotFrom || 'hall');
                         } else if (door.to === 'city' && _cityLocked() && S.scene === 'workshop') {
                             goScene(S.workshopFrom || 'hall');   // 🔒 同上：走出帽匠工坊
-                        } else if (door.to === 'city' && _cityLocked() && S.scene === 'aptlobby') {
+                        } else if (door.to === 'city' && _cityLocked() && S.scene === 'aptstack') {
                             goScene(S.aptFrom || 'hall');   // 🔒 同上：走出公寓大樓
                         } else goScene(door.to, door.spawn);
                     }
@@ -2469,7 +2398,7 @@
     //    不能靠各自記旗標——用快轉地圖跳離 404 時舊寫法不會通知,皮就黏在身上(2026-08-18 回報)。
     // 🎨 對話框的顏色跟立繪版同一張色票（lobby.css「顏色跟著地點走」）：在 .lobby-left 掛 data-lbh＝哪個地點的色。
     //   公寓、房間算「我的家」那組；廣場和沒列到的用大廳的藍
-    const LBH_OF = { aptlobby: 'myhome', aptcorr: 'myhome', room: 'myhome' };
+    const LBH_OF = { aptstack: 'myhome', room: 'myhome' };
     function _emitScene() {
         const L = document.querySelector('.lobby-left');
         if (L && S.scene) L.dataset.lbh = LBH_OF[S.scene] || S.scene;
@@ -2588,12 +2517,12 @@
         //    退回「進這間房之前待的那個場景」——從書咖快轉進家、走出來就回書咖。
         if (_cityLocked() && ex.to === 'city' && !ex.panel) ex = { to: S.roomFrom || 'cafe' };
         // 觸發區貼著地板最下緣那一條，不往房間裡面吃
-        // 出口也可以是 panel 型：公寓裡走出一戶＝回到那層走廊，而不是一路彈回城市
+        // 出口也可以是 panel 型：公寓裡走出一戶＝回到樓裡那扇門前，而不是一路彈回城市
         SCENES.room.doors = [{
             x: Math.round(px - dw / 2), y: Math.round(maxY - dh), w: dw, h: dh,
             to: ex.to, spawn: ex.spawn, panel: ex.panel, floor: ex.floor, unitId: ex.unitId,
         }];
-        // 🚪 房間自己帶的門（公寓走廊：一條走廊上好幾扇門，各自通到一戶）。
+        // 🚪 房間自己帶的門（像自己家裡那根加蓋樓層的柱子）。
         //    座標跟 floorStage 同一個系（舞台座標），沒給大小就沿用出口門那組。
         if (Array.isArray(dyn.doors)) {
             dyn.doors.forEach(dr => {
@@ -2613,45 +2542,143 @@
     }
 
     // ── 🏢 走進公寓大樓（os_landlord_room.js 叫）──
-    //   scene：'aptlobby'（一樓大廳）或 'aptcorr'（樓上走廊）
-    //   opts：{ floor（房東算法的第幾層，大廳 0）, header:{name,badge,ph}, slots:{ home|a|b: { panel, unitId, plate, sub } }（只給走廊）,
-    //          spawnSlot（從哪一戶走出來就站那扇門前）, fromLift（大廳：搭電梯下來站電梯門口） }
-    //   走廊每層同一張圖，門通到哪、門牌由那邊照那層給；電梯門口那扇固定在 SCENES.aptcorr.liftDoor（11-23 起樓上沒有樓梯）。
+    //   剖面三層疊在同一張畫面：底部對齊往上疊 1F 大廳＋住家層（最多 3F），最上層頂端疊屋頂，上面空的是夜空。
+    //   素材每層 1536×340、各自的座標系；第 b 層（1＝大廳）的頂邊在 MAP_H − b×340。座標照 Vproject APARTMENT_STACK_LAB/v2 的 layout.json。
+    //   opts：{ levels:[ 房東第 1 層, 第 2 層 ]（每層 { slots:{ home|a|b: { panel, unitId, plate, sub, art } } }，art＝門用哪張：home-occupied／neighbor-occupied／neighbor-empty…）,
+    //          at（人在房東的第幾層，大廳 0）, spawnSlot（從哪一戶走出來就站那扇門前）, fromLift（搭電梯過來站電梯門口） }
+    const APT_DIR = (window.AURELIA_EXT_BASE || './scripts/extensions/third-party/my-tavern-extension') + '/core/assets/apt_stack/';
+    const APT = {
+        H: 340, FEET: [262, 312], X: [47, 1489], OUT: 300,   // OUT＝走出門、搭電梯過來時腳站的高度（在觸發區外面，不會一落地又觸發）
+        lift: [606, 44, 192, 207], rlift: [1308, 44, 192, 207], entrance: [989, 50, 184, 205], counter: [1188, 168, 300, 108],
+        door: { home: { o: [303, 45], hit: [307, 49, 176, 202], lab: [523, 137] },
+                a:    { o: [676, 45], hit: [680, 49, 176, 202], lab: [896, 137] },
+                b:    { o: [1049, 45], hit: [1053, 49, 176, 202], lab: [1269, 137] } },
+        ART: { 'home-occupied': 1, 'home-empty': 1, 'neighbor-occupied': 1, 'neighbor-empty': 1 },
+    };
+    // 夜空：只是一張漸層，給 .lstage-map 當底（住家層蓋不到的上半）
+    const APT_SKY = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 1536 1024">' +
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1230"/><stop offset=".6" stop-color="#1a2a5c"/><stop offset="1" stop-color="#2c3f78"/></linearGradient></defs>' +
+        '<rect width="1536" height="1024" fill="url(#g)"/></svg>');
+    const _aptTop = b => MAP_H - b * APT.H;   // 第 b 層（1＝大廳）頂邊的 y
+    function _aptHeaderOf(at) {
+        const F = (at || 0) + 1;
+        return at ? { name: F + '樓', badge: '公寓 ' + F + '樓', ph: '走到門口進各戶，走到電梯換樓層、加蓋…' }
+            : { name: '1樓', badge: '公寓 1樓大廳', ph: '走到電梯上樓，點管理櫃台看房產手帳，或從玻璃大門走出去…' };
+    }
+    // 腳站哪：某層的電梯門口、某扇門前、一樓大門內
+    function _aptSpot(at, kind) {
+        const top = _aptTop(at + 1), y = top + APT.OUT;
+        if (kind === 'lift') { const r = at ? APT.rlift : APT.lift; return { x: r[0] + r[2] / 2, y }; }
+        if (kind === 'entrance') return { x: APT.entrance[0] + APT.entrance[2] / 2, y };
+        const g = APT.door[kind];
+        return g ? { x: g.hit[0] + g.hit[2] / 2, y } : { x: 768, y };
+    }
     function enterApt(scene, opts) {
         const SC = SCENES[scene];
-        if (!SC || !SC.apt) return false;
+        if (!SC || !SC.stack) return false;
         opts = opts || {};
-        if (scene === 'aptcorr') {
-            const doors = [Object.assign({}, SC.liftDoor, { floor: opts.floor || 1 })], plates = [];   // 樓上沒有樓梯：電梯門口開「這棟樓」
-            Object.keys(SC.slots).forEach(k => {
-                const g = SC.slots[k], t = (opts.slots || {})[k];
+        const levels = (Array.isArray(opts.levels) ? opts.levels : []).slice(0, 2);   // 最多畫到 3F
+        const n = 1 + levels.length;
+        const bands = [], doors = [], hotspots = [], plates = [], parts = [];
+        // 觸發區貼著牆腳那一條；可走帶的 y0 多扣腳印高，腳才走得到 FEET[0]
+        const trig = (top, r, extra) => Object.assign({ x: r[0] + 12, y: top + APT.FEET[0] - 4, w: r[2] - 24, h: 18 }, extra);   // 腳 262～276：只有貼著牆走才踩得到，沿走廊斜著走過去不會誤進
+        for (let b = 1; b <= n; b++) {
+            const top = _aptTop(b), at = b - 1;
+            bands.push({ x0: APT.X[0], x1: APT.X[1], y0: top + APT.FEET[0] - FOOT_H, y1: top + APT.FEET[1], floor: at });
+            const lr = b === 1 ? APT.lift : APT.rlift;
+            doors.push(trig(top, lr, { panel: 'apartment-lift', floor: at }));
+            hotspots.push({ x: lr[0], y: top + lr[1], w: lr[2], h: lr[3], label: '搭電梯', icon: 'fa-elevator', open: 'aptLift' });
+            if (b === 1) {
+                // 玻璃大門＝出去回城市（🔒 廣場鎖上時過門判定改回進這棟之前待的場景）
+                doors.push(trig(top, APT.entrance, { to: 'city', spawn: { x: 364, y: 892 } }));
+                const c = APT.counter;
+                hotspots.push({ x: c[0], y: top + c[1], w: c[2], h: c[3], label: '房產手帳', icon: 'fa-book', open: 'landlordBook' });
+                continue;
+            }
+            const slots = (levels[at - 1] && levels[at - 1].slots) || {};
+            ['home', 'a', 'b'].forEach(k => {
+                const g = APT.door[k], t = slots[k];
                 if (!t) return;
-                doors.push({ x: g.x, y: g.y, w: g.w, h: g.h, panel: t.panel, unitId: t.unitId, floor: opts.floor });
-                if (t.plate) plates.push({ x: g.plate.x, y: g.plate.y, w: g.plate.w, text: String(t.plate), sub: t.sub ? String(t.sub) : '' });
+                parts.push({ art: APT.ART[t.art] ? t.art : 'neighbor-empty', x: g.o[0], y: top + g.o[1] });
+                doors.push(trig(top, g.hit, { panel: t.panel, unitId: t.unitId, floor: at }));
+                if (t.plate) plates.push({ x: g.lab[0], y: top + g.lab[1], text: String(t.plate), sub: t.sub ? String(t.sub) : '' });
             });
-            SC.doors = doors;
-            S.aptPlates = plates;
-            const hd = SC.layout.find(o => o.homeDoor);
-            if (hd) hd.file = opts.homeDoor === false ? 'property_corridor_obj_door_1a_svg_v1.svg' : 'property_corridor_obj_door_home_svg_v2.svg';
-            S.aptHeader = opts.header || null;
         }
-        S.aptFloor = scene === 'aptcorr' ? (opts.floor || 1) : 0;
-        let spawn = null;
-        if (opts.spawnSlot && SC.slots && SC.slots[opts.spawnSlot]) spawn = Object.assign({}, SC.slots[opts.spawnSlot].out);
-        else if (opts.fromLift && SC.liftSpot) spawn = Object.assign({}, SC.liftSpot);
-        if (['aptlobby', 'aptcorr', 'room'].indexOf(S.scene) < 0) S.aptFrom = S.scene;   // 記住從哪進這棟的（廣場鎖上時出口要用）
+        const at = Math.max(0, Math.min(n - 1, opts.at || 0));
+        let spawn;
+        if (opts.spawnSlot && APT.door[opts.spawnSlot] && at > 0) spawn = _aptSpot(at, opts.spawnSlot);
+        else if (opts.fromLift) spawn = _aptSpot(at, 'lift');
+        else spawn = _aptSpot(0, 'entrance');
+        const t1 = _aptTop(1);
+        SC.bands = bands; SC.doors = doors; SC.hotspots = hotspots;
+        SC.points = {
+            player: Object.assign({}, spawn), arrive: Object.assign({}, spawn), actorScale: 0.713,
+            npcZone: { x: 150, y: t1 + APT.FEET[0] + 6, w: 1000, h: 40 },   // 故事角色只刷在 1F 大廳那條地板上
+        };
+        S.aptStack = { n, parts };
+        S.aptPlates = plates;
+        S.aptFloor = at;
+        S.aptHeader = _aptHeaderOf(at);
+        if (['aptstack', 'room'].indexOf(S.scene) < 0) S.aptFrom = S.scene;   // 記住從哪進這棟的（廣場鎖上時出口要用）
         if (S.active) goScene(scene, spawn, 'arrive');
-        else { S.scene = scene; S.spawnOverride = spawn || 'arrive'; tryMount(); }
+        else { S.scene = scene; S.spawnOverride = spawn; tryMount(); }
         return true;
     }
-    // 樓上走廊的門牌：疊在門上那塊銅牌的位置；誰住裡面寫在牌子下面（名字是 AI 定調來的，一律轉義）
-    function _mountAptPlates() {
-        if (S.scene !== 'aptcorr' || !Array.isArray(S.aptPlates) || !S.world) return;
+    // 已經在樓裡：搭電梯換到某層（房東算法，0＝大廳），人站那層電梯前；跟著走的人一起過去。不重掛場景＝大廳裡的故事角色不會重刷
+    function aptGoFloor(at) {
+        const SC = SCENES[S.scene];
+        if (!SC || !SC.stack || !S.player || !S.aptStack || at < 0 || at >= S.aptStack.n || S.transitioning) return false;
+        S.transitioning = true;
+        const left = document.querySelector('.lobby-left');
+        const fade = document.createElement('div');
+        fade.className = 'lstage-fade';
+        (left || S.root).appendChild(fade);
+        requestAnimationFrame(() => fade.classList.add('on'));
+        setTimeout(() => {
+            const sp = _aptSpot(at, 'lift');
+            S.player.x = sp.x; S.player.y = sp.y; S.player.dest = null;
+            placeActor(S.player);
+            (S.followers || []).forEach((f, i) => { f.x = sp.x - 50 * (i + 1); f.y = sp.y; f.dest = null; placeActor(f); });
+            S.aptFloor = at;
+            S.aptHeader = _aptHeaderOf(at);
+            _applySceneHeader();
+            S.doorArm = false; S.doorCd = performance.now() + 900;
+            applyCamera();
+            S.transitioning = false;
+            fade.classList.remove('on');
+            setTimeout(() => fade.remove(), 400);
+        }, 320);
+        return true;
+    }
+    // 點地板走過去：剖面裡只能在自己這層走，點到別層就照那個左右位置在這層走過去（不然會頂在帶子邊上推不動）
+    function _bandClamp(p) {
+        const SC = SCENES[S.scene];
+        if (!SC || !SC.bands || !SC.bands.length || !S.player) return p;
+        const b = SC.bands.find(B => S.player.y >= B.y0 && S.player.y <= B.y1) || SC.bands[0];
+        const hw = (S.player.hw || 24) + 2;
+        return { x: Math.max(b.x0 + hw, Math.min(b.x1 - hw, p.x)), y: Math.max(b.y0 + FOOT_H + 1, Math.min(b.y1 - 1, p.y)) };
+    }
+    // 畫這棟：每層底圖、屋頂、各戶的門、門牌。全是不會動的 <img>／字，掛一次就好（每格不重畫）
+    function _mountAptStack() {
+        if (!SCENES[S.scene] || !SCENES[S.scene].stack || !S.aptStack || !S.world) return;
         const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        S.aptPlates.forEach(p => {
+        const add = (file, x, y, w, h) => {
+            const im = document.createElement('img');
+            im.className = 'lstage-apt-layer';
+            im.decoding = 'async';
+            im.width = w; im.height = h;
+            im.style.left = x + 'px'; im.style.top = y + 'px';
+            im.src = APT_DIR + file;
+            S.world.appendChild(im);
+        };
+        const n = S.aptStack.n;
+        for (let b = 1; b <= n; b++) add('apt_floor' + b + '_v1.svg', 0, _aptTop(b), 1536, APT.H);
+        add('apt_roof_v1.svg', 0, _aptTop(n), 1536, 48);
+        S.aptStack.parts.forEach(p => add('apt_door_' + p.art.replace('-', '_') + '_v1.svg', p.x, p.y, 256, 208));
+        (S.aptPlates || []).forEach(p => {
             const el = document.createElement('div');
             el.className = 'lstage-apt-plate';
-            el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.width = p.w + 'px';
+            el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
             el.innerHTML = '<b>' + esc(p.text) + '</b>' + (p.sub ? '<small>' + esc(p.sub) + '</small>' : '');
             S.world.appendChild(el);
         });
@@ -3134,7 +3161,7 @@
         const root = document.createElement('div');
         root.className = 'lstage-root';
         root.innerHTML = '<div class="lstage-world">' +
-            '<img class="lstage-map" src="' + (SCENES[S.scene].dynamic ? ((S.dyn && S.dyn.base) || '') : (CDN + _sceneBase(SCENES[S.scene]))) + '" width="' + MAP_W + '" height="' + MAP_H + '">' +
+            '<img class="lstage-map" src="' + (SCENES[S.scene].dynamic ? ((S.dyn && S.dyn.base) || '') : SCENES[S.scene].stack ? APT_SKY : (CDN + _sceneBase(SCENES[S.scene]))) + '" width="' + MAP_W + '" height="' + MAP_H + '">' +
             '<div class="lstage-click"></div></div>' +
             '<button class="lstage-set-btn" title="設置"><i class="fa-solid fa-gear"></i></button>' +
             '<button class="lstage-edit-btn" title="擺設模式"><i class="fa-solid fa-pen-ruler"></i></button>' +
@@ -3199,7 +3226,7 @@
         else editBtn.addEventListener('click', () => window.LobbyEditor?.toggle());   // 🖊 擺設模式（實作在 lobby_editor.js）
         // 🗺️ 靜態點擊地圖：畫建築點擊區（點了白光過場進室內），跳過所有走路系統
         _mountHotspots(isStatic);
-        _mountAptPlates();
+        _mountAptStack();
         if (isStatic) {
             _applySceneHeader();
             fitCamera();
@@ -3225,8 +3252,8 @@
         worldgate:   () => _openPanelFromObject('alice'),   // 純白大廳中央的核心
         cafeCounter: () => _openPanelFromObject('ying'),
         exchange:    () => _openPanelFromObject('rabbit'),
-        landlordBook: () => { try { window.OS_LANDLORD_BOOK?.open?.(); } catch (e) { console.warn('[LobbyStage] 房產手帳開不了', e); } },   // 🏢 公寓一樓信箱上面的公告板
-        aptLift:     () => window.dispatchEvent(new CustomEvent('lstage-open-apartment-lift', { detail: { door: { floor: S.aptFloor || 0 } } })),   // 🏢 一樓、樓上的電梯：這棟樓
+        landlordBook: () => { try { window.OS_LANDLORD_BOOK?.open?.(); } catch (e) { console.warn('[LobbyStage] 房產手帳開不了', e); } },   // 🏢 公寓一樓的管理櫃台
+        aptLift:     () => window.dispatchEvent(new CustomEvent('lstage-open-apartment-lift', { detail: { door: { floor: S.aptFloor || 0 } } })),   // 🏢 每層的電梯：這棟樓
         chaos:       () => _openPanelFromObject('cheshire'),   // 404 房的大電腦＝混沌片場（11-20 從柴郡身上搬來）  // 交易所櫃檯（11-20 白兔走近只剩對話，交易所改點櫃檯）    // 書咖櫃檯上的菜單立牌（櫃檯窗本來就開在「菜單」那頁）
     };
     // 🎯 點家具開某位管理員的面板（大廳核心＝愛麗絲的世界門、書咖菜單＝瀅瀅的櫃檯）：
@@ -3646,7 +3673,8 @@
         mountSettings,                      // ⚙️ 「設置」窗口的「大廳」那一頁（os_settings_window.js 叫）
         enter404Stage, exit404Stage,
         enterRoom,                          // 🏠 走進一間房（房產／公寓那條線用）
-        enterApt,                           // 🏢 走進公寓大樓（一樓大廳／樓上走廊；os_landlord_room.js 用）
+        enterApt,                           // 🏢 走進公寓大樓（剖面三層；os_landlord_room.js 用）
+        aptGoFloor,                         // 🏢 已經在樓裡：搭電梯換到某層（站那層電梯前）
         isActive: () => S.active,
         isOn,
         getTalkTarget: () => S.talkTarget,
