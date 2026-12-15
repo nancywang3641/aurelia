@@ -5112,6 +5112,8 @@
               'width:34px;height:34px;border:1.4px solid #2a4a80;border-radius:3px;background:#fff;color:#1f3a68;' +
               'font-size:15px;cursor:pointer;flex:none;}' +
             '.wg-win.wgbp .wgbp-close:hover{background:#1e3554;color:#f4efe3;border-color:#1e3554;}' +
+            // 藏書窗沒有「主世界」那塊（它的 margin-left:auto 原本負責把右邊的鈕推過去），✕ 自己靠右
+            '.wg-win.wgbp.wg-only-shelf .wgbp-close{margin-left:auto;}' +
             // 右上角的撤離視差：跟 ✕ 同高、同框線，紅字（原本最底下那顆的紅）；手機窄只留圖示＋兩個字
             '.wg-leave-top{display:flex;align-items:center;gap:6px;height:34px;margin-left:10px;padding:0 12px;flex:none;cursor:pointer;' +
               'border:1.4px solid rgba(184,86,74,.6);border-radius:3px;background:#fff;color:#b8564a;font:inherit;font-size:12px;font-weight:700;letter-spacing:.15em;}' +
@@ -5647,6 +5649,7 @@
         box.classList.add('wg-only-' + _tab);
         box.querySelector('[data-wg-tab="' + (_tab === 'shelf' ? 'gate' : 'shelf') + '"]')?.remove();
         if (_tab === 'shelf') box.querySelectorAll('[data-wg-mode],[data-wg-pause],[data-wg-leave]').forEach(x => x.remove());
+        if (_tab === 'shelf') box.querySelector('.wgbp-close')?.setAttribute('title', '關上藏書');
         host.appendChild(box);
         _winEl = box;
         if (_fxOn()) { _cardsArm(360); _winFx(box, 'in'); }   // 卡片等白底浮出來（開窗 0.9 秒的四成）再一張張浮上來
