@@ -68,7 +68,7 @@
             openIn: (c) => _mountFloating(c, () => win.OS_PT.openExchange(), '#os-pt-shop-dock', () => win.OS_PT.closeExchange && win.OS_PT.closeExchange()),
         },
         {
-            id: 'tarot', name: '記憶吧檯', icon: 'fa-moon', npc: 'zhiwei', bg: 'lobby_pv_bg_tarot_v1.jpg',
+            id: 'tarot', name: '記憶吧檯', icon: 'fa-moon', npc: 'zhiwei', bg: 'lobby_pv_bg_tarot_v2.jpg',
             obj: 'tarot_hut', scene: 'tarot', full: true,
             // 🍸 11-26 占卜和記憶迴廊併成一個入口（lobby_memory.js）：整個畫面換成紫薇的吧檯，她問完再分兩顆鈕；舊的賽博塔羅窗格拿掉
             ready: () => !!(_stage()?.openMemory && window.LobbyMemory),

@@ -229,19 +229,19 @@
             cfgKey: 'lobby_stage_layout_404_v2',
             layout: [
                 { file: 'lobby_404_obj_banner_v2.svg',   x: 284,  y: 217, w: 773,  h: 1315, s: 0.0961, footH: 0,   layer: 'back', noCollide: true },   // 牆上的笑貓旗
-                { file: 'lobby_404_obj_mat_v2.svg',      x: 498,  y: 676, w: 942,  h: 1214, s: 0.0916, footH: 0,   layer: 'floor', noCollide: true },  // 地墊
-                { file: 'lobby_404_obj_desk_v2.svg',     x: 788,  y: 300, w: 1496, h: 885,  s: 0.2888, footH: 398,
+                { file: 'lobby_404_obj_mat_v2.svg',      x: 488,  y: 678, w: 942,  h: 1214, s: 0.0916, footH: 0,   layer: 'floor', noCollide: true },  // 地墊
+                { file: 'lobby_404_obj_desk_v2.svg',     x: 837,  y: 305, w: 1496, h: 885,  s: 0.2888, footH: 398,
                   fx: 'lobby_404_obj_desk_fx_v2.svg' },   // 弧形駭客工作台；fx＝五面螢幕捲程式碼那層，跟著桌子走（_spawnObjEl）
-                { file: 'lobby_404_obj_chair_v2.svg',    x: 894,  y: 408, w: 786,  h: 991,  s: 0.172,  footH: 297 },   // 電競椅
-                { file: 'lobby_404_obj_servers_v2.svg',  x: 1131, y: 523, w: 715,  h: 977,  s: 0.2768, footH: 352 },   // 伺服器堆
-                { file: 'lobby_404_obj_bedside_v2.svg',  x: 285,  y: 540, w: 973,  h: 960,  s: 0.1791, footH: 403 },   // 床頭櫃
-                { file: 'lobby_404_obj_bed_v2.svg',      x: 223,  y: 546, w: 1061, h: 993,  s: 0.2722, footH: 655 },   // 床
-                { file: 'lobby_404_obj_floorbox_v2.svg', x: 180,  y: 732, w: 922,  h: 945,  s: 0.1002, footH: 454 },   // 地上的箱子
-                { file: 'lobby_404_obj_spool_v2.svg',    x: 527,  y: 553, w: 953,  h: 932,  s: 0.1353, footH: 401 },   // 線軸圓桌（黑市攤位）
+                { file: 'lobby_404_obj_chair_v2.svg',    x: 936,  y: 412, w: 786,  h: 991,  s: 0.172,  footH: 297 },   // 電競椅
+                { file: 'lobby_404_obj_servers_v2.svg',  x: 1151, y: 540, w: 715,  h: 977,  s: 0.274, footH: 352 },   // 伺服器堆
+                { file: 'lobby_404_obj_bedside_v2.svg',  x: 297,  y: 506, w: 973,  h: 960,  s: 0.145, footH: 403 },   // 床頭櫃
+                { file: 'lobby_404_obj_bed_v2.svg',      x: 221,  y: 566, w: 1061, h: 993,  s: 0.245, footH: 655 },   // 床
+                { file: 'lobby_404_obj_floorbox_v2.svg', x: 206,  y: 760, w: 922,  h: 945,  s: 0.1002, footH: 454 },   // 地上的箱子
+                { file: 'lobby_404_obj_spool_v2.svg',    x: 528,  y: 565, w: 953,  h: 932,  s: 0.122, footH: 401 },   // 線軸圓桌（黑市攤位）
                 { file: 'lobby_404_obj_sign_v2.svg',     x: 528,  y: 460, w: 1140, h: 784,  s: 0.0692, footH: 157 },   // 招牌螢幕
                 { file: 'lobby_404_obj_handheld_v2.svg', x: 694,  y: 451, w: 713,  h: 876,  s: 0.0487, footH: 219 },   // 手持終端
                 // 404 大箱：示意圖裡它蓋過前景矮牆 → zb 把它推到前景層（4000）上面；它在房間最前緣，沒有人能站到它前面
-                { file: 'lobby_404_obj_crate_v2.svg',    x: 1214, y: 728, w: 1097, h: 996,  s: 0.1505, footH: 498, zb: 3300 },
+                { file: 'lobby_404_obj_crate_v2.svg',    x: 1227, y: 739, w: 1097, h: 996,  s: 0.135, footH: 498, zb: 3300 },
             ],
             points: {
                 player: { x: 706, y: 780 },
@@ -312,7 +312,7 @@
             // 🍸 11-20 換成「記憶吧檯」（取代占卜小屋）：Vproject 畫的 SVG，整間換掉（原本的占卜桌、高背椅、燭台不用了）。
             //   cfgKey 升 v3：家具整組換了，舊的擺設套到新房間沒有意義。
             //   碰撞不走手繪遮罩（沒有 mask）＝吃 boundary 鋼索：地板約 y322～893，牆腳線 x＝112－0.175×(y－360)，以 x765 左右對稱（交接說明給的）。
-            //   擺位照 Vproject 的 layout.json（width／height 就是畫面上的大小，所以 w／h 照抄、s＝1）；
+            //   擺位照 Vproject 的 layout.json（width／height 就是畫面上的大小，所以 w／h 照抄）；12-16 照擺設模式定版數據整組換（家具 s 0.81、地毯 0.9）；
             //   那份說「照陣列順序疊、別用底邊 y 排」：會打架的兩件（邊桌要蓋在沙發上、沙發旁的盆栽也蓋在沙發上）用 zb 推到前面。
             //   footH 是估的（交接沒附），進擺設模式走一次再調。
             base: 'lobby_memory_bar_base_svg_v2.svg',   // v2＝11-23 門兩旁那兩條沒畫到的縫補地板色（遊戲裡是黑的）
@@ -321,20 +321,20 @@
             cfgKey: 'lobby_stage_layout_tarot_v3',
             layout: [
                 { file: 'lobby_memory_bar_obj_wall_picture_svg_v1.svg', x: 70,  y: 204, w: 44,  h: 188, s: 1, footH: 0, layer: 'back', noCollide: true },   // 左牆的畫
-                { file: 'lobby_memory_bar_obj_plant_tall_svg_v1.svg',   x: 133, y: 173, w: 135, h: 205, s: 1, footH: 35 },    // 高盆栽（左後）
+                { file: 'lobby_memory_bar_obj_plant_tall_svg_v1.svg',   x: 147, y: 197, w: 135, h: 205, s: 0.81, footH: 35 },    // 高盆栽（左後）
                 // 🎯 吧檯（點了入座；紫薇站在它後面）。fx＝燈條那層，跟著吧檯走
-                { file: 'lobby_memory_bar_obj_bar_svg_v1.svg',          x: 309, y: 172, w: 914, h: 320, s: 1, footH: 110, fx: 'lobby_memory_bar_obj_bar_fx_svg_v1.svg' },
-                { file: 'lobby_memory_bar_obj_stool_svg_v1.svg',        x: 579, y: 400, w: 129, h: 127, s: 1, footH: 30 },    // 吧檯凳
-                { file: 'lobby_memory_bar_obj_stool_svg_v1.svg',        x: 825, y: 400, w: 129, h: 127, s: 1, footH: 30 },
-                { file: 'lobby_memory_bar_obj_curio_cabinet_svg_v1.svg', x: 1230, y: 271, w: 228, h: 311, s: 1, footH: 60 },  // 古董櫃（右）
-                { file: 'lobby_memory_bar_obj_rug_svg_v1.svg',          x: 100, y: 540, w: 505, h: 208, s: 1, footH: 0, layer: 'floor', noCollide: true },   // 地毯
-                { file: 'lobby_memory_bar_obj_chair_left_svg_v2.svg',   x: 139, y: 486, w: 175, h: 183, s: 1, footH: 55 },    // 扶手椅（左）
-                { file: 'lobby_memory_bar_obj_chair_right_svg_v1.svg',  x: 405, y: 501, w: 165, h: 174, s: 1, footH: 55 },    // 扶手椅（右）
-                { file: 'lobby_memory_bar_obj_cocktail_table_svg_v1.svg', x: 270, y: 516, w: 181, h: 166, s: 1, footH: 45 },  // 雞尾酒小圓桌
-                { file: 'lobby_memory_bar_obj_sofa_svg_v1.svg',         x: 1120, y: 600, w: 386, h: 253, s: 1, footH: 120 },  // 弧形沙發（右下）
-                { file: 'lobby_memory_bar_obj_side_table_svg_v1.svg',   x: 1197, y: 679, w: 105, h: 129, s: 1, footH: 35, zb: 55 },   // 邊桌：蓋在沙發上
-                { file: 'lobby_memory_bar_obj_plant_sofa_svg_v1.svg',   x: 989, y: 516, w: 196, h: 263, s: 1, footH: 40, zb: 80 },    // 沙發旁的盆栽：也蓋在沙發上
-                { file: 'lobby_memory_bar_obj_lamp_planter_svg_v1.svg', x: 49,  y: 666, w: 148, h: 201, s: 1, footH: 40 },    // 燈籠花盆（左下）
+                { file: 'lobby_memory_bar_obj_bar_svg_v1.svg',          x: 403, y: 206, w: 914, h: 320, s: 0.81, footH: 110, fx: 'lobby_memory_bar_obj_bar_fx_svg_v1.svg' },
+                { file: 'lobby_memory_bar_obj_stool_svg_v1.svg',        x: 577, y: 410, w: 129, h: 127, s: 0.81, footH: 30 },    // 吧檯凳
+                { file: 'lobby_memory_bar_obj_stool_svg_v1.svg',        x: 833, y: 411, w: 129, h: 127, s: 0.81, footH: 30 },
+                { file: 'lobby_memory_bar_obj_curio_cabinet_svg_v1.svg', x: 1261, y: 314, w: 228, h: 311, s: 0.81, footH: 60 },  // 古董櫃（右）
+                { file: 'lobby_memory_bar_obj_rug_svg_v1.svg',          x: 122, y: 554, w: 505, h: 208, s: 0.9, footH: 0, layer: 'floor', noCollide: true },   // 地毯
+                { file: 'lobby_memory_bar_obj_chair_left_svg_v2.svg',   x: 152, y: 512, w: 175, h: 183, s: 0.81, footH: 55 },    // 扶手椅（左）
+                { file: 'lobby_memory_bar_obj_chair_right_svg_v1.svg',  x: 416, y: 521, w: 165, h: 174, s: 0.81, footH: 55 },    // 扶手椅（右）
+                { file: 'lobby_memory_bar_obj_cocktail_table_svg_v1.svg', x: 280, y: 537, w: 181, h: 166, s: 0.81, footH: 45 },  // 雞尾酒小圓桌
+                { file: 'lobby_memory_bar_obj_sofa_svg_v1.svg',         x: 1175, y: 619, w: 386, h: 253, s: 0.81, footH: 120 },  // 弧形沙發（右下）
+                { file: 'lobby_memory_bar_obj_side_table_svg_v1.svg',   x: 1259, y: 718, w: 105, h: 129, s: 0.81, footH: 35, zb: 55 },   // 邊桌：蓋在沙發上
+                { file: 'lobby_memory_bar_obj_plant_sofa_svg_v1.svg',   x: 997, y: 547, w: 196, h: 263, s: 0.81, footH: 40, zb: 80 },    // 沙發旁的盆栽：也蓋在沙發上
+                { file: 'lobby_memory_bar_obj_lamp_planter_svg_v1.svg', x: 56,  y: 690, w: 148, h: 201, s: 0.81, footH: 40 },    // 燈籠花盆（左下）
             ],
             points: {
                 player: { x: 768, y: 800 },
@@ -369,20 +369,20 @@
             cfgKey: 'lobby_stage_layout_workshop_v1',
             // 🚨 家具素材已經緊裁到物件本身（佔地寬＝w*s，圖邊留白會讓碰撞框比看到的東西寬一大截）。
             layout: [   // ⚠️ 照阿洛的擺設稿目測擺位；進擺設模式拖完複製數據回來換掉這份
-                { file: 'lobby_workshop_obj_workbench_svg_v1.svg', x: 118, y: 115, w: 900, h: 578, footH: 300, s: 0.42 },   // 靠後牆的大工作桌
-                { file: 'lobby_workshop_obj_chair_svg_v1.svg',     x: 245, y: 227, w: 574, h: 900, footH: 260, s: 0.226 },  // 工作椅(桌子前面)
-                { file: 'lobby_workshop_obj_rack_svg_v1.svg',      x: 490, y: 286, w: 776, h: 900, footH: 400, s: 0.110 },  // 稿件架(桌子右邊)
-                { file: 'lobby_workshop_obj_cabinet_svg_v1.svg',   x: 30,  y: 394, w: 471, h: 900, footH: 300, s: 0.340 },  // 零件抽屜櫃(左牆)
-                { file: 'lobby_workshop_obj_beanbag_svg_v1.svg',   x: 120, y: 652, w: 900, h: 846, footH: 620, s: 0.211 },  // 懶骨頭(左下)
-                { file: 'lobby_workshop_obj_crate_svg_v1.svg',     x: 320, y: 701, w: 767, h: 900, footH: 520, s: 0.143 },  // 糖果箱(懶骨頭旁)
+                { file: 'lobby_workshop_obj_workbench_svg_v1.svg', x: 159, y: 196, w: 900, h: 578, footH: 300, s: 0.306 },   // 靠後牆的大工作桌
+                { file: 'lobby_workshop_obj_chair_svg_v1.svg',     x: 257, y: 284, w: 574, h: 900, footH: 260, s: 0.134 },  // 工作椅(桌子前面)
+                { file: 'lobby_workshop_obj_rack_svg_v1.svg',      x: 467, y: 324, w: 776, h: 900, footH: 400, s: 0.08 },  // 稿件架(桌子右邊)
+                { file: 'lobby_workshop_obj_cabinet_svg_v1.svg',   x: 59,  y: 394, w: 471, h: 900, footH: 300, s: 0.306 },  // 零件抽屜櫃(左牆)
+                { file: 'lobby_workshop_obj_beanbag_svg_v1.svg',   x: 121, y: 670, w: 900, h: 846, footH: 620, s: 0.171 },  // 懶骨頭(左下)
+                { file: 'lobby_workshop_obj_crate_svg_v1.svg',     x: 324, y: 756, w: 767, h: 900, footH: 520, s: 0.094 },  // 糖果箱(懶骨頭旁)
                 { file: 'lobby_workshop_obj_loom_svg_v1.svg',      x: 600, y: 279, w: 801, h: 900, footH: 280, s: 0.412 },  // 🎯 造物儀(正中央,互動點)
-                { file: 'lobby_workshop_obj_console_svg_v1.svg',   x: 1035, y: 164, w: 415, h: 900, footH: 320, s: 0.140 }, // 全息控制台(投影台左邊)
-                { file: 'lobby_workshop_obj_rig_svg_v1.svg',       x: 1105, y: 100, w: 482, h: 900, footH: 260, s: 0.300 }, // 全息試裝台(後牆右)
-                { file: 'lobby_workshop_obj_shelf_svg_v1.svg',     x: 1280, y: 117, w: 445, h: 900, footH: 180, s: 0.315 }, // 展示層架(右牆)
-                { file: 'lobby_workshop_obj_cart_svg_v1.svg',      x: 1240, y: 448, w: 710, h: 900, footH: 340, s: 0.280 }, // 工具推車(右側)
-                { file: 'lobby_workshop_obj_kiosk_svg_v1.svg',     x: 1080, y: 675, w: 524, h: 900, footH: 420, s: 0.172 }, // 安裝終端(右下)
-                { file: 'lobby_workshop_obj_coil_svg_v1.svg',      x: 1215, y: 709, w: 510, h: 344, footH: 200, s: 0.147 }, // 線材捲(地上)
-                { file: 'lobby_workshop_obj_case_svg_v1.svg',      x: 1290, y: 743, w: 801, h: 638, footH: 400, s: 0.137 }, // 樣品箱(右下角)
+                { file: 'lobby_workshop_obj_console_svg_v1.svg',   x: 1018, y: 280, w: 415, h: 900, footH: 320, s: 0.113 }, // 全息控制台(投影台左邊)
+                { file: 'lobby_workshop_obj_rig_svg_v1.svg',       x: 1106, y: 199, w: 482, h: 900, footH: 260, s: 0.219 }, // 全息試裝台(後牆右)
+                { file: 'lobby_workshop_obj_shelf_svg_v1.svg',     x: 1236, y: 110, w: 445, h: 900, footH: 180, s: 0.336 }, // 展示層架(右牆)
+                { file: 'lobby_workshop_obj_cart_svg_v1.svg',      x: 1233, y: 523, w: 710, h: 900, footH: 340, s: 0.204 }, // 工具推車(右側)
+                { file: 'lobby_workshop_obj_kiosk_svg_v1.svg',     x: 953, y: 730, w: 524, h: 900, footH: 420, s: 0.126 }, // 安裝終端(右下)
+                { file: 'lobby_workshop_obj_coil_svg_v1.svg',      x: 1198, y: 730, w: 510, h: 344, footH: 200, s: 0.119 }, // 線材捲(地上)
+                { file: 'lobby_workshop_obj_case_svg_v1.svg',      x: 1290, y: 743, w: 801, h: 638, footH: 400, s: 0.123 }, // 樣品箱(右下角)
             ],
             points: {
                 player: { x: 768, y: 790 },
@@ -763,6 +763,8 @@
                         if (o.file === 'city/obj/player_house_lv1.png' && !o.plot) o.plot = 'player';
                         if (o.file === 'city/obj/plot_frame_day_player.png' && !o.plotFrame) o.plotFrame = 'player';
                     });
+                    // ✨ 家具的動態層（fx：404 工作台螢幕、吧檯燈條）不在擺設存檔裡：照檔名從預設補回，不然按過「完成」螢幕就不會動了
+                    layout.forEach(o => { if (!o.fx) { const d = (SC.layout || []).find(x => x.fx && x.file === o.file); if (d) o.fx = d.fx; } });
                     if (S.scene === 'city') layout = _fixCityLayout(layout);
                     if (S.scene === 'cafe') _addCafeMenu(layout, SC.layout || []);
                 } else (saved.layout || []).forEach(s => {
