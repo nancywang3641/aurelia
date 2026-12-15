@@ -294,12 +294,42 @@
         if (await _enterPreset(info)) return;
         return _enter(null, info);
     }
+    // 🏘 有沒有自己的家＝跟交易所白兔買過房（OS_PT 的 player 地塊）。
+    //   沒買：根節點掛 aur-no-home（大廳右邊那排的「房產」靠它藏，lobby.css）、手環的房產卡不出（lobby_wrist.js 問 homeBuilt）；
+    //   null＝還沒讀到，當作有（老玩家不會一開場閃一下少一顆）
+    let _homeBuilt = null;
+    function homeBuilt() { return _homeBuilt; }
+    async function _syncHome() {
+        const PT = win.OS_PT || window.OS_PT;
+        if (!PT || typeof PT.getPlotBuilt !== 'function') return _homeBuilt;
+        let b;
+        try { b = !!(await PT.getPlotBuilt('player')); } catch (e) { return _homeBuilt; }
+        if (b !== _homeBuilt) {
+            _homeBuilt = b;
+            [win.document, document].forEach(function (d) { try { d.documentElement.classList.toggle('aur-no-home', !b); } catch (e) {} });
+            try { win.dispatchEvent(new CustomEvent('aurelia-home-sync', { detail: { built: b } })); } catch (e) {}
+        }
+        return b;
+    }
+    const _onPlot = function (e) { if (!e || !e.detail || String(e.detail.plotId || 'player') === 'player') _syncHome(); };
+    win.addEventListener('os-pt-plot-changed', _onPlot);
+    if (window !== win) window.addEventListener('os-pt-plot-changed', _onPlot);   // 交易所發在它自己那個 window
+    win.addEventListener('lstage-mounted', function () { _syncHome(); });
+    setTimeout(_syncHome, 1500);
+    // 沒家時的「我的家」：走到城市那塊空地（自家門口外），提示去哪買
+    function _toEmptyLot() {
+        const stage = _STAGE(), go = stage && stage._b && stage._b.goScene;
+        if (typeof go === 'function' && (typeof stage.isOn !== 'function' || stage.isOn())) go('city', CITY_SPAWN);
+        try { AUI.toastr && AUI.toastr.info('這塊地還空著：到交易所跟白兔買房，才會蓋起你的家。'); } catch (e) {}
+    }
     // 兩條路發這個事件：
     //   ① 城市裡走進自己那棟的門（lobby_stage 的 panel 型門，detail 帶 door）：蓋了公寓就先進這棟（剖面三層，人站在 1 樓大門內），還沒蓋＝那棟就是自己家
     //   ② 地點「我的家」、手環的捷徑（沒帶 door）：直接進自己家，不經過一樓（要去樓裡逛從家門走出去就是那層走廊）
+    //   還沒跟白兔買房＝沒有家：一律帶到城市那塊空地（自家門口外），不給進預設房
     win.addEventListener('lstage-open-myhome', function (e) {
         const viaDoor = !!(e && e.detail && e.detail.door);
         (async function () {
+            if ((await _syncHome()) === false) { _toEmptyLot(); return; }
             let floors = 0;
             if (viaDoor) {
                 try { const LL = _LL(); if (LL) floors = ((await LL.getState()).floors) || 0; }
@@ -422,6 +452,7 @@
     //   還沒蓋公寓、舞台關著（只有立繪的模式）、讀不到資料＝照舊只開手帳，在哪裡都能管
     async function goEstate() {
         const BOOK = win.OS_LANDLORD_BOOK, openBook = function () { try { if (BOOK && BOOK.open) BOOK.open(); } catch (e) { console.warn('[LandlordRoom] 房產手帳開不了', e); } };
+        if ((await _syncHome()) === false) { _toEmptyLot(); return; }   // 還沒買房：沒有房產可管（按鈕平常已經藏起來，這裡是保險）
         const LL = _LL(), stage = _STAGE();
         let floors = 0;
         try { if (LL) floors = ((await LL.getState()).floors) || 0; } catch (e) {}
@@ -1825,7 +1856,7 @@
         return true;
     }
 
-    win.OS_LANDLORD_ROOM = { open, openHome, openStack, openLobby, openCorridor, reenter, goEstate, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
+    win.OS_LANDLORD_ROOM = { open, openHome, openStack, openLobby, openCorridor, reenter, goEstate, homeBuilt, syncHome: _syncHome, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
     if (win !== window) { try { window.OS_LANDLORD_ROOM = win.OS_LANDLORD_ROOM; } catch (e) {} }
     console.log('[LandlordRoom] 房間（舞台版）已載入');
 })();

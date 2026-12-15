@@ -22,11 +22,11 @@
         // 沒有走得進去的場景、點了直接開面板的（後院、研討白板、房產手帳）放日常，不放地點；開法照 LobbyPlaces 那一列，ready 沒過不給死鈕
         { id: 'garden', place: 'garden', name: 'LUNA 苗圃', icon: 'fa-seedling', card: 'linear-gradient(110deg,#2f4a2cf0 25%,#4f7a3a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/farm/farm_base_v2_svg.svg) center / cover no-repeat' },
         { id: 'sn32', place: 'sn32', name: 'SN 32 樓', icon: 'fa-building', card: 'linear-gradient(110deg,#263a5cf0 25%,#3d5c8a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_sn32_v1.jpg) center / cover no-repeat' },
-        { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open, open: () => (win.OS_LANDLORD_ROOM?.goEstate ? win.OS_LANDLORD_ROOM.goEstate() : win.OS_LANDLORD_BOOK.open()) },   // 蓋了公寓＝傳到 1 樓順手開手帳（os_landlord_room.js 的 goEstate）
+        { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open && win.OS_LANDLORD_ROOM?.homeBuilt?.() !== false, open: () => (win.OS_LANDLORD_ROOM?.goEstate ? win.OS_LANDLORD_ROOM.goEstate() : win.OS_LANDLORD_BOOK.open()) },   // 蓋了公寓＝傳到 1 樓順手開手帳（os_landlord_room.js 的 goEstate）
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
-    // 我的家：沒有 scene 也沒有 chip（開法是發 lstage-open-myhome，進積木預設房，不必先蓋房子），照地點清單的順序補進來
+    // 我的家：沒有 scene 也沒有 chip（開法是發 lstage-open-myhome：買了房進積木預設房、還沒買帶到城市那塊空地），照地點清單的順序補進來
     const DAILY_PL = () => ITEMS.map(i => i.place).filter(Boolean);
     function places() {
         const LP = win.LobbyPlaces, L = LP?.list?.() || [], home = LP?.get?.('myhome'), daily = DAILY_PL();
@@ -37,7 +37,7 @@
     // 日常卡：place 那種照 LobbyPlaces 那一列開（ready 沒過＝模組沒載入，不出卡）
     const itemOpen = (i) => i.open || (() => win.LobbyPlaces?.get?.(i.place)?.open?.());
     const itemReady = (i) => { if (i.ready) { try { return !!i.ready(); } catch (e) { return false; } } if (!i.place) return true; try { const p = win.LobbyPlaces?.get?.(i.place); return !!p && (!p.ready || p.ready()); } catch (e) { return false; } };
-    const plSig = () => places().map(p => p.id).join(',');
+    const plSig = () => places().map(p => p.id).join(',') + '|' + (win.OS_LANDLORD_ROOM?.homeBuilt?.() !== false);   // 買了房才有「房產」卡：有沒有家也算進去，下次展開重排
     let _plSig = '';
     function hereScene() { return in404() ? 'room404' : (win.LobbyStage?._S?.scene || ''); }
     // 移動：進 404 走 enter404Room、從 404 出去走 restoreLobby（各自的轉場和換皮），其他照舞台換場；沒有場景的直接開它的面板
@@ -137,7 +137,7 @@
         const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs')));
         st.dataset.k = 'state'; row2.appendChild(st);
         // 地點：兩欄，放不下在格子裡自己捲（整個螢幕不捲）
-        _plSig = pls.map(p => p.id).join(',');
+        _plSig = plSig();   // 跟 setOpen 比的是同一支（含有沒有家），不然每次展開都重排
         const grid = wrist.querySelector('.lw-pgrid');
         pls.forEach(p => {
             const b = btn('lw-pb', '<i class="lw-pi">' + fa(p.icon || 'fa-location-dot') + '</i><span>' + esc(plName(p)) + '</span>', '移動到' + plName(p), () => go(() => travel(p)));

@@ -509,6 +509,10 @@
       光靠位置壓不住。id 一定贏，而且要藏的就是這兩顆具名的東西。 */
 #lb-dock-ai.lb-entry-off,
 #void-ai-btn.lb-entry-off { display: none; }
+/* 還沒跟白兔買房＝沒有房產可管：「房產」那顆藏起來（os_landlord_room.js 的 _syncHome 掛 aur-no-home）。
+   帶 html 那層＋屬性，權重壓過 .lb-dock-btn／.lobby-right .void-btn。 */
+html.aur-no-home .lb-dock-btn[data-proxy="void-estate-btn"],
+html.aur-no-home #void-estate-btn { display: none; }
 
 /* 留言板有新紙條時宿舍那顆右上角的點。房間查到就叫 markAiNews，進去看過就清掉。
    刻意只有一顆點：不彈窗、不出聲，錯過也不會怎樣。 */
