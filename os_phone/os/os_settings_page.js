@@ -371,7 +371,7 @@
                         <!-- ── 分頁照接口分（09-24 定的）：前五頁只管連線、存成一組一組；「畫風」頁放每個要生圖的地方用哪組、哪個畫風、多大。
                              跟 AI 模型頁「我的通道（副模型頁）＋任務分流」同一套。由 _switchImgTab 切。── -->
                         <div class="img-srctab-row img-conn-tabs">
-                            <div class="img-srctab" data-imgtab="style" onclick="window._switchImgTab && window._switchImgTab('style')">畫風</div>
+                            <div class="img-srctab" data-imgtab="style" onclick="window._switchImgTab && window._switchImgTab('style')">用途</div>
                             <div class="img-srctab" data-imgtab="novelai" onclick="window._switchImgTab && window._switchImgTab('novelai')">NAI</div>
                             <div class="img-srctab" data-imgtab="comfyui_direct" onclick="window._switchImgTab && window._switchImgTab('comfyui_direct')">ComfyUI</div>
                             ${isStandalone ? '' : `<div class="img-srctab" data-imgtab="tavern_sd" onclick="window._switchImgTab && window._switchImgTab('tavern_sd')">酒館</div>`}
@@ -757,9 +757,9 @@
                                 </div>
                                 <!-- 🎨 我的畫風：2026-11-17 從「畫風」頁搬來。只有選了自訂接口的地方才用得到（NAI、ComfyUI 的長相在它們自己的預設包裡） -->
                                 <div class="set-group" id="img-style-list-block">
-                                    <div class="set-label"><i class="fa-solid fa-palette"></i> 我的畫風${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_styles') : ''}</div>
+                                    <div class="set-label"><i class="fa-solid fa-box"></i> 預設包${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_styles') : ''}</div>
                                     <div id="img-style-list" class="img-style-list"></div>
-                                    <button class="set-btn" type="button" id="img-style-add" onclick="window._imgStyle && window._imgStyle.add()"><i class="fa-solid fa-plus"></i> 新增畫風</button>
+                                    <button class="set-btn" type="button" id="img-style-add" onclick="window._imgStyle && window._imgStyle.add()"><i class="fa-solid fa-plus"></i> 新增預設包</button>
                                 </div>
                             </div>
 

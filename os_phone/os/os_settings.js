@@ -36,14 +36,14 @@
             ss_1551: { title: '插圖 來源', body: '場景插圖／CG 用這個來源。' },
             ss_1566: { title: '小地圖 來源', body: '場景俯視小地圖底板用這個來源。ComfyUI 的模型／預設在下面「這組設定用於」選「小地圖」。' },
             ss_1589: { title: '畫風預設包', body: 'ComfyUI 畫房間時用哪個預設包。只列得出整房重繪那種模型的包。選好就生效。' },
-            ss_img_uses: { title: '用途設定', body: '每一列是一個會產生圖片的用途。先選「接口」，第二格會列出該接口的選項：NAI、ComfyUI 為預設包，自訂接口為「自訂接口」頁的畫風，酒館依酒館設定。選擇後立即保存。\n\n「批次設定」可一次為所有用途選擇同一接口，按「套用到所有用途」即可；之後仍可個別修改。\n\n「照原本的」表示尚未更換，沿用改版前的設定。' },
-            ss_img_styles: { title: '我的畫風', body: '一包是一段底詞加一段負詞，可以再放一張底圖。「畫風」頁每個選了自訂接口的地方挑一包，好幾個地方可以用同一包。NAI、ComfyUI 的長相寫在它們自己的預設包裡，不用這裡的畫風。' },
+            ss_img_uses: { title: '用途設定', body: '每一列是一個會產生圖片的用途。先選「接口」，第二格會列出該接口的選項：NAI、ComfyUI、自訂接口各列出自己那一頁的預設包，酒館依酒館設定。選擇後立即保存。\n\n「批次設定」可一次為所有用途選擇同一接口，按「套用到所有用途」即可；之後仍可個別修改。\n\n「照原本的」表示尚未更換，沿用改版前的設定。' },
+            ss_img_styles: { title: '預設包', body: '自訂接口的預設包：一包是一段底詞加一段負詞，可以再放一張底圖。「用途」頁每個選了自訂接口的地方挑一包，好幾個地方可以用同一包。NAI、ComfyUI 各有自己的預設包，在它們那一頁編。' },
             ss_img_style_ref: { title: '底圖', body: '給生圖參考畫風用的一張圖。只有自訂接口收得到參考圖，其他接口會略過。' },
             ss_img_test: { title: '試畫一張', body: '選一個地方，照那一列現在的設定畫一張。ComfyUI 的預設包要先存好才試得到。' },
-            ss_cfd_edit: { title: '預設包', body: '下面這些欄位就是 ComfyUI「目前的設定」。按底部「保存所有設定」存的是它，不會動到任何預設包。\n\n選一個包，欄位就換成那個包的內容。下拉直接選，或按「瀏覽預設包」看著預覽圖按「套用」，兩個是一樣的；匯入、匯出、拖圖建包也在瀏覽預設包那個窗裡。改完按「儲存至此包」才會改到那個包；按「另存新包」存成新的一個。選了包再按底部保存，目前的設定就變成畫面上這一份。\n\n哪個地方用目前的設定、哪個地方用哪個包，在「畫風」頁選。' },
+            ss_cfd_edit: { title: '預設包', body: '下面這些欄位就是 ComfyUI「目前的設定」。按底部「保存所有設定」存的是它，不會動到任何預設包。\n\n選一個包，欄位就換成那個包的內容。下拉直接選，或按「瀏覽預設包」看著預覽圖按「套用」，兩個是一樣的；匯入、匯出、拖圖建包也在瀏覽預設包那個窗裡。改完按「儲存至此包」才會改到那個包；按「另存新包」存成新的一個。選了包再按底部保存，目前的設定就變成畫面上這一份。\n\n哪個地方用目前的設定、哪個地方用哪個包，在「用途」頁選。' },
             ss_room_route: { title: '房間繪製接口', body: 'ComfyUI：原本那套。家具是畫在圖上的，小人走得過去。\n\n自訂接口・一次：只畫整間房，家具一樣走得過去。比兩次省一半。\n\n自訂接口・兩次：第一次畫整間房，第二次讓它把家具和能踩的地板各塗一個顏色，之後小人會被家具擋住、繞過去走，地板照它畫的範圍走。量家具那次要照著畫好的房間描，建議用官方的；畫房間那次可以用便宜的。\n\n選好就生效，下次配送或重新生成時用。已經畫好的房間不會自己重畫。' },
             ss_1616: { title: '世界門旅人畫風', body: '生一次就存著，之後進大廳直接是本人。單一個想重畫，右鍵那位→裝扮室。' },
-            ss_dress_pack: { title: '大廳小人', body: '角色中心「裝扮」那頁的「生成單張立姿圖」「生成走路圖」用哪個預設包來畫，在這裡各選一包，選一次就好。\n\n・單張立姿圖：選畫 Q版小人的那一包。\n・走路圖：要選會畫出 3×4 走路圖的那一包（例如掛了 RPG 角色走路圖 LoRA 的包）；一般的包只會畫出一張，用它生走路圖會切不開。\n\n預設包在上面 NAI、ComfyUI 那兩頁存。自己上傳圖片換小人不用選這個。\n\n「生成不倒翁小人」用哪組接口、要不要加畫風，在最上面「用途設定」的「不倒翁小人」那一列選；它自己一列，不會跟著立繪的畫風走。接自訂接口（GPT 那種）時照下面那格提示詞畫一張三隻（正面、側面、背面），並且每次都附上一張內建的小人樣張，讓它照樣張的畫法畫（不用開接口頁的「帶參考圖」，那個開關只管插圖）；接其他的照那組自己的底詞畫一隻。' },
+            ss_dress_pack: { title: '大廳小人', body: '角色中心「裝扮」那頁的「生成單張立姿圖」「生成走路圖」用哪個預設包來畫，在這裡各選一包，選一次就好。\n\n・單張立姿圖：選畫 Q版小人的那一包。\n・走路圖：要選會畫出 3×4 走路圖的那一包（例如掛了 RPG 角色走路圖 LoRA 的包）；一般的包只會畫出一張，用它生走路圖會切不開。\n\n預設包在上面 NAI、ComfyUI 那兩頁存。自己上傳圖片換小人不用選這個。\n\n「生成不倒翁小人」用哪組接口、哪個預設包，在最上面「用途設定」的「不倒翁小人」那一列選；它自己一列，不會跟著立繪的畫風走。接自訂接口（GPT 那種）時照下面那格提示詞畫一張三隻（正面、側面、背面），並且每次都附上一張內建的小人樣張，讓它照樣張的畫法畫（不用開接口頁的「帶參考圖」，那個開關只管插圖）；接其他的照那組自己的底詞畫一隻。' },
             ss_1627: { title: '同步角色來源', body: '開啟後，背景和角色用同一個來源，不用再貼一次帳號。' },
             ss_1652: { title: '背景尺寸', body: '全部是 NAI 免費尺寸（64 倍數、未超上限、不扣點），任一接口都能用。' },
             ss_1733: { title: 'Flux 專用搭配檔', body: 'CFG 自動＝1、引導靠 Guidance；上面「模型」要選 diffusion_models 裡的 Flux（按測試會自動列出）。' },
@@ -2475,7 +2475,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     + _packChoices(svc).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
                     + '</select>';
             } else if (svc === 'capi' || svc.indexOf('capi:') === 0) {
-                secondLabel = '畫風';
+                secondLabel = '預設包';
                 second = '<select class="set-select img-use-all-second">'
                     + '<option value=""' + (_allPick.second ? '' : ' selected') + '>各列原本選的不動</option>'
                     + '<option value="none"' + (_allPick.second === 'none' ? ' selected' : '') + '>不加</option>'
@@ -2545,7 +2545,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 + list.map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
                 + '</select>';
             if (isCapi && !gone) {
-                h += '<span class="img-use-label">畫風</span><select class="set-select img-use-sfw-style" data-use="scene">'
+                h += '<span class="img-use-label">預設包</span><select class="set-select img-use-sfw-style" data-use="scene">'
                     + '<option value=""' + (r.sfwStyle ? '' : ' selected') + '>不加</option>'
                     + styles.map(s => '<option value="' + _ie(s.id) + '"' + (s.id === r.sfwStyle ? ' selected' : '') + '>' + _ie(s.name) + '</option>').join('')
                     + '</select>';
@@ -2585,7 +2585,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         + _packChoices(showFam).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
                         + '</select>';
                 } else if (showFam === 'capi' || showFam.indexOf('capi:') === 0) {
-                    secondLabel = '畫風';
+                    secondLabel = '預設包';
                     const leg = LEGACY_STYLE[u.id];
                     second = '<select class="set-select img-use-style" data-use="' + u.id + '">'
                         + '<option value=""' + ((!r.style || (!leg && r.style === 'none')) ? ' selected' : '') + '>' + (leg || '不加') + '</option>'
@@ -2681,13 +2681,13 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const M = _IM();
             if (!box || !M) return;
             const list = M.getStyles();
-            if (!list.length) { box.innerHTML = '<div class="img-style-empty">還沒有畫風</div>'; return; }
+            if (!list.length) { box.innerHTML = '<div class="img-style-empty">還沒有預設包</div>'; return; }
             box.innerHTML = list.map(s => {
                 const used = _styleUsedBy(s.id);
                 return '<div class="img-style-item">'
                     + '<div class="img-style-thumb" data-ref="' + _ie(s.ref || '') + '">' + (s.ref ? '' : '<i class="fa-solid fa-palette"></i>') + '</div>'
                     + '<div class="img-style-main"><div class="img-style-name">' + _ie(s.name) + '</div>'
-                    + '<div class="img-style-use">' + (used.length ? '用在：' + _ie(used.join('、')) : '這組畫風目前還沒有地方會用到。') + '</div></div>'
+                    + '<div class="img-style-use">' + (used.length ? '用在：' + _ie(used.join('、')) : '這個預設包目前還沒有地方會用到。') + '</div></div>'
                     + '<button class="set-btn img-style-btn" type="button" onclick="window._imgStyle.edit(' + _ie(JSON.stringify(String(s.id))) + ')" aria-label="修改"><i class="fa-solid fa-pen"></i></button>'
                     + '<button class="set-btn img-style-btn is-del" type="button" onclick="window._imgStyle.del(\'' + _ie(s.id) + '\')" aria-label="刪除"><i class="fa-solid fa-trash"></i></button>'
                     + '</div>';
@@ -2820,7 +2820,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const wrap = document.createElement('div');
                 wrap.className = 'avl-modal img-style-modal';
                 wrap.innerHTML = '<div class="avl-card">'
-                    + '<div class="avl-title"><i class="fa-solid fa-palette"></i> ' + (style ? '修改畫風' : '新增畫風') + '</div>'
+                    + '<div class="avl-title"><i class="fa-solid fa-palette"></i> ' + (style ? '修改預設包' : '新增預設包') + '</div>'
                     + '<div class="set-label">名字</div><input class="avl-name-input img-style-f-name" value="' + _ie(s.name) + '">'
                     + '<div class="set-label">底詞</div><textarea class="avl-prompt img-style-f-pos" rows="4">' + _ie(s.pos) + '</textarea>'
                     + '<div class="set-label">負詞</div><textarea class="avl-prompt img-style-f-neg" rows="3">' + _ie(s.neg) + '</textarea>'
@@ -2892,7 +2892,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (!cur) return;
                 const routes = M.getRoutes();
                 const used = _styleUsedBy(id);
-                if (!(await AUI.confirm('刪掉畫風「' + cur.name + '」？' + (used.length ? '\n用它的地方（' + used.join('、') + '）會改成不加畫風。' : ''), { danger: true }))) return;
+                if (!(await AUI.confirm('刪掉預設包「' + cur.name + '」？' + (used.length ? '\n用它的地方（' + used.join('、') + '）會改成不加。' : ''), { danger: true }))) return;
                 // 先把清單存掉：沒存成（已經跳過提示了）就什麼都別動，不然清單還指著一張已經刪掉的底圖
                 if (!M.setStyles(list.filter(x => x.id !== id))) return;
                 try { const G = (window.parent || window).OS_ROOM_GEN || window.OS_ROOM_GEN; if (G && G.getRoute && G.getRoute().style === id) G.setRoute({ style: '' }); } catch (e) {}
@@ -2932,7 +2932,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 + '<select class="set-select" id="img-room-node" onchange="window._saveRoomRoute && window._saveRoomRoute()">' + opts(r.roomNode) + '</select></div>'
                 + '<div data-room-for="capi"' + hide('capi') + '><div class="set-label">家具偵測</div>'
                 + '<select class="set-select" id="img-room-mask-node" onchange="window._saveRoomRoute && window._saveRoomRoute()">' + opts(r.maskNode) + '</select></div>'
-                + '<div data-room-for="capi1 capi"' + hide('capi1 capi') + '><div class="set-label">畫風</div>'
+                + '<div data-room-for="capi1 capi"' + hide('capi1 capi') + '><div class="set-label">預設包</div>'
                 + '<select class="set-select" id="img-room-capi-style" onchange="window._saveRoomRoute && window._saveRoomRoute()">'
                 + '<option value=""' + (r.style ? '' : ' selected') + '>依自訂接口底詞</option>'
                 + styles.map(x => '<option value="' + _ie(x.id) + '"' + (x.id === r.style ? ' selected' : '') + '>' + _ie(x.name) + '</option>').join('')
