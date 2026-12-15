@@ -20,7 +20,7 @@
         // 沒有走得進去的場景、點了直接開面板的（後院、研討白板、房產手帳）放日常，不放地點；開法照 LobbyPlaces 那一列，ready 沒過不給死鈕
         { id: 'garden', place: 'garden', name: 'LUNA 苗圃', icon: 'fa-seedling', card: 'linear-gradient(110deg,#2f4a2cf0 25%,#4f7a3a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/farm/farm_base_v2_svg.svg) center / cover no-repeat' },
         { id: 'sn32', place: 'sn32', name: 'SN 32 樓', icon: 'fa-building', card: 'linear-gradient(110deg,#263a5cf0 25%,#3d5c8a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_sn32_v1.jpg) center / cover no-repeat' },
-        { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open, open: () => win.OS_LANDLORD_BOOK.open() },
+        { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open, open: () => (win.OS_LANDLORD_ROOM?.goEstate ? win.OS_LANDLORD_ROOM.goEstate() : win.OS_LANDLORD_BOOK.open()) },   // 蓋了公寓＝傳到 1 樓順手開手帳（os_landlord_room.js 的 goEstate）
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個

@@ -294,13 +294,17 @@
         if (await _enterPreset(info)) return;
         return _enter(null, info);
     }
-    // 走進城市裡自己那棟房子的門（lobby_stage 的 panel 型門發的事件；大廳地點「我的家」也發這個）
-    // 🏢 蓋了公寓就先進這棟（剖面三層同一張畫面，人站在 1 樓大門內），搭電梯換樓層；還沒蓋＝那棟就是自己家,直接進。
-    win.addEventListener('lstage-open-myhome', function () {
+    // 兩條路發這個事件：
+    //   ① 城市裡走進自己那棟的門（lobby_stage 的 panel 型門，detail 帶 door）：蓋了公寓就先進這棟（剖面三層，人站在 1 樓大門內），還沒蓋＝那棟就是自己家
+    //   ② 地點「我的家」、手環的捷徑（沒帶 door）：直接進自己家，不經過一樓（要去樓裡逛從家門走出去就是那層走廊）
+    win.addEventListener('lstage-open-myhome', function (e) {
+        const viaDoor = !!(e && e.detail && e.detail.door);
         (async function () {
             let floors = 0;
-            try { const LL = _LL(); if (LL) floors = ((await LL.getState()).floors) || 0; }
-            catch (e) { console.warn('[LandlordRoom] 讀樓層失敗,當作還沒蓋公寓', e); }
+            if (viaDoor) {
+                try { const LL = _LL(); if (LL) floors = ((await LL.getState()).floors) || 0; }
+                catch (err) { console.warn('[LandlordRoom] 讀樓層失敗,當作還沒蓋公寓', err); }
+            }
             if (floors > 0) await openStack(0);
             else await openHome();
         })().catch(function (e) { console.warn('[LandlordRoom] 進自己那棟失敗', e); });
@@ -413,6 +417,22 @@
         _ctx = null;   // 樓裡不是「站在某一間房裡」，布置那套不能作用
         stage.enterApt('aptstack', { levels: levels, at: at, spawnSlot: spawnSlot, fromLift: fromLift });
         try { if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome(); } catch (e) {}
+    }
+    // 「房產」那顆（大廳停靠列、手環）：蓋了公寓＝傳到 1 樓大廳、到了順手打開房產手帳（關掉手帳人就站在大廳）；
+    //   還沒蓋公寓、舞台關著（只有立繪的模式）、讀不到資料＝照舊只開手帳，在哪裡都能管
+    async function goEstate() {
+        const BOOK = win.OS_LANDLORD_BOOK, openBook = function () { try { if (BOOK && BOOK.open) BOOK.open(); } catch (e) { console.warn('[LandlordRoom] 房產手帳開不了', e); } };
+        const LL = _LL(), stage = _STAGE();
+        let floors = 0;
+        try { if (LL) floors = ((await LL.getState()).floors) || 0; } catch (e) {}
+        if (!floors || !stage || typeof stage.enterApt !== 'function' || (typeof stage.isOn === 'function' && !stage.isOn())) { openBook(); return; }
+        const S = stage._S;
+        if (!(S && S.scene === 'aptstack' && !S.aptFloor)) {
+            await openStack(0);
+            const t0 = Date.now();
+            while (Date.now() - t0 < 6000 && !(S && S.scene === 'aptstack' && !S.transitioning)) await new Promise(function (r) { setTimeout(r, 120); });
+        }
+        openBook();
     }
     // 舊名字照樣能叫（別的地方、舊測試）
     function openLobby(fromLift) { return openStack(0, { fromLift: !!fromLift }); }
@@ -1789,7 +1809,7 @@
         return true;
     }
 
-    win.OS_LANDLORD_ROOM = { open, openHome, openStack, openLobby, openCorridor, reenter, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
+    win.OS_LANDLORD_ROOM = { open, openHome, openStack, openLobby, openCorridor, reenter, goEstate, _preset: () => (_ctx && _ctx.preset) || null };   // _preset：測試看預設房那一份
     if (win !== window) { try { window.OS_LANDLORD_ROOM = win.OS_LANDLORD_ROOM; } catch (e) {} }
     console.log('[LandlordRoom] 房間（舞台版）已載入');
 })();

@@ -772,7 +772,7 @@ const IRIS_IDLE = [
                             <i class="lb-menu-chevron fa-solid fa-chevron-right"></i>
                         </div>
                     </div>
-                    <div class="void-btn" id="void-estate-btn" title="房產手帳" onclick="if(window.OS_LANDLORD_BOOK) window.OS_LANDLORD_BOOK.open();">
+                    <div class="void-btn" id="void-estate-btn" title="房產手帳" onclick="if(window.OS_LANDLORD_ROOM) window.OS_LANDLORD_ROOM.goEstate(); else if(window.OS_LANDLORD_BOOK) window.OS_LANDLORD_BOOK.open();">
                         <div class="void-btn-inner">
                             <i class="lb-menu-icon fa-solid fa-building-columns"></i>
                             <div class="lb-menu-txt">
