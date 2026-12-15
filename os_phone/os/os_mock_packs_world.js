@@ -25,6 +25,8 @@
 //       只交 <none/>（算整理成功、不寫任何東西進市民的記憶）
 //     xiaoji：os_phone/os/os_xiaoji.js turn（說話那通：純文字，沒有工具行就當回話）、
 //       os_xiaoji_memory.js _maintain（整理記憶那通：<none/>，有要 <conv_summary>／<conv_merge> 才給那一節）
+//     xiaoji/白板值班：os_sn_board.js 小機值班那通（_callXiaoji，label 白板值班）→ parseReply：
+//       剪素材 <material mail source why>（有附素材信才寫 mail="1"）、湊點子 <idea from keys>（from 照素材編號 1,2）；其他班照 xiaoji 那則
 //     raw_linepack：os_wake.js 只登記了名冊、還沒有叫模型的那一通（格式未定，給幾行台詞）
 //     transcribe：os_raw_studio.js listen 的 fal 聽寫參數 task，不是文字模型那一通（測試模式本來就不叫），照樣給一把
 //   名字、sceneId、代號一律從送出去的 prompt 抓，抓不到才退回「測試路人甲」這種測試字。
@@ -276,6 +278,21 @@
         return at(XJ_SAY, v);
     }
 
+    // ═══ xiaoji/白板值班：SN 白板小機值班（剪素材、湊點子；其他班退回小機說話那則）═══
+    function snShift(c, v) {
+        const t = all(c);
+        if (/【這班：剪素材】/.test(t)) {
+            const mail = /── 第 1 封/.test(t);
+            const one = k => '<material' + (mail ? ' mail="1"' : '') + ' source="' + (mail ? '外面寄來的信' : '自己：上週值班的事') + '" why="（測試回覆）' + at(['他想把事情做完又怕被看到', '她想留下來卻怕連累別人', '他想說實話又怕沒人信'], v + k) + '">（測試回覆）' +
+                at(['一個人半夜回到關了的店，把沒寄出的信放回櫃台。', '兩個人在停電的街口等車，誰都不先開口。', '有人把舊地圖上的一條路劃掉，又在旁邊補一條。'], v + k) + '</material>';
+            return [one(0), one(1), '<say>（測試）剪好了</say>'].join('\n');
+        }
+        if (/【這班：湊點子】/.test(t)) {
+            return '<idea from="1,2" keys="測試路人甲,舊倉庫">（測試回覆）' + at(['測試路人甲守著一間快收掉的倉庫，想在搬走前把欠的人情還完；他打算這週就去找當年幫過他的人。', '測試路人乙每晚去同一個站牌等人，其實是在等一個不會再來的消息；她準備明天換一條路走。', '測試路人丙替人跑腿換飯錢，接到一件不太對勁的差事；他想先收錢、再決定要不要送到。'], v) + '</idea>\n<say>（測試）湊好了</say>';
+        }
+        return xiaoji(c, v);
+    }
+
     // ═══ raw_linepack（還沒有呼叫端）、transcribe（不是文字模型那通）═══
     const linepack = (c, v) => at([
         '（測試回覆）今天好累喔。\n（測試回覆）冰箱裡還有布丁嗎？\n（測試回覆）誰把我的拖鞋穿走了？',
@@ -299,6 +316,7 @@
             'npc_decide': V3(npcDecide),
             'sims_memory': V3(simsMemory),
             'xiaoji': V3(xiaoji),
+            'xiaoji/白板值班': V3(snShift),
             'raw_linepack': V3(linepack),
             'transcribe': V3(transcribe),
         },

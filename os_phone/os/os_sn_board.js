@@ -7,6 +7,8 @@
 // 🚨 值班的人：小機（OS_XIAOJI 門卡＝花錢）／宿舍住戶 claude、codex（ClaudeTerminal.sendAs 經過橋＝會員額度）。
 // 🚨 送給值班的人的只有白板自己的東西＋世界書條目，不送跑團原文（那是問題箱的事）。
 //    宿舍住戶另外附他自己最近的時間線（橋 /v1/wakes/timeline，他醒來時看到的同一段；11-09 起，_dormTimeline）。
+//    剪素材那班另外附外面寄來的素材信（橋 /v1/news/materials，_newsMaterials；誰值班都附，剪過的記在 board.newsUsed）；
+//    剪素材、湊點子兩班都附世界門的書單（bookList），照書的題材剪、湊。
 // 🚨 改白板一律在 _lockData 裡「重讀→改→寫」：值班那通要幾分鐘，她中間按的東西不能被蓋掉。
 // 暴露：window.OS_SN_BOARD
 // ----------------------------------------------------------------
@@ -17,9 +19,9 @@
     const APP = 'sn_board';
     const BOOK = '【奧瑞亞-白板】';
     const REF_BOOKS = ['【奧瑞亞世界】', '【奧瑞亞-視差】', '【奧瑞亞-人物核心】', BOOK];
-    const CAPS = { WAIT: 3, IDEAS: 5, MATS: 20, COMBINE_AT: 10, COMBINE_SHOW: 8, CLIP_MAX: 3, DROPPED: 30, SHIFTS: 40, REFS: 8, REF_CUT: 600, ENTRIES: 8,
+    const CAPS = { NEWS_SHOW: 5, NEWS_USED: 300, WAIT: 3, IDEAS: 5, MATS: 20, COMBINE_AT: 10, COMBINE_SHOW: 8, CLIP_MAX: 3, DROPPED: 30, SHIFTS: 40, REFS: 8, REF_CUT: 600, ENTRIES: 8,
         TALK: 4, PEOPLE: 4, NODES: 7, ENDINGS: 4, MIN_NODES: 3, MIN_ENDINGS: 2, TRAVELERS: 4, VARS: 6 };
-    const LEN = { MAT: 80, CARD: 120, WHY: 60, SRC: 40, IDEA: 180, KEY: 12, KEYS: 6, TITLE: 24, FRONT: 300, NAME: 30, ENTRY: 1200, NOTE: 120, SAY: 20, REDO: 200,
+    const LEN = { NEWS: 1500, MAT: 80, CARD: 120, WHY: 60, SRC: 40, IDEA: 180, KEY: 12, KEYS: 6, TITLE: 24, FRONT: 300, NAME: 30, ENTRY: 1200, NOTE: 120, SAY: 20, REDO: 200,
         TALK: 600, RAE: 200, PERSON: 900, NODE: 700, WHEN: 80, ENDING: 500, SECRET: 900, PLAYER: 400, TRAVELER: 500, BRIEF: 3000, VAR: 400, VAR_DEF: 160, HINT: 400,
         PLACE_NAME: 12, PLACE_LINE: 40, WAY: 160, PLACE_BODY: 1600, BOOK_NAME: 16, BOOK_BODY: 6000 };
     // 上班須知：使用者世界書裡的一條，每班整段帶上（不靠關鍵字撈）。內容是使用者的設定，不寫進程式；條目關著也讀（關著才不會跑進平常的劇情）。
@@ -66,7 +68,7 @@
     function _plain(s) { return String(s == null ? '' : s).replace(/<[^>]+>/g, ''); }
 
     // ── 純規則（tmp/sn_board_test.cjs 直接測）──────────────────────
-    function emptyBoard() { return { materials: [], ideas: [], drafts: [], world: [], dropped: [] }; }
+    function emptyBoard() { return { materials: [], ideas: [], drafts: [], world: [], dropped: [], newsUsed: [] }; }   // newsUsed＝剪過的素材信 id
     function normBoard(v) {
         const b = emptyBoard();
         if (v && typeof v === 'object') Object.keys(b).forEach(k => { if (Array.isArray(v[k])) b[k] = v[k]; });
@@ -325,8 +327,19 @@
         const no = why => ({ ok: false, why });
         const kind = job && job.kind;
         if (kind === 'clip') {
-            const mats = _all(t, 'material').map(x => ({ text: _cutNice(_plain(x.body), LEN.CARD), why: _cut(_attr(x.attrs, 'why'), LEN.WHY), source: _cutNice(_attr(x.attrs, 'source'), LEN.SRC) }))
-                .filter(m => m.text).slice(0, CAPS.CLIP_MAX);
+            // 外面寄來的信：mail＝第幾封（ctx.news 的順序），記成那封的 id；source 裡有網址就另外當連結
+            const news = (ctx && ctx.news) || [];
+            const mats = _all(t, 'material').map(x => {
+                const n = (_nums(_attr(x.attrs, 'mail'))[0]) || 0;
+                const mail = n >= 1 && n <= news.length ? news[n - 1] : null;
+                const src = _attr(x.attrs, 'source');
+                const url = (src.match(/https?:\/\/[^\s<>"'）)」]+/i) || [])[0] || '';
+                const m = { text: _cutNice(_plain(x.body), LEN.CARD), why: _cut(_attr(x.attrs, 'why'), LEN.WHY), source: _cutNice(src.replace(url, '').replace(/[\s:：｜|,，、-]+$/, '').trim() || (mail ? '外面寄來的素材' : ''), LEN.SRC) };
+                if (mail) m.news = mail.id;
+                const link = safeLink(url);
+                if (link) m.link = link;
+                return m;
+            }).filter(m => m.text).slice(0, CAPS.CLIP_MAX);
             return mats.length ? { ok: true, materials: mats, say } : no('沒剪出素材');
         }
         if (kind === 'combine') {
@@ -517,6 +530,9 @@
             if (room <= 0) return fail('素材已經滿了');
             const add = p.materials.slice(0, room).map(m => Object.assign({ id: _mkId('m'), by: who.id, byName: who.name, at: now }, m));
             b.materials = b.materials.concat(add);
+            // 剪過的信記起來，下一班不再拿出來（同一封這班可以剪好幾張）
+            const used = add.map(m => m.news).filter(Boolean);
+            if (used.length) b.newsUsed = Array.from(new Set(used.concat(b.newsUsed || []))).slice(0, CAPS.NEWS_USED);
             return { ok: true, board: b, text: '剪了 ' + add.length + ' 張素材' };
         }
         if (job.kind === 'combine') {
@@ -1011,7 +1027,7 @@
     const HUMAN_JOBS = ['clip', 'combine', 'hatch', 'talk', 'plan', 'check'];   // 帶 HUMAN_RULES 的班（收尾照世界門的說明書寫，不帶）
     const FLOW_JOBS = ['talk', 'plan', 'check'];
     // 她私下跟住戶說的事不進白板（12-14）：住戶的時間線裡有她跟他們的對話，剪素材時會把她自己、她家人的事換個名字照搬成點子
-    function _private(U) { return U + '私下跟你說的事（' + U + '自己、' + U + '家人朋友的生活、' + U + '跟你聊的心事）一律不拿來當素材、不寫進白板；素材只從你自己的生活、你讀到看到的東西，和' + U + '自己丟上白板的素材來。'; }
+    function _private(U) { return U + '私下跟你說的事（' + U + '自己、' + U + '家人朋友的生活、' + U + '跟你聊的心事）一律不拿來當素材、不寫進白板；素材只從外面寄來的素材信、你自己的生活、你讀到看到的東西，和' + U + '自己丟上白板的素材來。'; }
     // 以前只留「怎麼被拆穿」（辦案手法）：湊出來的點子全變成查證、比對紀錄的辦案流程。改成留人的部分
     const REAL_CASE = '是真實發生的案件的話：卡片不寫真名、不重講那件真事，只留裡面的人：他想要什麼、被什麼逼到那一步、身邊的人怎麼反應，寫成以後故事裡借得走的人的處境。';
     const SAY_FMT = '<say>站在白板旁冒出來的一句，' + LEN.SAY + ' 個字以內（可以不寫）</say>';
@@ -1140,23 +1156,39 @@
             '這一班只做下面交代的那一件事，照格式交回來就下班，格式以外的話不用寫。\n\n' +
             // 宿舍住戶：附他最近在別的地方做過的事（橋給的，醒來時看到的同一段）。挑毛病、收尾那幾件不附
             (ctx.timeline && TIMELINE_JOBS.indexOf(job.kind) >= 0
-                ? ctx.timeline + '\n（上面是系統附的，你最近在別的地方做過的事；這一班用不用得上你自己判斷。裡面' + _private(U) + '）\n\n' : '') +
+                ? ctx.timeline + '\n（上面是系統附的，你最近在別的地方做過的事；' + ((job.kind === 'clip' && (ctx.news || []).length) ? '這一班主要從外面寄來的素材信剪，這段只是次要參考' : '這一班用不用得上你自己判斷') + '。裡面' + _private(U) + '）\n\n' : '') +
             (ctx.brief ? '上班須知（' + U + '寫給值班的人的背景，每一班都照這個想）：\n' + ctx.brief + '\n\n' : '') + RULES + '\n' + PLAIN +
             (HUMAN_JOBS.indexOf(job.kind) >= 0 ? '\n\n' + HUMAN_RULES : '') + (FLOW_JOBS.indexOf(job.kind) >= 0 ? '\n\n' + FLOW_RULES : '');
         const dropped = _list(b.dropped.slice(0, 10), x => '・' + x.title, '（沒有）');
         const L = [];
         if (job.kind === 'clip') {
-            L.push('【這班：剪素材】',
-                '從你自己最近的經歷、讀到看到的東西裡，剪 1～' + CAPS.CLIP_MAX + ' 張「之後可能長成故事」的素材。',
-                '每張：用白話講那件事（誰、在哪裡、做了什麼）；why 寫這件事裡的人當時想要什麼、怕什麼、為什麼那樣做，不要寫成一句道理或結論；source 寫出處（在哪裡看到、你自己的哪段經歷）。',
+            const news = ctx.news || [];
+            const books = _booksText(ctx.books);
+            L.push('【這班：剪素材】');
+            if (books) L.push('剪下來的素材是要長進世界門的書裡的。世界門現在有這些書（每本是一個世界，書裡分幾個地方）：', books,
+                '只剪跟這些書的題材搭得上的：放得進其中一本書的某個地方，或那本書的世界裡會發生的事。搭不上的不要剪。');
+            if (news.length) {
+                L.push('外面寄來的素材信（這班主要從這裡剪；一封信可以剪成好幾張）：',
+                    news.map((x, i) => '── 第 ' + (i + 1) + ' 封' + (x.created_at ? '（' + _cut(String(x.created_at), 10) + '）' : '') + ' ──\n' + _cut(String(x.content || ''), LEN.NEWS)).join('\n\n'),
+                    '從這幾封信裡剪 1～' + CAPS.CLIP_MAX + ' 張「之後可能長成故事」的素材。每張在 mail 寫是第幾封信；source 照信裡那張寫的出處抄（連結、節目、書名、報導），信裡沒寫出處就寫「外面寄來的信」。',
+                    '信裡的素材都搭不上書的題材，才從你自己最近的經歷、讀到看到的東西裡剪；那種 mail 不寫，source 寫「自己：哪段經歷」或在哪裡看到的。');
+            } else {
+                L.push('這班沒有外面寄來的素材。從你自己最近的經歷、讀到看到的東西裡，剪 1～' + CAPS.CLIP_MAX + ' 張「之後可能長成故事」的素材；source 寫「自己：哪段經歷」或在哪裡看到的。');
+            }
+            L.push('每張：用白話講那件事（誰、在哪裡、做了什麼）；why 寫這件事裡的人當時想要什麼、怕什麼、為什麼那樣做，不要寫成一句道理或結論。',
                 '剪的是人碰上的處境和那時候的感受，不是一套東西怎麼運作。',
+                REAL_CASE,
                 _private(U),
                 '白板上已經有這些素材，別重複：', _list(b.materials.slice(-10), m => '・' + m.text, '（還沒有）'),
                 U + '放棄過這些，別提類似的：', dropped,
-                '格式（每張一個）：', '<material source="出處" why="那時候他想要什麼、怕什麼">用白話講發生了什麼（誰、在哪裡、做了什麼）</material>', SAY_FMT);
+                '格式（每張一個）：', '<material' + (news.length ? ' mail="第幾封信，不是從信裡剪的就不寫"' : '') + ' source="出處" why="那時候他想要什麼、怕什麼">用白話講發生了什麼（誰、在哪裡、做了什麼）</material>', SAY_FMT);
         } else if (job.kind === 'combine') {
             const mats = (job.matIds || []).map(id => b.materials.find(m => m.id === id)).filter(Boolean);
-            L.push('【這班：湊點子】',
+            const books = _booksText(ctx.books);
+            L.push('【這班：湊點子】');
+            if (books) L.push('湊出來的點子是要長進世界門的書裡的。世界門現在有這些書（每本是一個世界，書裡分幾個地方）：', books,
+                '照這些書的題材湊：點子要放得進其中一本書的某個地方，或是那本書的世界裡會發生的事。素材搭不上任何一本書的，這次不要挑它。');
+            L.push(
                 '下面是還沒用過的素材（標「' + U + '丟的」是她自己丟的，優先用）：',
                 mats.map((m, i) => (i + 1) + '. ' + m.text + '（' + [m.by === 'rae' ? U + '丟的' : '', m.why, m.source, m.link].filter(Boolean).join('｜') + '）').join('\n'),
                 '挑 2～3 張湊成一個點子。湊之前再看一次素材界線，碰到界線外的那張就不要用；素材裡要是有' + U + '私下的事（不是她自己丟上白板的），也不要用。',
@@ -1869,6 +1901,22 @@
             return (j && typeof j.text === 'string') ? j.text.trim() : '';
         } catch (e) { return ''; }
     }
+    // 外面寄來的素材信（橋的 /v1/news/materials：新到舊、最近 60 天）。跟時間線同一套連線設定，誰值班都拿；
+    //   拿不到（沒設橋、舊橋沒這個口回 404、逾時）回空陣列＝這班照舊從自己的經歷剪
+    async function _newsMaterials(limit) {
+        const CT = _g('ClaudeTerminal');
+        let c = null;
+        try { c = CT && CT.getConfig ? CT.getConfig() : null; } catch (e) {}
+        const f = win.fetch || (typeof fetch !== 'undefined' ? fetch : null);
+        if (!c || !c.url || !c.key || !f) return [];
+        const base = String(c.url).replace(/\/v1\/chat\/completions\/?$/, '');
+        try {
+            const r = await _withTimeout(_cfg.YT_TIMEOUT, signal => f.call(win, base + '/v1/news/materials?limit=' + (limit || 60), { headers: { Authorization: 'Bearer ' + c.key }, signal }));
+            if (!r || !r.ok) return [];
+            const j = await r.json();
+            return ((j && Array.isArray(j.items)) ? j.items : []).filter(x => x && x.id != null && String(x.content || '').trim()).map(x => ({ id: String(x.id), content: String(x.content), created_at: x.created_at || '' }));
+        } catch (e) { return []; }
+    }
     // 叫了才撞到上限：錯誤整段看；回覆只看開頭就是上限那句的短回覆（他平常講到額度不算）
     const CAP_ERR = /額度到上限|usage limit|limit reached|hit your [\w -]{0,24}limit|try again (?:in|at) /i;
     const CAP_REPLY = /^\s*(?:Claude AI usage limit reached|You(?:'|’)ve hit your [\w -]{0,24}limit|(?:5-hour|five-hour|weekly|session|usage) limit reached)/i;
@@ -2057,7 +2105,11 @@
                 const refs = (job.kind === 'write' || job.kind === 'check') ? await worldRefs(refTerms(job, board)) : [];
                 const ctx = (job.kind === 'plan' && (job.dest === 'gate' || job.dest === 'book')) ? { usedNames: (await _gateNames()).concat((await bookList()).map(x => x.name)) } : {};
                 if (IN_BOOK(job.dest)) ctx.book = await _cardBook(job, board);
-                if (job.kind === 'hatch') ctx.books = await bookList();
+                if (job.kind === 'hatch' || job.kind === 'clip' || job.kind === 'combine') ctx.books = await bookList();
+                if (job.kind === 'clip') {
+                    const usedN = new Set(board.newsUsed || []);
+                    ctx.news = (await _newsMaterials()).filter(x => !usedN.has(x.id)).slice(0, CAPS.NEWS_SHOW);
+                }
                 ctx.kit = kit;
                 ctx.timeline = timeline;
                 try { ctx.brief = await shiftBrief(); } catch (e) {}
@@ -2342,6 +2394,11 @@
         if (!x || !x.book || !G || !G.bookText) return null;
         try { return await G.bookText(x.book.uid); } catch (e) { return null; }
     }
+    // 剪素材、湊點子用的書單：書名＋一句話＋地方（只給書單本身，不給題材的例子）
+    function _booksText(books) {
+        const xs = (books || []).filter(x => x && x.name);
+        return xs.length ? xs.map(x => '「' + x.name + '」' + (x.concept ? '：' + x.concept : '') + ((x.places || []).length ? '\n  地方：' + x.places.join('、') : '')).join('\n') : '';
+    }
     async function bookList() {
         const G = _g('OS_WORLDGATE');
         try { return (G && G.bookList) ? ((await G.bookList()) || []) : []; } catch (e) { return []; }
@@ -2455,7 +2512,7 @@
         FIN, FIN_NAME,
         _pure: { emptyBoard, normBoard, waitCount, canHatch, isAsleep, nextSlot, unstick, pickJob, parseReply, applyResult, talkDone, addTalk, finStep, fixSections: _fixSections,
             addMaterial, hatch, redo, drop, countKinds, countText, markWorld, markSent, planOf, cardOf, placeOf, bookOf, planText, fixBookSections: _fixBookSections, bookLack: _bookLack, countPlan, refTerms, pickRefs, buildMessages,
-            safeLink, youTubeUrl, youTubeStart, noteSong, cutNice: _cutNice, materialFrom, watchMessages, lyricPlan, lyricsMessages, songAt,
+            safeLink, youTubeUrl, youTubeStart, noteSong, newsMaterials: _newsMaterials, booksText: _booksText, cutNice: _cutNice, materialFrom, watchMessages, lyricPlan, lyricsMessages, songAt,
             BOOK, REF_BOOKS, BRIEF_TITLE, CAPS, LEN, LYR, KINDS, JOBS, DESTS, SEED_LEN, SLEEP_MS },
     };
     win.OS_SN_BOARD = OS_SN_BOARD;
