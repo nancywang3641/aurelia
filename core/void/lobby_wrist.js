@@ -342,7 +342,7 @@
         host.querySelector('.lw-sw2').classList.toggle('is-new', phoneNew);
     }
     // 聊天 app 有人在等她回（void_terminal.js 的 markPhoneUnread）：「手機」拉環亮紅點
-    function phoneBadge(on) { phoneNew = !!on; wrist?.querySelector('.lw-sw2')?.classList.toggle('is-new', phoneNew); }
+    function phoneBadge(on) { phoneNew = !!on; wrist?.querySelector('.lw-sw2')?.classList.toggle('is-new', phoneNew); orbDot(); }
     // 別處叫「打開手機」（大廳右邊那排的「應用」）：手環展開、直接停在手機頁
     function openPhone() {
         if (!wrist || !win.VoidPhoneShell?.dock) return false;
@@ -461,7 +461,7 @@
         const p = left?.querySelector('.lw-chan');
         if (p && !p.hidden) { paintChannel(); const log = feedLog(); if (log.length && sig(log[log.length - 1]) !== (localStorage.getItem(SEEN_KEY) || '')) win.AUI.lsSet(SEEN_KEY, sig(log[log.length - 1]), '世界頻道看到哪一條'); }
         const on = unread(), log = feedLog(), last = log[log.length - 1];
-        wrist.querySelector('.lw-orb')?.classList.toggle('is-new', on || dockNew);
+        orbDot();
         const bar = wrist.querySelector('.lw-talk');
         if (bar) {
             bar.classList.toggle('is-new', on);
@@ -481,8 +481,10 @@
         da?.classList.toggle('is-new', achNew);
         if (dd) { dd.hidden = off; dd.classList.toggle('is-new', dormNew); }
         dockNew = achNew || dormNew;
-        wrist.querySelector('.lw-orb')?.classList.toggle('is-new', dockNew || unread());
+        orbDot();
     }
+    // 手環本體的紅點：頻道沒看、成就能領、宿舍有新留言、聊天有人在等（右邊那排的應用收進手環後，收著的手環也要看得出來）
+    function orbDot() { wrist?.querySelector('.lw-orb')?.classList.toggle('is-new', !!(unread() || dockNew || phoneNew)); }
     function dockWatch() {
         dockMo?.disconnect(); dockMo = null;
         const d = left?.ownerDocument || document, els = [d.getElementById('lb-dock-ach'), d.getElementById('lb-dock-ai')].filter(Boolean);
