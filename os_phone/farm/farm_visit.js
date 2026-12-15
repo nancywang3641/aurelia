@@ -376,7 +376,7 @@
         function renderElvesPanel() {
             var M = myElves(), es = M.elves || [], plan = M.plan || {};
             var cards = es.length ? es.map(function (e) {
-                return '<div class="fe-card"><span class="fe-mini">' + window.FarmElfDraw.svg({ color: e.color, acc: e.acc, pose: 'work' }) + '</span><div><strong>' + esc(e.name) + '</strong>' +
+                return '<div class="fe-card"><span class="fe-mini">' + window.FarmElfDraw.svg({ id: e.id, color: e.color, acc: e.acc, pose: 'work' }) + '</span><div><strong>' + esc(e.name) + '</strong>' +
                     '<small>' + esc('個性：' + e.kindName + (e.persFx ? '＝' + e.persFx : '')) + '</small>' +   // 個性＝本事加減（伺服器 PERS_MOD），數字已算進下面五項
                     '<small>' + esc(SLOTN[e.slot] + '・一天 ' + e.wage + 'G・上過 ' + e.shifts + ' 班' + (e.unpaid ? '・欠薪 ' + e.unpaid + ' 天' : '') + _trainText(e.train)) + '</small>' +
                     _statHtml(e) +   // 伺服器 12-08 起才給，舊的沒有就不寫

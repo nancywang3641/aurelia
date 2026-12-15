@@ -647,7 +647,7 @@
 .aurelia-farm .fv-elf.is-work .fw-body {animation: fe-work .55s ease-in-out infinite;}
 .aurelia-farm .fv-elf.is-work.k-diligent .fw-body {animation-duration: .38s;}
 .aurelia-farm .fv-elf.is-wait .fw-body {animation: fe-idle 2.4s ease-in-out infinite;}
-.aurelia-farm .fv-elf.is-sit, .aurelia-farm .fv-elf.is-sleep {--fw-h: 6%;}
+/* 12-15 芽尾鼯：坐、睡的原稿已經畫在同一格 40×56 的下半，框照站著的大小，不另外縮 */
 .aurelia-farm .fv-elf.is-sleep .fw-body {filter: brightness(.82);}
 @keyframes fe-work { 0%,100% { translate: 0 0; rotate: -3deg; } 50% { translate: 0 -8%; rotate: 3deg; } }
 @keyframes fe-idle { 0%,100% { translate: 0 0; } 50% { translate: 0 -3%; } }

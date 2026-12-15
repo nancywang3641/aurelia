@@ -1,10 +1,10 @@
 // ============================================================
 // farm_elf_draw.js — 小精靈的樣子（11-23，程式畫的 SVG）
 // ------------------------------------------------------------
-// 丹和阿洛雇的小精靈（規則在 VPS garden_elves.js）。照小斐整理的企劃：同一套身形，靠換色和一個小配件分個性——
-//   勤奮＝頭巾、偷懶＝叼著草、怪癖＝歪歪的怪帽子。
+// 丹和阿洛雇的小精靈（規則在 VPS garden_elves.js）。同一種動物（12-15 起是芽尾鼯，零件在 farm_elf_parts.js），
+//   每隻照 id 固定一組耳朵、尾巴葉子、頭大小、眼睛，再換色；配件分個性——勤奮＝頭巾、偷懶＝叼著草、怪癖＝花帽子。
 // 姿勢：work（站著，畫面上會一彈一彈）、sit（坐著打瞌睡，眼睛閉起來）、sleep（夜裡縮成一團）。
-// FarmElfDraw.svg({ color, acc, pose }) → SVG 字串（viewBox 0 -4 40 56，腳底在下緣）
+// FarmElfDraw.svg({ id, color, acc, pose }) → SVG 字串（viewBox 0 -4 40 56，腳底在下緣）；沒給 id＝原型那組
 // 做客畫面共用（11-23 起牧場也畫小精靈）：後院（farm_visit.js）和牧場（farm_ranch.js 做客模式）
 //   照同一套決定牠現在在哪、什麼樣子——FarmElfDraw.view(e, log, day, night, hasRanch) → { pose, where, rec }、say()、node()。
 // ============================================================
@@ -19,44 +19,51 @@
         return 'rgb(' + Math.min(255, r) + ',' + Math.min(255, g) + ',' + Math.min(255, b) + ')';
     }
 
+    // 亮面：往奶油白拉一半（零件原稿的亮面都是偏暖的淺色）
+    function light(hex) {
+        var n = parseInt(hex.slice(1), 16), to = [255, 250, 222];
+        var c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v, i) { return Math.round(v + (to[i] - v) * 0.5); });
+        return 'rgb(' + c.join(',') + ')';
+    }
+
+    // ── 樣子（12-15 換成芽尾鼯，零件在 farm_elf_parts.js，程式產生）──
+    // 每隻固定一組 head／ears／eyes／leaf，照 id 算（同一隻永遠同一個樣子）；配件照個性；只換主色、暗面、亮面三個色。
+    // 縮到 40px 時閉眼差別不明顯，所以先分耳朵和尾巴葉子（hash 的低位），再分頭大小、眼睛。
+    var EARS = ['normal', 'big', 'drop'], LEAVES = ['curl', 'heart', 'maple'], EYES = ['normal', 'big', 'squint'], HEADS = ['normal', 'big'];
+    var ACCS = { scarf: 1, straw: 1, hat: 1 };
+    var PROTO = { head: 'normal', ears: 'normal', eyes: 'normal', leaf: 'curl' };
+    function mix32(str) {   // FNV-1a＋收尾打散：id 是 'e'＋亂數 base36，前綴一樣也要散得開
+        var h = 2166136261;
+        for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+        h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+        return h >>> 0;
+    }
+    function lookOf(id) {
+        if (id == null || id === '') return PROTO;
+        var h = mix32(String(id)), el = h % 9;
+        h = Math.floor(h / 9);
+        return { ears: EARS[el % 3], leaf: LEAVES[Math.floor(el / 3)], head: HEADS[h % 2], eyes: EYES[Math.floor(h / 2) % 3] };
+    }
+    var RE_PAL = /#91c572|#558750|#caec96/g;
+    var cache = {}, cacheN = 0;
     function svg(opt) {
-        var o = opt || {}, col = safeColor(o.color), dark = shade(col, 0.72), pose = o.pose || 'work';
-        var sit = pose === 'sit' || pose === 'sleep';
-        var bodyY = sit ? 30 : 26, bodyRy = sit ? 13 : 15;
-        var headY = sit ? 21 : 17;
-        var out = '<svg class="fe-svg" viewBox="0 -4 40 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">';
-        // 腳（站著才看得到）
-        if (!sit) out += '<rect x="13" y="40" width="5" height="9" rx="2.5" fill="' + dark + '"/><rect x="22" y="40" width="5" height="9" rx="2.5" fill="' + dark + '"/>';
-        // 身體
-        out += '<ellipse cx="20" cy="' + (bodyY + 8) + '" rx="12" ry="' + bodyRy * 0.75 + '" fill="' + col + '"/>';
-        // 尖耳朵
-        out += '<path d="M7 ' + headY + ' L1 ' + (headY - 6) + ' L9 ' + (headY - 3) + 'Z" fill="#f3d9b8"/><path d="M33 ' + headY + ' L39 ' + (headY - 6) + ' L31 ' + (headY - 3) + 'Z" fill="#f3d9b8"/>';
-        // 頭
-        out += '<circle cx="20" cy="' + headY + '" r="11" fill="#f6e2c6"/>';
-        // 臉
-        if (sit) {
-            out += '<path d="M14 ' + (headY + 1) + ' q2 2 4 0 M22 ' + (headY + 1) + ' q2 2 4 0" stroke="#4a3322" stroke-width="1.3" fill="none" stroke-linecap="round"/>';
-        } else {
-            out += '<circle cx="16" cy="' + (headY + 1) + '" r="1.6" fill="#3a2a1c"/><circle cx="24" cy="' + (headY + 1) + '" r="1.6" fill="#3a2a1c"/>';
-            out += '<path d="M17.5 ' + (headY + 5) + ' q2.5 2 5 0" stroke="#7a4a32" stroke-width="1.1" fill="none" stroke-linecap="round"/>';
-        }
-        out += '<circle cx="13.5" cy="' + (headY + 4) + '" r="1.8" fill="#f2a7a0" opacity=".6"/><circle cx="26.5" cy="' + (headY + 4) + '" r="1.8" fill="#f2a7a0" opacity=".6"/>';
-        // 配件
-        if (o.acc === 'scarf') {
-            out += '<path d="M9 ' + (headY - 5) + ' Q20 ' + (headY - 11) + ' 31 ' + (headY - 5) + ' L31 ' + (headY - 1) + ' Q20 ' + (headY - 7) + ' 9 ' + (headY - 1) + 'Z" fill="#d9534f"/>';
-            out += '<path d="M30 ' + (headY - 3) + ' l5 -2 l-1 5Z" fill="#b8403c"/>';
-        } else if (o.acc === 'straw') {
-            out += '<path d="M23 ' + (headY + 5) + ' L35 ' + (headY + 1) + '" stroke="#d8b65a" stroke-width="1.4" stroke-linecap="round"/>';
-            out += '<path d="M35 ' + (headY + 1) + ' l2 -2 M35 ' + (headY + 1) + ' l2.4 0.6" stroke="#c9a346" stroke-width="1" stroke-linecap="round"/>';
-        } else if (o.acc === 'hat') {
-            out += '<path d="M8 ' + (headY - 6) + ' L33 ' + (headY - 8) + ' L26 ' + (headY - 18) + ' Q24 ' + (headY - 21) + ' 21 ' + (headY - 17) + 'Z" fill="#6c4ab6"/>';
-            out += '<circle cx="21" cy="' + (headY - 17) + '" r="2.2" fill="#f6c945"/>';
-            out += '<rect x="7" y="' + (headY - 8) + '" width="27" height="3.5" rx="1.6" fill="#4f3590" transform="rotate(-4 20 ' + (headY - 6) + ')"/>';
-        }
-        // 手
-        out += sit ? '<ellipse cx="9" cy="' + (bodyY + 9) + '" rx="3" ry="2.4" fill="' + dark + '"/><ellipse cx="31" cy="' + (bodyY + 9) + '" rx="3" ry="2.4" fill="' + dark + '"/>'
-                   : '<ellipse cx="8" cy="' + (bodyY + 6) + '" rx="2.6" ry="3.4" fill="' + dark + '"/><ellipse cx="32" cy="' + (bodyY + 6) + '" rx="2.6" ry="3.4" fill="' + dark + '"/>';
-        return out + '</svg>';
+        var o = opt || {}, col = safeColor(o.color);
+        var pose = o.pose === 'sit' || o.pose === 'sleep' ? o.pose : 'work';
+        var lk = lookOf(o.id), acc = ACCS[o.acc] ? o.acc : '';
+        var key = pose + '|' + lk.head + lk.ears + lk.eyes + lk.leaf + '|' + acc + '|' + col;
+        if (cache[key]) return cache[key];
+        var F = window.FarmElfParts;
+        if (!F) return '<svg class="fe-svg" viewBox="0 -4 40 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>';
+        var m = F.M[pose][lk.head], pal = { '#91c572': col, '#558750': shade(col, 0.66), '#caec96': light(col) };
+        var pick = { leaf: 'leaf-' + lk.leaf, cover: 'cover-' + lk.leaf, body: 'body-base', ears: 'ears-' + lk.ears, face: 'face-base', eyes: 'eyes-' + lk.eyes, paws: 'paws-base', accessory: acc ? 'accessory-' + acc : '' };
+        var body = '';
+        F.ORDER[pose].forEach(function (slot) { var k = pick[slot]; if (k && m[k] != null) body += F.P[m[k]]; });
+        var out = '<svg class="fe-svg" viewBox="0 -4 40 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">' +
+            '<g transform="translate(.5 11) scale(.0972)">' + body.replace(RE_PAL, function (c) { return pal[c]; }) + '</g></svg>';
+        // 一間後院幾隻×三個姿勢，存不了多少；保險起見滿 200 種就整份清掉
+        if (++cacheN > 200) { cache = {}; cacheN = 1; }
+        cache[key] = out;
+        return out;
     }
 
     // ── 做客畫面：牠現在在哪 ──
@@ -102,7 +109,7 @@
         var lie = pose === 'sit' || pose === 'sleep';
         el.className = 'fw-player fv-elf is-' + pose + ' k-' + e.kind;
         el.setAttribute('data-fw-key', 'elf:' + e.id);   // 點牠＝走到牠旁邊（走路那支認這個）
-        el.innerHTML = '<div class="fw-body">' + svg({ color: e.color, acc: e.acc, pose: lie ? 'sit' : 'work' }) + '</div>' +
+        el.innerHTML = '<div class="fw-body">' + svg({ id: e.id, color: e.color, acc: e.acc, pose: lie ? pose : 'work' }) + '</div>' +
             (lie ? '<span class="fv-zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>' : '') +
             '<span class="fv-name">' + escName(e.name) + '</span>';
         pos.appendChild(el);
@@ -110,5 +117,5 @@
     }
     function title(e) { return '小精靈' + e.name + '（' + e.kindName + '・' + SLOTN[e.slot] + '）'; }
 
-    window.FarmElfDraw = { svg: svg, safeColor: safeColor, view: view, say: say, node: node, title: title, seedOf: seedOf, SLOTN: SLOTN };
+    window.FarmElfDraw = { svg: svg, lookOf: lookOf, safeColor: safeColor, view: view, say: say, node: node, title: title, seedOf: seedOf, SLOTN: SLOTN };
 })();
