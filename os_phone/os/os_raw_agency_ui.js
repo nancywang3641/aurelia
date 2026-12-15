@@ -199,7 +199,9 @@
             '<content>（劇本）</content>',
             '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想、不要總結學到什麼）</heart><feel>那一刻他心裡的情緒或態度（八字內，只寫感覺、不寫發生什麼事；不一定是努力或成長，甜、心動、囂張、耍廢、吃醋、俏皮、莫名其妙都可以，照這趟真的發生的事挑最貼的）</feel></spark>',
         ].join('\n'),
+        lastWhy: '',   // 上一次 write 回 null 的原因：noreply／unreadable／taken
         async write(ask) {
+            this.lastWhy = 'noreply';
             const r = R(), st = r.get(), L = r.LOOKS;
             const team = ask.gender === 'female' ? 'girl' : 'boy';
             const taken = st.members.map(m => m.name).concat((st.people || []).map(p => p.name));
@@ -215,16 +217,20 @@
             let raw = null;
             try { raw = SP ? await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: lines.join('\n') }], Object.assign({}, RAW_ALONE, { task: 'raw_meet', route: 'raw_meet', label: '素顏企劃・週日偶遇的人', config: People.cfg(), meta: { keepCodeFences: true } })) : null; }
             catch (e) { console.warn('[RAW] 偶遇沒寫成', e); raw = null; }
-            if (!raw) return null;
+            if (!raw) { this.lastWhy = 'noreply'; return null; }
+            this.lastWhy = 'unreadable';   // 下面哪一步讀不懂就停在這裡；畫面照它講實話（不是一律說模型沒回）
             const tag = (k) => { const m = raw.match(new RegExp('<' + k + '>([\\s\\S]*?)</' + k + '>')); return m ? m[1].replace(/<[^>]+>/g, '').trim() : ''; };
-            const name = ask.fixed ? ask.name : tag('name');
-            if (!/^[一-鿿]{2,4}$/.test(name) || taken.includes(name)) return null;
+            let name = ask.fixed ? ask.name : tag('name');
+            if (!name && !ask.fixed) { const c0 = tag('card').split(/[｜|]/)[0].trim(); if (/^[一-鿿]{2,4}$/.test(c0)) name = c0; }   // 名字那格空的：名片第一格通常就是名字
+            if (!/^[一-鿿]{2,4}$/.test(name)) return null;
+            if (taken.includes(name)) { this.lastWhy = 'taken'; return null; }
             const w = { name, title: tag('title').slice(0, 30), card: tag('card').slice(0, 80) };
             const age = parseInt(tag('age'), 10); if (age >= 14 && age <= 60) w.age = age;
             for (const k of ['found', 'life', 'personality', 'voice', 'want', 'next']) w[k] = tag(k).slice(0, 500);
             w.again = [tag('again1'), tag('again2')].filter(Boolean).map(x => x.slice(0, 300));
             w.spark = { moment: tag('moment').slice(0, 40), heart: tag('heart').slice(0, 60), feel: tag('feel').slice(0, 16) };   // 跟著出門那位的生活碎片（錄音室抽靈感卡用）
             if (!w.found) return null;
+            this.lastWhy = '';
             // 劇本：完整一對才用；被截斷的補上收尾（照大廳小劇場的做法）
             w.scene = SP.content(raw);
             if (ask.app) w.app = Object.assign({}, ask.app);
@@ -2239,7 +2245,11 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
         Meet.busy = false;
         if (!root) return;
         if (!p) {
-            body.innerHTML = `<p class="rawa-note">${esc(res.msg)}。這次沒碰到聊得來的人${(win.OS_API || window.OS_API) ? '（模型沒回）' : ''}。</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`;
+            // 照 Meet.write 停在哪一步講：回了但讀不懂、碰到的是認識的人、真的沒回
+            const why = Meet.lastWhy === 'unreadable' ? '這次回覆看不懂，沒碰到人'
+                : Meet.lastWhy === 'taken' ? '碰到的是已經認識的人，這次沒有新朋友'
+                : '這次沒碰到聊得來的人' + ((win.OS_API || window.OS_API) ? '（模型沒回）' : '');
+            body.innerHTML = `<p class="rawa-note">${esc(res.msg)}。${why}。</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`;
             return;
         }
         if (p.scene && await playScene(p)) return;   // 演完回來由 launch 接著給名片（cardSheet）

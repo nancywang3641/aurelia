@@ -386,6 +386,7 @@
     // 容錯：全形角括號與引號、屬性不加引號、讚與略過沒寫斜線都認。聊天字本身一個字都不改。
     const PAIR_RE = /[<＜]\s*moment_(post|comment|reply|like|skip)\b([^>＞]*?)(?:\/\s*[>＞]|[>＞]([\s\S]*?)[<＜]\s*\/\s*moment_\1\s*[>＞])/gi;
     const SINGLE_RE = /[<＜]\s*moment_(like|skip)\b([^>＞]*?)\/?\s*[>＞]/gi;
+    const OPEN_TAIL_RE = /[<＜]\s*moment_(post|comment|reply)\b([^>＞\/]*?)[>＞]([\s\S]*)$/i;
     const PHOTO_RE = /[<＜]\s*photo\s*[>＞]([\s\S]*?)[<＜]\s*\/\s*photo\s*[>＞]/gi;
     function _attr(attrs, name) {
         const m = String(attrs || '').match(new RegExp(name + '\\s*=\\s*["“”＂\']?([^"“”＂\'\\s/>＞]+)', 'i'));
@@ -409,6 +410,8 @@
     // 掃一段文字：每個標籤交給 onTag，回傳抽掉標籤之後剩下的字
     function _scan(text, onTag) {
         let rest = String(text == null ? '' : text).replace(PAIR_RE, function (_, verb, attrs, inner) { onTag(verb.toLowerCase(), attrs || '', inner || ''); return ''; });
+        // 最後一個沒收尾的（漏了結尾標籤、或結尾少一個 >）：內容算到回覆結尾，尾巴半截的結尾標籤拿掉，不整段丟
+        rest = rest.replace(OPEN_TAIL_RE, function (_, verb, attrs, inner) { onTag(verb.toLowerCase(), attrs || '', String(inner || '').replace(/[<＜]\s*\/?\s*(?:moment_\w*)?\s*[>＞]?\s*$/i, '')); return ''; });
         rest = rest.replace(SINGLE_RE, function (_, verb, attrs) { onTag(verb.toLowerCase(), attrs || '', ''); return ''; });
         return rest.replace(/\n{3,}/g, '\n\n').trim();
     }
@@ -463,7 +466,8 @@
     // wx_core.parseAndProcess 一開頭交過來：抽掉所有朋友圈標籤並執行，回剩下的字（這些才拆成聊天泡泡）
     function extract(text, chatId, chatName) {
         const acts = [];
-        const rest = _scan(text, function (verb, attrs, inner) { const a = _toAction(verb, attrs, inner); if (a) acts.push(a); });
+        const seen = new Set();   // 同一份回覆裡一字不差的動作（模型把整段貼了兩次）只做一次
+        const rest = _scan(text, function (verb, attrs, inner) { const a = _toAction(verb, attrs, inner); if (!a) return; const k = JSON.stringify(a); if (seen.has(k)) return; seen.add(k); acts.push(a); });
         let acted = false;
         acts.forEach(function (a) { if (_applyAction(chatId, chatName, a).acted) acted = true; });
         return { text: rest, found: acts.length, acted: acted };

@@ -1438,15 +1438,21 @@ const IRIS_IDLE = [
     // ===== 對話核心 (包含 LaunchApp 攔截) =====
     function parseVnText(rawText) {
         const queue = [];
-        const regex = /\[(Nar|Char|Audio)\|([^\]]+)\]/g;
+        // 最後一個標籤漏了 ]：算到回覆結尾（(?:\]|$)），不整句丟
+        const regex = /\[(Nar|Char|Audio)\|([^\]]+)(?:\]|$)/g;
         let match; let foundTags = false;
         while ((match = regex.exec(rawText)) !== null) {
-            foundTags = true; const type = match[1]; const parts = match[2].split('|');
+            foundTags = true; const type = match[1]; const parts = match[2].trim().split('|');
             if (type === 'Nar') queue.push({ type: 'Nar', text: parts[0] });
             else if (type === 'Char') queue.push({ type: 'Char', name: parts[0] || '瀅瀅', text: parts.slice(2).join('|') || parts[1] || '' });
             else if (type === 'Audio') queue.push({ type: 'Audio', url: parts[0] });
         }
         if (!foundTags) queue.push({ type: 'Char', name: is404Room ? '柴郡' : '瀅瀅', text: rawText });
+        // 整份前後兩半一模一樣（模型把同一段貼了兩次）：只播前半；每半至少兩頁，一句重複兩次照播
+        if (queue.length >= 4 && queue.length % 2 === 0) {
+            const h = queue.length / 2, key = (q) => JSON.stringify(q);
+            if (queue.slice(0, h).every((q, i) => key(q) === key(queue[i + h]))) queue.length = h;
+        }
         return queue;
     }
 

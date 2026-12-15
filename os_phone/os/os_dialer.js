@@ -373,6 +373,9 @@
             out.lines.push(t);
         });
         if (!out.lines.length && !out.hangup) out.lines.push('……');
+        // 整份前後兩半一字不差（模型把同一段貼了兩次）：只講前半；每半至少兩句，一句重複兩次照留
+        const L = out.lines, h = L.length / 2;
+        if (L.length >= 4 && L.length % 2 === 0 && L.slice(0, h).every(function (x, i) { return x === L[i + h]; })) L.length = h;
         return out;
     }
     // 對方自己掛斷：畫面上講清楚是他掛的，停一拍再照正常收線流程走（會寫通話結束與時長）
@@ -448,6 +451,8 @@
         t = t.replace(/\[(?:Chat|With|Time|System|Notice|CoT|Thinking)[:：][^\]]*\]/gi, '');
         t = t.replace(/\[表情包[:：][^\]]*\]/g, '');
         t = t.replace(_NAME_PREFIX_RE, '');   // 控制標記不在此列（見 _NAME_PREFIX_RE），不然掛斷會被吃掉
+        // 開頭一行是模型的開場白（「好的，以下是回覆：」「Here is the reply:」）：不是他說的話，拿掉；只看第一行、要以冒號收尾
+        t = t.replace(/^\s*(?:好的|好|當然|当然|沒問題|没问题|OK|Okay|Sure)?[，,、！!\s]*(?:以下是|以下為|以下为|這是|这是|Here(?:'s| is| are))[^\n]{0,30}[:：]\s*\n/i, '');
         return t.replace(/\n{2,}/g, '\n').trim();
     }
     function _rawFor(contact, text) {

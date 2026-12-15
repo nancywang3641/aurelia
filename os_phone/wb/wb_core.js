@@ -856,7 +856,9 @@
         parsePosts: function(text) {
             const newPosts = [];
             const replies = [];
-            const postRegex = /\[wb_post\]([\s\S]*?)\[\/wb_post\]/gi;
+            // 最後一篇漏了 [/wb_post]：算到下一個 [wb_post]／[wb_reply] 或回覆結尾，不整篇丟
+            const postRegex = /\[wb_post\]([\s\S]*?)(?:\[\/wb_post\]|(?=\[wb_post\]|\[wb_reply\])|$)/gi;
+            const _seenPost = new Set(), _seenReply = new Set();   // 同一份回覆裡一字不差的貼文／留言只收一次（模型把整段貼了兩次）
             let match;
             while ((match = postRegex.exec(text)) !== null) {
                 const block = match[1];
@@ -926,13 +928,16 @@
                     });
                 }
 
-                if (res.author !== '匿名' || res.content) {
+                const _pk = JSON.stringify([res.author, res.content, res.media]);
+                if (_seenPost.has(_pk)) continue;
+                _seenPost.add(_pk);
+                if (res.content || res.media) {   // Post 空的、也沒有圖影片投票地點：不出一篇只有作者和互動列的空白貼文
                     newPosts.push(res);
                 } else {
                     console.warn('[Weibo Parse] 空白 post 已忽略');
                 }
             }
-            const replyRegex = /\[wb_reply\]([\s\S]*?)\[\/wb_reply\]/gi;
+            const replyRegex = /\[wb_reply\]([\s\S]*?)(?:\[\/wb_reply\]|(?=\[wb_reply\]|\[wb_post\])|$)/gi;   // 最後一則漏了 [/wb_reply] 一樣收
             let rMatch;
             while ((rMatch = replyRegex.exec(text)) !== null) {
                 const block = rMatch[1];
@@ -948,8 +953,9 @@
                 const contM = block.match(/\[Content:\s*([\s\S]*?)(?=\[\/wb_reply\]|\s*$)/i);
                 if (contM) res.content = contM[1].trim().replace(/\]$/, '');
 
+                const _rk = JSON.stringify([res.targetId, res.author, res.content]);
                 if (res.targetId && res.content) {
-                    replies.push(res);
+                    if (!_seenReply.has(_rk)) { _seenReply.add(_rk); replies.push(res); }
                 } else {
                     console.warn('[Weibo Parse] 無效 reply (缺 Target 或 Content)');
                 }

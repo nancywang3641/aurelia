@@ -1261,7 +1261,37 @@
 
     // --- 解析邏輯 (將長文本切成陣列) ---
     //   回傳這一間的訊息陣列；傳到別間的掛在 .others = [{ chat, msgs }]，呼叫端交給 _deliverOtherRooms
+    // 整份回覆前後兩半一字不差（模型把同一段貼了兩次）：只留前半。一句話重複兩次不算，要整份對半一樣
+    function _dropDupHalf(text) {
+        const t = String(text == null ? '' : text);
+        const ln = t.split('\n').map(x => x.trim()).filter(Boolean);
+        if (ln.length < 4 || ln.length % 2) return t;   // 每半至少兩行：「嗯」「嗯」這種單句重複照留
+        const h = ln.length / 2;
+        for (let i = 0; i < h; i++) if (ln[i] !== ln[i + h]) return t;
+        return ln.slice(0, h).join('\n');
+    }
+    // 紅包／轉帳卡：金額空的、不是數字、不大於 0 的不出卡（不然長出一張沒金額的卡、備註被換成預設字）；
+    //   同一份回覆裡同一個單號只出第一張（seen 由 parseAndProcess 帶進來，跨聊天室共用）
+    const _CARD_TAG_RE = /\[\s*(紅包|红包|RedPacket|轉帳|转账|轉賬|Transfer)\s*[:：]\s*([^\]]*)\]/gi;
+    function _cardAmountOk(v) { const n = String(v || '').replace(/[¥￥$元塊块,，\s]/g, ''); return /^\d+(?:\.\d+)?$/.test(n) && parseFloat(n) > 0; }
+    function _sanitizeCards(line, seen) {
+        _CARD_TAG_RE.lastIndex = 0;
+        return String(line).replace(_CARD_TAG_RE, function (all, kind, body) {
+            const parts = String(body).split(/[|｜]/).map(x => x.trim());
+            if (!_cardAmountOk(parts[0])) return '';
+            const id = parts.length >= 2 ? parts[parts.length - 1] : '';
+            if (id && /^[A-Za-z][\w-]*$/.test(id) && seen) {
+                const k = (/^(紅包|红包|RedPacket)$/i.test(kind) ? 'rp:' : 'tr:') + id;
+                if (seen.has(k)) return '';
+                seen.add(k);
+            }
+            return all;
+        });
+    }
+    let _cardSeen = null;   // 這一份回覆裡出過的卡（parseAndProcess 開頭換一份新的）
     function parseAndProcess(fullText) {
+        _cardSeen = new Set();
+        fullText = _dropDupHalf(fullText);
         // 🧰 叫工具的標籤（wx_tools.js）：先抽掉記下來，這一輪的泡泡畫完再去跑（_afterTools）
         try {
             const _T = win.WX_TOOLS;
@@ -1312,7 +1342,14 @@
         cleanText = cleanText.replace(/\[\s*(?:紅包|RedPacket)\s*[:：]\s*(\d+(?:\.\d+)?)\s*[\(（]\s*(?:備註|备注|Note)?\s*[:：]?\s*(.*?)\s*[\)）]/gi, '[RedPacket: $1 | $2]');
 
         // 🔥 關鍵：這裡會依照換行符號切割成多個泡泡
-        const lines = cleanText.split('\n');
+        //   卡片先過一次：沒金額的拿掉、同單號第二張拿掉；只剩發話人標頭的那行整行不要
+        const _seen = _cardSeen || new Set();
+        const lines = cleanText.split('\n').map(function (ln) {
+            _CARD_TAG_RE.lastIndex = 0;
+            if (!_CARD_TAG_RE.test(ln)) return ln;
+            const out = _sanitizeCards(ln, _seen);
+            return /^\s*(?:\[[^\]]*\]\s*)?$/.test(out) ? '' : out;
+        });
         const extractedMessages = [];
         
         let ctx = { chatName: "Unknown", chatId: "temp", members: [], lastTime: "" };
