@@ -61,6 +61,19 @@
 .lw-row2 { display:flex; gap:8px; margin-top:10px; }
 .lw-wrist .lw-state.pxb-btn { flex:1; min-height:44px; padding:6px 12px 6px 22px; background:rgba(255,255,255,.6); }
 .lw-state > i { color:var(--pxb-axis); font-size:14px; }
+/* 成就、宿舍收進手環那排（跟狀態檔案並排）：三顆平分，字縮一點；紅點跟右邊那排原本那顆 */
+.lw-wrist .lw-row2 .lw-state.pxb-btn { min-width:0; padding:6px 8px 6px 16px; white-space:nowrap; }
+.lw-wrist .lw-state[hidden] { display:none; }
+/* 電腦那片左頁窄：狀態檔案一整條，成就、宿舍在下面對半；沒有宿舍時成就也拉滿 */
+.lw-l .lw-row2 { display:grid; grid-template-columns:1fr 1fr; }
+.lw-l .lw-row2 .lw-state[data-k="state"], .lw-l .lw-row2 .lw-ach:has(+ .lw-dorm[hidden]) { grid-column:1 / -1; }
+.lw-state.is-new { position:relative; }
+.lw-state.is-new::after { content:""; position:absolute; right:6px; top:6px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
+.void-tab.mode-404 .lw-state.is-new::after { border-color:#020a05; }
+/* 電腦寬走路模式：手環在的時候，右邊那排的成就、宿舍收起來（入口在手環裡） */
+@media (min-width:761px) {
+  .lobby-left.lw-on #lb-dock-ach, .lobby-left.lw-on #lb-dock-ai { display:none; }
+}
 /* 地點：兩欄細框鈕，左邊一張那裡的縮圖；所在地＝亮金節點＋「在這裡」 */
 .lw-wrist .lw-pgrid { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:43px; gap:6px 8px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
   min-height:0; flex:1; align-content:start; padding:1px; }

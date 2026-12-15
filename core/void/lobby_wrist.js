@@ -136,6 +136,14 @@
         const row2 = wrist.querySelector('.lw-row2');
         const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs')));
         st.dataset.k = 'state'; row2.appendChild(st);
+        // 成就、宿舍：從大廳右邊那排收進來（那排在手環開著時藏這兩顆，lobby_wrist.css）；按的是那排原本那顆，換一個開的規矩照舊。
+        //   宿舍那顆這台沒裝房間（#lb-dock-ai 掛 lb-entry-off）就不放；紅點照那兩顆的 class 跟（dockSync）
+        const dockBtn = (id) => (left?.ownerDocument || document).getElementById(id);
+        const ach = btn('lw-state lw-ach pxb-btn', fa('fa-trophy') + '<span>成就</span>', '成就', () => go(() => dockBtn('lb-dock-ach')?.click()));
+        ach.dataset.k = 'ach'; row2.appendChild(ach);
+        const dorm = btn('lw-state lw-dorm pxb-btn', fa('fa-building-user') + '<span>宿舍</span>', '宿舍', () => go(() => dockBtn('lb-dock-ai')?.click()));
+        dorm.dataset.k = 'dorm'; row2.appendChild(dorm);
+        dockSync();
         // 地點：兩欄，放不下在格子裡自己捲（整個螢幕不捲）
         _plSig = plSig();   // 跟 setOpen 比的是同一支（含有沒有家），不然每次展開都重排
         const grid = wrist.querySelector('.lw-pgrid');
@@ -453,12 +461,34 @@
         const p = left?.querySelector('.lw-chan');
         if (p && !p.hidden) { paintChannel(); const log = feedLog(); if (log.length && sig(log[log.length - 1]) !== (localStorage.getItem(SEEN_KEY) || '')) win.AUI.lsSet(SEEN_KEY, sig(log[log.length - 1]), '世界頻道看到哪一條'); }
         const on = unread(), log = feedLog(), last = log[log.length - 1];
-        wrist.querySelector('.lw-orb')?.classList.toggle('is-new', on);
+        wrist.querySelector('.lw-orb')?.classList.toggle('is-new', on || dockNew);
         const bar = wrist.querySelector('.lw-talk');
         if (bar) {
             bar.classList.toggle('is-new', on);
             bar.querySelector('span').textContent = last ? (String(last.tag).toUpperCase() === 'ME' ? '我：' : '') + last.text : '世界頻道：說點什麼…';
         }
+    }
+
+    // 成就可以領、宿舍有新留言：手環上那顆＋手環本體亮紅點（以前亮在右邊那排，收進來後收著的手環也要看得到）
+    let dockMo = null, dockNew = false;
+    function dockSync() {
+        if (!wrist || !left) return;
+        const d = left.ownerDocument || document, a = d.getElementById('lb-dock-ach'), r = d.getElementById('lb-dock-ai');
+        const off = !r || r.classList.contains('lb-entry-off');
+        const achNew = !!a && a.classList.contains('has-pending');
+        const dormNew = !off && ['lb-ai-news', 'lb-ai-news-prop', 'lb-ai-news-msg'].some(c => r.classList.contains(c));
+        const da = wrist.querySelector('.lw-ach'), dd = wrist.querySelector('.lw-dorm');
+        da?.classList.toggle('is-new', achNew);
+        if (dd) { dd.hidden = off; dd.classList.toggle('is-new', dormNew); }
+        dockNew = achNew || dormNew;
+        wrist.querySelector('.lw-orb')?.classList.toggle('is-new', dockNew || unread());
+    }
+    function dockWatch() {
+        dockMo?.disconnect(); dockMo = null;
+        const d = left?.ownerDocument || document, els = [d.getElementById('lb-dock-ach'), d.getElementById('lb-dock-ai')].filter(Boolean);
+        if (!els.length || typeof MutationObserver === 'undefined') return;
+        dockMo = new MutationObserver(() => dockSync());
+        els.forEach(el => dockMo.observe(el, { attributes: true, attributeFilter: ['class'] }));
     }
 
     function onOutside(e) {
@@ -481,8 +511,10 @@
         left.classList.add('lw-on');
         opened = false; page = 1;
         build();
+        dockWatch();
     }
     function unmount() {
+        dockMo?.disconnect(); dockMo = null; dockNew = false;
         const VP = win.VoidPhoneShell, dk = VP?.docked?.();
         if (dk && wrist?.contains(dk)) VP.undock();
         page = 1;
