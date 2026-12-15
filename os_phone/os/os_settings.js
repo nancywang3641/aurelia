@@ -2100,11 +2100,67 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 el.appendChild(document.createTextNode(' ')); el.appendChild(a);
             }
         };
+        // 額度連結空著：拿上面的 Token 問同一個站（New API／One API 那類中轉站的查詢口；Token 只送回生圖本來就送的那個站）。
+        //    先 /api/usage/token/（這把 key 自己的額度，單位是站內點數，照 /api/status 的 quota_per_unit 換成錢），
+        //    不是 New API 的站再試 OpenAI 舊式的 /v1/dashboard/billing/subscription＋usage。官方 NovelAI 不讓網頁直接查，叫她去官網看。
+        const _quotaByToken = async () => {
+            const base = (container.querySelector('#img-nai-url')?.value || '').trim();
+            const token = (container.querySelector('#img-nai-token')?.value || '').trim().replace(/^Bearer\s+/i, '');
+            let origin = '';
+            try { origin = new URL(base).origin; } catch (e) {}
+            if (!origin || /novelai\.net$/i.test(new URL(origin).hostname)) { _quotaSay('官方 NovelAI 不讓別的網頁查剩多少，請到 NovelAI 官網看 Anlas；三方站子才查得到。'); return; }
+            if (!token) { _quotaSay('先填上面的 Token。'); return; }
+            const get = async (path, auth) => {
+                const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+                try {
+                    const r = await fetch(origin + path, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', headers: auth ? { Authorization: 'Bearer ' + token } : {} });
+                    let j = null; try { j = JSON.parse(await r.text()); } catch (e) {}
+                    return { ok: r.ok, status: r.status, j };
+                } catch (e) { return { ok: false, status: 0, j: null, abort: e && e.name === 'AbortError' }; }
+                finally { clearTimeout(tm); }
+            };
+            const u = await get('/api/usage/token/', true);
+            const d = u.j && u.j.data;
+            if (u.ok && d && typeof d === 'object' && ('total_available' in d || 'total_used' in d)) {
+                const st = await get('/api/status', false), sd = (st.j && st.j.data) || {};
+                const per = +sd.quota_per_unit || 500000;
+                const type = String(sd.quota_display_type || (sd.display_in_currency === false ? 'TOKENS' : 'USD')).toUpperCase();
+                const fmt = (q) => {
+                    q = +q || 0;
+                    if (type === 'TOKENS') return Math.round(q).toLocaleString() + ' 點';
+                    let v = q / per, sym = '$';
+                    if (type === 'CNY') { v *= (+sd.usd_exchange_rate || 1); sym = '¥'; }
+                    else if (type === 'CUSTOM') { v *= (+sd.custom_currency_exchange_rate || 1); sym = sd.custom_currency_symbol || ''; }
+                    return sym + v.toFixed(2);
+                };
+                const parts = [];
+                if (d.unlimited_quota) parts.push('這把 key 沒設上限');
+                else parts.push('剩下 ' + fmt(d.total_available));
+                parts.push('用掉 ' + fmt(d.total_used));
+                if (+d.expires_at > 0) parts.push(new Date(+d.expires_at * 1000).toLocaleDateString() + ' 到期');
+                _quotaSay(parts.join('　'));
+                return;
+            }
+            const sub = await get('/v1/dashboard/billing/subscription', true);
+            if (sub.ok && sub.j && sub.j.hard_limit_usd != null) {
+                const us = await get('/v1/dashboard/billing/usage', true);
+                const used = us.ok && us.j && us.j.total_usage != null ? (+us.j.total_usage || 0) / 100 : null;
+                const lim = +sub.j.hard_limit_usd || 0;
+                _quotaSay(used == null ? '上限 $' + lim.toFixed(2) : '剩下 $' + (lim - used).toFixed(2) + '　用掉 $' + used.toFixed(2));
+                return;
+            }
+            const msg = (u.j && (u.j.message || (u.j.error && u.j.error.message))) || (sub.j && sub.j.error && sub.j.error.message) || '';
+            if (u.abort) _quotaSay('站方 12 秒沒回應。');
+            else if (u.status === 401 || u.status === 403 || /invalid token|令牌/i.test(msg)) _quotaSay('站方說這把 key 查不到' + (msg ? '（' + msg.slice(0, 80) + '）' : '') + '：看 Token 對不對，或站子後台這把 key 的「可用令牌查詢」有沒有打開。');
+            else if (!u.status) _quotaSay('連不上這個站，或它不讓別的網頁直接查。');
+            else _quotaSay('這個站沒有查額度的口，請到站子後台找查額度的網址貼進來。');
+        };
         container.addEventListener('click', async (ev) => {
             const btn = ev.target && ev.target.closest && ev.target.closest('#img-nai-quota-btn');
             if (!btn || btn.disabled) return;
             const url = (container.querySelector('#img-nai-quota-url')?.value || '').trim();
-            if (!/^https?:\/\//i.test(url)) { _quotaSay('先把站方給的查額度網址貼進左邊那格（http 開頭）。'); return; }
+            if (!url) { btn.disabled = true; _quotaSay('查詢中…'); try { await _quotaByToken(); } finally { btn.disabled = false; } return; }
+            if (!/^https?:\/\//i.test(url)) { _quotaSay('額度連結要 http 開頭；空著＝用上面的 Token 直接問站子。'); return; }
             btn.disabled = true; _quotaSay('查詢中…');
             const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
             try {

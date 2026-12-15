@@ -784,9 +784,9 @@
                                         <input class="set-input" id="img-nai-token" type="password" autocomplete="new-password" placeholder="pst-..." value="${_capiEsc(imgConfig.novelai.token)}">
                                     </div>
                                     <div class="field-row">
-                                        <div class="set-label" title="站方後台給的查額度網址。按「查額度」：站方回數字就顯示在下面，回的是網頁就給一個連結打開看。跟著節點一起存。">額度連結</div>
+                                        <div class="set-label" title="空著＝按「查額度」直接拿上面的 Token 問這個站剩多少（New API 那類中轉站）。站子另外給了查額度的網址就貼這裡。跟著節點一起存。">額度連結</div>
                                         <div class="capi-pack-row img-node-row">
-                                            <input class="set-input" id="img-nai-quota-url" type="password" autocomplete="off" placeholder="站方給的查額度網址" value="${_capiEsc(imgConfig.novelai.quotaUrl || '')}">
+                                            <input class="set-input" id="img-nai-quota-url" type="password" autocomplete="off" placeholder="可空著，用 Token 直接查" value="${_capiEsc(imgConfig.novelai.quotaUrl || '')}">
                                             <button class="set-btn" id="img-nai-quota-btn" type="button" title="查這個站還剩多少額度" aria-label="查額度"><i class="fa-solid fa-coins"></i><span class="img-node-btn-text"> 查額度</span></button>
                                         </div>
                                         <div class="set-desc" id="img-nai-quota-status"></div>
