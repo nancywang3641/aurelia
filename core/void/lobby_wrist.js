@@ -239,8 +239,8 @@
         }
 
         // 只畫進入視窗的卡片。共用一塊離屏畫布，快照跟著票券節點回收。
-        let scratch, moving, frame = 0, target, angles;
-        const stills = new IntersectionObserver(entries => {
+        let scratch, moving, stills, visible, frame = 0, target, angles;
+        function paintStills(entries) {
             for (const { target: img, isIntersecting } of entries) {
                 if (!isIntersecting || img.src || !grid.contains(img)) continue;
                 stills.unobserve(img);
@@ -249,10 +249,10 @@
                 window.LobbyCube.drawCube(scratch, ...pose(name));
                 img.src = scratch.toDataURL();
             }
-        }, { root: grid });
+        }
 
         // 動畫只借用一塊畫布；離開卡片便露出原來的快照。
-        const visible = new IntersectionObserver(entries => {
+        function animateVisible(entries) {
             for (const entry of entries) {
                 if (entry.target !== target) continue;
                 cancelAnimationFrame(frame);
@@ -271,47 +271,56 @@
                 }
                 frame = requestAnimationFrame(turn);
             }
-        });
+        }
         function stop() {
+            if (!target) return;
             visible.disconnect();
             cancelAnimationFrame(frame);
             moving?.remove();
             target = null;
         }
         function spinAt(slot, a) {
-            if (!opened || page !== 1 || pageEl.hidden || target === slot) return;
+            if (!slot || !opened || page !== 1 || pageEl.hidden || target === slot) return;
             stop();
             target = slot;
             angles = pose(a.name || '未命名成就');
             moving ||= cubeCanvas();
             slot.append(moving);
+            visible ||= new IntersectionObserver(animateVisible);
             visible.observe(slot);
         }
         function pause() {
             stop();
-            stills.disconnect();
+            stills?.disconnect();
         }
         function resume() {
             if (!opened || page !== 1 || pageEl.hidden) return;
             if (selection) {
+                const slot = detail.querySelector('.lw-detail-cube');
+                if (!slot) return;
                 const a = records().find(item => item.id === selection);
-                if (a) spinAt(detail.querySelector('.lw-detail-cube'), a);
+                if (a) spinAt(slot, a);
             } else {
-                grid.querySelectorAll('img:not([src])').forEach(img => stills.observe(img));
+                for (const img of grid.querySelectorAll('.lw-square-cube > img:not([src])')) {
+                    stills ||= new IntersectionObserver(paintStills, { root: grid });
+                    stills.observe(img);
+                }
             }
         }
 
         function tile(a) {
             let el = tiles.get(a);
             if (!el || el.dataset.skin !== panel.skin(a) || el.classList.contains('redeemed') !== !!a.redeemed) {
-                const oldImage = el?.querySelector('img').src;
+                const oldImage = el?.querySelector('.lw-square-cube > img')?.src;
                 el = panel.render(a, 'square');
-                if (oldImage) el.querySelector('img').src = oldImage;
                 const slot = el.querySelector('.lw-square-cube');
-                el.onpointerenter = e => {
-                    if (e.pointerType !== 'touch' && !selection) spinAt(slot, a);
-                };
-                el.onpointerleave = () => { if (target === slot) stop(); };
+                if (slot) {
+                    if (oldImage) slot.querySelector('img').src = oldImage;
+                    el.onpointerenter = e => {
+                        if (e.pointerType !== 'touch' && !selection) spinAt(slot, a);
+                    };
+                    el.onpointerleave = () => { if (target === slot) stop(); };
+                }
                 el.onclick = () => {
                     offset = grid.scrollTop;
                     selection = a.id;
@@ -330,10 +339,12 @@
             collection.hidden = true;
             detail.hidden = false;
             detail.classList.toggle('redeemed', !!a.redeemed);
-            detail.innerHTML = '<div class="lw-ach-text"><div class="lw-detail-cube"></div><small></small><h3></h3><p></p><blockquote></blockquote></div>'
+            detail.innerHTML = '<div class="lw-ach-text"><small></small><h3></h3><p></p><blockquote></blockquote></div>'
                 + '<div class="lw-ach-result" role="status"></div>';
             const text = detail.querySelector('.lw-ach-text');
-            spinAt(text.querySelector('.lw-detail-cube'), a);
+            const mark = panel.mark(panel.catOf(a), panel.skin(a), 'detail');
+            text.prepend(mark);
+            if (mark.classList.contains('lw-detail-cube')) spinAt(mark, a);
             text.querySelector('small').textContent = panel.sourceName(a) + ' · ' + labels.get(panel.catOf(a))
                 + (win.OS_ACHIEVEMENT.isLocked(a) ? ' · 未解鎖' : ' · 已解鎖');
             text.querySelector('h3').textContent = a.name || '未命名成就';

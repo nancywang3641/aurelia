@@ -117,7 +117,11 @@
 .lw-square-stub i { font-size:10cqw; writing-mode:horizontal-tb; color:#e9d9ba; }
 .lw-square[data-skin="rare"] .lw-square-stub i { color:#ffce70; }
 .lw-square[data-skin="locked"] .lw-square-stub, .lw-square[data-skin="locked"] .lw-square-stub i { color:#384764; }
-.lw-square[data-skin="locked"] .lw-square-cube { filter:grayscale(1); opacity:.65; }
+/* 徽章環和稀有星沿用收藏冊原圖，字級與直徑同長票根的 12:32。 */
+.lw-square .achv2-tk-badge { position:absolute; left:38%; top:7%; width:44%; height:44%; font-size:16.5cqw; }
+.lw-detail .achv2-tk-badge { position:relative; margin:0 auto 10px; width:96px; height:96px; font-size:36px; }
+.lw-wrist .achv2-tk-badge.is-locked { filter:grayscale(1); opacity:.65; }
+.lw-wrist .achv2-tk-badge .achv2-tk-star { top:55%; right:-17%; width:48%; height:48%; }
 .lw-square-name { display:grid; align-items:center; position:absolute; left:29%; right:9%; top:51%; height:34%; overflow:hidden;
   font-weight:600; letter-spacing:0; text-align:center; font-size:11.5cqw; line-height:1.08; word-break:break-all; text-wrap:balance; }
 .lw-square-name.medium { font-size:8.6cqw; }

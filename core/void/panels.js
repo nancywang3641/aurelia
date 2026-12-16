@@ -156,6 +156,41 @@
         return foot;
     }
 
+    function achievementIcon(cat) {
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid ' + (cat === 'anomaly' ? 'fa-cat' : (cat === 'story' ? 'fa-feather' : 'fa-star'));
+        icon.setAttribute('aria-hidden', 'true');
+        return icon;
+    }
+
+    function achievementStar(tag) {
+        const star = document.createElement(tag);
+        star.className = 'achv2-tk-star';
+        return star;
+    }
+
+    // 方卡和細節依票面款式共用主圖。鎖卡優先於異常分類，只有黑卡需要畫布。
+    function achievementMark(cat, skin, layout) {
+        const tag = layout === 'square' ? 'span' : 'div';
+        const mark = document.createElement(tag);
+        if (layout !== 'ticket' && skin === 'cheshire-404') {
+            mark.className = layout === 'square' ? 'lw-square-cube' : 'lw-detail-cube';
+            if (layout === 'square') {
+                const still = document.createElement('img');
+                still.alt = '';
+                mark.append(still);
+            }
+        } else {
+            mark.className = 'achv2-tk-badge';
+            mark.append(achievementIcon(cat));
+            if (layout !== 'ticket') {
+                if (skin === 'rare') mark.append(achievementStar(tag));
+                if (skin === 'locked') mark.classList.add('is-locked');
+            }
+        }
+        return mark;
+    }
+
     // 票根、分類章與名稱共用；方卡的說明、評語與領取移到手環第二層。
     function renderAchievement(a, layout = 'ticket') {
         const square = layout === 'square';
@@ -171,10 +206,7 @@
             return el;
         }
         const stub = part('stub'), main = part('main'), head = part('head');
-        const icon = document.createElement('i');
-        icon.className = 'fa-solid ' + (anomaly ? 'fa-cat' : (cat === 'story' ? 'fa-feather' : 'fa-star'));
-        icon.setAttribute('aria-hidden', 'true');
-        const badge = part(square ? 'cube' : 'badge'), name = part('name');
+        const badge = achievementMark(cat, skin, layout), name = part('name');
         name.textContent = a.name || '未命名成就';
         head.append(badge, name);
         main.append(head);
@@ -187,7 +219,7 @@
             tk.title = name.textContent + ' · ' + source;
             tk.setAttribute('aria-label', tk.title + (locked ? ' · 未解鎖' : pending ? ' · 待兌換' : ' · 已兌換'));
             const length = Array.from(source).length;
-            stub.append(icon, length <= 9 ? source : '');
+            stub.append(achievementIcon(cat), length <= 9 ? source : '');
             if (length > 6) stub.classList.add('long');
             const chars = Array.from(name.textContent), count = chars.length;
             // 短漢字標題按雙字節奏折行，避免從第三字切開詞組。保留原始 textContent 給姿勢計算。
@@ -198,15 +230,11 @@
                 name.replaceChildren(label);
             }
             if (count > 10) name.classList.add(count > 14 ? 'long' : 'medium');
-            const still = document.createElement('img');
-            still.alt = '';
-            badge.append(still);
             return tk;
         }
         tk.classList.add(anomaly ? 'anomaly' : 'std');
         tk.title = a.name + (a.desc ? ' — ' + a.desc : '');
         stub.textContent = locked ? 'LOCKED' : anomaly ? 'ANOMALY FILE' : (a.redeemed ? 'MEMORY SAVED' : 'UNCLAIMED');
-        badge.append(icon);
         const desc = document.createElement('div');
         desc.className = 'achv2-tk-desc';
         desc.textContent = a.desc || '';
@@ -224,11 +252,7 @@
         }
         const foot = achievementFoot(a);
         // 高額紀念：兌換值 ≥100 貼稀有星星
-        if (highValue(a)) {
-            const star = document.createElement('div');
-            star.className = 'achv2-tk-star';
-            tk.appendChild(star);
-        }
+        if (highValue(a)) tk.appendChild(achievementStar('div'));
         main.append(desc);
         if (note) main.appendChild(note);
         main.appendChild(foot);
@@ -388,7 +412,7 @@
         window.LobbyWrist?.refreshAchievements?.();
     }
 
-    VoidPanels.achievements = { rows: achievementRows, render: renderAchievement, skin: achievementSkin, sourceName, foot: achievementFoot, catOf };
+    VoidPanels.achievements = { rows: achievementRows, render: renderAchievement, mark: achievementMark, skin: achievementSkin, sourceName, foot: achievementFoot, catOf };
     VoidPanels.openAchievement       = openAchievementPanel;
     VoidPanels.closeAchievement      = closeAchievementPanel;
     VoidPanels.renderAchievementList = renderAchievementList;
