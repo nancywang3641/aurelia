@@ -938,9 +938,9 @@
                 let fr = null;
                 try {
                     const load = (s, cors) => new Promise((res, rej) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = s; });
-                    // 🚨 網址圖（世界書立繪放在 GitHub Pages、catbox 那種）：舞台那張 <img> 是普通讀法，畫進畫布會被瀏覽器擋，
-                    //   比對、疊嘴都做不了（11-04 實測嘴還是沒動）。另外用跨站讀法載一份同樣的圖來用；圖鑑做嘴時也是這樣讀的，讀得到才做得出嘴
-                    const pic = /^https?:/i.test(base) ? await load(base, true) : img;
+                    // 合成五幀期間舞台的 img 可能已換人。每組只載入一次原圖，連背景補做的閉眼幀也共用這張。
+                    // 網址圖仍用跨站讀法，才能讀取像素並匯出畫布。
+                    const pic = await load(base, /^https?:/i.test(base));
                     // 這張是哪一筆：圖鑑做嘴時記了照哪一筆做的，一字不差最準（11-04 酒館裡只靠縮圖比，重生過的那張分不清）。
                     //   AI 生的立繪在舞台上是轉出來的 blob 網址：照名字找回頭像快取裡原本那筆
                     let sk = (G && G.srcKey) ? G.srcKey(base) : '';
