@@ -182,12 +182,17 @@
     // ================================================================
     // 公開 API
     // ================================================================
+    // 舊記錄在解鎖時才建立。只有明示鎖定的項目須排除在兩種兌換和紅點之外。
+    function isLocked(a) { return a.locked === true || a.unlocked === false; }
+    function isPending(a) { return !a.redeemed && !isLocked(a); }
+
     win.OS_ACHIEVEMENT = {
+        isLocked, isPending,
         unlock,
         load,
         loadForChat,          // 向下相容
         getAll:           () => [..._achievements],
-        getPending:       () => _achievements.filter(a => !a.redeemed),
+        getPending:       () => _achievements.filter(isPending),
         getCurrentChatId: () => _currentChatId,
         getChatId,
         markRedeemed

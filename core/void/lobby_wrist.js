@@ -208,27 +208,98 @@
             tabs.appendChild(tab);
         });
 
-        // 只移除聊天時間戳，保留卡名裡的連字號。
-        function sourceName(a) {
-            const id = String(a.chatId || '').trim();
-            if (id === 'lobby_default') return '大廳';
-            return id.replace(/\s+-\s+\d{4}-\d{1,2}-\d{1,2}@.*$/, '').trim() || '未記錄';
+        // 每個名字固定同一組朝向、上下層轉角和俯角。
+        function pose(name) {
+            let h = 2166136261;
+            for (const c of name) h = Math.imul(16777619, h ^ c.codePointAt(0));
+            h >>>= 0;
+            return [(h % 360) * Math.PI / 180, ((h >>> 5) % 100 / 100 + .23) * (h & 1 ? 1 : -1),
+                -((h >>> 12) % 113 / 100 + .17) * (h & 2 ? 1 : -1), .25 + ((h >>> 20) % 69) / 100];
+        }
+
+        function cubeCanvas() {
+            const cv = window.LobbyCube.makeCube({ h: 192 });
+            // 序章以角色身高定尺寸；票面則由容器定尺寸。
+            cv.removeAttribute('style');
+            cv.className = 'lw-cube';
+            cv.setAttribute('aria-hidden', 'true');
+            return cv;
+        }
+
+        // 只畫進入視窗的卡片。共用一塊離屏畫布，快照跟著票券節點回收。
+        let scratch, moving, frame = 0, target, angles;
+        const stills = new IntersectionObserver(entries => {
+            for (const { target: img, isIntersecting } of entries) {
+                if (!isIntersecting || img.src || !grid.contains(img)) continue;
+                stills.unobserve(img);
+                scratch ||= cubeCanvas();
+                const name = img.closest('.lw-square').querySelector('.lw-square-name').textContent;
+                window.LobbyCube.drawCube(scratch, ...pose(name));
+                img.src = scratch.toDataURL();
+            }
+        }, { root: grid });
+
+        // 動畫只借用一塊畫布；離開卡片便露出原來的快照。
+        const visible = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (entry.target !== target) continue;
+                cancelAnimationFrame(frame);
+                if (!entry.isIntersecting) continue;
+                const [spin, top, bottom, pitch] = angles;
+                const start = performance.now();
+                let last = -Infinity;
+                function turn(now) {
+                    if (!target?.isConnected) return;
+                    if (now - last >= 1000 / 30) {
+                        const t = (now - start) / 1000;
+                        window.LobbyCube.drawCube(moving, spin + t, top + .7 * t, bottom - .7 * t, pitch);
+                        last = now;
+                    }
+                    frame = requestAnimationFrame(turn);
+                }
+                frame = requestAnimationFrame(turn);
+            }
+        });
+        function stop() {
+            visible.disconnect();
+            cancelAnimationFrame(frame);
+            moving?.remove();
+            target = null;
+        }
+        function spinAt(slot, a) {
+            if (!opened || page !== 1 || pageEl.hidden || target === slot) return;
+            stop();
+            target = slot;
+            angles = pose(a.name || '未命名成就');
+            moving ||= cubeCanvas();
+            slot.append(moving);
+            visible.observe(slot);
+        }
+        function pause() {
+            stop();
+            stills.disconnect();
+        }
+        function resume() {
+            if (!opened || page !== 1 || pageEl.hidden) return;
+            if (selection) {
+                const a = records().find(item => item.id === selection);
+                if (a) spinAt(detail.querySelector('.lw-detail-cube'), a);
+            } else {
+                grid.querySelectorAll('img:not([src])').forEach(img => stills.observe(img));
+            }
         }
 
         function tile(a) {
             let el = tiles.get(a);
-            if (!el) {
-                el = document.createElement('button');
-                el.type = 'button';
-                el.className = 'lw-badge';
-                const name = document.createElement('span');
-                name.textContent = a.name || '未命名成就';
-                const meta = document.createElement('small');
-                const source = document.createElement('span');
-                source.textContent = sourceName(a);
-                el.title = name.textContent + ' · ' + source.textContent;
-                meta.append(source, document.createElement('b'));
-                el.append(panel.badge(a), name, meta);
+            if (!el || el.dataset.skin !== panel.skin(a) || el.classList.contains('redeemed') !== !!a.redeemed) {
+                const oldImage = el?.querySelector('img').src;
+                el = panel.render(a, 'square');
+                if (oldImage) el.querySelector('img').src = oldImage;
+                const slot = el.querySelector('.lw-square-cube');
+                el.onpointerenter = e => {
+                    if (e.pointerType !== 'touch' && !selection) spinAt(slot, a);
+                };
+                el.onpointerleave = () => { if (target === slot) stop(); };
                 el.onclick = () => {
                     offset = grid.scrollTop;
                     selection = a.id;
@@ -237,24 +308,22 @@
                 };
                 tiles.set(a, el);
             }
-            el.classList.toggle('is-new', !a.redeemed);
-            const status = a.redeemed ? ' · 已兌換' : ' · 待兌換';
-            const label = el.querySelector('small > b');
-            if (label.textContent !== status) label.textContent = status;
             return el;
         }
 
         function showDetail(a) {
+            pause();
             back.title = '返回成就清單';
             back.setAttribute('aria-label', back.title);
             collection.hidden = true;
             detail.hidden = false;
             detail.classList.toggle('redeemed', !!a.redeemed);
-            detail.innerHTML = '<div class="lw-ach-text"><small></small><h3></h3><p></p><blockquote></blockquote></div>'
+            detail.innerHTML = '<div class="lw-ach-text"><div class="lw-detail-cube"></div><small></small><h3></h3><p></p><blockquote></blockquote></div>'
                 + '<div class="lw-ach-result" role="status"></div>';
             const text = detail.querySelector('.lw-ach-text');
-            text.prepend(panel.badge(a));
-            text.querySelector('small').textContent = sourceName(a) + ' · ' + labels.get(panel.catOf(a)) + ' · 已解鎖';
+            spinAt(text.querySelector('.lw-detail-cube'), a);
+            text.querySelector('small').textContent = panel.sourceName(a) + ' · ' + labels.get(panel.catOf(a))
+                + (win.OS_ACHIEVEMENT.isLocked(a) ? ' · 未解鎖' : ' · 已解鎖');
             text.querySelector('h3').textContent = a.name || '未命名成就';
             text.querySelector('p').textContent = a.desc || '';
             text.querySelector('blockquote').textContent = a.redeemed ? a.comment || '' : '';
@@ -268,6 +337,7 @@
             const all = records();
             const current = selection && all.find(a => a.id === selection);
             if (current) { showDetail(current); return; }
+            if (!detail.hidden) stop();
             selection = null;
             back.title = PHONE.matches ? '返回手環' : '返回前往地點';
             back.setAttribute('aria-label', back.title);
@@ -281,20 +351,25 @@
             win.PxBase?.tabsPlace(tabs, animate);
             const rows = panel.rows(all, category);
             tally.firstElementChild.textContent = '收藏 ' + rows.length;
-            tally.lastElementChild.textContent = '待兌換 ' + rows.filter(a => !a.redeemed).length;
+            tally.lastElementChild.textContent = '待兌換 ' + rows.filter(win.OS_ACHIEVEMENT.isPending).length;
             if (!rows.length) {
+                pause();
                 grid.innerHTML = '<p class="lw-empty">還沒有解鎖這一類的成就</p>';
                 return;
             }
             // getAll 回傳同一批記錄的淺拷貝；領取後順序可能改變，只移動既有節點。
             const nodes = rows.map(tile);
             if (grid.childElementCount !== nodes.length || nodes.some((el, i) => grid.children[i] !== el)) {
+                pause();
                 grid.replaceChildren(...nodes);
             }
+            resume();
         }
 
         sheet.refresh = refresh;
-        sheet.leave = () => { selection = null; };
+        sheet.pause = pause;
+        sheet.resume = resume;
+        sheet.leave = () => { pause(); selection = null; };
         back.onclick = () => {
             if (!selection) { sheet.toggle(); return; }
             const a = records().find(item => item.id === selection);
@@ -496,7 +571,7 @@
         document.documentElement.classList.toggle('lw-noswipe', opened);   // 開著時左右滑不准變成瀏覽器的上一頁／下一頁
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
         if (opened) { paintPlaces(); setPage(page); refreshAchievements(); }
-        else { closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
+        else { activeSheet?.pause?.(); closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
         wrist.dispatchEvent(new CustomEvent('lw-toggle', { bubbles: true, detail: { open: opened } }));
@@ -510,7 +585,7 @@
         const host = pageHost(), VP = win.VoidPhoneShell;
         if (!host) return;
         page = (n === 2 && VP?.dock && !left.classList.contains('li-band-only')) ? 2 : 1;
-        if (page === 2) { VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
+        if (page === 2) { activeSheet?.pause?.(); VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
         if (page === 1 && activeSheet && !activeSheet.pageEl.hidden) activeSheet.resume?.();
         host.classList.toggle('is-p2', page === 2);
         host.style.removeProperty('--lw-p');

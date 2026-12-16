@@ -129,6 +129,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_ui_sfx', path: _AURELIA_EXT_BASE + '/core/void/ui_sfx.js', key: 'voidUiSfx' },   // 🔊 大廳介面音效（點擊/滑過/開關/面板開合）
     { name: 'void_canvas', path: _AURELIA_EXT_BASE + '/core/void/canvas.js', key: 'voidCanvas' },
     { name: 'void_lobby_stage', path: _AURELIA_EXT_BASE + '/core/void/lobby_stage.js', key: 'voidLobbyStage' },
+    { name: 'void_lobby_cube', path: _AURELIA_EXT_BASE + '/core/void/lobby_cube.js', key: 'voidLobbyCube' },
     { name: 'void_lobby_wrist', path: _AURELIA_EXT_BASE + '/core/void/lobby_wrist.js', key: 'voidLobbyWrist' },   // ⌚ 城市 ID 手環（舞台建好時由 lobby_stage 叫 mount；比舞台晚載就自己補掛）
     { name: 'void_lobby_cheshire_cat', path: _AURELIA_EXT_BASE + '/core/void/lobby_cheshire_cat.js', key: 'voidLobbyCheshireCat' },   // 🐈‍⬛ 柴郡在 404 外面的樣子：地上撕開裂縫冒出的大肥貓（一張 canvas，叫了才畫；lobby_intro 的 S3 用）
     { name: 'void_lobby_intro', path: _AURELIA_EXT_BASE + '/core/void/lobby_intro.js', key: 'voidLobbyIntro' },   // 🎬 新玩家第一次進場的橋接劇本（開場落進 404 後由 aurelia_gate 叫；要在 lobby_stage、lobby_wrist 後面）

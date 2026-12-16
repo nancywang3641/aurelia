@@ -86,24 +86,44 @@
 .lw-tally { display:flex; align-items:center; justify-content:space-between; flex:none; height:36px; padding:0 4px;
   color:var(--pxb-ink2); letter-spacing:.07em; font:500 12px/1 "Noto Sans TC", sans-serif; }
 .lw-badges, .lw-ach-text { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
-.lw-badges { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:clamp(94px,calc((100% - 14px) / 3),104px); align-content:start; gap:7px; padding:1px 3px 3px 1px; }
-.lw-wrist .lw-badge { position:relative; min-width:0; padding:7px 3px; border:none; border-radius:var(--pxb-r,10px); background:rgba(255,255,255,.76);
-  box-shadow:inset 0 0 0 1px var(--pxb-line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px;
-  color:var(--pxb-ink); font:600 13px/1.3 "Noto Sans TC", sans-serif; }
-.lw-wrist .lw-badge:hover, .lw-wrist .lw-badge:focus-visible { box-shadow:inset 0 0 0 1px var(--pxb-axis); }
-.lw-badge > span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lw-badge > small { max-width:calc(100% - 6px); display:flex; align-items:baseline; gap:3px; white-space:nowrap;
-  color:var(--pxb-ink2); font:400 11px/1.3 "Noto Sans TC", sans-serif; }
-.lw-badge > small > span { overflow:hidden; text-overflow:ellipsis; }
-.lw-badge > small > b { flex:none; font-weight:inherit; }
-.lw-wrist .lw-badge:not(.is-new) { color:var(--pxb-ink2); background:rgba(238,243,251,.63); }
-.lw-badge.is-new::after { content:""; position:absolute; right:8px; top:8px; width:6px; height:6px; border-radius:50%; background:#ea7754; }
-.lw-badge.is-new > small { color:var(--pxb-ink); }
-.lw-book .achv2-tk-badge { width:44px; height:44px; font-size:18px; }
+.lw-badges { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:max-content; align-content:space-between;
+  gap:12px 5px; padding:5px 1px; scrollbar-width:none; }
+.lw-wrist .lw-square { position:relative; display:block; box-sizing:border-box; container-type:inline-size; width:100%; aspect-ratio:1;
+  min-width:0; border:0; margin:0; padding:0; background:transparent center/contain no-repeat; color:#20304b;
+  filter:drop-shadow(0 1px 1px #19426c4d); font-family:"Microsoft YaHei","Noto Sans TC",sans-serif; }
+.lw-wrist .lw-square[data-skin="standard"] { background-image:url("https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@e08a5ad/aseets/achievement_ui/achievement-square-standard-empty.png"); }
+.lw-wrist .lw-square[data-skin="rare"] { background-image:url("https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@e08a5ad/aseets/achievement_ui/achievement-square-rare-empty.png"); color:#77551b; }
+.lw-wrist .lw-square[data-skin="locked"] { background-image:url("https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@e08a5ad/aseets/achievement_ui/achievement-square-locked-empty.png"); color:#57657a; }
+.lw-wrist .lw-square[data-skin="cheshire-404"] { background-image:url("https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@e08a5ad/aseets/achievement_ui/achievement-square-cheshire-404-empty.png"); color:#f3f8ff; }
+.lw-wrist .lw-square:focus-visible { outline:2px solid var(--pxb-axis); outline-offset:1px; }
+.lw-square-stub { position:absolute; top:10%; bottom:10%; left:5%; width:18%; display:flex; align-items:center; justify-content:center;
+  gap:4cqw; color:#f3f8ff; font:700 10cqw/1 "Microsoft JhengHei",sans-serif; writing-mode:vertical-rl; letter-spacing:.04em;
+  overflow:hidden; white-space:nowrap; }
+.lw-square-stub.long { font-size:7.1cqw; gap:2cqw; }
+.lw-square-stub i { font-size:10cqw; writing-mode:horizontal-tb; color:#e9d9ba; }
+.lw-square[data-skin="rare"] .lw-square-stub i { color:#ffce70; }
+.lw-square[data-skin="locked"] .lw-square-stub, .lw-square[data-skin="locked"] .lw-square-stub i { color:#384764; }
+.lw-square[data-skin="locked"] .lw-square-cube { filter:grayscale(1); opacity:.65; }
+.lw-square-name { display:grid; align-items:center; position:absolute; left:29%; right:9%; top:51%; height:34%; overflow:hidden;
+  font-weight:600; letter-spacing:0; text-align:center; font-size:11.5cqw; line-height:1.08; word-break:break-all; text-wrap:balance; }
+.lw-square-name.medium { font-size:8.6cqw; }
+.lw-square-name.long { font-size:8cqw; }
+.lw-square-cube { position:absolute; left:29%; right:9%; height:44%; top:8%; display:grid; place-items:center; }
+.lw-square-cube > img, .lw-square-cube > .lw-cube { height:100%; width:auto; max-width:none; aspect-ratio:1; position:absolute; display:block; }
+.lw-square-cube:has(canvas) > img, .lw-square-cube > img:not([src]) { visibility:hidden; }
+/* 黑票撕線靠左，右下留出笑貓印記。 */
+.lw-square[data-skin="cheshire-404"] .lw-square-stub { left:1.2%; color:#d1e5c1; }
+.lw-square[data-skin="cheshire-404"] .lw-square-stub i { color:#abfd49; }
+.lw-square[data-skin="cheshire-404"] .lw-square-cube { top:4%; filter:drop-shadow(0 0 4px #59ff3854); }
+.lw-square[data-skin="cheshire-404"] .lw-square-name { left:27%; right:8%; top:48%; height:27%; }
+.lw-square.is-new::after { position:absolute; top:6%; right:7%; content:""; width:6px; height:6px; border-radius:50%; background:#fd5759;
+  box-shadow:0 0 0 1px #fff,0 0 4px #320b12; }
+.lw-wrist .lw-square.redeemed { filter:saturate(.62) opacity(.8); }
 .lw-empty { grid-column:1/-1; margin:auto; color:var(--pxb-ink2); font-size:14px; }
 .lw-detail { margin-top:10px; border:1px solid var(--pxb-line); border-radius:14px; background:rgba(255,255,255,.74); overflow:hidden; }
 .lw-ach-text { padding:22px 19px 12px; text-align:center; overflow-wrap:anywhere; }
-.lw-ach-text .achv2-tk-badge { margin:0 auto 10px; width:76px; height:76px; font-size:28px; }
+.lw-detail-cube { margin:0 auto 10px; width:96px; height:96px; }
+.lw-detail-cube .lw-cube { display:block; width:100%; height:100%; }
 .lw-ach-text small { color:var(--pxb-ink2); font-size:12px; letter-spacing:.13em; }
 .lw-ach-text h3 { color:var(--pxb-ink); font:700 20px/1.4 "Noto Serif TC", serif; margin:5px 0 14px; }
 .lw-ach-text p, .lw-ach-text blockquote { margin:0; font:400 14px/1.75 "Noto Sans TC", sans-serif; text-align:left; white-space:pre-wrap; }
@@ -115,7 +135,7 @@
 .lw-detail .achv2-tk-status { font-weight:700; color:var(--pxb-ink); }
 .lw-wrist .lw-detail .achv2-tk-claim { border-radius:var(--pxb-r,10px); background:var(--pxb-accent); color:var(--pxb-accent-ink);
   box-shadow:none; font:600 13px/1 "Noto Sans TC", sans-serif; letter-spacing:.04em; padding:0 12px; min-height:36px; }
-.void-tab.mode-404 .lw-wrist .lw-badge, .void-tab.mode-404 .lw-detail { background:rgba(0,20,6,.7); }
+.void-tab.mode-404 .lw-detail { background:rgba(0,20,6,.7); }
 
 /* 沿用狀態模組的換頁與操作，標題列固定，詳情跟清單共用內容捲軸。 */
 .lw-wrist .lw-av {

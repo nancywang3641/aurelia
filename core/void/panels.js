@@ -84,121 +84,27 @@
         return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    // 兩個入口共用篩選、排序、徽章與領取流程，分類只由 catOf 決定。
+    // 兩個入口共用篩選、排序、票券與領取流程，分類只由 catOf 決定。
     function achievementRows(all, tab) {
         return all.filter(a => tab === 'all' || catOf(a) === tab)
             .sort((x, y) => (x.redeemed - y.redeemed) || ((y.timestamp || 0) - (x.timestamp || 0)));
     }
 
-    // 同一欄先比具體詞，再比容易出現在複合詞裡的單字。
-    const BADGE_ICONS = [
-        [/煙花|烟花|煙火|烟火|爆裂/, 'burst'],
-        [/快遞|快递|包裹|配送/, 'box'],
-        [/約定|约定|承諾|承诺|盟約|盟约/, 'handshake-simple'],
-        [/相遇|初遇|邂逅|重逢|初見|初见/, 'handshake'],
-        [/迷途|迷路|迷失|方向|指南針|指南针/, 'compass'],
-        [/時刻|时刻|時間|时间|時鐘|时钟|午夜|倒數|倒数/, 'clock'],
-        [/咖啡|拿鐵|拿铁|濃縮|浓缩|熱茶|热茶/, 'mug-hot'],
-        [/樂章|乐章|音樂|音乐|旋律|樂曲|乐曲|歌|琴|演奏/, 'music'],
-        [/渡輪|渡轮|船|航海|遠航|远航|出航|郵輪|邮轮/, 'ship'],
-        [/燈塔|灯塔|燭光|烛光|燈光|灯光|靈感|灵感|燈火|灯火/, 'lightbulb'],
-        [/月光|月亮|月色|星月|新月|深夜|晚安/, 'moon'],
-        [/星光|星空|星辰|星星|流星|閃耀|闪耀/, 'star'],
-        [/曙光|陽光|阳光|晨光|日出|日落|黎明|朝陽|朝阳|晴天/, 'sun'],
-        [/來信|来信|信封|信紙|信纸|信件|情書|情书|郵件|邮件|回信|寄信|信箱/, 'envelope'],
-        [/雨|傘|伞/, 'umbrella'],
-        [/貓|猫|喵/, 'cat'],
-        [/犬|狗|汪汪/, 'dog'],
-        [/鳥|鸟|白鴿|白鸽|羽翼/, 'dove'],
-        [/獵|猎|追蹤|追踪|瞄準|瞄准/, 'crosshairs'],
-        [/刀|利刃|匕首/, 'knife'],
-        [/聲|声|回音|聆聽|聆听/, 'volume-high'],
-        [/信號|信号|電波|电波|通訊|通讯/, 'tower-broadcast'],
-        [/信任|信賴|信赖|守護|守护|保護|保护|防線|防线/, 'shield-halved'],
-        [/信/, 'envelope'],
-        [/光/, 'sun'],
-        [/車站|车站|列車|列车|火車|火车|地鐵|地铁|鐵路|铁路/, 'train'],
-        [/車票|车票|門票|门票|票根|入場券|入场券/, 'ticket'],
-        [/汽車|汽车|計程車|计程车|開車|开车|公路/, 'car'],
-        [/飛機|飞机|機場|机场|起飛|起飞|航班/, 'plane'],
-        [/海|浪潮|河流|湖水|潮汐|波濤|波涛/, 'water'],
-        [/山|高峰|攀登|登頂|登顶/, 'mountain'],
-        [/森林|樹|树|林間|林间/, 'tree'],
-        [/花園|花园|種子|种子|發芽|发芽|花開|花开|花店|苗圃/, 'seedling'],
-        [/雪|冰封|寒冬|霜/, 'snowflake'],
-        [/雷|閃電|闪电|電力|电力/, 'bolt'],
-        [/火|燃燒|燃烧|烈焰/, 'fire'],
-        [/雲|云|霧|雾|陰天|阴天/, 'cloud'],
-        [/風|风|微涼|微凉/, 'wind'],
-        [/日記|日记|筆記|笔记|手帳|手帐|日誌|日志/, 'book-bookmark'],
-        [/筆|笔|書寫|书写|簽名|签名|墨水|落款/, 'pen-nib'],
-        [/書|书|閱讀|阅读|章節|章节|篇章|故事/, 'book-open'],
-        [/照片|相片|合照|攝影|摄影|快門|快门|鏡頭|镜头/, 'camera'],
-        [/畫|画|顏料|颜料|色彩|素描/, 'palette'],
-        [/舞台|戲|戏|表演|面具|謝幕|谢幕/, 'masks-theater'],
-        [/禮物|礼物|驚喜|惊喜|贈禮|赠礼/, 'gift'],
-        [/生日|蛋糕|甜點|甜点/, 'cake-candles'],
-        [/晚餐|午餐|早餐|料理|美食|餐桌|吃飯|吃饭/, 'utensils'],
-        [/酒|乾杯|干杯|慶祝|庆祝/, 'champagne-glasses'],
-        [/愛|爱|喜歡|喜欢|告白|心動|心动|擁抱|拥抱|親吻|亲吻/, 'heart'],
-        [/淚|泪|哭|悲傷|悲伤|水滴/, 'droplet'],
-        [/笑|開心|开心|快樂|快乐/, 'face-smile'],
-        [/夢|梦|睡|休息|旅館|旅馆/, 'bed'],
-        [/鑰匙|钥匙|解鎖|解锁|開鎖|开锁/, 'key'],
-        [/秘密|密碼|密码|上鎖|上锁|封印/, 'lock'],
-        [/謎|谜|線索|线索|真相|偵探|侦探|調查|调查|尋找|寻找/, 'magnifying-glass'],
-        [/記憶|记忆|回憶|回忆|往事|遺忘|遗忘/, 'film'],
-        [/地圖|地图|街道|街角|小巷|城市/, 'map-location-dot'],
-        [/旅程|旅行|旅途|行李|啟程|启程|出發|出发/, 'suitcase'],
-        [/足跡|足迹|腳印|脚印|散步|漫步|腳步|脚步/, 'shoe-prints'],
-        [/回家|歸途|归途|故鄉|故乡|房子|住所|家園|家园/, 'house'],
-        [/門|门|入口|出口|通道/, 'door-open'],
-        [/電話|电话|來電|来电|通話|通话/, 'phone'],
-        [/對話|对话|聊天|消息|留言|低語|低语|悄悄話|悄悄话/, 'comments'],
-        [/冠軍|冠军|勝利|胜利|獲勝|获胜|獎盃|奖杯/, 'trophy']
-    ];
-    const NEUTRAL_ICONS = [
-        'feather', 'leaf', 'gem', 'bookmark', 'cube', 'puzzle-piece', 'clover', 'flag', 'paper-plane', 'bell',
-        'anchor', 'hourglass-half', 'chess-knight', 'infinity', 'dice', 'splotch', 'shapes', 'fingerprint', 'fan', 'scroll',
-        'ribbon', 'rocket', 'crown', 'pencil', 'map-pin', 'wand-magic-sparkles', 'medal', 'mountain-sun', 'palette', 'award'
-    ];
-
-    function badgeIcon(a) {
-        for (const text of [a.name, a.desc]) {
-            if (!text) continue;
-            const hit = BADGE_ICONS.find(([pattern]) => pattern.test(text));
-            if (hit) return hit[1];
-        }
-        // 只雜湊名稱，跨故事、重新載入或兌換後不換圖。
-        let hash = 2166136261;
-        for (const ch of a.name || '') hash = Math.imul(hash ^ ch.codePointAt(0), 16777619);
-        return NEUTRAL_ICONS[(hash >>> 0) % NEUTRAL_ICONS.length];
+    // 只移除聊天時間戳，保留卡名裡的連字號。
+    function sourceName(a) {
+        const id = String(a.chatId || '').trim();
+        if (id === 'lobby_default') return '大廳';
+        return id.replace(/\s+-\s+\d{4}-\d{1,2}-\d{1,2}@.*$/, '').trim() || '未記錄';
     }
 
-    // 情緒只影響徽章色，原本的分類和兌換歸屬仍由 catOf 處理。
-    const BADGE_TONES = {
-        Happy: 'gold', Excited: 'gold', Laughing: 'gold', Amazed: 'gold',
-        Sad: 'blue', Tired: 'blue', Sleepy: 'blue', Unhappy: 'blue', Sighing: 'blue', Distressed: 'blue',
-        Angry: 'red', Annoyed: 'red', Dissatisfied: 'red', Pout: 'red', JumpScare: 'red',
-        Teasing: 'purple', Smirk: 'purple', Sex: 'purple',
-        Think: 'teal', Confused: 'teal', Surprised: 'teal',
-        Embarrassed: 'pink', Awkward: 'pink', Craving: 'pink',
-        Neutral: 'gray'
-    };
-
-    function achievementBadge(a) {
-        const icon = badgeIcon(a);
-        const badge = document.createElement('div');
-        badge.className = 'achv2-tk-badge';
-        badge.dataset.tone = BADGE_TONES[a.emotion] || 'gray';
-        badge.setAttribute('aria-hidden', 'true');
-        const glyph = document.createElement('i');
-        glyph.className = 'fa-solid fa-' + icon;
-        if (icon === 'knife') glyph.classList.add('fa-utensils');
-        badge.appendChild(glyph);
-        return badge;
+    // 異常高額票保留黑卡。已兌換票沿用收藏冊的高額星標門檻。
+    function achievementSkin(a) {
+        if (window.OS_ACHIEVEMENT.isLocked(a)) return 'locked';
+        if (catOf(a) === 'anomaly') return 'cheshire-404';
+        if (a.rare === true || a.rarity === 'rare' || highValue(a)) return 'rare';
+        return 'standard';
     }
-
+    function highValue(a) { return a.redeemed && (a.shards || 0) >= 100; }
 
     function achievementFoot(a, message = _achMsg) {
         const anomaly = catOf(a) === 'anomaly';
@@ -206,7 +112,9 @@
         foot.className = 'achv2-tk-foot';
         const status = document.createElement('span');
         status.className = 'achv2-tk-status';
-        if (a.redeemed) {
+        if (window.OS_ACHIEVEMENT.isLocked(a)) {
+            status.textContent = '未解鎖';
+        } else if (a.redeemed) {
             status.innerHTML = a.currency === 'pt'
                 ? '<i class="fa-solid fa-coins"></i> ' + (a.shards || 0) + ' PT'
                 : '<i class="fa-solid fa-gem"></i> ' + (a.shards || 0);
@@ -217,7 +125,7 @@
         date.className = 'achv2-tk-date';
         date.textContent = _achDate(a.timestamp);
         foot.append(status, date);
-        if (!a.redeemed) {
+        if (window.OS_ACHIEVEMENT.isPending(a)) {
             const claim = document.createElement('button');
             claim.type = 'button';
             claim.className = 'achv2-tk-claim';
@@ -248,27 +156,57 @@
         return foot;
     }
 
-    // 單張票券：異常=404 黑卡、其餘=白票券；待兌換給「領取」鈕（白票→白兔換PT、黑卡→柴郡換碎片）
-    function _achTicketEl(a) {
-        const cat = catOf(a);
-        const anomaly = cat === 'anomaly';
-        const tk = document.createElement('div');
-        tk.className = 'achv2-tk ' + (anomaly ? 'anomaly' : 'std') + (a.redeemed ? ' redeemed' : '');
-        tk.title = a.name + (a.desc ? ' — ' + a.desc : '');
-
-        const stub = document.createElement('div');
-        stub.className = 'achv2-tk-stub';
-        stub.textContent = anomaly ? 'ANOMALY FILE' : (a.redeemed ? 'MEMORY SAVED' : 'UNCLAIMED');
-
-        const main = document.createElement('div');
-        main.className = 'achv2-tk-main';
-        const head = document.createElement('div');
-        head.className = 'achv2-tk-head';
-        const badge = achievementBadge(a);
-        const name = document.createElement('div');
-        name.className = 'achv2-tk-name';
-        name.textContent = a.name || '未命名成就';   // textContent 防注入
+    // 票根、分類章與名稱共用；方卡的說明、評語與領取移到手環第二層。
+    function renderAchievement(a, layout = 'ticket') {
+        const square = layout === 'square';
+        const cat = catOf(a), anomaly = cat === 'anomaly';
+        const skin = achievementSkin(a), locked = skin === 'locked';
+        const pending = window.OS_ACHIEVEMENT.isPending(a);
+        const base = square ? 'lw-square' : 'achv2-tk';
+        const tk = document.createElement(square ? 'button' : 'div');
+        tk.className = base + (a.redeemed ? ' redeemed' : '');
+        function part(cls) {
+            const el = document.createElement(square ? 'span' : 'div');
+            el.className = base + '-' + cls;
+            return el;
+        }
+        const stub = part('stub'), main = part('main'), head = part('head');
+        const icon = document.createElement('i');
+        icon.className = 'fa-solid ' + (anomaly ? 'fa-cat' : (cat === 'story' ? 'fa-feather' : 'fa-star'));
+        icon.setAttribute('aria-hidden', 'true');
+        const badge = part(square ? 'cube' : 'badge'), name = part('name');
+        name.textContent = a.name || '未命名成就';
         head.append(badge, name);
+        main.append(head);
+        tk.append(stub, main);
+        if (square) {
+            const source = sourceName(a);
+            tk.type = 'button';
+            tk.dataset.skin = skin;
+            tk.classList.toggle('is-new', pending);
+            tk.title = name.textContent + ' · ' + source;
+            tk.setAttribute('aria-label', tk.title + (locked ? ' · 未解鎖' : pending ? ' · 待兌換' : ' · 已兌換'));
+            const length = Array.from(source).length;
+            stub.append(icon, length <= 9 ? source : '');
+            if (length > 6) stub.classList.add('long');
+            const chars = Array.from(name.textContent), count = chars.length;
+            // 短漢字標題按雙字節奏折行，避免從第三字切開詞組。保留原始 textContent 給姿勢計算。
+            if ((count === 6 || count === 7) && /^[\p{Script=Han}]+$/u.test(name.textContent)) {
+                const cut = count === 6 ? 2 : 4;
+                const label = document.createElement('span');
+                label.append(chars.slice(0, cut).join(''), document.createElement('br'), chars.slice(cut).join(''));
+                name.replaceChildren(label);
+            }
+            if (count > 10) name.classList.add(count > 14 ? 'long' : 'medium');
+            const still = document.createElement('img');
+            still.alt = '';
+            badge.append(still);
+            return tk;
+        }
+        tk.classList.add(anomaly ? 'anomaly' : 'std');
+        tk.title = a.name + (a.desc ? ' — ' + a.desc : '');
+        stub.textContent = locked ? 'LOCKED' : anomaly ? 'ANOMALY FILE' : (a.redeemed ? 'MEMORY SAVED' : 'UNCLAIMED');
+        badge.append(icon);
         const desc = document.createElement('div');
         desc.className = 'achv2-tk-desc';
         desc.textContent = a.desc || '';
@@ -286,15 +224,14 @@
         }
         const foot = achievementFoot(a);
         // 高額紀念：兌換值 ≥100 貼稀有星星
-        if (a.redeemed && (a.shards || 0) >= 100) {
+        if (highValue(a)) {
             const star = document.createElement('div');
             star.className = 'achv2-tk-star';
             tk.appendChild(star);
         }
-        main.append(head, desc);
+        main.append(desc);
         if (note) main.appendChild(note);
         main.appendChild(foot);
-        tk.append(stub, main);
         return tk;
     }
 
@@ -304,7 +241,7 @@
 
         const all = (window.OS_ACHIEVEMENT && window.OS_ACHIEVEMENT.getAll)
             ? window.OS_ACHIEVEMENT.getAll() : [];
-        const pendingAll = all.filter(a => !a.redeemed);
+        const pendingAll = window.OS_ACHIEVEMENT?.getPending() || [];
 
         const countEl = document.getElementById('achv2-count');
         const pendEl  = document.getElementById('achv2-pending');
@@ -396,7 +333,7 @@
             listEl.innerHTML = `<div class="achv2-empty">── 這一頁還是空白 ──<br><span class="achv2-empty-hint">${_escapeHtml(hint)}</span></div>`;
             return;
         }
-        show.forEach(a => listEl.appendChild(_achTicketEl(a)));
+        show.forEach(a => listEl.appendChild(renderAchievement(a)));
     }
 
     // ===== 404 商店面板 =====
@@ -451,7 +388,7 @@
         window.LobbyWrist?.refreshAchievements?.();
     }
 
-    VoidPanels.achievements = { rows: achievementRows, badge: achievementBadge, foot: achievementFoot, catOf };
+    VoidPanels.achievements = { rows: achievementRows, render: renderAchievement, skin: achievementSkin, sourceName, foot: achievementFoot, catOf };
     VoidPanels.openAchievement       = openAchievementPanel;
     VoidPanels.closeAchievement      = closeAchievementPanel;
     VoidPanels.renderAchievementList = renderAchievementList;
