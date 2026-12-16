@@ -412,19 +412,6 @@
             <div class="avs-st-story-name">${storyTitle ? esc(storyTitle) : '<span class="avs-st-dim">（尚未開啟故事）</span>'}</div>
         </div>`;
 
-        // 🎬 導演卡片：11-18 起開關、這個故事的導演重點、導演稿都搬到「設置 → 劇情 → 導演」，
-        //    這裡只留一張說明卡＋一顆過去的鈕。跟 AVS 追蹤解耦——AVS 未初始化(init 畫面)也要照樣露出
-        const _dirOn = !!(win.OS_STATE_RUNTIME?.director?.isOn?.());
-        const directorCardHtml = `<div class="avs-card avs-st-director-card">
-            <div class="avs-st-toggle-row">
-                <div class="avs-st-toggle-text">
-                    <div class="avs-st-toggle-name"><i class="fa-solid fa-clapperboard"></i> 導演模式・${_dirOn ? '開著' : '關著'}</div>
-                    <div class="avs-st-toggle-desc">要不要開導演、這個故事要多留意什麼，以及查看或修改導演稿，都在「設置 → 劇情 → 導演」。</div>
-                </div>
-                <button class="avs-btn avs-btn-outline" id="avs-st-director-go"><i class="fa-solid fa-gear"></i> 去設置</button>
-            </div>
-        </div>`;
-
         // 沿用區：把別的聊天已經做好的追蹤欄位＋條件規則＋UI 面板整套搬過來（不帶數值）。
         //   重玩同一張卡時最常用——開新聊天不必再等 AI 生成、也不必重煉 UI。舊聊天原封不動。
         const _adoptable = _adoptCandidates(chatId);
@@ -440,7 +427,6 @@
             if (_page !== 'home') { _page = 'home'; _editingValues = false; _syncL2Bar(); }
             _host.innerHTML = `<div class="avs-st">
                 ${storyHtml}
-                ${directorCardHtml}
                 ${adoptHtml ? `<div class="avs-card">${adoptHtml}</div>` : ''}
                 <div class="avs-card avs-st-init">
                     <div class="avs-st-init-icon"><i class="fa-solid fa-satellite"></i></div>
@@ -558,7 +544,6 @@
                     else AUI.alert('視差預設未就緒，請稍候再試');
                 };
             });
-            _bindDirector();   // 🎬 導演卡片在 init 畫面也露出，綁定它的開關與按鈕
             _bindAdopt();      // 開新聊天第一眼就在這頁 → 沿用入口也得在這裡綁
             return;
         }
@@ -638,7 +623,7 @@
         }
 
         // ── 第一層：home（瀏覽）：故事 + 開關 + 兩個換頁入口 ──────────
-        // 排序（定案）：目前故事 → 即時記錄 → 導演模式 → 目前狀態 → 資料管理 → 追蹤欄位 →（我的檔案在另一個容器）
+        // 排序（定案）：目前故事 → 即時記錄 → 目前狀態 → 資料管理 → 追蹤欄位 →（我的檔案在另一個容器）
         //   順序就照這裡的先後，CSS 不再用 order 干預（舊的那套已刪）。要改順序＝改這裡。
         _host.innerHTML = `<div class="avs-st">
             ${storyHtml}
@@ -650,8 +635,6 @@
                 </div>
                 <div class="avs-st-toggle${runtimeOn ? ' on' : ''}" id="avs-st-toggle" role="switch"></div>
             </div>
-
-            ${directorCardHtml}
 
             <button class="avs-st-nav" id="avs-st-nav-cur">
                 <span class="avs-st-nav-txt"><i class="fa-solid fa-chart-simple"></i> 目前狀態<span class="avs-st-nav-sub">角色數值、任務、物品；抽取與還原也在裡面</span></span>
@@ -668,15 +651,6 @@
         </div>`;
 
         _bind(stateKey, snapCount);
-    }
-
-    // 🎬 變數工坊那張導演卡只剩一顆「去設置」（11-18 搬家）。init 畫面與 home 佈局都要綁
-    function _bindDirector() {
-        const go = _host && _host.querySelector('#avs-st-director-go');
-        if (go) go.onclick = () => {
-            const W = win.OS_SETTINGS_WINDOW || window.OS_SETTINGS_WINDOW;
-            if (W && W.open) W.open('story', { sub: 'director' });
-        };
     }
 
     // ── 🎬 設置 → 劇情 → 導演（os_settings_window.js 的 story/director 叫它）──
@@ -1067,8 +1041,6 @@
             try { win.OS_STATE_RUNTIME?.setEnabled?.(on); } catch (e) {}
         };
 
-        // 🎬 導演模式綁定：抽成獨立函式，init 畫面(AVS 未初始化)也要綁
-        _bindDirector();
         _bindAdopt();
 
         const bind = (sel, fn) => { const b = q(sel); if (b) b.onclick = fn; };

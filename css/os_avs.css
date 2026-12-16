@@ -50,8 +50,6 @@
         .avs-art-note { font-size: 11px; color: var(--os-ink-soft); line-height: 1.6; margin: 6px 0 15px; }
         .furnace-log { background: rgba(0,0,0,0.4); border: 1px solid rgba(var(--os-ink-rgb), 0.08); border-radius: 4px; padding: 12px; font-family: monospace; font-size: 12px; color: var(--os-ink-soft); max-height: 200px; overflow-y: auto; white-space: pre-wrap; }
         @keyframes avsFadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-        .furnace-active { animation: avsGlow 2s infinite; border-color: rgba(var(--os-ink-rgb), 0.60) !important; }
-        @keyframes avsGlow { 0% { box-shadow: 0 0 10px rgba(var(--os-ink-rgb), 0.10); } 50% { box-shadow: 0 0 20px rgba(var(--os-ink-rgb), 0.30); } 100% { box-shadow: 0 0 10px rgba(var(--os-ink-rgb), 0.10); } }
 
         /* ===== 煉丹爐面板預覽三尺寸切換（手機/中間/全屏）— 行為共用 os_studio.attachVpScaler ===== */
         .avs-pv-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
@@ -91,7 +89,6 @@
         .avs-st-toggle.on { background: #c8a030; }
         .avs-st-toggle.on::after { left: 23px; }
 
-        .avs-st-current-hd { font-size: 14px; font-weight: 800; color: var(--os-ink); margin: 4px 2px 2px; }
         .avs-st-current-body { display: flex; flex-direction: column; gap: 10px; }
         /* 「✏️ 改數值」編輯模式：每個值一個小格子（非 JSON） */
         .avs-st-cur-editbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -149,16 +146,11 @@
         .avs-st-nav-txt { min-width: 0; }
         .avs-st-nav-sub { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 400; color: var(--os-ink-soft); line-height: 1.5; }
         .avs-st-nav-chev { flex-shrink: 0; font-size: 22px; color: var(--os-ink-soft); }
-        /* 第二層：操作頁頭 + 返回 */
-        .avs-st-l2hd { display: flex; align-items: center; gap: 12px; }
         /* 第二層整屏（os_avs_state.js 的 _syncL2Bar）：app 標頭與分頁列收起，換成同款標頭 */
         /*   🚨 標頭掛著 .sysh.sysh（兩個 class 的權重、寫 display:grid），藏它要比它重 */
         .avs-container:not(.avs-l2-full) > .avs-l2-bar.sysh { display: none; }
         .avs-container.avs-l2-full > .avs-header:not(.avs-l2-bar),
         .avs-container.avs-l2-full > .avs-tabs { display: none; }
-        .avs-st-back { flex-shrink: 0; display: inline-flex; align-items: center; padding: 8px 14px; font-size: 13px; font-weight: 700; color: var(--os-ink); background: rgba(var(--os-tint-rgb), 0.9); border: 1px solid rgba(var(--os-ink-rgb), 0.12); border-radius: 10px; cursor: pointer; transition: .2s; }
-        .avs-st-back:hover { background: var(--os-page-bg); }
-        .avs-st-l2title { font-size: 16px; font-weight: 800; color: var(--os-ink); }
         /* 目前狀態操作頁的「複製狀態數據」小按鈕 */
         .avs-st-sm { padding: 7px 12px; font-size: 12px; flex-shrink: 0; }
         .avs-st-editbar-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -228,7 +220,6 @@
         .avs-mem-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; }
         .avs-mem-top-text { min-width: 0; }
         .avs-mem-top-name { font-size: 14px; font-weight: 700; color: var(--os-ink); }
-        .avs-mem-top-desc { font-size: 11.5px; color: var(--os-ink-soft); margin-top: 3px; line-height: 1.5; }
         .avs-mem-status { font-size: 12px; color: var(--os-ink-soft); padding: 0 4px; }
         .avs-mem-list-hd { font-size: 14px; font-weight: 800; color: var(--os-ink); margin: 4px 2px 2px; flex-shrink: 0; }
         .avs-mem-list-hd-row { display: flex; align-items: center; gap: 8px; margin: 4px 2px 6px; flex-wrap: wrap; }
@@ -294,7 +285,6 @@
         .avs-st-adv-hd { font-size: 13px; color: var(--os-ink); }
         .avs-st-adv-hint { display: block; margin: 4px 0 0; line-height: 1.55; }
         .avs-st-btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-        .avs-st-btn-grid.col1 { grid-template-columns: 1fr; }   /* 一欄堆疊：兩顆按鈕並排易誤會時用 */
         .avs-st-btn-grid.col3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* 三顆一排：狀態頁的抽取/整理/還原 */
         .avs-st-btn-grid .avs-btn { width: 100%; min-width: 0; min-height: 42px; padding: 9px 10px; line-height: 1.35; }
         /* 📦 我的檔案（#avs-view-packs，第一層瀏覽頁）：標題要看得清、建檔按鈕一欄堆疊 */
@@ -305,10 +295,6 @@
         .avs-st-field { padding: 10px 12px; }
         .avs-st-field-add { padding: 11px; }
 
-        /* 導演模式：11-18 起只剩一張說明卡＋「去設置」（開關、導演稿都在設置 → 劇情 → 導演） */
-        .avs-st-director-card .avs-st-toggle-row { padding: 0; min-height: 0; }
-        /* 「去設置」不准被擠成一個字一行；標籤上的 × 手指點得到（MOB-1121） */
-        #avs-st-director-go { flex-shrink: 0; white-space: nowrap; }
         @media (max-width: 760px), (hover: none) {
             .avs-st-chip .chip-x { opacity: 0.75; font-size: 15px; padding: 12px 10px; margin: -12px -10px -12px -4px; }
             .avs-st-edit-del, .avs-st-field-act { min-width: 40px; min-height: 40px; }

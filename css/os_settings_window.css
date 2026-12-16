@@ -543,7 +543,6 @@ label.asw-row { cursor: pointer; }
 .asw-tag.is-warn { background: var(--asw-warn-bg); color: var(--asw-warn-ink); }
 .asw-tag.is-ok { background: var(--asw-ok-bg); color: var(--asw-ok-ink); }
 .asw-foot { margin-top: auto; padding-top: 14px; display: flex; flex-wrap: wrap; gap: 4px 28px; border-top: 1px solid var(--asw-line); color: var(--asw-sub); font-size: var(--asw-fs-small); }
-.asw-wide .asw-on-full, .asw-full .asw-on-wide { display: none; }
 /* 手機：一定要接的那列按鈕放到下面一整條；其他列右邊只留一個箭頭 */
 .asw-full .asw-card { padding: 14px; gap: 10px; }
 .asw-full .asw-card.is-need { flex-direction: column; align-items: stretch; gap: 12px; }

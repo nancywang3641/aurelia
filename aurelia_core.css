@@ -738,7 +738,6 @@ body.layout-pad-ios .ps-header   { height: 100px !important; padding-top: 44px !
 #aurelia-phone-screen.mode-404 .avs-var-row-delete { color: rgba(255,80,80,0.65) !important; }
 #aurelia-phone-screen.mode-404 .avs-var-row-delete:hover { color: #ff5050 !important; }
 #aurelia-phone-screen.mode-404 .furnace-log { background: #000500 !important; border-color: rgba(0,255,65,0.2) !important; color: rgba(0,255,65,0.55) !important; }
-#aurelia-phone-screen.mode-404 .furnace-active { border-color: #00ff41 !important; animation: none !important; box-shadow: 0 0 15px rgba(0,255,65,0.35) !important; }
 
 /* ──────────────────────────────────────────────────────────
    pm-* 補充 ｜ 條目庫、全域CoT、預設包按鈕、人設TAB

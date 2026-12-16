@@ -173,8 +173,6 @@
         .cfd-pack-io-hint { font-size: 10px; color: var(--os-ink-soft); margin-top: 4px; line-height: 1.5; }
         .cfd-pack-file-hidden { display: none; }
         .cfd-pack-clear { color: #c0392b; border-color: rgba(192,57,43,0.4); }
-        .cfd-bucket-row { border: 1px solid rgba(43,108,176,0.35); border-radius: 8px; padding: 8px 10px; background: rgba(43,108,176,0.06); margin-bottom: 10px; }
-        .cfd-bucket-row .cfd-preset-cur { font-weight: normal; color: rgba(var(--os-ink-rgb), 0.6); font-size: 12px; }
         .cfd-sublabel { margin-top: 8px; }
 
         /* 預設包卡片牆：縮圖 → 名字（點下去就地改名）→ 套用 → 預覽/改名/覆蓋/刪除 */
@@ -216,9 +214,7 @@
         /* ───── 圖片接口設定：連線設定 / 提示詞 兩欄分區（整盤重排 2026-06-14）───── */
         .iface-section-title { font-size: 13px; font-weight: 800; color: var(--os-ink); letter-spacing: 1px; display: flex; align-items: center; gap: 6px; margin: 20px 0 10px; padding-top: 14px; border-top: 2px solid rgba(var(--os-ink-rgb), 0.15); }
         .iface-section-title.is-first { margin-top: 4px; padding-top: 0; border-top: none; }
-        .ist-hint { font-size: 11px; font-weight: normal; color: rgba(var(--os-ink-rgb), 0.72); letter-spacing: 0; }
         .lbl-req { font-size: 11px; color: #fc8181; font-weight: normal; letter-spacing: 0; }
-        .lbl-opt { font-size: 11px; color: rgba(var(--os-ink-rgb), 0.72); font-weight: normal; letter-spacing: 0; }
         .field-row { display: flex; flex-direction: column; }
         .field-hint { font-size: 11px; color: rgba(var(--os-ink-rgb), 0.72); line-height: 1.5; margin-top: 6px; }
         .field-reset { text-align: right; margin-top: 4px; }
@@ -449,9 +445,6 @@
 
 /* ── 🔊 角色語音：總開關／角色配音名單／Minimax／ElevenLabs（os_settings_voice.js） ── */
 .vcast-off { display: none !important; }
-/* 標題在左、開關在右的一列（一般 → 外語那頁的總開關在用） */
-.vcast-master-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.vcast-master-row .set-label { margin-bottom: 0; }
 /* 總開關選「不用語音」時底下那一行：告訴她現在是關著的 */
 .vcast-master-say { margin-top: 10px; font-size: 12px; line-height: 1.6; color: var(--os-ink-soft); }
 /* 四顆一排（角色配音／Minimax／ElevenLabs／本機）：手機框窄、字放大時也要整排看得到，左右留白收一點 */

@@ -2800,7 +2800,6 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (lines.length) msg += (msg ? '\n\n' : '') + '畫風現在只給自訂接口用。NAI、ComfyUI 的長相寫在它們自己的預設包裡，下面這幾個地方原本多疊的那層詞，從現在起不再加上去：\n\n'
                 + lines.join('\n')
                 + '\n\n要留的話，把那段詞貼進那個預設包的底詞。';
-            msg += '\n\n「我的畫風」搬到「自訂接口」那頁了。';
             if (A && A.alert) A.alert(msg); else console.warn('[圖片設置] ' + msg);
         }
         // 哪些地方用這包（選了自訂接口的列＋房間；房間自己存在 aurelia_room_route）
