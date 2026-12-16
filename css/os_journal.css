@@ -1199,3 +1199,26 @@
 .jrnl-desk.pxb-noir .jrnl-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; font-size: 16px; border: 1px solid var(--pxb-line); color: var(--pxb-ink2); }
 .jrnl-desk.pxb-noir .jrnl-close:hover { border-color: var(--pxb-lit); color: var(--pxb-lit); }
 .jrnl-desk.pxb-noir .jrnl-close { border-radius: 0; }
+
+/* 兩個尺寸共用同一顆工具鍵。窄窗的編輯鍵隨全文開關。 */
+.jrnl-tools-row[hidden] { display: none; }
+.jrnl-desk .jrnl-card-badge { display: inline-block; flex: none; white-space: nowrap; font-size: max(11px, .65cqw); }
+.jrnl-card-badge { flex: none; }
+.jrnl-read-edit { padding: 0 16px 12px; }
+.jrnl-modal-close { flex: none; }
+.jrnl-d-title, .jrnl-wipe-list, .jrnl-modal-status, .jrnl-modal-title { overflow-wrap: anywhere; }
+.jrnl-modal-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jrnl-modal-body:has(.jrnl-edit-area) { display: flex; flex-direction: column; }
+.jrnl-modal-body .jrnl-edit-area { flex: 1 1 auto; min-height: 54px; height: min(42vh, 320px); resize: none; }
+.jrnl-modal-body .jrnl-modal-foot { flex-shrink: 0; }
+.jrnl-modal-body .jrnl-modal-status { max-height: 3.4em; overflow: auto; }
+.jrnl-modal-body .jrnl-mbtn { flex-shrink: 0; }
+@media (max-height: 480px) {
+    .jrnl-root:not(.jrnl-desk) .jrnl-brand { padding: 0; margin: 0 0 6px; }
+    .jrnl-root:not(.jrnl-desk) .jrnl-brand-tagline, .jrnl-root:not(.jrnl-desk) .jrnl-brand-sub { display: none; }
+    .jrnl-root:not(.jrnl-desk) .jrnl-left { padding-block: 12px; }
+    .jrnl-modal-head { padding-block: 8px; }
+    .jrnl-modal-body { padding-block: 10px; }
+}
+.jrnl-foot-acts .jrnl-act-btn { padding-inline: 7px; }
+.jrnl-modal-body table:not(.jrnl-md-table) :is(th,td) { border: 1px solid #e8d8c0; padding: 4px 8px; }

@@ -27,7 +27,7 @@
     const _HELP = {
             ost_merge_phone: { title: '把手機聊天室寫進大總結', body:
                 '你在 Ping 裡自己跟角色聊的，不在劇情的樓層裡，寫正文的 AI 平常看不到。'
-                + '\n這顆鈕會把每個聊天室「還沒寫進故事」的記錄收起來，合進現在這份大總結。一樣先給你看，按儲存才算數；不會動到劇情的樓層，也不會隱藏舊樓。'
+                + '\n這顆鈕會把每個聊天室「還沒寫進故事」的記錄收起來，合進現在這份大總結。' + (_isStandalone() ? '成功後會自動儲存並顯示結果。' : '先給你預覽，按儲存才算數，不會隱藏舊樓。')
                 + '\n\n平常不按也會寫進去：每次大總結自己會順便帶上。這顆鈕是讓你不用等到下一次。'
                 + '\n\n不會寫進去的：'
                 + '\n・劇情正文裡演過的聊天——正文本來就有，不重複寫。'
@@ -385,11 +385,87 @@
         return { ok: true };
     }
 
+    // 工具只接受實際開著的那一輪。存檔仍用原鍵，不能用暫存日期或顯示標題來猜。
+    function _target() {
+        const web = _isStandalone(), ctx = web ? null : _stCtx();
+        const raw = web ? localStorage.getItem('vn_current_story_id') : ctx?.chatId;
+        if (!raw || raw === '__new_story__') return null;
+        const id = web ? raw : getChatIdentifier();
+        const name = web ? '' : (ctx.characters?.[ctx.characterId]?.name || ctx.name2 || '');
+        return { id, raw, name, web, key: JSON.stringify([web, raw, name, ctx?.groupId, _curAvatar()]) };
+    }
+    API.isCurrent = function (story) {
+        const t = _target();
+        return !!t && story?.chatId === t.id && !story.ambiguous &&
+            (t.web || !t.name || !story.cardName || story.cardName === '(未命名)' || story.cardName === t.name);
+    };
+    API.currentKey = () => _target()?.key;
+    const _same = t => !!t && t.key === _target()?.key;
+    const _drafts = new Map();
+    let _panel = null;
+    function _active(t) {
+        return _same(t) && (!t.panel || (t.panel === _panel && t.panel.isConnected));
+    }
+    function _operation() {
+        return _panel ? _panel.target : _target();
+    }
+    function _decorate(card, t) {
+        card.classList.remove('pxb-lobby', 'pxb-noir');
+        card.classList.add('pxb-win', t.noir ? 'pxb-noir' : 'pxb-lobby');
+        card.querySelectorAll('.ost-btn, .ost-close').forEach(b => {
+            b.classList.add('pxb-btn');
+            b.classList.toggle('is-main', b.classList.contains('ost-btn-primary'));
+            b.classList.toggle('is-ic', b.classList.contains('ost-close'));
+        });
+        win.PxBase.keepNet(card);
+    }
+    function _openStep(modal, t) {
+        modal.target = t;
+        modal.classList.add('active');
+        const card = modal.querySelector('.ost-modal-card');
+        const head = card.querySelector('.ost-modal-title');
+        if (!head.dataset.name) head.dataset.name = head.textContent.trim();
+        head.innerHTML = win.PxBase.title(head.dataset.name);
+        head.insertAdjacentHTML('beforeend', `<div class="ost-target">${_esc(t.label || t.raw)}</div>`);
+        _decorate(card, t);
+    }
+
+    // 切換聊天、切場或直接替換容器時收起舊層。非同步回來仍須再核對一次。
+    function _checkPanel() {
+        if (_panel && (!_active(_panel.target) || !_panel.getClientRects().length)) API.closePanel();
+    }
+    function _closeStep(modal) {
+        if (modal.id === 'rpg-summary-preview-modal') modal.remove();
+        else modal.classList.remove('active');
+    }
+    function _escapeStep(e) {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        const modal = document.querySelector('.ost-modal.active');
+        if (!modal && !_panel) return;
+        e.preventDefault();
+        if (modal) _closeStep(modal);
+        else API.closePanel();
+    }
+    function _remember(input, draft, field) {
+        const prop = input.type === 'checkbox' ? 'checked' : 'value';
+        if (field in draft) input[prop] = draft[field];
+        input.addEventListener('input', () => { draft[field] = input[prop]; });
+    }
+    function _draft(t) {
+        if (!_drafts.has(t.key)) _drafts.set(t.key, { id: t.id });
+        return _drafts.get(t.key);
+    }
+    API.forgetDraft = id => {
+        for (const [key, d] of _drafts) if (d.id === id) _drafts.delete(key);
+    };
+
     // ===== 重壓目前大總結：把「累積很長的單卡」重新濃縮(久遠壓階段節點、最近逐筆)，存回 OS_DB =====
     //   大總結是一張卡、每次把新數據結構化疊到後面(合併模式)→事件表會越疊越長(注入字數爆)。
     //   這個按鈕不新增劇情、只把現有那張卡重壓：角色表/關係圖譜程式原樣保留(一個不漏)、事件表丟 AI 濃縮、物品/結算/代辦等廢區塊移除。
     API.recompressSummary = async function () {
-        const chatId = getChatIdentifier();
+        const t = _operation();
+        if (!_active(t)) return;
+        const chatId = t.id;
         // 網頁版（10-20 補齊）：大總結在 vn_grand_summaries（一段故事好幾版，最新那版＝次數最大的），壓完蓋回同一版
         const pwa = _isStandalone();
         let rec = null, pwaLatest = null;
@@ -397,6 +473,7 @@
             try { const list = (await win.OS_DB?.getGrandSummaries?.(chatId)) || []; pwaLatest = list.length ? list.reduce((a, b) => ((a.count || 0) >= (b.count || 0) ? a : b)) : null; } catch (e) {}
             if (pwaLatest) rec = { content: pwaLatest.content, summaryCount: pwaLatest.count };
         } else rec = await _loadTavernSummary(chatId);
+        if (!_active(t)) return;
         if (!rec || !rec.content) { AUI.alert('目前這個對話還沒有大總結，沒得壓縮。'); return; }
         const osApi = win.OS_API, osSet = win.OS_SETTINGS, osDb = win.OS_DB;
         if (!osApi?.chat || !osSet?.getConfig || !(pwa ? osDb?.saveGrandSummary : osDb?.saveTavernSummary)) { AUI.alert('找不到 OS_API / OS_SETTINGS / OS_DB'); return; }
@@ -404,8 +481,9 @@
         const beforeInject = (API.buildInjectionPayload ? API.buildInjectionPayload(rec.content) : rec.content).length;
         if (!await AUI.confirm(`重壓目前大總結？\n\n存檔全文 ${beforeFull} 字、每輪實際注入約 ${beforeInject} 字。\n會把久遠事件壓成階段節點、最近逐筆保留；角色 / 關係全保留、物品表移除。劇情不會新增。`)) return;
 
+        if (!_active(t)) return;
         const btn = document.getElementById('btn-recompress-summary');
-        const origText = btn ? btn.innerText : '';
+        const origText = btn ? btn.innerHTML : '';
         if (btn) { btn.innerText = '壓縮中 (請勿關閉)...'; btn.classList.add('spinning'); }
         win.__AURELIA_SUMMARIZING = true;   // 擋住「重壓期間自己把舊總結注入進這次 prompt」+ 別讓 AVS/場景抽取器誤觸(同生成路徑契約)
         try {
@@ -449,21 +527,21 @@
             // 網頁版的大總結本來就沒有那行檔頭（VN_Summary 直接存模型寫的），原本沒有就不加
             const finalContent = (pwa && !/^\s*【大总结/.test(rec.content)) ? bodyOut : headLine + '\n\n' + bodyOut;
 
+            if (!_active(t)) return;
             if (pwa) await osDb.saveGrandSummary(Object.assign({}, pwaLatest, { content: finalContent }));
             else await osDb.saveTavernSummary(chatId, Object.assign({}, rec, { content: finalContent }));
             try { win.OS_SUMMARY_INJECT?.invalidate?.(chatId); } catch (e) {}
+            if (!_active(t)) return;
             const afterFull = finalContent.length;
             const afterInject = (API.buildInjectionPayload ? API.buildInjectionPayload(finalContent) : finalContent).length;
             console.log(`[大總結] ✅ 重壓完成 全文 ${beforeFull}→${afterFull}、注入 ${beforeInject}→${afterInject}`);
             AUI.alert(`重壓完成！\n存檔全文：${beforeFull} → ${afterFull} 字\n每輪實際注入：${beforeInject} → ${afterInject} 字\n角色 / 關係全保留、物品表已移除。`);
             try { const sb = document.querySelector('#ost-panel .ost-hide-btn[title="重新整理"]'); if (sb) API._refreshStatus(sb); } catch (e) {}
-            // 網頁版的故事管理有一格「內容」顯示整份大總結：重開一次換成壓好的那份
-            if (pwa) { try { const host = document.getElementById('ost-panel')?.parentElement; if (host) API.openPanel(host); } catch (e) {} }
         } catch (e) {
             console.error('[大總結] 重壓失敗:', e);
             AUI.alert('重壓失敗：' + (e?.message || e));
         } finally {
-            if (btn) { btn.innerText = origText; btn.classList.remove('spinning'); }
+            if (btn) { btn.innerHTML = origText; btn.classList.remove('spinning'); }
             setTimeout(function () { win.__AURELIA_SUMMARIZING = false; }, 3000);
         }
     };
@@ -757,13 +835,18 @@
     };
 
     // ── 讀「目前 chatId 的大總結」：OS_DB 為主；OS_DB 沒有但世界書有舊版 → 一次性遷移進 OS_DB(舊聊天無痛接軌) ──
+    API.matchesLegacy = (comment, id) => {
+        const prefix = '[大总结] - ' + id;
+        if (!comment?.startsWith(prefix)) return false;
+        return /^(?:\s*(?:[-·｜|]\s*)?第\s*\d+\s*次.*)?$/.test(comment.slice(prefix.length));
+    };
     async function _migrateSummaryFromLorebook(chatId) {
         try {
             const helper = window.parent.TavernHelper;
             const bookName = helper?.getCurrentCharPrimaryLorebook?.();
             if (!bookName || !helper?.getLorebookEntries) return null;
             const entries = await helper.getLorebookEntries(bookName);
-            const olds = (entries || []).filter(e => e.comment && e.comment.includes(`[大总结] - ${chatId}`));
+            const olds = (entries || []).filter(e => API.matchesLegacy(e.comment, chatId));
             if (!olds.length) return null;
             const _seq = e => { const m = (e.comment || '').match(/第\s*(\d+)\s*次/); return m ? parseInt(m[1]) : 0; };
             olds.sort((a, b) => _seq(b) - _seq(a));
@@ -809,6 +892,42 @@
     }
     API._loadTavernSummary = _loadTavernSummary;
     API.summaryWorlds = _summaryWorlds;   // 網頁版組劇情 context 時自己叫 buildInjectionPayload，要先問這個
+    API.journalFields = function (finalContent) {
+        const briefMatch = finalContent.match(/【結語】[^\n]*\n+([\s\S]*?)(?:\n【|$)/);
+        const briefRaw = briefMatch ? briefMatch[1] : '';
+        // 結語＝逐段疊加的時間線(舊段在上)；大廳快覽要「當前狀態」→ 取最新一段(最後一行非空)
+        const _briefSegs = briefRaw.split('\n').map(s => s.replace(/\|/g, '').replace(/^[-*\s]+|[-*\s]+$/g, '').trim()).filter(Boolean);
+        const brief = (_briefSegs[_briefSegs.length - 1] || '').replace(/\s+/g, ' ').slice(0, 200);
+
+        const characters = [];
+        const charNameSet = new Set();
+        let charHeader = '';   // 角色表表頭那行 → 存著給日誌動態對位欄位(別硬寫欄序，模板可變)
+        const charSectionMatch = finalContent.match(/【角色表】[\s\S]*?(?=\n【|$)/);
+        if (charSectionMatch) {
+            const lines = charSectionMatch[0].split('\n');
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.includes('|')) continue;
+                if (/^[|\s:\-]+$/.test(trimmed)) continue;
+                const cols = trimmed.split('|').map(s => s.trim()).filter(Boolean);
+                if (!cols.length) continue;
+                const name = cols[0];
+                if (!name) continue;
+                if (/^姓名|^name$/i.test(name)) { if (!charHeader) charHeader = trimmed; continue; }   // 表頭行：抓起來、不入角色
+                if (/^[-:\s]+$/.test(name)) continue;
+                if (name.length > 40) continue;
+                if (charNameSet.has(name)) continue;
+                charNameSet.add(name);
+                characters.push({ name, row: trimmed });
+            }
+        }
+        const titleMatch = finalContent.match(/【故事標題】[^\n]*\n+([^\n【]+)/);
+        let storyTitle = (titleMatch ? titleMatch[1] : '').replace(/[「」"']/g, '').trim().slice(0, 50);
+
+        const bgMatch = finalContent.match(/\[Bg\|[^|]*\|([^|]+)\|/);
+        const bgCacheId = bgMatch ? bgMatch[1].trim() : '';
+        return { brief, characters, charHeader, storyTitle, bgCacheId };
+    };
     API.getChatId = getChatIdentifier;   // 注入器/外部要用「跟存檔 key 同款」的 chatId，從這拿(別用 OS_DB.currentChatId，空白正規化不同)
     // 給 PWA 的 vn_summary 共用：同一份模板(含使用者自訂的)與同一道品質閘門。
     //   兩版差在「資料從哪來」與「怎麼注入」，這兩支是純文字處理、跟來源無關 → 沒有理由各寫一份。
@@ -997,20 +1116,31 @@ ${withPrev.join('\n')}
     };
 
     API.openSummaryTemplateModal = function () {
-        document.getElementById('rpg-summary-tpl-modal').classList.add('active');
-        document.getElementById('sp-summary-tpl-area').value = getSummaryTemplate();
+        const t = _operation();
+        if (!_active(t)) return;
+        _ensureSubModals();
+        const modal = document.getElementById('rpg-summary-tpl-modal');
+        const area = modal.querySelector('textarea');
+        area.value = _draft(t).template ?? getSummaryTemplate();
+        area.oninput = () => { _draft(t).template = area.value; };
+        _openStep(modal, t);
     };
 
     API.saveSummaryTemplate = function () {
-        // 沒存下來就留著窗，改好的模板還在框裡
-        if (!win.AUI.lsSet('sp_summary_tpl', document.getElementById('sp-summary-tpl-area').value, '大總結模板')) return;
-        document.getElementById('rpg-summary-tpl-modal').classList.remove('active');
+        const modal = document.getElementById('rpg-summary-tpl-modal');
+        if (!_active(modal?.target)) return;
+        if (!win.AUI.lsSet('sp_summary_tpl', modal.querySelector('textarea').value, '大總結模板')) return;
+        delete _draft(modal.target).template;
+        _closeStep(modal);
     };
 
     API.resetSummaryTemplate = async function () {
-        if (!await AUI.confirm('確定還原為預設模板？')) return;
+        const modal = document.getElementById('rpg-summary-tpl-modal');
+        const t = modal?.target;
+        if (!await AUI.confirm('確定還原為預設模板？') || !_active(t)) return;
         localStorage.removeItem('sp_summary_tpl');
-        document.getElementById('sp-summary-tpl-area').value = SUMMARY_DEFAULT_TPL;
+        delete _draft(t).template;
+        modal.querySelector('textarea').value = SUMMARY_DEFAULT_TPL;
     };
 
     // CTX 面板用：算「還有多少樓沒總結」= 目前最後樓 − 上次大總結記的 Last
@@ -1038,36 +1168,38 @@ ${withPrev.join('\n')}
     };
 
     API.showRangeModal = async function () {
-        _ensureSubModals();   // 確保子 modal 已注入（從 CTX 快捷入口直接呼叫時，可能還沒開過故事管理面板）
-        document.getElementById('rpg-range-modal').classList.add('active');
-        try {
-            const helper = window.parent.TavernHelper;
-            if (!helper) return;
-            const _endShow = await _trueLastId();      // 背景讀真實樓號(不展開；chat 陣列完整時即正確)
-            if (_endShow != null && _endShow !== '') document.getElementById('range-end-id').placeholder = `最後一條 ID: ${_endShow}`;
-
-            // 還原「自動隱藏 / 預留樓層」設定
-            try {
-                const _kr = document.getElementById('range-keep-recent');
-                if (_kr) { const v = parseInt(localStorage.getItem('sp_summary_keep_recent')); _kr.value = isNaN(v) ? 5 : v; }
-                const _ah = document.getElementById('sum_autohide');
-                if (_ah) _ah.checked = localStorage.getItem('sp_summary_autohide') !== '0';
-            } catch (e) {}
-
-            // 起始 ID 自動帶「上次總結到的下一樓」——從 OS_DB 那筆讀 lastId（舊聊天自動遷移進 OS_DB）
-            try {
-                const chatId = getChatIdentifier();
-                const rec = await _loadTavernSummary(chatId);
-                if (rec && rec.lastId != null && !isNaN(parseInt(rec.lastId))) {
-                    document.getElementById('range-start-id').value = parseInt(rec.lastId) + 1;
-                }
-            } catch (e) {}
-        } catch (e) { console.error('[大總結] 初始化失敗:', e); }
+        const t = _operation();
+        if (!_active(t) || t.web) { AUI.alert('目前沒有開啟酒館聊天。'); return; }
+        _ensureSubModals();
+        const modal = document.getElementById('rpg-range-modal');
+        _openStep(modal, t);
+        const draft = _draft(t);
+        const fields = draft.range ||= {};
+        const start = modal.querySelector('#range-start-id');
+        const end = modal.querySelector('#range-end-id');
+        start.value = '1';
+        end.value = '';
+        end.placeholder = '留空代表最後一條';
+        modal.querySelector('#sum_merge').checked = true;
+        modal.querySelector('#range-keep-recent').value = localStorage.getItem('sp_summary_keep_recent') ?? '5';
+        modal.querySelector('#sum_autohide').checked = localStorage.getItem('sp_summary_autohide') !== '0';
+        for (const el of modal.querySelectorAll('input')) {
+            const prop = el.type === 'checkbox' ? 'checked' : 'value';
+            if (el.id in fields) el[prop] = fields[el.id];
+            el.oninput = () => { fields[el.id] = el[prop]; };
+        }
+        modal.querySelector('.ost-btn').onclick = () => { delete draft.range; _closeStep(modal); };
+        const [last, rec] = await Promise.all([_trueLastId(), _loadTavernSummary(t.id)]);
+        if (!_active(t) || modal.target !== t || fields !== draft.range) return;
+        if (last != null) end.placeholder = '最後一樓 ' + last;
+        if (!(start.id in fields) && rec?.lastId != null) start.value = Number(rec.lastId) + 1;
     };
 
     // 📱 不等下次大總結，現在就把手機聊天室還沒寫進故事的節寫進去。
     //    先讓各聊天室把新的對話整理成節，再收；生成完照樣先跳預覽、按儲存才算數。
     API.mergePhoneChats = async function () {
+        const t = _operation();
+        if (!_active(t)) return;
         const _ws = window.parent.WX_SUMMARY || window.WX_SUMMARY;
         if (!_ws?.collectForStory) { AUI.alert('Ping 模組還沒載入，等一下再試。'); return; }
         const btn = document.getElementById('btn-merge-phone');
@@ -1076,21 +1208,22 @@ ${withPrev.join('\n')}
         let c = null;
         try {
             try { await _ws.summarizeAll({ reason: 'merge_phone' }); } catch (e) {}
+            if (!_active(t)) return;
             c = await _ws.collectForStory();
+        } catch (e) { AUI.alert('整理失敗：' + (e.message || e)); return;
         } finally { if (btn) { btn.disabled = false; btn.innerHTML = t0; } }
+        if (!_active(t)) return;
         if (!c || !c.nodes) { AUI.alert('手機聊天室裡沒有還沒寫進故事的記錄。'); return; }
-        if (!await AUI.confirm(`把 ${c.chats} 個聊天室、${c.nodes} 節記錄寫進大總結？\n會用主模型生成一次，生成完一樣先給你看，按儲存才算數。`)) return;
-        if (_isStandalone()) {
-            const S = win.VN_Summary || window.VN_Summary;
-            if (!S?.generate) { AUI.alert('大總結模組尚未載入'); return; }
-            API.closePanel();
-            S.generate({ phoneOnly: true });
-            return;
-        }
+        if (!await AUI.confirm(`把 ${c.chats} 個聊天室、${c.nodes} 節記錄寫進大總結？\n會用主模型生成一次，${t.web ? '完成後自動儲存。' : '先預覽，按儲存才算數。'}`)) return;
+        if (!_active(t)) return;
+        if (t.web) return _generateWeb(t, true);
         API._generateSummary(null, null, 'content', true, false, { phoneOnly: true });
     };
 
     API.confirmRangeAndGenerate = function () {
+        const t = document.getElementById('rpg-range-modal')?.target;
+        if (!_active(t)) { API.closePanel(); return; }
+        delete _draft(t).range;
         const start = parseInt(document.getElementById('range-start-id').value) || 1;
         const endVal = document.getElementById('range-end-id').value;
         const end = endVal ? parseInt(endVal) : null;
@@ -1109,20 +1242,24 @@ ${withPrev.join('\n')}
 
     // opts.phoneOnly：沒有新樓層、只把手機聊天室還沒寫進故事的節寫進大總結（故事管理「把手機聊天室寫進大總結」）
     API._generateSummary = async function (startId, endId, sourceType, mergePrev, auto, opts) {
+        const t = auto ? _target() : _operation();
+        if (!_active(t)) return;
+        const resume = opts?.resume;
         const _phoneOnly = !!(opts && opts.phoneOnly);
         if (_phoneOnly) mergePrev = true;   // 只補手機的事，一定要疊在上一版上
         const btn = document.getElementById('btn-grand-summary');   // 從 CTX 快捷入口開時不存在 → null-safe
-        if (btn) { btn.innerText = "生成中 (請勿關閉)..."; btn.classList.add('spinning'); }
+        if (btn && !auto) { if (btn.disabled) return; btn.disabled = true; btn.innerText = '生成中…'; btn.classList.add('spinning'); }
         try {
             const TH = window.parent.TavernHelper;
             if (!TH || typeof TH.generateRaw !== 'function') throw new Error("找不到 generateRaw（需要酒館助手在線）");
             const helper = TH;
-            const chatId = getChatIdentifier();
+            const chatId = t.id;
             let bookName = ''; try { bookName = helper.getCurrentCharPrimaryLorebook?.() || ''; } catch (e) {}   // 只給 lobby 索引/卡名用，可空
 
             // 大總結改存 OS_DB（key=chatId、一卡一筆全文），不再寫世界書。讀「上一版」：OS_DB 為主；
             // 舊聊天只有世界書版 → _loadTavernSummary 一次性遷移進 OS_DB、無痛接軌。合併走結構化疊加(AI 只輸出增量)。
             const prevRec = await _loadTavernSummary(chatId);
+            if (!_active(t)) return;
             const prevFull = (prevRec && prevRec.content) ? prevRec.content : '';
             let summaryCount = ((prevRec && prevRec.summaryCount) ? prevRec.summaryCount : 0) + 1;
             const prevSection = prevFull
@@ -1163,7 +1300,9 @@ ${withPrev.join('\n')}
             //    關了「吃這本劇情」的聊天室（隔離）與正文同步來的劇情聊天室不收。
             const _WS = window.parent.WX_SUMMARY || window.WX_SUMMARY;
             let _phone = { text: '', prompt: '', refs: [], chats: 0, nodes: 0 };
-            try { if (_WS?.collectForStory) _phone = await _WS.collectForStory(); } catch (e) { console.warn('[大總結] 收手機聊天室記錄失敗（不影響總結）:', e); }
+            if (!_active(t)) return;
+            try { if (resume) _phone = resume.phone; else if (_WS?.collectForStory) _phone = await _WS.collectForStory(); } catch (e) { console.warn('[大總結] 收手機聊天室記錄失敗（不影響總結）:', e); }
+            if (!_active(t)) return;
             const _phoneBlock = _phone.prompt ? `\n\n----\n${_phone.prompt}\n` : '';
             if (_phoneOnly && !_phone.prompt) { if (!auto) AUI.alert('手機聊天室裡沒有還沒寫進故事的記錄。'); return; }
             if (_phone.nodes) console.log(`[大總結] 帶上手機聊天室 ${_phone.chats} 間、${_phone.nodes} 節`);
@@ -1171,6 +1310,7 @@ ${withPrev.join('\n')}
             let finalContent = '';
             let _summarizedEnd = null;   // 這次總結到的最後樓號（給存檔 Last: + 自動隱藏範圍）
             async function _genOnce() {
+                if (!_active(t)) return;
                 const _W = window.parent || window;
                 _W.__AURELIA_SUMMARIZING = true;
                 console.log('[大總結] 🚩 SUMMARIZING=true（generateRaw 開始）');   // 診斷：旗標窗起點
@@ -1194,6 +1334,7 @@ ${withPrev.join('\n')}
                 try {
                     // 背景讀整個聊天檔(原生 /api/chats/get；不靠記憶體陣列、不展開、不卡)
                     const fileMsgs = _phoneOnly ? null : await _apiFullChat();
+                    if (!_active(t)) return;
                     if (_phoneOnly) {
                         // 只補手機上的事：不讀樓層、樓號維持上一版
                         _summarizedEnd = (prevRec && prevRec.lastId != null) ? prevRec.lastId : null;
@@ -1224,6 +1365,7 @@ ${withPrev.join('\n')}
                     } else {
                         // 後備：讀不到檔 → generateRaw 讀記憶體 chat_history(all)
                         _summarizedEnd = await _trueLastId();
+                        if (!_active(t)) return;
                         const instruction = `停止剧情输出，执行**新增大总结**。請依完整劇情產出大總結，只輸出總結內容、不要續寫劇情。${_phoneBlock}\n\n${prevSection}${charHint}\n${tplBody}`;
                         generated = await TH.generateRaw({
                             user_input: instruction,
@@ -1248,6 +1390,7 @@ ${withPrev.join('\n')}
             }
 
             async function _doSave() {
+            if (!_active(t)) return;
             // 大總結搬出世界書：全文存 OS_DB(key=chatId、一卡一筆覆蓋更新)。注入改走程式壓縮(os_summary_inject)，
             // 不再寫 lorebook、不再塞觸發 KEY；故事管理直接編這筆 OS_DB 記錄。
             try {
@@ -1269,6 +1412,8 @@ ${withPrev.join('\n')}
                     storyId: _sid || (prevRec?.storyId || ''),
                     rawChatId: _rawCid || (prevRec?.rawChatId || ''),
                 });
+                if (!auto) delete _draft(t).preview;
+                if (!_same(t)) return;
                 console.log('[大總結] ✅ 已存 OS_DB tavern_summary（chatId=' + chatId + '、第' + summaryCount + '次）');
                 try { window.parent.OS_SUMMARY_INJECT?.invalidate?.(chatId); } catch (e) {}   // 讓注入器丟掉快取、下輪重抓壓縮版
                 // 👥 配角近況：大總結存好就往前推一次（背景、副模型，失敗不影響存檔）
@@ -1278,6 +1423,7 @@ ${withPrev.join('\n')}
 
                 // 📱 這次帶進去的手機聊天室節蓋章：已寫進第幾次大總結，下次不再帶
                 try { if (_phone.refs.length && _WS?.markMerged) await _WS.markMerged(_phone.refs, summaryCount); } catch (e) { console.warn('[大總結] 手機聊天室蓋章失敗:', e); }
+                if (!_same(t)) return;
                 // 📒 大總結順便把各聊天室新的對話整理成節（下一次大總結再帶進來）。
                 //    fire-and-forget：整理是背景工作，副模型慢或失敗都不該擋住大總結存檔。
                 try { if (_WS?.summarizeAll) _WS.summarizeAll({ reason: 'grand_summary' }); } catch (e) {}
@@ -1293,57 +1439,25 @@ ${withPrev.join('\n')}
                 // 🩹 懶載入下 _arrayLastId 偶爾讀不到 → autohide 原本靜默跳過、舊樓沒藏→token 不知不覺爆。讀不到先等一拍重試。
                 if (_end == null) { await new Promise(r => setTimeout(r, 400)); _end = _arrayLastId(); }
                 const _hideTo = (_end != null) ? (_end - _keep) : null;   // 藏到這樓為止，之後 _keep 樓保留可見
+                if (!_same(t)) return;
                 if (_autohide && _hideTo != null && _hideTo >= 0) {
                     await API._callSlashCommand(`/hide 0-${_hideTo}`);
                     console.log(`[大總結] 🔒 自動隱藏 /hide 0-${_hideTo}（陣列末 index=${_end}、預留最新 ${_keep} 樓）`);
                 } else if (_autohide) {
                     // 不再靜默：明確提醒+log，免得舊樓沒藏、token 默默飆高(4萬→8萬那種)
                     console.warn(`[大總結] ⚠️ 自動隱藏沒執行：陣列末=${_end}（懶載入截短/讀不到）→ 舊樓沒藏、下輪 token 可能偏高`);
-                    try { AUI.toastr?.warning('舊樓自動隱藏這次沒跑成功，token 可能偏高——可到故事日誌手動隱藏舊樓'); } catch (e) {}
+                    try { AUI.toastr?.warning('舊樓自動隱藏這次沒跑成功，token 可能偏高，舊樓仍然可見'); } catch (e) {}
                 }
             } catch (e) { console.warn('[大總結] 自動隱藏失敗:', e); }
 
+            if (!_same(t)) return;
             // 🌟 parse【結語】+ 角色名單 → 寫 lobby_summary_index（給瀅瀅/柴郡注 sysPrompt）
             try {
                 const osDb = window.parent.OS_DB;
                 if (osDb && osDb.saveLobbySummaryIndex) {
-                    const briefMatch = finalContent.match(/【結語】[^\n]*\n+([\s\S]*?)(?:\n【|$)/);
-                    const briefRaw = briefMatch ? briefMatch[1] : '';
-                    // 結語＝逐段疊加的時間線(舊段在上)；大廳快覽要「當前狀態」→ 取最新一段(最後一行非空)
-                    const _briefSegs = briefRaw.split('\n').map(s => s.replace(/\|/g, '').replace(/^[-*\s]+|[-*\s]+$/g, '').trim()).filter(Boolean);
-                    const brief = (_briefSegs[_briefSegs.length - 1] || '').replace(/\s+/g, ' ').slice(0, 200);
-
-                    const characters = [];
-                    const charNameSet = new Set();
-                    let charHeader = '';   // 角色表表頭那行 → 存著給日誌動態對位欄位(別硬寫欄序，模板可變)
-                    const charSectionMatch = finalContent.match(/【角色表】[\s\S]*?(?=\n【|$)/);
-                    if (charSectionMatch) {
-                        const lines = charSectionMatch[0].split('\n');
-                        for (const line of lines) {
-                            const trimmed = line.trim();
-                            if (!trimmed.includes('|')) continue;
-                            if (/^[|\s:\-]+$/.test(trimmed)) continue;
-                            const cols = trimmed.split('|').map(s => s.trim()).filter(Boolean);
-                            if (!cols.length) continue;
-                            const name = cols[0];
-                            if (!name) continue;
-                            if (/^姓名|^name$/i.test(name)) { if (!charHeader) charHeader = trimmed; continue; }   // 表頭行：抓起來、不入角色
-                            if (/^[-:\s]+$/.test(name)) continue;
-                            if (name.length > 40) continue;
-                            if (charNameSet.has(name)) continue;
-                            charNameSet.add(name);
-                            characters.push({ name, row: trimmed });
-                        }
-                    }
-                    console.log('[lobby_summary_index] parsed:', { brief: brief?.slice(0, 60), charsCount: characters.length, firstChar: characters[0] });
-
                     const cardName = (helper.getCharData?.()?.name) || helper.getCurrentCharPrimaryLorebook?.() || '';
 
-                    const titleMatch = finalContent.match(/【故事標題】[^\n]*\n+([^\n【]+)/);
-                    let storyTitle = (titleMatch ? titleMatch[1] : '').replace(/[「」"']/g, '').trim().slice(0, 50);
-
-                    const bgMatch = finalContent.match(/\[Bg\|[^|]*\|([^|]+)\|/);
-                    const bgCacheId = bgMatch ? bgMatch[1].trim() : '';
+                    let { brief, characters, charHeader, storyTitle, bgCacheId } = API.journalFields(finalContent);
 
                     // 只沿用第一次的故事標題（不再做角色去重累積——改存「完整去重角色表」）
                     //   + 沿用第一次紀錄的「玩這輪的 persona」與主角（大廳 guest NPC 用它認得訪客，不靠當前 USER）
@@ -1359,6 +1473,7 @@ ${withPrev.join('\n')}
                             if (r.worldview && !worldview) worldview = r.worldview;
                         }
                     } catch (_) {}
+                    if (!_same(t)) return;
                     // 第一次大總結：快照當前 persona（之後沿用第一次的、不覆蓋）
                     if (!personaId) {
                         try {
@@ -1399,11 +1514,12 @@ ${withPrev.join('\n')}
                 }
             } catch (e) { console.warn('[os_story_tools] 寫 lobby_summary_index 失敗（不影響大總結）:', e); }
 
+            if (!_same(t)) return;
             // 大總結存檔後 → 自動補齊缺的頭像(中文角色表→副模型轉英文tag→生圖、每次最多N張)。fire-and-forget、不擋存檔；sp_autoavatar_on='0' 可關。
             try { if (localStorage.getItem('sp_autoavatar_on') !== '0') API.fillMissingAvatars(finalContent); } catch (e) {}
             } // end _doSave
 
-            // 生成完先跳「預覽窗」給用戶檢查（可直接編輯）；滿意按儲存才寫世界書，不滿意可重新生成
+            // 預覽沿用原聊天與已收集的手機記錄。切回同一輪才能繼續。
             function _showSummaryPreview() {
                 const oldM = document.getElementById('rpg-summary-preview-modal'); if (oldM) oldM.remove();
                 const modal = document.createElement('div');
@@ -1424,24 +1540,37 @@ ${withPrev.join('\n')}
                 document.body.appendChild(modal);
                 const area = modal.querySelector('#rpg-sum-preview-area');
                 const status = modal.querySelector('#rpg-sum-preview-status');
+                _openStep(modal, t);
+                const draft = _draft(t);
+                const keep = () => { draft.preview = { startId, endId, mergePrev, phoneOnly: _phoneOnly, phone: _phone, last: _summarizedEnd, text: area.value, prevFull: resume?.prevFull ?? prevFull }; };
                 area.value = finalContent;
-                modal.querySelector('#rpg-sum-cancel').onclick = () => modal.remove();
+                area.oninput = keep;
+                keep();
+                modal.querySelector('#rpg-sum-cancel').onclick = () => { delete draft.preview; modal.remove(); };
                 modal.querySelector('#rpg-sum-regen').onclick = async () => {
                     const rb = modal.querySelector('#rpg-sum-regen'), sb = modal.querySelector('#rpg-sum-save');
                     rb.disabled = true; sb.disabled = true; status.textContent = '重新生成中…';
-                    try { await _genOnce(); area.value = finalContent; status.textContent = '已重新生成 ✓'; }
+                    try { await _genOnce(); if (!_active(t) || !modal.isConnected) return; area.value = finalContent; keep(); status.textContent = '已重新生成 ✓'; }
                     catch (e) { status.textContent = '重新生成失敗：' + (e.message || e); }
                     rb.disabled = false; sb.disabled = false;
                 };
                 modal.querySelector('#rpg-sum-save').onclick = async () => {
+                    if (!_active(t) || !modal.isConnected) return;
                     const sb = modal.querySelector('#rpg-sum-save');
                     sb.disabled = true; status.textContent = '儲存中…';
-                    try { finalContent = area.value; await _doSave(); modal.remove(); }
+                    try {
+                        if (resume && resume.prevFull !== prevFull) throw new Error('原總結已更新，草稿仍保留，請先核對。');
+                        finalContent = area.value;
+                        await _doSave();
+                        modal.remove();
+                    }
                     catch (e) { status.textContent = '儲存失敗：' + (e.message || e); sb.disabled = false; }
                 };
             }
 
-            await _genOnce();
+            if (resume) { finalContent = resume.text; _summarizedEnd = resume.last; }
+            else await _genOnce();
+            if (!_active(t)) return;
             if (auto) {   // 背景模式：先過品質閘門，壞生成不准覆蓋好總結(根治「報錯還是被套用」)；通過才存、不跳預覽
                 const _v = _validateSummary(finalContent);
                 if (!_v.ok) {
@@ -1453,14 +1582,15 @@ ${withPrev.join('\n')}
             }
             else _showSummaryPreview();
         } catch (e) { if (auto) console.warn('[自動總結] 失敗:', e); else AUI.alert("生成失敗: " + e.message); } finally {
-            if (btn) { btn.innerText = "生成 / 更新大總結 (Grand Summary)"; btn.classList.remove('spinning'); }
+            if (btn && !auto) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> 生成 / 更新大總結'; btn.classList.remove('spinning'); }
         }
     };
 
     // ====================================================================
     // B. 隱藏對話（/hide /unhide）
     // ====================================================================
-    API._callSlashCommand = async function (cmd) {
+    API._callSlashCommand = async function (cmd, t = _operation()) {
+        if (!_active(t)) return;
         const trigger = win.TavernHelper?.triggerSlash || win.triggerSlash;
         if (typeof trigger === 'function') {
             try {
@@ -1470,6 +1600,7 @@ ${withPrev.join('\n')}
                 console.error('[OS_STORY_TOOLS] triggerSlash 失敗:', e);
             }
         }
+        if (!_active(t)) return;
         const ta = document.querySelector('#send_textarea');
         const btn = document.querySelector('#send_but');
         if (!ta || !btn) {
@@ -1536,9 +1667,11 @@ ${withPrev.join('\n')}
         });
     };
     API._slashShowAll = async function (btn) {
+        const t = _operation();
         await API._withBtnFeedback(btn, async () => {
             const _tlu = await _trueLastId();
-            await API._callSlashCommand('/unhide 0-' + (_tlu != null ? _tlu : '{{lastMessageId}}'));
+            if (!_active(t)) return;
+            await API._callSlashCommand('/unhide 0-' + (_tlu != null ? _tlu : '{{lastMessageId}}'), t);
             API._updateHideStatus();
         });
     };
@@ -1613,9 +1746,9 @@ ${withPrev.join('\n')}
                         <span class="ost-opt-desc">將舊的 [大總結] 一併發送給 AI 重整</span>
                     </div>
                     <div class="ost-modal-sec">
-                        <label class="ost-modal-lab">起始 ID (Start)</label>
+                        <label class="ost-modal-lab">起始樓層</label>
                         <input type="number" id="range-start-id" class="ost-input" value="1" min="1">
-                        <label class="ost-modal-lab">結束 ID (End)</label>
+                        <label class="ost-modal-lab">結束樓層</label>
                         <input type="number" id="range-end-id" class="ost-input" placeholder="留空代表最後一條">
                     </div>
                     <div class="ost-modal-sec">
@@ -1633,8 +1766,8 @@ ${withPrev.join('\n')}
             </div>
             <div id="rpg-summary-tpl-modal" class="ost-modal">
                 <div class="ost-modal-card ost-modal-wide">
-                    <div class="ost-modal-title"><i class="fa-solid fa-pen"></i> 大總結 生成模板</div>
-                    <div class="ost-opt-desc" style="margin-bottom:8px;">編輯後點保存，下次生成大總結時使用此模板。可用佔位符：{{count}}（第幾次）</div>
+                    <div class="ost-modal-title"><i class="fa-solid fa-pen"></i> 大總結生成模板</div>
+                    <div class="ost-opt-desc" style="margin-bottom:8px;">保存後，所有故事下次生成都會使用這份模板。{{count}} 代表總結次數。</div>
                     <textarea id="sp-summary-tpl-area" class="ost-textarea" style="height:360px; font-family:monospace;"></textarea>
                     <div class="ost-modal-btns">
                         <button class="ost-btn" onclick="window.OS_STORY_TOOLS.resetSummaryTemplate()">↺ 還原預設</button>
@@ -1677,8 +1810,8 @@ ${withPrev.join('\n')}
         const entry = entries.find(x => x && x.comment === title) || null;
         return { names: entry ? _blNamesOf(entry.content) : [], entry, book };
     }
-    async function _blWrite(names) {
-        const cur = await _blRead();
+    async function _blWrite(names, cur, t) {
+        if (!_active(t)) return;
         if (_isStandalone()) {
             if (!names.length) { if (cur.entry) await win.OS_DB.deleteWorldbookEntry(cur.entry.id); return; }
             await win.OS_DB.saveWorldbookEntry(Object.assign({}, cur.entry || {
@@ -1706,6 +1839,7 @@ ${withPrev.join('\n')}
                     </div>`;
     }
     function _blMount(ov) {
+        const t = ov.target;
         const sec = ov.querySelector('#ost-bl');
         if (!sec) return;
         const listEl = sec.querySelector('.ost-bl-list');
@@ -1724,7 +1858,8 @@ ${withPrev.join('\n')}
                     row.querySelector('.ost-bl-name').textContent = n;
                     row.querySelector('.ost-bl-del').onclick = async () => {
                         if (!(await AUI.confirm('把「' + n + '」移出黑名單？'))) return;
-                        try { const cur = await _blRead(); await _blWrite(cur.names.filter(x => x !== n)); }
+                        if (!_active(t)) return;
+                        try { const cur = await _blRead(); await _blWrite(cur.names.filter(x => x !== n), cur, t); }
                         catch (e) { AUI.alert('移出失敗：' + (e.message || e)); }
                         paint();
                     };
@@ -1733,12 +1868,15 @@ ${withPrev.join('\n')}
             } catch (e) { note('讀不到：' + (e.message || e)); }
         };
         const add = async () => {
+            if (!_active(t)) return;
             const name = input.value.trim();
             if (!name) return;
             try {
                 const cur = await _blRead();
                 if (cur.names.indexOf(name) >= 0) { AUI.toast('「' + name + '」已經在黑名單裡'); return; }
-                await _blWrite(cur.names.concat([name]));
+                if (!_active(t)) return;
+                await _blWrite(cur.names.concat([name]), cur, t);
+                delete _draft(t)['.ost-bl-input'];
                 input.value = '';
             } catch (e) { AUI.alert('加入失敗：' + (e.message || e)); }
             paint();
@@ -1748,104 +1886,44 @@ ${withPrev.join('\n')}
         paint();
     }
 
-    // ── PWA 版故事管理：跟酒館同一個入口(故事日誌的書籤 / CTX 快捷)，內容換成獨立版自己的 ──
-    //   酒館那套的生成靠 TavernHelper 讀樓層、隱藏對話靠斜線指令，PWA 兩樣都沒有 → 開起來是空轉。
-    //   PWA 的大總結在 vn_grand_summaries(by storyId)，生成走 VN_Summary.generate 的滾動合併。
-    async function _openPanelStandalone(container) {
+    // 日誌與 CTX 共用這一層。全文只在日誌編輯，工具不另存第二份。
+    API.openPanel = async function (container, story, onResult) {
+        if (!container) return;
+        API.closePanel();
+        const t = _target();
+        if (!t || (story && !API.isCurrent(story))) {
+            AUI.alert('目前沒有開啟這段聊天。');
+            return;
+        }
+        t.noir = !!(container.closest('#page-game') || container.querySelector('.jrnl-root.pxb-noir') || win.VN_UiSfx?.storyShown?.());
+        t.label = (story?.storyTitle || (t.web && localStorage.getItem('vn_current_story_title')) || t.name || '');
+        t.label = t.label && t.label !== t.id ? t.label + ' · ' + t.id : t.id;
+        t.onResult = onResult;
         const ov = document.createElement('div');
         ov.className = 'ost-overlay';
         ov.id = 'ost-panel';
-        const sid = getChatIdentifier();
-        let list = [];
-        try { list = (await win.OS_DB?.getGrandSummaries?.(sid)) || []; } catch (e) {}
-        const latest = list.length ? list.reduce((a, b) => ((a.count || 0) >= (b.count || 0) ? a : b)) : null;
-        const ts = latest && latest.timestamp ? new Date(latest.timestamp).toLocaleString('zh-TW') : '';
-        const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        ov.target = t;
+        t.panel = _panel = ov;
+        const draft = _draft(t);
         ov.innerHTML = `
             <div class="ost-card">
                 <div class="ost-head">
-                    <span class="ost-title"><i class="fa-solid fa-screwdriver-wrench"></i> 故事管理</span>
+                    ${win.PxBase.title('故事管理', 'Story')}
                     <button class="ost-close" title="關閉">✕</button>
                 </div>
+                <div class="ost-target">目前聊天 · ${_esc(t.label)}</div>
                 <div class="ost-body">
                     <div class="ost-section">
                         <div class="ost-section-title"><i class="fa-solid fa-pen-to-square"></i> 大總結</div>
-                        <div class="ost-note">${latest
-                            ? `目前是第 ${latest.count} 次，涵蓋 ${(latest.coveredChapterIds || []).length} 章${ts ? '　·　' + esc(ts) : ''}`
-                            : '還沒有大總結。玩幾章之後按下面那顆，系統會把劇情壓成一份長期記憶。'}</div>
-                        <button class="ost-btn ost-btn-primary" id="ost-sa-gen"><i class="fa-solid fa-pen-to-square"></i> 生成 / 更新大總結</button>
-                        <div class="ost-hint">拿上一版當底稿，只把「上次之後的新章節」合併進去</div>
-                        ${latest ? `<button class="ost-btn" id="btn-recompress-summary"><i class="fa-solid fa-shuffle"></i> 重壓目前大總結</button>
-                        <div class="ost-hint">把目前累積的總結再濃縮一次（不新增劇情）</div>` : ''}
+                        ${t.web ? '<div class="ost-note">讀取中…</div>' : ''}
+                        <button class="ost-btn ost-btn-primary" id="${t.web ? 'ost-sa-gen' : 'btn-grand-summary'}"><i class="fa-solid fa-pen-to-square"></i> 生成 / 更新大總結</button>
+                        <div class="ost-hint">${t.web ? '在上一版總結裡補上新章節' : '選擇要整理的樓層，預覽後再儲存'}</div>
+                        <button class="ost-btn" id="btn-recompress-summary"><i class="fa-solid fa-shuffle"></i> 重壓目前大總結</button>
+                        <div class="ost-hint">濃縮已有的總結，保留角色與關係</div>
                         <div class="ost-btn-row"><button class="ost-btn" id="btn-merge-phone"><i class="fa-solid fa-mobile-screen"></i> 把手機聊天室寫進大總結</button>${_help('ost_merge_phone')}</div>
                         <button class="ost-btn" id="ost-sa-tpl"><i class="fa-solid fa-pen"></i> 編輯大總結生成模板</button>
                     </div>
-                    ${latest ? `
-                    <div class="ost-section">
-                        <div class="ost-section-title"><i class="fa-solid fa-pen"></i> 內容</div>
-                        <textarea id="ost-sa-text" class="ost-sa-text" spellcheck="false">${esc(latest.content)}</textarea>
-                        <button class="ost-btn" id="ost-sa-save"><i class="fa-solid fa-floppy-disk"></i> 儲存修改</button>
-                        <div class="ost-hint">改完存回去，下一輪劇情就照新的走</div>
-                    </div>` : ''}
-                    ${_blSectionHtml()}
-                </div>
-            </div>`;
-        container.appendChild(ov);
-        ov.querySelector('.ost-close').onclick = () => API.closePanel();
-        ov.addEventListener('click', (e) => { if (e.target === ov) API.closePanel(); });
-        _blMount(ov);
-        const gen = ov.querySelector('#ost-sa-gen');
-        if (gen) gen.onclick = () => {
-            const S = win.VN_Summary || window.VN_Summary;
-            if (!S?.generate) { AUI.alert('大總結模組尚未載入'); return; }
-            API.closePanel();
-            S.generate();
-        };
-        const mp = ov.querySelector('#btn-merge-phone');
-        if (mp) mp.onclick = () => API.mergePhoneChats();
-        const rc = ov.querySelector('#btn-recompress-summary');
-        if (rc) rc.onclick = () => API.recompressSummary();
-        const tp = ov.querySelector('#ost-sa-tpl');
-        if (tp) tp.onclick = () => API.openSummaryTemplateModal();   // 模板兩邊共用同一份（VN_Summary 讀 getSummaryTemplate）
-        const sv = ov.querySelector('#ost-sa-save');
-        if (sv) sv.onclick = async () => {
-            const ta = ov.querySelector('#ost-sa-text');
-            if (!ta || !latest) return;
-            try {
-                await win.OS_DB?.saveGrandSummary({ ...latest, content: ta.value });
-                const o = sv.textContent; sv.textContent = '✓ 已儲存';
-                setTimeout(() => { sv.textContent = o; }, 1400);
-            } catch (e) { AUI.alert('儲存失敗：' + (e.message || e)); }
-        };
-    }
-
-    API.openPanel = function (container) {
-        if (!container) return;
-        _ensureSubModals();
-        API.closePanel();
-        if (_isStandalone()) { _openPanelStandalone(container); return; }
-        const ov = document.createElement('div');
-        ov.className = 'ost-overlay';
-        ov.id = 'ost-panel';
-        ov.innerHTML = `
-            <div class="ost-card">
-                <div class="ost-head">
-                    <span class="ost-title"><i class="fa-solid fa-screwdriver-wrench"></i> 故事管理</span>
-                    <button class="ost-close" title="關閉">✕</button>
-                </div>
-                <div class="ost-body">
-                    <div class="ost-note">以下工具作用於「<b>目前開啟的對話</b>」。點故事卡片只是看該故事的總結；要生成大總結 / 隱藏，請先確定酒館開的是這個對話。</div>
-                    <div class="ost-section">
-                        <div class="ost-section-title"><i class="fa-solid fa-pen-to-square"></i> 大總結</div>
-                        <button class="ost-btn ost-btn-primary" id="btn-grand-summary" onclick="window.OS_STORY_TOOLS.showRangeModal()"><i class="fa-solid fa-pen-to-square"></i> 生成 / 更新大總結 (Grand Summary)</button>
-                        <div class="ost-hint">將最近的劇情壓縮成永久記憶</div>
-                        <button class="ost-btn" id="btn-recompress-summary" onclick="window.OS_STORY_TOOLS.recompressSummary()"><i class="fa-solid fa-shuffle"></i> 重壓目前大總結</button>
-                        <div class="ost-hint">把目前累積的總結再濃縮一次（不新增劇情）</div>
-                        <div class="ost-btn-row"><button class="ost-btn" id="btn-merge-phone" onclick="window.OS_STORY_TOOLS.mergePhoneChats()"><i class="fa-solid fa-mobile-screen"></i> 把手機聊天室寫進大總結</button>${_help('ost_merge_phone')}</div>
-                        <button class="ost-btn" onclick="window.OS_STORY_TOOLS.openSummaryTemplateModal()"><i class="fa-solid fa-pen"></i> 編輯大總結生成模板</button>
-                        <div class="ost-hint">查看 / 編輯 / 清空各段劇情 → 大廳「瀅瀅的故事日誌」</div>
-                    </div>
-                    <div class="ost-section">
+                    ${t.web ? '' : `<div class="ost-section">
                         <div class="ost-section-title"><i class="fa-solid fa-eye-slash"></i> 隱藏對話</div>
                         <div class="ost-hide">
                             <div class="ost-hide-row">
@@ -1864,20 +1942,83 @@ ${withPrev.join('\n')}
                                 <span class="ost-hide-stat-lab">已隱藏</span><span class="ost-hide-stat-val" id="vrs-hidden-list">—</span>
                             </div>
                         </div>
-                    </div>
+                    </div>`}
                     ${_blSectionHtml()}
                 </div>
             </div>`;
         container.appendChild(ov);
-        ov.querySelector('.ost-close').onclick = () => API.closePanel();
-        ov.addEventListener('click', (e) => { if (e.target === ov) API.closePanel(); });
-        try { API._updateHideStatus(); } catch (_) { }
+        _decorate(ov.querySelector('.ost-card'), t);
+        _ensureSubModals();
+        document.addEventListener('keydown', _escapeStep);
+        ov.timer = setInterval(_checkPanel, 350);
+        ov.querySelector('.ost-close').onclick = API.closePanel;
+        ov.addEventListener('click', e => { if (e.target === ov) API.closePanel(); });
+        ov.addEventListener('click', e => {
+            if (_active(t)) return;
+            e.stopImmediatePropagation();
+            API.closePanel();
+        }, true);
+        for (const field of ['.ost-bl-input', '#vrs-hide-start', '#vrs-hide-end']) {
+            const input = ov.querySelector(field);
+            if (input) _remember(input, draft, field);
+        }
         _blMount(ov);
+        const rc = ov.querySelector('#btn-recompress-summary');
+        rc.onclick = () => API.recompressSummary();
+        ov.querySelector('#btn-merge-phone').onclick = () => API.mergePhoneChats();
+        ov.querySelector('#ost-sa-tpl').onclick = () => API.openSummaryTemplateModal();
+        if (!t.web) {
+            API._updateHideStatus();
+            ov.querySelector('#btn-grand-summary').onclick = () => API.showRangeModal();
+            if (draft.preview) {
+                const p = draft.preview;
+                API._generateSummary(p.startId, p.endId, 'content', p.mergePrev, false, { phoneOnly: p.phoneOnly, resume: p });
+            }
+            return;
+        }
+        const gen = ov.querySelector('#ost-sa-gen');
+        const note = ov.querySelector('.ost-note');
+        gen.onclick = () => _generateWeb(t, false);
+        rc.hidden = gen.disabled = true;
+        try {
+            const latest = (await win.OS_DB.getGrandSummaries(t.id)).at(-1);
+            if (!_active(t)) return;
+            note.textContent = latest
+                ? `第 ${latest.count} 次 · 已整理 ${(latest.coveredChapterIds || []).length} 章` + (latest.timestamp ? ' · ' + new Date(latest.timestamp).toLocaleString('zh-TW') : '')
+                : '還沒有大總結。存下第一章後就能生成。';
+            rc.hidden = !latest;
+            rc.nextElementSibling.hidden = !latest;
+            gen.disabled = false;
+        } catch (e) {
+            note.textContent = '總結讀取失敗，未變更內容。' + (e.message || e);
+        }
     };
 
+    async function _generateWeb(t, phoneOnly) {
+        const S = win.VN_Summary || window.VN_Summary;
+        if (!S?.generate) { AUI.alert('大總結模組尚未載入'); return; }
+        const btn = t.panel.querySelector('#ost-sa-gen');
+        if (btn.disabled) return;
+        const label = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = '生成中…';
+        try {
+            await S.generate({ phoneOnly, isCurrent: () => _active(t), onResult(text, count) {
+                API.closePanel();
+                if (t.onResult) t.onResult(text, count);
+                else S.showResult(text, count);
+            } });
+        } finally { btn.innerHTML = label; btn.disabled = false; }
+    }
+
     API.closePanel = function () {
-        const ov = document.getElementById('ost-panel');
-        if (ov) ov.remove();
+        if (_panel) {
+            clearInterval(_panel.timer);
+            _panel.remove();
+            _panel = null;
+        }
+        document.querySelectorAll('.ost-modal').forEach(m => m.remove());
+        document.removeEventListener('keydown', _escapeStep);
     };
 
     // ====================================================================

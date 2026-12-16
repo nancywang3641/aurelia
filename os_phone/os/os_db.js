@@ -977,14 +977,18 @@
             });
         },
         getGrandSummaries: async function(storyId) {
+            const all = await this.getAllGrandSummaries();
+            return all.filter(s => (s.storyId || '') === (storyId || ''))
+                .sort((a, b) => (a.count || 0) - (b.count || 0));
+        },
+        // 日誌一次讀齊，各故事只顯示最近的版本，避免每一張卡都掃一次全庫。
+        getAllGrandSummaries: async function() {
             const db = await this.init();
             return new Promise((r, j) => {
                 try {
                     const req = db.transaction(STORE_NAME_VN_SUMMARIES, 'readonly').objectStore(STORE_NAME_VN_SUMMARIES).getAll();
-                    req.onsuccess = () => {
-                        const all = (req.result || []).filter(s => (s.storyId || '') === (storyId || ''));
-                        r(all.sort((a, b) => (a.count || 0) - (b.count || 0)));
-                    };
+                    req.onsuccess = () => r(req.result || []);
+                    req.onerror = () => j(req.error);
                 } catch(e) { j(e); }
             });
         },
@@ -1134,8 +1138,8 @@
                 _base.replace(/\.(jsonl|json)$/i, ''),
                 _base.replace(/\.jsonl?$/i, '').trim().replace(/\s+/g, '_')
             ].filter(Boolean));
-            const ids = Array.from(idSet);
-            const _inSet = x => x != null && idSet.has(String(x));
+            const ids = o.exactId ? [cid] : Array.from(idSet);
+            const _inSet = x => x != null && ids.includes(String(x));
             const _delEach = async (fn) => { for (const id of ids) { try { await fn(id); } catch (_) {} } return 'ok'; };
             const _safe = async (label, fn) => { try { report[label] = await fn(); } catch (e) { report[label] = 'err:' + (e && e.message || e); } };
             const _purge = (store, matchFn) => new Promise((res, rej) => {

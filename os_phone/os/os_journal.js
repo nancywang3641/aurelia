@@ -204,6 +204,47 @@
         return bs.reduce((n, b) => Math.max(n, Number(b && b.count) || 0), bs.length);
     }
 
+    const _edits = new Map();
+    const _key = s => s && `${s.cardName}|||${s.chatId}`;
+    const _current = s => !!win.OS_STORY_TOOLS?.isCurrent(s);
+    const _label = s => _current(s) ? '目前聊天' : '歷史故事';
+
+    // 網頁的滾動總結按 storyId 存，沒有酒館的大廳索引。只組出書頁，不回寫另一套庫。
+    async function _webStories(db, stories) {
+        const index = JSON.parse(localStorage.getItem('vn_story_index') || '{}');
+        for (const story of stories) if (Object.hasOwn(index, story.chatId)) story.web = true;
+        const byId = new Map();
+        for (const rec of await db.getAllGrandSummaries()) {
+            if (!rec.storyId) continue;
+            if (!byId.has(rec.storyId)) byId.set(rec.storyId, []);
+            byId.get(rec.storyId).push(rec);
+        }
+        for (const [id, records] of byId) {
+            records.sort((a, b) => b.count - a.count || b.timestamp - a.timestamp);
+            const latest = records[0];
+            const info = win.OS_STORY_TOOLS.journalFields(latest.content || '');
+            const title = index[id]?.title || info.storyTitle || id;
+            let story = stories.find(s => s.chatId === id);
+            if (!story) {
+                story = { chatId: id, cardName: title, storyTitle: title, characters: [], briefs: [] };
+                stories.push(story);
+            }
+            story.web = true;
+            if (info.characters.length) {
+                story.characters = info.characters;
+                story.charHeader = info.charHeader;
+            }
+            story.bgCacheId ||= info.bgCacheId;
+            story.briefs = records.slice(0, 5).map((rec, i) => ({
+                count: rec.coveredChapterIds?.length || rec.count,
+                ts: rec.timestamp,
+                brief: (i ? win.OS_STORY_TOOLS.journalFields(rec.content || '') : info).brief
+                    || story.briefs[i]?.brief || '已儲存完整總結'
+            }));
+        }
+        stories.sort((a, b) => (b.briefs[0]?.ts || 0) - (a.briefs[0]?.ts || 0));
+    }
+
     function _renderCard(story, idx, isActive) {
         const coverIdx = _coverFor(story.cardName + story.chatId);
         const title = story.storyTitle || story.cardName || '未命名故事線';
@@ -219,7 +260,7 @@
                 <div class="jrnl-card-body">
                     <div class="jrnl-card-head">
                         <span class="jrnl-card-title">${_escape(title)}</span>
-                        <span class="jrnl-card-badge">進行中</span>
+                        <span class="jrnl-card-badge">${_label(story)}</span>
                     </div>
                     ${subtitle ? `<div class="jrnl-card-sub">${_escape(subtitle)}</div>` : ''}
                     <div class="jrnl-card-brief">${_escape(firstBrief)}</div>
@@ -239,8 +280,7 @@
                 <div class="jrnl-empty">
                     <div class="jrnl-empty-icon"><i class="fa-solid fa-book-open"></i></div>
                     <div class="jrnl-empty-txt">
-                        左邊還沒有故事線。<br>
-                        去酒館生成大總結後，這裡會自動同步。
+                        還沒有可顯示的故事。<br>儲存大總結後，這裡會自動收錄。
                     </div>
                 </div>
             `;
@@ -289,8 +329,8 @@
                     <h2 class="jrnl-d-title">${_escape(title)}</h2>
                     ${subtitle ? `<div class="jrnl-d-sub">${_escape(subtitle)}</div>` : ''}
                     <div class="jrnl-d-tags">
-                        <span class="jrnl-d-tag-chat">Chat ID：${_escape(_shortChatId(story.chatId))}</span>
-                        <span class="jrnl-d-tag-status">進行中</span>
+                        <span class="jrnl-d-tag-chat">編號 · ${_escape(_shortChatId(story.chatId))}</span>
+                        <span class="jrnl-d-tag-status">${_label(story)}</span>
                         <span class="jrnl-d-tag-date">最近更新：${_fmtDate(latestTs)}</span>
                     </div>
                 </div>
@@ -357,10 +397,10 @@
                                     data-on-label="取消指定" data-off-label="設為常客">${pinned ? '取消指定' : '設為常客'}</button>
                         </div>
                     </div>
-                    <div class="jrnl-mg-row">
+                    <div class="jrnl-mg-row jrnl-tools-row">
                         <div class="jrnl-mg-txt">
-                            <div class="jrnl-mg-k"><i class="fa-solid fa-screwdriver-wrench"></i>總結與隱藏工具</div>
-                            <div class="jrnl-mg-d">生成／重壓大總結、把手機聊天室寫進來、隱藏樓層，作用於目前開啟的對話</div>
+                            <div class="jrnl-mg-k"><i class="fa-solid fa-screwdriver-wrench"></i>目前聊天工具</div>
+                            <div class="jrnl-mg-d">生成、重壓、合併手機記錄、封禁名單${story.web ? '' : '與隱藏樓層'}</div>
                         </div>
                         <div class="jrnl-mg-acts">
                             <button class="jrnl-ornate jrnl-open-tools" type="button">開啟</button>
@@ -416,9 +456,22 @@
         } catch (e) { }
 
         // 拉所有故事線
-        let stories = [];
-        try { stories = await osDb.getLobbySummaryForPrompt(5); }
-        catch (e) { console.warn('[OS_JOURNAL] 讀 lobby_summary_index 失敗:', e); }
+        const web = !!win.OS_API.isStandalone();
+        let stories = [], loadError = false;
+        try {
+            stories = await osDb.getLobbySummaryForPrompt(5);
+            if (web) await _webStories(osDb, stories);
+            const ids = new Set(), shared = new Set();
+            for (const s of stories) {
+                if (ids.has(s.chatId)) shared.add(s.chatId);
+                ids.add(s.chatId);
+            }
+            for (const s of stories) {
+                s.ambiguous = !s.chatId || shared.has(s.chatId);
+                if (web && !s.web && localStorage.getItem('vn_current_story_id') === s.chatId) s.web = true;
+            }
+        } catch (e) { loadError = true; stories = []; console.warn('[OS_JOURNAL] 讀取失敗', e); }
+        if (!container.isConnected) return;
 
         container.innerHTML = `
             <div class="jrnl-root">
@@ -522,6 +575,7 @@
             const ro = new ResizeObserver(() => {
                 if (!rootEl.isConnected) return;
                 rootEl.classList.toggle('jrnl-desk', rootEl.clientWidth >= 960);
+                _placeActions();
                 // 一打開時容器還沒量好寬度的話，書裝晚一點才掛上：剛打開那一下才補演開書，之後拉寬視窗不演
                 if (!BK.inited && Date.now() - launchedAt < 1500) _bkInit();
             });
@@ -538,7 +592,44 @@
 
         // 狀態
         let allStories = stories;
-        let activeKey  = stories[0] ? `${stories[0].cardName}|||${stories[0].chatId}` : null;
+        let activeKey = _key(stories.find(_current) || stories[0]);
+        let selected = null, readSeq = 0;
+        function _placeActions() {
+            if (!selected || !actions) return;
+            const { edit, tools, row, slot, foot, sub, view } = actions;
+            const current = _current(selected);
+            const compact = current && !rootEl.classList.contains('jrnl-desk');
+            rightEl.querySelector('.jrnl-d-tag-status').textContent = _label(selected);
+            row.hidden = !current;
+            if (compact) {
+                if (!edit.closest('.jrnl-modal')) edit.remove();
+                tools.className = 'jrnl-act-btn jrnl-open-tools';
+                tools.textContent = '故事管理';
+                foot.insertBefore(tools, foot.lastElementChild);
+            } else {
+                tools.className = 'jrnl-ornate jrnl-open-tools';
+                tools.textContent = '開啟';
+                slot.appendChild(tools);
+                foot.insertBefore(edit, foot.lastElementChild);
+            }
+            sub.textContent = compact ? '查看與編輯這段故事的總結' : '回顧更多細節，重溫完整故事';
+            view.disabled = edit.disabled = !!selected.ambiguous;
+            rightEl.querySelectorAll('.jrnl-wipe-story, .jrnl-sum-view, .jrnl-sum-edit').forEach(b => b.disabled = !!selected.ambiguous);
+            if (selected.ambiguous) sub.textContent = rightEl.querySelector('.jrnl-mg-d').textContent = '無法分辨故事編號，僅顯示回顧';
+        }
+        let actions, lastChat;
+        function _syncChat() {
+            const live = win.OS_STORY_TOOLS.currentKey();
+            if (live === lastChat) return;
+            lastChat = live;
+            const status = new Map(allStories.map(s => [_key(s), _label(s)]));
+            listEl.querySelectorAll('.jrnl-card').forEach(el => el.querySelector('.jrnl-card-badge').textContent = status.get(el.dataset.key));
+            _placeActions();
+        }
+        const watch = setInterval(() => {
+            if (!rootEl.isConnected || !rootEl.getClientRects().length) { clearInterval(watch); return; }
+            _syncChat();
+        }, 350);
 
         function _applyFilters() {
             const q = (searchEl.value || '').trim().toLowerCase();
@@ -561,10 +652,15 @@
         }
 
         function _renderList() {
+            readSeq++;
+            selected = actions = null;
             const arr = _applyFilters();
             if (!arr.length) {
                 listEl.innerHTML = `<div class="jrnl-empty-txt" style="padding:30px; text-align:center;">沒有找到符合的故事線。</div>`;
+                const msg = loadError ? '日誌讀取失敗，請重新開啟。' : allStories.length ? '沒有符合搜尋的故事。' : '還沒有故事日誌。儲存大總結後會自動收錄。';
+                listEl.firstElementChild.textContent = msg;
                 rightEl.innerHTML = _renderDetail(null);
+                rightEl.querySelector('.jrnl-empty-txt').textContent = msg;
                 return;
             }
             // 若 active 已過濾掉，自動選第一個
@@ -576,7 +672,9 @@
             ).join('');
             const active = arr.find(s => `${s.cardName}|||${s.chatId}` === activeKey);
             rightEl.innerHTML = _renderDetail(active);
+            selected = active;
             _wireDetail(active);
+            _placeActions();
             _hydrateVnImages();
         }
 
@@ -622,37 +720,36 @@
                 container.querySelector('.jrnl-root')?.classList.remove('show-detail-mobile');
             };
 
-            // 查看：大總結已搬 OS_DB tavern_summary（不再讀世界書）；舊版未遷移的退回讀世界書
-            //   桌面書裝的總結頁另有一組 ornate 鈕(.jrnl-sum-view/.jrnl-sum-edit),行為同款
-            const _viewFull = async () => {
+            const q = sel => rightEl.querySelector(sel);
+            const tools = q('.jrnl-open-tools');
+            actions = { tools, slot: tools.parentElement, row: q('.jrnl-tools-row'), edit: q('.jrnl-edit-full'),
+                foot: q('.jrnl-foot-acts'), sub: q('.jrnl-view-full-sub'), view: q('.jrnl-view-full') };
+            const show = async editing => {
+                const seq = ++readSeq;
+                _sfx(editing ? 'pen_write' : 'page_turn');
                 try {
-                    _sfx('page_turn');   // 翻到總結那頁
                     const rec = await _readStorySummary(active);
-                    if (!rec || !rec.content) return _openFullModal('這段劇情還沒有大總結（或已清空）。', active);
-                    _openSummaryFull(rec.content, active, rec, false);
-                } catch (e) { _openFullModal('讀取失敗：' + (e.message || e), active); }
+                    if (seq !== readSeq || !rootEl.isConnected) return;
+                    if (!editing && !rec?.content) {
+                        return _openSummaryFull('這段劇情還沒有大總結（或已清空）。', active, rec, false);
+                    }
+                    _openSummaryFull(rec?.content || '', active, rec, editing);
+                } catch (e) {
+                    if (seq === readSeq) _openFullModal('讀取失敗：' + (e.message || e), active);
+                }
             };
-            const _editFull = async () => {
-                try {
-                    _sfx('pen_write');   // 開編輯器＝落筆
-                    const rec = (await _readStorySummary(active)) || { content: '' };
-                    _openSummaryFull(rec.content || '', active, rec, true);
-                } catch (e) { _openFullModal('讀取失敗：' + (e.message || e), active); }
+            rightEl.querySelectorAll('.jrnl-view-full, .jrnl-sum-view').forEach(b => { b.onclick = () => show(false); });
+            rightEl.querySelectorAll('.jrnl-edit-full, .jrnl-sum-edit').forEach(b => { b.onclick = () => show(true); });
+            rightEl.querySelectorAll('.jrnl-wipe-story').forEach(b => {
+                b.onclick = () => { readSeq++; _openWipeConfirm(active); };
+            });
+            tools.onclick = () => {
+                readSeq++;
+                if (!_current(active)) { _syncChat(); return; }
+                win.OS_STORY_TOOLS.openPanel(container, active, (text, count) => {
+                    if (selected === active && rootEl.isConnected) _openSummaryFull(text, active, null, false, count);
+                });
             };
-            if (active) {
-                rightEl.querySelectorAll('.jrnl-view-full, .jrnl-sum-view').forEach(b => { b.onclick = _viewFull; });
-                rightEl.querySelectorAll('.jrnl-edit-full, .jrnl-sum-edit').forEach(b => { b.onclick = _editFull; });
-            }
-            if (active) rightEl.querySelectorAll('.jrnl-wipe-story').forEach(b => {
-                b.onclick = () => _openWipeConfirm(active);
-            });
-
-            // 🛠️ 總結與隱藏工具：獨立 overlay（作用於目前開啟的對話）
-            rightEl.querySelectorAll('.jrnl-open-tools').forEach(b => {
-                b.onclick = () => {
-                    try { win.OS_STORY_TOOLS?.openPanel ? win.OS_STORY_TOOLS.openPanel(container) : AUI.alert('故事管理工具尚未載入'); } catch (e) { }
-                };
-            });
 
             // ☕ 書咖常客 pin：這張卡 → 這一輪；再點取消（回到預設「最新一輪」）
             //    手機版在頁尾、書裝版在「故事管理」頁，兩顆都在 DOM 裡 → 一起同步（各自的字面走 data-*-label）
@@ -788,33 +885,26 @@
 
         // 讀某段故事的大總結全文：OS_DB tavern_summary 為主；舊版未遷移的退回世界書
         async function _readStorySummary(story) {
-            if (!story) return null;
-            try {
-                if (osDb.getTavernSummary) {
-                    const rec = await osDb.getTavernSummary(story.chatId);
-                    if (rec && rec.content) return rec;
-                }
-            } catch (e) {}
-            try {
-                const helper = win.TavernHelper;
-                if (!helper) return null;
-                const all = await osDb.getAllLobbySummaryIndex();
-                const recs = all.filter(r => (r.cardName || '') === story.cardName && (r.chatId || '') === story.chatId)
-                    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-                const latest = recs[0];
-                if (!latest || !latest.lorebookBook) return null;
-                const entries = await helper.getLorebookEntries(latest.lorebookBook);
-                const target = entries.find(e => (e.keys || []).includes(latest.lorebookKey))
-                    || entries.find(e => e.comment && e.comment.includes(`[大总结] - ${story.chatId}`));
-                if (!target || !target.content) return null;
-                return { content: target.content, summaryCount: latest.summaryCount || 0, _legacy: true };
-            } catch (e) { return null; }
+            if (story.web) return (await osDb.getGrandSummaries(story.chatId)).at(-1);
+            const rec = await osDb.getTavernSummary(story.chatId);
+            if (rec) return rec;
+            const helper = win.TavernHelper;
+            if (!helper) return null;
+            const all = await osDb.getAllLobbySummaryIndex();
+            const latest = all.find(r => r.cardName === story.cardName && r.chatId === story.chatId);
+            if (!latest?.lorebookBook) return null;
+            const entries = await helper.getLorebookEntries(latest.lorebookBook);
+            const target = entries.find(e => latest.lorebookKey && e.keys?.includes(latest.lorebookKey))
+                || entries.find(e => win.OS_STORY_TOOLS.matchesLegacy(e.comment, story.chatId));
+            if (!target?.content) return null;
+            return { content: target.content, summaryCount: latest.summaryCount || 0 };
         }
 
         // 查看 / 編輯 大總結全文 modal（editMode=true 顯示 textarea + 儲存回 OS_DB）
-        function _openSummaryFull(content, story, rec, editMode) {
+        function _openSummaryFull(content, story, rec, editMode, resultCount) {
             const old = container.querySelector('.jrnl-modal'); if (old) old.remove();
-            const title = story?.storyTitle || story?.cardName || '完整總結';
+            const title = (story.storyTitle || story.cardName) + ' · ' + _shortChatId(story.chatId);
+            const key = _key(story);
             const modal = document.createElement('div');
             modal.className = 'jrnl-modal';
             _tagModalDesk(modal, editMode ? 'kedit' : 'kview');
@@ -839,27 +929,28 @@
                 const area = modal.querySelector('.jrnl-edit-area');
                 const status = modal.querySelector('.jrnl-modal-status');
                 const saveB = modal.querySelector('.jrnl-edit-save');
-                area.value = content || '';
+                area.value = _edits.get(key) ?? content;
+                area.oninput = () => _edits.set(key, area.value);
                 modal.querySelector('.jrnl-modal-close').onclick = close;
-                modal.querySelector('.jrnl-edit-cancel').onclick = close;
+                modal.querySelector('.jrnl-edit-cancel').onclick = () => { _edits.delete(key); close(); };
                 saveB.onclick = async () => {
                     saveB.disabled = true; status.textContent = '儲存中…';
                     try {
-                        if (!osDb.saveTavernSummary) throw new Error('OS_DB 不可用');
-                        await osDb.saveTavernSummary(story.chatId, {
-                            content: area.value,
-                            summaryCount: (rec && rec.summaryCount) ? rec.summaryCount : 1,
-                            lastId: (rec && rec.lastId != null) ? rec.lastId : null,
-                            title: (rec && rec.title) || '',
-                            bgCacheId: (rec && rec.bgCacheId) || '',
-                            storyId: (rec && rec.storyId) || '',
-                            rawChatId: (rec && rec.rawChatId) || '',
-                        });
+                        const value = area.value;
+                        area.readOnly = true;
+                        if (story.web) {
+                            const latest = (await osDb.getGrandSummaries(story.chatId)).at(-1);
+                            if (latest?.id !== rec?.id) throw new Error('已有新版總結，草稿已保留。請重新開啟核對。');
+                            await osDb.saveGrandSummary({ count: 1, coveredChapterIds: [], ...rec, storyId: story.chatId, content: value });
+                        } else {
+                            await osDb.saveTavernSummary(story.chatId, { summaryCount: 1, ...rec, content: value });
+                        }
+                        _edits.delete(key);
                         try { win.OS_SUMMARY_INJECT?.invalidate?.(story.chatId); } catch (e) {}
                         _sfx('book_stamp');   // 存檔完成＝書放回桌上
                         status.textContent = '已儲存 ✓';
                         setTimeout(close, 700);
-                    } catch (e) { status.textContent = '儲存失敗：' + (e.message || e); saveB.disabled = false; }
+                    } catch (e) { area.readOnly = false; status.textContent = '儲存失敗：' + (e.message || e); saveB.disabled = false; }
                 };
             } else {
                 modal.innerHTML = `
@@ -871,7 +962,16 @@
                         <div class="jrnl-modal-body"></div>
                     </div>`;
                 container.appendChild(modal);
-                modal.querySelector('.jrnl-modal-body').innerHTML = _renderMd(content);
+                if (resultCount) {
+                    modal.querySelector('.jrnl-modal-title').textContent = '大總結（第 ' + resultCount + ' 次） · ' + title;
+                    modal.querySelector('.jrnl-modal-body').innerHTML = win.VN_Summary._renderMarkdownTables(content);
+                } else modal.querySelector('.jrnl-modal-body').innerHTML = _renderMd(content);
+                if (!actions.edit.isConnected && !resultCount) {
+                    const foot = document.createElement('div');
+                    foot.className = 'jrnl-modal-foot jrnl-read-edit';
+                    foot.appendChild(actions.edit);
+                    modal.querySelector('.jrnl-modal-card').appendChild(foot);
+                }
                 modal.querySelector('.jrnl-modal-close').onclick = close;
             }
             modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
@@ -900,7 +1000,7 @@
                     <div class="jrnl-modal-body">
                         <div class="jrnl-wipe-note">不玩這段劇情了？這會把它綁定的資料全部刪掉，<b>無法復原</b>。別段劇情 / 別張卡不受影響。</div>
                         <div class="jrnl-wipe-list">將清除：大總結、AVS 狀態、向量記憶、頭像 / 立繪 / 場景插圖 / 背景圖、Ping / 電話 / Orbit、各 app 記憶、調查進度、成就、大廳記錄。<br>聊天室 ID：<b>${_escape(story.chatId || '')}</b></div>
-                        <div class="jrnl-wipe-note">※ 酒館聊天本身請自己在酒館刪；這裡只清奧瑞亞附加的資料。</div>
+                        <div class="jrnl-wipe-note">${story.web ? '這段故事的章節與歷次大總結也會一起清除。' : '只清除奧瑞亞附加的資料，酒館聊天原文會保留。'}</div>
                         <label class="jrnl-wipe-confirm"><input type="checkbox" class="jrnl-wipe-ack"><span>我了解這會永久刪除、無法復原</span></label>
                         <div class="jrnl-modal-foot">
                             <span class="jrnl-modal-status"></span>
@@ -921,20 +1021,30 @@
                 go.disabled = true; status.textContent = '清除中…';
                 try {
                     if (!osDb.deleteAllByChatId) throw new Error('OS_DB.deleteAllByChatId 不存在');
-                    let rec = {};
-                    try { rec = (await osDb.getTavernSummary(story.chatId)) || {}; } catch (e) {}
-                    let storyId = rec.storyId || '', rawChatId = rec.rawChatId || '';
-                    const curNorm = win.OS_STORY_TOOLS?.getChatId?.() || '';
-                    if (story.chatId === curNorm) {   // 正在開著的這段 → 補 context 的 storyId/raw
-                        if (!rawChatId) { try { rawChatId = String(win.SillyTavern?.getContext?.()?.chatId || ''); } catch (e) {} }
-                        if (!storyId) { try { storyId = (win.VN_Core && win.VN_Core._currentStoryId) || win.OS_AVS_ADAPTER?.getStoryId?.() || localStorage.getItem('vn_current_story_id') || ''; } catch (e) {} }
+                    const id = story.chatId;
+                    const rec = story.web ? null : await osDb.getTavernSummary(id);
+                    if (!modal.isConnected || selected !== story || !ack.checked) return;
+                    const raw = rec?.rawChatId || (!story.web && _current(story) && win.SillyTavern.getContext().chatId) || id;
+                    const storyId = story.web ? id : rec?.storyId || (_current(story) && win.OS_AVS_ADAPTER?.getStoryId()) || '';
+                    const report = await osDb.deleteAllByChatId(id, { storyId, vnWorld: raw, rawChatId: raw, exactId: !!story.web });
+                    const failed = Object.keys(report).filter(k => String(report[k]).startsWith('err:'));
+                    if (report.error || failed.length) throw new Error(report.error || '部分資料未清除：' + failed.join('、'));
+                    if (story.web) {
+                        const idx = JSON.parse(localStorage.getItem('vn_story_index') || '{}');
+                        if (idx[id]) {
+                            delete idx[id];
+                            win.AUI.lsSet('vn_story_index', JSON.stringify(idx), '故事清單');
+                        }
+                        if (_current(story)) win.VN_Core._setStoryId('', '');
                     }
-                    const report = await osDb.deleteAllByChatId(story.chatId, { storyId, vnWorld: rawChatId || story.chatId, rawChatId: rawChatId || story.chatId });
+                    _edits.delete(_key(story));
+                    win.OS_STORY_TOOLS.forgetDraft(id);
                     try { win.OS_SUMMARY_INJECT?.invalidate?.(story.chatId); } catch (e) {}
                     _sfx('paper_tear');   // 清空完成＝撕頁
                     console.log('[OS_JOURNAL] 🗑️ 清空', story.chatId, report);
                     allStories = allStories.filter(s => !((s.cardName || '') === (story.cardName || '') && (s.chatId || '') === (story.chatId || '')));
-                    activeKey = allStories[0] ? `${allStories[0].cardName}|||${allStories[0].chatId}` : null;
+                    activeKey = _key(allStories.find(_current) || allStories[0]);
+                    rootEl.classList.remove('show-detail-mobile');
                     status.textContent = '已清空';
                     setTimeout(() => { close(); _renderList(); }, 600);
                 } catch (e) { status.textContent = '清除失敗：' + (e.message || e); go.disabled = false; }
@@ -1188,7 +1298,7 @@
             const card = e.target.closest('.jrnl-card');
             if (!card) return;
             const key = card.dataset.key;
-            const apply = () => { activeKey = key; _renderList(); };
+            const apply = () => { activeKey = key; _renderList(); rightEl.scrollTop = 0; };
             if (key !== activeKey) {
                 _sfx('page_turn');   // 換故事線＝翻一頁
                 const cards = [...listEl.querySelectorAll('.jrnl-card')];

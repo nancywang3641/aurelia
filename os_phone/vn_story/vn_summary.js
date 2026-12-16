@@ -158,6 +158,8 @@
             }
 
             const storyId = localStorage.getItem('vn_current_story_id') || '';
+            if (!storyId || storyId === '__new_story__') { _say('目前沒有開啟故事。'); return; }
+            const current = () => storyId === localStorage.getItem('vn_current_story_id') && (!opts?.isCurrent || opts.isCurrent());
 
             // 收集章節內容
             let chapters = [];
@@ -169,11 +171,16 @@
                         : all.filter(ch => !ch.storyId);
                 } catch(e) { console.warn('[VN_Summary] 讀取章節失敗:', e); }
             }
+            if (!current()) return;
             if (!chapters.length) { _say('找不到劇情章節，請確認已儲存至少一章'); return; }
 
-            const prevList  = await this._getFromDB(storyId);
-            const count     = prevList.length + 1;
+            let prevList;
+            try { prevList = await win.OS_DB.getGrandSummaries(storyId); }
+            catch (e) { _say('讀取總結失敗，未變更內容。' + (e.message || e)); return; }
+            if (!current()) return;
             const latest    = prevList.length > 0 ? prevList[prevList.length - 1] : null;   // 上一版總結(最新一份)
+
+            const count = (Number(latest?.count) || prevList.length) + 1;
 
             // ── 滾動合併：只拿「上一版總結」+「上次之後的新章節」，合併成一份新的；舊版被取代、不再整包累加 ──
             const prevCovered = (latest && Array.isArray(latest.coveredChapterIds)) ? latest.coveredChapterIds : [];
@@ -184,6 +191,7 @@
             // 📱 手機聊天室裡還沒寫進故事的節（wx_summary.js）：一起寫進去，存檔後蓋章
             let _phone = { prompt: '', refs: [] };
             try { if (win.WX_SUMMARY?.collectForStory) _phone = await win.WX_SUMMARY.collectForStory(); } catch (e) { console.warn('[VN_Summary] 收手機聊天室記錄失敗（不影響總結）:', e); }
+            if (!current()) return;
             if (phoneOnly && !_phone.prompt) { _say('手機聊天室裡沒有還沒寫進故事的記錄。'); return; }
 
             const contentToSummarize = newChapters.map(ch => {
@@ -229,6 +237,7 @@
                     );
                 });
 
+                if (!current()) return;
                 // 🚨 品質閘門：空／被截斷／API 錯誤頁不准存 —— 這是滾動合併，一次壞生成會直接蓋掉
                 //   上一版好總結，而舊版是被取代掉的、救不回來。跟酒館用同一道閘門。
                 const _v = win.OS_STORY_TOOLS?.validateSummary?.(generated) || { ok: true };
@@ -240,11 +249,15 @@
                 }
                 await this._saveToDB(storyId, { count, content: generated, coveredChapterIds });
                 try { win.OS_SUMMARY_INJECT?.invalidate?.(storyId); } catch (e) {}   // 有注入快取的話讓它重抓
+                if (!current()) return;
                 // 📱 帶進去的手機聊天室節蓋章；再順便把各聊天室新的對話整理成節（背景，不擋）
                 try { if (_phone.refs.length && win.WX_SUMMARY?.markMerged) await win.WX_SUMMARY.markMerged(_phone.refs, count); } catch (e) {}
+                if (!current()) return;
                 try { if (win.WX_SUMMARY?.summarizeAll) win.WX_SUMMARY.summarizeAll({ reason: 'grand_summary' }); } catch (e) {}
                 try { document.getElementById('vn-ctx-popup')?.classList.remove('show'); } catch (e) {}   // 生完才收 CTX：生成中要留著給那顆鈕顯示進度
-                if (auto) { try { AUI.toast('已自動總結（第 ' + count + ' 次）'); } catch (e) {} } else this.showResult(generated, count);
+                if (auto) { try { AUI.toast('已自動總結（第 ' + count + ' 次）'); } catch (e) {} }
+                else if (opts?.onResult) opts.onResult(generated, count);
+                else this.showResult(generated, count);
                 // 🖼 大總結存好 → 角色表裡還沒頭像的補生（同酒館 _doSave 那條；sp_autoavatar_on 關掉就不補）
                 try { if (localStorage.getItem('sp_autoavatar_on') !== '0') win.OS_STORY_TOOLS?.fillMissingAvatars?.(generated); } catch (e) {}
             } catch(e) {
