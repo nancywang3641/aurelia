@@ -4,7 +4,7 @@
 //   跟 os_mock_packs.js 同一套：鍵只寫任務，同一件任務好幾種呼叫的，看送出去的 system／user 長什麼樣自己分流。
 //   每則回覆照那一通的解析器寫：
 //     world_gen：
-//       os_phone/map/map_core.js refreshEvents（[系統指令：情報網路掃描協議]）→ [Event|sceneId|type|title|D|desc|objective|reward] 正則，
+//       os_phone/map/map_core.js refreshEvents（[系統指令：情報網路掃描協議]）→ [Event|sceneId|type|title|D|desc|objective|reward|who|secret]／[Intel|sceneId|who|title|D|desc|objective|reward|secret] 拆格子，
 //         sceneId 從「可用設施列表」抓（對不上的事件會被丟掉）；開場一行 [Char|…] 給 _playToLobby
 //       os_phone/map/schedule_engine.js generateSchedules（[系統指令：動態角色排程生成]）→ extractJSON 要 { schedules: { 名字: { 時段: [分支] } } }，
 //         名字照【角色清單】、location_id 照【可選地點 location_id 清單】抓
@@ -66,8 +66,11 @@
         const n = Math.min(ids.length, 3 + (v % 2));
         for (let k = 0; k < n; k++) {
             const j = v + k;
-            out.push('[Event|' + ids[(v * 2 + k) % ids.length] + '|' + at(EV_TYPES, j) + '|' + at(EV_TITLE, j) + '|' + at(['D', 'C', 'B'], j) + '|' + at(EV_DESC, j) + '|' + at(EV_OBJ, j) + '|' + (800 + j * 350) + ']');
+            out.push('[Event|' + ids[(v * 2 + k) % ids.length] + '|' + at(EV_TYPES, j) + '|' + at(EV_TITLE, j) + '|' + at(['D', 'C', 'B'], j) + '|' + at(EV_DESC, j) + '|' + at(EV_OBJ, j) + '|' + at([60, 240, 900], j) + '|' + at(TEST_NAMES, j) + '|（測試）委託人沒說實話，東西其實是別人的。]');
         }
+        // 人物情報：名冊（「- 名字｜簡介」）有人就打聽第一個，放在沒用到的設施
+        const who = uniq(section(all(c), '人物名冊').split('\n').map(l => g1(l, /^\s*-\s*([^｜|\s]{1,20})\s*[｜|]/)));
+        if (who.length && ids.length > n) out.push('[Intel|' + ids[(v * 2 + n) % ids.length] + '|' + who[v % who.length] + '|（測試）' + who[v % who.length] + '的舊帳|C|（測試回覆）常跟他一起的人知道點什麼。|他最近在躲誰|0|（測試）他欠了一筆舊債，債主上週回城了。]');
         return out.join('\n');
     }
     // ② 角色排程

@@ -3781,6 +3781,20 @@
                 return;
             }
 
+            // 👤 地圖人物情報收尾：[Intel|單號|對象|打聽到的事]。不當台詞播；地圖帳上有這張就跳「情報到手」卡，點掉才接著播。
+            //    記帳在章節送到時就做了（地圖掃正文），這裡只負責播到那一刻跳卡，每張只跳一次。
+            if (/^\[\s*Intel\s*\|/i.test(line)) {
+                const f = line.replace(/^\[\s*Intel\s*\|/i, '').replace(/\]\s*$/, '').split('|').map(x => x.trim());
+                const M = window.AUREALIS_MAP || (window.parent && window.parent.AUREALIS_MAP);
+                let went = false;
+                const go = () => { if (!went) { went = true; this.next(); } };
+                if (!M || !M.intelFromStory || !/^evt_/.test(f[0] || '')) { go(); return; }
+                this.addLog('打聽到', (f[1] || '') + (f[2] ? '　' + f[2] : ''));
+                Promise.resolve(M.intelFromStory({ txnId: f[0], who: f[1] || '', fact: f.slice(2).join('|') }, go))
+                    .then(shown => { if (!shown) go(); }, go);
+                return;
+            }
+
             // 💳 掃碼付款（內建固定樣式）：[QrPay|out／in／other|對方|金額|買了什麼|單號]
             //    第一格講方向，名字那格只寫「對方」，主角的名字從頭到尾不出現——以前靠比對主角名字判斷錢往哪走，
             //    AI 繁簡亂寫就判反。這裡只負責畫那張卡；錢由聊天 app 跑團同步掃整本正文那一層算（重播不會重扣）。

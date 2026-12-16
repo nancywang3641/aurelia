@@ -577,6 +577,22 @@
 .am-mlog-amt.am-mlog-run { color: #888; display: inline-flex; align-items: center; gap: 8px; }
 .am-mlog-drop { font: inherit; font-size: 11px; color: #bbb; background: transparent; border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 1px 9px; cursor: pointer; }
 .am-mlog-drop:hover { color: #fff; border-color: rgba(212,175,55,.6); }
+/* 👤 人物情報：卡上的標籤改金色、打聽對象一行；情報到手卡；情報簿（照人分組，清單在框裡自己捲） */
+.am-mission-tag.am-mission-tag-person { background: #D4AF37; color: #1a1408; }
+.am-mission-who { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; font-size: 13px; color: #ffd76a; }
+.am-intel-fact { margin: 4px 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.65; color: #f2ead8; text-align: left; background: rgba(212,175,55,.08); border-left: 2px solid #D4AF37; border-radius: 4px; word-break: break-word; }
+.am-intel-note { font-size: 11px; color: #9c9483; }
+.am-ib-card { width: min(420px, 92vw); }
+.am-ib-list { gap: 12px; min-height: 0; }
+.am-ib-who { background: rgba(20,20,20,.6); border: 1px solid #333; border-radius: 8px; padding: 10px 12px; }
+.am-ib-name { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: #D4AF37; margin-bottom: 6px; }
+.am-ib-fact { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.6; color: #e8e2d4; padding-top: 6px; }
+.am-ib-fact > span { flex: 1; min-width: 0; word-break: break-word; }
+.am-ib-fact.am-ib-run { color: #8f8a7e; font-style: italic; }
+.am-ib-src { font-size: 11px; color: #7d786c; padding-bottom: 4px; border-bottom: 1px dashed rgba(255,255,255,.08); }
+.am-ib-who .am-ib-src:last-child { border-bottom: 0; }
+.am-ib-del { flex-shrink: 0; min-width: 28px; min-height: 28px; font: inherit; font-size: 14px; color: #777; background: transparent; border: 0; cursor: pointer; }
+.am-ib-del:hover { color: #ff6b5e; }
 
 /* ═══════════════════════════════════════════════════════════════
    視差底（css/aurelia_pxbase.css＋core/aurelia_pxbase.js）：外框、頂列、窗底狀態列、網格跟大廳工具窗同一套骨架
@@ -622,6 +638,11 @@
     .am-head-ttl .pxb-ttl { padding-left: 13px; }
     .am-head-ttl .pxb-ttl b { font-size: 15px; letter-spacing: .03em; }
     .am-head-ttl .pxb-ttl small i { display: none; }
+}
+/* 很窄（320 那種）：頂列六顆加返回放不下，鈕縮成 36 見方、間距收小，不擠出畫面 */
+@container (max-width: 380px) {
+    .am-container.am-pxb .am-head-acts { gap: 3px; }
+    .am-container.am-pxb .am-head-acts .am-hbtn.pxb-btn, .am-container.am-pxb .am-hback.pxb-btn.is-ic { width: 36px; min-height: 36px; height: 36px; }
 }
 .am-container.am-pxb .am-hback.pxb-btn { flex: 0 0 auto; }
 @media (max-width: 760px) {

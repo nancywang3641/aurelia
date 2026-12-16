@@ -399,6 +399,32 @@ ${known.length ? '已經記過的（別重複）：\n' + known.join('\n') + '\n'
     // 組注入文字（兩版共用的唯一真相）：recentText＝最近正文＋這次輸入，用來判斷哪些角色本輪相關。
     //   酒館端由 injectDossiers 包成 injectPrompts；PWA 端由 _buildStandaloneContext 當
     //   npc_dossier 那一格 push 進 messages（PWA 沒有 injectPrompts，這層才要拆出來）。
+    // 地圖情報員挑「人物情報」的對象用：這段故事（世界門只算這裡）有檔案的人，最近登場的在前；不含主角
+    async function roster(limit) {
+        try {
+            if (!_isOn()) return [];
+            const chatId = _getChatId();
+            if (!chatId || !win.OS_DB?.getStateData) return [];
+            const data = await win.OS_DB.getStateData(chatId);
+            const dossiers = data?.npcDossiers;
+            if (!dossiers || !Object.keys(dossiers).length) return [];
+            const chars = data?.npcLedger?.chars || {};
+            const sc = await _scope();
+            const pick = new Map();
+            Object.keys(dossiers).forEach(k => {
+                if (!_belongs(k, dossiers[k], sc)) return;
+                const b = _baseOf(k);
+                if (!pick.has(b) || _placeOfKey(k) !== null) pick.set(b, k);
+            });
+            const me = _userName();
+            return Array.from(pick.keys())
+                .filter(n => n && n !== me)
+                .sort((a, b) => (chars[b]?.lastAt || 0) - (chars[a]?.lastAt || 0))
+                .slice(0, Math.max(1, limit || 12))
+                .map(n => ({ name: n, hook: dossiers[pick.get(n)].hook || '' }));
+        } catch (e) { return []; }
+    }
+
     async function buildBlock(recentText) {
         try {
             if (!_isOn()) return '';
@@ -434,7 +460,10 @@ ${known.length ? '已經記過的（別重複）：\n' + known.join('\n') + '\n'
                 `<人物名冊 規則="本故事登場過的人物索引·唯讀·嚴禁複述">\n以下人物在本故事登場過、有既定人設與往事。劇情再次提到或主角尋訪他們（含用暱稱、身分代稱間接提到）時，必須沿用名冊與其檔案，嚴禁當成初次見面的新角色、嚴禁另編一個同名新人。\n${rosterLines}\n</人物名冊>`
             ];
             if (mentioned.length) {
-                const fileLines = mentioned.map(n => `【${n}】${dossiers[pick.get(n)].file}`).join('\n');
+                // 👤 地圖人物情報：主角打聽到的事接在那個人的檔案後面（另存在地圖那邊，副模型改寫檔案時不會被洗掉）
+                let intel = {};
+                try { const M = win.AUREALIS_MAP || window.AUREALIS_MAP; if (M && typeof M.intelOf === 'function') intel = (await M.intelOf(mentioned)) || {}; } catch (e) {}
+                const fileLines = mentioned.map(n => `【${n}】${dossiers[pick.get(n)].file}` + ((intel[n] || []).length ? `\n　主角打聽到：${intel[n].slice(-4).join('；')}` : '')).join('\n');
                 parts.push(`<人物檔案 規則="本輪相關人物的長期檔案·權威·寫作不得矛盾">\n${fileLines}\n</人物檔案>`);
             }
 
@@ -580,7 +609,7 @@ ${known.length ? '已經記過的（別重複）：\n' + known.join('\n') + '\n'
     });
 
     win.OS_NPC_DOSSIER = {
-        prepare, commit, injectDossiers, reconcile, buildBlock,
+        prepare, commit, injectDossiers, reconcile, buildBlock, roster,
         preparePasts, commitPasts,
         // 往事線索（記憶迴廊用）：{ 名字: [{ t, at }] }；chatId 不給＝現在這個故事
         pastsOf: async (chatId) => {

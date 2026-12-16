@@ -25,16 +25,6 @@
     // 拆掉、改名的地點（舊存檔裡的 sceneId）換成現在的（map_data 的 LEGACY）
     const _legacy = id => { const A = win.AUREALIS_DATA || window.AUREALIS_DATA; return id && A && A.legacyScene ? A.legacyScene(id) : id; };
 
-    // === 0. 任務模板庫 (AI 演出的劇本種子) ===
-    const MISSION_TEMPLATES = [
-        { type: 'delivery', title: '危險快遞', difficulty: 'D', baseReward: 1000, desc: '幫忙運送一個不該被看見的手提箱。', objective: '將物品安全送達指定地點，中途可能遭遇攔截。' },
-        { type: 'combat', title: '街頭清理', difficulty: 'C', baseReward: 2500, desc: '一群賽博瘋子正在騷擾商鋪，需要有人去「講道理」。', objective: '擊退或威嚇敵對目標，確保區域安全。' },
-        { type: 'investigate', title: '失蹤數據', difficulty: 'B', baseReward: 4000, desc: '某公司的硬碟在轉運站遺失了，裡面有重要情報。', objective: '蒐集線索，找出小偷並奪回數據。' },
-        { type: 'negotiate', title: '債務糾紛', difficulty: 'C', baseReward: 1500, desc: '有人欠了黑幫一筆錢，需要中間人去協調（或討債）。', objective: '說服目標還錢，或達成雙方都能接受的協議。' },
-        { type: 'escort', title: 'VIP護送', difficulty: 'A', baseReward: 8000, desc: '一位重要人物需要通過危險區域，不能受傷。', objective: '保護目標直到抵達安全屋。' },
-        { type: 'hack', title: '節點入侵', difficulty: 'B', baseReward: 5000, desc: '需要駭入區域伺服器刪除一條紀錄。', objective: '潛入或遠端駭入，並在反制系統啟動前撤離。' }
-    ];
-
     // === 1. 樣式定義 (新增紅點與任務卡) ===
 
 
@@ -256,212 +246,159 @@
             console.log('[Map] ⚠️ 事件生成已在進行中，跳過');
             return;
         }
-        
+
         const now = Date.now();
         // 如果距離上次刷新不到 10 分鐘，且非強制，則不刷新
         if (!force && (now - STATE.lastRefreshTime < 600000) && Object.keys(STATE.activeEvents).length > 0) {
-            return; 
+            return;
         }
 
-        console.log('[Map] 🔍 正在聯繫情報網絡，生成隨機事件...');
-        
+        console.log('[Map] 🔍 正在聯繫情報網絡...');
         if (force && AUI.toastr) AUI.toastr.info('正在聯繫情報網絡...', 'System');
 
-        STATE.isGeneratingEvents = true; // 設置標誌
-        STATE.eventResponseProcessed = false; // 重置響應處理標誌
-        STATE.activeEvents = {}; // 清空舊事件
+        STATE.isGeneratingEvents = true;
+        STATE.eventResponseProcessed = false;
+        STATE.activeEvents = {};
         STATE.lastRefreshTime = now;
 
         const zoneIds = WORLD() ? WORLD().getZoneIds() : [];
 
-        // 🔥 構建設施列表給 AI 選擇
-        let facilityList = [];
+        // 構建設施列表給 AI 選擇
+        const facilityList = [];
         zoneIds.forEach(zId => {
             const zone = WORLD().getZone(zId);
             Object.keys(zone.facilities).forEach(facKey => {
                 const fac = zone.facilities[facKey];
-                const sceneId = fac.sceneId || `${zId}_${facKey}`;
-                facilityList.push({
-                    sceneId: sceneId,
-                    zone: `${zId}區`,
-                    name: fac.name
-                });
+                facilityList.push({ sceneId: fac.sceneId || `${zId}_${facKey}`, zone: `${zId}區`, name: fac.name });
             });
         });
-        
-        // 將設施列表格式化為文字
         const facilityText = facilityList.map(f => `- ${f.sceneId} (${f.zone} ${f.name})`).join('\n');
 
-        // 🔥 構建 AI 提示詞 (Hybrid Tag Protocol)
+        // 👤 人物情報的對象只從 NPC 檔案名冊挑（這段故事真的出場過、有檔案的人），正在打聽的人不再出
+        let rosterText = '';
+        try {
+            const R = win.OS_NPC_DOSSIER;
+            const roster = (R && typeof R.roster === 'function') ? await R.roster(12) : [];
+            const busy = new Set((await _missionLoad()).filter(r => r.kind === 'person' && r.status === 'running').map(r => _zkM(r.who)));
+            const pick = (roster || []).filter(p => p && p.name && !busy.has(_zkM(p.name)));
+            if (pick.length) rosterText = pick.map(p => `- ${p.name}｜${p.hook || '（沒有簡介）'}`).join('\n');
+        } catch (e) {}
+
+        // 兩種卡共用的規矩：每張都要有藏著的事、牽扯到人；不出沒事發生的打雜；報酬照這個世界的物價給，不隨手給大數字
         const prompt = `[系統指令：情報網路掃描協議]
-你是本世界的情報仲介（身分名稱依世界觀自定：現代=線人／武俠=茶館說書人／奇幻=公會職員…）。請為以下設施生成 3-5 個隨機事件/委託。
-🌏 事件內容與用詞一律貼合上文 [World Info] 的世界觀時代與文化，禁止預設賽博/科幻用語。
+你是本世界的情報仲介（身分名稱依世界觀自定：現代=線人／武俠=茶館說書人／奇幻=公會職員…）。請為以下設施生成 3-5 張情報卡，每張放在不同設施。
+🌏 內容與用詞一律貼合上文 [World Info] 的世界觀時代與文化，禁止預設賽博/科幻用語。
 
 **可用設施列表：**
 ${facilityText}
+${rosterText ? `
+**人物名冊（本故事出場過的人）：**
+${rosterText}
+` : ''}
+【兩種卡】
+A. 人物情報：打聽名冊裡某一個人的事——他的過去、弱點、在找什麼、跟誰有過節、藏著什麼。${rosterText ? '至少出 1 張、最多 2 張，同一個人只出一張，對象一字不差照抄名冊上的名字。' : '名冊是空的，這次不出人物情報。'}
+B. 委託：有人付錢請主角辦事（type 可以是 delivery, combat, investigate, negotiate, escort, rescue, theft, sabotage, surveillance 等，hack 之類只給科技世界用）。
 
-事件類型可以是：delivery, combat, investigate, negotiate, escort, hack, rescue, theft, sabotage, surveillance 等。請根據設施的性質與世界觀選擇合理的事件類型（hack 之類只給科技世界用）。
+【每一張都要】
+1. 牽扯到誰：委託人、要對付的人或途中會撞見的人之一。名冊上有合適的就從名冊挑，沒有才寫一個新名字。
+2. 藏著的事：表面底下真正在發生的事，玩家看不到、只給之後寫劇情的人看。它要能讓劇情轉向、逼主角做選擇。例：要守的貨其實是偷來的、原主今晚會找上門；委託人在說謊；被打聽的人早就知道有人在查他。
+3. 不要出沒事發生的打雜：單純站崗、送東西、打掃、排隊、搬貨、跑腿，除非藏著的事會讓它出事。
+
+【危險度和報酬】
+難度那格寫危險度（D/C/B/A/S），看主角會付出什麼代價，不看路遠或累不累：
+D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上；A 可能重傷、被抓或惹上大勢力；S 可能沒命。
+報酬跟著危險度走，用這個世界的貨幣、照世界觀的物價算：D 普通人一天的工錢以內，C 幾天，B 一兩週，A 一兩個月，S 才給大錢。危險度低的不准給大數字。
+人物情報打聽到的東西就是收穫，報酬寫 0；真的有人出錢請主角去查才寫數字，一樣跟著危險度。
 
 【輸出規則：絕對禁止使用 JSON】
-1. 導覽員對話：請使用標準對話標籤開場。
-   格式：[Char|情報員|表情|「對話內容，為用戶介紹這些情報」]
-2. 數據標籤：嚴格使用以下單行標籤格式輸出事件，每個事件一行。
-   格式：[Event|sceneId|type|title|difficulty(D/C/B/A/S)|desc|objective|baseReward(整數)]
+1. 開場一句：[Char|情報員|表情|「對話內容，為用戶介紹這些情報」]
+2. 每張卡一行，格子裡不要再出現 | 或 ]：
+   人物情報：[Intel|sceneId|對象名字|標題|危險度(D/C/B/A/S)|表面說明（主角要從哪裡下手打聽）|想打聽的事|報酬(整數)|藏著的事]
+   委託：[Event|sceneId|type|標題|危險度(D/C/B/A/S)|表面說明|目標|報酬(整數)|牽扯到誰|藏著的事]
 
 【標籤範例】
-[Char|情報經紀人|smirk|「看來今天街頭有點熱鬧，我幫你過濾了幾個值得跑一趟的委託。」]
-[Event|B_Night_Market|combat|夜市騷亂平息|C|夜市核心區出現了一群醉酒鬧事者，商販需要協助。|驅散暴徒|2500]`;
+[Char|情報經紀人|smirk|「今天有兩件事值得你跑一趟，還有個人，最近有人在打聽他。」]
+[Intel|B_Night_Market|林老闆|林老闆的舊帳|C|夜市收攤後，林老闆總會一個人去河堤，常跟他喝酒的攤販知道點什麼。|林老闆每晚去河堤做什麼|0|他在等一個二十年前欠他命的人，那人上週回城了。]
+[Event|B_Night_Market|negotiate|攤位租約|C|夜市管理會要收回三個攤位，攤主想找人去談。|讓管理會撤回收回令|180|夜市管理會的副會長|副會長收了開發商的錢，攤主裡有一個人是他安插的。]`;
 
         try {
-            // 🔥 使用 OS_API 調用 AI
             const messages = await win.OS_API.buildContext(prompt, 'map_event_gen');
-            
+
             const _evtCall = win.OS_API.chat(messages, win.OS_SETTINGS.getConfig(), null, (responseText) => {
                 // 🔒 防止重複處理（流式響應會多次調用回調）
-                if (STATE.eventResponseProcessed) {
-                    return;
-                }
-                
-                console.log('[Map] 📡 收到 AI 響應:', responseText.substring(0, 100) + '...');
-                
-                let events = [];
-                let cleanText = responseText;
+                if (STATE.eventResponseProcessed) return;
+                console.log('[Map] 📡 收到 AI 響應:', String(responseText || '').substring(0, 100) + '...');
 
-                try {
-                    // 解析 [Event] 標籤
-                    const regex = /\[Event\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^|]+)\|([^\]]+)\]/g;
-                    let match;
-                    while ((match = regex.exec(responseText)) !== null) {
-                        events.push({
-                            sceneId: match[1].trim(),
-                            type: match[2].trim(),
-                            title: match[3].trim(),
-                            difficulty: match[4].trim(),
-                            desc: match[5].trim(),
-                            objective: match[6].trim(),
-                            baseReward: parseInt(match[7].trim()) || 1000
-                        });
-                        cleanText = cleanText.replace(match[0], '');
+                const events = [];
+                let cleanText = String(responseText || '');
+                // [Intel|…]／[Event|…]：整段拆格子（舊格式的 [Event] 只有 7 格，後兩格缺就空著）
+                const re = /\[\s*(Intel|Event)\s*\|([^\]]*)\]/gi;
+                let m;
+                while ((m = re.exec(String(responseText || ''))) !== null) {
+                    const f = m[2].split('|').map(x => x.trim());
+                    if (/^intel$/i.test(m[1])) {
+                        if (f.length < 7 || !f[1]) continue;
+                        events.push({ kind: 'person', sceneId: f[0], who: f[1], type: 'intel', title: f[2], difficulty: f[3], desc: f[4], objective: f[5], baseReward: parseInt(f[6], 10) || 0, secret: f[7] || '' });
+                    } else {
+                        if (f.length < 7) continue;
+                        events.push({ kind: 'job', sceneId: f[0], type: f[1], title: f[2], difficulty: f[3], desc: f[4], objective: f[5], baseReward: parseInt(f[6], 10) || 0, who: f[7] || '', secret: f[8] || '' });
                     }
-                } catch (e) {
-                    console.log('[Map] ⏳ 等待完整響應或解析失敗...', e.message);
-                    return;
+                    cleanText = cleanText.replace(m[0], '');
                 }
 
-                // 🔒 標記為已處理（防止重複）
                 STATE.eventResponseProcessed = true;
+                _playToLobby(cleanText.trim());
 
-                cleanText = cleanText.trim();
-                // 🔥 調用大廳介面播放敘事
-                _playToLobby(cleanText);
-
-                // 🔥 如果 AI 生成失敗，使用後備模板
-                if (events.length === 0) {
-                    console.warn('[Map] ⚠️ AI 生成事件失敗，使用後備模板');
-                    events = generateFallbackEvents(zoneIds);
+                // 沒解析到任何一張就照實說，不拿固定範本湊（範本全是沒事發生的打雜）
+                if (!events.length) {
+                    console.warn('[Map] ⚠️ 這次沒解析到情報卡');
+                    if (force && AUI.toastr) AUI.toastr.info('情報員這次沒帶回能用的情報，晚點再問一次', 'System');
                 }
 
-                // 🔥 將事件根據 sceneId 精確分配到設施
+                // 將事件根據 sceneId 精確分配到設施
                 events.forEach((event, i) => {
                     const sceneId = _legacy(event.sceneId);
                     if (!sceneId) return;
-                    
-                    let foundZone = null;
-                    let foundFacKey = null;
-                    let foundFac = null;
-                    
+                    let foundZone = null, foundFacKey = null, foundFac = null;
                     for (const zId of zoneIds) {
                         const zone = WORLD().getZone(zId);
                         for (const facKey of Object.keys(zone.facilities)) {
                             const fac = zone.facilities[facKey];
-                            if (fac.sceneId === sceneId || `${zId}_${facKey}` === sceneId) {
-                                foundZone = zId;
-                                foundFacKey = facKey;
-                                foundFac = fac;
-                                break;
-                            }
+                            if (fac.sceneId === sceneId || `${zId}_${facKey}` === sceneId) { foundZone = zId; foundFacKey = facKey; foundFac = fac; break; }
                         }
                         if (foundFac) break;
                     }
-                    
                     if (!foundFac) return;
-                    
-                    const eventId = `${foundZone}_${foundFacKey}`;
-                    STATE.activeEvents[eventId] = {
+                    STATE.activeEvents[`${foundZone}_${foundFacKey}`] = {
                         id: `evt_${Date.now()}_${i}`,
+                        kind: event.kind,
                         zoneId: foundZone,
                         facKey: foundFacKey,
                         facName: foundFac.name,
                         sceneId: sceneId,
-                        type: event.type || 'delivery',
-                        title: event.title || '未命名任務',
+                        type: event.type || (event.kind === 'person' ? 'intel' : 'delivery'),
+                        title: event.title || '未命名情報',
                         difficulty: event.difficulty || 'C',
-                        desc: event.desc || '任務描述缺失',
-                        objective: event.objective || '達成目標',
-                        money: event.baseReward || 1000
+                        desc: event.desc || '',
+                        objective: event.objective || '',
+                        money: Math.max(0, event.baseReward || 0),
+                        who: event.who || '',
+                        secret: event.secret || ''
                     };
                 });
 
-                // 重新渲染介面
                 if (STATE.container) {
                     if (STATE.view === 'home') renderHome();
                     else if (STATE.view === 'zone') enterZone(STATE.currentZoneId);
                 }
-
-                if (force && AUI.toastr) {
-                    AUI.toastr.success(`已生成 ${events.length} 個新事件`, 'System');
-                }
-                
-                console.log('[Map] ✅ 事件生成完成:', Object.keys(STATE.activeEvents).length, '個');
-                STATE.isGeneratingEvents = false; // 重置標誌
+                if (force && AUI.toastr && Object.keys(STATE.activeEvents).length) AUI.toastr.success(`情報員帶回 ${Object.keys(STATE.activeEvents).length} 張情報`, 'System');
+                console.log('[Map] ✅ 事件生成完成:', Object.keys(STATE.activeEvents).length, '張');
+                STATE.isGeneratingEvents = false;
             }, (error) => {
                 console.error('[Map] ❌ API 調用失敗:', error);
                 if (force && AUI.toastr) AUI.toastr.error('情報網絡連接失敗', 'System');
-                STATE.isGeneratingEvents = false; // 重置標誌
-                STATE.eventResponseProcessed = false; // 重置響應處理標誌
-                
-                // 失敗時使用後備模板
-                const events = generateFallbackEvents(zoneIds);
-                events.forEach((event, i) => {
-                    const sceneId = _legacy(event.sceneId);
-                    if (!sceneId) return;
-                    
-                    let foundZone = null;
-                    let foundFacKey = null;
-                    let foundFac = null;
-                    
-                    for (const zId of zoneIds) {
-                        const zone = WORLD().getZone(zId);
-                        for (const facKey of Object.keys(zone.facilities)) {
-                            const fac = zone.facilities[facKey];
-                            if (fac.sceneId === sceneId || `${zId}_${facKey}` === sceneId) {
-                                foundZone = zId;
-                                foundFacKey = facKey;
-                                foundFac = fac;
-                                break;
-                            }
-                        }
-                        if (foundFac) break;
-                    }
-                    
-                    if (!foundFac) return;
-                    
-                    const eventId = `${foundZone}_${foundFacKey}`;
-                    STATE.activeEvents[eventId] = {
-                        id: `evt_${Date.now()}_${i}`,
-                        zoneId: foundZone,
-                        facKey: foundFacKey,
-                        facName: foundFac.name,
-                        sceneId: sceneId,
-                        type: event.type,
-                        title: event.title,
-                        difficulty: event.difficulty,
-                        desc: event.desc,
-                        objective: event.objective,
-                        money: event.baseReward
-                    };
-                });
-                
+                STATE.isGeneratingEvents = false;
+                STATE.eventResponseProcessed = false;
                 if (STATE.container) {
                     if (STATE.view === 'home') renderHome();
                     else if (STATE.view === 'zone') enterZone(STATE.currentZoneId);
@@ -486,37 +423,6 @@ ${facilityText}
             STATE.isGeneratingEvents = false;
             STATE.eventResponseProcessed = false;
         }
-    }
-
-    // 🔥 後備事件生成（當 AI 失敗時使用）
-    function generateFallbackEvents(zoneIds) {
-        const events = [];
-        zoneIds.forEach(zId => {
-            const zone = WORLD().getZone(zId);
-            const facilities = Object.keys(zone.facilities);
-            
-            // 每個區域 30% 機率生成 1-2 個事件
-            if (Math.random() > 0.3) {
-                const eventCount = Math.floor(Math.random() * 2) + 1;
-                for (let i = 0; i < eventCount; i++) {
-                    const template = MISSION_TEMPLATES[Math.floor(Math.random() * MISSION_TEMPLATES.length)];
-                    const reward = Math.floor(template.baseReward * (0.8 + Math.random() * 0.4));
-                    const facKey = facilities[Math.floor(Math.random() * facilities.length)];
-                    const fac = zone.facilities[facKey];
-                    
-                    events.push({
-                        sceneId: fac.sceneId || `${zId}_${facKey}`,
-                        type: template.type,
-                        title: template.title,
-                        difficulty: template.difficulty,
-                        desc: template.desc,
-                        objective: template.objective,
-                        baseReward: reward
-                    });
-                }
-            }
-        });
-        return events;
     }
 
     function getHomeBackground() {
@@ -697,6 +603,7 @@ ${facilityText}
                         <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.showWorldManager()" title="多世界管理" aria-label="多世界管理"><i class="fa-solid fa-globe"></i><span>世界</span></button>
                         <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.generateSchedules()" title="生成/重生角色排程" aria-label="排程"><i class="fa-solid fa-clipboard-list"></i><span>排程</span></button>
                         <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.refreshEvents()" title="刷新情報" aria-label="情報"><i class="fa-solid fa-satellite-dish"></i><span>情報</span></button>
+                        <button type="button" class="am-hbtn pxb-btn" onclick="window.AUREALIS_MAP.showIntelBook()" title="打聽到的人物情報" aria-label="情報簿"><i class="fa-solid fa-address-book"></i><span>情報簿</span></button>
                         <button type="button" class="am-hbtn pxb-btn is-danger" onclick="window.AUREALIS_MAP.clearAllData()" title="清除這個世界的地圖資料" aria-label="清除"><i class="fa-solid fa-trash-can"></i><span>清除</span></button>
                     </div>
                 </div>
@@ -1873,15 +1780,17 @@ ${facilityText}
         missionCard.classList.remove('am-mission-card-log');
         if (event) {
             missionCard.classList.add('active');
+            const cb = _evBits(event);
             missionCard.innerHTML = `
                 <div class="am-mission-header">
-                    <div class="am-mission-tag">MISSION / ${_h(event.type.toUpperCase())}</div>
-                    <div style="font-size:12px; color:#aaa;">難度: ${_h(event.difficulty)}</div>
+                    <div class="am-mission-tag${cb.person ? ' am-mission-tag-person' : ''}">${cb.tag}</div>
+                    <div style="font-size:12px; color:#aaa;">危險度: ${_h(event.difficulty)}</div>
                 </div>
                 <div class="am-mission-title">${_h(event.title)}</div>
-                <div class="am-mission-body">${_h(event.desc)}<br><br><b>目標：</b>${_h(event.objective)}</div>
-                <div class="am-mission-reward">報酬: $${_h(event.money)}</div>
-                <button class="am-accept-btn" onclick="window.AUREALIS_MAP.acceptMission('${_js(eventKey)}')"><i class="fa-solid fa-bolt"></i> 接取委託</button>
+                ${cb.who}
+                <div class="am-mission-body">${_h(event.desc)}<br><br><b>${cb.goal}：</b>${_h(event.objective)}</div>
+                <div class="am-mission-reward">${cb.reward}</div>
+                <button class="am-accept-btn" onclick="window.AUREALIS_MAP.acceptMission('${_js(eventKey)}')"><i class="fa-solid ${cb.person ? 'fa-user-secret' : 'fa-bolt'}"></i> ${cb.btn}</button>
             `;
         } else {
             missionCard.classList.remove('active');
@@ -2078,6 +1987,20 @@ ${facilityText}
     }
 
     // 🔥 接取任務：顯示確認對話框
+    // 情報卡上看得到的字：人物情報和委託兩種。藏著的事（secret）只送劇情，畫面上不出現。
+    function _evBits(ev) {
+        const person = ev && ev.kind === 'person';
+        const money = Number(ev && ev.money) || 0;
+        return {
+            person,
+            tag: person ? '人物情報' : 'MISSION / ' + _h(String((ev && ev.type) || '').toUpperCase()),
+            who: person && ev.who ? `<div class="am-mission-who"><i class="fa-solid fa-user"></i> 打聽對象：${_h(ev.who)}</div>` : '',
+            goal: person ? '想打聽' : '目標',
+            reward: money > 0 ? '報酬: $' + _h(money) : (person ? '收穫：打聽到的事會記在這個人身上' : '沒有報酬'),
+            btn: person ? '去打聽' : '接取委託'
+        };
+    }
+
     function acceptMission(eventKey) {
         console.log('[Map] 🔍 acceptMission 被調用, eventKey =', eventKey);
         const event = STATE.activeEvents[eventKey];
@@ -2095,6 +2018,7 @@ ${facilityText}
     function showMissionConfirmDialog(event) {
         const modal = document.getElementById('am-mission-confirm-modal');
         const currentMode = STATE.selectedMode || 'vn';
+        const cb = _evBits(event);
         
         // 點擊外部關閉
         modal.onclick = (e) => {
@@ -2106,13 +2030,14 @@ ${facilityText}
         modal.innerHTML = `
             <div class="am-modal-card" onclick="event.stopPropagation()">
                 <div class="am-modal-content">
-                    <h3 style="margin: 0 0 10px 0; color: #D4AF37;">接取委託</h3>
+                    <h3 style="margin: 0 0 10px 0; color: #D4AF37;">${cb.btn}</h3>
                     <div style="margin-bottom: 15px;">
-                        <div style="font-size: 14px; color: #aaa; margin-bottom: 5px;">${_h(event.type.toUpperCase())} / 難度: ${_h(event.difficulty)}</div>
+                        <div style="font-size: 14px; color: #aaa; margin-bottom: 5px;">${cb.tag} / 危險度: ${_h(event.difficulty)}</div>
                         <div style="font-size: 18px; font-weight: bold; margin-bottom: 8px;">${_h(event.title)}</div>
+                        ${cb.who}
                         <div style="font-size: 12px; color: #888; line-height: 1.5;">${_h(event.desc)}</div>
-                        <div style="font-size: 12px; color: #D4AF37; margin-top: 10px;"><b>目標：</b>${_h(event.objective)}</div>
-                        <div style="font-size: 12px; color: #D4AF37; margin-top: 5px;"><b>報酬：</b>$${_h(event.money)}</div>
+                        <div style="font-size: 12px; color: #D4AF37; margin-top: 10px;"><b>${cb.goal}：</b>${_h(event.objective)}</div>
+                        <div style="font-size: 12px; color: #D4AF37; margin-top: 5px;">${cb.reward}</div>
                     </div>
                     
                     <div class="am-mode-selector">
@@ -2149,6 +2074,41 @@ ${facilityText}
         STATE.pendingEventKey = null;
     }
 
+    // 接情報時送給劇情的那一段。開場交代、藏著的事晚一點翻出來、收尾寫哪一行，兩種卡共用前兩條。
+    //   🚨 收尾格式只在這段和 missionReminderText 教；單號照抄 evt_…，播放器和掃描都靠它認是哪一張。
+    function _missionStartText(ev, modeText, plansLine) {
+        const person = ev.kind === 'person';
+        const money = Number(ev.money) || 0;
+        const head = [
+            '[System Command: Start RPG Mission]',
+            '**任務類型**: ' + (person ? '人物情報（打聽一個人的事）' : ev.type),
+            '**任務名稱**: ' + ev.title,
+            person ? '**打聽對象**: ' + ev.who + '（本故事出場過的人，照他既有的人設和往事寫，不要當成新角色）' : '',
+            '**地點**: ' + ev.zoneId + '區 - ' + ev.facName,
+            '**表面說明**: ' + ev.desc,
+            '**' + (person ? '想打聽的事' : '主要目標') + '**: ' + ev.objective,
+            '**危險度**: ' + ev.difficulty,
+            (!person && ev.who) ? '**牽扯到的人**: ' + ev.who : '',
+            ev.secret ? '**藏著的事（只給你看，開場不要說破）**: ' + ev.secret : '',
+            money > 0 ? '**預期報酬**: $' + money : '',
+            '**模式**: ' + modeText
+        ].filter(Boolean).join('\n');
+        const steps = [
+            '1. 先執行開場白，並慢慢展開，最多十章內收尾(短篇)。\n   這是一份新接的' + (person ? '情報' : '委託') + '，跟主角前面辦過的事是分開的，不要寫成上一件事的下一段。開場先交代主角是怎麼接到它的（透過什麼管道、在哪裡、什麼時候）；時間從上一章往後接，主角如果剛連續奔波過，先讓他休息過再接到，不用硬接在上一章的同一刻。' + plansLine,
+            '2. 前面照表面演；藏著的事至少隔一章才翻出來，翻出來以後劇情跟著它轉，讓主角做選擇。照危險度設障礙和代價，不要寫成什麼事都沒發生就' + (person ? '問到' : '領錢') + '。'
+        ];
+        if (person) {
+            steps.push('3. 打聽要靠人和行動：找認識他的人、套話、跟蹤、翻舊紀錄……危險度越高越難問到、越容易被發現。' + ev.who + '之後還會在故事裡出現，他知不知道主角在查他照劇情走。');
+            steps.push('4. 打聽到東西的那一章，正文裡獨立寫一行：[Intel|' + ev.id + '|' + ev.who + '|打聽到的事]\n   打聽到的事寫一兩句具體的事實（發生過什麼、他在做什麼、他怕什麼），不寫感想；單號照抄，不要改。沒打聽到或放棄就不寫這一行。');
+            if (money > 0) steps.push('5. 有人為這份情報付錢的話，同一章再獨立寫一行：[QrPay|in|委託人|金額|委託報酬・' + ev.title + '|' + ev.id + ']，金額最多 ' + money + '。只在旁白說收到報酬，錢不會進錢包。');
+            steps.push((money > 0 ? '6' : '5') + '. 寫完那一行這件事就結束了：那一章收在打聽到的那一刻，最後給的選項是主角接下來要去做什麼，不要再接著打聽同一件事。');
+        } else {
+            steps.push('3. 任務成功時，在收尾那一章的正文裡獨立寫一行：[QrPay|in|委託人|金額|委託報酬・' + ev.title + '|' + ev.id + ']\n   委託人＝付這筆錢的人或組織的名字（不要寫主角的名字）；金額只寫數字，照完成的程度給，最多 ' + money + '；最後一格單號照抄，不要改。\n   任務失敗或放棄就不寫這一行。只在旁白說收到報酬，錢不會進錢包。');
+            steps.push('4. 寫完收款那一行（或任務失敗）這份委託就結束了：那一章收在委託辦完的那一刻，最後給的選項是主角接下來要去做什麼，不要再接著這份工作。');
+        }
+        return head + '\n\n**指令**:\n' + steps.join('\n');
+    }
+
     // 🔥 確認接取任務並發送給酒館
     async function confirmAcceptMission() {
         if (blockIfPreview('接取委託')) { closeMissionConfirm(); return; }
@@ -2177,7 +2137,10 @@ ${facilityText}
             desc: event.desc,
             objective: event.objective,
             difficulty: event.difficulty,
-            money: event.money
+            money: event.money,
+            kind: event.kind === 'person' ? 'person' : 'job',
+            who: event.who || '',
+            secret: event.secret || ''
         };
 
         // 關閉確認對話框
@@ -2191,26 +2154,9 @@ ${facilityText}
         try { const MC = win.OS_MC_STATUS; if (MC && MC.todayPlansText) plans = await MC.todayPlansText(); } catch (e) {}
         const plansLine = plans ? '\n   主角今天還有約：' + plans + '。委託的時間跟這些約撞到的話，正文裡要寫出主角怎麼處理，不要讓約定無聲無息地不見。' : '';
 
-        // 2. 構建酒館跑團指令
+        // 2. 構建酒館跑團指令（人物情報、委託兩種；藏著的事只給寫劇情的模型）
         const modeText = STATE.selectedMode === 'vn' ? 'VN格式' : '小說模式';
-        const systemPrompt = `[System Command: Start RPG Mission]
-**任務類型**: ${eventData.type}
-**任務名稱**: ${eventData.title}
-**地點**: ${eventData.zoneId}區 - ${eventData.facName}
-**委託描述**: ${eventData.desc}
-**主要目標**: ${eventData.objective}
-**難度等級**: ${eventData.difficulty}
-**預期報酬**: $${eventData.money}
-**模式**: ${modeText}
-
-**指令**:
-1. 先執行開場白，並慢慢展開，最多十章內收尾(短篇)。
-   這是一份新接的委託，跟主角前面辦過的事是分開的，不要寫成上一件事的下一段。開場先交代主角是怎麼接到它的（透過什麼管道、在哪裡、什麼時候）；時間從上一章往後接，主角如果剛連續奔波過，先讓他休息過再接到這份委託，不用硬接在上一章的同一刻。${plansLine}
-2. 根據難度設置障礙或敵人。
-3. 任務成功時，在收尾那一章的正文裡獨立寫一行：[QrPay|in|委託人|金額|委託報酬・${eventData.title}|${eventData.id}]
-   委託人＝付這筆錢的人或組織的名字（不要寫主角的名字）；金額只寫數字，照完成的程度給，最多 ${eventData.money}；最後一格單號照抄，不要改。
-   任務失敗或放棄就不寫這一行。只在旁白說收到報酬，錢不會進錢包。
-4. 寫完收款那一行（或任務失敗）這份委託就結束了：那一章收在委託辦完的那一刻，最後給的選項是主角接下來要去做什麼，不要再接著這份工作。`;
+        const systemPrompt = _missionStartText(eventData, modeText, plansLine);
 
         // 📒 記一筆「接了」：報酬入帳時才翻成辦完（見下面委託紀錄）
         // 3. 先收著不送（held）：使用者下一句從酒館輸入框送出時，才接在那則訊息前面一起送（missionMergeHeld）。
@@ -2286,6 +2232,7 @@ ${facilityText}
         if (list.some(r => r.id === ev.id)) return;
         const rec = { id: ev.id, title: ev.title, facName: ev.facName, zoneId: ev.zoneId, facKey: ev.facKey || '', sceneId: ev.sceneId || '',
             type: ev.type, difficulty: ev.difficulty, money: ev.money, desc: ev.desc || '', objective: ev.objective || '', acceptedAt: Date.now(), status: 'running',
+            kind: ev.kind === 'person' ? 'person' : 'job', who: ev.who || '', secret: ev.secret || '',
             held: !!startText, startText: startText || '' };
         try { const p = await _wgPlaceNow(); if (p != null) rec.place = p; } catch (e) {}
         list.push(rec);
@@ -2308,18 +2255,26 @@ ${facilityText}
         const run = (await _missionLoad()).filter(r => r.status === 'running' && !r.held && (!here || here(r))).slice(-3);
         if (!run.length) return '';
         const lines = [];
-        lines.push('主角手上還有' + (run.length > 1 ? ' ' + run.length + ' 份' : '一份') + '沒結算的委託：');
+        lines.push('主角手上還有' + (run.length > 1 ? ' ' + run.length + ' 份' : '一份') + '沒結算的委託或情報：');
         run.forEach(r => {
             const goal = String(r.objective || r.desc || '').trim();
             const cap = Number(r.money) || 0;
+            const hid = r.secret ? '  藏著的事（還沒翻出來就先別說破）：' + r.secret : '';
+            if (r.kind === 'person') {
+                lines.push('・打聽「' + r.who + '」：' + r.title + (goal ? '，想知道' + goal : '') + (cap ? '。有人付錢的話報酬最多 ' + cap : ''));
+                if (hid) lines.push(hid);
+                lines.push('  打聽到東西的那一章，正文裡獨立寫一行：[Intel|' + r.id + '|' + r.who + '|打聽到的事]（一兩句具體的事實；單號照抄）' + (cap ? '；有人付錢就同一章再寫 [QrPay|in|委託人|金額|委託報酬・' + r.title + '|' + r.id + ']' : ''));
+                return;
+            }
             lines.push('・「' + r.title + '」' + (r.facName ? '（' + r.facName + '）' : '') + (goal ? '：' + goal : '') + (cap ? '。報酬最多 ' + cap : ''));
+            if (hid) lines.push(hid);
             lines.push('  辦成、拿到報酬的那一章，正文裡獨立寫一行：[QrPay|in|委託人|金額|委託報酬・' + r.title + '|' + r.id + ']');
         });
         lines.push('委託人＝付這筆錢的人或組織的名字（不要寫主角的名字）；金額只寫數字，照完成的程度給，不超過上面的報酬（前面劇情寫的數字比上限多，也寫上限）；最後一格單號照抄，不要改。只在旁白說收到報酬，錢不會進錢包。');
-        lines.push('寫完收款那一行這份委託就結束了：那一章收在辦完的那一刻，最後給的選項是主角接下來要去做什麼。');
-        lines.push('委託還沒辦完就照劇情演，不要為了結算提早收尾；任務失敗或放棄就不寫這一行。');
-        lines.push('前面的章節已經寫到主角收到這份報酬、卻沒有寫過這一行的，這一章就補寫這一行，不用再演一次收錢；這一章照使用者的行動演完就好，不用收在收錢那一刻，只是最後的選項不要再回到這份委託。');
-        lines.push('使用者那句話後面帶了「[結算委託] 委託名」，是使用者要你在這一章把那份委託收掉，這條比「不要提早收尾」優先：報酬已經到手的直接補寫那一行；還沒到手的，讓委託在這一章照目前做到的程度結束、報酬送到並寫那一行。');
+        lines.push('寫完收款那一行（人物情報是 [Intel] 那一行）這件事就結束了：那一章收在辦完的那一刻，最後給的選項是主角接下來要去做什麼。');
+        lines.push('還沒辦完就照劇情演，不要為了結算提早收尾；任務失敗或放棄就不寫這一行。');
+        lines.push('前面的章節已經寫到主角收到報酬或打聽到了、卻沒有寫過那一行的，這一章就補寫那一行，不用再演一次；這一章照使用者的行動演完就好，只是最後的選項不要再回到這件事。');
+        lines.push('使用者那句話後面帶了「[結算委託] 名字」，是使用者要你在這一章把那件事收掉，這條比「不要提早收尾」優先：已經到手的直接補寫那一行；還沒到手的，讓它在這一章照目前做到的程度結束，寫那一行。');
         return lines.join('\n');
     }
     // 選項框上那顆「結算委託」要列哪幾張：這條聊天還沒結算的（最多 3 張，新的在後；還沒送出去的不算）
@@ -2459,23 +2414,26 @@ ${facilityText}
         return true;
     }
     function _showMissionDone(rec, onClose) {
-        const D = win.document;
-        const old = D.getElementById('am-mdone');
-        if (old) old.remove();
         const meta = [
             rec.client ? `<span><i class="fa-solid fa-user"></i>${_escM(rec.client)}</span>` : '',
             rec.facName ? `<span><i class="fa-solid fa-location-dot"></i>${_escM(rec.facName)}</span>` : '',
             rec.chapters ? `<span><i class="fa-solid fa-book-open"></i>跑了 ${rec.chapters} 章</span>` : ''
         ].filter(Boolean).join('');
-        const el = D.createElement('div');
-        el.id = 'am-mdone';
-        el.className = 'am-mdone-mask';
-        el.innerHTML = `<div class="am-mdone-card">`
+        _popDoneCard(`<div class="am-mdone-card">`
             + `<div class="am-mdone-tag"><i class="fa-solid fa-stamp"></i> 委託完成</div>`
             + `<div class="am-mdone-title">${_escM(rec.title)}</div>`
             + (meta ? `<div class="am-mdone-meta">${meta}</div>` : '')
-            + `<div class="am-mdone-pay"><span>報酬入帳</span><b>+$${(Number(rec.paid) || 0).toLocaleString()}</b></div></div>`;
-        // 10-13：拿掉「收下」，點一下（卡片或旁邊都行）就往下滑出淡掉
+            + `<div class="am-mdone-pay"><span>報酬入帳</span><b>+$${(Number(rec.paid) || 0).toLocaleString()}</b></div></div>`, onClose);
+    }
+    // 完成卡共用的殼：往上滑進來，點一下（卡片或旁邊都行）往下滑出淡掉才 onClose
+    function _popDoneCard(inner, onClose) {
+        const D = win.document;
+        const old = D.getElementById('am-mdone');
+        if (old) old.remove();
+        const el = D.createElement('div');
+        el.id = 'am-mdone';
+        el.className = 'am-mdone-mask';
+        el.innerHTML = inner;
         let closing = false;
         el.addEventListener('click', () => {
             if (closing) return;
@@ -2488,6 +2446,147 @@ ${facilityText}
         });
         D.body.appendChild(el);
     }
+    // 👤 人物情報：打聽到的事。一段故事一本（同委託紀錄的 scope），另存一把鑰匙，不跟最多 40 筆的委託紀錄一起被擠掉。
+    //   哪裡來：劇情正文寫 [Intel|單號|對象|打聽到的事]（單號＝接情報時的 evt_…，帳上要有那張人物情報才算）。
+    //   章節一送到就記（酒館 GENERATION_ENDED 讀最新一則、網頁版 VN_CHAPTER_SAVED），播放器播到那行才跳卡；重生同一章會換成新的那句。
+    //   誰用：NPC 檔案送 AI 時附在那個人的檔案後面（OS_NPC_DOSSIER.buildBlock 叫 intelOf）；地圖頂列「情報簿」給玩家看。
+    const INTEL_KEY = 'intel', INTEL_MAX = 200;
+    const INTEL_RE = /\[\s*Intel\s*\|\s*(evt_[^|\]\s]+)\s*\|([^|\]]*)\|([^\]]*)\]/gi;
+    // 一段故事一本：跟 NPC 檔案同一把分艙鑰匙（酒館 chatId／網頁版 storyId），網頁版不同故事裡同名的人不會互相拿到
+    function _intelScope() {
+        try { const A = win.OS_AVS_ADAPTER; const id = A && A.getStoryId ? A.getStoryId() : ''; if (id) return String(id); } catch (e) {}
+        return _missionScope();
+    }
+    async function _intelLoad() {
+        try { const d = win.OS_DB; const v = (d && d.getAppData) ? await d.getAppData(MISSION_APP, INTEL_KEY, _intelScope()) : null; return Array.isArray(v) ? v : []; }
+        catch (e) { return []; }
+    }
+    async function _intelSave(list) {
+        try { const d = win.OS_DB; if (d && d.saveAppData) await d.saveAppData(MISSION_APP, INTEL_KEY, list.slice(-INTEL_MAX), _intelScope()); }
+        catch (e) { console.warn('[Map] 人物情報存不進去', e); }
+    }
+    let _intelQ = Promise.resolve();
+    function _intelRun(fn) { const p = _intelQ.then(fn, fn); _intelQ = p.catch(() => {}); return p; }
+    // 記一句打聽到的事；回 { rec, entry }，帳上沒這張人物情報回 null
+    function _intelFound(id, who, fact) {
+        return _intelRun(async () => {
+            id = String(id || '').trim();
+            fact = String(fact || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+            if (!/^evt_/.test(id) || !fact || /^打聽到的事$/.test(fact)) return null;
+            const list = await _missionLoad();
+            const rec = list.find(r => r.id === id && r.kind === 'person');
+            if (!rec) return null;
+            const book = await _intelLoad();
+            let entry = book.find(x => x.id === id);
+            if (entry) { if (entry.fact === fact && rec.status === 'done') return { rec, entry }; entry.fact = fact; entry.at = Date.now(); }
+            else {
+                entry = { id, who: rec.who || String(who || '').trim(), fact, title: rec.title || '', facName: rec.facName || '', zoneId: rec.zoneId || '', facKey: rec.facKey || '', acceptedAt: rec.acceptedAt || 0, at: Date.now() };
+                if (rec.place != null) entry.place = rec.place;
+                book.push(entry);
+            }
+            await _intelSave(book);
+            if (rec.status !== 'done') {
+                rec.status = 'done';
+                rec.doneAt = Date.now();
+                try { const MC = win.OS_MC_STATUS; if (MC && MC.missionEnd) MC.missionEnd(id, 'done'); } catch (e) {}
+            }
+            rec.fact = fact;
+            await _missionSave(list);
+            return { rec, entry };
+        });
+    }
+    async function _intelScanText(text) {
+        const t = String(text || '');
+        if (t.indexOf('Intel') < 0) return;
+        INTEL_RE.lastIndex = 0;
+        const hits = [];
+        let m;
+        while ((m = INTEL_RE.exec(t)) !== null) hits.push([m[1], m[2], m[3]]);
+        for (const h of hits) { try { await _intelFound(h[0], h[1], h[2]); } catch (e) {} }
+    }
+    async function _intelScanLatest() {
+        try {
+            const th = win.TavernHelper;
+            if (!th || !th.getChatMessages) return;
+            const msgs = await th.getChatMessages(-1);
+            const m = Array.isArray(msgs) ? msgs[msgs.length - 1] : null;
+            if (m && !m.is_user) await _intelScanText(m.message || m.mes || '');
+        } catch (e) {}
+    }
+    // 播放器播到 [Intel|…] 那一行：記下來（還沒記的話）、跳「情報到手」卡，點一下滑走才 onClose。每張只跳一次。
+    async function intelFromStory(info, onClose) {
+        info = info || {};
+        const got = await _intelFound(info.txnId, info.who, info.fact);
+        if (!got || got.rec.intelShown) return false;
+        await _intelRun(async () => {
+            const list = await _missionLoad();
+            const r = list.find(x => x.id === got.rec.id);
+            if (r) { r.intelShown = true; await _missionSave(list); }
+        });
+        const meta = [
+            got.rec.facName ? `<span><i class="fa-solid fa-location-dot"></i>${_escM(got.rec.facName)}</span>` : '',
+            got.rec.title ? `<span><i class="fa-solid fa-folder-open"></i>${_escM(got.rec.title)}</span>` : ''
+        ].filter(Boolean).join('');
+        _popDoneCard(`<div class="am-mdone-card am-intel-card">`
+            + `<div class="am-mdone-tag"><i class="fa-solid fa-user-secret"></i> 情報到手</div>`
+            + `<div class="am-mdone-title">${_escM(got.entry.who)}</div>`
+            + `<div class="am-intel-fact">${_escM(got.entry.fact)}</div>`
+            + (meta ? `<div class="am-mdone-meta">${meta}</div>` : '')
+            + `<div class="am-intel-note">記在這個人身上了，地圖頂列「情報簿」看得到</div></div>`, onClose);
+        return true;
+    }
+    // NPC 檔案問：這幾個人主角打聽到什麼（{ 名字: [一句, …] }，照名冊上的寫法回；世界門只算這裡打聽的）
+    async function intelOf(names) {
+        const out = {};
+        try {
+            const want = (names || []).map(n => [n, _zkM(n)]);
+            if (!want.length) return out;
+            const here = await _missionHere();
+            (await _intelLoad()).forEach(x => {
+                if (!x || !x.fact || (here && !here(x))) return;
+                const k = _zkM(x.who);
+                want.forEach(([n, nk]) => { if (nk === k) (out[n] = out[n] || []).push(x.fact); });
+            });
+        } catch (e) {}
+        return out;
+    }
+    // 情報簿：照人分組，打聽到的事＋還在打聽的
+    async function showIntelBook() {
+        const modal = document.getElementById('am-char-modal');
+        if (!modal) return;
+        const card = document.createElement('div');
+        card.className = 'am-modal-card amt-card am-ib-card';
+        card.onclick = (e) => e.stopPropagation();
+        const render = async () => {
+            const here = await _missionHere();
+            const book = (await _intelLoad()).filter(x => x && (!here || here(x)));
+            const running = (await _missionLoad()).filter(r => r.kind === 'person' && r.status === 'running' && (!here || here(r)));
+            const groups = new Map();
+            const add = (who, row) => { const k = _zkM(who); if (!groups.has(k)) groups.set(k, { who, rows: [], last: 0 }); const g = groups.get(k); g.rows.push(row); g.last = Math.max(g.last, row.at || 0); };
+            book.forEach(x => add(x.who, { at: x.at || 0, html: `<div class="am-ib-fact"><span>${_escM(x.fact)}</span><button type="button" class="am-ib-del" data-id="${_escM(x.id)}" title="刪掉這條" aria-label="刪掉這條">×</button></div>`
+                + `<div class="am-ib-src">${_escM(x.title || '')}${x.facName ? '・' + _escM(x.facName) : ''}</div>` }));
+            running.forEach(r => add(r.who, { at: r.acceptedAt || 0, html: `<div class="am-ib-fact am-ib-run"><span>還在打聽：${_escM(r.objective || r.title || '')}</span></div><div class="am-ib-src">${_escM(r.title || '')}${r.facName ? '・' + _escM(r.facName) : ''}</div>` }));
+            const list = Array.from(groups.values()).sort((a, b) => b.last - a.last);
+            card.innerHTML = `<div class="amt-head"><h3 class="amt-title"><i class="fa-solid fa-address-book"></i> 情報簿</h3><span class="amt-count">${list.length} 人</span><span class="am-btn-icon am-ib-close" title="關閉" aria-label="關閉">×</span></div>`
+                + `<div class="amt-list am-ib-list">` + (list.length
+                    ? list.map(g => `<div class="am-ib-who"><div class="am-ib-name"><i class="fa-solid fa-user"></i>${_escM(g.who)}</div>${g.rows.sort((a, b) => b.at - a.at).map(r => r.html).join('')}</div>`).join('')
+                    : `<div class="amt-empty">── 還沒打聽過誰。按「情報」，挑一張「人物情報」去打聽 ──</div>`)
+                + `</div>`;
+            card.querySelector('.am-ib-close').onclick = () => closeModal();
+            card.querySelectorAll('.am-ib-del').forEach(b => b.onclick = async () => {
+                if (!(await AUI.confirm('刪掉這條打聽到的事？\n劇情之後不會再拿到它。', { okText: '刪掉' }))) return;
+                const id = b.getAttribute('data-id');
+                await _intelRun(async () => { await _intelSave((await _intelLoad()).filter(x => x.id !== id)); });
+                render();
+            });
+        };
+        await render();
+        modal.innerHTML = '';
+        modal.appendChild(card);
+        modal.classList.add('active');
+        modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+    }
+
     // 設施頁：「在這裡辦過」的委託（最近 6 張）。有進行中的情報卡就排在它下面，沒有就單獨一塊。
     async function _renderMissionLog(card, zoneId, facKey, fac, hasEvent) {
         const list = (await _missionLoad()).filter(r => (r.sceneId && fac.sceneId && r.sceneId === fac.sceneId) || (r.zoneId === zoneId && r.facKey === facKey));
@@ -2496,7 +2595,7 @@ ${facilityText}
         if (old) old.remove();
         if (!list.length) return;
         const rows = list.slice().reverse().slice(0, 6).map(r => `<div class="am-mlog-row"><span class="am-mlog-title">${_escM(r.title)}</span>`
-            + (r.status === 'done' ? `<span class="am-mlog-amt">+$${(Number(r.paid) || 0).toLocaleString()}</span>`
+            + (r.status === 'done' ? (r.kind === 'person' ? `<span class="am-mlog-amt">打聽到了</span>` : `<span class="am-mlog-amt">+$${(Number(r.paid) || 0).toLocaleString()}</span>`)
                 : r.status === 'dropped' ? '<span class="am-mlog-amt am-mlog-run">沒辦成</span>'
                 : `<span class="am-mlog-amt am-mlog-run">${r.held ? '下一句送出時開始' : '還沒結算'}<button type="button" class="am-mlog-drop" onclick="window.AUREALIS_MAP._missionDrop('${_js(r.id)}')">不辦了</button></span>`)
             + `</div>`).join('');
@@ -2933,6 +3032,7 @@ ${facilityText}
     (function _wireScanPurge(tries) {
         if (win.eventOn && win.tavern_events && win.tavern_events.GENERATION_ENDED) {
             win.eventOn(win.tavern_events.GENERATION_ENDED, _onStoryAdvanced);
+            win.eventOn(win.tavern_events.GENERATION_ENDED, () => { if (!win.__AURELIA_SUMMARIZING) setTimeout(_intelScanLatest, 800); });   // 👤 人物情報：新的一章裡有沒有 [Intel|…]
             if (win.tavern_events.CHAT_CHANGED) win.eventOn(win.tavern_events.CHAT_CHANGED, _onStoryAdvanced);   // 換卡＝故事換頁，快照跨卡不留
             return;
         }
@@ -2945,6 +3045,7 @@ ${facilityText}
         let cur = '';
         try { cur = localStorage.getItem('vn_current_story_id') || ''; } catch (err) {}
         if (d.storyId && cur && d.storyId !== cur) return;
+        _intelScanText(d.content);   // 👤 人物情報：這一章裡的 [Intel|…]
         _onStoryAdvanced();
     });
 
@@ -2998,6 +3099,9 @@ ${facilityText}
         bdWhiteRatio: _bdWhiteRatio,
         _onMissionPaid,
         missionDoneFromStory,
+        intelFromStory,
+        intelOf,
+        showIntelBook,
         missionReminderText,
         missionsRunning,
         missionMergeHeld,

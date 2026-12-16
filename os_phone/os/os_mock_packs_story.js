@@ -92,8 +92,13 @@
             '[Char|' + cast[1] + '|Happy|' + ln[1] + ']',
             '[Char|' + mc + '|' + at(['「嗯，我知道了。」', '「等我一下。」', '「好啊。」'], v) + ']',
             '[Char|' + cast[0] + '|' + ln[2] + ']',
-            '[Nar|' + nar[2] + ']',
-            '</content>', '', branches(v), '', status(c, v, cast, mc)];
+            '[Nar|' + nar[2] + ']'];
+        // 地圖情報：上下文裡有接取指令或「還沒結算」的提醒，這一章就把它收掉（人物情報寫 [Intel]、委託寫 [QrPay]），測試員不接接口也走得完
+        const iq = all.match(/\[Intel\|(evt_[^|\]\s]+)\|([^|\]]+)\|打聽到的事\]/);
+        if (iq) out.push('[Nar|（測試回覆）幾句話套下來，總算問到了。]', '[Intel|' + iq[1] + '|' + iq[2] + '|（測試回覆）' + iq[2] + '每週三晚上會去河堤，等一個欠他錢的人。]');
+        const pq = all.match(/\[QrPay\|in\|委託人\|金額\|(委託報酬・[^|\]]+)\|(evt_[^\]\s]+)\]/);
+        if (pq) out.push('[QrPay|in|' + cast[0] + '|' + at([60, 120, 200], v) + '|' + pq[1] + '|' + pq[2] + ']');
+        out.push('</content>', '', branches(v), '', status(c, v, cast, mc));
         if (v === 2) out.unshift('<thinking>（測試回覆）這一章只是測流程：兩個人、三句話、四個選項。</thinking>');
         return out.join('\n');
     }
