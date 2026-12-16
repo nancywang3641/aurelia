@@ -629,6 +629,8 @@
                 const imgs = [await this.dataUrl(photo), k.bald].concat(quad ? [await this.dataUrl(S.QUAD_EXAMPLE)] : []);
                 const r = await win.OS_IMAGE_MANAGER.capiEdit(PHOTO_USE, quad ? S.promptQuad() : S.prompt(), imgs, quad ? S.QUAD_SIZE : S.SIZE);
                 const parts = quad ? await S.fromQuad(r.image, k) : await S.fromTrio(r.image, k);
+                // 跟髮片同筆備份。修整換 key 時整筆帶走，不把原圖放進 orig 或小人圖層。
+                if (quad) parts.quadImage = r.image;
                 // 重畫的換一個新名字：小人是照長相 id 快取的，名字不換、畫面上那位不會換頭髮；舊的那份存檔畫好後刪掉
                 const old = this.keyOf(m.look), key = 'raw_hair_' + id + (old ? '_' + Date.now().toString(36) : '');
                 await this.put(id, key, parts, old);
@@ -651,63 +653,101 @@
             if (old && old !== key) { this.parts.delete(old); if (win.OS_DB.deleteAppData) win.OS_DB.deleteAppData('raw_agency', old).catch(() => {}); }
             renderAll();
         },
-        // ── 展示窗＋修整：正面大圖（拖頭髮移位置、大一點小一點），側面、背面小圖跟著動；保存＝原本那頂外面包一層位移縮放（orig 留著，再修整從原本那頂算，不會越修越歪）
+        // ── 展示窗＋修整：正面前後髮、側面上下半、背面各自調整；保存＝原本那頂外面包一層位移縮放（orig 留著，再修整從原本那頂算，不會越修越歪）
         //   拖的時候只改畫面上頭髮那層的 transform（衣櫥小人的頭髮是原樣塞進去的 <g data-hair-sheet>），不叫衣櫥重做
         VIEWS: [['front', 'is-big'], ['side', ''], ['back', '']],
         BOX: { x: 0, y: -30, w: 380, h: 405 },
         async show(id, edit) {
             const st = R().get(), m = (st.members || []).find(x => x.id === id), key = m && this.keyOf(m.look);
             if (!m || !key) return;
-            const body = sheet(`${m.name}的小人頭髮`, `<div class="rawa-hair" data-hair="${esc(id)}">
+            const body = sheet(`${m.name}的小人頭髮`, `<div class="rawa-hair" tabindex="-1" data-hair="${esc(id)}">
 <div class="rawa-hair-views">${this.VIEWS.map(([v, c]) => `<figure class="rawa-hair-view ${c}" data-hv="${v}">${win.AureliaSeek ? win.AureliaSeek.html('mid') : ''}</figure>`).join('')}</div>
 <p class="rawa-note" data-hair-tip>正面、側面、背面。頭髮歪了、太大太小，按「修整髮型」自己調。</p>
-<div class="rawa-row rawa-hair-size" data-hair-size hidden><button type="button" class="rawa-btn" data-hair-do="smaller">${fa('fa-minus')}小一點</button><button type="button" class="rawa-btn" data-hair-do="bigger">${fa('fa-plus')}大一點</button><button type="button" class="rawa-btn" data-hair-do="reset">${fa('fa-rotate-left')}回到原本</button></div>
-<div class="rawa-row" data-hair-btns></div></div>`, { cls: 'rawa-hair-sheet' });
+<div class="rawa-row rawa-hair-size" data-hair-size hidden>
+<button type="button" class="rawa-btn" data-hair-layer hidden></button><button type="button" class="rawa-btn" data-hair-layer hidden></button>
+<button type="button" class="rawa-btn" data-hair-do="smaller" aria-label="小一點">${fa('fa-minus')}<span>小一點</span></button><button type="button" class="rawa-btn" data-hair-do="bigger" aria-label="大一點">${fa('fa-plus')}<span>大一點</span></button><button type="button" class="rawa-btn" data-hair-do="reset">${fa('fa-rotate-left')}回到原本</button></div>
+<div class="rawa-row" data-hair-btns></div></div>`, { cls: 'rawa-hair-sheet', stack: true });
             const box = body.querySelector('.rawa-hair');
             let c = await Looks.char(m.look);
             if (!box.isConnected) return;
             if (!c) { box.querySelector('[data-hair-tip]').textContent = '小人畫不出來（大廳的衣櫥沒接上）。'; return; }
             const NS = 'http://www.w3.org/2000/svg';
-            let views = {};
-            const draw = () => { views = {}; for (const [v] of this.VIEWS) {
+            const mask = body.closest('.rawa-mask');
+            const btns = box.querySelector('[data-hair-btns]'), tip = box.querySelector('[data-hair-tip]'), size = box.querySelector('[data-hair-size]');
+            const switches = [...size.querySelectorAll('[data-hair-layer]')];
+            const labels = { frontF: '前髮', frontB: '後髮', sideF: '上半', sideB: '下半' };
+            // 衣櫥把後髮、下半放在獨立的群組。舊檔 fixCut 的上半可能有兩段，一起量、一起動。
+            const layerOf = (g, v) => v === 'back' ? v : v + (g.closest('[data-mochi="head-back"], [data-mochi="side-hair-back"]') ? 'B' : 'F');
+            const center = (boxes) => [
+                (Math.min(...boxes.map(b => b.x)) + Math.max(...boxes.map(b => b.x + b.width))) / 2,
+                (Math.min(...boxes.map(b => b.y)) + Math.max(...boxes.map(b => b.y + b.height))) / 2,
+            ];
+            let views, layers;
+            const draw = () => { views = {}; layers = {}; for (const [v] of this.VIEWS) {
                 const fig = box.querySelector(`[data-hv="${v}"]`);
                 let svg = '';
                 try { svg = c.frame({ view: v, t: 0, motion: 'idle', blink: 0, expr: 'calm', box: this.BOX }); } catch (e) { svg = ''; }
                 fig.innerHTML = svg;
                 const el = fig.querySelector('svg');
                 if (!el) continue;
-                // 頭髮那幾層外面包一個 data-hair-adj（存過的本來就有，沿用）；樞紐＝這一面頭髮的中心（原本那頂的座標）
-                const wraps = [...el.querySelectorAll('g[data-hair-sheet]')].map(g => {
+                const groups = [...el.querySelectorAll('g[data-hair-sheet]')];
+                if (!groups.length) continue;
+                const boxes = groups.map(g => g.getBBox());
+                const keys = (v === 'back' ? [v] : [v + 'F', v + 'B']).filter(k => groups.some(g => layerOf(g, v) === k));
+                views[v] = { el, keys, active: keys[0], p: center(boxes) };
+                for (const k of keys) layers[k] = { v, wraps: new Set(), boxes: [] };
+                groups.forEach((g, i) => {
+                    const l = layers[layerOf(g, v)];
                     let w = g.parentNode;
-                    if (!(w.getAttribute && w.getAttribute('data-hair-adj'))) { w = document.createElementNS(NS, 'g'); w.setAttribute('data-hair-adj', '1'); g.parentNode.insertBefore(w, g); w.appendChild(g); }
-                    return { w, g };
+                    if (!w.hasAttribute('data-hair-adj')) { w = document.createElementNS(NS, 'g'); w.setAttribute('data-hair-adj', '1'); g.parentNode.insertBefore(w, g); w.appendChild(g); }
+                    l.wraps.add(w);
+                    // getBBox 不扣掉裁切區。舊檔按下巴裁過的那段，只取實際留下的高度。
+                    const clip = g.querySelector('clipPath rect'), b = boxes[i];
+                    if (!clip) { l.boxes.push(b); return; }
+                    const y = Math.max(b.y, clip.y.baseVal.value), end = Math.min(b.y + b.height, clip.y.baseVal.value + clip.height.baseVal.value);
+                    if (end > y) l.boxes.push({ x: b.x, y, width: b.width, height: end - y });
                 });
-                if (!wraps.length) continue;
-                let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-                wraps.forEach(({ g }) => { try { const b = g.getBBox(); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); } catch (e) {} });
-                views[v] = { el, wraps, p: isFinite(x0) ? [(x0 + x1) / 2, (y0 + y1) / 2] : [0, 0] };
             } };
             draw();
             // 小人剛換上新頭髮時第一次畫偶爾還沒帶到那頂：等一下重畫一次再判斷
-            if (!views.front) { await new Promise(r => setTimeout(r, 1500)); Looks.chars.delete(m.look); c = (await Looks.char(m.look)) || c; if (!box.isConnected) return; draw(); }   // 快取裡那個小人可能是換頭髮前做的，丟掉重做
-            if (!views.front) { box.querySelector('[data-hair-tip]').textContent = '這頂是常客的頭髮，先按「畫小人頭髮」畫一頂自己的。'; return; }
+            if (!views.front) { await new Promise(r => setTimeout(r, 1500)); Looks.chars.delete(m.look); c = (await Looks.char(m.look)) || c; if (!box.isConnected) return; draw(); }
+            if (!views.front) { tip.textContent = '這頂是常客的頭髮，先按「畫小人頭髮」畫一頂自己的。'; return; }
             let parts = this.parts.get(key) || (await win.OS_DB.getAppData('raw_agency', key)) || {};
             if (this.oldAdj(parts)) parts = this.fixAdj(parts);
-            const base = parts.adj || {}, one = (o) => ({ dx: (o && o.dx) || 0, dy: (o && o.dy) || 0, s: (o && o.s) || 1 });
-            const E0 = { front: one(base.front), side: one(base.side), back: one(base.back) };
-            const ed = JSON.parse(JSON.stringify(E0));
-            let cur = 'front';   // 大小鈕、方向鍵調的是哪一面（最後點的那張）
-            // 每一面各自一份：拖哪張動哪張。正面那張的頭髮兩層（前髮、後髮）一起動
-            const tf = (v) => {
-                const V = views[v], e = ed[v]; if (!V || !e) return '';
-                const [cx, cy] = V.p;
+            const base = parts.adj || {}, ed = {};
+            for (const [k, l] of Object.entries(layers)) {
+                const old = views[l.v].p;
+                l.p = l.boxes.length ? center(l.boxes) : old;
+                const a = base[k] || base[l.v] || {};
+                const e = ed[k] = { dx: a.dx || 0, dy: a.dy || 0, s: a.s || 1 };
+                // 舊檔繞整頂中心縮放。換成單片中心時補回兩中心的位移差，第一次打開仍在原位。
+                if (!base[k] && e.s !== 1) {
+                    e.dx += (old[0] - l.p[0]) * (1 - e.s);
+                    e.dy += (old[1] - l.p[1]) * (1 - e.s);
+                }
+            }
+            const tf = (k) => {
+                const [cx, cy] = layers[k].p, e = ed[k];
                 return `translate(${(cx + e.dx).toFixed(2)} ${(cy + e.dy).toFixed(2)}) scale(${e.s.toFixed(3)}) translate(${(-cx).toFixed(2)} ${(-cy).toFixed(2)})`;
             };
-            const paint = () => Object.keys(views).forEach(v => views[v].wraps.forEach(({ w }) => w.setAttribute('transform', tf(v))));
-            const pick = (v) => { cur = v; box.querySelectorAll('[data-hv]').forEach(f => f.classList.toggle('is-cur', mode === 'edit' && f.dataset.hv === v)); };
-            paint();
-            const btns = box.querySelector('[data-hair-btns]'), tip = box.querySelector('[data-hair-tip]'), size = box.querySelector('[data-hair-size]');
-            let mode = edit ? 'edit' : 'view';
+            const paint = (k) => layers[k].wraps.forEach(w => w.setAttribute('transform', tf(k)));
+            Object.keys(layers).forEach(paint);
+            let cur = 'front', mode = edit ? 'edit' : 'view';
+            const active = () => views[cur].active;
+            const pick = (v, k) => {
+                cur = v;
+                if (k) views[v].active = k;
+                box.querySelectorAll('[data-hv]').forEach(f => f.classList.toggle('is-cur', mode === 'edit' && f.dataset.hv === v));
+                const keys = views[v].keys;
+                switches.forEach((b, i) => {
+                    b.hidden = keys.length < 2;
+                    if (b.hidden) return;
+                    b.dataset.hairLayer = keys[i];
+                    b.textContent = labels[keys[i]];
+                    b.classList.toggle('is-gold', active() === keys[i]);
+                    b.setAttribute('aria-pressed', String(active() === keys[i]));
+                });
+            };
             const setMode = (md) => {
                 mode = md;
                 box.classList.toggle('is-edit', md === 'edit');
@@ -717,9 +757,9 @@
                 btns.innerHTML = md === 'edit'
                     ? `<button type="button" class="rawa-btn" data-hair-do="cancel">${fa('fa-xmark')}取消</button><button type="button" class="rawa-btn is-gold" data-hair-do="save">${fa('fa-check')}保存</button>`
                     : `<button type="button" class="rawa-btn" data-hair-do="edit">${fa('fa-scissors')}修整髮型</button><button type="button" class="rawa-btn is-gold" data-hair-do="ok">${fa('fa-check')}好</button>`;
+                box.focus({ preventScroll: true });
             };
             setMode(mode);
-            const unit = (v) => { const M = views[v].wraps[0].w.parentNode.getScreenCTM(); return M ? [M.a || 1, M.d || 1] : [1, 1]; };
             let drag = null;
             Object.keys(views).forEach(v => {
                 const el = views[v].el;
@@ -727,47 +767,49 @@
                     if (mode !== 'edit') return;
                     e.preventDefault();
                     pick(v);
-                    drag = { v, x: e.clientX, y: e.clientY, dx: ed[v].dx, dy: ed[v].dy, u: unit(v) };
+                    box.focus({ preventScroll: true });
+                    const k = active(), [wrap] = layers[k].wraps, M = wrap.parentNode.getScreenCTM();
+                    drag = { v, k, x: e.clientX, y: e.clientY, dx: ed[k].dx, dy: ed[k].dy, sx: M.a, sy: M.d };
                     try { el.setPointerCapture(e.pointerId); } catch (x) {}
                 });
                 el.addEventListener('pointermove', (e) => {
                     if (!drag || drag.v !== v) return;
-                    ed[v].dx = drag.dx + (e.clientX - drag.x) / drag.u[0]; ed[v].dy = drag.dy + (e.clientY - drag.y) / drag.u[1];
-                    paint();
+                    const k = drag.k;
+                    ed[k].dx = drag.dx + (e.clientX - drag.x) / drag.sx;
+                    ed[k].dy = drag.dy + (e.clientY - drag.y) / drag.sy;
+                    paint(k);
                 });
                 const up = () => { drag = null; };
                 el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
             });
-            const onKey = (e) => {
-                if (!box.isConnected) { document.removeEventListener('keydown', onKey); return; }
-                if (mode !== 'edit' || (e.target && e.target.matches && e.target.matches('input, textarea'))) return;
-                const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-                if (!k) return;
-                e.preventDefault(); ed[cur].dx += k[0] * 2; ed[cur].dy += k[1] * 2; paint();
-            };
-            document.addEventListener('keydown', onKey);
+            mask.addEventListener('keydown', (e) => {
+                if (mode !== 'edit') return;
+                const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+                if (!step) return;
+                const k = active();
+                e.preventDefault(); ed[k].dx += step[0] * 2; ed[k].dy += step[1] * 2; paint(k);
+            });
             box.addEventListener('click', async (e) => {
+                const layer = e.target.closest('[data-hair-layer]');
+                if (layer) { pick(cur, layer.dataset.hairLayer); return; }
                 const b = e.target.closest('[data-hair-do]'); if (!b) return;
-                const d = b.dataset.hairDo;
-                if (d === 'ok') { closeSheet(); return; }
+                const d = b.dataset.hairDo, k = active();
+                if (d === 'ok' || d === 'cancel') { mask.remove(); return; }
                 if (d === 'edit') { setMode('edit'); return; }
-                if (d === 'smaller' || d === 'bigger') { ed[cur].s = Math.max(0.6, Math.min(1.6, ed[cur].s + (d === 'bigger' ? 0.04 : -0.04))); paint(); return; }
-                if (d === 'reset') { ed[cur] = { dx: 0, dy: 0, s: 1 }; paint(); return; }
-                if (d === 'cancel') { Object.assign(ed, JSON.parse(JSON.stringify(E0))); paint(); setMode('view'); return; }
+                if (d === 'smaller' || d === 'bigger') { ed[k].s = Math.max(0.6, Math.min(1.6, ed[k].s + (d === 'bigger' ? 0.04 : -0.04))); paint(k); return; }
+                if (d === 'reset') { ed[k] = { dx: 0, dy: 0, s: 1 }; paint(k); return; }
                 if (d === 'save') {
                     b.disabled = true;
                     try {
                         const orig = parts.orig || { front: parts.front, back: parts.back, backFront: parts.backFront, sideFront: parts.sideFront, sideBack: parts.sideBack };
-                        const wrap = (str, v) => str ? `<g data-hair-adj="1" transform="${tf(v) || ''}">${str}</g>` : str;
+                        const wrap = (str, key) => str && layers[key] ? `<g data-hair-adj="1" transform="${tf(key)}">${str}</g>` : str;
                         const np = Object.assign({}, parts, { orig, adj: JSON.parse(JSON.stringify(ed)),
-                            front: wrap(orig.front, 'front'), back: wrap(orig.back, 'front'), backFront: wrap(orig.backFront, 'back'),
-                            sideFront: orig.sideFront == null ? orig.sideFront : wrap(orig.sideFront, 'side'), sideBack: orig.sideBack == null ? orig.sideBack : wrap(orig.sideBack, 'side') });
-                        if (!views.back) np.backFront = orig.backFront;
-                        if (!views.side) { np.sideFront = orig.sideFront; np.sideBack = orig.sideBack; }
+                            front: wrap(orig.front, 'frontF'), back: wrap(orig.back, 'frontB'), backFront: wrap(orig.backFront, 'back'),
+                            sideFront: wrap(orig.sideFront, 'sideF'), sideBack: wrap(orig.sideBack, 'sideB') });
                         const nk = 'raw_hair_' + id + '_' + Date.now().toString(36);
                         await this.put(id, nk, np, key);
                         toast(`${m.name}的頭髮修好了`, 'good');
-                        this.show(id);
+                        mask.remove();
                     } catch (x) {
                         console.warn('[RAW] 修整髮型沒存成', x);
                         toast('沒存成：' + (x.message || x), 'bad'); b.disabled = false;
@@ -1829,7 +1871,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     function sheet(title, body, opts) {
         opts = opts || {};
         const had = root && root.querySelector('.rawa-mask:not(.rfx-closing)');   // 窗換窗（換分頁、換人）不演，只有從沒有窗到有窗才浮上來
-        closeSheet(true);
+        if (!opts.stack) closeSheet(true);   // 修整髮型疊在原頁上，保留目前團員和捲動位置
         const mask = document.createElement('div');
         mask.className = 'rawa-mask' + (opts.drawer ? ' is-drawer' : '');
         // opts.pxb：這扇窗套共用的視差底（core/aurelia_pxbase.js）；拿不到 PxBase 就照舊的長相
@@ -1837,7 +1879,10 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         mask.innerHTML = `<div class="rawa-sheet${opts.wide ? ' is-wide' : ''}${opts.cls ? ' ' + opts.cls : ''}${PX ? ' pxb-win' : ''}" role="dialog" aria-label="${esc(title)}">
 <div class="rawa-sheet-head"><h2>${PX ? PX.title(title, opts.pxb.en) : esc(title)}</h2>${opts.noClose || ui.home ? '' : `<button type="button" class="rawa-sheet-close" data-act="sheet-close" aria-label="關閉">${fa('fa-xmark')}</button>`}</div>
 <div class="rawa-sheet-body">${body}</div>${PX ? PX.foot(pxbFoot()) : ''}</div>`;
-        if (!opts.noClose) mask.addEventListener('click', (e) => { if (e.target === mask) closeSheet(); });
+        if (!opts.noClose) mask.addEventListener('click', (e) => {
+            if (opts.stack && (e.target === mask || e.target.closest('[data-act="sheet-close"]'))) { e.stopPropagation(); mask.remove(); }
+            else if (e.target === mask) closeSheet();
+        });
         root.appendChild(mask);
         if (PX) opts.pxb.seed = PX.mountNet(mask.querySelector('.rawa-sheet'), opts.pxb.seed);
         if (!had && FX()) FX().sheetIn(mask);
@@ -2315,7 +2360,9 @@ ${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}
         const st = R().get(), p = (st.members || []).concat(st.scoutPool || []).find(x => x.id === id);
         if (!p || !p.profile) return;
         const f = p.profile, row = (k, v) => v ? `<div class="rawa-prof-row"><b>${k}</b><p>${esc(v)}</p></div>` : '';
-        sheet(p.name + (p.age ? `・${p.age} 歲` : ''), `${f.tagline ? `<p class="rawa-prof-tag">${esc(f.tagline)}</p>` : ''}
+        const members = st.members.filter(x => x.profile);
+        const tabs = members.includes(p) && members.length > 1 ? `<div class="rawa-tabs">${members.map(x => `<button type="button" class="rawa-tabx${x === p ? ' is-on' : ''}" data-profile="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : '';
+        sheet(p.name + (p.age ? `・${p.age} 歲` : ''), `${tabs}${f.tagline ? `<p class="rawa-prof-tag">${esc(f.tagline)}</p>` : ''}
 ${row('怎麼遇到的', f.found)}${row('日常', f.life)}${row('個性', f.personality)}${row('為什麼想出道', f.why)}${row('小習慣', f.habits)}${row('講話', f.voice)}
 <blockquote>${esc(p.note)}<br>— 黎昂</blockquote>
 ${(st.scoutPool || []).includes(p) ? `<div class="rawa-row"><button type="button" class="rawa-btn" data-act="scout">${fa('fa-arrow-left')}回星探</button></div>` : ''}

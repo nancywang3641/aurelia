@@ -1540,6 +1540,18 @@
 .rawa-hair.is-edit .rawa-hair-view.is-cur { border: 2px solid var(--rawa-gold); }
 .rawa-hair.is-edit .rawa-hair-view:active { cursor: grabbing; }
 .rawa-hair .rawa-note { margin: 0; }
+.rawa-hair-size .rawa-btn[data-hair-layer] { flex: 0 0 auto; }
+@container (max-width: 550px) {
+    .rawa-hair-size { gap: 4px; }
+    .rawa-hair-size .rawa-btn { padding-inline: 4px; gap: 4px; }
+    .rawa-hair-size .rawa-btn[data-hair-layer] { flex: 1 1 0; }
+    .rawa-hair-size:has([data-hair-layer]:not([hidden])) .rawa-btn span { display: none; }
+}
+@container (max-width: 360px) {
+    .rawa-hair { gap: 6px; }
+    .rawa-hair-size .rawa-btn { font-size: 14px; }
+    .rawa-hair-size [data-hair-do="reset"] i { display: none; }
+}
 
 /* ── 團員小事件（12-10）：那張卡 */
 .rawa-sheet.is-pe { width: min(560px, 100%); }

@@ -340,7 +340,7 @@
     //   綠色臉是定位點：純綠不會跟髮色、膚色混，臉＋耳朵的範圍量得準（三欄靠膚色，髮色近膚色或瀏海蓋大半張臉就會歪）。
     //   正面：綠臉左右最寬、最下緣對光頭正面的耳朵外緣、下巴；前髮那格、背髮那格照同一個換算（提示詞要四格同一個頭大小、同一個高度）。
     //   側面：綠臉最前緣（鼻尖那邊）、最下緣對光頭側面的同一組，縮放沿用正面；臉朝右就先左右翻（衣櫥的側面臉朝左）。
-    //   背髮那格＝從後面看，直接當背面那片；左右翻過來當正面的後髮（畫在頭後面）。
+    //   背髮那格＝從後面看。第三格自己量頭頂和中線，對正後左右翻過來當正面的後髮。
     const QUAD_EXAMPLE = 'https://raw.githubusercontent.com/nancywang3641/sound-files/36825ccfe6a8d80ed7edc9daad08602ea2810944/hair_quad_v1/example.webp';
     const P_QUAD = '輸出橫向等寬四欄，四欄的頭一樣大、頭頂和下巴在同一個高度。第一欄「正面臉」：裝上新髮型的正面小人頭，臉和兩邊耳朵塗成一整片純綠色 #00FF00（不畫五官、不畫陰影；綠臉和耳朵不描邊、沒有外框線，邊緣直接就是純綠色），頭髮照常畫在綠臉上面。第二欄「前髮面」：第一欄那片完整前髮（含左右鬢髮），露出額頭的地方透明。第三欄「背髮面」：同一頭髮從正後方看，整片實心，沒有臉。第四欄「側臉」：同一頭髮的正側面，臉朝畫面左邊，臉和耳朵一樣塗成純綠色 #00FF00，一樣不描邊。除了兩欄的綠臉，四欄都只有頭髮，不畫脖子和身體。頭髮貼著第二張光頭的頭型長：頭頂只比光頭的頭頂高出一點，兩側只比耳朵寬出一點；照片裡本來就很蓬的髮型才照照片畫蓬。';
     const P_QUAD_REF = '第三張圖只示範四欄的排法和綠色臉的畫法，不要沿用它的髮型、髮色和頭的大小。';
@@ -370,10 +370,13 @@
             return { b: { x0: b.x0 - line, x1: b.x1 + line, y0: b.y0, y1: b.y1 + line }, m: g, line };
         };
         // 頭髮：不透明、不白、不綠；綠臉邊上那圈反鋸齒（綠混髮色）也不算
-        const hairOf = (data) => {
+        const hairOf = (data, face) => {
             let m = maskOf(data, pw, H, (r, g, b, a) => a > 128 && !(Math.min(r, g, b) > 236) && !(g > 150 && g - Math.max(r, b) > 50));
             m = keepBig(open(close(m, pw, H, 1), pw, H, 1), pw, H, 0.03, 80);
-            return fillHoles(m, pw, H, 40);
+            const hair = fillHoles(m, pw, H, 40);
+            // 補縫會填回髮束之間的窄綠邊，分色前扣掉已確認的臉和耳朵。
+            if (face) for (let i = 0; i < hair.length; i++) if (face[i]) hair[i] = 0;
+            return hair;
         };
         const layersOf = (data, m) => {
             const pal = palette(data, m);
@@ -407,16 +410,30 @@
         const fm = hairOf(P1), bm = hairOf(P2);
         const fl = layersOf(P1, fm), bl = layersOf(P2, bm);
         if (!fl.layers.length && !bl.layers.length) throw new Error('前髮、背髮那兩格都找不到頭髮');
-        // 背髮那格是從後面看：當背面那片直接用（以頭中線對到背面頭）；正面的後髮＝左右翻過來
         const out = {
             colored: true,
             src: bl.main || fl.main,
             front: layerSvg(fl.layers, pw, H, (p) => front(toFrame(p)), eps),
-            back: layerSvg(bl.layers, pw, H, (p) => { const [x, y] = toFrame(p); return front([cf - (x - cf), y]); }, eps),
-            backFront: layerSvg(bl.layers, pw, H, (p) => { const [x, y] = toFrame(p); return backC([x - cf + cb, y + dyB]); }, eps),
+            back: '', backFront: '',
         };
+        // 各欄留白不一定相同。只量背髮頭頂到耳朵附近的寬度，避免偏一邊的長髮拉歪中線。
+        const rear = bbox(bm, pw);
+        if (rear) {
+            const faceHair = bbox(hairOf(panel(0), G0.m), pw), top = faceHair ? faceHair.y0 : rear.y0;
+            const headW = g0.x1 + 1 - g0.x0, rearH = rear.y1 + 1 - rear.y0;
+            const crown = bbox(bm.subarray(0, (rear.y0 + Math.round(headW * 0.7)) * pw), pw);
+            const midB = (crown.x0 + crown.x1 + 1) / 2, topY = toFrame([0, top])[1];
+            // 第一格沒有過下巴的髮尾、背髮也只差一點才算短髮。正面後髮等比收在兩耳內，下巴留出弧面。
+            // 真長髮和背面照原比例，不切掉髮尾。
+            const short = faceHair && faceHair.y1 <= g0.y1 && rearH <= g0.y1 + 1 - top + headW * 0.1;
+            const fitH = F.skin.y1 - topY - headW * s * 0.05;
+            const rearScale = short ? Math.min(s, headW * s / (crown.x1 + 1 - crown.x0), fitH / rearH) : s;
+            const rearY = short ? topY + (fitH - rearScale * rearH) / 2 : topY;
+            out.back = layerSvg(bl.layers, pw, H, ([x, y]) => front([cf - (x - midB) * rearScale, rearY + (y - rear.y0) * rearScale]), eps);
+            out.backFront = layerSvg(bl.layers, pw, H, ([x, y]) => backC([cb + (x - midB) * s, topY + dyB + (y - rear.y0) * s]), eps);
+        }
         // 側面：臉朝哪邊（綠臉中心在頭髮中心的哪一邊）；朝右先翻
-        const gS = greenBox(P3, '側臉那格'), hm3 = hairOf(P3), hb = bbox(hm3, pw);
+        const gS = greenBox(P3, '側臉那格'), hm3 = hairOf(P3, gS.m), hb = bbox(hm3, pw);
         if (hb) {
             const gc = (gS.b.x0 + gS.b.x1) / 2, hc = (hb.x0 + hb.x1) / 2, flip = gc > hc;
             const fx = (px) => flip ? pw - 1 - px : px;
@@ -424,7 +441,7 @@
             const toSide = ([px, py]) => [S.skin.x0 + (fx(px) - noseX) * s, S.skin.y1 + (py - (gS.b.y1 + 1)) * s];
             // 下巴那條橫線以上整片放頭前面（蓋住整顆頭），以下才放身體後面（長髮垂在背後）。
             //   以前照「落在光頭上／頭外面」切：切口貼著頭的輪廓，修整時一縮放、一挪動，切口離開頭的邊就露出一圈頭皮。
-            //   橫切的話兩片一起動，切口永遠在頭髮裡面；兩片同一套顏色（整頂一起分色再切），重疊幾列免得接縫透光
+            //   兩片同一套顏色（整頂一起分色再切），重疊幾列免得初始接縫透光
             const all = layersOf(P3, hm3), cut = gS.b.y1 + 1, OV = 3;
             const rows = (keep) => all.layers.map(([hex, mm]) => {
                 const o = new Uint8Array(mm.length);
