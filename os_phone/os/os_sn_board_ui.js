@@ -47,7 +47,7 @@
                 '同時在做的最多 3 份，滿了就先不孵新的；兩週沒打開白板，白板會睡著、不排班，按「叫醒」再繼續。\n' +
                 '31F 特效部、30F 小人部還在籌備，現在只是擺設；長桌上的積木燈塔點了會亮，樓下試片螢幕也跟著亮，只是好看。' },
             sn_board_staff: { title: '值班', body:
-                '挑一位或兩位值班的人。小機用他自己的門卡（會花錢）；宿舍住戶要宿舍的連線開著才叫得到（用會員額度）。\n' +
+                '挑一位或兩位值班的人。小機用自己的門卡（會花錢）。宿舍住戶要開著宿舍連線，Claude 和 Codex 用會員額度，景明和 API 住戶走 API（會花錢）。\n' +
                 '每個上班時間只叫一個人，兩位輪流。一班只叫一次；沒事做的那班不叫。\n' +
                 '只排一位的話，沒人跟他討論、也沒人挑毛病，他寫好的直接交給世界門。\n' +
                 '奧瑞亞關著的時候不上班；下次打開，錯過的只補一班。' },
@@ -206,7 +206,7 @@
         if (key !== _figKey) {
             _figKey = key;
             tw.querySelector('.snb-staffs').innerHTML = st.slots.map((p, i) => p ? '<div class="snb-who snb-at-' + i + '"><div class="snb-bub">' + esc(_bubble(st, p)) + '</div>' +
-                '<span class="snb-fig" data-fig="' + i + '">' + (_looks[p.id] ? '<img alt="" src="' + esc(_looks[p.id]) + '">' : '') + '</span><em>' + esc(p.name) + '</em></div>' : '').join('');
+                '<span class="snb-fig" data-fig="' + i + '">' + (_looks[p.id] ? '<img alt="" src="' + esc(_looks[p.id]) + '">' : p.base === 'plug' ? _faceIcon(p) : '') + '</span><em>' + esc(p.name) + '</em></div>' : '').join('');
             st.slots.forEach((p, i) => {
                 if (!p || _looks[p.id]) return;
                 S.lookOf(p).then(u => {
@@ -663,24 +663,29 @@
         });
     }
 
+    function _faceIcon(p) {
+        const icon = p.base === 'plug' ? 'fa-plug' : p.base === 'whale' ? 'fa-fish' : 'fa-user';
+        return '<i class="fa-solid ' + icon + '"></i>';
+    }
+
     // ── 值班頁 ──
     async function _staffPage() {
         const st = await S.getStaff(), c = await S.candidates(), log = await S.shifts();
         if (st.unread) S.saveStaff({ unread: false }).catch(() => {});
         const a = A();
         const frame = (p, i) => p
-            ? '<div class="snb-frame"><span class="snb-face" data-face="' + i + '"><i class="fa-solid fa-user"></i></span><span class="snb-fname">' + esc(p.name) + '</span>' +
+            ? '<div class="snb-frame"><span class="snb-face" data-face="' + i + '">' + _faceIcon(p) + '</span><span class="snb-fname">' + esc(p.name) + '</span>' +
               '<span class="snb-frame-acts"><button data-snb="pick" data-i="' + i + '">換人</button><button data-snb="unpick" data-i="' + i + '">空出來</button></span></div>'
             : '<button class="snb-frame is-empty" data-snb="pick" data-i="' + i + '"><i class="fa-solid fa-plus"></i><span>排一位</span></button>';
         const busy = S.isBusy() || !!(st.running && Date.now() - st.running < 10 * 60000);
         const taken = st.slots.filter(Boolean).map(p => p.id);
         const cand = x => '<button class="snb-cand" data-snb="choose" data-i="' + _pickFor + '" data-type="' + x.type + '" data-id="' + esc(x.id) + '"' + (taken.indexOf(x.id) >= 0 ? ' disabled' : '') + '>' +
-            '<span class="snb-cface" data-cface="' + esc(x.type + ':' + x.id) + '"><i class="fa-solid fa-user"></i></span><span>' + esc(x.name) + '</span></button>';
+            '<span class="snb-cface" data-cface="' + esc(x.type + ':' + x.id) + '">' + _faceIcon(x) + '</span><span>' + esc(x.name) + '</span></button>';
         let h = '<div class="snb-staff"><div class="snb-sh"><b><i class="fa-solid fa-id-badge"></i>值班的人</b>' + (a && a.helpBtn ? a.helpBtn('sn_board_staff') : '') + '</div>' +
             '<div class="snb-frames">' + frame(st.slots[0], 0) + frame(st.slots[1], 1) + '</div>';
         if (_pickFor >= 0) {
             h += '<div class="snb-picker"><div class="snb-glabel">小機（用自己的門卡）</div>' + (c.xiaoji.length ? '<div class="snb-grid">' + c.xiaoji.map(cand).join('') + '</div>' : '<div class="snb-quiet">還沒有收下小機</div>') +
-                '<div class="snb-glabel">宿舍住戶（用會員額度）</div>' + (!c.dormReady ? '<div class="snb-quiet">宿舍的連線還沒設定</div>' : c.dorm.length ? '<div class="snb-grid">' + c.dorm.map(cand).join('') + '</div>' : '<div class="snb-quiet">宿舍還沒有人</div>') + '</div>';
+                '<div class="snb-glabel">宿舍住戶（會員額度或 API）</div>' + (!c.dormReady ? '<div class="snb-quiet">宿舍的連線還沒設定</div>' : c.dorm.length ? '<div class="snb-grid">' + c.dorm.map(cand).join('') + '</div>' : '<div class="snb-quiet">宿舍還沒有人</div>') + '</div>';
         }
         if (st.slots.some(Boolean)) {
             h += '<div class="snb-block"><div class="snb-row"><span>上班</span><button class="snb-switch" role="switch" aria-checked="' + (st.on ? 'true' : 'false') + '" data-snb="on"><i></i></button></div>' +
@@ -693,7 +698,7 @@
             // 🙋 小助手（白名單）：開放給沒排班的人，討論那幾班會問一位要不要插一段，他可以不接
             const gOn = x => st.guests.some(g => g.id === x.id && g.type === x.type);
             const gChip = x => '<button class="snb-cand' + (gOn(x) ? ' is-on' : '') + '" data-snb="guest" data-type="' + x.type + '" data-id="' + esc(x.id) + '" aria-pressed="' + (gOn(x) ? 'true' : 'false') + '">' +
-                (gOn(x) ? '<i class="fa-solid fa-check snb-cand-ok" aria-hidden="true"></i>' : '') + '<span class="snb-cface" data-cface="' + esc(x.type + ':' + x.id) + '"><i class="fa-solid fa-user"></i></span><span>' + esc(x.name) + '</span></button>';
+                (gOn(x) ? '<i class="fa-solid fa-check snb-cand-ok" aria-hidden="true"></i>' : '') + '<span class="snb-cface" data-cface="' + esc(x.type + ':' + x.id) + '">' + _faceIcon(x) + '</span><span>' + esc(x.name) + '</span></button>';
             const others = [].concat(c.xiaoji, c.dormReady ? c.dorm : []).filter(x => taken.indexOf(x.id) < 0);
             h += '<div class="snb-sh"><b><i class="fa-solid fa-hand"></i>小助手</b><small>' + st.guests.length + ' 位</small></div>' +
                 '<div class="snb-block"><p class="snb-foot">點了才開放。討論那幾班，值班的人講完，會問一位小助手要不要插一段；他可以不接（不管接不接，那班都多叫一次模型）。</p>' +
@@ -701,7 +706,7 @@
         }
         h += '<div class="snb-sh"><b><i class="fa-solid fa-clipboard-list"></i>值班紀錄</b><small>' + log.length + ' 班</small></div>' +
             (log.length ? log.map(r => '<div class="snb-shift' + (r.error ? ' is-err' : r.did === 'idle' ? ' is-quiet' : '') + '"><b>' + _when(r.at) + '・' + esc(r.who.name) + '・' + esc(S.JOBS[r.did] || '') + '</b>' +
-                '<span>' + esc(r.error ? '沒上成：' + r.error : r.text) + (r.quota && !r.error && r.did !== 'idle' ? '（用的是會員額度）' : '') + '</span>' + (r.say ? '<small>「' + esc(r.say) + '」</small>' : '') + '</div>').join('')
+                '<span>' + esc(r.error ? '沒上成：' + r.error : r.text) + (!r.error && r.did !== 'idle' ? (r.api ? '（用的是 API）' : r.quota ? '（用的是會員額度）' : '') : '') + '</span>' + (r.say ? '<small>「' + esc(r.say) + '」</small>' : '') + '</div>').join('')
                 : '<div class="snb-quiet">還沒有人上過班。</div>') + '</div>';
         _after = body => {
             st.slots.forEach((p, i) => { if (p) S.faceOf(p).then(u => { const el = body.querySelector('[data-face="' + i + '"]'); if (u && el) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); });

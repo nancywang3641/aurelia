@@ -4,7 +4,7 @@
 //   她丟素材、孵化、回爐、放棄，同意後把稿寫進世界書【奧瑞亞-白板】。畫面在 os_sn_board_ui.js（掛回 OS_SN_BOARD）。
 // 設計書：docs/sn_board_design.md（只在本機）。排班骨架照 os_cafe_staff.js（時間表、錯過只補一班、鎖）。
 // 資料：OS_DB 通用資料 sn_board::global::{staff,board,shifts}；酒館、手機各一份（同世界書）。
-// 🚨 值班的人：小機（OS_XIAOJI 門卡＝花錢）／宿舍住戶 claude、codex（ClaudeTerminal.sendAs 經過橋＝會員額度）。
+// 🚨 值班的人：小機（OS_XIAOJI 門卡＝花錢）／宿舍住戶（ClaudeTerminal.sendAs 經過橋，claude、codex 用會員額度，deepseek 用 API）。
 // 🚨 送給值班的人的只有白板自己的東西＋世界書條目，不送跑團原文（那是問題箱的事）。
 //    宿舍住戶另外附他自己最近的時間線（橋 /v1/wakes/timeline，他醒來時看到的同一段；11-09 起，_dormTimeline）。
 //    剪素材那班另外附外面寄來的素材信（橋 /v1/news/materials，_newsMaterials；誰值班都附，剪過的記在 board.newsUsed）；
@@ -1603,7 +1603,7 @@
     // 叫醒＝從現在開始排班：睡著那段錯過的不補（不然一叫醒就馬上花一通）
     async function wake() { const st = await getStaff(); return saveStaff({ lastVisit: Date.now(), lastAt: Math.max(st.lastAt || 0, Date.now()) }); }
 
-    // ── 值班名單：小機（宿舍名冊 provider=xiaoji）＋宿舍住戶（claude、codex；deepseek 沒有自己的家）──
+    // ── 值班名單：小機（宿舍名冊 provider=xiaoji）＋宿舍住戶（claude、codex、deepseek，含 API 住戶）──
     function _roomResidents() {
         try {
             const cfg = JSON.parse((win.localStorage || localStorage).getItem('os_claude_room_config') || 'null');
@@ -1624,8 +1624,10 @@
                 let base = 'hamster';
                 try { if (X && X.get) base = X.bodyOf(await X.get(r.id)); } catch (e) {}
                 out.xiaoji.push({ type: 'xiaoji', id: r.id, name: r.name || '小機', base });
-            } else if (prov === 'claude' || prov === 'codex') {
-                out.dorm.push({ type: 'dorm', id: r.id, name: r.name || '住戶', base: prov === 'codex' ? 'lorde' : 'crab' });
+            } else if (prov === 'claude' || prov === 'codex' || prov === 'deepseek') {
+                // 宿舍門卡只給景明用鯨魚，API 住戶沿用插頭圖示。
+                const base = prov === 'deepseek' ? (r.api ? 'plug' : 'whale') : (prov === 'codex' ? 'lorde' : 'crab');
+                out.dorm.push({ type: 'dorm', id: r.id, name: r.name || '住戶', base });
             }
         }
         return out;
@@ -1661,7 +1663,7 @@
         const pool = st.guests.filter(g => slotIds.indexOf(g.id) < 0 && !spoke.has(g.id));
         while (pool.length) {
             const g = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-            if (g.type === 'dorm' && await _dormParked(g.id)) continue;
+            if (g.type === 'dorm' && _dormProvider(g) !== 'deepseek' && await _dormParked(g.id)) continue;
             return g;
         }
         return null;
@@ -1706,13 +1708,15 @@
     }
     async function _draw(pick, outlined) {
         const CP = _g('ClawdPortrait'), CS = _g('OS_CAFE_STAFF');
-        if (!pick || !CP || !CP.renderStill || !CP.crop) return '';
+        if (!pick || pick.base === 'plug') return '';
+        if (!outlined && pick.base === 'whale' && CP && CP.faceOf) return CP.faceOf('whale');
+        if (!CP || !CP.renderStill || !CP.crop) return '';
         const key = pick.type + ':' + pick.id, slot = outlined ? 'look' : 'face';
         const m = _lookMemo.get(key);
         const fresh = m && Date.now() - m.at < LOOK_TTL;
         if (fresh && m[slot]) return m[slot];
         const base = pick.base || (pick.type === 'xiaoji' ? 'hamster' : 'crab');
-        const wear = await _wearFor(pick);
+        const wear = base === 'whale' ? null : await _wearFor(pick);
         let url = '';
         if (!outlined && base === 'crab' && !(wear && wear.own)) {
             try { url = (CP.faceOf && (await CP.faceOf(base))) || ''; } catch (e) {}
@@ -1829,10 +1833,10 @@
         if (!CT || !CT.sendAs) return Promise.reject(new Error('宿舍還沒載入'));
         return _withTimeout(ms || _cfg.DORM_TIMEOUT, signal => CT.sendAs(who.id, msgs, { signal }).then(r => ({ reply: (r && r.reply) || '', images: (r && Array.isArray(r.images)) ? r.images : [] })));
     }
-    function _isCodex(who) {
-        if (!who || who.type !== 'dorm') return false;
+    function _dormProvider(who) {
+        if (!who || who.type !== 'dorm') return '';
         const r = _roomResidents().find(x => x && x.id === who.id);
-        return !!(r && r.provider === 'codex');
+        return r && r.provider;
     }
     // 🎞 收尾——宣傳片的畫面：阿洛（宿舍的 Codex）值班就請他用自己的畫圖工具畫（用他那邊的額度）；
     //   他沒畫成、少畫的格，或值班的是別人 → 奧瑞亞照每句的畫面描述自己畫（生圖名冊「世界宣傳片」那列，走使用者的接口）。
@@ -1843,7 +1847,7 @@
         const shots = (d.built && d.built.pv && d.built.pv.shots) || [];
         let imgs = [], reply = '';
         const by = [];
-        if (_isCodex(who)) {
+        if (_dormProvider(who) === 'codex') {
             try {
                 const r = await _callDormFull(who, buildMessages(job, who, board, [], who.user, ctx), _cfg.DORM_ART_TIMEOUT);
                 reply = r.reply;
@@ -2065,7 +2069,8 @@
         const pick = st.slots[idx];
         const solo = st.slots.filter(Boolean).length === 1;
         const after = nextSlot(st.slots, 1 - idx);   // 下一班從另一格開始；另一格空著就還是他
-        const rec = { id: _mkId('s'), at: now, who: { type: pick.type, id: pick.id, name: pick.name }, did: 'idle', ok: false, error: '', text: '', say: '', quota: pick.type === 'dorm' };
+        const api = _dormProvider(pick) === 'deepseek';
+        const rec = { id: _mkId('s'), at: now, who: { type: pick.type, id: pick.id, name: pick.name }, did: 'idle', ok: false, error: '', text: '', say: '', quota: pick.type === 'dorm' && !api, api };
         const kit = _kit();
         try { await _rulesUpgrade(); } catch (e) {}
         try { const pre = await _autoDeliver(); if (pre.sent.length) _notify('白板交給世界門：' + pre.sent.map(_sentLine).join('；')); } catch (e) {}
@@ -2084,7 +2089,7 @@
             return rec;
         }
         // 宿舍住戶那個帳號額度到上限（橋停著那一池，到重置前背景都不叫）：這班不叫、不算失敗，下一班照輪
-        if (pick.type === 'dorm') {
+        if (rec.quota) {
             const until = await _dormParked(pick.id);
             if (until) {
                 rec.ok = true; rec.text = '額度到上限（' + until + ' 前先不叫），這班沒叫';
