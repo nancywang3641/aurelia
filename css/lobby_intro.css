@@ -7,6 +7,75 @@
 }
 .li-layer { position: absolute; inset: 0; z-index: 9001; pointer-events: none; }
 .li-layer .li-skip { pointer-events: auto; }
+.lstage-root.li-filming > :not(.li-film, .li-blink) { visibility: hidden !important; }
+.li-film { pointer-events: none; }
+.li-blink {
+    position: absolute; inset: -4%; z-index: 4;
+    pointer-events: none; filter: blur(6px);
+}
+.li-film .li-actor { position: absolute; left: 0; top: 0; transform-origin: 50% 90%; }
+.li-film .li-sprite { width: 100%; height: 100%; background-repeat: no-repeat; background-size: 300% 400%; }
+.li-film .li-actor::before {
+    content: ''; position: absolute; bottom: -2%; left: 20%; width: 60%; height: 9%;
+    background: radial-gradient(ellipse, rgba(0,0,0,.32), transparent 70%); z-index: -1;
+}
+.li-film .li-actor:is(.is-seated,.is-flying)::before { display: none; }
+.li-fx { position:absolute; left:0; top:0; pointer-events:none; z-index:1500; }
+.li-cube {
+    position:absolute; left:0; top:0; z-index:1400; pointer-events:none;
+    filter:drop-shadow(0 1px 1px #030a13) drop-shadow(0 0 4px #70ff388c);
+}
+.li-actor > .li-cube { left:50%; top:100%; z-index:2; }
+.li-cuff {
+    box-sizing:border-box; width:28px; height:18px; border-radius:50%;
+    border:3px solid #c1cbd9; border-top-color:#fff; border-bottom-color:#8293ac;
+    box-shadow:0 0 0 1.3px #364056, inset 0 0 0 1.5px #3d5666, 0 0 9px #44ffb3;
+}
+.li-cuff::after {
+    content:''; position:absolute; width:9px; height:4px; bottom:-4px; left:6px;
+    border-radius:3px; background:#8cffbe; box-shadow:0 0 0 1px #13594c,0 0 5px #39ff83;
+}
+.li-weave, .li-pulse {
+    width:49px; height:47px; border:2px dashed #75ffc5; border-radius:50%;
+    box-shadow:0 0 9px #46ff80, inset 0 0 12px #5bd885;
+}
+.li-weave::before { content:''; position:absolute; inset:13px -10px; border:2px dotted #ecffcc; border-radius:50%; rotate:35deg; }
+.li-pulse { width:34px; height:34px; border:1px solid #dafff4; }
+.li-spark {
+    width:46px; height:46px; background:linear-gradient(#a0ffc5,white,#4cf77d);
+    clip-path:polygon(52% 0,59% 39%,86% 22%,69% 48%,100% 54%,63% 61%,70% 86%,51% 67%,43% 100%,39% 64%,0 55%,40% 45%,22% 18%,46% 39%);
+}
+.li-scan {
+    width:86px; height:3px; border-radius:50%; background:white;
+    box-shadow:0 0 3px 2px #67eaff,0 0 12px 3px #079bff;
+}
+.li-scan::after { content:''; position:absolute; inset:-43px 0 1px; clip-path:polygon(38% 0,62% 0,100% 100%,0 100%); background:linear-gradient(transparent,#49dfff88); }
+.li-glare { inset:0; background:white; }
+.li-ripple {
+    width:240px; height:98px; border:3px solid #fff; border-radius:50%;
+    box-shadow:0 0 6px #63c5fe, inset 0 0 16px #6dc8ff;
+    background:radial-gradient(ellipse, transparent 40%, #f5ffff 43%, #7ad6ff66 46%, transparent 62%);
+}
+.li-seam {
+    width:60px; height:86px; background:linear-gradient(transparent,#fcffff 28%,#d0e7ef 66%,transparent);
+    clip-path:polygon(90% 0,54% 35%,66% 44%,31% 63%,38% 71%,0 100%,29% 68%,20% 61%,55% 42%,43% 34%);
+}
+.lobby-left.li-call-high #iris-dialogue-box { translate:0 -33vh; }
+/* 鏡頭帶往櫃檯時，對話框跟著同一段運鏡落回底部。 */
+.lobby-left.li-on:not(.li-call-high) #iris-dialogue-box { transition:translate .9s cubic-bezier(.32,.72,0,1); }
+.li-impact {
+    position: absolute; z-index: 561; width: 208px; height: 118px; margin: -92px 0 0 -104px;
+    background: linear-gradient(#feffdb 26%, #caffb6 70%, #3affb0);
+    clip-path: polygon(49% 61%, 83% 2%, 71% 44%, 97% 31%, 77% 64%, 100% 75%, 69% 79%, 84% 98%, 49% 83%, 10% 97%, 31% 76%, 1% 64%, 22% 51%, 8% 21%, 36% 45%, 31% 0%);
+}
+.lobby-left.li-on:has(.li-film) :is(.lb-dock, #lb-scene-badge) { visibility: hidden; }
+.lobby-left.li-band-only .lb-dock,
+.lobby-left.li-band-only .lstage-edit-btn,
+.lobby-left.li-band-only .lstage-set-btn { visibility: hidden; }
+.lobby-left.li-band-only .lw-wrist.is-open .lw-x {
+    outline: 2px solid #f4d58a;
+    box-shadow: 0 0 14px rgba(244, 213, 138, .6);
+}
 /* 發亮：手環那顆、愛麗絲（世界門那顆用大廳原本的亮法） */
 .lw-wrist .lw-orb.li-glow .lw-halo { opacity: 1; }
 .lw-wrist .lw-orb.li-glow::after {
@@ -65,6 +134,10 @@
 }
 
 /* P1 等主角回一句：貼在對話框裡面的下緣（404 的黑綠）；寫死版兩顆、模型版一格打字 */
+#iris-text.li-answering {
+    padding-bottom: calc(var(--li-reply-h) + 18px);
+    max-height: calc(min(34vh, 250px) + var(--li-reply-h)) !important;
+}
 .li-ask {
     position: absolute; transform: translateY(-100%); z-index: 2;
     display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;

@@ -561,7 +561,7 @@
             R.shut[k] = { cv: c, x: ox, y: oy };
         });
     }
-    function drawView(g, R, k, motion, t, S, fist, closed) {
+    function drawView(g, R, k, motion, t, S, fist, closed, head = 0) {
         const r = R.rig[k]; if (!r || r.baseY < 0) return;
         const L = MOTION_LEN[motion] || 2.4, tq = ((t - LAG) % L + L) % L;
         const P = pose(motion, k, t), Q = pose(motion, k, tq), nn = neckOf(P, r), nq = neckOf(Q, r), c = x => Math.max(-LAG_MAX * r.s, Math.min(LAG_MAX * r.s, x * LAG_K));
@@ -583,7 +583,7 @@
         }
         g.save();
         g.translate(nn.x + lag.x, nn.y + lag.y);
-        g.translate(r.cx, neck0); g.rotate((P.rot + P.head) * Math.PI / 180); g.translate(-r.cx, -neck0);
+        g.translate(r.cx, neck0); g.rotate((P.rot + P.head + head) * Math.PI / 180); g.translate(-r.cx, -neck0);
         _put(g, (closed && R.shut && R.shut[k]) || R.layers[k * 3]);
         g.restore();
     }
@@ -787,6 +787,41 @@
         try { if (a.el.style.opacity !== '0') a.el.style.opacity = '0'; } catch (e) {}
     }
 
+    // 單獨畫一張坐姿，畫布和狀態只屬於過場，不加入大廳的更新名單。
+    function drawSeat(world, actor, parts, seat) {
+        const frame = { a: actor, parts, sit: { seat } };
+        _drawSit(frame, { world }, 0);
+        return frame.sc;
+    }
+
+    // 序章的獨立畫布。沿用原本的頭、身、手素材，手的位置以腳底為原點，單位同地圖。
+    async function gestureRig(skin) {
+        const { S, R } = await rigOf(skin);
+        const { cw, ch, s, k0 } = S.Lo, K = kit(), L = K.LIMB;
+        const el = document.createElement('canvas');
+        el.width = cw * 2; el.height = ch;
+        el.style.cssText = 'position:absolute;top:0;left:-50%;width:200%;height:100%';
+        const g = el.getContext('2d');
+        function draw(dir, h, { reach = 0, lift = 0, head = 0, blink = false, fold = 0 }) {
+            const k = dir === 3 ? 2 : dir ? 1 : 0, V = S.views[k], u = s * k0 * h / ch;
+            const x = k === 1 ? L.fistSideX * u + reach : L.fistX * u * (1 - fold);
+            const y = (L.below + L.fistUp) * u + lift;
+            g.resetTransform(); g.clearRect(0, 0, el.width, el.height);
+            g.translate(cw, ch - 1); g.scale(dir === 1 ? -k0 * s : k0 * s, k0 * s);
+            g.translate(-V.px, -V.feet - L.below);
+            const hands = () => {
+                const fy = V.feet + L.below - y / u;
+                if (k !== 1) K.fist(g, V.px - x / u, fy, L.fistK, false, S.Lo.skin);
+                K.fist(g, V.px + x / u, fy, L.fistK, true, S.Lo.skin);
+            };
+            if (k === 2) hands();
+            drawView(g, R, k, 'idle', 0, S, null, blink, head);
+            if (k !== 2) hands();
+            return { x: dir === 1 ? -x : x, y: -y };
+        }
+        return { el, draw };
+    }
+
     // ================= 大廳：站著時疊一張畫布照衣櫥的待機呼吸畫 =================
     const _live = new Set(); let _timer = null;
     function bindLive(a, key, skin) {
@@ -819,7 +854,7 @@
             const a = B.a;
             const here = S && S.active && (a === S.player || S.npcs.indexOf(a) >= 0);
             if (!here || a.el !== B.el0 || !a.el || !a.el.isConnected) { unbindLive(B); continue; }
-            if (!B.parts || !a.frameW || !a.frameH) continue;
+            if (S.cutscene || !B.parts || !a.frameW || !a.frameH) continue;
             if (B.sit) { try { _drawSit(B, S, now); } catch (e) { console.warn('[DollCut] 坐姿畫不出來', e); sitPose(a, null); } continue; }
             if (a.walking || a.dest) { _showLive(B, false); continue; }
             try { _drawLive(B, S, now); } catch (e) { console.warn('[DollCut] 畫不出來，照舊用走路圖', e); unbindLive(B); }
@@ -1086,7 +1121,7 @@
         autoCut,            // 三面原圖 → 自動切好的 JSON（生完不倒翁時存）
         openPanel,          // 裝扮頁「切頭和身體」
         bindLive, unbindLive, refresh,
-        sitPose, eat, canSit,   // 🪑 坐下（照衣櫥坐桌前）、吃一口（照衣櫥叉子吃一口）；lobby_cafe_regulars.js 用
+        sitPose, eat, canSit, drawSeat, gestureRig,
         _parts: partsOf, _eyesOf: eyesOf, _fitEyes: fitEyes, _buildSheet: buildSheet, _prep: prep, _autoSeg: autoSeg, _pieces: makePieces, _encode: encode, _decode: decode, _live: () => _live,
     };
 })();

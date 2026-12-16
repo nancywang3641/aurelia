@@ -486,6 +486,8 @@
         function hideBoot() {
             const boot = document.getElementById('aurelia-boot');
             if (boot) {
+                // 開場結束時入口還覆蓋著畫面，直接移除底下的開機層，避免再淡出一次。
+                if (document.getElementById('aurelia-gate')) { boot.remove(); return; }
                 boot.classList.add('hidden');
                 setTimeout(() => boot.remove(), 700);
             }
@@ -534,8 +536,11 @@
                 window.eventEmit('VN_PANEL_READY');
                 window.eventEmit('CHAT_CHANGED');
                 setProgress(100, 'READY');
-                // 開場（連線入口→行李箱，core/aurelia_gate.js）跟開機畫面收掉同時淡進來，大廳在它底下照常掛好
-                setTimeout(() => { hideBoot(); if (!SIMS_MODE && window.AureliaGate) window.AureliaGate.auto(); }, 300);
+                // 入口在開機層上淡入，查存檔和淡入期間都不露出底下的書咖。
+                setTimeout(() => {
+                    if (SIMS_MODE || !window.AureliaGate) hideBoot();
+                    else window.AureliaGate.auto().finally(hideBoot);
+                }, 300);
                 if (SIMS_MODE) window.OS_SIMS.boot();
             }, 1500);
         }

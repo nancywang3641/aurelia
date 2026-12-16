@@ -227,19 +227,30 @@
         renderLists();
     }
 
+    let _closeDock = null;
     function openModal() {
+        if (_closeDock) return;
         init();
         const root = document.getElementById('chaos-modal-root');
         if (!root) return;
         root.classList.add('active');
         // 停靠態的手機版位由 .lobby-left.void-dock-open 那組給（同世界門／交易所／占卜）
         if (root.classList.contains('chaos-dock')) root.parentElement?.classList.add('void-dock-open');
+        if (root.parentElement.matches('.lobby-left.lstage-on')) {
+            _closeDock = window.LobbyStage.mountDock(root, () => {
+                root.classList.remove('active');
+                root.parentElement.classList.remove('void-dock-open');
+                _closeDock = null;
+            });
+        }
     }
 
-    function closeModal() {
+    function closeModal(immediate = false) {
+        if (_closeDock) return _closeDock(immediate);
         const root = document.getElementById('chaos-modal-root');
-        if (root) root.classList.remove('active');
-        try { document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
+        if (!root?.classList.contains('active')) return;
+        root.classList.remove('active');
+        root.parentElement?.classList.remove('void-dock-open');
     }
 
     // === 5. AI API 極速合併生成 ===

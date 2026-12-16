@@ -1398,7 +1398,9 @@ html.aur-no-home #void-estate-btn { display: none; }
     letter-spacing:.2em !important; color:#fff !important;
 }
 .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text {
-    box-sizing:border-box; padding:14px 22px 16px; min-height:calc(1.75em + 30px);
+    box-sizing:border-box; padding:14px 22px 16px;
+    /* 共用三行底高，覆蓋舊 404 主題的 44px 限制。長句到達上限後在框內捲動。 */
+    min-height:calc(5.25em + 30px) !important; overflow-y:auto;
     font-family:var(--lbh-serif); font-size:clamp(16px, 1.5vw, 23px); font-weight:500; letter-spacing:.1em;
     color:#fff !important; line-height:1.75 !important; text-shadow:0 1px 6px rgba(var(--lbh-deep),.6);
     max-height:min(34vh, 250px) !important;
@@ -1409,15 +1411,15 @@ html.aur-no-home #void-estate-btn { display: none; }
 /* 旁白、「想了想…」那種斜體字：void_terminal.js 是照舊版霧白對話卡寫死深咖啡色（#5c3a28），放到現在的深色底上看不清楚。
    跟他說的話（純白正體）要一眼分得開：淡一階（約六成，帶一點地點色）、斜體、小一號。那邊寫在 style 裡，所以要 !important */
 .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text .void-nar {
-    color:rgba(255,255,255,.62) !important;
-    color:color-mix(in srgb, rgb(var(--lbh-soft)) 20%, rgba(255,255,255,.55)) !important;   /* 混完約 .64 不透明 */
+    color:rgba(255,255,255,.86) !important;
+    color:color-mix(in srgb, rgb(var(--lbh-soft)) 12%, rgba(255,255,255,.84)) !important;   /* 旁白靠斜體、小一號跟台詞分開；顏色只淡一點點，太淡在藍灰底上看不清 */
     font-style:italic !important; font-size:.88em !important; letter-spacing:.06em;
 }
 /* 旁白一律不掛名牌、字是旁白的樣子：void_terminal.js 決定這句是旁白的當下就在對話框掛 .is-nar（_narMode），只看這個 class，
    不看框裡的字（第一格字還沒打出來）。名牌那條是 display:flex !important，用 id 才壓得過那一長串選擇器 */
 #iris-dialogue-box.is-nar #iris-name-tag { display:none !important; }
 .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-dialogue-box.is-nar .void-text {
-    color:color-mix(in srgb, rgb(var(--lbh-soft)) 20%, rgba(255,255,255,.55)) !important; font-style:italic !important;
+    color:color-mix(in srgb, rgb(var(--lbh-soft)) 12%, rgba(255,255,255,.84)) !important; font-style:italic !important;
 }
 .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text::-webkit-scrollbar { width:6px; }
 .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text::-webkit-scrollbar-thumb { background:rgba(255,255,255,.7); border-radius:3px; }
@@ -1747,8 +1749,8 @@ html.aur-no-home #void-estate-btn { display: none; }
     scrollbar-color:rgba(0,255,65,.6) transparent;
 }
 .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text::-webkit-scrollbar-thumb { background:rgba(0,255,65,.6); }
-.void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text .void-nar { color:rgba(184,255,203,.6) !important; font-style:italic !important; font-size:.88em !important; }
-.void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-dialogue-box.is-nar .void-text { color:rgba(184,255,203,.6) !important; font-style:italic !important; }
+.void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text .void-nar { color:rgba(184,255,203,.84) !important; font-style:italic !important; font-size:.88em !important; }
+.void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-dialogue-box.is-nar .void-text { color:rgba(184,255,203,.84) !important; font-style:italic !important; }
 .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-input { color:#b8ffcb !important; }
 .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-input::placeholder { color:rgba(0,255,65,.5) !important; }
 .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-send-btn { color:#b8ffcb !important; box-shadow:inset 0 0 0 1.5px rgba(0,255,65,.5) !important; }

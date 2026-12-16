@@ -1139,6 +1139,7 @@
             const probe = new Image();
             if (!String(src.sheet).startsWith('data:')) probe.crossOrigin = 'anonymous';   // 要讀alpha量實寬
             probe.onload = () => {
+                if (a.el !== el) return;   // 造型已換過，舊圖不可替新圖解除 loading
                 a.frameW = probe.naturalWidth / 3; a.frameH = probe.naturalHeight / 4;
                 el.style.backgroundImage = 'url("' + probe.src + '")';   // 🚨 CORS探針先載、bg再吃快取；反序會污染快取讀不到alpha（probe.src＝真的拿到的那個網址，換過 raw 也對）
                 _measureSheetBounds(a, probe);
@@ -1151,7 +1152,11 @@
             el.src = src;
             el.style.height = a.h + 'px';
             // 有皮膚(3x4)待換的話先別顯示這張預設單圖，等 _swapActorSrc 換好才顯示
-            el.addEventListener('load', () => { placeActor(a); _measureActorBounds(a); if (!a._skinPending) a.el.classList.remove('lstage-loading'); }, { once: true });
+            el.addEventListener('load', () => {
+                if (a.el !== el) return;
+                placeActor(a); _measureActorBounds(a);
+                if (!a._skinPending) el.classList.remove('lstage-loading');
+            }, { once: true });
         }
         S.world.appendChild(el);
         placeActor(a);
@@ -1323,6 +1328,7 @@
             const probe = new Image();
             if (!String(src.sheet).startsWith('data:')) probe.crossOrigin = 'anonymous';   // 要讀alpha量實寬
             probe.onload = () => {
+                if (a.el !== el) return;
                 a.frameW = probe.naturalWidth / 3; a.frameH = probe.naturalHeight / 4;
                 el.style.backgroundImage = 'url("' + probe.src + '")';   // 🚨 CORS探針先載、bg再吃快取；反序會污染快取讀不到alpha（probe.src＝真的拿到的那個網址）
                 _measureSheetBounds(a, probe);
@@ -1334,7 +1340,10 @@
             if (!String(src).startsWith('data:')) el.crossOrigin = 'anonymous';
             el.src = src;
             el.style.height = a.h + 'px';
-            el.addEventListener('load', () => { placeActor(a); _measureActorBounds(a); a.el.classList.remove('lstage-loading'); }, { once: true });
+            el.addEventListener('load', () => {
+                if (a.el !== el) return;
+                placeActor(a); _measureActorBounds(a); el.classList.remove('lstage-loading');
+            }, { once: true });
         }
         a.el.replaceWith(el);
         a.el = el;
@@ -1431,6 +1440,7 @@
             const k = e.key.toLowerCase();
             // 🎮 對話快捷鍵：走近 NPC 按 E/F 開聊；對話中按 E/F/Esc 收起（省得每次點 ✖）。不做「移動自動關」避免誤觸。
             if (e.type === 'keydown' && (k === 'e' || k === 'f' || k === 'escape')) {
+                if (window.LobbyIntro?.blocksExits) return;   // 序章的 E／F 由引導接手
                 if (S.talkTarget) { endTalk(); e.preventDefault(); e.stopPropagation(); return; }
                 if (k !== 'escape' && S.player && !S.edit) {
                     let best = null, bestD = Infinity;
@@ -1739,7 +1749,9 @@
         return npc;
     }
     function placeNpcExtras(npc) {
-        const x = Math.round(npc.x), ty = Math.round(npc.y + 8), hy = Math.round(npc.y - npc.h - 6);
+        // 櫃檯的名牌貼在檯面，避開正前方的玩家。
+        const labelY = S.scene === 'hall' && npc.key === 'alice' ? npc.y - npc.h * .36 : npc.y + 8;
+        const x = Math.round(npc.x), ty = Math.round(labelY), hy = Math.round(npc.y - npc.h - 6);
         if (npc._ex === x && npc._ety === ty) return;   // 沒移動就不碰 DOM
         npc._ex = x; npc._ety = ty;
         // 名牌、搭話鈕跟著人走：寫 translate 屬性不寫 left/top（同 placeActor：不弄髒版面）；CSS 的 transform 置中照樣疊上去
@@ -2090,11 +2102,11 @@
         }
         _applySceneHeader();
         hideDialog();
-        try { window.OS_PT?.closeExchange?.(); } catch (e) {}   // 離開白兔→收起買房面板
+        try { window.OS_PT?.closeExchange?.(true); } catch (e) {}   // 離開白兔→收起買房面板
         try { window.OS_CAFE?.closeWorkshop?.(); } catch (e) {}   // 離開瀅瀅→收起書咖櫃檯
         try { window.OS_WORLDGATE?.closeGate?.(); } catch (e) {}   // 離開愛麗絲→收起世界門
         try { window.OS_WORLDGATE?.closeMeet?.(); } catch (e) {}   // 離開旅人→收起組隊卡(身分卡不動,右鍵開的可獨立看)
-        try { window.OS_CHAOS?.closeModal?.(); } catch (e) {}   // 離開柴郡→收起混沌片場
+        try { window.OS_CHAOS?.closeModal?.(true); } catch (e) {}   // 離開柴郡→收起混沌片場
         // 🏪 黑市不在這裡收：它已經不是柴郡的面板，改掛在圓桌熱點上，關窗走 _winClosers（離場/開別的窗都會收）
     }
     // 場景預設門面：書咖=瀅瀅、大廳=愛麗絲、404=柴郡（場景牌/名牌/輸入框提示跟著場景走）
@@ -2206,7 +2218,7 @@
     //   每格都問＝每格多一次同步重排（10-20 卡頓量測：酒館聊天 DOM 肥時一格 2ms 上下）→ 結果留 250ms，便宜的檢查照每格做
     let _hidAt = -1e9, _hidVal = false;
     function _stageHidden() {
-        if (document.hidden) return true;
+        if (S.cutscene || document.hidden) return true;
         if (!S.root || !S.root.isConnected) return true;
         const now = performance.now();
         if (now - _hidAt < 250) return _hidVal;
@@ -2298,6 +2310,29 @@
             }
         }
     }
+    // 過場只借素材。停掉整個遊戲迴圈和輸入，交還操作時不重播積存的移動。
+    function setCutscene(on, pose) {
+        if (!!S.cutscene === on) return;
+        S.cutscene = on;
+        S.root.inert = on;
+        S.root.classList.toggle('li-filming', on);
+        S.keys = {};
+        if (S.joy) S.joy.x = S.joy.y = 0;
+        const p = S.player;
+        if (p) {
+            p.dest = null; p.walking = false; p.frame = 1; p.animT = 0;
+            if (pose) { p.x = pose.x; p.y = pose.y; p.dir = pose.dir; p.flip = pose.dir === 2; }
+        }
+        if (on) {
+            cancelAnimationFrame(S.raf);
+            clearTimeout(S.sleepT); S.sleepT = null;
+        } else {
+            if (p) placeActor(p);
+            fitCamera();
+            S.last = performance.now();
+            S.raf = requestAnimationFrame(tick);
+        }
+    }
     function tick(now) {
         if (_stageHidden()) {
             S.raf = null;
@@ -2367,7 +2402,7 @@
             placeActor(p);
             _updateSeeThrough();   // 👻 被建築蓋住→開圓形透視窗
             // 🚪 過門判定：落地後必須先「走出」觸發區一次，門才重新武裝（防落點在門區內乒乓轉場）
-            if (!S.transitioning) {
+            if (!S.transitioning && !window.LobbyIntro?.blocksExits) {
                 // 🏘 帶 plot 的門＝那塊地上的房子，房子還沒蓋就沒有門可以進
                 const door = CFG.doors.find(D =>
                     p.x > D.x && p.x < D.x + D.w && p.y > D.y && p.y < D.y + D.h
@@ -2825,7 +2860,7 @@
         const go = () => {
             if (done) return; done = true;
             p.removeEventListener('load', go);
-            if (!p.isConnected) return;
+            if (!p.isConnected || p.classList.contains('is-out')) return;
             p.classList.remove('is-pin-wait');
             if (!left.querySelector(DOCK_WINS)) return;   // 一般對話直接出現；金線只給開著停靠面板（世界門、書咖櫃檯這類）時
             try { p.animate([{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: PIN_MS, easing: PIN_EASE }); } catch (e) { return; }
@@ -2840,7 +2875,8 @@
             ln.style.zIndex = String((parseInt(getComputedStyle(p).zIndex, 10) || 4) + 1);
             left.appendChild(ln);
             const a = ln.animate([{ transform: 'translateY(0)', opacity: 1 }, { opacity: 1, offset: .92 }, { transform: 'translateY(' + (-R.height) + 'px)', opacity: 0 }], { duration: PIN_MS, easing: PIN_EASE });
-            a.onfinish = a.oncancel = () => ln.remove();
+            p._pinLine = ln;
+            a.onfinish = a.oncancel = () => { ln.remove(); if (p._pinLine === ln) p._pinLine = null; };
         };
         p.addEventListener('load', go);
         setTimeout(() => { if (!done) { done = true; p.removeEventListener('load', go); p.classList.remove('is-pin-wait'); } }, 3000);   // 圖一直沒來：別讓人整個藏著
@@ -2849,23 +2885,28 @@
     const POUT_MS = 520;
     function _portraitOut(p, ms) {
         if (!p || p.classList.contains('is-out')) return;
+        p._pinLine?.remove();
+        if (p.classList.contains('is-pin-wait')) { p.remove(); return; }
         if (_orbStill() || !p.animate || !p.isConnected) { p.remove(); return; }
-        if (!p.classList.contains('is-docked') && !p.parentNode.querySelector(DOCK_WINS)) { p.remove(); return; }   // 一般對話直接收
+        if (!p.parentNode.querySelector(DOCK_WINS)) { p.remove(); return; }   // 一般對話直接收
         const left = p.parentNode, L = left.getBoundingClientRect(), R = p.getBoundingClientRect();
         if (!R.width || !R.height) { p.remove(); return; }
         p.classList.add('is-out');
         p.style.pointerEvents = 'none';
+        const clip = getComputedStyle(p).clipPath;
+        const start = clip === 'none' ? 'inset(0 0 0 0)' : clip;
+        const top = (parseFloat(start.slice(6)) || 0) / 100 * R.height;
         try { p.getAnimations().forEach(a => a.cancel()); } catch (e) {}
         let a;
-        try { a = p.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(100% 0 0 0)' }], { duration: ms || POUT_MS, easing: PIN_EASE, fill: 'forwards' }); } catch (e) { p.remove(); return; }
+        try { a = p.animate([{ clipPath: start }, { clipPath: 'inset(100% 0 0 0)' }], { duration: ms || POUT_MS, easing: PIN_EASE, fill: 'forwards' }); } catch (e) { p.remove(); return; }
         const ln = document.createElement('i');
         ln.className = 'lstage-pin-line';
         ln.style.left = (R.left - L.left - 20) + 'px';
         ln.style.width = (R.width + 40) + 'px';
-        ln.style.top = (R.top - L.top - 1) + 'px';
+        ln.style.top = (R.top - L.top + top - 1) + 'px';
         ln.style.zIndex = String((parseInt(getComputedStyle(p).zIndex, 10) || 4) + 1);
         left.appendChild(ln);
-        const la = ln.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .08 }, { transform: 'translateY(' + R.height + 'px)', opacity: 1 }], { duration: ms || POUT_MS, easing: PIN_EASE, fill: 'forwards' });
+        const la = ln.animate([{ transform: 'translateY(0)', opacity: 0 }, { opacity: 1, offset: .08 }, { transform: 'translateY(' + (R.height - top) + 'px)', opacity: 1 }], { duration: ms || POUT_MS, easing: PIN_EASE, fill: 'forwards' });
         p._pout = { a, ln, la };
         a.onfinish = () => { if (p._pout && p._pout.a === a) { ln.remove(); p.remove(); } };
     }
@@ -2881,6 +2922,35 @@
     // 右邊停靠的面板（書咖櫃檯、世界門、占卜、造物、交易所、白板、混沌片場）開著時，立繪站在面板左邊旁邊，
     //   不是釘在畫面最左邊（面板窄的時候中間空一大塊、人離面板很遠）。電腦寬才排，手機照舊。窗大小變了重量
     const DOCK_WINS = '.wg-win, .oc-win, .lstage-wswin, .os-pt-dock, .snb-win, #chaos-modal-root.chaos-dock.active';
+    // 和世界門共用 winFx。pxbfx 會讓立繪同時退場，等窗動畫結束才解除停靠。
+    // 切換面板、切場或略過特效時立即收尾，舊動畫不能再收掉下一個人。
+    function mountDock(box, teardown) {
+        const host = box.parentElement;
+        if (!host.matches('.lobby-left.lstage-on')) return teardown;
+        box.classList.add('lstage-managed');
+        _dockPortrait();
+        const portrait = host.querySelector('.lstage-talk-portrait:not(.is-out)');
+        const px = window.PxBase;
+        let closing = false;
+        const finish = _regOnce(() => {
+            box._pxbFx?.(false);
+            if (portrait?.isConnected && !S.talkTarget) {
+                portrait._pinLine?.remove();
+                if (portrait._pout) _portraitRevive(portrait);
+                portrait.remove();
+            }
+            teardown();
+            box.style.pointerEvents = '';
+            box.classList.remove('lstage-managed');
+        });
+        px?.winFx(box, 'in');
+        return immediate => {
+            if (immediate || !px || _orbStill()) return finish();
+            if (closing) return;
+            closing = true;
+            px.winFx(box, 'out').then(finish, finish);
+        };
+    }
     // 一張圖裡真的有畫東西的左右範圍（0～1），照透明度量，縮成 96 寬量就好；一張只量一次。量不了（跨網域被擋）當沒有空白
     const _alphaBoxes = new Map();
     function _alphaBox(src) {
@@ -2938,7 +3008,18 @@
             const p = left.querySelector('.lstage-talk-portrait:not(.is-out)'), w = left.querySelector(DOCK_WINS);
             if (!p) return;
             if (!w || _narrowScreen()) { p.classList.remove('is-docked'); return; }
-            const L = left.getBoundingClientRect(), R = w.getBoundingClientRect();
+            const L = left.getBoundingClientRect();
+            if (w.matches('.os-pt-dock')) {
+                // 白兔原圖 972×1882，透明邊各佔 15/96。按可見寬度把整組置中，
+                // 圖片載入前就能定位，不取滑入過程中的座標。
+                const dw = Math.min(L.width * .52, L.height * .82 * 972 / 1882);
+                const right = Math.max(16, (L.width - w.offsetWidth - dw * 66 / 96 - 8) / 2);
+                w.style.setProperty('--osx-right', right + 'px');
+                p.style.setProperty('--lstage-dock-r', (right + w.offsetWidth + 8 - dw * 15 / 96) + 'px');
+                p.classList.add('is-docked');
+                return;
+            }
+            const R = w.getBoundingClientRect();
             if (!R.width || R.left - L.left < 200) { p.classList.remove('is-docked'); return; }
             // 圖右邊的透明空白（愛麗絲那張畫布比人寬很多）：照人真正的右緣貼面板，不照圖框
             const ab = _alphaBox(p.currentSrc || p.src), P = p.getBoundingClientRect();
@@ -2968,7 +3049,7 @@
     //    版型照以前的占卜浮窗（11-26 拆了）：右側靠邊、左邊留給帽匠立繪；開面板＝收掉對話框但人留著。
     //    差別是這扇窗沒有自己的標題列——面板自帶阿洛畫的標題與 ✕（一頁只留一顆離開鈕）。
     let _wsWin = null;   // 造物工坊浮窗單例（開聊時要收掉，見 startTalk）
-    function _closeWorkshopPanel() { if (_wsWin) { try { _wsWin(); } catch (e) {} } }
+    function _closeWorkshopPanel() { if (_wsWin) { try { _wsWin(true); } catch (e) {} } }
     function _openWorkshopPanel() {
         _closeWins();
         endTalk();      // 正在跟帽匠聊 → 結束（順帶收掉立繪與其他面板）
@@ -2977,16 +3058,15 @@
         const box = document.createElement('div');
         box.className = 'lstage-wswin';
         const host = document.querySelector('.lobby-left') || S.root;
-        const close = _regOnce(() => {
+        host.appendChild(box);
+        host.classList.add('void-dock-open');
+        const close = mountDock(box, () => {
             box.remove();
             _wsWin = null;
-            if (!S.talkTarget) _dropPortrait(host);
-            try { host.classList.remove('void-dock-open'); } catch (e) {}
+            host.classList.remove('void-dock-open');
         });
         _wsWin = close;
-        host.appendChild(box);
-        host.classList.add('void-dock-open');   // 手機版靠這個 class 讓面板改吃滿寬（同世界門/交易所）
-        if (window.LobbyWorkshop) window.LobbyWorkshop.mount(box, { onClose: close });
+        if (window.LobbyWorkshop) window.LobbyWorkshop.mount(box, { onClose: () => close() });
         else box.innerHTML = '<div class="lws-fail">造物工坊面板載入失敗</div>';
     }
 
@@ -3332,7 +3412,7 @@
         catch (e) { console.warn('[LobbyStage] 開面板失敗', npcKey, e); }
         _dockPortrait();
         const left = document.querySelector('.lobby-left');
-        if (!left || !panel.win) return;
+        if (!left || !panel.win || left.querySelector(panel.win)?.classList.contains('lstage-managed')) return;
         const dropPortrait = () => { if (!S.talkTarget) _dropPortrait(left); };
         let seen = !!left.querySelector(panel.win);
         const closer = _regOnce(() => { obs.disconnect(); try { panel.close && panel.close(); } catch (e) {} dropPortrait(); });
@@ -3530,6 +3610,7 @@
     }
     function unmount() {
         if (!S.active) return;
+        S.cutscene = false;
         S.camHold = null; clearTimeout(_camHoldT);   // 世界門旅人頁停住的鏡頭：換場景就放掉
         // 🧱 切塊換場演到一半就離開舞台：這一趟的格線收掉；不是換場那一下的話，墊在底下的舊場景定格也拿掉
         try { window.AURELIA_TILEFX?.clear?.(S.root); } catch (e) {}
@@ -3740,6 +3821,7 @@
         getDefaultTarget,
         setTalkTarget: (t) => { S.talkTarget = t || null; },
         endTalk,
+        mountDock,
         showDialog,
         hideDialog,
         getNpcHistory,
@@ -3771,7 +3853,7 @@
             get CFG() { return CFG; },   // CFG 會整顆換（_loadCfg），必須走 getter
             get MAP_W() { return MAP_W; }, get MAP_H() { return MAP_H; }, SCENES, SCENE_HEADER,   // getter：現在這間的地圖大小
             goScene, cityLocked: _cityLocked,   // 給 lobby_places.js（地點清單）
-            placeActor,
+            placeActor, setCutscene,
             regWin: _regWin, closeWins: _closeWins,
             // 給 lobby_dress.js（裝扮室/歷史窗）：皮膚存取/換裝/圖片工具/NPC歷史資料
             skins: _skins, saveSkin: _saveSkin,

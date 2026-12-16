@@ -120,6 +120,7 @@
             height: min(680px, 80%);
             background: none; backdrop-filter: none; display: block;
         }
+        .lobby-left.lstage-on > #chaos-modal-root.chaos-dock { transition: none; }
         #chaos-modal-root.chaos-dock .chaos-box {
             width: 100%; max-width: none; height: 100%; max-height: none;
             border-radius: 10px;

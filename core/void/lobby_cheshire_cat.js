@@ -434,6 +434,11 @@
         return {
             // 講話：嘴一開一合（talk(false) 停住）
             talk(on) { if (cur === me && !still) TALK.talking = !!on; },
+            look(dx, dy) {
+                if (cur !== me || still) return;
+                const d = Math.hypot(dx, dy) || 1;
+                TALK.look = [dx / d, dy / d];
+            },
             // 大笑一下（臉還沒浮出來就等浮出來再笑）；cover 模式＝從這一刻開始一陣一陣笑（原檔）
             laugh() { if (cur !== me || still) return; const t = Math.max(tNow(), T_ON + .5); if (talkMode) TALK.laugh0 = t; else LAUGH0 = t; },
             // 縮回去、裂縫合上、笑容最後淡掉；收完拆掉。回 Promise

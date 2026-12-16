@@ -6,7 +6,7 @@
    配色跟對話模式的霧白右欄同一套（白底、靛藍字、天藍與金色點綴）。
 
    三種掛法都要成立：
-   ① 舞台桌機：貼右側、垂直置中、高度照內容（太高就自己捲）
+   ① 舞台桌機：白兔與面板整組置中、高度照內容（太高就自己捲）
    ② 舞台手機：大家共用的停靠版位（lobby.css 的 .lobby-left.void-dock-open .os-pt-dock，上下左右都釘死）
    ③ 對話模式：被搬進地點視圖的窗格，外層以 !important 撐滿（lobby.css 的 .lb-pv-body > #os-pt-shop-dock）
    → 外框一律吃滿自己的 dock、內容自己捲；內容本身限寬置中，窗格很寬時不會拉成一條。
@@ -20,6 +20,10 @@
     transition: opacity .28s ease, transform .28s ease;
 }
 .osx-dock.on { opacity: 1; transform: translate(0, -50%); }
+.lobby-left.lstage-on > .osx-dock { transition: none; }
+@media (min-width: 761px) {
+    .lobby-left.lstage-on > .osx-dock { right: var(--osx-right, calc(50% - min(23%, 270px))); }
+}
 
 .osx-frame, .osx-frame * { box-sizing: border-box; }
 

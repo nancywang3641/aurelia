@@ -2,7 +2,7 @@
    由實驗室 D:\Vproject\AURELIA_RUNNER_LAB 的 gate.html＋login.html 搬來，拿掉測試面板；海和聲音在 core/aurelia_void_sea.js。
 
    什麼時候播（AureliaGate.auto）：
-   - 網頁版：每次打開（index.html 開機畫面收掉那一刻叫）。
+   - 網頁版：每次打開（index.html 開機完成時叫，開機層留在入口下方）。
    - 酒館：第一次打開奧瑞亞（index.js 第一次掛上大廳那一刻叫）；之後只在大廳設置按「重看開場」才播。
    - 大廳設置的「打開時播開場」關掉＝兩邊都不自動播（AUTO_KEY）。
    行李箱只認兩樣東西，都是奧瑞亞原本就有的，這裡不另存一份：
@@ -125,17 +125,19 @@ function finish(result) {
     if (!root) return;
     root.classList.add('ag-out');
     const r = root;
-    setTimeout(() => { if (root === r) teardown(); }, 950);
+    const revealed = new Promise(resolve => setTimeout(() => {
+        if (root === r) teardown();
+        resolve();
+    }, 950));
     const done = resolveDone; resolveDone = null;
     if (done) done(result || { skipped: true });
     // 掉進 404 的那一次：開場收掉後演橋接劇本；挑了「到了先開造型店」的，劇本演完才開
     if (result && result.landed404) {
         const wantDress = C.wantDress;
-        setTimeout(() => {
-            const LI = win.LobbyIntro || window.LobbyIntro;
-            const run = (LI && LI.play) ? LI.play() : Promise.resolve();
-            run.catch(() => {}).then(() => { if (wantDress) setTimeout(openDress, 400); });
-        }, 1000);
+        // 黑幕淡出時先擺好演員；幕收完的同一拍才開始掉落。
+        const LI = win.LobbyIntro || window.LobbyIntro;
+        const run = LI?.play ? LI.play({ revealed }) : revealed;
+        run.catch(() => {}).then(() => { if (wantDress) setTimeout(openDress, 400); });
     }
 }
 function fitHz() { if (root) root.style.setProperty('--ag-hz', Math.round(win.innerHeight * HZ) + 'px'); }
@@ -395,6 +397,7 @@ function depart() {
     if (showLine) { later(() => typeLine('上一次打包的人，帶走的是自己。'), t); t += 3300; }
     if (M.full) {
         const AR = win.AureliaRift || window.AureliaRift;
+        if (M.land && C.pick) win.LobbyEmber?.prepare(C.pick);   // 穿梭期間準備選好的造型，落地不等載入
         if (AR) prep = AR.prepare({});   // 這一下是使用者點的，聲音現在建才出得了聲
         later(() => {
             saveName(); saveLook();
@@ -516,7 +519,14 @@ async function auto() {
     if (!isStandalone() && seen()) return { skipped: true };
     try { if (/[?&]nogate\b/.test(win.location.search)) return { skipped: true }; } catch (e) {}
     if (_running) return _running;
-    return play_({ mode: (await isNewcomer()) ? 'full' : 'short' });
+    // 酒館沒有開機層。保留面板尺寸供大廳初始化，入口開始淡出才顯示面板。
+    const panel = !isStandalone() ? doc.getElementById('aurelia-embedded-root') : null;
+    panel?.classList.add('ag-waiting');
+    try {
+        return await play_({ mode: (await isNewcomer()) ? 'full' : 'short' });
+    } finally {
+        panel?.classList.remove('ag-waiting');
+    }
 }
 function setAuto(on) {
     const A = win.AUI || window.AUI;

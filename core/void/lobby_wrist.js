@@ -284,6 +284,7 @@
         else { closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
+        wrist.dispatchEvent(new CustomEvent('lw-toggle', { bubbles: true, detail: { open: opened } }));
     }
 
     // ── 手機頁：螢幕裡的畫面往左滑＝換成手機（框不動，只有裡面那層推過去）──
@@ -293,7 +294,7 @@
     function setPage(n) {
         const host = pageHost(), VP = win.VoidPhoneShell;
         if (!host) return;
-        page = (n === 2 && VP?.dock) ? 2 : 1;
+        page = (n === 2 && VP?.dock && !left.classList.contains('li-band-only')) ? 2 : 1;
         if (page === 2) { VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
         host.classList.toggle('is-p2', page === 2);
         host.style.removeProperty('--lw-p');
@@ -305,7 +306,7 @@
         host.querySelector('.lw-sw1').addEventListener('click', (e) => { e.stopPropagation(); setPage(1); });
         let s = null, eatClick = 0;
         const start = (e, fromEdge) => {
-            if (e.pointerType === 'mouse' || !opened || s) return;
+            if (e.pointerType === 'mouse' || !opened || s || left.classList.contains('li-band-only')) return;
             if ((page === 1) === !!fromEdge) return;
             s = { x: e.clientX, y: e.clientY, id: e.pointerId, w: host.getBoundingClientRect().width, on: false, dx: 0, t: performance.now() };
         };

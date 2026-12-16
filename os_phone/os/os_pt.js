@@ -619,10 +619,9 @@
     }
 
     // ── 交易所面板 ───────────────────────────────────────
-    let _shopOpen = false;
+    let _shopClose = null;
     async function openExchange() {
-        if (_shopOpen) return;
-        _shopOpen = true;
+        if (_shopClose) return;
         _injectStyle();
         const old = document.getElementById('os-pt-shop-dock');
         if (old) old.remove();
@@ -651,7 +650,18 @@
               '<div class="osx-cards" id="os-pt-shop-items"></div>' +
             '</div></div>';
         host.appendChild(dock);
-        requestAnimationFrame(() => dock.classList.add('on'));
+        const remove = () => {
+            dock.remove();
+            host.classList.remove('void-dock-open');
+            _shopClose = null;
+        };
+        if (host.matches('.lobby-left.lstage-on')) {
+            dock.classList.add('on');
+            _shopClose = window.LobbyStage.mountDock(dock, remove);
+        } else {
+            _shopClose = remove;
+            requestAnimationFrame(() => dock.classList.add('on'));
+        }
         dock.querySelector('.osx-close').addEventListener('click', () => {
             try { if (window.LobbyStage && window.LobbyStage.endTalk) window.LobbyStage.endTalk(); } catch (e) {}   // ✕=離開白兔對話（連帶關面板）
             closeExchange();
@@ -660,12 +670,7 @@
         await _renderShopBody(dock);
     }
     // 收起交易所面板（endTalk 時由 lobby_stage 呼叫）
-    function closeExchange() {
-        _shopOpen = false;
-        try { document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
-        const el = document.getElementById('os-pt-shop-dock');
-        if (el) { el.classList.remove('on'); setTimeout(() => { try { el.remove(); } catch (e) {} }, 250); }
-    }
+    function closeExchange(immediate = false) { _shopClose?.(immediate); }
 
     async function _renderShopBody(mask) {
         const balEl = mask.querySelector('#os-pt-shop-bal');

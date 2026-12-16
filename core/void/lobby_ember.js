@@ -589,7 +589,7 @@
         _rafOn = false;
         let any = false;
         for (const b of _binds) {
-            if (!b.walkOn || !b.el || !b.on) continue;
+            if (window.LobbyStage?._S?.cutscene || !b.walkOn || !b.el || !b.on) continue;
             any = true;
             _place(b);
         }

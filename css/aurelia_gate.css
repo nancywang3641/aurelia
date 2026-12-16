@@ -2,6 +2,7 @@
    整層蓋在奧瑞亞最上面（#aurelia-gate），所有 class 帶 ag- 前綴、規則都掛在 #aurelia-gate 底下：
    這層疊在大廳／酒館上面，通用名字（.card、.tag、.face）會跟別的面板互相染色。
    版面和顏色照實驗室 D:\Vproject\AURELIA_RUNNER_LAB 的 gate.html／login.html，拿掉測試面板。 */
+#aurelia-embedded-root.ag-waiting { visibility: hidden; opacity: 0; }
 #aurelia-gate{
   --ag-bg:#fff;--ag-ink:#22314d;--ag-blue:#3b78d8;--ag-blue2:#8db8f2;--ag-pale:#dfeaf8;--ag-deep:#173462;--ag-mute:#7d92b5;--ag-coral:#e8735f;--ag-hz:60vh;
   position:fixed;inset:0;z-index:2147483000;background:var(--ag-bg);color:var(--ag-ink);overflow:hidden;
