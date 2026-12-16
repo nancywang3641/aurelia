@@ -810,40 +810,43 @@
         var k = Math.round((a[1] - h[1]) / (fb.h - 16) * 10000) / 10000, footY = fb.y + fb.h - 8, cx = fb.x + fb.w / 2;
         var fy = footY + ((p.seatY || footY - 38) - footY) * pos.sit, inner = pos.sit > 0.02 ? p.inner.replace(/<ellipse data-mochi="shadow"[^>]*\/>/, '') : p.inner;
         var tr = 'translate(' + _f(at[0]) + ' ' + _f(at[1]) + ') scale(' + (p.mirror ? -k : k) + ' ' + k + ') translate(' + _f(-cx) + ' ' + _f(-fy) + ')';
-        // 坐餐桌（有 p.table）：雙手整組改在桌面之上補畫，身體那層先拿掉拳頭（不然手往後收到桌緣後，原位那顆會從桌腳間露出來）
-        var dineHands = p.table && p.table._c && p.front && pos.sit > 0.5 && !p.noHandFront && p.front.indexOf('rf-dtable-front') >= 0;
-        var body = inner;
-        if (dineHands) {
-            var cut = body.lastIndexOf('<g data-mochi="fist-left"');
-            if (cut >= 0) body = body.slice(0, cut);
-            var fi0 = body.indexOf('<g data-mochi="fist-far"');
-            if (fi0 >= 0) { var fg = _grabG(body, 'fist-far'); if (fg) body = body.slice(0, fi0) + body.slice(fi0 + fg.length); }
-        }
+        var front = pos.sit > 0.5 && p.front;
+        var table = front && !p.noHandFront && front.indexOf('rf-dtable-front') >= 0;
+        var dineHands = table && p.table && p.table._c;
+        // 滑手機不收手、不加桌面。只把拿手機的近手連手機交給同桌排序，免得被對座的桌面蓋住。
+        var phone = p.phoneTable != null && inner.indexOf('<g class="rf-phone"') >= 0;
+        var ni = (front || phone) && !p.noHandFront ? inner.lastIndexOf('<g data-mochi="fist-left"') : -1;
+        var nearHand = ni >= 0 ? inner.slice(ni) : '';
+        var body = (dineHands || phone) && nearHand ? inner.slice(0, ni) : inner;
+        // 工坊 arrangePoseLayers 取最外層。側面 fist-right 已包在 fist-far，正面雙手都在 nearHand 那段。
+        var farHand = table ? _grabG(inner, 'fist-far') : '';
+        if (dineHands && farHand) body = body.replace(farHand, '');
         var out = '<g class="rf-person" transform="' + tr + '">' + body + '</g>';
-        // p.front＝桌子或扶手前景層：坐上去了就蓋在人上面；餐桌再把「遠手 → 整顆頭 → 近手」分層補畫在桌面上（頭與雙手不被桌緣吃掉，遠手也在臉後面）
-        if (p.front && pos.sit > 0.5) {
-            var grabG = _grabG;
-            var ni = inner.lastIndexOf('<g data-mochi="fist-left"');
-            var nearHand = (!p.noHandFront && ni >= 0) ? inner.slice(ni) : '';
-            var over = '';
-            if (dineHands) {
-                // 小圓桌太小：衣櫥「坐在桌前」的手位會伸進桌面三分之一（兩人對坐時像兩顆球擺在桌子中間）→ 雙手整組往後收，拳頭中心落在自己這側桌緣內一點
-                var fm = /data-mochi="fist-left" transform="translate\(([-\d.]+)[ ,]/.exec(nearHand), dx = 0;
-                if (fm) {
-                    var tc = p.table._c, sg = pos.x >= tc.x ? 1 : -1;
-                    var rim = room.project(tc.x + sg * p.table._R * 0.86, p.table._H, tc.z);
-                    var lx = cx + (rim[0] - at[0]) / (p.mirror ? -k : k), fx = +fm[1], fwd = fx < cx ? -1 : 1;
-                    if ((fx - lx) * fwd > 0) dx = lx - fx;   // 只在伸過桌緣時往回收；手還在腿上就不動
+        if (front || phone) {
+            var over = nearHand;
+            if (table) {
+                var head = ['head', 'eyes', 'head-hair', 'back-veil', 'side-veil-top'].map(function (name) { return _grabG(inner, name); }).join('');
+                // 同桌補畫會搬到另一個人的獨立 SVG。帶上衣櫥這格開頭的共用漸層，否則下巴填色透明，露出遠手。
+                // 整張一起畫時，補畫的定義和引用也要跟原圖分開。
+                var defs = /^<defs><\w+ id="([^"]+)"[\s\S]*?<\/defs>/.exec(inner);
+                if (defs) head = (defs[0] + head).replace(/( id="|url\(#|href="#)/g, '$1tbl-' + defs[1] + '-');
+                var dx = 0;
+                if (dineHands) {
+                    // 小圓桌太小：衣櫥「坐在桌前」的手位會伸進桌面三分之一（兩人對坐時像兩顆球擺在桌子中間）→ 雙手整組往後收，拳頭中心落在自己這側桌緣內一點
+                    var fm = /data-mochi="fist-left" transform="translate\(([-\d.]+)[ ,]/.exec(nearHand);
+                    if (fm) {
+                        var tc = p.table._c, sg = pos.x >= tc.x ? 1 : -1;
+                        var rim = room.project(tc.x + sg * p.table._R * 0.86, p.table._H, tc.z);
+                        var lx = cx + (rim[0] - at[0]) / (p.mirror ? -k : k), fx = +fm[1], fwd = fx < cx ? -1 : 1;
+                        if ((fx - lx) * fwd > 0) dx = lx - fx;   // 只在伸過桌緣時往回收；手還在腿上就不動
+                    }
                 }
-                // 前後：遠手 → 頭 → 近手（遠手收到桌緣後跟臉疊在一起，要被頭蓋住）
+                // 前後：遠手 → 頭 → 近手
                 var mv = function (s) { return s && dx ? '<g transform="translate(' + _f(dx) + ' 0)">' + s + '</g>' : s; };
-                over = mv(grabG(inner, 'fist-far') + grabG(inner, 'fist-right')) + grabG(inner, 'head') + grabG(inner, 'side-veil-top') + mv(nearHand);
-            } else if (!p.noHandFront && p.front.indexOf('rf-dtable-front') >= 0) {
-                over = grabG(inner, 'fist-far') + grabG(inner, 'fist-right') + grabG(inner, 'head') + grabG(inner, 'side-veil-top') + nearHand;
-            } else {
-                over = nearHand;
+                over = mv(farHand) + head + mv(nearHand);
             }
-            out += p.front + (over ? '<g class="rf-person-hand" transform="' + tr + '">' + over + '</g>' : '');
+            var tag = phone ? ' data-tbl="' + p.phoneTable + '"' : '';
+            out += (front || '') + (over ? '<g class="rf-person-hand"' + tag + ' transform="' + tr + '">' + over + '</g>' : '');
         }
         return out;
     }

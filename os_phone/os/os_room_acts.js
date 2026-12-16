@@ -743,7 +743,8 @@
           const key = RF.installAction(c, AID, {}), pos = RF.actionSeat(AID, at, sp), vw = sp.view || (side ? 'side' : 'back');
           const inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: vw, t: at, expr: RF.actionExpr(AID, at) || undefined })), vw);
           const skip = [a.fid, it && it.parent, chair && chair.id].filter(Boolean);
-          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), front: seatOb.layers && seatOb.layers.front, noHandFront: vw === 'back' }), pos.x, pos.z, pos.sit > 0.05 ? skip : []);
+          const phoneTable = it && it.type === 'diningChair' ? it.parent : null;
+          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), phoneTable, front: seatOb.layers && seatOb.layers.front, noHandFront: vw === 'back' }), pos.x, pos.z, pos.sit > 0.05 ? skip : []);
         }
       }
       const inner = strip(c.frame({ motion: 'idle', view: 'front', t }));
@@ -1929,20 +1930,21 @@
         return svg === q.svg ? q : Object.assign({}, q, { svg });
       });
     }
-    // 同一張餐桌坐兩個人：每人各畫一次桌面前景，後畫的會蓋掉先畫那人的手 → 同桌的手整組搬到最後一張桌面那人後面
+    // 同桌有人補畫桌面時，先畫的手（含手機）一起提到最後一張桌面之上，保留原來的人物順序。
     //   （排前後照 os_room_live 的 order，跟最後畫出來的順序一樣）
     function liftTableHands(people) {
       const HH = '<g class="rf-person-hand" data-tbl="', HF = '<g class="rf-dtable-front" data-tbl="';
       const find = (s, head) => { const r = []; let k = 0; while ((k = s.indexOf(head, k)) >= 0) { r.push({ k, tid: s.slice(k + head.length, s.indexOf('"', k + head.length)) }); k += head.length; } return r; };
       const tids = {};
       people.forEach(q => { find(q.svg, HH).forEach(e => { (tids[e.tid] = tids[e.tid] || { h: 0, f: 0 }).h++; }); find(q.svg, HF).forEach(e => { (tids[e.tid] = tids[e.tid] || { h: 0, f: 0 }).f++; }); });
-      const go = Object.keys(tids).filter(k => tids[k].h >= 2 && tids[k].f >= 2);
+      const go = Object.keys(tids).filter(k => tids[k].h >= 2 && tids[k].f >= 1);
       if (!go.length) return people;
       const od = LIVE.order(R, OBJS, people), pos = new Map(); od.seq.forEach((e, i) => { if (e.person) pos.set(e.person, i); });
       const out = people.map(q => Object.assign({}, q)), byOrig = new Map(people.map((q, i) => [q, out[i]]));
       const inOrder = people.slice().sort((a, b) => pos.get(a) - pos.get(b));
       go.forEach(tid => {
         const last = inOrder.filter(q => byOrig.get(q).svg.indexOf(HF + tid + '"') >= 0).pop(); if (!last) return;
+        if (inOrder.find(q => byOrig.get(q).svg.includes(HH + tid + '"')) === last) return;
         let tail = '';
         inOrder.forEach(q => {
           const o = byOrig.get(q), pid = (/^<g data-pid="([^"]*)"/.exec(o.svg) || [])[1] || '';
