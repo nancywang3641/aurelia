@@ -354,6 +354,9 @@
                 (i.dest ? '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>交到：' + esc(_destText(i)) + '</p>' : '') +
                 (i.hatchBy ? '<p class="snb-dest-line"><i class="fa-solid fa-egg"></i>' + esc(i.hatchBy.name) + ' 挑來孵的' + (i.hatchWhy ? '：' + esc(i.hatchWhy) : '') + '</p>' : '') + '</div>' +
             (i.redo ? '<div class="snb-msg"><span class="snb-ava">妳</span><div><u>回爐的理由</u>' + esc(i.redo) + '</div></div>' : '') +
+            // 湊點子時挑出來的那個人（12-17 起才有；舊點子沒有就不畫）
+            (i.core && i.core.name ? '<h4 class="snb-h4"><i class="fa-solid fa-user"></i>核心人物</h4><div class="snb-entry"><b>' + esc(i.core.name) + '</b>' +
+                [['嘴上想要', i.core.want], ['真正缺的', i.core.need], ['怕', i.core.fear], ['平常', i.core.day]].filter(x => x[1]).map(x => '<p><small>' + x[0] + '・</small>' + esc(x[1]) + '</p>').join('') + '</div>' : '') +
             (talking ? '<h4 class="snb-h4"><i class="fa-solid fa-comments"></i>討論</h4>' +
                 ((i.talk || []).length ? '<div class="snb-talk">' + _talkHtml(i.talk) + '</div>' : '<div class="snb-quiet">還沒開始，下一班的人會先講</div>') +
                 '<div class="snb-talk-in"><input class="snb-in" data-f="talk" maxlength="200" aria-label="插一句"><button class="snb-pill" data-snb="talk-send" data-id="' + esc(i.id) + '"><i class="fa-solid fa-paper-plane"></i>插一句</button></div>' +
