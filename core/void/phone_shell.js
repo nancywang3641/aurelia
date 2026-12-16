@@ -743,30 +743,27 @@
     //   所以使用者拖曳換位置就等於決定了誰在第幾頁，不必另外記「這個在第幾頁」——
     //   多記一份就會跟排列漂掉（使用者刪了 app、換了組件大小之後對不上）。
     let _homePage = 0, _gridPending = false;
-    function _unitsOf(cell, columns) {
+    function _measureCell(cell, columns) {
         const W = _W();
-        const w = cell.classList.contains('aps-w') && W.get(cell.dataset.app);
-        const size = w ? W.sizeOf(w) : { cols: 1, rows: 1 };
-        const cols = Math.min(columns, size.cols);
-        return { cell, cols, units: cols * size.rows, h: cell.offsetHeight };
+        const widget = cell.classList.contains('aps-w') && W.get(cell.dataset.app);
+        const cols = widget ? Math.min(columns, W.sizeOf(widget).cols) : 1;
+        return { cell, cols, h: cell.offsetHeight };
     }
-    function _paginate(cells, columns, height, gap, iconHeight) {
-        const capacity = iconHeight ? columns * Math.floor((height + gap) / (iconHeight + gap)) : Infinity;
+    function _paginate(cells, columns, height, gap) {
         const pages = [[]];
-        let used = 0, col = 0, top = 0, rowHeight = 0;
-        for (const { cell, cols, units, h } of cells) {
-            // 跨欄組件會留下空格，且同列以最高的那格為準。格數和實際高度都要放得下。
+        let col = 0, top = 0, rowHeight = 0;
+        for (const { cell, cols, h } of cells) {
+            // CSS Grid 只跨欄，同列由最高的元件決定列高。組件的標稱排數不參與排版。
             if (col + cols > columns) {
                 top += rowHeight + gap;
                 col = rowHeight = 0;
             }
-            if (used && (used + units > capacity || top + Math.max(rowHeight, h) > height)) {
+            if ((top || col) && top + Math.max(rowHeight, h) > height) {
                 pages.push([]);
-                used = col = top = rowHeight = 0;
+                col = top = rowHeight = 0;
             }
             pages[pages.length - 1].push(cell);
             col += cols;
-            used += units;
             rowHeight = Math.max(rowHeight, h);
         }
         return pages;
@@ -786,9 +783,8 @@
         const columns = css.gridTemplateColumns.split(' ').length;
         const gap = parseFloat(css.rowGap) || 0;
         const pad = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
-        const cells = [...pg.querySelectorAll('.aps-grid > .aps-icon')].map(cell => _unitsOf(cell, columns));
-        const iconHeight = cells.find(c => c.units === 1)?.h;
-        const measure = () => _paginate(cells, columns, grid.clientHeight - pad, gap, iconHeight);
+        const cells = [...pg.querySelectorAll('.aps-grid > .aps-icon')].map(cell => _measureCell(cell, columns));
+        const measure = () => _paginate(cells, columns, grid.clientHeight - pad, gap);
         // 一頁時頁點沒有高度。先試能否單頁裝完，多頁才扣掉該主題頁點的實高。
         const dots = _el.querySelector('#aps-dots');
         dots.replaceChildren();
@@ -1028,6 +1024,21 @@
         const g = el && el.closest ? el.closest('.aps-grid') : null;
         return g || (_el.querySelectorAll('.aps-page > .aps-grid')[_curPage()] || _el.querySelector('.aps-grid'));
     }
+    // 用排版座標判定列尾空位，避開交換動畫中的 transform 及手環的整體縮放。
+    function _rowEndAt(ev, grid) {
+        const rect = grid.getBoundingClientRect();
+        const x = (ev.clientX - rect.left) * grid.offsetWidth / rect.width;
+        const y = (ev.clientY - rect.top) * grid.offsetHeight / rect.height;
+        let last = null, bottom = 0;
+        for (const cell of grid.children) {
+            if (cell.offsetTop > y) break;
+            last = cell;
+            bottom = Math.max(bottom, cell.offsetTop + cell.offsetHeight);
+        }
+        if (!last) return null;
+        if (x >= last.offsetLeft + last.offsetWidth || (last === grid.lastElementChild && y >= bottom)) return last;
+        return null;
+    }
     let _pageFlipAt = 0;
     function _dragOver(ev) {
         const src = _drag.btn;
@@ -1047,8 +1058,10 @@
         // 🚨 組件不准進底部那排：那排是橫向排的固定幾顆，塞一塊跨兩欄又比較高的組件進去會把它整個撐爆，
         //    連帶把主畫面擠壞。手指移到那排上面時，組件就停在原位不動。
         if (inDock && src.classList.contains('aps-w')) return;
-        const t = _nearestCell(ev, inDock ? dock : grid, src);
-        const key = t ? t.dataset.app : (inDock ? '#dock' : '#grid');
+        const tail = !inDock && _rowEndAt(ev, grid);
+        if (tail === src) return;
+        const t = tail || _nearestCell(ev, inDock ? dock : grid, src);
+        const key = tail ? '#after:' + tail.dataset.app : t ? t.dataset.app : (inDock ? '#dock' : '#grid');
         if (!key || key === _drag.last) return;
         _drag.last = key;
         const dockCount = dock.querySelectorAll(':scope > .aps-icon:not(.aps-drag-src)').length;
@@ -1065,11 +1078,11 @@
                 const r = t.getBoundingClientRect();
                 const same = t.parentElement === src.parentElement;
                 const sibs = [...t.parentElement.children];
-                const after = same ? sibs.indexOf(src) < sibs.indexOf(t) : ev.clientX > r.left + r.width / 2;
+                const after = tail || (same ? sibs.indexOf(src) < sibs.indexOf(t) : ev.clientX > r.left + r.width / 2);
                 t.parentElement.insertBefore(src, after ? t.nextSibling : t);
             } else if (inDock && !srcInDock && dockCount < DOCK_MAX) {
                 dock.appendChild(src);
-            } else if (!inDock && srcInDock) {
+            } else if (!inDock && src.parentElement !== grid) {
                 grid.appendChild(src);
             }
         });
@@ -1106,6 +1119,7 @@
             if (moved > 6) {
                 try { home.setPointerCapture(e.pointerId); } catch (err) {}
                 _startDrag(_press.btn, e);
+                _dragOver(e);
             }
         });
         const up = function (e) {
@@ -1215,6 +1229,8 @@
                     sw = { x: e.clientX, y: e.clientY, left: pg.scrollLeft, from: Math.round(pg.scrollLeft / w), id: e.pointerId, on: false };
                 });
                 pg.addEventListener('pointermove', function (e) {
+                    // 同一次按下也能從長按直接進入拖曳，此時不再接管為滑鼠翻頁。
+                    if (_editing) { sw = null; return; }
                     if (!sw || e.pointerId !== sw.id) return;
                     const dx = e.clientX - sw.x;
                     if (!sw.on) {

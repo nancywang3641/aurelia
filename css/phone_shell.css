@@ -214,10 +214,11 @@
 }
 .aps-pages::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
 .aps-page { flex: 0 0 100%; min-width: 0; display: flex; scroll-snap-align: start; }
-.aps-page > .aps-grid { flex: 1; min-width: 0; }
+.aps-page > .aps-grid { position: relative; flex: 1; min-width: 0; }
 /* 現在在第幾頁。只有一頁時整排不畫（一顆孤零零的點看起來像壞掉），那一列自然沒高度 */
 /* 🚨 列與列的 10px 空隙掛在這一列的上下，不能掛在底排身上：
       底排那一列的高度就是 --aps-dock-height，底排自己再帶 margin-top 會把自己壓矮 10px（量出來 64 變 54）。 */
+.aps-dots:empty { display: none; }
 .aps-dots {
     grid-row: 3; margin: var(--aps-dots-mt, 10px) 0 var(--aps-dots-mb, 10px);
     display: flex; justify-content: center; align-items: center;
