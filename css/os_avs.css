@@ -364,7 +364,7 @@
 .sth-ch { display: flex; align-items: center; gap: 10px; }
 .sth-av { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--sth-line); background: #0d0c0a; color: var(--sth-node); font: 600 17px/1 'Noto Serif TC', serif; }
 .sth-av img { width: 100%; height: 100%; object-fit: cover; }
-.sth-av img.is-full { object-position: 50% 6%; transform: scale(1.9); transform-origin: 50% 0; }
+.sth-av img.is-full, #call-avatar.is-full { object-position: 50% 6%; transform: scale(1.9); transform-origin: 50% 0; }
 .sth-cn { min-width: 0; font: 700 15px/1.3 'Playfair Display', 'Noto Serif TC', serif; color: var(--sth-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sth-cm { display: flex; margin: 10px 0 2px; border-top: 1px solid var(--sth-line2); }
 .sth-cv { flex: 1 1 0; min-width: 0; padding: 7px 8px 2px 0; display: flex; flex-direction: column; gap: 3px; }

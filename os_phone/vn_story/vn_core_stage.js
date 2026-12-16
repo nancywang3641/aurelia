@@ -328,15 +328,80 @@
             else this.handleImgError(img);   // 沒有表情層來源 → 直接進預設立繪層（重構前行為：條目層不依賴 spriteBase 有沒有填）
         },
         
-        updateCallAvatar: function(name) {
+        updateCallAvatar: async function(name) {
             this.currentName = name; this.currentExp = 'Neutral';
-            const _init = document.getElementById('call-avatar-initial');
-            if (_init) _init.textContent = (name || '?').trim().slice(0, 1);   // 佔位底座：沒頭像圖時顯示名字首字（有圖會蓋上去）
+            const initial = document.getElementById('call-avatar-initial');
             const img = document.getElementById('call-avatar');
-            if (VN_Config.data.spriteBase) {
-                const urls = this._nameVariants(name).map(v => `${VN_Config.data.spriteBase}${v}_Neutral.png`);
-                this._tryLoad(img, urls, () => this.handleImgError(img), null);
-            } else this.fallbackToAI('call', name, 'Neutral');
+            // 每通先露首字，圖載好才換上。去背立繪下方不能透出字，上一通的圖也不能留著。
+            initial.textContent = (name || '?').trim().slice(0, 1);
+            initial.hidden = false;
+            this._hideEl(img);
+            img.onload = null;
+            img.removeAttribute('src');
+            img.classList.remove('is-full');
+            const id = this._callAvatarId = (this._callAvatarId || 0) + 1;
+            const stale = () => this._callAvatarId !== id || this.currentName !== name;
+            const use = async (url, full) => {
+                if (!url || !await this._probeImg(url)) return false;
+                if (!stale()) this._setCallAvatar(img, url, full);
+                return true;
+            };
+
+            // 通話按來源排，兩個本地格都比世界書優先，不能讓預熱好的自拍插隊。
+            const gallery = win.OS_CHAR_GALLERY;
+            for (const exp of ['Neutral', 'default']) {
+                const local = await gallery?.localUrl(name, exp);
+                if (stale() || await use(local)) return;
+            }
+            if (!this._lorebookLoaded) { await this._loadLorebookAvatars(); this._lorebookLoaded = true; }
+            if (stale()) return;
+            const names = this._nameVariants(name);
+            const lookup = (table, key) => {
+                const hit = this._nameIn(table, key);
+                return hit == null ? '' : table[hit];
+            };
+            const urls = [
+                ...names.map(n => lookup(this._lorebookAvatarCache, n)),
+                ...names.map(n => lookup(this._lorebookExpCache, n + '_Neutral')),
+                ...names.map(n => lookup(this._lorebookSpriteCache, n)),
+            ];
+            const { spriteBase, charDefaultBase } = VN_Config.data;
+            if (spriteBase) names.forEach(n => urls.push(spriteBase + n + '_Neutral.png'));
+            if (charDefaultBase) names.forEach(n => urls.push(charDefaultBase + n + '_presets.png'));
+            for (const url of new Set(urls)) {
+                if (stale() || await use(url)) return;
+            }
+
+            // 同一故事的立繪庫 → 最後才問頭像庫（與狀態面板共用 headOf）。
+            const keys = await VN_Cache.keys('sprite_cache');
+            const sprites = Object.fromEntries(keys.map(k => [k, true]));
+            for (const n of names) {
+                const key = this._nameIn(sprites, n);
+                if (key == null) continue;
+                const sprite = await VN_Cache.get('sprite_cache', key);
+                if (stale() || await use(sprite?.url, true)) return;
+            }
+            if (stale()) return;
+            const face = this._faceMemCache[name];
+            const head = face ? { u: face, face: true } : (await win.OS_STORY_THREADS?.headsOf([name]))?.[name];
+            if (stale()) return;
+            if (head?.u && !head.u.startsWith('blob:')) {
+                this._setCallAvatar(img, head.u, head.face ? false : undefined);
+                return;
+            }
+            return this.fallbackToAI('call', name, 'Neutral');
+        },
+
+        // 立繪庫固定裁頭，自拍不裁；未標明種類的自備圖沿用多人語音的長圖判斷。
+        _setCallAvatar: function(img, url, full) {
+            const id = this._callAvatarId, name = this.currentName;
+            img.onload = () => {
+                if (this._callAvatarId !== id || this.currentName !== name) return;
+                img.classList.toggle('is-full', full ?? (img.naturalHeight > img.naturalWidth * 1.55));
+                document.getElementById('call-avatar-initial').hidden = true;
+                this._showEl(img);
+            };
+            img.src = url;
         },
 
         handleImgError: function(img) {
@@ -362,7 +427,7 @@
             };
 
             // 自備圖全沒有 → 手動做的立繪（sprite_cache：一鍵生立繪／裝扮室／相簿設為立繪／立繪工作室）→ 還是沒有才 AI 生成。
-            //   通話頭像照舊不看立繪庫（以前就沒看，全身去背立繪塞不進通話那顆圓頭像）。
+            //   通話由 updateCallAvatar 依來源選圖，這裡只處理舞台的立繪庫。
             const toSpriteOrAI = async () => {
                 if (_stale()) return;
                 if (!isCall) {
@@ -397,26 +462,30 @@
             const img = isCall ? document.getElementById('call-avatar') : this._slotEl(target);
             if (!img) return;
             this._stageInit();
-            const _stale = isCall ? (() => this.currentName !== name)
+            const callId = this._callAvatarId;
+            const _stale = isCall ? (() => this.currentName !== name || callId !== this._callAvatarId)
                                   : (() => !this._stage[target] || this._stage[target].name !== name);
             if (!isCall && this._youngSprite(name) !== null) { this._hideEl(img); return; }   // 記憶迴廊裡的他還小：不放大人的頭像、也不生
             const showAvatar = (url) => {   // 頭像(世界書/AI生成/persona) → 浮起金框
                 if (_stale()) return;
-                if (isCall) { img.src = url; }
-                else this._swapImage(img, url, true, _stale, () => this._applyAvatarAnim(img, exp));
+                if (isCall) {
+                    // 預熱或生成剛完成時，自拍也跟著到位。舞台仍用原圖。
+                    const face = this._faceMemCache[name];
+                    this._setCallAvatar(img, VN_Cache.headOf({ face, url }), face ? false : undefined);
+                } else this._swapImage(img, url, true, _stale, () => this._applyAvatarAnim(img, exp));
             };
             const showSprite = (url) => {   // 立繪 / 剪影 → 貼地、不套框
                 if (_stale()) return;
-                if (isCall) { img.src = url; }
+                if (isCall) this._setCallAvatar(img, url, true);
                 else this._swapImage(img, url, false, _stale, () => this._applyAvatarAnim(img, exp));
             };
             // 立繪模式只改兩處：①顯示用貼地立繪(show) ②生成那一步換立繪 prompt+去背(_makeCharImage 內判斷)。
             //   底下整條解析鏈 / gate（世界書 → 快取 → persona → 無描述就剪影不生）完全共用，不另開路徑。
-            const show = (VN_Config.data.spriteDirect === true) ? showSprite : showAvatar;
+            const show = (!isCall && VN_Config.data.spriteDirect === true) ? showSprite : showAvatar;
 
-            // 世界書頭像
+            // 通話已經在網址庫之前試過世界書頭像。
             if (!this._lorebookLoaded) { await this._loadLorebookAvatars(); this._lorebookLoaded = true; if (_stale()) return; }
-            const lbUrl = this._lorebookAvatarCache[name] || this._lorebookAvatarCache[this._nameVariants(name).find(v => this._lorebookAvatarCache[v])];
+            const lbUrl = !isCall && (this._lorebookAvatarCache[name] || this._lorebookAvatarCache[this._nameVariants(name).find(v => this._lorebookAvatarCache[v])]);
             if (lbUrl) {
                 // 探測後才用：catbox 這類圖床時好時壞，死連結直接跳過往下走，別釘在畫面上變破圖標
                 if (await this._probeImg(lbUrl)) { if (_stale()) return; show(lbUrl); return; }
