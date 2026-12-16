@@ -223,6 +223,13 @@
             tabs.appendChild(tab);
         });
 
+        // 只移除聊天時間戳，保留卡名裡的連字號。
+        function sourceName(a) {
+            const id = String(a.chatId || '').trim();
+            if (id === 'lobby_default') return '大廳';
+            return id.replace(/\s+-\s+\d{4}-\d{1,2}-\d{1,2}@.*$/, '').trim() || '未記錄';
+        }
+
         function tile(a) {
             let el = tiles.get(a);
             if (!el) {
@@ -230,8 +237,13 @@
                 el.type = 'button';
                 el.className = 'lw-badge';
                 const name = document.createElement('span');
-                name.textContent = el.title = a.name || '未命名成就';
-                el.append(panel.badge(a), name, document.createElement('small'));
+                name.textContent = a.name || '未命名成就';
+                const meta = document.createElement('small');
+                const source = document.createElement('span');
+                source.textContent = sourceName(a);
+                el.title = name.textContent + ' · ' + source.textContent;
+                meta.append(source, document.createElement('b'));
+                el.append(panel.badge(a), name, meta);
                 el.onclick = () => {
                     offset = grid.scrollTop;
                     selection = a.id;
@@ -241,8 +253,9 @@
                 tiles.set(a, el);
             }
             el.classList.toggle('is-new', !a.redeemed);
-            const status = a.redeemed ? '已兌換' : '待兌換';
-            if (el.lastElementChild.textContent !== status) el.lastElementChild.textContent = status;
+            const status = a.redeemed ? ' · 已兌換' : ' · 待兌換';
+            const label = el.querySelector('small > b');
+            if (label.textContent !== status) label.textContent = status;
             return el;
         }
 
@@ -251,11 +264,12 @@
             back.setAttribute('aria-label', back.title);
             collection.hidden = true;
             detail.hidden = false;
+            detail.classList.toggle('redeemed', !!a.redeemed);
             detail.innerHTML = '<div class="lw-ach-text"><small></small><h3></h3><p></p><blockquote></blockquote></div>'
                 + '<div class="lw-ach-result" role="status"></div>';
             const text = detail.querySelector('.lw-ach-text');
             text.prepend(panel.badge(a));
-            text.querySelector('small').textContent = labels.get(panel.catOf(a)) + ' · 已解鎖';
+            text.querySelector('small').textContent = sourceName(a) + ' · ' + labels.get(panel.catOf(a)) + ' · 已解鎖';
             text.querySelector('h3').textContent = a.name || '未命名成就';
             text.querySelector('p').textContent = a.desc || '';
             text.querySelector('blockquote').textContent = a.redeemed ? a.comment || '' : '';

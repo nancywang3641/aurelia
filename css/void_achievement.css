@@ -98,15 +98,27 @@
 
 .achv2-tk-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .achv2-tk-badge {
-    width: 32px; height: 32px; flex: 0 0 auto;
+    width: 32px; height: 32px; flex: 0 0 auto; position: relative;
     display: flex; align-items: center; justify-content: center;
-    background: url(https://cdn.jsdelivr.net/gh/nancywang3641/aurelia-ui-assets@v1/aseets/achievement_ui/achievement-badge-ring-empty.png) center / contain no-repeat;
-    color: #3a5db0; font-size: 12px;
+    border-radius: 50%; font-size: 13px; color: #606d80; background: #fff;
+    box-shadow: inset 0 0 0 1.5px currentColor;
 }
-.achv2-tk.anomaly .achv2-tk-badge {
-    background: none; border: 1.5px dashed rgba(87, 227, 137, 0.55); border-radius: 50%;
-    width: 28px; height: 28px; color: #57e389;
+.achv2-tk-badge::before {
+    content: ""; position: absolute; inset: 8%; border: 1px solid currentColor;
+    border-radius: 50%; background: currentColor; opacity: .1;
 }
+.achv2-tk-badge[data-tone="gold"] { color: #a07125; }
+.achv2-tk-badge[data-tone="blue"] { color: #4667aa; }
+.achv2-tk-badge[data-tone="red"] { color: #b04e45; }
+.achv2-tk-badge[data-tone="purple"] { color: #705aa4; }
+.achv2-tk-badge[data-tone="teal"] { color: #36777b; }
+.achv2-tk-badge[data-tone="pink"] { color: #ae5d80; }
+.achv2-tk.redeemed .achv2-tk-badge,
+.lw-book .lw-badge:not(.is-new) .achv2-tk-badge,
+.lw-book .lw-detail.redeemed .achv2-tk-badge { color: #8293ad; }
+.achv2-tk.anomaly .achv2-tk-badge { width: 28px; height: 28px; }
+/* 免費版沒有獨立的 knife 字形，取 utensils 右半的餐刀。 */
+.achv2-tk-badge .fa-knife { clip-path: inset(0 0 0 55%); transform: rotate(38deg) translateX(-28%); }
 .achv2-tk-name {
     flex: 1; min-width: 0; color: #23315e; font-size: 14px; font-weight: 800; letter-spacing: 1px;
     font-family: Georgia, 'Noto Serif TC', 'PMingLiU', serif;
