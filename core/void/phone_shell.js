@@ -194,6 +194,7 @@
         // 圖標要跟著主題的顏色，還是各 app 原本的品牌色（微信綠、日曆紅…）
         frame.classList.toggle('aps-icon-colorful', !!t.iconColorful);
         _applyIcons();
+        if (_pagesEl().childElementCount) _layoutPages();
     }
     // 🚨 主題的 class 掛在 <html> 上，不是掛在手機殼上：
     //    手機設置、控制室那些面板有時候是全屏開的，根本不在手機殼裡面，掛在殼上它們吃不到。
@@ -672,11 +673,25 @@
         return L.dock.filter(function (id) { return _has(id) && L.hidden.indexOf(id) < 0; }).slice(0, DOCK_MAX)
             .map(function (id) { return APPS.find(function (a) { return a.id === id; }); });
     }
+    // 只略過當下另有入口的桌面捷徑。dock、手動隱藏及安裝紀錄均與顯示模式無關。
+    function _otherEntrances() {
+        const wrist = _dockHost?.closest('.lw-wrist');
+        const skip = new Set();
+        if (wrist) {
+            if (wrist.querySelector('.lw-daily [data-k="raw"]')) skip.add('raw');
+            if (wrist.querySelector('.lw-state[data-k="state"]')) skip.add('avsvar');
+        }
+        // 苗圃除了日常，還有廣場的門和立繪的「查看全部」。獨立手機沒有這些入口。
+        const rail = document.querySelector('.lobby-left:not(.lstage-on) .lb-pv .lb-rail-all');
+        if ((wrist || rail?.getClientRects().length) && win.LobbyPlaces?.get('garden')?.ready?.()) skip.add('farm');
+        return skip;
+    }
     function _gridApps(L) {
         L = L || _loadLayout();
+        const skip = _otherEntrances();
         const inDock = _dockApps(L).map(function (a) { return a.id; });
         const pos = function (a) { const i = L.grid.indexOf(a.id); return i < 0 ? 1e6 + APPS.indexOf(a) : i; };
-        return APPS.filter(function (a) { return inDock.indexOf(a.id) < 0 && L.hidden.indexOf(a.id) < 0; })
+        return APPS.filter(function (a) { return !skip.has(a.id) && inDock.indexOf(a.id) < 0 && L.hidden.indexOf(a.id) < 0; })
             .sort(function (a, b) { return pos(a) - pos(b); });
     }
     // ── 🧩 組件（widget）：跟圖標住同一個格子、記在同一份排列裡 ──────────────
@@ -718,37 +733,84 @@
     //   一頁太擠，要有第二頁第三頁。分法照「排列順序裝箱」：裝滿一頁就開下一頁，
     //   所以使用者拖曳換位置就等於決定了誰在第幾頁，不必另外記「這個在第幾頁」——
     //   多記一份就會跟排列漂掉（使用者刪了 app、換了組件大小之後對不上）。
-    //   一頁的容量用格數算：主畫面三欄，一頁五行＝十五格。圖標一格，組件照它佔的欄乘列。
-    const PAGE_UNITS = 15;
-    function _unitsOf(o) {
-        if (!o.widget) return 1;
-        const W = _W(); if (!W) return 1;
-        const sz = W.sizeOf(o.widget);
-        return Math.max(1, (sz.cols || 1) * (sz.rows || 1));
+    let _homePage = 0, _gridPending = false;
+    function _unitsOf(cell, columns) {
+        const W = _W();
+        const w = cell.classList.contains('aps-w') && W.get(cell.dataset.app);
+        const size = w ? W.sizeOf(w) : { cols: 1, rows: 1 };
+        const cols = Math.min(columns, size.cols);
+        return { cell, cols, units: cols * size.rows, h: cell.offsetHeight };
     }
-    function _paginate(items) {
+    function _paginate(cells, columns, height, gap, iconHeight) {
+        const capacity = iconHeight ? columns * Math.floor((height + gap) / (iconHeight + gap)) : Infinity;
         const pages = [[]];
-        let used = 0;
-        items.forEach(function (o) {
-            const u = _unitsOf(o);
-            if (used + u > PAGE_UNITS && pages[pages.length - 1].length) { pages.push([]); used = 0; }
-            pages[pages.length - 1].push(o);
-            used += u;
-        });
+        let used = 0, col = 0, top = 0, rowHeight = 0;
+        for (const { cell, cols, units, h } of cells) {
+            // 跨欄組件會留下空格，且同列以最高的那格為準。格數和實際高度都要放得下。
+            if (col + cols > columns) {
+                top += rowHeight + gap;
+                col = rowHeight = 0;
+            }
+            if (used && (used + units > capacity || top + Math.max(rowHeight, h) > height)) {
+                pages.push([]);
+                used = col = top = rowHeight = 0;
+            }
+            pages[pages.length - 1].push(cell);
+            col += cols;
+            used += units;
+            rowHeight = Math.max(rowHeight, h);
+        }
         return pages;
+    }
+    function _newPage() {
+        const page = document.createElement('div');
+        page.className = 'aps-page';
+        page.innerHTML = '<div class="aps-grid"></div>';
+        return page;
+    }
+    // 以排版座標量測，避開手環翻頁動畫與外層縮放。只搬節點，保留組件的內容。
+    function _layoutPages() {
+        const pg = _pagesEl();
+        if (_drag || !pg.clientWidth || !pg.clientHeight) return;
+        const grid = pg.querySelector('.aps-grid');
+        const css = getComputedStyle(grid);
+        const columns = css.gridTemplateColumns.split(' ').length;
+        const gap = parseFloat(css.rowGap) || 0;
+        const pad = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+        const cells = [...pg.querySelectorAll('.aps-grid > .aps-icon')].map(cell => _unitsOf(cell, columns));
+        const iconHeight = cells.find(c => c.units === 1)?.h;
+        const measure = () => _paginate(cells, columns, grid.clientHeight - pad, gap, iconHeight);
+        // 一頁時頁點沒有高度。先試能否單頁裝完，多頁才扣掉該主題頁點的實高。
+        const dots = _el.querySelector('#aps-dots');
+        dots.replaceChildren();
+        let groups = measure();
+        if (groups.length > 1) {
+            dots.innerHTML = '<span class="aps-dot"></span>';
+            groups = measure();
+        }
+        pg.replaceChildren(...groups.map(function (group) {
+            const page = _newPage();
+            page.firstElementChild.append(...group);
+            return page;
+        }));
+        _homePage = Math.min(_homePage, groups.length - 1);
+        _goPage(_homePage, false);
+        _paintDots();
     }
     function _pagesEl() { return _el && _el.querySelector('#aps-pages'); }
     function _pageCount() { const p = _pagesEl(); return p ? p.children.length : 1; }
     function _curPage() {
         const p = _pagesEl(); if (!p) return 0;
-        const w = p.clientWidth || 1;
+        if (!p.clientWidth) return _homePage;
+        const w = p.scrollWidth / _pageCount();
         return Math.max(0, Math.min(_pageCount() - 1, Math.round(p.scrollLeft / w)));
     }
     function _goPage(i, smooth) {
         const p = _pagesEl(); if (!p) return;
         const n = Math.max(0, Math.min(_pageCount() - 1, i));
-        try { p.scrollTo({ left: n * p.clientWidth, behavior: smooth === false ? 'auto' : 'smooth' }); }
-        catch (e) { p.scrollLeft = n * p.clientWidth; }
+        const left = n * p.scrollWidth / _pageCount();
+        try { p.scrollTo({ left: left, behavior: smooth === false ? 'auto' : 'smooth' }); }
+        catch (e) { p.scrollLeft = left; }
     }
     function _paintDots() {
         const dots = _el && _el.querySelector('#aps-dots');
@@ -809,17 +871,17 @@
         const pagesEl = _pagesEl();
         if (!pagesEl) return;
         _seedWidgets();
-        // 📄 重畫會把捲動位置歸零 → 使用者拖完東西就被彈回第一頁。先記住在第幾頁，畫完放回去。
-        const keep = _curPage();
-        pagesEl.innerHTML = _paginate(_gridItems()).map(function (items) {
-            return '<div class="aps-page"><div class="aps-grid">' + items.map(_cellHTML).join('') + '</div></div>';
-        }).join('');
-        _goPage(keep, false);
-        _paintDots();
+        // 隱藏時先保留舊頁，避免瀏覽器把尚未分頁的零位移當成使用者翻回首頁。
+        _gridPending = !pagesEl.clientWidth || !!_drag;
+        if (_gridPending) return;
+        const page = _newPage();
+        page.firstElementChild.innerHTML = _gridItems().map(_cellHTML).join('');
+        pagesEl.replaceChildren(page);
         _renderDock();
         _applyIcons();
         _paintBadges();
         _paintMood();   // 🧩 內含重畫組件：心情那顆圖示長在大時鐘組件裡，格子一重畫就要補回去
+        _layoutPages();
     }
     // 對外：app 商店安裝/卸載時呼叫（只動 runtime 與圖標；持久化是商店的事）
     function addApp(meta) {
@@ -886,8 +948,11 @@
         // 📄 好幾頁：照頁的先後串成同一串（排列本身就是分頁的依據，不另外記頁碼）
         const grid = [..._el.querySelectorAll('.aps-page > .aps-grid > .aps-icon')].map(function (b) { return b.dataset.app; });
         const dock = ids('.aps-dock').filter(function (id) { return !isW(id); });
-        // 格子裡的排在前面，其他（沒擺出來的）照舊保留在後面
-        L.grid = grid.concat(L.grid.filter(function (x) { return grid.indexOf(x) < 0 && dock.indexOf(x) < 0; }));
+        // 模式切換時略過的圖示仍有原來的順位，拖曳只替換這次能排的格子。
+        const visible = new Set(grid);
+        let next = 0;
+        L.grid = L.grid.filter(id => !dock.includes(id))
+            .map(id => visible.has(id) ? grid[next++] : id).concat(grid.slice(next));
         L.dock = dock;
         _saveLayout(L);
     }
@@ -969,9 +1034,6 @@
             }
         }
         const grid = _gridAt(ev);
-        // 拖到格子上下緣就捲一下
-        const gr = grid.getBoundingClientRect();
-        if (ev.clientY < gr.top + 24) grid.scrollTop -= 8; else if (ev.clientY > gr.bottom - 24 && ev.clientY < gr.bottom + 4) grid.scrollTop += 8;
         const inDock = ev.clientY >= dock.getBoundingClientRect().top;
         // 🚨 組件不准進底部那排：那排是橫向排的固定幾顆，塞一塊跨兩欄又比較高的組件進去會把它整個撐爆，
         //    連帶把主畫面擠壞。手指移到那排上面時，組件就停在原位不動。
@@ -1009,6 +1071,8 @@
         _drag.btn.classList.remove('aps-drag-src');
         _drag = null;
         _saveFromDom();
+        _homePage = _curPage();
+        if (_gridPending) _renderGrid(); else _layoutPages();
     }
     function _bindHome(home) {
         home.addEventListener('contextmenu', function (e) { if (e.target.closest('.aps-icon')) e.preventDefault(); });
@@ -1106,7 +1170,12 @@
             let tick = 0;
             if (pg) pg.addEventListener('scroll', function () {
                 if (tick) return;
-                tick = requestAnimationFrame(function () { tick = 0; _paintDots(); });
+                tick = requestAnimationFrame(function () {
+                    tick = 0;
+                    if (_gridPending || !pg.clientWidth) return;
+                    _homePage = _curPage();
+                    _paintDots();
+                });
             }, { passive: true });
             const dots = ov.querySelector('#aps-dots');
             if (dots) dots.addEventListener('click', function (e) {
@@ -1122,13 +1191,6 @@
                     if (_pageCount() <= 1) return;
                     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
                     if (!d) return;
-                    // 這一頁的格子自己還能上下捲就先讓它捲（圖標多到一頁裝不下時），捲到頭了才翻頁
-                    const grid = e.target && e.target.closest ? e.target.closest('.aps-grid') : null;
-                    if (grid && Math.abs(e.deltaY) > Math.abs(e.deltaX) && grid.scrollHeight > grid.clientHeight + 1) {
-                        const atTop = grid.scrollTop <= 0;
-                        const atEnd = grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1;
-                        if (!((d < 0 && atTop) || (d > 0 && atEnd))) return;
-                    }
                     e.preventDefault();
                     const now = Date.now();
                     if (now - wheelAt < 380) return;   // 滾輪一格會連發好幾次，一次只翻一頁
@@ -1174,8 +1236,12 @@
         _watchStatusBar(ov.querySelector('#aps-app-body'));   // 畫面一變就重量一次狀態列字色
         _addWritingTools();        // 寫作工具（系統設置/變數工坊/創作室＋standalone:世界書/提示詞）
         _restoreInstalledApps();   // 從 localStorage 補回已安裝 app
-        _renderGrid();             // 統一畫圖標格 + 綁定 + 套圖庫圖標
-        _paintMood();
+        // 觀察固定外框，頁點增減不會反過來觸發自己。隱藏的主畫面恢復時也會重排。
+        const resize = new ResizeObserver(function () {
+            if (_gridPending) _renderGrid(); else _layoutPages();
+        });
+        resize.observe(ov.querySelector('#aps-home'));
+        resize.observe(ov.querySelector('#aps-dock'));
         _tickClock();                                              // 先畫一次，別讓主畫面停在 --:--
         try { win.setInterval(_tickClock, 15000); } catch (e) {}   // 狀態列＋主畫面時鐘
         return ov;
@@ -1398,8 +1464,9 @@
         ov.classList.add('aps-docked');
         ov.style.pointerEvents = '';
         if (ov.style.display === 'none') {
-            _home(true); _applyTheme(); _tickClock(); _paintMood(); _paintBadges();
+            _home(true); _applyTheme(); _tickClock();
             ov.style.display = 'flex';
+            _renderGrid();
         }
         return ov;
     }
@@ -1422,9 +1489,8 @@
         _home(true);
         _applyTheme();
         _tickClock();
-        _paintMood();   // 心情是綁日期的，每次開都要重讀——只在 _build 畫一次的話跨日還掛著昨天那個
-        _paintBadges(); // 紅點一個故事一份：換了故事再打開要重讀
         ov.style.display = 'flex';
+        _renderGrid();
         // 🎮 模擬市民模式：小窗本身就是手機，不演滑上來（小窗藏著時動畫不前進，叫出來會看到手機卡在半路）
         if (wasShown || _calm() || !ov.animate || (win.OS_SIMS && win.OS_SIMS.active)) return;
         const fr = ov.querySelector('.aps-frame');

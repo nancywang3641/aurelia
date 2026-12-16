@@ -90,7 +90,7 @@
 }
 
 /* 主畫面（時鐘 / widget / 圖標格 / dock）—— top:40 讓給狀態列與動態島
-   四段用 grid 的列高排，每一列的高度都是主題可換的格子；圖標格吃剩下的空間並自己捲。
+   四段用 grid 的列高排，每一列的高度都是主題可換的格子；圖標格依剩下的空間分頁。
    螢幕被 max-height 壓矮時，被壓到的是圖標格那一列（minmax(0,1fr)），其他三段不變形。 */
 .aps-home {
     position: absolute; top: 40px; left: 0; right: 0; bottom: 0;
@@ -204,7 +204,7 @@
 
 /* ── 圖標格 ── */
 /* 📄 好幾頁：一頁一屏、左右滑、放手貼齊。一頁太擠，要有第二頁第三頁。
-   🚨 只有這一層會左右捲；每一頁裡面的格子照舊上下捲。 */
+   🚨 只有這一層會左右捲，格子超出高度就排到下一頁。 */
 .aps-pages {
     grid-row: 2;
     display: flex; min-width: 0; min-height: 0;
@@ -246,10 +246,8 @@
     gap: var(--aps-grid-gap);
     align-content: start;
     /* 底排浮起來蓋在格子上的時候，最後一列要留出它的高度，不然最下面那排點不到 */
-    min-height: 0; overflow-y: auto; padding: 4px 1px var(--aps-grid-pad-bot, 4px);
-    scrollbar-width: none;
+    min-height: 0; overflow: clip; padding: 4px 1px var(--aps-grid-pad-bot, 4px);
 }
-.aps-grid::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
 /* ── 底排 dock：設置/樣式/相簿/電話，不隨圖標格捲動 ── */
 /* 🪧 它站哪裡是主題說了算：預設最底下那一列（4），也可以站到最上面那一列（1），
       或者整個浮起來蓋在格子上（position 換成 absolute）。三格都由 os_phone_theme.js 算，
@@ -864,8 +862,8 @@
 /* 🚨 高度要給明確值，不能用 aspect-ratio：aspect-ratio 算出來的高度「不參與 grid 的列高計算」，
    grid 會按內容（0）排完列，組件再照比例畫出來 → 三個組件會疊在一起。實測就是這樣壞的。 */
 .aps-w[data-w-size="s"] { grid-column: span 2; height: var(--aps-w-h); }
-.aps-w[data-w-size="w"] { grid-column: span 3; height: var(--aps-w-h); }
-.aps-w[data-w-size="l"] { grid-column: span 3; height: var(--aps-w-h-l); }
+.aps-w[data-w-size="w"] { grid-column: span min(3, var(--aps-grid-columns)); height: var(--aps-w-h); }
+.aps-w[data-w-size="l"] { grid-column: span min(3, var(--aps-grid-columns)); height: var(--aps-w-h-l); }
 .aps-w:hover { transform: translateY(-2px); }
 .aps-w:active { transform: scale(0.98); }
 .aps-w-body { display: block; width: 100%; height: 100%; min-width: 0; }
