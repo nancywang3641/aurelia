@@ -5082,18 +5082,19 @@
             // ── ⭐ END-driven：跟副模型(state_runtime)同一套——純 GENERATION_ENDED 驅動，生成「真的結束」才讀正文判完整。
             //    取代舊「MESSAGE_RECEIVED(事件來得早、半截)+每1.5秒輪詢等收尾+_processedIds鎖樓號」：鎖會讓刪樓/重生落同樓號永不再套用。
             //    完整正文＝同時有 <content> 與 </content>(正文收尾)。重複套用守門靠 _lastApplied 特徵比對(見 _onGenEnded)。
-            // 先剝 CoT 再判/取正文：<thinking> 裡提到 <content> 字樣不能當「正文開始」，否則會把 CoT 包進正文
-            function _noCot(t) { return String(t).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, ''); }
-            function _hasOpen(t)  { return _noCot(t).indexOf('<content>')  !== -1; }
-            function _hasClose(t) { return _noCot(t).indexOf('</content>') !== -1; }
-            // ⚔️ 戰鬥交棒不算截斷：世界書要求輸出 </BattleStart> 後立刻停筆，這種訊息天生沒有 </content>。
-            //    判「含有閉合的戰鬥區塊」而不是「以它結尾」——就算模型不聽話在後面又寫了半截戰果才真被截，
-            //    這章照樣能播（開打時那半截本來就會被剪掉），跳截斷窗反而擋住一場能打的仗。
-            function _battleDone(t) { return /<\/BattleStart>/i.test(_noCot(t)); }
+            // 預填可能省掉思考開頭，範例裡的 <content> 不能參與驗收或交給播放器。
+            function _storyText(raw) {
+                const text = String(raw || '')
+                    .replace(/<details\b[^>]*reasoning[^>]*>[\s\S]*?<\/details>/gi, '')
+                    .replace(/<(think(?:ing)?|thoughts?|reasoning|thinking_process)>[\s\S]*?<\/\1>/gi, '');
+                // 先移除成對區塊以保留中途思考前的正文，再略過最後一個無開頭的思考結尾。
+                return text.replace(/^[\s\S]*<\/(?:think(?:ing)?|thoughts?|reasoning|thinking_process)>\s*/i, '')
+                    .replace(/<(?:think(?:ing)?|thoughts?|reasoning|thinking_process)>[\s\S]*$/i, '');
+            }
             // 已套用特徵：擋掉「副模型在 🍎/generateRaw 模式也會發 GENERATION_ENDED 但沒設 __AURELIA_SUMMARIZING」「事件偶爾連發」
             //   造成的重複 loadScript（會洗掉剛 splice 進去的場景插圖）。比對「同樓號＋同 <content> 內容」才算已套用。
             let _lastApplied = null;   // { mid, sig }
-            function _sig(text) { const s = _noCot(text); const m = s.match(/<content>([\s\S]*?)<\/content>/i); const b = m ? m[1] : s; return b.length + '|' + b.slice(0, 40) + '|' + b.slice(-40); }
+            function _sig(text) { const m = text.match(/<content>([\s\S]*?)<\/content>/i); const b = m ? m[1] : text; return b.length + '|' + b.slice(0, 40) + '|' + b.slice(-40); }
             let _truncMsgId = null;
             // VN 是否正在前景（玩家在看故事）→ 此時主模型這通理應產出 <content>…</content>，沒收尾＝截斷。
             // 用來判斷「連 <content> 都還沒生出來就截斷(思考期截)」要不要當截斷，避免誤傷非 VN 的一般聊天訊息。
@@ -5184,16 +5185,42 @@
                 }
             }
 
-            // ── ⭐ 套用入口：生成真正結束 → 讀完整正文 → 完整就套用、截斷就疊橫幅。debounce 收斂連發事件 + 等 TauriTavern 正文寫定。──
+            // 宿主沒送 END 時只解除遮罩，靜默多久都不能證明正文已結束。
+            const WRITER_IDLE_MS = 6 * 60 * 1000;
             let _endTimer = null, _curtainSafety = null;
-            function _onGenEnded(messageId) {
-                if (window.__AURELIA_SUMMARIZING) return;   // 大總結 generateRaw 發的 END 不是正文
-                clearTimeout(_curtainSafety);
+            function _streamRunning() {
+                const stream = win.SillyTavern?.getContext?.()?.streamingProcessor;
+                return stream?.isFinished === false && !stream.isStopped && !stream.abortController?.signal?.aborted;
+            }
+            function _cancelEnd() {
                 clearTimeout(_endTimer);
+                _endTimer = null;
+            }
+            function _clearSafety() {
+                clearTimeout(_curtainSafety);
+                _curtainSafety = null;
+            }
+            function _armSafety() {
+                _clearSafety();
+                _curtainSafety = setTimeout(() => {
+                    if (_streamRunning()) return _armSafety();
+                    _curtainSafety = null;
+                    window.VN_Core._hideWriterCurtain();
+                }, WRITER_IDLE_MS);
+            }
+
+            function _onGenEnded(messageId) {
+                if (window.__AURELIA_SUMMARIZING) return;
+                _cancelEnd();
+                // 副請求也可能送 END。等宿主寫定這一樓，再對照當下的串流狀態。
                 _endTimer = setTimeout(() => {
+                    _endTimer = null;
                     try {
-                        const text = _readMsgText(messageId);
-                        if (_hasOpen(text) && (_hasClose(text) || _battleDone(text))) {
+                        if (_streamRunning()) return;
+                        _clearSafety();
+                        const text = _storyText(_readMsgText(messageId));
+                        // 戰鬥交棒會在 </BattleStart> 停筆，兩種結尾都必須出現在正文開頭之後。
+                        if (/<content>[\s\S]*?<\/(?:content|BattleStart)>/i.test(text)) {
                             const sig = _sig(text);
                             // 同一則、同內容已套用過 → 這通多半是副模型(🍎/generateRaw 也發 END)或事件連發 → 跳過，免得重跑 loadScript 洗掉場景插圖
                             if (_lastApplied && _lastApplied.mid === messageId && _lastApplied.sig === sig) return;
@@ -5204,22 +5231,29 @@
                             // 截斷：①有 <content> 沒收尾＝正文截在中間 ②連 <content> 都沒(思考期就截/API壞樓)
                             //    ②的判定看「這卡是不是 VN 格式」(_storyFormatChat)，不看面板開沒開——
                             //    面板可見度只是加分條件（保舊行為），格式命中就全局跳窗。
-                            if (_hasOpen(text) || _vnVisibleNow() || _storyFormatChat()) _showTruncBanner(messageId);
+                            if (/<content>/i.test(text) || _vnVisibleNow() || _storyFormatChat()) _showTruncBanner(messageId);
                         }
                     } catch (e) { console.error('[PhoneOS] 自動偵測失敗:', e); }
                 }, 600);
             }
             if (window.tavern_events.GENERATION_ENDED) window.eventOn(window.tavern_events.GENERATION_ENDED, _onGenEnded);
 
-            // 生成開始（VN 前景、非空跑/非總結）→ 立刻蓋「故事撰寫中」黑幕，避免玩家看到主模型逐字裸寫；套用或截斷時自然收掉。
-            //    安全閥：5 分鐘內沒等到 GENERATION_ENDED（生成卡死）→ 收幕並提示重生，避免黑幕卡死。
+            if (window.tavern_events.STREAM_TOKEN_RECEIVED) {
+                window.eventOn(window.tavern_events.STREAM_TOKEN_RECEIVED, () => {
+                    // 推理更新也會發事件，此時正文可能仍為空或與上次相同。
+                    if (_endTimer !== null) _cancelEnd();
+                    if (_curtainSafety !== null) _armSafety();
+                });
+            }
             if (window.tavern_events.GENERATION_STARTED) {
                 window.eventOn(window.tavern_events.GENERATION_STARTED, (type, opts, dryRun) => {
                     if (dryRun || window.__AURELIA_SUMMARIZING) return;
+                    _cancelEnd();
+                    _clearSafety();
                     if (!_vnVisibleNow()) return;
+                    _hideTruncBanner();
                     try { window.VN_Core._showWriterCurtain(); } catch (e) {}
-                    clearTimeout(_curtainSafety);
-                    _curtainSafety = setTimeout(() => { try { window.VN_Core._hideWriterCurtain(); } catch (e) {} _showTruncBanner(null); }, 300000);
+                    _armSafety();
                 });
             }
 
@@ -5232,7 +5266,7 @@
 
             if (window.tavern_events.CHAT_CHANGED) {
                 window.eventOn(window.tavern_events.CHAT_CHANGED, () => {
-                    clearTimeout(_endTimer); clearTimeout(_curtainSafety);
+                    _cancelEnd(); _clearSafety();
                     _lastApplied = null;
                     _hideTruncBanner();
                     try { window.VN_Core._hideWriterCurtain(); } catch (e) {}
