@@ -913,10 +913,10 @@
             if (b) b.click();                      // 冒泡到 #lb-dock 的代理，照原本那顆的路走
         });
 
-        // 立繪的快捷列在主按鈕旁，清單從快捷列下緣展開，矮畫面只捲清單。
+        // 從最後一張卡的上緣往上展開，矮畫面只捲清單。
         if (!stage && desktopRail.matches) {
-            const hr = host.getBoundingClientRect(), dr = dock.getBoundingClientRect();
-            el.style.setProperty('--lb-more-top', Math.round(dr.bottom - hr.top + 12) + 'px');
+            const hr = host.getBoundingClientRect(), dr = dock.querySelector('#lb-dock-more').getBoundingClientRect();
+            el.style.setProperty('--lb-more-bottom', Math.round(hr.bottom - dr.top + 8) + 'px');
             el.style.setProperty('--lb-more-right', Math.round(hr.right - dr.right) + 'px');
         }
         host.appendChild(el);

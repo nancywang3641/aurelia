@@ -1,6 +1,6 @@
 /* 城市 ID 手環（lobby_wrist.js）。手環圖照 Daily/Compact.html；展開的螢幕照 Daily/Arc.html：
    電腦＝左下手環投影出一台往兩邊翻開的弧形平板（左頁日常、右頁地點、底下世界頻道）；手機＝底列正中間凸起一顆，投影出一支直的手機螢幕。
-   只在走路模式、對話框收著、沒在挑人／擺設時出現；掛上後舞台的 💬 浮鈕和地點牌下的世界頻道那條收起來（都搬進手環）。 */
+   兩種模式共用，走路時避開對話、挑人與擺設；掛上後舞台的 💬 浮鈕和地點牌下的世界頻道那條收起來（都搬進手環）。 */
 .lw-wrist { display:none; position:absolute; left:20px; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); width:100px; height:94px; z-index:45;
   isolation:isolate; pointer-events:none; transition:opacity .3s ease; }
 .lobby-left.lstage-on.lstage-dlg-hidden:not(.lstage-picking):not(:has(> .lstage-root.lstage-editing)) > .lw-wrist { display:block; }
@@ -12,7 +12,11 @@
 @media (max-width:760px) {
   .lobby-left:not(.lstage-on):has(> .lb-pv.is-zoom):has(.void-input:focus) > .lw-wrist { display:none; }
 }
-.lobby-left.lw-on:not(.lstage-on) > .lw-pick { z-index:3360; }
+/* 主體的 z-index:6 會把手環壓在同層的頂欄下。投影期間解除這層，讓頂欄仍蓋在背景上。 */
+.void-tab:has(.lobby-left > .lw-wrist.is-shown) .lobby-body { z-index:auto; }
+.void-tab:not(.mode-claude):has(.lobby-left.lw-on > .lw-wrist.is-shown) .void-top-bar { z-index:3358; }
+.lobby-left.lw-on > .lw-wrist.is-shown { z-index:3359; }
+.lobby-left.lw-on > .lw-pick { z-index:3360; }
 .lobby-left.lw-on.lstage-on:not(.lstage-talking) .lstage-chat-fab { display:none !important; }
 .lobby-left.lw-on.lstage-on > #lb-feed { display:none !important; }
 .lobby-left.lstage-walking > .lw-wrist:not(.is-open) { opacity:.35; }
@@ -333,8 +337,8 @@
   .lw-wrist .lw-one .lw-act { height:44px; }
   .lw-one .lw-hd + .lw-daily + .lw-row2 + .lw-hd { margin-top:8px; }
 }
-@media (max-width:760px) and (max-height:700px) {
-  .lobby-left:not(.lstage-on) > .lw-wrist::before { inset:-3px -5px auto; width:74px; height:70px; }
+@media (max-width:360px) {
+  .lw-wrist::before { inset:-7px -5px auto; width:74px; height:74px; }
 }
 /* 404：螢幕換黑底綠線（同一副骨架，皮換成 404 的綠） */
 .void-tab.mode-404 .lw-wrist .lw-dev { --pxb-lit:#00ff41; --pxb-ink:#c8ffd6; --pxb-ink2:#7fcf96; --pxb-line:rgba(0,255,65,.24); --pxb-axis:#1fbf55; --pxb-node:#00ff41;

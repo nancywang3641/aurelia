@@ -1239,41 +1239,21 @@ html.aur-no-home #void-estate-btn { display: none; }
 .void-tab:not(.mode-claude) .lb-pv button:focus-visible,
 .void-tab:not(.mode-claude) .lobby-left:has(.lb-pv) .lb-dock-btn:focus-visible { outline:2px solid #727bdb; outline-offset:2px; }
 
-/* 常用那一排：只留標 data-desk 的四顆＋更多，其餘收進「更多」（清單由 lobby_places.js 照「現在沒顯示的」列）。
-   🚨 帶 #lb-dock 寫：手機那段舊規則是用 id 寫的，只寫 class 蓋不過 */
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock {
+/* 同一份 dock 只顯示四顆 data-desk 和更多，其餘由 openMoreSheet 依可見性收進清單。 */
+.lb-pv .lb-rail > #lb-dock {
     position:relative; inset:auto; transform:none; box-sizing:border-box;
-    display:flex; flex:0 0 auto; flex-flow:row nowrap; align-items:stretch;
-    width:100%; height:auto; max-height:none; overflow:visible;
-    gap:clamp(5px, .65vw, 10px); padding:0; border:0; background:none;
-    border-radius:0; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+    width:100%; min-height:0; overflow:visible;
 }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-sep { display:none; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn { display:none; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-    position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; justify-content:center;
-    min-width:0; width:auto; height:auto; min-height:0; margin:0;
-    border:0; border-radius:var(--pxb-r, 10px); box-shadow:none;
-    background:var(--lbh-tile); color:var(--lbh-ink);
-    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); transition:background .2s;
-}
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn:hover {
-    transform:none; background:var(--lbh-tile-hover); box-shadow:none;
-}
-/* 只藏這一排上的彩色圖；「更多」清單裡的格子是拿同一張圖複製過去的，那邊要照常顯示 */
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ic { display:none; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { display:block; color:var(--lbx-axis); pointer-events:none; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { color:var(--lbh-ink); font-family:var(--lbh-serif); white-space:nowrap; }
-/* 🚨 開著面板（專注）時這一排、大按鈕和地點那一塊都要收掉：上面那幾條為了蓋過手機舊規則帶了 #lb-dock、把 display 寫回 flex，
-   結果連「專注時藏起來」那條（.lobby-left:has(.lb-pv.is-focus) #lb-dock）也一起蓋掉了——11-16 開世界門時，這一排浮在面板上面。
-   所以在這裡用同樣的寫法再藏一次，而且一定要排在上面那幾條後面 */
+.lb-pv #lb-dock .lb-dock-sep,
+.lb-pv #lb-dock .lb-dock-btn:not([data-desk]):not(#lb-dock-more) { display:none; }
+.lb-pv #lb-dock .lb-dock-btn[data-desk], .lb-pv #lb-dock #lb-dock-more { display:flex; }
+/* 進入整頁面板時一起收起。 */
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv.is-focus) #lb-dock { display:none; }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv.is-focus .lb-rail,
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-focus .lb-rail { display:none; }
 /* 收進更多的那幾顆有新東西（成就待兌換、有人在等回覆、宿舍有紙條）→ 更多這顆亮點 */
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock:has(.lb-dock-btn:not([data-desk]).has-pending, #lb-dock-ai.lb-ai-news:not(.lb-entry-off), #lb-dock-ai.lb-ai-news-prop:not(.lb-entry-off), #lb-dock-ai.lb-ai-news-msg:not(.lb-entry-off)) #lb-dock-more::after {
-    content:''; position:absolute; top:4px; right:22%; width:8px; height:8px; border-radius:50%;
+    content:''; position:absolute; top:var(--lb-dot-y, 4px); right:var(--lb-dot-x, 22%); width:8px; height:8px; border-radius:50%;
     background:#e0a52e; box-shadow:0 0 6px rgba(224,165,46,.8);
 }
 
@@ -1434,24 +1414,43 @@ html.aur-no-home #void-estate-btn { display: none; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv[data-place="workshop"].is-talk:not(.is-zoom) .lb-pv-poke { top:5.5%; }
 
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv .lb-rail {
-        top:13.5%; bottom:auto; right:7.5%; width:var(--lbh-rail-w);
+        top:13.5%; bottom:max(18px, 5%); right:7.5%; width:var(--lbh-rail-w);
         justify-content:flex-start; gap:0; padding:0; overflow:visible;
     }
 
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock {
-        align-self:center; min-width:280px; margin-top:calc(var(--lbh-u, 1px) * 44);
+    /* 以主按鈕下方的剩餘高度等分，寬度與主按鈕共用同一欄。 */
+    .lb-pv .lb-rail > #lb-dock {
+        flex:0 1 calc(var(--lbh-u) * 436); flex-flow:column nowrap; align-items:stretch;
+        margin-top:calc(var(--lbh-u) * 44); gap:calc(var(--lbh-u) * 14);
+        padding:0; border:0; background:none; border-radius:0;
+        -webkit-backdrop-filter:none; backdrop-filter:none;
     }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-        gap:6px; padding:12px 0 18px;
+    .lb-pv #lb-dock .lb-dock-btn {
+        box-sizing:border-box; flex:1 1 0; min-height:0; width:100%; margin:0;
+        flex-direction:row; justify-content:flex-start; gap:clamp(14px, 1.6vw, 24px); padding:0 10%;
+        border:0; border-radius:4px; box-shadow:none; background:var(--lbh-tile); color:var(--lbh-ink);
+        -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+        transition:background .2s;
     }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { font-size:clamp(22px, 1.9vw, 30px); }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:clamp(11px, 1.04vw, 17px); letter-spacing:.04em; }
-    /* 「更多」對齊快捷列右下角。 */
+    .lb-pv #lb-dock .lb-dock-btn:hover, .lb-pv #lb-dock .lb-dock-btn:focus-visible {
+        transform:none; background:var(--lbh-tile-hover); box-shadow:none;
+    }
+    .lb-pv #lb-dock .lb-dock-ic { display:none; }
+    .lb-pv #lb-dock .lb-dock-fa {
+        display:block; color:var(--lbx-axis); text-shadow:0 0 5px #fffd; width:1.25em; text-align:center;
+        font-size:clamp(17px, min(1.8vw, 4vh), 27px); pointer-events:none;
+    }
+    .lb-pv #lb-dock .lb-dock-label {
+        font:700 clamp(15px, min(1.55vw, 3.4vh), 23px)/1.2 var(--lbh-serif);
+        color:var(--lbh-ink); letter-spacing:.12em; white-space:nowrap;
+    }
+    .lb-pv #lb-dock { --lb-dot-x:6%; --lb-dot-y:calc(50% - 4px); }
+
+    /* 更多在最下面一列，清單往上展開。 */
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-veil { background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-sheet {
-        left:auto; right:var(--lb-more-right); top:var(--lb-more-top); bottom:auto;
-        width:372px; max-height:calc(100% - var(--lb-more-top) - 12px);
+        left:auto; right:var(--lb-more-right); bottom:var(--lb-more-bottom); top:auto;
+        width:min(372px, 86%); max-height:calc(100% - var(--lb-more-bottom) - 12px);
         padding:14px; border-radius:22px; border:1px solid #fff;
         box-shadow:0 18px 40px rgba(34,49,95,.28);
     }
@@ -1466,7 +1465,7 @@ html.aur-no-home #void-estate-btn { display: none; }
 }
 
 /* ───────── 手機擺哪（直的窄畫面）─────────
-   快捷列沿用原地點卡的位置，拉近時讓位給對話。 */
+   主按鈕與底列同時讓位給對話。 */
 @media (max-width:760px) {
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-talk .lb-pv-portrait { left:50%; bottom:21%; height:63%; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-talk.is-zoom .lb-pv-portrait {
@@ -1484,8 +1483,8 @@ html.aur-no-home #void-estate-btn { display: none; }
 
     /* 手機由下往上排主按鈕、快捷列。 */
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail {
-        display:flex; flex-direction:column-reverse; justify-content:flex-start; gap:8px;
-        left:12px; right:12px; top:auto; bottom:calc(86px + env(safe-area-inset-bottom, 0px)); width:auto;
+        display:flex; flex-direction:column; justify-content:flex-end; gap:16px;
+        left:12px; right:12px; top:auto; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); width:auto;
         padding:0; overflow:visible;
         transition:opacity .3s, transform .45s var(--lbh-ease), visibility 0s;
     }
@@ -1495,13 +1494,7 @@ html.aur-no-home #void-estate-btn { display: none; }
     }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-slogan { display:none; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-cta { height:50px; padding:0 22px; font-size:19px; gap:12px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-        gap:4px; padding:7px 0 17px;
-    }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn:hover { transform:none; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { font-size:20px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:clamp(11px, 3.1vw, 12px); letter-spacing:0; }
+
 
     /* 對話：拉近後出現在大按鈕和地點原本的位置 */
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv):not(.void-dock-open) .void-dialogue-wrap {
@@ -1526,10 +1519,9 @@ html.aur-no-home #void-estate-btn { display: none; }
 /* 矮手機：人和底下那幾排一起縮 */
 @media (max-width:760px) and (max-height:700px) {
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-talk .lb-pv-portrait { bottom:24%; height:60%; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail { gap:6px; bottom:calc(78px + env(safe-area-inset-bottom, 0px)); }
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail { gap:12px; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-cta { height:44px; font-size:17px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more { gap:2px; padding:3px 0 15px; }
+
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv):not(.void-dock-open) .void-dialogue-wrap { bottom:calc(80px + env(safe-area-inset-bottom, 0px)); }
     .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text { font-size:14px; max-height:26vh !important; }
 }
@@ -1639,7 +1631,7 @@ html.aur-no-home #void-estate-btn { display: none; }
     .void-tab.mode-404 .lobby-left:not(.lstage-on) > .lb-more .lb-more-item:hover { background:rgba(0,40,10,.9); }
 }
 @media (max-width:760px) {
-    .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label::after { font-size:12px; letter-spacing:1px; }
+    .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label::after { font-size:10.5px; letter-spacing:0; }
     .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-name-tag { gap:8px !important; }
     .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text { font-size:15px !important; }
 }
@@ -1880,20 +1872,7 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
     /* 面板開著時窗格從地點列底下開始，不要蓋到它或狀態列 */
     .lobby-left:not(.lstage-on) > .lb-pv .lb-pv-pane { top:calc(var(--lb-m-top) + 60px); }
 
-    /* ── 右側欄：只留五顆，貼在地點列底下；真的塞不下（矮手機）就讓它捲，不藏鈕 ── */
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock .lb-dock-btn[data-more],
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock .lb-dock-sep { display:none; }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock-more { display:flex; }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock {
-        top:calc(var(--lb-m-top) + 62px); bottom:auto; right:14px; transform:none;
-        max-height:calc(100% - var(--lb-m-top) - 62px - 340px);
-        overflow-y:auto; overscroll-behavior:contain; justify-content:flex-start; gap:10px; padding:0;
-    }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock::-webkit-scrollbar { width:0; }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock .lb-dock-btn {
-        flex-shrink:0; width:54px; min-height:54px; padding:6px 2px 5px; gap:4px; justify-content:center; border-radius:13px;
-    }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock .lb-dock-ic { width:22px; height:22px; }
+
     /* 收進更多的那幾顆有新東西（成就待兌換、宿舍有紙條）→ 更多這顆亮點，不然藏起來就看不到了 */
     #lb-dock:has(.lb-dock-btn[data-more].has-pending, #lb-dock-ai.lb-ai-news:not(.lb-entry-off), #lb-dock-ai.lb-ai-news-prop:not(.lb-entry-off), #lb-dock-ai.lb-ai-news-msg:not(.lb-entry-off)) #lb-dock-more::after {
         content:''; position:absolute; top:6px; right:7px; width:7px; height:7px; border-radius:50%;
@@ -1908,44 +1887,58 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
     /* 對話卡、輸入列的長相：11-16 起跟電腦同一套，在「2026-11-16 對話主頁改版」那段 */
 }
 /* =========================================================
-   🧭 手機走路模式（12-04）：右邊那排九顆改成底下一條液態玻璃（小樣 參考資料/LOBBY_DOCK_LAB.html 的 A）
-   ・跟對話模式手機同一套：只留藏書／章節／應用／更多／出門，標 data-more 的收進「更多」（lobby_places.js 的 openMoreSheet）
-   ・玻璃＝半透明白＋把後面糊掉再提亮提彩度（借後面的顏色），上緣一道亮邊、下緣一道淡邊
+   手機底列共用毛玻璃、按鈕與圖示。走路模式的應用佔位給手環，立繪模式在同一個 dock 中保留中央空欄。
    ・搖桿、💬 浮鈕往上挪到那條上面；走路時（搖桿按著，lobby_stage.js 掛 lstage-walking）那條變淡縮小讓位
    ・對話開著、擺設中照舊整條收起（lobby_stage.css 那兩條）
    ========================================================= */
 @media (max-width:760px) {
-    .lobby-left.lstage-on #lb-dock {
-        top:auto; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); transform:none;
+    .lobby-left #lb-dock {
+        box-sizing:border-box;
         flex-direction:row; justify-content:space-around; align-items:center; gap:0; height:64px; padding:0 4px;
         border-radius:22px; background:rgba(255,255,255,.42); border:1px solid rgba(255,255,255,.6);
         -webkit-backdrop-filter:blur(14px) saturate(1.8) brightness(1.06); backdrop-filter:blur(14px) saturate(1.8) brightness(1.06);
         box-shadow:inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25), 0 8px 22px rgba(40,50,80,.18);
         transition:opacity .3s ease, scale .35s cubic-bezier(.3,1.25,.5,1);
     }
+    .lobby-left.lstage-on #lb-dock {
+        top:auto; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom, 0px)); transform:none;
+    }
+    .lb-pv .lb-rail > #lb-dock {
+        --lb-well:clamp(78px, 25vw, 90px);
+        --lb-wing:calc((100% - var(--lb-well)) / 2);
+        display:grid; grid-template-columns:repeat(2, calc(var(--lb-wing) / 2)) var(--lb-well) max(42px, calc(var(--lb-wing) / 3)) 1fr 1fr;
+    }
+    .lb-pv #lb-dock-char { grid-column:4; }
+    /* 設置只有字型圖示，保留和相鄰 SVG 一樣的圖示高度。 */
+    .lb-pv #lb-dock-set .lb-dock-fa {
+        display:grid; place-items:center; width:26px; height:26px; font-size:20px;
+        color:#bfe3f7; -webkit-text-stroke:1px #12305e; pointer-events:none;
+    }
+    .void-tab.mode-404 .lb-pv #lb-dock-set .lb-dock-fa { color:#4ade80; -webkit-text-stroke:0; }
+    .lb-pv #lb-dock .lb-dock-label { letter-spacing:0; white-space:nowrap; }
     .lobby-left.lstage-on #lb-dock .lb-dock-btn[data-more],
     .lobby-left.lstage-on #lb-dock .lb-dock-sep { display:none; }
     .lobby-left.lstage-on #lb-dock #lb-dock-more { display:flex; }
-    .lobby-left.lstage-on #lb-dock .lb-dock-btn {
+    .lobby-left #lb-dock .lb-dock-btn {
         flex:1 1 0; width:auto; min-width:0; height:56px; padding:6px 0 4px; justify-content:center; gap:3px;
         background:none; border:0; border-radius:16px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
         transition:scale .25s cubic-bezier(.3,1.25,.5,1), background .15s ease;
     }
-    .lobby-left.lstage-on #lb-dock .lb-dock-btn:hover { transform:none; background:rgba(255,255,255,.28); box-shadow:none; }
-    .lobby-left.lstage-on #lb-dock .lb-dock-btn:active { transform:none; scale:.9; }
-    .lobby-left.lstage-on #lb-dock .lb-dock-ic { width:26px; height:26px; }
-    .lobby-left.lstage-on #lb-dock .lb-dock-label { font-size:10.5px; }
+    .lobby-left #lb-dock .lb-dock-btn:hover { transform:none; background:rgba(255,255,255,.28); box-shadow:none; }
+    .lobby-left #lb-dock .lb-dock-btn:active { transform:none; scale:.9; }
+    .lobby-left #lb-dock .lb-dock-ic { width:26px; height:26px; }
+    .lobby-left #lb-dock .lb-dock-label { font-size:10.5px; }
     .lobby-left.lstage-on .lstage-joy,
     .lobby-left.lstage-on .lstage-chat-fab { bottom:calc(92px + env(safe-area-inset-bottom, 0px)); }
     .lobby-left.lstage-on.lstage-walking #lb-dock { opacity:.35; scale:.96; }
-    .void-tab.mode-404 .lobby-left.lstage-on #lb-dock {
+    .void-tab.mode-404 .lobby-left #lb-dock {
         background:rgba(0,10,2,.62); border-color:rgba(0,255,65,.3);
         box-shadow:inset 0 1px 0 rgba(0,255,65,.25), 0 8px 22px rgba(0,0,0,.45);
     }
-    .void-tab.mode-404 .lobby-left.lstage-on #lb-dock .lb-dock-btn:hover { background:rgba(0,255,65,.08); }
+    .void-tab.mode-404 .lobby-left #lb-dock .lb-dock-btn:hover { background:rgba(0,255,65,.08); }
 }
 @media (max-width:760px) and (prefers-reduced-motion: reduce) {
-    .lobby-left.lstage-on #lb-dock, .lobby-left.lstage-on #lb-dock .lb-dock-btn { transition:none; }
+    .lobby-left #lb-dock, .lobby-left #lb-dock .lb-dock-btn { transition:none; }
 }
 
 /* =========================================================
@@ -2012,17 +2005,6 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
 .lb-dock-ink { display:none; }
 @media (min-width:761px) { .lobby-left.lstage-on #lb-dock .lb-dock-ink { display:block; } }
 
-/* 矮手機（SE、橫幅瀏覽器列吃掉一截）：右側欄、大按鈕、對話卡一起縮，不然會疊在一起 */
-@media (max-width:760px) and (max-height:700px) {
-    /* 下面讓給對話區的量也跟著縮：這組尺寸下對話卡（字最多 92px）＋大按鈕＋輸入列量起來約 265px，
-       照高螢幕那個 340 留會空一大截、五顆還要捲 */
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock {
-        top:calc(var(--lb-m-top) + 56px); gap:6px;
-        max-height:calc(100% - var(--lb-m-top) - 56px - 270px);
-    }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock .lb-dock-btn { width:48px; min-height:46px; padding:4px 2px; gap:2px; }
-    .lobby-left:not(.lstage-on):has(> .lb-pv) #lb-dock .lb-dock-ic { width:19px; height:19px; }
-}
 
 /* 🐀🪳 書咖店況畫在大廳（11-25，core/void/lobby_cafe_pests.js）：髒汙平貼地板、老鼠蟑螂竄來竄去 */
 .lcp-stain,.lcp-pest{position:absolute;left:0;top:0;pointer-events:none;}
@@ -2046,23 +2028,26 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
 @media (prefers-reduced-motion:reduce){.lcp-pest *,.lcp-fly{animation:none!important}}
 
 
-/* 立繪快捷列的金點仍由原本的 dock 事件移動，按鈕底緣的軸留在霧白按鈕內。 */
-.void-tab:not(.mode-claude) .lb-pv #lb-dock .lb-dock-btn::before {
-    content:''; position:absolute; inset:auto 12% 6px; height:5px; pointer-events:none;
-    background:radial-gradient(circle, var(--lbx-axis) 2px, transparent 2.5px),
-               linear-gradient(90deg, transparent, var(--lbx-axis), transparent) center / 100% 1px no-repeat;
-    opacity:.55;
+/* 立繪直欄沿用地點卡的軸與節點，原本的 dock 事件提供滑過那一列的中心。 */
+@media (min-width:761px) {
+    .lb-pv #lb-dock::before {
+        content:''; position:absolute; left:-18px; top:4px; bottom:4px; width:1.5px;
+        background:linear-gradient(180deg, transparent, var(--lbx-axis) 14%, var(--lbx-axis) 86%, transparent);
+        filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); pointer-events:none;
+    }
+    .lb-pv #lb-dock .lb-dock-btn::before {
+        content:''; position:absolute; left:-20.75px; top:50%; width:17px; height:11px; translate:0 -50%;
+        background:radial-gradient(circle at 3.5px 50%, var(--lbx-axis) 3px, #fffc 3.5px 5px, transparent 5.5px),
+                   linear-gradient(var(--lbx-axis), var(--lbx-axis)) right center / 10px 1px no-repeat;
+        pointer-events:none;
+    }
+    .lb-pv #lb-dock .lb-dock-ink {
+        display:block; position:absolute; left:-17.25px; top:var(--y, 0px); width:7px; height:7px;
+        translate:-50% -50%; border-radius:50%; background:var(--lbx-lit); box-shadow:0 0 8px 1px var(--lbx-lit);
+        opacity:0; pointer-events:none; transition:top .45s cubic-bezier(.5, 0, .2, 1), opacity .2s;
+    }
+    .lb-pv #lb-dock .lb-dock-ink.is-on { opacity:1; }
 }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { transition:translate .2s; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:hover .lb-dock-fa, .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more:hover .lb-dock-fa { translate:0 -3px; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink {
-    display:block; position:absolute; left:var(--x, 0px); top:var(--y, 0px); width:7px; height:7px; translate:-50% -50%; border-radius:50%;
-    background:#f4c06a; box-shadow:0 0 8px 1px #f4c06a; opacity:0; pointer-events:none; z-index:1;
-    transition:left .45s cubic-bezier(.5, 0, .2, 1), opacity .2s;
+@media (prefers-reduced-motion:reduce) {
+    .lb-pv #lb-dock .lb-dock-ink { transition:opacity .2s; }
 }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink::before {
-    content:''; position:absolute; right:6px; top:50%; width:34px; height:1.5px; translate:0 -50%;
-    background:linear-gradient(90deg, transparent, #f4c06a);
-}
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink.is-on { opacity:1; }
-@media (prefers-reduced-motion: reduce) { .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink { transition:opacity .2s; } }
