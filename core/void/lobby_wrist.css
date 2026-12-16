@@ -445,6 +445,9 @@
 /* 手機頁往回滑只認左邊緣這條（裡面的主畫面自己會左右翻頁）；上下各留一段，app 的返回鈕、底下分頁點得到 */
 .lw-edge { position:absolute; left:0; top:22%; bottom:22%; width:16px; z-index:3; display:none; touch-action:none; }
 .lw-leaf.is-p2 > .lw-edge { display:block; }
+/* 手機裡開著某個 app 時，左邊的拉環和滑回區都收起來（會擋 app 的內容）；回主畫面才出現 */
+.lw-leaf.is-p2:has(.aps-app[data-open]) > .lw-sw1 { opacity:0; pointer-events:none; }
+.lw-leaf.is-p2:has(.aps-app[data-open]) > .lw-edge { display:none; }
 .lw-sw1 { touch-action:none; }
 html.lw-noswipe, html.lw-noswipe body { overscroll-behavior-x:none; }
 .void-tab.mode-404 .lw-sw { background:linear-gradient(180deg,#0f3a1c,#04150a); color:#00ff41; box-shadow:0 0 0 1px rgba(0,255,65,.45) inset, 0 3px 8px rgba(0,0,0,.4); }
