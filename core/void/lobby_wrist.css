@@ -41,7 +41,8 @@
   box-shadow:0 2px 6px rgba(31,58,104,.25); }
 .lw-hinge::after { content:""; position:absolute; left:3px; right:3px; top:50%; height:7px; margin-top:-3.5px; border-radius:50%; background:var(--pxb-lit); box-shadow:0 0 8px 1px var(--pxb-lit); }
 .lw-in { position:absolute; inset:40px 18px 20px 20px; display:flex; flex-direction:column; }
-.lw-r .lw-in { inset:40px 20px 20px; }
+.lw-r, .lw-one { --lw-side:20px; --lw-bottom:20px; --lw-talk-h:42px; }
+.lw-r .lw-in { inset:40px var(--lw-side) var(--lw-bottom); }
 .lw-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; height:45px; margin-bottom:12px; flex:none; }
 .lw-hd .pxb-ttl b { font-size:19px; }
 .lw-hbs { display:flex; gap:6px; }
@@ -227,7 +228,7 @@
 .lw-pb.is-here::after { content:"在這裡"; position:absolute; top:4px; right:7px; font:10px/1 "Noto Sans TC", sans-serif; letter-spacing:.06em; color:#b07a1e; }
 .lw-wrist .lw-pb.is-v404 { color:#0b6b2a; }
 /* 世界頻道那條：螢幕最底下，平常顯示最新一條 */
-.lw-wrist .lw-talk { flex:none; display:flex; align-items:center; gap:9px; width:100%; height:42px; margin-top:10px; padding:0 6px 0 14px; border:0; border-radius:21px;
+.lw-wrist .lw-talk { flex:none; display:flex; align-items:center; gap:9px; width:100%; height:var(--lw-talk-h); margin-top:10px; padding:0 6px 0 14px; border:0; border-radius:21px;
   background:#fff; box-shadow:inset 0 0 0 1px var(--pxb-line); color:var(--pxb-ink2); font-size:13px; text-align:left; }
 .lw-talk span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lw-talk > i { flex:none; position:relative; }
@@ -237,31 +238,36 @@
 .lw-wrist .lw-talk:hover { box-shadow:inset 0 0 0 1px var(--pxb-axis); }
 .lw-wrist.is-chat .lw-talk { visibility:hidden; }
 
-/* 世界頻道：從那條本身往上長出來（JS 把那條的位置寫進 --cl／--cw／--cb），最底下的發話框落在那條原本的位置 */
-.lw-chan { position:absolute; left:var(--cl,124px); width:var(--cw,384px); bottom:var(--cb,24px); z-index:46; box-sizing:border-box;
-  display:flex; flex-direction:column; border-radius:23px; padding:12px 12px 0; background:linear-gradient(170deg,rgba(246,250,255,.97),rgba(228,238,252,.97));
-  border:1px solid #fff; box-shadow:0 10px 34px rgba(40,22,3,.24); color:#23315e; animation:lwGrow .34s cubic-bezier(.2,.9,.3,1.04); }
-@keyframes lwGrow { from { clip-path:inset(calc(100% - 46px) 0 0 0 round 23px); } to { clip-path:inset(0 0 0 0 round 23px); } }
+/* 頻道在第一頁內滑動，底下的輸入列與原來的頻道條共用位置。 */
+.lw-chan { position:absolute; inset:146px 0 0; z-index:1; display:flex; flex-direction:column;
+  overflow:hidden; color:var(--pxb-ink); --lw-surface:#edf4fd; transition:display .34s allow-discrete; }
+.lw-one .lw-chan { top:min(var(--lw-start), max(72px, 100% - 250px)); }
+.lw-chan-body { flex:1; min-height:0; display:flex; flex-direction:column; background:var(--lw-surface);
+  transition:transform .34s cubic-bezier(.2,.8,.2,1); }
 .lw-chan[hidden] { display:none; }
+.lw-chan[hidden] .lw-chan-body { transform:translateY(100%); }
+@starting-style { .lw-chan .lw-chan-body { transform:translateY(100%); } }
 @keyframes lwUp { from { opacity:.2; transform:translateY(18px) scale(.94); } }
-.lw-chan-head { display:flex; align-items:center; gap:8px; padding:0 2px 10px; font-size:15px; }
-.lw-chan-head > i { color:#306b9d; }
-.lw-chan-close { margin-left:auto; width:36px; height:36px; border:0; border-radius:12px; background:none; color:#23315e; font-size:22px; cursor:pointer; }
-.lw-chan-close:hover { background:#e0ecff; }
-.lw-chan-list { max-height:260px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.lw-chan-head { flex:none; display:flex; align-items:center; gap:8px; padding:6px var(--lw-side);
+  font-size:15px; background:color-mix(in srgb, var(--pxb-axis) 10%, var(--lw-surface)); }
+.lw-chan-head > i { color:var(--pxb-axis); }
+.lw-wrist .lw-chan-close { margin-left:auto; width:36px; height:36px; border:0; border-radius:12px; background:none; color:inherit; font-size:22px; cursor:pointer; }
+.lw-wrist .lw-chan-close:hover { background:var(--pxb-line); }
+.lw-chan-list { flex:1; min-height:0; padding:10px calc(var(--lw-side) + 4px) 0 var(--lw-side);
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .lw-chan-row { display:flex; gap:10px; align-items:baseline; background:rgba(255,255,255,.92); border-radius:14px; margin-bottom:6px; padding:10px 12px;
   font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
 .lw-chan-row > i { color:#b08a3e; font-size:12px; flex:none; }
 .lw-chan-row.is-echo > i { color:#8a6fd0; }
-.lw-chan-empty { text-align:center; padding:18px 0; background:rgba(255,255,255,.6); border-radius:16px; color:#4d5a78; font-size:14px; line-height:1.8; }
+.lw-chan-empty { text-align:center; align-content:center; min-height:100%; color:var(--pxb-ink2); font-size:14px; line-height:1.8; }
 .lw-chan-row.is-me { background:#dde9fb; margin-left:28px; }
 .lw-chan-row.is-me > b { flex:none; font-size:12px; color:#2f5fc4; }
-/* 發話框＝那條本身：同高同圓角，貼齊面板底和兩邊 */
-.lw-chan-say { display:flex; align-items:center; gap:8px; height:46px; box-sizing:border-box; margin:8px -13px -1px; padding:0 6px 0 16px;
-  border-radius:23px; border:1px solid #cbd9ed; background:#fff; }
+.lw-chan-foot { position:relative; flex:none; padding:8px var(--lw-side) var(--lw-bottom); background:var(--lw-surface); }
+.lw-chan-say { display:flex; align-items:center; gap:8px; height:var(--lw-talk-h); box-sizing:border-box; margin:0; padding:0 6px 0 16px;
+  border-radius:21px; border:1px solid #cbd9ed; background:#fff; }
 .lw-chan-say:focus-within { border-color:#2f5fc4; }
 .lw-chan-say input { flex:1; min-width:0; height:100%; border:0; background:none; color:#23315e; padding:0; font-size:16px; outline:none; }
-.lw-chan-say button { width:34px; height:34px; flex:none; border:0; border-radius:50%; background:#2f5fc4; color:#fff; font-size:14px; cursor:pointer; }
+.lw-wrist .lw-chan-say button { width:30px; height:30px; flex:none; border:0; border-radius:50%; background:#2f5fc4; color:#fff; font-size:14px; cursor:pointer; }
 .lw-chan-empty > i { display:block; margin:0 auto 6px; color:#5b80aa; font-size:24px; }
 
 /* 編輯日常 */
@@ -293,13 +299,13 @@
   .lw-orb { width:64px; height:60px; }
   .lw-orb.is-new::before { right:2px; top:-2px; width:14px; height:14px; }
   .lw-dev.is-one { bottom:78px; display:flex; flex-direction:column; }
-  .lw-one { position:relative; top:auto; height:auto; flex:1 1 auto; min-height:0; display:flex; border-radius:34px;
+  .lw-one { --lw-side:18px; --lw-bottom:16px; position:relative; top:auto; height:auto; flex:1 1 auto; min-height:0; display:flex; border-radius:34px;
     background-color:#fff; background-image:linear-gradient(rgba(61,111,196,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(61,111,196,.06) 1px, transparent 1px), linear-gradient(178deg,#fff,#fbfcfe 55%,#f4f6fb);
     background-size:12px 12px, 12px 12px, auto;
     box-shadow:inset 0 0 0 1px rgba(42,74,128,.16), 0 0 0 4px #dfe7f3, 0 0 0 5px #b9c7dc, 0 14px 30px rgba(31,58,104,.32); }
   .lw-one::before { content:""; position:absolute; left:50%; top:13px; width:56px; height:7px; margin-left:-28px; border-radius:4px; background:#1f3a68; opacity:.85; }
   .lw-one::after { content:""; position:absolute; left:50%; top:14.6px; margin-left:22px; width:4px; height:4px; border-radius:50%; background:#f4c06a; box-shadow:0 0 5px #f4c06a; }
-  .lw-one .lw-in { position:relative; inset:auto; flex:1; min-height:0; padding:30px 18px 16px; }
+  .lw-one .lw-in { position:relative; inset:auto; flex:1; min-height:0; padding:30px var(--lw-side) var(--lw-bottom); }
   .lw-one .lw-hd { height:42px; margin-bottom:9px; }
   .lw-one .lw-hd + .lw-daily + .lw-row2 + .lw-hd { margin-top:18px; }
   .lw-wrist .lw-one .lw-act { height:54px; }
@@ -310,7 +316,6 @@
   .lw-wrist .lw-one .lw-state.pxb-btn { min-height:44px; font-size:14px; }
   .lw-wrist .lw-one .lw-pgrid { grid-auto-rows:44px; flex:1 1 auto; align-content:start; }
   .lw-wrist .lw-one .lw-pb { height:44px; }
-  .lw-chan-list { max-height:min(260px, 42vh); }
   .lobby-left.lw-reading.lstage-on #lb-dock { opacity:1; }
 }
 
@@ -329,7 +334,8 @@
 .void-tab.mode-404 .lw-pb.is-here::after { color:#7dff9c; }
 .void-tab.mode-404 .lw-wrist .lw-pb.is-v404 { color:#00ff41; }
 .void-tab.mode-404 .lw-talk.is-new > i.lw-talk-ic::after { border-color:#020a05; }
-.void-tab.mode-404 .lw-chan { background:rgba(0,12,3,.94); border-color:rgba(0,255,65,.35); color:#9ef3b0; box-shadow:0 4px 14px rgba(0,0,0,.45); }
+.void-tab.mode-404 .lw-chan { --lw-surface:#031409; color:#9ef3b0; }
+.void-tab.mode-404 .lw-chan-empty > i { color:var(--pxb-axis); }
 .void-tab.mode-404 .lw-chan-row { background:rgba(0,30,8,.7); color:#9ef3b0; }
 .void-tab.mode-404 .lw-chan-row.is-me { background:rgba(0,60,16,.75); }
 .void-tab.mode-404 .lw-chan-row.is-me > b { color:#00ff41; }
@@ -379,7 +385,7 @@
 .lw-orb .lw-frag:nth-child(4) { --fx:-10px; --fy:70px; animation-duration:4.8s; animation-delay:-3s; }
 .lw-orb .lw-frag:nth-child(5) { --fx:30px; --fy:-8px; animation-duration:5.6s; animation-delay:-.5s; }
 @keyframes lwFrag { from { transform:translate(var(--fx),var(--fy)) rotate(0deg); opacity:.5; } to { transform:translate(calc(var(--fx) + 4px),calc(var(--fy) - 7px)) rotate(70deg); opacity:1; } }
-@media (prefers-reduced-motion:reduce) { .lw-wrist, .lw-wrist *, .lw-wrist::after, .lw-chan, .lw-pick-card { transition:none !important; animation:none !important; } }
+@media (prefers-reduced-motion:reduce) { .lw-wrist, .lw-wrist *, .lw-wrist::after, .lw-pick-card { transition:none !important; animation:none !important; } }
 /* 標題的英文小字不換行；電腦左頁窄，「// LUNA-VII」那截不放 */
 .lw-hd .pxb-ttl { flex:1; }
 .lw-hd .pxb-ttl small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
