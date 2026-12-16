@@ -1,4 +1,4 @@
-// 城市 ID 手環：大廳走路模式左下（電腦）／底列正中間（手機）那一顆。
+// 城市 ID 手環：兩種大廳共用，電腦在左下，手機在底部正中。
 //   點開＝手環投影出一面螢幕：電腦是往兩邊翻開的雙頁平板、手機是一支直的手機螢幕（排法照 Daily/Arc.html 小樣，長相照視差底白藍皮）。
 //   左頁日常捷徑（素顏企劃，可自己挑）＋狀態檔案（手機另有應用），右頁地點（一點就移動過去，取代以前的快轉地圖），最底下一條世界頻道。
 //   手環圖照 Daily/Compact.html；每一顆都只叫既有入口，不另做功能：
@@ -9,7 +9,7 @@
 //   世界頻道那條像遊戲的世界頻道框：平常顯示最新一條，點了從那條本身往上長出最近幾條、那條變成發話框。
 //   玩家發的話記 tag 'ME'，不另叫模型：下次跟管理員（瀅瀅／柴郡）聊天時帶給她，她回話時順便在頻道接話（void_terminal.js 的 _feedPending）。
 //   跟人說話不在這裡：走到那個人旁邊點他頭上的泡泡（或 E 鍵）。
-//   只在 .lobby-left.lstage-on 掛（lobby_stage.js 建舞台時叫 mount、拆舞台時叫 unmount）；立繪模式不動。
+//   舞台和立繪視圖各自在建立／拆除時掛載／卸載同一個手環。
 //   沒有計時器、沒有輪詢；有新頻道訊息由 VoidTerminal.addFeedEntry 叫 feed()。
 (function () {
     'use strict';
@@ -28,8 +28,15 @@
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
     // 我的家：沒有 scene 也沒有 chip（開法是發 lstage-open-myhome：買了房進積木預設房、還沒買帶到城市那塊空地），照地點清單的順序補進來
     const DAILY_PL = () => ITEMS.map(i => i.place).filter(Boolean);
+    function flatView() { return !!left?.querySelector(':scope > .lb-pv'); }
     function places() {
-        const LP = win.LobbyPlaces, L = LP?.list?.() || [], home = LP?.get?.('myhome'), daily = DAILY_PL();
+        const LP = win.LobbyPlaces;
+        if (flatView()) {
+            // 立繪沒有廣場的門。日常取消的面板仍可由原本的地點清單進入。
+            const daily = chosen();
+            return LP.flatPlaces().filter(p => !DAILY_PL().includes(p.id) || !daily.includes(p.id));
+        }
+        const L = LP?.list?.() || [], home = LP?.get?.('myhome'), daily = DAILY_PL();
         const ok = L.filter(p => (p.scene || p.chip) && !daily.includes(p.id));
         if (home && !ok.includes(home)) { const at = (LP.PLACES || []).indexOf(home), i = ok.findIndex(p => (LP.PLACES || []).indexOf(p) > at); ok.splice(i < 0 ? ok.length : i, 0, home); }
         return ok;
@@ -43,6 +50,10 @@
     // 移動：進 404 走 enter404Room、從 404 出去走 restoreLobby（各自的轉場和換皮），其他照舞台換場；沒有場景的直接開它的面板
     function travel(p) {
         if (win.LobbyIntro?.canTravel && !win.LobbyIntro.canTravel(p)) return;   // 新玩家序章演到一半：只能去那段要去的地方（lobby_intro.js）
+        if (flatView()) {
+            if (p.id !== win.LobbyPlaces.currentId()) win.LobbyPlaces.openView(p.id);
+            return;
+        }
         if (!p.scene) { p.open?.(); return; }
         const VT = win.VoidTerminal, cur = hereScene();
         if (p.scene === cur) return;
@@ -54,10 +65,11 @@
     // 展開時標「在這裡」、縮圖第一次展開才抓（LobbyPlaces.thumb 縮成小圖、抓過的留著）
     function paintPlaces() {
         if (!wrist) return;
-        const cur = hereScene();
+        const flat = flatView(), cur = flat ? win.LobbyPlaces.currentId() : hereScene();
+        const list = places();
         wrist.querySelectorAll('[data-pl]').forEach(b => {
-            const p = places().find(x => x.id === b.dataset.pl); if (!p) return;
-            b.classList.toggle('is-here', !!p.scene && p.scene === cur);
+            const p = list.find(x => x.id === b.dataset.pl); if (!p) return;
+            b.classList.toggle('is-here', flat ? p.id === cur : !!p.scene && p.scene === cur);
             const ic = b.querySelector('i');
             if (p.bg && !ic.dataset.pic && win.LobbyPlaces?.thumb) {
                 ic.dataset.pic = '1';
@@ -474,7 +486,9 @@
             let gap = 28;
             const bar = (left.closest('.void-tab') || document).querySelector('.void-top-bar');
             if (bar && bar.getClientRects().length) gap = Math.max(gap, Math.ceil(bar.getBoundingClientRect().bottom - left.getBoundingClientRect().top) + 8);
-            const W = Math.min(360, left.clientWidth - 20), H = Math.max(300, left.clientHeight - 78 - gap);
+            // 下緣含手環本身的安全區與留白，不能只扣投影的 bottom。
+            const W = Math.min(360, left.clientWidth - 20);
+            const H = Math.max(300, Math.floor(dev.getBoundingClientRect().bottom - left.getBoundingClientRect().top - gap));
             dev.style.width = W + 'px'; dev.style.height = H + 'px'; dev.style.maxHeight = '';
             dev.style.left = Math.round(32 - W / 2) + 'px';
         } else {
@@ -796,7 +810,7 @@
         if (opened && !wrist.contains(e.target)) setOpen(false);
     }
     function mount(el) {
-        el = el || document.querySelector('.lobby-left.lstage-on');
+        el = el || document.querySelector('.lobby-left.lstage-on, .lobby-left:has(> .lb-pv)');
         if (!el) return;
         if (left && left !== el) unmount();
         left = el;
@@ -812,6 +826,7 @@
         dockWatch();
     }
     function unmount() {
+        cancelAnimationFrame(raf); prog = 0; geo = null;
         activeSheet?.leave?.();
         activeSheet = state = book = null;
         dockMo?.disconnect(); dockMo = null; dockNew = false;
@@ -838,5 +853,5 @@
 
     win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, refreshAchievements, open: () => setOpen(true), close: () => setOpen(false), openPhone, phoneBadge, page: () => page };
     // 大廳可能比這支先建好（舞台早就掛了）→ 載入時補掛一次
-    if (document.querySelector('.lobby-left.lstage-on')) mount();
+    if (document.querySelector('.lobby-left.lstage-on, .lobby-left:has(> .lb-pv)')) mount();
 })();

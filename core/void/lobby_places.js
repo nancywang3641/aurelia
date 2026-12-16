@@ -140,17 +140,16 @@
 
     // ── 🏛 地點視圖（立繪模式的主畫面）──────────────────────────
     //   對話模式沒有場景可以走，所以「主頁」本身就是一個地點：
-    //   背景是那個地方、左邊站它的管理員、右邊一排常駐的地點卡、底下是既有的對話框。
-    //   🚨 地點卡是常駐的，不是按了「前往」才展開——2026-08-31 定：按前往還得展開太麻煩。
-    //      所以 dock 那顆前往整顆拿掉了（舞台模式它跟右上的快轉地圖重複，對話模式它變成這排卡）。
+    //   地點由手環切換，原有快捷列掛進視圖，對話框沿用大廳的節點。
     //   🚨 窗格「要嘛對話、要嘛應用」，不同時存在——同一個人一邊在面板裡講話、
     //      底下對話框也在講話＝很割裂。對話那半是把既有的 .void-dialogue-wrap 用 CSS
     //      搬進版位，不動 DOM、不另做一套聊天。
+    const desktopRail = win.matchMedia('(min-width:761px)');
     const CDN = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/';
     const HOME_ID = 'hall';      // 主頁預設站的地方（愛麗絲＋視差大廳）
     let _view = null;            // 關掉整個視圖
     let _paint = null;           // 換到別的地點（不重建外殼）
-    let _curId = null;           // 現在站在哪（換場景面板要標「使用中」）
+    let _curId = null;           // 立繪手環以地點 ID 標示所在地
     let _speakerOf = null;       // 現在在跟誰講話（對話框的主人）；沒開視圖時是 null
     let _reprime = null;         // 把對話框重新換成眼前這位的（開場流程晚一步蓋掉時用）
 
@@ -362,30 +361,14 @@
         return (win.LobbyNpcs && p.npc) ? win.LobbyNpcs.staff(p.npc) : null;
     }
     const _hasNpc = (p) => !!_npcMeta(p);
-    function _cards() {
-        return PLACES.filter(p => p.id !== 'city').map(p => ({
-            // on＝站得住（能不能走過去），不是「它的面板現在開得起來」——
-            // 模組晚一步載好不該讓地點看起來像沒解鎖，按進去那一刻自然會知道開不開得了。
-            p, on: _standable(p), npc: _npcMeta(p),
-            // 我的家沒人的時候要明講，不然那行空白看起來像沒載出來
-            emptyWho: p.guest ? '還沒有人' : (p.who ? (() => { try { return p.who() || ''; } catch (e) { return ''; } })() : ''),
-        }));
+    // 立繪沿用原本換場景的開放條件。廣場只有走路場景，沒有立繪背景。
+    function flatPlaces() {
+        return PLACES.filter(p => p.id !== 'city' && _standable(p));
     }
 
-    // 🏛 桌機對話模式的右邊（11-16 改版，照阿洛的版面稿；小樣在本機 參考資料/LOBBY_HOME_LAB.html）：
-    //   一句話 → 一顆大按鈕（這個地點最主要的那件事：大廳＝世界門、書咖＝書咖櫃檯…，字用 flatName、按下去＝go('app')）
-    //   → 三張常去的地點（清單順序裡前三個站得住的別處）→「查看全部」（開換場景那張卡片面板，全部地點都在）。
-    //   取代 09-11 那版「當前區域一張＋附近地點一整格」：那版八個地點加九顆功能鍵佔掉整個右半，人被擠到旁邊。
-    //   🚨 阿洛的圖上這顆寫「繼續故事」，那跟「章節」是同一件事（圖上那顆容易被當成世界門）。
-    //   11-17 起 404 也用這個（以前它留著 09-11 那版的兩張卡；那組畫法和樣式已經拿掉）。
     function _homeHtml(curId) {
         const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const cards = _cards();
-        const cur = cards.filter(c => c.p.id === curId)[0];
-        const p = cur && cur.p;
-        const picks = cards.filter(c => c.p.id !== curId && c.on).slice(0, 3);
-        // 12-09 視差底（css/aurelia_pxbase.css 那套記號）：那句話左邊一根軸從上面垂下、頂端亮金節點、底下英文小字；
-        //   三張地點卡左邊一根直軸串起來、每張一顆節點（滑過那張亮金）。樣式在 lobby.css「只有立繪主頁的視差底」那段
+        const p = get(curId);
         return ((p && p.slogan) ? '<p class="lb-rail-slogan">' + esc(p.slogan) +
                 '<i class="lb-rail-head" aria-hidden="true"></i>' +
                 (p.sloganEn ? '<i class="lb-rail-en" aria-hidden="true">' + esc(p.sloganEn) + '<i>// LUNA-VII</i></i>' : '') + '</p>' : '') +
@@ -396,14 +379,7 @@
             ((p && p.more && (!p.more.ready || p.more.ready())) ? '<button class="lb-rail-cta lb-rail-more" type="button" data-place="' + esc(p.id) + '">' +
                 '<i class="fa-solid ' + esc(p.more.icon || 'fa-door-open') + '"></i>' +
                 '<span>開啟' + esc(p.more.label) + '</span>' +
-                '<i class="fa-solid fa-arrow-right"></i></button>' : '') +
-            '<div class="lb-rail-picks">' + picks.map(c =>
-                '<button class="lb-rail-pick" type="button" data-id="' + esc(c.p.id) + '">' +
-                    '<i class="lb-rail-node" aria-hidden="true"></i>' +
-                    '<span class="lb-rail-thumb" aria-hidden="true"><img alt="" data-bg="' + esc(c.p.bg || '') + '"></span>' +
-                    '<span class="lb-rail-pick-t"><i class="fa-solid ' + esc(c.p.icon) + '"></i><span>' + esc(c.p.name) + '</span></span>' +
-                '</button>').join('') + '</div>' +
-            '<button class="lb-rail-all" type="button">查看全部 <i class="fa-solid fa-chevron-right"></i></button>';
+                '<i class="fa-solid fa-arrow-right"></i></button>' : '');
     }
 
     // ── 🎞 會動的立繪（11-16；她拿新立繪去生的綠幕影片）──────────────
@@ -596,7 +572,7 @@
         box.innerHTML =
             '<div class="lb-pv-bg"></div>' +
             '<div class="lb-pv-hd">' +
-              // 地名：桌機當標題；手機不顯示（11-25 換場景的膠囊拿掉了，跟「查看全部」重複，副標已經寫了在哪）
+              // 手機只顯示狀態列裡的地名。
               '<span class="lb-pv-place"><span class="lb-pv-title"></span></span>' +
               '<span class="lb-pv-sub"></span>' +
               // 12-09 視差底：地名和副標改成一條等寬字狀態列（+ 地名 ONLINE 副標各段 +）；上面那兩格留著給程式讀、畫面上藏起來
@@ -627,6 +603,9 @@
         const lcv     = box.querySelector('.lb-pv-live');
         const live    = _livePortrait(box, lcv);
         const rail    = box.querySelector('.lb-rail');
+        // 搬原節點，保留代理事件、紅點和「更多」讀取的隱藏按鈕。拆立繪時歸位給走路模式。
+        const dock = host.querySelector('#lb-dock');
+        const dockNext = dock.nextSibling;
         const body    = box.querySelector('.lb-pv-body');
 
         const restorePanel = () => {
@@ -651,7 +630,7 @@
         const onHostClick = (e) => { if (e.target && e.target.closest && e.target.closest('.void-dialogue-box')) zoom(true); };
         const onKey = (e) => {
             if (e.key !== 'Escape' || !box.classList.contains('is-zoom')) return;
-            if (_scn || _more) return;   // 開著的卡片面板先處理它自己的
+            if (_more) return;   // 開著的卡片面板先處理它自己的
             if (window.AUI && window.AUI.escTarget && window.AUI.escTarget()) return;   // 上面還開著窗口：這次 Esc 先關窗口
             e.preventDefault();   // 標記處理過：AUI 的 Esc 不再關別的
             zoom(false);
@@ -678,26 +657,6 @@
         let curId = null;
         let curNpc = null;      // 這個地點現在站著誰（我的家那位是非同步撈回來的）
         let paintTok = 0;       // 連點換地點時，晚回來的那張不准蓋掉新的
-        const desktopRail = win.matchMedia('(min-width:761px)');
-        const loadRailThumbs = async () => {
-            // 這一欄沒顯示就不抓（404 皮在手機上是藏起來的）；之後轉成看得到的寬度時會再叫一次補載。
-            // 11-16 起手機的新版面也有這三張，所以看「有沒有顯示」，不是看寬度。
-            try { if (getComputedStyle(rail).display === 'none') return; } catch (e) { return; }
-            const tok = paintTok;
-            // 共用場景選擇器快取。一張一張來：手機上同時解好幾張原圖很吃記憶體（見下面 _thumb 的說明）
-            for (const img of rail.querySelectorAll('.lb-rail-thumb img[data-bg]:not([src])')) {
-                if (!img.dataset.bg) continue;
-                try {
-                    const url = await _thumb(img.dataset.bg);
-                    if (tok !== paintTok) return;   // 已經換地點重畫了，剩下的交給新的那一輪
-                    if (url && img.isConnected) {
-                        img.src = url;
-                        img.parentElement.classList.add('is-loaded');
-                    }
-                } catch (e) { /* 保留圖示與文字入口，不影響導航 */ }
-            }
-        };
-        desktopRail.addEventListener('change', loadRailThumbs);
 
         // mode: 'talk' 對話 / 'app' 應用（兩者互斥，見檔頭）
         const go = (mode) => {
@@ -741,7 +700,7 @@
             }
         };
 
-        // 換到某個地點：背景／立繪／標題／卡片高亮一起換，外殼不動
+        // 換到某個地點：背景／立繪／標題一起換，外殼不動
         const paint = (nextId, mode) => {
             const p = get(nextId);
             // 🚨 這裡以前是靜靜 return：畫不出來時外殼留著、裡面全空＝整片黑，
@@ -796,9 +755,8 @@
                     }
                 }).catch(() => {});
             }
-            // 11-17 起 404 也用同一套（大按鈕＋三張地點＋查看全部）；顏色在 lobby.css「404 的顏色」那段
             rail.innerHTML = _homeHtml(curId);
-            loadRailThumbs();
+            rail.appendChild(dock);
             go(mode || (_hasNpc(p) ? 'talk' : 'app'));
         };
         _paint = paint;
@@ -810,9 +768,8 @@
         };
 
         rail.addEventListener('click', (e) => {
-            // 11-16 新版面的三種鈕；點到這一欄的空白處＝點旁邊，拉近的對話退回去
+            // 點到欄位的空白處就收起拉近的對話。
             if (e.target === rail) { zoom(false); return; }
-            if (e.target.closest('.lb-rail-all')) { openScenePicker(); return; }
             const more = e.target.closest('.lb-rail-more');
             if (more) { const mp = PLACES.find(x => x.id === more.dataset.place); try { mp && mp.more && mp.more.open(); } catch (err) { console.warn('[LobbyPlaces] 第二顆鈕開不了', err); } return; }
             if (e.target.closest('.lb-rail-cta')) {
@@ -821,8 +778,6 @@
                 if (cp && cp.full) { try { if (!cp.ready || cp.ready()) cp.open(); } catch (err) { console.warn('[LobbyPlaces] 開不了', err); } return; }
                 go('app'); return;
             }
-            const pick = e.target.closest('.lb-rail-pick');
-            if (pick) paint(pick.dataset.id);
         });
 
         // ✕ 只收起右邊的窗格（回到單純看立繪講話），不是關掉整個主頁——主頁沒有「關掉」這件事
@@ -838,11 +793,12 @@
         });
 
         const close = () => {
-            restorePanel(); talkOff(); closeScenePicker(); closeMoreSheet();
+            win.LobbyWrist?.unmount();
+            restorePanel(); talkOff(); closeMoreSheet();
             try { win.LobbyDress?.closeHistory?.(); } catch (e) {}
             // 離開對話模式時站在 404 的話把皮脫掉；接著掛舞台的話，舞台的 lstage-scene 會照它的場景再套一次
             if (_curId === 'room404') { try { win.VoidTerminal?.sync404?.(false); } catch (e) {} }
-            desktopRail.removeEventListener('change', loadRailThumbs);
+            host.insertBefore(dock, dockNext);
             host.removeEventListener('focusin', onHostFocus);
             host.removeEventListener('click', onHostClick);
             document.removeEventListener('keydown', onKey);
@@ -855,14 +811,10 @@
         host.appendChild(box);
         _view = close;
         paint(_standable(get(id)) ? id : HOME_ID);
+        win.LobbyWrist?.mount(host);
         return box;
     }
 
-    // ── 🏞 換場景（窄畫面）───────────────────────────────────────
-    //   窄畫面放不下地點欄（以前收成一排沒有名字的深色方塊，看不出哪顆是哪裡），
-    //   改成點左上角的地名膠囊 → 這張卡片面板：每個地點一張縮圖＋名字，現在在的打勾，沒解鎖的灰掉加鎖。
-    //   清單跟桌機的地點欄同一份（_cards），點一張就走過去（_paint），跟點地點欄是同一件事。
-    //
     // 🚨 縮圖不能直接塞背景原圖：一張 1440×810，七張同時解碼在 iPhone 上就是三十幾 MB
     //    （章節面板就是這樣卡死過）。逐張抓下來縮成 320×180 小圖、原圖馬上放掉；
     //    縮好的留在記憶體裡，這次開著的期間再打開就不用重縮。
@@ -898,65 +850,6 @@
         return job;
     }
 
-    let _scn = null;
-    function closeScenePicker() { if (_scn) { _scn.remove(); _scn = null; } }
-
-    function openScenePicker() {
-        if (!_paint) return;                       // 只在對話模式的主畫面有意義
-        const host = document.querySelector('.lobby-left');
-        if (!host) return;
-        closeScenePicker();
-        closeMoreSheet();
-
-        const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const el = document.createElement('div');
-        el.className = 'lb-scn';
-        el.innerHTML =
-            '<div class="lb-scn-card" role="dialog" aria-label="換場景">' +
-              '<div class="lb-scn-hd"><span class="lb-scn-title">換場景</span>' +
-                '<button class="lb-scn-x" type="button" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
-              '<div class="lb-scn-grid">' +
-                _cards().map(c => {
-                    const p = c.p, cur = p.id === _curId;
-                    return '<button class="lb-scn-item' + (cur ? ' is-cur' : '') + (c.on ? '' : ' is-off') + '" type="button" data-id="' + esc(p.id) + '"' + (c.on ? '' : ' aria-disabled="true"') + '>' +
-                        '<span class="lb-scn-pic"><img alt="" data-bg="' + esc(p.bg || '') + '">' +
-                          (c.on ? '' : '<span class="lb-scn-lock"><i class="fa-solid fa-lock"></i></span>') + '</span>' +
-                        '<span class="lb-scn-name">' + esc(p.name) + '</span>' +
-                        '<span class="lb-scn-who">' + esc(c.on ? ((c.npc && c.npc.name) || c.emptyWho || '　') : '尚未開放') + '</span>' +
-                        (cur ? '<span class="lb-scn-check"><i class="fa-solid fa-check"></i></span>' : '') +
-                    '</button>';
-                }).join('') +
-              '</div>' +
-            '</div>';
-
-        el.addEventListener('click', (e) => {
-            // 點暗掉的外面或 ✕ ＝ 不換，關掉
-            if (e.target === el || e.target.closest('.lb-scn-x')) { closeScenePicker(); return; }
-            const b = e.target.closest('.lb-scn-item');
-            if (!b || b.classList.contains('is-off')) return;
-            const id = b.dataset.id;
-            closeScenePicker();
-            if (id !== _curId && _paint) _paint(id);
-        });
-
-        host.appendChild(el);
-        _scn = el;
-
-        // 縮圖一張一張來（同一時間只解碼一張原圖）；面板關了就停
-        (async () => {
-            for (const img of el.querySelectorAll('img[data-bg]')) {
-                const f = img.dataset.bg;
-                if (!f) continue;
-                let url = '';
-                try { url = await _thumb(f); } catch (e) { continue; }   // 沒抓到就留底色，不擋其他張
-                if (_scn !== el) return;
-                if (!url) continue;
-                img.onload = () => img.classList.add('is-in');
-                img.src = url;
-            }
-        })();
-    }
-
     // ── ⋯ 更多（窄畫面）───────────────────────────────────────
     //   手機的右側欄只留藏書／章節／應用／更多／出門：九顆排成一柱會把角色整個蓋住。
     //   其餘標 data-more 的（日誌／成就／房產／宿舍／控制台）收進這張從底部升起的清單。
@@ -975,7 +868,6 @@
         const host = document.querySelector('.lobby-left');
         const dock = document.getElementById('lb-dock');
         if (!host || !dock) return;
-        closeScenePicker();
         closeMoreSheet();
 
         const is404 = !!host.closest('.void-tab.mode-404');
@@ -1021,11 +913,12 @@
             if (b) b.click();                      // 冒泡到 #lb-dock 的代理，照原本那顆的路走
         });
 
-        // 電腦寬那張小卡浮在那一排上面：照那一排實際的上緣算，留 16px（那一排高度會跟著字級、軸的留白變，寫死會黏住）
-        try {
+        // 立繪的快捷列在主按鈕旁，清單從快捷列下緣展開，矮畫面只捲清單。
+        if (!stage && desktopRail.matches) {
             const hr = host.getBoundingClientRect(), dr = dock.getBoundingClientRect();
-            if (dr.height) el.style.setProperty('--lb-more-bot', Math.round(hr.bottom - dr.top + 16) + 'px');
-        } catch (e) {}
+            el.style.setProperty('--lb-more-top', Math.round(dr.bottom - hr.top + 12) + 'px');
+            el.style.setProperty('--lb-more-right', Math.round(hr.right - dr.right) + 'px');
+        }
         host.appendChild(el);
         _more = el;
         document.getElementById('lb-dock-more')?.setAttribute('aria-expanded', 'true');
@@ -1048,16 +941,6 @@
     // reprime()：把對話框換回眼前這位的（大廳開場流程比地點視圖晚一步時，會把書咖的開場旁白蓋上來）。
     const speaker = () => (_speakerOf ? _speakerOf() : undefined);
     const reprime = () => (_reprime ? _reprime() : false);
-    // 換場景卡上那行字會變的地點（SN 32 樓的「幾份等妳看」）：那邊一通知（lobby-place-who）就只改那行，不重畫整張
-    function refreshWho() {
-        PLACES.forEach(p => {
-            if (!p.who) return;
-            let t = '';
-            try { t = p.who() || ''; } catch (e) {}
-            document.querySelectorAll('.lb-scn-item[data-id="' + p.id + '"]:not(.is-off) .lb-scn-who').forEach(el => { el.textContent = t || '　'; });
-        });
-    }
-    try { win.addEventListener('lobby-place-who', refreshWho); } catch (e) {}
-    win.LobbyPlaces = { list, get, open, openHome, thumb: _thumb, openView, closeView, openScenePicker, closeScenePicker, openMoreSheet, closeMoreSheet, speaker, reprime, refreshWho, HOME_ID, PLACES };
+    win.LobbyPlaces = { list, get, open, openHome, thumb: _thumb, openView, closeView, flatPlaces, currentId: () => _curId, openMoreSheet, closeMoreSheet, speaker, reprime, HOME_ID, PLACES };
     console.log('✅ LobbyPlaces（地點清單）模組就緒');
 })();

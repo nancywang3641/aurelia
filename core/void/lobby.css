@@ -51,9 +51,7 @@
 .void-tab .void-bubble-layer { display:none; }
 
 /* =========================================================
-   🧭 地點那一欄（對話模式常駐）：舞台關著時沒有場景可以走，「可以去哪」直接鋪在主畫面上。
-   這裡只剩這一欄的位置；裡面畫什麼（大按鈕＋三張地點＋查看全部）在「2026-11-16 對話主頁改版」那段。
-   舊的地點卡（08 月一疊斜票 → 08-31 當前區域／附近地點兩張卡）11-16 起只剩 404 在用，11-17 404 也換新排法後整組拿掉。
+   立繪主頁的主按鈕與快捷列共用同一欄。
    ========================================================= */
 .lb-rail { position:absolute; right:var(--lb-edge); top:64px; bottom:112px; z-index:5;
   width:var(--lb-rail-w); display:flex; flex-direction:column; justify-content:center; gap:7px;
@@ -70,9 +68,6 @@
    跟對話框並排。高度不再隨項目數長，再加東西也不會壓到別人。
    ⚠️ 全部靠 .lb-pv 在不在來判斷 —— 那是對話模式獨有的，舞台模式一個字不改。
    ========================================================= */
-/* 🚨 這兩個變數要掛在 .lobby-left：地點卡住在 .lb-pv 裡、dock 是 .lobby-left 的直接子元素，
-   只有共同祖先上的變數兩邊才讀得到。掛在 .lb-pv 上時 dock 讀到空字串 → right 整條失效
-   退回 auto，dock 就掉到左下角疊在對話框上。--lb-edge 沿用 .lb-pv 那份（同一個算式）。 */
 .lobby-left:has(.lb-pv) { --lb-rail-wide:352px; --lb-pv-edge:max(78px, calc(50% - 620px)); }
 .lb-pv .lb-rail {
     top:72px; bottom:255px;   /* 下緣讓開右下角那張 dock 卡（兩排鈕約 155 高 + 貼底 84） */
@@ -221,9 +216,6 @@
     /* 窄畫面沒有地點欄（見下面），它那條寬度歸零，立繪置中的算式自動跟著變 */
     .lb-pv { --lb-edge:76px; --lb-rail-w:0px; }
     /* 右側欄的版位、只留哪幾顆、更多清單：見檔尾「2026-09-14 手機對話模式改版」。 */
-    /* 🚨 窄畫面不放地點欄：以前收成一排只有圖標的深色方塊，夾在立繪跟右側欄中間、
-       又看不出哪顆是哪裡。改成點左上角的地名膠囊，點開是有縮圖有名字的卡片（.lb-scn）。
-       用 .lb-pv .lb-rail 寫 —— 桌機那條也是兩層選擇器，只寫 .lb-rail 權重輸給它。 */
     .lb-pv .lb-rail { display:none; }
     .lb-pv-pane { left:12px; right:12px; width:auto; top:58px; bottom:14px; }
     .lb-pv-portrait { max-width:66%; height:78%; }
@@ -232,45 +224,6 @@
       left:calc((100% - var(--lb-edge) - var(--lb-rail-w) - 14px) / 2);
       max-width:calc(100% - var(--lb-edge) - var(--lb-rail-w) - 28px); }
 }
-
-/* =========================================================
-   🏞 換場景（窄畫面的地點切換）：左上角地名膠囊叫出來的卡片面板。
-   白底跟右側欄同一套；縮圖是地點背景縮小後的圖（lobby_places.js 縮的）。
-   掛在 .lobby-left 上、層級壓過對話框(3358)與右側欄(3357)，開著的時候整個畫面變暗。
-   ========================================================= */
-.lb-scn { position:absolute; inset:0; z-index:3360; display:flex; align-items:center; justify-content:center;
-  padding:18px; background:rgba(12,10,20,.55); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
-.lb-scn-card { width:min(360px, 100%); max-height:calc(100% - 24px); display:flex; flex-direction:column;
-  background:#fbfbfd; border-radius:18px; padding:14px 14px 16px; box-shadow:0 18px 50px rgba(0,0,0,.4); }
-.lb-scn-hd { position:relative; display:flex; align-items:center; justify-content:center; height:34px; margin-bottom:10px; flex-shrink:0; }   /* 不准被下面的卡片擠扁（手機上卡片多時標題被蓋住，MOB-1121） */
-.lb-scn-title { font-size:15px; font-weight:700; letter-spacing:2px; color:#2b3652; }
-.lb-scn-x { position:absolute; right:-4px; top:-3px; width:40px; height:40px; border:none; border-radius:50%;
-  background:#eef0f6; color:#5b6380; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
-.lb-scn-x:hover { background:#e2e5ef; }
-.lb-scn-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; overflow-y:auto; min-height:0; padding:2px 2px 12px; }
-.lb-scn-grid::-webkit-scrollbar { width:0; }
-.lb-scn-item { position:relative; display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0;
-  padding:6px 6px 8px; background:#fff; border:2px solid #e7e9f1; border-radius:12px;
-  font-family:inherit; text-align:center; cursor:pointer; transition:border-color .15s ease, transform .15s ease; }
-.lb-scn-item:not(.is-off):hover { border-color:#b9b2ee; transform:translateY(-1px); }
-.lb-scn-pic { position:relative; display:block; aspect-ratio:16/9; border-radius:8px; overflow:hidden;
-  background:linear-gradient(135deg, #e9ecf5, #dde2ef); }
-.lb-scn-pic img { display:block; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .2s ease; }
-.lb-scn-pic img.is-in { opacity:1; }
-.lb-scn-name { margin-top:5px; font-size:13px; font-weight:700; letter-spacing:1px; color:#2b3652;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lb-scn-who { font-size:10px; letter-spacing:.5px; color:#8a90a6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* 現在站在這裡 */
-.lb-scn-item.is-cur { border-color:#6f62d8; background:#f6f4ff; }
-.lb-scn-check { position:absolute; top:10px; right:10px; width:22px; height:22px; border-radius:50%;
-  background:#6f62d8; color:#fff; font-size:11px; display:flex; align-items:center; justify-content:center;
-  box-shadow:0 2px 6px rgba(60,50,140,.35); }
-/* 還沒解鎖：照樣列出來（知道以後有東西可以期待），灰掉加鎖 */
-.lb-scn-item.is-off { cursor:default; background:#f4f5f8; }
-.lb-scn-item.is-off .lb-scn-pic img.is-in { opacity:.55; filter:grayscale(1); }
-.lb-scn-item.is-off .lb-scn-name { color:#9aa0b4; }
-.lb-scn-lock { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:#fff; font-size:18px; background:rgba(30,34,50,.32); }
 
 /* ─────────────────────────────────────────────
    舊立繪清理：素材已是「背景＋人物」合成圖，
@@ -1184,14 +1137,13 @@ html.aur-no-home #void-estate-btn { display: none; }
 /* 2026-11-16 對話主頁改版（照阿洛的版面稿；小樣在本機 參考資料/LOBBY_HOME_LAB.html）。電腦、手機同一套長相，只有擺的位置不同。
    取代 2026-09-11 那版電腦的「霧白右欄＋短幅對話框」（右半是當前區域＋九顆常用功能＋八個地點三張白卡，人被擠在左邊），
    和 2026-09-14 那版手機的霧白對話卡、右邊一柱五顆。
-   現在：人全身站著；一顆大按鈕（這個地點最主要的事）＋三張常去的地點＋查看全部；
-        一排只留 藏書／章節／日誌／角色中心／更多，其餘收進「更多」；
+   主按鈕與五顆快捷按鈕在同一欄。換地點走共用手環。
         對話平常整個收起來（反正要拉近才能聊，一開始不必占空間），
         點人（或頭旁邊的「聊聊」）＝拉近成半身，名牌、台詞、輸入框從底下滑上來（.lb-pv.is-zoom，lobby_places.js 的 zoom）；點旁邊或 Esc 退回。
    只命中「對話模式（沒有舞台）」；走路的舞台一個字不動。
    11-17 起 404 也用這一套：骨架一樣，顏色是黑底綠字（色票＋這一段最後的「404 的顏色」）。
    🚨 開頭寫 :not(.mode-claude) 不是多餘：原本是 :not(.mode-404)，換一個同樣重量的寫法，這一段跟舊規則誰蓋誰才不會變（Claude 房間本來就不顯示大廳本體）。
-   保留原 DOM／data-proxy／對話顯示控制；大按鈕和地點那一塊的內容是 lobby_places.js 的 _homeHtml 畫的。
+   沿用原本的 data-proxy 與對話顯示控制。
    排法：先是兩邊共用的長相，再來「電腦擺哪」「手機擺哪」各一段。 */
 .lb-rail-thumb { display:none; }
 /* 這一版才用的東西，其他版面（404、舞台）一律不顯示 */
@@ -1256,7 +1208,7 @@ html.aur-no-home #void-estate-btn { display: none; }
 }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv .lb-pv-poke:hover { background:#fff; }
 
-/* 大按鈕＋三張地點＋查看全部（.lb-rail 裡，_homeHtml 畫的） */
+/* 地點主按鈕與快捷列 */
 .void-tab:not(.mode-claude) .lb-pv .lb-rail-slogan {
     position:relative; align-self:flex-end; flex-shrink:0; margin:0 -22px calc(var(--lbh-u, 1px) * 30) 0;
     font-family:var(--lbh-kai); font-weight:700; font-size:clamp(22px, 2.7vw, 43px); line-height:1.3; letter-spacing:.1em;
@@ -1284,65 +1236,35 @@ html.aur-no-home #void-estate-btn { display: none; }
     height:calc(var(--lbh-u, 1px) * 62); min-height:42px; margin-top:calc(var(--lbh-u, 1px) * 12);
     font-size:clamp(16px, 1.7vw, 26px); opacity:.88;
 }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-picks {
-    display:flex; flex-direction:column; flex-shrink:0; gap:calc(var(--lbh-u, 1px) * 14); margin-top:calc(var(--lbh-u, 1px) * 44);
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick {
-    position:relative; display:flex; align-items:stretch; box-sizing:border-box; width:100%; height:calc(var(--lbh-u, 1px) * 76); min-height:50px;
-    margin:0; padding:0; border:0; overflow:hidden; border-radius:4px; cursor:pointer; font-family:inherit; color:var(--lbh-ink);
-    background:linear-gradient(90deg, rgba(255,255,255,.5), rgba(255,255,255,.78));
-    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
-    transition:transform .2s, background .2s;
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:hover { transform:translateX(-6px); background:rgba(255,255,255,.92); }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick .lb-rail-thumb {
-    display:block; flex:0 0 60%; width:60%; height:100%;
-    clip-path:polygon(0 0, 100% 0, 91% 100%, 0 100%);
-    background:linear-gradient(135deg, #dce4f0, #b9bfd8);
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick .lb-rail-thumb img { display:block; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .25s; }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick .lb-rail-thumb.is-loaded img { opacity:1; }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick-t {
-    flex:1; min-width:0; display:flex; align-items:center; gap:10px; padding:0 6px 0 4px;
-    font-family:var(--lbh-serif); font-size:clamp(14px, 1.45vw, 23px); font-weight:700; letter-spacing:.08em; white-space:nowrap;
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick-t > i { flex-shrink:0; width:1.2em; text-align:center; font-size:.95em; }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick-t > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-all {
-    display:flex; align-items:center; gap:8px; align-self:flex-end; flex-shrink:0;
-    margin:calc(var(--lbh-u, 1px) * 22) 0 0; padding:5px 14px 5px 16px; cursor:pointer;
-    /* 底下墊一片霧白：大廳的地板是亮的、書咖的地板是暗的，深藍字直接放上去有的地方會看不到 */
-    border:0; border-radius:999px; background:rgba(255,255,255,.74); color:rgb(var(--lbh-a2));
-    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
-    font-family:var(--lbh-serif); font-size:17px; font-weight:700; letter-spacing:2px;
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-all:hover { background:#fff; }
 .void-tab:not(.mode-claude) .lb-pv button:focus-visible,
 .void-tab:not(.mode-claude) .lobby-left:has(.lb-pv) .lb-dock-btn:focus-visible { outline:2px solid #727bdb; outline-offset:2px; }
 
 /* 常用那一排：只留標 data-desk 的四顆＋更多，其餘收進「更多」（清單由 lobby_places.js 照「現在沒顯示的」列）。
    🚨 帶 #lb-dock 寫：手機那段舊規則是用 id 寫的，只寫 class 蓋不過 */
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock {
-    top:auto; transform:none; width:auto; height:auto; max-height:none; box-sizing:border-box; overflow:visible;
-    display:flex; flex-direction:row; flex-wrap:nowrap; align-items:stretch; justify-content:flex-start; gap:0;
-    border:1.5px solid var(--lbh-line); background:var(--lbh-glass); box-shadow:none;
-    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    position:relative; inset:auto; transform:none; box-sizing:border-box;
+    display:flex; flex:0 0 auto; flex-flow:row nowrap; align-items:stretch;
+    width:100%; height:auto; max-height:none; overflow:visible;
+    gap:clamp(5px, .65vw, 10px); padding:0; border:0; background:none;
+    border-radius:0; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
 }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-sep { display:none; }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn { display:none; }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    width:auto; height:auto; min-height:0;
-    background:transparent; border:0; border-left:1px solid rgba(255,255,255,.35); border-radius:0; box-shadow:none;
-    -webkit-backdrop-filter:none; backdrop-filter:none; transition:transform .2s;
+    position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; justify-content:center;
+    min-width:0; width:auto; height:auto; min-height:0; margin:0;
+    border:0; border-radius:var(--pxb-r, 10px); box-shadow:none;
+    background:var(--lbh-tile); color:var(--lbh-ink);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); transition:background .2s;
 }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:first-child { border-left:0; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn:hover { transform:translateY(-3px); background:transparent; box-shadow:none; }
+.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn:hover {
+    transform:none; background:var(--lbh-tile-hover); box-shadow:none;
+}
 /* 只藏這一排上的彩色圖；「更多」清單裡的格子是拿同一張圖複製過去的，那邊要照常顯示 */
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ic { display:none; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { display:block; color:#fff; pointer-events:none; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { color:#fff; font-family:var(--lbh-serif); white-space:nowrap; }
+.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { display:block; color:var(--lbx-axis); pointer-events:none; }
+.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { color:var(--lbh-ink); font-family:var(--lbh-serif); white-space:nowrap; }
 /* 🚨 開著面板（專注）時這一排、大按鈕和地點那一塊都要收掉：上面那幾條為了蓋過手機舊規則帶了 #lb-dock、把 display 寫回 flex，
    結果連「專注時藏起來」那條（.lobby-left:has(.lb-pv.is-focus) #lb-dock）也一起蓋掉了——11-16 開世界門時，這一排浮在面板上面。
    所以在這裡用同樣的寫法再藏一次，而且一定要排在上面那幾條後面 */
@@ -1473,7 +1395,7 @@ html.aur-no-home #void-estate-btn { display: none; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) {
         --lb-pv-edge:clamp(20px, 3vw, 64px);
         --lbh-rail-w:min(31vw, 460px);
-        /* 一格＝設計稿（992 高）上的 1px：矮螢幕整欄一起縮，三張地點卡才不會壓到右下那一排 */
+        /* 間距隨可用高度縮放。 */
         --lbh-u:clamp(.66px, calc(100vh / 992), 1px);
     }
     /* 窗格（開世界門那種面板）的左右邊界照舊用 --lb-edge；右邊那一欄自己貼 7.5%，
@@ -1517,18 +1439,19 @@ html.aur-no-home #void-estate-btn { display: none; }
     }
 
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock {
-        bottom:7%; left:auto; right:2%; padding:12px 22px; border-radius:999px;
+        align-self:center; min-width:280px; margin-top:calc(var(--lbh-u, 1px) * 44);
     }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-        gap:6px; min-width:clamp(64px, 6.5vw, 104px); padding:6px 10px 4px;
+        gap:6px; padding:12px 0 18px;
     }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { font-size:clamp(22px, 1.9vw, 30px); }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:clamp(13px, 1.1vw, 17px); letter-spacing:.18em; }
-    /* 「更多」在電腦不是整條從底部升起的清單，是從那一排上面長出來的小卡；點旁邊收掉 */
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:clamp(11px, 1.04vw, 17px); letter-spacing:.04em; }
+    /* 「更多」對齊快捷列右下角。 */
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-veil { background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; }
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-sheet {
-        left:auto; right:2%; bottom:var(--lb-more-bot, calc(7% + 140px)); width:372px; max-height:none;
+        left:auto; right:var(--lb-more-right); top:var(--lb-more-top); bottom:auto;
+        width:372px; max-height:calc(100% - var(--lb-more-top) - 12px);
         padding:14px; border-radius:22px; border:1px solid #fff;
         box-shadow:0 18px 40px rgba(34,49,95,.28);
     }
@@ -1536,9 +1459,6 @@ html.aur-no-home #void-estate-btn { display: none; }
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-grid { grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; padding:0 0 12px; margin-bottom:-12px; }
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-item { background:#fff; }
     .lobby-left:not(.lstage-on) > .lb-more .lb-more-item:hover { background:#eef3ff; }
-    /* 「查看全部」開的那張換場景卡：電腦寬，排三欄 */
-    .lobby-left:not(.lstage-on) > .lb-scn .lb-scn-card { width:min(640px, 100%); }
-    .lobby-left:not(.lstage-on) > .lb-scn .lb-scn-grid { grid-template-columns:repeat(3, minmax(0,1fr)); }
 
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv):not(.void-dock-open) .void-dialogue-wrap {
         left:2.2%; right:auto; width:47.5%; bottom:6.5%;
@@ -1546,8 +1466,7 @@ html.aur-no-home #void-estate-btn { display: none; }
 }
 
 /* ───────── 手機擺哪（直的窄畫面）─────────
-   由下往上：常用那一排、大按鈕、三張地點、查看全部；人站在它們上面，頭上留一段空（不然看著像頂著背景天花板）。
-   拉近時大按鈕和地點先讓開，同一個位置換成對話。地名膠囊、頂列透明、更多清單、換場景卡照 09-14 那段（在檔尾）。 */
+   快捷列沿用原地點卡的位置，拉近時讓位給對話。 */
 @media (max-width:760px) {
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-talk .lb-pv-portrait { left:50%; bottom:21%; height:63%; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-talk.is-zoom .lb-pv-portrait {
@@ -1563,7 +1482,7 @@ html.aur-no-home #void-estate-btn { display: none; }
         left:calc(50% + 9vh); top:calc(16% - 6px); font-size:13px; padding:6px 12px 6px 10px;
     }
 
-    /* 大按鈕＋三張地點：橫排，貼在常用那一排上面 */
+    /* 手機由下往上排主按鈕、快捷列。 */
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail {
         display:flex; flex-direction:column-reverse; justify-content:flex-start; gap:8px;
         left:12px; right:12px; top:auto; bottom:calc(86px + env(safe-area-inset-bottom, 0px)); width:auto;
@@ -1576,28 +1495,13 @@ html.aur-no-home #void-estate-btn { display: none; }
     }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-slogan { display:none; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-cta { height:50px; padding:0 22px; font-size:19px; gap:12px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-picks { flex-direction:row; gap:8px; margin-top:0; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick { flex:1 1 0; min-width:0; width:auto; height:64px; border-radius:10px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick:hover { transform:none; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick .lb-rail-thumb { flex:1 1 auto; width:100%; clip-path:none; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick-t {
-        position:absolute; left:0; right:0; bottom:0; justify-content:center; gap:5px; padding:12px 4px 4px;
-        font-size:13px; letter-spacing:1px; color:#fff;
-        background:linear-gradient(180deg, rgba(var(--lbh-deep),0), rgba(var(--lbh-deep),.85));
-    }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-all { margin:0; padding:4px 12px 4px 14px; font-size:14px; }
-
-    /* 常用那一排：橫的貼底 */
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock {
-        left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom, 0px)); padding:8px 6px; border-radius:24px;
-    }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-        flex:1 1 0; min-width:0; gap:4px; padding:4px 0 2px;
+        gap:4px; padding:7px 0 17px;
     }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn:hover { transform:none; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { font-size:20px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:12px; letter-spacing:1px; }
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:clamp(11px, 3.1vw, 12px); letter-spacing:0; }
 
     /* 對話：拉近後出現在大按鈕和地點原本的位置 */
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv):not(.void-dock-open) .void-dialogue-wrap {
@@ -1624,8 +1528,8 @@ html.aur-no-home #void-estate-btn { display: none; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv.is-talk .lb-pv-portrait { bottom:24%; height:60%; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail { gap:6px; bottom:calc(78px + env(safe-area-inset-bottom, 0px)); }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-cta { height:44px; font-size:17px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick { height:52px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock { padding:6px 6px; }
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
+    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more { gap:2px; padding:3px 0 15px; }
     .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv):not(.void-dock-open) .void-dialogue-wrap { bottom:calc(80px + env(safe-area-inset-bottom, 0px)); }
     .void-tab:not(.mode-claude) .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text { font-size:14px; max-height:26vh !important; }
 }
@@ -1649,33 +1553,14 @@ html.aur-no-home #void-estate-btn { display: none; }
     color:var(--lbh-ink); text-shadow:0 0 3px #fff, 0 0 2px #fff; transform:skewX(7deg); white-space:nowrap;
 }
 .void-tab:not(.mode-claude) .lb-pv .lb-rail-en i { font-style:normal; opacity:.7; margin-left:.5em; font-family:"Noto Sans TC", sans-serif; }
-/* 三張地點卡：左邊一根直軸串起來，每張一顆節點＋一小段線接過去；滑過那張的節點亮金。
-   節點住在卡片裡（卡片不裁切外面），卡片滑過往左移 6px 時節點往右補 6px，才會一直釘在軸上 */
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-picks { position:relative; }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-picks::before {
-    content:''; position:absolute; left:-18px; top:4px; bottom:4px; width:1.5px;
-    background:linear-gradient(180deg, transparent, var(--lbx-axis) 14%, var(--lbx-axis) 86%, transparent);
-    filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); pointer-events:none;
+/* 快捷按鈕沿用立繪地點卡的霧白漸層，軸色跟著所在地。 */
+.void-tab:not(.mode-claude) .lb-pv {
+    --lbh-tile:linear-gradient(90deg, rgba(255,255,255,.5), rgba(255,255,255,.78));
+    --lbh-tile-hover:rgba(255,255,255,.92);
 }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick { overflow:visible; }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-node {
-    position:absolute; left:-20.75px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%;
-    background:var(--lbx-axis); box-shadow:0 0 0 2px rgba(255,255,255,.8); pointer-events:none;
-    transition:left .2s, background .2s, box-shadow .2s;
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-node::after {
-    content:''; position:absolute; left:6px; top:50%; width:10px; height:1px; margin-top:-.5px; background:var(--lbx-axis); opacity:.5;
-}
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:hover .lb-rail-node,
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:focus-visible .lb-rail-node { left:-14.75px; background:var(--lbx-lit); box-shadow:0 0 8px 1px var(--lbx-lit); }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:hover .lb-rail-node::after,
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-pick:focus-visible .lb-rail-node::after { background:var(--lbx-lit); opacity:1; height:1.5px; }
-/* 查看全部、聊聊：圓角細框＋字前一顆節點（霧白底留著，大廳地板亮暗不一） */
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-all,
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) .lb-pv.is-talk:not(.is-zoom) .lb-pv-poke {
     position:relative; border-radius:10px; padding-left:26px; box-shadow:inset 0 0 0 1px rgba(35,49,94,.18);
 }
-.void-tab:not(.mode-claude) .lb-pv .lb-rail-all::before,
 .void-tab:not(.mode-claude) .lb-pv .lb-pv-poke::before {
     content:''; position:absolute; left:11px; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:var(--lbx-axis); opacity:.7;
 }
@@ -1692,15 +1577,8 @@ html.aur-no-home #void-estate-btn { display: none; }
 .void-tab:not(.mode-claude) .lb-pv .lb-pv-foot .on { color:#c8902f; }
 .void-tab:not(.mode-claude) .lb-pv .lb-pv-foot .pl { opacity:.6; }
 .void-tab:not(.mode-claude) .lb-pv .lb-pv-foot > span:not(.pl):not(.on) { overflow:hidden; text-overflow:ellipsis; }
-/* 手機：三張卡橫排、圓角裁圖，不串軸 */
 @media (max-width:760px) {
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick { overflow:hidden; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-picks::before,
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-node { display:none; }
     .void-tab:not(.mode-claude) .lb-pv .lb-pv-foot { gap:8px; padding:4px 8px; font-size:10px; letter-spacing:.08em; }
-    /* 手機那段把查看全部的左邊距寫成 14px（重量比上面高）：這裡補回節點的位子 */
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-all { padding-left:24px; }
-    .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-all::before { left:10px; }
 }
 
 /* ───────── 404 的顏色（11-17）─────────
@@ -1713,16 +1591,13 @@ html.aur-no-home #void-estate-btn { display: none; }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-slogan { text-shadow:0 0 10px rgba(0,255,65,.35); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-cta { color:#b8ffcb; box-shadow:none; filter:drop-shadow(0 0 10px rgba(0,255,65,.28)); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-cta:hover { filter:drop-shadow(0 0 14px rgba(0,255,65,.45)) brightness(1.25); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-pick { background:linear-gradient(90deg, rgba(0,12,3,.7), rgba(0,20,6,.9)); box-shadow:inset 0 0 0 1px rgba(0,255,65,.28); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-pick:hover { background:rgba(0,30,8,.95); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-pick .lb-rail-thumb { background:linear-gradient(135deg, #06180a, #0c2a12); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-all { background:rgba(0,14,3,.82); color:#9ef3b0; box-shadow:inset 0 0 0 1px rgba(0,255,65,.35); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-all:hover { background:rgba(0,30,8,.95); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv {
+    --lbh-tile:linear-gradient(90deg, rgba(0,12,3,.7), rgba(0,20,6,.9));
+    --lbh-tile-hover:rgba(0,30,8,.95);
+}
 /* 視差底的軸、節點、狀態列（12-09）：轉綠，白光換綠光 */
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv { --lbx-axis:rgba(0,255,65,.75); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-slogan::before,
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-picks::before { filter:drop-shadow(0 0 3px rgba(0,255,65,.5)); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-node { box-shadow:0 0 0 2px rgba(0,14,3,.85); }
+.void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-slogan::before { filter:drop-shadow(0 0 3px rgba(0,255,65,.5)); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-rail-en { color:#9ef3b0; text-shadow:0 0 6px rgba(0,255,65,.35); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-pv-foot { background:rgba(0,14,3,.82); color:#9ef3b0; box-shadow:inset 0 0 0 1px rgba(0,255,65,.3); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on) .lb-pv .lb-pv-foot b { color:#b8ffcb; }
@@ -1734,7 +1609,7 @@ html.aur-no-home #void-estate-btn { display: none; }
 .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more { border-left-color:rgba(0,255,65,.28); }
 .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { color:#4ade80; }
 .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label { font-size:0; letter-spacing:0; color:#9ef3b0; }
-.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label::after { font-size:clamp(13px, 1.1vw, 17px); letter-spacing:.18em; }
+.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label::after { font-size:clamp(11px, 1.04vw, 17px); letter-spacing:.04em; }
 /* 對話：名牌前面是 >_ 不是星星；字是綠的；字體字級跟其他地點一樣 */
 .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-dialogue-box::after { display:none; }
 .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-name-tag { gap:12px !important; border-bottom-color:rgba(0,255,65,.5) !important; }
@@ -1764,7 +1639,6 @@ html.aur-no-home #void-estate-btn { display: none; }
     .void-tab.mode-404 .lobby-left:not(.lstage-on) > .lb-more .lb-more-item:hover { background:rgba(0,40,10,.9); }
 }
 @media (max-width:760px) {
-    .void-tab.mode-404 .lobby-left:not(.lstage-on) > .lb-pv .lb-rail-pick-t { color:#d3f9d8; }
     .void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-label::after { font-size:12px; letter-spacing:1px; }
     .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-name-tag { gap:8px !important; }
     .void-tab.mode-404 .lobby-left:is(:not(.lstage-on):has(.lb-pv), .lstage-on):not(.void-dock-open) .void-text { font-size:15px !important; }
@@ -1919,7 +1793,7 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
    結構類（膠囊、右側欄、大按鈕、更多）404 也吃；配色類只給非 404。
    ========================================================= */
 #lb-dock-more { display:none; }
-/* 地名在桌機只是標題（桌機的地點在右欄）；手機不顯示，換場景走「查看全部」 */
+/* 地名由狀態列顯示，換地點走手環。 */
 .lb-pv-place { display:inline-flex; align-items:center; gap:8px; margin:0; padding:0; border:0; background:none;
   font:inherit; color:inherit; letter-spacing:inherit; text-shadow:inherit; cursor:default; pointer-events:none; }
 
@@ -1996,7 +1870,7 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
                                    rgba(var(--lbh-deep, 34,49,95),.4) 80%, rgba(var(--lbh-deep, 34,49,95),.84) 100%);
     }
 
-    /* ── 地點列：只剩副標（11-25 換場景的地名膠囊拿掉，跟「查看全部」重複） ── */
+    /* 手機地點列只留副標。 */
     .lobby-left:not(.lstage-on) > .lb-pv .lb-pv-hd { top:var(--lb-m-top); right:0; padding:10px 16px; gap:12px; background:none; }
     .lobby-left:not(.lstage-on) > .lb-pv .lb-pv-place { display:none; }
     .lobby-left:not(.lstage-on) > .lb-pv .lb-pv-sub {
@@ -2172,40 +2046,15 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
 @media (prefers-reduced-motion:reduce){.lcp-pest *,.lcp-fly{animation:none!important}}
 
 
-/* =========================================================
-   🧭 只有立繪模式底下那條（12-09，視差底：分頁＝軸＋節點）
-   ・按鈕之間的直分隔線拿掉；每顆按鈕底邊畫一段軸（按鈕之間沒有空隙，接起來就是一整根）、中間一顆淡節點
-   ・滑過／鍵盤移到哪顆，金點沿軸滑到它底下（void_terminal.js 的 .lb-dock-ink，這裡用 --x --y）
-   ・膠囊兩頭等寬「+」；白色線條圖示、霧藍玻璃、膠囊形不動
-   ・軸和節點都畫在按鈕自己身上（不是另外量位置），各種寬度的版面都對得齊
-   ========================================================= */
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk],
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more {
-    position:relative; border-left:0; padding-bottom:18px;
-    background:linear-gradient(var(--lbbar, rgba(255,255,255,.7)), var(--lbbar, rgba(255,255,255,.7))) left calc(100% - 8px) / 100% 1px no-repeat;
+/* 立繪快捷列的金點仍由原本的 dock 事件移動，按鈕底緣的軸留在霧白按鈕內。 */
+.void-tab:not(.mode-claude) .lb-pv #lb-dock .lb-dock-btn::before {
+    content:''; position:absolute; inset:auto 12% 6px; height:5px; pointer-events:none;
+    background:radial-gradient(circle, var(--lbx-axis) 2px, transparent 2.5px),
+               linear-gradient(90deg, transparent, var(--lbx-axis), transparent) center / 100% 1px no-repeat;
+    opacity:.55;
 }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:first-child { background-image:linear-gradient(90deg, transparent, var(--lbbar, rgba(255,255,255,.7)) 60%); }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more { background-image:linear-gradient(90deg, var(--lbbar, rgba(255,255,255,.7)) 40%, transparent); }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:hover, .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more:hover {
-    background:linear-gradient(var(--lbbar, rgba(255,255,255,.7)), var(--lbbar, rgba(255,255,255,.7))) left calc(100% - 8px) / 100% 1px no-repeat;
-}
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:hover, .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more:hover { transform:none; }
-/* 滑過時原本整顆往上浮 3px，軸和節點會跟著歪；改成只浮圖示 */
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-fa { transition:translate .2s; }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:hover .lb-dock-fa, .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more:hover .lb-dock-fa { translate:0 -3px; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]:first-child:hover { background-image:linear-gradient(90deg, transparent, var(--lbbar, rgba(255,255,255,.7)) 60%); }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more:hover { background-image:linear-gradient(90deg, var(--lbbar, rgba(255,255,255,.7)) 40%, transparent); }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]::before,
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more::before {
-    content:''; position:absolute; left:50%; bottom:6px; width:5px; height:5px; translate:-50% 0; border-radius:50%;
-    background:#fff; opacity:.8; pointer-events:none;
-}
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::before, .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::after {
-    content:'+'; position:absolute; top:50%; translate:0 -50%; pointer-events:none;
-    font:11px/1 ui-monospace, Consolas, monospace; color:#fff; opacity:.7;
-}
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::before { left:16px; }
-.void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::after { right:16px; }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink {
     display:block; position:absolute; left:var(--x, 0px); top:var(--y, 0px); width:7px; height:7px; translate:-50% -50%; border-radius:50%;
     background:#f4c06a; box-shadow:0 0 8px 1px #f4c06a; opacity:0; pointer-events:none; z-index:1;
@@ -2217,11 +2066,3 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
 }
 .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink.is-on { opacity:1; }
 @media (prefers-reduced-motion: reduce) { .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-ink { transition:opacity .2s; } }
-/* 404：綠線綠點 */
-.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock { --lbbar:rgba(0,255,65,.45); }
-.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock .lb-dock-btn[data-desk]::before,
-.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock #lb-dock-more::before { background:#4ade80; }
-.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::before,
-.void-tab.mode-404 .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::after { color:#9ef3b0; }
-/* 手機那條比較窄：兩頭的「+」會擠到字，收起來 */
-@media (max-width:760px) { .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::before, .void-tab:not(.mode-claude) .lobby-left:not(.lstage-on):has(.lb-pv) #lb-dock::after { display:none; } }

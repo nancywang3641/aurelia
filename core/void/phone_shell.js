@@ -680,10 +680,9 @@
         if (wrist) {
             if (wrist.querySelector('.lw-daily [data-k="raw"]')) skip.add('raw');
             if (wrist.querySelector('.lw-state[data-k="state"]')) skip.add('avsvar');
+            // 兩種手環都有苗圃入口。獨立手機不經這裡，保留桌面圖示。
+            if (win.LobbyPlaces?.get('garden')?.ready?.()) skip.add('farm');
         }
-        // 苗圃除了日常，還有廣場的門和立繪的「查看全部」。獨立手機沒有這些入口。
-        const rail = document.querySelector('.lobby-left:not(.lstage-on) .lb-pv .lb-rail-all');
-        if ((wrist || rail?.getClientRects().length) && win.LobbyPlaces?.get('garden')?.ready?.()) skip.add('farm');
         return skip;
     }
     function _gridApps(L) {

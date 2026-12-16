@@ -4,6 +4,15 @@
 .lw-wrist { display:none; position:absolute; left:20px; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); width:100px; height:94px; z-index:45;
   isolation:isolate; pointer-events:none; transition:opacity .3s ease; }
 .lobby-left.lstage-on.lstage-dlg-hidden:not(.lstage-picking):not(:has(> .lstage-root.lstage-editing)) > .lw-wrist { display:block; }
+/* 立繪主頁在 3355，對話在 3358。面板全開時讓出操作區，從「更多」直接開手機時仍能展開。 */
+.lobby-left.lw-on:not(.lstage-on):has(> .lb-pv:not(.is-focus)) > .lw-wrist { display:block; z-index:3359; }
+@media (min-width:761px) {
+  .lobby-left:not(.lstage-on):has(> .lb-pv.is-zoom) > .lw-wrist:not(.is-open, .is-shown) { display:none; }
+}
+@media (max-width:760px) {
+  .lobby-left:not(.lstage-on):has(> .lb-pv.is-zoom):has(.void-input:focus) > .lw-wrist { display:none; }
+}
+.lobby-left.lw-on:not(.lstage-on) > .lw-pick { z-index:3360; }
 .lobby-left.lw-on.lstage-on:not(.lstage-talking) .lstage-chat-fab { display:none !important; }
 .lobby-left.lw-on.lstage-on > #lb-feed { display:none !important; }
 .lobby-left.lstage-walking > .lw-wrist:not(.is-open) { opacity:.35; }
@@ -319,6 +328,14 @@
   .lobby-left.lw-reading.lstage-on #lb-dock { opacity:1; }
 }
 
+/* 矮螢幕保留至少一整列地點，以及主按鈕和手環外圈之間的空隙。 */
+@media (max-width:760px) and (max-height:620px) {
+  .lw-wrist .lw-one .lw-act { height:44px; }
+  .lw-one .lw-hd + .lw-daily + .lw-row2 + .lw-hd { margin-top:8px; }
+}
+@media (max-width:760px) and (max-height:700px) {
+  .lobby-left:not(.lstage-on) > .lw-wrist::before { inset:-3px -5px auto; width:74px; height:70px; }
+}
 /* 404：螢幕換黑底綠線（同一副骨架，皮換成 404 的綠） */
 .void-tab.mode-404 .lw-wrist .lw-dev { --pxb-lit:#00ff41; --pxb-ink:#c8ffd6; --pxb-ink2:#7fcf96; --pxb-line:rgba(0,255,65,.24); --pxb-axis:#1fbf55; --pxb-node:#00ff41;
   --pxb-accent:#0b7a2a; --pxb-accent-ink:#eaffef; filter:drop-shadow(0 14px 22px rgba(0,0,0,.5)); }
@@ -398,6 +415,8 @@
 .lw-box { position:absolute; inset:0; overflow:hidden; border-radius:inherit; }
 .lw-pg { position:absolute; inset:0; transition:transform .42s cubic-bezier(.2,.8,.2,1); }
 .lw-pg1 { transform:translateX(calc(var(--lw-p, 0) * -100%)); touch-action:pan-y; }
+/* 可捲清單是手勢判定的邊界，保留直向捲動，橫向交給同一個翻頁處理器。 */
+.lw-pg1 :is(.lw-pgrid, .lw-badges, .lw-ach-text, .lw-chan-list) { touch-action:pan-y; }
 .lw-pg2 { transform:translateX(calc((1 - var(--lw-p, 0)) * 100%)); }
 .lw-leaf.is-p2 { --lw-p:1; }
 .lw-leaf.is-drag .lw-pg { transition:none; }
