@@ -377,7 +377,7 @@
         if (id && !t) id = '';
         if (id) {
             // 記不住正在用哪一套就先別套：不然這次看起來換好了，重整又變回去（lsSet 會跳「沒存下來」）
-            if (!win.AUI.lsSet(ACTIVE_KEY, id, '正在用的聊天 app 主題')) return false;
+            if (!win.AUI.lsSet(ACTIVE_KEY, id, '正在用的 Ping 主題')) return false;
         } else { try { localStorage.removeItem(ACTIVE_KEY); } catch (e) {} }
         _inject(t ? compile(t.css).css : '');
         _renderPage();
@@ -670,7 +670,7 @@
             if (!parts.length || !O || !O.chatMain) { resolve(''); return; }
             const desc = {}; PAIRED.forEach(function (x) { desc[x[0]] = x[1]; });
             const ask = [
-                { role: 'system', content: '你替一支手機聊天 app 設計了一套主題。下面列的幾個零件，你換了它的底色，卻沒寫它裡面的符號／字的顏色——它們還留在原本的顏色，很可能跟你的新底撞在一起看不到。照那套主題的風格，替每一個挑一個在它的新底上看得清楚的顏色。只輸出 <ink> 那一塊，一行一個寫成 零件名: 顏色，不要寫別的字。' },
+                { role: 'system', content: '你替手機聊天 app「Ping」 設計了一套主題。下面列的幾個零件，你換了它的底色，卻沒寫它裡面的符號／字的顏色——它們還留在原本的顏色，很可能跟你的新底撞在一起看不到。照那套主題的風格，替每一個挑一個在它的新底上看得清楚的顏色。只輸出 <ink> 那一塊，一行一個寫成 零件名: 顏色，不要寫別的字。' },
                 { role: 'user', content: '那套主題：\n' + String(themeText).slice(0, 14000) + '\n\n要補的零件：\n' + parts.map(function (p) { return '・' + p + '（' + desc[p] + '）'; }).join('\n') }
             ];
             O.chatMain(ask, null, function (t2) {
@@ -685,18 +685,18 @@
                     out.push(k[1] + ' { color: ' + v + ' !important; }');
                 });
                 resolve(out.length ? '\n/* 格子裡的符號 */\n' + out.join('\n') : '');
-            }, function () { resolve(''); }, { task: 'wx_theme', label: '聊天 app 主題（補符號顏色）' });
+            }, function () { resolve(''); }, { task: 'wx_theme', label: 'Ping 主題（補符號顏色）' });
         });
     }
 
     // base＝這支 app 已經有的一套（要照它改）；ref＝別的 app 的美化（只抓風格）。兩個不會一起給。
     function _aiMessages(want, ref, base) {
         const sys = [
-            '你替一支手機聊天 app 設計「主題」：一整包 CSS，換掉整支 app 的長相。',
+            '你替手機聊天 app「Ping」 設計「主題」：一整包 CSS，換掉整支 app 的長相。',
             '主題不只是換顏色：要動到形狀（圓角、邊框、陰影）、間距與密度、字型與字級字重、背景（漸層、紋理）、標頭與分頁列與輸入列的造型、清單的排法、圖示的樣子。整體要看得出是一種風格，而不是同一個版面換了顏色。',
             '',
             '分兩步做：',
-            '第一步：整套顏色（一定要全填，這是最重要的一步）。整支 app 裡你沒有單獨寫到的零件，全部吃這張表：按鈕、選中的分頁、開關、送出鍵、卡片、各頁的底與字。沒填的格子會留在原本的微信綠與白，整套主題就會看起來沒換。格子：',
+            '第一步：整套顏色（一定要全填，這是最重要的一步）。整支 app 裡你沒有單獨寫到的零件，全部吃這張表：按鈕、選中的分頁、開關、送出鍵、卡片、各頁的底與字。沒填的格子會留在 Ping 原本的綠與白，整套主題就會看起來沒換。格子：',
             PALETTE.map(function (x) { return '・' + x[0] + '：' + x[1] + (x[2] ? '（必填）' : ''); }).join('\n'),
             '重點色要照這套風格挑。',
             '顏色是一對一對的：下面每一行是「一種字」壓在「它底下那塊底」上。一對裡的兩個顏色不可以相近，不然畫面上就是深底深字、淺底淺字，字整個看不見。',
@@ -773,14 +773,14 @@
             const O = win.OS_API || window.OS_API;
             if (!missing.length || !O || !O.chatMain) { resolve(''); return; }
             const ask = [
-                { role: 'system', content: '你剛才替一支手機聊天 app 設計了一套主題，但顏色表漏了幾格。照你那套主題的風格把整張顏色表補齊。只輸出 <palette> 那一塊，一行一格寫成 格子名: 顏色，不要寫別的字。格子：\n' + PALETTE.map(function (x) { return '・' + x[0] + '：' + x[1]; }).join('\n') },
+                { role: 'system', content: '你剛才替手機聊天 app「Ping」 設計了一套主題，但顏色表漏了幾格。照你那套主題的風格把整張顏色表補齊。只輸出 <palette> 那一塊，一行一格寫成 格子名: 顏色，不要寫別的字。格子：\n' + PALETTE.map(function (x) { return '・' + x[0] + '：' + x[1]; }).join('\n') },
                 { role: 'user', content: '你那套主題：\n' + String(themeText).slice(0, 12000) + '\n\n漏掉的格子：' + missing.join('、') }
             ];
             O.chatMain(ask, null, function (t2) {
                 const pm = String(t2 || '').match(/[<＜]\s*palette\s*[>＞]([\s\S]*?)[<＜]\s*\/\s*palette\s*[>＞]/i);
                 const merged = _paletteCss(String(paletteRaw || '').replace(/^:root\s*\{|\}\s*$/g, '') + '\n' + (pm ? pm[1] : t2));
                 resolve(merged.css || '');
-            }, function () { resolve(''); }, { task: 'wx_theme', label: '聊天 app 主題（補顏色）' });
+            }, function () { resolve(''); }, { task: 'wx_theme', label: 'Ping 主題（補顏色）' });
         });
     }
     // 這套主題的顏色表缺哪幾格（存好的主題也看得出來：讀它開頭那塊 :root）
@@ -803,9 +803,9 @@
                 resolve({ name: r.name, css: full, missing: r.missing, ink: _unpaired(full), pairs: contrastIssues(full), raw: text });
             };
             const fail = function (e) { reject(e instanceof Error ? e : new Error(String((e && e.message) || e))); };
-            if (typeof via === 'function') { Promise.resolve(via(_aiMessages(want, ref, base), { label: '聊天 app 主題（小機）' })).then(done, fail); return; }
+            if (typeof via === 'function') { Promise.resolve(via(_aiMessages(want, ref, base), { label: 'Ping 主題（小機）' })).then(done, fail); return; }
             if (!O || !O.chatMain) { reject(new Error('模型連線還沒載入')); return; }
-            O.chatMain(_aiMessages(want, ref, base), null, done, fail, { task: 'wx_theme', label: '聊天 app 主題' });
+            O.chatMain(_aiMessages(want, ref, base), null, done, fail, { task: 'wx_theme', label: 'Ping 主題' });
         });
     }
     // 叫它只改看不清楚的那幾組（造型、其他顏色都不動）：回它新寫的那幾格，併進原本那張表
@@ -818,7 +818,7 @@
                 return '・' + x.t + '：' + x.fg + '（現在 ' + (x.fv || '沒填') + '）壓在 ' + x.bg + '（現在 ' + (x.bv || '沒填') + '）上，只差 ' + x.r + ' 倍，要 ' + x.min + ' 倍以上';
             }).join('\n');
             const ask = [
-                { role: 'system', content: '你剛才替一支手機聊天 app 設計了一套主題，其中幾組「字壓在底上」的顏色太相近，字看不清楚。' +
+                { role: 'system', content: '你剛才替手機聊天 app「Ping」 設計了一套主題，其中幾組「字壓在底上」的顏色太相近，字看不清楚。' +
                     '照這套主題原本的風格，改那幾組裡的其中一格（通常改字，底是整套的招牌就別動它），讓每一組都達到要求的倍數（亮度算法：亮的加 0.05 除以暗的加 0.05）。' +
                     '只輸出 <palette> 那一塊，一行一格寫成 格子名: 顏色，只寫你改了的那幾格，不要寫別的字。' },
                 { role: 'user', content: '這套主題現在的顏色表：\n' + cur.trim() + '\n\n看不清楚的那幾組：\n' + lines }
@@ -829,7 +829,7 @@
                 const add = pm ? pm[1] : txt;
                 if (!/--wx-[a-z0-9-]+\s*[:：]/i.test(add)) { resolve(''); return; }
                 resolve(_paletteCss(cur + '\n' + add).css || '');
-            }, function () { resolve(''); }, { task: 'wx_theme', label: '聊天 app 主題（修看不清楚的顏色）' });
+            }, function () { resolve(''); }, { task: 'wx_theme', label: 'Ping 主題（修看不清楚的顏色）' });
         });
     }
     // 補一次：顏色表漏格、符號顏色、看不清楚的顏色（要補什麼由呼叫端挑），回傳補好的整份樣式
@@ -918,7 +918,7 @@
             list.map(function (t) { return row(t.id, t.name, (t.src === 'ai' ? 'AI 做的' : '匯入的') + ' · ' + _fmt(t.at), cur === t.id); }).join('') +
             '</div>' +
             (list.length ? '' : '<div class="wxtp-empty"><i class="fa-solid fa-swatchbook"></i><div>還沒有主題</div><span>匯入別人分享的美化，或描述你想要的感覺請 AI 做一套</span></div>') +
-            '<div class="wxtp-note">主題換的是整支聊天 app 的長相，泡泡不算在內——泡泡還是在每間聊天室的聊天設置裡各自設。</div>';
+            '<div class="wxtp-note">主題換的是整支 Ping 的長相，泡泡不算在內——泡泡還是在每間聊天室的聊天設置裡各自設。</div>';
 
         let sheet = '';
         if (_sheet === 'import') {
@@ -930,7 +930,7 @@
                 '<textarea class="wxtp-area" data-f="text" placeholder="把別人分享的美化貼在這裡" spellcheck="false">' + esc(_draft.text) + '</textarea>' +
                 '<button type="button" class="wxtp-file" data-act="file"><i class="fa-solid fa-file-import"></i>從檔案匯入</button>' +
                 (_draft.foreign
-                    ? '<div class="wxtp-warn"><i class="fa-solid fa-triangle-exclamation"></i><div><b>這份看起來是別的 app 的美化</b><span>零件名字跟這支聊天 app 不一樣，直接存了也套不上。可以請 AI 照這份的感覺，改寫成這裡能用的。</span>' +
+                    ? '<div class="wxtp-warn"><i class="fa-solid fa-triangle-exclamation"></i><div><b>這份看起來是別的 app 的美化</b><span>零件名字跟這支 Ping 不一樣，直接存了也套不上。可以請 AI 照這份的感覺，改寫成這裡能用的。</span>' +
                       '<button type="button" class="wxtp-mini" data-act="convert"' + (_busy ? ' disabled' : '') + '>' + (_busy ? '<i class="fa-solid fa-spinner fa-spin"></i>改寫中…' : '<i class="fa-solid fa-wand-magic-sparkles"></i>請 AI 改寫') + '</button></div></div>'
                     : '') +
                 '</div></div>';

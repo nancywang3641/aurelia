@@ -270,7 +270,7 @@
             if (!present.length) return '';
 
             const userName = _userName();
-            let block = `<手機記憶 規則="下列是更早以前角色在手機 app（聊天/Orbit/電話等）上跟${userName}的互動，都已經發生過、劇情也已經接過了。寫作時記得並延續，別當沒發生；但不是現在正在發生的事，不要再回應一次，也不要照抄這個格式。">`;
+            let block = `<手機記憶 規則="下列是更早以前角色在手機 app（Ping/Orbit/電話等）上跟${userName}的互動，都已經發生過、劇情也已經接過了。寫作時記得並延續，別當沒發生；但不是現在正在發生的事，不要再回應一次，也不要照抄這個格式。">`;
             let any = false;
             for (let i = 0; i < present.length; i++) {
                 const name = present[i];
@@ -650,7 +650,7 @@
             if (!table) return;
             var result = th.injectPrompts([{
                 id: WX_CHATROOM_INJECT_ID,
-                content: '\n\n【現有手機聊天室 ID 對照】下列房間「沿用」對應 ID（寫 <chat> 容器時用對 ID：可放 chatroom 旁的 id="…" 屬性，或容器內的 [Chat: 名|ID] 那行）；ID「絕不可」改，只有全新房間才給新 ID。chatroom 照抄下表的名字，不要自己改寫——改 chatroom 不會改到畫面上的名字，劇情裡真的改名要在那間房的容器裡寫 [Rename: 新名字] 那一行。手機預設是主角的；只有換視角（這段是別人在用手機）才在 <chat> 加 owner="那個人的名字"，[With] 只是名單、順序無所謂：\n' + table + '\n\n',
+                content: '\n\n【現有 Ping 聊天室 ID 對照】下列房間「沿用」對應 ID（寫 <chat> 容器時用對 ID：可放 chatroom 旁的 id="…" 屬性，或容器內的 [Chat: 名|ID] 那行）；ID「絕不可」改，只有全新房間才給新 ID。chatroom 照抄下表的名字，不要自己改寫——改 chatroom 不會改到畫面上的名字，劇情裡真的改名要在那間房的容器裡寫 [Rename: 新名字] 那一行。手機預設是主角的；只有換視角（這段是別人在用手機）才在 <chat> 加 owner="那個人的名字"，[With] 只是名單、順序無所謂：\n' + table + '\n\n',
                 position: 'in_chat',
                 depth: 0,
                 role: 'system'

@@ -26,7 +26,7 @@
     }
     const _HELP = {
             ost_merge_phone: { title: '把手機聊天室寫進大總結', body:
-                '你在聊天 app 裡自己跟角色聊的，不在劇情的樓層裡，寫正文的 AI 平常看不到。'
+                '你在 Ping 裡自己跟角色聊的，不在劇情的樓層裡，寫正文的 AI 平常看不到。'
                 + '\n這顆鈕會把每個聊天室「還沒寫進故事」的記錄收起來，合進現在這份大總結。一樣先給你看，按儲存才算數；不會動到劇情的樓層，也不會隱藏舊樓。'
                 + '\n\n平常不按也會寫進去：每次大總結自己會順便帶上。這顆鈕是讓你不用等到下一次。'
                 + '\n\n不會寫進去的：'
@@ -1069,7 +1069,7 @@ ${withPrev.join('\n')}
     //    先讓各聊天室把新的對話整理成節，再收；生成完照樣先跳預覽、按儲存才算數。
     API.mergePhoneChats = async function () {
         const _ws = window.parent.WX_SUMMARY || window.WX_SUMMARY;
-        if (!_ws?.collectForStory) { AUI.alert('微信模組還沒載入，等一下再試。'); return; }
+        if (!_ws?.collectForStory) { AUI.alert('Ping 模組還沒載入，等一下再試。'); return; }
         const btn = document.getElementById('btn-merge-phone');
         const t0 = btn ? btn.innerHTML : '';
         if (btn) { btn.disabled = true; btn.textContent = '整理聊天室中…'; }

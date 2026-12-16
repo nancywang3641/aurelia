@@ -625,7 +625,7 @@
         // 領取者寫暱稱或寫人設名都算是我
         if (win.WX_WALLET && grabAmount > 0 && _isMyName(cleanGrabberName)) {
             const senderName = data.sender || '未知';
-            win.WX_WALLET.transaction(grabAmount, `微信紅包 - 來自${senderName}`);
+            win.WX_WALLET.transaction(grabAmount, `Ping 紅包 - 來自${senderName}`);
         }
 
         // 保存數據：上面已經寫回那張卡的就不再存一次——
@@ -704,7 +704,7 @@
             // 🚨 權限關著時以前是「安靜吞掉」：她叫角色換頭像、畫面上什麼都沒有，
             //    她只會覺得壞了卻不知道要去哪裡開。講一句，並且說清楚開關在哪。
             if (!_av || !_av.isEnabled()) {
-                return { type: 'system', content: `${ctx.chatName} 想換頭像，但還沒開放（微信 →「我」→ 設置 → 允許角色換頭像）`, isMe: false };
+                return { type: 'system', content: `${ctx.chatName} 想換頭像，但還沒開放（Ping →「我」→ 設置 → 允許角色換頭像）`, isMe: false };
             }
             // 🚨 生圖是慢動作。以前這裡先印「換了頭像」再去生，生失敗也照樣印——那是假訊息。
             //    改成等結果回來再說話：成功才說換了，失敗就說沒換成、順便講原因。
@@ -966,7 +966,7 @@
                         // 扣款並轉帳給對方
                         if (win.WX_WALLET) {
                             const amountNum = parseFloat(amount);
-                            const success = win.WX_WALLET.transaction(-amountNum, `微信轉帳給 ${transferData.targetName}`);
+                            const success = win.WX_WALLET.transaction(-amountNum, `Ping 轉帳給 ${transferData.targetName}`);
                             if (success) {
                                 // 更新轉帳狀態
                                 transferData.status = 'accepted';
@@ -1176,8 +1176,8 @@
             const first = o.msgs.find(function (m) { return m && !m.isMe && !m.recalled && typeof m.content === 'string' && m.content.trim(); });
             const body = (first ? first.content.replace(/\[[^\]]*\]/g, '').trim() : '') || '傳了訊息給妳';
             try {
-                if (win.document && win.document.visibilityState === 'hidden' && win.OS_KEEPALIVE) win.OS_KEEPALIVE.notify(chat.name || '微信', body, 'wx-' + chat.id);
-                else if (typeof AUI !== 'undefined' && AUI.toast) AUI.toast((chat.name || '微信') + '：' + body.slice(0, 40));
+                if (win.document && win.document.visibilityState === 'hidden' && win.OS_KEEPALIVE) win.OS_KEEPALIVE.notify(chat.name || 'Ping', body, 'wx-' + chat.id);
+                else if (typeof AUI !== 'undefined' && AUI.toast) AUI.toast((chat.name || 'Ping') + '：' + body.slice(0, 40));
             } catch (e) {}
         }
         try { if (APP_CONTAINER && !GLOBAL_ACTIVE_ID) win.wxApp.render(); } catch (e) {}
@@ -1218,7 +1218,7 @@
     function _notifyFriendReq(chat, note) {
         const body = (chat.name || '對方') + ' 請求添加你為朋友';
         try {
-            if (win.document && win.document.visibilityState === 'hidden' && win.OS_KEEPALIVE) win.OS_KEEPALIVE.notify('微信', body + (note ? '：' + note : ''), 'wxfr-' + chat.id);
+            if (win.document && win.document.visibilityState === 'hidden' && win.OS_KEEPALIVE) win.OS_KEEPALIVE.notify('Ping', body + (note ? '：' + note : ''), 'wxfr-' + chat.id);
             else if (typeof AUI !== 'undefined' && AUI.toast) AUI.toast(body);
         } catch (e) {}
         try { if (APP_CONTAINER && !GLOBAL_ACTIVE_ID) win.wxApp.render(); } catch (e) {}
@@ -2430,7 +2430,7 @@
                 if (W && W.transaction && (ev.isMe || _mcPaid)) {
                     // 發話的是主角＝主角把錢收進來；發話的是角色＝角色收下主角轉出去的那筆
                     const delta = ev.isMe ? ev.amount : -ev.amount;
-                    const why = ev.isMe ? ('微信收款 - ' + (m.name || '劇情')) : ('微信轉帳給 ' + (ev.sender || '對方'));
+                    const why = ev.isMe ? ('Ping 收款 - ' + (m.name || '劇情')) : ('Ping 轉帳給 ' + (ev.sender || '對方'));
                     try { W.transaction(delta, why); } catch (e) { console.warn('[wx 跑團同步] 錢包沒動成', e); }
                 }
                 try { _txnSave(_mc, ev.txnId, Object.assign({}, rec || { amount: ev.amount, targetName: ev.sender || '', timestamp: Date.now() }, { status: 'accepted' })); } catch (e) {}
@@ -3160,7 +3160,7 @@
             try {
                 const _mo = win.WX_MOMENTS;
                 if (_mo && _mo.actedSince(chat.id, _t0) && win.document.visibilityState === 'hidden' && win.OS_KEEPALIVE) {
-                    win.OS_KEEPALIVE.notify(chat.name || '微信', (chat.name || '對方') + ' 在朋友圈有新動態', 'wxmo-' + chat.id);
+                    win.OS_KEEPALIVE.notify(chat.name || 'Ping', (chat.name || '對方') + ' 在朋友圈有新動態', 'wxmo-' + chat.id);
                 }
             } catch (e) {}
             await _afterTools(chat);
@@ -3189,7 +3189,7 @@
             if (win.document.visibilityState === 'hidden' && win.OS_KEEPALIVE) {
                 const _first = (newMsgs || []).find(function (m) { return m && !m.isMe && !m.recalled && !m._recallPending && typeof m.content === 'string' && m.content.trim(); });   // 撤回的內容不上通知
                 const _body = _first ? _first.content : '傳了訊息給妳';
-                win.OS_KEEPALIVE.notify(chat.name || '微信', _body, 'wx-' + chat.id);
+                win.OS_KEEPALIVE.notify(chat.name || 'Ping', _body, 'wx-' + chat.id);
             }
         } catch (e) {}
         await _deliverOtherRooms(_othersRelay);   // 同一則回覆裡順便傳到別間的
@@ -3295,7 +3295,7 @@
             const name = chat.name || '對方';
             if (!chat.wxBlocked) { AUI.toast('你們已經是朋友了'); return; }
             if (chat.wxFriendReqOut) { AUI.toast('已經送出了，等' + name + '回覆'); return; }
-            if (!win.WX_API || !win.WX_API.chat || !win.WX_API.buildContext) { AUI.toast('手機聊天的模型還沒接好'); return; }
+            if (!win.WX_API || !win.WX_API.chat || !win.WX_API.buildContext) { AUI.toast('Ping 聊天的模型還沒接好'); return; }
             const note = await AUI.prompt('發送朋友驗證', '我是' + _meName());
             if (note == null) return;
             const text = String(note).trim().slice(0, 60);
@@ -3309,7 +3309,7 @@
             catch (e) { console.warn('[WX] 朋友驗證組上下文失敗:', e); }
             finally { GLOBAL_ACTIVE_ID = prev; }
             if (!Array.isArray(messages)) messages = [];
-            messages.push({ role: 'system', content: '【' + _meName() + ' 送了朋友驗證給你】你之前把 ' + _meName() + (chat.wxBlockKind === 'blocked' ? ' 拉黑' : ' 從微信刪掉') + '了，現在對方申請重新加你'
+            messages.push({ role: 'system', content: '【' + _meName() + ' 送了朋友驗證給你】你之前把 ' + _meName() + (chat.wxBlockKind === 'blocked' ? ' 拉黑' : ' 從 Ping 刪掉') + '了，現在對方申請重新加你'
                 + (text ? '，附言：「' + text + '」' : '') + '。\n'
                 + '照你的個性和你們現在的關係決定。通過就寫 <friend_accept/>，要的話接著在 <chat> 裡傳訊息；'
                 + '不通過就寫 <friend_decline>想回對方的一句話，不想回就留空</friend_decline>，不通過時不要傳訊息。'
@@ -3527,7 +3527,7 @@
             const ok = A.setEnabled(next);
             this.render();
             if (ok === false) return;   // 沒存成：lsSet 已經跳提示，開關畫面照存著的那個值
-            try { AUI.toastr && (next ? AUI.toastr.success('角色可以自己換頭像了', '微信') : AUI.toastr.info('已關閉', '微信')); } catch (e) {}
+            try { AUI.toastr && (next ? AUI.toastr.success('角色可以自己換頭像了', 'Ping') : AUI.toastr.info('已關閉', 'Ping')); } catch (e) {}
         },
         // 👁 讓角色看我的頭像：開了之後，換頭像的下一輪會夾一張圖給它，看完它自己寫一句記著。
         toggleSeeMe: function () {
@@ -3541,9 +3541,9 @@
             const visionOff = !(PI && PI.visionMode) || PI.visionMode() === 'off';
             try {
                 if (!AUI.toastr) {}
-                else if (!next) AUI.toastr.info('已關閉', '微信');
-                else if (visionOff) AUI.toastr.warning('設置 → AI 模型 → 任務分流裡的「看圖」還是不給模型看圖，要先選一種看法，它才看得到', '微信');
-                else AUI.toastr.success('下次換頭像時它會看一眼', '微信');
+                else if (!next) AUI.toastr.info('已關閉', 'Ping');
+                else if (visionOff) AUI.toastr.warning('設置 → AI 模型 → 任務分流裡的「看圖」還是不給模型看圖，要先選一種看法，它才看得到', 'Ping');
+                else AUI.toastr.success('下次換頭像時它會看一眼', 'Ping');
             } catch (e) {}
         },
         // 📞 微信的通話鍵：直接接通，不是留記錄。用的是電話 app 那套通話畫面——
@@ -3777,14 +3777,14 @@
         },
         toggleDarkMode: function() {
             DARK_MODE = !DARK_MODE;
-            win.AUI.lsSet('wx_dark_mode', DARK_MODE ? 'true' : 'false', '聊天 app 的深色模式');   // 明確寫字串，不要丟布林讓它自己轉
+            win.AUI.lsSet('wx_dark_mode', DARK_MODE ? 'true' : 'false', 'Ping 的深色模式');   // 明確寫字串，不要丟布林讓它自己轉
             this.render();
         },
         // 換皮：只記一個代號，畫面那邊把它接到外殼的 class 上
         setWxTheme: function (id) {
             const ok = WX_THEMES.some(function (t) { return t.id === id; });
             WX_THEME = ok ? id : '';
-            win.AUI.lsSet('wx_theme', WX_THEME, '聊天 app 的外觀');
+            win.AUI.lsSet('wx_theme', WX_THEME, 'Ping 的外觀');
             this.render();
         },
         getWxTheme: function () { return WX_THEME; },
@@ -4247,7 +4247,7 @@
                             return;
                         }
                         // 立即扣款（紅包發送時就扣款）
-                        win.WX_WALLET.transaction(-redPacketAmount, `微信紅包`);
+                        win.WX_WALLET.transaction(-redPacketAmount, `Ping 紅包`);
                     }
                     // 紅包單號：以前是 rp_ 加三位數，只有一千種，撞到以前發過的那包就整包接走它的金額和領取紀錄
                     //   （同轉帳那條改成時間）
@@ -4398,7 +4398,7 @@
                                 const chatName = GLOBAL_ACTIVE_ID && GLOBAL_CHATS[GLOBAL_ACTIVE_ID]
                                     ? GLOBAL_CHATS[GLOBAL_ACTIVE_ID].name
                                     : '未知聊天';
-                                win.WX_WALLET.transaction(amountNum, `微信收款 - ${chatName}`);
+                                win.WX_WALLET.transaction(amountNum, `Ping 收款 - ${chatName}`);
                             }
                         }
                         
@@ -4434,7 +4434,7 @@
                         const chatName = GLOBAL_ACTIVE_ID && GLOBAL_CHATS[GLOBAL_ACTIVE_ID]
                             ? GLOBAL_CHATS[GLOBAL_ACTIVE_ID].name
                             : '未知聊天';
-                        win.WX_WALLET.transaction(amountNum, `微信收款 - ${chatName}`);
+                        win.WX_WALLET.transaction(amountNum, `Ping 收款 - ${chatName}`);
                     }
                 }
             }
@@ -4656,7 +4656,7 @@
                     console.log('[WX] buildContext 完成, messages=' + messages.length);
                 } catch (be) {
                     console.warn('[WX] buildContext 失敗/逾時 → 用精簡上下文續跑:', (be && be.message) || be);
-                    messages = [{ role: 'system', content: 'You are ' + (currentChat.name || 'AI') + '，正在用微信跟對方聊天，延續下面對話、用聊天口語回覆。' }];
+                    messages = [{ role: 'system', content: 'You are ' + (currentChat.name || 'AI') + '，正在用 Ping 跟對方聊天，延續下面對話、用聊天口語回覆。' }];
                     (currentChat.messages || []).filter(m => m && (!m.type || m.type === 'msg') && !m.isLoading && m.content)
                         .slice(-15).forEach(m => messages.push({ role: m.isMe ? 'user' : 'assistant', content: String(m.raw || m.content) }));
                 }
@@ -4743,7 +4743,7 @@
                 } catch (e) { console.warn('[WX] 這一輪要回哪幾則：組裝失敗（不影響送出）', e); }
                 console.log('[WX] 呼叫 OS_API.chat…');
                 _thinkT0 = Date.now();
-                try { if (win.OS_THINK && win.OS_THINK.setContext) win.OS_THINK.setContext({ panel: '微信：' + (currentChat.name || ''), userInput: '' }); } catch (e) {}
+                try { if (win.OS_THINK && win.OS_THINK.setContext) win.OS_THINK.setContext({ panel: 'Ping：' + (currentChat.name || ''), userInput: '' }); } catch (e) {}
                 try {
                     await win.WX_API.chat(messages, apiConfig,
                         (chunk) => { /* 不做實時顯示，避免頻閃 */ },
@@ -4764,7 +4764,7 @@
                             //    好了推一則通知，回來時 OS_RELAY 把結果收回來走 _applyRelayReply。
                             relayJob: {
                                 app: 'wx', chatId: GLOBAL_ACTIVE_ID, title: currentChat.name || '',
-                                notify: { title: currentChat.name || '微信', body: '回你訊息了', url: './', tag: 'wx-' + GLOBAL_ACTIVE_ID }
+                                notify: { title: currentChat.name || 'Ping', body: '回你訊息了', url: './', tag: 'wx-' + GLOBAL_ACTIVE_ID }
                             },
                             onQueued: (jid) => {
                                 currentChat._relayJob = jid;
@@ -5084,7 +5084,7 @@
     try {
         const _wxk = 'wx_phone_api_config';
         const _wxc = JSON.parse(localStorage.getItem(_wxk) || '{}');
-        if (_wxc.directMode !== true) { _wxc.directMode = true; win.AUI.lsSet(_wxk, JSON.stringify(_wxc), '聊天 app 的連線設定'); }
+        if (_wxc.directMode !== true) { _wxc.directMode = true; win.AUI.lsSet(_wxk, JSON.stringify(_wxc), 'Ping 的連線設定'); }
     } catch (e) {}
 
     win.wxApp.installToPhone();

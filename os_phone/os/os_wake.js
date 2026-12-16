@@ -244,7 +244,7 @@
                         return '<div class="awk-item' + (x.on ? '' : ' is-off') + '"><span class="awk-iname">' + esc(x.name) + '</span>'
                              + '<span class="awk-ival">' + fmtGap(x.mins) + '・' + x.chance + '%・' + (x.on ? (x.ahead ? '已預約 ' : '') + (x.nextAt > now ? fmtAt(x.nextAt, now) : '下一輪') : '暫停') + '</span></div>';
                     }).join('') + '</div>'
-                    : '<div class="asw-hint awk-empty">' + (st.raw && st.raw.loaded === false ? '聊天 app 還沒載入。' : '沒有開著的。') + '</div>';
+                    : '<div class="asw-hint awk-empty">' + (st.raw && st.raw.loaded === false ? 'Ping 還沒載入。' : '沒有開著的。') + '</div>';
             }
             h += '<div class="asw-row"><span class="asw-row-tx">模型</span><button type="button" class="asw-btn" data-awk-route="' + esc(r.task) + '">' + esc(routeName(r.task) || '—') + '<i class="fa-solid fa-chevron-right awk-go"></i></button></div>'
                + '</div>';

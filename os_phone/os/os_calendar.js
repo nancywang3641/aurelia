@@ -147,7 +147,7 @@
     //   左邊那欄寫鐘點（只說了時段的空著，段名就是時段）；委託卡另一個顏色，寫幾點接的、幾點辦完。
     function srcText(e) {
         if (e.src === 'me') return '自己記的';
-        if (e.src === 'wx') return e.edited ? '在微信說好的，改過' : '在微信說好的';
+        if (e.src === 'wx') return e.edited ? '在 Ping 說好的，改過' : '在 Ping 說好的';
         return e.edited ? '劇情裡說好的，改過' : '劇情裡說好的';
     }
     function rowHtml(e) {

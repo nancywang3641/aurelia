@@ -15,9 +15,9 @@
         const L = [];
         try {
             const reg = win.__PHONE_APPS ? Object.keys(win.__PHONE_APPS) : null;
-            L.push('已登記的 app：' + (reg ? (reg.join('、') || '（一個都沒有）') : '（沒有 __PHONE_APPS）'));
+            L.push('已登記的 app：' + (reg ? (reg.map(name => name === '微信' ? 'Ping' : name).join('、') || '（一個都沒有）') : '（沒有 __PHONE_APPS）'));
         } catch (e) { L.push('已登記的 app：讀不到'); }
-        [['PhoneSystem', 'PhoneSystem'], ['wxApp', '微信'], ['WX_CARDS', '微信卡片'],
+        [['PhoneSystem', 'PhoneSystem'], ['wxApp', 'Ping'], ['WX_CARDS', 'Ping 卡片'],
          ['OS_DB', '資料庫'], ['OS_SETTINGS', '設定']].forEach(function (pair) {
             var here = false;
             try { here = !!(win[pair[0]] || window[pair[0]]); } catch (e) {}
@@ -39,7 +39,7 @@
     // mode: 'inside' = 渲染進手機螢幕(吃容器 div)；'out' = 開它自己的全屏面板(從手機啟動)；
     //       'over' = 它自己開一個窗蓋在手機上面，手機留在主畫面不動（設置）
     const APPS = [
-        { id: 'wx',     name: '微信', icon: 'fa-comment',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微信'], '微信')(c); } },
+        { id: 'wx',     name: 'Ping', icon: 'fa-comment',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微信'], 'Ping')(c); } },
         { id: 'wb',     name: 'Orbit', icon: 'fa-satellite',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微博'], 'Orbit')(c); } },
         { id: 'cal',    name: '日曆', icon: 'fa-calendar-days',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['日曆'], '日曆')(c); } },
         // 🔮 塔羅已搬進廣場的占卜小屋（快轉地圖→占卜小屋→點紫薇→占卜）；手機不再重複開一個門。

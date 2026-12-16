@@ -616,13 +616,13 @@
         let note;
         if (apiChat.isGroup) {
             const mem = (apiChat.members || []).filter(id => !isMeId(id)).map(nameOf).filter(Boolean);
-            note = '【這一間】群聊「' + name + '」' + (mem.length ? '，成員：' + mem.join('、') : '') + '。群裡每一行都寫是誰說的。';
+            note = '【這一間】Ping 群聊「' + name + '」' + (mem.length ? '，成員：' + mem.join('、') : '') + '。群裡每一行都寫是誰說的。';
             // 劇情裡被禁言的人（wx_core 跑團同步記的 wxMuted）：這一輪不能在群裡說話
             const mu = apiChat.wxMuted;
             if (mu && mu.all) note += '\n現在全員禁言' + (mu.by ? '，只有' + mu.by + '能說話' : '，沒有人能說話') + '。';
             else if (mu && mu.names && mu.names.length) note += '\n被禁言、不能說話：' + mu.names.join('、') + '。';
         } else {
-            note = '【這一間】跟「' + name + '」的私聊。';
+            note = '【這一間】在 Ping 跟「' + name + '」的私聊。';
         }
         let targets = [];
         try { targets = (win.wxApp && win.wxApp.roomTargets) ? (win.wxApp.roomTargets(apiChat.id) || []) : []; } catch (e) {}
@@ -724,7 +724,7 @@
             me = me || '對方';
             const TAIL = '標籤名照抄英文，不要翻譯、不要改寫。';
             if (chat.wxBlockedByMe) {
-                return '【你們現在不是微信好友】' + me + ' 把你加入了黑名單，你傳的訊息對方收不到。'
+                return '【你們現在不是 Ping 好友】' + me + ' 把你加入了黑名單，你傳的訊息對方收不到。'
                     + '想請對方把你放出來，就寫 <friend_request>想對' + me + '說的附言</friend_request>，對方會在「新的朋友」裡看到；還不想就不要寫。' + TAIL;
             }
             if (chat.wxBlocked && chat.wxBlockKind === 'blocked') {
@@ -732,10 +732,10 @@
                     + '想原諒就寫 <friend_unblock/> 把對方移出黑名單，要的話接著在 <chat> 裡傳訊息；還不想就不要寫。' + TAIL;
             }
             if (chat.wxBlocked) {
-                return '【你們現在不是微信好友】你之前把 ' + me + ' 從微信刪掉了，這段時間對方傳的訊息你沒收到。'
+                return '【你們現在不是 Ping 好友】你之前把 ' + me + ' 從 Ping 刪掉了，這段時間對方傳的訊息你沒收到。'
                     + '想重新加回來就寫 <friend_request>想對' + me + '說的附言</friend_request>，對方會在「新的朋友」裡看到；還不想就不要寫。' + TAIL;
             }
-            return '【刪好友與拉黑】劇情上你真的決定跟 ' + me + ' 斷開時，可以在回覆裡寫 <friend_delete/> 把對方從微信刪掉，或寫 <friend_block/> 把對方拉黑。'
+            return '【刪好友與拉黑】劇情上你真的決定跟 ' + me + ' 斷開時，可以在回覆裡寫 <friend_delete/> 把對方從 Ping 刪掉，或寫 <friend_block/> 把對方拉黑。'
                 + '之後對方傳的訊息你都收不到，直到你們重新加回好友。' + TAIL;
         } catch (e) { return ''; }
     }
@@ -766,7 +766,7 @@
     function _wxNickNote(userName) {
         try {
             const nick = win.WX_ME ? String(win.WX_ME.name() || '').trim() : '';
-            if (nick && nick !== userName) return `[微信暱稱] ${userName} 在微信裡把自己的名字設成「${nick}」，訊息前面的 [${nick}] 就是本人，在微信裡就叫這個名字，不要當成另一個角色。`;
+            if (nick && nick !== userName) return `[Ping 暱稱] ${userName} 在 Ping 裡把自己的名字設成「${nick}」，訊息前面的 [${nick}] 就是本人，在 Ping 裡就叫這個名字，不要當成另一個角色。`;
         } catch (e) {}
         return '';
     }

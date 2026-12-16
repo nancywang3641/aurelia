@@ -899,7 +899,7 @@
                     </div>
                     <div class="jrnl-modal-body">
                         <div class="jrnl-wipe-note">不玩這段劇情了？這會把它綁定的資料全部刪掉，<b>無法復原</b>。別段劇情 / 別張卡不受影響。</div>
-                        <div class="jrnl-wipe-list">將清除：大總結、AVS 狀態、向量記憶、頭像 / 立繪 / 場景插圖 / 背景圖、微信 / 電話 / Orbit、各 app 記憶、調查進度、成就、大廳記錄。<br>聊天室 ID：<b>${_escape(story.chatId || '')}</b></div>
+                        <div class="jrnl-wipe-list">將清除：大總結、AVS 狀態、向量記憶、頭像 / 立繪 / 場景插圖 / 背景圖、Ping / 電話 / Orbit、各 app 記憶、調查進度、成就、大廳記錄。<br>聊天室 ID：<b>${_escape(story.chatId || '')}</b></div>
                         <div class="jrnl-wipe-note">※ 酒館聊天本身請自己在酒館刪；這裡只清奧瑞亞附加的資料。</div>
                         <label class="jrnl-wipe-confirm"><input type="checkbox" class="jrnl-wipe-ack"><span>我了解這會永久刪除、無法復原</span></label>
                         <div class="jrnl-modal-foot">

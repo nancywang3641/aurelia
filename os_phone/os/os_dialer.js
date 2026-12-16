@@ -153,7 +153,7 @@
         _root.innerHTML =
             '<div class="dlr-wrap">'
           +   '<div class="dlr-head sysh">' + _headHTML('電話') + '</div>'
-          +   '<div class="dlr-list">' + (rows || '<div class="dlr-empty">通訊錄是空的<br>到微信加聯絡人、或跟人通過電話後這裡就有了</div>') + '</div>'
+          +   '<div class="dlr-list">' + (rows || '<div class="dlr-empty">通訊錄是空的<br>到 Ping 加聯絡人、或跟人通過電話後這裡就有了</div>') + '</div>'
           +   _tabbar('list')
           + '</div>';
         _root.querySelectorAll('.dlr-row').forEach(function (b) {
@@ -1135,7 +1135,7 @@
     async function _clearSelected() {
         if (!_hsel.ids.size) return;
         const n = _hsel.ids.size;
-        if (!await AUI.confirm('確定清除選取的 ' + n + ' 筆通話紀錄嗎？\n（這份對話與微信共用，會一起清掉，無法復原）')) return;
+        if (!await AUI.confirm('確定清除選取的 ' + n + ' 筆通話紀錄嗎？\n（這份對話與 Ping 共用，會一起清掉，無法復原）')) return;
         const OS_DB = _w('OS_DB');
         const ids = Array.from(_hsel.ids);
         for (let i = 0; i < ids.length; i++) {
@@ -1211,7 +1211,7 @@
                 const g = groups[parseInt(b.dataset.g, 10)];
                 if (!g) return;
                 const n = g.idx.filter(function (i) { const m = ms[i]; return m && (!m.type || m.type === 'msg'); }).length;
-                if (!await AUI.confirm('刪掉「' + g.title + '」這一段？\n' + n + ' 則對話，微信那邊也會一起消失，無法復原。')) return;
+                if (!await AUI.confirm('刪掉「' + g.title + '」這一段？\n' + n + ' 則對話，Ping 那邊也會一起消失，無法復原。')) return;
                 _deleteCallGroup(rec, g);
             });
         });

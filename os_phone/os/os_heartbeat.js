@@ -107,7 +107,7 @@
                     + (idle ? '你們上一次講話大約是 ' + idle + ' 小時前。\n' : '')
                     + (_heBlocks
                         ? '你把對方拉黑了（上面有寫是怎麼回事）。想原諒就寫 <friend_unblock/>，要的話接著在 <chat> 裡傳訊息；還不想就只回 <moment_skip/>。'
-                        : '你們現在不是微信好友（上面有寫是怎麼回事），你傳不了訊息。想重新當朋友就寫 <friend_request>想說的附言</friend_request>；還不想就只回 <moment_skip/>。')
+                        : '你們現在不是 Ping 好友（上面有寫是怎麼回事），你傳不了訊息。想重新當朋友就寫 <friend_request>想說的附言</friend_request>；還不想就只回 <moment_skip/>。')
                     + '照你的個性和你們現在的關係決定。不要提到這是安排好的。'
             });
             return messages;
@@ -162,7 +162,7 @@
                     task: 'heartbeat',
                     disableTyping: true,
                     relayJob: { app: 'wx', kind: KIND, chatId: chat.id, title: chat.name || '',
-                        notify: { title: chat.name || '微信', body: notifyBody(chat), useResult: true, url: './', tag: 'hb-' + chat.id } },
+                        notify: { title: chat.name || 'Ping', body: notifyBody(chat), useResult: true, url: './', tag: 'hb-' + chat.id } },
                     onQueued: function () { resolve(true); }
                 });
         });
@@ -236,7 +236,7 @@
                         app: 'wx', kind: KIND, chatId: cd.chat.id, title: cd.chat.name || '',
                         runAt: Math.round(at / 1000),
                         upstream: { url: url, key: apiConfig.key, body: body },
-                        notify: { title: cd.chat.name || '微信', body: notifyBody(cd.chat), useResult: true, url: './', tag: 'hb-' + cd.chat.id }
+                        notify: { title: cd.chat.name || 'Ping', body: notifyBody(cd.chat), useResult: true, url: './', tag: 'hb-' + cd.chat.id }
                     });
                     cd.chat.hbLast = at;   // 排了就當它會發生，免得回來又排一次
                     ats.push(at);

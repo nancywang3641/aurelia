@@ -25,10 +25,10 @@
           description: '請專門做組件的那一位，照你寫的需求做一個 VN 組件（故事播到一半跳出來的那種面板），做好直接變成一張單子，對方看過預覽、按同意才加進去。只改一兩處（換個顏色、大小、一段字）用 aurelia_vn_edit 自己改就好，不用另外叫模型；要換風格、整套重做才用這個（填 from）。這個工具會另外叫一次模型。',
           inputSchema: { type: 'object', properties: { feel: FEEL, from: FROM }, required: ['feel'] } },
         { name: 'aurelia_theme_make', group: 'theme', label: '做主題',
-          description: '請專門做主題的那一位，照你寫的需求做一套主題，做好直接變成一張單子，對方看過樣子、按同意才存。kind：story＝故事畫面、phone＝手機外觀、chat＝聊天 app。只改一兩處（換個顏色、大小、一段字）用 aurelia_theme_edit 自己改就好，不用另外叫模型；要換風格、整套重做才用這個（填 from）。這個工具會另外叫一次模型。',
+          description: '請專門做主題的那一位，照你寫的需求做一套主題，做好直接變成一張單子，對方看過樣子、按同意才存。kind：story＝故事畫面、phone＝手機外觀、chat＝Ping。只改一兩處（換個顏色、大小、一段字）用 aurelia_theme_edit 自己改就好，不用另外叫模型；要換風格、整套重做才用這個（填 from）。這個工具會另外叫一次模型。',
           inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['story', 'phone', 'chat'], description: '哪一種主題' }, name: NAME, feel: FEEL, from: FROM }, required: ['kind', 'feel'] } },
         { name: 'aurelia_bubble_make', group: 'bubble', label: '做泡泡',
-          description: '請專門做泡泡的那一位，照你寫的需求做一套聊天 app 的對話泡泡，做好直接變成一張單子，對方看過樣子、按同意才收進主題庫。只改一兩處（換個顏色、大小、一段字）用 aurelia_bubble_edit 自己改就好，不用另外叫模型；要換風格、整套重做才用這個（填 from）。這個工具會另外叫一次模型。',
+          description: '請專門做泡泡的那一位，照你寫的需求做一套 Ping 的對話泡泡，做好直接變成一張單子，對方看過樣子、按同意才收進主題庫。只改一兩處（換個顏色、大小、一段字）用 aurelia_bubble_edit 自己改就好，不用另外叫模型；要換風格、整套重做才用這個（填 from）。這個工具會另外叫一次模型。',
           inputSchema: { type: 'object', properties: { name: NAME, feel: FEEL, from: FROM,
               rooms: { type: 'string', description: '新做的這一套同意之後要換到哪幾間聊天室（聊天室名字，逗號隔開；寫「全部」＝每一間）；不填＝只收進主題庫' } }, required: ['feel'] } },
         { name: 'aurelia_fx_make', group: 'fx', label: '做特效',
@@ -49,7 +49,7 @@
         for (let i = 2; i < 100; i++) { const n = sep ? name + sep + i : name + '（' + i + '）'; if (!has(n)) return n; }
         return name + (sep || '-') + Date.now().toString(36);
     }
-    const KIND_NEW = { story: '新的劇情主題', phone: '新的手機主題', chat: '新的聊天 app 主題' };
+    const KIND_NEW = { story: '新的劇情主題', phone: '新的手機主題', chat: '新的 Ping 主題' };
 
     // 回給小機看的：一律「使用者」，不用人設的名字（人設＝使用者跑團的主角，見 os_xiaoji.js 的 USER）
     function _userName() { const X = _g('OS_XIAOJI'); return (X && X.USER) || '使用者'; }
@@ -102,7 +102,7 @@
         async theme(a, cur, via) {
             if (a.kind === 'chat') {
                 const P = _g('WX_THEME_PACK');
-                if (!P || !P.generate) throw new Error('聊天 app 主題還沒載入');
+                if (!P || !P.generate) throw new Error('Ping 主題還沒載入');
                 // 改舊的：cur 當「這支 app 現在的這一套」（第三個參數）。第二個參數是「別的 app 的美化、只抓風格」，以前錯放在那裡，改一點變整套重做
                 const g = cur ? await P.generate(a.feel, '', cur, via) : await P.generate(a.feel, '', '', via);
                 return cur ? { edit: true, args: { kind: 'chat', name: a.from, css: g.css } }

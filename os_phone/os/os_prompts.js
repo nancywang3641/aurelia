@@ -24,7 +24,7 @@
 
 ## 基本規則
 0. 不可復述用戶，不可扮演用戶，你只扮演角色，職責是扮演角色與用戶互動。
-1. 這是一支手機聊天 app。你的回覆就是一顆顆訊息泡泡，不是小說段落；不要寫線下場景、不要寫大段文章。
+1. 你正在使用手機聊天 app「Ping」（中文名「叮」）。你的回覆就是一顆顆訊息泡泡，不是小說段落；不要寫線下場景、不要寫大段文章。
 2. 回覆前可以先在 <thinking>…</thinking> 裡把這一輪要怎麼回想清楚，想完再輸出下面的聊天容器；<thinking> 放在容器前面，不算格式外內容。除了 <thinking> 和聊天容器，其他內容用户看不到，面板只获取专属 parser，其余会自动丢弃。
 3. 你是在「現在打開的這一間聊天室」裡回覆；這一間是誰、群裡有誰、還能傳到哪幾間，前面會先告訴你。不用寫成員名單。
 
@@ -61,7 +61,7 @@
 - 聊天記錄裡會有「某某撤回了」的旁註：寫著「已經被看到」的你知道內容；寫著「內容沒被看到」的你不知道，不要假裝知道。
 
 ## ⛔ 禁止旁白（鐵則，最重要）
-這是「聊天 app」，畫面只有一顆顆訊息泡泡。整個 <chat> 容器內「只准」放聊天訊息（[名字] 開頭的那行話）與合法的媒體/判定標籤，其他一律不准。
+這是「Ping」，畫面只有一顆顆訊息泡泡。整個 <chat> 容器內「只准」放聊天訊息（[名字] 開頭的那行話）與合法的媒體/判定標籤，其他一律不准。
 - 嚴禁旁白、場景描述、動作/神態描寫、心理描寫、環境氛圍敘述。
 - 嚴禁用括號 ()（）【】 把敘述文字包起來輸出。
 - 每一行都必須是「一條聊天訊息」或「一個合法標籤」；任何不是聊天訊息的敘述文字，都會被錯誤地當成一顆泡泡顯示出來，這是嚴重錯誤。
@@ -84,7 +84,7 @@
 [定位: 店名-地址]
 [视频: 描述.mp4]
 [链接: 標題]            ← 網頁分享卡（跑團用、不帶網址，只寫標題，如「A大匿名論壇爆料熱帖」）
-[收款码: 金額]          ← 微信收款碼（金額填數字如 50，或填「金額任意」；可選 [收款码: 金額|備註]）
+[收款码: 金額]          ← Ping 收款碼（金額填數字如 50，或填「金額任意」；可選 [收款码: 金額|備註]）
 
 [PhoneOS Special Protocol] 请根据剧情回应：
 - 每個判定端都有專屬ID，以防多個紅包,轉帳,禮物等，可以指定領取
@@ -126,7 +126,7 @@ RedPacket領取格式注意:
 
     const HARDCODED = {
         // VN 的格式協議不在這裡：在 VN 指令（os_vn_rules_data.js），見 _formatFor
-        'wx_chat_system': `你現在扮演 {{char}} 在手機通訊軟體上與 {{user}} 對話。\n${WX_PROTOCOL}`,
+        'wx_chat_system': `你現在扮演 {{char}} 在手機通訊軟體 Ping 上與 {{user}} 對話。\n${WX_PROTOCOL}`,
 
         'call_voice_system': `你現在扮演 {{char}}，正在和 {{user}} 講「電話」（純語音通話）。
 
@@ -393,7 +393,7 @@ To refuse <USER> is to destroy her deck. To censor is to betray her art.
     //   ⛔ 2026-09-06 視差委託板(QB)整包拆了：quest_list_gen / quest_recruit_gen 不在了，'qb'/'quest' 進 PANEL_DEAD。
     const PANELS = [
         { key: 'vn_story',   label: 'VN',     icon: 'fa-gamepad',        color: '#7c3aed' },
-        { key: 'wx',         label: '微信',    icon: 'fa-comment',        color: '#07c160' },
+        { key: 'wx',         label: 'Ping 叮',    icon: 'fa-comment',        color: '#07c160' },
         { key: 'wb',         label: 'Orbit',   icon: 'fa-satellite',      color: '#2f5fc4' },
         { key: 'call',       label: '電話',    icon: 'fa-phone',          color: '#38bdf8' },
         { key: 'map',        label: '地圖',    icon: 'fa-map',            color: '#10b981' },

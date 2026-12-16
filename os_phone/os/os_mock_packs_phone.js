@@ -61,7 +61,7 @@
     // ── 主動傳訊（心跳）
     function heartbeat(c, v) {
         const p = P(c);
-        if (/你們現在不是微信好友/.test(p)) return v === 0 ? '<moment_skip/>' : '<friend_request>' + T + '之前是我太衝動了，加回來好嗎？</friend_request>';
+        if (/你們現在不是 Ping 好友/.test(p)) return v === 0 ? '<moment_skip/>' : '<friend_request>' + T + '之前是我太衝動了，加回來好嗎？</friend_request>';
         if (/你把對方拉黑了/.test(p)) return v === 0 ? '<moment_skip/>' : '<friend_unblock/>\n<chat>\n' + T + '算了，放你出來。\n</chat>';
         if (v === 2) return '<moment_skip/>';
         return '<chat>\n' + at([[T + '在幹嘛？', '突然想到你。'], [T + '今天天氣不錯欸。']], v).join('\n') + '\n</chat>';

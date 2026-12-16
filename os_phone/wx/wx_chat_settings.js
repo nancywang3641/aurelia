@@ -197,7 +197,7 @@
             ws_story: { title: '使用本故事劇情', body: '回覆時參考這本故事已發生的劇情。\n世界書與劇情都關閉時，只記得聊天內容，適合從其他故事借來的角色。你的人設仍會提供。' },
             ws_back:  { title: '帶回劇情', body: '開啟後，這裡的聊天內容會在你下一次發言時一併交給劇情，只交一次。關閉後劇情不會知道聊天內容。' },
             ws_lobby: { title: '常駐角色', body: '開啟後，每個故事的手機裡都有這位聯絡人，不屬於任何一本故事。\n聊天內容預設不帶回劇情，需要時開啟「帶回劇情」。' },
-            wx_look:  { title: '外觀', body: '主題：整支聊天 app 的長相，泡泡不在內。\n配色：底下那層顏色。\n黑夜模式：換明暗。\n套了主題之後，長相以主題為準。' },
+            wx_look:  { title: '外觀', body: '主題：整支 Ping 的長相，泡泡不在內。\n配色：底下那層顏色。\n黑夜模式：換明暗。\n套了主題之後，長相以主題為準。' },
             ws_foreign: { title: '使用角色語言', body: '開啟後，下方設為外語的角色會以該語言傳訊，泡泡下附中文翻譯。只套用於此聊天室。' },
             ws_hb:    { title: '主動傳訊', body: '開啟後，會依「傳訊間隔」和「傳訊機率」，在一段時間沒對話時可能主動傳訊。\n手機不在前景時，需先開啟「伺服器代跑回覆」。' }
         });
@@ -809,7 +809,7 @@
                     if (A && A.clearSeeMemory) A.clearSeeMemory(chatId);
                     const t = doc.getElementById('see-mem-text');
                     if (t) t.textContent = '還沒看過';
-                    try { AUI.toastr && AUI.toastr.info('忘掉了，下次會重看一次', '微信'); } catch (e) {}
+                    try { AUI.toastr && AUI.toastr.info('忘掉了，下次會重看一次', 'Ping'); } catch (e) {}
                 };
             })();
 

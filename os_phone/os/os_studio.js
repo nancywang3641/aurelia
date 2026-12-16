@@ -279,7 +279,7 @@ st 只有下面這些，一個不多。沒列的一律不存在，不准自己�
 - st.dbSave(key, value[, 'chat']) → Promise / st.dbLoad(key[, 'chat']) → Promise：純應用的大量持久化，存資料庫不怕爆。
 - st.getStory(n) → 最近 n 條劇情 [{ name, text }]，預設 30。純應用要讀劇情時用；純展示、共用不用。
 - st.getCurrentChars() → Promise<[{ name, count }]>。當前聊天出現過的角色，做角色選單用。
-- st.getContacts() → Promise<[{ id, name, desc, avatar, isGroup, persona }]>。手機微信通訊錄裡的人和群（當前故事那本），做「選一個聯絡人」的清單用。isGroup 為 true 是群聊；使用者本人不在裡面；desc、avatar、persona 可能是空字串，avatar 空的就畫首字圓框。劇情還沒演到、但微信裡已經加過的人也在這裡。persona 是使用者替這個人設的人設（群聊是群的備註）：App 要讓 AI 寫到某個人（替他發文、留言、回話）時，把他的 persona 一起放進 st.callAI 的提示，不要只給名字。
+- st.getContacts() → Promise<[{ id, name, desc, avatar, isGroup, persona }]>。手機上 Ping 的通訊錄裡的人和群（當前故事那本），做「選一個聯絡人」的清單用。isGroup 為 true 是群聊；使用者本人不在裡面；desc、avatar、persona 可能是空字串，avatar 空的就畫首字圓框。劇情還沒演到、但 Ping 裡已經加過的人也在這裡。persona 是使用者替這個人設的人設（群聊是群的備註）：App 要讓 AI 寫到某個人（替他發文、留言、回話）時，把他的 persona 一起放進 st.callAI 的提示，不要只給名字。
 - st.clock() → Promise<{ date, time, upcoming:[{ date, time, title }] }>。故事裡現在的日期（例如 6/20）與時間（例如 18:30），upcoming 是接下來幾天跟使用者約好的事（time 是幾點，例如 18:00，或只說了時段：早上／中午／下午／晚上／深夜，沒說就是空字串）。故事還沒有時間時 date、time 是空字串；要顯示今天幾號、排行程、算倒數用它，不要自己猜或拿現實時間。
 - st.getChatId() → 當前聊天 id 字串。
 - st.user() → Promise<{ name, nickname, avatar, signature, desc }>。使用者本人。寫法固定：const me = await st.user(); 之後用 me.nickname、me.avatar。面板裡凡是「我」發的東西（留言、貼文、發言、簽到）作者一律用它：顯示名用 nickname、沒有再用 name；頭像用 avatar、空的就畫首字圓框。禁寫死 User、我、匿名；禁做登入或選身分頁面。
@@ -298,9 +298,9 @@ st 只有下面這些，一個不多。沒列的一律不存在，不准自己�
 - st.loading(元素或選擇器, true/false[, '生成中…'])：轉圈遮罩。
 
 錢包與分享
-- st.balance() → Promise<數字>。使用者手機錢包現在有多少錢（跟微信紅包、轉帳同一個錢包）。
+- st.balance() → Promise<數字>。使用者手機錢包現在有多少錢（跟 Ping 紅包、轉帳同一個錢包）。
 - st.pay(金額, 用途) → Promise<布林>。從手機錢包扣錢；錢不夠回 false、一毛都不扣，這時用 st.toast 告訴使用者。扣成功劇情會知道這筆錢花在哪，不用再另外 st.toStory。只在使用者按了付款／購買類按鈕、畫面上看得到金額之後呼叫。
-- st.share(聯絡人id, 標題, 內容) → Promise<布林>。以使用者的身分把一張分享卡片送進某個微信聊天室（id 從 st.getContacts 拿，先讓使用者選人）。只在使用者按了分享鈕、選好人之後呼叫；成功後 st.toast 提示一下。
+- st.share(聯絡人id, 標題, 內容) → Promise<布林>。以使用者的身分把一張分享卡片送進某個 Ping 聊天室（id 從 st.getContacts 拿，先讓使用者選人）。只在使用者按了分享鈕、選好人之後呼叫；成功後 st.toast 提示一下。
 
 自己動（App 自己產生新東西、通知使用者）
 - st.onWake(async () => { … })：登記「被叫醒時要做的事」。使用者在這個 App 的設定裡打開「自己動」後，時間到了程式會在背景把 App 開起來跑這一段，跑完就關掉；平常使用者自己打開 App 時這段不會跑。裡面通常是：讀現有資料、st.callAI 生幾筆新內容、存起來（st.feedAdd 或 st.dbSave）、st.badge 亮紅點、st.notify 發一句通知。被叫醒時沒有人在看畫面：不要等使用者點按鈕、不要跳 st.confirm、不要依賴畫面上的元素。這段整個寫成一個 async 函式，做完才 return。只有內容會隨時間自己增加的 App 才寫，工具類 App 不要寫。

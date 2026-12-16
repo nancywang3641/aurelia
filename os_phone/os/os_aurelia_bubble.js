@@ -35,7 +35,7 @@
     }
     function _newId() { return 'pb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
     function _ready() { const B = _B(), AI = _AI(); return !!(B && B.getConfig && B.store && B.preview && AI && AI.galLoad); }
-    const NOT_READY = '聊天 app 的泡泡設定還沒載好。';
+    const NOT_READY = 'Ping 的泡泡設定還沒載好。';
 
     // ── 聊天室 ───────────────────────────────────────────────────────────
     function _allRooms() {
@@ -66,7 +66,7 @@
             if (/^(這間|这间|這一間|这一间|this)$/i.test(p)) {
                 const c = ctx && ctx.chat;
                 if (c && c.id) out.push({ id: c.id, name: _one(c.name || c.id), group: !!c.isGroup });
-                else miss.push(p + '（「這間」只有在聊天 app 的聊天室裡叫才認得）');
+                else miss.push(p + '（「這間」只有在 Ping 的聊天室裡叫才認得）');
                 return;
             }
             const f = _fold(p.replace(/[（(]群聊[)）]/g, ''));
@@ -152,7 +152,7 @@
         if (lk.hit) warn.push('有 ' + lk.hit + ' 處寫到訊息列的排法（display、flex-direction 這些），已經拿掉了（留著會把兩邊的訊息推到同一側）');
         const od = _dropOutside(lk.css);
         css = od.css;
-        if (od.dropped.length) warn.push('有 ' + od.dropped.length + ' 條不是寫在泡泡零件上（' + od.dropped.slice(0, 3).join('、') + '），已經拿掉了（泡泡的樣式整支聊天 app 共用，留著會改到泡泡以外的地方）');
+        if (od.dropped.length) warn.push('有 ' + od.dropped.length + ' 條不是寫在泡泡零件上（' + od.dropped.slice(0, 3).join('、') + '），已經拿掉了（泡泡的樣式整支 Ping 共用，留著會改到泡泡以外的地方）');
         if (!/\.pbub-/.test(css)) return { err: '拿掉不是寫在泡泡零件上的之後，一條都不剩；零件名字照 aurelia_bubble_spec 那張表。' };
         try { (AI.risky ? AI.risky(css) : []).forEach(function (m) { warn.push(m); }); } catch (e) {}
         return { css: css, warn: warn };
@@ -265,7 +265,7 @@
             + '交之前自檢一次：兩側都設計了嗎？遮住字只看泡泡，認得出主題嗎（玻璃那一類就看疊層做了沒）？字底下是實底，還是半透明加了模糊？'
             + '.pbub-row 上有沒有不小心寫到 display / flex-direction / justify-content？底色改成漸層了但尖角還是純色嗎？有問題就修好再交。\n'
             + '你看不到畫面，字會落在哪一行算不準：有放裝飾的話，交之前先用 aurelia_bubble_look（css 參數放這份）量一次，它會告訴你裝飾有沒有蓋到字、疊到頭像，量過沒問題再交。';
-        const pre = '下面是對方的聊天 app 給模型的泡泡說明書。想跟對方的聊天 app 主題搭，可以先用 aurelia_theme_read（kind: chat）看那套的配色（沒有這個工具就跳過）。\n\n';
+        const pre = '下面是對方的 Ping 給模型的泡泡說明書。想跟對方的 Ping 主題搭，可以先用 aurelia_theme_read（kind: chat）看那套的配色（沒有這個工具就跳過）。\n\n';
     // 號碼開頭也放一份：聊天 app 下一輪就把說明書收成開頭 200 字，只放結尾的話，中間先叫 look 再交時號碼已經看不到、只好再看一次說明書（10-01 公益站 gemini-3.1-pro 實測）
         const code = _specIssue();
         return _paged('（看完照著寫，用 aurelia_bubble_add 交的時候 spec 參數填：' + code + '）\n' + pre + head + tail + '\n\n——說明書到這裡。照它寫好之後用 aurelia_bubble_add 交，spec 參數填：' + code, args.part, '泡泡的寫法', SPEC_PART);
@@ -492,7 +492,7 @@
         } else {
             out.push({ lab: prop.kind === 'add' ? '新的樣子' : '換上之後', preview: 'after' });
         }
-        out.push({ lab: '套在聊天 app 上看', preview: 'try' });
+        out.push({ lab: '套在 Ping 上看', preview: 'try' });
         if ((prop.warn || []).length) out.push({ lab: '要注意', txt: prop.warn.join('\n') });
         if (prop.kind === 'edit' && b && b.name !== a.name) out.push({ lab: '名字', from: b.name, to: a.name });
         if (prop.kind === 'add') out.push({ lab: '同意之後', val: '收進泡泡主題庫' + ((prop.rooms || []).length ? '，並換到這幾間：' + _roomNames(prop.rooms, 8) : '（先不換到任何一間）') });
@@ -754,10 +754,10 @@
                 try {
                     await _wait(400);
                     images.push(await S.shotNode(box, Math.ceil(r.width), Math.ceil(r.height), '#fff'));
-                    lines.push('・她的聊天 app 正開著的那間，套上這套的樣子（截完已經換回原本的）');
-                } catch (e) { lines.push('・她的聊天 app 那張沒截下來（' + ((e && e.message) || e) + '）'); }
+                    lines.push('・她的 Ping 正開著的那間，套上這套的樣子（截完已經換回原本的）');
+                } catch (e) { lines.push('・她的 Ping 那張沒截下來（' + ((e && e.message) || e) + '）'); }
                 finally { restore(); }
-            } else lines.push('・她的聊天 app 現在沒開著某一間聊天室，真的畫面截不到。');
+            } else lines.push('・她的 Ping 現在沒開著某一間聊天室，真的畫面截不到。');
         }
         // 量：裝飾蓋字、擋頭像（畫面外排一次，不截圖；拿不到圖的那條也量得到）
         let meas = null;
@@ -774,7 +774,7 @@
     }
 
     // ── 給模型看的清單 ─────────────────────────────────────────────────────
-    const NOTE = 'aurelia_bubble_ 開頭的工具是看和改對方手機聊天 app 裡的聊天泡泡（每則訊息外面那一圈的樣子，連頭像的框）。'
+    const NOTE = 'aurelia_bubble_ 開頭的工具是看和改對方手機裡的 Ping 裡的聊天泡泡（每則訊息外面那一圈的樣子，連頭像的框）。'
         + '泡泡是每間聊天室各自設定的；另外有一個泡泡主題庫，收著做好的幾套，哪一間要用就換上。'
         + 'list、read、spec、look 的結果都要下一輪才拿到；互相不用等的可以同一輪一起叫，但要看過 look 的圖再決定的話，提單子放到下一輪。'
         + 'add（做一套新的收進主題庫，可以順便換到哪幾間）、edit（改主題庫裡的一套，正在用它的聊天室會一起換）、use（把主題庫的一套換到哪幾間，或把那幾間還原成預設）'
@@ -800,7 +800,7 @@
           description: '看泡泡怎麼寫：能改哪些零件、一定要守的規矩、要交什麼格式。做新的或大改之前先看。整份一次給你，寫之前看完。',
           inputSchema: { type: 'object', properties: { part: { type: 'number', description: '看第幾段（從 1 開始）' } } } },
         { name: 'aurelia_bubble_look', label: '看看泡泡畫出來的樣子',
-          description: '提單子之前先看看：把一套泡泡畫在假的聊天畫面上截圖給你（亮背景、暗背景各一張；對方的聊天 app 正開著某一間時，多一張套在真畫面上的），能看圖的才看得到，並列出檢查抓到的問題。不會出單子，對方看不到。'
+          description: '提單子之前先看看：把一套泡泡畫在假的聊天畫面上截圖給你（亮背景、暗背景各一張；對方的 Ping 正開著某一間時，多一張套在真畫面上的），能看圖的才看得到，並列出檢查抓到的問題。不會出單子，對方看不到。'
             + '只填 name＝看主題庫裡那一套（或你還沒被同意的那張單子）；name 再加上 find 和 replace、或整份 css＝看它改完的樣子；新的一套＝name 寫打算取的名字（主題庫裡還沒有的）、css 給整份；填 room＝看那一間現在的樣子。',
           inputSchema: { type: 'object', properties: { name: { type: 'string', description: '主題庫那一套的名字；新的一套寫打算取的名字' },
               room: { type: 'string', description: ROOM_ONE },

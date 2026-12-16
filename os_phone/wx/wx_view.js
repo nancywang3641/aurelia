@@ -592,7 +592,7 @@
                 let state = '';   // ''＝待收、is-ok＝已收款、is-back＝已退還／已過期（顏色在 wx_theme.js 的 .wx-tf-card）
                 let icon = "¥";
                 let title = targetName ? `轉帳給${_attr(targetName)}` : "轉帳給朋友";
-                let sub = memo ? _attr(memo) : "微信轉帳";
+                let sub = memo ? _attr(memo) : "Ping 轉帳";
                 let clickAction = `onclick="${app}.openTransfer('${_jsArg(amount)}', '${_jsArg(uniqueId)}', this, ${isMe ? 1 : 0})"`;   // 帶上是不是自己發的：自己轉出去的不能自己收
                 
                 if (isMe) {
@@ -677,7 +677,7 @@
                 
                 let opacity = "1";
                 let extraClass = "";
-                let statusLabel = "微信禮物";
+                let statusLabel = "Ping 禮物";
                 // encodeURIComponent 不轉 '（禮物名寫 Valentine's 這種就會截斷），外面再包一層 _jsArg
                 let clickAction = `onclick="${app}.openGift('${_jsArg(encodeURIComponent(giftName))}', '${_jsArg(encodeURIComponent(price))}', '${_jsArg(uniqueId)}', this)"`;
                 
@@ -765,7 +765,7 @@
                 }
                 
                 if (!packetId) packetId = autoRef('rp');
-                if (STATIC) return `<div class="wx-rpc-card"><div class="wx-rpc-top"><div class="wx-rpc-env"><div class="wx-rpc-coin">¥</div></div><div class="wx-rpc-text"><div class="wx-rpc-memo">${_attr(memo)}</div><div class="wx-rpc-sub">領取紅包</div></div></div><div class="wx-rpc-foot"><span>微信紅包</span></div></div>`;
+                if (STATIC) return `<div class="wx-rpc-card"><div class="wx-rpc-top"><div class="wx-rpc-env"><div class="wx-rpc-coin">¥</div></div><div class="wx-rpc-text"><div class="wx-rpc-memo">${_attr(memo)}</div><div class="wx-rpc-sub">領取紅包</div></div></div><div class="wx-rpc-foot"><span>Ping 紅包</span></div></div>`;
 
                 // 🚨 同一個單號長在不同則訊息上＝不同的紅包（模型很愛重用單號，重用時第二包會
                 //    讀到第一包的領取紀錄，一發出來就「已領完」）。跟轉帳一樣綁上 msgIndex，
@@ -819,7 +819,7 @@
                         else if (_list.some(function (x) { try { return x && win.WX_ME.isMine(x.name); } catch (e) { return false; } })) { rpSub = '已領取'; }
                     }
                 } catch (e) {}
-                return `<div class="wx-rpc-card ${rpDim}" onclick="${app}.openRedPacketById('${_jsArg(rpRef)}')"><div class="wx-rpc-top"><div class="wx-rpc-env"><div class="wx-rpc-coin">¥</div></div><div class="wx-rpc-text"><div class="wx-rpc-memo">${_attr(memo)}</div><div class="wx-rpc-sub">${rpSub}</div></div></div><div class="wx-rpc-foot"><span>微信紅包</span></div></div>`;
+                return `<div class="wx-rpc-card ${rpDim}" onclick="${app}.openRedPacketById('${_jsArg(rpRef)}')"><div class="wx-rpc-top"><div class="wx-rpc-env"><div class="wx-rpc-coin">¥</div></div><div class="wx-rpc-text"><div class="wx-rpc-memo">${_attr(memo)}</div><div class="wx-rpc-sub">${rpSub}</div></div></div><div class="wx-rpc-foot"><span>Ping 紅包</span></div></div>`;
             });
             // 教的是 [定位: 店名-地址]；別的卡片都用直槓，模型常寫成 [位置: 地點|一句話]（以前直槓原樣印在卡上）。
             //   先認直槓、沒有才用第一個破折號切，後面整段都是地址（以前「碼頭路 7-1 號」只剩「碼頭路 7」）
@@ -886,7 +886,7 @@
                 const isNum = /^\d+(\.\d+)?$/.test(amt);
                 const amtDisp = (isNum ? '¥' + amt : (amt || '金額任意')).replace(/&/g,'&amp;').replace(/</g,'&lt;');
                 const memoDisp = (memo || '掃碼支付給對方').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-                return `<div class="wx-receive-msg"><div class="wx-receive-head"><i class="fa-solid fa-wallet"></i> 微信收款</div><div class="wx-receive-qr">${this._fakeQrSvg(body || 'qr')}</div><div class="wx-receive-amt">${amtDisp}</div><div class="wx-receive-foot">${memoDisp}</div></div>`;
+                return `<div class="wx-receive-msg"><div class="wx-receive-head"><i class="fa-solid fa-wallet"></i> Ping 收款</div><div class="wx-receive-qr">${this._fakeQrSvg(body || 'qr')}</div><div class="wx-receive-amt">${amtDisp}</div><div class="wx-receive-foot">${memoDisp}</div></div>`;
             });
             // 標籤外面的字消毒、換行變 <br>，再把寄放的卡片放回去（只認原樣的佔位；寫在屬性裡的那種被轉義過，比對不到，不會放進屬性）
             const _A = win.AUI || window.AUI;
@@ -1366,7 +1366,7 @@
                     <div style="${avatarStyle}" ${dataAttr}></div>
                     <div class="wx-me-info">
                         <div class="wx-me-name">${_attr(profile.nickname)}</div>
-                        <div class="wx-me-id"><span>微信號：${_attr(wxId)}</span></div>
+                        <div class="wx-me-id"><span>Ping ID：${_attr(wxId)}</span></div>
                         <div class="wx-me-signature">${_attr(profile.signature)}</div>
                     </div>
                 </div>
@@ -1450,7 +1450,7 @@
                     </div>
                     <div class="wx-cell" onclick="(async function(){
                         const w = window.parent || window;
-                        if (!await AUI.confirm('確定清空所有微信數據？\\n（通訊錄 + 全部聊天記錄將永久刪除）')) return;
+                        if (!await AUI.confirm('確定清空所有 Ping 數據？\\n（通訊錄 + 全部聊天記錄將永久刪除）')) return;
                         localStorage.removeItem((w.WX_CONTACTS && w.WX_CONTACTS._key && w.WX_CONTACTS._key()) || 'wx_custom_contacts_v1');
                         const ids = w.wxApp && w.wxApp.GLOBAL_CHATS ? Object.keys(w.wxApp.GLOBAL_CHATS) : [];
                         if (w.wxApp && w.wxApp.GLOBAL_CHATS) {
@@ -1460,10 +1460,10 @@
                         if (w.WX_DB && w.WX_DB.deleteApiChat) {
                             ids.forEach(id => w.WX_DB.deleteApiChat(id));
                         }
-                        AUI.alert('微信數據已全部清空');
+                        AUI.alert('Ping 數據已全部清空');
                     })()">
                         <div class="wx-cell-icon is-red-deep"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg></div>
-                        <div class="wx-cell-text is-danger">清空全部微信數據</div>
+                        <div class="wx-cell-text is-danger">清空全部 Ping 數據</div>
                         <div class="wx-cell-arrow">›</div>
                     </div>
                 </div>
@@ -1484,7 +1484,7 @@
             let totalUnread = 0;
             for (let id in chats) { if (chats[id].unread && id !== activeId) { totalUnread++; } }
             
-            let headerTitle = totalUnread > 0 ? `微信(${totalUnread})` : '微信';
+            let headerTitle = totalUnread > 0 ? `Ping <small>叮</small>(${totalUnread})` : 'Ping <small>叮</small>';
             let headerTitleAction = 'class="wx-header-title"';
             if (activeTab === 'contacts') headerTitle = '通訊錄';
             if (activeTab === 'me') headerTitle = '我';

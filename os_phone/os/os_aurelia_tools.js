@@ -600,7 +600,7 @@
             const ms = Array.isArray(c.messages) ? c.messages : [];
             return ms.length && !ms.every(function (m) { return m && m._viaCall; });
         });
-        if (!rooms.length) return '手機聊天 app 裡沒有其他聊天室。';
+        if (!rooms.length) return '手機上的 Ping 裡沒有其他聊天室。';
         const q = _one(args && args.room);
         const lastAt = function (c) { const ms = c.messages; return (ms[ms.length - 1] && ms[ms.length - 1].timestamp) || 0; };
         rooms.sort(function (a, b) { return lastAt(b) - lastAt(a); });
@@ -625,14 +625,14 @@
             // brief 是「貼文 → 空一行 → 教怎麼發朋友圈的標籤」；只要空行前面的貼文，教學那段聊天那邊本來就會給
             const s = String((MO && MO.brief && cid) ? await MO.brief(cid) : '').split('\n\n')[0].trim();
             const posts = s.split('\n').slice(1).join('\n').trim();   // 第一行是【朋友圈｜…】標題
-            if (posts) parts.push('【朋友圈（你看得到的，新的在上面）】\n' + _cut(posts, 1300));
+            if (posts) parts.push('【Ping 朋友圈（你看得到的，新的在上面）】\n' + _cut(posts, 1300));
         } catch (e) {}
         try {
             const WB = win.wbApp;
             const s = (WB && WB.serializeFeedForAI) ? WB.serializeFeedForAI() : '';
             if (s) parts.push('【Orbit 最近的貼文】\n' + _cut(s, 1300));
         } catch (e) {}
-        return parts.length ? parts.join('\n\n') : '朋友圈和 Orbit 都還沒有貼文。';
+        return parts.length ? parts.join('\n\n') : 'Ping 朋友圈和 Orbit 都還沒有貼文。';
     }
 
     // ── 9. 主角的人設（10-01 第二批，聊天用得到的）────────────────────────
@@ -780,11 +780,11 @@
         { name: 'aurelia_status', label: '看故事現況', run: status,
           description: '看故事現在的狀況：故事裡的日期（不是現實的今天）、主角的身體狀態、故事裡接下來的約定、狀態面板上的記錄、主角錢包的餘額。',
           inputSchema: { type: 'object', properties: {} } },
-        { name: 'aurelia_chat_rooms', label: '看其他聊天室', run: chatRooms,
-          description: '看對方手機聊天 app 裡、你這一間以外的聊天室。不填名字就列出有哪些聊天室；填名字就看那一間最近的對話。',
+        { name: 'aurelia_chat_rooms', label: '看 Ping 的其他聊天室', run: chatRooms,
+          description: '看對方手機上的 Ping 裡、你這一間以外的聊天室。不填名字就列出有哪些聊天室；填名字就看那一間最近的對話。',
           inputSchema: { type: 'object', properties: { room: { type: 'string', description: '聊天室的名字；想看有哪些聊天室就不要填' } } } },
-        { name: 'aurelia_phone_feed', label: '看朋友圈與 Orbit', run: phoneFeed,
-          description: '看對方手機上朋友圈（你看得到的那些）和 Orbit 最近的貼文。',
+        { name: 'aurelia_phone_feed', label: '看 Ping 朋友圈與 Orbit', run: phoneFeed,
+          description: '看對方手機上 Ping 朋友圈（你看得到的那些）和 Orbit 最近的貼文。',
           inputSchema: { type: 'object', properties: {} } },
         { name: 'aurelia_persona', label: '看主角的人設', run: persona,
           description: '看對方現在扮演的主角是誰、主角的設定（外表、身分、個性這些），以及對方還有哪些沒在用的人設。',

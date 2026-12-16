@@ -21,7 +21,7 @@
     const win = window.parent || window;
     const PART = 12000;   // 看內容一頁幾個字（10-01：跑團世界觀都三萬起步，3000 太少。3000 是 09-19 只有上網搜尋時定的，奧瑞亞工具沿用沒重想過；聊天 app 那邊奧瑞亞的結果放寬到 16000）
     const CSS_MAX = 200 * 1024;
-    const KINDS = { story: '劇情主題', phone: '手機主題', chat: '聊天 app 主題' };
+    const KINDS = { story: '劇情主題', phone: '手機主題', chat: 'Ping 主題' };
     const CUR = '__current__';   // 劇情主題「這個故事正在用的」那段
 
     function _VT() { return win.VN_Theme || window.VN_Theme || null; }
@@ -42,7 +42,7 @@
         return null;
     }
     const KIND_DESC = 'story＝劇情主題（故事畫面的對話框、名牌、章節卡、章末鈕、設定視窗的樣子，每個故事各用一套）；'
-        + 'phone＝手機主題（故事裡那支手機的主畫面、圖示、面板配色）；chat＝聊天 app 主題（手機裡聊天 app 整支的長相，泡泡不歸它管）';
+        + 'phone＝手機主題（故事裡那支手機的主畫面、圖示、面板配色）；chat＝Ping 主題（手機裡 Ping 整支的長相，泡泡不歸它管）';
     function _world() { const V = _VT(); try { return V && V.getCurrentWorld ? V.getCurrentWorld() : 'lobby_default'; } catch (e) { return 'lobby_default'; } }
     function _sameVars(a, b) { return JSON.stringify(a || {}) === JSON.stringify(b || {}); }
 
@@ -114,17 +114,17 @@
     // 聊天 app 主題：照主題包那套檢查，一條都用不上就退回
     function _checkChat(css) {
         const W = _WX();
-        if (!W || !W.compile) return { err: '聊天 app 的主題還沒載好。' };
+        if (!W || !W.compile) return { err: 'Ping 的主題還沒載好。' };
         css = String(css || '').trim();
         if (!css) return { err: '樣式是空的。' };
         const c = W.compile(css);
         if (!c.ok) return { err: c.error || '讀不懂這份樣式。' };
         // 退件要點名錯在哪、叫它回去重看那張表：退回後聊天 app 自動再回一次時，上一輪看的說明書已經收成一行（10-01：AI 說忘記寫 wx 被退件）
-        const again = '先用 aurelia_theme_spec（kind: chat）再看一次聊天 app 主題的說明書（不是 kind: phone 那份），零件名字照那張表抄，整份重交。';
+        const again = '先用 aurelia_theme_spec（kind: chat）再看一次 Ping 主題的說明書（不是 kind: phone 那份），零件名字照那張表抄，整份重交。';
         const eg = (c.foreign || []).slice(0, 4).join('、');
         if (!c.kept) return { err: '這份樣式一條都用不上。' + again };
         if (!c.ours) {
-            return { err: (c.palette ? '顏色表收到了，可是第二步的零件造型一條都沒有寫到這支聊天 app 的零件' : '裡面沒有一條寫到這支聊天 app 的零件')
+            return { err: (c.palette ? '顏色表收到了，可是第二步的零件造型一條都沒有寫到這支 Ping 的零件' : '裡面沒有一條寫到這支 Ping 的零件')
                 + (eg ? '：你寫的 ' + eg + ' 這支 app 沒有，零件都是 .wx- 開頭的' : '（零件都是 .wx- 開頭的）') + '。' + again };
         }
         const warn = [];
@@ -223,7 +223,7 @@
             pre = '下面是對方的手機主題工坊給模型的說明書。說明書要你輸出的那份 JSON，原樣放進 aurelia_theme_add（kind: phone）的 data 參數。\n\n';
         } else {
             const W = _WX(); txt = W && W.spec ? W.spec() : '';
-            pre = '下面是對方的聊天 app 給模型的主題說明書。交的時候用 aurelia_theme_add（kind: chat）的 css 參數。\n\n';
+            pre = '下面是對方的 Ping 給模型的主題說明書。交的時候用 aurelia_theme_add（kind: chat）的 css 參數。\n\n';
         }
         if (!txt) return '那一種的說明書還沒載好。';
     // 號碼開頭也放一份：聊天 app 下一輪就把說明書收成開頭 200 字，只放結尾的話，中間先叫 look 再交時號碼已經看不到、只好再看一次說明書（10-01 公益站 gemini-3.1-pro 實測）
@@ -429,7 +429,7 @@
                 }
             } else {
                 const W = _WX();
-                if (!W) return { ok: false, text: '聊天 app 的主題還沒載好' };
+                if (!W) return { ok: false, text: 'Ping 的主題還沒載好' };
                 if (prop.kind === 'add') {
                     if (((await W.load()) || []).some(function (t) { return _fold(t.name) === _fold(a.name); })) return _stale(prop, '在那之後已經有同名的一套了，沒有再存');
                     const t = await W.add(a.name, a.css, 'ai');
@@ -679,7 +679,7 @@
     // 底下再一顆「先套上看看」，蓋在真的聊天 app 上；回還原的那支（單子關掉時叫）
     function _chatTry(el, prop) {
         const W = _WX();
-        if (!W || !W.tryOn) { el.textContent = '聊天 app 的主題還沒載好。'; return null; }
+        if (!W || !W.tryOn) { el.textContent = 'Ping 的主題還沒載好。'; return null; }
         const css = prop.after && prop.after.css;
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -687,7 +687,7 @@
         el.appendChild(btn);
         const tip = document.createElement('div');
         tip.className = 'th-pv-tip';
-        tip.textContent = '按了這張單子先收起來，直接看聊天 app 套上的樣子；底下那條可以回到單子，或換回原本的。按同意才會留著，關掉這張單子就換回正在用的那套。';
+        tip.textContent = '按了這張單子先收起來，直接看 Ping 套上的樣子；底下那條可以回到單子，或換回原本的。按同意才會留著，關掉這張單子就換回正在用的那套。';
         el.appendChild(tip);
         let restore = null;
         const paint = function () { btn.textContent = restore ? '換回原本的' : '先套上看看'; btn.classList.toggle('on', !!restore); };
@@ -834,13 +834,13 @@
             const app = win.wxApp || window.wxApp, box = app && app.APP_CONTAINER;
             const r = box && box.getBoundingClientRect ? box.getBoundingClientRect() : null;
             if (!W || !W.tryOn || !r || r.width < 50 || r.height < 50) {
-                lines.push('・她的聊天 app 現在沒開著，她那一頁截不到。');
+                lines.push('・她的 Ping 現在沒開著，她那一頁截不到。');
             } else {
                 const restore = W.tryOn(c.t.css || '');
                 try {
                     await _wait(400);
                     images.push(await S.shotNode(box, Math.ceil(r.width), Math.ceil(r.height), '#fff'));
-                    lines.push('・她的聊天 app 現在那一頁，套上這套的樣子（截完已經換回正在用的那套）');
+                    lines.push('・她的 Ping 現在那一頁，套上這套的樣子（截完已經換回正在用的那套）');
                 } catch (e) { lines.push('・沒截下來（' + ((e && e.message) || e) + '）'); }
                 finally { restore(); }
             }
@@ -866,7 +866,7 @@
           description: '列出對方的主題：每一種有哪幾套、哪一套正在用、哪些是內建的。',
           inputSchema: { type: 'object', properties: { kind: { type: 'string', description: '只看哪一種（story、phone、chat），不填三種都列' } } } },
         { name: 'aurelia_theme_read', label: '看主題內容', run: read,
-          description: '看一套主題的內容（劇情主題與聊天 app 主題是 CSS，手機主題是一份設定值 JSON）。改之前先看。很長會分段，用 part 看下一段。',
+          description: '看一套主題的內容（劇情主題與 Ping 主題是 CSS，手機主題是一份設定值 JSON）。改之前先看。很長會分段，用 part 看下一段。',
           inputSchema: { type: 'object', properties: { kind: KIND_ARG, name: { type: 'string', description: '那一套的名字；要看對方現在這個故事自己用的那段劇情主題，一字不差填「這個故事正在用的」' },
               part: { type: 'number', description: '很長時看第幾段（從 1 開始）' } }, required: ['kind', 'name'] } },
         { name: 'aurelia_theme_spec', label: '看主題的寫法', run: spec,
@@ -875,7 +875,7 @@
         { name: 'aurelia_theme_look', label: '看看主題畫出來的樣子',
           description: '提單子之前先看看：把一套主題畫出來截圖給你（能看圖的才看得到），並列出檢查抓到的問題。不會出單子，對方看不到。'
             + '只填 kind 和 name＝看已經有的（或你還沒被同意的那張單子）；再加上跟 aurelia_theme_edit 一樣的參數＝看改完的樣子；新的一套就照 aurelia_theme_add 給內容。'
-            + '劇情主題畫故事畫面（size 選寬度、mode 選哪個畫面）；手機主題畫一支假手機；聊天 app 主題畫一間假的群聊（每種卡片各一則，分前後兩張），對方的聊天 app 開著的話再多截一張對方現在那一頁（截完馬上換回去）。',
+            + '劇情主題畫故事畫面（size 選寬度、mode 選哪個畫面）；手機主題畫一支假手機；Ping 主題畫一間假的群聊（每種卡片各一則，分前後兩張），對方的 Ping 開著的話再多截一張對方現在那一頁（截完馬上換回去）。',
           inputSchema: { type: 'object', properties: { kind: KIND_ARG,
               name: { type: 'string', description: '那一套的名字（新的一套就寫要取的名字）' },
               find: { type: 'string', description: '跟 aurelia_theme_edit 一樣' },
@@ -890,7 +890,7 @@
           inputSchema: { type: 'object', properties: { kind: KIND_ARG,
               name: { type: 'string', description: '這套的名字（中文，十個字以內），不能跟已經有的重複' },
               spec: { type: 'string', description: '看完 aurelia_theme_spec（同一種 kind）之後，說明書最後給的那串字' },
-              css: { type: 'string', description: '劇情主題、聊天 app 主題用：整份 CSS' },
+              css: { type: 'string', description: '劇情主題、Ping 主題用：整份 CSS' },
               data: { type: 'string', description: '手機主題用：說明書要的那份 JSON（layout、vars、swatch）' },
               use: { type: 'boolean', description: 'true＝對方同意後直接換上（劇情主題是套到對方現在開著的這個故事）；不填就只存起來' } },
             required: ['kind', 'name', 'spec'] } },

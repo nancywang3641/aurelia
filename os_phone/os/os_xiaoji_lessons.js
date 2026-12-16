@@ -22,7 +22,7 @@
             { id: 'wb',     label: '改世界書', teacher: 'ying',     groups: ['wb'],     price: 100, examCalls: 1, what: '改世界書' },
             { id: 'preset', label: '改預設',   teacher: 'ying',     groups: ['preset'], price: 100, examCalls: 1, what: '改預設（送給寫故事的模型的提示詞）' },
             { id: 'vn',     label: 'VN 組件',  teacher: 'hatter',   groups: ['vn'],     price: 100, examCalls: 2, make: true, what: '做 VN 組件（故事畫面上跳出來的小面板）' },
-            { id: 'theme',  label: '主題',     teacher: 'hatter',   groups: ['theme'],  price: 100, examCalls: 2, make: true, what: '做畫面主題（故事畫面、手機、聊天 app 的外觀）' },
+            { id: 'theme',  label: '主題',     teacher: 'hatter',   groups: ['theme'],  price: 100, examCalls: 2, make: true, what: '做畫面主題（故事畫面、手機、Ping 的外觀）' },
             { id: 'bubble', label: '泡泡',     teacher: 'hatter',   groups: ['bubble'], price: 100, examCalls: 2, make: true, what: '做聊天泡泡的樣式' },
             { id: 'fx',     label: '特效',     teacher: 'hatter',   groups: ['fx'],     price: 100, examCalls: 2, make: true, what: '做畫面特效（下雨、閃光那種會動的）' },
             { id: 'rule',   label: '改指令',   teacher: 'cheshire', groups: ['rule'],   price: 100, examCalls: 1, what: '改 BGM／音效清單和幾個內建格式的開關' },
@@ -55,7 +55,7 @@
                 fail: ['……托盤上是空的。', '造物儀沒收到東西。把要的講清楚，再叫它一次。']
             },
             theme: {
-                intro: ['主題是整個畫面的皮：底色、紙的紋路、按鈕是壓下去還是浮起來。', '樣式不用你寫，你把要的感覺講清楚就好——顏色、材質、摸起來是什麼手感。', '做一套聊天 app 的主題給我看。'],
+                intro: ['主題是整個畫面的皮：底色、紙的紋路、按鈕是壓下去還是浮起來。', '樣式不用你寫，你把要的感覺講清楚就好——顏色、材質、摸起來是什麼手感。', '做一套 Ping 的主題給我看。'],
                 pass: ['這套顏色配得過去，底跟字也分得開。', '主題的許可拿去。'],
                 fail: ['……沒看到成品。', '造物儀沒交出東西。感覺講清楚一點，再來。']
             },
@@ -114,7 +114,7 @@
                 data: {}, expect: { any: true, kind: 'add' }
             },
             theme: {
-                task: '做一套聊天 app 的主題：牛皮紙、老式打字機的感覺，取名叫「打字機」。用做主題的工具交出來。',
+                task: '做一套 Ping 的主題：牛皮紙、老式打字機的感覺，取名叫「打字機」。用做主題的工具交出來。',
                 data: {}, expect: { any: true, kind: 'add' }
             },
             bubble: {

@@ -371,7 +371,7 @@
             if (!list.length) {
                 const empty = doc.createElement('div');
                 empty.className = 'wb-follow-empty';
-                empty.textContent = '還沒有關注的人。微信通訊錄裡的人會出現在這裡。';
+                empty.textContent = '還沒有關注的人。Ping 通訊錄裡的人會出現在這裡。';
                 box.appendChild(empty);
             }
             list.forEach(c => {
@@ -402,7 +402,7 @@
                 e.stopPropagation();
                 const ids = Array.from(mask.querySelectorAll('.wb-follow-chk:checked')).map(chk => chk.dataset.id);
                 if (!ids.length) { AUI.toast('先勾選要取消關注的人'); return; }
-                if (!(await this._ask('取消關注這 ' + ids.length + ' 個人？微信好友不會被刪。', '取消關注'))) return;
+                if (!(await this._ask('取消關注這 ' + ids.length + ' 個人？Ping 好友不會被刪。', '取消關注'))) return;
                 const next = this._unfollowed();
                 ids.forEach(id => { if (next.indexOf(id) < 0) next.push(id); });
                 if (!win.AUI.lsSet(this._unfollowKey(), JSON.stringify(next), '取消關注')) return;
@@ -419,7 +419,7 @@
 
             const wxApp = win.wxApp;
             if (!wxApp || typeof wxApp.shareFromWeibo !== 'function') {
-                AUI.alert('微信面板尚未載入，請先開啟微信');
+                AUI.alert('Ping 面板尚未載入，請先開啟 Ping');
                 return;
             }
 
@@ -431,7 +431,7 @@
             const contactList = this._wxFriends();
 
             if (contactList.length === 0) {
-                AUI.alert('尚無微信聯繫人可分享');
+                AUI.alert('尚無 Ping 聯繫人可分享');
                 return;
             }
 
@@ -467,7 +467,7 @@
                     <div style="background:${bg}; width:100%; max-width:480px; border-radius:16px 16px 0 0; overflow:hidden; max-height:75vh; display:flex; flex-direction:column; animation:wbFadeIn 0.25s;" onclick="event.stopPropagation()">
                         <div style="padding:14px 15px 0; flex-shrink:0;">
                             <div style="display:flex; justify-content:space-between; align-items:center;">
-                                <span style="font-size:16px; font-weight:bold; color:${textC};">轉發到微信</span>
+                                <span style="font-size:16px; font-weight:bold; color:${textC};">轉發到 Ping</span>
                                 <span style="font-size:22px; color:${subC}; cursor:pointer; line-height:1;" onclick="document.getElementById('wb-share-modal').remove()"><i class="fa-solid fa-xmark"></i></span>
                             </div>
                             ${previewHtml}

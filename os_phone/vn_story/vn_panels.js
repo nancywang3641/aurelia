@@ -235,7 +235,7 @@
                         '<button type="button" class="asw-btn" data-vnmsg="def">預設</button>' +
                         '<input type="file" accept="audio/*" id="gs-msg-sfx-file" hidden>' +
                       '</div>' +
-                      '<p class="asw-note" id="gs-msg-sfx-note">每間聊天室可以另外挑：劇情手機右上「···」→提示音，或聊天 app 的聊天設定→訊息音（兩邊同一份）。</p>' +
+                      '<p class="asw-note" id="gs-msg-sfx-note">每間聊天室可以另外挑：劇情手機右上「···」→提示音，或 Ping 的聊天設定→訊息音（兩邊同一份）。</p>' +
                       slide('角色語音', 'gs-tts-vol', 0, 100) +
                     '</section>' +
                     '<section class="asw-group"><h3 class="asw-group-title">這個世界</h3>' +
@@ -511,7 +511,7 @@
         const h = document.getElementById('chat-bg-hint');
         if (!h) return;
         h.textContent = _chatBgFrom
-            ? ('跟微信的「' + _chatBgFrom + '」同一張，要換去那間的聊天設置換')
+            ? ('跟 Ping 的「' + _chatBgFrom + '」同一張，要換去那間的聊天設置換')
             : '';
     }
 
@@ -551,7 +551,7 @@
         const room = _vnRoom();
         const t = U.msgTarget(room.name, room.key);
         if (!t) { list.innerHTML = '<div class="chat-bubble-empty">還不知道是哪一間，等聊天開始再設</div>'; hint.textContent = ''; return; }
-        hint.textContent = t.via === 'contact' ? `跟微信的「${room.name}」同一個，這裡換了那邊也會換` : '這間有新訊息時響哪個';
+        hint.textContent = t.via === 'contact' ? `跟 Ping 的「${room.name}」同一個，這裡換了那邊也會換` : '這間有新訊息時響哪個';
         const esc = _esc;
         list.innerHTML = U.msgOptions(t).map(o => `<div class="chat-sticker-row${o.on ? ' selected' : ''}" data-v="${esc(o.v)}">` +
             `<span class="chat-sticker-name">${esc(o.label)}</span>${o.sub ? `<span class="chat-sticker-count">${esc(o.sub)}</span>` : ''}` +
@@ -586,7 +586,7 @@
         try { libs = JSON.parse(localStorage.getItem('os_sticker_libs') || '[]'); } catch (e) {}
         if (!libs.length) {
             hint.textContent = '';
-            list.innerHTML = '<div class="chat-bubble-empty">還沒有表情包，去微信的表情包設定匯入</div>';
+            list.innerHTML = '<div class="chat-bubble-empty">還沒有表情包，去 Ping 的表情包設定匯入</div>';
             return;
         }
         const on = W.storyLibId();
@@ -614,7 +614,7 @@
 
         const room = _vnRoom();
         const st = B.roomState(room.name, room.key);
-        if (st.via === 'contact') hint.textContent = `跟微信的「${room.name}」同一套，這裡換了那邊也會換`;
+        if (st.via === 'contact') hint.textContent = `跟 Ping 的「${room.name}」同一套，這裡換了那邊也會換`;
 
         const esc = _esc;
         const gal = AI.galLoad();
@@ -625,7 +625,7 @@
                 <iframe sandbox="allow-same-origin" scrolling="no" tabindex="-1"></iframe>
                 <div class="chat-bubble-name"><span>${esc(t.name)}</span>${isOn(t) ? '<i class="fa-solid fa-check"></i>' : ''}</div>
             </div>`).join('')
-            + (gal.length ? '' : '<div class="chat-bubble-empty">在微信的氣泡設置裡收藏過的主題，會出現在這裡</div>');
+            + (gal.length ? '' : '<div class="chat-bubble-empty">在 Ping 的氣泡設置裡收藏過的主題，會出現在這裡</div>');
 
         const cards = list.querySelectorAll('.chat-bubble-card');
         items.forEach((t, i) => {
