@@ -615,7 +615,7 @@
         let s = null, eatClick = 0;
         const start = (e, fromEdge) => {
             if (e.pointerType === 'mouse' || !opened || s || left.classList.contains('li-band-only')) return;
-            if ((page === 1) === !!fromEdge || e.target.closest('.avs-popup-open, .wsk-tuner')) return;
+            if ((page === 1) === !!fromEdge || e.target.closest('.avs-popup-open')) return;
             s = { x: e.clientX, y: e.clientY, id: e.pointerId, w: host.getBoundingClientRect().width, on: false, dx: 0, t: performance.now() };
         };
         host.querySelector('.lw-pg1').addEventListener('pointerdown', (e) => start(e, false));
@@ -845,7 +845,7 @@
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !opened || left?.querySelector('.lw-pick')) return;
-        const close = wrist.querySelector('.lw-av .avs-popup-open :is(#avs-furnace-close, #avs-rules-modal-close, #avs-btn-cancel-pack), .lw-av .wsk-tuner-x');
+        const close = wrist.querySelector('.lw-av .avs-popup-open :is(#avs-furnace-close, #avs-rules-modal-close, #avs-btn-cancel-pack)');
         if (close) close.click();
         else setOpen(false);
         e.preventDefault();

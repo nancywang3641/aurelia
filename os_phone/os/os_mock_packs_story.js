@@ -316,10 +316,16 @@
         }
         return lines.join('\n');
     }
+    const PANEL_STYLES = [
+        ['用靛藍海圖紙配黃銅細線，分成安靜的左右兩欄，讓碼頭羅盤的外圈顯示進度。', '以霧白玻璃疊上海松綠刻度，像清晨的港務站看板，把潮尺排成直立數值條。', '用赭紅和米色的粗纖維船票做橫向分區，拿棧橋的繫纜繩當柔和的進度線。'],
+        ['用墨綠布面和象牙白書頁做安靜的對開版，讓閱覽室的借書卡列出各項數值。', '以栗色木紋和黃銅名牌排成整齊的抽屜欄，仿圖書館索引櫃替每組資料分格。', '以灰藍格紙配磚紅印泥，做成疏朗的單欄筆記，讓窗邊的書籤標記目前進度。'],
+        ['用深藍搪瓷配琥珀色光點，仿雨夜月台時刻表上下分列，以站牌圓燈標出狀態。', '用銀灰拉絲鋼和薄荷綠細線做俐落雙欄，地鐵路線圖化成橫向進度軌。', '用煙紫半透明玻璃和雨白字排成疏落的直欄，讓候車窗上的水滴充當刻度。']
+    ];
     function avsDesign(c, v) {
         const sys = sysOf(c), u = userOf(c);
-        if (/strict JSON schema designer/.test(sys) || (/"fields":\s*\{/.test(u) && !/條件規則/.test(u))) return JSON.stringify(schemaFields(v), null, v === 0 ? 1 : 0);
-        if (/資料整理工具/.test(sys) || (/【當前狀態】/.test(u) && /"current"/.test(u))) return consolidate(c, v);
+        const extra = u.includes('<風格建議>') ? '\n<風格建議>\n' + at(PANEL_STYLES, v).join('\n') + '\n</風格建議>' : '';
+        if (/strict JSON schema designer/.test(sys) || (/"fields":\s*\{/.test(u) && !/條件規則/.test(u))) return JSON.stringify(schemaFields(v), null, v === 0 ? 1 : 0) + extra;
+        if (/資料整理工具/.test(sys) || (/【當前狀態】/.test(u) && /"current"/.test(u))) return consolidate(c, v) + extra;
         return rules(c, v);
     }
 

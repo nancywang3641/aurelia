@@ -3019,7 +3019,9 @@ _directorSpec(castNames);
         let recentRaw = '';
         try { recentRaw = (await gatherRecentMessages()).text || ''; } catch (e) {}
 
-        const sys = '你是資料整理工具。只輸出 JSON，不要任何解說、標記或程式碼圍欄。';
+        const presets = win.OS_AVS.furnacePresets;
+        const packIds = await presets.storyPackIds(chatId);
+        const sys = '你是資料整理工具。先輸出 JSON，再附上指定的 <風格建議> 區塊，不要其他解說或程式碼圍欄。';
         const prompt = [
             '下面是一份跑團劇情的「狀態資料」JSON。它由小模型逐輪累積，可能有：同一角色的繁簡/別名重複條目、早該更新的過期欄位、記爛的金錢/庫存帳、無足輕重的路人條目。請整理成乾淨版本。',
             '',
@@ -3034,12 +3036,13 @@ _directorSpec(castNames);
             '   5c. 修正紀律：每筆修正以劇情明寫或強烈依據為準、寫進 fixed 並附依據（例：「金錢 320→180，總結記載買馬花140」「體力 100→30，最近劇情重傷未癒」）；兩份參照都沒依據的數值一律保持原樣，嚴禁憑感覺調。',
             '6. 對帳修正：對照【劇情總結】的既成事實，修正過期欄位（例如任務其實已完成/酬勞已領、關係已變化）。',
             '7. 結構不變：保持原本的巢狀結構與欄位名，不發明新欄位、不改欄位型別、不改頂層分類。',
-            '8. 只輸出 JSON，格式：{"current":{整理後完整狀態},"merged":["被合併掉的名字"],"removed":["被移除的名字"],"fixed":["修正了什麼(短句)"]}',
+            '8. 主體輸出 JSON，格式：{"current":{整理後完整狀態},"merged":["被合併掉的名字"],"removed":["被移除的名字"],"fixed":["修正了什麼(短句)"]}',
             '',
             '【當前狀態】',
             JSON.stringify(currentState),
             summary ? '\n【劇情總結（唯讀參照）】\n' + summary : '',
             recentRaw ? '\n【最近劇情（唯讀參照，帳本清算的證據）】\n' + recentRaw : '',
+            presets.prompt,
         ].join('\n');
 
         const _W = window.parent || window;
@@ -3056,8 +3059,9 @@ _directorSpec(castNames);
             setTimeout(function () { _W.__AURELIA_SUMMARIZING = false; }, 3000);   // 撐過事後才發的 GENERATION_ENDED
         }
 
+        const { body, styles } = presets.split(text);
         let obj = null;
-        try { const m = String(text || '').match(/\{[\s\S]*\}/); obj = JSON.parse(m ? m[0] : ''); } catch (e) {}
+        try { const m = body.match(/\{[\s\S]*\}/); obj = JSON.parse(m ? m[0] : ''); } catch (e) {}
         const cleaned = obj && obj.current;
         if (!cleaned || typeof cleaned !== 'object' || Array.isArray(cleaned) || !Object.keys(cleaned).length) {
             console.warn('[State Runtime] ♻️ 深度整理：AI 回傳解析失敗，放棄不寫入。回傳開頭：', String(text || '').slice(0, 300));
@@ -3076,6 +3080,7 @@ _directorSpec(castNames);
             await win.OS_DB.saveStateData(chatId, { ...data, base: cleaned, patches: [], current: cleaned });
         } catch (e) {}
         try { await win._AVS_ENGINE?.write?.(cleaned); } catch (e) { return { ok: false, msg: '寫入失敗：' + (e?.message || e) }; }
+        presets.replace(packIds, styles);
         const n = a => Array.isArray(a) ? a.length : 0;
         console.log('♻️ [State Runtime] 深度整理完成', { merged: obj.merged, removed: obj.removed, fixed: obj.fixed });
         return { ok: true, merged: n(obj.merged), removed: n(obj.removed), fixed: n(obj.fixed) };

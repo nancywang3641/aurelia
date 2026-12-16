@@ -165,10 +165,10 @@
 .lw-av .avs-pv-wrap { max-width:100%; }
 
 /* 固定層以翻頁的 .lw-pg1 為基準。展開時只放寬左側的裁切，手機頁和側耳暫時不接收操作。 */
-.lw-leaf:has(.lw-av :is(.avs-popup-open, .wsk-tuner)) .lw-sw { visibility:hidden; }
-.lw-r > .lw-box:has(.lw-av :is(.avs-popup-open, .wsk-tuner)) { overflow:visible; }
-.lw-r .lw-av :is(.avs-popup-open, .wsk-tuner) { left:calc(-1 * var(--lw-offset)) !important; }
-.lw-av :is(.avs-popup-open, .wsk-tuner) { border-radius:16px; overscroll-behavior:contain; }
+.lw-leaf:has(.lw-av .avs-popup-open) .lw-sw { visibility:hidden; }
+.lw-r > .lw-box:has(.lw-av .avs-popup-open) { overflow:visible; }
+.lw-r .lw-av .avs-popup-open { left:calc(-1 * var(--lw-offset)) !important; }
+.lw-av .avs-popup-open { border-radius:16px; overscroll-behavior:contain; }
 .lw-av #avs-pack-editor.avs-popup-open { position:fixed; inset:0; z-index:10; overflow:auto; background:var(--os-page-bg); padding:18px; }
 .lw-av :is(#avs-furnace-modal, #avs-rules-modal) { padding:12px !important; }
 .lw-av :is(#avs-furnace-modal, #avs-rules-modal) > div { box-sizing:border-box; max-width:100%; padding:16px !important; }
@@ -191,8 +191,8 @@
 .lw-av #furnace-style-prompt { min-height:70px; }
 .lw-r .lw-av #furnace-card > div { margin-bottom:8px !important; }
 .lw-r .lw-av #avs-furnace-modal > div { padding:12px 16px !important; }
-.lw-dev:has(.lw-av :is(.avs-popup-open, .wsk-tuner)) .lw-pg2 { display:none; }
-.lw-wrist .lw-dev:has(.lw-av :is(.avs-popup-open, .wsk-tuner)) { z-index:4; }
+.lw-dev:has(.lw-av .avs-popup-open) .lw-pg2 { display:none; }
+.lw-wrist .lw-dev:has(.lw-av .avs-popup-open) { z-index:4; }
 .lw-av .avs-card, .lw-av .avs-st-nav, .lw-av .avs-st-adv-sec { border:1px solid var(--pxb-line); border-radius:12px; background:rgba(255,255,255,.78); padding:10px 12px; box-shadow:none; }
 .lw-av .avs-st-story { border-left:3px solid var(--pxb-lit); }
 .lw-av .avs-st-story-label, .lw-av .avs-st-toggle-desc, .lw-av .avs-st-nav-sub { color:var(--pxb-ink2); font-size:12px; }

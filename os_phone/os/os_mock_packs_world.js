@@ -118,12 +118,20 @@
     // ④ 藏書撰寫新書：描述一段、變數清單
     const BOOK_DESC = ['（測試回覆）一座終年起霧的港口小鎮，夜裡燈塔會自己換顏色。', '（測試回覆）山腳下的老學院，每到滿月圖書館就多出一層樓。', '（測試回覆）雨一直沒停的城市，地鐵末班車會開到不存在的站。'];
     const BOOK_VARS = [['hp = 100', 'gold = 50', '好感度 = 0', 'status = "正常"', '線索 = 0'], ['體力 = 80', '金幣 = 120', '名聲 = 0', '心情 = "平靜"', '天數 = 1', '探索度 = 0'], ['hp = 100', 'mp = 30', '信任 = 10', 'location = "車站"', '時間 = 0']];
+    function panelStyles(t) {
+        if (!t.includes('<風格建議>')) return '';
+        return '\n<風格建議>\n' + [
+            '用米白紙和靛青線框做疏朗雙欄，照開場的路牌外形切出分類標題。',
+            '用霧藍玻璃和暖黃光邊排成安靜的橫列，讓街燈亮度表示進度。',
+            '以栗色木紋和黃銅細邊做復古直欄，把門牌化成各項數值的小標籤。'
+        ].join('\n') + '\n</風格建議>';
+    }
     function worldGen(c, v) {
         const p = all(c);
         if (/情報網路掃描協議|\[Event\|/.test(p)) return mapEvents(c, v);
         if (/動態角色排程生成|"schedules"/.test(p)) return schedules(c, v);
         if (/動態世界地圖生成|"world_name"/.test(p)) return worldJson(c, v);
-        if (/變數名\s*=\s*預設值|數值變數/.test(p)) return at(BOOK_VARS, v).join('\n');
+        if (/變數名\s*=\s*預設值|數值變數/.test(p)) return at(BOOK_VARS, v).join('\n') + panelStyles(p);
         if (/<world-plan>/.test(p)) return worldPlan(c, v);
         return at(BOOK_DESC, v);
     }
@@ -284,6 +292,9 @@
     // ═══ xiaoji/白板值班：SN 白板小機值班（剪素材、湊點子；其他班退回小機說話那則）═══
     function snShift(c, v) {
         const t = all(c);
+        if (/【這班：收尾——狀態欄和旅人提示】/.test(t)) {
+            return '<vars><var name="旅途紀錄" type="string" default="啟程">記下沿途所見</var><var name="步數" type="number" default="0">移動時累加</var><var name="行李" type="string" default="輕裝">記下手邊的物品</var><hint>喜歡散步的旅人</hint><note>（測試）整理完畢</note></vars>' + panelStyles(t);
+        }
         if (/【這班：剪素材】/.test(t)) {
             const mail = /── 第 1 封/.test(t);
             const one = k => '<material' + (mail ? ' mail="1"' : '') + ' source="' + (mail ? '外面寄來的信' : '自己：上週值班的事') + '" why="（測試回覆）' + at(['他想把事情做完又怕被看到', '她想留下來卻怕連累別人', '他想說實話又怕沒人信'], v + k) + '">（測試回覆）' +

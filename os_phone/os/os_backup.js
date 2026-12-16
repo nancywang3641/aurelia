@@ -72,7 +72,6 @@
         'acg_expr_look',                                           // 角色圖鑑生表情：每個角色的眼睛顏色、臉上要留著的東西（眼鏡、眼罩…）
         'aurelia_room_style_preset', 'aurelia_room_route',          // 包租婆房間的畫風、接口
         'lstage_dress_gen_v1',        // 大廳裝扮室生小人用哪個接口
-        'avs_sticker_gen_v1',         // 變數工坊的世界貼紙
         'vn_ws_img_provider',         // 面板工坊生圖用哪個
         // 提示詞（跟 vn_prompt_order 同一份東西）
         'os_prompt_entries',          // 提示詞窗口的條目

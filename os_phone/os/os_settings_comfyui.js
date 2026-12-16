@@ -406,7 +406,7 @@
                 }).join('');
             }
             // 🚨改名不是只換一個字串：ComfyUI 的預設包**沒有 id 欄**（lobby_dress 的 presetKeyOf = p.id || p.name），
-            //   所以名字就是身分。別處記著這個名字的地方全部要一起換，不然裝扮室／貼紙煉丹／世界門立姿
+            //   所以名字就是身分。別處記著這個名字的地方全部要一起換，不然裝扮室／世界門立姿
             //   會靜靜地「找不到包」——世界門那條甚至寫死「包被刪或改名→整批停手」。
             function _renamePresetEverywhere(oldName, newName){
                 const res = { ok: true, err: '', touched: false };
@@ -466,7 +466,6 @@
                     });
                 };
                 patch('lstage_dress_gen_v1', function(o){ if (o.comfyPreset === oldName) { o.comfyPreset = newName; return true; } return false; });   // 大廳裝扮室：生小小人
-                patch('avs_sticker_gen_v1',  function(o){ if (o.comfyPreset === oldName) { o.comfyPreset = newName; return true; } return false; });   // 變數工坊：世界貼紙
                 patch('wg_sprite_pack_v1',   function(o){ if (o.src !== 'novelai' && o.key === oldName) { o.key = newName; return true; } return false; });   // 世界門：旅人立姿
                 // 包租婆整房生圖的畫風包：這個鍵存的是純字串不是 JSON
                 stores.forEach(function(st){

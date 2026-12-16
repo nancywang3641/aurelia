@@ -137,10 +137,9 @@
                             <!-- 內部用的 hidden select，存當前 packId 供煉丹流程讀取 -->
                             <select id="furnace-pack-select" style="display:none;"></select>
 
-                            <!-- 風格建議下拉（有建議時才顯示） -->
-                            <div id="furnace-presets-wrap" style="display:none;margin-bottom:14px;">
-                                <div class="avs-label" style="margin-bottom:6px;"><i class="fa-solid fa-lightbulb"></i> 載入風格建議</div>
-                                <div id="furnace-presets-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+                            <div id="furnace-presets-wrap" class="furnace-presets" hidden>
+                                <div class="avs-label"><i class="fa-solid fa-lightbulb"></i> 載入風格建議</div>
+                                <div id="furnace-presets-list" class="furnace-preset-list"></div>
                             </div>
 
                             <!-- 🎨 美術方向：從風格庫挑一包當底，治「每次生出來都同一種味道」-->
@@ -151,16 +150,6 @@
                                     <div class="avs-btn avs-btn-outline" id="furnace-art-reroll">換一個</div>
                                 </div>
                                 <div class="avs-art-note" id="furnace-art-note"></div>
-                                <div class="avs-label">世界貼紙</div>
-                                <div class="avs-art-row">
-                                    <select class="avs-input" id="furnace-sticker-src">
-                                        <option value="none">不用</option>
-                                        <option value="comfyui_direct">ComfyUI</option>
-                                        <option value="novelai">NAI</option>
-                                    </select>
-                                    <select class="avs-input" id="furnace-sticker-preset"></select>
-                                </div>
-                                <div class="avs-art-note" id="furnace-sticker-note">貼紙的東西從這個世界裡挑，畫風由你選的預設包決定。只當裝飾，不會壓到資料。</div>
                             </div>
 
                             <div class="avs-label">視覺風格要求</div>
@@ -306,7 +295,7 @@
             AUI.alert('OS_STATE_SCHEMA 不可用（請確認 state_schema.js 已載入）');
             return null;
         }
-        const result = await win.OS_STATE_SCHEMA.generate({ skipInitialFill: true, userPrompt });
+        const result = await win.OS_STATE_SCHEMA.generate({ skipInitialFill: true, newPack: true, userPrompt });
         const schema = result?.fields || result;   // 向前兼容舊版只返回 fields
         if (!schema || !Object.keys(schema).length) return null;
         const variables = Object.entries(schema).map(([name, def]) => {
@@ -345,6 +334,7 @@
             chatId: currentChatId
         };
         await win.OS_DB.saveVarPack(pack);
+        replaceStyles([pack.id], result.styles);
         await syncVarPackToLorebook();
         try { win.dispatchEvent(new Event('AVS_PACKS_UPDATED')); } catch (e) {}
         if (AUI.toastr) AUI.toastr.success(`已生成「${pack.name}」（${variables.length} 個項目），世界書已同步`);
@@ -542,11 +532,11 @@
             if (titleEl)  titleEl.innerHTML = '<i class="fa-solid fa-pen"></i> 微調面板 · 只改你說的、其他不動';
             if (styleEl)  { styleEl.value = ''; styleEl.placeholder = '說你要改哪裡，例如：標題字大一點、邊框改金色、血條改紅色（只動你說的，其他保留）'; }
             if (startEl)  startEl.innerHTML = '<i class="fa-solid fa-pen"></i> 套用微調';
-            if (presetEl) presetEl.style.display = 'none';   // 微調不需要風格預設
+            if (presetEl) presetEl.hidden = true;   // 微調不需要風格預設
             if (logEl)    logEl.innerHTML = '說一句要改的地方，我只動那裡、不重做整份。';
         } else {
             if (titleEl)  titleEl.innerHTML = '<i class="fa-solid fa-fire"></i> 煉丹爐 · 為檔案煉個 UI 面板';
-            if (styleEl)  styleEl.placeholder = '例如：賽博龐克風格、霓虹發光、半透明玻璃\n或點上方「載入風格建議」快速填入';
+            if (styleEl) styleEl.value = '';
             if (startEl)  startEl.innerHTML = '<i class="fa-solid fa-fire"></i> 開始煉丹';
             if (logEl)    logEl.innerHTML = '等待點火...';
             try { _refreshFurnacePresets(container, packId); } catch (e) {}   // 重評風格建議顯示（剛從微調模式切回來時把它復原）
@@ -662,9 +652,7 @@
             return;
         }
 
-        // 只渲染「當前卡」的檔案。其他卡 / 全域的檔案改從建檔畫面的「📋 沿用其他故事的設定」看，
-        // 那邊按角色卡分頁、附頭像，比這裡摺一個灰色清單清楚；也省掉替 N 個用不到的檔案建卡片＋渲染 UI 面板預覽。
-        const _mine = currentPacks.filter(p => p.chatId && p.chatId === _curCid);
+        const _mine = storyPacks(currentPacks, _curCid, bookPackId());
         // 有檔案、但沒有一個是這個故事的（例如舊版在 PWA 生的包 chatId 是空的）→ 這裡以前是整片空白，
         //   看起來像「生成失敗」。明講一句，並指去看得到它們的地方。
         if (!_mine.length) {
@@ -735,7 +723,6 @@
                         <div class="avs-btn avs-btn-primary btn-refine-tpl" style="flex:1; padding:6px; font-size:12px;"><i class="fa-solid fa-pen"></i> 微調</div>
                         <div class="avs-btn avs-btn-outline btn-refurnace" style="flex:1; padding:6px; font-size:12px;"><i class="fa-solid fa-rotate"></i> 重新煉丹</div>
                     </div>
-                    ${/\bwsk\b/.test(activeTpl.htmlContent || '') ? `<div class="avs-btn avs-btn-outline btn-wsk-tune" style="width:100%; padding:6px; font-size:12px; margin-bottom:6px;"><i class="fa-solid fa-shapes"></i> 調整貼紙位置</div>` : ''}
                     <div style="display:flex; gap:8px;">
                         <div class="avs-btn avs-btn-outline btn-toggle-active" style="flex:1; padding:6px; font-size:12px;">${activeTpl.isActive ? '✓ 取消啟用' : '設為啟用'}</div>
                         <div class="avs-btn avs-btn-danger btn-del-tpl" style="padding:6px 12px; font-size:12px;"><i class="fa-solid fa-trash-can"></i></div>
@@ -778,10 +765,9 @@
                         activeTpl.isActive = (_was.indexOf('取消') >= 0);   // 畫面退回按之前的樣子
                         _tglBtn.textContent = _was; delete _tglBtn.dataset.busy;
                         console.error('[AVS] 切換啟用失敗:', e);
-                        _wskSay('切換啟用沒成功：' + ((e && e.message) || e), false);
+                        AUI.alert('切換啟用沒成功：' + ((e && e.message) || e));
                     }
                 };
-                uiArea.querySelector('.btn-wsk-tune')?.addEventListener('click', () => _openStickerTuner(container, activeTpl, pack));
                 uiArea.querySelector('.btn-refine-tpl').onclick = () => openFurnaceModal(container, pack.id, activeTpl);
                 uiArea.querySelector('.btn-refurnace').onclick = () => openFurnaceModal(container, pack.id);
                 uiArea.querySelector('.btn-del-tpl').onclick = async () => {
@@ -809,6 +795,7 @@
 
                 // 1. 刪變數包本體
                 await win.OS_DB.deleteVarPack(pack.id);
+                replaceStyles([pack.id]);
                 // 2. 刪所有綁此 packId 的展廳 UI 模板
                 for (const tpl of orphanedTpls) {
                     try { await win.OS_DB.deleteUITemplate(tpl.id); } catch(e) {}
@@ -1769,656 +1756,6 @@
         } catch (e) { return ''; }
     }
 
-    // ── 🐚 世界貼紙：一張貼紙圖，格數由 AI 依這個世界拿得出的物件數決定 ──
-    //   不切圖：整張當 background，用 background-position 取單格（一張圖九用，也不必存九份）。
-    //   貼紙 CSS 在存檔時就併進模板自己的 cssContent → 渲染端（三個入口）完全不用改。
-    const _STICKER_SPEC =
-        '\n\n【🐚 這次要順便設計一組世界貼紙】\n' +
-        '在 <ui_template> 之前，先輸出一個 <世界貼紙> 區塊，裡面是給生圖模型看的英文 Prompt。\n' +
-        '我們會照它畫成一張貼紙圖，再切好讓你在面板裡用：<i class="wsk wsk-N"></i>，' +
-        'N=1 是左上，依序由左到右、由上到下。大小用 CSS 變數 --wsk-size 調（預設 72px），' +
-        '例如 .deco{--wsk-size:120px}；.wsk 這些 class 我們會定義好，你不要自己寫它的樣式。\n' +
-        '★ 貼紙畫什麼是你自己決定的，所以你在寫面板時就知道每一張是什麼、該擺哪裡。\n' +
-        // 🚨這幾條是重點：模型的預設反應是把貼紙當成小圖示塞進標題或欄位前面，
-        //   縮到 20~40px 之後整張圖糊成一團，等於白生。它是「裝飾物」不是「符號」。
-        '★ 貼紙是「貼在面板上的裝飾物」，不是圖示、不是符號：\n' +
-        '　 嚴禁拿它當欄位前的小圖標、項目符號、按鈕圖示、狀態指示，或排成一整排圖示牆。\n' +
-        '　 該用的地方是：壓在外框邊角當角飾、斜貼在標題旁邊、疊在分隔帶或封條上、擺在大片留白處當落款、' +
-        '半露在面板邊緣像真的貼歪的貼紙。可以旋轉、可以壓到外框線上，就是不要縮成小圖。\n' +
-        '　 尺寸不要小於 64px；當主要裝飾時 100~140px 才看得清楚。整張面板用兩三張就夠，不必每一張都用上。\n' +
-        '　 一律不要遮住資料與操作區。\n' +
-        '★ 生圖可能會失敗；失敗時那幾個 <i> 就是空的，所以面板的排版不可以依賴貼紙撐開。\n\n' +
-        '貼紙的規則：\n' +
-        // 🚨原規格是寫死九張。改成讓它自己決定：這個世界真正拿得出手的代表物件有幾個就畫幾張，
-        //   湊數的貼紙只會變成看不懂的小圖；而且格數越少每一張的解析度越高（同一張圖切九格 vs 切四格）。
-        '1. 先決定這次要畫幾張貼紙，版面只能是 1x1、2x1、2x2、3x2 或 3x3（也就是 1、2、4、6、9 張）。\n' +
-        '　 依這個世界「真正有代表性、輪廓又好認」的物件數量來選，不要為了填滿版面硬湊；寧可四張精準，也不要九張湊數。\n' +
-        '　 決定後在輸出的第一行寫成 Grid: 欄數x列數，接著每個位置都必須明確指定一個不同主體，不得缺少、重複或自行替換。\n' +
-        '2. 主體從當前世界觀提取，例如代表性道具、食物、動植物、交通工具、徽記、魔法物件、角色隨身配件或場景元素；不得殘留上一世界的物品。\n' +
-        // 🚨逐行寫（Row 1/Row 2…）不可以壓成一行清單：生圖模型是靠「第幾行、行內哪個位置」理解版面的，
-        //   把三行併成一句 Cells 之後實測整張排版就散了——大小不一、位置亂跑、根本不成網格。
-        '2b. 版面要逐行描述：每一列各寫一行 Row N，行內依「由左到右」列出該列每一格的位置詞與主體。\n' +
-        '3. 每格只能有一個主要物件。允許物件不可分離的構造，但禁止物件組、文件堆、道具套裝或多件物品聚在同一格。\n' +
-        // 🚨真正進生圖模型的只有 <世界貼紙> 裡那段英文；中文規則它看不到。
-        //   所以「別畫背景」不能只寫在規則裡——物件描述本身一帶氛圍詞，模型就自己補場景。
-        //   實測 "boat with glowing particles" → 畫出整片夜景海面；"glowing moss" → 畫出發光底板。
-        '3b. 每格的物件描述**只寫物件本身**：材質、造型、顏色可以，但嚴禁寫 glowing、particles、aura、mist、sparkles、' +
-        'light rays、reflection、floating、in the sky、on the water 這類氛圍或環境詞——寫了模型就會替它補一整片場景或發光底板。\n' +
-        '3c. 每個物件在描述裡都要自帶 die-cut sticker 這個說法（例如 a brass lantern die-cut sticker），一格一個，不要省略。\n' +
-        '4. 預設不生成完整人物。只有使用者明確要求角色貼紙時，才可加入當前名單中的角色，並使用簡化 chibi 造型；不得添加名單外人物。\n' +
-        '5. 所有主體必須輪廓差異明顯，縮小至 48–96px 時仍可辨識。避免過細線條、複雜內部構造與微小零件。\n' +
-        '6. 所有貼紙使用同一套畫風、線條粗細、光影方式與色彩邏輯；不得有的寫實、有的扁平、有的變成 3D。\n' +
-        '7. 使用 flat 2D illustration、clean cel shading、simple rounded shapes 與 limited color palette。除非世界觀明確需要，禁止寫實材質與高光塑膠感。\n' +
-        '8. 每個物件外圍必須有沿著實際輪廓延伸的 thick white die-cut border；不得使用圓形底座、徽章底板、盤子、相框或 App Icon 容器。\n' +
-        '8b. 白色描邊要貼著物件自己的外形走。物件底下不可以再墊任何色塊、圓盤、光暈或漸層——貼紙背後只有那片純色背景。\n' +
-        '9. 每個主體直接浮在純色中灰背景上。格子只是排列位置，不得畫出可見分隔線。只有一張時同樣置中、四周留白。\n' +
-        '10. 所有主體彼此不接觸、不重疊、不跨格、不裁切；**每一張的佔格比例要接近**（不可以一張塞滿整格、另一張只有一半大），四周保留充足去背空間。\n' +
-        '10b. 每個物件最多佔自己格子的七成，四周留出明顯空白，物件絕不碰到格線——寧可畫小一點也不要撐滿。\n' +
-        '11. 貼紙內禁止文字、字母、數字、Logo、水印、條碼與偽文字。需要標籤的位置保持空白或改成純色圖形。\n' +
-        '12. 不生成完整背景、桌面、房間、風景或情境插畫。畫面只能包含那幾張獨立貼紙與純色背景。\n' +
-        '13. 未指定風格時，依當前世界觀選擇最合適的可愛插畫風格；清新校園題材使用 soft pastel campus stationery style。\n' +
-        '14. 鏡頭固定為正面或輕微俯視的產品圖角度，不使用強透視，不讓物件變形。\n' +
-        '15. <世界貼紙> 區塊裡只能有英文 Prompt，不得附加中文、解釋或建議；區塊結束後緊接著照原本的規格輸出 <ui_template>。\n\n' +
-        '貼紙區塊的格式：\n\n' +
-        '<世界貼紙>\n' +
-        'Grid: [欄數]x[列數]\n\n' +
-        'Style: [unified illustration style], [current world aesthetic], [limited color palette], flat 2D illustration, clean cel shading, bold readable silhouettes, consistent line weight,\n\n' +
-        'Layout: a sticker sheet containing exactly [張數] separate die-cut stickers arranged in [列數] rows and [欄數] columns, equal spacing, equal cell size, solid neutral medium-gray background,\n\n' +
-        // 逐行寫，一列一行 Row N；欄數決定行內要寫幾格（左/中/右）。這是原本就驗證過有效的寫法，不要再壓成一行。
-        'Row 1: [位置] [object] die-cut sticker, [位置] [object] die-cut sticker, …（這一列由左到右的每一格）\n\n' +
-        'Row 2: …（有幾列就寫幾行 Row，只有一列就只寫 Row 1）\n\n' +
-        'Rendering: every sticker is one isolated object cut out on the flat background, centered and fully visible, comparable scale, each object fills at most 70% of its own cell with clear empty margin on all sides and never touches the cell boundary, minimal internal details, thick uniform white die-cut outline following the exact object silhouette, no cast shadow, no overlap, no cropped objects, no duplicate objects,\n\n' +
-        // 排除詞要把「會長出背景」的東西一起關掉：發光、粒子、光束、倒影、天空、水面、場景插畫
-        'Exclusions: no text, no letters, no numbers, no logo, no watermark, no fake writing, no object clusters, no visible grid lines, no circular backing, no badge base, no plate, no frame, no icon container, no background scene, no scenery, no landscape, no sky, no water, no glow, no glowing aura, no particles, no sparkles, no light rays, no lens flare, no reflections, no vignette, no gradient backdrop, no photorealism, no glossy 3D render,\n' +
-        '</世界貼紙>';
-    // 從 AI 產的 prompt 裡讀出版面與每一格畫什麼（不然煉丹那支只能亂放貼紙）
-    //   版面允許 1/2/4/6/9 張：湊數的貼紙沒有用，而且格數越少每張的解析度越高。
-    const _STICKER_GRIDS = { '1x1': [1, 1], '2x1': [2, 1], '1x2': [1, 2], '2x2': [2, 2], '3x2': [3, 2], '2x3': [2, 3], '3x3': [3, 3] };
-    function _parseSticker(prompt) {
-        const body = String(prompt || '');
-        const gm = body.match(/Grid:\s*(\d)\s*[x×]\s*(\d)/i);
-        let cols = gm ? Number(gm[1]) : 3, rows = gm ? Number(gm[2]) : 3;
-        if (!_STICKER_GRIDS[cols + 'x' + rows]) { cols = 3; rows = 3; }
-        // 逐行 Row N（現行格式）；舊的一行式 Cells 也留著相容
-        const rowLines = [...body.matchAll(/^[ \t]*Row\s*\d+\s*:\s*([^\n]+)/gim)].map(m => m[1]);
-        const cellsLine = rowLines.length ? rowLines.join(',') : ((body.match(/Cells:\s*([^\n]+)/i) || [])[1] || '');
-        let names = [];
-        if (cellsLine) {
-            names = cellsLine.split(',').map(s => s
-                .replace(/[\[\]]/g, '')
-                // 去掉開頭的位置詞（top-left / middle-right / center / upper left…），留下物件本身
-                .replace(/^\s*(?:top|bottom|middle|upper|lower|left|right|center|centre)(?:[\s-]+(?:left|right|center|centre))?\s+/i, '')
-                .trim()).filter(Boolean);
-        }
-        const need = cols * rows;
-        // 格數跟實際寫出來的數量對不上：以實際的為準往回推版面，免得 CSS 切在半張貼紙上
-        if (names.length !== need) {
-            const fit = Object.entries(_STICKER_GRIDS).find(([, g]) => g[0] * g[1] === names.length);
-            if (fit) { cols = fit[1][0]; rows = fit[1][1]; }
-            else return null;   // 連推都推不出來就別放貼紙，畫面切壞比沒有更糟
-        }
-        return { cols, rows, names };
-    }
-    // 貼紙的生圖接口與預設包：照裝扮室那條（來源＋預設包各自選、底詞來自包）。
-    //   🚨不可以走背景桶 generateBackgroundAsync：那會套上 VN 背景的底詞，貼紙會被拉成場景畫，
-    //     而且使用者完全沒得選風格。生圖一律「使用者選的接口＋使用者選的預設包」。
-    const STK_CFG = 'avs_sticker_gen_v1';
-    function _imgMgr() { return win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER || null; }
-    function _stkCfg() {
-        try { const o = JSON.parse(localStorage.getItem(STK_CFG) || '{}'); return (o && typeof o === 'object') ? o : {}; }
-        catch (e) { return {}; }
-    }
-    function _stkSave(patch) {
-        win.AUI.lsSet(STK_CFG, JSON.stringify(Object.assign(_stkCfg(), patch)), '貼紙生圖的設定');
-    }
-    function _stkPresets(src) {
-        const LD = win.LobbyDress || window.LobbyDress;
-        if (LD && typeof LD.listPresets === 'function') return LD.listPresets(src) || [];   // 大廳已經有一份取法，別再抄
-        const M = _imgMgr();
-        if (!M || !M.config) return [];
-        return src === 'novelai' ? ((M.config.novelai && M.config.novelai.naiPresets) || [])
-                                 : ((M.config.comfyuiDirect && M.config.comfyuiDirect.presets) || []);
-    }
-    function _stkPresetKey(p) {
-        const LD = win.LobbyDress || window.LobbyDress;
-        if (LD && typeof LD.presetKeyOf === 'function') return LD.presetKeyOf(p);
-        return (p && (p.id || p.name)) || '';
-    }
-    // 壓圖：長邊縮到 maxSide、轉 WebP（有 alpha 又比 PNG 小一個量級）。壓不動就回原圖讓上層擋。
-    // ✂️ 去背：從畫布四邊往內 flood fill，只清「連得到邊緣」的背景色。
-    //   🚨不靠大廳的 pixelify：那支掛在 LobbyStage 上，而煉丹跑在手機 App 裡，
-    //     win（window.parent）不一定拿得到它 —— 拿不到就整張沒去背，貼紙帶著灰方塊貼在面板上。
-    //   用 flood fill 而不是「整張掃同色」：貼紙內部若有跟背景同色的區域不會被打洞，
-    //   而且白色 die-cut 邊會自然擋住填充，邊界剛好落在描邊外緣。
-    async function _stkCutout(dataUrl) {
-        try {
-            const img = await new Promise((res, rej) => {
-                const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl;
-            });
-            const W = img.naturalWidth, H = img.naturalHeight;
-            if (!W || !H) return dataUrl;
-            const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-            const ctx = cv.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(img, 0, 0);
-            const im = ctx.getImageData(0, 0, W, H), d = im.data;
-            const at = (x, y) => (y * W + x) * 4;
-            const cor = [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]].map(([x, y]) => at(x, y));
-            if (cor.every(i => d[i + 3] < 16)) return dataUrl;   // 已經是透明背景，不用再做
-            let r = 0, g = 0, b = 0;
-            cor.forEach(i => { r += d[i]; g += d[i + 1]; b += d[i + 2]; });
-            r /= 4; g /= 4; b /= 4;
-            const TOL = 72;   // 顏色距離容差（三通道差值相加）
-            const seen = new Uint8Array(W * H);
-            // 🚨用 scanline 不要用四鄰逐點推：逐點推每個像素會塞四個座標進 stack，
-            //   九十萬像素的圖直接把 stack 撐到幾百萬筆、整個卡住。scanline 一次吃掉一整段，種子少一個數量級。
-            const ok = (p) => {
-                const i = p * 4;
-                if (d[i + 3] < 16) return true;   // 已經透明的也算通得過
-                return Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b) <= TOL;
-            };
-            const stack = [];   // 存 packed index = y*W + x
-            for (let x = 0; x < W; x++) { stack.push(x, (H - 1) * W + x); }
-            for (let y = 0; y < H; y++) { stack.push(y * W, y * W + W - 1); }
-            let cleared = 0;
-            while (stack.length) {
-                const p0 = stack.pop();
-                if (seen[p0] || !ok(p0)) continue;
-                const y = (p0 / W) | 0, rowStart = y * W;
-                let xl = p0 - rowStart, xr = xl;
-                while (xl > 0 && !seen[rowStart + xl - 1] && ok(rowStart + xl - 1)) xl--;
-                while (xr < W - 1 && !seen[rowStart + xr + 1] && ok(rowStart + xr + 1)) xr++;
-                for (let x = xl; x <= xr; x++) {
-                    const p = rowStart + x;
-                    seen[p] = 1;
-                    if (d[p * 4 + 3] >= 16) { d[p * 4 + 3] = 0; cleared++; }
-                }
-                for (const ny of [y - 1, y + 1]) {
-                    if (ny < 0 || ny >= H) continue;
-                    const nRow = ny * W;
-                    for (let x = xl; x <= xr; x++) {
-                        const p = nRow + x;
-                        if (!seen[p] && ok(p)) stack.push(p);
-                    }
-                }
-            }
-            if (!cleared) { console.warn('[AVS 貼紙] 去背沒清掉任何像素，維持原圖'); return dataUrl; }
-            ctx.putImageData(im, 0, 0);
-            console.log('[AVS 貼紙] 去背清掉 ' + Math.round(cleared / (W * H) * 100) + '% 的畫面');
-            const webp = cv.toDataURL('image/webp', 0.9);
-            return (webp.indexOf('data:image/webp') === 0) ? webp : cv.toDataURL('image/png');
-        } catch (e) { console.warn('[AVS 貼紙] 去背失敗，用原圖', e); return dataUrl; }
-    }
-    const STK_PER_CELL = 288;           // 每格保留的像素：當裝飾可以放到 140px，高解析螢幕要兩倍
-    const STK_MAX_CHARS = 320 * 1024;   // 壓完還超過這個字數就不要了（面板樣式表不該有這種東西）
-    async function _stkShrink(dataUrl, maxSide) {
-        try {
-            const img = await new Promise((res, rej) => {
-                const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl;
-            });
-            const w = img.naturalWidth || 1, h = img.naturalHeight || 1;
-            const k = Math.min(1, (maxSide || 512) / Math.max(w, h));
-            const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
-            const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-            cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
-            const webp = cv.toDataURL('image/webp', 0.82);
-            const out = (webp.indexOf('data:image/webp') === 0) ? webp : cv.toDataURL('image/png');
-            console.log('[AVS 貼紙] 壓圖 ' + w + '×' + h + ' → ' + cw + '×' + ch +
-                '，' + Math.round(dataUrl.length / 1024) + 'KB → ' + Math.round(out.length / 1024) + 'KB');
-            return out;
-        } catch (e) { console.warn('[AVS 貼紙] 壓圖失敗', e); return dataUrl; }
-    }
-    // 真正去生那張圖：ComfyUI 走預設包（尺寸用我們算的，蓋掉包裡的）；NAI 走快照→套包→生成→finally 還原
-    async function _stkRender(prompt, src, preset, w, h) {
-        const M = _imgMgr();
-        if (!M) throw new Error('生圖引擎還沒載入');
-        let url = '';
-        if (src === 'novelai') {
-            const nai = M.config.novelai || (M.config.novelai = {});
-            const KEYS = ['charBasePrompt', 'charNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset'];
-            const snap = {}; KEYS.forEach(k => { snap[k] = nai[k]; });
-            KEYS.forEach(k => { if (preset[k] !== undefined) nai[k] = preset[k]; });
-            try { url = await M.generate(prompt, 'char', { provider: 'novelai', width: w, height: h }); }
-            finally { KEYS.forEach(k => { nai[k] = snap[k]; }); }   // transient 鐵律：借用完一定還原
-        } else {
-            // packSize 會讓它用「包裡的 width/height」→ 把包複製一份、尺寸換成貼紙要的比例
-            url = await M.previewComfyPreset(Object.assign({}, preset, { width: w, height: h }), prompt, { packSize: true });
-        }
-        if (!url) throw new Error('接口沒回圖（檢查連線與預設包）');
-        // 🚨🚨圖一定要壓過才准往下走：這張圖最後會變成 dataURL 寫進面板的樣式，
-        //   而狀態面板每次訊息更新都會重新解析一次樣式表 —— 實測一張沒壓的去背 PNG ＝ 1.39M 字的 CSS，
-        //   酒館打開狀態面板就整個卡死到要去工作管理員砍掉。
-        //   貼紙顯示大小才 44px（高解析螢幕算兩倍也就 88px），512 綽綽有餘。
-        if (/^(blob:|https?:)/i.test(String(url))) {   // blob 重載就失效，一律先轉成 dataURL
-            try {
-                const b = await (await fetch(url)).blob();
-                url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.onerror = () => r(''); fr.readAsDataURL(b); });
-            } catch (e) {}
-        }
-        if (!url) throw new Error('圖拿到了但轉不成可存的格式');
-        url = await _stkCutout(url);   // 去背：中灰底清掉，只留貼紙本體與白色描邊
-        // 縮圖上限跟著格數走：生圖是每格 384，保留每格 288 給高解析螢幕用（一格的圖就是 288）
-        url = await _stkShrink(url, Math.round(Math.max(w, h) * (STK_PER_CELL / 384)));
-        // 壓完還是太大就整張不要：寧可沒貼紙，也不要再把酒館搞死一次
-        if (url.length > STK_MAX_CHARS) {
-            throw new Error('貼紙圖壓完還有 ' + Math.round(url.length / 1024) + 'KB，太大了，這次不放貼紙');
-        }
-        return url;
-    }
-    // 從煉丹那一次的回覆裡把貼紙區塊挑出來生圖。
-    //   🚨貼紙與面板是同一次呼叫產出的：貼紙畫什麼是設計面板的那個 AI 自己決定的，
-    //     它當然知道哪一張要放哪裡——另外開一次呼叫去問「這個世界有什麼東西」是白燒一次模型。
-    async function _stickerFromReply(full, log, src, preset) {
-        if (!_imgMgr() || !preset) return null;
-        const m = String(full || '').match(/<世界貼紙>([\s\S]*?)<\/世界貼紙>/);
-        if (!m) { console.warn('[AVS 貼紙] 這次回覆裡沒有貼紙區塊'); return null; }
-        const imgPrompt = m[1].trim();
-        if (!imgPrompt || imgPrompt.length < 40) return null;
-        const info = _parseSticker(imgPrompt);
-        if (!info) { console.warn('[AVS 貼紙] 版面讀不出來，這次不放貼紙'); return null; }
-        if (log) log.innerHTML = '正在畫 ' + (info.cols * info.rows) + ' 張貼紙…';
-        let url = '';
-        // 尺寸跟著版面走：每格固定 384px，格子才不會被拉扁（一張圖切幾格由 AI 決定）
-        try { url = await _stkRender(imgPrompt, src, preset, info.cols * 384, info.rows * 384); }
-        catch (e) { console.warn('[AVS 貼紙] 生圖失敗', e && e.message); return null; }
-        if (!url) return null;
-        // 首選:連通域重排(物件越界也切得乾淨);失敗或超預算才退回逐格偵測
-        let boxes = null;
-        const rp = await _stkRepack(url, info.cols, info.rows);
-        if (rp && rp.url && rp.url.length <= STK_MAX_CHARS) { url = rp.url; boxes = rp.boxes; }
-        else boxes = await _stkBoxes(url, info.cols, info.rows);
-        return { url, cols: info.cols, rows: info.rows, names: info.names, boxes };
-    }
-    // 🔍 逐格找出「這張貼紙實際佔的範圍」：純 canvas，手機端一樣跑得動，而且只在生成當下算一次。
-    //   為什麼要偵測：生圖那端就算照網格畫，物件還是會偏移、撐邊、大小不一 —— 按格子硬切一定會把隔壁的角切進來。
-    //   去背過的圖看 alpha；沒去背的用四角像素當背景色比對。
-    //   取到的框會擴成正方形（容器是正方形，直接套長方形框會把船壓扁），再夾回格子內。
-    // 🧩 連通域重排：治「物件越界害切格切到隔壁」的根。
-    //   逐格 bbox 掃描（_stkBoxes）遇到越界物件必壞：自己伸出格外的部分被排除、鄰居伸進來的碎片被算進去。
-    //   這裡改成:去背後把「像素連通的塊」全找出來 → 依面積重心歸戶到格子 → 整張圖重新排版成
-    //   乾淨等距網格（每件置中、最多佔格 86%）。重排後按格硬切永遠精準，鄰居物理上進不來。
-    //   flood fill 一樣走 scanline（四鄰逐點推會把 stack 撐爆，_stkCutout 的老坑）。
-    async function _stkRepack(dataUrl, cols, rows) {
-        try {
-            const img = await new Promise((res, rej) => {
-                const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl;
-            });
-            const W = img.naturalWidth, H = img.naturalHeight;
-            if (!W || !H) return null;
-            const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-            const ctx = cv.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(img, 0, 0);
-            const idata = ctx.getImageData(0, 0, W, H);
-            const d = idata.data;
-            const solid = (x, y) => d[(y * W + x) * 4 + 3] >= 16;
-
-            // scanline 連通域標記
-            const labels = new Int32Array(W * H);
-            const blobs = [];   // {minX,minY,maxX,maxY,area,sx,sy}
-            const stack = [];
-            for (let sy = 0; sy < H; sy++) {
-                for (let sx = 0; sx < W; sx++) {
-                    if (!solid(sx, sy) || labels[sy * W + sx]) continue;
-                    const id = blobs.length + 1;
-                    const b = { minX: sx, minY: sy, maxX: sx, maxY: sy, area: 0, sx: 0, sy: 0 };
-                    stack.length = 0; stack.push([sx, sy]);
-                    while (stack.length) {
-                        const [px, py] = stack.pop();
-                        if (labels[py * W + px] || !solid(px, py)) continue;
-                        let x0 = px; while (x0 > 0 && !labels[py * W + x0 - 1] && solid(x0 - 1, py)) x0--;
-                        let x1 = px; while (x1 < W - 1 && !labels[py * W + x1 + 1] && solid(x1 + 1, py)) x1++;
-                        for (let x = x0; x <= x1; x++) {
-                            labels[py * W + x] = id;
-                            b.area++; b.sx += x; b.sy += py;
-                            if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x;
-                            if (py < b.minY) b.minY = py; if (py > b.maxY) b.maxY = py;
-                        }
-                        for (const ny of [py - 1, py + 1]) {
-                            if (ny < 0 || ny >= H) continue;
-                            for (let x = x0; x <= x1; x++) {
-                                if (!labels[ny * W + x] && solid(x, ny)) { stack.push([x, ny]); while (x <= x1 && solid(x, ny) && !labels[ny * W + x]) x++; }
-                            }
-                        }
-                    }
-                    blobs.push(b);
-                }
-            }
-            const cw = W / cols, ch = H / rows;
-            const minArea = Math.max(120, cw * ch * 0.002);   // 雜訊塊丟掉(小於格子 0.2%)
-            // 依「面積重心」歸戶格子
-            const cellBlobs = Array.from({ length: cols * rows }, () => []);
-            blobs.forEach((b, bi) => {
-                if (b.area < minArea) return;
-                const cx = b.sx / b.area, cy = b.sy / b.area;
-                const c = Math.min(cols - 1, Math.max(0, Math.floor(cx / cw)));
-                const r = Math.min(rows - 1, Math.max(0, Math.floor(cy / ch)));
-                cellBlobs[r * cols + c].push(bi + 1);
-            });
-            const used = cellBlobs.filter(a => a.length).length;
-            if (!used) return null;
-
-            // 重新排版:每格 STK_PER_CELL,物件(該格所有連通塊的聯集)置中、最多佔 86%
-            const S = STK_PER_CELL;
-            const out = document.createElement('canvas'); out.width = cols * S; out.height = rows * S;
-            const octx = out.getContext('2d');
-            const idSetArr = cellBlobs.map(a => new Set(a));
-            for (let i = 0; i < cols * rows; i++) {
-                const ids = idSetArr[i];
-                if (!ids.size) continue;
-                let mnX = W, mnY = H, mxX = 0, mxY = 0;
-                cellBlobs[i].forEach(bid => {
-                    const b = blobs[bid - 1];
-                    if (b.minX < mnX) mnX = b.minX; if (b.maxX > mxX) mxX = b.maxX;
-                    if (b.minY < mnY) mnY = b.minY; if (b.maxY > mxY) mxY = b.maxY;
-                });
-                const bw = mxX - mnX + 1, bh = mxY - mnY + 1;
-                // 只搬「屬於這格的連通塊」的像素:聯集 bbox 裡混進來的鄰居像素全部歸零
-                const t = document.createElement('canvas'); t.width = bw; t.height = bh;
-                const tctx = t.getContext('2d');
-                const td = tctx.createImageData(bw, bh);
-                for (let y = 0; y < bh; y++) {
-                    const rowOff = (mnY + y) * W;
-                    for (let x = 0; x < bw; x++) {
-                        const lid = labels[rowOff + mnX + x];
-                        if (!lid || !ids.has(lid)) continue;
-                        const si = (rowOff + mnX + x) * 4, ti = (y * bw + x) * 4;
-                        td.data[ti] = d[si]; td.data[ti + 1] = d[si + 1]; td.data[ti + 2] = d[si + 2]; td.data[ti + 3] = d[si + 3];
-                    }
-                }
-                tctx.putImageData(td, 0, 0);
-                let k = Math.min((S * 0.86) / bw, (S * 0.86) / bh);
-                if (k > 1.75) k = 1.75;   // 小物件別放大到糊
-                const dw = bw * k, dh = bh * k;
-                const c = i % cols, r = Math.floor(i / cols);
-                octx.drawImage(t, c * S + (S - dw) / 2, r * S + (S - dh) / 2, dw, dh);
-            }
-            let outUrl = out.toDataURL('image/webp', 0.82);
-            if (outUrl.indexOf('data:image/webp') !== 0) outUrl = out.toDataURL('image/png');
-            // 重排後就是完美等距網格 → 直接按格切
-            const boxes = [];
-            for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-                boxes.push(idSetArr[r * cols + c].size ? { x: c / cols, y: r / rows, w: 1 / cols, h: 1 / rows } : null);
-            }
-            console.log('[AVS 貼紙] 連通域重排:' + blobs.length + ' 塊 → ' + used + '/' + (cols * rows) + ' 格');
-            return { url: outUrl, boxes };
-        } catch (e) { console.warn('[AVS 貼紙] 連通域重排失敗,退回逐格偵測', e); return null; }
-    }
-
-    async function _stkBoxes(dataUrl, cols, rows) {
-        try {
-            const img = await new Promise((res, rej) => {
-                const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl;
-            });
-            const W = img.naturalWidth, H = img.naturalHeight;
-            if (!W || !H) return null;
-            const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-            const ctx = cv.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(img, 0, 0);
-            const d = ctx.getImageData(0, 0, W, H).data;
-            const at = (x, y) => (y * W + x) * 4;
-            const corners = [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]]
-                .map(([x, y]) => at(x, y)).filter(i => d[i + 3] >= 16);
-            const bg = corners.length ? [d[corners[0]], d[corners[0] + 1], d[corners[0] + 2]] : null;
-            const isBg = (i) => {
-                if (d[i + 3] < 16) return true;
-                if (!bg) return false;
-                return Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 60;
-            };
-            const cw = W / cols, ch = H / rows;
-            const boxes = [];
-            for (let r = 0; r < rows; r++) {
-                for (let c = 0; c < cols; c++) {
-                    const x0 = Math.floor(c * cw), x1 = Math.min(W, Math.floor((c + 1) * cw));
-                    const y0 = Math.floor(r * ch), y1 = Math.min(H, Math.floor((r + 1) * ch));
-                    let minX = x1, minY = y1, maxX = x0, maxY = y0, n = 0;
-                    for (let y = y0; y < y1; y++) {
-                        for (let x = x0; x < x1; x++) {
-                            if (isBg(at(x, y))) continue;
-                            n++;
-                            if (x < minX) minX = x; if (x > maxX) maxX = x;
-                            if (y < minY) minY = y; if (y > maxY) maxY = y;
-                        }
-                    }
-                    if (n < 60 || maxX <= minX || maxY <= minY) { boxes.push(null); continue; }
-                    const pad = Math.max(maxX - minX, maxY - minY) * 0.05;   // 白色描邊也算它的一部分，別切太緊
-                    let side = Math.min(Math.max(maxX - minX, maxY - minY) + pad * 2, x1 - x0, y1 - y0);
-                    let cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-                    cx = Math.min(Math.max(cx, x0 + side / 2), x1 - side / 2);   // 夾回自己的格子裡，絕不越界
-                    cy = Math.min(Math.max(cy, y0 + side / 2), y1 - side / 2);
-                    boxes.push({ x: (cx - side / 2) / W, y: (cy - side / 2) / H, w: side / W, h: side / H });
-                }
-            }
-            const hit = boxes.filter(Boolean).length;
-            console.log('[AVS 貼紙] 邊界偵測：' + hit + '/' + (cols * rows) + ' 格找到主體');
-            return hit ? boxes : null;
-        } catch (e) { console.warn('[AVS 貼紙] 邊界偵測失敗，退回按格子切', e); return null; }
-    }
-    // 貼紙的 CSS：整張圖當背景，用 background-position 取單格（不切圖，一張圖幾格都行）。
-    //   🚨每格只取中間 INSET 的範圍，不切滿整格：生圖那端就算照著網格畫，物件也常常撐到格線邊上，
-    //     切滿整格會把隔壁那張的一角一起切進來。往內縮一點，寧可切掉自己的邊緣留白。
-    //   數學：背景放大成 (欄數/INSET)×100%，要讓第 i 格的中心落在容器中心，
-    //     位移百分比 p = (0.5 − t·k) / (1 − k)，其中 k = 欄數/INSET、t = (i+0.5)/欄數。
-    const STK_INSET = 0.86;   // 偵測失敗時的退路：按格子切但往內縮，寧可切掉自己的留白也不要切到隔壁
-    function _stickerCss(url, cols, rows, boxes) {
-        cols = cols || 3; rows = rows || 3;
-        const fmt = v => Number(v).toFixed(2).replace(/\.?0+$/, '');
-        const insetAt = (i, n) => {
-            const k = n / STK_INSET, t = (i + 0.5) / n;
-            return (k === 1) ? 50 : ((0.5 - t * k) / (1 - k)) * 100;
-        };
-        const rules = [];
-        for (let i = 0; i < cols * rows; i++) {
-            const b = boxes && boxes[i];
-            let rule;
-            if (b) {
-                // 讓這張貼紙的實際範圍剛好填滿容器：放大倍率＝1/範圍大小，位移＝範圍起點 ÷ (1−範圍大小)
-                rule = 'background-size:' + fmt(100 / b.w) + '% ' + fmt(100 / b.h) + '%;background-position:' +
-                    fmt(b.w < 1 ? (b.x / (1 - b.w)) * 100 : 0) + '% ' +
-                    fmt(b.h < 1 ? (b.y / (1 - b.h)) * 100 : 0) + '%;';
-            } else {
-                rule = 'background-position:' + fmt(insetAt(i % cols, cols)) + '% ' +
-                    fmt(insetAt(Math.floor(i / cols), rows)) + '%;';
-            }
-            rules.push('.custom-status-panel .wsk-' + (i + 1) + '{' + rule + '}');
-        }
-        return '\n/* 🐚 世界貼紙（' + cols + '×' + rows + '）：' +
-            (boxes ? '每張都照實際偵測到的邊界取，不會切到隔壁' : '偵測失敗，退回按格子往內縮 ' + Math.round(STK_INSET * 100) + '%') + ' */\n' +
-            '.custom-status-panel .wsk{display:inline-block;vertical-align:middle;flex:none;' +
-            'width:var(--wsk-size,72px);height:var(--wsk-size,72px);' +
-            'background-image:url("' + url + '");background-repeat:no-repeat;background-size:' +
-            fmt(cols / STK_INSET * 100) + '% ' + fmt(rows / STK_INSET * 100) + '%;}\n' + rules.join('\n') + '\n';
-    }
-
-    function _wskSay(m, ok) {
-        try { if (AUI.toastr) return ok ? AUI.toastr.success(m) : AUI.toastr.info(m); } catch (e) {}
-        try { AUI.alert(m); } catch (e) {}
-    }
-    // ── 🐚 貼紙微調：拖位置、調大小、轉角度，存回這張面板 ──
-    //   AI 放不準是常態（會壓到資料、會縮成小圖），所以留一個手動的最後一哩。
-    //   調整值寫成 [data-wsk-i="N"] 的規則，夾在標記之間，重調時整段換掉、不會越疊越多。
-    const WSK_MARK_A = '/* WSK-TUNE-START */', WSK_MARK_B = '/* WSK-TUNE-END */';
-    function _wskStripTune(css) {
-        const s = String(css || ''), a = s.indexOf(WSK_MARK_A), b = s.indexOf(WSK_MARK_B);
-        return (a >= 0 && b > a) ? (s.slice(0, a) + s.slice(b + WSK_MARK_B.length)).trim() : s;
-    }
-    function _wskReadTune(css) {
-        const out = {};
-        const s = String(css || '');
-        const a = s.indexOf(WSK_MARK_A), b = s.indexOf(WSK_MARK_B);
-        if (a < 0 || b <= a) return out;
-        for (const m of s.slice(a, b).matchAll(/\[data-wsk-i="(\d+)"\]\{([^}]*)\}/g)) {
-            const g = (re) => { const x = m[2].match(re); return x ? parseFloat(x[1]) : null; };
-            out[m[1]] = { x: g(/left:\s*(-?[\d.]+)%/), y: g(/top:\s*(-?[\d.]+)%/), s: g(/--wsk-size:\s*([\d.]+)px/), r: g(/rotate\((-?[\d.]+)deg\)/) };
-        }
-        return out;
-    }
-    function _wskBuildTune(tune) {
-        const keys = Object.keys(tune).filter(k => tune[k]);
-        if (!keys.length) return '';
-        // 絕對定位要有參考點；貼紙是裝飾，一律不吃點擊，免得蓋住底下的東西
-        let css = '\n' + WSK_MARK_A + '\n.custom-status-panel{position:relative;}\n' +
-            '.custom-status-panel .wsk[data-wsk-i]{pointer-events:none;}\n';
-        keys.forEach(k => {
-            const t = tune[k];
-            const bits = [];
-            if (t.x != null && t.y != null) bits.push('position:absolute', 'left:' + t.x.toFixed(2) + '%', 'top:' + t.y.toFixed(2) + '%', 'z-index:4');
-            if (t.s != null) bits.push('--wsk-size:' + Math.round(t.s) + 'px');
-            if (t.r) bits.push('transform:rotate(' + t.r.toFixed(1) + 'deg)');
-            if (bits.length) css += '.custom-status-panel .wsk[data-wsk-i="' + k + '"]{' + bits.join(';') + ';}\n';
-        });
-        return css + WSK_MARK_B + '\n';
-    }
-    // 模板裡的每個貼紙標上編號（迴圈裡的那顆會被複製成很多實例，它們共用同一個編號＝一起調，這是對的）
-    function _wskIndexHtml(html) {
-        try {
-            const doc = new DOMParser().parseFromString('<div id="wskroot">' + String(html || '') + '</div>', 'text/html');
-            const root = doc.getElementById('wskroot');
-            const list = root.querySelectorAll('.wsk');
-            if (!list.length) return null;
-            list.forEach((el, i) => el.setAttribute('data-wsk-i', String(i)));
-            return { html: root.innerHTML, count: list.length };
-        } catch (e) { return null; }
-    }
-
-    // 微調視窗：在真的面板上拖貼紙。座標一律換算成百分比，所以預覽縮放多少都不影響結果。
-    async function _openStickerTuner(container, tpl, pack) {
-        const idx = _wskIndexHtml(tpl.htmlContent);
-        if (!idx) { _wskSay('這張面板裡沒有貼紙'); return; }
-        if (idx.html !== tpl.htmlContent) { tpl.htmlContent = idx.html; try { await win.OS_DB.saveUITemplate(tpl); } catch (e) {} }
-        const tune = _wskReadTune(tpl.cssContent);
-        const doc = container.ownerDocument || document;
-        container.querySelector('.wsk-tuner')?.remove();
-        const back = doc.createElement('div');
-        back.className = 'wsk-tuner';
-        back.innerHTML =
-            '<div class="wsk-tuner-win">' +
-              '<div class="wsk-tuner-bar"><strong><i class="fa-solid fa-shapes"></i> 調整貼紙</strong>' +
-                '<span class="wsk-tuner-hint">拖曳搬位置，選中後用下面兩條調大小與角度</span>' +
-                '<button class="wsk-tuner-x">✕</button></div>' +
-              '<div class="wsk-stage-wrap"><div class="wsk-stage"></div></div>' +
-              '<div class="wsk-tuner-ctl">' +
-                '<div class="wsk-ctl-none">點一下面板上的貼紙來選它</div>' +
-                '<div class="wsk-ctl-on">' +
-                  '<label>大小 <input type="range" class="wsk-size" min="32" max="220" step="2"><b class="wsk-size-v"></b></label>' +
-                  '<label>角度 <input type="range" class="wsk-rot" min="-45" max="45" step="1"><b class="wsk-rot-v"></b></label>' +
-                  '<button class="avs-btn avs-btn-outline wsk-reset">還原這張</button>' +
-                '</div>' +
-              '</div>' +
-              '<div class="wsk-tuner-foot">' +
-                '<button class="avs-btn avs-btn-outline wsk-cancel">取消</button>' +
-                '<button class="avs-btn avs-btn-primary wsk-save">存起來</button>' +
-              '</div>' +
-            '</div>';
-        container.appendChild(back);
-
-        // 用跟卡片預覽同一套 scope 做法，避免面板的 CSS 外洩到工坊介面
-        const scopeId = 'wsk-stage-' + tpl.id;
-        const stage = back.querySelector('.wsk-stage');
-        stage.id = scopeId;
-        const scoped = String(tpl.cssContent || '').replace(/([^{}@][^{}]*)\{/g, (m, sel) =>
-            sel.trim().split(',').map(s => '#' + scopeId + ' ' + s.trim()).join(', ') + ' {');
-        const state = win._AVS_ENGINE?.read?.() || {};
-        const fmt = win.OS_AVS_ADAPTER?.formatVarValue || (v => String(v ?? ''));
-        const _avCore2 = (win.VN_PLAYER || win.VN_Core) || {};
-        const avMem = Object.assign({}, _avCore2._avatarMemCache || {}, _avCore2._faceMemCache || {});   // 三合一生成的自拍頭像蓋過全身立繪
-        stage.innerHTML = '<style>' + _avsStyle(scoped) + '</style>' +
-            _avsSafe(_avsRenderTemplate(tpl.htmlContent || '', state, pack.variables || [], fmt, avMem));   // 面板是 AI 寫的：版面、貼紙的 data-wsk-i 都留著，會跑的拿掉
-
-        const root = stage.querySelector('.custom-status-panel') || stage.firstElementChild;
-        if (root) root.style.position = 'relative';
-        const stickers = [...stage.querySelectorAll('.wsk[data-wsk-i]')];
-        if (!stickers.length) { _wskSay('預覽裡看不到貼紙'); back.remove(); return; }
-
-        let cur = null;   // 目前選中的那顆
-        const rectOf = () => (root || stage).getBoundingClientRect();
-        // 還沒調過的貼紙：把它現在的位置換算成百分比當起點，之後就都是絕對定位
-        const ensure = (el) => {
-            const i = el.dataset.wskI;
-            if (!tune[i]) tune[i] = { x: null, y: null, s: null, r: null };
-            if (tune[i].x == null) {
-                const r = rectOf(), b = el.getBoundingClientRect();
-                tune[i].x = ((b.left - r.left) / r.width) * 100;
-                tune[i].y = ((b.top - r.top) / r.height) * 100;
-            }
-            if (tune[i].s == null) tune[i].s = Math.round(el.getBoundingClientRect().width) || 72;
-            if (tune[i].r == null) tune[i].r = 0;
-            return tune[i];
-        };
-        const paint = (el) => {
-            const t = tune[el.dataset.wskI];
-            if (!t) return;
-            el.style.position = 'absolute';
-            el.style.left = t.x.toFixed(2) + '%';
-            el.style.top = t.y.toFixed(2) + '%';
-            el.style.setProperty('--wsk-size', Math.round(t.s) + 'px');
-            el.style.transform = t.r ? 'rotate(' + t.r + 'deg)' : '';
-            el.style.zIndex = '4';
-        };
-        const ctlOn = back.querySelector('.wsk-ctl-on'), ctlNone = back.querySelector('.wsk-ctl-none');
-        const sizeEl = back.querySelector('.wsk-size'), rotEl = back.querySelector('.wsk-rot');
-        const sizeV = back.querySelector('.wsk-size-v'), rotV = back.querySelector('.wsk-rot-v');
-        const select = (el) => {
-            stickers.forEach(s => s.classList.remove('wsk-sel'));
-            cur = el;
-            if (!el) { ctlOn.style.display = 'none'; ctlNone.style.display = ''; return; }
-            el.classList.add('wsk-sel');
-            const t = ensure(el);
-            ctlOn.style.display = 'flex'; ctlNone.style.display = 'none';
-            sizeEl.value = Math.round(t.s); sizeV.textContent = Math.round(t.s) + 'px';
-            rotEl.value = Math.round(t.r); rotV.textContent = Math.round(t.r) + '°';
-        };
-        select(null);
-
-        stickers.forEach(el => {
-            el.style.cursor = 'grab';
-            el.style.pointerEvents = 'auto';   // 存檔後的規則會關掉點擊，編輯時要打開
-            let drag = null;
-            el.addEventListener('pointerdown', (ev) => {
-                ev.preventDefault(); ev.stopPropagation();
-                select(el);
-                const r = rectOf(), b = el.getBoundingClientRect();
-                drag = { dx: ev.clientX - b.left, dy: ev.clientY - b.top, r };
-                el.setPointerCapture(ev.pointerId);
-                el.style.cursor = 'grabbing';
-            });
-            el.addEventListener('pointermove', (ev) => {
-                if (!drag) return;
-                const t = tune[el.dataset.wskI];
-                const r = rectOf();
-                t.x = ((ev.clientX - drag.dx - r.left) / r.width) * 100;
-                t.y = ((ev.clientY - drag.dy - r.top) / r.height) * 100;
-                paint(el);
-            });
-            const stop = (ev) => { if (!drag) return; drag = null; el.style.cursor = 'grab'; try { el.releasePointerCapture(ev.pointerId); } catch (e) {} };
-            el.addEventListener('pointerup', stop);
-            el.addEventListener('pointercancel', stop);
-            if (tune[el.dataset.wskI]) paint(el);   // 之前調過的先套上
-        });
-
-        sizeEl.oninput = () => { if (!cur) return; tune[cur.dataset.wskI].s = Number(sizeEl.value); sizeV.textContent = sizeEl.value + 'px'; paint(cur); };
-        rotEl.oninput = () => { if (!cur) return; tune[cur.dataset.wskI].r = Number(rotEl.value); rotV.textContent = rotEl.value + '°'; paint(cur); };
-        back.querySelector('.wsk-reset').onclick = () => {
-            if (!cur) return;
-            delete tune[cur.dataset.wskI];
-            cur.style.cssText = 'cursor:grab;pointer-events:auto';
-            select(cur);   // 重新以現在的版位當起點
-        };
-        const close = () => back.remove();
-        back.querySelector('.wsk-tuner-x').onclick = close;
-        back.querySelector('.wsk-cancel').onclick = close;
-        back.addEventListener('pointerdown', (ev) => { if (ev.target === back) close(); });
-        back.querySelector('.wsk-save').onclick = async () => {
-            tpl.cssContent = _wskStripTune(tpl.cssContent) + _wskBuildTune(tune);
-            try {
-                await win.OS_DB.saveUITemplate(tpl);
-                currentTemplates = (await win.OS_DB.getAllUITemplates()) || [];
-                updateActiveTemplatesCache();
-                _wskSay('貼紙位置已存起來', 1);
-                close();
-                renderPackList(container);
-            } catch (e) { _wskSay('存不起來：' + ((e && e.message) || e)); }
-        };
-    }
-
     // ── 🎨 美術方向（風格庫）──
     //   風格庫只負責美術，工程規則（手機相容、佔位符、迴圈語法）永遠在它前面、不受它影響。
     //   AVS 只吐 HTML+CSS、不能用外部圖片 → 一律以 cssOnly 模式挑包與組字。
@@ -2456,31 +1793,63 @@
         const L = S.layouts()[_furnaceArt.layoutId];
         note.textContent = p ? ('這次用「' + p.name + '」＋' + (L ? L.name + '：' + L.desc : '預設骨架')) : '';
     }
-    // 貼紙的接口/預設包下拉（同裝扮室：選了什麼下次記得）
-    function _refreshStickerUI(container) {
-        const srcSel = container.querySelector('#furnace-sticker-src');
-        const pSel = container.querySelector('#furnace-sticker-preset');
-        const note = container.querySelector('#furnace-sticker-note');
-        if (!srcSel || !pSel) return;
-        const src = srcSel.value;
-        if (src === 'none') {
-            pSel.style.display = 'none';
-            if (note) note.textContent = '這次不放貼紙。';
-            return;
-        }
-        pSel.style.display = '';
-        const list = _stkPresets(src);
-        const saved = _stkCfg()[src === 'novelai' ? 'naiPreset' : 'comfyPreset'] || '';
-        pSel.innerHTML = list.length
-            ? list.map((p, i) => '<option value="' + i + '"' + (_stkPresetKey(p) === saved ? ' selected' : '') + '>' +
-                String(p.name || ('預設 ' + (i + 1))).replace(/</g, '&lt;') + '</option>').join('')
-            : '<option value="" disabled selected>（這個接口還沒有預設包）</option>';
-        if (note) {
-            note.textContent = list.length
-                ? '貼紙的東西從這個世界裡挑，畫風由這個預設包決定。只當裝飾，不會壓到資料。'
-                : '這個接口還沒有預設包，先去圖片設置裡存一個，或改用另一個接口。';
+    // 先分開回覆，讓不完整的附錄也不會混入欄位 JSON 或世界門的等號清單。
+    const STYLE_PROMPT = [
+        '主體照原格式完整輸出後，另起一行附上 <風格建議>，結尾寫 </風格建議>。這個區塊在主體外面，不放進 JSON 或欄位。',
+        '區塊內寫 3～4 種不同的狀態面板設計，每行一句中文，不編號。每句都寫出配色、材質、版面氣氛，以及如何把這個世界開場看得到的物件用在版面上。',
+        '例如「用泛黃航海日誌紙和黃銅鉚釘邊做沉靜的雙欄紀錄頁，拿甲板上的羅盤當進度環。」不可照抄範例。',
+        '嚴禁劇透。只用玩家一開始就知道的角色卡公開摘要、開場白、時代、地點、整體氣氛和可見物件。',
+        '不可明示或暗示隱藏身分、祕密、反派、後續事件、未登場人物和世界書標為機密或後期的內容，不寫人名、真人或真實品牌。無法確定公開時只寫氣氛和材質，不寫劇情。'
+    ].join('\n');
+    const PRESET_KEY = 'avs_furnace_presets';
+    function splitStyles(reply) {
+        const text = String(reply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
+        const at = text.search(/<風格建議>|<风格建议>/);
+        if (at < 0) return { body: text, styles: [] };
+        const m = text.slice(at).match(/^<(風格建議|风格建议)>([\s\S]*?)<\/\1>/);
+        const body = text.slice(0, at).trimEnd() + (m ? text.slice(at + m[0].length) : '');
+        const styles = [...new Set((m?.[2] || '').split(/\r?\n/).map(s =>
+            s.trim().replace(/^(?:[-*•]|\d+[.、)）])\s*/, '')).filter(Boolean))];
+        const invalid = styles.some(s => !/[\u3400-\u9fff]/.test(s) || /[<>{}=]|劇透|剧透|反派|幕後|幕后|[秘祕]密|機密|机密|隱藏身[分份]|隐藏身份|未登場|未登场|後期|后期|結局|结局/.test(s));
+        return { body, styles: styles.length >= 3 && styles.length <= 4 && !invalid ? styles : [] };
+    }
+    function readPresets() {
+        let rows;
+        try { rows = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]'); } catch (e) {}
+        return Array.isArray(rows) ? rows.filter(Boolean) : [];
+    }
+    function replaceStyles(packIds, styles = []) {
+        if (!packIds.length) return;
+        const all = readPresets();
+        const next = all.filter(p => !packIds.includes(p.packId));
+        if (!styles.length && next.length === all.length) return;
+        const stamp = Date.now();
+        for (const packId of packIds) styles.forEach((suggestion, i) =>
+            next.push({ id: packId + '_' + stamp + '_' + i, packId, suggestion }));
+        win.AUI.lsSet(PRESET_KEY, JSON.stringify(next), '風格建議清單');
+    }
+    // 藏書建檔時還沒有篇章 ID，只有這本書明確掛載的範本可以跟著出現在檔案卡。
+    function bookPackId() {
+        if (!win.OS_API?.isStandalone?.()) return '';
+        const worldId = win.OS_AVS_ADAPTER?.getWorldId?.();
+        const books = win.AURELIA_CUSTOM_WORLDS || window.AURELIA_CUSTOM_WORLDS;
+        return books?.find(w => w.id === worldId)?.autoPackId || '';
+    }
+    function storyPacks(packs, chatId, bookId) {
+        return packs.filter(p => p.chatId ? p.chatId === chatId : bookId && p.id === bookId);
+    }
+    // 在請求前確認這次的目標，整理途中切到另一篇也不會換包。
+    async function storyPackIds(chatId) {
+        if (!chatId) return [];
+        try {
+            const bookId = bookPackId();
+            return storyPacks(await win.OS_DB.getAllVarPacks(), chatId, bookId).map(p => p.id);
+        } catch (e) {
+            console.warn('[AVS] 未能讀取風格建議的目標檔案', e);
+            return [];
         }
     }
+
     // 更新煉丹爐風格建議列表（根據選中的 packId）
     function _refreshFurnacePresets(container, packId) {
         const wrap = container.querySelector('#furnace-presets-wrap');
@@ -2488,53 +1857,28 @@
         const styleInput = container.querySelector('#furnace-style-prompt');
         if (!wrap || !list) return;
 
-        let presets = [];
-        try { presets = JSON.parse(localStorage.getItem('avs_furnace_presets') || '[]'); } catch(e) {}
-        const matched = presets.filter(p => p.packId === packId);
-
-        if (matched.length === 0) { wrap.style.display = 'none'; return; }
-        wrap.style.display = 'block';
+        const matched = readPresets().filter(p => p.packId === packId);
+        wrap.hidden = !matched.length;
+        styleInput.placeholder = '例如：賽博龐克風格、霓虹發光、半透明玻璃\n' +
+            (matched.length ? '或點上方「載入風格建議」快速填入' : '可留空，交給上面的美術方向決定');
         list.innerHTML = matched.map(p => `
-            <div data-preset-id="${_avsEsc(p.id)}" style="
-                display:flex;align-items:flex-start;gap:8px;
-                background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.18);
-                border-radius:6px;padding:9px 10px;cursor:pointer;
-                transition:background 0.15s;" class="furnace-preset-card">
-                <div style="flex:1;font-size:12px;color:rgba(var(--os-ink-rgb), 0.78);line-height:1.5;">
-                    ${_avsEsc(p.suggestion)}
-                </div>
-                <button data-del-preset="${_avsEsc(p.id)}" style="
-                    background:none;border:none;color:rgba(26,28,40,0.20);cursor:pointer;
-                    font-size:13px;padding:0 2px;flex-shrink:0;"
-                    title="刪除建議">✕</button>
+            <div data-preset-id="${_avsEsc(p.id)}" class="furnace-preset-card">
+                <button type="button" class="furnace-preset-text">${_avsEsc(p.suggestion)}</button>
+                <button type="button" data-del-preset="${_avsEsc(p.id)}" title="刪除建議">✕</button>
             </div>
         `).join('');
-
-        // 點卡片 → 填入風格輸入框
-        list.querySelectorAll('.furnace-preset-card').forEach(card => {
-            card.onclick = (e) => {
-                if (e.target.closest('[data-del-preset]')) return;
-                styleInput.value = card.querySelector('div').textContent.trim();
-                card.style.border = '1px solid rgba(212,175,55,0.5)';
-                card.style.background = 'rgba(212,175,55,0.12)';
-                setTimeout(() => {
-                    card.style.border = '1px solid rgba(212,175,55,0.18)';
-                    card.style.background = 'rgba(212,175,55,0.06)';
-                }, 600);
-            };
-        });
-
-        // 刪除建議
-        list.querySelectorAll('[data-del-preset]').forEach(btn => {
-            btn.onclick = (e) => {
-                e.stopPropagation();
-                const id = btn.dataset.delPreset;
-                let all = [];
-                try { all = JSON.parse(localStorage.getItem('avs_furnace_presets') || '[]'); } catch(e) {}
-                if (!win.AUI.lsSet('avs_furnace_presets', JSON.stringify(all.filter(p => p.id !== id)), '風格建議清單')) return;
-                _refreshFurnacePresets(container, packId);
-            };
-        });
+        list.onclick = e => {
+            const card = e.target.closest('.furnace-preset-card');
+            if (!card) return;
+            if (e.target.closest('[data-del-preset]')) {
+                const next = readPresets().filter(p => p.packId !== packId || p.id !== card.dataset.presetId);
+                if (win.AUI.lsSet(PRESET_KEY, JSON.stringify(next), '風格建議清單')) _refreshFurnacePresets(container, packId);
+                return;
+            }
+            styleInput.value = card.querySelector('.furnace-preset-text').textContent;
+            card.classList.add('is-picked');
+            setTimeout(() => card.classList.remove('is-picked'), 600);
+        };
     }
 
     function bindFurnaceEvents(container) {
@@ -2549,21 +1893,6 @@
         const artRe = container.querySelector('#furnace-art-reroll');
         if (artRe) artRe.onclick = () => _refreshFurnaceArt(container, true);
         _refreshFurnaceArt(container, false);
-        // 🐚 貼紙接口/預設包：換接口重列預設包，選了就記住（同裝扮室）
-        const stkSrc = container.querySelector('#furnace-sticker-src');
-        const stkPre = container.querySelector('#furnace-sticker-preset');
-        if (stkSrc) {
-            const c = _stkCfg();
-            if (c.src && stkSrc.querySelector('[value="' + c.src + '"]')) stkSrc.value = c.src;
-            stkSrc.onchange = () => { _stkSave({ src: stkSrc.value }); _refreshStickerUI(container); };
-        }
-        if (stkPre) stkPre.onchange = () => {
-            const src = stkSrc ? stkSrc.value : 'comfyui_direct';
-            const p = _stkPresets(src)[parseInt(stkPre.value, 10)];
-            if (p) _stkSave(src === 'novelai' ? { naiPreset: _stkPresetKey(p) } : { comfyPreset: _stkPresetKey(p) });
-        };
-        _refreshStickerUI(container);
-
         container.querySelector('#furnace-start-btn').onclick = async () => {
             // ✏️ 微調(diff)模式：走 find/replace、只改你說的；其他保留。跟「重新煉丹」全生成分流。
             if (_furnaceRefineTpl) { await _runFurnaceRefine(container); return; }
@@ -2583,21 +1912,10 @@
             }
             // 兩個都空才擋：有選美術方向就不必再打字
             if (!stylePromptVal && !artText) { log.innerHTML = '請先選一個美術方向，或填寫風格要求'; return; }
-            // 按鈕在這裡就鎖：貼紙那段也要跑一趟文字模型加一次生圖，不鎖的話這段期間可以連按
             const btn = container.querySelector('#furnace-start-btn');
             btn.disabled = true;
             const worldCtx = await _worldContext(1800);   // 沒 DIVE 進任何世界時是空字串，行為同以往
             if (!worldCtx) console.warn('[AVS 煉丹] 沒抓到當前世界（沒進過世界門？）→ 這次只能靠變數與風格設計');
-            // 🐚 貼紙跟面板同一次生：這裡只先確認接口與預設包選好了，實際的貼紙內容由煉丹那次回覆一起帶回來
-            let sticker = null;
-            const _stkSrc = container.querySelector('#furnace-sticker-src')?.value || 'none';
-            let _stkPreset = null;
-            if (_stkSrc !== 'none') {
-                const _pi = parseInt(container.querySelector('#furnace-sticker-preset')?.value, 10);
-                _stkPreset = _stkPresets(_stkSrc)[_pi];
-                if (!_stkPreset) { log.innerHTML = '貼紙要先選一個預設包（或把上面的貼紙改成「不用」）'; btn.disabled = false; return; }
-            }
-
             log.innerHTML = '火力全開，煉製中…';
 
             try {
@@ -2617,7 +1935,7 @@
                     `輸出格式（不得更改標籤名稱，不得輸出標籤外的任何內容）：\n` +
                     // 🚨骨架宣告要在 HTML 之前單獨寫一次。沒有這一步，模型讀完幾千字的構圖形容詞，
                     //   動筆時還是會滑回它最熟的那副堆疊骨架——想過跟寫下來是兩回事，寫下來才會照著做。
-                    //   這段只給模型自己看，剝掉不進面板（同 <世界貼紙> 的做法）。
+                    //   這段只給模型自己看，剝掉不進面板。
                     `<版面骨架>\n` +
                     `用幾句話講清楚這次要做的東西：它是什麼實體、它本身分成哪幾塊、每塊的大小與位置關係、哪些資料放進哪一塊。\n` +
                     `講完檢查一次：如果這副骨架抽掉顏色和材質之後，就是「標題在上、內容在中、格子在下」，那它跟上一個面板一樣，換一個再寫。\n` +
@@ -2731,8 +2049,6 @@
                         `不可以為了構圖、留白或視覺主體省略任何資料列與欄位。多實體一律 {{#each}} 配三個 {{#fields 量表／短／長}}、` +
                         `單一群組一律 {{群組.欄位}}——資料區空掉的面板一律視為失敗。`;
                 }
-                // 🐚 貼紙的設計指示跟面板寫在同一份 prompt：同一個 AI 一次想完，它自己決定畫什麼、自己知道放哪
-                if (_stkPreset) fullPrompt += _STICKER_SPEC;
 
                 // 使用與其他模組一致的 generateText 介面
                 const full = await (
@@ -2755,11 +2071,8 @@
                 } catch (e) {}
 
                 // fallback：若沒有 <ui_template> 標籤，嘗試直接抓 HTML 內容
-                //   ⚠️ 先把貼紙與骨架區塊剝掉，不然那些文字會被當成面板內容一起存進去
-                const _noStk = String(full)
-                    .replace(/<世界貼紙>[\s\S]*?<\/世界貼紙>/g, '')
-                    .replace(/<版面骨架>[\s\S]*?<\/版面骨架>/g, '');
-                const htmlFallback = !raw && _noStk.includes('<div') ? _noStk : null;
+                const htmlOnly = String(full).replace(/<版面骨架>[\s\S]*?<\/版面骨架>/g, '');
+                const htmlFallback = !raw && htmlOnly.includes('<div') ? htmlOnly : null;
                 const content = raw || htmlFallback;
 
                 if (!content) throw new Error('AI 未輸出 <ui_template> 格式，請重試');
@@ -2771,20 +2084,10 @@
                 let _issues = [];
                 try { _issues = _auditTemplate(content, objInfo, flatVars); } catch (e) { console.warn('[AVS 煉丹] 校驗失敗', e); }
 
-                // 貼紙圖在這裡才生：面板已經寫好了，圖生不出來也只是那幾個 <i> 空著，不影響版面
-                if (_stkPreset) {
-                    try { sticker = await _stickerFromReply(full, log, _stkSrc, _stkPreset); }
-                    catch (e) { console.warn('[AVS 貼紙]', e); }
-                    if (!sticker) _issues.push('貼紙沒畫出來（面板本身沒問題，那幾個裝飾位置會空著）');
-                }
-
                 const styleMatch = content.match(/<style>([\s\S]*?)<\/style>/i);
-                // 🐚 貼紙 CSS 直接併進這張模板自己的樣式：渲染端（三個入口）完全不必知道有貼紙這回事，
-                //    微調(diff)也不會動到它，模板刪掉貼紙就跟著走。
-                let _css = (styleMatch ? styleMatch[1].trim() : '') +
-                    (sticker ? _stickerCss(sticker.url, sticker.cols, sticker.rows, sticker.boxes) : '');
+                let _css = styleMatch ? styleMatch[1].trim() : '';
                 let _html = content.replace(/<style>[\s\S]*?<\/style>/gi, '').trim();
-                // 🚨🚨最後一道防線：不管圖是貼紙放的還是 AI 自己寫死的 base64，太大一律剝掉。
+                // 超大 base64 圖會拖慢每次訊息更新時的樣式解析。
                 //   狀態面板每次訊息更新都會重新解析整份樣式表，一張沒壓的圖＝一百多萬字的 CSS，
                 //   實測會讓酒館卡死到必須從工作管理員砍掉，而且刪除鈕就在那個打不開的面板裡。
                 const _TPL_MAX = 500 * 1024;
@@ -2850,7 +2153,7 @@
         const K = 'avs_active_ui_templates';
         const arr = Array.isArray(list) ? list : [];
         try { localStorage.setItem(K, JSON.stringify(arr)); return true; } catch (e) {}
-        try {   // 塞不下 → 先剝掉內嵌的 base64 圖（貼紙/背景，最肥的就是它們）再試一次
+        try {   // 塞不下 → 先剝掉內嵌的 base64 圖再試一次
             const _strip = v => String(v || '').replace(/data:image\/[^;]+;base64,[^"'()\s]+/g, '');
             localStorage.setItem(K, JSON.stringify(arr.map(t => ({ ...t, cssContent: _strip(t.cssContent), htmlContent: _strip(t.htmlContent) }))));
             console.warn('[AVS] 啟用面板快取塞不下 localStorage → 已剝掉內嵌圖片存簡版（IDB 那份仍是完整的）');
@@ -2973,6 +2276,7 @@
 
     win.OS_AVS = {
         launch: launchApp, release,
+        furnacePresets: { prompt: STYLE_PROMPT, split: splitStyles, replace: replaceStyles, storyPackIds },
         updatesBtnHtml, openUpdates, bindUpdatesBtn,   // 🔬 狀態面板右上角「本輪更新」鈕＋小窗（資訊中心／資料中心共用）
         updList: _updList,   // 📜 同一份「本輪更新了什麼」給章末簡報卡的「狀態變化」那欄（{ n, rows:[{k,v}], empty }，字還沒轉義）
         // 共用渲染引擎：給 vn_inspect 資訊中心、酒館資訊中心共用，保證兩邊一致。對外這份已經消毒好（值轉義＋面板過 AUI.safeHtml），拿去直接放

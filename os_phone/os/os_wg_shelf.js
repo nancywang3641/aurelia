@@ -444,7 +444,7 @@
                 _persistWorlds();
                 if (scope === 'all') {
                     const DB = G('OS_DB');
-                    if (w.autoPackId && DB?.deleteVarPack) { try { await DB.deleteVarPack(w.autoPackId); } catch (e) { console.warn('[藏書] 追蹤欄位沒刪掉', e); } }
+                    if (w.autoPackId && DB?.deleteVarPack) { try { await DB.deleteVarPack(w.autoPackId); G('OS_AVS').furnacePresets.replace([w.autoPackId]); } catch (e) { console.warn('[藏書] 追蹤欄位沒刪掉', e); } }
                     if (DB?.getAllWorldbookEntries && DB?.deleteWorldbookEntry) {
                         try { for (const e of ((await DB.getAllWorldbookEntries()) || []).filter(e => e.category === name)) await DB.deleteWorldbookEntry(e.id).catch(() => {}); }
                         catch (e) { console.warn('[藏書] 世界書條目沒刪掉', e); }
@@ -557,14 +557,15 @@
 規則：
 - 變數名用英文或中文都可以，簡短清楚
 - 預設值只能是數字或帶引號的字串
-- 不要任何說明文字，直接輸出清單
+- 不要任何說明文字，主體只輸出清單
 
 範例格式：
 hp = 100
 gold = 0
 好感度 = 0
 status = "正常"`;
-            const varRaw = await _askAI(varPrompt) || '';
+            const presets = G('OS_AVS').furnacePresets;
+            const { body: varRaw, styles } = presets.split(await _askAI(varPrompt + '\n\n' + presets.prompt));
             const variables = [];
             varRaw.split('\n').forEach(line => {
                 const m = line.trim().match(/^([^\s=]+)\s*=\s*(.+)$/);
@@ -577,6 +578,7 @@ status = "正常"`;
                 autoPackId = 'pack_' + Date.now();
                 worldId = 'custom_' + Date.now();   // 規則和書用同一個 id
                 await DB.saveVarPack({ id: autoPackId, name: keyword || '自訂世界', notes: `由 AI 根據《${keyword || '世界書條目'}》世界觀自動生成`, variables });
+                presets.replace([autoPackId], styles);
                 const R = G('OS_AVS_RULES');
                 if (R?.generateRulesForWorld) {
                     await R.generateRulesForWorld({

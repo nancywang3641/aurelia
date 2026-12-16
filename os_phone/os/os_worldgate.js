@@ -380,6 +380,7 @@
                 const pk = { id: want, name: '世界門・' + w.name, chatId: cid, variables, wgOwn: { world: w.id, chat: cid },
                     notes: 'SN 企劃室收尾時替「' + w.name + '」設計的狀態欄。人在這個世界裡自動掛上，撤離或換到別的世界就收起來。' };
                 await db.saveVarPack(pk);
+                if (!cur && w.plan.furnaceStyles?.length) win.OS_AVS.furnacePresets.replace([pk.id], w.plan.furnaceStyles);
                 all = all.filter(p => p && p.id !== want).concat([pk]);
                 packsChanged = true;
             }
@@ -6618,7 +6619,7 @@
             //   同行旅人那欄也留著：第一批旅人沒召集到時，詳情頁「召集旅人」還要照它召
             //   vars＝SN 收尾設計的狀態欄（人在這個世界裡掛成一包，見 _syncWorldPacks）
             plan: plan ? { from: plan.id, title: plan.title || '', front: plan.front || '', nodes: plan.nodes || [], endings: plan.endings || [], secret: plan.secret || '', people: plan.people || [], travelers: plan.travelers || [],
-                vars: (plan.built && Array.isArray(plan.built.vars)) ? plan.built.vars : [], travHint: (plan.built && plan.built.travHint) || '',
+                vars: (plan.built && Array.isArray(plan.built.vars)) ? plan.built.vars : [], furnaceStyles: plan.built?.furnaceStyles || [], travHint: (plan.built && plan.built.travHint) || '',
                 built: !!(plan.built && plan.built.world) } : null,
         };
         const wrote = await _writeEntry(w, r.text);

@@ -451,7 +451,7 @@
                 const vars = x ? _vars(x.body) : [];
                 if (!vars.length) return no(x && x.cut ? '狀態欄寫到一半被切掉了（回覆太長）' : '狀態欄一格都沒寫');
                 const note = x && _tag(x.body, 'note'), hint = x && _tag(x.body, 'hint');
-                return { ok: true, fin: { value: vars, hint: hint ? _cutBlock(_plain(hint.body), LEN.HINT) : '', note: note ? _cut(_plain(note.body), LEN.NOTE) : '' }, say };
+                return { ok: true, fin: { value: vars, styles: win.OS_AVS.furnacePresets.split(t).styles, hint: hint ? _cutBlock(_plain(hint.body), LEN.HINT) : '', note: note ? _cut(_plain(note.body), LEN.NOTE) : '' }, say };
             }
             if (step === 'pv') {
                 const x = _tagOrCut(t, 'pv');
@@ -697,7 +697,7 @@
             } else if (step === 'wcheck') {
                 B.world = v.world; d.finChecked = true; d.finChecker = _who(who);
             } else if (step === 'vars') {
-                B.vars = v.value; B.travHint = v.hint || '';
+                B.vars = v.value; B.furnaceStyles = v.styles; B.travHint = v.hint || '';
             } else if (step === 'pv') {
                 B.pv = Object.assign({}, v.value, { by: who.id, byName: who.name });
             } else B[step] = v.value;
@@ -924,7 +924,7 @@
     function planOf(d) {
         const B = d.built || null;
         return { id: d.id, title: d.title, front: d.front, seed: d.seed, player: d.player || '', people: d.people, travelers: d.travelers || [], nodes: d.nodes, endings: d.endings, secret: d.secret || '',
-            built: (B && B.world) ? { world: B.world, art: B.art || null, achv: B.achv || null, vars: B.vars || [], travHint: B.travHint || '', panel: B.panel || null, theme: B.theme || '',
+            built: (B && B.world) ? { world: B.world, art: B.art || null, achv: B.achv || null, vars: B.vars || [], furnaceStyles: B.furnaceStyles || [], travHint: B.travHint || '', panel: B.panel || null, theme: B.theme || '',
                 pv: (B.pv && B.pv.shots) ? { shots: B.pv.shots, bgm: B.pv.bgm || '' } : null } : null,   // 🎞 畫面不在這裡：存在世界門那格 pvimg:企劃編號
             by: [d.writer && d.writer.name, d.checker && d.checker.name, d.finChecker && d.finChecker.name].filter(Boolean) };
     }
@@ -1506,7 +1506,7 @@
                     '・hint：旅人提示。跟' + U + '同一趟進去的同行旅人，是愛麗絲每次照這個世界隨機召集的奧瑞亞人，你不用寫出具體的人，寫提示就好：' +
                         '什麼類型的奧瑞亞人會想報名這個世界、為什麼；哪幾種人會讓企劃的岔路或結局變得不一樣。寫類型，不要寫名字和身世，兩三句。',
                     '・note：給' + U + '的一句話（不要寫出祕密和結局的內容：這句不會封起來）。',
-                    '格式：', '<vars>', '<var name="這格叫什麼" type="string、number、object 三選一" default="一開始的樣子">記什麼、什麼時候改、怎麼改</var>', '<hint>旅人提示</hint>', '<note>一句話</note>', '</vars>', SAY_FMT);
+                    '格式：', '<vars>', '<var name="這格叫什麼" type="string、number、object 三選一" default="一開始的樣子">記什麼、什麼時候改、怎麼改</var>', '<hint>旅人提示</hint>', '<note>一句話</note>', '</vars>', win.OS_AVS.furnacePresets.prompt, SAY_FMT);
             }
         } else if (job.kind === 'check') {
             const d = b.drafts.find(x => x.id === job.draftId);

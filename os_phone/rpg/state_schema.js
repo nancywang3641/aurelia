@@ -367,7 +367,7 @@ ${materials.headMessages || '（無）'}
             const config = win.OS_SETTINGS?.getConfig?.();
             if (!config) return reject(new Error('讀不到主模型 config（OS_SETTINGS）'));
             const messages = [
-                { role: 'system', content: 'You are a strict JSON schema designer. Output only valid JSON, no markdown, no comments.' },
+                { role: 'system', content: 'You are a strict JSON schema designer. Output valid JSON first, then the requested <風格建議> block outside JSON. No markdown or comments.' },
                 { role: 'user', content: prompt }
             ];
             let done = false;
@@ -392,9 +392,10 @@ ${materials.headMessages || '（無）'}
         for (let i = 0; i < CONFIG.retryCount; i++) {
             try {
                 const raw = await callPrimary(prompt);
-                const json = extractJSON(raw);
+                const { body, styles } = win.OS_AVS.furnacePresets.split(raw);
+                const json = extractJSON(body);
                 if (json && json.fields && typeof json.fields === 'object' && Object.keys(json.fields).length >= CONFIG.minFields) {
-                    return json;
+                    return { fields: json.fields, styles };
                 }
                 lastErr = new Error(`第 ${i+1} 次：schema 不符（fields 太少或缺）`);
                 console.warn('[State Schema]', lastErr.message, 'raw head:', String(raw).slice(0, 300));
@@ -419,8 +420,11 @@ ${materials.headMessages || '（無）'}
                 gatherCharCard(),
                 gatherHeadMessages()
             ]);
+            const presets = win.OS_AVS.furnacePresets;
+            const ids = opts.newPack ? [] : await presets.storyPackIds(chatId);
             const prompt = buildPrompt({ worldbook, userPersona, charCard, headMessages }, opts.userPrompt);
-            const json = await runWithRetry(prompt);
+            const json = await runWithRetry(prompt + '\n\n' + presets.prompt);
+            if (!opts.newPack) presets.replace(ids, json.styles);
 
             // V2 之後：generate 不再寫 state_data.schema（schema 已搬到 AVS 變數包）
             // 純生成並回傳；呼叫端（os_avs.js）負責寫 var_pack
@@ -431,7 +435,7 @@ ${materials.headMessages || '（無）'}
             showToast(`Schema 生成完成（${count} 個欄位）`, 'success');
             try { win.eventEmit?.('AURELIA_STATE_SCHEMA_GENERATED', { chatId, fields: json.fields }); } catch(e) {}
 
-            return { fields: json.fields };
+            return { fields: json.fields, styles: json.styles };
         } catch(e) {
             console.error('[State Schema] 生成失敗:', e);
             showToast(`Schema 生成失敗：${e.message || e}`, 'error');
