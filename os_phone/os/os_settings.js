@@ -666,17 +666,26 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         else _lsSet('extension_settings', JSON.stringify(W.extension_settings), '酒館擴展設定');
     }
 
-    // 設置頁切分頁、角色立繪 UI 這幾支掛在 window 上的小工具：只建一次、只碰 document，不用 launchApp 的任何東西。
-    //   🚨 一定要定義在 launchApp 外面：在 launchApp 裡面建的函式會連帶抓住那一次打開的整個作用域（所有欄位、整份設置畫面），
-    //   掛在 window 上就永遠放不掉（10-20 手機記憶體巡查：快照追到 window._switchAvatarSub 抓著第一次開的那份設置畫面）
+    // 設置與相簿分別安裝自己的操作。常駐函式不持有開窗時的表單或圖庫。
     function _installSettingsHelpers() {
+        // API tab 內層子 tab：主模型 / 副模型 切換（就像語音面板的子 tab）
+        if (!window._switchApiTab) {
+            window._switchApiTab = function(which) {
+                document.querySelectorAll('#view-api .api-subview').forEach(v => { v.style.display = (v.id === 'view-' + which) ? '' : 'none'; });
+                document.querySelectorAll('#view-api .api-subtab').forEach(t => t.classList.toggle('active', t.dataset.apitab === which));
+            };
+        }
+    }
+
+    function _installAlbumHelpers() {
         // 畫廊子 tab 切換 helper（含 avatar/bg 列表 lazy load）
         if (!window._switchOsGalTab) {
             window._switchOsGalTab = function(el, tabId) {
                 el.parentElement.querySelectorAll('[data-galtab]').forEach(t => t.classList.remove('active'));
                 el.classList.add('active');
-                document.querySelectorAll('.img-subtab-view').forEach(v => v.style.display = 'none');
-                const target = document.getElementById('view-img-' + tabId);
+                const album = el.closest('.is-album');
+                album.querySelectorAll('.img-subtab-view').forEach(v => v.style.display = 'none');
+                const target = album.querySelector('#view-img-' + tabId);
                 if (target) target.style.display = 'block';
                 if (tabId === 'avatar' && window.VN_PLAYER?.loadAvatarManager) {
                     window.VN_PLAYER.loadAvatarManager('vncfg-avatar-mgr-list');
@@ -688,18 +697,11 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             };
         }
 
-        // API tab 內層子 tab：主模型 / 副模型 切換（就像語音面板的子 tab）
-        if (!window._switchApiTab) {
-            window._switchApiTab = function(which) {
-                document.querySelectorAll('.api-subview').forEach(v => { v.style.display = (v.id === 'view-' + which) ? '' : 'none'; });
-                document.querySelectorAll('.api-subtab').forEach(t => t.classList.toggle('active', t.dataset.apitab === which));
-            };
-        }
-
         // ───── 頭像 tab 內層子 tab：頭像快取 / 角色立繪 ─────
         if (!window._switchAvatarSub) {
             window._switchAvatarSub = function(el, subId) {
-                document.querySelectorAll('.av-sub').forEach(t => {
+                const album = el.closest('.is-album');
+                album.querySelectorAll('.av-sub').forEach(t => {
                     t.classList.remove('active');
                     t.style.color = 'rgba(var(--os-ink-rgb, 26, 28, 40), 0.40)';
                     t.style.borderColor = '#444';
@@ -709,8 +711,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 el.style.color = '#1A1C28';
                 el.style.borderColor = 'rgba(var(--os-ink-rgb, 26, 28, 40), 0.25)';
                 el.style.background = 'rgba(var(--os-ink-rgb, 26, 28, 40), 0.06)';
-                document.querySelectorAll('.avatar-sub-view').forEach(v => v.style.display = 'none');
-                const target = document.getElementById('avatar-sub-' + subId);
+                album.querySelectorAll('.avatar-sub-view').forEach(v => v.style.display = 'none');
+                const target = album.querySelector('#avatar-sub-' + subId);
                 if (target) target.style.display = 'block';
                 if (subId === 'sprite' && window._initSpriteUI) window._initSpriteUI();
             };
@@ -1187,7 +1189,19 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         sync();
     }
 
+    function launchAlbum(container) {
+        if (!window.OS_SETTINGS_PAGE) {
+            container.textContent = '相簿的畫面沒有載入完整，請重新整理一次。';
+            return;
+        }
+        _installAlbumHelpers();
+        container.innerHTML = window.OS_SETTINGS_PAGE.album(!!window.OS_API?.isStandalone?.());
+        container.querySelector('.set-back-btn').onclick = () => (window.parent || window).PhoneSystem?.goHome();
+        container.querySelector('[data-galtab="avatar"]').click();
+    }
+
     function launchApp(container, mode) {
+        if (mode === 'album') return launchAlbum(container);
         const llmConfig = loadLlmConfig();
         const secLlmConfig = loadSecLlmConfig();
         const imgConfig = loadImageConfig();
@@ -1207,7 +1221,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         };
         const tavernExt = loadTavernExtSettings();
 
-        _installSettingsHelpers();   // 切分頁、立繪 UI 的 window 小工具（定義在 launchApp 外面，見那支的註解）
+        _installSettingsHelpers();
 
         // 🔊 角色說話的聲音：總開關＋角色配音名單（OS_VOICE_CAST）＋ElevenLabs 設定
         //    以前的「Minimax／本機／全關閉」三選一拆掉了：名單上的人走他綁的雲端聲音，其他人照「未登記角色」那格
@@ -1257,8 +1271,6 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         }
         container.innerHTML = window.OS_SETTINGS_PAGE.html({ llmConfig, secLlmConfig, imgConfig, minimaxConfig, vnD, voiceCast, elConfig, elModels, tavernExt, isStandalone, stHide, pwaOnly, primaryProfileOpts, secondaryProfileOpts, _vcEsc, _charModelName, _isGptChar, _capiEsc, _imgNodeOptionsHTML, _nodeVal });
 
-        const backBtn = container.querySelector('#nav-home');
-        backBtn.onclick = () => { const win = window.parent || window; if (win.PhoneSystem) win.PhoneSystem.goHome(); };
         // 錄音室唱歌：問宿舍的橋哪幾位住戶登入過 Suno，下拉補上他們（名字照房間的住戶名冊）；問不到就只留 fal 和原本存的那位
         { const de = container.querySelector('#demo-engine'), RS = (window.parent || window).OS_RAW_STUDIO, st = container.querySelector('#demo-suno-state');
           if (st && !(window.parent || window).ClaudeTerminal) st.textContent = '用 Suno 錄要先有奧瑞亞宿舍；沒有的話用 fal（Lyria）。';
@@ -1289,62 +1301,12 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (dl) { dl.textContent = ''; P.models.forEach(x => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; dl.appendChild(o); }); }
         });
 
-        const tabs = container.querySelectorAll('.set-tab[data-tab]');
-        const views = container.querySelectorAll('.tab-view');
-        tabs.forEach(tab => {
-            tab.onclick = () => {
-                tabs.forEach(t => t.classList.remove('active'));
-                views.forEach(v => v.classList.remove('active'));
-                views.forEach(v => v.classList.add('hidden'));
-                tab.classList.add('active');
-                const targetId = `view-${tab.dataset.tab}`;
-                const targetView = container.querySelector(`#${targetId}`);
-                if (targetView) { targetView.classList.remove('hidden'); targetView.classList.add('active'); }
-                // 換分頁從頂端看起：以前停在上一頁捲到的高度，長頁切過來會以為新分頁沒有標題（11-17 Gemini 看到）
-                const _sc = container.querySelector('.set-content');
-                if (_sc) _sc.scrollTop = 0;
-            };
-        });
-
         // 本機 AI 借用接口（os_keyrun.js 自己畫、自己管開關和倒數）
         const _keyrun = (window.parent || window).OS_KEYRUN;
         if (_keyrun) _keyrun.mount(container.querySelector('#keyrun-group'));
         // 手機看得到電腦的進度（os_pc_sync.js 自己畫、自己管開關和寄送）
         const _pcs = (window.parent || window).OS_PC_SYNC;
         if (_pcs) _pcs.mount(container.querySelector('#pcsync-group'));
-
-        // 「圖片設置」(接口/底詞/尺寸) = 系統設置裡的 tab；圖庫快取圖(頭像/背景/插圖) = 獨立「相簿」app。
-        //   view-img 永遠 render，靠下面切可見性把「設定」與「圖庫」分到兩邊。
-        const _imgTabBtn = container.querySelector('.set-tab[data-tab="img"]');
-        const _galRow    = container.querySelector('.gal-subtab-row');
-        const _galApiBtn = container.querySelector('.gal-subtab[data-galtab="api"]');
-        const _apiView   = container.querySelector('#view-img-api');
-        if (mode === 'album') {
-            const _titleEl = container.querySelector('.set-title');
-            if (_titleEl) _titleEl.textContent = '相簿';
-            // 相簿只放圖庫：藏「圖片設置」子分頁與設定本體，預設顯示頭像快取
-            if (_galApiBtn) _galApiBtn.style.display = 'none';
-            if (_apiView)   _apiView.style.display = 'none';
-            if (_imgTabBtn) _imgTabBtn.click();   // 切到 view-img
-            const _avatarBtn = container.querySelector('.gal-subtab[data-galtab="avatar"]');
-            if (_avatarBtn) _avatarBtn.click();   // 預設顯示頭像圖庫
-            const _tabsBar = container.querySelector('.set-tabs');
-            if (_tabsBar) _tabsBar.style.display = 'none';
-            // 相簿只看圖、沒設定可存 → 藏「保存所有設定」footer（那是圖片設置的）
-            const _footer = container.querySelector('.set-footer');
-            if (_footer) _footer.style.display = 'none';
-            // 內容區零上 padding，讓黏頂的畫廊主 tab 緊貼 header、捲動不露縫
-            const _sc = container.querySelector('.set-content');
-            if (_sc) _sc.classList.add('is-album');
-        } else {
-            // 系統設置：「圖片設置」tab 只給設定，藏圖庫子分頁列與快取圖（那些留給相簿）
-            if (_galRow) _galRow.style.display = 'none';
-            ['avatar', 'bg', 'scene'].forEach(t => {
-                const v = container.querySelector(`#view-img-${t}`);
-                if (v) v.style.display = 'none';
-            });
-            if (_apiView) _apiView.style.display = '';
-        }
 
         // 備份分頁（在 os_settings_backup.js）
         if (window.OS_SETTINGS_BACKUP) window.OS_SETTINGS_BACKUP.bind(container);
@@ -3141,17 +3103,15 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
 
         // ComfyUI 那支（wire）在下面才接上 → 等它接完再轉舊設定、畫第一次
         setTimeout(() => {
+            if (!container.isConnected) return;
             try { _migrateImgRoutes(); } catch (e) { console.warn('[圖片設置] 轉舊設定失敗:', e); }
             try { _pinComfyLegacyRows(); } catch (e) { console.warn('[圖片設置] 照原本的列換成包失敗:', e); }
             try { window._cfdEdit && window._cfdEdit.refresh && window._cfdEdit.refresh(); } catch (e) {}
-            if (mode !== 'album') { try { _mergeCapiBase(); } catch (e) { console.warn('[圖片設置] 底詞包併進畫風失敗:', e); } }
+            try { _mergeCapiBase(); } catch (e) { console.warn('[圖片設置] 底詞包併進畫風失敗:', e); }
             window._switchImgTab(imgTab, true);   // 一開設置就畫好，但改版提示要等她真的點進圖片那頁才跳
             _refreshSpriteBatchNote();
             _fillTestUses();
-            if (mode !== 'album') {
-                const imgMainTab = container.querySelector('.set-tab[data-tab="img"]');
-                if (imgMainTab) imgMainTab.addEventListener('click', () => { if (imgTab === 'style') _imgStyleSplitNotice(); });
-            }
+            if (imgTab === 'style' && container.querySelector('#view-img.active')) _imgStyleSplitNotice();
         }, 0);
 
         // ── 試畫一張：選一個地方，走真的分流 ──
@@ -4513,6 +4473,19 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             }
         };
 
+        // 只切換同一份表單的可見區塊，保留未儲存的輸入。分類由外窗提供。
+        return function showSection(tab, gen) {
+            container.querySelectorAll('.set-content > .tab-view').forEach(view => {
+                const active = view.id === 'view-' + tab;
+                view.classList.toggle('active', active);
+                view.classList.toggle('hidden', !active);
+            });
+            if (gen) container.querySelectorAll('.gen-subview').forEach(view => {
+                view.style.display = view.id === 'gview-' + gen ? '' : 'none';
+            });
+            container.querySelector('.set-content').scrollTop = 0;
+            if (tab === 'img' && container.querySelector('.img-srctab.active[data-imgtab=style]')) _imgStyleSplitNotice();
+        };
     }
 
     // ── 「一般」分頁：顯示位置 / 訊息可收合 ──────────────────────────────
@@ -4602,9 +4575,5 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
     window.OS_SETTINGS.API_SITES = API_SITES;
     window.OS_SETTINGS.apiSiteOf = _apiSiteOf;
     window.OS_SETTINGS.cleanApiKey = _cleanApiKey;
-    // 相簿 app（大廳手機殼）：用同一引擎跑「只顯示畫廊」模式
-    window.OS_SETTINGS.launchAlbum = function (container) { return launchApp(container, 'album'); };
-
-    // 11-17 起不再把「設置」註冊成手機 app：整頁改由「設置」窗口（os_settings_window.js）掛進去（它叫 launchApp(box)），
-    //   窗口自己的分類去按這頁的主分頁；相簿照舊用 launchAlbum。
+    window.OS_SETTINGS.launchAlbum = launchAlbum;
 })();

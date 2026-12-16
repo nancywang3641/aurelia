@@ -42,6 +42,8 @@
         if (!seed) seed = 1 + Math.floor(Math.random() * 233279);
         const old = host.querySelector(':scope > .pxb-net'); if (old) old.remove();
         host.insertAdjacentHTML('afterbegin', net(host.clientWidth, host.clientHeight, seed));
+        // 動畫中途換尺寸時，新網格接續上一幀的透明度。
+        if (host._pxbFx && old?.style.opacity) host.firstElementChild.style.opacity = old.style.opacity;
         return seed;
     }
 
@@ -201,11 +203,16 @@
         let raf = 0, skip = false, done = false, resolveFn;
         const onSkip = () => { skip = true; };
         doc.addEventListener('pointerdown', onSkip, true);
+        // 大型表單可傳入外層的即時集合。只淡入這幾層，不讓動畫變數每幀傳到所有欄位。
+        const fadeLayers = (content, net) => {
+            for (const layer of o.layers) layer.style.opacity = layer.classList.contains('pxb-net') ? net : content;
+        };
         const finish = (ok) => {
             if (done) return; done = true;
             if (raf) w.cancelAnimationFrame(raf);
             doc.removeEventListener('pointerdown', onSkip, true);
             try { cv.remove(); } catch (e) {}
+            if (o.layers) fadeLayers('', '');
             el.classList.remove('pxb-fx'); el.style.removeProperty('--pxb-co'); el.style.removeProperty('--pxb-no'); el.style.opacity = ''; el.style.willChange = '';
             if (open) el.style.pointerEvents = '';
             if (scrim) scrim.style.opacity = '';
@@ -216,8 +223,12 @@
         const draw = (p, T) => {
             cx.clearRect(0, 0, cw, ch);
             if (!o.keepOpaque) el.style.opacity = _eio(_seg(p, FXC.panel[0], FXC.panel[1])).toFixed(3);   // keepOpaque：從別的 app 換過來，窗一直是不透明的
-            el.style.setProperty('--pxb-co', _seg(p, FXC.co, 1).toFixed(3));
-            el.style.setProperty('--pxb-no', _seg(p, FXC.net[0], FXC.net[1]).toFixed(3));
+            const co = _seg(p, FXC.co, 1).toFixed(3), no = _seg(p, FXC.net[0], FXC.net[1]).toFixed(3);
+            if (o.layers) fadeLayers(co, no);
+            else {
+                el.style.setProperty('--pxb-co', co);
+                el.style.setProperty('--pxb-no', no);
+            }
             if (scrim) scrim.style.opacity = _seg(p, 0, .3).toFixed(3);
             const g = _eio(_seg(p, 0, FXC.path)), fade = 1 - _seg(p, FXC.fade, 1), gfade = 1 - _seg(p, FXC.gfade[0], FXC.gfade[1]);
             const grow = P0.len * g + _seg(p, FXC.path, 1) * W, K = FXC.K;

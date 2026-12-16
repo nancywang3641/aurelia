@@ -54,22 +54,6 @@
             if (off) off.onclick = () => { if (win.OS_RELAY.setCfg({ on: false })) say('關掉了，回覆改回手機自己跑。'); };
         })();
 
-        // ── 一般分頁裡的小分頁：面板／素材／上下文／後台 ──
-        //   面板只有酒館有、後台只有手機版有，所以預設停在「第一個看得見的」，不寫死。
-        (function wireGenTabs() {
-            const tabs = Array.prototype.slice.call(container.querySelectorAll('.gen-subtab'));
-            if (!tabs.length) return;
-            const go = function (which) {
-                container.querySelectorAll('.gen-subview').forEach(function (v) {
-                    v.style.display = (v.id === 'gview-' + which) ? '' : 'none';
-                });
-                tabs.forEach(function (t) { t.classList.toggle('active', t.dataset.gentab === which); });
-            };
-            tabs.forEach(function (t) { t.onclick = function () { go(t.dataset.gentab); }; });
-            const first = tabs.find(function (t) { return t.style.display !== 'none'; }) || tabs[0];
-            go(first.dataset.gentab);
-        })();
-
         // ── 沒有伺服器的守候：三招各自開關 ＋ 通知 ＋ 現在到底有沒有在守 ──
         (function wireKeepAlive() {
             const q = function (id) { return container.querySelector('#' + id); };

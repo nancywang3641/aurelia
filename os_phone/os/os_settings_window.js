@@ -8,8 +8,7 @@
 //       劇情→畫面與聲音＝VN_Settings.mountInto(box)（os_phone/vn_story/vn_panels.js；劇情右上「設定」鈕開的就是這頁）。
 //       劇情→導演＝OS_AVS_STATE.mountDirector(box)（os_phone/os/os_avs_state.js）。
 //       AI 模型／圖片／語音／備份與系統＋劇情底下的面板、素材資料夾、章節記憶、後台
-//         ＝原本的系統設置頁整頁掛進來（OS_SETTINGS.launchApp，一個窗只掛一次），它自己那排主分頁和標題列藏起來，
-//           由這裡的分類去按它對應的那一顆（.set-tab[data-tab]／.gen-subtab[data-gentab]）。
+//         ＝OS_SETTINGS.launchApp 每個窗只建立一次表單，分類和劇情子頁直接呼叫它回傳的切頁函式。
 //           欄位 id、綁定、底部「保存所有設定」都是它原本那一套，這支不碰。
 // 長相兩套，看打開那一下人在哪（skinNow，寫在最外層的 data-skin；開著窗口時不會換場，所以只在打開時決定）：
 //       原因：vn 劇情是黑金、大廳是白藍；在黑金的劇情畫面打開白藍設置窗口會很突兀
@@ -147,7 +146,7 @@
     }
     function mockMode() { try { const M = win.OS_MOCK || window.OS_MOCK; return M && M.mode ? M.mode() : 'off'; } catch (e) { return 'off'; } }
 
-    let S = null;   // 開著的那一個窗：{ root, scrim, host, sec, sub:{分類:小分頁}, pages:{鍵:el}, sysBox, offs:[], onClose, onResize }
+    let S = null;   // 開著的那一個窗：{ root, scrim, host, sec, sub:{分類:小分頁}, pages:{鍵:el}, showSection, offs:[], onClose, onResize }
 
     function shown(el) { return !!(el && el.getClientRects().length && el.clientWidth > 0 && el.clientHeight > 0); }
     // 掛在哪：浮動手機開著（從手機的「設置」圖示來）或沒有主窗口那一格＝整個畫面；不然跟著奧瑞亞主窗口那一格（大廳、劇情都在裡面），
@@ -230,7 +229,7 @@
         const parent = host || doc.fullscreenElement || doc.webkitFullscreenElement || doc.body;
         parent.appendChild(scrim);
         parent.appendChild(root);
-        S = { root: root, scrim: scrim, host: host, skin: skin, sec: null, sub: {}, pages: {}, sysBox: null, offs: [], onClose: (opts && opts.onClose) || null };
+        S = { root: root, scrim: scrim, host: host, skin: skin, sec: null, sub: {}, pages: {}, showSection: null, offs: [], onClose: (opts && opts.onClose) || null };
         S.onResize = function () { fit(); };
         try { win.addEventListener('resize', S.onResize); } catch (e) {}
         root.addEventListener('click', onClick);
@@ -238,7 +237,7 @@
         doc.addEventListener('keydown', onKey, true);
         fit();
         go(section, opts && opts.sub);
-        if (PX && PX.winFx) { try { PX.winFx(root, 'in', { scrim: scrim.classList.contains('asw-on') ? scrim : null }); } catch (e) {} }
+        if (PX && PX.winFx) { try { PX.winFx(root, 'in', { layers: root.children, scrim: scrim.classList.contains('asw-on') ? scrim : null }); } catch (e) {} }
     }
 
     // 夠大＝分類在左邊一排（asw-wide）；大廳那套這時浮在中間、後面壓暗（asw-float），劇情那套鋪滿。
@@ -266,28 +265,20 @@
         }
     }
 
-    // 系統設置整頁：第一次用到才掛（一個窗只掛一次，關窗時跟著整個窗一起拆掉）
-    function sysBox() {
-        if (S.sysBox) return S.sysBox;
-        const box = S.root.querySelector('.asw-sys');
-        const OS = win.OS_SETTINGS || window.OS_SETTINGS;
-        try {
-            if (!OS || !OS.launchApp) throw new Error('OS_SETTINGS 未載入');
-            OS.launchApp(box);
-        } catch (e) {
-            console.warn('[設置窗口] 系統設置頁掛不上來', e);
-            if (!box.querySelector('.set-container')) box.textContent = '這一頁沒有載入完整，請重新整理一次。';
-        }
-        S.sysBox = box;
-        return box;
-    }
+    // 首次切到系統設置時才建立表單，切頁保留草稿，關窗隨 S 一起釋放。
     function showSys(tab, gen) {
-        const box = sysBox();
-        const t = box.querySelector('.set-tab[data-tab="' + tab + '"]');
-        if (t && !t.classList.contains('active')) t.click();
-        if (gen) { const g = box.querySelector('.gen-subtab[data-gentab="' + gen + '"]'); if (g && !g.classList.contains('active')) g.click(); }
-        const sc = box.querySelector('.set-content');
-        if (sc) sc.scrollTop = 0;
+        if (!S.showSection) {
+            const box = S.root.querySelector('.asw-sys');
+            const OS = win.OS_SETTINGS || window.OS_SETTINGS;
+            try {
+                if (!OS || !OS.launchApp) throw new Error('OS_SETTINGS 未載入');
+                S.showSection = OS.launchApp(box);
+            } catch (e) {
+                console.warn('[設置窗口] 系統設置頁掛不上來', e);
+                if (!box.querySelector('.set-container')) box.textContent = '這一頁沒有載入完整，請重新整理一次。';
+            }
+        }
+        if (S.showSection) S.showSection(tab, gen);
     }
     function showPage(key, mount, name, fresh) {
         const body = S.root.querySelector('.asw-body');
@@ -368,7 +359,7 @@
             // 大廳那套：開窗倒著播完才拆；播的時候點不到
             closing = st;
             st.root.style.pointerEvents = 'none'; st.scrim.style.pointerEvents = 'none';
-            PX.winFx(st.root, 'out', { scrim: st.scrim.classList.contains('asw-on') ? st.scrim : null }).then(done, done);
+            PX.winFx(st.root, 'out', { layers: st.root.children, scrim: st.scrim.classList.contains('asw-on') ? st.scrim : null }).then(done, done);
         } else done();
         if (typeof st.onClose === 'function') { try { st.onClose(); } catch (e) {} }
     }

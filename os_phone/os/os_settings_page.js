@@ -1,6 +1,6 @@
 // ----------------------------------------------------------------
-// [檔案] os_settings_page.js — 系統設置整頁的畫面（HTML 範本）（2026-11-17 自 os_settings.js 拆出）
-// 職責：只組出設置頁整頁的 HTML 字串，不綁任何事件；綁事件、讀值、存檔照舊在 os_settings.js 的 launchApp。
+// [檔案] os_settings_page.js — 設置表單與手機相簿各自的 HTML 範本
+// 職責：html(ctx) 只建設置，album(isStandalone) 只建圖庫。事件由 os_settings.js 綁定。
 // 依賴：參數注入 ctx＝launchApp 的閉包變數（跟 os_settings_comfyui.js 同一套）。
 //       🚨 範本裡要多用一個 launchApp 的變數，就要在 launchApp 呼叫 html(...) 那行的 ctx 也多傳一個，
 //          否則開設置頁會直接報「xxx is not defined」。
@@ -13,23 +13,6 @@
         const { llmConfig, secLlmConfig, imgConfig, minimaxConfig, vnD, voiceCast, elConfig, elModels, tavernExt, isStandalone, stHide, pwaOnly, primaryProfileOpts, secondaryProfileOpts, _vcEsc, _charModelName, _isGptChar, _capiEsc, _imgNodeOptionsHTML, _nodeVal } = ctx;
         return `
             <div class="set-container">
-                <div class="set-header sysh">
-                    <div class="set-back-btn sysh-back" id="nav-home">‹</div>
-                    <div class="set-title sysh-title">系統設置</div>
-                    <div style="width:32px"></div>
-                </div>
-                
-                <div class="set-tabs">
-                    <div class="set-tab active" data-tab="api">API</div>
-                    <div class="set-tab" data-tab="img">圖片</div>
-                    <div class="set-tab" data-tab="voice">語音</div>
-                    <div class="set-tab" data-tab="vn">一般</div>
-                    <!-- ⛔ 「記憶向量」分頁已移除：它跟 📝 記憶（變數工坊→記憶）是同一個系統、同一份 os_vector_config，
-                         但欄位少了本地模型/記憶來源/主模型只注入近期那幾個，而它存檔是整份覆蓋 →
-                         每按一次「保存所有設定」就把那幾個設定清掉（本地模型的勾會自己不見就是這個）。 -->
-                    <div class="set-tab" data-tab="sys">系統/備份</div>
-                </div>
-
                 <div class="set-content">
 
                     <div id="view-api" class="tab-view active">
@@ -359,14 +342,7 @@
                     </div><!-- /view-api -->
 
                     <div id="view-img" class="tab-view hidden">
-                        <div class="gal-subtab-row">
-                            <div class="gal-subtab active" data-galtab="api"    onclick="_switchOsGalTab(this,'api')">圖片設置</div>
-                            <div class="gal-subtab" data-galtab="avatar" onclick="_switchOsGalTab(this,'avatar')">頭像</div>
-                            <div class="gal-subtab" data-galtab="bg"     onclick="_switchOsGalTab(this,'bg')">背景</div>
-                            <div class="gal-subtab" data-galtab="scene"  onclick="_switchOsGalTab(this,'scene')">插圖</div>
-                            ${!isStandalone && ((window.OS_CHAT_TIDY || (window.parent && window.parent.OS_CHAT_TIDY)) || { available: () => false }).available() ? `<button class="act-open-chip" type="button" onclick="var T=window.OS_CHAT_TIDY||(window.parent&&window.parent.OS_CHAT_TIDY);if(T)T.open({from:this});"><i class="fa-solid fa-book-bookmark"></i><span>聊天存檔</span></button>` : ''}
-                        </div>
-                        <div id="view-img-api" class="img-subtab-view">
+                        <div id="view-img-api">
 
                         <!-- ── 分頁照接口分（09-24 定的）：前五頁只管連線、存成一組一組；「畫風」頁放每個要生圖的地方用哪組、哪個畫風、多大。
                              跟 AI 模型頁「我的通道（副模型頁）＋任務分流」同一套。由 _switchImgTab 切。── -->
@@ -938,96 +914,6 @@
 
 
                         </div><!-- /view-img-api -->
-                        <div id="view-img-avatar" class="img-subtab-view" style="display:none;">
-                            <!-- 內層子 tab：頭像快取 vs 角色立繪；最後一顆「角色中心」是開窗口，不是切分頁 -->
-                            <div style="display:flex;gap:6px;padding:0 0 10px;border-bottom:1px solid rgba(var(--os-ink-rgb), 0.06);margin-bottom:10px;">
-                                <div class="av-sub active" data-avsub="cache"  style="cursor:pointer;padding:4px 10px;font-size:12px;color:var(--os-ink);border:1px solid rgba(var(--os-ink-rgb), 0.25);border-radius:4px;background:rgba(var(--os-ink-rgb), 0.06);" onclick="_switchAvatarSub(this,'cache')"><i class="fa-solid fa-box"></i> 頭像快取</div>
-                                <div class="av-sub"        data-avsub="sprite" style="cursor:pointer;padding:4px 10px;font-size:12px;color:rgba(var(--os-ink-rgb), 0.72);border:1px solid rgba(var(--os-ink-rgb), 0.25);border-radius:4px;"                              onclick="_switchAvatarSub(this,'sprite')"><i class="fa-solid fa-palette"></i> 角色立繪</div>
-                                <button class="acg-open-chip" type="button" onclick="var G=window.OS_CHAR_GALLERY||(window.parent&&window.parent.OS_CHAR_GALLERY);if(G)G.open(null,{from:this});"><i class="fa-solid fa-address-book"></i><span>角色中心</span></button>
-                            </div>
-
-                            <!-- 子: 頭像快取 -->
-                            <div id="avatar-sub-cache" class="avatar-sub-view">
-                                <div class="set-group">
-                                    <div class="set-label" title="防重複生圖。"><i class="fa-solid fa-masks-theater"></i> 角色頭像快取${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2188') : ''}</div>
-                                    <div id="vncfg-avatar-mgr-list" style="margin-top:8px;"></div>
-                                    <button class="set-btn" type="button" onclick="window.VN_PLAYER && window.VN_PLAYER.backupAvatarsToWorldbook && window.VN_PLAYER.backupAvatarsToWorldbook(this)"><i class="fa-solid fa-floppy-disk"></i> 備份頭像到角色世界書</button>
-                                </div>
-                            </div>
-
-                            <!-- 子: 角色立繪（去背工作室）-->
-                            <div id="avatar-sub-sprite" class="avatar-sub-view" style="display:none;">
-                                <div class="set-group">
-                                    <div class="set-label" title="點角色 → 生立繪 → 去背 → 存。只顯示當前世界。"><i class="fa-solid fa-palette"></i> 從頭像快取轉立繪</div>
-
-                                    <div id="sprite-picker-list" style="margin-top:10px;max-height:300px;overflow-y:auto;">載入中...</div>
-
-                                    <div id="sprite-sel-bar" class="vng-studio-sel" style="display:none;">
-                                        <div class="vng-studio-sel-name" id="sprite-selected-info">尚未選擇角色</div>
-                                        <textarea id="sprite-sel-prompt" class="vng-studio-prompt" placeholder="立繪 prompt（已清洗，可微調）"></textarea>
-                                        <div class="vng-studio-sel-row">
-                                            <select id="sprite-base-size" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="立繪比例：鎧甲/壯角色選寬一點、瘦角色窄的就夠；都在 NAI 免費尺寸內">
-                                                <option value="512x896">512×896（窄·瘦）</option>
-                                                <option value="640x896">640×896（標準）</option>
-                                                <option value="704x896">704×896（寬·鎧甲）</option>
-                                                <option value="768x896">768×896（超寬·厚甲）</option>
-                                            </select>
-                                            <select id="sprite-upscale-ratio" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="立繪精緻度：直接用大解析度生，治小模型的糊。立繪一次性存檔，不怕慢。">
-                                                <option value="1">標準 1x（512×896）</option>
-                                                <option value="1.5" selected>精緻 1.5x（768×1344）</option>
-                                                <option value="2">高清 2x（1024×1792）</option>
-                                            </select>
-                                            <label id="sprite-hires-row" style="display:none;align-items:center;gap:4px;font-size:11px;color:var(--os-ink);white-space:nowrap;cursor:pointer;" title="ComfyUI 直連專屬：base 生完→潛空間放大→二次低重繪採樣，真的補出細節（比單純放大清晰）。較慢。">
-                                                <input type="checkbox" id="sprite-hires" style="margin:0;"><i class="fa-solid fa-microscope"></i> 高清修復
-                                            </label>
-                                            <button class="vng-studio-gen" id="sprite-gen-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> 生立繪</button>
-                                            <details class="vng-studio-tpl">
-                                                <summary title="立繪 prompt 的前綴與後綴。"><i class="fa-solid fa-scroll"></i> Prompt 模板</summary>
-                                                <div class="set-label" style="margin-top:8px;font-size:11px;">前綴</div>
-                                                <textarea class="set-input" id="sprite-tpl-prefix" style="margin-top:4px;min-height:48px;font-family:inherit;font-size:12px;"></textarea>
-                                                <div class="set-label" style="margin-top:8px;font-size:11px;">後綴</div>
-                                                <textarea class="set-input" id="sprite-tpl-suffix" style="margin-top:4px;min-height:48px;font-family:inherit;font-size:12px;"></textarea>
-                                                <div class="set-label" style="margin-top:8px;font-size:11px;">負詞</div>
-                                                <textarea class="set-input" id="sprite-tpl-neg" style="margin-top:4px;min-height:48px;font-family:inherit;font-size:12px;" placeholder="不想要的東西，逗號分隔（例：shadow, dramatic lighting）"></textarea>
-                                                <button class="btn-test" id="sprite-tpl-reset" style="margin-top:6px;padding:4px 10px;font-size:11px;">↻ 還原預設</button>
-                                            </details>
-                                        </div>
-                                    </div>
-
-                                    <div id="sprite-preview" class="vng-studio-preview"><span style="color:var(--os-ink-soft);font-size:11px;">生成立繪後於此預覽與去背</span></div>
-
-                                    <div class="vng-studio-bar">
-                                        <button class="vng-studio-act" id="sprite-removebg-canvas-btn" style="opacity:0.5;pointer-events:none;"><i class="fa-solid fa-scissors"></i> 純色去背</button>
-                                        <button class="vng-studio-act" id="sprite-removebg-btn" style="opacity:0.5;pointer-events:none;"><i class="fa-solid fa-wand-magic-sparkles"></i> AI 去背</button>
-                                        <button class="vng-studio-act primary" id="sprite-save-btn" style="opacity:0.5;pointer-events:none;"><i class="fa-solid fa-floppy-disk"></i> 存立繪</button>
-                                    </div>
-                                    <div class="vng-studio-strength">
-                                        <span>純色去背強度</span>
-                                        <input type="range" id="sprite-bg-strength" min="0" max="100" value="50" class="set-slider">
-                                        <span class="vng-studio-hint">背景有漸層時調高</span>
-                                    </div>
-                                    <div id="sprite-status" class="vng-studio-status"></div>
-                                </div>
-
-                                <div class="set-group" style="margin-top:14px;">
-                                    <div class="set-label"><i class="fa-solid fa-book"></i> 已存立繪${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2250') : ''}</div>
-                                    <div id="sprite-list" style="margin-top:8px;">載入中...</div>
-                                </div>
-
-                            </div>
-                        </div>
-                        <div id="view-img-bg" class="img-subtab-view" style="display:none;">
-                            <div class="set-group">
-                                <div class="set-label" title="防重複生圖。"><i class="fa-solid fa-mountain-sun"></i> 場景背景快取</div>
-                                <div id="vncfg-bg-mgr-list" style="margin-top:8px;"></div>
-                            </div>
-                        </div>
-                        <div id="view-img-scene" class="img-subtab-view" style="display:none;">
-                            <div class="set-group">
-                                <div class="set-label" title="劇情全螢幕 CG；「⋯」可看大圖 / 編輯重生 / 刪除。提示詞在「⋯ → 編輯重生」裡查看與修改。"><i class="fa-solid fa-clapperboard"></i> 場景插圖快取</div>
-                                <div id="vncfg-scene-mgr-list" style="margin-top:8px;"></div>
-                            </div>
-                        </div>
                     </div>
 
                     <div id="view-voice" class="tab-view hidden">
@@ -1200,15 +1086,6 @@
 
                     <!-- ── 一般：酒館那兩格 + 素材目錄與章節（由 vn_settings.js 提供） ── -->
                     <div id="view-vn" class="tab-view hidden">
-                        <!-- 一般裡面本來四件不相干的事全疊在一頁（酒館面板、素材目錄、上下文、後台），
-                             切成小分頁；面板那頁只有酒館有，後台那頁只有手機版有，所以兩顆各自會藏。 -->
-                        <div class="api-subtab-row">
-                            <div class="api-subtab gen-subtab" data-gentab="panel"${stHide}>面板</div>
-                            <div class="api-subtab gen-subtab" data-gentab="asset">素材</div>
-                            <div class="api-subtab gen-subtab" data-gentab="ctx">上下文</div>
-                            <div class="api-subtab gen-subtab" data-gentab="back"${!isStandalone ? ' style="display:none"' : ''}>後台</div>
-                        </div>
-
                         <div id="gview-panel" class="gen-subview"${stHide}>
                         <div class="set-group">
                             <div class="set-label"><i class="fa-solid fa-chess-rook"></i> 顯示位置${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2413') : ''}</div>
@@ -1415,5 +1292,117 @@
         `;
     }
 
-    window.OS_SETTINGS_PAGE = { html: html };
+    function album(isStandalone) {
+        return `
+            <div class="set-container">
+                <div class="set-header sysh">
+                    <div class="set-back-btn sysh-back">‹</div>
+                    <div class="set-title sysh-title">相簿</div>
+                    <div style="width:32px"></div>
+                </div>
+                <div class="set-content is-album">
+                    <div class="tab-view active">
+                        <div class="gal-subtab-row">
+                            <div class="gal-subtab" data-galtab="avatar" onclick="_switchOsGalTab(this,'avatar')">頭像</div>
+                            <div class="gal-subtab" data-galtab="bg"     onclick="_switchOsGalTab(this,'bg')">背景</div>
+                            <div class="gal-subtab" data-galtab="scene"  onclick="_switchOsGalTab(this,'scene')">插圖</div>
+                            ${!isStandalone && ((window.OS_CHAT_TIDY || (window.parent && window.parent.OS_CHAT_TIDY)) || { available: () => false }).available() ? `<button class="act-open-chip" type="button" onclick="var T=window.OS_CHAT_TIDY||(window.parent&&window.parent.OS_CHAT_TIDY);if(T)T.open({from:this});"><i class="fa-solid fa-book-bookmark"></i><span>聊天存檔</span></button>` : ''}
+                        </div>
+                        <div id="view-img-avatar" class="img-subtab-view" style="display:none;">
+                            <!-- 內層子 tab：頭像快取 vs 角色立繪；最後一顆「角色中心」是開窗口，不是切分頁 -->
+                            <div style="display:flex;gap:6px;padding:0 0 10px;border-bottom:1px solid rgba(var(--os-ink-rgb), 0.06);margin-bottom:10px;">
+                                <div class="av-sub active" data-avsub="cache"  style="cursor:pointer;padding:4px 10px;font-size:12px;color:var(--os-ink);border:1px solid rgba(var(--os-ink-rgb), 0.25);border-radius:4px;background:rgba(var(--os-ink-rgb), 0.06);" onclick="_switchAvatarSub(this,'cache')"><i class="fa-solid fa-box"></i> 頭像快取</div>
+                                <div class="av-sub"        data-avsub="sprite" style="cursor:pointer;padding:4px 10px;font-size:12px;color:rgba(var(--os-ink-rgb), 0.72);border:1px solid rgba(var(--os-ink-rgb), 0.25);border-radius:4px;"                              onclick="_switchAvatarSub(this,'sprite')"><i class="fa-solid fa-palette"></i> 角色立繪</div>
+                                <button class="acg-open-chip" type="button" onclick="var G=window.OS_CHAR_GALLERY||(window.parent&&window.parent.OS_CHAR_GALLERY);if(G)G.open(null,{from:this});"><i class="fa-solid fa-address-book"></i><span>角色中心</span></button>
+                            </div>
+
+                            <!-- 子: 頭像快取 -->
+                            <div id="avatar-sub-cache" class="avatar-sub-view">
+                                <div class="set-group">
+                                    <div class="set-label" title="防重複生圖。"><i class="fa-solid fa-masks-theater"></i> 角色頭像快取${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2188') : ''}</div>
+                                    <div id="vncfg-avatar-mgr-list" style="margin-top:8px;"></div>
+                                    <button class="set-btn" type="button" onclick="window.VN_PLAYER && window.VN_PLAYER.backupAvatarsToWorldbook && window.VN_PLAYER.backupAvatarsToWorldbook(this)"><i class="fa-solid fa-floppy-disk"></i> 備份頭像到角色世界書</button>
+                                </div>
+                            </div>
+
+                            <!-- 子: 角色立繪（去背工作室）-->
+                            <div id="avatar-sub-sprite" class="avatar-sub-view" style="display:none;">
+                                <div class="set-group">
+                                    <div class="set-label" title="點角色 → 生立繪 → 去背 → 存。只顯示當前世界。"><i class="fa-solid fa-palette"></i> 從頭像快取轉立繪</div>
+
+                                    <div id="sprite-picker-list" style="margin-top:10px;max-height:300px;overflow-y:auto;">載入中...</div>
+
+                                    <div id="sprite-sel-bar" class="vng-studio-sel" style="display:none;">
+                                        <div class="vng-studio-sel-name" id="sprite-selected-info">尚未選擇角色</div>
+                                        <textarea id="sprite-sel-prompt" class="vng-studio-prompt" placeholder="立繪 prompt（已清洗，可微調）"></textarea>
+                                        <div class="vng-studio-sel-row">
+                                            <select id="sprite-base-size" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="立繪比例：鎧甲/壯角色選寬一點、瘦角色窄的就夠；都在 NAI 免費尺寸內">
+                                                <option value="512x896">512×896（窄·瘦）</option>
+                                                <option value="640x896">640×896（標準）</option>
+                                                <option value="704x896">704×896（寬·鎧甲）</option>
+                                                <option value="768x896">768×896（超寬·厚甲）</option>
+                                            </select>
+                                            <select id="sprite-upscale-ratio" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="立繪精緻度：直接用大解析度生，治小模型的糊。立繪一次性存檔，不怕慢。">
+                                                <option value="1">標準 1x（512×896）</option>
+                                                <option value="1.5" selected>精緻 1.5x（768×1344）</option>
+                                                <option value="2">高清 2x（1024×1792）</option>
+                                            </select>
+                                            <label id="sprite-hires-row" style="display:none;align-items:center;gap:4px;font-size:11px;color:var(--os-ink);white-space:nowrap;cursor:pointer;" title="ComfyUI 直連專屬：base 生完→潛空間放大→二次低重繪採樣，真的補出細節（比單純放大清晰）。較慢。">
+                                                <input type="checkbox" id="sprite-hires" style="margin:0;"><i class="fa-solid fa-microscope"></i> 高清修復
+                                            </label>
+                                            <button class="vng-studio-gen" id="sprite-gen-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> 生立繪</button>
+                                            <details class="vng-studio-tpl">
+                                                <summary title="立繪 prompt 的前綴與後綴。"><i class="fa-solid fa-scroll"></i> Prompt 模板</summary>
+                                                <div class="set-label" style="margin-top:8px;font-size:11px;">前綴</div>
+                                                <textarea class="set-input" id="sprite-tpl-prefix" style="margin-top:4px;min-height:48px;font-family:inherit;font-size:12px;"></textarea>
+                                                <div class="set-label" style="margin-top:8px;font-size:11px;">後綴</div>
+                                                <textarea class="set-input" id="sprite-tpl-suffix" style="margin-top:4px;min-height:48px;font-family:inherit;font-size:12px;"></textarea>
+                                                <div class="set-label" style="margin-top:8px;font-size:11px;">負詞</div>
+                                                <textarea class="set-input" id="sprite-tpl-neg" style="margin-top:4px;min-height:48px;font-family:inherit;font-size:12px;" placeholder="不想要的東西，逗號分隔（例：shadow, dramatic lighting）"></textarea>
+                                                <button class="btn-test" id="sprite-tpl-reset" style="margin-top:6px;padding:4px 10px;font-size:11px;">↻ 還原預設</button>
+                                            </details>
+                                        </div>
+                                    </div>
+
+                                    <div id="sprite-preview" class="vng-studio-preview"><span style="color:var(--os-ink-soft);font-size:11px;">生成立繪後於此預覽與去背</span></div>
+
+                                    <div class="vng-studio-bar">
+                                        <button class="vng-studio-act" id="sprite-removebg-canvas-btn" style="opacity:0.5;pointer-events:none;"><i class="fa-solid fa-scissors"></i> 純色去背</button>
+                                        <button class="vng-studio-act" id="sprite-removebg-btn" style="opacity:0.5;pointer-events:none;"><i class="fa-solid fa-wand-magic-sparkles"></i> AI 去背</button>
+                                        <button class="vng-studio-act primary" id="sprite-save-btn" style="opacity:0.5;pointer-events:none;"><i class="fa-solid fa-floppy-disk"></i> 存立繪</button>
+                                    </div>
+                                    <div class="vng-studio-strength">
+                                        <span>純色去背強度</span>
+                                        <input type="range" id="sprite-bg-strength" min="0" max="100" value="50" class="set-slider">
+                                        <span class="vng-studio-hint">背景有漸層時調高</span>
+                                    </div>
+                                    <div id="sprite-status" class="vng-studio-status"></div>
+                                </div>
+
+                                <div class="set-group" style="margin-top:14px;">
+                                    <div class="set-label"><i class="fa-solid fa-book"></i> 已存立繪${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2250') : ''}</div>
+                                    <div id="sprite-list" style="margin-top:8px;">載入中...</div>
+                                </div>
+
+                            </div>
+                        </div>
+                        <div id="view-img-bg" class="img-subtab-view" style="display:none;">
+                            <div class="set-group">
+                                <div class="set-label" title="防重複生圖。"><i class="fa-solid fa-mountain-sun"></i> 場景背景快取</div>
+                                <div id="vncfg-bg-mgr-list" style="margin-top:8px;"></div>
+                            </div>
+                        </div>
+                        <div id="view-img-scene" class="img-subtab-view" style="display:none;">
+                            <div class="set-group">
+                                <div class="set-label" title="劇情全螢幕 CG；「⋯」可看大圖 / 編輯重生 / 刪除。提示詞在「⋯ → 編輯重生」裡查看與修改。"><i class="fa-solid fa-clapperboard"></i> 場景插圖快取</div>
+                                <div id="vncfg-scene-mgr-list" style="margin-top:8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    window.OS_SETTINGS_PAGE = { html, album };
 })();
