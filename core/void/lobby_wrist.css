@@ -70,6 +70,80 @@
 .lw-state.is-new { position:relative; }
 .lw-state.is-new::after { content:""; position:absolute; right:6px; top:6px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ea7754; }
 .void-tab.mode-404 .lw-state.is-new::after { border-color:#020a05; }
+/* 成就和地點共用固定的頁框，只有徽章格和詳情長文需要捲動。 */
+.lw-wrist .lw-pg1 > .lw-in[hidden], .lw-book [hidden] { display:none; }
+.lw-wrist .lw-row2 .lw-state.is-main { background:var(--pxb-accent); color:var(--pxb-accent-ink); }
+.lw-wrist .lw-state.is-main > i { color:var(--pxb-lit); }
+.lw-sheet > .lw-hd { flex:none; }
+.lw-sheet .pxb-ttl small i { display:none; }
+.lw-wrist .lw-back { font:500 22px/1 sans-serif; }
+.lw-sheet .lw-hd { margin-bottom:4px; }
+.lw-collection, .lw-detail { display:flex; flex:1; flex-direction:column; min-height:0; }
+.lw-cats { flex:none; }
+.lw-wrist .lw-cats .pxb-tab { flex:1; min-width:0; height:38px; padding:0; font:500 13px/1 "Noto Sans TC", sans-serif; letter-spacing:.04em; }
+.lw-wrist .lw-cats .pxb-tab.is-on { font-weight:700; }
+.lw-cats .pxb-tab i { font-size:11px; margin-right:2px; }
+.lw-tally { display:flex; align-items:center; justify-content:space-between; flex:none; height:36px; padding:0 4px;
+  color:var(--pxb-ink2); letter-spacing:.07em; font:500 12px/1 "Noto Sans TC", sans-serif; }
+.lw-badges, .lw-ach-text { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.lw-badges { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:clamp(94px,calc((100% - 14px) / 3),104px); align-content:start; gap:7px; padding:1px 3px 3px 1px; }
+.lw-wrist .lw-badge { position:relative; min-width:0; padding:7px 3px; border:none; border-radius:var(--pxb-r,10px); background:rgba(255,255,255,.76);
+  box-shadow:inset 0 0 0 1px var(--pxb-line); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px;
+  color:var(--pxb-ink); font:600 13px/1.3 "Noto Sans TC", sans-serif; }
+.lw-wrist .lw-badge:hover, .lw-wrist .lw-badge:focus-visible { box-shadow:inset 0 0 0 1px var(--pxb-axis); }
+.lw-badge > span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lw-badge > small { color:var(--pxb-ink2); font:400 11px/1.3 "Noto Sans TC", sans-serif; }
+.lw-badge.is-new::after { content:""; position:absolute; right:8px; top:8px; width:6px; height:6px; border-radius:50%; background:#ea7754; }
+.lw-badge.is-new > small { color:var(--pxb-ink); }
+.lw-book .achv2-tk-badge { width:44px; height:44px; border-radius:50%; color:var(--pxb-ink); font-size:17px; background-color:rgba(127,166,230,.1); }
+.lw-empty { grid-column:1/-1; margin:auto; color:var(--pxb-ink2); font-size:14px; }
+.lw-detail { margin-top:10px; border:1px solid var(--pxb-line); border-radius:14px; background:rgba(255,255,255,.74); overflow:hidden; }
+.lw-ach-text { padding:22px 19px 12px; text-align:center; overflow-wrap:anywhere; }
+.lw-ach-text .achv2-tk-badge { margin:0 auto 10px; width:76px; height:76px; font-size:28px; }
+.lw-ach-text small { color:var(--pxb-ink2); font-size:12px; letter-spacing:.13em; }
+.lw-ach-text h3 { color:var(--pxb-ink); font:700 20px/1.4 "Noto Serif TC", serif; margin:5px 0 14px; }
+.lw-ach-text p, .lw-ach-text blockquote { margin:0; font:400 14px/1.75 "Noto Sans TC", sans-serif; text-align:left; white-space:pre-wrap; }
+.lw-ach-text blockquote { padding-left:10px; border-left:2px solid var(--pxb-lit); margin-top:12px; color:var(--pxb-ink2); }
+.lw-ach-text blockquote:empty, .lw-ach-result:empty { display:none; }
+.lw-ach-result { max-height:4.5em; overflow:auto; font-size:13px; color:var(--pxb-ink); padding:5px 12px; }
+.lw-detail .achv2-tk-foot { border-top:1px solid var(--pxb-line); flex:none; min-height:54px; padding:0 12px; gap:8px; }
+.lw-detail .achv2-tk-date, .lw-detail .achv2-tk-status { color:var(--pxb-ink2); font-size:12px; }
+.lw-detail .achv2-tk-status { font-weight:700; color:var(--pxb-ink); }
+.lw-wrist .lw-detail .achv2-tk-claim { border-radius:var(--pxb-r,10px); background:var(--pxb-accent); color:var(--pxb-accent-ink);
+  box-shadow:none; font:600 13px/1 "Noto Sans TC", sans-serif; letter-spacing:.04em; padding:0 12px; min-height:36px; }
+.void-tab.mode-404 .lw-wrist .lw-badge, .void-tab.mode-404 .lw-detail { background:rgba(0,20,6,.7); }
+
+/* 沿用狀態模組的換頁與操作，標題列固定，詳情跟清單共用內容捲軸。 */
+.lw-wrist .lw-av {
+  --os-ink:var(--pxb-ink); --os-ink-soft:var(--pxb-ink2); --os-ink-rgb:35,63,113;
+  --os-tint-rgb:255,255,255; --os-page-bg:transparent;
+  background:transparent; flex:1; min-height:0; margin-top:6px; font-size:13px; text-align:left;
+}
+.lw-av .avs-content { padding:0 3px 0 0; min-height:0; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--pxb-line) transparent; }
+.lw-av .avs-st { gap:9px; overflow-wrap:anywhere; }
+.lw-av .avs-card, .lw-av .avs-st-nav, .lw-av .avs-st-adv-sec { border:1px solid var(--pxb-line); border-radius:12px; background:rgba(255,255,255,.78); padding:10px 12px; box-shadow:none; }
+.lw-av .avs-st-story { border-left:3px solid var(--pxb-lit); }
+.lw-av .avs-st-story-label, .lw-av .avs-st-toggle-desc, .lw-av .avs-st-nav-sub { color:var(--pxb-ink2); font-size:12px; }
+.lw-av .avs-st-story-name, .lw-av .avs-st-toggle-name, .lw-wrist .lw-av .avs-st-nav { color:var(--pxb-ink); font:600 14px/1.45 "Noto Sans TC", sans-serif; }
+.lw-av .avs-st-toggle-row { min-height:0; }
+.lw-av .avs-st-toggle.on, .lw-av .avs-btn-primary { background:var(--pxb-accent); color:var(--pxb-accent-ink); }
+.lw-av .avs-st-nav:hover { border-color:var(--pxb-axis); }
+.lw-av .avs-st-btn-grid.col3 { grid-template-columns:1fr; }
+.lw-wrist .lw-av .avs-btn { font:500 12px/1.4 "Noto Sans TC", sans-serif; white-space:normal; }
+.lw-av .avs-st-initpack, .lw-av .avs-st-cur-editbar { flex-wrap:wrap; }
+.lw-av .avs-st-initpack select { min-width:0; max-width:100%; }
+.lw-av.avs-l2-full > .avs-l2-bar.sysh { display:flex; background:transparent; padding:0 0 8px; min-height:0; height:auto; border:0; box-shadow:none; }
+.lw-wrist .lw-av .avs-l2-bar .sysh-title { flex:1; color:var(--pxb-ink); justify-content:flex-start; font-size:14px; }
+.lw-wrist .lw-av .avs-l2-bar .avs-l2-back, .lw-wrist .lw-av .avs-l2-bar .sysh-act { display:none; }
+.lw-av .sth {
+  --sth-ink:var(--pxb-ink); --sth-ink2:var(--pxb-ink2); --sth-brass:var(--pxb-ink);
+  --sth-node:var(--pxb-axis); --sth-line:var(--pxb-line); --sth-line2:var(--pxb-line); --sth-lit:var(--pxb-lit);
+  background:transparent; padding:4px 0 8px;
+}
+.lw-av .sth-hud { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.lw-av .sth-cards { grid-template-columns:minmax(0,1fr); }
+.lw-av .sth-av, .lw-av .sth-tag, .lw-av .sth-card { background:rgba(255,255,255,.8); border-radius:8px; }
+
 /* 電腦寬走路模式：手環在的時候，右邊那排的成就、宿舍、應用、房產收起來（入口在手環裡） */
 @media (min-width:761px) {
   .lobby-left.lw-on #lb-dock-ach, .lobby-left.lw-on #lb-dock-ai,

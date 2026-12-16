@@ -2,7 +2,7 @@
 //   點開＝手環投影出一面螢幕：電腦是往兩邊翻開的雙頁平板、手機是一支直的手機螢幕（排法照 Daily/Arc.html 小樣，長相照視差底白藍皮）。
 //   左頁日常捷徑（素顏企劃，可自己挑）＋狀態檔案（手機另有應用），右頁地點（一點就移動過去，取代以前的快轉地圖），最底下一條世界頻道。
 //   手環圖照 Daily/Compact.html；每一顆都只叫既有入口，不另做功能：
-//     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝showOsApp('avs')、地點＝LobbyPlaces.list()（同一份地點清單）、
+//     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝OS_AVS_STATE.renderInto、地點＝LobbyPlaces.list()（同一份地點清單）、
 //     頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
 //   手機收進手環：螢幕裡的畫面往左滑（或點邊上的「手機」拉環）＝換成手機主畫面，app 也在這片裡開（phone_shell.js 的 dock）。
 //     手機版整片換；電腦版左頁日常不動，只有右頁「前往地點」換成手機。手機頁往回：左邊緣往右滑或點「手環／地點」拉環。
@@ -100,8 +100,217 @@
     }
     function go(fn) { setOpen(false); try { fn(); } catch (e) { console.warn('[LobbyWrist] 開不了', e); } }
 
+    // 地點、成就和狀態共用第一頁；滑到手機時不卸載，保留子頁和捲動位置。
+    let book = null, state = null, activeSheet = null;
+    function refreshAchievements() {
+        dockSync();
+        if (opened && book && activeSheet === book) book.refresh();
+    }
+    function rightSheet(button, head, x, cls, en, zh, content) {
+        const host = pageHost();
+        const places = host.querySelector('.lw-pg1 > .lw-in');
+        const pageEl = document.createElement('section');
+        pageEl.className = 'lw-in lw-sheet ' + cls;
+        pageEl.hidden = true;
+        pageEl.innerHTML = head(en, zh, '<span class="lw-hbs"><button type="button" class="lw-hb lw-back ' + cls + '-back" aria-label="返回">←</button>' + x + '</span>') + content;
+        places.after(pageEl);
+        const back = pageEl.querySelector('.lw-back');
+        pageEl.querySelector('.lw-x').onclick = () => setOpen(false);
+
+        function select(on) {
+            button.classList.toggle('is-main', on);
+            button.setAttribute('aria-pressed', String(on));
+            pageEl.hidden = !on;
+            if (!on) sheet.leave?.();
+        }
+        function toggle() {
+            closeChannel();
+            const on = activeSheet !== sheet;
+            activeSheet?.select(false);
+            activeSheet = on ? sheet : null;
+            places.hidden = on;
+            if (page !== 1) setPage(1);
+            const ear = host.querySelector('.lw-sw1');
+            if (ear) {
+                ear.title = on ? zh : (PHONE.matches ? '手環' : '地點');
+                ear.textContent = ear.title.slice(0, 2);
+                ear.setAttribute('aria-label', '換回' + ear.title);
+            }
+            if (on) {
+                select(true);
+                sheet.refresh();
+            }
+            (on ? back : button).focus({ preventScroll: true });
+        }
+        const sheet = { pageEl, back, select, toggle };
+        return sheet;
+    }
+
+    function statePage(button, head, x) {
+        const sheet = rightSheet(button, head, x, 'lw-file', 'STATUS FILE', '狀態檔案',
+            '<div class="lw-av avs-container"><div class="avs-content"></div></div>');
+        const box = sheet.pageEl.querySelector('.lw-av');
+        const content = box.querySelector('.avs-content');
+        let view;
+        // 狀態模組同時只綁定一個容器；離頁時拆下內容，避免跟手機裡的編輯器共用欄位。
+        async function refresh() {
+            const target = view = document.createElement('div');
+            content.replaceChildren(target);
+            box.classList.remove('avs-l2-full');
+            target.textContent = '載入狀態中…';
+            try {
+                const packs = await win.OS_DB.getAllVarPacks();
+                if (target.isConnected) await win.OS_AVS_STATE.renderInto(target, { packs });
+            } catch (e) {
+                console.warn('[LobbyWrist] 讀取狀態失敗', e);
+                target.textContent = '無法載入狀態檔案，請返回後重試。';
+            }
+        }
+        const onVars = () => {
+            if (win.OS_AVS_STATE?.isHost(view)) win.OS_AVS_STATE.refresh();
+        };
+        sheet.refresh = () => {
+            win.addEventListener('AVS_VARS_UPDATED', onVars);
+            win.addEventListener('AVS_PACKS_UPDATED', refresh);
+            refresh();
+        };
+        sheet.leave = () => {
+            win.removeEventListener('AVS_VARS_UPDATED', onVars);
+            win.removeEventListener('AVS_PACKS_UPDATED', refresh);
+            content.replaceChildren();
+            view = null;
+        };
+        sheet.resume = () => {
+            if (view && view.childElementCount && !win.OS_AVS_STATE?.isHost(view)) refresh();
+        };
+        sheet.back.onclick = () => {
+            if (box.classList.contains('avs-l2-full')) box.querySelector('.avs-l2-back').click();
+            else sheet.toggle();
+        };
+        return sheet;
+    }
+
+    function achievementPage(button, head, x) {
+        const panel = (window.VoidPanels || win.VoidPanels).achievements;
+        const records = () => win.OS_ACHIEVEMENT?.getAll() || [];
+        const sheet = rightSheet(button, head, x, 'lw-book', 'ACHIEVEMENTS', '成就',
+            '<div class="lw-collection"><div class="pxb-tabs lw-cats"></div>'
+            + '<div class="lw-tally"><span></span><span></span></div>'
+            + '<div class="lw-badges"></div></div><div class="lw-detail" hidden></div>');
+        const { pageEl, back } = sheet;
+        const collection = pageEl.querySelector('.lw-collection');
+        const detail = pageEl.querySelector('.lw-detail');
+        const tabs = pageEl.querySelector('.lw-cats');
+        const grid = pageEl.querySelector('.lw-badges');
+        const tally = pageEl.querySelector('.lw-tally');
+        const labels = new Map();
+        const tiles = new WeakMap();
+        let category = 'all', selection = null, offset = 0;
+
+        // 大窗的分頁提供分類鍵與顯示名稱，手環有自己的選取狀態。
+        document.querySelectorAll('#achv2-tabs [data-cat]').forEach(original => {
+            const tab = original.cloneNode(true);
+            const key = tab.dataset.cat;
+            labels.set(key, tab.textContent.trim());
+            tab.className = 'pxb-tab';
+            tab.removeAttribute('role');
+            tab.onclick = () => {
+                if (category === key) return;
+                category = key;
+                refresh(true);
+                grid.scrollTop = 0;
+            };
+            tabs.appendChild(tab);
+        });
+
+        function tile(a) {
+            let el = tiles.get(a);
+            if (!el) {
+                el = document.createElement('button');
+                el.type = 'button';
+                el.className = 'lw-badge';
+                const name = document.createElement('span');
+                name.textContent = el.title = a.name || '未命名成就';
+                el.append(panel.badge(a), name, document.createElement('small'));
+                el.onclick = () => {
+                    offset = grid.scrollTop;
+                    selection = a.id;
+                    showDetail(a);
+                    back.focus({ preventScroll: true });
+                };
+                tiles.set(a, el);
+            }
+            el.classList.toggle('is-new', !a.redeemed);
+            const status = a.redeemed ? '已兌換' : '待兌換';
+            if (el.lastElementChild.textContent !== status) el.lastElementChild.textContent = status;
+            return el;
+        }
+
+        function showDetail(a) {
+            back.title = '返回成就清單';
+            back.setAttribute('aria-label', back.title);
+            collection.hidden = true;
+            detail.hidden = false;
+            detail.innerHTML = '<div class="lw-ach-text"><small></small><h3></h3><p></p><blockquote></blockquote></div>'
+                + '<div class="lw-ach-result" role="status"></div>';
+            const text = detail.querySelector('.lw-ach-text');
+            text.prepend(panel.badge(a));
+            text.querySelector('small').textContent = labels.get(panel.catOf(a)) + ' · 已解鎖';
+            text.querySelector('h3').textContent = a.name || '未命名成就';
+            text.querySelector('p').textContent = a.desc || '';
+            text.querySelector('blockquote').textContent = a.redeemed ? a.comment || '' : '';
+            // 成功時原模組會刷新點數和評語；失敗時把原因留在同一枚徽章上。
+            detail.append(panel.foot(a, (msg, ok) => {
+                if (!ok && selection === a.id) detail.querySelector('.lw-ach-result').textContent = msg;
+            }));
+        }
+
+        function refresh(animate = false) {
+            const all = records();
+            const current = selection && all.find(a => a.id === selection);
+            if (current) { showDetail(current); return; }
+            selection = null;
+            back.title = PHONE.matches ? '返回手環' : '返回前往地點';
+            back.setAttribute('aria-label', back.title);
+            detail.hidden = true;
+            collection.hidden = false;
+            for (const tab of tabs.querySelectorAll('[data-cat]')) {
+                const active = category === tab.dataset.cat;
+                tab.classList.toggle('is-on', active);
+                tab.setAttribute('aria-pressed', String(active));
+            }
+            win.PxBase?.tabsPlace(tabs, animate);
+            const rows = panel.rows(all, category);
+            tally.firstElementChild.textContent = '收藏 ' + rows.length;
+            tally.lastElementChild.textContent = '待兌換 ' + rows.filter(a => !a.redeemed).length;
+            if (!rows.length) {
+                grid.innerHTML = '<p class="lw-empty">還沒有解鎖這一類的成就</p>';
+                return;
+            }
+            // getAll 回傳同一批記錄的淺拷貝；領取後順序可能改變，只移動既有節點。
+            const nodes = rows.map(tile);
+            if (grid.childElementCount !== nodes.length || nodes.some((el, i) => grid.children[i] !== el)) {
+                grid.replaceChildren(...nodes);
+            }
+        }
+
+        sheet.refresh = refresh;
+        sheet.leave = () => { selection = null; };
+        back.onclick = () => {
+            if (!selection) { sheet.toggle(); return; }
+            const a = records().find(item => item.id === selection);
+            selection = null;
+            refresh();
+            grid.scrollTop = offset;
+            tiles.get(a)?.focus({ preventScroll: true });
+        };
+        return sheet;
+    }
+
     function build() {
         if (!wrist) return;
+        activeSheet?.leave?.();
+        activeSheet = state = book = null;
         cancelAnimationFrame(raf); prog = 0; geo = null;
         const VP = win.VoidPhoneShell, dk = VP?.docked?.();
         if (dk && wrist.contains(dk)) VP.undock();   // 手機殼收在要重畫的那頁裡：先搬出去，不然跟著 innerHTML 一起被拆掉
@@ -134,12 +343,19 @@
         });
         if (!items.length) daily.innerHTML = '<p class="lw-none">還沒放日常，按右上的筆挑</p>';
         const row2 = wrist.querySelector('.lw-row2');
-        const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => go(() => win.AureliaControlCenter?.showOsApp?.('avs')));
+        const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => {
+            if (!state) state = statePage(st, head, x);
+            state.toggle();
+        });
+        st.setAttribute('aria-pressed', 'false');
         st.dataset.k = 'state'; row2.appendChild(st);
-        // 成就、宿舍：從大廳右邊那排收進來（那排在手環開著時藏這兩顆，lobby_wrist.css）；按的是那排原本那顆，換一個開的規矩照舊。
-        //   宿舍那顆這台沒裝房間（#lb-dock-ai 掛 lb-entry-off）就不放；紅點照那兩顆的 class 跟（dockSync）
+        // 宿舍仍由原本的入口開窗；成就在手環內切頁。
         const dockBtn = (id) => (left?.ownerDocument || document).getElementById(id);
-        const ach = btn('lw-state lw-ach pxb-btn', fa('fa-trophy') + '<span>成就</span>', '成就', () => go(() => dockBtn('lb-dock-ach')?.click()));
+        const ach = btn('lw-state lw-ach pxb-btn', fa('fa-trophy') + '<span>成就</span>', '成就', () => {
+            if (!book) book = achievementPage(ach, head, x);
+            book.toggle();
+        });
+        ach.setAttribute('aria-pressed', 'false');
         ach.dataset.k = 'ach'; row2.appendChild(ach);
         const dorm = btn('lw-state lw-dorm pxb-btn', fa('fa-building-user') + '<span>宿舍</span>', '宿舍', () => go(() => dockBtn('lb-dock-ai')?.click()));
         dorm.dataset.k = 'dorm'; row2.appendChild(dorm);
@@ -280,7 +496,7 @@
         wrist.classList.toggle('is-open', opened);
         document.documentElement.classList.toggle('lw-noswipe', opened);   // 開著時左右滑不准變成瀏覽器的上一頁／下一頁
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
-        if (opened) { paintPlaces(); setPage(page); }
+        if (opened) { paintPlaces(); setPage(page); refreshAchievements(); }
         else { closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
@@ -296,6 +512,7 @@
         if (!host) return;
         page = (n === 2 && VP?.dock && !left.classList.contains('li-band-only')) ? 2 : 1;
         if (page === 2) { VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
+        if (page === 1) activeSheet?.resume?.();
         host.classList.toggle('is-p2', page === 2);
         host.style.removeProperty('--lw-p');
     }
@@ -476,7 +693,7 @@
         if (!wrist || !left) return;
         const d = left.ownerDocument || document, a = d.getElementById('lb-dock-ach'), r = d.getElementById('lb-dock-ai');
         const off = !r || r.classList.contains('lb-entry-off');
-        const achNew = !!a && a.classList.contains('has-pending');
+        const achNew = win.OS_ACHIEVEMENT ? win.OS_ACHIEVEMENT.getPending().length > 0 : !!a?.classList.contains('has-pending');
         const dormNew = !off && ['lb-ai-news', 'lb-ai-news-prop', 'lb-ai-news-msg'].some(c => r.classList.contains(c));
         const da = wrist.querySelector('.lw-ach'), dd = wrist.querySelector('.lw-dorm');
         da?.classList.toggle('is-new', achNew);
@@ -517,6 +734,8 @@
         dockWatch();
     }
     function unmount() {
+        activeSheet?.leave?.();
+        activeSheet = state = book = null;
         dockMo?.disconnect(); dockMo = null; dockNew = false;
         const VP = win.VoidPhoneShell, dk = VP?.docked?.();
         if (dk && wrist?.contains(dk)) VP.undock();
@@ -533,7 +752,7 @@
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !left?.querySelector('.lw-pick')) { setOpen(false); e.preventDefault(); } });
 
-    win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, open: () => setOpen(true), close: () => setOpen(false), openPhone, phoneBadge, page: () => page };
+    win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, refreshAchievements, open: () => setOpen(true), close: () => setOpen(false), openPhone, phoneBadge, page: () => page };
     // 大廳可能比這支先建好（舞台早就掛了）→ 載入時補掛一次
     if (document.querySelector('.lobby-left.lstage-on')) mount();
 })();

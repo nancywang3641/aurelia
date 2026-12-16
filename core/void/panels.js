@@ -84,6 +84,69 @@
         return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
     }
 
+    // 兩個入口共用篩選、排序、徽章與領取流程，分類只由 catOf 決定。
+    function achievementRows(all, tab) {
+        return all.filter(a => tab === 'all' || catOf(a) === tab)
+            .sort((x, y) => (x.redeemed - y.redeemed) || ((y.timestamp || 0) - (x.timestamp || 0)));
+    }
+
+    function achievementBadge(a) {
+        const cat = catOf(a);
+        const anomaly = cat === 'anomaly';
+        const badge = document.createElement('div');
+        badge.className = 'achv2-tk-badge';
+        badge.innerHTML = '<i class="fa-solid ' + (anomaly ? 'fa-cat' : (cat === 'story' ? 'fa-feather' : 'fa-star')) + '"></i>';
+        return badge;
+    }
+
+    function achievementFoot(a, message = _achMsg) {
+        const anomaly = catOf(a) === 'anomaly';
+        const foot = document.createElement('div');
+        foot.className = 'achv2-tk-foot';
+        const status = document.createElement('span');
+        status.className = 'achv2-tk-status';
+        if (a.redeemed) {
+            status.innerHTML = a.currency === 'pt'
+                ? '<i class="fa-solid fa-coins"></i> ' + (a.shards || 0) + ' PT'
+                : '<i class="fa-solid fa-gem"></i> ' + (a.shards || 0);
+        } else {
+            status.innerHTML = '<i class="fa-regular fa-hourglass-half"></i> 待兌換';
+        }
+        const date = document.createElement('span');
+        date.className = 'achv2-tk-date';
+        date.textContent = _achDate(a.timestamp);
+        foot.append(status, date);
+        if (!a.redeemed) {
+            const claim = document.createElement('button');
+            claim.type = 'button';
+            claim.className = 'achv2-tk-claim';
+            claim.textContent = '領取';
+            claim.addEventListener('click', async () => {
+                if (claim.disabled) return;
+                claim.disabled = true;
+                claim.textContent = '估值中…';
+                let r = { ok: false, msg: '兌換窗口沒開' };
+                try {
+                    r = anomaly
+                        ? await window.OS_404_STORE.evaluateAchievements([a])
+                        : await window.OS_PT.evaluateAchievementsPT([a]);
+                } catch (e) { r = { ok: false, msg: '系統異常' }; }
+                if (r.ok) {
+                    const gain = anomaly ? (r.totalShards + ' 碎片') : (r.totalPT + ' PT');
+                    const say = (r.results && r.results[0] && r.results[0].comment) ? '「' + r.results[0].comment + '」' : '';
+                    message((anomaly ? '柴郡收下了，' : '白兔先生蓋章，') + '+' + gain + ' ' + say, true);
+                    refreshAchievement();
+                } else {
+                    message(r.msg || '估值失敗，再試一次', false);
+                    claim.disabled = false;
+                    claim.textContent = '領取';
+                }
+            });
+            foot.appendChild(claim);
+        }
+        return foot;
+    }
+
     // 單張票券：異常=404 黑卡、其餘=白票券；待兌換給「領取」鈕（白票→白兔換PT、黑卡→柴郡換碎片）
     function _achTicketEl(a) {
         const cat = catOf(a);
@@ -100,9 +163,7 @@
         main.className = 'achv2-tk-main';
         const head = document.createElement('div');
         head.className = 'achv2-tk-head';
-        const badge = document.createElement('div');
-        badge.className = 'achv2-tk-badge';
-        badge.innerHTML = '<i class="fa-solid ' + (anomaly ? 'fa-cat' : (cat === 'story' ? 'fa-feather' : 'fa-star')) + '"></i>';
+        const badge = achievementBadge(a);
         const name = document.createElement('div');
         name.className = 'achv2-tk-name';
         name.textContent = a.name || '未命名成就';   // textContent 防注入
@@ -122,49 +183,7 @@
             ntxt.textContent = a.comment;   // textContent 防注入
             note.append(nico, ntxt);
         }
-        const foot = document.createElement('div');
-        foot.className = 'achv2-tk-foot';
-        const status = document.createElement('span');
-        status.className = 'achv2-tk-status';
-        if (a.redeemed) {
-            status.innerHTML = a.currency === 'pt'
-                ? '<i class="fa-solid fa-coins"></i> ' + (a.shards || 0) + ' PT'
-                : '<i class="fa-solid fa-gem"></i> ' + (a.shards || 0);
-        } else {
-            status.innerHTML = '<i class="fa-regular fa-hourglass-half"></i> 待兌換';
-        }
-        const date = document.createElement('span');
-        date.className = 'achv2-tk-date';
-        date.textContent = _achDate(a.timestamp);
-        foot.append(status, date);
-        if (!a.redeemed) {
-            const claim = document.createElement('button');
-            claim.className = 'achv2-tk-claim';
-            claim.textContent = '領取';
-            claim.addEventListener('click', async () => {
-                if (claim.disabled) return;
-                claim.disabled = true;
-                claim.textContent = '估值中…';
-                let r = { ok: false, msg: '兌換窗口沒開' };
-                try {
-                    r = anomaly
-                        ? await window.OS_404_STORE.evaluateAchievements([a])
-                        : await window.OS_PT.evaluateAchievementsPT([a]);
-                } catch (e) { r = { ok: false, msg: '系統異常' }; }
-                if (r.ok) {
-                    const gain = anomaly ? (r.totalShards + ' 碎片') : (r.totalPT + ' PT');
-                    const say = (r.results && r.results[0] && r.results[0].comment) ? '「' + r.results[0].comment + '」' : '';
-                    _achMsg((anomaly ? '柴郡收下了，' : '白兔先生蓋章，') + '+' + gain + ' ' + say, true);
-                    refreshAchievement();
-                    renderAchievementList();
-                } else {
-                    _achMsg(r.msg || '估值失敗，再試一次', false);
-                    claim.disabled = false;
-                    claim.textContent = '領取';
-                }
-            });
-            foot.appendChild(claim);
-        }
+        const foot = achievementFoot(a);
         // 高額紀念：兌換值 ≥100 貼稀有星星
         if (a.redeemed && (a.shards || 0) >= 100) {
             const star = document.createElement('div');
@@ -266,9 +285,7 @@
         if (dockAch) dockAch.classList.toggle('has-pending', pendingAll.length > 0);
 
         // 過濾 + 排序：待兌換優先、新的在前
-        const show = all
-            .filter(a => _achTab === 'all' || catOf(a) === _achTab)
-            .sort((x, y) => (x.redeemed - y.redeemed) || ((y.timestamp || 0) - (x.timestamp || 0)));
+        const show = achievementRows(all, _achTab);
 
         listEl.innerHTML = '';
         if (!show.length) {
@@ -330,8 +347,10 @@
             const hasPending = window.OS_ACHIEVEMENT.getPending().length > 0;
             if (dockAch) dockAch.classList.toggle('has-pending', hasPending);
         }
+        window.LobbyWrist?.refreshAchievements?.();
     }
 
+    VoidPanels.achievements = { rows: achievementRows, badge: achievementBadge, foot: achievementFoot, catOf };
     VoidPanels.openAchievement       = openAchievementPanel;
     VoidPanels.closeAchievement      = closeAchievementPanel;
     VoidPanels.renderAchievementList = renderAchievementList;
