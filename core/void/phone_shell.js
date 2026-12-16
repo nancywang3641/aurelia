@@ -651,7 +651,7 @@
     //   { grid:[id…], dock:[id…], hidden:[id…] }；沒記過的 app（新裝的）排在最後面。
     //   「從桌面移除」只是不擺出來，不是刪除：拿掉的都在應用商城「我的應用」最上面，可以放回來。
     const LAYOUT_KEY = 'aurelia_phone_layout';
-    const DOCK_IDS = ['sysset', 'settings', 'album', 'phone'];   // 第一次開的 dock
+    const DOCK_IDS = ['wx', 'settings', 'album', 'phone'];   // 第一次開的 dock
     const DOCK_MAX = 4;
     // 不能從桌面拿掉的：應用商城是「放回桌面」的地方，設置是退路——拿掉這兩個就回不來了
     const PINNED = ['appstore', 'sysset'];
@@ -659,9 +659,16 @@
         let l = null;
         try { l = JSON.parse(win.localStorage.getItem(LAYOUT_KEY)); } catch (e) {}
         l = l || {};
+        // 舊固定列只換原來的設置格，已有微信則直接收攏，保留其餘順序和手動隱藏。
+        const dock = Array.isArray(l.dock) ? l.dock : DOCK_IDS.slice();
+        const slot = dock.indexOf('sysset');
+        if (slot >= 0) {
+            if (dock.includes('wx') || l.hidden?.includes('wx')) dock.splice(slot, 1);
+            else dock[slot] = 'wx';
+        }
         return {
             grid: Array.isArray(l.grid) ? l.grid : [],
-            dock: Array.isArray(l.dock) ? l.dock : DOCK_IDS.slice(),
+            dock,
             hidden: Array.isArray(l.hidden) ? l.hidden.filter(function (id) { return PINNED.indexOf(id) < 0; }) : [],
             seen: Array.isArray(l.seen) ? l.seen : []   // 🧩 這幾個組件已經決定過要不要上桌面（見 _seedWidgets）
         };
@@ -677,6 +684,9 @@
     function _otherEntrances() {
         const wrist = _dockHost?.closest('.lw-wrist');
         const skip = new Set();
+        // 獨立手機可能沒有大廳或劇情。缺少外部入口時讓設置回到格子。
+        if (!win.OS_SIMS?.active && (wrist || [...document.querySelectorAll('.lstage-set-btn, #lb-dock-set, #page-game #btn-settings')]
+            .some(el => el.getClientRects().length))) skip.add('sysset');
         if (wrist) {
             if (wrist.querySelector('.lw-daily [data-k="raw"]')) skip.add('raw');
             if (wrist.querySelector('.lw-state[data-k="state"]')) skip.add('avsvar');
