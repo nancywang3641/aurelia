@@ -124,6 +124,8 @@
   background:transparent; flex:1; min-height:0; margin-top:6px; font-size:13px; text-align:left;
 }
 .lw-av .avs-content { padding:0 3px 0 0; min-height:0; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--pxb-line) transparent; }
+.lw-av .lw-workshop { margin-bottom:9px; }
+.lw-av.avs-l2-full .lw-workshop { display:none; }
 .lw-av .avs-st { gap:9px; overflow-wrap:anywhere; }
 .lw-av .avs-card, .lw-av .avs-st-nav, .lw-av .avs-st-adv-sec { border:1px solid var(--pxb-line); border-radius:12px; background:rgba(255,255,255,.78); padding:10px 12px; box-shadow:none; }
 .lw-av .avs-st-story { border-left:3px solid var(--pxb-lit); }

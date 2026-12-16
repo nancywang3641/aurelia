@@ -151,11 +151,18 @@
             '<div class="lw-av avs-container"><div class="avs-content"></div></div>');
         const box = sheet.pageEl.querySelector('.lw-av');
         const content = box.querySelector('.avs-content');
+        const workshop = btn('avs-st-nav lw-workshop',
+            '<span class="avs-st-nav-txt">' + fa('fa-fire') + ' 變數工坊<span class="avs-st-nav-sub">變數包、煉丹爐做面板</span></span>'
+            + '<span class="avs-st-nav-chev" aria-hidden="true">›</span>', '', () => {
+                // 工坊與手環共用狀態容器，先解除手環的更新監聽，避免存檔時搶回渲染位置。
+                sheet.leave();
+                go(() => win.AureliaControlCenter.showOsApp('avs'));
+            });
         let view;
         // 狀態模組同時只綁定一個容器；離頁時拆下內容，避免跟手機裡的編輯器共用欄位。
         async function refresh() {
             const target = view = document.createElement('div');
-            content.replaceChildren(target);
+            content.replaceChildren(workshop, target);
             box.classList.remove('avs-l2-full');
             target.textContent = '載入狀態中…';
             try {
@@ -181,7 +188,8 @@
             view = null;
         };
         sheet.resume = () => {
-            if (view && view.childElementCount && !win.OS_AVS_STATE?.isHost(view)) refresh();
+            if (!view) sheet.refresh();
+            else if (view.childElementCount && !win.OS_AVS_STATE?.isHost(view)) refresh();
         };
         sheet.back.onclick = () => {
             if (box.classList.contains('avs-l2-full')) box.querySelector('.avs-l2-back').click();
