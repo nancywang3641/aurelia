@@ -534,6 +534,21 @@ Magic_Beginning
 </NPC_GenProt>`
         },
         {
+            id: "voice_channel",
+            name: "🎧模式｜語音頻道",
+            on: true, depth: 0, role: 0,
+            content: `### 語音頻道
+不同地點的多人即時交談（遊戲語音、遠距會議、群組通話等），在 <content> 內依序使用以下格式，每個指令獨佔一行。單獨來電、接聽與掛斷用 <call>，兩種模式不要巢狀使用。
+<voice name="頻道名" members="名1,名2">
+[Char|名|表情|「台詞」]
+[Chip|名|表情|短句]
+[Voice|join|名]
+[Voice|leave|名]
+</voice>
+頻道名依情境自訂，members 只列開場在線的遠端成員，以逗號分隔。名字與角色名一致，加入後才發言，離線用 leave。主角和同室者不列入名單。遠端台詞亮頭像，同室人物照常上舞台，主角照常用對話框。自由模式的 Char 依總綱省略表情欄。
+Chip 僅限在線成員短暫插話、笑聲或吐槽，緊接被回應的主句，跟主句同頁，不另寫進台詞。頻道開著仍可用 [Bg]、[Scene]、[BGM] 和旁白，結束時務必關閉頻道。`
+        },
+        {
             id: "call_phone",
             name: "📱模式｜通話與手機聊天(Call/Phone)",
             on: true, depth: 0, role: 0,

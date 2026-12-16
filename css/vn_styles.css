@@ -3176,3 +3176,110 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 #aurelia-extractor-phone-overlay .ue-avs-home { padding: 6px 0 18px; }
 #aurelia-extractor-phone-overlay .ue-avs-home .sth { background: transparent; }
 #aurelia-extractor-phone-overlay .ue-avs-home .sth:not(.sth-none) { padding: 0; }
+
+/* 語音頻道和舞台共存。卡片只橫向溢出，短反應留在同一個捲動區。 */
+#page-game .vn-voice {
+    --vnv-size: clamp(118px, min(12vw, 21vh), 220px);
+    position: absolute; z-index: 9;
+    top: calc(72px + env(safe-area-inset-top, 0px)); right: 20px;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    max-width: min(60%, 920px); color: var(--pxb-ink);
+    font: 14px/1.4 var(--font-classic); pointer-events: none;
+}
+.vn-voice .vnv-bar {
+    display: flex; align-items: center; max-width: 100%; pointer-events: auto;
+    background: var(--pxb-footbg); border: 1px solid var(--pxb-line); border-radius: 2em;
+}
+.vn-voice button {
+    display: flex; align-items: center; gap: .6em; margin: 0; padding: .55em 1em;
+    background: none; border: 0; color: inherit; box-shadow: none;
+    cursor: pointer; font: inherit; letter-spacing: .045em; white-space: nowrap;
+}
+.vn-voice .vnv-fold { min-width: 0; }
+.vn-voice .vnv-fold strong, .vn-voice .vnv-label b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vn-voice .vnv-fold i, .vn-voice .vnv-fold span { color: var(--pxb-node); }
+.vn-voice .vnv-fold span { font: .95em ui-monospace, monospace; flex-shrink: 0; max-width: 35%; text-overflow: ellipsis; overflow: hidden; }
+.vn-voice .vnv-fold i:last-child { font-size: .75em; }
+.vn-voice .vnv-fold[aria-expanded="false"] i:last-child { transform: rotate(180deg); }
+.vn-voice .vnv-auto { position: relative; color: var(--pxb-ink2); }
+.vn-voice .vnv-auto::before { content: ''; position: absolute; left: 0; height: 1.05em; border-left: 1px solid var(--pxb-line); }
+.vn-voice button:hover, .vn-voice .vnv-auto[aria-pressed="true"] { color: var(--pxb-lit); }
+.vn-voice .vnv-cards {
+    position: relative; display: flex; gap: 10px; max-width: 100%; padding-bottom: 4.6em;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+    pointer-events: auto;
+}
+.vn-voice .vnv-cards[hidden], .vn-voice img[hidden], .vn-voice .vnv-chip:empty { display: none; }
+.vn-voice .vnv-cards::-webkit-scrollbar { display: none; }
+.vn-voice .vnv-card {
+    position: relative; flex: 0 0 var(--vnv-size); aspect-ratio: 1.07;
+    border-radius: min(12px, 1.5vw); background: var(--pxb-bg); isolation: isolate;
+}
+.vn-voice .vnv-card::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    border: 1px solid var(--pxb-axis);
+}
+.vn-voice .vnv-card.is-current::after {
+    border: 2px solid var(--pxb-lit);
+    box-shadow: inset 0 0 16px var(--pxb-line);
+}
+.vn-voice .vnv-photo { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.vn-voice .vnv-card img.is-tall { transform: scale(2.1); transform-origin: center top; object-position: center 3%; }
+.vn-voice .vnv-card img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    object-position: center 12%; border-radius: inherit; opacity: .76;
+}
+.vn-voice .is-current img, .vn-voice .vnv-card:has(.vnv-chip:not(:empty)) img { opacity: 1; }
+.vn-voice .vnv-label {
+    position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: .4em;
+    padding: .6em .75em; border-radius: inherit;
+    background: linear-gradient(transparent 46%, var(--pxb-footbg));
+}
+.vn-voice .vnv-photo:has(img[hidden]) + .vnv-label { align-items: center; justify-content: center; background: radial-gradient(var(--pxb-line), transparent); }
+.vn-voice .vnv-photo:has(img[hidden]) + .vnv-label b { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.vn-voice .vnv-photo:has(img[hidden]) + .vnv-label i.fa-microphone { display: none; }
+.vn-voice .is-current .vnv-label { color: var(--pxb-lit); }
+.vn-voice .vnv-label > i { color: var(--pxb-ink2); margin-bottom: .22em; font-size: .9em; }
+.vn-voice .vnv-wave, .vn-voice .is-talking .vnv-label > i { display: none; }
+.vn-voice .is-talking .vnv-wave { display: flex; gap: 2px; align-items: center; height: 1.4em; }
+.vn-voice .is-talking .vnv-wave i {
+    width: 2px; height: 1em; border-radius: 2px; background: currentColor;
+    animation: vnv-speech .42s ease-in-out infinite alternate;
+}
+.vn-voice .vnv-wave i:nth-child(even) { animation-delay: -.3s; height: .7em; }
+.vn-voice .vnv-wave i:nth-child(3) { animation-delay: -.6s; height: 1.2em; }
+@keyframes vnv-speech { from { transform: scaleY(.22); } to { transform: scaleY(1); } }
+.vn-voice .vnv-chip {
+    position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%);
+    box-sizing: border-box; width: max-content; max-width: 100%; padding: .38em .72em;
+    border-radius: .85em; color: var(--pxb-bg); background: var(--pxb-ink);
+    font-size: .95em; font-weight: 600; text-align: center; overflow-wrap: anywhere;
+    animation: vnv-aside .16s ease-out;
+}
+.vn-voice .vnv-chip::before {
+    content: ''; position: absolute; left: 50%; top: -4px; width: 9px; height: 9px;
+    transform: translateX(-50%) rotate(45deg); background: inherit;
+}
+@keyframes vnv-aside { from { opacity: 0; transform: translate(-50%, -5px); } }
+@media (max-width: 480px) {
+    #page-game .vn-voice {
+        --vnv-size: clamp(78px, 29vw, 128px);
+        top: calc(60px + env(safe-area-inset-top, 0px)); right: 74px;
+        max-width: calc(100% - 86px); gap: 8px; font-size: 12px;
+    }
+    .vn-voice .vnv-cards { gap: 7px; }
+    .vn-voice .vnv-chip { padding-inline: .55em; }
+    .vn-voice .vnv-cards:has(> :nth-child(3)) { --vnv-size: calc((100vw - 100px) / 3); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+    #page-game .vn-voice {
+        --vnv-size: clamp(60px, 22vh, 112px); top: calc(16px + env(safe-area-inset-top, 0px));
+        right: 20px; max-width: calc(100% - 40px); gap: 12px; font-size: 12px;
+    }
+    .vn-voice .vnv-bar { margin-right: 216px; max-width: calc(100vw - 414px); }
+    .vn-voice .vnv-cards { max-width: 42vw; padding-bottom: 3.6em; gap: 7px; }
+    .vn-voice .vnv-label { padding: .5em; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vn-voice .is-talking .vnv-wave i, .vn-voice .vnv-chip { animation: none; }
+}

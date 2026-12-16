@@ -67,6 +67,199 @@
         } catch (e) {}
     })();
 
+    // 語音是舞台上的一層。只在正文解讀控制行，不切換手機模式。
+    function voiceOp(line) {
+        if (/^<voice\b[^>]*>$/i.test(line)) {
+            const attrs = Object.fromEntries(Array.from(line.matchAll(/\b(name|members)\s*=\s*(["'])(.*?)\2/g), m => [m[1], m[3].trim()]));
+            return { op: 'open', title: attrs.name || '語音頻道', names: (attrs.members || '').split(/[,，]/).map(n => n.trim()).filter(Boolean) };
+        }
+        if (/^<\/voice>$/i.test(line)) return { op: 'close' };
+        const m = line.match(/^\[Voice\|(join|leave)\|([^|\]]+)\]$/);
+        if (m) return { op: m[1], name: m[2].trim() };
+    }
+
+    // 預熱與早鳥都會看 [Avatar]。只在遠端出現的人保留聲線，不為頻道排產圖。
+    const voiceKey = n => win.OS_ZH?.key?.(n.trim()) || n.trim();
+    function voiceOnly(text) {
+        if (!/<voice\b/i.test(text)) return null;
+        const remote = new Set(), stage = new Set(), online = new Set();
+        for (const [line] of text.matchAll(/<\/?voice\b[^>]*>|\[(?:Voice|Char|Inner)\|[^\]\n]+\]/gi)) {
+            const op = voiceOp(line);
+            if (op) {
+                if (op.op === 'open' || op.op === 'close') online.clear();
+                if (op.op === 'leave') online.delete(voiceKey(op.name));
+                for (const n of op.names || (op.op === 'join' ? [op.name] : [])) {
+                    online.add(voiceKey(n)); remote.add(voiceKey(n));
+                }
+            } else {
+                const n = voiceKey(line.split('|')[1]);
+                if (!online.has(n)) stage.add(n);
+            }
+        }
+        return new Set([...remote].filter(n => !stage.has(n)));
+    }
+
+    function openVoice(core, op) {
+        const root = document.createElement('section');
+        root.className = 'vn-voice pxb-win pxb-noir';
+        root.innerHTML = '<div class="vnv-bar"><button type="button" class="vnv-fold" aria-expanded="true">' +
+            '<i class="fa-solid fa-headphones"></i><strong></strong><span></span><i class="fa-solid fa-chevron-up"></i></button>' +
+            '<button type="button" class="vnv-auto" aria-pressed="false">自動</button></div><div class="vnv-cards"></div>';
+        const fold = root.querySelector('.vnv-fold'), auto = root.querySelector('.vnv-auto'), row = root.querySelector('.vnv-cards');
+        fold.querySelector('strong').textContent = op.title;
+        document.getElementById('page-game').appendChild(root);
+        const cards = Object.create(null);
+        const find = n => core._nameIn(cards, n);
+        const mc = Object.create(null);
+        if (core._voiceMc) mc[core._voiceMc] = true;
+        const isSelf = n => core._nameIn(mc, n) != null || core._isMcName(n) || n === 'User' || n === '我';
+        let playing = false, advance, talk, active, delay = 0;
+        const bubbles = new Set();
+        const headCache = new Map();
+        const heads = VN_Cache.keys('avatar_cache').then(keys => Object.fromEntries(keys.map(k => [k, true])));
+
+        // 只讀圖鑑、現成素材與目前世界的快取。表情切換後，較慢回來的舊圖不能覆寫新圖。
+        async function portrait(card, name, exp) {
+            if (card.dataset.exp === exp) return;
+            card.dataset.exp = exp;
+            const current = () => card.isConnected && card.dataset.exp === exp;
+            const gallery = win.OS_CHAR_GALLERY;
+            const lookup = (table, k) => { const hit = core._nameIn(table, k); return hit == null ? '' : table[hit]; };
+            const image = card.querySelector('img');
+            const urls = [];
+            for (const e of new Set([exp, gallery?.nearExp?.(exp)].filter(Boolean))) {
+                urls.push(await gallery?.localUrl(name, e), lookup(core._lorebookExpCache, name + '_' + e));
+                if (VN_Config.data.spriteBase) urls.push(VN_Config.data.spriteBase + name + '_' + e + '.png');
+            }
+            if (!current()) return;
+            const k = core._nameIn(await heads, name);
+            if (k != null) {
+                if (!headCache.has(k)) headCache.set(k, VN_Cache.get('avatar_cache', k).then(r => VN_Cache.headOf(r)));
+                urls.push(await headCache.get(k));
+            }
+            urls.push(lookup(core._lorebookAvatarCache, name), lookup(core._avatarMemCache, name));
+            if (!current()) return;
+            const sources = [...new Set(urls.filter(Boolean))];
+            const next = async () => {
+                if (!current()) return;
+                const url = sources.shift();
+                if (url) { image.src = url; return; }
+                image.onerror = null;
+                const ref = await gallery?.userRefUrl(name);
+                if (!current()) return;
+                if (ref) image.src = ref;
+                else image.hidden = true;
+            };
+            image.onload = () => {
+                image.classList.toggle('is-tall', image.naturalHeight > image.naturalWidth * 1.55);
+                image.hidden = false;
+            };
+            image.onerror = next;
+            next();
+        }
+
+        function status() {
+            fold.querySelector('span').textContent = row.hidden && active ? active.title : row.childElementCount;
+        }
+        function change(name, join) {
+            const k = find(name);
+            if (join) {
+                if (!name || k != null || isSelf(name)) return;
+                const card = document.createElement('div');
+                card.className = 'vnv-card';
+                card.innerHTML = '<div class="vnv-photo"><img alt="" hidden></div><div class="vnv-label"><b></b><i class="fa-solid fa-microphone"></i>' +
+                    '<span class="vnv-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div><div class="vnv-chip"></div>';
+                card.querySelector('b').textContent = name;
+                card.title = name;
+                cards[name] = card;
+                row.appendChild(card);
+                for (const slot of core._stage) if (slot && find(slot.name) === name) core._stageRemove(slot.name);
+                portrait(card, name, 'Neutral');
+            } else if (k != null) {
+                cards[k].remove();
+                delete cards[k];
+            }
+            status();
+        }
+
+        function reveal(card) {
+            if (!card || row.hidden) return;
+            if (card.offsetLeft < row.scrollLeft || card.offsetLeft + card.offsetWidth > row.scrollLeft + row.clientWidth)
+                row.scrollLeft = card.offsetLeft - (row.clientWidth - card.offsetWidth) / 2;
+        }
+        function schedule() {
+            clearTimeout(advance);
+            if (!playing || !delay || document.hidden || document.querySelector('#vn-log-overlay.active')) return;
+            advance = setTimeout(() => {
+                if (!root.isConnected || !root.getClientRects().length || core.mode !== 'vn') return;
+                if (core._twTimer) { schedule(); return; }
+                core.next();
+            }, delay);
+        }
+        auto.onclick = () => {
+            playing = !playing;
+            auto.textContent = playing ? '暫停' : '自動';
+            auto.setAttribute('aria-pressed', String(playing));
+            schedule();
+        };
+        fold.onclick = () => {
+            row.hidden = !row.hidden;
+            fold.setAttribute('aria-expanded', String(!row.hidden));
+            status(); reveal(active);
+        };
+        document.addEventListener('visibilitychange', schedule);
+
+        function clear() {
+            clearTimeout(advance); clearTimeout(talk); delay = 0;
+            bubbles.forEach(clearTimeout); bubbles.clear();
+            if (active) {
+                active.classList.remove('is-current', 'is-talking');
+                active = null;
+                status();
+            }
+            row.querySelectorAll('.vnv-chip').forEach(el => { el.textContent = ''; });
+        }
+        function page(name, text, exp) {
+            const who = name && find(name);
+            if (who && exp !== null && !/^\s*\*/.test(text)) {
+                active = cards[who];
+                portrait(active, who, exp || 'Neutral');
+                active.classList.add('is-current', 'is-talking');
+                status(); reveal(active);
+                talk = setTimeout(() => active.classList.remove('is-talking'), Math.max(1300, text.length * 155));
+            }
+            // 緊隨正文的反應屬於同一頁；預讀但不改播放索引，讓重播語音仍指向主句。
+            let m, offset = 820, i = core.index + 1;
+            while ((m = /^\[Chip\|([^|]+)\|([^|]*)\|(.+)\]$/.exec(core.script[i++]))) {
+                const k = find(m[1].trim());
+                if (k == null) continue;
+                const card = cards[k], emotion = m[2].trim(), note = m[3].trim();
+                bubbles.add(setTimeout(() => {
+                    portrait(card, k, emotion || 'Neutral');
+                    const chip = card.querySelector('.vnv-chip');
+                    chip.textContent = note;
+                    reveal(card);
+                    bubbles.add(setTimeout(() => { if (chip.textContent === note) { chip.textContent = ''; reveal(active); } }, 2200));
+                }, offset));
+                offset += 900;
+            }
+            delay = Math.max(3350, text.length * 145 + 630, offset + 1200);
+            schedule();
+        }
+        status();
+        op.names.forEach(n => change(n, true));
+        return {
+            change, page, clear, schedule,
+            offstage: n => find(n) != null || isSelf(n),
+            close() {
+                clear();
+                document.removeEventListener('visibilitychange', schedule);
+                root.remove();
+                core._channel = null;
+            }
+        };
+    }
+
     // === 3. 核心腳本邏輯 ===
     const VN_Core = {
         script: [], index: -1, avatars: {}, charVoices: {}, currentName: '', currentExp: '', mode: 'vn',
@@ -383,6 +576,7 @@
         },
 
         resetState: function() {
+            this._channel?.close();
             this.clearTimers();
             this._twTimer = null;
             this._autoTimer = null;
@@ -635,6 +829,7 @@
             const _txtNoCot = String(txt).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
             const contentMatch = _txtNoCot.match(/<content>([\s\S]*?)<\/content>/i);
             let storyText = contentMatch ? contentMatch[1] : _txtNoCot;
+            this._voiceMc = (storyText.match(/\[Protagonist\|([^|\]]+)/i)?.[1] || '').trim();
             // 卡自帶「AI 直出裸 HTML 美化卡」(無正則參與、無自訂 tag 包裹)：先整塊收走，
             // 免得下面按行切割把 <div style=…> 拆成碎旁白（美化卡整個散架）
             storyText = this._extractRawHtmlCards(storyText);
@@ -675,8 +870,8 @@
             //   每個 [Char|...] 自成一行、中間/前後的旁白各自一行，下游照常渲染對話泡/旁白。
             //   不靠 AI 守排版規範，腳本端硬切（同 WX 拆 [图片:] 的思路）。
             this.script = this.script.flatMap(l => {
-                if (l.indexOf('[Char|') === -1) return [l];
-                const re = /\[Char\|[^\]]*\]/g;
+                if (!/\[(?:Char|Chip|Voice)\||<\/?voice\b/i.test(l)) return [l];
+                const re = /\[(?:Char|Chip|Voice)\|[^\]]*\]|<\/?voice\b[^>]*>/g;
                 const out = []; let last = 0, m;
                 while ((m = re.exec(l)) !== null) {
                     if (m.index > last) { const before = l.slice(last, m.index).trim(); if (before) out.push(before); }
@@ -707,7 +902,7 @@
             // 預處理：移除外部作者區塊標籤內的原始文字行
             // 這些行的內容由 DOM 渲染版本呈現（_showDomBlock），原文不需出現在對話框
             {
-                const _skipSys = ['content','call','chat','browser','nav','moments','status','summary','avatar','scene',
+                const _skipSys = ['content','voice','call','chat','browser','nav','moments','status','summary','avatar','scene',
                     // 🚨 章節卡：prompt 規定每輪必出，裡面裝的是 [Story|/[Chapter|/[BGM|/[Bg|/[Avatar|。
                     //    不列白名單的話會被下面的「未知 XML 區塊過濾器」當成作者的 HTML 美化區塊，
                     //    整塊內容刪光 → 背景/BGM/左上角場景 tag 全沒（立繪還在，因為早鳥直接掃原文）。
@@ -826,7 +1021,7 @@
             this._prewarmBgs();
             this._prewarmScenes();
             this._prewarmItems();
-            this._prewarmAvatars();
+            this._prewarmAvatars(storyText);
             this._deferVoicePrewarm();   // 語音延後：等圖片預熱清空才開跑（圖片優先進顯卡）
             this._startImgGate = true;   // 開場閘門上膛：第一行劇情文本渲染前檢查圖片（卡片/指令不受影響）
             // 🎭 立繪什麼時候收交給 Jev（os_jev_stage.js）：不 await，排好時間表回來才生效（_jevStageHit／_jevStageCatchUp）。
@@ -1886,9 +2081,10 @@
         //        _hoistSceneDirectivesFromDynBlocks/_prewarmBgs/_prewarmItems/_safeFetchItem/_doFetchItem/_parseSceneBlock/
         //        _prewarmScenes/_saveSceneToDisk/_safeFetchScene/retrySceneCg/_setSceneCgFailed/_doFetchScene
 
-        _prewarmAvatars: function() {
+        _prewarmAvatars: function(storyText) {
             // ⭐ 不再因 spriteBase 整批跳過（靜態立繪只是 fallback 第一層）；改為下方逐角色探靜態圖、缺的才生。
-            const names = Object.keys(this.avatars);
+            const remote = voiceOnly(storyText);
+            const names = Object.keys(this.avatars).filter(n => !remote?.has(voiceKey(n)));
             // 把 persona 名字也納入預熱
             try {
                 const uName = win.OS_PERSONA?.getName?.() || win.OS_API?.getGlobalUserName?.();
@@ -2555,6 +2751,7 @@
             try {
                 if (!text) return;
                 // 1) 頭像（[Avatar|名|外觀] 或 [Avatar|名|聲線|外觀]；外觀取最後段，聲線存 charVoices）
+                const remote = voiceOnly(text);
                 const pairs = [];
                 const reAv = /^\s*\[Avatar\|([^|\]\n]+)\|([^\]\n]+)\]\s*$/gmi;
                 let m;
@@ -2565,7 +2762,7 @@
                     const d = this._avatarDescOf(rest);
                     // 🚨 穿著保險要在這裡也套一次：早鳥比 loadScript 早，它生完就進快取，
                     //    只修 loadScript 那條等於沒修（下次讀到的是早鳥存的那張裸圖）。
-                    if (n && d && !pairs.some(p => p.name === n)) pairs.push({ name: n, desc: this._safeOutfit(d) });
+                    if (n && d && !remote?.has(voiceKey(n)) && !pairs.some(p => p.name === n)) pairs.push({ name: n, desc: this._safeOutfit(d) });
                 }
                 if (pairs.length) {
                     console.log(`[VN] 頭像早鳥：收到 ${pairs.length} 位（${pairs.map(p => p.name).join('、')}）`);
@@ -2995,10 +3192,12 @@
         next: function () {
             this.clearTimers();
             if (this.skipTypewriter()) { this.checkAutoNext(); return; }
+            this._channel?.clear();
 
             this.hideOverlays();
 
             if (this.index >= this.script.length - 1) {
+                this._channel?.close();
                 document.getElementById('dialogue-text').innerHTML = "";
                 document.getElementById('speaker-name').style.display = 'none';
                 this.isSkip = false; this.updateControlUI();
@@ -3284,6 +3483,17 @@
                 this._hideWriterCurtain();   // 沒圖可等：把「故事撰寫中」幕布收掉直接開演
             }
 
+            if (this.mode === 'vn') {
+                const voice = voiceOp(line);
+                if (voice) {
+                    if (voice.op === 'open' || voice.op === 'close') this._channel?.close();
+                    if (voice.op === 'open') this._channel = openVoice(this, voice);
+                    else if (voice.op !== 'close') this._channel?.change(voice.name, voice.op === 'join');
+                    return this.next();
+                }
+                if (line.startsWith('[Chip|')) return this.next();
+            }
+
             if (line.startsWith('<chat')) { if(win.VN_Phone) win.VN_Phone.initChat(this, line); return; }
             if (line.startsWith('</chat>')) { if(win.VN_Phone) win.VN_Phone.exitChat(this); return; }
             if (line.startsWith('<call')) { if(win.VN_Phone) win.VN_Phone.initCall(this, line); return; }
@@ -3435,7 +3645,7 @@
 
             // --- 自訂區塊過濾 ---
             {
-                const _sysXml = ['content','call','chat','browser','nav','moments','status','summary','avatar','scene','system',
+                const _sysXml = ['content','voice','call','chat','browser','nav','moments','status','summary','avatar','scene','system',
                     'p','div','span','br','hr','b','i','em','strong','a','img',
                     'ul','ol','li','table','tr','td','th','thead','tbody','tfoot',
                     'h1','h2','h3','h4','h5','h6','blockquote','pre','code','section','aside'];
@@ -3859,13 +4069,15 @@
                 // 聲線已搬到 [Avatar]：[Char] 沒帶就用 Avatar 宣告的固定聲線（隨機 NPC 才在 [Char] 自帶）
                 if (!typeHint) typeHint = this.charVoices[p[0]] || '';
 
-                this.updateSprite(p[0], rawExp);
-                this.renderVN(p[0], _cx.text);
+                const remote = this._channel?.offstage(p[0]);
+                if (remote) this._applyStageLighting(-1);
+                else this.updateSprite(p[0], rawExp);
+                this.renderVN(p[0], _cx.text, undefined, rawExp);
                 this.addLog(p[0], _cx.text);
                 this.playSFX(_cx.sfx !== 'NA' ? _cx.sfx : ex.sfx);
                 // 第五欄 |Leave：這句演完(下一次 next)把該角色立繪撤下——強制狀態欄取代 AI 老忘記的 [Exit] 行
                 //    這章 Jev 有回答就不聽第五欄（整章聽 Jev，見 os_jev_stage.js）
-                if (ex.stage === 'leave' && !this._jevStage) (this._pendingLeave = this._pendingLeave || []).push(p[0]);
+                if (!remote && ex.stage === 'leave' && !this._jevStage) (this._pendingLeave = this._pendingLeave || []).push(p[0]);
                 this._lastChar = p[0];
                 this._currentChar = { charName: p[0], text: _cx.text, emotion: this._mapExprToEmotion(rawExp), expression: rawExp, typeHint: typeHint };
                 this.updateControlUI();
@@ -3898,7 +4110,7 @@
                 const _ix = this._extractInlineSFX(ex.text);   // 正文內 #SFXID#
                 const _innerClean = _ix.text.replace(/^\*{1,2}|\*{1,2}$/g, '').trim();
                 if (!_innerClean) { this.playSFX(_ix.sfx !== 'NA' ? _ix.sfx : ex.sfx); return this.next(); }   // 只剩音效→跳過空框
-                this.updateSprite(p[0], 'Think');
+                if (!this._channel?.offstage(p[0])) this.updateSprite(p[0], 'Think');
                 this.renderVN(p[0], _innerClean, 'inner');
                 this.addLog(p[0], _innerClean);
                 this.playSFX(_ix.sfx !== 'NA' ? _ix.sfx : ex.sfx);
@@ -4381,6 +4593,7 @@
             VN_CtxMonitor.saveLimit(val);
         },
         toggleSkip: function() {
+            this._channel?.close();
             this.clearTimers();
             this.isSkip = false;
             this._twSpeed = VN_Settings.data.twSpeed || 30;
@@ -4486,8 +4699,8 @@
         },
         addLog: function(name, text) { this.logHistory.push({ name, text: text.replace(/\*/g, '') }); },
         // 紀錄裡的名字和台詞是模型寫的原文：轉義再放（以前原樣塞，台詞裡夾 <img onerror> 一打開紀錄就跑）
-        showLog: function() { const content = document.getElementById('vn-log-content'); const _e = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); content.innerHTML = this.logHistory.map(log => `<div class="vn-log-item"><div class="vn-log-name">${_e(log.name)}</div><div class="vn-log-text">${_e(log.text)}</div></div>`).join(''); document.getElementById('vn-log-overlay').classList.add('active'); setTimeout(() => { content.scrollTop = content.scrollHeight; }, 50); },
-        hideLog: function() { document.getElementById('vn-log-overlay').classList.remove('active'); },
+        showLog: function() { const content = document.getElementById('vn-log-content'); const _e = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); content.innerHTML = this.logHistory.map(log => `<div class="vn-log-item"><div class="vn-log-name">${_e(log.name)}</div><div class="vn-log-text">${_e(log.text)}</div></div>`).join(''); document.getElementById('vn-log-overlay').classList.add('active'); this._channel?.schedule(); setTimeout(() => { content.scrollTop = content.scrollHeight; }, 50); },
+        hideLog: function() { document.getElementById('vn-log-overlay').classList.remove('active'); this._channel?.schedule(); },
 
         typewriter: function(el, html, speed) {
             if (this._twTimer) { clearTimeout(this._twTimer); this._twTimer = null; }
@@ -4584,7 +4797,8 @@
             return this.parseMarkdown(x.orig) + (x.tl ? '<span class="vn-tl">' + this.parseMarkdown(x.tl) + '</span>' : '');
         },
         parseMarkdown: function(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.+?)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'<em>$1</em>'); },
-        renderVN: function(n, t, mode) {
+        renderVN: function(n, t, mode, exp) {
+            this._channel?.page(n, t, mode === 'inner' ? null : exp);
             // 🎬 鋪底式場景插圖：每渲染一句對話 -1，停滿 3 句就淡出（CSS opacity transition）
             if (this._sceneCgLinger > 0 && !this._sceneCgHold) {   // 正常插圖：每句 -1，停滿 3 句淡出
                 this._sceneCgLinger--;
@@ -4628,7 +4842,7 @@
             this.typewriter(dtEl, this._tlHtml(t));   // 外語台詞的翻譯拆到下面一行
             // 👄 出聲的台詞才動嘴（內心話 *…* 不動），旁白／內心那句先把上一個人的嘴收起來（vn_core_stage 的 _mouthTalk）
             try {
-                if (n && mode !== 'inner' && !/^\s*\*/.test(String(t || ''))) this._mouthTalk && this._mouthTalk(n, t);
+                if (n && !this._channel?.offstage(n) && mode !== 'inner' && !/^\s*\*/.test(String(t || ''))) this._mouthTalk && this._mouthTalk(n, t);
                 else this._mouthHalt && this._mouthHalt();
             } catch (e) {}
         },

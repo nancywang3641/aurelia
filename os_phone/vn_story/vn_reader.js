@@ -159,6 +159,10 @@
         const cm = s.match(/<content>([\s\S]*?)<\/content>/i);
         if (cm) s = cm[1];
         else s = s.replace(/<\/?(content)[^>]*>/gi, '');
+        // 文字閱讀保留頻道歸屬與短反應，不讓控制行混進小說正文。
+        s = s.replace(/<voice\b[^>]*\bname\s*=\s*(["'])(.*?)\1[^>]*>/gi, (_, q, n) => '〔' + n.trim() + '〕')
+            .replace(/\[Chip\|([^|\]]+)\|[^|\]]*\|([^\]\n]+)\]/g, (_, n, t) => '（' + n.trim() + '：' + t.trim() + '）')
+            .replace(/\[Voice\|(join|leave)\|([^\]]+)\]/g, (_, op, n) => '〔' + n.trim() + (op === 'join' ? ' 上線' : ' 離線') + '〕');
         // [Char] 有四欄（自由模式）和五欄兩種，第三欄不一定是台詞：剝掉尾巴 Stay/Leave，取帶「」或 * 的那欄（同 os_api_engine 的 _charLine）
         s = s.replace(/\[(Char\|[^\]\n]*)\]/g, (_, inner) => {
             const f = inner.split('|'); const n = (f[1] || '').trim(); let r = f.slice(2).map(x => x.trim());
