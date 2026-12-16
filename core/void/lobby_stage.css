@@ -950,3 +950,29 @@
     .lsb-title-row .pxb-ttl b { font-size:20px; }
     .lsb-page { margin:0 -8px; }
 }
+/* 矮窗把標題和頁籤併排，清單與編輯欄改由內頁整體捲動，外框維持原高。 */
+@media (min-width:641px) and (max-height:540px) {
+    .lsb-book { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; gap:8px 24px; padding-top:14px; }
+    .lsb-title-row { margin:0; padding:0; }
+    .lsb-title-row .pxb-ttl { --pxb-rise:14px; }
+    .lsb-tabs { margin-right:42px; }
+    .lsb-book > .lsb-page, .lsb-book > .pxb-foot { grid-column:1 / -1; }
+}
+.lsb-page { container: shelf / size; }
+.lsb-book .swb-sheet { max-height:100%; box-sizing:border-box; overflow-y:auto; }
+@container shelf (max-height:380px) {
+    .lsb-book .swb-page { overflow-y:auto; overscroll-behavior:contain; gap:9px; }
+    .lsb-book .swb-page > * { flex:none; }
+    .lsb-book .swb-page > :is(.swb-form,.swb-list,.mc-blocks) { overflow:visible; }
+    .lsb-book .swb-page > :is(.mc-chat,.swb-chatlog):not(:empty) { max-height:50%; }
+}
+@container shelf (min-width:500px) and (max-height:360px) {
+    .lsb-book .swb-sheet { display:grid; grid-template-columns:1fr 1fr; }
+    .lsb-book .swb-sheet-title { grid-column:1 / -1; }
+    .lsb-book .swb-sheet-btn.cancel:nth-child(even) { grid-column:1 / -1; }
+    .lsb-book .swb-tools { flex-direction:row; }
+    .lsb-book .swb-tools > * { flex:1; min-width:0; }
+    .lsb-book .swb-list > .swb-empty { display:flex; align-items:center; gap:16px; padding:4px; }
+    .lsb-book .swb-list .swb-empty-art { font-size:28px; margin:0; }
+    .lsb-book .mc-charcard { padding-block:8px; }
+}

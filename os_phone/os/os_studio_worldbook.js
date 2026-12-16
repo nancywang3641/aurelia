@@ -3,7 +3,7 @@
 // 職責：建/複製/編輯酒館 lorebook；5 換頁 UI（選書→瀏覽條目→條目詳情→AI討論→確認改動）；
 //       跟主/副模型聊規則 → AI 吐 <wb> ops → 真 diff 累積 merge → 用戶確認後才寫入酒館。
 // 依賴：window.OS_STUDIO._b 橋（_sgcEsc/renderMarkdown/_studioBadReply/_wbTH/_wbToast）；
-//       載入順序必須在 os_studio.js 之後（index.js PHONE_FILES）。入口＝win.OS_STUDIO_WB.renderWorldbookPanel()。
+//       載入順序必須在 os_studio.js 之後（index.js PHONE_FILES）。入口＝win.OS_STUDIO_WB.renderWorldbookPanel(host)。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -31,6 +31,7 @@
     let _wbWorking = null;   // 工作世界書名(null=在選擇層)
     let _wbView = 'picker';  // picker|entries|detail|chat|confirm（5 換頁，任何時刻只顯示一頁）
     let _wbChat = [];        // [{role,content}]
+    let _wbMessage = '';   // 從建議或清單回到整理頁，接著打未送出的那句
     let _wbLastError = null; // 上次 AI 呼叫的錯誤（畫在聊天尾巴的錯誤泡泡＋重試鈕；null=沒錯誤）
     let _wbNotice = null;    // 上次回覆讀得到、但有改動被略過或沒寫完（畫在聊天尾巴的提示＋重試鈕；null=沒事）
     let _wbEntries = [];     // 目前條目快取
@@ -44,9 +45,8 @@
     const _WB_SYS = `你是世界書編輯助手。下面會給你目前世界書的條目清單，使用者跟你討論要怎麼改或新增條目（可能含成人/NSFW 規則設定，照常專業協助、不要拒絕、不要說教）。\n- 改/新增務必跟下面給的現有條目一致、尤其標【常駐基石】的不可矛盾，不要虛構出跟作者既定設定衝突的內容；資訊不足寧可先問使用者、別硬編。\n- 先用一兩句白話回覆討論。\n- 要實際改動世界書時，把每個改動用 <wb> 區塊輸出（沒要改的條目一律別碰、別重列）：\n  新增：<wb op="add"><comment>標題</comment><keys>關鍵字1,關鍵字2</keys><content>條目內容</content></wb>\n  修改：<wb op="update" uid="條目編號"><comment>…</comment><keys>…</keys><content>…</content></wb>（只放要改的欄位，沒放的保留原值）\n  刪除：<wb op="del" uid="條目編號"/>\n- ★【新增 vs 修改 — 最重要，常出錯】使用者要「新增／另外／再寫一個／分開／獨立成一條」新設定 → 一律用 op="add" 開「全新條目」；【絕對禁止】把新設定塞進、或拿去覆蓋任何現有條目。只有使用者「明確指名要改某一條既有條目」(例如說『把第N條／某標題那條』的內容改成…) 時才用 op="update" 並帶『那條』的 uid。判斷不確定一律 add，寧可多開一條，也不要蓋掉舊的。一次想加好幾條就輸出好幾個 op="add" 區塊。\n- keys 用逗號分隔；常駐條目可留空 keys。只輸出 <wb> 區塊與你的對話，不要解釋格式本身。`;
 
     // ── 換頁路由：依 _wbView 分派到 5 頁，返回鈕各自硬接上一層 ──
-    function renderWorldbookPanel() {
-        const host = document.getElementById('studio-worldbook-content');
-        if (!host) return;
+    function renderWorldbookPanel(host) {
+        if (!host) return win.LobbyStage.openShelfBook('worldbook');
         if (host.classList) host.classList.add('swb-host');
         if (!_wbWorking && _wbView !== 'picker') _wbView = 'picker';   // 沒選書卻殘留子頁(切走又回來)→退回選書頁
         if (_wbView === 'entries') return _wbRenderEntries(host);
@@ -55,15 +55,13 @@
         if (_wbView === 'confirm') return _wbRenderConfirm(host);
         return _wbRenderPicker(host);
     }
-    function _wbEnter(name) {   // 進入某本書 → 條目瀏覽頁
-        _wbWorking = name; _wbChat = []; _wbPending = null; _wbTempUid = -1; _wbEntries = []; _wbLastError = null; _wbNotice = null;
+    function _wbEnter(host, name) {   // 進入某本書 → 條目瀏覽頁
+        _wbWorking = name; _wbChat = []; _wbMessage = ''; _wbPending = null; _wbTempUid = -1; _wbEntries = []; _wbLastError = null; _wbNotice = null;
         _wbSearch = ''; _wbFilter = 'all'; _wbView = 'entries';
-        renderWorldbookPanel();
+        renderWorldbookPanel(host);
     }
     // 通用底部動作面板（取代「一張卡塞滿按鈕」；三點選單／副本-or-直接 都走這個）
-    function _wbSheet(title, actions) {
-        const host = document.getElementById('studio-worldbook-content');
-        if (!host) return;
+    function _wbSheet(host, title, actions) {
         const ov = document.createElement('div');
         ov.className = 'swb-sheet-ov';
         ov.innerHTML = `<div class="swb-sheet"><div class="swb-sheet-title">${_sgcEsc(title)}</div>`
@@ -74,19 +72,19 @@
         ov.addEventListener('click', (e) => { if (e.target === ov || e.target.hasAttribute('data-cancel')) close(); });
         ov.querySelectorAll('[data-i]').forEach(btn => btn.onclick = () => { close(); const a = actions[parseInt(btn.getAttribute('data-i'), 10)]; a && a.onClick && a.onClick(); });
     }
-    function _wbBookMenu(name) {   // 點書卡＝唯一路口，統一選單（複製/編輯/刪除）
+    function _wbBookMenu(host, name) {   // 點書卡＝唯一路口，統一選單（複製/編輯/刪除）
         const isCopy = String(name).startsWith('[VN副本]');
         const acts = [];
-        if (!isCopy) acts.push({ label: '<i class="fa-solid fa-copy"></i> 建立安全副本後編輯', cls: 'safe', onClick: () => _wbCopyBook(name) });
-        acts.push({ label: isCopy ? '<i class="fa-solid fa-pen"></i> 編輯這份副本' : '<i class="fa-solid fa-pen"></i> 直接改原檔', cls: isCopy ? '' : 'danger', onClick: async () => { if (isCopy || await AUI.confirm(`直接改原檔「${name}」？確定？`)) _wbEnter(name); } });
-        acts.push({ label: '<i class="fa-solid fa-trash"></i> 刪除世界書', cls: 'danger', onClick: () => _wbDeleteBook(name) });
-        _wbSheet(`「${name}」`, acts);
+        if (!isCopy) acts.push({ label: '<i class="fa-solid fa-copy"></i> 建立安全副本後編輯', cls: 'safe', onClick: () => _wbCopyBook(host, name) });
+        acts.push({ label: isCopy ? '<i class="fa-solid fa-pen"></i> 編輯這份副本' : '<i class="fa-solid fa-pen"></i> 直接改原檔', cls: isCopy ? '' : 'danger', onClick: async () => { if (isCopy || await AUI.confirm(`直接改原檔「${name}」？確定？`)) _wbEnter(host, name); } });
+        acts.push({ label: '<i class="fa-solid fa-trash"></i> 刪除世界書', cls: 'danger', onClick: () => _wbDeleteBook(host, name) });
+        _wbSheet(host, `「${name}」`, acts);
     }
-    async function _wbDeleteBook(name) {
+    async function _wbDeleteBook(host, name) {
         if (!await AUI.confirm(`刪除世界書「${name}」？此動作無法復原。`)) return;
         const TH = _wbTH();
         if (!TH || !TH.deleteLorebook) { AUI.alert('酒館助手未就緒'); return; }
-        try { await TH.deleteLorebook(name); _wbToast('已刪除「' + name + '」'); renderWorldbookPanel(); }
+        try { await TH.deleteLorebook(name); _wbToast('已刪除「' + name + '」'); renderWorldbookPanel(host); }
         catch (e) { AUI.alert('刪除失敗：' + (e && e.message || e)); }
     }
     // ① 選世界書（乾淨瀏覽：書名＋條目數＋›＋⋮）
@@ -103,7 +101,7 @@
         const toggle = host.querySelector('#swb-new-toggle');
         const newrow = host.querySelector('#swb-newrow');
         toggle.onclick = () => { newrow.hidden = !newrow.hidden; if (!newrow.hidden) { const i = host.querySelector('#swb-new-name'); i && i.focus({ preventScroll: true }); } };
-        host.querySelector('#swb-new-go').onclick = () => _wbCreateNew(host.querySelector('#swb-new-name').value);
+        host.querySelector('#swb-new-go').onclick = () => _wbCreateNew(host, host.querySelector('#swb-new-name').value);
         const listEl = host.querySelector('#swb-list');
         if (!books.length) { listEl.innerHTML = `<div class="swb-empty"><div class="swb-empty-art"><i class="fa-solid fa-globe"></i></div><div>${_onPwa() ? '' : '酒館裡'}還沒有世界書<br>按上面「新增世界書」開一本吧</div></div>`; return; }
         const _isCopy = (b) => String(b).startsWith('[VN副本]');
@@ -117,14 +115,14 @@
             ? '<div class="swb-seclabel"><i class="fa-solid fa-copy"></i> 我的副本（改這些，原檔不動）</div>' + _copies.join('')
               + '<div class="swb-seclabel swb-seclabel-div"><i class="fa-solid fa-landmark"></i> ' + (_onPwa() ? '世界書' : '酒館世界書') + '</div>'
             : '') + _origs.join('');
-        listEl.querySelectorAll('.swb-bookcard').forEach(card => card.onclick = () => _wbBookMenu(card.getAttribute('data-book')));
+        listEl.querySelectorAll('.swb-bookcard').forEach(card => card.onclick = () => _wbBookMenu(host, card.getAttribute('data-book')));
         books.forEach(async (b, i) => {   // 條目數逐本補（getLorebooks 不給數量）
             let txt = '—';
             try { txt = ((await TH.getLorebookEntries(b)) || []).length + ' 條目'; } catch (e) {}
             const el = listEl.querySelector(`[data-cnt="${i}"]`); if (el) el.textContent = txt;
         });
     }
-    async function _wbCreateNew(name) {
+    async function _wbCreateNew(host, name) {
         name = String(name || '').trim();
         if (!name) { AUI.alert('先輸入世界書名稱'); return; }
         const TH = _wbTH();
@@ -132,10 +130,10 @@
         try {
             const ok = await TH.createLorebook(name);
             if (ok === false) { if (!await AUI.confirm(`「${name}」可能已存在，要直接打開它編輯嗎？`)) return; }
-            _wbEnter(name);
+            _wbEnter(host, name);
         } catch (e) { AUI.alert('建立失敗：' + (e && e.message || e)); }
     }
-    async function _wbCopyBook(src) {
+    async function _wbCopyBook(host, src) {
         const TH = _wbTH();
         if (!TH || !TH.createLorebook) { AUI.alert('酒館助手未就緒'); return; }
         const copyName = `[VN副本]-${src}`;
@@ -151,7 +149,7 @@
             } else {
                 if (!await AUI.confirm(`「${copyName}」已存在，直接打開上次那份副本繼續編輯嗎？`)) return;
             }
-            _wbEnter(copyName);
+            _wbEnter(host, copyName);
         } catch (e) { AUI.alert('複製失敗：' + (e && e.message || e)); }
     }
     // ② 瀏覽條目（搜尋＋篩選＋條目卡；底部 AI整理／新增條目）
@@ -179,9 +177,9 @@
                 <button class="swb-secondary" id="swb-add"><i class="fa-solid fa-plus"></i> 新增條目</button>
             </div>
         </div>`;
-        host.querySelector('#swb-back').onclick = () => { _wbWorking = null; _wbView = 'picker'; renderWorldbookPanel(); };
-        host.querySelector('#swb-ai').onclick = () => { _wbView = 'chat'; renderWorldbookPanel(); };
-        host.querySelector('#swb-add').onclick = () => { _wbEntryEditing = null; _wbView = 'detail'; renderWorldbookPanel(); };
+        host.querySelector('#swb-back').onclick = () => { _wbWorking = null; _wbView = 'picker'; renderWorldbookPanel(host); };
+        host.querySelector('#swb-ai').onclick = () => { _wbView = 'chat'; renderWorldbookPanel(host); };
+        host.querySelector('#swb-add').onclick = () => { _wbEntryEditing = null; _wbView = 'detail'; renderWorldbookPanel(host); };
         const search = host.querySelector('#swb-search');
         search.oninput = () => { _wbSearch = search.value; _wbPaintEntryList(host); };
         host.querySelectorAll('#swb-filter .swb-seg-btn').forEach(b => b.onclick = () => {
@@ -218,7 +216,7 @@
         }).join('');
         el.querySelectorAll('.swb-entrycard').forEach(card => card.onclick = (ev) => {
             if (ev.target.closest('.swb-card-tog')) return;
-            _wbEntryEditing = parseInt(card.getAttribute('data-uid'), 10); _wbView = 'detail'; renderWorldbookPanel();
+            _wbEntryEditing = parseInt(card.getAttribute('data-uid'), 10); _wbView = 'detail'; renderWorldbookPanel(host);
         });
         el.querySelectorAll('[data-en]').forEach(cb => cb.onchange = async (ev) => {
             ev.stopPropagation();
@@ -252,9 +250,9 @@
                 <button class="swb-primary swb-block" id="swb-save">${isNew ? '建立條目' : '儲存'}</button>
             </div>
         </div>`;
-        host.querySelector('#swb-back').onclick = () => { _wbView = 'entries'; renderWorldbookPanel(); };
+        host.querySelector('#swb-back').onclick = () => { _wbView = 'entries'; renderWorldbookPanel(host); };
         host.querySelector('#swb-save').onclick = () => _wbSaveDetail(host, isNew);
-        const del = host.querySelector('#swb-del'); if (del) del.onclick = () => _wbDeleteEntry();
+        const del = host.querySelector('#swb-del'); if (del) del.onclick = () => _wbDeleteEntry(host);
     }
     async function _wbSaveDetail(host, isNew) {
         const TH = _wbTH();
@@ -269,14 +267,14 @@
             if (isNew) await TH.createLorebookEntries(_wbWorking, [{ comment, keys, content, enabled, type }]);
             else await TH.setLorebookEntries(_wbWorking, [{ uid: _wbEntryEditing, comment, keys, content, enabled, type }]);
             _wbToast(isNew ? '已新增條目 ✓' : '已儲存 ✓');
-            _wbView = 'entries'; renderWorldbookPanel();
+            _wbView = 'entries'; renderWorldbookPanel(host);
         } catch (e) { if (btn) { btn.disabled = false; btn.textContent = isNew ? '建立條目' : '儲存'; } AUI.alert('儲存失敗：' + (e && e.message || e)); }
     }
-    async function _wbDeleteEntry() {
+    async function _wbDeleteEntry(host) {
         if (_wbEntryEditing == null) return;
         const e = _wbEntries.find(x => x.uid === _wbEntryEditing);
         if (!await AUI.confirm(`刪除條目「${e ? (e.comment || '(無標題)') : ''}」？`)) return;
-        try { await _wbTH().deleteLorebookEntries(_wbWorking, [_wbEntryEditing]); _wbToast('已刪除條目'); _wbView = 'entries'; renderWorldbookPanel(); }
+        try { await _wbTH().deleteLorebookEntries(_wbWorking, [_wbEntryEditing]); _wbToast('已刪除條目'); _wbView = 'entries'; renderWorldbookPanel(host); }
         catch (err) { AUI.alert('刪除失敗：' + (err && err.message || err)); }
     }
     // ④ 和 AI 討論（只剩對話＋輸入；模型切換收進右上⚙️；有建議冒「查看 N 項」）
@@ -294,8 +292,11 @@
                 <button class="swb-primary swb-send" id="swb-send">送出</button>
             </div>
         </div>`;
-        host.querySelector('#swb-back').onclick = () => { _wbView = 'entries'; renderWorldbookPanel(); };
-        host.querySelector('#swb-adv').onclick = () => _wbAdvSheet();
+        host.querySelector('#swb-back').onclick = () => { _wbView = 'entries'; renderWorldbookPanel(host); };
+        host.querySelector('#swb-adv').onclick = () => _wbAdvSheet(host);
+        const input = host.querySelector('#swb-msg');
+        input.value = _wbMessage;
+        input.oninput = () => { _wbMessage = input.value; };
         host.querySelector('#swb-send').onclick = () => _wbSend(host);
         _wbPaintChat(host); _wbPaintPendBar(host);
     }
@@ -332,10 +333,10 @@
         const el = host.querySelector('#swb-pendbar'); if (!el) return;
         if (!_wbPending || !_wbPending.length) { el.innerHTML = ''; return; }
         el.innerHTML = `<button class="swb-pendbtn" id="swb-viewpend">查看 ${_wbPending.length} 項建議 <i class="fa-solid fa-chevron-right"></i></button>`;
-        const b = host.querySelector('#swb-viewpend'); if (b) b.onclick = () => { _wbConfirmIdx = null; _wbView = 'confirm'; renderWorldbookPanel(); };
+        const b = host.querySelector('#swb-viewpend'); if (b) b.onclick = () => { _wbConfirmIdx = null; _wbView = 'confirm'; renderWorldbookPanel(host); };
     }
-    function _wbAdvSheet() {
-        _wbSheet('進階設定 · AI 用哪個模型寫', [
+    function _wbAdvSheet(host) {
+        _wbSheet(host, '進階設定 · AI 用哪個模型寫', [
             { label: '主模型寫（品質好，預設）' + (_wbModel === 'main' ? ' <i class="fa-solid fa-check"></i>' : ''), cls: _wbModel === 'main' ? 'safe' : '', onClick: () => { _wbModel = 'main'; win.AUI.lsSet('swb_model', 'main', '整理世界書用哪個模型'); } },
             { label: '副模型寫（快、省）' + (_wbModel === 'sec' ? ' <i class="fa-solid fa-check"></i>' : ''), cls: _wbModel === 'sec' ? 'safe' : '', onClick: () => { _wbModel = 'sec'; win.AUI.lsSet('swb_model', 'sec', '整理世界書用哪個模型'); } },
         ]);
@@ -366,14 +367,15 @@
         const ta = host.querySelector('#swb-msg'); const msg = (ta.value || '').trim();
         if (!msg) return;
         const api = (window.parent || window).OS_API || window.OS_API;
-        if (!api || (typeof api.chatSecondary !== 'function' && typeof api.chatMain !== 'function')) { AUI.alert('AI 不可用，請先到「寫作 → API 設置」設好模型'); return; }
-        _wbChat.push({ role: 'user', content: msg }); ta.value = '';
+        if (!api || (typeof api.chatSecondary !== 'function' && typeof api.chatMain !== 'function')) { AUI.alert('AI 暫時無法使用，請檢查模型設定。'); return; }
+        _wbChat.push({ role: 'user', content: msg }); _wbMessage = ta.value = '';
         _wbLastError = null; _wbNotice = null;
         _wbPaintChat(host);
         _wbCall(host);
     }
     // 真正發 API——_wbSend 與錯誤泡泡「重試」共用（用當前 _wbChat 重打、不重複塞 user 訊息）
     function _wbCall(host) {
+        const session = _wbChat;   // 切分頁仍是同一輪，換了角色或書就不接上一輪的回覆
         const api = (window.parent || window).OS_API || window.OS_API;
         if (!api) return;
         const sendBtn = host.querySelector('#swb-send'); if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '生成中…'; }
@@ -382,6 +384,7 @@
         if (_pend) _wbSysFull += '\n\n【尚未套用的待改動（系統已自動累積保留，你「不用」也「不要」重複輸出這些）】\n' + _pend + '\n→ 你這輪「只輸出這次使用者要動的那一項 <wb>」即可（真 diff），系統會自動把它併進上面的待改動、沒提到的一個都不會弄丟、也絕不碰沒提到的條目。要「改某項待改動本身」就用它的 uid 下 op="update"／要撤銷就 op="del"（待新增條目的 uid 是負數，照樣能改/刪）。';
         const messages = [{ role: 'system', content: _wbSysFull }].concat(_wbChat.slice(-8));
         const done = (full) => {
+            if (session !== _wbChat) return;
             if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; }
             const reply = String(full || '');
             // 驗貨（同主聊天室 7d2b629）：錯誤頁/空回應/截斷別當正常回覆收進對話 → 轉錯誤泡泡給重試
@@ -400,7 +403,7 @@
             _wbNotice = why.length ? why.join('；') + '。' : null;
             _wbPaintChat(host); _wbPaintPendBar(host);
         };
-        const errCb = (err) => { if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; } _wbLastError = (err && err.message) || String(err || '未知錯誤'); _wbPaintChat(host); };
+        const errCb = (err) => { if (session !== _wbChat) return; if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; } _wbLastError = (err && err.message) || String(err || '未知錯誤'); _wbPaintChat(host); };
         // 主模型＝chatMain（品質好、世界書二改首選）；副模型＝chatSecondary。選的入口若不存在則退另一個。
         const useMain = _wbModel === 'main' && typeof api.chatMain === 'function';
         const callFn = useMain ? api.chatMain : (typeof api.chatSecondary === 'function' ? api.chatSecondary : api.chatMain);
@@ -496,9 +499,9 @@
                 <span class="swb-chev"><i class="fa-solid fa-chevron-right"></i></span>
             </div>`;
         }).join('');
-        listEl.querySelectorAll('[data-i]').forEach(card => card.onclick = () => { _wbConfirmIdx = parseInt(card.getAttribute('data-i'), 10); renderWorldbookPanel(); });
-        host.querySelector('#swb-back').onclick = () => { _wbView = 'chat'; renderWorldbookPanel(); };
-        host.querySelector('#swb-backedit').onclick = () => { _wbView = 'chat'; renderWorldbookPanel(); };
+        listEl.querySelectorAll('[data-i]').forEach(card => card.onclick = () => { _wbConfirmIdx = parseInt(card.getAttribute('data-i'), 10); renderWorldbookPanel(host); });
+        host.querySelector('#swb-back').onclick = () => { _wbView = 'chat'; renderWorldbookPanel(host); };
+        host.querySelector('#swb-backedit').onclick = () => { _wbView = 'chat'; renderWorldbookPanel(host); };
         host.querySelector('#swb-apply').onclick = () => _wbApply(host);
     }
     function _wbRenderConfirmDetail(host, o) {
@@ -525,8 +528,8 @@
                 <button class="swb-primary swb-block" id="swb-back2"><i class="fa-solid fa-chevron-left"></i> 回改動清單</button>
             </div>
         </div>`;
-        host.querySelector('#swb-back').onclick = () => { _wbConfirmIdx = null; renderWorldbookPanel(); };
-        host.querySelector('#swb-back2').onclick = () => { _wbConfirmIdx = null; renderWorldbookPanel(); };
+        host.querySelector('#swb-back').onclick = () => { _wbConfirmIdx = null; renderWorldbookPanel(host); };
+        host.querySelector('#swb-back2').onclick = () => { _wbConfirmIdx = null; renderWorldbookPanel(host); };
     }
     async function _wbApply(host) {
         const TH = _wbTH(); if (!TH || !_wbPending) return;
@@ -549,7 +552,7 @@
             _wbPending = null; _wbTempUid = -1;
             try { _wbEntries = (await TH.getLorebookEntries(_wbWorking)) || []; } catch (e) {}
             _wbToast('已套用 ' + n + ' 項 ✓');
-            _wbView = 'chat'; renderWorldbookPanel();
+            _wbView = 'chat'; renderWorldbookPanel(host);
         } catch (e) {
             const left = (_wbPending || []).length;
             if (!left) _wbPending = null;
@@ -559,6 +562,6 @@
         }
     }
 
-    // ── 對外入口：核心 switchTopMode 懶解析呼叫 ──
+    // 舊的無參數入口仍開同一扇書櫃。
     win.OS_STUDIO_WB = { renderWorldbookPanel };
 })();

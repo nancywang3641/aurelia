@@ -3072,21 +3072,24 @@
 
     // ── 📚 書咖書櫃＝「角色與世界書」一扇窗：上面兩個分頁（我的角色／世界書） ──
     //    外框照大廳工具窗（房產手帳那套）：.pxb-win.pxb-lobby 白藍皮、標題軸、分頁軸、狀態列、PxBase.winFx 開關、掛在奧瑞亞主窗口那一格。
-    //    內容不另寫：直接叫創作室拆出去的兩支（os_studio_persona.js／os_studio_worldbook.js）往固定 id 的盒子畫，
-    //    兩支的樣式全吃 --jrpg-* 變數，這扇窗在 .lsb-book 上換成白藍那組（css 在 lobby_stage.css「角色與世界書」那段）。
-    //    🚨 兩個盒子的 id 跟創作室裡那兩格同名（那兩支用 getElementById 找）：開這扇窗前把開著的創作室收掉，同一時間只留一份。
-    let _shelfTab = 'persona', _shelfClosing = null;
-    function _shelfHost() {
+    //    書櫃持有兩個內頁，交給人設與世界書模組填入。切分頁只換顯示，不重建輸入欄。
+    let _shelfTab = 'persona', _shelfShow = null, _shelfClosing = null;
+    const _shelfDrafts = new Map();
+    function _shelfHost(origin) {
+        if (origin === document.body) return null;
         const shown = el => !!(el && el.getClientRects().length && el.clientWidth > 0 && el.clientHeight > 0);
         if (shown(document.getElementById('aurelia-phone-shell'))) return null;
         const scr = document.getElementById('aurelia-phone-screen');
         return (shown(scr) && scr.parentElement && scr.parentElement !== document.body) ? scr.parentElement : null;
     }
-    function _openShelfBook(tab) {
-        _closeWins();
-        endTalk(); hideDialog();
-        if (_shelfClosing) { try { _shelfClosing.remove(); } catch (e) {} _shelfClosing = null; }
-        try { const st = document.getElementById('os_studio_app'); if (st) st.remove(); } catch (e) {}
+    function _openShelfBook(tab, origin) {
+        if (_shelfShow) {
+            _shelfShow(tab || _shelfTab, true, origin);
+            return;
+        }
+        // 工坊的停靠窗也在互斥清單中。從工具叫書櫃時疊開，關掉回到同一份工作。
+        if (!_wsWin) { _closeWins(); endTalk(); hideDialog(); }
+        if (_shelfClosing) _shelfClosing();
         if (tab) _shelfTab = tab;
         const PX = window.PxBase;
         const root = document.createElement('div');
@@ -3100,39 +3103,62 @@
             + '<button class="lsb-tab pxb-tab" type="button" role="tab" data-tab="worldbook">世界書</button>'
             + '</div>'
             + '<div class="lsb-page">'
-            + '<div id="studio-persona-content" class="lsb-pane" data-tab="persona"></div>'
-            + '<div id="studio-worldbook-content" class="lsb-pane" data-tab="worldbook"></div>'
+            + '<div class="lsb-pane" data-tab="persona"></div>'
+            + '<div class="lsb-pane" data-tab="worldbook"></div>'
             + '</div>'
             + (PX ? PX.foot({ name: 'PARALLAX ARCHIVE', mid: 'PERSONA · LOREBOOK', end: 'LUNA-VII' }) : '')
             + '</div>';
-        const host = _shelfHost();
+        root.querySelectorAll('.lsb-pane').forEach(p => {
+            const draft = _shelfDrafts.get(p.dataset.tab);
+            if (draft) p.replaceWith(draft);
+        });
+        _shelfDrafts.clear();
+        const host = _shelfHost(origin);
         if (host) root.classList.add('lsb-in-screen');
         (host || document.body).appendChild(root);
         const book = root.querySelector('.lsb-book');
         let netSeed = 0, netH = 0, ro = null, raf = 0;
         const net = () => { if (!PX || !book.isConnected) return; const h = book.clientHeight; if (netSeed && Math.abs(h - netH) < 2) return; netH = h; netSeed = PX.mountNet(book, netSeed); };
         try { if (PX && window.ResizeObserver) { ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; net(); }); }); ro.observe(book); } } catch (e) {}
-        const show = (t, slide) => {
+        const show = (t, slide, from) => {
+            // 舊入口可能從全頁工具或手機叫起，原窗也要跟到最上層。
+            if (root.parentElement !== document.body && !_shelfHost(from)) {
+                root.classList.remove('lsb-in-screen');
+                document.body.appendChild(root);
+            }
             _shelfTab = t;
             root.querySelectorAll('.lsb-tab').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
             root.querySelectorAll('.lsb-pane').forEach(p => p.classList.toggle('on', p.dataset.tab === t));
             try { if (PX && PX.tabsPlace) PX.tabsPlace(root.querySelector('.lsb-tabs'), !!slide); } catch (e) {}
+            const pane = root.querySelector('.lsb-pane.on');
+            if (pane.firstElementChild) return;
             try {
-                if (t === 'persona') window.OS_STUDIO_MC?.renderPersonaPanel?.();
-                else window.OS_STUDIO_WB?.renderWorldbookPanel?.();
+                if (t === 'persona') window.OS_STUDIO_MC?.renderPersonaPanel?.(pane);
+                else window.OS_STUDIO_WB?.renderWorldbookPanel?.(pane);
             } catch (e) { console.warn('[LobbyStage] 角色與世界書那頁畫不出來', t, e); }
         };
         const close = _regOnce(() => {
             if (ro) { try { ro.disconnect(); } catch (e) {} ro = null; }
             if (raf) { cancelAnimationFrame(raf); raf = 0; }
-            _shelfClosing = root;
-            // 拆之前先把兩格的 id 拿掉：關窗動畫播的那一下，創作室若被打開，那兩支會畫進創作室自己那格、不畫進這扇要拆的窗
-            root.querySelectorAll('.lsb-pane').forEach(p => p.removeAttribute('id'));
-            const done = () => { try { root.remove(); } catch (e) {} if (_shelfClosing === root) _shelfClosing = null; };
+            _shelfShow = null;
+            // 只留正在寫的內頁，清單下次重新讀。舊窗退場完畢或立刻重開都走同一個收尾。
+            const done = () => {
+                if (_shelfClosing !== done) return;
+                _shelfClosing = null;
+                root.remove();
+                root.querySelectorAll('.lsb-pane').forEach(p => {
+                    if (!p.querySelector('textarea, #mc-name, .swb-newrow:not([hidden])')) return;
+                    p.querySelector('.swb-sheet-ov')?.remove();
+                    p.remove();
+                    _shelfDrafts.set(p.dataset.tab, p);
+                });
+            };
+            _shelfClosing = done;
             if (PX && PX.winFx) { root.classList.add('lsb-leaving'); PX.winFx(book, 'out', { scrim: root }).then(done, done); }
             else done();
         });
         root.querySelector('.lsb-close').onclick = close;
+        _shelfShow = show;
         root.querySelectorAll('.lsb-tab').forEach(b => { b.onclick = () => { if (b.dataset.tab !== _shelfTab) show(b.dataset.tab, true); }; });
         show(_shelfTab, false);
         try { if (PX && PX.winFx) PX.winFx(book, 'in', { scrim: root }); } catch (e) {}
@@ -3841,6 +3867,7 @@
         plotOccupied: _plotOccupied,
         openMemory: _openMemory,            // 🍸 紫薇的記憶吧檯（占卜＋記憶迴廊；立繪模式也從這裡開）
         openWorkshopPanel: _openWorkshopPanel,   // 🎩 造物工坊面板（同上：立繪模式沒有工坊可以走進去）
+        openShelfBook: _openShelfBook,           // 舊創作室文書入口也開這扇書櫃
         rollGuestPool: () => window.LobbyNpcs?.rollGuestPool(),   // console 診斷用：看日誌 NPC 池撈到誰（無 F12 環境靠這個；懶解析到 lobby_npcs.js，async 透傳）
         pixelify: _pixelify,                // console 診斷用：手動壓小小人（回 dataURL）
         orbState: () => ({ open: ORB.target, show: +ORB.show.toFixed(3), screens: ORB.scr.length, rafRunning: !!ORB.raf, still: ORB.still }),   // console 診斷用：世界門環繞螢幕現在怎樣

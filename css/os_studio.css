@@ -15,16 +15,6 @@
         .studio-container.top-theme .studio-theme-pane { display: block; }
         /* 🎨 劇情主題吃創作室的版型：兩欄要吃滿高度、各自捲動（單欄時交還給 overflow-y:auto 那條）*/
         .studio-container:not(.studio-mobile).top-theme .studio-theme-pane { display: flex; overflow: hidden; padding: 14px; }
-        /* 🌍 世界書＝頂層 mode（仿 top-theme：隱藏 chat+preview、顯示世界書全區） */
-        .studio-worldbook-pane { display: none; flex: 1; min-height: 0; overflow: hidden; }
-        .studio-container.top-worldbook .studio-left { display: none; }
-        .studio-container.top-worldbook .studio-right { display: none; }
-        .studio-container.top-worldbook .studio-worldbook-pane { display: flex; flex-direction: column; }
-        /* 🧑 我的角色＝頂層 mode（仿 top-worldbook：隱藏 chat+preview、顯示人設全區） */
-        .studio-persona-pane { display: none; flex: 1; min-height: 0; overflow: hidden; }
-        .studio-container.top-persona .studio-left { display: none; }
-        .studio-container.top-persona .studio-right { display: none; }
-        .studio-container.top-persona .studio-persona-pane { display: flex; flex-direction: column; }
         /* 🧑 我的角色 — 清單/卡片 */
         .mc-charcard { gap: 8px; }
         .mc-active-tag { display:inline-block; margin-left:8px; font-size:11px; font-weight:700; color:var(--jrpg-paper-light); background:var(--jrpg-wine); padding:1px 7px; border-radius:8px; vertical-align:middle; }
@@ -68,8 +58,8 @@
         .mc-movebtn:disabled { opacity:0.35; cursor:default; }
         .mc-addblock { flex-shrink:0; width:100%; padding:9px; border:1px dashed var(--jrpg-line); border-radius:11px; background:transparent; color:var(--jrpg-muted); font-size:13px; cursor:pointer; font-family:inherit; }
         /* 創作室首頁三張任務卡 CSS 已移除：首頁整併進應用商城工坊、不再有落地首頁 */
-        /* ═══ 世界書 5 換頁（吃創作室 --jrpg-* 暖色羊皮紙變數；不寫死顏色） ═══ */
-        .studio-worldbook-pane.swb-host { position: relative; --swb-add:#78966F; --swb-amber:#B47A33; --swb-danger:#B54848; }
+        /* 書櫃兩頁共用的狀態色，底色和字色由外框提供 */
+        .swb-host { position: relative; --swb-add:#78966F; --swb-amber:#B47A33; --swb-danger:#B54848; }
         .swb-page { display:flex; flex-direction:column; min-height:0; flex:1; padding:16px; gap:14px; box-sizing:border-box; color:var(--jrpg-ink); }
         /* 頂列：返回 + 標題 + 安全章 */
         .swb-bar { display:flex; align-items:center; gap:10px; flex-shrink:0; }

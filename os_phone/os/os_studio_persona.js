@@ -2,7 +2,7 @@
 // [檔案] os_studio_persona.js — 創作室 🧑 我的角色（人設寫作）（2026-07-16 自 os_studio.js 拆出）
 // 人設與「關於我」共用同一份資料，舊世界書只作為匯入來源。
 // 依賴：window.OS_STUDIO._b 橋（_sgcEsc/renderMarkdown/_studioBadReply/_wbTH/_wbToast/_studioConfirmRetry）；
-//       載入順序必須在 os_studio.js 之後（index.js PHONE_FILES）。入口＝win.OS_STUDIO_MC.renderPersonaPanel()。
+//       載入順序必須在 os_studio.js 之後（index.js PHONE_FILES）。入口＝win.OS_STUDIO_MC.renderPersonaPanel(host)。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -58,9 +58,8 @@
         return out;
     }
 
-    function renderPersonaPanel() {
-        const host = document.getElementById('studio-persona-content');
-        if (!host) return;
+    function renderPersonaPanel(host) {
+        if (!host) return win.LobbyStage.openShelfBook('persona');
         host.classList.add('swb-host');
         if (!_mcWorking && _mcView !== 'list' && _mcView !== 'import' && _mcView !== 'importopts') _mcView = 'list';
         if (_mcView === 'import') return _mcRenderImport(host);
@@ -127,13 +126,13 @@
         } catch (e) {
             AUI.alert('搬家未完成' + (moving ? '（' + moving + '）' : '') + '，' + e.message
                 + '\n已搬入 ' + count + ' 位，舊書及條目都保留。' + (skipped.length ? '\n同名跳過 ' + skipped.join('、') : ''));
-            if (_mcView === 'list') renderPersonaPanel();
+            if (_mcView === 'list') renderPersonaPanel(host);
         } finally {
             _mcMoving = false;
         }
     }
 
-    function _mcOpenChar(id) {
+    function _mcOpenChar(host, id) {
         if (id) {
             const original = win.OS_PERSONA.readPersona(id);
             if (!original) { AUI.alert('這張人設已不存在，請重新整理清單'); return; }
@@ -141,8 +140,8 @@
         } else {
             _mcWorking = { name: '', blocks: [] };
         }
-        _mcChat = []; _mcPendCount = 0; _mcView = 'editor'; _mcPane = 'chat';
-        renderPersonaPanel();
+        _mcChat = []; _mcLastError = null; _mcPendCount = 0; _mcView = 'editor'; _mcPane = 'chat';
+        renderPersonaPanel(host);
     }
 
     async function _mcRenderList(host, justMoved = false) {
@@ -158,7 +157,7 @@
             if (!host.contains(list)) return;
             const currentId = api.getCurrent().id;
             const chars = api.getList();
-            host.querySelector('#mc-new').onclick = _mcNewChooser;
+            host.querySelector('#mc-new').onclick = () => _mcNewChooser(host);
             host.querySelector('#mc-count').textContent = ' ' + chars.length + ' 個';
             list.innerHTML = chars.map(p => {
                 const active = p.id === currentId;
@@ -173,12 +172,12 @@
                 </div>`;
             }).join('') || '<div class="swb-psub">還沒有角色。點下面「新增角色」開始寫你的主角。</div>';
             list.querySelectorAll('.mc-charcard').forEach(card => {
-                card.onclick = () => _mcOpenChar(card.dataset.uid);
+                card.onclick = () => _mcOpenChar(host, card.dataset.uid);
                 const btn = card.querySelector('[data-use]');
                 btn.onclick = async e => {
                     e.stopPropagation();
                     btn.disabled = true;
-                    if (await api.switchPersona(card.dataset.uid) && host.contains(list)) renderPersonaPanel();
+                    if (await api.switchPersona(card.dataset.uid) && host.contains(list)) renderPersonaPanel(host);
                     else btn.disabled = false;
                 };
             });
@@ -200,10 +199,10 @@
         }
     }
 
-    function _mcNewChooser() {
-        _mcSheet('新增角色 — 從哪開始？', [
-            { label: '<i class="fa-solid fa-plus"></i> 創建新的（從零跟 AI 寫）', onClick: () => _mcOpenChar(null) },
-            { label: '<i class="fa-solid fa-address-card"></i> 複製現有人設再改寫', onClick: () => { _mcView = 'import'; renderPersonaPanel(); } }
+    function _mcNewChooser(host) {
+        _mcSheet(host, '新增角色 — 從哪開始？', [
+            { label: '<i class="fa-solid fa-plus"></i> 創建新的（從零跟 AI 寫）', onClick: () => _mcOpenChar(host, null) },
+            { label: '<i class="fa-solid fa-address-card"></i> 複製現有人設再改寫', onClick: () => { _mcView = 'import'; renderPersonaPanel(host); } }
         ]);
     }
     // 匯入頁：列出 ST 酒館人設，選一個 → AI 拆塊落進編輯器（之後可直接「對標當前世界」）
@@ -213,16 +212,16 @@
             <div class="swb-bar"><button class="swb-iconbtn" id="mc-iback"><i class="fa-solid fa-chevron-left"></i></button><div class="swb-bar-title">複製現有人設再改寫</div></div>
             <div class="swb-list mc-list" id="mc-implist"><div class="swb-psub">讀取中…</div></div>
         </div>`;
-        host.querySelector('#mc-iback').onclick = () => { _mcView = 'list'; renderPersonaPanel(); };
+        host.querySelector('#mc-iback').onclick = () => { _mcView = 'list'; renderPersonaPanel(host); };
         const listEl = host.querySelector('#mc-implist');
         const paint = (arr) => {
-            if (!arr || !arr.length) { listEl.innerHTML = '<div class="swb-psub">讀不到酒館人設（可先到大廳「使用者」開一次，或這環境沒有人設）。</div>'; return; }
+            if (!arr || !arr.length) { listEl.innerHTML = '<div class="swb-psub">目前沒有可複製的人設，或人設尚未載入。</div>'; return; }
             listEl.innerHTML = arr.map((p, i) => `<div class="swb-card mc-charcard" data-i="${i}">
                 ${p.avatar ? `<img class="mc-impavatar" src="${_sgcEsc(p.avatar)}" onerror="this.classList.add('mc-impavatar-broke')">` : '<div class="mc-impavatar mc-impavatar-ph"><i class="fa-solid fa-user"></i></div>'}
                 <div class="swb-card-main"><div class="swb-card-title">${_sgcEsc(p.name)}</div><div class="swb-card-sum">${_sgcEsc(String(p.desc || '').replace(/\s+/g, ' ').slice(0, 40)) || 'ST 原生人設'}</div></div>
                 <span class="swb-chev"><i class="fa-solid fa-chevron-right"></i></span>
             </div>`).join('');
-            listEl.querySelectorAll('.mc-charcard').forEach(card => card.onclick = () => { const p = arr[parseInt(card.getAttribute('data-i'), 10)]; if (p) { _mcImportPick = p; _mcView = 'importopts'; renderPersonaPanel(); } });
+            listEl.querySelectorAll('.mc-charcard').forEach(card => card.onclick = () => { const p = arr[parseInt(card.getAttribute('data-i'), 10)]; if (p) { _mcImportPick = p; _mcView = 'importopts'; renderPersonaPanel(host); } });
         };
         let list = [];
         try { list = (OP && OP.getList && OP.getList()) || []; } catch (e) {}
@@ -238,22 +237,22 @@
             <textarea class="swb-field mc-optreq" id="mc-optreq" rows="3" placeholder="想怎麼改這份人設？（例：更陰沉一點、加一段職業背景）留空＝只整理分類"></textarea>
             <button class="mc-optbtn primary" id="mc-opt-refine"><i class="fa-solid fa-wand-magic-sparkles"></i> 改＋整理</button>
         </div>`;
-        host.querySelector('#mc-oback').onclick = () => { _mcView = 'import'; renderPersonaPanel(); };
-        host.querySelector('#mc-opt-world').onclick = () => _mcImportToWorld(p);
-        host.querySelector('#mc-opt-refine').onclick = () => { const req = (host.querySelector('#mc-optreq').value || '').trim(); _mcImportRefine(p, req); };
+        host.querySelector('#mc-oback').onclick = () => { _mcView = 'import'; renderPersonaPanel(host); };
+        host.querySelector('#mc-opt-world').onclick = () => _mcImportToWorld(host, p);
+        host.querySelector('#mc-opt-refine').onclick = () => { const req = (host.querySelector('#mc-optreq').value || '').trim(); _mcImportRefine(host, p, req); };
     }
-    function _mcImportEnter(p, blocks, pane, nameOverride) {
+    function _mcImportEnter(host, p, blocks, pane, nameOverride) {
         _mcWorking = { name: nameOverride != null ? nameOverride : ((p && p.name) || '我') + '（副本）', blocks };
-        _mcChat = []; _mcPendCount = blocks.length; _mcView = 'editor'; _mcPane = pane; renderPersonaPanel();
+        _mcChat = []; _mcLastError = null; _mcPendCount = blocks.length; _mcView = 'editor'; _mcPane = pane; renderPersonaPanel(host);
     }
     // 照使用者要求改寫＋整理成區塊（req 留空＝只整理）。落進編輯器預覽
-    async function _mcImportRefine(p, req) {
+    async function _mcImportRefine(host, p, req) {
         const desc = String((p && p.desc) || '').trim();
-        if (!desc) { _mcImportEnter(p, [], 'chat'); return; }
+        if (!desc) { _mcImportEnter(host, p, [], 'chat'); return; }
         const api = (window.parent || window).OS_API || window.OS_API;
         if (!api || (typeof api.chatMain !== 'function' && typeof api.chatSecondary !== 'function')) {
             _wbToast('沒有可用 AI，先整段放著、可手動拆塊');
-            _mcImportEnter(p, [{ label: '人設', content: desc, userEdited: true }], 'preview'); return;
+            _mcImportEnter(host, p, [{ label: '人設', content: desc, userEdited: true }], 'preview'); return;
         }
         _wbToast(req ? 'AI 改寫＋整理中…' : 'AI 整理中…');
         const task = req
@@ -261,23 +260,23 @@
             : '請把這份人設整理成區塊，內容忠於原文、別自己加設定。';
         const sys = _MC_SYS + '\n\n【任務】下面是使用者現有的人設（一整段散文）。' + task + ' 結果用 <persona><seg> 輸出。\n\n【現有人設】\n' + desc;
         const messages = [{ role: 'system', content: sys }, { role: 'user', content: req || '整理成區塊。' }];
-        const fallback = () => { _wbToast('先整段放著，可手動拆塊'); _mcImportEnter(p, [{ label: '人設', content: desc, userEdited: true }], 'preview'); };
+        const fallback = () => { _wbToast('先整段放著，可手動拆塊'); _mcImportEnter(host, p, [{ label: '人設', content: desc, userEdited: true }], 'preview'); };
         const done = (full) => {
             const _bad = _studioBadReply(String(full || ''));   // 錯誤頁/空/截斷 → 問重試（同創作室其他路徑）
-            if (_bad.bad) { _studioConfirmRetry(_bad.reason, () => _mcImportRefine(p, req), fallback); return; }
+            if (_bad.bad) { _studioConfirmRetry(_bad.reason, () => _mcImportRefine(host, p, req), fallback); return; }
             const segs = _mcParseSegs(String(full || ''));
-            if (segs.length) _mcImportEnter(p, segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })), 'preview');
-            else { _wbToast('AI 沒整理成功，先整段放著'); _mcImportEnter(p, [{ label: '人設', content: desc, userEdited: true }], 'preview'); }
+            if (segs.length) _mcImportEnter(host, p, segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })), 'preview');
+            else { _wbToast('AI 沒整理成功，先整段放著'); _mcImportEnter(host, p, [{ label: '人設', content: desc, userEdited: true }], 'preview'); }
         };
-        const errCb = (err) => _studioConfirmRetry((err && err.message) || err, () => _mcImportRefine(p, req), fallback);
+        const errCb = (err) => _studioConfirmRetry((err && err.message) || err, () => _mcImportRefine(host, p, req), fallback);
         const useMain = _mcModel === 'main' && typeof api.chatMain === 'function';
         const callFn = useMain ? api.chatMain : (typeof api.chatSecondary === 'function' ? api.chatSecondary : api.chatMain);
         try { callFn.call(api, messages, () => {}, done, errCb, { stream: true, task: 'studio', label: '我的角色' }); } catch (e) { errCb(e); }   // 長輸出開串流防閘道504；名冊上算「創作室」
     }
     // 對標當前世界：一個 AI call 直接把現有人設改寫成這張卡世界的版本(現代→古代)，存成新變體
-    async function _mcImportToWorld(p) {
+    async function _mcImportToWorld(host, p) {
         const desc = String((p && p.desc) || '').trim();
-        if (!desc) { _wbToast('這個人設沒有描述內容，先整理一下'); _mcImportRefine(p, ''); return; }
+        if (!desc) { _wbToast('這個人設沒有描述內容，先整理一下'); _mcImportRefine(host, p, ''); return; }
         let ctx = await _mcWorldContext('card');
         let tag = '對標版';
         if (!ctx) {
@@ -292,13 +291,13 @@
         const messages = [{ role: 'system', content: sys }, { role: 'user', content: '把我的人設改寫成這個世界的版本。' }];
         const done = (full) => {
             const _bad = _studioBadReply(String(full || ''));   // 錯誤頁/空/截斷 → 問重試
-            if (_bad.bad) { _studioConfirmRetry(_bad.reason, () => _mcImportToWorld(p)); return; }
+            if (_bad.bad) { _studioConfirmRetry(_bad.reason, () => _mcImportToWorld(host, p)); return; }
             const segs = _mcParseSegs(String(full || ''));
             if (!segs.length) { AUI.alert('AI 沒吐出區塊，再試一次'); return; }
-            _mcImportEnter(p, segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })), 'preview', ((p && p.name) || '我') + '（' + tag + '）');
+            _mcImportEnter(host, p, segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })), 'preview', ((p && p.name) || '我') + '（' + tag + '）');
             _wbToast('已生成世界版，按確定會存成「新的一份」、不動你原本的');
         };
-        const errCb = (err) => _studioConfirmRetry((err && err.message) || err, () => _mcImportToWorld(p));
+        const errCb = (err) => _studioConfirmRetry((err && err.message) || err, () => _mcImportToWorld(host, p));
         const useMain = _mcModel === 'main' && typeof api.chatMain === 'function';
         const callFn = useMain ? api.chatMain : (typeof api.chatSecondary === 'function' ? api.chatSecondary : api.chatMain);
         try { callFn.call(api, messages, () => {}, done, errCb, { stream: true, task: 'studio', label: '我的角色' }); } catch (e) { errCb(e); }   // 長輸出開串流防閘道504；名冊上算「創作室」
@@ -340,7 +339,10 @@
                 <button class="swb-primary" id="mc-send">送出</button>
             </div>
         </div>`;
-        host.querySelector('#mc-back').onclick = () => { _mcView = 'list'; _mcWorking = null; renderPersonaPanel(); };
+        host.querySelector('#mc-back').onclick = () => { _mcView = 'list'; _mcWorking = null; renderPersonaPanel(host); };
+        const input = host.querySelector('#mc-msg');
+        input.value = _mcWorking.message || '';
+        input.oninput = () => { _mcWorking.message = input.value; };
         host.querySelector('#mc-send').onclick = () => _mcSend(host);
         host.querySelector('#mc-toworld').onclick = () => _mcAdaptToWorld(host);
         _mcPaintChat(host);
@@ -363,30 +365,32 @@
         const bar = host.querySelector('#mc-pendbar'); if (!bar) return;
         if (_mcWorking.blocks.length && _mcPendCount > 0) {
             bar.innerHTML = `<button class="mc-pend" id="mc-viewprev"><i class="fa-solid fa-eye"></i> 人設更新了 · 看預覽（${_mcWorking.blocks.length}）</button>`;
-            bar.querySelector('#mc-viewprev').onclick = () => { _mcPane = 'preview'; renderPersonaPanel(); };
+            bar.querySelector('#mc-viewprev').onclick = () => { _mcPane = 'preview'; renderPersonaPanel(host); };
         } else {
             bar.innerHTML = `<button class="mc-pend ghost" id="mc-viewprev2"><i class="fa-solid fa-eye"></i> ${_mcWorking.blocks.length ? '看預覽（' + _mcWorking.blocks.length + '）' : '手動編輯'}</button>`;
-            bar.querySelector('#mc-viewprev2').onclick = () => { _mcPane = 'preview'; renderPersonaPanel(); };
+            bar.querySelector('#mc-viewprev2').onclick = () => { _mcPane = 'preview'; renderPersonaPanel(host); };
         }
     }
     async function _mcSend(host) {
         const ta = host.querySelector('#mc-msg'); const msg = (ta.value || '').trim();
         if (!msg) return;
         const api = (window.parent || window).OS_API || window.OS_API;
-        if (!api || (typeof api.chatSecondary !== 'function' && typeof api.chatMain !== 'function')) { AUI.alert('AI 不可用，請先到「寫作 → API 設置」設好模型'); return; }
-        _mcChat.push({ role: 'user', content: msg }); ta.value = '';
+        if (!api || (typeof api.chatSecondary !== 'function' && typeof api.chatMain !== 'function')) { AUI.alert('AI 暫時無法使用，請檢查模型設定。'); return; }
+        _mcChat.push({ role: 'user', content: msg }); _mcWorking.message = ta.value = '';
         _mcLastError = null;
         _mcPaintChat(host);
         _mcCall(host);
     }
     // 真正發 API——_mcSend 與錯誤泡泡「重試」共用（用當前 _mcChat 重打、不重複塞 user 訊息）
     function _mcCall(host) {
+        const session = _mcChat;   // 切分頁仍是同一輪，換了角色或書就不接上一輪的回覆
         const api = (window.parent || window).OS_API || window.OS_API;
         if (!api) return;
         const sendBtn = host.querySelector('#mc-send'); if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '生成中…'; }
         const existing = _mcWorking.blocks.length ? ('\n\n【目前人設區塊】\n' + _mcAssembleContent(_mcWorking.blocks)) : '';
         const messages = [{ role: 'system', content: _MC_SYS + existing }].concat(_mcChat.slice(-8));
         const done = (full) => {
+            if (session !== _mcChat) return;
             if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; }
             const reply = String(full || '');
             // 驗貨（同主聊天室 7d2b629）：錯誤頁/空回應/截斷別當正常回覆收
@@ -397,7 +401,7 @@
             _mcPendCount += _mcMergeSegs(_mcParseSegs(reply));
             _mcPaintChat(host); _mcPaintPendBar(host);
         };
-        const errCb = (err) => { if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; } _mcLastError = (err && err.message) || String(err || '未知錯誤'); _mcPaintChat(host); };
+        const errCb = (err) => { if (session !== _mcChat) return; if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = '送出'; } _mcLastError = (err && err.message) || String(err || '未知錯誤'); _mcPaintChat(host); };
         const useMain = _mcModel === 'main' && typeof api.chatMain === 'function';
         const callFn = useMain ? api.chatMain : (typeof api.chatSecondary === 'function' ? api.chatSecondary : api.chatMain);
         try { callFn.call(api, messages, () => {}, done, errCb, { stream: true, task: 'studio', label: '我的角色' }); } catch (e) { errCb(e); }   // 長輸出開串流防閘道504；名冊上算「創作室」
@@ -418,10 +422,10 @@
                 <button class="swb-primary" id="mc-save"><i class="fa-solid fa-floppy-disk"></i> 儲存人設</button>
             </div>
         </div>`;
-        host.querySelector('#mc-pback').onclick = () => { _mcPane = 'chat'; renderPersonaPanel(); };
-        host.querySelector('#mc-pcancel').onclick = () => { _mcPane = 'chat'; renderPersonaPanel(); };
+        host.querySelector('#mc-pback').onclick = () => { _mcPane = 'chat'; renderPersonaPanel(host); };
+        host.querySelector('#mc-pcancel').onclick = () => { _mcPane = 'chat'; renderPersonaPanel(host); };
         host.querySelector('#mc-name').oninput = (e) => { _mcWorking.name = e.target.value; };
-        host.querySelector('#mc-addblock').onclick = () => { _mcWorking.blocks.push({ label: '新區塊', content: '', userEdited: true, editing: true }); renderPersonaPanel(); };
+        host.querySelector('#mc-addblock').onclick = () => { _mcWorking.blocks.push({ label: '新區塊', content: '', userEdited: true, editing: true }); renderPersonaPanel(host); };
         host.querySelector('#mc-save').onclick = () => _mcWriteEntry(host);
         _mcPaintBlocks(host);
     }
@@ -453,17 +457,17 @@
                 b.aiNew = false;
             };
         });
-        box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { _mcWorking.blocks[+b.getAttribute('data-edit')].editing = true; renderPersonaPanel(); });
-        box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { _mcWorking.blocks.splice(+b.getAttribute('data-del'), 1); renderPersonaPanel(); });
-        box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.getAttribute('data-up'); const a = _mcWorking.blocks; const t = a[i - 1]; a[i - 1] = a[i]; a[i] = t; renderPersonaPanel(); });
-        box.querySelectorAll('[data-down]').forEach(b => b.onclick = () => { const i = +b.getAttribute('data-down'); const a = _mcWorking.blocks; const t = a[i + 1]; a[i + 1] = a[i]; a[i] = t; renderPersonaPanel(); });
+        box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { _mcWorking.blocks[+b.getAttribute('data-edit')].editing = true; renderPersonaPanel(host); });
+        box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { _mcWorking.blocks.splice(+b.getAttribute('data-del'), 1); renderPersonaPanel(host); });
+        box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.getAttribute('data-up'); const a = _mcWorking.blocks; const t = a[i - 1]; a[i - 1] = a[i]; a[i] = t; renderPersonaPanel(host); });
+        box.querySelectorAll('[data-down]').forEach(b => b.onclick = () => { const i = +b.getAttribute('data-down'); const a = _mcWorking.blocks; const t = a[i + 1]; a[i + 1] = a[i]; a[i] = t; renderPersonaPanel(host); });
         box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => {
             const i = +b.getAttribute('data-done');
             const lab = box.querySelector('[data-label="' + i + '"]').value.trim();
             const txt = box.querySelector('[data-text="' + i + '"]').value;
             _mcWorking.blocks[i].label = lab || '未命名'; _mcWorking.blocks[i].content = txt;
             _mcWorking.blocks[i].userEdited = true; _mcWorking.blocks[i].aiNew = false; _mcWorking.blocks[i].editing = false;
-            renderPersonaPanel();
+            renderPersonaPanel(host);
         });
     }
     async function _mcWriteEntry(host) {
@@ -482,7 +486,7 @@
             _wbToast('已儲存人設 ✓');
             if (_mcWorking === draft) {
                 _mcView = 'list'; _mcWorking = null;
-                renderPersonaPanel();
+                renderPersonaPanel(host);
             }
         } catch (e) {
             if (e.createdPersona) {
@@ -497,9 +501,7 @@
         }
     }
 
-    function _mcSheet(title, actions) {
-        const host = document.getElementById('studio-persona-content');
-        if (!host) return;
+    function _mcSheet(host, title, actions) {
         const ov = document.createElement('div');
         ov.className = 'swb-sheet-ov';
         ov.innerHTML = `<div class="swb-sheet"><div class="swb-sheet-title">${_sgcEsc(title)}</div></div>`;
@@ -520,7 +522,7 @@
     }
     function _mcAdaptToWorld(host) {
         if (!_mcWorking.blocks.length) { AUI.alert('先寫好一個底版人設，再對標世界'); return; }
-        _mcSheet('對標哪個世界？', [
+        _mcSheet(host, '對標哪個世界？', [
             { label: '<i class="fa-solid fa-id-card"></i> 我現在這張卡的世界', onClick: () => _mcDoAdapt(host, 'card') },
             { label: '<i class="fa-solid fa-pen"></i> 我自己描述一個世界', onClick: async () => { const desc = await AUI.prompt('用一句話描述世界觀（例：古風武俠／賽博龐克…）'); if (desc && desc.trim()) _mcDoAdapt(host, 'desc', desc.trim()); } }
         ]);
@@ -562,8 +564,8 @@
             const base = _mcWorking.name || '我';
             const tag = mode === 'desc' ? desc : '對標版';
             _mcWorking = { name: base + '（' + tag.slice(0, 8) + '）', blocks: segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })) };
-            _mcChat = []; _mcPendCount = segs.length; _mcPane = 'preview';
-            renderPersonaPanel();
+            _mcChat = []; _mcLastError = null; _mcPendCount = segs.length; _mcPane = 'preview';
+            renderPersonaPanel(host);
             _wbToast('已生成變體，檢查後按確定寫入');
         };
         const errCb = (err) => _studioConfirmRetry((err && err.message) || err, () => _mcDoAdapt(host, mode, desc));
@@ -572,6 +574,6 @@
         try { callFn.call(api, messages, () => {}, done, errCb, { stream: true, task: 'studio', label: '我的角色' }); } catch (e) { errCb(e); }   // 長輸出開串流防閘道504；名冊上算「創作室」
     }
 
-    // ── 對外入口：核心 switchTopMode 懶解析呼叫 ──
+    // 舊的無參數入口仍開同一扇書櫃。
     win.OS_STUDIO_MC = { renderPersonaPanel };
 })();

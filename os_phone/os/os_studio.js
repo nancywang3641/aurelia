@@ -28,7 +28,7 @@
             </div>
         </div>`;
     const studioHTML = `
-        <div class="studio-container">
+        <div class="studio-container craft-skin">
             <div class="studio-header">
                 <div class="studio-title">
                     <div class="studio-back-btn" id="studio-back-btn" title="返回大廳"><i class="fa-solid fa-chevron-left"></i></div>
@@ -143,8 +143,6 @@
                 </div>
                 <!-- 🎨 劇情面板主題 view（頂層 mode，獨立全區，由 .top-theme 控制顯示） -->
                 <div id="studio-theme-content" class="studio-theme-pane"></div>
-                <div id="studio-worldbook-content" class="studio-worldbook-pane"></div>
-                <div id="studio-persona-content" class="studio-persona-pane"></div>
             </div>
         </div>
 
@@ -483,8 +481,6 @@ JSON 字串值裡禁止出現真實換行字元，換行用跳脫寫法（反斜
     };
 
     let currentMode = 'vn_ui';
-    let _studioTop = 'vn_ui';  // 頂層導覽：vn_ui | theme | worldbook | persona（創作室首頁已移除，全從工坊帶 landMode 進）
-    let _landedDirect = false; // (保留兼容) launch 仍會設；返回鈕已統一直接退出，不再讀它
     let chatMessages = [];
     let _vnPanelType = '純展示';   // 面板類型：純展示 / 純應用 / 共用（開頭就選，注入生成訊息）
     let _pendingLaunchType = '';   // 從外面帶著類型進來（主畫面「組件」那張卡）：等對話載好再套，不跟存檔搶
@@ -542,7 +538,9 @@ JSON 字串值裡禁止出現真實換行字元，換行用跳脫寫法（反斜
     function getChatSessionId() { return currentMode; }
 
     function launch(container, landMode, panelType) {
-        _landedDirect = !!landMode;   // 帶 landMode＝工坊直接入場，返回要一步退回工坊（別再落到孤兒首頁）
+        if (landMode === 'persona' || landMode === 'worldbook') {
+            return win.LobbyStage.openShelfBook(landMode, container);
+        }
         const root = container || document.getElementById('aurelia-tab-container') || document.getElementById('aurelia-phone-screen') || document.body;
         try { syncActiveTagsToLocal(); } catch (e) {}   // 開創作室即用最新格式重組啟用組件說明（給注入器讀）
         let existing = document.getElementById('os_studio_app');
@@ -559,9 +557,6 @@ JSON 字串值裡禁止出現真實換行字元，換行用跳脫寫法（反斜
         // 優先用 DOM 祖先判斷（在手機殼內＝必手機版），再用實際容器寬度當後備，掛 .studio-mobile。
         try {
             const _cont = appDiv.querySelector('.studio-container');
-            // 🎩 開門那一下先標成組件類：創作室預設落在「製作互動面板」，
-            //    等使用者切到世界書或我的角色，switchTopMode 會把這顆拿掉、換回米黃。
-            if (_cont && landMode !== 'worldbook' && landMode !== 'persona') _cont.classList.add('craft-skin');
             // 🧩 從手機「組件」那張卡進來的，開頭就把型別定成主畫面組件 ——
             //    不然使用者會落在 VN 組件那一種，做出來的是嵌進劇情正文的東西。
             _pendingLaunchType = panelType || '';   // 對話載好之後由 _studioPickPanelType 套（見 switchChatSession）
@@ -1300,23 +1295,13 @@ demoFormat 就是告訴劇本 AI「要填哪些欄位、什麼結構」，用明
     // 頂層 mode 切換：vn_ui=煉丹創作器、theme=主題編輯器（獨立全區，靠 .top-theme class 切顯示）
     function switchTopMode(mode) {
         const cont = document.querySelector('#os_studio_app .studio-container');
-        if (cont) cont.classList.remove('top-theme', 'top-worldbook', 'top-persona', 'top-home');
-        _studioTop = mode;
+        if (cont) cont.classList.remove('top-theme');
         if (mode === 'theme') {
             if (cont) cont.classList.add('top-theme');
             renderThemePanel();
-        } else if (mode === 'worldbook') {
-            if (cont) cont.classList.add('top-worldbook');
-            win.OS_STUDIO_WB?.renderWorldbookPanel?.();   // 世界書設計師已拆檔 → os_studio_worldbook.js（懶解析）
-        } else if (mode === 'persona') {
-            if (cont) cont.classList.add('top-persona');
-            win.OS_STUDIO_MC?.renderPersonaPanel?.();   // 我的角色已拆檔 → os_studio_persona.js（懶解析）
         } else {
             loadMode(mode);
         }
-        // 🎩 米黃只留給文書那兩間（世界書、我的角色）；其他一律帽匠皮。
-        //    皮本身在 os_studio.css 最後面那一整段，靠這顆 craft-skin 認。
-        if (cont) cont.classList.toggle('craft-skin', mode !== 'worldbook' && mode !== 'persona');
         _updateStudioHeader();
     }
     // 主題頁掛上來的「清空這一輪」：header 那顆清空鈕按當前分頁分流，不必各自長一顆
@@ -1324,8 +1309,7 @@ demoFormat 就是告訴劇本 AI「要填哪些欄位、什麼結構」，用明
     // header 的 👁️預覽 只在「製作互動面板」(vn_ui) 有意義；🗑清空 只要那一頁有聊天室就該有
     function _updateStudioHeader() {
         const cont = document.querySelector('#os_studio_app .studio-container');
-        // vn_ui＝沒有任何 top-* class（首頁/主題/世界書各有 top-home/theme/worldbook）。讀 DOM 不靠變數，防 desync。
-        const vnui = !!cont && !cont.classList.contains('top-home') && !cont.classList.contains('top-theme') && !cont.classList.contains('top-worldbook') && !cont.classList.contains('top-persona');
+        const vnui = !!cont && !cont.classList.contains('top-theme');
         const clearBtn = document.getElementById('studio-clear-btn');
         const prevBtn = document.getElementById('studio-header-preview-btn');
         const theme = !!cont && cont.classList.contains('top-theme');
@@ -1925,9 +1909,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
     function _vthGallerySave(arr) { return win.AUI.lsSet('vn_theme_gallery', JSON.stringify(arr || []), '主題收藏'); }
 
     // ══════════════════════════════════════════════════════════════
-    // 🌍 世界書 tab 已拆檔 → os/os_studio_worldbook.js（2026-07-16）
-    //   面板入口走 win.OS_STUDIO_WB?.renderWorldbookPanel()（懶解析，見 switchTopMode）。
-    //   _wbTH/_wbToast 留核心：經 _b 橋供子模組（世界書/我的角色）取用。
+    // 書櫃的人設、世界書沿用 _b 提供的資料與訊息工具。
     // ══════════════════════════════════════════════════════════════
     // 🚨 window.confirm 在 Tauri 會被攔掉：對話框根本不彈，函式直接回 false，
     //   使用者看到的就是「按了完全沒反應」（實測創作室的『清空』）。
@@ -1953,11 +1935,6 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
 
     const _wbTH = () => (window.parent || window).TavernHelper || window.TavernHelper;
     function _wbToast(msg) { try { const w = (window.parent || window); AUI.toastr && AUI.toastr.success(msg); } catch (e) {} }
-
-    // ══════════════════════════════════════════════════════════════
-    // 🧑 我的角色（人設寫作）已拆檔 → os/os_studio_persona.js（2026-07-16）
-    //   面板入口走 win.OS_STUDIO_MC?.renderPersonaPanel()（懶解析，見 switchTopMode）。
-    // ══════════════════════════════════════════════════════════════
 
     function renderThemePanel() {
         const host = document.getElementById('studio-theme-content'); if (!host) return;
