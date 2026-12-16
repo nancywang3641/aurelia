@@ -5583,6 +5583,7 @@
         });
     }
     function closeGate() {
+        if (_winEl?.classList.contains('act-shelf')) win.OS_CHAT_TIDY.close(true);
         _bmOff();
         try { (win.OS_WG_SHELF || window.OS_WG_SHELF)?.leave?.(); } catch (e) {}   // 藏書開場白頁的卡片面板（iframe、音樂）一起拆
         if (!_gatherPending) _gatherOff(700);   // 從集合場所去找人：鏡頭留在沙發
@@ -5605,9 +5606,18 @@
         }).catch(() => {});
     }
     function _setTab(t) {
-        _tab = t === 'shelf' ? 'shelf' : 'gate';
-        if (_winEl) _winEl.querySelectorAll('[data-wg-tab]').forEach(x => x.classList.toggle('on', x.dataset.wgTab === _tab));
-        if (_tab === 'gate') { _gateChecks(); _renderList(); } else _renderShelf();
+        const saves = t === 'saves';
+        _tab = saves || t === 'shelf' ? 'shelf' : 'gate';
+        if (_winEl?.classList.contains('act-shelf')) {
+            if (saves || !win.OS_CHAT_TIDY.close()) return;
+            _winEl.classList.remove('act-shelf');
+        }
+        if (_winEl) _winEl.querySelectorAll('[data-wg-tab]').forEach(x => x.classList.toggle('on', x.dataset.wgTab === t));
+        if (saves) {
+            _winEl.classList.add('act-shelf');
+            _body().replaceChildren();
+            win.OS_CHAT_TIDY.open({ mount: _body(), onBack: () => _setTab('shelf'), onPlay: closeGate });
+        } else if (_tab === 'gate') { _gateChecks(); _renderList(); } else _renderShelf();
     }
     function gateTab() { return _winEl ? _tab : ''; }
     async function openGate(opts) {
@@ -5651,6 +5661,12 @@
         box.querySelector('[data-wg-tab="' + (_tab === 'shelf' ? 'gate' : 'shelf') + '"]')?.remove();
         if (_tab === 'shelf') box.querySelectorAll('[data-wg-mode],[data-wg-pause],[data-wg-leave]').forEach(x => x.remove());
         if (_tab === 'shelf') box.querySelector('.wgbp-close')?.setAttribute('title', '關上藏書');
+        // 酒館的開場白在這裡；網頁版仍由書架接管。
+        if (_tab === 'shelf' && !_pwa() && win.OS_CHAT_TIDY?.available()) {
+            const greeting = box.querySelector('[data-wg-tab="shelf"]');
+            greeting.innerHTML = '<b>開場白</b><small>OPENING</small>';
+            greeting.insertAdjacentHTML('afterend', '<button type="button" class="wg-cat" role="tab" data-wg-tab="saves"><b>聊天存檔</b><small>SAVES</small></button>');
+        }
         host.appendChild(box);
         _winEl = box;
         if (_fxOn()) { _cardsArm(360); _winFx(box, 'in'); }   // 卡片等白底浮出來（開窗 0.9 秒的四成）再一張張浮上來

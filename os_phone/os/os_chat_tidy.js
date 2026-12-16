@@ -1,14 +1,4 @@
-// ----------------------------------------------------------------
-// [檔案] os_chat_tidy.js
-// 路徑：os_phone/os/os_chat_tidy.js
-// 職責：聊天記錄整理頁（只有酒館版）。把每張卡底下的酒館聊天列出來，標出哪些進過日誌、哪些很短、
-//       各佔幾張圖；勾選後一次刪掉「酒館的聊天檔＋奧瑞亞綁在那條聊天上的所有資料（含圖）」。
-//       最上面另有一塊：聊天已經不在酒館了、但圖還留著的，一鍵清掉。
-// 為什麼要有：日誌的清單只列總結過的故事；測試用、玩一下就丟的聊天從來不進日誌，
-//       它們生的頭像／背景／插圖沒有任何地方刪得到。在酒館自己的聊天記錄窗口刪聊天，圖也不會跟著走。
-// 依賴：SillyTavern.getContext()、VN_Cache（getAllMeta / deleteByWorld）、OS_DB（deleteAllByChatId）、AUI
-// 暴露：window.OS_CHAT_TIDY = { open(opts), close(), available() }
-// ----------------------------------------------------------------
+// 酒館版聊天存檔。藏書和設置共用一個視圖，名稱只寫入奧瑞亞。
 (function () {
     'use strict';
     const win = window.parent || window;
@@ -22,7 +12,7 @@
     const norm = w => !w ? '' : String(w).split(/[\\/]/).pop().replace(/\.jsonl?$/i, '').trim().replace(/\s+/g, '_');
     const stCtx = () => { try { return win.SillyTavern && win.SillyTavern.getContext && win.SillyTavern.getContext() || null; } catch (e) { return null; } };
     const AUI = () => win.AUI || window.AUI;
-    function available() { const c = stCtx(); return !!(c && typeof c.getRequestHeaders === 'function' && Array.isArray(c.characters)); }
+    function available() { const c = stCtx(); return !win.OS_API?.isStandalone?.() && !!(c && typeof c.getRequestHeaders === 'function' && Array.isArray(c.characters)); }
 
     async function stPost(path, body) {
         const ctx = stCtx();
@@ -59,7 +49,7 @@
         const ts = startedAt(name);
         if (!ts) return String(name || '').replace(/_/g, ' ');
         const d = new Date(ts), p2 = n => (n < 10 ? '0' : '') + n;
-        const when = dayText(ts) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' 開的聊天';
+        const when = dayText(ts) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' 開始';
         const card = String(name).replace(/[\s_]*-?[\s_]*\d{4}-\d{1,2}-\d{1,2}[\s_]*@.*$/, '').replace(/_/g, ' ').trim();
         return (withCard && card) ? card + '　' + when : when;
     }
@@ -70,7 +60,108 @@
         return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
     }
 
-    // ── 讀資料 ──
+    const db = () => win.OS_DB || window.OS_DB;
+    const cache = () => win.VN_Cache || window.VN_Cache;
+    const current = ctx => String(ctx.getCurrentChatId?.() || ctx.chatId || '').replace(/\.jsonl?$/i, '');
+    const metaOf = async key => await db().getAppData('chat_saves', 'card', key) || {};
+    const saveMeta = (key, value) => db().saveAppData('chat_saves', 'card', value, key);
+    const short = c => c.count <= SHORT_MAX;
+    const side = c => !c.journal && (short(c) || c.meta.side);
+    // 有題目的新場次在第一張插畫出現前也留在小劇場那格。
+    const tiny = c => !c.meta.side && !c.journal && short(c) && !c.scenes.length;
+    const titleOf = c => c.journal?.storyTitle || c.meta.title || c.opening || (c.read ? c.text.slice(0, 22) || '還沒開始' : '…');
+    const protectedSave = c => c.isCur || c.journal || c.meta.star || c.shared || KEEP_WORLDS[c.key];
+    const imageTotal = list => list.reduce((n, c) => n + c.images, 0);
+    const castOf = c => c.heads.map(e => cache().bareKeyOf(e));
+    const tabs = [
+        ['all', '全部', () => true], ['main', '主線', c => c.journal],
+        ['side', '小劇場', side], ['star', '收藏', c => c.meta.star]
+    ];
+    const filters = {
+        all: ['不限', () => true], short: ['很短', short], tiny: ['很短・沒插圖', tiny],
+        nojournal: ['沒大總結', c => !c.journal], hasimg: ['有圖', c => c.images > 0]
+    };
+
+    // search 回的是末樓。只有看見卡片而且需要開頭或插畫順序時，才借原文一看。
+    // 和 chapterPics 一樣，照劇本列出的順序找第一張有圖的。跨存檔一定用完整鑰匙。
+    async function readOpening(c) {
+        if (c.read || ((c.meta.title || c.journal?.storyTitle) && c.scenes.length < 2)) return;
+        const rows = await stPost('/api/chats/get', { ch_name: c.card, avatar_url: c.avatar, file_name: c.name });
+        if (!Array.isArray(rows)) { c.read = true; return; }
+        const order = new Map();
+        for (const r of rows) {
+            if (!r.mes || r.is_system) continue;
+            if (!c.opening) c.opening = readable(r.mes).slice(0, 22);
+            if (c.scenes.length < 2) { if (c.opening) break; continue; }
+            for (const m of String(r.mes).matchAll(/\[Scene\|([^|\]]+)[^\]]*\]|<scene>([\s\S]*?)<\/scene>/g)) {
+                const id = m[1] || win.VN_Core?._parseSceneBlock?.(m[2].split('\n'))?.cacheId;
+                if (id && !order.has(id)) order.set(id, order.size);
+            }
+        }
+        const rank = e => order.get(cache().bareKeyOf(e)) ?? Infinity;
+        c.scenes.sort((a, b) => rank(a) - rank(b) || (a.lastUsed || 0) - (b.lastUsed || 0));
+        c.read = true;
+    }
+
+    function inCard(ctx, avatar) {
+        return !ctx.groupId && ctx.characters[ctx.characterId]?.avatar === avatar;
+    }
+    async function chooseCard(avatar) {
+        const ctx = stCtx();
+        const idx = ctx.characters.findIndex(c => c?.avatar === avatar);
+        if (idx < 0) throw Error('角色卡已不在');
+        if (!inCard(ctx, avatar)) await ctx.selectCharacterById(idx);
+        const next = stCtx();
+        if (!inCard(next, avatar)) throw Error('角色卡沒有切換');
+        return next;
+    }
+    function leave(st) {
+        st.busy = false;
+        close();
+        st.opts.onPlay?.();
+        win.OS_SETTINGS_WINDOW?.close();
+        win.PhoneSystem?.hide();
+    }
+    async function play(st, c) {
+        const ctx = await chooseCard(c.avatar);
+        if (S !== st) return;
+        if (current(ctx) !== c.name) await ctx.openCharacterChat(c.name);
+        const now = stCtx();
+        if (!inCard(now, c.avatar) || current(now) !== c.name) throw Error('存檔沒有切換');
+        if (S === st) leave(st);
+    }
+    async function start(st, asSide) {
+        const ctx0 = stCtx();
+        const avatar = st.avatar || (!ctx0.groupId && ctx0.characters[ctx0.characterId]?.avatar);
+        if (!avatar) { AUI().toast('先選一張角色卡'); return; }
+        const topic = asSide ? (await AUI().prompt('寫一句這一場的題目', '', {
+            title: '開小劇場', placeholder: '這一場的題目', okText: '開始'
+        }))?.trim() : '';
+        if (S !== st || (asSide && !topic)) return;
+        if (topic?.startsWith('/')) { AUI().toast('請用一句話當題目，開頭不要用斜線'); return; }
+        const ctx = await chooseCard(avatar);
+        if (S !== st) return;
+        const before = current(ctx);
+        // 固定命令，絕不把題目拼成酒館指令。開好之後重新取 context 再核對。
+        await ctx.executeSlashCommandsWithOptions('/newchat');
+        const next = stCtx(), file = current(next), key = norm(file);
+        if (!inCard(next, avatar) || !file || norm(before) === key || st.data.chats.some(c => c.key === key)) {
+            throw Error('沒有開到新的存檔');
+        }
+        if (topic) await saveMeta(key, { side: true, title: topic });
+        if (S !== st) return;
+        leave(st);
+        win.AureliaControlCenter.showVnPanel('story', () => {
+            if (!topic) return;
+            const live = stCtx();
+            if (!inCard(live, avatar) || current(live) !== file || live.chat.length > 1 ||
+                !win.StoryEntryWizard.sendOpening(topic)) {
+                AUI().alert('題目已存好，但沒有送出。請回小劇場確認。');
+            }
+        });
+    }
+
+
     // 每個世界（＝哪條聊天生的）各有幾張圖。只看鑰匙與小帳，不讀任何一張圖。
     async function imageCounts() {
         const C = win.VN_Cache || window.VN_Cache;
@@ -81,27 +172,29 @@
             for (const e of all) {
                 const raw = C.worldOf(e) || '';
                 const k = norm(raw);
-                let rec = byWorld.get(k); if (!rec) byWorld.set(k, rec = { n: 0, raws: new Set() });
+                let rec = byWorld.get(k); if (!rec) byWorld.set(k, rec = { n: 0, raws: new Set(), scenes: [], heads: [] });
                 rec.n++; rec.raws.add(raw);
+                if (store === 'scene_cache' && e.hasUrl !== false) rec.scenes.push(e);
+                if (store === 'avatar_cache') rec.heads.push(e);
             }
         }
         return byWorld;
     }
     async function journalIndex() {
         const map = new Map();
-        try {
-            const D = win.OS_DB || window.OS_DB;
-            const all = (D && D.getAllLobbySummaryIndex) ? await D.getAllLobbySummaryIndex() : [];
-            for (const e of all) { const k = norm(e.chatId); if (k && !map.has(k)) map.set(k, e); }   // 已照時間新到舊排好，留最新那筆
-        } catch (e) {}
+        // 索引失敗不可當作「都沒總結」繼續清理。
+        for (const e of await db().getAllLobbySummaryIndex()) {
+            const k = norm(e.chatId);
+            if (k && !map.has(k)) map.set(k, e);
+        }
         return map;
     }
     async function loadAll(onStep) {
         const ctx = stCtx();
         const chars = (ctx.characters || []).filter(c => c && c.avatar);
-        const cur = norm(ctx.chatId);
+        const cur = norm(current(ctx));
         const [imgs, jr] = await Promise.all([imageCounts(), journalIndex()]);
-        const cards = [], exist = new Set(); let failed = 0;
+        const cards = [], exist = new Set(), shared = new Set(); let failed = 0;
         for (let i = 0; i < chars.length; i++) {
             const ch = chars[i];
             if (onStep) onStep(i + 1, chars.length);
@@ -110,10 +203,11 @@
             if (!Array.isArray(rows)) { failed++; continue; }
             const chats = rows.map(r => {
                 const name = String(r.file_name || r.file_id || '').replace(/\.jsonl?$/i, '');
-                const key = norm(name); exist.add(key);
+                const key = norm(name); if (exist.has(key)) shared.add(key); exist.add(key);
                 const j = jr.get(key) || null;
                 return {
-                    avatar: ch.avatar, name, key, isCur: key === cur,
+                    avatar: ch.avatar, card: ch.name, name, key, isCur: key === cur,
+                    scenes: imgs.get(key)?.scenes || [], heads: imgs.get(key)?.heads || [],
                     count: +r.message_count || +r.chat_items || 0,
                     size: sizeText(r.file_size), last: toTime(r.last_mes) || startedAt(name), start: startedAt(name),
                     text: readable(r.preview_message || r.mes), journal: j,
@@ -123,7 +217,13 @@
             if (chats.length) cards.push({ name: ch.name || ch.avatar, avatar: ch.avatar, chats });
         }
         // 群聊的聊天也算「還在」，不然它們的圖會被當成遺留
-        (ctx.groups || []).forEach(g => { (g && g.chats || []).forEach(id => exist.add(norm(id))); if (g && g.chat_id) exist.add(norm(g.chat_id)); });
+        for (const g of ctx.groups || []) {
+            for (const id of [...(g?.chats || []), g?.chat_id].filter(Boolean)) {
+                const k = norm(id);
+                if (exist.has(k)) shared.add(k);
+                exist.add(k);
+            }
+        }
         // 對帳：清單的檔名寫法要是跟圖庫記的對不起來（酒館改了回傳格式之類），每條聊天都會被誤判成「不在了」。
         //   ① 現在開著的這條聊天一定要在清單裡找得到（找到了＝寫法對得上，這樣就夠）
         //   ② 沒開著聊天、沒得對的時候：圖庫裡有聊天的圖，就至少要有一條對得上
@@ -140,249 +240,382 @@
         orphans.sort((a, b) => b.images - a.images);
         // 任何一張卡的聊天清單讀不到，就沒辦法肯定「這條聊天真的不在了」→ 這次不給清
         const sure = failed === 0 && chars.length > 0 && exist.size > 0 && lined;
-        return { cards, orphans, sure, failed, lined };
+        const chats = cards.flatMap(card => card.chats).sort((a, b) => b.last - a.last);
+        await Promise.all([...chats, ...orphans].map(async c => {
+            c.meta = await metaOf(c.key);
+            // 大總結先寫正文才寫日誌。舊資料或索引未寫成時仍然保護正文。
+            if (!c.journal) {
+                const rec = await db().getTavernSummary(c.key);
+                if (rec) c.journal = { storyTitle: rec.title };
+            }
+        }));
+        chats.forEach((c, id) => { c.id = id; c.shared = shared.has(c.key); });
+        return { cards, chats, orphans, sure, failed, lined };
     }
 
     // 刪一條聊天綁的所有奧瑞亞資料（含圖）。raws＝這條聊天在圖庫裡出現過的世界寫法
-    async function wipeAurelia(key, raws, journal) {
+    async function wipeAurelia(key, raws, journal, expected) {
         const D = win.OS_DB || window.OS_DB, C = win.VN_Cache || window.VN_Cache;
         let storyId = '', rawChatId = '';
         try { const rec = D && D.getTavernSummary ? (await D.getTavernSummary(key)) : null; if (rec) { storyId = rec.storyId || ''; rawChatId = rec.rawChatId || ''; } } catch (e) {}
         const raw = rawChatId || (raws && raws[0]) || key;
-        if (D && D.deleteAllByChatId) await D.deleteAllByChatId(key, { storyId, vnWorld: raw, rawChatId: raw });
+        if (D && D.deleteAllByChatId) {
+            const report = await D.deleteAllByChatId(key, { storyId, vnWorld: raw, rawChatId: raw });
+            if (report && (Object.values(report).some(v => String(v).startsWith('err:')) ||
+                report['圖片快取'] === 'skip(無VN_Cache)' || report['圖片快取'] < expected)) throw Error('清理未完成');
+        }
         else if (C && C.deleteByWorld) await C.deleteByWorld(raw);
         try { if (journal && win.OS_SUMMARY_INJECT && win.OS_SUMMARY_INJECT.invalidate) win.OS_SUMMARY_INJECT.invalidate(key); } catch (e) {}
     }
 
-    // ================================================================
-    // 畫面
-    // ================================================================
     let S = null;
-    function shown(el) { return !!(el && el.getClientRects().length && el.clientWidth > 0 && el.clientHeight > 0); }
-    function pickHost(opts) {
-        const from = opts && opts.from;
-        if (from && from.closest) { const h = from.closest('#aps-app') || from.closest('#aurelia-phone-screen'); if (h) return h; }
-        const shellApp = doc.querySelector('#aurelia-phone-shell #aps-app'); if (shown(shellApp)) return shellApp;
-        const scr = doc.getElementById('aurelia-phone-screen'); if (shown(scr)) return scr;
-        return null;
-    }
+    const icon = name => `<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
+    const tool = (act, label, glyph, extra = '') => `<button type="button" class="act-tool" title="${label}" aria-label="${label}" data-save="${act}" ${extra}>${icon(glyph)}</button>`;
 
-    async function open(opts) {
-        if (S) close();
-        const host = pickHost(opts);
-        const root = doc.createElement('div');
-        root.className = 'act-root' + (host ? ' act-in-screen' : '');
-        root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
-        root.innerHTML =
-            '<div class="act-head">'
-          +   '<button class="act-back" type="button" data-act="close" aria-label="返回"><i class="fa-solid fa-chevron-left"></i></button>'
-          +   '<div class="act-title">聊天記錄</div>'
-          + '</div>'
-          + '<div class="act-body"><div class="act-wait"><i class="fa-solid fa-spinner fa-spin"></i><span class="act-wait-t">正在讀聊天清單</span></div></div>'
-          + '<div class="act-bar"></div>';
-        (host || doc.body).appendChild(root);
-        S = { root, data: null, sel: new Set(), filter: 'all', busy: false };
+    async function open(opts = {}) {
+        if (!available() || !close()) return;
+        const root = doc.createElement('div'), ctx = stCtx();
+        root.className = 'act-root' + (opts.mount ? ' act-inline' : '');
+        root.setAttribute('role', opts.mount ? 'tabpanel' : 'dialog');
+        root.setAttribute('aria-label', '聊天存檔');
+        root.innerHTML = `<div class="act-win pxb-win pxb-lobby">
+            ${opts.mount ? '' : `<div class="act-head">${win.PxBase.title('聊天存檔')}${tool('close', '關閉', 'xmark')}</div>`}
+            <div class="act-tabs pxb-tabs"></div>
+            <div class="act-find" hidden><input type="search" placeholder="搜尋名稱、人物或內容" aria-label="搜尋存檔">${tool('reset', '清除搜尋', 'xmark')}</div>
+            <div class="act-scope"></div>
+            <div class="act-body"><div class="act-empty">正在讀取存檔…</div></div>
+            <div class="act-bar"></div></div>`;
+        (opts.mount || doc.body).appendChild(root);
+        const q = selector => root.querySelector(selector);
+        const st = S = { root, q, opts, sel: new Set(), tab: 'all', filter: 'all', query: '', busy: false,
+            avatar: opts.mount ? ctx.characters[ctx.characterId]?.avatar || '' : '', body: q('.act-body') };
+        const px = win.PxBase;
+        st.resize = new win.ResizeObserver(() => {
+            px.mountNet(q('.act-win'), 71);
+            px.tabsPlace(q('.act-tabs'), false);
+        });
+        st.resize.observe(q('.act-win'));
+        st.observer = new win.IntersectionObserver(entries => {
+            for (const { target, isIntersecting } of entries) {
+                if (isIntersecting && target.isConnected) {
+                    st.queue.add(target);
+                } else {
+                    st.queue.delete(target);
+                    target.querySelectorAll('.act-art img, .act-faces img').forEach(img => img.remove());
+                    target.loaded = false;
+                }
+            }
+            pump(st);
+        }, { root: st.body });
+        st.queue = new Set();
+        st.active = 0;
         root.addEventListener('click', onClick);
         root.addEventListener('change', onChange);
-        doc.addEventListener('keydown', onKey, true);
-        await reload();
+        q('input').addEventListener('input', () => search(st));
+        win.addEventListener('keydown', onKey, true);
+        await reload(st);
     }
-    function close() {
-        if (!S) return;
-        const st = S; S = null;
-        doc.removeEventListener('keydown', onKey, true);
+    function close(unmount = false) {
+        if (!S) return true;
+        const st = S;
+        if (st.busy && !unmount) return false;
+        S = null;
+        win.removeEventListener('keydown', onKey, true);
+        st.observer.disconnect();
+        st.resize.disconnect();
+        clearTimeout(st.searchTimer);
+        st.queue.clear();
         st.root.remove();
-    }
-    function onKey(ev) {
-        if (ev.key !== 'Escape' || !S || S.busy) return;
-        if (doc.querySelector('.aud-mask.on')) return;
-        ev.preventDefault(); close();
-    }
-
-    async function reload() {
-        const st = S; if (!st) return;
-        const body = st.root.querySelector('.act-body');
-        if (!available()) { body.innerHTML = '<div class="act-empty">這一頁整理的是酒館裡的聊天記錄，要在酒館裡打開才有東西。</div>'; return; }
-        const waitT = () => st.root.querySelector('.act-wait-t');
-        if (!waitT()) body.innerHTML = '<div class="act-wait"><i class="fa-solid fa-spinner fa-spin"></i><span class="act-wait-t">正在讀聊天清單</span></div>';
-        try {
-            st.data = await loadAll((i, n) => { const el = waitT(); if (el) el.textContent = '正在讀聊天清單 ' + i + ' / ' + n; });
-        } catch (e) {
-            if (S === st) body.innerHTML = '<div class="act-empty">聊天清單讀不到：' + esc(e && e.message || e) + '</div>';
-            return;
-        }
-        if (S !== st) return;
-        const alive = new Set(); st.data.cards.forEach(c => c.chats.forEach(x => alive.add(x.key)));
-        st.sel.forEach(k => { if (!alive.has(k)) st.sel.delete(k); });
-        render();
-    }
-
-    const FILTERS = [['all', '全部'], ['nojournal', '沒進過日誌'], ['short', '很短'], ['hasimg', '有圖']];
-    function pass(c, f) {
-        if (f === 'nojournal') return !c.journal;
-        if (f === 'short') return c.count <= SHORT_MAX;
-        if (f === 'hasimg') return c.images > 0;
         return true;
     }
-    function allChats() { const out = []; S.data.cards.forEach(c => c.chats.forEach(x => out.push(x))); return out; }
-
-    function render() {
-        const st = S, d = st.data;
-        const body = st.root.querySelector('.act-body');
-        const keepTop = body.scrollTop;
-        const total = allChats();
-        let h = '';
-
-        // ① 聊天已經不在了、圖還留著
-        h += '<section class="act-orphan">';
-        h += '<div class="act-sec-title"><i class="fa-solid fa-ghost"></i>聊天已經刪掉、圖還留著的</div>';
-        if (!d.sure) {
-            h += '<div class="act-orphan-say">' + (d.failed ? '有 ' + d.failed + ' 張卡的聊天清單這次讀不到，沒辦法確定哪些聊天真的不在了，先不清。'
-                                                           : '酒館給的聊天清單跟圖庫記的名字對不起來，怕誤刪，先不清。') + '</div>';
-        } else if (!d.orphans.length) {
-            h += '<div class="act-orphan-say">沒有。圖庫裡每一張圖的聊天都還在。</div>';
-        } else {
-            const n = d.orphans.reduce((s, o) => s + o.images, 0);
-            h += '<div class="act-orphan-row"><div class="act-orphan-num"><b>' + n + '</b> 張圖<span>來自 ' + d.orphans.length + ' 條已經不在酒館裡的聊天</span></div>'
-               + '<button class="act-btn act-danger" type="button" data-act="orphan"><i class="fa-solid fa-broom"></i>全部清掉</button></div>';
-            h += '<ul class="act-orphan-list">' + d.orphans.slice(0, 6).map(o =>
-                    '<li><span class="act-o-name">' + esc((o.journal && o.journal.storyTitle) || niceName(o.raws[0] || o.key, true)) + '</span><span class="act-o-n">' + o.images + ' 張</span></li>').join('')
-               + (d.orphans.length > 6 ? '<li class="act-o-more">還有 ' + (d.orphans.length - 6) + ' 條</li>' : '') + '</ul>';
+    function onKey(ev) {
+        if (ev.key !== 'Escape' || !S || doc.querySelector('.aud-mask.on')) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        if (S.busy) return;
+        if (S.sel.size) { S.sel.clear(); selection(S); }
+        else if (S.opts.onBack) S.opts.onBack();
+        else close();
+    }
+    async function reload(st) {
+        st.sel.clear();
+        st.data = null;
+        st.q('.act-bar').replaceChildren();
+        st.body.innerHTML = '<div class="act-empty">正在讀取存檔…</div>';
+        try {
+            st.data = await loadAll((i, n) => { st.body.firstChild.textContent = `正在讀取存檔　${i} / ${n}`; });
+            if (S !== st) return;
+            render(st);
+        } catch (e) {
+            console.error('[OS_CHAT_TIDY]', e);
+            st.body.innerHTML = '<div class="act-empty">讀不到存檔或大總結。<button class="pxb-btn" data-save="retry">重試</button></div>';
         }
-        h += '</section>';
+    }
 
-        // ② 篩選
-        h += '<div class="act-filters">' + FILTERS.map(([k, label]) =>
-                '<button class="act-chip' + (st.filter === k ? ' on' : '') + '" type="button" data-act="filter" data-f="' + k + '">' + label
-              + '<span>' + total.filter(c => pass(c, k)).length + '</span></button>').join('') + '</div>';
-
-        // ③ 一張卡一區
-        let shownN = 0;
-        d.cards.forEach((card, ci) => {
-            const list = card.chats.filter(c => pass(c, st.filter));
-            if (!list.length) return;
-            shownN += list.length;
-            const imgN = list.reduce((s, c) => s + c.images, 0);
-            const pickable = list.filter(c => !c.isCur);
-            const allOn = pickable.length > 0 && pickable.every(c => st.sel.has(c.key));
-            h += '<section class="act-card">'
-               + '<div class="act-card-head"><div class="act-card-name">' + esc(card.name) + '</div>'
-               + '<div class="act-card-meta">' + list.length + ' 條' + (imgN ? ' · ' + imgN + ' 張圖' : '') + '</div>'
-               + (pickable.length ? '<button class="act-link" type="button" data-act="pick-card" data-ci="' + ci + '">' + (allOn ? '取消這一區' : '這一區全選') + '</button>' : '')
-               + '</div>';
-            list.forEach(c => {
-                const title = (c.journal && c.journal.storyTitle) || niceName(c.name);
-                const line = (c.journal && c.journal.brief) ? readable(c.journal.brief) : c.text;
-                h += '<label class="act-row' + (c.isCur ? ' is-cur' : '') + (st.sel.has(c.key) ? ' on' : '') + '">'
-                   + '<input type="checkbox" class="act-check" data-key="' + esc(c.key) + '"' + (st.sel.has(c.key) ? ' checked' : '') + (c.isCur ? ' disabled' : '') + '>'
-                   + '<div class="act-row-main">'
-                   +   '<div class="act-row-top"><span class="act-row-title">' + esc(title) + '</span>'
-                   +     (c.isCur ? '<span class="act-tag cur">正在玩</span>' : '')
-                   +     (c.journal ? '<span class="act-tag jr">日誌裡有</span>' : '')
-                   +     (c.count <= SHORT_MAX ? '<span class="act-tag short">很短</span>' : '')
-                   +   '</div>'
-                   +   (line ? '<div class="act-row-text">' + esc(line) + '</div>' : '')
-                   +   '<div class="act-row-meta">'
-                   +     (c.last ? '<span>最後玩 ' + dayText(c.last) + '</span>' : '')
-                   +     '<span>' + c.count + ' 樓</span>'
-                   +     (c.size ? '<span>' + esc(c.size) + '</span>' : '')
-                   +     '<span class="' + (c.images ? 'act-has-img' : '') + '">' + (c.images ? c.images + ' 張圖' : '沒有圖') + '</span>'
-                   +   '</div>'
-                   + '</div></label>';
+    // 有上限的可視區佇列。離開可視區就放掉圖；關窗、切頁後的舊結果不回填。
+    function pump(st) {
+        while (st === S && st.active < 4 && st.queue.size) {
+            const el = st.queue.values().next().value;
+            st.queue.delete(el);
+            if (!el.isConnected || el.loaded || el.loading) continue;
+            st.active++;
+            el.loading = true;
+            loadCard(el, st.data.chats[+el.dataset.id]).finally(() => {
+                el.loading = false;
+                st.active--;
+                pump(st);
             });
-            h += '</section>';
-        });
-        if (!total.length) h += '<div class="act-empty">酒館裡還沒有任何聊天記錄。</div>';
-        else if (!shownN) h += '<div class="act-empty">沒有符合的聊天。</div>';
-        body.innerHTML = h;
-        body.scrollTop = keepTop;
-        renderBar();
+        }
+    }
+    async function loadCard(el, c) {
+        el.loaded = true;
+        try { await readOpening(c); } catch (e) { c.read = true; }
+        if (!el.loaded || !el.isConnected) return;
+        el.querySelector('.act-name').textContent = titleOf(c);
+        el.querySelector('.act-pick input')?.setAttribute('aria-label', '勾選 ' + titleOf(c));
+        const C = cache();
+        function place(box, url, name) {
+            if (typeof url !== 'string' || !url || url.startsWith('blob:')) return false;
+            const img = doc.createElement('img');
+            img.alt = name; img.decoding = 'async';
+            img.onerror = () => img.remove();
+            img.src = url;
+            box.appendChild(img);
+            return true;
+        }
+        for (const e of c.scenes) {
+            const rec = await C.getRaw('scene_cache', e.key);
+            if (!el.isConnected || !el.loaded) return;
+            if (place(el.querySelector('.act-art'), rec?.url, '')) break;
+        }
+        for (const e of c.heads.slice(0, 3)) {
+            if (!el.isConnected || !el.loaded) return;
+            const rec = await C.getRaw('avatar_cache', e.key);
+            if (!el.isConnected || !el.loaded) return;
+            place(el.querySelector('.act-faces'), C.headOf(rec), C.bareKeyOf(e));
+        }
     }
 
-    function renderBar(progressText) {
-        const st = S, bar = st.root.querySelector('.act-bar');
-        const picked = allChats().filter(c => st.sel.has(c.key));
-        st.root.classList.toggle('act-has-sel', picked.length > 0 || !!progressText);
-        if (progressText) { bar.innerHTML = '<div class="act-bar-say">' + esc(progressText) + '</div>'; return; }
-        if (!picked.length) { bar.innerHTML = ''; return; }
-        const imgN = picked.reduce((s, c) => s + c.images, 0);
-        bar.innerHTML = '<div class="act-bar-say">選了 <b>' + picked.length + '</b> 條' + (imgN ? '，連同 <b>' + imgN + '</b> 張圖' : '') + '</div>'
-                      + '<button class="act-btn" type="button" data-act="clear-sel">取消</button>'
-                      + '<button class="act-btn act-danger" type="button" data-act="delete"><i class="fa-solid fa-trash-can"></i>刪除</button>';
+    function cardHtml(c) {
+        const tag = c.journal ? '主線・有大總結' : tiny(c) ? '很短・沒插圖' : side(c) ? '小劇場' : '沒大總結';
+        const lock = protectedSave(c);
+        const title = titleOf(c);
+        const named = c.journal?.storyTitle || c.meta.title;
+        const detail = [c.card, c.size, c.images + ' 張圖', ...castOf(c), c.journal?.brief || c.text].filter(Boolean).join(' · ');
+        return `<article class="act-card${c.isCur ? ' act-cur' : ''}" data-id="${c.id}">
+            <button type="button" class="act-play" data-save="play" title="${esc(detail)}">
+                <span class="act-art">
+                    ${c.isCur ? '<b class="act-current">正在玩</b>' : '<span class="act-go">切過去 ↗</span>'}
+                </span>
+                <span class="act-name${named ? '' : ' act-faint'}">${esc(title)}</span>
+                <span class="act-info"><span class="act-faces"></span><span>${c.count} 樓</span></span>
+                <span class="act-date">${dayText(c.last)}</span>
+            </button>
+            <div class="act-tools">
+                ${tool('rename', '改名', 'pen', c.shared ? 'disabled' : '')}
+                ${tool('star', c.meta.star ? '取消收藏' : '收藏', 'star', `aria-pressed="${!!c.meta.star}" ${c.shared ? 'disabled' : ''}`)}
+            </div>
+            <button class="act-tag" type="button" data-save="info" aria-label="${tag}，查看詳情，${c.images} 張圖">${tag} ${icon('circle-info')}</button>
+            ${lock ? '' : `<label class="act-pick"><input type="checkbox" aria-label="勾選 ${esc(title)}"></label>`}
+        </article>`;
     }
-
+    function render(st, keep = false) {
+        const { q, body, data: d } = st;
+        st.observer.disconnect(); st.queue.clear();
+        const top = keep ? body.scrollTop : 0;
+        const scope = d.chats.filter(c => (!st.avatar || st.avatar === c.avatar) &&
+            filters[st.filter][1](c) && (!st.query || st.matches?.has(c) || [c.card, titleOf(c), c.meta.title, c.text, c.journal?.brief, ...castOf(c)]
+                .some(v => v?.toLowerCase().includes(st.query))));
+        q('.act-tabs').innerHTML = tabs.map(([key, label, test]) =>
+            `<button type="button" class="pxb-tab${key === st.tab ? ' is-on' : ''}" data-save="tab" data-tab="${key}" aria-pressed="${key === st.tab}">${label}<span>${scope.filter(test).length}</span></button>`
+        ).join('') + tool('search', '搜尋', 'magnifying-glass');
+        win.PxBase.tabsPlace(q('.act-tabs'), false);
+        const list = scope.filter(tabs.find(t => t[0] === st.tab)[2]);
+        const cards = stCtx().characters.filter(c => c?.avatar);
+        const orphanCount = imageTotal(d.orphans);
+        q('.act-scope').innerHTML = `<select aria-label="角色卡" data-scope="avatar">
+            <option value="">全部角色卡</option>${cards.map(c => `<option value="${esc(c.avatar)}" ${c.avatar === st.avatar ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+            <select aria-label="篩選" data-scope="filter">${Object.entries(filters).map(([key, [label]]) =>
+                `<option value="${key}" ${key === st.filter ? 'selected' : ''}>${label}</option>`).join('')}</select>
+            <button class="act-link" data-save="pick">全選</button>
+            <button class="act-link" data-save="orphan">${d.failed || !d.lined ? '清單不全' : '遺留圖 ' + orphanCount}</button>`;
+        st.groups = new Map([['visible', list]]);
+        const group = (name, rows, key) => {
+            if (!rows.length) return '';
+            st.groups.set(key, rows);
+            return `<div class="act-group"><b>${name}　${rows.length}</b><button type="button" class="act-link" data-save="sweep" data-group="${key}" ${rows.some(c => !protectedSave(c)) ? '' : 'disabled'}>${icon('broom')} 清掉這一格</button></div>` + rows.map(cardHtml).join('');
+        };
+        const grouped = st.tab === 'side' || st.filter === 'tiny';
+        body.innerHTML = !list.length ? '<div class="act-empty">這裡還沒有符合的存檔</div>'
+            : grouped ? group('小劇場', list.filter(c => !tiny(c)), 'side') + group('很短・沒插圖', list.filter(tiny), 'tiny')
+            : list.map(cardHtml).join('');
+        body.scrollTop = top;
+        body.querySelectorAll('.act-card').forEach(el => st.observer.observe(el));
+        selection(st);
+    }
+    function selection(st, progress) {
+        const { q, sel } = st;
+        if (!progress) {
+            st.body.querySelectorAll('.act-pick input').forEach(cb => {
+                const el = cb.closest('.act-card');
+                cb.checked = sel.has(st.data.chats[+el.dataset.id]);
+                el.classList.toggle('act-selected', cb.checked);
+            });
+            const all = st.groups.get('visible').filter(c => !protectedSave(c));
+            const pick = q('[data-save="pick"]');
+            pick.disabled = !all.length;
+            pick.textContent = all.length && all.every(c => sel.has(c)) ? '取消全選' : '全選';
+        }
+        q('.act-bar').innerHTML = progress ? esc(progress) : sel.size ?
+            `<b>已選 ${sel.size} 條</b><button class="pxb-btn" data-save="clear">取消</button><button class="pxb-btn is-main act-danger" data-save="delete">刪掉</button>` :
+            `<button class="pxb-btn" data-save="new">${icon('plus')}開新存檔</button><button class="pxb-btn is-main" data-save="start">${icon('masks-theater')}開小劇場</button>`;
+    }
+    function search(st) {
+        if (!st.data || st.busy) return;
+        const query = st.query = st.q('input[type=search]').value.trim().toLowerCase();
+        clearTimeout(st.searchTimer);
+        st.matches = null;
+        st.sel.clear(); render(st);
+        if (!query) return;
+        // 尚未捲到的開頭也搜得到，不需要下載所有原文。
+        const data = st.data;
+        st.searchTimer = setTimeout(async () => {
+            const matches = new Set();
+            for (const card of data.cards) {
+                if (S !== st || data !== st.data || query !== st.query) return;
+                const rows = await stPost('/api/chats/search', { query, avatar_url: card.avatar, group_id: null }).catch(() => []);
+                const found = new Set(rows.map(r => norm(r.file_name || r.file_id)));
+                card.chats.forEach(c => { if (found.has(c.key)) matches.add(c); });
+            }
+            if (S !== st || data !== st.data || query !== st.query || st.busy || st.sel.size) return;
+            st.matches = matches;
+            if ([...matches].some(c => !st.groups.get('visible').includes(c))) render(st, true);
+        }, 350);
+    }
     function onChange(ev) {
-        const cb = ev.target.closest && ev.target.closest('.act-check'); if (!cb || !S || S.busy) return;
-        const k = cb.getAttribute('data-key');
-        if (cb.checked) S.sel.add(k); else S.sel.delete(k);
-        const row = cb.closest('.act-row'); if (row) row.classList.toggle('on', cb.checked);
-        render();
+        const st = S, cb = ev.target;
+        if (!st?.data || st.busy) return;
+        if (cb.dataset.scope) {
+            st[cb.dataset.scope] = cb.value;
+            st.sel.clear(); render(st);
+        } else if (cb.matches('.act-pick input')) {
+            const c = st.data.chats[+cb.closest('.act-card').dataset.id];
+            if (cb.checked && !protectedSave(c)) st.sel.add(c); else st.sel.delete(c);
+            selection(st);
+        }
     }
     async function onClick(ev) {
-        const b = ev.target.closest && ev.target.closest('[data-act]'); if (!b || !S) return;
-        const act = b.getAttribute('data-act');
-        if (act === 'close') { if (!S.busy) close(); return; }
-        if (S.busy) return;
-        if (act === 'filter') { S.filter = b.getAttribute('data-f'); render(); return; }
-        if (act === 'clear-sel') { S.sel.clear(); render(); return; }
-        if (act === 'pick-card') {
-            const card = S.data.cards[+b.getAttribute('data-ci')]; if (!card) return;
-            const list = card.chats.filter(c => pass(c, S.filter) && !c.isCur);
-            const allOn = list.length > 0 && list.every(c => S.sel.has(c.key));
-            list.forEach(c => { if (allOn) S.sel.delete(c.key); else S.sel.add(c.key); });
-            render(); return;
+        const b = ev.target.closest('[data-save]'), st = S;
+        if (!b || !st || st.busy) return;
+        const act = b.dataset.save;
+        if (act === 'close') return close();
+        if (act === 'retry') return reload(st);
+        if (!st.data) return;
+        if (act === 'tab') { st.tab = b.dataset.tab; st.sel.clear(); render(st); return; }
+        if (act === 'search' || act === 'reset') {
+            const box = st.q('.act-find'), input = box.firstChild;
+            box.hidden = act === 'reset' || !box.hidden;
+            if (box.hidden) { input.value = ''; search(st); } else input.focus();
+            return;
         }
-        if (act === 'orphan') return cleanOrphans();
-        if (act === 'delete') return deletePicked();
-    }
-
-    async function cleanOrphans() {
-        const st = S, list = st.data.orphans.slice();
-        if (!st.data.sure || !list.length) return;
-        const n = list.reduce((s, o) => s + o.images, 0);
-        const ok = await AUI().confirm('這 ' + list.length + ' 條聊天已經不在酒館裡了。\n把它們留下的 ' + n + ' 張圖、以及奧瑞亞替它們存的其他資料全部清掉？\n清掉就拿不回來。');
-        if (!ok || S !== st) return;
+        if (act === 'clear') { st.sel.clear(); selection(st); return; }
+        if (act === 'pick' || act === 'sweep') {
+            const rows = st.groups.get(b.dataset.group || 'visible').filter(c => !protectedSave(c));
+            const off = act === 'pick' && rows.every(c => st.sel.has(c));
+            st.sel = new Set(off ? [] : rows);
+            selection(st);
+            if (act === 'pick') return;
+        }
+        const c = st.data.chats[+b.closest('.act-card')?.dataset.id];
+        if (act === 'info') {
+            return AUI().alert([c.card, c.meta.title, castOf(c).join('、'), c.journal?.brief || c.text,
+                [dayText(c.last), c.count + ' 樓', c.size, c.images + ' 張圖'].filter(Boolean).join(' · ')].filter(Boolean).join('\n'),
+                { title: titleOf(c), modal: true });
+        }
         st.busy = true;
-        for (let i = 0; i < list.length; i++) {
-            renderBar('清理中 ' + (i + 1) + ' / ' + list.length);
-            try { for (const raw of list[i].raws) await wipeAurelia(list[i].key, [raw], list[i].journal); } catch (e) { console.error('[OS_CHAT_TIDY] 清遺留失敗', list[i].key, e); }
-            if (S !== st) return;
-        }
-        st.busy = false;
-        try { AUI().toast && AUI().toast('清掉了 ' + n + ' 張圖', { type: 'success' }); } catch (e) {}
-        await reload();
-    }
-
-    async function deletePicked() {
-        const st = S;
-        const list = allChats().filter(c => st.sel.has(c.key) && !c.isCur);
-        if (!list.length) return;
-        const imgN = list.reduce((s, c) => s + c.images, 0), jrN = list.filter(c => c.journal).length;
-        const ok = await AUI().confirm('刪掉這 ' + list.length + ' 條聊天？\n酒館裡的聊天記錄' + (imgN ? '、它們的 ' + imgN + ' 張圖' : '') + '、奧瑞亞替它們存的所有資料會一起刪掉，拿不回來。'
-                 + (jrN ? '\n\n其中 ' + jrN + ' 條在日誌裡有總結，也會一起刪。' : ''));
-        if (!ok || S !== st) return;
-        st.busy = true;
-        const C = win.VN_Cache || window.VN_Cache; let failed = 0;
-        for (let i = 0; i < list.length; i++) {
-            const c = list[i];
-            renderBar('刪除中 ' + (i + 1) + ' / ' + list.length);
-            try {
-                // 先刪酒館的聊天檔；這一步沒成功就不動奧瑞亞那邊，免得聊天還在、圖與記憶卻沒了
-                // 🚨 副檔名自己補：卡名裡有句點（V1.97）時酒館會以為已經有副檔名、不補 .jsonl，結果找不到檔
-                await stPost('/api/chats/delete', { chatfile: c.name + '.jsonl', avatar_url: c.avatar });
-                await wipeAurelia(c.key, [c.name], c.journal);
-                st.sel.delete(c.key);
-            } catch (e) { failed++; console.error('[OS_CHAT_TIDY] 刪除失敗', c.name, e); }
-            if (S !== st) return;
-        }
-        st.busy = false;
+        st.root.inert = true;
         try {
-            if (failed) AUI().alert('有 ' + failed + ' 條沒刪成功，還留在清單裡。');
-            else if (AUI().toast) AUI().toast('刪掉了 ' + list.length + ' 條聊天', { type: 'success' });
-        } catch (e) {}
-        await reload();
+            if (act === 'orphan') return await cleanOrphans(st);
+            if (act === 'delete' || act === 'sweep') return await deletePicked(st);
+            if (act === 'play') return await play(st, c);
+            if (act === 'new' || act === 'start') return await start(st, act === 'start');
+            if (act === 'star' || act === 'rename') {
+                const value = await metaOf(c.key);
+                if (act === 'star') value.star = !value.star;
+                else {
+                    const name = await AUI().prompt('改名', value.title || '', { okText: '儲存', placeholder: titleOf(c),
+                        hint: c.journal?.storyTitle ? '卡面優先顯示大總結標題，改的名字也可以搜尋。' : '留空就用開頭的文字。' });
+                    if (name == null || st !== S) return;
+                    value.title = name.trim();
+                }
+                await saveMeta(c.key, value);
+                c.meta = value;
+                st.sel.delete(c);
+                if (st === S) render(st, true);
+            }
+        } catch (e) {
+            console.error('[OS_CHAT_TIDY]', e);
+            AUI().alert('這次沒完成，請確認存檔後再試。', { type: 'warn' });
+        } finally {
+            st.busy = false;
+            st.root.inert = false;
+        }
     }
 
+
+    async function cleanOrphans(st) {
+        const d = st.data;
+        if (!d.sure) return AUI().alert(d.failed ? '有角色卡讀不到，暫時不能清遺留圖。' : '存檔和圖庫對不上，暫時不能清遺留圖。');
+        const list = d.orphans.filter(o => !protectedSave(o));
+        if (!list.length) return AUI().alert(d.orphans.length ? '有收藏或大總結的遺留圖會保留。' : '沒有遺留圖。');
+        const names = list.slice(0, 6).map(o => (o.meta.title || niceName(o.raws[0], true)) + '　' + o.images + ' 張');
+        if (list.length > 6) names.push('還有 ' + (list.length - 6) + ' 條');
+        const ok = await AUI().confirm(`這 ${list.length} 條存檔已經不在酒館了。清掉留下的 ${imageTotal(list)} 張圖和相關資料？\n\n${names.join('\n')}`, { okText: '清掉', danger: true });
+        if (!ok || S !== st) return;
+        // 確認期間可能換卡或還原了存檔，重新對帳。
+        const fresh = await loadAll();
+        if (!fresh.sure || list.some(o => !fresh.orphans.some(x => x.key === o.key && x.images === o.images && !protectedSave(x)))) {
+            AUI().toast('存檔有變動，已停止清理');
+            return reload(st);
+        }
+        let failed = 0;
+        for (const [i, o] of list.entries()) {
+            selection(st, `清理中　${i + 1} / ${list.length}`);
+            if (norm(current(stCtx())) === o.key || (await metaOf(o.key)).star || await db().getTavernSummary(o.key)) { failed++; continue; }
+            try { await wipeAurelia(o.key, o.raws, o.journal, o.images); }
+            catch (e) { failed++; console.error('[OS_CHAT_TIDY]', e); }
+        }
+        AUI().toast(failed ? `有 ${failed} 條沒清完` : `清掉了 ${imageTotal(list)} 張圖`, { type: failed ? 'warn' : 'success' });
+        await reload(st);
+    }
+
+    async function deletePicked(st) {
+        const list = [...st.sel].filter(c => !protectedSave(c));
+        if (!list.length) return;
+        const ok = await AUI().confirm(`刪掉這 ${list.length} 條存檔？\n連${list.length === 1 ? '這條' : '這些存檔'}的圖一起清，共 ${imageTotal(list)} 張。相關資料也會刪掉，無法復原。`,
+            { okText: '刪掉', danger: true });
+        if (!ok || S !== st) return;
+        // 逐條以酒館刪除成功為準。保護狀態或圖數改變，確認就失效。
+        const fresh = await loadAll();
+        if (list.some(c => !fresh.chats.some(x => x.name === c.name && x.avatar === c.avatar &&
+            !protectedSave(x) && x.images === c.images && x.count === c.count))) {
+            AUI().toast('存檔有變動，已停止刪除');
+            return reload(st);
+        }
+        let failed = 0;
+        for (const [i, c] of list.entries()) {
+            selection(st, `刪除中　${i + 1} / ${list.length}`);
+            try {
+                if ((await metaOf(c.key)).star || await db().getTavernSummary(c.key) || norm(current(stCtx())) === c.key) { failed++; continue; }
+                // 名稱本身可以有句點，明確帶副檔名。
+                const result = await stPost('/api/chats/delete', { chatfile: c.name + '.jsonl', avatar_url: c.avatar });
+                if (!result.ok) { failed++; continue; }
+                await wipeAurelia(c.key, [c.name], c.journal, c.images);
+            } catch (e) { failed++; console.error('[OS_CHAT_TIDY]', e); }
+        }
+        if (failed) AUI().alert(`有 ${failed} 條未完成，請查看剩下的存檔和遺留圖。`, { type: 'warn' });
+        else AUI().toast(`刪掉了 ${list.length} 條存檔`, { type: 'success' });
+        await reload(st);
+    }
     win.OS_CHAT_TIDY = { open, close, available, _test: { readable, norm, startedAt } };
     if (win !== window) window.OS_CHAT_TIDY = win.OS_CHAT_TIDY;
 })();

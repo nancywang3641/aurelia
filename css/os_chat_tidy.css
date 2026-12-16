@@ -1,128 +1,104 @@
-/* 聊天記錄整理頁（os_phone/os/os_chat_tidy.js）。class 一律 act- 開頭。
-   🚨 這頁每一個顏色都吃主題那幾格，不准寫死：字是主題的(--os-ink)、底就也要是主題的(--os-surface)。
-      第一版卡片底寫死 #FFFFFF，深色主題下字是淺的 → 白底白字。成對使用：
-      字 --os-ink ／ 底 --os-page-bg、卡片 --os-surface；強調 --os-accent 配 --os-on-accent；
-      刪除 --os-danger，填滿的紅鈕上面的字用頁面底色（淺主題＝深紅配米白、深主題＝亮紅配深底）。 */
-.act-root {
-    --act-ink: var(--os-ink);
-    --act-sub: rgba(var(--os-ink-rgb), 0.62);
-    --act-faint: rgba(var(--os-ink-rgb), 0.42);
-    --act-line: rgba(var(--os-ink-rgb), 0.12);
-    --act-card: var(--os-surface);
-    --act-bg: var(--os-page-bg);
-    --act-head: rgba(var(--os-tint-rgb), 0.95);
-    --act-bad: var(--os-danger);
-    --act-on-bad: var(--os-page-bg);
-    --act-accent: var(--os-accent-strong, var(--os-accent));
-    --act-on-accent: var(--os-on-accent);
-    position: fixed; inset: 0; z-index: 2147482000;
-    display: flex; flex-direction: column;
-    container-type: inline-size;
-    background: var(--act-bg); color: var(--act-ink);
-    font-family: 'Noto Sans TC', sans-serif;
+/* 聊天存檔：藏書內嵌與設置浮窗共用。只有卡片區捲動。 */
+.act-root { position:fixed; inset:0; z-index:2147482100; background:rgba(21,42,76,.38); display:grid; place-items:center; font:14px/1.45 "Noto Sans TC","Microsoft JhengHei",sans-serif; text-align:left; }
+.act-root *, .act-root, .wg-win.act-shelf .wg-head * { box-sizing:border-box; text-shadow:none; }
+.act-root [hidden] { display:none !important; }
+.act-root button, .act-root select { cursor:pointer; margin:0; }
+.act-root button:disabled { cursor:default; opacity:.44; }
+.act-root .act-win { width:min(1010px,96vw); height:min(764px,94dvh); padding:20px 26px 0; background:linear-gradient(178deg,#fff,#fbfcfe 55%,#f4f6fb); color:var(--pxb-ink); border-radius:20px; box-shadow:0 20px 80px #0f284942; display:flex; flex-direction:column; overflow:hidden; container-type:inline-size; }
+.act-win > :not(.pxb-net) { position:relative; flex:none; min-width:0; }
+.act-root.act-inline { position:relative; z-index:auto; background:none; display:flex; align-items:stretch; flex:1; min-height:0; }
+.act-inline .act-win { width:100%; height:auto; padding:0; box-shadow:none; border-radius:0; background:none; }
+.wg-win.wgbp.act-shelf .wg-body { padding:5px 24px 12px; min-height:0; overflow:hidden; }
+.wg-win.wgbp.act-shelf .wgbp-compass { display:none; }
+@media(min-width:761px) {
+    .wg-win.wgbp.wg-only-shelf.act-shelf { top:5%; bottom:5%; height:min(760px,90%); }
 }
-.act-root.act-in-screen { position: absolute; z-index: 1100; }
-.act-root, .act-root * { box-sizing: border-box; }
-.act-root button { font-family: inherit; }
-
-.act-head {
-    flex-shrink: 0; display: flex; align-items: center; gap: 8px;
-    padding: 12px 16px; padding-top: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px)));   /* 手機殼裡要讓出狀態列，不然標題跟時間疊在一起 */
-    background: var(--act-head); border-bottom: 1px solid var(--act-line);
+.act-head,.act-scope,.act-group,.act-info,.act-bar,.act-find,.act-tools { display:flex; align-items:center; gap:10px; }
+.act-head { justify-content:space-between; margin:0 0 4px 4px; }
+.act-tabs .pxb-tab { height:42px; font-size:16px; padding-inline:14px; }
+.act-tabs .pxb-tab span { margin-left:6px; font:600 12px/1.1 system-ui; color:var(--pxb-ink2); }
+.act-tabs .act-tool,.act-scope .act-link:last-child,.act-bar b { margin-left:auto; }
+.act-tool,.act-link { color:var(--pxb-ink); background:none; font:inherit; border:0; padding:0; box-shadow:none; text-shadow:none; white-space:nowrap; }
+.act-tool { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:16px; }
+.act-tool:hover,.act-link:hover { background:#e9f0fc; }
+.act-scope { padding:10px 2px; }
+.act-link { padding:6px 8px; border-radius:7px; font-size:13px; }
+.act-scope select,.act-find input { margin:0; min-height:34px; width:auto; border:1px solid var(--pxb-line); background:var(--pxb-bg); color:var(--pxb-ink); font:inherit; border-radius:8px; padding:4px 8px; min-width:0; max-width:32%; }
+.act-find { padding-top:10px; }
+.act-find input { width:100%; max-width:none; }
+.act-scope select { appearance:auto; }
+.act-scope select option { color:var(--pxb-ink); background:#fff; }
+.act-pick input[type=checkbox]::before { content:none; }
+.act-card .act-tag { border:none; font-family:inherit; }
+.act-tag i { opacity:.8; margin-left:2px; }
+.act-win > .act-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(auto-fill,minmax(195px,1fr)); grid-auto-rows:max-content; align-content:start; gap:16px; padding:4px 6px 16px 3px; scrollbar-width:thin; scrollbar-color:var(--pxb-node) transparent; }
+.act-empty,.act-group { grid-column:1/-1; }
+.act-empty { text-align:center; padding:36px 0; color:var(--pxb-ink2); }
+.act-group { justify-content:space-between; border-bottom:1px solid var(--pxb-line); margin:0 0 -6px; padding-bottom:4px; }
+.act-group .act-link { color:#993c4a; }
+.act-card { position:relative; border-radius:13px; background:#fff; box-shadow:0 0 0 1px var(--pxb-line),0 4px 10px #2846760c; overflow:hidden; min-width:0; }
+.act-card.act-cur { box-shadow:0 0 0 2px #d99a33,0 4px 14px #b17b2018; }
+.act-card.act-selected { box-shadow:0 0 0 2px #4168a5; background:#edf4ff; }
+.act-play { display:block; text-align:left; width:100%; padding:0; background:none; color:inherit; font:inherit; border:none; box-shadow:none; text-shadow:none; }
+.act-play:focus-visible { outline-offset:-3px; }
+.act-art { display:block; position:relative; aspect-ratio:1.84; background:#e0e5eb; overflow:hidden; }
+.act-art:before { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font:900 28px "Font Awesome 6 Free","Font Awesome 7 Free"; content:"\f03e"; color:#bcc6d3; }
+.act-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.act-tag,.act-current,.act-go { position:absolute; z-index:1; left:9px; top:9px; padding:4px 8px; border-radius:6px; color:white; font-size:12px; font-weight:600; background:#162f54dc; }
+.act-current,.act-go { top:auto; bottom:8px; background:var(--pxb-lit); color:#253759; }
+.act-go { opacity:0; color:white; background:#162f54dc; }
+.act-play:focus-visible .act-go { opacity:1; }
+@media(hover:hover) { .act-card:hover .act-go { opacity:1; } }
+.act-name,.act-date { display:block; padding:0 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.act-name { margin:10px 0 5px; font:700 17px/1.5 "Noto Serif TC","Microsoft JhengHei",serif; }
+.act-faint { color:#6c7e9a; font-weight:500; }
+.act-info { margin:0 12px; height:29px; font-size:13px; justify-content:space-between; }
+.act-faces { display:flex; padding-left:6px; }
+.act-faces img { width:30px; height:30px; border:2px solid white; border-radius:50%; margin-left:-6px; object-fit:cover; background:#eaf0fa; }
+.act-date { color:#5e7394; font:12px/38px system-ui; padding-right:76px; min-height:38px; }
+.act-pick { position:absolute; top:0; right:0; width:42px; height:42px; display:grid; place-items:center; cursor:pointer; z-index:2; }
+.act-pick input[type=checkbox] { appearance:auto; accent-color:var(--pxb-accent); width:21px; height:21px; padding:0; margin:0; box-shadow:0 1px 6px #132b5240; cursor:pointer; transform:none; }
+.act-tools { position:absolute; right:4px; bottom:1px; gap:0; }
+.act-tools .act-tool { color:#617da9; font-size:15px; }
+.act-tool[aria-pressed=true] { color:#d68d17; }
+.act-bar { justify-content:flex-end; min-height:66px; border-top:1px solid var(--pxb-line); }
+.act-bar b { margin:0 auto 0 0; }
+.act-bar .pxb-btn { min-width:128px; }
+.act-bar .act-danger { background:#9d3949; color:white; }
+@container (max-width:660px) {
+    .act-win > .act-body { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .act-tabs .pxb-tab { font-size:14px; padding-inline:6px; height:38px; }
+    .act-tabs .pxb-tab span { margin-left:3px; font-size:11px; }
+    .act-scope { gap:4px; }
+    .act-scope select { padding-inline:3px; font-size:13px; max-width:30%; }
+    .act-scope .act-link { padding-inline:3px; font-size:12px; }
+    .act-name { font-size:15px; margin:7px 0 3px; padding:0 8px; }
+    .act-info { margin:0 8px; font-size:12px; gap:2px; }
+    .act-faces img { width:26px; height:26px; }
+    .act-art { aspect-ratio:1.46; }
+    .act-date { padding:0 62px 0 8px; font-size:11px; line-height:34px; min-height:34px; }
+    .act-tools { right:1px; }
+    .act-tools .act-tool { width:31px; height:32px; font-size:14px; }
+    .act-tag,.act-current,.act-go { top:7px; left:7px; font-size:11px; padding:3px 5px; }
+    .act-current,.act-go { top:auto; bottom:6px; }
+    .act-bar { min-height:58px; justify-content:center; gap:8px; }
+    .act-bar .pxb-btn { min-width:0; flex:1; padding:0 5px; white-space:nowrap; }
+    .act-bar .pxb-btn::before { display:none; }
 }
-.act-back {
-    width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent;
-    color: var(--act-sub); font-size: 18px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
+@container (max-width:340px) {
+    .act-tabs .pxb-tab { font-size:13px; padding-inline:3px; }
+    .act-tabs .act-tool { width:28px; }
+    .act-scope select { max-width:27%; }
+    .act-date { line-height:24px; padding:0 8px; min-height:24px; }
+    .act-play { padding-bottom:32px; }
+    .act-tag { font-size:10px; left:4px; }
+    .act-tag i { display:none; }
 }
-.act-back:hover { background: rgba(var(--os-ink-rgb), 0.08); color: var(--act-ink); }
-.act-title { font-size: 17px; font-weight: 800; letter-spacing: 2px; }
-
-.act-body {
-    flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-    padding: 16px; display: flex; flex-direction: column; gap: 14px;
+@media(max-width:760px) {
+    .act-root:not(.act-inline) .act-win { padding:10px 11px 0; border-radius:15px; }
+    .wg-win.wgbp.act-shelf .wg-body { padding:3px 10px 6px; }
+    .wg-win.wgbp.wg-only-shelf.act-shelf { bottom:12px; }
 }
-.act-body > * { width: 100%; max-width: 860px; margin-left: auto; margin-right: auto; flex-shrink: 0; }
-
-.act-wait, .act-empty { color: var(--act-sub); font-size: 14px; text-align: center; padding: 48px 12px; }
-.act-wait i { margin-right: 8px; }
-.act-wait-t { font-variant-numeric: tabular-nums; }
-
-/* ── 最上面：聊天已經不在、圖還留著 ── */
-.act-orphan {
-    background: var(--act-card); border: 1px solid var(--act-line); border-radius: 12px; padding: 14px 16px;
-}
-.act-sec-title { font-size: 13px; font-weight: 700; color: var(--act-sub); letter-spacing: 1px; }
-.act-sec-title i { margin-right: 7px; }
-.act-orphan-say { margin-top: 8px; font-size: 14px; color: var(--act-sub); }
-.act-orphan-row { margin-top: 10px; display: flex; align-items: center; gap: 12px; }
-.act-orphan-num { flex: 1; min-width: 0; font-size: 14px; color: var(--act-ink); }
-.act-orphan-num b { font-size: 30px; font-weight: 800; margin-right: 4px; font-variant-numeric: tabular-nums; }
-.act-orphan-num span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--act-sub); }
-.act-orphan-list { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--act-line); display: flex; flex-direction: column; gap: 5px; }
-.act-orphan-list li { display: flex; gap: 10px; font-size: 12.5px; color: var(--act-sub); }
-.act-o-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.act-o-n { flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.act-o-more { color: var(--act-faint); }
-
-/* ── 按鈕 ── */
-.act-btn {
-    flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px;
-    padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; cursor: pointer;
-    color: var(--act-ink); background: transparent; border: 1px solid rgba(var(--os-ink-rgb), 0.25);
-}
-.act-btn:hover { border-color: var(--act-ink); }
-.act-btn.act-danger { color: var(--act-on-bad); background: var(--act-bad); border-color: var(--act-bad); }
-.act-btn.act-danger:hover { filter: brightness(1.08); }
-.act-link { border: 0; background: transparent; padding: 4px 2px; font-size: 12.5px; color: var(--act-accent); cursor: pointer; flex-shrink: 0; }
-.act-link:hover { text-decoration: underline; }
-
-/* ── 篩選 ── */
-.act-filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.act-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; cursor: pointer;
-    font-size: 13px; color: var(--act-sub); background: var(--act-card); border: 1px solid var(--act-line);
-}
-.act-chip span { font-size: 11.5px; color: var(--act-faint); font-variant-numeric: tabular-nums; }
-.act-chip.on { color: var(--act-bg); background: var(--act-ink); border-color: var(--act-ink); }
-.act-chip.on span { color: inherit; opacity: 0.7; }
-
-/* ── 一張卡一區 ── */
-.act-card { background: var(--act-card); border: 1px solid var(--act-line); border-radius: 12px; overflow: hidden; }
-.act-card-head { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--act-line); }
-.act-card-name { min-width: 0; font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.act-card-meta { flex: 1; font-size: 12px; color: var(--act-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
-
-.act-row { display: flex; gap: 12px; padding: 12px 16px; cursor: pointer; border-top: 1px solid rgba(var(--os-ink-rgb), 0.06); }
-.act-card-head + .act-row { border-top: 0; }
-.act-row:hover { background: rgba(var(--os-ink-rgb), 0.03); }
-.act-row.on { background: color-mix(in srgb, var(--act-bad) 10%, transparent); }
-.act-row.is-cur { cursor: default; }
-.act-check { flex-shrink: 0; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--act-bad); cursor: pointer; }
-.act-row.is-cur .act-check { cursor: not-allowed; opacity: 0.35; }
-.act-row-main { flex: 1; min-width: 0; }
-.act-row-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.act-row-title { font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.act-tag { flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-.act-tag { color: var(--act-sub); background: rgba(var(--os-ink-rgb), 0.08); }
-.act-tag.cur { color: var(--act-on-accent); background: var(--act-accent); }
-.act-tag.jr { color: var(--act-ink); border: 1px solid rgba(var(--os-ink-rgb), 0.3); background: transparent; }
-.act-row-text {
-    margin-top: 4px; font-size: 12.5px; line-height: 1.55; color: var(--act-sub);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.act-row-meta { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--act-faint); font-variant-numeric: tabular-nums; }
-.act-has-img { color: var(--act-bad); font-weight: 700; }
-
-/* ── 底下那條：有勾選才出現 ── */
-.act-bar { display: none; }
-.act-has-sel .act-bar {
-    flex-shrink: 0; display: flex; align-items: center; gap: 10px;
-    padding: 12px 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    background: var(--act-card); border-top: 1px solid var(--act-line); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.06);
-}
-.act-bar-say { flex: 1; min-width: 0; font-size: 14px; color: var(--act-ink); font-variant-numeric: tabular-nums; }
-.act-bar-say b { font-weight: 800; }
 
 /* 相簿那一排分頁最右邊的入口 */
 .act-open-chip {
@@ -131,13 +107,4 @@
     color: var(--os-ink); background: var(--os-surface); border: 1px solid rgba(var(--os-ink-rgb), 0.25); border-radius: 4px; cursor: pointer;
 }
 .act-open-chip:hover { border-color: var(--os-ink-soft); }
-
-@container (max-width: 520px) {
-    .act-body { padding: 12px; gap: 12px; }
-    .act-orphan-row { flex-direction: column; align-items: stretch; }
-    .act-orphan-row .act-btn { justify-content: center; }
-    .act-row { padding: 12px; }
-}
-
-/* 在設置→圖片那一排分頁裡：垂直置中 */
 .gal-subtab-row .act-open-chip { align-self: center; }

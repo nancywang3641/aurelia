@@ -98,6 +98,18 @@
             catch (e) { return '_'; }
         },
 
+        // 啟程和小劇場都走酒館輸入框，讓既有的生成事件接手。
+        sendOpening(txt) {
+            const ta = document.getElementById('send_textarea');
+            const btn = document.getElementById('send_but');
+            if (!ta || !btn || btn.disabled) return false;
+            ta.value = txt;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+            _entered.add(this._chatKey());
+            btn.click();
+            return true;
+        },
+
         maybeShow(rootWrapper) {
             try {
                 const TH = window.TavernHelper;
@@ -284,27 +296,19 @@
             //    而 VN 的撰寫幕布掛在劇情頁裡、此刻也看不到 → 統一 loading 由藏書等待室「借校準艙殼」來演
             //    (story_extractor._showFlowOverlay),故事就緒後殼還回劇情頁給開場閘門無縫接手。
             $('#sew-embark-go').onclick = () => {
-                const ta = document.getElementById('send_textarea');
-                const btn = document.getElementById('send_but');
                 const txt = ($('#sew-embark-input').value || '').trim();
                 if (!txt) { $('#sew-embark-input').focus({ preventScroll: true }); return; }
-                if (ta && btn) {
-                    try {
-                        ta.value = txt;
-                        ta.dispatchEvent(new Event('input', { bubbles: true }));
-                        _entered.add(this._chatKey());
-                        btn.click();
-                        $('#sew-embark-go').disabled = true;
-                    } catch (e) {
-                        console.warn('[StoryEntryWizard] 送出失敗:', e);
-                        this.dismiss(root);   // 送不出去就讓路給原本的輸入流程
-                    }
-                } else {
-                    // 找不到酒館輸入框(特殊掛載)→ 退回原路:收精靈露出面板自己打
-                    _entered.add(this._chatKey());
-                    try { root.closest('#se-root-wrapper')?.classList.add('sew-planned'); } catch (e) { }
+                try {
+                    if (this.sendOpening(txt)) { $('#sew-embark-go').disabled = true; return; }
+                } catch (e) {
+                    console.warn('[StoryEntryWizard] 送出失敗:', e);
                     this.dismiss(root);
+                    return;
                 }
+                // 特殊掛載沒有輸入框，仍可回到原本的手動輸入。
+                _entered.add(this._chatKey());
+                root.closest('#se-root-wrapper')?.classList.add('sew-planned');
+                this.dismiss(root);
             };
 
             $('#sew-swipe-prev').onclick = () => this._switch(root, -1);

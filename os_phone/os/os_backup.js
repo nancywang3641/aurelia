@@ -165,6 +165,8 @@
 
     // 全量備份收的 IndexedDB 倉庫：OS_DB 除了圖片（images 存的是二進位，另外一張一張轉，見下面 IMG）以外全部
     //   🚨 OS_DB 新增倉庫時這裡也要加一列，不然備份不到
+    // 聊天存檔的名稱、收藏、小劇場標記隨 app_data 全量備份及還原。
+    const SAVE_PREFIX = 'chat_saves::chat:';
     const FULL_STORES = [
         'var_packs', 'ui_templates', 'vn_chapters', 'api_chats', 'wb_posts', 'lobby_history',
         'map_data', 'studio_chats', 'studio_drafts', 'vn_memories', 'vn_grand_summaries', 'state_data',
@@ -421,13 +423,13 @@
     try { const _o = getSettings(); if (_o.token || _o.gistId) { delete _o.token; delete _o.gistId; saveSettings(_o); } } catch (e) {}
 
     // ── 通用 IndexedDB 方法 ──────────────────────────────────────────
-    function _getStore(storeName) {
+    function _getStore(storeName, range) {
         return new Promise(async (resolve, reject) => {
             try {
                 if (!win.OS_DB) return resolve([]);
                 const db = await win.OS_DB.init();
                 const tx = db.transaction(storeName, 'readonly');
-                const req = tx.objectStore(storeName).getAll();
+                const req = tx.objectStore(storeName).getAll(range);
                 req.onsuccess = () => resolve((req.result || []).filter(e => !XJ.skip(storeName, e)));
                 req.onerror = e => reject(e.target.error);
             } catch(e) { resolve([]); } // 若該倉庫不存在則回傳空陣列
@@ -749,7 +751,7 @@
     const AUTO_KEY = 'os_backup_auto';
     const PARTS = [
         //   tavernLabel：酒館裡顯示的名字（章節、書架、人設在酒館是酒館自己的）；tavern:false＝酒館裡不列（那塊是酒館在管的）
-        { k: 'story', label: '劇情（章節、記憶、大總結、書架、人設）', tavernLabel: '劇情（記憶、大總結、地圖、角色的聲線）',
+        { k: 'story', label: '劇情（章節、記憶、大總結、書架、人設）', tavernLabel: '劇情（記憶、大總結、地圖、角色的聲線、聊天存檔的名稱與收藏）', appPrefix: SAVE_PREFIX,
           stores: ['vn_chapters', 'vn_memories', 'vn_grand_summaries', 'tavern_summary', 'map_data'],
           ls: ['aurelia_custom_worlds', 'vn_current_story_id', 'vn_current_story_title', 'os_personas',
                'os_persona_current', 'vn_current_world_id', 'vn_story_index', 'os_vn_gen_presets', 'vn_free_history',
@@ -871,6 +873,12 @@
             if (p.worldbook) db.worldbook = await _getStore('world_book_entries');
             if (p.achievements) db.achievements = await _getStore('achievements');
             for (const s of (p.stores || [])) db.stores[s] = await _getStore(s);
+        }
+        // 只勾劇情時也帶走這一類小資料；勾手機時整個 app_data 已經在內。
+        const scoped = sel.find(p => p.appPrefix);
+        if (!_isPwa() && scoped && !db.stores.app_data) {
+            const pre = scoped.appPrefix;
+            db.stores.app_data = await _getStore('app_data', IDBKeyRange.bound(pre, pre + '\uffff'));
         }
         _selLsKeys(sel).forEach(k => { ls[k] = localStorage.getItem(k); });
         if (sel.some(p => (p.stores || []).indexOf('app_data') !== -1)) {

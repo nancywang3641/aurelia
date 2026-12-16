@@ -215,7 +215,7 @@
         });
     }
 
-    function showVnPanel(action) {
+    function showVnPanel(action, onStoryReady) {
         const root = isEmbedded ? embeddedRoot : phoneModal;
         if (!root && !isEmbedded) return;
         const container = isEmbedded ? phoneFrame : root;
@@ -244,7 +244,11 @@
         function _runAction(delay) {
             if (!action) return;
             setTimeout(() => {
-                if (action === 'story' && window.StoryExtractor) { window.StoryExtractor.show(); _tileGo(); }
+                if (action === 'story' && window.StoryExtractor) {
+                    window.StoryExtractor.show();
+                    _tileGo();
+                    if (typeof onStoryReady === 'function') onStoryReady();
+                }
                 // 'generate' 這個動作已經沒有對應面板：生成入口統一在書架的自由劇情
                 else if (action === 'chapter' && window.VN_PLAYER) { window.VN_PLAYER.openChapterPanel(); _tileGo(); }
                 else if (action === 'autoload' && window._lobbyPendingChapter && window.VN_Core) {
@@ -265,7 +269,8 @@
 
         if (!vnContainer.dataset.vnInited) {
             // 大廳章節/小劇場優先：清掉酒館殘留的暫存劇本，否則 launchApp 會改播舊卡劇本、跳過 _runAction
-            if (action === 'autoload' && window._lobbyPendingChapter) window._pendingAutoScript = null;
+            // 明確開新存檔也要走開場白，不能讓上一局的待播劇本搶先。
+            if ((action === 'autoload' && window._lobbyPendingChapter) || (action === 'story' && onStoryReady)) window._pendingAutoScript = null;
             const hasPendingScript = !!window._pendingAutoScript;
             if (window.VN_PLAYER && window.VN_PLAYER.launchApp) {
                 window.VN_PLAYER.launchApp(vnContainer);
