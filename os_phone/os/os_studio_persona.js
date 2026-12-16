@@ -1,7 +1,6 @@
 // ----------------------------------------------------------------
 // [檔案] os_studio_persona.js — 創作室 🧑 我的角色（人設寫作）（2026-07-16 自 os_studio.js 拆出）
-// 職責：借世界書引擎存「我的角色」本（一角色一條、內含【區塊】分段）；
-//       清單→編輯器(聊天/預覽兩面板)→寫入世界書；匯入酒館人設改寫、對標世界換皮；AI 吐 <persona><seg> → merge 區塊。
+// 人設與「關於我」共用同一份資料，舊世界書只作為匯入來源。
 // 依賴：window.OS_STUDIO._b 橋（_sgcEsc/renderMarkdown/_studioBadReply/_wbTH/_wbToast/_studioConfirmRetry）；
 //       載入順序必須在 os_studio.js 之後（index.js PHONE_FILES）。入口＝win.OS_STUDIO_MC.renderPersonaPanel()。
 // ----------------------------------------------------------------
@@ -15,19 +14,16 @@
     const _sgcEsc = _b._sgcEsc;
     const renderMarkdown = _b.renderMarkdown;
     const _studioBadReply = _b._studioBadReply;
-    // 網頁版（10-20 補齊）沒有酒館助手：跟創作室世界書那頁一樣改走手機自己的書包（OS_WORLDBOOK.lorebookApi，同一組函式名）；
-    //   「掛全域常駐」對到網頁版的常駐書包（vn_global_wb_packs），每本故事都帶
-    const _onPwa = () => { try { return !!(win.OS_API && win.OS_API.isStandalone && win.OS_API.isStandalone()); } catch (e) { return false; } };
-    const _wbTH = () => _onPwa() ? ((win.OS_WORLDBOOK && win.OS_WORLDBOOK.lorebookApi) || null) : _b._wbTH();
+    const _onPwa = () => !win.SillyTavern?.getContext;
+    const _wbTH = () => _onPwa() ? win.OS_WORLDBOOK?.lorebookApi : _b._wbTH();
     const _wbToast = _b._wbToast;
     const _studioConfirmRetry = _b._studioConfirmRetry;
 
-    // ====== 🧑 我的角色（人設寫作）：借世界書引擎，存成「我的角色」本、一角色一條（內含分段）======
     const MC_BOOK = '我的角色';
     let _mcView = 'list';        // list | editor
     let _mcPane = 'chat';        // editor 內：chat | preview
-    let _mcChars = [];           // 清單快取 [{uid,name,summary,enabled,content}]
-    let _mcWorking = null;       // {uid|null, name, blocks:[{label,content,userEdited,aiNew,editing}]}
+    let _mcMoving = false;
+    let _mcWorking = null;
     let _mcChat = [];            // [{role,content}]
     let _mcLastError = null;     // 人設聊天的錯誤狀態（畫在聊天尾巴、帶重試鈕，同世界書聊天）
     let _mcPendCount = 0;        // 自上次開預覽以來 AI 動到的區塊數
@@ -46,10 +42,19 @@
         return (blocks || []).map(b => '【' + b.label + '】\n' + (b.content || '').trim()).join('\n\n');
     }
     function _mcParseEntryContent(content) {
+        const text = String(content || '').replace(/\r\n?/g, '\n');
+        if (!text.trim()) return [];
         const out = [];
-        const re = /【([^】]+)】\n([\s\S]*?)(?=\n\n【|$)/g;
-        let m;
-        while ((m = re.exec(String(content || ''))) !== null) out.push({ label: (m[1] || '').trim(), content: (m[2] || '').trim() });
+        let offset = 0;
+        for (const head of text.matchAll(/^【([^】\n]+)】[ \t]*(?:\n|$)/gm)) {
+            const part = text.slice(offset, head.index).trim();
+            if (out.length) out[out.length - 1].content = part;
+            else if (part) out.push({ label: '設定', content: part });
+            out.push({ label: head[1].trim(), content: '' });
+            offset = head.index + head[0].length;
+        }
+        if (!out.length) return [{ label: '設定', content: text }];
+        out[out.length - 1].content = text.slice(offset).trim();
         return out;
     }
 
@@ -64,81 +69,148 @@
         return _mcRenderList(host);
     }
 
-    async function _mcEnsureBook() {
-        const TH = _wbTH();
-        if (!TH || !TH.getLorebooks) return false;
-        let books = [];
-        try { books = TH.getLorebooks() || []; } catch (e) {}
-        if (!books.includes(MC_BOOK)) { try { await TH.createLorebook(MC_BOOK); } catch (e) {} }
-        // 掛全域常駐：讀舊全域清單→沒有我的角色就 append→rebind（rebind 是整個替換，必須帶上舊的）
-        try {
-            if (TH.getGlobalWorldbookNames && TH.rebindGlobalWorldbooks) {
-                const g = TH.getGlobalWorldbookNames() || [];
-                if (!g.includes(MC_BOOK)) await TH.rebindGlobalWorldbooks([...g, MC_BOOK]);
-            }
-        } catch (e) {}
-        return true;
-    }
-    async function _mcLoadChars() {
-        const TH = _wbTH();
-        _mcChars = [];
-        if (!TH || !TH.getLorebookEntries) return;
-        let entries = [];
-        try { entries = await TH.getLorebookEntries(MC_BOOK) || []; } catch (e) {}
-        _mcChars = entries.map(e => ({
-            uid: e.uid,
-            name: e.comment || '(未命名)',
-            summary: String(e.content || '').replace(/^【用戶人設】[^\n]*\n+/, '').replace(/【[^】]*】/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40),
-            enabled: e.enabled !== false,
-            content: e.content || ''
+    async function _mcLegacyEntries() {
+        const books = _wbTH();
+        if (!books) return [];
+        const names = books.getWorldbookNames?.() ?? books.getLorebooks?.()
+            ?? win.SillyTavern?.getContext().getWorldInfoNames?.();
+        if (names && !names.includes(MC_BOOK)) return [];
+        const rows = books.getWorldbook ? await books.getWorldbook(MC_BOOK) : await books.getLorebookEntries(MC_BOOK);
+        return rows.map(row => ({
+            name: String(row.comment || row.name || '').trim(),
+            desc: String(row.content || '').replace(/^【用戶人設】這是玩家本人[^\r\n]*(?:\r?\n)+/, '')
         }));
     }
-    function _mcOpenChar(entry) {
-        if (entry) _mcWorking = { uid: entry.uid, name: entry.name, blocks: _mcParseEntryContent(String(entry.content || '').replace(/^【用戶人設】[^\n]*\n+/, '')).map(b => ({ label: b.label, content: b.content, userEdited: false })) };
-        else _mcWorking = { uid: null, name: '', blocks: [] };
+
+    async function _mcMigrate(host, btn) {
+        if (_mcMoving) return;
+        _mcMoving = btn.disabled = true;
+        const skipped = [];
+        const records = [];
+        let count = 0;
+        let moving = '';
+        try {
+            const api = win.OS_PERSONA;
+            await api.ready();
+            const rows = await _mcLegacyEntries();
+            if (!rows.length) throw new Error('舊書已經沒有條目');
+            if (rows.some(row => !row.name)) throw new Error('舊書裡有未命名條目，請先補上名字');
+            for (const { name, desc } of rows) {
+                moving = name;
+                btn.textContent = '搬移中 ' + (records.length + 1) + ' / ' + rows.length;
+                const found = api.getList().find(p => p.name.trim().toLowerCase() === name.toLowerCase());
+                if (found) {
+                    skipped.push(name);
+                    records.push(found);
+                    continue;
+                }
+                const id = await api.saveRecord(null, name, desc);
+                records.push({ id, name, desc });
+                count++;
+            }
+            moving = '';
+            // 前次失敗可能只留下記憶體中的同名人設，解除常駐前連同跳過的項目一起確認。
+            if (_onPwa()) {
+                const books = _wbTH();
+                const names = books.getGlobalWorldbookNames();
+                if (names.includes(MC_BOOK)) {
+                    const ok = await books.rebindGlobalWorldbooks(names.filter(n => n !== MC_BOOK));
+                    if (ok === false || books.getGlobalWorldbookNames().includes(MC_BOOK)) throw new Error('舊書仍在常駐書包裡');
+                }
+            } else {
+                const hostAPI = win.AureliaAPI.personaHost;
+                await hostAPI.verify(records);
+                await hostAPI.unbindBook(MC_BOOK);
+            }
+            AUI.alert('已搬入 ' + count + ' 位，舊書保留備份。' + (skipped.length ? '\n同名跳過 ' + skipped.join('、') : ''));
+            if (_mcView === 'list') _mcRenderList(host, true);
+        } catch (e) {
+            AUI.alert('搬家未完成' + (moving ? '（' + moving + '）' : '') + '，' + e.message
+                + '\n已搬入 ' + count + ' 位，舊書及條目都保留。' + (skipped.length ? '\n同名跳過 ' + skipped.join('、') : ''));
+            if (_mcView === 'list') renderPersonaPanel();
+        } finally {
+            _mcMoving = false;
+        }
+    }
+
+    function _mcOpenChar(id) {
+        if (id) {
+            const original = win.OS_PERSONA.readPersona(id);
+            if (!original) { AUI.alert('這張人設已不存在，請重新整理清單'); return; }
+            _mcWorking = { original, name: original.name, blocks: _mcParseEntryContent(original.desc) };
+        } else {
+            _mcWorking = { name: '', blocks: [] };
+        }
         _mcChat = []; _mcPendCount = 0; _mcView = 'editor'; _mcPane = 'chat';
         renderPersonaPanel();
     }
-    async function _mcRenderList(host) {
+
+    async function _mcRenderList(host, justMoved = false) {
         host.innerHTML = `<div class="swb-page">
             <div class="swb-bar"><div class="swb-bar-title">我的角色<span class="swb-bar-sub" id="mc-count"></span></div></div>
             <div class="swb-list mc-list" id="mc-list"><div class="swb-psub">載入中…</div></div>
             <div class="swb-footbar"><button class="swb-primary" id="mc-new"><i class="fa-solid fa-plus"></i> 新增角色</button></div>
         </div>`;
-        host.querySelector('#mc-new').onclick = () => _mcNewChooser();
-        const ok = await _mcEnsureBook();
-        const listEl = host.querySelector('#mc-list'); if (!listEl) return;
-        if (!ok) { listEl.innerHTML = '<div class="swb-psub">酒館助手未就緒（需在酒館內 + 已裝酒館助手）。</div>'; return; }
-        await _mcLoadChars();
-        const cnt = host.querySelector('#mc-count'); if (cnt) cnt.textContent = _mcChars.length ? ' ' + _mcChars.length + ' 個' : '';
-        if (!_mcChars.length) { listEl.innerHTML = '<div class="swb-psub">還沒有角色。點下面「新增角色」開始寫你的主角。</div>'; return; }
-        listEl.innerHTML = _mcChars.map(c => `<div class="swb-card mc-charcard" data-uid="${c.uid}">
-            <div class="swb-card-main">
-                <div class="swb-card-title">${_sgcEsc(c.name)}${c.enabled ? '<span class="mc-active-tag">使用中</span>' : ''}</div>
-                <div class="swb-card-sum">${_sgcEsc(c.summary) || '（空）'}</div>
-            </div>
-            <button class="mc-usebtn ${c.enabled ? 'on' : ''}" data-use="${c.uid}">${c.enabled ? '使用中' : '設為使用中'}</button>
-            <span class="swb-chev"><i class="fa-solid fa-chevron-right"></i></span>
-        </div>`).join('');
-        listEl.querySelectorAll('.mc-charcard').forEach(card => {
-            const main = card.querySelector('.swb-card-main');
-            if (main) main.onclick = () => { const c = _mcChars.find(x => x.uid === parseInt(card.getAttribute('data-uid'), 10)); if (c) _mcOpenChar(c); };
-        });
-        listEl.querySelectorAll('[data-use]').forEach(btn => btn.onclick = (ev) => { ev.stopPropagation(); _mcSetActive(parseInt(btn.getAttribute('data-use'), 10)); });
+        const list = host.querySelector('#mc-list');
+        const api = win.OS_PERSONA;
+        try {
+            await api.ready();
+            if (!host.contains(list)) return;
+            const currentId = api.getCurrent().id;
+            const chars = api.getList();
+            host.querySelector('#mc-new').onclick = _mcNewChooser;
+            host.querySelector('#mc-count').textContent = ' ' + chars.length + ' 個';
+            list.innerHTML = chars.map(p => {
+                const active = p.id === currentId;
+                const summary = String(p.desc || '').replace(/【[^】]*】/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+                return `<div class="swb-card mc-charcard" data-uid="${_sgcEsc(p.id)}">
+                    <div class="swb-card-main">
+                        <div class="swb-card-title">${_sgcEsc(p.name)}${active ? '<span class="mc-active-tag">使用中</span>' : ''}</div>
+                        <div class="swb-card-sum">${_sgcEsc(summary) || '（空）'}</div>
+                    </div>
+                    <button class="mc-usebtn ${active ? 'on' : ''}" data-use="${_sgcEsc(p.id)}" ${active ? 'disabled' : ''}>${active ? '使用中' : '設為使用中'}</button>
+                    <span class="swb-chev"><i class="fa-solid fa-chevron-right"></i></span>
+                </div>`;
+            }).join('') || '<div class="swb-psub">還沒有角色。點下面「新增角色」開始寫你的主角。</div>';
+            list.querySelectorAll('.mc-charcard').forEach(card => {
+                card.onclick = () => _mcOpenChar(card.dataset.uid);
+                const btn = card.querySelector('[data-use]');
+                btn.onclick = async e => {
+                    e.stopPropagation();
+                    btn.disabled = true;
+                    if (await api.switchPersona(card.dataset.uid) && host.contains(list)) renderPersonaPanel();
+                    else btn.disabled = false;
+                };
+            });
+        } catch (e) {
+            list.textContent = '讀取人設失敗，' + e.message;
+            return;
+        }
+        if (justMoved) return;
+        try {
+            if (!(await _mcLegacyEntries()).length || !host.contains(list)) return;
+            const btn = document.createElement('button');
+            btn.className = 'swb-secondary';
+            btn.id = 'mc-migrate';
+            btn.textContent = _onPwa() ? '把舊的角色搬進網頁版人設' : '把舊的角色搬進酒館人設';
+            btn.onclick = () => _mcMigrate(host, btn);
+            list.prepend(btn);
+        } catch (e) {
+            if (host.contains(list)) AUI.alert('無法讀取舊角色，' + e.message);
+        }
     }
 
-    // 新增角色 → 兩條路：創建新的 / 修改我現有的（酒館）人設
     function _mcNewChooser() {
         _mcSheet('新增角色 — 從哪開始？', [
             { label: '<i class="fa-solid fa-plus"></i> 創建新的（從零跟 AI 寫）', onClick: () => _mcOpenChar(null) },
-            { label: '<i class="fa-solid fa-address-card"></i> 修改我現有的人設（選一個酒館人設）', onClick: () => { _mcView = 'import'; renderPersonaPanel(); } }
+            { label: '<i class="fa-solid fa-address-card"></i> 複製現有人設再改寫', onClick: () => { _mcView = 'import'; renderPersonaPanel(); } }
         ]);
     }
     // 匯入頁：列出 ST 酒館人設，選一個 → AI 拆塊落進編輯器（之後可直接「對標當前世界」）
     function _mcRenderImport(host) {
         const OP = (window.parent || window).OS_PERSONA || window.OS_PERSONA;
         host.innerHTML = `<div class="swb-page">
-            <div class="swb-bar"><button class="swb-iconbtn" id="mc-iback"><i class="fa-solid fa-chevron-left"></i></button><div class="swb-bar-title">修改我現有的人設</div></div>
+            <div class="swb-bar"><button class="swb-iconbtn" id="mc-iback"><i class="fa-solid fa-chevron-left"></i></button><div class="swb-bar-title">複製現有人設再改寫</div></div>
             <div class="swb-list mc-list" id="mc-implist"><div class="swb-psub">讀取中…</div></div>
         </div>`;
         host.querySelector('#mc-iback').onclick = () => { _mcView = 'list'; renderPersonaPanel(); };
@@ -157,7 +229,6 @@
         paint(list);
         if (!list.length) setTimeout(() => { let l2 = []; try { l2 = (OP && OP.getList && OP.getList()) || []; } catch (e) {} if (_mcView === 'import') paint(l2); }, 450);
     }
-    // 選了現有人設 → 面板內小表單：對標當前世界 / 或自己打要求讓 AI 改＋整理(留空=只整理)。都存成新一份(uid:null)
     function _mcRenderImportOpts(host) {
         const p = _mcImportPick || {};
         host.innerHTML = `<div class="swb-page">
@@ -172,7 +243,7 @@
         host.querySelector('#mc-opt-refine').onclick = () => { const req = (host.querySelector('#mc-optreq').value || '').trim(); _mcImportRefine(p, req); };
     }
     function _mcImportEnter(p, blocks, pane, nameOverride) {
-        _mcWorking = { uid: null, name: nameOverride != null ? nameOverride : ((p && p.name) || ''), blocks };
+        _mcWorking = { name: nameOverride != null ? nameOverride : ((p && p.name) || '我') + '（副本）', blocks };
         _mcChat = []; _mcPendCount = blocks.length; _mcView = 'editor'; _mcPane = pane; renderPersonaPanel();
     }
     // 照使用者要求改寫＋整理成區塊（req 留空＝只整理）。落進編輯器預覽
@@ -293,10 +364,10 @@
         if (_mcWorking.blocks.length && _mcPendCount > 0) {
             bar.innerHTML = `<button class="mc-pend" id="mc-viewprev"><i class="fa-solid fa-eye"></i> 人設更新了 · 看預覽（${_mcWorking.blocks.length}）</button>`;
             bar.querySelector('#mc-viewprev').onclick = () => { _mcPane = 'preview'; renderPersonaPanel(); };
-        } else if (_mcWorking.blocks.length) {
-            bar.innerHTML = `<button class="mc-pend ghost" id="mc-viewprev2"><i class="fa-solid fa-eye"></i> 看預覽（${_mcWorking.blocks.length}）</button>`;
+        } else {
+            bar.innerHTML = `<button class="mc-pend ghost" id="mc-viewprev2"><i class="fa-solid fa-eye"></i> ${_mcWorking.blocks.length ? '看預覽（' + _mcWorking.blocks.length + '）' : '手動編輯'}</button>`;
             bar.querySelector('#mc-viewprev2').onclick = () => { _mcPane = 'preview'; renderPersonaPanel(); };
-        } else { bar.innerHTML = ''; }
+        }
     }
     async function _mcSend(host) {
         const ta = host.querySelector('#mc-msg'); const msg = (ta.value || '').trim();
@@ -344,7 +415,7 @@
             <button class="mc-addblock" id="mc-addblock"><i class="fa-solid fa-plus"></i> 自己加一個區塊</button>
             <div class="swb-footbar">
                 <button class="swb-secondary" id="mc-pcancel"><i class="fa-solid fa-chevron-left"></i> 返回對話</button>
-                <button class="swb-primary" id="mc-save"><i class="fa-solid fa-floppy-disk"></i> 確定寫入世界書</button>
+                <button class="swb-primary" id="mc-save"><i class="fa-solid fa-floppy-disk"></i> 儲存人設</button>
             </div>
         </div>`;
         host.querySelector('#mc-pback').onclick = () => { _mcPane = 'chat'; renderPersonaPanel(); };
@@ -373,6 +444,15 @@
                 <div class="mc-block-body">${_sgcEsc(b.content).replace(/\n/g, '<br>') || '（空）'}</div>
                 <div class="mc-block-move"><button class="mc-movebtn" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="上移"><i class="fa-solid fa-arrow-up"></i></button><button class="mc-movebtn" data-down="${i}" ${i === _mcWorking.blocks.length - 1 ? 'disabled' : ''} aria-label="下移"><i class="fa-solid fa-arrow-down"></i></button></div>
             </div>`).join('');
+        box.querySelectorAll('[data-label], [data-text]').forEach(input => {
+            input.oninput = () => {
+                const b = _mcWorking.blocks[input.dataset.label ?? input.dataset.text];
+                if (input.hasAttribute('data-label')) b.label = input.value.trim() || '未命名';
+                else b.content = input.value;
+                b.userEdited = true;
+                b.aiNew = false;
+            };
+        });
         box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { _mcWorking.blocks[+b.getAttribute('data-edit')].editing = true; renderPersonaPanel(); });
         box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { _mcWorking.blocks.splice(+b.getAttribute('data-del'), 1); renderPersonaPanel(); });
         box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.getAttribute('data-up'); const a = _mcWorking.blocks; const t = a[i - 1]; a[i - 1] = a[i]; a[i] = t; renderPersonaPanel(); });
@@ -387,34 +467,34 @@
         });
     }
     async function _mcWriteEntry(host) {
-        if (!_mcWorking.name || !_mcWorking.name.trim()) { AUI.alert('先給角色取個名字'); return; }
-        if (!_mcWorking.blocks.length) { AUI.alert('至少要有一個區塊'); return; }
-        const TH = _wbTH();
-        if (!TH) { AUI.alert('酒館助手未就緒'); return; }
-        await _mcEnsureBook();
-        const _nm = _mcWorking.name.trim();
-        // 主模型只讀條目「內容」、讀不到標題 → 內容開頭標【用戶人設】+角色名，讓它知道這是玩家扮演的主角、別當 NPC/世界設定
-        const content = '【用戶人設】這是玩家本人在故事中扮演的主角「' + _nm + '」的設定，請以此理解並扮演使用者角色：\n\n' + _mcAssembleContent(_mcWorking.blocks);
-        const entry = { comment: _nm, keys: [], content, type: 'constant' };
+        const draft = _mcWorking;
+        const name = draft.name.trim();
+        if (!name) { AUI.alert('先給角色取個名字'); return; }
+        if (!draft.blocks.length) { AUI.alert('至少要有一個區塊'); return; }
+        const save = host.querySelector('#mc-save');
+        if (save.disabled) return;
+        save.disabled = true;
+        save.textContent = '儲存中…';
+        const page = save.closest('.swb-page');
+        page.inert = true;
         try {
-            if (_mcWorking.uid != null) await TH.setLorebookEntries(MC_BOOK, [{ uid: _mcWorking.uid, ...entry }]);
-            else await TH.createLorebookEntries(MC_BOOK, [{ ...entry, enabled: false }]);
-            _wbToast('已寫入世界書 ✓');
-            _mcView = 'list'; _mcWorking = null;
-            renderPersonaPanel();
-        } catch (e) { AUI.alert('寫入失敗：' + (e && e.message || e)); }
-    }
-    async function _mcSetActive(uid) {
-        const TH = _wbTH();
-        if (!TH || !TH.setLorebookEntries) { AUI.alert('酒館助手未就緒'); return; }
-        try {
-            const cur = _mcChars.find(c => c.uid === uid);
-            const turnOff = !!(cur && cur.enabled);   // 已是使用中 → 再點＝取消使用（全部關掉、允許一個都不開）
-            const updates = _mcChars.map(c => ({ uid: c.uid, enabled: turnOff ? false : (c.uid === uid) }));
-            await TH.setLorebookEntries(MC_BOOK, updates);
-            _wbToast(turnOff ? '已取消使用 ✓' : '已設為使用中 ✓');
-            renderPersonaPanel();
-        } catch (e) { AUI.alert('切換失敗：' + (e && e.message || e)); }
+            await win.OS_PERSONA.saveRecord(draft.original, name, _mcAssembleContent(draft.blocks));
+            _wbToast('已儲存人設 ✓');
+            if (_mcWorking === draft) {
+                _mcView = 'list'; _mcWorking = null;
+                renderPersonaPanel();
+            }
+        } catch (e) {
+            if (e.createdPersona) {
+                draft.original = e.createdPersona;
+                draft.original.pending = { ...e.createdPersona };
+            }
+            AUI.alert('人設沒有確認存好，' + e.message);
+        } finally {
+            page.inert = false;
+            save.disabled = false;
+            save.textContent = '儲存人設';
+        }
     }
 
     function _mcSheet(title, actions) {
@@ -481,7 +561,7 @@
             if (!segs.length) { AUI.alert('AI 沒吐出區塊，再試一次'); return; }
             const base = _mcWorking.name || '我';
             const tag = mode === 'desc' ? desc : '對標版';
-            _mcWorking = { uid: null, name: base + '（' + tag.slice(0, 8) + '）', blocks: segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })) };
+            _mcWorking = { name: base + '（' + tag.slice(0, 8) + '）', blocks: segs.map(s => ({ label: s.label, content: s.content, userEdited: false, aiNew: true })) };
             _mcChat = []; _mcPendCount = segs.length; _mcPane = 'preview';
             renderPersonaPanel();
             _wbToast('已生成變體，檢查後按確定寫入');

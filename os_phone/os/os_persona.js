@@ -14,7 +14,8 @@
 
     // ── 當前人設快取 (還原 V5.0 結構) ──
     let CURRENT_PERSONA = { name: 'User', id: 'user_default', avatar: '', desc: '', personas: [] };
-    let ST_PERSONAS_LIST = []; 
+    const hostAPI = () => win.AureliaAPI.personaHost;
+    const avatarVersions = new Map();
 
     function isStandalone() {
         try { return !(win.SillyTavern && win.SillyTavern.getContext); } 
@@ -35,50 +36,92 @@
         return win.AUI.lsSet(LS_CUR, id, '目前用的人設');
     }
 
-    // ── 建立與酒館的通訊橋樑 (還原 V5.0) ──
-    if (!win._os_persona_listening) {
-        win.addEventListener('message', e => {
-            if (!e.data) return;
-            if (e.data.type === 'USER_PERSONA_LIST_RESPONSE') {
-                ST_PERSONAS_LIST = e.data.data?.personas || [];
-                if (_rootContainer) refreshList(); 
-            }
-        });
-        win._os_persona_listening = true;
+    function readPersona(id) {
+        if (isStandalone()) return loadLocalPersonas().find(p => p.id === id);
+        const record = hostAPI().read(id);
+        if (!record) return null;
+        const stamp = avatarVersions.get(id);
+        record.avatar = '/thumbnail?type=persona&file=' + encodeURIComponent(id) + (stamp ? '&v=' + stamp : '');
+        return record;
     }
 
-    // ── 新版拿鐵咖啡 UI 樣式 ──
+    function getList() {
+        if (isStandalone()) return loadLocalPersonas();
+        return hostAPI().listIds().map(readPersona).filter(Boolean);
+    }
 
-    // ── 完全還原 V5.0 的 ST 狀態同步邏輯 ──
     function syncFromST() {
         if (isStandalone()) return;
-        try {
-            const pu = win.power_user || win.parent?.power_user;
-            const userBlock = doc.querySelector('#user_avatar_block .avatar-container.selected');
-            if (userBlock) {
-                const nameEl = userBlock.querySelector('.ch_name.flex1');
-                if (nameEl?.textContent.trim()) CURRENT_PERSONA.name = nameEl.textContent.trim();
-                const avatarEl = userBlock.querySelector('[data-avatar-id]');
-                const id = avatarEl ? avatarEl.getAttribute('data-avatar-id') : '';
-                if (id) { CURRENT_PERSONA.id = id; CURRENT_PERSONA.avatar = `/thumbnail?type=persona&file=${id}`; }
-                const descEl = userBlock.querySelector('.ch_description');
-                let d = descEl ? descEl.textContent.trim().replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim() : '';
-                if (d.includes('無使用者角色描述')) d = '';
-                // 畫面上讀不到就問酒館存的那份；都沒有＝這個人設本來就沒寫描述，要清空，不能沿用上一個人設的
-                if (!d && id && pu?.persona_descriptions?.[id]) d = String(pu.persona_descriptions[id].description || '').replace(/<[^>]+>/g, '').trim();
-                CURRENT_PERSONA.desc = d;
+        const current = readPersona(hostAPI().currentId());
+        if (current) CURRENT_PERSONA = current;
+    }
+
+    async function ready() {
+        if (isStandalone()) return;
+        await hostAPI().ready();
+        syncFromST();
+    }
+
+    function samePersona(a, b) {
+        return !!a && !!b && a.id === b.id && a.name === b.name && a.desc === b.desc;
+    }
+    const stale = '原來的人設已變更或不存在。草稿還在，請先複製需要的內容再重新開啟。';
+
+    function notifyChange(id) {
+        refreshList();
+        if (id !== CURRENT_PERSONA.id) return;
+        (win.VoidTerminal || window.VoidTerminal)?._refreshPersonaAvatar?.();
+        win.eventEmit?.('CHAT_CHANGED');
+    }
+
+    // 開窗與寫入都用同一個檔名，不能從目前選取項反推編輯目標。
+    async function saveRecord(original, name, desc, avatar) {
+        const local = isStandalone();
+        const host = local ? null : hostAPI();
+        let id = original?.id;
+        if (!original) {
+            if (getList().some(p => p.name.trim().toLowerCase() === name.toLowerCase())) {
+                throw new Error('已有同名人設，請另取名稱或打開原人設編輯');
             }
-            if (pu?.personas) {
-                if (!CURRENT_PERSONA.name || CURRENT_PERSONA.name === 'User') {
-                    if (pu.persona_selected && pu.personas[pu.persona_selected]) {
-                        const p = pu.personas[pu.persona_selected];
-                        CURRENT_PERSONA.name = p.name || pu.persona_selected;
-                        CURRENT_PERSONA.desc = (p.description || '').replace(/<[^>]+>/g, '').trim();
-                        if (p.avatar) CURRENT_PERSONA.avatar = p.avatar;
-                    }
+            if (local) {
+                const list = loadLocalPersonas();
+                id = 'p_' + Date.now();
+                while (list.some(p => p.id === id)) id += '_';
+                list.push({ id, name, desc, avatar: '' });
+                if (!saveLocalPersonas(list)) throw new Error('人設清單沒有存下來');
+            } else {
+                id = await host.create(name, desc);
+            }
+        } else {
+            if (!local) {
+                await ready();
+                await host.requireAvatar(id);
+            }
+            const live = readPersona(id);
+            // 部分儲存失敗時，宿主記憶體可能已先套用這份草稿。
+            if (!samePersona(live, original) && !samePersona(live, original.pending)) throw new Error(stale);
+            if (local) {
+                const list = loadLocalPersonas();
+                Object.assign(list.find(p => p.id === id), { name, desc });
+                if (!saveLocalPersonas(list)) throw new Error('人設清單沒有存下來');
+            } else {
+                const patch = {};
+                if (name !== live.name) patch.name = name;
+                if (desc !== live.desc) patch.description = desc;
+                if (avatar) patch.avatar = avatar;
+                if (!Object.keys(patch).length && !original.pending) {
+                    original.pending = { id, name, desc };
+                    await host.verify([original.pending]);
+                    return id;
                 }
+                original.pending = { id, name, desc };
+                await host.edit(original.pending, patch);
+                if (avatar) avatarVersions.set(id, Date.now());
             }
-        } catch(e) {}
+        }
+        initCurrent();
+        notifyChange(id);
+        return id;
     }
 
     function initCurrent() {
@@ -184,42 +227,14 @@
         container.querySelectorAll('.ps-tab').forEach(b => b.addEventListener('click', () => _showTab(b.dataset.tab)));
         _showTab(_tab);
 
-        if (!isStandalone()) {
-            win.postMessage({ type: 'REQUEST_USER_PERSONA_LIST', source: 'PHONE_OS' }, '*');
-            setTimeout(refreshList, 150); 
-        } else {
-            refreshList();
-        }
+        if (isStandalone()) refreshList();
+        else ready().then(refreshList).catch(e => AUI.alert('讀取酒館人設失敗，' + e.message));
     }
 
     // ── 渲染酒館專屬的同步列表 ──
     function renderSTModeList(listContainer) {
-        syncFromST(); // 確保抓到最新狀態
-        let curId = CURRENT_PERSONA.id || CURRENT_PERSONA.name; 
-
-        // 嘗試從 DOM 輔助獲取精確 ID
-        const select = doc.getElementById('user_persona');
-        if (select && select.value) curId = select.value;
-
-        let listToRender = [];
-        if (ST_PERSONAS_LIST.length > 0) {
-            listToRender = ST_PERSONAS_LIST.map(p => ({
-                id: p.id || p.avatar || p.name, 
-                name: p.name,
-                desc: p.description || p.desc || '',
-                avatar: p.avatar_url || p.avatar || '',
-                active: (p.id === curId || p.avatar === curId || p.name === curId)
-            }));
-        } else if (select) {
-            listToRender = Array.from(select.options).map(opt => ({
-                id: opt.value,
-                name: opt.text,
-                desc: '',
-                avatar: '',
-                active: opt.value === curId
-            }));
-        }
-
+        syncFromST();
+        const listToRender = getList().map(p => ({ ...p, active: p.id === CURRENT_PERSONA.id }));
         if (listToRender.length === 0) {
             listContainer.innerHTML = `<div style="text-align:center; padding:40px; color:rgba(26,28,40,0.72);">無法讀取酒館人設列表。</div>`;
             return;
@@ -228,12 +243,11 @@
         listContainer.innerHTML = `
             <div class="ps-sync-info">
                 <i class="fa-solid fa-link"></i> <b>已與 ST 酒館人設同步</b><br>
-                <span class="ps-sync-sub">(若需新增或編輯，請使用右側原生面板)</span>
+                <span class="ps-sync-sub">點卡片切換，點鉛筆編輯</span>
             </div>
         ` + listToRender.map(p => `
-            <div class="ps-card ${p.active ? 'active' : ''}" data-id="${esc(p.id)}" data-name="${esc(p.name)}">
-                ${p.avatar ? `<img class="ps-avatar" src="${esc(p.avatar)}" onerror="this.src='https://files.catbox.moe/l5hl69.png'" />` : 
-                `<div class="ps-avatar" style="display:flex;align-items:center;justify-content:center;font-size:24px;color:#1A1C28;"><i class="fa-solid fa-user"></i></div>`}
+            <div class="ps-card ${p.active ? 'active' : ''}" data-id="${esc(p.id)}">
+                <img class="ps-avatar" src="${esc(p.avatar)}" alt="">
                 <div class="ps-info">
                     <div class="ps-name">
                         ${esc(p.name)} 
@@ -241,32 +255,24 @@
                     </div>
                     <div class="ps-desc">${esc(p.desc) || '<i style="opacity:0.6">ST 原生設定檔</i>'}</div>
                 </div>
+                <div class="ps-actions">
+                    <button type="button" class="ps-btn-edit" data-id="${esc(p.id)}" title="編輯" aria-label="編輯"><i class="fa-solid fa-pen"></i></button>
+                </div>
             </div>
         `).join('');
 
-        // 🔥 點擊觸發還原版的 switchPersona
         listContainer.querySelectorAll('.ps-card').forEach(el => {
-            el.addEventListener('click', () => {
-                const targetId = el.dataset.id;
-                const targetName = el.dataset.name;
-                
-                API.switchPersona(targetId, targetName);
-
-                // 樂觀更新畫面 UI
-                listContainer.querySelectorAll('.ps-card').forEach(card => card.classList.remove('active'));
-                listContainer.querySelectorAll('.fa-circle-check').forEach(icon => icon.remove());
-                
-                el.classList.add('active');
-                const nameEl = el.querySelector('.ps-name');
-                if (nameEl && !nameEl.querySelector('.fa-circle-check')) {
-                    nameEl.insertAdjacentHTML('beforeend', ' <i class="fa-solid fa-circle-check" style="color:#1A1C28; margin-left:6px; font-size:14px; text-shadow:0 0 5px rgba(26,28,40,0.30);" title="當前使用中"></i>');
-                }
-            });
+            el.onclick = () => API.switchPersona(el.dataset.id);
+            el.querySelector('.ps-btn-edit').onclick = e => {
+                e.stopPropagation();
+                openEditModal(el.dataset.id);
+            };
         });
     }
 
     function refreshList() {
-        const listContainer = _rootContainer.querySelector('#ps-list-container');
+        const listContainer = _rootContainer?.querySelector('#ps-list-container');
+        if (!listContainer) return;
         
         if (!isStandalone()) {
             renderSTModeList(listContainer);
@@ -334,6 +340,7 @@
         }
     }
 
+    let _editRecord = null;
     let _editingId = null;
     let _editAvatar = '';   // 頭像：網址，或本地上傳壓過的 data URL（不塞進網址那格，免得一大串編碼露在畫面上）
     let _editSnap = '';     // 打開時的樣子：返回時比對，有改過沒存就先問
@@ -364,11 +371,24 @@
         const fDesc = _q('#ps-f-desc');
         const img = _q('#ps-av-preview');
 
+        const local = isStandalone();
+        let p;
+        if (id) {
+            try { p = readPersona(id); }
+            catch (e) { AUI.alert('無法讀取人設，' + e.message); return; }
+            if (!p) { AUI.alert('這張人設已不存在，請重新整理清單'); return; }
+        }
         _editingId = id;
+        _editRecord = p;
+        if (!local) {
+            fAvatar.style.display = 'none';
+            _q('#ps-av-clear').style.display = 'none';
+            const upload = _q('#ps-av-upload');
+            upload.disabled = !hostAPI().canUpload();
+            if (upload.disabled) upload.textContent = '換頭像需要酒館助手';
+        }
 
         if (id) {
-            const list = loadLocalPersonas();
-            const p = list.find(x => x.id === id);
             titleEl.textContent = '編輯設定';
             fName.value = p?.name || '';
             _editAvatar = p?.avatar || '';
@@ -391,7 +411,7 @@
             try {
                 // 壓到長邊 400：人設清單存在瀏覽器本機，原圖塞進去很快就滿
                 const url = await PI.pickPhoto({ maxSide: 400, quality: 0.85 });
-                if (url) { _editAvatar = url; _paintAvatar(); }
+                if (url && _editRecord === p && _editEl === modal) { _editAvatar = url; _paintAvatar(); }
             } catch (e) { AUI.alert('圖片讀不進來：' + (e.message || e)); }
         };
         _q('#ps-av-clear').onclick = () => { _editAvatar = ''; fAvatar.value = ''; _paintAvatar(); };
@@ -413,14 +433,42 @@
         const home = _rootContainer && _rootContainer.querySelector('.ps-app');
         if (home && _editEl.parentNode !== home) home.appendChild(_editEl);   // 搬回人設 app 裡
         _editingId = null;
+        _editRecord = null;
     }
 
-    function saveModalData() {
+    async function saveModalData() {
         const fName = _q('#ps-f-name').value.trim();
         const fAvatar = _editAvatar;
         const fDesc = _q('#ps-f-desc').value.trim();
 
         if (!fName) { AUI.alert('請至少輸入名稱！'); return; }
+
+        if (!isStandalone()) {
+            const original = _editRecord;
+            const modal = _editEl;
+            const save = _q('#ps-btn-save');
+            if (save.disabled) return;
+            const lock = busy => {
+                save.disabled = busy;
+                save.textContent = busy ? '儲存中…' : '儲存';
+                modal.inert = busy;
+            };
+            lock(true);
+            try {
+                const avatar = /^data:image\//.test(fAvatar) ? await (await fetch(fAvatar)).blob() : undefined;
+                // textarea 會把 CRLF 轉成 LF，沒動過的描述保留原始換行與空白。
+                const raw = _q('#ps-f-desc').value;
+                const desc = raw === original.desc.replace(/\r\n?/g, '\n') ? original.desc : raw;
+                const name = _q('#ps-f-name').value === original.name ? original.name : fName;
+                await saveRecord(original, name, desc, avatar);
+                if (_editEl === modal && _editRecord === original) closeEditModal();
+            } catch (e) {
+                AUI.alert('人設沒有確認存好，' + e.message);
+            } finally {
+                lock(false);
+            }
+            return;
+        }
 
         let list = loadLocalPersonas();
 
@@ -460,9 +508,11 @@
         return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    initCurrent();
+    if (isStandalone()) initCurrent();
+    else ready().catch(e => console.warn('[PhoneOS] 人設尚未就緒', e));
 
     const API = {
+        ready, readPersona, saveRecord, getList,
         launch: function(container) {
             if (!container) return; 
             renderApp(container);
@@ -473,32 +523,36 @@
         },
         launchApp: function(container) { API.launch(container); },
         // 大廳右上角的下拉窗只建一次、之後只是收起打開：打開時叫這支，停在世界書分頁就重讀一次（換過卡、換過聊天都要是現在的）
-        onShow: function() { if (_rootContainer && _tab === 'wb') _showTab('wb'); },
+        onShow: function() {
+            if (_rootContainer && _tab === 'wb') _showTab('wb');
+            else if (!isStandalone()) refreshList();
+        },
         
-        // 🔥 完全還原 V5.0 的切換邏輯
-        switchPersona: function(personaId, personaName) {
+        async switchPersona(personaId) {
             if (isStandalone()) {
-                if (!saveCurrentId(personaId)) return;   // 沒存下來就別切（清單畫的是存著的那個）
-                const list = loadLocalPersonas();
-                const found = list.find(p => p.id === personaId);
-                if (found) CURRENT_PERSONA = { ...found };
-                refreshList();
-                win.eventEmit && win.eventEmit('CHAT_CHANGED');
+                const found = readPersona(personaId);
+                if (!found || !saveCurrentId(personaId)) return false;
+                CURRENT_PERSONA = { ...found };
             } else {
-                if (personaName) CURRENT_PERSONA.name = personaName;
-                
-                // 【核心復原】：發送通訊協議給 bridge 處理切換
-                win.postMessage({ type: 'REQUEST_SWITCH_USER_PERSONA', source: 'PHONE_OS', personaId }, '*');
-                
-                // 短期內密集更新本地快取，確保資料同步
-                let count = 0;
-                const s = setInterval(() => { 
-                    syncFromST(); 
-                    if (++count > 10) clearInterval(s); 
-                }, 300);
-                
-                win.eventEmit && win.eventEmit('CHAT_CHANGED');
+                try {
+                    await ready();
+                    if (!readPersona(personaId)) throw new Error('找不到這張人設');
+                    if (hostAPI().currentId() === personaId) return true;
+                    win.postMessage({ type: 'REQUEST_SWITCH_USER_PERSONA', source: 'PHONE_OS', personaId }, '*');
+                    // bridge 回覆只表示已觸發點擊，宿主可能還在切換。
+                    for (let i = 0; i < 32 && hostAPI().currentId() !== personaId; i++) {
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    if (hostAPI().currentId() !== personaId) throw new Error('酒館尚未切換，請檢查酒館的人設清單');
+                    syncFromST();
+                } catch (e) {
+                    AUI.alert('切換失敗，' + e.message);
+                    return false;
+                }
             }
+            refreshList();
+            win.eventEmit?.('CHAT_CHANGED');
+            return true;
         },
         
         getCurrent: function() {
@@ -521,35 +575,6 @@
             return true;
         },
         getDesc: function() { return this.getCurrent().desc || ''; },
-
-        // 對外開放整份人設清單（給「我的角色」匯入用）：回 [{id,name,desc,avatar}]
-        getList: function() {
-            if (isStandalone()) {
-                return loadLocalPersonas().map(p => ({ id: p.id, name: p.name, desc: p.desc || '', avatar: p.avatar || '' }));
-            }
-            try { win.postMessage({ type: 'REQUEST_USER_PERSONA_LIST', source: 'PHONE_OS' }, '*'); } catch(e) {}
-            let out = [];
-            if (ST_PERSONAS_LIST.length > 0) {
-                out = ST_PERSONAS_LIST.map(p => ({ id: p.id || p.avatar || p.name, name: p.name, desc: p.description || p.desc || '', avatar: p.avatar_url || p.avatar || '' }));
-            }
-            if (!out.length) {
-                const pu = win.power_user || (win.parent && win.parent.power_user);
-                if (pu && pu.personas) {
-                    out = Object.keys(pu.personas).map(key => {
-                        const v = pu.personas[key];
-                        const nm = (typeof v === 'string') ? v : (v && v.name) || key;
-                        let desc = '';
-                        try { desc = (pu.persona_descriptions && pu.persona_descriptions[key] && pu.persona_descriptions[key].description) || (v && v.description) || ''; } catch(e) {}
-                        return { id: key, name: nm, desc: String(desc).replace(/<[^>]+>/g, '').trim(), avatar: '/thumbnail?type=persona&file=' + encodeURIComponent(key) };
-                    });
-                }
-            }
-            if (!out.length) {
-                const select = doc.getElementById('user_persona');
-                if (select) out = Array.from(select.options).map(opt => ({ id: opt.value, name: opt.text, desc: '', avatar: '' }));
-            }
-            return out;
-        },
 
         // 依 id 取單一人設（給大廳 guest NPC：用「那輪玩的 persona」而非當前）。找不到回 null。
         getById: function(id) {

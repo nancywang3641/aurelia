@@ -252,6 +252,164 @@
             return native[k].apply(native, arguments);
         };
     });
+
+    // user_avatar 是 ES 模組的即時綁定，getContext() 的 name1 只是當下的值。
+    let script, personas;
+    const hostModule = path => import(new URL(path, window.location.href).href);
+    const personaHelper = () => {
+        const th = window.TavernHelper;
+        return th && th !== AureliaAPI && th.getPersona && th.replacePersona ? th : null;
+    };
+    async function postRead(path) {
+        const response = await fetch(path, {
+            method: 'POST', headers: _ctx().getRequestHeaders(), body: '{}', cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('酒館讀取失敗（' + response.status + '）');
+        return response.json();
+    }
+    async function savedSettings() {
+        const { settings } = await postRead('/api/settings/get');
+        return typeof settings === 'string' ? JSON.parse(settings) : settings;
+    }
+
+    // TauriTavern 部分人設寫入失敗也會送 SETTINGS_UPDATED，須再讀持久化的那份。
+    async function afterSave(write) {
+        const { eventSource, eventTypes } = _ctx();
+        let done, timer;
+        const updated = new Promise(resolve => { done = () => resolve(true); });
+        eventSource.on(eventTypes.SETTINGS_UPDATED, done);
+        try {
+            const result = await write();
+            if (result === false || result?.result === 'partial' || Object.keys(result?.persona_errors || result?.personaErrors || {}).length) {
+                throw new Error('酒館未完整儲存，請檢查人設後再試');
+            }
+            const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), 8000); });
+            if (!await Promise.race([updated, timeout])) throw new Error('尚未收到酒館的儲存確認，請稍後再試');
+            return await savedSettings();
+        } finally {
+            clearTimeout(timer);
+            eventSource.removeListener(eventTypes.SETTINGS_UPDATED, done);
+        }
+    }
+
+    function checkStored(settings, records) {
+        const pu = settings?.power_user;
+        for (const { id, name, desc } of records) {
+            if (pu?.personas?.[id] !== name || (pu.persona_descriptions?.[id]?.description ?? '') !== desc) {
+                throw new Error('「' + name + '」未能確認存入酒館，請檢查後重試');
+            }
+        }
+    }
+
+    // 原生建立直接傳參數給宿主，避免把描述插進斜線指令。
+    async function createNative(name, description) {
+        const cmd = _ctx().SlashCommandParser?.commands?.['persona-create'];
+        if (!cmd?.callback) throw new Error('這個酒館版本缺少建立人設功能');
+        const id = await cmd.callback({ name, description, select: 'false' });
+        if (!id) throw new Error('酒館未能建立人設');
+        return id;
+    }
+    async function editNative(id, patch) {
+        const ctx = _ctx();
+        const pu = ctx.powerUserSettings;
+        if (patch.avatar) throw new Error('換頭像需要酒館助手');
+        if (patch.name !== undefined) pu.personas[id] = patch.name;
+        if (patch.description !== undefined) {
+            pu.persona_descriptions[id] = { ...pu.persona_descriptions[id], description: patch.description };
+        }
+        if (script.user_avatar === id) {
+            if (patch.name !== undefined) script.setUserName(patch.name, { toastPersonaNameChange: false });
+            if (patch.description !== undefined) {
+                pu.persona_description = patch.description;
+                personas.setPersonaDescription();
+            }
+        }
+        ctx.saveSettingsDebounced();
+        await script.getUserAvatars(true, id);
+    }
+
+    AureliaAPI.personaHost = {
+        async ready() {
+            if (!personaHelper() && !script) {
+                [script, personas] = await Promise.all([hostModule('/script.js'), hostModule('/scripts/personas.js')]);
+            }
+        },
+        canUpload: () => !!personaHelper(),
+        currentId: () => personaHelper()?.getCurrentPersonaId?.() || script?.user_avatar,
+        listIds: () => personaHelper()?.getPersonaIds?.() || Object.keys(_ctx().powerUserSettings.personas),
+        read(id) {
+            const pu = _ctx().powerUserSettings;
+            // 助手在找不到檔名時會嘗試按名稱解析，不能把失效的鍵交給它。
+            if (!id || id === 'current' || !Object.hasOwn(pu.personas, id)) return null;
+            const th = personaHelper();
+            if (th) {
+                const p = th.getPersona(id);
+                return p?.avatar_id === id ? { id, name: p.name, desc: p.description || '' } : null;
+            }
+            return { id, name: pu.personas[id], desc: pu.persona_descriptions[id]?.description || '' };
+        },
+        async requireAvatar(id) {
+            if (!(await postRead('/api/avatars/get')).includes(id)) throw new Error('找不到原本的頭像檔，請重新開啟人設');
+        },
+        async edit(record, patch) {
+            const th = personaHelper();
+            if (patch.avatar && !th) throw new Error('換頭像需要酒館助手');
+            const settings = await afterSave(() => {
+                if (!Object.keys(patch).length) return _ctx().saveSettingsDebounced();
+                if (th) return th.replacePersona(record.id, patch, { render: 'immediate' });
+                return editNative(record.id, patch);
+            });
+            checkStored(settings, [record]);
+        },
+        async create(name, desc) {
+            const th = personaHelper();
+            let id;
+            try {
+                const settings = await afterSave(async () => {
+                    if (!th?.createPersona) {
+                        id = await createNative(name, desc);
+                        return;
+                    }
+                    // 區網 HTTP 不一定提供 randomUUID，先指定鍵才能核對新增的那張。
+                    const key = crypto.getRandomValues(new Uint32Array(4)).join('-') + '.png';
+                    const ok = await th.createPersona(name, { avatar_id: key, description: desc }, { render: 'immediate' });
+                    if (ok === true) id = key;
+                    return ok;
+                });
+                await this.requireAvatar(id);
+                checkStored(settings, [{ id, name, desc }]);
+                return id;
+            } catch (e) {
+                // 新卡可能已進入宿主清單。手動重試仍須針對同一張。
+                if (id) e.createdPersona = { id, name, desc };
+                throw e;
+            }
+        },
+        async verify(records) { checkStored(await savedSettings(), records); },
+        async unbindBook(name) {
+            const th = window.TavernHelper;
+            const nativeWI = th?.rebindGlobalWorldbooks ? null : await hostModule('/scripts/world-info.js');
+            const names = nativeWI ? nativeWI.selected_world_info : th.getGlobalWorldbookNames();
+            if (!Array.isArray(names)) throw new Error('無法確認酒館的全域世界書');
+            if (!names.includes(name)) {
+                const saved = (await savedSettings())?.world_info_settings?.world_info?.globalSelect;
+                if (!saved?.includes(name)) return;
+            }
+            const next = names.filter(n => n !== name);
+            const settings = await afterSave(() => {
+                if (!nativeWI) return th.rebindGlobalWorldbooks(next);
+                nativeWI.updateWorldInfoSettings({}, next);
+                const options = document.querySelectorAll('#world_info option');
+                for (const opt of options) {
+                    if (opt.value && nativeWI.world_names[Number(opt.value)] === name) opt.selected = false;
+                }
+            });
+            const saved = settings?.world_info_settings?.world_info?.globalSelect;
+            if (!Array.isArray(saved) || saved.includes(name) || next.some(n => !saved.includes(n))) {
+                throw new Error('未能確認解除舊書常駐，請檢查酒館的全域世界書');
+            }
+        }
+    };
     window.AureliaAPI = AureliaAPI;
 
     // =========================================================
