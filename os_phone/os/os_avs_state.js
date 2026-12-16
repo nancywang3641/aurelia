@@ -358,7 +358,8 @@
     }
 
     async function _build(opts) {
-        if (!_host) return;
+        const host = _host;
+        if (!host?.isConnected) return;
         _syncL2Bar();
         if (_refreshPending && !_editingValues) { _refreshPending = false; opts = Object.assign({}, opts || {}, { fresh: true }); }
         const eng = win._AVS_ENGINE;
@@ -389,8 +390,8 @@
             }
             try { fields = await win.OS_STATE_RUNTIME?.getActiveSchema?.(); } catch (e) {}
             try { if (chatId && win.OS_DB?.getStateData) data = await win.OS_DB.getStateData(chatId); } catch (e) {}
+            if (host !== _host || !host.isConnected) return;
             _cache = { ready: true, key: chatId, fields, data };
-            if (!_host.isConnected) return;   // await 期間面板被關掉 → 別往空殼寫
         }
         try { cur = (eng?.read?.()) || data?.current || {}; } catch (e) { cur = data?.current || {}; }
         const hasSchema = fields && Object.keys(fields).length > 0;
@@ -402,8 +403,8 @@
         //    ② 背景事件(抽取/生成/開關 → hooks 呼叫 _build)在記憶 tab 觸發時，別把檔案卡塞進記憶 tab。
         //    （建檔按鈕「簡易預設/AI生成」是否顯示，由 renderPackList 依「當前有沒有卡」決定，不在這。）
         try {
-            const _pv = document.querySelector('#avs-view-packs');
-            const _stateActive = !!document.querySelector('#avs-view-state')?.classList.contains('active');
+            const _pv = host.parentElement.querySelector('#avs-view-packs');
+            const _stateActive = host.classList.contains('active');
             if (_pv) _pv.classList.toggle('active', !!hasSchema && _stateActive && _page === 'home');
         } catch (e) {}
 

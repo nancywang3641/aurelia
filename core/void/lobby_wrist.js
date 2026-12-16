@@ -2,7 +2,7 @@
 //   點開＝手環投影出一面螢幕：電腦是往兩邊翻開的雙頁平板、手機是一支直的手機螢幕（排法照 Daily/Arc.html 小樣，長相照視差底白藍皮）。
 //   左頁日常捷徑（素顏企劃，可自己挑）＋狀態檔案（手機另有應用），右頁地點（一點就移動過去，取代以前的快轉地圖），最底下一條世界頻道。
 //   手環圖照 Daily/Compact.html；每一顆都只叫既有入口，不另做功能：
-//     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝OS_AVS_STATE.renderInto、地點＝LobbyPlaces.list()（同一份地點清單）、
+//     素顏企劃＝AureliaControlCenter.launchGameApp、狀態檔案＝OS_AVS.launch、地點＝LobbyPlaces.list()（同一份地點清單）、
 //     頻道＝VoidTerminal 的世界頻道紀錄（lobby_feed_log）。
 //   手機收進手環：螢幕裡的畫面往左滑（或點邊上的「手機」拉環）＝換成手機主畫面，app 也在這片裡開（phone_shell.js 的 dock）。
 //     手機版整片換；電腦版左頁日常不動，只有右頁「前往地點」換成手機。手機頁往回：左邊緣往右滑或點「手環／地點」拉環。
@@ -148,51 +148,28 @@
 
     function statePage(button, head, x) {
         const sheet = rightSheet(button, head, x, 'lw-file', 'STATUS FILE', '狀態檔案',
-            '<div class="lw-av avs-container"><div class="avs-content"></div></div>');
-        const box = sheet.pageEl.querySelector('.lw-av');
-        const content = box.querySelector('.avs-content');
-        const workshop = btn('avs-st-nav lw-workshop',
-            '<span class="avs-st-nav-txt">' + fa('fa-fire') + ' 變數工坊<span class="avs-st-nav-sub">變數包、煉丹爐做面板</span></span>'
-            + '<span class="avs-st-nav-chev" aria-hidden="true">›</span>', '', () => {
-                // 工坊與手環共用狀態容器，先解除手環的更新監聽，避免存檔時搶回渲染位置。
-                sheet.leave();
-                go(() => win.AureliaControlCenter.showOsApp('avs'));
-            });
-        let view;
-        // 狀態模組同時只綁定一個容器；離頁時拆下內容，避免跟手機裡的編輯器共用欄位。
-        async function refresh() {
-            const target = view = document.createElement('div');
-            content.replaceChildren(workshop, target);
-            box.classList.remove('avs-l2-full');
-            target.textContent = '載入狀態中…';
+            '<div class="lw-av"></div>');
+        const host = sheet.pageEl.querySelector('.lw-av');
+        host.addEventListener('avs-replaced', () => {
+            if (opened && page === 1) setOpen(false);
+        });
+        sheet.refresh = async () => {
+            // 手機若也停在工坊，交還單例時順便退回桌面，避免再翻過去只剩空殼。
+            if (pageHost().querySelector('.lw-pg2 #aps-app-body .avs-container')) win.VoidPhoneShell.home(true);
             try {
-                const packs = await win.OS_DB.getAllVarPacks();
-                if (target.isConnected) await win.OS_AVS_STATE.renderInto(target, { packs });
+                await win.OS_AVS.launch(host, { embedded: true });
             } catch (e) {
                 console.warn('[LobbyWrist] 讀取狀態失敗', e);
-                target.textContent = '無法載入狀態檔案，請返回後重試。';
+                host.textContent = '無法載入狀態檔案，請返回後重試。';
             }
-        }
-        const onVars = () => {
-            if (win.OS_AVS_STATE?.isHost(view)) win.OS_AVS_STATE.refresh();
         };
-        sheet.refresh = () => {
-            win.addEventListener('AVS_VARS_UPDATED', onVars);
-            win.addEventListener('AVS_PACKS_UPDATED', refresh);
-            refresh();
-        };
-        sheet.leave = () => {
-            win.removeEventListener('AVS_VARS_UPDATED', onVars);
-            win.removeEventListener('AVS_PACKS_UPDATED', refresh);
-            content.replaceChildren();
-            view = null;
-        };
+        sheet.leave = () => win.OS_AVS?.release(host);
         sheet.resume = () => {
-            if (!view) sheet.refresh();
-            else if (view.childElementCount && !win.OS_AVS_STATE?.isHost(view)) refresh();
+            if (!host.querySelector('.avs-container')) sheet.refresh();
         };
         sheet.back.onclick = () => {
-            if (box.classList.contains('avs-l2-full')) box.querySelector('.avs-l2-back').click();
+            const back = host.querySelector('.avs-l2-full .avs-l2-back');
+            if (back) back.click();
             else sheet.toggle();
         };
         return sheet;
@@ -534,7 +511,7 @@
         if (!host) return;
         page = (n === 2 && VP?.dock && !left.classList.contains('li-band-only')) ? 2 : 1;
         if (page === 2) { VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
-        if (page === 1) activeSheet?.resume?.();
+        if (page === 1 && activeSheet && !activeSheet.pageEl.hidden) activeSheet.resume?.();
         host.classList.toggle('is-p2', page === 2);
         host.style.removeProperty('--lw-p');
     }
@@ -546,7 +523,7 @@
         let s = null, eatClick = 0;
         const start = (e, fromEdge) => {
             if (e.pointerType === 'mouse' || !opened || s || left.classList.contains('li-band-only')) return;
-            if ((page === 1) === !!fromEdge) return;
+            if ((page === 1) === !!fromEdge || e.target.closest('.avs-popup-open, .wsk-tuner')) return;
             s = { x: e.clientX, y: e.clientY, id: e.pointerId, w: host.getBoundingClientRect().width, on: false, dx: 0, t: performance.now() };
         };
         host.querySelector('.lw-pg1').addEventListener('pointerdown', (e) => start(e, false));
@@ -772,7 +749,13 @@
     }
     PHONE.addEventListener?.('change', () => { if (wrist) { opened = false; left?.classList.remove('lw-dial'); build(); } });
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && opened && !left?.querySelector('.lw-pick')) { setOpen(false); e.preventDefault(); } });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !opened || left?.querySelector('.lw-pick')) return;
+        const close = wrist.querySelector('.lw-av .avs-popup-open :is(#avs-furnace-close, #avs-rules-modal-close, #avs-btn-cancel-pack), .lw-av .wsk-tuner-x');
+        if (close) close.click();
+        else setOpen(false);
+        e.preventDefault();
+    });
 
     win.LobbyWrist = window.LobbyWrist = { mount, unmount, feed, refreshAchievements, open: () => setOpen(true), close: () => setOpen(false), openPhone, phoneBadge, page: () => page };
     // 大廳可能比這支先建好（舞台早就掛了）→ 載入時補掛一次

@@ -21,9 +21,18 @@
 
     let _appContainer = null;   // launchApp 掛載的容器；給對外 API（openNewPackEditor 等）取用
 
-    async function launchApp(container) {
-        _appContainer = container;
-        container.innerHTML = `
+    // 大窗會隱藏而不卸載，手機也可能只翻到背面。新入口接手前先拆舊根節點和監聽。
+    function release(host) {
+        if (!_appContainer || (host && _appContainer.parentElement !== host)) return;
+        if (!host) _appContainer.dispatchEvent(new Event('avs-replaced', { bubbles: true }));
+        _offAvsEvents?.();
+        _appContainer.remove();
+        _appContainer = null;
+    }
+
+    async function launchApp(host, { embedded = false } = {}) {
+        release();
+        host.innerHTML = `
             <div class="avs-container">
                 <div class="avs-header sysh">
                     <div class="avs-back-btn sysh-back" id="avs-nav-home">‹</div>
@@ -185,6 +194,14 @@
             </div>
         `;
 
+        // 每次掛載獨有的節點也用來辨認逾時的非同步讀取。
+        const container = _appContainer = host.firstElementChild;
+        if (embedded) {
+            container.classList.add('avs-embedded');
+            // 編輯器脫離捲動區，開關期間保留清單高度與捲動位置。
+            container.appendChild(container.querySelector('#avs-pack-editor'));
+        }
+        container.querySelector('#avs-view-state').textContent = '載入狀態中…';
         container.querySelector('#avs-nav-home').onclick = () => { if (win.PhoneSystem) win.PhoneSystem.goHome(); };
 
         const helpOverlay = container.querySelector('#avs-help-overlay');
@@ -204,6 +221,7 @@
         const rulesModalAiBtn = container.querySelector('#avs-rules-modal-aigen');
         if (rulesModalAiBtn) rulesModalAiBtn.onclick = () => aiGenRulesForCurrentPack(container);
 
+        let loaded = false;
         const tabs = container.querySelectorAll('.avs-tab');
         tabs.forEach(tab => {
             tab.onclick = () => {
@@ -217,8 +235,7 @@
                     //    檔案清單卻是同步的會馬上畫好 → 檔案先蹦出來卡在載入訊息底下。
                     //    交給 os_avs_state 的 _build 收尾時依「有沒有 schema」toggle（見 os_avs_state.js 的 #avs-view-packs）。
                     container.querySelector('#avs-view-state').classList.add('active');
-                    renderStateView(container);
-                    renderPackList(container);
+                    if (loaded) renderStateView(container);
                 } else {
                     container.querySelector(`#avs-view-${_t}`).classList.add('active');
                     if (_t === 'memory') win.OS_AVS_MEMORY?.renderInto?.(container.querySelector('#avs-view-memory'));
@@ -236,6 +253,8 @@
         };
 
         await loadAllData(container);
+        if (container !== _appContainer || !container.isConnected) return;
+        loaded = true;
         bindPackEditorEvents(container);
         bindFurnaceEvents(container);
         // 「狀態檔案」整合頁：預設同時顯示 目前狀態(上) + 檔案(下)
@@ -245,7 +264,6 @@
             // 同上：檔案區塊的顯示與否交給 os_avs_state 的 _build 決定，這裡不搶著開
             container.querySelector('#avs-view-state')?.classList.add('active');
             renderStateView(container);
-            renderPackList(container);
         }
 
         // 監聽 AVS 更新事件，自動刷新狀態頁
@@ -254,7 +272,6 @@
         // 🚨 掛在 win 上的這兩個要拆：以前每開一次變數工坊就多掛一組、關掉不拆，每組都抓著那次的整份畫面，
         //    劇情每更新一次狀態，所有看不到的舊畫面還會跟著重畫一次（10-20 手機記憶體巡查：每開一次多 596 個節點、40 個監聽）。
         //    同時只會有一個變數工坊 → 開新的先拆上一組；畫面被拆掉以後收到事件也順手拆掉自己
-        if (_offAvsEvents) _offAvsEvents();
         const onVars = () => {
             if (!container.isConnected) { off(); return; }
             const stateView = container.querySelector('#avs-view-state');
@@ -343,9 +360,21 @@
 
     async function loadAllData(container) {
         if (!win.OS_DB) return;
-        currentPacks = await win.OS_DB.getAllVarPacks();
-        currentTemplates = await win.OS_DB.getAllUITemplates();
+        const [packs, templates] = await Promise.all([win.OS_DB.getAllVarPacks(), win.OS_DB.getAllUITemplates()]);
+        if (container !== _appContainer || !container.isConnected) return;
+        currentPacks = packs;
+        currentTemplates = templates;
         renderPackList(container);
+    }
+
+    // 建檔／刪除會改變第一層該顯示的內容。只重畫檔案卡，會留在舊的建檔畫面。
+    async function reloadAfterPackEdit(container) {
+        await loadAllData(container);
+        if (container !== _appContainer || !container.classList.contains('avs-embedded')) return;
+        const content = container.querySelector('.avs-content');
+        const top = content.scrollTop;
+        await renderStateView(container);
+        content.scrollTop = top;
     }
 
     // === 同步變數包定義到酒館世界書（讓酒館主模型寫劇情時看到變數說明）===
@@ -480,6 +509,12 @@
     }
 
     // 🔥 開煉丹爐 modal（永遠帶 packId，從變數包卡片內按鈕進入）
+    function setPopup(el, display) {
+        el.classList.toggle('avs-popup-open', display !== 'none');
+        el.style.display = display;
+        if (display !== 'none') el.scrollTop = 0;
+    }
+
     function openFurnaceModal(container, packId, refineTpl) {
         if (!packId) { console.warn('[AVS] openFurnaceModal 需要 packId'); return; }
         _furnaceRefineTpl = refineTpl || null;   // 有帶 tpl = 微調(diff)模式；沒帶 = 新建(全生成)
@@ -518,12 +553,12 @@
             try { _refreshFurnaceArt(container, true); } catch (e) {}          // 每次開爐重擲一次美術方向
         }
 
-        if (modal) modal.style.display = 'flex';
+        if (modal) setPopup(modal, 'flex');
     }
 
     function closeFurnaceModal(container) {
         const modal = container.querySelector('#avs-furnace-modal');
-        if (modal) modal.style.display = 'none';
+        if (modal) setPopup(modal, 'none');
         _furnaceRefineTpl = null;
     }
 
@@ -613,8 +648,9 @@
     }
 
     function renderPackList(container) {
+        if (container !== _appContainer) return;
         const listEl = container.querySelector('#avs-pack-list');
-        listEl.innerHTML = '';
+        const cards = document.createDocumentFragment();
         const allRules = win.OS_AVS_RULES?.loadRules?.() || [];
         const _curCid = win.OS_AVS_ADAPTER?.getCurrentChatId?.() || '';
 
@@ -713,6 +749,8 @@
                         uiArea.querySelector('.avs-pv-wrap'),
                         uiArea.querySelector('.avs-pv-box')
                     );
+                    // 窄頁的直式預覽比捲動區還高，先用較矮的橫式框。
+                    if (container.classList.contains('avs-embedded')) uiArea.querySelector('.avs-pv[data-pv="center"]').click();
                 } catch (e) {}
 
                 const _tglBtn = uiArea.querySelector('.btn-toggle-active');
@@ -780,12 +818,13 @@
                     try { win.OS_AVS_RULES?.deleteRule?.(r.id); } catch(e) {}
                 }
                 // 4. reload UI + sync 世界書（沒變數時 sync 會自動刪世界書條目）
-                await loadAllData(container);
+                await reloadAfterPackEdit(container);
                 await syncVarPackToLorebook();
                 console.log(`[AVS] 已刪除變數包「${pack.name}」+ ${orphanedTpls.length} 模板 + ${orphanedRules.length} 規則`);
             };
-            listEl.appendChild(card);
+            cards.appendChild(card);
         });
+        listEl.replaceChildren(cards);
     }
 
     // ================================================================
@@ -798,14 +837,14 @@
         _currentRulesPack = pack;
         _editingRuleIdInModal = null;
         container.querySelector('#avs-rules-modal-title').textContent = pack.name;
-        container.querySelector('#avs-rules-modal').style.display = 'block';
+        setPopup(container.querySelector('#avs-rules-modal'), 'block');
         renderRulesModalList(container);
     }
 
     function closeRulesModal(container) {
         _currentRulesPack = null;
         _editingRuleIdInModal = null;
-        container.querySelector('#avs-rules-modal').style.display = 'none';
+        setPopup(container.querySelector('#avs-rules-modal'), 'none');
         // 規則數可能變了，刷新 pack 列表（重新計算 N 條規則徽章）
         loadAllData(container);
     }
@@ -1133,9 +1172,10 @@
     //    入口在建檔畫面的「自己建」；這裡確保檔案區塊看得到再開編輯器。
     function openNewPackEditor() {
         if (!_appContainer) return false;
-        try { _appContainer.querySelector('#avs-view-packs')?.classList.add('active'); } catch (e) {}
+        const inline = !_appContainer.classList.contains('avs-embedded');
+        if (inline) _appContainer.querySelector('#avs-view-packs').classList.add('active');
         openPackEditor(_appContainer, null);
-        try { _scrollToTopInBox(_appContainer.querySelector('#avs-pack-editor')); } catch (e) {}
+        if (inline) _scrollToTopInBox(_appContainer.querySelector('#avs-pack-editor'));
         return true;
     }
     // 只捲編輯器所在那一格，讓它頂端對齊（＝scrollIntoView 的 block:start）。
@@ -1159,7 +1199,11 @@
         const btnAddVar = container.querySelector('#avs-btn-add-var');
         const rowsContainer = container.querySelector('#avs-var-rows-container');
 
-        btnCancel.onclick = () => { container.querySelector('#avs-pack-editor').style.display = 'none'; container.querySelector('#avs-pack-list').style.display = 'flex'; };
+        btnCancel.onclick = () => {
+            const editor = container.querySelector('#avs-pack-editor');
+            setPopup(editor, 'none');
+            if (!container.classList.contains('avs-embedded')) container.querySelector('#avs-pack-list').style.display = 'flex';
+        };
         btnAddVar.onclick = () => addVarRow(rowsContainer, '', '', '', 'string');
 
         btnSave.onclick = async () => {
@@ -1186,7 +1230,8 @@
             const pack = activeEditingPack ? { ...activeEditingPack } : { id: 'pack_' + Date.now(), chatId: win.OS_AVS_ADAPTER?.getCurrentChatId?.() || '' };
             pack.name = name; pack.notes = container.querySelector('#avs-pack-notes').value; pack.variables = variables;
             await win.OS_DB.saveVarPack(pack);
-            btnCancel.onclick(); await loadAllData(container);
+            btnCancel.onclick();
+            await reloadAfterPackEdit(container);
             await syncVarPackToLorebook();
         };
     }
@@ -1688,9 +1733,9 @@
 
     function openPackEditor(container, pack) {
         activeEditingPack = pack;
-        container.querySelector('#avs-pack-list').style.display = 'none';
         const editor = container.querySelector('#avs-pack-editor');
-        editor.style.display = 'block';
+        if (!container.classList.contains('avs-embedded')) container.querySelector('#avs-pack-list').style.display = 'none';
+        setPopup(editor, 'block');
         container.querySelector('#avs-pack-name').value = pack ? pack.name : '';
         // 修 PWA「undefined」bug：notes 沒填時用空字串而不是 undefined → 字串
         container.querySelector('#avs-pack-notes').value = (pack && pack.notes) || '';
@@ -2792,7 +2837,7 @@
         if (!el) return;
 
         // 整個「目前狀態」分頁由 os_avs_state.js 統一渲染（亮色系 + 人性化狀態 + 進階摺疊）
-        try { win.OS_AVS_STATE?.renderInto?.(el, { packs: currentPacks }); }
+        try { return win.OS_AVS_STATE?.renderInto?.(el, { packs: currentPacks }); }
         catch (e) { console.warn('[AVS] OS_AVS_STATE.renderInto 失敗', e); el.innerHTML = '<div class="avs-st-err">狀態模組載入失敗，請重載一次。</div>'; }
     }
 
@@ -2927,7 +2972,7 @@
     }
 
     win.OS_AVS = {
-        launch: launchApp,
+        launch: launchApp, release,
         updatesBtnHtml, openUpdates, bindUpdatesBtn,   // 🔬 狀態面板右上角「本輪更新」鈕＋小窗（資訊中心／資料中心共用）
         updList: _updList,   // 📜 同一份「本輪更新了什麼」給章末簡報卡的「狀態變化」那欄（{ n, rows:[{k,v}], empty }，字還沒轉義）
         // 共用渲染引擎：給 vn_inspect 資訊中心、酒館資訊中心共用，保證兩邊一致。對外這份已經消毒好（值轉義＋面板過 AUI.safeHtml），拿去直接放
