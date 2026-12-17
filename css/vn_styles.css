@@ -2980,7 +2980,7 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
 .sthr-embed { position: relative; }
 .sthr-embed > .sthr-stage { display: flex; flex-direction: column; flex: 1; min-height: 0; transform-origin: 0 0; }
 .sthr-embed.sthr-rv-on { overflow: hidden; }
-:is(#vn-threads-overlay, .sthr-embed) .sthr-nd.sthr-rv-hide, :is(#vn-threads-overlay, .sthr-embed) .sthr-e.sthr-rv-hide { opacity: 0; }
+:is(#vn-threads-overlay, .sthr-embed) .sthr-nd.sthr-rv-hide, :is(#vn-threads-overlay, .sthr-embed) .sthr-e.sthr-rv-hide { opacity: 0 !important; }   /* 黑金皮 .pxb-noir 的 .sthr-e opacity 同權重、排在後面，不加 important 會被蓋掉 */
 :is(#vn-threads-overlay, .sthr-embed) .sthr-row.sthr-rv-wait { display: none; }
 :is(#vn-threads-overlay, .sthr-embed) .sthr-row.sthr-rv-ghost { visibility: hidden; }
 :is(#vn-threads-overlay, .sthr-embed).sthr-rv-on .sthr-n-line.sthr-st-new rect { fill: #2a1513; stroke: #e0584f; stroke-width: 2; }   /* 演的時候新的那顆維持紅色（被選中也不換成白框） */

@@ -1156,44 +1156,59 @@ ${KINDS.map(k => `  ${k.name}：${k.desc}`).join('\n')}
         if (chip) anim(chip, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .4 }, { transform: 'scale(1)' }], 520, { fill: 'none' });
         await wait(350); if (!alive()) return;
 
-        // ② 新的那幾顆從無到有彈出來＋一圈波紋，連線一條一條畫出去
+        // ② 連線先從已經在圖上的人（主角、舊的人物）流向新線的位置，流到了那顆才彈出來＋一圈波紋；
+        //    只連到新線的新人物反過來：那顆彈出來後線才往外流，流到了人才冒出來
         const gE = panel.querySelector('.sthr-graph svg > g');
         const popNode = (o, x, y) => {
             o.g.style.transformBox = 'fill-box'; o.g.style.transformOrigin = 'center';
             o.g.classList.remove('sthr-rv-hide');
             anim(o.g, [{ transform: `translate(${x}px,${y}px) scale(0)` }, { transform: `translate(${x}px,${y}px) scale(1.25)`, offset: .6 }, { transform: `translate(${x}px,${y}px) scale(1)` }], 520);
         };
+        const IN = 480, OUT = 420, GAP = 90, POP = 520;
+        // 線的起點：主角那條 x1＝主角、x2＝新線；人物那條 x1＝新線、x2＝人物。offset＝len 從 x1 長、－len 從 x2 長
+        const flow = (e, fromStart, ms, delay) => {
+            const len = Math.hypot(e.x2.baseVal.value - e.x1.baseVal.value, e.y2.baseVal.value - e.y1.baseVal.value) || 1;
+            const from = fromStart ? len : -len;
+            e.style.strokeDasharray = len; e.style.strokeDashoffset = from;
+            e.classList.remove('sthr-rv-hide');
+            anim(e, [{ strokeDashoffset: from }, { strokeDashoffset: 0 }], ms, { delay, fill: 'both', easing: 'cubic-bezier(.45,0,.25,1)' });
+        };
+        let endAt = 0;
         idx.forEach((i, n) => {
             const L = gd.lines[i];
+            const es = edgesOf(i);
+            const isOut = (e) => !!e.dataset.p && soloPeople.indexOf(e.dataset.p) >= 0;
+            const ins = es.filter(e => !isOut(e)), outs = es.filter(isOut);
+            const tPop = ins.length ? IN + (ins.length - 1) * GAP : 0;
+            const tOut = tPop + 260;
+            endAt = Math.max(endAt, n * 160 + tPop + POP, outs.length ? n * 160 + tOut + OUT + (outs.length - 1) * GAP + POP : 0);
             setTimeout(() => {
                 if (!alive()) return;
-                const o = nodeOf(i);
-                if (o) popNode(o, L.x, L.y);
-                _sfx('thread_new');
-                if (gE) {
-                    const ring = _svg('circle', { cx: L.x, cy: L.y, r: 56, 'class': 'sthr-rv-ring' }, gE);
-                    ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
-                    anim(ring, [{ transform: 'scale(.18)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], 900, { easing: 'ease-out' }).then(() => ring.remove());
-                }
-                edgesOf(i).forEach((e, k) => {
-                    const len = Math.hypot(e.x2.baseVal.value - e.x1.baseVal.value, e.y2.baseVal.value - e.y1.baseVal.value) || 1;
-                    // 主角那條是從主角畫向這條線的（起點在主角），要反過來才會從新的這顆長出去
-                    const from = e.dataset.p ? len : -len;
-                    e.style.strokeDasharray = len; e.style.strokeDashoffset = from;
-                    e.classList.remove('sthr-rv-hide');
-                    anim(e, [{ strokeDashoffset: from }, { strokeDashoffset: 0 }], 500, { delay: 300 + k * 160, fill: 'both' });
-                });
-                llOf(i).forEach(e => { e.classList.remove('sthr-rv-hide'); anim(e, [{ opacity: 0 }, { opacity: 1 }], 500, { delay: 300, fill: 'both' }); });
-                soloPeople.forEach(p => {
+                ins.forEach((e, k) => flow(e, !e.dataset.p, IN, k * GAP));
+                outs.forEach((e, k) => flow(e, true, OUT, tOut + k * GAP));
+                setTimeout(() => {
+                    if (!alive()) return;
+                    const o = nodeOf(i);
+                    if (o) popNode(o, L.x, L.y);
+                    _sfx('thread_new');
+                    if (gE) {
+                        const ring = _svg('circle', { cx: L.x, cy: L.y, r: 56, 'class': 'sthr-rv-ring' }, gE);
+                        ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+                        anim(ring, [{ transform: 'scale(.18)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], 900, { easing: 'ease-out' }).then(() => ring.remove());
+                    }
+                    llOf(i).forEach(e => { e.classList.remove('sthr-rv-hide'); anim(e, [{ opacity: 0 }, { opacity: 1 }], 500, { delay: 200, fill: 'both' }); });
+                }, tPop);
+                outs.forEach((e, k) => {
+                    const p = e.dataset.p;
                     if (gd.people[p][0] !== i) return;
                     const q = peopleNodeOf(p);
                     if (!q) return;
                     const m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(q.g.getAttribute('transform') || '');
-                    if (m) setTimeout(() => { if (alive()) popNode(q, +m[1], +m[2]); }, 380);
+                    if (m) setTimeout(() => { if (alive()) popNode(q, +m[1], +m[2]); }, tOut + k * GAP + OUT);
                 });
             }, n * 160);
         });
-        await wait(1000 + (idx.length - 1) * 160); if (!alive()) return;
+        await wait(endAt + 250); if (!alive()) return;
         anim(rv.flash, [{ opacity: 1, transform: 'translate(-50%,0) scale(1)' }, { opacity: 0, transform: 'translate(-50%,-8px) scale(.9)' }], 260);
 
         // ③～⑤ 一條一條：整個窗往那顆拉近 → 小卡片打字 → 拉回來，卡片收進清單變成新的一列
