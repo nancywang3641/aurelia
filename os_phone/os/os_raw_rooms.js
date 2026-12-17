@@ -64,7 +64,12 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'showerBlow', 'showerLazy', 'waterCup', 'bottleSip', 'dispenser', 'brewLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['bedtime','bedClothed','wakeBed','wakeLazy','nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'showerBlow', 'showerLazy', 'waterCup', 'bottleSip', 'dispenser', 'brewLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+            // 由睡眠銜接，base 0 避免白天獨立抽到。
+            bedtime: {name:'換睡衣就寢',kind:'bedtime',base:0,pers:{perfect:5,diligent:4,lazy:.2}},
+            bedClothed: {name:'直接睡',kind:'bedClothed',base:0,pers:{perfect:.15,diligent:.2,lazy:5,nightowl:3}},
+            wakeBed: {name:'起床摺被',kind:'wakeBed',base:0,dur:16,pers:{perfect:5,diligent:4,lazy:.2}},
+            wakeLazy: {name:'賴床',kind:'wakeLazy',base:0,dur:12,pers:{perfect:.1,diligent:.2,lazy:5,nightowl:3}},
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -123,7 +128,7 @@
             showerLazy: { name: '淋浴完頭髮濕著就走', furn: ['showerStall', 'bathtub'], kind: 'showerLazy', cat: 'W', base: 2.5, dur: 10, fx: { dirty: -100 }, fixes: 'dirty',
                 pers: { lazy: 4, nightowl: 2, quirky: 1.5, showoff: 0.3, diligent: 0.2, perfect: 0.05 },
                 when: { need: 'dirty', min: 55 } },
-        }, mbti: { P: { drinkFridge:2.5, brewLazy:2.5, cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5, showerLazy: 2.5 }, J: { drinkWater:1.5, drinkFridge:.3, brewLazy:.3, brewDrink:1.5, cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3, showerLazy: 0.3, showerBlow: 1.3 } } });
+        }, mbti: { P: { wakeLazy:2.5, bedClothed:2.5, drinkFridge:2.5, brewLazy:2.5, cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5, showerLazy: 2.5 }, J: { wakeLazy:.3, bedClothed:.3, drinkWater:1.5, drinkFridge:.3, brewLazy:.3, brewDrink:1.5, cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3, showerLazy: 0.3, showerBlow: 1.3 } } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
@@ -395,6 +400,7 @@
             const L = NL();
             if (!L || !H) return;
             catPack();
+            if (/^dormRoom/.test(viewKey)) H.state.bedMess=messOf('dorm');
             if (viewKey==='dormCommon') { H.state.rawKitchen=true; H.state.kitchenMess=messOf('dorm'); }
             const S = lifeState(), min = Math.floor(S.min), busy = {};
             let moved = false;
@@ -437,7 +443,7 @@
                     else can = can.filter(k => k !== 'chop' && k !== 'chopLap');
                 }
                 if (!room.furniture.some(f => (f.type==='sofa' || f.type==='diningChair') && !b[f.id])) can=can.filter(k=>k!=='brew' && k!=='brewLazy');
-                if (hm) { room.mess = messOf(hm); if (dm) room.duty = cardOf(dm).who; }
+                if (hm) { room.mess = messOf(hm); room.resident = m.id; if (dm) room.duty = cardOf(dm).who; }
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid !== mine) {   // 換了一件：舊的那件少一個人、新的那件多一個
@@ -452,6 +458,22 @@
                 stage(m, cur, loc);
             });
             if (moved && opts.onMove) { try { opts.onMove(); } catch (e) { } }
+            if (/^dormRoom/.test(viewKey)) {
+                const beds=H.state.bedMess.beds || {};
+                for (const it of H.state.items) {
+                    const b=beds[viewKey+'|'+it.id];
+                    if (!b || b.noted) continue;
+                    const ob=lastObjs && lastObjs[it.id];
+                    if (!ob || !ob.svg.includes('rf-rumpled')) continue;
+                    const spot=ob.spots.fold;
+                    const passer=H.state.people.find(p=>{
+                        if (p.who===b.by || !p.walk || p._leaving || L.tidyOf(S.cards[p.who])<1.6) return false;
+                        const pos=W().OS_ROOM_LIVE.walkAt(p.walk.path,performance.now()/1000-p.walk.t0,.55);
+                        return Math.hypot(pos.x-spot.x,pos.z-spot.z)<1.25;
+                    });
+                    if (passer) { say(passer.who,'被子也摺一下嘛。',b.by); b.noted=true; break; }
+                }
+            }
             dutyNag(min);
             keepLife();
         }
@@ -570,6 +592,11 @@
                 if (p.kitchenResult) { cur.until=Math.min(cur.until,Math.max(cur.t0+1,Math.floor(now))); return; }
                 if (p.act || p.walk || p.kitchenWait) cur.until=Math.max(cur.until,now+1);
             }
+            if (cur.id==='wakeBed' || cur.id==='wakeLazy') {
+                if (p.act || p.walk || p.bedWait) cur.until=Math.max(cur.until,now+1);
+                else cur.until=Math.min(cur.until,Math.max(cur.t0+1,Math.floor(now)));
+                return;
+            }
             if (cur.arr) return;
             if (cur.dur0 == null) cur.dur0 = cur.until - cur.t0;
             const w = now - cur.t0;
@@ -597,7 +624,12 @@
             const it = fid && fid[0] === viewKey && H.state.items.find(i => String(i.id) === fid[1]);
             if (it && cur.kind) {
                 try {
-                    H.doAct(p, it, cur.kind, since != null ? { since } : undefined);
+                    const waking=cur.id==='wakeBed'||cur.id==='wakeLazy';
+                    if (waking || cur.id==='sleep' && cur.wake) {
+                        const pajamas=cur.pajamas && H.state.items.some(i=>i.type==='wardrobe');
+                        p.outfit=pajamas && (waking || since!=null) ? 'pajamas' : null;
+                    }
+                    H.doAct(p, it, cur.id==='sleep' && cur.wake && since!=null ? 'lie' : cur.kind, since != null ? { since } : undefined);
                     // 這件事做到遊戲裡幾點＝現實第幾秒結束：動作快結束才播收尾那段（關電視、跳下床）
                     const endAt = performance.now() / 1000 + (cur.until - lifeState().min) * 60 / SPEED - (H.tailLen ? H.tailLen(cur.kind) : 0), tgt = p.walk ? p.walk.then : p.act;
                     if (tgt) tgt.endAt = endAt;
@@ -797,9 +829,10 @@
             let html = '';
             if (ms) {
                 const dust = +ms.dust || 0, piles = (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0), trash = +ms.trash || 0;
-                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = bad || dust >= 45 || piles >= 3 || trash >= 3;
+                const rumpled = ms.beds && Object.keys(ms.beds).some(k=>k.startsWith(viewKey+'|'));
+                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = rumpled || bad || dust >= 45 || piles >= 3 || trash >= 3;
                 if (some) {
-                    const what = [dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
+                    const what = [rumpled ? '被子' : '', dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
                     const dm = home === 'dorm' ? dutyMember(lifeState().min)('dorm') : null;
                     const note = home === 'office' ? '清潔晚上 10 點會來' : dm ? '今天值日：' + dm.name : '';
                     const r = RAW(), money = r && r.get ? r.get().money : 0;

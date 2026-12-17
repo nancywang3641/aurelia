@@ -387,7 +387,7 @@
     const TIDY_PK = { perfect: 2.5, diligent: 2, honest: 1.6, timid: 1.1, quirky: 1, chatty: 0.9, showoff: 0.8, nightowl: 0.7, foodie: 0.6, lazy: 0.1 };
     const MESS_MAKE = { eat: { plates: 1 }, cookMealLazy: { dishes: 1, cups: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewLazy: { cups: 1 } };
     const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0, cups: 0, cupTable: 0 }, washDishes: { plates: 0, dishes: 0, cups: 0, cupTable: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0, sinceMop: 0 } };
-    function newMess() { return { plates: 0, dishes: 0, cups: 0, cupTable: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
+    function newMess() { return { beds: {}, plates: 0, dishes: 0, cups: 0, cupTable: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
     function messTick(m, min, n) {
         if (!m || !(min > 0)) return m;
         m.dust = Math.min(100, (+m.dust || 0) + min / 60 * (MESS.dustPerHour + MESS.dustPerPerson * Math.max(0, n || 0)));
@@ -522,6 +522,12 @@
         if (hs >= 2 && hs < 16) return Math.round(clamp(c.life.sleepy / CFG.rest, CFG.sleepMin, 180));
         return Math.round(clamp(Math.max(c.life.sleepy / CFG.rest, toWake), CFG.sleepMin, CFG.sleepMax)) + (c.pk === 'lazy' ? 45 : 0);
     }
+    // 睡眠需求和時長只算一次，入睡與醒來分開依內容包權重選擇。
+    function sleepVariant(c, good, lazy, opts) {
+        const weight = id => _pl(c.pk,id) * _mbtiAct(c,id,_act(id));
+        const a=weight(good), b=weight(lazy);
+        return (opts.rand || Math.random)() * (a+b) < a ? good : lazy;
+    }
     function _choose(c, room, t, opts) {
         const list = options(c, room, t, opts);
         const p = _brain().pick(list, opts.rand) || { id: 'idle', why: '沒什麼事', fid: null, furn: null };
@@ -530,6 +536,12 @@
         const kind = (p.id === 'eat' && !p.fid) ? null : a.kind;
         const dur = (p.id === 'sleep' || (p.id === 'out' && p.need === 'sleepy')) ? _sleepDur(c, t) : a.dur;
         const cur = { id: p.id, kind, fid: p.fid, furn: p.furn, t0: t, until: t + dur, why: p.why };
+        if (p.id==='sleep' && dur>=240 && room.cat && room.cat.bedtime && _act('bedtime') && opts.can?.includes('bedtime')) {
+            const closet = room.furniture.some(f=>f.type==='wardrobe' && String(f.id).split('|')[0]===String(p.fid).split('|')[0]);
+            cur.kind = closet ? sleepVariant(c,'bedtime','bedClothed',opts) : 'bedClothed';
+            cur.pajamas = cur.kind==='bedtime';
+            cur.wake = sleepVariant(c,'wakeBed','wakeLazy',opts);
+        }
         if (a.away) cur.away = true;
         return cur;
     }
@@ -601,7 +613,22 @@
                 _finish(c, S.cur, room, opts.can);
                 S.last = S.cur.id;   // 上一件做完的事（包的 when.after 看這個）
                 if (opts.log) opts.log.push(Object.assign({ name: _act(S.cur.id).name }, S.cur));
-                S.t = S.cur.until; S.cur = null;
+                const prev=S.cur;
+                S.t = prev.until; S.cur = null;
+                if (prev.wake && _act(prev.wake) && room.furniture.some(f=>f.id===prev.fid)) {
+                    const a=_act(prev.wake);
+                    S.cur={id:prev.wake, kind:a.kind, fid:prev.fid, furn:prev.furn, t0:S.t, until:S.t+a.dur, pajamas:prev.pajamas, why:a.name};
+                    continue;
+                }
+                if (prev.id==='wakeLazy' || prev.id==='wakeBed') {
+                    S.up.dress=false;
+                    if (room.mess) {
+                        const beds=room.mess.beds || (room.mess.beds={});
+                        if (prev.id==='wakeLazy') {
+                            if (!beds[prev.fid] || beds[prev.fid].by!==room.resident) beds[prev.fid]={by:room.resident};
+                        } else delete beds[prev.fid];
+                    }
+                }
             }
             S.cur = _choose(c, room, S.t, opts);
         }

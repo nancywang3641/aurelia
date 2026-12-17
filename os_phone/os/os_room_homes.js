@@ -1398,9 +1398,9 @@
   var WOOD = { wood: '#a8704a', top: '#c48a5c', knob: '#6e4228' };
   function bedDefault() {
     return [
-      { id: 1, type: 'singleBed', opt: { place: 'backLeft', along: 0.75, colors: { wood: WOOD.wood, blanket: '#c97f88', pillow: '#f3dcd6', fold: '#e9c2bf' } } },
+      { id: 1, type: 'singleBed', opt: { place: 'backLeft', along: 0.75, aisle: 'high', colors: { wood: WOOD.wood, blanket: '#c97f88', pillow: '#f3dcd6', fold: '#e9c2bf' } } },
       { id: 2, type: 'nightstand', parent: 1, opt: { colors: WOOD } },
-      { id: 3, type: 'singleBed', opt: { place: 'backRight', along: 0.75, colors: { wood: WOOD.wood, blanket: '#ecdcc2', pillow: '#fbf1e2', fold: '#b8737a' } } },
+      { id: 3, type: 'singleBed', opt: { place: 'backRight', along: 0.75, aisle: 'low', colors: { wood: WOOD.wood, blanket: '#ecdcc2', pillow: '#fbf1e2', fold: '#b8737a' } } },
       { id: 4, type: 'desk', opt: { place: 'leftWall', along: 1.55, colors: WOOD } },
       { id: 5, type: 'deskChair', parent: 4, opt: { colors: { wood: WOOD.wood, cushion: '#c97f88' } } },
       { id: 6, type: 'wardrobe', opt: { place: 'rightWall', along: 1.45, colors: { wood: '#e8dcc6', door: '#f3e9d6', knob: '#a8865c' } } },

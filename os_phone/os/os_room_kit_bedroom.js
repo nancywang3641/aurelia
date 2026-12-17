@@ -67,6 +67,11 @@
         // 🛌 有人躺（opt.lying＝{inner, box}，inner＝人那格的 SVG 內容、box＝那個人站著那格的框）：
         //   頭放枕頭上、身體塞在被子底下 → 床拆兩層：被子以下（under）→ 人 → 被子（over）；被子拉到下巴（離床頭 0.30）。
         //   雙人床 opt.lying 可以是陣列，每個帶 slot（躺第幾格）；離鏡頭遠的那個先畫。
+        // 床頭兩側挑朝走道的一邊，床邊與枕側手機沿用同一局部座標。
+        var left = F.at(-.22, TH+.14+(L-TH)*.36, 0), right = F.at(W+.22, TH+.14+(L-TH)*.36, 0);
+        var clearance = function (q) { return Math.min(q[0]-D.iL,D.iR-q[0],q[2]-D.iF,D.iB-q[2]); };
+        var foldLow = opt.aisle ? opt.aisle === 'low' : clearance(left) > clearance(right);
+        var sidePt = foldLow ? left : right;
         var under = g, lies = (Array.isArray(opt.lying) ? opt.lying : opt.lying ? [opt.lying] : []).filter(function (q) { return q && q.inner; });
         var lie = lies[0], occ = lies.map(function (q) { return UC[Math.max(0, Math.min(UC.length - 1, q.slot || 0))]; });
         g = '';
@@ -82,6 +87,21 @@
             var c0 = S(F.at(-0.02, TH, MT)), c1 = S(F.at(W + 0.02, TH, MT)), m0 = S(F.at(0.06, b0c, MT)), m1 = S(F.at(W - 0.06, b0c, MT)), c2 = S(F.at(W - 0.06, L - 0.08, BASE)), c3 = S(F.at(0.06, L - 0.08, BASE));
             var wx = c1[0] - c0[0], wy = c1[1] - c0[1], wl = Math.hypot(wx, wy) || 1, ex = wx / wl * 300, ey = wy / wl * 300;
             var lie2 = Object.assign({ flat: false, clip: [[c0[0] + ux - ex, c0[1] + uy - ey], [c1[0] + ux + ex, c1[1] + uy + ey], [m1[0] + ex, m1[1] + ey], m1, c2, c3, m0, [m0[0] - ex, m0[1] - ey]] }, lie);
+            if (lie.rise) {
+                var lift = lie.rise;
+                // 橫放的床只裁床墊以下，坐起來後頭部已超過原本躺姿的側邊。
+                if (F.V[0]) {
+                    var limit = S(F.at(e.uc,.4,MT+.02))[1];
+                    lie2.clip = [[hd[0]-pxm,hd[1]-2*pxm],[hd[0]+pxm,hd[1]-2*pxm],[hd[0]+pxm,limit],[hd[0]-pxm,limit]];
+                }
+                spot.chin = F.at(e.uc, .365 + .12 * lift, MT + .05 + .43 * lift);
+                spot.head = F.at(e.uc, .24 + .12 * lift, MT + .07 + .5 * lift);
+                spot.feet = F.at(e.uc, .48 + (L - .58) * (1 - lift), MT - .56 * lift);
+            }
+            if (lie.alarm > 1.15 && lie.alarm < 2.88) {
+                var hand = _extractFist(lie.inner, foldLow ? 'fist-left' : 'fist-right');
+                if (hand) lie2.inner = lie.inner.replace(hand.svg,'');
+            }
             g += personOnSpot(room, spot, lie2);
         });
         var mid = g; g = '';
@@ -170,13 +190,52 @@
                     function (yTop) { return Math.max(MT + 0.005, yTop - 0.036); }, 0);
                 g += '<path d="' + _polyD(fHull) + '" fill="url(#' + fGrad + ')" stroke="' + fold.edge + '" stroke-width="' + _f(sw * 1.3) + '" stroke-linejoin="round"/>';
             })();
+        } else if (opt.rumpled || opt.folding != null) {
+            // 被頭斜翻，提起時收回床面，落下後接回原本的白邊。
+            var t = opt.folding || 0, a = Math.min(1, Math.max(0, (t - .24) / .46)), r = 1 - a;
+            var up = Math.sin(Math.PI * a) * .125, edge = b0 + .06 * r;
+            g += '<g class="rf-rumpled">';
+            g += box(room, F, .005, W - .005, edge + .03, L - .008, BASE + .03, MT + .035, bl, { round: .05 });
+            var cloth = function (pts, color, soft) {
+                var ps = pts.map(function (v) { return room.project.apply(room, F.at(v[0], v[1], MT + v[2])); });
+                return '<path d="' + roundPath(ps, pxm * .1) + '" fill="' + color + '" stroke="' + (soft?'none':bl.edge) + '" stroke-width="' + _f(pxm * .009) + '" stroke-linejoin="round"/>';
+            };
+            var hem = [[.01,b0-.18*r,.05+up],[W*.42,b0+.17*r,.05+up],[W*.75,b0-.08*r,.05+up],[W-.01,b0-.12*r,.05+up]];
+            g += cloth(hem.concat([[W-.01,edge+.37,.038],[.01,edge+.37,.038]]), C.blanket,true);
+            g += cloth(hem.concat(hem.slice().reverse().map(function (q) { return [q[0],q[1]+.11,q[2]+.005]; })), C.fold);
+            if (r > .01) {
+                g += '<g opacity="' + _f(r) + '">';
+                g += cloth([[.01,edge+.012,.04],[W*.44,edge+.28,.04],[W*.26,edge+.25,.04]],shade(C.blanket,-.13),true);
+                g += cloth([[W*.58,L-.23,.04],[W*.74,edge+.15,.04],[W*.8,edge+.14,.04]],shade(C.blanket,-.12),true);
+                g += cloth([[W*.66,L-.29,.04],[W*.81,edge+.15,.04],[W*.86,edge+.19,.04]],shade(C.blanket,.19),true);
+                g += '</g>';
+            }
+            g += '</g>';
         } else {
             g += box(room, F, 0.005, W - 0.005, b0, L - 0.008, BASE + 0.03, MT + 0.035, bl, { round: 0.05 });
             // 被子翻過來那一折（白邊）
             g += box(room, F, 0.0, W - 0.0, b0 - 0.005, b0 + 0.11, MT + 0.02, MT + 0.05, fold, { round: 0.04 });
         }
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(function (p) { return room.project(p[0], p[1], p[2]); });
-        var spots = { lie: spotAt(UC[0]) };   // 互動點（房間公尺）
+        var spots = { lie: spotAt(UC[0]) };
+        spots.fold = { x: sidePt[0], z: sidePt[2], slot: dbl && !foldLow ? 1 : 0 };
+        if (lie && lie.alarm != null) {
+            var sec = lie.alarm, ring = sec < 2, sc = pxm / 150;
+            var phone = room.project.apply(room, F.at(occ[0]+(foldLow ? -1 : 1)*(dbl ? .32 : W/2-.075),.36,MT+.09));
+            var x = phone[0], y = phone[1], jitter = ring ? Math.sin(sec*38)*5 : 0;
+            g += '<g class="rf-alarm" transform="translate('+_f(x)+' '+_f(y)+') scale('+_f(sc)+') rotate('+_f(-12+jitter)+')">';
+            g += '<rect x="-11" y="-14" width="22" height="30" rx="5" fill="#f3a2aa" stroke="#813f54" stroke-width="2"/><rect x="-8" y="-10" width="16" height="21" rx="3" fill="'+(ring?'#fff9ca':'#5e5469')+'"/>';
+            if (ring) g += '<circle cy="-1" r="6" fill="#fff8ea" stroke="#df735a" stroke-width="1.6"/><path d="M0 -5V-1L3 1 M-16 -9Q-22 0 -16 8 M16 -9Q22 0 16 8 M-21 -14Q-31 0 -21 12 M21 -14Q31 0 21 12" fill="none" stroke="#ec8341" stroke-width="2.8" stroke-linecap="round"/>';
+            g += '</g>';
+            // 與床上滑手機相同，握拳圖層從原格取出，落指時貼在螢幕。
+            var fist = _extractFist(lie.inner, foldLow ? 'fist-left' : 'fist-right');
+            var reach = Math.max(0, Math.min(1,(sec-1.15)/.8,(2.88-sec)/.64));
+            if (reach && fist) {
+                var base = room.project.apply(room, F.at(occ[0]+(foldLow?-.13:.13),.53,MT+.2));
+                var sy = (room.project(0,0,0)[1]-room.project(0,1.1475,0)[1])/(lie.box.h-16);
+                g += '<g class="rf-alarm-tap" transform="translate('+_f(base[0]+(x-base[0])*reach)+' '+_f(base[1]+(y-base[1])*reach)+') scale('+sy+') translate('+(-fist.cx)+' '+(-fist.cy)+')">'+fist.svg+'</g>';
+            }
+        }   // 互動點（房間公尺）
         if (dbl) {
             // 雙人床兩個躺位：from＝走過去站哪。先試那格自己那一側的床邊，那邊貼牆（站不進房間）就改站床尾那格前面
             var inRoom = function (q) { var m = 0.15; return q[0] > Math.min(D.iL, D.iR) + m && q[0] < Math.max(D.iL, D.iR) - m && q[2] > Math.min(D.iF, D.iB) + m && q[2] < Math.max(D.iF, D.iB) - m; };
@@ -804,6 +863,10 @@
             O.top = 'tee-round'; O.outer = 'none'; O.bottom = outfit.bottom || 'long'; O.shoes = 'sneaker'; O.emblem = 'none'; O.print = undefined;
             O.colors = Object.assign({}, O.colors || {}, { top: outfit.top || '#2f3035', bottom: outfit.pants || '#8a8f96' }); delete O.colors.outer; delete O.colors.shoes;
         }
+        if (outfit === 'pajamas') {
+            O.top = 'tee-round'; O.outer = 'none'; O.bottom = 'long'; O.shoes = 'slide'; O.emblem = 'none'; O.print = undefined;
+            O.colors = Object.assign({}, O.colors, { top: '#c3b7ea', bottom: '#8275af', shoes: '#eee4ff' });
+        }
         if (outfit === 'home') {
             O.top = 'hoodie'; O.outer = 'none'; O.bottom = 'shorts';
             O.colors = Object.assign({}, O.colors || {}, { top: '#b8d4a7', bottom: '#7b8794' });
@@ -819,6 +882,26 @@
         try { return fn(); } finally { O.top = keep.top; O.outer = keep.outer; O.bottom = keep.bottom; O.acc = keep.acc; O.colors = keep.colors; O.shoes = keep.shoes; O.emblem = keep.emblem; O.print = keep.print; if (U) U.dress = dress; }
     }
         // 📖 抽書來看：站大書櫃前 → 伸手抽一本書（架上少一本）→ 攤開捧在胸前看、翻兩頁、偶爾微笑 → 合起來插回書櫃。
+        ACTIONS.alarmOff = { name: '起身關鬧鐘', len: 3.2, view: 'front', keys: [
+            { t: 0 }, { t: .24, head: { rot: -6, dy: 4 } },
+            { t: .46, head: { rot: 5 }, body: { dy: -6 }, fists: [{}, { dx: 13, dy: -15 }] },
+            { t: .62, head: { rot: 8 }, fists: [{}, { dx: 30, dy: -8 }] },
+            { t: .7, head: { rot: 9 }, fists: [{}, { dx: 30, dy: -4 }] },
+            { t: 1, head: { rot: -2 } }
+        ] };
+        ACTIONS.foldQuilt = { name: '摺被子', len: 4.2, view: 'side', backBoth: true, keys: [
+            { t: 0 },
+            { t: .24, body: { rot: -12, dy: 9 }, head: { rot: -10 }, fists: [{ dx: -91, dy: -40 }, { dx: -116, dy: -39 }] },
+            { t: .46, body: { rot: -6 }, head: { rot: -4 }, fists: [{ dx: -78, dy: -69 }, { dx: -105, dy: -68 }] },
+            { t: .66, body: { rot: -14, dy: 9 }, head: { rot: -12 }, fists: [{ dx: -98, dy: -41 }, { dx: -123, dy: -42 }] },
+            { t: .83, body: { rot: -9, dy: 6 }, head: { rot: -6 }, fists: [{ dx: -81, dy: -41 }, { dx: -109, dy: -41 }] },
+            { t: 1, expr: 'happy' }
+        ], keysBack: [
+            { t: 0 }, { t: .24, body: { dy: 10 }, fists: [{ dx: -16, dy: -46 }, { dx: 16, dy: -46 }] },
+            { t: .46, body: { dy: -2 }, fists: [{ dx: -58, dy: -64 }, { dx: 18, dy: -70 }] },
+            { t: .66, body: { dy: 11 }, fists: [{ dx: -20, dy: -46 }, { dx: 20, dy: -46 }] },
+            { t: .83, body: { dy: 6 }, fists: [{dy:-42}, {dy:-42}] }, { t: 1 }
+        ] };
         ACTIONS.readBook = { name: '抽書來看', len: 9.0, view: 'side', keys: [
             { t: 0 },
             { t: .09, head: { rot: -3 }, fists: [{ dx: -84, dy: -56, rot: -16 }, {}] },                                        // 伸手摸第三層書
