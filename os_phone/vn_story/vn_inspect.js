@@ -13,6 +13,63 @@
     console.log('[PhoneOS] 載入 VN 存檔查閱模組 (vn_inspect.js)...');
     const win = window.parent || window;
 
+    // 兩版資料中心共用。相紙連原圖一起移到遮罩，原欄只留等大的空位，避免重載或推動另一張。
+    function focusChapterPic(overlay, card) {
+        const img = card.querySelector('img');
+        if (!img.naturalWidth) return;
+        const doc = overlay.ownerDocument;
+        const root = overlay.querySelector('#ue-root-wrapper');
+        const slot = card.cloneNode(false);
+        slot.append(img.parentElement.cloneNode(false), card.querySelector('figcaption').cloneNode(true));
+        slot.style.visibility = 'hidden';
+        card.replaceWith(slot);
+        root.inert = true;
+        const layer = doc.createElement('div');
+        layer.className = 'ue-pics-focus';
+        layer.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight);
+        layer.append(card);
+        overlay.append(layer);
+
+        // 用中心對齊斜放的原位。縮放維持等比，另外調整相紙高度，讓縮圖裁掉的部分逐漸露出。
+        const timing = { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' };
+        const fly = back => {
+            const a = slot.getBoundingClientRect(), b = card.getBoundingClientRect();
+            const dx = a.left + a.width / 2 - b.left - b.width / 2;
+            const dy = a.top + a.height / 2 - b.top - b.height / 2;
+            const style = getComputedStyle(card);
+            const s = slot.offsetWidth / parseFloat(style.width);
+            const caption = getComputedStyle(slot.lastElementChild);
+            // 寬度依題字大小算出，飛行時鎖住量好的值，避免跟著字級二次縮放。
+            const small = {
+                transform: `translate(${dx}px,${dy}px) ${getComputedStyle(slot).transform} scale(${s})`,
+                width: style.width, height: slot.offsetHeight / s + 'px', fontSize: parseFloat(caption.fontSize) / s + 'px'
+            };
+            const big = { transform: 'none', width: style.width, height: style.height, fontSize: style.fontSize };
+            return card.animate(back ? [big, small] : [small, big], timing);
+        };
+        const fx = localStorage.getItem('aurelia_reveal_fx') !== '0';
+        const shade = fx && layer.animate([{ backgroundColor: 'transparent' }, {}], timing);
+        const opening = fx && fly(false);
+        const restore = () => {
+            slot.replaceWith(card);
+            root.inert = false;
+            layer.remove();
+        };
+        layer.addEventListener('click', () => {
+            if (!fx) return restore();
+            shade.reverse();
+            if (opening.playState === 'running') {
+                opening.onfinish = restore;
+                opening.reverse();
+            } else {
+                fly(true).onfinish = restore;
+            }
+        }, { once: true });
+    }
+
+    const focusedPic = () => document.querySelector('#aurelia-extractor-phone-overlay.show > .ue-pics-focus');
+    window.AUI?.escLayer?.(focusedPic, () => focusedPic()?.click());
+
     const VN_StandaloneArchive = {
         _pendingChoices: null,  // [Choice|] 帶入的選項陣列
         _choiceCallback: null,  // 選項選定後的回調
@@ -47,7 +104,7 @@
             overlay.querySelector('#ue-btn-close').onclick = () => this.hide();
             overlay.querySelector('#ue-btn-refresh').onclick = () => this._renderContent(overlay);
             this._pxbDress(overlay);
-            this._picsPlace(overlay);
+            this.placeChapterPics(overlay);
             void overlay.offsetWidth;
             overlay.classList.add('show');
             this._renderContent(overlay);
@@ -66,8 +123,8 @@
             if (w && P.keepNet) P.keepNet(w);
         },
         // 這一章的劇情插畫：兩張照片（VN_Core.chapterPics：這章劇本裡、相簿有圖的第一張和最後一張）。沒有就整塊不放、不留空框；
-        //   圖載不到那張自己拿掉。電腦寬＝內容右邊一欄，窄＝分頁底下一條（css/vn_styles.css「資料中心的照片」）。另一份資料中心有同一支
-        async _picsPlace(overlay) {
+        //   圖載不到那張自己拿掉。網頁版與酒館的 html_extractor.js 共用這個入口。
+        async placeChapterPics(overlay) {
             const w = overlay && overlay.querySelector('#ue-root-wrapper');
             if (!w) return;
             const old = w.querySelector(':scope > .ue-pics');
@@ -79,11 +136,15 @@
             if (!pics.length || !w.isConnected || w.querySelector(':scope > .ue-pics')) return;
             const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             const cap = pics.length > 1 ? ['開頭', '最後'] : ['這一章'];
-            const box = document.createElement('div');
+            const box = overlay.ownerDocument.createElement('div');
             box.className = 'ue-pics';
             box.innerHTML = '<div class="ue-pics-h"><b>本章插畫</b><i>SCENES</i></div><div class="ue-pics-ps">'
                 + pics.map((p, i) => '<figure class="ue-pics-p"><div class="ue-pics-img"><img alt="" draggable="false" src="' + esc(p.url) + '"></div><figcaption>' + cap[i] + '</figcaption></figure>').join('')
                 + '</div>';
+            box.addEventListener('click', e => {
+                const card = e.target.closest('.ue-pics-p');
+                if (card) focusChapterPic(overlay, card);
+            });
             box.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
                 const f = im.closest('.ue-pics-p');
                 if (f) f.remove();

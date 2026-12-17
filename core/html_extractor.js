@@ -141,7 +141,7 @@
             }
 
             this._pxbDress(overlay);
-            this._picsPlace(overlay);
+            (win.VN_StandaloneArchive || window.VN_StandaloneArchive)?.placeChapterPics(overlay);
             void overlay.offsetWidth;
             overlay.classList.add('show');
             this.isVisible = true;
@@ -499,34 +499,6 @@
             if (t) t.innerHTML = P.title('資料中心', 'Aurealis Core');
             if (w && !w.querySelector(':scope > .ue-foot')) w.insertAdjacentHTML('beforeend', '<div class="pxb-foot ue-foot" aria-hidden="true"><span class="plus">+</span><b>AUREALIS CORE</b><span class="on">ONLINE</span><span class="ue-foot-mid"></span><span class="plus">+</span></div>');
             if (w && P.keepNet) P.keepNet(w);
-        },
-        // 這一章的劇情插畫：兩張照片（VN_Core.chapterPics：這章劇本裡、相簿有圖的第一張和最後一張）。沒有就整塊不放、不留空框；
-        //   圖載不到那張自己拿掉。電腦寬＝內容右邊一欄，窄＝分頁底下一條（css/vn_styles.css「資料中心的照片」）。另一份資料中心有同一支
-        async _picsPlace(overlay) {
-            const w = overlay && overlay.querySelector('#ue-root-wrapper');
-            if (!w) return;
-            const old = w.querySelector(':scope > .ue-pics');
-            if (old) old.remove();
-            w.classList.remove('ue-has-pics');
-            const V = (window.parent || window).VN_Core || window.VN_Core;
-            let pics = [];
-            try { pics = (V && V.chapterPics) ? await V.chapterPics() : []; } catch (e) {}
-            if (!pics.length || !w.isConnected || w.querySelector(':scope > .ue-pics')) return;
-            const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            const cap = pics.length > 1 ? ['開頭', '最後'] : ['這一章'];
-            const box = document.createElement('div');
-            box.className = 'ue-pics';
-            box.innerHTML = '<div class="ue-pics-h"><b>本章插畫</b><i>SCENES</i></div><div class="ue-pics-ps">'
-                + pics.map((p, i) => '<figure class="ue-pics-p"><div class="ue-pics-img"><img alt="" draggable="false" src="' + esc(p.url) + '"></div><figcaption>' + cap[i] + '</figcaption></figure>').join('')
-                + '</div>';
-            box.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
-                const f = im.closest('.ue-pics-p');
-                if (f) f.remove();
-                if (!box.querySelector('.ue-pics-p')) { box.remove(); w.classList.remove('ue-has-pics'); }
-            }, { once: true }));
-            const tabBar = w.querySelector('#ue-tab-bar');
-            if (tabBar) tabBar.after(box); else w.prepend(box);
-            w.classList.add('ue-has-pics');
         },
         _pxbMid(overlay, name, pane) {
             const m = overlay && overlay.querySelector('.ue-foot-mid');
