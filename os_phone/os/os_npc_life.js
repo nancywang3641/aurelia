@@ -55,6 +55,7 @@
     // ── 六個需求（0～100，越高越急）：up＝醒著每分鐘漲多少；asleep＝睡著時漲的倍率 ──
     //   跟模擬市民 4 的六格對得上：飢餓＝hunger、精力＝sleepy、膀胱＝bladder、衛生＝dirty、娛樂＝bored、社交＝social
     const NEEDS = {
+        thirst:  { name: '渴', up: 100 / 300, asleep: .1 },
         hunger:  { name: '餓',       up: 100 / 420,  asleep: 0.4 },   // 7 小時沒吃到頂
         sleepy:  { name: '睏',       up: 100 / 960,  asleep: 0 },     // 醒 16 小時到頂
         bladder: { name: '想上廁所', up: 100 / 300,  asleep: 0.3 },
@@ -312,7 +313,7 @@
     function newLife(c, now) {
         const hs = _hs(c, now);
         return {
-            hunger: 50, bladder: 30, bored: 30, social: 30,
+            hunger: 50, thirst: 20, bladder: 30, bored: 30, social: 30,
             // 第一次看到他：照時間猜一個說得通的睏度（半夜＝11 點睡下、睡到一半；清晨＝剛起床）
             sleepy: hs >= 18 ? clamp(Math.round(100 - (hs - 18) * 60 * CFG.rest), 0, 100) : hs >= 1 ? clamp(Math.round((hs - 1) * 100 / 17), 0, 100) : 5,
             dirty: hs >= 14 ? 60 : 40,
@@ -341,9 +342,10 @@
             if (d >= 1) { L.tire -= d; _brain().bump(c, { sta: -d }); }
         }
         for (const k of Object.keys(NEEDS)) {
+            if (k === 'thirst' && !PACK_ACTS.drinkWater) continue;
             const d = NEEDS[k];
             L[k] = clamp(L[k] + d.up * (pn[k] || 1) * _mbtiNeed(c, k) * (asleep ? d.asleep : 1) * min, 0, 100);
-            if (L[k] >= 95 && !asleep && !away) maxed++;
+            if (L[k] >= 95 && !asleep && !away && k !== 'thirst') maxed++;
         }
         if (maxed) {
             L.grump = (L.grump || 0) + maxed * CFG.grump * min / 60;
@@ -352,10 +354,10 @@
         }
     }
 
-    function _furn(room, want, busy) {
+    function _furn(room, want, busy, kind) {
         const list = (room && room.furniture) || [];
         const types = Array.isArray(want) ? want : [want];
-        for (const f of list) if (f && types.includes(f.type) && !(busy && busy[f.id])) return f;
+        for (const f of list) if (f && types.includes(f.type) && (!f.kitchen || f.kitchen.includes(kind)) && !(busy && busy[f.id])) return f;
         return null;
     }
     // ── 家具能做什麼照小人專案的家具目錄（os_room_acts.js 的 CAT：每件家具的 acts／act）
@@ -374,7 +376,7 @@
     function _has(room, type) { return ((room && room.furniture) || []).some(f => f && f.type === type); }
     // 這個需求在這個房間、這個畫面解決得了嗎
     function _fixable(need, room, can) {
-        return _fixActs(need).some(id => { const a = _act(id), w = _want(a, room); return (!a.kind || can.includes(a.kind)) && (!w || !!_furn(room, w)); });
+        return _fixActs(need).some(id => { const a = _act(id), w = _want(a, room); return (!a.kind || can.includes(a.kind)) && (!w || !!_furn(room, w, null, a.kind)); });
     }
 
     // ── 🧹 房間的亂（12-13，點子.md C-1）：亂不做成每個人身上的需求條（不然懶鬼也天天掃地），是房間自己的狀態 room.mess：
@@ -383,9 +385,9 @@
     //   誰會去收：TIDY_PK（完美主義、勤奮、老實高，懶鬼 0.1＝垃圾滿出來照樣躺）×MBTI J 1.3／P 0.85 ×值日（輪到的 3、其他人 0.35）。
     const MESS = { dustPerHour: 1.0, dustPerPerson: 0.8, trashMax: 6, dishMax: 8, mopEvery: 2880 };   // mopEvery：幾分鐘沒拖地就想拖（有掃地時髒度到不了拖地門檻，拖地改成照天數）
     const TIDY_PK = { perfect: 2.5, diligent: 2, honest: 1.6, timid: 1.1, quirky: 1, chatty: 0.9, showoff: 0.8, nightowl: 0.7, foodie: 0.6, lazy: 0.1 };
-    const MESS_MAKE = { eat: { plates: 1 }, cookMeal: { plates: 1, dishes: 1 }, cookMealLazy: { plates: 1, dishes: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewDrink: { dishes: 0.5 } };
-    const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0 }, washDishes: { plates: 0, dishes: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0, sinceMop: 0 } };
-    function newMess() { return { plates: 0, dishes: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
+    const MESS_MAKE = { eat: { plates: 1 }, cookMealLazy: { dishes: 1, cups: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewLazy: { cups: 1 } };
+    const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0, cups: 0, cupTable: 0 }, washDishes: { plates: 0, dishes: 0, cups: 0, cupTable: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0, sinceMop: 0 } };
+    function newMess() { return { plates: 0, dishes: 0, cups: 0, cupTable: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
     function messTick(m, min, n) {
         if (!m || !(min > 0)) return m;
         m.dust = Math.min(100, (+m.dust || 0) + min / 60 * (MESS.dustPerHour + MESS.dustPerPerson * Math.max(0, n || 0)));
@@ -399,6 +401,7 @@
         if (mk) {
             if (mk.plates) m.plates = Math.min(MESS.dishMax, (+m.plates || 0) + mk.plates);
             if (mk.dishes) m.dishes = Math.min(MESS.dishMax, (+m.dishes || 0) + mk.dishes);
+            if (mk.cups) m.cups = Math.min(MESS.dishMax, (+m.cups || 0) + mk.cups);
             if (mk.trash) m.trash = Math.min(MESS.trashMax, (+m.trash || 0) + mk.trash);
             if (who) m.by = String(who);
             return 'made';
@@ -460,7 +463,7 @@
             case 'phoneSit': return L.bored < 30 ? null : { m: urge(L.bored) * 0.7, why: '坐著滑一下手機' };   // 小事：比看書、看電視少挑一點
             case 'dress': return L.up.dress ? { m: 5, why: '起床換衣服' } : null;
             case 'idle': return { m: 1, why: '沒什麼事' };
-            case 'tidyDishes': { const ms = room && room.mess, k = ms ? (+ms.plates || 0) + (+ms.dishes || 0) : 0; return k >= 1 ? { m: k * 1.5 * _tidy(c, room), why: '碗盤堆著了' } : null; }
+            case 'tidyDishes': { const ms = room && room.mess, k = ms ? (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0) : 0; return k >= 1 ? { m: k * 1.5 * _tidy(c, room), why: '碗盤堆著了' } : null; }
             case 'trashOut': { const k = room && room.mess ? +room.mess.trash || 0 : 0; return k >= 2 ? { m: k * 1.5 * _tidy(c, room), why: '垃圾桶滿了' } : null; }
             case 'sweepFloor': { const d = room && room.mess ? +room.mess.dust || 0 : 0; return d >= 40 ? { m: (d - 30) / 12 * _tidy(c, room), why: '地上好髒' } : null; }
             case 'mopFloor': { const ms = room && room.mess, d = ms ? +ms.dust || 0 : 0; if (d >= 70) return { m: (d - 60) / 12 * _tidy(c, room), why: '地板黏黏的' }; return ms && (+ms.sinceMop || 0) >= MESS.mopEvery && d >= 15 ? { m: 1.2 * _tidy(c, room), why: '好幾天沒拖地了' } : null; }
@@ -501,7 +504,7 @@
             if (a.kind && !can.includes(a.kind)) continue;
             let f = null;
             const want = _want(a, room);
-            if (want) { f = _furn(room, want, opts.busy); if (!f && !a.furnOptional) continue; }
+            if (want) { f = _furn(room, want, opts.busy, a.kind); if (!f && !a.furnOptional) continue; }
             const r = _mul(id, c, t, room, can);
             if (!r || !(r.m > 0)) continue;
             const pl = _pl(c.pk, id) * _mbtiAct(c, id, a);

@@ -1577,6 +1577,20 @@
     }
     function _presetGo(pv, p, hit, q) {
         const H = pv.H, D = pv.R.dims;
+        if (hit && hit.kind === 'kitchen') {
+            const root = _STAGE()._S.root;
+            if (root.querySelector('.llr-sheet')) return;
+            const sheet=d.createElement('div'), card=d.createElement('div'), row=d.createElement('div');
+            sheet.className='llr-sheet'; card.className='llr-card'; row.className='llr-floors';
+            H.kitchenActs(hit.it).forEach(([kind,label])=>{
+                const b=_btn(kind==='washDish'?'fa-solid fa-soap':kind.startsWith('chop')?'fa-solid fa-utensils':'fa-solid fa-mug-saucer',label);
+                b.onclick=()=>{ sheet.remove(); H.doAct(p,hit.it,kind); };
+                row.appendChild(b);
+            });
+            const close=_btn('fa-solid fa-xmark','關上');
+            close.onclick=()=>sheet.remove(); card.append(row,close); sheet.appendChild(card); root.appendChild(sheet);
+            return;
+        }
         if (hit && hit.kind === 'sit') { H.doAct(p, hit.it, 'sit'); return; }
         if (hit && hit.kind === 'exit') { _presetExitNow(pv); return; }
         const pt = H.floorAt(q[0], q[1]);
@@ -1612,7 +1626,7 @@
         let best = null;
         H.state.items.forEach((it) => {
             const cat = H.catOf(it.type), acts = cat ? H.actsOf(cat).map(x => x[0]) : [];
-            const kind = it.type === 'dormExit' ? 'exit' : acts.indexOf('sit') >= 0 ? 'sit' : null;
+            const kind = it.type === 'dormExit' ? 'exit' : acts.indexOf('sit') >= 0 ? 'sit' : (it.type==='kitchenCounter' || it.type==='fridge') && H.kitchenActs(it).length ? 'kitchen' : null;
             const ob = objs[it.id];
             if (!kind || !ob) return;
             let x0, x1, y0, y1;

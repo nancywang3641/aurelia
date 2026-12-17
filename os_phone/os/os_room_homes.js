@@ -1423,7 +1423,7 @@
       { id: 2, type: 'roomDoor', opt: { place: 'back', along: 1.68, to: 'dormPick' } },
       { id: 3, type: 'fridge', opt: { place: 'back', along: 2.44 } },
       // 檯面放得下幾格＝後牆長－兩邊 gap－along；水槽 0.62＋爐子 0.56＝1.18，along 要 ≤ 3.02 爐子才不會被擠掉
-      { id: 4, type: 'kitchenCounter', opt: { place: 'back', along: 3.0, modules: ['sink', 'stove'], upper: false, appliances: true } },
+      { id: 4, type: 'kitchenCounter', opt: { place: 'back', along: 3.0, modules: ['sink', 'stove'], upper: false, appliances: true, kettleShelf: true } },
       // 電視櫃讓開爐子前面站的人（along 0.6 時站爐子前臉貼著電視）；沙發跟著往前，兩件中心對齊
       { id: 5, type: 'sofa', opt: { place: 'leftWall', along: 0.6, colors: { frame: '#b7727b', seat: '#c98690', back: '#b7727b', trim: '#a5636c', pillow: '#efe0cf', leg: WOOD.wood } } },
       { id: 6, type: 'coffeeTable', opt: { at: { x: -1.2, z: 1.1 }, colors: { top: '#c48a5c', leg: WOOD.wood } } },

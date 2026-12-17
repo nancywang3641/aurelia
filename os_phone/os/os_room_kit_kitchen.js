@@ -325,10 +325,12 @@
             var cream = tone('#fbf6ea', -0.38), mint = tone('#cfe3c8', -0.42), glass = '#46505a';
             muOrd.forEach(function (q) {
                 var w = q.u1 - q.u0;
-                if (q.m === 'drawers') {
+                if (q.m === 'drawers' || (q.m === 'sink' && opt.kettleShelf && !mods.includes('drawers'))) {
                     // 電鍋與熱水壺照離鏡頭遠近排（右牆時電鍋在熱水壺前面）
                     var ru = q.u0 + Math.min(0.13, w * 0.3), rv = 0.2, R = small ? 0.085 : 0.1, RH = small ? 0.13 : 0.15;
                     var ku = q.u1 - Math.min(0.11, w * 0.25), kv = 0.2, KR = small ? 0.055 : 0.065, KH = small ? 0.16 : 0.19;
+                    var compact = q.m === 'sink';
+                    if (compact) { ku = q.u0 + 0.19; kv = 0.05; KR = 0.042; KH = 0.13; }
                     kettleAt = { u: ku, v: kv, mid: W / 2 };
                     var drawRice = function () {
                         var s = '';
@@ -357,14 +359,19 @@
                         if (!handleBehind) s += handle;
                         return s;
                     };
-                    [{ d: _camDist(room, F.at(ru, rv, H + RH / 2)), fn: drawRice }, { d: _camDist(room, F.at(ku, kv, H + KH / 2)), fn: drawKettle }]
+                    if (compact) g += drawKettle(); else [{ d: _camDist(room, F.at(ru, rv, H + RH / 2)), fn: drawRice }, { d: _camDist(room, F.at(ku, kv, H + KH / 2)), fn: drawKettle }]
                         .sort(function (a, b) { return b.d - a.d; }).forEach(function (it) { g += it.fn(); });
                     // ☕ 泡咖啡／熱茶沖泡中：熱水壺旁放一個珊瑚暖橘馬克杯＋冒熱氣（平時不畫，維持原基準）
+                    if (compact && opt.mug !== false && !opt.brew && !opt.noMug) g += cyl(room, F, ku - 0.096, kv, 0.029, 0.033, H, H + 0.084, tone('#e89c8a', -0.4));
                     if (opt.brew && opt.brew.mug) {
-                        var mgu = ku - KR * 1.45, mgv = kv + 0.09, mgR = 0.04, mgH = 0.095, bt = opt.brew.t || 0, mugC = tone('#e89c8a', -0.4);
+                        var mgu = ku - (compact ? 0.096 : KR * 1.45), mgv = kv + (compact ? 0 : 0.09), mgR = 0.04, mgH = 0.095, bt = opt.brew.t || 0, mugC = tone('#e89c8a', -0.4);
                         var mg = '<g class="rf-mug-counter">' + cyl(room, F, mgu, mgv, mgR * 0.92, mgR, H, H + mgH, mugC);
-                        mg += cyl(room, F, mgu, mgv, mgR * 0.78, mgR * 0.78, H + mgH - 0.008, H + mgH + 0.002, tone('#7a482c', -0.2));
+                        mg += cyl(room, F, mgu, mgv, mgR * 0.78, mgR * 0.78, H + mgH - 0.008, H + mgH + 0.002, tone(opt.brew.water ? '#87d8ec' : '#7a482c', -0.2));
                         if (opt.brew.pour) {
+                            var lip = S(F.at(ku - KR * 1.2, kv, H + KH * .87)), rim = S(F.at(mgu, mgv, H + mgH));
+                            mg += '<path class="rf-pour" d="M '+lip.join(' ')+' Q '+rim[0]+' '+lip[1]+' '+rim.join(' ')+'" fill="none" stroke="#92def5" stroke-width="2.4"/>';
+                        }
+                        if (opt.brew.pour && !opt.brew.water) {
                             var s0 = S(F.at(mgu, mgv, H + mgH + 0.01));
                             [-4, 4].forEach(function (dx, si) {
                                 var ph = Math.sin(bt * 4 + si * 2) * 2.5;
@@ -545,15 +552,22 @@
             spots.cook = { x: stp[0], z: stp[2], view: place === 'back' ? 'back' : 'side', mirror: place === 'rightWall', hand: ppx >= spx ? 1 : -1, pot: S(F.at(potAt.u, potAt.v, H + 0.11)) };
         }
         var bAt = kettleAt || potAt || { u: W * 0.5, v: L * 0.45, mid: W / 2 };
-        var boff = place === 'back' ? 0.24 : 0.22;
+        var boff = place === 'back' ? (opt.kettleShelf ? .45 : .24) : .22;
         var bstp = place === 'back' ? F.at(Math.min(W - 0.16, bAt.u + boff), L + 0.2, 0) : F.at(bAt.u + (place === 'rightWall' ? -boff : boff), L + 0.18, 0);
         var bpx = S(F.at(bAt.u, bAt.v, H))[0], bspx = S(bstp)[0];
-        spots.brew = { x: bstp[0], z: bstp[2], view: place === 'back' ? 'back' : 'side', mirror: place === 'rightWall', hand: bpx >= bspx ? 1 : -1 };
+        if (kettleAt && opt.mug !== false) spots.brew = { x: bstp[0], z: bstp[2], view: place === 'back' ? 'back' : 'side', mirror: place === 'rightWall', hand: bpx >= bspx ? 1 : -1 };
         if (faucet) {
-            var woff = place === 'back' ? 0.28 : 0.22;
+            if (opt.drain) {
+                var x = faucet.su1 - .055, y = .049;
+                g += '<g class="rf-drainer">';
+                g += cyl(room, F, x, y, .067, .067, H, H+.025, tone('#829b98', -.3));
+                for (var n = 0; n < 3; n++) g += cyl(room, F, x, y, .048, .062, H + .025 + n*.022, H + .045 + n*.022, tone('#e7f3ff', -.28));
+                g += '</g>';
+            }
+            var woff = place === 'back' ? (opt.kettleShelf ? .40 : .28) : 0.22;
             var wstp = place === 'back' ? F.at(Math.max(0.16, Math.min(W - 0.16, faucet.u + woff)), L + 0.2, 0) : F.at(faucet.u + (place === 'rightWall' ? -woff : woff), L + 0.18, 0);
             var wpx = S(F.at(faucet.u, L * 0.45, H))[0], wspx = S(wstp)[0];
-            spots.wash = { x: wstp[0], z: wstp[2], view: place === 'back' ? 'back' : 'side', mirror: place === 'rightWall', hand: wpx >= wspx ? 1 : -1 };
+            spots.wash = { basin: S(F.at(faucet.u,L*.45,H+.04)), x: wstp[0], z: wstp[2], view: place === 'back' ? 'back' : 'side', mirror: place === 'rightWall', hand: wpx >= wspx ? 1 : -1 };
         }
         // 切菜站哪：側牆站砧板「離鏡頭遠」那側（站近鏡頭那側 Q 版大頭會把砧板整個擋掉）、臉朝檯面；後牆站旁邊遠一點，手從頭旁邊伸出去
         var coff = place === 'back' ? 0.36 : 0.22;
@@ -1016,6 +1030,78 @@
         // 坐餐椅：走到椅子前面 → 跳上去（落座壓一下）→ 兩手放桌上、坐著呼吸、開心 → 手收回大腿 → 跳下來 → 走開。
         // 身體用衣櫥本來的坐姿（p.sit，跟「坐下（側面）」同一套）、只是不畫衣櫥自帶的椅子；手放桌上的位置借衣櫥「坐在桌前」那格（tableSpot）。
         //   sit＝坐了多少、hands＝手放桌上多少、land＝落座壓一下那段；人站哪／多高照 actionSeat。
+
+        // 手沿用開冰箱、仰喝、沖泡及刷洗的關鍵格。移動、入座、離座由房間串接。
+        var bottle = ACTIONS.drinkBottle, snack = ACTIONS.eatSnack, brew = ACTIONS.brewDrink;
+        function fridgeKeys(k) {
+            var reach = snack[k].filter(function (v) { return v.t <= .30; });
+            return reach.concat(bottle[k].filter(function (v) { return v.t >= .38 && v.t <= .72; }),
+                reach.slice().reverse().map(function (v) { return Object.assign({}, v, { t: 1 - v.t * .8 }); }));
+        }
+        ACTIONS.fridgeSip = Object.assign({}, bottle, { name: '開冰箱拿瓶喝水', len: 8,
+            mouthOff: [-49,-44], keys: fridgeKeys('keys'), keysBack: fridgeKeys('keysBack'), pour: null,
+            door: [{t:0,v:0},{t:.10,v:0},{t:.22,v:1},{t:.30,v:1},{t:.39,v:0},{t:.72,v:0},{t:.81,v:1},{t:.89,v:1},{t:1,v:0}],
+            move: [{t:0,v:0},{t:.20,v:0},{t:.26,v:1},{t:.38,v:0},{t:.73,v:0},{t:.81,v:1},{t:.88,v:0},{t:1,v:0}],
+            bottleWater: [{t:0,v:.92},{t:.48,v:.92},{t:.72,v:.45},{t:1,v:.45}] });
+        ACTIONS.pourWater = Object.assign({}, brew, { name: '倒水喝', mugHeld: null, cup: [.4,.87], waterCup: true, mouthOff: [15,38] });
+        ACTIONS.fillCup = Object.assign({}, ACTIONS.pourWater, { name: '飲水機接水喝', cup: [.05,.92],keysBack:brew.keysBack.map(function(q){
+            return q.t===.14 || q.t===.36 ? Object.assign({},q,{fists:[{dx:31,dy:-3},{}]}) : q;
+        }) });
+        ACTIONS.takeCoffee = { name: '沖好端起', len: 3.1, view: 'side',
+            keys: brew.keys.slice(0,5).map(function (q) { return Object.assign({},q,{ t:q.t/.42 }); }),
+            keysBack: brew.keysBack.slice(0,3).map(function (q) { return Object.assign({},q,{ t:q.t/.36 }); }),
+            foreBack: [.15,1], cup: [.945,1] };
+        ACTIONS.sipCoffee = { name: '坐著喝咖啡', len: 5, view:'side', cup:[0,1], sit:[{t:0,v:1},{t:1,v:1}],
+            keys: [{t:0,fists:[{dx:-36,dy:-19},{}]}, {t:.34,head:{rot:4},expr:'happy'}, {t:.55,head:{rot:2},expr:'hum'}, {t:.76,head:{rot:5},expr:'happy'}, {t:1,fists:[{dx:-36,dy:-19},{}]}],
+            keysBack: [{t:0,fists:[{dx:38,dy:-34},{}]}, {t:.34,fists:[{dx:54,dy:-74},{}]}, {t:.55,fists:[{dx:44,dy:-40},{}]}, {t:.76,fists:[{dx:54,dy:-74},{}]}, {t:1,fists:[{dx:38,dy:-34},{}]}],
+            toMouth:[{t:0,v:0},{t:.34,v:1},{t:.55,v:.5},{t:.76,v:1},{t:1,v:0}], mouthOff:[27,54] };
+        ACTIONS.dropDish = { name:'放入水槽', len:1.7, view:'side',
+            keys:[{t:0,fists:[{dx:-41,dy:-29},{}]}, {t:.48,body:{rot:-4},head:{rot:-5},fists:[{dx:-69,dy:-10},{}]}, {t:1}],
+            keysBack:[{t:0,fists:[{dx:21,dy:-46},{}]}, {t:.48,fists:[{dx:39,dy:-58},{}]}, {t:1}],foreBack:[0,.65] };
+        ACTIONS.rinseCup = Object.assign({}, ACTIONS.washDishes, {name:'洗杯子',len:4.3,dishHeld:null,cup:[0,.8]});
+        // 工坊的正背共用同一份軌道。正面啜飲時，讓握杯手收向這位角色的嘴。
+        RF.kitchenMotion = function(c,id,view,hand) {
+            var k=RF.installAction(c,id,{hand:hand}), A=ACTIONS[id], M=c.M;
+            if (view==='back' && ['dropDish','washDishes','rinseCup','takeCoffee','pourWater'].includes(id)) {
+                var rear=k+'_atCounter';
+                if (!M.MOTIONS[rear]) M.MOTIONS[rear]=Object.assign({},M.MOTIONS[k],{at:function(t){
+                    var p=M.MOTIONS[k].at(t), u=t/A.len;
+                    var w=Math.min(1,u*8,(1-u)*7), both=id==='washDishes' || id==='rinseCup';
+                    p.fists.forEach(function(f,i){
+                        if (both || i===(hand>0?0:1)) f.y-=w*(id==='dropDish'?80:62);
+                    });
+                    return p;
+                }});
+                return rear;
+            }
+            if (view!=='front' || !A.toMouth) return k;
+            var front=k+'_sipFront';
+            if (!M.MOTIONS[front]) M.MOTIONS[front]=Object.assign({},M.MOTIONS[k],{at:function(t){
+                var p=M.MOTIONS[k].at(t), w=_trk(A,'toMouth',t/A.len), m=M.mouthAt('front',p), f=p.fists[0];
+                f.fore=false;
+                f.x+=(m.x-(id==='fridgeSip'?46:36)-f.x)*w;
+                f.y+=(m.y+(id==='fridgeSip'?-45:24)-f.y)*w;
+                return p;
+            }});
+            return front;
+        };
+        function kitchenCup(water) {
+            return '<g class="rf-kitchen-cup" stroke="#895947" stroke-width="2.5"><path d="M13 -9 Q36 -11 28 6 Q24 12 12 10" fill="none" stroke-width="5"/><rect x="-19" y="-18" width="38" height="37" rx="8" fill="#ed9984"/><path d="M-17 2h34" stroke="#fff1d7" stroke-width="7"/><ellipse cy="-15" rx="17" ry="5" fill="'+(water?'#96deed':'#73442c')+'"/></g>';
+        }
+        RF.addDecorator(function(c,id,t,svg,view,extra) {
+            var A = ACTIONS[id], u = A ? t/A.len : 0, dish = id === 'dropDish' && u <= .5;
+            var scrub = id === 'washDishes' && view !== 'side' && _inR(A.dishHeld,u);
+            if (scrub) dish=true;
+            if (!dish && id !== 'seatCup' && !(A && _inR(A.cup,u))) return svg;
+            var fa = _fistAt(svg,view,(extra || {}).hand || 1); if (!fa) return svg;
+            var prop = dish ? '<ellipse cx="-26" cy="-9" rx="41" ry="12" fill="#fffbf0" stroke="#9a9388" stroke-width="3"/><ellipse cx="-26" cy="-9" rx="28" ry="7" fill="#dbe5ed"/>' :
+                '<g transform="translate('+(view==='front'?34:-34)+' -7)'+(view==='front'?' scale(-1 1)':'')+'">'+kitchenCup(A && A.waterCup)+'</g>';
+            if (view==='side' && A && A.cup && A.toMouth) prop='<g transform="translate(0 '+_f(-14*_trk(A,'toMouth',u))+')">'+prop+'</g>';
+            if (scrub) prop += '<g fill="#e0f6ff" stroke="#65add6" stroke-width="2"><circle cx="-44" cy="-26" r="9"/><circle cx="-30" cy="-33" r="6"/></g>';
+            if (id === 'fillCup' && u > .14 && u < .36) prop += '<path d="M'+(view==='front'?34:-34)+' -60v36" stroke="#94def9" stroke-width="5" stroke-linecap="round"/>';
+            return svg.slice(0,fa.at)+'<g class="rf-kitchen-hand" transform="translate('+fa.x+' '+fa.y+')'+fa.flip+'">'+prop+'</g>'+svg.slice(fa.at);
+        });
+
         ACTIONS.sitChair = { name: '坐餐椅', len: 7.0, view: 'side', keys: [
             { t: 0 },
             { t: .3 },
@@ -1137,7 +1223,7 @@
         }
         return [idx, k];
     }
-    function _dishOnTray(grp) {
+    function _dishOnTray(grp, id) {
         var m = /\sd="([^"]+)"/.exec(grp); if (!m) return '';
         var n = (m[1].match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).map(Number), xs = [], ys = [];
         for (var i = 0; i + 1 < n.length; i += 2) { xs.push(n[i]); ys.push(n[i + 1]); }
@@ -1147,15 +1233,17 @@
         g += '<ellipse cx="' + _f(cx) + '" cy="' + _f(cy + ry * 0.35) + '" rx="' + _f(rx) + '" ry="' + _f(ry) + '" fill="#d9d2c4"/>';
         g += '<ellipse cx="' + _f(cx) + '" cy="' + _f(cy) + '" rx="' + _f(rx) + '" ry="' + _f(ry) + '" fill="#fbf8f1" stroke="#b9a98f" stroke-width="2"/>';
         g += '<ellipse cx="' + _f(cx) + '" cy="' + _f(cy) + '" rx="' + _f(rx * 0.7) + '" ry="' + _f(ry * 0.62) + '" fill="none" stroke="#7cb4e0" stroke-width="1.6" opacity="0.8"/>';
+        if (id === 'carryEmpty') return g + '</g>';
+        if (id === 'carryCup') return g + '<g transform="translate(' + cx + ' ' + (cy - 17) + ')">' + kitchenCup(false) + '</g></g>';
         g += '<path d="M ' + _f(cx - rx * 0.6) + ' ' + _f(cy) + ' Q ' + _f(cx - rx * 0.5) + ' ' + _f(cy - ry * 2.2) + ' ' + _f(cx) + ' ' + _f(cy - ry * 2.3) + ' Q ' + _f(cx + rx * 0.5) + ' ' + _f(cy - ry * 2.2) + ' ' + _f(cx + rx * 0.6) + ' ' + _f(cy) + ' Q ' + _f(cx) + ' ' + _f(cy + ry * 0.55) + ' ' + _f(cx - rx * 0.6) + ' ' + _f(cy) + ' Z" fill="#e9a04c" stroke="#b7742f" stroke-width="1.6"/>';
         [[-0.32, -0.9], [0.05, -1.55], [0.34, -0.8], [-0.08, -0.45], [0.2, -1.2]].forEach(function (q) { g += _slice(cx + q[0] * rx, cy + q[1] * ry, Math.max(4, rx * 0.15)); });
         [[-0.18, -1.3], [0.3, -0.35], [-0.42, -0.4]].forEach(function (q) { g += '<circle cx="' + _f(cx + q[0] * rx) + '" cy="' + _f(cy + q[1] * ry) + '" r="' + _f(Math.max(1.6, rx * 0.05)) + '" fill="#6fb35a"/>'; });
         return g + '</g>';
     }
     RF.addDecorator(function (c, id, t, svg, view, extra) {
-        if (id === 'carryPlate') {
+        if (id === 'carryPlate' || id === 'carryEmpty' || id === 'carryCup') {
             var r = _gAttr(svg, 'data-prop="cup-saucer-'); if (!r) return svg;
-            return svg.slice(0, r[0]) + _dishOnTray(svg.slice(r[0], r[1])) + svg.slice(r[1]);
+            return svg.slice(0, r[0]) + _dishOnTray(svg.slice(r[0], r[1]), id) + svg.slice(r[1]);
         }
         if (id === 'eatMeal') {
             var q = _gAttr(svg, 'data-prop="eat-prop-fork-cake-'); if (!q) return svg;
@@ -1207,7 +1295,9 @@
         return s + '</g>';
     }
     RF.addDecorator(function (c, id, t, svg, view, extra) {
-        if (id !== 'drinkBottle' || (view !== 'side' && view !== 'back')) return svg;
+        if (id !== 'drinkBottle' && id !== 'fridgeSip') return svg;
+        if (id === 'drinkBottle' && view !== 'side' && view !== 'back') return svg;
+        if (id === 'fridgeSip' && (t < .24 * ACTIONS[id].len || t > .88 * ACTIONS[id].len)) return svg;
         var A = ACTIONS[id], u = Math.max(0, Math.min(0.9999, t / A.len)), hd = (extra || {}).hand || 1;
         // 背面跟拿刀同一隻（_fistAt 慣例：hand>0＝fist-right）；那隻畫在頭後面，瓶口那頭被頭擋住、看得到翹起來的瓶底
         var nm = view === 'back' && hd > 0 ? 'fist-right' : 'fist-left', at = svg.lastIndexOf('<g data-mochi="' + nm + '"');

@@ -64,7 +64,7 @@
         if (!L || L.packs().some(p => p.id === 'raw_cat')) return;
         const READ = { cat: 'R', base: 6, dur: 40, fx: { bored: -60 }, card: { mood: 3 }, fixes: 'bored' };   // （看書 read）
         const off = [[WORK[1], WORK[0], 1]];   // 下班時間
-        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'showerBlow', 'showerLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
+        L.addPack({ id: 'raw_cat', name: '素顏企劃房間（隔壁家具目錄的動作）', kinds: ['nap', 'bench', 'benchPhone', 'snack', 'chop', 'chopLap', 'toiletLazy', 'face', 'showerBlow', 'showerLazy', 'waterCup', 'bottleSip', 'dispenser', 'brewLazy', 'brew', 'washDish', 'tv', 'bedPhone', 'write', 'phone'], acts: {
             // 1 沙發小睡：睏；只在下班時間或午休 12～13 點（躺一下 nap）
             napSofa: { name: '沙發小睡', furn: 'sofa', kind: 'nap', cat: 'R', base: 4, dur: 40, asleep: true, fx: { sleepy: -30 }, card: { sta: 8 }, fixes: 'sleepy',
                 when: { need: 'sleepy', min: 25, hours: off.concat([[12, 13, 1]]), other: 0 } },
@@ -83,12 +83,19 @@
             cookMealLazy: { name: '做菜端去沙發吃', furn: 'kitchenCounter', kind: 'chopLap', base: 3, dur: 45, fx: { dirty: 2, bored: -25, hunger: -90 }, card: { sta: -3, mood: 1 }, fixes: 'hunger',
                 pers: { lazy: 4, nightowl: 2, foodie: 1.5, chatty: 1.2, honest: 0.4, timid: 0.6, diligent: 0.2, perfect: 0.1 },
                 when: { need: 'hunger', min: 50, hours: [[7, 9, 2], [12, 13, 2], [18, 21, 2], [23, 5, 0.2]], other: 0.5 } },
+            drinkWater: { name:'倒水喝', furn:'kitchenCounter', kind:'waterCup', base:9, dur:7, fx:{thirst:-90},
+                pers:{perfect:2,diligent:1.6,lazy:.5,nightowl:.7}, when:{need:'thirst',min:45} },
+            fillWater: { name:'飲水機接水喝', furn:['office:office1:water','office:office2:water'], kind:'dispenser', base:9, dur:7, fx:{thirst:-90}, when:{need:'thirst',min:45} },
+            drinkFridge: { name:'拿瓶子喝水', furn:'fridge', kind:'bottleSip', base:3, dur:8, fx:{thirst:-90},
+                pers:{lazy:5,nightowl:3,diligent:.25,perfect:.1}, when:{need:'thirst',min:45} },
+            brewLazy: { name:'喝咖啡留杯子', furn:'kitchenCounter', kind:'brewLazy', base:2, dur:16, fx:{sleepy:-15,thirst:-20},
+                pers:{lazy:5,nightowl:3,diligent:.25,perfect:.1}, when:{need:'sleepy',min:30,hours:[[7,WORK[1],1]],other:0} },
             // 5 泡咖啡：睏，只在早上和上班時間（7～19 點）（開冰箱找吃的 snack 的分量）
-            brewDrink: { name: '泡咖啡', furn: 'kitchenCounter', kind: 'brew', base: 5, dur: 5, fx: { sleepy: -15 },
+            brewDrink: { name: '泡咖啡', furn: 'kitchenCounter', kind: 'brew', base: 5, dur: 22, fx: { sleepy: -15, thirst: -20 }, pers:{perfect:2,diligent:1.6},
                 when: { need: 'sleepy', min: 30, hours: [[7, WORK[1], 1]], other: 0 } },
             // 6 洗碗：同一個人吃完飯接著做（家事 W，J 型照 MBTI 現成的 W 加乘）（洗手 wash 的基本分、開冰箱的時間）
             washDishes: { name: '洗碗收拾', furn: 'kitchenCounter', kind: 'washDish', cat: 'W', base: 3, dur: 5,
-                when: { after: ['eat', 'cookMeal'] } },
+                when: { after: ['eat'] } },
             // 7 看電視：無聊；家具照 CAT＝要有電視櫃（看書 read）
             tv: Object.assign({ name: '看電視', furn: 'tvStand', kind: 'tv', when: { need: 'bored', min: 30 } }, READ),
             // 8 床上滑手機：無聊，只在睡前一小時（NpcLife 21 點後睡）或放假在宿舍（上班時間還在宿舍＝那天休息、請假）（看書 read）
@@ -116,7 +123,7 @@
             showerLazy: { name: '淋浴完頭髮濕著就走', furn: ['showerStall', 'bathtub'], kind: 'showerLazy', cat: 'W', base: 2.5, dur: 10, fx: { dirty: -100 }, fixes: 'dirty',
                 pers: { lazy: 4, nightowl: 2, quirky: 1.5, showoff: 0.3, diligent: 0.2, perfect: 0.05 },
                 when: { need: 'dirty', min: 55 } },
-        }, mbti: { P: { cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5, showerLazy: 2.5 }, J: { cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3, showerLazy: 0.3, showerBlow: 1.3 } } });
+        }, mbti: { P: { drinkFridge:2.5, brewLazy:2.5, cookMealLazy: 2.5, toiletLazy: 2.5, washFace: 0.5, showerLazy: 2.5 }, J: { drinkWater:1.5, drinkFridge:.3, brewLazy:.3, brewDrink:1.5, cookMealLazy: 0.3, toiletLazy: 0.3, washFace: 1.3, showerLazy: 0.3, showerBlow: 1.3 } } });
     }
     const hourOf = (min) => (((min % 1440) + 1440) % 1440) / 60;
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
@@ -322,7 +329,7 @@
                 if (/^office/.test(key)) items = W().OS_ROOM_ACTS.home({ chars: {}, now: () => performance.now() / 1000, office: +key.slice(6) }).state.items;
                 else { const sp = W().DORM_HOME && W().DORM_HOME.special[key]; items = sp ? sp.def() : []; }
             } catch (e) { console.warn('[RAW 房間] 拿不到家具', key, e); }
-            return (ROOM_ITEMS[key] = items.map(i => ({ id: i.id, type: i.type })));
+            return (ROOM_ITEMS[key] = items.map(i => ({ id: i.id, type: i.type, opt:i.opt })));
         }
         // 住哪間：照隔壁 DORM_HOME 的住宿名單（st.dorm.residents＝全團照順序，PER_ROOM 人一間，最多 MAX_ROOMS 間）
         const bedroomOf = (i) => { const DH = W().DORM_HOME || {}; return 'dormRoom' + Math.min(DH.MAX_ROOMS || 5, Math.floor(i / (DH.PER_ROOM || 2)) + 1); };
@@ -359,7 +366,27 @@
         }
         function roomFor(keys) {
             const furniture = [], ck = keys.join(',');
-            keys.forEach(k => itemsOf(k).forEach(it => furniture.push({ id: k + '|' + it.id, type: it.type })));
+            keys.forEach(k => {
+                const items=itemsOf(k);
+                items.forEach(it=>{
+                    const f={id:k+'|'+it.id,type:it.type};
+                    if (it.type==='kitchenCounter') {
+                        if (k===viewKey) f.kitchen=H.kitchenActs(it).map(x=>x[0]);
+                        else {
+                            const opt=it.opt || {}, mods=opt.modules || ['sink','stove','drawers'];
+                            const seat=items.some(i=>i.type==='diningChair'||i.type==='sofa');
+                            f.kitchen=mods.includes('sink') ? ['washDish'] : [];
+                            if (seat && mods.includes('sink') && mods.includes('stove')) f.kitchen.push('chop','chopLap');
+                            if (opt.appliances!==false && opt.mug!==false && (mods.includes('drawers') || opt.kettleShelf)) {
+                                f.kitchen.push('waterCup');
+                                if (seat) f.kitchen.push('brewLazy');
+                                if (seat && mods.includes('sink')) f.kitchen.push('brew');
+                            }
+                        }
+                    }
+                    furniture.push(f);
+                });
+            });
             const L = NL();
             if (!CATMAP[ck] && L && L.fromCat) { const cat = []; keys.forEach(k => cat.push(...catOf(k))); CATMAP[ck] = L.fromCat(cat); }
             return CATMAP[ck] ? { furniture, cat: CATMAP[ck] } : { furniture };
@@ -368,6 +395,7 @@
             const L = NL();
             if (!L || !H) return;
             catPack();
+            if (viewKey==='dormCommon') { H.state.rawKitchen=true; H.state.kitchenMess=messOf('dorm'); }
             const S = lifeState(), min = Math.floor(S.min), busy = {};
             let moved = false;
             // 地上照時間和人數變髒（一個家一份）
@@ -390,11 +418,11 @@
             //   一張空餐椅都沒有就不開始做（下面把檯面記成有人在用），等有人起來
             const holdSeat = (m, fid) => {
                 const k = String(fid).split('|')[0], q = k === viewKey && H.state.people.find(z => z.who === m.id);
-                const at = q && (q.act && q.act.kind === 'eat' ? q.act.fid : q.walk && q.walk.then && q.walk.then.kind === 'eat' ? q.walk.then.fid : null);
+                const at = q && (q.act && ['eat','coffeeSeat','mealUp'].includes(q.act.kind) ? q.act.fid : q.walk && q.walk.then && ['eat','coffeeSeat','mealUp'].includes(q.walk.then.kind) ? q.walk.then.fid : null);
                 const ch = at != null ? { id: at } : itemsOf(k).find(it => it.type === 'diningChair' && !busy[k + '|' + it.id]);
                 if (ch) busy[k + '|' + ch.id] = (busy[k + '|' + ch.id] || 0) + 1;
             };
-            members.forEach(m => { const cc = cardOf(m).life && cardOf(m).life.cur; if (cc && cc.id === 'cookMeal' && cc.fid != null) holdSeat(m, cc.fid); });
+            members.forEach(m => { const cc = cardOf(m).life && cardOf(m).life.cur; if (cc && ['cookMeal','brewDrink','brewLazy'].includes(cc.id) && cc.fid != null) holdSeat(m, cc.fid); });
             members.forEach((m, i) => {
                 const c = cardOf(m), keys = placesFor(m, i, min);
                 arrived(m, c, S.min);
@@ -406,15 +434,16 @@
                 let can = canOf(room, min);
                 if (!cooking && !room.furniture.some(f => f.type === 'diningChair' && !b[f.id])) {   // 沒空餐椅：好好吃的那串先不做；有沙發的話習慣差的照樣端去沙發吃，沒沙發＝檯面當作有人在用（等，不是房間沒得吃、出門）
                     if (can.includes('chopLap') && room.furniture.some(f => f.type === 'sofa')) can = can.filter(k => k !== 'chop');
-                    else room.furniture.forEach(f => { if (f.type === 'kitchenCounter') b[f.id] = (b[f.id] || 0) + 1; });
+                    else can = can.filter(k => k !== 'chop' && k !== 'chopLap');
                 }
+                if (!room.furniture.some(f => (f.type==='sofa' || f.type==='diningChair') && !b[f.id])) can=can.filter(k=>k!=='brew' && k!=='brewLazy');
                 if (hm) { room.mess = messOf(hm); if (dm) room.duty = cardOf(dm).who; }
                 try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid !== mine) {   // 換了一件：舊的那件少一個人、新的那件多一個
                     if (mine != null && !(--busy[mine] > 0)) delete busy[mine];
                     if (cur.fid != null) busy[cur.fid] = (busy[cur.fid] || 0) + 1;
-                    if (cur.id === 'cookMeal' && cur.fid != null) holdSeat(m, cur.fid);
+                    if (['cookMeal','brewDrink','brewLazy'].includes(cur.id) && cur.fid != null) holdSeat(m, cur.fid);
                 }
                 tidyStep(m, c, cur, keys);
                 const prev = S.loc[m.id];
@@ -435,6 +464,11 @@
             if (pv && pv.key === key) return;
             S.prev[m.id] = { key, id: cur.id, home: homeOf(keys[0]) };
             if (!L.messAfter) return;
+            if (pv && pv.home && (pv.id==='brewLazy' || pv.id==='cookMealLazy')) {
+                const q=H.state.people.find(z=>z.who===m.id), target=q && q.kitchenResult && q.kitchenResult.table;
+                const table=itemsOf('dormCommon').find(i=>i.type==='diningTable');
+                messOf(pv.home).cupTable=target || (table && table.id);
+            }
             if (pv && pv.home && L.messAfter(messOf(pv.home), pv.id, m.id) === 'clean') c.mood = Math.min(100, (+c.mood || 0) + 2);
             const ms = messOf(homeOf(keys[0]));
             if (!CLEAN.has(cur.id) || !ms || !ms.by || ms.by === m.id) return;
@@ -470,14 +504,14 @@
             const dayKey = (DAY ? DAY.key : 'd' + Math.floor(min / 1440)) + '|' + dm.id;
             S.nagged = S.nagged || {};
             if (S.nagged[dayKey]) return;
-            const dirty = (+ms.plates || 0) + (+ms.dishes || 0) >= 3 || (+ms.trash || 0) >= 3 || (+ms.dust || 0) >= 70;
+            const dirty = (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0) >= 3 || (+ms.trash || 0) >= 3 || (+ms.dust || 0) >= 70;
             if (!dirty || !hourOf(min) || hourOf(min) < 8) return;
             const cd = cardOf(dm), cur = cd.life && cd.life.cur;
             if (cur && CLEAN.has(cur.id)) return;
             const pick = members.filter(x => x.id !== dm.id && homeOf(S.loc[x.id]) === 'dorm' && cardOf(x).pk !== 'lazy').sort((x, y) => L.tidyOf(cardOf(y), {}) - L.tidyOf(cardOf(x), {}))[0];
             if (!pick) return;
             S.nagged = { [dayKey]: true };   // 只留今天那筆
-            nag(pick, dm, 2, (+ms.trash || 0) >= 3 && (+ms.plates || 0) + (+ms.dishes || 0) < 3 ? 'trash' : 'plates');
+            nag(pick, dm, 2, (+ms.trash || 0) >= 3 && (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0) < 3 ? 'trash' : 'plates');
         }
         // 畫面上：這位要不要在這間、在的話照這件事做
         //   切過來看（這個畫面第一次看到他，或他本來就在這間）：他早就在做了＝直接擺在動作中（doAct 帶 since：不走路、開場那段算演完、串好的下一段接到現在那段），頭上那句用做事中的（phase ''）；
@@ -528,9 +562,15 @@
         const WALK_KINDS = new Set(['doorIn', 'doorOut']), WALK_MAX = 20;
         function arrived(m, c, now) {
             const cur = c.life && c.life.cur;
-            if (!cur || cur.arr || cur.fid == null || !cur.kind || !H) return;
+            if (!cur || cur.fid == null || !cur.kind || !H) return;
             const p = H.state.people.find(q => q.who === m.id);
             if (!p || p._leaving) return;
+            // 跨家具收尾時，保留原本的檯面直到放下道具。離開畫面的模擬仍用預排時間。
+            if (['chop','chopLap','brew','brewLazy','waterCup','dispenser','bottleSip','washDish'].includes(cur.kind) && !p._entering) {
+                if (p.kitchenResult) { cur.until=Math.min(cur.until,Math.max(cur.t0+1,Math.floor(now))); return; }
+                if (p.act || p.walk || p.kitchenWait) cur.until=Math.max(cur.until,now+1);
+            }
+            if (cur.arr) return;
             if (cur.dur0 == null) cur.dur0 = cur.until - cur.t0;
             const w = now - cur.t0;
             if (w > WALK_MAX) { cur.arr = true; return; }
@@ -727,7 +767,7 @@
             }
             const kc = items.find(i => i.type === 'kitchenCounter'), kob = kc && objs[kc.id], wsp = kob && kob.spots && (kob.spots.wash || kob.spots.use), nd = Math.min(4, Math.floor(+ms.dishes || 0));
             if (wsp && nd) {
-                const zz = wsp.z + (D.iB > D.iF ? 0.22 : -0.22), q = R.project(wsp.x, 0.43, zz), r = 6 * k;
+                const zz = wsp.z + (D.iB > D.iF ? 0.22 : -0.22), q = wsp.basin || R.project(wsp.x, 0.43, zz), r = 6 * k;
                 let g = '';
                 for (let i = 0; i < nd; i++) { g += '<ellipse cx="' + f(q[0] + (i % 2 ? 2 : -1) * k) + '" cy="' + f(q[1] - i * 3.2 * k) + '" rx="' + f(r) + '" ry="' + f(r * 0.4) + '" fill="' + (i % 2 ? '#f4efe6' : '#dfe8ee') + '" stroke="#8d8070" stroke-width="' + f(0.8 * k) + '"/>'; n++; }
                 out['mess:sink'] = { svg: '<g class="rawr-mess-dishes">' + g + '</g>', depth: (kob.depth || 0) - 0.002, key: 'mess:sink|' + sig };
@@ -756,7 +796,7 @@
             const home = homeOf(viewKey), ms = home && (lifeState().mess || {})[home];
             let html = '';
             if (ms) {
-                const dust = +ms.dust || 0, piles = (+ms.plates || 0) + (+ms.dishes || 0), trash = +ms.trash || 0;
+                const dust = +ms.dust || 0, piles = (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0), trash = +ms.trash || 0;
                 const bad = dust >= 80 || piles >= 5 || trash >= 4, some = bad || dust >= 45 || piles >= 3 || trash >= 3;
                 if (some) {
                     const what = [dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
