@@ -213,7 +213,6 @@
             rootWrapper.appendChild(root);
             this._watchScale(root);
             this._wire(root);
-            this._watchMes0(root);
             console.log('[StoryEntryWizard] ✅ 入場精靈已展開');
         },
 
@@ -280,17 +279,15 @@
             // 幕二:上一步 / 重新規劃(回開場1再回幕一)/ 進入故事
             $('#sew-back').onclick = () => this._screen(root, 'plan');
             $('#sew-replan').onclick = async () => {
-                try { await window.TavernHelper.setChatMessages([{ message_id: 0, swipe_id: 0 }]); } catch (e) { }
-                try { window.StoryExtractor?._scheduleRender?.(300); } catch (e) { }
                 this._screen(root, 'plan');
+                await window.StoryExtractor._switchGreeting(0);
             };
             // 進入故事 = 到「啟程」輸入幕;整條流程不再露出舊閱讀面板
             $('#sew-enter').onclick = () => {
                 this._screen(root, 'embark');
                 setTimeout(() => { try { $('#sew-embark-input').focus({ preventScroll: true }); } catch (e) { } }, 60);   // 換幕還在滑的時候 focus 會把外層捲歪
             };
-            // 退回預覽要重畫：離開預覽那一幕時已經把卡片面板(iframe)拆掉了，不重畫就只剩純文字
-            $('#sew-embark-back').onclick = () => { this._renderPreview(root); this._screen(root, 'preview'); };
+            $('#sew-embark-back').onclick = () => { this._screen(root, 'preview'); this._renderPreview(root); };
             // 啟程:把第一句塞進酒館輸入框直接送出;精靈留著當底。
             // 🚨 不可以在這裡 StoryExtractor.hide():第0樓劇情頁還沒開,hide() 會連整個 VN 面板收掉回主頁;
             //    而 VN 的撰寫幕布掛在劇情頁裡、此刻也看不到 → 統一 loading 由藏書等待室「借校準艙殼」來演
@@ -315,28 +312,10 @@
             $('#sew-swipe-next').onclick = () => this._switch(root, +1);
         },
 
-        // 卡片自帶的「跳轉開場/轉換面板」美化按鈕(QR/腳本)改的是酒館第 0 樓,預覽是拓印不會自己跟上。
-        // 藏書那邊本來就盯著第 0 樓、變動時廣播 SE_MES0_CHANGED → 這裡收到就重畫預覽(只在預覽那幕)。
-        _watchMes0(root) {
-            this._unwatchMes0();
-            this._mes0Handler = () => {
-                if (!root.isConnected) return this._unwatchMes0();
-                if (root.querySelector('#sew-screen-preview')?.classList.contains('sew-hidden')) return;
-                clearTimeout(this._mes0Timer);
-                this._mes0Timer = setTimeout(() => this._renderPreview(root), 420);   // 跟藏書那邊的 400 同拍
-            };
-            document.addEventListener('SE_MES0_CHANGED', this._mes0Handler);
-        },
-        _unwatchMes0() {
-            try { if (this._mes0Handler) document.removeEventListener('SE_MES0_CHANGED', this._mes0Handler); } catch (e) { }
-            this._mes0Handler = null;
-            clearTimeout(this._mes0Timer);
-        },
-
         // 切幕:只有開場預覽那幕走沉浸態(面板殼/標題/徽章全退場,開場白鋪滿舞台——框著看代入不進去)
         _screen(root, name) {
             const MAP = { plan: '#sew-screen-plan', preview: '#sew-screen-preview', embark: '#sew-screen-embark' };
-            // 離開預覽那一幕就把卡片自帶的音樂面板整個拆掉。
+            // 離開預覽先歸還借來的第 0 樓，再停掉預覽的音樂。
             //   幕只是加 sew-hidden(display:none)，iframe 還活著 —— 她在寫第一句、或退回規劃幕的時候，
             //   卡片 BGM 會一路放到底。display:none 不會停任何媒體。
             if (name !== 'preview') { try { window.StoryExtractor?._stopPanelMedia?.(true); } catch (e) {} }
@@ -382,13 +361,7 @@
                         body.appendChild(p);
                     }
                 }
-                // 跟藏書同一套:卡片自帶 BGM 會自動播 → 延遲幾拍靜掉(預覽不該被洗版,含 iframe 晚載)
-                try {
-                    const SE = window.StoryExtractor;
-                    SE?._stopPanelMedia?.();
-                    setTimeout(() => SE?._stopPanelMedia?.(), 300);
-                    setTimeout(() => SE?._stopPanelMedia?.(), 1200);
-                } catch (e) { }
+                window.StoryExtractor?._quietOpening?.(body);
                 if (!body.childNodes.length) {
                     const p = document.createElement('p');
                     p.textContent = '(這個開場是純視覺內容,進入故事後可見完整版面)';
@@ -412,11 +385,7 @@
                 const { list, cur } = this._swipes();
                 const idx = Math.min(Math.max(cur + dir, 0), list.length - 1);
                 if (idx === cur) return;
-                await window.TavernHelper.setChatMessages([{ message_id: 0, swipe_id: idx }]);   // 官方切換:真改第 0 樓+存檔
-                try { window.StoryExtractor?._scheduleRender?.(300); } catch (e) { }             // 底下面板跟著換
-                this._renderPreview(root);
-                // 預覽刮的是酒館第 0 樓已渲染的 DOM,切 swipe 後那邊要幾拍才重繪 → 補渲染一次拿最終態
-                setTimeout(() => this._renderPreview(root), 400);
+                await window.StoryExtractor._switchGreeting(idx);
             } catch (e) { console.warn('[StoryEntryWizard] 切換開場失敗:', e); }
         },
 
@@ -425,8 +394,9 @@
             const el = root || document.getElementById('sew-root');
             if (!el) return;
             try { this._resizeOb?.disconnect(); this._resizeOb = null; } catch (e) { }
-            this._unwatchMes0();
+            window.StoryExtractor?._restoreOpening?.();
             el.classList.add('sew-leaving');
+            window.StoryExtractor?._scheduleRender?.();   // 特殊掛載沒有輸入框，回到底下閱讀頁
             setTimeout(() => el.remove(), 320);
         },
     };

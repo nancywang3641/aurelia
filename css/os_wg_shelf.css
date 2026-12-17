@@ -81,6 +81,12 @@
     white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word;
     scrollbar-width: thin; scrollbar-color: rgba(226,201,161,.35) transparent; }
 .wgs-gtext[hidden] { display: none; }
+:is(.wgs-gtext, #vn-dom-block-body) :is(video, img, iframe, canvas):not(.vn-regex-card) {
+    max-width: 100% !important; height: auto !important;
+}
+:is(.wgs-gtext, #vn-dom-block-body) iframe[width][height]:not(.vn-regex-card) {
+    aspect-ratio: attr(width type(<number>)) / attr(height type(<number>));
+}
 .wgs-gtext iframe.vn-regex-card { width: 100%; border: 0; display: block; background: transparent; margin: 8px 0; }
 .wgs-gtext.wgs-free { white-space: normal; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .wgs-gtext.wgs-free i { font-size: 34px; color: #e2a85c; }
@@ -105,6 +111,25 @@
 
 /* 右上「美化／原文」「取代」：跟分頁同一排，美化開著的亮金 */
 .wg-win.wgbp.wgcine .wgs-tools .wg-step.on { color: #f3eadb; border-bottom-color: #e2a85c; }
+.wg-win.wgbp.wgcine .wgs-tools button.wg-step { font-family: inherit; min-width: 44px; }
+.wg-win.wgbp.wgcine .wgs-tools .wg-step i { display: inline-block; font-size: .68em; margin-left: 4px; }
+.wgs-styles {
+    position: absolute; top: calc(100% + 10px); right: 0; width: min(240px, 80vw);
+    padding: 6px; max-height: min(58vh, 360px); overflow-y: auto; overscroll-behavior: contain;
+    background: rgba(25,19,14,.98); border: 1px solid rgba(226,201,161,.42); border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.45);
+}
+.wgs-styles[hidden] { display: none; }
+.wgs-styles button {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px;
+    border: 0; border-radius: 4px; background: none; color: #f3eadb; font: inherit; font-size: 15px;
+    text-align: left; letter-spacing: .06em; overflow-wrap: anywhere; cursor: pointer;
+}
+.wgs-styles button i { color: #e2a85c; font-size: 12px; visibility: hidden; }
+.wgs-styles button[aria-pressed="true"] i { visibility: visible; }
+.wgs-styles button:is(:hover, [aria-pressed="true"]) { background: rgba(226,168,92,.12); color: #f2cf98; }
+.wgs-styles button:active { background: rgba(226,168,92,.24); }
+.wgs-tools button:focus-visible { outline: 2px solid #e2a85c; outline-offset: -2px; }
 
 /* ── 疊在上面的小卡（世界門 .wg-modal）裡的東西 ── */
 .wgs-mnote { font-size: 12px; line-height: 1.7; color: #5a6078; }

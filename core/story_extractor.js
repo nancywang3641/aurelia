@@ -7,6 +7,9 @@
     'use strict';
 
     const STYLE_ID = 'se-styles-v1';
+    const OPENING_BLOCKS = 'div,table,form,details,section,article,aside,nav,fieldset,figure,iframe,canvas,svg';
+    // 助手也會處理未標語言的整份 HTML。
+    const isCardCode = pre => pre.querySelector('code.language-html') || /html>|<head>|<body/i.test(pre.textContent);
 
     // 外來的純文字塞回 HTML 前轉義：五個都轉
     function _esc(s) {
@@ -43,6 +46,12 @@
             if (!w.eventOn || !w.tavern_events) { setTimeout(() => this.initStoryFlow(), 1000); return; }
             this._flowInited = true;
             const ev = w.tavern_events;
+
+            if (ev.CHAT_CHANGED) w.eventOn(ev.CHAT_CHANGED, () => {
+                if (!this.isVisible) return;
+                this._restoreOpening();
+                this._scheduleRender();
+            });
 
             if (ev.GENERATION_STARTED) w.eventOn(ev.GENERATION_STARTED, (type, opts, dryRun) => {
                 if (dryRun) return;            // dryRun 試算空跑 → 別彈等待室
@@ -99,11 +108,8 @@
             if (this._overlayShown()) return;
             const host = document.getElementById('se-root-wrapper');
             if (!host) return;
-            // 開始生成＝開場白預覽退場：預覽那份直接拆掉（只是被等待室蓋住，iframe 還活著會一直放）
-            //   拆完要把渲染簽章作廢：生成被中止/退回來時，scanAndRender 會因為「原稿沒變、容器還有東西」
-            //   而跳過重演 → 面板被拆掉就再也回不來。
+            // 進等待室前先歸還第 0 樓，停掉預覽的音樂。
             this._stopPanelMedia(true);
-            this._lastRenderSig = null;
             const o = document.createElement('div');
             o.id = 'se-flow-overlay';
 
@@ -291,6 +297,7 @@
             }
 
             // 重複呼叫 show()（面板開著又被叫一次）：輸入框還在舊面板裡，下一行清空會把它一起拆掉 → 先搬回家
+            this._stopChatSync();
             this._restoreFormSheld();
             iframeContainer.innerHTML = '';
 
@@ -378,10 +385,10 @@
 
             console.log('[StoryExtractor] ✅ 窗口已顯示');
 
-            this.scanAndRender();
-            this._startChatSync();   // 卡片自帶跳轉鈕改第 0 樓時，藏書自動跟上
             this._refreshModeBar(rootWrapper);   // 🎲 本卡模式（圖庫/自由）chips
             try { window.StoryEntryWizard?.maybeShow?.(rootWrapper); } catch (e) { }   // 🎫 第0樓開局 → 入場精靈
+            this.scanAndRender();
+            this._startChatSync(rootWrapper);
         },
 
         // ── 🎲 本卡模式切換（按 storyId=這張卡記，同卡開新聊天不用重選）：
@@ -419,48 +426,120 @@
 
         // 多來源重渲染請求（切換鈕 / 第0樓觀察者 / 卡片跳轉）合併成一拍，只渲一次——治連發全套重演的卡頓
         _renderTimer: null,
-        _lastRenderSig: null,
         _scheduleRender(delay = 300) {
             clearTimeout(this._renderTimer);
             this._renderTimer = setTimeout(() => this.scanAndRender(), delay);
         },
 
-        // 把開場白整段渲染進單一區域：純文字 + HTML 區塊依原本順序堆疊
-        // 卡頓優化：①原稿沒變就跳過（防重複請求白演）②區塊先組進 fragment、最後一次上牆（不逐塊 reflow）
+        // 兩個畫面共用同一份第 0 樓。精靈在前面時，底下的閱讀頁不能搶走預覽。
         scanAndRender(force = false) {
             const contentArea = document.getElementById('se-content-area');
-            if (!contentArea) return;
+            if (!this.isVisible || !contentArea || this._overlayShown()) return;
 
             this._refreshSwipeBar();   // 開場白切換列（多開局卡）——async 自理、不擋渲染
+            const wizard = document.querySelector('#sew-root:not(.sew-leaving)');
+            if (wizard) {
+                if (wizard.classList.contains('sew-immersive')) window.StoryEntryWizard._renderPreview(wizard);
+                return;
+            }
 
             const firstMes = document.querySelector('#chat .mes[mesid="0"] .mes_text');
+            if (!force && this._opening?.home === firstMes) return;
+            this._restoreOpening();
 
             if (!firstMes) {
                 contentArea.innerHTML = `<div style="padding:20px; text-align:center; color:#999; margin-top:50px;">
                     <div style="font-size:40px; margin-bottom:10px;"><i class="fa-solid fa-inbox"></i></div>
                     找不到開場白<br><small>請先開啟一個角色卡對話</small>
                 </div>`;
-                this._lastRenderSig = null;
                 return;
             }
 
-            const sig = firstMes.innerHTML;
-            if (!force && sig === this._lastRenderSig && contentArea.children.length) return;   // 原稿沒變 → 不重演
-            this._lastRenderSig = sig;
-
             this._stopPanelMedia();   // 重渲染前先停舊媒體(detached <audio> 不會自己停)，換卡不疊加 BGM
-            // 渲染後卡片自帶 BGM 會自動播 → 延遲幾拍靜掉(藏書是預覽、不該被卡片 BGM 洗版；含 iframe 晚載)
-            setTimeout(() => this._stopPanelMedia(), 300);
-            setTimeout(() => this._stopPanelMedia(), 1200);
 
-            if (!this.renderOpeningInto(contentArea, sig)) {
+            if (!this.renderOpeningInto(contentArea)) {
                 contentArea.innerHTML = `<div style="padding:20px; text-align:center; color:#999; margin-top:50px;">
                     <div style="font-size:40px; margin-bottom:10px;"><i class="fa-solid fa-inbox"></i></div>
                     開場白內容為空
                 </div>`;
                 return;
             }
+            this._quietOpening(contentArea);
             console.log(`[StoryExtractor] ✅ 開場白渲染完成，共 ${contentArea.children.length} 個區塊`);
+        },
+
+        // 只借內容。每個節點在原位置留註解，原本的 .mes_text、頭像、酒館事件和樣式都留在聊天區。
+        // moveBefore 可保留 iframe 的 document / 動畫。較舊的 WebView 插入時會重載，但始終只有一份。
+        _opening: null,
+        _moveNode(parent, node, before = null) {
+            if (parent.moveBefore && parent.isConnected && node.isConnected) parent.moveBefore(node, before);
+            else parent.insertBefore(node, before);
+        },
+        _restoreOpening() {
+            const live = this._opening;
+            if (!live) return;
+            this._opening = null;
+            live.cleanup.forEach(fn => fn());
+            for (const { node, mark } of live.items) {
+                // 外部已經重畫過該樓，舊記號消失就不能再把舊版塞進新訊息。
+                if (mark.parentNode === live.home) {
+                    this._moveNode(live.home, node, mark);
+                    mark.remove();
+                } else node.remove();
+            }
+            live.container.replaceChildren();
+            this._chatObserver?.takeRecords();   // 自己還回去的變動不能觸發下一輪搬動
+        },
+
+        // 只接這一份面板內助手暴露的函式，不換全域 TavernHelper。先還原再讓助手清空 .mes_text。
+        _watchOpeningFrame(frame, live) {
+            const attach = () => {
+                const w = frame.contentDocument?.defaultView;
+                const send = w?.setChatMessages;
+                if (typeof send !== 'function') return;
+                const switchPage = (...args) => {
+                    if (this._opening === live && args[0]?.some(m => +m.message_id === 0 && m.swipe_id != null)
+                            && args[1]?.refresh !== 'none') this._restoreOpening();
+                    return send.apply(w, args);
+                };
+                w.setChatMessages = switchPage;
+                live.cleanup.push(() => {
+                    if (frame.contentDocument?.defaultView === w && w.setChatMessages === switchPage) w.setChatMessages = send;
+                });
+            };
+            frame.addEventListener('load', attach);
+            live.cleanup.push(() => frame.removeEventListener('load', attach));
+            if (frame.contentDocument?.readyState === 'complete') attach();
+        },
+
+        _borrowOpening(container, home) {
+            // 等助手處理完程式碼塊再借，否則助手查不到留在 #chat 裡的 pre。
+            if (!home || Array.from(home.querySelectorAll('.TH-render')).some(el => !el.querySelector('iframe')) ||
+                Array.from(home.querySelectorAll('pre')).some(pre => !pre.closest('.TH-render') && isCardCode(pre))) return 0;
+            const nodes = Array.from(home.childNodes).filter(n => n.nodeType === Node.TEXT_NODE ||
+                (n.nodeType === Node.ELEMENT_NODE && !n.matches('script,style')));
+            if (!nodes.some(n => n.nodeType === Node.ELEMENT_NODE || n.textContent.trim())) return 0;
+            const live = this._opening = { home, container, items: [], cleanup: [] };
+            container.replaceChildren();
+            let text;
+            for (const node of nodes) {
+                if (!text && node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) continue;
+                const block = node.nodeType === Node.ELEMENT_NODE && node.matches(OPENING_BLOCKS);
+                let wrapper = text;
+                if (block || !wrapper) {
+                    wrapper = document.createElement('div');
+                    wrapper.className = block ? 'story-html-block' : 'native-render-wrapper';
+                    container.appendChild(wrapper);
+                }
+                text = block ? null : wrapper;
+                const mark = document.createComment('se-opening');
+                home.insertBefore(mark, node);
+                live.items.push({ node, mark });
+                this._moveNode(wrapper, node);
+            }
+            this._chatObserver?.takeRecords();
+            container.querySelectorAll('.TH-render iframe').forEach(f => this._watchOpeningFrame(f, live));
+            return container.children.length;
         },
 
         // 把「已渲染好的第 0 樓開場白」鋪進任意容器：純文字段落 + HTML 美化區塊照原順序堆疊，回傳區塊數。
@@ -468,15 +547,23 @@
         // srcHtml 省略時自己去刮第 0 樓；容器不存在或沒東西可鋪回傳 0，由呼叫端決定空狀態怎麼演。
         renderOpeningInto(container, srcHtml) {
             if (!container) return 0;
-            const html = (srcHtml != null)
-                ? srcHtml
-                : (document.querySelector('#chat .mes[mesid="0"] .mes_text')?.innerHTML || '');
+            const home = document.querySelector('#chat .mes[mesid="0"] .mes_text');
+            if (this._opening?.container === container && this._opening.home === home) return container.children.length;
+            this._restoreOpening();
+            if (srcHtml == null || srcHtml === home?.innerHTML) {
+                const count = this._borrowOpening(container, home);
+                if (count) return count;
+            }
+            // 懶載入／未煮好才用原本的複製路徑。尚未完成的面板留給助手，不能複製第二份活 iframe。
+            const html = srcHtml ?? home?.innerHTML ?? '';
             if (!html) { container.innerHTML = ''; return 0; }
 
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = html;
-
-            const BLOCK_TAGS = ['DIV', 'TABLE', 'FORM', 'DETAILS', 'SECTION', 'ARTICLE', 'ASIDE', 'NAV', 'FIELDSET', 'FIGURE', 'IFRAME', 'CANVAS', 'SVG'];
+            if (home && html === home.innerHTML) {
+                Array.from(tempDiv.querySelectorAll('pre')).filter(isCardCode).forEach(n => n.remove());
+                tempDiv.querySelectorAll('.TH-render, iframe').forEach(n => n.remove());
+            }
 
             const frag = document.createDocumentFragment();   // 先在記憶體組好、最後一次上牆
             let textBuffer = [];
@@ -500,7 +587,7 @@
                     const tagName = node.tagName.toUpperCase();
                     if (['SCRIPT', 'STYLE'].includes(tagName)) return;
 
-                    if (BLOCK_TAGS.includes(tagName)) {
+                    if (node.matches(OPENING_BLOCKS)) {
                         flushText();
                         const wrapper = document.createElement('div');
                         wrapper.className = 'story-html-block';
@@ -585,38 +672,50 @@
         },
 
         async _switchGreeting(idx) {
+            this._restoreOpening();
             try {
                 await window.TavernHelper.setChatMessages([{ message_id: 0, swipe_id: idx }]);   // 官方切換：改第 0 樓＋重渲染＋存檔
-                this._scheduleRender(300);   // 跟同步觀察者共用同一個排程 → 一次切換只重演一遍
             } catch (e) { console.warn('[StoryExtractor] 切換開場失敗:', e); }
+            this._scheduleRender();
         },
 
         // ── 第 0 樓同步觀察者：卡片自帶的「跳轉開場」美化按鈕(QR/腳本)改的是酒館第 0 樓，
-        //    藏書是拓印不會自己跟上 → 盯 #chat 裡 mesid=0 的 DOM 變動，防抖後自動重渲染。──
+        //    同時處理原地改內容、替換整樓、懶載入和切聊天。兩個畫面共用一個排程。──
         _chatObserver: null,
-        _startChatSync() {
+        _startChatSync(root) {
             if (this._chatObserver) return;
             const chat = document.getElementById('chat');
             if (!chat) return;
             this._chatObserver = new MutationObserver((muts) => {
                 if (!this.isVisible) return;
+                if (!root.isConnected) {
+                    this._stopChatSync();
+                    this._restoreFormSheld(root);
+                    this.isVisible = false;
+                    return;
+                }
                 const hit = muts.some(m => {
                     const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-                    return el && el.closest && el.closest('.mes[mesid="0"]');
+                    return el?.closest('.mes[mesid="0"] .mes_text') ||
+                        [...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1 &&
+                            (n.matches('.mes[mesid="0"]') || (n.matches('.mes_text') && el?.closest('.mes[mesid="0"]'))));
                 });
                 if (!hit) return;
-                console.log('[StoryExtractor] 偵測到第 0 樓變動 → 排程同步重渲染');
+                this._restoreOpening();
                 this._scheduleRender(400);
-                // 疊在藏書上的畫面(入場精靈的開場預覽)也是同一份拓印 → 廣播讓它一起跟上
                 try { document.dispatchEvent(new CustomEvent('SE_MES0_CHANGED')); } catch (e) { }
             });
             this._chatObserver.observe(chat, { childList: true, subtree: true, characterData: true });
+            for (let el = root.parentElement; el && el !== chat; el = el.parentElement) {
+                this._chatObserver.observe(el, { childList: true });
+            }
             console.log('[StoryExtractor] 第 0 樓同步觀察者已啟動');
         },
         _stopChatSync() {
             try { this._chatObserver?.disconnect(); } catch (e) {}
             this._chatObserver = null;
             clearTimeout(this._renderTimer);
+            this._restoreOpening();
         },
 
         // 文字 wrapper 偷學作者 HTML 面板的視覺：背景、遮罩、文字色、邊框、圓角、陰影、字體
@@ -711,7 +810,7 @@
         // 閱讀畫面是整頁捲動、看不太出來；搬進入場精靈那種固定高的框，就變成內容排在上面、框底一大段空白。
         // → 只把「跟視窗一樣高」的容器放掉高度，改吃內容高；圖片/影片與絕對定位的層不碰（那些高度是版面的一部分）。
         deflateFullPageBlocks(container) {
-            if (!container) return 0;
+            if (!container || this._opening?.container === container) return 0;
             const vh = window.innerHeight || 0;
             if (!vh) return 0;
             const SKIP = ['IMG', 'VIDEO', 'CANVAS', 'SVG', 'IFRAME'];
@@ -845,14 +944,24 @@
             });
         },
 
+        // 延遲靜音只屬於當次預覽，離開後不能把玩家在聊天區手動開始的播放也停了。
+        _quietOpening(container) {
+            const first = container.firstChild;
+            const quiet = () => {
+                if (this.isVisible && container.isConnected && first && first === container.firstChild) this._stopPanelMedia();
+            };
+            quiet();
+            setTimeout(quiet, 300);
+            setTimeout(quiet, 1200);
+        },
+
         // 停掉「卡片自帶的 BGM/音訊」——角色卡開場白常含 <audio autoplay>，渲染進去就自動播。
         //   ★移除播放中的 <audio> 不一定會停(detached 仍續播)，必須先 pause()。同源 iframe 內的也順手停。
         //   hard=true：連 iframe 一起拆掉（生成開始／面板收起時用）。腳本是「載完抓完網址」才 .play() 的，
         //     只暫停一次擋不住晚一步才響的那種；把 iframe 的 document 整個銷毀才是真的斷乾淨。
-        //   🚨 酒館第 0 樓本體才是 BGM 的真正來源：藏書這份是拓印(outerHTML 複製出來的第二個 iframe)，
-        //     只停拓印＝原版在背後一路放到底（「開始劇情、loading 了 BGM 還在響」就是這個）。
-        //     那是酒館自己的 DOM，只暫停＋拔掉 autoplay，不靜音也不拆——使用者關掉藏書後還要能自己按播放。
+        //   酒館借來的媒體先歸還再清場。保留手動播放能力，不能靜音或拆掉原件。
         _stopPanelMedia(hard) {
+            if (hard) this._restoreOpening();
             try {
                 const docs = [document];
                 try { const pd = window.parent && window.parent.document; if (pd && pd !== document) docs.push(pd); } catch (e) {}
@@ -879,7 +988,7 @@
                 };
                 docs.forEach(d => {
                     ['se-content-area', 'story-extractor-container-vn', 'story-panel-container', 'sew-root'].forEach(id => {
-                        sweep(d.getElementById && d.getElementById(id), { hard: hard });
+                        sweep(d.getElementById && d.getElementById(id), { hard, keepAudible: !!this._opening });
                     });
                     try { sweep(d.querySelector && d.querySelector('#chat .mes[mesid="0"]'), { keepAudible: true }); } catch (e) {}
                 });
@@ -888,9 +997,9 @@
 
         // 把劫持來的 #form_sheld 搬回原本的家（hide 與重複 show 共用；html_extractor 有一支一樣的）。
         //   原本的鄰居已經不在原處就接在最後面，別讓 insertBefore 丟錯、輸入框卡在要被清掉的面板裡
-        _restoreFormSheld() {
+        _restoreFormSheld(detachedRoot) {
             try {
-                const formSheld = document.getElementById('form_sheld');
+                const formSheld = detachedRoot?.querySelector('#form_sheld') || document.getElementById('form_sheld');
                 const home = this.originalFormParent, sib = this.originalFormSibling;
                 if (formSheld && home) {
                     home.insertBefore(formSheld, (sib && sib.parentNode === home) ? sib : null);

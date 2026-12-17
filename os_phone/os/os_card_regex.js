@@ -156,7 +156,9 @@
             };
         }
     }
-    const _STANDIN_TAG = '<script>(' + _tavernStandIn.toString() + ')();<\/script>';
+    const _STANDIN_TAG = '<script>(' + _tavernStandIn.toString() + ')();<\/script>' +
+        '<style>video,img,iframe,canvas{max-width:100%!important}video,img,iframe[width][height],canvas[width][height]{height:auto!important}' +
+        'iframe[width][height]{aspect-ratio:attr(width type(<number>))/attr(height type(<number>))}</style>';
     function _withStandIn(doc) {
         if (/<head[^>]*>/i.test(doc)) return doc.replace(/<head[^>]*>/i, function (m) { return m + _STANDIN_TAG; });
         if (/<html[^>]*>/i.test(doc)) return doc.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + _STANDIN_TAG + '</head>'; });
@@ -235,12 +237,49 @@
 
     async function getPack(worldId) { const p = await _load(); return (worldId && p[worldId]) || null; }
 
+    async function _savePack(pack) {
+        try { await win.OS_DB.saveAppData(APP_ID, pack.worldId, pack); } catch (e) { return false; }
+        _packs[pack.worldId] = pack;
+        return true;
+    }
     async function setEnabled(worldId, on) {
         const pack = await getPack(worldId);
-        if (!pack) return false;
-        pack.enabled = !!on;
-        try { await win.OS_DB.saveAppData(APP_ID, worldId, pack); } catch (e) { return false; }
-        return true;
+        return pack ? _savePack({ ...pack, enabled: !!on }) : false;
+    }
+
+    // 同一段＝原文中相同起訖。播放器等獨立區塊也能命中這一頁，但不會一起被關掉。
+    // 停用的版型也要列出來。匯入的 id 可能重複或空白，用包內次序辨認。
+    function openingStyles(text, worldId) {
+        const pack = _packs?.[worldId];
+        if (!text || !pack) return [];
+        const spans = new Map();
+        let group = [], longest = 0;
+        pack.scripts.forEach((s, index) => {
+            if (!_isCardType(s.replace_string)) return;
+            const re = _toRegExp(s.find_regex, true);
+            if (!re) return;
+            const hits = re.global ? text.matchAll(re) : [re.exec(text)];
+            for (const m of hits) {
+                if (!m?.[0]) continue;
+                const key = m.index + ':' + m[0].length;
+                if (!spans.has(key)) spans.set(key, []);
+                const same = spans.get(key);
+                same.push({ index, enabled: s.enabled !== false, title: _panelTitle(s.replace_string, s.script_name, '') });
+                if (same.length >= 2 && m[0].length > longest) {
+                    group = same;
+                    longest = m[0].length;
+                }
+            }
+        });
+        return group.map((s, i) => ({ ...s, title: s.title || '樣式 ' + (i + 1) }));
+    }
+    async function setOpeningStyle(worldId, text, index) {
+        const pack = await getPack(worldId);
+        const group = openingStyles(text, worldId);
+        if (!group.some(s => s.index === index)) return false;
+        const scripts = pack.scripts.slice();
+        for (const s of group) scripts[s.index] = { ...scripts[s.index], enabled: s.index === index };
+        return _savePack({ ...pack, enabled: true, scripts });
     }
     async function removePack(worldId) {
         const p = await _load();
@@ -310,6 +349,7 @@
             if (!re) continue;
             try {
                 out = out.replace(re, function () {
+                    if (arguments[0].includes('\u0000CARD')) return arguments[0];
                     cards.push(_wrapCard(_expand(r.replace_string, arguments)));
                     return '\u0000CARD' + (cards.length - 1) + '\u0000';
                 });
@@ -325,7 +365,7 @@
     // 分頁名：先問卡片自己的 <title>（跟酒館資訊中心同一條規則），沒有才退正則的名字。
     //   正則名常是作者的簽名／防盜聲明（「✦某某社·By某某，此卡禁止出售✦」），整串塞進分頁列會擠爆 →
     //   剝掉裝飾符號、取「·」後面那段（多半才是這張面板真正的名字），再限長。
-    function _panelTitle(rawHtml, scriptName) {
+    function _panelTitle(rawHtml, scriptName, fallback = '自定義面板') {
         const m = String(rawHtml || '').match(/<title>([\s\S]*?)<\/title>/i);
         let t = (m && m[1].trim()) || '';
         if (!t) {
@@ -333,7 +373,7 @@
             if (t.indexOf('·') >= 0) t = t.split('·').pop().trim();
         }
         t = t.replace(/\s+/g, ' ').trim();
-        if (!t) return '自定義面板';
+        if (!t) return fallback;
         return t.length > 12 ? t.slice(0, 11) + '…' : t;
     }
 
@@ -381,55 +421,100 @@
     function fitCardFrames(root, opts) {
         opts = opts || {};
         if (!root || !root.querySelectorAll) return;
+        // 片段不經 iframe。固定寬的那一層一起縮，背景、頁碼、按鈕保留同一座標系。
+        const fragments = root.matches?.('.wgs-gtext, #vn-dom-block-body')
+            ? Array.from(root.children).filter(el => el.matches('div,section,article,main,figure,table,details'))
+            : [];
+        const fitFragments = () => {
+            const width = root.clientWidth;
+            if (!width) return;
+            for (const el of fragments) {
+                el.style.zoom = '';
+                const css = root.ownerDocument.defaultView.getComputedStyle(el);
+                const margins = (parseFloat(css.marginLeft) || 0) + (parseFloat(css.marginRight) || 0);
+                const need = Math.max(el.offsetWidth, el.scrollWidth) + margins;
+                if (need > width + 0.5) el.style.zoom = width / need;
+            }
+        };
+        root._crFragments?.disconnect();
+        if (fragments.length) {
+            fitFragments();
+            root._crFragments = new ResizeObserver(fitFragments);
+            root._crFragments.observe(root);
+            fragments.forEach(el => root._crFragments.observe(el));
+        }
         root.querySelectorAll('iframe.vn-regex-card').forEach(fr => {
             if (fr._crFitted) return;   // 同一個 frame 只掛一次
             fr._crFitted = true;
-            // 量內容底邊，不要用 documentElement.scrollHeight。
-            //   🚨 documentElement.scrollHeight 至少等於 iframe 現在的高度 → 拿它當基準，高度只會長不會縮：
-            //      面板一收起來就永遠留著一大塊空白。body.scrollHeight 也一樣，只要卡片把 body 設成 height:100%。
-            //      改成量 body 子元素的實際底邊（外加 body 自己的下緣留白），漲跌都跟得上。
-            const measure = (fd) => {
-                const b = fd && fd.body;
-                if (!b) return 0;
-                let bottom = 0;
-                Array.prototype.forEach.call(b.children, (c) => {
-                    const r = c.getBoundingClientRect();
-                    if (r.height) bottom = Math.max(bottom, r.bottom);
-                });
-                let h = bottom ? Math.ceil(bottom) : 0;
-                if (h) {
-                    try {
-                        const cs = fd.defaultView.getComputedStyle(b);
-                        h += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.marginBottom) || 0);
-                    } catch (e) {}
-                }
-                if (!h) h = b.scrollHeight || 0;   // 整份內容都絕對定位之類 → 退回 scrollHeight
-                return Math.round(h);
-            };
+            // 以外層閱讀區當基準。不能用上次撐出的高度當下一次的 vh，否則會一直長或一直縮。
+            // zoom 會一起改變排版佔位和點擊範圍，width:100% 的內頁也因此得到足夠的排版寬度。
             const fit = () => {
-                try {
-                    const fd = fr.contentDocument;
-                    if (!fd) return;
-                    const h = measure(fd);
-                    if (h > 20 && Math.abs(h - fr.clientHeight) > 2) fr.style.height = h + 'px';
-                } catch (e) { if (!fr.style.height) fr.style.height = '60vh'; }
+                const fd = fr.contentDocument, b = fd?.body;
+                if (!b || !fr.isConnected || !fr.clientWidth) return;
+                const css = fd.defaultView.getComputedStyle(b);
+                const px = v => parseFloat(v) || 0;
+                const outer = root.ownerDocument.defaultView;
+                const frameCss = outer.getComputedStyle(fr);
+                // 劇情容器是依內容縮短的 flex 子項。以上一層扣掉內距和提示列，避免拿收合後的高度反推。
+                let room = outer.innerHeight;
+                if (root.classList.contains('wgs-gtext')) room = root.clientHeight;
+                if (root.id === 'vn-dom-block-body') {
+                    const parentCss = outer.getComputedStyle(root.parentElement);
+                    room = root.parentElement.clientHeight - px(parentCss.paddingTop) - px(parentCss.paddingBottom) - 60;
+                }
+                room -= px(frameCss.marginTop) + px(frameCss.marginBottom);
+                if (room <= 0) return;
+                fr.style.zoom = '';
+                const width = fr.clientWidth;
+                let need = Math.max(width, fd.documentElement.scrollWidth, b.scrollWidth);
+                for (const el of b.children) need = Math.max(need, el.offsetWidth || 0);
+                let scale = width / need;
+                if (scale < 1) fr.style.zoom = scale;
+                const viewport = Math.floor(room / scale);
+                fr.style.height = viewport + 'px';
+                let bottom = 0, flow = false, pinned = false;
+                for (const child of b.children) {
+                    const r = child.getBoundingClientRect();
+                    if (!r.height) continue;
+                    const pos = fd.defaultView.getComputedStyle(child).position;
+                    if (pos === 'fixed' || pos === 'absolute') pinned = true;
+                    else flow = true;
+                    bottom = Math.max(bottom, r.bottom);
+                }
+                const full = (pinned && !flow) || (css.overflowY === 'hidden' && Math.abs(b.offsetHeight - viewport) <= 1);
+                let h = Math.ceil(bottom + px(css.paddingBottom) + px(css.marginBottom)) || b.scrollHeight;
+                if (full) {
+                    h = Math.max(h, viewport);
+                    scale = Math.min(scale, room / h);
+                    if (scale < 1) fr.style.zoom = scale;
+                }
+                if (h > 0) fr.style.height = h + 'px';
             };
             const ready = () => {
                 try {
                     const fd = fr.contentDocument;
-                    if (fd && opts.openDetails !== false) {
+                    if (!fd?.body || fd.URL === 'about:blank' || fr._crReady === fd) return;
+                    fr._crReady = fd;
+                    if (opts.openDetails !== false) {
                         fd.querySelectorAll('details:not([open])').forEach(d => d.setAttribute('open', 'true'));
                     }
                     const RO = fr.contentWindow && fr.contentWindow.ResizeObserver;
                     if (RO && fd && fd.body) {
-                        const ro = new RO(() => fit());
-                        ro.observe(fd.body);
-                        if (fd.documentElement) ro.observe(fd.documentElement);
+                        const ro = new RO(fit);
+                        const observe = () => {
+                            ro.disconnect();
+                            ro.observe(root);
+                            ro.observe(fd.body);
+                            for (const el of fd.body.children) ro.observe(el);
+                        };
+                        observe();
+                        new fr.contentWindow.MutationObserver(observe).observe(fd.body, { childList: true });
+                        fr.contentWindow.addEventListener('pagehide', () => ro.disconnect(), { once: true });
                     }
                     // <details> 的 toggle 不冒泡 → 用捕獲期接
                     if (fd) fd.addEventListener('toggle', fit, true);
                 } catch (e) {}
-                fit(); setTimeout(fit, 120); setTimeout(fit, 600);
+                fit();
             };
             fr.addEventListener('load', ready);
             // srcdoc 有可能在掛 listener 之前就載完了
@@ -445,6 +530,7 @@
     //   🚨 移除播放中的 <audio> 不保證會停（detached 仍會續播）→ 一定先 pause 再移除。
     function stopMedia(root, hard) {
         if (!root || !root.querySelectorAll) return;
+        if (hard) { root._crFragments?.disconnect(); root._crFragments = null; }
         const stop = (m) => { try { m.pause(); m.currentTime = 0; m.muted = true; m.removeAttribute('autoplay'); } catch (e) {} };
         try {
             root.querySelectorAll('audio, video').forEach(stop);
@@ -466,7 +552,7 @@
     async function refresh() { _packs = null; _loading = null; return await _load(); }
 
     win.OS_CARD_REGEX = window.OS_CARD_REGEX = {
-        saveFromCard, inspectCard, getPack, setEnabled, removePack, refresh,
+        saveFromCard, inspectCard, getPack, setEnabled, openingStyles, setOpeningStyle, removePack, refresh,
         currentWorldId, scriptsFor, cardHtmlFor, cardsIn, applyText, renderRichHtml, stopMedia, fitCardFrames,
         setHost, getHost
     };

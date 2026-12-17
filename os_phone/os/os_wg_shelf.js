@@ -279,13 +279,14 @@
         const raw = (i) => String(w.greetings[i] || '').replace(/\{\{\s*user\s*\}\}/gi, me).replace(/\{\{\s*char\s*\}\}/gi, w.title || '');
         const total = () => w.greetings.length + 1;   // 最後一頁＝讓 AI 自由發揮
         let cur = Math.max(0, Math.min(start | 0, total() - 1));
-        let beautify = false, editing = false;
+        let beautify = false, editing = false, styles = [];
         const CR = G('OS_CARD_REGEX');
         const b = _page({
             art: w.cover, cls: 'wgs-read',
             onBack: () => openBook(w, 'toc'),
             tools: '<div class="wg-steps wgs-tabs wgs-tools">' +
-                '<span class="wg-step" data-wgs="beauty" hidden title="這張卡自帶的美化面板"></span>' +
+                '<button type="button" class="wg-step" data-wgs="beauty" hidden title="這張卡自帶的美化面板"></button>' +
+                '<div class="wgs-styles" role="group" aria-label="開場白樣式" hidden></div>' +
                 '<span class="wg-step" data-wgs="repl" title="全部開場白一起取代文字">取代</span></div>',
             panel: '<div class="wgs-ghead"><span class="wg-section-title" data-wgs-gt></span>' +
                      '<button class="wg-mgr-btn" data-wgs="edit">編輯</button></div>' +
@@ -301,6 +302,34 @@
         const tx = b.querySelector('[data-wgs-gx]'), ed = b.querySelector('[data-wgs-ge]'), er = b.querySelector('[data-wgs-er]');
         const editBtn = b.querySelector('[data-wgs="edit"]'), bt = b.querySelector('[data-wgs="beauty"]');
         const isFree = () => cur >= w.greetings.length;
+        const menu = b.querySelector('.wgs-styles');
+        function closeStyles() {
+            menu.hidden = true;
+            bt.setAttribute('aria-expanded', 'false');
+            b.ownerDocument.removeEventListener('pointerdown', outside, true);
+            b.ownerDocument.removeEventListener('keydown', escape, true);
+        }
+        function outside(e) {
+            if (!menu.contains(e.target) && !bt.contains(e.target)) closeStyles();
+        }
+        function escape(e) {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation(); closeStyles(); bt.focus();
+        }
+        function syncStyles() {
+            closeStyles();
+            if (bt.hidden) return;
+            styles = isFree() ? [] : CR.openingStyles(raw(cur), w.id);
+            const selected = beautify && styles.find(s => s.enabled);
+            const on = styles.length ? !!selected : beautify;
+            bt.classList.toggle('on', on);
+            bt.textContent = on ? '美化' : '原文';
+            if (!styles.length) { bt.removeAttribute('aria-expanded'); return; }
+            bt.insertAdjacentHTML('beforeend', '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>');
+            menu.innerHTML = [{ index: -1, title: '原文' }, ...styles].map(s =>
+                '<button type="button" data-style="' + s.index + '" aria-pressed="' + (s.index === (selected?.index ?? -1)) + '">' +
+                '<i class="fa-solid fa-check" aria-hidden="true"></i>' + _esc(s.title) + '</button>').join('');
+        }
         // 卡片面板裡「切換開場白」「送出一句話」的主人（os_card_regex 的酒館助手替身找這個）
         const host = {
             charName: () => w.title,
@@ -311,9 +340,10 @@
         };
         // 🔇 卡片的音樂面板會自己播：換頁、離開一律把 iframe 拆掉（只 pause 擋不住之後才叫的 .play()）
         const stop = () => { try { if (CR && CR.stopMedia) CR.stopMedia(tx, true); } catch (e) {} };
-        _leave = () => { stop(); try { if (CR && CR.getHost && CR.getHost() === host) CR.setHost(null); } catch (e) {} };
+        _leave = () => { closeStyles(); stop(); try { if (CR && CR.getHost && CR.getHost() === host) CR.setHost(null); } catch (e) {} };
         function paint() {
             stop();
+            syncStyles();
             if (editing) exitEdit(false);
             b.querySelector('[data-wgs-gt]').textContent = isFree() ? '讓 AI 自由發揮' : '開場白 ' + (cur + 1) + ' / ' + w.greetings.length;
             editBtn.hidden = isFree();
@@ -354,16 +384,35 @@
             if (dx > 50 && cur < total() - 1) { cur++; paint(); } else if (dx < -50 && cur > 0) { cur--; paint(); }
         }, { passive: true });
         // 這張卡帶了美化正則才出現「美化／原文」；這個開關同時是劇情播放時要不要套（寫回正則庫）
-        const syncBt = () => { bt.textContent = beautify ? '美化' : '原文'; bt.classList.toggle('on', beautify); };
+        async function choose(on, index) {
+            closeStyles();
+            bt.disabled = true;
+            const saved = index == null ? await CR.setEnabled(w.id, on) : await CR.setOpeningStyle(w.id, raw(cur), index);
+            bt.disabled = false;
+            if (!bt.isConnected) return;
+            if (!saved) return C.toast('美化設定沒有存下來');
+            beautify = on;
+            paint();
+        }
         if (CR && CR.getPack) {
             CR.getPack(w.id).then(pack => {
                 if (!pack || !Array.isArray(pack.scripts) || !pack.scripts.length || !bt.isConnected) return;
-                bt.hidden = false; beautify = pack.enabled !== false; syncBt(); paint();
+                bt.hidden = false; beautify = pack.enabled !== false; paint();
             }).catch(() => {});
-            bt.addEventListener('click', async () => {
-                beautify = !beautify; syncBt();
-                try { await CR.setEnabled(w.id, beautify); } catch (e) {}
-                paint();
+            bt.addEventListener('click', () => {
+                if (!styles.length) return choose(!beautify);
+                if (!menu.hidden) return closeStyles();
+                menu.hidden = false;
+                bt.setAttribute('aria-expanded', 'true');
+                b.ownerDocument.addEventListener('pointerdown', outside, true);
+                b.ownerDocument.addEventListener('keydown', escape, true);
+                menu.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+            });
+            menu.addEventListener('click', e => {
+                const option = e.target.closest('[data-style]');
+                if (!option) return;
+                const index = +option.dataset.style;
+                choose(index >= 0, index >= 0 ? index : null);
             });
         }
         paint();
