@@ -525,8 +525,17 @@
     }
 
     // ── 排課
+    function slotCost(sid) {
+        const b = SLOTS[sid];
+        return st.stage < 3 && b.kind === 'train' ? 80 : b.cost;
+    }
+    const slotSta = (m, b) => b.sta < 0 && m.traitKey === 'stamina' ? Math.round(b.sta * 0.75) : b.sta;
+    const WORK_STA = { demo_rec: -14, mv_shoot: -16, music_show: -12 };
     function brushes() {
-        const list = Object.values(SLOTS).map(s => ({ id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: s.cost ? '-' + s.cost : '免費' }));
+        const list = Object.values(SLOTS).map(s => {
+            const cost = slotCost(s.id);
+            return { id: s.id, name: s.name, icon: s.icon, kind: s.kind, sub: cost ? '-' + cost : '免費' };
+        });
         const dq = demoCur();
         if (dq) list.push({ id: 'demo_rec', name: '錄 Demo', icon: 'fa-sliders', kind: 'demo', sub: `${dq.doneDays}/${dq.needDays} 天` });
         const mv = mvCur();
@@ -1262,6 +1271,31 @@
     }
     // 聽提醒的機率：信任 30＝五成多、60＝七成、90＝九成
     const hintObey = (m) => clamp(0.35 + (m.trust != null ? m.trust : 60) / 100 * 0.6, 0.35, 0.95);
+    // 預覽也要算還沒接下的通告。鐵人只折抵課程耗力，錄音、拍攝和通告照原值扣。
+    function _planSta(m, sid, jobs) {
+        if (SLOTS[sid]) return slotSta(m, SLOTS[sid]);
+        if (WORK_STA[sid]) return WORK_STA[sid];
+        const job = jobs.find(j => j.uid === sid);
+        if (job) return job.sta;
+        const proj = st.projects.find(p => p.uid === sid);
+        if (proj) return PROJ_KIND[proj.kind].sta;
+        const req = st.reqs.find(q => q.uid === sid);
+        return req ? REQ_KIND[req.kind].sta : 0;   // 約見面不耗體力
+    }
+    // 找出要換掉的那堂課。優先換前一堂，週一就撐不住才換當天。只有工作可排的日子保留原位。
+    function _restDay(m, row, jobs) {
+        let sta = m.sta, last = -1;
+        for (let d = 0; d < row.length; d++) {
+            const sid = d === 0 && m._restNext ? 'rest' : row[d];
+            sta = clamp(sta + _planSta(m, sid, jobs), 0, 100);
+            if (sta < 30 && last >= 0) return last;
+            if (SLOTS[sid] && SLOTS[sid].kind === 'train') {
+                if (sta < 30) return d;
+                last = d;
+            }
+        }
+        return -1;
+    }
     // 每格要排什麼：回 { [團員 id]: 六格 }，另帶（不列舉）miss＝排不下的通告 uid、at＝每件工作排在誰哪天、short＝錄音拍 MV 還差的格數。不動 st
     function _planFill(k, jobs, opt) {
         opt = opt || {};
@@ -1347,12 +1381,22 @@
             if (k === 'self' && m.sta < 25) row[4] = 'rest';   // 很累的再多睡週五
             for (let d = 0; d < 6; d++) if (!out[m.id][d]) out[m.id][d] = row[d];
         });
+        // 每次少一堂，從週一重算以處理回滿 100 的上限。合練的同一堂一起休，工作格不動。
+        if (k !== 'rest') ms.forEach(m => {
+            let d;
+            while ((d = _restDay(m, out[m.id], jobs)) >= 0) {
+                for (const x of k === 'team' ? ms : [m]) {
+                    const b = SLOTS[out[x.id][d]];
+                    if (b && b.kind === 'train') out[x.id][d] = 'rest';
+                }
+            }
+        });
         Object.defineProperty(out, 'miss', { value: jp.miss });
         Object.defineProperty(out, 'at', { value: at });
         Object.defineProperty(out, 'short', { value: short });
         return out;
     }
-    const _jobOf = (j, p) => ({ uid: j.uid, need: j.days - j.doneDays, best: j.best, reqStat: j.reqStat, inviteFor: j.mode === 'invite' ? j.inviteFor : '', who: p && p.who, day: p && p.day != null ? p.day : null });
+    const _jobOf = (j, p) => ({ uid: j.uid, need: j.days - j.doneDays, sta: j.sta, best: j.best, reqStat: j.reqStat, inviteFor: j.mode === 'invite' ? j.inviteFor : '', who: p && p.who, day: p && p.day != null ? p.day : null });
     // 預覽（方針頁那張小表）：勾的通告還沒接，先當成這週要做。opt.hints＝{ 團員 id: vocal|dance|charm|rest }
     function planPreview(k, picks, opt) {
         const pk = _pickMap(picks), ids = _pickIds(picks);
@@ -1401,8 +1445,8 @@
     // ── 待排區：通告（接下的工作）、企劃、成員請求、約見面都是「方塊」，拖進某人的課表佔連續幾天（週一～週六）。
     //   方塊在不在待排區照課表算（課表上沒排滿＝還在），所以復原、舊存檔都對得上；底下原本的課程記在 m.under，拖回去就放回來。
     const REQ_KIND = {
-        leave: { icon: 'fa-house', name: '請假' },
-        extra: { icon: 'fa-dumbbell', name: '加練' },
+        leave: { icon: 'fa-house', name: '請假', sta: 15 },
+        extra: { icon: 'fa-dumbbell', name: '加練', sta: -8 },
     };
     function isBlock(sid) {
         if (sid === 'music_show') return promoOn();   // 打歌那天：只在打歌期間算方塊（排不走）
@@ -1514,16 +1558,17 @@
     }
     function runReq(q, m, d, rep) {
         const onBest = q.best === d;
+        m.sta = clamp(m.sta + REQ_KIND[q.kind].sta, 0, 100);
         st.reqs = st.reqs.filter(x => x.uid !== q.uid);
         st.members.forEach(x => { x.sched = x.sched.map(s => s === q.uid ? 'rest' : s); });
         if (q.kind === 'leave') {
-            m.sta = clamp(m.sta + 15, 0, 100); m.mood = clamp(m.mood + 12, 0, 100); m.trust = clamp(m.trust + 4 + (onBest ? 2 : 0), 0, 100);
+            m.mood = clamp(m.mood + 12, 0, 100); m.trust = clamp(m.trust + 4 + (onBest ? 2 : 0), 0, 100);
             m.doing = '請假';
             rep.notes.push(`${m.name}週${DAYS[d]}請假${onBest ? '（照他要的那天）' : ''}，信任 +${4 + (onBest ? 2 : 0)}`);
             return _fx(m, '謝謝你准假', `信任 +${4 + (onBest ? 2 : 0)}`, 'good', 'idle', 'happy');
         }
         const g = rand(2, 4);
-        m[q.stat] = clamp(m[q.stat] + g, 0, 120); m.sta = clamp(m.sta - 8, 0, 100); m.mood = clamp(m.mood + 4, 0, 100); m.trust = clamp(m.trust + 3 + (onBest ? 2 : 0), 0, 100);
+        m[q.stat] = clamp(m[q.stat] + g, 0, 120); m.mood = clamp(m.mood + 4, 0, 100); m.trust = clamp(m.trust + 3 + (onBest ? 2 : 0), 0, 100);
         m.doing = '加練';
         rep.notes.push(`${m.name}週${DAYS[d]}自己加練${STAT_NAME[q.stat]} +${g}，信任 +${3 + (onBest ? 2 : 0)}`);
         return _fx(m, '再一遍，我自己來', `${STAT_NAME[q.stat]} +${g}`, 'good', q.stat === 'vocal' ? 'mic' : 'clap', 'beam');
@@ -1597,14 +1642,14 @@
             }
             const b = SLOTS[sid];
             if (b) {
-                if (b.cost > 0 && st.money < b.cost) {
+                const cost = slotCost(sid);
+                if (cost > 0 && st.money < cost) {
                     m.doing = '沒錢自習'; m.sta = clamp(m.sta + 10, 0, 100);
                     out.push(_fx(m, '公司沒錢付學費…', '改自習', 'bad', 'idle', 'meh'));
                     continue;
                 }
-                st.money -= b.cost; rep.spent += b.cost;
-                const staD = b.sta < 0 && m.traitKey === 'stamina' ? Math.round(b.sta * 0.75) : b.sta;
-                m.sta = clamp(m.sta + staD, 0, 100);
+                st.money -= cost; rep.spent += cost;
+                m.sta = clamp(m.sta + slotSta(m, b), 0, 100);
                 m.mood = clamp(m.mood + b.mood + (m.traitKey === 'moodmaker' && b.kind === 'train' ? 1 : 0), 0, 100);
                 m.doing = b.name + '中';
                 if (b.stat && m[b.stat] >= STAT_TOP) {   // 練到頂：不加數字，練招牌技
@@ -1624,7 +1669,7 @@
             if (sid === 'music_show') {
                 if (!promoOn()) { m.doing = '休息'; m.sta = clamp(m.sta + 6, 0, 100); out.push(_fx(m, '打歌期結束了', '體力 +6', '', 'idle', 'calm')); continue; }
                 const rank = promoShow(rep);
-                m.sta = clamp(m.sta - 12, 0, 100); m.doing = '錄音樂節目';
+                m.sta = clamp(m.sta + WORK_STA[sid], 0, 100); m.doing = '錄音樂節目';
                 out.push(_fx(m, rank === 1 ? '一位！！' : rank <= 3 ? '前三名了！' : '下週再衝', `音樂節目第 ${rank} 名`, rank <= 3 ? 'good' : '', 'clap', rank <= 3 ? 'beam' : 'calm'));
                 continue;
             }
@@ -1633,7 +1678,7 @@
                 if (!dq) { m.doing = '休息'; m.sta = clamp(m.sta + 6, 0, 100); out.push(_fx(m, '錄音室今天沒有要錄的歌', '體力 +6', '', 'idle', 'calm')); continue; }
                 if (st.money < DEMO_COST) { m.doing = '缺錄音費'; out.push(_fx(m, '錄音室欠費進不去', `缺 ℛ${DEMO_COST}`, 'bad', 'idle', 'fret')); continue; }
                 st.money -= DEMO_COST; rep.spent += DEMO_COST;
-                m.sta = clamp(m.sta - 14, 0, 100); m.doing = '錄 Demo';
+                m.sta = clamp(m.sta + WORK_STA[sid], 0, 100); m.doing = '錄 Demo';
                 dq.doneDays++;
                 // 那天進棚的人唱跳魅越好這首越好；TRI 在錄音室指導每天多 +2，這週第一次錄時週報記她一句
                 dq.q = clamp(dq.q + (helperOn('vocal') ? 2 : 0) + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
@@ -1653,7 +1698,7 @@
                 if (!mv) { m.doing = '休息'; m.sta = clamp(m.sta + 6, 0, 100); out.push(_fx(m, 'MV 已經拍好了', '體力 +6', '', 'idle', 'calm')); continue; }
                 if (st.money < MV_COST) { m.doing = '缺拍攝費'; out.push(_fx(m, '片場租不起', `缺 ℛ${MV_COST}`, 'bad', 'idle', 'fret')); continue; }
                 st.money -= MV_COST; rep.spent += MV_COST;
-                m.sta = clamp(m.sta - 16, 0, 100); m.doing = '拍 MV';
+                m.sta = clamp(m.sta + WORK_STA[sid], 0, 100); m.doing = '拍 MV';
                 mv.doneDays++;
                 mv.q = clamp(mv.q + Math.round((m.dance * 0.45 + m.charm * 0.45 + m.vocal * 0.1) * 0.4) + (helperOn('choreo') ? 2 : 0), 0, 100);
                 if (mv.doneDays >= mv.needDays) {
@@ -1750,7 +1795,7 @@
     function forecast() {
         let train = 0, demo = 0, proj = 0, income = 0;
         const sched = (id) => st.members.reduce((s, m) => s + m.sched.filter(x => x === id).length, 0);
-        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += SLOTS[sid].cost; else if (sid === 'demo_rec' && demoCur()) demo += DEMO_COST; else if (sid === 'mv_shoot' && mvCur()) demo += MV_COST; }));
+        st.members.forEach(m => m.sched.forEach(sid => { if (SLOTS[sid]) train += slotCost(sid); else if (sid === 'demo_rec' && demoCur()) demo += DEMO_COST; else if (sid === 'mv_shoot' && mvCur()) demo += MV_COST; }));
         (st.projects || []).forEach(p => { if (st.members.some(m => m.sched.includes(p.uid))) proj += PROJ_KIND[p.kind].cost; });
         const short = [];
         st.activeJobs.forEach(j => {
@@ -1811,10 +1856,11 @@
         save();
         return r;
     }
+    function weeklyPay(m) { return st.stage < 3 ? 100 : (m.wage || 260); }
     function weeklyCost() {
         const save_ = st.members.filter(m => m.traitKey === 'budget').length * 150;
         const rent = Math.max(300, 650 - save_ - (helperOn('driver') ? 120 : 0));
-        const wages = st.members.reduce((s, m) => s + (m.wage || 260), 0);
+        const wages = st.members.reduce((s, m) => s + weeklyPay(m), 0);
         return { rent, wages, total: rent + wages };
     }
     function royalty() { return st.stage >= 3 ? Math.round(st.fans * 0.9) : 0; }
@@ -2073,7 +2119,7 @@
         }
         st.money += passive - fc.total;
         rep.earned += passive; rep.spent += fc.total;
-        rep.rent = fc.rent; rep.wages = fc.wages; rep.royalty = passive;
+        rep.rent = fc.rent; rep.wages = fc.wages; rep.trainee = st.stage < 3; rep.royalty = passive;
         const rl = releaseOf();
         if (rl && !rl.noted) { rl.noted = true; rep.notes.push(`《${rl.title}》實體 CD 首週 ${rl.sales} 張（${rl.grade}），公司實拿 ℛ${rl.net}，新粉 +${rl.fans}`); }
         const kept = [];
@@ -2415,9 +2461,9 @@
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit,
         startGame,
-        brushes, slotInfo, paint, applyWeekdays, beginEdit, undo, canUndo,
+        brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
-        weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, royalty,
+        weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, weeklyPay, royalty,
         passRate, acceptJob, audition, pushIn,
         outings, goOut, avg,
         BOND_STAGES, contacts, OFFICE, officeLevel,

@@ -24,6 +24,8 @@
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fa = (name) => `<i class="fa-solid ${esc(name)}" aria-hidden="true"></i>`;
     const money = (n) => 'ℛ ' + Math.round(n).toLocaleString();
+    const payLabel = (trainee = R().get().stage < 3) => trainee ? '生活費' : '薪水';
+    const weeklyPayLabel = () => R().get().stage < 3 ? '每週生活費' : '週薪';
     const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
     let root = null, offEmit = null, timer = 0, toastT = 0;
@@ -1710,7 +1712,7 @@ ${assign}</div>`;
 ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).join('');
         // 週末預估：照現在的課表算這週結束剩多少；做不完的通告提醒還差幾格
         const fc = r.forecast();
-        const bits = [`訓練 -${fc.train + fc.demo}`, `房租薪水 -${fc.fixed}`];
+        const bits = [`訓練 -${fc.train + fc.demo}`, `房租＋${payLabel()} -${fc.fixed}`];
         if (fc.proj) bits.push(`企劃 -${fc.proj}`);
         if (fc.income) bits.push(`通告 +${fc.income}`);
         if (fc.royalty) bits.push(`版稅 +${fc.royalty}`);
@@ -2212,7 +2214,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
 ${pc ? `<p class="rawa-rp-play"><span>這週的戲</span><b>${esc(pc.title)}</b>${esc(pc.premise)}</p>` : ''}
 ${rep.fansD != null ? row('全團粉絲', sg(rep.fansD), rep.fansD > 0 ? 'is-green' : rep.fansD < 0 ? 'is-red' : '') : ''}${rep.repD ? row('口碑', sg(rep.repD), rep.repD > 0 ? 'is-green' : 'is-red') : ''}
 ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money(rep.spent), 'is-red')}
-${row('其中房租雜支／薪水', `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
+${row('其中房租雜支／' + payLabel(rep.trainee), `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
 ${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
 ${list('完成的通告', rep.jobs)}${list('這週發生的事', notes)}${list('論壇風向', rep.forum)}
 ${rep.form && rep.form.length ? `<h5>本週狀態</h5><p class="rawa-rp-form">${rep.form.map(x => `<span class="${x.form < 30 ? 'is-low' : ''}">${esc(x.name)} <b>${x.form}</b>${x.sigs && x.sigs.length ? `<small>${x.sigs.map(esc).join('、')}</small>` : ''}</span>`).join('')}</p>` : ''}
@@ -2324,7 +2326,7 @@ ${p.voice ? `<blockquote>${esc(p.voice)}</blockquote>` : ''}
 <span class="rawa-note" data-r="shoot-note">${esc(People.busy ? '黎昂在整理試鏡帶，寫好才能拍照、簽人…' : Photos.note || (Photos.ready() ? '四位一次畫成一張，用「星探試鏡照」那列的生圖接口。' : '要先到 設置 → 圖片，把「星探試鏡照」那列選成自訂接口（能帶圖的 GPT 那種）。'))}</span></div>` : '';
         const cands = pool.map(c => `<div class="rawa-cand">
 <div class="rawa-cand-photo${c.photo ? ' has-photo' : ''}" data-cand-photo="${esc(c.id)}">${c.photo ? `<span class="rawa-cand-sign">${esc(c.name)}</span>` : `<span>${fa('fa-camera')}還沒拍照</span>`}</div>
-<b>${esc(c.name)}${c.age ? `<small>${c.age} 歲</small>` : ''}</b>${c.profile && c.profile.tagline ? `<p class="rawa-cand-tag">${esc(c.profile.tagline)}</p>` : ''}<small>${esc(c.role)}・${'★'.repeat(c.stars)}・週薪 ${money(c.wage)}</small>
+<b>${esc(c.name)}${c.age ? `<small>${c.age} 歲</small>` : ''}</b>${c.profile && c.profile.tagline ? `<p class="rawa-cand-tag">${esc(c.profile.tagline)}</p>` : ''}<small>${esc(c.role)}・${'★'.repeat(c.stars)}・${weeklyPayLabel()} ${money(r.weeklyPay(c))}</small>
 <small>唱 ${c.vocal}　跳 ${c.dance}　魅 ${c.charm}　${esc(c.trait)}</small>${R().roleText(c.role) ? `<small>練起來：${esc(R().roleText(c.role))}</small>` : ''}
 <blockquote>${esc(c.note)}<br>— 黎昂</blockquote>
 ${c.profile ? `<button type="button" class="rawa-btn" data-profile="${esc(c.id)}">${fa('fa-id-card')}看資料</button>` : ''}
@@ -3231,7 +3233,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
   <div class="rawa-dossier-photo" data-r="file-photo" data-file-watch="${esc(m.id)}" role="button" tabindex="0" title="去監控看他"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
-    <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　週薪：${money(m.wage || 260)}　信任：${m.trust != null ? m.trust : 60}</p>
+    <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　${weeklyPayLabel()}：${money(r.weeklyPay(m))}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('狀態', R().formOf(m))}${bar('心情', m.mood)}</div>
     ${sigLine(m)}
@@ -3256,14 +3258,14 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         const sign = (n) => (n < 0 ? '-' : '+') + money(Math.abs(n));
         const left = `
   <h4>現金</h4><p class="rawa-lg-cash${st.money < fc.total ? ' is-red' : ''}">${money(st.money)}</p>
-  <h4>每週要付</h4>${row('房租雜支', '-' + money(fc.rent), 'is-red')}${row('薪水', '-' + money(fc.wages), 'is-red')}
+  <h4>每週要付</h4>${row('房租雜支', '-' + money(fc.rent), 'is-red')}${row(payLabel(), '-' + money(fc.wages), 'is-red')}
   ${row('版稅', st.stage >= 3 ? '+' + money(r.royalty()) : '出道後才有', st.stage >= 3 ? 'is-green' : 'is-pencil')}
   <h4>照這週的課表跑完</h4>${row('週末大概剩', (est.end < 0 ? '-' : '') + money(Math.abs(est.end)), est.end < 0 ? 'is-red' : '')}
   <h4>公司</h4>${row('粉絲', st.fans.toLocaleString())}${row('口碑', st.rep + '／100')}`;
         const right = `
   <h4>${rep ? `第 ${rep.week} 週的帳` : '上週的帳'}</h4>
   ${rep ? row('收入', '+' + money(rep.earned), 'is-green') + row('支出', '-' + money(rep.spent), 'is-red') + row('淨', sign(rep.earned - rep.spent), rep.earned - rep.spent < 0 ? 'is-red' : 'is-green') : '<p class="rawa-lg-pencil">還沒跑完第一週。</p>'}
-  <h4>人事</h4>${st.members.map(x => `<div class="rawa-lg-row"><span>${esc(x.name)}</span><i></i><b>-${money(x.wage || 260)}</b>${st.members.length > 1 ? `<button type="button" class="rawa-lg-x" data-release-id="${esc(x.id)}" title="解約（違約金 ${money(400)}）" aria-label="和${esc(x.name)}解約">解約</button>` : ''}</div>`).join('')}
+  <h4>人事</h4>${st.members.map(x => `<div class="rawa-lg-row"><span>${esc(x.name)}</span><i></i><b>-${money(r.weeklyPay(x))}</b>${st.members.length > 1 ? `<button type="button" class="rawa-lg-x" data-release-id="${esc(x.id)}" title="解約（違約金 ${money(400)}）" aria-label="和${esc(x.name)}解約">解約</button>` : ''}</div>`).join('')}
   <button type="button" class="rawa-lg-reset${confirmReset ? ' is-sure' : ''}" data-act="${confirmReset ? 'reset-yes' : 'reset'}">${confirmReset ? '真的要撕掉這本、重新選團開始？再按一次' : '撕掉這本重來'}</button>`;
         return { left, right };
     }
