@@ -208,7 +208,7 @@
     function draw() {
         if (!S || !S.c || doc.hidden) return;
         const sv = q('.lss-doll');
-        if (!sv) return;
+        if (!sv || LE().wakeForDraw()) return;
         try {
             if (!S.vb) {   // 這一面的框：照衣櫥拍走路圖那格（腳底在底、身體置中），換件後重量一次
                 const f = S.c.walkFrames({ px: PX }).frames[S.view + '_stand'];
@@ -456,6 +456,7 @@
     //   衣櫥的側面臉朝左＝往左那列；往右那列左右翻。每格照原大小放、腳底貼格底、左右置中；比格子大才縮
     async function bakeSheet(c) {
         const ER = window.EmberRuntime || win.EmberRuntime;
+        if (c.rt.asleep) await LE().wakeForDraw();
         const F = c.walkFrames({ px: PX }).frames;
         const names = ['front_a', 'front_stand', 'front_b', 'side_a', 'side_stand', 'side_b', 'back_a', 'back_stand', 'back_b'];
         const bmp = {};

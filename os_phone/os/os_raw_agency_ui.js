@@ -79,7 +79,7 @@
             .replace(/(href=")#([^"]+)(")/g, (m, a, id, c) => ids.has(id) ? a + '#' + id + sfx + c : m);
     }
     const Looks = {
-        rt: null, tried: false, chars: new Map(), faces: new Map(),
+        rt: null, tried: false, faces: new Map(),
         female: (id) => { const s = String(id || ''); const head = s.indexOf('mix:') === 0 ? s.slice(4).split('|')[0] : s; return /-(woman|girl)$/.test(head); },
         // 練習生要年輕：常客裡退休族、富豪那兩款是中年長相，頭和衣服都不拿
         young: (id) => { const s = String(id || ''); const parts = s.indexOf('mix:') === 0 ? s.slice(4).split('|').slice(0, 2) : [s]; return parts.every(p => !/^(retired|wealthy)-/.test(p)); },
@@ -144,10 +144,8 @@
         },
         char(look) {
             if (!look || !this.rt || !E() || !E().look) return Promise.resolve(null);
-            let p = this.chars.get(look);
-            // 沒做成（衣櫥正忙、還沒準備好）不記：記了以後每次都拿到空的，小人一直是名字那個字
-            if (!p) { p = E().look(look).then(v => { const c = (v && v.c) || null; if (!c) this.chars.delete(look); return c; }, () => { this.chars.delete(look); return null; }); this.chars.set(look, p); }
-            return p;
+            // 角色只留在大廳那份快取，取用時才會經過喚醒，也不會拿到大廳已收掉的角色。
+            return E().look(look).then(v => v && v.c);
         },
         // 頭像（靜態一格）。每次交出去都換一組 id：同一張臉同時放在好幾處（監控底下那排、課表拍立得、企劃單子…）時，
         //   url(#id) 會拿整頁第一個同名的；那份若在藏起來（display:none）的地方，漸層、遮罩畫不出來＝臉變色、沒眼睛
@@ -158,7 +156,7 @@
             if (!c) return '';
             let svg = '';
             try { svg = c.frame({ view: 'front', t: 0, motion: 'idle', expr: expr || 'calm' }); } catch (e) { svg = ''; }
-            this.faces.set(k, svg);
+            if (svg) this.faces.set(k, svg);
             return uniqIds(svg);
         },
     };
@@ -661,7 +659,7 @@
         BOX: { x: 0, y: -30, w: 380, h: 405 },
         async show(id, edit) {
             const st = R().get(), m = (st.members || []).find(x => x.id === id), key = m && this.keyOf(m.look);
-            if (!m || !key) return;
+            if (!m) return;
             const body = sheet(`${m.name}的小人頭髮`, `<div class="rawa-hair" tabindex="-1" data-hair="${esc(id)}">
 <div class="rawa-hair-views">${this.VIEWS.map(([v, c]) => `<figure class="rawa-hair-view ${c}" data-hv="${v}">${win.AureliaSeek ? win.AureliaSeek.html('mid') : ''}</figure>`).join('')}</div>
 <p class="rawa-note" data-hair-tip>正面、側面、背面。頭髮歪了、太大太小，按「修整髮型」自己調。</p>
@@ -670,12 +668,18 @@
 <button type="button" class="rawa-btn" data-hair-do="smaller" aria-label="小一點">${fa('fa-minus')}<span>小一點</span></button><button type="button" class="rawa-btn" data-hair-do="bigger" aria-label="大一點">${fa('fa-plus')}<span>大一點</span></button><button type="button" class="rawa-btn" data-hair-do="reset">${fa('fa-rotate-left')}回到原本</button></div>
 <div class="rawa-row" data-hair-btns></div></div>`, { cls: 'rawa-hair-sheet', stack: true });
             const box = body.querySelector('.rawa-hair');
-            let c = await Looks.char(m.look);
-            if (!box.isConnected) return;
-            if (!c) { box.querySelector('[data-hair-tip]').textContent = '小人畫不出來（大廳的衣櫥沒接上）。'; return; }
             const NS = 'http://www.w3.org/2000/svg';
             const mask = body.closest('.rawa-mask');
             const btns = box.querySelector('[data-hair-btns]'), tip = box.querySelector('[data-hair-tip]'), size = box.querySelector('[data-hair-size]');
+            const waitTip = '小人還沒準備好，稍等一下再開';
+            const look = m.look;
+            let parts = this.parts.get(key);
+            if (key && !parts) {
+                try { parts = await win.OS_DB.getAppData('raw_agency', key); }
+                catch (e) { tip.textContent = waitTip; return; }
+                if (!box.isConnected) return;
+            }
+            if (!parts) { tip.textContent = '這頂是常客的頭髮，先按「畫小人頭髮」畫一頂自己的。'; return; }
             const switches = [...size.querySelectorAll('[data-hair-layer]')];
             const labels = { frontF: '前髮', frontB: '後髮', sideF: '上半', sideB: '下半' };
             // 衣櫥把後髮、下半放在獨立的群組。舊檔 fixCut 的上半可能有兩段，一起量、一起動。
@@ -685,15 +689,13 @@
                 (Math.min(...boxes.map(b => b.y)) + Math.max(...boxes.map(b => b.y + b.height))) / 2,
             ];
             let views, layers;
-            const draw = () => { views = {}; layers = {}; for (const [v] of this.VIEWS) {
+            const drawView = (c, v) => {
                 const fig = box.querySelector(`[data-hv="${v}"]`);
-                let svg = '';
-                try { svg = c.frame({ view: v, t: 0, motion: 'idle', blink: 0, expr: 'calm', box: this.BOX }); } catch (e) { svg = ''; }
-                fig.innerHTML = svg;
+                fig.innerHTML = c.frame({ view: v, t: 0, motion: 'idle', blink: 0, expr: 'calm', box: this.BOX });
                 const el = fig.querySelector('svg');
-                if (!el) continue;
+                if (!el) return false;
                 const groups = [...el.querySelectorAll('g[data-hair-sheet]')];
-                if (!groups.length) continue;
+                if (!groups.length) return true;
                 const boxes = groups.map(g => g.getBBox());
                 const keys = (v === 'back' ? [v] : [v + 'F', v + 'B']).filter(k => groups.some(g => layerOf(g, v) === k));
                 views[v] = { el, keys, active: keys[0], p: center(boxes) };
@@ -709,12 +711,23 @@
                     const y = Math.max(b.y, clip.y.baseVal.value), end = Math.min(b.y + b.height, clip.y.baseVal.value + clip.height.baseVal.value);
                     if (end > y) l.boxes.push({ x: b.x, y, width: b.width, height: end - y });
                 });
-            } };
-            draw();
-            // 小人剛換上新頭髮時第一次畫偶爾還沒帶到那頂：等一下重畫一次再判斷
-            if (!views.front) { await new Promise(r => setTimeout(r, 1500)); Looks.chars.delete(m.look); c = (await Looks.char(m.look)) || c; if (!box.isConnected) return; draw(); }
-            if (!views.front) { tip.textContent = '這頂是常客的頭髮，先按「畫小人頭髮」畫一頂自己的。'; return; }
-            let parts = this.parts.get(key) || (await win.OS_DB.getAppData('raw_agency', key)) || {};
+                return true;
+            };
+            const draw = (c) => {
+                views = {}; layers = {};
+                if (!this.VIEWS.every(([v]) => drawView(c, v))) return false;
+                // 舊三格稿沒有自訂側髮，短髮也可能沒有下半。只要求存檔裡有的片。
+                const fields = { frontF: 'front', frontB: 'back', sideF: 'sideFront', sideB: 'sideBack', back: 'backFront' };
+                return !!views.front && Object.entries(fields).every(([k, field]) => !parts[field] || layers[k]);
+            };
+            // 再取一次會重新檢查衣櫥是否醒著。畫不全時不開放保存，也不引導重畫。
+            let drawn = false;
+            for (let i = 0; i < 2 && !drawn; i++) {
+                const c = await Looks.char(look);
+                if (!box.isConnected) return;
+                try { drawn = c && draw(c); } catch (e) { console.warn('[RAW] 髮型預覽畫不出來', e); }
+            }
+            if (!drawn) { tip.textContent = waitTip; return; }
             if (this.oldAdj(parts)) parts = this.fixAdj(parts);
             const base = parts.adj || {}, ed = {};
             for (const [k, l] of Object.entries(layers)) {
@@ -1427,9 +1440,9 @@
     function drawDolls(t) {
         const st = R().get();
         dolls.forEach((d, id) => {
-            if (!d.c) return;
+            if (!d.c || !d.el.isConnected) return;
             const m = st.members.find(x => x.id === id);
-            if (!m) return;
+            if (!m || E().wakeForDraw()) return;
             const fx = ui.running ? ui.fx[id] : null;
             const motion = fx ? fx.motion : (ui.room && ui.place === 'dorm' ? (m.sta < 40 ? 'idle' : 'phone') : 'idle');
             const expr = fx ? fx.expr : moodExpr(m);
@@ -1797,7 +1810,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     const runDolls = new Map();
     function drawRun(t) {
         runDolls.forEach((s, id) => {
-            if (!s.c || !s.el.isConnected) return;
+            if (!s.c || !s.el.isConnected || E().wakeForDraw()) return;
             const fx = ui.fx[id] || {};
             let svg = '';
             try { svg = s.c.frame({ view: 'front', t: t + s.el.offsetLeft / 300, motion: fx.motion || 'idle', expr: fx.expr || 'calm' }); } catch (e) { return; }
@@ -3384,7 +3397,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
     }
     function drawShow(t) {
         showDolls.forEach(s => {
-            if (!s.c || !s.el.isConnected) return;
+            if (!s.c || !s.el.isConnected || E().wakeForDraw()) return;
             let svg = '';
             try { svg = s.c.frame({ view: 'front', t: t + s.el.offsetLeft / 300, motion: 'mic', expr: 'beam' }); } catch (e) { return; }
             const fb = s.el.querySelector('.rawa-doll-fallback'); if (fb) fb.remove();

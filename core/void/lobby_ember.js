@@ -102,19 +102,33 @@
     // ---------- 角色：照長相 id 做一次就留著；一次只做一個（衣櫥本體同時只能點一套） ----------
     const _chars = new Map();   // id → { p: Promise<{c, geo}>, used }
     let _queue = Promise.resolve();
-    function charOf(id) {
+    // 睡覺只收共用面板，角色仍在。單張圖等同一次喚醒，連續畫的先跳過這一格。
+    let _waking = null;
+    function wakeForDraw() {
+        const rt = _rtNow;
+        if (!rt || !rt.asleep || !rt.wake) return null;
+        if (!_waking) _waking = rt.wake().catch(e => console.warn('[LobbyEmber] 面板叫不醒', e)).finally(() => { _waking = null; });
+        return _waking;
+    }
+    async function charOf(id) {
         let h = _chars.get(id);
-        if (h) { h.used = Date.now(); return h.p; }
+        if (h) {
+            h.used = Date.now();
+            const v = await h.p;
+            if (v && _rtNow.asleep) await wakeForDraw();
+            return v && !_rtNow.asleep ? v : null;
+        }
         h = { used: Date.now(), p: null };
         h.p = _queue = _queue.then(async () => {
             const rt = await runtime();
             if (!rt) return null;
-            if (rt.asleep && rt.wake) await rt.wake();   // 共用面板睡著：做人、量框都要它醒著
+            if (rt.asleep) await wakeForDraw();
+            if (rt.asleep) { _chars.delete(id); return null; }
             let c;
             if (_isMix(id)) {   // 路過的客人：拿現成常客的包拼（不叫衣櫥重做）；沒寫眼睛的照 id 補一雙
                 const eid = _eyedMix(id);
                 const pack = await _mixPack(rt, eid);
-                if (!pack) return null;
+                if (!pack) { _chars.delete(id); return null; }
                 const mx = _parseMix(eid);
                 c = await rt.character(Object.assign({ id, skin: mx.skin }, mx.eyeColor ? { eyeColor: mx.eyeColor } : {}), { pack });
             } else if (_isRecipe(id)) {   // 造型店配的（lobby_styleshop.js）：衣櫥入口第 7 段那些欄位；髮型、整套是常客那幾套就拼現成的包，不叫衣櫥重做
@@ -556,7 +570,6 @@
         return el;
     }
 
-    let _waking = null;
     function _tick() {
         const LS = window.LobbyStage, S = LS && LS._S;
         if (document.hidden) return;
@@ -565,8 +578,7 @@
         //   蓋住時人停在原地，掀開下一格接著畫
         try { if (LS && LS._b && LS._b.stageHidden && LS._b.stageHidden()) return; } catch (e) {}
         // 共用面板睡著（剛剛沒人畫、入口收了）：叫醒再畫，醒來前這幾格跳過（底下拍好的圖照常在）
-        const rt = _rtNow;
-        if (rt && rt.asleep && rt.wake) { if (!_waking) _waking = rt.wake().catch(e => console.warn('[LobbyEmber] 面板叫不醒', e)).finally(() => { _waking = null; }); return; }
+        if (wakeForDraw()) return;
         const now = performance.now() / 1000;
         for (const b of [..._binds]) {
             const n = b.n;
@@ -753,7 +765,7 @@
         bind, unbind,
         eyeSeg, EYE_SETS,           // 👀 大家共用的眼睛：eyeSeg(固定這人的字, 女生?, 眼色hex) → 長相 id 第六格「款式~hex」（素顏企劃照試鏡照挑色也叫這個）
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
-        look: charOf,
+        look: charOf, wakeForDraw,
         // 造型店（lobby_styleshop.js）：拿衣櫥入口做事，跟大廳的小人排同一條隊（衣櫥本體同時只能點一套）
         queued: (fn) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? fn(rt) : null; }).catch(e => { console.warn('[LobbyEmber] 造型店那件沒做成', e); return null; })),
         quickPack,                  // 配方的髮型、整套是常客那幾套 → 拼好的 { spec, pack }（不叫衣櫥重做）；不行回 null（造型店用）

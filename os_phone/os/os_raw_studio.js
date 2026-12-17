@@ -1374,6 +1374,7 @@
             const on = !!(t && t.who && t.who.id === d.m.id && (t.phase === 'beat' || t.phase === 'ask'));
             d.el.classList.toggle('is-on', on);
             if (!d.c) return;
+            if (d.c.rt?.asleep) { (win.LobbyEmber || window.LobbyEmber).wakeForDraw(); return; }
             const singing = on && t.phase === 'beat';
             const expr = now < d.until ? d.expr : singing ? 'happy' : 'calm';
             let svg = '';
@@ -2199,8 +2200,12 @@
         if (!cos) return Promise.resolve(S.charOf(m));
         const key = m.id + '|' + R.costume().k + '|' + JSON.stringify(cos);   // 同一張卡每人搭法不同、換個搭法會變：照實際那套當鑰匙
         S.cos = S.cos || new Map();
-        if (S.cos.has(key)) return S.cos.get(key);
         const E = win.LobbyEmber || window.LobbyEmber, mine = S;
+        if (S.cos.has(key)) return S.cos.get(key).then(async c => {
+            if (!c?.rt?.asleep) return c;
+            await E.wakeForDraw();
+            return c.rt.asleep ? null : c;
+        });
         const p = Promise.resolve(S.charOf(m)).then(async (base) => {
             if (!base || !base.pack || !E || !E.packChar || !E.queued) return base;
             const nc = await E.packChar(base.pack, (base.spec && base.spec.skin) || null);
