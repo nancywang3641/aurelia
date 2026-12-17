@@ -705,16 +705,16 @@ const VN_TTS_Panel = {
     },
 
     switchTab(tab) {
+        // 舊頁鍵也要選中現在的分頁，讓標籤和內容一致。
+        if (tab === 'models') tab = 'voices';
+        else if (tab === 'basic') tab = 'main';
+        else if (tab === 'chars') tab = 'npc';
         this._currentTab = tab;
         this._renderNav();
         this._renderBody(tab);
     },
 
     _renderBody(tab) {
-        // 分頁改過名：模型表單、儲存、匯入那些還在叫舊名（models＝音色、basic＝主設定）
-        if (tab === 'models') tab = 'voices';
-        else if (tab === 'basic') tab = 'main';
-        else if (tab === 'chars') tab = 'npc';   // 角色分頁併進角色配音名單；聲線鎖搬到 NPC 頁
         const body = document.getElementById(this._bodyId);
         if (!body) return;
         const cfg = this._cfg();
@@ -846,12 +846,12 @@ const VN_TTS_Panel = {
         const body = document.getElementById(this._bodyId);
         if (body) this._savedListScroll = body.scrollTop;
         this._modelFormMode = 'add';
-        this._renderBody('models');
+        this._renderBody('voices');
     },
 
     cancelModelForm() {
         this._modelFormMode = null;
-        this._renderBody('models');
+        this._renderBody('voices');
         this._restoreListScroll(); // 👈 取消時恢復高度
     },
 
@@ -923,7 +923,7 @@ const VN_TTS_Panel = {
 
         if (!tts.save()) return;
         this._modelFormMode = null;
-        this._renderBody('models');
+        this._renderBody('voices');
 
         if (newCount === 0 && updateCount === 0) {
             this._toast('配置檔內無模型資料');
@@ -936,7 +936,7 @@ const VN_TTS_Panel = {
         const body = document.getElementById(this._bodyId);
         if (body) this._savedListScroll = body.scrollTop;
         this._modelFormMode = id;
-        this._renderBody('models');
+        this._renderBody('voices');
     },
 
     saveModel(originalId) {
@@ -985,7 +985,7 @@ const VN_TTS_Panel = {
         if (!tts.save()) return;
         this._modelFormMode = null;
         this._toast('✓ 模型已儲存');
-        this._renderBody('models');
+        this._renderBody('voices');
         this._restoreListScroll(); // 👈 儲存後恢復高度
     },
 
@@ -996,7 +996,7 @@ const VN_TTS_Panel = {
         if (!tts) return;
         const C = tts.config;
         const model = C.models && C.models[id];
-        if (!model) { this._toast('找不到這個模型，可能已經刪掉了'); this._renderBody('models'); return; }
+        if (!model) { this._toast('找不到這個模型，可能已經刪掉了'); this._renderBody('voices'); return; }
         const name = model.name || id;
         if (!await AUI.confirm(`確定要刪除「${name}」嗎？\n用這個模型的角色、旁白、系統音、NPC 分類會一起解除綁定。\n電腦上的模型檔案不會被刪。`)) return;
 
@@ -1020,7 +1020,7 @@ const VN_TTS_Panel = {
 
         if (!tts.save()) return;
         if (this._modelFormMode === id) this._modelFormMode = null;
-        this._renderBody('models');
+        this._renderBody('voices');
         requestAnimationFrame(() => {
             const b = document.getElementById(this._bodyId);
             if (b) b.scrollTop = currentScroll;
@@ -1060,7 +1060,7 @@ const VN_TTS_Panel = {
         });
 
         tts.save();
-        this._renderBody('models');
+        this._renderBody('voices');
         
         // 原地恢復高度
         requestAnimationFrame(() => {
@@ -1163,7 +1163,7 @@ const VN_TTS_Panel = {
         // 旁白如果也用 IndexTTS，一起帶著改，免得只改一半
         if (tts.config.narratorIndex) tts.config.narratorIndex.url = base;
         if (!tts.save()) return;
-        this._renderBody('basic');
+        this._renderBody('main');
         this._toast(`✓ ${n} 個音色都改成 ${base}`);
     },
 
@@ -1268,7 +1268,7 @@ const VN_TTS_Panel = {
             prev ? updated++ : added++;
         }
         if (!tts.save()) return;
-        this._renderBody('models');
+        this._renderBody('voices');
         this._toast(`✓ 音色 ${added} 新增／${updated} 更新，各帶 ${srvEmos.length} 種情緒`);
     },
 

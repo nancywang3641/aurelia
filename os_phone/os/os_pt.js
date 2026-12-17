@@ -717,7 +717,7 @@
             '</div>';
         itemsEl.innerHTML =
             card('house' + (built ? ' done' : ''), 'fa-house-chimney', '蓋你的房', built ? '視差城市裡已經有你的家' : '在視差城市擁有一間自己的房子。', houseBtn) +
-            card('ach', 'fa-award', '成就兌換', '把成就交給白兔估價，換成 PT。異常成就請到 404 找柴郡。', achBtn) +
+            card('ach', 'fa-award', '成就兌換', '白兔估價換 PT。異常成就在 404 圓桌的黑市估值。', achBtn) +
             card('loot', 'fa-suitcase-rolling', '戰利品估值', '從視差世界帶回來、並選擇要換成 PT 的東西。', lootBtn) +
             card('cafe' + (cx.can > 0 ? '' : ' locked'), 'fa-mug-hot', '書咖帳戶', cafeDesc, cafeBtn);
 

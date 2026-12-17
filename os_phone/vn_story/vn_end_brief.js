@@ -298,11 +298,11 @@
                     if (V && typeof V.sendPlayerLine === 'function' && V.sendPlayerLine(val)) closeSide();
                     return;
                 }
-                if (!tv) { _toast('找不到酒館的輸入框，請到資料中心送出'); return; }
+                if (!tv) { _toast('找不到酒館的輸入框，尚未送出'); return; }
                 tv.push();
                 const d = win.document || document;
                 const btn = d.getElementById('send_but');
-                if (!btn) { _toast('找不到酒館的送出鍵，請到資料中心送出'); return; }
+                if (!btn) { _toast('找不到酒館的送出鍵，尚未送出'); return; }
                 btn.click();
                 closeSide();
             };

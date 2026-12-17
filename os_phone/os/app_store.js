@@ -1,5 +1,5 @@
 // os_phone/os/app_store.js
-// 🛒 應用商店：手機殼裡「貼上匯入」或「開創作室生成」完整 HTML 功能型 app，安裝到桌面。
+// 🛒 應用商城：匯入 HTML 應用、管理已安裝的應用。
 // UI：首頁總覽（AI生成→OS_STUDIO / 匯入）+ 匯入 view + 我的應用 view + 底部 nav。
 (function () {
     'use strict';
@@ -101,7 +101,7 @@
       +   '<div class="ws-views">'
       // ── 首頁 ──
       +     '<div class="ws-view active" data-view="home">'
-      +       '<div class="ws-home-hd"><button class="ws-back ws-home-back" type="button" title="返回桌面"><i class="fa-solid fa-chevron-left"></i></button><div class="ws-home-hd-tx"><div class="ws-home-title">應用工坊 <i class="fa-solid fa-wand-magic-sparkles ws-spark"></i></div><div class="ws-home-sub">創造屬於你的專屬應用</div></div></div>'
+      +       '<div class="ws-home-hd"><button class="ws-back ws-home-back" type="button" title="返回桌面"><i class="fa-solid fa-chevron-left"></i></button><div class="ws-home-hd-tx"><div class="ws-home-title">應用商城 <i class="fa-solid fa-wand-magic-sparkles ws-spark"></i></div><div class="ws-home-sub">創造屬於你的專屬應用</div></div></div>'
       // 🎩 做給劇情用的那半（VN 組件／製作互動面板／特效工坊／劇情主題）2026-08-26 搬去廣場的
       //    帽匠工坊（core/void/lobby_workshop.js）＝走得進去的一間店。
       //    世界書／我的角色 2026-09-20 搬去書咖（現在是右後牆書櫃那一顆「角色與世界書」，一扇窗兩個分頁），
@@ -513,5 +513,5 @@
     }
 
     win.APP_STORE = { launch: launch };
-    console.log('✅ APP_STORE（應用工坊）模組就緒');
+    console.log('✅ APP_STORE（應用商城）模組就緒');
 })();

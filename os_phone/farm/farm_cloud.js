@@ -322,7 +322,7 @@
     // 打開後院時：拿「別人偷吃玩家、玩家還沒看過」的那幾筆（伺服器同時記成看過了，兩台不會各寫一次日記）
     function claimSteals() { return enabled() ? call('POST', '/v1/farm-steals/claim', {}) : Promise.resolve({ list: [] }); }
 
-    // ── 住戶醒來時間（在這裡調，VPS 上每 5 分鐘照這份叫人；伺服器那半見 relay 的 /v1/farm-schedule）──
+    // ── 住戶顧田狀態、手動喚醒與雇工──
     function call(method, p, body) {
         var c = cfg();
         var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -345,7 +345,7 @@
     var PEOPLE = [{ id: 'aluo', name: '阿洛' }, { id: 'dan', name: '丹' }];
     try {
         if (window.AUI && window.AUI.registerHelp) window.AUI.registerHelp({
-            farm_residents: { title: '住戶顧田', body: '11 月 23 日起，後院不再自己照時間叫他們起來：顧田併進宿舍的日程。他們在宿舍醒來時會看到自己那塊後院，要不要顧、什麼時候再來，自己在日程裡排（留言板「日程表」看得到）。\n他們雇的小精靈每天早上 9 點、下午 3 點照常上班，你電腦關著也一樣；小精靈不會買種子和乾草，所以老闆還是要隔一兩天來看一次。\n「現在叫他起來」是叫他專門起來顧一趟後院：你電腦開著叫宿舍的他，關著叫伺服器上的出差版。醒一次會用掉一點你帳號的額度（丹用 Claude，阿洛用 ChatGPT）。伺服器每 5 分鐘看一次，所以會晚幾分鐘。\n每天清晨 4 點結算他們兩塊地。' }
+            farm_residents: { title: '住戶顧田', body: '住戶在宿舍的日程裡自己安排顧田時間。\n他們雇的小精靈每天早上 9 點、下午 3 點照常上班，你電腦關著也一樣；小精靈不會買種子和乾草，所以老闆還是要隔一兩天來看一次。\n「現在叫他起來」是叫他專門起來顧一趟後院：你電腦開著叫宿舍的他，關著叫伺服器上的出差版。醒一次會用掉一點你帳號的額度（丹用 Claude，阿洛用 ChatGPT）。伺服器每 5 分鐘看一次，所以會晚幾分鐘。\n每天清晨 4 點結算他們兩塊地。' }
         });
     } catch (e) {}
     function when(sec) {
@@ -385,9 +385,8 @@
         //     他們在宿舍醒來時順便顧（橋 farm_shift.wake_block），什麼時候來自己在日程裡排。「現在叫他起來」留著。
         function card(p) {
             var st = (doc.status || {})[p.id], queued = (doc.wakeQueued || {})[p.id];
-            return '<section class="fr-card is-on">' +
+            return '<section class="fr-card">' +
                 '<header><strong>' + p.name + '</strong></header>' +
-                '<p class="fr-note">' + fa('fa-calendar-days') + '<span>什麼時候來顧，他在宿舍的日程自己排（留言板「日程表」看得到）。</span></p>' +
                 '<p class="fr-last">' + lastLine(st, queued) + '</p>' +
                 '<button type="button" class="fc-btn" data-fr="wake" data-who="' + p.id + '"' + (queued ? ' disabled' : '') + '>' + fa('fa-bell') + '現在叫他起來</button>' +
                 '</section>';

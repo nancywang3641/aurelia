@@ -42,8 +42,6 @@
         { id: 'wx',     name: 'Ping', icon: 'fa-comment',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微信'], 'Ping')(c); } },
         { id: 'wb',     name: 'Orbit', icon: 'fa-satellite',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['微博'], 'Orbit')(c); } },
         { id: 'cal',    name: '日曆', icon: 'fa-calendar-days',  mode: 'inside', go: function (c) { return _need(win.__PHONE_APPS && win.__PHONE_APPS['日曆'], '日曆')(c); } },
-        // 🔮 塔羅已搬進廣場的占卜小屋（快轉地圖→占卜小屋→點紫薇→占卜）；手機不再重複開一個門。
-        //    PWA 獨立版還是走手機那條（那邊沒有廣場），見 index.js / index.html 的 PhoneSystem.install。
         // 🏢 房產/家具已移出手機：合併成「房產手帳」獨立窗口（大廳右側 dock 的房產鈕）
         // 📖 劇情閱讀器不放手機了：入口在劇情裡的章節面板左上（找內容、看原文），某章播不出來時也會問要不要打開那章原文
         // 🌱 後院：阿洛的農場＋牧場（os_phone/os/os_farm.js，第一次打開才載入那批檔）。自己走的舞台，要整個畫面 → out
@@ -54,7 +52,6 @@
         { id: 'raw', name: '素顏企劃', icon: 'fa-star', mode: 'out', go: function () {
             if (win.AureliaControlCenter && win.AureliaControlCenter.launchGameApp) win.AureliaControlCenter.launchGameApp('raw');
         } },
-        // 🏪 黑市已搬到 404 號房的柴郡身上（快轉地圖→404→點柴郡→黑市；立繪模式走前往→黑市）；手機不再重複開一個門。
         { id: 'settings', name: '樣式', icon: 'fa-paintbrush', mode: 'inside', go: function (c) { _renderSettings(c); } },
         { id: 'appstore', name: '應用商城', icon: 'fa-bag-shopping', mode: 'inside', go: function (c) { return _need(win.APP_STORE && win.APP_STORE.launch ? win.APP_STORE : null, '應用商城').launch(c); } },
         // 🧩 組件：應用商城的對照物 —— 商城是「拿到一個應用、裝到桌面」，這裡是「做一個組件、放到主畫面」
@@ -477,7 +474,7 @@
         }).join('');
         c.innerHTML =
             '<div class="aps-set">'
-          +   '<div class="aps-set-top sysh"><button class="aps-set-back sysh-back" id="aps-set-back" type="button" title="返回">‹</button><span class="aps-set-h sysh-title">手機設置</span></div>'
+          +   '<div class="aps-set-top sysh"><button class="aps-set-back sysh-back" id="aps-set-back" type="button" title="返回">‹</button><span class="aps-set-h sysh-title">樣式</span></div>'
           +   '<div class="aps-set-sec">主題</div><div class="aps-set-ths">' + thBtns + '</div>'
           +   '<div class="aps-set-row"><button id="aps-set-newth" class="aps-set-btn ghost" type="button">做一套新的</button></div>'
           +   '<div class="aps-set-subnote">一套主題會換掉桌布、圖標排法、時鐘位置、底排，還有各個系統頁面的配色。下面幾項可以再單獨蓋過它。</div>'
@@ -566,11 +563,11 @@
             if (!container) return;
             var _o = {};
             try { _o = JSON.parse(win.localStorage.getItem('aurelia_app_opened')) || {}; } catch (e) {}
-            _o[id] = Date.now(); _lsSet('aurelia_app_opened', JSON.stringify(_o), 'app 最近打開的時間');   // 最近使用時間(給應用工坊顯示)
+            _o[id] = Date.now(); _lsSet('aurelia_app_opened', JSON.stringify(_o), 'app 最近打開的時間');   // 最近使用時間(給應用商城顯示)
             container.innerHTML = '<div class="aps-loading">' + (window.AureliaSeek ? window.AureliaSeek.html('mid') : '') + '<span>載入中…</span></div>';
             const dbp = (win.OS_DB && win.OS_DB.getPhoneApp) ? win.OS_DB.getPhoneApp(id) : Promise.resolve(null);
             Promise.resolve(dbp).then(async function (rec) {
-                if (!rec || !rec.html) { container.innerHTML = '<div class="aps-fail">app 內容遺失，請到應用商店重裝</div>'; return; }
+                if (!rec || !rec.html) { container.innerHTML = '<div class="aps-fail">應用內容遺失，請從「應用商城」重新匯入</div>'; return; }
                 const R = win.AppRuntime;
                 if (!R || !R.mountAppIframe) { container.innerHTML = '<div class="aps-fail">app 執行器未載入</div>'; return; }
                 // 🔐 匯入後沒預覽過就裝上桌面的別人做的 app：第一次打開先問（按「先不要」回主畫面，不跑）
@@ -638,7 +635,6 @@
             // 🎭 角色中心（11-16）：每個角色的素材和裝扮。它自己開一個窗蓋在 app 區上，按它的返回＝回主畫面
             { id: 'chars',  name: '角色中心', icon: 'fa-address-book', mode: 'inside', go: function (c) { var G = win.OS_CHAR_GALLERY; if (G && G.open) { G.open('', { from: c, onClose: function () { if (!_inLeave) _home(); } }); } else { c.innerHTML = '<div class="aps-fail">角色中心還沒載入</div>'; } } },
             { id: 'avsvar', name: '狀態檔案', icon: 'fa-dice', mode: 'inside', go: function (c) { _mountTool(win.OS_AVS && (win.OS_AVS.launchApp || win.OS_AVS.launch), c); } },
-            // 創作室獨立 app 已移除：所有創作功能都從「應用商城」進(工坊首頁已內含 製作面板/主題/世界書/我的角色 等入口)
             { id: 'phone',  name: '電話',   icon: 'fa-phone', mode: 'inside', go: function (c) { if (win.OS_DIALER && win.OS_DIALER.launch) { win.OS_DIALER.launch(c); } else { c.innerHTML = '<div class="aps-fail">電話模組未載入</div>'; } } },
         ];
         if (standalone) {

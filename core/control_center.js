@@ -895,6 +895,7 @@
     if (window.AUI && window.AUI.escLayer) window.AUI.escLayer(_openPanel, AureliaControlCenter.closePanel);
 
     AureliaControlCenter.launchGameApp = function(key) {
+        if (key === 'worldbook' && !window.OS_WORLDBOOK) return AureliaControlCenter.showOsApp(key);
         const GAME_APP_MAP = {
             map:        () => window.OS_MAP?.launchApp,
             worldbook:  () => window.OS_WORLDBOOK?.launch,
@@ -955,6 +956,11 @@
             return;
         }
         if (!isVisible) AureliaControlCenter.show();
+        // 酒館的 OS_LOREBOOK 只供讀取，舊世界書入口交給書櫃。
+        if ((appName === '世界書' || appName === 'worldbook') && !window.OS_WORLDBOOK) {
+            window.LobbyStage.openShelfBook('worldbook');
+            return;
+        }
         const root = phoneFrame;
         if (!root) return;
 
@@ -974,8 +980,8 @@
             container.appendChild(div);
 
             const map = {
-                '世界書': window.OS_WORLDBOOK || window.OS_LOREBOOK,
-                'worldbook': window.OS_WORLDBOOK || window.OS_LOREBOOK,
+                '世界書': window.OS_WORLDBOOK,
+                'worldbook': window.OS_WORLDBOOK,
                 '提示詞': window.OS_PROMPTS,
                 'avs': window.OS_AVS,
                 '變數工坊': window.OS_AVS,

@@ -515,7 +515,7 @@
           +       '<input class="pth-name" type="text" placeholder="給它一個名字">'
           +       '<button class="pth-btn pth-keep" type="button">存起來並套用</button>'
           +     '</div>'
-          +     '<div class="pth-note">存起來之後，它會出現在手機設置的主題那一排，跟內建那四套並排。不想要了在那排上點它右上角的叉。</div>'
+          +     '<div class="pth-note">存好後會出現在「樣式」的主題列。點自訂主題右上角的叉就能移除。</div>'
           +   '</div>'
           + '</div>';
 

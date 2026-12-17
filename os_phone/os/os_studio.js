@@ -383,9 +383,9 @@ JSON 字串值裡禁止出現真實換行字元，換行用跳脫寫法（反斜
                         AUI.alert(`[${data.tagId}] 已建立！已存進「VN組件」。`);
                         document.getElementById('studio-tab-gallery')?.click();
                     } else if (_vnPanelType === '共用') {
-                        AUI.alert(`[${data.tagId}] 已建立（共用）！劇情裡會自動跳出渲染、也裝進手機「應用工坊 · 我的應用」、並在「VN組件」可見，兩邊讀同一份資料。` + (_aid ? '' : '\n(裝機未完成，可到我的應用重試)'));
+                        AUI.alert('[' + data.tagId + '] 已存入「VN 組件」。' + (_aid ? '\n與「應用商城 → 我的應用」共用。' : '\n手機應用未安裝成功。'));
                     } else {
-                        AUI.alert(`[${data.tagId}] 已建立，並裝進手機 →「應用工坊 · 我的應用」！` + (_aid ? '' : '\n(裝機未完成，可到我的應用重試)'));
+                        AUI.alert('[' + data.tagId + '] 已建立' + (_aid ? '，並裝進手機 →「應用商城 · 我的應用」！' : '。\n手機應用未安裝成功。'));
                     }
                 }
             }
@@ -1990,7 +1990,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
             </div>
             <div class="vth-pane vth-pane-css">
                 <textarea id="vth-css-area" class="vth-css-area" spellcheck="false" placeholder="${esc(ph)}">${esc(css)}</textarea>
-                <div class="vth-css-hint">左邊跟 AI 講、或直接在這裡改，右邊即時預覽。AI 每次回的是完整的最新 CSS，會自動套進當前世界；改壞了按「還原上一版」。主題是設計工作，用「寫作→API 設置」的主模型。</div>
+                <div class="vth-css-hint">可直接編輯 CSS，或請 AI 修改。AI 改好的主題會自動套用到目前世界，想復原可按「還原上一版」。</div>
             </div>
             <div class="vth-pane vth-pane-gal">
                 <div class="vth-gal">
@@ -2146,7 +2146,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
             //   出來就是「同一個矩形換顏色」。慢一點貴一點，換的是它真的會設計。
             const chat = (typeof api?.chatMain === 'function') ? api.chatMain.bind(api)
                 : (typeof api?.chatSecondary === 'function') ? api.chatSecondary.bind(api) : null;
-            if (!chat) { AUI.alert('AI 不可用，請先到「寫作 → API 設置」設好主模型'); return; }
+            if (!chat) { AUI.alert('目前無法使用 AI 修改主題，輸入的內容已保留。'); return; }
             sayEl.value = '';
             if (!chatLog.length) chatBox.innerHTML = '';
             chatLog.push({ role: 'user', text });
@@ -3745,7 +3745,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
         return (tpl && tpl.tagId) || '面板';
     }
 
-    // 把一個「應用/共用」模板裝成手機 app（進「應用工坊·我的應用」+ 桌面圖標）。
+    // 把一個「應用/共用」模板裝成手機 app（進「應用商城·我的應用」+ 桌面圖標）。
     // 以 srcTplId 去重：已裝過就更新內容(編輯後重存會更新)，沒裝過才新增。回傳 app id。
     // 🧩 把做好的東西放上手機主畫面（見 os_widgets.js）。
     //   只取畫面與樣式，不帶那段程式：組件是擺著看的，要跑程式的東西該做成應用。
@@ -4722,7 +4722,7 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
             // ↓ 自檢引擎（os_studio_selfcheck.js）用：預覽層跑面板 js 抓到的同步錯誤
             get lastPreviewJsError() { return _pvLastJsError; },
         },
-        // 給「應用工坊 · 我的應用」的管理按鈕用：靠 srcTplId 操作該 app 的可編輯底稿
+        // 給「應用商城 · 我的應用」的管理按鈕用：靠 srcTplId 操作該 app 的可編輯底稿
         openEditApp: async function (tplId, c) {
             try { if (c) launch(c, 'vn_ui'); } catch (e) {}   // 直接落製作面板編輯器，不經死首頁
             const tpl = await _getTplById(tplId);

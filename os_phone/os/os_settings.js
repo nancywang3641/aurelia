@@ -2524,13 +2524,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (park) box.querySelectorAll('#img-avatar-size, #img-scene-size, #img-scene-size-custom, #img-bg-size').forEach(el => park.appendChild(el));
             try { _pinComfyLegacyRows(); } catch (e) {}   // 刪掉某個包之後，用它的列在這裡接回一模一樣的包
             const routes = M.getRoutes(), styles = M.getStyles(), svcs = _svcChoices();
-            // 有列還沒選接口（新玩家一開始全是）：在表格上面講清楚要先去哪裡接（11-17 Gemini：沒有引導去哪裡新增）
             const _unset = M.USES.filter(u => !M.serviceForUse(u.id)).length;
-            const _hint = _unset
-                ? '<div class="img-use-hint"><i class="fa-solid fa-circle-info"></i> 有 ' + _unset + ' 個用途未選擇接口，不會產生圖片。請先在上方 '
-                    + ['novelai:NAI', 'comfyui_direct:ComfyUI', 'custom_api:自訂接口'].concat(isStandalone ? [] : ['tavern_sd:酒館']).map(x => { const k = x.split(':'); return '<a class="img-use-hint-go" onclick="window._switchImgTab && window._switchImgTab(\'' + k[0] + '\')">' + k[1] + '</a>'; }).join('、')
-                    + ' 任一頁完成設定，再回到此處選擇；若全部使用同一接口，可用下方「批次設定」。</div>'
-                : '';
+            const _hint = _unset ? '<div class="set-desc">還有 ' + _unset + ' 個用途未選接口，無法生圖。</div>' : '';
             box.innerHTML = _hint + _allHtml(svcs, styles) + M.USES.map(u => {
                 const r = routes[u.id] || {};
                 const legacySvc = M.legacyServiceOf(u.id);

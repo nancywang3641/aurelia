@@ -61,7 +61,7 @@
     var c;
     try { c = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (_) { c = {}; }
     if (!c.url || !c.key) {
-        say('還沒設定連線。<br>去 <b>設定 → 系統/備份 → 手機通知</b> 填一次網址跟密鑰，這裡就會自己讀到。');
+        say('還沒設定連線。<br>在網頁版 <b>設置 → 備份與系統（備份）→ 手機通知</b> 填入網址和金鑰。');
         return;
     }
 

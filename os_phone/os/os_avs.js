@@ -61,9 +61,9 @@
                             好感度 = 0　← 名字也可以用中文
                         </div>
 
-                        <div style="color:var(--os-ink);font-weight:bold;margin-bottom:6px;"><i class="fa-solid fa-fire"></i> 第二步：用「煉丹爐」做一個好看的面板（可選）</div>
+                        <div style="color:var(--os-ink);font-weight:bold;margin-bottom:6px;"><i class="fa-solid fa-fire"></i> 第二步：製作 UI 面板（可選）</div>
                         <p style="color:rgba(var(--os-ink-rgb), 0.6);margin:0 0 16px;">
-                            選好項目後，描述你想要的風格（例如「暗黑奇幻、血紅色」），就可以請它幫你做一個狀態面板。做好後到「展廳」打開，故事進行時就會看到這個面板，而不是一排純數字。
+                            在「我的檔案」按「為這個檔案煉個 UI 面板」，描述想要的風格。做好後會在檔案下方顯示預覽，標示「啟用中」的面板會用在故事裡。
                         </p>
 
                         <div style="color:var(--os-ink);font-weight:bold;margin-bottom:6px;"><i class="fa-solid fa-bolt"></i> 第三步：設定條件規則（可選）</div>
@@ -79,8 +79,7 @@
 
                         <div style="color:var(--os-ink);font-weight:bold;margin-bottom:6px;"><i class="fa-solid fa-chart-simple"></i> 故事進行中：查看目前狀態</div>
                         <p style="color:rgba(var(--os-ink-rgb), 0.6);margin:0 0 16px;">
-                            打開右側「資料中心」→「<i class="fa-solid fa-chart-simple"></i> 狀態」，就能看到目前的數值，以及每一章改了什麼。<br>
-                            如果這一章的數值改錯了，可以按「<i class="fa-solid fa-rotate-left"></i> 回朔上一章節」復原。
+                            章末的「狀態變化」會列出這一章改了什麼。完整數值可在資料中心查看。
                         </p>
 
                         <div style="color:var(--os-ink);font-weight:bold;margin-bottom:6px;"><i class="fa-solid fa-lightbulb"></i> 提示：告訴它怎麼更新數字</div>
@@ -367,7 +366,7 @@
         content.scrollTop = top;
     }
 
-    // === 同步變數包定義到酒館世界書（讓酒館主模型寫劇情時看到變數說明）===
+    // === 清理酒館世界書中的舊變數說明條目===
     // 觸發時機：AI 生成 / 編輯儲存 / 刪除變數包 之後
     // PWA 不需要（PWA 的主模型走自家機制，不靠酒館世界書）
     async function syncVarPackToLorebook() {
@@ -644,22 +643,9 @@
         const allRules = win.OS_AVS_RULES?.loadRules?.() || [];
         const _curCid = win.OS_AVS_ADAPTER?.getCurrentChatId?.() || '';
 
-        // 建檔入口一律走「狀態檔案」的建檔畫面（開始追蹤狀態／簡易預設／自己建），這裡不再放第二套按鈕。
-        //    一個故事一套追蹤欄位就夠——擺兩組入口只會誘導做出重複包；要重做就先刪舊的。
-
-        if (currentPacks.length === 0) {
-            listEl.innerHTML = '<div style="text-align:center; padding:30px 20px; color:rgba(var(--os-ink-rgb), 0.20); font-size:13px;">尚無檔案<br><br>回上方建檔畫面選一種建立方式</div>';
-            return;
-        }
-
-        const _mine = storyPacks(currentPacks, _curCid, bookPackId());
-        // 有檔案、但沒有一個是這個故事的（例如舊版在 PWA 生的包 chatId 是空的）→ 這裡以前是整片空白，
-        //   看起來像「生成失敗」。明講一句，並指去看得到它們的地方。
-        if (!_mine.length) {
-            listEl.innerHTML = '<div style="text-align:center; padding:30px 20px; color:rgba(var(--os-ink-rgb), 0.20); font-size:13px;">這個故事還沒有自己的檔案<br><br>已有的 ' + currentPacks.length + ' 份屬於別的故事<br>回上方建檔畫面用「<i class="fa-solid fa-clipboard"></i> 沿用其他故事的設定」搬過來</div>';
-            return;
-        }
-        _mine.forEach(pack => {
+        const mine = storyPacks(currentPacks, _curCid, bookPackId());
+        container.querySelector('.avs-packs-title').hidden = !mine.length;
+        mine.forEach(pack => {
             const rulesCount = allRules.filter(r => r.packId === pack.id).length;
             // 找此 pack 的 UI 面板（只看屬於 AVS 的：有 packId + 沒 VN 標記）
             const packTpls = currentTemplates.filter(t => t.packId === pack.id && !t.isVNTag && !t.isBlock && !t.tagId);
@@ -679,7 +665,7 @@
                 <div class="pack-ui-area" style="margin-top:14px; padding-top:12px; border-top:1px dashed rgba(var(--os-ink-rgb), 0.10);"></div>
             `;
 
-            // === 嵌入 UI 面板區（取代原本獨立「展廳」tab）===
+            // === 檔案內的 UI 面板區 ===
             const uiArea = card.querySelector('.pack-ui-area');
             if (!activeTpl) {
                 uiArea.innerHTML = `
@@ -782,21 +768,21 @@
             card.querySelector('.btn-edit').onclick = () => openPackEditor(container, pack);
             card.querySelector('.btn-rules').onclick = () => openRulesModal(container, pack);
             card.querySelector('.btn-del').onclick = async () => {
-                // 列出此 pack 綁定的展廳 UI 模板 + 條件規則（讓用戶看清楚會連帶刪什麼）
+                // 列出此 pack 綁定的UI 面板 + 條件規則（讓用戶看清楚會連帶刪什麼）
                 const tplsAll = await win.OS_DB.getAllUITemplates();
                 const orphanedTpls = (tplsAll || []).filter(t => t.packId === pack.id);
                 const orphanedRules = (win.OS_AVS_RULES?.loadRules?.() || []).filter(r => r.packId === pack.id);
 
                 const warn = [];
-                if (orphanedTpls.length)  warn.push(`${orphanedTpls.length} 個展廳 UI 模板`);
+                if (orphanedTpls.length)  warn.push(`${orphanedTpls.length} 個 UI 面板`);
                 if (orphanedRules.length) warn.push(`${orphanedRules.length} 條條件規則`);
                 const tplWarning = warn.length ? `\n\n同時會刪除這個檔案對應的：\n  · ${warn.join('\n  · ')}` : '';
-                if (!await AUI.confirm(`刪除檔案「${pack.name}」？${tplWarning}\n\n世界書內狀態說明條目會自動更新（沒其他項目時也會被刪）。`)) return;
+                if (!await AUI.confirm(`刪除檔案「${pack.name}」？${tplWarning}\n\n刪除後無法復原。${win.OS_API?.isStandalone?.() ? '' : '酒館會一併清理舊版狀態說明條目。'}`)) return;
 
                 // 1. 刪變數包本體
                 await win.OS_DB.deleteVarPack(pack.id);
                 replaceStyles([pack.id]);
-                // 2. 刪所有綁此 packId 的展廳 UI 模板
+                // 2. 刪所有綁此 packId 的UI 面板
                 for (const tpl of orphanedTpls) {
                     try { await win.OS_DB.deleteUITemplate(tpl.id); } catch(e) {}
                 }
@@ -804,7 +790,7 @@
                 for (const r of orphanedRules) {
                     try { win.OS_AVS_RULES?.deleteRule?.(r.id); } catch(e) {}
                 }
-                // 4. reload UI + sync 世界書（沒變數時 sync 會自動刪世界書條目）
+                // 4. 重載檔案並清理舊世界書條目
                 await reloadAfterPackEdit(container);
                 await syncVarPackToLorebook();
                 console.log(`[AVS] 已刪除變數包「${pack.name}」+ ${orphanedTpls.length} 模板 + ${orphanedRules.length} 規則`);
@@ -1054,7 +1040,7 @@
     //      ③ 角色狀態多一欄「形態」（DIVE 開場就會把人改造成能在該世界生存的樣子，
     //         只有髮色眼色體型三欄的話，AI 跑兩輪就滑回人類描寫）
     //    skin＝'prism' | 'cheshire'：兩張皮都會裝進同一個包，點的那張設為啟用，
-    //    之後隨時能在 UI 面板展廳切換（同包只會有一個啟用中）。
+    //    之後能在檔案下方切換啟用狀態（同包只會有一個啟用中）。
     async function applyParallaxPreset(btnEl, skin) {
         // 🚨不要用 confirm 問「確定嗎」——TauriTavern 會擋掉原生彈窗，按了等於沒反應。
         //   兩張皮各給一顆按鈕，點下去就是決定，不需要再確認一次。
@@ -1114,7 +1100,7 @@
             await win.OS_DB.saveVarPack(pack);
 
             // 兩張皮都裝進同一個包：點的那張啟用，另一張留著備用。
-            // 同包只能有一個啟用中（展廳的切換邏輯會自動關掉另一個），所以這裡也要自己守住。
+            // 同包只能有一個啟用中（檔案卡的切換邏輯會自動關掉另一個），所以這裡也要自己守住。
             const SK = win.OS_AVS_SKINS || {};
             const want = (skin === 'cheshire') ? 'cheshire' : 'prism';
             try {
@@ -2188,7 +2174,7 @@
             // 更新 localStorage 快取
             const updated = await win.OS_DB.getAllUITemplates?.() || [];
             _saveActiveTplCache(updated.filter(t => t.isActive));
-            console.log(`[AVS] 自動啟用展廳面板：packId=${packId}`);
+            console.log(`[AVS] 自動啟用 UI 面板：packId=${packId}`);
         } catch(e) {
             console.warn('[AVS] activateTemplateForPack 失敗:', e);
         }

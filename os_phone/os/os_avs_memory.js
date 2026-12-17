@@ -95,7 +95,7 @@
 
     function _renderList(mems) {
         if (!mems.length) {
-            return `<div class="avs-mem-empty">還沒有記憶。<br>把上面的開關打開、在「<i class="fa-solid fa-gear"></i> 進階」設好記憶服務後，跑團存章節時系統會自動把重點記在這裡。</div>`;
+            return `<div class="avs-mem-empty">目前沒有記憶可顯示。</div>`;
         }
         // 份量只在夠重時標出來（門檻同 os_vector_inject 的 HEAVY_MIN）。每張卡都掛數字會吵，
         // 而且看不出重點；只標重的，一眼就知道副模型把哪些事判成「還沒收尾」。數字照實印，
@@ -145,18 +145,15 @@
                 _srcOptions = Object.keys(grp).map(w => `<option value="${esc(w)}">${esc(w)}（${grp[w]} 條）</option>`).join('');
             }
         } catch (e) {}
-        // 記憶改用 chatId 隔離後，舊的 storyId 桶記憶不會自動出現在這 → 提示去「轉入記憶」搬過來（保留向量、不丟）
-        const _migrateHint = (mems.length === 0 && _otherTotal > 0)
-            ? `<div class="avs-mem-srchint avs-mem-migrate"><i class="fa-solid fa-triangle-exclamation"></i> 這個聊天目前 0 條，但偵測到 ${_otherTotal} 條記憶在「別的識別碼」下（可能是改用聊天室隔離前存的）。到下面「<i class="fa-solid fa-gear"></i> 進階 → 轉入記憶」把它搬到目前聊天就回來了，向量會一起保留。</div>`
-            : '';
+        const otherInfo = !mems.length && _otherTotal ? '。另有 ' + _otherTotal + ' 條記憶可轉入。' : '';
 
         const statusTxt = !engOk
             ? '記憶引擎未載入'
             : (!on
-                ? '目前關閉中 — 打開開關並設好服務才會開始記'
+                ? '劇情記憶已關閉'
                 : ((!_standalone || cfg.embeddingUrl)
                     ? `已記 ${mems.length} 條　·　目前故事：${sid ? esc(sid) : '（未開故事）'}`
-                    : '已開啟，但還沒設定記憶服務（去下面「進階」填）'));
+                    : '已開啟，但還沒設定記憶服務'));
 
         _host.innerHTML = `<div class="avs-mem">
             <div class="avs-card avs-mem-top">
@@ -166,8 +163,7 @@
                 <div class="avs-st-toggle${on ? ' on' : ''}" id="avs-mem-toggle" role="switch"></div>
             </div>
 
-            <div class="avs-mem-status">${statusTxt}</div>
-            ${_migrateHint}
+            <div class="avs-mem-status">${statusTxt}${otherInfo}</div>
 
             <div class="avs-st-btn-grid">
                 <span class="avs-mem-bwrap"><button class="avs-btn avs-btn-outline" id="avs-mem-tidy"><i class="fa-solid fa-compress"></i> 整理舊記憶</button>${_H('mem_tidy')}</span>

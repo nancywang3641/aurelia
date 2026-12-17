@@ -788,7 +788,7 @@
             if (cfg.kind === 'avatar' && hasImg) add('設為立繪', async () => {
                 const v = await _fullVal(); if (!v.url) return;
                 await VN_Cache.setRaw('sprite_cache', fullKey, { url: v.url, prompt: v.prompt || entry.prompt || '', chatId: VN_Cache.worldOf(entry), createdAt: Date.now(), fromAvatar: true });
-                AUI.alert('已把「' + bare + '」設為立繪（限此世界）。\nVN 會優先用立繪顯示；要透明去背可到「立繪面板」處理。');
+                AUI.alert('已把「' + bare + '」設為立繪（限此世界）。\n劇情會優先顯示這張立繪。');
             });
         }
         add(entry.favorite ? '取消收藏' : '☆ 加入收藏', async () => { const v = await _fullVal(); await VN_Cache.setRaw(store, fullKey, { ...v, favorite: !entry.favorite }); rerender(); });

@@ -351,7 +351,7 @@
 /* 圖片設置「畫風」頁：一個地方一段，名字一行，下面「接口／預設包（或畫風）／尺寸」各一行（面板只有三百多寬，兩格並排會把名字切掉）。
    標題那欄固定寬：第二格的標題一列寫「預設包」一列寫「畫風」，用 auto 的話每列下拉單左邊對不齊（11-17） */
 .img-use-row { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(var(--os-ink-rgb), 0.10); }
-.img-use-row:first-child, .img-use-hint + .img-use-row, .img-use-all + .img-use-row { border-top: 0; padding-top: 2px; }
+.img-use-row:first-child, .img-use-all + .img-use-row { border-top: 0; padding-top: 2px; }
 /* 最上面「全部一起選」：跟下面的列同一套欄寬（下拉單左邊對齊），墊一塊底色表示它不是其中一列 */
 .img-use-all { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 10px; margin: 0 -10px 10px; background: rgba(var(--os-ink-rgb), 0.05); border-radius: 8px; }   /* 左右往外推 10px：裡面的下拉單才跟下面每一列的切齊 */
 .img-use-all .set-select { font-size: 12px; min-width: 0; width: 100%; }
@@ -362,9 +362,6 @@
 .img-use-second { min-width: 0; }
 /* 插圖那列「普通畫面改走」底下那行說明：橫跨兩欄（12-05） */
 .img-use-row .img-use-note { grid-column: 1 / -1; margin: 0; font-size: 11px; line-height: 1.5; }
-.img-use-hint { font-size: 12px; line-height: 1.6; color: var(--os-ink-soft); background: rgba(var(--os-ink-rgb), 0.05); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
-.img-use-hint .fa-circle-info { margin-right: 4px; }
-.img-use-hint-go { color: var(--os-accent-strong, var(--os-ink)); text-decoration: underline; cursor: pointer; font-weight: 700; }
 .img-use-size { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .img-use-label:has(+ .img-use-size:empty), .img-use-size:empty { display: none; }
 .img-use-size .set-input { flex: 1 1 100%; margin-top: 0 !important; }
