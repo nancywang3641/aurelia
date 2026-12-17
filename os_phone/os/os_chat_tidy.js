@@ -66,16 +66,16 @@
     const metaOf = async key => await db().getAppData('chat_saves', 'card', key) || {};
     const saveMeta = (key, value) => db().saveAppData('chat_saves', 'card', value, key);
     const short = c => c.count <= SHORT_MAX;
-    const side = c => !c.journal && (short(c) || c.meta.side);
-    // 有題目的新場次在第一張插畫出現前也留在小劇場那格。
-    const tiny = c => !c.meta.side && !c.journal && short(c) && !c.scenes.length;
+    const side = c => !c.journal && c.meta.side;
+    const begun = c => !c.journal && !c.meta.side;
+    const tiny = c => begun(c) && short(c) && !c.scenes.length;
     const titleOf = c => c.journal?.storyTitle || c.meta.title || c.opening || (c.read ? c.text.slice(0, 22) || '還沒開始' : '…');
     const protectedSave = c => c.isCur || c.journal || c.meta.star || c.shared || KEEP_WORLDS[c.key];
     const imageTotal = list => list.reduce((n, c) => n + c.images, 0);
     const castOf = c => c.heads.map(e => cache().bareKeyOf(e));
     const tabs = [
         ['all', '全部', () => true], ['main', '主線', c => c.journal],
-        ['side', '小劇場', side], ['star', '收藏', c => c.meta.star]
+        ['begun', '開了頭', begun], ['side', '小劇場', side], ['star', '收藏', c => c.meta.star]
     ];
     const filters = {
         all: ['不限', () => true], short: ['很短', short], tiny: ['很短・沒插圖', tiny],
@@ -396,7 +396,7 @@
     }
 
     function cardHtml(c) {
-        const tag = c.journal ? '主線・有大總結' : tiny(c) ? '很短・沒插圖' : side(c) ? '小劇場' : '沒大總結';
+        const tag = c.journal ? '主線・有大總結' : side(c) ? '小劇場' : tiny(c) ? '很短・沒插圖' : '開了頭';
         const lock = protectedSave(c);
         const title = titleOf(c);
         const named = c.journal?.storyTitle || c.meta.title;
@@ -444,9 +444,10 @@
             st.groups.set(key, rows);
             return `<div class="act-group"><b>${name}　${rows.length}</b><button type="button" class="act-link" data-save="sweep" data-group="${key}" ${rows.some(c => !protectedSave(c)) ? '' : 'disabled'}>${icon('broom')} 清掉這一格</button></div>` + rows.map(cardHtml).join('');
         };
-        const grouped = st.tab === 'side' || st.filter === 'tiny';
         body.innerHTML = !list.length ? '<div class="act-empty">這裡還沒有符合的存檔</div>'
-            : grouped ? group('小劇場', list.filter(c => !tiny(c)), 'side') + group('很短・沒插圖', list.filter(tiny), 'tiny')
+            : st.tab === 'side' ? group('小劇場', list, 'side')
+            : st.tab === 'begun' || st.filter === 'tiny'
+                ? group('開了頭', list.filter(c => !tiny(c)), 'begun') + group('很短・沒插圖', list.filter(tiny), 'tiny')
             : list.map(cardHtml).join('');
         body.scrollTop = top;
         body.querySelectorAll('.act-card').forEach(el => st.observer.observe(el));
