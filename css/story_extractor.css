@@ -124,6 +124,8 @@
     letter-spacing: 0.2px;
     text-align: justify;
 }
+/* 借用第 0 樓時，美化後面只有空行或沒畫出東西的佔位標籤那格會設 hidden；上面的 display:flow-root 會蓋掉 hidden */
+#se-root-wrapper .native-render-wrapper[hidden] { display: none; }
 /* 段落首行縮排 + 段距，閱讀體 */
 #se-root-wrapper .native-render-wrapper p { margin: 0 0 0.85em; text-indent: 2em; }
 #se-root-wrapper .native-render-wrapper p:last-child { margin-bottom: 0; }
