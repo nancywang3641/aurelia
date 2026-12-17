@@ -5538,7 +5538,7 @@
 
     }
 
-    let _winEl = null;
+    let _winEl = null, _syncShelfCard = null;
     let _seeds = [];        // 本次抽出的種子(暫存,不落盤)
     let _busy = false;
     function _toast(msg) {
@@ -5584,6 +5584,7 @@
     }
     function closeGate() {
         if (_winEl?.classList.contains('act-shelf')) win.OS_CHAT_TIDY.close(true);
+        _syncShelfCard = null;
         _bmOff();
         try { (win.OS_WG_SHELF || window.OS_WG_SHELF)?.leave?.(); } catch (e) {}   // 藏書開場白頁的卡片面板（iframe、音樂）一起拆
         if (!_gatherPending) _gatherOff(700);   // 從集合場所去找人：鏡頭留在沙發
@@ -5618,6 +5619,7 @@
             _body().replaceChildren();
             win.OS_CHAT_TIDY.open({ mount: _body(), onBack: () => _setTab('shelf'), onPlay: closeGate });
         } else if (_tab === 'gate') { _gateChecks(); _renderList(); } else _renderShelf();
+        _syncShelfCard?.();
     }
     function gateTab() { return _winEl ? _tab : ''; }
     async function openGate(opts) {
@@ -5669,6 +5671,7 @@
         }
         host.appendChild(box);
         _winEl = box;
+        if (box.querySelector('[data-wg-tab="saves"]')) _syncShelfCard = win.OS_CHAT_TIDY.mountShelf(box, _renderShelf);
         if (_fxOn()) { _cardsArm(360); _winFx(box, 'in'); }   // 卡片等白底浮出來（開窗 0.9 秒的四成）再一張張浮上來
         // ✕ = 整個退出:連愛麗絲的對話一起結束(只關面板還要再點空地退對話,很煩)
         //   先倒著播完（_winFx 'out'），播完才真的關；播的時候窗點不到
@@ -5716,7 +5719,7 @@
         try {
             const ST = win.SillyTavern || window.SillyTavern;
             const c = ST && ST.getContext ? ST.getContext() : null;
-            const ch = c && c.characters && c.characterId != null ? c.characters[c.characterId] : null;
+            const ch = c && !c.groupId && c.characters && c.characterId != null ? c.characters[c.characterId] : null;
             if (!ch) return null;
             return { name: String(ch.name || c.name2 || ''), avatar: ch.avatar ? '/thumbnail?type=avatar&file=' + encodeURIComponent(ch.avatar) : '' };
         } catch (e) { return null; }
@@ -5750,7 +5753,7 @@
                         '<div class="wgbp-art">' + (ch.avatar ? '<img src="' + _esc(ch.avatar) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
                         '<div class="wgbp-body2"><div class="wgbp-nm"><i class="fa-solid fa-feather"></i>' + _esc(ch.name || '這張角色卡') + '</div>' +
                           '<div class="wgbp-cc">翻開場白、換一個開場、選要不要立繪，再送出第一句。</div></div></div></div>'
-                    : '<div class="wgt-empty">先在酒館開一張角色卡的對話，這裡才有它的開場。</div>');
+                    : '<div class="wgt-empty">選一張角色卡，就能看它的開場。</div>');
             b.querySelector('[data-shelf-story]')?.addEventListener('click', () => {
                 const CC = win.AureliaControlCenter || window.AureliaControlCenter;
                 if (!CC || typeof CC.showVnPanel !== 'function') { _toast('劇情畫面還沒載好，等一下再按一次'); return; }

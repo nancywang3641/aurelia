@@ -103,14 +103,22 @@
         c.read = true;
     }
 
-    function inCard(ctx, avatar) {
-        return !ctx.groupId && ctx.characters[ctx.characterId]?.avatar === avatar;
-    }
+    const currentAvatar = ctx => ctx.groupId ? '' : ctx.characters[ctx.characterId]?.avatar || '';
+    const inCard = (ctx, avatar) => currentAvatar(ctx) === avatar;
     async function chooseCard(avatar) {
         const ctx = stCtx();
         const idx = ctx.characters.findIndex(c => c?.avatar === avatar);
         if (idx < 0) throw Error('角色卡已不在');
-        if (!inCard(ctx, avatar)) await ctx.selectCharacterById(idx);
+        if (!inCard(ctx, avatar)) {
+            // 酒館切卡時可能直接返回。先看送出狀態（大廳會遮住停止鈕）和劇情寫作幕。
+            const stream = ctx.streamingProcessor;
+            if (doc.body.dataset.generating === 'true' || doc.getElementById('mes_stop')?.style.display === 'flex' ||
+                (stream && !stream.isFinished && !stream.isStopped) || win.VN_Core?._writerCurtain) {
+                AUI().toast('等這一句寫完再換');
+                return null;
+            }
+            await ctx.selectCharacterById(idx);
+        }
         const next = stCtx();
         if (!inCard(next, avatar)) throw Error('角色卡沒有切換');
         return next;
@@ -124,7 +132,7 @@
     }
     async function play(st, c) {
         const ctx = await chooseCard(c.avatar);
-        if (S !== st) return;
+        if (!ctx || S !== st) return;
         if (current(ctx) !== c.name) await ctx.openCharacterChat(c.name);
         const now = stCtx();
         if (!inCard(now, c.avatar) || current(now) !== c.name) throw Error('存檔沒有切換');
@@ -140,7 +148,7 @@
         if (S !== st || (asSide && !topic)) return;
         if (topic?.startsWith('/')) { AUI().toast('請用一句話當題目，開頭不要用斜線'); return; }
         const ctx = await chooseCard(avatar);
-        if (S !== st) return;
+        if (!ctx || S !== st) return;
         const before = current(ctx);
         // 固定命令，絕不把題目拼成酒館指令。開好之後重新取 context 再核對。
         await ctx.executeSlashCommandsWithOptions('/newchat');
@@ -272,6 +280,72 @@
     const icon = name => `<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
     const tool = (act, label, glyph, extra = '') => `<button type="button" class="act-tool" title="${label}" aria-label="${label}" data-save="${act}" ${extra}>${icon(glyph)}</button>`;
 
+    // 清單隨藏書窗建立一次。換分頁只替換右邊的 .wg-body 內容，保留頭像、搜尋與捲動位置。
+    function mountShelf(box, showOpening) {
+        box.classList.add('act-has-cards');
+        const body = box.querySelector('.wg-body');
+        const layout = doc.createElement('div');
+        layout.className = 'act-layout pxb-win pxb-lobby';
+        const cards = stCtx().characters.filter(c => c?.avatar)
+            .sort((a, b) => (Number(b.date_last_chat) || 0) - (Number(a.date_last_chat) || 0));
+        const row = (avatar, name, face) => `<button type="button" class="act-person" data-avatar="${esc(avatar)}"
+            title="${esc(name)}" aria-pressed="false"><span class="act-portrait">${face}</span><span>${esc(name)}</span></button>`;
+        layout.innerHTML = `<nav class="act-rail" aria-label="角色卡">
+            <div class="act-caption">${icon('address-book')} 角色卡</div>
+            ${cards.length >= 10 ? `<label class="act-lookup">${icon('magnifying-glass')}<input type="search" placeholder="搜尋角色卡" aria-label="搜尋角色卡"></label>` : ''}
+            <div class="act-people">
+                ${row('', '全部角色卡', icon('users'))}
+                ${cards.map(c => row(c.avatar, c.name || c.avatar, `<img loading="lazy" alt="" src="/thumbnail?type=avatar&amp;file=${encodeURIComponent(c.avatar)}">`)).join('')}
+                <span class="act-no-match">找不到角色卡</span>
+            </div></nav>`;
+        body.before(layout);
+        layout.appendChild(body);
+        const people = layout.querySelector('.act-people');
+        const rows = [...people.querySelectorAll('[data-avatar]')];
+        const input = layout.querySelector('.act-lookup input');
+        function filterCards() {
+            const term = input.value.trim().toLowerCase();
+            for (const el of rows) el.classList.toggle('act-miss', !!el.dataset.avatar && !el.title.toLowerCase().includes(term));
+            people.scrollTop = 0;
+        }
+        input?.addEventListener('input', filterCards);
+        function sync(avatar = currentAvatar(stCtx())) {
+            const active = rows.find(el => el.dataset.avatar === avatar);
+            if (active?.classList.contains('act-miss')) {
+                input.value = '';
+                filterCards();
+            }
+            people.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+            active?.setAttribute('aria-pressed', 'true');
+            active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+        people.addEventListener('click', async ev => {
+            const btn = ev.target.closest('[data-avatar]');
+            if (!btn || layout.inert || S?.busy || btn.getAttribute('aria-pressed') === 'true') return;
+            const avatar = btn.dataset.avatar;
+            // 空值只切換存檔範圍。其餘沿用開存檔的切卡和核對，酒館完成前不先改畫面。
+            if (avatar) {
+                layout.inert = true;
+                try {
+                    if (!await chooseCard(avatar)) return;
+                } catch (e) {
+                    AUI().toast('換角色卡沒成功，請稍後再試。', { type: 'warn' });
+                    return;
+                } finally {
+                    layout.inert = false;
+                }
+                if (!layout.isConnected) return;
+            }
+            if (S?.opts.mount === body) {
+                S.avatar = avatar;
+                S.sel.clear();
+                if (S.data) render(S);
+            } else showOpening();
+            sync(avatar);
+        });
+        return sync;
+    }
+
     async function open(opts = {}) {
         if (!available() || !close()) return;
         const root = doc.createElement('div'), ctx = stCtx();
@@ -288,7 +362,7 @@
         (opts.mount || doc.body).appendChild(root);
         const q = selector => root.querySelector(selector);
         const st = S = { root, q, opts, sel: new Set(), tab: 'all', filter: 'all', query: '', busy: false,
-            avatar: opts.mount ? ctx.characters[ctx.characterId]?.avatar || '' : '', body: q('.act-body') };
+            avatar: opts.mount ? currentAvatar(ctx) : '', body: q('.act-body') };
         const px = win.PxBase;
         st.resize = new win.ResizeObserver(() => {
             px.mountNet(q('.act-win'), 71);
@@ -422,6 +496,9 @@
         const { q, body, data: d } = st;
         st.observer.disconnect(); st.queue.clear();
         const top = keep ? body.scrollTop : 0;
+        // 讀取全部存檔途中也能換卡。顯示、勾選保護都以現在這條為準。
+        const cur = norm(current(stCtx()));
+        for (const c of d.chats) c.isCur = c.key === cur;
         const scope = d.chats.filter(c => (!st.avatar || st.avatar === c.avatar) &&
             filters[st.filter][1](c) && (!st.query || st.matches?.has(c) || [c.card, titleOf(c), c.meta.title, c.text, c.journal?.brief, ...castOf(c)]
                 .some(v => v?.toLowerCase().includes(st.query))));
@@ -430,11 +507,11 @@
         ).join('') + tool('search', '搜尋', 'magnifying-glass');
         win.PxBase.tabsPlace(q('.act-tabs'), false);
         const list = scope.filter(tabs.find(t => t[0] === st.tab)[2]);
-        const cards = stCtx().characters.filter(c => c?.avatar);
         const orphanCount = imageTotal(d.orphans);
-        q('.act-scope').innerHTML = `<select aria-label="角色卡" data-scope="avatar">
-            <option value="">全部角色卡</option>${cards.map(c => `<option value="${esc(c.avatar)}" ${c.avatar === st.avatar ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-            <select aria-label="篩選" data-scope="filter">${Object.entries(filters).map(([key, [label]]) =>
+        const picker = st.opts.mount ? '' : `<select aria-label="角色卡" data-scope="avatar">
+            <option value="">全部角色卡</option>${stCtx().characters.filter(c => c?.avatar).map(c =>
+                `<option value="${esc(c.avatar)}" ${c.avatar === st.avatar ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`;
+        q('.act-scope').innerHTML = `${picker}<select aria-label="篩選" data-scope="filter">${Object.entries(filters).map(([key, [label]]) =>
                 `<option value="${key}" ${key === st.filter ? 'selected' : ''}>${label}</option>`).join('')}</select>
             <button class="act-link" data-save="pick">全選</button>
             <button class="act-link" data-save="orphan">${d.failed || !d.lined ? '清單不全' : '遺留圖 ' + orphanCount}</button>`;
@@ -617,6 +694,6 @@
         else AUI().toast(`刪掉了 ${list.length} 條存檔`, { type: 'success' });
         await reload(st);
     }
-    win.OS_CHAT_TIDY = { open, close, available, _test: { readable, norm, startedAt } };
+    win.OS_CHAT_TIDY = { open, close, available, mountShelf, _test: { readable, norm, startedAt } };
     if (win !== window) window.OS_CHAT_TIDY = win.OS_CHAT_TIDY;
 })();

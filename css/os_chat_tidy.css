@@ -1,6 +1,7 @@
 /* 聊天存檔：藏書內嵌與設置浮窗共用。只有卡片區捲動。 */
 .act-root { position:fixed; inset:0; z-index:2147482100; background:rgba(21,42,76,.38); display:grid; place-items:center; font:14px/1.45 "Noto Sans TC","Microsoft JhengHei",sans-serif; text-align:left; }
-.act-root *, .act-root, .wg-win.act-shelf .wg-head * { box-sizing:border-box; text-shadow:none; }
+.act-root *, .act-root, .wg-win.act-has-cards .wg-head * { box-sizing:border-box; text-shadow:none; }
+.wg-win.act-has-cards .wg-body * { text-shadow:none; }
 .act-root [hidden] { display:none !important; }
 .act-root button, .act-root select { cursor:pointer; margin:0; }
 .act-root button:disabled { cursor:default; opacity:.44; }
@@ -8,11 +9,41 @@
 .act-win > :not(.pxb-net) { position:relative; flex:none; min-width:0; }
 .act-root.act-inline { position:relative; z-index:auto; background:none; display:flex; align-items:stretch; flex:1; min-height:0; }
 .act-inline .act-win { width:100%; height:auto; padding:0; box-shadow:none; border-radius:0; background:none; }
-.wg-win.wgbp.act-shelf .wg-body { padding:5px 24px 12px; min-height:0; overflow:hidden; }
-.wg-win.wgbp.act-shelf .wgbp-compass { display:none; }
+.wg-win.wgbp.act-has-cards .wgbp-compass { display:none; }
+.wg-win.wgbp .act-layout { position:relative; z-index:2; flex:1; min-height:0; display:flex; gap:20px; margin:12px 24px 16px; }
+.wg-win.wgbp .act-layout .wg-body { min-width:0; min-height:0; padding:0; overflow:hidden; }
+.wg-win.wgbp:not(.act-shelf) .act-layout .wg-body { padding:10px 4px; overflow-y:auto; }
+.act-layout .wg-section-head { flex-wrap:wrap; gap:6px; }
+.act-layout .wgbp-shelf { grid-template-columns:minmax(0,1fr); max-width:450px; }
+.act-layout .wgbp-story { display:grid; grid-template-columns:112px minmax(0,1fr); }
+.act-layout .wgbp-story .wgbp-art { height:auto; min-height:144px; border:0; border-right:1px solid var(--pxb-ink); }
+.act-layout .wgbp-story img { position:absolute; inset:0; object-position:50% 30%; }
+.act-layout .wgbp-body2 { justify-content:center; padding:18px; overflow-wrap:anywhere; }
+.act-layout .wgbp-cc { min-height:0; font-size:13px; }
+.act-rail,.act-rail * { box-sizing:border-box; text-shadow:none; }
+.act-rail { flex:0 0 clamp(158px,23%,222px); min-width:0; min-height:0; display:flex; flex-direction:column; gap:10px; border-right:1px solid var(--pxb-line); padding-right:12px; font:14px/1.4 "Noto Sans TC","Microsoft JhengHei",sans-serif; color:var(--pxb-ink); }
+.act-caption { padding:7px 6px 0; font:700 16px/1.4 "Noto Serif TC","Microsoft JhengHei",serif; letter-spacing:.1em; }
+.act-caption i { margin-right:4px; font-size:14px; }
+.act-lookup { position:relative; display:flex; align-items:center; }
+.act-lookup i { position:absolute; left:10px; color:var(--pxb-ink2); pointer-events:none; }
+.act-lookup input[type=search] { width:100%; min-width:0; margin:0; padding:7px 5px 7px 31px; border:1px solid var(--pxb-line); border-radius:10px; background:var(--pxb-bg); color:inherit; font:inherit; }
+.act-people { display:flex; flex-direction:column; gap:5px; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--pxb-node) transparent; padding:2px 6px 2px 2px; }
+.act-person { flex:none; display:flex; align-items:center; gap:10px; margin:0; padding:7px 9px; border:1px solid transparent; border-radius:12px; box-shadow:none; background:transparent; color:inherit; cursor:pointer; font:inherit; font-weight:600; }
+.act-person > span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.act-portrait { flex:none; width:38px; height:38px; display:grid; place-items:center; background:#e0ebfc; color:var(--pxb-ink); border-radius:50%; overflow:hidden; }
+.act-portrait img { width:100%; height:100%; object-fit:cover; object-position:50% 25%; }
+@media(hover:hover) { .act-person:hover { background:var(--pxb-footbg); border-color:var(--pxb-line); } }
+.act-person[aria-pressed=true] { background:var(--pxb-accent); color:white; }
+.act-person[aria-pressed=true] .act-portrait { box-shadow:0 0 0 2px var(--pxb-lit); }
+.act-person:active { opacity:.76; }
+.act-person:focus-visible,.act-lookup input:focus-visible { outline:2px solid var(--pxb-axis); }
+.wg-win:not(.act-shelf) .act-person[data-avatar=""],.act-no-match { display:none; }
 @media(min-width:761px) {
-    .wg-win.wgbp.wg-only-shelf.act-shelf { top:5%; bottom:5%; height:min(760px,90%); }
+    .wg-win.wgbp.wg-only-shelf.act-has-cards { top:5%; bottom:5%; height:min(760px,90%); }
+    .act-person.act-miss { display:none; }
+    .act-people:not(:has(.act-person:not(.act-miss,[data-avatar=""]))) .act-no-match { display:block; text-align:center; padding:12px 0; }
 }
+@media(pointer:coarse) { .act-lookup input[type=search] { font-size:16px; } }
 .act-head,.act-scope,.act-group,.act-info,.act-bar,.act-find,.act-tools { display:flex; align-items:center; gap:10px; }
 .act-head { justify-content:space-between; margin:0 0 4px 4px; }
 .act-tabs .pxb-tab { height:42px; font-size:16px; padding-inline:14px; }
@@ -102,8 +133,18 @@
 }
 @media(max-width:760px) {
     .act-root:not(.act-inline) .act-win { padding:10px 11px 0; border-radius:15px; }
-    .wg-win.wgbp.act-shelf .wg-body { padding:3px 10px 6px; }
-    .wg-win.wgbp.wg-only-shelf.act-shelf { bottom:12px; }
+    .wg-win.wgbp.wg-only-shelf.act-has-cards { bottom:12px; }
+    .wg-win.wgbp .act-layout { flex-direction:column; gap:3px; margin:7px 10px 6px; }
+    .act-rail { flex:0 0 auto; border:0; border-bottom:1px solid var(--pxb-line); padding:0; }
+    .act-rail .act-caption,.act-rail .act-lookup { display:none; }
+    .act-people { flex-direction:row; gap:4px; padding:2px 2px 7px; overflow-y:hidden; }
+    .act-person { width:62px; flex-direction:column; padding:5px 3px 3px; gap:4px; font-size:11px; }
+    .act-person[data-avatar=""] { width:72px; }
+    .act-person > span:last-child { max-width:100%; }
+    .act-layout .wg-section-head { flex-direction:column; align-items:flex-start; }
+    .act-layout .wgbp-blk.wgbp-story .wgbp-art { min-height:112px; }
+    .act-layout .wgbp-blk.wgbp-story .wgbp-cc { display:block; font-size:12px; }
+    .act-layout .wgbp-blk.wgbp-story .wgbp-nm { letter-spacing:0; }
 }
 
 /* 相簿那一排分頁最右邊的入口 */
