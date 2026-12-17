@@ -54,16 +54,16 @@
                         <div class="set-group">
                             <div class="set-label">選擇模型</div>
                             <div id="model-system-notice" class="${llmConfig.useSystemApi ? '' : 'hidden'}" style="background:rgba(var(--os-ink-rgb), 0.06); padding:10px; border-radius:4px; font-size:12px; color:var(--os-ink); border:1px solid rgba(var(--os-ink-rgb), 0.15);">
-                                <i class="fa-solid fa-link"></i> 模型由酒館決定，在酒館切換即可。
+                                <i class="fa-solid fa-link"></i> 請在酒館中選擇或切換模型。
                             </div>
                             <div class="model-row ${llmConfig.useSystemApi ? 'hidden' : ''}" id="model-row">
-                                <select class="set-select" id="os-api-model"><option value="${_capiEsc(llmConfig.model)}">${_capiEsc(llmConfig.model)} (當前)</option></select>
+                                <select class="set-select" id="os-api-model"><option value="${_capiEsc(llmConfig.model)}">${_capiEsc(llmConfig.model)}（目前使用）</option></select>
                                 <div class="btn-fetch" id="os-fetch-btn" title="${isStandalone ? '拉取模型清單' : '從酒館同步'}">${isStandalone ? '<i class="fa-solid fa-microchip"></i><span class="btn-fetch-txt">取得清單</span>' : '<i class="fa-solid fa-rotate"></i><span class="btn-fetch-txt">同步</span>'}</div>
                             </div>
                         </div>
 
                         <div class="set-group"${stHide}>
-                            <div class="set-label" title="把指定 Preset 的自訂條目當系統提示詞注入（排除佔位符）。需安裝 TavernHelper 插件。">
+                            <div class="set-label" title="將所選預設檔的自訂條目加入系統指令，略過佔位符。需安裝酒館助手。">
                                 <span><i class="fa-solid fa-clipboard"></i> 注入預設檔自訂條目${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1298') : ''}</span>
                                 <label class="toggle-switch"><input type="checkbox" id="os-use-preset-prompts" ${llmConfig.usePresetPrompts ? 'checked' : ''}><span class="slider"></span></label>
                             </div>
@@ -87,7 +87,7 @@
                                 </summary>
                                 <div class="set-adv-body">
                                     <div class="set-slider-container">
-                                        <div class="set-label"><span>字數上限（Max Tokens）</span></div>
+                                        <div class="set-label"><span>輸出上限（Max Tokens）</span></div>
                                         <input type="number" min="100" max="200000" step="100" value="${_capiEsc(llmConfig.maxTokens)}" class="set-input set-adv-num" id="os-max-tokens">
                                     </div>
                                     <div class="set-slider-container">
@@ -107,8 +107,8 @@
                                         <input type="range" min="-2" max="2" step="0.01" value="${_capiEsc(llmConfig.presence_penalty ?? 0)}" class="set-slider" id="os-pres-penalty">
                                     </div>
                                     <div class="set-slider-container">
-                                        <div class="set-label" title="以 system 角色插在主模型所有訊息最前面；直連、托管、酒館連線都生效。用酒館連線時每個連接預設各記各的。"><span><i class="fa-solid fa-pen-to-square"></i> 自訂前置指令${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1278') : ''}</span></div>
-                                        <textarea class="set-input set-adv-cot" id="os-custom-cot" rows="7" placeholder="貼上要放在主模型訊息最前面的 system 指令">${(llmConfig.customCot || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
+                                        <div class="set-label" title="主模型的前置指令適用於直連、托管及酒館連線。各酒館連接預設會分別儲存指令。"><span><i class="fa-solid fa-pen-to-square"></i> 自訂前置指令${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1278') : ''}</span></div>
+                                        <textarea class="set-input set-adv-cot" id="os-custom-cot" rows="7" placeholder="輸入主模型的前置指令">${(llmConfig.customCot || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
                                     </div>
                                 </div>
                             </details>
@@ -116,7 +116,7 @@
 
                         <div class="set-group">
                             <div class="set-label" title="讓模型回傳思考過程。需模型支援（Gemini 2.5 / Claude 3.5+）；開啟後 Temperature 自動設為 1。">
-                                <span><i class="fa-solid fa-comment-dots"></i> 請求模型思維鏈</span>
+                                <span><i class="fa-solid fa-comment-dots"></i> 請求模型推理內容</span>
                                 <label class="toggle-switch"><input type="checkbox" id="os-enable-thinking" ${llmConfig.enableThinking ? 'checked' : ''}><span class="slider"></span></label>
                             </div>
                             <div style="margin-top:10px;" id="thinking-budget-group" class="${llmConfig.enableThinking ? '' : 'hidden'}">
@@ -129,7 +129,7 @@
                             <div class="set-label"><i class="fa-solid fa-plug"></i> 測試 API 連線</div>
                             <div class="btn-test" id="os-test-btn">發送測試訊息</div>
                             <div class="btn-test" id="os-probe-btn"><i class="fa-solid fa-magnifying-glass"></i> 偵測接口</div>
-                            <div class="set-desc">檢查此接口是否在對話前插入內容，或冒充其他模型。會送出一則測試訊息並消耗額度。</div>
+                            <div class="set-desc">檢查請求用量及回報的模型名稱是否異常。測試會消耗接口額度，結果僅供參考。</div>
                             <div id="os-test-result" class="api-test-result" hidden></div>
                         </div>
                     </div>
@@ -171,10 +171,10 @@
                         <div class="set-group">
                             <div class="set-label">選擇模型</div>
                             <div id="sec-model-system-notice" class="${secLlmConfig.useSystemApi ? '' : 'hidden'}" style="background:rgba(var(--os-ink-rgb), 0.06); padding:10px; border-radius:4px; font-size:12px; color:var(--os-ink); border:1px solid rgba(var(--os-ink-rgb), 0.15);">
-                                <i class="fa-solid fa-link"></i> 模型由酒館決定，在酒館切換即可。
+                                <i class="fa-solid fa-link"></i> 請在酒館中選擇或切換模型。
                             </div>
                             <div class="model-row ${secLlmConfig.useSystemApi ? 'hidden' : ''}" id="sec-model-row">
-                                <select class="set-select" id="sec-api-model"><option value="${_capiEsc(secLlmConfig.model)}">${_capiEsc(secLlmConfig.model)} (當前)</option></select>
+                                <select class="set-select" id="sec-api-model"><option value="${_capiEsc(secLlmConfig.model)}">${_capiEsc(secLlmConfig.model)}（目前使用）</option></select>
                                 <div class="btn-fetch" id="sec-fetch-btn" title="${isStandalone ? '拉取模型清單' : '從端點同步'}">${isStandalone ? '<i class="fa-solid fa-microchip"></i>' + '<span class="btn-fetch-txt">取得清單</span>' : '<i class="fa-solid fa-rotate"></i>' + '<span class="btn-fetch-txt">同步</span>'}</div>
                             </div>
                         </div>
@@ -207,7 +207,7 @@
                                 </summary>
                                 <div class="set-adv-body">
                                     <div class="set-slider-container">
-                                        <div class="set-label"><span>字數上限（Max Tokens）</span></div>
+                                        <div class="set-label"><span>輸出上限（Max Tokens）</span></div>
                                         <input type="number" min="100" max="200000" step="100" value="${_capiEsc(secLlmConfig.maxTokens)}" class="set-input set-adv-num" id="sec-max-tokens">
                                     </div>
                                     <div class="set-slider-container">
@@ -227,8 +227,8 @@
                                         <input type="range" min="-2" max="2" step="0.01" value="${_capiEsc(secLlmConfig.presence_penalty ?? 0)}" class="set-slider" id="sec-pres-penalty">
                                     </div>
                                     <div class="set-slider-container">
-                                        <div class="set-label" title="以 system 角色插在副模型所有訊息最前面；不分派發路徑（直連／跟隨酒館／）都生效。"><span><i class="fa-solid fa-pen-to-square"></i> 自訂前置指令${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1402') : ''}</span></div>
-                                        <textarea class="set-input set-adv-cot" id="sec-custom-cot" rows="7" placeholder="貼上要放在副模型訊息最前面的 system 指令">${(secLlmConfig.customCot || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
+                                        <div class="set-label" title="每次向副模型傳送請求時，系統會將此指令放在訊息開頭。"><span><i class="fa-solid fa-pen-to-square"></i> 自訂前置指令${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1402') : ''}</span></div>
+                                        <textarea class="set-input set-adv-cot" id="sec-custom-cot" rows="7" placeholder="輸入副模型的前置指令">${(secLlmConfig.customCot || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
                                     </div>
                                 </div>
                             </details>
@@ -238,7 +238,7 @@
                             <div class="set-label"><i class="fa-solid fa-plug"></i> 測試 API 連線</div>
                             <div class="btn-test" id="sec-test-btn">發送測試訊息</div>
                             <div class="btn-test" id="sec-probe-btn"><i class="fa-solid fa-magnifying-glass"></i> 偵測接口</div>
-                            <div class="set-desc">檢查此接口是否在對話前插入內容，或冒充其他模型。會送出一則測試訊息並消耗額度。</div>
+                            <div class="set-desc">檢查請求用量及回報的模型名稱是否異常。測試會消耗接口額度，結果僅供參考。</div>
                             <div id="sec-test-result" class="api-test-result" hidden></div>
                         </div>
 
@@ -252,32 +252,32 @@
 
                     <div id="view-route" class="api-subview" style="display:none;">
                         <div class="set-group" id="mock-group">
-                            <div class="set-label"><i class="fa-solid fa-flask"></i> 假回覆測試${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_mock') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-flask"></i> 模擬回覆測試${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_mock') : ''}</div>
                             <div id="os-mock-setting"></div>
                         </div>
                         <div class="set-group" id="health-group">
-                            <div class="set-label"><i class="fa-solid fa-stethoscope"></i> 接口體檢${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_health') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-stethoscope"></i> 接口連線檢測${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_health') : ''}</div>
                             <div id="os-health-check"></div>
                         </div>
                         <div class="set-group" id="stylecheck-group">
-                            <div class="set-label"><i class="fa-solid fa-swatchbook"></i> 樣式體檢${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_style') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-swatchbook"></i> 介面樣式檢測${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_style') : ''}</div>
                             <div id="os-style-check"></div>
                         </div>
                         <div class="set-group" id="vision-group">
-                            <div class="set-label"><i class="fa-solid fa-eye"></i> 看圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1452') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-eye"></i> 圖像辨識${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1452') : ''}</div>
                             <div id="vision-mode-box"></div>
                         </div>
 
                         <!-- 📜 前置指令卡：存幾份，下面模型分配每一列挑一份（沒挑＝跟著主／副模型那頁的） -->
                         <div class="set-group" id="cot-card-group">
                             <div class="set-label"><i class="fa-solid fa-scroll"></i> 前置指令卡</div>
-                            <div class="set-desc">存幾份前置指令，下面每件事可以挑要帶哪一份，或不帶。沒挑的照主模型、副模型那頁設的。</div>
+                            <div class="set-desc">可為各項任務指定前置指令卡，或停用前置指令。未指定時，沿用所選連線的設定。</div>
                             <div id="cot-card-list"></div>
-                            <div class="btn-test set-channel-add" id="cot-card-add"><i class="fa-solid fa-plus"></i> 新增一份</div>
+                            <div class="btn-test set-channel-add" id="cot-card-add"><i class="fa-solid fa-plus"></i> 新增指令卡</div>
                         </div>
 
                         <div class="set-group" id="route-group">
-                            <div class="set-label"><i class="fa-solid fa-shuffle"></i> 模型分配${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1458') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-shuffle"></i> 模型任務分配${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1458') : ''}</div>
                             <div id="route-table"></div>
                         </div>
                     </div>
@@ -305,7 +305,7 @@
                                 <div class="set-label" title="將服務商、位址、金鑰、模型存成一個節點，切換時從選單選擇即可整組套用。">節點</div>
                                 <div class="capi-pack-row img-node-row">
                                     <select class="set-select" id="music-node">${_imgNodeOptionsHTML('music', c)}</select>
-                                    <button class="set-btn" id="music-node-save" type="button" title="將下方服務商、位址、金鑰、模型存成一個節點" aria-label="存成節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text">存成節點</span></button>
+                                    <button class="set-btn" id="music-node-save" type="button" title="將下方服務商、位址、金鑰、模型存成一個節點" aria-label="儲存為節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text">儲存為節點</span></button>
                                     <button class="set-btn" id="music-node-del" type="button" title="刪除選取的節點（不影響下方欄位）"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                                 <div class="set-desc" id="music-node-status"></div>
@@ -329,14 +329,14 @@
                             </div>
                         </div>`; })()}
                         <div class="set-group">
-                            <div class="set-label">錄音室唱歌</div>
+                            <div class="set-label">錄音室演唱來源</div>
                             <select class="set-input" id="demo-engine">${(() => { const v = localStorage.getItem('aurelia_demo_engine') || 'fal'; return `<option value="fal">音樂生成接口</option>` + (v !== 'fal' ? `<option value="${_vcEsc(v)}" selected>${_vcEsc(v.replace(/^suno:/, ''))}（Suno）</option>` : ''); })()}</select>
                             <div class="set-desc demo-suno-state" id="demo-suno-state"></div>
                         </div>
                         <div class="set-group">
-                            <div class="set-label">錄音室寫詞</div>
-                            <select class="set-input" id="demo-writer">${(() => { const v = localStorage.getItem('aurelia_demo_writer') === 'model' ? 'model' : 'resident'; return `<option value="resident"${v === 'resident' ? ' selected' : ''}>唱歌的住戶自己寫</option><option value="model"${v === 'model' ? ' selected' : ''}>任務分流的模型</option>`; })()}</select>
-                            <div class="set-desc">唱歌交給宿舍住戶時才看這格；唱歌用音樂生成接口時，一律走任務分流的模型。</div>
+                            <div class="set-label">錄音室作詞方式</div>
+                            <select class="set-input" id="demo-writer">${(() => { const v = localStorage.getItem('aurelia_demo_writer') === 'model' ? 'model' : 'resident'; return `<option value="resident"${v === 'resident' ? ' selected' : ''}>由演唱住戶作詞</option><option value="model"${v === 'model' ? ' selected' : ''}>使用指定模型</option>`; })()}</select>
+                            <div class="set-desc">此選項僅適用於住戶演唱。使用音樂生成接口時，歌詞一律由「任務分流」指定的模型撰寫。</div>
                         </div>
                     </div>
                     </div><!-- /view-api -->
@@ -344,22 +344,74 @@
                     <div id="view-img" class="tab-view hidden">
                         <div id="view-img-api">
 
-                        <!-- ── 分頁照接口分（09-24 定的）：前五頁只管連線、存成一組一組；「畫風」頁放每個要生圖的地方用哪組、哪個畫風、多大。
-                             跟 AI 模型頁「我的通道（副模型頁）＋任務分流」同一套。由 _switchImgTab 切。── -->
                         <div class="img-srctab-row img-conn-tabs">
-                            <div class="img-srctab" data-imgtab="style" onclick="window._switchImgTab && window._switchImgTab('style')">用途</div>
-                            <div class="img-srctab" data-imgtab="novelai" onclick="window._switchImgTab && window._switchImgTab('novelai')">NAI</div>
-                            <div class="img-srctab" data-imgtab="comfyui_direct" onclick="window._switchImgTab && window._switchImgTab('comfyui_direct')">ComfyUI</div>
-                            ${isStandalone ? '' : `<div class="img-srctab" data-imgtab="tavern_sd" onclick="window._switchImgTab && window._switchImgTab('tavern_sd')">酒館</div>`}
-                            <div class="img-srctab" data-imgtab="custom_api" onclick="window._switchImgTab && window._switchImgTab('custom_api')">自訂接口</div>
+                            <button type="button" class="img-srctab" data-imgtab="style">生成分配</button>
+                            <button type="button" class="img-srctab" data-imgtab="character">角色</button>
+                            <button type="button" class="img-srctab" data-imgtab="scene">插圖</button>
+                            <button type="button" class="img-srctab" data-imgtab="novelai">NAI</button>
+                            <button type="button" class="img-srctab" data-imgtab="comfyui_direct">ComfyUI</button>
+                            ${isStandalone ? '' : `<button type="button" class="img-srctab" data-imgtab="tavern_sd">酒館</button>`}
+                            <button type="button" class="img-srctab" data-imgtab="custom_api">自訂接口</button>
                         </div>
 
-                        <!-- ── 🎨 畫風：每個地方一列（_renderImgUses 照 OS_IMAGE_MANAGER.USES 畫）── -->
                         <div id="img-tab-style" class="img-srctab-body">
                             <div class="set-group" id="img-use-block">
-                                <div class="set-label"><i class="fa-solid fa-table-list"></i> 用途設定${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_uses') : ''}</div>
+                                <div class="set-label"><i class="fa-solid fa-table-list"></i> 生成分配${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_uses') : ''}</div>
                                 <div id="img-use-table" class="img-use-table"></div>
                             </div>
+                            <div class="set-group" id="img-room-style-block"></div>
+                            <div class="set-group">
+                            <div class="set-label"><i class="fa-solid fa-flask"></i> 圖片生成測試${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_test') : ''}</div>
+                            <select class="set-select" id="img-test-use"></select>
+                            <input class="set-input" id="img-test-prompt" type="text" placeholder="請輸入圖片描述" value="a handsome man holding a rose">
+                            <div class="btn-test" id="img-test-btn" style="margin-top:10px;"><i class="fa-solid fa-palette"></i> 生成預覽</div>
+                            <div id="img-test-preview" style="margin-top:15px; display:none; text-align:center;">
+                                <img id="img-test-image" style="max-width:100%; border-radius:4px; border:1px solid rgba(var(--os-ink-rgb), 0.15);" />
+                                <div id="img-test-url" style="font-size:11px; color:rgba(var(--os-ink-rgb), 0.72); margin-top:8px; word-break:break-all;"></div>
+                            </div>
+                        </div>
+                            <div class="set-group" id="img-pixabay-block" style="border-top:1px dashed rgba(var(--os-ink-rgb), 0.10); padding-top:14px; margin-top:14px;">
+                            <div class="set-label" title="主要來源逾時時，自動從 Pixabay 取得相符照片作為背景，並套用磨砂遮罩。"><i class="fa-solid fa-life-ring"></i> 備用圖庫</div>
+                            <div class="set-desc" style="margin-bottom:8px;">免費註冊 → <a href="https://pixabay.com/api/docs/" target="_blank" style="color:var(--os-ink);">pixabay.com/api/docs</a></div>
+                            <input class="set-input" id="img-pixabay-key" type="password" autocomplete="new-password" placeholder="Pixabay 金鑰（留空即停用）" value="${_capiEsc(imgConfig.pixabayKey || '')}">
+                            <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
+                                <label class="toggle-switch"><input type="checkbox" id="img-fallback-force" ${imgConfig.fallbackForce ? 'checked' : ''}><span class="slider"></span></label>
+                                <span style="font-size:12px; color:var(--os-ink);"><i class="fa-solid fa-flask"></i> 強制使用備用圖庫（測試用）</span>
+                            </div>
+                        </div>
+                            <!-- 三個尺寸下拉照舊在這裡組好（存檔讀它們），_renderImgUses 再把它們搬進對應那一列 -->
+                            <div id="img-size-parking" hidden>
+                                <select class="set-select" id="img-avatar-size" style="font-size:12px;">
+                                    <option value=""          ${!(imgConfig.avatarSize) ? 'selected':''}>依接口預設（ComfyUI 依預設包）</option>
+                                    <option value="512x768"   ${imgConfig.avatarSize==='512x768'   ? 'selected':''}>512×768（直式小圖，舊預設）</option>
+                                    <option value="512x512"   ${imgConfig.avatarSize==='512x512'   ? 'selected':''}>512×512（方形）</option>
+                                    <option value="768x768"   ${imgConfig.avatarSize==='768x768'   ? 'selected':''}>768×768</option>
+                                    <option value="1024x1024" ${imgConfig.avatarSize==='1024x1024' ? 'selected':''}>1024×1024（清晰）</option>
+                                    <option value="832x1216"  ${imgConfig.avatarSize==='832x1216'  ? 'selected':''}>832×1216（NAI 直幅）</option>
+                                </select>
+                                <select class="set-select" id="img-scene-size" style="font-size:12px;" onchange="document.getElementById('img-scene-size-custom').style.display=(this.value==='custom')?'':'none';">
+                                        <option value="512x512"   ${(imgConfig.sceneGen?.size||'1024x1024')==='512x512'   ? 'selected':''}>512×512（快速預覽，解析度較低）</option>
+                                        <option value="768x768"   ${(imgConfig.sceneGen?.size||'1024x1024')==='768x768'   ? 'selected':''}>768×768（平衡）</option>
+                                        <option value="1024x1024" ${(imgConfig.sceneGen?.size||'1024x1024')==='1024x1024' ? 'selected':''}>1024×1024（清晰，推薦）</option>
+                                        <option value="1024x768"  ${(imgConfig.sceneGen?.size||'1024x1024')==='1024x768'  ? 'selected':''}>1024×768（橫幅）</option>
+                                        <option value="768x1024"  ${(imgConfig.sceneGen?.size||'1024x1024')==='768x1024'  ? 'selected':''}>768×1024（直幅）</option>
+                                        <option value="1216x832"  ${(imgConfig.sceneGen?.size||'1024x1024')==='1216x832'  ? 'selected':''}>1216×832（NAI 橫幅）</option>
+                                        <option value="832x1216"  ${(imgConfig.sceneGen?.size||'1024x1024')==='832x1216'  ? 'selected':''}>832×1216（NAI 直幅）</option>
+                                        <option value="custom"    ${!['512x512','768x768','1024x1024','1024x768','768x1024','1216x832','832x1216'].includes(imgConfig.sceneGen?.size||'1024x1024') ? 'selected':''}>自訂…</option>
+                                    </select>
+                                <input class="set-input" id="img-scene-size-custom" type="text" placeholder="寬x高，例如 1020x1020" value="${!['512x512','768x768','1024x1024','1024x768','768x1024','1216x832','832x1216'].includes(imgConfig.sceneGen?.size||'1024x1024') ? (imgConfig.sceneGen?.size||'') : ''}" style="font-size:12px; margin-top:6px; display:${!['512x512','768x768','1024x1024','1024x768','768x1024','1216x832','832x1216'].includes(imgConfig.sceneGen?.size||'1024x1024') ? '' : 'none'};">
+                                <select class="set-select" id="img-bg-size" style="font-size:12px;">
+                                    <option value="1024x768"  ${(imgConfig.bgSize||'1024x768')==='1024x768'  ? 'selected':''}>1024×768（橫幅 4:3，預設）</option>
+                                    <option value="1216x832"  ${(imgConfig.bgSize||'1024x768')==='1216x832'  ? 'selected':''}>1216×832（寬幅 3:2）</option>
+                                    <option value="1344x768"  ${(imgConfig.bgSize||'1024x768')==='1344x768'  ? 'selected':''}>1344×768（寬螢幕 16:9）</option>
+                                    <option value="1024x1024" ${(imgConfig.bgSize||'1024x768')==='1024x1024' ? 'selected':''}>1024×1024（方形）</option>
+                                    <option value="832x1216"  ${(imgConfig.bgSize||'1024x768')==='832x1216'  ? 'selected':''}>832×1216（豎版 2:3）</option>
+                                    <option value="768x1344"  ${(imgConfig.bgSize||'1024x768')==='768x1344'  ? 'selected':''}>768×1344（直立，手機全螢幕）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="img-tab-character" class="img-srctab-body" hidden>
                             <div class="set-group" id="img-sprite-opts">
                                 <div class="set-label">立繪模式${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1519') : ''}</div>
                                 <label class="set-check"><input type="checkbox" id="vncfg-sprite-direct" ${vnD.spriteDirect ? 'checked' : ''}> 跳過頭像，直接生成全身立繪</label>
@@ -370,15 +422,15 @@
                                         判斷條件：自訂接口 ＋ 型號名帶 GPT。原本寫死成網址 api.openai.com
                                         或型號含 gpt-image，兩條都太窄，實際的設定一直判不中。 -->
                                 <div id="vncfg-sprite-batch-row" style="margin-top:10px;">
-                                    <div class="set-label" title="多個角色合併在一張寬圖生成後切開，畫風一致，也節省呼叫次數。">每次生成角色數</div>
+                                    <div class="set-label" title="多個角色合併在一張寬圖生成後切開，畫風一致，也節省呼叫次數。">每批角色數量</div>
                                     <select class="set-select" id="vncfg-sprite-batch" style="font-size:12px;">
                                         <option value="1" ${!(vnD.spriteBatch > 1) ? 'selected' : ''}>逐一生成</option>
-                                        <option value="2" ${vnD.spriteBatch === 2 ? 'selected' : ''}>兩個一組（每個 768×1024）</option>
-                                        <option value="3" ${vnD.spriteBatch === 3 ? 'selected' : ''}>三個一組（每個 512×1024）</option>
+                                        <option value="2" ${vnD.spriteBatch === 2 ? 'selected' : ''}>每批 2 人（每人  768×1024）</option>
+                                        <option value="3" ${vnD.spriteBatch === 3 ? 'selected' : ''}>每批 3 人（每人  512×1024）</option>
                                     </select>
-                                    <div class="set-desc">湊滿人數時合併生成；只有一個角色時單獨生成，不會等待。<br>${_isGptChar(imgConfig)
-                                        ? '你現在頭像接的是 <b>' + _charModelName(imgConfig) + '</b>，就是它擅長的事。'
-                                        : '會照指令把畫面分成等寬直欄的是 GPT、Gemini（NanoBanana）那幾種；畫風鬆散的接口可能把幾個角色糊在一起。'}</div>
+                                    <div class="set-desc">達到指定人數時會合併生成。若僅有一名角色，系統會立即單獨生成。<br>${_isGptChar(imgConfig)
+                                        ? '目前使用的頭像模型為 <b>' + _charModelName(imgConfig) + '</b>。'
+                                        : '建議使用支援等寬分欄的模型，例如 GPT 或 Gemini。若模型無法準確分欄，角色可能重疊。'}</div>
                                 </div>
                                 <!-- 🎴 三合一生成（2026-10-05 起，勾選打開）：一張三格圖切成立繪／頭像／Q版。
                                      勾選跟立繪模式一樣按底部保存才存；提示詞那格打了就存（同立繪工作室的前後綴）。 -->
@@ -392,14 +444,13 @@
                                         <div class="set-label">三格提示詞（其他接口）</div>
                                         <textarea class="set-textarea trio-tpl" id="trio-tpl" rows="9" oninput="window._trioTplSave && window._trioTplSave(this.value, '')"></textarea>
                                         <div class="btn-test trio-reset" onclick="window._trioTplReset && window._trioTplReset('')">還原預設提示詞</div>
-                                        <div class="set-desc">依上方「立繪」所用的接口決定使用哪一格（ComfyUI、NAI 屬其他接口）。【角色外觀】會替換為角色外觀；畫風依「立繪」設定。</div>
+                                        <div class="set-desc">系統會依立繪接口選用提示詞，並將【角色外觀】替換為對應的外觀描述。ComfyUI 與 NAI 使用「其他接口」的提示詞。</div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="set-group" id="img-room-style-block"></div>
                             <!-- 🚪 世界門旅人畫風：展開世界後，大廳那四個旅人的小人自動用這個畫風生出來（不選＝維持剪影） -->
                             <div class="set-group" id="img-wg-sprite-block">
-                                <div class="set-label" title="展開世界後，大廳的旅人小人會自動用這個畫風生成，不用一個一個進裝扮室。"><i class="fa-solid fa-door-open"></i> 世界門旅人${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1616') : ''}</div>
+                                <div class="set-label" title="展開世界時，系統會依此畫風生成旅人的大廳造型。"><i class="fa-solid fa-door-open"></i> 世界門旅人${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1616') : ''}</div>
                                 <select class="set-select" id="img-wg-sprite" onchange="window._saveWgSpritePack && window._saveWgSpritePack(this.value)">
                                     ${(() => {
                                         const _w = window.parent || window;
@@ -408,7 +459,7 @@
                                         try { cur = JSON.parse(_w.localStorage.getItem('wg_sprite_pack_v1') || '{}') || {}; } catch (e) {}
                                         const _esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
                                         let html = '<option value="">不自動生成（維持剪影）</option>'
-                                            + '<option value="doll|team"' + (cur.src === 'doll' ? ' selected' : '') + '>不倒翁・整隊一張（照「不倒翁小人」那列的接口）</option>';
+                                            + '<option value="doll|team"' + (cur.src === 'doll' ? ' selected' : '') + '>不倒翁・整隊合併生成（使用「不倒翁小人」接口）</option>';
                                         if (!_LD || !_LD.listPresets) return html;
                                         [['comfyui_direct', 'ComfyUI'], ['novelai', 'NAI']].forEach(([src, label]) => {
                                             (_LD.listPresets(src) || []).forEach(p => {
@@ -451,83 +502,35 @@
                                 <textarea class="set-textarea trio-tpl" id="doll-tpl" rows="9" oninput="window._dollTplSave && window._dollTplSave(this.value)"></textarea>
                                 <div class="btn-test trio-reset" onclick="window._dollTplReset && window._dollTplReset()">還原預設提示詞</div>
                             </div>
-                            <div class="set-group" id="img-scene-extract-block" style="border-top:1px dashed rgba(var(--os-ink-rgb), 0.10); padding-top:14px; margin-top:14px;">
-                            <div style="display:flex; align-items:center; justify-content:space-between;" title="開啟後：每輪「記憶抽取（AVS＋向量）」那次副模型呼叫會順便依正文吐 2 張插圖 prompt → 自動生圖、貼進對應訊息。不勞主模型、不多花 API。其它觸發：主模型直接吐 [Scene|]（世界書開規則，最省）。">
-                                <span><i class="fa-solid fa-image"></i> 自動插圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2125') : ''}</span>
-                                <label class="toggle-switch"><input type="checkbox" id="img-scene-extract-enabled" ${imgConfig.sceneGen?.extractEnabled ? 'checked' : ''}><span class="slider"></span></label>
-                            </div>
-                            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;" title="開啟：副模型寫插圖 prompt 時只用 ##角色名##（或 ##代號##）代表角色，外觀由系統用該角色頭像生成詞自動填入（沒頭像退 AVS 簡易形象、再沒有留原名）。副模型 prompt 不用塞整塊外觀、不會越積越肥，外觀又跟頭像一致。關閉＝改回把近期角色外觀整塊塞給副模型。">
-                                <span><i class="fa-solid fa-tag"></i> 角色名佔位${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2130') : ''}</span>
-                                <label class="toggle-switch"><input type="checkbox" id="img-scene-name-placeholder" ${imgConfig.sceneGen?.useNamePlaceholder !== false ? 'checked' : ''}><span class="slider"></span></label>
-                            </div>
-                            <!-- 插圖指令：各插圖來源分開設定，點進去整頁改（_openScenePromptPage） -->
-                            <button type="button" class="vncfg-lp-open img-scene-prompt-open" data-scene-page="extract">
-                                <i class="fa-solid fa-list-ul"></i><span class="vncfg-lp-open-t">插圖指令</span><span class="vncfg-lp-open-n">各插圖來源分開設定</span><i class="fa-solid fa-chevron-right"></i>
-                            </button>
-                            <div class="set-desc">附加在記憶副模型指令之後，用於產生插圖描述；依目前的插圖來源套用。</div>
+                        </div>
 
-                            <!-- 🎯 獨立插圖副模型：另開一通 chatSecondary、只吃規範、不背 AVS/記憶 -->
-                            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:14px; border-top:1px dashed rgba(var(--os-ink-rgb), 0.10); padding-top:12px;" title="開啟後，插圖改由一次獨立的副模型呼叫產生，只使用下方規範，不帶狀態與記憶，插圖較準確。關閉時與記憶抽取合併在同一次呼叫。">
-                                <span><i class="fa-solid fa-bullseye"></i> 獨立插圖副模型${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2144') : ''}</span>
-                                <label class="toggle-switch"><input type="checkbox" id="img-scene-standalone-enabled" ${imgConfig.sceneGen?.standaloneEnabled ? 'checked' : ''}><span class="slider"></span></label>
-                            </div>
-                            <button type="button" class="vncfg-lp-open img-scene-prompt-open" data-scene-page="standalone">
-                                <i class="fa-solid fa-list-ul"></i><span class="vncfg-lp-open-t">獨立插圖規範</span><span class="vncfg-lp-open-n"></span><i class="fa-solid fa-chevron-right"></i>
-                            </button>
-                            <!-- 🧭 重複畫面不畫：每章插圖前問決策模型（state_runtime.js 的 _sceneWorthDrawing），兩條插圖路都吃 -->
-                            <div class="set-switch-line">
-                                <span><i class="fa-solid fa-clone"></i> 重複畫面不畫${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_scene_jev') : ''}</span>
-                                <label class="toggle-switch"><input type="checkbox" id="img-scene-jev-gate" ${imgConfig.sceneGen?.jevGate !== false ? 'checked' : ''}><span class="slider"></span></label>
-                            </div>
-                        </div>
+                        <div id="img-tab-scene" class="img-srctab-body" hidden>
                             <div class="set-group">
-                            <div class="set-label"><i class="fa-solid fa-flask"></i> 試畫一張${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_img_test') : ''}</div>
-                            <select class="set-select" id="img-test-use"></select>
-                            <input class="set-input" id="img-test-prompt" type="text" placeholder="輸入描述…" value="a handsome man holding a rose">
-                            <div class="btn-test" id="img-test-btn" style="margin-top:10px;"><i class="fa-solid fa-palette"></i> 生成預覽</div>
-                            <div id="img-test-preview" style="margin-top:15px; display:none; text-align:center;">
-                                <img id="img-test-image" style="max-width:100%; border-radius:4px; border:1px solid rgba(var(--os-ink-rgb), 0.15);" />
-                                <div id="img-test-url" style="font-size:11px; color:rgba(var(--os-ink-rgb), 0.72); margin-top:8px; word-break:break-all;"></div>
+                                <button type="button" class="vncfg-lp-open img-scene-prompt-open" data-scene-page="extract">
+                                    <i class="fa-solid fa-list-ul"></i><span class="vncfg-lp-open-t">插圖指令</span><span class="vncfg-lp-open-n">依插圖來源設定</span><i class="fa-solid fa-chevron-right"></i>
+                                </button>
+                                <button type="button" class="vncfg-lp-open img-scene-prompt-open" data-scene-page="standalone">
+                                    <i class="fa-solid fa-list-ul"></i><span class="vncfg-lp-open-t">獨立插圖規範</span><span class="vncfg-lp-open-n">獨立生成時使用</span><i class="fa-solid fa-chevron-right"></i>
+                                </button>
                             </div>
-                        </div>
-                            <div class="set-group" id="img-pixabay-block" style="border-top:1px dashed rgba(var(--os-ink-rgb), 0.10); padding-top:14px; margin-top:14px;">
-                            <div class="set-label" title="主要來源逾時時，自動從 Pixabay 取得相符照片作為背景，並套用磨砂遮罩。"><i class="fa-solid fa-life-ring"></i> 退路圖庫</div>
-                            <div class="set-desc" style="margin-bottom:8px;">免費註冊 → <a href="https://pixabay.com/api/docs/" target="_blank" style="color:var(--os-ink);">pixabay.com/api/docs</a></div>
-                            <input class="set-input" id="img-pixabay-key" type="password" autocomplete="new-password" placeholder="Pixabay 金鑰（空白＝不啟用退路）" value="${_capiEsc(imgConfig.pixabayKey || '')}">
-                            <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
-                                <label class="toggle-switch"><input type="checkbox" id="img-fallback-force" ${imgConfig.fallbackForce ? 'checked' : ''}><span class="slider"></span></label>
-                                <span style="font-size:12px; color:var(--os-ink);"><i class="fa-solid fa-flask"></i> 強制使用退路圖庫（測試用）</span>
-                            </div>
-                        </div>
-                            <!-- 三個尺寸下拉照舊在這裡組好（存檔讀它們），_renderImgUses 再把它們搬進對應那一列 -->
-                            <div id="img-size-parking" hidden>
-                                <select class="set-select" id="img-avatar-size" style="font-size:12px;">
-                                    <option value=""          ${!(imgConfig.avatarSize) ? 'selected':''}>依接口預設（ComfyUI 依預設包）</option>
-                                    <option value="512x768"   ${imgConfig.avatarSize==='512x768'   ? 'selected':''}>512×768（直式小圖，舊預設）</option>
-                                    <option value="512x512"   ${imgConfig.avatarSize==='512x512'   ? 'selected':''}>512×512（方形）</option>
-                                    <option value="768x768"   ${imgConfig.avatarSize==='768x768'   ? 'selected':''}>768×768</option>
-                                    <option value="1024x1024" ${imgConfig.avatarSize==='1024x1024' ? 'selected':''}>1024×1024（清晰）</option>
-                                    <option value="832x1216"  ${imgConfig.avatarSize==='832x1216'  ? 'selected':''}>832×1216（NAI 直幅）</option>
-                                </select>
-                                <select class="set-select" id="img-scene-size" style="font-size:12px;" onchange="document.getElementById('img-scene-size-custom').style.display=(this.value==='custom')?'':'none';">
-                                        <option value="512x512"   ${(imgConfig.sceneGen?.size||'1024x1024')==='512x512'   ? 'selected':''}>512×512（最快最省，較糊）</option>
-                                        <option value="768x768"   ${(imgConfig.sceneGen?.size||'1024x1024')==='768x768'   ? 'selected':''}>768×768（平衡）</option>
-                                        <option value="1024x1024" ${(imgConfig.sceneGen?.size||'1024x1024')==='1024x1024' ? 'selected':''}>1024×1024（清晰，推薦）</option>
-                                        <option value="1024x768"  ${(imgConfig.sceneGen?.size||'1024x1024')==='1024x768'  ? 'selected':''}>1024×768（橫幅）</option>
-                                        <option value="768x1024"  ${(imgConfig.sceneGen?.size||'1024x1024')==='768x1024'  ? 'selected':''}>768×1024（直幅）</option>
-                                        <option value="1216x832"  ${(imgConfig.sceneGen?.size||'1024x1024')==='1216x832'  ? 'selected':''}>1216×832（NAI 橫幅）</option>
-                                        <option value="832x1216"  ${(imgConfig.sceneGen?.size||'1024x1024')==='832x1216'  ? 'selected':''}>832×1216（NAI 直幅）</option>
-                                        <option value="custom"    ${!['512x512','768x768','1024x1024','1024x768','768x1024','1216x832','832x1216'].includes(imgConfig.sceneGen?.size||'1024x1024') ? 'selected':''}>自訂…</option>
-                                    </select>
-                                <input class="set-input" id="img-scene-size-custom" type="text" placeholder="寬x高，例如 1020x1020" value="${!['512x512','768x768','1024x1024','1024x768','768x1024','1216x832','832x1216'].includes(imgConfig.sceneGen?.size||'1024x1024') ? (imgConfig.sceneGen?.size||'') : ''}" style="font-size:12px; margin-top:6px; display:${!['512x512','768x768','1024x1024','1024x768','768x1024','1216x832','832x1216'].includes(imgConfig.sceneGen?.size||'1024x1024') ? '' : 'none'};">
-                                <select class="set-select" id="img-bg-size" style="font-size:12px;">
-                                    <option value="1024x768"  ${(imgConfig.bgSize||'1024x768')==='1024x768'  ? 'selected':''}>1024×768（橫幅 4:3，預設）</option>
-                                    <option value="1216x832"  ${(imgConfig.bgSize||'1024x768')==='1216x832'  ? 'selected':''}>1216×832（寬幅 3:2）</option>
-                                    <option value="1344x768"  ${(imgConfig.bgSize||'1024x768')==='1344x768'  ? 'selected':''}>1344×768（寬螢幕 16:9）</option>
-                                    <option value="1024x1024" ${(imgConfig.bgSize||'1024x768')==='1024x1024' ? 'selected':''}>1024×1024（方形）</option>
-                                    <option value="832x1216"  ${(imgConfig.bgSize||'1024x768')==='832x1216'  ? 'selected':''}>832×1216（豎版 2:3）</option>
-                                    <option value="768x1344"  ${(imgConfig.bgSize||'1024x768')==='768x1344'  ? 'selected':''}>768×1344（直立，手機全螢幕）</option>
-                                </select>
+                            <div class="set-group" id="img-scene-extract-block">
+                                <div class="set-label"><i class="fa-solid fa-sliders"></i> 生成選項</div>
+                                <div class="set-switch-line" title="提取章節記憶時一併撰寫插圖描述，並將生成的插圖加入對應訊息。">
+                                    <span><i class="fa-solid fa-image"></i> 自動插圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2125') : ''}</span>
+                                    <label class="toggle-switch"><input type="checkbox" id="img-scene-extract-enabled" ${imgConfig.sceneGen?.extractEnabled ? 'checked' : ''}><span class="slider"></span></label>
+                                </div>
+                                <div class="set-switch-line" title="以 ##角色名## 或 ##代號## 標示角色，由系統補入外觀描述。關閉後，副模型會直接接收近期角色的外觀資料。">
+                                    <span><i class="fa-solid fa-tag"></i> 角色外觀自動補全${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2130') : ''}</span>
+                                    <label class="toggle-switch"><input type="checkbox" id="img-scene-name-placeholder" ${imgConfig.sceneGen?.useNamePlaceholder !== false ? 'checked' : ''}><span class="slider"></span></label>
+                                </div>
+                                <div class="set-switch-line" title="單獨呼叫副模型，依本章劇情與獨立插圖規範撰寫描述，不附加狀態或記憶資料。">
+                                    <span><i class="fa-solid fa-bullseye"></i> 獨立插圖生成${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2144') : ''}</span>
+                                    <label class="toggle-switch"><input type="checkbox" id="img-scene-standalone-enabled" ${imgConfig.sceneGen?.standaloneEnabled ? 'checked' : ''}><span class="slider"></span></label>
+                                </div>
+                                <div class="set-switch-line">
+                                    <span><i class="fa-solid fa-clone"></i> 略過重複插圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_scene_jev') : ''}</span>
+                                    <label class="toggle-switch"><input type="checkbox" id="img-scene-jev-gate" ${imgConfig.sceneGen?.jevGate !== false ? 'checked' : ''}><span class="slider"></span></label>
+                                </div>
                             </div>
                         </div>
 
@@ -564,11 +567,11 @@
                                             <button type="button" class="cfd-pack-close" title="關閉" onclick="window._cfdPreset.close()"><i class="fa-solid fa-xmark"></i></button>
                                         </div>
                                         <div class="cfd-pack-body">
-                                        <div class="cfd-pack-pv-label"><i class="fa-solid fa-palette"></i> 預覽測試詞（每個包都用這句生縮圖，只比風格差異）</div>
+                                        <div class="cfd-pack-pv-label"><i class="fa-solid fa-palette"></i> 預覽提示詞（使用相同描述比較各預設包的畫風）</div>
                                         <input id="img-cfd-preview-prompt" class="set-input cfd-pack-pv-input" value="${(imgConfig.comfyuiDirect?.previewPrompt || '1 person, upper body portrait, looking at viewer, simple background').replace(/"/g,'&quot;')}">
                                         <div id="img-cfd-preset-grid" class="cfd-pack-grid"></div>
                                         <div class="cfd-wf-restore">
-                                            <div class="cfd-wf-restore-drop" id="img-cfd-wf-drop"><i class="fa-solid fa-image"></i> 拖一張以前用 ComfyUI 生的圖進來（或點這裡選檔）<br>自動把模型／LoRA／採樣器／提示詞拆進一張預設卡，套用後每格都能調</div>
+                                            <div class="cfd-wf-restore-drop" id="img-cfd-wf-drop"><i class="fa-solid fa-image"></i> 拖曳 ComfyUI 生成的原圖至此，或點選檔案<br>系統會擷取模型、LoRA、採樣器與提示詞，建立可編輯的預設包。</div>
                                             <input type="file" id="img-cfd-wf-img" accept="image/png" class="cfd-pack-file-hidden">
                                             <div class="cfd-wf-restore-status" id="img-cfd-wf-status"></div>
                                         </div>
@@ -578,7 +581,7 @@
                                             <button class="set-btn cfd-pack-clear" type="button" onclick="window._cfdPreset.clearAll()"><i class="fa-solid fa-trash-can"></i> 清空</button>
                                             <input type="file" id="img-cfd-preset-file" accept=".json,application/json" class="cfd-pack-file-hidden">
                                         </div>
-                                        <div class="cfd-pack-io-hint">「匯入」讀取他人分享的畫風包檔；「匯出」將所有卡片存成一個檔案以供分享。匯入時可選擇「覆蓋同名」或「全部新增」。「清空」會移除全部卡片，按底部保存後生效。</div>
+                                        <div class="cfd-pack-io-hint">匯入預設包時，可選擇「覆蓋同名」或「全部新增」。「匯出全部」會將所有預設包儲存為單一檔案。「清空」會移除全部預設包，按「儲存所有設定」後生效。</div>
                                         <div id="img-cfd-import-choice" class="cfd-import-choice" style="display:none;">
                                             <div class="cfd-import-choice-msg" id="img-cfd-import-msg"></div>
                                             <div class="cfd-import-choice-btns">
@@ -599,7 +602,7 @@
                                     </select>
                                     <div class="set-label cfd-sublabel">模型</div>
                                     <select class="set-select" id="img-cfd-model">
-                                        <option value="${_capiEsc(imgConfig.comfyuiDirect?.model || '')}" selected>${_capiEsc(imgConfig.comfyuiDirect?.model || '（先按上面「測試並取得清單」）')}</option>
+                                        <option value="${_capiEsc(imgConfig.comfyuiDirect?.model || '')}" selected>${_capiEsc(imgConfig.comfyuiDirect?.model || '（請先選擇「測試並取得清單」）')}</option>
                                     </select>
                                 </div>
                                 <div class="set-group ${imgConfig.comfyuiDirect?.modelType==='flux'?'':'hidden'}" id="img-cfd-flux-fields">
@@ -633,13 +636,13 @@
                                     </div>
                                 </div>
                                 <div class="set-group">
-                                    <div class="set-label" title="開關 ☑ + 名字 + 模型/CLIP 強度。LoRA 要跟模型同架構（SDXL 配 SDXL）。名字可下拉選或手打檔名。">LoRA</div>
+                                    <div class="set-label" title="請選擇與模型架構相符的 LoRA，再調整模型與 CLIP 強度。可從清單選擇或直接輸入檔名。">LoRA</div>
                                     <datalist id="img-cfd-lora-list"></datalist>
                                     <div id="img-cfd-loras"></div>
-                                    <button class="set-btn" id="img-cfd-add-lora" type="button" style="margin-top:6px;"><i class="fa-solid fa-plus"></i> 加 LoRA</button>
+                                    <button class="set-btn" id="img-cfd-add-lora" type="button" style="margin-top:6px;"><i class="fa-solid fa-plus"></i> 新增 LoRA</button>
                                 </div>
                                 <div class="set-group">
-                                    <div class="set-label" title="只在「場景插圖」自動套用，頭像不套；會變慢。"><i class="fa-solid fa-image"></i> 場景插圖品質${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1777') : ''}</div>
+                                    <div class="set-label" title="僅適用於場景插圖。開啟後會增加處理時間，不影響頭像。"><i class="fa-solid fa-image"></i> 場景插圖品質${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1777') : ''}</div>
                                     <div class="cfd-scene-row">
                                         <label class="cfd-scene-chk">
                                             <input type="checkbox" id="img-cfd-scene-hires" ${imgConfig.comfyuiDirect?.sceneHires !== false ? 'checked' : ''}><i class="fa-solid fa-microscope"></i> 高清修復
@@ -649,7 +652,7 @@
                                             <option value="2" ${String(imgConfig.comfyuiDirect?.sceneHiresScale)==='2'?'selected':''}>2x</option>
                                         </select>
                                         <label class="cfd-scene-chk">
-                                            <input type="checkbox" id="img-cfd-scene-facedetailer" ${imgConfig.comfyuiDirect?.sceneFaceDetailer !== false ? 'checked' : ''}><i class="fa-solid fa-bullseye"></i> FaceDetailer 修臉
+                                            <input type="checkbox" id="img-cfd-scene-facedetailer" ${imgConfig.comfyuiDirect?.sceneFaceDetailer !== false ? 'checked' : ''}><i class="fa-solid fa-bullseye"></i> FaceDetailer 臉部細節修復
                                         </label>
                                     </div>
                                 </div>
@@ -673,7 +676,7 @@
                                     </select>
                                     <div id="img-cfd-custom-wf" class="${imgConfig.comfyuiDirect?.workflowMode==='custom'?'':'hidden'}" style="margin-top:8px;">
                                         <textarea class="set-textarea" id="img-cfd-custom-wf-text" style="min-height:120px; font-family:monospace; font-size:11px; white-space:pre;" placeholder='貼 ComfyUI「API 格式」工作流，例如 { "3": {...}, "4": {...} }'>${_capiEsc(imgConfig.comfyuiDirect?.customWorkflow || '')}</textarea>
-                                        <div class="set-desc" style="margin-top:4px;" title="貼 ComfyUI API 格式工作流（設定開 Dev mode → Save (API Format) 匯出）。只有這幾個變數會被注入，其餘（LoRA、採樣器、放大、修臉…）請寫死在工作流裡；上面的 LoRA/參數欄在自訂模式不生效。">
+                                        <div class="set-desc" style="margin-top:4px;" title="請在 ComfyUI 開啟 Dev mode，使用 Save (API Format) 匯出工作流後貼入此處。系統只會替換指定變數。LoRA、採樣器、放大與臉部修正等參數請直接在工作流中設定。">
                                             可用變數：<code>"%prompt%"</code>　<code>"%negative%"</code>　<code>"%model%"</code>　<code>"%seed%"</code>　<code>"%width%"</code>　<code>"%height%"</code>
                                         </div>
                                     </div>
@@ -684,7 +687,7 @@
                                 <div class="iface-section-title is-first"><i class="fa-solid fa-plug"></i> 連線設定${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_tavern_sd') : ''}</div>
                                 <div class="set-group">
                                     <div class="field-row">
-                                        <div class="set-label">酒館目前後端</div>
+                                        <div class="set-label">酒館圖片生成服務</div>
                                         <div class="img-tavern-src" id="img-tavern-src"></div>
                                     </div>
                                 </div>
@@ -698,13 +701,13 @@
                                         <div class="set-label" title="將位址、金鑰、模型存成一個節點，切換時從選單選擇即可整組套用。">節點</div>
                                         <div class="capi-pack-row img-node-row">
                                             <select class="set-select" id="img-capi-node">${_imgNodeOptionsHTML('capi', { url: imgConfig.customApi?.url || '', apiKey: imgConfig.customApi?.apiKey || '', model: imgConfig.customApi?.model || '', refImages: _nodeVal(imgConfig.customApi?.refImages) })}</select>
-                                            <button class="set-btn" id="img-capi-node-save" type="button" title="將下方位址、金鑰、模型存成一個節點" aria-label="存成節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text"> 存成節點</span></button>
+                                            <button class="set-btn" id="img-capi-node-save" type="button" title="將下方位址、金鑰、模型存成一個節點" aria-label="儲存為節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text"> 儲存為節點</span></button>
                                             <button class="set-btn" id="img-capi-node-del" type="button" title="刪除選取的節點（不影響下方欄位）"><i class="fa-solid fa-trash"></i></button>
                                         </div>
                                         <div class="set-desc" id="img-capi-node-status"></div>
                                     </div>
                                     <div class="field-row">
-                                        <div class="set-label" title="站方給的那條位址，通常以 /v1 結尾。整條貼進來也可以。">接口位址${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_capi_url') : ''} <span class="lbl-req">(必填)</span></div>
+                                        <div class="set-label" title="請填入服務商提供的接口網址。可使用以 /v1 結尾的基本網址或完整接口網址。">接口位址${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_capi_url') : ''} <span class="lbl-req">(必填)</span></div>
                                         <input class="set-input" id="img-capi-url" type="text" placeholder="https://……/v1" value="${(imgConfig.customApi?.url || '').replace(/"/g,'&quot;')}">
                                     </div>
                                     <div class="field-row">
@@ -724,7 +727,7 @@
                                         </select>
                                     </div>
                                     <div class="field-row">
-                                        <div class="set-label"><span><i class="fa-solid fa-images"></i> 帶參考圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1878') : ''}</span><label class="toggle-switch"><input type="checkbox" id="img-capi-ref" ${_nodeVal(imgConfig.customApi?.refImages) ? 'checked' : ''}><span class="slider"></span></label></div>
+                                        <div class="set-label"><span><i class="fa-solid fa-images"></i> 附加角色參考圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1878') : ''}</span><label class="toggle-switch"><input type="checkbox" id="img-capi-ref" ${_nodeVal(imgConfig.customApi?.refImages) ? 'checked' : ''}><span class="slider"></span></label></div>
                                     </div>
                                     <div class="field-row">
                                         <button class="set-btn" id="img-capi-test" type="button"><i class="fa-solid fa-plug"></i> 測試</button>
@@ -743,16 +746,16 @@
                                 <div class="iface-section-title is-first"><i class="fa-solid fa-plug"></i> 連線設定</div>
                                 <div class="set-group">
                                     <div class="field-row">
-                                        <div class="set-label" title="將網址、Token 和模型存成一個節點，切換時從選單選擇即可整組套用；圖片設置的用途表也能直接選節點。">節點</div>
+                                        <div class="set-label" title="將網址、Token 和模型存成一個節點，切換時從選單選擇即可整組套用；「生成分配」也能直接選節點。">節點</div>
                                         <div class="capi-pack-row img-node-row">
                                             <select class="set-select" id="img-nai-node">${_imgNodeOptionsHTML('nai', { url: imgConfig.novelai.url || '', token: imgConfig.novelai.token || '' })}</select>
-                                            <button class="set-btn" id="img-nai-node-save" type="button" title="將下方網址、Token 和模型存成一個節點" aria-label="存成節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text"> 存成節點</span></button>
+                                            <button class="set-btn" id="img-nai-node-save" type="button" title="將下方網址、Token 和模型存成一個節點" aria-label="儲存為節點"><i class="fa-solid fa-floppy-disk"></i><span class="img-node-btn-text"> 儲存為節點</span></button>
                                             <button class="set-btn" id="img-nai-node-del" type="button" title="刪除選取的節點（不影響下方欄位）"><i class="fa-solid fa-trash"></i></button>
                                         </div>
                                         <div class="set-desc" id="img-nai-node-status"></div>
                                     </div>
                                     <div class="field-row">
-                                        <div class="set-label" title="用 NovelAI 官方就不用改。換成 NovelAI 同款的站，貼站方給的位址，只給到 /api/novelai 也可以。">網址</div>
+                                        <div class="set-label" title="使用 NovelAI 官方服務時，保留預設網址即可。若使用相容服務，請填入服務商提供的網址，支援以 /api/novelai 結尾的位址。">網址</div>
                                         <input class="set-input" id="img-nai-url" type="text" placeholder="https://image.novelai.net" value="${_capiEsc(imgConfig.novelai.url || '')}">
                                     </div>
                                     <div class="field-row">
@@ -760,15 +763,15 @@
                                         <input class="set-input" id="img-nai-token" type="password" autocomplete="new-password" placeholder="pst-..." value="${_capiEsc(imgConfig.novelai.token)}">
                                     </div>
                                     <div class="field-row">
-                                        <div class="set-label" title="空著＝按「查額度」直接拿上面的 Token 問這個站剩多少（New API 那類中轉站）。站子另外給了查額度的網址就貼這裡。跟著節點一起存。">額度連結</div>
+                                        <div class="set-label" title="若服務商提供專用的額度查詢網址，請填入此欄。留空時，「查詢額度」會使用目前節點的網址與 Token。此設定會隨節點儲存。">額度查詢網址</div>
                                         <div class="capi-pack-row img-node-row">
-                                            <input class="set-input" id="img-nai-quota-url" type="password" autocomplete="off" placeholder="可空著，用 Token 直接查" value="${_capiEsc(imgConfig.novelai.quotaUrl || '')}">
-                                            <button class="set-btn" id="img-nai-quota-btn" type="button" title="查這個站還剩多少額度" aria-label="查額度"><i class="fa-solid fa-coins"></i><span class="img-node-btn-text"> 查額度</span></button>
+                                            <input class="set-input" id="img-nai-quota-url" type="password" autocomplete="off" placeholder="選填，留空時使用目前的 Token 查詢" value="${_capiEsc(imgConfig.novelai.quotaUrl || '')}">
+                                            <button class="set-btn" id="img-nai-quota-btn" type="button" title="查詢目前服務的剩餘額度" aria-label="查詢額度"><i class="fa-solid fa-coins"></i><span class="img-node-btn-text"> 查詢額度</span></button>
                                         </div>
                                         <div class="set-desc" id="img-nai-quota-status"></div>
                                     </div>
                                     <div class="field-row">
-                                        <div class="set-label" title="開啟＝NAI 生圖超過 1024×1024（Opus 免 Anlas 上限）自動等比縮回，防誤設大圖扣點數。想花 Anlas 出大圖再關。"><span><i class="fa-solid fa-shield-halved"></i> 自動縮回免費尺寸${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1919') : ''}</span><label class="toggle-switch"><input type="checkbox" id="img-nai-cap-free" ${imgConfig.novelai.capFreeSize !== false ? 'checked' : ''}><span class="slider"></span></label></div>
+                                        <div class="set-label" title="圖片超過 NAI 的免費尺寸上限時會等比例縮小。關閉後，生成較大圖片可能會消耗 Anlas。"><span><i class="fa-solid fa-shield-halved"></i> 自動調整至免費尺寸${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_1919') : ''}</span><label class="toggle-switch"><input type="checkbox" id="img-nai-cap-free" ${imgConfig.novelai.capFreeSize !== false ? 'checked' : ''}><span class="slider"></span></label></div>
                                     </div>
                                     <div class="field-row">
                                         <div class="set-label">模型版本</div>
@@ -778,9 +781,9 @@
                                             <option value="nai-diffusion-4-full" ${imgConfig.novelai.model === 'nai-diffusion-4-full' ? 'selected' : ''}>V4 Full（開放風格）</option>
                                             <option value="nai-diffusion-4-5-full" ${imgConfig.novelai.model === 'nai-diffusion-4-5-full' ? 'selected' : ''}>V4.5 Full（開放風格）</option>
                                             <option value="nai-diffusion-4-5-curated" ${imgConfig.novelai.model === 'nai-diffusion-4-5-curated' ? 'selected' : ''}>V4.5 Curated（動漫精選）</option>
-                                            <option value="nai-diffusion-5-full" ${imgConfig.novelai.model === 'nai-diffusion-5-full' ? 'selected' : ''}>V5 Full（最新，能畫整頁漫畫；不收氛圍轉印）</option>
-                                            <option value="nai-diffusion-5-curated" ${imgConfig.novelai.model === 'nai-diffusion-5-curated' ? 'selected' : ''}>V5 Curated（動漫精選；不收氛圍轉印）</option>
-                                            <option value="nai-diffusion-5-full-medium" ${imgConfig.novelai.model === 'nai-diffusion-5-full-medium' ? 'selected' : ''}>V5 Full Medium（快、便宜；步數固定、不吃負面詞）</option>
+                                            <option value="nai-diffusion-5-full" ${imgConfig.novelai.model === 'nai-diffusion-5-full' ? 'selected' : ''}>V5 Full（支援整頁漫畫，不支援氛圍轉印）</option>
+                                            <option value="nai-diffusion-5-curated" ${imgConfig.novelai.model === 'nai-diffusion-5-curated' ? 'selected' : ''}>V5 Curated（動漫精選，不支援氛圍轉印）</option>
+                                            <option value="nai-diffusion-5-full-medium" ${imgConfig.novelai.model === 'nai-diffusion-5-full-medium' ? 'selected' : ''}>V5 Full Medium（快速生成，步數固定，不支援負面提示詞）</option>
                                         </select>
                                     </div>
                                     <div class="nai-adv">
@@ -896,7 +899,7 @@
                                 <div class="iface-section-title"><i class="fa-solid fa-palette"></i> 氛圍轉印（Vibe Transfer）</div>
                                 <div class="set-group">
                                     <div id="img-nai-vibe-drop" class="nai-vibe-drop">
-                                        <div class="nai-pack-drop-hint">把 NovelAI 匯出的 <b>.naiv4vibe</b> 檔拖進來（或點這裡選檔）<br>生圖就會帶上那張參考圖的色調氛圍，可同時掛多個</div>
+                                        <div class="nai-pack-drop-hint">拖曳 NovelAI 匯出的 <b>.naiv4vibe</b> 檔案至此，或點選檔案<br>生成圖片時套用參考圖的色調與氛圍，可同時使用多個檔案。</div>
                                         <input type="file" id="img-nai-vibe-file" class="nai-pack-file-hidden" accept=".naiv4vibe,.naiv4vibebundle,.json" multiple>
                                     </div>
                                     <div id="img-nai-vibe-status" class="nai-pack-status"></div>
@@ -907,7 +910,7 @@
                                         <label class="nai-smea-toggle"><input type="checkbox" id="img-nai-vibe-sc-scene" ${imgConfig.novelai.vibeScope?.scene !== false ? 'checked' : ''}><span class="chk-label">插圖</span></label>
                                         <label class="nai-smea-toggle"><input type="checkbox" id="img-nai-vibe-sc-bg" ${imgConfig.novelai.vibeScope?.bg !== false ? 'checked' : ''}><span class="chk-label">背景・其他</span></label>
                                     </div>
-                                    <div class="field-hint">強度越高越接近參考圖的氛圍，過高會蓋過劇情描述（NovelAI 預設 0.6）。僅支援 V4 系列模型；vibe 檔與模型綁定，與上方模型不符時自動略過。使用現成 vibe 檔不扣 Anlas，但同時啟用超過 4 個時，第 5 個起每張扣 2；開啟「自動縮回免費尺寸」時只使用前 4 個。</div>
+                                    <div class="field-hint">強度越高越接近參考圖的氛圍，過高可能削弱劇情描述的效果（NovelAI 預設 0.6）。僅支援 V4 系列模型；系統會略過與所選模型不相容的檔案。使用現成 vibe 檔不扣 Anlas，但同時啟用超過 4 個時，第 5 個起每張扣 2；開啟「自動調整至免費尺寸」時只使用前 4 個。</div>
                                 </div>
                             </div>
                         </div>
@@ -1119,7 +1122,7 @@
 
                         <div id="gview-back" class="gen-subview" style="display:none;">
                         <div class="set-group" id="relay-group">
-                            <div class="set-label"><i class="fa-solid fa-satellite-dish"></i> 伺服器代跑回覆${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2443') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-satellite-dish"></i> 伺服器背景回覆${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2443') : ''}</div>
                             <input class="set-input" id="relay-url" placeholder="托管網址" />
                             <input class="set-input" id="relay-token" type="password" autocomplete="new-password" placeholder="通行碼" style="margin-top:8px;" />
                             <div style="display:flex; gap:8px; margin-top:10px;">
@@ -1147,18 +1150,18 @@
                             <div class="cloudbk-parts" id="cloudbk-parts"></div>
                             <div class="cloudbk-state" id="cloudbk-state"></div>
                             <div class="cloudbk-bar">
-                                <div class="btn-save cloudbk-btn" id="cloudbk-now">現在備份</div>
+                                <div class="btn-save cloudbk-btn" id="cloudbk-now">立即備份</div>
                                 <div class="btn-test cloudbk-btn" id="cloudbk-list-btn">雲端備份</div>
                             </div>
                             <div class="cloudbk-list" id="cloudbk-list"></div>
                         </div>
 
                             <div class="set-group" id="ka-group">
-                                <div class="set-label"><i class="fa-solid fa-mug-saucer"></i> 本機背景守候${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2455') : ''}</div>
+                                <div class="set-label"><i class="fa-solid fa-mug-saucer"></i> 本機背景執行${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2455') : ''}</div>
 
                                 <div class="ka-item" id="ka-item-audio">
                                     <div class="set-label" style="margin-top:12px;">
-                                        <span><i class="fa-solid fa-music"></i> 背景播放保活${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2462') : ''}</span>
+                                        <span><i class="fa-solid fa-music"></i> 背景音訊播放${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2462') : ''}</span>
                                         <label class="toggle-switch"><input type="checkbox" id="ka-audio"><span class="slider"></span></label>
                                     </div>
                                 </div>
@@ -1172,8 +1175,8 @@
                                 </div>
 
                                 <div class="ka-item" id="ka-item-pip">
-                                    <div class="set-label" style="margin-top:12px;"><span><i class="fa-solid fa-clone"></i> 以小窗保活${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2476') : ''}</span></div>
-                                    <div class="ka-btns"><div class="btn-test" id="ka-pip-btn">開啟小窗</div></div>
+                                    <div class="set-label" style="margin-top:12px;"><span><i class="fa-solid fa-clone"></i> 小視窗背景執行${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2476') : ''}</span></div>
+                                    <div class="ka-btns"><div class="btn-test" id="ka-pip-btn">開啟小視窗</div></div>
                                     <div class="ka-why hidden" id="ka-why-pip">本裝置不支援</div>
                                 </div>
 
@@ -1198,7 +1201,7 @@
                                 需從主畫面圖示開啟才能接收通知：分享 → 加入主畫面。
                             </div>
                             <input class="set-input" id="push-url" placeholder="通知伺服器的網址，不含 https://">
-                            <input class="set-input push-key-input" id="push-key" type="password" autocomplete="new-password" placeholder="金鑰，跟房間設定那把一樣">
+                            <input class="set-input push-key-input" id="push-key" type="password" autocomplete="new-password" placeholder="請輸入房間設定中的金鑰">
                             <div class="push-row">
                                 <div class="btn-save" id="push-on-btn">開啟通知</div>
                                 <div class="btn-test" id="push-test-btn">測試</div>
@@ -1232,7 +1235,7 @@
                         </div>
 
                         <div class="set-group">
-                            <div class="set-label"><i class="fa-solid fa-floppy-disk"></i> ${isStandalone ? '本地備份' : '奧瑞亞的資料備份'}${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn(isStandalone ? 'ss_2549' : 'bk_local_st') : ''}</div>
+                            <div class="set-label"><i class="fa-solid fa-floppy-disk"></i> ${isStandalone ? '本機備份' : '奧瑞亞資料備份'}${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn(isStandalone ? 'ss_2549' : 'bk_local_st') : ''}</div>
                             <div class="cloudbk-parts" id="bk-parts"></div>
                             <div class="btn-save" id="bk-export-btn" style="padding:12px; font-size:13px;"><i class="fa-solid fa-upload"></i> 匯出備份檔</div>
                             <label class="bk-opt"><input type="checkbox" id="bk-export-img" checked><span>匯出時包含圖片</span>${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('bk_export_img') : ''}</label>
@@ -1242,9 +1245,9 @@
                         </div>
 
                         <div class="danger-zone${pwaOnly}">
-                            <h3><i class="fa-solid fa-triangle-exclamation"></i> 危險區域：一鍵格式化</h3>
+                            <h3><i class="fa-solid fa-triangle-exclamation"></i> 清除本機資料</h3>
                             <p>將清除本裝置上所有遊戲資料，包括角色、對話、長線劇情、創作室和各項設定，完成後頁面會重新載入。請務必先備份。</p>
-                            <div class="btn-danger" id="bk-format-btn"><i class="fa-solid fa-burst"></i> 格式化並清空所有數據</div>
+                            <div class="btn-danger" id="bk-format-btn"><i class="fa-solid fa-burst"></i> 格式化並清除所有資料</div>
                         </div>
 
                         <div id="bk-status" style="font-size:12px; color:rgba(var(--os-ink-rgb), 0.72); text-align:center; padding:10px 0; min-height:20px;"></div>
@@ -1255,7 +1258,7 @@
                 <div id="img-nai-pack-modal" class="nai-pack-modal">
                     <div class="nai-pack-box">
                         <div class="nai-pack-head">
-                            <div class="nai-pack-title"><i class="fa-solid fa-box"></i> NAI 預設包（拖圖生成・含預覽）</div>
+                            <div class="nai-pack-title"><i class="fa-solid fa-box"></i> NAI 預設包（從圖片建立，含預覽）</div>
                             <button type="button" class="nai-pack-close" onclick="window._naiPreset.close()">✕</button>
                         </div>
                         <div class="nai-pack-io">
@@ -1265,7 +1268,7 @@
                                 <button type="button" class="set-btn cfd-pack-clear" onclick="window._naiPreset.clearAll()"><i class="fa-solid fa-trash-can"></i> 清空</button>
                                 <input type="file" id="img-nai-pack-import-file" accept="application/json,.json" class="nai-pack-file-hidden">
                             </div>
-                            <div class="cfd-pack-io-hint">「匯出」將所有預設（含預覽圖）存成一個檔案以供分享；匯入時可選擇「覆蓋同名」或「全部新增」。「清空」會移除全部預設，按底部「保存」後生效。</div>
+                            <div class="cfd-pack-io-hint">「匯出」將所有預設（含預覽圖）存成一個檔案以供分享；匯入時可選擇「覆蓋同名」或「全部新增」。「清空」會移除全部預設，按「儲存所有設定」後生效。</div>
                             <div id="img-nai-import-choice" class="cfd-import-choice" style="display:none;">
                                 <div class="cfd-import-choice-msg" id="img-nai-import-msg"></div>
                                 <div class="cfd-import-choice-btns">
@@ -1277,7 +1280,7 @@
                         </div>
                         <div id="img-nai-pack-drop" class="nai-pack-drop">
                             <input type="file" id="img-nai-pack-file" accept="image/png,image/webp,image/*" multiple class="nai-pack-file-hidden">
-                            <div class="nai-pack-drop-hint">把下載的 <b>NAI 原圖</b>拖進來（可一次多張），或 <span class="nai-pack-pick" onclick="document.getElementById('img-nai-pack-file').click()">點此選圖</span><br>自動讀出底詞 / 負詞 / sampler / CFG / steps，存成預設，並用這張圖當預覽。<br><span class="nai-pack-warn"><i class="fa-solid fa-triangle-exclamation"></i> 需使用原始圖片，截圖或轉存的 JPG 無法讀取。</span></div>
+                            <div class="nai-pack-drop-hint">拖曳 <b>NAI 原圖</b>至此（可選多張），或 <span class="nai-pack-pick" onclick="document.getElementById('img-nai-pack-file').click()">點此選圖</span><br>系統會擷取底詞、負詞、採樣器、CFG 及步數，並以原圖作為預覽。<br><span class="nai-pack-warn"><i class="fa-solid fa-triangle-exclamation"></i> 需使用原始圖片，截圖或轉存的 JPG 無法讀取。</span></div>
                         </div>
                         <div id="img-nai-pack-status" class="nai-pack-status"></div>
                         <div id="img-nai-pack-grid" class="nai-pack-grid"></div>
@@ -1285,7 +1288,7 @@
                 </div>
 
                 <div class="set-footer">
-                    <div class="btn-save" id="os-save-btn">保存所有設定</div>
+                    <div class="btn-save" id="os-save-btn">儲存所有設定</div>
                     <div class="set-status" id="os-status"></div>
                 </div>
             </div>
@@ -1319,7 +1322,7 @@
                             <!-- 子: 頭像快取 -->
                             <div id="avatar-sub-cache" class="avatar-sub-view">
                                 <div class="set-group">
-                                    <div class="set-label" title="防重複生圖。"><i class="fa-solid fa-masks-theater"></i> 角色頭像快取${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2188') : ''}</div>
+                                    <div class="set-label" title="儲存角色頭像，避免重複生成。"><i class="fa-solid fa-masks-theater"></i> 角色頭像快取${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2188') : ''}</div>
                                     <div id="vncfg-avatar-mgr-list" style="margin-top:8px;"></div>
                                     <button class="set-btn" type="button" onclick="window.VN_PLAYER && window.VN_PLAYER.backupAvatarsToWorldbook && window.VN_PLAYER.backupAvatarsToWorldbook(this)"><i class="fa-solid fa-floppy-disk"></i> 備份頭像到角色世界書</button>
                                 </div>
@@ -1328,7 +1331,7 @@
                             <!-- 子: 角色立繪（去背工作室）-->
                             <div id="avatar-sub-sprite" class="avatar-sub-view" style="display:none;">
                                 <div class="set-group">
-                                    <div class="set-label" title="點角色 → 生立繪 → 去背 → 存。只顯示當前世界。"><i class="fa-solid fa-palette"></i> 從頭像快取轉立繪</div>
+                                    <div class="set-label" title="選擇目前世界的角色後，可生成立繪、移除背景並儲存。"><i class="fa-solid fa-palette"></i> 從頭像快取轉立繪</div>
 
                                     <div id="sprite-picker-list" style="margin-top:10px;max-height:300px;overflow-y:auto;">載入中...</div>
 
@@ -1336,18 +1339,18 @@
                                         <div class="vng-studio-sel-name" id="sprite-selected-info">尚未選擇角色</div>
                                         <textarea id="sprite-sel-prompt" class="vng-studio-prompt" placeholder="立繪 prompt（已清洗，可微調）"></textarea>
                                         <div class="vng-studio-sel-row">
-                                            <select id="sprite-base-size" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="立繪比例：鎧甲/壯角色選寬一點、瘦角色窄的就夠；都在 NAI 免費尺寸內">
+                                            <select id="sprite-base-size" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="請依角色體型選擇立繪比例。重裝或體型較寬的角色建議使用較寬的尺寸。">
                                                 <option value="512x896">512×896（窄·瘦）</option>
                                                 <option value="640x896">640×896（標準）</option>
                                                 <option value="704x896">704×896（寬·鎧甲）</option>
                                                 <option value="768x896">768×896（超寬·厚甲）</option>
                                             </select>
-                                            <select id="sprite-upscale-ratio" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="立繪精緻度：直接用大解析度生，治小模型的糊。立繪一次性存檔，不怕慢。">
+                                            <select id="sprite-upscale-ratio" class="set-select" style="width:auto;flex:0 0 auto;min-width:0;" title="以較高的解析度生成立繪，提升細節清晰度。所需時間較長。">
                                                 <option value="1">標準 1x（512×896）</option>
                                                 <option value="1.5" selected>精緻 1.5x（768×1344）</option>
                                                 <option value="2">高清 2x（1024×1792）</option>
                                             </select>
-                                            <label id="sprite-hires-row" style="display:none;align-items:center;gap:4px;font-size:11px;color:var(--os-ink);white-space:nowrap;cursor:pointer;" title="ComfyUI 直連專屬：base 生完→潛空間放大→二次低重繪採樣，真的補出細節（比單純放大清晰）。較慢。">
+                                            <label id="sprite-hires-row" style="display:none;align-items:center;gap:4px;font-size:11px;color:var(--os-ink);white-space:nowrap;cursor:pointer;" title="僅適用於 ComfyUI 直連。先放大初次生成的潛空間影像，再以較低的重繪強度進行第二次採樣。可增強細節，但會增加處理時間。">
                                                 <input type="checkbox" id="sprite-hires" style="margin:0;"><i class="fa-solid fa-microscope"></i> 高清修復
                                             </label>
                                             <button class="vng-studio-gen" id="sprite-gen-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> 生立繪</button>

@@ -664,17 +664,17 @@
         if (!A || !A.registerHelp) return;
         _dirHelpDone = true;
         A.registerHelp({
-            ds_on: { title: '導演模式（其他故事用）', body: '給「不是白板企劃世界」的故事用：角色卡、奧瑞亞本篇、自己許願建的世界。白板企劃展開的世界有上面的場記表在管，那裡建議關掉這個，省一通錢。\n開著時，每輪劇情寫完會另外整理一份「導演稿」：大家都知道的事、每個人自己才知道的事、誰做了什麼、這一輪可以推的點。下一輪寫劇情時一起交給寫正文的 AI，角色才不會讀心、旁白不會洩底。\n用哪個模型：設置 → AI 模型 → 任務分流的「導演模式」那列（預設主模型）。開著的時候，「狀態抽取 / 記憶 / 人物檔案」那一通也會改走主模型（那列另外指定了通道的照它）。\n每輪多花一通模型的錢；開著狀態欄的話，導演稿會搭狀態那一通一起寫，不多打。' },
-            ds_focus: { title: '導演關注重點', body: '選這個故事偏哪一種，導演整理時就多留意那方面：戀愛會多記人物之間的距離和沒說出口的心意，懸疑會多記誰握著哪條線索，冒險會多記傷勢、資源和下一步的代價。\n選了之後下面會顯示交給導演的那段話；直接在框裡改，就變成「自己寫」。\n每個故事各存一份。只改導演留意什麼、往哪個方向挑可以推的點，不改導演稿的格式。\n世界門場記表請大模型想下一步時也會看這段。' },
-            ds_push: { title: '劇情推進力道', body: '導演每輪會列幾個「可以推的點」給寫正文的 AI 參考。\n輕：多留白，最多一個；沒有適合的時機就只寫「留白」。\n平常：照導演自己判斷。\n積極：除非剛打完、受傷或累壞了，每輪至少給一個能讓劇情往前走的點。\n都只是建議，不會逼角色硬撐。\n世界門場記表：輕＝連 5 章、平常＝3 章、積極＝2 章沒有新局面，才請大模型想下一步。' },
-            ec_on: { title: '末尾檢查（試用）', body: '每章寫完，記狀態那一通順便檢查這一章有沒有跟前面對不上的地方：不在場的人知道了、受傷的人在跑跳、時間地點對不上、性格突然變了。列出「原句 → 建議改成」，整章歪掉也會說；這裡看得到。\n試用中只標不改：正文一個字都不動，不會自動重新生成，也不會多叫一次模型。\n看幾章覺得它抓得準，之後再做「直接改」；一點用也沒有，就把一般版導演模式拿掉。所有故事都適用。' },
-            ds_wgtime: { title: '世界裡的時間流速', body: '視差世界有自己的時間。這裡決定世界裡過的時間，回到奧瑞亞算多少。\n停住：奧瑞亞的時間停在進門那一刻。\n一天＝一小時：世界裡過一天，奧瑞亞過一小時（預設）。\n一天＝四小時：世界裡過一天，奧瑞亞過四小時。\n同步：世界裡過多久，奧瑞亞就過多久。\n撤離時照這裡算好奧瑞亞的時間，回程那一章從這個時間接著寫。人在世界裡時，進門前在奧瑞亞約好的事不會送給寫劇情的 AI。\n改了從下一次撤離開始算；這一趟進門前就在世界裡、沒記到進門時間的，撤離時時間照舊不動。' },
-            ds_log: { title: '世界門場記表', body: '白板企劃展開的世界裡，寫劇情的 AI 不再拿整份企劃（岔路、結局），只拿「已經發生過的局面、祕密、這一幕不能提、下一幕可以往哪走」，比較不會劇透、不會為了走到某個結局硬推。\n每輪記狀態那一通會順便判你走到哪個岔路：碰到那個情況先記在場記表，做了選擇岔路圖才亮。結局會先請大模型確認才算。\n大模型（「哪件事走哪個模型」的「導演模式」那列）只在進門第一章、換地點、連兩章做的事都跟岔路無關、連著好幾章沒有新局面時，出來想一下下一步；一個世界大概幾次。\n關掉就回到以前：整份企劃交給寫劇情的 AI，岔路由它自己標。' },
+            ds_on: { title: '一般導演模式', body: '適用於角色卡、奧瑞亞本篇及許願建立的世界。白板企劃建立的世界已有「世界門場記表」，建議關閉導演模式，避免重複處理。\n\n每輪劇情結束後，系統會整理公開資訊、角色各自掌握的線索、行動及後續發展建議，供下一輪生成劇情時參考，減少角色提前得知祕密的情況。\n\n可在「AI 模型 → 任務分流 → 導演模式」指定模型，預設使用主模型。「狀態抽取 / 記憶 / 人物檔案」也會改用主模型，另有指定通道時則沿用該通道。\n\n開啟狀態欄時，導演稿會與狀態資料一併生成。其餘情況下，每輪會增加一次模型請求。' },
+            ds_focus: { title: '導演關注重點', body: '依故事類型調整導演優先記錄的內容。戀愛題材著重情感變化，懸疑題材追蹤線索歸屬，冒險題材則關注傷勢、資源及行動代價。\n\n選擇題材後，可在下方查看指令。直接編輯會切換為「自己寫」。\n\n每個故事會分別儲存設定。此選項會影響導演及世界門場記表的後續發展建議，導演稿格式維持不變。' },
+            ds_push: { title: '劇情推進強度', body: '設定導演提出劇情發展建議的頻率。建議僅供生成正文時參考，角色仍會依當前狀態行動。\n\n・輕　每輪最多一項，時機不適合時可留白。\n・平常　由導演依劇情判斷。\n・積極　每輪至少一項，戰鬥剛結束、角色受傷或過度疲憊時除外。\n\n使用世界門場記表時，若劇情持續沒有新進展，系統會依所選力道，在連續 5 章、3 章或 2 章後請導演提出建議。' },
+            ec_on: { title: '章末一致性檢查（試用）', body: '每章結束時，系統會在整理狀態的同時，檢查角色掌握的資訊、身體狀態、時間、地點及性格是否與前文一致。\n\n此功能適用於所有故事。試用期間僅列出原句、修改建議及整章問題，不會修改或重新生成正文，也不會增加模型請求。' },
+            ds_wgtime: { title: '世界時間流速', body: '設定離開視差世界時，如何換算奧瑞亞經過的時間。\n\n・停住　保留進入世界時的時間。\n・一天＝一小時　世界內每過一天，奧瑞亞經過一小時（預設）。\n・一天＝四小時　世界內每過一天，奧瑞亞經過四小時。\n・同步　兩個世界經過的時間相同。\n\n變更會在下次撤離時生效，回程章節將使用換算後的時間。若缺少進入時間紀錄，奧瑞亞的時間會保持不變。\n\n在視差世界期間，劇情模型不會收到進入前在奧瑞亞安排的約定。' },
+            ds_log: { title: '世界門場記表', body: '適用於白板企劃建立的世界。開啟後，劇情模型只會收到已發生的事件、相關祕密、本幕需保留的資訊及後續方向，避免提前揭露分支與結局。\n\n系統會在整理狀態時記錄符合的分支條件。完成選擇後，岔路圖才會標示該分支。結局需經導演模型確認。\n\n進入世界的第一章、切換地點、連續兩章與分支無關，或多章沒有新進展時，系統會使用「導演模式」指定的模型評估下一步。\n\n關閉後，劇情模型會讀取完整企劃並自行標記分支。' },
         });
     }
     function mountDirector(box) {
         const D = win.OS_STATE_RUNTIME && win.OS_STATE_RUNTIME.director;
-        if (!D || !D.getFocus) { box.innerHTML = '<div class="asw-note">劇情狀態那支還沒載好，關掉窗口等幾秒再打開。</div>'; return; }
+        if (!D || !D.getFocus) { box.innerHTML = '<div class="asw-note">劇情狀態模組尚未載入，請稍後重新開啟設置。</div>'; return; }
         _dirHelp();
         const A = win.AUI || window.AUI;
         const H = (k) => (A && A.helpBtn) ? A.helpBtn(k) : '';
@@ -684,69 +684,69 @@
         let f = D.getFocus(cid);
         const presetText = (id) => { const x = D.FOCUS.find(o => o.id === id); return x ? x.text : ''; };
         const group = (t, rows, late) => '<section class="asw-group' + (late ? ' asw-late' : '') + '"><h3 class="asw-group-title">' + t + '</h3>' + rows + '</section>';
-        const noStory = '<div class="asw-hint">先打開一個故事，才能幫它設。</div>';
+        const noStory = '<div class="asw-hint">請先開啟故事，再調整導演設定。</div>';
 
         const storyRows = cid
-            ? '<div class="asw-hint">' + (title ? '目前這個故事是「' + esc(title) + '」。' : '') + '每個故事的導演設定是分開保存的。</div>'
+            ? '<div class="asw-hint">' + (title ? '目前的故事為「' + esc(title) + '」。' : '') + '各故事的導演設定會分別儲存。</div>'
               + '<div class="asw-chiprow"><span class="asw-chiprow-tx">導演關注重點' + H('ds_focus') + '</span>'
               + '<div class="asw-chips">' + D.FOCUS.map(x => '<button type="button" class="asw-chip' + (f.pick === x.id ? ' is-on' : '') + '" data-dfocus="' + x.id + '">' + esc(x.name) + '</button>').join('') + '</div>'
               + '<textarea class="asw-text" id="asw-dfocus-text" rows="5"></textarea></div>'
-              + '<div class="asw-row"><span class="asw-row-tx">劇情推進力道' + H('ds_push') + '</span><span class="asw-seg">'
+              + '<div class="asw-row"><span class="asw-row-tx">劇情推進強度' + H('ds_push') + '</span><span class="asw-seg">'
               + [['soft', '輕'], ['normal', '平常'], ['bold', '積極']].map(o => '<button type="button" class="asw-seg-btn' + (f.push === o[0] ? ' is-on' : '') + '" data-dpush="' + o[0] + '">' + o[1] + '</button>').join('')
               + '</span></div>'
             : noStory;
         const draftRows = cid
-            ? '<div class="asw-row asw-row-end"><button type="button" class="asw-btn" id="asw-ddraft-view">查看／改導演稿</button><button type="button" class="asw-btn" id="asw-ddraft-now">立刻產一份</button></div>'
+            ? '<div class="asw-row asw-row-end"><button type="button" class="asw-btn" id="asw-ddraft-view">檢視與編輯</button><button type="button" class="asw-btn" id="asw-ddraft-now">立即生成</button></div>'
               + '<div class="asw-ddraft" id="asw-ddraft" hidden><textarea class="asw-text asw-text-tall" id="asw-ddraft-text"></textarea>'
-              + '<div class="asw-row asw-row-end"><button type="button" class="asw-btn is-main" id="asw-ddraft-save">存起來（下一輪生效）</button></div></div>'
+              + '<div class="asw-row asw-row-end"><button type="button" class="asw-btn is-main" id="asw-ddraft-save">儲存（下一輪生效）</button></div></div>'
             : noStory;
         const R0 = win.OS_STATE_RUNTIME && win.OS_STATE_RUNTIME.endCheck;   // 🔎 末尾檢查（試用）
         const W = win.OS_WORLDGATE || window.OS_WORLDGATE;
         const logRows = (W && W.logOn)
             ? '<label class="asw-row"><span class="asw-row-tx">啟用場記表' + H('ds_log') + '</span><input type="checkbox" class="asw-check" id="asw-log-on"' + (W.logOn() ? ' checked' : '') + '></label>'
               + '<div class="asw-dlog" id="asw-dlog"><div class="asw-hint">讀取中…</div></div>'
-            : '<div class="asw-hint">世界門還沒載好。</div>';
+            : '<div class="asw-hint">世界門尚未載入。</div>';
         const flowNow = (W && W.timeFlow) ? W.timeFlow().id : '';
         const timeRows = (W && W.TIME_FLOW)
-            ? '<div class="asw-row"><span class="asw-row-tx">世界裡的時間流速' + H('ds_wgtime') + '</span><span class="asw-seg">'
+            ? '<div class="asw-row"><span class="asw-row-tx">世界時間流速' + H('ds_wgtime') + '</span><span class="asw-seg">'
               + W.TIME_FLOW.map(o => '<button type="button" class="asw-seg-btn' + (flowNow === o.id ? ' is-on' : '') + '" data-wgflow="' + o.id + '">' + esc(o.name) + '</button>').join('')
               + '</span></div>'
-            : '<div class="asw-hint">世界門還沒載好。</div>';
+            : '<div class="asw-hint">世界門尚未載入。</div>';
         box.innerHTML = '<div class="asw-cols">'
             + '<div class="asw-col">'
             +   group('世界門場記表', logRows)
             +   group('世界門時間', timeRows)
-            +   group('導演模式・其他故事用', '<div class="asw-hint">角色卡、奧瑞亞本篇，以及你自己許願建立的世界，都用這個導演模式。若是白板企劃展開的世界，請改用上面的場記表。</div>'
-                  + '<label class="asw-row"><span class="asw-row-tx">整理導演稿' + H('ds_on') + '</span><input type="checkbox" class="asw-check" id="asw-dir-on"' + (D.isOn() ? ' checked' : '') + '></label>'
-                  + '<div class="asw-hint asw-dir-dup" id="asw-dir-dup" hidden>現在這個故事在白板企劃的世界裡，場記表已經在管；這個開著會每輪多花一通主模型，可以關掉。</div>')
-            +   group('這個故事的導演', storyRows)
+            +   group('一般導演模式', '<div class="asw-hint">適用於角色卡、奧瑞亞本篇及許願建立的世界。白板企劃建立的世界建議使用「世界門場記表」。</div>'
+                  + '<label class="asw-row"><span class="asw-row-tx">自動整理導演稿' + H('ds_on') + '</span><input type="checkbox" class="asw-check" id="asw-dir-on"' + (D.isOn() ? ' checked' : '') + '></label>'
+                  + '<div class="asw-hint asw-dir-dup" id="asw-dir-dup" hidden>此故事已使用世界門場記表。建議關閉一般導演模式，以免每輪額外呼叫主模型。</div>')
+            +   group('故事導演設定', storyRows)
             + '</div>'
             + '<div class="asw-col">'
-            +   group('末尾檢查・試用', '<label class="asw-row"><span class="asw-row-tx">章節末檢查' + H('ec_on') + '</span><input type="checkbox" class="asw-check" id="asw-echk-on"' + (R0 && R0.isOn() ? ' checked' : '') + '></label>'
+            +   group('章末一致性檢查（試用）', '<label class="asw-row"><span class="asw-row-tx">自動檢查' + H('ec_on') + '</span><input type="checkbox" class="asw-check" id="asw-echk-on"' + (R0 && R0.isOn() ? ' checked' : '') + '></label>'
                   + (cid ? '<div class="asw-dlog" id="asw-echk"><div class="asw-hint">讀取中…</div></div>' : noStory), true)
             +   group('導演稿', draftRows, true)
-            +   '<div class="asw-note"><b class="asw-note-title">即時生效</b>修改後立即套用，不需保存；導演重點與力道自下一輪起套用。</div>'
+            +   '<div class="asw-note"><b class="asw-note-title">即時生效</b>變更會自動儲存。導演關注重點與劇情推進強度自下一輪起生效。</div>'
             + '</div>'
             + '</div>';
 
         const q = (s) => box.querySelector(s);
         // 🎬 場記表：開關＋這個世界走到哪（平常那層不劇透；「我要當作者」才看得到碰到了還沒選的、下一幕方向、不能提、偏向哪個結局）
         box.querySelectorAll('[data-wgflow]').forEach(b => b.addEventListener('click', () => {
-            if (!W || !W.setTimeFlow || !W.setTimeFlow(b.dataset.wgflow)) { toast('沒存到，請再試一次', 'error'); return; }
+            if (!W || !W.setTimeFlow || !W.setTimeFlow(b.dataset.wgflow)) { toast('儲存失敗，請再試一次', 'error'); return; }
             box.querySelectorAll('[data-wgflow]').forEach(x => x.classList.toggle('is-on', x === b));
         }));
         const logOnEl = q('#asw-log-on');
         if (logOnEl) logOnEl.addEventListener('change', async () => {
             const ok = await W.setLogOn(logOnEl.checked);
-            if (!ok) { logOnEl.checked = !logOnEl.checked; toast('沒存到，請再試一次', 'error'); return; }
-            toast(logOnEl.checked ? '場記表開了：寫劇情的 AI 下一輪起只拿場記' : '場記表關了：回到整份企劃交給寫劇情的 AI', 'success');
+            if (!ok) { logOnEl.checked = !logOnEl.checked; toast('儲存失敗，請再試一次', 'error'); return; }
+            toast(logOnEl.checked ? '已啟用場記表，下一輪起劇情模型僅讀取場記。' : '已停用場記表，劇情模型將讀取完整企劃。', 'success');
         });
         const logBox = q('#asw-dlog');
         if (logBox && W && W.logView) (async () => {
             let v = null;
             try { v = await W.logView(); } catch (e) {}
             if (!logBox.isConnected) return;
-            if (!v) { logBox.innerHTML = '<div class="asw-hint">現在還沒進入由白板企劃展開的世界。到那種世界裡玩完一章，場記就會出現在這裡。</div>'; return; }
+            if (!v) { logBox.innerHTML = '<div class="asw-hint">請進入白板企劃建立的世界。完成第一章後，即可在此查看場記。</div>'; return; }
             const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.round(m / 60) + ' 小時前' : Math.round(m / 1440) + ' 天前'; };
             const line = (k, val) => '<div class="asw-dlog-line"><span class="asw-dlog-k">' + k + '</span><span class="asw-dlog-v">' + val + '</span></div>';
             const H2 = v.hint;
@@ -755,47 +755,47 @@
             syncDup();
             if (dirOn) dirOn.addEventListener('change', syncDup);
             if (logOnEl) logOnEl.addEventListener('change', syncDup);
-            logBox.innerHTML = '<div class="asw-hint">「' + esc(v.world) + '」・記了 ' + v.chapters + ' 章</div>'
-                + line('走過的岔路', v.done.length ? esc(v.done.join('、')) + '（' + v.done.length + '／' + v.nodesTotal + '）' : '還沒有（共 ' + v.nodesTotal + ' 個）')
-                + (v.ended.length ? line('走到的結局', esc(v.ended.join('、'))) : '')
-                + line('連著沒有新局面', v.stall + ' 章')
-                + (H2 ? line('上次請大模型想下一步', esc(H2.why) + '・' + ago(H2.at)) : '')
-                + '<div class="asw-row asw-row-end"><button type="button" class="asw-btn" id="asw-dlog-author">我要當作者（會劇透）</button></div>'
+            logBox.innerHTML = '<div class="asw-hint">「' + esc(v.world) + '」・已記錄 ' + v.chapters + ' 章</div>'
+                + line('已探索分支', v.done.length ? esc(v.done.join('、')) + '（' + v.done.length + '／' + v.nodesTotal + '）' : '尚無（共 ' + v.nodesTotal + ' 個）')
+                + (v.ended.length ? line('已達成結局', esc(v.ended.join('、'))) : '')
+                + line('連續未推進章數', v.stall + ' 章')
+                + (H2 ? line('上次評估劇情方向', esc(H2.why) + '・' + ago(H2.at)) : '')
+                + '<div class="asw-row asw-row-end"><button type="button" class="asw-btn" id="asw-dlog-author">作者檢視（含劇透）</button></div>'
                 + '<div class="asw-ddraft" id="asw-dlog-more" hidden>'
-                +   line('碰到了、還沒選', v.near.length ? esc(v.near.join('、')) : '沒有')
-                +   (H2 ? line('下一幕方向', esc(H2.next) + (H2.used ? '（已經交給寫劇情的 AI 用過了）' : '（下一輪會交給寫劇情的 AI）'))
-                        + line('這一幕不能提', H2.forbid.length ? H2.forbid.map(x => esc(x)).join('<br>') : '沒有')
-                        + line('看起來偏向', H2.lean ? esc(H2.lean) : '看不出來')
-                      : line('大模型', '還沒出場過'))
+                +   line('待選擇的分支', v.near.length ? esc(v.near.join('、')) : '沒有')
+                +   (H2 ? line('下一幕方向', esc(H2.next) + (H2.used ? '（已供劇情模型參考）' : '（下一輪提供給劇情模型）'))
+                        + line('本幕保留資訊', H2.forbid.length ? H2.forbid.map(x => esc(x)).join('<br>') : '沒有')
+                        + line('目前傾向', H2.lean ? esc(H2.lean) : '尚未確定')
+                      : line('導演模型', '尚未使用'))
                 + '</div>';
             const btn = logBox.querySelector('#asw-dlog-author'), more = logBox.querySelector('#asw-dlog-more');
-            if (btn && more) btn.addEventListener('click', () => { more.hidden = !more.hidden; btn.textContent = more.hidden ? '我要當作者（會劇透）' : '收起來'; });
+            if (btn && more) btn.addEventListener('click', () => { more.hidden = !more.hidden; btn.textContent = more.hidden ? '作者檢視（含劇透）' : '收合'; });
         })();
         // 🔎 末尾檢查：開關＋最近 5 章找到的（原句 → 建議改成、整章歪了、下一章可能會歪）
         const ecOn = q('#asw-echk-on');
         if (ecOn) ecOn.addEventListener('change', () => {
             const ok = R0 && R0.setOn(ecOn.checked);
-            if (ok === false) { ecOn.checked = !ecOn.checked; toast('沒存到，請再試一次', 'error'); return; }
-            toast(ecOn.checked ? '末尾檢查開了：下一章寫完就檢查（只標不改）' : '末尾檢查關了', 'success');
+            if (ok === false) { ecOn.checked = !ecOn.checked; toast('儲存失敗，請再試一次', 'error'); return; }
+            toast(ecOn.checked ? '已啟用章末檢查。自下一章起提供建議，不會修改正文。' : '已停用章末檢查', 'success');
         });
         const ecBox = q('#asw-echk');
         if (ecBox && R0) (async () => {
             let list = [];
             try { list = await R0.list(); } catch (e) {}
             if (!ecBox.isConnected) return;
-            if (!list.length) { ecBox.innerHTML = '<div class="asw-hint">還沒有檢查紀錄；打開這個選項並寫完一章後，就會出現。</div>'; return; }
+            if (!list.length) { ecBox.innerHTML = '<div class="asw-hint">尚無檢查紀錄。啟用後，完成下一章即可查看結果。</div>'; return; }
             const when = (t) => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
             const line = (k, val) => '<div class="asw-dlog-line"><span class="asw-dlog-k">' + k + '</span><span class="asw-dlog-v">' + val + '</span></div>';
             ecBox.innerHTML = list.slice(0, 5).map(r => {
-                const head = '<div class="asw-hint">' + esc(when(r.at)) + (r.broken ? '・<b>可能整章歪了</b>' : '') + (!r.fixes.length && !r.broken && !r.warn.length ? '・沒找到對不上的' : '') + '</div>';
+                const head = '<div class="asw-hint">' + esc(when(r.at)) + (r.broken ? '・<b>整章可能存在矛盾</b>' : '') + (!r.fixes.length && !r.broken && !r.warn.length ? '・未發現矛盾' : '') + '</div>';
                 return head
-                    + (r.broken ? line('為什麼', esc(r.brokenWhy || '沒寫原因')) : '')
-                    + r.fixes.map(f => line(f.found ? '原句' : '原句(找不到)', esc(f.find)) + line('建議改成', esc(f.replace)) + line('因為', esc(f.why))).join('')
-                    + r.warn.map(w => line('下一章小心', esc(w))).join('');
+                    + (r.broken ? line('原因', esc(r.brokenWhy || '未提供原因')) : '')
+                    + r.fixes.map(f => line(f.found ? '原句' : '原句（未找到）', esc(f.find)) + line('修改建議', esc(f.replace)) + line('修改原因', esc(f.why))).join('')
+                    + r.warn.map(w => line('下章注意事項', esc(w))).join('');
             }).join('');
         })();
         const on = q('#asw-dir-on');
-        if (on) on.addEventListener('change', () => { D.setOn(on.checked); toast(on.checked ? '導演模式開了，下一輪劇情寫完就整理第一份' : '導演模式關了', 'success'); });
+        if (on) on.addEventListener('change', () => { D.setOn(on.checked); toast(on.checked ? '已啟用導演模式，下一輪劇情結束後會生成導演稿。' : '已停用導演模式', 'success'); });
 
         const ta = q('#asw-dfocus-text');
         const paint = () => {
@@ -803,13 +803,13 @@
             box.querySelectorAll('[data-dpush]').forEach(b => b.classList.toggle('is-on', b.dataset.dpush === f.push));
             if (!ta) return;
             ta.value = f.pick === 'custom' ? f.custom : presetText(f.pick);
-            ta.placeholder = f.pick === 'custom' ? '寫你希望導演整理時特別留意什麼、可以推的點往哪個方向挑' : '沒特別指定的話，導演會用平常的方式整理劇情。想走特定方向，選上面的選項，或直接在這裡寫下來。';
+            ta.placeholder = f.pick === 'custom' ? '請輸入導演應關注的細節與劇情發展方向' : '預設依故事內容整理劇情。可選擇題材或直接輸入希望關注的重點。';
         };
         const save = (patch, quiet) => {
             const ok = D.setFocus(patch, cid);
-            if (ok === false) { toast('沒存到，請再試一次', 'error'); return false; }
+            if (ok === false) { toast('儲存失敗，請再試一次', 'error'); return false; }
             f = D.getFocus(cid);
-            if (!quiet) toast('這個故事的導演重點存好了，下一輪開始用', 'success');
+            if (!quiet) toast('已儲存導演關注重點，下一輪生效。', 'success');
             return true;
         };
         paint();
@@ -830,24 +830,24 @@
         box.querySelectorAll('[data-dpush]').forEach(b => b.addEventListener('click', () => { if (save({ push: b.dataset.dpush })) paint(); }));
 
         const ed = q('#asw-ddraft'), dt = q('#asw-ddraft-text');
-        const load = async () => { const t = await D.getText(); if (dt) dt.value = t || ''; if (dt) dt.placeholder = '還沒有導演稿：推進一輪劇情，或按「立刻產一份」'; };
+        const load = async () => { const t = await D.getText(); if (dt) dt.value = t || ''; if (dt) dt.placeholder = '尚無導演稿。請推進一輪劇情或選擇「立即生成」。'; };
         const view = q('#asw-ddraft-view');
         if (view) view.addEventListener('click', async () => {
             if (ed.hidden) { await load(); ed.hidden = false; view.textContent = '收起導演稿'; }
-            else { ed.hidden = true; view.textContent = '查看／改導演稿'; }
+            else { ed.hidden = true; view.textContent = '檢視與編輯'; }
         });
         const sv = q('#asw-ddraft-save');
         if (sv) sv.addEventListener('click', async () => {
             let ok = false;
             try { ok = await D.saveText(dt.value); } catch (e) {}
-            toast(ok ? '導演稿存好了，下一輪生效' : '沒存到：這個故事還沒有可以掛導演稿的那一輪', ok ? 'success' : 'error');
+            toast(ok ? '已儲存導演稿，下一輪生效。' : '儲存失敗。請先完成一輪劇情。', ok ? 'success' : 'error');
         });
         const now = q('#asw-ddraft-now');
         if (now) now.addEventListener('click', async () => {
             if (now.disabled) return;
-            now.disabled = true; now.textContent = '產稿中…';
+            now.disabled = true; now.textContent = '生成中…';
             try { await D.extractNow(); } catch (e) {}
-            now.disabled = false; now.textContent = '立刻產一份';
+            now.disabled = false; now.textContent = '立即生成';
             if (ed && !ed.hidden) await load();
         });
     }

@@ -202,25 +202,25 @@
             const chips = (label, id, help) => '<div class="asw-chiprow"><span class="asw-chiprow-tx">' + label + (help ? H(help) : '') + '</span><div class="asw-chips" id="' + id + '"></div></div>';
             box.innerHTML =
                 '<div class="asw-vnpv">' +
-                  '<div class="asw-vnpv-cap">調整時看這裡，就是劇情裡會看到的樣子。</div>' +
+                  '<div class="asw-vnpv-cap">劇情文字預覽</div>' +
                   '<div class="asw-vnpv-name">愛麗絲</div>' +
                   '<div class="asw-vnpv-text">「歡迎回來。」<em>（她今天看起來心情不錯。）</em></div>' +
                 '</div>' +
                 '<div class="asw-cols">' +
                   '<div class="asw-col">' +
-                    '<section class="asw-group"><h3 class="asw-group-title">字</h3>' +
+                    '<section class="asw-group"><h3 class="asw-group-title">文字顯示</h3>' +
                       slide('字級', 'gs-font-size', 12, 24) +
                       // 這兩格存的是「隔多久」，數字小＝快；滑桿反過來擺，往右＝快
                       slide('文字速度', 'gs-tw-speed', 10, 100, true) +
                       slide('彈幕速度', 'gs-danmu-speed', 6, 30, true) +
                       '<div class="asw-row"><span class="asw-row-tx">顏色</span><span class="asw-colors">' +
-                        color('台詞', 'gs-text-color') + color('心聲', 'gs-inner-color') + color('名字', 'gs-name-color') + '</span></div>' +
+                        color('台詞', 'gs-text-color') + color('心聲', 'gs-inner-color') + color('角色名稱', 'gs-name-color') + '</span></div>' +
                       '<div class="asw-row asw-row-end"><button type="button" class="asw-btn" data-vnset="reset-colors">還原預設顏色</button></div>' +
                     '</section>' +
                     '<section class="asw-group"><h3 class="asw-group-title">章節開場</h3>' +
-                      chips('章名和摘要擺哪', 'gs-cc-layout') +
+                      chips('章名與摘要位置', 'gs-cc-layout') +
                     '</section>' +
-                    '<div class="asw-note"><b class="asw-note-title">拉桿後立刻生效</b>修改後立即套用，不需保存。</div>' +
+                    '<div class="asw-note"><b class="asw-note-title">即時預覽</b>調整後立即套用並自動儲存。</div>' +
                   '</div>' +
                   '<div class="asw-col">' +
                     '<section class="asw-group"><h3 class="asw-group-title">聲音</h3>' +
@@ -235,10 +235,10 @@
                         '<button type="button" class="asw-btn" data-vnmsg="def">預設</button>' +
                         '<input type="file" accept="audio/*" id="gs-msg-sfx-file" hidden>' +
                       '</div>' +
-                      '<p class="asw-note" id="gs-msg-sfx-note">每間聊天室可以另外挑：劇情手機右上「···」→提示音，或 Ping 的聊天設定→訊息音（兩邊同一份）。</p>' +
+                      '<p class="asw-note" id="gs-msg-sfx-note">各聊天室可單獨設定訊息音。劇情手機的「··· → 提示音」與 Ping 的「聊天設定 → 訊息音」共用同一設定。</p>' +
                       slide('角色語音', 'gs-tts-vol', 0, 100) +
                     '</section>' +
-                    '<section class="asw-group"><h3 class="asw-group-title">這個世界</h3>' +
+                    '<section class="asw-group"><h3 class="asw-group-title">目前世界</h3>' +
                       chips('題材', 'gs-world-themes') +
                       chips('音樂', 'gs-world-bgm') +
                       chips('音效增補', 'gs-world-sfx') +
@@ -269,7 +269,7 @@
             if (!el) return;
             const k = this.data.msgSfx || '';
             let t = '預設';
-            if (k === 'file') t = this.data.msgSfxName || '上傳的檔';
+            if (k === 'file') t = this.data.msgSfxName || '已上傳的音檔';
             else if (k === 'url') t = (this.data.msgSfxUrl || '').replace(/^https?:\/\//i, '').split(/[?#]/)[0].split('/').pop() || '網址';
             el.textContent = t.length > 18 ? t.slice(0, 17) + '…' : t;
             el.title = k === 'url' ? (this.data.msgSfxUrl || '') : t;
@@ -314,17 +314,17 @@
             if (fileIn) fileIn.addEventListener('change', () => {
                 const f = fileIn.files && fileIn.files[0];
                 if (!f) return;
-                if (f.size > this.MSG_SFX_MAX) { if (A) A.alert('這個檔太大了，訊息音請用 1.5MB 以內的短音檔。'); return; }
+                if (f.size > this.MSG_SFX_MAX) { if (A) A.alert('檔案過大，請選擇 1.5 MB 以內的音檔。'); return; }
                 const rd = new FileReader();
                 rd.onload = async () => {
                     const DB = win.OS_DB || window.OS_DB;
                     try {
                         if (!DB || !DB.saveAppData) throw new Error('no db');
                         await DB.saveAppData('vn_ui_sfx', 'msg', { name: f.name, data: rd.result });
-                    } catch (e) { if (A) A.alert('沒存到，請再試一次。'); return; }
+                    } catch (e) { if (A) A.alert('儲存失敗，請再試一次。'); return; }
                     set('file', { msgSfxName: f.name, msgSfxUrl: '' });
                 };
-                rd.onerror = () => { if (A) A.alert('讀不到這個檔。'); };
+                rd.onerror = () => { if (A) A.alert('無法讀取此檔案。'); };
                 rd.readAsDataURL(f);
             });
         },
@@ -357,7 +357,7 @@
             const note = document.getElementById('gs-world-note');
             if (!boxT || !boxB || !boxS) return;
             const VR = win.OS_VN_RULES || window.OS_VN_RULES;
-            if (!VR || !VR.quickState) { boxT.textContent = '還沒準備好，稍後再打開一次設置'; boxB.textContent = ''; boxS.textContent = ''; return; }
+            if (!VR || !VR.quickState) { boxT.textContent = '模組尚未載入，請稍後重新開啟設置。'; boxB.textContent = ''; boxS.textContent = ''; return; }
             const st = VR.quickState();
             const chip = (label, on, fn) => {
                 const b = document.createElement('button');
@@ -370,7 +370,7 @@
             boxT.replaceChildren(...st.themes.map(t => chip(t.label, st.theme === t.key, () => VR.setTheme(t.key))));
             boxB.replaceChildren(...st.bgm.map(x => chip(x.label, x.on, () => VR.setQuick(x.id, !x.on))));
             boxS.replaceChildren(...st.sfx.map(x => chip(x.label, x.on, () => VR.setQuick(x.id, !x.on))));
-            if (note) { note.textContent = st.phoneAutoOff ? '手機格式已自動關閉（音樂沒開「現代一般」）' : ''; note.hidden = !st.phoneAutoOff; }
+            if (note) { note.textContent = st.phoneAutoOff ? '音樂未啟用「現代一般」，已自動停用手機格式。' : ''; note.hidden = !st.phoneAutoOff; }
             // 🧩 內建格式：手機格式、直播彈幕、戰鬥、主角狀態，一個一個開關
             const boxI = document.getElementById('gs-builtin');
             if (boxI && VR.builtinState) boxI.replaceChildren(...VR.builtinState().map(x => chip(x.label, x.on, () => VR.setBuiltin(x.key, !x.on))));
@@ -380,7 +380,7 @@
     // ❔ 「內建格式」旁問號的說明
     try {
         const _A = win.AUI || window.AUI;
-        if (_A && _A.registerHelp) _A.registerHelp({ vn_builtin: { title: '內建格式', body: '寫死在 VN 指令裡的幾種格式，只能開關。\n手機格式：劇情裡的通話和手機聊天。\n直播彈幕：畫面上飄過的彈幕。\n戰鬥：打起來時交給系統擲骰。\n主角狀態：左上的日期、HP、狀態效果；關掉就不記也不顯示，之前的資料留著。' } });
+        if (_A && _A.registerHelp) _A.registerHelp({ vn_builtin: { title: '內建格式', body: '各項內建格式可分別開啟或關閉，格式內容固定。\n\n・手機格式　顯示劇情中的通話及手機聊天。\n・直播彈幕　在畫面上顯示即時彈幕。\n・戰鬥　戰鬥時由系統擲骰判定結果。\n・主角狀態　在左上角顯示日期、HP 及狀態效果。關閉後會停止記錄與顯示，既有資料仍會保留。' } });
     } catch (e) {}
 
     // 劇情右上的「設定」鈕、章末面板的設定鍵：開「設置」窗口、停在「劇情→畫面與聲音」。窗口蓋在劇情上面，關掉就回到剛才那一句

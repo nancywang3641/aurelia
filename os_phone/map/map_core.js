@@ -1090,7 +1090,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
                                 style="width:18px; height:18px; accent-color:#D4AF37;">
                             <div style="flex:1;">
                                 <div style="color:#D4AF37; font-weight:bold; font-size:13px;">自動補底板圖</div>
-                                <div style="color:#888; font-size:10px; margin-top:2px;">用「設置 → 圖片 → 用途」的「小地圖」生成底圖。關閉可省流量，仍顯示地標。</div>
+                                <div style="color:#888; font-size:10px; margin-top:2px;">用「設置 → 圖片 → 生成分配」的「小地圖」生成底圖。關閉可省流量，仍顯示地標。</div>
                             </div>
                         </label>
                     </div>

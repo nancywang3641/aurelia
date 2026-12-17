@@ -51,8 +51,8 @@
         .set-content.is-album { padding-top: 0; }
 
         /* 圖片設置：背景／角色 子分頁鈕 */
-        .img-srctab-row { display: flex; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid rgba(var(--os-ink-rgb), 0.08); margin-bottom: 16px; flex-wrap: wrap; }
-        .img-srctab { cursor: pointer; padding: 6px 14px; font-size: 14px; color: var(--os-ink-soft); border-bottom: 2px solid transparent; font-weight: 600; user-select: none; }
+        .img-srctab-row { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(var(--os-ink-rgb), 0.12); margin-bottom: 16px; }
+        .img-srctab { flex: 1 0 auto; min-width: 40px; white-space: nowrap; cursor: pointer; padding: 10px 4px; font: inherit; font-size: 14px; color: var(--os-ink-soft); background: transparent; border: 0; border-bottom: 2px solid transparent; font-weight: 600; user-select: none; }
         .img-srctab.active { color: var(--os-ink); border-bottom-color: var(--os-ink-soft); font-weight: 800; }
         /* 🍺 酒館那頁：酒館「圖像生成」現在選的後端（只看、不能改） */
         .img-tavern-src { font-size: 14px; font-weight: 700; color: var(--os-ink); line-height: 1.5; overflow-wrap: anywhere; }
@@ -94,7 +94,7 @@
         .vncfg-lp-open-t { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
         .vncfg-lp-open-n { font-size: 11px; color: var(--os-ink-soft); white-space: nowrap; }
         .vncfg-lp-open > i:last-child { font-size: 12px; color: var(--os-ink-soft); }
-        .img-scene-prompt-open { margin-top: 10px; }
+        #img-scene-extract-block .set-switch-line { margin-top: 0; }
         .vncfg-lp-host { position: relative; }
         .vncfg-lp { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--os-page-bg); color: var(--os-ink); font-family: 'Noto Sans TC', sans-serif; color-scheme: light; }
         .vncfg-lp-save { font: inherit; font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 4px; border: none; background: var(--os-ink); color: var(--os-page-bg); cursor: pointer; white-space: nowrap; }
@@ -344,11 +344,8 @@
 .set-row-group:first-child { margin-top: 2px; }
 .set-room-style-btns { display: flex; gap: 6px; margin-top: 6px; }
 /* 房間那塊只露選中那條路的格子。這幾格的 display 會被 .set-input/.set-select 蓋掉，hidden 要硬一點 */
-#img-room-style-block [data-room-for][hidden], #img-tab-style[hidden] { display: none !important; }
-/* 圖片設置分頁：六顆排成整齊的 3×2（一排擠不下，自然換行會長短不齊） */
-.img-srctab-row.img-conn-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 4px; }
-.img-srctab-row.img-conn-tabs .img-srctab { text-align: center; white-space: nowrap; padding-left: 2px; padding-right: 2px; }
-/* 圖片設置「畫風」頁：一個地方一段，名字一行，下面「接口／預設包（或畫風）／尺寸」各一行（面板只有三百多寬，兩格並排會把名字切掉）。
+#img-room-style-block [data-room-for][hidden], .img-srctab-body[hidden] { display: none !important; }
+/* 圖片設置「生成分配」頁：一個地方一段，名字一行，下面「接口／預設包（或畫風）／尺寸」各一行（面板只有三百多寬，兩格並排會把名字切掉）。
    標題那欄固定寬：第二格的標題一列寫「預設包」一列寫「畫風」，用 auto 的話每列下拉單左邊對不齊（11-17） */
 .img-use-row { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(var(--os-ink-rgb), 0.10); }
 .img-use-row:first-child, .img-use-all + .img-use-row { border-top: 0; padding-top: 2px; }
@@ -356,7 +353,9 @@
 .img-use-all { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 6px 8px; align-items: center; padding: 10px; margin: 0 -10px 10px; background: rgba(var(--os-ink-rgb), 0.05); border-radius: 8px; }   /* 左右往外推 10px：裡面的下拉單才跟下面每一列的切齊 */
 .img-use-all .set-select { font-size: 12px; min-width: 0; width: 100%; }
 .img-use-all .btn-test { grid-column: 1 / -1; margin-top: 4px; }
-.img-use-name { grid-column: 1 / -1; font-size: 13px; font-weight: 800; color: var(--os-ink); }
+.img-use-name { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; color: var(--os-ink); }
+.img-scene-shortcut { font: inherit; font-size: 12px; padding: 7px 10px; border: 0; border-radius: 6px; cursor: pointer; color: var(--asw-accent, var(--os-ink)); background: rgba(var(--os-ink-rgb), 0.06); }
+.img-scene-shortcut:hover { background: rgba(var(--os-ink-rgb), 0.12); }
 .img-use-label { font-size: 11px; color: var(--os-ink-soft); }
 .img-use-row .set-select, .img-use-row .set-input { font-size: 12px; min-width: 0; width: 100%; }
 .img-use-second { min-width: 0; }

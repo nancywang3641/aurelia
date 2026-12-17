@@ -90,7 +90,7 @@
             }
             else { try { localStorage.removeItem('vn_reader_sum_open'); localStorage.removeItem('vn_reader_sum_close'); } catch (e) {} }
             // 沒存成：丟出去讓設置頁那邊的 catch 寫「保存失敗」，不要亮「已保存 ✓」
-            if (!ok) throw new Error('VN 設定沒存下來');
+            if (!ok) throw new Error('VN 設定儲存失敗');
 
             // 若 VN_Config 正在運行，即時同步（下次開啟 VN 時也會重新 load）
             try { if (window.VN_Config?.load) window.VN_Config.load(); } catch (e) {}
@@ -116,7 +116,7 @@
         <div class="set-group">
             <div class="set-label"><i class="fa-solid fa-book"></i> 保留全文章數 <span style="font-weight:normal; color:var(--os-ink-soft); font-size:11px;">較舊章節自動轉為摘要</span></div>
             <input class="set-input" type="number" id="vncfg-ctx-chapters" min="0" max="50" placeholder="5" value="${d.ctxChapters ?? 5}" style="width:120px;">
-            <div class="set-desc">建議 3～6 章，手機讀取劇情時也套用此數字。填 0 時舊章節只送摘要，最省額度；留空則送出全部正文，額度消耗最大。</div>
+            <div class="set-desc">建議保留 3～6 章，手機讀取劇情時也會套用此設定。設為 0 時，舊章節僅傳送摘要。留空會傳送全部正文，用量較高。</div>
         </div>
         <div class="set-group">
             <div class="set-label"><i class="fa-solid fa-bookmark"></i> 摘要標記 <span style="font-weight:normal; color:var(--os-ink-soft); font-size:11px;">更換預設檔後請更新</span></div>
@@ -155,12 +155,12 @@
     </div>
 
     <div class="set-group">
-        <div class="set-label"><i class="fa-solid fa-wand-magic-sparkles"></i> 自動配音效與音樂</div>
+        <div class="set-label"><i class="fa-solid fa-wand-magic-sparkles"></i> 自動搭配音樂與音效</div>
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
             <input type="checkbox" id="vncfg-jev-sfx" ${this._jevSfxOn() ? 'checked' : ''} onchange="window.VN_SETTINGS_PANEL.setJevSfx(this.checked)">
             <span>由決策模型挑選</span>
         </label>
-        <div class="set-desc">開啟後，寫每一章時會依上面的清單配音效，每一場配一首音樂，一章約 US$0.002；寫作模型不必再讀這兩份清單。需先在「設置 › AI 模型」設好決策模型，否則仍由寫作模型選取。從下一章開始生效。</div>
+        <div class="set-desc">自下一章起，決策模型會從清單中選擇章節音效及各場景的配樂。請先在「AI 模型」中設定決策模型，否則仍由寫作模型選擇。用量依所選接口計費。</div>
     </div>
 
     <div class="set-group">
@@ -174,12 +174,12 @@
     </div>
 
     <div class="set-group">
-        <div class="set-label"><i class="fa-solid fa-person"></i> 角色預設圖目錄 <span style="font-weight:normal; color:var(--os-ink-soft); font-size:11px;">找不到立繪時，會先找檔名為「角色名_presets.png」的圖（把「角色名」換成該角色的名字）。</span></div>
+        <div class="set-label"><i class="fa-solid fa-person"></i> 角色預設圖目錄 <span style="font-weight:normal; color:var(--os-ink-soft); font-size:11px;">若無對應立繪，系統會依角色名稱尋找「角色名_presets.png」。</span></div>
         <input class="set-input" id="vncfg-char-default-base" placeholder="./presets/" value="${d.charDefaultBase}">
     </div>
 
     <div class="set-group">
-        <div class="set-label"><i class="fa-solid fa-moon"></i> 最終預設立繪 <span style="font-weight:normal; color:var(--os-ink-soft); font-size:11px;">上面的位置都找不到時，就顯示這張。</span></div>
+        <div class="set-label"><i class="fa-solid fa-moon"></i> 備用立繪 <span style="font-weight:normal; color:var(--os-ink-soft); font-size:11px;">若找不到角色立繪與預設圖，則顯示此圖片。</span></div>
         <input class="set-input" id="vncfg-final-fallback" placeholder="https://files.catbox.moe/9je7j2.png" value="${d.finalFallbackSprite}">
         <div class="set-desc">建議使用背景透明的圖，做成剪影即可。</div>
     </div>
@@ -193,12 +193,12 @@
             if (!box) return;
             const o = (document.getElementById('vncfg-sum-open')?.value || '').trim();
             const c = (document.getElementById('vncfg-sum-close')?.value || '').trim();
-            if (!window.VN_READER?.sumTry) { box.textContent = '閱讀器模組還沒載入'; return; }
+            if (!window.VN_READER?.sumTry) { box.textContent = '閱讀器模組尚未載入'; return; }
             const r = await window.VN_READER.sumTry(o, c);
             if (r.state === 'ok')            box.textContent = r.text.length > 140 ? r.text.slice(0, 140) + '…' : r.text;
-            else if (r.state === 'empty')    box.textContent = '撈到了，但裡面是空的';
-            else if (r.state === 'nosample') box.textContent = '目前沒有章節可以試抓';
-            else                             box.textContent = '最新一章撈不到 —— 標記填的跟正文對不上';
+            else if (r.state === 'empty')    box.textContent = '已找到摘要標記，但內容為空';
+            else if (r.state === 'nosample') box.textContent = '目前尚無可測試的章節';
+            else                             box.textContent = '無法擷取最新章節的摘要，請確認標記與正文一致。';
         },
 
         // ── BGM／音效清單 ─────────────────────────────────────────
@@ -208,9 +208,9 @@
         _jevSfxOn() { const J = this._JX(); return !!(J && J.isOn && J.isOn()); },
         setJevSfx(on) {
             const J = this._JX();
-            if (!J) { window.AUI?.toastr?.error?.('這個模組還沒載入，先重新整理一次'); return; }
+            if (!J) { window.AUI?.toastr?.error?.('模組尚未載入，請重新整理頁面。'); return; }
             J.setOn(!!on);
-            if (on && !J.active()) window.AUI?.toastr?.warning?.('決策模型尚未設定（設置 › AI 模型 › 決策模型），設定後才會生效', '自動配音效與音樂');
+            if (on && !J.active()) window.AUI?.toastr?.warning?.('決策模型尚未設定（設置 › AI 模型 › 決策模型），設定後才會生效', '自動搭配音樂與音效');
         },
         _listNote(group) {
             const VR = this._VR();
@@ -249,12 +249,12 @@
                     <div class="set-header sysh">
                         <div class="set-back-btn sysh-back vncfg-lp-back">‹</div>
                         <div class="set-title sysh-title">${group === 'bgm' ? 'BGM 清單' : '音效清單'}</div>
-                        <div class="sysh-acts"><button type="button" class="vncfg-lp-save">保存</button></div>
+                        <div class="sysh-acts"><button type="button" class="vncfg-lp-save">儲存</button></div>
                     </div>
                     <div class="vncfg-lp-tabs">${lists.map(l => `<button type="button" class="vncfg-lp-tab" data-id="${l.id}">${esc(l.label)}</button>`).join('')}</div>
                     <div class="vncfg-lp-bar"><span class="vncfg-lp-count"></span><button type="button" class="set-btn vncfg-lp-reset">還原預設</button></div>
                     <textarea class="vncfg-lp-ta" spellcheck="false"></textarea>
-                    <div class="vncfg-lp-hint">一行一個檔名，不用加 .mp3，要跟資料夾裡的檔案對得上。</div>`;
+                    <div class="vncfg-lp-hint">每行輸入一個檔名，無需加上 .mp3。請確認檔名與資料夾內的檔案一致。</div>`;
                 host.appendChild(page);
 
                 const ta = page.querySelector('.vncfg-lp-ta');
@@ -296,7 +296,7 @@
                         else l.content = drafts[l.id];
                     });
                     const b = page.querySelector('.vncfg-lp-save');
-                    if (ok) { b.textContent = '已保存 ✓'; setTimeout(() => { b.textContent = '保存'; }, 1200); }
+                    if (ok) { b.textContent = '已儲存 ✓'; setTimeout(() => { b.textContent = '儲存'; }, 1200); }
                     refreshRow();
                 };
                 page.querySelector('.vncfg-lp-back').onclick = async () => {
@@ -304,7 +304,7 @@
                         drafts[cur] = ta.value;
                         if (lists.some(l => drafts[l.id] !== l.content)) {
                             const A = window.AUI || (window.parent && window.parent.AUI);
-                            if (A && A.confirm && !(await A.confirm('還沒保存，確定要離開嗎？'))) return;
+                            if (A && A.confirm && !(await A.confirm('變更尚未儲存，確定要離開嗎？'))) return;
                         }
                         page.remove();
                         refreshRow();

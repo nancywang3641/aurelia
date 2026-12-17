@@ -33,14 +33,14 @@
             const cfg = win.OS_RELAY.cfg();
             if (elUrl) elUrl.value = cfg.url || '';
             if (elTok) elTok.value = cfg.token || '';
-            say(win.OS_RELAY.enabled() ? '開著：' + win.OS_RELAY.base() : '未開啟。');
+            say(win.OS_RELAY.enabled() ? '已啟用：' + win.OS_RELAY.base() : '未開啟。');
 
             const btn = q('relay-save-btn');
             if (btn) btn.onclick = async () => {
                 const url = (elUrl && elUrl.value || '').trim();
                 const token = (elTok && elTok.value || '').trim();
-                if (!url || !token) { say('網址跟通行碼都要填。'); return; }
-                if (!win.OS_RELAY.setCfg({ url: url, token: token, on: true })) { say('沒存下來（本機空間滿了）。'); return; }
+                if (!url || !token) { say('請輸入伺服器網址與通行碼。'); return; }
+                if (!win.OS_RELAY.setCfg({ url: url, token: token, on: true })) { say('本機空間不足，無法儲存設定。'); return; }
                 say('測試中…');
                 try {
                     await win.OS_RELAY.test();
@@ -51,7 +51,7 @@
                 }
             };
             const off = q('relay-off-btn');
-            if (off) off.onclick = () => { if (win.OS_RELAY.setCfg({ on: false })) say('關掉了，回覆改回手機自己跑。'); };
+            if (off) off.onclick = () => { if (win.OS_RELAY.setCfg({ on: false })) say('已停用伺服器背景回覆，後續請求將由本機處理。'); };
         })();
 
         // ── 沒有伺服器的守候：三招各自開關 ＋ 通知 ＋ 現在到底有沒有在守 ──
@@ -185,13 +185,13 @@
             if (!standalone && gate) gate.classList.remove('hidden');
 
             const supported = ('serviceWorker' in navigator) && ('PushManager' in window);
-            if (!supported) say('這個瀏覽器不支援通知。iOS 要 16.4 以上，而且要從主畫面開。', 'bad');
+            if (!supported) say('目前的瀏覽器不支援通知。iOS 裝置需使用 16.4 以上版本，並從主畫面開啟。', 'bad');
 
             // 已經開過就講一聲，免得她不知道現在是什麼狀態
             if (supported) {
                 navigator.serviceWorker.getRegistration()
                     .then(reg => reg && reg.pushManager.getSubscription())
-                    .then(sub => { if (sub) say('已經開著，這台收得到。', 'good'); })
+                    .then(sub => { if (sub) say('此裝置已啟用通知。', 'good'); })
                     .catch(() => {});
             }
 
@@ -200,33 +200,33 @@
                 if (!supported) return;
                 const base = norm(elUrl && elUrl.value);
                 const key = ((elKey && elKey.value) || '').trim();
-                if (!base || !key) { say('網址跟密鑰都要填。', 'bad'); return; }
+                if (!base || !key) { say('請輸入通知伺服器網址與金鑰。', 'bad'); return; }
                 save({ url: base, key: key });
                 say('正在問系統要通知權限…');
                 // 這行一定要留在點擊的手勢裡；先 await 別的再叫，iOS 會直接拒絕
                 Notification.requestPermission().then(perm => {
-                    if (perm !== 'granted') throw new Error('沒有允許通知（' + perm + '）。');
+                    if (perm !== 'granted') throw new Error('通知權限未開啟（' + perm + '）。');
                     return api(base, key, '/v1/push/key');
                 }).then(res => {
-                    if (!res.publicKey) throw new Error('橋那邊還沒有金鑰，先重啟橋。');
+                    if (!res.publicKey) throw new Error('通知服務尚未提供金鑰，請重新啟動宿舍連線服務。');
                     return swReady().then(reg => reg.pushManager.subscribe({
                         userVisibleOnly: true,
                         applicationServerKey: b64(res.publicKey),
                     }));
                 }).then(sub => api(base, key, '/v1/push/subscribe', { subscription: sub.toJSON() }))
-                  .then(res => say('開好了，' + (res.subscribers || 1) + ' 台裝置在收。按「測試一下」看看。', 'good'))
-                  .catch(e => say('沒開成：' + (e && e.message ? e.message : e), 'bad'));
+                  .then(res => say('已啟用通知，共 ' + (res.subscribers || 1) + ' 台裝置已訂閱。可選擇「測試」確認是否收到通知。', 'good'))
+                  .catch(e => say('啟用失敗：' + (e && e.message ? e.message : e), 'bad'));
             });
 
             const btnTest = q('push-test-btn');
             if (btnTest) btnTest.addEventListener('click', () => {
                 const c = load();
-                if (!c.url || !c.key) { say('先按「開啟通知」。', 'bad'); return; }
+                if (!c.url || !c.key) { say('請先選擇「開啟通知」。', 'bad'); return; }
                 say('發送中…');
                 api(c.url, c.key, '/v1/push/test', {})
                     .then(res => say((res.sent > 0)
-                        ? '推出去了，等一下就會跳出來。'
-                        : ('一台都沒推成（失敗 ' + (res.failed || 0) + '、失效 ' + (res.dropped || 0) + '）。'),
+                        ? '已送出測試通知，請確認裝置是否收到。'
+                        : ('通知傳送失敗（失敗 ' + (res.failed || 0) + '、失效 ' + (res.dropped || 0) + '）。'),
                         res.sent > 0 ? 'good' : 'bad'))
                     .catch(e => say('發不出去：' + (e && e.message ? e.message : e), 'bad'));
             });
@@ -236,12 +236,12 @@
                 const c = load();
                 say('取消中…');
                 swReady().then(reg => reg.pushManager.getSubscription()).then(sub => {
-                    if (!sub) { say('本來就沒開。'); return null; }
+                    if (!sub) { say('此裝置尚未啟用通知。'); return null; }
                     const ep = sub.endpoint;
                     return sub.unsubscribe()
                         .then(() => (c.url && c.key) ? api(c.url, c.key, '/v1/push/unsubscribe', { endpoint: ep }) : null)
-                        .then(() => say('關掉了，這台不會再收到。', 'good'));
-                }).catch(e => say('關不掉：' + (e && e.message ? e.message : e), 'bad'));
+                        .then(() => say('此裝置已停止接收通知。', 'good'));
+                }).catch(e => say('停用失敗：' + (e && e.message ? e.message : e), 'bad'));
             });
         })();
 
@@ -258,7 +258,7 @@
                         <span class="bk-row-num">${v.count} ${v.unit || '筆'}${v.kb != null ? `<small>${_size(v.kb)}</small>` : ''}</span></div>`
                 ).join('');
                 if (elStorageInfo) elStorageInfo.innerHTML = lines || '（無資料）';
-            } catch(e) { if (elStorageInfo) elStorageInfo.textContent = '讀不到：' + e.message; }
+            } catch(e) { if (elStorageInfo) elStorageInfo.textContent = '讀取失敗：' + e.message; }
             btnScan.textContent = '用量明細';
             _paintUsage();
         });
@@ -269,7 +269,7 @@
         async function _paintUsage() {
             if (!BACKUP || !BACKUP.storageStatus || !elUsage) return;
             const st = await BACKUP.storageStatus();
-            if (!st.supported) { elUsage.textContent = '這個瀏覽器不告訴網頁用了多少空間。'; }
+            if (!st.supported) { elUsage.textContent = '此瀏覽器不支援查詢儲存空間用量。'; }
             else {
                 const pct = Math.min(100, Math.round(st.ratio * 100));
                 const lv = st.ratio >= 0.8 ? ' is-high' : (st.ratio >= 0.5 ? ' is-mid' : '');
@@ -278,7 +278,7 @@
                 const fill = elUsage.querySelector('.bk-usage-bar i'); if (fill) fill.style.width = Math.max(pct, st.usage ? 1 : 0) + '%';
             }
             if (!elProtect) return;
-            if (st.persisted === true) elProtect.innerHTML = '<span class="bk-protect-say is-on"><i class="fa-solid fa-shield-halved"></i> 資料已受保護：瀏覽器不會自己把這些資料清掉。</span>';
+            if (st.persisted === true) elProtect.innerHTML = '<span class="bk-protect-say is-on"><i class="fa-solid fa-shield-halved"></i> 已啟用儲存空間保護，可降低瀏覽器自動清除資料的風險。</span>';
             else if (st.persisted === false) {
                 elProtect.innerHTML = '<span class="bk-protect-say"><i class="fa-solid fa-shield"></i> 資料未受保護：空間不足時，瀏覽器可能清除全部資料</span><span class="btn-test bk-scan-btn" id="bk-persist-btn">申請保護</span>';
                 const b = elProtect.querySelector('#bk-persist-btn');
@@ -286,7 +286,7 @@
                     b.textContent = '申請中…';
                     const ok = await BACKUP.requestPersist();
                     await _paintUsage();
-                    if (!ok && window.AUI) window.AUI.alert('瀏覽器這次沒有答應。\n通常要先把奧瑞亞「加到主畫面」、或允許它的通知之後再申請才會過。\n沒過之前，記得定期按下面的「匯出完整備份」。');
+                    if (!ok && window.AUI) window.AUI.alert('瀏覽器未授予儲存空間保護權限。\n可將奧瑞亞加入主畫面或允許通知後再試。\n建議定期選擇「匯出備份檔」備份資料。');
                 };
             } else elProtect.textContent = '';
         }
@@ -324,7 +324,7 @@
         if (btnExport) btnExport.addEventListener('click', async () => {
             if (!BACKUP) { setStatus('OS_BACKUP 模組未載入', '#fc8181'); return; }
             const parts = elParts ? _pickedParts() : undefined;
-            if (parts && !Object.keys(parts).some(k => parts[k])) { setStatus('一塊都沒勾', '#fc8181'); return; }
+            if (parts && !Object.keys(parts).some(k => parts[k])) { setStatus('請至少選擇一項備份內容', '#fc8181'); return; }
             const withSecrets = chkSecrets ? chkSecrets.checked : false;
             if (withSecrets && BACKUP.confirmSecrets && !await BACKUP.confirmSecrets(parts || BACKUP.exportPartsGet())) return;
             setBtnLoading(btnExport, '準備中...');
@@ -344,7 +344,7 @@
         if (fileInput) fileInput.addEventListener('change', async (e) => {
             const file = e.target.files?.[0];
             if (!file || !BACKUP) return;
-            if (!await AUI.confirm('用這份備份還原？會跟這台現有的資料合併，同一筆以備份那份為準。還原完會自己重新整理。', { okText: '還原', title: '從備份檔還原' })) return;
+            if (!await AUI.confirm('確定要還原這份備份嗎？\n\n備份將與本機資料合併。若有相同紀錄，將以備份內容覆寫。還原後頁面會自動重新載入。', { okText: '還原', title: '從備份檔還原' })) return;
             setStatus('正在匯入...', 'rgba(var(--os-ink-rgb, 26, 28, 40), 0.25)');
             try {
                 const result = await BACKUP.importLocal(file);
@@ -371,8 +371,8 @@
                 if (gh) { const g = BACKUP.ghGet(); if (document.activeElement !== $('#cloudbk-gh-repo')) $('#cloudbk-gh-repo').value = g.repo; if (document.activeElement !== $('#cloudbk-gh-token')) $('#cloudbk-gh-token').value = g.token; }
                 $('#cloudbk-parts').innerHTML = BACKUP.PARTS.map(p => '<label class="cloudbk-part"><input type="checkbox" data-part="' + p.k + '"' + (a.parts[p.k] ? ' checked' : '') + '><span>' + esc(p.label) + '</span></label>').join('');
                 let st;
-                if (!BACKUP.destReady(a)) st = gh ? '填好倉庫和金鑰。' : '需先在上方「伺服器代跑回覆」填寫網址和通行碼，才能使用自動備份。';
-                else if (a.lastErr) st = '上次沒成功：' + a.lastErr + (a.lastAt ? '（最後成功 ' + fmtT(a.lastAt) + '）' : '');
+                if (!BACKUP.destReady(a)) st = gh ? '請填寫倉庫與金鑰。' : '需先在上方「伺服器背景回覆」填寫網址和通行碼，才能使用自動備份。';
+                else if (a.lastErr) st = '上次備份失敗：' + a.lastErr + (a.lastAt ? '（上次成功備份 ' + fmtT(a.lastAt) + '）' : '');
                 else if (a.lastAt) st = '上次備份 ' + fmtT(a.lastAt) + '・' + fmtS(a.lastSize);
                 else st = a.on ? '尚未備份。' : '未開啟。';
                 $('#cloudbk-state').textContent = st;
@@ -380,8 +380,8 @@
             async function run(force) {
                 const b = $('#cloudbk-now');
                 b.textContent = '備份中…';
-                try { const r = await BACKUP.cloudBackup({ force: force }); toast(r.same ? '內容沒變，不用再傳' : '備份好了'); }
-                catch (e) { toast('備份沒成功：' + e.message); }
+                try { const r = await BACKUP.cloudBackup({ force: force }); toast(r.same ? '資料未變更，已略過上傳' : '備份完成'); }
+                catch (e) { toast('備份失敗：' + e.message); }
                 b.textContent = '現在備份';
                 paint();
             }
@@ -413,19 +413,19 @@
                 try {
                     const items = await BACKUP.cloudList();
                     L.innerHTML = items.length ? items.map(it => '<div class="cloudbk-row"><span class="cloudbk-row-tx">' + fmtT(it.at * 1000) + (it.size ? '・' + fmtS(it.size) : '') + (it.device ? '・' + esc(it.device) : '') + '</span><span class="btn-test cloudbk-restore" data-id="' + esc(it.id) + '">還原</span></div>').join('')
-                        : '雲端還沒有備份。';
+                        : '目前尚無雲端備份。';
                 } catch (e) { L.textContent = e.message; }
             });
             $('#cloudbk-list').addEventListener('click', async (e) => {
                 const b = e.target.closest('[data-id]');
                 if (!b) return;
-                if (!await AUI.confirm('用這一份還原？會跟手機上現有的資料合併，同一筆以備份那份為準。還原完會自己重新整理。', { okText: '還原', title: '從雲端還原' })) return;
+                if (!await AUI.confirm('確定要還原這份雲端備份嗎？\n\n備份將與本機資料合併。若有相同紀錄，將以備份內容覆寫。還原後頁面會自動重新載入。', { okText: '還原', title: '從雲端還原' })) return;
                 b.textContent = '還原中…';
                 try {
                     const res = await BACKUP.applyData(await BACKUP.cloudGet(b.dataset.id));
                     BACKUP.afterRestore(res, '從雲端還原');   // 以前問「現在重新整理？」可以按不要：不重整的話開著的畫面會把舊的寫回去
                     return;
-                } catch (e2) { AUI.alert('還原沒成功：' + e2.message); }
+                } catch (e2) { AUI.alert('還原失敗：' + e2.message); }
                 b.textContent = '還原';
             });
             paint();
@@ -435,10 +435,10 @@
         const btnFormat = container.querySelector('#bk-format-btn');
         if (btnFormat) {
             btnFormat.addEventListener('click', async () => {
-                const firstConfirm = await AUI.confirm('警告：即將清空所有系統數據！這將徹底刪除你的所有劇情、對話、變數和設定！\n\n確定要繼續嗎？');
+                const firstConfirm = await AUI.confirm('格式化將刪除本裝置上的所有遊戲資料，包括劇情、對話、變數及設定。\n\n確定要繼續嗎？');
                 if (!firstConfirm) return;
                 
-                const secondConfirm = await AUI.confirm('最終防線：資料刪除後無法恢復（宛如物理超渡）。\n請確保你已經匯出了備份檔。\n\n真的要徹底格式化嗎？');
+                const secondConfirm = await AUI.confirm('此操作無法復原。請確認已匯出並妥善保存備份檔。\n\n確定要格式化並清除所有資料嗎？');
                 if (!secondConfirm) return;
 
                 setBtnLoading(btnFormat, '格式化中...');

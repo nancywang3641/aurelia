@@ -14,84 +14,84 @@
         const A = window.AUI || (window.parent && window.parent.AUI);
         if (!A || !A.registerHelp) return false;
         A.registerHelp({
-            ss_1249: { title: '使用酒館連線', body: '關閉後使用下方填寫的網址與金鑰。' },
-            ss_api_site: { title: '常用的站', body: '選一個常用的網站，會先幫你填好網址和傳送方式，之後仍可自己改。金鑰要自己貼上去。\n\n若要使用名單以外的網站，選「自訂」並填入網址。' },
-            ss_1269: { title: '請求格式', body: '如果回覆常常整段空白，或提示被安全過濾擋住，改選「Gemini 原生」。這種方式會一併關掉安全過濾，跟在酒館連 Google 時一樣。\n如果接的是 Claude 官方，或支援 Claude 格式的網站，請選「Claude 原生」。同一段開頭再送一次時，會沿用已寄過的部分，比較省額度。若用「OpenAI 相容」去接 Claude，就沒有這個省額度的效果。\n如果用的是 Google Cloud 的 Vertex（現在叫 Agent Platform）：傳送方式選「Gemini 原生／Vertex」，網址填 https://aiplatform.googleapis.com。金鑰必須是「綁在服務帳戶上」的那一種（在 Google Cloud 建立金鑰時，先到「選取 API 限制」選 Agent Platform API，再綁一個角色為「Agent Platform 使用者」的服務帳戶）。一般常見的金鑰，Vertex 不接受。\n若建立金鑰時提示被組織政策擋住：到「組織政策」找到 iam.managed.disableServiceAccountApiKeyCreation，在 allowedServices 再加一行 aiplatform.googleapis.com。\n這種金鑰沒辦法自動拉出模型名單。請到模型選單最下面選「手動輸入模型名稱」，名稱要跟 Vertex 上寫的完全一樣（例如 gemini-3.1-pro-preview）。會先在心裡打草稿再寫出來的模型，草稿也會算進字數上限（畫面上的 Max Tokens）；寫劇情建議設 16000 以上。從電腦下載的金鑰檔，網頁版沒辦法用，只有酒館吃這種類型。' },
-            ss_1278: { title: '自訂前置指令', body: '這段會放在主模型每次收到的訊息最前面。直連、托管、酒館連線都有效；用酒館連線時每個連接預設各記一份。\n留空就不放。' },
-            ss_1298: { title: '注入預設檔自訂條目', body: '將所選預設檔中自行撰寫的條目加入主模型指令。需安裝酒館助手。' },
-            ss_1354: { title: '使用酒館連線', body: '關閉後使用下方填寫的網址與金鑰。' },
-            ss_1367: { title: '與主模型共用網址和金鑰', body: '開啟後，副模型使用與主模型相同的網址和金鑰。' },
-            ss_1381: { title: '請求格式', body: '與主模型共用時，沿用主模型的格式。' },
-            ss_1402: { title: '自訂前置指令', body: '這段會放在副模型每次收到的訊息最前面。\n留空就不放。' },
-            ss_1452: { title: '看圖', body: '決定要不要讓寫故事的模型看見手機裡的照片、頭像、記事本和 Orbit 的圖。如果它看不懂圖，改選「由看圖模型讀圖」，並在下面把「看圖模型」接到一個看得到圖的來源。' },
-            ss_mock: { title: '假回覆測試', body: '測面板用，不花錢。開著的時候，下面每一件事要叫模型時都不會真的叫：畫面右下角跳一個框，上面是這一通要送出去的內容，下面貼一段回覆，按「送出假回覆」功能就照那段字往下跑。也可以按「這一通真的叫模型」照常叫一次，或「當作失敗」看出錯時的畫面。另一種開法「自動骰預設文本」不跳框：每一件事從預設文本包裡骰一則直接交回，沒有文本的那件當作失敗並記下來，這段時間畫面上的警告和錯誤也一起記；跑完一輪按「複製這輪紀錄」，就知道哪幾件缺文本、哪裡讀不懂斷掉。內建一包素顏企劃的，也可以貼別人寫的包（JSON）。生圖一律給一張灰底的「假圖」，錄音室唱歌給一段提示音。只存在這台裝置，測完記得關掉。' },
-            ss_health: { title: '接口體檢', body: '下面每一件事實際會走哪個接口，同一個接口只叫一次、只請它回一個字，看哪個接口不通、為什麼不通。會花一點點那幾個接口的額度，按之前會先告訴妳叫幾次。假回覆測試開著也照真的叫。' },
-            ss_style: { title: '樣式體檢', body: '把設置窗、角色中心、手機每個 app 一個個打開來量（手機再換深色主題量一次），列出字跟底色太接近看不清的地方、不在配色裡的顏色和字型。不叫模型、不花錢，只列不改。量完可以按「複製報告」貼給別的 AI 照著看。' },
-            ss_1458: { title: '模型分配', body: '預設由主模型負責正文、Ping 聊天和大總結，其餘由副模型處理。要改用其他模型，先到「副模型」頁下方的「我的通道」新增連線，再於此處指定。' },
-            ss_1464: { title: '我的通道', body: '主模型與副模型以外的連線，數量不限；新增後到「任務分流」頁指定用途。' },
-            ss_jev: { title: '決策模型', body: '用來做選擇、評分或是非判斷的小型模型，每次不到 US$0.0001。\n\n書咖店員行動、立繪切換、音效與音樂、地點對照地圖、記憶比對會用到它。\n\n網址、金鑰與模型名稱三欄都要填；少填一欄，上述功能會改回原方式。此設定依裝置分開保存，電腦和手機要各填一次。' },
-            ss_1503: { title: '頭像 來源', body: '角色頭像／立繪用這個來源。' },
-            ss_1519: { title: '立繪模式', body: '開＝直接生全身立繪、不生頭像。' },
-            ss_trio: { title: '三合一生成', body: '只在立繪模式下有作用：勾了會順便勾上面的「跳過頭像」，取消「跳過頭像」它也會一起取消。新角色要圖時，一次生一張分三格的圖，切開成三張：\n\n・立繪（去背）：劇情舞台\n・頭像（自拍，留背景）：聊天、劇情手機、通話、大廳對話框、日誌、狀態面板\n・Q版（去背）：大廳裡他的小人（裝扮室換過造型的照舊）。Q版那格畫成正面、側面、背面三隻並排的，會切成三張，他在大廳走路、轉向時會換成那一面\n\n提示詞有兩格，用哪格看「立繪」那列接的是什麼：接自訂接口（GPT 那種）用上面那格，會附上分三格的底圖讓它照著排；接其他的（ComfyUI、NAI…）用下面那格，不附底圖（試過附了反而會把底圖的人帶過來）。兩格內建的都是畫一隻站著的 Q版。\n\n開了這個，上面「每次生成角色數」就不用了。已經有圖的舊角色不會重生。' },
-            ss_1551: { title: '插圖 來源', body: '場景插圖／CG 用這個來源。' },
-            ss_1566: { title: '小地圖 來源', body: '場景俯視小地圖底板用這個來源。ComfyUI 的模型／預設在下面「這組設定用於」選「小地圖」。' },
-            ss_1589: { title: '畫風預設包', body: 'ComfyUI 畫房間時用哪個預設包。只列得出整房重繪那種模型的包。選好就生效。' },
-            ss_img_uses: { title: '用途設定', body: '每一列是一個會產生圖片的用途。先選「接口」，第二格會列出該接口的選項：NAI、ComfyUI、自訂接口各列出自己那一頁的預設包，酒館依酒館設定。選擇後立即保存。\n\n「批次設定」可一次為所有用途選擇同一接口，按「套用到所有用途」即可；之後仍可個別修改。\n\n「照原本的」表示尚未更換，沿用改版前的設定。' },
-            ss_img_styles: { title: '預設包', body: '自訂接口的預設包：一包是一段底詞加一段負詞，可以再放一張底圖。「用途」頁每個選了自訂接口的地方挑一包，好幾個地方可以用同一包。NAI、ComfyUI 各有自己的預設包，在它們那一頁編。' },
-            ss_img_style_ref: { title: '底圖', body: '給生圖參考畫風用的一張圖。只有自訂接口收得到參考圖，其他接口會略過。' },
-            ss_img_test: { title: '試畫一張', body: '選一個地方，照那一列現在的設定畫一張。ComfyUI 的預設包要先存好才試得到。' },
-            ss_cfd_edit: { title: '預設包', body: '下面這些欄位就是 ComfyUI「目前的設定」。按底部「保存所有設定」存的是它，不會動到任何預設包。\n\n選一個包，欄位就換成那個包的內容。下拉直接選，或按「瀏覽預設包」看著預覽圖按「套用」，兩個是一樣的；匯入、匯出、拖圖建包也在瀏覽預設包那個窗裡。改完按「儲存至此包」才會改到那個包；按「另存新包」存成新的一個。選了包再按底部保存，目前的設定就變成畫面上這一份。\n\n哪個地方用目前的設定、哪個地方用哪個包，在「用途」頁選。' },
-            ss_room_route: { title: '房間繪製接口', body: 'ComfyUI：原本那套。家具是畫在圖上的，小人走得過去。\n\n自訂接口・一次：只畫整間房，家具一樣走得過去。比兩次省一半。\n\n自訂接口・兩次：第一次畫整間房，第二次讓它把家具和能踩的地板各塗一個顏色，之後小人會被家具擋住、繞過去走，地板照它畫的範圍走。量家具那次要照著畫好的房間描，建議用官方的；畫房間那次可以用便宜的。\n\n選好就生效，下次配送或重新生成時用。已經畫好的房間不會自己重畫。' },
-            ss_1616: { title: '世界門旅人畫風', body: '生一次就存著，之後進大廳直接是本人。單一個想重畫，右鍵那位→裝扮室。' },
-            ss_dress_pack: { title: '大廳小人', body: '角色中心「裝扮」那頁的「生成單張立姿圖」「生成走路圖」用哪個預設包來畫，在這裡各選一包，選一次就好。\n\n・單張立姿圖：選畫 Q版小人的那一包。\n・走路圖：要選會畫出 3×4 走路圖的那一包（例如掛了 RPG 角色走路圖 LoRA 的包）；一般的包只會畫出一張，用它生走路圖會切不開。\n\n預設包在上面 NAI、ComfyUI 那兩頁存。自己上傳圖片換小人不用選這個。\n\n「生成不倒翁小人」用哪組接口、哪個預設包，在最上面「用途設定」的「不倒翁小人」那一列選；它自己一列，不會跟著立繪的畫風走。接自訂接口（GPT 那種）時照下面那格提示詞畫一張三隻（正面、側面、背面），並且每次都附上一張內建的小人樣張，讓它照樣張的畫法畫（不用開接口頁的「帶參考圖」，那個開關只管插圖）；接其他的照那組自己的底詞畫一隻。' },
-            ss_1627: { title: '同步角色來源', body: '開啟後，背景和角色用同一個來源，不用再貼一次帳號。' },
-            ss_1652: { title: '背景尺寸', body: '全部是 NAI 免費尺寸（64 倍數、未超上限、不扣點），任一接口都能用。' },
-            ss_1733: { title: 'Flux 專用搭配檔', body: 'CFG 自動＝1、引導靠 Guidance；上面「模型」要選 diffusion_models 裡的 Flux（按測試會自動列出）。' },
-            ss_1741: { title: 'Anima 專用搭配檔', body: '自然語言提示詞、CFG 自動≈4、採樣 er_sde/simple；上面「模型」要選 diffusion_models 裡的 anima-base（按測試會自動列出）。' },
-            ss_1777: { title: '場景插圖品質', body: '需 ComfyUI 裝 Impact Pack（你已裝）。場景小臉/遠景眼睛會清楚很多，代價是每張場景多花十幾秒。' },
+            ss_1249: { title: '使用酒館連線', body: '開啟後，主模型會使用酒館的連線設定。若要直接連接 API，請關閉此選項並填寫下方的網址與金鑰。' },
+            ss_api_site: { title: '常用服務商', body: '選擇服務商後，系統會自動填入接口網址與請求格式。請另行輸入 API 金鑰。\n\n如需使用清單以外的服務，請選擇「自訂」並填寫連線資料。' },
+            ss_1269: { title: '請求格式', body: '請依服務商支援的格式選擇連線方式。\n\n・OpenAI 相容\n適用於支援 OpenAI 格式的服務。\n\n・Claude 原生\n適用於 Claude 官方及相容服務。重複的提示內容可使用快取，減少用量。\n\n・Gemini 原生／Vertex\n若 Gemini 回覆空白或出現安全過濾提示，請確認請求格式。原生模式會要求停用可調整的安全過濾。\n\n使用 Vertex 時，網址請填入 https://aiplatform.googleapis.com，並使用綁定服務帳戶的 API 金鑰。建立金鑰時，請選擇 Agent Platform API，並綁定具備「Agent Platform 使用者」角色的服務帳戶。若組織政策限制建立金鑰，請洽管理員。\n\n請在模型清單底部選擇「手動輸入模型名稱」，輸入完整的 Vertex 模型名稱。推理模型的思考用量也計入 Max Tokens，生成劇情時建議設為 16000 以上。金鑰檔僅適用於酒館版。' },
+            ss_1278: { title: '自訂前置指令', body: '每次向主模型傳送請求時，系統會將此指令放在訊息開頭。留空即可停用。\n\n適用於直連、托管及酒館連線。使用酒館連線時，各連接預設會分別儲存指令。' },
+            ss_1298: { title: '注入預設檔自訂條目', body: '將所選預設檔中的自訂條目加入主模型的系統指令。使用前請先安裝酒館助手。' },
+            ss_1354: { title: '使用酒館連線', body: '開啟後，副模型會使用酒館的連線設定。關閉後，可與主模型共用連線，或另行填寫網址與金鑰。' },
+            ss_1367: { title: '與主模型共用網址和金鑰', body: '開啟後，副模型會沿用主模型的網址、金鑰與請求格式。模型名稱仍可單獨設定。' },
+            ss_1381: { title: '請求格式', body: '請選擇副模型服務支援的請求格式。與主模型共用連線時，系統會自動沿用主模型的格式。' },
+            ss_1402: { title: '自訂前置指令', body: '每次向副模型傳送請求時，系統會將此指令放在訊息開頭。留空即可停用。' },
+            ss_1452: { title: '圖像辨識', body: '設定劇情模型如何讀取手機照片、頭像、記事本及 Orbit 中的圖片。\n\n若劇情模型不支援圖片，請選擇「由專用模型辨識」，並為「圖像辨識模型」指定支援圖片的接口。' },
+            ss_mock: { title: '模擬回覆測試', body: '模擬模型回覆，方便測試各項功能。設定僅儲存在本裝置，測試結束後請關閉。\n\n手動測試時，可在右下角查看請求內容，貼上回覆並選擇「送出模擬回覆」，或選擇「模擬失敗」測試錯誤處理。選擇「送出實際請求」會送出實際請求，可能產生費用。\n\n「隨機套用預設文本」會從內建或匯入的 JSON 文本包隨機選取回覆。缺少對應文本時，系統會記錄為失敗。選擇「複製測試紀錄」可查看缺漏、警告及錯誤。\n\n模擬圖片會顯示為灰色，錄音室歌聲則以提示音代替。' },
+            ss_health: { title: '接口連線檢測', body: '檢查各項任務使用的接口是否能正常回應，並列出失敗原因。相同接口只測試一次。\n\n開始前會顯示預計請求次數。即使已開啟「模擬回覆測試」，此功能仍會送出實際請求並消耗接口額度。' },
+            ss_style: { title: '介面樣式檢測', body: '檢查設置視窗、角色中心及手機應用程式的文字對比、配色與字型。手機介面會分別檢查一般及深色主題。\n\n檢查只產生報告，不會修改樣式或呼叫模型。完成後可選擇「複製報告」。' },
+            ss_1458: { title: '模型任務分配', body: '指定各項任務使用的模型。劇情正文、Ping 聊天及大總結等任務預設使用主模型，插圖描述與記憶提取則預設使用副模型。\n\n如需使用其他連線，請先在「副模型」的「我的通道」新增連線，再回到此處選擇。' },
+            ss_1464: { title: '我的通道', body: '可在主模型與副模型以外新增多組連線。新增後，請前往「任務分流」指定各通道的用途。' },
+            ss_jev: { title: '決策模型', body: '決策模型負責選擇、評分及條件判斷，適用於書咖店員行動、立繪切換、插圖比對、音樂與音效選擇、地點定位及記憶比對。\n\n請填寫網址、模型名稱及金鑰。若設定不完整，各功能會沿用原有的處理方式。用量依接口計費。\n\n設定僅儲存在本裝置，其他裝置需另行設定。' },
+            ss_1503: { title: '頭像來源', body: '選擇生成角色頭像及立繪時使用的圖片來源。' },
+            ss_1519: { title: '立繪模式', body: '開啟後，系統會略過頭像生成，直接製作全身立繪。如需同時生成頭像及 Q 版角色，請開啟「三合一生成」。' },
+            ss_trio: { title: '三合一生成', body: '一次生成新角色的三種圖片，並自動分別套用。\n\n・立繪會移除背景，用於劇情舞台。\n・頭像會保留背景，用於聊天、通話、日誌及角色資訊。\n・Q 版角色用於大廳。若圖片包含正面、側面及背面，系統會分別裁切，供移動及轉向使用。已在裝扮室更換的造型會保留。\n\n開啟後會同步啟用「跳過頭像」，並略過「每批角色數量」設定。取消「跳過頭像」時，本功能也會關閉。已有圖片的角色不會重新生成。\n\n立繪使用自訂接口時，系統會套用第一組提示詞並附上三格範本。ComfyUI、NAI 等其他接口使用第二組提示詞，不附範本。兩組提示詞預設都生成單一站姿的 Q 版角色。' },
+            ss_1551: { title: '插圖來源', body: '選擇生成場景插圖及劇情 CG 時使用的圖片來源。' },
+            ss_1566: { title: '小地圖來源', body: '選擇生成俯視小地圖底圖時使用的圖片來源。若使用 ComfyUI，請在「這組設定用於」選擇「小地圖」，再指定模型及預設。' },
+            ss_1589: { title: '畫風預設包', body: '選擇 ComfyUI 繪製房間時使用的畫風。清單僅顯示支援整間房重繪的預設包，選擇後立即生效。' },
+            ss_img_uses: { title: '生成分配', body: '為各項圖片用途選擇接口及預設包。NAI、ComfyUI 與自訂接口會分別列出可用的預設包。選擇酒館時，會沿用酒館的設定。\n\n如需統一接口，請在「批次設定」選擇接口，再按「套用到所有用途」。套用後仍可逐項調整。\n\n變更會自動儲存。「沿用原設定」表示沿用更新前的設定。' },
+            ss_img_styles: { title: '預設包', body: '自訂接口的預設包包含底詞、負詞及選填的畫風參考圖。同一組預設包可在「生成分配」頁套用至多個項目。\n\n如需編輯 NAI 或 ComfyUI 的預設包，請前往對應的接口頁面。' },
+            ss_img_style_ref: { title: '底圖', body: '上傳圖片作為畫風參考。僅自訂接口會接收這張底圖，其他接口會略過此設定。' },
+            ss_img_test: { title: '圖片生成測試', body: '選擇圖片用途後，系統會依目前設定生成一張測試圖片。若使用 ComfyUI，請先儲存預設包。' },
+            ss_cfd_edit: { title: '預設包', body: '從清單選擇預設包，或在「瀏覽預設包」中選擇「套用」，即可載入該預設的參數。瀏覽視窗也支援匯入、匯出及拖曳圖片建立預設包。\n\n・「儲存至此包」會更新所選預設包。\n・「另存新包」會建立新的預設包。\n・「儲存所有設定」只會將畫面上的參數儲存為「目前的設定」，不會覆寫預設包。\n\n請在「生成分配」頁指定各項功能要套用的設定。' },
+            ss_room_route: { title: '房間繪製接口', body: '選擇房間的繪製方式。設定會套用至下次配送或重新生成的房間，已生成的房間不受影響。\n\n・ComfyUI 與「自訂接口・單次」會將家具繪製在背景中，角色可穿過家具。\n・「自訂接口・兩次」會先生成房間，再辨識家具與可行走的地板範圍，讓角色繞過家具。第二次請求需使用能準確辨識原圖位置的模型。' },
+            ss_1616: { title: '世界門旅人畫風', body: '展開世界時，系統會依所選畫風生成並儲存旅人的大廳造型。若要重新生成單一角色，請在大廳以滑鼠右鍵點選該角色，再進入「裝扮室」。' },
+            ss_dress_pack: { title: '大廳小人', body: '設定角色中心「裝扮」頁使用的預設包。自行上傳圖片時可略過此設定。\n\n・「生成單張立姿圖」請選擇 Q 版角色預設包。\n・「生成走路圖」請選擇支援 3×4 格走路圖的預設包，例如已套用角色走路圖 LoRA 的預設包。單張圖片無法正確裁切為步行動作。\n\n以上預設包可在 NAI 或 ComfyUI 頁面建立。\n\n「生成不倒翁小人」的接口與預設包由「生成分配」中的「不倒翁小人」單獨指定。使用自訂接口時，系統會附上內建範例，依下方提示詞生成正面、側面與背面，不受插圖的「附加角色參考圖」設定影響。其他接口會依底詞生成單一角色。' },
+            ss_1627: { title: '同步角色來源', body: '開啟後，背景與角色圖片會共用同一組來源及連線資料。' },
+            ss_1652: { title: '背景尺寸', body: '預設尺寸的寬高皆為 64 的倍數，符合 NAI 的免費尺寸限制，也可用於其他接口。實際計費依服務方案而定。' },
+            ss_1733: { title: 'Flux 專用搭配檔', body: '請先測試連線，再從「模型」清單選擇 diffusion_models 目錄中的 Flux 模型。系統會將 CFG 設為 1，提示詞的引導強度由 Guidance 控制。' },
+            ss_1741: { title: 'Anima 專用搭配檔', body: '請先測試連線，再從「模型」清單選擇 diffusion_models 目錄中的 anima-base。此配置使用自然語言提示詞，CFG 約為 4，採樣器與排程器分別為 er_sde 和 simple。' },
+            ss_1777: { title: '場景插圖品質', body: '加強場景插圖中遠景人物的臉部與眼部細節。此功能不適用於頭像，且會增加每張插圖的處理時間。\n\n使用前請先在 ComfyUI 安裝 Impact Pack。' },
             // 10-06：09-19 把段落說明搬進小問號時，沒掛在欄位上的三段被掛到前一個欄位（酒館那頁的說明跑到 ComfyUI 工作流模式、
             //   自訂接口位址那段跑到底詞、Pollinations 模型掛了一段早就拆掉的分頁說明）；各自換回欄位自己的那句，搬走的放回原處。
-            ss_1809: { title: '工作流模式', body: '僅在使用自訂工作流時開啟。' },
-            ss_tavern_sd: { title: '酒館的生圖', body: '用酒館原生「圖像生成」擴展的後端生圖（你在那邊設好的 WebUI / ComfyUI / NAI / Horde…）。這頁沒有要填的，下面那行是酒館那邊現在選的後端。提示詞交給你的後端＋酒館共用前綴處理，奧瑞亞不額外加底詞。前提：先在酒館「圖像生成」擴展設好一個後端來源；沒設好會跳提示，不會偷偷換成別的來源。手機版沒有酒館，這條用不了。' },
-            ss_1878: { title: '帶參考圖', body: '畫插圖時，會附上出場角色的立繪當參考，最多四張。只用你在角色中心裡放的圖。' },
-            ss_capi_url: { title: '接口位址', body: '把網站提供的網址貼在這裡就好。兩種傳送方式會自動判斷：網址裡有 /sdapi 的，會用 Stable Diffusion 的方式（模型名稱不用填）；其他的用 OpenAI 的方式（需要填模型名稱）。這裡跟其他連線的傳送方式不一樣，所以要單獨填一組，不能只改網址。' },
-            ss_1893: { title: '底詞', body: '選填，可空。接在每張提示詞後面一起送出，畫風寫在這裡就不必靠副模型每次記得寫。' },
-            ss_1919: { title: '自動縮回免費尺寸', body: '超過免費上限時自動縮小。' },
-            ss_2095: { title: '場景插圖', body: '設定套用於所有場景插圖。' },
-            ss_2116: { title: '場景插圖尺寸', body: '插圖底詞／負詞跟著上面選的「插圖來源」走該接口那份；跟頭像同接口時就是同一份。在接口設定區調整即可。' },
-            ss_2125: { title: '自動插圖', body: '每輪記憶抽取時順便吐插圖、自動生圖。' },
-            ss_2130: { title: '角色名佔位', body: '副模型只寫 ##角色名##＋動作場景，外觀由系統用頭像自動填。' },
-            ss_scene_jev: { title: '重複畫面不畫', body: '每章畫插圖之前，先問決策模型：這章跟最近畫過的三張比，有沒有新的畫面（換地點、新角色、打起來、重要的東西出現）。同一個地方、同一群人繼續說話，這章就不畫，不花生圖的錢。問一次不到 0.0001 美元。決策模型沒設好時不作用，每章照畫。' },
-            ss_2144: { title: '獨立插圖副模型', body: '插圖另開一通副模型（用副模型接口）、只吃下方規範、不背 AVS/記憶；開了上面的搭便車插圖就停。' },
-            ss_2188: { title: '角色頭像快取', body: '把頭像存進這張角色卡裡。之後就算手機把暫存圖清掉，也可以從角色卡裡讀回來，不必重新畫。這筆資料只是存著備用，不會拿去寫故事。' },
-            bk_storage: { title: '本機儲存空間', body: '奧瑞亞的資料（劇情、聊天、圖片）都存在這台裝置的瀏覽器裡，瀏覽器會給一個上限。佔最多的通常是圖片。用到一半橘色、八成紅色。空間吃緊時，瀏覽器可能把整個站的資料一起清掉，不只是圖；「受保護」之後它就不會自己動手。不管有沒有受保護，定期匯出一份完整備份最保險。' },
-            bk_export_img: { title: '匯出時包含圖片', body: '聊天裡傳的照片和語音、好友頭像、聊天背景、朋友圈和記事本的照片、角色中心裡放的圖、畫風參考圖會一起放進備份檔，換手機或格式化之後還原都回得來。圖片多的話檔案會大很多；如果手機匯出到一半整頁重開，取消這個勾再匯出一次（文字的部分照樣完整）。雲端自動備份不帶圖片。劇情插圖和立繪在另一個圖庫，不在備份裡。' },
-            bk_export_secrets: { title: '匯出時包含金鑰', body: '預設不包含：備份檔會移除 API 金鑰與通行碼，其他設定照常匯出。\n\n僅在自己換裝置、需要一併搬移金鑰時勾選。還原不含金鑰的備份時，本裝置原有的金鑰會保留。' },
-            ss_2250: { title: '已存立繪', body: '純色去背：本機瞬間完成，適合純色背景（NAI 圖用這個）。AI 去背：首次下載模型約 40MB，適合雜背景。立繪存進當前世界，VN 優先讀取。' },
-            ss_2272: { title: '語音轉文字', body: 'Ping 輸入框按住說話、電話直接說話都用這個。系統聽寫不用下載，說的話會交給 Apple 或 Google 轉成字；本機模型的聲音不離開手機，第一次要下載約 250MB。' },
-            ss_2308: { title: 'Group ID (必填)', body: '登入 Minimax 平台後，在帳號設定頁面可找到 Group ID。' },
-            ss_2349: { title: '角色配音', body: '一格寫名字、選聲音。名字或任何一個別名對得上（大小寫不分），他講話就用這個聲音念。同一個角色可以放好幾格、各選一種語言（例如中文用 Minimax、英文用 ElevenLabs），每句會先看是什麼語言再挑那一格；對不上就用「不限」那格。同一個角色有雲端聲音時優先用雲端。\n雲端聲音要先到「Minimax」或「ElevenLabs」那頁填金鑰、按「讀取我的聲音」才選得到；本機聲音（SoVITS／IndexTTS）列的是「本機」頁現在用的那一種的音色，換一種之後要重新選。' },
-            ss_vc_master: { title: '角色語音', body: '開啟：角色配音名單上的角色以綁定的聲音朗讀，其他角色依「未登記角色」設定。關閉：劇情與電話都不朗讀。聊天中的語音訊息不受此設定影響，點擊後才播放。' },
-            ss_vc_others: { title: '未登記角色', body: '不在上面名單裡的角色，例如隨機 NPC、路人。「本機語音」照「本機」頁的 NPC 分類挑音色；「不朗讀」只顯示文字，不產生費用也不佔用顯卡。名單上選了本機聲音的角色不受這格影響。' },
-            ss_mm_mine: { title: '我的聲音', body: '你在 Minimax 複製或設計的聲音。按「讀取我的聲音」後，即可在角色配音的選單中選擇。官方內建的聲音在「瀏覽官方音色庫」裡，按「加進名單」直接變成一格角色。' },
-            ss_el_key: { title: 'ElevenLabs 金鑰', body: '在 ElevenLabs 網站左邊選單「開發者 → API Keys」建立。權限開「文字轉語音」跟「聲音（讀取）」就夠了，也可以幫這把金鑰設用量上限。' },
-            ss_music_api: { title: '音樂生成', body: '素顏企劃錄音室唱歌和聽寫用。可以存好幾組節點（不同服務商、不同金鑰），選一組套用後按「保存所有設定」。目前支援 fal：Lyria 3 Pro（整首約 US$0.08）、Lyria 3、Lyria 3.5、MiniMax Music 2.6；金鑰在 fal.ai 的 Dashboard → API Keys 建立，有設 Allowed models 的話要包含用到的模型和 fal-ai/whisper。' },
-            ss_el_model: { title: '模型', body: 'v4 最自然，會照角色當下的表情在句子前面加語氣（像是笑、嘆氣、小聲說）。Multilingual v2 跟 Flash 不吃語氣，只照字念。' },
-            ss_2413: { title: '顯示位置', body: '換了要重整酒館才會挪過去。' },
-            ss_2420: { title: '高度', body: '100 就是跟對話框一樣高。調矮的話窗留在正中間，上下兩截露出聊天，改完當場就變。' },
-            ss_2428: { title: '訊息可收合', body: '為每則訊息加上收合按鈕，太長的訊息可以收起來。' },
-            ss_2443: { title: '伺服器代跑回覆', body: '開啟後，送出訊息即可切換或鎖屏，回覆由伺服器完成後通知你。僅適用於直連 API，不適用酒館連線。' },
-            ss_2455: { title: '本機背景守候', body: '未使用伺服器代跑時，用本機方式避免系統將奧瑞亞暫停，角色才能在背景傳訊。下列三項可單獨開啟；裝置不支援的項目會停用。' },
-            ss_2462: { title: '背景播放保活', body: '開啟後會播放無聲音軌，讓系統將奧瑞亞當成音樂應用保持在背景，鎖屏會出現播放卡片。正在播放的音樂會被中斷。' },
-            ss_2470: { title: '保持螢幕常亮', body: '畫面開啟時不自動變暗，背景計時器持續運作。較耗電。' },
-            ss_2476: { title: '以小窗保活', body: '開啟一個置頂小窗並顯示守候時間。小窗存在時，本頁不會被系統暫停。' },
-            ss_2486: { title: '新訊息通知', body: '不在畫面上時收到訊息，會發送系統通知。首次開啟會詢問通知權限。' },
-            ss_2499: { title: '手機通知', body: '丹自己醒來寫紙條的時候叮你一下，點通知直接回到板子。' },
-            ss_2515: { title: '介面佈局', body: '頂部被遮擋時選「強制下移」。' },
-            ss_2549: { title: '本地備份', body: '把資料匯出成一個 JSON 檔，存到相簿、iCloud 或雲端硬碟。全部勾著就是完整備份；只想帶一部分就把其他塊的勾取消。「設定」那塊有 API 金鑰，勾著匯出前會再提醒一次。還原時按「從備份檔還原」，檔案裡有哪幾塊就還原哪幾塊。' },
-            bk_local_st: { title: '奧瑞亞的資料備份', body: '只收奧瑞亞自己存的東西：劇情記憶和大總結、手機 app、狀態面板、大廳、創作室、成就，還有圖片、語音這些設定。\n\n聊天、角色卡、世界書、預設、正則是酒館在管的，用酒館自己的匯出就好，這裡不重複收。API 用酒館連線的話，那份設定也不收（金鑰在酒館那邊）。\n\n「設定」那塊有金鑰，勾著匯出前會再提醒一次。還原時按「從備份檔還原」，完成會自己重新整理。' },
-            ss_cloudbk: { title: '自動備份', body: '開著時，打開 app 距離上次超過一天就備份一次，切出 app 時也會補；內容沒變就不上傳。按「雲端備份」可以挑一份還原。\n\n備份到哪裡二選一：\n・托管伺服器：用上面「伺服器代跑回覆」的網址與通行碼，伺服器留最近七份。\n・GitHub 私人倉庫：沒有伺服器的人用，備份存在你自己的倉庫，只有你看得到；怎麼開看那格的小問號。\n\n不含圖片。勾哪幾塊就傳哪幾塊；「設定」裡有 API 金鑰，預設不傳。\n\n若都關閉，太久未匯出時會再詢問是否本機匯出。' },
-            ss_cloudbk_gh: { title: 'GitHub 私人倉庫', body: '備份存在你自己的 GitHub 私人倉庫，只有你看得到。每備份一次就是一次更新，以前的版本 GitHub 會記著，「雲端備份」列最近十份。\n\n第一次要做三件事：\n1. 在 GitHub 開一個新倉庫，選 Private（私人）。\n2. 到 GitHub 右上頭像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens，按 Generate new token。Repository access 選 Only select repositories，只選剛剛那個倉庫；Permissions 裡的 Contents 選 Read and write。產生後複製那串金鑰，它只會顯示一次。\n3. 這裡填「帳號/倉庫名」和那串金鑰。直接貼倉庫的網址也可以。\n\n金鑰存在這台裝置的瀏覽器裡。照第 2 步只開放那一個倉庫，萬一外流也只碰得到備份。' },
+            ss_1809: { title: '工作流模式', body: '使用自訂 ComfyUI 工作流時，請開啟此選項並貼上 API 格式的工作流。LoRA、採樣器等參數請直接在工作流中設定。' },
+            ss_tavern_sd: { title: '酒館圖片生成', body: '使用酒館「圖像生成」擴展中已設定的圖片來源。下方會顯示目前使用的後端，無需在此重複設定。\n\n提示詞會套用酒館的共用前綴。奧瑞亞不會額外加入底詞，也不會在連線未設定時自動改用其他來源。\n\n此功能僅適用於酒館版。' },
+            ss_1878: { title: '附加角色參考圖', body: '生成插圖時，系統會從角色中心選取出場角色的立繪作為參考，每次最多附上四張。' },
+            ss_capi_url: { title: '接口位址', body: '請填寫服務商提供的圖片接口網址。圖片生成使用獨立的連線設定。\n\n網址包含 /sdapi 時，系統會使用 Stable Diffusion 格式，無需填寫模型名稱。其他網址使用 OpenAI 格式，請一併填寫模型名稱。' },
+            ss_1893: { title: '底詞', body: '可在此填寫固定的畫風或細節描述。系統會將底詞附加至每張圖片的提示詞末尾，留空即可略過。' },
+            ss_1919: { title: '自動調整至免費尺寸', body: '開啟後，若圖片超過 NAI 的免費尺寸上限，系統會等比例縮小圖片。若需保留較大尺寸，可關閉此選項，生成時可能會消耗 Anlas。' },
+            ss_2095: { title: '場景插圖', body: '此處的設定會套用至所有場景插圖。' },
+            ss_2116: { title: '場景插圖尺寸', body: '設定場景插圖的輸出尺寸。底詞與負詞請在「插圖來源」對應的接口頁面調整。若與頭像使用相同接口，兩者會共用該組提示詞。' },
+            ss_2125: { title: '自動插圖', body: '開啟後，副模型會在提取章節記憶時一併撰寫插圖描述。系統會依描述生成插圖，並加入對應的劇情訊息。' },
+            ss_2130: { title: '角色外觀自動補全', body: '開啟後，副模型會以 ##角色名## 標示出場角色。系統會優先套用頭像的外觀描述，讓插圖中的角色造型保持一致。\n\n若沒有頭像描述，系統會改用角色狀態中的外觀資料。兩者皆無時，則保留角色名稱。' },
+            ss_scene_jev: { title: '略過重複插圖', body: '決策模型會將本章劇情與最近三張插圖的描述進行比對。若畫面變化不大，例如角色在同一地點延續對話，系統會略過本章插圖。\n\n若未設定決策模型、沒有可比對的插圖，或判斷失敗，系統仍會依原設定生成插圖。' },
+            ss_2144: { title: '獨立插圖生成', body: '開啟後，系統會單獨呼叫副模型，依本章劇情與「獨立插圖規範」撰寫插圖描述，不附加角色狀態或記憶資料。\n\n此模式會取代記憶提取時的插圖生成流程，並增加一次副模型請求。' },
+            ss_2188: { title: '角色頭像快取', body: '將頭像儲存至角色卡。若裝置清除圖片快取，系統可從角色卡還原頭像，無需重新生成。這份備份不會用於生成劇情。' },
+            bk_storage: { title: '本機儲存空間', body: '顯示本裝置瀏覽器的儲存空間用量，包含劇情、聊天及圖片。用量達 50% 時顯示橘色，達 80% 時顯示紅色。\n\n裝置空間不足時，瀏覽器可能清除整個網站的資料。「受保護」可降低自動清除的風險，仍建議定期匯出完整備份。' },
+            bk_export_img: { title: '匯出時包含圖片', body: '將聊天照片與語音、好友頭像、聊天背景、朋友圈及記事本照片、角色中心圖片與畫風參考圖一併匯出。劇情插圖與立繪另存於圖庫，不包含在此備份中。\n\n圖片會增加檔案大小。若匯出時頁面重新載入，可取消勾選後再試，文字資料仍會完整匯出。雲端自動備份不包含圖片。' },
+            bk_export_secrets: { title: '匯出時包含金鑰', body: '預設會移除 API 金鑰與通行碼，其他設定照常匯出。還原時，若備份未包含金鑰，系統會保留本裝置原有的金鑰。\n\n僅在需要將金鑰一併移轉至其他裝置時勾選，並妥善保管備份檔。' },
+            ss_2250: { title: '已存立繪', body: '立繪會儲存至目前的世界，播放劇情時優先使用。\n\n・純色去背適用於背景顏色單一的圖片，可直接在本機處理。\n・AI 去背適用於較複雜的背景，首次使用需下載約 40 MB 的模型。' },
+            ss_2272: { title: '語音轉文字', body: '設定 Ping 語音輸入及通話使用的辨識方式。\n\n・系統聽寫無需下載模型，語音會交由 Apple 或 Google 的服務處理。\n・本機模型會在裝置上處理語音，首次使用需下載約 250 MB 的模型。' },
+            ss_2308: { title: 'Group ID（必填）', body: '請登入 MiniMax 平台，前往帳號設定查看 Group ID，並將編號填入此欄。' },
+            ss_2349: { title: '角色配音', body: '輸入角色名稱或別名，並指定朗讀音色。系統比對名稱時不區分大小寫。\n\n同一角色可依語言設定多組音色。系統會依每句台詞的語言選擇音色，找不到相符設定時則使用「不限」。同時設定雲端與本機音色時，優先使用雲端音色。\n\n雲端音色需先在 MiniMax 或 ElevenLabs 頁面填寫金鑰，並選擇「讀取我的聲音」。切換本機語音引擎後，請重新選擇音色。' },
+            ss_vc_master: { title: '角色語音', body: '開啟後，劇情與通話會使用「角色配音」中指定的音色。未列入名單的角色依「未登記角色」設定處理。\n\n關閉後，劇情與通話會停止朗讀。聊天中的語音訊息仍可點選播放。' },
+            ss_vc_others: { title: '未登記角色', body: '設定配音名單以外的角色如何朗讀台詞。\n\n・「本機語音」會依「本機」頁面的 NPC 分類選擇音色。\n・「不朗讀」僅顯示文字，不會生成語音。\n\n已指定本機音色的角色不受此設定影響。' },
+            ss_mm_mine: { title: '我的聲音', body: '選擇「讀取我的聲音」後，即可在「角色配音」中使用已在 MiniMax 複製或設計的音色。\n\n如需使用官方音色，請開啟「瀏覽官方音色庫」，選取音色後按「加入名單」。' },
+            ss_el_key: { title: 'ElevenLabs 金鑰', body: '請在 ElevenLabs 的「開發者 → API Keys」建立金鑰，並啟用「文字轉語音」及「聲音（讀取）」權限。可另行設定金鑰的用量上限。' },
+            ss_music_api: { title: '音樂生成', body: '設定素顏企劃錄音室用於生成歌曲與聽寫的服務。可將不同的服務商、金鑰及模型儲存為多組節點。選擇節點後，請按「儲存所有設定」。\n\n使用 fal 時，請在 fal.ai 的 Dashboard → API Keys 建立金鑰。若已限制可用模型，請確認清單包含所選音樂模型及 fal-ai/whisper。' },
+            ss_el_model: { title: 'ElevenLabs 語音模型', body: 'v4 會依角色表情調整語氣，例如輕笑、嘆息或低聲說話。Multilingual v2 與 Flash 僅朗讀台詞，不套用語氣提示。' },
+            ss_2413: { title: '顯示位置', body: '設定奧瑞亞面板在酒館中的顯示位置。變更後，請重新整理酒館頁面以套用設定。' },
+            ss_2420: { title: '高度', body: '設定面板高度占酒館對話框的比例。設為 100 時，兩者等高。降低比例後，面板會保持置中，並在上下兩側顯示部分聊天內容。調整後立即生效。' },
+            ss_2428: { title: '訊息可收合', body: '在每則訊息旁顯示收合按鈕，方便暫時隱藏長篇內容。再次點選即可展開。' },
+            ss_2443: { title: '伺服器背景回覆', body: '開啟後，伺服器會在背景處理已送出的訊息。切換應用程式或鎖定螢幕後，仍可在回覆完成時收到通知。\n\n此功能僅適用於直連 API，使用酒館連線時無法啟用。' },
+            ss_2455: { title: '本機背景執行', body: '未使用伺服器代跑時，可透過下列方式讓奧瑞亞在背景持續運作，以便接收角色訊息。各項功能可分別啟用，裝置不支援的選項會停用。' },
+            ss_2462: { title: '背景音訊播放', body: '播放無聲音軌，協助奧瑞亞在背景持續運作。鎖定畫面會顯示媒體控制項，並可能中斷其他應用程式正在播放的音樂。' },
+            ss_2470: { title: '保持螢幕常亮', body: '開啟後，螢幕會保持亮起，讓計時器持續運作。長時間使用會增加耗電量。' },
+            ss_2476: { title: '小視窗背景執行', body: '開啟置頂小視窗，顯示背景守候時間。保持小視窗開啟，可降低系統暫停此頁面的機會。' },
+            ss_2486: { title: '新訊息通知', body: '當奧瑞亞在背景執行時，系統會以通知提醒新訊息。首次啟用時，請允許此網站傳送通知。' },
+            ss_2499: { title: '手機通知', body: '當丹在留言板發布新紙條時，手機會收到推播通知。點選通知即可開啟留言板。' },
+            ss_2515: { title: '介面佈局', body: '若螢幕頂部的介面受到遮擋，請選擇「強制下移」，將操作區域移至可見範圍。' },
+            ss_2549: { title: '本機備份', body: '將選取的資料匯出為 JSON 備份檔。保留所有分類可備份完整的文字資料，圖片與金鑰則依各自的匯出選項處理。\n\n選擇「從備份檔還原」後，系統只會還原檔案中包含的資料類別。' },
+            bk_local_st: { title: '奧瑞亞資料備份', body: '備份範圍包括劇情記憶、大總結、手機應用程式、大廳、狀態面板、創作室、成就及圖片與語音設定。\n\n聊天、角色卡、世界書、預設、正則及酒館連線資料由酒館管理，請另行使用酒館的匯出功能。\n\n如需移轉金鑰，請另外勾選「匯出時包含金鑰」。選擇「從備份檔還原」並完成還原後，頁面會自動重新載入。' },
+            ss_cloudbk: { title: '自動備份', body: '開啟應用程式時，若距上次備份已超過一天，系統會自動備份。切換至背景時也會檢查是否需要備份。資料未變更時不會重複上傳。\n\n・托管伺服器沿用「伺服器背景回覆」的網址及通行碼，保留最近七份備份。\n・GitHub 私人倉庫會保留版本紀錄，「雲端備份」中可查看最近十份。\n\n系統只會上傳所選類別，不包含圖片，預設也不包含 API 金鑰。若停用自動備份，長時間未匯出時會提醒建立本機備份。' },
+            ss_cloudbk_gh: { title: 'GitHub 私人倉庫', body: '將備份儲存至指定的 GitHub 私人倉庫。「雲端備份」會列出最近十份備份。\n\n1. 在 GitHub 建立私人倉庫（Private）。\n2. 前往 Settings → Developer settings → Personal access tokens → Fine-grained tokens，選擇 Generate new token。\n3. 在 Repository access 選擇 Only select repositories，只指定備份倉庫。將 Contents 權限設為 Read and write。\n4. 建立後請立即複製權杖，完整內容只會顯示一次。\n5. 在此填入「帳號/倉庫名」或倉庫網址，並貼上權杖。\n\n權杖會儲存在本裝置的瀏覽器中，請妥善保管。' },
         });
         return true;
     }
@@ -145,7 +145,7 @@
         const nodes = _imgNodes(kind);
         const hit = nodes.find(n => _imgNodeMatches(kind, n, cur || {}));
         const on = pickId || (hit ? hit.id : '');
-        return '<option value="">' + (nodes.length ? (on ? '節點…' : '目前這組還沒存') : '尚無節點') + '</option>' +
+        return '<option value="">' + (nodes.length ? (on ? '節點…' : '目前設定尚未儲存') : '尚無節點') + '</option>' +
             nodes.map(n => '<option value="' + _capiEsc(n.id) + '"' + (n.id === on ? ' selected' : '') + '>' + _capiEsc(n.name) + '</option>').join('');
     }
     const MINIMAX_STORAGE_KEY = 'os_minimax_config';
@@ -221,38 +221,38 @@
         { group: '手機',       id: 'heartbeat',    name: '主動傳訊',                   def: 'sec'  },
         { group: '手機',       id: 'weibo',        name: 'Orbit 軌道',                 def: 'main' },
         { group: '手機',       id: 'tarot',        name: '占卜',                       def: 'main' },
-        { group: '手機',       id: 'raw_people',   name: '素顏企劃・星探找來的人',     def: 'sec'  },   // 一批候選人（或開局那位）的名字、來歷、黎昂的評語、試鏡照長相一通（os_raw_agency_ui.js 的 People.write）
-        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室寫歌',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫一首歌詞（連曲風描述）一通、紙上標記號改稿一通、聽完說聲音哪裡不對改曲風一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
-        { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇的人',     def: 'sec'  },   // 週日去徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面和那場戲一通（os_raw_agency_ui.js 的 Meet.write，走 OS_SIDE_PLAY.ask 帶寫作預設）
+        { group: '手機',       id: 'raw_people',   name: '素顏企劃・星探招募',     def: 'sec'  },   // 一批候選人（或開局那位）的名字、來歷、黎昂的評語、試鏡照長相一通（os_raw_agency_ui.js 的 People.write）
+        { group: '手機',       id: 'raw_studio',   name: '素顏企劃・錄音室歌曲創作',       def: 'main' },   // 錄音室第三幕：TRI 照靈感卡、卡帶、旋鈕寫一首歌詞（連曲風描述）一通、紙上標記號改稿一通、聽完說聲音哪裡不對改曲風一通（os_raw_studio.js，走 OS_SIDE_PLAY.ask、不帶寫作預設）
+        { group: '手機',       id: 'raw_meet',     name: '素顏企劃・週日偶遇角色',     def: 'sec'  },   // 週日去徒步區／舞蹈教室／河濱公園碰到一個人，寫他的來歷、名片、之後再碰到的小場面和那場戲一通（os_raw_agency_ui.js 的 Meet.write，走 OS_SIDE_PLAY.ask 帶寫作預設）
         { group: '手機',       id: 'raw_circle',   name: '素顏企劃・星圈貼文',         def: 'sec'  },   // 星圈刷新：所有圈的粉絲貼文一通寫完、替新出現的大粉取帳號和個性；誰發文、開不開心由規則算好給它
         { group: '手機',       id: 'raw_pair',     name: '素顏企劃・團員小事件',       def: 'sec'  },   // 跑一週時偶爾挑兩個團員發生小事：三到五句對話、兩人現在的關係一句、冷熱；大轉折再按「演出來」多一通寫成劇情（os_raw_agency_ui.js 的 Pair）；他們之間頁「補上關係」一通
         { group: '手機',       id: 'raw_card',     name: '素顏企劃・小卡背面',         def: 'sec'  },   // 每個團員寫在小卡背面給粉絲的話＋簽名：拍小卡之後一通、缺的人「補寫背面」一通（os_raw_agency_ui.js 的 CardNote）
         { group: '手機',       id: 'raw_live',     name: '素顏企劃・直播',             def: 'sec'  },   // 開直播／深夜素顏直播那天的卡按「看直播」：一通寫成劇情、這週跑完借劇情畫面演（os_raw_agency_ui.js 的 Live）
-        { group: '手機',       id: 'raw_week_plot', name: '素顏企劃・這週的主戲',     def: 'main' },   // 跑一週週三挑好這週演什麼（OS_RAW_PLOT.pick），按「推進這週」一通寫劇本＋2～3 個選擇（各帶收尾和效果）＋星圈熱搜＋記事＋帳的開結；週報按「看這週的主戲」借劇情畫面演，回來才選（os_raw_agency_ui.js 的 Plot）
-        { group: '手機',       id: 'raw_week_end', name: '素顏企劃・主線大轉折結局',  def: 'main' },   // 主線里程碑那場選完，按「看完整結局」再寫一場長的收尾（os_raw_agency_ui.js 的 Plot.ending）
+        { group: '手機',       id: 'raw_week_plot', name: '素顏企劃・本週主要劇情',     def: 'main' },   // 跑一週週三挑好這週演什麼（OS_RAW_PLOT.pick），按「推進這週」一通寫劇本＋2～3 個選擇（各帶收尾和效果）＋星圈熱搜＋記事＋帳的開結；週報按「看這週的主戲」借劇情畫面演，回來才選（os_raw_agency_ui.js 的 Plot）
+        { group: '手機',       id: 'raw_week_end', name: '素顏企劃・主線轉折與結局',  def: 'main' },   // 主線里程碑那場選完，按「看完整結局」再寫一場長的收尾（os_raw_agency_ui.js 的 Plot.ending）
         { group: '手機',       id: 'raw_linepack', name: '素顏企劃・小人台詞包',       def: 'sec'  },   // 定時寫一包房間小人的候選台詞（自喚醒 os_wake.js 預留的 raw_linepack；那一通還沒寫）
-        { group: '手機',       id: 'apps',         name: '應用與組件裡的生成',         def: 'main' },
+        { group: '手機',       id: 'apps',         name: '應用程式與組件內容生成',         def: 'main' },
         { group: '手機',       id: 'studio',       name: '創作室',                     def: 'main' },
         { group: '手機',       id: 'phone_theme',  name: '手機主題',                   def: 'main' },
-        { group: '手機',       id: 'vision',       name: '看圖模型',                 def: 'sec'  },
-        { group: '手機',       id: 'takeout',      name: '外送找店',                   def: 'sec'  },
+        { group: '手機',       id: 'vision',       name: '圖像辨識模型',                 def: 'sec'  },
+        { group: '手機',       id: 'takeout',      name: '外送店家搜尋',                   def: 'sec'  },
         { group: '手機',       id: 'wx_theme',     name: 'Ping 主題',              def: 'main' },
         { group: '手機',       id: 'wx_bubble',    name: 'Ping 聊天泡泡',                   def: 'main' },
         { group: '大廳與世界', id: 'map',          name: '地圖探索',                   def: 'sec'  },
         { group: '大廳與世界', id: 'world_gen',    name: '世界 / 地圖事件 / 行程生成', def: 'main' },
         { group: '大廳與世界', id: 'world_plan',   name: '世界地圖繪製',           def: 'sec'  },
         { group: '大廳與世界', id: 'theater',      name: '小劇場',                     def: 'main' },
-        { group: '大廳與世界', id: 'memory_card',  name: '記憶迴廊・抽牌面',           def: 'sec'  },   // 紫薇抽一張：先定哪一段（名字、那時的他、發生什麼），抽卡影片演完前要有（lobby_memory.js _drawCard）
-        { group: '大廳與世界', id: 'memory_pasts', name: '記憶迴廊・補舊故事的往事線索', def: 'sec'  },   // 舊故事一次補齊：從大總結、人物檔案挑出露過的往事（lobby_memory.js _backfill，好幾個故事併一通）
-        { group: '大廳與世界', id: 'memory',       name: '記憶迴廊・寫外傳',           def: 'main' },
-        { group: '大廳與世界', id: 'memory_life',  name: '記憶迴廊・排過去年表',       def: 'main' },   // 角色卡按「想靠近」、他狀態裡沒有好感度時單獨叫這通（lobby_memory.js lifeMake）；有好感度時併進生好感規則那通   // 照牌面寫成那段外傳的劇本（lobby_memory.js _writeScript）
+        { group: '大廳與世界', id: 'memory_card',  name: '記憶迴廊・牌面抽取',           def: 'sec'  },   // 紫薇抽一張：先定哪一段（名字、那時的他、發生什麼），抽卡影片演完前要有（lobby_memory.js _drawCard）
+        { group: '大廳與世界', id: 'memory_pasts', name: '記憶迴廊・既有故事線索補充', def: 'sec'  },   // 舊故事一次補齊：從大總結、人物檔案挑出露過的往事（lobby_memory.js _backfill，好幾個故事併一通）
+        { group: '大廳與世界', id: 'memory',       name: '記憶迴廊・外傳創作',           def: 'main' },
+        { group: '大廳與世界', id: 'memory_life',  name: '記憶迴廊・過往事件年表',       def: 'main' },   // 角色卡按「想靠近」、他狀態裡沒有好感度時單獨叫這通（lobby_memory.js lifeMake）；有好感度時併進生好感規則那通   // 照牌面寫成那段外傳的劇本（lobby_memory.js _writeScript）
         { group: '大廳與世界', id: 'theater_note', name: '小劇場記事 / 角色記憶整理',  def: 'sec'  },
         { group: '大廳與世界', id: 'lobby_chat',   name: '大廳角色對話與小遊戲',       def: 'sec'  },
         { group: '大廳與世界', id: 'intro',        name: '新玩家開場序章',             def: 'main' },   // 第一次進場三段序章，每段一通、玩家回話一通（core/void/lobby_intro.js）
         { group: '大廳與世界', id: 'cafe',         name: '書咖・值班、每週願望',       def: 'sec'  },
         { group: '大廳與世界', id: 'cafe_line',    name: '書咖・短句（命名、留言、台詞、試吃）', def: 'sec', inherit: 'cafe' },   // 12-07 從 cafe 拆出：短、照幾行回，可以單獨交給小模型；沒選過照 cafe 那列（inherit）
         { group: '大廳與世界', id: 'cafe_hire',    name: '書咖應聘（履歷、面試）',     def: 'sec'  },   // 一批應徵者的履歷一通、面試她每問一句一通（os_cafe_hire.js）
-        { group: '大廳與世界', id: 'sn_board_video', name: '白板看影片／讀歌詞',         def: 'sec'  },   // SN 32 樓白板丟素材貼 YouTube 連結：有字幕先讀歌詞（純文字，主／副也行）；沒字幕才看影片——Gemini 原生通道或 OpenRouter 看得了，主／副多半看不了，所以沒指到通道就不看
+        { group: '大廳與世界', id: 'sn_board_video', name: '白板影片與歌詞分析',         def: 'sec'  },   // SN 32 樓白板丟素材貼 YouTube 連結：有字幕先讀歌詞（純文字，主／副也行）；沒字幕才看影片——Gemini 原生通道或 OpenRouter 看得了，主／副多半看不了，所以沒指到通道就不看
         { group: '大廳與世界', id: 'npc_decide',   name: 'NPC 行動（決策模型的備援）', def: 'sec'  },
         { group: '大廳與世界', id: 'estate',       name: '房產（租客 / 房間）',        def: 'sec'  },
         { group: '大廳與世界', id: 'blueprint',    name: '造物工坊',                   def: 'sec'  },
@@ -782,7 +782,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     // 真的會走 NAI 時就「不 raw」，讓它套用「圖片設置」裡設好的 NAI 底詞/負詞（跟頭像同一套畫風）；
                     // 其他接口維持 raw（純模板，行為不變）。
                     const _imCfg = win2.OS_IMAGE_MANAGER.config;
-                    // 立繪走圖片設置「畫風」頁「立繪」那一列（以前看全域 service，那格早就不是立繪用的了）
+                    // 立繪走圖片設置「生成分配」頁「立繪」那一列（以前看全域 service，那格早就不是立繪用的了）
                     const _spSvc = (typeof win2.OS_IMAGE_MANAGER.serviceForUse === 'function') ? win2.OS_IMAGE_MANAGER.serviceForUse('sprite') : (_imCfg && _imCfg.service);
                     const _useNAI = !!(_spSvc === 'novelai' && _imCfg && _imCfg.novelai && _imCfg.novelai.token);
                     const _isComfy = (_spSvc === 'comfyui_direct');
@@ -1277,9 +1277,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
           else if (de && RS && RS.sunoList) RS.sunoList().then(list => {
               if (!de.isConnected) return;
               // 下拉底下一行現況：橋問不到／沒人接（指到宿舍那顆「接 Suno」）／接了誰（名字是住戶名冊來的，走 textContent）
-              if (st) st.textContent = !list ? '宿舍的橋沒開，或橋是舊版。'
-                  : !list.length ? '還沒有小機接上 Suno：在宿舍點小機的門牌，房門登記裡的 Suno → 接 Suno。'
-                  : '接上 Suno 的小機：' + list.map(r => r.name).join('、');
+              if (st) st.textContent = !list ? '無法連線至宿舍服務，請確認服務狀態與版本。'
+                  : !list.length ? '尚無住戶連接 Suno。請在宿舍點選住戶門牌，前往「房門登記 → Suno → 接 Suno」完成連線。'
+                  : '已連接 Suno 的住戶：' + list.map(r => r.name).join('、');
               // 有人接上就順便問剩幾點（橋直接問 Suno，不叫模型）
               if (st && list && list.length && RS.sunoCredits) RS.sunoCredits().then(v => { const t = RS.creditText ? RS.creditText(v) : ''; if (t && st.isConnected) st.textContent += '。' + t; }).catch(() => {});
               if (!list) return;
@@ -1403,7 +1403,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (sel.value !== MODEL_TYPE) { prev = sel.value; return; }
                 const U = window.AUI || (window.parent && window.parent.AUI);
                 let v = null;
-                try { v = (U && U.prompt) ? await U.prompt('模型名稱（照接口那邊寫的）', prev === MODEL_TYPE ? '' : prev) : null; } catch (e) {}
+                try { v = (U && U.prompt) ? await U.prompt('請輸入服務商提供的完整模型名稱', prev === MODEL_TYPE ? '' : prev) : null; } catch (e) {}
                 const name = String(v == null ? '' : v).trim();
                 if (!name) { sel.value = prev; return; }
                 if (!Array.from(sel.options).some(o => o.value === name)) sel.insertAdjacentHTML('afterbegin', `<option value="${_capiEsc(name)}">${_capiEsc(name)}</option>`);
@@ -1414,7 +1414,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         _wireModelType(elModel);
         _wireModelType(secModel);
         const TYPE_HINT = '（模型選單最下面可以選「手動輸入模型名稱」）';
-        const ST_NOTE = n => `接口那邊拉不到模型清單，先列酒館選單上的 ${n} 個；這裡沒有的選最下面「手動輸入模型名稱」`;
+        const ST_NOTE = n => `無法取得接口清單，目前顯示酒館提供的 ${n} 個模型。如需其他模型，請選擇「手動輸入模型名稱」。`;
         // 拉清單：接口那邊拉得到就用它的；Gemini／Vertex、Claude 原生拉不到，就抄酒館選單上那份（OS_API.tavernModelList，11-13）
         //   🚨 拉完原本選的那個要留著選中：以前整個選單重寫、自動跳到第一個，沒注意就存成別的模型
         function _fillModels(sel, ids) {
@@ -1446,7 +1446,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 try { st = await window.OS_API.tavernModelList(fmt, url); } catch (e) {}
                 if (st.length) { _fillModels(sel, st); return { n: st.length, st: true }; }
             }
-            throw new Error(why || 'API 返回了空列表');
+            throw new Error(why || 'API 未取得可用模型');
         }
 
         // ── 🎲 決策模型三格：打字就存（os_jev_conn.js），測試一按一通 ──
@@ -1470,7 +1470,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 btn.dataset.busy = '1';
                 [['url', '#jev-url'], ['key', '#jev-key']].forEach(([k, sel]) => { const el = box.querySelector(sel); if (!el) return; const v = (k === 'url') ? _cleanApiUrl(el.value, true) : _cleanApiKey(el.value); if (v !== el.value) { el.value = v; J.set({ [k]: v }); } });
                 out.classList.remove('hidden');
-                out.textContent = '問問看…';
+                out.textContent = '正在測試連線…';
                 try {
                     const r = await J.test();
                     out.textContent = (r.ok ? '✓ ' : '✗ ') + r.msg + (r.ms ? '（' + (r.ms / 1000).toFixed(1) + ' 秒）' : '');
@@ -1491,7 +1491,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const box = container.querySelector('#vision-mode-box');
                 if (!box) return;
                 const cur = getVisionMode();
-                const LABEL = { off: '停用', main: '由對話模型讀圖', helper: '由看圖模型讀圖' };
+                const LABEL = { off: '停用', main: '由對話模型辨識', helper: '由專用模型辨識' };
                 box.innerHTML = '<select class="set-select" id="vision-mode">'
                     + VISION_MODES.map(function (v) { return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + LABEL[v] + '</option>'; }).join('')
                     + '</select>';
@@ -1514,12 +1514,12 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const box = container.querySelector('#voice-engine-box');
                 const VI = (window.parent || window).OS_VOICE_INPUT;
                 if (!box) return;
-                if (!VI || !VI.engines) { box.innerHTML = '<div class="set-desc">語音模組還沒載入，等一下重開這頁</div>'; return; }
+                if (!VI || !VI.engines) { box.innerHTML = '<div class="set-desc">語音模組尚未載入，請稍後重新開啟此頁。</div>'; return; }
                 const cur = VI.engineId();
                 box.innerHTML = '<select class="set-select" id="voice-engine">'
                     + VI.engines().map(function (e) {
                         return '<option value="' + e.id + '"' + (cur === e.id ? ' selected' : '') + (e.supported ? '' : ' disabled') + '>'
-                            + e.label + (e.supported ? '' : '（這支手機用不了）') + '</option>';
+                            + e.label + (e.supported ? '' : '（此裝置不支援）') + '</option>';
                     }).join('')
                     + '</select>';
             }
@@ -1549,10 +1549,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                                 + esc(c.name || '未命名通道') + '</option>';
                         })).join('');
                     const cp = cots[t.id] || (t.inherit ? cots[t.inherit] : '') || '';
-                    const copts = ['<option value=""' + (!cp ? ' selected' : '') + '>前置：跟著連線</option>',
-                                   '<option value="none"' + (cp === 'none' ? ' selected' : '') + '>前置：不帶</option>']
+                    const copts = ['<option value=""' + (!cp ? ' selected' : '') + '>前置指令：沿用連線</option>',
+                                   '<option value="none"' + (cp === 'none' ? ' selected' : '') + '>前置指令：停用</option>']
                         .concat(cards.map(function (c) {
-                            return '<option value="' + esc(c.id) + '"' + (cp === c.id ? ' selected' : '') + '>前置：' + esc(c.name || '未命名') + '</option>';
+                            return '<option value="' + esc(c.id) + '"' + (cp === c.id ? ' selected' : '') + '>前置指令：' + esc(c.name || '未命名') + '</option>';
                         })).join('');
                     return head + '<div class="set-row-line">'
                         + '<span class="set-row-name">' + t.name + '</span>'
@@ -1595,8 +1595,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         return '<details class="set-adv set-channel-fold" data-id="' + esc(c.id) + '"' + (chOpen.has(c.id) ? ' open' : '') + '>'
                             + '<summary class="set-adv-sum">' + chSum(c) + '</summary>'
                             + '<div class="set-channel" data-idx="' + i + '">'
-                            + '<input class="set-input ch-name" placeholder="通道名字（例如 便宜大容量）" value="' + esc(c.name) + '">'
-                            + '<select class="set-select ch-site">' + _apiSiteOptions('常用的站：自己填') + '</select>'   // 選了預填這條通道的網址和請求格式（API_SITES），不鎖
+                            + '<input class="set-input ch-name" placeholder="通道名稱（例如 長篇創作）" value="' + esc(c.name) + '">'
+                            + '<select class="set-select ch-site">' + _apiSiteOptions('服務商：自訂') + '</select>'   // 選了預填這條通道的網址和請求格式（API_SITES），不鎖
                             + '<input class="set-input ch-url" placeholder="API 網址" value="' + esc(c.url) + '">'
                             + '<input class="set-input ch-key" type="password" placeholder="金鑰" value="' + esc(c.key) + '">'
                             + '<input class="set-input ch-model" placeholder="模型名稱" value="' + esc(c.model) + '">'
@@ -1605,9 +1605,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                             + '<div class="set-channel-row">'
                             +   '<input class="set-input ch-max" type="number" min="256" step="256" placeholder="最大輸出" value="' + esc(c.maxTokens || '') + '">'
                             +   '<input class="set-input ch-temp" type="number" min="0" max="2" step="0.05" placeholder="溫度" value="' + esc(c.temperature == null ? '' : c.temperature) + '">'
-                            +   '<div class="btn-test ch-del">刪掉</div>'
+                            +   '<div class="btn-test ch-del">刪除</div>'
                             + '</div>'
-                            + '<div class="btn-test ch-probe"><i class="fa-solid fa-magnifying-glass"></i> 驗這條通道</div>'
+                            + '<div class="btn-test ch-probe"><i class="fa-solid fa-magnifying-glass"></i> 測試通道</div>'
                             + '<div class="api-test-result" hidden></div>'
                             + '</div></details>';
                     }).join('');
@@ -1652,7 +1652,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         const list = loadChannels();
                         const gone = list[idx];
                         if (!gone) return;
-                        if (!(await AUI.confirm('刪掉通道「' + (gone.name || '未命名') + '」？指到它的項目會退回預設。', { danger: true }))) return;
+                        if (!(await AUI.confirm('確定要刪除通道「' + (gone.name || '未命名') + '」？使用此通道的任務會恢復預設連線。', { danger: true }))) return;
                         list.splice(idx, 1);
                         if (!saveChannels(list)) return;   // 通道沒刪成，指到它的項目也別動
                         const routes = loadRoutes();
@@ -1670,7 +1670,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const cotSum = function (c) {
                 const head = String(c.text || '').replace(/\s+/g, ' ').trim().slice(0, 24);
                 return '<span class="set-adv-name">' + esc(c.name || '未命名') + '</span>'
-                    + '<span class="set-adv-now">' + esc(head || '空的') + '</span>'
+                    + '<span class="set-adv-now">' + esc(head || '未設定') + '</span>'
                     + '<i class="fa-solid fa-chevron-down set-adv-chev"></i>';
             };
             function paintCots() {
@@ -1680,14 +1680,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     return '<details class="set-adv set-channel-fold" data-cot="' + esc(c.id) + '"' + (cotOpen.has(c.id) ? ' open' : '') + '>'
                         + '<summary class="set-adv-sum">' + cotSum(c) + '</summary>'
                         + '<div class="set-channel">'
-                        + '<input class="set-input cot-name" placeholder="名字（例如 寫小說用、不帶）" value="' + esc(c.name) + '">'
-                        + '<textarea class="set-input set-adv-cot cot-text" rows="7" placeholder="貼上要放在訊息最前面的前置指令">' + esc(c.text) + '</textarea>'
+                        + '<input class="set-input cot-name" placeholder="指令卡名稱（例如 劇情寫作）" value="' + esc(c.name) + '">'
+                        + '<textarea class="set-input set-adv-cot cot-text" rows="7" placeholder="輸入前置指令">' + esc(c.text) + '</textarea>'
                         + '<div class="set-channel-row">'
-                        +   '<div class="btn-test cot-from" data-from="main">抄主模型那份</div>'
-                        +   '<div class="btn-test cot-from" data-from="sec">抄副模型那份</div>'
-                        +   '<div class="btn-test cot-del">刪掉</div>'
+                        +   '<div class="btn-test cot-from" data-from="main">複製主模型指令</div>'
+                        +   '<div class="btn-test cot-from" data-from="sec">複製副模型指令</div>'
+                        +   '<div class="btn-test cot-del">刪除</div>'
                         + '</div></div></details>';
-                }).join('') : '<div class="set-desc">還沒有前置指令卡。</div>';
+                }).join('') : '<div class="set-desc">尚未建立前置指令卡。</div>';
                 cotBox.querySelectorAll('[data-cot]').forEach(function (d) {
                     const id = d.getAttribute('data-cot');
                     d.addEventListener('toggle', function () { if (d.open) cotOpen.add(id); else cotOpen.delete(id); });
@@ -1707,7 +1707,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                             // 抄主／副模型頁上現在顯示的那份（主模型每個連接預設各一份，頁面上就是現在這個預設的）
                             const src = container.querySelector(b.getAttribute('data-from') === 'sec' ? '#sec-custom-cot' : '#os-custom-cot');
                             const v = src ? src.value : '';
-                            if (!v.trim()) { AUI.toast('那邊的前置指令是空的'); return; }
+                            if (!v.trim()) { AUI.toast('所選模型尚未設定前置指令'); return; }
                             d.querySelector('.cot-text').value = v;
                             save();
                         };
@@ -1715,7 +1715,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     d.querySelector('.cot-del').onclick = async function () {
                         const l = loadCotCards(), c = l.find(function (x) { return x.id === id; });
                         if (!c) return;
-                        if (!(await AUI.confirm('刪掉前置指令卡「' + (c.name || '未命名') + '」？挑了這張的項目會退回跟著連線。', { danger: true }))) return;
+                        if (!(await AUI.confirm('確定要刪除前置指令卡「' + (c.name || '未命名') + '」？使用此卡的任務將改為沿用連線設定。', { danger: true }))) return;
                         if (!saveCotCards(l.filter(function (x) { return x.id !== id; }))) return;
                         const m = loadTaskCots();
                         Object.keys(m).forEach(function (k) { if (m[k] === id) delete m[k]; });
@@ -1939,7 +1939,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const sg = imgConfig.sceneGen;
                 const solo = which === 'standalone';
                 const tabs = solo
-                    ? [{ key: 'standaloneSpec', label: '獨立插圖規範', hint: '開了「獨立插圖副模型」才用：插圖另開一通副模型，只吃這份規範。' }]
+                    ? [{ key: 'standaloneSpec', label: '獨立插圖規範', hint: '啟用「獨立插圖生成」後，副模型會依本章劇情與此規範單獨撰寫插圖描述。' }]
                     : _SCENE_PROMPT_TABS;
                 const drafts = {}, saved = {};
                 tabs.forEach(t => { saved[t.key] = drafts[t.key] = String(sg[t.key] == null ? (defs[t.key] || '') : sg[t.key]); });
@@ -1953,7 +1953,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     <div class="set-header sysh">
                         <div class="set-back-btn sysh-back vncfg-lp-back">‹</div>
                         <div class="set-title sysh-title">${solo ? '獨立插圖規範' : '插圖指令'}</div>
-                        <div class="sysh-acts"><button type="button" class="vncfg-lp-save">保存</button></div>
+                        <div class="sysh-acts"><button type="button" class="vncfg-lp-save">儲存</button></div>
                     </div>
                     ${solo ? '' : `<div class="vncfg-lp-tabs">${tabs.map(t => `<button type="button" class="vncfg-lp-tab" data-id="${t.key}">${esc(t.label)}</button>`).join('')}</div>`}
                     <div class="vncfg-lp-bar"><span class="vncfg-lp-count"></span><button type="button" class="set-btn vncfg-lp-reset">還原預設</button></div>
@@ -1970,7 +1970,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     });
                     page.querySelector('.vncfg-lp-count').textContent = String(drafts[cur] || '').length + ' 字';
                     const t = tabOf(cur);
-                    page.querySelector('.vncfg-lp-hint').textContent = (t.svc && t.svc === svcNow ? '插圖來源現在用的就是這份。' : '') + t.hint;
+                    page.querySelector('.vncfg-lp-hint').textContent = (t.svc && t.svc === svcNow ? '目前的插圖來源使用此組指令。' : '') + t.hint;
                 };
                 ta.value = drafts[cur];
                 paint();
@@ -1996,19 +1996,19 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         const all = JSON.parse(localStorage.getItem(IMG_STORAGE_KEY) || '{}');
                         all.sceneGen = Object.assign({}, all.sceneGen || {}, patch);
                         // 存不進去（本機空間滿）lsSet 會跳提示：鈕寫「存不進去」，草稿照留著，畫面上的也別當成已保存
-                        if (!_lsSet(IMG_STORAGE_KEY, JSON.stringify(all), '插圖指令')) { b.textContent = '存不進去'; setTimeout(() => { b.textContent = '保存'; }, 1400); return; }
+                        if (!_lsSet(IMG_STORAGE_KEY, JSON.stringify(all), '插圖指令')) { b.textContent = '無法儲存'; setTimeout(() => { b.textContent = '儲存'; }, 1400); return; }
                         Object.assign(sg, patch);
                         tabs.forEach(t => { saved[t.key] = drafts[t.key]; });
-                        b.textContent = '已保存 ✓';
-                    } catch (e) { b.textContent = '存不進去'; console.warn('[設置] 插圖指令保存失敗:', e); }
-                    setTimeout(() => { b.textContent = '保存'; }, 1400);
+                        b.textContent = '已儲存 ✓';
+                    } catch (e) { b.textContent = '無法儲存'; console.warn('[設置] 插圖指令儲存失敗:', e); }
+                    setTimeout(() => { b.textContent = '儲存'; }, 1400);
                 };
                 page.querySelector('.vncfg-lp-back').onclick = async () => {
                     try {
                         drafts[cur] = ta.value;
                         if (tabs.some(t => drafts[t.key] !== saved[t.key])) {
                             const A = window.AUI || (window.parent && window.parent.AUI);
-                            if (A && A.confirm && !(await A.confirm('還沒保存，確定要離開嗎？'))) return;
+                            if (A && A.confirm && !(await A.confirm('變更尚未儲存，確定要離開嗎？'))) return;
                         }
                         page.remove();
                     } catch (e) { console.warn('[設置] 關閉插圖指令頁失敗:', e); page.remove(); }
@@ -2038,7 +2038,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (d > 4 || all.length > 40) return;
                 if (typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()))) {
                     const k = path.join('.') || '額度', last = path.length ? String(path[path.length - 1]) : '額度';
-                    const name = /remain|left|剩/i.test(last) ? '剩下' : /used|usage|用掉/i.test(last) ? '用掉' : /balance|餘額/i.test(last) ? '餘額'
+                    const name = /remain|left|剩/i.test(last) ? '剩餘' : /used|usage|用掉/i.test(last) ? '已用' : /balance|餘額/i.test(last) ? '餘額'
                         : /total|limit|quota|總/i.test(last) ? '總共' : /anlas/i.test(last) ? 'Anlas' : last;
                     (KEY.test(k) ? hit : all).push(name + '：' + v); return;
                 }
@@ -2048,7 +2048,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const lines = (hit.length ? hit : all).slice(0, 5);
             if (!lines.length && j && typeof j === 'object') {
                 const m = (j.error && j.error.message) || j.message || j.msg || j.error;
-                if (typeof m === 'string' && m) lines.push('站方回：' + m.slice(0, 120));
+                if (typeof m === 'string' && m) lines.push('服務回應：' + m.slice(0, 120));
             }
             return lines;
         };
@@ -2058,7 +2058,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             el.textContent = msg;
             if (link) {
                 const a = document.createElement('a');
-                a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '打開看';
+                a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '查看詳情';
                 el.appendChild(document.createTextNode(' ')); el.appendChild(a);
             }
         };
@@ -2070,8 +2070,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const token = (container.querySelector('#img-nai-token')?.value || '').trim().replace(/^Bearer\s+/i, '');
             let origin = '';
             try { origin = new URL(base).origin; } catch (e) {}
-            if (!origin || /novelai\.net$/i.test(new URL(origin).hostname)) { _quotaSay('官方 NovelAI 不讓別的網頁查剩多少，請到 NovelAI 官網看 Anlas；三方站子才查得到。'); return; }
-            if (!token) { _quotaSay('先填上面的 Token。'); return; }
+            if (!origin || /novelai\.net$/i.test(new URL(origin).hostname)) { _quotaSay('此功能僅適用於支援額度查詢的第三方服務。使用 NovelAI 官方服務時，請至官網查看 Anlas 餘額。'); return; }
+            if (!token) { _quotaSay('請先輸入 Token。'); return; }
             const get = async (path, auth) => {
                 const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
                 try {
@@ -2097,8 +2097,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 };
                 const parts = [];
                 if (d.unlimited_quota) parts.push('這把 key 沒設上限');
-                else parts.push('剩下 ' + fmt(d.total_available));
-                parts.push('用掉 ' + fmt(d.total_used));
+                else parts.push('剩餘 ' + fmt(d.total_available));
+                parts.push('已用 ' + fmt(d.total_used));
                 if (+d.expires_at > 0) parts.push(new Date(+d.expires_at * 1000).toLocaleDateString() + ' 到期');
                 _quotaSay(parts.join('　'));
                 return;
@@ -2108,27 +2108,27 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const us = await get('/v1/dashboard/billing/usage', true);
                 const used = us.ok && us.j && us.j.total_usage != null ? (+us.j.total_usage || 0) / 100 : null;
                 const lim = +sub.j.hard_limit_usd || 0;
-                _quotaSay(used == null ? '上限 $' + lim.toFixed(2) : '剩下 $' + (lim - used).toFixed(2) + '　用掉 $' + used.toFixed(2));
+                _quotaSay(used == null ? '上限 $' + lim.toFixed(2) : '剩餘 $' + (lim - used).toFixed(2) + '　已用 $' + used.toFixed(2));
                 return;
             }
             const msg = (u.j && (u.j.message || (u.j.error && u.j.error.message))) || (sub.j && sub.j.error && sub.j.error.message) || '';
             if (u.abort) _quotaSay('站方 12 秒沒回應。');
-            else if (u.status === 401 || u.status === 403 || /invalid token|令牌/i.test(msg)) _quotaSay('站方說這把 key 查不到' + (msg ? '（' + msg.slice(0, 80) + '）' : '') + '：看 Token 對不對，或站子後台這把 key 的「可用令牌查詢」有沒有打開。');
-            else if (!u.status) _quotaSay('連不上這個站，或它不讓別的網頁直接查。');
-            else _quotaSay('這個站沒有查額度的口，請到站子後台找查額度的網址貼進來。');
+            else if (u.status === 401 || u.status === 403 || /invalid token|令牌/i.test(msg)) _quotaSay('無法查詢此金鑰的額度' + (msg ? '（' + msg.slice(0, 80) + '）' : '') + '。請確認 Token 正確，並在服務商後台啟用「可用令牌查詢」。');
+            else if (!u.status) _quotaSay('無法連線，請確認服務狀態及跨來源查詢權限。');
+            else _quotaSay('此服務未提供預設查詢接口，請填寫服務商提供的額度查詢網址。');
         };
         container.addEventListener('click', async (ev) => {
             const btn = ev.target && ev.target.closest && ev.target.closest('#img-nai-quota-btn');
             if (!btn || btn.disabled) return;
             const url = (container.querySelector('#img-nai-quota-url')?.value || '').trim();
             if (!url) { btn.disabled = true; _quotaSay('查詢中…'); try { await _quotaByToken(); } finally { btn.disabled = false; } return; }
-            if (!/^https?:\/\//i.test(url)) { _quotaSay('額度連結要 http 開頭；空著＝用上面的 Token 直接問站子。'); return; }
+            if (!/^https?:\/\//i.test(url)) { _quotaSay('請輸入以 http:// 或 https:// 開頭的網址。留空時，系統會使用目前的 Token 查詢。'); return; }
             btn.disabled = true; _quotaSay('查詢中…');
             const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
             try {
                 let resp;
                 try { resp = await fetch(url, { signal: ctl.signal, cache: 'no-store', credentials: 'omit' }); }
-                catch (e) { _quotaSay(e && e.name === 'AbortError' ? '站方 12 秒沒回應。' : '這個站不讓別的網頁直接讀，點右邊自己看：', e && e.name === 'AbortError' ? '' : url); return; }
+                catch (e) { _quotaSay(e && e.name === 'AbortError' ? '額度查詢逾時（12 秒）。' : '無法直接讀取額度，請開啟查詢頁面。', e && e.name === 'AbortError' ? '' : url); return; }
                 const text = await resp.text();
                 if (!resp.ok) { _quotaSay('站方回 ' + resp.status + (resp.status === 401 || resp.status === 403 ? '：連結裡的金鑰不對或過期。' : '。'), url); return; }
                 let j; try { j = JSON.parse(text); } catch (e) { j = undefined; }
@@ -2140,7 +2140,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 }
                 const lines = _quotaPick(j);
                 if (lines.length) _quotaSay(lines.join('　'));
-                else _quotaSay('站方有回，但認不出額度在哪：', url);
+                else _quotaSay('無法辨識回應中的額度資訊，請開啟查詢頁面。', url);
             } finally { clearTimeout(tm); btn.disabled = false; }
         });
 
@@ -2189,7 +2189,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const n = _imgNodes(kind).find(x => x.id === sel.value);
                 if (!n) { _nodeRefill(kind); return; }
                 _nodeApply(kind, n);
-                _nodeSay(kind, '換到「' + n.name + '」了');
+                _nodeSay(kind, '已切換至「' + n.name + '」');
                 return;
             }
         });
@@ -2215,14 +2215,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const picked = nodes.find(x => x.id === (sel && sel.value));
                 if (saveBtn) {
                     const cur = _nodeCur(kind);
-                    if (!cur.url) { _nodeSay(kind, '網址是空的，沒東西可以存'); return; }
-                    const name = A && A.prompt ? await A.prompt('這個節點叫什麼', picked ? picked.name : '') : '';
+                    if (!cur.url) { _nodeSay(kind, '請先輸入接口網址。'); return; }
+                    const name = A && A.prompt ? await A.prompt('請輸入節點名稱', picked ? picked.name : '') : '';
                     if (name == null) return;
                     const nm = String(name).trim();
                     if (!nm) return;
                     let target = nodes.find(x => x.name === nm);
                     if (target) {
-                        if (A && A.confirm && !(await A.confirm('已經有一個節點叫「' + nm + '」，要用現在這組蓋掉它嗎？'))) return;
+                        if (A && A.confirm && !(await A.confirm('已有同名節點「' + nm + '」，確定要以目前設定覆寫嗎？'))) return;
                         Object.assign(target, cur);
                     } else {
                         target = Object.assign({ id: K.idPrefix + Date.now().toString(36), name: nm }, cur);
@@ -2231,14 +2231,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     _imgNodesSave(kind, nodes);
                     _nodeApply(kind, cur);
                     _nodeRefill(kind, target.id);
-                    _nodeSay(kind, '存成「' + nm + '」了，現在用的就是它');
+                    _nodeSay(kind, '已儲存並套用節點「' + nm + '」');
                     return;
                 }
-                if (!picked) { _nodeSay(kind, '先在左邊選要刪哪個節點'); return; }
-                if (A && A.confirm && !(await A.confirm('刪掉節點「' + picked.name + '」？下面格子裡現在填的不會動。'))) return;
+                if (!picked) { _nodeSay(kind, '請先選擇要刪除的節點'); return; }
+                if (A && A.confirm && !(await A.confirm('確定要刪除節點「' + picked.name + '」？目前欄位中的設定會保留。'))) return;
                 _imgNodesSave(kind, nodes.filter(x => x.id !== picked.id));
                 _nodeRefill(kind);
-                _nodeSay(kind, '「' + picked.name + '」刪掉了');
+                _nodeSay(kind, '「' + picked.name + '」已刪除節點');
                 return;
             }
         });
@@ -2258,21 +2258,21 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const url   = (q('#img-capi-url')?.value   || '').trim();
             const key   = (q('#img-capi-key')?.value   || '').trim();
             const model = (q('#img-capi-model')?.value || '').trim();
-            if (!url)   { say('請先填接口位址'); return; }
+            if (!url)   { say('請先輸入接口位址'); return; }
             // SD WebUI 格式的站（網址帶 /sdapi）模型是伺服器端設定，請求裡不帶 → 不強迫她填
             const _isSd = /\/sdapi(\/|$)/.test(url);
-            if (!model && !_isSd) { say('請先填模型名（照站方寫的一字不差）'); return; }
+            if (!model && !_isSd) { say('請輸入服務商提供的完整模型名稱。'); return; }
             // 🚨 這裡不能用 win —— 那個別名只存在於本檔某幾個函式裡，在這個 scope 是 ReferenceError。
             //    而 handler 是 async，丟出來的例外變成沒人接的 rejection：按了完全沒反應、console 也不紅。
             const IM = (window.parent && window.parent.OS_IMAGE_MANAGER) || window.OS_IMAGE_MANAGER;
-            if (!IM || typeof IM._genCustomApi !== 'function') { say('生圖模組還沒載入'); return; }
+            if (!IM || typeof IM._genCustomApi !== 'function') { say('圖片生成模組尚未載入'); return; }
             // 🚨 用實際要生的尺寸去測，不要寫死一個好過的方形 ——
             //    有些站只吃固定幾種長寬比，測 512×512（1:1）過了不代表 1024×768 也過，
             //    那種「測試通過但實際生圖失敗」比沒有測試更誤導。
             const sizeStr = (q('#img-bg-size')?.value || '1024x1024');
             const wh = sizeStr.split('x').map(Number);
             const tw = wh[0] || 1024, th = wh[1] || 1024;
-            btn.disabled = true; say('測試中…（用 ' + tw + '×' + th + ' 生一張，可能要等十幾秒）');
+            btn.disabled = true; say('正在生成 ' + tw + '×' + th + ' 的測試圖片，請稍候…');
             const prev = IM._lastCustomApiError; IM._lastCustomApiError = null;
             try {
                 // 帶參考圖開著：一起測站方收不收附件。畫一張簡單的圖當參考，不必先有角色。
@@ -2290,8 +2290,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         quality: (q('#img-capi-quality')?.value || 'medium'),
                         basePrompt: '',   // 底詞格 11-17 併進我的畫風了
                         refImages: _refOn } });
-                if (out) say('通了，' + tw + '×' + th + ' 這個尺寸生得出圖' + (_refOn ? '，帶參考圖也收' : ''));
-                else say(((IM._lastCustomApiError && IM._lastCustomApiError.msg) || '沒拿到圖'));
+                if (out) say('測試成功，已生成 ' + tw + '×' + th + ' 的圖片' + (_refOn ? '，接口已接受參考圖' : ''));
+                else say(((IM._lastCustomApiError && IM._lastCustomApiError.msg) || '未收到圖片'));
             } catch (e) {
                 say(((e && e.message) || e));
             } finally {
@@ -2300,8 +2300,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             }
         });
         // ════════════════════════════════════════════════════════════════
-        // 🎨 圖片設置：分頁照接口分＋「畫風」頁（2026-09-24 定：照 API 接口那頁的排法）
-        //   前五頁只管連線、存成一組一組；「畫風」頁一個地方一列，選用哪組、哪個畫風、多大。
+        // 生成分配沿用舊的 style 分頁識別碼，保留上次開啟的分頁。
         //   每列的選擇存在 OS_IMAGE_MANAGER（os_img_routes／os_img_styles），選了就存，不用按底部保存。
         //   🔴 加新的生圖地方：去 os_image_manager.js 的 USES 加一列，這頁自動多一列。
         // ════════════════════════════════════════════════════════════════
@@ -2328,29 +2327,43 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         };
         window._imgPersistPresets = _persistImgPresets;
 
-        const IMG_TABS = ['style', 'novelai', 'comfyui_direct', 'tavern_sd', 'custom_api'].filter(t => !(isStandalone && t === 'tavern_sd'));   // 網頁版沒有酒館
+        const imgTabs = container.querySelector('.img-conn-tabs');
+        const imgTabButtons = Array.from(imgTabs.querySelectorAll('[data-imgtab]'));
+        const IMG_TABS = imgTabButtons.map(b => b.dataset.imgtab);
         let imgTab = 'style';
         try { const t = localStorage.getItem('os_img_settings_tab'); if (IMG_TABS.indexOf(t) >= 0) imgTab = t; } catch (e) {}
+        function _revealImgTab() {
+            const active = imgTabs.querySelector('.active');
+            if (!active || !imgTabs.clientWidth) return;
+            const left = active.offsetLeft;
+            const right = left + active.offsetWidth;
+            if (left < imgTabs.scrollLeft) imgTabs.scrollLeft = left;
+            else if (right > imgTabs.scrollLeft + imgTabs.clientWidth) imgTabs.scrollLeft = right - imgTabs.clientWidth;
+        }
         const _tabGroups = { novelai: [elNaiGroup], comfyui_direct: [elCfdGroup], tavern_sd: [elTavGroup], custom_api: [elCapiGroup] };
         window._switchImgTab = (tab, quiet) => {
             const _prevImgTab = imgTab;
             imgTab = IMG_TABS.indexOf(tab) >= 0 ? tab : 'style';
             _lsSet('os_img_settings_tab', imgTab, '圖片設置停在哪一頁');
-            if (!quiet && _prevImgTab !== imgTab) {   // 換圖片的小分頁也從頂端看起（畫風頁很長）
-                const _sc = container.querySelector('.set-content');
-                const _tabsTop = container.querySelector('.img-conn-tabs');
-                if (_sc && _tabsTop) _sc.scrollTop = Math.max(0, _tabsTop.offsetTop - 8);
-            }
-            container.querySelectorAll('.img-conn-tabs .img-srctab').forEach(b => b.classList.toggle('active', b.dataset.imgtab === imgTab));
-            const st = container.querySelector('#img-tab-style');
-            if (st) st.hidden = (imgTab !== 'style');
+            if (!quiet && _prevImgTab !== imgTab) container.querySelector('.set-content').scrollTop = 0;
+            imgTabButtons.forEach(b => {
+                const active = b.dataset.imgtab === imgTab;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-pressed', String(active));
+            });
+            container.querySelectorAll('#view-img .img-srctab-body').forEach(el => {
+                el.hidden = el.id !== 'img-tab-' + imgTab;
+            });
+            _revealImgTab();
             Object.keys(_tabGroups).forEach(k => _tabGroups[k].forEach(el => { if (el) el.classList.toggle('hidden', k !== imgTab); }));
             const itB = container.querySelector('#img-nai-item-block');
             if (itB) itB.classList.remove('hidden');
             if (imgTab === 'style') { _renderImgUses(); _renderRoomBlock(); if (!quiet) _imgStyleSplitNotice(); }
+            if (imgTab === 'character' && !quiet) _refreshSpriteBatchNote();
             if (imgTab === 'custom_api') _renderImgStyles();   // 我的畫風 2026-11-17 搬進自訂接口那頁
             if (imgTab === 'tavern_sd') _paintTavernSd();
         };
+        imgTabButtons.forEach(b => b.addEventListener('click', () => window._switchImgTab(b.dataset.imgtab)));
         // 🍺 酒館那頁沒有要填的（生圖全照酒館「圖像生成」擴充那邊）：顯示那邊現在選的後端，名字照酒館自己下拉單上的字。
         //   10-06 以前這格是空的（09-19 說明搬進小問號時搬錯地方），她以為壞了。
         function _paintTavernSd() {
@@ -2361,12 +2374,12 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             try { ctx = (pw.SillyTavern && pw.SillyTavern.getContext) ? pw.SillyTavern.getContext() : null; } catch (e) {}
             const ext = ctx && ctx.extensionSettings;
             let text, off = true;
-            if (!ext) text = '這裡沒有酒館，用不了';
-            else if ((ext.disabledExtensions || []).indexOf('stable-diffusion') >= 0) text = '酒館的「圖像生成」擴充是關著的';
+            if (!ext) text = '此功能僅適用於酒館版';
+            else if ((ext.disabledExtensions || []).indexOf('stable-diffusion') >= 0) text = '請先啟用酒館的「圖像生成」擴展';
             else {
                 const sd = ext.sd || {};
                 const src = String(sd.source || '');
-                if (!src) text = '酒館的「圖像生成」還沒選後端';
+                if (!src) text = '請先在酒館的「圖像生成」擴展選擇後端';
                 else {
                     let name = src;
                     try {
@@ -2387,9 +2400,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         //   NAI 存好的節點（網址＋Token＋模型）也各一項：nai@<節點>，第二格照樣挑包＝nai@<節點>:<包>（12-05：一個站畫插圖、另一個站畫背景）
         const _isNaiFam = (f) => f === 'nai' || String(f || '').indexOf('nai@') === 0;
         const _svcChoices = () => {
-            const out = [{ id: 'nai', name: 'NAI・目前那組' }];
+            const out = [{ id: 'nai', name: 'NAI・目前的設定' }];
             _imgNodes('nai').forEach(n => { if (n && n.id && n.url) out.push({ id: 'nai@' + n.id, name: 'NAI・' + (n.name || n.url) }); });
-            out.push({ id: 'comfy', name: 'ComfyUI' }, { id: 'tavern', name: '酒館的生圖' }, { id: 'capi', name: '自訂接口・目前那組' });
+            out.push({ id: 'comfy', name: 'ComfyUI' }, { id: 'tavern', name: '酒館圖像生成' }, { id: 'capi', name: '自訂接口・目前的設定' });
             _imgNodes('capi').forEach(n => { if (n && n.id && n.url) out.push({ id: 'capi:' + n.id, name: '自訂接口・' + (n.name || n.model || n.url) }); });
             return out;
         };
@@ -2417,8 +2430,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         };
         const _FAM_OF_SVC = { novelai: 'nai', comfyui_direct: 'comfy', tavern_sd: 'tavern', custom_api: 'capi' };
         // 有「原本的底詞」的列（劇情頭像、背景、物品本來就自己拼一段底詞）
-        const LEGACY_STYLE = { avatar: '原本的頭像底詞', bg: '原本的背景底詞', item: '原本的物品底詞' };
-        const FIXED_SIZE = { item: '依用途', map: '1024×512', phone: '1024×1024', app: '依應用', doll: '寬圖（三隻並排）' };
+        const LEGACY_STYLE = { avatar: '預設頭像底詞', bg: '預設背景底詞', item: '預設物品底詞' };
+        const FIXED_SIZE = { item: '依用途', map: '1024×512', phone: '1024×1024', app: '依應用', doll: '寬圖（三個角色並排）' };
         const SPRITE_SIZES = [['512x896', '512×896（窄·瘦）'], ['640x896', '640×896（標準）'], ['704x896', '704×896（寬·鎧甲）'], ['768x896', '768×896（超寬·厚甲）']];
         const _parking = () => container.querySelector('#img-size-parking');
         // ── 最上面「批次設定」（2026-11-17，Gemini 看設置頁：新手 11 列都是「還沒選」不知道從哪下手）──
@@ -2439,12 +2452,12 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             } else if (svc === 'capi' || svc.indexOf('capi:') === 0) {
                 secondLabel = '預設包';
                 second = '<select class="set-select img-use-all-second">'
-                    + '<option value=""' + (_allPick.second ? '' : ' selected') + '>各列原本選的不動</option>'
-                    + '<option value="none"' + (_allPick.second === 'none' ? ' selected' : '') + '>不加</option>'
+                    + '<option value=""' + (_allPick.second ? '' : ' selected') + '>保留各項設定</option>'
+                    + '<option value="none"' + (_allPick.second === 'none' ? ' selected' : '') + '>不套用</option>'
                     + styles.map(st => '<option value="' + _ie(st.id) + '"' + (st.id === _allPick.second ? ' selected' : '') + '>' + _ie(st.name) + '</option>').join('')
                     + '</select>';
             } else if (svc === 'tavern') {
-                second = '<span class="img-use-fixed">照酒館那邊的設定</span>';
+                second = '<span class="img-use-fixed">沿用酒館設定</span>';
             }
             return '<div class="img-use-all">'
                 + '<div class="img-use-name">批次設定</div>'
@@ -2479,7 +2492,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     const r = routes[u.id] || {};
                     return M.serviceForUse(u.id) && (r.conn !== conn || (style && (r.style || '') !== style));
                 }).length;
-                if (taken && A && A.confirm && !(await A.confirm('有 ' + taken + ' 個地方已經選了別的，全部換成「' + name + '」嗎？'))) return;
+                if (taken && A && A.confirm && !(await A.confirm('已有 ' + taken + ' 項用途使用其他設定，確定全部改為「' + name + '」嗎？'))) return;
                 if (/^(comfy|nai@[^:]*|nai):/.test(conn)) _persistImgPresets();
                 M.USES.forEach(u => { M.setRoute(u.id, style ? { conn: conn, style: style } : { conn: conn }); });
                 // 真的都寫進去了才說好（空間滿的話 setRoute 自己會跳提示）
@@ -2489,7 +2502,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 _renderImgUses();
                 _renderImgStyles();
                 _refreshSpriteBatchNote();
-                if (ok && A && A.toast) A.toast(M.USES.length + ' 個地方都改成「' + name + '」了');
+                if (ok && A && A.toast) A.toast(M.USES.length + ' 項用途已套用「' + name + '」');
             } catch (e) { console.warn('[圖片設置] 批次設定沒套成:', e); }
             finally { _allBusy = false; }
         }
@@ -2501,18 +2514,18 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const cur = r.sfwConn || '';
             const gone = cur && !list.some(c => c.id === cur);
             const isCapi = cur === 'capi' || cur.indexOf('capi:') === 0;
-            let h = '<span class="img-use-label">普通畫面</span><select class="set-select img-use-sfw" data-use="scene">'
-                + '<option value=""' + (cur ? '' : ' selected') + '>跟上面一樣</option>'
-                + (gone ? '<option value="' + _ie(cur) + '" selected>（選的那組不見了，照上面）</option>' : '')
+            let h = '<span class="img-use-label">一般場景</span><select class="set-select img-use-sfw" data-use="scene">'
+                + '<option value=""' + (cur ? '' : ' selected') + '>沿用插圖設定</option>'
+                + (gone ? '<option value="' + _ie(cur) + '" selected>（原設定已移除，沿用插圖設定）</option>' : '')
                 + list.map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')
                 + '</select>';
             if (isCapi && !gone) {
                 h += '<span class="img-use-label">預設包</span><select class="set-select img-use-sfw-style" data-use="scene">'
-                    + '<option value=""' + (r.sfwStyle ? '' : ' selected') + '>不加</option>'
+                    + '<option value=""' + (r.sfwStyle ? '' : ' selected') + '>不套用</option>'
                     + styles.map(s => '<option value="' + _ie(s.id) + '"' + (s.id === r.sfwStyle ? ' selected' : '') + '>' + _ie(s.name) + '</option>').join('')
                     + '</select>';
             }
-            if (cur) h += '<div class="set-desc img-use-note">插圖規範要讓模型每張標 rating（sfw 或 nsfw）。標 sfw 的走這組，標 nsfw 或沒標的照上面。</div>';
+            if (cur) h += '<div class="set-desc img-use-note">請在插圖規範中要求模型為每張圖標示 rating。標示為 sfw 時套用此設定，標示為 nsfw 或未標示時沿用插圖設定。</div>';
             return h;
         }
         function _renderImgUses() {
@@ -2525,14 +2538,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             try { _pinComfyLegacyRows(); } catch (e) {}   // 刪掉某個包之後，用它的列在這裡接回一模一樣的包
             const routes = M.getRoutes(), styles = M.getStyles(), svcs = _svcChoices();
             const _unset = M.USES.filter(u => !M.serviceForUse(u.id)).length;
-            const _hint = _unset ? '<div class="set-desc">還有 ' + _unset + ' 個用途未選接口，無法生圖。</div>' : '';
+            const _hint = _unset ? '<div class="set-desc">尚有 ' + _unset + ' 項用途尚未指定接口，無法生成圖片。</div>' : '';
             box.innerHTML = _hint + _allHtml(svcs, styles) + M.USES.map(u => {
                 const r = routes[u.id] || {};
                 const legacySvc = M.legacyServiceOf(u.id);
                 const fam = _famOf(r.conn);
                 const showFam = fam || _FAM_OF_SVC[legacySvc] || '';
                 // 第一格：接口。原本是 ComfyUI 的列不給「照原本的」：那份舊設定改不到，選了等於把 LoRA 鎖死
-                const svcOpts = ((legacySvc === 'comfyui_direct' && r.conn) ? '' : '<option value=""' + (fam ? '' : ' selected') + '>' + (legacySvc ? '照原本的（' + _ie(SVC_DISP[legacySvc] || legacySvc) + '）' : '未選擇') + '</option>')
+                const svcOpts = ((legacySvc === 'comfyui_direct' && r.conn) ? '' : '<option value=""' + (fam ? '' : ' selected') + '>' + (legacySvc ? '沿用原設定（' + _ie(SVC_DISP[legacySvc] || legacySvc) + '）' : '未選擇') + '</option>')
                     + svcs.filter(c => !(isStandalone && c.id === 'tavern' && fam !== 'tavern')).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === fam ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('');
                 // 第二格：那個接口自己的東西
                 let second = '', secondLabel = '預設包';
@@ -2545,12 +2558,12 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     secondLabel = '預設包';
                     const leg = LEGACY_STYLE[u.id];
                     second = '<select class="set-select img-use-style" data-use="' + u.id + '">'
-                        + '<option value=""' + ((!r.style || (!leg && r.style === 'none')) ? ' selected' : '') + '>' + (leg || '不加') + '</option>'
-                        + (leg ? '<option value="none"' + (r.style === 'none' ? ' selected' : '') + '>不加</option>' : '')
+                        + '<option value=""' + ((!r.style || (!leg && r.style === 'none')) ? ' selected' : '') + '>' + (leg || '不套用') + '</option>'
+                        + (leg ? '<option value="none"' + (r.style === 'none' ? ' selected' : '') + '>不套用</option>' : '')
                         + styles.map(s => '<option value="' + _ie(s.id) + '"' + (s.id === r.style ? ' selected' : '') + '>' + _ie(s.name) + '</option>').join('')
                         + '</select>';
                 } else if (showFam === 'tavern') {
-                    second = '<span class="img-use-fixed">照酒館那邊的設定</span>';
+                    second = '<span class="img-use-fixed">沿用酒館設定</span>';
                 } else {
                     second = '<span class="img-use-fixed">請先選擇接口</span>';
                 }
@@ -2560,7 +2573,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         ? '<select class="set-select img-use-sprite-size">' + SPRITE_SIZES.map(z => '<option value="' + z[0] + '"' + ((localStorage.getItem('os_sprite_size') || '512x896') === z[0] ? ' selected' : '') + '>' + z[1] + '</option>').join('') + '</select>'
                         : '');
                 return '<div class="img-use-row" data-use="' + u.id + '">'
-                    + '<div class="img-use-name">' + _ie(u.name) + '</div>'
+                    + '<div class="img-use-name">' + _ie(u.name)
+                    + (u.id === 'scene' ? '<button type="button" class="img-scene-shortcut"><i class="fa-solid fa-gear" aria-hidden="true"></i> 插圖設定</button>' : '')
+                    + '</div>'
                     + '<span class="img-use-label">接口</span><select class="set-select img-use-svc" data-use="' + u.id + '">' + svcOpts + '</select>'
                     + '<span class="img-use-label">' + secondLabel + '</span><div class="img-use-second">' + second + '</div>'
                     + '<span class="img-use-label">尺寸</span><div class="img-use-size" data-use="' + u.id + '">' + size + '</div>'
@@ -2611,6 +2626,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             }
         });
         if (_useBox) _useBox.addEventListener('click', (e) => {
+            if (e.target.closest('.img-scene-shortcut')) {
+                window._switchImgTab('scene');
+                imgTabs.querySelector('.active').focus({ preventScroll: true });
+            }
             if (e.target && e.target.closest && e.target.closest('.img-use-all-go')) _applyAllUses();
         });
         // 「每次生成角色數」底下那行字：看立繪那列現在接的是不是 GPT
@@ -2625,9 +2644,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const svc = hit ? hit.provider : M.legacyServiceOf('sprite');
                 if (svc === 'custom_api') model = String(((hit && hit.customApi) || M.config.customApi || {}).model || '');
             } catch (e) {}
-            el.innerHTML = '湊滿人數時合併生成；只有一個角色時單獨生成，不會等待。<br>' + (_MULTI_OK.test(model)
-                ? '立繪現在接的是 <b>' + _ie(model) + '</b>，就是它擅長的事。'
-                : '會照指令把畫面分成等寬直欄的是 GPT、Gemini（NanoBanana）那幾種；畫風鬆散的接口可能把幾個角色糊在一起。');
+            el.innerHTML = '達到指定人數時會合併生成。若僅有一名角色，系統會立即單獨生成。<br>' + (_MULTI_OK.test(model)
+                ? '目前使用的立繪模型為 <b>' + _ie(model) + '</b>。'
+                : '建議使用支援等寬分欄的模型，例如 GPT 或 Gemini。若模型無法準確分欄，角色可能重疊。');
         }
 
         // ── 我的畫風：一包＝名字＋底詞＋負詞＋（可選）一張底圖 ──
@@ -2638,13 +2657,13 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const M = _IM();
             if (!box || !M) return;
             const list = M.getStyles();
-            if (!list.length) { box.innerHTML = '<div class="img-style-empty">還沒有預設包</div>'; return; }
+            if (!list.length) { box.innerHTML = '<div class="img-style-empty">尚無預設包</div>'; return; }
             box.innerHTML = list.map(s => {
                 const used = _styleUsedBy(s.id);
                 return '<div class="img-style-item">'
                     + '<div class="img-style-thumb" data-ref="' + _ie(s.ref || '') + '">' + (s.ref ? '' : '<i class="fa-solid fa-palette"></i>') + '</div>'
                     + '<div class="img-style-main"><div class="img-style-name">' + _ie(s.name) + '</div>'
-                    + '<div class="img-style-use">' + (used.length ? '用在：' + _ie(used.join('、')) : '這個預設包目前還沒有地方會用到。') + '</div></div>'
+                    + '<div class="img-style-use">' + (used.length ? '適用項目：' + _ie(used.join('、')) : '尚未套用至任何用途。') + '</div></div>'
                     + '<button class="set-btn img-style-btn" type="button" onclick="window._imgStyle.edit(' + _ie(JSON.stringify(String(s.id))) + ')" aria-label="修改"><i class="fa-solid fa-pen"></i></button>'
                     + '<button class="set-btn img-style-btn is-del" type="button" onclick="window._imgStyle.del(\'' + _ie(s.id) + '\')" aria-label="刪除"><i class="fa-solid fa-trash"></i></button>'
                     + '</div>';
@@ -2707,11 +2726,11 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             }
             _lsSet(CAPI_MERGE_KEY, String(Date.now()), '底詞包併進畫風');
             if (!added && !moved.length && !lost.length) return;
-            let msg = '「自訂接口」那頁的底詞包和底詞格，併進「我的畫風」了，現在只有一份清單。';
-            if (added) msg += '\n\n多了 ' + added + ' 包畫風（從底詞包和底詞格轉過來的）。';
-            if (moved.length) msg += '\n\n這幾個地方改用「自訂接口原本的底詞」那包，底詞格那段字照樣會帶上（以前接在提示詞後面，現在放在最前面）：\n' + moved.map(x => '・' + x).join('\n');
-            if (lost.length) msg += '\n\n這幾個地方本來就選了別的畫風，以前會再多接一段底詞格的字，現在只剩它選的那包：\n' + lost.map(x => '・' + x).join('\n')
-                + '\n要的話，到「自訂接口」那頁改那包畫風，把字加進去。';
+            let msg = '自訂接口的底詞及底詞包已整合至「預設包」。';
+            if (added) msg += '\n\n已新增 ' + added + ' 組預設包。';
+            if (moved.length) msg += '\n\n以下用途已改用「自訂接口原本的底詞」。原有底詞會移至提示詞開頭。\n' + moved.map(x => '・' + x).join('\n');
+            if (lost.length) msg += '\n\n以下用途僅套用所選的預設包，不再附加原有底詞。\n' + lost.map(x => '・' + x).join('\n')
+                + '\n如需保留原有底詞，請在「自訂接口」中編輯對應的預設包。';
             const A = (window.parent || window).AUI || window.AUI;
             if (A && A.alert) A.alert(msg); else console.warn('[圖片設置] ' + msg);
             try { _renderImgUses(); _renderImgStyles(); } catch (e) {}
@@ -2753,10 +2772,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (!lines.length && !gone.length) return;
             const A = (window.parent || window).AUI || window.AUI;
             let msg = '';
-            if (gone.length) msg += 'Pollinations 拿掉了。下面這幾個地方原本走它，現在是「還沒選」，要在這頁重選一個接口，不然不會出圖：\n\n' + gone.join('\n');
-            if (lines.length) msg += (msg ? '\n\n' : '') + '畫風現在只給自訂接口用。NAI、ComfyUI 的長相寫在它們自己的預設包裡，下面這幾個地方原本多疊的那層詞，從現在起不再加上去：\n\n'
+            if (gone.length) msg += '已停止支援 Pollinations。請為以下用途重新指定接口，以繼續生成圖片。\n\n' + gone.join('\n');
+            if (lines.length) msg += (msg ? '\n\n' : '') + 'NAI 和 ComfyUI 改用各自的預設包。以下用途不再附加自訂接口的畫風提示詞。\n\n'
                 + lines.join('\n')
-                + '\n\n要留的話，把那段詞貼進那個預設包的底詞。';
+                + '\n\n如需保留原有畫風，請將提示詞加入對應預設包的底詞。';
             if (A && A.alert) A.alert(msg); else console.warn('[圖片設置] ' + msg);
         }
         // 哪些地方用這包（選了自訂接口的列＋房間；房間自己存在 aurelia_room_route）
@@ -2764,7 +2783,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const M = _IM(); if (!M) return [];
             const routes = M.getRoutes();
             const out = M.USES.filter(u => (routes[u.id] || {}).style === id && M.serviceForUse(u.id) === 'custom_api').map(u => u.name);
-            try { const sh = M.sfwConnHit && M.sfwConnHit(); if (sh && sh.provider === 'custom_api' && (routes.scene || {}).sfwStyle === id) out.push('插圖（普通畫面）'); } catch (e) {}
+            try { const sh = M.sfwConnHit && M.sfwConnHit(); if (sh && sh.provider === 'custom_api' && (routes.scene || {}).sfwStyle === id) out.push('插圖（一般場景）'); } catch (e) {}
             try { const G = (window.parent || window).OS_ROOM_GEN || window.OS_ROOM_GEN; if (G && G.getRoute && G.getRoute().mode !== 'comfy' && G.getRoute().style === id) out.push('房間'); } catch (e) {}
             return out;
         }
@@ -2777,17 +2796,17 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 wrap.className = 'avl-modal img-style-modal';
                 wrap.innerHTML = '<div class="avl-card">'
                     + '<div class="avl-title"><i class="fa-solid fa-palette"></i> ' + (style ? '修改預設包' : '新增預設包') + '</div>'
-                    + '<div class="set-label">名字</div><input class="avl-name-input img-style-f-name" value="' + _ie(s.name) + '">'
+                    + '<div class="set-label">名稱</div><input class="avl-name-input img-style-f-name" value="' + _ie(s.name) + '">'
                     + '<div class="set-label">底詞</div><textarea class="avl-prompt img-style-f-pos" rows="4">' + _ie(s.pos) + '</textarea>'
                     + '<div class="set-label">負詞</div><textarea class="avl-prompt img-style-f-neg" rows="3">' + _ie(s.neg) + '</textarea>'
                     + '<div class="set-label">底圖' + _ihelp('ss_img_style_ref') + '</div>'
                     + '<div class="img-style-ref-row"><div class="img-style-thumb img-style-f-thumb"></div>'
-                    + '<button class="avl-btn img-style-f-pick" type="button"><i class="fa-solid fa-image"></i> 選一張</button>'
-                    + '<button class="avl-btn img-style-f-clear" type="button"><i class="fa-solid fa-xmark"></i> 拿掉</button>'
+                    + '<button class="avl-btn img-style-f-pick" type="button"><i class="fa-solid fa-image"></i> 選擇圖片</button>'
+                    + '<button class="avl-btn img-style-f-clear" type="button"><i class="fa-solid fa-xmark"></i> 移除</button>'
                     + '<input type="file" accept="image/*" class="img-style-f-file" hidden></div>'
                     + '<div class="avl-actions"><span></span><span class="img-style-f-btns">'
                     + '<button class="avl-btn img-style-f-cancel" type="button">取消</button> '
-                    + '<button class="avl-btn primary img-style-f-save" type="button">存好</button></span></div>'
+                    + '<button class="avl-btn primary img-style-f-save" type="button">儲存</button></span></div>'
                     + '</div>';
                 // 掛進設置窗（.asw-root）裡面：從浮動手機開的設置窗疊在 z-index 2147481900，掛 body 的 100001 會被蓋在底下、看起來按了沒反應。
                 //   在窗裡面一樣是 fixed inset:0；窗在手機框裡（asw-in-screen）就只蓋那一格。
@@ -2820,7 +2839,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (!v) return;
                 const id = 'st_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
                 let ref = '';
-                if (v.refFile && _dbw() && _dbw().saveImage) { try { ref = await _dbw().saveImage(STYLE_IMG_PREFIX + id, v.refFile); } catch (e) { AUI.toastr.warning('底圖存不進去：' + ((e && e.message) || e)); } }
+                if (v.refFile && _dbw() && _dbw().saveImage) { try { ref = await _dbw().saveImage(STYLE_IMG_PREFIX + id, v.refFile); } catch (e) { AUI.toastr.warning('無法儲存底圖：' + ((e && e.message) || e)); } }
                 if (!M.setStyles(M.getStyles().concat([{ id: id, name: v.name, pos: v.pos, neg: v.neg, ref: ref }]))) {
                     // 清單沒存成（已經跳過提示了）：剛存的底圖沒有人指著，順手拿掉
                     if (ref && _dbw() && _dbw().deleteCharImage) { try { await _dbw().deleteCharImage(ref); } catch (e) {} }
@@ -2836,7 +2855,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const v = await _openStyleEditor(cur);
                 if (!v) return;
                 let ref = cur.ref || '';
-                if (v.refFile && _dbw() && _dbw().saveImage) { try { ref = await _dbw().saveImage(STYLE_IMG_PREFIX + id, v.refFile); } catch (e) { AUI.toastr.warning('底圖存不進去：' + ((e && e.message) || e)); } }
+                if (v.refFile && _dbw() && _dbw().saveImage) { try { ref = await _dbw().saveImage(STYLE_IMG_PREFIX + id, v.refFile); } catch (e) { AUI.toastr.warning('無法儲存底圖：' + ((e && e.message) || e)); } }
                 else if (v.refCleared) { if (ref && _dbw() && _dbw().deleteCharImage) { try { await _dbw().deleteCharImage(ref); } catch (e) {} } ref = ''; }
                 M.setStyles(list.map(x => x.id === id ? { id: id, name: v.name, pos: v.pos, neg: v.neg, ref: ref } : x));
                 _renderImgStyles(); _renderImgUses(); _renderRoomBlock();
@@ -2848,7 +2867,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (!cur) return;
                 const routes = M.getRoutes();
                 const used = _styleUsedBy(id);
-                if (!(await AUI.confirm('刪掉預設包「' + cur.name + '」？' + (used.length ? '\n用它的地方（' + used.join('、') + '）會改成不加。' : ''), { danger: true }))) return;
+                if (!(await AUI.confirm('確定要刪除預設包「' + cur.name + '」？' + (used.length ? '\n已套用此預設包的項目（' + used.join('、') + '）將不再套用預設包。' : ''), { danger: true }))) return;
                 // 先把清單存掉：沒存成（已經跳過提示了）就什麼都別動，不然清單還指著一張已經刪掉的底圖
                 if (!M.setStyles(list.filter(x => x.id !== id))) return;
                 try { const G = (window.parent || window).OS_ROOM_GEN || window.OS_ROOM_GEN; if (G && G.getRoute && G.getRoute().style === id) G.setRoute({ style: '' }); } catch (e) {}
@@ -2882,7 +2901,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 + '<option value="capi1"' + (r.mode === 'capi1' ? ' selected' : '') + '>自訂接口・單次（家具不阻擋行走）</option>'
                 + '<option value="capi"' + (r.mode === 'capi' ? ' selected' : '') + '>自訂接口・兩次（偵測家具，家具會阻擋行走）</option>'
                 + '</select>'
-                + '<div data-room-for="comfy"' + hide('comfy') + '><div class="set-label">用哪組' + _ihelp('ss_1589') + '</div>'
+                + '<div data-room-for="comfy"' + hide('comfy') + '><div class="set-label">畫風預設包' + _ihelp('ss_1589') + '</div>'
                 + '<select class="set-select" id="img-room-comfy-style" onchange="((window.parent||window).OS_ROOM_GEN||window.OS_ROOM_GEN||{}).setStyleName && ((window.parent||window).OS_ROOM_GEN||window.OS_ROOM_GEN).setStyleName(this.value)">' + packOpts + '</select></div>'
                 + '<div data-room-for="capi1 capi"' + hide('capi1 capi') + '><div class="set-label">房間繪製</div>'
                 + '<select class="set-select" id="img-room-node" onchange="window._saveRoomRoute && window._saveRoomRoute()">' + opts(r.roomNode) + '</select></div>'
@@ -3142,7 +3161,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         // Fetch Logic (Primary)
         btnFetch.onclick = async () => {
             ((btnFetch.querySelector('i')) || btnFetch).style.animation = "spin 1s linear infinite";   // 只轉圖示，鈕上的字不轉
-            status.innerText = "正在獲取模型列表...";
+            status.innerText = "正在取得模型清單…";
             
             try {
                 if (elSystemApi.checked) {
@@ -3162,10 +3181,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 else {
                     const url = elUrl.value.trim();
                     const key = elKey.value.trim();
-                    if (!url) throw new Error("請輸入 API 地址");
+                    if (!url) throw new Error("請輸入 API 網址");
                     const _fmt = (container.querySelector('#os-api-format') || {}).value || 'openai';
                     const r = await _pullModels(elModel, url, key, _fmt);
-                    status.innerText = r.st ? ST_NOTE(r.n) : `成功獲取 ${r.n} 個模型`;
+                    status.innerText = r.st ? ST_NOTE(r.n) : `已取得 ${r.n} 個模型`;
                 }
             } catch (e) {
                 console.error(e);
@@ -3179,7 +3198,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         // Fetch Logic (Secondary)
         secFetch.onclick = async () => {
             ((secFetch.querySelector('i')) || secFetch).style.animation = "spin 1s linear infinite";   // 只轉圖示，鈕上的字不轉
-            status.innerText = "正在獲取副模型列表...";
+            status.innerText = "正在取得副模型清單…";
             
             try {
                 if (secSystemApi.checked) {
@@ -3202,10 +3221,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     const url = isSync ? elUrl.value.trim() : secUrl.value.trim();  
                     const key = isSync ? elKey.value.trim() : secKey.value.trim();  
                     
-                    if (!url) throw new Error("請輸入副模型 API 地址");
+                    if (!url) throw new Error("請輸入副模型 API 網址");
                     const _fmt = isSync ? ((container.querySelector('#os-api-format') || {}).value || 'openai') : ((container.querySelector('#sec-api-format') || {}).value || 'openai');
                     const r = await _pullModels(secModel, url, key, _fmt);
-                    status.innerText = r.st ? '副模型：' + ST_NOTE(r.n) : `副模型列表更新成功 (${r.n})`;
+                    status.innerText = r.st ? '副模型：' + ST_NOTE(r.n) : `副模型清單更新成功 (${r.n})`;
                 }
 
             } catch (e) {
@@ -3225,7 +3244,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (!group || !row[2] || !row[3]) return;
                 const wrap = document.createElement('div');
                 wrap.className = 'api-site-row';
-                wrap.innerHTML = '<div class="set-label">常用的站' + ((window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_api_site') : '') + '</div>'
+                wrap.innerHTML = '<div class="set-label">常用服務商' + ((window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_api_site') : '') + '</div>'
                     + '<select class="set-select api-site" id="' + row[0] + '-api-site">' + _apiSiteOptions('自訂') + '</select>';
                 group.insertBefore(wrap, group.firstChild);
                 _wireApiSite(wrap.querySelector('select'), row[2], row[3]);
@@ -3242,7 +3261,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (!now) return;
                 const mt = row[1], t = row[2], tp = row[3], fp = row[4], pp = row[5], cot = row[6];
                 const paint = function () {
-                    const parts = ['字數上限 ' + ((mt && String(mt.value).trim()) || '—'), '溫度 ' + f(t && t.value)];
+                    const parts = ['輸出上限 ' + ((mt && String(mt.value).trim()) || '—'), '溫度 ' + f(t && t.value)];
                     if (tp && f(tp.value) !== '1.0') parts.push('Top P ' + f(tp.value));
                     if (fp && f(fp.value) !== '0.0') parts.push('Frequency ' + f(fp.value));
                     if (pp && f(pp.value) !== '0.0') parts.push('Presence ' + f(pp.value));
@@ -3459,10 +3478,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
 
                 // VN 設置由外部模組統一存入 vn_cfg_v4
                 if (window.VN_SETTINGS_PANEL) window.VN_SETTINGS_PANEL.save(container);
-                if (!_saveOk) { status.innerText = '有幾項沒存下來（本機空間滿了）'; return; }
-                btnSave.innerText = "已保存 ✓";
+                if (!_saveOk) { status.innerText = '本機空間不足，部分設定未能儲存。'; return; }
+                btnSave.innerText = "已儲存 ✓";
                 status.innerText = "設置已生效";
-                setTimeout(() => { btnSave.innerText = "保存所有設定"; }, 2000);
+                setTimeout(() => { btnSave.innerText = "儲存所有設定"; }, 2000);
             } catch (e) {
                 console.error("保存失敗:", e);
                 status.innerText = `保存失敗: ${e.message}`; 
@@ -3477,7 +3496,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const msg = String((e && e.message) || '') + ' ' + String(raw || '');
             // 連不上：瀏覽器只給 Failed to fetch／Load failed，分不出是網址錯、站不讓網頁連、還是站那邊出錯沒帶該有的標頭（實際踩過最後這種）
             if (/Failed to fetch|Load failed|NetworkError|Network request failed|fetch failed/i.test(msg)) {
-                return '連不到這個網址。常見原因：網址打錯、這個站不讓網頁直接連、站那邊剛好出錯、或現在沒網路。';
+                return '無法連線。請檢查接口網址、網路及服務狀態，並確認服務允許瀏覽器直接連線。';
             }
             let st = (e && e.status) || 0;
             if (!st) { const m = msg.match(/\b(?:HTTP|status(?: code)?)[ :]*([1-5]\d\d)\b/i); if (m) st = parseInt(m[1], 10); }
@@ -3488,11 +3507,11 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 else if (/not found/i.test(msg)) st = 404;
                 else if (/bad request/i.test(msg)) st = 400;
             }
-            if (st === 401 || st === 403) return '金鑰不對或過期，或這把金鑰沒有額度、沒有開這個模型。';
-            if (st === 404) return '網址後面那段不對，或這個站沒有這個模型名。';
-            if (st === 400) return '站方退回了這次請求：' + String((e && e.siteMsg) || raw || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-            if (st === 429) return '太頻繁，或額度用完了。';
-            if (st >= 500 && st < 600) return '站那邊出錯了，等一下再試。';
+            if (st === 401 || st === 403) return '請確認金鑰有效、額度充足，且具備所選模型的使用權限。';
+            if (st === 404) return '找不到指定資源，請檢查接口路徑及模型名稱。';
+            if (st === 400) return '服務拒絕此請求：' + String((e && e.siteMsg) || raw || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+            if (st === 429) return '請求過於頻繁或額度不足。';
+            if (st >= 500 && st < 600) return '服務暫時無法使用，請稍後再試。';
             return '';
         }
         function _apiTestShow(resultEl, kind, plain, raw) {
@@ -3542,31 +3561,31 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const lines = [];
             let bad = false;
             if (typeof inTok !== 'number') {
-                lines.push('偷塞前置內容：看不出來（這個站沒回報字數）');
+                lines.push('前置內容檢測：服務未回報輸入用量，無法判斷。');
             } else if (inTok > PROBE_SELF + 60) {
                 const extra = inTok - PROBE_SELF;
-                lines.push('偷塞前置內容：有。你只送了一句話，站卻算你送了 ' + inTok + ' token，多出約 ' + extra + ' token（大約 ' + Math.round(extra * 1.2) + ' 個中文字）在你的話前面。');
+                lines.push('前置內容檢測：可能含有額外內容。服務回報輸入 ' + inTok + ' token，較預估多出約 ' + extra + ' token（大約 ' + Math.round(extra * 1.2) + ' 個中文字）。');
                 bad = true;
             } else {
-                lines.push('偷塞前置內容：看起來沒有（站算你送了 ' + inTok + ' token，跟這句話本身差不多）');
+                lines.push('前置內容檢測：未發現明顯異常（回報輸入 ' + inTok + ' token，接近預估用量）');
             }
             const want = String(modelVal || '').trim();
             // 中轉站的模型名常加自己的標記：「[按次]gemini-…」「【限時】…」「…(free)」、「models/…」，比之前先剝掉，互相包含就算同一個
             const norm = (x) => x.toLowerCase().replace(/\[[^\]]*\]|【[^】]*】|\([^)]*\)|（[^）]*）/g, '').replace(/^.*\//, '').trim();
-            if (!said) lines.push('站說自己是：沒講（回覆裡沒有模型名）');
+            if (!said) lines.push('服務未回報模型名稱');
             else if (want && norm(want) && norm(said).indexOf(norm(want)) < 0 && norm(want).indexOf(norm(said)) < 0) {
-                lines.push('站說自己是：' + said + '（你選的是 ' + want + '，不一樣）');
+                lines.push('回報模型：' + said + '（目前選擇 ' + want + '，名稱不符）');
                 bad = true;
-            } else lines.push('站說自己是：' + said);
-            if (typeof thinkTok === 'number' && thinkTok > 0) lines.push('有先想再答：想了 ' + thinkTok + ' token');
+            } else lines.push('回報模型：' + said);
+            if (typeof thinkTok === 'number' && thinkTok > 0) lines.push('推理用量： ' + thinkTok + ' token');
             if (au) { lines.push(au.line); if (au.bad) bad = true; }
             const unsure = !bad && !!(au && au.unsure);
             let trap = '';
             try { trap = (window.parent || window).OS_API?.relayTrapCheck?.(replyText, {}) || ''; } catch (_) {}
-            if (trap) { lines.push('回覆像假接口：' + (trap === 'say' ? '出現研究者的聲明' : '整段在重複')); bad = true; }
-            if (!(au && au.pending)) lines.push(bad ? '\n→ 這個站有問題，別用它傳私人內容。'
-                : unsure ? '\n→ 沒抓到明顯的問題，但聽聲音那關驗不出來。字數和模型名是站自己報的，只能參考。'
-                : '\n→ 沒抓到明顯的問題。字數和模型名是站自己報的，只能參考。');
+            if (trap) { lines.push('回覆內容異常：' + (trap === 'say' ? '出現研究者的聲明' : '內容重複')); bad = true; }
+            if (!(au && au.pending)) lines.push(bad ? '\n→ 檢測發現異常。確認原因前，建議避免傳送私人資料。'
+                : unsure ? '\n→ 未發現明顯異常，但無法確認音訊辨識結果。用量與模型名稱由服務商回報，僅供參考。'
+                : '\n→ 未發現明顯異常。用量與模型名稱由服務商回報，僅供參考。');
             return { kind: bad ? 'fail' : (unsure ? 'fix' : 'ok'), plain: lines.join('\n'), raw: '它照抄出來的前置內容：\n' + (replyText || '（空的）') };
         }
 
@@ -3643,45 +3662,45 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     }
                 }
             } catch (e) {
-                return ac.signal.aborted ? { st: 'timeout', why: '等了 90 秒站都沒回' } : { st: 'fail', why: '送不出去：' + ((e && e.message) || e) };
+                return ac.signal.aborted ? { st: 'timeout', why: '請求逾時（90 秒）' } : { st: 'fail', why: '請求失敗：' + ((e && e.message) || e) };
             } finally { clearTimeout(tm); }
             if (!res.ok) return { st: 'reject', code: res.status, why: res.status + '：' + String(_apiSiteMsg(data, text) || '').slice(0, 100) };
             if (typeof text !== 'string') text = JSON.stringify(text);
             if (!text.trim()) {
-                const FIN = { length: '想太久把字數用光', MAX_TOKENS: '想太久把字數用光', content_filter: '被安全過濾擋掉', SAFETY: '被安全過濾擋掉', PROHIBITED_CONTENT: '被安全過濾擋掉', OTHER: '站那邊沒說原因', stop: '它說答完了但沒有字', STOP: '它說答完了但沒有字' };
-                return { st: 'empty', why: '回了空白：' + (FIN[fin] || (fin ? '結束原因 ' + fin : '沒說原因')) + (thinkN ? '，想了 ' + thinkN + ' token' : '') };
+                const FIN = { length: '已達輸出上限', MAX_TOKENS: '已達輸出上限', content_filter: '內容受到安全過濾', SAFETY: '內容受到安全過濾', PROHIBITED_CONTENT: '內容受到安全過濾', OTHER: '服務未提供原因', stop: '請求已結束但無文字內容', STOP: '請求已結束但無文字內容' };
+                return { st: 'empty', why: '回覆為空：' + (FIN[fin] || (fin ? '結束原因 ' + fin : '未提供原因')) + (thinkN ? '，推理用量 ' + thinkN + ' token' : '') };
             }
             return { st: 'ok', text: text };
         }
         // 回 { line, bad, unsure }：bad＝標紅；unsure＝這關驗不出來（不標紅，但結論改講「有一關驗不出來」）
         async function _probeAudio(cfg, modelVal, okTarget) {
             const isGem = /gemini/i.test(String(modelVal || ''));
-            if (cfg.apiFormat === 'anthropic') return { line: '聽聲音：跳過（Claude 本來就不吃聲音）', bad: false };
+            if (cfg.apiFormat === 'anthropic') return { line: '音訊辨識：已略過 Claude 格式的音訊檢測', bad: false };
             let clip;
-            try { clip = await _probeAudioClip(); } catch (e) { return { line: '聽聲音：沒驗到（音檔載不下來：' + ((e && e.message) || e) + '）', bad: false, unsure: true }; }
+            try { clip = await _probeAudioClip(); } catch (e) { return { line: '音訊辨識：無法載入測試音檔（' + ((e && e.message) || e) + '）', bad: false, unsure: true }; }
             const heard = (r) => r.st === 'ok' && _digitsOf(r.text).indexOf(clip.code) >= 0;
-            const tell = (r) => r.st === 'ok' ? '它回「' + r.text.replace(/\s+/g, ' ').trim().slice(0, 50) + '」' : r.why;
+            const tell = (r) => r.st === 'ok' ? '模型回覆「' + r.text.replace(/\s+/g, ' ').trim().slice(0, 50) + '」' : r.why;
             const fmt1 = cfg.apiFormat === 'gemini' ? 'gemini' : 'openai';
             const r1 = await _sendAudio(fmt1, cfg, modelVal, okTarget, clip);
-            if (heard(r1)) return { line: '聽聲音：聽得見（念的是 ' + clip.code + '，它答對了）', bad: false };
+            if (heard(r1)) return { line: '音訊辨識：通過（測試數字 ' + clip.code + '，辨識正確）', bad: false };
 
             if (fmt1 === 'openai') {
-                if (!isGem) return { line: '聽聲音：聽不到（念的是 ' + clip.code + '，' + tell(r1) + '）。你選的不是 Gemini，這關不算數。', bad: false };
+                if (!isGem) return { line: '音訊辨識：未通過（測試數字 ' + clip.code + '，' + tell(r1) + '）。非 Gemini 模型不列入此項判定。', bad: false };
                 // OpenAI 格式要靠中轉站把聲音翻成 Gemini 的格式，很多站只翻文字和圖、聲音丟掉 → 聽不到不代表是假的。
                 //   同一個網址再走 Gemini 原生的路試一次（很多站兩種入口都開，只是沒寫出來）
                 const r2 = await _sendAudio('gemini', cfg, modelVal, okTarget, clip);
-                const first = '用 OpenAI 格式聽不到（念的是 ' + clip.code + '，' + tell(r1) + '）';
-                if (heard(r2)) return { line: '聽聲音：' + first + '，但換 Gemini 原生的路就聽得見、答對了。是站把 OpenAI 格式的聲音弄丟，背後是會聽的模型。這個站也有 Gemini 原生入口：通道的請求格式改成「Gemini 原生」，看圖、聽聲音都比較完整。', bad: false };
-                if (r2.st === 'ok') return { line: '聽聲音：' + first + '；換 Gemini 原生的路也聽不出來（' + tell(r2) + '）。真的 Gemini 聽得出來，這個不像 Gemini。', bad: true };
-                if (r2.st === 'reject' && (r2.code === 404 || r2.code === 405)) return { line: '聽聲音：' + first + '。這個站沒有 Gemini 原生入口可以再驗：可能是站把聲音弄丟，也可能不是 Gemini，這關驗不出來。', bad: false, unsure: true };
-                return { line: '聽聲音：' + first + '；換 Gemini 原生的路也沒驗成（' + tell(r2) + '），這關驗不出來。', bad: false, unsure: true };
+                const first = 'OpenAI 格式未通過（測試數字 ' + clip.code + '，' + tell(r1) + '）';
+                if (heard(r2)) return { line: '音訊辨識：' + first + '。改用 Gemini 原生格式後辨識正確，建議調整通道的請求格式。', bad: false };
+                if (r2.st === 'ok') return { line: '音訊辨識：' + first + '。Gemini 原生格式也未通過（' + tell(r2) + '）。結果與預期不符，請確認模型及接口設定。', bad: true };
+                if (r2.st === 'reject' && (r2.code === 404 || r2.code === 405)) return { line: '音訊辨識：' + first + '。無法透過 Gemini 原生接口再次驗證。', bad: false, unsure: true };
+                return { line: '音訊辨識：' + first + '。Gemini 原生格式測試失敗（' + tell(r2) + '），無法判定。', bad: false, unsure: true };
             }
             // Gemini 原生格式：聲音直接送到 Google，聽不出來就是真的有問題；空白、逾時、送不出去＝不算數
-            if (r1.st === 'ok') return { line: '聽聲音：聽不出來（念的是 ' + clip.code + '，' + tell(r1) + '）' + (isGem ? '。真的 Gemini 聽得出來，這個不像 Gemini。' : ''), bad: isGem };
+            if (r1.st === 'ok') return { line: '音訊辨識：未通過（測試數字 ' + clip.code + '，' + tell(r1) + '）' + (isGem ? '。結果與預期不符，請確認模型及接口設定。' : ''), bad: isGem };
             if (r1.st === 'reject') return isGem
-                ? { line: '聽聲音：這個站不收聲音（' + r1.why + '）。真的 Gemini 收得下，可能是假的，也可能只是站不支援聲音。', bad: true }
-                : { line: '聽聲音：這個站不收聲音（' + r1.why + '）。你選的不是 Gemini，這關不算數。', bad: false };
-            return { line: '聽聲音：' + r1.why + '，這關不算數，可以再按一次', bad: false, unsure: true };
+                ? { line: '音訊辨識：接口未接受音訊（' + r1.why + '）。請確認接口是否支援音訊輸入。', bad: true }
+                : { line: '音訊辨識：接口未接受音訊（' + r1.why + '）。非 Gemini 模型不列入此項判定。', bad: false };
+            return { line: '音訊辨識：' + r1.why + '。無法判定，請重新測試。', bad: false, unsure: true };
         }
 
         async function runApiTest(cfg, modelVal, resultEl, probe) {
@@ -3699,7 +3718,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const doc = win.document;
 
                 if (cfg.useSystemApi && probe) {
-                    throw Object.assign(new Error('使用酒館連線時看不到站回報的字數'), { plain: '使用酒館連線時，回覆被酒館整理過，看不到站回報的字數和模型名。要驗的話，先把上面「使用酒館連線」關掉，直接填這個站的網址和金鑰再按一次（不用先保存）。' });
+                    throw Object.assign(new Error('使用酒館連線時無法取得接口回報的用量'), { plain: '酒館連線無法提供接口回報的用量及模型名稱。如需檢測，請先關閉「使用酒館連線」，輸入接口網址與金鑰後重新測試，無需先儲存設定。' });
                 }
                 if (cfg.useSystemApi) {
                     const context = win.SillyTavern?.getContext?.();
@@ -3827,20 +3846,20 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 }
 
                 if (probe) {
-                    const first = _probeReport(rawData, rawFmt, modelVal, replyText, { line: '聽聲音：驗證中...', bad: false, pending: true });
+                    const first = _probeReport(rawData, rawFmt, modelVal, replyText, { line: '正在檢測音訊辨識…', bad: false, pending: true });
                     _apiTestShow(resultEl, 'busy', first.plain, first.raw);
                     const au = await _probeAudio(cfg, modelVal, okTarget);
                     const rep = _probeReport(rawData, rawFmt, modelVal, replyText, au);
                     _apiTestShow(resultEl, rep.kind, rep.plain, rep.raw);
-                    status.innerText = rep.kind === 'ok' ? '接口驗完：沒抓到問題' : '接口驗完：有問題';
+                    status.innerText = rep.kind === 'ok' ? '檢測完成，未發現明顯異常' : '檢測完成，發現異常';
                     return;
                 }
 
                 if (fixedUrl) {
                     // 網址格改成通的那個給她看，但不偷偷存：要她自己按「保存所有設定」
                     if (cfg.urlEl) cfg.urlEl.value = fixedUrl;
-                    _apiTestShow(resultEl, 'fix', '連上了，但網址要改成：' + fixedUrl + '。上面的網址格已經幫你改好，記得按最下面的「保存所有設定」。', '回應: ' + replyText);
-                    status.innerText = 'API 連線成功（網址改了，還沒保存）';
+                    _apiTestShow(resultEl, 'fix', '連線成功，建議使用以下網址：' + fixedUrl + '。已更新網址欄位，請按「儲存所有設定」保留變更。', '回應: ' + replyText);
+                    status.innerText = 'API 連線成功（網址已更新，尚未儲存）';
                 } else {
                     _apiTestShow(resultEl, 'ok', '', '回應: ' + replyText);
                     status.innerText = 'API 連線成功';
@@ -4037,7 +4056,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 };
             },
             async exportPack() {
-                if (!naiPresets.length) { AUI.alert('還沒有預設可以匯出。'); return; }
+                if (!naiPresets.length) { AUI.alert('尚無可匯出的預設包。'); return; }
                 const OSDB = (window.parent || window).OS_DB;
                 const out = [];
                 for (const p of naiPresets) {
@@ -4071,16 +4090,16 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     try {
                         const j = JSON.parse(String(reader.result));
                         const arr = Array.isArray(j) ? j : (Array.isArray(j.presets) ? j.presets : null);
-                        if (!arr || !arr.length) { AUI.alert('這個檔案裡找不到 NAI 預設，確認拿到的是 NAI 預設包檔（.json）。'); return; }
+                        if (!arr || !arr.length) { AUI.alert('找不到 NAI 預設，請確認選取的是 NAI 預設包檔案（.json）。'); return; }
                         const clean = arr.filter(p => p && String(p.name || '').trim());
-                        if (!clean.length) { AUI.alert('檔案裡的預設都沒有名稱，讀不進來。'); return; }
+                        if (!clean.length) { AUI.alert('預設缺少名稱，無法匯入。'); return; }
                         self._pendingImport = clean;
                         if (!naiPresets.length) { self._applyImport('append'); return; }   // 牆空→直接加、不問
                         const msg = container.querySelector('#img-nai-import-msg');
                         if (msg) msg.textContent = '讀到 ' + clean.length + ' 個預設。要怎麼放進現有的 ' + naiPresets.length + ' 個裡？';
                         const box = container.querySelector('#img-nai-import-choice');
                         if (box) box.style.display = 'block';
-                    } catch (e) { AUI.alert('這個檔案讀不出來，確認是 NAI 預設包檔（.json）。'); }
+                    } catch (e) { AUI.alert('無法讀取檔案，請確認選取的是 NAI 預設包檔案（.json）。'); }
                 };
                 reader.readAsText(file);
             },
@@ -4130,17 +4149,17 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 this._pendingImport = null;
                 refreshNaiPresetDropdown();
                 self.renderGrid();
-                AUI.alert('匯入完成：新增 ' + added + ' 個' + (updated ? ('、覆蓋更新 ' + updated + ' 個') : '') + '。\n記得按底部「保存」才會存住。');
+                AUI.alert('匯入完成：新增 ' + added + ' 個' + (updated ? ('、覆蓋更新 ' + updated + ' 個') : '') + '。\n請按「儲存所有設定」以保留變更。');
             },
             async clearAll() {
                 if (!naiPresets.length) { AUI.alert('目前沒有 NAI 預設可以清空。'); return; }
-                if (!await AUI.confirm('確定清空全部 ' + naiPresets.length + ' 個 NAI 預設？\n（要按底部「保存」後才真的生效）')) return;
+                if (!await AUI.confirm('確定清空全部 ' + naiPresets.length + ' 個 NAI 預設？\n（按「儲存所有設定」後生效）')) return;
                 for (const p of naiPresets) { if (p.thumbId) _naiDelQ.thumbs.push(p.thumbId); }
                 naiPresets.length = 0;
                 refreshNaiPresetDropdown();
                 this.renderGrid();
                 const st = container.querySelector('#img-nai-pack-status');
-                if (st) st.textContent = '已清空（記得按底部「保存」才會存住）';
+                if (st) st.textContent = '已清空（請按「儲存所有設定」以保留變更）';
             },
 
             // ── 拖圖預設包（卡片牆 + 縮圖預覽）──
@@ -4209,13 +4228,13 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 }
                 refreshNaiPresetDropdown();
                 this.renderGrid();
-                if (statusEl) statusEl.textContent = `成功加入 ${ok} 個${fail ? `（${fail} 張讀不到資訊：截圖 / JPG / 被平台洗過）` : ''} · 記得按底部「保存」`;
+                if (statusEl) statusEl.textContent = `成功加入 ${ok} 個${fail ? `（${fail} 張無法讀取參數，請使用未經轉存的原圖）` : ''} · 請按「儲存所有設定」`;
             },
             async renderGrid() {
                 const grid = container.querySelector('#img-nai-pack-grid');
                 if (!grid) return;
                 if (!naiPresets.length) {
-                    grid.innerHTML = '<div class="nai-pack-empty">還沒有預設。把下載的 NAI 圖拖進上面區塊，就會自動變成帶預覽圖的預設。</div>';
+                    grid.innerHTML = '<div class="nai-pack-empty">尚無預設包。將 NAI 原圖拖曳至上方區域，即可建立含預覽圖的預設包。</div>';
                     return;
                 }
                 grid.innerHTML = naiPresets.map((p, i) => {
@@ -4258,7 +4277,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (p.ucPreset != null) set('#img-nai-uc-preset', p.ucPreset);
                 this.close();
                 const W = window.parent || window;
-                if (AUI.toastr) AUI.toastr.success(`已套用「${p.name || ''}」，記得按底部「保存」`);
+                if (AUI.toastr) AUI.toastr.success(`已套用「${p.name || ''}」，請按「儲存所有設定」`);
             },
             async renameIdx(i) {
                 const p = naiPresets[i]; if (!p) return;
@@ -4348,7 +4367,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     if (!got) fail++;
                 }
                 this.renderList();
-                if (statusEl) statusEl.textContent = `新增 ${ok} 個${upd ? `、更新 ${upd} 個` : ''}${fail ? `（${fail} 個檔讀不懂：要 NovelAI 匯出的 .naiv4vibe）` : ''} · 記得按底部「保存」`;
+                if (statusEl) statusEl.textContent = `新增 ${ok} 個${upd ? `、更新 ${upd} 個` : ''}${fail ? `（${fail} 個檔案無法讀取，請使用 NovelAI 匯出的 .naiv4vibe 檔案）` : ''} · 請按「儲存所有設定」`;
             },
             async renderList() {
                 const listEl = container.querySelector('#img-nai-vibe-list');
@@ -4356,7 +4375,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 if (!naiVibes.length) { listEl.innerHTML = ''; return; }
                 listEl.innerHTML = naiVibes.map((v, i) => `
                     <div class="nai-vibe-row${v.on === false ? ' is-off' : ''}">
-                        <label class="nai-vibe-on" title="這顆要不要用"><input type="checkbox" ${v.on === false ? '' : 'checked'} onchange="window._naiVibe.toggle(${i}, this.checked)"></label>
+                        <label class="nai-vibe-on" title="啟用此氛圍轉印檔"><input type="checkbox" ${v.on === false ? '' : 'checked'} onchange="window._naiVibe.toggle(${i}, this.checked)"></label>
                         <div class="nai-vibe-thumb"><img data-vibe-thumb="${naiEscAttr(v.id)}" alt=""></div>
                         <div class="nai-vibe-main">
                             <div class="nai-vibe-name" title="${naiEscAttr(v.name)}">${naiEscAttr(v.name)}</div>
@@ -4479,7 +4498,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 view.style.display = view.id === 'gview-' + gen ? '' : 'none';
             });
             container.querySelector('.set-content').scrollTop = 0;
-            if (tab === 'img' && container.querySelector('.img-srctab.active[data-imgtab=style]')) _imgStyleSplitNotice();
+            if (tab === 'img') {
+                _revealImgTab();
+                if (imgTab === 'style') _imgStyleSplitNotice();
+            }
         };
     }
 

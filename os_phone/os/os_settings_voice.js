@@ -69,10 +69,10 @@
     // 卡片原本綁的聲音不在清單裡（還沒抓、或官方音色庫的）也要列出來，不然一打開就被換掉
     function voiceOptionsHtml(src, id, name, eng) {
         const cur = src && id ? `${src}:${id}` : '';
-        let html = `<option value="" ${cur ? '' : 'selected'}>選一個聲音</option>`;
+        let html = `<option value="" ${cur ? '' : 'selected'}>選擇音色</option>`;
         const el = elVoices();
         html += '<optgroup label="ElevenLabs">';
-        if (!el.length) html += '<option value="" disabled>請先在「ElevenLabs」頁讀取聲音</option>';
+        if (!el.length) html += '<option value="" disabled>請先在「ElevenLabs」頁讀取音色</option>';
         let hit = false;
         el.forEach(v => {
             const val = `elevenlabs:${v.id}`;
@@ -119,7 +119,7 @@
     }
     function voiceSummary(card) {
         const v = cardVoice(card);
-        if (!v.voiceId) return '還沒選聲音';
+        if (!v.voiceId) return '尚未選擇音色';
         if (v.src === 'local') return '本機 · ' + (v.voiceName || v.voiceId);
         const lang = card.querySelector('.vcast-lang')?.value || 'any';
         return (SRC_NAME[v.src] || 'Minimax') + ' · ' + (v.voiceName || v.voiceId) + (lang !== 'any' ? ' · ' + LANG_NAMES[lang] : '');
@@ -145,12 +145,12 @@
                 <i class="fa-solid fa-caret-right vcast-card-caret"></i>
                 <span class="vcast-card-name"></span>
                 <span class="vcast-card-voice"></span>
-                <span class="vcast-card-del" title="從名單拿掉"><i class="fa-solid fa-trash-can"></i></span>
+                <span class="vcast-card-del" title="從名單移除"><i class="fa-solid fa-trash-can"></i></span>
             </div>
             <div class="vcast-card-body">
                 <div class="set-label vcast-sub">角色名稱</div>
                 <input class="set-input vcast-label" type="text" value="${esc(entry.label)}">
-                <div class="set-label vcast-sub">聲音</div>
+                <div class="set-label vcast-sub">音色</div>
                 <select class="set-select vcast-voice">${voiceOptionsHtml(entry.src, entry.voiceId, entry.voiceName, card.dataset.eng)}</select>
                 <input class="set-input vcast-mmid vcast-off" type="text" placeholder="Minimax 音色 ID">
                 <div class="set-label vcast-sub vcast-lang-label">念哪種語言</div>
@@ -171,7 +171,7 @@
         (entry.aliases || []).forEach(a => chips.appendChild(aliasChip(a)));
 
         const paint = () => {
-            nameEl.textContent = label.value.trim() || '（還沒取名）';
+            nameEl.textContent = label.value.trim() || '（未命名）';
             voiceEl.textContent = voiceSummary(card);
             mmid.classList.toggle('vcast-off', sel.value !== CUSTOM_MM);
             // 本機聲音不分語言（一個角色在一個引擎只有一個本機音色）
@@ -211,12 +211,12 @@
     let _ctx = null;
     async function tryVoice(card) {
         const v = cardVoice(card);
-        if (!v.voiceId) { toast('先選一個聲音'); return; }
+        if (!v.voiceId) { toast('先選擇音色'); return; }
         if (v.src === 'local') {   // 本機：直接合成一句（免費，服務沒開就沒聲音）
             const T = TTS(), m = T && T.config && T.config.models && T.config.models[v.voiceId];
-            if (!m || typeof T._speakWithModel !== 'function') { toast('找不到這個本機音色', 'error'); return; }
+            if (!m || typeof T._speakWithModel !== 'function') { toast('找不到指定的本機音色', 'error'); return; }
             T._speakWithModel({ id: v.voiceId, ...m }, TRY_TEXT, '');
-            toast('試聽中…（本機語音服務沒開會沒聲音）');
+            toast('正在試聽…請確認本機語音服務已啟動。');
             return;
         }
         const tryText = TRY_BY_LANG[card.querySelector('.vcast-lang')?.value] || TRY_TEXT;
@@ -229,7 +229,7 @@
             else ok = MM() ? await MM().play(tryText, v.voiceId) : false;
         } catch (e) { ok = false; }
         btn.classList.remove('is-busy');
-        if (!ok) toast(v.src === 'elevenlabs' ? '念不出來：檢查 ElevenLabs 金鑰跟聲音' : '念不出來：檢查 Minimax 的 Group ID、金鑰跟音色 ID', 'error');
+        if (!ok) toast(v.src === 'elevenlabs' ? '語音生成失敗，請檢查 ElevenLabs 金鑰與音色' : '語音生成失敗，請檢查 Minimax 的 Group ID、金鑰與音色 ID', 'error');
     }
     // 試聽前把 Minimax、ElevenLabs 那兩頁現在填的值存進各自的設定（跟原本 Minimax 測試鈕一樣，不必先按保存）
     function stashCloudInputs() {
@@ -428,7 +428,7 @@
             const vs = mmVoices();
             if (!vs.length) { mmMine.innerHTML = '<div class="vcast-empty">尚未讀取</div>'; return; }
             vs.forEach(v => mmMine.appendChild(voiceRow(v.name, v.name !== v.id ? v.id : '', [
-                { icon: 'fa-user-plus', title: '加進名單', run: () => addCard({ src: 'minimax', voiceId: v.id, voiceName: v.name }) }
+                { icon: 'fa-user-plus', title: '加入名單', run: () => addCard({ src: 'minimax', voiceId: v.id, voiceName: v.name }) }
             ])));
         };
         paintMmMine();
@@ -451,12 +451,12 @@
                     return { id: v.voice_id, name: (v.voice_name || d || v.voice_id) };
                 };
                 const mine = [].concat(data.voice_cloning || [], data.voice_generation || []).filter(v => v && v.voice_id).map(pick);
-                if (MM() && !MM().saveConfig({ ...MM().getConfig(), myVoices: mine })) { say(mmMineRes, `抓到 ${mine.length} 個，可是沒存下來`, true); return; }
+                if (MM() && !MM().saveConfig({ ...MM().getConfig(), myVoices: mine })) { say(mmMineRes, `已讀取 ${mine.length} 個音色，但無法儲存`, true); return; }
                 paintMmMine();
                 refreshCardSelects(container);
-                say(mmMineRes, mine.length ? `抓到 ${mine.length} 個` : '帳號裡沒有自己複製或設計的聲音');
+                say(mmMineRes, mine.length ? `已讀取 ${mine.length} 個` : '此帳號尚無自訂音色');
             } catch (err) {
-                say(mmMineRes, '抓不到：' + err.message, true);
+                say(mmMineRes, '讀取失敗：' + err.message, true);
             }
         };
 
@@ -479,7 +479,7 @@
                     <div class="vcast-voice-name">${esc(desc || v.voice_id)}<div class="vcast-voice-cat vcast-mono">${esc(v.voice_id)}</div></div>
                     <div class="vcast-modal-btns">
                         <button class="vcast-mini-btn mm-v-use" type="button">填入測試</button>
-                        <button class="vcast-mini-btn mm-v-add" type="button">加進名單</button>
+                        <button class="vcast-mini-btn mm-v-add" type="button">加入名單</button>
                     </div>`;
                 row.querySelector('.mm-v-use').onclick = () => {
                     const el = q('mm-test-voice-id');
@@ -573,7 +573,7 @@
             if (!elTestSel) return;
             const keep = elTestSel.value;
             const vs = elVoices();
-            elTestSel.innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('') : '<option value="">請先讀取聲音</option>';
+            elTestSel.innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('') : '<option value="">請先讀取音色</option>';
             if (keep && vs.some(v => v.id === keep)) elTestSel.value = keep;
         };
         const paintElList = () => {
@@ -583,10 +583,10 @@
             if (!vs.length) { elList.innerHTML = '<div class="vcast-empty">尚未讀取</div>'; return; }
             vs.forEach(v => {
                 const acts = [];
-                if (_elPreviews[v.id]) acts.push({ icon: 'fa-headphones', title: '聽官方預覽（不花錢）', run: () => {
+                if (_elPreviews[v.id]) acts.push({ icon: 'fa-headphones', title: '試聽官方預覽', run: () => {
                     try { if (_previewAudio) _previewAudio.pause(); _previewAudio = new Audio(_elPreviews[v.id]); _previewAudio.play(); } catch (e) {}
                 } });
-                acts.push({ icon: 'fa-user-plus', title: '加進名單', run: () => addCard({ src: 'elevenlabs', voiceId: v.id, voiceName: v.name }) });
+                acts.push({ icon: 'fa-user-plus', title: '加入名單', run: () => addCard({ src: 'elevenlabs', voiceId: v.id, voiceName: v.name }) });
                 elList.appendChild(voiceRow(v.name, EL_CATEGORY[v.category] || '', acts));
             });
         };
@@ -607,7 +607,7 @@
                 refreshCardSelects(container);
                 say(elRes, `抓到 ${vs.length} 個`);
             } catch (err) {
-                say(elRes, err.message === 'NO_KEY' ? '先填金鑰' : '抓不到：' + err.message, true);
+                say(elRes, err.message === 'NO_KEY' ? '請先輸入金鑰' : '讀取失敗：' + err.message, true);
             }
         };
 
@@ -617,7 +617,7 @@
             const voiceId = elTestSel ? elTestSel.value : '';
             const text = (q('el-test-text')?.value || '').trim();
             if (!(q('el-api-key')?.value || '').trim()) { say(elTestRes, '先填金鑰', true); return; }
-            if (!voiceId) { say(elTestRes, '請先讀取聲音、選一個', true); return; }
+            if (!voiceId) { say(elTestRes, '請先讀取音色並選擇其中一項', true); return; }
             if (!EL()) return;
             stashCloudInputs();
             elTest.classList.add('is-busy');
@@ -625,7 +625,7 @@
             const ok = await EL().speakVoice(voiceId, text || TRY_TEXT);
             elTest.classList.remove('is-busy');
             if (ok) { say(elTestRes, '播放中…'); if (elStop) elStop.classList.remove('vcast-off'); }
-            else say(elTestRes, '播放失敗：檢查金鑰、模型跟聲音', true);
+            else say(elTestRes, '播放失敗，請檢查金鑰、模型與音色設定', true);
         };
         if (elStop) elStop.onclick = () => {
             if (EL()) EL().stop();

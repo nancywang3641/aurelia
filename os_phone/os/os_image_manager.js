@@ -403,7 +403,7 @@
             const r = Object.assign({}, all[use] || {}, patch || {});
             Object.keys(r).forEach(k => { if (r[k] === '' || r[k] == null) delete r[k]; });
             if (Object.keys(r).length) all[use] = r; else delete all[use];
-            win.AUI.lsSet(this._ROUTES_KEY, JSON.stringify(all), '「用途設定」的設定');   // 空間滿了會自己跳提示
+            win.AUI.lsSet(this._ROUTES_KEY, JSON.stringify(all), '圖片生成分配');   // 空間滿了會自己跳提示
             return r;
         },
         // 畫風包 [{ id, name, pos, neg, ref }]；ref＝底圖在 OS_DB 圖庫的編號
@@ -439,8 +439,8 @@
             });
             out.push({ id: 'comfy', svc: 'comfyui_direct', name: 'ComfyUI・目前的設定' });
             ((this.config.comfyuiDirect || {}).presets || []).forEach(p => { if (p && p.name) out.push({ id: 'comfy:' + p.name, svc: 'comfyui_direct', name: 'ComfyUI・' + p.name }); });
-            out.push({ id: 'tavern', svc: 'tavern_sd', name: '酒館的生圖' });
-            out.push({ id: 'capi', svc: 'custom_api', name: '自訂接口・目前那組' });
+            out.push({ id: 'tavern', svc: 'tavern_sd', name: '酒館圖像生成' });
+            out.push({ id: 'capi', svc: 'custom_api', name: '自訂接口・目前的設定' });
             let nodes = [];
             try { nodes = JSON.parse(localStorage.getItem('os_img_capi_nodes') || '[]'); } catch (e) {}
             (Array.isArray(nodes) ? nodes : []).forEach(n => { if (n && n.id && n.url) out.push({ id: 'capi:' + n.id, svc: 'custom_api', name: '自訂接口・' + (n.name || n.model || n.url) }); });
@@ -1218,7 +1218,7 @@
             const opts = Object.assign({}, options);
             prompt = await this._applyUse(prompt, opts);
             const svc = opts.provider || this.legacyServiceOf(opts.use);
-            if (svc !== 'comfyui_direct') throw new Error('只重畫臉要用 ComfyUI：到設置→圖片「用途設定」，把「立繪表情」選成 ComfyUI 的包');
+            if (svc !== 'comfyui_direct') throw new Error('只重畫臉要用 ComfyUI：到「設置 → 圖片 → 生成分配」，把「立繪表情」選成 ComfyUI 的包');
             const cfg = opts._comfyPreset ? this._comfyCfgFromPreset(opts._comfyPreset)
                 : opts._comfyCurrent ? (this.config.comfyuiDirect || {})
                 : this._comfyCfgFor('char');

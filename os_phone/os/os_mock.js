@@ -44,7 +44,7 @@
     function set(v) {
         const A = win.AUI || window.AUI;
         const val = v === 'dice' ? 'dice' : (v ? '1' : '');
-        if (val) { const ok = A && A.lsSet ? A.lsSet(KEY, val, '假回覆測試開關') : (localStorage.setItem(KEY, val), true); if (val === 'dice') ensurePacks(); watch(); return ok; }
+        if (val) { const ok = A && A.lsSet ? A.lsSet(KEY, val, '模擬回覆測試開關') : (localStorage.setItem(KEY, val), true); if (val === 'dice') ensurePacks(); watch(); return ok; }
         try { localStorage.removeItem(KEY); } catch (e) {}
         return true;
     }
@@ -67,21 +67,21 @@
     // 收一包：物件或 JSON 字串。回 { ok, why, pack }。同 id 的換掉
     function loadPack(src) {
         let p = src;
-        if (typeof src === 'string') { try { p = JSON.parse(src); } catch (e) { return { ok: false, why: '不是 JSON：' + e.message }; } }
+        if (typeof src === 'string') { try { p = JSON.parse(src); } catch (e) { return { ok: false, why: 'JSON 格式錯誤：' + e.message }; } }
         if (!p || typeof p !== 'object' || !p.replies || typeof p.replies !== 'object' || Array.isArray(p.replies)) return { ok: false, why: '要有 replies：{ "任務/標籤": ["回覆一", "回覆二"] }' };
         const replies = {};
         Object.keys(p.replies).forEach(k => {
             const v = p.replies[k], arr = (Array.isArray(v) ? v : [v]).filter(x => typeof x === 'string' && x.trim());
             if (arr.length) replies[String(k).trim()] = arr;
         });
-        if (!Object.keys(replies).length) return { ok: false, why: 'replies 裡沒有能用的字' };
-        const pack = { id: String(p.id || p.name || ('pack' + Date.now())).slice(0, 40), name: String(p.name || p.id || '沒取名的包').slice(0, 40), replies };
+        if (!Object.keys(replies).length) return { ok: false, why: 'replies 欄位中沒有可用的回覆' };
+        const pack = { id: String(p.id || p.name || ('pack' + Date.now())).slice(0, 40), name: String(p.name || p.id || '未命名文本包').slice(0, 40), replies };
         const list = userPacks().filter(x => x.id !== pack.id);
         list.unshift(pack);
-        if (!_lsWrite(PACK_KEY, list, '假回覆文本包')) return { ok: false, why: '這台裝置存不下了' };
+        if (!_lsWrite(PACK_KEY, list, '模擬回覆文本包')) return { ok: false, why: '本機儲存空間不足' };
         return { ok: true, pack };
     }
-    function removePack(id) { _lsWrite(PACK_KEY, userPacks().filter(x => x.id !== id), '假回覆文本包'); }
+    function removePack(id) { _lsWrite(PACK_KEY, userPacks().filter(x => x.id !== id), '模擬回覆文本包'); }
 
     function _members() {
         try { const R = win.OS_RAW || window.OS_RAW, st = R && R.get ? R.get() : null; return st && Array.isArray(st.members) ? st.members.map(m => ({ id: m.id, name: m.name })) : []; } catch (e) { return []; }
@@ -156,13 +156,13 @@
         });
         try {
             win.addEventListener('error', (ev) => { if (on()) logAdd({ kind: 'error', text: (ev && ev.message) + ' @ ' + (ev && ev.filename || '').split('/').pop() + ':' + (ev && ev.lineno) }); });
-            win.addEventListener('unhandledrejection', (ev) => { if (on()) logAdd({ kind: 'error', text: '沒接住的錯誤：' + str([ev && ev.reason]) }); });
+            win.addEventListener('unhandledrejection', (ev) => { if (on()) logAdd({ kind: 'error', text: '未處理的錯誤：' + str([ev && ev.reason]) }); });
         } catch (e) {}
     }
     // 給人或代理讀的一段字：缺文本的事、每件骰過幾次、警告錯誤（附前一通是哪件事）
     function report() {
         const L = log();
-        if (!L.length) return '還沒有紀錄。';
+        if (!L.length) return '尚無測試紀錄。';
         const name = (e) => (e.label ? e.label + '（' + (e.task || '') + '）' : taskName(e.task));
         const calls = L.filter(e => e.kind === 'call'), miss = L.filter(e => e.kind === 'miss');
         const byKey = {};
@@ -174,14 +174,14 @@
         L.forEach(e => {
             if (e.kind === 'call' || e.kind === 'miss') { lastCall = e; return; }
             if (e.kind !== 'warn' && e.kind !== 'error') return;
-            const near = lastCall && e.t - lastCall.t < 15000 ? '（前一通：' + name(lastCall) + '，' + Math.round((e.t - lastCall.t) / 100) / 10 + ' 秒前）' : '';
+            const near = lastCall && e.t - lastCall.t < 15000 ? '（上次請求：' + name(lastCall) + '，' + Math.round((e.t - lastCall.t) / 100) / 10 + ' 秒前）' : '';
             probs.push('- [' + (e.kind === 'error' ? '錯誤' : '警告') + '] ' + e.text.replace(/\s+/g, ' ').slice(0, 300) + near);
         });
         const t0 = new Date(L[0].t).toLocaleString('zh-TW', { hour12: false }), t1 = new Date(L[L.length - 1].t).toLocaleString('zh-TW', { hour12: false });
-        return ['# 假回覆測試紀錄', t0 + ' ～ ' + t1 + '，共叫了 ' + (calls.length + miss.length) + ' 通（有文本 ' + calls.length + '、缺文本 ' + miss.length + '），警告錯誤 ' + probs.length + ' 筆', '',
-            '## 缺預設文本的事（這幾件沒辦法往下跑）', Object.keys(missU).length ? Object.keys(missU).map(k => '- ' + k + ' × ' + missU[k].n + '：' + missU[k].why).join('\n') : '（沒有）', '',
-            '## 每件事骰過幾次', Object.keys(byKey).length ? Object.keys(byKey).map(k => '- ' + k + ' × ' + byKey[k]).join('\n') : '（沒有）', '',
-            '## 警告和錯誤（多半是回覆讀不懂、流程斷掉的地方）', probs.length ? probs.join('\n') : '（沒有）'].join('\n');
+        return ['# 模擬回覆測試紀錄', t0 + ' ～ ' + t1 + '，共測試 ' + (calls.length + miss.length) + ' 次（已匹配 ' + calls.length + '、缺少文本 ' + miss.length + '），警告與錯誤 ' + probs.length + ' 筆', '',
+            '## 缺少預設文本的任務', Object.keys(missU).length ? Object.keys(missU).map(k => '- ' + k + ' × ' + missU[k].n + '：' + missU[k].why).join('\n') : '（沒有）', '',
+            '## 各任務測試次數', Object.keys(byKey).length ? Object.keys(byKey).map(k => '- ' + k + ' × ' + byKey[k]).join('\n') : '（沒有）', '',
+            '## 警告與錯誤', probs.length ? probs.join('\n') : '（沒有）'].join('\n');
     }
 
     // ── 假音檔：唱歌、配音那些不叫接口時給一段兩秒的提示音（WAV）──
@@ -201,7 +201,7 @@
             const t = list.find(x => x && x.id === id);
             if (t) return (t.group ? t.group + '・' : '') + t.name;
         } catch (e) {}
-        return id || '沒標記的一通';
+        return id || '未標記的請求';
     }
     // messages → 給人看的一段字（system／user／assistant 分段標好）
     function msgText(messages) {
@@ -228,7 +228,7 @@
         let q = box.querySelector('#os-mock-queue');
         if (!queue.length) { if (q) q.remove(); return; }
         if (!q) { q = doc.createElement('em'); q.id = 'os-mock-queue'; box.querySelector('.os-mock-hd').appendChild(q); }
-        q.textContent = '後面還有 ' + queue.length + ' 通';
+        q.textContent = '等待處理 ' + queue.length + ' 筆';
     }
     function pump() {
         if (busy || !queue.length) return;
@@ -244,22 +244,22 @@
         box.id = 'os-mock-box';
         box.className = 'os-mock';
         box.setAttribute('role', 'dialog');
-        box.setAttribute('aria-label', '假回覆測試');
+        box.setAttribute('aria-label', '模擬回覆測試');
         const full = msgText(info.messages);
-        const shown = full.length > MAX_SHOW ? full.slice(0, MAX_SHOW / 2) + '\n\n……（中間省略 ' + (full.length - MAX_SHOW) + ' 字，按「複製」拿整包）……\n\n' + full.slice(-MAX_SHOW / 2) : full;
+        const shown = full.length > MAX_SHOW ? full.slice(0, MAX_SHOW / 2) + '\n\n……（中間省略 ' + (full.length - MAX_SHOW) + ' 字，選擇「複製」可取得完整內容）……\n\n' + full.slice(-MAX_SHOW / 2) : full;
         box.innerHTML =
-            '<div class="os-mock-hd"><b>假回覆測試</b><span id="os-mock-task" data-task="' + esc(info.task || '') + '">' + esc(taskName(info.task)) + '</span>' +
+            '<div class="os-mock-hd"><b>模擬回覆測試</b><span id="os-mock-task" data-task="' + esc(info.task || '') + '">' + esc(taskName(info.task)) + '</span>' +
               '</div>' +
-            '<details class="os-mock-fold"><summary>這一通要送出去的內容（' + full.length + ' 字）</summary>' +
+            '<details class="os-mock-fold"><summary>請求內容（' + full.length + ' 字）</summary>' +
               '<textarea id="os-mock-prompt" readonly></textarea>' +
               '<button type="button" id="os-mock-copy">複製</button></details>' +
             '<label class="os-mock-lab" for="os-mock-reply">貼上模型的回覆</label>' +
-            '<textarea id="os-mock-reply" placeholder="照這件事該有的格式貼一段回覆"></textarea>' +
+            '<textarea id="os-mock-reply" placeholder="請依任務指定的格式輸入回覆"></textarea>' +
             '<div class="os-mock-acts">' +
-              '<button type="button" id="os-mock-sample">放一則範例</button>' +
-              '<button type="button" id="os-mock-send" class="on">送出假回覆</button>' +
-              '<button type="button" id="os-mock-real">這一通真的叫模型</button>' +
-              '<button type="button" id="os-mock-fail">當作失敗</button>' +
+              '<button type="button" id="os-mock-sample">載入範例</button>' +
+              '<button type="button" id="os-mock-send" class="on">送出模擬回覆</button>' +
+              '<button type="button" id="os-mock-real">送出實際請求</button>' +
+              '<button type="button" id="os-mock-fail">模擬失敗</button>' +
             '</div>';
         (doc.body || doc.documentElement).appendChild(box);
         box.querySelector('#os-mock-prompt').value = shown;
@@ -275,7 +275,7 @@
             ensurePacks().then(() => {
                 if (!box.isConnected) return;
                 const r = pick(info);
-                if (!r || r.err) { b.textContent = r && r.err ? '範例自己出錯' : '這件事沒有範例'; b.disabled = true; return; }
+                if (!r || r.err) { b.textContent = r && r.err ? '範例載入失敗' : '此任務尚無範例'; b.disabled = true; return; }
                 const t = box.querySelector('#os-mock-reply');
                 t.value = r.text; t.classList.remove('need'); t.focus({ preventScroll: true });
             });
@@ -283,11 +283,11 @@
         box.querySelector('#os-mock-send').onclick = () => {
             const v = box.querySelector('#os-mock-reply').value;
             if (!String(v).trim()) { box.querySelector('#os-mock-reply').classList.add('need'); box.querySelector('#os-mock-reply').focus({ preventScroll: true }); return; }
-            logAdd({ kind: 'call', task: info.task, label: info.label, key: '手動貼', text: '手動貼 ' + String(v).length + ' 字：' + String(v).replace(/\s+/g, ' ').slice(0, 200) });
+            logAdd({ kind: 'call', task: info.task, label: info.label, key: '手動輸入', text: '手動輸入 ' + String(v).length + ' 字：' + String(v).replace(/\s+/g, ' ').slice(0, 200) });
             end({ mode: 'fake', text: v });
         };
         box.querySelector('#os-mock-real').onclick = () => end({ mode: 'real' });
-        box.querySelector('#os-mock-fail').onclick = () => { logAdd({ kind: 'miss', task: info.task, label: info.label, text: '手動按了當作失敗' }); end({ mode: 'fail' }); };
+        box.querySelector('#os-mock-fail').onclick = () => { logAdd({ kind: 'miss', task: info.task, label: info.label, text: '已手動模擬失敗' }); end({ mode: 'fail' }); };
         setTimeout(() => { try { box.querySelector('#os-mock-reply').focus({ preventScroll: true }); } catch (e) {} }, 0);
     }
 
@@ -308,7 +308,7 @@
         const t = esc(raw);
         const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">' +
             '<rect width="1024" height="1024" fill="#5b5f66"/><rect x="24" y="24" width="976" height="976" fill="none" stroke="#9aa0a8" stroke-width="6" stroke-dasharray="24 16"/>' +
-            '<text x="512" y="470" text-anchor="middle" font-size="96" fill="#e8eaee" font-family="sans-serif">假圖</text>' +
+            '<text x="512" y="470" text-anchor="middle" font-size="96" fill="#e8eaee" font-family="sans-serif">模擬圖片</text>' +
             '<text x="512" y="580" text-anchor="middle" font-size="44" fill="#c9cdd3" font-family="sans-serif">' + t + '</text></svg>';
         return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
@@ -323,19 +323,19 @@
             const nCall = L.filter(e => e.kind === 'call').length, nMiss = L.filter(e => e.kind === 'miss').length, nBad = L.filter(e => e.kind === 'warn' || e.kind === 'error').length;
             boxEl.innerHTML = '<select class="set-select" id="os-mock-mode">' +
                 '<option value="0"' + (m === 'off' ? ' selected' : '') + '>關閉</option>' +
-                '<option value="1"' + (m === 'paste' ? ' selected' : '') + '>開啟：不叫模型，每一通跳框貼回覆</option>' +
-                '<option value="dice"' + (m === 'dice' ? ' selected' : '') + '>開啟：不叫模型，每一通自動骰預設文本</option></select>' +
+                '<option value="1"' + (m === 'paste' ? ' selected' : '') + '>手動輸入模擬回覆</option>' +
+                '<option value="dice"' + (m === 'dice' ? ' selected' : '') + '>隨機套用預設文本</option></select>' +
                 (m === 'paste' ? '<div class="os-mock-dice">' +
-                    '<div class="os-mock-sum" id="os-mock-summary">這輪貼了 ' + nCall + ' 通、當作失敗 ' + nMiss + ' 通、警告錯誤 <b' + (nBad ? ' class="bad"' : '') + '>' + nBad + '</b></div>' +
-                    '<div class="os-mock-acts"><button type="button" id="os-mock-report-copy">複製這輪紀錄</button><button type="button" id="os-mock-log-clear">清空紀錄</button></div>' +
+                    '<div class="os-mock-sum" id="os-mock-summary">手動回覆 ' + nCall + ' 次，模擬失敗 ' + nMiss + ' 次，警告與錯誤 <b' + (nBad ? ' class="bad"' : '') + '>' + nBad + '</b></div>' +
+                    '<div class="os-mock-acts"><button type="button" id="os-mock-report-copy">複製測試紀錄</button><button type="button" id="os-mock-log-clear">清空紀錄</button></div>' +
                 '</div>' : '') +
                 (m === 'dice' ? '<div class="os-mock-dice">' +
-                    '<div class="os-mock-sum" id="os-mock-summary">這輪叫了 ' + (nCall + nMiss) + ' 通：有文本 ' + nCall + '、缺文本 <b' + (nMiss ? ' class="bad"' : '') + '>' + nMiss + '</b>、警告錯誤 <b' + (nBad ? ' class="bad"' : '') + '>' + nBad + '</b></div>' +
-                    '<div class="os-mock-acts"><button type="button" id="os-mock-report-copy">複製這輪紀錄</button><button type="button" id="os-mock-log-clear">清空紀錄</button></div>' +
-                    '<div class="os-mock-packs">' + (packs().map(p => '<span class="os-mock-pack' + (p.mine ? ' mine' : '') + '">' + esc(p.name) + '（' + p.keys + ' 件）' +
-                        (p.mine ? '<button type="button" class="os-mock-pack-del" data-id="' + esc(p.id) + '" aria-label="拿掉這包"><i class="fa-solid fa-xmark"></i></button>' : '') + '</span>').join('') || '<span class="os-mock-pack">還沒有文本包</span>') + '</div>' +
+                    '<div class="os-mock-sum" id="os-mock-summary">測試 ' + (nCall + nMiss) + ' 次，已匹配 ' + nCall + '，缺少文本 <b' + (nMiss ? ' class="bad"' : '') + '>' + nMiss + '</b>，警告與錯誤 <b' + (nBad ? ' class="bad"' : '') + '>' + nBad + '</b></div>' +
+                    '<div class="os-mock-acts"><button type="button" id="os-mock-report-copy">複製測試紀錄</button><button type="button" id="os-mock-log-clear">清空紀錄</button></div>' +
+                    '<div class="os-mock-packs">' + (packs().map(p => '<span class="os-mock-pack' + (p.mine ? ' mine' : '') + '">' + esc(p.name) + '（' + p.keys + ' 項任務）' +
+                        (p.mine ? '<button type="button" class="os-mock-pack-del" data-id="' + esc(p.id) + '" aria-label="拿掉這包"><i class="fa-solid fa-xmark"></i></button>' : '') + '</span>').join('') || '<span class="os-mock-pack">尚無文本包</span>') + '</div>' +
                     '<textarea id="os-mock-pack-in" class="os-mock-pack-in" placeholder=\'貼一包預設文本 JSON：{"name":"包名","replies":{"raw_meet":["回覆一","回覆二"],"raw_studio/錄音室改詞":["…"]}}\'></textarea>' +
-                    '<div class="os-mock-acts"><button type="button" id="os-mock-pack-load">載入這包</button></div>' +
+                    '<div class="os-mock-acts"><button type="button" id="os-mock-pack-load">載入文本包</button></div>' +
                 '</div>' : '');
         };
         paint();
@@ -349,20 +349,20 @@
                 paint();
                 if (mode() === 'dice') ensurePacks().then(() => { if (boxEl.isConnected) paint(); });
                 const m = mode();
-                toast(m === 'dice' ? '自動骰預設文本開了：之後每一通都不叫模型，沒文本的那件記在紀錄裡' : (m === 'paste' ? '假回覆測試開了：之後每一通都不會叫模型' : '假回覆測試關了，照常叫模型'));
+                toast(m === 'dice' ? '已啟用隨機模擬回覆。缺少預設文本的任務將列入測試紀錄。' : (m === 'paste' ? '已啟用手動模擬回覆，系統將等待輸入測試內容。' : '已停用模擬回覆，後續請求將使用實際模型。'));
             });
             boxEl.addEventListener('click', async (ev) => {
                 const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
                 if (!b || !boxEl.contains(b)) return;
                 if (b.id === 'os-mock-report-copy') {
                     const txt = report();
-                    try { await (win.navigator || navigator).clipboard.writeText(txt); toast('紀錄複製好了'); }
-                    catch (e) { if (A && A.alert) A.alert(txt, { title: '這輪紀錄' }); }
-                } else if (b.id === 'os-mock-log-clear') { clearLog(); paint(); toast('紀錄清空了'); }
+                    try { await (win.navigator || navigator).clipboard.writeText(txt); toast('已複製測試紀錄'); }
+                    catch (e) { if (A && A.alert) A.alert(txt, { title: '本次測試紀錄' }); }
+                } else if (b.id === 'os-mock-log-clear') { clearLog(); paint(); toast('已清空測試紀錄'); }
                 else if (b.id === 'os-mock-pack-load') {
                     const r = loadPack(boxEl.querySelector('#os-mock-pack-in').value);
-                    if (!r.ok) { toast('沒載進去：' + r.why); return; }
-                    paint(); toast('載入「' + r.pack.name + '」：' + Object.keys(r.pack.replies).length + ' 件事');
+                    if (!r.ok) { toast('載入失敗：' + r.why); return; }
+                    paint(); toast('載入「' + r.pack.name + '」：' + Object.keys(r.pack.replies).length + ' 項任務');
                 } else if (b.classList.contains('os-mock-pack-del')) { removePack(b.dataset.id); paint(); }
             });
         }
@@ -386,7 +386,7 @@
         c = c || {};
         const who = c._channelName ? '通道「' + c._channelName + '」' : (def === 'sec' ? '副模型' : '主模型');
         if (_viaTavern(c)) return who + '・酒館的連線';
-        return who + '・' + (String(c.model || '').trim() || '沒填模型');
+        return who + '・' + (String(c.model || '').trim() || '未指定模型');
     }
     function groups() {
         const S = _settings();
@@ -404,12 +404,12 @@
     function _plainErr(e) {
         const raw = String((e && (e.message || e)) || '');
         const st = (e && e.status) || ((raw.match(/HTTP (\d{3})/) || [])[1] | 0);
-        if (st === 401 || st === 403 || /unauthorized|forbidden|invalid api key|permission/i.test(raw)) return '金鑰不對或過期，或這把金鑰沒有開這個模型。';
-        if (st === 404 || /not found/i.test(raw)) return '網址後面那段不對，或這個站沒有這個模型名。';
-        if (st === 429 || /too many requests|rate limit|quota|exhausted/i.test(raw)) return '太頻繁，或額度用完了。';
-        if (st >= 500 && st < 600) return '站那邊出錯了，等一下再試。';
-        if (/failed to fetch|networkerror|load failed/i.test(raw)) return '連不到：網址打錯、站關了，或被擋了跨網域。';
-        return raw.replace(/\s+/g, ' ').trim().slice(0, 160) || '沒有說原因';
+        if (st === 401 || st === 403 || /unauthorized|forbidden|invalid api key|permission/i.test(raw)) return '請確認金鑰有效，且具備所選模型的使用權限。';
+        if (st === 404 || /not found/i.test(raw)) return '請檢查接口路徑及模型名稱是否正確。';
+        if (st === 429 || /too many requests|rate limit|quota|exhausted/i.test(raw)) return '請求過於頻繁或額度不足。';
+        if (st >= 500 && st < 600) return '服務暫時無法使用，請稍後再試。';
+        if (/failed to fetch|networkerror|load failed/i.test(raw)) return '連線失敗，請確認接口網址、服務狀態與跨來源連線設定。';
+        return raw.replace(/\s+/g, ' ').trim().slice(0, 160) || '未提供錯誤原因';
     }
     function _probe(task) {
         const API = win.OS_API || window.OS_API;
@@ -417,14 +417,14 @@
             const t0 = Date.now();
             let over = false;
             const done = (r) => { if (over) return; over = true; clearTimeout(timer); r.ms = Date.now() - t0; resolve(r); };
-            const timer = setTimeout(() => done({ ok: false, why: '等了 90 秒沒回' }), 90000);
-            if (!API) { done({ ok: false, why: '叫模型的模組還沒載好' }); return; }
+            const timer = setTimeout(() => done({ ok: false, why: '請求逾時（90 秒）' }), 90000);
+            if (!API) { done({ ok: false, why: '模型連線模組尚未載入' }); return; }
             const fn = task.def === 'sec' ? API.chatSecondary : API.chatMain;
             try {
                 fn.call(API, [{ role: 'user', content: '這是連線測試。只回一個字：好' }], null,
-                    (txt) => { const s = String(txt || '').trim(); done(s ? { ok: true, text: s.slice(0, 40) } : { ok: false, why: '回了空的（可能被安全過濾擋掉，或思考把字數用光）' }); },
+                    (txt) => { const s = String(txt || '').trim(); done(s ? { ok: true, text: s.slice(0, 40) } : { ok: false, why: '回覆為空，可能受到內容過濾或推理用量上限影響' }); },
                     (e) => done({ ok: false, why: _plainErr(e) }),
-                    { task: task.id, label: '接口體檢', _probe: true });
+                    { task: task.id, label: '接口連線檢測', _probe: true });
             } catch (e) { done({ ok: false, why: _plainErr(e) }); }
         });
     }
@@ -446,19 +446,19 @@
         go.onclick = async () => {
             if (go.classList.contains('is-busy')) return;
             const gs = groups();
-            if (!gs.length) { out.textContent = '任務分流表是空的'; return; }
-            const ok = A && A.confirm ? await A.confirm('任務分流表上的事情一共走 ' + gs.length + ' 個接口。\n\n會叫 ' + gs.length + ' 次模型（每個接口一次，只請它回一個字），花的是那幾個接口的額度。', { title: '檢查所有接口', okText: '檢查' }) : true;
+            if (!gs.length) { out.textContent = '尚未設定任務分流'; return; }
+            const ok = A && A.confirm ? await A.confirm('目前的任務共使用 ' + gs.length + ' 個接口。\n\n檢測將送出 ' + gs.length + ' 次模型請求，每個接口各一次。測試會消耗各接口的額度。', { title: '檢查所有接口', okText: '檢查' }) : true;
             if (!ok) return;
             go.classList.add('is-busy');
             out.innerHTML = '';
-            const res = await healthCheck((i, n, g) => { out.textContent = '檢查第 ' + (i + 1) + '／' + n + ' 個：' + g.name + '…'; });
+            const res = await healthCheck((i, n, g) => { out.textContent = '正在檢測第 ' + (i + 1) + '／' + n + ' 個：' + g.name + '…'; });
             go.classList.remove('is-busy');
             const bad = res.filter(r => !r.ok).length;
-            out.innerHTML = '<div class="os-chk-sum ' + (bad ? 'bad' : 'good') + '">' + (bad ? bad + ' 個接口有問題' : '全部接口都通') + '</div>' +
+            out.innerHTML = '<div class="os-chk-sum ' + (bad ? 'bad' : 'good') + '">' + (bad ? bad + ' 個接口未通過檢測' : '所有接口均可連線') + '</div>' +
                 res.map(r => '<details class="os-chk-row ' + (r.ok ? 'good' : 'bad') + '"' + (r.ok ? '' : ' open') + '><summary>' +
                     '<i class="fa-solid ' + (r.ok ? 'fa-circle-check' : 'fa-circle-xmark') + '"></i><b>' + esc(r.name) + '</b><span>' + (r.ms / 1000).toFixed(1) + ' 秒</span></summary>' +
                     (r.ok ? '' : '<div class="os-chk-why">' + esc(r.why) + '</div>') +
-                    '<div class="os-chk-tasks">走這個接口的 ' + r.tasks.length + ' 件事：' + esc(r.tasks.join('、')) + '</div></details>').join('');
+                    '<div class="os-chk-tasks">使用此接口的 ' + r.tasks.length + ' 項任務：' + esc(r.tasks.join('、')) + '</div></details>').join('');
         };
     }
 

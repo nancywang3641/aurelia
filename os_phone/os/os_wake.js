@@ -158,7 +158,7 @@
             const auto = c.mode === 'auto';
             let next;
             if (!auto) next = '手動';
-            else if (!r.run && !r.driver) next = '未接上';
+            else if (!r.run && !r.driver) next = '未連線';
             else if (s.max && s.today >= s.max) next = '明天';
             else if (s.nextAt > now) next = fmtAt(s.nextAt, now);
             else next = c.events.length ? c.events.map(function (e) { return EV[e] || e; }).join('、') : '下一輪';
@@ -180,7 +180,7 @@
         try {
             const A = win.AUI || window.AUI;
             if (A && A.registerHelp) A.registerHelp({ ss_wake: { title: '自喚醒',
-                body: '沒人按時，照時間或遊戲裡的事自己叫一次模型；每叫一次照「模型」那欄的接口計費。\n奧瑞亞沒開或分頁切走時，只有手機那兩項照跑。\n手動＝只在按那個功能的按鈕時才叫。' } });
+                body: '系統會依排程或遊戲事件自動呼叫模型，用量依「模型」欄指定的接口計費。選擇「手動」後，只有在點選對應功能時才會送出請求。\n\n離開奧瑞亞或切換分頁後，僅「手機」分類中的「主動傳訊」與「應用自己動」可在背景執行。' } });
             return (A && A.helpBtn) ? A.helpBtn('ss_wake') : '';
         } catch (e) { return ''; }
     }
@@ -205,15 +205,15 @@
                 h += '<button type="button" class="awk-row' + (cur === id ? ' is-on' : '') + '" role="listitem" data-awk="' + esc(id) + '">'
                    +   '<span class="awk-name"><b>' + esc(r.name || id) + '</b>' + modeTag(st) + '</span>'
                    +   '<span class="awk-cells">'
-                   +     '<span class="awk-cell"><i>每天上限</i>' + (st.perDay ? st.perDay + ' 次' : '不限') + '</span>'
+                   +     '<span class="awk-cell"><i>每日上限</i>' + (st.perDay ? st.perDay + ' 次' : '不限') + '</span>'
                    +     '<span class="awk-cell"><i>間隔</i>' + fmtGap(st.mins) + '</span>'
-                   +     '<span class="awk-cell"><i>今天</i>' + st.today + ' 次</span>'
-                   +     '<span class="awk-cell"><i>下次最早</i>' + esc(st.next) + '</span>'
+                   +     '<span class="awk-cell"><i>今日</i>' + st.today + ' 次</span>'
+                   +     '<span class="awk-cell"><i>最早執行</i>' + esc(st.next) + '</span>'
                    +     '<span class="awk-cell awk-model"><i>模型</i>' + esc(model || '—') + '</span>'
                    +   '</span>'
                    + '</button>';
             }
-            list.innerHTML = h || '<div class="asw-hint">沒有登記的項目。</div>';
+            list.innerHTML = h || '<div class="asw-hint">尚無已登記的項目。</div>';
         }
 
         async function paintDetail() {
@@ -228,8 +228,8 @@
             if (st.kind === 'trig') {
                 const c = st.cfg;
                 h += '<label class="asw-row"><span class="asw-row-tx">自動</span><input type="checkbox" class="asw-check" data-awk-set="mode"' + (c.mode === 'auto' ? ' checked' : '') + '></label>'
-                   + '<div class="asw-row"><span class="asw-row-tx">綁的事</span><span class="awk-val">' + (c.events.length ? c.events.map(function (e) { return esc(EV[e] || e); }).join('、') : '定時') + '</span></div>'
-                   + '<label class="asw-row"><span class="asw-row-tx">每天上限</span><span class="asw-num-wrap"><input type="number" class="asw-num" min="0" max="999" data-awk-set="perDay" value="' + c.perDay + '">次</span></label>'
+                   + '<div class="asw-row"><span class="asw-row-tx">觸發事件</span><span class="awk-val">' + (c.events.length ? c.events.map(function (e) { return esc(EV[e] || e); }).join('、') : '定時') + '</span></div>'
+                   + '<label class="asw-row"><span class="asw-row-tx">每日上限</span><span class="asw-num-wrap"><input type="number" class="asw-num" min="0" max="999" data-awk-set="perDay" value="' + c.perDay + '">次</span></label>'
                    + '<label class="asw-row"><span class="asw-row-tx">間隔</span><select class="asw-num awk-sel" data-awk-set="mins">'
                    +     GAPS.concat(GAPS.indexOf(c.mins) < 0 ? [c.mins] : []).sort(function (a, b) { return a - b; })
                             .map(function (m) { return '<option value="' + m + '"' + (m === c.mins ? ' selected' : '') + '>' + fmtGap(m) + '</option>'; }).join('')
@@ -244,14 +244,14 @@
                         return '<div class="awk-item' + (x.on ? '' : ' is-off') + '"><span class="awk-iname">' + esc(x.name) + '</span>'
                              + '<span class="awk-ival">' + fmtGap(x.mins) + '・' + x.chance + '%・' + (x.on ? (x.ahead ? '已預約 ' : '') + (x.nextAt > now ? fmtAt(x.nextAt, now) : '下一輪') : '暫停') + '</span></div>';
                     }).join('') + '</div>'
-                    : '<div class="asw-hint awk-empty">' + (st.raw && st.raw.loaded === false ? 'Ping 還沒載入。' : '沒有開著的。') + '</div>';
+                    : '<div class="asw-hint awk-empty">' + (st.raw && st.raw.loaded === false ? 'Ping 尚未載入。' : '目前無啟用項目。') + '</div>';
             }
             h += '<div class="asw-row"><span class="asw-row-tx">模型</span><button type="button" class="asw-btn" data-awk-route="' + esc(r.task) + '">' + esc(routeName(r.task) || '—') + '<i class="fa-solid fa-chevron-right awk-go"></i></button></div>'
                + '</div>';
             const notes = [];
             if (r.where) notes.push('設定位置：' + r.where + '。');
             if (r.note) notes.push(r.note);
-            if (st.kind === 'fam' && st.raw && st.raw.needStory) notes.push('沒開故事時不叫。');
+            if (st.kind === 'fam' && st.raw && st.raw.needStory) notes.push('僅在開啟故事時執行。');
             if (notes.length) h += '<div class="asw-note">' + notes.map(esc).join('<br>') + '</div>';
             det.innerHTML = h;
         }

@@ -160,7 +160,7 @@
         if (!host || !a) return;
         const A = window.AUI || (window.parent || window).AUI;
         try {
-            if (A && A.registerHelp) A.registerHelp({ lsd_dress: { title: '幫他換小人', body: '不倒翁、Q 版小人、會走路的小人：都會照他的長相畫一張先給你看，按「套用」才會換上。\n\n要從哪裡畫，請到「設置 → 圖片 → 用途」選擇：不倒翁用最上面那張表的「不倒翁小人」那一列；另外兩種用「大廳小人」那兩格。\n\n放一張圖：請放一張站著的全身圖。他走路時會一跳一跳，並能左右轉身。\n\n放一組走路圖：請在一張圖裡排好十二格，每排三格、共四排，由上到下依序是朝下、朝左、朝右、朝上。' } });
+            if (A && A.registerHelp) A.registerHelp({ lsd_dress: { title: '幫他換小人', body: '不倒翁、Q 版小人、會走路的小人：都會照他的長相畫一張先給你看，按「套用」才會換上。\n\n不倒翁的接口與預設包請在「設置 → 圖片 → 生成分配 → 不倒翁小人」指定。單張立姿圖與走路圖的預設包請在「設置 → 圖片 → 角色 → 大廳小人」指定。\n\n放一張圖：請放一張站著的全身圖。他走路時會一跳一跳，並能左右轉身。\n\n放一組走路圖：請在一張圖裡排好十二格，每排三格、共四排，由上到下依序是朝下、朝左、朝右、朝上。' } });
         } catch (e) {}
         const help = (A && A.helpBtn) ? A.helpBtn('lsd_dress') : '';
         const VN = window.VN_Core || (window.parent || window).VN_Core;
@@ -521,7 +521,7 @@
         return src === 'novelai' ? (c.naiPreset || c.naiPresetId || '') : (c.comfyPreset || c.comfyPresetId || '');
     }
     // 🎭 用哪個預設包畫（11-16 角色中心第二步）：以前是裝扮室裡的兩個下拉（接口、預設包），每個角色頁都看得到、
-    //   單張和走路圖共用一個選擇（要生走路圖得先把包換成會畫 3×4 的那個）。現在搬到 設置 → 圖片 → 用途 的「大廳小人」，
+    //   單張和走路圖共用一個選擇（要生走路圖得先把包換成會畫 3×4 的那個）。現在搬到 設置 → 圖片 → 角色 的「大廳小人」，
     //   單張立姿、走路圖各選一包，角色頁只剩按鈕（設置按鍵太多，看起來像開發者面板）。
     //   存在同一把鑰匙裡：{ img:{src,key}, sheet:{src,key} }；舊的 { src, comfyPreset, naiPreset }（以前在裝扮室選的那一個）
     //   在新的還沒選時照舊拿來用——原本選好的那包不用重選。回 { src, key, preset }；沒選、或那包已經被刪掉回 null。
@@ -707,7 +707,7 @@
     // ── 🧸 不倒翁小人（11-16 角色中心第三步）──
     //   原因：三合一生成把小人跟立繪擠在同一張，畫風是加在整張上的，小人被立繪的畫風帶走（畫風全一樣）
     //   → 不倒翁放到裝扮室：小人在這裡單獨生一張，走名冊自己那一列（OS_IMAGE_MANAGER.USES 的 doll），
-    //     用哪組接口、加不加畫風都在 設置 → 圖片 → 用途「用途設定」的「不倒翁小人」那列選，不跟立繪共用。
+    //     用哪組接口、加不加畫風都在 設置 → 圖片 → 生成分配的「不倒翁小人」那列選，不跟立繪共用。
     //   接自訂接口（GPT 那種讀句子的）：照下面這段畫一張三隻（正面／側面／背面並排），原樣送（raw：接口那格底詞常寫著使用者自己的畫風，不接），再附一張樣張（_dollRef）。
     //   接其他的（ComfyUI、NAI…吃標籤的）：外觀標籤＋「一個人、全身、站著」，畫風交給那組自己的底詞（例如小人 LoRA 包）；通常是一隻。
     //   出來的圖去背後看是不是三隻並排（VN_Core._chibiViews，同三合一生成那套）：是＝切三張、接上鞋和手拼成走路圖（_dollAttach）；不是＝一張。
@@ -1208,9 +1208,9 @@
         }
         const url = await M.generate(prompt, 'char', opts);
         if (!url && opts._layoutRef && /不收參考圖/.test((M._lastCustomApiError || {}).msg || '')) {
-            throw new Error('這組接口不收參考圖，不倒翁沒辦法照樣張畫。到 設置 → 圖片 → 用途，把「不倒翁小人」那列換成收得到圖的那組。');
+            throw new Error('這組接口不收參考圖，不倒翁沒辦法照樣張畫。到 設置 → 圖片 → 生成分配，把「不倒翁小人」那列換成收得到圖的那組。');
         }
-        if (!url) throw new Error('接口沒回圖（到 設置 → 圖片 → 用途 看「不倒翁小人」那列用的是哪組）');
+        if (!url) throw new Error('接口沒回圖（到 設置 → 圖片 → 生成分配 看「不倒翁小人」那列用的是哪組）');
         let blob = null;
         try { blob = await (await fetch(url)).blob(); } catch (e) { throw new Error('圖拿到了但讀不進來'); }
         // 👁 眼睛零件那一排先切下來（去背會把小塊當碎片丟掉）；上面只剩三隻小人照舊去背、切三面
@@ -1556,8 +1556,8 @@
             if (btn.disabled) return;
             const M = _imgMgr();
             if (!M) { AUI.alert('生圖引擎還沒載入，稍等一下再按。'); return; }
-            const pk = _dressPackOf(kind);   // 用哪一包畫：設置 → 圖片 → 用途 的「大廳小人」（單張、走路圖各一格）
-            if (!pk) { AUI.alert('還沒選' + (kind === 'sheet' ? '走路圖' : '單張立姿圖') + '要用哪個預設包來畫。\n到「設置 → 圖片 → 用途」的「大廳小人」選好，再回來按。'); return; }
+            const pk = _dressPackOf(kind);   // 用哪一包畫：設置 → 圖片 → 角色 的「大廳小人」（單張、走路圖各一格）
+            if (!pk) { AUI.alert('還沒選' + (kind === 'sheet' ? '走路圖' : '單張立姿圖') + '要用哪個預設包來畫。\n到「設置 → 圖片 → 角色」的「大廳小人」選好，再回來按。'); return; }
             if (!a.avatarPrompt) { AUI.alert('這位還沒有頭像資料。'); return; }
             const label = btn.innerHTML;
             btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-hourglass-half"></i> 生成中…';

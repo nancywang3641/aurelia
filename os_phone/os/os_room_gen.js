@@ -283,7 +283,7 @@
         const out = [];
         try {
             const cur = (_mgr() && _mgr().config && _mgr().config.customApi) || {};
-            out.push({ id: '', name: '自訂接口・目前那組', url: cur.url, apiKey: cur.apiKey, model: cur.model });
+            out.push({ id: '', name: '自訂接口・目前的設定', url: cur.url, apiKey: cur.apiKey, model: cur.model });
         } catch (e) {}
         try {
             const arr = JSON.parse(win.localStorage.getItem('os_img_capi_nodes') || '[]');

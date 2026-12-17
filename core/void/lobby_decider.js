@@ -282,8 +282,8 @@
     // ── 「設置」窗口→大廳→書咖那一堆的後三格（lobby_stage 的 mountSettings 有這支才畫、才綁；零件樣式 .asw-* 在 css/os_settings_window.css）──
     const _help = (k) => (window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn(k) : '';
     if (window.AUI && window.AUI.registerHelp) window.AUI.registerHelp({
-        lset_npcdec: { title: '店員自由行動', body: '丹會在書咖裡自己走動，也會來找你，依「行動間隔」決定下一步，待一陣子可能會出門。\n\n每次決策不到 US$0.0001，需先在「設置 › AI 模型」設好決策模型。\n\n你 5 分鐘沒有操作，或切到別的視窗時，他會停下來。切換後會重新載入這個場景。' },
-        lset_npcfb: { title: '失敗時改用副模型', body: '決策模型未設定、額度用盡或沒有回應時，改由副模型決定下一步，費用計入副模型。\n\n關閉後，丹會留在原地，等到下一個行動間隔再試。\n\n此設定僅存在本裝置。' },
+        lset_npcdec: { title: '店員自由行動', body: '開啟後，丹會依「行動間隔」在書咖內移動、主動接近玩家或外出。每次判斷會使用決策模型，請先在「設置 → AI 模型」完成設定。\n\n若連續 5 分鐘沒有操作，或切換至其他視窗，自由行動會暫停。變更此設定會重新載入目前場景。' },
+        lset_npcfb: { title: '失敗時改用副模型', body: '當決策模型尚未設定、額度用盡或未回應時，改由副模型決定店員的下一步行動。用量計入副模型。\n\n關閉後，店員會留在原地，直到下一個行動間隔再試。此設定僅儲存在本裝置。' },
     });
     function settingsHtml() {
         const ND = window.NPC_DECIDE;

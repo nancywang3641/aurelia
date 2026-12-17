@@ -130,16 +130,16 @@
                     const _onPhone = /iPhone|iPad|Android/i.test(navigator.userAgent || '');
                     let _why;
                     if (location.protocol === 'https:' && /^http:\/\//i.test(_u)) {
-                        _why = '這個網頁是 https 開的，瀏覽器不准它連 http 開頭的網址。要給 ComfyUI 一個 https 開頭的網址';
+                        _why = '目前頁面使用 HTTPS，瀏覽器已封鎖 HTTP 連線。請改用 ComfyUI 的 HTTPS 網址';
                     } else if (_onPhone && /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(_u)) {
                         _why = '在手機上 127.0.0.1 指的是手機自己，要填電腦的網址';
                     } else {
-                        _why = (e.message || e) + '。檢查網址對不對、ComfyUI 開著沒；網頁跟 ComfyUI 不在同一個網址時，ComfyUI 要開 --enable-cors-header';
+                        _why = (e.message || e) + '。請確認網址正確且 ComfyUI 已啟動。若使用跨來源連線，請檢查 ComfyUI 的 --enable-cors-header';
                     }
                     if (statusEl) statusEl.textContent = '連不上：' + _why;
                     return;
                 }
-                if (models === null && samplers === null) { if (statusEl) statusEl.textContent = '連不上（檢查網址、ComfyUI 開著沒）'; return; }
+                if (models === null && samplers === null) { if (statusEl) statusEl.textContent = '無法連線，請確認網址及 ComfyUI 服務狀態'; return; }
                 lastModels = models || [];
                 refreshModels();
                 const mc = (Array.isArray(models) ? models.length : 0);
@@ -147,7 +147,7 @@
                 if (schedulers) fillSelect('img-cfd-scheduler', schedulers, false, false);
                 if (vaes) fillSelect('img-cfd-vae', vaes, false, true);
                 const lc = fillDatalist('img-cfd-lora-list', loras || [], false);
-                if (statusEl) statusEl.textContent = '連上！模型 ' + mc + ' 個' + (loras ? ('、LoRA ' + lc + ' 個可下拉') : '（LoRA 清單酒館未提供→手打檔名）');
+                if (statusEl) statusEl.textContent = '連線成功。可用模型 ' + mc + ' 個' + (loras ? ('、LoRA ' + lc + ' 個') : '（酒館未提供 LoRA 清單，請手動輸入檔名）');
             });
 
             // ── 預設包：modal + grid + 風格預覽縮圖 ──
@@ -380,7 +380,7 @@
                 if (openBtn) openBtn.innerHTML = '<i class="fa-solid fa-table-cells-large"></i> 瀏覽預設包 · ' + cfdPresets.length;
                 const countEl = container.querySelector('#img-cfd-preset-count');
                 if (countEl) countEl.textContent = cfdPresets.length ? String(cfdPresets.length) : '';
-                if (!cfdPresets.length) { grid.innerHTML = '<div class="cfd-pack-empty">還沒有預設包。把面板調好後，關掉這個窗按「<i class="fa-solid fa-plus"></i> 另存新包」，或把以前用 ComfyUI 生的圖拖到下面。</div>'; return; }
+                if (!cfdPresets.length) { grid.innerHTML = '<div class="cfd-pack-empty">尚無預設包。請先設定參數，再關閉此視窗並選擇「<i class="fa-solid fa-plus"></i> 另存新包」，或拖曳 ComfyUI 生成的原圖至下方區域。</div>'; return; }
                 // 面板上現在載的是哪個包：那張卡框起來（_editing 宣告在下面，經 _cfdEdit 問，開窗前還沒建好就當沒有）
                 const cur = (window._cfdEdit && window._cfdEdit.current) ? window._cfdEdit.current() : '';
                 grid.innerHTML = cfdPresets.map(function(p, i){
@@ -389,7 +389,7 @@
                         : '<div class="cfd-pack-thumb cfd-pack-thumb-empty">尚無預覽</div>';
                     return '<div class="cfd-pack-card' + (cur && p.name === cur ? ' is-on' : '') + '">' +
                         thumb +
-                        '<div class="cfd-pack-name" data-idx="' + i + '" title="' + escAttr(p.name) + (p.customWorkflow ? '（自帶工作流）' : '') + '　點名字可以改名" onclick="window._cfdPreset.renameIdx(' + i + ')">' +
+                        '<div class="cfd-pack-name" data-idx="' + i + '" title="' + escAttr(p.name) + (p.customWorkflow ? '（自帶工作流）' : '') + '　點選名稱即可重新命名" onclick="window._cfdPreset.renameIdx(' + i + ')">' +
                           (p.customWorkflow ? '<i class="fa-solid fa-gear cfd-pack-wf"></i>' : '') + escAttr(p.name) +
                         '</div>' +
                         '<div class="cfd-pack-acts">' +
@@ -398,7 +398,7 @@
                         '<div class="cfd-pack-acts">' +
                           '<span class="cfd-pack-act" title="生成風格預覽" onclick="window._cfdPreset.genPreviewIdx(' + i + ')"><i class="fa-solid fa-image"></i></span>' +
                           '<span class="cfd-pack-act" title="改名" onclick="window._cfdPreset.renameIdx(' + i + ')"><i class="fa-solid fa-pen-to-square"></i></span>' +
-                          '<span class="cfd-pack-act is-overwrite" title="用目前面板設定覆蓋（會清掉預覽）" onclick="window._cfdPreset.overwriteIdx(' + i + ')"><i class="fa-solid fa-rotate"></i></span>' +
+                          '<span class="cfd-pack-act is-overwrite" title="以目前設定覆寫並清除預覽圖" onclick="window._cfdPreset.overwriteIdx(' + i + ')"><i class="fa-solid fa-rotate"></i></span>' +
                           '<span class="cfd-pack-act is-del" title="刪除" onclick="window._cfdPreset.delIdx(' + i + ')"><i class="fa-solid fa-trash"></i></span>' +
                         '</div>' +
                         '<div class="cfd-card-status" data-idx="' + i + '"></div>' +
@@ -517,15 +517,15 @@
                         const norm = function(s){ return String(s == null ? '' : s).trim().toLowerCase(); };
                         if (cfdPresets.some(function(x, j){ return j !== i && norm(x.name) === norm(nn); })) {
                             renderPresetGrid();
-                            cardStatus(i, '已經有同名的包了，沒有改');
+                            cardStatus(i, '已有同名預設包，請使用其他名稱');
                             return;
                         }
                         cfdPresets[i].name = nn;
                         const r = _renamePresetEverywhere(oldName, nn);
                         renderPresetGrid();
                         cardStatus(i, r.ok
-                            ? ('已改名' + (r.touched ? '，套用它的地方也一起換了' : ''))
-                            : ('名字改了但存不進本機空間（' + r.err + '），關掉重開會變回原名'));
+                            ? ('已改名' + (r.touched ? '，已同步更新使用此預設包的項目' : ''))
+                            : ('名稱已變更，但無法儲存至本機（' + r.err + '），重新開啟後將恢復原名稱'));
                     };
                     inp.addEventListener('keydown', function(e){
                         if (e.key === 'Enter') { e.preventDefault(); finish(true); }
@@ -547,10 +547,10 @@
                     const self = this;
                     const W = window.parent || window;
                     const RECIPE = W.NAI_RECIPE || window.NAI_RECIPE;
-                    if (!RECIPE || !RECIPE.extractComfyWorkflow){ self._setImgStatus('解析模組未就緒（重進一次設定再試）', true); return; }
+                    if (!RECIPE || !RECIPE.extractComfyWorkflow){ self._setImgStatus('解析模組未就緒（請重新開啟設置後再試）', true); return; }
                     self._setImgStatus('讀取圖片工作流…');
                     let res; try { res = await RECIPE.extractComfyWorkflow(file); } catch(e){ res = { ok:false, error: String((e && e.message) || e) }; }
-                    if (!res || !res.ok){ self._setImgStatus((res && res.error) || '讀不到工作流', true); return; }
+                    if (!res || !res.ok){ self._setImgStatus((res && res.error) || '無法讀取工作流', true); return; }
                     // 預設名：檔名去副檔名；同名自動加序號
                     let base = String(file.name || 'ComfyUI').replace(/\.[a-z0-9]+$/i, '').trim() || 'ComfyUI';
                     let name = base, n = 2;
@@ -580,15 +580,15 @@
                         } catch (e) { return ''; }
                     })();
                     const _polluteMsg = _polluteHit
-                        ? '　這張圖的正向詞裡有具體人物／場景字樣（' + _polluteHit + '），已被存成這張卡的「底詞」。底詞會加到每一張圖 → 套用前先把底詞清成只剩畫質／風格／LoRA 觸發詞，否則舊背景舊人物會跟著跑。'
+                        ? '　正向提示詞包含特定人物或場景（' + _polluteHit + '），已儲存至預設包的底詞。為避免重複生成人物或背景，建議只保留畫質、畫風及 LoRA 觸發詞。'
                         : '';
                     self._setImgStatus((miss
-                        ? '已建卡「' + name + '」，但這張圖的工作流結構特殊、只抓到少數欄位 → 套用後請自己在面板核對補齊。記得按底部「保存」。'
-                        : '已拆進預設卡「' + name + '」：' + (got.join('、') || '基本設定') + '。點「套用」就能在面板逐格微調，改完按底部「保存」。') + _polluteMsg, miss || !!_polluteHit);
+                        ? '已建立預設包「' + name + '」，但僅能讀取部分工作流參數。請在套用後確認各欄位，再按「儲存所有設定」。'
+                        : '已匯入預設包「' + name + '」：' + (got.join('、') || '基本設定') + '。選擇「套用」可調整參數，完成後請按「儲存所有設定」。') + _polluteMsg, miss || !!_polluteHit);
                 },
                 overwriteIdx: async function(i){
                     const old = cfdPresets[i]; if (!old) return;
-                    if (!await AUI.confirm('用目前面板的設定覆蓋預設包「' + old.name + '」？\n（舊預覽圖會清掉，需重新生成）')) return;
+                    if (!await AUI.confirm('用目前面板的設定覆蓋預設包「' + old.name + '」？\n（原預覽圖將被移除，需重新生成）')) return;
                     cfdPresets[i] = buildCfdPreset(old.name);  // 沿用原名、預覽清空
                     renderPresetGrid();
                 },
@@ -600,7 +600,7 @@
                         const rt = (M && M.getRoutes) ? M.getRoutes() : {};
                         used = ((M && M.USES) || []).filter(function(u){ return rt[u.id] && rt[u.id].conn === 'comfy:' + old.name; }).map(function(u){ return u.name; });
                     } catch(e) {}
-                    if (!await AUI.confirm('刪除預設包「' + old.name + '」？' + (used.length ? '\n用它的地方（' + used.join('、') + '）會改回照原本的設定。' : ''))) return;
+                    if (!await AUI.confirm('刪除預設包「' + old.name + '」？' + (used.length ? '\n使用此預設包的項目（' + used.join('、') + '）將恢復原設定。' : ''))) return;
                     cfdPresets.splice(i, 1);
                     renderPresetGrid();
                     window._cfdEdit._dropped(old.name);
@@ -618,11 +618,11 @@
                         const thumb = await toThumb(url);
                         if (cfdPresets[i]) cfdPresets[i].preview = thumb;
                         renderPresetGrid();
-                        cardStatus(i, '完成（記得按底部保存）');
+                        cardStatus(i, '已更新，請按「儲存所有設定」。');
                     } catch(e){ cardStatus(i, String(e && e.message || e)); }
                 },
                 exportPack: function(){
-                    if (!cfdPresets.length) { AUI.alert('還沒有預設包可以匯出。'); return; }
+                    if (!cfdPresets.length) { AUI.alert('尚無可匯出的預設包。'); return; }
                     const data = { type: 'aurelia_image_presets', version: 1, presets: cfdPresets };
                     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
                     const a = document.createElement('a');
@@ -671,10 +671,10 @@
                         try {
                             const j = JSON.parse(String(reader.result));
                             const arr = Array.isArray(j) ? j : (Array.isArray(j.presets) ? j.presets : null);
-                            if (!arr || !arr.length) { AUI.alert('這個檔案裡找不到預設包，確認拿到的是畫風包檔（.json）再試一次。'); return; }
+                            if (!arr || !arr.length) { AUI.alert('找不到預設包，請確認選取的是預設包檔案（.json）。'); return; }
                             // 收斂＋濾掉沒名字的，暫存等使用者選「覆蓋同名 / 全部新增」
                             const clean = arr.filter(function(p){ return p && String(p.name || '').trim(); }).map(function(p){ return self._sanitizePreset(p); });
-                            if (!clean.length) { AUI.alert('檔案裡的預設包都沒有名稱，讀不進來。'); return; }
+                            if (!clean.length) { AUI.alert('預設包缺少名稱，無法匯入。'); return; }
                             self._pendingImport = clean;
                             // 牆上還沒有任何包 → 不用問，直接全部加
                             if (!cfdPresets.length) { self._applyImport('append'); return; }
@@ -682,7 +682,7 @@
                             if (msg) msg.textContent = '讀到 ' + clean.length + ' 個預設包。要怎麼放進現有的 ' + cfdPresets.length + ' 個裡？';
                             const box = container.querySelector('#img-cfd-import-choice');
                             if (box) box.style.display = 'block';
-                        } catch(e) { AUI.alert('這個檔案讀不出來，確認是畫風包檔（.json）再試一次。'); }
+                        } catch(e) { AUI.alert('無法讀取檔案，請確認選取的是預設包檔案（.json）。'); }
                     };
                     reader.readAsText(file);
                 },
@@ -716,14 +716,14 @@
                     });
                     this._pendingImport = null;
                     renderPresetGrid();
-                    AUI.alert('匯入完成：新增 ' + added + ' 個' + (updated ? ('、覆蓋更新 ' + updated + ' 個') : '') + '。\n記得按底部「保存」才會真的存住。');
+                    AUI.alert('匯入完成：新增 ' + added + ' 個' + (updated ? ('、覆蓋更新 ' + updated + ' 個') : '') + '。\n請按「儲存所有設定」以保留變更。');
                 },
                 clearAll: async function(){
                     if (!cfdPresets.length) { AUI.alert('目前沒有預設包可以清空。'); return; }
-                    if (!await AUI.confirm('確定清空全部 ' + cfdPresets.length + ' 個預設包？\n（要按底部「保存」後才真的生效；沒保存前重進設定就會復原）')) return;
+                    if (!await AUI.confirm('確定清空全部 ' + cfdPresets.length + ' 個預設包？\n按「儲存所有設定」後才會生效。儲存前可重新開啟設置以取消變更。')) return;
                     cfdPresets.length = 0;
                     renderPresetGrid();
-                    if (statusEl) statusEl.textContent = '預設包已清空（記得按底部「保存」才會真的存住）';
+                    if (statusEl) statusEl.textContent = '預設包已清空，請按「儲存所有設定」以套用變更。';
                 }
             };
             // 匯入用的隱藏檔案選擇器
@@ -787,7 +787,7 @@
                 saveAs: async function(){
                     const name = String(await AUI.prompt('新預設包的名字', '', { title: '另存新包' }) || '').trim();
                     if (!name) return;
-                    if (cfdPresets.some(function(x){ return x.name === name; })) { AUI.toastr.warning('已經有叫「' + name + '」的包了'); return; }
+                    if (cfdPresets.some(function(x){ return x.name === name; })) { AUI.toastr.warning('已存在名為「' + name + '」的預設包'); return; }
                     cfdPresets.push(buildCfdPreset(name));
                     _editing = name;
                     _afterEdit('已另存「' + name + '」');

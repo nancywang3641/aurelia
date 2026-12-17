@@ -3185,15 +3185,15 @@
         if (W && W.open) W.open('lobby');
     }
     if (window.AUI && window.AUI.registerHelp) window.AUI.registerHelp({
-        lset_sfx: { title: '按鈕提示音', body: '大廳按鈕點擊、開關切換、送出與保存時的音效；關閉、返回、換分頁不出聲。調整音量時會播放一次試聽。' },
-        lset_gate: { title: '開場', body: '打開奧瑞亞時先播一段：連線入口（點「連線」衝過粒子海）→ 行李箱（點開，看看托運單和自己的樣子，按「出發」）。右上角「略過」可以直接跳過。\n\n網頁版每次打開都播；酒館只有第一次打開時播。關掉後兩邊都不自動播，想看再按「現在看一次」。' },
-        lset_reveal: { title: '演出動畫', body: '劇情冒出新線索時，線索頁會先拉近、用小卡片講一遍再收進清單（每條只演一次）；電腦上打開故事日誌會先翻開封面，換故事、換書籤時翻一頁；大廳開大窗口、換地點時畫面會一格一格換。\n\n關閉後直接顯示，不播放動畫。' },
-        lset_weather: { title: '城市天氣', body: '只影響戶外大地圖。選「自動」時，每次進城隨機切換晴、雨、雪。' },
-        lset_theater: { title: '小劇場', body: '大廳裡偶爾會有兩人聊天，點頭頂的泡泡或右上角「小劇場」即可收看。' },
-        lset_story: { title: '同步其他故事近況', body: '開啟後，大廳裡的人會知道你在其他故事裡的近況，對話裡可能會提到。關閉時，各本故事互不相通。' },
-        lset_guestblock: { title: '客人名稱排除名單', body: '下列名字不會出現在大廳的客人中：\n・管理員（瀅瀅、愛麗絲等），簡繁體視為同一名字\n・你在故事中扮演過的主角\n\n若有同名角色被誤排除，關閉該列即可放行，大廳客人會立即重新產生。' },
-        lset_lore: { title: '讀取完整世界書', body: '預設使用大總結整理的世界觀。開啟後改讀角色卡的完整世界書，包含大總結不會記錄的角色關係。切換後會重新載入這個場景。' },
-        lset_cafe: { title: '常客自動來訪', body: '常客會在你離開後自行來店消費，並留下紀錄；每位第一次上門會記一次口味。關閉後書咖不營業。' },
+        lset_sfx: { title: '按鈕提示音', body: '在大廳點選按鈕、切換開關、送出或儲存時播放提示音。關閉視窗、返回及切換分頁時不播放。調整音量時可直接試聽。' },
+        lset_gate: { title: '啟動時播放開場', body: '開啟後，網頁版會在每次啟動時播放開場，酒館版僅在首次開啟時播放。\n\n在連線入口選擇「連線」，開啟行李箱查看托運單及角色外觀，再選擇「出發」。如需跳過開場，請選擇右上角的「略過」。\n\n關閉自動播放後，仍可選擇「播放開場」手動播放。' },
+        lset_reveal: { title: '演出動畫', body: '控制新線索揭示、故事日誌翻頁，以及大廳視窗與場景切換的動畫。每條新線索只會播放一次揭示動畫，日誌翻頁動畫僅在電腦版顯示。\n\n關閉後會直接顯示內容。' },
+        lset_weather: { title: '城市天氣', body: '設定戶外大地圖的天氣。選擇「自動」後，每次進入城市時，系統會隨機選擇晴天、雨天或雪天。' },
+        lset_theater: { title: '小劇場', body: '開啟後，大廳角色會不定期展開對話。點選角色上方的對話泡泡或右上角的「小劇場」即可觀看。' },
+        lset_story: { title: '同步其他故事近況', body: '開啟後，大廳角色可在對話中提及其他故事的近期事件。關閉後，各故事的近況會分開處理。' },
+        lset_guestblock: { title: '客人名稱排除名單', body: '預設排除管理員及曾在故事中扮演的主角名稱。管理員名稱的繁體與簡體寫法視為同一名稱。\n\n若要允許同名角色出現在大廳，請在「名單」中關閉該名稱的開關。系統會立即更新大廳客人。' },
+        lset_lore: { title: '讀取完整世界書', body: '預設使用「大總結」整理的世界觀。開啟後，系統會改為讀取角色卡的完整世界書，包含摘要未收錄的角色關係。\n\n變更此設定會重新載入目前場景。' },
+        lset_cafe: { title: '常客自動來訪', body: '開啟後，常客可在玩家離開期間到店消費。系統會保留消費紀錄，並在常客首次來訪時記錄口味偏好。\n\n關閉後，書咖在玩家離開期間會暫停營業。' },
     });
     // 🚫 「不會刷成客人的名字」的名單窗（11-23）：開在設置窗裡面（吃它的顏色和兩套長相），一列一個名字＋開關，關掉＝放行
     //   關閉鈕 class 帶 close → Esc 由 AUI 統一關（按畫面最上面那顆）
@@ -3244,27 +3244,27 @@
         const group = (title, rows, late) => '<section class="asw-group' + (late ? ' asw-late' : '') + '"><h3 class="asw-group-title">' + title + '</h3>' + rows + '</section>';
         box.innerHTML = '<div class="asw-cols">' +
             '<div class="asw-col">' +
-              group('聲音和動畫',
+              group('音效與動畫',
                 chk('uisfx', '按鈕提示音', sfxOn, 'lset_sfx') +
                 seg('提示音音量', 'vol', sfxVol, [['15', '小'], ['35', '中'], ['60', '大']], !sfxOn) +
                 chk('revealfx', '演出動畫', ls('aurelia_reveal_fx') !== '0', 'lset_reveal') +
-                chk('gate', '打開時播開場', !window.AureliaGate || window.AureliaGate.autoOn(), 'lset_gate') +
-                '<div class="asw-row"><span class="asw-row-tx">開場</span><button type="button" class="asw-btn" data-gateplay>現在看一次</button></div>' +
+                chk('gate', '啟動時播放開場', !window.AureliaGate || window.AureliaGate.autoOn(), 'lset_gate') +
+                '<div class="asw-row"><span class="asw-row-tx">開場</span><button type="button" class="asw-btn" data-gateplay>播放開場</button></div>' +
                 seg('城市天氣', 'wx', ls('lobby_weather_v1') || 'auto', [['auto', '自動'], ['clear', '晴'], ['rain', '雨'], ['snow', '雪']], false, 'lset_weather')) +
               group('書咖',
                 chk('cafe', '常客自動來訪', ls('cafe_offline_visits') !== '0', 'lset_cafe') +
                 (window.LobbyDecider ? window.LobbyDecider.settingsHtml() : ''), true) +   // 🎲 店員自己決定去哪那三格（lobby_decider.js）；true＝手機一欄時排在「大廳裡的人」後面
             '</div>' +
             '<div class="asw-col">' +
-              group('大廳裡的人',
+              group('大廳角色',
                 chk('theater', '小劇場', ls('lobby_theater_on') !== '0', 'lset_theater') +
                 seg('出現頻率', 'freq', ls('lobby_theater_freq') || 'mid', [['low', '少'], ['mid', '中'], ['high', '多']], ls('lobby_theater_on') === '0') +
                 chk('story', '同步其他故事近況', ls('lobby_npc_see_current_story') === '1', 'lset_story') +
                 chk('lore', '讀取完整世界書', ls('lobby_worldview_use_lorebook') === '1', 'lset_lore') +
                 // 🚫 不會刷成客人的名字（11-23）：名單會越來越長 → 這裡只放一顆按鈕，點了開一個窗（modal）
                 '<div class="asw-row"><span class="asw-row-tx">客人名稱排除名單' + H('lset_guestblock') + '</span>' +
-                '<button type="button" class="asw-btn" data-guestblock>名單</button></div>') +
-              '<div class="asw-note"><b class="asw-note-title">即時生效</b>修改後立即套用，不需保存。</div>' +
+                '<button type="button" class="asw-btn" data-guestblock>管理名單</button></div>') +
+              '<div class="asw-note"><b class="asw-note-title">即時生效</b>變更會自動儲存並立即套用。</div>' +
             '</div>' +
           '</div>';
         const gb = box.querySelector('[data-guestblock]');

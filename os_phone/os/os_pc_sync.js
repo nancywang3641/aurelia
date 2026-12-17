@@ -362,23 +362,23 @@
     function _stateText() {
         const c = cfg(), r = relay();
         if (_isPwa()) {
-            if (!r) return '先在「一般 → 後台」填好伺服器代跑回覆的網址和通行碼。';
-            return c.on ? '打開書咖、素顏企劃時會先看電腦寄來的那份（只看）。' : '沒開：書咖、素顏企劃開的是手機自己那份。';
+            if (!r) return '請前往「劇情 → 後台」，填寫「伺服器背景回覆」的網址與通行碼。';
+            return c.on ? '開啟「書咖」或「素顏企劃」時，會以唯讀模式顯示電腦進度。' : '已停用跨裝置檢視，目前使用手機存檔。';
         }
-        if (!r) return '填好托管伺服器的網址和通行碼才寄得出去。';
-        if (!c.on) return '沒開：不寄。';
-        if (c.lastErr) return '上次沒寄成：' + c.lastErr;
-        return c.lastAt ? '上次寄出：' + _when(c.lastAt) + '（' + Math.max(1, Math.round((c.lastSize || 0) / 1024)) + ' KB）' : '開著。書咖、素顏企劃一存檔，半分鐘後寄一份。';
+        if (!r) return '請輸入托管伺服器的網址與通行碼，以啟用進度上傳。';
+        if (!c.on) return '已停用進度上傳。';
+        if (c.lastErr) return '上次上傳失敗：' + c.lastErr;
+        return c.lastAt ? '上次上傳時間：' + _when(c.lastAt) + '（' + Math.max(1, Math.round((c.lastSize || 0) / 1024)) + ' KB）' : '已啟用。書咖與素顏企劃的進度會在存檔約 30 秒後上傳。';
     }
     function _html() {
         const c = cfg(), pwa = _isPwa(), help = (g('AUI') && g('AUI').helpBtn) ? g('AUI').helpBtn('pc_sync') : '';
-        let h = '<div class="set-label"><span><i class="fa-solid fa-mobile-screen"></i> 手機看得到電腦的進度' + help + '</span>'
+        let h = '<div class="set-label"><span><i class="fa-solid fa-mobile-screen"></i> 跨裝置進度檢視' + help + '</span>'
             + '<label class="toggle-switch"><input type="checkbox" class="pcs-switch"' + (c.on ? ' checked' : '') + '><span class="slider"></span></label></div>';
         if (!pwa) {
             const R = g('OS_RELAY'), rc = (R && R.cfg) ? R.cfg() : {};
             h += '<input class="set-input pcs-url" placeholder="托管網址" value="' + esc(rc.url || '') + '" autocomplete="off">'
                 + '<input class="set-input pcs-token" type="password" autocomplete="new-password" placeholder="通行碼" value="' + esc(rc.token || '') + '">'
-                + '<div class="pcs-set-bar"><div class="btn-save pcs-save">存好並寄一次</div></div>';
+                + '<div class="pcs-set-bar"><div class="btn-save pcs-save">儲存並立即上傳</div></div>';
         }
         h += '<div class="pcs-state">' + esc(_stateText()) + '</div>';
         return h;
@@ -393,10 +393,10 @@
     function _regHelp() {
         const A = g('AUI');
         if (!(A && A.registerHelp)) return;
-        A.registerHelp({ pc_sync: { title: '手機看得到電腦的進度',
-            body: '電腦和手機都打開這格。電腦上玩書咖、素顏企劃時，存檔後半分鐘會寄一份進度到妳的托管伺服器；手機打開這兩個遊戲時先抓那份來看。'
-                + '手機上只能看，不能改，也不會蓋掉手機自己那份；想玩手機自己那份，按窗底下「玩手機這份」。'
-                + '只寄遊戲裡的數字和文字（錢、菜單、做好的料、店員、日記、願望、團員和通告），圖片、歌、劇情、聊天、金鑰都不寄。' } });
+        A.registerHelp({ pc_sync: { title: '跨裝置進度檢視',
+            body: '請在電腦與手機上同時啟用此功能。「書咖」與「素顏企劃」在電腦上存檔約 30 秒後，會將進度上傳至托管伺服器。\n\n'
+                + '手機開啟遊戲時，會以唯讀模式顯示電腦進度，不會覆寫手機存檔。若要繼續使用手機存檔，請選擇「玩手機這份」。\n\n'
+                + '同步範圍僅限遊戲內的文字與數值，例如店員資料、菜單、團員及通告。圖片、歌曲、劇情、聊天紀錄及金鑰不會上傳。' } });
     }
     function mount(el) {
         if (!el) return;
@@ -416,7 +416,7 @@
             if (!e.target.closest('.pcs-save')) return;
             const R = g('OS_RELAY'), A = g('AUI');
             const url = (el.querySelector('.pcs-url') || {}).value || '', token = (el.querySelector('.pcs-token') || {}).value || '';
-            if (!url.trim() || !token.trim()) { if (A && A.toast) A.toast('網址和通行碼都要填', { type: 'warn' }); return; }
+            if (!url.trim() || !token.trim()) { if (A && A.toast) A.toast('請輸入伺服器網址與通行碼', { type: 'warn' }); return; }
             // 只存網址和通行碼，不動「伺服器代跑回覆」的開關（酒館的回覆照舊走酒館）
             if (!R || !R.setCfg || !R.setCfg({ url: url.trim(), token: token.trim() })) return;
             if (!setCfg({ on: true, lastHash: '' })) return;

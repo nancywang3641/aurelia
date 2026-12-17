@@ -776,7 +776,7 @@
         const icon = x.why ? 'fa-solid fa-ban' : (x.ok ? 'fa-solid fa-check' : 'fa-solid fa-xmark');
         const cls = x.why ? 'is-block' : (x.ok ? 'is-ok' : 'is-fail');
         const what = x.what + (x.n > 1 ? '（' + x.n + ' 次）' : '');
-        const note = x.lost ? '做好了，但對方已經走了，沒交回去' : (x.err || '');
+        const note = x.lost ? '處理完成，但連線已中斷，無法傳回結果' : (x.err || '');
         return '<div class="keyrun-line ' + cls + '"><i class="' + icon + '"></i>'
             + '<span class="keyrun-when">' + _esc(_when(x.t)) + '</span>'
             + '<span class="keyrun-what">' + _esc(what) + '</span>'
@@ -786,22 +786,22 @@
     }
     function _html() {
         const help = (win.AUI && win.AUI.helpBtn) ? win.AUI.helpBtn('keyrun') : '';
-        let h = '<div class="set-label"><span><i class="fa-solid fa-key"></i> 本機 AI 借用接口' + help + '</span>'
+        let h = '<div class="set-label"><span><i class="fa-solid fa-key"></i> 本機 AI 接口授權' + help + '</span>'
             + '<label class="toggle-switch"><input type="checkbox" class="keyrun-switch"' + (_on ? ' checked' : '') + '><span class="slider"></span></label></div>';
         if (_on) {
-            const sum = _stats.n ? '這次做了 ' + _stats.n + ' 件' + (_money(_stats.usd, _stats.cny) ? '・約 ' + _money(_stats.usd, _stats.cny) : '') : '';
+            const sum = _stats.n ? '本次已處理 ' + _stats.n + ' 筆請求' + (_money(_stats.usd, _stats.cny) ? '・約 ' + _money(_stats.usd, _stats.cny) : '') : '';
             h += '<div class="keyrun-live">'
                 + (_keep
-                    ? '<div class="keyrun-row"><span class="keyrun-left">奧瑞亞開著就借</span>'
-                      + '<button type="button" class="set-btn keyrun-renew">換一組</button></div>'
+                    ? '<div class="keyrun-row"><span class="keyrun-left">啟動時自動授權</span>'
+                      + '<button type="button" class="set-btn keyrun-renew">重設通行碼</button></div>'
                     : '<div class="keyrun-row"><span class="keyrun-left">' + _left() + '</span>'
-                      + '<button type="button" class="set-btn keyrun-more">多 ' + MORE_MIN + ' 分鐘</button></div>')
-                + '<label class="keyrun-keep"><input type="checkbox" class="keyrun-keep-box"' + (_keep ? ' checked' : '') + '> 記住這組碼，奧瑞亞開著就自動借</label>'
+                      + '<button type="button" class="set-btn keyrun-more">延長 ' + MORE_MIN + ' 分鐘</button></div>')
+                + '<label class="keyrun-keep"><input type="checkbox" class="keyrun-keep-box"' + (_keep ? ' checked' : '') + '> 記住通行碼並於啟動時自動授權</label>'
                 + '<div class="keyrun-cap">通行碼</div>'
                 + (_code
                     ? '<div class="keyrun-row"><input class="set-input keyrun-code" readonly value="' + _esc(_code) + '">'
                       + '<button type="button" class="set-btn keyrun-copy"><i class="fa-regular fa-copy"></i> 複製</button></div>'
-                    : '<div class="keyrun-state">記住了，不再顯示；要換就按「換一組」</div>')
+                    : '<div class="keyrun-state">已記住通行碼。如需更換，請選擇「重設通行碼」。</div>')
                 + '<div class="keyrun-state' + (_busy ? ' is-busy' : '') + '">' + _esc(_stateText()) + '</div>'
                 + (sum ? '<div class="keyrun-sum">' + _esc(sum) + '</div>' : '')
                 + '</div>';
@@ -809,7 +809,7 @@
         const list = _logLoad();
         if (list.length) {
             h += '<div class="keyrun-log"><div class="keyrun-log-head"><span>記錄</span>'
-                + '<button type="button" class="keyrun-clear">清掉</button></div>'
+                + '<button type="button" class="keyrun-clear">清空紀錄</button></div>'
                 + list.slice(0, SHOW_MAX).map(_lineHtml).join('') + '</div>';
         }
         return h;   // 沒有記錄：開著時上面那行「等對方來拿工作…」就是空的樣子，關著只剩開關那排
@@ -830,10 +830,10 @@
     }
     function _copy(el) {
         const inp = el.querySelector('.keyrun-code');
-        const done = () => _toast('通行碼複製好了，貼給要借用的 AI', 'success');
+        const done = () => _toast('已複製通行碼，請僅提供給已授權的本機 AI。', 'success');
         const fallback = () => {
             try { inp.focus({ preventScroll: true }); inp.select(); if (document.execCommand('copy')) return done(); } catch (e) {}
-            _toast('沒複製到，長按通行碼自己複製', 'warn');
+            _toast('複製失敗，請長按通行碼手動複製。', 'warn');
         };
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(_code).then(done, fallback);
@@ -842,9 +842,9 @@
     }
     function _regHelp() {
         if (!(win.AUI && win.AUI.registerHelp)) return;
-        win.AUI.registerHelp({ keyrun: { title: '本機 AI 借用接口',
-            body: '打開後，這台電腦上的 AI（像丹）可以請奧瑞亞用妳接好的接口畫圖、念台詞、生音效、叫文字模型、問 Jev、叫 Nano 拆圖，只拿得到圖、聲音和模型回的字，拿不到金鑰。叫文字模型照妳「哪件事走哪個模型」那張表走。'
-                + '它要有這次的通行碼才叫得動，時間到或重整頁面就自己關。勾「記住」就不限時、重開奧瑞亞也自己打開，碼只要給一次；關掉開關就忘掉，按「換一組」舊碼馬上作廢。瀏覽器問要不要讓網頁連到這台裝置，按允許。' } });
+        win.AUI.registerHelp({ keyrun: { title: '本機 AI 接口授權',
+            body: '允許本機 AI 透過奧瑞亞使用已設定的圖片、語音、音效、文字、決策及圖片拆分服務。文字任務依「任務分流」設定執行。服務只會回傳生成結果，不會提供 API 金鑰。\n\n'
+                + '連線需使用通行碼，逾時或重新整理頁面後會自動停用。若勾選「記住通行碼並於啟動時自動授權」，授權將持續有效，重新開啟奧瑞亞時也會自動啟用。\n\n關閉開關可清除已記住的授權。選擇「重設通行碼」後，舊通行碼會立即失效。若瀏覽器要求本機連線權限，請確認連線來源後再允許。' } });
     }
     function mount(el) {
         if (!el) return;

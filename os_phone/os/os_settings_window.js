@@ -37,19 +37,19 @@
         { id: 'home', name: '總覽', short: '總覽', icon: 'fa-table-cells-large', fresh: true, mount: function (box) { mountHome(box); } },   // fresh＝每次切到都重畫
         { id: 'ai', name: 'AI 模型', short: '模型', icon: 'fa-plug', sys: 'api' },
         // ⏱ 自喚醒（12-12）：沒人按、自己叫模型的功能一頁看全部（os_wake.js 畫）；fresh＝每次切到都重看今天幾次、下次什麼時候
-        { id: 'wake', name: '自喚醒', short: '喚醒', icon: 'fa-clock-rotate-left', fresh: true, mount: function (box) { const W = win.OS_WAKE || window.OS_WAKE; if (W && W.mount) return W.mount(box); box.textContent = '自喚醒還沒載入完整，請重新整理一次。'; } },
+        { id: 'wake', name: '自喚醒', short: '喚醒', icon: 'fa-clock-rotate-left', fresh: true, mount: function (box) { const W = win.OS_WAKE || window.OS_WAKE; if (W && W.mount) return W.mount(box); box.textContent = '自喚醒尚未載入，請重新整理頁面。'; } },
         { id: 'img', name: '圖片', short: '圖片', icon: 'fa-image', sys: 'img' },
         { id: 'voice', name: '語音', short: '語音', icon: 'fa-volume-high', sys: 'voice' },
         { id: 'story', name: '劇情', short: '劇情', icon: 'fa-book-open', subs: [
-            { id: 'view', name: '畫面與聲音', mount: function (box) { const V = win.VN_Settings || window.VN_Settings; if (V && V.mountInto) return V.mountInto(box); box.textContent = '劇情還沒載入完整，請重新整理一次。'; } },
+            { id: 'view', name: '畫面與聲音', mount: function (box) { const V = win.VN_Settings || window.VN_Settings; if (V && V.mountInto) return V.mountInto(box); box.textContent = '劇情尚未載入，請重新整理頁面。'; } },
             { id: 'asset', name: '素材資料夾', sys: 'vn', gen: 'asset' },
             { id: 'ctx', name: '章節記憶', sys: 'vn', gen: 'ctx' },
             // 🎬 導演（11-18 從變數工坊搬來）；fresh＝每次切到都重畫，換了故事才讀得到那個故事的導演重點
-            { id: 'director', name: '導演', fresh: true, mount: function (box) { const A = win.OS_AVS_STATE || window.OS_AVS_STATE; if (A && A.mountDirector) return A.mountDirector(box); box.textContent = '劇情狀態那支還沒載好，請重新整理一次。'; } },
+            { id: 'director', name: '導演', fresh: true, mount: function (box) { const A = win.OS_AVS_STATE || window.OS_AVS_STATE; if (A && A.mountDirector) return A.mountDirector(box); box.textContent = '劇情狀態模組尚未載入，請重新整理頁面。'; } },
             { id: 'panel', name: '面板', sys: 'vn', gen: 'panel', only: 'st' },
             { id: 'back', name: '後台', sys: 'vn', gen: 'back', only: 'pwa' },
         ] },
-        { id: 'lobby', name: '大廳', short: '大廳', icon: 'fa-house', mount: function (box) { const L = win.LobbyStage || window.LobbyStage; if (L && L.mountSettings) return L.mountSettings(box); box.textContent = '大廳還沒載入完整，請重新整理一次。'; } },
+        { id: 'lobby', name: '大廳', short: '大廳', icon: 'fa-house', mount: function (box) { const L = win.LobbyStage || window.LobbyStage; if (L && L.mountSettings) return L.mountSettings(box); box.textContent = '大廳尚未載入，請重新整理頁面。'; } },
         { id: 'sys', name: '備份與系統', short: '備份', icon: 'fa-database', sys: 'sys' },
     ];
     const secOf = function (id) { return SECTIONS.find(function (s) { return s.id === id; }) || SECTIONS[0]; };
@@ -103,19 +103,19 @@
     }
     function mountHome(box) {
         const llm = llmState(), img = imgState(), vo = voiceOn(), bk = backupLast(), st = isStandalone();
-        let h = '<p class="asw-lead">設定第一項即可開始，其他項目可稍後設定。</p><div class="asw-cards">';
+        let h = '<p class="asw-lead">完成寫作模型設定後即可開始，其餘項目可稍後調整。</p><div class="asw-cards">';
         const mk = mockMode();
         h += mk !== 'off'
-            ? card('ai', '寫作模型', mk === 'dice' ? '假回覆・自動骰' : '假回覆・手貼', 'ok', '假回覆測試開著：每一通都不叫模型，' + (mk === 'dice' ? '照預設文本骰一則回覆' : '跳框等人貼回覆') + '。關掉在 AI 模型 → 任務分流最上面。')
+            ? card('ai', '寫作模型', mk === 'dice' ? '模擬回覆・隨機' : '模擬回覆・手動', 'ok', '已啟用模擬回覆測試，系統會' + (mk === 'dice' ? '隨機套用預設文本' : '等待手動輸入回覆') + '。可在「AI 模型 → 任務分流」關閉。')
             : llm.ok
             ? card('ai', '寫作模型', '已設定', 'ok', '負責撰寫劇情、聊天與電話。' + (llm.via === 'tavern' ? '目前使用酒館連線。' : '目前模型：' + llm.model + '。'))
-            : card('ai', '寫作模型', '未設定', 'warn', '負責撰寫劇情、聊天與電話。未設定時，所有功能都不會回應。', true);
+            : card('ai', '寫作模型', '未設定', 'warn', '負責撰寫劇情、聊天與電話。請先設定模型以啟用相關功能。', true);
         if (img) {
-            const head = '設定後才會產生頭像、立繪、背景和插圖。';
+            const head = '設定圖片來源後即可生成頭像、立繪、背景與插圖。';
             if (img.unset >= img.total) h += card('img', '圖片', '選用', '', head + '共 ' + img.total + ' 個用途，皆未設定。');
             else if (img.unset > 0) h += card('img', '圖片', '部分設定', '', head + '共 ' + img.total + ' 個用途，' + img.unset + ' 個未設定。');
             else h += card('img', '圖片', '已設定', 'ok', '共 ' + img.total + ' 個用途，皆已設定。');
-        } else h += card('img', '圖片', '選用', '', '設定後才會產生頭像、立繪、背景和插圖。');
+        } else h += card('img', '圖片', '選用', '', '設定圖片來源後即可生成頭像、立繪、背景與插圖。');
         h += vo ? card('voice', '角色語音', '已開啟', 'ok', '角色台詞會以語音播放。')
                 : card('voice', '角色語音', '已關閉', '', '角色台詞不播放語音。');
         const where = st ? '資料保存在本裝置的瀏覽器中。' : '手機應用與設定保存在本裝置中。';
@@ -138,7 +138,7 @@
         if (!b) return;
         // 假回覆測試開著：不管模型接了沒，每一通都不叫模型，牌子寫這個（不然會以為是模型沒接才沒回應）
         const mk = mockMode();
-        const text = mk !== 'off' ? (mk === 'dice' ? '假回覆・自動骰' : '假回覆・手貼') : (!llmState().ok ? '未設定' : '');
+        const text = mk !== 'off' ? (mk === 'dice' ? '模擬回覆・隨機' : '模擬回覆・手動') : (!llmState().ok ? '未設定' : '');
         let tag = b.querySelector('.asw-nav-tag');
         if (text && !tag) { tag = doc.createElement('span'); b.appendChild(tag); }
         if (text) { tag.className = 'asw-nav-tag' + (mk !== 'off' ? ' is-mock' : ''); tag.textContent = text; }

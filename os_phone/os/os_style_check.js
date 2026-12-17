@@ -167,7 +167,7 @@
             if (!fg0 || fg0.a < 0.05) continue;
             const bg = bgOf(el);
             const item = { text: text.slice(0, 24), path: pathOf(el), fg: toHex(fg0) + (fg0.a < 1 ? '@' + fg0.a.toFixed(2) : '') };
-            if (bg.image) { if (cs.textShadow === 'none') unknown.push(Object.assign(item, { why: '底是圖片、字沒有陰影' })); continue; }
+            if (bg.image) { if (cs.textShadow === 'none') unknown.push(Object.assign(item, { why: '圖片背景上的文字未設定陰影' })); continue; }
             let worst = Infinity, worstBg = null;
             for (const b0 of bg.bases) {
                 let b = b0;
@@ -357,7 +357,7 @@
                 await p.open();
                 if (p.theme) { undo = _setTheme(p.theme); await wait(300); }   // 開手機時會照她選的主題重掛一次，所以開完才換
                 const root = typeof p.root === 'function' ? p.root() : p.root;
-                if (!root) rec.err = '打不開或找不到畫面';
+                if (!root) rec.err = '無法開啟或找不到指定畫面';
                 else Object.assign(rec, scan(root, { surface: p.surface, noPalette: p.ownSkin }));
             } catch (e) { rec.err = String(e && e.message || e); }
             try { await p.close(); } catch (e) {}
@@ -370,8 +370,8 @@
     // 給人／給別的 AI 看的報告（markdown）
     function report(r) {
         r = r || _last;
-        if (!r) return '還沒跑過樣式體檢';
-        const L = ['# 奧瑞亞樣式體檢 ' + r.at.slice(0, 16).replace('T', ' '), '',
+        if (!r) return '尚未執行介面樣式檢測';
+        const L = ['# 奧瑞亞介面樣式檢測 ' + r.at.slice(0, 16).replace('T', ' '), '',
             '說明：「看不清」＝字和底的對比低於 3（大字 2）；「偏淡」＝低於 4.5（大字 3）；「色票外」＝不在 docs/DESIGN.md（手機＝目前主題格子）裡的顏色。' +
             '「點不到」＝點擊區短邊小於 24px（WCAG 2.2）；「點擊區偏小」＝小於 44px（Apple HIG）；「iPhone 會放大」＝輸入框字小於 16px；「字太小」＝小於 10px。只列、不自動改。', ''];
         r.list.forEach(p => {
@@ -399,12 +399,12 @@
         boxEl.querySelector('#osc-go').onclick = async () => {
             const A = win.AUI || window.AUI;
             const n = buildDefaults().length + panels.length;
-            const ok = A && A.confirm ? await A.confirm('會把 ' + n + ' 個畫面一個個打開來量（設置窗、角色中心、手機每個 app，手機再換深色主題量一次）。\n\n不叫模型、不花錢，大約 ' + Math.ceil(n * 2.5 / 60) + ' 分鐘；跑的時候畫面會自己開開關關，別點。\n\n量完右下角跳出報告。', { title: '樣式體檢' }) : true;
+            const ok = A && A.confirm ? await A.confirm('系統將依序檢查 ' + n + ' 個畫面，涵蓋設置視窗、角色中心，以及手機應用程式的一般與深色主題。\n\n檢測不會呼叫模型，預計需時 ' + Math.ceil(n * 2.5 / 60) + ' 分鐘。期間系統會自動切換畫面，請暫停操作。\n\n完成後可在右下角查看報告。', { title: '介面樣式檢測' }) : true;
             if (!ok) return;
             try { _sw() && _sw().close(); } catch (e) {}
             await wait(400);
             const box = _box();
-            const r = await runAll({ onStep: (i, total, p) => { box.querySelector('.osc-body').textContent = '量第 ' + (i + 1) + '／' + total + ' 個：' + p.name + '…'; } });
+            const r = await runAll({ onStep: (i, total, p) => { box.querySelector('.osc-body').textContent = '正在檢查第 ' + (i + 1) + '／' + total + ' 個：' + p.name + '…'; } });
             _paint(box, r);
         };
     }
@@ -412,12 +412,12 @@
         let b = doc.querySelector('.osc-box');
         if (!b) {
             b = doc.createElement('div'); b.className = 'os-mock osc-box';
-            b.innerHTML = '<div class="os-mock-hd"><b>樣式體檢</b></div><div class="osc-body os-chk"></div><div class="os-mock-acts"><button type="button" data-osc="copy">複製報告</button><button type="button" data-osc="close">關閉</button></div>';
+            b.innerHTML = '<div class="os-mock-hd"><b>介面樣式檢測</b></div><div class="osc-body os-chk"></div><div class="os-mock-acts"><button type="button" data-osc="copy">複製報告</button><button type="button" data-osc="close">關閉</button></div>';
             doc.body.appendChild(b);
             b.addEventListener('click', ev => {
                 const t = ev.target.closest('[data-osc]'); if (!t) return;
                 if (t.dataset.osc === 'close') { unmark(); b.remove(); }
-                if (t.dataset.osc === 'copy') { try { navigator.clipboard.writeText(report()); t.textContent = '複製好了'; } catch (e) { t.textContent = '複製失敗'; } }
+                if (t.dataset.osc === 'copy') { try { navigator.clipboard.writeText(report()); t.textContent = '已複製報告'; } catch (e) { t.textContent = '複製失敗'; } }
             });
         }
         return b;
@@ -425,7 +425,7 @@
     function _paint(b, r) {
         const body = b.querySelector('.osc-body');
         const sick = r.list.filter(p => p.err || (p.bad || []).length || (p.weak || []).length || (p.off || []).length || (p.fonts || []).length);
-        body.innerHTML = '<div class="os-chk-sum ' + (sick.length ? 'bad' : 'good') + '">' + r.list.length + ' 個畫面，' + (sick.length ? sick.length + ' 個有東西要看' : '都沒問題') + '</div>' +
+        body.innerHTML = '<div class="os-chk-sum ' + (sick.length ? 'bad' : 'good') + '">' + r.list.length + ' 個畫面，' + (sick.length ? sick.length + ' 個需確認' : '未發現問題') + '</div>' +
             r.list.map(p => {
                 const n = (p.bad || []).length, m = (p.weak || []).length, o = (p.off || []).length + (p.fonts || []).length;
                 const good = !p.err && !n && !m && !o;

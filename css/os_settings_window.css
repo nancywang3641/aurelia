@@ -379,8 +379,6 @@
 .asw-sys .btn-save { background: var(--asw-accent); color: var(--asw-on-accent); border-radius: var(--asw-r-pill); box-shadow: none; }
 .asw-sys .btn-save:hover { background: var(--asw-accent-hover); }
 .asw-wide[data-skin="story"] .asw-sys .set-footer { padding-bottom: 0; }
-/* 圖片頁最上面那排（畫風／NAI／ComfyUI／自訂接口…）：手機是每列三格；夠寬時排成一列 */
-.asw-wide .asw-sys .img-srctab-row.img-conn-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 
 /* ═════ ④ 頁面裡共用的零件（大廳頁、劇情頁、總覽頁都用這幾樣，各頁長一樣）═════ */
 .asw-cols { display: grid; grid-template-columns: var(--asw-cols); gap: var(--asw-cols-gap); align-items: start; }
