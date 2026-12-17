@@ -537,6 +537,10 @@
                 live.items.push({ node, mark });
                 this._moveNode(wrapper, node);
             }
+            // 美化區塊後面常跟著空段落或 <br>，單獨包一格會畫出一個空框；節點留著（關窗要還），只藏外框。
+            container.querySelectorAll(':scope > .native-render-wrapper').forEach(w => {
+                if (!w.textContent.trim() && !w.querySelector('img,video,iframe,canvas,svg,audio')) w.hidden = true;
+            });
             this._chatObserver?.takeRecords();
             container.querySelectorAll('.TH-render iframe').forEach(f => this._watchOpeningFrame(f, live));
             return container.children.length;
