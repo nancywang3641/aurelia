@@ -1307,10 +1307,11 @@
             _writeSkins(all);
         }
     }
-    function _skins() {
+    function _skins(personaId) {
         if (!playerSlot) _selectPlayer(window.OS_PERSONA?.getCurrent?.().id);
         const all = _skinStore();
-        if (Object.hasOwn(all, playerSlot)) all.player = all[playerSlot];
+        const slot = _slot(personaId) || playerSlot;
+        if (Object.hasOwn(all, slot)) all.player = all[slot];
         // 角色中心、後院、造型店和行李箱照舊只看一個 player。
         for (const k of Object.keys(all)) if (k.startsWith(SLOT)) delete all[k];
         return all;
@@ -1324,16 +1325,17 @@
         if (S.active && S.player) _applySkin(S.player, 'player');
         _playerChanged();
     });
-    function _saveSkin(key, skin) {
+    function _saveSkin(key, skin, personaId) {
         if (key === 'player' && !playerSlot) _selectPlayer(window.OS_PERSONA?.getCurrent?.().id);
         const all = _skinStore();
-        if (key === 'player' && playerSlot) {
-            all[playerSlot] = skin;
-            if (skin) all.player = skin;
+        const slot = _slot(personaId) || playerSlot;
+        if (key === 'player' && slot) {
+            all[slot] = skin;
+            if (skin && slot === playerSlot) all.player = skin;
         } else if (skin) all[key] = skin;
         else delete all[key];
         if (!_writeSkins(all)) return false;
-        if (key === 'player') _playerChanged();
+        if (key === 'player' && slot === playerSlot) _playerChanged();
         return true;
     }
     // 換裝：把角色元素整顆換掉（img↔div 走路圖兩種形態）
@@ -3909,8 +3911,8 @@
         setPlot,                            // 🏘 地塊「空地↔蓋房」切換（經濟③入住流程呼叫；console 也可手動）
         // 🧍 主角在大廳的樣子（裝扮室換過的皮膚，沒有就是剪影）：後院那種別的舞台也用同一個小人
         //   回 { src } 單張立姿（原圖朝左）或 { sheet } 3×4 走路圖
-        playerLook: async () => {
-            const skin = _skins()['player'];
+        playerLook: async (personaId) => {
+            const skin = _skins(personaId)['player'];
             const src = skin ? await resolveRef(skin.ref).catch(() => null) : null;
             if (src) return skin.kind === 'sheet' ? { sheet: src } : { src };
             return { src: (localStorage.getItem('lobby_stage_mc') === 'm') ? ASSET.mcM : ASSET.mcF };

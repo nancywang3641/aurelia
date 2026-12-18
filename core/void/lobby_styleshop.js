@@ -57,14 +57,21 @@
         if (S) return;
         const st = LS();
         const actor = opts.actor || (st && st._S && st._S.player) || { key: 'player', name: '你' };
+        // 清單鉛筆也能改別張證。此時不露出只會操作現用人設的角色中心底頁。
+        const other = opts.personaId && opts.personaId !== win.OS_PERSONA.getCurrent().id;
         let host = opts.host || doc.querySelector('.acg-root');
-        if (!host) {
+        if (!host && !other) {
             const G = window.OS_CHAR_GALLERY || win.OS_CHAR_GALLERY;
             if (G && G.open) { try { await G.open(actor.name || '你', { actor, tab: 'dress' }); } catch (e) {} }
             host = doc.querySelector('.acg-root');
         }
         build(host, actor);
-        if (!(await available())) { showClosed(); return; }
+        const shop = S;
+        shop.personaId = opts.personaId;
+        shop.onWear = opts.onWear;
+        const ready = await available();
+        if (S !== shop) return;
+        if (!ready) { showClosed(); return; }
         start();
     }
 
@@ -114,6 +121,7 @@
         body.innerHTML = '<div class="lss-closed"><i class="fa-solid fa-store-slash"></i>' +
             '<b>造型店今天沒開</b><span>這裡的衣櫥只在電腦上的酒館打得開。在那邊配好的樣子，這裡也看得到。</span>' +
             '<button class="lss-go" type="button">回裝扮頁</button></div>';
+        if (!S.host) body.querySelector('.lss-go').textContent = '返回';
         body.querySelector('.lss-go').onclick = close;
     }
 
@@ -139,7 +147,7 @@
     function startRecipe() {
         const st = LS();
         let sk = null;
-        try { sk = st && st._b && st._b.skins ? st._b.skins()['player'] : null; } catch (e) {}
+        try { sk = st && st._b && st._b.skins ? st._b.skins(S.personaId)['player'] : null; } catch (e) {}
         if (sk && sk.recipe) return JSON.parse(JSON.stringify(sk.recipe));
         return { id: (sk && sk.preset) || START };
     }
@@ -483,13 +491,22 @@
         S.busy++;
         waiting(true, '拍照中', '把新樣子拍成走路圖');
         try {
-            const url = await bakeSheet(S.c);
-            const old = b.skins ? b.skins()['player'] : null;
+            const shop = S, { personaId, onWear } = shop;
+            const url = await bakeSheet(shop.c);
+            if (shop !== S) return;
+            const old = b.skins ? b.skins(personaId)['player'] : null;
             const id = 'shop_' + Date.now().toString(36);
             await b.idbPut(id, url);
-            const skin = { kind: 'sheet', ref: { idb: id }, smooth: true, hk: HK, recipe: S.R };
-            if (!b.saveSkin('player', skin)) { await b.idbDel(id).catch(() => {}); return; }
+            if (shop !== S) { await b.idbDel(id); return; }
+            const skin = { kind: 'sheet', ref: { idb: id }, smooth: true, hk: HK, recipe: shop.R };
+            if (!b.saveSkin('player', skin, personaId)) { await b.idbDel(id).catch(() => {}); return; }
             if (old && old.recipe && old.ref && old.ref.idb) b.idbDel(old.ref.idb).catch(() => {});   // 上一次造型店拍的那張用不到了
+            onWear?.();
+            if (personaId && personaId !== win.OS_PERSONA.getCurrent().id) {
+                A().toast('已換好這張身分證的小人');
+                close();
+                return;
+            }
             const p = st._S && st._S.player;
             if (p && b.applySkin) b.applySkin(p, 'player');
             const a = A(); if (a && a.toast) a.toast('換好了，大廳裡的你已經是這個樣子');

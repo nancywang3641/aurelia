@@ -98,13 +98,20 @@
         ).join('') + more;
     }
 
+    let revision = 0;
     async function render(container) {
         if (container) _host = container;
         if (!_host) return;
+        const ticket = ++revision;
+        const wrist = _host.closest('.lw-persona');
         if (!_th()) { _host.innerHTML = '<div class="wbm"><div class="wbm-empty">酒館助手還沒就緒，等一下再打開</div></div>'; return; }
-        if (!_host.querySelector('.wbm')) _host.innerHTML = '<div class="wbm"><div class="wbm-empty">讀取中…</div></div>';
+        if (!_host.querySelector('.wbm')) {
+            _host.innerHTML = wrist
+                ? '<div class="lw-pending" role="status" aria-label="讀取世界書">' + win.AureliaSeek.html('mid') + '</div>'
+                : '<div class="wbm"><div class="wbm-empty">讀取中…</div></div>';
+        }
         const s = await _read();
-        if (!s) return;
+        if (!s || ticket !== revision) return;
         _st = s;
         const charRows = [s.char.primary, ...s.char.additional].filter(Boolean).map(b => _row(b, 'char', s.auto.includes(b)));
         _host.innerHTML = '<div class="wbm">' +
@@ -116,11 +123,17 @@
             '<input type="search" class="wbm-search" placeholder="打書名找" value="' + esc(_q) + '">' +
             '<div class="wbm-list">' + _listHtml(s) + '</div></div>' +
             '</div>';
+        function buttons(parent) {
+            if (!wrist) return;
+            parent.querySelectorAll('.wbm-x').forEach(b => b.classList.add('lw-hb'));
+            parent.querySelectorAll('.wbm-add, .wbm-fix').forEach(b => b.classList.add('pxb-btn'));
+        }
+        buttons(_host);
         const inp = _host.querySelector('.wbm-search');
         inp.addEventListener('input', () => {
             _q = inp.value;
             const list = _host.querySelector('.wbm-list');
-            if (list && _st) list.innerHTML = _listHtml(_st);
+            if (list && _st) { list.innerHTML = _listHtml(_st); buttons(list); }
         });
         _host.querySelector('.wbm').addEventListener('click', (e) => {
             const btn = e.target.closest('button');

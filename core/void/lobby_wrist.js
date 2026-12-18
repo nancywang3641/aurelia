@@ -212,6 +212,68 @@
             seal.append(arc);
         }
 
+        // 只控制內頁的入場，等待動畫照常播放。
+        const reveal = () => root.classList.toggle('lw-reveal', !fxOff());
+        root.addEventListener('pointerdown', () => root.classList.remove('lw-reveal'));
+        const editor = `<div class="ps-edit lw-editor" id="ps-modal">
+            ${head('Edit persona', '編輯人設', `<span class="lw-hbs">
+                <button class="lw-hb" id="ps-btn-cancel" type="button" aria-label="返回">${fa('fa-arrow-left')}</button>
+                <button class="pxb-btn is-main" id="ps-btn-save" type="button">儲存</button>
+            </span>`)}
+            <div class="lw-fields">
+                <div class="lw-identity">
+                    <button type="button" class="lw-camera" id="ps-av-upload" aria-label="換頭像" title="換頭像">
+                        ${fa('fa-user')}<img id="ps-av-preview" alt="" hidden>${fa('fa-camera')}
+                    </button>
+                    <label>名稱<input id="ps-f-name" type="text" autocomplete="off"></label>
+                    <button class="lw-hb lw-link" type="button" aria-label="頭像網址與清除" title="頭像網址與清除" aria-expanded="false">${fa('fa-ellipsis')}</button>
+                </div>
+                <div class="lw-url" hidden>
+                    <input id="ps-f-avatar" type="text" aria-label="頭像網址" placeholder="貼圖片網址">
+                    <button class="pxb-btn" id="ps-av-clear" type="button">清除</button>
+                </div>
+                <label class="lw-bio">描述<textarea id="ps-f-desc" rows="2"></textarea></label>
+                <div class="lw-look">
+                    <div class="lw-figure"></div>
+                    <div><b>大廳小人</b><p>只換這張身分證的小人。</p>
+                        <button class="pxb-btn lw-shop" type="button">${fa('fa-shirt')}造型店</button>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+        // 手環與原手機共用編輯、取消和儲存流程。清單鉛筆可以指向非現用人設。
+        root.addEventListener('ps-edit-open', ({ target, detail: { id, local } }) => {
+            reveal();
+            const get = sel => target.querySelector(sel);
+            const more = get('.lw-link'), url = get('.lw-url');
+            more.hidden = !local;
+            url.hidden = true;
+            more.setAttribute('aria-expanded', 'false');
+            more.onclick = () => {
+                url.hidden = !url.hidden;
+                more.setAttribute('aria-expanded', String(!url.hidden));
+            };
+            get('.pxb-ttl small').textContent = id ? 'Edit persona' : 'New persona';
+            get('.lw-look').hidden = !id;
+            if (!id) return;
+            const figure = doc.createElement('div');
+            figure.className = 'lw-figure';
+            get('.lw-figure').replaceWith(figure);
+            figure.innerHTML = win.AureliaSeek.html('tiny');
+            const paint = async () => {
+                const look = await win.LobbyStage.playerLook(id);
+                if (!figure.isConnected) return;
+                const img = doc.createElement('img');
+                img.alt = '大廳小人';
+                img.classList.toggle('lw-walk', !!look.sheet);
+                win.LobbyStage._b.sfRetry(img);
+                img.src = look.sheet || look.src;
+                figure.replaceChildren(img);
+            };
+            const shop = () => win.LobbyStyleShop.open({ personaId: id, onWear: paint });
+            get('.lw-shop').onclick = shop;
+            paint();
+        });
         let photo = 0, check = 0, tab = '';
         async function paintID() {
             const ticket = ++photo, p = P.getCurrent();
@@ -258,13 +320,15 @@
             const header = q('.lw-hd'), controls = q('.lw-hbs');
             header.innerHTML = ttl(...title);
             header.append(controls);
-            if (tab) P.launch(host, tab);
+            sheet.back.innerHTML = fa('fa-arrow-left');
+            controls.querySelector('.lw-x').innerHTML = fa('fa-xmark');
+            if (tab) { reveal(); P.launch(host, tab, editor); }
             else { paintID(); jobs(); }
         }
         q('.lw-choose').onclick = () => show('me');
         q('.lw-books').onclick = () => show('wb');
         q('.lw-edit').onclick = () => {
-            P.launch(host, 'me');
+            P.launch(host, 'me', editor);
             P.openEditModal(P.getCurrent().id);
         };
         host.addEventListener('ps-selected', () => {
@@ -782,7 +846,7 @@
         let s = null, eatClick = 0;
         const start = (e, fromEdge) => {
             if (e.pointerType === 'mouse' || !opened || s || left.classList.contains('li-band-only')) return;
-            if ((page === 1) === !!fromEdge || e.target.closest('.avs-popup-open')) return;
+            if ((page === 1) === !!fromEdge || e.target.closest('.avs-popup-open, .lw-jobs input, .lw-jobs textarea')) return;
             s = { x: e.clientX, y: e.clientY, id: e.pointerId, w: host.getBoundingClientRect().width, on: false, dx: 0, t: performance.now() };
         };
         host.querySelector('.lw-pg1').addEventListener('pointerdown', (e) => start(e, false));
@@ -1012,8 +1076,9 @@
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !opened || left?.querySelector('.lw-pick')) return;
-        if (activeSheet === careers && careers && document.querySelector('.ps-edit.show')) {
-            document.querySelector('.ps-edit.show #ps-btn-cancel').click();
+        if (activeSheet === careers && careers && careers.pageEl.querySelector('.ps-edit.show')) {
+            if (document.querySelector('.acg-root, .aud-mask.on, .lss')) return;
+            careers.pageEl.querySelector('.ps-edit.show #ps-btn-cancel').click();
             e.preventDefault();
             return;
         }

@@ -185,7 +185,7 @@
         if (_tab === 'wb') (win.OS_WB_MOUNT || window.OS_WB_MOUNT).render(wb);
     }
 
-    function renderApp(container, tab) {
+    function renderApp(container, tab, editor) {
         _rootContainer = container;
         if (_editEl && _editEl.isConnected && !container.contains(_editEl)) _editEl.remove();   // 上一次搬出去還沒搬回來的
         const head = _hasWbTab()
@@ -194,15 +194,17 @@
                     <button class="ps-tab" type="button" data-tab="wb"><i class="fa-solid fa-book"></i> 世界書</button>
                </div>`
             : `<div class="ps-title"><i class="fa-solid fa-address-card"></i> 關於我</div>`;
+        const wait = editor ? '<div class="lw-pending" role="status" aria-label="讀取人設">' + win.AureliaSeek.html('mid') + '</div>'
+                            : '<div class="ps-message">載入中...</div>';
         container.innerHTML = `
             <div class="ps-app" id="ps-app-root">
                 <div class="ps-header">${head}</div>
                 <div class="ps-body" id="ps-list-container">
-                    <div class="ps-message">載入中...</div>
+                    ${wait}
                 </div>
                 <div class="ps-body" id="ps-wb-container" hidden></div>
 
-                <!-- 編輯頁：打開時搬到整個手機螢幕上（手機上小窗改不動長設定），自帶返回鍵 -->
+                ${editor || `<!-- 編輯頁：打開時搬到整個手機螢幕上（手機上小窗改不動長設定），自帶返回鍵 -->
                 <div class="ps-edit" id="ps-modal">
                     <div class="ps-edit-hd">
                         <button class="ps-edit-back" id="ps-btn-cancel" type="button" aria-label="返回"><i class="fa-solid fa-chevron-left"></i></button>
@@ -233,7 +235,7 @@
                             <textarea id="ps-f-desc" placeholder="詳細描述你的外觀、性格與背景..."></textarea>
                         </div>
                     </div>
-                </div>
+                </div>`}
             </div>
         `;
         _editEl = container.querySelector('#ps-modal');
@@ -241,7 +243,15 @@
         _showTab(tab || _tab);
 
         if (isStandalone()) refreshList();
-        else ready().then(refreshList).catch(e => AUI.alert('讀取酒館人設失敗，' + e.message));
+        else if (!editor || _tab === 'me') {
+            const list = container.querySelector('#ps-list-container');
+            ready().then(() => {
+                if (_rootContainer?.contains(list)) refreshList();
+            }).catch(e => {
+                list.textContent = '無法讀取酒館人設列表。';
+                AUI.alert('讀取酒館人設失敗，' + e.message);
+            });
+        }
     }
 
     async function pickPersona(el) {
@@ -383,7 +393,8 @@
     function openEditModal(id) {
         if (!_editEl) return;
         const modal = _editEl;
-        const titleEl = _q('#ps-modal-title');
+        const wrist = modal.classList.contains('lw-editor');
+        const titleEl = wrist ? _q('.pxb-ttl b') : _q('#ps-modal-title');
         const fName = _q('#ps-f-name');
         const fAvatar = _q('#ps-f-avatar');
         const fDesc = _q('#ps-f-desc');
@@ -403,16 +414,19 @@
             _q('#ps-av-clear').hidden = true;
             const upload = _q('#ps-av-upload');
             upload.disabled = !hostAPI().canUpload();
-            if (upload.disabled) upload.textContent = '換頭像需要酒館助手';
+            if (upload.disabled) {
+                if (wrist) upload.title = upload.ariaLabel = '換頭像需要酒館助手';
+                else upload.textContent = '換頭像需要酒館助手';
+            }
         }
 
         if (id) {
-            titleEl.textContent = '編輯設定';
+            titleEl.textContent = wrist ? '編輯人設' : '編輯設定';
             fName.value = p?.name || '';
             _editAvatar = p?.avatar || '';
             fDesc.value = p?.desc || '';
         } else {
-            titleEl.textContent = '新增設定';
+            titleEl.textContent = wrist ? '新增人設' : '新增設定';
             fName.value = '';
             _editAvatar = '';
             fDesc.value = '';
@@ -443,6 +457,10 @@
         modal.classList.toggle('ps-edit-fixed', !host);
         (host || doc.body).appendChild(modal);
         modal.classList.add('show');
+        if (wrist) {
+            fDesc.scrollTop = 0;
+            modal.dispatchEvent(new CustomEvent('ps-edit-open', { bubbles: true, detail: { id, local } }));
+        }
     }
 
     function closeEditModal() {
@@ -524,9 +542,9 @@
     const API = {
         ready, readPersona, saveRecord, getList,
         hasWorldbooks: _hasWbTab, openEditModal,
-        launch: function(container, tab) {
+        launch: function(container, tab, editor) {
             if (!container) return; 
-            renderApp(container, tab);
+            renderApp(container, tab, editor);
         },
         launchApp: function(container) { API.launch(container); },
         // 手環重新展開時重讀目前聊天的掛書。
