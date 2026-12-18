@@ -109,13 +109,16 @@
         if (_fade) clearInterval(_fade);
         _fadeTo = url;
         _fade = setInterval(() => {
-            if (audio.volume > 0.05) { audio.volume = Math.max(0, audio.volume - 0.05); }
-            else {
-                clearInterval(_fade); _fade = null; _fadeTo = '';
-                audio.pause();
-                audio.volume = BGM_VOLUME;
-                playLobbyBgm(url);
+            const before = audio.volume;
+            if (before > 0.05) {
+                audio.volume = before - 0.05;
+                // iOS 可能忽略音量設定，只有確實降低時才繼續淡出。
+                if (audio.volume < before) return;
             }
+            clearInterval(_fade); _fade = null; _fadeTo = '';
+            audio.pause();
+            audio.volume = BGM_VOLUME;
+            playLobbyBgm(url);
         }, 40);
     }
 

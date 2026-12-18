@@ -319,11 +319,11 @@
         async function jobs() {
             const ticket = ++check;
             for (const b of apply) b.disabled = true;
-            const line = await win.OS_LINES.current();
+            const line = await refreshDaily();
             if (ticket !== check) return;
             for (const b of apply) {
                 const hired = line === b.dataset.job;
-                b.disabled = hired;
+                b.disabled = !line || hired;
                 b.classList.toggle('is-main', !hired);
                 b.textContent = hired ? '在職中' : '應徵';
                 b.setAttribute('aria-label', b.textContent + ' ' + b.previousElementSibling.textContent);
@@ -358,11 +358,13 @@
         for (const b of apply) b.onclick = async () => {
             for (const a of apply) a.disabled = true;
             try {
-                if (await win.OS_LINES.current() === b.dataset.job) return;
+                const line = await currentLine();
+                if (!line || line === b.dataset.job) return;
                 if (b.dataset.job === 'raw') await win.OS_LINES.rawEntry('raw');
                 else await win.OS_LINES.invEntry();
             } finally {
                 if (opened && activeSheet === sheet) jobs();
+                else if (opened) refreshDaily();
             }
         };
         function onPersona({ detail }) {
@@ -641,6 +643,40 @@
         return sheet;
     }
 
+    async function currentLine() {
+        try { return await win.OS_LINES?.current?.(); } catch { return null; }
+    }
+    function dailyCard(i) {
+        const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(itemOpen(i)));
+        b.dataset.k = i.id; b.style.setProperty('--card', i.card); if (i.bg) b.style.setProperty('--pic', i.bg);   // 卡片底是那個地方的圖＋一層色（照 Arc 小樣；素顏企劃＝選團那頁的剪影疊舞台）
+        return b;
+    }
+    function emptyDaily(daily) {
+        daily.innerHTML = '<p class="lw-none">還沒放日常，按右上的筆挑</p>';
+    }
+    let dailyCheck = 0;
+    async function refreshDaily(opening = false) {
+        const daily = wrist.querySelector('.lw-daily'), ticket = ++dailyCheck;
+        // 手環會沿用上一次展開的節點，讀完目前存檔前先移除舊卡。
+        const raw = daily.querySelector('[data-k="raw"]');
+        if (opening && raw) {
+            raw.remove();
+            if (!daily.childElementCount) emptyDaily(daily);
+        }
+        const line = await currentLine();
+        if (opened && ticket === dailyCheck && wrist.contains(daily)) {
+            const card = daily.querySelector('[data-k="raw"]');
+            if (line === 'raw' && chosen().includes('raw')) {
+                daily.querySelector('.lw-none')?.remove();
+                if (!card) daily.prepend(dailyCard(ITEMS.find(i => i.id === 'raw')));
+            } else if (card) {
+                card.remove();
+                if (!daily.childElementCount) emptyDaily(daily);
+            }
+        }
+        return line;
+    }
+
     function build() {
         if (!wrist) return;
         stopTurn();
@@ -672,7 +708,7 @@
         wrist.querySelector('.lw-x').addEventListener('click', (e) => { e.stopPropagation(); setOpen(false); });
         // 日常：一個一張卡
         const daily = wrist.querySelector('.lw-daily');
-        const items = ITEMS.filter(i => pick.includes(i.id) && itemReady(i));
+        const items = ITEMS.filter(i => i.id !== 'raw' && pick.includes(i.id) && itemReady(i));
         items.forEach(i => {
             if (i.id === 'jobs') {
                 const b = btn('lw-act', fa(i.icon) + '<span>求職</span>' + fa('fa-chevron-right'), i.name, () => {
@@ -684,11 +720,9 @@
                 daily.appendChild(b);
                 return;
             }
-            const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(itemOpen(i)));
-            b.dataset.k = i.id; b.style.setProperty('--card', i.card); if (i.bg) b.style.setProperty('--pic', i.bg);   // 卡片底是那個地方的圖＋一層色（照 Arc 小樣；素顏企劃＝選團那頁的剪影疊舞台）
-            daily.appendChild(b);
+            daily.appendChild(dailyCard(i));
         });
-        if (!items.length) daily.innerHTML = '<p class="lw-none">還沒放日常，按右上的筆挑</p>';
+        if (!items.length) emptyDaily(daily);
         const row2 = wrist.querySelector('.lw-row2');
         const st = btn('lw-state pxb-btn', fa('fa-file-lines') + '<span>狀態檔案</span>', '狀態檔案', () => {
             if (!state) state = statePage(st, head, x);
@@ -846,7 +880,7 @@
         wrist.classList.toggle('is-open', opened);
         document.documentElement.classList.toggle('lw-noswipe', opened);   // 開著時左右滑不准變成瀏覽器的上一頁／下一頁
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
-        if (opened) { paintPlaces(); setPage(page); refreshAchievements(); }
+        if (opened) { refreshDaily(true); paintPlaces(); setPage(page); refreshAchievements(); }
         else { stopTurn(); activeSheet?.pause?.(); closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
@@ -1003,12 +1037,12 @@
     function openPicker() {
         if (!left) return;
         left.querySelector('.lw-pick')?.remove();
-        let draft = chosen();
+        let draft = chosen(), items = ITEMS.filter(i => i.id !== 'raw');
         const ov = document.createElement('div');
         ov.className = 'lw-pick';
         ov.innerHTML = '<div class="lw-pick-card" role="dialog" aria-label="我的日常"><button type="button" class="lw-pick-close" aria-label="關閉">×</button><h3>我的日常</h3><p>想把哪些放進手環？可以複選，也可以一個都不放。</p><div class="lw-pick-list"></div><div class="lw-pick-foot"><button type="button" data-a="all">全選</button><button type="button" data-a="none">全不選</button><button type="button" class="lw-pick-ok" data-a="ok">完成</button></div></div>';
         const paint = () => {
-            ov.querySelector('.lw-pick-list').innerHTML = ITEMS.map(i => '<button type="button" class="lw-pick-item" data-k="' + i.id + '" aria-pressed="' + draft.includes(i.id) + '"><i class="fa-solid ' + i.icon + '" aria-hidden="true"></i>' + esc(i.name) + '<em>' + (draft.includes(i.id) ? '<i class="fa-solid fa-check"></i>' : '') + '</em></button>').join('');
+            ov.querySelector('.lw-pick-list').innerHTML = items.map(i => '<button type="button" class="lw-pick-item" data-k="' + i.id + '" aria-pressed="' + draft.includes(i.id) + '"><i class="fa-solid ' + i.icon + '" aria-hidden="true"></i>' + esc(i.name) + '<em>' + (draft.includes(i.id) ? '<i class="fa-solid fa-check"></i>' : '') + '</em></button>').join('');
         };
         const close = () => ov.remove();
         ov.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target === ov) close(); });
@@ -1017,15 +1051,20 @@
             const it = e.target.closest('.lw-pick-item'), a = e.target.closest('[data-a]')?.dataset.a;
             if (e.target.closest('.lw-pick-close')) return close();
             if (it) { const k = it.dataset.k; draft = draft.includes(k) ? draft.filter(x => x !== k) : draft.concat(k); paint(); return; }
-            if (a === 'all') { draft = ITEMS.map(i => i.id); paint(); }
-            else if (a === 'none') { draft = []; paint(); }
-            else if (a === 'ok') {
+            if (a === 'all' || a === 'none') {
+                // 全選和全不選只改目前列出的項目，保留其他線的勾選。
+                draft = ITEMS.filter(i => items.includes(i) ? a === 'all' : draft.includes(i.id)).map(i => i.id);
+                paint();
+            } else if (a === 'ok') {
                 const keep = ITEMS.map(i => i.id).filter(k => draft.includes(k));
                 if (win.AUI.lsSet(DAILY_KEY, JSON.stringify(keep), '手環的日常') !== false) { win.AUI.lsSet(KNOWN_KEY, JSON.stringify(ITEMS.map(i => i.id)), '手環的日常'); close(); build(); }
             }
         });
         paint();
         left.appendChild(ov);
+        currentLine().then(line => {
+            if (line === 'raw' && ov.isConnected) { items = ITEMS; paint(); }
+        });
     }
 
     // ── 新頻道訊息：手環亮紅點（電腦版頻道鈕、手機版頻道那顆也亮），頻道開著就直接刷新、算已讀 ──
