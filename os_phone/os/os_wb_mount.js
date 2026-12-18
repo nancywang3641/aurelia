@@ -99,19 +99,17 @@
     }
 
     let revision = 0;
-    async function render(container) {
+    async function render(container, signal) {
         if (container) _host = container;
         if (!_host) return;
         const ticket = ++revision;
         const wrist = _host.closest('.lw-persona');
         if (!_th()) { _host.innerHTML = '<div class="wbm"><div class="wbm-empty">酒館助手還沒就緒，等一下再打開</div></div>'; return; }
-        if (!_host.querySelector('.wbm')) {
-            _host.innerHTML = wrist
-                ? '<div class="lw-pending" role="status" aria-label="讀取世界書">' + win.AureliaSeek.html('mid') + '</div>'
-                : '<div class="wbm"><div class="wbm-empty">讀取中…</div></div>';
+        if (!wrist && !_host.querySelector('.wbm')) {
+            _host.innerHTML = '<div class="wbm"><div class="wbm-empty">讀取中…</div></div>';
         }
         const s = await _read();
-        if (!s || ticket !== revision) return;
+        if (!s || ticket !== revision || signal?.aborted || !_host.isConnected) return;
         _st = s;
         const charRows = [s.char.primary, ...s.char.additional].filter(Boolean).map(b => _row(b, 'char', s.auto.includes(b)));
         _host.innerHTML = '<div class="wbm">' +

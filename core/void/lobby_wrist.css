@@ -508,7 +508,6 @@
 .lw-figure img.lw-walk { height:400%; }
 .lw-look p { font-size:12px; font-weight:400; color:#4d5e7e; margin:5px 0 10px; }
 .lw-look .lw-shop { background:#fff; }
-.lw-pending { display:grid; place-items:center; flex:1; }
 .lw-persona .ps-app { background:none !important; color:inherit; }
 .lw-persona .ps-body { padding:4px 3px; gap:9px; overflow-x:hidden; }
 .lw-persona .ps-body, .lw-fields textarea { overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--pxb-line) transparent; overscroll-behavior:contain; touch-action:pan-y; }
@@ -565,20 +564,20 @@
 #aurelia-phone-screen:has(.lw-wrist.is-shown .lw-editor.show) > .acg-scrim { z-index:3361; }
 #aurelia-phone-screen:has(.lw-wrist.is-shown .lw-editor.show) > .acg-root { z-index:3362; }
 
-/* 先排好所有列才依序顯示，搜尋過濾與打字不重播。 */
-@media (prefers-reduced-motion:no-preference) {
-  @keyframes lwFirst { from { opacity:.18; transform:translateY(3px); } }
-  @keyframes lwReveal { from { opacity:0; transform:translateY(3px); } }
-  .lw-jobs.lw-reveal > .lw-hd .pxb-ttl, .lw-jobs.lw-reveal .lw-editor.show .pxb-ttl { animation:lwFirst 140ms ease-out backwards; }
-  .lw-jobs.lw-reveal :where(.lw-editor.show .lw-fields,.wbm,.ps-body:not([hidden])) > :is(.lw-identity,.lw-bio,.lw-look,.wbm-state,.wbm-sec,.ps-sync-info,.ps-card,.ps-add-btn) {
-    animation:lwReveal 210ms ease-out backwards;
-    animation-delay:185ms;
-  }
-  .lw-jobs.lw-reveal :is(.lw-fields,.wbm,.ps-body) > :first-child { animation-delay:0ms; animation-name:lwFirst; }
-  .lw-jobs.lw-reveal :is(.lw-fields,.wbm,.ps-body) > :nth-child(2) { animation-delay:45ms; }
-  .lw-jobs.lw-reveal :is(.lw-fields,.wbm,.ps-body) > :nth-child(3) { animation-delay:90ms; }
-  .lw-jobs.lw-reveal :is(.lw-fields,.wbm,.ps-body) > :nth-child(4) { animation-delay:135ms; }
-}
+/* 只接管點擊換頁。拖曳仍用 --lw-p。讀取中保留可操作的返回鍵。 */
+.lw-box:is(.pxb-turn,.pxb-reading) > .lw-pg { transition:none; }
+.lw-box.pxb-turn > .lw-pg { z-index:3; }
+.lw-box.pxb-reading > .lw-pg1 { opacity:1; }
+.lw-box.pxb-reading > .lw-pg1 .lw-hbs { pointer-events:auto; }
+.lw-box.pxb-reading > .lw-pg1 .lw-in > :not(.lw-hd,.lw-editor),
+.lw-box.pxb-reading > .lw-pg1 :is(.pxb-ttl,.lw-fields) { opacity:0; }
+.lw-box.pxb-turn > .lw-pg { pointer-events:none; }
+.lw-box.pxb-turn > .lw-pg1 :is(.lw-back,.lw-x,#ps-btn-cancel) { pointer-events:auto; }
+.lw-av .avs-view { animation:none; }
+.lw-box:is(.pxb-reading,.pxb-turn) .lw-pg1 * { transition:none; }
+.lw-box .pxb-page-old .lw-pg2 { transform:none; }
+.lw-box.pxb-turn .lw-pg1 :is(.lw-openings,.lw-badges,.lw-pgrid,.avs-content) { overflow-x:clip; }
+.lw-av :is(.avs-st-loading,.avs-mem-loading) { display:none; }
 
 @media (min-width:761px) {
   .lw-jobs:has(.lw-books:not([hidden])) .lw-opening { padding-block:7px; min-height:63px; }

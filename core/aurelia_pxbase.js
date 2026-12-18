@@ -291,7 +291,183 @@
         });
     }
 
-    const api = { net, mountNet, keepNet, title, foot, list, listPlace, tabsPlace, winFx };
+    // 換頁和開窗分開。一次只保留一張離場副本，原節點仍負責事件、焦點與捲動。
+    const turns = new WeakMap();
+    let serial = 0;
+    function cancelPageFx(box) { turns.get(box)?.finish(false); }
+
+    function pageFx(box, { direction = 'forward', load, render, source, target, omit, surface, title, main, rows }) {
+        cancelPageFx(box);
+        const doc = box.ownerDocument, w = doc.defaultView;
+        const back = direction === 'back', ticket = ++serial;
+        const controller = new AbortController(), { signal } = controller;
+        const start = doc.timeline.currentTime;
+        const current = () => turns.get(box)?.ticket === ticket;
+        const animations = [];
+        let resolve, reject, old, slab, seek, timer, mounted, ready = false, skip = _fxOff(w);
+        const result = new Promise((yes, no) => { resolve = yes; reject = no; });
+        turns.set(box, { ticket, finish });
+
+        function clear() {
+            w.clearTimeout(timer);
+            for (const a of animations) a.cancel();
+            animations.length = 0;
+            mounted?.classList.remove('pxb-page-content');
+            old?.remove();
+            slab?.remove();
+            seek?.remove();
+            box.classList.remove('pxb-turn', 'pxb-reading');
+        }
+        function finish(shown, error) {
+            if (!current()) return;
+            turns.delete(box);
+            clear();
+            if (!shown) controller.abort();
+            box.removeEventListener('click', jump, true);
+            motion.removeEventListener('change', preference);
+            w.removeEventListener('storage', preference);
+            if (error) reject(error);
+            else resolve(shown);
+        }
+        function jump() {
+            if (ready) return finish(true);
+            skip = true;
+            clear();
+            box.classList.add('pxb-reading');
+            wait();
+        }
+        function preference() { if (_fxOff(w)) jump(); }
+        const motion = w.matchMedia('(prefers-reduced-motion: reduce)');
+        const smooth = 'cubic-bezier(.45,0,.25,1)';
+        const frame = (x, opacity) => ({ transform: 'translateX(' + x + ')', opacity });
+        const rest = frame('0px', 1);
+        function move(el, delay, duration, frames, easing = smooth) {
+            const a = el.animate(frames, { delay, duration, easing, fill: 'both' });
+            if (start != null) a.startTime = start;
+            animations.push(a);
+            return a;
+        }
+        function layer(cls) {
+            const el = doc.createElement('div');
+            el.className = cls;
+            el.inert = true;
+            el.setAttribute('aria-hidden', 'true');
+            box.append(el);
+            return el;
+        }
+        function wait() {
+            if (!current() || ready) return;
+            seek = layer('pxb-page-seek');
+            seek.innerHTML = w.AureliaSeek.html('mid');
+            seek.firstElementChild.removeAttribute('style');
+            if (!skip) move(seek, 50, 165, [frame('63%', 0), rest]);
+            else seek.classList.add('is-still');
+        }
+        function leave() {
+            const from = typeof source === 'function' ? source() : source || box;
+            old = layer('pxb-page-old');
+            if (from === box) {
+                for (const node of box.childNodes) if (node !== old) old.append(node.cloneNode(true));
+            } else old.append(from.cloneNode(true));
+            // 副本不重複 ID 或表單欄位名。捲動中的清單也從原位離開。
+            old.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+            old.querySelectorAll('[name]').forEach(el => el.removeAttribute('name'));
+            const copies = old.querySelectorAll('*');
+            const nodes = from.querySelectorAll('*'), offset = from === box ? 0 : 1;
+            const hidden = [];
+            for (let i = 0; i < copies.length; i++) {
+                const el = i < offset ? from : nodes[i - offset];
+                if (el.hidden || (omit && el.matches(omit)) || w.getComputedStyle(el).display === 'none') {
+                    hidden.push(copies[i]);
+                    continue;
+                }
+                if (el.scrollTop) copies[i].scrollTop = el.scrollTop;
+                if (el.localName === 'canvas' && el.width && el.height) copies[i].getContext('2d').drawImage(el, 0, 0);
+            }
+            for (const el of hidden) el.remove();
+            box.classList.add('pxb-turn');
+            const edge = frame('calc(100% + 30px)', 1);
+            if (back) {
+                old.classList.add('is-back');
+                move(old, 0, 374, [rest, edge]);
+            } else {
+                move(old, 0, 292, [rest, frame('-52%', 0)]);
+                slab = layer('pxb-page-slab');
+                move(slab, 0, 310, [edge, rest]);
+            }
+        }
+        function enter(page) {
+            const elapsed = start == null ? 0 : doc.timeline.currentTime - start;
+            const at = Math.max(back ? 22 : 340, elapsed);
+            const end = at + (back ? 438 : 460);
+            if (slab) move(slab, at - 30, 190, [{ opacity: 1 }, { opacity: 0 }], 'ease-in-out');
+            if (seek) move(seek, at - 10, 145, [rest, frame('-40px', 0)]).effect.updateTiming({ fill: 'forwards' });
+            // 不透明的面板底色也等平板到位才顯示，避免在第一格蓋掉舊頁。
+            if (surface && !back) {
+                for (const el of page.querySelectorAll(surface)) {
+                    if (el.getClientRects().length) move(el, at - 30, 190, [{ opacity: 0 }, { opacity: 1 }], 'ease-in-out');
+                }
+            }
+            const bounds = box.getBoundingClientRect();
+            const beats = new Set();
+            for (const selector of [title, main, rows]) {
+                if (!selector) continue;
+                for (const el of page.querySelectorAll(selector)) {
+                    if (old.contains(el)) continue;
+                    const r = el.getBoundingClientRect();
+                    if (r.width && r.height && r.bottom > bounds.top && r.top < bounds.bottom) beats.add(el);
+                }
+            }
+            if (!beats.size && page === box) {
+                for (const el of box.children) if (el !== old && el !== slab && el !== seek) beats.add(el);
+            } else if (!beats.size) beats.add(page);
+            const offsets = back ? [0,52,110,156,201,248] : [0,58,112,156,196,236,276,316];
+            let i = 0;
+            for (const el of beats) {
+                const delay = at + offsets[Math.min(i, offsets.length - 1)];
+                const x = (back ? -1 : 1) * (i < 2 ? 64 : 42);
+                move(el, delay, Math.min(i < 2 ? 214 : 164, end - delay),
+                    [frame(x + 'px', 0), { transform: 'none', opacity: 1 }], 'cubic-bezier(.32,.72,0,1)');
+                i++;
+            }
+            move(old, end - 1, 1, [{ opacity: 0 }, { opacity: 0 }]).effect.updateTiming({ fill: 'forwards' });
+            animations.at(-1).onfinish = () => finish(true);
+        }
+        function commit(data) {
+            if (!current()) return;
+            if (!box.isConnected) return finish(false);
+            ready = true;
+            w.clearTimeout(timer);
+            const content = render?.(data);
+            if (!current()) return;
+            if (content?.nodeType === 1) {
+                mounted = content;
+                mounted.classList.add('pxb-page-content');
+                box.replaceChildren(mounted, ...[old, slab, seek].filter(Boolean));
+            }
+            // 在撤掉禁止原生推頁的樣式前，讓新頁位置生效。
+            if (skip) box.getBoundingClientRect();
+            box.classList.remove('pxb-reading');
+            if (skip || _fxOff(w)) return finish(true);
+            enter(target ? target() : mounted || box);
+        }
+        async function run() {
+            if (!skip) leave();
+            box.classList.add('pxb-reading');
+            box.addEventListener('click', jump, true);
+            motion.addEventListener('change', preference);
+            w.addEventListener('storage', preference);
+            const data = load?.(signal);
+            if (data?.then) {
+                timer = w.setTimeout(wait, 50);
+                commit(await data);
+            } else commit(data);
+        }
+        run().catch(error => finish(false, error));
+        return result;
+    }
+
+    const api = { net, mountNet, keepNet, title, foot, list, listPlace, tabsPlace, winFx, pageFx, cancelPageFx };
     win.PxBase = api;
     if (win !== window) window.PxBase = api;
 })();

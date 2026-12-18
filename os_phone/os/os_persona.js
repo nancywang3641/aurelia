@@ -174,7 +174,7 @@
     // 酒館版多一個「世界書」分頁（os_wb_mount.js）：這段聊天讀了哪幾本書、掛上拿掉。PWA 沒有酒館的掛書，只留關於我。
     let _tab = 'me';
     function _hasWbTab() { return !isStandalone() && !!(win.OS_WB_MOUNT || window.OS_WB_MOUNT); }
-    function _showTab(tab) {
+    function _showTab(tab, signal) {
         if (!_rootContainer) return;
         _tab = tab === 'wb' && _hasWbTab() ? 'wb' : 'me';
         _rootContainer.querySelectorAll('.ps-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === _tab));
@@ -182,10 +182,10 @@
         const wb = _rootContainer.querySelector('#ps-wb-container');
         if (me) me.hidden = _tab !== 'me';
         if (wb) wb.hidden = _tab !== 'wb';
-        if (_tab === 'wb') (win.OS_WB_MOUNT || window.OS_WB_MOUNT).render(wb);
+        if (_tab === 'wb') return (win.OS_WB_MOUNT || window.OS_WB_MOUNT).render(wb, signal);
     }
 
-    function renderApp(container, tab, editor) {
+    function renderApp(container, tab, editor, signal) {
         _rootContainer = container;
         if (_editEl && _editEl.isConnected && !container.contains(_editEl)) _editEl.remove();   // 上一次搬出去還沒搬回來的
         const head = _hasWbTab()
@@ -194,8 +194,7 @@
                     <button class="ps-tab" type="button" data-tab="wb"><i class="fa-solid fa-book"></i> 世界書</button>
                </div>`
             : `<div class="ps-title"><i class="fa-solid fa-address-card"></i> 關於我</div>`;
-        const wait = editor ? '<div class="lw-pending" role="status" aria-label="讀取人設">' + win.AureliaSeek.html('mid') + '</div>'
-                            : '<div class="ps-message">載入中...</div>';
+        const wait = editor ? '' : '<div class="ps-message">載入中...</div>';
         container.innerHTML = `
             <div class="ps-app" id="ps-app-root">
                 <div class="ps-header">${head}</div>
@@ -240,14 +239,16 @@
         `;
         _editEl = container.querySelector('#ps-modal');
         container.querySelectorAll('.ps-tab').forEach(b => b.addEventListener('click', () => _showTab(b.dataset.tab)));
-        _showTab(tab || _tab);
+        const mounted = _showTab(tab || _tab, signal);
+        if (editor && _tab === 'wb') return mounted;
 
         if (isStandalone()) refreshList();
         else if (!editor || _tab === 'me') {
             const list = container.querySelector('#ps-list-container');
-            ready().then(() => {
-                if (_rootContainer?.contains(list)) refreshList();
+            return ready().then(() => {
+                if (!signal?.aborted && _rootContainer?.contains(list)) refreshList();
             }).catch(e => {
+                if (signal?.aborted || !_rootContainer?.contains(list)) return;
                 list.textContent = '無法讀取酒館人設列表。';
                 AUI.alert('讀取酒館人設失敗，' + e.message);
             });
@@ -455,19 +456,29 @@
 
         const host = _editHost();
         modal.classList.toggle('ps-edit-fixed', !host);
-        (host || doc.body).appendChild(modal);
-        modal.classList.add('show');
-        if (wrist) {
+        const change = () => {
+            (host || doc.body).appendChild(modal);
+            modal.classList.add('show');
+            if (!wrist) return;
             fDesc.scrollTop = 0;
-            modal.dispatchEvent(new CustomEvent('ps-edit-open', { bubbles: true, detail: { id, local } }));
-        }
+            const detail = { id, local };
+            modal.dispatchEvent(new CustomEvent('ps-edit-open', { bubbles: true, detail }));
+            return detail.ready;
+        };
+        if (wrist) host.dispatchEvent(new CustomEvent('ps-edit-turn', { detail: { direction: 'forward', change } }));
+        else change();
     }
 
     function closeEditModal() {
         if (!_editEl) return;
-        _editEl.classList.remove('show');
-        const home = _rootContainer && _rootContainer.querySelector('.ps-app');
-        if (home && _editEl.parentNode !== home) home.appendChild(_editEl);   // 搬回人設 app 裡
+        const change = () => {
+            _editEl.classList.remove('show');
+            const home = _rootContainer && _rootContainer.querySelector('.ps-app');
+            if (home && _editEl.parentNode !== home) home.appendChild(_editEl);
+        };
+        if (_editEl.matches('.lw-editor.show')) {
+            _editEl.dispatchEvent(new CustomEvent('ps-edit-turn', { bubbles: true, detail: { direction: 'back', change } }));
+        } else change();
         _editingId = null;
         _editRecord = null;
     }
@@ -542,14 +553,14 @@
     const API = {
         ready, readPersona, saveRecord, getList,
         hasWorldbooks: _hasWbTab, openEditModal,
-        launch: function(container, tab, editor) {
+        launch: function(container, tab, editor, signal) {
             if (!container) return; 
-            renderApp(container, tab, editor);
+            return renderApp(container, tab, editor, signal);
         },
         launchApp: function(container) { API.launch(container); },
         // 手環重新展開時重讀目前聊天的掛書。
         onShow: function() {
-            if (_rootContainer && _tab === 'wb') _showTab('wb');
+            if (_rootContainer && _tab === 'wb') return _showTab('wb');
             else if (!isStandalone()) refreshList();
         },
         

@@ -351,10 +351,21 @@
             if (hd) hd.after(bar); else box.prepend(bar);
         }
         bar.querySelector('.sysh-title').innerHTML = L2_TITLES[_page];
-        bar.querySelector('.avs-l2-back').onclick = () => {
-            _page = 'home'; _editingValues = false; _build();
-            try { _host.closest('.avs-content')?.scrollTo?.(0, 0); } catch (e) {}
+        bar.querySelector('.avs-l2-back').onclick = () => navigate('home');
+    }
+
+    function navigate(page) {
+        const change = () => {
+            _page = page;
+            if (page === 'home') _editingValues = false;
+            const ready = _build();
+            _host.closest('.avs-content')?.scrollTo(0, 0);
+            return ready;
         };
+        const wrist = _host.closest('.lw-av');
+        if (!wrist) return change();
+        const direction = page === 'home' ? 'back' : 'forward';
+        wrist.dispatchEvent(new CustomEvent('avs-turn', { detail: { direction, change } }));
     }
 
     async function _build(opts) {
@@ -366,7 +377,7 @@
         const chatId = _curChatId();
         // fresh=true（外部事件、資料真的變了）才重讀；換頁沿用快取＝不清空、不 await、不閃
         const _useCache = !(opts && opts.fresh) && _cache.ready && _cache.key === chatId;
-        if (!_useCache) _host.innerHTML = `<div class="avs-st"><div class="avs-st-loading">載入狀態中…</div></div>`;
+        if (!_useCache && !host.closest('.lw-av')) _host.innerHTML = `<div class="avs-st"><div class="avs-st-loading">載入狀態中…</div></div>`;
         const storyId = win.OS_AVS_ADAPTER?.getStoryId?.() || localStorage.getItem('vn_current_story_id') || '';
         const stateKey = eng ? eng.getKey() : (storyId ? `avs_state_${storyId}` : 'avs_current_state');
         const storyTitle = win.OS_AVS_ADAPTER?.getStoryTitle?.() || localStorage.getItem('vn_current_story_title') || storyId || '';
@@ -1023,10 +1034,9 @@
         const eng = win._AVS_ENGINE;
 
         // 兩層換頁：入口 → 操作頁 → 返回（三個操作頁各自只綁得到自己那頁的鈕，q() 找不到就跳過）
-        const _goTop = () => { try { h.closest('.avs-content')?.scrollTo?.(0, 0); } catch (e) {} };
-        { const b = q('#avs-st-nav-cur'); if (b) b.onclick = () => { _page = 'current'; _build(); _goTop(); }; }
-        { const b = q('#avs-st-nav-fields'); if (b) b.onclick = () => { _page = 'fields'; _build(); _goTop(); }; }
-        { const b = q('#avs-st-nav-data'); if (b) b.onclick = () => { _page = 'data'; _build(); _goTop(); }; }
+        { const b = q('#avs-st-nav-cur'); if (b) b.onclick = () => navigate('current'); }
+        { const b = q('#avs-st-nav-fields'); if (b) b.onclick = () => navigate('fields'); }
+        { const b = q('#avs-st-nav-data'); if (b) b.onclick = () => navigate('data'); }
         // ✏️ 改數值 / 💾 儲存 / 取消（手動修正 AI 填錯的狀態值）
         { const eb = q('#avs-st-val-edit'); if (eb) eb.onclick = () => { _editingValues = true; _page = 'current'; _build(); }; }
         { const sb = q('#avs-st-val-save'); if (sb) sb.onclick = () => { _saveStateValues(); }; }

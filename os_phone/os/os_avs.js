@@ -189,7 +189,7 @@
             // 編輯器脫離捲動區，開關期間保留清單高度與捲動位置。
             container.appendChild(container.querySelector('#avs-pack-editor'));
         }
-        container.querySelector('#avs-view-state').textContent = '載入狀態中…';
+        if (!embedded) container.querySelector('#avs-view-state').textContent = '載入狀態中…';
         container.querySelector('#avs-nav-home').onclick = () => { if (win.PhoneSystem) win.PhoneSystem.goHome(); };
 
         const helpOverlay = container.querySelector('#avs-help-overlay');
@@ -212,7 +212,7 @@
         let loaded = false;
         const tabs = container.querySelectorAll('.avs-tab');
         tabs.forEach(tab => {
-            tab.onclick = () => {
+            const change = () => {
                 tabs.forEach(t => t.classList.remove('active'));
                 container.querySelectorAll('.avs-view').forEach(v => v.classList.remove('active'));
                 tab.classList.add('active');
@@ -223,11 +223,17 @@
                     //    檔案清單卻是同步的會馬上畫好 → 檔案先蹦出來卡在載入訊息底下。
                     //    交給 os_avs_state 的 _build 收尾時依「有沒有 schema」toggle（見 os_avs_state.js 的 #avs-view-packs）。
                     container.querySelector('#avs-view-state').classList.add('active');
-                    if (loaded) renderStateView(container);
+                    if (loaded) return renderStateView(container);
                 } else {
                     container.querySelector(`#avs-view-${_t}`).classList.add('active');
-                    if (_t === 'memory') win.OS_AVS_MEMORY?.renderInto?.(container.querySelector('#avs-view-memory'));
+                    if (_t === 'memory') return win.OS_AVS_MEMORY?.renderInto?.(container.querySelector('#avs-view-memory'));
                 }
+            };
+            tab.onclick = () => {
+                if (!embedded) return change();
+                if (tab.classList.contains('active')) return;
+                const direction = tab.dataset.tab === 'state' ? 'back' : 'forward';
+                host.dispatchEvent(new CustomEvent('avs-turn', { detail: { direction, change } }));
             };
         });
 
@@ -251,7 +257,11 @@
         if (container.querySelector('.avs-tab[data-tab="state"]')?.classList.contains('active')) {
             // 同上：檔案區塊的顯示與否交給 os_avs_state 的 _build 決定，這裡不搶著開
             container.querySelector('#avs-view-state')?.classList.add('active');
-            renderStateView(container);
+            const ready = renderStateView(container);
+            if (embedded) {
+                await ready;
+                if (container !== _appContainer || !container.isConnected) return;
+            }
         }
 
         // 監聽 AVS 更新事件，自動刷新狀態頁

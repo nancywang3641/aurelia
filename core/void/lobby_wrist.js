@@ -119,6 +119,23 @@
         dockSync();
         if (opened && book && activeSheet === book) book.refresh();
     }
+    // 所有右頁共用同一個取消範圍，換分頁、換整頁都會接手上一段。
+    function turn(direction, load) {
+        const box = pageHost().querySelector('.lw-box');
+        const visible = () => page === 2 ? box.querySelector('.lw-pg2') : box.querySelector('.lw-pg1 > .lw-in:not([hidden])');
+        return win.PxBase.pageFx(box, {
+            direction, load, source: visible, target: visible, omit: '.lw-hbs, .lw-x',
+            surface: '.lw-av, .lw-detail', title: '.lw-hd .pxb-ttl',
+            main: '.lw-id, .lw-identity, .ps-sync-info, .wbm-state, .lw-cats, .lw-ach-text, .avs-tabs, .avs-l2-bar, .lw-daily',
+            rows: '.lw-books, .lw-board, .lw-opening, .lw-bio, .lw-look, .ps-card, .ps-message, .ps-add-btn, '
+                + '.wbm-sec-t, .wbm-row, .wbm-empty, .wbm-search, .lw-tally, .lw-square, .lw-empty, .achv2-tk-foot, '
+                + '.avs-st > *, .avs-mem > *, .avs-view.active:not(#avs-view-state,#avs-view-memory), .lw-row2, .lw-pb, .lw-talk'
+        });
+    }
+    function stopTurn() {
+        const box = pageHost()?.querySelector('.lw-box');
+        if (box) win.PxBase.cancelPageFx(box);
+    }
     function rightSheet(button, head, x, cls, en, zh, content) {
         const host = pageHost();
         const places = host.querySelector('.lw-pg1 > .lw-in');
@@ -139,6 +156,9 @@
         function toggle() {
             closeChannel();
             const on = activeSheet !== sheet;
+            return turn(on ? 'forward' : 'back', () => switchSheet(on));
+        }
+        function switchSheet(on) {
             activeSheet?.select(false);
             activeSheet = on ? sheet : null;
             places.hidden = on;
@@ -149,11 +169,10 @@
                 ear.textContent = ear.title.slice(0, 2);
                 ear.setAttribute('aria-label', '換回' + ear.title);
             }
-            if (on) {
-                select(true);
-                sheet.refresh();
-            }
+            if (on) select(true);
+            const ready = on && sheet.refresh();
             (on ? back : button).focus({ preventScroll: true });
+            return ready;
         }
         const sheet = { pageEl, back, select, toggle };
         return sheet;
@@ -212,9 +231,7 @@
             seal.append(arc);
         }
 
-        // 只控制內頁的入場，等待動畫照常播放。
-        const reveal = () => root.classList.toggle('lw-reveal', !fxOff());
-        root.addEventListener('pointerdown', () => root.classList.remove('lw-reveal'));
+        root.addEventListener('ps-edit-turn', e => turn(e.detail.direction, e.detail.change));
         const editor = `<div class="ps-edit lw-editor" id="ps-modal">
             ${head('Edit persona', '編輯人設', `<span class="lw-hbs">
                 <button class="lw-hb" id="ps-btn-cancel" type="button" aria-label="返回">${fa('fa-arrow-left')}</button>
@@ -242,8 +259,8 @@
             </div>
         </div>`;
         // 手環與原手機共用編輯、取消和儲存流程。清單鉛筆可以指向非現用人設。
-        root.addEventListener('ps-edit-open', ({ target, detail: { id, local } }) => {
-            reveal();
+        root.addEventListener('ps-edit-open', ({ target, detail: eventData }) => {
+            const { id, local } = eventData;
             const get = sel => target.querySelector(sel);
             const more = get('.lw-link'), url = get('.lw-url');
             more.hidden = !local;
@@ -272,7 +289,7 @@
             };
             const shop = () => win.LobbyStyleShop.open({ personaId: id, onWear: paint });
             get('.lw-shop').onclick = shop;
-            paint();
+            eventData.ready = paint();
         });
         let photo = 0, check = 0, tab = '';
         async function paintID() {
@@ -313,6 +330,9 @@
             }
         }
         function show(next) {
+            return turn(next ? 'forward' : 'back', signal => paint(next, signal));
+        }
+        function paint(next, signal) {
             tab = next;
             id.hidden = !!tab;
             host.hidden = !tab;
@@ -322,8 +342,8 @@
             header.append(controls);
             sheet.back.innerHTML = fa('fa-arrow-left');
             controls.querySelector('.lw-x').innerHTML = fa('fa-xmark');
-            if (tab) { reveal(); P.launch(host, tab, editor); }
-            else { paintID(); jobs(); }
+            if (tab) return P.launch(host, tab, editor, signal);
+            return Promise.all([paintID(), jobs()]);
         }
         q('.lw-choose').onclick = () => show('me');
         q('.lw-books').onclick = () => show('wb');
@@ -352,11 +372,11 @@
         sheet.refresh = () => {
             win.addEventListener('aurelia-persona-change', onPersona);
             win.addEventListener('lstage-player-skin', paintID);
-            show('');
+            return paint('');
         };
         sheet.resume = () => {
-            if (tab) P.onShow();
-            else { paintID(); jobs(); }
+            if (tab) return P.onShow();
+            return Promise.all([paintID(), jobs()]);
         };
         sheet.leave = () => {
             win.removeEventListener('aurelia-persona-change', onPersona);
@@ -372,6 +392,7 @@
         const sheet = rightSheet(button, head, x, 'lw-file', 'STATUS FILE', '狀態檔案',
             '<div class="lw-av"></div>');
         const host = sheet.pageEl.querySelector('.lw-av');
+        host.addEventListener('avs-turn', e => turn(e.detail.direction, e.detail.change));
         host.addEventListener('avs-replaced', () => {
             if (opened && page === 1) setOpen(false);
         });
@@ -387,7 +408,7 @@
         };
         sheet.leave = () => win.OS_AVS?.release(host);
         sheet.resume = () => {
-            if (!host.querySelector('.avs-container')) sheet.refresh();
+            if (!host.querySelector('.avs-container')) return sheet.refresh();
         };
         sheet.back.onclick = () => {
             const back = host.querySelector('.avs-l2-full .avs-l2-back');
@@ -423,9 +444,11 @@
             tab.removeAttribute('role');
             tab.onclick = () => {
                 if (category === key) return;
-                category = key;
-                refresh(true);
-                grid.scrollTop = 0;
+                turn('forward', () => {
+                    category = key;
+                    refresh();
+                    grid.scrollTop = 0;
+                });
             };
             tabs.appendChild(tab);
         });
@@ -533,9 +556,11 @@
                 }
                 el.onclick = () => {
                     offset = grid.scrollTop;
-                    selection = a.id;
-                    showDetail(a);
-                    back.focus({ preventScroll: true });
+                    turn('forward', () => {
+                        selection = a.id;
+                        showDetail(a);
+                        back.focus({ preventScroll: true });
+                    });
                 };
                 tiles.set(a, el);
             }
@@ -606,16 +631,19 @@
         back.onclick = () => {
             if (!selection) { sheet.toggle(); return; }
             const a = records().find(item => item.id === selection);
-            selection = null;
-            refresh();
-            grid.scrollTop = offset;
-            tiles.get(a)?.focus({ preventScroll: true });
+            turn('back', () => {
+                selection = null;
+                refresh();
+                grid.scrollTop = offset;
+                tiles.get(a)?.focus({ preventScroll: true });
+            });
         };
         return sheet;
     }
 
     function build() {
         if (!wrist) return;
+        stopTurn();
         activeSheet?.leave?.();
         activeSheet = state = book = careers = null;
         const channel = wrist.querySelector('.lw-chan');
@@ -819,7 +847,7 @@
         document.documentElement.classList.toggle('lw-noswipe', opened);   // 開著時左右滑不准變成瀏覽器的上一頁／下一頁
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
         if (opened) { paintPlaces(); setPage(page); refreshAchievements(); }
-        else { activeSheet?.pause?.(); closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
+        else { stopTurn(); activeSheet?.pause?.(); closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
         wrist.dispatchEvent(new CustomEvent('lw-toggle', { bubbles: true, detail: { open: opened } }));
@@ -834,15 +862,16 @@
         if (!host) return;
         page = (n === 2 && VP?.dock && !left.classList.contains('li-band-only')) ? 2 : 1;
         if (page === 2) { activeSheet?.pause?.(); VP.dock(host.querySelector('.lw-pg2')); closeChannel(); }
-        if (page === 1 && activeSheet && !activeSheet.pageEl.hidden) activeSheet.resume?.();
+        const ready = page === 1 && activeSheet && !activeSheet.pageEl.hidden && activeSheet.resume?.();
         host.classList.toggle('is-p2', page === 2);
         host.style.removeProperty('--lw-p');
+        return ready;
     }
     function bindPages() {
         const host = pageHost();
         if (!host || !host.querySelector('.lw-sw')) return;
-        host.querySelector('.lw-sw2').addEventListener('click', (e) => { e.stopPropagation(); setPage(2); });
-        host.querySelector('.lw-sw1').addEventListener('click', (e) => { e.stopPropagation(); setPage(1); });
+        host.querySelector('.lw-sw2').addEventListener('click', (e) => { e.stopPropagation(); turn('forward', () => setPage(2)); });
+        host.querySelector('.lw-sw1').addEventListener('click', (e) => { e.stopPropagation(); turn('back', () => setPage(1)); });
         let s = null, eatClick = 0;
         const start = (e, fromEdge) => {
             if (e.pointerType === 'mouse' || !opened || s || left.classList.contains('li-band-only')) return;
@@ -861,6 +890,7 @@
             if (!s.on) {
                 if (Math.abs(dx) < 10) { if (Math.abs(dy) > 12) s = null; return; }
                 if (Math.abs(dx) < Math.abs(dy) * 1.3 || (page === 1 ? dx > 0 : dx < 0)) { s = null; return; }
+                stopTurn();
                 s.on = true; host.classList.add('is-drag');
                 if (page === 1) win.VoidPhoneShell?.dock?.(host.querySelector('.lw-pg2'));   // 手機那頁跟著手指推進來，要先放好
             }
@@ -886,8 +916,8 @@
     // 別處叫「打開手機」（大廳右邊那排的「應用」）：手環展開、直接停在手機頁
     function openPhone() {
         if (!wrist || !win.VoidPhoneShell?.dock) return false;
-        page = 2;
-        if (opened) setPage(2); else setOpen(true);
+        if (opened && page !== 2) turn('forward', () => setPage(2));
+        else if (!opened) { page = 2; setOpen(true); }
         return true;
     }
 
@@ -1058,6 +1088,7 @@
     }
     function unmount() {
         cancelAnimationFrame(raf); prog = 0; geo = null;
+        stopTurn();
         activeSheet?.leave?.();
         activeSheet = state = book = careers = null;
         dockMo?.disconnect(); dockMo = null; dockNew = false;
