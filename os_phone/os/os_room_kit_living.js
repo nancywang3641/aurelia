@@ -710,6 +710,85 @@
         return box(room,F,-.04,.04,-.091,.091,0,.018,tone(col[1],-.3),{round:.009}) +
             box(room,F,-.037,.037,-.082,.078,.016,.066,tone(col[0],-.38),{round:.024});
     };
+    // 落地衣帽架。橫桿和掛點共用同一個投影座標。
+    RF.coatRack = function(room,opt) {
+        const D=room.dims, at=opt.at || {x:D.iR-.24,z:D.iB-.24}, F=turnFrame(_F0,at.x,at.z,0);
+        const oak=tone('#d5a273',-.35), green=tone('#99b6a0',-.36);
+        _rfState._collect=[];
+        let g=cyl(room,F,0,0,.122,.108,0,.035,green)+cyl(room,F,0,0,.022,.018,.035,.55,oak);
+        g+=box(room,F,-.16,.16,-.022,.022,.54,.584,oak,{round:.018});
+        for (const u of [-.134,0,.134]) g+=cyl(room,F,u,0,.024,.024,.581,.62,green);
+        const footprint=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>room.project(at.x+x*.105,0,at.z+z*.105));
+        return {name:'玄關掛架',size:{w:.32,l:.24,h:.62},svg:'<g class="rf-coat-rack" data-furniture="coatRack">'+g+'</g>',
+            footprint,depth:_camDist(room,F.at(0,0,0)),boxes:_endCollect(),spots:{hook:at}};
+    };
+    // 衣櫥會把舊套裝拆成內搭與外套。只認實際穿在 outer 格的款式。
+    RF.coatOf = function(c,sofa) {
+        const o=c && c.M.OUTFIT;
+        if (!o || !o.outer || o.outer==='none' || !c.W.MOCHI_CLOTHES.isOuter(o.outer)) return null;
+        return {id:o.outer,color:o.colors?.outer,sofa:!!sofa};
+    };
+    RF.coatLayer = function(c,off,draw) {
+        if (!off) return draw();
+        const o=c.M.OUTFIT, outer=o.outer;
+        o.outer='none';
+        try { return draw(); } finally { o.outer=outer; }
+    };
+    // 取衣櫥正面的外套原圖。保留裁切、滾邊、後片，拿掉開襟內側的內搭組。
+    const coatImages=new Map();
+    RF.coatArt = function(c,coat) {
+        const key=coat.id+'|'+(coat.color || '');
+        if (coatImages.has(key)) return coatImages.get(key);
+        const M=c.M, o=M.OUTFIT, outer=o.outer, colors=o.colors;
+        o.outer=coat.id; o.colors={...colors,outer:coat.color};
+        let src;
+        try { src=M.scene(M.rest(),'coat'+coatImages.size+'-',null)+M.backScene(M.rest(),'lining'+coatImages.size+'-'); }
+        finally { o.outer=outer; o.colors=colors; }
+        const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'+src+'</svg>','image/svg+xml');
+        const top=doc.querySelector('[data-cloth="top"][data-inner]');
+        const inner=top.querySelector(':scope > g > [data-cloth="top"]');
+        inner.parentNode.remove();
+        // 敞開的前襟中間原本會看見內搭，脫下後改墊同款背片。
+        const back=doc.querySelector('[data-back-top]');
+        const art='<g transform="translate(19 14) scale(.9 .95)">'+back.outerHTML+'</g>'+(doc.querySelector('[data-cloth="top-back"]')?.outerHTML || '')+top.outerHTML;
+        coatImages.set(key,art);
+        return art;
+    };
+    const collar={head:{rot:-6,dy:4},body:{rot:-3},fists:[{dx:-33,dy:-55,rot:-18},{dx:-45,dy:-43}]};
+    const raise={head:{rot:5},body:{rot:-4},fists:[{dx:-102,dy:-95,rot:-13},{dx:-50,dy:-48}]};
+    const toss={head:{rot:-10,dy:5},body:{rot:-9,dy:5},fists:[{dx:-108,dy:-28,rot:-14},{dx:-32,dy:-8}]};
+    const scoop={head:{rot:-14,dy:9},body:{rot:-13,dy:9},fists:[{dx:-113,dy:-29,rot:-24},{dx:-38,dy:8}]};
+    // 同一段軌跡倒放取衣，脫下、交到手中、到達掛點各有明確交界。
+    function coatMotion(name,sofa,out) {
+        let keys=[{t:0},beat(.19,collar),beat(.32,collar),
+            beat(.47,{fists:[{dx:-68,dy:-54,rot:-8},{dx:-37,dy:-21}]}),
+            beat(.64,sofa?(out?scoop:toss):raise),beat(.78,sofa?(out?scoop:{fists:[{dx:-65,dy:-12},{}]}):raise),{t:1}];
+        if (out) keys=keys.reverse().map(k=>({...k,t:1-k.t}));
+        const keysBack=keys.map(k=>k.fists?{...k,fists:[{...k.fists[0],dx:k.fists[0].dx===-33?-38:12},{}]}:k);
+        return {name,len:sofa&&!out?1.65:2.05,view:'side',keys,keysBack,coat:true,sofa,out};
+    }
+    ACTIONS.hangCoat=coatMotion('脫下掛好',false,false);
+    ACTIONS.wearCoat=coatMotion('取下穿上',false,true);
+    ACTIONS.tossCoat=coatMotion('丟外套到沙發',true,false);
+    ACTIONS.fetchCoat=coatMotion('撈外套穿上',true,true);
+    RF.coatPose = function(kind,t) {
+        const A=ACTIONS[kind], u=A.out?1-t/A.len:t/A.len;
+        return {off:u>=.32,held:u>=.32 && u<.78,parked:u>=.78,k:Math.max(0,Math.min(1,(u-.62)/.16))};
+    };
+    RF.coatPiece = function(art,x,y,scale,angle,flat) {
+        return '<g class="rf-coat" transform="translate('+_f(x)+' '+_f(y)+') rotate('+angle+') scale('+scale+' '+(scale*flat)+') translate(-190 -249)">'+art+'</g>';
+    };
+    RF.coatHand = function(inner,art,pose,goal,view) {
+        if (!pose.held) return inner;
+        const start=inner.indexOf(view==='back'?'<g data-mochi="fist-right"':'<g data-mochi="fist-left"');
+        const hand=/^<g data-mochi="fist-\w+" transform="translate\(([-\d.]+) ([-\d.]+)\)/.exec(inner.slice(start));
+        const k=goal?pose.k:0, mix=(a,b)=>a+(b-a)*k;
+        const x=mix(+hand[1],goal?.x || 0), y=mix(+hand[2]+8,goal?.y || 0)-(goal?.toss?Math.sin(k*Math.PI)*36:0);
+        const cloth=RF.coatPiece(art,x,y,mix(.86,goal?.scale || 1),mix(-8,goal?.angle || 0),mix(1,goal?.flat || 1));
+        const fist=inner.slice(start);
+        const grip=goal && !goal.toss && k>0 ? fist.replace(hand[0],hand[0].split('translate(')[0]+'translate('+_f(x)+' '+_f(y-8)+')') : fist;
+        return inner.slice(0,start)+cloth+grip;
+    };
     var HOME_SLIPPER = 'slide';
     function actionShoes(id, t, dir) {
         var A = ACTIONS[id]; if (!A || !A.shoesAt) return null;

@@ -174,7 +174,7 @@
         const pairs=ms.shoes;
         const fresh = L.newMess(); Object.keys(ms).forEach(k => { ms[k] = fresh[k] != null ? fresh[k] : 0; });
         if (pairs) {
-            Object.values(pairs).forEach(pair=>{ pair.loose=false; });
+            Object.values(pairs).forEach(pair=>{ pair.loose=false; if (pair.coat) pair.coat.sofa=false; });
             ms.shoes=pairs;
         }
         keepLife(true); if (r.save) r.save(); if (r.emit) r.emit();
@@ -409,7 +409,7 @@
             if (viewKey==='dormCommon') { H.state.rawKitchen=true; H.state.kitchenMess=messOf('dorm'); }
             const S = lifeState(), min = Math.floor(S.min), busy = {};
             const ms=messOf('dorm'), pairs=ms.shoes || (ms.shoes={});
-            if (viewKey==='dormCommon') H.state.shoePairs=pairs;
+            if (homeOf(viewKey)==='dorm') H.state.shoePairs=pairs;
             let moved = false;
             // 地上照時間和人數變髒（一個家一份）
             if (L.messTick) {
@@ -473,6 +473,11 @@
                     const color=chars[m.id] && W().ROOM_FURNITURE.shoeColorOf(chars[m.id]);
                     pair=pairs[m.id]={slot,loose:trip==='kickHome',color:color || ['#8a6a52','#d8c3a0']};
                 }
+                // 非客廳視角也結算位置。小人晚一拍載入時，補上同一雙鞋的外套紀錄。
+                if (inside && pair && pair.coat===undefined && chars[m.id]?.panel?.W) {
+                    const coat=W().ROOM_FURNITURE.coatOf(chars[m.id],pair.loose && itemsOf('dormCommon').some(i=>i.type==='sofa'));
+                    pair.coat=coat;
+                }
                 stage(m,cur,loc,viewKey==='dormCommon' && trip,pair);
             });
             if (moved && opts.onMove) { try { opts.onMove(); } catch (e) { } }
@@ -493,15 +498,27 @@
                 }
             }
             if (viewKey==='dormCommon' && lastObjs) {
+                const sofa=H.state.items.find(i=>i.type==='sofa');
+                const seats=sofa && lastObjs[sofa.id]?.spots.seats;
                 const door=doorFor('out'), spot=door && lastObjs[door.id]?.spots.use;
                 for (const [who,pair] of Object.entries(pairs)) {
-                    if (!spot || !pair.loose || pair.noted || H.state.people.some(p=>p.who===who && p.threshold)) continue;
+                    const coat=seats && pair.coat?.sofa && !pair.coat.noted;
+                    const shoes=spot && pair.loose && !pair.noted;
+                    if ((!coat && !shoes) || H.state.people.some(p=>p.who===who && p.threshold)) continue;
+                    let bySofa=false;
                     const passer=H.state.people.find(p=>{
                         if (p.who===who || !p.walk || p._leaving || L.tidyOf(S.cards[p.who])<1.6) return false;
                         const w=W().OS_ROOM_LIVE.walkAt(p.walk.path,performance.now()/1000-p.walk.t0,.55);
-                        return Math.hypot(w.x-spot.x,w.z-spot.z)<1.25;
+                        const near=s=>Math.hypot(w.x-s.x,w.z-s.z)<1.25;
+                        bySofa=coat && seats.some(s=>near(s.stand));
+                        return bySofa || shoes && near(spot);
                     });
-                    if (passer) { say(passer.who,'鞋子排好啦，差點踩到。',who); pair.noted=true; break; }
+                    if (passer) {
+                        if (bySofa) {
+                            say(passer.who,'外套掛一下，沙發沒地方坐了。',who); pair.coat.noted=true;
+                        } else { say(passer.who,'鞋子排好啦，差點踩到。',who); pair.noted=true; }
+                        break;
+                    }
                 }
             }
             dutyNag(min);
@@ -579,6 +596,7 @@
                     p={id:st.nid++,who:m.id,x:0,z:0,shoes:trip==='goOutside'?'slide':null};
                     st.people.push(p);
                     H.doAct(p,from,trip==='goOutside'?'doorIn':trip);
+                    if (trip==='goOutside' && pair?.coat) p.coatOff=true;
                     p._passing={trip,pair};
                 }
             }
@@ -711,7 +729,7 @@
             const door = doorFor(loc);
             if (door) {
                 if (/^dormRoom/.test(loc)) p.dest = loc;
-                if (trip) p.departPair=pair;
+                if (trip) { delete p.coatOff; p.departPair=pair; }
                 try { H.doAct(p, door, trip || 'doorOut'); } catch (e) { console.warn('[RAW 房間] 開門出去沒接上', e); }
                 if (p.threshold || p.out || p.walk || (p.act && p.act.kind === 'doorOut')) return;
             }
@@ -877,9 +895,10 @@
                 const dust = +ms.dust || 0, piles = (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0), trash = +ms.trash || 0;
                 const rumpled = ms.beds && Object.keys(ms.beds).some(k=>k.startsWith(viewKey+'|'));
                 const loose=viewKey==='dormCommon' && Object.values(ms.shoes || {}).some(s=>s.loose);
-                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = loose || rumpled || bad || dust >= 45 || piles >= 3 || trash >= 3;
+                const tossed=viewKey==='dormCommon' && Object.values(ms.shoes || {}).some(s=>s.coat?.sofa);
+                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = tossed || loose || rumpled || bad || dust >= 45 || piles >= 3 || trash >= 3;
                 if (some) {
-                    const what = [loose ? '門口的鞋' : '', rumpled ? '被子' : '', dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
+                    const what = [tossed ? '沙發的外套' : '', loose ? '門口的鞋' : '', rumpled ? '被子' : '', dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
                     const dm = home === 'dorm' ? dutyMember(lifeState().min)('dorm') : null;
                     const note = home === 'office' ? '清潔晚上 10 點會來' : dm ? '今天值日：' + dm.name : '';
                     const r = RAW(), money = r && r.get ? r.get().money : 0;

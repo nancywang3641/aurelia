@@ -1532,6 +1532,8 @@
             if (K['arrowleft'] || K['a']) jx -= 1; if (K['arrowright'] || K['d']) jx += 1;
             if (K['arrowup'] || K['w']) jy -= 1; if (K['arrowdown'] || K['s']) jy += 1;
             if (S.joy && (S.joy.x || S.joy.y)) { jx = S.joy.x; jy = S.joy.y; }
+            // 掛架在門框外側。持續往下推時先走回門前，避免在架旁接管路徑、直走抵牆。
+            if (p.walk?.fromRack && jy > Math.abs(jx)) return;
             const t = pv.now();
             const out = p && ((p.act && p.act.kind === 'doorOut') || (p.walk && p.walk.then && p.walk.then.kind === 'doorOut'));   // 正在走出門：還按著方向鍵也別把這段蓋掉
             if (p && (jx || jy) && !out) {
@@ -1596,12 +1598,6 @@
         if (!p) return;
         if (pv.departing) return;
         if (p.threshold) {
-            if (p.act?.kind==='doorIn' && !hit) {
-                const u=p.act.plan.S, foot=pv.R.project(u.x,0,u.z);
-                if (Math.abs(q[0]-foot[0])<pv.R.personH*.24 && q[1]<foot[1] && q[1]>foot[1]-pv.R.personH) {
-                    p.threshold.pair.loose=true; p.threshold.cabinet=null; return;
-                }
-            }
             pv.entryTap={hit,q}; return;
         }
         if (pv.standing) { pv.pending = { hit, q }; return; }
