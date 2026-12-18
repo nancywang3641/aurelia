@@ -57,7 +57,7 @@
     function locked() { _prune(); return _locks.size > 0; }
     function lock(key, on, alive) {
         key = String(key || 'misc');
-        if (on) { _locks.set(key, typeof alive === 'function' ? alive : null); const a = getLobbyBgmEl(); if (a && !a.paused) a.pause(); }
+        if (on) { _locks.set(key, typeof alive === 'function' ? alive : null); pauseLobbyBgm(); }
         else _locks.delete(key);
         return _locks.size;
     }
@@ -66,48 +66,162 @@
         if (locked()) { try { e.target.pause(); } catch (err) {} }
     }, true);
 
-    function playLobbyBgm(url) {
+    // iOS 只在手勢裡開一次輸出。換曲不再依賴媒體元素換 src 後的播放權限。
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    const useContext = ios && !!window.AudioContext;
+    let ctx, gain, source, buffer, loading;
+    let offset = 0, started = 0;
+    let wanted = '', retryOnTap = false, paused = false;
+    let _fade = null;
+
+    function canPlay() {
         const br = _bridge();
-        if (locked()) return;
-        if (br && br.isActivitySuspended()) return; // 如果被暫停，就不播放
-        if (br && br.isPanelOpen && !br.isPanelOpen()) return; // 奧瑞亞面板沒打開 → 不播
+        return wanted && !paused && bgmEnabled && !document.hidden && br?.isPanelOpen() && !locked() && !br.isActivitySuspended();
+    }
+
+    function stopSource() {
+        if (!source) return;
+        offset = (offset + ctx.currentTime - started) % buffer.duration;
+        source.stop();
+        source.disconnect();
+        source = null;
+    }
+
+    function pauseLobbyBgm() {
+        clearInterval(_fade);
+        _fade = null;
+        clearTimeout(_bgmRetryTimer);
+        _bgmRetryTimer = null;
+        loading?.abort();
+        stopSource();
+        getLobbyBgmEl()?.pause();
+    }
+
+    function retryLater(url) {
+        if (url !== wanted || !canPlay() || _bgmRetryCount >= BGM_MAX_RETRY) return;
+        _bgmRetryCount++;
+        clearTimeout(_bgmRetryTimer);
+        _bgmRetryTimer = setTimeout(() => {
+            _bgmRetryTimer = null;
+            if (url !== wanted || !canPlay()) return;
+            if (!useContext) getLobbyBgmEl()?.load();
+            playLobbyBgm(url);
+        }, BGM_RETRY_DELAY);
+    }
+
+    // decodeAudioData 不能中斷。舊解碼結束再取最新目標，避免連續換場同時解碼多首。
+    async function loadTrack(url) {
+        const job = loading = new AbortController();
+        try {
+            const res = await fetch(url, { signal: job.signal });
+            if (!res.ok) throw new Error('BGM HTTP ' + res.status);
+            const data = await res.arrayBuffer();
+            if (job.signal.aborted) return;
+            const decoded = await ctx.decodeAudioData(data);
+            if (job.signal.aborted) return;
+            buffer = decoded;
+            playBuffer();
+        } catch (err) {
+            if (!job.signal.aborted) retryLater(url);
+        } finally {
+            loading = null;
+            if (job.signal.aborted && canPlay()) playBuffer();
+        }
+    }
+
+    function playBuffer() {
+        if (!canPlay() || !ctx || ctx.state !== 'running' || source) return;
+        if (!buffer) {
+            if (!loading && !_bgmRetryTimer) loadTrack(wanted);
+            return;
+        }
+        window.OS_RAW_BGM?.stop();
+        source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(gain);
+        started = ctx.currentTime;
+        source.start(0, offset);
+        _bgmRetryCount = 0;
+    }
+
+    function wakeContext() {
+        if (!ctx) {
+            // Web Audio 預設跟著響鈴靜音鍵；改成 playback 才跟原本的 <audio> 一樣，靜音模式照樣放（iOS 17 起有）。
+            try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+            ctx = new AudioContext();
+            gain = ctx.createGain();
+            gain.gain.value = BGM_VOLUME;
+            gain.connect(ctx.destination);
+            ctx.addEventListener('statechange', playBuffer);
+        }
+        if (ctx.state === 'running') playBuffer();
+        else ctx.resume().then(playBuffer, () => { retryOnTap = true; });
+    }
+
+    function onGesture(e) {
+        if (!e.isTrusted || !bgmEnabled || document.hidden || e.target.closest?.('#lobby-bgm-toggle')) return;
+        if (useContext) {
+            // 網頁版登入可能早於 onShow；先解鎖輸出，面板開啟且沒有鎖才載入。
+            if ((!ctx || ctx.state !== 'running' || retryOnTap) &&
+                (canPlay() || document.getElementById('aurelia-standalone-root'))) {
+                retryOnTap = false;
+                wakeContext();
+            }
+        } else if (retryOnTap && canPlay()) playLobbyBgm(wanted);
+    }
+    for (const type of ['touchend', 'pointerup', 'click', 'keydown']) {
+        window.addEventListener(type, onGesture, { capture: true, passive: true });
+    }
+
+    function selectTrack(url) {
+        if (wanted === url) return;
+        clearTimeout(_bgmRetryTimer);
+        _bgmRetryTimer = null;
+        _bgmRetryCount = 0;
+        loading?.abort();
+        stopSource();
+        buffer = null;
+        offset = 0;
+        wanted = url;
+    }
+
+    function playLobbyBgm(url) {
+        selectTrack(url);
+        clearInterval(_fade);
+        _fade = null;
+        if (!canPlay()) return;
+        if (useContext) {
+            if (ctx) wakeContext();
+            return;
+        }
         const audio = getLobbyBgmEl();
         if (!audio) return;
         audio.volume = BGM_VOLUME;
-
         if (audio.src !== url) {
             audio.src = url;
+            audio.onerror = () => retryLater(url);
             audio.load();
-            _bgmRetryCount = 0;
-
-            audio.onerror = () => {
-                if (!bgmEnabled) return;
-                if (_bgmRetryCount >= BGM_MAX_RETRY) return;
-                _bgmRetryCount++;
-                clearTimeout(_bgmRetryTimer);
-                _bgmRetryTimer = setTimeout(() => {
-                    audio.load();
-                    audio.play().catch(() => {});
-                }, BGM_RETRY_DELAY);
-            };
         }
-
-        if (bgmEnabled) audio.play().catch(() => {});
+        retryOnTap = false;
+        audio.play().catch(err => {
+            if (url !== wanted || err.name !== 'NotAllowedError') return;
+            retryOnTap = true;
+        });
     }
 
-    let _fade = null, _fadeTo = '';
     function switchLobbyBgm(url) {
-        const br = _bridge();
-        if (br && br.isPanelOpen && !br.isPanelOpen()) return; // 面板沒打開直接不切換（也不播）
-        if (locked()) return;   // 有鎖：不切也不播（換場景只記著，解鎖後 playBgm 照腳下挑）
+        if (wanted === url && _fade) return;
+        selectTrack(url);
+        if (!canPlay()) return;
         const audio = getLobbyBgmEl();
-        if (!audio) return;
-        // 換場景和 404 進出常常前後各叫一次：已經在放這首、或正在淡出換成這首，就別再來一遍；
-        //   換成別首就把上一個淡出停掉，同一時間只留一個（兩個疊著跑，最後放哪首看誰先跑完）
-        if (!_fade && audio.src === url && !audio.paused) return;
-        if (_fade && _fadeTo === url) return;
-        if (_fade) clearInterval(_fade);
-        _fadeTo = url;
+        if (useContext || !audio || audio.paused) {
+            playLobbyBgm(url);
+            return;
+        }
+        if (!_fade && audio.src === url) return;
+        clearInterval(_fade);
         _fade = setInterval(() => {
             const before = audio.volume;
             if (before > 0.05) {
@@ -115,9 +229,7 @@
                 // iOS 可能忽略音量設定，只有確實降低時才繼續淡出。
                 if (audio.volume < before) return;
             }
-            clearInterval(_fade); _fade = null; _fadeTo = '';
             audio.pause();
-            audio.volume = BGM_VOLUME;
             playLobbyBgm(url);
         }, 40);
     }
@@ -125,38 +237,29 @@
     function toggleLobbyBgm() {
         bgmEnabled = !bgmEnabled;
         AUI.lsSet('aurelia_bgm_enabled', String(bgmEnabled), '大廳音樂的開關');
-        const audio = getLobbyBgmEl();
         const btn = document.getElementById('lobby-bgm-toggle');
-        if (!audio || !btn) return;
-        if (bgmEnabled) {
-            btn.innerHTML = '<i class="fa-solid fa-volume-high"></i>';
-            _bgmRetryCount = 0;
-            // 關著的時候可能換過場景（setScene 只記不換）：照現在腳下重挑一次
-            const want = _urlOf('lobby');
-            if (audio.src !== want) audio.src = want;
-            audio.load();
-            if (!(_bridge() && _bridge().isActivitySuspended())) audio.play().catch(() => {});
-        } else {
-            btn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>';
-            clearTimeout(_bgmRetryTimer);
-            audio.pause();
+        if (btn) btn.innerHTML = bgmEnabled ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
+        if (!bgmEnabled) {
+            pauseLobbyBgm();
+            return;
         }
+        _bgmRetryCount = 0;
+        const url = _urlOf(_bridge()?.is404() ? '404' : 'lobby');
+        if (useContext && !ctx) wakeContext();
+        playLobbyBgm(url);
     }
 
     VoidAmbient.getBgmEl     = getLobbyBgmEl;
-    VoidAmbient.playBgm      = (scene) => playLobbyBgm(_urlOf(scene));
+    VoidAmbient.playBgm      = (scene) => { paused = false; playLobbyBgm(_urlOf(scene)); };
     VoidAmbient.switchBgm    = (scene) => switchLobbyBgm(_urlOf(scene));
-    // 腳下換了場景：正在放的話換成那裡的歌；沒在放（音樂關著、奧瑞亞收起來）只記著，下次 playBgm 自然挑對
     VoidAmbient.setScene     = (scene) => {
         scene = scene || '';
         if (scene === _scene) return;
         _scene = scene;
-        const a = getLobbyBgmEl();
-        if (!a || a.paused || !bgmEnabled) return;
-        const url = _urlOf(scene === 'room404' ? '404' : 'lobby');
-        if (a.src !== url) switchLobbyBgm(url);
+        switchLobbyBgm(_urlOf('lobby'));
     };
-    VoidAmbient.pauseBgm     = () => { const a = getLobbyBgmEl(); if (a) a.pause(); };
+    VoidAmbient.pauseBgm     = () => { paused = true; pauseLobbyBgm(); };
+
     VoidAmbient.lock         = lock;
     VoidAmbient.locked       = locked;
     VoidAmbient.locks        = () => { _prune(); return [..._locks.keys()]; };

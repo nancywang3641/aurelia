@@ -349,8 +349,7 @@ const IRIS_IDLE = [
         if (_isActivitySuspended) return;
         // 只有面板真的在開啟狀態才恢復 BGM，避免 VN 退出時把背景音樂吹進關閉的面板
         if (_isPanelOpen) {
-            const audio = VoidAmbient.getBgmEl();
-            if (audio && VoidAmbient.isEnabled()) audio.play().catch(() => {});
+            VoidAmbient.playBgm(is404Room ? '404' : 'lobby');
             startIdleTimer();
         }
     };
