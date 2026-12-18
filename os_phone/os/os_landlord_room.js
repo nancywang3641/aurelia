@@ -1355,11 +1355,17 @@
         try {
             const c = await _presetChar();
             const T0 = performance.now(), now = () => (performance.now() - T0) / 1000;
+            const prev=_ctx && _ctx.preset;
             const pv = { c, now, info, standing: false, pending: null };
+            // 換家具樣式會重建同一間房，保留門邊鞋位，略過重複入場。
+            if (prev && prev.alive && !prev.leaving && prev.info.id===info.id) {
+                const actor=prev.H.state.people[0];
+                pv.indoorPair=prev.H.state.shoePairs?.me || actor?.threshold?.pair;
+            }
             // speed：房間的人預設每秒 0.55 公尺（NPC 散步），玩家自己走會覺得一進房突然變慢（大廳約每秒 320 舞台像素、這裡只剩 120）；1.0＝約 220、步伐照倍率跟著快
             // 布置過＝照存的擺法（位置照存的、樣式照樣式鈕）；沒布置過＝MY_HOME 的預設擺法
             const saved = Array.isArray(cfg.items) && cfg.items.length && MH.restyle ? { type: 'myLiving', nid: Math.max(+cfg.nid || 0, 20, ...cfg.items.map(i => (+i.id || 0) + 1)), parcels: [], items: MH.restyle(cfg.items), people: [] } : null;
-            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: PRESET_SPEED, travel: () => _presetLeave(pv), state: saved || undefined });
+            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: PRESET_SPEED, travel: () => _presetExitNow(pv), state: saved || undefined });
             pv.H = H;
             const R = H.room(), D = R.dims;
             // 加蓋樓層的柱子＝房間裡的一件積木家具（MY_HOME 的 liftBeacon）：公寓有電梯才擺，沒有就拿掉
@@ -1442,6 +1448,18 @@
         }
         pv.cv = cv; pv.g = cv.getContext('2d'); pv.alive = true; pv.hid = [];
         _presetHide(pv, S);
+        if (pv.c) {
+            const H=pv.H, p=H.state.people[0], mat=H.state.items.find(i=>i.type==='dormExit');
+            if (mat) {
+                // 舊布置只記地墊，沒有房間目的地。玩家的地墊固定通往戶外。
+                if (!mat.opt.to) mat.opt.to='outside';
+                p.inside={x:p.x,z:p.z};
+                if (pv.indoorPair) {
+                    H.state.shoePairs={me:pv.indoorPair};
+                    p.shoes='slide';
+                } else H.doAct(p,mat,'returnHome');
+            }
+        }
         cv.addEventListener('pointerdown', (e) => _presetClick(pv, e));
         const onScene = (e) => { if (!e.detail || e.detail.scene !== 'room' || !_ctx || _ctx.preset !== pv) _presetStop(pv); };
         pv.onScene = onScene; win.addEventListener('lstage-scene', onScene);
@@ -1503,7 +1521,12 @@
             if (!pv.leaving) { P0.x = q[0]; P0.y = q[1]; P0.dest = null; }
         }
         // 搖桿（手機）、方向鍵：舞台那邊推的是藏著的主角，這裡改成叫房間裡的人往那個方向走一小段（每 0.25 秒換一次目標）；坐著＝先站起來
-        if (pv.c && !pv.leaving && who && !pv.standing) {
+        const player=H.state.people[0];
+        if (player && !player.threshold && !pv.departing && pv.entryTap) {
+            const tap=pv.entryTap; pv.entryTap=null;
+            _presetGo(pv,player,tap.hit,tap.q);
+        }
+        if (pv.c && !pv.leaving && !pv.departing && !player.threshold && who && !pv.standing) {
             const K = S.keys || {}, p = H.state.people[0];
             let jx = 0, jy = 0;
             if (K['arrowleft'] || K['a']) jx -= 1; if (K['arrowright'] || K['d']) jx += 1;
@@ -1520,7 +1543,7 @@
                     pv.joyT = t;
                     const D = pv.R.dims, n = Math.hypot(jx, jy) || 1, cl = (v, a, b) => Math.max(a, Math.min(b, v));
                     // 走路的目標點夾在地板裡，人永遠踩不到門外：已經走到門前、還往門口（畫面下方）推＝出門
-                    if (jy / n > 0.5 && _presetAtDoor(pv, who.x, who.z - 0.35)) { _presetExitNow(pv); return; }
+                    if (jy / n > 0.5 && _presetAtDoor(pv, who.x, who.z - 0.35)) { _presetDepart(pv); return; }
                     if (pv.kt0 == null) pv.kt0 = t;
                     H.walk(p, { x: cl(who.x + jx / n * 0.35, D.iL + 0.15, D.iR - 0.15), z: cl(who.z - jy / n * 0.35, Math.min(D.iF, D.iB) + 0.15, Math.max(D.iF, D.iB) - 0.15) });   // 畫面往上＝往後牆（z 變大）
                     const w = p.walk;
@@ -1537,9 +1560,14 @@
         }
     }
     // 走出去：門口地墊那段走完（opts.travel）→ 把主角放進出口條，舞台照平常出門（回走廊或城市）
-    // 玩家自己出門＝馬上出去：不播工作台給 NPC 用的開門走出去那段（那段會接管操作好幾秒），
-    //   也不靠「把大廳主角塞進出口條、等舞台過門判定」那條（判定沒武裝就會卡在房裡出不去）。
-    //   照這間的出口直接走：公寓戶回那棟那扇門前（panel 事件），沒蓋公寓回城市。
+    // 換鞋和穿過地墊只播一次。沿用原本直接切場的出口，避免等待舞台門檻判定。
+    function _presetDepart(pv) {
+        if (pv.departing || pv.leaving) return;
+        const H=pv.H, p=H.state.people[0], mat=H.state.items.find(i=>i.type==='dormExit');
+        if (!p || !mat) return _presetExitNow(pv);
+        pv.departing=true;
+        H.doAct(p,mat,'goOutside');
+    }
     function _presetExitNow(pv) {
         if (!pv || pv.leaving || !_ctx || _ctx.preset !== pv) return;
         pv.leaving = true;
@@ -1566,6 +1594,16 @@
         const q = [pv.vb[0] + (e.clientX - r.left) / r.width * pv.vb[2], pv.vb[1] + (e.clientY - r.top) / r.height * pv.vb[3]];
         const hit = _presetHit(pv, q), H = pv.H, p = H.state.people[0];
         if (!p) return;
+        if (pv.departing) return;
+        if (p.threshold) {
+            if (p.act?.kind==='doorIn' && !hit) {
+                const u=p.act.plan.S, foot=pv.R.project(u.x,0,u.z);
+                if (Math.abs(q[0]-foot[0])<pv.R.personH*.24 && q[1]<foot[1] && q[1]>foot[1]-pv.R.personH) {
+                    p.threshold.pair.loose=true; p.threshold.cabinet=null; return;
+                }
+            }
+            pv.entryTap={hit,q}; return;
+        }
         if (pv.standing) { pv.pending = { hit, q }; return; }
         const a = p.act;
         if (a && SIT_KINDS[a.kind] && !p.walk) {
@@ -1595,9 +1633,9 @@
             return;
         }
         if (hit && hit.kind === 'sit') { H.doAct(p, hit.it, 'sit'); return; }
-        if (hit && hit.kind === 'exit') { _presetExitNow(pv); return; }
+        if (hit && hit.kind === 'exit') { _presetDepart(pv); return; }
         const pt = H.floorAt(q[0], q[1]);
-        if (pt && _presetAtDoor(pv, pt.x, pt.z)) { _presetExitNow(pv); return; }   // 點在門外（門口地墊再往外）＝出門
+        if (pt && _presetAtDoor(pv, pt.x, pt.z)) { _presetDepart(pv); return; }   // 點在門外（門口地墊再往外）＝出門
         if (!pt || pt.x < D.iL || pt.x > D.iR || pt.z < Math.min(D.iF, D.iB) || pt.z > Math.max(D.iF, D.iB)) return;
         H.walk(p, pt);
     }

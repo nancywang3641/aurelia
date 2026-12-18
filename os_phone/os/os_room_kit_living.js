@@ -679,6 +679,37 @@
         return Object.assign({}, A, { name: '換鞋（出門）', keys: keys });
     })(ACTIONS.changeShoes);
     // 換鞋這一刻：腳上穿哪雙（null＝自己那雙、'barefoot'、'slide'）。dir 'out'＝出門（拖鞋換回自己的鞋）
+    // 門邊換鞋沿用鞋櫃的彎腰格與手持鞋。腳抬起時用既有 feet 軌，支撐腳留在地面。
+    const bend = Object.assign({}, ACTIONS.changeShoes.keys.find(k => k.t === .27),
+        { fists:[{dx:-27,dy:23,rot:-10},{}] });
+    const reach = { body:{ rot:-12, dy:8 }, head:{ rot:-14, dy:9 }, fists:[{ dx:-149, dy:37, rot:-12 },{}] };
+    const lift = Object.assign({}, bend, { feet:[{ dx:-12, dy:-10 },{}] });
+    const beat = (t, pose) => Object.assign({ t }, pose);
+    ACTIONS.lineShoes = { name:'脫鞋排好', len:2.15, view:'side', feet:true, shoesAt:[.32,.77],
+        keys:[{t:0}, beat(.23,bend), beat(.32,lift), beat(.54,reach), beat(.63,reach), beat(.77,bend), {t:1}],
+        carry:[[.32,.59],[1,1]] };
+    ACTIONS.wearShoes = { name:'穿外出鞋', len:1.95, view:'side', feet:true, shoesAt:[.23,.68],
+        keys:[{t:0}, beat(.23,bend), beat(.37,reach), beat(.46,reach), beat(.68,lift), beat(.77,bend), {t:1}],
+        carry:[[1,1],[.41,.68]] };
+    ACTIONS.kickShoes = { name:'踢掉鞋', len:1.24, view:'side', feet:true, shoesAt:[.33,.84],
+        keys:[{t:0}, {t:.18,body:{rot:-4},feet:[{dx:8},{}]},
+            {t:.33,body:{rot:7},fists:[{dx:24,dy:-12},{}],feet:[{dx:-31,dy:-15},{}]},
+            {t:.51}, {t:.66,body:{rot:5},feet:[{},{dx:-27,dy:-12}]}, {t:.84}, {t:1}] };
+    ACTIONS.findShoes = { name:'低頭找鞋', len:1.7, view:'side',
+        keys:[{t:0},{t:.22,head:{rot:-15,dy:6},body:{rot:-6}}, {t:.46,head:{rot:7},body:{rot:4}},
+            {t:.72,head:{rot:-16,dy:8},body:{rot:-9},fists:[{dx:-25,dy:24},{}]},beat(.87,reach),{t:1}] };
+
+    // 正背面用較短的橫向距離，側向握點對準地墊旁的鞋尖。
+    for (const A of [ACTIONS.lineShoes,ACTIONS.wearShoes,ACTIONS.findShoes]) {
+        A.keysBack=A.keys.map(k=>k.fists ? {...k,fists:[{...k.fists[0],dx:8,dy:Math.min(30,k.fists[0].dy)},{}]} : k);
+    }
+    // 沿用櫃內鞋子的圓角鞋底、鞋面及角色鞋色；落地位置以門邊站位為原點。
+    RF.entryShoe = function (room, x, z, y, angle, col) {
+        const V=[Math.cos(angle),Math.sin(angle)], U=[V[1],-V[0]];
+        const F={U,V,at:(a,b,h)=>[x+U[0]*a+V[0]*b,h+y,z+U[1]*a+V[1]*b]};
+        return box(room,F,-.04,.04,-.091,.091,0,.018,tone(col[1],-.3),{round:.009}) +
+            box(room,F,-.037,.037,-.082,.078,.016,.066,tone(col[0],-.38),{round:.024});
+    };
     var HOME_SLIPPER = 'slide';
     function actionShoes(id, t, dir) {
         var A = ACTIONS[id]; if (!A || !A.shoesAt) return null;

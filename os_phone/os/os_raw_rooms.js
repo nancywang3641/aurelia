@@ -171,7 +171,12 @@
         if (!st || !ms || !L || !L.newMess) return { ok: false, why: '還沒準備好' };
         if (st.money < TIDY_COST) return { ok: false, why: '錢不夠（要 ℛ' + TIDY_COST + '）' };
         st.money -= TIDY_COST;
+        const pairs=ms.shoes;
         const fresh = L.newMess(); Object.keys(ms).forEach(k => { ms[k] = fresh[k] != null ? fresh[k] : 0; });
+        if (pairs) {
+            Object.values(pairs).forEach(pair=>{ pair.loose=false; });
+            ms.shoes=pairs;
+        }
         keepLife(true); if (r.save) r.save(); if (r.emit) r.emit();
         return { ok: true };
     }
@@ -403,6 +408,8 @@
             if (/^dormRoom/.test(viewKey)) H.state.bedMess=messOf('dorm');
             if (viewKey==='dormCommon') { H.state.rawKitchen=true; H.state.kitchenMess=messOf('dorm'); }
             const S = lifeState(), min = Math.floor(S.min), busy = {};
+            const ms=messOf('dorm'), pairs=ms.shoes || (ms.shoes={});
+            if (viewKey==='dormCommon') H.state.shoePairs=pairs;
             let moved = false;
             // 地上照時間和人數變髒（一個家一份）
             if (L.messTick) {
@@ -455,7 +462,18 @@
                 const prev = S.loc[m.id];
                 const loc = cur.away ? 'out' : cur.fid != null ? String(cur.fid).split('|')[0] : (prev && keys.includes(prev) ? prev : keys[0]);
                 if (loc !== prev) { S.loc[m.id] = loc; moved = true; }
-                stage(m, cur, loc);
+                // 存檔照作息先結算，畫面另持有這一趟的鞋。切房時直接讀終態，不依賴舊場景的回呼。
+                const inside=homeOf(loc)==='dorm', crossing=prev && inside!==(homeOf(prev)==='dorm');
+                const trip=crossing && L.shoeTrip(c,inside);
+                let pair=pairs[m.id];
+                if (crossing && !inside) delete pairs[m.id];
+                if (crossing && inside) {
+                    let slot=0;
+                    while (Object.values(pairs).some(s=>s.slot===slot)) slot++;
+                    const color=chars[m.id] && W().ROOM_FURNITURE.shoeColorOf(chars[m.id]);
+                    pair=pairs[m.id]={slot,loose:trip==='kickHome',color:color || ['#8a6a52','#d8c3a0']};
+                }
+                stage(m,cur,loc,viewKey==='dormCommon' && trip,pair);
             });
             if (moved && opts.onMove) { try { opts.onMove(); } catch (e) { } }
             if (/^dormRoom/.test(viewKey)) {
@@ -472,6 +490,18 @@
                         return Math.hypot(pos.x-spot.x,pos.z-spot.z)<1.25;
                     });
                     if (passer) { say(passer.who,'被子也摺一下嘛。',b.by); b.noted=true; break; }
+                }
+            }
+            if (viewKey==='dormCommon' && lastObjs) {
+                const door=doorFor('out'), spot=door && lastObjs[door.id]?.spots.use;
+                for (const [who,pair] of Object.entries(pairs)) {
+                    if (!spot || !pair.loose || pair.noted || H.state.people.some(p=>p.who===who && p.threshold)) continue;
+                    const passer=H.state.people.find(p=>{
+                        if (p.who===who || !p.walk || p._leaving || L.tidyOf(S.cards[p.who])<1.6) return false;
+                        const w=W().OS_ROOM_LIVE.walkAt(p.walk.path,performance.now()/1000-p.walk.t0,.55);
+                        return Math.hypot(w.x-spot.x,w.z-spot.z)<1.25;
+                    });
+                    if (passer) { say(passer.who,'鞋子排好啦，差點踩到。',who); pair.noted=true; break; }
                 }
             }
             dutyNag(min);
@@ -538,28 +568,43 @@
         // 畫面上：這位要不要在這間、在的話照這件事做
         //   切過來看（這個畫面第一次看到他，或他本來就在這間）：他早就在做了＝直接擺在動作中（doAct 帶 since：不走路、開場那段算演完、串好的下一段接到現在那段），頭上那句用做事中的（phase ''）；
         //   真的從別間走過來：從那扇門開門進來（隔壁 doorIn），站定了才去做；要走去別間：走到門口開門出去（doorOut），沒有門（辦公室）才走到畫面前緣
-        function stage(m, cur, loc) {
+        function stage(m, cur, loc, trip, pair) {
             const st = H.state, key = cur.id + '@' + cur.t0, was = seen[m.id];
             let p = st.people.find(q => q.who === m.id);
             const here = loc === viewKey && !!chars[m.id];
+            // 課表能從寢室直接跳到外面。在客廳看時補播通過兩個門的路程。
+            if (trip && !here && !p && chars[m.id] && was) {
+                const from=doorFor(was.loc);
+                if (from) {
+                    p={id:st.nid++,who:m.id,x:0,z:0,shoes:trip==='goOutside'?'slide':null};
+                    st.people.push(p);
+                    H.doAct(p,from,trip==='goOutside'?'doorIn':trip);
+                    p._passing={trip,pair};
+                }
+            }
+            if (p && p._passing) {
+                if (p.threshold || p.act || p.walk) return;
+                const pass=p._passing; delete p._passing;
+                if (!here) { leave(p,loc,pass.trip==='goOutside' && pass.trip,pass.pair); return; }
+            }
             if (p && p._leaving) { if (p.out || (!p.walk && !p.act)) { st.people = st.people.filter(q => q !== p); p = null; } else return; }
             if (p && p._entering) {
-                if (here && p.act && p.act.kind === 'doorIn') return;   // 還在開門進來
+                if (p.threshold || p.act && p.act.kind === 'doorIn') return;   // 還在開門進來
                 p._entering = false;
                 if (here) { seen[m.id] = { key, loc }; apply(p, cur); lineOf(m, cur, 'start'); return; }
             }
             if (was && was.key === key && was.loc === loc && (!!p === here)) { midLine(m, cur); return; }
             seen[m.id] = { key, loc };
-            if (p && !here) { leave(p, loc); return; }
+            if (p && !here) { leave(p, loc, trip, pair); return; }
             if (!here) return;
             if (!p) {
                 const from = was && was.loc !== loc ? was.loc : null;
-                p = { id: st.nid++, who: m.id, x: 0, z: 0, act: null };
-                if (from) {
-                    const door = doorFor(from);
+                p = { id: st.nid++, who: m.id, x: 0, z: 0, act: null, shoes:homeOf(loc)==='dorm'?'slide':null };
+                if (from || trip) {
+                    const door = doorFor(from || "out");
                     if (door) {
                         p.out = { fid: door.id }; st.people.push(p);
-                        try { H.doAct(p, door, 'doorIn'); } catch (e) { console.warn('[RAW 房間] 開門進來沒接上', e); }
+                        try { H.doAct(p, door, trip || 'doorIn'); } catch (e) { console.warn('[RAW 房間] 開門進來沒接上', e); }
                         if (p.act && p.act.kind === 'doorIn') { p._entering = true; return; }
                         p.out = null;   // 門的路線算不出來：照舊從門口走過去
                     } else st.people.push(p);
@@ -659,15 +704,16 @@
             return { x: (D.iL + D.iR) / 2 + rnd(-0.6, 0.6), z: cn.front + cn.dir * 0.1 };
         }
         // 要走去別間：有門＝走到門口開門出去（隔壁 doorOut，出去走完 travel 把他從這間拿掉）；客廳通寢室那扇先記去哪間（p.dest）
-        function leave(p, loc) {
+        function leave(p, loc, trip, pair) {
             p._leaving = true; p._entering = false;
             const b = bubbles.get(p.who); if (b && b.el) b.el.remove();   // 只從表裡拿掉的話，畫好的那顆留在畫面上（paintSays 只收表裡有的）
             bubbles.delete(p.who);
             const door = doorFor(loc);
             if (door) {
                 if (/^dormRoom/.test(loc)) p.dest = loc;
-                try { H.doAct(p, door, 'doorOut'); } catch (e) { console.warn('[RAW 房間] 開門出去沒接上', e); }
-                if (p.out || p.walk || (p.act && p.act.kind === 'doorOut')) return;
+                if (trip) p.departPair=pair;
+                try { H.doAct(p, door, trip || 'doorOut'); } catch (e) { console.warn('[RAW 房間] 開門出去沒接上', e); }
+                if (p.threshold || p.out || p.walk || (p.act && p.act.kind === 'doorOut')) return;
             }
             try { H.walk(p, doorSpot(loc)); } catch (e) { H.state.people = H.state.people.filter(q => q !== p); }
         }
@@ -830,9 +876,10 @@
             if (ms) {
                 const dust = +ms.dust || 0, piles = (+ms.plates || 0) + (+ms.dishes || 0) + (+ms.cups || 0), trash = +ms.trash || 0;
                 const rumpled = ms.beds && Object.keys(ms.beds).some(k=>k.startsWith(viewKey+'|'));
-                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = rumpled || bad || dust >= 45 || piles >= 3 || trash >= 3;
+                const loose=viewKey==='dormCommon' && Object.values(ms.shoes || {}).some(s=>s.loose);
+                const bad = dust >= 80 || piles >= 5 || trash >= 4, some = loose || rumpled || bad || dust >= 45 || piles >= 3 || trash >= 3;
                 if (some) {
-                    const what = [rumpled ? '被子' : '', dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
+                    const what = [loose ? '門口的鞋' : '', rumpled ? '被子' : '', dust >= 45 ? '地上' : '', piles >= 3 ? '碗盤' : '', trash >= 3 ? '垃圾' : ''].filter(Boolean).join('、');
                     const dm = home === 'dorm' ? dutyMember(lifeState().min)('dorm') : null;
                     const note = home === 'office' ? '清潔晚上 10 點會來' : dm ? '今天值日：' + dm.name : '';
                     const r = RAW(), money = r && r.get ? r.get().money : 0;

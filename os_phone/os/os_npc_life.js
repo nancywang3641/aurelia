@@ -387,7 +387,7 @@
     const TIDY_PK = { perfect: 2.5, diligent: 2, honest: 1.6, timid: 1.1, quirky: 1, chatty: 0.9, showoff: 0.8, nightowl: 0.7, foodie: 0.6, lazy: 0.1 };
     const MESS_MAKE = { eat: { plates: 1 }, cookMealLazy: { dishes: 1, cups: 1 }, cook: { dishes: 1 }, snack: { trash: 0.5 }, snackBite: { trash: 0.5 }, brewLazy: { cups: 1 } };
     const MESS_CLEAN = { tidyDishes: { plates: 0, dishes: 0, cups: 0, cupTable: 0 }, washDishes: { plates: 0, dishes: 0, cups: 0, cupTable: 0 }, trashOut: { trash: 0 }, sweepFloor: { dust: -50 }, mopFloor: { dust: 0, sinceMop: 0 } };
-    function newMess() { return { beds: {}, plates: 0, dishes: 0, cups: 0, cupTable: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
+    function newMess() { return { shoes: {}, beds: {}, plates: 0, dishes: 0, cups: 0, cupTable: 0, trash: 0, dust: 0, sinceMop: 0, by: '' }; }
     function messTick(m, min, n) {
         if (!m || !(min > 0)) return m;
         m.dust = Math.min(100, (+m.dust || 0) + min / 60 * (MESS.dustPerHour + MESS.dustPerPerson * Math.max(0, n || 0)));
@@ -411,6 +411,12 @@
             return 'clean';
         }
         return null;
+    }
+    // 只在跨過住家邊界時抽一次。出門找不找鞋取決於上次放的位置。
+    function shoeTrip(c, entering, rand = Math.random) {
+        if (!entering) return 'goOutside';
+        const tidy = _tidy(c);
+        return rand() * (tidy + .7) < tidy ? 'returnHome' : 'kickHome';
     }
     function _tidy(c, room) {
         const mb = _mbti(c);
@@ -699,5 +705,5 @@
 
     return { NEEDS, URGE, ACTS, READY, PERS_LIFE, PERS_NEED, PERS_SHIFT, NEED_FIX, CFG, urge, newLife, ensure, options, at, run, drop, clock, view,
         check, addPack, removePack, packs, line, act: _act, fromCat, ready: _ready, MBTI, MBTI_PK, pkOfMbti: (m) => MBTI_PK[_mbti({ mbti: m })] || null,
-        MESS, TIDY_PK, newMess, messTick, messAfter, tidyOf: _tidy };
+        MESS, TIDY_PK, shoeTrip, newMess, messTick, messAfter, tidyOf: _tidy };
 });

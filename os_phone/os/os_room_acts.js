@@ -210,6 +210,100 @@
       return { open: sg.open, hand: sg.hand && sg.hand.to === P.hand ? sg.hand : null, pos, dir };
     }
     const DOOR_TO = [['', '還沒接'], ['bathroom', '浴室'], ['living', '客廳'], ['standard', '臥室'], ['balcony', '陽台'], ['entry', '玄關'], ['outside', '外面（大門）']];
+    const entryActs = [['returnHome','回家排鞋'],['kickHome','回家踢鞋'],['goOutside','穿鞋出門']];
+    function entryStart(p,it,kind) {
+      if (!entryActs.some(v=>v[0]===kind)) return false;
+      if (it.opt.to!=='outside' || p.threshold) return true;
+      const pairs=st.shoePairs || (st.shoePairs={}), out=kind==='goOutside';
+      const old=p.departPair || pairs[p.who], cab=st.items.find(i=>i.type==='shoeCabinet');
+      delete p.departPair;
+      const pair=old || {slot:0, loose:kind==='kickHome', color:shoeCols(chars[p.who]).own || ["#8a6a52","#d8c3a0"]};
+      if (!old) {
+        const used=Object.values(pairs).map(s=>s.slot);
+        while (used.includes(pair.slot)) pair.slot++;
+      }
+      const useCab=cab && !pair.loose && (!out || !old || old.stored);
+      p.threshold={fid:it.id, out, pair, cabinet:useCab && cab.id};
+      p.shoes=out?'slide':null;
+      if (out) entryChange(p);
+      else doAct(p,it,'doorIn');
+      return true;
+    }
+    function entryChange(p, next) {
+      const e=p.threshold, cab=st.items.find(i=>i.id===e.cabinet);
+      if (cab) { doAct(p,cab,'shoes'); return; }
+      const kind=next || (e.out ? e.pair.loose?'findShoes':'wearShoes' : e.pair.loose?'kickShoes':'lineShoes');
+      const pos=entryPosition(OBJS[e.fid],e.pair.slot);
+      walkTo(p,pos,{fid:e.fid,kind,dir:e.out?'out':'in',mirror:pos.side>0});
+    }
+    function entryNext(p,a) {
+      const e=p.threshold;
+      if (!e || a.kind==='doorOut') return false;
+      if (!['doorIn','shoes','findShoes','wearShoes','kickShoes','lineShoes'].includes(a.kind)) return false;
+      a.chained=true;
+      later(()=>{
+        if (p.act!==a) return;
+        stopPerson(p);
+        if (a.kind==='doorIn') entryChange(p);
+        else if (a.kind==='findShoes') { e.pair.loose=false; entryChange(p,'wearShoes'); }
+        else {
+          delete p.threshold;
+          p.shoes=e.out?null:'slide';
+          if (e.out) {
+            delete st.shoePairs[p.who];
+            doAct(p,st.items.find(i=>i.id===e.fid),'doorOut');
+          } else {
+            e.pair.stored=!!e.cabinet;
+            st.shoePairs[p.who]=e.pair;
+            if (st.type==='entry') homeNext(p,'door');
+            else if (p.inside) walkTo(p,p.inside,null);
+          }
+        }
+        listOnly(); save();
+      },0);
+      return true;
+    }
+    function entryPosition(ob,slot) {
+      const u=ob.spots.use, side=slot%2?1:-1;
+      return {x:u.x+side*(.15+.22*Math.floor(slot/2)),z:u.z,side};
+    }
+    let parkedShoes;
+    function entryFloor(R,objs,t) {
+      if (!st.shoePairs) return;
+      const it=st.items.find(i=>i.opt.to==='outside' && (i.type==='dormExit'||i.type==='roomDoor'));
+      const ob=it && objs[it.id]; if (!ob) return;
+      const moving=st.people.filter(p=>p.threshold);
+      if (!moving.length && !Object.keys(st.shoePairs).length) return;
+      const key=moving.length ? null : 'shoes|'+st.type+'|'+JSON.stringify([ob.spots.use,st.shoePairs]);
+      if (key && parkedShoes && parkedShoes.R===R && parkedShoes.key===key) {
+        objs['entry:pairs']={...parkedShoes.ob}; return;
+      }
+      let g='';
+      const draw=(pair,u,kind)=>{
+        if (pair.stored || (kind==='lineShoes' && u<RF.ACTIONS.lineShoes.carry[0][1]) || (kind==='wearShoes' && u>=RF.ACTIONS.wearShoes.carry[1][0])) return;
+        const pos=entryPosition(ob,pair.slot);
+        for (const i of [0,1]) {
+          const k=kind==='kickShoes'?Math.min(1,(u-(i ? .64 : .33))/.26):1;
+          if (k<0) continue;
+          const scatter=pair.loose?(kind==='findShoes'?Math.min(1,Math.max(0,(.93-u)/.26)):1):0;
+          const dx=.2+(i?1:-1)*(.05+.053*scatter), dz=-.14+(i ? .13 : -.045)*scatter;
+          const x=pos.x+pos.side*dx*k,z=pos.z+dz*k;
+          g+=RF.entryShoe(R,x,z,.022+.1*Math.sin(Math.PI*k),-Math.PI/2+scatter*(i?1.12:-.68),pair.color);
+        }
+      };
+      const busy=new Set();
+      for (const p of moving) {
+        const e=p.threshold;
+        busy.add(String(p.who));
+        const a=p.act;
+        if (e.cabinet || !e.out && (!a || a.kind==='doorIn')) continue;
+        draw(e.pair,a?actT(p,t)/actLen(a.kind,a):0,a && a.kind);
+      }
+      for (const [id,pair] of Object.entries(st.shoePairs)) if (!busy.has(id)) draw(pair,1,'');
+      if (!g) return;
+      objs['entry:pairs']={key,svg:'<g class="rf-entry-pairs">'+g+'</g>',flat:true,depth:998,footprint:[]};
+      if (key) parkedShoes={R,key,ob:objs['entry:pairs']};
+    }
     // 從大門進來＝回家：還沒換拖鞋就先換鞋，再從通往客廳那扇門走過去；每段都是現成動作，做完自己接下一段（act.home）
     function homeNext(p, step) {
       const cab = st.items.find(i => i.type === 'shoeCabinet'), toLiving = st.items.find(i => i.type === 'roomDoor' && i.opt.to === 'living');
@@ -256,7 +350,7 @@
     const reachFist = (u, mirror) => u && u.reach ? ((u.reach === 'left') !== !!mirror ? 'fist-left' : 'fist-right') : null;
     const catOf = t => CAT.find(c => c.type === t);
     const actsOf = c => c.acts || (c.act ? [[c.act, c.actName]] : []);
-    const AIDS = { alarmOff:'alarmOff', foldQuilt:'foldQuilt', remoteGet: 'remoteGet', remoteBack: 'remoteBack', blockDoor: 'blockDoor', doorOut: 'doorOut', doorIn: 'doorIn', fridge: 'openFridge', snack: 'eatSnack', cook: 'cookStir', chop: 'chopVeg', toPot: 'toPot', plate: 'plateUp', eat: 'eatMeal', eatLap: 'eatMeal', waterCup: 'pourWater', dispenser: 'fillCup', bottleSip: 'fridgeSip', brew: 'takeCoffee', brewLazy: 'takeCoffee', coffeeSeat: 'sipCoffee', dishDrop: 'dropDish', cupWash: 'rinseCup', getCups: 'dropDish', mealUp: 'sitChair', washDish: 'washDishes', sit: 'sitChair', brush: 'brushTeeth', wash: 'washHands', face: 'washFace', dry: 'dryHands', dryHair: 'dryHair', blow: 'blowDry', showerBlow: 'takeShower', showerLazy: 'takeShower', tv: 'watchTV', nap: 'napSofa', lamp: 'toggleLamp', read: 'readBook', game: 'playGame', write: 'writeDesk', phone: 'phoneDesk', bedPhone: 'bedPhone', dress: 'changeClothes', trash: 'trashOut', sweep: 'sweepFloor', mop: 'mopFloor', shoes: 'changeShoes', toilet: 'useToilet', toiletLazy: 'useToiletLazy', soak: 'soakBath', shower: 'takeShower', robe: 'robeOn', hang: 'hangClothes', laundry: 'loadWasher' };
+    const AIDS = { lineShoes:'lineShoes', kickShoes:'kickShoes', findShoes:'findShoes', wearShoes:'wearShoes', alarmOff:'alarmOff', foldQuilt:'foldQuilt', remoteGet: 'remoteGet', remoteBack: 'remoteBack', blockDoor: 'blockDoor', doorOut: 'doorOut', doorIn: 'doorIn', fridge: 'openFridge', snack: 'eatSnack', cook: 'cookStir', chop: 'chopVeg', toPot: 'toPot', plate: 'plateUp', eat: 'eatMeal', eatLap: 'eatMeal', waterCup: 'pourWater', dispenser: 'fillCup', bottleSip: 'fridgeSip', brew: 'takeCoffee', brewLazy: 'takeCoffee', coffeeSeat: 'sipCoffee', dishDrop: 'dropDish', cupWash: 'rinseCup', getCups: 'dropDish', mealUp: 'sitChair', washDish: 'washDishes', sit: 'sitChair', brush: 'brushTeeth', wash: 'washHands', face: 'washFace', dry: 'dryHands', dryHair: 'dryHair', blow: 'blowDry', showerBlow: 'takeShower', showerLazy: 'takeShower', tv: 'watchTV', nap: 'napSofa', lamp: 'toggleLamp', read: 'readBook', game: 'playGame', write: 'writeDesk', phone: 'phoneDesk', bedPhone: 'bedPhone', dress: 'changeClothes', trash: 'trashOut', sweep: 'sweepFloor', mop: 'mopFloor', shoes: 'changeShoes', toilet: 'useToilet', toiletLazy: 'useToiletLazy', soak: 'soakBath', shower: 'takeShower', robe: 'robeOn', hang: 'hangClothes', laundry: 'loadWasher' };
     const BATH_DEFAULT = () => [{ id: 1, type: 'bathSink', opt: {} }, { id: 2, type: 'towelRack', opt: {} }, { id: 3, type: 'toilet', opt: {} }, { id: 4, type: 'bathtub', opt: {} }, { id: 5, type: 'bathMat', parent: 4, opt: {} }, { id: 6, type: 'trashBin', opt: { place: 'rightWall', along: 1.3 } }, { id: 7, type: 'robeHook', opt: {} }];
     const bathRoom = () => RF.dressBathroom(S.makeRoom({ w: 2.8, d: 2.7, wallH: 0.68, floor: 'tile', window: false, closedFront: true }));
     const LIVING_DEFAULT = () => { const D = livingRoom().dims; return [{ id: 1, type: 'livingRug', opt: {} }, { id: 2, type: 'sofa', opt: {} }, { id: 3, type: 'tvStand', opt: {} }, { id: 4, type: 'coffeeTable', opt: {} }, { id: 5, type: 'roomDoor', opt: { place: 'rightWall', along: +(D.iB - D.iF - 0.7 - 0.1).toFixed(2), to: 'entry' } }, { id: 6, type: 'floorLamp', opt: {} }, { id: 7, type: 'pottedPlant', opt: {} }]; };
@@ -302,7 +396,7 @@
     // ── 這一格每件家具長怎樣：家具照擺法生；有人在用的照動作那一刻改選項（開門、鍋裡的菜、電視開著、遙控器被拿走…）
     //   躺床、小睡、泡澡的人交給那件家具自己畫（夾在被子、浴缸的層裡）。
     function room() { return SPECIAL[st.type] ? SPECIAL[st.type].make() : S.makeRoom(Object.assign({}, S.specFor(st.type), { closedFront: true })); }
-    function build(R, t) {
+    function build(R, t, staticOnly) {
       const objs = {}, acting = {};
       st.people.forEach(p=>{
         const w=p.walk;
@@ -406,6 +500,7 @@
           ob.svg = '<g data-id="' + it.id + '">' + RF.personBathing(R, ob, pos, { inner: RF.withOutfit(c, RF.actionBare && RF.actionBare(AID, at) ? 'bare' : outfitNow(ap, t), () => RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: 'front', t: at, expr: RF.actionExpr(AID, at) || undefined })), 'front')), box: c.box({ motion: 'idle', view: 'front' }) }) + '</g>';
         }
       }
+      if (!staticOnly) entryFloor(R,objs,t);
       return objs;
     }
     // 洗衣服從哪個洗衣籃拿：站位 1.2 公尺內、還有衣服、最近的那個（第一次問時記在動作上）
@@ -418,7 +513,7 @@
     // 動作播放時間：STAY 'once'＝播一次停最後一格；[a,b]＝開頭播一次後只在 a～b 繞，有 endAt 才提早一圈收尾；沒列的整段繞。
     //   重開之前就在做的（t0 比現在晚）：當作已經坐好，從中間那段接著。
     const actLen = (k, a) => { if (a && a.len) return a.len; if (k === 'blockDoor') return BLOCK_DOOR.len; const A = RF.ACTIONS[AIDS[k]]; return A ? A.len : Infinity; };
-    const STAY = { alarmOff:'once', foldQuilt:'once', remoteGet: 'once', remoteBack: 'once', watchTV: [.315, .795], sitChair: [.36, .72], useToilet: [.4, .68], useToiletLazy: [.4, .68], soakBath: [.3, .56], takeShower: [.3, .66], cookStir: [.2, .84], brewDrink: [.48, .78], washDishes: [.18, .72], brushTeeth: [.2, .66], readBook: [.23, .72], playGame: [.28, .78], writeDesk: [.28, .78], phoneDesk: [.28, .78], bedPhone: [0, 1], sweepFloor: [0, 1], mopFloor: [0, 1],
+    const STAY = { lineShoes:'once', kickShoes:'once', findShoes:'once', wearShoes:'once', alarmOff:'once', foldQuilt:'once', remoteGet: 'once', remoteBack: 'once', watchTV: [.315, .795], sitChair: [.36, .72], useToilet: [.4, .68], useToiletLazy: [.4, .68], soakBath: [.3, .56], takeShower: [.3, .66], cookStir: [.2, .84], brewDrink: [.48, .78], washDishes: [.18, .72], brushTeeth: [.2, .66], readBook: [.23, .72], playGame: [.28, .78], writeDesk: [.28, .78], phoneDesk: [.28, .78], bedPhone: [0, 1], sweepFloor: [0, 1], mopFloor: [0, 1],
       pourWater: 'once', fillCup: 'once', fridgeSip: 'once', takeCoffee: 'once', sipCoffee: 'once', dropDish: 'once', rinseCup: 'once', blockDoor: 'once', doorOut: 'once', doorIn: 'once', openFridge: 'once', chopVeg: 'once', toPot: 'once', plateUp: 'once', eatMeal: 'once', eatSnack: 'once', washHands: 'once', washFace: 'once', dryHands: 'once', dryHair: 'once', blowDry: 'once', toggleLamp: 'once', changeShoes: 'once', changeShoesOut: 'once', changeClothes: 'once', trashOut: 'once', robeOn: 'once', robeOff: 'once', hangClothes: 'once', loadWasher: 'once' };
     function actT(p, t) {
       const a = p.act; if (a.kind === 'lie') return 0;
@@ -436,7 +531,10 @@
     }
     // 腳上的鞋、身上的衣服：換鞋／換衣服／穿浴袍中照動作那一刻，平常照 p.shoes／p.outfit
     const shoeCols = c => c._shoeCols || (c._shoeCols = { own: RF.shoeColorOf(c), slipper: RF.shoeColorOf(c, 'slide') });
-    function shoesNow(p, t) { return p.act && p.act.kind === 'shoes' ? RF.actionShoes('changeShoes', actT(p, t), p.act.dir) : (p.shoes || null); }
+    function shoesNow(p, t) {
+      const a=p.act;
+      if (a && RF.ACTIONS[a.kind]?.shoesAt) return RF.actionShoes(a.kind,actT(p,t),a.dir);
+      return p.act && p.act.kind === 'shoes' ? RF.actionShoes('changeShoes', actT(p, t), p.act.dir) : (p.shoes || null); }
     function outfitNow(p, t) {
       const a = p.act;
       if (a && a.kind === 'dress') { const r = RF.actionOutfit('changeClothes', actT(p, t), a.dir); if (a.night) return r === 'home' ? 'pajamas' : a.night.own; return a.dir === 'out' && r === 'home' && isBath(p.outfit) ? robeLook(p.outfit) : r; }
@@ -650,6 +748,11 @@
         if (a.kind === 'brush' || a.kind === 'wash' || a.kind === 'face' || a.kind === 'dry' || a.kind === 'dryHair' || a.kind === 'blow') {
           const AID = AIDS[a.kind], u = ob.spots[a.kind === 'face' || a.kind === 'blow' ? 'wash' : a.kind === 'dryHair' ? 'dry' : a.kind], key = RF.installAction(c, AID, {}), inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: u.view, t: at, expr: RF.actionExpr(AID, at) || undefined })), u.view);
           return wrap(RF.personStanding(R, u.x, u.z, { inner, box: c.box({ motion: 'idle', view: u.view === 'back' ? 'back' : 'side' }), mirror: u.mirror }), u.x, u.z);
+        }
+        if (['lineShoes','kickShoes','findShoes','wearShoes'].includes(a.kind)) {
+          const motion=RF.installAction(c,a.kind,{}), view='side';
+          const inner=RF.decorateFrame(c,a.kind,at,strip(c.frame({motion,view,t:at})),view,Object.assign({dir:a.dir},shoeCols(c)));
+          return wrap(RF.personStanding(R,p.x,p.z,{inner,box:c.box({motion:'idle',view}),mirror:a.mirror}),p.x,p.z);
         }
         if (a.kind === 'shoes') {
           const AID = shoeAid(a), u = ob.spots.shoes || ob.spots.use, key = RF.installAction(c, AID, {}), inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: 'side', t: at, expr: RF.actionExpr(AID, at) || undefined })), 'side', Object.assign({ dir: a.dir }, shoeCols(c)));
@@ -1055,7 +1158,7 @@
         if (p.act && p.act.kind === 'tv' && p.act.carry && !p.act.chained && p.act.endAt != null && actT(p, t) >= actLen('tv') - 0.02) { const a = p.act; a.chained = true; later(() => { if (p.act === a) { putRemoteBack(p, null); listOnly(); save(); } }, 0); }
         if (p.act && (p.act.kind === 'soak' || p.act.kind === 'shower') && !p.act.chained && p.act.robe == null) { const hk = st.items.find(robeFree); p.act.robe = hk ? hk.id : 0; if (hk && p.act.endAt == null) p.act.endAt = (p.act.t0 || 0) + actLen(p.act.kind); }   if (p.act && p.act.kind === 'shower' && !p.act.chained && p.act.hair == null) { const a = p.act, rk = st.items.some(i => i.type === 'towelRack'), sk = st.items.some(i => i.type === 'bathSink'); a.hair = a.lazy ? 'wet' : a.blow && sk ? 'blow' : rk ? 'towel' : sk ? 'blow' : 'wet'; if (a.endAt == null) a.endAt = (a.t0 || 0) + actLen('shower'); }
         const a = p.act; if (!a || a.chained || (t - (a.t0 || 0)) < actLen(a.kind, a)) return;
-        if (bedNext(p,a)) return;
+        if (entryNext(p,a) || bedNext(p,a)) return;
         if (kitchenNext(p,a)) return;
         if ((a.kind === 'soak' || (a.kind === 'shower' && !a.hair)) && a.robe && actT(p, t) >= actLen(a.kind) - 0.02) { a.chained = true; later(() => { if (p.act !== a) return; const hk = st.items.find(i => i.id === a.robe); stopPerson(p); if (robeFree(hk)) doAct(p, hk, 'robe'); listOnly(); save(); }, 0); }   if (a.kind === 'shower' && a.hair && actT(p, t) >= actLen('shower') - 0.02) { a.chained = true; later(() => { if (p.act !== a) return; stopPerson(p); const it = a.hair === 'wet' ? null : st.items.find(i => i.type === (a.hair === 'blow' ? 'bathSink' : 'towelRack')); if (it) { doAct(p, it, a.hair === 'blow' ? 'blow' : 'dryHair'); const th = p.walk ? p.walk.then : p.act; if (th) th.robe = a.robe; } else { p.wet = Date.now(); const hk = a.robe && st.items.find(i => i.id === a.robe); if (robeFree(hk)) doAct(p, hk, 'robe'); } listOnly(); save(); }, 0); }
         if (a.kind === 'hang') { a.chained = true; later(() => { if (p.act !== a) return; const r = st.items.find(i => i.id === a.fid); if (r && r.opt.clothes === false) r.opt.one = true; stopPerson(p); const o = OBJS[a.fid] && OBJS[a.fid].spots.out; if (o) walkTo(p, { x: o.x, z: o.z }, null, true); listOnly(); save(); }, 0); }
@@ -1100,6 +1203,7 @@
       sel = null; render();
     }
     function doAct(p, it, kind) { let lap = false, lazy = false; if (kind === 'chopLap') { kind = 'chop'; lap = true; } if (kind === 'toiletLazy') { kind = 'toilet'; lazy = true; } let blow = false; if (kind === 'showerLazy') { kind = 'shower'; lazy = true; } if (kind === 'showerBlow') { kind = 'shower'; blow = true; }
+      if (entryStart(p,it,kind)) return;
       if (kitchenStart(p,it,kind,lap)) return;
       if (bedStart(p,it,kind)) return;
       if (kind === 'robe' && !isBath(p.outfit) && !robeFree(it)) { hint(it.opt.robe === false ? 'noRobe' : 'robeTaken'); return; }
@@ -1107,7 +1211,7 @@
       const holding = remoteAway(p, nowS()) != null;
       if (holding && kind !== 'remoteBack' && !(kind === 'tv' && p.act && p.act.kind === 'tv' && p.act.fid === it.id)) { if (putRemoteBack(p, { fid: it.id, kind })) { sel = p.id; render(); return; } }
       const bySeat = (it.type === 'sofa' && (kind === 'sit' || kind === 'nap' || kind === 'phone')) || (kind === 'tv' && it.type === 'tvStand') || (kind === 'lie' && it.type === 'doubleBed');
-      if (!bySeat) st.people.forEach(q => { if (q !== p && q.act && q.act.fid === it.id) stopPerson(q); if (q !== p && q.walk && q.walk.then && q.walk.then.fid === it.id) q.walk.then = null; });
+      if (!bySeat && !p.threshold && !(kind==='doorOut' && it.opt.to==='outside')) st.people.forEach(q => { if (q !== p && q.act && q.act.fid === it.id) stopPerson(q); if (q !== p && q.walk && q.walk.then && q.walk.then.fid === it.id) q.walk.then = null; });
       if (kind === 'doorOut' || kind === 'doorIn') {
         if (kind === 'doorOut' && p.out) return;
         if (kind === 'doorOut' && DORM && it.opt.to === 'dormPick' && !p._picked) return dormPick(p, it);
@@ -2252,7 +2356,7 @@
     function statics() {
       ensureRoom();
       const ppl = st.people; st.people = [];
-      try { const o = build(R, nowS()); feet(R, o); return o; } finally { st.people = ppl; }
+      try { const o = build(R, nowS(), true); feet(R, o); return o; } finally { st.people = ppl; }
     }
     function lightOf() { if (lightS == null) { const f = SPECIAL[st.type] && SPECIAL[st.type].light; lightS = f ? f(R) : ''; } return lightS; }
     // 畫面上面要多留多少：浴缸後面的磁磚牆和浴簾、客廳的電視、陽台外景、房門門楣都比牆高
