@@ -510,7 +510,15 @@
             if (a.kind && !can.includes(a.kind)) continue;
             let f = null;
             const want = _want(a, room);
-            if (want) { f = _furn(room, want, opts.busy, a.kind); if (!f && !a.furnOptional) continue; }
+            if (want) {
+                f = _furn(room, want, opts.busy, a.kind);
+                // 同類沒有空位時，已被使用的家具仍可參與原本的加權挑選。
+                if (!f && opts.queueTypes) {
+                    const full = _furn(room, want, null, a.kind);
+                    if (full && opts.queueTypes.has(full.type)) f = full;
+                }
+                if (!f && !a.furnOptional) continue;
+            }
             const r = _mul(id, c, t, room, can);
             if (!r || !(r.m > 0)) continue;
             const pl = _pl(c.pk, id) * _mbtiAct(c, id, a);
@@ -547,6 +555,10 @@
             cur.kind = closet ? sleepVariant(c,'bedtime','bedClothed',opts) : 'bedClothed';
             cur.pajamas = cur.kind==='bedtime';
             cur.wake = sleepVariant(c,'wakeBed','wakeLazy',opts);
+        }
+        if (opts.queueTypes && opts.busy[p.fid] && opts.queueTypes.has(p.furn) && t + dur > opts.now) {
+            // 等待沒有家具使用權，保留原選擇，輪到時才起算完整時長。
+            return { id:'idle', kind:'queueWait', fid:null, target:cur, t0:t, until:opts.now + opts.patience, why:'等空位' };
         }
         if (a.away) cur.away = true;
         return cur;
@@ -609,6 +621,21 @@
         const L = ensure(c, now);
         if (now - L.t > CFG.maxGap && !opts.noSkip) c.life = newLife(c, now - DAY);
         const S = c.life;
+        if (S.cur && S.cur.target) {
+            const wait = S.cur, next = wait.target;
+            const valid = opts.queueTypes && opts.queueTypes.has(next.furn) && room.furniture.some(f=>f.id===next.fid && f.type===next.furn);
+            if (valid && wait.until > now && !opts.turn) return _out(c);
+            drop(c, now);
+            if (valid && wait.until > now) {
+                next.until = now + (next.until - next.t0);
+                next.t0 = now;
+                S.cur = next;
+            } else {
+                // 超時重挑時不再排隊，也不把等待當作已經做完的事。
+                opts = { ...opts, queueTypes:null };
+            }
+        }
+        if (opts.queueTypes) opts = { ...opts, now };
         // 正在用的家具被搬走：停下來，從現在重新挑
         if (S.cur && S.cur.until > now && S.cur.fid != null && !((room && room.furniture) || []).some(f => f && f.id === S.cur.fid)) {
             _grow(c, Math.max(0, now - S.cur.t0), false); S.t = now; S.cur = null;

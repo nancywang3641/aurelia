@@ -401,6 +401,74 @@
             if (!CATMAP[ck] && L && L.fromCat) { const cat = []; keys.forEach(k => cat.push(...catOf(k))); CATMAP[ck] = L.fromCat(cat); }
             return CATMAP[ck] ? { furniture, cat: CATMAP[ck] } : { furniture };
         }
+        // 只在宿舍開放等候。排隊者不持有 fid，隊首的保留名額也要擋住同一輪先挑的人。
+        const queueTypes = new Set(['showerStall','bathtub','toilet','bathSink','diningChair','sofa']);
+        const impatient = c => ['perfect','showoff'].includes(c.pk) || /J$/i.test(c.mbti);
+        const patience = c => impatient(c) ? 8 : c.pk==='timid' || c.pk==='honest' ? 28 : 18;
+        const waitingRoom = goal => goal.furn==='toilet' ? 'dormCommon' : goal.fid.split('|')[0];
+        function waitStep(m,c,w,rank) {
+            const S=lifeState(), now=S.min, goal=w.target, here=waitingRoom(goal)===viewKey;
+            const p=here && H.state.people.find(q=>q.who===m.id);
+            const a=p && p.act;
+            if (here && (!a || a.kind!=='queueWait')) {
+                if (w.ready==null && now-w.t0<WALK_MAX) w.until=Math.max(w.until,now+2);
+                return;
+            }
+            if (w.ready==null) {
+                w.ready=now;
+                w.until=Math.ceil(now+patience(c));
+            }
+            if (rank || w.noted) return;
+            const owner=members.find(x=>S.cards[x.id].life?.cur?.fid===goal.fid);
+            if (!owner) return;
+            const other=S.cards[owner.id], use=other.life.cur;
+            const user=H.state.people.find(q=>q.who===owner.id), act=user && user.act;
+            const closed=['showerStall','bathtub','toilet'].includes(goal.furn);
+            const elapsed=now-use.t0-(use.walk || 0);
+            if (viewKey===goal.fid.split('|')[0] && (!act || String(act.fid)!==goal.fid.split('|')[1])) return;
+            if (now-w.ready<(closed?1.4:3) || elapsed<(closed?2:6)) return;
+            const t=performance.now()/1000;
+            if (closed && !w.knocked) {
+                w.knocked=now;
+                if (a) { a.cue='queueKnock'; a.cueAt=t; say(m.id,'好了沒？',owner.id); }
+                const slow=other.pk==='lazy' || other.pk==='nightowl' || /P$/i.test(other.mbti);
+                const left=use.until-now-(act?.kind==='shower' ? H.tailLen(use.kind) : 0);
+                if (left>0 && !use.answered) {
+                    use.answered=true;
+                    const factor=slow?1.5:.72;
+                    use.until+=left*(factor-1);
+                    // 只縮放敲門後尚未播完的段落，沖水、出浴和擦頭髮仍走原本的路線。
+                    if (act && viewKey===goal.fid.split('|')[0]) act.pace={at:t,rate:1/factor};
+                }
+                return;
+            }
+            if (!a || closed && now-w.knocked<5 || elapsed<7) return;
+            a.cue='queueNag'; a.cueAt=t;
+            say(m.id,closed?'用好了就換我啦。':goal.furn==='sofa'?'躺好久了，換我坐一下嘛。':'我也等好久了耶。',owner.id);
+            w.noted=true;
+            const log=S.queueNotes || (S.queueNotes=[]);
+            let pair=log.find(r=>r.from===m.id && r.to===owner.id);
+            if (!pair) { pair={from:m.id,to:owner.id,count:0}; log.push(pair); }
+            pair.count++; pair.apart=false;
+        }
+        function meetAgain(S) {
+            for (const pair of S.queueNotes || []) {
+                if (pair.count<2) continue;
+                if (S.loc[pair.from]!==S.loc[pair.to]) { pair.apart=true; continue; }
+                if (S.loc[pair.from]!==viewKey || homeOf(viewKey)!=='dorm') continue;
+                const a=H.state.people.find(p=>p.who===pair.from), b=H.state.people.find(p=>p.who===pair.to);
+                if (!a || !b || a.out || b.out || a._leaving || b._leaving || a._entering || b._entering) continue;
+                const t=performance.now()/1000;
+                const pos=p=>p.walk?W().OS_ROOM_LIVE.walkAt(p.walk.path,t-p.walk.t0,.55):p;
+                const x=pos(a),y=pos(b),d=Math.hypot(x.x-y.x,x.z-y.z);
+                if (d>1.65) pair.apart=true;
+                if (pair.apart && d<1.15 && ![a,b].some(q=>['nap','lie','shower','toilet'].includes(q.act?.kind)) && !S.cards[a.who].life.cur?.target && !S.cards[b.who].life.cur?.target) {
+                    say(a.who,'下次別又讓我等那麼久喔。',b.who);
+                    pair.count=0;
+                }
+            }
+        }
+
         function lifeTick() {
             const L = NL();
             if (!L || !H) return;
@@ -426,6 +494,20 @@
             const duty = dutyMember(min);
             // 誰正在用哪件：先把每個人手上那件都記上（以前是照名單順序邊挑邊記，排前面的人看不到排後面的人正在用的，兩個人會挑到同一個水槽疊在一起）
             members.forEach(m => { const cc = cardOf(m).life && cardOf(m).life.cur; if (cc && cc.fid != null) busy[cc.fid] = (busy[cc.fid] || 0) + 1; });
+            const lines=new Map();
+            const join=(id,w)=>{
+                const key=w.target.fid;
+                if (!lines.has(key)) {
+                    lines.set(key,[]);
+                    busy[key]=(busy[key] || 0)+1;
+                }
+                const line=lines.get(key);
+                line.push(id);
+                return line.length-1;
+            };
+            members.filter(m=>S.cards[m.id].life?.cur?.target)
+                .sort((a,b)=>S.cards[a.id].life.cur.t0-S.cards[b.id].life.cur.t0)
+                .forEach(m=>join(m.id,S.cards[m.id].life.cur));
             // 做一整套菜的人留一張餐椅：那串最後端盤走去「沒人坐的餐椅」坐下吃（隔壁 freeDiningChair，找不到就站在檯前收掉），
             //   做飯那段被坐著發呆的人坐走就沒地方吃。做飯的人每格先佔一張（已經端著盤子走去、坐下吃的那張優先），記進 busy，別人不會再挑去坐；
             //   一張空餐椅都沒有就不開始做（下面把檯面記成有人在用），等有人起來
@@ -451,7 +533,10 @@
                 }
                 if (!room.furniture.some(f => (f.type==='sofa' || f.type==='diningChair') && !b[f.id])) can=can.filter(k=>k!=='brew' && k!=='brewLazy');
                 if (hm) { room.mess = messOf(hm); room.resident = m.id; if (dm) room.duty = cardOf(dm).who; }
-                try { cur = L.at(c, room, min, { can, busy: b }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
+                const goal=c.life?.cur?.target, line=goal && lines.get(goal.fid);
+                const turn=goal && line[0]===m.id && b[goal.fid]===1;
+                const queues=hm==='dorm' && members.length>1 ? queueTypes : null;
+                try { cur = L.at(c, room, min, { can, busy:b, queueTypes:queues, turn, patience:patience(c) }); } catch (e) { console.warn('[RAW 房間] 過日子算不出來', m.name, e); return; }
                 if (!cur) return;
                 if (cur.fid !== mine) {   // 換了一件：舊的那件少一個人、新的那件多一個
                     if (mine != null && !(--busy[mine] > 0)) delete busy[mine];
@@ -460,7 +545,13 @@
                 }
                 tidyStep(m, c, cur, keys);
                 const prev = S.loc[m.id];
-                const loc = cur.away ? 'out' : cur.fid != null ? String(cur.fid).split('|')[0] : (prev && keys.includes(prev) ? prev : keys[0]);
+                if (cur.target) {
+                    const rank=goal ? line.indexOf(m.id) : join(m.id,cur);
+                    cur.rank=rank;
+                    cur.pose=impatient(c)?'queueTap':c.pk==='honest'||c.pk==='diligent'?'queueFold':'queuePhone';
+                    waitStep(m,c,c.life.cur,rank);
+                }
+                const loc = cur.target ? waitingRoom(cur.target) : cur.away ? 'out' : cur.fid != null ? String(cur.fid).split('|')[0] : (prev && keys.includes(prev) ? prev : keys[0]);
                 if (loc !== prev) { S.loc[m.id] = loc; moved = true; }
                 // 存檔照作息先結算，畫面另持有這一趟的鞋。切房時直接讀終態，不依賴舊場景的回呼。
                 const inside=homeOf(loc)==='dorm', crossing=prev && inside!==(homeOf(prev)==='dorm');
@@ -521,6 +612,7 @@
                     }
                 }
             }
+            meetAgain(S);
             dutyNag(min);
             keepLife();
         }
@@ -586,7 +678,7 @@
         //   切過來看（這個畫面第一次看到他，或他本來就在這間）：他早就在做了＝直接擺在動作中（doAct 帶 since：不走路、開場那段算演完、串好的下一段接到現在那段），頭上那句用做事中的（phase ''）；
         //   真的從別間走過來：從那扇門開門進來（隔壁 doorIn），站定了才去做；要走去別間：走到門口開門出去（doorOut），沒有門（辦公室）才走到畫面前緣
         function stage(m, cur, loc, trip, pair) {
-            const st = H.state, key = cur.id + '@' + cur.t0, was = seen[m.id];
+            const st = H.state, key = cur.target ? 'wait@'+cur.t0+'#'+cur.rank : cur.id + '@' + cur.t0, was = seen[m.id];
             let p = st.people.find(q => q.who === m.id);
             const here = loc === viewKey && !!chars[m.id];
             // 課表能從寢室直接跳到外面。在客廳看時補播通過兩個門的路程。
@@ -611,7 +703,7 @@
                 p._entering = false;
                 if (here) { seen[m.id] = { key, loc }; apply(p, cur); lineOf(m, cur, 'start'); return; }
             }
-            if (was && was.key === key && was.loc === loc && (!!p === here)) { midLine(m, cur); return; }
+            if (was && was.key === key && was.loc === loc && (!!p === here)) { if (!cur.target) midLine(m, cur); return; }
             seen[m.id] = { key, loc };
             if (p && !here) { leave(p, loc, trip, pair); return; }
             if (!here) return;
@@ -676,6 +768,7 @@
         const LINE_AS = { phoneSit: 'phoneDesk', benchPhone: 'phoneDesk', tidyDishes: 'washDishes', sweepFloor: 'cleanFloor' };   // 拖地有自己那組台詞，不借掃地的
         const lineAt = (c, id, o) => NL().line(c, id, o) || (LINE_AS[id] ? NL().line(c, LINE_AS[id], o) : null);
         function lineOf(m, cur, phase) {
+            if (cur.target) { say(m.id,null); return; }
             const c = cardOf(m), t = Math.floor(lifeState().min);
             const ln = (phase && lineAt(c, cur.id, { phase, t })) || lineAt(c, cur.id, { phase: '', t });
             say(m.id, ln ? ln.text : null);
@@ -683,6 +776,12 @@
         }
         // since：這件事幾秒前就開始了（切過來看時直接擺在動作中）；沒給＝現在才開始、走過去
         function apply(p, cur, since) {
+            if (cur.target) {
+                const goal=cur.target;
+                const it=goal.furn==='toilet' ? doorFor('dormShower') : H.state.items.find(i=>String(i.id)===goal.fid.split('|')[1]);
+                H.waitBeside(p,it,cur.rank,cur.pose);
+                return;
+            }
             const fid = cur.fid != null ? String(cur.fid).split('|') : null;
             const it = fid && fid[0] === viewKey && H.state.items.find(i => String(i.id) === fid[1]);
             if (it && cur.kind) {
@@ -767,7 +866,11 @@
         function paintSays(fr) {
             const now = performance.now(), list = H.state.people.filter(p => chars[p.who] && !p.out);
             const pos = {}, who = {};
-            if (fr && fr.people && fr.people.length === list.length) list.forEach((p, i) => { pos[p.who] = fr.people[i]; who[p.who] = p; });
+            // 躺下或入浴的人併入家具，畫面人數減少時仍要找到旁邊說話的人。
+            if (fr && fr.people) list.forEach((p,i)=>{
+                const q=fr.people.length===list.length ? fr.people[i] : fr.people.find(v=>v.svg.startsWith('<g data-pid="'+p.id+'"'));
+                if (q) { pos[p.who]=q; who[p.who]=p; }
+            });
             const live = new Set(), place = [], bw = says.clientWidth, bh = says.clientHeight, PAD = 6;
             // 畫面看得到的那塊（手機上場景比框寬、會跟著人平移）：碰邊照這塊推，不是照整張場景
             const sr = bubbles.size ? says.getBoundingClientRect() : null, vr = sr ? box.getBoundingClientRect() : null;
@@ -917,7 +1020,7 @@
                 const loc = S.loc[m.id]; if (!loc || loc === viewKey) return;
                 const c = S.cards[m.id], cur = c && c.life && c.life.cur, L = NL();
                 const what = loc === 'rehearsal' || loc === 'job' ? slotOf(m, S.min).name.replace(/中$/, '')
-                    : cur ? (cur.away ? '出門一下' : (L && L.act(cur.id) || {}).name || '') : '';
+                    : cur ? (cur.target ? '等空位' : cur.away ? '出門一下' : (L && L.act(cur.id) || {}).name || '') : '';
                 parts.push('<span><b>' + esc(m.name) + '</b>' + esc(locName(loc) + (what ? '・' + what : '')) + '</span>');
             });
             const dm = /^dorm/.test(viewKey || '') ? dutyMember(S.min)('dorm') : null;
