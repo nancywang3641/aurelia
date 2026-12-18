@@ -126,14 +126,14 @@ HATTER_SPEECH +
         });
     }
     // 🧑‍🍳 書咖店員：使用者在櫃台窗「店員」頁挑的人，上班中就站在櫃台旁；點他＝開櫃台窗到店員頁
-    //   🚨 大廳常比這兩支先建好（店員那支、宿舍的像素畫像那支走網路來）：等它們最多 8 秒，期間換了場景或重掛就不站
+    //   店員模組已載入，宿舍的像素畫像另等最多 8 秒。
     async function _spawnCafeStaff() {
         try {
             const W = window.parent || window;
             const world = S.world;
             const alive = () => S.scene === 'cafe' && S.world === world;
             const until = async (fn) => { for (let i = 0; i < 27 && !fn() && alive(); i++) await new Promise(r => setTimeout(r, 300)); return fn(); };
-            const ST = await until(() => W.OS_CAFE_STAFF || window.OS_CAFE_STAFF);
+            const ST = W.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
             if (!ST || !ST.get || !alive()) return;
             const st = await ST.get();
             const pick = st.pick;
@@ -158,7 +158,7 @@ HATTER_SPEECH +
         } catch (e) { console.warn('[LobbyNpcs] 書咖店員沒站上去', e); }
     }
     // 🧑‍🍳 書咖雇來的員工（os_cafe_hire.js）：現在是誰的班、他有來，就穿制服站在點心櫃檯後面、咖啡機前（瀅瀅那條的左端、往後一點，櫃檯擋住腳）；
-    //   點他跳一行今天做了什麼（不叫模型）。大廳常比書咖那幾支先建好，等它們最多 8 秒
+    //   點他跳一行今天做了什麼（不叫模型）。
     //   🚨 人待在書咖裡班表也會走：跟常客同樣每 30 秒再看一次——下班了收掉、換班換人、人在店裡時才上班的也會出現
     //   （10-16：晚班 22:00 下班了，店員還站在櫃檯後面；以前只在走進書咖那一刻看一次）
     const CREW_TICK_MS = 30000;
@@ -167,8 +167,6 @@ HATTER_SPEECH +
             const W = window.parent || window;
             const world = S.world;
             const alive = () => S.active && S.scene === 'cafe' && S.world === world;
-            const ready = () => (W.OS_CAFE_HIRE || window.OS_CAFE_HIRE) && (W.OS_CAFE || window.OS_CAFE)?._b;
-            for (let i = 0; i < 27 && alive() && !ready(); i++) await new Promise(r => setTimeout(r, 300));
             const H = W.OS_CAFE_HIRE || window.OS_CAFE_HIRE;
             if (!H || !H.onDutyNow || !alive()) return;
             let npc = null, on = null, busy = false, timer = null;
@@ -203,15 +201,29 @@ HATTER_SPEECH +
             if (alive()) timer = setInterval(check, CREW_TICK_MS);
         } catch (e) { console.warn('[LobbyNpcs] 書咖員工沒站上去', e); }
     }
-    // ☕ 書咖常客：大廳常比書咖那幾支先建好（酒館走網路拉檔），等它們最多 8 秒；期間換了場景就不掛
-    async function _mountCafeRegulars() {
+    // 酒館先建大廳才載手機。每組依賴到齊就啟動一次，不讓慢於 8 秒的腳本錯過整次進場。
+    let cafePending = [];
+    function _checkCafeScripts(e) {
+        if (e && e.target.tagName !== 'SCRIPT') return;
+        if (!S.active || S.scene !== 'cafe') cafePending = [];
+        cafePending = cafePending.filter(([ready, start]) => {
+            if (!ready()) return true;
+            start();
+            return false;
+        });
+        if (!cafePending.length) document.removeEventListener('load', _checkCafeScripts, true);
+    }
+    function _startCafe() {
         const W = window.parent || window;
-        const world = S.world;
-        for (let i = 0; i < 27 && S.scene === 'cafe' && S.world === world; i++) {
-            const C = W.OS_CAFE || window.OS_CAFE;
-            if (window.LobbyCafeRegulars && (W.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS) && C && C._b && C._b.settleQuiet) { window.LobbyCafeRegulars.mount(); return; }
-            await new Promise(r => setTimeout(r, 300));
-        }
+        const cafe = () => (W.OS_CAFE || window.OS_CAFE)?._b;
+        cafePending = [
+            [() => W.OS_CAFE_STAFF || window.OS_CAFE_STAFF, _spawnCafeStaff],
+            [() => (W.OS_CAFE_HIRE || window.OS_CAFE_HIRE) && cafe(), _spawnCafeCrew],
+            [() => window.LobbyCafeRegulars && (W.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS) && cafe()?.settleQuiet,
+                () => window.LobbyCafeRegulars.mount()],
+        ];
+        document.addEventListener('load', _checkCafeScripts, true);
+        _checkCafeScripts();
     }
     // 路人那支（lobby_cafe_regulars.js 的 mountWalkers）跟衣櫥那支比大廳晚載：等它們到了再掛（同上面常客那招）；換了場景就不掛
     async function _mountWalkers() {
@@ -302,9 +314,7 @@ HATTER_SPEECH +
         if (z) _b.addNpc({ key: 'ying', name: '瀅瀅', persona: null, x: z.x + z.w / 2, y: z.y + z.h / 2, h: 200,
                  src: { sheet: ASSET.yingWalk }, portrait: ASSET.ying, homeRect: z });   // 城市街區沒有 yingZone：瀅瀅顧店不上街
         _spawnSnResidents();   // 雷伊有機率在書咖出沒（放 guest 池早 return 之前）
-        if (S.scene === 'cafe') _spawnCafeStaff();   // 書咖店員（使用者挑的人，上班中才站）
-        if (S.scene === 'cafe') _spawnCafeCrew();    // 書咖雇來的員工（早班／晚班，有來才站）
-        if (S.scene === 'cafe') _mountCafeRegulars();   // 書咖 12 位常客：照到店紀錄進出（lobby_cafe_regulars.js）
+        if (S.scene === 'cafe') _startCafe();
         try {
             // 客人出沒區刷位＝站位評分制（遮罩法）：撒 24 個候選點，
             //   用 whiteRatio 挑「周圍最開闊(最多%白)」的，疊到已放的人重罰——不再貼牆/卡家具邊/擠成一坨。

@@ -524,7 +524,8 @@
         const tick = async () => {
             if (busy) return;
             if (!alive()) { stop(); return; }
-            if (hidden()) return;   // 沒在看：不排人，回來再一次對齊（poll 看到回來會叫）
+            // 開機時舞台可能在第一次 poll 前就從隱藏變成可見。記下這次略過，現身就補排。
+            if (hidden()) { if (!hidAt) hidAt = Date.now(); return; }
             busy = true;
             const quick = first || catchUp;   // 第一次看、離開很久回來：直接站好坐好，不從門口走
             catchUp = false;

@@ -655,9 +655,14 @@
     async function currentLine() {
         try { return await win.OS_LINES?.current?.(); } catch { return null; }
     }
+    // 網頁版第一次通知可能在 os_persona.js 公開 API 之前，等這支腳本跑完再讀。
+    const personaChanged = () => queueMicrotask(refreshIdLabel);
     function refreshIdLabel() {
-        const card = wrist.querySelector('.lw-daily [data-k="jobs"]');
+        const card = wrist?.querySelector('.lw-daily [data-k="jobs"]');
         if (!card) return;
+        // 酒館先建舞台、再載手機。只讓 ID 卡等人設，不阻斷家具和人物的掛載。
+        card.disabled = !win.OS_PERSONA;
+        if (card.disabled) return;
         const name = win.OS_PERSONA.getCurrent().name;
         card.querySelector('.lw-id-name').textContent = name;
         card.title = name + ' · ID';
@@ -898,7 +903,7 @@
         wrist.classList.toggle('is-open', opened);
         document.documentElement.classList.toggle('lw-noswipe', opened);   // 開著時左右滑不准變成瀏覽器的上一頁／下一頁
         wrist.querySelector('.lw-orb')?.setAttribute('aria-expanded', String(opened));
-        if (opened) { refreshDaily(true); paintPlaces(); setPage(page); refreshAchievements(); }
+        if (opened) { refreshIdLabel(); refreshDaily(true); paintPlaces(); setPage(page); refreshAchievements(); }
         else { stopTurn(); activeSheet?.pause?.(); closeChannel(); const VP = win.VoidPhoneShell, dk = VP?.docked?.(); if (dk && wrist.contains(dk)) VP.home?.(true); }   // 收起手環＝手機回主畫面（app 清掉，跟關掉手機一樣）
         left?.classList.toggle('lw-dial', opened);
         play(opened ? 1 : 0);
@@ -1137,7 +1142,7 @@
             wrist.className = 'lw-wrist';
             left.appendChild(wrist);
             left.addEventListener('pointerdown', onOutside);
-            win.addEventListener('aurelia-persona-change', refreshIdLabel);
+            win.addEventListener('aurelia-persona-change', personaChanged);
         }
         left.classList.add('lw-on');
         opened = false; page = 1;
@@ -1145,7 +1150,7 @@
         dockWatch();
     }
     function unmount() {
-        win.removeEventListener('aurelia-persona-change', refreshIdLabel);
+        win.removeEventListener('aurelia-persona-change', personaChanged);
         cancelAnimationFrame(raf); prog = 0; geo = null;
         stopTurn();
         activeSheet?.leave?.();
