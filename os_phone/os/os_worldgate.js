@@ -3054,11 +3054,36 @@
     // 🔎 關燈是破壞性的動作(關掉＝主持AI 讀不到世界),但呼叫它的地方有六處,
     //   出事時完全看不出是誰關的。所以只要真的把「原本亮著的」關掉,就把來源講出來。
     //   正常情況下這只會在撤離或刪世界時出現一次;它在別的時候跳出來,就是那裡有問題。
+    function _lineBooks(th) {
+        const card = th.getCharLorebooks?.();
+        const available = th.getLorebooks?.();
+        return [...new Set([BOOK_PARA, card?.primary, ...(card?.additional || []),
+            ...(th.getGlobalWorldbookNames?.() || [])].filter(name => name && (!available || available.includes(name))))];
+    }
+    async function lineOpening(id) {
+        const title = '[線開場] ' + win.OS_LINES.lineOf(id).name;
+        if (_pwa()) {
+            const packs = win.OS_WORLDBOOK.getActivePacks();
+            const entries = await _db().getAllWorldbookEntries();
+            return entries.find(e => packs.includes(e.book || '預設書包') &&
+                (e.title || '').trim() === title && e.content?.trim())?.content;
+        }
+        const th = _th();
+        for (const name of _lineBooks(th)) {
+            const entries = await th.getLorebookEntries(name);
+            const found = entries.find(e => (e.comment || '').trim() === title && e.content?.trim());
+            if (found) return found.content;
+        }
+    }
+    async function syncLine() {
+        await _syncWorldLamps(await _getCurrentId(), '切換存檔');
+    }
     async function _syncWorldLamps(activeId, why) {
         if (_pwa()) return;   // 網頁版沒有條目燈：只帶「這段故事所在的那個世界」本來就是組提示詞那邊決定的
         const TH = _th();
         if (!TH || !TH.updateLorebookEntriesWith) return;
         try {
+            const cid = _cid();
             const worlds = await _get(K_WORLDS, []);
             const owned = {};
             worlds.forEach(w => { owned[_entryComment(w)] = w.id; });
@@ -3078,7 +3103,8 @@
             const uidSet = new Set(worlds.map(x => x && x.entryUid).filter(u => u != null));
             const isOurs = e => !!e && (uidSet.has(e.uid) || owned[e.comment] !== undefined);
             // 已經是對的就不要寫：這支會被開窗時順手叫到，每次都寫一遍世界書沒必要
-            const cur = (TH.getLorebookEntries ? await TH.getLorebookEntries(BOOK_PARA) : null) || [];
+            const books = _lineBooks(TH);
+            const cur = books.includes(BOOK_PARA) ? await TH.getLorebookEntries(BOOK_PARA) : [];
             // 🚨要轉成布林:沒有 strategy 欄位時 (e.strategy && …) 回的是 undefined,
             //   而 undefined !== false 永遠成立 → 每次檢查都判定要改,等於每一輪重寫一次世界書。
             const isOn = e => !!((e.constant === true) || (e.type === 'constant') ||
@@ -3089,12 +3115,35 @@
             // 🏛 大廳限定條目(comment 帶「大廳限定」):大廳世界觀/開發團隊那幾條寫滿表世界人名,
             //    進了異世界照鑰匙觸發會把熟人炸進劇情(獅子黎昂事故)——在世界裡一律硬關,回大廳打開。
             const isHubOnly = e => !!e && String(e.comment || '').indexOf('大廳限定') >= 0;
-            const hubOn = !activeId;   // 沒進任何世界＝人在大廳
+            const line = await win.OS_LINES.current();
+            const match = e => {
+                const allowed = win.OS_LINES.match(e.comment, line);
+                return allowed && activeId && isHubOnly(e) ? false : allowed;
+            };
+            const toggle = (e, on) => ({ ...e, disable: !on, enabled: on });
+            // 角色卡另掛的書只切線標籤，世界門的 uid 僅在原書內有效。
+            for (const name of books) {
+                if (name === BOOK_PARA) continue;
+                const entries = await TH.getLorebookEntries(name);
+                if (cid !== _cid()) return;
+                const changed = e => {
+                    const on = match(e);
+                    return on !== null && isEnabled(e) !== on;
+                };
+                if (!entries.some(changed)) continue;
+                await TH.updateLorebookEntriesWith(name, list => list.map(e =>
+                    changed(e) ? toggle(e, match(e)) : e));
+            }
+            if (cid !== _cid()) return;
+            const desired = e => {
+                const allowed = match(e);
+                if (isHubOnly(e)) return !activeId && allowed !== false;
+                if (isOurs(e)) return isMine(e) && allowed !== false;
+                return allowed;
+            };
             const dirty = cur.some(e => {
-                if (isHubOnly(e)) return isEnabled(e) !== hubOn;
-                if (!isOurs(e)) return false;
-                const on = isMine(e);
-                return isOn(e) !== on || isEnabled(e) !== on;
+                const on = desired(e);
+                return on !== null && (isEnabled(e) !== on || (isOurs(e) && !isHubOnly(e) && isOn(e) !== on));
             });
             if (!dirty) return;
             // 有原本亮著、這次要被關掉的 → 講出來是誰下的手、當下讀到的聊天室與世界是什麼
@@ -3109,9 +3158,9 @@
             }
             await TH.updateLorebookEntriesWith(BOOK_PARA, list => (list || []).map(e => {
                 // 大廳限定條目只動開關,不動觸發方式(它們本來就是鑰匙條目)
-                if (isHubOnly(e)) return Object.assign({}, e, { disable: !hubOn, enabled: hubOn });
-                if (!isOurs(e)) return e;   // 不是世界門建的條目（別人放在同一本書裡的東西）→ 一律不碰
-                const on = isMine(e);
+                const on = desired(e);
+                if (on === null) return e;
+                if (isHubOnly(e) || !isOurs(e)) return toggle(e, on);
                 // 🚨🚨「啟用」欄位在酒館的世界書裡是 disable(反過來的),不是 enabled。
                 //   原本只寫 enabled → 那個欄位在檔案裡根本不存在,disable 從頭到尾沒被碰過,
                 //   條目一旦是關的就再也打不開(實測:DIVE 之後三條世界檔案永遠灰著)。
@@ -3144,7 +3193,7 @@
                         console.warn('[Worldgate③] 🔎 條目欄位（寫入前）', JSON.stringify(b4));
                         console.warn('[Worldgate③] 🔎 條目欄位（寫入後）', JSON.stringify(me));
                     }
-                    if (me && !(isOn(me) && isEnabled(me))) {
+                    if (me && desired(me) && !(isOn(me) && isEnabled(me))) {
                         _toast('世界書條目打不開（助手版本的欄位不一樣）。請手動把「' +
                             (me.comment || '') + '」設成啟用＋常駐。');
                     }
@@ -7482,6 +7531,7 @@
             if (!id) return '';
             const w = (await _get(K_WORLDS, [])).find(x => x && x.id === id);
             if (!w || !w.entryText) return '';
+            if (win.OS_LINES.match(_entryComment(w), await win.OS_LINES.current()) === false) return '';
             return '[設定] ' + _entryComment(w) + '\n' + _entryContent(w, w.entryText);
         } catch (e) { return ''; }
     }
@@ -7620,7 +7670,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, syncLine, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,

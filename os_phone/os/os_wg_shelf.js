@@ -102,7 +102,10 @@
             tabs: [['cover', '書封', 1], ['toc', '篇章'], ['set', '設定']],
             hero: _hero(_kindOf(w), w.title || '', w.desc || '', meta),
             panel: '<div class="wgs-sec" data-sec="toc">' +
-                    '<div class="wg-section-head"><span class="wg-section-title">篇章</span><span class="wg-section-note" data-wgs-n></span></div>' +
+                    '<div class="wg-section-head"><span class="wg-section-title">篇章</span><span class="wg-section-note" data-wgs-n></span>' +
+                    '<button class="wg-mgr-btn" data-wgs="branch">開新線</button></div>' +
+                    '<div class="wgs-seg wgs-lines"><button class="wg-mgr-btn on" data-filter="">全部</button>' +
+                    G('OS_LINES').lines.map(l => '<button class="wg-mgr-btn" data-filter="' + l.id + '">' + l.name + '</button>').join('') + '</div>' +
                     '<div class="wgs-list" data-wgs-toc><div class="wgt-empty">讀取中…</div></div></div>' +
                    '<div class="wgs-sec" data-sec="set">' + _setHtml() + '</div>',
             foot: (w.custom ? '<button class="wg-btn ghost" data-wgs="del">下架</button>' : '') +
@@ -113,8 +116,45 @@
         b.querySelectorAll('[data-wgs-t]').forEach(x => x.addEventListener('click', () => _setTab(b, x.dataset.wgsT)));
         b.querySelector('[data-wgs="go"]').addEventListener('click', () => { if (isCard) openGreetings(w); else _dive(w, {}); });
         b.querySelector('[data-wgs="del"]')?.addEventListener('click', () => _confirmDelete(w));
+        const branch = b.querySelector('[data-wgs="branch"]');
+        branch.onclick = async () => {
+            branch.disabled = true;
+            try { await _branchStory(w, b); }
+            catch (e) {
+                console.error('[藏書] 開線失敗', e);
+                A().alert('這次開線沒有完成，請回篇章確認存檔。');
+            } finally { branch.disabled = false; }
+        };
         _renderToc(w, b);
         _bindSet(w, b);
+    }
+
+    async function _branchStory(w, b) {
+        const core = G('VN_Core'), db = G('OS_DB'), lines = G('OS_LINES');
+        const from = core._currentStoryId || localStorage.getItem('vn_current_story_id');
+        const parent = _storyIndex()[from];
+        if (parent?.worldId !== w.id || lines.lineOf(parent.line).id !== 'main') {
+            return A().alert('請先打開這本書裡要分出的主線篇章。');
+        }
+        const line = await lines.choose(parent.title || from);
+        if (!line) return;
+        const greeting = await G('OS_WORLDGATE').lineOpening(line);
+        const title = lines.lineOf(line).name;
+        if (!greeting) return A().alert('世界書缺少「' + title + '」的開場，請先補上。');
+        const summary = (await db.getGrandSummaries(from)).at(-1);
+        if (!b.isConnected || !b.querySelector('[data-wgs-toc]') || from !== (core._currentStoryId || localStorage.getItem('vn_current_story_id'))) return;
+        const lineStoryId = core.newStoryId(title, w.id, line, from);
+        if (!_storyIndex()[lineStoryId]) {
+            core._setStoryId(from, parent.title);
+            return;
+        }
+        if (summary?.content?.trim()) await db.saveGrandSummary({
+            storyId: lineStoryId, count: 1, content: summary.content, coveredChapterIds: []
+        });
+        localStorage.removeItem('vn_pending_first_mes');
+        await G('VN_FREE_MODE')?.applyForCurrent?.(true);
+        C.close();
+        await G('VN_PLAYER').runCardDive({ worldId: w.id, lineStoryId, greeting, title });
     }
 
     async function _renderToc(w, b) {
@@ -129,15 +169,34 @@
         const rows = mine.map(sid => {
             const meta = idx[sid] || {}, chs = byStory[sid] || [];
             const last = chs.length ? Math.max(...chs.map(c => c.createdAt || 0)) : (meta.createdAt || 0);
-            return { sid, title: meta.title || sid, n: chs.length, last };
+            const line = G('OS_LINES').lineOf(meta.line);
+            const origin = meta.parentStoryId && (idx[meta.parentStoryId]?.title || meta.parentStoryId);
+            return { sid, title: meta.title || sid, n: chs.length, last, line, origin };
         }).sort((a, c) => c.last - a.last);
+        const strip = b.querySelector('.wgs-lines');
+        const show = choice => {
+            for (const item of strip.children) item.classList.toggle('on', item === choice);
+            const filter = choice.dataset.filter;
+            listEl.scrollTop = 0;
+            _showToc(w, b, listEl, rows.filter(r => !filter || r.line.id === filter), filter);
+        };
+        strip.onclick = ev => {
+            const choice = ev.target.closest('[data-filter]');
+            if (choice) show(choice);
+        };
+        show(strip.querySelector('.on'));
+    }
+
+    function _showToc(w, b, listEl, rows, filter) {
         const n = b.querySelector('[data-wgs-n]'); if (n) n.textContent = rows.length ? rows.length + ' 條' : '';
+        if (!rows.length && filter) { listEl.innerHTML = '<div class="wgt-empty">這條線還沒有篇章。</div>'; return; }
         if (!rows.length) { listEl.innerHTML = '<div class="wgt-empty">這本書還沒有篇章。按「' + (w.cardImport ? '翻閱開場白' : '踏入故事') + '」開第一條。</div>'; return; }
         const cur = G('VN_Core')?._currentStoryId || localStorage.getItem('vn_current_story_id') || '';
         listEl.innerHTML = rows.map((r, i) => {
             const when = r.last ? new Date(r.last).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
             return '<div class="wgs-row' + (r.sid === cur ? ' now' : '') + '">' +
                 '<span class="wgs-row-main" data-i="' + i + '"><b>' + _esc(r.title) + '</b>' +
+                  '<small class="wgs-line">' + r.line.name + (r.origin ? '　來自「' + _esc(r.origin) + '」' : '') + '</small>' +
                   '<small>' + (r.n ? r.n + ' 章' : '尚未開始') + (when ? '　' + when : '') + '</small></span>' +
                 (r.sid === cur ? '<span class="wgs-row-now">進行中</span>' : '') +
                 '<button class="wgs-row-x" data-x="' + i + '" title="刪除這條篇章"><i class="fa-solid fa-trash"></i></button></div>';
@@ -161,7 +220,7 @@
             G('VN_Core')?._setStoryId?.(r.sid, r.title);
             // 書和世界書寫不進去就停：下面切世界書、開播都照這兩格認書（提示 lsSet 會跳）
             if (meta.worldId && !_lsSet('vn_current_world_id', meta.worldId, '這次選的書')) return;
-            if (Array.isArray(meta.wbPacks) && !_lsSet('vn_active_wb_packs', JSON.stringify(meta.wbPacks), '這本書掛的世界書')) return;
+            if (!_lsSet('vn_active_wb_packs', JSON.stringify(meta.wbPacks || w.wbPacks || []), '這本書掛的世界書')) return;
             try { await G('VN_FREE_MODE')?.applyForCurrent?.(true); } catch (e) {}
             try { G('AureliaControlCenter')?.setChatTitle?.(r.title); } catch (e) {}
             let chs = [];

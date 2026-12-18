@@ -384,7 +384,7 @@
         //   （數值、記憶、人物檔案、手機資料）在那段時間全部寫錯桶。
         //   → 改成踏入故事的當下就生，之後只換標題、**id 永不變**（跟 chatId 一樣，
         //     劇情改名不該讓存檔換身分）。
-        newStoryId: function(title, worldId) {
+        newStoryId: function(title, worldId, line = 'main', parentStoryId = '') {
             const t  = String(title || '').trim() || '未命名故事';
             const id = `${t}_${Date.now()}`;
             this._setStoryId(id, t);
@@ -392,7 +392,8 @@
                 const idx = JSON.parse(localStorage.getItem('vn_story_index') || '{}');
                 idx[id] = {
                     worldId: worldId || localStorage.getItem('vn_current_world_id') || '',
-                    title: t, createdAt: Date.now()
+                    title: t, createdAt: Date.now(), line, parentStoryId,
+                    wbPacks: JSON.parse(localStorage.getItem('vn_active_wb_packs') || '[]')
                 };
                 win.AUI.lsSet('vn_story_index', JSON.stringify(idx), '故事清單');
             } catch (e) { console.warn('[VN] 故事清單讀不出來，這條沒登記進去:', e); }
@@ -1012,6 +1013,11 @@
             }
 
             this._hoistSceneDirectivesFromDynBlocks();  // 卡片區塊內的 [BGM]/[Bg] 提副本到區塊前，讓引擎照常播
+            // 開線原文只需解析和顯示，跳過附圖、語音預熱和舞台模型排程。
+            if (opts?.lineOpening) {
+                this._startImgGate = false;
+                return;
+            }
             // 副模型場景插圖：把「最新這輪」剛排隊的 scenes splice 進剛載入的劇本（在預熱前，讓它也被預熱）。
             //   ★不靠 ID 撈 _pending(窗口號每輪都撞 key→回放舊章節會誤撈最新圖)，改用 _latest(最新這輪、用完即清)。
             //   回放舊章節時 _latest 是 null → 不會誤插；舊章節的圖由 vn_panels 的 applyChapterScenes(存檔 scenes) 負責。

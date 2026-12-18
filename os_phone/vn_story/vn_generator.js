@@ -87,8 +87,22 @@
     }
 
     //  角色卡 Dive 的唯一入口：書架點下去就走這裡，不必再叫出任何面板。
+    // 世界書已提供完整首章。靜默存檔避免觸發章節抽取，沿用原文開播。
+    async function _playLineOpening({ lineStoryId, title, greeting }) {
+        await win.OS_DB.saveVnChapter({
+            storyId: lineStoryId, storyTitle: title, title, content: greeting, request: ''
+        }, { silent: true });
+        if (win.VN_Core._currentStoryId !== lineStoryId) return;
+        win.AureliaControlCenter.switchPage('nav-story');
+        win.AureliaControlCenter.showVnPanel();
+        win.VN_PLAYER.switchPage('page-game');
+        win.VN_Core._lastRawText = greeting;
+        win.VN_Core._startWithLoader(greeting, null, { replay: true, lineOpening: true });
+    }
+
     function runCardDive(p) {
         p = p || {};
+        if (p.lineStoryId) return _playLineOpening(p);
         const w = (window.AURELIA_CUSTOM_WORLDS || []).find(x => x && x.id === p.worldId);
         if (!w) { console.warn('[VN] 找不到這張角色卡：', p.worldId); return false; }
         const greeting = p.greeting || '', userReply = p.userReply || '';

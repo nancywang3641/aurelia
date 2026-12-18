@@ -44,6 +44,32 @@
     .act-people:not(:has(.act-person:not(.act-miss,[data-avatar=""]))) .act-no-match { display:block; text-align:center; padding:12px 0; }
 }
 @media(pointer:coarse) { .act-lookup input[type=search] { font-size:16px; } }
+.act-top { display:flex; align-items:center; gap:10px; }
+.act-top .act-tabs { flex:auto; }
+.act-top .act-tabs > button { flex-shrink:0; white-space:nowrap; }
+.act-top .pxb-btn { min-height:34px; padding:4px 12px; }
+.act-top .pxb-btn::before { display:none; }
+@container (max-width:880px) {
+    .act-top { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; }
+    .act-top .act-tabs { grid-column:1/-1; justify-content:space-between; }
+    .act-top .act-extra { grid-column:1; }
+    .act-top .act-tabs .pxb-tab { flex:1 0 auto; padding-inline:2px; letter-spacing:0; }
+}
+@container (max-width:315px) {
+    .act-top .act-tabs .pxb-tab span { display:none; }
+}
+.act-origin { display:block; color:#426293; font-size:12px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; margin:0 8px; }
+dialog.act-branch.pxb-win { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(390px,92vw);
+    height:fit-content; max-height:90dvh; padding:22px; border:1px solid var(--pxb-line); border-radius:18px;
+    background:var(--pxb-bg); color:var(--pxb-ink); box-shadow:0 24px 60px #141c3c55;
+    font:15px/1.65 "Noto Sans TC","Microsoft JhengHei",sans-serif; text-align:left; }
+.act-branch::backdrop { background:rgba(18,26,52,.48); }
+.act-branch form { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:0; }
+.act-branch .pxb-tab { flex:1; }
+.act-branch strong { font-size:17px; }
+.act-branch p { margin:-8px 0 0; color:#4d5a78; }
+.act-branch .act-source { background:#eef4ff; padding:9px 12px; border-radius:9px; font-size:14px; overflow-wrap:anywhere; }
+.act-branch footer { display:flex; justify-content:flex-end; gap:10px; }
 .act-head,.act-scope,.act-group,.act-info,.act-bar,.act-find,.act-tools { display:flex; align-items:center; gap:10px; }
 .act-head { justify-content:space-between; margin:0 0 4px 4px; }
 .act-tabs .pxb-tab { height:42px; font-size:16px; padding-inline:14px; }

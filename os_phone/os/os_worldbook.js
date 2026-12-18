@@ -928,6 +928,12 @@
         },
     };
 
+    async function _lineEntries() {
+        const entries = await win.OS_DB.getAllWorldbookEntries();
+        const line = await win.OS_LINES.current();
+        return entries.filter(e => e.enabled !== false && win.OS_LINES.match(e.title, line) !== false);
+    }
+
     // ── 公開 API ────────────────────────────────────────────────────
     win.OS_WORLDBOOK = {
         lorebookApi,
@@ -949,8 +955,8 @@
 
         // 給一般對話使用的默認函數 (只抓當前正在查看的書包)
         getEnabledContext: async function(scanText = '') {
-            const entries = await win.OS_DB.getAllWorldbookEntries();
-            const enabled = entries.filter(e => e.enabled !== false && e.book === _activeBook);
+            const entries = await _lineEntries();
+            const enabled = entries.filter(e => e.book === _activeBook);
             
             let triggered = enabled.filter(e => {
                 // 🔥 修復：強制轉成字串，防止舊資料格式報錯
@@ -1006,8 +1012,8 @@
         // 命中判定＋排序的共用本體（getContextByPacks / getContextParts 共用，判準只有一份）
         _triggeredEntries: async function(packNames = [], scanText = '') {
             if (!packNames || packNames.length === 0) return [];
-            const entries = await win.OS_DB.getAllWorldbookEntries();
-            const pool = entries.filter(e => e.enabled !== false && packNames.includes(e.book || '預設書包'));
+            const entries = await _lineEntries();
+            const pool = entries.filter(e => packNames.includes(e.book || '預設書包'));
             const text = (scanText || '').toLowerCase();
             const hit = pool.filter(e => {
                 const kStr = (e.keys ? String(e.keys) : '').trim();

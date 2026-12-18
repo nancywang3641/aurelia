@@ -65,6 +65,65 @@
     const current = ctx => String(ctx.getCurrentChatId?.() || ctx.chatId || '').replace(/\.jsonl?$/i, '');
     const metaOf = async key => await db().getAppData('chat_saves', 'card', key) || {};
     const saveMeta = (key, value) => db().saveAppData('chat_saves', 'card', value, key);
+    // 兩端共用存檔分類。酒館的附加資料在 IndexedDB，讀取一律等 current()。
+    const lines = [
+        { id: 'main', name: '主線', tag: '線:主線' },
+        { id: 'raw', name: '素顏企劃', tag: '線:素顏企劃' },
+        { id: 'inv', name: '警探', tag: '線:警探' }
+    ];
+    const lineOf = id => lines.find(l => l.id === id) || lines[0];
+    async function currentLine() {
+        if (win.OS_API?.isStandalone?.()) {
+            const id = win.VN_Core?._currentStoryId || localStorage.getItem('vn_current_story_id');
+            const index = JSON.parse(localStorage.getItem('vn_story_index') || '{}');
+            return lineOf(index[id]?.line).id;
+        }
+        const key = norm(current(stCtx() || {}));
+        return key ? lineOf((await metaOf(key)).line).id : 'main';
+    }
+    // null 交回原有開關；開場是取用一次的素材，不常駐注入。
+    function matchLine(comment, id) {
+        const text = String(comment || '').replace(/線\s*[:：]\s*/g, '線:');
+        if (text.trimStart().startsWith('[線開場]')) return false;
+        if (text.includes(lineOf(id).tag)) return true;
+        return lines.some(l => text.includes(l.tag)) ? false : null;
+    }
+    function chooseLine(source) {
+        const card = doc.createElement('dialog');
+        card.className = 'act-branch pxb-win pxb-lobby';
+        card.setAttribute('aria-label', '開新線');
+        card.innerHTML = `<form method="dialog">
+            ${win.PxBase.title('開新線')}
+            <div class="pxb-tabs">${lines.slice(1).map(l =>
+                `<button type="button" class="pxb-tab" data-line="${l.id}">${l.name}</button>`).join('')}</div>
+            <strong></strong>
+            <p>主線會停在原地。新存檔只帶走現有的大總結，時間和狀態重新開始。</p>
+            <div class="act-source">從「${esc(source)}」分出</div>
+            <footer><button type="button" class="pxb-btn">取消</button><button type="submit" class="pxb-btn is-main">開線</button></footer>
+        </form>`;
+        doc.body.append(card);
+        const tabs = card.querySelector('.pxb-tabs');
+        const pick = id => {
+            for (const b of tabs.children) {
+                if (!b.dataset.line) continue;
+                b.classList.toggle('is-on', b.dataset.line === id);
+                b.setAttribute('aria-pressed', b.dataset.line === id);
+            }
+            card.querySelector('strong').textContent = id === 'raw' ? '以經理身分經營企劃' : '以調查員身分偵辦案件';
+            card.querySelector('[type=submit]').value = id;
+            win.PxBase.tabsPlace(tabs, true);
+        };
+        tabs.onclick = e => { if (e.target.dataset.line) pick(e.target.dataset.line); };
+        card.querySelector('footer button').onclick = () => card.close();
+        card.showModal();
+        pick('raw');
+        win.PxBase.mountNet(card, 71);
+        return new Promise(resolve => {
+            card.onclose = () => { card.remove(); resolve(card.returnValue || ''); };
+        });
+    }
+    win.OS_LINES = window.OS_LINES = { lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine };
+
     const short = c => c.count <= SHORT_MAX;
     const side = c => !c.journal && c.meta.side;
     const begun = c => !c.journal && !c.meta.side;
@@ -74,7 +133,8 @@
     const imageTotal = list => list.reduce((n, c) => n + c.images, 0);
     const castOf = c => c.heads.map(e => cache().bareKeyOf(e));
     const tabs = [
-        ['all', '全部', () => true], ['main', '主線', c => c.journal],
+        ['all', '全部', () => true],
+        ...lines.map(l => [l.id, l.name, c => !side(c) && lineOf(c.meta.line).id === l.id]),
         ['begun', '開了頭', begun], ['side', '小劇場', side], ['star', '收藏', c => c.meta.star]
     ];
     const filters = {
@@ -136,9 +196,24 @@
         if (current(ctx) !== c.name) await ctx.openCharacterChat(c.name);
         const now = stCtx();
         if (!inCard(now, c.avatar) || current(now) !== c.name) throw Error('存檔沒有切換');
+        await win.OS_WORLDGATE.syncLine();
         if (S === st) leave(st);
     }
-    async function start(st, asSide) {
+    async function branch(st) {
+        const ctx = stCtx(), from = norm(current(ctx)), avatar = currentAvatar(ctx);
+        const parent = st.data.chats.find(c => c.key === from && c.avatar === avatar);
+        if (!parent || (st.avatar && avatar !== st.avatar) || side(parent) || lineOf(parent.meta.line).id !== 'main') {
+            return AUI().toast('請先打開要分出的主線存檔');
+        }
+        const line = await chooseLine(parent.journal?.storyTitle || parent.meta.title || parent.opening || niceName(parent.name));
+        if (!line || S !== st) return;
+        const greeting = await win.OS_WORLDGATE.lineOpening(line);
+        if (!greeting) return AUI().alert('世界書缺少「' + lineOf(line).name + '」的開場，請先補上。');
+        const summary = await db().getTavernSummary(from);
+        if (S !== st || !inCard(stCtx(), avatar) || norm(current(stCtx())) !== from) return;
+        await start(st, false, { from, line, greeting, content: summary?.content });
+    }
+    async function start(st, asSide, fork) {
         const ctx0 = stCtx();
         const avatar = st.avatar || (!ctx0.groupId && ctx0.characters[ctx0.characterId]?.avatar);
         if (!avatar) { AUI().toast('先選一張角色卡'); return; }
@@ -150,13 +225,28 @@
         const ctx = await chooseCard(avatar);
         if (!ctx || S !== st) return;
         const before = current(ctx);
+        if (fork && norm(before) !== fork.from) return;
         // 固定命令，絕不把題目拼成酒館指令。開好之後重新取 context 再核對。
         await ctx.executeSlashCommandsWithOptions('/newchat');
         const next = stCtx(), file = current(next), key = norm(file);
         if (!inCard(next, avatar) || !file || norm(before) === key || st.data.chats.some(c => c.key === key)) {
             throw Error('沒有開到新的存檔');
         }
-        if (topic) await saveMeta(key, { side: true, title: topic });
+        const meta = { line: fork?.line || 'main', from: fork?.from || '' };
+        if (topic) Object.assign(meta, { side: true, title: topic });
+        await saveMeta(key, meta);
+        if (fork) {
+            const live = stCtx(), th = win.TavernHelper;
+            if (!inCard(live, avatar) || current(live) !== file || live.chat.length > 1) throw Error('無法寫入開場');
+            const opening = { role: 'assistant', message: fork.greeting, is_hidden: false };
+            if (live.chat.length) await th.setChatMessages([{ message_id: 0, ...opening }]);
+            else await th.createChatMessages([opening]);
+            if (fork.content?.trim()) await db().saveTavernSummary(key, {
+                content: fork.content, summaryCount: 1, lastId: 0, rawChatId: file, storyId: key
+            });
+        }
+        if (current(stCtx()) !== file) return;
+        await win.OS_WORLDGATE.syncLine();
         if (S !== st) return;
         leave(st);
         win.AureliaControlCenter.showVnPanel('story', () => {
@@ -258,6 +348,8 @@
             }
         }));
         chats.forEach((c, id) => { c.id = id; c.shared = shared.has(c.key); });
+        const byKey = new Map(chats.map(c => [c.key, c]));
+        for (const c of chats) if (c.meta.from) c.parent = byKey.get(c.meta.from);
         return { cards, chats, orphans, sure, failed, lined };
     }
 
@@ -354,7 +446,8 @@
         root.setAttribute('aria-label', '聊天存檔');
         root.innerHTML = `<div class="act-win pxb-win pxb-lobby">
             ${opts.mount ? '' : `<div class="act-head">${win.PxBase.title('聊天存檔')}${tool('close', '關閉', 'xmark')}</div>`}
-            <div class="act-tabs pxb-tabs"></div>
+            <div class="act-top"><div class="act-tabs pxb-tabs"></div><div class="act-tabs act-extra pxb-tabs"></div>
+                <button type="button" class="pxb-btn is-main" data-save="branch">開新線</button></div>
             <div class="act-find" hidden><input type="search" placeholder="搜尋名稱、人物或內容" aria-label="搜尋存檔">${tool('reset', '清除搜尋', 'xmark')}</div>
             <div class="act-scope"></div>
             <div class="act-body"><div class="act-empty">正在讀取存檔…</div></div>
@@ -366,7 +459,7 @@
         const px = win.PxBase;
         st.resize = new win.ResizeObserver(() => {
             px.mountNet(q('.act-win'), 71);
-            px.tabsPlace(q('.act-tabs'), false);
+            root.querySelectorAll('.act-tabs').forEach(el => px.tabsPlace(el, false));
         });
         st.resize.observe(q('.act-win'));
         st.observer = new win.IntersectionObserver(entries => {
@@ -403,7 +496,7 @@
         return true;
     }
     function onKey(ev) {
-        if (ev.key !== 'Escape' || !S || doc.querySelector('.aud-mask.on')) return;
+        if (ev.key !== 'Escape' || !S || doc.querySelector('.aud-mask.on, .act-branch[open]')) return;
         ev.preventDefault(); ev.stopImmediatePropagation();
         if (S.busy) return;
         if (S.sel.size) { S.sel.clear(); selection(S); }
@@ -470,7 +563,8 @@
     }
 
     function cardHtml(c) {
-        const tag = c.journal ? '主線・有大總結' : side(c) ? '小劇場' : tiny(c) ? '很短・沒插圖' : '開了頭';
+        const tag = side(c) ? '小劇場' : lineOf(c.meta.line).name;
+        const origin = c.meta.from && (c.parent?.journal?.storyTitle || c.parent?.meta.title || niceName(c.meta.from));
         const lock = protectedSave(c);
         const title = titleOf(c);
         const named = c.journal?.storyTitle || c.meta.title;
@@ -481,6 +575,7 @@
                     ${c.isCur ? '<b class="act-current">正在玩</b>' : '<span class="act-go">切過去 ↗</span>'}
                 </span>
                 <span class="act-name${named ? '' : ' act-faint'}">${esc(title)}</span>
+                ${origin ? `<span class="act-origin" title="${esc(origin)}">來自 ${esc(origin)}</span>` : ''}
                 <span class="act-info"><span class="act-faces"></span><span>${c.count} 樓</span></span>
                 <span class="act-date">${dayText(c.last)}</span>
             </button>
@@ -502,10 +597,12 @@
         const scope = d.chats.filter(c => (!st.avatar || st.avatar === c.avatar) &&
             filters[st.filter][1](c) && (!st.query || st.matches?.has(c) || [c.card, titleOf(c), c.meta.title, c.text, c.journal?.brief, ...castOf(c)]
                 .some(v => v?.toLowerCase().includes(st.query))));
-        q('.act-tabs').innerHTML = tabs.map(([key, label, test]) =>
+        const buttons = tabs.map(([key, label, test]) =>
             `<button type="button" class="pxb-tab${key === st.tab ? ' is-on' : ''}" data-save="tab" data-tab="${key}" aria-pressed="${key === st.tab}">${label}<span>${scope.filter(test).length}</span></button>`
-        ).join('') + tool('search', '搜尋', 'magnifying-glass');
-        win.PxBase.tabsPlace(q('.act-tabs'), false);
+        );
+        q('.act-tabs').innerHTML = buttons.slice(0, lines.length + 1).join('');
+        q('.act-extra').innerHTML = buttons.slice(lines.length + 1).join('') + tool('search', '搜尋', 'magnifying-glass');
+        st.root.querySelectorAll('.act-tabs').forEach(el => win.PxBase.tabsPlace(el, false));
         const list = scope.filter(tabs.find(t => t[0] === st.tab)[2]);
         const orphanCount = imageTotal(d.orphans);
         const picker = st.opts.mount ? '' : `<select aria-label="角色卡" data-scope="avatar">
@@ -605,13 +702,14 @@
         }
         const c = st.data.chats[+b.closest('.act-card')?.dataset.id];
         if (act === 'info') {
-            return AUI().alert([c.card, c.meta.title, castOf(c).join('、'), c.journal?.brief || c.text,
+            return AUI().alert([c.card, c.meta.from && ('來自 ' + niceName(c.meta.from)), c.journal && '有大總結', c.meta.title, castOf(c).join('、'), c.journal?.brief || c.text,
                 [dayText(c.last), c.count + ' 樓', c.size, c.images + ' 張圖'].filter(Boolean).join(' · ')].filter(Boolean).join('\n'),
                 { title: titleOf(c), modal: true });
         }
         st.busy = true;
         st.root.inert = true;
         try {
+            if (act === 'branch') return await branch(st);
             if (act === 'orphan') return await cleanOrphans(st);
             if (act === 'delete' || act === 'sweep') return await deletePicked(st);
             if (act === 'play') return await play(st, c);
