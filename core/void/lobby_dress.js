@@ -102,7 +102,7 @@
                             }
                         } catch (e) { console.warn('[LobbyDress] 小小人壓製失敗，改用原圖', e); }
                     }
-                    _b.saveSkin(a.key, { kind: act === 'sheet' ? 'sheet' : 'img', ref });
+                    if (!_b.saveSkin(a.key, { kind: act === 'sheet' ? 'sheet' : 'img', ref })) return;
                     _b.applySkin(a, a.key);
                     done();
                 });
@@ -115,7 +115,7 @@
                 const C = window.LobbyDollCut;
                 if (C && C.openPanel) C.openPanel(box._pvHost || S.root, { key: a.key, name: a.name, onSaved: done });
             } else if (act === 'reset') {
-                _b.saveSkin(a.key, null);
+                if (!_b.saveSkin(a.key, null)) return;
                 // 人在大廳：當場換回沒換造型時的樣子。角色中心那頁知道他有跟立繪一起畫的 Q版就換回那張（以前一律換成預設那張，要重進大廳才對）
                 const base = box._look && box._look.base;
                 if (a.el && base && base.src && !base.sheet) _b.swapActorSrc(a, base.views ? { views: base.views } : base.src);
@@ -982,8 +982,8 @@
     }
     // 接手腳之前存的三面造型（kind:'views'）→ 補接、改存成走路圖；大廳套造型時叫（lobby_stage.js 的 _applySkin）。接不成回 null＝照舊三面
     const _dollUpBusy = new Map();
-    function _dollUpgrade(key, skin) {
-        if (_dollUpBusy.has(key)) return _dollUpBusy.get(key);
+    function _dollUpgrade(key, skin, stale = () => false, slot = key) {
+        if (_dollUpBusy.has(slot)) return _dollUpBusy.get(slot);
         const p = (async () => {
             try {
                 const v = { front: await _b.resolveRef(skin.ref), side: await _b.resolveRef(skin.side), back: await _b.resolveRef(skin.back) };
@@ -995,36 +995,36 @@
                 const next = { kind: 'sheet', ref: { idb: id }, doll: 2, raw: { front: skin.ref, side: skin.side, back: skin.back } };
                 const cutId = await _dollAutoCut(v);
                 if (cutId) next.cut = { idb: cutId };
-                if (_b.saveSkin(key, next) === false) { try { await _b.idbDel(id); } catch (e) {} if (cutId) { try { await _b.idbDel(cutId); } catch (e) {} } return null; }
+                if (stale() || _b.saveSkin(key, next) === false) { try { await _b.idbDel(id); } catch (e) {} if (cutId) { try { await _b.idbDel(cutId); } catch (e) {} } return null; }
                 return next;
             } catch (e) { console.warn('[LobbyDress] 舊的不倒翁補接手腳沒成', e); return null; }
         })();
-        _dollUpBusy.set(key, p);
-        p.then(() => _dollUpBusy.delete(key), () => _dollUpBusy.delete(key));
+        _dollUpBusy.set(slot, p);
+        p.then(() => _dollUpBusy.delete(slot), () => _dollUpBusy.delete(slot));
         return p;
     }
     // ✊ 11-17 之前接好的不倒翁（doll:1）：手是我估的小圓。當時沒手沒腳的原圖沒留，沒辦法重接，所以直接改那張走路圖：
     //   找出舊的小圓（整片同一個顏色）→ 從它的位置反推當時的比例 → 擦掉 → 照衣櫥畫新的拳頭 → 存回去記 doll:2。
     //   認不出兩顆小圓（顏色、大小、左右、高度對不上）就不動、回 null：寧可留著小拳頭，也不亂塗花錢生的圖。
     const _dollRefistBusy = new Map(), _dollRefistNo = new Set();
-    function _dollRefist(key, skin) {
-        if (!skin || skin.kind !== 'sheet' || skin.doll !== 1 || _dollRefistNo.has(key)) return Promise.resolve(null);
-        if (_dollRefistBusy.has(key)) return _dollRefistBusy.get(key);
+    function _dollRefist(key, skin, stale = () => false, slot = key) {
+        if (!skin || skin.kind !== 'sheet' || skin.doll !== 1 || _dollRefistNo.has(slot)) return Promise.resolve(null);
+        if (_dollRefistBusy.has(slot)) return _dollRefistBusy.get(slot);
         const p = (async () => {
             try {
                 const src = await _b.resolveRef(skin.ref);
                 const fixed = src ? await _dollRefistSheet(src) : null;
-                if (!fixed) { _dollRefistNo.add(key); return null; }   // 這次開著就不再試（每次套造型都會經過這裡）
+                if (!fixed) { _dollRefistNo.add(slot); return null; }   // 這次開著就不再試（每次套造型都會經過這裡）
                 const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
                 await _b.idbPut(id, fixed);
                 const next = { kind: 'sheet', ref: { idb: id }, doll: 2 };
-                if (_b.saveSkin(key, next) === false) { try { await _b.idbDel(id); } catch (e) {} return null; }
+                if (stale() || _b.saveSkin(key, next) === false) { try { await _b.idbDel(id); } catch (e) {} return null; }
                 if (skin.ref && skin.ref.idb) { try { await _b.idbDel(skin.ref.idb); } catch (e) {} }
                 return next;
-            } catch (e) { console.warn('[LobbyDress] 舊的小圓手沒換成', e); _dollRefistNo.add(key); return null; }
+            } catch (e) { console.warn('[LobbyDress] 舊的小圓手沒換成', e); _dollRefistNo.add(slot); return null; }
         })();
-        _dollRefistBusy.set(key, p);
-        p.then(() => _dollRefistBusy.delete(key), () => _dollRefistBusy.delete(key));
+        _dollRefistBusy.set(slot, p);
+        p.then(() => _dollRefistBusy.delete(slot), () => _dollRefistBusy.delete(slot));
         return p;
     }
     // 舊的走路圖（dataURL）→ 換好拳頭的走路圖（dataURL）；認不出來回 null

@@ -58,7 +58,7 @@
         ['.danger, #hist-clear-btn, #ach-clear-btn, #hist-del-sel', 'none'],
         ['#iris-send-btn, #iris-retry-btn, [data-act="save"], .lep-done, .hist-edit-confirm-btn', 'confirm'],
         ['#lobby-bgm-toggle, #lstage-toggle, #aurelia-fullscreen-btn, .asw-seg-btn, .asw-check', 'toggle'],
-        ['.lb-dock-btn, .lstage-set-btn, .lstage-edit-btn, .lstage-theater-btn, #lb-top-user, #iris-hist-btn, #cheshire-hist-btn, [data-app-launch], [data-os-launch], [data-proxy], .void-btn, .void-hist-btn, .lb-icon-btn, .hist-icon-btn, .hist-action-btn, .lep-btn, .lb-persona-item', 'click'],
+        ['.lb-dock-btn, .lstage-set-btn, .lstage-edit-btn, .lstage-theater-btn, #iris-hist-btn, #cheshire-hist-btn, [data-app-launch], [data-os-launch], [data-proxy], .void-btn, .void-hist-btn, .lb-icon-btn, .hist-icon-btn, .hist-action-btn, .lep-btn, .lb-persona-item', 'click'],
     ];
 
     // ===== 開關／音量 =====

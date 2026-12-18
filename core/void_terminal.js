@@ -82,7 +82,6 @@
         // 10-20：原本指 char_presets/ying.png，sound-files 從來沒有這張（5 月搬素材漏搬），每次開大廳都 404。
         //   這個 <img> 被 lobby.css（.void-tab .void-char-img）永遠藏著，左欄看到的是 lobby.css 的 yingying.png；指同一張，不多下載也不 404
         IRIS_AVATAR: 'https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/yingying.png',
-        PERSONA_FALLBACK: 'https://files.catbox.moe/l5hl69.png',
     };
 
     // ===== 語音與反應池 (瀅瀅專屬) =====
@@ -519,7 +518,6 @@ const IRIS_IDLE = [
             if (n) name = n;
         } catch (e) {}
         IRIS_STATE.userName = name;
-        if (VoidTerminal._refreshPersonaAvatar) { try { VoidTerminal._refreshPersonaAvatar(); } catch (e) {} }
     }
 
     // ── 書架視窗 → 世界門窗的「藏書」那格（os_worldgate.js、os_wg_shelf.js）──
@@ -581,17 +579,6 @@ const IRIS_IDLE = [
                     <button class="lb-icon-btn" id="lobby-bgm-toggle" title="音樂開關"><i class="fa-solid fa-volume-high"></i></button>
                     <button class="lb-icon-btn" id="aurelia-global-close-btn" title="關閉奧瑞亞" onclick="if(window.AureliaControlCenter) window.AureliaControlCenter.requestClose();">⏻</button>
                     <audio id="lobby-bgm-player" loop style="display:none;"></audio>
-                </div>
-                <div class="lb-top-user" id="lb-top-user" title="關於我">
-                    <img class="lb-top-user-avatar" id="lb-top-user-avatar" src="${URLS.PERSONA_FALLBACK}" alt="">
-                    <div class="lb-top-user-meta">
-                        <div class="lb-top-user-name" id="lb-top-user-name">USER</div>
-                        <div class="lb-top-user-sub" id="lb-top-user-sub">委託人</div>
-                    </div>
-                    <i class="fa-solid fa-chevron-down lb-top-user-caret"></i>
-                    <div class="lb-persona-dropdown" id="lb-persona-dropdown">
-                        <div class="lb-persona-dropdown-inner" id="lb-persona-dropdown-inner"></div>
-                    </div>
                 </div>
             </div>
 
@@ -1056,59 +1043,6 @@ const IRIS_IDLE = [
 
             // 宿舍那條：房間是獨立擴展，沒裝就不要在 dock 上留一顆死鈕
             try { VoidTerminal.refreshAiEntry(); } catch (e) {}
-
-            // ===== 右上角人設頭像 + 下拉（取代舊「我」TAB，內容＝ OS_PERSONA 人設管理）=====
-            (function setupPersonaAvatar() {
-                const userBox  = tab.querySelector('#lb-top-user');
-                const dropdown = tab.querySelector('#lb-persona-dropdown');
-                const inner    = tab.querySelector('#lb-persona-dropdown-inner');
-                if (!userBox || !dropdown || !inner) return;
-
-                let _launched = false;
-
-                function refreshAvatar() {
-                    const p = (window.OS_PERSONA && window.OS_PERSONA.getCurrent) ? window.OS_PERSONA.getCurrent() : null;
-                    const name = (p && p.name) || IRIS_STATE.userName || 'USER';
-                    const avatarEl = tab.querySelector('#lb-top-user-avatar');
-                    const nameEl   = tab.querySelector('#lb-top-user-name');
-                    if (nameEl)  nameEl.textContent = name;
-                    if (avatarEl) avatarEl.src = (p && p.avatar) ? p.avatar : URLS.PERSONA_FALLBACK;
-                }
-                VoidTerminal._refreshPersonaAvatar = refreshAvatar;
-
-                function openDropdown() {
-                    if (!_launched && window.OS_PERSONA && window.OS_PERSONA.launch) {
-                        window.OS_PERSONA.launch(inner);
-                        _launched = true;
-                    } else if (_launched && window.OS_PERSONA && window.OS_PERSONA.onShow) {
-                        window.OS_PERSONA.onShow();   // 停在「世界書」分頁的話重讀現在掛了哪幾本
-                    }
-                    dropdown.classList.add('open');
-                    userBox.classList.add('active');
-                }
-                function closeDropdown() {
-                    dropdown.classList.remove('open');
-                    userBox.classList.remove('active');
-                    refreshAvatar();
-                }
-
-                userBox.addEventListener('click', (e) => {
-                    if (dropdown.contains(e.target)) {
-                        // 點到下拉內容（可能是切換人設）→ 稍後同步頂部頭像，不關閉
-                        setTimeout(refreshAvatar, 500);
-                        setTimeout(refreshAvatar, 1500);
-                        return;
-                    }
-                    e.stopPropagation();
-                    if (dropdown.classList.contains('open')) closeDropdown();
-                    else openDropdown();
-                });
-                document.addEventListener('click', (e) => {
-                    if (dropdown.classList.contains('open') && !userBox.contains(e.target)) closeDropdown();
-                }, true);
-
-                refreshAvatar();
-            })();
 
             const achCloseBtn = tab.querySelector('#ach-close-btn');
             if (achCloseBtn) achCloseBtn.addEventListener('click', VoidPanels.closeAchievement);

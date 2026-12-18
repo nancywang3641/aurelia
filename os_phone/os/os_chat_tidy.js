@@ -88,13 +88,13 @@
         if (text.includes(lineOf(id).tag)) return true;
         return lines.some(l => text.includes(l.tag)) ? false : null;
     }
-    function chooseLine(source) {
+    function chooseLine(source, job) {
         const card = doc.createElement('dialog');
         card.className = 'act-branch pxb-win pxb-lobby';
         card.setAttribute('aria-label', '開新線');
         card.innerHTML = `<form method="dialog">
             ${win.PxBase.title('開新線')}
-            <div class="pxb-tabs">${lines.slice(1).map(l =>
+            <div class="pxb-tabs">${lines.slice(1).filter(l => !job || l.id === job).map(l =>
                 `<button type="button" class="pxb-tab" data-line="${l.id}">${l.name}</button>`).join('')}</div>
             <strong></strong>
             <p>主線會停在原地。新存檔只帶走現有的大總結，時間和狀態重新開始。</p>
@@ -116,7 +116,7 @@
         tabs.onclick = e => { if (e.target.dataset.line) pick(e.target.dataset.line); };
         card.querySelector('footer button').onclick = () => card.close();
         card.showModal();
-        pick('raw');
+        pick(job || 'raw');
         win.PxBase.mountNet(card, 71);
         return new Promise(resolve => {
             card.onclose = () => { card.remove(); resolve(card.returnValue || ''); };
@@ -145,7 +145,11 @@
         }).join('') + '</div>');
         return value && list[Number(value)];
     }
-    async function rawEntry() {
+    // 素顏企劃原入口保留選線。從招聘單來時只確認該職缺，後續共用開線流程。
+    function rawEntry(job) { return jobEntry('raw', job); }
+    function invEntry() { return jobEntry('inv', 'inv'); }
+    async function jobEntry(id, job) {
+        const name = lineOf(id).name;
         const web = win.OS_API.isStandalone();
         const data = web ? null : await loadAll(null, true);
         const rows = web ? win.OS_WG_SHELF.lineSaves() : data.chats.filter(c => !side(c)).map(c => ({
@@ -153,34 +157,34 @@
             label: c.journal?.storyTitle || c.meta.title || niceName(c.name),
             origin: c.card, time: c.start || c.last
         }));
-        const saves = rows.filter(r => r.line === 'raw');
-        const action = await rawDialog('素顏企劃', `
-            <strong>素顏企劃是另一條線</strong>
-            <p>每個存檔都有自己的團員、課表和經營進度。</p>
+        const saves = rows.filter(r => r.line === id);
+        const action = await rawDialog(name, `
+            <strong>${name}是另一條線</strong>
+            <p>${id === 'raw' ? '每個存檔都有自己的團員、課表和經營進度。' : '以調查員身分偵辦案件。主線會停在原地。'}</p>
             <button class="pxb-btn is-main" value="new">開這條線</button>
-            ${saves.length ? '<button class="pxb-btn" value="switch">切到素顏企劃存檔</button>' : ''}`);
+            ${saves.length ? '<button class="pxb-btn" value="switch">切到' + name + '存檔</button>' : ''}`);
         if (!action) return false;
         if (action === 'switch') {
-            const row = await pickSave('切到素顏企劃存檔', saves);
+            const row = await pickSave('切到' + name + '存檔', saves);
             if (!row) return false;
             return web ? win.OS_WG_SHELF.activateStory(row) : switchChat(row.chat);
         }
         const mains = rows.filter(r => r.line === 'main');
         if (!mains.length) {
-            AUI().alert('請先開一本主線存檔，再從主線分出素顏企劃。');
+            AUI().alert('請先開一本主線存檔，再從主線分出' + name + '。');
             return false;
         }
         const parent = mains.find(r => r.current) || await pickSave('選擇要分出的主線', mains);
         if (!parent) return false;
         if (web) {
-            if (parent.current || await win.OS_WG_SHELF.activateStory(parent)) await win.OS_WG_SHELF.branchCurrent(parent);
+            if (parent.current || await win.OS_WG_SHELF.activateStory(parent)) await win.OS_WG_SHELF.branchCurrent(parent, job);
         } else if (parent.current || await switchChat(parent.chat)) {
-            await branch(null, data);
+            await branch(null, data, job);
         }
         // 開線先播放第一章。只有明確選了既有存檔才接著打開經營畫面。
         return false;
     }
-    win.OS_LINES = window.OS_LINES = { rawEntry, lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine };
+    win.OS_LINES = window.OS_LINES = { rawEntry, invEntry, lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine };
 
     const short = c => c.count <= SHORT_MAX;
     const side = c => !c.journal && c.meta.side;
@@ -260,13 +264,13 @@
     async function play(st, c) {
         if (await switchChat(c, st) && S === st) leave(st);
     }
-    async function branch(st, data = st.data) {
+    async function branch(st, data = st.data, job) {
         const ctx = stCtx(), from = norm(current(ctx)), avatar = currentAvatar(ctx);
         const parent = data.chats.find(c => c.key === from && c.avatar === avatar);
         if (!parent || (st?.avatar && avatar !== st.avatar) || side(parent) || lineOf(parent.meta.line).id !== 'main') {
             return AUI().toast('請先打開要分出的主線存檔');
         }
-        const line = await chooseLine(parent.journal?.storyTitle || parent.meta.title || parent.opening || niceName(parent.name));
+        const line = await chooseLine(parent.journal?.storyTitle || parent.meta.title || parent.opening || niceName(parent.name), job);
         if (!line || S !== st) return;
         const greeting = await win.OS_WORLDGATE.lineOpening(line);
         if (!greeting) return AUI().alert('世界書缺少「' + lineOf(line).name + '」的開場，請先補上。');

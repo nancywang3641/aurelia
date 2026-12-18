@@ -50,16 +50,31 @@
         return hostAPI().listIds().map(readPersona).filter(Boolean);
     }
 
+    // 酒館原生切換、網頁版換證、編輯共用同一個通知。重讀相同資料時不重畫小人。
+    function adopt(p) {
+        const old = CURRENT_PERSONA;
+        CURRENT_PERSONA = { ...p };
+        if (!samePersona(old, p) || old.avatar !== p.avatar) {
+            win.dispatchEvent(new CustomEvent('aurelia-persona-change', {
+                detail: { id: p.id, previous: old.id }
+            }));
+        }
+    }
+
     function syncFromST() {
         if (isStandalone()) return;
         const current = readPersona(hostAPI().currentId());
-        if (current) CURRENT_PERSONA = current;
+        if (current) adopt(current);
     }
 
     async function ready() {
         if (isStandalone()) return;
         await hostAPI().ready();
         syncFromST();
+        // 酒館原生面板也能換人設，尚未打開手環時舞台就要跟著換。
+        if (!win._os_persona_sync_interval) {
+            win._os_persona_sync_interval = setInterval(() => { if (!document.hidden) syncFromST(); }, 1500);
+        }
     }
 
     function samePersona(a, b) {
@@ -70,7 +85,6 @@
     function notifyChange(id) {
         refreshList();
         if (id !== CURRENT_PERSONA.id) return;
-        (win.VoidTerminal || window.VoidTerminal)?._refreshPersonaAvatar?.();
         win.eventEmit?.('CHAT_CHANGED');
     }
 
@@ -131,12 +145,12 @@
             let p = list.find(x => x.id === curId);
             if (!p && list.length > 0) { p = list[0]; saveCurrentId(p.id); }
             if (p) {
-                CURRENT_PERSONA = { ...p };
+                adopt(p);
             } else {
                 const defaultP = { id: 'p_' + Date.now(), name: 'User', desc: '這是一個預設的身分。', avatar: '' };
                 saveLocalPersonas([defaultP]);
                 saveCurrentId(defaultP.id);
-                CURRENT_PERSONA = { ...defaultP };
+                adopt(defaultP);
             }
         } else {
             syncFromST();
@@ -144,14 +158,13 @@
     }
 
     let _rootContainer = null;
-    // 編輯頁本體。🚨 人設 app 不一定裝在大空間裡：大廳右上角人設頭像的下拉窗也是裝這個 app，
-    //   編輯頁只蓋滿 app 的話在下拉窗裡還是那麼小 → 打開時整塊搬到手機螢幕上，關掉搬回來。
+    // 從手環開就留在這一頁，其他入口仍蓋滿手機螢幕。關閉時搬回原容器。
     let _editEl = null;
     const _q = (s) => (_editEl ? _editEl.querySelector(s) : null);
     // 開在哪：app 所在的浮動手機 app 區 → 奧瑞亞主窗口的螢幕 → 都沒有才蓋滿整個視窗
     function _editHost() {
         const from = _rootContainer;
-        const near = from && from.closest && (from.closest('#aps-app') || from.closest('#aurelia-phone-screen'));
+        const near = from && from.closest && (from.closest('.lw-jobs') || from.closest('#aps-app') || from.closest('#aurelia-phone-screen'));
         if (near) return near;
         const scr = doc.getElementById('aurelia-phone-screen');
         if (scr && scr.getClientRects().length && scr.clientWidth > 0 && scr.clientHeight > 0) return scr;
@@ -172,7 +185,7 @@
         if (_tab === 'wb') (win.OS_WB_MOUNT || window.OS_WB_MOUNT).render(wb);
     }
 
-    function renderApp(container) {
+    function renderApp(container, tab) {
         _rootContainer = container;
         if (_editEl && _editEl.isConnected && !container.contains(_editEl)) _editEl.remove();   // 上一次搬出去還沒搬回來的
         const head = _hasWbTab()
@@ -185,7 +198,7 @@
             <div class="ps-app" id="ps-app-root">
                 <div class="ps-header">${head}</div>
                 <div class="ps-body" id="ps-list-container">
-                    <div style="text-align:center; padding:40px; color:rgba(26,28,40,0.72);">載入中...</div>
+                    <div class="ps-message">載入中...</div>
                 </div>
                 <div class="ps-body" id="ps-wb-container" hidden></div>
 
@@ -225,10 +238,15 @@
         `;
         _editEl = container.querySelector('#ps-modal');
         container.querySelectorAll('.ps-tab').forEach(b => b.addEventListener('click', () => _showTab(b.dataset.tab)));
-        _showTab(_tab);
+        _showTab(tab || _tab);
 
         if (isStandalone()) refreshList();
         else ready().then(refreshList).catch(e => AUI.alert('讀取酒館人設失敗，' + e.message));
+    }
+
+    async function pickPersona(el) {
+        const host = _rootContainer;
+        if (await API.switchPersona(el.dataset.id)) host.dispatchEvent(new CustomEvent('ps-selected'));
     }
 
     // ── 渲染酒館專屬的同步列表 ──
@@ -236,7 +254,7 @@
         syncFromST();
         const listToRender = getList().map(p => ({ ...p, active: p.id === CURRENT_PERSONA.id }));
         if (listToRender.length === 0) {
-            listContainer.innerHTML = `<div style="text-align:center; padding:40px; color:rgba(26,28,40,0.72);">無法讀取酒館人設列表。</div>`;
+            listContainer.innerHTML = `<div class="ps-message">無法讀取酒館人設列表。</div>`;
             return;
         }
 
@@ -251,9 +269,9 @@
                 <div class="ps-info">
                     <div class="ps-name">
                         ${esc(p.name)} 
-                        ${p.active ? '<i class="fa-solid fa-circle-check" style="color:#1A1C28; margin-left:6px; font-size:14px; text-shadow:0 0 5px rgba(26,28,40,0.30);" title="當前使用中"></i>' : ''}
+                        ${p.active ? '<i class="fa-solid fa-circle-check" title="當前使用中"></i>' : ''}
                     </div>
-                    <div class="ps-desc">${esc(p.desc) || '<i style="opacity:0.6">ST 原生設定檔</i>'}</div>
+                    <div class="ps-desc">${esc(p.desc) || '<i>ST 原生設定檔</i>'}</div>
                 </div>
                 <div class="ps-actions">
                     <button type="button" class="ps-btn-edit" data-id="${esc(p.id)}" title="編輯" aria-label="編輯"><i class="fa-solid fa-pen"></i></button>
@@ -262,7 +280,7 @@
         `).join('');
 
         listContainer.querySelectorAll('.ps-card').forEach(el => {
-            el.onclick = () => API.switchPersona(el.dataset.id);
+            el.onclick = () => pickPersona(el);
             el.querySelector('.ps-btn-edit').onclick = e => {
                 e.stopPropagation();
                 openEditModal(el.dataset.id);
@@ -285,13 +303,13 @@
 
         listContainer.innerHTML = list.map(p => `
             <div class="ps-card ${p.id === curId ? 'active' : ''}" data-id="${esc(p.id)}">
-                <img class="ps-avatar" src="${esc(p.avatar || 'https://files.catbox.moe/l5hl69.png')}" onerror="this.src='https://files.catbox.moe/l5hl69.png'" />
+                ${p.avatar ? '<img class="ps-avatar" src="' + esc(p.avatar) + '" alt="">' : '<i class="ps-avatar fa-solid fa-user" aria-hidden="true"></i>'}
                 <div class="ps-info">
                     <div class="ps-name">
                         ${esc(p.name)} 
-                        ${p.id === curId ? '<i class="fa-solid fa-circle-check" style="color:#1A1C28; margin-left:6px; font-size:14px; text-shadow:0 0 5px rgba(26,28,40,0.30);" title="當前使用中"></i>' : ''}
+                        ${p.id === curId ? '<i class="fa-solid fa-circle-check" title="當前使用中"></i>' : ''}
                     </div>
-                    <div class="ps-desc">${esc(p.desc) || '<i style="opacity:0.6">點擊編輯新增設定...</i>'}</div>
+                    <div class="ps-desc">${esc(p.desc) || '<i>點擊編輯新增設定...</i>'}</div>
                 </div>
                 <div class="ps-actions">
                     <button class="ps-btn-edit" data-id="${esc(p.id)}" title="編輯"><i class="fa-solid fa-pen"></i></button>
@@ -305,7 +323,7 @@
         listContainer.querySelectorAll('.ps-card').forEach(el => {
             el.addEventListener('click', (e) => {
                 if(e.target.closest('button')) return; 
-                API.switchPersona(el.dataset.id, null); 
+                pickPersona(el);
             });
         });
 
@@ -381,8 +399,8 @@
         _editingId = id;
         _editRecord = p;
         if (!local) {
-            fAvatar.style.display = 'none';
-            _q('#ps-av-clear').style.display = 'none';
+            fAvatar.hidden = true;
+            _q('#ps-av-clear').hidden = true;
             const upload = _q('#ps-av-upload');
             upload.disabled = !hostAPI().canUpload();
             if (upload.disabled) upload.textContent = '換頭像需要酒館助手';
@@ -478,9 +496,6 @@
                 list[idx].name = fName;
                 list[idx].avatar = fAvatar;
                 list[idx].desc = fDesc;
-                if (loadCurrentId() === _editingId) {
-                    CURRENT_PERSONA = { ...list[idx] };
-                }
             }
         } else {
             const newP = {
@@ -490,17 +505,12 @@
                 desc: fDesc
             };
             list.push(newP);
-            if (list.length === 1) {
-                saveCurrentId(newP.id);
-                CURRENT_PERSONA = { ...newP };
-            }
         }
 
         if (!saveLocalPersonas(list)) return;   // 沒存下來（頭像是本機上傳的話最容易撐爆）：編輯頁留著，打的字還在
+        initCurrent();
         closeEditModal();
         refreshList();
-        // 大廳右上角的人設頭像跟著換（它只在下拉窗關掉時才自己重讀）
-        try { const VT = win.VoidTerminal || window.VoidTerminal; if (VT && VT._refreshPersonaAvatar) VT._refreshPersonaAvatar(); } catch (e) {}
         win.eventEmit && win.eventEmit('CHAT_CHANGED');
     }
 
@@ -513,16 +523,13 @@
 
     const API = {
         ready, readPersona, saveRecord, getList,
-        launch: function(container) {
+        hasWorldbooks: _hasWbTab, openEditModal,
+        launch: function(container, tab) {
             if (!container) return; 
-            renderApp(container);
-            // 啟動時也啟動輪詢同步，確保不會掉速 (還原 V5.0 穩定度)
-            if (!isStandalone() && !win._os_persona_sync_interval) {
-                win._os_persona_sync_interval = setInterval(() => { if (!document.hidden) syncFromST(); }, 1500);
-            }
+            renderApp(container, tab);
         },
         launchApp: function(container) { API.launch(container); },
-        // 大廳右上角的下拉窗只建一次、之後只是收起打開：打開時叫這支，停在世界書分頁就重讀一次（換過卡、換過聊天都要是現在的）
+        // 手環重新展開時重讀目前聊天的掛書。
         onShow: function() {
             if (_rootContainer && _tab === 'wb') _showTab('wb');
             else if (!isStandalone()) refreshList();
@@ -532,7 +539,7 @@
             if (isStandalone()) {
                 const found = readPersona(personaId);
                 if (!found || !saveCurrentId(personaId)) return false;
-                CURRENT_PERSONA = { ...found };
+                adopt(found);
             } else {
                 try {
                     await ready();
@@ -571,7 +578,7 @@
             if (!p) return false;
             p.name = n;
             if (!saveLocalPersonas(list)) return false;
-            CURRENT_PERSONA.name = n;
+            adopt(p);
             return true;
         },
         getDesc: function() { return this.getCurrent().desc || ''; },

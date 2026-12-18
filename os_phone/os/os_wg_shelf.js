@@ -136,15 +136,15 @@
             label: meta.title || sid, origin: idx[meta.parentStoryId]?.title, time: meta.createdAt, current: sid === cur
         })).sort((a, b) => b.time - a.time);
     }
-    function branchCurrent(row) { return _branchStory({ id: row.worldId }); }
-    async function _branchStory(w, b) {
+    function branchCurrent(row, job) { return _branchStory({ id: row.worldId }, null, job); }
+    async function _branchStory(w, b, job) {
         const core = G('VN_Core'), db = G('OS_DB'), lines = G('OS_LINES');
         const from = core._currentStoryId || localStorage.getItem('vn_current_story_id');
         const parent = _storyIndex()[from];
         if (parent?.worldId !== w.id || lines.lineOf(parent.line).id !== 'main') {
             return A().alert('請先打開這本書裡要分出的主線篇章。');
         }
-        const line = await lines.choose(parent.title || from);
+        const line = await lines.choose(parent.title || from, job);
         if (!line) return;
         const greeting = await G('OS_WORLDGATE').lineOpening(line);
         const title = lines.lineOf(line).name;

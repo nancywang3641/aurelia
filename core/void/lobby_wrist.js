@@ -23,6 +23,7 @@
         { id: 'garden', place: 'garden', name: 'LUNA 苗圃', icon: 'fa-seedling', card: 'linear-gradient(110deg,#2f4a2cf0 25%,#4f7a3a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/farm/farm_base_v2_svg.svg) center / cover no-repeat' },
         { id: 'sn32', place: 'sn32', name: 'SN 32 樓', icon: 'fa-building', card: 'linear-gradient(110deg,#263a5cf0 25%,#3d5c8a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_sn32_v1.jpg) center / cover no-repeat' },
         { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open && win.OS_LANDLORD_ROOM?.homeBuilt?.() !== false, open: () => (win.OS_LANDLORD_ROOM?.goEstate ? win.OS_LANDLORD_ROOM.goEstate() : win.OS_LANDLORD_BOOK.open()) },   // 蓋了公寓＝傳到 1 樓順手開手帳（os_landlord_room.js 的 goEstate）
+        { id: 'jobs', name: '求職', icon: 'fa-briefcase' },
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
@@ -113,7 +114,7 @@
     function go(fn) { setOpen(false); try { fn(); } catch (e) { console.warn('[LobbyWrist] 開不了', e); } }
 
     // 地點、成就和狀態共用第一頁；滑到手機時不卸載，保留子頁和捲動位置。
-    let book = null, state = null, activeSheet = null;
+    let book = null, state = null, careers = null, activeSheet = null;
     function refreshAchievements() {
         dockSync();
         if (opened && book && activeSheet === book) book.refresh();
@@ -157,6 +158,151 @@
         const sheet = { pageEl, back, select, toggle };
         return sheet;
     }
+
+    function jobsPage(button, head, x, ttl) {
+        const sheet = rightSheet(button, head, x, 'lw-jobs', 'Careers', '求職', `
+            <div class="lw-certificate">
+                <article class="lw-id" aria-label="城市身分證">
+                    <div class="lw-document">
+                        <div class="lw-print" aria-hidden="true">
+                            <svg viewBox="0 0 310 150" preserveAspectRatio="none"></svg>
+                            <svg viewBox="-65 -65 130 130" class="lw-seal"></svg>
+                        </div>
+                        <div class="lw-identifier">${fa('fa-city')}<b>城市身分證</b><span>AUREALIS CORE</span>${fa('fa-wifi')}</div>
+                        <div class="lw-photo"></div>
+                        <div class="lw-details">
+                            <strong></strong><span class="lw-grade">普通市民</span>
+                            <span class="lw-number">ID <b></b></span><div class="lw-bars" aria-hidden="true"></div>
+                        </div>
+                    </div>
+                    <footer class="lw-tools">
+                        <button type="button" class="lw-choose"><span class="lw-avatar"></span>切換人設${fa('fa-chevron-down')}</button>
+                        <button type="button" class="lw-edit">${fa('fa-pen')}編輯人設</button>
+                    </footer>
+                </article>
+                <button type="button" class="lw-books" hidden>${fa('fa-book')}這段故事掛的世界書${fa('fa-chevron-right')}</button>
+                <div class="lw-board"><b>招聘板</b><span></span><small>2 份職缺</small></div>
+                <div class="lw-openings" aria-label="招聘單">
+                    <article class="lw-opening">
+                        <div class="lw-badge-icon">${fa('fa-star')}</div>
+                        <div class="lw-vacancy"><b>VGB 素顏企劃</b><span>經紀人（正式員工）</span></div>
+                        <button type="button" class="pxb-btn is-main lw-apply" data-job="raw" disabled>應徵</button>
+                    </article>
+                    <article class="lw-opening lw-police">
+                        <div class="lw-badge-icon">${fa('fa-shield-halved')}</div>
+                        <div class="lw-vacancy"><b>奧瑞亞市警 F 區分局</b><span>刑事調查科招募</span></div>
+                        <button type="button" class="pxb-btn is-main lw-apply" data-job="inv" disabled>應徵</button>
+                    </article>
+                </div>
+            </div>
+            <div class="lw-persona" hidden></div>`);
+        const root = sheet.pageEl, q = sel => root.querySelector(sel);
+        const doc = root.ownerDocument, host = q('.lw-persona'), id = q('.lw-certificate');
+        const P = win.OS_PERSONA;
+        const apply = [...root.querySelectorAll('.lw-apply')];
+        const [waves, seal] = root.querySelectorAll('.lw-print svg');
+        for (let i = 0; i < 25; i++) {
+            const wave = doc.createElementNS(waves.namespaceURI, 'path');
+            wave.setAttribute('d', `M -5 ${123+i*2} C 112 ${35+i*6} 140 ${233-i*1.7} 319 ${43+i*3}`);
+            waves.append(wave);
+            const arc = doc.createElementNS(seal.namespaceURI, 'ellipse');
+            arc.setAttribute('rx', 27);
+            arc.setAttribute('ry', 61);
+            arc.setAttribute('transform', 'rotate(' + (7.2*i) + ')');
+            seal.append(arc);
+        }
+
+        let photo = 0, check = 0, tab = '';
+        async function paintID() {
+            const ticket = ++photo, p = P.getCurrent();
+            q('.lw-details strong').textContent = p.name;
+            q('.lw-details').title = p.desc || p.name;
+            q('.lw-number b').textContent = p.id;
+            q('.lw-books').hidden = !P.hasWorldbooks();
+            const face = q('.lw-avatar');
+            face.innerHTML = fa('fa-user');
+            if (p.avatar) {
+                const avatar = doc.createElement('img');
+                avatar.alt = '';
+                avatar.src = p.avatar;
+                face.append(avatar);
+            }
+            // 舞台同一份原圖。走路圖取第一列中央的正面靜止格。
+            const look = await win.LobbyStage.playerLook();
+            if (ticket !== photo) return;
+            const img = doc.createElement('img');
+            img.alt = p.name + '的小人證件照';
+            img.classList.toggle('lw-walk', !!look.sheet);
+            win.LobbyStage._b.sfRetry(img);
+            img.src = look.sheet || look.src;
+            q('.lw-photo').replaceChildren(img);
+        }
+        async function jobs() {
+            const ticket = ++check;
+            for (const b of apply) b.disabled = true;
+            const line = await win.OS_LINES.current();
+            if (ticket !== check) return;
+            for (const b of apply) {
+                const hired = line === b.dataset.job;
+                b.disabled = hired;
+                b.classList.toggle('is-main', !hired);
+                b.textContent = hired ? '在職中' : '應徵';
+                b.setAttribute('aria-label', b.textContent + ' ' + b.previousElementSibling.textContent);
+            }
+        }
+        function show(next) {
+            tab = next;
+            id.hidden = !!tab;
+            host.hidden = !tab;
+            const title = tab === 'wb' ? ['世界書', 'Worldbooks'] : tab ? ['關於我', 'Persona'] : ['求職', 'Careers'];
+            const header = q('.lw-hd'), controls = q('.lw-hbs');
+            header.innerHTML = ttl(...title);
+            header.append(controls);
+            if (tab) P.launch(host, tab);
+            else { paintID(); jobs(); }
+        }
+        q('.lw-choose').onclick = () => show('me');
+        q('.lw-books').onclick = () => show('wb');
+        q('.lw-edit').onclick = () => {
+            P.launch(host, 'me');
+            P.openEditModal(P.getCurrent().id);
+        };
+        host.addEventListener('ps-selected', () => {
+            if (activeSheet === sheet && tab === 'me') show('');
+        });
+        sheet.back.onclick = () => tab ? show('') : sheet.toggle();
+        for (const b of apply) b.onclick = async () => {
+            for (const a of apply) a.disabled = true;
+            try {
+                if (await win.OS_LINES.current() === b.dataset.job) return;
+                if (b.dataset.job === 'raw') await win.OS_LINES.rawEntry('raw');
+                else await win.OS_LINES.invEntry();
+            } finally {
+                if (opened && activeSheet === sheet) jobs();
+            }
+        };
+        function onPersona({ detail }) {
+            // 換人由舞台套用新造型後通知，只有原人設改名或換頭像要單獨重讀。
+            if (detail.id === detail.previous) paintID();
+        }
+        sheet.refresh = () => {
+            win.addEventListener('aurelia-persona-change', onPersona);
+            win.addEventListener('lstage-player-skin', paintID);
+            show('');
+        };
+        sheet.resume = () => {
+            if (tab) P.onShow();
+            else { paintID(); jobs(); }
+        };
+        sheet.leave = () => {
+            win.removeEventListener('aurelia-persona-change', onPersona);
+            win.removeEventListener('lstage-player-skin', paintID);
+            photo++;
+            check++;
+        };
+        return sheet;
+    }
+
 
     function statePage(button, head, x) {
         const sheet = rightSheet(button, head, x, 'lw-file', 'STATUS FILE', '狀態檔案',
@@ -407,7 +553,7 @@
     function build() {
         if (!wrist) return;
         activeSheet?.leave?.();
-        activeSheet = state = book = null;
+        activeSheet = state = book = careers = null;
         const channel = wrist.querySelector('.lw-chan');
         if (channel) closeChannel();
         cancelAnimationFrame(raf); prog = 0; geo = null;
@@ -436,6 +582,16 @@
         const daily = wrist.querySelector('.lw-daily');
         const items = ITEMS.filter(i => pick.includes(i.id) && itemReady(i));
         items.forEach(i => {
+            if (i.id === 'jobs') {
+                const b = btn('lw-act', fa(i.icon) + '<span>求職</span>' + fa('fa-chevron-right'), i.name, () => {
+                    if (!careers) careers = jobsPage(b, head, x, ttl);
+                    careers.toggle();
+                });
+                b.dataset.k = i.id;
+                b.setAttribute('aria-pressed', 'false');
+                daily.appendChild(b);
+                return;
+            }
             const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(itemOpen(i)));
             b.dataset.k = i.id; b.style.setProperty('--card', i.card); if (i.bg) b.style.setProperty('--pic', i.bg);   // 卡片底是那個地方的圖＋一層色（照 Arc 小樣；素顏企劃＝選團那頁的剪影疊舞台）
             daily.appendChild(b);
@@ -818,7 +974,7 @@
 
     function onOutside(e) {
         if (!left || !wrist) return;
-        if (opened && !wrist.contains(e.target)) setOpen(false);
+        if (opened && !wrist.contains(e.target) && !e.target.closest('.ps-edit')) setOpen(false);
     }
     function mount(el) {
         el = el || document.querySelector('.lobby-left.lstage-on, .lobby-left:has(> .lb-pv)');
@@ -839,7 +995,7 @@
     function unmount() {
         cancelAnimationFrame(raf); prog = 0; geo = null;
         activeSheet?.leave?.();
-        activeSheet = state = book = null;
+        activeSheet = state = book = careers = null;
         dockMo?.disconnect(); dockMo = null; dockNew = false;
         const VP = win.VoidPhoneShell, dk = VP?.docked?.();
         if (dk && wrist?.contains(dk)) VP.undock();
@@ -856,6 +1012,11 @@
     // Esc：先關頻道和編輯日常（它們的鈕名帶 close，AUI 會按），手環展開時收起
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !opened || left?.querySelector('.lw-pick')) return;
+        if (activeSheet === careers && careers && document.querySelector('.ps-edit.show')) {
+            document.querySelector('.ps-edit.show #ps-btn-cancel').click();
+            e.preventDefault();
+            return;
+        }
         const close = wrist.querySelector('.lw-av .avs-popup-open :is(#avs-furnace-close, #avs-rules-modal-close, #avs-btn-cancel-pack)');
         if (close) close.click();
         else setOpen(false);

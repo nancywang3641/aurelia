@@ -692,6 +692,10 @@
     // 刪掉存在本機的那張圖。皮膚索引在 localStorage、圖片本體在這裡，
     // 只清索引的話圖會變成沒人引用的孤兒，一直佔著空間（世界門刪世界時要連旅人小人的皮膚一起清）。
     async function idbDel(key) {
+        // 造型店換走路圖、角色中心重切頭身都會清上一次的圖。借穿時原主人仍需要它。
+        const skins = _skinStore();
+        if (Object.keys(skins).some(k => k.startsWith(SLOT) &&
+            (skins[k]?.ref?.idb === key || skins[k]?.cut?.idb === key))) return;
         const db = await idbOpen();
         return new Promise((res, rej) => {
             const tx = db.transaction('imgs', 'readwrite');
@@ -1265,7 +1269,7 @@
 
     // ── 👗 裝扮室（每角色外觀：單圖或3×4走路圖，右鍵角色進入）──
     const SKIN_KEY = 'lobby_stage_skins_v1';
-    function _skins() {
+    function _skinStore() {
         try { return JSON.parse(localStorage.getItem(SKIN_KEY) || '{}'); } catch (e) { return {}; }
     }
     // 🧸 六位管理員的內建不倒翁（11-19 阿洛畫三視圖＋閉眼貼片）。使用者在裝扮頁自己換過的照使用者的（_skins 優先）。
@@ -1284,32 +1288,60 @@
         cheshire: _mgrDoll('cheshire', 1), hatter: _mgrDoll('hatter', 1.159), zhiwei: _mgrDoll('zhiwei', 1.121),
     };
     function _skinOf(key) { return _skins()[key] || BUILTIN_SKINS[key] || null; }
-    // 🚨回傳成不成功，別再靜靜吞掉。localStorage 有 5MB 上限，滿了以後這裡會拋 QuotaExceeded——
-    //   以前空 catch 掉了，於是：圖生好了→存不進去→下次進大廳查「生過沒」查不到→再生一次→
-    //   再存不進去。ComfyUI 白燒一輪又一輪，畫面上永遠是剪影，而且一句話都不會說。
-    function _saveSkin(key, skin) {
-        try {
-            const all = _skins();
-            if (skin) all[key] = skin; else delete all[key];
-            localStorage.setItem(SKIN_KEY, JSON.stringify(all));
-            return true;
-        } catch (e) {
-            const full = e && (e.name === 'QuotaExceededError' || e.code === 22 || /quota/i.test(e.message || ''));
-            console.warn('[LobbyStage] 皮膚存檔失敗' + (full ? '（本機空間滿了）' : '') + '：', key, e);
-            if (full) {
-                try {
-                    const T = AUI.toastr;
-                    T && T.error('本機儲存空間滿了，小人的新造型存不下來', '大廳');
-                } catch (_) {}
-            }
-            return false;
+    // 原造型索引和圖片庫一起備份。player 保留最近穿過的樣子，沒有個人紀錄時只借穿。
+    // 每份自訂造型各佔一列，還原時能逐人檢查圖片。null 表示那個人明確選了還原預設。
+    const SLOT = 'player:';
+    const _slot = id => id && id !== 'user_default' ? SLOT + id : '';
+    const _writeSkins = all => AUI.lsSet(SKIN_KEY, JSON.stringify(all), '大廳小人造型');
+    let playerSlot = '';
+
+    function _selectPlayer(id, previous) {
+        const slot = _slot(id);
+        if (!slot || slot === playerSlot) return;
+        const all = _skinStore();
+        const first = !playerSlot && all.player && !Object.keys(all).some(k => k.startsWith(SLOT));
+        if (first) all[_slot(previous) || slot] = all.player;
+        playerSlot = slot;
+        if (first || all[slot]) {
+            if (all[slot]) all.player = all[slot];
+            _writeSkins(all);
         }
+    }
+    function _skins() {
+        if (!playerSlot) _selectPlayer(window.OS_PERSONA?.getCurrent?.().id);
+        const all = _skinStore();
+        if (Object.hasOwn(all, playerSlot)) all.player = all[playerSlot];
+        // 角色中心、後院、造型店和行李箱照舊只看一個 player。
+        for (const k of Object.keys(all)) if (k.startsWith(SLOT)) delete all[k];
+        return all;
+    }
+    function _playerChanged() {
+        window.dispatchEvent(new CustomEvent('lstage-player-skin'));
+    }
+    window.addEventListener('aurelia-persona-change', ({ detail }) => {
+        if (detail.id === detail.previous) return;
+        _selectPlayer(detail.id, detail.previous);
+        if (S.active && S.player) _applySkin(S.player, 'player');
+        _playerChanged();
+    });
+    function _saveSkin(key, skin) {
+        if (key === 'player' && !playerSlot) _selectPlayer(window.OS_PERSONA?.getCurrent?.().id);
+        const all = _skinStore();
+        if (key === 'player' && playerSlot) {
+            all[playerSlot] = skin;
+            if (skin) all.player = skin;
+        } else if (skin) all[key] = skin;
+        else delete all[key];
+        if (!_writeSkins(all)) return false;
+        if (key === 'player') _playerChanged();
+        return true;
     }
     // 換裝：把角色元素整顆換掉（img↔div 走路圖兩種形態）
     //   src 三種：網址字串＝單張；{ sheet }＝3×4 走路圖；{ views:{ front, side, back } }＝三面小人（單張的做法，照面向換那一張，見 placeActor）
     //   opts.smooth＝這張不是像素圖（接好手腳的不倒翁），縮小時平滑
     function _swapActorSrc(a, src, opts) {
         // 主角換造型：先拆掉衣櫥那層（換回剪影、換成自己的圖時不能還疊著舊的人）。只拆主角——常客換坐姿圖也走這裡，他們那層要留著
+        if (a.key === 'player' && a._dollLive) window.LobbyDollCut.unbindLive(a._dollLive);
         if (a.key === 'player' && a._ember && window.LobbyEmber) window.LobbyEmber.unbind(a._ember);
         const isSheet = (typeof src === 'object' && src && src.sheet);
         const views = (!isSheet && typeof src === 'object' && src && src.views && src.views.front && src.views.side && src.views.back) ? src.views : null;
@@ -1352,8 +1384,24 @@
     }
     async function _applySkin(a, key) {
         const skin = _skinOf(key);
-        if (!skin) return;
+        const player = key === 'player';
+        const slot = playerSlot;
+        const ticket = a._skinTicket = (a._skinTicket || 0) + 1;
+        const stale = () => a._skinTicket !== ticket || (player && slot !== playerSlot);
+        if (player && a.baseH) {
+            a._hk = null;
+            a.h = Math.round(a.baseH * _actorScale());
+        }
+        if (!skin) {
+            if (player && a.defaultSrc && a.el && S.active && a === S.player && a._hasLook) {
+                _swapActorSrc(a, a.defaultSrc);
+                a._hasLook = false;
+            }
+            return;
+        }
         const src = await resolveRef(skin.ref);
+        if (stale()) return;
+        if (player) a._hasLook = true;
         if (!src || !a.el || !S.active) {   // 皮膚換不成→把先藏起來的預設圖還原顯示，別讓角色隱形
             if (a) a._skinPending = false;
             if (a && a.el) a.el.classList.remove('lstage-loading');
@@ -1363,28 +1411,31 @@
         //   舊 skin 可能殘留 asPortrait 旗標(已退役)，一律忽略。
         // 🧸 三面（裝扮頁「生成不倒翁小人」存的：正面在 ref，側面、背面另外兩張）：跟三合一生成的 Q版三面同一種小人，走路、轉向會換面。
         //   側面或背面讀不到就退成單張（只有正面，照舊左右鏡像）
+        const canUpgrade = !player || ((skin.kind === 'views' || skin.doll === 1) && slot && Object.hasOwn(_skinStore(), slot));
         if (skin.kind === 'views') {
             // 🦶 接手腳之前存的三面：補接、改存成走路圖（lobby_dress.js 的 _dollUpgrade）；接不成照舊三面
             let up = null;
-            try { const LD = window.LobbyDress; if (LD && typeof LD.dollUpgrade === 'function') up = await LD.dollUpgrade(key, skin); } catch (e) {}
+            try { const LD = window.LobbyDress; if (canUpgrade && LD && typeof LD.dollUpgrade === 'function') up = await LD.dollUpgrade(key, skin, stale, player ? slot : key); } catch (e) {}
+            if (stale()) return;
             if (up) {
                 const s2 = await resolveRef(up.ref);
-                if (!a.el || !S.active) return;
+                if (stale() || !a.el || !S.active) return;
                 if (s2) { _swapActorSrc(a, { sheet: s2 }, { smooth: true }); _dollLive(a, key, up); return; }
             }
             let side = '', back = '';
             try { side = (await resolveRef(skin.side)) || ''; back = (await resolveRef(skin.back)) || ''; } catch (e) {}
-            if (!a.el || !S.active) return;
+            if (stale() || !a.el || !S.active) return;
             _swapActorSrc(a, (side && back) ? { views: { front: src, side: side, back: back } } : src);
             return;
         }
         // ✊ 11-17 之前接好手腳的不倒翁，手是估的小圓：換成衣櫥的拳頭、改存（lobby_dress.js 的 _dollRefist）；換不成就照舊那張
         if (skin.kind === 'sheet' && skin.doll === 1) {
             let up = null;
-            try { const LD = window.LobbyDress; if (LD && typeof LD.dollRefist === 'function') up = await LD.dollRefist(key, skin); } catch (e) {}
+            try { const LD = window.LobbyDress; if (canUpgrade && LD && typeof LD.dollRefist === 'function') up = await LD.dollRefist(key, skin, stale, player ? slot : key); } catch (e) {}
+            if (stale()) return;
             if (up) {
                 const s2 = await resolveRef(up.ref);
-                if (!a.el || !S.active) return;
+                if (stale() || !a.el || !S.active) return;
                 if (s2) { _swapActorSrc(a, { sheet: s2 }, { smooth: true }); return; }
             }
         }

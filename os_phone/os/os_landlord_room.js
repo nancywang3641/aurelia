@@ -1343,6 +1343,17 @@
         if (!id || !E || typeof E.look !== 'function') return null;
         try { const v = await E.look(id); return (v && v.c) || null; } catch (e) { console.warn('[LandlordRoom] 主角的衣櫥小人沒做成', e); return null; }
     }
+    // 兩個衣櫥角色之間換證只換房裡那個人，坐姿、位置和布置都保留。
+    // 單張圖和走路圖由舞台畫。只有繪製方式改變時才沿用換地板的重新進房流程。
+    win.addEventListener('lstage-player-skin', async () => {
+        const pv = _ctx?.preset;
+        if (!pv?.alive || pv.leaving) return;
+        const ticket = pv.lookTicket = (pv.lookTicket || 0) + 1;
+        const c = await _presetChar();
+        if (_ctx?.preset !== pv || !pv.alive || pv.leaving || ticket !== pv.lookTicket) return;
+        if (!!pv.c !== !!c) return openHome();
+        if (c) pv.H.chars.me = pv.c = c;
+    });
     const PRESET_SPEED = 1.0;   // 自己家裡走路每秒幾公尺（房間那套預設 0.55 是 NPC 散步）；方向鍵補步伐那段也照這個算
     function _presetImg(cv) { return cv.toDataURL('image/png'); }
     async function _enterPreset(info) {
