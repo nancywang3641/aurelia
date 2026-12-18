@@ -8,7 +8,7 @@
 //   - 一～五套用保留週六和已排的通告格（原型整週套用會把第六格改休息）
 //   - 每週可能抽到一件小事件，播放到那天停下來讓玩家選（規則事件，不叫模型）
 //   - Demo 完工後要先試聽、定稿（清唱版／舞台版），定稿影響公演三段檢定裡對應那一項的成功率
-// 存檔：OS_DB app_data（appId raw_agency、key save、不分故事），沒有 OS_DB 才退回 localStorage。
+// 存檔：OS_DB app_data（appId raw_agency、key save::<存檔 id>），沒有 OS_DB 才退回 localStorage。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -20,6 +20,8 @@
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const rand = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    // 跨存檔共用的素材庫只記素材 id。團員與歌曲用獨立亂數，不依賴短碼或同毫秒時間戳。
+    const assetId = prefix => prefix + Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36).padStart(7, '0')).join('');
     const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 
     // ── 每日課程（原型 BASE_SLOTS）；icon 是 Font Awesome 名稱
@@ -302,28 +304,51 @@
             res: {}, resSince: 1,
         };
     }
-    let _saveT = 0;
-    function save() {
-        clearTimeout(_saveT);
-        _saveT = setTimeout(_saveNow, 200);
+    // 延遲寫入與本機備份都依照載入時的存檔，切換途中不重查目前的故事。
+    let owner = '', _saveT = 0, writing;
+    async function currentId() {
+        const id = win.OS_STORY_TOOLS.getChatId();
+        return id && await win.OS_LINES.current() === 'raw' && id === win.OS_STORY_TOOLS.getChatId() ? id : '';
     }
-    async function _saveNow() {
-        if (!st) return;
-        const data = JSON.parse(JSON.stringify(st));
+    const saveKey = id => 'save::' + id;
+    const localKey = id => LS_KEY + '::' + id;
+    function save() {
+        if (!owner || win.OS_DB?.mirrored?.(APP_ID)) return;
+        clearTimeout(_saveT);
+        _saveT = setTimeout(flush, 200);
+    }
+    async function _saveNow(id, data) {
         try {
-            if (win.OS_DB && win.OS_DB.saveAppData) { await win.OS_DB.saveAppData(APP_ID, 'save', data); return; }
+            if (win.OS_DB && win.OS_DB.saveAppData) { await win.OS_DB.saveAppData(APP_ID, saveKey(id), data); return; }
         } catch (e) { console.warn('[RAW] 存進資料庫失敗，改存本機', e); }
         try {
-            const ok = win.AUI && win.AUI.lsSet ? win.AUI.lsSet(LS_KEY, JSON.stringify(data), '素顏企劃存檔') : (localStorage.setItem(LS_KEY, JSON.stringify(data)), true);
+            const key = localKey(id);
+            const ok = win.AUI && win.AUI.lsSet ? win.AUI.lsSet(key, JSON.stringify(data), '素顏企劃存檔') : (localStorage.setItem(key, JSON.stringify(data)), true);
             if (ok === false) console.warn('[RAW] 存檔沒存到');
         } catch (e) { console.warn('[RAW] 存檔沒存到', e); }
     }
-    // 還沒寫出去的存檔（save 等 200ms）現在寫完：畫面重開前叫，不然 load 讀到舊的、剛改的被蓋掉（演完一場戲馬上回來就會碰到）
-    async function flush() { if (st && _saveT) { clearTimeout(_saveT); _saveT = 0; await _saveNow(); } }
-    async function load() {
+    function flush() {
+        if (st && _saveT) {
+            clearTimeout(_saveT);
+            _saveT = 0;
+            writing = _saveNow(owner, JSON.parse(JSON.stringify(st)));
+        }
+        return writing;
+    }
+    async function readSave(id) {
         let data = null;
-        try { if (win.OS_DB && win.OS_DB.getAppData) data = await win.OS_DB.getAppData(APP_ID, 'save'); } catch (e) { console.warn('[RAW] 讀資料庫失敗', e); }
-        if (!data) { try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { data = null; } }
+        try { if (win.OS_DB && win.OS_DB.getAppData) data = await win.OS_DB.getAppData(APP_ID, saveKey(id)); } catch (e) { console.warn('[RAW] 讀資料庫失敗', e); }
+        if (!data) { try { data = JSON.parse(localStorage.getItem(localKey(id)) || 'null'); } catch (e) { data = null; } }
+        return data;
+    }
+    async function load() {
+        await flush();
+        const id = await currentId();
+        const data = id && await readSave(id);
+        if (id && id !== win.OS_STORY_TOOLS.getChatId()) return;
+        if (owner !== id || win.OS_DB?.mirrored?.(APP_ID)) undoStack.length = 0;
+        owner = id;
+        if (!id) return st = null;
         st = data && data.v === 1 ? Object.assign(newState(), data) : newState();
         st.bond = Object.assign(newState().bond, st.bond || {});
         if (!Array.isArray(st.sparks)) st.sparks = [];
@@ -361,7 +386,7 @@
         let name = '';
         for (let i = 0; i < 30 && (!name || usedName.has(name)); i++) name = pick(surLeft.length ? surLeft : SUR) + pick(givLeft.length ? givLeft : given);
         return {
-            id: uid('m_'), name, role, team,
+            id: assetId('m_'), name, role, team,
             traitKey: tr.key, trait: tr.name, note: tr.note,
             stars, signFee: Math.round(rand(t.signMin, t.signMax) / 100) * 100,
             wage: stars === 3 ? 360 : stars === 2 ? 260 : 180,
@@ -2459,7 +2484,7 @@
         REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
-        load, get, save, reset, on, emit,
+        load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,
         brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,

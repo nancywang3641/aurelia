@@ -129,6 +129,14 @@
         _bindSet(w, b);
     }
 
+    function lineSaves() {
+        const idx = _storyIndex(), cur = G('VN_Core')._currentStoryId || localStorage.getItem('vn_current_story_id');
+        return Object.entries(idx).map(([sid, meta]) => ({
+            sid, worldId: meta.worldId, line: G('OS_LINES').lineOf(meta.line).id,
+            label: meta.title || sid, origin: idx[meta.parentStoryId]?.title, time: meta.createdAt, current: sid === cur
+        })).sort((a, b) => b.time - a.time);
+    }
+    function branchCurrent(row) { return _branchStory({ id: row.worldId }); }
     async function _branchStory(w, b) {
         const core = G('VN_Core'), db = G('OS_DB'), lines = G('OS_LINES');
         const from = core._currentStoryId || localStorage.getItem('vn_current_story_id');
@@ -142,7 +150,7 @@
         const title = lines.lineOf(line).name;
         if (!greeting) return A().alert('世界書缺少「' + title + '」的開場，請先補上。');
         const summary = (await db.getGrandSummaries(from)).at(-1);
-        if (!b.isConnected || !b.querySelector('[data-wgs-toc]') || from !== (core._currentStoryId || localStorage.getItem('vn_current_story_id'))) return;
+        if ((b && (!b.isConnected || !b.querySelector('[data-wgs-toc]'))) || from !== (core._currentStoryId || localStorage.getItem('vn_current_story_id'))) return;
         const lineStoryId = core.newStoryId(title, w.id, line, from);
         if (!_storyIndex()[lineStoryId]) {
             core._setStoryId(from, parent.title);
@@ -153,7 +161,7 @@
         });
         localStorage.removeItem('vn_pending_first_mes');
         await G('VN_FREE_MODE')?.applyForCurrent?.(true);
-        C.close();
+        if (b) C.close();
         await G('VN_PLAYER').runCardDive({ worldId: w.id, lineStoryId, greeting, title });
     }
 
@@ -214,15 +222,20 @@
     }
 
     // 接著玩某一條：切分艙鑰匙 → 把那條當初掛的書與世界書帶回來 → 載入最新一章開播
+    async function activateStory(r, w) {
+        const meta = _storyIndex()[r.sid];
+        if (!meta) return false;
+        const title = meta.title || r.sid;
+        if (meta.worldId && !_lsSet('vn_current_world_id', meta.worldId, '這次選的書')) return false;
+        if (!_lsSet('vn_active_wb_packs', JSON.stringify(meta.wbPacks || w?.wbPacks || []), '這本書掛的世界書')) return false;
+        G('VN_Core')._setStoryId(r.sid, title);
+        try { await G('VN_FREE_MODE')?.applyForCurrent?.(true); } catch (e) {}
+        try { G('AureliaControlCenter')?.setChatTitle?.(title); } catch (e) {}
+        return true;
+    }
     async function _resumeStory(r, w, b) {
         try {
-            const meta = _storyIndex()[r.sid] || {};
-            G('VN_Core')?._setStoryId?.(r.sid, r.title);
-            // 書和世界書寫不進去就停：下面切世界書、開播都照這兩格認書（提示 lsSet 會跳）
-            if (meta.worldId && !_lsSet('vn_current_world_id', meta.worldId, '這次選的書')) return;
-            if (!_lsSet('vn_active_wb_packs', JSON.stringify(meta.wbPacks || w.wbPacks || []), '這本書掛的世界書')) return;
-            try { await G('VN_FREE_MODE')?.applyForCurrent?.(true); } catch (e) {}
-            try { G('AureliaControlCenter')?.setChatTitle?.(r.title); } catch (e) {}
+            if (!await activateStory(r, w)) return;
             let chs = [];
             try { chs = ((await G('OS_DB')?.getAllVnChapters?.()) || []).filter(c => c.storyId === r.sid); } catch (e) {}
             chs.sort((a, c) => (a.createdAt || 0) - (c.createdAt || 0));
@@ -782,5 +795,5 @@ status = "正常"`;
     // 世界門換頁、關窗時叫：卡片面板拆乾淨
     function leave() { _leaveGreet(); }
 
-    win.OS_WG_SHELF = window.OS_WG_SHELF = { open, leave, createCustomWorld };
+    win.OS_WG_SHELF = window.OS_WG_SHELF = { open, leave, createCustomWorld, lineSaves, activateStory, branchCurrent };
 })();

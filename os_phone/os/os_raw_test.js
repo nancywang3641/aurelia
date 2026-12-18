@@ -56,12 +56,12 @@
     }
 
     // 存檔點：試鏡、公演、事件這種有成功失敗的，先存一份，結果不想要就回去。只存一格，存在這台裝置
-    const SNAP_KEY = 'rawa_test_snap';
-    function snapRead() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) { return null; } }
+    const snapKey = () => 'rawa_test_snap::' + R().owner;
+    function snapRead() { try { return JSON.parse(localStorage.getItem(snapKey()) || 'null'); } catch (e) { return null; } }
     function snapSave(st) {
         const rec = { at: Date.now(), week: st.week, data: JSON.parse(JSON.stringify(st)) };
         const A = win.AUI || window.AUI, txt = JSON.stringify(rec);
-        return A && A.lsSet ? A.lsSet(SNAP_KEY, txt, '素顏企劃測試存檔點') !== false : (localStorage.setItem(SNAP_KEY, txt), true);
+        return A && A.lsSet ? A.lsSet(snapKey(), txt, '素顏企劃測試存檔點') !== false : (localStorage.setItem(snapKey(), txt), true);
     }
     function snapLoad(st) {
         const rec = snapRead();

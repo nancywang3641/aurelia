@@ -83,8 +83,16 @@
             cafe[r.key] = clean(v);
         });
         let raw = null;
-        try { raw = await DB.getAppData('raw_agency', 'save'); } catch (e) {}
-        return { v: 1, at: Date.now(), cafe, raw: raw ? clean(raw) : null };
+        const R = g('OS_RAW');
+        const id = await R.currentId();
+        if (id) {
+            await R.flush();
+            raw = await R.readSave(id);
+            if (id !== g('OS_STORY_TOOLS').getChatId()) raw = null;
+        }
+        const packet = { v: 1, at: Date.now(), cafe };
+        if (raw) packet.raw = clean(raw);
+        return packet;
     }
     async function _sha(text) {
         try {
@@ -340,14 +348,19 @@
         const R = g('OS_RAW_UI');
         if (R && R.launch && !R.launch.__pcs) {
             const launch0 = R.launch;
-            const launch = async function (container) {
-                if (!viewing() || !container) { _endView(); return launch0.apply(this, arguments); }
+            const launch = async function (container, id) {
+                if (!id) id = await R.enter();
+                if (!id) return;
+                if (!viewing() || !container) { _endView(); return launch0.call(this, container, id); }
                 let data = null, err = '';
                 try { data = await fetchPc(); } catch (e) { err = e.message; }
                 if (!container.isConnected) return;
-                if (!data || !data.raw) { _endView(); _noData(err); return launch0.apply(this, arguments); }
-                _startView('raw', 'raw_agency', { save: data.raw });
-                await launch0.call(this, container);
+                if (!data || !data.raw) { _endView(); _noData(err); return launch0.call(this, container, id); }
+                const game = g('OS_RAW');
+                await game.flush();
+                if (!container.isConnected || id !== await game.currentId()) return;
+                _startView('raw', 'raw_agency', { [game.saveKey(id)]: data.raw });
+                await launch0.call(this, container, id);
                 _attach(container, data.at, () => { _endView(); launch0.call(R, container); });
             };
             launch.__pcs = true;

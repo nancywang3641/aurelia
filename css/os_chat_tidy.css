@@ -65,6 +65,13 @@ dialog.act-branch.pxb-win { position:fixed; inset:0; margin:auto; box-sizing:bor
     font:15px/1.65 "Noto Sans TC","Microsoft JhengHei",sans-serif; text-align:left; }
 .act-branch::backdrop { background:rgba(18,26,52,.48); }
 .act-branch form { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:0; }
+.act-raw header { display:flex; justify-content:space-between; align-items:center; }
+.act-raw header button { width:36px; height:36px; padding:0; color:inherit; background:transparent; border:0; font-size:24px; cursor:pointer; }
+.act-raw .pxb-btn { width:100%; min-height:44px; }
+.act-raw-list { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; overflow-y:auto; max-height:min(45dvh,320px); }
+.act-raw-list button.act-source { display:grid; gap:3px; border:1px solid var(--pxb-line); color:inherit; cursor:pointer; text-align:left; white-space:normal; }
+.act-raw-list button:hover { background:#dfeaff; }
+.act-raw-list small { color:#4d5a78; }
 .act-branch .pxb-tab { flex:1; }
 .act-branch strong { font-size:17px; }
 .act-branch p { margin:-8px 0 0; color:#4d5a78; }

@@ -895,6 +895,13 @@
     if (window.AUI && window.AUI.escLayer) window.AUI.escLayer(_openPanel, AureliaControlCenter.closePanel);
 
     AureliaControlCenter.launchGameApp = function(key) {
+        // 先選定存檔才開面板，取消時保留原畫面及返回動作。
+        if (key === 'raw') return window.OS_RAW_UI?.enter().then(id => {
+            if (id) return launchPanel(key, id);
+        });
+        return launchPanel(key);
+    };
+    function launchPanel(key, rawId) {
         if (key === 'worldbook' && !window.OS_WORLDBOOK) return AureliaControlCenter.showOsApp(key);
         const GAME_APP_MAP = {
             map:        () => window.OS_MAP?.launchApp,
@@ -941,12 +948,13 @@
         const RFX = key === 'raw' ? window.OS_RAW_FX : null;
         const rawIn = !!(RFX && RFX.enter && !RFX.off()) && !window.__RAW_SKIP_ENTER;   // 演完劇情回來那次由素顏企劃自己蓋著（os_raw_agency_ui.js 的 backToRaw），不再擦
         window.__RAW_SKIP_ENTER = false;
-        const ready = launchFn(div);
+        const ready = rawId ? launchFn(div, rawId) : launchFn(div);
         panel.style.display = 'flex';
         if (rawIn) RFX.enter(panel, appContainer, ready);
         else _panelShown(panel, selfAnimated);
         if (window.VoidTerminal && window.VoidTerminal.suspendLobbyActivity) window.VoidTerminal.suspendLobbyActivity('panel', _panelAlive(panel));
-    };
+        return ready;
+    }
 
     AureliaControlCenter.showOsApp = function(appName) {
         // ⚙️ 設置（11-17）：三個設置合成一個「設置」窗口（os_phone/os/os_settings_window.js），不再開這一整格的舊設置頁

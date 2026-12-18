@@ -3729,7 +3729,16 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             } catch (err) { console.warn('[RAW] 讀世界書的人物沒讀到', f.name, err); }
         }
     }
-    async function launch(container) {
+    async function enter() {
+        const id = await R().currentId();
+        if (id) return id;
+        if (await win.OS_LINES.rawEntry()) return R().currentId();
+        return '';
+    }
+    let shownId = '';
+    async function launch(container, id) {
+        if (!id) id = await enter();
+        if (!id || id !== win.OS_STORY_TOOLS.getChatId()) return;
         loadFixedLore();
         if (root) stop();
         root = document.createElement('div');
@@ -3739,9 +3748,16 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         { const B = win.OS_RAW_BGM || window.OS_RAW_BGM; if (B) B.start(root); }   // 自己的背景音樂（大廳那首開遊戲時已經停了）
         { const S = win.OS_RAW_SFX || window.OS_RAW_SFX; if (S) S.prime(root); }   // 音效：點第一下才建音訊、開始抓錄好的檔（iOS 要點過才出聲）
         root.innerHTML = '<div class="rawa-loading">讀取存檔…</div>';
-        if (R().flush) await R().flush();
-        await R().load();
-        if (!root) return;
+        const mounted = root;
+        if (!await R().load() || mounted !== root || R().owner !== id) return;
+        if (shownId !== id) {
+            shownId = id;
+            ui.planWeek = ui.sel = ui.pick = ui.openJob = null;
+            ui.manual = false;
+            pendingCard = pendingOut = null;
+            Later.list.length = 0;
+            Later.chain = false;
+        }
         shell();
         offEmit = R().on(() => { if (root && !ui.painting) renderAll(); else if (root) { renderBoard(); } });
         renderAll();
@@ -3752,6 +3768,6 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         else if (Later.chain) { Later.chain = false; if (Later.list.length) setTimeout(() => { if (root && !ui.running) Later.playNext(); }, 700); }   // 剛演完一場、還有排著的就接著演
     }
 
-    win.OS_RAW_UI = { launch, close, addTool, _hairs: Hairs, _looks: Looks, _setManual: (v) => { ui.manual = !!v; if (root) renderAll(); } };   // _setManual：測試直接排好課表時，跳過週一方針那層   // _hairs、_looks：測試用（讀檔時舊格式的修整怎麼換、眼睛那格）
+    win.OS_RAW_UI = { launch, enter, close, addTool, _hairs: Hairs, _looks: Looks, _setManual: (v) => { ui.manual = !!v; if (root) renderAll(); } };   // _setManual：測試直接排好課表時，跳過週一方針那層   // _hairs、_looks：測試用（讀檔時舊格式的修整怎麼換、眼睛那格）
     window.OS_RAW_UI = win.OS_RAW_UI;
 })();

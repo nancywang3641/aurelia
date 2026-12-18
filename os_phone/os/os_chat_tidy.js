@@ -122,7 +122,65 @@
             card.onclose = () => { card.remove(); resolve(card.returnValue || ''); };
         });
     }
-    win.OS_LINES = window.OS_LINES = { lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine };
+    function rawDialog(title, body) {
+        const card = doc.createElement('dialog');
+        card.className = 'act-branch act-raw pxb-win pxb-lobby';
+        card.setAttribute('aria-label', title);
+        card.innerHTML = `<form method="dialog">
+            <header>${win.PxBase.title(title)}<button type="button" aria-label="關閉">×</button></header>
+            ${body}</form>`;
+        card.querySelector('header button').onclick = () => card.close();
+        doc.body.append(card);
+        card.showModal();
+        win.PxBase.mountNet(card, 71);
+        return new Promise(resolve => {
+            card.onclose = () => { card.remove(); resolve(card.returnValue); };
+        });
+    }
+    async function pickSave(title, list) {
+        const value = await rawDialog(title, '<div class="act-raw-list">' + list.map((row, i) => {
+            const when = row.time ? new Date(row.time).toLocaleString('zh-TW', { hour12: false }) : '';
+            return `<button class="act-source" value="${i}"><b>${esc(row.label)}</b>
+                <small>${esc([row.origin, when].filter(Boolean).join('　'))}</small></button>`;
+        }).join('') + '</div>');
+        return value && list[Number(value)];
+    }
+    async function rawEntry() {
+        const web = win.OS_API.isStandalone();
+        const data = web ? null : await loadAll(null, true);
+        const rows = web ? win.OS_WG_SHELF.lineSaves() : data.chats.filter(c => !side(c)).map(c => ({
+            chat: c, line: lineOf(c.meta.line).id, current: c.isCur && inCard(stCtx(), c.avatar),
+            label: c.journal?.storyTitle || c.meta.title || niceName(c.name),
+            origin: c.card, time: c.start || c.last
+        }));
+        const saves = rows.filter(r => r.line === 'raw');
+        const action = await rawDialog('素顏企劃', `
+            <strong>素顏企劃是另一條線</strong>
+            <p>每個存檔都有自己的團員、課表和經營進度。</p>
+            <button class="pxb-btn is-main" value="new">開這條線</button>
+            ${saves.length ? '<button class="pxb-btn" value="switch">切到素顏企劃存檔</button>' : ''}`);
+        if (!action) return false;
+        if (action === 'switch') {
+            const row = await pickSave('切到素顏企劃存檔', saves);
+            if (!row) return false;
+            return web ? win.OS_WG_SHELF.activateStory(row) : switchChat(row.chat);
+        }
+        const mains = rows.filter(r => r.line === 'main');
+        if (!mains.length) {
+            AUI().alert('請先開一本主線存檔，再從主線分出素顏企劃。');
+            return false;
+        }
+        const parent = mains.find(r => r.current) || await pickSave('選擇要分出的主線', mains);
+        if (!parent) return false;
+        if (web) {
+            if (parent.current || await win.OS_WG_SHELF.activateStory(parent)) await win.OS_WG_SHELF.branchCurrent(parent);
+        } else if (parent.current || await switchChat(parent.chat)) {
+            await branch(null, data);
+        }
+        // 開線先播放第一章。只有明確選了既有存檔才接著打開經營畫面。
+        return false;
+    }
+    win.OS_LINES = window.OS_LINES = { rawEntry, lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine };
 
     const short = c => c.count <= SHORT_MAX;
     const side = c => !c.journal && c.meta.side;
@@ -190,19 +248,22 @@
         win.OS_SETTINGS_WINDOW?.close();
         win.PhoneSystem?.hide();
     }
-    async function play(st, c) {
+    async function switchChat(c, st) {
         const ctx = await chooseCard(c.avatar);
-        if (!ctx || S !== st) return;
+        if (!ctx || (st && S !== st)) return false;
         if (current(ctx) !== c.name) await ctx.openCharacterChat(c.name);
         const now = stCtx();
         if (!inCard(now, c.avatar) || current(now) !== c.name) throw Error('存檔沒有切換');
         await win.OS_WORLDGATE.syncLine();
-        if (S === st) leave(st);
+        return true;
     }
-    async function branch(st) {
+    async function play(st, c) {
+        if (await switchChat(c, st) && S === st) leave(st);
+    }
+    async function branch(st, data = st.data) {
         const ctx = stCtx(), from = norm(current(ctx)), avatar = currentAvatar(ctx);
-        const parent = st.data.chats.find(c => c.key === from && c.avatar === avatar);
-        if (!parent || (st.avatar && avatar !== st.avatar) || side(parent) || lineOf(parent.meta.line).id !== 'main') {
+        const parent = data.chats.find(c => c.key === from && c.avatar === avatar);
+        if (!parent || (st?.avatar && avatar !== st.avatar) || side(parent) || lineOf(parent.meta.line).id !== 'main') {
             return AUI().toast('請先打開要分出的主線存檔');
         }
         const line = await chooseLine(parent.journal?.storyTitle || parent.meta.title || parent.opening || niceName(parent.name));
@@ -211,11 +272,11 @@
         if (!greeting) return AUI().alert('世界書缺少「' + lineOf(line).name + '」的開場，請先補上。');
         const summary = await db().getTavernSummary(from);
         if (S !== st || !inCard(stCtx(), avatar) || norm(current(stCtx())) !== from) return;
-        await start(st, false, { from, line, greeting, content: summary?.content });
+        await start(st, false, { from, line, greeting, content: summary?.content }, data);
     }
-    async function start(st, asSide, fork) {
+    async function start(st, asSide, fork, data = st.data) {
         const ctx0 = stCtx();
-        const avatar = st.avatar || (!ctx0.groupId && ctx0.characters[ctx0.characterId]?.avatar);
+        const avatar = st?.avatar || (!ctx0.groupId && ctx0.characters[ctx0.characterId]?.avatar);
         if (!avatar) { AUI().toast('先選一張角色卡'); return; }
         const topic = asSide ? (await AUI().prompt('寫一句這一場的題目', '', {
             title: '開小劇場', placeholder: '這一場的題目', okText: '開始'
@@ -229,7 +290,7 @@
         // 固定命令，絕不把題目拼成酒館指令。開好之後重新取 context 再核對。
         await ctx.executeSlashCommandsWithOptions('/newchat');
         const next = stCtx(), file = current(next), key = norm(file);
-        if (!inCard(next, avatar) || !file || norm(before) === key || st.data.chats.some(c => c.key === key)) {
+        if (!inCard(next, avatar) || !file || norm(before) === key || data.chats.some(c => c.key === key)) {
             throw Error('沒有開到新的存檔');
         }
         const meta = { line: fork?.line || 'main', from: fork?.from || '' };
@@ -248,7 +309,7 @@
         if (current(stCtx()) !== file) return;
         await win.OS_WORLDGATE.syncLine();
         if (S !== st) return;
-        leave(st);
+        if (st) leave(st);
         win.AureliaControlCenter.showVnPanel('story', () => {
             if (!topic) return;
             const live = stCtx();
@@ -287,11 +348,11 @@
         }
         return map;
     }
-    async function loadAll(onStep) {
+    async function loadAll(onStep, linesOnly = false) {
         const ctx = stCtx();
         const chars = (ctx.characters || []).filter(c => c && c.avatar);
         const cur = norm(current(ctx));
-        const [imgs, jr] = await Promise.all([imageCounts(), journalIndex()]);
+        const [imgs, jr] = linesOnly ? [new Map(), new Map()] : await Promise.all([imageCounts(), journalIndex()]);
         const cards = [], exist = new Set(), shared = new Set(); let failed = 0;
         for (let i = 0; i < chars.length; i++) {
             const ch = chars[i];
@@ -342,7 +403,7 @@
         await Promise.all([...chats, ...orphans].map(async c => {
             c.meta = await metaOf(c.key);
             // 大總結先寫正文才寫日誌。舊資料或索引未寫成時仍然保護正文。
-            if (!c.journal) {
+            if (!linesOnly && !c.journal) {
                 const rec = await db().getTavernSummary(c.key);
                 if (rec) c.journal = { storyTitle: rec.title };
             }

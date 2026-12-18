@@ -1587,7 +1587,7 @@
             return;
         }
         const g = gradeOf();
-        S.result = Object.assign({ id: 'raw_' + Date.now().toString(36), at: Date.now(), audioUrl: t.audioUrl || '', suno: t.suno || '', by: t.by || '', byId: t.byId || '' }, g);
+        S.result = Object.assign({ id: S.R.assetId('raw_'), at: Date.now(), audioUrl: t.audioUrl || '', suno: t.suno || '', by: t.by || '', byId: t.byId || '' }, g);
         if (S.song) delete S.song.heard;   // 重錄＝新的一條，聽過的字不算數
         if (t.blob) try { await songPut(S.result.id, t.blob); } catch (e) { console.warn('[RAW 錄音室] 歌沒存進資料庫', e); }
         if (S.cover && S.cover.blob) await saveCover();
@@ -1603,7 +1603,7 @@
         partsOf(song);
         const meta = { tape: S.tape.k, styleNote: S.tape.custom ? S.tape.note : '', spark: S.spark.k, sparkText: S.spark.t, sparkWho: S.spark.who || '', sweet: S.sweet, fast: S.fast, singer: S.member.id, singers: S.crew.map(x => x.id), lang: song.lang || S.lang };
         if (S.spark.life && S.R.useSpark) S.R.useSpark(S.spark.k);   // 寫成歌的碎片收起來，下次不再抽到
-        const p = S.R.demoAdd({ id: 'raw_' + Date.now().toString(36), title: song.title || '首張 Demo', song: JSON.parse(JSON.stringify(song)), meta, gen: 'run', err: '' });
+        const p = S.R.demoAdd({ id: S.R.assetId('raw_'), title: song.title || '首張 Demo', song: JSON.parse(JSON.stringify(song)), meta, gen: 'run', err: '' });
         S.songs = null;
         genStart(p);
         drawer(`送進去了。課表排「錄 Demo」，錄 ${p.needDays} 天就好。歌我先在這邊做著。`);
