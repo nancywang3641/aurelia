@@ -1499,10 +1499,15 @@
             el.style.visibility = 'hidden'; pv.hid.push(el);
         });
     }
+    // 取消下一格不會中止正在等衣櫥或畫布的這一格。切場會沿用 S、換掉 S.player。
+    function _presetCurrent(pv, S) {
+        return pv.alive && !pv.leaving && _ctx?.preset === pv && S.scene === 'room' && pv.cv.isConnected;
+    }
     async function _presetDraw(pv, S) {
         const E = win.LobbyEmber || window.LobbyEmber;
         if (pv.c && E && E.runtime) {   // 衣櫥的共用面板沒人畫時會睡：睡著時畫人會丟錯，先叫醒（同 os_raw_rooms.js）
             const rt = await E.runtime().catch(() => null);
+            if (!_presetCurrent(pv, S)) return;
             if (rt && rt.asleep && rt.wake) { await rt.wake().catch(() => {}); return; }
         }
         _presetHide(pv, S);
@@ -1510,6 +1515,7 @@
         if (fr.changed) pv.scn.update(fr.changed);
         pv.fr = fr;
         await pv.scn.paint(pv.g, pv.scn.frame(fr.dyn, fr.people));
+        if (!_presetCurrent(pv, S)) return;
         if (pv.beacon) {   // 加蓋樓層的柱子（舞台座標 → 這張 canvas 的座標）
             const k = pv.cv.width / (pv.vb[2] * pv.s), r = pv.beacon.rect;
             pv.g.drawImage(pv.beacon.img, (r.x - pv.ox) * k, (r.y - pv.oy) * k, r.w * k, r.h * k);
@@ -1518,7 +1524,7 @@
         const who = fr.people && fr.people[0], P0 = S.player;
         if (who && P0 && pv.c && isFinite(who.x) && isFinite(who.z)) {
             const q = pv.P(who.x, who.z);
-            if (!pv.leaving) { P0.x = q[0]; P0.y = q[1]; P0.dest = null; }
+            P0.x = q[0]; P0.y = q[1]; P0.dest = null;
         }
         // 搖桿（手機）、方向鍵：舞台那邊推的是藏著的主角，這裡改成叫房間裡的人往那個方向走一小段（每 0.25 秒換一次目標）；坐著＝先站起來
         const player=H.state.people[0];
@@ -1526,7 +1532,7 @@
             const tap=pv.entryTap; pv.entryTap=null;
             _presetGo(pv,player,tap.hit,tap.q);
         }
-        if (pv.c && !pv.leaving && !pv.departing && !player.threshold && who && !pv.standing) {
+        if (pv.c && !pv.departing && !player.threshold && who && !pv.standing) {
             const K = S.keys || {}, p = H.state.people[0];
             let jx = 0, jy = 0;
             if (K['arrowleft'] || K['a']) jx -= 1; if (K['arrowright'] || K['d']) jx += 1;
