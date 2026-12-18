@@ -213,13 +213,14 @@
             return url;
         },
 
-        // [Bg|季节|时间状态_设施名|描述...] → 生圖提示詞 = 第二格(设施名,底線換空格) + 第三格(描述)。
-        // 第二格身兼兩用：既當快取ID/場景標籤、也進提示詞（補上第三格沒有的具體设施名）。
-        // 舊的單格 [Bg|描述] 維持只用該格。live 與 prewarm 共用此函式，確保提示詞一致、快取不錯位。
+        // [Bg|季节|时间状态_设施名|描述...] → 生圖提示詞只用第三格(描述)。
+        //   第二格只當快取ID和畫面上的場景標籤，不進提示詞：標籤常帶「四人男生宿舍」這種住的人，
+        //   送去生圖會畫出人物，而背景要的是無人場景（描述那格本來就有設施類型和核心物件）。
+        //   沒有第三格才退回用標籤，免得整格沒背景。舊的單格 [Bg|描述] 維持只用該格。live 與 prewarm 共用此函式。
         _bgGenPrompt: function(parts) {
-            const label = (parts.length >= 3 && parts[1]) ? String(parts[1]).replace(/_/g, ' ') : '';
-            const desc  = parts[2] || (parts.length === 1 ? parts[0] : '');
-            return [label, desc].filter(Boolean).join(', ') || null;
+            const label = (parts.length >= 2 && parts[1]) ? String(parts[1]).replace(/_/g, ' ') : '';
+            const desc  = String(parts[2] || (parts.length === 1 ? parts[0] : '')).trim();
+            return desc || label || null;
         },
 
         // [Item|✒️名稱|描述|外觀] → 生圖提示詞 = 外觀（劇情 AI 用英文寫的物件長相）；舊章沒這格就只用名稱。名稱仍兼任快取ID。
@@ -437,7 +438,7 @@
                 if (!line.startsWith('[Bg|')) continue;
                 const parts = line.slice(4, -1).split('|');
                 const cacheId = parts[1];
-                const prompt  = this._bgGenPrompt(parts);   // 與 live 同一組合：第二格 + 第三格
+                const prompt  = this._bgGenPrompt(parts);   // 與 live 同一組合：只用第三格
                 if (!cacheId || !prompt || seen.has(cacheId)) continue;
                 seen.add(cacheId);
                 tasks.push({ cacheId, prompt });
