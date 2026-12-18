@@ -23,7 +23,7 @@
         { id: 'garden', place: 'garden', name: 'LUNA 苗圃', icon: 'fa-seedling', card: 'linear-gradient(110deg,#2f4a2cf0 25%,#4f7a3a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/farm/farm_base_v2_svg.svg) center / cover no-repeat' },
         { id: 'sn32', place: 'sn32', name: 'SN 32 樓', icon: 'fa-building', card: 'linear-gradient(110deg,#263a5cf0 25%,#3d5c8a5c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_sn32_v1.jpg) center / cover no-repeat' },
         { id: 'estate', name: '房產', icon: 'fa-house-user', card: 'linear-gradient(110deg,#5a3f2cf0 25%,#8a62405c)', bg: 'url(https://raw.githubusercontent.com/nancywang3641/sound-files/main/lobby_pv_bg_myhome_v1.jpg) center / cover no-repeat', ready: () => !!win.OS_LANDLORD_BOOK?.open && win.OS_LANDLORD_ROOM?.homeBuilt?.() !== false, open: () => (win.OS_LANDLORD_ROOM?.goEstate ? win.OS_LANDLORD_ROOM.goEstate() : win.OS_LANDLORD_BOOK.open()) },   // 蓋了公寓＝傳到 1 樓順手開手帳（os_landlord_room.js 的 goEstate）
-        { id: 'jobs', name: '求職', icon: 'fa-briefcase' },
+        { id: 'jobs', name: 'ID', icon: 'fa-id-card' },
     ];
     const in404 = () => !!win.VoidTerminal?.get404State?.().active;
     // 地點＝lobby_places.js 的地點清單（有場景能走進去的、或 chip 那種直接開面板的）；404 也是其中一個
@@ -179,7 +179,7 @@
     }
 
     function jobsPage(button, head, x, ttl) {
-        const sheet = rightSheet(button, head, x, 'lw-jobs', 'Careers', '求職', `
+        const sheet = rightSheet(button, head, x, 'lw-jobs', 'Identity', 'ID', `
             <div class="lw-certificate">
                 <article class="lw-id" aria-label="城市身分證">
                     <div class="lw-document">
@@ -200,7 +200,7 @@
                     </footer>
                 </article>
                 <button type="button" class="lw-books" hidden>${fa('fa-book')}這段故事掛的世界書${fa('fa-chevron-right')}</button>
-                <div class="lw-board"><b>招聘板</b><span></span><small>2 份職缺</small></div>
+                <div class="lw-board"><b>招聘板</b><span></span><small></small></div>
                 <div class="lw-openings" aria-label="招聘單">
                     <article class="lw-opening">
                         <div class="lw-badge-icon">${fa('fa-star')}</div>
@@ -218,7 +218,9 @@
         const root = sheet.pageEl, q = sel => root.querySelector(sel);
         const doc = root.ownerDocument, host = q('.lw-persona'), id = q('.lw-certificate');
         const P = win.OS_PERSONA;
-        const apply = [...root.querySelectorAll('.lw-apply')];
+        const openings = q('.lw-openings'), summary = q('.lw-board small');
+        const apply = [...openings.querySelectorAll('.lw-apply')];
+        const canApply = () => win.AURELIA_WORLDGATE?.status?.()?.ours === true;
         const [waves, seal] = root.querySelectorAll('.lw-print svg');
         for (let i = 0; i < 25; i++) {
             const wave = doc.createElementNS(waves.namespaceURI, 'path');
@@ -319,6 +321,13 @@
         async function jobs() {
             const ticket = ++check;
             for (const b of apply) b.disabled = true;
+            if (!canApply()) {
+                openings.remove();
+                summary.innerHTML = fa('fa-lock') + ' 本角色卡未開放應徵';
+                return refreshDaily();
+            }
+            if (!openings.parentNode) id.append(openings);
+            summary.textContent = apply.length + ' 份職缺';
             const line = await refreshDaily();
             if (ticket !== check) return;
             for (const b of apply) {
@@ -336,7 +345,7 @@
             tab = next;
             id.hidden = !!tab;
             host.hidden = !tab;
-            const title = tab === 'wb' ? ['世界書', 'Worldbooks'] : tab ? ['關於我', 'Persona'] : ['求職', 'Careers'];
+            const title = tab === 'wb' ? ['世界書', 'Worldbooks'] : tab ? ['關於我', 'Persona'] : ['ID', 'Identity'];
             const header = q('.lw-hd'), controls = q('.lw-hbs');
             header.innerHTML = ttl(...title);
             header.append(controls);
@@ -359,7 +368,7 @@
             for (const a of apply) a.disabled = true;
             try {
                 const line = await currentLine();
-                if (!line || line === b.dataset.job) return;
+                if (!line || line === b.dataset.job || !canApply()) return;
                 if (b.dataset.job === 'raw') await win.OS_LINES.rawEntry('raw');
                 else await win.OS_LINES.invEntry();
             } finally {
@@ -646,6 +655,14 @@
     async function currentLine() {
         try { return await win.OS_LINES?.current?.(); } catch { return null; }
     }
+    function refreshIdLabel() {
+        const card = wrist.querySelector('.lw-daily [data-k="jobs"]');
+        if (!card) return;
+        const name = win.OS_PERSONA.getCurrent().name;
+        card.querySelector('.lw-id-name').textContent = name;
+        card.title = name + ' · ID';
+        card.setAttribute('aria-label', card.title);
+    }
     function dailyCard(i) {
         const b = btn('lw-act', fa(i.icon) + '<span>' + esc(i.name) + '</span>', i.name, () => go(itemOpen(i)));
         b.dataset.k = i.id; b.style.setProperty('--card', i.card); if (i.bg) b.style.setProperty('--pic', i.bg);   // 卡片底是那個地方的圖＋一層色（照 Arc 小樣；素顏企劃＝選團那頁的剪影疊舞台）
@@ -711,13 +728,14 @@
         const items = ITEMS.filter(i => i.id !== 'raw' && pick.includes(i.id) && itemReady(i));
         items.forEach(i => {
             if (i.id === 'jobs') {
-                const b = btn('lw-act', fa(i.icon) + '<span>求職</span>' + fa('fa-chevron-right'), i.name, () => {
+                const b = btn('lw-act', fa(i.icon) + '<span class="lw-id-label"><span class="lw-id-name"></span> · ID</span>' + fa('fa-chevron-right'), i.name, () => {
                     if (!careers) careers = jobsPage(b, head, x, ttl);
                     careers.toggle();
                 });
                 b.dataset.k = i.id;
                 b.setAttribute('aria-pressed', 'false');
                 daily.appendChild(b);
+                refreshIdLabel();
                 return;
             }
             daily.appendChild(dailyCard(i));
@@ -1119,6 +1137,7 @@
             wrist.className = 'lw-wrist';
             left.appendChild(wrist);
             left.addEventListener('pointerdown', onOutside);
+            win.addEventListener('aurelia-persona-change', refreshIdLabel);
         }
         left.classList.add('lw-on');
         opened = false; page = 1;
@@ -1126,6 +1145,7 @@
         dockWatch();
     }
     function unmount() {
+        win.removeEventListener('aurelia-persona-change', refreshIdLabel);
         cancelAnimationFrame(raf); prog = 0; geo = null;
         stopTurn();
         activeSheet?.leave?.();
