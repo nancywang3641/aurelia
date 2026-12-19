@@ -69,6 +69,16 @@
     ];
     function story(c, v) {
         const u = userOf(c), all = allOf(c), mc = mcName();
+        // 開場裡的章號是本章規格，不能當成已完成章節再加一。
+        const opening = c?.lineDirective;
+        if (opening) {
+            const title = g1(opening, /\[Story\|([^\]]+)\]/) || '測試開場';
+            const chapter = g1(opening, /\[Chapter\|1\|([^\]]+)\]/) || '開場';
+            const tags = opening.match(/^\[(?:World|Bg|Avatar)\|[^\]\n]+\]/gm) || [];
+            return ['<content>', '<ChapterCard>', '[Story|' + title + ']', '[Chapter|1|' + chapter + ']',
+                '[Preface|（測試回覆）故事從這裡開始。]', ...tags, '</ChapterCard>',
+                '[Nar|' + at(NAR, v)[0] + ']', '</content>', '', branches(v)].join('\n');
+        }
         // 續寫截斷那一通：只要接下去的部分，最後補上 </content>（vn_generator 的 stitchContinuation 會把它接回半截正文）
         if (/【被截斷的正文尾段】/.test(u.slice(-2600))) {
             const cast = castOr(u.slice(-2000), mc, 2);

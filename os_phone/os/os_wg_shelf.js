@@ -162,7 +162,11 @@
         localStorage.removeItem('vn_pending_first_mes');
         await G('VN_FREE_MODE')?.applyForCurrent?.(true);
         if (b) C.close();
-        await G('VN_PLAYER').runCardDive({ worldId: w.id, lineStoryId, greeting, title });
+        await _openLine(w, lineStoryId, greeting, title);
+    }
+
+    function _openLine(w, lineStoryId, greeting, title) {
+        return G('VN_PLAYER').runCardDive({ worldId: w.id, lineStoryId, greeting, title, autoPackId: w.autoPackId });
     }
 
     async function _renderToc(w, b) {
@@ -239,6 +243,15 @@
             let chs = [];
             try { chs = ((await G('OS_DB')?.getAllVnChapters?.()) || []).filter(c => c.storyId === r.sid); } catch (e) {}
             chs.sort((a, c) => (a.createdAt || 0) - (c.createdAt || 0));
+            // 失敗後從書架回來，讀回同一條線的指令，不另建篇章。
+            if (!chs.length && r.line.id !== 'main') {
+                const greeting = await G('OS_WORLDGATE').lineOpening(r.line.id);
+                if (!greeting) return A().alert('找不到這條線的開場指令。');
+                if (!await A().confirm('存檔已建立，開場還沒寫好。', { okText: '重寫開場' })) return;
+                if (G('VN_Core')._currentStoryId !== r.sid) return;
+                C.close();
+                return _openLine(w, r.sid, greeting, r.line.name);
+            }
             // 空篇章（踏進去沒生成成功）→ 只切過去，玩家從主鈕重來
             if (!chs.length) { _renderToc(w, b); C.toast('已切到「' + r.title + '」，這條還沒有章節'); return; }
             C.close();

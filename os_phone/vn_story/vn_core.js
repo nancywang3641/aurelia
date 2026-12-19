@@ -1013,11 +1013,6 @@
             }
 
             this._hoistSceneDirectivesFromDynBlocks();  // 卡片區塊內的 [BGM]/[Bg] 提副本到區塊前，讓引擎照常播
-            // 開線原文只需解析和顯示，跳過附圖、語音預熱和舞台模型排程。
-            if (opts?.lineOpening) {
-                this._startImgGate = false;
-                return;
-            }
             // 副模型場景插圖：把「最新這輪」剛排隊的 scenes splice 進剛載入的劇本（在預熱前，讓它也被預熱）。
             //   ★不靠 ID 撈 _pending(窗口號每輪都撞 key→回放舊章節會誤撈最新圖)，改用 _latest(最新這輪、用完即清)。
             //   回放舊章節時 _latest 是 null → 不會誤插；舊章節的圖由 vn_panels 的 applyChapterScenes(存檔 scenes) 負責。
@@ -5430,7 +5425,8 @@
             }
 
             function _onGenEnded(messageId) {
-                if (window.__AURELIA_SUMMARIZING) return;
+                // quiet 的 END 早於第 0 則寫回，開場由呼叫端驗收後開播。
+                if (window.__AURELIA_SUMMARIZING || win.OS_LINES?.pendingOpening?.()) return;
                 _cancelEnd();
                 // 副請求也可能送 END。等宿主寫定這一樓，再對照當下的串流狀態。
                 _endTimer = setTimeout(() => {
@@ -5467,7 +5463,7 @@
             }
             if (window.tavern_events.GENERATION_STARTED) {
                 window.eventOn(window.tavern_events.GENERATION_STARTED, (type, opts, dryRun) => {
-                    if (dryRun || window.__AURELIA_SUMMARIZING) return;
+                    if (dryRun || window.__AURELIA_SUMMARIZING || win.OS_LINES?.pendingOpening?.()) return;
                     _cancelEnd();
                     _clearSafety();
                     if (!_vnVisibleNow()) return;

@@ -97,7 +97,7 @@
         const toRe = (re) => (re instanceof RegExp ? re : new RegExp(re));
         const grab = (re) => { try { const m = toRe(re).exec(prompt); return m ? (m[1] != null ? m[1] : m[0]) : ''; } catch (e) { return ''; } };
         const grabAll = (re) => { try { const r = toRe(re), g = new RegExp(r.source, r.flags.includes('g') ? r.flags : r.flags + 'g'); return Array.from(prompt.matchAll(g)).map(m => (m[1] != null ? m[1] : m[0])); } catch (e) { return []; } };
-        return { prompt, system, user, task: info.task || '', label: info.label || '', members: _members(), team: _teamName(), dice, grab, grabAll };
+        return { prompt, system, user, lineDirective: info.lineDirective, task: info.task || '', label: info.label || '', members: _members(), team: _teamName(), dice, grab, grabAll };
     }
     function _fill(s, ctx) {
         return String(s).replace(/\{\{\s*(骰|抓|團員|團名)\s*(\d*)\s*:?([\s\S]*?)\}\}/g, (all, kind, n, arg) => {

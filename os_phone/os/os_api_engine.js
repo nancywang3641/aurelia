@@ -1534,7 +1534,7 @@
             try {
                 const _MK = win.OS_MOCK;
                 if (_MK && _MK.on() && !(options && options._probe)) {   // 接口體檢那幾通照真的叫
-                    const _mr = await _MK.ask({ task: (options && options.task) || '', label: (options && options.label) || (config && config.route) || '', messages });
+                    const _mr = await _MK.ask({ lineDirective: options?.lineDirective, task: (options && options.task) || '', label: (options && options.label) || (config && config.route) || '', messages });
                     if (_mr && _mr.mode === 'fake') {
                         const _out = cleanRawOutput(String(_mr.text || ''), _keepFences);
                         if (onChunk) { try { onChunk(_out); } catch (e) {} }
@@ -2731,7 +2731,8 @@
                 cotPrompt = _wxResolveMacros(cotPrompt, _charName, userName);
             }
 
-            let scanText = userMessage || '';
+            // 開場指令參與世界書關鍵字比對，不佔玩家發言或歷史。
+            let scanText = opts?.lineDirective || userMessage || '';
 
             if (_isWxRoute && win.wxApp?.GLOBAL_ACTIVE_ID && win.WX_DB?.getApiChat) {
                 try {
@@ -3119,6 +3120,7 @@
                     const _B = win.AURELIA_BLOCK;
                     _vn.push({ role: 'system', content: _B ? _B.wrap('aurelia_phone_now', _phoneNow.text) : _phoneNow.text });
                 }
+                if (opts?.lineDirective) _vn.push({ role: 'system', content: opts.lineDirective });
                 if (userMessage) {
                     const _cotReminder = `\n\n[SYS]\n上面是新收到的訊息。回覆前先在 <thinking> 裡想清楚，想完再寫正文。`;
                     _vn.push({ role: 'user', content: _plain ? userMessage : (userMessage + _cotReminder) });

@@ -72,6 +72,11 @@
         { id: 'inv', name: '警探', tag: '線:警探' }
     ];
     const lineOf = id => lines.find(l => l.id === id) || lines[0];
+    const pendingText = '這份存檔尚未寫好開場，請從存檔庫重新開啟。';
+    const pendingOpening = () => {
+        const chat = stCtx()?.chat;
+        return chat?.length === 1 && chat[0].is_system && chat[0].mes === pendingText;
+    };
     async function currentLine() {
         if (win.OS_API?.isStandalone?.()) {
             const id = win.VN_Core?._currentStoryId || localStorage.getItem('vn_current_story_id');
@@ -184,7 +189,7 @@
         // 開線先播放第一章。只有明確選了既有存檔才接著打開經營畫面。
         return false;
     }
-    win.OS_LINES = window.OS_LINES = { rawEntry, invEntry, lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine };
+    win.OS_LINES = window.OS_LINES = { rawEntry, invEntry, lines, lineOf, current: currentLine, match: matchLine, choose: chooseLine, pendingOpening };
 
     const short = c => c.count <= SHORT_MAX;
     const side = c => !c.journal && c.meta.side;
@@ -259,6 +264,19 @@
         const now = stCtx();
         if (!inCard(now, c.avatar) || current(now) !== c.name) throw Error('存檔沒有切換');
         await win.OS_WORLDGATE.syncLine();
+        if (pendingOpening()) {
+            const line = c.meta.line;
+            const greeting = await win.OS_WORLDGATE.lineOpening(line);
+            if (!greeting) {
+                await AUI().alert('找不到這條線的開場指令。');
+                return false;
+            }
+            if (await AUI().confirm('存檔已建立，開場還沒寫好。', { okText: '重寫開場' })) {
+                if (st) leave(st);
+                await writeOpening(c.avatar, c.name, line, greeting);
+            }
+            return false;
+        }
         return true;
     }
     async function play(st, c) {
@@ -278,6 +296,52 @@
         if (S !== st || !inCard(stCtx(), avatar) || norm(current(stCtx())) !== from) return;
         await start(st, false, { from, line, greeting, content: summary?.content }, data);
     }
+    // 酒館用同一份預設組 quiet 的 system 指令。假回覆只取試組的封包，不進實際送出。
+    async function tavernOpening(ctx, directive) {
+        if (win.OS_MOCK?.on()) {
+            let messages;
+            const event = ctx.eventTypes.GENERATE_AFTER_DATA;
+            const capture = (data, dry) => {
+                if (!dry) return;
+                const prompt = data.prompt ?? data.input;
+                if (prompt) messages = Array.isArray(prompt) ? prompt : [{ role: 'system', content: prompt }];
+            };
+            ctx.eventSource.on(event, capture);
+            try {
+                await ctx.generate('quiet', { quiet_prompt: directive, quietToLoud: true, force_name2: true }, true);
+            } finally {
+                ctx.eventSource.removeListener(event, capture);
+            }
+            if (!messages) throw Error('酒館沒有組出開場指令');
+            const reply = await win.OS_MOCK.ask({ task: 'story', label: '線開場', lineDirective: directive, messages });
+            if (reply.mode === 'fake') return reply.text;
+            if (reply.mode !== 'real') throw Error('這次沒有生成開場');
+        }
+        return ctx.generateQuietPrompt({ quietPrompt: directive, quietToLoud: true });
+    }
+
+    async function writeOpening(avatar, file, line, directive) {
+        const active = () => inCard(stCtx(), avatar) && current(stCtx()) === file;
+        if (!active() || !pendingOpening()) return;
+        const retry = () => writeOpening(avatar, file, line, directive);
+        const ui = win.VN_Generator.lineLoading(lineOf(line).name, retry);
+        let text;
+        try {
+            text = await tavernOpening(stCtx(), directive);
+            if (!active() || !pendingOpening()) return ui.done();
+            const bad = win.VN_Generator.checkReply(text);
+            if (bad.bad) throw Error(bad.kind === 'trunc' ? '只收到部分正文。' : bad.reason);
+            await win.TavernHelper.setChatMessages([{ message_id: 0, role: 'assistant', message: text, is_hidden: false }]);
+        } catch (e) {
+            if (!active()) return ui.done();
+            return ui.fail(e.message);
+        }
+        ui.done();
+        if (!active()) return;
+        win.VN_Core._lastRawText = text;
+        win.VN_Core._startWithLoader(text, 0);
+    }
+
     async function start(st, asSide, fork, data = st.data) {
         const ctx0 = stCtx();
         const avatar = st?.avatar || (!ctx0.groupId && ctx0.characters[ctx0.characterId]?.avatar);
@@ -302,8 +366,9 @@
         await saveMeta(key, meta);
         if (fork) {
             const live = stCtx(), th = win.TavernHelper;
-            if (!inCard(live, avatar) || current(live) !== file || live.chat.length > 1) throw Error('無法寫入開場');
-            const opening = { role: 'assistant', message: fork.greeting, is_hidden: false };
+            if (!inCard(live, avatar) || current(live) !== file || live.chat.length > 1 || live.chat[0]?.is_user) throw Error('無法寫入開場');
+            // 隱藏第 0 則會從酒館的生成歷史排除，失敗後仍可由同一則定位重寫。
+            const opening = { role: 'assistant', message: pendingText, is_hidden: true };
             if (live.chat.length) await th.setChatMessages([{ message_id: 0, ...opening }]);
             else await th.createChatMessages([opening]);
             if (fork.content?.trim()) await db().saveTavernSummary(key, {
@@ -314,6 +379,7 @@
         await win.OS_WORLDGATE.syncLine();
         if (S !== st) return;
         if (st) leave(st);
+        if (fork) return writeOpening(avatar, file, fork.line, fork.greeting);
         win.AureliaControlCenter.showVnPanel('story', () => {
             if (!topic) return;
             const live = stCtx();

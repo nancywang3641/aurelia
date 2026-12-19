@@ -42,7 +42,14 @@
 
     //  生成中的遮罩。以前它掛在生成面板內部 —— 面板不在，就完全沒有進度可看；
     //  現在掛在 VN 頁本身，跟你從哪個入口進來無關。
-    function _diveLoading(w, greeting, userReply) {
+    function lineLoading(title, retry) {
+        win._pendingAutoScript = null;
+        win.AureliaControlCenter.switchPage('nav-story');
+        win.AureliaControlCenter.showVnPanel();
+        return _diveLoading({ title }, '', '', retry);
+    }
+
+    function _diveLoading(w, greeting, userReply, retry) {
         // 🚨 #page-game 在模板裡預設 class="page hidden"，沒 switchPage 就是隱藏的。
         //    遮罩掛進一個隱藏的頁＝什麼都看不到，畫面就是一片黑（實際看到的就是「黑屏沒 loading」）。
         //    先揭開這一頁，等一下生成完成的 switchPage 只是重複做一次，無害。
@@ -74,11 +81,17 @@
                 const st = box.querySelector('.vdl-status');
                 // 狀態字有的帶排版標籤（「尚未設定 API」那句有圖示與粗體），拿掉再顯示，不然標籤原樣印出來
                 const _msg = String(msg || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-                if (st) st.innerHTML = '<span class="vdl-err">' + _esc((_msg || '生成失敗，請重試').replace(/^❌\s*/, '')) + '</span>';
+                if (st) st.innerHTML = '<span class="vdl-err">' + (retry ? '存檔已建立，開場還沒寫好。<br>' : '') + _esc((_msg || '生成失敗，請重試').replace(/^❌\s*/, '')) + '</span>';
                 if (!box.querySelector('.vdl-close')) {
+                    if (retry) {
+                        const rewrite = document.createElement('button');
+                        rewrite.type = 'button'; rewrite.className = 'vdl-close'; rewrite.textContent = '重寫開場';
+                        rewrite.onclick = () => { box.remove(); retry(); };
+                        box.appendChild(rewrite);
+                    }
                     const b = document.createElement('button');
                     b.type = 'button'; b.className = 'vdl-close'; b.textContent = '關閉';
-                    b.onclick = function () { box.remove(); };
+                    b.onclick = function () { box.remove(); if (retry) win.AureliaControlCenter.hideVnPanel(); };
                     box.appendChild(b);
                 }
             },
@@ -87,23 +100,12 @@
     }
 
     //  角色卡 Dive 的唯一入口：書架點下去就走這裡，不必再叫出任何面板。
-    // 世界書已提供完整首章。靜默存檔避免觸發章節抽取，沿用原文開播。
-    async function _playLineOpening({ lineStoryId, title, greeting }) {
-        await win.OS_DB.saveVnChapter({
-            storyId: lineStoryId, storyTitle: title, title, content: greeting, request: ''
-        }, { silent: true });
-        if (win.VN_Core._currentStoryId !== lineStoryId) return;
-        win.AureliaControlCenter.switchPage('nav-story');
-        win.AureliaControlCenter.showVnPanel();
-        win.VN_PLAYER.switchPage('page-game');
-        win.VN_Core._lastRawText = greeting;
-        win.VN_Core._startWithLoader(greeting, null, { replay: true, lineOpening: true });
-    }
-
     function runCardDive(p) {
         p = p || {};
-        if (p.lineStoryId) return _playLineOpening(p);
-        const w = (window.AURELIA_CUSTOM_WORLDS || []).find(x => x && x.id === p.worldId);
+        const line = p.lineStoryId;
+        if (line && line !== win.VN_Core._currentStoryId) return false;
+        // 內建藏書不在自訂角色卡清單，分線要沿用來源書和已建立的存檔。
+        const w = (window.AURELIA_CUSTOM_WORLDS || []).find(x => x && x.id === p.worldId) || (line && { id: p.worldId, autoPackId: p.autoPackId });
         if (!w) { console.warn('[VN] 找不到這張角色卡：', p.worldId); return false; }
         const greeting = p.greeting || '', userReply = p.userReply || '';
         win.AUI.lsSet('vn_current_world_id', w.id, '目前在讀哪一本');
@@ -111,8 +113,8 @@
         if (w.autoPackId && win.OS_AVS && win.OS_AVS.activateTemplateForPack) {
             try { win.OS_AVS.activateTemplateForPack(w.autoPackId); } catch (e) {}
         }
-        const built = _buildCardPrompt(w, greeting, userReply);
-        const ui = _diveLoading(w, greeting, userReply);
+        const built = line ? { title: p.title, request: '' } : _buildCardPrompt(w, greeting, userReply);
+        const ui = line ? lineLoading(p.title, () => runCardDive(p)) : _diveLoading(w, greeting, userReply);
         let failed = false;
         // 遮罩收不收，兩道保險：
         //   ① onDone（generateStory 內部把「生成中」放掉時觸發）
@@ -120,6 +122,8 @@
         generateStory({
             title: built.title,
             request: built.request,
+            lineStoryId: line,
+            lineDirective: line ? greeting : '',
             targetPackId: w.autoPackId || null,
             onStatus: function (text, cls) { if (cls === 'err') { failed = true; ui.fail(text); } },
             onDone: function () { if (!failed) ui.done(); },
@@ -235,7 +239,7 @@
         }
 
         const config = (win.OS_SETTINGS?.getConfig?.()) || {};
-        if (!config.url && !config.useSystemApi) {
+        if (!config.url && !config.useSystemApi && !(options.lineStoryId && win.OS_MOCK?.on())) {
             statusEl.innerHTML = '<i class="fa-solid fa-circle-xmark"></i> 尚未設定 API。請先到 <b>設置 → AI 模型 → 主模型</b> 填入 API URL 與 Key。';
             statusEl.className = 'err';
             return;
@@ -245,11 +249,12 @@
         statusEl.innerHTML = '<span class="gen-spinner"></span>AI 生成中，請稍候...';
         statusEl.className = '';
 
+        const stale = () => options.lineStoryId && options.lineStoryId !== window.VN_Core._currentStoryId;
         let _prevStoryId    = window.VN_Core._currentStoryId;
         let _prevStoryTitle = window.VN_Core._currentStoryTitle;
 
         try {
-            const userMsg = request || '請根據現有世界觀與角色設定，自由創作一段沉浸式互動劇情。';
+            const userMsg = options.lineStoryId ? '' : request || '請根據現有世界觀與角色設定，自由創作一段沉浸式互動劇情。';
             if (win.OS_THINK) win.OS_THINK.setContext({ panel: 'VN 劇情生成', userInput: userMsg });
 
             // ⛔ 不再寫 '__new_story__' 這個哨兵：故事線的 id 已經在書架踏入的那一刻生好了
@@ -260,7 +265,11 @@
                 window.VN_Core.newStoryId(presetTitle || '未命名故事', '');
             }
 
-            const messages = await win.OS_API.buildContext(userMsg, 'vn_story', { phone: options._continueFrom ? 'skip' : (options._phoneRedo ? 'redo' : '') });
+            const messages = await win.OS_API.buildContext(userMsg, 'vn_story', {
+                lineDirective: options.lineDirective,
+                phone: options._continueFrom ? 'skip' : (options._phoneRedo ? 'redo' : '')
+            });
+            if (stale()) return;
 
             await new Promise((resolve, reject) => {
                 win.OS_API.chat(
@@ -268,14 +277,15 @@
                     config,
                     null,
                     async (fullText) => {
+                        if (stale()) return resolve();
                         // 續寫回來的片段先接回半截正文，再一起驗貨（驗的是接完的完整章節，不是那個片段）
                         if (options._continueFrom) fullText = _stitchContinuation(options._continueFrom, fullText);
                         // ⚠️ 先驗貨再落地：壞的一律不存章節（存了就會連帶餵 AVS／記憶／插圖，還要回頭刪）
                         const _bad = _badReply(fullText);
                         if (_bad.bad) {
                             console.warn('[VN_Gen] ⚠️ 這輪回覆有問題（' + _bad.kind + '）：' + _bad.reason);
-                            _showBadReplyBanner(_bad, fullText, options);
-                            statusEl.textContent = _bad.reason;
+                            if (!options.lineStoryId) _showBadReplyBanner(_bad, fullText, options);
+                            statusEl.textContent = options.lineStoryId && _bad.kind === 'trunc' ? '只收到部分正文。' : _bad.reason;
                             statusEl.className = 'err';
                             submitBtn.disabled = false;
                             try { window.VN_Core._hideWriterCurtain(); } catch (e) {}
@@ -319,14 +329,17 @@
                                 avsStateBefore
                             });
                         } catch(e) {
+                            if (options.lineStoryId) return reject(e);
                             console.warn('[VN_Gen] 存檔失敗（不影響播放）:', e);
                         }
+                        if (stale()) return resolve();
                         try { await win.OS_PHONE_EVENTS?.commit?.(); } catch (e) {}   // 章節回來了：手機上剛發生的那批記成送過
 
                         // 生成面板拆掉後遺留的兩行呼叫(_saveGenPreset / closeGeneratePanel)已移除：
                         // 定義早就沒了，走到就 ReferenceError 把後面的開播整條打斷。
                         // 具名收藏由書架自己存；生成遮罩由 onDone → ui.done() 收。
 
+                        if (stale()) return resolve();
                         window.VN_Core._lastRawText = fullText;
                         if (window.VN_PLAYER?.switchPage) window.VN_PLAYER.switchPage('page-game');
                         try { window.VN_Core.earlybirdFromText(fullText); } catch (e) {}  // 頭像早鳥：先開生
@@ -339,16 +352,17 @@
                         resolve();
                     },
                     (err) => reject(err),
-                    { task: 'story', disableTyping: true }
+                    { task: 'story', lineDirective: options.lineDirective, disableTyping: true }
                 );
             });
 
         } catch (err) {
+            if (stale()) return;
             console.error('[VN_Gen] 生成失敗:', err);
             statusEl.textContent = `生成失敗：${err.message || '未知錯誤'}`;
             statusEl.className = 'err';
             submitBtn.disabled = false;
-            window.VN_Core._setStoryId(_prevStoryId, _prevStoryTitle);
+            if (!options.lineStoryId) window.VN_Core._setStoryId(_prevStoryId, _prevStoryTitle);
         }
     }
 
@@ -402,6 +416,7 @@
     //  壞回覆的判定/橫幅/接合只能有一份，各寫各的＝哪條路沒裝橫幅只會靜靜把半截正文存成章節。
     window.VN_Generator = {
         generateStory, runCardDive, runFreeDive,
+        lineLoading,
         checkReply: _badReply,
         showBadBanner,
         stitchContinuation: _stitchContinuation,
