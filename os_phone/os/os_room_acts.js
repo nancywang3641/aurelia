@@ -496,6 +496,7 @@
       st.people.forEach(p => { if (p.act && p.act.kind === 'lie' && chars[p.who]) (liesByBed[p.act.fid] = liesByBed[p.act.fid] || []).push(p); });
       for (const it of st.items) {
         const o = Object.assign({}, it.opt), ap = acting[it.id];
+        if (it.type === 'bigBookcase' && st.people.some(q => q.walk?.then?.kind === 'read' && q.walk.then.seat && q.walk.then.fid === it.id)) o.taken = true;
         if (it.type==='singleBed' || it.type==='doubleBed') {
           const a=ap && ap.act;
           if (a && (a.kind==='alarmOff' || a.kind==='snooze')) {
@@ -536,7 +537,7 @@
           if (ap.act.kind === 'dry' || ap.act.kind === 'dryHair') Object.assign(o, RF.actionTowel(AIDS[ap.act.kind], at));
           if (ap.act.kind === 'shoes') Object.assign(o, RF.actionShoeCab('changeShoes', at, ap.act.dir, shoeCols(c)));
           if (ap.act.kind === 'lamp') Object.assign(o, RF.actionLamp('toggleLamp', at, ap.act.dir));
-          if (ap.act.kind === 'read') Object.assign(o, RF.actionBookcase('readBook', at));
+          if (ap.act.kind === 'read') Object.assign(o, RF.actionBookcase('readBook', ap.act.seat ? actLen('read') * .4 : at));
           if (ap.act.kind === 'dress') Object.assign(o, RF.actionWardrobe('changeClothes', at));
           if (ap.act.kind === 'trash') Object.assign(o, RF.actionTrash('trashOut', at));
           if (ap.act.kind === 'toilet') { const tid = ap.act.lazy ? 'useToiletLazy' : 'useToilet', u = at / RF.ACTIONS[tid].len; Object.assign(o, RF.actionToilet(tid, at)); if (ap.act.lazy) { o.unflushed = u > .72; if (u > .72 && !it.opt.unflushed) { it.opt.unflushed = true; save(); } } else if (o.unflushed) { o.unflushed = u < .9; if (u < .9) o.lid = 1; else { delete it.opt.unflushed; save(); } } }
@@ -690,7 +691,7 @@
         if (q === p) return;
         [q.act, q.walk && q.walk.then, q.act && q.act.next, q.walk && q.walk.then && q.walk.then.next].forEach(a => {
           if (!a || (a.seat || a.fid) !== sid) return;
-          if (a.kind === 'nap') nap = q; else if (a.kind === 'sit' || a.kind === 'tv' || a.kind === 'lie' || a.kind === 'phone' || a.kind === 'eatLap' || a.kind === 'coffeeSeat' || a.kind === 'mealUp') { used[a.slot || 0] = true; by[a.slot || 0] = q; }
+          if (a.kind === 'nap') nap = q; else if (a.kind === 'sit' || a.kind === 'tv' || a.kind === 'lie' || a.kind === 'phone' || a.kind === 'eatLap' || a.kind === 'eat' || (a.kind === 'read' && a.seat != null) || a.kind === 'coffeeSeat' || a.kind === 'mealUp') { used[a.slot || 0] = true; by[a.slot || 0] = q; }
         });
       });
       return { used, by, nap };
@@ -712,10 +713,79 @@
       let best = 0, bd = Infinity; ss.forEach((q, i) => { const d = Math.hypot(q.from.x - p.x, q.from.z - p.z); if (d < bd) { bd = d; best = i; } });
       kick(tk.by[best]); return best;
     }
-    function tvSofa(p) {
-      let best = null, bd = Infinity;
-      st.items.forEach(i => { if (i.type !== 'sofa') return; const s = sofaSlot(i, p); if (s == null) return; const f = seatSpot(OBJS[i.id], s).from, cur = p && String(seatedOn(p, nowS())) === i.id + ':' + s, d = cur ? -1 : p ? Math.hypot(f.x - p.x, f.z - p.z) : 0; if (d < bd) { bd = d; best = { it: i, slot: s }; } });
-      return best;
+    // 找位時連同走到座前、起身，以及側坐時手腳伸出的那一段一起試。
+    function fitsSeat(it, sp, start, kind) {
+      const seat = { x: sp.seat[0], z: sp.seat[2] };
+      const reach = kind === 'tv' || kind === 'read' ? .34 : .30;
+      const hand = { x: seat.x + (sp.mirror ? reach : -reach), z: seat.z };
+      const points = [start, sp.stand, seat, hand], xs = points.map(q => q.x), zs = points.map(q => q.z);
+      const ids = ground().nearby([Math.min(...xs)-PR, Math.max(...xs)+PR, Math.min(...zs)-PR, Math.max(...zs)+PR]);
+      ids.delete(String(it.id));
+      // 餐椅的手在自家桌面上，腿在桌下。其他桌子沒有這個接觸關係。
+      if (it.type === 'diningChair') ids.delete(String(it.parent));
+      for (let n = 1; n < points.length; n++) {
+        const a = points[n-1], b = points[n], steps = Math.max(1, Math.ceil(Math.hypot(b.x-a.x, b.z-a.z) / .02));
+        const radius = n === 3 ? .075 : PR;
+        for (let i = 0; i <= steps; i++) {
+          const q = { x: a.x + (b.x-a.x)*i/steps, z: a.z + (b.z-a.z)*i/steps };
+          const D = R.dims;
+          if (q.z < D.iF || Math.min(q.x-D.iL, D.iR-q.x, D.iB-q.z) < radius * .8) return false;
+          for (const id of ids) {
+            const v = nearOn(OBJS[id]._foot, q);
+            if (Math.hypot(v.x-q.x, v.z-q.z) < radius - 1e-6) return false;
+          }
+        }
+      }
+      return true;
+    }
+    function pickSeat(p, kind, only) {
+      const types = only ? [only.type] : kind === 'tv' ? ['sofa'] : kind === 'coffeeSeat' ? ['diningChair', 'sofa'] : ['sofa', 'diningChair'];
+      const from = p.walk ? walkAt(p.walk, nowS()) : p.act?.at || p;
+      for (const type of types) {
+        let best = null;
+        for (const it of st.items) {
+          if (it.type !== type || (only && it.id !== only.id)) continue;
+          const spots = OBJS[it.id]?.spots, taken = sofaTaken(it.id, p);
+          if (!spots?.sit || taken.nap) continue;
+          const seats = spots.seats || [spots.sit];
+          for (let slot = 0; slot < seats.length; slot++) {
+            if (taken.used[slot] || (kind === 'nap' && slot !== 0)) continue;
+            const sp = seats[slot], path = findPath(R, OBJS, from, sp.from, false, true);
+            if (!path) continue;
+            const end = path[path.length-1];
+            if (Math.hypot(end.x-sp.from.x,end.z-sp.from.z) > .40 || !fitsSeat(it, sp, end, kind)) continue;
+            const len = LIVE.pathLen(path);
+            if (!best || len < best.len) best = { it, slot, len, end };
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+    function tvSofa(p) { return pickSeat(p, 'tv'); }
+    // 取物完成才決定目的地。書櫃、電視保留來源 id，咖啡保留水槽與清理方式。
+    function takeToSeat(p, next) {
+      const seat = pickSeat(p, next.kind);
+      if (!seat) return false;
+      const a = Object.assign({}, next, { slot: seat.slot });
+      if (a.kind === 'coffeeSeat') a.fid = seat.it.id;
+      else a.seat = seat.it.id;
+      walkTo(p, seat.end, a);
+      return true;
+    }
+    function checkArrival(p) {
+      const a = p.act;
+      if (!a || !['read','tv','coffeeSeat','sit','phone'].includes(a.kind)) return;
+      const it = st.items.find(i => i.id === (a.seat ?? a.fid));
+      if (it && !['sofa','diningChair'].includes(it.type)) return;
+      const sp = it && seatSpot(OBJS[it.id], a.slot), taken = it && sofaTaken(it.id, p);
+      if (sp && !taken.nap && !taken.used[a.slot || 0] && fitsSeat(it, sp, a.at, a.kind)) return;
+      if (['read','tv','coffeeSeat'].includes(a.kind)) {
+        const { t0, at, ...next } = a;
+        if (takeToSeat(p, next)) return;
+      }
+      if (!putRemoteBack(p, null)) stopPerson(p);
+      hint('noSeat');
     }
     const sitSpan = A => { const k = (A && A.sit) || []; const on = k.filter(q => q.v >= 1); return on.length ? [on[0].t, on[on.length - 1].t] : null; };
     function seatedOn(p, t) {
@@ -727,14 +797,11 @@
       const A = RF.ACTIONS[AIDS[a.kind]], sp = sitSpan(A); if (!sp) return null;
       const u = at / A.len; return u >= sp[0] && u <= sp[1] ? (it.type === 'sofa' ? seatKey(it.id, a.slot || 0) : seatOf(a.kind, it)) : null;
     }
-    const REMOTE_REACH = 0.65;
     function remoteTableFor(seatId, slot) {
       const sp0 = seatSpot(OBJS[seatId], slot), se = sp0 && sp0.seat;
       let best = null, bd = Infinity;
-      st.items.forEach(i => { const ob = OBJS[i.id]; if (i.type !== 'coffeeTable' || !ob || !ob._c) return; const d = se ? Math.hypot(ob._c.x - se[0], ob._c.z - se[2]) : 0; if (d < bd) { bd = d; best = i; } });
-      if (!best || best.opt.remote === false) return null;
-      const rm = OBJS[best.id]._remote, o = rm && rm.frame.at(0, 0, 0);
-      return { it: best, far: !!(o && se && Math.hypot(o[0] - se[0], o[2] - se[2]) > REMOTE_REACH) };
+      st.items.forEach(i => { const ob = OBJS[i.id]; if (i.type !== 'coffeeTable' || i.opt.remote === false || !ob || !ob._c) return; const d = se ? Math.hypot(ob._c.x - se[0], ob._c.z - se[2]) : 0; if (d < bd) { bd = d; best = i; } });
+      return best ? { it: best } : null;
     }
     function remoteAway(p, t) {
       const a = p.act, w = p.walk;
@@ -841,6 +908,8 @@
         const carry = p.walk.then && (p.walk.then.load || p.walk.then.kind === 'eat' || p.walk.then.kind === 'eatLap');
         let inner = strip(c.frame({ motion: carry ? (view === 'side' ? 'trayWalk' : 'tray') : 'walk', view, t: (t - p.walk.t0) * WALKK }));
         if (carry) { inner = RF.decorateFrame(c, p.walk.then.load || 'carryPlate', 0, inner, view); if (view !== 'side') inner = '<g transform="translate(0 ' + (-Math.abs(Math.sin((t - p.walk.t0) * Math.PI / 0.45)) * 6).toFixed(1) + ')">' + inner + '</g>'; }
+        if (p.walk.then?.kind === 'read' && p.walk.then.seat && view === 'side')
+          inner = RF.decorateFrame(c, 'readBook', actLen('read') * .24, inner, view);
         const rid = remoteAway(p, t);
         if (rid != null) inner = RF.remoteWalk(R, inner, { pos: { x: w.x, z: w.z, y: 0, sit: 0 }, box: c.box({ motion: 'idle', view }), mirror: view === 'side' && sx > 0, table: objs[rid], tv: objs[(st.items.find(i => i.type === 'tvStand') || {}).id] });
         return wrap(RF.personStanding(R, w.x, w.z, { inner, box: c.box({ motion: 'idle', view }), mirror: view === 'side' && sx > 0 }), w.x, w.z);
@@ -900,6 +969,16 @@
         if (a.kind === 'lamp') {
           const u = ob.spots.use, key = RF.installAction(c, 'toggleLamp', {}), inner = strip(c.frame({ motion: key, view: 'side', t: at, expr: RF.actionExpr('toggleLamp', at) || undefined }));
           return wrap(RF.personStanding(R, u.x, u.z, { inner, box: c.box({ motion: 'idle', view: 'side' }), mirror: u.mirror }), u.x, u.z);
+        }
+        if (a.kind === 'read' && a.seat && objs[a.seat]) {
+          const chair = objs[a.seat], sp = seatSpot(chair, a.slot);
+          const sc = Math.min(t - a.t0, RF.ACTIONS.sitChair.len * .36);
+          const pos = RF.actionSeat('sitChair', sc, sp, a.at), key = RF.installAction(c, 'sitChair', {});
+          const page = Math.max(.24 * actLen('read'), at);
+          const inner = RF.decorateFrame(c, 'readBook', page, strip(c.frame({ motion: key, view: 'side', t: sc, expr: RF.actionExpr('readBook', page) })), 'side');
+          const table = objs[st.items.find(i => i.id === a.seat)?.parent];
+          return wrap(RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: 'side' }), mirror: sp.mirror,
+            seatY: seatYOf(c), front: (table || chair).layers?.front }), pos.x, pos.z, pos.sit > .05 ? [a.seat] : []);
         }
         if (a.kind === 'read' || a.kind === 'trash') {
           const AID = AIDS[a.kind], u = ob.spots.use, key = RF.installAction(c, AID, {}), inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: u.view, t: at, expr: RF.actionExpr(AID, at) || undefined })), u.view);
@@ -962,7 +1041,7 @@
           const sp = seatSpot(ob,a.slot), vw = sp.view || 'side', SC = RF.ACTIONS.sitChair.len, up = a.kind === 'mealUp';
           const sit = !up && at < SC*.36, sip = !up && !sit && at < SC*.36 + RF.ACTIONS.sipCoffee.len;
           const sc = sit ? at : sip ? SC*.36 : SC*.78 + at - (up ? 0 : SC*.36 + RF.ACTIONS.sipCoffee.len);
-          const pos = RF.actionSeat('sitChair',sc,sp), id = sip ? 'sipCoffee' : 'sitChair', tt = sip ? at - SC*.36 : sc;
+          const pos = RF.actionSeat('sitChair',sc, sp, a.at), id = sip ? 'sipCoffee' : 'sitChair', tt = sip ? at - SC*.36 : sc;
           let inner = strip(c.frame({motion: RF.kitchenMotion(c,id,vw,1),view:vw,t:tt,expr:RF.actionExpr(id,tt)}));
           const holding = up || sit || sip || !a.lazy;
           const it = st.items.find(i=>i.id===a.fid), tb = objs[it.parent], front = tb || ob;
@@ -1007,14 +1086,14 @@
           const so = objs[a.seat] || ob, sid = a.seat || a.fid;
           if (so.spots && so.spots.sit) {
             const rm = remoteOf(p), tvIt = st.items.find(i => i.id === a.fid), AID = rm.hold === 'none' && RF.ACTIONS.watchTVBuddy ? 'watchTVBuddy' : 'watchTV';
-            const sp = seatSpot(so, a.slot), key = RF.installAction(c, AID, {}), pos = RF.actionSeat('watchTV', at, sp), box = c.box({ motion: 'idle', view: 'side' }), seatY = seatYOf(c);
+            const sp = seatSpot(so, a.slot), key = RF.installAction(c, AID, {}), pos = RF.actionSeat('watchTV', at, sp, a.at), box = c.box({ motion: 'idle', view: 'side' }), seatY = seatYOf(c);
             let inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: 'side', t: at, expr: RF.actionExpr(AID, at) || undefined })), 'side');
             inner = RF.tvRemote(R, inner, at, { pos, box, seatY, mirror: sp.mirror, table: rm.table && objs[rm.table.id], tv: tvIt && tvIt.type === 'tvStand' ? objs[tvIt.id] : objs[(st.items.find(i => i.type === 'tvStand') || {}).id], hold: rm.hold });
             return wrap(RF.personSeated(R, pos, { inner, box, mirror: sp.mirror, seatY, front: so.layers && so.layers.front }), pos.x, pos.z, pos.sit > 0.05 ? [sid] : []);
           }
         }
         if (a.kind === 'eat' && ob.spots && ob.spots.sit) {
-          const sp = ob.spots.sit, it = st.items.find(i => i.id === a.fid), tb = objs[it && it.parent], e = eatAt(c, at), pos = RF.actionSeat('sitChair', e.sc, sp);
+          const sp = ob.spots.sit, it = st.items.find(i => i.id === a.fid), tb = objs[it && it.parent], e = eatAt(c, at), pos = RF.actionSeat('sitChair', e.sc, sp, a.at);
           if (e.ph === 'walk' || e.ph === 'serve') {
             const inner = RF.decorateFrame(c, 'carryPlate', 0, strip(c.frame({ motion: e.ph === 'walk' ? 'trayWalk' : 'tray', view: 'side', t: at })), 'side');
             return wrap(RF.personStanding(R, pos.x, pos.z, { inner, box: c.box({ motion: 'idle', view: 'side' }), mirror: sp.mirror }), pos.x, pos.z);
@@ -1028,7 +1107,7 @@
           return wrap(s, pos.x, pos.z, pos.sit > 0.05 ? [a.fid, it && it.parent] : []);
         }
         if (a.kind === 'eatLap' && ob.spots && ob.spots.sit) {
-          const sp = seatSpot(ob, a.slot), vw = sp.view || 'side', e = lapAt(c, at), pos = RF.actionSeat('sitChair', e.sc, sp), box = c.box({ motion: 'idle', view: vw });
+          const sp = seatSpot(ob, a.slot), vw = sp.view || 'side', e = lapAt(c, at), pos = RF.actionSeat('sitChair', e.sc, sp, a.at), box = c.box({ motion: 'idle', view: vw });
           if (e.ph === 'walk') {
             const inner = RF.decorateFrame(c, 'carryPlate', 0, strip(c.frame({ motion: vw === 'side' ? 'trayWalk' : 'tray', view: vw, t: at })), vw);
             return wrap(RF.personStanding(R, pos.x, pos.z, { inner, box, mirror: sp.mirror }), pos.x, pos.z);
@@ -1041,7 +1120,7 @@
         }
         if (a.kind === 'sit') {
           const sp = seatSpot(ob, a.slot), it = st.items.find(i => i.id === a.fid), tb = objs[it && it.parent], vw = sp.view || 'side';
-          const key = RF.installAction(c, 'sitChair', {}), pos = RF.actionSeat('sitChair', at, sp);
+          const key = RF.installAction(c, 'sitChair', {}), pos = RF.actionSeat('sitChair', at, sp, a.at);
           const inner = strip(c.frame({ motion: key, view: vw, t: at, expr: RF.actionExpr('sitChair', at) || undefined }));
           const front = (tb && tb.layers && tb.layers.front) || (ob.layers && ob.layers.front);
           let s = RF.personSeated(R, pos, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: sp.mirror, seatY: seatYOf(c), front, table: tb && tb._c ? tb : null, noHandFront: vw === 'back' });
@@ -1052,7 +1131,7 @@
           const AID = AIDS[a.kind], it = st.items.find(i => i.id === a.fid);
           const chair = it && it.type === 'deskPC' ? st.items.find(x => x.parent === it.parent && (x.type === 'gamingChair' || x.type === 'deskChair')) : null;
           const seatOb = (chair && objs[chair.id]) || ob, sp = seatSpot(seatOb, a.slot), side = it && (it.type === 'sofa' || it.type === 'diningChair');
-          const key = RF.installAction(c, AID, {}), pos = RF.actionSeat(AID, at, sp), vw = sp.view || (side ? 'side' : 'back');
+          const key = RF.installAction(c, AID, {}), pos = RF.actionSeat(AID, at, sp, a.at), vw = sp.view || (side ? 'side' : 'back');
           const inner = RF.decorateFrame(c, AID, at, strip(c.frame({ motion: key, view: vw, t: at, expr: RF.actionExpr(AID, at) || undefined })), vw);
           const skip = [a.fid, it && it.parent, chair && chair.id].filter(Boolean);
           const phoneTable = it && it.type === 'diningChair' ? it.parent : null;
@@ -1072,7 +1151,19 @@
     function inPoly(p, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].z > p.z) !== (P[j].z > p.z) && p.x < (P[j].x - P[i].x) * (p.z - P[i].z) / (P[j].z - P[i].z) + P[i].x) c = !c; return c; }
     function nearOn(P, p) { if (inPoly(p, P)) return p; let best = null, bd = 1e9; for (let i = 0; i < P.length; i++) { const q = segNear(p, P[i], P[(i + 1) % P.length]), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } } return best; }
     const composeAll = (R, objs, people) => { const od = LIVE.order(R, objs, people); return od.base + od.seq.map(e => e.svg).join('') + '</svg>'; };
-    const findPath = (R, objs, from, to, nearestFree) => LIVE.findPath(R, objs, from, to, nearestFree, { cell: CELL, pr: PR });
+    let gridRoom, gridKey, grid;
+    function ground() {
+      const key = JSON.stringify(st.items.map(i => [i.id, OBJS[i.id]?.flat, OBJS[i.id]?._foot]));
+      if (gridRoom !== R || gridKey !== key) {
+        const solid = {};
+        for (const i of st.items) if (OBJS[i.id] && !catOf(i.type).hang) solid[i.id] = OBJS[i.id];
+        grid = LIVE.occupancy(R, solid, CELL, PR);
+        gridRoom = R; gridKey = key;
+      }
+      return grid;
+    }
+    const findPath = (R, objs, from, to, nearestFree, strict) =>
+      LIVE.findPath(R, objs, from, to, nearestFree, { grid: ground(), cell: CELL, pr: PR, strict });
     function walkTo(p, to, then, nearestFree) {
       stopPerson(p);
       const path = findPath(R, OBJS, { x: p.x, z: p.z }, to, nearestFree), end = path[path.length - 1];
@@ -1088,7 +1179,7 @@
         if (!p.walk || (t - p.walk.t0) * SPEED < p.walk.len) return;
         const e = p.walk.path[p.walk.path.length - 1]; p.x = e.x; p.z = e.z;
         if (p.walk.then) p.act = Object.assign({ t0: p.walk.t0 + p.walk.len / SPEED, at: { x: e.x, z: e.z } }, p.walk.then);
-        p.walk = null; ch = true;
+        p.walk = null; checkArrival(p); ch = true;
       });
       if (ch) later(() => { listOnly(); save(); }, 0);
     }
@@ -1096,7 +1187,7 @@
       if (!p.walk) return;
       const e = p.walk.path[p.walk.path.length - 1]; p.x = e.x; p.z = e.z;
       if (p.walk.then) p.act = Object.assign({ t0: at0, at: { x: e.x, z: e.z } }, p.walk.then);
-      p.walk = null;
+      p.walk = null; checkArrival(p);
     }
     function settleAct(p, since) {
       const now = nowS();
@@ -1105,7 +1196,7 @@
         if (p.walk) landWalk(p, now - left);
         const a = p.act; if (!a) return;
         if (a.t0 == null || a.t0 > now - left) a.t0 = now - left;
-        const L = actLen(a.kind, a);
+        const L = a.kind === 'read' && !a.seat && !a.tried ? .21 * actLen('read') : actLen(a.kind, a);
         if (!(L <= left)) return;
         chainNow(now);
         if (p.act === a && !p.walk) return;
@@ -1199,11 +1290,9 @@
       if (!kitchenActs(it).some(x=>x[0]===kind)) return true;
       delete p.kitchenResult;
       if (kitchenBusy(p,it.id)) { stopPerson(p); p.kitchenWait={fid:it.id,kind}; return true; }
-      if (k==='chop' || k==='brew' || k==='brewLazy') {
-        if (!freeDiningChair(p) && !((lap || k!=='chop') && freeSofaSeat(p))) {
-          stopPerson(p); p.kitchenWait={fid:it.id,kind}; return true;
-        }
-        if (k==='chop') return false;
+      if (k==='chop') {
+        if (freeDiningChair(p) || (lap && freeSofaSeat(p))) return false;
+        stopPerson(p); p.kitchenWait={fid:it.id,kind}; return true;
       }
       const ms=st.kitchenMess;
       if (k==='washDish' && ms && ms.cups) {
@@ -1241,12 +1330,6 @@
       const k=a.kind;
       if (!['eat','eatLap','mealUp','coffeeSeat','brew','brewLazy','dishDrop','cupWash','getCups','waterCup','dispenser','bottleSip','washDish'].includes(k)) return false;
       if ((k==='eat' || k==='eatLap') && !a.sink) return false;
-      let seat;
-      if (k==='brew' || k==='brewLazy') {
-        const chair=freeDiningChair(p);
-        seat=chair ? {it:chair,slot:0} : freeSofaSeat(p);
-        if (!seat) return true;
-      }
       a.chained=true;
       later(()=>{
         if (p.act!==a) return;
@@ -1265,9 +1348,13 @@
         const tableId=type=>{const t=st.items.find(i=>i.type===type);return t && t.id;};
         if (k==='eat' || k==='eatLap') {
           p.act={kind:'mealUp',fid:a.fid,slot:a.slot,sink,lazy:a.lazy,at,t0:now,len:RF.ACTIONS.sitChair.len*.22};
-        } else if (seat) {
-          const sp=seatSpot(OBJS[seat.it.id],seat.slot);
-          walkTo(p,sp.from,{kind:'coffeeSeat',fid:seat.it.id,slot:seat.slot,sink,lazy:a.lazy,load:'carryCup',len:RF.ACTIONS.sitChair.len*.58+RF.ACTIONS.sipCoffee.len});
+        } else if (k==='brew' || k==='brewLazy') {
+          if (!takeToSeat(p, {kind:'coffeeSeat',sink,lazy:a.lazy,load:'carryCup',len:RF.ACTIONS.sitChair.len*.58+RF.ACTIONS.sipCoffee.len})) {
+            const u = kitchenSpot(OBJS[sink], 'washDish');
+            if (u) walkTo(p, u, {fid:sink,kind:'cupWash',kitchen:true,load:'carryCup'});
+            else done('return');
+            hint('noSeat');
+          }
         } else if (k==='coffeeSeat' && a.lazy) {
           const chair=st.items.find(i=>i.id===a.fid);
           done('cup',chair.parent || tableId('coffeeTable') || a.fid);
@@ -1296,6 +1383,10 @@
         if (p.act && p.act.meal && p.act.kind === 'cook' && p.act.endAt == null) p.act.endAt = (p.act.t0 || 0) + actLen('cook');
         if (p.act && p.act.kind === 'tv' && p.act.carry && !p.act.chained && p.act.endAt != null && actT(p, t) >= actLen('tv') - 0.02) { const a = p.act; a.chained = true; later(() => { if (p.act === a) { putRemoteBack(p, null); listOnly(); save(); } }, 0); }
         if (p.act && (p.act.kind === 'soak' || p.act.kind === 'shower') && !p.act.chained && p.act.robe == null) { const hk = st.items.find(robeFree); p.act.robe = hk ? hk.id : 0; if (hk && p.act.endAt == null) p.act.endAt = (p.act.t0 || 0) + actLen(p.act.kind); }   if (p.act && p.act.kind === 'shower' && !p.act.chained && p.act.hair == null) { const a = p.act, rk = st.items.some(i => i.type === 'towelRack'), sk = st.items.some(i => i.type === 'bathSink'); a.hair = a.lazy ? 'wet' : a.blow && sk ? 'blow' : rk ? 'towel' : sk ? 'blow' : 'wet'; if (a.endAt == null) a.endAt = (a.t0 || 0) + actLen('shower'); }
+        if (p.act?.kind === 'read' && !p.act.seat && !p.act.tried && actT(p, t) >= .21 * actLen('read')) {
+          p.act.tried = true;
+          if (takeToSeat(p, { kind: 'read', fid: p.act.fid })) return;
+        }
         const a = p.act; if (!a || a.chained || (a.pace?a.pace.at+(t-a.pace.at)*a.pace.rate:t) - (a.t0 || 0) < actLen(a.kind, a)) return;
         if (entryNext(p,a) || bedNext(p,a)) return;
         if (kitchenNext(p,a)) return;
@@ -1306,7 +1397,14 @@
         if (a.kind === 'chop') { a.chained = true; later(() => { if (p.act !== a) return; const it = st.items.find(i => i.id === a.fid), ob = OBJS[a.fid]; if (!it || !ob || !ob.spots.cook) { stopPerson(p); return; } stopPerson(p); walkTo(p, { x: ob.spots.cook.x, z: ob.spots.cook.z }, { fid: it.id, kind: 'toPot', meal: true, lap: a.lap }); listOnly(); save(); }, 0); }
         const nextAt = (k) => { a.chained = true; later(() => { if (p.act !== a) return; p.act = { t0: nowS(), at: a.at, fid: a.fid, kind: k, meal: true, lap: a.lap }; listOnly(); save(); }, 0); };
         if (a.kind === 'toPot') nextAt('cook');
-        if (a.kind === 'remoteGet') { a.chained = true; later(() => { if (p.act !== a) return; const nx = a.next, so = nx && OBJS[nx.seat]; stopPerson(p); if (so && so.spots && so.spots.sit) walkTo(p, seatSpot(so, nx.slot).from, Object.assign({}, nx, { carry: a.fid })); listOnly(); save(); }, 0); }
+        if (a.kind === 'remoteGet') {
+          a.chained = true;
+          later(() => {
+            if (p.act !== a) return;
+            if (!takeToSeat(p, { ...a.next, carry: a.fid })) { putRemoteBack(p, null); hint('noSofa'); }
+            listOnly(); save();
+          });
+        }
         if (a.kind === 'remoteBack') { a.chained = true; later(() => { if (p.act !== a) return; const nx = a.next, it = nx && st.items.find(i => i.id === nx.fid); stopPerson(p); if (it) doAct(p, it, nx.kind); listOnly(); save(); }, 0); }
         if (a.kind === 'cook' && a.meal) { a.chained = true; later(() => { if (p.act !== a) return; const ob = OBJS[a.fid], sp = ob && (ob.spots.plate || ob.spots.cook); stopPerson(p); walkTo(p, { x: sp.x, z: sp.z }, { fid: a.fid, kind: 'plate', meal: true, lap: a.lap }); listOnly(); save(); }, 0); }
         if (a.kind === 'plate') { a.chained = true; later(() => { if (p.act !== a) return; const so = a.lap ? freeSofaSeat(p) : null, ch = so ? null : freeDiningChair(p); stopPerson(p); if (so && chars[p.who]) walkTo(p, seatSpot(OBJS[so.it.id], so.slot).from, { fid: so.it.id, kind: 'eatLap', sink:a.fid, lazy:a.lap, slot: so.slot, meal: true, len: lapLen(chars[p.who]) }); else if (ch && chars[p.who]) walkTo(p, OBJS[ch.id].spots.sit.from, { fid: ch.id, kind: 'eat', sink:a.fid, lazy:a.lap, meal: true, len: eatPlan(chars[p.who]).len }); listOnly(); save(); }, 0); }
@@ -1342,15 +1440,19 @@
       sel = null; render();
     }
     function doAct(p, it, kind) { let lap = false, lazy = false; if (kind === 'chopLap') { kind = 'chop'; lap = true; } if (kind === 'toiletLazy') { kind = 'toilet'; lazy = true; } let blow = false; if (kind === 'showerLazy') { kind = 'shower'; lazy = true; } if (kind === 'showerBlow') { kind = 'shower'; blow = true; }
+      if (kind === 'tv' && p.act?.kind === 'tv' && p.act.fid === it.id) return;
+      if (kind !== 'remoteBack' && putRemoteBack(p, { fid: it.id, kind: lap ? 'chopLap' : kind })) return;
       if (entryStart(p,it,kind)) return;
       if (kitchenStart(p,it,kind,lap)) return;
       if (bedStart(p,it,kind)) return;
       if (kind === 'robe' && !isBath(p.outfit) && !robeFree(it)) { hint(it.opt.robe === false ? 'noRobe' : 'robeTaken'); return; }
       if ((kind === 'soak' || kind === 'shower') && isBath(p.outfit)) p.outfit = p.outfit.prev || null; if (kind === 'soak' || kind === 'shower') p.wet = null;
-      const holding = remoteAway(p, nowS()) != null;
-      if (holding && kind !== 'remoteBack' && !(kind === 'tv' && p.act && p.act.kind === 'tv' && p.act.fid === it.id)) { if (putRemoteBack(p, { fid: it.id, kind })) { sel = p.id; render(); return; } }
+      const direct = (kind === 'sit' || kind === 'phone' || kind === 'nap') && ['sofa','diningChair'].includes(it.type);
+      const chosen = direct && pickSeat(p, kind, it);
+      if (direct && (!chosen || (kind === 'nap' && (chosen.slot !== 0 || Object.keys(sofaTaken(it.id,p).used).length)))) { hint('noSeat'); return; }
       const bySeat = (it.type === 'sofa' && (kind === 'sit' || kind === 'nap' || kind === 'phone')) || (kind === 'tv' && it.type === 'tvStand') || (kind === 'lie' && it.type === 'doubleBed');
-      if (!bySeat && !p.threshold && !(kind==='doorOut' && it.opt.to==='outside')) st.people.forEach(q => { if (q !== p && q.act && q.act.fid === it.id) stopPerson(q); if (q !== p && q.walk && q.walk.then && q.walk.then.fid === it.id) q.walk.then = null; });
+      if (kind === 'read' && st.people.some(q => q !== p && (q.act?.fid === it.id || q.walk?.then?.fid === it.id))) { hint('bookTaken'); return; }
+      if (!direct && !bySeat && !p.threshold && !(kind==='doorOut' && it.opt.to==='outside')) st.people.forEach(q => { if (q !== p && q.act && q.act.fid === it.id) stopPerson(q); if (q !== p && q.walk && q.walk.then && q.walk.then.fid === it.id) q.walk.then = null; });
       if (kind === 'doorOut' || kind === 'doorIn') {
         if (kind === 'doorOut' && p.out) return;
         if (kind === 'doorOut' && DORM && it.opt.to === 'dormPick' && !p._picked) return dormPick(p, it);
@@ -1362,13 +1464,10 @@
         sel = p.id; render(); return;
       }
       let ch = kind === 'game' && it.type === 'deskPC' ? st.items.find(x => x.parent === it.parent && (x.type === 'gamingChair' || x.type === 'deskChair')) : null, slot = null;
-      if (kind === 'nap' && it.type === 'sofa') st.people.forEach(q => {
-        if (q === p) return; const on = a => a && ((a.seat || a.fid) === it.id || (a.next && a.next.seat === it.id));
-        if (on(q.act)) stopPerson(q); else if (q.walk && on(q.walk.then)) q.walk.then = null;
-      });
-      if (((kind === 'sit' || kind === 'phone') && it.type === 'sofa') || (kind === 'lie' && it.type === 'doubleBed')) slot = claimSlot(it, p);
+      if (direct && it.type === 'sofa' && kind !== 'nap') slot = chosen.slot;
+      if (kind === 'lie' && it.type === 'doubleBed') slot = claimSlot(it, p);
       if (kind === 'tv' && it.type === 'tvStand') {
-        let so = tvSofa(p); if (!so) { const s0 = st.items.find(i => i.type === 'sofa'); if (s0) so = { it: s0, slot: claimSlot(s0, p) }; }
+        const so = tvSofa(p);
         if (!so) { hint('noSofa'); return; }
         ch = so.it; slot = so.slot;
       }
@@ -1377,16 +1476,19 @@
       const now = nowS(), tvSeat = kind === 'tv' && it.type === 'tvStand' ? ch.id : null, seatNew = tvSeat != null ? seatKey(tvSeat, slot) : slot != null ? seatKey(it.id, slot) : seatOf(kind, it);
       const rmMine = tvSeat != null && !remoteClaimed(p);
       const withSlot = o => { if (slot != null) o.slot = slot; if (tvSeat != null) o.rm = rmMine; return o; };
-      const needFetch = tvSeat != null && (() => { const rt = remoteTableFor(tvSeat, slot); return rt && rt.far && !holding && rmMine; })();
-      if (goal && seatNew != null && seatedOn(p, now) === seatNew && !needFetch) {
-        p.act = withSlot(Object.assign({ t0: now - seatedStart(kind), at: { x: goal.x, z: goal.z }, fid: it.id, kind }, tvSeat != null ? { seat: tvSeat } : {}));
+      const rt = rmMine && remoteTableFor(tvSeat, slot);
+      if (rmMine && !rt) { hint('noRemote'); return; }
+      if (goal && seatNew != null && seatedOn(p, now) === seatNew && !rmMine) {
+        p.act = withSlot(Object.assign({ t0: now - seatedStart(kind), at: p.act.at || goal, fid: it.id, kind }, tvSeat != null ? { seat: tvSeat } : {}));
         sel = p.id; render(); return;
       }
       if (tvSeat != null) {
-        const rt = remoteTableFor(tvSeat, slot), sp = rt && rt.far && rmMine ? remoteSpot(rt.it.id, goal) : null;
+        const sp = rt && remoteSpot(rt.it.id, p.walk ? walkAt(p.walk, now) : p.act?.at || p);
+        if (rmMine && !sp) { hint('noRemote'); return; }
         if (sp) { stopPerson(p); walkTo(p, { x: sp.x, z: sp.z }, { fid: rt.it.id, kind: 'remoteGet', mirror: sp.mirror, next: withSlot({ fid: it.id, kind, seat: tvSeat }) }); sel = p.id; render(); return; }
-        walkTo(p, { x: goal.x, z: goal.z }, withSlot({ fid: it.id, kind, seat: tvSeat })); sel = p.id; render(); return;
+        takeToSeat(p, withSlot({ fid: it.id, kind, seat: tvSeat })); sel = p.id; render(); return;
       }
+      if (chosen) goal = chosen.end;
       if (kind === 'lie' && slot != null && ob && ob.spots && ob.spots.lies) goal = Object.assign({ free: true }, ob.spots.lies[slot].from);
       if (!goal && ob && ob._foot && ob._foot.length) goal = { x: ob._foot.reduce((a, q) => a + q.x, 0) / ob._foot.length, z: ob._foot.reduce((a, q) => a + q.z, 0) / ob._foot.length, free: true };
       walkTo(p, goal ? { x: goal.x, z: goal.z } : { x: p.x, z: p.z }, kind === 'blockDoor' ? { fid: it.id, kind, door: goal && goal.door || '' } : kind === 'shoes' ? { fid: it.id, kind, dir: p.shoes ? 'out' : 'in' } : kind === 'dress' ? { fid: it.id, kind, dir: p.outfit ? 'out' : 'in' } : kind === 'robe' ? { fid: it.id, kind, dir: isBath(p.outfit) ? 'out' : 'in' } : kind === 'lamp' ? { fid: it.id, kind, dir: it.opt.on ? 'off' : 'on' } : withSlot({ fid: it.id, kind }), goal && goal.free);
@@ -1406,9 +1508,16 @@
       st.type = to; sel = null; pending = null;
     }
     // 點到的地方 → 擺法（工作台 optAt）；擺放規則：拖曳、轉 90 度、疊到別件放不下（12-13）
-    function optAt(type, f) {
+    function optAt(type, f, opt) {
       const D = R.dims, c = catOf(type), k = c.kind, ok = c.walls || ['back', 'leftWall', 'rightWall'];
       const dist = { back: D.iB - f.z, leftWall: f.x - D.iL, rightWall: D.iR - f.x }, wall = ok.slice().sort((a, b) => dist[a] - dist[b])[0];
+      if (type === 'desk') {
+        const place = wall === 'back' ? (f.x < (D.iL + D.iR) / 2 ? 'backLeft' : 'backRight') : wall;
+        const w = rf(type)(R, Object.assign({}, opt, { place, along: 0 })).size.w;
+        const gap = opt?.gap ?? .04, span = wall === 'back' ? D.iR - D.iL : D.iB - D.iF;
+        const at = wall !== 'back' ? D.iB - f.z : place === 'backLeft' ? f.x - D.iL : D.iR - f.x;
+        return { place, along: Math.max(0, Math.min(span - 2 * gap - w, Math.round((at - gap - w / 2) * 100) / 100)) };
+      }
       if (k === 'corner') return { place: wall === 'back' ? (f.x < (D.iL + D.iR) / 2 ? 'backLeft' : 'backRight') : wall };
       if (k === 'free') return { at: { x: f.x, z: f.z } };
       let W = 0.5; try { const o = rf(type)(R, { place: wall, along: 0 }); W = +(o.size && o.size.w) || 0.5; } catch (e) { }
@@ -1432,17 +1541,30 @@
       st.items.forEach(k => { if (k.parent !== it.id) return; try { const kb = rf(k.type)(R, ob, k.opt); if (kb) out.push({ id: k.id, type: k.type, ob: kb, opt: k.opt }); } catch (e) { } });
       return out;
     }
+    // 凸底面沿雙方每一條邊的法線投影，保留原本容許的接縫。
+    function overlaps(a, b) {
+      for (const poly of [a, b]) for (let i = 0; i < poly.length; i++) {
+        const p = poly[i], q = poly[(i + 1) % poly.length], dx = q.x - p.x, dz = q.z - p.z;
+        const pad = CLASH_PAD * Math.hypot(dx, dz);
+        if (!pad) continue;
+        const project = v => v.x * dz - v.z * dx, u = a.map(project), v = b.map(project);
+        if (Math.max(...u) <= Math.min(...v) + pad || Math.max(...v) <= Math.min(...u) + pad) return false;
+      }
+      return true;
+    }
     function clashOf(it, opt) {
       const mine = probeOf(it, opt), ids = new Set(mine.map(m => m.id));
       for (const m of mine) {
         const hang = !!catOf(m.type).hang, mb = hang ? null : footBox(m.ob), ms = hang ? hangSpan(m.ob, m.opt) : null;
         if (!mb && !ms) continue;
         if (hang) for (const w of winSpans()) if (w.place === ms.place && w.a0 < ms.a1 - CLASH_PAD && w.a1 > ms.a0 + CLASH_PAD) return 'window';
+        const local = mb && ground().nearby(mb);
+        const poly = mb && m.ob.footprint.map(q => floorAt(q[0], q[1], R));
         for (const o of st.items) {
+          if (local && !local.has(String(o.id))) continue;
           if (ids.has(o.id) || !OBJS[o.id] || !!catOf(o.type).hang !== hang) continue;
           if (hang) { const os = hangSpan(OBJS[o.id], o.opt); if (os.place === ms.place && os.a0 < ms.a1 - CLASH_PAD && os.a1 > ms.a0 + CLASH_PAD) return o.id; continue; }
-          const b = footBox(OBJS[o.id]); if (!b) continue;
-          if (b[0] < mb[1] - CLASH_PAD && b[1] > mb[0] + CLASH_PAD && b[2] < mb[3] - CLASH_PAD && b[3] > mb[2] + CLASH_PAD) return o.id;
+          if (overlaps(poly, OBJS[o.id]._foot)) return o.id;
         }
       }
       return null;
@@ -2562,7 +2684,7 @@
       kitchenActs: it => { objsReady(); return kitchenActs(item(it)); },
       floorAt: (sx, sy) => floorAt(sx, sy, ensureRoom()),
       // 擺放（12-13）：點到的地方 → 擺法、疊到別件就不改（回 { ok, hit }）、加一件、放地上的轉 90 度；規則在工作台「擺放規則」那段
-      optAt: (type, f) => { ensureRoom(); return optAt(type, f); },
+      optAt: (type, f, opt) => { ensureRoom(); return optAt(type, f, opt); },
       clashOf: (it, o) => { ensureRoom(); objsReady(); return clashOf(item(it), o); },
       tryPlace: (it, o) => { ensureRoom(); objsReady(); return tryPlace(item(it), o); },
       addItem: (c, f) => { ensureRoom(); objsReady(); return addItem(typeof c === 'string' ? catOf(c) : c, f); },

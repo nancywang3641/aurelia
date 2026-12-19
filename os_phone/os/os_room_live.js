@@ -106,21 +106,54 @@
     }
 
     // ── 走路：地板切成 cell 公尺的格子，家具（外擴 pr）和牆邊算擋住，A* 走 8 方向，再拉直成幾段
+    // 同一份地面索引供找路、試放與坐下使用。格子只篩候選，距離用家具的真實邊線。
+    function occupancy(R, objs, CELL, PR) {
+        const D = R.dims, nx = Math.max(1, Math.round((D.iR - D.iL) / CELL)), nz = Math.max(1, Math.round((D.iB - D.iF) / CELL));
+        const cw = (D.iR - D.iL) / nx, ch = (D.iB - D.iF) / nz;
+        const ctr = (i, j) => ({ x: D.iL + (i + .5) * cw, z: D.iF + (j + .5) * ch });
+        const cellOf = p => [Math.max(0, Math.min(nx - 1, Math.floor((p.x - D.iL) / cw))), Math.max(0, Math.min(nz - 1, Math.floor((p.z - D.iF) / ch)))];
+        const block = new Uint8Array(nx * nz), bins = [];
+        function visit(box, fn) {
+            const [i0, j0] = cellOf({ x: box[0], z: box[2] }), [i1, j1] = cellOf({ x: box[1], z: box[3] });
+            for (let j = j0; j <= j1; ++j) for (let i = i0; i <= i1; ++i) fn(i + j * nx, i, j);
+        }
+        visit([D.iL, D.iR, D.iF, D.iB], (k, i, j) => {
+            const c = ctr(i, j);
+            if (Math.min(c.x - D.iL, D.iR - c.x, D.iB - c.z) < PR * .8) block[k] = 1;
+        });
+        for (const [id, ob] of Object.entries(objs)) {
+            const poly = ob._foot;
+            if (ob.flat || !poly || poly.length < 3) continue;
+            const xs = poly.map(p => p.x), zs = poly.map(p => p.z);
+            visit([Math.min(...xs) - PR, Math.max(...xs) + PR, Math.min(...zs) - PR, Math.max(...zs) + PR], (k, i, j) => {
+                (bins[k] ||= []).push(id);
+                if (block[k]) return;
+                const c = ctr(i, j), q = nearOn(poly, c);
+                if (Math.hypot(q.x - c.x, q.z - c.z) < PR) block[k] = 1;
+            });
+        }
+        function nearby(box) {
+            const ids = new Set();
+            visit(box, k => bins[k]?.forEach(id => ids.add(id)));
+            return ids;
+        }
+        return { nx, nz, ctr, block, cellOf, nearby };
+    }
     function findPath(R, objs, from, to, nearestFree, opt) {
         opt = opt || {};
-        var CELL = opt.cell || 0.06, PR = opt.pr || 0.13;
-        var D = R.dims, nx = Math.max(1, Math.round((D.iR - D.iL) / CELL)), nz = Math.max(1, Math.round((D.iB - D.iF) / CELL)), cw = (D.iR - D.iL) / nx, ch = (D.iB - D.iF) / nz;
-        var polys = Object.keys(objs).map(function (k) { return objs[k]; }).filter(function (o) { return !o.flat; }).map(function (o) { return o._foot; }).filter(function (f) { return f && f.length > 2; });
-        var ctr = function (i, j) { return { x: D.iL + (i + .5) * cw, z: D.iF + (j + .5) * ch }; };
-        var block = new Uint8Array(nx * nz), i, j;
-        for (i = 0; i < nx; i++) for (j = 0; j < nz; j++) {
-            var c = ctr(i, j);
-            if (c.x - D.iL < PR * .8 || D.iR - c.x < PR * .8 || D.iB - c.z < PR * .8) { block[i + j * nx] = 1; continue; }
-            for (var pi = 0; pi < polys.length; pi++) { var q = nearOn(polys[pi], c); if (Math.hypot(q.x - c.x, q.z - c.z) < PR) { block[i + j * nx] = 1; break; } }
-        }
-        var cellOf = function (p) { return [Math.max(0, Math.min(nx - 1, Math.floor((p.x - D.iL) / cw))), Math.max(0, Math.min(nz - 1, Math.floor((p.z - D.iF) / ch)))]; };
+        var CELL = opt.cell || .06, PR = opt.pr || .13, i, j;
+        const { nx, nz, ctr, block, cellOf } = opt.grid || occupancy(R, objs, CELL, PR);
         var free = function (a, b) { return a >= 0 && b >= 0 && a < nx && b < nz && !block[a + b * nx]; };
         var s0 = cellOf(from), g0 = cellOf(to), si = s0[0], sj = s0[1], gi = g0[0], gj = g0[1];
+        // 讀檔或家具移位後，起點可能落在障礙內。先退出最近的空格再尋路。
+        const recover = !free(si, sj);
+        if (recover) {
+            let best = Infinity;
+            for (i = 0; i < nx; ++i) for (j = 0; j < nz; ++j) if (free(i, j)) {
+                const q = ctr(i, j), dist = Math.hypot(from.x-q.x, from.z-q.z);
+                if (dist < best) { best = dist; si = i; sj = j; }
+            }
+        }
         if (!free(gi, gj) || nearestFree) {
             var toBlocked = !free(gi, gj), bd = 1e9, bi = gi, bj = gj;
             for (i = 0; i < nx; i++) for (j = 0; j < nz; j++) if (free(i, j)) { var cc = ctr(i, j), d = Math.hypot(cc.x - to.x, cc.z - to.z); if (d < bd) { bd = d; bi = i; bj = j; } }
@@ -141,12 +174,12 @@
                 if (ng < g[kk]) { g[kk] = ng; prev[kk] = cur; open.push(kk); }
             }
         }
-        if (g[goal] === Infinity) return [from, to];
+        if (g[goal] === Infinity || !free(gi, gj)) return opt.strict ? null : [from, to];
         var cells = []; for (var kq = goal; kq >= 0; kq = prev[kq]) cells.unshift(ctr(kq % nx, Math.floor(kq / nx)));
         var clear = function (a, b) { var n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL / 3)); for (var m = 1; m < n; m++) { var c2 = cellOf({ x: a.x + (b.x - a.x) * m / n, z: a.z + (b.z - a.z) * m / n }); if (!free(c2[0], c2[1])) return false; } return true; };
         var pts = [cells[0]], ii = 0;
         while (ii < cells.length - 1) { var jj = cells.length - 1; while (jj > ii + 1 && !clear(cells[ii], cells[jj])) jj--; pts.push(cells[jj]); ii = jj; }
-        var path = [from].concat(pts.slice(1), [to]);
+        var path = [from].concat(pts.slice(recover ? 0 : 1), [to]);
         // 最後一小截轉彎點拿掉：到點前一下突然轉向很明顯
         return path.filter(function (q, m) { return !m || m === path.length - 1 || Math.hypot(q.x - path[m + 1].x, q.z - path[m + 1].z) > 0.08; });
     }
@@ -333,7 +366,7 @@
         stageAt: stageAt, loopTime: loopTime,
         camD: camD, nearOn: nearOn, inPoly: inPoly, floorAt: floorAt, feet: feet,
         splitLip: splitLip, order: order, splitBlend: splitBlend,
-        findPath: findPath, pathLen: pathLen, walkAt: walkAt, walkView: walkView,
+        occupancy: occupancy, findPath: findPath, pathLen: pathLen, walkAt: walkAt, walkView: walkView,
         scene: scene
     };
     window.OS_ROOM_LIVE = API;

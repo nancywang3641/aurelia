@@ -74,6 +74,21 @@
             '.llr-fab{display:flex;align-items:center;gap:7px;',
             '  padding:10px 14px;border-radius:22px;border:1px solid rgba(217,176,106,.55);background:rgba(14,16,21,.86);',
             '  color:#f0e2c6;font-size:13px;font-family:inherit;cursor:pointer}',
+            '.llr-pick,.llr-near{position:absolute;box-sizing:border-box;background:#1f3a68;color:white;z-index:66;font-family:inherit;',
+            '  border-radius:20px;padding:0 7px 7px;box-shadow:0 10px 26px #07173066,inset 0 0 0 1px #a6c9ff8a;pointer-events:auto}',
+            '.llr-near{pointer-events:none;padding:5px 12px;font-size:13px;z-index:58;box-shadow:0 0 15px #ffdda5aa;white-space:nowrap}',
+            '.llr-pick header{display:flex;align-items:center;justify-content:space-between;padding-left:10px;color:white;font-size:15px;height:40px}',
+            '.llr-pick header strong:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#f4c06a;margin:0 8px 3px 0}',
+            '.llr-pick header button{background:none;border:0;width:40px;height:40px;color:#dae8ff;font-size:17px;cursor:pointer}',
+            '.llr-pick .llr-options{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px;overflow:auto;max-height:48vh}',
+            '.llr-pick .llr-btn{flex-direction:column;background:linear-gradient(#fff,#edf3ff);border:0;color:#1f3a68;border-radius:13px;gap:8px;',
+            '  padding:11px 3px 9px;font-size:14px;font-weight:600;line-height:1.3;white-space:normal;justify-content:center}',
+            '.llr-pick .llr-btn i{color:#315788;font-size:21px}.llr-pick .llr-btn:is(:hover,:focus-visible){background:#ffedc6}',
+            '.llr-pick:after{content:"";position:absolute;left:var(--tip);width:14px;height:14px;background:#1f3a68;transform:rotate(45deg);bottom:-6px}',
+            '.llr-pick.below:after{top:-6px;bottom:auto}',
+            '@media(max-width:600px){.llr-fabs.llr-tools{left:10px;right:10px;top:56px;flex-direction:row;justify-content:center;gap:5px;pointer-events:none}',
+            '.llr-tools .llr-fab{pointer-events:auto;flex:1 1 0;max-width:58px;min-width:0;height:48px;padding:4px 0;gap:0;font-size:0;flex-direction:column;justify-content:center;border-radius:13px}',
+            '.llr-tools .llr-fab i{font-size:15px}.llr-tools .llr-fab:after{content:attr(data-short);font-size:12px;line-height:1.2;margin-top:4px}}',
             '.llr-fab:hover{border-color:#d98fb0}',
             '.llr-fab:disabled{opacity:.5;cursor:default}',
             // 布置模式的工具列：螢幕座標，不跟著舞台縮放。手機放不下一排就換行（字不准被擠成直的一個字一行）
@@ -637,6 +652,12 @@
             sf.innerHTML = '<i class="fa-solid fa-couch"></i> 沙發樣式';
             sf.onclick = function () { _openStyles(root, 'sofa'); };
             box.appendChild(fl); box.appendChild(rg); box.appendChild(tb); box.appendChild(cf); box.appendChild(sf);
+            // 窄螢幕左欄會蓋住靠左牆的電視與書櫃，工具列移到標題下方。
+            box.classList.add('llr-tools');
+            for (const b of box.children) {
+                const name = b.textContent.trim();
+                b.setAttribute('aria-label', name); b.dataset.short = name.replace('樣式', '');
+            }
             root.appendChild(box);
             return;
         }
@@ -1376,7 +1397,7 @@
             // speed：房間的人預設每秒 0.55 公尺（NPC 散步），玩家自己走會覺得一進房突然變慢（大廳約每秒 320 舞台像素、這裡只剩 120）；1.0＝約 220、步伐照倍率跟著快
             // 布置過＝照存的擺法（位置照存的、樣式照樣式鈕）；沒布置過＝MY_HOME 的預設擺法
             const saved = Array.isArray(cfg.items) && cfg.items.length && MH.restyle ? { type: 'myLiving', nid: Math.max(+cfg.nid || 0, 20, ...cfg.items.map(i => (+i.id || 0) + 1)), parcels: [], items: MH.restyle(cfg.items), people: [] } : null;
-            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: PRESET_SPEED, travel: () => _presetExitNow(pv), state: saved || undefined });
+            const H = A.home({ dorm: MH, chars: c ? { me: c } : {}, now, speed: PRESET_SPEED, onHint: code => _pickHint(pv, code), travel: () => _presetExitNow(pv), state: saved || undefined });
             pv.H = H;
             const R = H.room(), D = R.dims;
             // 加蓋樓層的柱子＝房間裡的一件積木家具（MY_HOME 的 liftBeacon）：公寓有電梯才擺，沒有就拿掉
@@ -1426,7 +1447,7 @@
             _ctx = { unitId: info.id, unitName: info.name, spec: null, room: null, viewBox: null, fit: null, floor: null, exit: info.exit, items: null, deco: null, preset: pv };
             stage.enterRoom({
                 base: base, mask: mk.toDataURL('image/png'), floorStage: floorStage,
-                header: { name: info.name, badge: info.badge || (info.name + '的房間'), ph: c ? '點地板走過去、點沙發或椅子坐下，再點一下站起來；點門口地墊出門…' : '在房裡走走；用造型店配的小人才能坐沙發、坐椅子…' },
+                header: { name: info.name, badge: info.badge || (info.name + '的房間'), ph: c ? '點地板走過去，靠近家具會亮起，點一下選動作；點門口地墊出門…' : '在房裡走走；用造型店配的小人才能坐沙發、坐椅子…' },
                 exit: info.exit, doors: doors, actorPx: actorPx, spawn: { x: sp[0], y: sp[1] },
             });
             try { if (win.PhoneSystem && typeof win.PhoneSystem.goHome === 'function') win.PhoneSystem.goHome(); } catch (e) {}
@@ -1472,6 +1493,15 @@
             }
         }
         cv.addEventListener('pointerdown', (e) => _presetClick(pv, e));
+        pv.onEsc = e => {
+            if (e.key !== 'Escape' || !pv.pick) return;
+            e.preventDefault(); e.stopImmediatePropagation(); _pickClose(pv);
+        };
+        pv.onOutside = e => {
+            if (pv.pick && !pv.pick.el.contains(e.target) && e.target !== cv) _pickClose(pv);
+        };
+        win.addEventListener('keydown', pv.onEsc, true);
+        d.addEventListener('pointerdown', pv.onOutside, true);
         const onScene = (e) => { if (!e.detail || e.detail.scene !== 'room' || !_ctx || _ctx.preset !== pv) _presetStop(pv); };
         pv.onScene = onScene; win.addEventListener('lstage-scene', onScene);
         let last = 0, busy = false;
@@ -1494,6 +1524,10 @@
     function _presetStop(pv) {
         if (!pv || !pv.alive) return;
         pv.alive = false;
+        _pickClose(pv);
+        pv.near?.remove(); pv.notice?.remove(); clearTimeout(pv.noticeTimer);
+        win.removeEventListener('keydown', pv.onEsc, true);
+        d.removeEventListener('pointerdown', pv.onOutside, true);
         if (pv.arr) _arrClose(pv);
         if (pv.raf) cancelAnimationFrame(pv.raf);
         if (pv.onScene) win.removeEventListener('lstage-scene', pv.onScene);
@@ -1539,6 +1573,7 @@
         }
         // 搖桿（手機）、方向鍵：舞台那邊推的是藏著的主角，這裡改成叫房間裡的人往那個方向走一小段（每 0.25 秒換一次目標）；坐著＝先站起來
         const player=H.state.people[0];
+        if (pv.c) _pickUpdate(pv, who, player);
         if (player && !player.threshold && !pv.departing && pv.entryTap) {
             const tap=pv.entryTap; pv.entryTap=null;
             _presetGo(pv,player,tap.hit,tap.q);
@@ -1554,6 +1589,7 @@
             const t = pv.now();
             const out = p && ((p.act && p.act.kind === 'doorOut') || (p.walk && p.walk.then && p.walk.then.kind === 'doorOut'));   // 正在走出門：還按著方向鍵也別把這段蓋掉
             if (p && (jx || jy) && !out) {
+                _pickClose(pv);
                 if (p.act && SIT_KINDS[p.act.kind] && !p.walk) _presetStand(pv, p, null);
                 else if (!pv.joyT || t - pv.joyT > 0.08) {
                     // 玩家自己按方向鍵＝直接操作：每 0.08 秒往按的方向看 0.35 公尺、照房間的找路走（家具照樣擋），
@@ -1604,6 +1640,117 @@
         S.player.x = door.x + door.w / 2; S.player.y = door.y + door.h / 2; S.player.dest = null;
     }
     // 點一下：坐著＝先站起來（再去做點的那件）；沙發、餐椅＝走過去坐；門口地墊＝出門；地板＝走過去
+    const PICK_ICONS = {
+        sit:'couch', stand:'person', nap:'moon', phone:'mobile-screen', tv:'tv', read:'book-open',
+        chop:'utensils', chopLap:'bowl-food', washDish:'soap', brew:'mug-saucer', brewLazy:'mug-hot',
+        waterCup:'glass-water', bottleSip:'bottle-water', game:'gamepad', write:'pen', lamp:'lightbulb',
+        bedtime:'bed', bedClothed:'moon', wakeBed:'sun', wakeLazy:'clock', bedPhone:'mobile-screen',
+        dress:'shirt', shoes:'shoe-prints', trash:'trash', shower:'shower', soak:'bath', laundry:'soap'
+    };
+    const PICK_LABEL = { nap:'小睡', read:'看書', stand:'站起來', chop:'做飯吃', chopLap:'端去沙發', brew:'泡咖啡', brewLazy:'喝完留杯', washDish:'洗碗', wakeLazy:'賴床', bedClothed:'直接睡', bedtime:'換衣就寢' };
+    function _pickName(pv, it) {
+        return ({sofa:'沙發',tvStand:'電視',bigBookcase:'書櫃'})[it.type] || pv.H.catOf(it.type).name;
+    }
+    function _pickClose(pv) { pv.pick?.el.remove(); pv.pick = null; }
+    function _pickHint(pv, code) {
+        const msg = {noSofa:'沙發沒有空位',noSeat:'這裡沒有足夠的空間',noRemote:'茶几上沒有遙控器',bookTaken:'書已經有人在看',noRobe:'架上沒有浴袍',robeTaken:'浴袍已經有人在用'}[code];
+        if (!msg || !pv.alive) return;
+        pv.notice?.remove(); clearTimeout(pv.noticeTimer);
+        const el = pv.notice = d.createElement('div');
+        el.className = 'llr-near'; el.textContent = msg;
+        Object.assign(el.style, {left:'50%',bottom:'16%',transform:'translateX(-50%)'});
+        _STAGE()._S.root.appendChild(el);
+        pv.noticeTimer = setTimeout(() => el.remove(), 2000);
+    }
+    function _pickOptions(pv, it, p) {
+        const H = pv.H, a = p.act;
+        let list = H.actsOf(H.catOf(it.type));
+        if (it.type === 'kitchenCounter' || it.type === 'fridge') {
+            const kitchen = H.kitchenActs(it);
+            list = list.filter(([k]) => ['fridge','snack'].includes(k) || (k === 'cook' && pv.fr.objs[it.id]?.spots?.cook) || kitchen.some(x => x[0] === k));
+        }
+        if (list.some(x => x[0] === 'bedtime')) {
+            const asleep = a?.kind === 'lie' && a.fid === it.id;
+            list = list.filter(([k]) => asleep ? k.startsWith('wake') :
+                !k.startsWith('wake') && k !== 'lie' && (k !== 'bedtime' || H.state.items.some(i => i.type === 'wardrobe')));
+        }
+        if (it.type === 'deskPC' && !H.state.items.some(i => i.parent === it.parent && ['deskChair','gamingChair'].includes(i.type))) return [];
+        if (a && (a.seat ?? a.fid) === it.id && ['sit','phone','tv','read','nap','write','game'].includes(a.kind) && list.some(x => x[0] === 'sit'))
+            list = [['stand','站起來'], ...list.filter(([k]) => k !== 'sit' && k !== a.kind)];
+        return list;
+    }
+    function _pickPlace(pv, el, box) {
+        const root = el.parentElement, rr = root.getBoundingClientRect(), r = pv.cv.getBoundingClientRect();
+        const sx = root.clientWidth / rr.width, sy = root.clientHeight / rr.height;
+        const x = (r.left - rr.left + ((box.x0 + box.x1)/2 - pv.vb[0]) * r.width / pv.vb[2]) * sx;
+        const y = v => (r.top - rr.top + (v - pv.vb[1]) * r.height / pv.vb[3]) * sy;
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const left = Math.max(8, Math.min(root.clientWidth - w - 8, x - w/2)), above = y(box.y0) - h - 12;
+        const below = above < 52 && y(box.y1) + 12 + h < root.clientHeight - 8;
+        el.classList.toggle('below', below);
+        el.style.setProperty('--tip', Math.max(15, Math.min(w-28,x-left-7)) + 'px');
+        el.style.left = left + 'px';
+        el.style.top = Math.max(8, Math.min(root.clientHeight - h - 8, below ? y(box.y1) + 12 : above)) + 'px';
+    }
+    function _pickUpdate(pv, who, p) {
+        if (pv.pick) { _pickPlace(pv, pv.pick.el, pv.pick.hit); return; }
+        let best = null, dist = .43;
+        if (who && !pv.arr && !pv.departing && !p.threshold && !p.act && !pv.standing) {
+            for (const it of pv.H.state.items) {
+                const ob = pv.fr.objs[it.id];
+                if (!ob?._foot?.length || it.type === 'dormExit' || !_pickOptions(pv,it,p).length) continue;
+                const q = win.OS_ROOM_LIVE.nearOn(ob._foot, who), gap = Math.hypot(who.x-q.x, who.z-q.z);
+                if (gap < dist) { dist = gap; best = it; }
+            }
+        }
+        if (!best) { pv.near?.remove(); pv.near = null; return; }
+        const box = _presetHit(pv, null, best.id);
+        if (!box) return;
+        if (!pv.near) {
+            pv.near = d.createElement('div'); pv.near.className = 'llr-near';
+            _STAGE()._S.root.appendChild(pv.near);
+        }
+        const name = _pickName(pv,best);
+        if (pv.near.textContent !== name) pv.near.textContent = name;
+        _pickPlace(pv, pv.near, box);
+        const g = pv.g, fp = pv.fr.objs[best.id].footprint;
+        g.save(); g.beginPath();
+        for (const v of fp) g.lineTo((v[0]-pv.vb[0])*pv.cv.width/pv.vb[2], (v[1]-pv.vb[1])*pv.cv.height/pv.vb[3]);
+        g.closePath(); g.strokeStyle = '#ffdd99bb'; g.lineWidth = 2; g.shadowBlur = 9; g.shadowColor = '#ffcb65'; g.stroke(); g.restore();
+    }
+    function _pickOpen(pv, p, hit, q) {
+        const { it } = hit, options = _pickOptions(pv,it,p);
+        if (!options.length) return;
+        pv.near?.remove(); pv.near = null;
+        const el = d.createElement('div'), top = d.createElement('header'), title = d.createElement('strong');
+        const close = d.createElement('button'), row = d.createElement('div');
+        el.className = 'llr-pick'; row.className = 'llr-options'; title.textContent = _pickName(pv,it);
+        close.type = 'button'; close.setAttribute('aria-label','關閉'); close.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+        close.onclick = () => _pickClose(pv);
+        top.append(title,close); el.append(top,row);
+        const cols = Math.min(3,options.length);
+        el.style.setProperty('--cols',cols);
+        el.style.width = 'min(' + Math.max(146,cols*86+8) + 'px,calc(100% - 16px))';
+        for (const [kind,label] of options) {
+            const b = _btn('fa-solid fa-' + (PICK_ICONS[kind] || 'hand-pointer'), PICK_LABEL[kind] || label);
+            b.dataset.action = kind; b.title = label;
+            b.onclick = () => {
+                _pickClose(pv);
+                if (!pv.alive || pv.departing || pv.arr || !_pickOptions(pv,it,p).some(x => x[0] === kind)) return;
+                const next = {hit:{it,kind:'action',action:kind},q};
+                if (p.threshold) { pv.entryTap = next; return; }
+                if (pv.standing) { pv.pending = next; return; }
+                if (p.act?.kind === 'sit' && !p.walk) _presetStand(pv,p,kind === 'stand' ? null : next);
+                else if (kind === 'stand') pv.H.stop(p);
+                else _presetGo(pv,p,next.hit,q);
+            };
+            row.appendChild(b);
+        }
+        for (const ev of ['pointerdown','click','touchstart']) el.addEventListener(ev, e => e.stopPropagation());
+        pv.pick = {el,hit}; _STAGE()._S.root.appendChild(el); _pickPlace(pv,el,hit);
+        el.animate([{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'scale(1)'}],
+            {duration:win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 145,easing:'ease-out'});
+    }
     function _presetClick(pv, e) {
         if (pv.arr) { _arrDown(pv, e); return; }   // 布置中：點＝選／放、按住＝拖
         e.preventDefault(); e.stopPropagation();
@@ -1614,6 +1761,12 @@
         const hit = _presetHit(pv, q), H = pv.H, p = H.state.people[0];
         if (!p) return;
         if (pv.departing) return;
+        if (pv.pick) {
+            const same = pv.pick.hit.it.id === hit?.it.id;
+            _pickClose(pv);
+            if (same || !hit || hit.kind === 'exit') return;
+        }
+        if (hit?.kind === 'pick') { _pickOpen(pv,p,hit,q); return; }
         if (p.threshold) {
             pv.entryTap={hit,q}; return;
         }
@@ -1628,24 +1781,7 @@
     }
     function _presetGo(pv, p, hit, q) {
         const H = pv.H, D = pv.R.dims;
-        if (hit && (hit.kind === 'kitchen' || hit.kind === 'bed')) {
-            const root = _STAGE()._S.root;
-            if (root.querySelector('.llr-sheet')) return;
-            const sheet=d.createElement('div'), card=d.createElement('div'), row=d.createElement('div');
-            sheet.className='llr-sheet'; card.className='llr-card'; row.className='llr-floors';
-            const sleeping=p.act && p.act.kind==='lie' && p.act.fid===hit.it.id;
-            const choices=hit.kind==='bed' ? (sleeping ? [['wakeBed','起床摺被'],['wakeLazy','再睡一下，起來不摺被']] :
-                H.state.items.some(i=>i.type==='wardrobe') ? [['bedtime','換睡衣就寢'],['bedClothed','穿原衣服睡']] : [['bedClothed','睡覺']]) : H.kitchenActs(hit.it);
-            choices.forEach(([kind,label])=>{
-                const b=_btn(hit.kind==='bed'?'fa-solid fa-bed':kind==='washDish'?'fa-solid fa-soap':kind.startsWith('chop')?'fa-solid fa-utensils':'fa-solid fa-mug-saucer',label);
-                b.onclick=()=>{ sheet.remove(); H.doAct(p,hit.it,kind); };
-                row.appendChild(b);
-            });
-            const close=_btn('fa-solid fa-xmark','關上');
-            close.onclick=()=>sheet.remove(); card.append(row,close); sheet.appendChild(card); root.appendChild(sheet);
-            return;
-        }
-        if (hit && hit.kind === 'sit') { H.doAct(p, hit.it, 'sit'); return; }
+        if (hit?.kind === 'action') { H.doAct(p, hit.it, hit.action); return; }
         if (hit && hit.kind === 'exit') { _presetDepart(pv); return; }
         const pt = H.floorAt(q[0], q[1]);
         if (pt && _presetAtDoor(pv, pt.x, pt.z)) { _presetDepart(pv); return; }   // 點在門外（門口地墊再往外）＝出門
@@ -1674,15 +1810,14 @@
             if (nx) _presetGo(pv, p, nx.hit, nx.q);
         }, (L - B) * 1000 + 80);
     }
-    // 點到哪件：沙發、餐椅（能坐的）、門口地墊；畫面上的家具＝地上那塊往上長家具的高度
-    function _presetHit(pv, q) {
+    // 以同一個投影範圍判定點擊與浮層錨點。
+    function _presetHit(pv, q, id) {
         const H = pv.H, objs = (pv.fr && pv.fr.objs) || {}, R = pv.R;
         let best = null;
         H.state.items.forEach((it) => {
-            const cat = H.catOf(it.type), acts = cat ? H.actsOf(cat).map(x => x[0]) : [];
-            const kind = it.type === 'dormExit' ? 'exit' : acts.indexOf('sit') >= 0 ? 'sit' : (it.type==='kitchenCounter' || it.type==='fridge') && H.kitchenActs(it).length ? 'kitchen' : acts.includes('bedtime') ? 'bed' : null;
-            const ob = objs[it.id];
-            if (!kind || !ob) return;
+            if (id != null && id !== it.id) return;
+            const ob = objs[it.id], kind = it.type === 'dormExit' ? 'exit' : 'pick';
+            if (!ob || (kind === 'pick' && (!pv.c || !_pickOptions(pv,it,H.state.people[0]).length))) return;
             let x0, x1, y0, y1;
             const fp = ob.footprint && ob.footprint.length ? ob.footprint : null;
             if (fp) {
@@ -1694,8 +1829,8 @@
             } else if (ob.spots && ob.spots.use) {
                 const u = R.project(ob.spots.use.x, 0, ob.spots.use.z); x0 = u[0] - 40; x1 = u[0] + 40; y0 = u[1] - 30; y1 = u[1] + 16;
             } else return;
-            if (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1) return;
-            if (!best || y1 > best.y1) best = { it, kind, y1 };   // 疊在一起：離鏡頭近的那件
+            if (q && (q[0] < x0 || q[0] > x1 || q[1] < y0 || q[1] > y1)) return;
+            if (!best || y1 > best.y1) best = { it, kind, x0, x1, y0, y1 };   // 疊在一起：離鏡頭近的那件
         });
         return best;
     }
@@ -1760,7 +1895,7 @@
             on = true;
             const p = _arrPt(pv, ev), f = p && pv.H.floorAt(p[0], p[1]);
             if (!_arrInRoom(pv, f)) return;
-            const o = Object.assign({}, orig, pv.H.optAt(it.type, f));
+            const o = Object.assign({}, orig, pv.H.optAt(it.type, f, orig));
             bad = pv.H.clashOf(it, o) != null; it.opt = o;
             if (bad) it.bad = true; else delete it.bad;
         };
@@ -1843,7 +1978,7 @@
         if (it) {
             const c = H.catOf(it.type) || {}, add = (icon, txt, fn) => { const b = _btn(icon, txt); b.onclick = fn; a.selBox.appendChild(b); return b; };
             const ttl = d.createElement('div'); ttl.className = 'llr-side-selname'; ttl.textContent = _arrName(pv, it); a.selBox.appendChild(ttl);
-            if (!it.parent) add('fa-solid fa-up-down-left-right', '移位', () => { a.pending = { label: _arrName(pv, it), drop: f => H.tryPlace(it, Object.assign({}, it.opt, H.optAt(it.type, f))) }; _arrTip(pv); _arrPaint(pv); });
+            if (!it.parent) add('fa-solid fa-up-down-left-right', '移位', () => { a.pending = { label: _arrName(pv, it), drop: f => H.tryPlace(it, Object.assign({}, it.opt, H.optAt(it.type, f, it.opt))) }; _arrTip(pv); _arrPaint(pv); });
             if (H.canTurn(it)) add('fa-solid fa-rotate-right', '轉 90 度', () => { const r = H.tryPlace(it, H.turnOpt(it)); if (!r.ok) _arrTip(pv, H.clashMsg(r.hit)); else { _arrSave(pv); _arrTip(pv); } _arrPaint(pv); });
             if (it.type === 'diningChair') add('fa-solid fa-right-left', '換到另一邊', () => { it.opt = Object.assign({}, it.opt, { side: it.opt.side === 'left' ? 'right' : 'left' }); _arrSave(pv); _arrPaint(pv); });
             (c.opts || []).forEach(([k, n, dflt]) => {
@@ -1854,6 +1989,7 @@
         }
     }
     function _arrOpen(root, pv) {
+        if (pv) _pickClose(pv);
         if (!pv || pv.arr || root.querySelector('.llr-side')) return;
         const side = d.createElement('div'); side.className = 'llr-side';
         side.addEventListener('pointerdown', e => e.stopPropagation());

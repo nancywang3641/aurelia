@@ -72,18 +72,25 @@
         // 每 10 秒：安靜就重做一包舊的；一個要畫的人都沒有（例如進了沒有常客的房間、一開始就沒人）就排睡覺
         setInterval(() => { _maybeRefresh(); if (!_binds.size && _rtNow && !_rtNow.asleep) _sleepLater(); }, 10000);
     }
+    function _idleForPacks(rt) {
+        if (!rt || typeof rt.refreshStale !== 'function' || rt.refreshing || rt.baker) return false;
+        const LS = window.LobbyStage, S = LS && LS._S;
+        if (document.hidden || !S || !S.active || S.scene === 'cafe') return false;
+        try { if (LS._b && LS._b.stageHidden && LS._b.stageHidden()) return false; } catch (e) { return false; }
+        if (Date.now() - _lastInput < IDLE_REFRESH_MS) return false;
+        const home = window.OS_LANDLORD_ROOM?._preset?.();
+        if (home && home.alive !== false) return false;
+        if (Object.values(S.keys || {}).some(Boolean) || S.joy?.x || S.joy?.y) return false;
+        return !S.player?.walking && !S.player?.dest;
+    }
     async function _maybeRefresh() {
         const rt = _rtP ? await _rtP : null;
-        if (!rt || typeof rt.refreshStale !== 'function' || rt.refreshing || rt.baker) return;
-        const LS = window.LobbyStage, S = LS && LS._S;
-        if (document.hidden || !S || !S.active || S.scene === 'cafe') return;
-        try { if (LS._b && LS._b.stageHidden && LS._b.stageHidden()) return; } catch (e) { return; }
-        if (Date.now() - _lastInput < IDLE_REFRESH_MS) return;
+        if (!_idleForPacks(rt)) return;
         let left = 1;
         try { const st = typeof rt.stale === 'function' ? rt.stale() : null; if (st != null) left = typeof st === 'number' ? st : (st.length != null ? st.length : st.size || 0); } catch (e) {}
-        if (left) { _queue = _queue.then(() => rt.refreshStale({ max: 1 })).catch(e => console.warn('[LobbyEmber] 重做舊包失敗', e)); return; }
+        if (left) { _queue = _queue.then(() => _idleForPacks(rt) && rt.refreshStale({ max: 1 })).catch(e => console.warn('[LobbyEmber] 重做舊包失敗', e)); return; }
         // 造型店的清單（髮型、眼睛）衣櫥改過以後先用上一版開店（rt.catalogStale），安靜的時候才開衣櫥重列
-        if (rt.catalogStale && !rt._hold) { _queue = _queue.then(() => rt.catalog({ fresh: true })).catch(e => console.warn('[LobbyEmber] 重列造型店清單失敗', e)); return; }
+        if (rt.catalogStale && !rt._hold) { _queue = _queue.then(() => _idleForPacks(rt) && !rt._hold && rt.catalog({ fresh: true })).catch(e => console.warn('[LobbyEmber] 重列造型店清單失敗', e)); return; }
         // 常客和店員的包還沒做過的，安靜的時候先做（一次最多做一位；做過的只是讀快取，一路讀過去）：
         //   第一次進書咖、造型店換成那位的髮型或整套（quickPack 要拿那位的包）就不用等衣櫥
         if (typeof rt._packOf !== 'function' || !rt.cast) return;
@@ -91,7 +98,7 @@
         if (!_warmLeft) { const cast = rt.cast(); _warmLeft = cast.concat(cast.map(c => _hairSrc(cast, c))); }   // 每位的包＋每頂頭髮戴在店員身上那包（造型店拼包要用）
         if (!_warmLeft.length) return;
         _queue = _queue.then(async () => {
-            while (_warmLeft.length) {
+            while (_warmLeft.length && _idleForPacks(rt)) {
                 const g = _warmLeft.shift(), t0 = performance.now();
                 await rt._packOf(g);
                 if (performance.now() - t0 > 400) break;   // 這位是真的做了（不是讀快取）：這一輪到這裡

@@ -784,10 +784,12 @@
         return '<path d="' + _polyD(hull(bot.concat(top))) + '" fill="' + col.side + '" stroke="' + col.edge + '" stroke-width="' + _f(Math.max(1.1, pxm * 0.011)) + '" stroke-linejoin="round"/>';
     }
     // 這一刻人在哪、坐了多少（ACTIONS 有 sit 的動作用）：move 0→1＝從 from 走到 stand；sit 0→1＝從 stand 跳上 seat（中間拱起來一點）
-    function actionSeat(id, t, spot) {
+    function actionSeat(id, t, spot, arrival) {
+        // 從實際可達的落腳點起步，終點仍是這個座位自己的椅墊。
+        var start = arrival || spot.from;
         var A = ACTIONS[id], u = Math.max(0, Math.min(1, t / A.len));
         var m = A.move ? _sampleOnce(A.move, u, function (k) { return k.v; }) : 1, s = A.sit ? _sampleOnce(A.sit, u, function (k) { return k.v; }) : 0;
-        var fx = spot.from.x + (spot.stand.x - spot.from.x) * m, fz = spot.from.z + (spot.stand.z - spot.from.z) * m;
+        var fx = start.x + (spot.stand.x - start.x) * m, fz = start.z + (spot.stand.z - start.z) * m;
         return { x: fx + (spot.seat[0] - fx) * s, z: fz + (spot.seat[2] - fz) * s, y: spot.seat[1] * s + Math.sin(Math.PI * s) * 0.09, sit: s };
     }
     // 🪑 坐著（或正在跳上去）的人：pos＝actionSeat 回傳的；p.seatY＝那個人側面坐好時屁股在那格的 y（衣櫥 sitSide 那格椅子 image 的 y＋715×0.2）。
