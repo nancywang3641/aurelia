@@ -1267,30 +1267,33 @@
             rootEl.classList.remove('jrnl-bk-holding');
         }
 
-        // ✕：頁面淡掉、封面闔回來、整本挪回正中，然後才回大廳
+        // 闔書時把原來的兩頁放到各自的紙面上，封面翻轉、右頁平移，沿用同一組透視和陰影。
         function _bkClose(done) {
             _bkSettle();
             BK.state = 'closing';
             _sfx('book_close');
-            const fades = [leftEl, rightEl, container.querySelector('.jrnl-tabs')].map(el =>
-                _bkAnim(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 220 * BK_FAST }));
-            setTimeout(() => {
-                if (BK.state !== 'closing') return;
-                rootEl.classList.remove('jrnl-bk-open');
-                rootEl.classList.add('jrnl-bk-closed');
-                fades.forEach(a => a && a.cancel());
-                const bk = rootEl.querySelector('.jrnl-bk');
-                const T = 1150 * BK_FAST;
-                _bkAnim(_bkQ('.jrnl-bk-cover'), [{ transform: 'rotateY(-180deg)' }, { transform: 'rotateY(0deg)' }], { duration: T, easing: 'cubic-bezier(.55,0,.35,1)' });
-                _bkAnim(bk, [{ transform: 'translateX(0%) scale(1)' }, { transform: 'translateX(-24.2%) scale(.94)' }], { duration: T * 1.05, easing: 'cubic-bezier(.5,0,.3,1)' });
-                _bkAnim(_bkQ('.jrnl-bk-shadow'), [{ left: '1.2%' }, { left: '49.6%', offset: .6 }, { left: '49.6%' }], { duration: T, easing: 'cubic-bezier(.5,0,.3,1)' });
-                _bkAnim(_bkQ('.jrnl-bk-lthshade'), [{ opacity: .8 }, { opacity: .8, offset: .5 }, { opacity: 0 }], { duration: T });
-                _bkAnim(_bkQ('.jrnl-bk-pshade'), [{ opacity: 0 }, { opacity: .8, offset: .5 }, { opacity: .8 }], { duration: T });
-                _bkAnim(_bkQ('.jrnl-bk-cast'), [{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: .85, offset: .8 }, { opacity: 0 }], { duration: T });
-                _bkAnim(_bkQ('.jrnl-bk-thick'), [{ opacity: 0 }, { opacity: 1 }], { duration: 200 * BK_FAST, delay: T * .9, fill: 'both' });
-                _bkAnim(_bkQ('.jrnl-bk-tail'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300 * BK_FAST, delay: T * .9, fill: 'both' });
-                setTimeout(done, T * 1.06);
-            }, 230 * BK_FAST);
+            const listTop = listEl.scrollTop, rightTop = rightEl.scrollTop;
+            const base = _bkQ('.jrnl-bk-base');
+            const inside = _bkQ('.jrnl-bk-pimg');
+            rootEl.classList.remove('jrnl-bk-open');
+            rootEl.classList.add('jrnl-bk-closed');
+            leftEl.inert = rightEl.inert = true;
+            inside.prepend(leftEl);
+            base.appendChild(rightEl);
+            // 重新掛載會重設捲動。兩頁都定位完再還原目錄與內文。
+            listEl.scrollTop = listTop;
+            rightEl.scrollTop = rightTop;
+            const bk = rootEl.querySelector('.jrnl-bk');
+            const T = 1150 * BK_FAST;
+            _bkAnim(_bkQ('.jrnl-bk-cover'), [{ transform: 'rotateY(-180deg)' }, { transform: 'rotateY(0deg)' }], { duration: T, easing: 'cubic-bezier(.55,0,.35,1)' });
+            _bkAnim(bk, [{ transform: 'translateX(0%) scale(1)' }, { transform: 'translateX(-24.2%) scale(.94)' }], { duration: T * 1.05, easing: 'cubic-bezier(.5,0,.3,1)' });
+            _bkAnim(_bkQ('.jrnl-bk-shadow'), [{ left: '1.2%' }, { left: '49.6%', offset: .6 }, { left: '49.6%' }], { duration: T, easing: 'cubic-bezier(.5,0,.3,1)' });
+            _bkAnim(_bkQ('.jrnl-bk-lthshade'), [{ opacity: .8 }, { opacity: .8, offset: .5 }, { opacity: 0 }], { duration: T });
+            _bkAnim(_bkQ('.jrnl-bk-pshade'), [{ opacity: 0 }, { opacity: .8, offset: .5 }, { opacity: .8 }], { duration: T });
+            _bkAnim(_bkQ('.jrnl-bk-cast'), [{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: .85, offset: .8 }, { opacity: 0 }], { duration: T });
+            _bkAnim(_bkQ('.jrnl-bk-thick'), [{ opacity: 0 }, { opacity: 1 }], { duration: 200 * BK_FAST, delay: T * .9, fill: 'both' });
+            _bkAnim(_bkQ('.jrnl-bk-tail'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300 * BK_FAST, delay: T * .9, fill: 'both' });
+            setTimeout(done, T * 1.06);
         }
 
         // 卡片點擊：切換 active；手機自動切到詳情頁
