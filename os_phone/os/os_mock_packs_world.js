@@ -301,6 +301,26 @@
                 at(['一個人半夜回到關了的店，把沒寄出的信放回櫃台。', '兩個人在停電的街口等車，誰都不先開口。', '有人把舊地圖上的一條路劃掉，又在旁邊補一條。'], v + k) + '</material>';
             return [one(0), one(1), '<say>（測試）剪好了</say>'].join('\n');
         }
+        // 孵化那班（12-20：使用者按孵化不再選去處，去處由這班定）：住進說明裡列的第一本書、第一個地方；沒有書就開新書
+        if (/【這班：(?:挑點子)?孵化】/.test(t)) {
+            const m = /「([^」\n]+)」[^\n]*\n  地方：([^、\n]+)/.exec(t);
+            const canBook = /dest="[^"]*book/.test(t);
+            if (m) return '<hatch idea="1" dest="card" book="' + m[1] + '" place="' + m[2].trim() + '">（測試回覆）照測試流程住進第一個地方。</hatch>\n<say>（測試）定好了</say>';
+            return canBook ? '<hatch idea="1" dest="book">（測試回覆）沒有書，先開一本。</hatch>' : '<nohatch>（測試回覆）放不進這幾本書</nohatch>';
+        }
+        // 角色卡那條線：討論 → 寫角色卡 → 挑毛病（新地方、新書、世界門企劃還沒有假回覆，退回小機說話那則）
+        if (/【這班：討論角色卡】/.test(t)) return '<talk ready="yes">（測試回覆）這個人住得下，照他平常的日子往下寫就好。</talk>\n<say>（測試）可以寫了</say>';
+        if (/【這班：寫角色卡】/.test(t)) {
+            return '<card title="（測試）守倉庫的人"><front>（測試回覆）一個守著舊倉庫的人，想在搬走前把欠的人情還完。</front>' +
+                '<person name="測試路人甲">（測試回覆）守倉庫的人，話少，幾份人情一直記著。</person>' +
+                '<node name="倉庫要收了" after="開頭" when="房東來貼公告的那天">（測試回覆）可以幫他找人，可以勸他放手，也可以什麼都不做。</node>' +
+                '<node name="當年幫過他的人" after="倉庫要收了" when="他去敲那扇門">（測試回覆）對方記得或不記得，各走各的路。</node>' +
+                '<ending name="還清了" kind="good" from="當年幫過他的人">（測試回覆）東西送到了，倉庫照樣收。</ending>' +
+                '<ending name="來不及" kind="bad" from="倉庫要收了">（測試回覆）倉庫先被清空，他什麼都沒還上。</ending>' +
+                '<ending name="換他被記得" kind="surprise" from="當年幫過他的人">（測試回覆）對方反過來說欠他的更多。</ending>' +
+                '<secret>（測試回覆）那筆人情其實是別人替他擔的，知道的只有房東。</secret><note>（測試）寫好了</note></card>\n<say>（測試）寫好了</say>';
+        }
+        if (/【這班：挑毛病】/.test(t) && /寫了這張角色卡/.test(t)) return '<review><note>（測試回覆）看過了，沒有要改的。</note></review>\n<say>（測試）挑完了</say>';
         if (/【這班：湊點子】/.test(t)) {
             // 有骰到組（12-17）：照組交，帶核心人物；沒有就照舊用 from
             const head = /骰子骰到/.test(t)

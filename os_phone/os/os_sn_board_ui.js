@@ -35,7 +35,10 @@
         if (a && a.registerHelp) a.registerHelp({
             sn_board: { title: 'SN 32 樓研討室', body:
                 '值班的人照時間來上班，一次只做一件事：先剪素材，攢到 10 張再湊成點子。\n' +
+                '點子頁最上面「這個月的主題」可以挑一到兩個世界（世界門書架上的書，或開一個新世界）：值班的人只替這幾個世界剪素材、湊點子；沒挑就是不限。隨時能換。\n' +
                 '孵化交給值班的人：他們自己挑點子、決定做成角色卡、新地方還是新書，輪流討論幾段（妳可以在點子頁插一句話），寫好再由另一位挑毛病。挑過毛病就直接交給世界門，不用等妳看。\n' +
+                '妳自己按「孵化」也不用選去處：那個點子排到最前面，下一班的人決定它住哪本書的哪個地方，書裡沒有適合的地方才寫成新的一區。\n' +
+                '「角色單」是另外下的：寫要什麼樣的角色、挑他住哪個世界，值班的人照單做成角色卡。\n' +
                 '交出去的都在「收進世界」那頁，標「新」的是妳還沒翻過的；點進去可以看，不喜歡就按「收回來」，它會回到白板上，妳再回爐或放棄。\n' +
                 '企劃書不是劇本：寫的是那個世界裡有誰、有哪幾個岔路、可能怎麼收（好的、壞的、出乎意料的都有），讓演故事的 AI 照妳的選擇走。\n' +
                 '點開一份企劃書：上面是方向，下面封起來的是整份內容。「我要當玩家」不按偷看就看不到；「我要當作者」整份攤開。\n' +
@@ -280,10 +283,14 @@
     }
     function _ideaCard(i, b) {
         const can = S.canHatch(b);
-        const tag = i.state === 'hatching' ? '<span class="snb-tag snb-t-run">' + _hatchingLabel(i) + '</span>' : '';
+        const queued = i.state === 'wild' && !!i.picked;
+        const tag = i.state === 'hatching' ? '<span class="snb-tag snb-t-run">' + _hatchingLabel(i) + '</span>'
+            : queued ? '<span class="snb-tag snb-t-run">' + (i.order ? '角色單・等開工' : '等開工') + '</span>'
+            : i.pickNote ? '<span class="snb-tag snb-t-hot">沒孵成</span>' : i.order ? '<span class="snb-tag snb-t-ok">角色單</span>' : '';
         return '<div class="snb-note ' + (i.state === 'hatching' ? 'snb-w is-pending' : 'snb-y') + '"><button class="snb-note-hit" data-snb="open-idea" data-id="' + esc(i.id) + '">' + tag + '<span class="snb-note-tx">' + esc(i.text) + '</span>' +
             '<span class="snb-meta">' + esc(i.byName || '') + (i.hatchBy ? '・' + esc(i.hatchBy.name) + ' 挑來孵' : '') + '・' + _ago(i.at) + '</span></button>' +
-            (i.state === 'wild' ? '<button class="snb-hatch" data-snb="hatch" data-id="' + esc(i.id) + '"' + (can ? '' : ' disabled') + '><i class="fa-solid fa-egg"></i>' + (can ? '孵化' : '在做的滿了') + '</button>' : '') + '</div>';
+            (queued ? '<button class="snb-hatch is-queued" data-snb="unpick-idea" data-id="' + esc(i.id) + '"><i class="fa-solid fa-rotate-left"></i>取消</button>'
+                : i.state === 'wild' ? '<button class="snb-hatch" data-snb="hatch" data-id="' + esc(i.id) + '"' + (can ? '' : ' disabled') + '><i class="fa-solid fa-egg"></i>' + (can ? '孵化' : '在做的滿了') + '</button>' : '') + '</div>';
     }
     function _draftCard(d) {
         const tag = d.state === 'check' ? '<span class="snb-tag snb-t-run">挑毛病中</span>' : d.state === 'finish' ? '<span class="snb-tag snb-t-run">收尾中</span>'
@@ -331,7 +338,13 @@
                 (empty ? emptyHtml : b.world.length ? '<div class="snb-list">' + b.world.map(_worldCard).join('') + '</div>' : '<div class="snb-slot">還沒有交出去的</div>');
         }
         const wild = b.ideas.filter(i => i.state === 'wild');
-        return _kick('白板　／　' + _two(wild.length) + ' / ' + _two(S.CAPS.IDEAS), '野生點子', help) +
+        const th = S.normThemes(b.themes);
+        // 這個月的主題（先挑世界，值班的人只替它們剪素材、湊點子）＋角色單（角色不當主題，另外下單）
+        const themeHtml = '<div class="snb-theme"><button class="snb-theme-hit" data-snb="theme"><small>這個月的主題</small><span class="snb-theme-chips">' +
+            (th.length ? th.map(t => t.fresh ? '<b class="is-fresh"><i class="fa-solid fa-seedling"></i>新世界</b>' : '<b><i class="fa-solid fa-book"></i>' + esc(t.book) + '</b>').join('') : '<b class="is-none">不限</b>') +
+            '</span><i class="fa-solid fa-chevron-right"></i></button>' +
+            '<button class="snb-theme-order" data-snb="order"><i class="fa-solid fa-id-card"></i>角色單</button></div>';
+        return _kick('白板　／　' + _two(wild.length) + ' / ' + _two(S.CAPS.IDEAS), '野生點子', help) + themeHtml +
             (empty ? emptyHtml : wild.length ? '<div class="snb-list">' + wild.map(i => _ideaCard(i, b)).join('') + '</div>' : '<div class="snb-slot">素材攢到 10 張，他們會湊點子</div>');
     }
 
@@ -349,9 +362,12 @@
             const inp = body.querySelector('[data-f="talk"]');
             if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const go = body.querySelector('[data-snb="talk-send"]'); if (go) go.click(); } });
         };
-        return '<div class="snb-page">' + _pageHead(i.state === 'hatching' ? (i.dest ? _hatchingLabel(i).replace(/ \d.*$/, '') : (i.prev ? '回爐重寫中' : '寫稿中的點子')) : '野生點子') +
+        return '<div class="snb-page">' + _pageHead(i.state === 'hatching' ? (i.dest ? _hatchingLabel(i).replace(/ \d.*$/, '') : (i.prev ? '回爐重寫中' : '寫稿中的點子')) : i.order ? '角色單' : '野生點子') +
             '<div class="snb-front"><p>' + esc(i.text) + '</p>' + (i.keys && i.keys.length ? '<div class="snb-adds">' + i.keys.map(k => '<span>' + esc(k) + '</span>').join('') + '</div>' : '') +
                 (i.dest ? '<p class="snb-dest-line"><i class="fa-solid fa-door-open"></i>交到：' + esc(_destText(i)) + '</p>' : '') +
+                (!i.dest && i.order && i.orderBook ? '<p class="snb-dest-line"><i class="fa-solid fa-book"></i>住進「' + esc(i.orderBook.name) + '」</p>' : '') +
+                (i.state === 'wild' && i.picked ? '<p class="snb-dest-line"><i class="fa-solid fa-hourglass-half"></i>等下一班開工</p>' : '') +
+                (i.state === 'wild' && i.pickNote ? '<p class="snb-dest-line"><i class="fa-solid fa-circle-exclamation"></i>上次沒孵成：' + esc(i.pickNote) + '</p>' : '') +
                 (i.hatchBy ? '<p class="snb-dest-line"><i class="fa-solid fa-egg"></i>' + esc(i.hatchBy.name) + ' 挑來孵的' + (i.hatchWhy ? '：' + esc(i.hatchWhy) : '') + '</p>' : '') + '</div>' +
             (i.redo ? '<div class="snb-msg"><span class="snb-ava">妳</span><div><u>回爐的理由</u>' + esc(i.redo) + '</div></div>' : '') +
             // 湊點子時挑出來的那個人（12-17 起才有；舊點子沒有就不畫）
@@ -361,8 +377,8 @@
                 ((i.talk || []).length ? '<div class="snb-talk">' + _talkHtml(i.talk) + '</div>' : '<div class="snb-quiet">還沒開始，下一班的人會先講</div>') +
                 '<div class="snb-talk-in"><input class="snb-in" data-f="talk" maxlength="200" aria-label="插一句"><button class="snb-pill" data-snb="talk-send" data-id="' + esc(i.id) + '"><i class="fa-solid fa-paper-plane"></i>插一句</button></div>' +
                 '<p class="snb-foot">' + (i.talkDone ? '討論完了，下一班會寫企劃書；現在插的話，寫的人會照妳說的寫。' : '下一班討論的人會先回應妳這句。') + '</p>' : '') +
-            '<h4 class="snb-h4"><i class="fa-solid fa-layer-group"></i>用了這幾張素材</h4>' +
-            (i.from && i.from.length ? '<div class="snb-list">' + i.from.map(m => '<div class="snb-row-item"><div class="snb-row-main"><span>' + esc(m.text) + '</span><small>' + esc([m.why, m.source].filter(Boolean).join('・')) + '</small></div></div>').join('') + '</div>' : '<div class="snb-quiet">沒有記到</div>') +
+            (i.order ? '' : '<h4 class="snb-h4"><i class="fa-solid fa-layer-group"></i>用了這幾張素材</h4>' +
+            (i.from && i.from.length ? '<div class="snb-list">' + i.from.map(m => '<div class="snb-row-item"><div class="snb-row-main"><span>' + esc(m.text) + '</span><small>' + esc([m.why, m.source].filter(Boolean).join('・')) + '</small></div></div>').join('') + '</div>' : '<div class="snb-quiet">沒有記到</div>')) +
             '<div class="snb-acts"><button class="snb-drop" data-snb="drop-idea" data-id="' + esc(i.id) + '"><i class="fa-solid fa-xmark"></i>放棄這個點子</button></div></div>';
     }
 
@@ -546,70 +562,86 @@
         });
     }
 
-    // ── 孵化：挑這份企劃要交到哪裡（這版只開世界門）──
-    function _hatchSheet(id) {
+    // ── 這個月的主題：挑一到兩個世界（世界門書架上的書、或開一個新世界）。按了孵化不再問去處，去處由接手那班的人定 ──
+    async function _themeSheet() {
         if (!_win || _win.querySelector('.snb-sheet-wrap')) return;
         const a = A();
-        const hint = { aurelia: '奧瑞亞城裡的委託、刑偵事件', card: '世界門某本書裡、住在某個地方的一個人和他的事', place: '世界門某本書裡新的一區：書裡沒有適合的地方時，多一塊從別處走得過去的地方', book: '哪本書都放不進：另開一本新書，先寫世界的底，這件事之後再住進去' };
+        const books = await S.bookList();
+        const cur = S.normThemes((await S.getBoard()).themes);
+        let picks = cur.map(t => t.fresh ? '*' : t.book);   // '*'＝新世界；其餘是書名
         const sheet = win.document.createElement('div');
         sheet.className = 'snb-sheet-wrap';
-        sheet.innerHTML = '<div class="snb-sheet"><h3>這份企劃要交到哪裡？</h3><div class="snb-dests">' +
-            Object.keys(S.DESTS).filter(k => k !== 'gate').map(k => {
-                const open = S.OPEN_DESTS.indexOf(k) >= 0;
-                return '<button class="snb-dest" data-snb="dest" data-k="' + k + '"' + (open ? '' : ' disabled') + '><b>' + esc(S.DESTS[k]) + (open ? '' : '<em>之後</em>') + '</b><small>' + esc(hint[k] || '') + '</small></button>';
-            }).join('') + '</div>' +
-            '<div class="snb-acts"><button class="snb-drop" data-snb="dest-no">先不要</button></div></div>';
+        const on = k => picks.indexOf(k) >= 0;
+        const paint = () => {
+            sheet.innerHTML = '<div class="snb-sheet"><h3>這個月的主題</h3><div class="snb-dests">' +
+                books.map((bk, i) => '<button class="snb-dest' + (on(bk.name) ? ' is-on' : '') + '" data-snb="th" data-b="' + i + '" aria-pressed="' + (on(bk.name) ? 'true' : 'false') + '"><b><i class="fa-solid fa-book"></i>' + esc(bk.name) + '</b>' +
+                    (bk.concept ? '<small>' + esc(bk.concept) + '</small>' : '') + '</button>').join('') +
+                '<button class="snb-dest' + (on('*') ? ' is-on' : '') + '" data-snb="th" data-b="new" aria-pressed="' + (on('*') ? 'true' : 'false') + '"><b><i class="fa-solid fa-seedling"></i>新世界</b><small>開一本新書，先寫世界的底</small></button>' +
+                '<button class="snb-dest" disabled><b><i class="fa-solid fa-city"></i>奧瑞亞<em>之後</em></b><small>城裡的委託、刑偵事件</small></button>' +
+                '</div><div class="snb-acts"><button class="snb-drop" data-snb="th-none">不限</button><button class="snb-go" data-snb="th-ok">好了</button></div></div>';
+        };
+        paint();
         _win.appendChild(sheet);
-        sheet.addEventListener('click', async ev => {
-            const t = ev.target.closest('[data-snb]');
-            if (!t) return;
-            if (t.dataset.snb === 'dest-no') { sheet.remove(); return; }
-            if (t.dataset.snb === 'place') {
-                const bk = (sheet._books || [])[+t.dataset.b];
-                if (!bk) return;
-                const r = await S.act.hatch(id, 'card', { uid: bk.uid, name: bk.name, place: t.dataset.p });
-                sheet.remove();
-                if (r && !r.ok && a) a.toast(r.why, { type: 'warn' });
-                _render();
-                return;
-            }
-            if (t.dataset.snb === 'book') {
-                const bk = (sheet._books || [])[+t.dataset.b];
-                if (!bk) return;
-                const r = await S.act.hatch(id, 'place', { uid: bk.uid, name: bk.name });
-                sheet.remove();
-                if (r && !r.ok && a) a.toast(r.why, { type: 'warn' });
-                _render();
-                return;
-            }
-            if (t.dataset.snb === 'dest-back') { sheet.remove(); _hatchSheet(id); return; }
-            if (t.dataset.snb !== 'dest' || t.disabled) return;
-            if (t.dataset.k === 'card') {   // 第二步：挑書、挑地方
-                const books = (await S.bookList()).filter(x => x.places && x.places.length);
-                if (!books.length) { if (a) a.toast('世界門還沒有書：世界書【奧瑞亞-視差】裡要有【世界種-…】那種條目', { type: 'warn' }); return; }
-                sheet._books = books;
-                sheet.querySelector('.snb-sheet').innerHTML = '<h3>住在哪本書的哪裡？</h3>' +
-                    books.map((bk, bi) => '<div class="snb-book"><b><i class="fa-solid fa-book"></i>' + esc(bk.name) + '</b><div class="snb-places">' +
-                        bk.places.map(pn => '<button class="snb-pill" data-snb="place" data-b="' + bi + '" data-p="' + esc(pn) + '">' + esc(pn) + '</button>').join('') + '</div></div>').join('') +
-                    '<div class="snb-acts"><button class="snb-drop" data-snb="dest-back">上一步</button><button class="snb-drop" data-snb="dest-no">先不要</button></div>';
-                return;
-            }
-            if (t.dataset.k === 'place') {   // 第二步：挑加進哪本書
-                const books = (await S.bookList()).filter(x => x.places && x.places.length);
-                if (!books.length) { if (a) a.toast('世界門還沒有書：世界書【奧瑞亞-視差】裡要有【世界種-…】那種條目', { type: 'warn' }); return; }
-                sheet._books = books;
-                sheet.querySelector('.snb-sheet').innerHTML = '<h3>加進哪本書？</h3>' +
-                    books.map((bk, bi) => '<div class="snb-book"><b><i class="fa-solid fa-book"></i>' + esc(bk.name) + '</b><div class="snb-places">' +
-                        '<button class="snb-pill" data-snb="book" data-b="' + bi + '">加進這本</button><small>現在有：' + esc(bk.places.join('、')) + '</small></div></div>').join('') +
-                    '<div class="snb-acts"><button class="snb-drop" data-snb="dest-back">上一步</button><button class="snb-drop" data-snb="dest-no">先不要</button></div>';
-                return;
-            }
-            const r = await S.act.hatch(id, t.dataset.k);
+        const save = async list => {
+            const r = await S.act.setThemes(list);
             sheet.remove();
             if (r && !r.ok && a) a.toast(r.why, { type: 'warn' });
             _render();
+        };
+        sheet.addEventListener('click', ev => {
+            if (ev.target === sheet) { sheet.remove(); return; }
+            const t = ev.target.closest('[data-snb]');
+            if (!t || t.disabled) return;
+            if (t.dataset.snb === 'th-none') return save([]);
+            if (t.dataset.snb === 'th-ok') return save(picks.map(k => k === '*' ? { fresh: true } : { book: k }));
+            if (t.dataset.snb !== 'th') return;
+            const k = t.dataset.b === 'new' ? '*' : (books[+t.dataset.b] || {}).name;
+            if (!k) return;
+            if (on(k)) picks = picks.filter(x => x !== k);
+            else if (picks.length >= S.THEME_MAX) { if (a) a.toast('最多 ' + S.THEME_MAX + ' 個，先拿掉一個', { type: 'warn' }); return; }
+            else picks.push(k);
+            const top = sheet.querySelector('.snb-sheet').scrollTop;
+            paint();
+            sheet.querySelector('.snb-sheet').scrollTop = top;
         });
     }
+    // ── 角色單：寫要什麼樣的角色、挑他住哪個世界；住哪個地方由接單那班的人定 ──
+    async function _orderSheet() {
+        if (!_win || _win.querySelector('.snb-sheet-wrap')) return;
+        const a = A();
+        const books = (await S.bookList()).filter(x => x.places && x.places.length);
+        if (!books.length) { if (a) a.toast('世界門還沒有書：先讓值班的人開一本新書，或到世界門加一本', { type: 'warn' }); return; }
+        let pick = books.length === 1 ? 0 : -1;
+        const sheet = win.document.createElement('div');
+        sheet.className = 'snb-sheet-wrap';
+        sheet.innerHTML = '<div class="snb-sheet"><h3>角色單</h3>' +
+            '<textarea class="snb-in snb-order-tx" data-f="order" maxlength="' + S._pure.LEN.IDEA + '" aria-label="要什麼樣的角色" placeholder="要什麼樣的角色"></textarea>' +
+            '<h4 class="snb-h4"><i class="fa-solid fa-earth-asia"></i>住哪個世界</h4><div class="snb-places snb-order-books">' +
+            books.map((bk, i) => '<button class="snb-pill' + (i === pick ? ' is-on' : '') + '" data-snb="od-book" data-b="' + i + '" aria-pressed="' + (i === pick ? 'true' : 'false') + '"><i class="fa-solid fa-book"></i>' + esc(bk.name) + '</button>').join('') +
+            '<button class="snb-pill" disabled><i class="fa-solid fa-city"></i>奧瑞亞（之後）</button></div>' +
+            '<div class="snb-acts"><button class="snb-drop" data-snb="od-no">先不要</button><button class="snb-go" data-snb="od-ok"><i class="fa-solid fa-paper-plane"></i>下單</button></div></div>';
+        _win.appendChild(sheet);
+        sheet.addEventListener('click', async ev => {
+            if (ev.target === sheet) { sheet.remove(); return; }
+            const t = ev.target.closest('[data-snb]');
+            if (!t || t.disabled) return;
+            if (t.dataset.snb === 'od-no') { sheet.remove(); return; }
+            if (t.dataset.snb === 'od-book') {
+                pick = +t.dataset.b;
+                sheet.querySelectorAll('[data-snb="od-book"]').forEach(x => { const o = +x.dataset.b === pick; x.classList.toggle('is-on', o); x.setAttribute('aria-pressed', o ? 'true' : 'false'); });
+                return;
+            }
+            if (t.dataset.snb !== 'od-ok') return;
+            const text = sheet.querySelector('[data-f="order"]').value.trim(), bk = books[pick];
+            t.disabled = true;
+            const r = await S.act.order({ text, book: bk ? { uid: bk.uid, name: bk.name } : null });
+            if (r && !r.ok) { t.disabled = false; if (a) a.toast(r.why, { type: 'warn' }); return; }
+            sheet.remove();
+            if (a) a.toast('下單了，下一班的人接', { type: 'success' });
+            _render();
+        });
+    }
+
     async function _approveGate(id) {
         const a = A();
         const d = (await S.getBoard()).drafts.find(x => x.id === id) || {};
@@ -743,7 +775,15 @@
         }
         if (k === 'add-mat') return _dropSheet();
         if (k === 'drop-mat') { said(await S.act.drop('material', id)); return _render(); }
-        if (k === 'hatch') return _hatchSheet(id);
+        if (k === 'hatch') {   // 不問去處：排給下一班的人定（骰到新世界的直接開新書）
+            t.disabled = true;
+            const r = said(await S.act.pick(id));
+            if (r && r.ok && a) a.toast(r.queued ? '交給值班的人了，下一班開工' : '開工了，先寫這個新世界', { type: 'success' });
+            return _render();
+        }
+        if (k === 'unpick-idea') { said(await S.act.unpick(id)); return _render(); }
+        if (k === 'theme') return _themeSheet();
+        if (k === 'order') return _orderSheet();
         if (k === 'talk-send') {
             const inp = _win.querySelector('[data-f="talk"]');
             const text = inp ? inp.value.trim() : '';

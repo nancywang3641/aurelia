@@ -277,3 +277,25 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
   .snb-x{width:44px;height:40px}
 }
 @media (max-width:520px){.snb-win{inset:6px}}
+
+/* 這個月的主題那一排（點子頁標題底下）、角色單；小窗裡選到的那一格 */
+.snb-theme{display:flex;gap:8px;align-items:stretch;margin:2px 0 4px}
+.snb-theme-hit{flex:1;min-width:0;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:4px;border:1px solid var(--line);border-radius:6px;background:#fffdf7;padding:6px 10px;cursor:pointer;color:var(--ink);text-align:left}
+.snb-theme-hit small{grid-column:1;grid-row:1;font-size:12px;font-weight:700;letter-spacing:1px;color:var(--gold-d)}
+.snb-theme-hit>i{grid-column:2;grid-row:1 / span 2;font-size:11px;color:var(--muted)}
+.snb-theme-chips{grid-column:1;grid-row:2;min-width:0;display:flex;gap:6px;overflow:hidden}
+.snb-theme-chips b{min-width:44px;flex:0 1 auto;display:inline-block;align-items:center;gap:5px;font-size:13px;font-weight:700;background:var(--navy);color:#fff;border-radius:4px;padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snb-theme-chips b i{margin-right:5px}
+.snb-theme-chips b.is-none{background:var(--cream);color:var(--muted)}
+.snb-theme-chips b.is-fresh{flex:none}
+.snb-theme-order{flex:none;min-height:44px;border:0;border-radius:6px;padding:6px 12px;background:var(--navy);color:#fff;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 2px #0f2131}
+.snb-theme-hit:hover{border-color:var(--gold)}
+.snb-hatch.is-queued{background:#e9e1d1;color:#453528}
+.snb-dest.is-on{border-color:var(--navy);background:#e8eef4;box-shadow:inset 0 0 0 1px var(--navy)}
+.snb-dest.is-on b{color:#1c374c}
+.snb-order-tx{height:96px;padding:8px 10px;resize:none;line-height:1.5;font-family:inherit}
+.snb-order-books{margin-top:0}
+.snb-order-books .snb-pill{min-height:40px}
+.snb-order-books .snb-pill.is-on{background:var(--navy);color:#fff}
+.snb-order-books .snb-pill:disabled{opacity:.55;cursor:default}
+.snb-order-books .snb-pill:disabled:hover{background:var(--cream);color:var(--ink)}
