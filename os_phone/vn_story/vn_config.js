@@ -115,6 +115,8 @@
         const M = win.OS_IMAGE_MANAGER;
         return (M && typeof M.styleFor === 'function') ? M.styleFor(use) : null;
     }
+    const BG_NO_PEOPLE = 'no humans, empty scene, scenery only';
+    const BG_NO_PEOPLE_NEG = 'people, person, man, woman, child, crowd, character, pedestrian';
     const VN_Image = {
         _join: function(...parts) { return parts.filter(Boolean).join(', '); },
         // 立繪三段（前綴/角色描述/後綴）接合：三條立繪路徑共用同一份，別再各自 pfx+desc+sfx 硬接（會黏成 dresssimple）
@@ -126,7 +128,11 @@
                 // 背景尺寸：讀「🌄 背景 → 背景尺寸」設定（取代原本寫死 1024×768）
                 let _bw = 1024, _bh = 768;
                 try { const _p = String((JSON.parse(localStorage.getItem('os_image_config')||'{}').bgSize) || '1024x768').split('x').map(Number); if (_p[0]&&_p[1]) { _bw=_p[0]; _bh=_p[1]; } } catch(e) {}
-                const opts = { width: _bw, height: _bh, negativePrompt: (_st ? _st.neg : VN_Config.data.bgNegPrompt) || undefined, use: 'bg', styleDone: true };
+                // 劇情背景一律是無人場景：正向補一句（不吃負詞的接口只看得到正向），
+                //   畫風包的負詞沒帶人物那幾個詞就補上（選了畫風會整份取代原本的背景負詞）。
+                let _neg = _st ? _st.neg : VN_Config.data.bgNegPrompt;
+                if (_neg && !/\b(people|person|humans?)\b/i.test(_neg)) _neg = _joinTags(BG_NO_PEOPLE_NEG, _neg);
+                const opts = { width: _bw, height: _bh, negativePrompt: _neg || undefined, use: 'bg', styleDone: true, tail: BG_NO_PEOPLE };
                 const url = await win.OS_IMAGE_MANAGER.generateBackgroundAsync(full, opts);
                 if (outMeta) outMeta.translatedPrompt = opts.translatedPrompt;
                 return url;

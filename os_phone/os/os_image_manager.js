@@ -2080,7 +2080,9 @@
             options.translatedPrompt = translatedPrompt;
 
             // 🗑️ 已拔除硬塞的 defaultPrompt style，直接使用翻譯後的原意
-            const optimizedPrompt = translatedPrompt;
+            //   options.tail：呼叫端要接在最後的英文詞（翻譯之後才接，不讓翻譯改掉）
+            const _tail = String((options && options.tail) || '').trim();
+            const optimizedPrompt = _tail ? (String(translatedPrompt).replace(/[\s,]+$/, '') + ', ' + _tail) : translatedPrompt;
 
             // ✅ 優先使用外部傳入的 Negative Prompt，否則用預設防護詞
             const negativePrompt = options.negativePrompt || 'people, person, man, woman, child, crowd, character, pedestrian, anime screencap, cel shading, flat color, simple lines, sketch, low quality, worst quality, blurry, overexposed, photography, photorealistic, 3d render';
