@@ -27,6 +27,30 @@
    熱點是蓋在家具正上方、z:1500 的一塊，比家具本身高 —— 不收起來的話按下去是熱點先吃到，
    拖不動家具、每次都變成開那個面板。（同 .lstage-upper 那條：擺設時擋路的東西一律讓開。） */
 .lstage-editing .lstage-hotspot { display:none; }
+/* 🔍 家具「查看」（lobby_look.js）：走近浮出的小鈕＋點了在家具上方出的那一兩句。
+   大小用地圖的單位、整個舞台一起縮放，跟各間能開的家具那顆名牌同一個級距；位置由程式給 left／top，這裡管往哪邊長。
+   顏色四個變數，預設是純白大廳、交易所的藍；其他幾間照那間名牌的顏色換（程式掛 lstage-look-<場景>）。 */
+.lstage-look-chip, .lstage-look-cap { --lk-bg:rgba(16,34,62,.9); --lk-ink:#e6f4ff; --lk-line:rgba(120,190,255,.6); --lk-hot:#9ecbff; }
+.lstage-look-cafe { --lk-bg:rgba(58,40,26,.9); --lk-ink:#f6ead6; --lk-line:rgba(196,158,104,.55); --lk-hot:#e8c88a; }
+.lstage-look-tarot { --lk-bg:rgba(26,12,26,.9); --lk-ink:#e8d5a8; --lk-line:rgba(168,130,60,.55); --lk-hot:#d4af37; }
+.lstage-look-workshop { --lk-bg:rgba(30,16,34,.9); --lk-ink:#f0dcc0; --lk-line:rgba(206,124,168,.55); --lk-hot:#ffd98a; }
+.lstage-look-room404 { --lk-bg:rgba(4,20,10,.92); --lk-ink:#8effb8; --lk-line:rgba(0,255,120,.45); --lk-hot:#00cc33; }
+.lstage-look-chip { position:absolute; z-index:1510; translate:-50% -100%; margin-top:-8px; box-sizing:border-box;
+  display:inline-flex; align-items:center; gap:6px; padding:5px 13px; border-radius:999px; white-space:nowrap; cursor:pointer;
+  background:var(--lk-bg); color:var(--lk-ink); border:1px solid var(--lk-line); box-shadow:0 2px 10px rgba(0,0,0,.45);
+  font-size:13px; font-weight:600; letter-spacing:2px; line-height:1.2; animation:lstage-look-in .18s ease both; }
+.lstage-look-chip::after { content:''; position:absolute; inset:-12px -8px; }   /* 點擊區撐大 */
+.lstage-look-chip i { color:var(--lk-hot); font-size:11px; }
+.lstage-look-chip:focus-visible { outline:2px solid var(--lk-hot); outline-offset:3px; }
+.lstage-look-cap { position:absolute; z-index:1520; translate:-50% -100%; box-sizing:border-box; width:max-content; max-width:340px;
+  padding:10px 16px 12px; border-radius:12px; cursor:pointer; white-space:normal;
+  background:var(--lk-bg); color:var(--lk-ink); border:1px solid var(--lk-line); box-shadow:0 6px 18px rgba(0,0,0,.5);
+  font-size:16px; line-height:1.6; animation:lstage-look-in .18s ease both; }
+.lstage-look-cap.is-below { translate:-50% 0; }
+.lstage-look-cap b { display:block; margin-bottom:3px; font-size:12px; font-weight:600; letter-spacing:3px; color:var(--lk-hot); }
+.lstage-editing .lstage-look-chip, .lstage-editing .lstage-look-cap { display:none; }
+@keyframes lstage-look-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .lstage-look-chip, .lstage-look-cap { animation:none; } }
 /* 彈跳/翻面全走 transform（margin 會逐幀觸發重排版=掉幀元兇） */
 .lstage-actor.walking { animation:lstage-bob .35s steps(2) infinite; }
 .lstage-actor.walking.flip { animation:lstage-bob-flip .35s steps(2) infinite; }

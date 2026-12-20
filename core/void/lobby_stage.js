@@ -1504,6 +1504,7 @@
                     }
                     if (best) { if (best.onInteract) best.onInteract(best); else startTalk(best); e.preventDefault(); e.stopPropagation(); return; }
                     if (S.hsNear && S.hsNear.el.isConnected) { S.hsNear.el.click(); e.preventDefault(); e.stopPropagation(); return; }   // 🪑 旁邊沒人、只有家具：開那件
+                    if (window.LobbyLook && window.LobbyLook.act()) { e.preventDefault(); e.stopPropagation(); return; }   // 🔍 沒人、沒有能開的：看看旁邊那件家具（lobby_look.js）
                 }
             }
             if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
@@ -2484,6 +2485,7 @@
             }
         }
         if (S.player) _hsProximity(S.player);   // 🪑 走近能點的家具＝浮出名字（手機沒有滑鼠）
+        if (window.LobbyLook) window.LobbyLook.near(S.player, !!(S.talkTarget || S.edit || (window.LobbyIntro && window.LobbyIntro.busy)));   // 🔍 走近有字的家具＝浮出「查看」小鈕
         updateNpcs(dt);
         window.LobbyTheater?.follow?.();   // 🎭 配對泡泡跟著當事人頭頂走（有人走開就不會留在原地）
         applyCamera();
@@ -3443,6 +3445,7 @@
         else editBtn.addEventListener('click', () => window.LobbyEditor?.toggle());   // 🖊 擺設模式（實作在 lobby_editor.js）
         // 🗺️ 靜態點擊地圖：畫建築點擊區（點了白光過場進室內），跳過所有走路系統
         _mountHotspots(isStatic);
+        try { if (window.LobbyLook) window.LobbyLook.mount({ scene: S.scene, world: S.world, layout: CFG.layout, mapW: MAP_W, isStatic }); } catch (e) {}   // 🔍 這個場景哪幾件家具有查看文字
         _mountAptStack();
         if (isStatic) {
             _applySceneHeader();
@@ -3699,6 +3702,7 @@
         if (S.edit) window.LobbyEditor?.exit(false);
         if (S.onWheel) { try { S.root?.removeEventListener('wheel', S.onWheel, { passive: false }); } catch (e) {} S.onWheel = null; }
         _orbDrop();   // 🌐 世界門的環繞螢幕：停 rAF、拆掉
+        try { if (window.LobbyLook) window.LobbyLook.drop(); } catch (e) {}
         _closeWins();
         S.joy = null;   // 清搖桿殘留方向
         endTalk();
