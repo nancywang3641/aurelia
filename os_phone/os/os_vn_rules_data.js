@@ -895,7 +895,9 @@ Chip 僅限在線成員短暫插話、笑聲或吐槽，緊接被回應的主句
 - 最後兩格分開寫：前一格是長相（這個人不會變的樣子），後一格是這張頭像的穿著、表情、背景。插圖只拿長相那格，衣服背景交給當下劇情；寫錯格，每張插圖都會帶著這身衣服和這個背景。除了這兩格之間，內文禁用「|」。
 - 單人胸像。禁環境／一次性／群體角色、完整場景、群眾、戰鬥、腰部以下（腿鞋蹄尾）。負面詞腳本會加。
 - ()＝加重。只包種族特徵與 40+ 錨點。
-- 體型必填，兩個詞：身高（short／average height／tall）＋體格（slim／lean／athletic／muscular／stocky／heavyset／curvy 挑最貼的一個）。寫這個人固定的身材，不隨場合變；寫在長相那格，插圖每一張都照這個身材畫，不寫的話每張圖的胖瘦壯會各畫各的。
+- 體型必填：身高（short／average height／tall）＋體格，身高在前，逗號分開。寫這個人固定的身材，不隨場合變；寫在長相那格，插圖每一張都照這個身材畫，不寫的話每張圖的胖瘦壯會各畫各的。
+- 體格，女性：slim／lean／athletic／muscular／stocky／heavyset／curvy 挑最貼的一個。
+- 體格，男性：繪圖模型看到 lean、athletic 就畫成寬肩厚胸、手臂浮筋的健美身材，slim 單獨一個詞壓不住。設定沒有明寫練過、壯碩或胖的男性（一般身材、修長、清瘦都算），體格固定寫整串 skinny, slim, narrow shoulders, thin arms，後面不接 build；年齡寫 young adult 的男性在這串最前面多寫 bishounen。athletic／muscular／stocky／heavyset 只給設定明寫練過、壯碩或胖的男性。
 - 髮色必填（無髮寫頭部表面色）。表情具象，禁 neutral expression。背景一個詞，限本世界真有的環境。
 - 種族必填，不填特徵會直接全部人類型態，非常不合格
 
