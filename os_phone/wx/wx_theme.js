@@ -198,6 +198,12 @@
             /* 🚨 圖片／影片／定位卡片是寫死寬度（230～240px），外層被上面 70% 夾窄時卡片會往右溢出；
                自己這側頭像在右邊 → 卡片整張壓在頭像上。卡片一律不准比泡泡寬，縮窄照比例。 */
             .wx-bubble-content > * { max-width: 100%; box-sizing: border-box; }
+            /* 用滑鼠的裝置：泡泡裡的字可以拖著圈選。全站擋圈選那段（aurelia_dialog.js）只放行算出來是 text 的元素，
+               子元素的 auto 算出來還是 auto，所以裡面每一層都寫；手機照舊長按叫小窗。 */
+            @media (hover: hover) and (pointer: fine) {
+                .wx-msg-row .wx-bubble-content, .wx-msg-row .wx-bubble-content * { -webkit-user-select: text; user-select: text; }
+                .wx-msg-row .wx-bubble-content button, .wx-msg-row .wx-bubble-content button * { -webkit-user-select: none; user-select: none; }
+            }
             /* 卡片自己就是造型（泡泡透明無邊），不要泡泡的小尖角 */
             .wx-msg-row .wx-bubble-content.wx-bubble-bare::before { display: none; }
             .wx-tl { font-size: 12px; line-height: 1.45; opacity: 0.68; }   /* 🌐 外語訊息的中文翻譯（泡泡是直排 flex，自己一行） */

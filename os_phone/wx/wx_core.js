@@ -2832,7 +2832,7 @@
     function _bindQuoteGestures(rc) {
         if (!rc || rc.dataset.quoteBound === '1') return;
         rc.dataset.quoteBound = '1';
-        let timer = null, startY = 0;
+        let timer = null, startX = 0, startY = 0;
         // 泡泡、系統那行、時間戳都算一則（它們都直接掛在訊息區底下、帶 data-msg-idx）
         const rowOf = function (e) {
             const t = (e.target && e.target.closest) ? e.target.closest('[data-msg-idx]') : null;
@@ -2846,7 +2846,7 @@
         const cancel = function () { if (timer) { clearTimeout(timer); timer = null; } };
         rc.addEventListener('pointerdown', function (e) {
             const row = rowOf(e); if (!row || inMulti()) return;
-            startY = e.clientY; cancel();
+            startX = e.clientX; startY = e.clientY; cancel();
             timer = setTimeout(function () { timer = null; fire(row); }, 480);
         });
         // 長按放開那一下、以及多選時點一則＝勾／取消勾（不必瞄準那顆小圓圈）
@@ -2860,9 +2860,13 @@
         rc.addEventListener('pointerup', cancel);
         rc.addEventListener('pointercancel', cancel);
         rc.addEventListener('pointerleave', cancel);
-        rc.addEventListener('pointermove', function (e) { if (Math.abs(e.clientY - startY) > 8) cancel(); });   // 在捲動就不是長按
+        // 在捲動就不是長按；橫著拖（滑鼠圈選泡泡裡的字）也不是
+        rc.addEventListener('pointermove', function (e) { if (Math.abs(e.clientY - startY) > 8 || Math.abs(e.clientX - startX) > 8) cancel(); });
         rc.addEventListener('contextmenu', function (e) {
             const row = rowOf(e); if (!row || inMulti()) return;
+            // 這一則裡有圈到字：右鍵交還瀏覽器（複製），不叫小窗
+            const sel = (rc.ownerDocument.defaultView || window).getSelection();
+            if (sel && !sel.isCollapsed && sel.anchorNode && row.contains(sel.anchorNode)) { cancel(); return; }
             e.preventDefault(); fire(row);
         });
     }
