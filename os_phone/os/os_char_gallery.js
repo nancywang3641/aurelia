@@ -932,7 +932,6 @@
 
     function onInput(ev) {
         const t = ev.target;
-        if (t.classList.contains('acg-ex-nano-key')) { exNanoKey(t.value); return; }
         if (t.classList.contains('acg-search')) { S.filter = t.value; renderList(); return; }
         if (t.classList.contains('acg-in') && S.draft) {
             const row = S.draft[t.dataset.kind] && S.draft[t.dataset.kind][+t.dataset.i];
@@ -1553,19 +1552,16 @@
     //   劇情畫面隔幾秒閉一下（約 0.1 秒）、偶爾連眨兩下，講話時照樣眨。大笑眼睛本來就瞇著，不做。
     // ================================================================
     const MOUTH_APP = 'vn_mouth';
-    // 🫥 空白臉（12-11）：走 GPT 時，選了 Nano 金鑰就先擦出空白臉，表情、講話眨眼都只貼五官（畫法在 OS_EXPR_GRID.makeBlank／blankFaces／blankTalk）。
-    //   一個角色存一份（app_data vn_blank_face／角色名）：照哪張圖、哪個臉圈做的，兩樣都對得上才拿來用，不然再叫一次 Nano
+    // 🫥 空白臉（12-11）：走自訂接口時，「表情擦五官」那列選了一組就先擦出空白臉，表情、講話眨眼都只貼五官（畫法在 OS_EXPR_GRID.makeBlank／blankFaces／blankTalk）。
+    //   用哪一組＝設置 → 圖片 → 用途「表情擦五官」那一列（os_img_routes 的 expr_blank），這一頁的選單改的是同一格；沒選＝不擦，照舊整圈換臉＋嘴眼小圈。
+    //   一個角色存一份（app_data vn_blank_face／角色名）：照哪張圖、哪個臉圈做的，兩樣都對得上才拿來用，不然再擦一次
     const BLANK_APP = 'vn_blank_face';
-    const NANO_PICK_KEY = 'acg_expr_nano';   // 用哪組金鑰（id）；'off'＝不擦，照舊整圈換臉＋嘴眼小圈
-    function nanoList() { const G = win.OS_EXPR_GRID; try { return (G && G.nanoConns) ? G.nanoConns() : []; } catch (e) { return []; } }
-    function nanoPick(list) {
-        let v = ''; try { v = localStorage.getItem(NANO_PICK_KEY) || ''; } catch (e) {}
-        if (v === 'off') return null;
-        return (v && list.find(x => x.id === v)) || (!v && (list.find(x => !x.own && x.key) || list.find(x => x.own && x.key))) || null;   // 沒選過：設置裡找到的第一組，沒有再看自己貼過的
-    }
-    const exBlankOn = (ex) => !!(ex && ex.engine === 'gpt' && ex.nano && ex.nano.key);
+    const IM = () => win.OS_IMAGE_MANAGER;
+    function nanoList() { const M = IM(); try { return (M && M.editConns) ? M.editConns() : []; } catch (e) { return []; } }
+    function nanoPick() { const M = IM(); try { return (M && M.blankConn) ? M.blankConn() : null; } catch (e) { return null; } }
+    const exBlankOn = (ex) => !!(ex && ex.engine === 'gpt' && ex.nano);
     const ringSame = (a, b) => !!(a && b) && ['cx', 'cy', 'rx', 'ry'].every(k => Math.abs(a[k] - b[k]) < 0.6) && Math.abs((a.rot || 0) - (b.rot || 0)) < 0.002;
-    // 這一輪要用的空白臉：存的對得上就用，不然叫 Nano 做一份新的存起來。回 { blank: 畫布, rect, fresh }
+    // 這一輪要用的空白臉：存的對得上就用，不然送去擦一份新的存起來。回 { blank: 畫布, rect, fresh }
     async function blankGet(ex) {
         const G = win.OS_EXPR_GRID, key = srcKey(ex.srcUrl || ex.img.src);
         let v = null;
@@ -1575,7 +1571,7 @@
             c.getContext('2d').drawImage(im, 0, 0);
             return { blank: c, rect: v.rect, fresh: false };
         }
-        const r = await G.makeBlank(ex.img, ex.ring, (png, prompt, size) => G.nanoCall(ex.nano, png, prompt, size));
+        const r = await G.makeBlank(ex.img, ex.ring, (png, prompt, size) => IM().capiEdit('expr_blank', prompt, [png], size), { snap: ex.nano.kind === 'edits' });
         const ring = { cx: ex.ring.cx, cy: ex.ring.cy, rx: ex.ring.rx, ry: ex.ring.ry }; if (ex.ring.rot) ring.rot = ex.ring.rot;
         try { await DB().saveAppData(BLANK_APP, ex.ch, { src: key, w: ex.W, h: ex.H, ring, rect: r.rect, blank: r.blank.toDataURL('image/png'), at: Date.now() }); } catch (e) {}
         return { blank: r.blank, rect: r.rect, fresh: true };
@@ -1965,10 +1961,9 @@
           +     '<button class="acg-ex-seg-btn" type="button" data-act="expr-style" data-style="normal">一般</button>'
           +     '<button class="acg-ex-seg-btn" type="button" data-act="expr-style" data-style="quiet">內收</button>'
           +   '</div>'
-          // 走 GPT 時先用 Nano 擦掉五官（空白臉）：選哪組金鑰；選「不擦」＝照舊整圈換臉、嘴和眼睛小圈
+          // 走自訂接口時先擦掉五官（空白臉）：選設置 → 圖片存的哪一組接口；選「不擦」＝照舊整圈換臉、嘴和眼睛小圈
           +   '<div class="acg-ex-look acg-ex-nanobox" hidden><div class="acg-ex-look-row"><span class="acg-ex-look-k">先擦掉五官</span><div class="acg-ex-nano-in">'
-          +     '<select class="acg-lang-sel acg-ex-nano-sel" aria-label="空白臉用哪組 Nano 金鑰"></select>'
-          +     '<input class="acg-ex-nano-key" type="password" autocomplete="off" spellcheck="false" hidden>'
+          +     '<select class="acg-lang-sel acg-ex-nano-sel" aria-label="擦五官用哪組接口"></select>'
           +   '</div></div></div>'
           // 這張臉本來就有的：重畫時帶進詞裡，眼鏡才不會被吃掉、眼睛不會換顏色（沒改過＝從立繪描述自動勾）
           +   '<div class="acg-ex-look">'
@@ -2013,7 +2008,7 @@
             box = await M.comfyFindFace(t.toDataURL('image/jpeg', 0.9));
         }
         catch (e) { if (ex.engine === 'comfy') why = (e && e.message) || String(e); }   // GPT 那條找不到臉只是要她自己拖圈，不擋
-        // 這張圖做過空白臉：圈放回做空白臉那時的位置（圈一樣才拿存的空白臉，不用再叫 Nano；表情也都照同一個圈貼）
+        // 這張圖做過空白臉：圈放回做空白臉那時的位置（圈一樣才拿存的空白臉，不用再擦一次；表情也都照同一個圈貼）
         let saved = null;
         if (ex.engine === 'gpt') { try { const v = await DB().getAppData(BLANK_APP, ch); if (v && v.ring && v.src === srcKey(url) && v.w === W && v.h === H) saved = v.ring; } catch (e) {} }
         if (S !== null && S.ex === ex) {
@@ -2100,37 +2095,24 @@
         if (i >= 0) ex.picks.splice(i, 1); else ex.picks.push(exp);
         exPaint(ex);
     }
-    // 空白臉用哪組 Nano 金鑰：設置裡找到的（主副模型、通道、生圖接口）＋自己貼的三種＋不擦
+    // 擦五官用哪組接口：選項＝設置 → 圖片存的自訂接口那幾組＋不擦；選的那格就是用途「表情擦五官」那一列，兩邊改的是同一個
     function exNanoInit(ex) {
         const box = ex.el && ex.el.querySelector('.acg-ex-nanobox'); if (!box) return;
         ex.nanoList = nanoList();
-        ex.nano = nanoPick(ex.nanoList);
-        const kindZh = (c) => c.kind === 'or' ? 'OpenRouter' : (/aiplatform/i.test(c.url || '') ? 'Vertex' : 'Gemini');
+        ex.nano = nanoPick();
         const sel = box.querySelector('.acg-ex-nano-sel');
-        sel.innerHTML = ex.nanoList.map(c => '<option value="' + esc(c.id) + '">' + esc(c.own ? c.name : c.name + '（' + kindZh(c) + '）') + '</option>').join('')
+        sel.innerHTML = ex.nanoList.map(c => '<option value="' + esc(c.id) + '">' + esc('自訂接口・' + c.name) + '</option>').join('')
             + '<option value="off">不擦（照舊整圈換臉、嘴和眼睛小圈）</option>';
-        sel.value = ex.nano ? ex.nano.id : 'off';   // 設置裡沒有、也沒選過＝不擦（照舊），要用再自己選、貼金鑰
+        sel.value = ex.nano ? ex.nano.id : 'off';
         box.hidden = false;
-        exNanoKeyBox(ex);
-    }
-    function exNanoKeyBox(ex) {
-        const inp = ex.el && ex.el.querySelector('.acg-ex-nano-key'); if (!inp) return;
-        const c = ex.nano;
-        inp.hidden = !(c && c.own);
-        if (c && c.own) { inp.placeholder = '貼' + c.name.replace(/^自己貼\s*/, '') + '（存在這台）'; if (inp.value !== c.key) inp.value = c.key || ''; }
     }
     function exNanoSel(v) {
         const ex = S && S.ex; if (!ex || ex.busy) return;
-        const A = AUIx(); if (A && A.lsSet) A.lsSet(NANO_PICK_KEY, v, '生表情時先擦五官用哪組金鑰');
-        ex.nano = v === 'off' ? null : ((ex.nanoList || []).find(c => c.id === v) || null);
-        exNanoKeyBox(ex);
-        exPaint(ex);
-    }
-    function exNanoKey(val) {
-        const ex = S && S.ex; if (!ex || !ex.nano || !ex.nano.own) return;
-        const G = win.OS_EXPR_GRID, k = String(val || '').trim();
-        if (G && G.nanoSetOwn && G.nanoSetOwn(ex.nano.slot, k) === false) toast('金鑰沒存到（瀏覽器空間滿了），這次照樣能用', 'warn');
-        ex.nano.key = k;
+        const M = IM();
+        if (M && M.setRoute) M.setRoute('expr_blank', { conn: v === 'off' ? '' : v });   // 空間滿了它自己會跳提示
+        ex.nano = nanoPick();
+        const sel = ex.el && ex.el.querySelector('.acg-ex-nano-sel');
+        if (sel) sel.value = ex.nano ? ex.nano.id : 'off';   // 沒存到就跳回實際在用的那格
         exPaint(ex);
     }
     function exPaint(ex) {
@@ -2183,7 +2165,6 @@
         el.querySelectorAll('[data-act="expr-acc"]').forEach(b => { b.classList.toggle('is-on', (lk.acc || []).indexOf(b.dataset.k) >= 0); b.disabled = ex.busy; });
         const tg = el.querySelector('.acg-ex-toggle'); tg.classList.toggle('is-on', ex.mouth); tg.disabled = ex.busy;
         const ns = el.querySelector('.acg-ex-nano-sel'); if (ns) ns.disabled = ex.busy;
-        const nk = el.querySelector('.acg-ex-nano-key'); if (nk) nk.disabled = ex.busy;
         el.querySelectorAll('.acg-ex-chip').forEach(c => { c.classList.toggle('is-on', ex.picks.indexOf(c.dataset.exp) >= 0); c.disabled = ex.busy; });
         el.querySelectorAll('.acg-ex-seg-btn').forEach(c => { c.classList.toggle('is-on', c.dataset.style === ex.style); c.disabled = ex.busy; });
         el.classList.toggle('is-busy', ex.busy);
@@ -2194,16 +2175,14 @@
         note.textContent = warn ? warn
             : ex.found === null ? '找臉中…'
             : ex.busy ? (ex.phase || (ex.engine === 'gpt' ? 'GPT 畫圖中，通常一到兩分鐘' : '圈裡的地方會重畫'))
-            : (ex.engine === 'gpt' && ex.nano && ex.nano.own && !ex.nano.key) ? '先貼金鑰，或改選設置裡的那組、「不擦」'
-            : blank ? (ex.found === 'no' ? '沒找到臉，把圈拖到眉毛到下巴那塊' : '圈住眉毛到下巴，不對可以拖') + '（先用 Nano 擦掉五官，表情和講話眨眼只換五官）'
+            : blank ? (ex.found === 'no' ? '沒找到臉，把圈拖到眉毛到下巴那塊' : '圈住眉毛到下巴，不對可以拖') + '（先擦掉五官，表情和講話眨眼只換五官）'
             : ex.found === 'no' ? '沒找到臉，把圈拖到眉毛到下巴那塊' + (ex.engine === 'gpt' ? '（用 GPT：七個表情一起畫）' : '')
             : ex.engine === 'gpt' ? (ex.mouth ? '大圈會重畫，小圈是嘴和眼睛，都可以拖（用 GPT：七個表情一起畫）' : '圈裡的地方會重畫，不對可以拖（用 GPT：七個表情一起畫）')
             : ex.mouth ? '大圈會重畫，小圈是嘴和眼睛，都可以拖' : '圈裡的地方會重畫，不對可以拖';
         const go = el.querySelector('.acg-ex-go');
         const n = ex.picks.length, m = mouthJobs(ex).length;
         const finished = !ex.busy && ex.ranAll && !n && !m && ex.done.length > 0;
-        const noKey = ex.engine === 'gpt' && ex.nano && ex.nano.own && !ex.nano.key;
-        go.disabled = ex.busy || ex.found === null || (!finished && (!!ex.blocked || noKey || (!n && !m)));
+        go.disabled = ex.busy || ex.found === null || (!finished && (!!ex.blocked || (!n && !m)));
         go.dataset.act = finished ? 'expr-close' : 'expr-go';
         go.textContent = ex.busy ? ('生成中 ' + (ex.done.length - ex.base) + '／' + ex.total)
             : finished ? '完成'
@@ -2444,12 +2423,12 @@
         };
         const live = () => !ex.stop && S && S.ex === ex;
         const faceJobs = jobs.filter(j => j.kind === 'face'), mouthJobs0 = jobs.filter(j => j.kind === 'mouth');
-        // 空白臉：先有它才畫表情（存過、對得上就不再叫 Nano）；做好的那張放最前面一張卡，點開看擦得乾不乾淨
+        // 空白臉：先有它才畫表情（存過、對得上就不再擦一次）；做好的那張放最前面一張卡，點開看擦得乾不乾淨
         let BL = null;
         if (exBlankOn(ex)) {
-            spin(jobs); ex.phase = 'Nano 擦掉五官中…'; exPaint(ex);
+            spin(jobs); ex.phase = '擦掉五官中…'; exPaint(ex);
             try { BL = await blankGet(ex); }
-            catch (e) { ex.phase = ''; fail(jobs, '空白臉（Nano）', e); return; }
+            catch (e) { ex.phase = ''; fail(jobs, '空白臉', e); return; }
             ex.phase = '';
             try {
                 const url = G.blankSheet(ex.img, ex.ring, BL.blank, BL.rect).toDataURL('image/png');

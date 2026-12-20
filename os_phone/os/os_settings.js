@@ -2488,21 +2488,22 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 // 已經選好別的列會被換掉：先講有幾個，她點頭才動
                 const routes = M.getRoutes();
                 //   接口一樣、只是畫風要整批換的也算（那一列原本自己挑的畫風會被蓋掉）
-                const taken = M.USES.filter(u => {
+                const _rows = M.USES.filter(u => !u.opt);   // 「沒選就不做」的列（表情擦五官）不跟著批次填
+                const taken = _rows.filter(u => {
                     const r = routes[u.id] || {};
                     return M.serviceForUse(u.id) && (r.conn !== conn || (style && (r.style || '') !== style));
                 }).length;
                 if (taken && A && A.confirm && !(await A.confirm('已有 ' + taken + ' 項用途使用其他設定，確定全部改為「' + name + '」嗎？'))) return;
                 if (/^(comfy|nai@[^:]*|nai):/.test(conn)) _persistImgPresets();
-                M.USES.forEach(u => { M.setRoute(u.id, style ? { conn: conn, style: style } : { conn: conn }); });
+                _rows.forEach(u => { M.setRoute(u.id, style ? { conn: conn, style: style } : { conn: conn }); });
                 // 真的都寫進去了才說好（空間滿的話 setRoute 自己會跳提示）
                 const after = M.getRoutes();
-                const ok = M.USES.every(u => (after[u.id] || {}).conn === conn);
+                const ok = _rows.every(u => (after[u.id] || {}).conn === conn);
                 _allPick = { svc: '', second: '' };
                 _renderImgUses();
                 _renderImgStyles();
                 _refreshSpriteBatchNote();
-                if (ok && A && A.toast) A.toast(M.USES.length + ' 項用途已套用「' + name + '」');
+                if (ok && A && A.toast) A.toast(_rows.length + ' 項用途已套用「' + name + '」');
             } catch (e) { console.warn('[圖片設置] 批次設定沒套成:', e); }
             finally { _allBusy = false; }
         }
@@ -2537,7 +2538,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (park) box.querySelectorAll('#img-avatar-size, #img-scene-size, #img-scene-size-custom, #img-bg-size').forEach(el => park.appendChild(el));
             try { _pinComfyLegacyRows(); } catch (e) {}   // 刪掉某個包之後，用它的列在這裡接回一模一樣的包
             const routes = M.getRoutes(), styles = M.getStyles(), svcs = _svcChoices();
-            const _unset = M.USES.filter(u => !M.serviceForUse(u.id)).length;
+            const _unset = M.USES.filter(u => !u.opt && !M.serviceForUse(u.id)).length;
             const _hint = _unset ? '<div class="set-desc">尚有 ' + _unset + ' 項用途尚未指定接口，無法生成圖片。</div>' : '';
             box.innerHTML = _hint + _allHtml(svcs, styles) + M.USES.map(u => {
                 const r = routes[u.id] || {};
@@ -2545,11 +2546,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 const fam = _famOf(r.conn);
                 const showFam = fam || _FAM_OF_SVC[legacySvc] || '';
                 // 第一格：接口。原本是 ComfyUI 的列不給「照原本的」：那份舊設定改不到，選了等於把 LoRA 鎖死
-                const svcOpts = ((legacySvc === 'comfyui_direct' && r.conn) ? '' : '<option value=""' + (fam ? '' : ' selected') + '>' + (legacySvc ? '沿用原設定（' + _ie(SVC_DISP[legacySvc] || legacySvc) + '）' : '未選擇') + '</option>')
-                    + svcs.filter(c => !(isStandalone && c.id === 'tavern' && fam !== 'tavern')).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === fam ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('');
+                // 「沒選就不做」的列（表情擦五官）：第一項是不使用，只列收得了圖的自訂接口
+                const svcOpts = ((legacySvc === 'comfyui_direct' && r.conn) ? '' : '<option value=""' + (fam ? '' : ' selected') + '>' + (u.opt ? '不使用' : (legacySvc ? '沿用原設定（' + _ie(SVC_DISP[legacySvc] || legacySvc) + '）' : '未選擇')) + '</option>')
+                    + svcs.filter(c => !(isStandalone && c.id === 'tavern' && fam !== 'tavern')).filter(c => !u.opt || c.id === fam || c.id === 'capi' || c.id.indexOf('capi:') === 0).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === fam ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('');
                 // 第二格：那個接口自己的東西
                 let second = '', secondLabel = '預設包';
-                if (_isNaiFam(showFam) || showFam === 'comfy') {
+                if (u.opt) {
+                    second = '<span class="img-use-fixed">' + (fam ? '不套用' : '請先選擇接口') + '</span>';
+                } else if (_isNaiFam(showFam) || showFam === 'comfy') {
                     const cur = (fam === showFam && r.conn) ? r.conn : showFam;
                     second = '<select class="set-select img-use-pack" data-use="' + u.id + '">'
                         + _packChoices(showFam).map(c => '<option value="' + _ie(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + _ie(c.name) + '</option>').join('')

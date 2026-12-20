@@ -378,6 +378,7 @@
             { id: 'app',    name: '應用內圖片', type: 'item'  },
             { id: 'sticker', name: '表情包',    type: 'item'  },   // 聊天裡寫了表情包庫查不到的 [表情包: 描述]：一張畫四個（2×2）切開補上（os_sticker_gen.js）
             { id: 'expr',   name: '立繪表情',   type: 'char'  },   // 角色圖鑑「生一組表情」：只重畫臉；ComfyUI（comfyInpaint）或自訂接口 GPT 九宮格（capiEdit＋OS_EXPR_GRID），看 exprEngine
+            { id: 'expr_blank', name: '表情擦五官', type: 'char', opt: true },   // 生表情走自訂接口時，先把臉上的眉眼嘴擦成空白皮膚再畫表情（OS_EXPR_GRID.makeBlank，走 capiEdit）。opt＝沒選就不做：不沿用桶、批次設定不填它
             { id: 'doll',   name: '不倒翁小人', type: 'char'  },   // 角色中心「裝扮」頁的「生成不倒翁小人」（lobby_dress.js 的 _genDoll）：單獨一張，不跟立繪共用畫風；接自訂接口時一張三隻（正面／側面／背面）
             { id: 'pv',     name: '世界宣傳片', type: 'bg'    },   // SN 收尾做的新世界宣傳片：一句旁白一張畫面（OS_WORLDGATE.pvDraw；阿洛值班時他自己畫，沒畫成才走這列）
             { id: 'memory_card', name: '記憶牌面', type: 'scene' },
@@ -506,6 +507,7 @@
         // 這一列照舊的話走哪組（設定頁顯示「目前實際在用的」、第一次打開把舊設定轉成列用）
         legacyServiceOf: function(use) {
             const u = this.useOf(use);
+            if (u && u.opt) return '';   // 沒選＝這件事不做
             return this.serviceFor(u ? u.type : 'scene');
         },
         // 這一列實際走哪個接口（改過就是改過的，沒改就是原本的桶）。
@@ -1264,8 +1266,36 @@
         // 🎭 帶圖編輯（自訂接口那種，GPT）：給 use 那一列選的那組，送圖＋一段話，回 { image: dataURL, usage }。
         //   圖鑑生表情的 GPT 九宮格用。不套畫風、不翻譯、不接底詞（圖本身就是畫風）；出錯丟錯（字是給她看的），
         //   說法跟 _genCustomApi 同一套；5xx／斷線重試一次，4xx 不重試（再送只會多花一次錢）。
+        // 帶圖編輯要用哪種請求：'or'＝OpenRouter、'gemini'＝Gemini 原生或 Vertex、'edits'＝其他（GPT 那種 /images/edits）
+        editKindOf: function(url) {
+            const u = String(url || '');
+            return /openrouter\.ai/i.test(u) ? 'or' : (/generativelanguage\.googleapis|aiplatform\.googleapis/i.test(u) ? 'gemini' : 'edits');
+        },
+        // 能帶圖編輯的那幾組（自訂接口，SD WebUI 那種除外）：[{ id: 用途那格存的值, name, url, key, model, kind }]。
+        //   生表情頁「先擦掉五官」的選項、借接口那邊列得出哪幾組都問這支。
+        editConns: function() {
+            const cur = this.config.customApi || {};
+            let nodes = [];
+            try { nodes = JSON.parse(localStorage.getItem('os_img_capi_nodes') || '[]'); } catch (e) {}
+            const out = [];
+            const add = (id, name, c) => {
+                const url = String((c && c.url) || '').trim().replace(/\/+$/, '');
+                if (!url || /\/sdapi(\/|$)/.test(url)) return;
+                out.push({ id: id, name: name, url: url, key: String((c && c.apiKey) || '').trim(), model: String((c && c.model) || '').trim(), kind: this.editKindOf(url) });
+            };
+            add('capi', '目前的設定', cur);   // 跟設置頁那格同一份名單：目前的設定＋存好的每一組
+            (Array.isArray(nodes) ? nodes : []).forEach(n => { if (n && n.id) add('capi:' + n.id, n.name || n.model || n.url, n); });
+            return out;
+        },
+        // 「表情擦五官」那列選了哪一組：沒選、那組不見了、不是自訂接口＝null（不擦）
+        blankConn: function() {
+            const r = this.getRoutes().expr_blank;
+            if (!r || !r.conn) return null;
+            return this.editConns().find(c => c.id === r.conn) || null;
+        },
         capiEdit: async function(use, prompt, images, size) {
-            if (win.OS_MOCK && win.OS_MOCK.on()) return { image: win.OS_MOCK.img(use || '改圖'), usage: null };
+            // 假回覆：擦五官那一步回原圖（後面要拿它跟原圖對位，換成別張假圖會對不上）
+            if (win.OS_MOCK && win.OS_MOCK.on()) return { image: (use === 'expr_blank' && images && images[0]) || win.OS_MOCK.img(use || '改圖'), usage: null };
             const r = this.getRoutes()[use];
             const hit = (r && r.conn) ? this._resolveConn(r.conn) : null;
             const svc = hit ? hit.provider : this.legacyServiceOf(use);
@@ -1274,6 +1304,17 @@
             const base = String(cfg.url || '').trim().replace(/\/+$/, '');
             if (!base) throw new Error('自訂接口還沒填網址');
             if (/\/sdapi(\/|$)/.test(base)) throw new Error('這組自訂接口是 SD WebUI 那種，不收帶圖的請求；換 GPT 那種的接口');
+            // Gemini 原生／Vertex／OpenRouter 的畫圖模型沒有 /images/edits，圖要夾在對話那種請求裡送（OS_EXPR_GRID.nanoCall）。
+            //   大小那邊只收 1K／2K／4K，照長邊換；模型照節點填的，沒填用那支的預設。
+            const kind = this.editKindOf(base);
+            if (kind !== 'edits') {
+                const G = win.OS_EXPR_GRID;
+                if (!G || !G.nanoCall) throw new Error('表情那支程式還沒載好');
+                try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(use, 'char')); } catch (e) {}
+                const m = String(size || '').match(/^(\d+)x(\d+)$/), side = m ? Math.max(+m[1], +m[2]) : 0;
+                const tok = /^(1K|2K|4K)$/.test(size || '') ? size : (side > 2048 ? '4K' : (side > 1536 ? '2K' : '1K'));
+                return await G.nanoCall({ url: base, key: String(cfg.apiKey || '').trim(), kind: kind, model: String(cfg.model || '').trim() }, images, prompt, tok);
+            }
             const url = /\/images\/edits$/.test(base) ? base : (/\/images\/generations$/.test(base) ? base.replace(/\/images\/generations$/, '/images/edits') : base + '/images/edits');
             const model = String(cfg.model || '').trim(), key = String(cfg.apiKey || '').trim();
             try { win.AURELIA_USAGE && win.AURELIA_USAGE.bumpImg(this._useLabel(use, 'char')); } catch (e) {}

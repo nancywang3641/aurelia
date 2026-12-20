@@ -685,7 +685,7 @@
                 const G = win.OS_EXPR_GRID;
                 if (!G || typeof G.nanoCall !== 'function' || typeof G.nanoConns !== 'function') throw new Error('這裡沒有 Nano 的接法（表情那支沒載到）');
                 const list = G.nanoConns().filter(c => c.key);
-                if (!list.length) throw new Error('奧瑞亞裡沒有 Nano 能用的金鑰（設置的 Gemini／Vertex／OpenRouter，或生表情那裡自己貼的）');
+                if (!list.length) throw new Error('奧瑞亞裡沒有 Nano 能用的接口（設置 → 圖片 → 自訂接口存一組 Gemini／Vertex／OpenRouter 的）');
                 let conn = null;
                 if (a.conn) {
                     const ql = a.conn.toLowerCase();
@@ -693,8 +693,8 @@
                     if (hits.length !== 1) throw new Error((hits.length ? '「' + a.conn + '」對到好幾組' : '找不到「' + a.conn + '」') + '。這裡有：' + list.map(c => c.name + ' [' + c.id + ']').join('；'));
                     conn = hits[0];
                 } else {
-                    let pick = ''; try { pick = localStorage.getItem('acg_expr_nano') || ''; } catch (e) {}
-                    conn = list.find(c => c.id === pick) || list.find(c => c.id === 'own-vertex') || list[0];
+                    const M = win.OS_IMAGE_MANAGER, cur = (M && M.blankConn) ? M.blankConn() : null;   // 沒指定：先用「表情擦五官」那列選的那組
+                    conn = (cur && list.find(c => c.id === cur.id)) || list[0];
                 }
                 const v = await G.nanoCall(conn, a.images, a.prompt, a.size);
                 const pics = (v.images && v.images.length ? v.images : [v.image]).filter(u => /^data:image\//.test(u || ''));

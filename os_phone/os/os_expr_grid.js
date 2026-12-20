@@ -348,66 +348,32 @@
     const BLANK_D0 = 24, BLANK_D1 = 48;
     const BLANK_Q = 1.35;   // 算的範圍＝臉圈的幾倍（五官、瀏海邊都在裡面）
 
-    // ---------- Nano（Gemini 畫圖）那一通：金鑰從設置裡找 Gemini 原生／Vertex、OpenRouter 那幾組 ----------
-    const NANO_MODEL = 'gemini-nano-banana-3', NANO_OR_MODEL = 'google/gemini-nano-banana-3';
-    const NANO_OWN_KEY = 'acg_nano_own_key', NANO_VPROJ_KEY = 'acg_nano_vertex_proj';
-    const LAB_OWN_KEY = 'sprite_layers_lab_own_key', LAB_VPROJ_KEY = 'sprite_layers_lab_vertex_proj';   // 拆層實驗台在這台存過的，第一次拿來帶
+    // ---------- Gemini 原生／Vertex／OpenRouter 的畫圖模型那一通（圖夾在對話那種請求裡送）----------
+    //   接口不在這裡找：呼叫端從設置 → 圖片存的那幾組拿（OS_IMAGE_MANAGER.editConns／capiEdit），這裡只管怎麼送。
+    const NANO_MODEL = 'gemini-nano-banana-3', NANO_OR_MODEL = 'google/gemini-nano-banana-3';   // 那組沒填模型時用
+    const NANO_VPROJ_KEY = 'acg_nano_vertex_proj';
     const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
     const lsPut = (k, v, zh) => { const A = win.AUI; if (A && A.lsSet) return A.lsSet(k, v, zh); try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
-    function nanoOwnKeys() {
-        let o = null;
-        try { o = JSON.parse(lsGet(NANO_OWN_KEY) || 'null'); } catch (e) {}
-        if (!o || typeof o !== 'object') { try { o = JSON.parse(lsGet(LAB_OWN_KEY) || 'null'); } catch (e) {} }
-        return (o && typeof o === 'object') ? o : {};
-    }
-    // 自己貼的一種存一把：Vertex、AI Studio 都是 gemini 格式，但金鑰不通用，分開記
-    const NANO_OWN = [
-        { id: 'own-vertex', name: '自己貼 Vertex 金鑰', kind: 'gemini', slot: 'vertex', url: 'https://aiplatform.googleapis.com' },
-        { id: 'own-gemini', name: '自己貼 Gemini 金鑰（AI Studio）', kind: 'gemini', slot: 'gemini', url: '' },
-        { id: 'own-or', name: '自己貼 OpenRouter 金鑰', kind: 'or', slot: 'or', url: 'https://openrouter.ai/api/v1' },
-    ];
+    // 設置 → 圖片存的那幾組裡，走這種請求的（借接口那邊列得出哪幾組用）
     function nanoConns() {
-        const out = [];
-        const kindOf = (c) => /openrouter\.ai/i.test(c.url || '') ? 'or'
-            : (c.apiFormat === 'gemini' || /generativelanguage\.googleapis|aiplatform\.googleapis/i.test(c.url || '')) ? 'gemini' : '';
-        const add = (name, c) => {
-            if (!c || !c.key) return;
-            const kind = kindOf(c); if (!kind) return;
-            if (out.some(x => x.key === String(c.key) && x.kind === kind)) return;
-            out.push({ id: kind + '|' + name, name, url: c.url || '', key: String(c.key), kind });
-        };
-        try {
-            const S = win.OS_SETTINGS;
-            if (S) { add('主模型', S.getConfig && S.getConfig()); add('副模型', S.getSecondaryConfig && S.getSecondaryConfig()); }
-            let chs = []; try { chs = JSON.parse(lsGet('os_llm_channels') || '[]'); } catch (e) {}
-            (Array.isArray(chs) ? chs : []).forEach(c => add('通道：' + (c.name || c.model || '未命名'), c));
-            const IM = win.OS_IMAGE_MANAGER, cur = IM && IM.config && IM.config.customApi;
-            if (cur) add('生圖：自訂接口', { url: cur.url, key: cur.apiKey });
-            let nodes = []; try { nodes = JSON.parse(lsGet('os_img_capi_nodes') || '[]'); } catch (e) {}
-            (Array.isArray(nodes) ? nodes : []).forEach(n => n && add('生圖節點：' + (n.name || n.model || '未命名'), { url: n.url, key: n.apiKey }));
-        } catch (e) {}
-        const own = nanoOwnKeys();
-        NANO_OWN.forEach(o => out.push(Object.assign({}, o, { key: String(own[o.slot] || ''), own: true })));
-        return out;
-    }
-    function nanoSetOwn(slot, key) {
-        const o = nanoOwnKeys();
-        if (key) o[slot] = key; else delete o[slot];
-        return lsPut(NANO_OWN_KEY, JSON.stringify(o), '空白臉用的 Nano 金鑰');
+        const IM = win.OS_IMAGE_MANAGER;
+        try { return (IM && IM.editConns) ? IM.editConns().filter(c => c.kind !== 'edits' && c.key) : []; } catch (e) { return []; }
     }
     function nanoEndpoint(c) {
-        if (!c || !c.key) throw new Error('沒有 Nano 的金鑰');
-        if (c.kind === 'or') return { kind: 'or', url: 'https://openrouter.ai/api/v1/chat/completions', key: c.key, model: NANO_OR_MODEL };
+        if (!c || !c.key) throw new Error('這組接口沒有填金鑰');
+        const model = String(c.model || '').trim();
+        if (c.kind === 'or') return { kind: 'or', url: 'https://openrouter.ai/api/v1/chat/completions', key: c.key, model: model || NANO_OR_MODEL };
+        const gm = (model || NANO_MODEL).replace(/^models\//, '');
         const u = String(c.url || '').trim();
         if (/aiplatform\.googleapis\.com/i.test(u)) {
             const hostU = (u.match(/^https?:\/\/[^/]+/i) || ['https://aiplatform.googleapis.com'])[0];
             const pl = u.match(/\/projects\/([^/?#]+)\/locations\/([^/?#]+)/);
-            const proj = pl ? pl[1] : (lsGet(NANO_VPROJ_KEY) || lsGet(LAB_VPROJ_KEY));
+            const proj = pl ? pl[1] : lsGet(NANO_VPROJ_KEY);
             const scope = proj ? '/projects/' + proj + '/locations/global' : '';
-            return { kind: 'gemini', url: hostU + '/v1' + scope + '/publishers/google/models/' + NANO_MODEL + ':generateContent', key: c.key };
+            return { kind: 'gemini', url: hostU + '/v1' + scope + '/publishers/google/models/' + gm + ':generateContent', key: c.key };
         }
         const base = (win.OS_API && win.OS_API.nativeBase) ? win.OS_API.nativeBase('gemini', u || 'https://generativelanguage.googleapis.com') : 'https://generativelanguage.googleapis.com';
-        return { kind: 'gemini', url: base + '/v1beta/models/' + NANO_MODEL + ':generateContent', key: c.key };
+        return { kind: 'gemini', url: base + '/v1beta/models/' + gm + ':generateContent', key: c.key };
     }
     // Vertex 的 API 金鑰沒帶專案路徑時，Google 照金鑰的預設地區找模型，新的畫圖模型只開在 global 會回 404（不收錢）：
     //   從錯誤訊息拿到專案號碼記起來，改 locations/global 再送一次
@@ -501,17 +467,29 @@
         return { image, images, text: text.trim(), usage: (j && (j.usageMetadata || j.usage)) || null };
     }
 
-    // ---------- 空白臉：臉那塊（跟 makeFaces 裁的同一塊）送 Nano 擦五官，拉回原位、校色 ----------
-    //   call＝(png, 提示詞, 大小) → { image, usage }；回 { blank: 畫布（臉那塊那麼大）, rect, usage }
-    async function makeBlank(src, ring, call) {
+    // ---------- 空白臉：臉那塊（跟 makeFaces 裁的同一塊）送去擦五官，拉回原位、校色 ----------
+    //   call＝(png, 提示詞, '寬x高') → { image, usage }；回 { blank: 畫布（臉那塊那麼大）, rect, usage }
+    //   opts.snap＝那組接口只收固定幾種尺寸（GPT 那種 /images/edits）：臉那塊等比放進最接近的那種、四周留白，回來只取中間那塊
+    async function makeBlank(src, ring, call, opts) {
         const { w, h } = sizeOf(src);
         const rect = cropRect(ring, w, h, 1), crop = cropCanvas(src, rect);
         const big = canvasOf(1024, Math.round(1024 * rect.ch / rect.cw));
         big.getContext('2d').drawImage(crop, 0, 0, big.width, big.height);
-        const r = await call(big.toDataURL('image/png'), BLANK_PROMPT, '1K');
+        let send = big, pad = null;
+        if (opts && opts.snap) {
+            const q = big.width / big.height, S = q > 1.2 ? [1536, 1024] : (q < 0.83 ? [1024, 1536] : [1024, 1024]);
+            const k = Math.min(S[0] / big.width, S[1] / big.height), dw = Math.round(big.width * k), dh = Math.round(big.height * k);
+            pad = { x: Math.round((S[0] - dw) / 2), y: Math.round((S[1] - dh) / 2), w: dw, h: dh, W: S[0], H: S[1] };
+            send = canvasOf(S[0], S[1]);
+            const g = send.getContext('2d');
+            g.fillStyle = '#fff'; g.fillRect(0, 0, S[0], S[1]);
+            g.drawImage(big, pad.x, pad.y, dw, dh);
+        }
+        const r = await call(send.toDataURL('image/png'), BLANK_PROMPT, send.width + 'x' + send.height);
         const im = await loadImg(r.image), s = sizeOf(im);
-        const t = register(crop, rect.oval, im, { x: 0, y: 0, w: s.w, h: s.h });
-        const blank = colorMatch(alignedPatch(im, { x: 0, y: 0, w: s.w, h: s.h }, rect.cw, rect.ch, t), crop, rect.oval);
+        const from = pad ? { x: pad.x * s.w / pad.W, y: pad.y * s.h / pad.H, w: pad.w * s.w / pad.W, h: pad.h * s.h / pad.H } : { x: 0, y: 0, w: s.w, h: s.h };
+        const t = register(crop, rect.oval, im, from);
+        const blank = colorMatch(alignedPatch(im, from, rect.cw, rect.ch, t), crop, rect.oval);
         return { blank, rect: { L: rect.L, T: rect.T, cw: rect.cw, ch: rect.ch }, usage: r.usage };
     }
 
@@ -669,7 +647,7 @@
     }
 
     win.OS_EXPR_GRID = { makeFaces, makeMouths, facePrompt, mouthPrompt, MOUTH_PER_CALL, FACE_CELLS,
-        makeBlank, blankFaces, blankSheet, blankTalk, nanoConns, nanoCall, nanoSetOwn, BLANK_PROMPT,
+        makeBlank, blankFaces, blankSheet, blankTalk, nanoConns, nanoCall, BLANK_PROMPT,
         _test: { cropRect, cellBox, cellSize, makeMother, findCuts, register, FACE_GRID, MOUTH_GRID, blankKit } };
     if (window !== win) window.OS_EXPR_GRID = win.OS_EXPR_GRID;
 })();
