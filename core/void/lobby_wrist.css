@@ -398,7 +398,8 @@
   .void-tab.mode-404 .lw-one::before { background:#0b7a2a; }
   .void-tab.mode-404 .lw-one::after { background:#00ff41; box-shadow:0 0 5px #00ff41; }
 }
-/* 404：手環換黑戒＋綠線圈，中間柴郡的貓眼，兩旁代碼雨和碎片（平常藏著，只在 404 跑動畫） */
+/* 404：手環換黑戒＋綠線圈，中間柴郡的貓眼，兩旁代碼雨和碎片（平常藏著，只在 404 跑動畫）
+   動畫名字只在 404 才給：SVG 裡的子元素，父層 display:none 瀏覽器照樣每格算、每格重新分層（大廳和蓋在上面的 app 一直多耗一成以上） */
 .lw-orb .lw-rain, .lw-orb .lw-cat, .lw-orb .lw-frags { display:none; }
 .void-tab.mode-404 .lw-orb { filter:drop-shadow(0 0 6px rgba(0,255,65,.35)) drop-shadow(0 4px 4px rgba(0,0,0,.5)); }
 .void-tab.mode-404 .lw-orb .lw-star { display:none; }
@@ -412,14 +413,14 @@
 .void-tab.mode-404 .lw-orb .lw-pulse { stroke:#00ff41; }
 .void-tab.mode-404 .lw-orb .lw-halo { fill:url(#lw-light4); }
 @keyframes lwCoil { to { stroke-dashoffset:-14; } }
-.lw-orb .lw-cat { transform-origin:51px 57px; animation:lwBlink 5.2s ease-in-out infinite; }
+.lw-orb .lw-cat { transform-origin:51px 57px; animation:5.2s ease-in-out infinite; }
 .lw-orb .lw-cat > path:nth-child(2) { transform-origin:51px 57px; transition:transform .35s; }
 .lw-wrist.is-open .lw-cat > path:nth-child(2), .lw-orb:hover .lw-cat > path:nth-child(2) { transform:scaleX(1.9); }
 @keyframes lwBlink { 0%, 90%, 100% { transform:scaleY(1); } 93% { transform:scaleY(.08); } }
 .lw-orb .lw-rain text { font:700 7px/1 ui-monospace, Consolas, monospace; fill:#00ff41; }
 .lw-orb .lw-rain text:first-child { fill:#d6ffe0; }
 .lw-orb .lw-rain text:nth-child(3), .lw-orb .lw-rain text:nth-child(4) { opacity:.45; }
-.lw-orb .lw-col { animation:lwRain 2.6s linear infinite; }
+.lw-orb .lw-col { animation:2.6s linear infinite; }
 .lw-orb .lw-col:nth-child(1) { --cx:-15px; animation-duration:2.4s; }
 .lw-orb .lw-col:nth-child(2) { --cx:-5px; animation-duration:3.1s; animation-delay:-1.2s; }
 .lw-orb .lw-col:nth-child(3) { --cx:5px; animation-duration:2.7s; animation-delay:-2s; }
@@ -427,13 +428,18 @@
 .lw-orb .lw-col:nth-child(5) { --cx:108px; animation-duration:2.3s; animation-delay:-1.7s; }
 .lw-orb .lw-col:nth-child(6) { --cx:118px; animation-duration:3.3s; animation-delay:-2.6s; }
 @keyframes lwRain { 0% { transform:translate(var(--cx),-34px); opacity:0; } 15% { opacity:1; } 80% { opacity:.9; } 100% { transform:translate(var(--cx),78px); opacity:0; } }
-.lw-orb .lw-frag { fill:rgba(0,255,65,.55); stroke:#9dffb4; stroke-width:.5; transform-box:fill-box; animation:lwFrag 4.5s ease-in-out infinite alternate; }
+.lw-orb .lw-frag { fill:rgba(0,255,65,.55); stroke:#9dffb4; stroke-width:.5; transform-box:fill-box; animation:4.5s ease-in-out infinite alternate; }
 .lw-orb .lw-frag:nth-child(1) { --fx:-6px; --fy:16px; }
 .lw-orb .lw-frag:nth-child(2) { --fx:94px; --fy:8px; animation-duration:5.2s; animation-delay:-2s; }
 .lw-orb .lw-frag:nth-child(3) { --fx:102px; --fy:60px; animation-duration:3.9s; animation-delay:-1s; }
 .lw-orb .lw-frag:nth-child(4) { --fx:-10px; --fy:70px; animation-duration:4.8s; animation-delay:-3s; }
 .lw-orb .lw-frag:nth-child(5) { --fx:30px; --fy:-8px; animation-duration:5.6s; animation-delay:-.5s; }
 @keyframes lwFrag { from { transform:translate(var(--fx),var(--fy)) rotate(0deg); opacity:.5; } to { transform:translate(calc(var(--fx) + 4px),calc(var(--fy) - 7px)) rotate(70deg); opacity:1; } }
+.void-tab.mode-404 .lw-orb .lw-cat { animation-name:lwBlink; }
+.void-tab.mode-404 .lw-orb .lw-col { animation-name:lwRain; }
+.void-tab.mode-404 .lw-orb .lw-frag { animation-name:lwFrag; }
+/* 大廳被 app、劇情蓋住（lobby_stage.js 的 tick 睡著時掛 lstage-asleep）：手環的動畫一起停 */
+.lstage-asleep .lw-orb * { animation-play-state:paused !important; }
 @media (prefers-reduced-motion:reduce) { .lw-wrist, .lw-wrist *, .lw-wrist::after, .lw-pick-card { transition:none !important; animation:none !important; } }
 /* 標題的英文小字不換行；電腦左頁窄，「// LUNA-VII」那截不放 */
 .lw-hd .pxb-ttl { flex:1; }

@@ -1,0 +1,115 @@
+/* =========================================================
+ * os_cafe_duty.css — 書咖「人手」頁的店況、值班日記（os_phone/os/os_cafe_duty.js，ocy-）
+ * 字、紙條、連結的底子借 os_cafe_desk.css 的 .ocd；小窗的框、付款鈕借 os_cafe_hire.css 的 .ocsh-*
+ * ========================================================= */
+.ocy { padding: 2px 3px 10px; }
+.ocy h3 { margin: 18px 0 6px; color: #5d3c22; }
+.ocy .aud-help { flex: none; }
+.ocy-main { flex: 1; min-width: 0; }
+.ocy-main b, .ocy-main strong, .ocy-main small, .ocy-main p { overflow-wrap: anywhere; }
+.ocy-badge { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #dfe9d3; color: #4b7440; font-size: 20px; }
+
+/* 一般的小鈕、醒目的小鈕 */
+.ocd .ocy-btn { flex: none; min-height: 40px; padding: 6px 12px; border: 1px solid #c39765; border-radius: 9px; background: #fffbf0; color: #6d4425; font-size: 13px; font-weight: 700; white-space: nowrap; line-height: 1.3; }
+.ocd .ocy-btn:hover { background: #fff3da; }
+.ocd .ocy-btn.is-main { background: #75472a; border-color: #63381f; color: #fff2d6; }
+.ocd .ocy-btn.is-main:hover { background: #865332; }
+.ocd .ocy-btn.is-main small { display: block; color: #f0d9ae; font-size: 12px; font-weight: 400; }
+.ocd .ocy-btn:disabled { opacity: .45; cursor: default; }
+
+/* 店況：現在怎樣 */
+.ocy-now { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 12px; border: 1px solid #d5c08f; border-radius: 12px; background: #fffaec; }
+.ocy-now strong { display: block; font: 700 18px/1.4 "Noto Serif TC", PMingLiU, serif; color: #45592f; }
+.ocy-now small { display: block; }
+.ocy-now.is-warn { border-color: #dcb164; background: #fff4d6; }
+.ocy-now.is-warn strong { color: #87561a; }
+.ocy-now.is-warn .ocy-badge { background: #f7dca2; color: #8d5a17; }
+.ocy-now.is-bad { border-color: #d79a86; background: #fdece2; }
+.ocy-now.is-bad strong { color: #9a3a2a; }
+.ocy-now.is-bad .ocy-badge { background: #f3cbbd; color: #a03b2a; }
+.ocy-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0 2px; border-block: 1px dashed #d5b992; }
+.ocy-stats span { display: flex; align-items: baseline; justify-content: center; gap: 7px; padding: 8px 2px; font-size: 13px; color: #7d5a39; white-space: nowrap; }
+.ocy-stats span + span { border-left: 1px dashed #d5b992; }
+.ocy-stats b { font: 700 19px/1.2 "Noto Serif TC", PMingLiU, serif; color: #5d3c22; }
+.ocy-stats .is-bad b { color: #a8402f; }
+.ocy-news { margin-top: 6px; }
+.ocy-fact { display: flex; align-items: baseline; gap: 9px; padding: 5px 2px; font-size: 14px; line-height: 1.5; color: #6b4a2e; }
+.ocy-fact > i { flex: none; width: 18px; text-align: center; font-size: 13px; color: #a87842; }
+.ocy-fact b { margin-right: 8px; color: #5d3c22; }
+.ocy-fact.is-bad > i, .ocy-fact.is-bad b { color: #a8402f; }
+
+/* 這週的活動 */
+.ocd-note.ocy-ev { margin-top: 12px; }
+.ocy .ocy-pick, .ocsh-dlg .ocy-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; text-align: left; border: 1.5px dashed #c39765; border-radius: 11px; background: #fffaec; }
+.ocy .ocy-pick:hover, .ocsh-dlg .ocy-opt:hover { background: #fff1cf; }
+.ocy-pick > i, .ocy-opt > i { flex: none; width: 24px; text-align: center; font-size: 19px; color: #a0672f; }
+.ocy-pick > span, .ocy-opt > span { flex: 1; min-width: 0; }
+.ocy-pick b, .ocy-opt b { display: block; font-size: 15.5px; }
+.ocy-pick em, .ocy-opt em { flex: none; font-style: normal; font-weight: 700; color: #864920; white-space: nowrap; }
+.ocsh-dlg .ocy-opt { margin-top: 9px; border-style: solid; border-width: 1px; }
+.ocsh-dlg .ocy-opt small { display: block; font-size: 13px; line-height: 1.5; color: #7c5c46; }
+.ocd .ocy-was { display: block; margin: 7px 3px 0; }
+
+/* 設備、打掃 */
+.ocy-row { display: flex; align-items: center; gap: 11px; padding: 9px 1px; border-bottom: 1px dashed #d5b992; }
+.ocy-row > i { flex: none; width: 24px; text-align: center; font-size: 18px; color: #a0672f; }
+.ocy-row.is-on > i { color: #4e8155; }
+.ocy-row b { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 9px; font-size: 15.5px; line-height: 1.4; }
+.ocy-row small { display: block; line-height: 1.45; }
+.ocy-pips { display: inline-flex; gap: 4px; }
+.ocy-pips i { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #b98a55; border-radius: 50%; }
+.ocy-pips i.on { background: #b98a55; }
+.ocy-done { flex: none; font-style: normal; font-size: 13px; color: #4c7142; }
+
+/* 付錢的小窗、收據 */
+.ocy-pay { display: flex; flex-direction: column; }
+.ocy-lead { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.ocy-lead p { margin: 0; flex: 1; min-width: 0; font-size: 15px; line-height: 1.6; }
+.ocy-lead .ocy-badge { background: #f5e0b9; color: #8d5a17; }
+.ocy-pay.is-paid .ocy-badge { background: #dfe9d3; color: #4b7440; }
+.ocy-pay .ocsh-line span { white-space: nowrap; }
+.ocy-pay .ocsh-line b { white-space: normal; text-align: right; }
+.ocy-pay .ocsh-act:disabled { opacity: .5; cursor: default; }
+
+/* 值班日記 */
+.ocy-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; background: #a8402f; color: #fff; font-size: 12px; }
+.ocy-slip { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; padding: 10px 11px; border: 1px solid #e0bd7d; border-left: 5px solid #c98a3a; border-radius: 9px; background: #fff6dc; }
+.ocy-slip b { display: block; font-size: 15px; line-height: 1.45; }
+.ocy-two { flex: none; display: flex; gap: 6px; }
+.ocy-tabs { display: flex; margin: 14px 0 0; border-bottom: 1px solid #cfb697; }
+.ocd .ocy-tabs button { position: relative; flex: 1; min-width: 0; min-height: 44px; padding: 8px 0; background: none; border: 0; font-size: 15px; color: #7a5a40; }
+.ocd .ocy-tabs .on { color: #713b19; font-weight: 800; }
+.ocy-tabs .on::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; border-radius: 4px; background: #9c5628; }
+.ocy-log > .ocd-jump { display: block; margin: 12px 0 2px auto; }
+.ocy-log h4 { margin: 14px 0 2px; font-size: 13px; color: #8b5a2b; }
+.ocy .ocy-item { display: flex; align-items: baseline; gap: 8px; width: 100%; box-sizing: border-box; padding: 9px 1px; text-align: left; background: none; border: 0; border-bottom: 1px dashed #d5b992; }
+.ocy button.ocy-item:hover { background: rgba(255, 240, 205, .6); }
+.ocy-item time { flex: none; width: 38px; font-size: 12px; color: #8a6c4f; }
+.ocy-item > i { flex: none; width: 18px; text-align: center; font-size: 13px; color: #a87842; }
+.ocy-item b { font-size: 15px; line-height: 1.45; margin-right: 8px; }
+.ocy-item small { font-size: 13.5px; line-height: 1.5; color: #6b4a2e; }
+.ocd .ocy-item p { margin: 3px 0 0; font-size: 14px; line-height: 1.6; color: #533821; }
+.ocy-item.is-bad > i:first-of-type, .ocy-item.is-bad b { color: #a8402f; }
+.ocd .ocy-none { padding: 26px 12px; text-align: center; color: #7d5a39; }
+
+/* 小窗：一班的整份 */
+.ocy-shift h3 { margin: 12px 0 2px; font-size: 14.5px; }
+.ocy-did { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #dcc39a; font-size: 14px; line-height: 1.55; }
+.ocy-did span { min-width: 0; overflow-wrap: anywhere; }
+.ocy-did em { flex: none; font-style: normal; font-weight: 700; font-size: 13px; }
+.ocy-did .is-pos { color: #4c7142; } .ocy-did .is-neg { color: #a8402f; }
+.ocy-tag { padding: 1px 8px; border-radius: 99px; background: #eadbc3; color: #7a5a40; }
+.ocy-tag.is-wait { background: #f7dca2; color: #7f4f12; } .ocy-tag.is-done { background: #dfe9d3; color: #43683a; }
+.ocd .ocy-say { padding: 4px 0; font-size: 14.5px; line-height: 1.7; }
+
+@container (max-width: 350px) {
+  .ocy-now { flex-wrap: wrap; gap: 8px 10px; padding: 10px; }
+  .ocy-now .ocy-btn { width: 100%; }
+  .ocd .ocy-btn.is-main small { display: inline; margin-left: 8px; }
+  .ocy-badge { width: 38px; height: 38px; font-size: 17px; }
+  .ocy-stats span { gap: 5px; font-size: 12px; } .ocy-stats b { font-size: 17px; }
+  .ocy-slip { flex-direction: column; align-items: stretch; }
+  .ocy-two .ocy-btn { flex: 1; }
+  .ocy-item time { width: 34px; }
+  .ocy-row { gap: 8px; } .ocd .ocy-btn { padding: 6px 9px; }
+}

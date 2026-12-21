@@ -149,8 +149,8 @@
         (doc.defaultView || win).addEventListener('resize', G.onResize);
         G.ro = new ((doc.defaultView || win).ResizeObserver)(() => _place());
         G.ro.observe(box);
-        const body = box.querySelector('.oc-body');
-        if (body) { G.onScroll = () => _place(); body.addEventListener('scroll', G.onScroll, { passive: true }); }
+        G.onScroll = () => _place();   // 訪客簿、小窗是裡面那格在捲，捲動不會往上冒，用 capture 才聽得到
+        box.addEventListener('scroll', G.onScroll, { passive: true, capture: true });
         _soon();
     }
     function detach() {
@@ -161,7 +161,7 @@
         try { g.box.removeEventListener('click', _guard, true); } catch (e) {}
         try { g.box.ownerDocument.removeEventListener('keydown', g.onKey); } catch (e) {}
         try { (g.box.ownerDocument.defaultView || win).removeEventListener('resize', g.onResize); } catch (e) {}
-        try { g.box.querySelector('.oc-body')?.removeEventListener('scroll', g.onScroll); } catch (e) {}
+        try { g.box.removeEventListener('scroll', g.onScroll, { capture: true }); } catch (e) {}
         try { clearTimeout(g.t); } catch (e) {}
         g.layer.remove();
     }
@@ -240,7 +240,7 @@
         g.goal = goal;
         if (goal) {
             // 被窗底的瀅瀅擋住、或捲出去了：把要按的那顆捲到看得到的地方
-            const body = goal.closest('.ocsh-dlgbody') || g.box.querySelector('.oc-body');   // 在小窗裡就捲小窗
+            const body = goal.closest('.ocsh-dlgbody, .ocb-list') || g.box.querySelector('.oc-body');   // 在小窗、訪客簿的清單裡就捲那一格
             if (body && body.contains(goal)) {
                 const r = goal.getBoundingClientRect(), b = body.getBoundingClientRect(), a = g.aside.getBoundingClientRect();
                 const bottom = Math.min(b.bottom, a.top || b.bottom) - 10;

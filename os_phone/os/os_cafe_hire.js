@@ -1178,7 +1178,6 @@
         st.id = 'os-cafe-hire-style';
         const looks = LOOKS.f.concat(LOOKS.m).map(l => '.och-pic.och-look-' + l + '{background-image:url("' + LOOK_BASE + l + '.webp");background-size:300% auto;background-position:0 0;}').join('');
         st.textContent =
-            '.och-wrap{display:flex;flex-direction:column;gap:2px;}.och-sec{margin-top:12px;}' +
             '.och-slot-main{display:flex;gap:8px;align-items:flex-start;min-width:0;}' +
             '.och-pic{display:block;flex:none;width:54px;height:80px;border-radius:10px;background-color:rgba(186,134,79,.12);background-repeat:no-repeat;}' +
             '.och-pic.och-sm{width:44px;height:64px;}' +
@@ -1191,8 +1190,6 @@
             '.och-status{align-self:flex-start;padding:1px 7px;border-radius:8px;font-size:10px;font-weight:700;background:#efe3d2;color:#7d5f42;}.och-status.on{background:rgba(78,139,87,.15);color:#3c6b44;}.och-status.bad{background:rgba(182,80,80,.13);color:#a14444;}.och-status.off{background:rgba(120,110,100,.12);color:#7a7068;}' +
             '.och-fire{align-self:flex-end;background:none;border:none;color:#a58b70;font-size:10px;cursor:pointer;padding:2px 4px;border-radius:6px;}.och-fire:hover{color:#a14444;background:rgba(182,80,80,.08);}' +
             '.och-btn{background:rgba(122,79,45,.08);border:1px solid #c9a476;color:#6d4425;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:11px;font-weight:700;}.och-btn.och-main{background:#7a4f2d;border-color:#6d4425;color:#fff8ed;}.och-btn:disabled{opacity:.45;cursor:default;}' +
-            '.och-log{display:flex;gap:7px;align-items:baseline;padding:6px 2px;border-bottom:1px dashed rgba(160,120,80,.2);color:#6a5440;font-size:11.5px;line-height:1.5;}.och-log i{color:#b08a62;width:14px;text-align:center;flex:none;}.och-log.bad i{color:#b65050;}' +
-            '.och-log-time{color:#a58b70;font-size:10px;white-space:nowrap;flex:none;}.och-log-none{color:#a58b70;font-size:11px;padding:8px 2px;}' +
             /* 打電話 */
             '.och-call{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:rgba(60,40,25,.32);}' +
             '.och-call-card{width:min(290px,86%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 14px;background:#fffaf2;border:1px solid #d8c3a1;border-radius:14px;box-shadow:0 12px 30px rgba(69,46,27,.3);text-align:center;color:#4a3828;}' +
@@ -1208,13 +1205,6 @@
             '.och-mems{display:flex;flex-wrap:wrap;gap:3px;}.och-mem{padding:1px 6px;border-radius:9px;background:rgba(122,79,45,.08);color:#8a6a4a;font-size:10px;}' +
             '.och-boss{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;border-top:1px dashed rgba(160,120,80,.25);}' +
             '.och-boss button{flex:1 1 auto;min-width:0;background:rgba(122,79,45,.06);border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 6px;cursor:pointer;font-size:10.5px;font-weight:700;white-space:nowrap;}.och-boss button:hover{background:#f6ead8;}.och-boss button:disabled{opacity:.4;cursor:default;}' +
-            '.och-plan{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.72);}' +
-            '.och-plan-h{font-size:10.5px;font-weight:800;color:#8a6a4a;letter-spacing:.04em;margin-top:2px;}' +
-            '.och-plan-row{display:flex;align-items:center;gap:8px;min-width:0;}.och-plan-row>i{width:18px;text-align:center;color:#a9744a;}.och-plan-row.on>i{color:#4e8155;}' +
-            '.och-plan-main{display:flex;flex-direction:column;min-width:0;flex:1;}.och-plan-main b{font-size:12px;color:#5a4030;}.och-plan-main small{font-size:10.5px;color:#8a6a4a;line-height:1.4;}' +
-            '.och-plan-btn{flex-shrink:0;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:5px 9px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-plan-btn:hover{background:#f6ead8;}.och-plan-btn:disabled{opacity:.45;cursor:default;}' +
-            '.och-shop{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;border-radius:10px;background:rgba(186,134,79,.08);color:#6d4425;font-size:11.5px;margin-bottom:8px;}.och-shop b{font-weight:800;}' +
-            '.och-hyg{align-items:center;}.och-red{color:#a14444;font-weight:700;}.och-clean{margin-left:auto;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-clean:hover{background:#f6ead8;}.och-clean:disabled{opacity:.45;cursor:default;}' +
             '.och-pic.has-ember{background-image:none!important;display:grid;place-items:end center;overflow:hidden;}.och-pic.has-ember>svg{display:block;width:100%;height:100%;}' +
             '';
         doc.head.appendChild(st);
@@ -1372,14 +1362,6 @@
         });
     }
     function _daysLeft(t) { return Math.max(1, Math.ceil((t - Date.now()) / DAY_MS)); }
-    function _logHtml(x, b) {
-        const d = new Date((x.day * DAY_MS) + new Date().getTimezoneOffset() * 60000);
-        const md = (d.getMonth() + 1) + '/' + d.getDate();
-        const bad = ['nopay', 'quit', 'absent', 'late', 'gone', 'declined', 'pest'].includes(x.kind) || (x.kind === 'insp' && /不合格|警告|客訴/.test(x.text || ''));
-        return '<div class="och-log' + (bad ? ' bad' : '') + '"><span class="och-log-time">' + md + ' ' + _hm(x.t || 0) + '</span><i class="fa-solid ' + (KIND_ICON[x.kind] || 'fa-circle') + '"></i>' +
-            '<span><b>' + _esc(x.name) + '</b> ' + _esc(x.text) + '</span></div>';
-    }
-
     // ── 📒 徵人頁＝第二章（解鎖、貼啟事、等履歷）＋面試筆記本 ──
     //   局外小樣「瀅瀅開店_第二章徵人」「瀅瀅開店_面試筆記」（交件資料夾）的台詞、步驟、版面照搬；
     //   正式版保留原本的 AI 自由問答（每問一通 cafe_hire、最多 ASK_MAX 句）和錄取期限（面完一天內一定來、KEEP_DAYS 天過期）。
@@ -1497,7 +1479,6 @@
         try { await expire(); } catch (e) {}
         let s2 = await get();
         const b = _B();
-        const A = win.AUI || window.AUI;
         if (part === 'hire') {
             const u = await unlockCheck().catch(() => ({ unlocked: false }));
             s2 = await get();
@@ -1526,7 +1507,6 @@
             body.oninput = null;
             return;
         }
-        if (s2.unread && part === 'log') { try { await _mut(async (x) => { x.unread = false; return [true, true]; }); } catch (e) {} }
         if (part === 'team') {
             const SH = win.OS_CAFE_SHIFT || window.OS_CAFE_SHIFT;
             if (!mine()) return;
@@ -1541,84 +1521,9 @@
             body.querySelector('[data-go="hire"]')?.addEventListener('click', () => { const bb = _B(); bb && bb.openTab && bb.openTab('crew', 'hire'); });
             return;
         }
-        // 店況：人氣與服務分、衛生、經營、員工日記
-        let shopHtml = '', hygHtml = '';
-        try {
-            const shop = b && b.get ? await b.get('shop', null) : null;
-            if (shop) {
-                const last = (shop.shifts || [])[0];
-                const nobodyNow = !s2.slots.am && !s2.slots.pm && !s2.slots.fl;
-                shopHtml = '<div class="och-shop"><span>書咖人氣 <b>' + (shop.popularity || 0) + '</b></span>' +
-                    (shop.qAvg != null ? '<span>最近的服務分 <b>' + Math.round(shop.qAvg) + '</b></span>' : '') +
-                    (last ? '<span>上一班 ' + (last.slot === 'am' ? '早班' : '晚班') + '：' + (last.who === 'minder' ? '小機值班' : last.who ? _esc(last.who) + ' 服務分 ' + last.q : '沒人顧') + '，人氣 ' + (last.pop >= 0 ? '+' : '') + last.pop + '</span>' : '') +
-                    (nobodyNow ? '<span class="och-red">現在沒雇人：沒人顧的班客人一半會走、人氣每班 −3</span>' : '') + '</div>';
-                const h = hygNorm(shop.hyg), today = b.dayNum(Date.now());
-                const nC = h.complaints.filter(c => c.day > today - HYG.keep).reduce((a, c) => a + (c.w || 1), 0);
-                const cost = HYG.cleanCost + (h.pest ? HYG.pestCost : 0);
-                const red = (t) => '<span class="och-red">' + t + '</span>';
-                hygHtml = '<div class="och-shop och-hyg"><span>店裡 <b>' + hygLabel(h.dirt) + '</b>（髒度 ' + Math.round(h.dirt) + '）</span>' +
-                    (h.pest ? red('<i class="fa-solid fa-bug"></i> 有' + PEST[h.pest]) : '') +
-                    (h.stale.length ? red('冰箱有 ' + new Set(h.stale.map(x => x.id)).size + ' 樣過期的料還沒倒') : '') +
-                    (nC ? (nC >= HYG.complainN ? red('這週客訴 ' + nC + ' 件') : '<span>這週客訴 <b>' + nC + '</b> 件</span>') : '') +
-                    (h.closed === today ? red('今天停業整頓') : '') +
-                    (h.insp && h.insp.told ? red('衛生局這一兩天會來') : '') +
-                    (h.last ? '<span>上次衛生檢查 ' + _md(h.last.day) + '：<b>' + INSP_RES[h.last.res] + '</b>' + (h.last.fine ? '（罰 ' + h.last.fine + '）' : '') + '</span>' : '') +
-                    ((h.dirt >= 30 || h.pest || h.stale.length) ? '<button class="och-clean"><i class="fa-solid fa-broom"></i> 叫清潔公司（' + cost + '）</button>' : '') + '</div>';
-            }
-        } catch (e) {}
-        // 🛠 經營：設備、這週的店內活動、清潔合約（os_cafe.js 的 shopPlan／buyGear／setEvent／signClean）
-        let planHtml = '';
-        try {
-            const C = win.OS_CAFE || window.OS_CAFE;
-            const P = C && C.shopPlan ? await C.shopPlan() : null;
-            if (P) {
-                const gear = Object.keys(P.GEAR).map(k => {
-                    const g = P.GEAR[k], lv = P.gear[k] || 0, top = lv >= g.price.length;
-                    return '<div class="och-plan-row"><i class="fa-solid ' + g.icon + '"></i><span class="och-plan-main"><b>' + g.name + '</b><small>' + (lv ? '第 ' + lv + ' 級：' + _esc(g.lv[lv - 1]) : '還沒買') + (top ? '' : '・下一級：' + _esc(g.lv[lv])) + '</small></span>' +
-                        '<button class="och-plan-btn" data-gear="' + k + '"' + (top ? ' disabled' : '') + '>' + (top ? '最好了' : (lv ? '升級' : '買') + '（' + g.price[lv] + '）') + '</button></div>';
-                }).join('');
-                const ev = P.event ? P.EVENTS[P.event] : null;
-                const evHtml = ev
-                    ? '<div class="och-plan-row on"><i class="fa-solid ' + ev.icon + '"></i><span class="och-plan-main"><b>這週：' + ev.name + '</b><small>' + _esc(ev.desc) + '・到 ' + _md(P.weekEnd) + '（週日）</small></span></div>'
-                    : Object.keys(P.EVENTS).map(k => { const e = P.EVENTS[k]; return '<div class="och-plan-row"><i class="fa-solid ' + e.icon + '"></i><span class="och-plan-main"><b>' + e.name + '</b><small>' + _esc(e.desc) + '</small></span><button class="och-plan-btn" data-event="' + k + '">辦（' + e.price + '）</button></div>'; }).join('');
-                const on = P.cleanUntil >= P.today;
-                const cleanHtml = '<div class="och-plan-row' + (on ? ' on' : '') + '"><i class="fa-solid fa-spray-can-sparkles"></i><span class="och-plan-main"><b>清潔合約</b><small>' + (on ? '簽到 ' + _md(P.cleanUntil) + '，每天打烊有人來掃、清冰箱' : '沒簽：簽了一週每天打烊有人來掃、清冰箱') + '</small></span><button class="och-plan-btn" data-clean-sub="1">' + (on ? '再簽一週' : '簽一週') + '（' + P.CLEAN_SUB.price + '）</button></div>';
-                planHtml = '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-store"></i> 經營</span></div>' +
-                    '<div class="och-plan"><span class="och-plan-h">設備</span>' + gear + '<span class="och-plan-h">這週的店內活動</span>' + evHtml + '<span class="och-plan-h">打掃</span>' + cleanHtml + '</div>';
-            }
-        } catch (e) { console.warn('[CafeHire] 經營那塊沒畫成', e); }
-        if (!mine()) return;
-        const diaryHtml = '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-book"></i> 員工日記</span></div>' +
-            (s2.diary.length ? s2.diary.slice(0, 30).map(x => _logHtml(x, b)).join('') : '<div class="och-log-none">還沒有紀錄。</div>');
-        body.innerHTML = '<div class="och-wrap"><div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-broom"></i> 店況</span>' + (A && A.helpBtn ? A.helpBtn('cafe_crew') : '') + '</div>' + shopHtml + hygHtml + planHtml + diaryHtml + '</div>';
-        body.scrollTop = keepY;
-        const rerender = () => renderTab(body, part);
-        body.querySelector('.och-clean')?.addEventListener('click', async (e) => {
-            const btn = e.currentTarget;   // await 之後 e.currentTarget 會變 null
-            const C = win.OS_CAFE || window.OS_CAFE;
-            if (!C || !C.cleanShop) return;
-            const ok = A && A.confirm ? await A.confirm('叫清潔公司來整間打掃（連冰箱、蟲鼠一起處理）？錢從書咖帳戶出。', { title: '叫清潔公司' }) : true;
-            if (!ok) return;
-            btn.disabled = true;
-            const r = await C.cleanShop();
-            if (A && A.toast) A.toast(r && r.ok ? '清潔公司來過了，花了 ' + r.cost + '，店裡乾乾淨淨' : ((r && r.why) || '沒叫成'));
-            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
-            rerender();
-        });
-        const planAct = async (btn, run, ask) => {
-            const C = win.OS_CAFE || window.OS_CAFE;
-            if (!C) return;
-            if (ask && A && A.confirm && !(await A.confirm(ask.text, { title: ask.title }))) return;
-            btn.disabled = true;
-            const r = await run(C);
-            if (A && A.toast) A.toast(r && r.ok ? r.text + '（花 ' + r.cost + '）' : ((r && r.why) || '沒成'));
-            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
-            rerender();
-        };
-        body.querySelectorAll('[data-gear]').forEach(btn => btn.addEventListener('click', () => planAct(btn, C => C.buyGear(btn.dataset.gear), { title: '設備', text: '花書咖帳戶的錢' + btn.textContent.trim() + '？買了就一直在。' })));
-        body.querySelectorAll('[data-event]').forEach(btn => btn.addEventListener('click', () => planAct(btn, C => C.setEvent(btn.dataset.event), { title: '這週的店內活動', text: '這週辦這個活動？一週只能選一個，到週日為止。' })));
-        body.querySelector('[data-clean-sub]')?.addEventListener('click', (e) => planAct(e.currentTarget, C => C.signClean(), null));
     }
+    // 值班日記看過了（os_cafe_duty.js）：頁籤上的紅點收掉
+    async function markSeen() { const s2 = await get(); if (s2.unread) await _mut(async (x) => { x.unread = false; return [true, true]; }); }
     const _seek = () => { const S = win.AureliaSeek || window.AureliaSeek; return S && S.html ? S.html('tiny') : '<i class="fa-solid fa-spinner fa-spin"></i>'; };
 
     // 還沒解鎖：只說差什麼
@@ -1922,7 +1827,7 @@
     // 班表那支（os_cafe_shift.js）打開某位錄取的人的面試筆記
     function openReview(body, slot, sid, scr) { _nb = { scr: scr || 'old', slot, sid, from: 'team', focus: -1 }; return _nbRender(body); }
 
-    const OS_CAFE_HIRE = { _pure, get, postAd, arrive, ask, endInterview, call, fire, bossAct, MGR_ACTS, crewBrief, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
+    const OS_CAFE_HIRE = { _pure, get, markSeen, KIND_ICON, postAd, arrive, ask, endInterview, call, fire, bossAct, MGR_ACTS, crewBrief, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
         HIRE_UNLOCK, unlockCheck, chapterSet, onOpen, setNote, setLeave, setRule, TOPICS, IV_QS,
         _ui: { picHtml: _picHtml, paintEmber: _paintEmber, personHtml: _personHtml, bindPerson: _bindPerson, openReview, tierPay: _tierPay, firstShift: _firstShift, offKind: _offKind, slotTime: _slotTime, md: _md, esc: _esc, hm: _hm, SLOT_LABEL, SHIFT, minderName: _minderName, statusOf: _statusOf },
         _lab: { writeResumes: _writeResumes, interviewSys: _interviewSys } };   // _lab＝提示詞實測用（tmp/cafe_hire_prompt_lab.cjs）

@@ -150,6 +150,7 @@
         const layers = { ground: [], road: [], lot: [], mark: [], lamp: [], shadow: [], obj: [], top: [] };   // lot＝街廓裡的地面（人行道、草地、廣場），蓋在柏油上
         const memo = new Map();
         const S = {
+            nr: rngOf(hashStr('night-lights')),   // 只有夜裡才抽的（哪扇窗、哪個門亮）走這支；用擺房子那支抽，後面整條街就會跟白天不一樣
             cam, time, G, night, lamps: G.lamp, defs: [], ow: 0.22, occ: [],
             g(c) { if (!c || c[0] !== '#') return c; let v = memo.get(c); if (v) return v; v = mix(mul(c, G.k), G.tint, G.t); memo.set(c, v); return v; },
             P(x, y, z) { const q = cam.pr(x, y, z); return f1(q[0]) + ',' + f1(q[1]); },
@@ -334,6 +335,30 @@
             for (const f of faces.filter(f => !f.wall).sort((a, b) => cd(a) - cd(b))) if (cam.vis(f.n)) s += S.poly(f.p, S.shade(color, f.n, 0.7));
             return s;
         }
+        // 口字樓：四面翼樓圍一塊中庭，屋頂是接成一圈的斜頂（四個角斜接，屋脊一圈不斷）。回四段，由後到前：北、側、側、南
+        //   每段 { x, y, dz, seen, wall, roof, z0, z1 }，dz 要一起交給排序。
+        //   四段不能各自拿中心點排前後：長翼的中心在正中間、側翼的中心偏一邊，樓一長側翼就會排到前排的上面。側翼一律夾在北、南之間
+        function ring(x0, y0, x1, y1, t, z0, h, rh, ov, wallC, roofC) {
+            const zb = z0 + h, zt = zb + rh, rn = t / 2 + ov, n = 0, s = 1, w = 2, e = 3;
+            const O = [x0 - ov, y0 - ov, x1 + ov, y1 + ov], M = [x0 + t / 2, y0 + t / 2, x1 - t / 2, y1 - t / 2], I = [x0 + t + ov, y0 + t + ov, x1 - t - ov, y1 - t - ov];
+            const out = FACES(x0, y0, x1, y1, z0, zb), P = (b, i, j, z) => [b[i], b[j], z];
+            const slope = (b, i0, j0, i1, j1, nn) => ({ n: nn, p: [P(b, i0, j0, zb), P(b, i1, j1, zb), P(M, i1, j1, zt), P(M, i0, j0, zt)] });
+            const side = (box, oi, ii, a, slopes) => {
+                const oc = a ? [x0, box[1], x1, box[3]] : box;   // 擋車的外框：南北兩段含四個角
+                const seen = [out[oi], FACES(...box, z0, zb)[ii]].filter(f => cam.vis(f.n));
+                occBox(...oc, z0, zb); occBox(oc[0] - ov, oc[1] - ov, oc[2] + ov, oc[3] + ov, zb, zt);
+                return { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, dz: 0, seen, wall: seen.map(f => S.poly(f.p, S.shade(wallC, f.n))).join(''), z0, z1: zb,
+                    roof: slopes.filter(f => cam.vis(f.n)).sort((f1a, f2a) => (f1a.n[a] - f2a.n[a]) * cam.W[a]).map(f => S.poly(f.p, S.shade(roofC, f.n, 0.7))).join('') };
+            };
+            const N = side([x0 + t, y0, x1 - t, y0 + t], n, s, 1, [slope(O, 0, 1, 2, 1, [0, -rh, rn]), slope(I, 0, 1, 2, 1, [0, rh, rn])]);
+            const So = side([x0 + t, y1 - t, x1 - t, y1], s, n, 1, [slope(I, 0, 3, 2, 3, [0, -rh, rn]), slope(O, 0, 3, 2, 3, [0, rh, rn])]);
+            const We = side([x0, y0 + t, x0 + t, y1 - t], w, e, 0, [slope(O, 0, 1, 0, 3, [-rh, 0, rn]), slope(I, 0, 1, 0, 3, [rh, 0, rn])]);
+            const Ea = side([x1 - t, y0 + t, x1, y1 - t], e, w, 0, [slope(I, 2, 1, 2, 3, [-rh, 0, rn]), slope(O, 2, 1, 2, 3, [rh, 0, rn])]);
+            const lo = cam.depth(N.x, N.y) + 0.02, hi = cam.depth(So.x, So.y) - 0.02;
+            for (const q of [We, Ea]) { const d = cam.depth(q.x, q.y); q.dz = Math.max(lo, Math.min(hi, d)) - d; }
+            return [N, We, Ea, So];
+        }
+        const yard = rg => { const d = rg.map(q => cam.depth(q.x, q.y) + q.dz).sort((a, b) => a - b); return [d[1], d[2]]; };   // 中庭裡的東西：後兩段之後、前兩段之前
         // 一棟住家（LAB 那棟）：牆、窗門（n）、斜頂、煙囪（n）、影子。door＝門開在哪一面（'S'/'N'/'E'/'W'）
         //   回 { f, n }：f＝看全城大小那份（夜裡只畫亮的窗），n＝放大那份
         function house(x0, y0, x1, y1, o) {
@@ -400,17 +425,20 @@
             return { f: base, n: base + near };
         }
         // 放一群樹：照位置切成小塊各自排深度
+        //   t.btw＝[後, 前]：中庭裡的樹，夾在後排樓和前排樓的深度中間（樓一長，靠邊的樹照自己的位置排會跑到前排樓上面）
         function trees(list, cell) {
             const by = new Map(), cs = cell || 30;
-            for (const t of list) { const k = Math.floor(t.x / cs) + ',' + Math.floor(t.y / cs); if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+            for (const t of list) { const k = Math.floor(t.x / cs) + ',' + Math.floor(t.y / cs) + (t.btw ? '|' + t.btw.join() : ''); if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
             for (const arr of by.values()) {
                 arr.sort((a, b) => cam.depth(a.x, a.y) - cam.depth(b.x, b.y));
-                const m = arr.reduce((a, t) => [a[0] + t.x, a[1] + t.y], [0, 0]), d = cam.depth(m[0] / arr.length, m[1] / arr.length) + 0.02;
+                const m = arr.reduce((a, t) => [a[0] + t.x, a[1] + t.y], [0, 0]), bt = arr[0].btw;
+                let d = cam.depth(m[0] / arr.length, m[1] / arr.length) + 0.02;
+                if (bt) d = Math.max(bt[0] + 0.01, Math.min(bt[1] - 0.01, d));
                 const gv = grove(arr);
                 S.obj(d, gv.f, 'f'); S.obj(d, gv.n, 'n');
             }
         }
-        return { rect, FACES, onFace, hull, shadow, windows, boxF, box, roof, house, grove, trees, SHC, occBox };
+        return { rect, FACES, onFace, hull, shadow, windows, boxF, box, roof, ring, yard, house, grove, trees, SHC, occBox };
     }
 
     // ================================================================
@@ -496,7 +524,8 @@
                 obj((ax0 + ax1) / 2, (ay0 + ay1) / 2, { f: bf.s + top + k.windows(bf.seen, 0, H, Object.assign({ onlyLit: true }, wo)), n: bf.s + k.windows(bf.seen, 0, H, wo) + top + mech });
                 k.shadow(ax0, ay0, ax1, ay1, H);
             }
-            for (let q = 0; q < 6; q++) { const x = i.x0 + 8 + q * (i.x1 - i.x0 - 16) / 5; trees.push({ x, y: i.y0 + slab + 4.6, r: 2.1 }, { x, y: i.y1 - slab - 4.6, r: 2.1 }); }
+            const mx = (i.x0 + i.x1) / 2, btw = [cam.depth(mx, i.y0 + 2 + slab / 2), cam.depth(mx, i.y1 - 2 - slab / 2)];
+            for (let q = 0; q < 6; q++) { const x = i.x0 + 8 + q * (i.x1 - i.x0 - 16) / 5; trees.push({ x, y: i.y0 + slab + 4.6, r: 2.1, btw }, { x, y: i.y1 - slab - 4.6, r: 2.1, btw }); }
         }
         // 鐘樓廣場（LAB 原樣）
         function clockTower(b, o) {
@@ -624,7 +653,7 @@
             const bf = k.boxF(x0, y0, x1, y1, z, z + h, wall, rc);
             const wo = { floor: 3.4, first: 4.1, col: 3, ww: 1.5, rng: rngOf(seed), glass: pick(T.midGlass || T.glass) };
             let shop = '';
-            for (const ff of bf.seen) shop += S.poly(k.onFace(ff, 0.06, 0.94, 0.05, 3.1 / h), S.night ? '#f1d39b' : g(mix(pick(T.glass), '#d6ecf4', 0.45)), ' stroke="none"');
+            for (const ff of bf.seen) shop += S.poly(k.onFace(ff, 0.06, 0.94, 0.05, 3.1 / h), (gc => S.night ? '#f1d39b' : g(mix(gc, '#d6ecf4', 0.45)))(pick(T.glass)), ' stroke="none"');
             const top = S.poly(k.rect(x0 + 0.6, y0 + 0.6, x1 - 0.6, y1 - 0.6, z + h), g(mul(rc, 0.88)), ' stroke="none"');
             let mech = k.box(x0 + 2, y0 + 2, x0 + 2 + (x1 - x0) * 0.25, y0 + 2 + (y1 - y0) * 0.3, z + h, z + h + 2.2, '#c9ced3') + (R() < 0.5 ? cylTank(x1 - 3, y0 + 3, 1.3, z + h, z + h + 3) : '');
             let set = '';
@@ -644,7 +673,7 @@
             if (o.billboard) {
                 const bx0 = x0 + (x1 - x0) * 0.3, bx1 = x0 + (x1 - x0) * 0.78, by = (y0 + y1) / 2, nc = pick(T.neon || [T.hi]);
                 sign += `<path d="M${S.P(bx0 + 1, by, z + h)}L${S.P(bx0 + 1, by, z + h + 2.5)}M${S.P(bx1 - 1, by, z + h)}L${S.P(bx1 - 1, by, z + h + 2.5)}" stroke="${g('#6b6f78')}" stroke-width="${f1(0.5 * cam.s)}" fill="none"/>`
-                    + S.poly([[bx0, by, z + h + 2.5], [bx1, by, z + h + 2.5], [bx1, by, z + h + 6.5], [bx0, by, z + h + 6.5]], S.night ? nc : g(pick(['#f4d35e', '#ee6c4d', '#3d8eb9', '#e8eef2'])));
+                    + S.poly([[bx0, by, z + h + 2.5], [bx1, by, z + h + 2.5], [bx1, by, z + h + 6.5], [bx0, by, z + h + 6.5]], (bc => S.night ? nc : g(bc))(pick(['#f4d35e', '#ee6c4d', '#3d8eb9', '#e8eef2'])));
             }
             k.shadow(x0, y0, x1, y1, h, z);
             return { f: bf.s + shop + k.windows(bf.seen, z, z + h, Object.assign({ onlyLit: true }, wo)) + top + set + sign, n: bf.s + shop + k.windows(bf.seen, z, z + h, wo) + top + set + mech + sign };
@@ -685,11 +714,11 @@
             const i = base(b, 'lawn'), m = 2.5, t = 8, h = (o.h || 10) + R() * 3.4, rc = pick(T.roofs), wall = pick(T.walls);
             const x0 = i.x0 + m, x1 = i.x1 - m, y0 = i.y0 + m, y1 = i.y1 - m;
             acc.park += R4(x0 + t, y0 + t, x1 - t, y1 - t);
-            trees.push({ x: (x0 + x1) / 2 - 5, y: (y0 + y1) / 2, r: 2.4 }, { x: (x0 + x1) / 2 + 6, y: (y0 + y1) / 2 + 1, r: 2.2 });
-            const wings = [[x0, y0, x1, y0 + t], [x0, y0 + t, x0 + t, y1 - t], [x1 - t, y0 + t, x1, y1 - t], [x0, y1 - t, x1, y1]];
-            for (const [a, bb, c, d] of wings) {
-                const bf = k.boxF(a, bb, c, d, 0, h, wall, null), rf = k.roof(a, bb, c, d, h, 3, 0.45, (c - a) >= (d - bb) ? 'x' : 'y', 'hip', rc, wall), seed = (R() * 1e9) | 0, wo = { floor: 3.4, first: 1.2, col: 3, ww: 1.4, rng: rngOf(seed), glass: pick(T.glass) };
-                obj((a + c) / 2, (bb + d) / 2, { f: bf.s + k.windows(bf.seen, 0, h, Object.assign({ onlyLit: true }, wo)) + rf, n: bf.s + k.windows(bf.seen, 0, h, wo) + rf });
+            const rg = k.ring(x0, y0, x1, y1, t, 0, h, 3, 0.45, wall, rc), btw = k.yard(rg);
+            trees.push({ x: (x0 + x1) / 2 - 5, y: (y0 + y1) / 2, r: 2.4, btw }, { x: (x0 + x1) / 2 + 6, y: (y0 + y1) / 2 + 1, r: 2.2, btw });
+            for (const q of rg) {
+                const seed = (R() * 1e9) | 0, wo = { floor: 3.4, first: 1.2, col: 3, ww: 1.4, rng: rngOf(seed), glass: pick(T.glass) };
+                obj(q.x, q.y, { f: q.wall + k.windows(q.seen, 0, h, Object.assign({ onlyLit: true }, wo)) + q.roof, n: q.wall + k.windows(q.seen, 0, h, wo) + q.roof }, q.dz);
             }
             k.shadow(x0, y0, x1, y1, h);
             return [(x0 + x1) / 2, (y0 + y1) / 2, h];
@@ -699,7 +728,7 @@
             const h = 8 + R() * 3, wall = pick(T.walls), rc = pick(T.roofs), along = (x1 - x0) >= (y1 - y0);
             const bf = k.boxF(x0, y0, x1, y1, 0, h, wall, null), rf = k.roof(x0, y0, x1, y1, h, 3, 0.6, along ? 'x' : 'y', 'gable', rc, wall);
             let doors = '';
-            for (const ff of bf.seen) { const n = Math.max(1, Math.floor(ff.L / 10)); for (let q = 0; q < n; q++) { const a = (q + 0.5) / n, w2 = 3.6 / ff.L; doors += S.poly(k.onFace(ff, a - w2 / 2, a + w2 / 2, 0, 4.2 / h), S.night ? (R() < 0.45 ? '#ffd38a' : '#2a3040') : g('#9aa3ab'), ' stroke="none"'); } }
+            for (const ff of bf.seen) { const n = Math.max(1, Math.floor(ff.L / 10)); for (let q = 0; q < n; q++) { const a = (q + 0.5) / n, w2 = 3.6 / ff.L; doors += S.poly(k.onFace(ff, a - w2 / 2, a + w2 / 2, 0, 4.2 / h), S.night ? (S.nr() < 0.45 ? '#ffd38a' : '#2a3040') : g('#9aa3ab'), ' stroke="none"'); } }
             let ribs = '';
             for (let q = 1; q < 9; q++) { if (along) { const x = x0 + (x1 - x0) * q / 9; ribs += `M${S.P(x, y0 - 0.6, h)}L${S.P(x, (y0 + y1) / 2, h + 3)}L${S.P(x, y1 + 0.6, h)}`; } else { const y = y0 + (y1 - y0) * q / 9; ribs += `M${S.P(x0 - 0.6, y, h)}L${S.P((x0 + x1) / 2, y, h + 3)}L${S.P(x1 + 0.6, y, h)}`; } }
             k.shadow(x0, y0, x1, y1, h + 2);
@@ -1755,7 +1784,8 @@
     function Manors(S, k, B, R, cam, hk, sc) {   // sc：scaledView 的放大（主宅整棟放大畫；排深度、種樹要換回真座標）
         const g = c => S.g(c), H = v => v * (hk || 1);
         const lot = (x0, y0, x1, y1, zz, c) => S.add('lot', S.poly(k.rect(x0, y0, x1, y1, zz), g(c), ' stroke="none"'));
-        const put = sc ? (x, y, s) => B.obj(sc.X(x), sc.Y(y), s) : (x, y, s) => B.obj(x, y, s);
+        // dz：排序微調，跟 cam.depth 同一把尺（放大畫的時候 cam.depth 已經換算好）
+        const put = sc ? (x, y, s, dz) => B.obj(sc.X(x), sc.Y(y), s, dz) : (x, y, s, dz) => B.obj(x, y, s, dz);
         const tree = sc ? (x, y, r, z, kind) => B.trees.push({ x: sc.X(x), y: sc.Y(y), r: r * sc.s, z: sc.Z(z), kind }) : (x, y, r, z, kind) => B.trees.push({ x, y, r, z, kind });
         const water = () => S.night ? '#2f7fbf' : g('#5fc0e8');
         const circ = (x, y, r, z, n) => Array.from({ length: n || 18 }, (_, q) => [x + Math.cos(q / (n || 18) * Math.PI * 2) * r, y + Math.sin(q / (n || 18) * Math.PI * 2) * r, z]);
@@ -2075,7 +2105,8 @@
                 // 大榕樹＋盆景
                 const tx = (qx0 + qx1) / 2, ty = (qy0 + qy1) / 2 + 0.6;
                 tree(tx, ty, Math.min(7, (qx1 - qx0 - t * 2) * 0.5), z);
-                for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = tx + ox * (qx1 - qx0 - t * 2) * 0.38, y = ty + oy * (qy1 - qy0 - t * 2) * 0.34; put(x, y, k.box(x - 0.5, y - 0.5, x + 0.5, y + 0.5, z, z + 0.6, '#8a5a3a')); tree(x, y, 0.6, z + 0.6); }
+                for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = tx + ox * (qx1 - qx0 - t * 2) * 0.38, y = ty + oy * (qy1 - qy0 - t * 2) * 0.34; const dR = cam.depth(qx1 - t / 2, (qy0 + t + qy1) / 2), dz = Math.min(0, dR - 0.04 - cam.depth(x, y)); put(x, y, k.box(x - 0.5, y - 0.5, x + 0.5, y + 0.5, z, z + 0.6, '#8a5a3a'), dz);   // 右邊兩盆靠著廂房，要排在它後面
+                    tree(x, y, 0.6, z + 0.6); if (dz) B.trees[B.trees.length - 1].btw = [-1e9, dR]; }
                 // 鑑定展廳：右前一間低的，一排展窗
                 const ex0 = qx1 + 1.2, ex1 = L.x1 - 2.4, ey0 = qy1 - (qy1 - qy0) * 0.45, ey1 = qy1;
                 const eb = k.boxF(ex0, ey0, ex1, ey1, z, z + H(2.2), wall, null);
@@ -2092,10 +2123,10 @@
                 plinth(L, z, '#8cc35a', 3);
                 const x0 = cx - Math.min(w * 0.4, 26), x1 = cx + Math.min(w * 0.4, 26), y0 = L.y0 + d * 0.08, y1 = y0 + Math.min(d * 0.56, (x1 - x0) * 0.72), t = (y1 - y0) * 0.3, brick = '#b5654a', tileC = '#a8452f', h = H(8);
                 lot(x0 + t, y0 + t, x1 - t, y1 - t, z + 0.05, '#e3d8c2');   // 天井地面
-                const range = (a, b, c, e, al) => { const bf = k.boxF(a, b, c, e, z, z + h, brick, null); let s = bf.s; const ff = bf.seen.find(f => f.n[1] > 0 && Math.abs(f.n[0]) < 1e-6);
+                const range = q => { let s = q.wall; const ff = q.seen.find(f => f.n[1] > 0 && Math.abs(f.n[0]) < 1e-6);
                     if (ff) { const n = Math.max(3, Math.round(ff.L / 3.2)); for (let q = 0; q < n; q++) { const u0 = (q + 0.18) / n, u1 = (q + 0.82) / n, r = k.onFace(ff, u0, u1, 0, 0.34), ap = k.onFace(ff, (u0 + u1) / 2, (u0 + u1) / 2, 0.44, 0.44)[0]; s += S.poly([r[0], r[1], r[2], ap, r[3]], lit('#f1e4cc', '#ffd98f'), ' stroke="none"'); s += S.poly(k.onFace(ff, u0 + 0.05 / n, u1 - 0.05 / n, 0.58, 0.82), lit('#e9e0cc', '#ffe3a0'), ' stroke="none"'); } }
-                    s += k.roof(a, b, c, e, z + h, H(2.8), 0.4, al, 'hip', tileC, brick); put((a + c) / 2, (b + e) / 2, s); };
-                range(x0, y0, x1, y0 + t, 'x'); range(x0, y0 + t, x0 + t, y1 - t, 'y'); range(x1 - t, y0 + t, x1, y1 - t, 'y'); range(x0, y1 - t, x1, y1, 'x');
+                    s += q.roof; put(q.x, q.y, s, q.dz); };
+                for (const q of k.ring(x0, y0, x1, y1, t, z, h, H(2.8), 0.4, brick, tileC)) range(q);
                 // 前面花圃：兩塊方的矮樹籬
                 const fy0 = y1 + 3, fy1 = Math.min(L.y1 - 3, fy0 + 7);
                 lot(cx - 1.6, y1, cx + 1.6, L.y1 - 1, z + 0.05, '#e9e1cf');
@@ -2252,7 +2283,7 @@
                         const w2 = 4.5 + R() * 3, d2 = 4 + R() * 3, h = 2.6 + R() * (R() < 0.25 ? 6 : 2.5), wall = pick(['#8a7a6a', '#6f655a', '#9a8470', '#7d6f62', '#8f6f5a']), roof = pick(['#8f5a3a', '#6f7a80', '#a0683f', '#5d6268', '#7a4a3a', '#6f9094']);
                         const x1 = Math.min(i.x1 - 1, x + w2), y1 = Math.min(i.y1 - 1, y + d2);
                         const bf = k.boxF(x, y, x1, y1, 0, h, wall, null);
-                        let win2 = ''; if (S.night && R() < 0.35) for (const ff of bf.seen) { if (ff.n[1] <= 0) continue; win2 += S.poly(k.onFace(ff, 0.35, 0.6, 0.35, 0.65), '#f3b860', ' stroke="none"'); }
+                        let win2 = ''; if (S.night && S.nr() < 0.35) for (const ff of bf.seen) { if (ff.n[1] <= 0) continue; win2 += S.poly(k.onFace(ff, 0.35, 0.6, 0.35, 0.65), '#f3b860', ' stroke="none"'); }
                         at((x + x1) / 2, (y + y1) / 2, bf.s + win2 + S.poly(k.rect(x - 0.3, y - 0.3, x1 + 0.3, y1 + 0.3, h + 0.05), g(roof)));
                     }
                 }
@@ -2379,7 +2410,7 @@
                 if (rich) { let cr = ''; for (let xx = x0 + 0.5; xx < x1; xx += 0.9) cr += `M${S.P(xx, y0, h + tilt)}L${S.P(xx, y1, h)}`; nn += `<path d="${cr}" stroke="${g(mul(roof, 0.72))}" stroke-width="${f1(0.1 * cam.s)}" fill="none"/>`; }
                 // 二樓加蓋
                 if (rich && R() < 0.16) { const ux0 = x0 + (x1 - x0) * 0.2, ux1 = x1 - (x1 - x0) * 0.15, uy0 = y0 + 0.4, uy1 = y0 + (y1 - y0) * 0.6, uz = h + tilt; s2 += k.boxF(ux0, uy0, ux1, uy1, uz, uz + 2, pick(SL.walls), g(pick(SL.roofs))).s; }
-                if (S.night && R() < 0.22) for (const f of bf.seen) { if (f.n[1] <= 0) continue; s2 += S.poly(k.onFace(f, 0.35, 0.55, 0.35, 0.65), '#f3b860', ' stroke="none"'); }
+                if (S.night && S.nr() < 0.22) for (const f of bf.seen) { if (f.n[1] <= 0) continue; s2 += S.poly(k.onFace(f, 0.35, 0.55, 0.35, 0.65), '#f3b860', ' stroke="none"'); }
                 at((x0 + x1) / 2, (y0 + y1) / 2, { f: s2, n: s2 + nn });
             },
             derelict(cx, cy, hw, hd, h) {   // 爛尾樓：灰水泥、窗洞一格格、頂上斷一截、外面一圈鷹架
@@ -2436,8 +2467,9 @@
             school(o) {   // ㄇ字三層校舍圍中庭＋前面操場（跑道）
                 const { i } = o, x0 = i.x0 + 3, x1 = i.x1 - 3, y0 = i.y0 + 3, y1 = i.y1 - 3, yb = y0 + (y1 - y0) * 0.5, D2 = 9, H = 11 * HK, wall = '#f1e6d2', roof = '#c46a4a';
                 at((x0 + x1) / 2, y0 + D2 / 2, B.midrise(x0, y0, x1, y0 + D2, H, T, { wall, roof }));
-                at(x0 + D2 / 2, (y0 + yb) / 2 + 3, B.midrise(x0, y0 + D2, x0 + D2, yb, H, T, { wall, roof }));
-                at(x1 - D2 / 2, (y0 + yb) / 2 + 3, B.midrise(x1 - D2, y0 + D2, x1, yb, H, T, { wall, roof }));
+                const dM = cam.depth((x0 + x1) / 2, y0 + D2 / 2) + 0.02, wing = (wx, v) => { const wy = (y0 + yb) / 2 + 3; at(wx, wy, v, Math.max(0, dM - cam.depth(wx, wy))); };   // 兩翼在主樓前面：左翼的中心偏左，照中心排會被主樓蓋掉
+                wing(x0 + D2 / 2, B.midrise(x0, y0 + D2, x0 + D2, yb, H, T, { wall, roof }));
+                wing(x1 - D2 / 2, B.midrise(x1 - D2, y0 + D2, x1, yb, H, T, { wall, roof }));
                 lawnR(x0 + D2 + 1, y0 + D2 + 1, x1 - D2 - 1, yb);
                 const tx0 = x0 + 2, tx1 = x1 - 2, ty0 = yb + 3, ty1 = y1 - 1, tcx = (tx0 + tx1) / 2, tcy = (ty0 + ty1) / 2;
                 S.add('lot', `<path d="${S.dpath(k.rect(tx0, ty0, tx1, ty1, 0))}" fill="${g('#c4664a')}"/><path d="${S.dpath(k.rect(tx0 + 3, ty0 + 3, tx1 - 3, ty1 - 3, 0))}" fill="${g('#7fb556')}"/>`);
@@ -2584,7 +2616,7 @@
             garage(o) {   // 車庫：一排鐵捲門、外面停幾台車
                 const { i, cy } = o, x0 = i.x0 + 4, x1 = i.x1 - 4, y0 = i.y0 + 5, y1 = cy + 2, H = 6;
                 const bf = k.boxF(x0, y0, x1, y1, 0, H, '#c9cdd0', '#8e959b');
-                let doors = ''; for (const ff of bf.seen) { if (ff.n[1] <= 0) continue; const n = Math.max(2, Math.floor(ff.L / 7)); for (let q = 0; q < n; q++) { const a = (q + 0.5) / n, w2 = 4.6 / ff.L; doors += S.poly(k.onFace(ff, a - w2 / 2, a + w2 / 2, 0, 0.7), S.night ? (R() < 0.5 ? '#ffd38a' : '#3a4250') : g('#9aa3ab'), ' stroke="none"'); } }
+                let doors = ''; for (const ff of bf.seen) { if (ff.n[1] <= 0) continue; const n = Math.max(2, Math.floor(ff.L / 7)); for (let q = 0; q < n; q++) { const a = (q + 0.5) / n, w2 = 4.6 / ff.L; doors += S.poly(k.onFace(ff, a - w2 / 2, a + w2 / 2, 0, 0.7), S.night ? (S.nr() < 0.5 ? '#ffd38a' : '#3a4250') : g('#9aa3ab'), ' stroke="none"'); } }
                 at((x0 + x1) / 2, (y0 + y1) / 2, bf.s + doors);
                 const cc = ['#d64545', '#3d6fb6', '#e8e8e2', '#2f2f35', '#f2c14e'];
                 for (let x = x0 + 3; x < x1 - 4; x += 7) { const y = y1 + 6, c = cc[(R() * cc.length) | 0]; at(x + 2, y, k.box(x, y - 1.2, x + 4, y + 1.2, 0, 1.5, c) + k.box(x + 1, y - 1, x + 3, y + 1, 1.5, 2.4, mix(c, '#cfe3f0', 0.5))); }
@@ -3206,7 +3238,10 @@
                     lotP(Array.from({ length: 22 }, (_, q) => [front[0] + Math.cos(q / 22 * Math.PI * 2) * cr, front[1] + 1 + Math.sin(q / 22 * Math.PI * 2) * cr * 0.6]), Z0 + 0.045, gravel);
                     lotP(Array.from({ length: 16 }, (_, q) => [front[0] + Math.cos(q / 16 * Math.PI * 2) * cr * 0.4, front[1] + 1 + Math.sin(q / 16 * Math.PI * 2) * cr * 0.24]), Z0 + 0.05, '#a6d470');
                     occRect(front[0] - cr - 1, front[1] - cr * 0.6, front[0] + cr + 1, front[1] + 2 + cr * 0.6);
-                    if (!sp.noRow) for (const pt of alongPts(dv, 4.5, 3)) { if (Math.hypot(pt.x - front[0], pt.y - front[1]) < cr + 3 || Math.hypot(pt.x - gate[0], pt.y - gate[1]) < 6) continue; for (const sg of [-1, 1]) B.trees.push({ x: pt.x - pt.dy * 3.4 * sg, y: pt.y + pt.dx * 3.4 * sg, r: 1.2, z: Z0, kind: 'conifer' }); }
+                    if (!sp.noRow) for (const pt of alongPts(dv, 4.5, 3)) { if (Math.hypot(pt.x - front[0], pt.y - front[1]) < cr + 3 || Math.hypot(pt.x - gate[0], pt.y - gate[1]) < 6) continue; for (const sg of [-1, 1]) {
+                        const tx = pt.x - pt.dy * 3.4 * sg, ty = pt.y + pt.dx * 3.4 * sg;
+                        if (tx > Vr.x0 && tx < Vr.x1 && ty > Vr.y0 && ty < Vr.y1) continue;   // 車道擦過主宅那塊地時，不種在房子裡
+                        B.trees.push({ x: tx, y: ty, r: 1.2, z: Z0, kind: 'conifer' }); } }
                     // 前庭兩側兩塊花圃（矮樹籬圍、中間一片花色）
                     const fw = Math.min(VW2 * 0.2, 12), fd = 5;
                     for (const sg of [-1, 1]) {
@@ -3509,7 +3544,7 @@
     //   全城：一個時段畫一次，幾何（圖釘、活動層座標）、SVG 字串、底圖、切塊都存在獨立的 IndexedDB（不進備份、不升主資料庫版本）。
     //   PAINT_VER：畫法改了就換，舊的整批作廢；區圖照 SVG 內容的雜湊當鑰匙，設施一變就是新的一組。
     // ================================================================
-    const PAINT_VER = '20261214d', MEM = new Map();
+    const PAINT_VER = '20261222b', MEM = new Map();
     const TILE = 512, LEVELS = [2, 4, 8], KEEP_DAYS = 14;
     let dbP = null;
     function cacheDb() {

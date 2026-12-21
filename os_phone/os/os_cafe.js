@@ -41,7 +41,7 @@
 
     const APP_ID = 'book_cafe';
     const K_MENU = 'menu';     // 上架品項 [{id,name,blurb,tier,price,tags,ings,ts,sold}]
-    const K_BOOKS = 'books';   // 書單 [{title,by,note,ts}]（NPC 首訪留書）
+    // 書櫃 'books'、客人薦書 'recs'、借還紀錄 'lends'：格式和規則在 os_cafe_books.js
     const K_SHOP = 'shop';     // {popularity,revenue,cups,lastDay}
     const K_LAB = 'lab';       // 已試過的組合 {comboKey:tier}
     const K_NPC = 'npc';       // 每位顧客 {name,prefs,incl,visits,spend,items:{menuId:{count,streak,lastDay,boredHits,coolUntil,devoted}}}
@@ -116,6 +116,12 @@
         if (k === K_FUND) _bookClose(v);
         try { const db = _db(); if (!db?.saveAppData) return; await db.saveAppData(APP_ID, k, v); } catch (e) { console.warn('[Cafe] 存檔失敗', k, e); }
     }
+    // 好幾格一起寫、同一筆交易（買書：扣錢＋進書櫃＋從薦書拿掉，要嘛全成、要嘛全沒動）；寫不進去會丟錯
+    async function _setMany(map) {
+        const db = _db(); if (!db?.saveAppDataMany) throw new Error('資料庫還沒載入');
+        if (map[K_FUND]) _bookClose(map[K_FUND]);
+        await db.saveAppDataMany(APP_ID, Object.keys(map).map(k => ({ key: k, value: map[k] })));
+    }
     // 🔒 動到錢、庫存、研發的寫入一律排隊：結算在背景跑時她按「做一批」，兩邊都讀到舊的再寫回會互相蓋掉
     let _chain = Promise.resolve();
     function _locked(fn) {
@@ -170,7 +176,7 @@
     //   改錢的地方照舊只改 fd.coins，存檔那一刻看差多少補一筆：先寫 fd._why＝這筆叫什麼，沒寫的歸「其他」；一次好幾類的（結算）自己先 _entry。
     //   所以帳本的合計一定等於帳戶真的變了多少。
     const BOOK_DAYS = 14;
-    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
+    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', book: '買書', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
     function _bookOf(fd, day) { return fd.book && Number.isFinite(fd.book.base) ? fd.book : (fd.book = { base: Number(fd.coins) || 0, from: day, days: {}, tot: {} }); }
     function _entry(fd, why, n, day) {
         n = Math.round(Number(n) || 0);
@@ -244,6 +250,9 @@
     //   只收這台送的（dev）、同一張只收一次（got）；田開了雲端存檔就等存上伺服器才收（伺服器那份蓋回來時送貨單跟著不見，就不會兩邊都有）。
     const K_PANTRY = 'pantry';
     const FARM_NAME = { stardew: '星露豆', sunroot: '曦根', moonleaf: '月葉菜', emberpepper: '燼火椒', cloudberry: '雲莓', frostbell: '霜鈴瓜', nightstar: '夜星茄', honeycorn: '蜜光玉米', dawnberry: '晨露莓', silverwheat: '銀穗麥', egg: '雞蛋', milk: '牛奶', honey: '蜂蜜' };
+    // 收貨紀錄（值班日記的「後院」那欄）：什麼時候、誰送來、收了什麼、付多少；只留最近 PAN_LOG 筆
+    const PAN_LOG = 30;
+    function _panLog(pan, who, items, paid) { const now = Date.now(); pan.log = [{ at: now, day: _dayNum(now), t: _minOf(now), who, items, paid: paid || 0 }].concat(Array.isArray(pan.log) ? pan.log : []).slice(0, PAN_LOG); }
     async function _panLoad() {
         const p = Object.assign({ items: {}, got: [], dev: '' }, await _getStrict(K_PANTRY, null) || {});
         if (!p.items || typeof p.items !== 'object') p.items = {};
@@ -272,6 +281,8 @@
             if (!mine.length) return { ok: true, added: [] };
             mine.forEach(e => { const it = pan.items[e.cropId] || (pan.items[e.cropId] = { n: 0, g: 0 }); it.n += e.quantity; if (e.q === 'good') it.g = (it.g || 0) + e.quantity; pan.got.push(e.id); });
             pan.got = pan.got.slice(-400);
+            const sum = {}; mine.forEach(e => { sum[e.cropId] = (sum[e.cropId] || 0) + e.quantity; });
+            _panLog(pan, '', Object.keys(sum).map(id => ({ name: FARM_NAME[id] || id, n: sum[id] })));
             await _setStrict(K_PANTRY, pan);
             return { ok: true, added: mine.map(e => ({ id: e.cropId, n: e.quantity })) };
         }).catch(e => { console.warn('[Cafe] 收後院送來的料失敗', e); return { ok: false }; });
@@ -468,6 +479,7 @@
             const pan = await _panLoad();
             const it = pan.items[f.id] || (pan.items[f.id] = { n: 0, g: 0 });
             it.n += o.n; if (f.good) it.g = (it.g || 0) + o.n;
+            _panLog(pan, RES_NAME[o.who] || o.who || '', [{ name: FARM_NAME[f.id] || f.id, n: o.n, good: !!f.good }], paid);
             await _setStrict(K_PANTRY, pan);
             await _set(K_FUND, fd);
             _nbOffers = _nbOffers.filter(x => x.id !== o.id);
@@ -1030,6 +1042,7 @@
         const pop0 = shop.popularity || 0;
         const sold0 = new Map(menu.map(m => [m.id, m.sold || 0]));   // 這次賣了幾杯＝結束時減開始時
         const fresh = [];   // 這次新進紀錄的(到店的客人、事件卡)
+        const sat = [];     // 這次真的坐下來的客人 [{day,t,key,name,g}]：寫回時照順序看誰還書、借書、薦書（os_cafe_books.js）
         const pend = pend0.filter(p => !isDue(p));   // 還沒到時間的照舊排隊
         const queue = pend0.filter(isDue);   // 這次要放進店裡的
         let earned = 0, cupsAdded = 0, anyVisit = false, tunedRun = 0, seq = 0;   // 首訪定調每次結算≤3次(名冊變大後防API爆發,沒輪到的自然留到下次)
@@ -1100,7 +1113,8 @@
                 tunedRun++;
                 const tuned = await _tuneNpc(r);
                 st.prefs = tuned.tags; st.incl = tuned.incl;
-                if (tuned.book) { try { await addBook({ title: tuned.book.title, by: r.name, note: tuned.book.note }); } catch (err) {} }
+                if (tuned.book) st.book = { title: tuned.book.title, note: tuned.book.note };   // 他想推薦的那本：寫回時放進薦書（一次最多兩本，輪不到的留在他身上）
+                sat.push({ day: e.day, t: e.t, key: e.key, name: e.name, g: '' });
                 fresh.push({ id: _mkId(), day: e.day, t: e.t, key: e.key, name: e.name, line: TPL.first, price: 0 });
                 anyVisit = true;
                 continue;
@@ -1109,7 +1123,7 @@
                 const m = e.itemId ? menu.find(x => x.id === e.itemId) : null;
                 delete e.itemId; delete e.first;
                 if (m) m.sold = (m.sold || 0) + 1;
-                if (e.price) { earned += e.price; cupsAdded++; if (m) tal(e.day, m.id, 0); if (crew) crew.earn(e.price); }
+                if (e.price) { earned += e.price; cupsAdded++; if (m) tal(e.day, m.id, 0); if (crew) crew.earn(e.price); sat.push({ day: e.day, t: e.t, key: e.key, name: e.name, g: (npcs[e.key] || {}).type || '' }); }
                 fresh.push(Object.assign({ id: _mkId() }, e));
                 anyVisit = true;
                 continue;
@@ -1219,6 +1233,7 @@
             if (!sick && sv && sv.dirt >= 70 && crew && Math.random() < 0.15) { crew.complain(day, 'dirty'); line += '嫌店裡髒，打了客訴電話。'; }
             st.lastMood = Math.round(mood);
             log(Object.assign({ item: m.name, line: pre + line, price: paid }, missed ? { want: missed } : {}, sick ? { miss: true } : {}));
+            sat.push({ day, t: e.t, key: e.key, name: e.name, g: isReg ? st.type : '' });
             // 🧠 多點一份：店員剛推薦成功，或客人心情好（同一樣還有料就同一樣，不然換一樣有料的）
             const more = (why) => {
                 const x2 = _avail(stock, used, m.id, day, e.t) > 0 ? m : menu.find(z => z.id !== m.id && _avail(stock, used, z.id, day, e.t) > 0);
@@ -1341,6 +1356,9 @@
             }
             shopNow.revenue = (shopNow.revenue || 0) + earned;
             shopNow.cups = (shopNow.cups || 0) + cupsAdded;
+            // 📚 借還、薦書：跟這批客人同一次寫（會動到 npcsNow，要排在存 npc 前面）；這段出錯不能擋住上面的帳
+            let shelfR = null;
+            try { shelfR = await _books()?.settle({ npcs: npcsNow, guests: sat, now: { day: today, t: nowMin } }); } catch (e) { console.warn('[Cafe] 書櫃這次沒記到', e); }
             await _set(K_EVQ, evq);
             await _set(K_PEND, pend);
             await _set(K_NPC, npcsNow); await _set(K_MENU, menuNow); await _set(K_LOG, logsOut.slice(0, 80)); await _set(K_SHOP, shopNow);
@@ -1351,7 +1369,7 @@
             for (const d of Object.keys(tallyNow)) if (Number(d) < today - 7) delete tallyNow[d];
             await _set(K_STOCK, stockNow); await _set(K_FUND, fundNow); await _set(K_TALLY, tallyNow);
             if (crewR && staff2Now) await _set(K_STAFF2, staff2Now);
-            return anyVisit || dayChanged || !!(crewR && (crewR.diary.length || crewR.batches.length));
+            return anyVisit || dayChanged || !!(shelfR && shelfR.changed) || !!(crewR && (crewR.diary.length || crewR.batches.length));
         });
     }
 
@@ -1370,7 +1388,7 @@
             r.apply(shop);
             await _setStrict(K_FUND, fd); await _setStrict(K_SHOP, shop);
             _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, shop.gear || {}); _event = shop.event || null;
-            return { ok: true, cost: r.cost, text: r.text };
+            return { ok: true, cost: r.cost, text: r.text, left: fd.coins };
         });
     }
     function buyGear(kind) {
@@ -1387,13 +1405,13 @@
         if (!e) return Promise.resolve({ ok: false, why: '沒有這個活動' });
         return _spend(0, (shop, day) => {
             if (shop.event && shop.event.wk === _wk(day)) return { ok: false, why: '這週已經辦了' + ((EVENTS[shop.event.id] || {}).name || '活動') + '，下週一再選' };
-            return { ok: true, why: 'event', cost: e.price, text: '這週辦' + e.name + '：' + e.desc, apply: (sh) => { sh.event = { id, wk: _wk(day) }; } };
+            return { ok: true, why: 'event', cost: e.price, text: '這週辦' + e.name + '：' + e.desc, apply: (sh) => { sh.event = { id, wk: _wk(day), day }; } };
         });
     }
     function signClean() {
         return _spend(0, (shop, day) => {
             const from = Math.max(shop.cleanUntil || 0, day - 1);
-            return { ok: true, why: 'clean', cost: CLEAN_SUB.price, text: '清潔合約簽到 ' + (from + CLEAN_SUB.days) + ' 日', apply: (sh) => { sh.cleanUntil = from + CLEAN_SUB.days; } };
+            return { ok: true, why: 'clean', cost: CLEAN_SUB.price, text: '清潔合約多簽一週', apply: (sh) => { sh.cleanUntil = from + CLEAN_SUB.days; } };
         });
     }
     // 給員工頁畫「經營」那一塊
@@ -1401,7 +1419,7 @@
         await _weekLoad();
         const shop = await _get(K_SHOP, null) || {};
         const today = _dayNum(Date.now());
-        return { gear: _gear, GEAR, EVENTS, event: _eventOn(today), cleanUntil: shop.cleanUntil || 0, today, CLEAN_SUB, weekEnd: _wk(today) * 7 + 3 };
+        return { gear: _gear, GEAR, EVENTS, event: _eventOn(today), last: shop.event || null, cleanUntil: shop.cleanUntil || 0, today, CLEAN_SUB, weekEnd: _wk(today) * 7 + 3 };
     }
     function cleanShop() {
         return _locked(async () => {
@@ -1418,7 +1436,7 @@
             shop.hyg = h;
             await _setStrict(K_FUND, fd); await _setStrict(K_SHOP, shop);
             try { (win.LobbyCafePests || window.LobbyCafePests)?.refresh(); } catch (e) {}   // 大廳書咖的老鼠、髒汙馬上收掉
-            return { ok: true, cost };
+            return { ok: true, cost, left: fd.coins };
         });
     }
     async function getMenu() { return _get(K_MENU, []); }
@@ -1437,13 +1455,11 @@
             return { ok: true };
         }).catch(e => { console.warn('[Cafe] 下架失敗', e); return { ok: false }; });
     }
-    async function getBooks() { return _get(K_BOOKS, []); }
+    const _books = () => win.OS_CAFE_BOOKS || window.OS_CAFE_BOOKS;   // 訪客、書櫃兩頁和借還規則（os_cafe_books.js）
+    async function getBooks() { return _get('books', []); }
     async function getShop() { return _get(K_SHOP, { popularity: 0, revenue: 0, cups: 0, lastDay: 0 }); }
-    async function addBook(entry) {
-        const books = await getBooks();
-        books.unshift(Object.assign({ ts: Date.now() }, entry));
-        await _set(K_BOOKS, books.slice(0, 60));
-    }
+    // 多一本客人推薦的書 {title,by,note}：先進薦書，買了才上架
+    async function addBook(entry) { const S = _books(); return S ? S.offer(entry) : { ok: false }; }
 
     // ── UI:調配台/菜單窗(注入 <style> 全 class;兩層換頁:菜單/書單瀏覽 ⇄ 調配操作)──
     function _ensureStyle(doc) {
@@ -1469,13 +1485,6 @@
             '.oc-body .oc-empty{margin:auto;}' +
             '.oc-week{margin:0 1px 8px;padding:7px 10px;border-radius:9px;background:rgba(214,158,84,.12);border:1px solid #e2c79d;color:#6a4b30;font-size:11.5px;line-height:1.55;}.oc-week b{margin-right:6px;color:#8a5c34;}' +
             '.oc-section-head{display:flex;align-items:center;justify-content:space-between;margin:0 1px 8px;color:#6a4b30;}.oc-section-title{font-weight:800;font-size:13px;letter-spacing:.04em;}.oc-section-note{color:#a18465;font-size:10px;}' +
-            '.oc-item{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;padding:9px 10px;border:1px solid rgba(194,164,124,.5);border-radius:10px;background:rgba(255,253,248,.58);flex-wrap:wrap;}' +
-            '.oc-item.oc-click{cursor:pointer;transition:transform .15s,background .15s;}.oc-item.oc-click:hover{transform:translateY(-1px);background:rgba(255,255,255,.82);}' +
-            '.oc-item.ev{background:rgba(214,158,84,.12);border-color:#d8bb89;}' +
-            '.oc-hear{color:#c9b28a;font-size:12px;margin-left:4px;}.oc-hear.has{color:#a9744a;}' +
-            '.oc-said{display:block;margin-top:6px;padding:7px 10px;background:rgba(169,116,74,.08);border-left:3px solid #c9a06a;border-radius:6px;color:#5a4030;font-size:12px;line-height:1.6;}' +
-            '.oc-loading{color:#a3906f;}.oc-item .oc-name{font-weight:700;color:#5a4030;}.oc-item .oc-price{margin-left:auto;white-space:nowrap;color:#a9744a;font-weight:700;}' +
-            '.oc-blurb{display:block;color:#8a7358;font-size:11px;margin-top:3px;line-height:1.45;}' +
             '.oc-mini-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;}.oc-mini-tag{padding:1px 5px;border-radius:9px;background:#efe3d2;color:#896b4d;font-size:9px;}' +
             '.oc-badge{font-size:9px;padding:2px 6px;border-radius:7px;border:1px solid;white-space:nowrap;background:rgba(255,255,255,.55);}' +
             '.oc-badge.s{color:#a87500;border-color:#caa24a;}.oc-badge.a{color:#4e8155;border-color:#7cae85;}.oc-badge.b{color:#7e7e86;border-color:#b6b6bd;}.oc-badge.c{color:#b65050;border-color:#d99;}' +
@@ -1530,8 +1539,6 @@
             '.oc-rd-title{display:flex;align-items:center;gap:6px;font-weight:800;color:#6d4425;}.oc-rd-left{display:block;margin-top:4px;color:#9d6638;font-weight:700;font-size:12px;}' +
             '.oc-locked{opacity:.45;pointer-events:none;}' +
             '.oc-cost-note{margin-top:6px;color:#a18465;font-size:10px;line-height:1.5;text-align:center;}' +
-            '.oc-item.miss{background:rgba(240,232,222,.45);border-style:dashed;}.oc-item.miss .oc-blurb{color:#a58b70;}' +
-            '.oc-g-type{margin-left:5px;padding:1px 6px;border-radius:8px;background:#efe3d2;color:#896b4d;font-size:9px;font-style:normal;font-weight:400;vertical-align:1px;}' +
             /* 📖 菜單冊（12-05，照 Nova 拍板的「精裝菜單本＋外殼掛筆」）：內頁＝.oc-paper；頂欄深胡桃木、書籤耳、紙頁淡橫線。
                外殼（皮面、車縫線、黃銅書角、緞帶、右側筆插＋鋼筆）只在桌機畫；手機和立繪模式的窗格裡照舊鋪滿、不畫外殼。
                裝飾全部 pointer-events:none，不擋點；小樣裡緞帶和筆會一直晃，這裡做成靜止的（不在背景一直跑動畫）。 */
@@ -1547,12 +1554,12 @@
             '.oc-tab.on{background:#fcf6eb;border-color:#cbb18d;color:#463222;box-shadow:none;}.oc-tab.has-dot:after{background:#c94e3a;box-shadow:none;}' +
             '.oc-body{background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(139,101,61,.045) 24px),linear-gradient(180deg,#fcf6eb 0%,#f5ead8 100%);}' +
             /* 人手頁：三段滑塊 */
-            '.oc-subseg{position:relative;flex:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0 1px 10px;padding:3px;background:#eadbc3;border:1px solid #d5be9e;border-radius:11px;}' +
-            '.oc-subpill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:8px;background:#6f4526;box-shadow:0 2px 7px rgba(70,42,18,.22);transition:transform .26s cubic-bezier(.34,1.3,.64,1);pointer-events:none;}' +
-            '.oc-subseg[data-sub="hire"] .oc-subpill{transform:translateX(100%);}.oc-subseg[data-sub="log"] .oc-subpill{transform:translateX(200%);}' +
+            '.oc-subseg{position:relative;flex:none;display:grid;grid-template-columns:repeat(4,1fr);margin:0 1px 10px;padding:3px;background:#eadbc3;border:1px solid #d5be9e;border-radius:11px;}' +
+            '.oc-subpill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 4);border-radius:8px;background:#6f4526;box-shadow:0 2px 7px rgba(70,42,18,.22);transition:transform .26s cubic-bezier(.34,1.3,.64,1);pointer-events:none;}' +
+            '.oc-subseg[data-sub="hire"] .oc-subpill{transform:translateX(100%);}.oc-subseg[data-sub="shop"] .oc-subpill{transform:translateX(200%);}.oc-subseg[data-sub="diary"] .oc-subpill{transform:translateX(300%);}' +
             '.oc-sub{position:relative;z-index:1;min-height:32px;border:0;background:transparent;padding:5px 4px;color:#6e4f34;font-size:12px;font-weight:700;cursor:pointer;transition:color .18s;}.oc-sub.on{color:#fff8ed;}' +
             '.oc-sub.has-dot:after{content:"";position:absolute;top:5px;right:12px;width:6px;height:6px;border-radius:50%;background:#c94e3a;}' +
-            '.oc-sub-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:4px;padding:0 4px;border-radius:99px;background:#c94e3a;color:#fff;font-size:10px;line-height:1;}.oc-sub-n[hidden]{display:none;}' +
+            '.oc-sub-n{display:inline-grid;place-items:center;min-width:16px;height:16px;margin-left:4px;padding:0 4px;border-radius:99px;background:#c94e3a;color:#fff;font-size:10px;line-height:1;}.oc-sub-n[hidden]{display:none;}@media (max-width:430px){.oc-sub{white-space:nowrap;padding-inline:0;}.oc-sub-n{position:absolute;top:-6px;right:-1px;}}' +
             '.oc-crew-staff{margin-top:14px;padding-top:4px;border-top:1px dashed rgba(160,120,80,.3);}' +
             '@media (prefers-reduced-motion:reduce){.oc-subpill,.oc-tab,.oc-sub{transition:none;}}' +
             /* 外殼：桌機 */
@@ -1585,9 +1592,9 @@
     }
 
     let _winEl = null;
-    // 人手頁現在看哪一段、兩個紅點的來源（店員上完一班沒看＝排班、雇人那邊有新日記或應徵者＝人手）
-    const CREW_SUBS = [['team', '排班'], ['hire', '徵人'], ['log', '店況']];
-    let _crewSub = 'team', _staffUnread = false, _crewNews = false;
+    // 人手頁現在看哪一段、兩個紅點的來源（店員上完一班沒看、雇人那邊有新日記或應徵者）
+    const CREW_SUBS = [['team', '排班'], ['hire', '徵人'], ['shop', '店況'], ['diary', '值班日記']];
+    let _crewSub = 'team', _staffUnread = false, _crewNews = false, _logUnread = false;   // _logUnread＝店員那邊有沒看過的紀錄
     // 外殼右側那支鋼筆（純 SVG，漸層 id 帶 oc 前綴免得跟頁面上別的 SVG 撞名）
     const PEN_SVG = '<svg class="oc-pen-svg" viewBox="0 0 36 250" fill="none" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="ocPenBody" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#3c2618"/><stop offset="35%" stop-color="#6e482e"/><stop offset="68%" stop-color="#4e311e"/><stop offset="100%" stop-color="#27170e"/></linearGradient>' +
@@ -1624,7 +1631,7 @@
         _paintCrewDot();
         if (tab === 'kitchen') return;   // 研發台正在擺料，不重畫
         if (tab === 'crew') { if (!_busy()) _renderTab('crew', body, { tick: true }); return; }   // 員工頁：啟事倒數、上班中／下班了每分鐘會變；面試、打電話中不重畫
-        if (changed && (tab === 'menu' || tab === 'log') && !_winEl.querySelector('.oc-batch')) _renderTab(tab, body);   // 正在挑份數就別重畫
+        if (changed && (tab === 'menu' || tab === 'log' || tab === 'books') && !_winEl.querySelector('.oc-batch')) _renderTab(tab, body);   // 正在挑份數就別重畫
     }
     async function _saveSaid(id, said) {
         const cur = await _getStrict(K_LOG, []);
@@ -1634,12 +1641,14 @@
         await _set(K_LOG, cur);
         return true;
     }
-    // 店員頁上的小紅點:店員上完一班、她還沒看
+    // 值班日記那格的記號：有建議在等＝數字，沒有就看有沒有還沒看過的一班
     function _paintStaffDot() {
         if (!_winEl) return;
         _get('staff', null).then(st => {
             _staffUnread = !!(st && st.unread);
-            _winEl?.querySelector('.oc-sub[data-sub="team"]')?.classList.toggle('has-dot', _staffUnread);
+            const n = st && Array.isArray(st.advice) ? st.advice.length : 0, el = _winEl?.querySelector('.oc-sub[data-sub="diary"] .oc-sub-n');
+            if (el) { el.textContent = n || ''; el.hidden = !n; }
+            _winEl?.querySelector('.oc-sub[data-sub="diary"]')?.classList.toggle('has-dot', !n && (_staffUnread || _logUnread));
             _winEl?.querySelector('.oc-tab[data-tab="crew"]')?.classList.toggle('has-dot', _staffUnread || _crewNews);
         }).catch(() => {});
     }
@@ -1652,6 +1661,8 @@
         if (H.get) H.get().then(s2 => {   // 徵人那段的數字徽章：有幾位應徵者在等
             const n = (s2 && s2.applicants || []).length, el = _winEl?.querySelector('.oc-sub[data-sub="hire"] .oc-sub-n');
             if (el) { el.textContent = n || ''; el.hidden = !n; }
+            _logUnread = !!(s2 && s2.unread);
+            _paintStaffDot();
         }).catch(() => {});
     }
     // 正在操作、別重畫：挑份數、面試、打電話
@@ -1767,64 +1778,20 @@
             const D = _desk();
             if (D) await D.menu(body);
             else body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-mug-hot"></i>菜單還沒準備好，等一下再來看。</div>';
-        } else if (tab === 'log') {
-            let logs = await _get(K_LOG, []);
-            if (logs.some(l => !l.id)) { logs.forEach(l => { if (!l.id) l.id = _mkId(); }); await _set(K_LOG, logs); }   // 舊紀錄補id
-            // 畫的時候照日子、時間由新到舊排（存的順序是寫進來的先後，事件卡、補記的舊日子會插在中間，VER-1122 #8）；同一天同時間的照原本順序
-            logs = logs.map((l, i) => [l, i]).sort((a, b) => ((b[0].day || 0) - (a[0].day || 0)) || ((b[0].t != null ? b[0].t : -1) - (a[0].t != null ? a[0].t : -1)) || (a[1] - b[1])).map(x => x[0]);
-            const md = (d) => { const t = new Date(d * DAY_MS); return (t.getMonth() + 1) + '/' + t.getDate(); };
-            const REG = _REG();
-            const typeTag = (l) => { const ty = l.g && REG && REG.TYPES[l.g]; return ty ? '<i class="oc-g-type">' + ty.label + '</i>' : ''; };
-            body.innerHTML = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-users"></i> 訪客手札</span><span class="oc-section-note">最近 ' + logs.length + ' 筆</span></div>' + (logs.length
-                ? logs.map(l => {
-                    if (l.ev) {   // 🎬 事件卡:角色親口說的,直接攤開
-                        return '<div class="oc-item ev"><span><span class="oc-name"><i class="fa-solid fa-star"></i> ' + md(l.day) + '・' + _esc(l.name) + typeTag(l) + '・' + (EV_LABEL[l.ev] || '') + (l.item ? '「' + _esc(l.item) + '」' : '') + '</span>' +
-                            '<span class="oc-said">「' + _esc(l.line) + '」</span></span></div>';
-                    }
-                    // 常客照腳本跑、沒有人設，不給「聽他說」(不叫模型)
-                    const hear = !!l.key && !l.g;
-                    return '<div class="oc-item' + (hear ? ' oc-click' : '') + (l.miss ? ' miss' : '') + '" data-id="' + _esc(l.id) + '"><span><span class="oc-name">' + md(l.day) + (l.t != null ? ' ' + _hm(l.t) : '') + '・' + _esc(l.name) + typeTag(l) + '</span>' +
-                        '<span class="oc-blurb">' + _esc(l.line) + '</span>' +
-                        (l.said ? '<span class="oc-said">「' + _esc(l.said) + '」</span>' : '') + '</span>' +
-                        '<span class="oc-price">' + (l.price ? '+' + l.price + ' PT ' : '') +
-                        (hear ? '<i class="fa-solid fa-comment-dots oc-hear' + (l.said ? ' has' : '') + '"></i>' : '') + '</span></div>';
-                }).join('')
-                : '<div class="oc-empty"><i class="fa-solid fa-door-open"></i>還沒有客人來過。<br>上架點好東西，常客們就會自己上門了。</div>');
-            // 🎧 點一筆=請那位客人親口說(一筆只燒一次,說過的存起來、再點只是收合/展開)
-            body.querySelectorAll('.oc-click').forEach(el => el.addEventListener('click', async () => {
-                const id = el.dataset.id;
-                const cur = await _get(K_LOG, []);
-                const l = cur.find(x => x.id === id);
-                if (!l || !l.key) return;
-                const old = el.querySelector('.oc-said');
-                if (l.said) { if (old) old.remove(); else el.querySelector('.oc-blurb')?.insertAdjacentHTML('afterend', '<span class="oc-said">「' + _esc(l.said) + '」</span>'); return; }
-                if (el.querySelector('.oc-loading')) return;
-                el.querySelector('.oc-blurb')?.insertAdjacentHTML('afterend', '<span class="oc-said oc-loading">他想了想…</span>');
-                const said = await _hearNpc(l);
-                const loading = el.querySelector('.oc-loading');
-                if (!said) { if (loading) loading.textContent = '他沒搭理你,再點一次試試。'; return; }
-                l.said = said;
-                await _saveSaid(id, said);   // 等模型這幾秒,店員可能剛標完處理過、結算可能剛放出客人:疊在最新的那份上只改這一筆
-                if (loading) { loading.classList.remove('oc-loading'); loading.textContent = '「' + said + '」'; }
-                el.querySelector('.oc-hear')?.classList.add('has');
-            }));
-        } else if (tab === 'books') {
-            const books = await getBooks();
-            body.innerHTML = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-book-open"></i> 客人書單</span><span class="oc-section-note">' + books.length + ' 本收藏</span></div>' + (books.length
-                ? books.map(b =>
-                    '<div class="oc-item"><span><span class="oc-name">《' + _esc(b.title) + '》</span>' +
-                    '<span class="oc-blurb">' + (b.by ? _esc(b.by) + ':' : '') + _esc(b.note || '') + '</span></span></div>').join('')
-                : '<div class="oc-empty"><i class="fa-solid fa-book"></i>書架還空著。<br>之後來店裡的客人，會留下他們推薦的書。</div>');
+        } else if (tab === 'log' || tab === 'books') {   // 👥 訪客簿、📚 書櫃（os_cafe_books.js）
+            const S = _books();
+            if (S) await (tab === 'log' ? S.log(body) : S.shelf(body));
+            else body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-book"></i>這一頁還沒準備好，等一下再來看。</div>';
         } else if (tab === 'crew') {
-            // 👥 人手：上面一條三段滑塊（排班／徵人／店況），底下照段畫。排班＝雇來的早晚班（os_cafe_hire.js 的 team 段）＋值班的店員兼經理（os_cafe_staff.js）；
-            //   徵人＝啟事、履歷、面試；店況＝衛生、經營、員工日記。滑塊留著不重建，換段時底塊才滑得過去；每分鐘補算只重畫雇人那段
+            // 👥 人手：上面一條四段滑塊（排班／徵人／店況／值班日記），底下照段畫。排班＝雇來的早晚班（os_cafe_hire.js 的 team 段）＋值班的店員兼經理（os_cafe_staff.js）；
+            //   徵人＝啟事、履歷、面試；店況（近況、活動、設備、打掃）、值班日記（建議、小機和店員的紀錄、後院送來的料）在 os_cafe_duty.js。滑塊留著不重建，換段時底塊才滑得過去；每分鐘補算只重畫雇人那段
             const H = win.OS_CAFE_HIRE || window.OS_CAFE_HIRE, S = win.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
             const sub = CREW_SUBS.some(x => x[0] === _crewSub) ? _crewSub : 'team';
             let seg = body.querySelector(':scope > .oc-subseg');
             const keepY = body.scrollTop;
             if (!seg) {
                 body.innerHTML = '<div class="oc-subseg"><i class="oc-subpill" aria-hidden="true"></i>' +
-                    CREW_SUBS.map(x => '<button type="button" class="oc-sub" data-sub="' + x[0] + '">' + x[1] + (x[0] === 'hire' ? '<b class="oc-sub-n" hidden></b>' : '') + '</button>').join('') +
+                    CREW_SUBS.map(x => '<button type="button" class="oc-sub" data-sub="' + x[0] + '">' + x[1] + (x[0] === 'hire' || x[0] === 'diary' ? '<b class="oc-sub-n" hidden></b>' : '') + '</button>').join('') +
                     '</div><div class="oc-crew-host"></div>';
                 seg = body.querySelector('.oc-subseg');
                 seg.querySelectorAll('.oc-sub').forEach(b => b.addEventListener('click', () => {
@@ -1850,7 +1817,9 @@
                 if (sub === 'team') { const st = doc_(body).createElement('div'); st.className = 'oc-crew-staff'; host.appendChild(st); }
             }
             const jobs = [];
-            if (H && H.renderTab) jobs.push(H.renderTab(part, sub));
+            const D = win.OS_CAFE_DUTY || window.OS_CAFE_DUTY;
+            if ((sub === 'shop' || sub === 'diary') && D && H && S) jobs.push(D[sub](part));
+            else if (H && H.renderTab && (sub === 'team' || sub === 'hire')) jobs.push(H.renderTab(part, sub));
             else part.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-id-card"></i>人手頁還沒準備好，等一下再來看。</div>';
             const staffEl = host.querySelector(':scope > .oc-crew-staff');
             if (staffEl && !tickOnly) {
@@ -1859,7 +1828,7 @@
             }
             await Promise.all(jobs.map(j => Promise.resolve(j).catch(e => console.warn('[Cafe] 人手頁有一段沒畫成', e))));
             if (body.isConnected && tickOnly) body.scrollTop = keepY;
-            _paintCrewDot(); _paintStaffDot(); _refreshHeaderStats();
+            _paintCrewDot(); _refreshHeaderStats();
         } else {
             // 🍳 研發＝後廚門口（os_cafe_kitchen.js；按「進後廚」開全螢幕後廚窗口）
             const K = win.OS_CAFE_KITCHEN || window.OS_CAFE_KITCHEN;
@@ -2009,9 +1978,9 @@
         stockNow: _stockNow, stockNext: _stockNext, avail: _avail, usable: _usable, nextOpen: _nextOpen, unitCost: _unitCost, mkId: _mkId, OPEN_MIN, CLOSE_MIN,
         tally: () => _get(K_TALLY, {}),
         locked: _locked, fundLoad: _fundLoad,   // 員工那支寫 staff2、扣帳戶（貼徵人啟事）跟結算同一條排隊；fundLoad 只能在 locked 裡面叫
-        refreshStats: () => _refreshHeaderStats(),
+        refreshStats: () => _refreshHeaderStats(), paintDots: () => _paintCrewDot(),
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
-        isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid,
+        isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid, hear: _hearNpc, evLabel: EV_LABEL, setMany: _setMany,
         openBatch: _openBatch, openOrder: _openOrder, sprite: _sprite, spriteOf: (m) => (m.ings || []).find(id => SPRITE_POS[id]) || (m.free ? 'receipt' : 'coffee'),   // 櫃檯新版面（os_cafe_desk.js）用
         week: async () => { await _weekLoad(); return _week; }, bookLabel: BOOK_LABEL, bookSeen: _bookSeen,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
