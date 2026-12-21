@@ -44,7 +44,7 @@
 }
 /* 排課表的格子、擺東西的位置照樣看得到，只是不給點 */
 .pcs-ro-host .rawa :is([data-grid], [data-place], [data-mid], [data-day]) { cursor: not-allowed !important; }
-.oc-win.pcs-ro :is(input, select, textarea, [contenteditable="true"]),
+.oc-win.pcs-ro :is(input, select, textarea, [contenteditable="true"]):not(.ocd-nav),
 .pcs-ro-host .rawa :is(input, select, textarea, [contenteditable="true"]) { pointer-events: none !important; opacity: .55; }
 
 /* ── 設置 → 備份與系統那一格 ── */

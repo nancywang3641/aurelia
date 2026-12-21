@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // 只管「畫」和「按了叫誰」：錢、庫存、賣出全部照舊由 os_cafe.js 算，這支不自己改存檔。
 //   menu(body)   菜單頁：店員的交班紙條 → 今日招牌小黑板 → 櫃檯供應清單；點一道開第二層小窗
-//   back(box)    隔天以後再開櫃檯窗：這幾天賣了多少、錢花在哪（os_cafe.js 算完客人才叫）
+//   back(box)    隔天以後再開櫃檯窗：這幾天賣了多少、借還幾本書、錢花在哪（os_cafe.js 算完客人才叫）
 //   lab(body, K) 研發頁：進後廚的橫幅＋四個書籤（願望、倉庫、收貨、器材），只有書籤底下那格自己捲。K＝後廚給的東西
 //                （os_cafe_kitchen.js 的 render）；願望那頁畫在 os_cafe_wish.js、收貨那頁畫在 os_cafe.js 的 renderNeighborOffers
 //   labFresh()   從後廚回來：橫幅的數字和正在看的那頁補畫，捲到哪留在哪
@@ -246,13 +246,17 @@
         const f = await facts();
         if (!box.isConnected || tabOf(body) !== 'menu' || box.querySelector('.och-call, .oc-batch')) return;
         const min0 = B.minOf(seen.ts), since = f.logs.filter(l => l && !l.ev && (l.day > seen.day || (l.day === seen.day && l.t > min0)));
-        if (!rows.length && !since.length) return done();
+        // 這段時間客人借走、還回的書（os_cafe_books.js 記在 lends，不在訪客紀錄裡）
+        const lent = (await B.get('lends', [])).filter(l => l && (l.day > seen.day || (l.day === seen.day && l.t > min0)));
+        const out = lent.filter(l => l.act === 'loan').length, home = lent.length - out;
+        if (!rows.length && !since.length && !lent.length) return done();
         const sold = since.filter(l => l.price).length, miss = since.filter(l => l.want).length;
         const n = noteOf(f);
         const fresh = n.by && f.shifts.some(s => s && s.at > seen.ts && (s.report === n.text || s.diary === n.text));   // 離開後才寫的才算交班
         const html = (fresh ? '<div class="ocd-note"><b>' + esc(n.who) + '的交班紙條</b><p>' + esc(n.text) + '</p></div>' : '') +
             '<h3 class="ocd-since">' + (days === 1 ? '從昨天到現在' : '這 ' + days + ' 天') + (sold ? '，賣出 ' + sold + ' 份' : '，沒賣出東西') + '</h3>' +
             (miss ? '<small class="ocd-out">有 ' + miss + ' 位客人想點的沒料了</small>' : '') +
+            (lent.length ? '<button type="button" class="ocb-lent ocd-nav" data-ocd-back="log">' + fa('book-open') + '<span>' + [out ? '借出 ' + out + ' 本' : '', home ? '還回 ' + home + ' 本' : ''].filter(Boolean).join('、') + '</span>' + fa('chevron-right') + '</button>' : '') +
             '<div class="ocd-rows">' + rowsHtml(rows) + '<div class="ocsh-line ocd-sum"><span>這段時間的結餘</span><b>' + sign(netOf(rows)) + '</b></div></div>' +
             '<small class="ocsh-fine">帳戶　' + fmt(seen.coins) + ' → ' + fmt(seen.coins + netOf(rows)) + ' 元</small>' +
             '<button type="button" class="ocsh-act" data-ocd-back="log">翻開訪客簿</button><button type="button" class="ocsh-act ocsh-act2" data-ocd-back="stay">留在這一頁</button>';
