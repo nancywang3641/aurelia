@@ -86,6 +86,7 @@ const SHELL_ASSETS = [
     './css/os_cafe_guide.css',
     './css/os_cafe_hire.css',
     './css/os_cafe_desk.css',
+    './css/os_cafe_books.css',
     './core/aurelia_dialog.js',
     './core/aurelia_tilefx.js',
     './core/aurelia_pxbase.js',

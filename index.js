@@ -265,6 +265,7 @@ const PHONE_FILES = [
     'os/os_cafe_hire.js',     // 🧑‍🍳 書咖員工：徵人（第二章解鎖）、面試筆記、早班／晚班／機動看帳備料（要排在 os_cafe.js 後面；結算時找它）
     'os/os_cafe_shift.js',    // 🗓 書咖週班表：排班方針、放假上課、誰代班（要排在 os_cafe_hire.js 後面）
     'os/os_cafe_desk.js',     // 🧾 書咖櫃檯各頁的版面：菜單、收支簿、離店回來的結算（要排在 os_cafe.js、os_cafe_shift.js 後面）
+    'os/os_cafe_books.js',    // 📚 書咖櫃檯的訪客簿、藏書櫃，和客人借書還書薦書的規則（要排在 os_cafe.js、os_cafe_shift.js 後面）
     'os/os_sn_board.js',      // 🧑‍💼 SN 32 樓研討白板：值班、規則、收進世界（要排在 os_cafe_staff.js 後面：借它的時間表與描框）
     'os/os_sn_board_ui.js',   // 🧑‍💼 白板的畫面（要排在 os_sn_board.js 後面）
     'os/os_room_svg.js',      // 🏠 SVG 房間產生器（純幾何，無相依；供包租婆/城市共用）
@@ -649,6 +650,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_guide.css');     // 書咖第一天導覽（瀅瀅聚光）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_hire.css');      // 書咖人手：徵人第二章、面試筆記、週班表
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_desk.css');      // 書咖櫃檯：菜單、收支簿
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_books.css');     // 書咖櫃檯：訪客簿、藏書櫃
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 
         const loadFails = [];
