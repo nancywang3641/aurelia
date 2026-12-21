@@ -86,10 +86,10 @@
         const key = norm(current(stCtx() || {}));
         return key ? lineOf((await metaOf(key)).line).id : 'main';
     }
-    // null 交回原有開關；開場是取用一次的素材，不常駐注入。
+    // null 交回原有開關；開場是取用一次的素材、序章由線的面板自己帶（經營開始就不帶），都不靠條目的燈注入。
     function matchLine(comment, id) {
         const text = String(comment || '').replace(/線\s*[:：]\s*/g, '線:');
-        if (text.trimStart().startsWith('[線開場]')) return false;
+        if (/^\[線(開場|序章)\]/.test(text.trimStart())) return false;
         if (text.includes(lineOf(id).tag)) return true;
         return lines.some(l => text.includes(l.tag)) ? false : null;
     }

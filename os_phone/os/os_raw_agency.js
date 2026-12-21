@@ -1948,11 +1948,29 @@
     }
     // 這條線的企劃現況，整理成幾行交給寫正文的 AI（os_line_panel.js 每輪問一次；不開面板也答得出來：面板沒開著就直接讀那份存檔）。
     //   回 ''＝現在不在素顏企劃線。只讀不寫；行數固定在十幾行以內，團員再多也是一人一行。
+    // 這條線的經營開始了沒（選過團別才算）：線的面板拿它分「序章」和「經營中」
+    async function lineStarted() {
+        const id = await currentId();
+        if (!id) return false;
+        const s = (st && owner === id) ? st : await readSave(id);
+        return !!(s && s.phase === 'play' && s.team);
+    }
+    // 還沒選團別時帶給正文的那兩位：選哪一邊，就由哪一位當主唱起步（startGame 的 makeLead）
+    function leadCard(team) {
+        const L = LEADS[team], p = L.profile, a = L.app;
+        return [`${L.name}（${L.age} 歲）`,
+            `　來歷：${p.found}`, `　平常：${p.life}`, `　個性：${p.personality}`, `　想要的：${p.why}`, `　小動作：${p.habits}`, `　說話：${p.voice}`,
+            `　外表：${a.hair}, ${a.hairColor} hair, ${a.eyes} eyes, ${a.skin} skin, ${a.outfit}, ${a.feature}`].join('\n');
+    }
     async function lineBrief() {
         const id = await currentId();
         if (!id) return '';
         const s = (st && owner === id) ? st : await readSave(id);
-        if (!s || s.phase !== 'play' || !s.team) return '還沒開始經營：團別還沒選，沒有團員、課表和數字。';
+        if (!s || s.phase !== 'play' || !s.team) {
+            return ['還沒開始經營：團別還沒選，沒有團名、課表、通告和數字。',
+                `排練室現在有兩位練習生。玩家選男團，就由${LEADS.boy.name}當主唱起步；選女團，就由${LEADS.girl.name}當主唱起步；沒選到的那位不進這個團。`,
+                leadCard('boy'), leadCard('girl')].join('\n');
+        }
         const nameOf = (sid) => {
             if (SLOTS[sid]) return SLOTS[sid].name;
             if (sid === 'demo_rec') return '錄 Demo';
@@ -2513,7 +2531,7 @@
     }
 
     win.OS_RAW = {
-        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief, lineBrief,
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief, lineBrief, lineStarted, lineStarted,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,

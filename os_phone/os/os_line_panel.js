@@ -15,6 +15,9 @@
 //   label  牌子上的字（短名詞）       icon  Font Awesome 名稱
 //   what   給正文 AI 看的一句：面板裡做哪些事
 //   brief  async () => 面板現況整理成的幾行字（只讀；'' ＝沒有可講的）
+//   started（可省）async () => 這條線的經營開始了沒。有給、而且還沒開始時算「序章」：
+//          每輪改帶世界書裡標題「[線序章] 線名」那一則（OS_WORLDGATE.linePrologue），並告訴正文走到序章寫的終點才寫 [Panel|…]。
+//          序章的內容（有什麼、沒有什麼、終點）寫在世界書，不寫在程式；世界書沒有那一則就照一般規則。
 // 不叫模型、不開計時器、不存檔：記號只活在這一章（換章 reset），現況每輪現問。
 (function () {
     'use strict';
@@ -23,7 +26,8 @@
     const ROWS = [
         { line: 'raw', app: 'raw', label: '到排練室', icon: 'fa-star',
           what: '排練室裡的經營：選團別、排這週的課、簽人、接通告、看週報',
-          brief: () => (win.OS_RAW && win.OS_RAW.lineBrief) ? win.OS_RAW.lineBrief() : '' },
+          brief: () => (win.OS_RAW && win.OS_RAW.lineBrief) ? win.OS_RAW.lineBrief() : '',
+          started: () => (win.OS_RAW && win.OS_RAW.lineStarted) ? win.OS_RAW.lineStarted() : true },
     ];
     function register(row) {
         if (!row || !row.line || !row.app || typeof row.brief !== 'function') return false;
@@ -48,17 +52,32 @@
         try { return win.OS_LINES.lineOf(row.line).name; } catch (e) { return ''; }
     }
 
+    // 還在序章的話回世界書那一則的字；經營開始了、這條線沒分序章、世界書沒寫，都回 ''
+    async function _prologue(row) {
+        if (typeof row.started !== 'function') return '';
+        try {
+            if (await row.started()) return '';
+            const G = win.OS_WORLDGATE;
+            return String((G && G.linePrologue && await G.linePrologue(row.line)) || '').trim();
+        } catch (e) { console.warn('[LinePanel] 讀序章失敗', e); return ''; }
+    }
+
     // ① 每一輪交給寫正文的 AI。沒登記面板的線回 ''。
     async function ruleText() {
         const row = await current();
         if (!row) return '';
         let now = '';
         try { now = String((await row.brief()) || '').trim(); } catch (e) { console.warn('[LinePanel] 讀面板現況失敗', e); }
-        const L = [
-            '這條線有一塊由玩家（螢幕前的人）自己操作的面板：' + row.what + '。這些事怎麼排、結果是什麼，由玩家在面板裡決定，正文不替玩家做這些決定，也不自己編名單和數字。',
-            '主角動身去做這些事的那一刻，正文單獨寫一行 [Panel|主角要去做的事]，這一章寫到一個段落就收。玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
-            '還沒要做這些事的章節不要寫 [Panel|…]。',
-        ];
+        const pro = await _prologue(row);
+        const L = ['這條線有一塊由玩家（螢幕前的人）自己操作的面板：' + row.what + '。這些事怎麼排、結果是什麼，由玩家在面板裡決定，正文不替玩家做這些決定，也不自己編名單和數字。'];
+        if (pro) {
+            L.push('這條線還在序章，面板還沒對主角開放。序章裡有什麼、沒有什麼、要走到哪，照下面這份。走到它寫的終點那一刻，正文才單獨寫一行 [Panel|主角要去做的事]，這一章收在那裡；玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
+                '還沒走到終點的章節不要寫 [Panel|…]。',
+                '序章：\n' + pro);
+        } else {
+            L.push('主角動身去做這些事的那一刻，正文單獨寫一行 [Panel|主角要去做的事]，這一章寫到一個段落就收。玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
+                '還沒要做這些事的章節不要寫 [Panel|…]。');
+        }
         if (now) L.push('面板現況（正文提到團員、課表、數字時照這份）：\n' + now);
         return L.join('\n');
     }

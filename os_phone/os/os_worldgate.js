@@ -3060,8 +3060,11 @@
         return [...new Set([BOOK_PARA, card?.primary, ...(card?.additional || []),
             ...(th.getGlobalWorldbookNames?.() || [])].filter(name => name && (!available || available.includes(name))))];
     }
-    async function lineOpening(id) {
-        const title = '[線開場] ' + win.OS_LINES.lineOf(id).name;
+    // 一條線放在世界書裡、由程式自己取用的素材：kind＝線開場（開線那一通用一次）／線序章（經營開始前每輪帶，os_line_panel.js）
+    function lineOpening(id) { return _lineEntry('線開場', id); }
+    function linePrologue(id) { return _lineEntry('線序章', id); }
+    async function _lineEntry(kind, id) {
+        const title = '[' + kind + '] ' + win.OS_LINES.lineOf(id).name;
         if (_pwa()) {
             const packs = win.OS_WORLDBOOK.getActivePacks();
             const entries = await _db().getAllWorldbookEntries();
@@ -7708,7 +7711,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, syncLine, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, linePrologue, syncLine, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
