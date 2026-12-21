@@ -38,6 +38,56 @@
     const BATCH_MAX = 8;
     const NO_DATA_GUESTS = 6;   // 前三天都沒紀錄：當一天來 6 位、平均分給菜單
 
+    // 🔓 徵人解鎖（12-22 第二章）：新開的店一開始不能徵人；第一次「成交至少 sold 筆、書咖帳戶 ≥ coins」才開放，開了就一直開著。
+    //   舊店（已經有員工、啟事、應徵者，或日記裡雇過人）直接算開放、不跳第二章。數字還沒定案，改這一行就好
+    const HIRE_UNLOCK = { sold: 1, coins: 500 };
+    // 🗓 排班方針（12-22 週班表）：機動那位（slots.fl）照方針代早晚班、支援；兩班都缺人時小機值班補另一班。
+    //   每天最多上一班；省錢優先＝機動不來、缺班都交給小機；服務優先＝週五～週日沒缺班時晚班加人；培養新人＝週一三五沒缺班時早班帶他
+    const PLAN_RULES = {
+        balance: { name: '均衡排班', icon: 'fa-scale-balanced', sign: '缺班先找{fl}，再由小機補位', desc: '有人休假或上課就找{fl}，一天只代一班。兩班都缺人時，我顧另一班。' },
+        save: { name: '省錢優先', icon: 'fa-wallet', sign: '小機直接代班，省下工讀費', desc: '缺班都由我先頂，不另外花工讀費。{fl}這週就不用來。' },
+        service: { name: '服務優先', icon: 'fa-bell-concierge', sign: '週五到週日晚班優先加人', desc: '沒缺班的週五、六、日，讓{fl}加上晚班，一起顧晚餐客人。' },
+        train: { name: '培養新人', icon: 'fa-graduation-cap', sign: '週一、三、五早班帶新人', desc: '沒缺班的週一、三、五，讓{fl}跟{am}學早班備料。' },
+    };
+    const RULE_IDS = Object.keys(PLAN_RULES);
+    const SLOT_LABEL = { am: '早班', pm: '晚班', fl: '機動' };
+    // 支援那班（機動跟正班一起上）：服務分加一點、客人等得短一點、早班備料估得準一點
+    const HELP = { q: 4, wait: 0.7, err: 0.7 };
+    const weekday = (day) => ((day + 3) % 7 + 7) % 7;   // 0＝週一（第 0 天 1970-01-01 是週四）
+    const weekStart = (day) => day - weekday(day);
+    function normPlan(p) {
+        p = p && typeof p === 'object' ? p : {};
+        return { rule: RULE_IDS.includes(p.rule) ? p.rule : 'balance', leave: Object.assign({}, p.leave || {}), pri: Object.assign({}, p.pri || {}) };
+    }
+    // 一天兩班誰上（排班方針＋請假／上課＋還沒請人）。
+    //   回 { am:{ who, away, extra }, pm:{…}, fl：機動今天在哪一班（'' 沒上） }
+    //   who：'am'／'pm'＝本人、'fl'＝機動代班、'bot'＝小機值班補位、null＝沒人顧；away：'rest'／'class'／'vacant'（還沒請人或還沒到職）
+    function dayPlan(slots, plan, day, minder) {
+        slots = slots || {}; plan = normPlan(plan);
+        const lv = (slot) => { const x = plan.leave[day + ':' + slot]; return x ? x.k : ''; };
+        const here = (m) => !!m && !(m.startDay != null && m.startDay > day);
+        const fl = slots.fl;
+        const flOk = here(fl) && !lv('fl') && fl.offDay !== day;
+        const out = { fl: '' };
+        for (const slot of ['am', 'pm']) {
+            const m = slots[slot];
+            const away = !here(m) ? 'vacant' : (lv(slot) || (m.offDay === day ? 'rest' : ''));
+            out[slot] = { who: away ? null : slot, away, extra: false };
+        }
+        const gaps = ['am', 'pm'].filter(s => out[s].away);
+        if (gaps.length && flOk && plan.rule !== 'save') {
+            const g = gaps.length === 2 ? (plan.pri[day] === 'pm' ? 'pm' : 'am') : gaps[0];
+            out[g].who = 'fl'; out.fl = g;
+        }
+        for (const s of gaps) if (!out[s].who) out[s].who = minder ? 'bot' : null;
+        if (!gaps.length && flOk) {
+            const wd = weekday(day);
+            if (plan.rule === 'service' && wd >= 4) { out.pm.extra = true; out.fl = 'pm'; }
+            if (plan.rule === 'train' && (wd === 0 || wd === 2 || wd === 4)) { out.am.extra = true; out.fl = 'am'; }
+        }
+        return out;
+    }
+
     // ── 應徵者的長相、名字、字卡（一般名字，不是任何人的遊玩內容）──
     // 長相＝大廳常客還沒用到的 6 張便服三視圖（素材庫 cafe_guests_v1/）；錄取後換書咖制服
     const LOOKS = { f: ['street-woman', 'trades-woman', 'wealthy-woman'], m: ['fashion-man', 'trades-man', 'traveler-man'] };
@@ -104,6 +154,7 @@
     }
     const _pickOne = (rand, list) => list[Math.floor(rand() * list.length) % list.length];
     function _hm(t) { return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
+    function _md(day) { const x = new Date(day * 86400000 + new Date().getTimezoneOffset() * 60000); return (x.getMonth() + 1) + '/' + x.getDate(); }
 
     // 真本事（0～4）：看帳跟手腳的平均
     function skillOf(st) { return _clamp(Math.round((st.acct + st.hand) / 2) - 1, 0, 4); }
@@ -168,7 +219,10 @@
     //   備的批直接放進 o.stock（同一次結算後面的客人買得到）；結果 result() 給結算寫回
     function crewSession(o) {
         const S2 = o.staff2 || {};
-        const slots = Object.assign({ am: null, pm: null }, S2.slots || {});
+        const slots = Object.assign({ am: null, pm: null, fl: null }, S2.slots || {});
+        const plan = normPlan(S2.plan);
+        const planDay = {};
+        const pOf = (day) => planDay[day] || (planDay[day] = dayPlan(slots, plan, day, !!o.minder));
         const duty = Object.assign({}, S2.duty || {});
         const dutyAdd = {};
         const diary = [], batches = [], quit = [];
@@ -182,7 +236,9 @@
         const fc = (day) => fcCache[day] || (fcCache[day] = forecast(o.tally || {}, o.menu || [], day));
         const capOf = {};   // 一天備料總花費 ≤ 當天第一次花錢時帳戶的一半（記在 duty[day+':cap']，同一天打開好幾次也照同一個上限）
         const setDuty = (k, v) => { duty[k] = v; dutyAdd[k] = v; };
-        const memberOf = (slot, sid) => (!gone[slot] && slots[slot] && slots[slot].sid === sid) ? slots[slot] : null;
+        // 這位是哪一格雇來的（早班、晚班、機動）：機動會去代早晚班，duty 那一班記的是他的 sid
+        const homeOf = (sid) => ['am', 'pm', 'fl'].find(k => slots[k] && slots[k].sid === sid) || null;
+        const memberOf = (slot, sid) => { const h = homeOf(sid); return h && !gone[h] ? slots[h] : null; };
         const note = (day, t, slot, m, kind, text) => diary.push({ id: (o.mkId ? o.mkId() : 'd' + (seqN++)), day, t, slot, sid: m.sid, name: m.name, kind, text });
         const nameOf = (id) => (menuById.get(id) || {}).name || '那杯';
         // 🧠 性格卡（每位一張，結算寫回 m.brain）＋每班的紀錄（服務分、招呼推薦幾次…）
@@ -212,13 +268,17 @@
 
         const events = [];
         const push = (ev) => events.push(ev);
+        // 上班：照那天的排班（本人、機動代班、機動支援）；排了放假／上課的那位記一筆（先記，代班的人才接得上）
         for (let day = o.from; day <= o.today; day++) for (const slot of ['am', 'pm']) {
-            const m = slots[slot];
-            if (!m || (m.startDay != null && m.startDay > day)) continue;
-            if (duty[day + ':' + slot]) continue;
             const t = SHIFT[slot].start;
             if (day === o.today && t > o.nowMin) continue;
-            push({ kind: 'start', day, t, slot, sid: m.sid });
+            const p = pOf(day)[slot], m = slots[slot], key = day + ':' + slot;
+            if (!duty[key] && m && p.away && p.away !== 'vacant' && !duty[key + ':L']) push({ kind: 'leave', day, t, slot, sid: m.sid, away: p.away, by: p.who });
+            if (p.extra && slots.fl && !duty[key + '+']) push({ kind: 'start', day, t, slot, sid: slots.fl.sid, extra: true });   // 支援的先到，正班開工備料時就有人一起看帳
+            if (!duty[key]) {
+                if (p.who === slot) push({ kind: 'start', day, t, slot, sid: m.sid });
+                else if (p.who === 'fl') push({ kind: 'start', day, t, slot, sid: slots.fl.sid, cover: p.away });
+            }
         }
         // 每班下班那一刻：算這班的服務分 → 人氣、回頭率（沒人在班也算；大腦接上之前的班不算）
         for (let day = o.from; day <= o.today; day++) for (const slot of ['am', 'pm']) {
@@ -251,7 +311,7 @@
         function qNow(day, slot, m) {
             const x = shOf(day, slot), c = cardOf(m);
             if (x.q0 == null) x.q0 = c ? NB.serviceQ(c, m.stats.sweet) : 50;
-            return _clamp(x.q0 + x.adj - dirtPen(), 0, 100);
+            return _clamp(x.q0 + x.adj - dirtPen() + (helperOn(day, slot) ? HELP.q : 0), 0, 100);
         }
         // 大腦挑一件事做（每段一次）
         function segment(day, t, slot, m) {
@@ -298,7 +358,7 @@
                     if (d0 - hy.dirt >= 1) x.closeUp = [Math.round(d0), Math.round(hy.dirt)];
                     if (c) NB.bump(c, { sta: -3 });
                 }
-                const qEnd = c ? _clamp(NB.serviceQ(c, m.stats.sweet) + x.adj - dirtPen(), 0, 100) : 50;
+                const qEnd = c ? _clamp(NB.serviceQ(c, m.stats.sweet) + x.adj - dirtPen() + (helperOn(ev.day, ev.slot) ? HELP.q : 0), 0, 100) : 50;
                 q = Math.round((qNow(ev.day, ev.slot, m) + qEnd) / 2);
                 pop = Math.round((q - 50) / 10) + Math.round((x.greet + x.recOk) / 4) - x.seen;
                 const bits = [];
@@ -314,6 +374,8 @@
                 if (x.phone) bits.push('滑手機 ' + x.phone + ' 次' + (x.seen ? '（被客人看到 ' + x.seen + ' 次）' : ''));
                 if (x.acts.rest) bits.push('坐下來喘口氣');
                 if (x.acts.sing) bits.push('邊做邊哼歌');
+                if (helperOn(ev.day, ev.slot)) { const hm = memberOf(ev.slot, duty[key + '+'].sid); if (hm) bits.push(hm.name + '一起顧'); }
+                if (d.cover && homeOf(m.sid) === 'fl') bits.unshift('代' + (slots[ev.slot] ? slots[ev.slot].name : '') + '的' + SHIFT[ev.slot].label);
                 note(ev.day, ev.t, ev.slot, m, 'shift', SHIFT[ev.slot].label + '下班：' + (bits.length ? bits.join('、') : '沒做什麼特別的') + '。服務分 ' + q + '，人氣 ' + (pop >= 0 ? '+' : '') + pop);
             } else if (o.minder) { q = 50; pop = 0; }
             else { q = NOBODY.q; pop = NOBODY.pop; }
@@ -325,7 +387,7 @@
         // 照預估備料：share＝這次要備多少比例的一天；checkAt＝算「已經有多少」的那一刻
         function prep(day, t, slot, m, share, checkAt, onlyId) {
             const cb = cardOf(m);
-            const err = Math.max(0.02, ERR[_clamp(m.stats.acct, 1, 5) - 1] * (cb && cb.pk === 'perfect' ? 0.5 : 1) + (cb && cb.quirk === 'clumsy' ? 0.1 : 0) + (cb && cb.sta < 20 ? 0.1 : 0));
+            const err = Math.max(0.02, ERR[_clamp(m.stats.acct, 1, 5) - 1] * (cb && cb.pk === 'perfect' ? 0.5 : 1) + (cb && cb.quirk === 'clumsy' ? 0.1 : 0) + (cb && cb.sta < 20 ? 0.1 : 0)) * (helperOn(day, slot, t) ? HELP.err : 1);
             const f = fc(day);
             const ids = (onlyId ? [onlyId] : Object.keys(f)).filter(id => menuById.has(id)).sort((a, b) => (f[b] || 0) - (f[a] || 0));
             const want = [];
@@ -372,10 +434,29 @@
             if (r.made.length) note(day, t, slot, m, 'prep', lab + '備了 ' + r.made.map(x => nameOf(x.id) + ' ×' + x.qty).join('、') + '（花 ' + r.cost + '）' + (r.short ? '；錢不夠，少備了一些' : ''));
             else note(day, t, slot, m, 'prep', r.short ? lab + '想備料，但帳戶錢不夠，沒備' : lab + '看了看帳，料夠，這班不用備');
         }
+        // 排了放假／上課（或舊存檔的 offDay）：記一筆；沒人代班就把那班記成「沒來」，跟以前放假一樣
+        function leave(ev) {
+            const key = ev.day + ':' + ev.slot;
+            if (duty[key + ':L']) return;
+            setDuty(key + ':L', 1);
+            const m = memberOf(ev.slot, ev.sid);
+            if (!m) return;
+            const lab = SHIFT[ev.slot].label, fl = slots.fl;
+            const why = ev.away === 'class' ? '去上課' : '放假';
+            const by = ev.by === 'fl' && fl ? fl.name + '代班' : ev.by === 'bot' ? '小機值班顧店' : '今天這班沒人顧';
+            if (ev.by !== 'fl' && !duty[key]) setDuty(key, { sid: m.sid, off: ev.away === 'class' ? 'class' : 'rest' });
+            note(ev.day, ev.t, ev.slot, m, 'rest', lab + why + '，' + by);
+        }
+        // 機動那位跟正班一起上（服務優先的晚班、培養新人的早班）
+        function helperOn(day, slot, t) {
+            const h = duty[day + ':' + slot + '+'];
+            return !!(h && !h.off && (t == null || (t >= h.from && t < h.to)) && memberOf(slot, h.sid));
+        }
         function start(ev) {
             const m = memberOf(ev.slot, ev.sid);
             if (!m) return;
-            const key = ev.day + ':' + ev.slot;
+            const home = homeOf(m.sid);   // 欠薪、辭職、有來上班記在他自己那一格（機動代早班也記在機動）
+            const key = ev.day + ':' + ev.slot + (ev.extra ? '+' : '');
             if (duty[key]) return;
             const lab = SHIFT[ev.slot].label;
             // 🧠 過清晨（體力回、心情往 50 靠、記憶少一天、薪水高低影響好感；好感太低又心情差會想走）
@@ -383,12 +464,12 @@
             if (c) {
                 const r = NB.dawn(c, ev.day, { bossDay, rand });
                 if (r.notes.includes('want_quit')) note(ev.day, ev.t, ev.slot, m, 'mood', '看起來不太想做了（好感 ' + c.fav + '、心情 ' + c.mood + '）；誇獎或加薪可以留住他');
-                if (r.quit) { gone[ev.slot] = true; quit.push({ slot: ev.slot, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '跟老闆說不做了，辭職走了'); return; }
+                if (r.quit) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '跟老闆說不做了，辭職走了'); return; }
                 // 🎓 上過課的人：每週（到職那天的星期幾）有機會被別家挖走，對老闆好感越高越不會走
                 const tn = _trainN(m), sd = m.startDay || 0;
                 if (tn && ev.day > sd && (ev.day - sd) % 7 === 0) {
                     const p = Math.min(POACH_MAX, POACH_PER * tn * (c.fav >= 70 ? 0 : c.fav >= 40 ? 1 : 2));
-                    if (p && rand() < p) { gone[ev.slot] = true; quit.push({ slot: ev.slot, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '被別家用更高的薪水挖走了（上過 ' + tn + ' 堂課，對你的好感 ' + c.fav + '）'); return; }
+                    if (p && rand() < p) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '被別家用更高的薪水挖走了（上過 ' + tn + ' 堂課，對你的好感 ' + c.fav + '）'); return; }
                 }
                 if (m.offDay === ev.day) { setDuty(key, { sid: m.sid, off: 'rest' }); note(ev.day, ev.t, ev.slot, m, 'rest', lab + '放假，今天這班沒人顧'); return; }
             }
@@ -396,11 +477,11 @@
             if (coins < pay) {
                 const n = (m.unpaid || 0) + 1;
                 m.unpaid = n;
-                unpaid[ev.slot] = { sid: m.sid, n };
+                unpaid[home] = { sid: m.sid, n };
                 setDuty(key, { sid: m.sid, off: 'nopay' });
                 note(ev.day, ev.t, ev.slot, m, 'nopay', '帳戶不夠付' + lab + '的薪水（' + pay + '），今天沒來');
                 if (c) NB.bump(c, { fav: -5, mood: -5 });
-                if (n >= 3) { gone[ev.slot] = true; quit.push({ slot: ev.slot, sid: m.sid }); note(ev.day, ev.t, ev.slot, m, 'quit', '連 3 天沒領到薪水，辭職了'); }
+                if (n >= 3) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); note(ev.day, ev.t, ev.slot, m, 'quit', '連 3 天沒領到薪水，辭職了'); }
                 return;
             }
             // 第一次上班一定準時到（新人第一天就請假太怪），之後才照勤快抽
@@ -408,14 +489,20 @@
             const late = skip && rand() >= 0.5;
             if (skip && !late) {
                 setDuty(key, { sid: m.sid, off: 'absent' });
-                note(ev.day, ev.t, ev.slot, m, 'absent', lab + '請假，沒來');
+                note(ev.day, ev.t, ev.slot, m, 'absent', lab + (ev.extra ? '支援' : ev.cover ? '代班' : '') + '請假，沒來');
                 return;
             }
             coins -= pay; spent += pay;
-            m.unpaid = 0; unpaid[ev.slot] = { sid: m.sid, n: 0 };
-            m.came = true; came[ev.slot] = m.sid;
+            m.unpaid = 0; unpaid[home] = { sid: m.sid, n: 0 };
+            m.came = true; came[home] = m.sid;
             const from = late ? ev.t + 60 : ev.t;
-            setDuty(key, { sid: m.sid, from, to: SHIFT[ev.slot].end });
+            setDuty(key, Object.assign({ sid: m.sid, from, to: SHIFT[ev.slot].end }, ev.cover ? { cover: ev.cover } : {}));
+            if (ev.extra) {   // 支援：不另外備料、不挑事做，在班上讓服務分、等待時間、早班備料好一點
+                if (c) { NB.shiftStart(c); if (late) NB.bump(c, { fav: -1 }); }
+                const main = (slots[ev.slot] || {}).name || '正班';
+                note(ev.day, from, ev.slot, m, 'shift', ev.slot === 'am' ? '來早班跟' + main + '一起備料、學看帳' : '晚班留下來幫' + main + '一起顧客人' + (late ? '（遲到一小時）' : ''));
+                return;
+            }
             if (c) {
                 NB.shiftStart(c);
                 if (late) NB.bump(c, { fav: -1 });
@@ -534,9 +621,10 @@
                 if (best < 0) return;
                 const ev = events.splice(best, 1)[0];
                 if (ev.kind === 'start') start(ev);
+                else if (ev.kind === 'leave') leave(ev);
                 else if (ev.kind === 'work') { const m = memberOf(ev.slot, ev.sid); if (m) work(ev.day, ev.t, ev.slot, m); }
                 else if (ev.kind === 'restock') restock(ev);
-                else if (ev.kind === 'seg') { const d = duty[ev.day + ':' + ev.slot], m = memberOf(ev.slot, ev.sid); if (m && d && !d.off && ev.t >= d.from && ev.t < d.to) segment(ev.day, ev.t, ev.slot, m); }
+                else if (ev.kind === 'seg') { const d = duty[ev.day + ':' + ev.slot], m = memberOf(ev.slot, ev.sid); if (m && d && !d.off && d.sid === ev.sid && ev.t >= d.from && ev.t < d.to) segment(ev.day, ev.t, ev.slot, m); }
                 else if (ev.kind === 'end') endShift(ev);
                 else if (ev.kind === 'open') hOpen(ev);
                 else if (ev.kind === 'close') hClose(ev);
@@ -562,7 +650,7 @@
                 if (!on) return Object.assign(base, o.minder ? { nobody: false, leave: 0, mul: 1, q: 50, wait: 8 + crowd * 2, soothe: 0.4, who: '小機' } : { nobody: true, leave: NOBODY.leave, mul: NOBODY.price, poisonMul: 1.5 });
                 const q = qNow(day, on.slot, on.m);
                 const cw = cardOf(on.m);
-                base.wait = Math.round((4 + (5 - _clamp(on.m.stats.hand, 1, 5)) * 2.5 + crowd * 2 + (cw && cw.sta < 40 ? 4 : 0)) * GEAR_SPEED[_clamp((o.gear || {}).machine || 0, 0, 2)]);
+                base.wait = Math.round((4 + (5 - _clamp(on.m.stats.hand, 1, 5)) * 2.5 + crowd * 2 + (cw && cw.sta < 40 ? 4 : 0)) * GEAR_SPEED[_clamp((o.gear || {}).machine || 0, 0, 2)] * (helperOn(day, on.slot, t) ? HELP.wait : 1));
                 base.soothe = (_clamp(on.m.stats.sweet, 1, 5) * 10 + 20) / 100;
                 base.poisonMul = cw ? (cw.pk === 'perfect' ? 0.5 : 1) * (cw.quirk === 'clumsy' ? 1.5 : 1) : 1;
                 let mul = 0.85 + q / 100 * 0.3;
@@ -603,7 +691,7 @@
             result() {
                 const later = events.filter(e => e.kind !== 'start').map(e => Object.assign({}, e));
                 const brains = {};
-                for (const slot of ['am', 'pm']) { const m = slots[slot]; if (m && cards[m.sid]) brains[slot] = { sid: m.sid, brain: cards[m.sid], rev: m.brainRev || 0 }; }
+                for (const slot of ['am', 'pm', 'fl']) { const m = slots[slot]; if (m && cards[m.sid]) brains[slot] = { sid: m.sid, brain: cards[m.sid], rev: m.brainRev || 0 }; }
                 return { spent, coins, batches: batches.slice(), diary: diary.slice(), duty: Object.assign({}, duty), dutyAdd: Object.assign({}, dutyAdd), unpaid: Object.assign({}, unpaid), came: Object.assign({}, came), quit: quit.slice(), crewQ: later,
                     brains, popAdd, qAvg, shiftLog: shiftLog.slice(), brainFrom: S2.brainFrom ? null : bf, hyg: hy, hygRev0, shopLog: shopLog.slice() };
             },
@@ -621,15 +709,18 @@
             return true;
         }
         for (let day = from; day <= today; day++) for (const slot of ['am', 'pm']) {
-            const m = slots[slot];
-            if (!m || (m.startDay != null && m.startDay > day) || duty[day + ':' + slot]) continue;
             if (day === today && SHIFT[slot].start > nowMin) continue;
-            return true;
+            const p = dayPlan(slots, S2.plan, day, false)[slot], key = day + ':' + slot;
+            if (p.extra && !duty[key + '+']) return true;
+            if (duty[key]) continue;
+            if (p.who === slot || p.who === 'fl') return true;
+            if (slots[slot] && p.away && p.away !== 'vacant' && !duty[key + ':L']) return true;
         }
         return (S2.crewQ || []).some(q => q.day < today || (q.day === today && q.t <= nowMin));
     }
 
-    const _pure = { ERR, DELAY, SWEET, ABSENT, SHIFT, SEGS, NOBODY, LOOKS, NAMES, PERS, EXPS, skillOf, goneP, rollApplicant, forecast, crewSession, hasDue, cafeActs, HYG, PEST, INSP_RES, hygNorm, hygLabel };
+    const _pure = { ERR, DELAY, SWEET, ABSENT, SHIFT, SEGS, NOBODY, LOOKS, NAMES, PERS, EXPS, skillOf, goneP, rollApplicant, forecast, crewSession, hasDue, cafeActs, HYG, PEST, INSP_RES, hygNorm, hygLabel,
+        dayPlan, normPlan, weekday, weekStart, PLAN_RULES, HIRE_UNLOCK, unlockOf: (s2, f) => _unlockOf(s2, f) };
 
     // ── 📋 徵人、應徵者、面試、打電話、請走（寫 staff2 一律排進書咖那條隊）──
     const AD_COST = 15, AD_HOURS = 4, APPLY_N = 3, KEEP_DAYS = 3, ASK_MAX = 6, DAY_MS = 86400000;
@@ -637,13 +728,45 @@
     const DECLINE = ['啊……不好意思，我已經答應別家了。', '抱歉，我前天已經在別的地方上班了。'];
     const _fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o[k] == null ? '' : o[k]));
     function _B() { const C = win.OS_CAFE || window.OS_CAFE; return C && C._b; }
-    function _blank() { return { slots: { am: null, pm: null }, ad: null, applicants: [], diary: [], duty: {}, crewQ: [] }; }
+    function _blank() { return { slots: { am: null, pm: null, fl: null }, ad: null, applicants: [], diary: [], duty: {}, crewQ: [] }; }
     function _norm(s) {
         const o = Object.assign(_blank(), s || {});
-        o.slots = Object.assign({ am: null, pm: null }, o.slots || {});
+        o.slots = Object.assign({ am: null, pm: null, fl: null }, o.slots || {});
         o.applicants = o.applicants || []; o.diary = o.diary || [];
+        o.plan = normPlan(o.plan);
         return o;
     }
+    const _slotStart = (slot) => (SHIFT[slot] || SHIFT.am).start;
+    // ── 🔓 徵人解鎖：舊店直接開；新店第一次達到 HIRE_UNLOCK 才開，之後一直開著 ──
+    //   s2.unlock = { at, legacy, seen（第二章那張「解鎖・徵人」看過了）, fold（瀅瀅收起來）, done（第二章走完＝第一次錄取） }
+    function _legacy(s2) { return !!(s2.slots.am || s2.slots.pm || s2.slots.fl || s2.ad || s2.applicants.length || (s2.diary || []).some(x => x && /^(hire|fire|declined|gone|quit)$/.test(x.kind))); }
+    function _unlockOf(s2, f) {
+        s2 = _norm(s2);
+        if (s2.unlock) return { unlocked: true, fresh: false, st: s2.unlock };
+        if (_legacy(s2)) return { unlocked: true, fresh: true, st: { at: 0, legacy: true, seen: true, done: true } };
+        if (f && f.sold >= HIRE_UNLOCK.sold && f.coins >= HIRE_UNLOCK.coins) return { unlocked: true, fresh: true, st: { at: f.now || Date.now(), seen: false } };
+        return { unlocked: false, fresh: false, st: null };
+    }
+    async function _unlockFacts() {
+        const C = win.OS_CAFE || window.OS_CAFE, b = _B();
+        const [shop, menu, fund] = await Promise.all([C && C.getShop ? C.getShop().catch(() => null) : null, b && b.menu ? b.menu().catch(() => []) : [], C && C.getFund ? C.getFund().catch(() => null) : null]);
+        const sold = Math.max((shop && shop.cups) || 0, (menu || []).reduce((a, m) => a + (m.sold || 0), 0));
+        return { sold, coins: fund ? fund.coins || 0 : 0, openDay: fund && fund.openDay, now: Date.now() };
+    }
+    // 看一次解不解鎖（大廳補算、開櫃檯窗、每分鐘的紅點都會叫）；第一次達標才寫一次
+    async function unlockCheck() {
+        const s2 = await get();
+        if (s2.unlock) return { unlocked: true, st: s2.unlock, facts: null };
+        const f = _legacy(s2) ? null : await _unlockFacts();
+        const r = _unlockOf(s2, f);
+        if (r.unlocked && r.fresh) {
+            await _mut(async (x) => { if (!x.unlock) x.unlock = r.st; if (r.st.seen === false) x.unread = true; return [true, true]; });
+        }
+        return { unlocked: r.unlocked, st: r.st, facts: f };
+    }
+    function chapterSet(patch) { return _mut(async (s2) => { if (!s2.unlock) return [false, false]; Object.assign(s2.unlock, patch || {}); return [true, true]; }); }
+    // 第二章還在走（瀅瀅陪著）：解鎖了、還沒第一次錄取、不是舊店
+    const _inChapter = (u) => !!(u && !u.legacy && !u.done);
     async function get() { const b = _B(); return b ? _norm(await b.get('staff2', null)) : _blank(); }
     // fn(s2, b) → [回傳值, 要不要存]；讀不到存檔就丟錯（不拿空的頂了再寫回）
     function _mut(fn) {
@@ -663,6 +786,7 @@
     }
     function postAd() {
         return _mut(async (s2, b) => {
+            if (!s2.unlock && !_legacy(s2)) return [{ ok: false, why: '徵人還沒開放：先成交一筆、帳戶存到 ' + HIRE_UNLOCK.coins + ' 元' }, false];
             if (s2.ad) return [{ ok: false, why: '已經貼了一張，等應徵者來' }, false];
             const fd = await b.fundLoad();
             if (fd.coins < AD_COST) return [{ ok: false, why: '錢不夠（貼啟事要 ' + AD_COST + ' 元，帳戶剩 ' + fd.coins + ' 元）' }, false];
@@ -700,20 +824,38 @@
     }
     function _tplResume(a) { return '我叫' + a.name + '，' + a.cards.exp + '。個性' + a.cards.pers.join('、') + '，想來書咖試試看。'; }
     function _endIv(x) { const now = Date.now(); x.state = 'waiting'; x.interviewedAt = now; x.expireAt = now + KEEP_DAYS * DAY_MS; }
-    async function ask(appId, q) {
+    // 面試：k＝點的是哪一題建議問題（IV_QS 的序號，自己打字的沒有）；同一通回覆順便帶回一行筆記（<note topic kind>），不另外叫模型
+    async function ask(appId, q, k) {
         q = String(q || '').trim().slice(0, 200);
         if (!q) return { ok: false, why: '先打一句要問的' };
         const a = (await get()).applicants.find(x => x.id === appId);
         if (!a) return { ok: false, why: '找不到這位應徵者' };
         if (a.state !== 'new' || (a.interview || []).length >= ASK_MAX) return { ok: false, why: '面試已經結束了' };
-        const ans = await _interviewCall(a, q);
-        if (!ans) return { ok: false, why: '他好像沒聽清楚，再問一次' };
+        k = Number.isInteger(k) && IV_QS[k] ? k : null;
+        const hint = k != null ? TOPICS[Math.floor(k / 2)] : '';
+        const r = await _interviewCall(a, q, hint);
+        if (!r) return { ok: false, why: '他好像沒聽清楚，再問一次' };
         return _mut(async (s2) => {
             const x = s2.applicants.find(v => v.id === appId);
             if (!x || x.state !== 'new') return [{ ok: false, why: '面試已經結束了' }, false];
-            x.interview = (x.interview || []).concat({ q, a: ans });
+            const rec = { q, a: r.a };
+            if (k != null) rec.k = k;
+            const topic = r.topic || hint;
+            if (topic) rec.topic = topic;
+            if (r.note) { rec.note = r.note; rec.kind = r.kind || 'ask'; }
+            x.interview = (x.interview || []).concat(rec);
             if (x.interview.length >= ASK_MAX) _endIv(x);
-            return [{ ok: true, a: ans, left: ASK_MAX - x.interview.length, ended: x.state === 'waiting' }, true];
+            return [{ ok: true, a: r.a, note: rec.note || '', topic: rec.topic || '', left: ASK_MAX - x.interview.length, ended: x.state === 'waiting' }, true];
+        });
+    }
+    // 筆記本上玩家自己的東西：星號、一句評語（只存在應徵者身上，錄取時跟著他走）
+    function setNote(appId, patch) {
+        return _mut(async (s2) => {
+            const x = s2.applicants.find(v => v.id === appId);
+            if (!x) return [false, false];
+            if (patch && 'star' in patch) x.star = !!patch.star;
+            if (patch && 'memo' in patch) x.memo = String(patch.memo || '').slice(0, 60);
+            return [true, true];
         });
     }
     function endInterview(appId) {
@@ -729,21 +871,26 @@
         return _mut(async (s2, b) => {
             const a = s2.applicants.find(x => x.id === appId);
             if (!a) return [{ ok: false, why: '找不到這位應徵者' }, false];
-            if (!slot) slot = !s2.slots.am ? 'am' : (!s2.slots.pm ? 'pm' : null);
-            if (!slot) return [{ ok: false, why: '早班晚班都有人了，先請一位走' }, false];
-            if (s2.slots[slot]) return [{ ok: false, why: SHIFT[slot].label + '已經有人了' }, false];
+            if (!slot) slot = !s2.slots.am ? 'am' : (!s2.slots.pm ? 'pm' : (!s2.slots.fl ? 'fl' : null));
+            if (!slot) return [{ ok: false, why: '早班、晚班、機動都有人了，先請一位走' }, false];
+            if (!SLOT_LABEL[slot]) return [{ ok: false, why: '沒有這一班' }, false];
+            if (slot === 'fl' && (!s2.slots.am || !s2.slots.pm)) return [{ ok: false, why: '先請好早班和晚班，再請機動' }, false];
+            if (s2.slots[slot]) return [{ ok: false, why: SLOT_LABEL[slot] + '已經有人了' }, false];
             const now = Date.now();
             s2.applicants = s2.applicants.filter(x => x.id !== appId);
             if (a.interviewedAt && now - a.interviewedAt > DAY_MS && Math.random() < goneP(a.stats)) {
                 _log(s2, b, 'declined', a, '打電話過去，他已經去別家上班了', slot);
                 return [{ ok: true, accepted: false, line: _pickOne(Math.random, DECLINE), name: a.name }, true];
             }
-            const today = b.dayNum(now), startDay = b.minOf(now) < SHIFT[slot].start ? today : today + 1;
-            const m = { sid: a.id, name: a.name, gender: a.gender, look: a.look, cards: a.cards, claim: a.claim, stats: a.stats, wage: a.wage, resume: a.resume, hiredAt: now, startDay, unpaid: 0, brain: a.brain || null };
+            const today = b.dayNum(now), startDay = b.minOf(now) < _slotStart(slot) ? today : today + 1;
+            // 面試筆記跟著他走（問答、評語、星號、當時的履歷）：上班之後在班表點他可以回看
+            const iv = { resume: a.resume || '', interview: (a.interview || []).slice(), memo: a.memo || '', star: !!a.star, at: now };
+            const m = { sid: a.id, name: a.name, gender: a.gender, look: a.look, cards: a.cards, claim: a.claim, stats: a.stats, wage: a.wage, resume: a.resume, hiredAt: now, startDay, unpaid: 0, brain: a.brain || null, iv };
             s2.slots[slot] = m;
-            const when = (startDay === today ? '今天' : '明天') + ' ' + _hm(SHIFT[slot].start);
-            _log(s2, b, 'hire', m, '錄取了（' + SHIFT[slot].label + '，日薪 ' + a.wage + '），' + when + ' 開始上班', slot);
-            return [{ ok: true, accepted: true, line: _fill(_pickOne(Math.random, ACCEPT), { when }), slot, startDay, name: a.name }, true];
+            if (s2.unlock && !s2.unlock.done) s2.unlock.done = true;   // 第二章走完：第一位夥伴
+            const when = (startDay === today ? '今天' : '明天') + ' ' + _hm(_slotStart(slot));
+            _log(s2, b, 'hire', m, '錄取了（' + SLOT_LABEL[slot] + '，日薪 ' + a.wage + '），' + when + ' 開始上班', slot);
+            return [{ ok: true, accepted: true, line: _fill(_pickOne(Math.random, ACCEPT), { when }), slot, startDay, name: a.name, sid: a.id, wage: a.wage }, true];
         });
     }
     function fire(slot) {
@@ -751,10 +898,14 @@
             const m = s2.slots[slot];
             if (!m) return [false, false];
             s2.slots[slot] = null;
-            _log(s2, b, 'fire', m, '被請走了（' + SHIFT[slot].label + '空出來）', slot);
-            // 🧠 另一班的人記得同事被請走（7 天內比較認真、心情掉）
-            const NB = _brain(), other = s2.slots[slot === 'am' ? 'pm' : 'am'];
-            if (NB && other) { const c = NB.normCard(other.brain, other.stats, _hash(String(other.sid))); NB.coworkerFired(c); other.brain = c; other.brainRev = (other.brainRev || 0) + 1; }
+            _log(s2, b, 'fire', m, '被請走了（' + SLOT_LABEL[slot] + '空出來）', slot);
+            // 🧠 其他班的人記得同事被請走（7 天內比較認真、心情掉）
+            const NB = _brain();
+            for (const k of ['am', 'pm', 'fl']) {
+                const other = s2.slots[k];
+                if (!NB || !other || k === slot) continue;
+                const c = NB.normCard(other.brain, other.stats, _hash(String(other.sid))); NB.coworkerFired(c); other.brain = c; other.brainRev = (other.brainRev || 0) + 1;
+            }
             return [true, true];
         });
     }
@@ -775,16 +926,17 @@
                 if (fd.coins < TREAT_COST) return [{ ok: false, why: '帳戶不夠（請吃要 ' + TREAT_COST + ' 元）' }, false];
                 fd.coins -= TREAT_COST; await b.set('fund', fd);
             }
+            let restDay = null;
             if (act === 'rest') {
-                const day = b.minOf(now) < SHIFT[slot].start ? today : today + 1;
-                if (m.offDay != null && m.offDay >= day) return [{ ok: false, why: '已經排了放假' }, false];
-                m.offDay = day;
+                restDay = _firstDay(b, slot);
+                if (_offKind(s2, slot, restDay) || (m.offDay != null && m.offDay >= restDay)) return [{ ok: false, why: '已經排了放假' }, false];
+                _leaveSet(s2, slot, restDay, { k: 'rest' }, today);
             }
             const r = NB.boss(c, act);
             if (!r.ok) return [r, false];
             m.brain = c; m.brainRev = (m.brainRev || 0) + 1;
             m.bossLog[act] = today; s2.bossDay = today;
-            const extra = act === 'rest' ? '（' + (m.offDay === today ? '今天' : '明天') + SHIFT[slot].label + '）' : act === 'treat' ? '（花 ' + TREAT_COST + '）' : '';
+            const extra = act === 'rest' ? '（' + (restDay === today ? '今天' : '明天') + SLOT_LABEL[slot] + '）' : act === 'treat' ? '（花 ' + TREAT_COST + '）' : '';
             _log(s2, b, by ? 'mgr' : 'boss', m, r.line + extra + (by ? '（經理' + by + '）' : ''), slot);
             return [{ ok: true, line: r.line }, true];
         });
@@ -794,25 +946,79 @@
         const b = _B(), NB = _brain();
         if (!b || !NB) return [];
         const s2 = await get(), today = b.dayNum(Date.now());
-        return ['am', 'pm'].map(slot => {
+        return ['am', 'pm', 'fl'].map(slot => {
             const m = s2.slots[slot];
             if (!m) return null;
             const v = NB.view(NB.normCard(m.brain, m.stats, _hash(String(m.sid))));
             const bl = m.bossLog || {};
-            return { slot, label: SHIFT[slot].label, name: m.name, pers: v.pers, sta: v.sta, mood: v.mood, fav: v.fav, tier: v.tier,
+            const offT = _offKind(s2, slot, today) || m.offDay === today, offN = _offKind(s2, slot, today + 1) || m.offDay === today + 1;
+            return { slot, label: SLOT_LABEL[slot], name: m.name, pers: v.pers, sta: v.sta, mood: v.mood, fav: v.fav, tier: v.tier,
                 mems: v.mem.map(x => x.name), quitWarn: !!v.quitWarn, unpaid: m.unpaid || 0, starts: m.startDay > today,
-                off: m.offDay != null && m.offDay >= today ? (m.offDay === today ? '今天' : '明天') : '',
+                off: offT ? '今天' : offN ? '明天' : '',
                 doneToday: Object.keys(bl).filter(k => bl[k] === today).map(k => (NB.BOSS[k] || {}).name || k) };
         }).filter(Boolean);
     }
-    // 🎓 送去上課：skill＝hand／acct／sweet；那班請假一天去上課（跟放假同一套 offDay），本事 +1、日薪 +TRAIN_WAGE
-    function train(slot, skill) {
+    // ── 🗓 排班：放假、上課記在 s2.plan.leave['日:班'] = { k:'rest' } 或 { k:'class', skill, cost }；方針 s2.plan.rule ──
+    //   舊存檔的 m.offDay（以前的放假一天）照舊算數，新排的都寫進 plan
+    function _offKind(s2, slot, day) { const x = normPlan(s2.plan).leave[day + ':' + slot]; return x ? x.k : ''; }
+    function _firstDay(b, slot) { const now = Date.now(), today = b.dayNum(now); return b.minOf(now) < _slotStart(slot) ? today : today + 1; }
+    function _leaveSet(s2, slot, day, val, today) {
+        const p = normPlan(s2.plan);
+        const before = dayPlan(s2.slots, p, day, true).fl;   // 兩班都缺人時，機動原本在哪一班就留在哪一班
+        if (val) p.leave[day + ':' + slot] = val; else delete p.leave[day + ':' + slot];
+        const after = dayPlan(s2.slots, p, day, true);
+        if (after.am.away && after.pm.away && before) p.pri[day] = before;
+        for (const k of Object.keys(p.leave)) if (Number(k.split(':')[0]) < today - 7) delete p.leave[k];
+        for (const k of Object.keys(p.pri)) if (Number(k) < today - 7) delete p.pri[k];
+        s2.plan = p;
+    }
+    // 排得到的日子：還沒開始的班，到下週日為止
+    function _dayOk(b, slot, day) {
+        const today = b.dayNum(Date.now());
+        if (day < _firstDay(b, slot)) return '這班已經開始了，改不了';
+        if (day > weekStart(today) + 13) return '只能排到下週';
+        return '';
+    }
+    // 照常上班／放一天假（班表上排的；放假第一次排有好感，一天只算一次）
+    function setLeave(slot, day, kind) {
+        return _mut(async (s2, b) => {
+            const m = s2.slots[slot];
+            if (!m) return [{ ok: false, why: '這班沒人' }, false];
+            const bad = _dayOk(b, slot, day);
+            if (bad) return [{ ok: false, why: bad }, false];
+            const cur = _offKind(s2, slot, day);
+            if (cur === 'class') return [{ ok: false, why: m.name + '那天要上課，學費付了，改不了' }, false];
+            const today = b.dayNum(Date.now());
+            if (kind === 'rest') {
+                if (cur === 'rest' || m.offDay === day) return [{ ok: false, why: '那天已經排了放假' }, false];
+                _leaveSet(s2, slot, day, { k: 'rest' }, today);
+                const NB = _brain();
+                m.bossLog = m.bossLog || {};
+                if (NB && m.bossLog.rest !== today) { const c = NB.normCard(m.brain, m.stats, _hash(String(m.sid))); const r = NB.boss(c, 'rest'); if (r.ok) { m.brain = c; m.brainRev = (m.brainRev || 0) + 1; m.bossLog.rest = today; s2.bossDay = today; } }
+                _log(s2, b, 'boss', m, '排了 ' + _md(day) + SLOT_LABEL[slot] + '放假', slot);
+                return [{ ok: true }, true];
+            }
+            if (!cur && m.offDay !== day) return [{ ok: true, same: true }, false];
+            _leaveSet(s2, slot, day, null, today);
+            if (m.offDay === day) m.offDay = null;
+            _log(s2, b, 'boss', m, _md(day) + SLOT_LABEL[slot] + '改回照常上班', slot);
+            return [{ ok: true }, true];
+        });
+    }
+    function setRule(rule) {
+        if (!PLAN_RULES[rule]) return Promise.resolve({ ok: false, why: '沒有這個方針' });
+        return _mut(async (s2) => { const p = normPlan(s2.plan); if (p.rule === rule) return [{ ok: true, same: true }, false]; p.rule = rule; s2.plan = p; return [{ ok: true }, true]; });
+    }
+    // 🎓 送去上課：skill＝hand／acct／sweet；那班請假一天去上課，本事 +1、日薪 +TRAIN_WAGE。day 不給＝最近一班（今天還沒上班就今天）
+    function train(slot, skill, day) {
         return _mut(async (s2, b) => {
             const m = s2.slots[slot], T = TRAIN[skill];
             if (!m || !T) return [{ ok: false, why: '這班沒人' }, false];
             const now = Date.now(), today = b.dayNum(now);
-            const day = b.minOf(now) < SHIFT[slot].start ? today : today + 1;
-            if (m.offDay != null && m.offDay >= day) return [{ ok: false, why: m.name + '那天已經排了放假或上課' }, false];
+            if (day == null) day = _firstDay(b, slot);
+            const bad = _dayOk(b, slot, day);
+            if (bad) return [{ ok: false, why: bad }, false];
+            if (_offKind(s2, slot, day) || m.offDay === day) return [{ ok: false, why: m.name + '那天已經排了放假或上課' }, false];
             const n = (m.train && m.train[skill]) || 0;
             if (n >= TRAIN_COST.length) return [{ ok: false, why: m.name + '這門課已經上滿了' }, false];
             if (_clamp(m.stats[skill], 1, 5) >= 5) return [{ ok: false, why: '老師說' + m.name + '這方面已經很厲害了，不用上' }, false];
@@ -820,12 +1026,13 @@
             const fd = await b.fundLoad();
             if (fd.coins < cost) return [{ ok: false, why: '帳戶不夠（學費 ' + cost + '）' }, false];
             fd.coins -= cost; await b.set('fund', fd);
-            m.offDay = day;
+            _leaveSet(s2, slot, day, { k: 'class', skill, cost }, today);
             m.stats = Object.assign({}, m.stats, { [skill]: _clamp(m.stats[skill], 1, 5) + 1 });
             m.train = Object.assign({}, m.train || {}, { [skill]: n + 1 });
             m.wage = (m.wage || 0) + TRAIN_WAGE;
-            _log(s2, b, 'boss', m, (day === today ? '今天' : '明天') + '去上' + T.name + '（學費 ' + cost + '），回來' + T.note + '，日薪 +' + TRAIN_WAGE, slot);
-            return [{ ok: true, line: (day === today ? '今天' : '明天') + '去上' + T.name + '，回來' + T.note }, true];
+            const when = day === today ? '今天' : day === today + 1 ? '明天' : _md(day);
+            _log(s2, b, 'boss', m, when + '去上' + T.name + '（學費 ' + cost + '），回來' + T.note + '，日薪 +' + TRAIN_WAGE, slot);
+            return [{ ok: true, line: when + '去上' + T.name + '，回來' + T.note }, true];
         });
     }
     // 過期的應徵者消失（面過、在等通知的寫一行）
@@ -899,7 +1106,7 @@
         }
         return out;
     }
-    function _interviewSys(a) {
+    function _interviewSys(a, hint) {
         return 'You are role-playing ' + a.name + ', a job applicant being interviewed by the owner of a small book café. Stay in character the whole time.\n' +
             '<who>\nname: ' + a.name + '\ngender: ' + (a.gender === 'f' ? 'female' : 'male') + '\npersonality cards: ' + a.cards.pers.join('、') +
             '\nexperience written on the application: ' + a.cards.exp + '\napplication text: ' + (a.resume || _tplResume(a)) + '\n</who>\n' +
@@ -910,17 +1117,37 @@
             '- If you are honest, admit what you have not done.\n' +
             '- Your true traits leak through the details: careless with numbers gives fuzzy answers about counting; often late is vague about schedules; persuasive people naturally pitch themselves.\n' +
             '- No narration, no stage directions, no lists.\n' +
-            'Output: <answer>WHAT YOU SAY</answer>';
+            'After the answer, add one line the café owner would jot in the interview notebook about this answer:\n' +
+            '- topic: exactly one of ' + TOPICS.join('、') + ' (備料 = estimating and preparing stock, 出餐 = speed and order accuracy, 出勤 = showing up on time and schedules, 待客 = handling customers and recommending, 經歷 = what they really did at past jobs).' + (hint ? ' This question is about ' + hint + '.' : ' Pick the closest one.') + '\n' +
+            '- kind: good = a concrete, believable answer; risk = it contradicts the application or is a clear warning sign; ask = vague, needs a follow-up question.\n' +
+            '- The note is Traditional Chinese, at most 20 characters, written from the owner\'s side, based only on what was just said. Never mention scores, numbers from <truth>, or the trait names.\n' +
+            'Output exactly:\n<answer>WHAT YOU SAY</answer>\n<note topic="TOPIC" kind="KIND">THE OWNER\'S NOTE</note>';
     }
-    async function _interviewCall(a, q) {
-        const msgs = [{ role: 'system', content: _interviewSys(a) }];
-        for (const x of (a.interview || [])) { msgs.push({ role: 'user', content: x.q }); msgs.push({ role: 'assistant', content: '<answer>' + x.a + '</answer>' }); }
+    // 回 { a, topic, note, kind }；筆記那行沒寫好（主題、記號不在清單裡）就只留回答
+    async function _interviewCall(a, q, hint) {
+        const msgs = [{ role: 'system', content: _interviewSys(a, hint) }];
+        for (const x of (a.interview || [])) { msgs.push({ role: 'user', content: x.q }); msgs.push({ role: 'assistant', content: '<answer>' + x.a + '</answer>' + (x.note && x.topic ? '\n<note topic="' + x.topic + '" kind="' + (x.kind || 'ask') + '">' + x.note + '</note>' : '') }); }
         msgs.push({ role: 'user', content: q });
         const raw = await _chat(msgs, '書咖面試');
         if (!raw) return null;
+        return _parseIv(raw);
+    }
+    function _parseIv(raw) {
+        raw = String(raw || '');
         const m = raw.match(/<answer>([\s\S]*?)<\/answer>/);
-        const text = (m ? m[1] : raw).replace(/<[^>]+>/g, '').trim().slice(0, 200);
-        return text || null;
+        const body = m ? m[1] : raw.replace(/<note\b[\s\S]*?<\/note>/gi, '');
+        const text = body.replace(/<[^>]+>/g, '').trim().slice(0, 200);
+        if (!text) return null;
+        const out = { a: text, topic: '', note: '', kind: '' };
+        const n = raw.match(/<note\b([^>]*)>([\s\S]*?)<\/note>/i);
+        if (n) {
+            const topic = (n[1].match(/topic\s*=\s*["“]?([^"”\s>]+)/) || [])[1] || '';
+            const kind = (n[1].match(/kind\s*=\s*["“]?([a-z]+)/i) || [])[1] || '';
+            const note = n[2].replace(/<[^>]+>/g, '').trim().slice(0, 30);
+            if (TOPICS.includes(topic)) out.topic = topic;
+            if (note && out.topic) { out.note = note; out.kind = NOTE_KINDS.includes(kind.toLowerCase()) ? kind.toLowerCase() : 'ask'; }
+        }
+        return out;
     }
 
     // ── 🖼 員工頁（櫃台窗第七頁）：上面兩班、中間徵人、下面員工日記；面試和打電話在同一個窗裡切換／蓋上來 ──
@@ -928,13 +1155,19 @@
     const ASSET_REF = '4fcd96437e54c72dca64ca1cf86ff38428f044b9';
     const LOOK_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@' + ASSET_REF + '/cafe_guests_v1/';
     const UNI_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@' + ASSET_REF + '/cafe_staff_v1/';
-    // 建議問題（她不知道怎麼當 HR：旁邊一直有三句可以直接點）
-    const ASK_POOL = [
-        '為什麼想來書咖工作？', '之前的工作做了多久？為什麼離開？', '早上開店前，你覺得要先做哪些事？',
-        '如果某杯賣完了，客人很失望，你會怎麼辦？', '如果今天備太多料，打烊時剩一堆，你會怎麼想？', '上一份工作的店長會怎麼形容你？',
-        '排班的時候，你哪幾天比較不方便？', '算錢、點貨這種事，你拿手嗎？', '客人很多的時候，你通常怎麼應付？',
-        '你覺得自己最大的缺點是什麼？', '客人猶豫不知道點什麼，你會怎麼推薦？', '說說你做過最忙的一天。',
+    // 面試筆記的五個主題，跟看不到的五個本事一一對上（備料＝看帳、出餐＝手腳、出勤＝勤快、待客＝嘴甜、經歷＝誠實）
+    const TOPICS = ['備料', '出餐', '出勤', '待客', '經歷'];
+    // 建議問題：每個主題一題＋一題追問（序號 2i、2i+1，局外小樣「瀅瀅開店_面試筆記」那十題）；也可以自己打字問
+    const IV_QS = [
+        '開店前，你怎麼決定備多少料？', '剩半瓶和四分之一瓶牛奶，你怎麼記、誰叫貨？',
+        '同時來了五張單，你先做什麼？', '客人突然改甜度，怎麼避免送錯？',
+        '早上八點半開店，能固定到嗎？', '第一班車沒趕上，你怎麼辦？',
+        '招牌賣完了，你會怎麼跟客人說？', '客人不想換別的，怎麼辦？',
+        '上一份工作，哪些事是你親自負責的？', '有帶過新人嗎？排班和對帳誰做？',
     ];
+    // 筆記那行前面的記號：勾＝具體說法、問號＝待追問、驚嘆號＝值得核對
+    const KIND_IC = { good: 'fa-check', risk: 'fa-exclamation', ask: 'fa-question', unknown: 'fa-minus' };
+    const NOTE_KINDS = ['good', 'risk', 'ask'];
     const KIND_ICON = { prep: 'fa-basket-shopping', restock: 'fa-rotate', absent: 'fa-bed', late: 'fa-clock', nopay: 'fa-coins', quit: 'fa-door-open', fire: 'fa-door-open', gone: 'fa-person-walking-arrow-right', declined: 'fa-phone-slash', hire: 'fa-handshake', shift: 'fa-mug-hot', boss: 'fa-user-tie', mgr: 'fa-clipboard-user', rest: 'fa-umbrella-beach', mood: 'fa-face-frown', fridge: 'fa-snowflake', shop: 'fa-broom', pest: 'fa-bug', insp: 'fa-clipboard-check' };
     const _esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     function _hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h; }
@@ -945,12 +1178,7 @@
         const looks = LOOKS.f.concat(LOOKS.m).map(l => '.och-pic.och-look-' + l + '{background-image:url("' + LOOK_BASE + l + '.webp");background-size:300% auto;background-position:0 0;}').join('');
         st.textContent =
             '.och-wrap{display:flex;flex-direction:column;gap:2px;}.och-sec{margin-top:12px;}' +
-            '.och-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}' +
-            '.och-slot{position:relative;display:flex;flex-direction:column;gap:6px;padding:9px 10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.72);min-width:0;}' +
-            '.och-slot.empty{border-style:dashed;background:rgba(255,253,248,.35);}' +
-            '.och-slot-label{color:#8a6a4a;font-size:10px;font-weight:800;letter-spacing:.04em;}' +
             '.och-slot-main{display:flex;gap:8px;align-items:flex-start;min-width:0;}' +
-            '.och-empty-slot{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 0;color:#a58b70;font-size:11px;}.och-empty-slot i{font-size:20px;color:#c9ab84;}' +
             '.och-pic{display:block;flex:none;width:54px;height:80px;border-radius:10px;background-color:rgba(186,134,79,.12);background-repeat:no-repeat;}' +
             '.och-pic.och-sm{width:44px;height:64px;}' +
             '.och-pic.och-uni-f{background-image:url("' + UNI_BASE + 'female.webp");background-size:contain;background-position:center bottom;}' +
@@ -961,30 +1189,9 @@
             '.och-wage{color:#9d6638;font-size:11px;font-weight:700;}' +
             '.och-status{align-self:flex-start;padding:1px 7px;border-radius:8px;font-size:10px;font-weight:700;background:#efe3d2;color:#7d5f42;}.och-status.on{background:rgba(78,139,87,.15);color:#3c6b44;}.och-status.bad{background:rgba(182,80,80,.13);color:#a14444;}.och-status.off{background:rgba(120,110,100,.12);color:#7a7068;}' +
             '.och-fire{align-self:flex-end;background:none;border:none;color:#a58b70;font-size:10px;cursor:pointer;padding:2px 4px;border-radius:6px;}.och-fire:hover{color:#a14444;background:rgba(182,80,80,.08);}' +
-            '.och-ad{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed #c9a476;border-radius:11px;background:rgba(255,248,236,.85);color:#6d4425;font-size:12px;font-weight:700;}' +
-            '.och-ap{display:flex;gap:10px;margin-top:8px;padding:10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.72);}' +
-            '.och-ap-main{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1;}' +
-            '.och-ap-top{display:flex;align-items:baseline;gap:8px;}.och-ap-top .och-wage{margin-left:auto;}' +
-            '.och-resume{margin:0;color:#6a5440;font-size:11.5px;line-height:1.6;}' +
-            '.och-ap-ops{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px;}' +
-            '.och-left{color:#a18465;font-size:10px;margin-right:auto;}' +
             '.och-btn{background:rgba(122,79,45,.08);border:1px solid #c9a476;color:#6d4425;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:11px;font-weight:700;}.och-btn.och-main{background:#7a4f2d;border-color:#6d4425;color:#fff8ed;}.och-btn:disabled{opacity:.45;cursor:default;}' +
             '.och-log{display:flex;gap:7px;align-items:baseline;padding:6px 2px;border-bottom:1px dashed rgba(160,120,80,.2);color:#6a5440;font-size:11.5px;line-height:1.5;}.och-log i{color:#b08a62;width:14px;text-align:center;flex:none;}.och-log.bad i{color:#b65050;}' +
             '.och-log-time{color:#a58b70;font-size:10px;white-space:nowrap;flex:none;}.och-log-none{color:#a58b70;font-size:11px;padding:8px 2px;}' +
-            /* 面試 */
-            '.och-iv{display:flex;flex-direction:column;gap:8px;min-height:100%;}' +
-            '.och-back{align-self:flex-start;background:none;border:none;color:#7a5a3c;cursor:pointer;font-size:12px;font-weight:700;padding:3px 4px;border-radius:7px;}.och-back:hover{background:rgba(122,79,45,.08);}' +
-            '.och-iv-head{display:flex;gap:10px;padding:10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.72);}' +
-            '.och-chat{display:flex;flex-direction:column;gap:7px;flex:1;padding:4px 0;}' +
-            '.och-q,.och-a{max-width:84%;padding:7px 10px;border-radius:12px;font-size:12px;line-height:1.6;}' +
-            '.och-q{align-self:flex-end;background:#7a4f2d;color:#fff8ed;border-bottom-right-radius:4px;}' +
-            '.och-a{align-self:flex-start;background:rgba(255,253,248,.92);border:1px solid #dcc9aa;color:#4a3828;border-bottom-left-radius:4px;}.och-a.och-think{color:#a58b70;}' +
-            '.och-chat-none{color:#a58b70;font-size:11px;text-align:center;padding:10px 0;}' +
-            '.och-ask{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px dashed rgba(160,120,80,.25);}' +
-            '.och-sugs{display:flex;flex-direction:column;gap:4px;}.och-sug{text-align:left;background:rgba(255,255,255,.6);border:1px solid #d8c3a1;color:#5a4634;border-radius:9px;padding:6px 9px;cursor:pointer;font-size:11.5px;}.och-sug:hover{background:#f6ead8;}.och-sug:disabled{opacity:.45;cursor:default;}' +
-            '.och-input-row{display:flex;gap:6px;}.och-input{flex:1;min-width:0;box-sizing:border-box;background:rgba(255,255,255,.8);border:1px solid #d3bf9f;border-radius:9px;color:#4a3a2a;padding:7px 9px;font-size:12px;}' +
-            '.och-ask-foot{display:flex;align-items:center;gap:6px;}' +
-            '.och-done{padding:9px 10px;border-radius:10px;background:rgba(186,134,79,.1);color:#7a5a3c;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
             /* 打電話 */
             '.och-call{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:rgba(60,40,25,.32);}' +
             '.och-call-card{width:min(290px,86%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 14px;background:#fffaf2;border:1px solid #d8c3a1;border-radius:14px;box-shadow:0 12px 30px rgba(69,46,27,.3);text-align:center;color:#4a3828;}' +
@@ -1000,7 +1207,6 @@
             '.och-mems{display:flex;flex-wrap:wrap;gap:3px;}.och-mem{padding:1px 6px;border-radius:9px;background:rgba(122,79,45,.08);color:#8a6a4a;font-size:10px;}' +
             '.och-boss{display:flex;flex-wrap:wrap;gap:4px;padding-top:6px;border-top:1px dashed rgba(160,120,80,.25);}' +
             '.och-boss button{flex:1 1 auto;min-width:0;background:rgba(122,79,45,.06);border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 6px;cursor:pointer;font-size:10.5px;font-weight:700;white-space:nowrap;}.och-boss button:hover{background:#f6ead8;}.och-boss button:disabled{opacity:.4;cursor:default;}' +
-            '.och-train{border-top:0;padding-top:0;align-items:center;}.och-train-lab{font-size:10.5px;color:#8a6a4a;font-weight:800;white-space:nowrap;margin-right:2px;}' +
             '.och-plan{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.72);}' +
             '.och-plan-h{font-size:10.5px;font-weight:800;color:#8a6a4a;letter-spacing:.04em;margin-top:2px;}' +
             '.och-plan-row{display:flex;align-items:center;gap:8px;min-width:0;}.och-plan-row>i{width:18px;text-align:center;color:#a9744a;}.och-plan-row.on>i{color:#4e8155;}' +
@@ -1009,7 +1215,7 @@
             '.och-shop{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;border-radius:10px;background:rgba(186,134,79,.08);color:#6d4425;font-size:11.5px;margin-bottom:8px;}.och-shop b{font-weight:800;}' +
             '.och-hyg{align-items:center;}.och-red{color:#a14444;font-weight:700;}.och-clean{margin-left:auto;background:#fff;border:1px solid #d8c3a1;color:#6d4425;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:800;white-space:nowrap;}.och-clean:hover{background:#f6ead8;}.och-clean:disabled{opacity:.45;cursor:default;}' +
             '.och-pic.has-ember{background-image:none!important;display:grid;place-items:end center;overflow:hidden;}.och-pic.has-ember>svg{display:block;width:100%;height:100%;}' +
-            '@media (max-width:420px){.och-slot-main{flex-direction:column;}.och-pic{width:46px;height:68px;}}';
+            '';
         doc.head.appendChild(st);
     }
     function _registerHelp() {
@@ -1017,10 +1223,12 @@
         if (!A || !A.registerHelp || _registerHelp.done) return;
         _registerHelp.done = true;
         A.registerHelp({ cafe_crew: { title: '員工', body:
+            '新開的店要先成交一筆、書咖帳戶存到 ' + HIRE_UNLOCK.coins + ' 元，才能開始徵人；開放之後就一直開著。\n' +
             '貼一張徵人啟事要花 ' + AD_COST + '，' + AD_HOURS + ' 小時後會來 ' + APPLY_N + ' 位應徵者，每位都會交一份履歷。\n' +
-            '可以約面試：直接點旁邊的建議問題，或自己打字，最多問 ' + ASK_MAX + ' 句。每問一句會用到一次額度（對應設置裡「書咖應聘」那一列）；履歷則是一批一起產生，只算一次。\n' +
+            '可以約面試：直接點建議問題，或自己打字，最多問 ' + ASK_MAX + ' 句。每問一句會用到一次額度（對應設置裡「書咖應聘」那一列）；履歷則是一批一起產生，只算一次。每句回答會順便在筆記本記一行（備料、出餐、出勤、待客、經歷），可以星號標記、寫自己的評語、攤開幾個人比較。\n' +
             '每個人都有一些當下看不到的本事：備料準不準、手腳快不快、會不會請假（第一班一定準時到）、會不會推銷、說話老不老實。履歷和面試只是他自己說的，要真正上班之後才看得出來。\n' +
-            '想錄取就按「打電話錄取」，並選擇早班或晚班。面試結束後一天內打去，對方一定會來；拖太久，好的人可能已經去別家了。若一直不打，' + KEEP_DAYS + ' 天後他會自己去找別的工作。\n' +
+            '想錄取就按「打電話錄取」，並選擇早班或晚班（早晚班都有人時可以再請一位機動）。面試結束後一天內打去，對方一定會來；拖太久，好的人可能已經去別家了。若一直不打，' + KEEP_DAYS + ' 天後他會自己去找別的工作。面試筆記會跟著錄取的人，之後在班表點他可以回看。\n' +
+            '排班：班表一次看一週，點日子、點班次可以排放假或上課。排班方針決定缺班時怎麼補：均衡排班＝機動代班、兩班都缺時小機顧另一班；省錢優先＝機動不來、缺班交給小機；服務優先＝週五到週日晚班機動一起顧；培養新人＝週一三五早班機動跟著學備料。小機補位要先在下面「店員」挑一位值班，沒挑就是沒人顧。機動照上班的班數領薪水。\n' +
             '早班 08:30 上班，會先看前幾天賣得怎樣，再把當天的材料備好；晚班 15:30 上班，會先看還剩多少再補。哪一杯在他班上賣完了，過一陣子他就會再補一些。備料一天最多只用掉帳戶裡的一半。\n' +
             '薪水會在他上班時從書咖帳戶支付。若那天付不出薪水，他就不會來；連續 ' + 3 + ' 天沒領到，他就會辭職。\n' +
             '你自己在菜單頁備好的材料，一樣要等到下一次 9 點開店才會上架。\n\n' +
@@ -1086,55 +1294,83 @@
         });
     }
     function _cardsHtml(x) { return '<span class="och-cards">' + (x.cards.pers || []).map(p => '<i class="och-card">' + _esc(p) + '</i>').join('') + '<i class="och-card och-exp">' + _esc(x.cards.exp) + '</i></span>'; }
+    // 這位今天在哪（班表的人那頁用）：本人那班、機動代班／支援、放假、上課
     function _statusOf(s2, slot, m, b) {
         const now = Date.now(), today = b.dayNum(now), min = b.minOf(now);
         if (m.startDay > today) return { cls: '', text: '明天開始' };
-        const d = (s2.duty || {})[today + ':' + slot];
-        if (d && d.off === 'absent') return { cls: 'off', text: '今天請假' };
-        if (d && d.off === 'nopay') return { cls: 'bad', text: '沒領到薪水，今天沒來' };
-        if (d && min >= d.from && min < d.to) return { cls: 'on', text: '上班中' };
+        const off = _offKind(s2, slot, today) || (m.offDay === today ? 'rest' : '');
+        if (off) return { cls: 'off', text: off === 'class' ? '今天去上課' : '今天放假' };
+        const duty = s2.duty || {};
+        for (const k of ['am', 'pm']) for (const key of [today + ':' + k, today + ':' + k + '+']) {
+            const d = duty[key];
+            if (!d || d.sid !== m.sid) continue;
+            const what = slot === 'fl' ? (key.endsWith('+') ? '支援' : '代') + SHIFT[k].label : '';
+            if (d.off === 'absent') return { cls: 'off', text: '今天請假' };
+            if (d.off === 'nopay') return { cls: 'bad', text: '沒領到薪水，今天沒來' };
+            if (d.off) continue;
+            if (min >= d.from && min < d.to) return { cls: 'on', text: what ? what + '・上班中' : '上班中' };
+            if (min < d.from) return { cls: 'bad', text: '遲到，' + _hm(d.from) + ' 才到' };
+            if (min >= d.to) return { cls: 'off', text: what ? '今天' + what + '・下班了' : '下班了' };
+        }
+        if (slot === 'fl') {
+            const p = dayPlan(s2.slots, s2.plan, today, false);
+            return p.fl ? { cls: '', text: '今天' + (p[p.fl].extra ? '支援' : '代') + SHIFT[p.fl].label + ' ' + _hm(SHIFT[p.fl].start) } : { cls: 'off', text: '今天沒排班' };
+        }
         if (min >= SHIFT[slot].end) return { cls: 'off', text: '下班了' };
-        if (d && min < d.from) return { cls: 'bad', text: '遲到，' + _hm(d.from) + ' 才到' };
         return { cls: '', text: _hm(SHIFT[slot].start) + ' 上班' };
     }
-    function _slotHtml(s2, slot, b) {
-        const m = s2.slots[slot], lab = SHIFT[slot].label + ' ' + _hm(SHIFT[slot].start) + '–' + _hm(SHIFT[slot].end);
-        if (!m) return '<div class="och-slot empty"><span class="och-slot-label">' + lab + '</span><div class="och-empty-slot"><i class="fa-solid fa-user-plus"></i>這班還沒人</div></div>';
+    const _tierPay = (m) => { const NB = _brain(); if (!NB) return m.wage; const c = NB.normCard(m.brain, m.stats, _hash(String(m.sid))); return Math.round(m.wage * ((NB.TIERS[c.tier] || NB.TIERS.mid).pay)); };
+    const _slotTime = (slot) => SHIFT[slot] ? _hm(SHIFT[slot].start) + ' – ' + _hm(SHIFT[slot].end) : '照排班代班、支援';
+    // 班表裡點一位店員：狀態、老闆按鈕、上課、回看面試、辭退（以前「班表」那兩張卡的內容，搬到第二層）
+    function _personHtml(s2, slot, b) {
+        const m = s2.slots[slot];
+        if (!m) return '';
         const st = _statusOf(s2, slot, m, b);
         const NB = _brain();
         const c = NB ? NB.normCard(m.brain, m.stats, _hash(String(m.sid))) : null;
         const v = c ? NB.view(c) : null;
-        const tierPay = c ? Math.round(m.wage * ((NB.TIERS[c.tier] || NB.TIERS.mid).pay)) : m.wage;
-        const bar = (lab2, n) => '<span class="och-bar">' + lab2 + '<span class="och-bar-track"><span class="och-bar-fill' + (n < 30 ? ' lo' : n >= 70 ? ' hi' : '') + '" style="width:' + n + '%"></span></span><span class="och-bar-num">' + n + '</span></span>';
-        const today = b ? b.dayNum(Date.now()) : 0, bl = m.bossLog || {};
-        const bossBtn = (act, icon, label) => '<button data-boss="' + act + '" data-slot="' + slot + '"' + (bl[act] === today ? ' disabled' : '') + '><i class="fa-solid ' + icon + '"></i> ' + label + '</button>';
+        const bar = (lab2, n) => '<span class="och-bar">' + lab2 + '<span class="och-bar-track"><span class="och-bar-fill och-w' + _clamp(Math.round(n / 10), 0, 10) + (n < 30 ? ' lo' : n >= 70 ? ' hi' : '') + '"></span></span><span class="och-bar-num">' + n + '</span></span>';
+        const today = b.dayNum(Date.now()), bl = m.bossLog || {};
+        const bossBtn = (act, icon, label) => '<button type="button" data-boss="' + act + '" data-slot="' + slot + '"' + (bl[act] === today ? ' disabled' : '') + '><i class="fa-solid ' + icon + '"></i> ' + label + '</button>';
         const persChip = v && !(m.cards.pers || []).includes(v.pers) ? '<i class="och-card">' + _esc(v.pers) + '</i>' : '';
-        return '<div class="och-slot"><span class="och-slot-label">' + lab + '</span><div class="och-slot-main">' + _picHtml(m, true, 'och-sm') +
-            '<div class="och-info"><b class="och-name">' + _esc(m.name) + '</b>' + (persChip ? '<span class="och-cards">' + persChip + '</span>' : '') + _cardsHtml(m) +
-            '<span class="och-wage">日薪 ' + tierPay + (v ? '（薪水' + v.tier + '）' : '') + '</span>' +
-            '<span class="och-status ' + st.cls + '">' + st.text + '</span>' + (m.unpaid ? '<span class="och-status bad">欠薪 ' + m.unpaid + ' 天</span>' : '') +
-            (v && v.quitWarn ? '<span class="och-status bad">說不想做了</span>' : '') + (m.offDay != null && m.offDay >= today ? '<span class="och-status off">' + (m.offDay === today ? '今天' : '明天') + '放假</span>' : '') + '</div></div>' +
+        return '<div class="och-person"><div class="och-slot-main">' + _picHtml(m, true, 'och-sm') +
+            '<div class="och-info"><b class="och-name">' + _esc(m.name) + '　' + SLOT_LABEL[slot] + '</b>' + (persChip ? '<span class="och-cards">' + persChip + '</span>' : '') + _cardsHtml(m) +
+            '<span class="och-wage">' + _slotTime(slot) + '・日薪 ' + _tierPay(m) + (v ? '（薪水' + v.tier + '）' : '') + '</span>' +
+            '<span class="och-chips"><span class="och-status ' + st.cls + '">' + st.text + '</span>' + (m.unpaid ? '<span class="och-status bad">欠薪 ' + m.unpaid + ' 天</span>' : '') +
+            (v && v.quitWarn ? '<span class="och-status bad">說不想做了</span>' : '') + '</span></div></div>' +
             (v ? '<div class="och-bars">' + bar('體力', v.sta) + bar('心情', v.mood) + bar('好感', v.fav) + '</div>' +
                 (v.mem.length ? '<span class="och-mems">' + v.mem.map(x => '<i class="och-mem">記得：' + _esc(x.name) + '（' + x.left + ' 天）</i>').join('') + '</span>' : '') +
                 '<div class="och-boss">' + bossBtn('praise', 'fa-thumbs-up', '誇獎') + bossBtn('treat', 'fa-cookie-bite', '請吃') + bossBtn('raise', 'fa-arrow-up', '加薪') +
-                bossBtn('cut', 'fa-arrow-down', '扣薪') + bossBtn('scold', 'fa-bullhorn', '責備') + bossBtn('rest', 'fa-umbrella-beach', '放假') + '</div>' +
-                '<div class="och-boss och-train"><span class="och-train-lab"><i class="fa-solid fa-graduation-cap"></i> 上課</span>' + Object.keys(TRAIN).map(k => {
-                    const n = (m.train && m.train[k]) || 0;
-                    return '<button data-train="' + k + '" data-slot="' + slot + '"' + (n >= TRAIN_COST.length ? ' disabled' : '') + '>' + TRAIN[k].name + (n >= TRAIN_COST.length ? '（上滿了）' : '（' + TRAIN_COST[n] + '）') + '</button>';
-                }).join('') + '</div>' : '') +
-            '<button class="och-fire" data-slot="' + slot + '"><i class="fa-solid fa-door-open"></i> 辭退</button></div>';
+                bossBtn('cut', 'fa-arrow-down', '扣薪') + bossBtn('scold', 'fa-bullhorn', '責備') + '</div>' : '') +
+            '<div class="och-person-ops">' + (m.iv ? '<button type="button" class="och-btn" data-pp="review"><i class="fa-solid fa-book-open"></i> 回看面試</button>' : '') +
+            '<button type="button" class="och-fire" data-slot="' + slot + '"><i class="fa-solid fa-door-open"></i> 辭退</button></div></div>';
+    }
+    // 人那頁的按鈕（誇獎…辭退）：做完叫 done() 重畫
+    function _bindPerson(root, slot, done) {
+        const A = win.AUI || window.AUI, b = _B();
+        root.querySelectorAll('[data-boss]').forEach(btn => btn.addEventListener('click', async () => {
+            const act = btn.dataset.boss, s2 = await get(), m = s2.slots[slot];
+            if (!m) return;
+            if (act === 'cut' || act === 'scold') {
+                const ok = A && A.confirm ? await A.confirm((act === 'cut' ? '要扣' + m.name + '的薪水嗎？他的好感會掉很多，可能會想走。' : '要罵' + m.name + '一頓嗎？心情和好感會掉。'), { title: act === 'cut' ? '扣薪' : '責備' }) : true;
+                if (!ok) return;
+            }
+            btn.disabled = true;
+            const r = await bossAct(slot, act);
+            if (A && A.toast) A.toast(r && r.ok ? m.name + r.line : ((r && r.why) || '沒按成'));
+            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
+            done();
+        }));
+        root.querySelector('.och-fire')?.addEventListener('click', async () => {
+            const s2 = await get(), m = s2.slots[slot];
+            if (!m) return;
+            const ok = A && A.confirm ? await A.confirm('辭退' + m.name + '？' + SLOT_LABEL[slot] + '會空出來。', { title: '辭退', okText: '辭退' }) : true;
+            if (!ok) return;
+            await fire(slot);
+            done(true);
+        });
     }
     function _daysLeft(t) { return Math.max(1, Math.ceil((t - Date.now()) / DAY_MS)); }
-    function _apHtml(a) {
-        const asked = (a.interview || []).length;
-        const ops = a.state === 'waiting'
-            ? '<span class="och-left">等通知・還剩 ' + _daysLeft(a.expireAt) + ' 天</span><button class="och-btn" data-act="iv">看面試</button>'
-            : '<span class="och-left">還剩 ' + _daysLeft(a.expireAt) + ' 天</span><button class="och-btn" data-act="iv">' + (asked ? '繼續面試' : '約面試') + '</button>';
-        return '<div class="och-ap" data-id="' + _esc(a.id) + '">' + _picHtml(a, false) + '<div class="och-ap-main">' +
-            '<div class="och-ap-top"><b class="och-name">' + _esc(a.name) + '</b><span class="och-wage">要日薪 ' + a.wage + '</span></div>' + _cardsHtml(a) +
-            '<p class="och-resume">' + _esc(a.resume || '（履歷還在路上）') + '</p>' +
-            '<div class="och-ap-ops">' + ops + '<button class="och-btn och-main" data-act="call"><i class="fa-solid fa-phone"></i> 打電話錄取</button></div></div></div>';
-    }
     function _logHtml(x, b) {
         const d = new Date((x.day * DAY_MS) + new Date().getTimezoneOffset() * 60000);
         const md = (d.getMonth() + 1) + '/' + d.getDate();
@@ -1142,64 +1378,190 @@
         return '<div class="och-log' + (bad ? ' bad' : '') + '"><span class="och-log-time">' + md + ' ' + _hm(x.t || 0) + '</span><i class="fa-solid ' + (KIND_ICON[x.kind] || 'fa-circle') + '"></i>' +
             '<span><b>' + _esc(x.name) + '</b> ' + _esc(x.text) + '</span></div>';
     }
-    let _openIv = null;   // 正在看哪位的面試（重畫時接著顯示，不跳回列表）
+
+    // ── 📒 徵人頁＝第二章（解鎖、貼啟事、等履歷）＋面試筆記本 ──
+    //   局外小樣「瀅瀅開店_第二章徵人」「瀅瀅開店_面試筆記」（交件資料夾）的台詞、步驟、版面照搬；
+    //   正式版保留原本的 AI 自由問答（每問一通 cafe_hire、最多 ASK_MAX 句）和錄取期限（面完一天內一定來、KEEP_DAYS 天過期）。
+    //   筆記只寫玩家看過的履歷和回答：同一通面試回覆順便帶回一行摘要（<note>），沒帶到就只留原話，不另外叫模型。
+    let _nb = null;   // 筆記本開著哪一頁：{ scr, id（應徵者）, slot（錄取的那位）, focus（問答序號）, pick（打電話選的班）, pend（等回答的那句）, from（'team'＝從班表打開） }
     let _renderSeq = 0;   // 每次重畫一個號碼：等存檔／等模型回來時她可能已經切頁、開了面試、或又重畫了一次，舊的那次就別寫畫面
+    let _listY = 0;       // 名單那格捲到哪
     function _crewTabOn(body) { const w = body.closest && body.closest('.oc-win'); const on = w && w.querySelector('.oc-tab.on'); return !on || on.dataset.tab === 'crew'; }
-    // part：書咖「人手」頁的三段（os_cafe.js 的 _crewSub）——'team' 班表、'hire' 徵人、'log' 店況（衛生、經營、員工日記）；
-    //   沒給＝整頁（舊的畫法）。記在 body.dataset.crewPart，之後這支自己重畫（錄取完、面試回來）照同一段畫
+    const _zhCoins = (n) => (n % 100 === 0 && n / 100 >= 1 && n / 100 <= 9 ? ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九'][n / 100] + '百元' : n + ' 元');
+    const ZH_N = ['零', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+    // 13:00 → 下午一點（瀅瀅講時間的說法）
+    function _zhTime(min) {
+        const h = Math.floor(min / 60) % 24, mi = min % 60;
+        const per = h < 5 ? '凌晨' : h < 12 ? '上午' : h === 12 ? '中午' : h < 18 ? '下午' : '晚上';
+        return per + ZH_N[h % 12 || 12] + '點' + (mi === 30 ? '半' : mi ? ' ' + mi + ' 分' : '');
+    }
+    const _him = (x) => x && x.gender === 'f' ? '她' : '他';
+    const _kindIcon = (k) => KIND_IC[k] || KIND_IC.unknown;
+    function _mark(kind, text) { return '<span class="och-mark ' + (kind || 'unknown') + '"><i class="fa-solid ' + _kindIcon(kind) + '"></i>' + _esc(text) + '</span>'; }
+    function _dayLine(fund, b) { const now = Date.now(), day = b.dayNum(now); return '第 ' + Math.max(1, day - ((fund && fund.openDay) != null ? fund.openDay : day) + 1) + ' 天 · ' + _hm(b.minOf(now)); }
+    function _phead(title, icon, right) { return '<div class="och-phead"><b><i class="fa-solid ' + icon + '"></i> ' + title + '</b><small>' + _esc(right) + '</small></div>'; }
+    function _people(looks) { return '<div class="och-people">' + looks.map(l => _picHtml({ look: l }, false, 'och-ppl')).join('') + '</div>'; }
+    function _poster(motto, title, desc, btns, people) {
+        return '<div class="och-poster"><span class="och-motto">' + motto + '</span>' + (people || '') + '<h3>' + title + '</h3><p>' + desc + '</p>' + (btns ? '<div class="och-poster-ops">' + btns + '</div>' : '') + '</div>';
+    }
+    // 窗底的瀅瀅（第二章才在）：表情 0 招呼、1 提醒、2 擔心、3 開心；step 第幾步（共 6 步）
+    function _ying(face, msg, step, label) {
+        return '<div class="och-ying"><span class="och-ying-face och-face' + face + '" role="img" aria-label="瀅瀅"></span>' +
+            '<div class="och-ying-bub"><b class="och-ying-name"><i class="fa-solid fa-star"></i> 瀅瀅</b><p>' + msg + '</p>' +
+            '<span class="och-ying-meter"><span class="och-m' + step + '"></span></span>' +
+            '<div class="och-ying-foot"><small>' + label + '<span class="och-ying-num">' + step + ' / 6</span></small><button type="button" class="och-ying-next" data-hg="fold">先收起 <i class="fa-solid fa-chevron-down"></i></button></div></div></div>';
+    }
+    const _yingResume = () => '<button type="button" class="och-ying-resume" data-hg="resume"><i class="fa-solid fa-comment-dots"></i> 找瀅瀅</button>';
+    // 頂列：返回（左）、標題、右邊一顆（比較）；每一頁同一套
+    function _nbTop(back, title, right) {
+        return '<div class="och-nbtop">' + (back ? '<button type="button" class="och-nbback" data-nb="' + back[0] + '"><i class="fa-solid fa-chevron-left"></i> ' + back[1] + '</button>' : '<span class="och-nbback"></span>') +
+            '<b>' + title + '</b>' + (right || '<span class="och-nbside"></span>') + '</div>';
+    }
+    const _acts = (...btns) => '<div class="och-acts">' + btns.filter(Boolean).join('') + '</div>';
+    const _B2 = (act, html, cls, extra) => '<button type="button" class="' + (cls || '') + '" data-nb="' + act + '"' + (extra || '') + '>' + html + '</button>';
+    // 每個主題最新的那一筆
+    function _clueOf(iv, topic) {
+        let rec = null, idx = -1;
+        (iv || []).forEach((r, i) => { if (r && r.topic === topic) { rec = r; idx = i; } });
+        return rec ? { rec, idx } : null;
+    }
+    function _clueHtml(iv, topic, short, who) {
+        const c = _clueOf(iv, topic);
+        if (!c) return _mark('unknown', short ? '未問' : '還沒問到');
+        return '<button type="button" class="och-evid" data-nb="read" data-i="' + c.idx + '"' + (who ? ' data-id="' + _esc(who) + '"' : '') + '>' +
+            (c.rec.note ? _mark(c.rec.kind, c.rec.note) : _mark('ask', short ? '看原話' : '有問答，看原話')) + '</button>';
+    }
+    function _mastHtml(x, uniform, canPin) {
+        return '<div class="och-mast">' + _picHtml(x, uniform, 'och-wk') + '<div><h3>' + _esc(x.name) + '</h3><small>' + _esc(x.cards.exp) + ' · 日薪 ' + x.wage + ' 元</small></div>' +
+            (canPin ? '<button type="button" class="och-pin' + (x.star ? ' on' : '') + '" data-nb="pin" aria-label="標記候選人"><i class="fa-' + (x.star ? 'solid' : 'regular') + ' fa-star"></i></button>'
+                : (x.star ? '<span class="och-pin on"><i class="fa-solid fa-star"></i></span>' : '')) + '</div>';
+    }
+    function _notesHtml(x, editable) {
+        const iv = x.interview || [];
+        return '<div class="och-noterows">' + TOPICS.map(t => '<div><b>' + t + '</b>' + _clueHtml(iv, t) + '</div>').join('') + '</div>' +
+            (editable ? '<label class="och-memo">我的評語<input autocomplete="off" class="och-memo-in" maxlength="60" placeholder="留一句自己的判斷…" value="' + _esc(x.memo || '') + '"></label>'
+                : (x.memo ? '<div class="och-memo">我的評語<p>' + _esc(x.memo) + '</p></div>' : ''));
+    }
+    function _recHtml(x, r, i, focus) {
+        return '<article class="och-rec' + (focus === i ? ' och-hl' : '') + '" data-rec="' + i + '"><div class="och-qline">' + _esc(r.q) + '</div><p><b>' + _esc(x.name) + '：</b>' + _esc(r.a) + '</p>' +
+            (r.note ? _mark(r.kind, r.note) : r.topic ? _mark('unknown', r.topic + '・沒有摘要') : '') + '</article>';
+    }
+    function _statusIv(a) {
+        const n = (a.interview || []).length;
+        return (a.state === 'waiting' ? '等通知' : n ? '面試中' : '未面試') + ' · ' + _daysLeft(a.expireAt) + ' 天';
+    }
+    function _lastLine(a) {
+        const iv = a.interview || [];
+        for (let i = iv.length - 1; i >= 0; i--) if (iv[i].note) return iv[i].note;
+        return (a.cards.pers || []).join(' · ');
+    }
+    // 瀅瀅的小紙條：履歷寫得最厲害、還沒問過的那位
+    function _tipFor(aps) {
+        const cand = aps.filter(a => a.claim >= 3 && !(a.interview || []).length).sort((x, y) => y.claim - x.claim)[0];
+        if (cand) return '履歷寫「' + _esc(cand.cards.exp) + '」呀……要不要問問，' + _him(cand) + '以前怎麼算每天的備料量？';
+        return ZH_N[Math.min(aps.length, 12)] + '份履歷都到了。點一位看看，<b>看履歷不會直接錄取</b>喔。';
+    }
+    function _sugKs(x) {
+        const iv = x.interview || [], asked = new Set(iv.filter(r => r.k != null).map(r => r.k));
+        const lastK = iv.length ? iv[iv.length - 1].k : null;
+        return TOPICS.map((_, i) => asked.has(2 * i) ? 2 * i + 1 : 2 * i).filter(k => !asked.has(k)).sort((a, b) => Number(b === lastK + 1) - Number(a === lastK + 1));
+    }
+    const _freeSlots = (s2) => ['am', 'pm'].filter(k => !s2.slots[k]).concat(s2.slots.am && s2.slots.pm && !s2.slots.fl ? ['fl'] : []);
+    function _whenOf(slot, b) { const now = Date.now(), today = b.dayNum(now), d = b.minOf(now) < _slotStart(slot) ? today : today + 1; return (d === today ? '今天 ' : '明天 ') + _hm(_slotStart(slot)); }
+    async function _minderName() {
+        const S = win.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
+        try { const st = S && S.get ? await S.get() : null; return st && st.on && st.pick ? (st.pick.name || '小機') : ''; } catch (e) { return ''; }
+    }
+    // 第一班那天的值班日記（日記只留最近 60 筆：第一次看到就記在他的筆記上）
+    function _firstShift(s2, m) {
+        if (m.iv && m.iv.first) return m.iv.first;
+        const mine = (s2.diary || []).filter(x => x && x.sid === m.sid && x.kind !== 'hire' && x.kind !== 'boss' && x.kind !== 'mgr');
+        const worked = mine.filter(x => /^(prep|restock|shift|late|fridge)$/.test(x.kind));   // 真的有來上班的那幾天（放假、請假那天不算）
+        if (!worked.length) return null;
+        const day = Math.min(...worked.map(x => x.day));
+        if (day >= _B().dayNum(Date.now()) && !mine.some(x => x.kind === 'shift')) return null;   // 第一班還沒下班
+        return { day, lines: mine.filter(x => x.day === day).sort((p, q) => (p.t || 0) - (q.t || 0)).map(x => _hm(x.t || 0) + ' ' + x.text) };
+    }
+
     async function renderTab(body, part) {
         const doc = body.ownerDocument || win.document;
         _ensureStyle(doc); _registerHelp();
         part = part || (body.dataset && body.dataset.crewPart) || '';
         if (part && body.dataset) body.dataset.crewPart = part;
-        const has = (p) => !part || part === p;
-        if (_openIv && has('hire')) return _renderInterview(body, _openIv);
+        if (!part) part = 'hire';
         const my = ++_renderSeq;
-        const mine = () => my === _renderSeq && !_openIv && body.isConnected && _crewTabOn(body);
+        const mine = () => my === _renderSeq && body.isConnected && _crewTabOn(body);
+        if (_nb && _nb.scr && ((part === 'hire' && _nb.from !== 'team') || (part === 'team' && _nb.from === 'team'))) return _nbRender(body, my);
         const keepY = body.scrollTop;
         try { await expire(); } catch (e) {}
         let s2 = await get();
-        if (has('hire') && s2.ad && s2.ad.readyAt <= Date.now()) {
-            if (mine()) body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-spinner fa-spin"></i>應徵者來了，正在看履歷…</div>';
-            let came = false;
-            try { came = await arrive(); } catch (e) { console.warn('[CafeHire] 應徵者沒進來', e); }
-            // 等模型這幾秒畫面被別次重畫接手了（先顯示模板履歷）：她還停在員工頁列表就再畫一次，換上模型寫的
-            if (came && !mine() && body.isConnected && !_openIv && _crewTabOn(body)) return renderTab(body, part);
-            s2 = await get();
-        }
-        if (s2.unread && (has('log') || part === 'hire')) { try { await _mut(async (x) => { x.unread = false; return [true, true]; }); } catch (e) {} }
-        if (!mine()) return;
         const b = _B();
         const A = win.AUI || window.AUI;
-        const ad = s2.ad;
-        let adHtml;
-        if (ad) {
-            const mins = Math.max(1, Math.ceil((ad.readyAt - Date.now()) / 60000)), h = Math.floor(mins / 60), mi = mins % 60;
-            adHtml = '<div class="och-ad"><i class="fa-solid fa-hourglass-half"></i>徵人啟事貼出去了，還要 ' + (h ? h + ' 小時 ' : '') + (mi || !h ? mi + ' 分' : '') + '才有人來</div>';
-        } else adHtml = '<button class="oc-action och-post"><i class="fa-solid fa-bullhorn"></i> ' + (s2.applicants.length ? '再貼一張徵人啟事' : '貼徵人啟事') + '（' + AD_COST + '）</button>';
+        if (part === 'hire') {
+            const u = await unlockCheck().catch(() => ({ unlocked: false }));
+            s2 = await get();
+            if (u.unlocked && s2.ad && s2.ad.readyAt <= Date.now()) {
+                if (mine() && !s2.applicants.length) body.innerHTML = '<div class="och-wait">' + _seek() + '應徵者來了，正在看履歷…</div>';
+                let came = false;
+                try { came = await arrive(); } catch (e) { console.warn('[CafeHire] 應徵者沒進來', e); }
+                if (came && !mine() && body.isConnected && !_nb && _crewTabOn(body)) return renderTab(body, part);
+                s2 = await get();
+            }
+            if (s2.unread) { try { await _mut(async (x) => { x.unread = false; return [true, true]; }); } catch (e) {} }
+            if (!mine() || (_nb && _nb.scr)) return;
+            const fund = await ((win.OS_CAFE || window.OS_CAFE)?.getFund?.() || Promise.resolve(null)).catch(() => null);
+            if (!mine()) return;
+            if (!u.unlocked) body.innerHTML = _lockedHtml(u.facts || {});
+            else if (s2.applicants.length) {
+                body.innerHTML = _listHtml(s2, b);
+                // 名單每分鐘會跟著補算重畫一次：捲到哪記住，重畫後放回去
+                const pg = body.querySelector('.och-nbpage');
+                if (pg) { pg.scrollTop = _listY; pg.addEventListener('scroll', () => { _listY = pg.scrollTop; }, { passive: true }); }
+            }
+            else body.innerHTML = _chapterHtml(s2, b, fund);
+            _paintEmber(body);
+            body.scrollTop = keepY;
+            body.onclick = (e) => _onHire(e, body);
+            body.oninput = null;
+            return;
+        }
+        if (s2.unread && part === 'log') { try { await _mut(async (x) => { x.unread = false; return [true, true]; }); } catch (e) {} }
+        if (part === 'team') {
+            const SH = win.OS_CAFE_SHIFT || window.OS_CAFE_SHIFT;
+            if (!mine()) return;
+            if (s2.slots.am || s2.slots.pm || s2.slots.fl) {
+                if (SH && SH.render) return SH.render(body, { s2, b, mine, rerender: () => renderTab(body, part) });
+                body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-calendar-week"></i>班表還沒準備好，等一下再來看。</div>';
+                return;
+            }
+            // 還沒雇人：只有自己和小機（下面那塊「店員」）；解鎖了給一顆去徵人
+            const un = !!(s2.unlock || _legacy(s2));
+            body.innerHTML = un ? '<div class="och-noteam"><i class="fa-solid fa-calendar-week"></i><span>還沒有店員。請到第一位夥伴，這裡會排出一週班表。</span><button type="button" class="och-btn och-main" data-go="hire">去徵人</button></div>' : '';
+            body.querySelector('[data-go="hire"]')?.addEventListener('click', () => { const bb = _B(); bb && bb.openTab && bb.openTab('crew', 'hire'); });
+            return;
+        }
+        // 店況：人氣與服務分、衛生、經營、員工日記
         let shopHtml = '', hygHtml = '';
         try {
             const shop = b && b.get ? await b.get('shop', null) : null;
             if (shop) {
                 const last = (shop.shifts || [])[0];
-                const nobodyNow = !s2.slots.am && !s2.slots.pm;
+                const nobodyNow = !s2.slots.am && !s2.slots.pm && !s2.slots.fl;
                 shopHtml = '<div class="och-shop"><span>書咖人氣 <b>' + (shop.popularity || 0) + '</b></span>' +
                     (shop.qAvg != null ? '<span>最近的服務分 <b>' + Math.round(shop.qAvg) + '</b></span>' : '') +
                     (last ? '<span>上一班 ' + (last.slot === 'am' ? '早班' : '晚班') + '：' + (last.who === 'minder' ? '小機值班' : last.who ? _esc(last.who) + ' 服務分 ' + last.q : '沒人顧') + '，人氣 ' + (last.pop >= 0 ? '+' : '') + last.pop + '</span>' : '') +
-                    (nobodyNow ? '<span style="color:#a14444">現在沒雇人：客人一半會走、人氣每班 −3</span>' : '') + '</div>';
-                // 🧹 店況
+                    (nobodyNow ? '<span class="och-red">現在沒雇人：沒人顧的班客人一半會走、人氣每班 −3</span>' : '') + '</div>';
                 const h = hygNorm(shop.hyg), today = b.dayNum(Date.now());
                 const nC = h.complaints.filter(c => c.day > today - HYG.keep).reduce((a, c) => a + (c.w || 1), 0);
                 const cost = HYG.cleanCost + (h.pest ? HYG.pestCost : 0);
                 const red = (t) => '<span class="och-red">' + t + '</span>';
-                const md = (d) => { const x = new Date(d * DAY_MS + new Date().getTimezoneOffset() * 60000); return (x.getMonth() + 1) + '/' + x.getDate(); };
                 hygHtml = '<div class="och-shop och-hyg"><span>店裡 <b>' + hygLabel(h.dirt) + '</b>（髒度 ' + Math.round(h.dirt) + '）</span>' +
                     (h.pest ? red('<i class="fa-solid fa-bug"></i> 有' + PEST[h.pest]) : '') +
                     (h.stale.length ? red('冰箱有 ' + new Set(h.stale.map(x => x.id)).size + ' 樣過期的料還沒倒') : '') +
                     (nC ? (nC >= HYG.complainN ? red('這週客訴 ' + nC + ' 件') : '<span>這週客訴 <b>' + nC + '</b> 件</span>') : '') +
                     (h.closed === today ? red('今天停業整頓') : '') +
                     (h.insp && h.insp.told ? red('衛生局這一兩天會來') : '') +
-                    (h.last ? '<span>上次衛生檢查 ' + md(h.last.day) + '：<b>' + INSP_RES[h.last.res] + '</b>' + (h.last.fine ? '（罰 ' + h.last.fine + '）' : '') + '</span>' : '') +
+                    (h.last ? '<span>上次衛生檢查 ' + _md(h.last.day) + '：<b>' + INSP_RES[h.last.res] + '</b>' + (h.last.fine ? '（罰 ' + h.last.fine + '）' : '') + '</span>' : '') +
                     ((h.dirt >= 30 || h.pest || h.stale.length) ? '<button class="och-clean"><i class="fa-solid fa-broom"></i> 叫清潔公司（' + cost + '）</button>' : '') + '</div>';
             }
         } catch (e) {}
@@ -1209,7 +1571,6 @@
             const C = win.OS_CAFE || window.OS_CAFE;
             const P = C && C.shopPlan ? await C.shopPlan() : null;
             if (P) {
-                const md = (d) => { const x = new Date(d * DAY_MS + new Date().getTimezoneOffset() * 60000); return (x.getMonth() + 1) + '/' + x.getDate(); };
                 const gear = Object.keys(P.GEAR).map(k => {
                     const g = P.GEAR[k], lv = P.gear[k] || 0, top = lv >= g.price.length;
                     return '<div class="och-plan-row"><i class="fa-solid ' + g.icon + '"></i><span class="och-plan-main"><b>' + g.name + '</b><small>' + (lv ? '第 ' + lv + ' 級：' + _esc(g.lv[lv - 1]) : '還沒買') + (top ? '' : '・下一級：' + _esc(g.lv[lv])) + '</small></span>' +
@@ -1217,38 +1578,20 @@
                 }).join('');
                 const ev = P.event ? P.EVENTS[P.event] : null;
                 const evHtml = ev
-                    ? '<div class="och-plan-row on"><i class="fa-solid ' + ev.icon + '"></i><span class="och-plan-main"><b>這週：' + ev.name + '</b><small>' + _esc(ev.desc) + '・到 ' + md(P.weekEnd) + '（週日）</small></span></div>'
+                    ? '<div class="och-plan-row on"><i class="fa-solid ' + ev.icon + '"></i><span class="och-plan-main"><b>這週：' + ev.name + '</b><small>' + _esc(ev.desc) + '・到 ' + _md(P.weekEnd) + '（週日）</small></span></div>'
                     : Object.keys(P.EVENTS).map(k => { const e = P.EVENTS[k]; return '<div class="och-plan-row"><i class="fa-solid ' + e.icon + '"></i><span class="och-plan-main"><b>' + e.name + '</b><small>' + _esc(e.desc) + '</small></span><button class="och-plan-btn" data-event="' + k + '">辦（' + e.price + '）</button></div>'; }).join('');
                 const on = P.cleanUntil >= P.today;
-                const cleanHtml = '<div class="och-plan-row' + (on ? ' on' : '') + '"><i class="fa-solid fa-spray-can-sparkles"></i><span class="och-plan-main"><b>清潔合約</b><small>' + (on ? '簽到 ' + md(P.cleanUntil) + '，每天打烊有人來掃、清冰箱' : '沒簽：簽了一週每天打烊有人來掃、清冰箱') + '</small></span><button class="och-plan-btn" data-clean-sub="1">' + (on ? '再簽一週' : '簽一週') + '（' + P.CLEAN_SUB.price + '）</button></div>';
+                const cleanHtml = '<div class="och-plan-row' + (on ? ' on' : '') + '"><i class="fa-solid fa-spray-can-sparkles"></i><span class="och-plan-main"><b>清潔合約</b><small>' + (on ? '簽到 ' + _md(P.cleanUntil) + '，每天打烊有人來掃、清冰箱' : '沒簽：簽了一週每天打烊有人來掃、清冰箱') + '</small></span><button class="och-plan-btn" data-clean-sub="1">' + (on ? '再簽一週' : '簽一週') + '（' + P.CLEAN_SUB.price + '）</button></div>';
                 planHtml = '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-store"></i> 經營</span></div>' +
                     '<div class="och-plan"><span class="och-plan-h">設備</span>' + gear + '<span class="och-plan-h">這週的店內活動</span>' + evHtml + '<span class="och-plan-h">打掃</span>' + cleanHtml + '</div>';
             }
         } catch (e) { console.warn('[CafeHire] 經營那塊沒畫成', e); }
         if (!mine()) return;
-        const teamHtml = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-id-card"></i> 班表</span>' + (A && A.helpBtn ? A.helpBtn('cafe_crew') : '') + '</div>' + shopHtml +
-            '<div class="och-slots">' + _slotHtml(s2, 'am', b) + _slotHtml(s2, 'pm', b) + '</div>';
-        const hireHtml = '<div class="oc-section-head' + (part ? '' : ' och-sec') + '"><span class="oc-section-title"><i class="fa-solid fa-bullhorn"></i> 徵人</span><span class="oc-section-note">' + (s2.applicants.length ? s2.applicants.length + ' 位應徵者' : '') + '</span></div>' +
-            (s2.applicants.length || ad ? '' : '<div class="och-log-none">現在沒有應徵者。貼一張啟事，過幾個小時就有人來。</div>') +
-            s2.applicants.map(_apHtml).join('') + adHtml;
         const diaryHtml = '<div class="oc-section-head och-sec"><span class="oc-section-title"><i class="fa-solid fa-book"></i> 員工日記</span></div>' +
             (s2.diary.length ? s2.diary.slice(0, 30).map(x => _logHtml(x, b)).join('') : '<div class="och-log-none">還沒有紀錄。</div>');
-        body.innerHTML = '<div class="och-wrap">' + (
-            part === 'team' ? teamHtml
-            : part === 'hire' ? hireHtml
-            : part === 'log' ? '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-broom"></i> 店況</span></div>' + hygHtml + planHtml + diaryHtml
-            : teamHtml + hygHtml + planHtml + hireHtml + diaryHtml) +
-            '</div>';
-        _paintEmber(body);
+        body.innerHTML = '<div class="och-wrap"><div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-broom"></i> 店況</span>' + (A && A.helpBtn ? A.helpBtn('cafe_crew') : '') + '</div>' + shopHtml + hygHtml + planHtml + diaryHtml + '</div>';
         body.scrollTop = keepY;
         const rerender = () => renderTab(body, part);
-        body.querySelector('.och-post')?.addEventListener('click', async (e) => {
-            e.currentTarget.disabled = true;
-            const r = await postAd();
-            if (!r.ok) { A && A.toast ? A.toast(r.why) : null; }
-            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
-            rerender();
-        });
         body.querySelector('.och-clean')?.addEventListener('click', async (e) => {
             const btn = e.currentTarget;   // await 之後 e.currentTarget 會變 null
             const C = win.OS_CAFE || window.OS_CAFE;
@@ -1261,31 +1604,6 @@
             try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
             rerender();
         });
-        body.querySelectorAll('[data-boss]').forEach(btn => btn.addEventListener('click', async () => {
-            const act = btn.dataset.boss, slot = btn.dataset.slot, m = s2.slots[slot];
-            if (!m) return;
-            if (act === 'cut' || act === 'scold') {
-                const ok = A && A.confirm ? await A.confirm((act === 'cut' ? '要扣' + m.name + '的薪水嗎？他的好感會掉很多，可能會想走。' : '要罵' + m.name + '一頓嗎？心情和好感會掉。'), { title: act === 'cut' ? '扣薪' : '責備' }) : true;
-                if (!ok) return;
-            }
-            btn.disabled = true;
-            const r = await bossAct(slot, act);
-            if (A && A.toast) A.toast(r && r.ok ? m.name + r.line : ((r && r.why) || '沒按成'));
-            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
-            rerender();
-        }));
-        body.querySelectorAll('[data-train]').forEach(btn => btn.addEventListener('click', async () => {
-            const k = btn.dataset.train, slot = btn.dataset.slot, m = s2.slots[slot];
-            if (!m || !TRAIN[k]) return;
-            const n = (m.train && m.train[k]) || 0;
-            const ok = A && A.confirm ? await A.confirm('送' + m.name + '去上' + TRAIN[k].name + '？學費 ' + TRAIN_COST[n] + '，他那天請假去上課，回來' + TRAIN[k].note + '，日薪 +' + TRAIN_WAGE + '。上過課的人比較會被別家挖走，對妳的好感越高越不會走。', { title: '送去上課' }) : true;
-            if (!ok) return;
-            btn.disabled = true;
-            const r = await train(slot, k);
-            if (A && A.toast) A.toast(r && r.ok ? m.name + r.line : ((r && r.why) || '沒送成'));
-            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
-            rerender();
-        }));
         const planAct = async (btn, run, ask) => {
             const C = win.OS_CAFE || window.OS_CAFE;
             if (!C) return;
@@ -1299,123 +1617,289 @@
         body.querySelectorAll('[data-gear]').forEach(btn => btn.addEventListener('click', () => planAct(btn, C => C.buyGear(btn.dataset.gear), { title: '設備', text: '花書咖帳戶的錢' + btn.textContent.trim() + '？買了就一直在。' })));
         body.querySelectorAll('[data-event]').forEach(btn => btn.addEventListener('click', () => planAct(btn, C => C.setEvent(btn.dataset.event), { title: '這週的店內活動', text: '這週辦這個活動？一週只能選一個，到週日為止。' })));
         body.querySelector('[data-clean-sub]')?.addEventListener('click', (e) => planAct(e.currentTarget, C => C.signClean(), null));
-        body.querySelectorAll('.och-fire').forEach(btn => btn.addEventListener('click', async () => {
-            const slot = btn.dataset.slot, m = s2.slots[slot];
-            if (!m) return;
-            const ok = A && A.confirm ? await A.confirm('辭退' + m.name + '？' + SHIFT[slot].label + '會空出來。', { title: '辭退', okText: '辭退' }) : true;
-            if (!ok) return;
-            await fire(slot);
-            rerender();
-        }));
-        body.querySelectorAll('.och-ap').forEach(card => card.addEventListener('click', (e) => {
-            const btn = e.target.closest('.och-btn');
-            if (!btn) return;
-            const id = card.dataset.id;
-            if (btn.dataset.act === 'iv') { _openIv = id; _renderInterview(body, id); }
-            else if (btn.dataset.act === 'call') _callFlow(body, id, s2);
-        }));
     }
-    function _sugsFor(a) {
-        const asked = new Set((a.interview || []).map(x => x.q));
-        const pool = ASK_POOL.filter(q => !asked.has(q));
-        const h = _hash(a.id + ':' + (a.interview || []).length);
-        const out = [];
-        for (let i = 0; out.length < 3 && i < pool.length; i++) { const q = pool[(h + i * 7) % pool.length]; if (!out.includes(q)) out.push(q); }
-        return out;
+    const _seek = () => { const S = win.AureliaSeek || window.AureliaSeek; return S && S.html ? S.html('tiny') : '<i class="fa-solid fa-spinner fa-spin"></i>'; };
+
+    // 還沒解鎖：只說差什麼
+    function _lockedHtml(f) {
+        const okSold = (f.sold || 0) >= HIRE_UNLOCK.sold, okCoins = (f.coins || 0) >= HIRE_UNLOCK.coins;
+        const row = (ok, t) => '<li class="' + (ok ? 'on' : '') + '"><i class="fa-' + (ok ? 'solid fa-circle-check' : 'regular fa-circle') + '"></i>' + t + '</li>';
+        return '<div class="och-hp"><div class="och-poster"><span class="och-motto">PARALLAX CAFE</span><h3><i class="fa-solid fa-lock"></i> 徵人</h3><p>店裡再穩一點，就能請第一位店員。</p>' +
+            '<ul class="och-unlock">' + row(okSold, '第一筆生意') + row(okCoins, '店裡存到 ' + HIRE_UNLOCK.coins + ' 元（現在 ' + (f.coins || 0) + ' 元）') + '</ul></div></div>';
     }
-    async function _renderInterview(body, id) {
-        const my = ++_renderSeq;
-        const s2 = await get();
-        if (my !== _renderSeq || _openIv !== id || !body.isConnected || !_crewTabOn(body)) return;
-        const a = s2.applicants.find(x => x.id === id);
-        if (!a) { _openIv = null; return renderTab(body); }
-        const live = a.state === 'new' && (a.interview || []).length < ASK_MAX;
-        const left = ASK_MAX - (a.interview || []).length;
-        body.innerHTML = '<div class="och-iv">' +
-            '<button class="och-back"><i class="fa-solid fa-arrow-left"></i> 回徵人</button>' +
-            '<div class="och-iv-head">' + _picHtml(a, false) + '<div class="och-info"><b class="och-name">' + _esc(a.name) + '</b>' + _cardsHtml(a) +
-            '<span class="och-wage">要日薪 ' + a.wage + '</span><p class="och-resume">' + _esc(a.resume || '') + '</p></div></div>' +
-            '<div class="och-chat">' + ((a.interview || []).length ? a.interview.map(x => '<div class="och-q">' + _esc(x.q) + '</div><div class="och-a">' + _esc(x.a) + '</div>').join('') : '<div class="och-chat-none">問他點什麼吧。</div>') + '</div>' +
-            (live
-                ? '<div class="och-ask"><div class="och-sugs">' + _sugsFor(a).map(q => '<button class="och-sug">' + _esc(q) + '</button>').join('') + '</div>' +
-                  '<div class="och-input-row"><input class="och-input" maxlength="120" placeholder="輸入問題"><button class="och-btn och-main och-send"><i class="fa-solid fa-paper-plane"></i></button></div>' +
-                  '<div class="och-ask-foot"><span class="och-left">還能問 ' + left + ' 句</span><button class="och-btn och-end">面試結束</button><button class="och-btn och-main" data-act="call"><i class="fa-solid fa-phone"></i> 打電話錄取</button></div></div>'
-                : '<div class="och-done"><span class="och-left">面試結束了，他在等通知（還剩 ' + _daysLeft(a.expireAt) + ' 天）</span><button class="och-btn och-main" data-act="call"><i class="fa-solid fa-phone"></i> 打電話錄取</button></div>') +
-            '</div>';
+    // 第二章：解鎖 → 貼啟事 → 等履歷（之後交給筆記本）；沒在走第二章（走完了、舊店）＝同一張海報、沒有瀅瀅
+    function _chapterHtml(s2, b, fund) {
+        const u = s2.unlock || { done: true }, inCh = _inChapter(u), fold = !!u.fold;
+        const day = _dayLine(fund, b), coins = fund ? fund.coins : 0;
+        const pair = (act, text, later, laterText) => '<button type="button" class="och-btn och-main" data-hg="' + act + '">' + text + '</button>' + (later ? '<button type="button" class="och-later" data-hg="' + later + '">' + laterText + '</button>' : '');
+        let body, ying = '';
+        if (inCh && !u.seen) {
+            body = _phead('書咖小誌', 'fa-book-open', day) + _poster('<i class="fa-solid fa-star"></i>　NEW CHAPTER　<i class="fa-solid fa-star"></i>', '解鎖 · 徵人', '第一筆生意達成　<i class="fa-solid fa-check"></i>　店裡存到 ' + HIRE_UNLOCK.coins + ' 元',
+                pair('look', '去看看 <i class="fa-solid fa-arrow-right"></i>', 'later', '晚點再說'), _people([LOOKS.f[0], LOOKS.m[2], LOOKS.f[1]]));
+            ying = _ying(3, '有人來問我們缺不缺人耶！存到' + _zhCoins(HIRE_UNLOCK.coins) + '，能請<b>第一位店員</b>啦。', 1, '新篇章');
+        } else if (!s2.ad) {
+            const slotsFull = !_freeSlots(s2).length;
+            body = _phead('人手', 'fa-id-card', day) + _poster('PARALLAX CAFE', '誠徵書咖夥伴', '一張啟事 ' + AD_COST + ' 元，' + ZH_N[AD_HOURS] + '小時後收' + ZH_N[APPLY_N] + '份履歷。' + (slotsFull ? '<br><small>早班、晚班、機動都有人了：要換人先到班表辭退一位。</small>' : ''),
+                pair('post', '貼啟事 · ' + AD_COST + ' 元', inCh ? 'later' : '', '先不貼'), _people([LOOKS.f[0], LOOKS.m[2], LOOKS.f[1]]));
+            if (inCh) ying = _ying(1, '先貼張啟事吧。<b>薪水等到上班才付</b>，看完履歷也可以先不雇。', 2, '徵人');
+        } else {
+            const ready = s2.ad.readyAt, today = b.dayNum(Date.now()), rd = b.dayNum(ready), rmin = b.minOf(ready);
+            const mins = Math.max(1, Math.ceil((ready - Date.now()) / 60000)), h = Math.floor(mins / 60), mi = mins % 60;
+            body = _phead('人手', 'fa-id-card', day) + _poster(_hm(b.minOf(s2.ad.postedAt)) + '　·　' + _hm(rmin), '徵人啟事已貼出', '已付 ' + AD_COST + ' 元，帳戶剩 ' + coins + ' 元。<br><small>還要 ' + (h ? h + ' 小時 ' : '') + (mi || !h ? mi + ' 分' : '') + '才有人來</small>',
+                inCh ? pair('later', '先回去忙', '', '') : '', _people([LOOKS.m[1]]));
+            if (inCh) ying = _ying(0, '啟事貼在門口啦！不用站在這裡等。' + (rd === today ? '今天' : '明天') + '<b>' + _zhTime(rmin) + '</b>再回來就好。', 3, '等履歷');
+        }
+        return '<div class="och-hp' + (ying && !fold ? ' och-hp-ying' : '') + '">' + body + (ying ? (fold ? _yingResume() : ying) : '') + '</div>';
+    }
+    function _listHtml(s2, b) {
+        const aps = s2.applicants, u = s2.unlock, inCh = _inChapter(u);
+        const ad = s2.ad;
+        let adLine = '';
+        if (ad) { const mins = Math.max(1, Math.ceil((ad.readyAt - Date.now()) / 60000)), h = Math.floor(mins / 60), mi = mins % 60; adLine = '<div class="och-adline"><i class="fa-solid fa-hourglass-half"></i> 又貼了一張啟事，還要 ' + (h ? h + ' 小時 ' : '') + (mi || !h ? mi + ' 分' : '') + '才有人來</div>'; }
+        return '<div class="och-nb">' + _nbTop(null, inCh ? '第二章 · 徵人' : '徵人', '') + '<div class="och-nbpage">' +
+            '<div class="och-row"><h2><i class="fa-solid fa-folder-open"></i> 應徵履歷</h2><small>' + ZH_N[Math.min(aps.length, 12)] + '份來信 · 保留' + ZH_N[KEEP_DAYS] + '天</small></div>' +
+            '<div class="och-letters">' + aps.map(a => '<button type="button" class="och-letter" data-nb="pick" data-id="' + _esc(a.id) + '">' + _picHtml(a, false, 'och-wk') +
+                '<span class="och-lperson"><b>' + _esc(a.name) + (a.star ? ' <i class="fa-solid fa-star"></i>' : '') + '</b><em>' + _esc(a.cards.exp) + '</em><small>' + _esc(_lastLine(a)) + '</small></span>' +
+                '<span class="och-lwage">' + a.wage + ' 元／日<small>' + _statusIv(a) + '</small></span></button>').join('') + '</div>' + adLine +
+            '<div class="och-tip"><span class="och-ying-mini" role="img" aria-label="瀅瀅"></span><div><b>瀅瀅的小紙條</b><p>' + _tipFor(aps) + '</p></div></div>' +
+            _acts(ad ? '' : _B2('post', '再貼啟事 · ' + AD_COST + ' 元', ''), _B2('compare', '<i class="fa-solid fa-book-open"></i> 攤開' + ZH_N[Math.min(aps.length, 4)] + '份筆記', 'primary')) +
+            '</div></div>';
+    }
+
+    // 筆記本的一頁（list 以外）：整頁畫、不跟著每分鐘重畫（.och-iv＝櫃檯窗的「正在操作」）
+    async function _nbRender(body, my) {
+        const s2 = await get(), b = _B();
+        if (!_nb || (my != null && my !== _renderSeq) || !body.isConnected || !_crewTabOn(body)) return;
+        const st = _nb;
+        let x = null, hired = false;
+        if (st.slot) {
+            x = s2.slots[st.slot]; hired = true;
+            if (!x || (st.sid && x.sid !== st.sid)) { _nb = null; return renderTab(body); }
+            // 第一班的值班日記第一次湊齊時記在他的筆記上（日記只留最近 60 筆，之後翻得到）
+            const first = x.iv && !x.iv.first ? _firstShift(s2, x) : null;
+            if (first) _mut(async (y) => { const m = y.slots[st.slot]; if (!m || m.sid !== x.sid || !m.iv || m.iv.first) return [false, false]; m.iv.first = first; return [true, true]; }).catch(() => {});
+        }
+        else if (st.scr !== 'compare') { x = s2.applicants.find(a => a.id === st.id); if (!x) { _nb = null; return renderTab(body); } }
+        const A = win.AUI || window.AUI;
+        const minder = await _minderName();
+        if (!_nb || st !== _nb || !body.isConnected) return;
+        const html = _nbPage(st, s2, x, b, minder, hired);
+        body.innerHTML = '<div class="och-nb och-iv">' + html + '</div>';
         _paintEmber(body);
-        body.scrollTop = body.scrollHeight;
-        body.querySelector('.och-back').addEventListener('click', () => { _openIv = null; renderTab(body); });
-        body.querySelectorAll('[data-act="call"]').forEach(btn => btn.addEventListener('click', () => _callFlow(body, id, s2)));
-        if (!live) return;
-        const input = body.querySelector('.och-input');
-        const chat = body.querySelector('.och-chat');
-        const ctrls = () => body.querySelectorAll('.och-sug, .och-send, .och-end, .och-input');
-        const send = async (q) => {
-            q = String(q || '').trim();
-            if (!q) return;
-            ctrls().forEach(x => { x.disabled = true; });
-            chat.querySelector('.och-chat-none')?.remove();
-            chat.insertAdjacentHTML('beforeend', '<div class="och-q och-pending">' + _esc(q) + '</div><div class="och-a och-think">他想了想…</div>');
-            body.scrollTop = body.scrollHeight;
-            const r = await ask(id, q);
-            if (!body.isConnected || _openIv !== id) return;
-            if (!r.ok) {
-                chat.querySelector('.och-pending')?.remove(); chat.querySelector('.och-think')?.remove();
-                const A = win.AUI || window.AUI; if (A && A.toast) A.toast(r.why);
-                ctrls().forEach(x => { x.disabled = false; });
-                if (input) input.value = q;
+        const page = body.querySelector('.och-nbpage');
+        const hl = body.querySelector('.och-hl');
+        if (hl && page) { page.scrollTop = Math.max(0, hl.offsetTop - page.clientHeight / 3); }
+        else if (st.scr === 'talk' && page) page.scrollTop = 0;
+        body.onclick = (e) => _onNb(e, body);
+        body.oninput = (e) => {
+            if (!e.target.classList || !e.target.classList.contains('och-memo-in') || !_nb || !_nb.id) return;
+            clearTimeout(_nbRender.memoT);
+            const id = _nb.id, v = e.target.value;
+            _nbRender.memoT = setTimeout(() => setNote(id, { memo: v }), 400);
+        };
+        const inp = body.querySelector('.och-ask-in');
+        if (inp) inp.addEventListener('keydown', (e) => {
+            const go = A && A.enterSends ? A.enterSends(e) : (e.key === 'Enter' && !e.isComposing);
+            if (go) { e.preventDefault(); _send(body, inp.value, null); }
+        });
+        const ob = body.closest('.oc-body'); if (ob) ob.scrollTop = 0;
+    }
+    function _nbPage(st, s2, x, b, minder, hired) {
+        const back = (dest, label) => [dest, label];
+        const cmp = _B2('compare', '比較', 'och-nbside');
+        const name = x ? _esc(x.name) : '';
+        const iv = x ? (x.interview || (x.iv && x.iv.interview) || []) : [];
+        if (hired) {
+            const m = x, ivx = m.iv || { interview: [], memo: '', resume: m.resume || '' };
+            const view = { name: m.name, gender: m.gender, cards: m.cards, wage: m.wage, look: m.look, star: ivx.star, memo: ivx.memo, interview: ivx.interview };
+            const top = _nbTop(back('close', '收起'), st.scr === 'first' ? '第一班交接' : '面試筆記', '');
+            const first = _firstShift(s2, m);
+            if (st.scr === 'hired') {
+                const other = st.slot === 'am' ? 'pm' : st.slot === 'pm' ? 'am' : '';
+                const otherWho = other ? (s2.slots[other] ? s2.slots[other].name : minder ? minder + '值班' : '自己顧店') : '';
+                return _nbTop(back('close', '收起'), '第一位夥伴', '') + '<div class="och-nbpage">' +
+                    '<div class="och-row"><h2><i class="fa-solid fa-phone"></i> 錄取通知</h2><small>已接通</small></div>' +
+                    '<div class="och-talk">' + _picHtml(m, false, 'och-wk') + '<p>' + _esc(st.line || '') + '</p></div>' +
+                    '<div class="och-line"><span>' + SLOT_LABEL[st.slot] + '</span><b>' + name + ' · 日薪 ' + m.wage + ' 元</b></div>' +
+                    (other ? '<div class="och-line"><span>另一班</span><b>' + _esc(otherWho) + '</b></div>' : '') +
+                    '<div class="och-detail">今天留下的面試筆記會跟著' + name + '。之後可以在班表回看。</div>' +
+                    _acts(_B2('old', '回看面試', ''), _B2('close', '收好班表', 'primary')) + '</div>';
+            }
+            if (st.scr === 'first' && first) {
+                const kRec = (() => { let r = null, i = -1; ivx.interview.forEach((q, j) => { if (q.topic === '備料') { r = q; i = j; } }); if (!r && ivx.interview.length) { r = ivx.interview[0]; i = 0; } return r ? { r, i } : null; })();
+                return top + '<div class="och-nbpage"><div class="och-row"><h2><i class="fa-solid fa-calendar-days"></i> 第一班交接</h2><small>' + _md(first.day) + '</small></div>' + _mastHtml(view, true, false) +
+                    '<div class="och-box"><b>值班日記</b>' + first.lines.map(l => '<p>' + _esc(l) + '</p>').join('') + '</div>' +
+                    '<div class="och-row"><b>面試時的說法</b></div>' + (kRec ? _recHtml(view, kRec.r, kRec.i, -1) : '<div class="och-detail">當時直接錄取，沒有問答紀錄。</div>') +
+                    _acts(_B2('old', '翻面試筆記', ''), _B2('close', '收好班表', 'primary')) + '</div>';
+            }
+            // old：回看面試（履歷、筆記、評語、每一句原話）
+            return top + '<div class="och-nbpage">' + _mastHtml(view, true, false) + '<p class="och-minicv">' + _esc(ivx.resume || m.resume || '') + '</p>' + _notesHtml(view, false) +
+                (view.interview.length ? view.interview.map((r, i) => _recHtml(view, r, i, st.focus)).join('') : '<div class="och-detail">當時直接錄取，沒有問答紀錄。</div>') +
+                _acts(first ? _B2('first', '第一班交接', '') : '', _B2('close', '收好班表', 'primary')) + '</div>';
+        }
+        const ended = x && x.state === 'waiting';
+        const live = x && !ended && iv.length < ASK_MAX;
+        const phoneBtn = _B2('phone', '<i class="fa-solid fa-phone"></i> 打電話錄取', '');
+        const next = x ? _B2(ended ? 'path' : 'talk', ended ? '看面試紀錄' : iv.length ? '繼續面試' : '約面試', 'primary') : '';
+        switch (st.scr) {
+            case 'cv': {
+                const within = ended && x.interviewedAt && Date.now() - x.interviewedAt <= DAY_MS;
+                return _nbTop(back('list', '名單'), '應徵履歷', cmp) + '<div class="och-nbpage"><div class="och-cv">' + _mastHtml(x, false, true) +
+                    '<div class="och-cvinfo">' + _esc((x.cards.pers || []).join(' · ')) + '</div><div class="och-lettert">給書咖店長</div><p>' + _esc(x.resume || '（履歷還在路上）') + '</p><div class="och-sign">—— ' + name + '</div></div>' +
+                    '<div class="och-row och-foot">' + _B2('notes', '<i class="fa-solid fa-book"></i> 面試筆記 · ' + iv.length + ' 問', 'och-btn') + '<small>' + (ended ? (within ? '等通知 · 一天內保留' : '等通知 · 還剩 ' + _daysLeft(x.expireAt) + ' 天') : '面試可自由選擇 · 還剩 ' + _daysLeft(x.expireAt) + ' 天') + '</small></div>' +
+                    _acts(phoneBtn, next) + '</div>';
+            }
+            case 'talk': {
+                const last = iv.length ? iv[iv.length - 1] : null;
+                const pend = st.pend && st.pend.id === x.id ? st.pend : null;
+                const q = pend ? pend.q : last ? last.q : '';
+                const said = pend ? '' : last ? last.a : '店長好，我是' + x.name + '。';
+                const sugs = live && !pend ? _sugKs(x) : [];
+                return _nbTop(back('cv', '履歷'), '面試筆記', cmp) + '<div class="och-nbpage">' +
+                    '<div class="och-row"><b>' + name + ' 的面試</b><small>' + iv.length + ' / ' + ASK_MAX + ' 問</small></div>' +
+                    (q ? '<div class="och-qline">' + _esc(q) + '</div>' : '') +
+                    '<div class="och-talk">' + _picHtml(x, false, 'och-wk') + '<p' + (pend ? ' class="och-think"' : '') + '>' + (pend ? _seek() + _him(x) + '想了想…' : _esc(said)) + '</p></div>' +
+                    (!pend && last && last.note ? '<div class="och-scrap"><i class="fa-solid fa-pencil"></i> ' + _esc(last.note) + '</div>' : '') +
+                    (ended || !live ? '<div class="och-detail">面試已結束，正在等通知。</div>'
+                        : '<div class="och-opts">' + sugs.map(k => _B2('q', '<b>' + (k % 2 ? '追問' : TOPICS[Math.floor(k / 2)]) + '</b><span>' + _esc(IV_QS[k]) + '</span><i class="fa-solid fa-chevron-right"></i>', 'och-ask' + (k % 2 ? ' follow' : ''), ' data-k="' + k + '"' + (pend ? ' disabled' : ''))).join('') + '</div>') +
+                    _acts(!ended && live ? '<div class="och-askrow"><input class="och-ask-in" maxlength="120" placeholder="自己問一句"' + (pend ? ' disabled' : '') + '><button type="button" class="och-btn och-main" data-nb="send" aria-label="送出"' + (pend ? ' disabled' : '') + '><i class="fa-solid fa-paper-plane"></i></button></div>' : '',   // 自己問的那格固定在底下：問過之後上面變長，放在清單裡會被擠到看不見
+                        _B2('notes', '<i class="fa-solid fa-book"></i> 筆記', ''), _B2('path', '問答紀錄', ''), ended ? _B2('phone', '打電話', 'primary') : _B2('end', '結束面試', 'primary', pend ? ' disabled' : '')) + '</div>';
+            }
+            case 'notes':
+                return _nbTop(back('cv', '履歷'), '面試筆記', cmp) + '<div class="och-nbpage">' + _mastHtml(x, false, true) + _notesHtml(x, true) +
+                    _acts(_B2('compare', '比較三人', ''), ended ? phoneBtn : _B2('path', '問答紀錄', ''), next) + '</div>';
+            case 'path':
+                return _nbTop(back('list', '名單'), '面試筆記', cmp) + '<div class="och-nbpage"><div class="och-row"><b>' + name + ' · 問答紀錄</b><small>' + iv.length + ' / ' + ASK_MAX + ' 問</small></div>' +
+                    '<div class="och-recs">' + (iv.map((r, i) => _recHtml(x, r, i, st.focus)).join('') || '<div class="och-detail">還沒問過問題。</div>') + '</div>' +
+                    _acts(_B2('notes', '回筆記', ''), ended ? phoneBtn : next) + '</div>';
+            case 'end':
+                return _nbTop(back('talk', '對話'), '面試筆記', cmp) + '<div class="och-nbpage">' + _mastHtml(x, false, true) +
+                    '<div class="och-box"><b>先請' + name + '回去等通知？</b><p>結束後仍能翻閱紀錄，不能再追加問題。一天內打電話一定能約到，拖久了，對方可能已經找到其他工作。</p></div>' +
+                    _acts(_B2('talk', '繼續問', ''), _B2('seal', '請對方等通知', 'primary')) + '</div>';
+            case 'compare': {
+                const aps = s2.applicants.slice(0, 4), n = aps.length;
+                return _nbTop(back('list', '名單'), '候選人比較', '') + '<div class="och-nbpage"><div class="och-row"><b>面試對照簿</b><small>點筆記看原話</small></div>' +
+                    '<div class="och-cmp och-cmp-n' + n + '">' + aps.map(a => '<div>' + _B2('pick', _picHtml(a, false, 'och-wk') + '<b>' + _esc(a.name) + (a.star ? ' <i class="fa-solid fa-star"></i>' : '') + '</b><small>日薪 ' + a.wage + '</small>', 'och-who', ' data-id="' + _esc(a.id) + '"') + '</div>').join('') +
+                    TOPICS.map(t => '<strong>' + t + '</strong>' + aps.map(a => '<div>' + _clueHtml(a.interview || [], t, true, a.id) + '</div>').join('')).join('') +
+                    '<strong>我的評語</strong>' + aps.map(a => '<div>' + _esc(a.memo || '—') + '</div>').join('') + '</div>' +
+                    '<small class="och-legend">點頭像回履歷。勾號是具體說法，問號待追問，驚嘆號值得核對。</small></div>';
+            }
+            case 'phone': {
+                const free = _freeSlots(s2);
+                const pick = free.includes(st.pick) ? st.pick : free[0];
+                st.pick = pick;
+                const coins = st.coins != null ? st.coins : 0;
+                return _nbTop(back('cv', '履歷'), '電話錄取', cmp) + '<div class="och-nbpage">' + _mastHtml(x, false, true) +
+                    (free.length ? '<div class="och-box"><b>打給' + name + '，邀請對方上哪一班？</b><div class="och-sched">' + free.map(k => _B2('slot', SLOT_LABEL[k] + '<small>' + _slotTime(k) + '</small>', k === pick ? 'on' : '', ' data-slot="' + k + '"')).join('') + '</div>' +
+                        '<p>' + _whenOf(pick, b) + ' 到班，屆時支付 ' + x.wage + ' 元。<br>預留薪水後，還有 ' + (coins - x.wage) + ' 元。</p></div>' +
+                        _acts(_B2('cv', '再想想', ''), _B2('accept', '<i class="fa-solid fa-phone"></i> 確認錄取', 'primary'))
+                        : '<div class="och-box"><b>早班、晚班、機動都有人了</b><p>要換人，先到班表辭退一位。</p></div>' + _acts(_B2('cv', '回履歷', 'primary'))) + '</div>';
+            }
+        }
+        return '';
+    }
+    // 第二章海報、名單上的按鈕
+    async function _onHire(e, body) {
+        const t = e.target.closest('[data-hg], [data-nb]');
+        if (!t) return;
+        const A = win.AUI || window.AUI, b = _B();
+        const act = t.dataset.hg;
+        if (act === 'look') { await chapterSet({ seen: true, fold: false }); return renderTab(body, 'hire'); }
+        if (act === 'later') { await chapterSet({ seen: true, fold: true }); return renderTab(body, 'hire'); }
+        if (act === 'fold') { await chapterSet({ fold: true }); return renderTab(body, 'hire'); }
+        if (act === 'resume') { await chapterSet({ fold: false }); return renderTab(body, 'hire'); }
+        if (act === 'post' || t.dataset.nb === 'post') {
+            t.disabled = true;
+            const r = await postAd();
+            if (!r.ok && A && A.toast) A.toast(r.why);
+            if (r.ok) await chapterSet({ seen: true });
+            try { b && b.refreshStats && b.refreshStats(); } catch (er) {}
+            return renderTab(body, 'hire');
+        }
+        if (t.dataset.nb) return _onNb(e, body);
+    }
+    // 筆記本裡的按鈕
+    async function _onNb(e, body) {
+        const t = e.target.closest('[data-nb]');
+        if (!t || t.disabled) return;
+        const act = t.dataset.nb, A = win.AUI || window.AUI;
+        const go = (scr, patch) => { _nb = Object.assign({}, _nb || {}, { scr, focus: -1 }, patch || {}); return _nbRender(body); };
+        if (act === 'post') return _onHire(e, body);
+        if (act === 'list') { _nb = null; return renderTab(body); }
+        if (act === 'close') { const from = _nb && _nb.from; _nb = null; return renderTab(body, from === 'team' ? 'team' : 'hire'); }
+        if (act === 'pick') return go('cv', { id: t.dataset.id, slot: null });
+        if (act === 'compare') return go('compare');
+        if (act === 'read') return go(_nb && _nb.slot ? 'old' : 'path', Object.assign(t.dataset.id ? { id: t.dataset.id } : {}, { focus: Number(t.dataset.i) }));
+        if (['cv', 'talk', 'notes', 'path', 'end', 'old', 'first'].includes(act)) return go(act);
+        if (act === 'pin') { const s2 = await get(), x = s2.applicants.find(a => a.id === _nb.id); if (x) await setNote(x.id, { star: !x.star }); return _nbRender(body); }
+        if (act === 'seal') { await endInterview(_nb.id); _nb = null; return renderTab(body); }
+        if (act === 'q') return _send(body, IV_QS[Number(t.dataset.k)], Number(t.dataset.k));
+        if (act === 'send') { const inp = body.querySelector('.och-ask-in'); return _send(body, inp ? inp.value : '', null); }
+        if (act === 'phone') { const C = win.OS_CAFE || window.OS_CAFE; let coins = 0; try { coins = (await C.getFund()).coins || 0; } catch (er) {} return go('phone', { coins }); }
+        if (act === 'slot') { _nb.pick = t.dataset.slot; return _nbRender(body); }
+        if (act === 'accept') return _dial(body);
+    }
+    // 問一句：先把那句放上去、等他回（不能離開這頁也不擋，回來時接著畫）
+    async function _send(body, q, k) {
+        q = String(q || '').trim();
+        if (!q || !_nb || !_nb.id) return;
+        const id = _nb.id;
+        _nb = Object.assign({}, _nb, { scr: 'talk', pend: { id, q } });
+        _nbRender(body);
+        const r = await ask(id, q, k);
+        if (_nb && _nb.pend && _nb.pend.id === id) _nb = Object.assign({}, _nb, { pend: null });
+        if (!r.ok) { const A = win.AUI || window.AUI; if (A && A.toast) A.toast(r.why); }
+        if (_nb && _nb.id === id && body.isConnected) {
+            await _nbRender(body);
+            if (!r.ok) { const inp = body.querySelector('.och-ask-in'); if (inp && k == null) inp.value = q; }
+        }
+    }
+    // 打電話：嘟嘟 → 他接起來說一句 → 錄取通知
+    async function _dial(body) {
+        const st = _nb, host = body.closest('.oc-win') || body;
+        if (!st || !st.id) return;
+        const ap = (await get()).applicants.find(a => a.id === st.id) || {};
+        host.querySelector('.och-call')?.remove();
+        host.insertAdjacentHTML('beforeend', '<div class="och-call och-ringing"><div class="och-call-card"><span class="och-call-icon"><i class="fa-solid fa-phone"></i></span><div class="och-call-line">撥號中……</div><div class="och-call-note">嘟——嘟——</div></div></div>');
+        const ov = host.querySelector('.och-call');
+        setTimeout(async () => {
+            const r = await call(st.id, st.pick);
+            if (!r || !r.ok || !r.accepted) {
+                ov.classList.remove('och-ringing');
+                ov.querySelector('.och-call-card').innerHTML = '<span class="och-call-icon"><i class="fa-solid ' + (r && r.ok ? 'fa-phone-slash' : 'fa-circle-exclamation') + '"></i></span><div class="och-call-line">' + (r && r.ok ? '「' + _esc(r.line) + '」' : _esc((r && r.why) || '沒打通')) + '</div>' +
+                    (r && r.ok ? '<div class="och-call-note">沒錄到，' + _him(ap) + '已經在別的地方上班了。</div>' : '') + '<div class="och-call-ops"><button type="button" class="och-btn och-main och-ok">好</button></div>';
+                ov.querySelector('.och-ok').addEventListener('click', () => { ov.remove(); if (r && r.ok) { _nb = null; renderTab(body); } else _nbRender(body); });
                 return;
             }
-            _renderInterview(body, id);
-        };
-        body.querySelectorAll('.och-sug').forEach(btn => btn.addEventListener('click', () => send(btn.textContent)));
-        body.querySelector('.och-send').addEventListener('click', () => send(input.value));
-        input.addEventListener('keydown', (e) => {
-            const A = win.AUI || window.AUI;
-            const go = A && A.enterSends ? A.enterSends(e) : (e.key === 'Enter' && !e.isComposing);
-            if (go) { e.preventDefault(); send(input.value); }
-        });
-        body.querySelector('.och-end').addEventListener('click', async () => { await endInterview(id); _renderInterview(body, id); });
+            ov.remove();
+            _nb = { scr: 'hired', slot: r.slot, sid: r.sid, line: r.line, from: _nb && _nb.from };
+            _nbRender(body);
+        }, 1200);
     }
-    // 打電話：兩班都空就先挑哪班 → 嘟嘟 → 他接起來說一句
-    function _callFlow(body, id, s2) {
-        const host = body.closest('.oc-win') || body;
-        const a = s2.applicants.find(x => x.id === id);
-        if (!a) return;
-        const A = win.AUI || window.AUI;
-        const free = ['am', 'pm'].filter(k => !s2.slots[k]);
-        if (!free.length) { if (A && A.toast) A.toast('早班晚班都有人了，先請一位走'); return; }
-        host.querySelector('.och-call')?.remove();
-        host.insertAdjacentHTML('beforeend', '<div class="och-call"><div class="och-call-card"></div></div>');
-        const ov = host.querySelector('.och-call'), card = ov.querySelector('.och-call-card');
-        const close = () => { ov.remove(); };
-        const dial = (slot) => {
-            ov.classList.add('och-ringing');
-            card.innerHTML = '<span class="och-call-icon"><i class="fa-solid fa-phone"></i></span><div class="och-call-line">打給' + _esc(a.name) + '……</div><div class="och-call-note">嘟——嘟——</div>';
-            setTimeout(async () => {
-                const r = await call(id, slot);
-                ov.classList.remove('och-ringing');
-                if (!r || !r.ok) { card.innerHTML = '<div class="och-call-line">' + _esc((r && r.why) || '沒打通') + '</div><div class="och-call-ops"><button class="och-btn och-main och-ok">好</button></div>'; }
-                else {
-                    const note = r.accepted ? '錄取了！' + SHIFT[r.slot].label + '，' + (r.startDay === b0.dayNum(Date.now()) ? '今天' : '明天') + ' ' + _hm(SHIFT[r.slot].start) + ' 開始上班。' : '沒錄到，他已經在別的地方上班了。';
-                    card.innerHTML = '<span class="och-call-icon"><i class="fa-solid ' + (r.accepted ? 'fa-handshake' : 'fa-phone-slash') + '"></i></span><div class="och-call-line">「' + _esc(r.line) + '」</div><div class="och-call-note">' + note + '</div><div class="och-call-ops"><button class="och-btn och-main och-ok">好</button></div>';
-                }
-                card.querySelector('.och-ok').addEventListener('click', () => { close(); _openIv = null; renderTab(body); });
-            }, 1200);
-        };
-        const b0 = _B();
-        if (free.length === 1) return dial(free[0]);
-        card.innerHTML = '<span class="och-call-icon"><i class="fa-solid fa-phone"></i></span><div class="och-call-line">要請' + _esc(a.name) + '上哪一班？</div>' +
-            '<div class="och-call-ops">' + free.map(k => '<button class="och-btn och-main" data-slot="' + k + '">' + SHIFT[k].label + ' ' + _hm(SHIFT[k].start) + '</button>').join('') + '<button class="och-btn och-cancel">先不要</button></div>';
-        card.querySelectorAll('[data-slot]').forEach(btn => btn.addEventListener('click', () => dial(btn.dataset.slot)));
-        card.querySelector('.och-cancel').addEventListener('click', close);
-    }
-    // 頁籤小紅點：有新日記、或應徵者到了
+    // 頁籤小紅點：有新日記、應徵者到了、剛解鎖徵人
     async function hasNews() {
+        let u = null;
+        try { u = await unlockCheck(); } catch (e) {}
         const s2 = await get();
-        return !!(s2.unread || (s2.ad && s2.ad.readyAt <= Date.now()));
+        return !!(s2.unread || (s2.ad && s2.ad.readyAt <= Date.now()) || (u && u.st && _inChapter(u.st) && !u.st.seen));
     }
     function isBusy(root) { return !!(root && root.querySelector('.och-iv, .och-call')); }
+    // 開櫃檯窗、結算完：剛解鎖徵人、第二章那張還沒看過＝自己翻到「人手・徵人」一次（瀅瀅第一天導覽還在走就先不搶）
+    let _prompted = false;
+    async function onOpen() {
+        const b = _B();
+        if (!b || !b.isOpen || !b.isOpen() || _prompted) return false;
+        const G = win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE;
+        try { const g = G && G.state ? G.state() : null; if (g && g.on && !g.done && !g.skip) return false; } catch (e) {}
+        const u = await unlockCheck().catch(() => null);
+        if (!u || !u.st || !_inChapter(u.st) || u.st.seen) return false;
+        const doc = win.document, w = doc.querySelector('.oc-win');
+        const on = w && w.querySelector('.oc-tab.on');
+        if (!w || (on && on.dataset.tab !== 'menu') || w.querySelector('.oc-batch, .och-iv, .och-call')) return false;
+        _prompted = true;
+        b.openTab('crew', 'hire');
+        return true;
+    }
     // 🏠 大廳書咖：現在是誰的班、他有來 → 穿制服站櫃台旁；點他跳一行（今天最近做的事）。先悄悄補算一次（不叫模型）
     async function onDutyNow() {
         const b = _B();
@@ -1424,17 +1908,22 @@
         const s2 = await get();
         const now = Date.now(), today = b.dayNum(now), min = b.minOf(now);
         for (const slot of ['am', 'pm']) {
-            const m = s2.slots[slot], d = (s2.duty || {})[today + ':' + slot];
-            if (!m || !d || d.off || d.sid !== m.sid || min < d.from || min >= d.to) continue;
+            const d = (s2.duty || {})[today + ':' + slot];
+            const m = d && ['am', 'pm', 'fl'].map(k => s2.slots[k]).find(x => x && x.sid === d.sid);
+            if (!m || !d || d.off || min < d.from || min >= d.to) continue;
             const last = (s2.diary || []).find(x => x.sid === m.sid && x.day === today && (x.kind === 'prep' || x.kind === 'restock'));
             const line = m.name + '（' + SHIFT[slot].label + '）：' + (last ? last.text.replace(/^(早班|晚班)/, '') : '歡迎光臨。');
             return { slot, label: SHIFT[slot].label, m, src: UNI_BASE + (m.gender === 'm' ? 'male' : 'female') + '.webp', line };
         }
         return null;
     }
-    function leave() { _openIv = null; }
+    function leave() { _nb = null; _listY = 0; }
+    // 班表那支（os_cafe_shift.js）打開某位錄取的人的面試筆記
+    function openReview(body, slot, sid, scr) { _nb = { scr: scr || 'old', slot, sid, from: 'team', focus: -1 }; return _nbRender(body); }
 
     const OS_CAFE_HIRE = { _pure, get, postAd, arrive, ask, endInterview, call, fire, bossAct, MGR_ACTS, crewBrief, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
+        HIRE_UNLOCK, unlockCheck, chapterSet, onOpen, setNote, setLeave, setRule, TOPICS, IV_QS,
+        _ui: { picHtml: _picHtml, paintEmber: _paintEmber, personHtml: _personHtml, bindPerson: _bindPerson, openReview, tierPay: _tierPay, firstShift: _firstShift, offKind: _offKind, slotTime: _slotTime, md: _md, esc: _esc, hm: _hm, SLOT_LABEL, SHIFT, minderName: _minderName, statusOf: _statusOf },
         _lab: { writeResumes: _writeResumes, interviewSys: _interviewSys } };   // _lab＝提示詞實測用（tmp/cafe_hire_prompt_lab.cjs）
     win.OS_CAFE_HIRE = window.OS_CAFE_HIRE = OS_CAFE_HIRE;
 })();

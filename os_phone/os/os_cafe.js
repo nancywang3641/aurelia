@@ -370,7 +370,7 @@
                     let s2 = null, minderOn = false, pan = null, panDirty = false;
                     try { s2 = await _getStrict(K_STAFF2, null); } catch (e) {}
                     try { const xs = await _get('staff', null); minderOn = !!(xs && xs.on && xs.pick); } catch (e) {}
-                    const crewOn = !!(s2 && s2.slots && (s2.slots.am || s2.slots.pm)) || minderOn;
+                    const crewOn = !!(s2 && s2.slots && (s2.slots.am || s2.slots.pm || s2.slots.fl)) || minderOn;
                     for (const o of fresh) {
                         const m = menu.find(x => x.id === (o.item && o.item.id));
                         const n = Math.max(1, Number(o.n) || 1), total = Math.max(0, Number(o.total) || 0);
@@ -1517,7 +1517,7 @@
             '.oc-paper{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:inherit;}.oc-deco,.oc-pen{display:none;}' +
             '.oc-head{background:linear-gradient(135deg,#4b3322 0%,#63432c 100%);color:#fdf5e6;border-bottom:2px solid #c9a46c;}' +
             '.oc-brand-icon{background:rgba(255,248,236,.12);border:1px solid rgba(223,192,147,.38);color:#f3d58c;box-shadow:none;}' +
-            '.oc-brand-copy b{color:#fdf5e6;font-family:Georgia,"Noto Serif TC",serif;letter-spacing:.12em;}.oc-brand-copy small{color:#dfc093;}' +
+            '.oc-head{gap:7px;padding-inline:11px 8px;}.oc-brand{flex:none;gap:7px;}.oc-brand-icon{width:30px;height:30px;border-radius:9px;font-size:16px;}.oc-head-stats{gap:4px;}.oc-stat-pill{padding:5px 6px;gap:3px;}.oc-brand-copy b{color:#fdf5e6;font-family:Georgia,"Noto Serif TC",serif;letter-spacing:.06em;}' +
             '.oc-stat-pill{background:rgba(255,248,236,.1);border-color:rgba(223,192,147,.32);color:#e6d1b0;}.oc-stat-pill b{color:#ffebc7;}.oc-stat-pill i{color:#dfc093;}' +
             '.oc-head .oc-close{color:#f1dfc0;}.oc-head .oc-close:hover{background:rgba(255,248,236,.12);}' +
             '.oc-tabs{grid-template-columns:repeat(5,1fr);gap:4px;padding:8px 10px 0;background:#eadbc3;border-bottom:1.5px solid #cbb18d;}' +
@@ -1674,7 +1674,7 @@
             '<div class="oc-paper">' +
             '<div class="oc-head">' +
               '<div class="oc-brand"><span class="oc-brand-icon"><i class="fa-solid fa-mug-hot"></i></span>' +
-                '<span class="oc-brand-copy"><b>書咖櫃檯</b><small>PARALLAX CAFE</small></span></div>' +
+                '<span class="oc-brand-copy"><b>書咖櫃檯</b></span></div>' +
               '<div class="oc-head-stats">' +
                 '<span class="oc-stat-pill"><i class="fa-solid fa-coins"></i> 帳戶 <b data-cafe-stat="coins">—</b> 元</span>' +
                 '<span class="oc-stat-pill"><i class="fa-solid fa-bolt"></i> 體力 <b data-cafe-stat="sta">—</b></span>' +
@@ -1732,6 +1732,8 @@
             const tab = on ? on.dataset.tab : 'menu';
             _paintCrewDot();
             if (tab !== 'kitchen' && !_busy()) _renderTab(tab, _winEl.querySelector('.oc-body'));   // 調配、創想、挑份數、面試正在操作，別重畫
+        }).catch(() => {}).then(() => {   // 剛解鎖徵人（第二章）：算完帳再看一次，第一次自動翻到「人手・徵人」（os_cafe_hire.js 的 onOpen）
+            if (_winEl === box) return (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.onOpen?.();
         }).catch(() => {});
         _tickTimer = setInterval(_tickOnce, 60000);
     }
