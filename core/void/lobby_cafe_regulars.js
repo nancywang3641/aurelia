@@ -132,7 +132,7 @@
         const hidden = () => { try { return !!(_b.stageHidden && _b.stageHidden()); } catch (e) { return false; } };
         let hidAt = 0, catchUp = false;
 
-        const stop = () => { try { window.LobbyCafePests && window.LobbyCafePests.stop(); } catch (e) {} clearInterval(tickT); clearInterval(pollT); clearInterval(serveT); clearInterval(walkT); clearInterval(guestT); clearInterval(guestPT); if (_live && _live.world === world) _live = null; };
+        const stop = () => { try { window.LobbyCafePests && window.LobbyCafePests.stop(); } catch (e) {} try { window.LobbyCafePrep && window.LobbyCafePrep.stop(); } catch (e) {} clearInterval(tickT); clearInterval(pollT); clearInterval(serveT); clearInterval(walkT); clearInterval(guestT); clearInterval(guestPT); if (_live && _live.world === world) _live = null; };
         const remove = (n) => {
             [n.el, n.tag, n.hint].forEach(el => { try { el && el.remove(); } catch (e) {} });
             const i = S.npcs.indexOf(n); if (i >= 0) S.npcs.splice(i, 1);
@@ -429,6 +429,7 @@
             if (job.stage !== 'back' && (!r || S.npcs.indexOf(r) < 0 || r._leaving)) { receive(gf); goHome(crew); job.stage = 'back'; return; }
             switch (job.stage) {
                 case 'gprep':
+                    if (arrived(crew) && !job.show) { job.show = true; prepShow(crew, gf.item, SV.prep * 1000 - (now - job.at)); }
                     if (!arrived(crew) || now - job.at < SV.prep * 1000) break;
                     if (r === crew) { receive(gf); _release(crew); job = null; break; }   // 送給店員（或瀅瀅）自己：做好就是他的
                     crew._tray = true;
@@ -448,8 +449,12 @@
             }
         };
 
+        // 🫧 備餐那幾秒的泡泡手＋頭上做菜縮時（lobby_cafe_prep.js）：只演給人看，秒數照 SV.prep 不另外等；離開備餐那段就收
+        const prepShow = (crew, item, ms) => { try { window.LobbyCafePrep && window.LobbyCafePrep.start(crew, item, ms); } catch (e) { console.warn('[CafeRegulars] 備餐動畫沒演成', e); } };
+        const prepStop = () => { try { window.LobbyCafePrep && window.LobbyCafePrep.playing() && window.LobbyCafePrep.stop(); } catch (e) {} };
         const serve = () => {
             const now = Date.now();
+            if (!job || (job.stage !== 'prep' && job.stage !== 'gprep')) prepStop();
             const guests = [...mine.values()].filter(g => g && !g._leaving && S.npcs.indexOf(g) >= 0);
             guests.forEach(g => { if (g._svc === 'none' && g._entry && g._entry.item) { g._svc = 'wait'; g._svcAt = now; } });
             const crew0 = crewOf();
@@ -502,6 +507,7 @@
                     break;
                 case 'prep':
                     if (!arrived(crew)) break;
+                    if (!job.show) { job.show = true; prepShow(crew, g._entry && g._entry.item, SV.prep * 1000 - (now - job.at)); }
                     if (now - job.at > SV.prep * 1000) {
                         crew._tray = true;
                         job.spot = spotOf(g);

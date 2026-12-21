@@ -143,6 +143,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_lobby_look_data', path: _AURELIA_EXT_BASE + '/core/void/lobby_look_data.js', key: 'voidLobbyLookData' },   // 🔍 大廳家具「查看」的字（產生的）
     { name: 'void_lobby_look', path: _AURELIA_EXT_BASE + '/core/void/lobby_look.js', key: 'voidLobbyLook' },   // 🔍 走近家具浮出查看小鈕、點了出一兩句
     { name: 'void_lobby_cafe_regulars', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_regulars.js', key: 'voidLobbyCafeRegulars' },   // ☕ 書咖常客在書咖場景進出（三視圖拼走路圖、跳著走）；靠 lobby_stage 的 _b 橋，必須排它後面
+    { name: 'void_lobby_cafe_prep', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_prep.js', key: 'voidLobbyCafePrep' },   // 🫧 書咖店員備餐：櫃檯上泡泡手、頭上播做菜縮時（常客那支送餐流程叫它）
     { name: 'void_lobby_ember', path: _AURELIA_EXT_BASE + '/core/void/lobby_ember.js', key: 'voidLobbyEmber' },   // 🫧 大廳小人接衣櫥活的那套（會呼吸、眨眼、吃東西）；拿不到衣櫥資料夾就不做事
     { name: 'void_lobby_hair_sheet', path: _AURELIA_EXT_BASE + '/core/void/lobby_hair_sheet.js', key: 'voidLobbyHairSheet' },   // 💇 照頭髮四面圖給小人做一頂自己的頭髮（素顏企劃簽人用；要排在 lobby_ember 後面）
     { name: 'void_lobby_styleshop', path: _AURELIA_EXT_BASE + '/core/void/lobby_styleshop.js', key: 'voidLobbyStyleShop' },   // 👗 造型店：主角自己配樣子（衣櫥的衣服、髮型、顏色），拍成走路圖當主角造型

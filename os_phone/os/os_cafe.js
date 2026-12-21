@@ -1408,6 +1408,7 @@
             await _set(K_MENU, menu.filter(x => x.id !== id));
             await _set(K_STOCK, stock);
             if (m.dish && m.dish.img) await _set(m.dish.img, '');
+            if (m.dish && m.dish.rp) await _set(m.dish.rp, '');   // 做菜縮時那格一起清
             return { ok: true };
         }).catch(e => { console.warn('[Cafe] 下架失敗', e); return { ok: false }; });
     }

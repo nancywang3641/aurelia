@@ -1951,17 +1951,18 @@
             return { ok: true, v, key, cost, free, home: plan.use };
         });
     }
-    function _shelve(sum, v, key, name, blurb, photo) {
+    function _shelve(sum, v, key, name, blurb, photo, rp) {
         const B = _B();
         return B.locked(async () => {
             const menu = await B.getStrict('menu', []);
             if (menu.some(m => m.key === key)) return { ok: false, why: '這一盤已經在菜單上了' };
             const drink = !!(ST_BY[sum.st] || {}).drink;
             const P = drink ? (B.prices || { S: 48, A: 30 }) : FOOD_PRICES;
-            const id = 'dish_' + Date.now(), img = 'dimg_' + id;
+            const id = 'dish_' + Date.now(), img = 'dimg_' + id, rpKey = 'drp_' + id;
             if (photo) await B.set(img, photo);
+            if (rp) await B.set(rpKey, rp);   // 做菜縮時（店員備餐時頭上播）：跟照片一樣另存一格，不塞進 menu
             menu.unshift({ id, key, name: String(name || _autoName(sum)).slice(0, 12), blurb: String(blurb || _blurbOf(sum)).slice(0, 60),
-                tier: v.tier, price: P[v.tier], tags: _tagsOf(sum), dish: { st: sum.st, img: photo ? img : '' }, unit: _costOf(sum), ts: Date.now(), sold: 0 });
+                tier: v.tier, price: P[v.tier], tags: _tagsOf(sum), dish: Object.assign({ st: sum.st, img: photo ? img : '' }, rp ? { rp: rpKey } : {}), unit: _costOf(sum), ts: Date.now(), sold: 0 });
             const per = _gardenPlan(sum, null).per;
             if (Object.keys(per).length) menu[0].garden = per;   // 備料時照這個從倉庫拿（作物不夠就備不了；牛奶雞蛋蜂蜜倉庫有就先用、省錢）
             const kit = _kitOf(await B.getStrict(K_KIT, null));
@@ -2054,6 +2055,96 @@
             if (!j || !j.review) return null;
             return { who: who.name, label: who.label, review: String(j.review).slice(0, 60), name: String(j.name || '').slice(0, 12) };
         } catch (e) { console.warn('[CafeKitchen] 熟客試吃失敗', e); return null; }
+    }
+
+    // ================================================================
+    // 🎞 做菜縮時：後廚每做一個動作拍一張小圖，上架時挑幾張存成這道菜的「縮時」，店員備餐時在頭上播（lobby_cafe_prep.js）
+    //   規格照書咖第一輪交件「重播規則」：只記做菜的動作，等待、撤銷掉的、重來之前的都不留；每道一份，寫入的那格（含格式）≤ 32,000 字元，
+    //   放不下就縮小、再減張，還放不下就不存（不擋上架，端盤照舊只有成品照）。
+    //   只用「關鍵畫面」那一種：七個檯子的資料長得都不一樣，存操作要每檯各寫一套重播，播的時候還得在大廳開一份後廚引擎。
+    //   拍法不動引擎：在窗口上聽放開手指、按鈕，等引擎畫完（RP.WAIT）再用引擎自己的 snapCanvas 拍。
+    // ================================================================
+    const RP = { W: 128, H: 96, MAX: 60, CAP: 32000, WAIT: 260,
+        TRY: [[8, 128, 96, .76], [6, 128, 96, .76], [6, 112, 84, .72], [5, 96, 72, .7], [4, 96, 72, .66], [3, 80, 60, .6]] };
+    function _recorder(root, engOf) {
+        const doc = root.ownerDocument;
+        let frames = [], timer = 0, undo = false, fresh = false, st0 = '';
+        const sig = (c) => {   // 比對用的縮圖（32×24）：一樣＝這一下沒改到盤子
+            const s = doc.createElement('canvas'); s.width = 32; s.height = 24;
+            const g = s.getContext('2d'); g.drawImage(c, 0, 0, 32, 24);
+            return g.getImageData(0, 0, 32, 24).data;
+        };
+        const same = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length < .35; };
+        const shot = () => {
+            const eng = engOf();
+            if (!eng || !root.isConnected) return null;
+            let big = null;
+            try { big = eng.snapCanvas(); } catch (e) { return null; }
+            const c = doc.createElement('canvas'); c.width = RP.W; c.height = RP.H;
+            c.getContext('2d').drawImage(big, 0, 0, RP.W, RP.H);
+            big.width = big.height = 0;
+            return { c, s: sig(c) };
+        };
+        const take = () => {
+            timer = 0;
+            const eng = engOf();
+            if (!eng) return;
+            const f = shot(); if (!f) return;
+            if (fresh || eng.st !== st0) { frames = [f]; st0 = eng.st; fresh = undo = false; return; }   // 重來、換檯：從空盤重新記
+            if (undo) {   // 上一步：退回到跟現在一樣的那張，後面撤掉的不留
+                undo = false;
+                for (let i = frames.length - 1; i >= 0; i--) if (same(frames[i].s, f.s)) { frames.length = i + 1; return; }
+            }
+            const last = frames[frames.length - 1];
+            if (last && same(last.s, f.s)) return;
+            frames.push(f);
+            if (frames.length > RP.MAX) frames.splice(1, 1);   // 太長丟最舊的（第一張空盤留著）
+        };
+        const kick = (e) => {
+            const t = e && e.target && e.target.closest ? e.target : null;
+            // 結果卡「再做一個」＝從空盤重新記；其他上面那排、結果卡不算做菜。
+            //   照事件走過的路判斷：結果卡的鈕按下去那一下卡片就被清掉了，事件傳到這裡時那顆鈕已經不在卡片裡
+            const path = e && e.composedPath ? e.composedPath() : [];
+            if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ocw-bar')))) {
+                if (e.type === 'click' && t && t.closest('[data-r="again"]')) { fresh = true; clearTimeout(timer); timer = setTimeout(take, RP.WAIT); }
+                return;
+            }
+            if (t && e.type === 'click' && t.closest('[data-ok="undo"]')) undo = true;
+            if (t && e.type === 'click' && t.closest('[data-ok="clr"]')) fresh = true;
+            clearTimeout(timer); timer = setTimeout(take, RP.WAIT);
+        };
+        root.addEventListener('pointerup', kick);
+        root.addEventListener('click', kick);
+        return {
+            start: () => { fresh = true; clearTimeout(timer); timer = setTimeout(take, RP.WAIT); },
+            final: () => { clearTimeout(timer); take(); return frames.slice(); },   // 按「完成」那一刻補拍最後一張，回這一盤的整串
+            count: () => frames.length,
+        };
+    }
+    // 一串小圖 → 存檔那一格 { v, w, h, f:[dataURL] }：第一張、最後一張一定在，中間平均挑；超過上限照 RP.TRY 往下縮
+    function _rpPack(frames) {
+        if (!frames || frames.length < 2) return null;
+        const doc = frames[0].c.ownerDocument;
+        const pick = (n) => {
+            const L = frames.length;
+            if (L <= n) return frames.slice();
+            const out = [];
+            for (let i = 0; i < n; i++) out.push(frames[Math.round(i * (L - 1) / (n - 1))]);
+            return out;
+        };
+        for (const [n, w, h, q] of RP.TRY) {
+            const f = pick(n).map(fr => {
+                const c = doc.createElement('canvas'); c.width = w; c.height = h;
+                c.getContext('2d').drawImage(fr.c, 0, 0, w, h);
+                let u = c.toDataURL('image/webp', q);
+                if (!/^data:image\/webp/.test(u)) u = c.toDataURL('image/png');   // iPhone 舊版不會存 webp
+                c.width = c.height = 0;
+                return u;
+            });
+            const o = { v: 1, w, h, f };
+            if (JSON.stringify(o).length <= RP.CAP) return o;
+        }
+        return null;
     }
 
     // ================================================================
@@ -2180,11 +2271,12 @@
             if (!r.ok) { eng.hint(r.why); if (go) go.disabled = false; return; }
             if (!r.again) { kit.tried[r.key] = r.v.tier; try { fund = await C.getFund(); } catch (e) {} B.refreshStats && B.refreshStats(); if (r.home && Object.keys(r.home).length) { await loadPan(); eng.tray(); } }
             lastKey = '';
+            const reel = rec.final();   // 這一盤的做菜縮時（上架才存）
             const photo = _photo(eng.snapCanvas());
-            await showResult(sum, r, photo);
+            await showResult(sum, r, photo, reel);
             if (go) go.disabled = false;
         };
-        const showResult = async (sum, r, photo) => {
+        const showResult = async (sum, r, photo, reel) => {
             const T = B.tierText || {}, v = r.v, ok = v.tier === 'S' || v.tier === 'A';
             const menu = await C.getMenu();
             const onMenu = menu.some(m => m.key === r.key);
@@ -2230,7 +2322,9 @@
                 const btn = e.currentTarget;
                 btn.disabled = true;
                 const name = (res.querySelector('.ock-name-in')?.value || '').trim();
-                const sr = await _shelve(sum, v, r.key, name, ai ? ai.review : '', photo);
+                let rp = null;
+                try { rp = _rpPack(reel); } catch (er) { console.warn('[CafeKitchen] 做菜縮時沒存成', er); }
+                const sr = await _shelve(sum, v, r.key, name, ai ? ai.review : '', photo, rp);
                 const box = btn.closest('.ock-name');
                 if (!sr.ok) { btn.disabled = false; box.insertAdjacentHTML('afterend', '<div class="ock-why">' + _esc(sr.why) + '</div>'); return; }
                 if (free) { free = false; lastKey = ''; kit = await _kit(); }   // 第一道上架了：之後試做照價
@@ -2246,6 +2340,9 @@
             });
         };
         W0.eng = _engine(root, { st: st0, bg: ART.bg, oven: ART }, api);
+        const rec = _recorder(root, () => W0.eng);
+        rec.start();
+        W0.rec = rec;
         _lastSt = st0;
         W0.timer = win.setInterval(() => { if (!root.isConnected) { win.clearInterval(W0.timer); return; } paintCost(); }, 450);
         paintCost();
@@ -2351,6 +2448,24 @@
         try { v = B ? await B.get(k, '') : ''; } catch (e) {}
         _imgCache.set(k, v || '');
         return v || null;
+    }
+    // 🎞 店員備餐要播的：照成交紀錄上的菜名找菜單那道 → { id, name, frames:[dataURL], photo }；
+    //   菜單上沒有（舊單、宿舍的訂單、改過名）回 null，那邊照舊只有進度條。frames 空＝改版前上架的，只有成品照
+    const _rpCache = new Map();
+    async function replayOf(item) {
+        const B = _B();
+        if (!B || !item) return null;
+        let menu = [];
+        try { menu = await B.get('menu', []); } catch (e) {}
+        const m = (menu || []).find(x => x && x.name === String(item));
+        if (!m) return null;
+        if (_rpCache.has(m.id)) return _rpCache.get(m.id);
+        let rp = null;
+        try { rp = m.dish && m.dish.rp ? await B.get(m.dish.rp, null) : null; } catch (e) {}
+        const photo = m.dish && m.dish.img ? await dishImg(m.id) : null;
+        const out = { id: m.id, name: m.name, frames: rp && Array.isArray(rp.f) ? rp.f.slice(0, 12) : [], photo: photo || null };
+        _rpCache.set(m.id, out);
+        return out;
     }
     function tags() { return Array.from(new Set(Object.keys(TASTE).map(id => TASTE[id][0]).filter(Boolean))); }
     // 🎯 願望清單（os_cafe_wish.js）用：有哪些檯子、料叫什麼（同一個短名＝同一種東西，草莓餡、草莓抹面都算草莓）；這一盤用了什麼、主味是什麼
@@ -2463,5 +2578,5 @@
         doc.head.appendChild(st);
     }
 
-    win.OS_CAFE_KITCHEN = window.OS_CAFE_KITCHEN = { render, open, close, thumb, dishImg, tags, judge, catalog, facts };
+    win.OS_CAFE_KITCHEN = window.OS_CAFE_KITCHEN = { render, open, close, thumb, dishImg, replayOf, tags, judge, catalog, facts, _rp: { RP, pack: _rpPack, reel: () => (_win && _win.rec ? _win.rec.count() : 0) } };
 })();

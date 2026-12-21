@@ -24,8 +24,8 @@
     const MAX_BYTES = 3500000;      // 伺服器一般請求上限 4MB，留一點
     const APPS = { book_cafe: 1, raw_agency: 1 };
     // 書咖整個 app 的 global 那幾塊都送（手機開的是原本那扇窗，菜單、研發、人手、訪客、書單每頁讀的都要有）；
-    //   照片那幾塊（菜單照片 dimg_、願望照片 wimg_）不送；長清單只留最後幾筆
-    const CAFE_SKIP = /^(dimg_|wimg_)/;
+    //   照片那幾塊（菜單照片 dimg_、做菜縮時 drp_、願望照片 wimg_）不送；長清單只留最後幾筆
+    const CAFE_SKIP = /^(dimg_|drp_|wimg_)/;
     const CAFE_TRIM = { visits: 80, shifts: 10 };
     const SECRET_RE = /(api_?key|token|secret|password|passwd|authorization|bearer)/i;
 

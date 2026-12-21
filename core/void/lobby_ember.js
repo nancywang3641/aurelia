@@ -767,9 +767,44 @@
         if (walking && !_rafOn) { _rafOn = true; requestAnimationFrame(_follow); }
     }
 
+    // 🤲 這位身上的一隻拳頭，單獨一張圖（書咖備餐時在櫃檯上搓泡泡，lobby_cafe_prep.js）：衣櫥正面站著那格裡的拳頭原樣拿出來，膚色、描邊跟他身上一樣。
+    //   沒綁衣櫥、衣櫥那格沒有拳頭 → null（那邊自己畫圓的）。每人做一次，記在綁定上
+    async function fistImg(n) {
+        const b = n && n._ember;
+        if (!b || !b.ready || !b.ready.c || typeof b.ready.c.inner !== 'function') return null;
+        if (b.fist !== undefined) return b.fist;
+        b.fist = null;
+        const NS = 'http://www.w3.org/2000/svg', G = b.ready.geo || {};
+        const cx = (G.cx && G.cx.front) || 0, gy = G.ground || 0;
+        const vb = [cx - CELL_W, gy - CELL_W * 2, CELL_W * 2, CELL_W * 2.2], PXW = 400, k = PXW / vb[2];
+        const sv = document.createElementNS(NS, 'svg');
+        sv.setAttribute('viewBox', vb.join(' '));
+        sv.setAttribute('width', PXW); sv.setAttribute('height', Math.round(vb[3] * k));
+        sv.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';
+        try {
+            sv.innerHTML = b.ready.c.inner({ motion: 'idle', view: 'front', t: 0, blink: 0, clock: 0 });
+            document.body.appendChild(sv);
+            const f = sv.querySelector('[data-mochi^="fist"]');
+            if (!f) return null;
+            const R = sv.getBoundingClientRect(), r = f.getBoundingClientRect();
+            if (!r.width || !r.height) return null;
+            const pad = 2, x = vb[0] + (r.left - R.left) / k - pad, y = vb[1] + (r.top - R.top) / k - pad, w = r.width / k + pad * 2, h = r.height / k + pad * 2;
+            let html = f.outerHTML;   // 拳頭外面那幾層的位移照原樣包回去
+            for (let p = f.parentElement; p && p !== sv; p = p.parentElement) { const t = p.getAttribute('transform'); if (t) html = '<g transform="' + t.replace(/"/g, '&quot;') + '">' + html + '</g>'; }
+            const defs = [...sv.querySelectorAll('defs')].map(d => d.outerHTML).join('');
+            const out = 120, src = '<svg xmlns="' + NS + '" viewBox="' + [x, y, w, h].map(v => v.toFixed(2)).join(' ') + '" width="' + out + '" height="' + Math.round(out * h / w) + '">' + defs + html + '</svg>';
+            const img = new Image();
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+            await img.decode();
+            b.fist = img;
+        } catch (e) { b.fist = null; }
+        finally { try { sv.remove(); } catch (e) {} }
+        return b.fist;
+    }
+
     window.LobbyEmber = {
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
-        bind, unbind,
+        bind, unbind, fistImg,
         eyeSeg, EYE_SETS,           // 👀 大家共用的眼睛：eyeSeg(固定這人的字, 女生?, 眼色hex) → 長相 id 第六格「款式~hex」（素顏企劃照試鏡照挑色也叫這個）
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
         look: charOf, wakeForDraw,

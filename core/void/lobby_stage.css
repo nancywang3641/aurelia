@@ -537,6 +537,8 @@
   background:rgba(255,250,242,.94); box-shadow:0 4px 14px rgba(90,60,30,.2); display:flex; align-items:center; gap:6px;
   animation:lstage-gift-in .35s ease-out, lstage-gift-out .6s ease-in 5.4s forwards; }
 .lstage-gift-pop i { color:#c47a3a; }
+/* 書咖店員備餐：櫃檯上的泡泡手＋頭上做菜縮時（lobby_cafe_prep.js；位置大小由程式照店員算） */
+.lstage-prep { position:absolute; z-index:3140; pointer-events:none; }
 @keyframes lstage-gift-in { from { opacity:0; margin-top:10px; } to { opacity:1; margin-top:0; } }
 @keyframes lstage-gift-out { to { opacity:0; margin-top:-8px; } }
 .ltp-dots { display:flex; gap:4px; }
