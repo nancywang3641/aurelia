@@ -137,7 +137,8 @@ function finish(result) {
         // 黑幕淡出時先擺好演員；幕收完的同一拍才開始掉落。
         const LI = win.LobbyIntro || window.LobbyIntro;
         const run = LI?.play ? LI.play({ revealed }) : revealed;
-        run.catch(() => {}).then(() => { if (wantDress) setTimeout(openDress, 400); });
+        _introRun = true;
+        run.catch(() => {}).then(() => { _introRun = false; if (wantDress) setTimeout(openDress, 400); });
     }
 }
 function fitHz() { if (root) root.style.setProperty('--ag-hz', Math.round(win.innerHeight * HZ) + 'px'); }
@@ -515,6 +516,9 @@ function play_(opts) {
 }
 // 照規矩決定要不要播：網頁版每次、酒館只有第一次；設置裡關掉就都不播。真正第一次來的人演完整版
 async function auto() {
+    try { return await auto_(); } finally { noticeLater(); }
+}
+async function auto_() {
     if (!autoOn()) return { skipped: true };
     if (!isStandalone() && seen()) return { skipped: true };
     try { if (/[?&]nogate\b/.test(win.location.search)) return { skipped: true }; } catch (e) {}
@@ -533,6 +537,81 @@ function setAuto(on) {
     return A && A.lsSet ? A.lsSet(AUTO_KEY, on ? '1' : '0', '打開時播開場') : false;
 }
 
-const API = { play: play_, auto, autoOn, setAuto, get busy() { return busy; } };
+/* ================= 使用聲明 =================
+   開場（新玩家還有序章）收掉後跳一次的卡片：倒數完才能按掉。看過記 NOTICE_KEY；內容改了要所有人重看就換鍵名的版號。
+   每 NOTICE_POLL 毫秒看一次「開場、開機層、序章都不在，奧瑞亞看得見」才出，出過就停；網址帶 ?nogate 不出。
+   按鈕名字不帶 close：AUI 的 Esc 會去按帶 close 的鈕，倒數還沒完不能被它關掉。 */
+const NOTICE_KEY = 'aurelia_notice_seen_v1';
+const NOTICE_WAIT = 5, NOTICE_POLL = 1200;
+const NOTICE_ROWS = [
+    ['授權', '本作免費發佈，禁止販售、二傳與收費代裝。付費取得者請向賣家要求退款。'],
+    ['製作', '由 Claude、ChatGPT 與 R 共同製作，內容全由 AI 撰寫。介意者請繞道。'],
+];
+let _introRun = false, _noticeIv = 0, _noticeEl = null;
+function noticeSeen() { try { return !!localStorage.getItem(NOTICE_KEY); } catch (e) { return true; } }
+function noticeClear() {
+    if (busy || _introRun || doc.getElementById('aurelia-gate') || doc.getElementById('aurelia-boot')) return false;
+    const LI = win.LobbyIntro || window.LobbyIntro;
+    if (LI) {
+        if (LI.busy) return false;
+        try { if (localStorage.getItem(LI.STATE_KEY) && !LI.isDone()) return false; } catch (e) {}   // 序章演到一半重整，等它接回去演完
+    }
+    if (!isStandalone()) {
+        const panel = doc.getElementById('aurelia-embedded-root');
+        if (!panel || panel.classList.contains('ag-waiting') || !panel.getClientRects().length) return false;
+    }
+    return true;
+}
+function noticeLater() {
+    if (_noticeIv || _noticeEl || noticeSeen()) return;
+    try { if (/[?&]nogate\b/.test(win.location.search)) return; } catch (e) {}
+    _noticeIv = setInterval(() => {
+        if (noticeSeen()) { clearInterval(_noticeIv); _noticeIv = 0; return; }
+        if (!noticeClear()) return;
+        clearInterval(_noticeIv); _noticeIv = 0;
+        noticeOpen();
+    }, NOTICE_POLL);
+}
+function noticeOpen() {
+    if (_noticeEl) return;
+    const PX = win.PxBase || window.PxBase;
+    const el = doc.createElement('div');
+    el.id = 'aurelia-gate-notice';
+    el.innerHTML =
+        '<div class="agn-card pxb-win pxb-lobby" role="alertdialog" aria-modal="true" aria-label="使用聲明">' +
+            '<div class="agn-head">' + (PX && PX.title ? PX.title('使用聲明', 'Notice') : '<b>使用聲明</b>') + '</div>' +
+            '<div class="agn-body">' +
+                NOTICE_ROWS.map(r => '<div class="agn-row"><small>' + esc(r[0]) + '</small><p>' + esc(r[1]) + '</p></div>').join('') +
+            '</div>' +
+            '<div class="agn-foot"><button class="pxb-btn is-main agn-ok" type="button" disabled>我知道了<i class="agn-n">' + NOTICE_WAIT + '</i></button></div>' +
+            '<div class="agn-bar"><i></i></div>' +
+        '</div>';
+    el.style.setProperty('--agn-wait', NOTICE_WAIT + 's');
+    doc.body.appendChild(el);
+    _noticeEl = el;
+    const card = el.querySelector('.agn-card'), ok = el.querySelector('.agn-ok'), num = el.querySelector('.agn-n');
+    try { if (PX && PX.winFx) PX.winFx(card, 'in', { scrim: el }); } catch (e) {}
+    let left = NOTICE_WAIT;
+    const iv = setInterval(() => {
+        if (!el.isConnected) { clearInterval(iv); return; }
+        left--;
+        if (left > 0) { num.textContent = left; return; }
+        clearInterval(iv);
+        num.remove(); ok.disabled = false; el.classList.add('agn-ready');
+        try { ok.focus({ preventScroll: true }); } catch (e) {}
+    }, 1000);
+    ok.onclick = () => {
+        if (ok.disabled) return;
+        const A = win.AUI || window.AUI;
+        if (A && A.lsSet) A.lsSet(NOTICE_KEY, String(Date.now()), '使用聲明看過了');
+        el.classList.add('agn-leaving');
+        const gone = () => { el.remove(); if (_noticeEl === el) _noticeEl = null; };
+        let fx = null;
+        try { fx = PX && PX.winFx ? PX.winFx(card, 'out', { scrim: el }) : null; } catch (e) {}
+        if (fx && fx.then) fx.then(gone, gone); else gone();
+    };
+}
+
+const API = { play: play_, auto, autoOn, setAuto, get busy() { return busy; }, NOTICE_KEY, _notice: noticeOpen };
 win.AureliaGate = API; window.AureliaGate = API;
 })();

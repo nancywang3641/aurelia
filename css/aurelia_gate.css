@@ -259,3 +259,37 @@
   #aurelia-gate .ag-ring{width:72px;height:72px;margin-top:10px;font-size:13px}
   #aurelia-gate .ag-back{margin-top:8px}
 }
+
+/* ================= 使用聲明（core/aurelia_gate.js 的 noticeOpen）：開場收掉後跳一次，倒數完才能按掉 =================
+   疊在大廳上面的小卡，照大廳工具窗的白藍皮（.pxb-win.pxb-lobby）；點了就收的小卡不鋪網格、不放狀態列。
+   層級比開關窗的串串（2147483000）低一點，串串才畫在卡片上面。 */
+#aurelia-gate-notice{position:fixed;inset:0;z-index:2147482990;display:grid;place-items:center;
+  padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background:rgba(18,26,52,.48);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-tap-highlight-color:transparent}
+#aurelia-gate-notice.agn-leaving{pointer-events:none}
+#aurelia-gate-notice *{box-sizing:border-box}
+#aurelia-gate-notice .agn-card{display:flex;flex-direction:column;width:min(460px,100%);max-height:100%;overflow:hidden;border-radius:18px;
+  background:linear-gradient(178deg,#fff,#fbfcfe 55%,#f4f6fb);color:var(--pxb-ink);
+  box-shadow:0 14px 40px rgba(31,58,104,.4),inset 0 0 0 1px rgba(42,74,128,.16)}
+#aurelia-gate-notice .agn-head{flex:0 0 auto;padding:24px 28px 0}
+#aurelia-gate-notice .agn-head .pxb-ttl{--pxb-rise:24px}
+#aurelia-gate-notice .agn-body{flex:1 1 auto;min-height:0;overflow:auto;padding:20px 28px 4px}
+#aurelia-gate-notice .agn-row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:baseline;padding:14px 0}
+#aurelia-gate-notice .agn-row + .agn-row{border-top:1px solid var(--pxb-line)}
+#aurelia-gate-notice .agn-row small{margin:0;font-size:12px;font-weight:700;line-height:1.8;letter-spacing:.18em;color:var(--pxb-ink2);white-space:nowrap}
+#aurelia-gate-notice .agn-row p{margin:0;font-size:15px;line-height:1.8;letter-spacing:.02em;color:var(--pxb-ink);text-wrap:pretty}
+#aurelia-gate-notice .agn-foot{flex:0 0 auto;display:flex;justify-content:flex-end;padding:12px 28px 20px}
+#aurelia-gate-notice .agn-ok{min-width:136px;min-height:44px;font-size:15px}
+#aurelia-gate-notice .agn-ok:disabled{opacity:.6}
+#aurelia-gate-notice .agn-n{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:2px;border-radius:11px;
+  background:rgba(244,239,227,.2);font:700 12px/1 ui-monospace,Consolas,monospace;font-style:normal}
+#aurelia-gate-notice .agn-bar{flex:0 0 auto;height:3px;background:var(--pxb-line)}
+#aurelia-gate-notice .agn-bar i{display:block;width:100%;height:100%;background:var(--pxb-lit);transform-origin:left center;animation:agn-bar var(--agn-wait,5s) linear forwards}
+@keyframes agn-bar{to{transform:scaleX(0)}}
+@media (max-width:480px){
+  #aurelia-gate-notice .agn-head{padding:22px 22px 0}
+  #aurelia-gate-notice .agn-body{padding:16px 22px 4px}
+  #aurelia-gate-notice .agn-row{grid-template-columns:minmax(0,1fr);gap:4px}
+  #aurelia-gate-notice .agn-foot{padding:12px 22px 18px}
+  #aurelia-gate-notice .agn-ok{width:100%}
+}

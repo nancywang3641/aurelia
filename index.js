@@ -3,7 +3,7 @@
 // @version      4.3.0
 // @description  修復 CSS 破圖問題，刪除多餘 APP，專注於 RPG、微信與長線劇情。
 // @author       none
-// @license      免費使用、禁止販售與收費代裝（全文見同資料夾 LICENSE；11-26 前這行寫的 MIT 是舊樣板）
+// @license      免費使用、禁止販售、二傳與收費代裝（全文見同資料夾 LICENSE；11-26 前這行寫的 MIT 是舊樣板）
 
 // 🔥 0. 偵測載入來源，決定所有檔案（JS / CSS）要從哪裡載
 //    ① 原生擴展安裝（酒館 Extensions 直接裝）→ 偵測得到 index.js 的 script 標籤 → 走本地路徑（行為不變）

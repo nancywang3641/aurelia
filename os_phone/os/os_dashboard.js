@@ -240,7 +240,7 @@
             '  <div class="dsh-title-row">' + (PX ? PX.title('控制台', 'Console') : '<h1 class="dsh-h1">控制台</h1>') +
             '<span class="dsh-ver" id="dsh-ver" title="這台裝置現在跑的版本"></span><button type="button" class="dsh-upd" id="dsh-upd" hidden><i class="fa-solid fa-arrows-rotate"></i><span>有新版</span></button></div>' +
             // 授權那一行（11-26「我只是不想別人賣入口」）：付費拿到的人一打開就看得到。全文在專案根目錄 LICENSE
-            '  <div class="dsh-free">本作免費發佈，禁止販售與收費代裝。付費取得者請向賣家要求退款。</div>' +
+            '  <div class="dsh-free">本作免費發佈，禁止販售、二傳與收費代裝。付費取得者請向賣家要求退款。</div>' +
             '  <div class="dsh-head">' +
             '    <div class="dsh-tabs pxb-tabs" role="tablist">' + _tabsHtml() + '</div>' +
             '    <div class="dsh-pill" id="dsh-pill"><i class="fa-solid fa-bolt"></i><span>—</span></div>' +
