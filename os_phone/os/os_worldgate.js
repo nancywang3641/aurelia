@@ -4320,6 +4320,43 @@
         return { entered, wait, cancel() { if (ctl) ctl(); release(); } };
     }
 
+    // ── 酒館聊天裡那四則世界門指令（世界啟動／暫時下線／回到世界／撤離回程）只改顯示、收成一行 ──
+    //   存檔和送給模型的字一個都不動：進門、撤離兩則的原文有好幾處在認（_tripPlans、_planRawChapters、state_schema），
+    //   之後每一輪主持 AI 也還要讀到那些規矩。所以只掛一條「僅修改聊天顯示」的酒館正則，不改訊息本身。
+    //   🚨 現況已經對就絕不寫：寫正則會讓酒館重載聊天（同 vn_free_mode 的 _setHistoryRegex），無條件寫會一直刷頁。
+    //   🚨 一頁只試一次：酒館助手不在時 updateTavernRegexesWith 是空的，不重試；使用者自己停用的那條不再打開。
+    const FOLD_RX_NAME = '[世界門] 指令收成一行';
+    const FOLD_RX_FIND = '/^\\s*(🌌 NEXUS PARALLAX · (?:世界啟動|暫時下線|回到世界|撤離回程))\\r?\\n━+\\r?\\n\\[System:[^\\n]*?視差世界「([^」\\n]+)」[\\s\\S]*━+\\s*$/';
+    const FOLD_RX_TO = '$1 ·「$2」';
+    let _foldTried = false;
+    async function _ensureFoldRegex() {
+        if (_foldTried || _pwa()) return 'skip';
+        const th = _th();
+        if (!th || !th.updateTavernRegexesWith || !th.getTavernRegexes) return 'skip';
+        _foldTried = true;
+        let old = null;
+        try { old = (th.getTavernRegexes() || []).find(r => r && r.script_name === FOLD_RX_NAME) || null; } catch (e) {}
+        if (old && old.find_regex === FOLD_RX_FIND && old.replace_string === FOLD_RX_TO) return 'same';
+        await th.updateTavernRegexesWith(rx => {
+            const out = (rx || []).filter(r => r && r.script_name !== FOLD_RX_NAME);
+            out.push({
+                id: (old && old.id) || (th.uuidv4 ? th.uuidv4() : ('wg_fold_rx_' + Math.random().toString(36).slice(2))),
+                script_name: FOLD_RX_NAME,
+                enabled: old ? old.enabled !== false : true,
+                find_regex: FOLD_RX_FIND,
+                replace_string: FOLD_RX_TO,
+                trim_strings: [],
+                source: { user_input: true, ai_output: false, slash_command: false, world_info: false },
+                destination: { display: true, prompt: false },
+                run_on_edit: true,
+                min_depth: null, max_depth: null,
+                markdownOnly: true, promptOnly: false, substituteRegex: 0
+            });
+            return out;
+        }, { type: 'global' });
+        return 'written';
+    }
+
     // ── DIVE:切書→開場指令注入聊天→收面板 ──
     // 回傳 'sent'（真的送出去了）／'stuck'（塞進去了但沒送出）／'nofield'（連輸入框都找不到）
     // 🚨不能只看「值塞進去了」就當成功:沒開 API 時酒館會鎖住送出鍵,點下去沒反應、文字留在框裡,
@@ -4749,6 +4786,7 @@
         // 延遲是等酒館把 chatId 切過去,太早讀到的還是上一個聊天室(同 vn_free_mode 的作法)
         win.eventOn(ev.CHAT_CHANGED, () => { setTimeout(_resync, 800); });
         setTimeout(_resync, 3000);   // 開機也對一次:上一輪關掉時停在哪個世界不算數
+        setTimeout(() => { _ensureFoldRegex().catch(e => console.warn('[Worldgate] 指令收成一行的正則沒掛上', e)); }, 6000);
         console.log('[Worldgate③] 🔄 換聊天室自動對燈已掛載');
     }
     _initChatHook();
@@ -7675,6 +7713,8 @@
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
         logOn, setLogOn, logWanted, logAddendum, logCommit, logView,   // 🎬 場記表（11-18）
-        _divePrompt, _cardsBlock };   // 本機測試用（委託帶進開場）
+        _divePrompt, _cardsBlock,   // 本機測試用（委託帶進開場）
+        _foldTest: { ensure: _ensureFoldRegex, find: FOLD_RX_FIND, to: FOLD_RX_TO, name: FOLD_RX_NAME,
+            texts: (w) => [_divePrompt(w, false), _divePrompt(w, true), _pausePrompt(w, null), _resumePrompt(w, null), _returnPrompt(w, null, [], null, 0)] } };   // 本機測試用（四則指令收成一行）
     console.log('[Worldgate③] 世界門面板就緒');
 })();
