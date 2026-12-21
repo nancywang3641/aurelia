@@ -2400,9 +2400,12 @@
             S.raf = requestAnimationFrame(tick);
         }
     }
+    // 舞台睡著（被 app、劇情蓋住）時在外層掛一個記號，CSS 動畫（手環）看它停；醒來拿掉
+    function _asleep(on) { const h = S.root && S.root.parentElement; if (h && h.classList.contains('lstage-asleep') !== on) h.classList.toggle('lstage-asleep', on); }
     function tick(now) {
         if (_stageHidden()) {
             S.raf = null;
+            _asleep(true);
             S.sleepT = setTimeout(() => {
                 if (!S.active) return;
                 S.last = performance.now();
@@ -2410,6 +2413,7 @@
             }, 500);
             return;
         }
+        _asleep(false);
         const dt = Math.min(50, now - S.last); S.last = now;
         update(dt);
         _weatherTick(dt);
@@ -3721,6 +3725,7 @@
         S.joy = null;   // 清搖桿殘留方向
         endTalk();
         cancelAnimationFrame(S.raf);
+        _asleep(false);
         if (S.sleepT) { clearTimeout(S.sleepT); S.sleepT = null; }
         _wx = null; S._wxRoll = null;   // 🌦 天氣層 canvas 跟著 S.root.remove() 一起走;auto骰子下次進場重擲
         window.removeEventListener('resize', fitCamera);
