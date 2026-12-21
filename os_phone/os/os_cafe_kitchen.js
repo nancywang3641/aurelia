@@ -11,6 +11,7 @@
 //   錢、菜單、後廚資料的寫入一律走 OS_CAFE._b.locked（跟結算同一條排隊）。要排在 os_cafe.js 後面。
 //   畫盤子的引擎（_engine）原本是 tmp/kitchen_lab/v2.html 的小樣，一筆一筆調過
 //   （奶油連續一條、裡面下深上亮、疊層鎖在按下去那層；醬只有整灘外圈；料立著跟盤子同一個角度；起司融成一灘、焦斑＝顏色分層＋雜訊），搬進來沒改畫法。
+//   手上那樣料的工具列（_engine 的 toolbar）：蛋糕的花嘴、醬料粗細、撒料的範圍和疏密、配料大小，只影響下一筆；蛋糕的兩層內餡在 layersUI、麵團的起始形狀在 formsUI。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -138,7 +139,7 @@
               { id: 'straw', name: '草莓', kind: 'piece', r: 15 }, { id: 'blueberry', name: '藍莓', kind: 'piece', r: 9 },
               { id: 'mintleaf', name: '薄荷', kind: 'piece', r: 12 }, { id: 'sprinkle', name: '彩色顆粒', kind: 'scatter' }, { id: 'nuts', name: '堅果', kind: 'scatter' },
               { id: 'chips', name: '巧克力豆', kind: 'scatter' }, { id: 'sugar', name: '糖粉', kind: 'scatter' } ],
-            hint: '奶油：按著拖，擠出連續一條；停著不動會鼓成一坨；要疊高就放開，在奶油上再按一次。草莓、藍莓放在奶油上會坐在上面。蛋糕體、內餡、外層的口味在下面「蛋糕體」換。' },
+            hint: '先挑花嘴再擠奶油，其他料點一下放一顆。要換內餡就點「內餡」那一格，胚和外層在下面「蛋糕體」換。' },
           // 蛋糕本身（11-13：蛋糕胚要能分口味、配內餡）：點一下就換，不用放到盤子上
           cakebody: { tray: [
               { id: 'sp_vanilla', name: '原味', kind: 'body', part: 'sponge', c: '#f0cf8c', crust: '#d9a85e', crumb: 'rgba(190,140,70,.35)' },
@@ -174,7 +175,7 @@
               { id: 'karaage', name: '炸雞塊', kind: 'piece', r: 15 }, { id: 'terichk', name: '照燒雞腿', kind: 'piece', r: 27 }, { id: 'salmon', name: '煎鮭魚', kind: 'piece', r: 20 },
               { id: 'tamago', name: '玉子燒', kind: 'piece', r: 14 }, { id: 'greens', name: '燙青菜', kind: 'piece', r: 15 }, { id: 'cucumber', name: '小黃瓜', kind: 'piece', r: 11 },
               { id: 'kimchi', name: '泡菜', kind: 'piece', r: 13 }, { id: 'braisedegg', name: '滷蛋', kind: 'piece', r: 13 }, { id: 'fruitcut', name: '水果', kind: 'piece', r: 8 } ],
-            hint: '飯：手指在格子裡推開，停著會堆多一點。配菜：點一下放一塊，放好的拖得動。' },
+            hint: '飯：手指在格子裡推開，停著會堆多一點。配菜：點一下放一份，拿著同一道菜就能拖動放好的。' },
           cup: { tray: [
               { id: 'pearl', name: '珍珠', kind: 'ctop' }, { id: 'cpearl', name: '彩色珍珠', kind: 'ctop' }, { id: 'pudding', name: '布丁', kind: 'ctop' }, { id: 'grass', name: '仙草', kind: 'ctop' }, { id: 'coco', name: '椰果', kind: 'ctop' },
               { id: 'ice', name: '冰塊', kind: 'cice' },
@@ -209,7 +210,7 @@
               { id: 'bt_wash', name: '刷蛋液', kind: 'bwash', grp: '外面' }, { id: 'bt_sesame', name: '白芝麻', kind: 'btop', grp: '外面' }, { id: 'bt_bsesame', name: '黑芝麻', kind: 'btop', grp: '外面' },
               { id: 'bt_oat', name: '燕麥', kind: 'btop', grp: '外面' }, { id: 'bt_almond', name: '杏仁片', kind: 'btop', grp: '外面' }, { id: 'bt_pearl', name: '珍珠糖', kind: 'btop', grp: '外面' },
               { id: 'bt_cheese', name: '起司絲', kind: 'btop', grp: '外面' } ],
-            hint: '先點「水」「牛奶」加進麵粉，拿「揉」在麵團上來回推；之後可以包餡、捏形狀、劃刀、撒料，再送進烤箱。' },
+            hint: '先點「水」或「牛奶」加進麵粉，拿「揉」在麵團上來回推；揉好選一個形狀再用「捏」拉邊，之後包餡、劃刀、撒料，再送進烤箱。' },
         };
         let st = opts.st || 'burger', pick = null, S = null, dirty = true, area = null;
         const cv = $('cv'), cx = cv.getContext('2d');
@@ -279,23 +280,67 @@
             c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(200, 227, 186, 58, 0, 0, 6.2832); c.fill();
             c.strokeStyle = '#ece5d6'; c.lineWidth = 2; c.beginPath(); c.ellipse(200, 228, 150, 44, 0, 0, 6.2832); c.stroke();
             c.fillStyle = 'rgba(0,0,0,.12)'; c.beginPath(); c.moveTo(T[0] - 6, T[1] + h + 4); c.lineTo(F[0], F[1] + h + 8); c.quadraticCurveTo(C[0] + 14, C[1] + h + 6, B[0] + 8, B[1] + h); c.closePath(); c.fill();
-            const bd = S.body || {}, SP = tool(bd.sponge) || tool('sp_vanilla'), FI = tool(bd.fill) || tool('fi_straw'), CO = tool(bd.coat) || tool('co_white');   // 胚、內餡、外層抹面
+            const bd = S.body || {}, SP = tool(bd.sponge) || tool('sp_vanilla'), ins = insideOf(bd), FI = tool(ins[0]) || SP, CO = tool(bd.coat) || tool('co_white');   // 胚、內餡（兩層都清空＝整塊胚）、外層抹面
             // 外側那圈（抹面）
             c.fillStyle = CO.side; c.beginPath(); c.moveTo(F[0], F[1]); c.quadraticCurveTo(C[0], C[1], B[0], B[1]); c.lineTo(B[0], B[1] + h); c.quadraticCurveTo(C[0], C[1] + h, F[0], F[1] + h); c.closePath(); c.fill();
             // 前面的切面：一層一層（上面一條抹面、胚、內餡、胚、底下烤上色的那一層）
             const band = (f0, f1, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(T[0], T[1] + h * f0); c.lineTo(F[0], F[1] + h * f0); c.lineTo(F[0], F[1] + h * f1); c.lineTo(T[0], T[1] + h * f1); c.closePath(); c.fill(); };
             const at = (k, f) => [T[0] + (F[0] - T[0]) * k, T[1] + (F[1] - T[1]) * k + h * f];
             const E = (ex, ey, rx, ry, col, rot) => { c.fillStyle = col; c.beginPath(); c.ellipse(ex, ey, rx, ry, rot || 0, 0, 6.2832); c.fill(); };
-            band(0, 1, SP.c); band(0, .1, CO.top); band(.42, .56, FI.c); band(.9, 1, SP.crust);
+            band(0, 1, SP.c); band(0, .1, CO.top); band(.42, .56, insideCol(FI)); band(.9, 1, SP.crust);
             if (FI.fruit === 'straw') for (let i = 0; i < 7; i++) { const [x, y] = at(.12 + i * .125, .49); E(x, y, 9, 3.6, '#e25563', .2); E(x, y, 5, 1.6, '#f39aa2', .2); }
             else if (FI.fruit === 'blue') for (let i = 0; i < 10; i++) { const [x, y] = at(.08 + i * .092, .49 + (i % 2 ? .02 : -.02)); E(x, y, 3.6, 3.2, '#3b4690'); E(x - 1, y - 1, 1.2, .9, '#8a98dc'); }
             else if (FI.fruit === 'bean') for (let i = 0; i < 16; i++) { const [x, y] = at(.06 + rnd(i + 70) * .9, .45 + rnd(i + 80) * .08); E(x, y, 2.4, 1.6, '#7a2a22', rnd(i) * 3); }
             if (FI.gloss) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.5; c.beginPath(); const p0 = at(.05, .45), p1 = at(.95, .45); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); }
             for (let i = 0; i < 46; i++) { const f = rnd(i + 50) > .5 ? .14 + rnd(i + 9) * .25 : .6 + rnd(i + 9) * .27, [x, y] = at(.06 + rnd(i) * .9, f); E(x, y, 1.6 + rnd(i + 3) * 1.4, 1, SP.crumb); }
             if (SP.chip) for (let i = 0; i < 22; i++) { const f = rnd(i + 150) > .5 ? .15 + rnd(i + 109) * .22 : .6 + rnd(i + 109) * .25, [x, y] = at(.06 + rnd(i + 120) * .88, f); E(x, y, 2.3, 1.7, '#3d2014', rnd(i) * 3); }   // 巧克力豆胚：切面上一顆一顆
+            cutaway(c, ins);
             // 上面（抹了奶油的面）
             c.fillStyle = CO.top; c.beginPath(); c.moveTo(T[0], T[1]); c.lineTo(B[0], B[1]); c.quadraticCurveTo(C[0], C[1], F[0], F[1]); c.closePath(); c.fill();
             c.strokeStyle = CO.edge; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+          }
+        }
+
+        // ── 蛋糕的內餡：body.fill、body.plus 兩層，放哪一檯的料都行（料的 id）；空字串＝那一層沒夾 ──
+        const insideOf = (b) => [b.fill, b.plus].filter(id => id && tool(id));
+        const insideOk = (t) => !!(t && TASTE[t.id]) && (t.kind === 'body' ? t.part === 'fill' : t.id !== 'bunT' && !!(solidOf(t) || flowOf(t)));
+        const insideCol = (t) => t.c || (flowOf(t) || ['#ffefcf'])[0];
+        function cutaway(c, ids) {   // 切面上看得到的內餡。只有一層、而且是蛋糕體本來那幾種餡：drawBase 已經畫好了
+          if (!ids.length || (ids.length === 1 && tool(ids[0]).kind === 'body')) return;
+          c.save(); c.translate(CK.T[0], CK.T[1]); c.transform(1, .2, 0, 1, 0, 0);   // 貼著前面那個斜的切面
+          const L = 270, all = ids.length > 1 ? 29 : 18, top = 28 - all / 2, h = all / ids.length;
+          c.beginPath(); c.rect(0, top, L, all); c.clip();
+          ids.forEach((id, k) => {
+            const t = tool(id), flow = flowOf(t);
+            c.save(); c.translate(0, top + k * h); c.beginPath(); c.rect(0, 0, L, h); c.clip();
+            c.fillStyle = insideCol(t); c.fillRect(0, 0, L, h);
+            if (t.kind === 'body' && t.fruit) {
+              for (let i = 0; i < 10; i++) {
+                const x = 13 + i * 27;
+                c.fillStyle = { straw: '#dc5258', blue: '#494586', bean: '#863a35' }[t.fruit]; c.beginPath(); c.ellipse(x, h * .53, t.fruit === 'straw' ? 8 : 4, 4, 0, 0, 7); c.fill();
+                c.fillStyle = '#ffffff62'; c.beginPath(); c.ellipse(x - 1, h * .49, 3, 1.65, 0, 0, 7); c.fill();
+              }
+            } else if (flow || t.kind === 'body') { c.fillStyle = '#ffffff45'; c.fillRect(0, 2, L, 1.8); }   // 會流的：一條平的，上緣一道亮
+            else if (t.id === 'karaage' || t.id === 'chicken') insideChicken(c, t.id === 'karaage' ? 8 : 4, L, h);
+            else if (t.id === 'cheese') {
+              c.fillStyle = '#ffbd34'; c.fillRect(0, 0, L, h); c.fillStyle = '#ffe184'; c.fillRect(0, 1, L, h * .6);
+              for (let j = 0; j < 14; j++) { c.fillStyle = '#e69919'; c.beginPath(); c.ellipse(6 + j * 20, 4 + rnd(j) * 6, 3, 1.7, 0, 0, 7); c.fill(); }
+            } else {   // 其他的料：一顆一顆排在裡面
+              const n = t.kind === 'bg' ? 5 : t.kind === 'scatter' || t.kind === 'btop' ? 20 : 11, k2 = t.kind === 'bg' ? .96 : t.kind === 'piece' ? Math.min(1.15, 12 / (t.r || 12)) : .85;
+              for (let i = 0; i < n; i++) { c.save(); c.translate((i + .5) * L / n, h * .59); c.scale(1, h / 20); drawAny(c, t, 0, 0, k2, i * 7.18 + 6, false); c.restore(); }
+            }
+            c.fillStyle = '#5c250d30'; c.fillRect(0, 0, L, 1.5); c.fillStyle = '#81401832'; c.fillRect(0, h - 1, L, 1);
+            c.restore();
+          });
+          c.restore();
+        }
+        function insideChicken(c, n, L, h) {   // 炸雞切開：外面一圈脆皮、裡面白肉
+          for (let i = 0; i < n; i++) {
+            c.save(); c.translate((i + .5) * L / n, h * .54); c.scale(8 / n, h / 18); c.rotate((rnd(i + 52) - .5) * .24);
+            const shape = (m, col) => { c.beginPath(); for (let j = 0; j < 32; j++) { const a = j * Math.PI / 16, k = .89 + .18 * rnd(j + 41 * i), cs = Math.cos(a), sn = Math.sin(a); c.lineTo(16 * Math.sign(cs) * Math.pow(Math.abs(cs), .65) * m * k, 9 * Math.sign(sn) * Math.pow(Math.abs(sn), .7) * m * k); } c.closePath(); c.fillStyle = col; c.fill(); };
+            shape(1.06, '#a95519'); shape(.95, '#ee9733'); shape(.75, '#ffc661'); shape(.61, '#fff0cd');
+            for (let j = 0; j < 8; j++) { c.fillStyle = j % 2 ? '#b86923' : '#ffe8a7'; c.beginPath(); c.arc((rnd(i * 12 + j) - .5) * 22, (j % 3 ? 1 : -1) * (4 + rnd(i + j) * 2.5), .6 + rnd(i + j) * .65, 0, 7); c.fill(); }
+            c.restore();
           }
         }
 
@@ -309,7 +354,7 @@
           for (const id in groups) {
             const t = groups[id][0].t, rim = bk ? toastCol(t.rim, bk) : t.rim, col = bk ? toastCol(t.col, bk) : t.col;
             const pass = (col, add, dx, dy, mul) => { c.strokeStyle = col; c.fillStyle = col;
-              groups[id].forEach(s => { for (let i = 0; i < s.pts.length; i++) { const p = s.pts[i]; if (LVof(p) !== lv) continue; let q = s.pts[i - 1] || p; if (LVof(q) !== lv) q = p; const w = sauceW(p, i, now) * mul + add; c.lineWidth = w; c.beginPath(); c.moveTo(q.x + dx * w, q.y / K + dy * w + o); c.lineTo(p.x + dx * w, p.y / K + dy * w + o + .01); c.stroke(); } }); };
+              groups[id].forEach(s => { for (let i = 0; i < s.pts.length; i++) { const p = s.pts[i]; if (LVof(p) !== lv) continue; let q = s.pts[i - 1] || p; if (LVof(q) !== lv) q = p; const w = sauceW(p, i, now) * mul + Math.min(add, p.w * .46); c.lineWidth = w; c.beginPath(); c.moveTo(q.x + dx * w, q.y / K + dy * w + o); c.lineTo(p.x + dx * w, p.y / K + dy * w + o + .01); c.stroke(); } }); };
             pass(rim, 4, 0, t.grain ? .16 : .06, 1); pass(col, 0, 0, 0, 1);
             // 醬不畫高光：同一種醬抹幾筆都是一整片平的，只有整灘最外面一圈深色的邊
             if (t.grain) groups[id].forEach(s => s.pts.forEach((p, i) => { if (LVof(p) !== lv) return; const w = sauceW(p, i, now);     // 飯：一粒一粒
@@ -329,7 +374,68 @@
           c.strokeStyle = col; c.fillStyle = col; const o = -r.lv * LV;
           for (let i = 0; i < r.pts.length; i++) { const p = r.pts[i], q = r.pts[i - 1] || p; c.lineWidth = Math.max(1, p.w * mul + add); c.beginPath(); c.moveTo(q.x + dx, q.y + o + dy); c.lineTo(p.x + dx, p.y + o + dy + .01); c.stroke(); }
         }
+        // 蛋糕檯的三種花嘴（那一筆第一個點記 noz）：點花＝沿著筆跡一朵一朵、花邊＝三條稜的帶子、細線＝細細一條；兩頭都自然收尖
+        function petals(c, t, x, y, w) {
+          c.save(); c.translate(x, y); c.scale(w / 30, w / 32); c.transform(1, 0, -.085, 1, 0, 0);
+          const edge = mix(t.shade, '#783519', .18);
+          const oval = (a, b, rx, ry, fill) => { c.fillStyle = fill; c.beginPath(); c.ellipse(a, b, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+          oval(1.4, 2.7, 15, 7.6, 'rgba(95,49,13,.18)'); oval(0, .3, 14.4, 8.8, edge);
+          const base = c.createLinearGradient(-7, -17, 7, 7); base.addColorStop(0, t.hi); base.addColorStop(.5, t.col); base.addColorStop(1, t.shade);
+          oval(0, -3, 14.5, 10, base);
+          for (const k of [5, 4, 6, 3, 7, 2, 0, 1]) {   // 從後面那幾瓣畫到前面
+            const angle = (k + .21) * Math.PI / 4, side = Math.cos(angle), f = Math.sin(angle), a = angle - .45, b = angle + .45;
+            const X = i => 14.8 * Math.cos(i), Y = i => 7.8 * Math.sin(i) - 1.5;
+            const ux = X(a), uy = Y(a), vx = X(b), vy = Y(b), px = 18 * side, py = 9.8 * f - 2;
+            const g = c.createLinearGradient(ux, uy, vx, vy); g.addColorStop(0, t.shade); g.addColorStop(.23, t.col); g.addColorStop(.46, t.hi); g.addColorStop(.67, t.col); g.addColorStop(1, edge);
+            c.beginPath(); c.moveTo(4, -22); c.bezierCurveTo(-4, -16, ux + 8 * f, uy - 13, ux, uy); c.quadraticCurveTo(px, py + 3, vx, vy); c.bezierCurveTo(vx + 8 * f, vy - 12, 0, -16, 4, -22); c.fillStyle = g; c.fill();
+          }
+          const body = c.createLinearGradient(-9, -15, 9, -4); body.addColorStop(0, t.hi); body.addColorStop(.63, t.col); body.addColorStop(1, t.shade);
+          c.fillStyle = body; c.beginPath(); c.moveTo(-12, -8); c.bezierCurveTo(-9, -17, 1, -14, 4, -22); c.bezierCurveTo(6, -16, 11, -16, 12, -9); c.bezierCurveTo(9, -4, -7, -3, -12, -8); c.fill();
+          for (const [x0, x1, bottom, x2] of [[-12, -8, -2, -5], [-6, 1, 1, 3], [2, 10, 0, 9], [9, 13, -4, 13]]) {
+            const gl = c.createLinearGradient(x0, -12, x1 + 2, -8); gl.addColorStop(0, t.shade); gl.addColorStop(.32, t.col); gl.addColorStop(.62, t.hi); gl.addColorStop(1, t.col);
+            c.beginPath(); c.moveTo(4, -22); c.bezierCurveTo(-3, -19, x0 - 2, -14, x0, bottom - 4); c.quadraticCurveTo(x0 + 2, bottom + 1, x1, bottom); c.bezierCurveTo(x2 + 3, -12, -1, -16, 4, -22); c.fillStyle = gl; c.fill();
+          }
+          c.restore();
+        }
+        function smooth(pts) { let p = pts; for (let k = 0; k < 3; k++) p = p.map((s, i) => i === 0 || i === p.length - 1 ? s : { x: (p[i - 1].x + s.x * 2 + p[i + 1].x) / 4, y: (p[i - 1].y + s.y * 2 + p[i + 1].y) / 4 }); return p; }
+        function spaceOut(ps, step) {   // 沿著筆跡每隔 step 取一點
+          const out = [ps[0]]; let next = step;
+          for (let i = 1; i < ps.length; i++) { const a = ps[i - 1], b = ps[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); while (next <= d && d > 0) { out.push({ x: a.x + dx * next / d, y: a.y + dy * next / d }); next += step; } next -= d; }
+          return out;
+        }
+        function ribbon(c, t, p, thin, width) {
+          const w = width / 2; let length = 0;
+          const links = p.map((s, i) => {
+            if (i) length += Math.hypot(s.x - p[i - 1].x, s.y - p[i - 1].y);
+            const a = p[Math.max(0, i - 2)], b = p[Math.min(p.length - 1, i + 2)], tangent = Math.atan2(b.y - a.y, b.x - a.x);
+            return { x: s.x, y: s.y, nx: -Math.sin(tangent), ny: Math.cos(tangent), u: length };
+          });
+          if (length < 4) { c.fillStyle = t.col; c.beginPath(); c.arc(p[0].x, p[0].y, w, 0, 7); c.fill(); return; }
+          const path = (offset, dy, wide, color) => {
+            c.fillStyle = color; c.beginPath();
+            for (const side of [1, -1]) for (let i = 0; i < links.length; i++) {
+              const a = links[side === 1 ? i : links.length - i - 1], m = .06 + .94 * Math.min(1, Math.sqrt((length - a.u) / (w * 2.4))) * Math.min(1, .35 + a.u / (w * 1.1)), j = (offset + wide * side) * w * m;
+              c.lineTo(a.x + j * a.nx, a.y + dy * m * (thin ? w / 3.1 : w / 8) + j * a.ny * .83);
+            }
+            c.closePath(); c.fill();
+          };
+          path(0, 3, 1.1, '#68391330'); path(0, 1, 1.02, mix(t.shade, '#81421d', .2)); path(0, -1, 1, t.shade);
+          if (thin) { path(0, -1.1, .79, t.col); path(-.08, -1.8, .32, t.hi); }
+          else for (const k of [-.68, 0, .68]) { path(k, -2, .303, t.col); path(k - .035, -2.8, .13, t.hi); }
+        }
+        const flowersOf = (pts) => spaceOut(smooth(pts), 24);   // 點花那一筆上，一朵一朵的位置
         function drawCreamLevel(c, rs) {
+          if (!rs.some(r => r.pts[0].noz)) return creamTubes(c, rs);
+          for (const r of rs) {
+            const { noz, w } = r.pts[0];
+            if (!noz) { creamTubes(c, [r]); continue; }
+            c.save(); c.translate(0, -r.lv * LV);
+            if (noz === 'flower') for (const p of flowersOf(r.pts)) petals(c, r.t, p.x, p.y, w);
+            else ribbon(c, r.t, smooth(r.pts), noz === 'fine', w);
+            c.restore();
+          }
+        }
+        function creamTubes(c, rs) {   // 別的檯子擠奶油：一條有厚度的管子
           c.lineCap = 'round'; c.lineJoin = 'round';
           c.globalAlpha = .13; rs.forEach(r => { if (r.lv > 0) return; c.strokeStyle = '#000'; c.lineWidth = r.t.w + 3; c.beginPath(); r.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y - r.lv * LV + 6) : c.moveTo(p.x, p.y - r.lv * LV + 6.01)); if (r.pts.length === 1) c.lineTo(r.pts[0].x + .01, r.pts[0].y - r.lv * LV + 6); c.stroke(); }); c.globalAlpha = 1;
           rs.forEach(r => { if (!r.lv) tube(c, r, r.t.shade, 0, 4.5, 1, 0); });   // 疊上去的那幾層不畫影子，只留一道很細的邊分得出層次
@@ -616,7 +722,7 @@
             const here = rs.filter(r => r.lv === lv).sort((a, z) => a.y - z.y); if (here.length) drawCreamLevel(c, here);
             S.pcs.filter(p => p.lv === lv && !(S.baked && p.id === 'mozz')).sort((a, z) => a.y - z.y).forEach(p => {
               const k = ease((now - p.b) / 300), t = tool(p.id) || {}, sq = k < 1 ? 1 + .25 * Math.sin(k * 3.14) : 1;
-              c.save(); c.globalAlpha = Math.min(1, k * 2); c.translate(p.x, p.y - p.lv * LV * .9 - (1 - k) * 34); c.scale(sq, 2 - sq); drawAny(c, tool(p.id), 0, 0, 1, p.seed, S.baked); c.restore();
+              c.save(); c.globalAlpha = Math.min(1, k * 2); c.translate(p.x, p.y - p.lv * LV * .9 - (1 - k) * 34); c.scale(sq * (p.sz || 1), (2 - sq) * (p.sz || 1)); if (st === 'bento' && p.id === 'greens') greensBundle(c, p.seed); else drawAny(c, tool(p.id), 0, 0, 1, p.seed, S.baked); c.restore();
             });
           }
         }
@@ -633,8 +739,159 @@
         function pt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
         function addPiece(t, q, jitter) {
           const [x, y] = fit([q[0] + (jitter ? (Math.random() - .5) * jitter : 0), q[1] + (jitter ? (Math.random() - .5) * jitter * K : 0)]);
-          const p = { id: t.id, x, y, lv: creamTop(x, y) + 1, seed: Math.random() * 1000, b: performance.now() };
+          const p = { id: t.id, x, y, sz: sizeOf(tool(t.id)), lv: creamTop(x, y) + 1, seed: Math.random() * 1000, b: performance.now() };   // sz＝放下去那一刻的大小，之後調滑桿不動它
           S.pcs.push(p); S.hist.push({ k: 'pcs', o: p }); touch(350); return p;
+        }
+
+        // ── 手上那樣料的工具列（花嘴、粗細、撒料範圍和疏密、大小）──
+        //   設定各記各的（每種醬、每種料一份），只影響下一筆：放下去那一刻就寫進那一筆的 w／sz，之後再調也不動已經放好的。
+        const tools = $('tools'), ring = $('ring');
+        let nozzle = 'flower', lastCream = 'custard', layer = 'top';   // layer＝蛋糕現在在弄哪裡：top 表面、fill／plus 兩層內餡
+        const NOZ = {
+          flower: { name: '點花', d: 'M9.3 8.3A3.3 3.3 0 1 1 14.7 8.3A3.3 3.3 0 1 1 16.4 13.4A3.3 3.3 0 1 1 12 16.6A3.3 3.3 0 1 1 7.6 13.4A3.3 3.3 0 1 1 9.3 8.3ZM12 12h.01', tip: '點一下擠一朵，按住會變大，拖著擠出一排。' },
+          ribbon: { name: '花邊', w: 16, d: 'M2 9.5c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0 3.5 3 5 0M2 15.5c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0 3.5 3 5 0', tip: '按住拖出花邊，放開自己收尖。' },
+          fine: { name: '細線', w: 6.2, d: 'M2 15c3-7 6-7 9-1s6 5 11-4', tip: '用細線畫圖、寫字，轉彎不會膨起來。' },
+        };
+        const lineW = {};   // 粗細 %：花邊、細線、每種醬各一格，沒調過＝100
+        const SPRAY = [{ name: '稀疏', tap: 3, count: 1, gap: 21 }, { name: '適中', tap: 4, count: 2, gap: 17 }, { name: '密集', tap: 6, count: 3, gap: 13 }];   // 點一下撒幾處、拖的時候每隔多遠撒幾處
+        const SPRAY0 = { r: 34, d: 0 }, sprays = {};
+        const sizes = {}, SIZE0 = {   // 建議大小 %（檯子 → 料）：照那一檯的盤子看起來剛好的份量，沒列的＝100
+          cake: { straw: 220, blueberry: 135, chicken: 240, beef: 220, egg: 185, cheese: 185, bacon: 180, lettuce: 170, terichk: 145, karaage: 155, salmon: 150, tomato: 155, pickle: 145 },
+          bento: { karaage: 100, terichk: 190, salmon: 220, tamago: 140, greens: 200, cucumber: 100, kimchi: 130, braisedegg: 140, fruitcut: 120 } };
+        const UNIT = { greens: '一撮', terichk: '一排', kimchi: '一小份', braisedegg: '半顆', cucumber: '一片', fruitcut: '一片', salmon: '一塊', karaage: '一塊', tamago: '一塊' };
+        const onFace = () => st === 'cake' || st === 'pizza' || st === 'bento';   // 在面上擺的那三檯
+        const fillingNow = () => st === 'cake' && layer !== 'top';
+        const isPipe = (t) => st === 'cake' && !!t && (surfTool(t) || {}).kind === 'pipe';
+        const isSauce = (t) => !!t && !t.grain && (onFace() ? (surfTool(t) || {}).kind === 'sauce' : (st === 'burger' || st === 'coffee') && (t.kind === 'sauce' || t.kind === 'bfill' || (t.kind === 'bg' && !!BSAUCE[t.id])));
+        const isSpray = (t) => !!t && onFace() && (surfTool(t) || {}).kind === 'scatter';
+        const isLunch = (t) => st === 'bento' && !!t && t.from === 'bento' && t.kind === 'piece';
+        const canSize = (t) => isLunch(t) || (st === 'cake' && !!t && (t.kind === 'piece' || (t.kind === 'bg' && !!BL[t.id])));
+        const lineK = (key) => (lineW[key] || 100) / 100;
+        const sauceK = (t) => isSauce(t) ? lineK(t.id) : 1;
+        const sizeDef = (t) => (SIZE0[st] || {})[t.id] || 100;
+        const sizeOf = (t) => canSize(t) ? (sizes[st + ':' + t.id] || sizeDef(t)) / 100 : 1;
+        const sprayOf = (t) => sprays[t.id] || (sprays[t.id] = Object.assign({}, SPRAY0));
+        function tipNow() {   // 現在手上這樣怎麼用（提示列平常寫這個）
+          const t = tool(pick);
+          if (fillingNow()) return '夾第' + (layer === 'fill' ? '一' : '二') + '層：點下面的料就換上，每一檯的料都能夾。';
+          if (isPipe(t)) return NOZ[nozzle].tip;
+          if (isSauce(t)) return t.name + '：拖著淋。粗細只影響下一筆。';
+          if (isSpray(t)) return t.name + '：點一下撒 ' + SPRAY[sprayOf(t).d].tap + ' 處，拖著繼續撒，虛線是會落在哪裡。';
+          if (canSize(t)) return '調的是下一份' + t.name + '的大小，放好的可以直接拖。';
+          return ST[st].hint;
+        }
+        // 一條滑桿：名字＋現在的值、滑桿、照這個設定畫一小筆的預覽、恢復建議值。draw(c, v) 畫在 w×h 的格子裡
+        function slider(o) {
+          tools.insertAdjacentHTML('beforeend', '<div class="ock-tl"><label>' + o.name + '<output></output></label><input type="range" aria-label="' + o.name + o.what + '" min="' + o.min + '" max="' + o.max + '" step="' + o.step + '" value="' + o.get() + '"><canvas width="' + o.w * 3 + '" height="' + o.h * 3 + '" aria-hidden="true"></canvas><button type="button">' + o.reset + '</button></div>');
+          const row = tools.lastElementChild, range = row.querySelector('input');
+          const paint = () => {
+            const v = o.get(), c = row.querySelector('canvas').getContext('2d'); range.value = v; range.setAttribute('aria-valuetext', o.text(v)); row.querySelector('output').textContent = o.text(v);
+            c.setTransform(3, 0, 0, 3, 0, 0); c.clearRect(0, 0, o.w, o.h); o.draw(c, v); $('hint').textContent = tipNow();
+          };
+          range.oninput = () => { o.set(+range.value); paint(); };
+          row.querySelector('button').onclick = () => { o.set(0); paint(); };   // 0＝拿掉自己調的，回到建議值
+          paint(); return paint;
+        }
+        function lineSlider(key, name, draw) { slider({ name, what: '粗細', min: 50, max: 200, step: 10, w: 70, h: 36, reset: '重設', get: () => lineW[key] || 100, set: v => { lineW[key] = v; }, text: v => v + '%', draw }); }
+        function sauceUI(t) {
+          const cols = flowOf(t), w0 = surfTool(t).w || 10;
+          lineSlider(t.id, t.name, (c, v) => { const w = w0 * v / 100; c.lineCap = 'round'; c.lineJoin = 'round'; c.scale(1, K); [1, 0].forEach(i => { c.strokeStyle = cols[i]; c.lineWidth = (w + i * Math.min(w * .46, 4)) * .74; c.beginPath(); c.moveTo(10, 32); c.bezierCurveTo(26, 9, 43, 49, 60, 25); c.stroke(); }); });
+        }
+        function creamUI(t) { const u = surfTool(t), n = NOZ[nozzle]; if (n.w) lineSlider(nozzle, n.name, (c, v) => ribbon(c, u, Array.from({ length: 62 }, (_, i) => ({ x: i + 4, y: 19 })), nozzle === 'fine', n.w * v / 100)); }
+        function sizeUI(t) {
+          const lunch = isLunch(t), key = st + ':' + t.id;
+          slider({ name: t.name, what: '大小', min: 50, max: 300, step: 10, w: lunch ? 92 : 80, h: lunch ? 49 : 47, reset: '建議', get: () => sizes[key] || sizeDef(t), set: v => { sizes[key] = v; }, text: v => (lunch ? (UNIT[t.id] || '一份') + ' ' : '') + v + '%',
+            draw: (c, v) => {
+              if (!lunch) return drawAny(c, t, 40, t.id === 'straw' ? 33 : 24, v / 100 * (t.kind === 'bg' ? .38 : t.id === 'straw' ? .4 : Math.min(.67, 8 / (t.r || 14))), 2, false);
+              c.translate(46, 26); c.scale(.48 * v / 100, .48 * v / 100); if (t.id === 'greens') greensBundle(c, 2); else drawAny(c, t, 0, 0, 1, 2, false);
+            } });
+        }
+        function sprayUI(t) {
+          const s = sprayOf(t);
+          const paint = slider({ name: '半徑', what: '（' + t.name + '撒多開）', min: 8, max: 64, step: 2, w: 70, h: 36, reset: '重設', get: () => s.r, set: v => { if (v) s.r = v; else { Object.assign(s, SPRAY0); mark(); } showRing(faceMid()); }, text: v => String(v),
+            draw: (c, v) => {
+              const r = v * .4, n = SPRAY[s.d].tap; c.beginPath(); c.ellipse(35, 18, r, r * K, 0, 0, Math.PI * 2); c.fillStyle = '#fff7e099'; c.fill(); c.strokeStyle = '#99683f'; c.setLineDash([2, 2]); c.stroke(); c.setLineDash([]);
+              for (let j = 0; j < n; j++) { const a = j * 2.4 - .6, d = Math.sqrt((j + .45) / n) * r * .88; drawAny(c, t, 35 + Math.cos(a) * d, 18 + K * Math.sin(a) * d, .55, j * 2.7, false); }
+            } });
+          tools.insertAdjacentHTML('beforeend', '<div class="ock-den"><b>密度</b>' + SPRAY.map((v, i) => '<button type="button" data-den="' + i + '">' + v.name + '</button>').join('') + '</div>');
+          const btns = Array.from(tools.querySelectorAll('[data-den]'));
+          function mark() { btns.forEach((b, i) => b.setAttribute('aria-pressed', s.d === i)); }
+          btns.forEach((b, i) => { b.onclick = () => { s.d = i; mark(); paint(); showRing(faceMid()); }; });
+          mark(); showRing(faceMid());
+        }
+        function toolbar() {   // 手上拿的換了：工具列跟著換
+          const t = tool(pick), had = !tools.hidden;
+          ring.hidden = true; tools.innerHTML = '';
+          tools.hidden = fillingNow() || !(st === 'cake' || isSauce(t) || isSpray(t) || canSize(t));
+          if (!tools.hidden) {
+            if (st === 'cake') tools.innerHTML = '<div class="ock-noz">' + Object.keys(NOZ).map(k => '<button type="button" data-noz="' + k + '" aria-pressed="' + (isPipe(t) && nozzle === k) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + NOZ[k].d + '"/></svg>' + NOZ[k].name + '</button>').join('') + '</div>';
+            if (isPipe(t)) { lastCream = pick; creamUI(t); }
+            else if (isSauce(t)) sauceUI(t); else if (isSpray(t)) sprayUI(t); else if (canSize(t)) sizeUI(t);
+          }
+          if (!tools.hidden || had) $('hint').textContent = tipNow();
+        }
+        tools.addEventListener('click', (e) => {   // 換花嘴；手上不是奶油就換回上次那一種
+          const b = e.target.closest('[data-noz]'); if (!b || S.busy) return;
+          nozzle = b.dataset.noz; if (!isPipe(tool(pick))) pick = lastCream;
+          toolbar(); root.querySelectorAll('.ock-ing').forEach(x => x.classList.toggle('on', x.dataset.id === pick));
+        });
+        // ── 蛋糕要弄哪裡：表面／內餡①／內餡② ──
+        function layersUI() {
+          const el = $('layers'); el.hidden = st !== 'cake'; if (el.hidden) return;
+          const name = (k) => { const t = tool(S.body[k]); return t ? t.name : '<i class="fa-solid fa-plus"></i> 加一層'; };
+          el.innerHTML = [['top', '蛋糕表面', '裝飾'], ['fill', '內餡①', name('fill')], ['plus', '內餡②', name('plus')]].map(([k, a, z]) => '<button type="button" data-layer="' + k + '" aria-pressed="' + (layer === k) + '"><small>' + a + '</small><b>' + z + '</b></button>').join('') +
+            (fillingNow() ? '<div class="ock-lay-now"><span>點料就換餡</span><button type="button" data-empty' + (S.body[layer] ? '' : ' disabled') + '>清空這層</button></div>' : '');
+        }
+        function setInside(id) {
+          if (S.body[layer] === id) return;
+          S.hist.push({ k: 'body', prev: S.body }); S.body = Object.assign({}, S.body, { [layer]: id }); buildTray(); touch();
+        }
+        $('layers').addEventListener('click', (e) => {
+          if (S.busy) return;
+          const b = e.target.closest('[data-layer]');
+          if (b) {   // 切過去：料盤直接翻到現在夾的那樣在的那一檯
+            layer = b.dataset.layer; const now = tool(S.body[layer]);
+            traySrc = layer === 'top' ? 'cake' : now ? now.from : layer === 'fill' ? 'cakebody' : 'bento';
+            toolbar(); buildTray(); $('hint').textContent = tipNow();
+            const on = $('src').querySelector('.on'); if (on) $('src').scrollLeft = Math.max(0, on.offsetLeft - 80);
+          } else if (e.target.closest('[data-empty]')) setInside('');
+        });
+        // ── 撒料：一次撒幾處，落點挑離已經有的遠一點的，不會疊成一坨。整筆算一步（上一步一次退掉）──
+        const faceMid = () => st === 'cake' ? [237, 133] : st === 'pizza' ? [200, 160] : [200, 146];
+        function showRing(q) {
+          const t = tool(pick); ring.hidden = !isSpray(t) || !!S.baked || !!S.busy; if (ring.hidden) return;
+          const r = sprayOf(t).r; Object.assign(ring.style, { left: q[0] / W * 100 + '%', top: q[1] / H * 100 + '%', width: r * 2 / W * 100 + '%', height: r * 2 * K / H * 100 + '%' });
+        }
+        cv.addEventListener('pointermove', (e) => { if (isSpray(tool(pick))) showRing(fit(pt(e))); });
+        ['pointerleave', 'pointercancel', 'pointerup'].forEach(k => cv.addEventListener(k, () => { ring.hidden = true; }));
+        function sprayAt(t, q, g, n) {
+          const base = Math.random() * Math.PI * 2, mine = S.pcs.filter(p => p.id === t.id);
+          for (let i = 0; i < n; i++) {
+            let best = null, room = -1;
+            for (let j = 0; j < 18; j++) {
+              const a = base + j * 2.39996 + i * 1.17, rad = g.r * Math.sqrt((j + .5) / 18), xy = [q[0] + Math.cos(a) * rad, q[1] + Math.sin(a) * rad * K];
+              if (!cx.isPointInPath(area, xy[0] * DPR, xy[1] * DPR)) continue;
+              let near = g.r * g.r * 4; for (const p of mine) near = Math.min(near, (p.x - xy[0]) ** 2 + ((p.y - xy[1]) / K) ** 2);
+              const merit = (mine.length ? near : g.r * g.r - (rad - g.r * .5) ** 2) * (.8 + .2 * Math.random());
+              if (merit > room) { best = xy; room = merit; }
+            }
+            if (g.d === 0 && g.n >= SPRAY[0].tap && room >= 0 && room < Math.min(13, g.r * .7) ** 2) continue;   // 稀疏：這附近已經有了就不再加
+            mine.push(addPiece(t, best || q)); S.hist.pop(); g.n++;
+          }
+        }
+        function sprayStart(t, q) { const s = sprayOf(t), v = SPRAY[s.d], g = { k: 'spray', n: 0, r: s.r, d: s.d, left: v.gap }; S.hist.push(g); sprayAt(t, q, g, v.tap); return g; }
+        function sprayMove(t, a, b, d, g) {   // 照拖過的距離撒，跟手的快慢無關
+          const v = SPRAY[g.d]; if (d < 1.4) return false;
+          while (g.left <= d) { sprayAt(t, [a[0] + (b[0] - a[0]) * g.left / d, a[1] + (b[1] - a[1]) * g.left / d], g, v.count); g.left += v.gap; }
+          g.left -= d; return true;
+        }
+        const crowded = (q, t) => S.cream.some(s => s.pts[0].noz === 'flower' && s.t.id === t.id && flowersOf(s.pts).some(p => Math.hypot(p.x - q[0], p.y - q[1]) < 10));   // 同一個位置已經有一朵
+        function hitTopping(p, q, t) {   // 按到的是不是這一份（照它畫出來的大小算）
+          const own = tool(p.id), z = p.sz || 1;
+          if (!canSize(own)) return Math.hypot(p.x - q[0], p.y - p.lv * LV * .9 - q[1]) < (t.r || 8);
+          if (isLunch(own)) { const r = z * t.r, [rx, ry] = { greens: [1.24, .6], terichk: [1.02, .69], salmon: [1, .6], cucumber: [1, .72] }[p.id] || [1, .82]; return ((q[0] - p.x) / (rx * r)) ** 2 + ((q[1] - p.y + p.lv * LV * .9 + (p.id === 'salmon' ? .22 * r : 0)) / (ry * r)) ** 2 <= 1; }
+          const bun = own.kind === 'bg', straw = p.id === 'straw', r = (bun ? BL[p.id].r * .34 : t.r || 12) * z, rx = Math.max(7, r * (straw ? .82 : 1)), ry = Math.max(6, r * (straw ? 1.05 : bun ? .44 : .9));
+          return ((q[0] - p.x) / rx) ** 2 + ((q[1] - p.y + p.lv * LV * .9 + (straw ? .39 * r : 0)) / ry) ** 2 < 1;
         }
         function bind() {
           let mode = null, cur = null, last = null, hold = null, t = null;
@@ -644,20 +901,25 @@
             if (st === 'burger') return bgDown(e);
             if (st === 'bread') return brDown(e);
             if (S.baked || S.busy) return;
+            if (fillingNow()) { $('hint').textContent = '現在在夾內餡：點下面的料換。要裝飾就按「蛋糕表面」。'; return; }
             const raw = tool(pick); t = surfTool(raw); const q = fit(ground(pt(e)));
             if (!t) { $('hint').textContent = raw ? nouse(raw) : '先在下面點一樣料'; return; }
             e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
             last = q; const now = performance.now();
             if (t.kind === 'sauce') {
-              mode = 'sauce'; cur = { t, pts: [{ x: q[0], y: q[1], w: t.w, b: now, g: 1, lv: creamTop(q[0], q[1]) + 1 }] }; S.sauce.push(cur); S.hist.push({ k: 'sauce', o: cur });
+              mode = 'sauce'; t = Object.assign({}, t, { w: t.w * sauceK(raw) }); cur = { t, pts: [{ x: q[0], y: q[1], w: t.w, b: now, g: 1, lv: creamTop(q[0], q[1]) + 1 }] }; S.sauce.push(cur); S.hist.push({ k: 'sauce', o: cur });
               hold = setInterval(() => { const p = cur.pts[cur.pts.length - 1]; if (p.g < 2.1) { p.g += .05; touch(); } }, 40);       // 停著＝積成一灘
             } else if (t.kind === 'pipe') {
-              mode = 'pipe'; cur = { t, pts: [{ x: q[0], y: q[1], w: t.w, lv: Math.min(6, creamTop(q[0], q[1]) + 1) }] }; S.cream.push(cur); S.hist.push({ k: 'cream', o: cur });
-              hold = setInterval(() => { const p = cur.pts[cur.pts.length - 1]; if (p.w < t.w * 1.9) { p.w += .7; touch(); } }, 40);     // 停著＝鼓成一坨
-            } else if (t.kind === 'scatter') { mode = 'scatter'; for (let k = 0; k < 6; k++) addPiece(t, q, 26); }
+              const noz = st === 'cake' ? nozzle : '', full = 37;
+              if (noz) $('hint').textContent = tipNow();
+              if (noz === 'flower' && crowded(fit(pt(e)), t)) { $('hint').textContent = '這裡已經有一朵了，往旁邊一點再擠。'; return; }
+              mode = 'pipe'; cur = { t, noz, pts: [{ x: q[0], y: q[1], noz, w: noz === 'flower' ? 25 : noz ? NOZ[noz].w * lineK(noz) : t.w, lv: Math.min(noz ? 1 : 6, creamTop(q[0], q[1]) + 1) }] }; S.cream.push(cur); S.hist.push({ k: 'cream', o: cur });
+              if (!noz) hold = setInterval(() => { const p = cur.pts[cur.pts.length - 1]; if (p.w < t.w * 1.9) { p.w += .7; touch(); } }, 40);     // 停著＝鼓成一坨
+              else if (noz === 'flower') hold = setInterval(() => { const p = cur.pts[0]; if (cur.pts.length === 1 && p.w < full) { p.w += .65; touch(); } }, 40);     // 按住＝這一朵越擠越大
+            } else if (t.kind === 'scatter') { mode = 'scatter'; cur = sprayStart(t, q); }
             else {
-              const hit = S.pcs.slice().reverse().find(p => p.id === t.id && Math.hypot(p.x - q[0], p.y - p.lv * LV * .9 - q[1]) < (t.r || 8));
-              if (hit) { mode = 'drag'; cur = hit; } else { addPiece(t, q); mode = null; }
+              const at = pt(e), hit = S.pcs.slice().reverse().find(p => p.id === t.id && hitTopping(p, at, t));
+              if (hit) { mode = 'drag'; cur = hit; last = [hit.x - at[0], hit.y - at[1]]; } else { addPiece(t, q); mode = null; }   // 拖的時候記手指跟它差多少，抓邊邊也不會跳
             }
             touch(400);
           };
@@ -666,15 +928,16 @@
             if (st === 'coffee') return kMove(e);
             if (st === 'burger') return bgMove(e);
             if (st === 'bread') return brMove(e);
-            if (!mode) return; const q = fit(mode === 'pipe' ? pt(e) : ground(pt(e))), d = Math.hypot(q[0] - last[0], q[1] - last[1]);
-            if (mode === 'drag') { { cur.x = q[0]; cur.y = q[1]; cur.lv = creamTop(q[0], q[1]) + 1; touch(); } return; }
-            if (mode === 'scatter') { if (d > 13) { last = q; for (let k = 0; k < 3; k++) addPiece(t, q, 22); } return; }
+            if (!mode) return;
+            if (mode === 'drag') { const at = pt(e), to = fit([at[0] + last[0], at[1] + last[1]]); cur.x = to[0]; cur.y = to[1]; cur.lv = creamTop(to[0], to[1]) + 1; touch(); return; }
+            const q = fit(mode === 'pipe' ? pt(e) : ground(pt(e))), d = Math.hypot(q[0] - last[0], q[1] - last[1]);
+            if (mode === 'scatter') { if (sprayMove(t, last, q, d, cur)) last = q; return; }
             if (d < 3) return;
             const n = Math.ceil(d / 3), now = performance.now();
             for (let i = 1; i <= n; i++) {     // 補中間的點，手指劃再快也是連續一條
               const x = last[0] + (q[0] - last[0]) * i / n, y = last[1] + (q[1] - last[1]) * i / n;
               if (mode === 'sauce') cur.pts.push({ x, y, w: t.w, b: now, g: 1, lv: creamTop(x, y) + 1 });
-              else cur.pts.push({ x, y, w: t.w, lv: cur.pts[0].lv });   // 一筆從頭到尾都在同一層（按下去那一刻決定）；要疊高就放開、在奶油上再按一次
+              else cur.pts.push({ x, y, w: cur.noz ? cur.pts[0].w : t.w, lv: cur.pts[0].lv });   // 一筆從頭到尾都在同一層（按下去那一刻決定）；要疊高就放開、在奶油上再按一次
             }
             last = q; touch(400);
           };
@@ -684,11 +947,12 @@
 
         // ── 盤面、料盤、按鈕 ──
         function buildTray() {
-          const srcs = [st].concat(st === 'cake' ? ['cakebody'] : [], ['garden'], Object.keys(SRC).filter(k => k !== st && k !== 'cakebody' && k !== 'garden'));   // 「蛋糕體」只在蛋糕檯出現；「後院」每一檯都有，排在前面
+          layersUI();
+          const srcs = [st].concat(st === 'cake' ? ['cakebody'] : [], ['garden'], Object.keys(SRC).filter(k => k !== st && k !== 'cakebody' && k !== 'garden')).filter(k => !fillingNow() || ST[k].tray.some(insideOk));   // 「蛋糕體」只在蛋糕檯出現；「後院」每一檯都有，排在前面
           $('src').innerHTML = srcs.map(k => '<button data-src="' + k + '" class="' + (k === traySrc ? 'on' : '') + '">' + (k === st ? '這一檯' : SRC[k]) + '</button>').join('');
-          const PART = { sponge: '胚', fill: '內餡', coat: '外層' }, isOn = (t) => t.kind === 'body' ? !!(S && S.body && S.body[t.part] === t.id) : t.kind === 'bflour' ? !!(BR && BR.fl === t.id) : t.id === pick;
+          const PART = { sponge: '胚', fill: '內餡', coat: '外層' }, isOn = (t) => fillingNow() ? S.body[layer] === t.id : t.kind === 'body' ? !!(S && S.body && S.body[t.part] === t.id) : t.kind === 'bflour' ? !!(BR && BR.fl === t.id) : t.id === pick;
           const grpOf = (t) => (t && (t.kind === 'body' ? PART[t.part] : t.grp)) || '';   // 料盤裡分段的小標（蛋糕體：胚／內餡／外層；麵包：麵粉／加料／手／內餡／外面）
-          const pan = api.pantry ? api.pantry() : {}, list = traySrc === 'garden' ? ST.garden.tray.concat(['milk', 'egg', 'honey'].map(tool)) : ST[traySrc].tray;
+          const pan = api.pantry ? api.pantry() : {}, list = (traySrc === 'garden' ? ST.garden.tray.concat(['milk', 'egg', 'honey'].map(tool)) : ST[traySrc].tray).filter(t => !fillingNow() || insideOk(t));   // 夾內餡時只留夾得進去的
           const badge = (t) => { if (t.kind === 'bmix' && BR && BR.mix[t.id]) return '<i class="ock-ing-n">' + BR.mix[t.id] + '</i>'; const g = gardenOf(t.id), n = g ? (pan[g] || 0) : 0; return t.farm ? '<i class="ock-ing-n' + (n ? '' : ' none') + '">' + n + '</i>' : n ? '<i class="ock-ing-n home" title="倉庫裡自家的">自家 ' + n + '</i>' : ''; };   // 後院送來的數量
           $('tray').innerHTML = list.map((t, i, a) => (grpOf(t) && (!i || grpOf(a[i - 1]) !== grpOf(t)) ? '<span class="ock-ing-group">' + grpOf(t) + '</span>' : '') +
             '<button class="ock-ing' + (isOn(t) ? ' on' : '') + (t.farm && !(pan[gardenOf(t.id) || t.id] > 0) ? ' ock-empty' : '') + '" data-id="' + t.id + '"><canvas width="80" height="80"></canvas>' + (traySrc === 'garden' && FARM_NAME[t.id] ? FARM_NAME[t.id] : t.name) + badge(t) + '</button>').join('') +
@@ -706,26 +970,28 @@
             else if (t.id === 'sugar') { const E = (ex, ey, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(ex, ey, rx, ry, 0, 0, 6.2832); c.fill(); };   // 白的放在白鈕上看不到：畫一小堆粉，底下帶影子
               E(20, 29, 13, 4.5, 'rgba(0,0,0,.12)'); E(20, 26, 12, 6, '#e9e2d4'); E(20, 23, 9, 6, '#f4efe5'); E(19, 19.5, 5.5, 4, '#ffffff'); for (let i = 0; i < 8; i++) E(9 + rnd(i) * 22, 28 + rnd(i + 4) * 4, .9, .7, '#d8cfbf'); }
             else if (t.kind === 'scatter') { for (let i = 0; i < 9; i++) drawPiece(c, t.id, 8 + rnd(i) * 24, 12 + rnd(i + 7) * 18, 6, i * 3.3); }
+            else if (isLunch(t) && t.id === 'greens') { c.translate(20, 22); greensBundle(c, 2); }
             else drawPiece(c, t.id, 20, t.id === 'straw' || t.id === 'terichk' ? 28 : t.id === 'mintleaf' ? 30 : t.id === 'cloudberry' || t.id === 'dawnberry' ? 27 : 22, Math.min(13, (t.r || 10)), 4);
           });
         }
         function build() {
-          S = { sauce: [], cream: [], pcs: [], hist: [], baked: null, busy: false, seed: Math.random() * 100, body: { sponge: 'sp_vanilla', fill: 'fi_straw', coat: 'co_white' } };
-          area = mkArea(); pick = null;
+          S = { sauce: [], cream: [], pcs: [], hist: [], baked: null, busy: false, seed: Math.random() * 100, body: { sponge: 'sp_vanilla', fill: 'fi_straw', plus: '', coat: 'co_white' } };
+          area = mkArea(); pick = st === 'cake' ? lastCream : null; layer = 'top';
           $('hint').textContent = ST[st].hint;
           if (st === 'bread') brInit();
-          traySrc = st; buildTray();
+          traySrc = st; toolbar(); buildTray();
           if (st === 'coffee') kInit();
           if (st === 'burger') bgInit();
           if (st === 'cup') cupInit();
           actBar();
           $('oven').classList.remove('on'); $('meter').classList.remove('on'); $('res').classList.remove('on'); $('dish').classList.remove('in-oven'); brGauge();
+          const tab = root.querySelector('.ock-st .on'); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 60;   // 窄的時候上面那排放不下七檯：捲到現在這一檯
           touch(); api.built();
         }
         function actBar() {   // 下面那排鈕（烤完回來也叫它重排）
           const pizza = st === 'pizza', brd = st === 'bread', ovenGo = pizza || (brd && !(S && S.baked));
           $('act').innerHTML = '<button class="ock-ghost" data-ok="undo"><i class="fa-solid fa-rotate-left"></i> 上一步</button><button class="ock-ghost" data-ok="clr">重來</button><button data-ok="go">' + (ovenGo ? '<i class="fa-solid fa-fire-burner"></i> 送進烤箱' : '<i class="fa-solid fa-bell-concierge"></i> 完成') + '</button>';
-          $('undo').onclick = () => { const h = S.hist.pop(); if (!h) return; if (h.k === 'body') { S.body = h.prev; buildTray(); touch(); return; } const a = S[h.k], i = a.indexOf(h.o); if (i >= 0) a.splice(i, 1); touch(); };
+          $('undo').onclick = () => { const h = S.hist.pop(); if (!h) return; if (h.k === 'spray') { if (h.n) S.pcs.splice(-h.n); touch(); return; } if (h.k === 'body') { S.body = h.prev; buildTray(); touch(); return; } const a = S[h.k], i = a.indexOf(h.o); if (i >= 0) a.splice(i, 1); touch(); };
           $('clr').onclick = build;
           if (st === 'coffee') $('undo').onclick = kUndo;
           if (st === 'burger') { $('undo').onclick = () => { bgUndo(); touch(400); }; $('go').insertAdjacentHTML('beforebegin', '<button class="ock-ghost" data-ok="toast"><i class="fa-solid fa-fire-burner"></i> 烤一下</button>'); $('toast').onclick = toastBurger; }
@@ -740,14 +1006,15 @@
           const b = e.target.closest('.ock-ing');
           if (b) {
             const t = tool(b.dataset.id);
-            if (t && t.kind === 'body') {   // 蛋糕體：點一下就換，手上拿的料不變
+            if (t && t.kind === 'body' && !fillingNow()) {   // 蛋糕體：點一下就換，手上拿的料不變
               if (S.busy || S.body[t.part] === t.id) return;
               S.hist.push({ k: 'body', prev: Object.assign({}, S.body) }); S.body = Object.assign({}, S.body, { [t.part]: t.id });
               $('hint').textContent = { sponge: '胚換成', fill: '內餡換成', coat: '外層抹面換成' }[t.part] + '「' + t.name + '」'; buildTray(); touch(); return;
             }
             if (t && t.farm && !((api.pantry ? api.pantry() : {})[gardenOf(t.id) || t.id] > 0)) { $('hint').textContent = '倉庫裡沒有' + (FARM_NAME[gardenOf(t.id)] || t.name) + '：貼收購單跟宿舍的鄰居收（研發頁「收貨」）'; return; }
+            if (fillingNow()) { if (!S.busy && insideOk(t)) setInside(t.id); return; }
             if (t && st === 'bread' && brClick(t)) return;   // 後院才有的料，沒送來就拿不到
-            pick = b.dataset.id; root.querySelectorAll('.ock-ing').forEach(x => x.classList.toggle('on', x === b));
+            pick = b.dataset.id; toolbar(); root.querySelectorAll('.ock-ing').forEach(x => x.classList.toggle('on', x === b));
             if (st === 'bread') { brPicked(t); touch(); }
           }
           const sc = e.target.closest('[data-src]'); if (sc) { traySrc = sc.dataset.src; buildTray(); }
@@ -1015,7 +1282,7 @@
           if (!own && key !== 'milk' && !f && !solidOf(t)) return;
           kSave(); const [u, v, px, py] = kUnit(e);
           if (own) kPtr = { tool: key, last: [u, v] };
-          else if (key === 'milk' || f) { const w0 = .085 * (.8 + .4 * Math.min(1, KF.foam)), stroke = { q: key === 'milk' ? KF.foam : .9, w0, pts: [{ u, v, w: w0 }] }; if (key !== 'milk') { stroke.col = toRgb(f[0]); stroke.id = t.id; } KF.art.push(stroke); kPtr = { tool: 'milk', stroke, last: [u, v], px, py, vol: key === 'milk' }; }      // 別檯的醬、奶油也能拿來在杯面上畫，顏色是它自己的
+          else if (key === 'milk' || f) { const w0 = sauceK(t) * .085 * (.8 + .4 * Math.min(1, KF.foam)), stroke = { q: key === 'milk' ? KF.foam : .9, w0, pts: [{ u, v, w: w0 }] }; if (key !== 'milk') { stroke.col = toRgb(f[0]); stroke.id = t.id; } KF.art.push(stroke); kPtr = { tool: 'milk', stroke, last: [u, v], px, py, vol: key === 'milk' }; }      // 別檯的醬、奶油也能拿來在杯面上畫，顏色是它自己的
           else if (isDust(t)) { kDust(t.id, u, v); kPtr = { tool: t.id, last: [u, v] }; }
           else { KF.floats.push({ id: t.id, u, v, seed: Math.random() * 100 }); kPtr = null; }      // 一塊一塊的料：浮在杯面上
         }
@@ -1134,7 +1401,7 @@
         function bgSauce(c, o) {      // 擠在這一層上面的醬：照這一層的面壓扁，同一種醬連成一片、只有外面一圈深色
           if (!o.L.sauce.length) return;
           c.save(); c.translate(o.x, o.yt + (o.L.id === 'bunT' ? -8 : 0)); c.scale(o.d.r, o.d.r * BRY); c.lineCap = 'round'; c.lineJoin = 'round';
-          const pass = (k, w, dv) => o.L.sauce.forEach(a => { c.strokeStyle = a.cols[k]; c.lineWidth = w; c.beginPath(); a.pts.forEach((p, i) => i ? c.lineTo(p.u, p.v + dv) : c.moveTo(p.u, p.v + dv)); if (a.pts.length === 1) c.lineTo(a.pts[0].u + .001, a.pts[0].v + dv); c.stroke(); });
+          const pass = (k, w, dv) => o.L.sauce.forEach(a => { const z = a.k || 1, o2 = dv * z; c.strokeStyle = a.cols[k]; c.lineWidth = w * z; c.beginPath(); a.pts.forEach((p, i) => i ? c.lineTo(p.u, p.v + o2) : c.moveTo(p.u, p.v + o2)); if (a.pts.length === 1) c.lineTo(a.pts[0].u + .001, a.pts[0].v + o2); c.stroke(); });
           pass(1, .15, .05); pass(0, .11, 0); c.restore();
         }
         function renderBurger(c, now) {
@@ -1178,7 +1445,7 @@
           if (!t) { $('hint').textContent = '先在下面點一樣料'; return; }
           const q = bgPt(e);
           const f = flowOf(t);
-          if (f) { const out = bgLayout(1e12).out, top = out[out.length - 1], i = out.length - 1, a = { id: t.id, cols: f, pts: [] }; top.L.sauce.push(a); BG.ops.push({ i }); bgPtr = { a, top }; bgMove(e); }
+          if (f) { const out = bgLayout(1e12).out, top = out[out.length - 1], i = out.length - 1, a = { id: t.id, cols: f, k: sauceK(t), pts: [] }; top.L.sauce.push(a); BG.ops.push({ i }); bgPtr = { a, top }; bgMove(e); }
           else if (!BL[t.id] && !solidOf(t)) { $('hint').textContent = nouse(t); return; }
           else if (BG.layers.length < 18) { BG.layers.push({ id: t.id, dx: Math.max(-18, Math.min(18, (q[0] - 200) * .3)), seed: Math.random() * 100, b: performance.now(), sauce: [] }); BG.ops.push('L'); }
           touch(400);
@@ -1188,10 +1455,10 @@
           const pts = bgPtr.a.pts, l = pts[pts.length - 1]; if (!l || Math.hypot(u - l.u, v - l.v) > .03) { pts.push({ u, v }); touch(); }
         }
         function bodyIcon(c, t) {   // 蛋糕體的小圖：一小塊切面，換成這一樣會長怎樣
-          const b = Object.assign({}, (S && S.body) || {}, { [t.part]: t.id }), SP = tool(b.sponge) || tool('sp_vanilla'), FI = tool(b.fill) || tool('fi_straw'), CO = tool(b.coat) || tool('co_white');
+          const b = Object.assign({}, (S && S.body) || {}, { [t.part]: t.id }), SP = tool(b.sponge) || tool('sp_vanilla'), FI = tool(insideOf(b)[0]) || SP, CO = tool(b.coat) || tool('co_white');
           const R = (y, hh, col) => { c.fillStyle = col; c.fillRect(7, y, 26, hh); }, E = (ex, ey, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(ex, ey, rx, ry, 0, 0, 6.2832); c.fill(); };
           c.save(); c.beginPath(); c.moveTo(10, 8); c.lineTo(30, 8); c.quadraticCurveTo(33, 8, 33, 11); c.lineTo(33, 33); c.lineTo(7, 33); c.lineTo(7, 11); c.quadraticCurveTo(7, 8, 10, 8); c.clip();
-          R(8, 25, SP.c); R(8, 4, CO.top); R(18.5, 4.5, FI.c); R(30, 3, SP.crust);
+          R(8, 25, SP.c); R(8, 4, CO.top); R(18.5, 4.5, insideCol(FI)); R(30, 3, SP.crust);
           if (FI.fruit === 'straw') for (let i = 0; i < 3; i++) E(11.5 + i * 8.5, 20.8, 3, 1.4, '#e25563');
           else if (FI.fruit === 'blue') for (let i = 0; i < 4; i++) E(10 + i * 6.6, 20.8, 1.7, 1.5, '#3b4690');
           else if (FI.fruit === 'bean') for (let i = 0; i < 6; i++) E(9 + i * 4.4, 20.4 + (i % 2), 1.2, .9, '#7a2a22');
@@ -1230,6 +1497,25 @@
           else if (t.kind === 'btop') { const one = /^bt_(almond|pearl|cheese)$/.test(t.id); for (let i = 0; i < (one ? 1 : 3); i++) brTopDraw(c, t.id, x + (one ? 0 : (rnd(seed + i) - .5) * 9 * k), y + (one ? 0 : (rnd(seed + i + 3) - .5) * 5 * k), 1.2 * k, rnd(seed + i + 5) * 3, baked === 'burnt' ? 1 : baked === 'good' ? .7 : baked === 'raw' ? .2 : 0); }   // 麵包外面撒的拿到別檯
           else if (isDust(t)) { c.fillStyle = KFCOL[t.id][0]; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(x + (rnd(seed + i) - .5) * 14 * k, y + (rnd(seed + i + 5) - .5) * 8 * k, 1.5 * k, 0, 6.2832); c.fill(); } }
         }
+        function greensBundle(c, seed) {   // 便當裡的燙青菜：六根疊成一撮，撒幾粒芝麻
+          c.save(); c.scale(.5, .5); c.rotate(-.065);
+          const oval = (x, y, w, h, a, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, w, h, a, 0, Math.PI * 2); c.fill(); };
+          const line = (d, color, w) => { c.strokeStyle = color; c.lineWidth = w; c.stroke(new Path2D(d)); };
+          c.lineCap = 'round'; c.lineJoin = 'round';
+          oval(0, 8, 37, 10, -.06, '#46371737');
+          const leaf = new Path2D('M-12 1 Q-13 -6 -5 -7 C-2 -12 5 -9 6 -7 C13 -9 18 -3 14 1 Q17 6 10 7 C8 11 2 10 -1 8 Q-11 10 -12 1Z');
+          [[-32, -8, 12, -11, -.23], [-29, -3, 22, -7, .06], [-36, 2, 7, -6, -.34], [-30, 8, 21, 2, .18], [-25, 12, 11, 8, .14], [-33, 6, 2, 3, -.23]].forEach(([x, y, x1, y1, rot], i) => {
+            const v = rnd(seed + i) * 3 - 1.5, xx = x1 + v, yy = y1 + v * .6, d = 'M' + x + ' ' + y + ' Q-14 ' + (y - 5) + ' ' + xx + ' ' + yy;
+            line(d, '#47803a', 8); line(d, i % 2 ? '#95c950' : '#b2dc69', 6); line('M' + x + ' ' + (y - 1) + ' q7 -2 16 -2', '#e7f6a7', 2);
+            oval(x - .6, y, 1.9, 2.84, .16, '#d5ea85');
+            c.save(); c.translate(xx, yy); c.rotate(rot + v * .067);
+            c.fillStyle = ['#408644', '#408b39', '#63ab3e', '#337d36', '#4d9b3d', '#66ab3b'][i]; c.strokeStyle = '#336e31'; c.lineWidth = 1.3; c.stroke(leaf); c.fill(leaf);
+            line('M-12 1 Q-4 -1 9 0 M-4 0 l5 -5 M1 0 l4 4 M-6 0 l3 4', '#b5da75', 1.15); line('M3 -5 Q9 -7 11 -3', '#91c55c', 1.6);
+            c.restore();
+          });
+          [[-17, -7, .8], [-9, 0, -.3], [-12, 7, .3], [6, -9, 1.7], [16, -6, -.6], [21, 3, 1.3], [1, 6, -.7], [10, 11, .2]].forEach(([x, y, a]) => oval(x, y, 1.85, .93, a, '#ffe7a3'));
+          c.restore();
+        }
         function surfTool(t) {    // 蛋糕／披薩／便當這種「在面上擺」的檯子，把別檯的料翻成它聽得懂的四種：抹的、擠的、撒的、擺的
           if (!t) return null; if (t.kind === 'sauce' || t.kind === 'pipe' || t.kind === 'piece' || t.kind === 'scatter') return t;
           if (t._surf !== undefined) return t._surf; if (t.kind === 'btop') return (t._surf = { id: t.id, kind: 'scatter' }); let o = null; const f = flowOf(t);
@@ -1264,7 +1550,7 @@
           return brA;
         }
         function brInit() {
-          BR = { fl: 'bf_bread', mix: { b_water: 0, b_milk: 0, b_egg: 0, b_butter: 0, b_sugar: 0, b_yeast: 0 }, knead: 0, relax: false, fills: [], flat: 0, Rr: new Float32Array(BNA).fill(60),
+          BR = { fl: 'bf_bread', form: '', mix: { b_water: 0, b_milk: 0, b_egg: 0, b_butter: 0, b_sugar: 0, b_yeast: 0 }, knead: 0, relax: false, fills: [], flat: 0, Rr: new Float32Array(BNA).fill(60),
             cuts: [], wash: new Float32Array(100 * 75), tops: [], p: 0, t0: 0, run: false, cut: false, steamT: -9e9, hist: [] };
           brPtr = null; brCutNow = null; pick = 'b_knead'; brArr().CUTD.fill(99);
         }
@@ -1470,6 +1756,52 @@
         }
         function brHit(x, y) { const A = brArr(), xi = Math.floor(x * BRS), yi = Math.floor(y * BRS); if (xi < 0 || yi < 0 || xi >= BGW * BRS || yi >= BGH * BRS) return null; const k = A.pick[yi * BGW * BRS + xi]; return k >= 0 ? [k % BGW, Math.floor(k / BGW) + BV0] : null; }
         function brGround(x, y) { const sp = brSpread(); return [200 + (x - 200) / sp, (y - BCY) / (sp * K)]; }
+        // 起始形狀：點一下整顆換成那個輪廓，再用「捏」拉邊。面積照這團麵的份量，換形狀不會變大變小
+        const FORMS = {
+          bun: ['圓形', 'M4 13C4 2 24 2 24 13C24 23 4 23 4 13Z'],
+          bloom: ['小花', 'M14 6C18 -1 25 5 21 10C30 12 25 21 20 18C19 26 10 26 10 19C2 23 -1 13 6 11C1 5 10 0 14 6Z'],
+          heart: ['愛心', 'M14 22C-8 9 8 -2 14 8C19 -2 36 9 14 22Z'],
+          cat: ['貓耳', 'M4 11L5 3Q6 1 11 7L17 7Q22 1 23 3L24 12C28 25 0 25 4 11Z'],
+        };
+        const FORM_R = {   // [離正上方幾度, 半徑倍率]：左右對稱，中間的角度照兩邊補
+          cat: [[0, .65], [25, .71], [30, .78], [38, 1.63], [41, 1.79], [46, 1.52], [58, 1.11], [78, 1.1], [90, 1.13], [110, 1.11], [135, .98], [160, .87], [180, .84]],
+          heart: [[0, .32], [9, .53], [19, .85], [33, 1.10], [48, 1.19], [65, 1.2], [77, 1.16], [90, 1.06], [110, .94], [135, .88], [155, .94], [175, 1.15], [180, 1.21]] };
+        const forms = $('forms');
+        let mirror = true;   // 對稱捏＝左右一起動
+        forms.innerHTML = Object.keys(FORMS).map(k => '<button type="button" data-form="' + k + '"><svg viewBox="0 0 28 26" aria-hidden="true"><path d="' + FORMS[k][1] + '"/><path class="hi" d="M10 11l2 -1"/></svg>' + FORMS[k][0] + '</button>').join('') + '<button type="button" data-mirror aria-pressed="true"><i class="fa-solid fa-arrows-left-right"></i>對稱捏</button>';
+        function formsUI() {   // 只在麵包檯、還沒進烤箱時出現；還是乾麵粉就先灰著
+          forms.hidden = !(st === 'bread' && BR && !BR.run && !S.baked);
+          if (!forms.hidden) { const dry = !brP().L; forms.querySelectorAll('button').forEach(b => { b.disabled = dry; }); }
+        }
+        function formR(k, t) {
+          const a = Math.abs(Math.atan2(Math.cos(t), -Math.sin(t))) * 180 / Math.PI;   // 離正上方幾度
+          if (k === 'bun') return 1;
+          if (k === 'bloom') { const h = ((a + 30) % 60 - 30) * Math.PI / 180; return .65 * Math.cos(h) + Math.sqrt(.335 ** 2 - (.65 * Math.sin(h)) ** 2); }
+          const keys = FORM_R[k], j = keys.findIndex(q => q[0] >= a); if (j === 0) return keys[0][1];
+          const [x0, y0] = keys[j - 1], [x1, y1] = keys[j]; return y0 + (y1 - y0) * (a - x0) / (x1 - x0);
+        }
+        function takePinch() {   // 換形狀、換捏法：手上順便換成「捏」
+          pick = 'b_pinch'; BR.relax = false; toolbar(); brPicked(tool(pick)); touch();
+          root.querySelectorAll('.ock-ing').forEach(b => b.classList.toggle('on', b.dataset.id === pick || b.dataset.id === BR.fl));
+        }
+        forms.addEventListener('click', (e) => {
+          const b = e.target.closest('button'); if (!b || st !== 'bread' || S.busy || S.baked || !brP().L) return;
+          if (b.hasAttribute('data-mirror')) { mirror = !mirror; b.setAttribute('aria-pressed', mirror); b.lastChild.textContent = mirror ? '對稱捏' : '自由捏'; takePinch(); return; }
+          brSnap(); BR.form = b.dataset.form; for (let i = 0; i < BNA; i++) BR.Rr[i] = formR(b.dataset.form, 2 * Math.PI * i / BNA);
+          brNorm(brP().area); takePinch();
+        });
+        function pinchDown(x, y) {   // 捏：從按下去那個方向的邊拉（按在麵團外面太遠不算）
+          const z = brHit(x, y), h = z || brGround(x, y), u = h[0] - 200, v = h[1];
+          if (!z && Math.hypot(u, v) > brRat(Math.atan2(v, u)) + 20) return;
+          BR.relax = false; brPtr.grab = { x, y, a: Math.atan2(v, u), r: BR.Rr.slice(), sp: brSpread() };
+        }
+        function pinchMove(x, y) {
+          const g = brPtr.grab; if (!g) return;
+          if (!g.on) { g.on = true; brSnap(); }   // 真的拖了才算一步，點一下沒動不佔「上一步」
+          const shift = ((x - g.x) * Math.cos(g.a) + (y - g.y) * Math.sin(g.a) / K) / g.sp, w = a => Math.exp((Math.cos(a) - 1) * 11);
+          for (let i = 0; i < BNA; i++) { const a = i / BNA * 2 * Math.PI, k = Math.max(w(a - g.a), mirror ? w(a + g.a - Math.PI) : 0); BR.Rr[i] = bcl(g.r[i] + bcl(shift, -75, 105) * k, 17, 142); }
+          brNorm(brP().area); touch();
+        }
         function brPinch(a, b) {   // 手指從 a 拖到 b：靠近手指那幾個方向的邊跟著往外拉／往裡推，拉完整圈面積照舊（拉長一邊、別邊就變細）
           const dx = b[0] - a[0], dy = b[1] - a[1], ang = Math.atan2(b[1], b[0] - 200), fd = Math.hypot(b[0] - 200, b[1]);
           for (let i = 0; i < BNA; i++) { const t = i / BNA * 6.2832; let da = Math.abs(t - ang) % 6.2832; if (da > 3.1416) da = 6.2832 - da;
@@ -1479,7 +1811,7 @@
         }
         function brPinchMove(a, b) { if (!brFing) return; const g0 = brGround(a[0], a[1]), g1 = brGround(b[0], b[1]), nf = [brFing[0] + g1[0] - g0[0], brFing[1] + g1[1] - g0[1]]; brPinch(brFing, nf); brFing = nf; }
         function brSnap() {
-          BR.hist.push({ fl: BR.fl, mix: Object.assign({}, BR.mix), knead: BR.knead, Rr: Float32Array.from(BR.Rr), fills: BR.fills.slice(), cuts: BR.cuts.slice(), wash: Float32Array.from(BR.wash), tops: BR.tops.slice() });
+          BR.hist.push({ fl: BR.fl, form: BR.form, mix: Object.assign({}, BR.mix), knead: BR.knead, Rr: Float32Array.from(BR.Rr), fills: BR.fills.slice(), cuts: BR.cuts.slice(), wash: Float32Array.from(BR.wash), tops: BR.tops.slice() });
           if (BR.hist.length > 40) BR.hist.shift();
         }
         function brUndo() {
@@ -1517,12 +1849,10 @@
               else if (kind === 'up' && brCutNow) { if (brCutNow.length > 2) { BR.cuts.push(brCutNow); brRebuildCut(); touch(); } else BR.hist.pop(); brCutNow = null; }
               return;
             }
-            if (kind === 'down') { brSnap(); brFing = brHit(x, y) || brGround(x, y); if (t.id === 'b_knead') BR.relax = false; }
-            else if (kind === 'move') {
-              if (t.id === 'b_knead') { BR.knead = Math.min(1, BR.knead + Math.hypot(x - last[0], y - last[1]) / 900); brGauge(); }
-              brPinchMove(last, [x, y]); touch();
-            }
-            else if (kind === 'up' && t.id === 'b_knead') BR.relax = true;   // 揉完放開：慢慢縮回一顆圓的
+            if (t.id === 'b_pinch') { if (kind === 'down') pinchDown(x, y); else if (kind === 'move') pinchMove(x, y); return; }
+            if (kind === 'down') { if (!BR.relax) BR.rest = BR.Rr.slice(); brSnap(); brFing = brHit(x, y) || brGround(x, y); BR.relax = false; }   // rest＝揉之前的輪廓，揉完縮回它
+            else if (kind === 'move') { BR.knead = Math.min(1, BR.knead + Math.hypot(x - last[0], y - last[1]) / 900); brGauge(); brPinchMove(last, [x, y]); touch(); }
+            else if (kind === 'up') BR.relax = true;   // 揉完放開：慢慢縮回揉之前的樣子（選過貓耳的還是貓耳）
             return;
           }
           if (t.kind === 'bfill') {
@@ -1552,22 +1882,23 @@
           if (t.kind === 'bflour') { BR.fl = t.id; $('hint').textContent = '換成' + t.name; }
           else if (t.kind === 'bmix') { BR.mix[t.id] = Math.min(9, BR.mix[t.id] + 1); brNorm(brP().area); $('hint').textContent = '加了一匙' + t.name + '（共 ' + BR.mix[t.id] + ' 匙）' + (BR.mix[t.id] === 1 && t.id === 'b_water' ? '。拿「揉」在麵團上來回推' : ''); }
           else if (brP().L === 0) { BR.hist.pop(); $('hint').textContent = '麵粉還是乾的：先點「水」或「牛奶」加進去'; return true; }
-          else if (t.id === 'b_round') { BR.Rr.fill(60); brNorm(brP().area); BR.relax = false; }
-          else { for (let i = 0; i < BNA; i++) { const a = i / BNA * 6.2832; BR.Rr[i] = 1.9 * .53 / Math.hypot(.53 * Math.cos(a), 1.9 * Math.sin(a)); } brNorm(brP().area); BR.relax = false; }
+          else if (t.id === 'b_round') { BR.form = ''; BR.Rr.fill(60); brNorm(brP().area); BR.relax = false; }
+          else { BR.form = ''; for (let i = 0; i < BNA; i++) { const a = i / BNA * 6.2832; BR.Rr[i] = 1.9 * .53 / Math.hypot(.53 * Math.cos(a), 1.9 * Math.sin(a)); } brNorm(brP().area); BR.relax = false; }
           buildTray(); brGauge(); touch(); return true;
         }
-        const BR_HINT = { b_knead: '揉：手指在麵團上來回推，推到左下角「滑」那格', b_pinch: '捏：按住麵團邊邊往外拖＝拉長，往裡推＝壓凹', b_knife: '刀片：在麵團上劃一刀，烤的時候刀口會裂開',
+        const BR_HINT = { b_knead: '揉：手指在麵團上來回推，推到左下角「滑」那格', b_knife: '刀片：在麵團上劃一刀，烤的時候刀口會裂開',
           bt_wash: '刷蛋液：手指在麵團上刷，烤出來比較亮、顏色深一點' };
         function brPicked(t) {
           const s = brSurf(t); if (!s) return;
           $('hint').textContent = S.baked ? (s.kind === 'btop' ? '點或拖著撒在麵包上' : '烤好了：只能撒東西在上面')
-            : BR_HINT[t.id] || (s.kind === 'bfill' ? '麵團攤開了：點一下放一匙餡（4 匙以上烤的時候容易爆餡），換別的工具就包起來' : s.foreign ? '點麵團放上去' : '點或拖著撒在麵團上');
+            : t.id === 'b_pinch' ? (mirror ? '對稱捏' : '自由捏') + '：拖麵團的邊，往外拉長、往裡壓凹' + (mirror ? '，左右一起動' : '') : BR_HINT[t.id] || (s.kind === 'bfill' ? '麵團攤開了：點一下放一匙餡（4 匙以上烤的時候容易爆餡），換別的工具就包起來' : s.foreign ? '點麵團放上去' : '點或拖著撒在麵團上');
         }
-        function brTick(now) {   // 每一格：攤開／包起來、揉完縮回圓的、烤箱裡膨脹上色、出爐冒煙
+        function brTick(now) {   // 每一格：攤開／包起來、揉完縮回原本的形狀、烤箱裡膨脹上色、出爐冒煙
           if (!BR) return false; let need = false;
           const ft = !S.baked && !BR.run && (brSurf(tool(pick)) || {}).kind === 'bfill' ? 1 : 0;
           if (Math.abs(BR.flat - ft) > .004) { BR.flat += (ft - BR.flat) * .14; need = true; } else if (BR.flat !== ft) { BR.flat = ft; need = true; }
-          if (BR.relax && !brPtr) { const rc = Math.sqrt(brP().area / Math.PI); let ch = 0; for (let i = 0; i < BNA; i++) { const d = (rc - BR.Rr[i]) * .1; if (Math.abs(d) > .02) { BR.Rr[i] += d; ch = 1; } } if (ch) need = true; else BR.relax = false; }
+          if (BR.relax && !brPtr) { let s = 0, ch = 0; for (let i = 0; i < BNA; i++) s += BR.rest[i] * BR.rest[i]; const k = Math.sqrt(brP().area / (s * Math.PI / BNA));   // 縮到一半又加料：照現在的份量縮
+            for (let i = 0; i < BNA; i++) { const d = (BR.rest[i] * k - BR.Rr[i]) * .15; if (Math.abs(d) > .02) { BR.Rr[i] += d; ch = 1; } } if (ch) need = true; else BR.relax = false; }
           if (BR.run) { BR.p = Math.min(1, (now - BR.t0) / 10000); need = true; const bar = $('meterBar'); if (bar) bar.style.width = BR.p * 100 + '%'; if (BR.p >= 1) brOut(); }
           if (now - BR.steamT < 3300) need = true;
           return need;
@@ -1590,6 +1921,7 @@
           touch(3400);
         }
         function brGauge() {   // 左下角四條：乾濕、軟硬、膨不膨、揉夠沒
+          formsUI();
           const g = $('dough'); if (!g) return;
           if (st !== 'bread' || !BR || BR.run || S.baked) { g.classList.remove('on'); return; }
           const p = brP(); if (p.L === 0) { g.classList.remove('on'); return; }
@@ -1625,8 +1957,8 @@
           if (t.kind === 'bwash') { c.fillStyle = '#8a5a34'; c.save(); c.translate(20, 20); c.rotate(.6); c.fillRect(-2, -16, 4, 18); c.fillStyle = '#d9c39a'; c.fillRect(-5, 2, 10, 4); c.fillStyle = '#f3c65a'; c.beginPath(); c.moveTo(-5, 6); c.lineTo(5, 6); c.lineTo(4, 15); c.lineTo(-4, 15); c.closePath(); c.fill(); c.restore(); return; }
           if (t.kind === 'btop') for (let i = 0; i < (t.id === 'bt_almond' ? 4 : 9); i++) brTopDraw(c, t.id, 9 + rnd(i) * 22, 13 + rnd(i + 7) * 16, t.id === 'bt_almond' ? 1.1 : 1.3, rnd(i + 3) * 3, 0);
         }
-        function brLook() {   // 給試吃和取名：外皮、裡面、像哪種麵包
-          const p = brP(), f = brFl(), el = Math.max(...BR.Rr) / Math.min(...BR.Rr), hard = f.hard + (p.wet < -.3 ? .3 : 0) - p.soft * .5 > .45;
+        function brLook() {   // 給試吃和取名：外皮、裡面、像哪種麵包。el＝拉得多長；從小花、愛心、貓耳捏起的不算長麵包（凹進去的地方會被當成很細）
+          const p = brP(), f = brFl(), el = BR.form && BR.form !== 'bun' ? 1 : Math.max(...BR.Rr) / Math.min(...BR.Rr), hard = f.hard + (p.wet < -.3 ? .3 : 0) - p.soft * .5 > .45;
           const crust = hard ? '硬脆' : p.soft > .3 ? '薄薄軟軟' : '微脆';
           const crumb = p.wet > .3 ? '濕潤 Q 彈，切開有大孔' : p.wet < -.3 ? '乾乾的，很紮實' : p.soft > .25 ? '鬆軟綿密' : '有嚼勁';
           const noun = BR.fl === 'bf_rye' ? '黑麥麵包' : BR.fl === 'bf_rice' ? '米麵包' : el > 2.4 && hard ? '法棍' : el > 2.4 ? '熱狗麵包' : p.wet > .3 && p.rise > .4 ? '拖鞋麵包'
@@ -1666,7 +1998,7 @@
             const fl = tally((KF.floats || []).map(p => p.id)); for (const id in fl) add(id, fl[id], Math.ceil(fl[id] / 4));
             Object.assign(m, { shot: KF.shot / 1.3, foam: KF.foam / 1.3, fill: kFill(), milkArt: milkPts, art: milkPts + Object.values(flows).reduce((a, b) => a + b, 0), floats: (KF.floats || []).length, dust: KF.dust.length });
             key.push(r1(KF.shot * 10), r1(KF.water * 10), r1(KF.milk * 10), r1(KF.foam * 10),
-              KF.art.map(a => (a.id || 'm') + a.pts.length + ':' + a.pts.filter((q, i) => i % 6 === 0).map(q => r0(q.u * 40) + '.' + r0(q.v * 40)).join(' ')).join(';'),
+              KF.art.map(a => (a.id || 'm') + r0(a.w0 * 1000) + '_' + a.pts.length + ':' + a.pts.filter((q, i) => i % 6 === 0).map(q => r0(q.u * 40) + '.' + r0(q.v * 40)).join(' ')).join(';'),
               KF.dust.length, (KF.floats || []).map(p => p.id + r0(p.u * 20) + '.' + r0(p.v * 20)).join(','));
           } else if (st === 'burger') {
             if (!BG) return { st, amt, por, names, m, key: st };
@@ -1677,7 +2009,7 @@
               sauces: L.reduce((n, l) => n + l.sauce.length, 0), mains: L.filter(l => MAIN.has(l.id)).length,
               toast: heatOf(Math.max(0, ...L.map(l => l.heat || 0))), burntId: (L.find(l => heatOf(l.heat) === 'burnt') || {}).id || '', cheeseMelt: L.some(l => l.id === 'cheese' && heatOf(l.heat) === 'good'),
               leafHot: L.some(l => (l.id === 'lettuce' || l.id === 'tomato') && l.heat > 0) });
-            key.push(L.map(l => l.id + r0(l.dx) + (l.heat ? 'h' + l.heat : '') + (l.sauce.length ? '+' + l.sauce.map(a => (a.id || '') + a.pts.length).join('/') : '')).join(','));
+            key.push(L.map(l => l.id + r0(l.dx) + (l.heat ? 'h' + l.heat : '') + (l.sauce.length ? '+' + l.sauce.map(a => (a.id || '') + (a.k || 1) + '_' + a.pts.length).join('/') : '')).join(','));
           } else if (st === 'bread') {
             if (!BR) return { st, amt, por, names, m, key: st };
             const p = brP(), lk = brLook(), wsum = BR.wash.reduce((a, v) => a + v, 0), pre = BR.tops.filter(x => !x.post).map(x => x.id);
@@ -1693,20 +2025,28 @@
           } else {
             const cnt = tally(S.pcs.map(p => p.id));
             for (const id in cnt) { const t = surfTool(tool(id)); add(id, cnt[id], Math.ceil(cnt[id] / (t && t.kind === 'scatter' ? 18 : 6))); }
-            const sl = {}; S.sauce.concat(S.cream).forEach(s => { sl[s.t.id] = (sl[s.t.id] || 0) + len(s.pts) + 8; });
-            if (st === 'cake' && S.body) ['sponge', 'fill', 'coat'].forEach(k => add(S.body[k], 1, 1));   // 胚、內餡、外層也算料
+            const ink = (s) => s.pts[0].noz ? Math.max(len(s.pts), s.pts[0].w) : len(s.pts);   // 一筆用了多少：點花點一下沒有長度，照那一朵多大算
+            const sl = {}; S.sauce.concat(S.cream).forEach(s => { sl[s.t.id] = (sl[s.t.id] || 0) + ink(s) + 8; });
+            if (st === 'cake' && S.body) {   // 胚、內餡、外層也算料；inside＝夾了別檯的料（取名用）
+              ['sponge', 'fill', 'plus', 'coat'].forEach(k => add(S.body[k], 1, 1));
+              const ins = insideOf(S.body); if (ins.some(id => tool(id).kind !== 'body')) m.inside = ins;
+            }
             for (const id in sl) add(id, sl[id], Math.max(1, Math.ceil(sl[id] / 220)));
-            Object.assign(m, { baked: S.baked, bakeV: S.bakeV || 0, sauces: S.sauce.length, cream: S.cream.reduce((n, s) => n + len(s.pts), 0),
+            Object.assign(m, { baked: S.baked, bakeV: S.bakeV || 0, sauces: S.sauce.length, cream: S.cream.reduce((n, s) => n + ink(s), 0),
               creamLv: S.cream.reduce((n, s) => Math.max(n, s.pts[0] ? s.pts[0].lv : 0), 0), pcs: S.pcs.length, onCream: S.pcs.filter(p => p.lv > 0).length });
             if (full) Object.assign(m, cover());
-            key.push(st === 'cake' && S.body ? S.body.sponge + S.body.fill + S.body.coat : '', S.baked || '', S.bakeV || 0, S.pcs.map(p => p.id + r0(p.x / 4) + '.' + r0(p.y / 4)).sort().join(','),
-              S.sauce.concat(S.cream).map(s => s.t.id + ':' + s.pts.filter((q, i) => i % 4 === 0).map(q => r0(q.x / 4) + '.' + r0(q.y / 4)).join(' ')).join(';'));
+            key.push(st === 'cake' && S.body ? [S.body.sponge, S.body.fill, S.body.plus, S.body.coat].join('/') : '', S.baked || '', S.bakeV || 0, S.pcs.map(p => p.id + '@' + (p.sz || 1) + ':' + r0(p.x / 4) + '.' + r0(p.y / 4)).sort().join(','),
+              S.sauce.concat(S.cream).map(s => s.t.id + (s.pts[0].noz || '') + r1(s.pts[0].w) + ':' + s.pts.filter((q, i) => i % 4 === 0).map(q => r0(q.x / 4) + '.' + r0(q.y / 4)).join(' ')).join(';'));
           }
           return { st, amt, por, names, m, key: key.join('|') };
         }
         function cover() {   // 盤面上有東西的地方佔幾成、偏哪一邊；披薩看醬抹了幾成；便當看三格各放了什麼
           const pts = [], sauceP = [], riceP = [];
-          S.pcs.forEach(p => pts.push([p.x, p.y, 14]));
+          S.pcs.forEach(p => {   // 調過大小的料照它真的多大算，其他的一份算 14
+            const t = tool(p.id); if (!canSize(t)) { pts.push([p.x, p.y, 14]); return; }
+            const rx = (t.kind === 'bg' ? BL[p.id].r * .34 : t.r || 12) * (p.sz || 1), ry = rx * (t.kind === 'bg' ? .46 : .78);
+            for (let a = -rx + 4; a < rx; a += 8) for (let b = -ry + 4; b < ry; b += 8) if ((a / rx) ** 2 + (b / ry) ** 2 < 1) pts.push([p.x + a, p.y + b, 6]);
+          });
           S.sauce.forEach(s => s.pts.forEach(p => { const q = [p.x, p.y, Math.max(8, p.w * .55)]; pts.push(q); if (s.t.grain) riceP.push(q); else if (s.t.id !== 'honey') sauceP.push(q); }));
           S.cream.forEach(s => s.pts.forEach(p => pts.push([p.x, p.y, Math.max(8, p.w * .5)])));
           const bucket = (arr) => { const g = new Map(); arr.forEach(q => { const k = Math.floor(q[0] / 30) + ',' + Math.floor(q[1] / 30); (g.get(k) || g.set(k, []).get(k)).push(q); }); return g; };
@@ -1733,7 +2073,7 @@
           reset: build,
           hint: (t) => {   // 講一句（為什麼還不能完成之類），過幾秒換回這一檯的說明
             const h = $('hint'); if (!h) return; h.textContent = t; const s0 = st;
-            win.setTimeout(() => { if (root.isConnected && h.textContent === t && st === s0 && !(S && S.busy)) h.textContent = ST[st].hint; }, 3800);
+            win.setTimeout(() => { if (root.isConnected && h.textContent === t && st === s0 && !(S && S.busy)) h.textContent = tipNow(); }, 3800);
           },
           stop: () => { _ivs.forEach(id => win.clearInterval(id)); _ivs.clear(); },
           tray: () => buildTray(),   // 倉庫數量變了，料盤重排
@@ -1884,6 +2224,7 @@
     function _autoName(sum) {
         const S0 = ST_BY[sum.st] || {};
         const ids = Object.keys(sum.por).filter(id => TASTE[id] && TASTE[id][2] && id !== 'ice' && id !== 'steam').sort((a, z) => (sum.por[z] || 0) - (sum.por[a] || 0));
+        if (sum.m && sum.m.inside) return sum.m.inside.map(id => _nm(sum, id)).join('').slice(0, 8) + '夾心蛋糕';
         let noun = S0.noun || '';
         if (sum.st === 'coffee') noun = ids.includes('kmilk') ? '拿鐵' : '咖啡';
         if (sum.st === 'bread') noun = (sum.m && sum.m.noun) || '麵包';   // 像法棍、餐包、歐包…就叫那個
@@ -1891,6 +2232,7 @@
         return (parts.join('') + noun).slice(0, 12) || ((S0.name || '') + '試作');
     }
     function _blurbOf(sum) {
+        if (sum.m && sum.m.inside) return '店長特製・內餡是' + sum.m.inside.map(id => _nm(sum, id)).join('和');
         const ns = _usedNames(sum);
         return ns.length ? ('用了' + ns.slice(0, 4).join('、') + (ns.length > 4 ? '等 ' + ns.length + ' 樣' : '')).slice(0, 60) : '';
     }
@@ -2198,12 +2540,15 @@
               '<div class="ock-main">' +
                 '<div class="ock-stage" data-ok="stage">' +
                   '<div class="ock-oven" data-ok="oven"><img data-ok="ovenImg" alt="" src="' + ART.open + '"><span class="ock-glow" data-ok="glow"></span></div>' +
-                  '<div class="ock-dish" data-ok="dish"><canvas data-ok="cv"></canvas></div>' +
+                  '<div class="ock-dish" data-ok="dish"><canvas data-ok="cv"></canvas><span class="ock-ring" data-ok="ring" hidden></span></div>' +
                   '<div class="ock-hint" data-ok="hint"></div>' +
                   '<div class="ock-dough" data-ok="dough"></div>' +   // 麵包檯：麵團的乾濕、軟硬、膨、揉
                   '<div class="ock-meter" data-ok="meter"><b></b><i data-ok="meterBar"></i></div>' +
                 '</div>' +
                 '<div class="ock-side">' +   // 料：窄的時候在盤子下面，寬的時候（電腦）搬到右邊一欄
+                  '<div class="ock-lay" data-ok="layers" hidden></div>' +   // 蛋糕：表面、兩層內餡
+                  '<div class="ock-tools" data-ok="tools" hidden></div>' +   // 手上那樣料的花嘴、粗細、範圍、大小
+                  '<div class="ock-forms" data-ok="forms" hidden></div>' +   // 麵包：起始形狀、對稱捏
                   '<div class="ock-src" data-ok="src"></div>' +
                   '<div class="ock-tray" data-ok="tray"></div>' +
                   '<div class="ock-cost" data-ok="cost"></div>' +
@@ -2367,13 +2712,15 @@
             '研發頁的「願望」：故事裡來書咖的客人每週一各留一張點單（每週用一次額度，對應設置裡「書咖」那一列）。按「做這份」直接到那一檯，上面會釘著他要什麼，放對的會打勾；試吃結果符合時按「端給他」，換他一句話和 PT，整週都送達再多給一些。\n' +
             '先在上面選一個檯子：漢堡、咖啡、手搖杯、便當、披薩、蛋糕、麵包。再從下面點一樣材料，到盤子上點、拖或按住來擺放。\n' +
             '料盤最上面那排可以切換到別的檯的材料。什麼材料都能拿到任何一個檯子上，儘管試試。\n' +
+            '料盤上面那一列調的是下一筆：奶油的花嘴（點花、花邊、細線）、醬料的粗細、撒料的範圍和疏密、一份配料的大小。已經放好的不會跟著變，拿著同一樣配料可以拖動放好的。撒一把算一步，按「上一步」整把退掉。\n' +
+            '蛋糕的「內餡」可以夾兩層，任何一檯的料都能夾；點「蛋糕表面」就回到上面繼續裝飾。\n' +
             '按「完成」就是試做一份：材料費從書咖帳戶扣除，不扣體力，也不用等待。同一盤已經試過，再按一次不會重複扣錢。\n' +
             '三位試吃員會依固定規則各說一句：味道、口感、賣相。同一盤的結果永遠相同。\n' +
             '評為「靈感之作」或「優良」的可以上架。做好的那一盤會成為菜單上的照片，名字可以自己改。上架後請到菜單頁備料，每一批都按這一盤的材料費計算。\n' +
             '「請熟客試吃」會用到一次額度（對應設置裡「書咖」那一列），請來一位口味最相近的常客寫感想、取名字。這不會改變等級，不按也能上架。\n' +
             '做披薩要先買烤箱：點披薩那一檯時會問你要不要買。漢堡也能用同一台烤箱「烤一下」：疊好的那幾層會一起烤，麵包變金黃、起司片融化往下垂；烤兩次就會焦。之後再疊上去的是新鮮的。\n' +
             '進烤箱後，材料會各自變化：起司融成一灘、奶油和冰淇淋化掉、冰塊變成水、可可粉糊開、葉子變軟、肉和飯上色。\n' +
-            '麵包也是用同一台烤箱。先選麵粉，再點水、牛奶、蛋、奶油、糖、酵母，每點一下加一匙。用「揉」在麵團上來回推，並從左下角查看乾濕、軟硬、有沒有膨脹、有沒有揉夠。拿著餡時，麵團會攤開，點一下放一匙；用「捏」拉出形狀，用「刀片」劃上割紋；也可以刷蛋液、撒芝麻或燕麥。送進烤箱後看它膨脹、上色，指針走到綠色那段再拿出來。出爐後可以撒糖粉，或切開看裡面。後院送來的銀穗麥可當作麵粉。' },
+            '麵包也是用同一台烤箱。先選麵粉，再點水、牛奶、蛋、奶油、糖、酵母，每點一下加一匙。用「揉」在麵團上來回推，並從左下角查看乾濕、軟硬、有沒有膨脹、有沒有揉夠。拿著餡時，麵團會攤開，點一下放一匙；先選圓形、小花、愛心或貓耳，再用「捏」拉長或壓凹，旁邊那顆可以換成左右對稱或只捏一邊；用「刀片」劃上割紋；也可以刷蛋液、撒芝麻或燕麥。送進烤箱後看它膨脹、上色，指針走到綠色那段再拿出來。出爐後可以撒糖粉，或切開看裡面。後院送來的銀穗麥可當作麵粉。' },
             cafe_pantry: { title: '倉庫', body: '後院送來的收成、雞蛋、牛奶、蜂蜜放在這裡，後廚做菜會先用倉庫裡的。\n東西來自宿舍的鄰居：到旁邊的「收貨」貼收購單，或收下他們開來的進貨單。' }
         });
     }
@@ -2489,7 +2836,7 @@
             '.ock-st button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-size:12px;color:var(--ink);}' +
             '.ock-st button.on{background:#f2dfc6;border-color:#b77b42;font-weight:700;}.ock-st button.ock-locked{color:#a99278;}' +
             /* 基準高度要給數字：寫 auto 的話，矮螢幕（高度壓到下限時）盤子的 cqh 會算成 0，整盤不見 */
-            '.ock-stage{position:relative;flex:1 1 300px;min-height:300px;container-type:size;overflow:hidden;background:linear-gradient(#f4efe6 0 46%,#e9e2d6 46% 52%,#cfd5da 52%,#b8c0c7 64%,#a9b1b8 100%);background-size:cover;background-position:center 70%;}' +
+            '.ock-stage{position:relative;flex:1 1 230px;min-height:230px;container-type:size;overflow:hidden;background:linear-gradient(#f4efe6 0 46%,#e9e2d6 46% 52%,#cfd5da 52%,#b8c0c7 64%,#a9b1b8 100%);background-size:cover;background-position:center 70%;}' +
             '.ock-stage.has-bg{background-image:url("' + ART.bg + '");}' +
             '.ock-dish{position:absolute;left:50%;bottom:3%;width:min(94%,420px);width:min(94cqw,118cqh,760px);transform:translateX(-50%);touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .6s ease-in,opacity .6s ease-in;}' +
             '.ock-dish.in-oven{transform:translateX(-50%) translate(30%,-24%) scale(.3);opacity:0;}' +
@@ -2498,6 +2845,19 @@
             '.ock-glow{position:absolute;left:36%;top:44%;width:28%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,170,60,.95),rgba(255,120,40,.5) 55%,transparent 72%);opacity:0;transition:opacity .4s;}' +
             '.ock-glow.on{opacity:1;animation:ockFlick 1.2s ease-in-out infinite;}@keyframes ockFlick{50%{opacity:.75;}}' +
             '.ock-hint{position:absolute;left:10px;top:10px;right:10px;font-size:12px;color:#fff;background:rgba(60,40,25,.55);padding:6px 10px;border-radius:10px;pointer-events:none;}' +
+            /* 手上那樣料的工具（花嘴、粗細、撒料、大小）、蛋糕的三層、麵包的形狀：都在料盤上面，窄的時候夾在盤子和料盤中間 */
+            '.ock-lay,.ock-tools,.ock-forms{flex:none;display:grid;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);}.ock-lay[hidden],.ock-tools[hidden],.ock-forms[hidden],.ock-ring[hidden]{display:none;}' +
+            '.ock-lay button,.ock-tools button,.ock-forms button{min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:12px;white-space:nowrap;}' +
+            '.ock-lay button[aria-pressed="true"],.ock-tools button[aria-pressed="true"],.ock-forms button[aria-pressed="true"]{background:var(--btn);border-color:#6d4425;color:#fff8ed;font-weight:700;}' +
+            '.ock-lay button:disabled,.ock-forms button:disabled{opacity:.5;cursor:default;}' +
+            '.ock-lay{grid-template-columns:repeat(3,minmax(0,1fr));background:#f3e6d0;}.ock-lay button{padding:4px 2px;}.ock-lay small,.ock-lay b{display:block;line-height:1.4;overflow:hidden;text-overflow:ellipsis;}.ock-lay small{font-size:10.5px;opacity:.85;}.ock-lay b{font-size:13px;}.ock-lay b i{font-size:10px;}' +
+            '.ock-lay-now{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--soft);}.ock-lay .ock-lay-now button{padding:5px 12px;}' +
+            '.ock-noz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}.ock-noz button{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 0;font-size:13px;}.ock-noz svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}' +
+            '.ock-tl{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr) 70px 46px;align-items:center;gap:8px;font-size:12px;color:var(--soft);}.ock-tl label{font-weight:700;color:var(--ink);text-align:center;line-height:1.35;}.ock-tl output{display:block;font-weight:400;font-size:11.5px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap;}' +
+            '.ock-tl input{width:100%;min-width:0;height:32px;margin:0;accent-color:var(--btn);cursor:pointer;touch-action:none;}.ock-tl canvas{display:block;width:70px;height:auto;border-radius:8px;background:#f1e0c6;}.ock-tl button{padding:7px 0;}' +
+            '.ock-den{display:grid;grid-template-columns:52px repeat(3,minmax(0,1fr));align-items:center;gap:6px;}.ock-den b{font-size:12px;text-align:center;}.ock-den button{padding:6px 0;}' +
+            '.ock-forms{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;background:#f3e6d0;}.ock-forms button{display:grid;justify-items:center;align-content:center;gap:1px;padding:3px 0;font-weight:700;}.ock-forms svg{width:26px;height:24px;fill:#e4a353;stroke:#8b491c;stroke-width:1.5;stroke-linejoin:round;}.ock-forms .hi{stroke:#fff6cc;stroke-width:2.5;stroke-linecap:round;}.ock-forms i{height:24px;line-height:24px;font-size:16px;}' +
+            '.ock-ring{position:absolute;transform:translate(-50%,-50%);border:1.5px dashed #844822;outline:1px solid rgba(255,247,223,.67);border-radius:50%;background:rgba(255,237,195,.08);pointer-events:none;}' +
             '.ock-src{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto;scrollbar-width:none;flex:none;}.ock-src::-webkit-scrollbar{display:none;}' +
             '.ock-src button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:11px;color:var(--soft);white-space:nowrap;}' +
             '.ock-src button.on{background:#7a4f2d;border-color:#6d4425;color:#fff8ed;font-weight:700;}' +
@@ -2544,6 +2904,18 @@
             '.ock-askai{display:block;width:100%;margin-top:10px;border-radius:10px;padding:8px 0;font-size:12px;border:1px dashed #b99a74;background:transparent;color:#7a5230;}' +
             '.ock-card-act{display:flex;gap:8px;margin-top:10px;}.ock-card-act button{flex:1;border-radius:12px;padding:10px 0;font-weight:800;font-size:13px;border:1px solid #6d4425;background:var(--btn);color:#fff8ed;}' +
             '.ock-card-act button.ock-ghost{background:#fff;color:var(--ink);border-color:var(--line);}' +
+            /* 矮的時候：盤子讓一點、每一排收緊，完成鈕要一直看得到。基準高度照樣給數字（理由同 .ock-stage） */
+            '@media (max-height:700px){' +
+              '.ock-top{padding-top:6px;padding-bottom:6px;}.ock-lay,.ock-tools,.ock-forms{gap:4px;padding:5px 12px;}.ock-lay button{padding:2px;}.ock-noz button{padding:4px 0;}' +
+              '.ock-tl{grid-template-columns:minmax(52px,auto) minmax(0,1fr) 58px 44px;gap:6px;}.ock-tl input{height:28px;}.ock-tl canvas{width:58px;}.ock-tl button{padding:5px 0;}.ock-den button{padding:4px 0;}' +
+              '.ock-src{padding-top:6px;}.ock-tray{padding:6px 12px;}.ock-act{padding:6px 12px 8px;}.ock-act button{padding:9px 0;}' +
+              '@container ock (max-width:719.9px){.ock-stage{flex-basis:150px;min-height:150px;}}' +
+            '}' +
+            '@media (max-height:600px){' +
+              '@container ock (max-width:719.9px){.ock-top{padding-top:4px;padding-bottom:4px;}.ock-stage{flex-basis:104px;min-height:104px;}.ock-lay small{display:none;}.ock-tray{padding:4px 12px;}.ock-ing canvas{width:34px;height:34px;}}' +
+              /* 手機橫著拿：料盤那一欄自己捲，檯子來源、三顆鈕各排成一行，完成鈕黏在底下 */
+              '@container ock (min-width:720px){.ock-side{overflow-y:auto;}.ock-src{flex-wrap:nowrap;overflow-x:auto;padding-top:6px;}.ock-tray{flex:1 0 88px;min-height:88px;}.ock-cost{padding-top:2px;}.ock-act{position:sticky;bottom:0;z-index:1;flex-wrap:nowrap;background:#fffaf2;}.ock-act button[data-ok="go"],.ock-act button[data-ok="out"]{flex:1 1 0;}}' +
+            '}' +
             /* 菜單上的小圖 */
             '.ock-thumb{display:block;width:40px;height:40px;object-fit:contain;}.ock-thumb-icon{display:grid;place-items:center;font-size:19px;color:#9a6a3a;}';
         doc.head.appendChild(st);
