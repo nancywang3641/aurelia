@@ -1655,6 +1655,7 @@
         if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
         try { (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.leave?.(); } catch (e) {}   // 下次打開回員工頁列表，不卡在面試裡
         _closeBuyPick();
+        try { (win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE)?.detach?.(); } catch (e) {}
         _winEl?.remove(); _winEl = null;
         try { win.document.querySelector('.lobby-left')?.classList.remove('void-dock-open'); } catch (e) {}
     }
@@ -1713,6 +1714,7 @@
             _renderTab(t.dataset.tab, body);
         }));
         _renderTab('menu', body);
+        try { (win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE)?.attach?.(box); } catch (e) {}   // 新開的店：瀅瀅第一天導覽（os_cafe_guide.js，老店不跳）
         _refreshHeaderStats();
         _paintStaffDot();
         _paintLabDot();

@@ -256,6 +256,7 @@ const PHONE_FILES = [
     'os/os_cafe_kitchen.js',  // 🍳 書咖研發台：選底、疊料、規則試吃、器材（11-12 調配＋創想合一；要排在 os_cafe.js 後面）
     'os/os_cafe_wish.js',     // 🎯 書咖這週的願望：故事角色每週留一個想吃的、做出來端給他（要排在 os_cafe_kitchen.js 後面）
     'os/os_cafe_staff.js',    // 🧑‍🍳 書咖店員：她挑人、照時間上班、值班日記（要排在 os_cafe.js 後面）
+    'os/os_cafe_guide.js',    // 🌟 書咖第一天導覽：新開的店，瀅瀅聚光帶到研發→備料→人手→第一位客人（要排在 os_cafe.js、os_cafe_staff.js 後面）
     'os/os_joint_plan.js',    // 共同行程：誰和誰哪段時間一起在哪，只記一筆，地圖／後院都讀它（純資料層，不畫、不叫模型、不開計時器）
     'os/os_npc_brain.js',     // 🧠 NPC 共用大腦：個性、狀態、記憶、照分數挑事做（11-24；純函式，os_cafe_hire.js 用，之後後院小精靈也用）
     'os/os_npc_life.js',      // 🏠 NPC 在家的生活清單：餓睏髒＋時間＋家具，問「現在他在做什麼」（11-26；純函式，要排在大腦後面；還沒接畫面）
@@ -642,6 +643,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_mvlife.css');     // 素顏企劃・生活版、立繪版 MV      // 素顏企劃・MV 編舞台
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_release.css');    // 素顏企劃・實體 CD
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_pc_sync.css');        // 手機看電腦的進度（只看的窗）
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_guide.css');     // 書咖第一天導覽（瀅瀅聚光）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 
         const loadFails = [];

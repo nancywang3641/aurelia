@@ -1921,6 +1921,12 @@
     function _panTake(pan, use) {   // 從倉庫拿：先拿上等的
         for (const g in use) { const it = pan.items[g]; if (!it) continue; const t = Math.min(it.n, use[g]); it.g = Math.max(0, (it.g || 0) - t); it.n -= t; if (it.n <= 0) delete pan.items[g]; }
     }
+    // 🎁 第一道上架前試做不扣錢（書咖第一天導覽，瀅瀅請客；os_cafe_guide.js）：從沒上架過、菜單也是空的才算，老店照舊扣
+    async function _freeNow(B, kit, strict) {
+        if ((kit.shelved || 0) > 0) return false;
+        const menu = strict ? await B.getStrict('menu', []) : await B.get('menu', []);
+        return !(menu || []).length;
+    }
     function _tryOne(sum) {   // 試做一份：扣料錢、用掉倉庫裡自家的料（同一盤試過了就直接看結果，不再扣）
         const B = _B(), key = _hash(sum.key).toString(36);
         return B.locked(async () => {
@@ -1930,7 +1936,8 @@
             const pan = Object.assign({ items: {} }, await B.getStrict(K_PAN, null) || {});
             const plan = _gardenPlan(sum, pan);
             if (plan.short.length) return { ok: false, why: _shortText(plan.short) };
-            const cost = Math.max(0, _costOf(sum) - plan.save);
+            const free = await _freeNow(B, kit, true);
+            const cost = free ? 0 : Math.max(0, _costOf(sum) - plan.save);
             const fd = await B.fundLoad();
             if (fd.coins < cost) return { ok: false, why: '錢不夠（這一盤料要 ' + cost + '，帳戶剩 ' + fd.coins + '）' };
             fd.coins -= cost;
@@ -1941,7 +1948,7 @@
             kit.tries = (kit.tries || 0) + 1;
             await B.set('fund', fd);
             await B.set(K_KIT, kit);
-            return { ok: true, v, key, cost, home: plan.use };
+            return { ok: true, v, key, cost, free, home: plan.use };
         });
     }
     function _shelve(sum, v, key, name, blurb, photo) {
@@ -2053,6 +2060,7 @@
     // 🚪 後廚窗口
     // ================================================================
     let _win = null, _lastSt = 'burger';
+    const _guide = () => win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE;
     function close() {
         if (!_win) return;
         const w = _win; _win = null;
@@ -2060,6 +2068,7 @@
         clearInterval(w.timer);
         w.root.querySelectorAll('img').forEach(im => { im.src = BLANK; });   // 拆下的圖換成空白圖，記憶體才放得掉
         w.root.remove();
+        try { _guide()?.kitchen?.(false); } catch (e) {}   // 回櫃檯：第一天導覽接著帶
     }
     //   opts.wish＝從願望板按「做這個」進來：上面釘一條他要什麼，照盤子即時打勾
     async function open(stKey, opts) {
@@ -2072,6 +2081,9 @@
         let kit = await _kit();
         let fund = null;
         try { fund = await C.getFund(); } catch (e) {}
+        let free = false;   // 第一道上架前＝瀅瀅請客（_freeNow）
+        try { free = await _freeNow(B, kit, false); } catch (e) {}
+        try { _guide()?.kitchen?.(true); } catch (e) {}   // 後廚蓋上來：第一天導覽那層先收起來
         let pan = { items: {} };   // 書咖倉庫（後院送來的）
         const loadPan = async () => { try { pan = Object.assign({ items: {} }, await B.get(K_PAN, null) || {}); } catch (e) {} };
         try { if (C.collectFromFarm) await C.collectFromFarm(); } catch (e) {}   // 後院送來、還沒收的先收
@@ -2124,10 +2136,11 @@
             if (key === lastKey && cost === lastCost && go && go.dataset.painted) return;
             lastKey = key; lastCost = cost;
             if (pinned) { const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH, wb = $('wish'); if (WI && wb) { wb.innerHTML = WI.barHtml(pinned, facts(sum)); wb.hidden = false; } }
-            const tried = !!kit.tried[key], miss = _missing(sum), poor = !tried && fund && fund.coins < cost, short = !tried && plan.short.length;
+            const tried = !!kit.tried[key], miss = _missing(sum), poor = !tried && !free && fund && fund.coins < cost, short = !tried && plan.short.length;
             const home = Object.keys(plan.use).map(g => FARM_NAME[g] + ' ' + plan.use[g]).join('、');
             $('cost').innerHTML = miss ? '' : tried ? '<i class="fa-solid fa-eye"></i> 這一盤試過了，再按不會扣錢'
                 : short ? '<span class="ock-poor">' + _esc(_shortText(plan.short)) + '</span>'
+                : free ? '<i class="fa-solid fa-gift"></i> 第一道上架前，這一盤瀅瀅請客，不扣錢'
                 : '這一盤料錢 <b>' + cost + '</b> 元' + (fund ? '・帳戶剩 ' + fund.coins + ' 元' : '') + (poor ? '<span class="ock-poor">錢不夠</span>' : '') +
                   (home ? '<span class="ock-home"><i class="fa-solid fa-seedling"></i> 用自家的 ' + _esc(home) + (plan.save ? '（省 ' + plan.save + ' 元）' : '') + '</span>' : '');
             if (go) { go.dataset.painted = '1'; go.classList.toggle('ock-dim', !!miss || !!poor || !!short); }
@@ -2150,7 +2163,7 @@
                 const key = _hash(sum.key).toString(36), plan = _gardenPlan(sum, pan), cost = Math.max(0, _costOf(sum) - plan.save);
                 if (kit.tried[key]) return true;
                 if (plan.short.length) { W0.eng.hint(_shortText(plan.short) + '：貼收購單跟宿舍的鄰居收（研發頁「跟鄰居收貨」）'); return false; }
-                if (fund && fund.coins < cost) { W0.eng.hint('錢不夠：這一盤料要 ' + cost + ' 元，帳戶剩 ' + fund.coins + ' 元'); return false; }
+                if (!free && fund && fund.coins < cost) { W0.eng.hint('錢不夠：這一盤料要 ' + cost + ' 元，帳戶剩 ' + fund.coins + ' 元'); return false; }
                 return true;
             },
             pantry: () => { const o = {}; for (const g in pan.items) o[g] = pan.items[g].n || 0; return o; },
@@ -2181,7 +2194,7 @@
             res.innerHTML =
                 '<div class="ock-card">' +
                   '<div class="ock-card-head"><span class="oc-badge ' + tt.cls + '">' + _esc(tt.label) + '</span>' +
-                    '<span class="ock-card-cost">' + (r.again ? '試過了，這次沒扣錢' : '花了 ' + r.cost + ' 元') +
+                    '<span class="ock-card-cost">' + (r.again ? '試過了，這次沒扣錢' : r.free ? '瀅瀅請客，這次沒扣錢' : '花了 ' + r.cost + ' 元') +
                       (r.home && Object.keys(r.home).length ? '<br><i class="fa-solid fa-seedling"></i> 用了自家的 ' + Object.keys(r.home).map(g => FARM_NAME[g] + ' ' + r.home[g]).join('、') : '') + '</span></div>' +
                   (photo ? '<img class="ock-photo" alt="" src="' + photo + '">' : '') +
                   v.lines.map(l => '<div class="ock-line' + (l.good ? ' good' : '') + '"><b>' + l.judge + '</b><span>' + _esc(l.t) + '</span></div>').join('') +
@@ -2220,6 +2233,7 @@
                 const sr = await _shelve(sum, v, r.key, name, ai ? ai.review : '', photo);
                 const box = btn.closest('.ock-name');
                 if (!sr.ok) { btn.disabled = false; box.insertAdjacentHTML('afterend', '<div class="ock-why">' + _esc(sr.why) + '</div>'); return; }
+                if (free) { free = false; lastKey = ''; kit = await _kit(); }   // 第一道上架了：之後試做照價
                 box.outerHTML = '<div class="ock-note"><i class="fa-solid fa-utensils"></i>「' + _esc(name || _autoName(sum)) + '」上架了！回書咖「菜單」頁備料。</div>';
             });
             res.querySelector('.ock-card-act').addEventListener('click', (e) => {
@@ -2436,7 +2450,7 @@
             '.ock-card-act{display:flex;gap:8px;margin-top:10px;}.ock-card-act button{flex:1;border-radius:12px;padding:10px 0;font-weight:800;font-size:13px;border:1px solid #6d4425;background:var(--btn);color:#fff8ed;}' +
             '.ock-card-act button.ock-ghost{background:#fff;color:var(--ink);border-color:var(--line);}' +
             /* 研發頁：後廚門口 */
-            '.ock-door{position:relative;border:1px solid #d9c3a0;border-radius:16px;overflow:hidden;background:#fffaf2;margin-bottom:12px;}' +
+            '.ock-door{position:relative;border:1px solid #d9c3a0;border-radius:16px;overflow:hidden;background:#fffaf2;margin-bottom:12px;flex-shrink:0;}' +
             '.ock-door-pic{height:150px;overflow:hidden;cursor:pointer;}.ock-door-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 62%;}' +
             '.ock-door-copy{display:flex;flex-direction:column;gap:3px;padding:10px 12px 0;}.ock-door-copy b{display:flex;align-items:center;gap:4px;font-size:15px;color:#5e4028;}.ock-door-copy small{font-size:12px;color:#8a6a4a;line-height:1.5;}' +
             '.ock-door .ock-enter{display:block;width:calc(100% - 24px);margin:10px 12px 6px;}' +
