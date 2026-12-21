@@ -279,7 +279,7 @@
     // 🏡 宿舍的鄰居來書咖（11-23：住戶在後院賺的金幣拿來玩家的書咖花＋進貨單）。規則在伺服器 garden.js 的書咖那段，這裡只做玩家這邊：
     //   ① 收點餐：住戶醒來用金幣點（伺服器當下扣他的錢），玩家打開書咖時這裡照單用掉一份料、錢進書咖帳戶、記進訪客手札；沒料就請伺服器退錢。
     //   ② 更新菜單快照：住戶看的是玩家最後一次打開書咖時的菜單和份數。
-    //   ③ 進貨單：住戶把收成開價賣給書咖，研發頁「跟鄰居收貨」收下／還價／不要；住戶答應了玩家的還價，打開書咖時照那個價付。
+    //   ③ 進貨單：住戶把收成開價賣給書咖，研發頁「收貨」收下／還價／不要；住戶答應了玩家的還價，打開書咖時照那個價付。
     //   沒開雲端存檔（後院的伺服器）就整段不做。點餐收過的記在 K_NB（伺服器沒回成功的下次再報，不會重複收錢）
     const K_NB = 'neighbors';   // { seen:{ 單號: 'done'|'refund:原因' } }
     const RES_NAME = { dan: '丹', aluo: '阿洛' };
@@ -604,9 +604,11 @@
             }
         }));
     }
-    // 研發頁「跟鄰居收貨」那一塊（os_cafe_kitchen.js 的後廚門口叫）：最上面是收購單，下面是住戶自己開價的進貨單
+    // 研發頁「收貨」那一頁（os_cafe_desk.js 的 lab 叫）：最上面是收購單，下面是住戶自己開價的進貨單
     function renderNeighborOffers(el) {
         if (!el) return;
+        const dot = _winEl && _winEl.querySelector('.ocd-lab-n'), wait = _nbOffers.filter(x => x.status !== 'countered').length;   // 書籤上：有幾張在等這邊回（還價送出去的不算）
+        if (dot) { dot.textContent = wait || ''; dot.hidden = !wait; }
         if (!_cloudCfg()) { el.innerHTML = '<div class="oc-nb-empty">宿舍的鄰居會把後院收成開價賣給書咖，也收得到收購單。先在後院開啟「雲端存檔」。</div>'; return; }
         const list = _nbOffers.slice();
         // 談好價、書咖帳戶不夠付的：東西已經在住戶那邊交出來了，補了錢下次打開書咖自動付
@@ -639,8 +641,6 @@
             if (A && A.toast) A.toast(r && r.ok ? ({ accept: '收下了，' + o.name + ' 進倉庫', counter: '還價送出了，等' + (RES_NAME[o.who] || o.who) + '回', reject: '退回去了，東西還給' + (RES_NAME[o.who] || o.who) }[act]) : ('沒成：' + ((r && r.why) || '')));
             if (r && r.ok && act === 'accept') _refreshHeaderStats();
             renderNeighborOffers(el);
-            const K = win.OS_CAFE_KITCHEN || window.OS_CAFE_KITCHEN;
-            if (r && r.ok && act === 'accept' && K && K.render && _winEl) { const body = _winEl.querySelector('.oc-body'); if (body && _winEl.querySelector('.oc-tab.on[data-tab="kitchen"]')) K.render(body); }
         }));
     }
     function _panTake(pan, use) { for (const g in use) { const it = pan.items[g]; if (!it) continue; const t = Math.min(it.n, use[g]); it.g = Math.max(0, (it.g || 0) - t); it.n -= t; if (it.n <= 0) delete pan.items[g]; } }
@@ -1877,7 +1877,7 @@
         let why = '';
         if (!fund) why = '讀不到書咖帳戶，等一下再試';
         else if (sta < F.batchStamina) why = '體力不夠（剩 ' + sta + '，備料一次要 ' + F.batchStamina + '），明天會回滿';
-        else if (!plan1.ok) why = plan1.why + '：貼收購單跟宿舍的鄰居收（研發頁「跟鄰居收貨」）';
+        else if (!plan1.ok) why = plan1.why + '：貼收購單跟宿舍的鄰居收（研發頁「收貨」）';
         else if (coins < unit) why = '錢不夠（一份料要 ' + unit + ' 元，帳戶剩 ' + coins + ' 元）';
         const at = _nextOpen(Date.now());
         const when = at.day === _dayNum(Date.now()) ? '今天 9 點開店上架' : '明天 9 點開店上架';

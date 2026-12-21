@@ -1,9 +1,12 @@
 // ============================================================
-// os_cafe_desk.js — 書咖櫃檯窗各頁的版面（目前：菜單、收支簿、離店回來的結算）
+// os_cafe_desk.js — 書咖櫃檯窗各頁的版面（目前：菜單、收支簿、離店回來的結算、研發）
 // ------------------------------------------------------------
 // 只管「畫」和「按了叫誰」：錢、庫存、賣出全部照舊由 os_cafe.js 算，這支不自己改存檔。
 //   menu(body)   菜單頁：店員的交班紙條 → 今日招牌小黑板 → 櫃檯供應清單；點一道開第二層小窗
 //   back(box)    隔天以後再開櫃檯窗：這幾天賣了多少、錢花在哪（os_cafe.js 算完客人才叫）
+//   lab(body, K) 研發頁：進後廚的橫幅＋四個書籤（願望、倉庫、收貨、器材），只有書籤底下那格自己捲。K＝後廚給的東西
+//                （os_cafe_kitchen.js 的 render）；願望那頁畫在 os_cafe_wish.js、收貨那頁畫在 os_cafe.js 的 renderNeighborOffers
+//   labFresh()   從後廚回來：橫幅的數字和正在看的那頁補畫，捲到哪留在哪
 //   ledger(body) 翻帳本：今天／這 7 天的收支。數字來自帳戶的 fund.book（os_cafe.js 的 _entry／_bookClose），
 //                那邊保證「每一類加起來＝帳戶真的變了多少」，這裡只加總、不自己推算
 // 第二層小窗跟週班表同一個（os_cafe_shift.js 的 dlg）：掛在 .oc-win 上、換頁會被收掉、Esc 按得到關閉。
@@ -262,7 +265,101 @@
         return done();
     }
 
-    const OS_CAFE_DESK = { menu, back, ledger, dish, _pure: { sumDays, rowsOf, netOf, noteOf } };
+    // ── 研發頁 ──
+    const LAB = [['wish', 'thumbtack', '願望'], ['stock', 'boxes-stacked', '倉庫'], ['nb', 'truck', '收貨'], ['gear', 'fire-burner', '器材']];
+    const RANCH = ['egg', 'milk', 'honey'];
+    const PAN_ICON = { egg: 'egg', milk: 'bottle-water', honey: 'jar' };
+    let _lab = null, _labAt = 'wish', _art = null;
+    const _labTop = {};   // 每個書籤看到哪裡：換去別頁再回來、從後廚回來都接著看
+    const labStat = (kit) => '<span class="ocd-lab-seven">七個料理檯・</span>試做過 ' + fmt(kit.tries || 0) + ' 盤・上架 ' + fmt(kit.shelved || 0) + ' 道';
+    function lab(body, K) {
+        const kit = K.kit;
+        body.innerHTML = '<section class="ocd ocd-lab">' +
+            '<div class="ocd-lab-top"><img alt="" src="' + K.bg + '"><button type="button" class="ock-enter"><span><strong>進後廚</strong><small>' + labStat(kit) + '</small></span><b>' + fa('arrow-right') + '</b></button>' + K.help('cafe_kitchen') + '</div>' +
+            '<div class="ocd-lab-nav" role="tablist">' + LAB.map(t => '<button type="button" role="tab" class="ocd-nav" data-lab="' + t[0] + '">' + fa(t[1]) + t[2] + (t[0] === 'nb' ? '<em class="ocd-lab-n" hidden></em>' : '') + '</button>').join('') + '</div>' +
+            LAB.map(t => '<div class="ocd-lab-page" role="tabpanel" data-lab-page="' + t[0] + '" hidden>' + (t[0] === 'wish' ? '<div class="ock-old"></div><div class="ock-wishes"></div>' : t[0] === 'nb' ? '<div class="ock-nb"></div>' : '') + '</div>').join('') +
+            '</section>';
+        const root = body.querySelector('.ocd-lab'), page = (k) => root.querySelector('[data-lab-page="' + k + '"]');
+        const L = _lab = { root, K, body, kit };
+        const paint = {
+            wish: () => { const W = _g('OS_CAFE_WISH'); return W && W.renderInto ? W.renderInto(page('wish').querySelector('.ock-wishes'), { make: (w) => K.open(w.st, { wish: w }) }) : null; },
+            stock: () => stock(body, page('stock'), K, go),
+            nb: () => { const C = _C(); if (C && C.renderNeighborOffers) C.renderNeighborOffers(page('nb').querySelector('.ock-nb')); },
+            gear: () => gear(page('gear'), L),
+        };
+        L.paint = (k) => Promise.resolve().then(paint[k]).catch(e => console.warn('[CafeDesk] 研發頁有一段沒畫成', k, e));
+        function go(k) {
+            _labAt = k;
+            root.querySelectorAll('[data-lab]').forEach(b => { const on = b.dataset.lab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+            root.querySelectorAll('[data-lab-page]').forEach(p => { p.hidden = p.dataset.labPage !== k; });
+            const el = page(k);
+            el.scrollTop = _labTop[k] || 0;
+            L.paint(k).then(() => { if (_labAt === k && el.isConnected && _labTop[k]) el.scrollTop = _labTop[k]; });
+        }
+        root.querySelectorAll('[data-lab-page]').forEach(p => p.addEventListener('scroll', () => { if (!p.hidden) _labTop[p.dataset.labPage] = p.scrollTop; }, { passive: true }));
+        root.querySelector('.ocd-lab-nav').addEventListener('click', (e) => { const b = e.target.closest('[data-lab]'); if (b && b.dataset.lab !== _labAt) go(b.dataset.lab); });
+        root.querySelector('.ock-enter').addEventListener('click', () => K.open());
+        if (K.old) K.old(page('wish').querySelector('.ock-old'));
+        if (_labAt !== 'nb') L.paint('nb');   // 收貨那頁先畫好，書籤上才看得到有幾張進貨單在等
+        go(_labAt);
+    }
+    async function labFresh() {
+        const L = _lab;
+        if (!L || !L.root.isConnected) return;
+        L.kit = await L.K.getKit();
+        const s = L.root.querySelector('.ock-enter small');
+        if (s) s.innerHTML = labStat(L.kit);
+        await L.paint(_labAt);
+    }
+
+    // 食材簿：每樣一格，圖跟後院同一套。圖要另外載（兩支畫圖的），先把名字和份數排好，圖到了再放進去，版面不動
+    function panPic(id) { return _art ? (RANCH.includes(id) ? _art.product(id) : _art.crop(id)) : fa(PAN_ICON[id] || 'seedling'); }
+    function star(g) { return !g ? '' : '<span class="ocd-star">' + (g <= 3 ? fa('star').repeat(g) : fa('star') + '×' + g) + '</span>'; }
+    async function stock(body, el, K, go) {
+        const items = await K.pantry();
+        if (!el.isConnected) return;
+        const of = (id) => { const it = items[id] || {}; return { n: it.n || 0, g: Math.min(it.g || 0, it.n || 0) }; };
+        const tile = (id) => { const x = of(id), name = K.names[id];
+            return '<button type="button" class="ocd-pan ocd-nav' + (x.n ? '' : ' is-none') + '" data-pan="' + id + '" aria-label="' + name + '，共 ' + x.n + ' 份' + (x.g ? '，其中上等 ' + x.g + ' 份' : '') + '"><span class="ocd-pan-pic">' + panPic(id) + '</span><b>' + name + '</b><small>× ' + x.n + '</small>' + star(x.g) + '</button>'; };
+        const part = (icon, t, ids, cls) => '<div class="ocd-pan-title">' + fa(icon) + t + '</div><div class="ocd-pans' + cls + '">' + ids.map(tile).join('') + '</div>';
+        el.innerHTML = '<div class="ocd-line ocd-pan-head"><h3>食材簿' + K.help('cafe_pantry') + '</h3><small>' + fa('star') + ' 代表 1 份上等，已含在總數</small></div>' +
+            part('cow', '牧場', RANCH, ' is-ranch') + part('seedling', '後院收成', Object.keys(K.names).filter(id => !RANCH.includes(id)), '');
+        el.onclick = (e) => {
+            const id = e.target.closest('[data-pan]')?.dataset.pan;
+            if (!id) return;
+            const x = of(id), farm = RANCH.includes(id), line = (k, v) => '<div class="ocsh-line"><span>' + k + '</span><b>' + v + '</b></div>';
+            dlg(body, K.names[id], '<div class="ocd-pan-big">' + panPic(id) + '</div>' + line('庫存總數', x.n + ' 份') +
+                (farm || x.g ? line('普通', (x.n - x.g) + ' 份') + line('上等 ' + star(x.g), x.g + ' 份') : line('品質', '收成不分普通、上等')) +
+                line('來源', farm ? '宿舍鄰居的牧場' : '宿舍鄰居的後院') +
+                '<button type="button" class="ocsh-act ocd-nav" data-pan-go>' + (x.n ? '再收一點' : '去收貨') + '</button>', (ev, ov, close) => {
+                if (ev.target.closest('[data-pan-go]')) { close(); go('nb'); }
+            });
+        };
+        if (_art) return;
+        const F = _g('OS_FARM');
+        if (!F || !F.art) return;
+        try { _art = await F.art(); } catch (e) { return console.warn('[CafeDesk] 食材的圖沒載到，先用圖示', e); }
+        el.querySelectorAll('[data-pan]').forEach(b => { b.querySelector('.ocd-pan-pic').innerHTML = panPic(b.dataset.pan); });
+    }
+
+    // 器材：有沒有、能做什麼、多少錢；沒買的在這裡買（扣錢和「已經有了」由後廚那支擋）
+    function gear(el, L) {
+        const K = L.K, need = K.stations.filter(s => s.equip).map(s => s.k), free = K.stations.filter(s => !need.includes(s.k)).map(s => s.name);
+        el.innerHTML = '<h3>後廚器材</h3><small>買一次就能一直用。沒有烤箱也能做' + free.slice(0, -1).join('、') + '和' + free[free.length - 1] + '。</small>' + Object.keys(K.equip).map(id => {
+            const E = K.equip[id], have = !!L.kit.equip[id], can = K.stations.filter(s => s.equip === id).map(s => s.name).join('、');
+            return '<div class="ocd-gear' + (have ? ' have' : '') + '">' + '<i class="fa-solid ' + E.icon + '" aria-hidden="true"></i><span><b>' + E.name + '</b><small>做' + can + '要用它，漢堡也能放進去烤一下</small></span>' +
+                (have ? '<em>' + fa('check') + ' 後廚裡有了</em>' : '<button type="button" class="ock-buy" data-eq="' + id + '"><small>還沒有</small>' + fmt(E.price) + ' 元買</button>') + '</div>';
+        }).join('');
+        el.onclick = async (e) => {
+            const btn = e.target.closest('.ock-buy');
+            if (!btn || btn.disabled) return;
+            btn.disabled = true;
+            if (await K.buy(btn.dataset.eq)) { L.kit = await K.getKit(); if (el.isConnected) gear(el, L); }
+            else btn.disabled = false;
+        };
+    }
+
+    const OS_CAFE_DESK = { menu, back, ledger, dish, lab, labFresh, _pure: { sumDays, rowsOf, netOf, noteOf } };
     win.OS_CAFE_DESK = OS_CAFE_DESK;
     if (win !== window) { try { window.OS_CAFE_DESK = OS_CAFE_DESK; } catch (e) {} }
 })();

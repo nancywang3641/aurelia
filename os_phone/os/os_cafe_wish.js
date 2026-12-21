@@ -191,76 +191,58 @@
     }
 
     // ── 畫面 ──
-    function _ensureStyle(doc) {
-        if (!doc || doc.getElementById('os-cafe-wish-style')) return;
-        const st = doc.createElement('style');
-        st.id = 'os-cafe-wish-style';
-        st.textContent =
-            /* 願望板：軟木板上釘便條，完成的蓋一個圓戳 */
-            '.ocw-board{border:1px solid #c9a477;border-radius:16px;padding:10px 10px 12px;margin-bottom:12px;background:#d8b98d radial-gradient(circle at 20% 30%,rgba(255,255,255,.12) 0 1px,transparent 2px) 0 0/9px 9px;box-shadow:inset 0 0 0 3px rgba(255,248,235,.35);}' +
-            '.ocw-head{display:flex;align-items:baseline;gap:8px;padding:0 2px 8px;color:#4b3424;}.ocw-head b{font-size:14px;}.ocw-head small{font-size:11px;color:#5e4028;}' +
-            '.ocw-prog{margin-left:auto;font-size:11px;font-weight:800;color:#4b3424;background:rgba(255,250,242,.8);border-radius:999px;padding:2px 9px;white-space:nowrap;}' +
-            '.ocw-notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;}' +
-            '.ocw-note{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 11px 10px;background:#fffaf0;border-radius:3px;box-shadow:0 2px 5px rgba(70,45,20,.28);color:#4b3424;}' +
-            '.ocw-note:nth-child(3n+1){transform:rotate(-.8deg);}.ocw-note:nth-child(3n+2){transform:rotate(.7deg);background:#fff6e2;}.ocw-note:nth-child(3n){transform:rotate(-.3deg);background:#fdf8ee;}' +
-            '.ocw-note::before{content:"";position:absolute;left:50%;top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#e88,#a33);box-shadow:0 1px 2px rgba(0,0,0,.35);}' +
-            '.ocw-who{font-size:12.5px;font-weight:800;}.ocw-who small{font-weight:400;font-size:10.5px;color:#7a5a3c;margin-left:4px;}' +
-            '.ocw-line{margin:0;font-size:12px;line-height:1.6;color:#4b3424;}' +
-            '.ocw-chips{display:flex;flex-wrap:wrap;gap:4px;}.ocw-chip{font-size:10.5px;font-style:normal;padding:1px 7px;border-radius:999px;border:1px solid #d8c3a1;background:#fff;color:#5e4028;white-space:nowrap;}' +
-            '.ocw-chip.no{border-color:#d9a3a3;color:#9a3d3d;}.ocw-chip.ok{border-color:#9cc79a;background:#eef7ec;color:#3f7448;}.ocw-chip.miss{border-style:dashed;color:#7a5a3c;}' +
-            '.ocw-foot{display:flex;align-items:center;gap:6px;margin-top:2px;}.ocw-pt{font-size:11px;font-weight:800;color:#8a5a12;}' +
-            '.ocw-make{margin-left:auto;border:1px solid #6d4425;background:#7a4f2d;color:#fff8ed;border-radius:9px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;}' +
-            '.ocw-note.done{opacity:.95;}.ocw-note.done .ocw-line{color:#6a5040;}' +
-            '.ocw-note.done{padding-bottom:12px;}.ocw-note.done .ocw-done{padding-right:52px;min-height:46px;}' +
-            '.ocw-stamp{position:absolute;right:8px;bottom:8px;width:46px;height:46px;border-radius:50%;border:2.5px solid #b8433a;color:#b8433a;display:grid;place-items:center;font-size:11px;font-weight:900;transform:rotate(-14deg);opacity:.85;line-height:1.1;text-align:center;}' +
-            '.ocw-done{display:flex;gap:7px;align-items:center;font-size:11.5px;color:#4b3424;line-height:1.5;}.ocw-done img{width:42px;height:42px;object-fit:contain;flex:none;background:#fff;border:1px solid #e4d3b6;border-radius:8px;}' +
-            '.ocw-empty{padding:10px 6px 4px;font-size:12px;line-height:1.7;color:#4b3424;}' +
-            '.ocw-retry{margin-top:6px;border:1px solid #6d4425;background:#7a4f2d;color:#fff8ed;border-radius:9px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit;}' +
-            /* 後廚上方：正在做誰的願望（每 0.45 秒照盤子重量一次） */
-            '.ocw-bar[hidden]{display:none;}.ocw-bar{display:flex;align-items:center;gap:8px;padding:7px 12px;background:#fff6e2;border-bottom:1px solid #d8c3a1;flex:none;font-size:12px;color:#4b3424;}' +
-            '.ocw-bar b{white-space:nowrap;}.ocw-bar .ocw-chips{flex:1;min-width:0;}.ocw-bar-x{flex:none;border:0;background:none;color:#7a5a3c;font-size:14px;cursor:pointer;padding:2px 4px;}' +
-            /* 試吃結果卡：符合的願望 */
-            '.ocw-res{margin-top:10px;padding:9px 10px;border-radius:12px;border:1px dashed #c9a477;background:#fff6e2;display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:#4b3424;}' +
-            '.ocw-res button{align-self:flex-start;border:1px solid #6d4425;background:#7a4f2d;color:#fff8ed;border-radius:10px;padding:6px 12px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;}' +
-            '.ocw-res .ocw-got{display:flex;align-items:center;gap:8px;}.ocw-res .ocw-got .ocw-stamp{position:static;flex:none;transform:rotate(-10deg);}' +
-            '@keyframes ocwStamp{from{transform:rotate(-30deg) scale(2.2);opacity:0;}}.ocw-res .ocw-stamp{animation:ocwStamp .35s cubic-bezier(.3,1.5,.5,1);}';
-        doc.head.appendChild(st);
-    }
-    function _chips(w, parts) {
-        const list = parts || check(w, { st: '', names: [], top: [], all: [] }, null).parts.map(p => Object.assign({}, p, { ok: null }));
-        return '<span class="ocw-chips">' + list.map(p => '<i class="ocw-chip' + (p.k === 'avoid' ? ' no' : '') + (p.ok === true ? ' ok' : p.ok === false ? ' miss' : '') + '">' +
-            (p.ok === true ? '<i class="fa-solid fa-check"></i> ' : '') + esc(p.label) + '</i>').join('') + '</span>';
+    // 七種菜的小插圖（64×54 的 SVG，照書咖小樣原樣搬進來）：票根左邊、後廚上面那條共用
+    function dishSketch(k){
+     const ink='#734127',ink2='#99603e';
+     const p=(d,f,s=ink,w=1.6)=>'<path d="'+d+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'"/>',e=(x,y,a,b,f,s="none")=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="'+f+'" stroke="'+s+'" stroke-width="1.5"/>',ln=(d,s=ink,w=1.6)=>p(d,'none',s,w);
+     const art={
+     burger:p('M8 34H56Q57 47 49 47H16Q7 47 8 34Z','#eba354')+p('M8 31Q1 27 9 24L54 23Q64 28 54 32L15 34Z','#92bc4c')+p('M9 29Q27 26 53 29Q62 32 55 37L47 39L36 38L19 40Q1 39 9 29Z','#884224')+ln('M12 35L21 36M40 34L49 34','#c77745',2.4)+p('M9 27L53 24L55 29L45 36L38 30L24 34Z','#ffc041')+p('M9 20H54Q59 22 54 26L30 28L20 25L11 27Z','#eb6642')+p('M6 20Q8 4 31 4Q54 4 58 19Q57 24 49 22L33 21L17 23Q5 24 6 20Z','#f1ab51')+p('M10 17Q14 5 35 6Q47 7 51 13Q33 9 10 17','#ffd783','none')+ln('M17 15l3 -2M27 10l2 1M36 15l3 -1M43 11l2 2M27 18l3 -1M48 17l2 1','#fff2c0',2.3),
+     coffee:e(31,42,27,6,'#eadac7',ink)+e(31,41,23,4,'#fff8e7')+p('M48 20C66 14 64 36 46 35L46 30Q61 26 52 23L47 25Z','#fff5d8')+p('M8 16Q8 45 29 43Q49 45 51 16Z','#a6cbbb')+p('M11 20Q14 43 31 41L21 23Z','#dceadc','none')+e(29.5,16,21.5,9,'#fff5db',ink)+e(30,17,18,6.7,'#ae5f31')+p('M31 22Q12 16 24 13Q29 12 31 16Q36 10 41 14Q46 18 31 22','#fff1cd','none')+ln('M21 9Q25 6 21 3M35 8Q39 5 36 2','#aa8a75',2),
+     bento:p('M4 15L54 9L60 39Q60 43 54 44L12 49Q7 50 6 44Z','#ab5436')+p('M4 14Q4 10 8 10L50 5Q55 4 56 9L60 35Q60 39 56 39L11 45Q6 45 6 41Z','#d48449')+p('M8 14L30 11L34 38L10 41Z','#fff3d5')+p('M34 10L52 8L54 21L36 23ZM36 26L55 24L56 35L38 37Z','#ffdfa0')+e(19,22,6,5,'#d55542',ink)+e(17,20,2,1,'#ffc8a0')+ln('M15 15l3 1M25 28l-2 2M15 34l3 1M27 16l-2 2M29 35l-3 1','#d7b887',2)+e(41,16,6,5,'#994927',ink)+e(48,15,5,5,'#d5893c',ink)+e(42,30,6,6,'#6c9c36',ink)+e(50,29,6,6,'#fff8d7',ink)+e(50,29,3,3,'#efa732'),
+     cup:p('M33 16L40 2L45 3L39 17','#ba7153')+p('M15 14H49L45 46Q30 51 19 46Z','#fff4d4')+p('M18 21Q27 24 46 19L43 45Q30 48 21 45Z','#e2a463','none')+p('M13 14Q13 10 17 10H47Q52 10 51 16Q32 20 13 16Z','#9ccab6')+ln('M21 21L23 34','#fff3c6',2.5)+[[25,41],[32,43],[39,41],[30,35],[38,32],[25,28]].map(([x,y])=>e(x,y,3,3,'#573629')+e(x-1,y-1,1,1,'#bc815b')).join(''),
+     cake:p('M4 26L48 13L58 40L6 47Z','#efb061')+p('M5 33L56 26L57 32L6 40Z','#fff5d6',ink2,1)+ln('M15 35l4 -1M30 33l4 -1M44 31l4 -1','#df4a42',4)+p('M4 25L42 10Q53 11 57 20L58 26Q54 31 49 26Q46 34 40 28L6 32Z','#ffead4')+ln('M7 26L56 20','#cc9b6c')+p('M22 21Q17 16 27 13Q32 4 41 14Q53 18 45 21Z','#fff9e4')+p('M32 9Q41 3 46 9Q49 16 37 21Q25 17 32 9Z','#e85344')+p('M36 10L30 5L37 6L40 2L41 6L48 6L42 11Z','#7ca244')+ln('M34 13v1M39 16v1M43 12v1','#ffe293'),
+     pizza:p('M6 41L42 5Q55 9 59 23L7 45Z','#f6c151')+ln('M40 7Q50 10 56 22','#a45829',7)+ln('M40 7Q50 10 56 22','#ec9941',4)+e(36,20,5,5,'#d35235',ink)+e(23,33,4,4,'#d35235',ink)+ln('M29 27l4 1M44 23l-3 3','#709546',3),
+     bread:p('M6 34Q8 9 38 9Q57 8 58 24Q55 42 17 44Q7 44 6 34Z','#e5a04e')+ln('M16 21l8 10M27 15l9 11M39 12l7 9','#ffe59a',5)
+     };
+     return '<svg viewBox="0 0 64 54" width="60" height="50" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">'+e(32,46,26,4,'#87542124')+(art[k]||art.coffee)+'</svg>';
     }
     function _md(day) { const d = new Date((day * 86400000) + new Date().getTimezoneOffset() * 60000); return (d.getMonth() + 1) + '/' + d.getDate(); }
-    // 研發頁上面那塊願望板；make(w)＝她按「做這個」（開後廚、釘這個願望）
+    // 一張點單：左邊畫哪一種菜、中間他的原話和條件、右邊撕線票根（多少 PT、做這份）；完成後左邊換成做給他的那盤照片、票根蓋「已送達」
+    function _ticket(w, i) {
+        const done = w.done, parts = check(w, { st: '', names: [], top: [], all: [] }, null).parts;
+        const need = parts.filter(p => p.k !== 'st').map(p => '<span class="is-' + p.k + '">' + esc(p.k === 'has' ? p.label.slice(1) : p.label) + '</span>').join('');
+        return '<article class="ocw-row' + (done ? ' done' : '') + '" data-id="' + esc(w.id) + '" data-kind="' + esc(w.st) + '">' +
+            '<div class="ocw-art"' + (done && done.photo ? ' data-wimg="' + esc(done.photo) + '"' : '') + '>' + dishSketch(w.st) + '<span>' + esc(parts[0].label) + '</span></div>' +
+            '<div class="ocw-copy"><div class="ocw-guest"><b class="ocw-who">' + esc(w.who) + '</b><small>No. ' + String(i + 1).padStart(2, '0') + '</small></div>' +
+                '<p class="ocw-line">' + esc(w.line) + '</p>' +
+                (done ? '<div class="ocw-reply">' + esc(w.thanks || '端給他了。') + '</div>' : '<div class="ocw-needs">' + need + '</div>') + '</div>' +
+            '<div class="ocw-stub">' + (done ? '<em>已送達</em>' : '<b>+' + (REWARD[w.tier] || 0) + ' PT</b><button type="button" class="ocw-make" data-make="' + esc(w.id) + '" aria-label="做給' + esc(w.who) + '">做這份</button>') + '</div></article>';
+    }
+    // 研發頁「願望」那一頁；make(w)＝按了「做這份」（開後廚、釘這張點單）
     async function renderInto(el, o) {
         if (!el) return;
         o = o || {};
-        const doc = el.ownerDocument || win.document;
-        _ensureStyle(doc);
         let s = await get();
         const paint = (body) => {
             if (!el.isConnected) return;
             const wk = thisWeek();
-            const head = '<div class="ocw-head"><b><i class="fa-solid fa-thumbtack"></i> 這週的願望</b><small>' + (wk != null ? _md(wk) + '～' + _md(wk + 6) : '') + '</small>' +
-                (s.week === wk && s.list.length ? '<span class="ocw-prog">' + s.list.filter(w => w.done).length + ' / ' + s.list.length + (s.list.every(w => w.done) ? '・全部完成' : '・全做完再 +' + WEEK_BONUS + ' PT') + '</span>' : '') + '</div>';
+            const n = s.list.length, d = s.list.filter(w => w.done).length;
+            const head = '<div class="ocw-head"><b>本週點單</b><small>' + (wk != null ? _md(wk) + '～' + _md(wk + 6) : '') + '</small>' +
+                (s.week === wk && n ? '<span class="ocw-prog"><b>' + d + ' / ' + n + '</b>' + (d === n ? '全數送達' : '全送達 +' + WEEK_BONUS + ' PT') + '</span>' : '') + '</div>';
             el.innerHTML = '<div class="ocw-board">' + head + body + '</div>';
         };
-        const showList = () => {
-            paint('<div class="ocw-notes">' + s.list.map(w => {
-                const done = w.done;
-                return '<div class="ocw-note' + (done ? ' done' : '') + '" data-id="' + esc(w.id) + '">' +
-                    (done ? '<span class="ocw-stamp">完成</span>' : '') +
-                    '<span class="ocw-who">' + esc(w.who) + '</span><p class="ocw-line">「' + esc(w.line) + '」</p>' + _chips(w) +
-                    (done ? '<div class="ocw-done">' + (done.photo ? '<img alt="" data-wimg="' + esc(done.photo) + '" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">' : '') + '<span>' + (w.thanks ? '「' + esc(w.thanks) + '」' : '端給他了。') + '</span></div>'
-                        : '<div class="ocw-foot"><span class="ocw-pt">+' + (REWARD[w.tier] || 0) + ' PT</span><button class="ocw-make" data-make="' + esc(w.id) + '">做這個</button></div>') +
-                    '</div>';
-            }).join('') + '</div>');
-            el.querySelectorAll('img[data-wimg]').forEach(async im => { try { const v = await _B().get(im.dataset.wimg, ''); if (v && im.isConnected) im.src = v; } catch (e) {} });
+        const showList = () => {   // 還沒做的在前、送達的往後排；編號照原本的順序，不會因為做完就換號
+            paint('<div class="ocw-stack">' + s.list.map((w, i) => ({ w, i })).sort((a, b) => !!a.w.done - !!b.w.done).map(x => _ticket(x.w, x.i)).join('') + '</div>');
+            el.querySelectorAll('[data-wimg]').forEach(async box => {   // 做給他的那盤照片：讀到才換掉插圖，讀不到就留著插圖
+                let v = ''; try { v = await _B().get(box.dataset.wimg, ''); } catch (e) {}
+                const pic = box.querySelector('svg');
+                if (!v || !pic || !box.isConnected) return;
+                const im = el.ownerDocument.createElement('img'); im.alt = ''; im.src = v; pic.replaceWith(im);
+            });
             el.querySelectorAll('[data-make]').forEach(b => b.addEventListener('click', () => { const w = s.list.find(x => x.id === b.dataset.make); if (w && o.make) o.make(w); }));
         };
         if (!stale(s) && s.list.length) return showList();
-        paint('<div class="ocw-empty"><i class="fa-solid fa-spinner fa-spin"></i> 客人們正在寫這週的願望…</div>');
+        paint('<div class="ocw-empty">' + (_g('AureliaSeek') ? _g('AureliaSeek').html('mid') : '') + '客人們正在寫這週的願望…</div>');
         const r = await generate(!!o.retry);
         s = await get();
         if (r && r.none) { paint('<div class="ocw-empty">書咖還沒有從故事來的客人。玩過故事以後，故事裡的人會來店裡，每週在這裡留下想吃的東西。</div>'); return; }
@@ -269,16 +251,18 @@
         paint('<div class="ocw-empty">這週的願望還沒收到。<br><button class="ocw-retry"><i class="fa-solid fa-rotate"></i> 再收一次</button></div>');
         el.querySelector('.ocw-retry')?.addEventListener('click', () => renderInto(el, Object.assign({}, o, { retry: true })));
     }
-    // 後廚上方那條：正在做哪一個願望，哪些條件已經對了
+    // 後廚上方那條：正在做誰的點單，放對的料當場打勾；人在別的檯子時多一顆「回○○檯」，右邊「先不做」＝拿掉這張
     function barHtml(w, f) {
-        _ensureStyle(win.document);
-        const parts = check(w, f, null).parts.filter(p => p.k !== 'tier');
-        return '<b>' + esc(w.who) + '想要</b>' + _chips(w, parts.concat([{ k: 'tier', label: '至少' + TIER_NAME[w.tier], ok: null }])) + '<button class="ocw-bar-x" data-ocw="unpin" aria-label="先不做這個願望"><i class="fa-solid fa-xmark"></i></button>';
+        const parts = check(w, f, null).parts, st = parts[0];
+        const row = (p) => p.k === 'tier' ? '<span class="is-tier"><i class="fa-solid fa-star"></i>' + esc(p.label) + '</span>'
+            : '<span class="' + (p.ok ? 'is-ok' : p.k === 'avoid' ? 'is-bad' : 'is-need') + '"><i class="' + (p.ok ? 'fa-solid fa-check' : p.k === 'avoid' ? 'fa-solid fa-xmark' : 'ocw-box') + '"></i>' + esc(p.label) + '</span>';
+        return '<div class="ocw-mini">' + dishSketch(w.st) + '<b>' + esc(w.who) + '<small>' + esc(st.label) + '・+' + (REWARD[w.tier] || 0) + ' PT</small></b></div>' +
+            '<div class="ocw-list">' + (st.ok ? '' : '<button type="button" class="ocw-go" data-ocw="go"><i class="fa-solid fa-reply"></i>回' + esc(st.label) + '檯</button>') + parts.slice(1).map(row).join('') + '</div>' +
+            '<button type="button" class="ocw-bar-x" data-ocw="unpin" aria-label="先不做這張點單"><i class="fa-solid fa-xmark"></i><span>先不做</span></button>';
     }
     // 試吃結果卡：這一盤符合哪幾個還沒完成的願望，各一顆「端給他」
-    async function resultInto(el, f, tier, photo) {
+    async function resultInto(el, f, tier, photo, onGive) {   // onGive(願望)＝送達了，後廚把上面釘的那條收掉
         if (!el) return;
-        _ensureStyle(el.ownerDocument || win.document);
         const s = await get();
         if (stale(s)) return;
         const hits = s.list.filter(w => !w.done && check(w, f, tier).ok);
@@ -292,7 +276,8 @@
             const r = await fulfill(b.dataset.give, f, tier, photo);
             const box = b.closest('[data-w]');
             if (!r || !r.ok) { b.insertAdjacentHTML('afterend', '<div>' + esc((r && r.why) || '沒端成') + '</div>'); return; }
-            box.innerHTML = '<div class="ocw-got"><span class="ocw-stamp">完成</span><span><b>' + esc(r.w.who) + '</b>' + (r.w.thanks ? '：「' + esc(r.w.thanks) + '」' : '吃得很開心。') +
+            if (onGive) onGive(r.w);
+            box.innerHTML = '<div class="ocw-got"><em class="ocw-stamp">已送達</em><span><b>' + esc(r.w.who) + '</b>' + (r.w.thanks ? '：「' + esc(r.w.thanks) + '」' : '吃得很開心。') +
                 '<br>+' + r.pt + ' PT' + (r.bonus ? '・這週的願望全部完成，再 +' + r.bonus + ' PT' : '') + '</span></div>';
         }));
     }

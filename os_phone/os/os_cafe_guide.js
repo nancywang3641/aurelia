@@ -175,6 +175,7 @@
 
     function _soon() {
         if (!G) return;
+        G.stale = true;   // 畫面變了、步驟還沒重算
         clearTimeout(G.t);
         G.t = setTimeout(_sync, 60);
     }
@@ -184,6 +185,7 @@
         G.busy = true;
         try {
             const g = G;
+            g.stale = false;
             const st = load();
             if (st.done || st.skip) { detach(); return; }
             const f = await facts();
@@ -285,6 +287,7 @@
     // 導覽開著時，櫃檯窗裡只准按框起來那顆（和它允許的那幾顆）；關窗永遠可以
     function _guard(e) {
         if (!G || G.layer.hidden || load().fold) return;
+        if (G.stale || G.busy) return;   // 剛換頁、步驟還是上一步的：拿它來擋會把「換頁後馬上按進後廚」那一下吃掉
         const t = e.target;
         if (!t.closest || t.closest('.oc-close')) return;
         if (t.closest('.ocsh-close')) return;   // 小窗的 ✕ 也永遠可以按：關掉就退回上一步

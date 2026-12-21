@@ -692,7 +692,7 @@
           const badge = (t) => { if (t.kind === 'bmix' && BR && BR.mix[t.id]) return '<i class="ock-ing-n">' + BR.mix[t.id] + '</i>'; const g = gardenOf(t.id), n = g ? (pan[g] || 0) : 0; return t.farm ? '<i class="ock-ing-n' + (n ? '' : ' none') + '">' + n + '</i>' : n ? '<i class="ock-ing-n home" title="倉庫裡自家的">自家 ' + n + '</i>' : ''; };   // 後院送來的數量
           $('tray').innerHTML = list.map((t, i, a) => (grpOf(t) && (!i || grpOf(a[i - 1]) !== grpOf(t)) ? '<span class="ock-ing-group">' + grpOf(t) + '</span>' : '') +
             '<button class="ock-ing' + (isOn(t) ? ' on' : '') + (t.farm && !(pan[gardenOf(t.id) || t.id] > 0) ? ' ock-empty' : '') + '" data-id="' + t.id + '"><canvas width="80" height="80"></canvas>' + (traySrc === 'garden' && FARM_NAME[t.id] ? FARM_NAME[t.id] : t.name) + badge(t) + '</button>').join('') +
-            (traySrc === 'garden' && !Object.keys(pan).some(k => pan[k] > 0) ? '<span class="ock-ing-group">倉庫還是空的：貼收購單跟宿舍的鄰居收（研發頁「跟鄰居收貨」）</span>' : '');
+            (traySrc === 'garden' && !Object.keys(pan).some(k => pan[k] > 0) ? '<span class="ock-ing-group">倉庫還是空的：貼收購單跟宿舍的鄰居收（研發頁「收貨」）</span>' : '');
           $('tray').scrollLeft = 0;
           root.querySelectorAll('.ock-ing').forEach(b => {     // 料盤上的小圖也是同一支畫出來的，跟盤子上的長一樣
             const t = tool(b.dataset.id), c = b.firstChild.getContext('2d'); c.scale(2, 2);
@@ -745,7 +745,7 @@
               S.hist.push({ k: 'body', prev: Object.assign({}, S.body) }); S.body = Object.assign({}, S.body, { [t.part]: t.id });
               $('hint').textContent = { sponge: '胚換成', fill: '內餡換成', coat: '外層抹面換成' }[t.part] + '「' + t.name + '」'; buildTray(); touch(); return;
             }
-            if (t && t.farm && !((api.pantry ? api.pantry() : {})[gardenOf(t.id) || t.id] > 0)) { $('hint').textContent = '倉庫裡沒有' + (FARM_NAME[gardenOf(t.id)] || t.name) + '：貼收購單跟宿舍的鄰居收（研發頁「跟鄰居收貨」）'; return; }
+            if (t && t.farm && !((api.pantry ? api.pantry() : {})[gardenOf(t.id) || t.id] > 0)) { $('hint').textContent = '倉庫裡沒有' + (FARM_NAME[gardenOf(t.id)] || t.name) + '：貼收購單跟宿舍的鄰居收（研發頁「收貨」）'; return; }
             if (t && st === 'bread' && brClick(t)) return;   // 後院才有的料，沒送來就拿不到
             pick = b.dataset.id; root.querySelectorAll('.ock-ing').forEach(x => x.classList.toggle('on', x === b));
             if (st === 'bread') { brPicked(t); touch(); }
@@ -2152,7 +2152,7 @@
     // ================================================================
     let _win = null, _lastSt = 'burger';
     const _guide = () => win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE;
-    function close() {
+    function close(o) {   // o.again＝馬上要再開一扇（open 自己叫的）
         if (!_win) return;
         const w = _win; _win = null;
         try { w.eng && w.eng.stop(); } catch (e) {}
@@ -2160,13 +2160,15 @@
         w.root.querySelectorAll('img').forEach(im => { im.src = BLANK; });   // 拆下的圖換成空白圖，記憶體才放得掉
         w.root.remove();
         try { _guide()?.kitchen?.(false); } catch (e) {}   // 回櫃檯：第一天導覽接著帶
+        if (o && o.again) return;
+        try { (win.OS_CAFE_DESK || window.OS_CAFE_DESK)?.labFresh?.(); } catch (e) {}   // 底下的研發頁：試做幾盤、哪張點單送達了，補畫
     }
-    //   opts.wish＝從願望板按「做這個」進來：上面釘一條他要什麼，照盤子即時打勾
+    //   opts.wish＝從點單按「做這份」進來：上面釘一條他要什麼，照盤子即時打勾
     async function open(stKey, opts) {
         opts = opts || {};
         const C = _C(), B = _B(), A = _A();
         if (!C || !B) { if (A && A.toast) A.toast('書咖還沒準備好，等一下再來', { type: 'info' }); return; }
-        close();
+        close({ again: true });
         const doc = win.document;
         _ensureStyle(doc);
         let kit = await _kit();
@@ -2217,9 +2219,14 @@
         const $ = (k) => root.querySelector('[data-ok="' + k + '"]');
         const W0 = { root, eng: null, timer: null };
         _win = W0;
-        root.querySelector('.ock-back').addEventListener('click', close);
+        root.querySelector('.ock-back').addEventListener('click', () => close());
         let lastKey = '', lastCost = -1, pinned = opts.wish || null;
-        $('wish').addEventListener('click', (e) => { if (!e.target.closest('[data-ocw="unpin"]')) return; pinned = null; $('wish').hidden = true; $('wish').innerHTML = ''; });
+        const unpin = () => { pinned = null; $('wish').hidden = true; $('wish').innerHTML = ''; };
+        $('wish').addEventListener('click', (e) => {
+            if (pinned && e.target.closest('[data-ocw="go"]')) return void root.querySelector('.ock-st [data-st="' + pinned.st + '"]')?.click();   // 換去別的檯子了：回這張點單的檯子
+            if (!e.target.closest('[data-ocw="unpin"]')) return;
+            unpin();
+        });
         const paintCost = () => {
             if (!W0.eng || !root.isConnected) return;
             const sum = W0.eng.summary(false), key = _hash(sum.key).toString(36), plan = _gardenPlan(sum, pan), cost = Math.max(0, _costOf(sum) - plan.save);
@@ -2253,7 +2260,7 @@
                 if (miss) { W0.eng.hint(miss); return false; }
                 const key = _hash(sum.key).toString(36), plan = _gardenPlan(sum, pan), cost = Math.max(0, _costOf(sum) - plan.save);
                 if (kit.tried[key]) return true;
-                if (plan.short.length) { W0.eng.hint(_shortText(plan.short) + '：貼收購單跟宿舍的鄰居收（研發頁「跟鄰居收貨」）'); return false; }
+                if (plan.short.length) { W0.eng.hint(_shortText(plan.short) + '：貼收購單跟宿舍的鄰居收（研發頁「收貨」）'); return false; }
                 if (!free && fund && fund.coins < cost) { W0.eng.hint('錢不夠：這一盤料要 ' + cost + ' 元，帳戶剩 ' + fund.coins + ' 元'); return false; }
                 return true;
             },
@@ -2301,7 +2308,7 @@
             res.classList.add('on');
             res.scrollTop = 0;
             const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH;
-            if (WI && WI.resultInto) WI.resultInto(res.querySelector('.ock-wishres'), facts(sum), v.tier, photo).catch(e => console.warn('[CafeKitchen] 願望沒對成', e));
+            if (WI && WI.resultInto) WI.resultInto(res.querySelector('.ock-wishres'), facts(sum), v.tier, photo, (w) => { if (pinned && pinned.id === w.id) unpin(); }).catch(e => console.warn('[CafeKitchen] 願望沒對成', e));
             let ai = null, typed = false;
             res.querySelector('.ock-name-in')?.addEventListener('input', () => { typed = true; });
             res.querySelector('.ock-askai').addEventListener('click', async (e) => {
@@ -2357,7 +2364,7 @@
         if (!A || !A.registerHelp || _registerHelp.done) return;
         _registerHelp.done = true;
         A.registerHelp({ cafe_kitchen: { title: '後廚', body:
-            '研發頁最上面是「這週的願望」：故事裡來書咖的客人每週一各留一個想吃的東西（每週用一次額度，對應設置裡「書咖」那一列）。按「做這個」進後廚，上面會釘著他要什麼，對了的會打勾；試吃結果符合時按「端給他」，換他一句話、PT 和一個戳章，整週都完成再多給一些。\n' +
+            '研發頁的「願望」：故事裡來書咖的客人每週一各留一張點單（每週用一次額度，對應設置裡「書咖」那一列）。按「做這份」直接到那一檯，上面會釘著他要什麼，放對的會打勾；試吃結果符合時按「端給他」，換他一句話和 PT，整週都送達再多給一些。\n' +
             '先在上面選一個檯子：漢堡、咖啡、手搖杯、便當、披薩、蛋糕、麵包。再從下面點一樣材料，到盤子上點、拖或按住來擺放。\n' +
             '料盤最上面那排可以切換到別的檯的材料。什麼材料都能拿到任何一個檯子上，儘管試試。\n' +
             '按「完成」就是試做一份：材料費從書咖帳戶扣除，不扣體力，也不用等待。同一盤已經試過，再按一次不會重複扣錢。\n' +
@@ -2367,7 +2374,7 @@
             '做披薩要先買烤箱：點披薩那一檯時會問你要不要買。漢堡也能用同一台烤箱「烤一下」：疊好的那幾層會一起烤，麵包變金黃、起司片融化往下垂；烤兩次就會焦。之後再疊上去的是新鮮的。\n' +
             '進烤箱後，材料會各自變化：起司融成一灘、奶油和冰淇淋化掉、冰塊變成水、可可粉糊開、葉子變軟、肉和飯上色。\n' +
             '麵包也是用同一台烤箱。先選麵粉，再點水、牛奶、蛋、奶油、糖、酵母，每點一下加一匙。用「揉」在麵團上來回推，並從左下角查看乾濕、軟硬、有沒有膨脹、有沒有揉夠。拿著餡時，麵團會攤開，點一下放一匙；用「捏」拉出形狀，用「刀片」劃上割紋；也可以刷蛋液、撒芝麻或燕麥。送進烤箱後看它膨脹、上色，指針走到綠色那段再拿出來。出爐後可以撒糖粉，或切開看裡面。後院送來的銀穗麥可當作麵粉。' },
-            cafe_pantry: { title: '倉庫', body: '後院送來的收成、雞蛋、牛奶、蜂蜜放在這裡，後廚做菜會先用倉庫裡的。\n東西來自宿舍的鄰居：在下面「跟鄰居收貨」貼收購單，或收下他們開來的進貨單。' }
+            cafe_pantry: { title: '倉庫', body: '後院送來的收成、雞蛋、牛奶、蜂蜜放在這裡，後廚做菜會先用倉庫裡的。\n東西來自宿舍的鄰居：到旁邊的「收貨」貼收購單，或收下他們開來的進貨單。' }
         });
     }
     async function render(body) {
@@ -2378,41 +2385,13 @@
         let old = null;
         try { old = B.finishRd ? await B.finishRd() : null; } catch (e) {}
         const kit = await _kit();
-        let items = {};
-        try { if (C.collectFromFarm) await C.collectFromFarm(); items = C.getPantry ? await C.getPantry() : {}; } catch (e) {}
-        const stockTxt = Object.keys(FARM_NAME).filter(g => items[g] && items[g].n > 0).map(g => FARM_NAME[g] + ' ' + items[g].n + (items[g].g ? '（上等 ' + items[g].g + '）' : '')).join('・');
-        body.innerHTML =
-            '<div class="ock-wishes"></div>' +   // 這週的願望（os_cafe_wish.js）
-            '<div class="ock-door">' +
-              '<div class="ock-door-pic"><img alt="" src="' + ART.bg + '"></div>' +
-              '<div class="ock-door-copy"><b>後廚' + (A && A.helpBtn ? A.helpBtn('cafe_kitchen') : '') + '</b><small>這裡有七個檯子，什麼料都可以拿來試試。做好的那一盤，會成為菜單上的照片。</small></div>' +
-              '<button class="oc-brew ock-enter"><i class="fa-solid fa-door-open"></i> 進後廚</button>' +
-              '<div class="ock-door-stat">試做過 ' + (kit.tries || 0) + ' 盤・上架 ' + (kit.shelved || 0) + ' 道</div>' +
-            '</div>' +
-            '<div class="oc-slot-label">倉庫' + (A && A.helpBtn ? A.helpBtn('cafe_pantry') : '') + '</div>' +
-            '<div class="ock-pantry">' + (stockTxt ? '<i class="fa-solid fa-seedling"></i> ' + _esc(stockTxt) : '空的') + '</div>' +
-            '<div class="oc-slot-label">跟鄰居收貨</div><div class="ock-nb"></div>' +   // 宿舍住戶開來的進貨單（11-23，os_cafe.js 的 renderNeighborOffers）
-            (old ? '<div class="oc-slot-label">改版前調配的那杯好了</div><div class="ock-old"></div>' : '') +
-            '<div class="oc-slot-label">器材</div>' +
-            '<div class="ock-equip">' + Object.keys(EQUIP).map(id => {
-                const E = EQUIP[id], have = !!kit.equip[id];
-                return '<div class="ock-eq' + (have ? ' have' : '') + '"><i class="fa-solid ' + E.icon + '"></i><span><b>' + E.name + '</b><small>' + (have ? '後廚裡有了，' + E.note.replace('買了就', '') : E.note + '・' + E.price + ' 塊') + '</small></span>' +
-                    (have ? '' : '<button class="ock-buy" data-eq="' + id + '">買</button>') + '</div>';
-            }).join('') + '</div>';
-        if (old) B.labResult(body.querySelector('.ock-old'), old.key, old.tier, old.b, old.f, old.t);
-        body.querySelector('.ock-enter').addEventListener('click', () => open());
-        const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH;
-        if (WI && WI.renderInto) WI.renderInto(body.querySelector('.ock-wishes'), { make: (w) => open(w.st, { wish: w }) }).catch(e => console.warn('[CafeKitchen] 願望板沒畫成', e));
-        try { if (C.renderNeighborOffers) C.renderNeighborOffers(body.querySelector('.ock-nb')); } catch (e) {}
-        body.querySelector('.ock-door-pic').addEventListener('click', () => open());
-        body.querySelector('.ock-equip').addEventListener('click', async (e) => {
-            const btn = e.target.closest('.ock-buy');
-            if (!btn) return;
-            btn.disabled = true;
-            const okk = await _askBuy(btn.dataset.eq);
-            if (!okk) { btn.disabled = false; return; }
-            render(body);
-        });
+        const D = win.OS_CAFE_DESK || window.OS_CAFE_DESK;
+        if (!D || !D.lab) { body.innerHTML = '<div class="oc-empty">研發頁還沒準備好，等一下再來看。</div>'; return; }
+        // 畫面在 os_cafe_desk.js 的 lab：這裡只把後廚的資料和動作交過去
+        D.lab(body, { kit, getKit: _kit, bg: ART.bg, equip: EQUIP, stations: STATIONS, names: FARM_NAME, open, buy: _askBuy,
+            old: old && ((el) => { el.innerHTML = '<div class="oc-slot-label">改版前調配的那杯好了</div><div></div>'; B.labResult(el.lastChild, old.key, old.tier, old.b, old.f, old.t); }),
+            help: (k) => (A && A.helpBtn ? A.helpBtn(k) : ''),
+            pantry: async () => { try { if (C.collectFromFarm) await C.collectFromFarm(); return C.getPantry ? await C.getPantry() : {}; } catch (e) { return {}; } } });
     }
 
     // ── 菜單上的小圖：後廚做的那一盤照片（存在 dimg_<菜單id>，第一次要用才讀）；改版前的研發台做的沒有照片，給一個圖示 ──
@@ -2509,7 +2488,8 @@
             '.ock-st{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;}.ock-st::-webkit-scrollbar{display:none;}' +
             '.ock-st button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-size:12px;color:var(--ink);}' +
             '.ock-st button.on{background:#f2dfc6;border-color:#b77b42;font-weight:700;}.ock-st button.ock-locked{color:#a99278;}' +
-            '.ock-stage{position:relative;flex:1 1 auto;min-height:300px;container-type:size;overflow:hidden;background:linear-gradient(#f4efe6 0 46%,#e9e2d6 46% 52%,#cfd5da 52%,#b8c0c7 64%,#a9b1b8 100%);background-size:cover;background-position:center 70%;}' +
+            /* 基準高度要給數字：寫 auto 的話，矮螢幕（高度壓到下限時）盤子的 cqh 會算成 0，整盤不見 */
+            '.ock-stage{position:relative;flex:1 1 300px;min-height:300px;container-type:size;overflow:hidden;background:linear-gradient(#f4efe6 0 46%,#e9e2d6 46% 52%,#cfd5da 52%,#b8c0c7 64%,#a9b1b8 100%);background-size:cover;background-position:center 70%;}' +
             '.ock-stage.has-bg{background-image:url("' + ART.bg + '");}' +
             '.ock-dish{position:absolute;left:50%;bottom:3%;width:min(94%,420px);width:min(94cqw,118cqh,760px);transform:translateX(-50%);touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .6s ease-in,opacity .6s ease-in;}' +
             '.ock-dish.in-oven{transform:translateX(-50%) translate(30%,-24%) scale(.3);opacity:0;}' +
@@ -2530,14 +2510,13 @@
             '.ock-home{display:block;color:#3f7448;}.ock-home i{margin-right:3px;}' +
             '.ock-ing{position:relative;}.ock-ing-n{position:absolute;top:3px;right:4px;font-style:normal;font-size:10px;font-weight:700;line-height:15px;min-width:15px;padding:0 4px;border-radius:8px;background:#4e8155;color:#fff;}' +
             '.ock-ing-n.none{background:#cdbfae;}.ock-ing-n.home{right:3px;font-size:9px;}.ock-ing.ock-empty canvas{opacity:.4;}.ock-ing.ock-empty{color:#a99278;}' +
-            '.ock-pantry{border:1px solid #d6e6cf;background:#f3f9ef;border-radius:12px;padding:9px 11px;font-size:12px;line-height:1.6;color:#3f5a3f;margin-bottom:12px;}.ock-pantry i{color:#4e8155;margin-right:3px;}' +
             '.ock-act{display:flex;gap:8px;padding:8px 12px 16px;flex:none;}' +
             '.ock-dough{position:absolute;left:10px;bottom:10px;z-index:2;display:none;flex-direction:column;gap:3px;padding:6px 8px;border-radius:10px;background:rgba(255,250,242,.88);border:1px solid var(--line);font-size:10px;color:var(--soft);pointer-events:none;}.ock-dough.on{display:flex;}' +
             '.ock-dg{display:grid;grid-template-columns:22px 64px 14px;align-items:center;gap:5px;}.ock-dg i{position:relative;height:5px;border-radius:3px;background:#efe4d3;}' +
             '.ock-dg u{position:absolute;top:0;bottom:0;border-radius:3px;background:#c4e2ad;text-decoration:none;}.ock-dg b{position:absolute;top:-3px;width:5px;height:11px;margin-left:-2.5px;border-radius:3px;background:#7a4f2d;transition:left .2s;}' +
             /* 寬的時候（電腦）：盤子吃滿左邊，料盤搬到右邊一欄、一格一格排、自己捲 */
             '@container ock (min-width:720px){' +
-              '.ock-shell{overflow:hidden;}.ock-main{flex:1 1 0;flex-direction:row;}.ock-stage{min-height:0;}' +
+              '.ock-shell{overflow:hidden;}.ock-main{flex:1 1 0;flex-direction:row;}.ock-stage{flex:1 1 auto;min-height:0;}' +
               '.ock-side{width:312px;border-top:0;border-left:1px solid var(--line);min-height:0;}' +
               '.ock-src{flex-wrap:wrap;overflow:visible;padding:12px 12px 2px;}' +
               '.ock-tray{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));align-content:start;overflow-x:hidden;overflow-y:auto;}' +
@@ -2565,15 +2544,6 @@
             '.ock-askai{display:block;width:100%;margin-top:10px;border-radius:10px;padding:8px 0;font-size:12px;border:1px dashed #b99a74;background:transparent;color:#7a5230;}' +
             '.ock-card-act{display:flex;gap:8px;margin-top:10px;}.ock-card-act button{flex:1;border-radius:12px;padding:10px 0;font-weight:800;font-size:13px;border:1px solid #6d4425;background:var(--btn);color:#fff8ed;}' +
             '.ock-card-act button.ock-ghost{background:#fff;color:var(--ink);border-color:var(--line);}' +
-            /* 研發頁：後廚門口 */
-            '.ock-door{position:relative;border:1px solid #d9c3a0;border-radius:16px;overflow:hidden;background:#fffaf2;margin-bottom:12px;flex-shrink:0;}' +
-            '.ock-door-pic{height:150px;overflow:hidden;cursor:pointer;}.ock-door-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 62%;}' +
-            '.ock-door-copy{display:flex;flex-direction:column;gap:3px;padding:10px 12px 0;}.ock-door-copy b{display:flex;align-items:center;gap:4px;font-size:15px;color:#5e4028;}.ock-door-copy small{font-size:12px;color:#8a6a4a;line-height:1.5;}' +
-            '.ock-door .ock-enter{display:block;width:calc(100% - 24px);margin:10px 12px 6px;}' +
-            '.ock-door-stat{padding:0 12px 10px;font-size:11px;color:#a08566;}' +
-            '.ock-equip{display:flex;flex-direction:column;gap:6px;}.ock-eq{display:flex;align-items:center;gap:10px;border:1px solid #e3d2b6;border-radius:12px;padding:8px 10px;background:rgba(255,255,255,.6);}' +
-            '.ock-eq > i{font-size:16px;color:#9a6a3a;width:20px;text-align:center;}.ock-eq span{flex:1;display:flex;flex-direction:column;}.ock-eq small{font-size:11px;color:#8a6a4a;}' +
-            '.ock-eq.have > i{color:#4e8155;}.ock-buy{border:1px solid #6d4425;background:#7a4f2d;color:#fff8ed;border-radius:9px;padding:5px 12px;font-size:12px;}' +
             /* 菜單上的小圖 */
             '.ock-thumb{display:block;width:40px;height:40px;object-fit:contain;}.ock-thumb-icon{display:grid;place-items:center;font-size:19px;color:#9a6a3a;}';
         doc.head.appendChild(st);

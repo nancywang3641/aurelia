@@ -64,18 +64,27 @@
             document.head.appendChild(st);
         });
     }
+    // 一支只插一次（重插一次會把畫圖那支的編號歸零，跟畫面上已經有的漸層撞名）；載不到的下次再試
+    var got = {};
+    function loadOne(f) {
+        return got[f] || (got[f] = new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = BASE + f + QS;
+            s.async = false;
+            s.onload = resolve;
+            s.onerror = function () { got[f] = null; reject(new Error('載不到 ' + f)); };
+            document.head.appendChild(s);
+        }));
+    }
     function loadScripts() {
         // 一次全部插進去、async=false：平行下載、照順序執行（有相依）
-        return Promise.all(FILES.map(function (f) {
-            return new Promise(function (resolve, reject) {
-                var s = document.createElement('script');
-                s.src = BASE + f + QS;
-                s.async = false;
-                s.onload = resolve;
-                s.onerror = function () { reject(new Error('載不到 ' + f)); };
-                document.head.appendChild(s);
-            });
-        }));
+        return Promise.all(FILES.map(loadOne));
+    }
+    // 只要作物和牧場產物的圖（書咖的食材簿）：載畫圖那兩支就好，不碰後院的規則、場景和存檔
+    function art() {
+        return Promise.all(['farm_item_draw.js', 'ranch_draw.js'].map(loadOne)).then(function () {
+            return { crop: function (id) { return window.FarmItemDraw.svg({ kind: 'harvest', crop: id }); }, product: function (id) { return window.FarmAnimalDraw.productSvg(id, 'normal'); } };
+        });
     }
     function ensureLoaded() {
         if (window.FarmYard && window.FarmRanch && window.FarmVisit) return Promise.resolve();
@@ -386,6 +395,7 @@
 
     window.OS_FARM = {
         launch: launch,
+        art: art,
         // 除錯用：看存檔、叫場景（DEBUG.js 或主控台）
         session: function () { return session; }
     };
