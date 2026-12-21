@@ -173,6 +173,8 @@
         const box = root.querySelector('.vne-tiles');
         if (!box) return;
         const t = _tile, list = [];
+        // 📋 這一章正文寫了 [Panel|…]：這條線的經營面板（os_line_panel.js），排最前面；打開是自己一整層，不進旁邊那欄
+        if (t.panel) list.push({ k: 'panel', ic: t.panel.icon, lb: t.panel.label, v: t.panel.note, page: true });
         if (t.nNew > 0) list.push({ k: 'threads', ic: 'fa-solid fa-diagram-project', badge: t.nNew, lb: '新線索', v: t.nNew + ' 條還沒看' });
         if (t.ev) list.push({ k: 'today', ic: 'fa-regular fa-calendar', lb: '下一件行程', v: [t.ev.when, t.ev.title].filter(Boolean).join('・') });
         if (t.nChg > 0) list.push({ k: 'changes', ic: 'fa-solid fa-chart-simple', lb: '狀態變化', v: t.nChg + ' 項' });
@@ -191,6 +193,7 @@
     }
     function _tileClick(k) {
         if (k === 'card') { const f = _acts && _acts.card; if (typeof f === 'function') f(); return; }
+        if (k === 'panel') { const f = _acts && _acts.linePanel; if (typeof f === 'function') f(); return; }
         if (k === 'stall') { const G = win.OS_WORLDGATE || window.OS_WORLDGATE; if (G && G.openStall) G.openStall(); return; }
         if (_briefOn()) { openSide(k); return; }
         const f = _acts && _acts[k === 'today' ? 'calendar' : k];
@@ -598,7 +601,7 @@
         root.querySelector('.vne-points').innerHTML = lines.map(s => '<li>' + esc(s) + '</li>').join('');
         root.querySelector('.vne-sum').classList.toggle('vne-off', !lines.length);
         _opts = _choiceOpts(core);
-        _tile = { nNew: 0, ev: null, nChg: _chgCount(), cards: [], stall: '' };
+        _tile = { nNew: 0, ev: null, nChg: _chgCount(), cards: [], stall: '', panel: null };
         _renderTiles(root);
         _bindEnts();
         _setCtx(root, null);
@@ -609,6 +612,9 @@
             const when = (st && st.date && M) ? (M.fmtDate(st.date) + (st.time ? ' ' + st.time : '')) : '';
             _renderHead(root, ch, when, where);
             _tile.ev = _nextEvent(st);
+            try { const LP = win.OS_LINE_PANEL || window.OS_LINE_PANEL; _tile.panel = (LP && LP.pending) ? await LP.pending() : null; } catch (e) { _tile.panel = null; }
+            if (n !== _seq) return;
+            if (_tile.panel) _renderTiles(root);
             const nNew = await _newClues();
             if (n !== _seq) return;
             _tile.nNew = nNew;

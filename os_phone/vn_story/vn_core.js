@@ -770,6 +770,7 @@
             this.resetState();
             this._currentMessageId = messageId || null; // resetState 後覆寫，確保拿到正確 ID
             this._scriptIsReplay = !!(opts && opts.replay);
+            if (!this._scriptIsReplay) { try { (win.OS_LINE_PANEL || window.OS_LINE_PANEL)?.reset(); } catch (e) {} }   // 📋 上一章的 [Panel|…] 記號作廢（重看舊章、借播的小劇場不動它）
             // 🕰 主角狀態：每則訊息處理前存快照、讓效果倒數一回合；同一則再進來（swipe／重生）先退回快照。
             //    她自己那套 <os_status> 區塊也在這裡整塊撈給狀態模組（動作都排隊，一定在下面的標籤之前跑），
             //    然後從劇本剝掉——不然會被當旁白念出來、或被未知區塊過濾器吃掉。
@@ -1834,6 +1835,13 @@
             if (this._scriptIsReplay) return;
             const _wgd = win.OS_WORLDGATE || window.OS_WORLDGATE;
             if (_wgd && _wgd.diveSeen && _wgd.diveSeen(_dn)) this._diveAtEnd = true;
+        },
+
+        // 📋 [Panel|要做的事]：這條線登記的經營面板（os_line_panel.js）。只記著，章末才出牌子
+        _seePanel: function(line) {
+            if (this._scriptIsReplay) return;
+            const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
+            if (P && P.seen) P.seen(line);
         },
 
         _showStandaloneChoices: function(line) {
@@ -3351,6 +3359,8 @@
                         },
                         // 🗺️ 地圖：劇情末尾直接開地圖面板看當前世界（探索/排程/小地圖都在裡面）
                         map: () => _openPhoneAppAboveVN('map'),
+                        // 📋 這條線的經營面板（章末簡報卡那張牌子點的；哪條線開哪個由 os_line_panel.js 的登記表決定）
+                        linePanel: () => { const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL; if (P && P.open) P.open(_openPhoneAppAboveVN); },
                         // 系統鍵：世界活動面板會把右上角那三顆一起重畫，行為指向原本那三顆做的事
                         phone: () => { try { win.VoidPhoneShell && win.VoidPhoneShell.open(); } catch (e) {} },
                         settings: () => { try { window.VN_PLAYER.openGameSettings(); } catch (e) {} },
@@ -3934,6 +3944,9 @@
             // 🚪 主角戴上頸環上線了：[Dive|世界名]（世界門「通知主角」那條，注入教主持AI 在那一刻寫）。
             //    這一章演完才進世界（章末叫 OS_WORLDGATE.chapterEnded，跟撤離同一個掛勾）；重看舊章不算。
             if (/^\[Dive\|/i.test(line)) { this._seeDive(line); this.next(); return; }
+
+            // 📋 主角動身去做面板裡的事：[Panel|要做的事]（os_line_panel.js 教正文在那一刻寫）。不打斷劇情，章末簡報卡多一張牌子；重看舊章不算。
+            if (/^\[Panel\|/i.test(line)) { this._seePanel(line); this.next(); return; }
 
             // 🧭 支線提示：[Quest|支線名|一句線索]
             //    跟成就/彈幕同一路：飄一張小卡、幾秒後自己走、不吃點擊、立刻 next()。
@@ -4612,6 +4625,7 @@
                     if (win.VN_Phone) win.VN_Phone.scanLog(line, scanMode, this);
                 } else {
                     if (/^\[Dive\|/i.test(line)) { this._seeDive(line); continue; }   // 🚪 略過也要認：主角戴上頸環了
+                    if (/^\[Panel\|/i.test(line)) { this._seePanel(line); continue; }   // 📋 略過也要認：主角要去做面板裡的事
                     if (line.startsWith('[Char|'))  { const p = this._normCharParts(line.slice(6,-1).split('|')); const ex=this._extractTextAndSFX(p.slice(2)); this.addLog(p[0], this._stripInlineSFX(ex.text)); }
                     else if (line.startsWith('[Inner|')) { const p = line.slice(7,-1).split('|'); const ex=this._extractTextAndSFX(p.slice(1)); this.addLog(p[0], `*${this._stripInlineSFX(ex.text)}*`); }
                     else if (line.startsWith('[Nar|'))  { const p = line.slice(5,-1).split('|'); const ex=this._extractTextAndSFX(p); this.addLog("旁白", this._stripInlineSFX(ex.text)); }

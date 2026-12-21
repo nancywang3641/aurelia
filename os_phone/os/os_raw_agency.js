@@ -1946,6 +1946,38 @@
         if (!(m && m.text) && !last.length) return [];
         return [m && m.text ? '之前的記事：' + m.text : '', last.length ? '上次的重點：' + last.join('；') : '', MEMO_AGAIN];
     }
+    // 這條線的企劃現況，整理成幾行交給寫正文的 AI（os_line_panel.js 每輪問一次；不開面板也答得出來：面板沒開著就直接讀那份存檔）。
+    //   回 ''＝現在不在素顏企劃線。只讀不寫；行數固定在十幾行以內，團員再多也是一人一行。
+    async function lineBrief() {
+        const id = await currentId();
+        if (!id) return '';
+        const s = (st && owner === id) ? st : await readSave(id);
+        if (!s || s.phase !== 'play' || !s.team) return '還沒開始經營：團別還沒選，沒有團員、課表和數字。';
+        const nameOf = (sid) => {
+            if (SLOTS[sid]) return SLOTS[sid].name;
+            if (sid === 'demo_rec') return '錄 Demo';
+            if (sid === 'mv_shoot') return '拍 MV';
+            if (sid === 'music_show') return '音樂節目';
+            const hit = [].concat(s.projects || [], s.activeJobs || [], s.reqs || [], s.meets || []).find(x => x && x.uid === sid);
+            return (hit && (hit.name || hit.title)) || '休息';
+        };
+        const stage = s.stage >= 3 ? '已出道' : s.stage === 2 ? '錄首張 Demo' : '練習生班（還沒過月考）';
+        const out = [`第 ${s.week} 週，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。`];
+        const ms = s.members || [];
+        out.push(ms.length ? `團員 ${ms.length} 人（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
+        ms.forEach(m => {
+            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
+                + `（${(m.sched || []).map(nameOf).join('、')}）`);
+        });
+        const jobs = (s.activeJobs || []).map(j => j && j.title).filter(Boolean);
+        if (jobs.length) out.push('手上的通告：' + jobs.join('、'));
+        const rep = s.lastReport;
+        if (rep) {
+            const notes = (rep.notes || []).slice(-4);
+            out.push(`上週：收入 ${rep.earned || 0}、支出 ${rep.spent || 0}` + (notes.length ? '；' + notes.join('；') : ''));
+        }
+        return out.join('\n');
+    }
     function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [], fans0: st ? st.fans : 0, rep0: st ? st.rep : 0 }; }
     // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
     //   跑一週時偶爾挑一對發生小事（叫模型那通在畫面那支 os_raw_agency_ui.js 的 Pair），寫完照它回的冷熱、那句話記進來；下一場帶著舊的寫。
@@ -2481,7 +2513,7 @@
     }
 
     win.OS_RAW = {
-        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief,
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief, lineBrief,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,

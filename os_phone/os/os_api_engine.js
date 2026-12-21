@@ -2869,6 +2869,14 @@
                         _loreDepths = (_loreDepths || []).concat([{ depth: 2, role: 0, text: _B ? _B.wrap('aurelia_gate_invite', _gi) : _gi }]);
                     }
                 } catch (e) { console.warn('[OS_API vn_story] 新世界通知載入失敗:', e); }
+                // 📋 線的面板：什麼時候寫 [Panel|…]、面板現況（跟酒館 injectLinePanel 同一份字、同一個深度；開線寫開場那一通不帶）
+                try {
+                    const _lp = opts?.lineDirective ? '' : await win.OS_LINE_PANEL?.ruleText?.();
+                    if (_lp) {
+                        const _B = win.AURELIA_BLOCK;
+                        _loreDepths = (_loreDepths || []).concat([{ depth: 2, role: 0, text: _B ? _B.wrap('aurelia_line_panel', _lp) : _lp }]);
+                    }
+                } catch (e) { console.warn('[OS_API vn_story] 線的面板載入失敗:', e); }
                 // 🎬 導演模式開著：最新一版導演稿插在倒數第一則前面（跟酒館 injectDirector 同一份字、同一個深度）
                 try {
                     const _dir = await win.OS_STATE_RUNTIME?.directorBlock?.();

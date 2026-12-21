@@ -876,6 +876,27 @@
         } catch (e) { console.warn('[Gate Invite Injector] 失敗:', (e && e.message) || e); }
     }
 
+    // 📋 線的面板：這條線有玩家自己操作的經營面板時，每輪帶上「什麼時候寫 [Panel|…]」和面板現況（內容由 OS_LINE_PANEL.ruleText 給）。
+    //    這支只管酒館；網頁版同一份字由 os_api_engine 的 _buildStandaloneContext 插在同一個深度。
+    //    背景那種生成（quiet：開線寫開場、摘要）不帶：那幾通不是接著劇情往下寫的一章。
+    var LINE_PANEL_INJECT_ID = 'aurelia_line_panel';
+    var _lastLinePanelUninject = null;
+    async function injectLinePanel(type) {
+        try {
+            try { _lastLinePanelUninject && _lastLinePanelUninject(); } catch (e) {}
+            _lastLinePanelUninject = null;
+            if (type === 'quiet' || win.__AURELIA_SUMMARIZING) return;
+            if (!win.TavernHelper || !win.TavernHelper.injectPrompts) return;
+            var P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
+            if (!P || !P.ruleText) return;
+            var text = await P.ruleText();
+            if (!text) return;
+            var result = win.TavernHelper.injectPrompts([{ id: LINE_PANEL_INJECT_ID, content: text, position: 'in_chat', depth: 2, role: 'system' }], { once: true });
+            _lastLinePanelUninject = (result && result.uninject) || null;
+            console.log('📋 [Line Panel Injector] 帶上這條線的面板現況');
+        } catch (e) { console.warn('[Line Panel Injector] 失敗:', (e && e.message) || e); }
+    }
+
     // 📮 地圖「確認接取」的委託先收著：她下一句送出時接在同一則訊息裡，不另外多一樓
     //    （多一樓的話最新一樓變成委託，資料中心只抓最新一樓，上一章的選項就拿不到了）。
     //    酒館順序：GENERATION_STARTED → 讀輸入框 → 推進聊天 → MESSAGE_SENT（等監聽器做完）→ 畫出來 → 組 prompt，
@@ -929,6 +950,7 @@
             win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) { if (dryRun) return; injectMapTheater(); });
             win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) { if (dryRun) return; return _waitFor(injectMapMission); });
             win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) { if (dryRun) return; return _waitFor(injectGateInvite); });
+            win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) { if (dryRun) return; return _waitFor(function () { return injectLinePanel(type); }); });
             win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) { if (dryRun) return; return _waitFor(function () { return fillHeldMissionOnEmptySend(type, opts); }); });
         }
         // 第二格 'extension'＝酒館助手 createChatMessages 塞的（聊天 app 的協議訊息那類），不是她送的話，不接委託

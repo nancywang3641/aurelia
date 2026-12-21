@@ -29,6 +29,7 @@
         aurelia_map_theater: '地圖小劇場',
         aurelia_map_mission: '進行中的委託',
         aurelia_gate_invite: '新世界通知',   // 世界門「通知主角」（os_worldgate.js 的 inviteText）
+        aurelia_line_panel: '企劃面板',      // 這條線的經營面板：什麼時候寫 [Panel|…]、面板現況（os_line_panel.js 的 ruleText）
         aurelia_state_brief: '狀態面板',
         aurelia_avs_rules: '狀態面板規則',
         aurelia_avatar_reminder: '頭像提醒',

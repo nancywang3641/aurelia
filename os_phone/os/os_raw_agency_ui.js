@@ -1055,7 +1055,7 @@
         document.addEventListener('pointerup', onUp);
         document.addEventListener('pointercancel', onUp);
     }
-    const $ = (k) => root.querySelector('[data-r="' + k + '"]');
+    const $ = (k) => root ? root.querySelector('[data-r="' + k + '"]') : null;   // 面板收掉之後晚到的重畫：畫面不在就不畫
 
     // 出道前封面左下那句：還差什麼（以前點公演那列才跳的提示）；能開了就指下面那顆入口。沒過要等幾週的那句由 nextGoal 講
     function showNeedText() {

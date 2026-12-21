@@ -237,6 +237,7 @@ const PHONE_FILES = [
     'os/os_sticker_gen.js',       // 🧸 聊天裡查不到圖的表情包：一張畫四個（2×2）切開補上
     'os/os_char_gallery.js',      // 🎭 角色圖鑑：每個角色舞台用哪張立繪、缺圖壞網址、上傳與改世界書條目（舞台讀它的本地上傳，排在 vn_core_stage 前）
     'os/os_chat_tidy.js',         // 🧹 聊天記錄整理（酒館版）：列出每張卡的聊天、各佔幾張圖，連同奧瑞亞綁的資料一起刪；清掉聊天已不在的遺留圖
+    'os/os_line_panel.js',        // 📋 線的面板：劇情寫 [Panel|…] → 章末牌子 → 開那條線的經營面板，面板現況每輪帶給正文（登記表，新線加一列）
     'os/os_control_room.js',     // 🎛️ 控制室：監控/遙控桌面控制塔（SoVITS+ComfyUI）
     'os/os_dashboard.js',        // 🎛️ 控制台：大廳 dock 開啟的看板（每日用量／通道／呼叫記錄／系統訊息）
 

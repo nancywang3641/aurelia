@@ -1,0 +1,103 @@
+// ----------------------------------------------------------------
+// [檔案] os_line_panel.js — 線的面板：劇情寫一行標記 → 章末多一張牌子 → 點了開那條線的經營面板 → 面板現況每輪帶回給正文
+// ----------------------------------------------------------------
+// 一條線（os_chat_tidy.js 的 OS_LINES：主線／素顏企劃／警探）可以登記一塊「由玩家自己操作」的面板。
+// 這支只管四件事，每條線共用：
+//   ① ruleText()   每一輪交給寫正文的 AI：這條線有面板、什麼時候寫 [Panel|…]、面板現況（酒館 os_app_memory_inject 的 injectLinePanel、
+//                  網頁版 os_api_engine 的 _buildStandaloneContext 都叫這支，同一份字、同一個深度；跟世界門「通知主角」同一套接法）
+//   ② seen(line)   播放器播到 [Panel|…]（vn_core 的 next() 和略過那段都叫；重看舊章不叫）：記著，飄一張小卡，不打斷劇情
+//   ③ pending()    章末簡報卡問：這一章有沒有寫 → 有就多一張牌子（vn_end_brief.js 的 _renderTiles）
+//   ④ open(above)  牌子點了：開那條線的面板（above＝vn_core 章末那支「把手機那一格開在劇情上面」的函式）
+//
+// 新的線要接＝ROWS 加一列（或別的檔叫 register）：
+//   line   線的 id（OS_LINES.lines 裡那個）
+//   app    AureliaControlCenter.launchGameApp 的 key
+//   label  牌子上的字（短名詞）       icon  Font Awesome 名稱
+//   what   給正文 AI 看的一句：面板裡做哪些事
+//   brief  async () => 面板現況整理成的幾行字（只讀；'' ＝沒有可講的）
+// 不叫模型、不開計時器、不存檔：記號只活在這一章（換章 reset），現況每輪現問。
+(function () {
+    'use strict';
+    const win = window.parent || window;
+
+    const ROWS = [
+        { line: 'raw', app: 'raw', label: '到排練室', icon: 'fa-star',
+          what: '排練室裡的經營：選團別、排這週的課、簽人、接通告、看週報',
+          brief: () => (win.OS_RAW && win.OS_RAW.lineBrief) ? win.OS_RAW.lineBrief() : '' },
+    ];
+    function register(row) {
+        if (!row || !row.line || !row.app || typeof row.brief !== 'function') return false;
+        const i = ROWS.findIndex(r => r.line === row.line);
+        if (i >= 0) ROWS[i] = row; else ROWS.push(row);
+        return true;
+    }
+
+    // 這段故事是哪一把鑰匙（酒館＝聊天檔、網頁版＝故事 id）：記號認這把，換了存檔不會帶過去
+    function _sid() {
+        try { return String((win.OS_STORY_TOOLS && win.OS_STORY_TOOLS.getChatId && win.OS_STORY_TOOLS.getChatId()) || ''); } catch (e) { return ''; }
+    }
+    async function current() {
+        try {
+            const L = win.OS_LINES;
+            if (!L || !L.current) return null;
+            const id = await L.current();
+            return ROWS.find(r => r.line === id) || null;
+        } catch (e) { return null; }
+    }
+    function _lineName(row) {
+        try { return win.OS_LINES.lineOf(row.line).name; } catch (e) { return ''; }
+    }
+
+    // ① 每一輪交給寫正文的 AI。沒登記面板的線回 ''。
+    async function ruleText() {
+        const row = await current();
+        if (!row) return '';
+        let now = '';
+        try { now = String((await row.brief()) || '').trim(); } catch (e) { console.warn('[LinePanel] 讀面板現況失敗', e); }
+        const L = [
+            '這條線有一塊由玩家（螢幕前的人）自己操作的面板：' + row.what + '。這些事怎麼排、結果是什麼，由玩家在面板裡決定，正文不替玩家做這些決定，也不自己編名單和數字。',
+            '主角動身去做這些事的那一刻，正文單獨寫一行 [Panel|主角要去做的事]，這一章寫到一個段落就收。玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
+            '還沒要做這些事的章節不要寫 [Panel|…]。',
+        ];
+        if (now) L.push('面板現況（正文提到團員、課表、數字時照這份）：\n' + now);
+        return L.join('\n');
+    }
+
+    // ② 播放器播到 [Panel|…]
+    let _pend = null;   // { sid, note }
+    function seen(line) {
+        const note = ((String(line || '').match(/^\[Panel\|\s*([^\]]*)\]?/i) || [])[1] || '').trim().slice(0, 60);
+        const sid = _sid();
+        _pend = { sid, note };
+        current().then(row => {
+            if (!row) { if (_pend && _pend.sid === sid) _pend = null; return; }   // 這條線沒有面板：正文亂寫的，不算
+            const V = win.VN_Core || window.VN_Core;
+            if (V && V.launchQuestToast) V.launchQuestToast(row.label, '這一章播完可以過去', _lineName(row), row.icon);
+        }).catch(() => {});
+    }
+    function reset() { _pend = null; }
+
+    // ③ 章末簡報卡問。回 null＝這一章沒寫（或這條線沒有面板）
+    async function pending() {
+        const p = _pend;
+        if (!p || p.sid !== _sid()) return null;
+        const row = await current();
+        if (!row || _pend !== p) return null;
+        return { label: row.label, icon: 'fa-solid ' + row.icon, note: p.note || _lineName(row) };
+    }
+
+    // ④ 牌子點了
+    async function open(above) {
+        const row = await current();
+        if (!row) return false;
+        if (typeof above === 'function') { above(row.app); return true; }
+        const CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        if (!CC || !CC.launchGameApp) return false;
+        CC.launchGameApp(row.app);
+        return true;
+    }
+
+    const API = { register, current, ruleText, seen, reset, pending, open, _rows: ROWS };
+    win.OS_LINE_PANEL = API;
+    if (win !== window) window.OS_LINE_PANEL = API;
+})();
