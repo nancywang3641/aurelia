@@ -2238,6 +2238,19 @@
         S._camX = cx; S._camY = cy;
         S.world.style.transform = 'translate(' + (-cx) + 'px,' + (-cy) + 'px) scale(' + sc + ')';
     }
+    // 主角交給別的模組帶著走（我的家：房間自己畫衣櫥小人，大廳主角藏著，只當鏡頭和門的定位點）。
+    //   那個模組每格叫一次（不帶座標＝只續時間），有叫的期間 update 不照方向鍵、搖桿推主角：
+    //   兩邊各推各的（這裡每格照大廳的速度往前、那邊每畫一格拉回房間裡那個人的位置），鏡頭就一格往前一格往回。
+    //   帶座標時當場重算鏡頭：房間那張 canvas 剛畫好人的新位置，鏡頭晚一格才跟，人會先往前跳一下。
+    //   用時間戳不用旗標：那個模組沒收尾就不見時，主角過 LEAD_HOLD_MS 自己恢復能走。
+    const LEAD_HOLD_MS = 400;
+    function _leadPlayer(x, y) {
+        S.leadT = performance.now();
+        const p = S.player;
+        if (!p || !isFinite(x) || !isFinite(y)) return;
+        p.x = x; p.y = y; p.dest = null;
+        applyCamera();
+    }
     // 鏡頭停到 o＝{ x, y, zoom }（地圖座標）／null＝放回跟著主角；ms＝滑過去幾毫秒（0＝直接跳）。
     //   滑的時候只在 S.world 掛一下 CSS transition，到了就拿掉（平常跟人跑的鏡頭每格改 transform，不能帶 transition）
     let _camHoldT = 0;
@@ -2413,6 +2426,7 @@
             if (S.keys['arrowup'] || S.keys['w']) dy -= 1;
             if (S.keys['arrowdown'] || S.keys['s']) dy += 1;
             if (S.joy && (S.joy.x || S.joy.y)) { dx = S.joy.x; dy = S.joy.y; }   // 🕹️ 虛擬搖桿（手機）：方向覆蓋鍵盤/點擊
+            if (S.leadT && performance.now() - S.leadT < LEAD_HOLD_MS) { dx = dy = 0; p.dest = null; }   // 主角正由別的模組帶著走（_leadPlayer）：這裡不推
             let stepMax = Infinity, nearDest = false;
             if (dx || dy) p.dest = null;
             else if (p.dest) {
@@ -3938,6 +3952,7 @@
             get MAP_W() { return MAP_W; }, get MAP_H() { return MAP_H; }, SCENES, SCENE_HEADER,   // getter：現在這間的地圖大小
             goScene, cityLocked: _cityLocked,   // 給 lobby_places.js（地點清單）
             placeActor, setCutscene,
+            leadPlayer: _leadPlayer,   // 主角由別的模組帶著走（os_landlord_room.js 的積木房）
             regWin: _regWin, closeWins: _closeWins,
             // 給 lobby_dress.js（裝扮室/歷史窗）：皮膚存取/換裝/圖片工具/NPC歷史資料
             skins: _skins, saveSkin: _saveSkin,
