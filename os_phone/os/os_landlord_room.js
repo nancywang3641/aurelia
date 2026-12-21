@@ -1974,13 +1974,14 @@
         e.preventDefault(); e.stopPropagation();
         const a = pv.arr, q = _arrPt(pv, e); if (!q) return;
         const r = pv.cv.getBoundingClientRect();
-        let it = _arrHit(pv, q, (e.pointerType === 'touch' ? 14 : 8) * pv.vb[2] / (r.width || 1));
-        if (it && it.parent) it = pv.H.state.items.find(i => i.id === it.parent) || it;   // 拖餐椅＝拖整張餐桌
+        const it = _arrHit(pv, q, (e.pointerType === 'touch' ? 14 : 8) * pv.vb[2] / (r.width || 1));
+        // 跟著主家具的那幾件（餐椅、書桌椅、桌上的電腦）：點到＝選到它自己（才換得了邊、收得起來）；按住拖＝整組一起搬（它的位置是跟著主家具算的）
+        const mover = it && it.parent ? (pv.H.state.items.find(i => i.id === it.parent) || it) : it;
         const was = a.sel;
         a.sel = it ? it.id : null; a.fresh = null;
         if (a.sel !== was) _arrPaint(pv);
         if (!it) { _arrPan(pv, e); return; }   // 點空地＝取消選取；按住拖＝移畫面
-        _arrDrag(pv, it, e, false);
+        _arrDrag(pv, mover, e, false);
     }
     // ── 布置時的鏡頭：不跟人（主角收起來了），停在 a.cam（舞台座標），按住空地拖、方向鍵都是移它 ──
     //   鏡頭到房間邊會被夾住：每次設完把實際停的位置讀回來，下一次拖才不會有一段沒反應
@@ -2209,7 +2210,7 @@
         const key = L + ',' + T + ',' + W + ',' + Hh;
         if (a.boxAt !== key) { a.boxAt = key; a.box.style.transform = 'translate(' + L + 'px,' + T + 'px)'; a.box.style.width = W + 'px'; a.box.style.height = Hh + 'px'; }
         a.box.hidden = false;
-        a.box.classList.toggle('is-bad', !!it.bad);
+        a.box.classList.toggle('is-bad', !!it.bad || (it.parent != null && pv.H.state.items.some(i => i.id === it.parent && i.bad)));   // 選的是餐椅、拖的是整張桌：桌子疊到別件，椅子的框也變紅
         a.box.classList.toggle('is-new', !!(a.fresh && a.fresh.id === it.id && Date.now() < a.fresh.until));
         if (!a.bar) return;
         const show = !a.drag && a.barFor === it.id;
