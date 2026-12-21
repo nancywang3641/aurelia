@@ -104,10 +104,16 @@
     // 夜裡（台灣 20:00～06:00，os_farm 的 ctx.night）：動物原地趴著睡；貓狗回狗屋——狗睡門口、貓睡屋頂（z 要蓋過狗屋）
     var night = ctx.night ? ctx.night() : false;
     var PET_HOME = { dog: { x: 10.6, y: 48.6 }, cat: { x: 12, y: 33.6, z: 47 } };
-    function lookOf(kind, baby) { return kind === 'chicken' && baby ? 'chick' : kind; }
+    // 這家養哪一種狗：存檔的 dog.breed（ranch_draw.js 的 dogLooks 裡有才算）；沒填＝原本那隻垂耳狗。只換長相，規則都是 dog。
+    function dogLook() {
+        var b = state.ranch.dog && state.ranch.dog.breed;
+        return b && draw.dogLooks && draw.dogLooks.indexOf(b) >= 0 ? b : 'dog';
+    }
+    function lookOf(kind, baby) { return kind === 'chicken' && baby ? 'chick' : kind === 'dog' ? dogLook() : kind; }
     function widthOf(kind, baby) { return kind === 'chicken' && baby ? KIND.chick.w : KIND[kind].w * (baby ? BABY_SCALE : 1); }
     // 動作一次只掛一個（ranch_draw.js 照這個 class 動）
-    var MOVES = ['ra-idle', 'ra-walk', 'ra-run', 'ra-eat', 'ra-happy', 'ra-sleep'];
+    //   ra-rear 背面走路、ra-special 招牌動作是狗的外觀多出來的兩個；一樣只掛一個，換動作時一起清掉
+    var MOVES = ['ra-idle', 'ra-walk', 'ra-run', 'ra-eat', 'ra-happy', 'ra-sleep', 'ra-rear', 'ra-special'];
     function setMove(a, m) { MOVES.forEach(function (c) { a.el.classList.toggle(c, c === 'ra-' + m); }); }
 
     function rand(a, b) { return a + Math.random() * (b - a); }
@@ -157,6 +163,13 @@
         if (a.id && Math.random() < .25) {
             setMove(a, 'eat');
             a.timer = setTimeout(function () { setMove(a, 'idle'); a.timer = setTimeout(function () { wander(a); }, rand(k.rest[0], k.rest[1])); }, rand(2400, 4000));
+            return;
+        }
+        // 狗停下來偶爾做一下牠那個品種的招牌動作（有的品種才有；長度照 ranch_draw.js 的 dogSpecial）
+        var sp = !a.id && a.kind === 'dog' && draw.dogSpecial ? draw.dogSpecial[a.look] : 0;
+        if (sp && Math.random() < .3) {
+            setMove(a, 'special');
+            a.timer = setTimeout(function () { setMove(a, 'idle'); a.timer = setTimeout(function () { wander(a); }, rand(k.rest[0], k.rest[1])); }, sp);
             return;
         }
         a.timer = setTimeout(function () { wander(a); }, rand(k.rest[0], k.rest[1]));
@@ -441,7 +454,7 @@
                     key: 'pet:' + a.kind, x: a.x, y: a.y, reach: 7, el: a.el,
                     stand: function () { return { x: a.x + (a.x > 50 ? -5 : 5), y: a.y + .5 }; },
                     hold: function () { hold(a); }, release: function () { release(a); },
-                    title: function () { return ranch.PETS[a.kind].name; },
+                    title: function () { return a.kind === 'dog' && draw.dogNames && draw.dogNames[a.look] ? draw.dogNames[a.look] : ranch.PETS[a.kind].name; },
                     info: function () { return a.kind === 'dog' ? dogInfo() : '牧場的貓，不吃飼料、也不產東西，摸摸牠會瞇眼睛。'; },
                     actions: function () {
                         var pet = function () { var o = act({ type: 'pet', pet: a.kind }); if (o.ok) heart(a); return o; };

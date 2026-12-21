@@ -222,7 +222,9 @@
         var dg = raw.dog;
         if (dg) r.dog = {
             love: dg.love == null ? DOG_LOVE_MAX : Math.max(0, Math.min(DOG_LOVE_MAX, int(dg.love))),
-            pet: !!dg.pet, bowl: !!dg.bowl, away: !!dg.away
+            pet: !!dg.pet, bowl: !!dg.bowl, away: !!dg.away,
+            // 外觀（哪一種狗）：只影響畫出來的樣子，規則都一樣；空的＝原本那隻垂耳狗
+            breed: typeof dg.breed === 'string' ? dg.breed.replace(/[^a-z]/g, '').slice(0, 16) : ''
         };
         r.wolf = raw.wolf && raw.wolf.day ? { day: int(raw.wolf.day), took: raw.wolf.took ? String(raw.wolf.took) : null, chased: !!raw.wolf.chased } : null;
         r.barn = Math.max(1, Math.min(BARN_TOP, int(raw.barn, 1)));
