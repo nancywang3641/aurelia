@@ -1706,7 +1706,8 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
     padding-bottom:env(safe-area-inset-bottom, 0px);
 }
 /* 全屏了就不必拖 */
-html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedded) .cw-titlebar { cursor:default; }
+html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedded) .cw-titlebar,
+html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedded) .cw-subpanel-head { cursor:default; }
 /* ⌨️ 手機鍵盤升起來（core/aurelia_dialog.js 的鍵盤跟隨，AUI）：整個窗縮到鍵盤上面，輸入框貼著鍵盤、標題列不被推走。
    頂和高是程式照「看得到的那塊」量好放進 --aui-kb-top／--aui-kb-h；底下讓 iPhone 橫條的那段鍵盤蓋住了，收掉
    （10-13 截圖裡輸入框和鍵盤中間那條深藍就是它）。上面那條全屏規則是 !important，這裡也要。 */
