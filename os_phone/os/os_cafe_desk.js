@@ -359,7 +359,7 @@
         };
     }
 
-    const OS_CAFE_DESK = { menu, back, ledger, dish, lab, labFresh, _pure: { sumDays, rowsOf, netOf, noteOf } };
+    const OS_CAFE_DESK = { menu, back, ledger, dish, lab, labFresh, labAt: (k) => { if (LAB.some(t => t[0] === k)) _labAt = k; }, _pure: { sumDays, rowsOf, netOf, noteOf } };
     win.OS_CAFE_DESK = OS_CAFE_DESK;
     if (win !== window) { try { window.OS_CAFE_DESK = OS_CAFE_DESK; } catch (e) {} }
 })();

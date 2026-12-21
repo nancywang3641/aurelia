@@ -667,8 +667,9 @@
             '每上一班會用到一次額度：小機用他自己的門卡，故事角色則用設置裡「書咖」那一列。這段時間若沒有客人，就不會用到額度。\n' +
             '上班前會先算好這段時間會來的客人。如果那天還沒算過，第一次上門的客人要定口味、本命或吃膩的東西，也會在這時候處理（跟你打開櫃檯時一樣，一天一次）。\n' +
             '店員會處理客人的小插曲（例如忘了帶錢、打翻飲料），決定接下來推薦哪一杯，並寫值班日記。請客、退錢會從錢包扣除，小費會進錢包。\n' +
-            '店員同時是經理：會看雇來的員工的體力、心情、好感，自己誇獎、請吃或放他一天假（跟人手・排班那幾顆一樣，一天一次，請吃從書咖帳戶扣）；加薪、扣薪、上課、開除照舊由你決定。他也會看菜單賣況，留下「下架」「多備一批」的建議，你按了才會做。這些都在同一次上班裡，不另外用額度。\n' +
+            '店員同時是經理：會看雇來的員工的體力、心情、好感，自己誇獎、請吃或放他一天假（跟人手・排班那幾顆一樣，一天一次，請吃從書咖帳戶扣）；加薪、扣薪、上課、開除照舊由你決定。他也會看菜單賣況，留下「下架」「多備一批」的建議，放在「值班日記」最上面，你按了才會做。這些都在同一次上班裡，不另外用額度。\n' +
             '小機會把值班的事記進自己的經歷簿，之後聊天還記得；故事角色的值班紀錄只留在店裡。\n' +
+            '每一班寫的日記、處理了什麼，都在「值班日記」。\n' +
             '奧瑞亞關著的時候不會上班；下次打開時，錯過的班次只會補一班。\n' +
             '若打開「自動排班」：他每次下班後會自己排下一次的上班時間（一天最多六個），並給自己留一張交接條。' } });
     } catch (e) {}
@@ -724,16 +725,6 @@
             '.ocs-by{color:#8b5a2b;font-size:11px;}' +
             '.ocs-note{display:flex;gap:6px;margin:0;padding:6px 9px;border-radius:9px;background:#fffaf0;border:1px dashed #d7b27a;font-size:12px;line-height:1.5;color:#4a3218;}.ocs-note i{margin-top:3px;color:#c9a46a;}' +
             '.ocs-block .oc-action{margin-top:2px;}' +
-            '.ocs-shift{margin-bottom:8px;padding:9px 10px;border:1px solid rgba(194,164,124,.5);border-radius:10px;background:rgba(255,253,248,.58);display:flex;flex-direction:column;gap:6px;}.ocs-shift.is-quiet{opacity:.72;}' +
-            '.ocs-shead{display:flex;align-items:baseline;gap:4px;color:#5a4030;font-size:12px;}.ocs-ssum{margin-left:auto;color:#a9744a;font-weight:700;font-size:11px;white-space:nowrap;}' +
-            '.ocs-inc{display:flex;gap:6px;align-items:baseline;font-size:12px;color:#5a4030;line-height:1.5;}.ocs-inc>i{color:#c9a06a;font-size:10px;}.ocs-inc b{margin-left:auto;white-space:nowrap;font-size:11px;}.ocs-inc b.neg{color:#b65050;}.ocs-inc b.pos{color:#4e8155;}' +
-            '.ocs-diary{margin:0;padding:7px 10px;background:rgba(169,116,74,.08);border-left:3px solid #c9a06a;border-radius:6px;color:#5a4030;font-size:12px;line-height:1.65;}' +
-            '.ocs-report{display:flex;gap:6px;padding:6px 9px;border-radius:9px;background:#fffaf0;border:1px solid #d7b27a;font-size:12px;line-height:1.5;color:#4a3218;}.ocs-report>i{margin-top:3px;color:#a9744a;}' +
-            '.ocs-advs{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}' +
-            '.ocs-adv{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(194,164,124,.5);border-radius:10px;background:rgba(255,253,248,.58);}' +
-            '.ocs-adv-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-size:12px;color:#5a4030;}.ocs-adv-main small{font-size:11px;color:#7e5b39;line-height:1.5;}.ocs-adv-main small.ocs-adv-by{color:#8a6c4f;}' +
-            '.ocs-adv .ocs-acts{flex:none;flex-wrap:nowrap;}' +
-            '.ocs-say,.ocs-rec{font-size:11px;color:#8a6c4f;line-height:1.5;}.ocs-err{font-size:11px;color:#a5402f;}' +
             '@media (max-width:760px){.ocs-frame{width:84px;height:84px;}.ocs-face{width:44px;height:44px;}}';
         doc.head.appendChild(st);
     }
@@ -747,37 +738,35 @@
             (list.length >= PICK_SEARCH_MIN ? '<input class="ocs-psearch" type="search" placeholder="搜尋名字或故事" aria-label="搜尋名字或故事">' : '') +
             (list.length ? '<div class="ocs-grid">' + list.map(item).join('') + '</div><div class="ocs-gnone" data-none hidden>沒有符合的人</div>' : '<div class="ocs-gnone">' + T[2] + '</div>') + '</div>';
     }
-    function _shiftHtml(r) {
-        const d = new Date(r.at);
-        const when = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + _pad(d.getHours()) + ':' + _pad(d.getMinutes());
-        const sum = r.error ? '沒上成' : r.quiet ? '沒有客人' : '客人 ' + r.visits + ' 位・+' + r.earned + ' PT';
-        let h = '<div class="ocs-shift' + (r.error ? ' is-err' : r.quiet ? ' is-quiet' : '') + '"><div class="ocs-shead"><b>' + when + '</b>・' + esc(r.staff && r.staff.name) + '<span class="ocs-ssum">' + sum + '</span></div>';
-        if (r.error) h += '<div class="ocs-err">店員沒有來上班，等一下再叫一次。</div>';   // 原因（連線、接口）存在 r.error，只在主控台看
-        (r.incidents || []).forEach(x => {
-            h += '<div class="ocs-inc"><i class="fa-solid fa-bolt"></i><span>' + esc(x.who) + esc((INCIDENTS[x.kind] || {}).label || '') + ' → ' + esc(x.label) + (x.say ? '「' + esc(x.say) + '」' : '') + '</span>' +
-                (x.pt ? '<b class="' + (x.pt < 0 ? 'neg' : 'pos') + '">' + (x.pt > 0 ? '+' : '') + x.pt + '</b>' : '') + '</div>';
-        });
-        if (r.diary) h += '<p class="ocs-diary">' + esc(r.diary) + '</p>';
-        if (r.notify) h += '<div class="ocs-say"><i class="fa-regular fa-comment"></i> ' + esc(r.notify) + '</div>';
-        if (r.recommend) h += '<div class="ocs-rec"><i class="fa-solid fa-thumbs-up"></i> 改推「' + esc(r.recommend) + '」</div>';
-        (r.boss || []).forEach(x => {
-            h += '<div class="ocs-inc"><i class="fa-solid fa-clipboard-user"></i><span>' + esc(_careText(x)) + (x.why ? '：' + esc(x.why) : '') + (x.ok ? '' : '（沒按成：' + esc(x.note) + '）') + '</span></div>';
-        });
-        (r.menuAdv || []).forEach(x => {
-            h += '<div class="ocs-inc"><i class="fa-solid fa-utensils"></i><span>建議' + MENU_DO[x.do] + '「' + esc(x.item) + '」' + (x.why ? '：' + esc(x.why) : '') + '</span></div>';
-        });
-        if (r.report) h += '<div class="ocs-report"><i class="fa-solid fa-clipboard-list"></i><span>' + esc(r.report) + '</span></div>';
-        if (r.ptShort) h += '<div class="ocs-err">錢包不夠，這班請客、退錢的錢沒扣到。</div>';
-        return h + '</div>';
+    // ── 經理的菜單建議：等玩家決定的那幾張。按了才真的下架／備料；決定過的記在 adviceDone，值班日記那頁看得出哪張照做了、哪張先不要 ──
+    const ADVICE_DONE_KEEP = 40;
+    async function pendingAdvice(menu) {
+        const st = await get();
+        return (st.advice || []).filter(a => (menu || []).some(m => m.id === a.menuId));
     }
+    async function _adviceMark(id, res) {
+        const cur = await get();
+        return save({ advice: (cur.advice || []).filter(a => a.id !== id), adviceDone: [{ id, res, at: Date.now() }].concat((cur.adviceDone || []).filter(x => x.id !== id)).slice(0, ADVICE_DONE_KEEP) });
+    }
+    function adviceNo(id) { return _adviceMark(id, 'no'); }
+    // 回 true＝做成了（或那張已經不在）；false＝玩家取消或沒做成，那張留著
+    async function adviceGo(id) {
+        const cur = await get(), a = (cur.advice || []).find(x => x.id === id);
+        const C = _g('OS_CAFE'), A = _g('AUI'), B = _B();
+        if (!a || !C) return true;
+        const ask = a.do === 'drop' ? '把「' + a.item + '」從菜單拿掉？備好的料當員工餐，不退錢。' : '備 ' + ADV_BATCH + ' 份「' + a.item + '」？料錢從書咖帳戶出，也要花你的體力。';
+        if (A && A.confirm && !(await A.confirm(ask, { title: a.do === 'drop' ? '下架' : '備料' }))) return false;
+        const r = a.do === 'drop' ? await C.unlist(a.menuId) : await C.makeBatch(a.menuId, ADV_BATCH);
+        if (A && A.toast) A.toast(r && r.ok ? (a.do === 'drop' ? '「' + a.item + '」下架了' : '備好 ' + r.qty + ' 份「' + a.item + '」，花 ' + r.cost + ' 元') : ((r && r.why) || '沒做成'));
+        if (r && r.ok) await _adviceMark(id, 'done');
+        try { if (B && B.refreshStats) B.refreshStats(); } catch (e) {}
+        return !!(r && r.ok);
+    }
+    async function markSeen() { const st = await get(); if (st.unread) await save({ unread: false }); }
     async function renderTab(body) {
         const doc = body.ownerDocument || win.document;
         _ensureStyle(doc);
-        const B = _B();
-        let st = await get();
-        const shifts = B ? await B.get('shifts', []) : [];
-        const menuNow = B ? await B.menu() : [];
-        if (st.unread) st = await save({ unread: false });   // 看到了
+        const st = await get();
         const pick = st.pick;
         const cands = (pick || _pickerOpen) ? await candidates() : null;
         _lastCands = cands;
@@ -807,15 +796,7 @@
                 (st.note ? '<p class="ocs-note"><i class="fa-solid fa-note-sticky"></i><span>' + esc(st.note) + '</span></p>' : '') +
                 '<button class="oc-action" data-ocs="now"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="fa-solid fa-spinner fa-spin"></i> 上班中…' : '<i class="fa-solid fa-bell-concierge"></i> 立刻上班') + '</button></div>';
         }
-        // 🧑‍💼 經理留給老闆的菜單建議：老闆按了才真的下架／備料
-        const advice = (st.advice || []).filter(a => menuNow.some(m => m.id === a.menuId));
-        if (advice.length) {
-            h += '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-clipboard-user"></i> 經理的建議</span><span class="oc-section-note">' + advice.length + ' 件</span></div><div class="ocs-advs">' +
-                advice.map(a => '<div class="ocs-adv"><span class="ocs-adv-main"><b>' + MENU_DO[a.do] + '「' + esc(a.item) + '」</b>' + (a.why ? '<small>' + esc(a.why) + '</small>' : '') + '<small class="ocs-adv-by">' + esc(a.by) + '</small></span>' +
-                    '<span class="ocs-acts"><button data-ocs="adv-go" data-id="' + esc(a.id) + '">' + (a.do === 'drop' ? '下架' : '備 ' + ADV_BATCH + ' 份') + '</button><button data-ocs="adv-no" data-id="' + esc(a.id) + '">先不要</button></span></div>').join('') + '</div>';
-        }
-        h += '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-clipboard-list"></i> 值班紀錄</span><span class="oc-section-note">' + shifts.length + ' 班</span></div>' +
-            (shifts.length ? shifts.map(_shiftHtml).join('') : '<div class="oc-empty"><i class="fa-solid fa-mug-saucer"></i>還沒有人上過班。</div>') + '</div>';
+        h += '</div>';
         body.innerHTML = h;
         const wrap = body.querySelector('.ocs-wrap');
         const rr = () => renderTab(body);
@@ -864,20 +845,6 @@
                 inp.addEventListener('blur', commit);
                 return;
             }
-            if (act === 'adv-no') { const cur = await get(); await save({ advice: (cur.advice || []).filter(a => a.id !== b.dataset.id) }); return rr(); }
-            if (act === 'adv-go') {
-                const cur = await get(), a = (cur.advice || []).find(x => x.id === b.dataset.id);
-                const C = _g('OS_CAFE'), A2 = _g('AUI');
-                if (!a || !C) return rr();
-                const ask = a.do === 'drop' ? '把「' + a.item + '」從菜單拿掉？備好的料當員工餐，不退錢。' : '備 ' + ADV_BATCH + ' 份「' + a.item + '」？料錢從書咖帳戶出，也要花你的體力。';
-                if (A2 && A2.confirm && !(await A2.confirm(ask, { title: a.do === 'drop' ? '下架' : '備料' }))) return;
-                b.disabled = true;
-                const r = a.do === 'drop' ? await C.unlist(a.menuId) : await C.makeBatch(a.menuId, ADV_BATCH);
-                if (A2 && A2.toast) A2.toast(r && r.ok ? (a.do === 'drop' ? '「' + a.item + '」下架了' : '備好 ' + r.qty + ' 份「' + a.item + '」，花 ' + r.cost + ' 元') : ((r && r.why) || '沒做成'));
-                if (r && r.ok) { const now = await get(); await save({ advice: (now.advice || []).filter(x => x.id !== a.id) }); }
-                try { if (B && B.refreshStats) B.refreshStats(); } catch (e) {}
-                return rr();
-            }
             if (act === 'now') {
                 b.disabled = true;
                 const r = await runShift({ force: true });
@@ -889,6 +856,7 @@
 
     const OS_CAFE_STAFF = {
         INCIDENTS, get, save, pickStaff, setOn, setTimes, candidates, faceOf, lookOf, runShift, tick, start, renderTab, _cfg,
+        pendingAdvice, adviceGo, adviceNo, markSeen, careText: _careText, MENU_DO, ADV_BATCH,   // 值班日記那頁（os_cafe_duty.js）用
         onChange(f) { _listeners.add(f); return () => _listeners.delete(f); },
         isBusy: () => !!_busy,
         // 給 SN 32 樓白板共用：上班時間怎麼整理、到點沒；站進大廳場景的小機描框（同一套才長得一樣）
