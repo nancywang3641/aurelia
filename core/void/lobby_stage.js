@@ -2232,7 +2232,7 @@
             cy = Math.max(Math.min(0, rangeY) - overY, Math.min(Math.max(0, rangeY) + overY, cy));
         } else {
             cx = Math.max(0, Math.min(rangeX, cx));
-            cy = Math.max(0, Math.min(rangeY, cy));
+            cy = Math.max(0, Math.min(Math.max(0, rangeY) + ((hold && hold.padB) || 0), cy));   // padB＝畫面下面被面板蓋掉多高（我的家布置欄）：鏡頭可以多往下這麼多，房間最前面那排才露得出來
         }
         if (S._camX === cx && S._camY === cy) return;   // 鏡頭沒動就不重寫 transform
         S._camX = cx; S._camY = cy;
@@ -2251,7 +2251,7 @@
         p.x = x; p.y = y; p.dest = null;
         applyCamera();
     }
-    // 鏡頭停到 o＝{ x, y, zoom }（地圖座標）／null＝放回跟著主角；ms＝滑過去幾毫秒（0＝直接跳）。
+    // 鏡頭停到 o＝{ x, y, zoom, padB }（地圖座標；padB 見 applyCamera）／null＝放回跟著主角；ms＝滑過去幾毫秒（0＝直接跳）。
     //   滑的時候只在 S.world 掛一下 CSS transition，到了就拿掉（平常跟人跑的鏡頭每格改 transform，不能帶 transition）
     let _camHoldT = 0;
     function _viewScale() { return (!S.edit && S.camHold) ? S.scale * (S.camHold.zoom || 1) : S.scale; }
