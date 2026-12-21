@@ -89,7 +89,7 @@
     const native = {
         // 讀訊息：形狀對齊 TavernHelper 的 ChatMessage（同步回陣列）
         getChatMessages: function (range, opts) {
-            let arr = _chatArr().map((m, i) => ({
+            let arr = _chatArr().map((m, i) => Object.assign({
                 message_id: i,
                 name: m.name,
                 role: m.is_user ? 'user' : (m.is_system ? 'system' : 'assistant'),
@@ -97,7 +97,12 @@
                 message: m.mes || '',
                 data: m.variables || {},
                 extra: m.extra || {}
-            }));
+            }, (opts && opts.include_swipes) ? {
+                // 跟助手的 ChatMessageSwiped 同形：沒有分支的那樓也回一格（就是目前的正文）
+                swipe_id: (Array.isArray(m.swipes) && m.swipes.length) ? (m.swipe_id || 0) : 0,
+                swipes: (Array.isArray(m.swipes) && m.swipes.length) ? m.swipes.slice() : [m.mes || ''],
+                swipes_info: (Array.isArray(m.swipe_info) && m.swipe_info.length) ? m.swipe_info.slice() : [{}]
+            } : null));
             // 解析 range：數字 / "A-B" / 負數(從尾算)
             if (range !== undefined && range !== null && range !== '') {
                 const last = arr.length - 1;
@@ -145,10 +150,22 @@
             (entries || []).forEach((p) => { if (p && p.uid != null && data.entries[p.uid]) _applyTh2St(data.entries[p.uid], p); });
             await _saveWI(lorebook, data); return _entriesArr(data).map(_st2th);
         },
+        // 助手的寫法：updater 回傳的清單就是整本的新樣子。清單裡沒有的條目刪掉、沒帶 uid 的新增。
+        //   🚨 以前這裡只改「還留在清單裡」的條目，呼叫端用 filter 拿掉的條目一條都沒刪（世界門撤離、狀態包換版都靠它刪）。
+        //   原生條目上沒對照到的欄位（觸發機率、群組、遞迴…）一律保留，只套清單帶回來的那幾格。
         updateLorebookEntriesWith: async function (lorebook, updater) {
             const data = await _loadWI(lorebook); if (!data || !data.entries) return [];
             let out = updater(_entriesArr(data).map(_st2th)); if (out && typeof out.then === 'function') out = await out;
-            (out || []).forEach((p) => { if (p && p.uid != null && data.entries[p.uid]) _applyTh2St(data.entries[p.uid], p); });
+            if (!Array.isArray(out)) throw new Error('世界書更新：回傳的不是條目清單，沒有寫入');
+            const next = {}; let fresh = _nextUid(data);
+            out.forEach((p) => {
+                if (!p) return;
+                const keep = p.uid != null && data.entries[p.uid] && !next[p.uid];
+                const uid = keep ? p.uid : fresh++;
+                const e = keep ? data.entries[p.uid] : _newStEntry(uid);
+                e.uid = uid; next[uid] = _applyTh2St(e, p);
+            });
+            data.entries = next;
             await _saveWI(lorebook, data); return _entriesArr(data).map(_st2th);
         },
         updateWorldbookWith: async function (worldbook_name, updater) { return native.updateLorebookEntriesWith(worldbook_name, updater); },
@@ -209,8 +226,26 @@
             (chat_messages || []).forEach((p) => {
                 const id = p.message_id; if (id == null || !ctx.chat[id]) return;
                 const m = ctx.chat[id];
+                // 分支（開場白那種一樓多版）：跟酒館自己滑分支同一套欄位——swipes 正文、swipe_id 現在哪一版、swipe_info 每版的附加資料
+                if (Array.isArray(p.swipes) && p.swipes.length) {
+                    m.swipes = p.swipes.map(String);
+                    const info = Array.isArray(m.swipe_info) ? m.swipe_info : [];
+                    m.swipe_info = m.swipes.map((_, i) => info[i] || { send_date: m.send_date, extra: {} });
+                    if (!(m.swipe_id >= 0 && m.swipe_id < m.swipes.length)) m.swipe_id = 0;
+                    if (p.swipe_id === undefined) m.mes = m.swipes[m.swipe_id];
+                }
+                if (p.swipe_id !== undefined) {
+                    if (!Array.isArray(m.swipes) || !m.swipes.length) m.swipes = [m.mes || ''];
+                    const sid = Number(p.swipe_id);
+                    if (!(sid >= 0 && sid < m.swipes.length)) throw new Error('沒有第 ' + (sid + 1) + ' 個分支');
+                    m.swipe_id = sid;
+                    m.mes = m.swipes[sid];
+                    const si = Array.isArray(m.swipe_info) ? m.swipe_info[sid] : null;
+                    if (si && si.extra) m.extra = JSON.parse(JSON.stringify(si.extra));
+                }
                 if (p.message !== undefined) m.mes = p.message;
                 if (p.mes !== undefined) m.mes = p.mes;
+                if ((p.message !== undefined || p.mes !== undefined) && Array.isArray(m.swipes) && m.swipes.length) m.swipes[m.swipe_id || 0] = m.mes;
                 if (p.data !== undefined) m.variables = p.data;
                 if (p.extra !== undefined) m.extra = p.extra;
                 touched = true;
@@ -234,7 +269,8 @@
             } catch (e) { raw = []; }
             return (raw || []).map(_st2thRegex);
         },
-        updateTavernRegexesWith: async function () { console.warn('[AureliaAPI] 助手不在：updateTavernRegexesWith 已略過'); return []; },
+        // updateTavernRegexesWith 故意不放：酒館原生沒有安全的寫法，以前放一個什麼都不做的空殼，
+        //   呼叫端照樣跳「匯入成功」。沒有這個方法＝呼叫端看得出來做不到（各處都先查 th.updateTavernRegexesWith）。
         generateRaw: async function () { console.warn('[AureliaAPI] 助手不在：generateRaw 無原生備用，回空字串'); return ''; },
         triggerSlash: async function () { console.warn('[AureliaAPI] 助手不在：triggerSlash 無原生備用，已略過'); return ''; },
         injectPrompts: function () { console.warn('[AureliaAPI] 助手不在：injectPrompts 已略過'); }

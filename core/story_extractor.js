@@ -678,8 +678,15 @@
         async _switchGreeting(idx) {
             this._restoreOpening();
             try {
-                await window.TavernHelper.setChatMessages([{ message_id: 0, swipe_id: idx }]);   // 官方切換：改第 0 樓＋重渲染＋存檔
-            } catch (e) { console.warn('[StoryExtractor] 切換開場失敗:', e); }
+                const TH = window.TavernHelper;
+                await TH.setChatMessages([{ message_id: 0, swipe_id: idx }]);   // 官方切換：改第 0 樓＋重渲染＋存檔
+                // 讀回來核對：真的切到那一版才算（沒切成就照實說，不讓畫面停在假的「開場 N」）
+                const m0 = (TH.getChatMessages(0, { include_swipes: true }) || [])[0];
+                if (!m0 || (m0.swipe_id || 0) !== idx) throw new Error('第 0 樓還在第 ' + (((m0 && m0.swipe_id) || 0) + 1) + ' 版');
+            } catch (e) {
+                console.warn('[StoryExtractor] 切換開場失敗:', e);
+                try { window.AUI && window.AUI.toast && window.AUI.toast('開場沒有切換成功'); } catch (e2) {}
+            }
             this._scheduleRender();
         },
 

@@ -3568,8 +3568,8 @@ body{font-family:var(--font-classic);position:relative;min-height:100%;overflow:
     // 一鍵寫入酒館全局正則 + 同步至主世界書
     async function importToSillyTavern(data) {
         const th = win.TavernHelper || (window.parent && window.parent.TavernHelper);
-        if (!th) {
-            AUI.alert('找不到酒館（TavernHelper）。需要在酒館環境內 + 已安裝酒館助手腳本才能用這個功能。\n\nPWA 獨立模式不支援此功能。');
+        if (!th || typeof th.updateTavernRegexesWith !== 'function') {
+            AUI.alert('要在酒館裡、而且裝好酒館助手，才能把標籤寫進酒館正則。這次沒有寫入。\n\n網頁版不支援這個功能。');
             return;
         }
 
