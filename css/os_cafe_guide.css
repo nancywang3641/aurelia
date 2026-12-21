@@ -98,3 +98,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ocg-beam, .ocg-beam::after, .ocg-finger, .ocg-face, .ocg-bubble.ocg-nudge { animation: none; transition: none; }
 }
+
+/* 導覽攤開時，櫃檯窗上的小窗靠上排：底下留給瀅瀅，兩個才不會互相蓋住 */
+.oc-win:has(~ .ocg-layer:not([hidden]) .ocg-bubble) > .och-call.ocsh-wrap { align-items: flex-start; }

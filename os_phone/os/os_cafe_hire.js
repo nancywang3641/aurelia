@@ -230,6 +230,7 @@
         const came = {};   // 這次結算裡第一次（或又一次）來上班的那格 → 結算寫回 m.came
         const gone = {};   // 這次結算裡辭職的那格
         let coins = o.coins, spent = 0, seqN = 0;
+        const costs = [];   // 📒 帳本用：{ day, why:'pay'|'stock'|'fine', n }
         const rand = o.rand || Math.random;
         const menuById = new Map((o.menu || []).map(m => [m.id, m]));
         const fcCache = {};
@@ -417,7 +418,7 @@
                 if (p1 && p1.ok && Object.keys(p1.use).length) { o.panTake(o.pantry, p1.use); batch.pan = p1.use; }
                 (o.stock[w.id] || (o.stock[w.id] = [])).push(batch);
                 batches.push({ menuId: w.id, batch });
-                cap.used += c1; coins -= c1; spent += c1; cost += c1;
+                cap.used += c1; coins -= c1; spent += c1; cost += c1; costs.push({ day, why: 'stock', n: c1 });
                 made.push({ id: w.id, qty: q });
             }
             setDuty(day + ':cap', { cap: cap.cap, used: cap.used });
@@ -492,7 +493,7 @@
                 note(ev.day, ev.t, ev.slot, m, 'absent', lab + (ev.extra ? '支援' : ev.cover ? '代班' : '') + '請假，沒來');
                 return;
             }
-            coins -= pay; spent += pay;
+            coins -= pay; spent += pay; costs.push({ day: ev.day, why: 'pay', n: pay });
             m.unpaid = 0; unpaid[home] = { sid: m.sid, n: 0 };
             m.came = true; came[home] = m.sid;
             const from = late ? ev.t + 60 : ev.t;
@@ -597,7 +598,7 @@
             if (hy.pest || hy.dirt >= 60 || poisoned) { res = 'fail'; fine = HYG.fineFail; pop = -15; }
             else if (hy.dirt >= 30 || hy.stale.length) { res = 'warn'; fine = HYG.fineWarn; pop = -5; }
             fine = Math.min(fine, Math.max(0, Math.floor(coins)));
-            coins -= fine; spent += fine;
+            coins -= fine; spent += fine; costs.push({ day, why: 'fine', n: fine });
             popAdd += pop;
             if (res !== 'good') hy.stale = [];   // 過期的料當場叫我們倒掉
             if (res === 'fail') { hy.closed = day + 1; hy.complaints = []; }
@@ -692,7 +693,7 @@
                 const later = events.filter(e => e.kind !== 'start').map(e => Object.assign({}, e));
                 const brains = {};
                 for (const slot of ['am', 'pm', 'fl']) { const m = slots[slot]; if (m && cards[m.sid]) brains[slot] = { sid: m.sid, brain: cards[m.sid], rev: m.brainRev || 0 }; }
-                return { spent, coins, batches: batches.slice(), diary: diary.slice(), duty: Object.assign({}, duty), dutyAdd: Object.assign({}, dutyAdd), unpaid: Object.assign({}, unpaid), came: Object.assign({}, came), quit: quit.slice(), crewQ: later,
+                return { spent, costs: costs.slice(), coins, batches: batches.slice(), diary: diary.slice(), duty: Object.assign({}, duty), dutyAdd: Object.assign({}, dutyAdd), unpaid: Object.assign({}, unpaid), came: Object.assign({}, came), quit: quit.slice(), crewQ: later,
                     brains, popAdd, qAvg, shiftLog: shiftLog.slice(), brainFrom: S2.brainFrom ? null : bf, hyg: hy, hygRev0, shopLog: shopLog.slice() };
             },
         };
@@ -790,7 +791,7 @@
             if (s2.ad) return [{ ok: false, why: '已經貼了一張，等應徵者來' }, false];
             const fd = await b.fundLoad();
             if (fd.coins < AD_COST) return [{ ok: false, why: '錢不夠（貼啟事要 ' + AD_COST + ' 元，帳戶剩 ' + fd.coins + ' 元）' }, false];
-            fd.coins -= AD_COST;
+            fd.coins -= AD_COST; fd._why = 'ad';
             await b.set('fund', fd);
             const now = Date.now();
             s2.ad = { postedAt: now, readyAt: now + AD_HOURS * 3600000 };
@@ -924,7 +925,7 @@
             if (act === 'treat') {
                 const fd = await b.fundLoad();
                 if (fd.coins < TREAT_COST) return [{ ok: false, why: '帳戶不夠（請吃要 ' + TREAT_COST + ' 元）' }, false];
-                fd.coins -= TREAT_COST; await b.set('fund', fd);
+                fd.coins -= TREAT_COST; fd._why = 'treat'; await b.set('fund', fd);
             }
             let restDay = null;
             if (act === 'rest') {
@@ -1025,7 +1026,7 @@
             const cost = TRAIN_COST[n];
             const fd = await b.fundLoad();
             if (fd.coins < cost) return [{ ok: false, why: '帳戶不夠（學費 ' + cost + '）' }, false];
-            fd.coins -= cost; await b.set('fund', fd);
+            fd.coins -= cost; fd._why = 'train'; await b.set('fund', fd);
             _leaveSet(s2, slot, day, { k: 'class', skill, cost }, today);
             m.stats = Object.assign({}, m.stats, { [skill]: _clamp(m.stats[skill], 1, 5) + 1 });
             m.train = Object.assign({}, m.train || {}, { [skill]: n + 1 });

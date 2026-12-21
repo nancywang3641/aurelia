@@ -244,10 +244,10 @@ img.ocsh-face, span.ocsh-bot.ocsh-face { width: 44px; height: 44px; border-radiu
 }
 
 /* 浮在櫃檯窗上的小窗（.och-call 那層：換頁、換段會被收掉，Esc 按 .ocsh-close） */
-.ocsh-wrap { align-items: center; padding: 10px; box-sizing: border-box; }
+.och-call.ocsh-wrap { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; background: rgba(60, 40, 25, .42); }
 .ocsh-dlg { width: min(400px, 100%); max-height: 100%; display: flex; flex-direction: column; box-sizing: border-box; background: #fff6e2; color: #513920; border: 4px solid #704324; border-radius: 14px; box-shadow: 0 14px 40px rgba(39, 18, 7, .47); }
 .ocsh-dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 6px 16px; border-bottom: 1px dashed #d8bd93; }
-.ocsh-dlghead h2 { margin: 0; font-size: 16px; color: #5d3c22; }
+.ocsh-dlghead h2 { margin: 0; min-width: 0; font: 700 19px/1.4 "Noto Serif TC", PMingLiU, serif; letter-spacing: 1px; color: #5d3c22; overflow-wrap: anywhere; }
 .ocsh-close { background: none; border: 0; font-size: 18px; color: #6d4425; width: 40px; height: 40px; cursor: pointer; }
 .ocsh-dlgbody { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 14px; font-size: 14px; display: flex; flex-direction: column; }
 .ocsh-dlg button { font: inherit; color: inherit; cursor: pointer; }

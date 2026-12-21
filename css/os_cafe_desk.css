@@ -1,0 +1,114 @@
+/* =========================================================
+ * os_cafe_desk.css — 書咖櫃檯窗各頁的版面（os_phone/os/os_cafe_desk.js，ocd-）
+ * 菜單：交班紙條（膠帶貼著的橫線紙）→ 今日招牌小黑板 → 櫃檯供應；第二層小窗的框在 os_cafe_hire.css 的 .ocsh-*
+ * 頁面照窗的寬度變（@container），不看螢幕寬：同一扇窗在電腦、手機、立繪模式的窗格裡寬度都不同
+ * ========================================================= */
+.ocd { container-type: inline-size; font-size: 15px; line-height: 1.55; color: #533821; }
+.ocd h2, .ocd h3, .ocd p, .ocd-card h3, .ocd-since { margin: 0; }
+.ocd h2 { font: 700 21px/1.5 "Noto Serif TC", PMingLiU, serif; letter-spacing: 1px; }
+.ocd h3 { font-size: 16px; }
+.ocd h3 > i { color: #7a4f2d; margin-right: 4px; }
+.ocd button, .ocd-card button, .ocd-book button { font: inherit; color: inherit; cursor: pointer; }
+.ocd small { font-size: 13px; color: #7d5a39; }
+.ocd button:focus-visible, .ocsh-dlg button:focus-visible { outline: 3px solid #b15c22; outline-offset: 2px; }
+.ocd-line { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; }
+.ocd .ocd-jump { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 9px; background: #fffbf0; border: 1px solid #d7b588; color: #804624; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.ocd .ocd-jump:hover { background: #fff3da; }
+.ocd .ocd-link { background: none; border: 0; padding: 4px 0 4px 8px; color: #864920; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
+/* 交班紙條 */
+.ocd-note { position: relative; margin: 12px 2px 18px; padding: 13px 16px 10px; background: repeating-linear-gradient(#fffdf1 0 25px, #eadbc1 25px 26px); box-shadow: 0 3px 7px rgba(111, 68, 17, .17); transform: rotate(-.7deg); line-height: 26px; color: #3f534c; }
+.ocd-note::before { content: ""; position: absolute; top: -7px; left: 39%; width: 23%; height: 15px; transform: rotate(4deg); background: repeating-linear-gradient(45deg, rgba(217, 170, 112, .69) 0 5px, rgba(233, 195, 137, .67) 5px 10px); }
+.ocd-note .ocd-line { height: 26px; }
+.ocd-note b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8b4e2c; }
+.ocd-note p { margin: 0; overflow-wrap: anywhere; }
+.ocd .ocd-note p .ocd-link { padding: 0 0 0 6px; }
+.ocsh-dlgbody .ocd-note { margin: 14px 2px; font-size: 15px; }
+
+/* 今日招牌小黑板 */
+.ocd .ocd-chalk { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: calc(100% - 6px); margin: 5px 3px 14px; padding: 11px 14px; text-align: left; border: 5px solid #ae7745; border-radius: 9px; background: radial-gradient(at 30% 70%, rgba(251, 236, 200, .06), transparent), #244943; color: #fff3d2; box-shadow: inset 0 0 0 1px rgba(221, 201, 151, .5), inset 0 0 14px #122823, 0 1px 0 2px #704523, 0 4px 9px rgba(95, 48, 29, .3); }
+.ocd-chalk .ocd-pic { width: 78px; height: 78px; transform: rotate(-6deg); border: 3px solid #fff3dc; background: #fff3dc; box-shadow: 1px 3px 7px rgba(3, 27, 23, .63); }
+.ocd-chalk-main { flex: 1; min-width: 0; }
+.ocd .ocd-chalk small { display: block; color: #edd29b; }
+.ocd-chalk strong { display: block; font: 700 21px/1.45 "Noto Serif TC", PMingLiU, serif; letter-spacing: 1px; overflow-wrap: anywhere; }
+.ocd-chalk > i { color: #ffdc8a; }
+.ocd .ocd-chalk:hover { background: radial-gradient(at 30% 70%, rgba(251, 236, 200, .1), transparent), #2b554e; }
+.ocd .ocd-chalk.is-blank { border-style: solid; }
+.ocd-chalk.is-blank strong { font-size: 19px; }
+.ocd-week { margin: -4px 4px 14px !important; font-size: 13px; color: #6b4a2e; }
+.ocd-week b { display: inline-block; margin-right: 7px; padding: 0 7px; border-radius: 5px; background: #f0dcb8; color: #7a4a22; }
+
+/* 菜的圖：後廚拍的照片、舊飲品的素材圖、沒照片的圖示都放進同一個圓 */
+.ocd-pic { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 56px; height: 56px; overflow: hidden; border-radius: 50%; background: #fff6e4; box-shadow: 0 1px 4px rgba(110, 50, 15, .21); }
+.ocd-pic > .ock-thumb, .ocd-pic > .oc-sprite { width: 100%; height: 100%; border-radius: 0; }
+.ocd-pic > img.ock-thumb { object-fit: contain; }
+.ocd-pic > .ock-thumb-icon { font-size: 24px; }
+
+/* 櫃檯供應 */
+.ocd-supply { margin-top: 2px; }
+.ocd .ocd-tally { margin: 4px 1px 2px; font-size: 13px; color: #7d5a39; }
+.ocd-tally b { color: #5d3c22; font-size: 14px; }
+.ocd .ocd-dish, .ocsh-dlg .ocd-dish { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 1px; text-align: left; background: none; border: 0; border-bottom: 1px dashed #d5b992; }
+.ocd .ocd-dish:hover, .ocsh-dlg .ocd-dish:hover { background: rgba(255, 240, 205, .6); }
+.ocd-dish-main { flex: 1; min-width: 0; }
+.ocd-dish-main b { display: block; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.ocd-dish-main small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.45; color: #7d5a39; }
+.ocd-dish-side { flex: none; text-align: right; }
+.ocd-dish-side em { display: block; font-style: normal; font-weight: 700; color: #845332; white-space: nowrap; }
+.ocd-dish-side small { font-size: 12px; white-space: nowrap; }
+.ocd-dish > i { color: #a87842; }
+.ocd-sig { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: #9f3e2d; color: #fff; font: 700 11px/1.6 "Noto Sans TC", sans-serif; vertical-align: 2px; }
+.ocd .ocd-out, .ocsh-dlg .ocd-out, .ocd .ocd-out b { color: #a8402f; }
+.ocd-blank { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 10px 10px; text-align: center; color: #7d5a39; }
+.ocd-blank > i { font-size: 30px; color: #c5a47d; }
+.ocd .ocd-blank .ocsh-act { max-width: 260px; color: #fff2d6; }
+
+/* 第二層：一道菜。備料／點一份打開時（is-open）把圖和數字收小，要按的都在眼前 */
+.ocd-hero { display: flex; align-items: center; gap: 14px; padding: 8px 0 10px; }
+.ocd-hero .ocd-pic { width: 96px; height: 96px; border-radius: 18px; }
+.ocd-hero > div { min-width: 0; }
+.ocd-card h3 { font-size: 15px; line-height: 1.5; color: #5d3c22; overflow-wrap: anywhere; }
+.ocd-hero small { color: #7c5c46; font-size: 12.5px; }
+.ocd-card.is-open .ocd-hero { padding: 4px 0; }
+.ocd-card.is-open .ocd-hero .ocd-pic { width: 52px; height: 52px; border-radius: 12px; }
+.ocd-card.is-open .ocd-facts, .ocd-card.is-open .ocd-foot { display: none; }
+.ocd-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 13px; }
+.ocsh-dlg .ocd-ops button { min-height: 44px; margin: 0; padding: 8px; border-radius: 9px; font-size: 14px; font-weight: 700; }
+.ocsh-dlg .ocd-ops .oc-make { background: #75472a; border: 1px solid #63381f; color: #fff2d6; }
+.ocsh-dlg .ocd-ops .oc-order { background: #fffbf0; border: 1px solid #c39765; color: #6d4425; }
+.ocsh-dlg .ocd-ops .on { background: #e9d2ab; border-color: #a87441; color: #5d3c22; }
+.ocsh-dlg .ocd-ops .oc-order:disabled { opacity: .5; cursor: default; }
+.ocd-slot:empty { display: none; }
+.ocd-slot { margin-top: 12px; padding: 12px; border-radius: 10px; background: #f8e9cc; }
+.ocd-slot .oc-num { min-height: 40px; font-size: 14px; }
+.ocd-slot .oc-batch { gap: 10px; }
+.ocd-slot .oc-batch-cost, .ocd-slot .oc-why, .ocd-slot .oc-home-line { font-size: 13px; }
+.ocsh-dlg .ocd-slot .oc-batch-go { min-height: 44px; padding: 6px 20px; font-size: 15px; font-weight: 800; color: #fff8ed; }
+.ocd-slot .oc-who { min-height: 40px; font-size: 13px; }
+.ocd-slot .oc-order-note { min-height: 40px; font-size: 16px; }
+.ocd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ocsh-dlg .ocd-text { min-height: 40px; margin: 0; padding: 6px 4px; background: none; border: 0; color: #6d4425; font-size: 13.5px; font-weight: 600; }
+.ocsh-dlg .ocd-text:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.ocsh-dlg .ocd-text.oc-unlist { color: #8a6a4a; }
+.ocsh-dlg .ocd-text.oc-unlist:hover { color: #a8402f; }
+.ocd-onboard { padding: 6px 4px; color: #3f6b4c; font-size: 13.5px; font-weight: 700; }
+
+/* 收支簿、回來的結算 */
+.ocd-seg { display: flex; gap: 5px; margin: 4px 0 8px; border-bottom: 1px solid #c39b6e; }
+.ocd-book .ocd-seg button { flex: 1; min-height: 42px; background: none; border: 0; border-bottom: 3px solid transparent; color: #795632; font-size: 15px; }
+.ocd-book .ocd-seg .on { font-weight: 700; color: #853f19; border-color: #ab5628; }
+.ocsh-dlgbody > .ocsh-fine:has(+ .ocd-dish) { margin-bottom: 9px; }
+.ocd-in { color: #3f6b4c; }
+.ocd-sum { border-bottom: 0; font-weight: 700; }
+.ocd-none { margin: 0; padding: 26px 0; text-align: center; color: #7c5c46; }
+.ocd-left { margin: 6px 0 0; padding: 11px; border-radius: 6px; background: #f5e4c6; text-align: center; font-size: 15px; }
+.ocd-left b { font-size: 18px; color: #764724; }
+.ocd-since { font-size: 16px; color: #5d3c22; }
+
+@container (max-width: 345px) {
+  .ocd-chalk .ocd-pic { width: 60px; height: 60px; }
+  .ocd-chalk strong { font-size: 18px; }
+  .ocd-pic { width: 46px; height: 46px; }
+  .ocd .ocd-dish { gap: 9px; }
+  .ocd-note { padding-inline: 11px; font-size: 14px; }
+}

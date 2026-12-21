@@ -290,7 +290,7 @@
         U.bindPerson(ov, slot, (gone) => { close(); if (gone) return ctx.rerender(); ctx.rerender(); _personDlg(body, ctx, slot); });
     }
 
-    const OS_CAFE_SHIFT = { render, _cellOf: cellOf, _explain: explain, _weekPay: weekPay, focus: (d) => { _focus = d; } };
+    const OS_CAFE_SHIFT = { render, dlg: _dlg, _cellOf: cellOf, _explain: explain, _weekPay: weekPay, focus: (d) => { _focus = d; } };
     win.OS_CAFE_SHIFT = OS_CAFE_SHIFT;
     if (win !== window) { try { window.OS_CAFE_SHIFT = OS_CAFE_SHIFT; } catch (e) {} }
 })();

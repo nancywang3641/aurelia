@@ -1940,7 +1940,7 @@
             const cost = free ? 0 : Math.max(0, _costOf(sum) - plan.save);
             const fd = await B.fundLoad();
             if (fd.coins < cost) return { ok: false, why: '錢不夠（這一盤料要 ' + cost + '，帳戶剩 ' + fd.coins + '）' };
-            fd.coins -= cost;
+            fd.coins -= cost; fd._why = 'kitchen';
             if (Object.keys(plan.use).length) { _panTake(pan, plan.use); await B.set(K_PAN, pan); }
             kit.tried[key] = v.tier;
             const ks = Object.keys(kit.tried);
@@ -1980,7 +1980,7 @@
             if (kit.equip[id]) return { ok: false, why: '已經有' + E.name + '了' };
             const fd = await B.fundLoad();
             if (fd.coins < E.price) return { ok: false, why: '錢不夠（' + E.name + '要 ' + E.price + '，帳戶剩 ' + fd.coins + '）' };
-            fd.coins -= E.price;
+            fd.coins -= E.price; fd._why = 'gear';
             kit.equip[id] = Date.now();
             await B.set('fund', fd);
             await B.set(K_KIT, kit);
@@ -2327,6 +2327,7 @@
                 const sr = await _shelve(sum, v, r.key, name, ai ? ai.review : '', photo, rp);
                 const box = btn.closest('.ock-name');
                 if (!sr.ok) { btn.disabled = false; box.insertAdjacentHTML('afterend', '<div class="ock-why">' + _esc(sr.why) + '</div>'); return; }
+                const B = _B(); B && B.refresh && B.refresh();   // 存照片和縮時要一下子：還沒存完就先翻回菜單的，存好補畫一次
                 if (free) { free = false; lastKey = ''; kit = await _kit(); }   // 第一道上架了：之後試做照價
                 box.outerHTML = '<div class="ock-note"><i class="fa-solid fa-utensils"></i>「' + _esc(name || _autoName(sum)) + '」上架了！回書咖「菜單」頁備料。</div>';
             });

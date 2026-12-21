@@ -197,7 +197,7 @@
     const TASK_RE = /^(cafe|raw)/i;
     const FETCH_RE = /(^https?:\/\/([a-z0-9-]+\.)*fal\.(run|ai|media)\/)|\/v1\/(cafe-|board)/i;
     const STOP = '只看電腦的進度時不動這個';
-    const CAFE_NAV = '.oc-tab, .oc-sub, .oc-close, .oc-more, .oc-pick-tab, .oc-pick-close, .och-back, .ocs-ptab, .ock-back, .ocw-bar-x, .pcs-ro-local';
+    const CAFE_NAV = '.oc-tab, .oc-sub, .oc-close, .oc-more, .oc-pick-tab, .oc-pick-close, .och-back, .ocs-ptab, .ock-back, .ocw-bar-x, .ocd-nav, .ocsh-close, [data-shday], [data-shweek], [data-shpay], .pcs-ro-local';
     const CAFE_ACT = 'button, input, select, textarea, label, [role="button"], [contenteditable="true"]';
     const RAW_ACT = ['[data-act="go"]', '[data-act="skip"]', '[data-act="undo"]', '[data-act="weekdays"]', '[data-act="all"]', '[data-act="proj"]', '[data-act="proj-ok"]',
         '[data-act="reset-yes"]', '[data-act="show-start"]', '[data-act="show-finish"]', '[data-act="scout"]', '[data-act="shoot"]', '[data-act="out"]', '[data-act="later-play"]',

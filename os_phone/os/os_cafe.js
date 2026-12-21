@@ -113,6 +113,7 @@
         return (v === undefined || v === null) ? dflt : v;
     }
     async function _set(k, v) {
+        if (k === K_FUND) _bookClose(v);
         try { const db = _db(); if (!db?.saveAppData) return; await db.saveAppData(APP_ID, k, v); } catch (e) { console.warn('[Cafe] 存檔失敗', k, e); }
     }
     // 🔒 動到錢、庫存、研發的寫入一律排隊：結算在背景跑時她按「做一批」，兩邊都讀到舊的再寫回會互相蓋掉
@@ -145,7 +146,7 @@
     }
     async function _weekLoad() {
         try { _week = await _get(K_WEEK, null); } catch (e) {}
-        try { const sh = await _get(K_SHOP, null); _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, (sh && sh.gear) || {}); _event = (sh && sh.event) || null; } catch (e) {}
+        try { const sh = await _get(K_SHOP, null); _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, (sh && sh.gear) || {}); _event = (sh && sh.event) || null; _featId = (sh && sh.feature) || ''; } catch (e) {}
         return _week;
     }
     // 🛠 設備（12-02：書咖的錢要有地方花）：各兩級，買了就一直在。冰箱＝料多放一天；咖啡機＝補貨、出餐快；裝潢＝店裡比較不容易髒
@@ -154,7 +155,7 @@
         machine: { name: '咖啡機', icon: 'fa-mug-hot', price: [800, 2000], lv: ['補貨、出餐快四分之一', '補貨、出餐快一半'] },
         decor: { name: '裝潢', icon: 'fa-couch', price: [800, 2000], lv: ['店裡變髒慢兩成', '店裡變髒慢四成'] },
     };
-    let _gear = { fridge: 0, machine: 0, decor: 0 }, _event = null;
+    let _gear = { fridge: 0, machine: 0, decor: 0 }, _event = null, _featId = '';   // _featId＝櫃檯小黑板上的今日招牌
     function _shelf() { return CAFE_CFG.fund.shelfDays + (_gear.fridge || 0); }
     // 📅 這週的店內活動（三選一，一週選一次、花錢買這週的效果）：週一換週
     const EVENTS = {
@@ -165,11 +166,32 @@
     function _wk(day) { return Math.floor((day + 3) / 7); }   // 週一起算的第幾週（1970-01-01 是週四）
     function _eventOn(day) { return _event && _event.wk === _wk(day) && EVENTS[_event.id] ? _event.id : null; }
     const CLEAN_SUB = { price: 250, days: 7, dirt: 40 };   // 🧽 清潔合約：一週 250，每天打烊來掃（髒度 −40、冰箱過期的倒掉）
+    // 📒 帳本：帳戶進出照類別、照天記在帳戶那一格的 book（留 14 天；tot＝記帳以來每一類的總數，算「離開這幾天」用）。
+    //   改錢的地方照舊只改 fd.coins，存檔那一刻看差多少補一筆：先寫 fd._why＝這筆叫什麼，沒寫的歸「其他」；一次好幾類的（結算）自己先 _entry。
+    //   所以帳本的合計一定等於帳戶真的變了多少。
+    const BOOK_DAYS = 14;
+    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
+    function _bookOf(fd, day) { return fd.book && Number.isFinite(fd.book.base) ? fd.book : (fd.book = { base: Number(fd.coins) || 0, from: day, days: {}, tot: {} }); }
+    function _entry(fd, why, n, day) {
+        n = Math.round(Number(n) || 0);
+        if (!n) return;
+        const today = _dayNum(Date.now()), bk = _bookOf(fd, today), d = day == null ? today : day, x = bk.days[d] || (bk.days[d] = {});
+        x[why] = (x[why] || 0) + n; bk.tot[why] = (bk.tot[why] || 0) + n; bk.base += n;
+    }
+    function _bookClose(fd) {
+        if (!fd || !fd.book) return;
+        const why = fd._why || 'other', today = _dayNum(Date.now());
+        delete fd._why;
+        _entry(fd, why, fd.coins - fd.book.base);
+        fd.book.base = fd.coins;
+        for (const d of Object.keys(fd.book.days)) if (Number(d) <= today - BOOK_DAYS) delete fd.book.days[d];
+    }
     // 跨日＝體力回滿（讀的時候就算好，不用等結算寫回）
     function _freshFund(f, today) {
         const F = CAFE_CFG.fund;
         const out = Object.assign({ coins: F.start, stamina: F.staminaMax, staminaDay: today }, f || {});
         if (out.staminaDay !== today) { out.stamina = F.staminaMax; out.staminaDay = today; }
+        _bookOf(out, today);   // 改版前的帳戶：從這一刻開始記
         return out;
     }
     // 鎖裡面用：讀最新的帳戶，沒有就建（記下開張那一刻：之前的客人不算，舊存檔第一次打開才不會整串「賣完了」）
@@ -190,7 +212,7 @@
     function withdrawFund(pay) {
         return _locked(async () => {
             const f = await _fundLoad();
-            return pay(f, CAFE_CFG.fund.start, (nf) => ({ appId: APP_ID, key: K_FUND, value: nf }));
+            return pay(f, CAFE_CFG.fund.start, (nf) => { nf._why = 'pt'; _bookClose(nf); return { appId: APP_ID, key: K_FUND, value: nf }; });
         });
     }
     async function _fundOrNull() { try { return await getFund(); } catch (e) { return null; } }   // 畫面用：讀不到就顯示「—」
@@ -228,7 +250,7 @@
         if (!Array.isArray(p.got)) p.got = [];
         return p;
     }
-    async function _setStrict(k, v) { const db = _db(); if (!db?.saveAppData) throw new Error('資料庫還沒載入'); await db.saveAppData(APP_ID, k, v); }   // 寫不進去要知道（_set 會吞掉錯）
+    async function _setStrict(k, v) { if (k === K_FUND) _bookClose(v); const db = _db(); if (!db?.saveAppData) throw new Error('資料庫還沒載入'); await db.saveAppData(APP_ID, k, v); }   // 寫不進去要知道（_set 會吞掉錯）
     function cafeDev() {
         return _locked(async () => { const p = await _panLoad(); if (!p.dev) { p.dev = 'cd_' + _mkId(); await _setStrict(K_PANTRY, p); } return p.dev; });
     }
@@ -381,13 +403,13 @@
                             const pl = _batchPlan(m, n, pan.items);
                             if (!pl.ok) { nb.seen[o.id] = 'refund:' + pl.why; continue; }
                             if (fd.coins < pl.cost) { nb.seen[o.id] = 'refund:書咖帳戶不夠現做' + m.name; continue; }
-                            fd.coins -= pl.cost;
+                            fd.coins -= pl.cost; _entry(fd, 'stock', -pl.cost);
                             if (Object.keys(pl.use).length) { _panTake(pan, pl.use); panDirty = true; }
                         }
                         // 記進店員看的帳：住戶點的也算這杯有人要，隔天店員照著多備
                         const td = tally[day] || (tally[day] = {});
                         (td[m.id] || (td[m.id] = [0, 0]))[0] += n;
-                        fd.coins += total;
+                        fd.coins += total; _entry(fd, 'sale', total);
                         shop.revenue = (shop.revenue || 0) + total;
                         shop.cups = (shop.cups || 0) + n;
                         m.sold = (m.sold || 0) + n;
@@ -442,7 +464,7 @@
             const r = await _relay('POST', '/v1/cafe-offer', { id: o.id, act: 'accept' });
             if (!r || !r.ok) return { ok: false, why: (r && r.why) || '伺服器沒收成' };
             const paid = (r.offer && r.offer.paid) || cost, f = _offerFood(o);
-            fd.coins -= paid;
+            fd.coins -= paid; fd._why = 'farm';
             const pan = await _panLoad();
             const it = pan.items[f.id] || (pan.items[f.id] = { n: 0, g: 0 });
             it.n += o.n; if (f.good) it.g = (it.g || 0) + o.n;
@@ -659,7 +681,7 @@
             if (fd.coins < cost) return { ok: false, why: '錢不夠（備 ' + n + ' 份要 ' + cost + ' 元，帳戶剩 ' + fd.coins + ' 元）' };
             const stock = await _getStrict(K_STOCK, {});
             (stock[m.id] || (stock[m.id] = [])).push({ id: _mkId(), qty: n, day: at.day, t: at.t, unit });
-            fd.coins -= cost; fd.stamina -= F.batchStamina;
+            fd.coins -= cost; fd._why = 'stock'; fd.stamina -= F.batchStamina;
             if (pan && Object.keys(plan.use).length) { _panTake(pan, plan.use); await _setStrict(K_PANTRY, pan); }
             await _set(K_STOCK, stock);
             await _set(K_FUND, fd);
@@ -684,7 +706,7 @@
             b.qty -= 1;
             if (b.qty <= 0) { stock[m.id] = stock[m.id].filter(x => x !== b); if (!stock[m.id].length) delete stock[m.id]; }
             const fd = await _fundLoad();
-            fd.coins += m.price;
+            fd.coins += m.price; fd._why = 'gift';
             const shop = await _getStrict(K_SHOP, { popularity: 0, revenue: 0, cups: 0, lastDay: 0 });
             shop.revenue = (shop.revenue || 0) + m.price;
             shop.cups = (shop.cups || 0) + 1;
@@ -856,6 +878,7 @@
             if (craving && (m.tags || []).includes(craving)) w += 1.2;
             if (tr.includes('thrifty')) w *= (m.price <= CAFE_CFG.prices.A ? 1.5 : 0.6);   // 省錢：偏便宜的
             if (recId && m.id === recId) w += 1;   // 店員推薦的那杯
+            if (_featId && m.id === _featId) w += 0.6;   // 櫃檯小黑板的今日招牌：客人先看到、店員先推
             if (_isTrend(m)) w += WEEK_TREND_W;   // 這週流行的口味
             if (_isHot(m)) w += WEEK_HOT_W;       // 這週後院熱門作物做的
             if (_eventOn(day) === 'farm' && _cropMenu(m)) w += 0.8;   // 後院產地週
@@ -1282,6 +1305,8 @@
             if (crewR) crewR.batches.forEach(x => { const u = x.batch.pan || {}; for (const g in u) panUse[g] = (panUse[g] || 0) + u[g]; });
             if (Object.keys(panUse).length) { const pan = await _panLoad(); _panTake(pan, panUse); await _setStrict(K_PANTRY, pan); }
             fundNow.coins += earned - (crewR ? crewR.spent : 0);
+            fresh.forEach(x => { if (x.price) _entry(fundNow, 'sale', x.price, x.day); });   // 📒 客人付的錢記在他來的那天；店員薪水、備料、罰款照那天
+            if (crewR) (crewR.costs || []).forEach(x => _entry(fundNow, x.why, -x.n, x.day));
             if (fundNow.coins < 0) { console.warn('[Cafe] 帳戶算到負的（結算途中她也花了錢），歸零', fundNow.coins); fundNow.coins = 0; }
             // 員工：只疊這次上班的紀錄；辭職、欠薪只在那格還是同一個人時才動（結算途中她可能開除、錄取了別人）
             if (crewR && !staff2Now) staff2Now = { slots: { am: null, pm: null }, applicants: [], diary: [], duty: {}, crewQ: [] };   // 🧠 沒雇過人也要記下哪幾班算過了
@@ -1341,7 +1366,7 @@
             const r = fn(shop, _dayNum(Date.now()));
             if (!r.ok) return r;
             if (fd.coins < r.cost) return { ok: false, why: '帳戶不夠（要 ' + r.cost + '，剩 ' + fd.coins + '）' };
-            fd.coins -= r.cost;
+            fd.coins -= r.cost; fd._why = r.why;
             r.apply(shop);
             await _setStrict(K_FUND, fd); await _setStrict(K_SHOP, shop);
             _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, shop.gear || {}); _event = shop.event || null;
@@ -1354,7 +1379,7 @@
         return _spend(0, (shop) => {
             const lv = (shop.gear && shop.gear[kind]) || 0;
             if (lv >= g.price.length) return { ok: false, why: g.name + '已經是最好的了' };
-            return { ok: true, cost: g.price[lv], text: g.name + (lv ? '升級' : '') + '：' + g.lv[lv], apply: (sh) => { sh.gear = Object.assign({}, sh.gear || {}, { [kind]: lv + 1 }); } };
+            return { ok: true, why: 'gear', cost: g.price[lv], text: g.name + (lv ? '升級' : '') + '：' + g.lv[lv], apply: (sh) => { sh.gear = Object.assign({}, sh.gear || {}, { [kind]: lv + 1 }); } };
         });
     }
     function setEvent(id) {
@@ -1362,13 +1387,13 @@
         if (!e) return Promise.resolve({ ok: false, why: '沒有這個活動' });
         return _spend(0, (shop, day) => {
             if (shop.event && shop.event.wk === _wk(day)) return { ok: false, why: '這週已經辦了' + ((EVENTS[shop.event.id] || {}).name || '活動') + '，下週一再選' };
-            return { ok: true, cost: e.price, text: '這週辦' + e.name + '：' + e.desc, apply: (sh) => { sh.event = { id, wk: _wk(day) }; } };
+            return { ok: true, why: 'event', cost: e.price, text: '這週辦' + e.name + '：' + e.desc, apply: (sh) => { sh.event = { id, wk: _wk(day) }; } };
         });
     }
     function signClean() {
         return _spend(0, (shop, day) => {
             const from = Math.max(shop.cleanUntil || 0, day - 1);
-            return { ok: true, cost: CLEAN_SUB.price, text: '清潔合約簽到 ' + (from + CLEAN_SUB.days) + ' 日', apply: (sh) => { sh.cleanUntil = from + CLEAN_SUB.days; } };
+            return { ok: true, why: 'clean', cost: CLEAN_SUB.price, text: '清潔合約簽到 ' + (from + CLEAN_SUB.days) + ' 日', apply: (sh) => { sh.cleanUntil = from + CLEAN_SUB.days; } };
         });
     }
     // 給員工頁畫「經營」那一塊
@@ -1388,7 +1413,7 @@
             const cost = P.HYG.cleanCost + (h.pest ? P.HYG.pestCost : 0);
             const fd = await _fundLoad();
             if (fd.coins < cost) return { ok: false, why: '帳戶不夠（要 ' + cost + '）' };
-            fd.coins -= cost;
+            fd.coins -= cost; fd._why = 'clean';
             Object.assign(h, { dirt: 0, pest: null, stale: [], cleanStreak: 0, rev: (h.rev || 0) + 1, lastClean: _dayNum(Date.now()) });
             shop.hyg = h;
             await _setStrict(K_FUND, fd); await _setStrict(K_SHOP, shop);
@@ -1451,8 +1476,6 @@
             '.oc-said{display:block;margin-top:6px;padding:7px 10px;background:rgba(169,116,74,.08);border-left:3px solid #c9a06a;border-radius:6px;color:#5a4030;font-size:12px;line-height:1.6;}' +
             '.oc-loading{color:#a3906f;}.oc-item .oc-name{font-weight:700;color:#5a4030;}.oc-item .oc-price{margin-left:auto;white-space:nowrap;color:#a9744a;font-weight:700;}' +
             '.oc-blurb{display:block;color:#8a7358;font-size:11px;margin-top:3px;line-height:1.45;}' +
-            '.oc-menu-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-bottom:8px;padding:9px 10px;border:1px solid rgba(194,164,124,.56);border-radius:12px;background:rgba(255,253,248,.7);box-shadow:0 2px 7px rgba(91,61,34,.06);}' +
-            '.oc-drink-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:rgba(186,134,79,.13);}.oc-drink-icon .oc-sprite{width:40px;height:40px;border-radius:9px;}.oc-menu-main{min-width:0;}.oc-menu-title{display:flex;align-items:center;gap:5px;font-weight:800;color:#573b26;}.oc-menu-side{text-align:right;white-space:nowrap;}.oc-menu-price{display:block;margin-top:5px;color:#9d6638;font-weight:800;font-size:12px;}.oc-menu-sold{display:block;margin-top:2px;color:#a58b70;font-size:9px;}' +
             '.oc-mini-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;}.oc-mini-tag{padding:1px 5px;border-radius:9px;background:#efe3d2;color:#896b4d;font-size:9px;}' +
             '.oc-badge{font-size:9px;padding:2px 6px;border-radius:7px;border:1px solid;white-space:nowrap;background:rgba(255,255,255,.55);}' +
             '.oc-badge.s{color:#a87500;border-color:#caa24a;}.oc-badge.a{color:#4e8155;border-color:#7cae85;}.oc-badge.b{color:#7e7e86;border-color:#b6b6bd;}.oc-badge.c{color:#b65050;border-color:#d99;}' +
@@ -1489,8 +1512,6 @@
             '.oc-sym-grid{display:flex;flex-wrap:wrap;gap:6px;max-height:195px;overflow-y:auto;padding-right:2px;}.oc-sym{width:37px;height:37px;font-size:17px;background:rgba(255,255,255,.6);border:1px solid #d3bf9f;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;}.oc-sym.on{background:rgba(214,158,84,.3);border-color:#a9744a;}' +
             '.oc-free-input{width:100%;box-sizing:border-box;margin-top:10px;background:rgba(255,255,255,.75);border:1px solid #d3bf9f;border-radius:9px;color:#4a3a2a;padding:8px 10px;font-size:11px;}.oc-free-input::placeholder{color:#a3906f;}' +
             /* 💰 經營：今天的數字、庫存與備料、研發倒數、賣完沒點到 */
-            '.oc-today{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 1px 9px;padding:7px 10px;border-radius:9px;background:rgba(186,134,79,.1);color:#7a5a3c;font-size:11px;}.oc-today b{color:#5e4028;font-size:12px;}' +
-            '.oc-menu-ops{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:7px;border-top:1px dashed rgba(160,120,80,.25);}' +
             '.oc-stock{color:#7a5a3c;font-size:11px;}.oc-stock b{color:#4f3520;font-size:13px;}.oc-stock.zero b{color:#b65050;}.oc-stock-next{color:#a18465;}.oc-stock-next b{color:#7a5a3c;}' +
             '.oc-make{margin-left:auto;background:rgba(122,79,45,.08);border:1px solid #c9a476;color:#6d4425;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:11px;font-weight:700;}.oc-make.on{background:#7a4f2d;border-color:#6d4425;color:#fff8ed;}' +
             '.oc-mini-tag.oc-home-tag{color:#3f7448;background:#e6f3e0;}.oc-home-line{display:block;margin-top:6px;font-size:11px;color:#3f7448;line-height:1.5;}' +
@@ -1525,15 +1546,6 @@
             '.oc-tab i{display:inline-block;margin:0 4px 0 0;font-size:11px;}.oc-tab:hover{background:rgba(255,250,242,.8);}' +
             '.oc-tab.on{background:#fcf6eb;border-color:#cbb18d;color:#463222;box-shadow:none;}.oc-tab.has-dot:after{background:#c94e3a;box-shadow:none;}' +
             '.oc-body{background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(139,101,61,.045) 24px),linear-gradient(180deg,#fcf6eb 0%,#f5ead8 100%);}' +
-            /* 吧台小黑板 */
-            '.oc-board{margin:0 1px 10px;padding:8px 11px;border-radius:11px;background:#27332c;border:2px solid #8c6642;box-shadow:inset 0 2px 8px rgba(0,0,0,.35);color:#edf2e8;font-size:11.5px;line-height:1.55;}' +
-            '.oc-board-line{padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.15);}.oc-board-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:5px;background:rgba(244,198,104,.2);color:#f7d27e;font-size:10.5px;}' +
-            '.oc-board .oc-today{margin:0;padding:0;background:none;color:rgba(237,242,232,.82);justify-content:space-between;}.oc-board .oc-today b{color:#fff;}.oc-board .oc-today .warn,.oc-board .oc-today .warn b{color:#f7c36a;}' +
-            /* 招牌章、⋯ */
-            '.oc-menu-card.is-sig{border:1.5px solid #cfa355;background:linear-gradient(135deg,#fffdf7 0%,#fdf5e4 100%);}' +
-            '.oc-sig{flex:none;margin-left:3px;padding:1px 7px;border-radius:99px;background:#9f3e2d;color:#fff;font-size:10px;font-style:normal;font-weight:700;letter-spacing:.08em;}.oc-sig:before{content:"✦ ";}' +
-            '.oc-more{width:30px;min-height:28px;background:none;border:1px solid #dcc7a6;color:#9a7a5a;border-radius:8px;cursor:pointer;font-size:12px;}.oc-more:hover{background:rgba(122,79,45,.06);}.oc-more.on{background:#7a4f2d;border-color:#6d4425;color:#fff8ed;}' +
-            '.oc-more-box{padding:8px 9px;border-radius:9px;background:#f4eadb;}.oc-more-box .oc-unlist{margin-left:0;flex:none;}' +
             /* 人手頁：三段滑塊 */
             '.oc-subseg{position:relative;flex:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0 1px 10px;padding:3px;background:#eadbc3;border:1px solid #d5be9e;border-radius:11px;}' +
             '.oc-subpill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:8px;background:#6f4526;box-shadow:0 2px 7px rgba(70,42,18,.22);transition:transform .26s cubic-bezier(.34,1.3,.64,1);pointer-events:none;}' +
@@ -1561,7 +1573,8 @@
             /* 立繪模式的窗格裡（lobby.css 把它鋪滿窗格）：不畫外殼 */
             '.lb-pv-body > .oc-win.oc-book{padding:0 !important;border:0 !important;overflow:hidden !important;background:linear-gradient(rgba(250,244,234,.975),rgba(247,237,222,.975)) !important;}' +
             '.lb-pv-body > .oc-win.oc-book:before,.lb-pv-body > .oc-win.oc-book:after{display:none;}.lb-pv-body > .oc-win .oc-deco,.lb-pv-body > .oc-win .oc-pen{display:none !important;}.lb-pv-body > .oc-win .oc-paper{border:0;border-radius:0;box-shadow:none;}' +
-            '@media (max-width:760px){.oc-win{right:10px;left:10px;width:auto;max-width:none;height:auto;max-height:76%;min-height:min(500px,72%);}.oc-brand-copy{display:none}.oc-stat-pill{padding:4px 5px}.oc-tab{font-size:12px;min-height:44px;padding:5px 2px}.oc-tab i{font-size:13px;margin-bottom:2px}.oc-mini-tag{font-size:11px;padding:2px 7px}.void-dock-open #iris-avatar{opacity:.22;filter:brightness(.55) blur(1px);transition:opacity .25s;}}';
+            '@media (max-width:760px){.oc-win{right:10px;left:10px;width:auto;max-width:none;height:auto;max-height:76%;min-height:min(500px,72%);}.oc-brand-copy{display:none}.oc-stat-pill{padding:4px 5px}.oc-tab{font-size:12px;min-height:44px;padding:5px 2px}.oc-tab i{font-size:13px;margin-bottom:2px}.oc-mini-tag{font-size:11px;padding:2px 7px}.void-dock-open #iris-avatar{opacity:.22;filter:brightness(.55) blur(1px);transition:opacity .25s;}}' +
+            '@media (max-width:355px){.oc-stat-lb{display:none;}}';
         doc.head.appendChild(st);
         try {
             const probe = new win.Image();
@@ -1654,6 +1667,7 @@
     }
     function closeWorkshop() {
         if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
+        if (_winEl && _winEl.__ocdSeen) _bookSeen().catch(() => {});   // 📒 記下離開時的帳：下次隔天回來從這一刻算起（開窗那次的結算還沒看過就關掉＝不記，下次照樣看得到）
         try { (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.leave?.(); } catch (e) {}   // 下次打開回員工頁列表，不卡在面試裡
         _closeBuyPick();
         try { (win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE)?.detach?.(); } catch (e) {}
@@ -1676,9 +1690,9 @@
               '<div class="oc-brand"><span class="oc-brand-icon"><i class="fa-solid fa-mug-hot"></i></span>' +
                 '<span class="oc-brand-copy"><b>書咖櫃檯</b></span></div>' +
               '<div class="oc-head-stats">' +
-                '<span class="oc-stat-pill"><i class="fa-solid fa-coins"></i> 帳戶 <b data-cafe-stat="coins">—</b> 元</span>' +
-                '<span class="oc-stat-pill"><i class="fa-solid fa-bolt"></i> 體力 <b data-cafe-stat="sta">—</b></span>' +
-                '<span class="oc-stat-pill"><i class="fa-solid fa-heart"></i> 人氣 <b data-cafe-stat="pop">0</b></span>' +
+                '<span class="oc-stat-pill"><i class="fa-solid fa-coins"></i> <span class="oc-stat-lb">帳戶 </span><b data-cafe-stat="coins">—</b> 元</span>' +
+                '<span class="oc-stat-pill"><i class="fa-solid fa-bolt"></i> <span class="oc-stat-lb">體力 </span><b data-cafe-stat="sta">—</b></span>' +
+                '<span class="oc-stat-pill"><i class="fa-solid fa-heart"></i> <span class="oc-stat-lb">人氣 </span><b data-cafe-stat="pop">0</b></span>' +
               '</div>' +
               '<button class="oc-close" title="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
             // 五個書籤耳：以前的「值班」（店員那支 os_cafe_staff.js）和「員工」（雇人那支 os_cafe_hire.js）併成「人手」，頁裡再分排班／徵人／店況
@@ -1687,7 +1701,7 @@
               '<button class="oc-tab" data-tab="kitchen"><i class="fa-solid fa-kitchen-set"></i>研發</button>' +   // 研發＝後廚門口（os_cafe_kitchen.js，按「進後廚」開全螢幕窗口）
               '<button class="oc-tab" data-tab="crew"><i class="fa-solid fa-id-card"></i>人手</button>' +
               '<button class="oc-tab" data-tab="log"><i class="fa-solid fa-users"></i>訪客</button>' +
-              '<button class="oc-tab" data-tab="books"><i class="fa-solid fa-book-open"></i>書單</button>' +
+              '<button class="oc-tab" data-tab="books"><i class="fa-solid fa-book-open"></i>書櫃</button>' +
             '</div>' +
             '<div class="oc-body"></div>' +
             '</div>';
@@ -1734,82 +1748,25 @@
             if (tab !== 'kitchen' && !_busy()) _renderTab(tab, _winEl.querySelector('.oc-body'));   // 調配、創想、挑份數、面試正在操作，別重畫
         }).catch(() => {}).then(() => {   // 剛解鎖徵人（第二章）：算完帳再看一次，第一次自動翻到「人手・徵人」（os_cafe_hire.js 的 onOpen）
             if (_winEl === box) return (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.onOpen?.();
-        }).catch(() => {});
+        }).catch(() => {}).then(() => { if (_winEl === box) return _desk()?.back?.(box); }).catch(e => console.warn('[Cafe] 離店結算小窗沒出來', e));   // 隔天以後回來：小機的交班和這幾天的帳
         _tickTimer = setInterval(_tickOnce, 60000);
     }
 
+    const _desk = () => win.OS_CAFE_DESK || window.OS_CAFE_DESK;   // 櫃檯各頁的新版面（os_cafe_desk.js）
+    // 換今日招牌
+    function setFeature(id) {
+        return _locked(async () => { const shop = await _getStrict(K_SHOP, { popularity: 0, revenue: 0, cups: 0, lastDay: 0 }); shop.feature = id; await _setStrict(K_SHOP, shop); _featId = id; return { ok: true }; });
+    }
+    // 記下「這次看到帳戶是多少」：下次隔天回來算這幾天的進出
+    function _bookSeen() {
+        return _locked(async () => { const fd = await _fundLoad(); fd.book.seen = { day: _dayNum(Date.now()), ts: Date.now(), coins: fd.coins, tot: Object.assign({}, fd.book.tot) }; await _set(K_FUND, fd); });
+    }
     const doc_ = (el) => el.ownerDocument || win.document;
     async function _renderTab(tab, body, opts) {
-        if (tab === 'menu') {
-            const [menu, shop, fund, stock, logs] = await Promise.all([getMenu(), getShop(), _fundOrNull(), _get(K_STOCK, {}), _get(K_LOG, []), _weekLoad()]);
-            const wt = (_week && _week.trend) || [];
-            // 🖍 吧台小黑板：上面這週流行什麼（MUSE 每週改版信），下面今天的數字
-            const wk = _week && (wt.length || _week.cost || _week.hot) ? '<div class="oc-board-line"><b class="oc-board-tag">這週</b>' + [
-                wt.length ? '流行' + _esc(wt.join('、')) + '口味（多人點、賣貴兩成）' : '',
-                _week.hot ? '後院熱門：' + _esc(_week.hotName || _week.hot) + '（用它做的好賣、賣貴三成）' : '',
-                _week.cost ? '原料' + (_week.cost > 0 ? '漲 ' : '跌 ') + Math.abs(_week.cost) + '%' : ''
-            ].filter(Boolean).join('・') + '</div>' : '';
-            const nowTs = Date.now(), today = _dayNum(nowTs), nowMin = _minOf(nowTs);
-            const tl = logs.filter(l => l && l.day === today && !l.ev);
-            const waste = fund && fund.lastWaste && fund.lastWaste.day === today ? fund.lastWaste : null;
-            body.innerHTML = '<div class="oc-section-head"><span class="oc-section-title"><i class="fa-solid fa-mug-hot"></i> 今日菜單</span><span class="oc-section-note">' + menu.length + ' 款・累計 ' + (shop.revenue || 0) + ' PT</span></div>' +
-                '<div class="oc-board">' + wk + '<div class="oc-today"><span>今天賣出 <b>' + tl.filter(l => l.price).length + '</b> 杯</span>' +
-                '<span class="' + (tl.some(l => l.want) ? 'warn' : '') + '">想點的沒料了 <b>' + tl.filter(l => l.want).length + '</b> 位</span>' +
-                '<span>今早倒掉的料 <b>' + (waste ? waste.qty : 0) + '</b> 份' + (waste && waste.cost ? '（白花 ' + waste.cost + '）' : '') + '</span></div></div>' + (menu.length
-                ? menu.map(m => {
-                    const iconId = (m.ings || []).find(id => SPRITE_POS[id]) || (m.free ? 'receipt' : 'coffee');
-                    const left = _stockNow(stock, m.id, today, nowMin), next = _stockNext(stock, m.id, today, nowMin);
-                    const K = m.dish && (win.OS_CAFE_KITCHEN || window.OS_CAFE_KITCHEN);
-                    return '<div class="oc-menu-card' + (m.tier === 'S' ? ' is-sig' : '') + '" data-id="' + _esc(m.id) + '"><span class="oc-drink-icon">' + (K && K.thumb ? K.thumb(m.dish) : _sprite(iconId)) + '</span>' +
-                    '<span class="oc-menu-main"><span class="oc-menu-title">' + _esc(m.name) + (m.tier === 'S' ? '<i class="oc-sig">招牌</i>' : '') + '</span><span class="oc-blurb">' + _esc(m.blurb || '') + '</span>' +
-                    '<span class="oc-mini-tags">' + (m.garden ? '<i class="oc-mini-tag oc-home-tag"><i class="fa-solid fa-seedling"></i> 自家後院</i>' : '') + (m.tags || []).map(t => '<i class="oc-mini-tag">' + _esc(t) + '</i>').join('') + '</span></span>' +
-                    '<span class="oc-menu-side">' + (m.tier === 'S' ? '' : '<span class="oc-badge ' + (TIER_TEXT[m.tier]?.cls || 'a') + '">' + (TIER_TEXT[m.tier]?.label || '') + '</span>') +
-                    '<span class="oc-menu-price">' + m.price + ' PT</span><span class="oc-menu-sold">售出 ' + (m.sold || 0) + '</span></span>' +
-                    '<span class="oc-menu-ops"><span class="oc-stock' + (left ? '' : ' zero') + '">現在有料 <b>' + left + '</b> 份</span>' +
-                    (next ? '<span class="oc-stock oc-stock-next">等開店 <b>' + next + '</b> 份</span>' : '') +
-                    '<button class="oc-make" data-id="' + _esc(m.id) + '"><i class="fa-solid fa-basket-shopping"></i> 備料</button>' +
-                    '<button class="oc-order" data-id="' + _esc(m.id) + '"' + (left ? '' : ' disabled') + '><i class="fa-solid fa-gift"></i> 點一份</button>' +
-                    '<button class="oc-more" data-id="' + _esc(m.id) + '" title="更多" aria-label="更多"><i class="fa-solid fa-ellipsis"></i></button></span></div>';   // 下架收在 ⋯ 裡
-                }).join('')
-                : '<div class="oc-empty"><i class="fa-solid fa-mug-hot"></i>菜單還是空的。<br>先到「研發」進後廚做一道，再上架吧。</div>');
-            // 🗑 下架：先問，有備好的料要講會當員工餐
-            const unlistBtn = (btn) => btn.addEventListener('click', async () => {
-                const m = menu.find(x => x.id === btn.dataset.id);
-                if (!m) return;
-                const A = win.AUI || window.AUI;
-                const have = _stockNow(stock, m.id, today, nowMin) + _stockNext(stock, m.id, today, nowMin);
-                const yes = A && A.confirm ? await A.confirm('「' + m.name + '」下架後，客人就點不到了。' + (have ? '已經備好的 ' + have + ' 份當員工餐，不退錢。' : '') + '之後想再賣，回後廚做一次再上架。', { title: '下架「' + m.name + '」', okText: '下架' }) : false;
-                if (!yes) return;
-                btn.disabled = true;
-                const r = await _unlist(m.id);
-                if (!r.ok) { btn.disabled = false; if (A && A.toast) A.toast('下架沒成功，等一下再試', { type: 'warn' }); return; }
-                if (A && A.toast) A.toast('「' + m.name + '」下架了', { type: 'success' });
-                _renderTab('menu', body);
-            });
-            // 🧺 備料：點了展開 1～8 份，選好看花多少，按「備」才扣；🎁 點一份：展開挑送給誰（同一個位置，一次只開一個）
-            const toggle = (btn, kind, open) => {
-                const card = btn.closest('.oc-menu-card');
-                const was = card.querySelector('.oc-batch[data-kind="' + kind + '"]');
-                body.querySelectorAll('.oc-batch').forEach(x => x.remove());
-                body.querySelectorAll('.oc-make.on, .oc-order.on, .oc-more.on').forEach(x => x.classList.remove('on'));
-                if (was) return;   // 再按一次＝收起來
-                const m = menu.find(x => x.id === btn.dataset.id);
-                if (!m) return;
-                btn.classList.add('on');
-                open(card, m);
-            };
-            body.querySelectorAll('.oc-make').forEach(btn => btn.addEventListener('click', () => toggle(btn, 'make', _openBatch)));
-            body.querySelectorAll('.oc-order').forEach(btn => btn.addEventListener('click', () => toggle(btn, 'order', _openOrder)));
-            // ⋯：跟備料、點一份同一個位置展開，裡面放下架
-            body.querySelectorAll('.oc-more').forEach(btn => btn.addEventListener('click', () => toggle(btn, 'more', (card, m) => {
-                const box = doc_(body).createElement('div');
-                box.className = 'oc-batch oc-more-box';
-                box.dataset.kind = 'more';
-                box.innerHTML = '<div class="oc-batch-row"><span class="oc-batch-cost">不想再賣這一道：下架後客人點不到，備好的料當員工餐。</span>' +
-                    '<button class="oc-unlist" data-id="' + _esc(m.id) + '"><i class="fa-solid fa-box-archive"></i> 下架</button></div>';
-                card.appendChild(box);
-                unlistBtn(box.querySelector('.oc-unlist'));
-            })));
+        if (tab === 'menu') {   // 🧾 菜單：交班紙條、今日招牌、櫃檯供應，點一道開第二層（os_cafe_desk.js）
+            const D = _desk();
+            if (D) await D.menu(body);
+            else body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-mug-hot"></i>菜單還沒準備好，等一下再來看。</div>';
         } else if (tab === 'log') {
             let logs = await _get(K_LOG, []);
             if (logs.some(l => !l.id)) { logs.forEach(l => { if (!l.id) l.id = _mkId(); }); await _set(K_LOG, logs); }   // 舊紀錄補id
@@ -1959,6 +1916,7 @@
                 return;
             }
             _refreshHeaderStats();
+            _winEl?.querySelector('.och-call')?.remove();
             if (_winEl) _renderTab('menu', _winEl.querySelector('.oc-body'));
         });
     }
@@ -2005,6 +1963,7 @@
             const A = win.AUI || window.AUI;
             if (A && A.toast) A.toast(sent ? '點好了：「' + r.item + '」，店員會端去給' + pick.name : '點好了「' + r.item + '」，可是' + pick.name + '剛好不在，先放在櫃檯', { type: 'success' });
             _refreshHeaderStats();
+            _winEl?.querySelector('.och-call')?.remove();
             if (_winEl) _renderTab('menu', _winEl.querySelector('.oc-body'));
         });
     }
@@ -2053,7 +2012,9 @@
         refreshStats: () => _refreshHeaderStats(),
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
         isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid,
+        openBatch: _openBatch, openOrder: _openOrder, sprite: _sprite, spriteOf: (m) => (m.ings || []).find(id => SPRITE_POS[id]) || (m.free ? 'receipt' : 'coffee'),   // 櫃檯新版面（os_cafe_desk.js）用
+        week: async () => { await _weekLoad(); return _week; }, bookLabel: BOOK_LABEL, bookSeen: _bookSeen,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
-    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b, _pure: { statsOf, weekStart: _weekStart }, _statsSync };   // _settle=console 診斷用
+    win.OS_CAFE = window.OS_CAFE = { cleanShop, buyGear, setEvent, signClean, shopPlan, openWorkshop, closeWorkshop, getMenu, getBooks, getShop, addBook, getFund, withdrawFund, fundKeep: () => CAFE_CFG.fund.start, makeBatch, unlist: _unlist, setFeature, playerOrder, revealRd, cafeDev, collectFromFarm, getPantry, neighborSync, renderNeighborOffers, _settle, _b, _pure: { statsOf, weekStart: _weekStart }, _statsSync };   // _settle=console 診斷用
     console.log('[Cafe] 書咖經營系統就緒');
 })();

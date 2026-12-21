@@ -77,7 +77,8 @@
         if (!prepped) {
             if (tab !== 'menu') return { i: 2, sel: tabSel('menu'), face: 3, msg: '哇，你的第一道招牌！<br>試做我請客，接下來點<b>「備料」</b>，才有現貨能賣喔。' };
             const batch = box.querySelector('.oc-batch[data-kind="make"]');
-            if (!batch) return { i: 2, sel: '.oc-menu-card .oc-make', face: 3, msg: '哇，你的第一道招牌！<br>試做我請客，接下來點<b>「備料」</b>，才有現貨能賣喔。' };
+            if (!batch && !box.querySelector('.ocsh-dlg .oc-make')) return { i: 2, sel: '.ocd-dish', face: 3, msg: '它就在這裡！<b>點開它</b>，我帶你備料，才有現貨能賣喔。' };
+            if (!batch) return { i: 2, sel: '.ocsh-dlg .oc-make', face: 3, msg: '售價、一份料多少錢都寫在這。接下來點<b>「備料」</b>。' };
             const on = batch.querySelector('.oc-num.on');
             if (!on) {
                 const cap = batch.querySelectorAll('.oc-num:not([disabled])').length;
@@ -237,7 +238,7 @@
         g.goal = goal;
         if (goal) {
             // 被窗底的瀅瀅擋住、或捲出去了：把要按的那顆捲到看得到的地方
-            const body = g.box.querySelector('.oc-body');
+            const body = goal.closest('.ocsh-dlgbody') || g.box.querySelector('.oc-body');   // 在小窗裡就捲小窗
             if (body && body.contains(goal)) {
                 const r = goal.getBoundingClientRect(), b = body.getBoundingClientRect(), a = g.aside.getBoundingClientRect();
                 const bottom = Math.min(b.bottom, a.top || b.bottom) - 10;
@@ -286,8 +287,9 @@
         if (!G || G.layer.hidden || load().fold) return;
         const t = e.target;
         if (!t.closest || t.closest('.oc-close')) return;
-        const btn = t.closest('button, input, select, textarea, a, [data-ocs], .oc-item, .oc-menu-card');
-        if (!btn || !(btn.closest('.oc-tabs') || btn.closest('.oc-body'))) return;
+        if (t.closest('.ocsh-close')) return;   // 小窗的 ✕ 也永遠可以按：關掉就退回上一步
+        const btn = t.closest('button, input, select, textarea, a, [data-ocs], .oc-item');
+        if (!btn || !(btn.closest('.oc-tabs') || btn.closest('.oc-body') || btn.closest('.ocsh-dlg'))) return;
         const s = G.step || {};
         if (!s.sel) return;   // 這一步沒有要按的（等開賣）：隨她逛
         if (s.allowAll && G.goal && G.goal.contains(btn)) return;
