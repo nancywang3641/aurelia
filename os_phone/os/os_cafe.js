@@ -370,7 +370,7 @@
                     let s2 = null, minderOn = false, pan = null, panDirty = false;
                     try { s2 = await _getStrict(K_STAFF2, null); } catch (e) {}
                     try { const xs = await _get('staff', null); minderOn = !!(xs && xs.on && xs.pick); } catch (e) {}
-                    const crewOn = !!(s2 && s2.slots && (s2.slots.am || s2.slots.pm)) || minderOn;
+                    const crewOn = !!(s2 && s2.slots && (s2.slots.am || s2.slots.pm || s2.slots.fl)) || minderOn;
                     for (const o of fresh) {
                         const m = menu.find(x => x.id === (o.item && o.item.id));
                         const n = Math.max(1, Number(o.n) || 1), total = Math.max(0, Number(o.total) || 0);
@@ -1731,6 +1731,8 @@
             const tab = on ? on.dataset.tab : 'menu';
             _paintCrewDot();
             if (tab !== 'kitchen' && !_busy()) _renderTab(tab, _winEl.querySelector('.oc-body'));   // 調配、創想、挑份數、面試正在操作，別重畫
+        }).catch(() => {}).then(() => {   // 剛解鎖徵人（第二章）：算完帳再看一次，第一次自動翻到「人手・徵人」（os_cafe_hire.js 的 onOpen）
+            if (_winEl === box) return (win.OS_CAFE_HIRE || window.OS_CAFE_HIRE)?.onOpen?.();
         }).catch(() => {});
         _tickTimer = setInterval(_tickOnce, 60000);
     }

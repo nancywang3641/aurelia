@@ -1,0 +1,288 @@
+/* ============================================================
+   書咖「人手」：徵人第二章、面試筆記本（os_phone/os/os_cafe_hire.js，och-）＋週班表（os_phone/os/os_cafe_shift.js，ocsh-）
+   顏色、字級、版面照局外小樣「瀅瀅開店_第二章徵人」「瀅瀅開店_面試筆記」「書咖週班表_方針版」。
+   舊的卡片、狀態條、日記那些樣式還在 os_cafe_hire.js 的 _ensureStyle（och-pic、och-bars、och-boss…）。
+   筆記本、第二章海報那頁鋪滿人手頁剩下的高度：整窗不捲，只有中間那格自己捲，按鈕列釘在底下。
+   ============================================================ */
+
+/* ── 鋪滿：人手頁裡有筆記本或海報時，那一段撐到底 ── */
+.oc-crew-host:has(> .oc-crew-part > .och-nb), .oc-crew-host:has(> .oc-crew-part > .och-hp) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.oc-crew-part:has(> .och-nb), .oc-crew-part:has(> .och-hp) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.oc-body:has(> .oc-crew-host > .oc-crew-part > .och-nb) { overflow: hidden; }
+.oc-crew-part:has(> .och-nb) ~ .oc-crew-staff { display: none; }   /* 從班表打開面試筆記時，下面那塊「店員」先收起來 */
+
+/* 狀態條長度（不寫 style 屬性：十段） */
+.och-bar-fill.och-w0 { width: 0; } .och-bar-fill.och-w1 { width: 10%; } .och-bar-fill.och-w2 { width: 20%; } .och-bar-fill.och-w3 { width: 30%; }
+.och-bar-fill.och-w4 { width: 40%; } .och-bar-fill.och-w5 { width: 50%; } .och-bar-fill.och-w6 { width: 60%; } .och-bar-fill.och-w7 { width: 70%; }
+.och-bar-fill.och-w8 { width: 80%; } .och-bar-fill.och-w9 { width: 90%; } .och-bar-fill.och-w10 { width: 100%; }
+.och-red { color: #a14444; font-weight: 700; }
+
+/* ── 第二章：海報頁 ── */
+.och-hp { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; color: #53331f; font-size: 14px; }
+.och-hp-ying { padding-bottom: 6px; }
+.och-phead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 2px 4px; border-bottom: 1px solid #dcc7a5; }
+.och-phead b { font-size: 16px; color: #6b3d20; letter-spacing: 1px; }
+.och-phead b i { color: #a8743f; margin-right: 3px; }
+.och-phead small { color: #8b6a4c; font-size: 12px; white-space: nowrap; }
+.och-poster { text-align: center; position: relative; margin: 22px 8px 8px; border: 1px solid #d9b87d; background: linear-gradient(145deg, #fff7d9, #fff6e1);
+  box-shadow: 0 4px 6px rgba(103, 64, 12, .14), inset 0 0 0 5px #fff3d6, inset 0 0 0 6px #ddbf8f; padding: 20px 10px 15px; border-radius: 3px; }
+.och-poster::before { content: ""; position: absolute; top: -8px; left: calc(50% - 39px); width: 78px; height: 18px; transform: rotate(-4deg);
+  background: repeating-linear-gradient(45deg, rgba(212, 172, 114, .6) 0 5px, rgba(237, 213, 163, .69) 5px 9px); }
+.och-motto { display: block; color: #996a40; font: bold 10px Georgia, serif; letter-spacing: 3px; }
+.och-motto i { font-size: 8px; }
+.och-poster h3 { font-size: 23px; margin: 5px 0; color: #774324; letter-spacing: 2px; }
+.och-poster h3 i { font-size: 18px; margin-right: 4px; }
+.och-poster p { font-size: 14px; margin: 4px 0 12px; line-height: 1.6; }
+.och-poster p small { color: #8b6a4c; font-size: 12px; }
+.och-people { display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin: 8px 0 0; }
+.och-pic.och-ppl { width: 46px; height: 68px; border-radius: 8px; background-color: transparent; }
+.och-people .och-ppl:nth-child(2) { width: 54px; height: 80px; }
+.och-poster-ops { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.och-poster-ops .och-btn { font-size: 14px; padding: 9px 16px; min-height: 40px; border-radius: 9px; }
+.och-later { background: none; border: 0; font: inherit; font-size: 13px; color: #825737; padding: 6px 10px; cursor: pointer; min-height: 40px; }
+.och-unlock { list-style: none; margin: 10px auto 4px; padding: 0; display: inline-flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; color: #8b6a4c; }
+.och-unlock li { display: flex; align-items: center; gap: 7px; }
+.och-unlock li.on { color: #3c6b44; font-weight: 700; }
+
+/* 窗底的瀅瀅（四表情同一張圖：sound-files cafe_guide_v1，跟第一天導覽同一張） */
+.och-ying { margin-top: auto; display: flex; align-items: flex-end; padding: 0 2px 2px 0; }
+.och-ying-face, .och-ying-mini { flex-shrink: 0; background-image: url("https://raw.githubusercontent.com/nancywang3641/sound-files/d4381114b5f596e3a593cd22a1c1fe070dd39339/cafe_guide_v1/yingying_guide_2x2.webp");
+  background-size: 200% 202%; background-repeat: no-repeat; aspect-ratio: 1 / 1.025; }
+.och-ying-face { width: 34%; max-width: 150px; margin: 0 -2% -8px -2%; filter: drop-shadow(0 0 1.5px #fff5dc) drop-shadow(0 4px 6px rgba(20, 10, 13, .35)); }
+.och-face0 { background-position: 0 0; } .och-face1 { background-position: 100% 0; } .och-face2 { background-position: 0 100%; } .och-face3 { background-position: 100% 100%; }
+.och-ying-bub { position: relative; flex: 1; min-width: 0; background: #fffdf7; border: 1.5px solid #b9935a; border-radius: 16px; padding: 19px 13px 7px; margin-top: 18px; color: #3e3026;
+  box-shadow: 0 4px 12px rgba(24, 11, 12, .22), inset 0 0 0 4px #fbf0d9; }
+.och-ying-bub::before { content: ""; position: absolute; left: -8px; top: 43%; width: 14px; height: 14px; background: #fffdf7; border: solid #b9935a; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); }
+.och-ying-name { position: absolute; top: -14px; left: 11px; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(#47628a, #314663); color: #fff6de;
+  letter-spacing: 2px; border: 1px solid #c8a266; padding: 2px 14px; border-radius: 15px; font-size: 13px; }
+.och-ying-name i { color: #efcc82; }
+.och-ying-bub p { margin: 0; font-size: 14px; line-height: 1.65; min-height: 3em; }
+.och-ying-bub p b { color: #a14b1a; }
+.och-ying-meter { display: block; height: 4px; background: #eaddc7; border-radius: 5px; overflow: hidden; margin: 7px 0 2px; }
+.och-ying-meter > span { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #476789, #7995b1); }
+.och-m1 { width: 16.7%; } .och-m2 { width: 33.3%; } .och-m3 { width: 50%; } .och-m4 { width: 66.7%; } .och-m5 { width: 83.3%; } .och-m6 { width: 100%; }
+.och-ying-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.och-ying-foot small { font-size: 12px; color: #765b46; }
+.och-ying-num { font: bold 12px Georgia, serif; color: #805a36; margin-left: 6px; }
+.och-ying-next { background: none; border: 0; font: inherit; font-size: 13px; font-weight: 700; color: #354d70; cursor: pointer; min-height: 32px; }
+.och-ying-resume { margin: auto 0 2px auto; background: #354d70; color: #fff; border: 0; border-radius: 20px; padding: 7px 15px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; min-height: 40px; box-shadow: 0 3px 10px rgba(40, 25, 15, .3); }
+
+/* ── 面試筆記本 ── */
+.och-nb { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; color: #503720; font-size: 14px; margin: 0 -2px; }
+.och-nbtop { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 6px; border-bottom: 1px solid #dcc7a5; }
+.och-nbtop > b { font-size: 15px; color: #5d3c22; letter-spacing: 1px; }
+.och-nbback, .och-nbside { min-width: 60px; min-height: 34px; display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; font: inherit; font-size: 13px; color: #795432; cursor: pointer; padding: 0 2px; }
+.och-nbside { justify-content: flex-end; }
+span.och-nbback, span.och-nbside { cursor: default; }
+.och-nbpage { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 8px 4px 0; scrollbar-width: thin; scrollbar-color: #c9ab82 transparent; }
+.och-nbpage > * { flex-shrink: 0; }
+.och-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.och-row h2 { margin: 0; font-size: 16px; color: #5d3c22; }
+.och-row h2 i { color: #a8743f; margin-right: 3px; }
+.och-row small { color: #8b6a4c; font-size: 12px; }
+.och-pic.och-wk { width: 50px; height: 62px; flex-shrink: 0; border-radius: 8px; background-color: transparent; }
+.och-letters { display: grid; gap: 10px; }
+.och-letter { position: relative; width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  border: 1px solid #d8b98b; border-radius: 6px 11px 11px 6px; background: linear-gradient(95deg, #efdfc7 0, #fffbef 17px, #fff8e7); padding: 10px 10px 10px 8px; box-shadow: 0 3px 0 rgba(136, 86, 44, .09); }
+.och-letter::before { content: ""; position: absolute; left: -3px; width: 5px; height: 60%; background: #9c4e35; border-radius: 4px; }
+.och-letter:nth-child(3n+2)::before { background: #608280; } .och-letter:nth-child(3n)::before { background: #46608a; }
+.och-letter:hover { background: linear-gradient(95deg, #ead6b8 0, #fff6e2 17px, #fff3dc); }
+.och-lperson { flex: 1; min-width: 0; }
+.och-lperson b, .och-lperson em, .och-lperson small { display: block; }
+.och-lperson b { font-size: 16px; } .och-lperson b i { color: #cb7418; font-size: 13px; }
+.och-lperson em { font-size: 13px; font-style: normal; color: #755031; }
+.och-lperson small { font-size: 12px; color: #6a5440; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.och-lwage { align-self: flex-start; text-align: right; font-size: 13px; color: #90451d; white-space: nowrap; }
+.och-lwage small { display: block; font-size: 11.5px; color: #626f54; }
+.och-adline { font-size: 12px; color: #6d4425; background: rgba(255, 248, 236, .85); border: 1px dashed #c9a476; border-radius: 9px; padding: 7px 10px; }
+.och-tip { display: flex; align-items: center; gap: 8px; border-top: 1px dashed #dbc19d; padding: 10px 0 2px; color: #564028; line-height: 1.5; }
+.och-tip b { color: #435d83; font-size: 13px; } .och-tip p { margin: 3px 0 0; font-size: 13.5px; } .och-tip p b { color: #a14b1a; }
+.och-ying-mini { width: 64px; background-position: 100% 0; }
+.och-acts { flex-shrink: 0; position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: center; gap: 6px; margin-top: auto; padding: 9px 0 10px;
+  background: linear-gradient(#fbf0dc, #f5e7cd); border-top: 1px solid #d9bd95; }
+.och-acts button { border: 1px solid #c39765; border-radius: 8px; padding: 8px 10px; background: #fffaee; font: inherit; font-size: 13.5px; color: #5d3c22; cursor: pointer; min-height: 40px; }
+.och-acts button.primary { flex: 1; background: #754529; color: #fff8e7; border-color: #66391e; font-weight: 700; }
+.och-acts button:disabled { opacity: .5; cursor: default; }
+.och-mast { display: flex; align-items: center; gap: 10px; }
+.och-mast h3 { margin: 0; font-size: 19px; color: #4d321c; }
+.och-mast small { color: #7c5c46; font-size: 12.5px; }
+.och-pin { margin-left: auto; background: none; border: 0; font-size: 19px; color: #b9aa94; cursor: pointer; min-width: 40px; min-height: 40px; }
+.och-pin.on { color: #cb7418; }
+.och-cv { position: relative; background: repeating-linear-gradient(0deg, transparent 0 28px, rgba(186, 161, 118, .14) 28px 29px), #fffaf0; border: 1px solid #d8bc90; padding: 13px 16px 15px; box-shadow: 2px 3px 0 #e1c9a5; margin: 8px 2px 2px; }
+.och-cv::before { content: ""; position: absolute; width: 85px; height: 15px; background: rgba(221, 199, 154, .66); top: -8px; left: 40%; transform: rotate(2deg); }
+.och-cvinfo { padding: 6px 0; border-block: 1px dashed #dabf95; font-size: 13px; margin-block: 7px; color: #6a5440; }
+.och-lettert { font-weight: bold; margin: 10px 0 4px; }
+.och-cv p { font-size: 15px; line-height: 1.85; margin: 0; }
+.och-sign { text-align: right; font-style: italic; font-size: 16px; margin: 10px 4px 0; }
+.och-foot .och-btn { font-size: 13px; padding: 7px 10px; }
+.och-qline { font-size: 13.5px; font-weight: bold; color: #3e5775; text-align: right; }
+.och-talk { display: flex; align-items: flex-start; gap: 10px; }
+.och-talk p { position: relative; flex: 1; margin: 0; background: #fffdf6; border: 1px solid #d6b487; border-radius: 4px 15px 15px; padding: 10px 13px; line-height: 1.65; font-size: 14.5px; }
+.och-talk p.och-think { color: #a58b70; display: flex; align-items: center; gap: 6px; }
+.och-scrap { border-left: 3px solid #cc9c4b; padding: 7px 10px; background: #f5e4b8; font-size: 13px; color: #694720; }
+.och-opts { display: flex; flex-direction: column; }
+.och-ask { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 0; border-bottom: 1px dashed #ddc099; font: inherit; font-size: 13.5px; color: inherit; line-height: 1.4; padding: 9px 2px; cursor: pointer; min-height: 44px; }
+.och-ask b { flex: none; background: #ead9bd; border-radius: 4px; padding: 2px 5px; font-size: 12px; color: #785638; }
+.och-ask span { flex: 1; min-width: 0; } .och-ask i { font-size: 11px; color: #a17848; }
+.och-ask.follow { background: #f6efd9; color: #395477; } .och-ask.follow b { background: #516a87; color: #fff; }
+.och-ask:hover { background: #f9ecd2; } .och-ask:disabled { opacity: .5; cursor: default; }
+.och-askrow { display: flex; gap: 6px; padding-top: 8px; }
+.och-ask-in { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid #d5ba91; background: #fffaf0; padding: 8px 10px; border-radius: 8px; color: #503c26; font: inherit; font-size: 16px; }
+.och-askrow .och-btn { min-width: 44px; min-height: 40px; }
+.och-noterows > div { display: flex; align-items: center; gap: 10px; border-bottom: 1px dashed #d4b488; min-height: 44px; padding-block: 5px; }
+.och-noterows > div > b { flex: none; font-size: 13.5px; width: 32px; }
+.och-evid { text-align: left; padding: 0; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 32px; }
+.och-mark { display: flex; align-items: baseline; gap: 6px; font-size: 13.5px; line-height: 1.5; color: #5d4531; }
+.och-mark i { flex: none; font-size: 9px; color: #fff; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #a77334; align-self: center; }
+.och-mark.good i { background: #557147; } .och-mark.risk i { background: #ac4836; } .och-mark.unknown i { background: #baa68c; } .och-mark.unknown { color: #93775a; }
+.och-memo { display: block; font-size: 13px; font-weight: bold; color: #5d3c22; }
+.och-memo-in { display: block; width: 100%; box-sizing: border-box; border: 1px solid #d5ba91; background: #fffaf0; padding: 9px; border-radius: 8px; color: #503c26; font: inherit; font-size: 16px; font-weight: 400; margin-top: 3px; }
+.och-memo p { margin: 3px 0 0; font-weight: 400; }
+.och-recs { display: grid; gap: 10px; }
+.och-rec, .och-box, .och-detail, .och-minicv { background: #fff8e8; border: 1px solid #dcbd8e; padding: 12px 13px; border-radius: 9px; overflow-wrap: anywhere; font-size: 13.5px; margin: 0; }
+.och-rec p, .och-box p { margin: 8px 0; line-height: 1.7; }
+.och-rec p b { margin-right: 4px; }
+.och-hl { outline: 2px solid #d4993d; }
+.och-box > b { color: #5d3c22; }
+.och-detail { color: #6a5440; }
+.och-cmp { display: grid; border: 1px solid #d8ba92; border-radius: 8px; overflow: hidden; background: #fff9ed; }
+.och-cmp-n1 { grid-template-columns: minmax(0, 1fr); } .och-cmp-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.och-cmp-n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .och-cmp-n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.och-cmp > strong { grid-column: 1 / -1; text-align: center; background: #ecdbbc; font-size: 12px; letter-spacing: 2px; padding: 2px 0; }
+.och-cmp > div { padding: 5px; border-right: 1px dashed #dec7a2; font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; }
+.och-cmp .och-mark { display: block; font-size: 12.5px; } .och-cmp .och-mark i { margin-right: 4px; vertical-align: 1px; width: 14px; height: 14px; display: inline-grid; }
+.och-who { width: 100%; padding: 0; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; text-align: center; }
+.och-who .och-wk { display: block; margin: auto; width: 42px; height: 52px; } .och-who small { display: block; font-size: 11.5px; } .och-who b i { color: #cb7418; font-size: 11px; }
+.och-legend { color: #7c5c46; font-size: 12px; line-height: 1.5; }
+.och-sched { display: flex; gap: 8px; margin-top: 8px; }
+.och-sched button { flex: 1; padding: 7px 3px; background: #fffbef; border: 1px solid #d7b58c; border-radius: 7px; font: inherit; font-size: 14px; color: #5d3c22; cursor: pointer; min-height: 44px; }
+.och-sched button.on { border-color: #95572f; background: #7b4a2c; color: #fff; }
+.och-sched small { display: block; color: inherit; font-size: 11.5px; }
+.och-line { display: flex; justify-content: space-between; gap: 10px; padding: 8px 2px; border-bottom: 1px dashed #d8bd93; }
+.och-line span { color: #7c5c46; }
+.och-minicv { line-height: 1.7; }
+.och-wait { display: flex; align-items: center; justify-content: center; gap: 8px; margin: auto; padding: 30px 6px; color: #9b8267; }
+.och-noteam { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 4px; color: #8a6a4a; font-size: 13px; text-align: center; }
+.och-noteam > i { font-size: 22px; color: #c9ab84; }
+.och-noteam .och-btn { font-size: 13px; padding: 7px 16px; min-height: 36px; }
+
+/* 班表裡點一位：人那頁 */
+.och-person { display: flex; flex-direction: column; gap: 8px; }
+.och-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.och-person-ops { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.och-person-ops .och-btn { font-size: 13px; padding: 7px 12px; min-height: 36px; }
+
+/* ── 週班表 ── */
+.ocsh { color: #53331f; line-height: 1.45; font-size: 14px; container-type: inline-size; }
+.ocsh button { font: inherit; color: inherit; cursor: pointer; }
+.ocsh-head, .ocsh-legend, .ocsh-note, .ocsh-day, .ocsh-row, .ocsh-person { display: flex; align-items: center; }
+.ocsh-head { gap: 7px; justify-content: space-between; margin: 0 0 8px; }
+.ocsh-head strong { font-size: 17px; letter-spacing: .5px; }
+.ocsh-weeknav { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.ocsh-weeknav button { width: 30px; height: 30px; text-align: center; border: 1px solid #d7b88b; background: #fff9eb; border-radius: 7px; color: #74461f; font-size: 13px; }
+.ocsh-weeknav button:disabled { opacity: .34; cursor: default; }
+.ocsh-plan { position: relative; display: flex; align-items: center; text-align: left; gap: 11px; width: 100%; min-height: 64px; padding: 9px 13px; margin: 0 0 11px; border: 0; border-radius: 9px;
+  background: linear-gradient(108deg, #284f43, #396554); box-shadow: 0 2px 0 #193c30, 0 3px 5px rgba(107, 62, 34, .15), inset 0 0 0 1px #244738; color: #fff5da; line-height: 1.3; }
+.ocsh .ocsh-plan { color: #fff5da; }
+.ocsh-plan::before { content: ""; pointer-events: none; position: absolute; inset: 4px; border: 1px dashed rgba(236, 210, 164, .39); border-radius: 6px; }
+.ocsh-plan > i { font-size: 27px; width: 36px; text-align: center; color: #ffdc95; flex-shrink: 0; }
+.ocsh-ruletext { flex: 1; min-width: 0; }
+.ocsh-ruletext strong { font-size: 17px; letter-spacing: 1.3px; font-weight: 800; }
+.ocsh-ruletext small { display: block; font-size: 12.5px; line-height: 1.4; margin-top: 2px; color: #f0ead0; }
+.ocsh-choose { display: flex; align-items: center; justify-content: center; padding: 8px 10px; font-size: 13.5px; font-weight: 700; white-space: nowrap; color: #543213;
+  background: linear-gradient(#ffedbb, #f6cf88); border-radius: 6px; box-shadow: 0 2px 0 #744820, 0 3px 5px rgba(20, 38, 28, .29); }
+.ocsh-plan:hover { background: linear-gradient(105deg, #30594a, #41745f); }
+.ocsh-grid { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)); border-radius: 9px; border: 1px solid #c9ab7d; box-shadow: 0 2px 0 rgba(214, 184, 139, .37); background: #fffcf3; overflow: hidden; }
+.ocsh-side, .ocsh-date, .ocsh-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-size: 12.5px; }
+.ocsh-side { color: #765033; background: #f4e6cd; border-top: 1px solid #dfc6a4; }
+.ocsh-side:first-child { border-top: 0; }
+.ocsh-side b { font-size: 12.5px; display: flex; align-items: center; gap: 3px; }
+.ocsh-side span { font-size: 10.5px; letter-spacing: .3px; }
+.ocsh-side .fa-sun { color: #bf731d; font-size: 10px; } .ocsh-side .fa-moon { color: #626995; font-size: 10px; }
+.ocsh-date { height: 44px; line-height: 1.12; background: #f5ead4; color: #875e3b; border: 0; border-left: 1px solid rgba(219, 189, 146, .18); padding: 0; }
+.ocsh-date b { font: bold 16px Georgia, serif; margin-top: 2px; }
+.ocsh-date.today b { background: #774324; color: #fffbeb; border-radius: 50%; width: 23px; line-height: 23px; }
+.ocsh-date.marked { background: #955226; color: #fff5d7; }
+.ocsh-date.marked.today b { background: #fff1c8; color: #6b3b20; }
+.ocsh-cell { position: relative; height: 58px; gap: 3px; line-height: 1.12; font-weight: 700; background: #fffaf0; border: 0; border-top: 1px solid #dfc6a4; border-left: 1px solid #ead7ba; padding: 2px 1px; min-width: 0; }
+.ocsh-cell b { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocsh-cell.sub { background: #edf2e0; color: #405d32; } .ocsh-cell.bot { background: #e4efef; color: #285d60; } .ocsh-cell.none { background: #f7ece0; color: #a25b45; }
+.ocsh-cell.sub::before, .ocsh-cell.bot::before { content: "代"; position: absolute; right: 1px; top: 2px; color: #fff; background: #547845; font-size: 9.5px; border-radius: 4px; padding: 2px; line-height: 1; }
+.ocsh-cell.bot::before { background: #357577; }
+.ocsh-cell.marked { box-shadow: inset 2px 0 #bc723c, inset -2px 0 #bc723c; background: #fff0d6; }
+.ocsh-cell.marked.end { box-shadow: inset 2px 0 #bc723c, inset -2px 0 #bc723c, inset 0 -2px #bc723c; }
+.ocsh-cell.passed { opacity: .62; }
+.ocsh-cell:hover, .ocsh-date:hover { filter: brightness(.96); }
+.och-pic.ocsh-mini, .ocsh-mini { width: 28px; height: 30px; border-radius: 6px; background-color: transparent; flex-shrink: 0; }
+img.ocsh-bot, span.ocsh-bot { object-fit: cover; border-radius: 50%; display: grid; place-items: center; background: #dceaea; color: #357577; }
+span.ocsh-bot.ocsh-mini { border-radius: 50%; font-size: 14px; }
+.ocsh-none { display: grid; place-items: center; color: #b47a62; font-size: 14px; }
+.ocsh-legend { font-size: 12.5px; justify-content: space-between; margin: 7px 1px; color: #875b36; gap: 4px; flex-wrap: wrap; }
+.ocsh-legend strong { color: #4c7142; } .ocsh-legend strong.warn { color: #a14444; }
+.ocsh-legend button { background: none; border: 0; padding: 4px 0; font-weight: bold; text-decoration: underline; text-underline-offset: 3px; color: #875b36; min-height: 32px; }
+.ocsh-legend button i { font-size: 10px; }
+.ocsh-note { position: relative; gap: 9px; background: repeating-linear-gradient(0deg, rgba(201, 163, 89, .09) 0 1px, transparent 1px 21px), #fbebbf; border: 1px solid #e5cb8d;
+  box-shadow: 0 2px 2px rgba(134, 84, 39, .08); padding: 9px 11px; border-radius: 3px; line-height: 1.5; font-size: 13px; margin: 10px 0 8px; }
+.ocsh-note::after { content: ""; position: absolute; width: 54px; height: 12px; right: 14px; top: -5px; transform: rotate(5deg); background: repeating-linear-gradient(45deg, rgba(170, 105, 41, .31) 0 4px, rgba(217, 154, 86, .33) 4px 8px); }
+.ocsh-note > div { flex: 1; } .ocsh-note b { display: block; font-size: 14px; margin-bottom: 1px; color: #6b3d20; }
+.ocsh-face, .och-pic.ocsh-face { width: 44px; height: 48px; flex: none; border-radius: 8px; background-color: transparent; }
+img.ocsh-face, span.ocsh-bot.ocsh-face { width: 44px; height: 44px; border-radius: 50%; font-size: 20px; }
+.ocsh-day { justify-content: space-between; font-weight: bold; margin: 8px 0 2px; font-size: 15px; }
+.ocsh-day span { font-size: 12px; font-weight: 400; color: #886142; }
+.ocsh-row { width: 100%; padding: 6px 0; gap: 10px; border: 0; border-bottom: 1px dashed #cfb389; background: none; text-align: left; font-size: 14px; line-height: 1.4; min-height: 56px; }
+.ocsh-row > div { flex: 1; min-width: 0; }
+.ocsh-row b { font-size: 15px; } .ocsh-row small { display: block; font-size: 12px; line-height: 1.55; color: #7c5c46; }
+.ocsh-row em { font-size: 12px; color: #426d4d; font-style: normal; font-weight: bold; display: inline-block; margin-left: 6px; }
+.ocsh-row > span { color: #925222; font-size: 13px; white-space: nowrap; } .ocsh-row > span i { font-size: 10px; }
+.ocsh-row:hover { background: rgba(243, 228, 198, .63); }
+@container (max-width: 360px) {
+  .ocsh-grid { grid-template-columns: 40px repeat(7, minmax(0, 1fr)); }
+  .ocsh-cell b { font-size: 11px; } .och-pic.ocsh-mini, .ocsh-mini { width: 24px; height: 26px; }
+  .ocsh-plan { gap: 7px; padding: 9px 10px; } .ocsh-plan > i { font-size: 22px; width: 28px; } .ocsh-ruletext strong { font-size: 15.5px; } .ocsh-ruletext small { font-size: 11.5px; } .ocsh-choose { padding: 8px 7px; font-size: 12.5px; }
+  .ocsh-head strong { font-size: 15px; } .ocsh-weeknav { gap: 4px; font-size: 13px; }
+}
+
+/* 浮在櫃檯窗上的小窗（.och-call 那層：換頁、換段會被收掉，Esc 按 .ocsh-close） */
+.ocsh-wrap { align-items: center; padding: 10px; box-sizing: border-box; }
+.ocsh-dlg { width: min(400px, 100%); max-height: 100%; display: flex; flex-direction: column; box-sizing: border-box; background: #fff6e2; color: #513920; border: 4px solid #704324; border-radius: 14px; box-shadow: 0 14px 40px rgba(39, 18, 7, .47); }
+.ocsh-dlghead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 6px 16px; border-bottom: 1px dashed #d8bd93; }
+.ocsh-dlghead h2 { margin: 0; font-size: 16px; color: #5d3c22; }
+.ocsh-close { background: none; border: 0; font-size: 18px; color: #6d4425; width: 40px; height: 40px; cursor: pointer; }
+.ocsh-dlgbody { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 14px; font-size: 14px; display: flex; flex-direction: column; }
+.ocsh-dlg button { font: inherit; color: inherit; cursor: pointer; }
+.ocsh-person { gap: 11px; margin: 10px 0; }
+.ocsh-person > div { flex: 1; min-width: 0; } .ocsh-person > div b { display: block; } .ocsh-person small { color: #7c5c46; font-size: 12.5px; }
+.ocsh-find { background: #fffaee; border: 1px solid #c39765; border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; min-height: 36px; }
+.ocsh-price { line-height: 1.6; font-size: 13.5px; padding: 10px 11px; background: #f5e4c6; margin: 8px 0; border-radius: 4px; }
+.ocsh-price b { color: #764724; }
+.ocsh-choice { width: 100%; text-align: left; background: none; border: 0; border-top: 1px dashed #ceaf7b; padding: 10px 2px; line-height: 1.5; font-size: 14px; min-height: 44px; }
+.ocsh-choice:last-of-type { border-bottom: 1px dashed #ceaf7b; }
+.ocsh-choice b { display: block; color: #6d401e; font-size: 15.5px; }
+.ocsh-choice small { display: block; color: #7c5c46; font-size: 12.5px; margin-top: 2px; }
+.ocsh-choice i { float: right; color: #866040; font-size: 12px; font-style: normal; }
+.ocsh-choice:hover:not(:disabled) { background: #f9e8c4; }
+.ocsh-choice.current b { color: #497044; }
+.ocsh-choice:disabled { opacity: .6; cursor: default; }
+.ocsh-fine { display: block; color: #7c5c46; font-size: 12px; margin-top: 8px; line-height: 1.5; }
+.ocsh-line { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #d8bd93; }
+.ocsh-line b { white-space: nowrap; }
+.ocsh-act { display: block; width: 100%; padding: 10px; text-align: center; background: #75472a; font-weight: bold; color: #fff2d6; border: 0; border-radius: 9px; margin-top: 12px; min-height: 44px; }
+.ocsh-dlg .ocsh-act { color: #fff2d6; }
+.ocsh-act.ocsh-act2 { background: transparent; color: #664525; margin-top: 4px; }
+.ocsh-dlg .ocsh-act.ocsh-act2 { color: #664525; }
+.ocsh-dlg .och-boss button { min-height: 36px; font-size: 12px; }
+
+@media (max-width: 420px) {
+  .och-nbpage { padding-inline: 2px; gap: 7px; }
+  .och-pic.och-wk { width: 42px; height: 52px; }
+  .och-letter { padding: 8px 6px; gap: 7px; }
+  .och-lperson b { font-size: 15px; } .och-lperson em, .och-lwage { font-size: 12px; }
+  .och-acts button { font-size: 13px; padding: 8px 7px; }
+  .och-poster h3 { font-size: 20px; } .och-poster p { font-size: 13px; }
+  .och-cv { padding: 10px 12px; } .och-cv p { font-size: 14.5px; line-height: 1.75; }
+  .och-cmp > div, .och-cmp .och-mark { font-size: 12px; }
+  .och-ying-bub p { font-size: 13.5px; }
+}
+@media (max-width: 350px) {
+  .och-acts button { font-size: 12px; } .och-pic.och-wk { width: 38px; height: 48px; } .och-lperson small { font-size: 11px; }
+}

@@ -7,7 +7,7 @@
 //                   os_cafe_wish.js generate（書咖這週的願望）→ JSON {"wishes":[…]} → sanitize（who／st／has／tag 要對上 prompt 裡的清單）
 //     cafe_line   → os_cafe.js _nameDrink（品名:／文案:）、_tuneNpc（口味:／常來:／書名:／推薦語:）、_hearNpc（留言:）、_eventScene（台詞:／口味:），都走 _fields；
 //                   os_cafe_kitchen.js _askRegular（書咖熟客試吃）→ JSON {"review","name"}
-//     cafe_hire   → os_cafe_hire.js _writeResumes（<applicant id><resume>）、_interviewCall（<answer>）
+//     cafe_hire   → os_cafe_hire.js _writeResumes（<applicant id><resume>）、_interviewCall（<answer>＋一行筆記 <note topic kind>）
 //     estate      → os_landlord.js tuneTenant（JSON idealTypeKey 要在房型清單裡）、_askLine（JSON {"line"}）；os_room_gen.js translateOrder → parseLayout（<room-layout>）
 //     blueprint   → os_blueprints.js makeCustom → _parseCustom（JSON，items 至少 4 件、pos 照位置詞）
 //     pt          → os_pt.js _valuate → _extractJSON {"base","progress","goal","event"}
@@ -124,7 +124,11 @@
             return ids.map((id, k) => '<applicant id="' + id + '"><resume>（測試回覆）' + at(['我在早餐店做過一年，習慣早起。想來書咖是因為喜歡安靜的地方。',
                 '之前在超商打工，收銀和補貨都會。聽說這裡的客人都很愛看書，我也是。', '我沒做過餐飲，但學得很快。希望能在這裡慢慢學會做咖啡。'], v + k) + '</resume></applicant>').join('\n');
         }
-        return '<answer>（測試回覆）' + at(['這個我做過，先把當天要用的料點一遍再開門。', '老實說我不太確定，可能要有人帶我一次。', '我會先問客人平常喜歡什麼味道，再推薦。'], v + rnd(3)) + '</answer>';
+        // 面試：<answer> 之後帶一行筆記 <note topic kind>（主題照 system 裡「This question is about X.」，沒寫就照輪）
+        const k = v + rnd(3);
+        const topic = g1(s, /This question is about (\S+?)\./) || at(['備料', '出餐', '出勤', '待客', '經歷'], k);
+        return '<answer>（測試回覆）' + at(['這個我做過，先把當天要用的料點一遍再開門。', '老實說我不太確定，可能要有人帶我一次。', '我會先問客人平常喜歡什麼味道，再推薦。'], k) + '</answer>\n' +
+            '<note topic="' + topic + '" kind="' + at(['good', 'ask', 'risk'], k) + '">（測試）' + at(['說得出具體做法', '細節講得含糊', '跟履歷對不上'], k) + '</note>';
     }
 
     // ═══ estate：租客定調、看房／退租留言、房間訂單翻譯 ═══

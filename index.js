@@ -261,7 +261,8 @@ const PHONE_FILES = [
     'os/os_npc_brain.js',     // 🧠 NPC 共用大腦：個性、狀態、記憶、照分數挑事做（11-24；純函式，os_cafe_hire.js 用，之後後院小精靈也用）
     'os/os_npc_life.js',      // 🏠 NPC 在家的生活清單：餓睏髒＋時間＋家具，問「現在他在做什麼」（11-26；純函式，要排在大腦後面；還沒接畫面）
     'os/os_npc_life_lines.js', // 💬 在家生活的內建台詞包（11-27；由 tmp/npc_life_pack/make_lines.py 從台詞稿轉出，要排在 os_npc_life.js 後面）
-    'os/os_cafe_hire.js',     // 🧑‍🍳 書咖員工：徵人、面試、早班／晚班看帳備料（要排在 os_cafe.js 後面；結算時找它）
+    'os/os_cafe_hire.js',     // 🧑‍🍳 書咖員工：徵人（第二章解鎖）、面試筆記、早班／晚班／機動看帳備料（要排在 os_cafe.js 後面；結算時找它）
+    'os/os_cafe_shift.js',    // 🗓 書咖週班表：排班方針、放假上課、誰代班（要排在 os_cafe_hire.js 後面）
     'os/os_sn_board.js',      // 🧑‍💼 SN 32 樓研討白板：值班、規則、收進世界（要排在 os_cafe_staff.js 後面：借它的時間表與描框）
     'os/os_sn_board_ui.js',   // 🧑‍💼 白板的畫面（要排在 os_sn_board.js 後面）
     'os/os_room_svg.js',      // 🏠 SVG 房間產生器（純幾何，無相依；供包租婆/城市共用）
@@ -644,6 +645,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_raw_release.css');    // 素顏企劃・實體 CD
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_pc_sync.css');        // 手機看電腦的進度（只看的窗）
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_guide.css');     // 書咖第一天導覽（瀅瀅聚光）
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_hire.css');      // 書咖人手：徵人第二章、面試筆記、週班表
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 
         const loadFails = [];
