@@ -1744,6 +1744,8 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
         // 🔥 V3.0：把當下時段的常駐排程角色補到最前面（不覆蓋掃描的臨時路人）
         if (win.SCHEDULE_ENGINE && typeof win.SCHEDULE_ENGINE.getCharsAtFacility === 'function') {
             try {
+                // 共同行程存在這段聊天的資料裡，剛換聊天時可能還沒讀進來，先等它（讀過就是立刻回）
+                if (win.OS_JOINT_PLAN) { try { await win.OS_JOINT_PLAN.ready(); } catch (e) {} }
                 const residents = win.SCHEDULE_ENGINE.getCharsAtFacility(STATE.currentZoneId, facKey);
                 if (residents && residents.length > 0) {
                     // 標記 isResident，避免跟臨時路人撞名

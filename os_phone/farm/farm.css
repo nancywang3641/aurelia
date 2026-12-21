@@ -231,6 +231,10 @@
     100% { opacity: 0; transform: translate(-50%, -125%) scale(.7); }
 }
 .aurelia-farm .ranch-animal.is-leaving .ra-bubble {display: none;}
+/* 跟人出門（共同行程）：走到柵門後淡掉，不像跑掉那樣翻圍欄 */
+.aurelia-farm .ranch-animal.is-going {pointer-events: none; animation: ra-going .7s ease-in forwards;}
+@keyframes ra-going { 0% { opacity: 1; } 100% { opacity: 0; } }
+.aurelia-farm .ranch-animal.is-going .ra-bubble {display: none;}
 @keyframes ra-bubble { 0%,100% { transform: translate(-50%, -100%); } 50% { transform: translate(-50%, -115%); } }
 .aurelia-farm .ra-heart {position: absolute; left: 50%; top: 0; color: #e0566a; font-size: 16px; pointer-events: none; animation: ra-heart 1s ease-out forwards;}
 @keyframes ra-heart { from { opacity: 1; transform: translate(-50%, 0) scale(.6); } to { opacity: 0; transform: translate(-50%, -34px) scale(1.2); } }

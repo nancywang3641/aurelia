@@ -78,6 +78,11 @@
 
     var state = ctx.state();
     var G = ctx.guest || null;   // 做客：他的牧場、只能看
+    // 共同行程（os/os_joint_plan.js）：狗跟人出門的那段時間不在牧場。這跟離家出走是兩回事——
+    //   不扣好感、不寫進存檔，時間到（或那筆行程取消）就從柵門走回來。沒載到那支就照舊。
+    var JP = (window.parent && window.parent.OS_JOINT_PLAN) || window.OS_JOINT_PLAN || null;
+    var DOG_ID = JP ? JP.petId(G ? G.slot : 'me', 'dog') : '';
+    function dogOut() { return !!(JP && JP.at(DOG_ID)); }
     function saveState() { if (!G) ctx.save(); }
     var act = ctx.act;
     var toast = ctx.toast;
@@ -229,8 +234,13 @@
         return a;
     }
     state.ranch.animals.forEach(function (an, i) { spawn(an.kind, an.id, i); });
-    // 狗離家出走的那天不在
-    state.ranch.pets.forEach(function (kind, i) { if (kind === 'dog' && state.ranch.dog.away) return; spawn(kind, null, state.ranch.animals.length + i); });
+    // 狗離家出走的那天不在；跟人出門的那段時間也不在
+    if (JP && state.ranch.pets.indexOf('dog') >= 0) {
+        // 離家出走是硬條件：回報給共同行程，牠那段時間約好的事整組取消（地圖上的人也照原本的安排）
+        JP.setFact(DOG_ID, { away: !!state.ranch.dog.away });
+        if (state.ranch.dog.away) JP.sweep();
+    }
+    state.ranch.pets.forEach(function (kind, i) { if (kind === 'dog' && (state.ranch.dog.away || dogOut())) return; spawn(kind, null, state.ranch.animals.length + i); });
 
     // 開心一下：餵完先低頭吃幾口再蹦；摸摸、剛買來的、剛出生的直接蹦。愛心是畫在動物身上的（ra-happy 才冒）
     // 半夜被吵醒吃：低頭吃一下就趴回去睡（被吵醒不會開心）
@@ -247,6 +257,40 @@
         if (eat) { setMove(a, 'eat'); a.timer = setTimeout(hop, 1500); } else hop();
     }
     function petAt(kind) { return herd.find(function (x) { return !x.id && x.kind === kind && !x.gone; }); }
+    // 跟人出門：走到柵門出去（不是跑掉，不翻圍欄）
+    var going = null;   // 正在往柵門走、還沒淡掉的那隻
+    function walkOut(a) {
+        if (!a || a.gone) return;
+        a.gone = true;
+        clearTimeout(a.timer);
+        a.pos.style.zIndex = zOf(a.y);
+        var ms = walkTo(a, 50, 93);
+        var g = going = { a: a, t: setTimeout(function () {
+            a.el.classList.add('is-going');
+            g.t = setTimeout(function () { a.pos.remove(); if (going === g) going = null; }, 700);
+        }, ms) };
+        herd = herd.filter(function (h) { return h !== a; });
+    }
+    // 走到一半行程就取消了：那隻直接收掉，回它走到的地方（不會門口一隻、路上一隻）
+    function stopGoing() {
+        var g = going;
+        if (!g) return null;
+        going = null;
+        clearTimeout(g.t);
+        var r = g.a.el.getBoundingClientRect(), s = stageEl.getBoundingClientRect(), at = null;
+        if (s.width > 0 && s.height > 0 && r.width > 0) at = { x: (r.left + r.width / 2 - s.left) / s.width * 100, y: (r.top + r.height * 0.92 - s.top) / s.height * 100 };
+        g.a.pos.remove();
+        return at;
+    }
+    // 牧場開著的時候行程開始、結束、被取消：狗走出去或走回來。只看共同行程說牠在不在，不改存檔。
+    var dead = false;
+    function syncDog() {
+        if (dead || !JP || state.ranch.pets.indexOf('dog') < 0 || state.ranch.dog.away) return;
+        var a = petAt('dog'), out = dogOut();
+        if (out && a) walkOut(a);
+        else if (!out && !a) spawn('dog', null, 0, stopGoing() || { x: 50, y: 90 });
+    }
+    var offJoint = JP ? JP.onChange(function () { syncDog(); }) : null;
     // 狗的好感：一行講現況（數字跟規則同一份）
     function dogInfo() {
         var d = state.ranch.dog;
@@ -459,12 +503,13 @@
             function () {
                 var d = r.dog;
                 if (d.away) return '狗屋是空的：狗離家出走了，明天清晨會自己回來。今晚沒人守夜。';
+                if (dogOut()) return '狗屋是空的：狗跟著出門了，晚一點就回來。';
                 return '飯碗' + (d.bowl ? '今天裝過了' : '還空著') + '，狗的好感 ' + d.love + '/' + ranch.DOG_LOVE_MAX + '。';
             },
             function () {
                 var d = r.dog;
                 return [{ icon: 'fa-bowl-food', label: '裝滿飯碗', sub: d.bowl ? '今天裝過了' : '體力 ' + ranch.COST.bowl + ' · 好感 +1', cls: 'fav',
-                    disabled: d.away || d.bowl, why: d.away ? '狗不在家，明天清晨才回來。' : '今天裝過了，明天再來。',
+                    disabled: d.away || d.bowl || dogOut(), why: d.away ? '狗不在家，明天清晨才回來。' : dogOut() ? '狗出門了，等牠回來再裝。' : '今天裝過了，明天再來。',
                     run: function () { var o = act({ type: 'bowl' }); if (o.ok) heart(petAt('dog'), true); return o; } }];
             }));
         itemList().forEach(function (it) {
@@ -699,6 +744,7 @@
     if (G) loadRanchElves();
     // 天黑天亮（台灣 20:00、06:00）：大家停下來睡／醒來走動
     var nightTimer = setInterval(function () {
+        syncDog();   // 共同行程是照時間開始和結束的，借這個半分鐘一次的檢查順便看（不另開計時器）
         var n = ctx.night ? ctx.night() : false;
         if (n === night) return;
         night = n;
@@ -712,6 +758,9 @@
         destroy: function () {
             // 動物各自有停一下再走的計時器：全部停掉，不然換場景後還在背景亂跑
             clearInterval(nightTimer);
+            dead = true;
+            if (offJoint) offJoint();
+            if (going) clearTimeout(going.t);
             elfDead = true;
             clearTimeout(elfT);
             herd.forEach(function (a) { clearTimeout(a.timer); a.gone = true; });

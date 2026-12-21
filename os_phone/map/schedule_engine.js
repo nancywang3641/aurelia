@@ -323,8 +323,44 @@ ${facilityText}
         console.log('[Schedule] 🧹 排程快取已清空');
     }
 
+    // 共同行程（os_joint_plan.js）：跟別人或寵物約好一起去哪。第一次用到時登記角色這邊的硬條件——
+    //   劇情已經寫明這個人在別的地方，那筆行程整組不成立（同行的寵物也照原本的安排）。
+    let _jointGuarded = false;
+    function _joint() {
+        const J = win.OS_JOINT_PLAN;
+        if (!J) return null;
+        if (!_jointGuarded) {
+            _jointGuarded = true;
+            J.guard('npc:', (id, time, plan) => {
+                const W = win.WORLD_RUNTIME;
+                if (!W || typeof W.getLiveState !== 'function') return '';
+                const live = W.getLiveState(String(id).slice(4), time);
+                if (!live || !live.location_id) return '';
+                const A = win.AUREALIS_DATA || window.AUREALIS_DATA;
+                const same = (x) => (A && A.legacyScene ? A.legacyScene(x) : x);
+                return same(live.location_id) === same(plan.location_id) ? '' : 'story_elsewhere';
+            });
+        }
+        return J;
+    }
+    function _jointAt(charName, time) {
+        const J = _joint();
+        if (!J) return null;
+        const plan = J.at(J.npcId(charName), time || storyNow());
+        if (!plan) return null;
+        const me = J.npcId(charName);
+        return {
+            category: 'Outing',
+            location_id: plan.location_id,
+            action: plan.label || '',
+            dialogue: '',
+            isJoint: true,
+            joint: { id: plan.id, intent: plan.intent, with: plan.participants.filter(p => p !== me), names: plan.names }
+        };
+    }
+
     // 骰子函數：給定角色，回傳當下時段命中的分支
-    // 優先順序：liveStates（VN 即時抽取）> schedule（平常作息範本）
+    // 優先順序：liveStates（VN 即時抽取）> 共同行程 > schedule（平常作息範本）
     function getCurrentActivity(charName, time) {
         // 1. 先查 liveStates（VN > schedule）—— live 是即時的，不快取
         if (win.WORLD_RUNTIME && typeof win.WORLD_RUNTIME.getLiveState === 'function') {
@@ -342,7 +378,11 @@ ${facilityText}
             }
         }
 
-        // 2. 走 schedule
+        // 2. 共同行程：有起訖、整組一起，不進下面的時段快取
+        const jp = _jointAt(charName, time);
+        if (jp) return jp;
+
+        // 3. 走 schedule
         const world = win.WORLD_RUNTIME ? win.WORLD_RUNTIME.getCurrentWorld() : null;
         if (!world || !world.schedules) return null;
         const sched = world.schedules[charName];
@@ -398,6 +438,9 @@ ${facilityText}
         const names = new Set();
         if (world.schedules) Object.keys(world.schedules).forEach(n => names.add(n));
         if (world.liveStates) Object.keys(world.liveStates).forEach(n => names.add(n));
+        // 共同行程裡的角色（可能沒有排程）；同行的寵物不進名單——牠不是能聊天的角色，掛在同行的人身上
+        const J = _joint();
+        if (J) J.list(time || storyNow()).forEach(p => p.participants.forEach(id => { if (id.indexOf('npc:') === 0) names.add(id.slice(4)); }));
 
         const hits = [];
         names.forEach(name => {
@@ -411,7 +454,8 @@ ${facilityText}
                     action: act.action || '',
                     dialogue: act.dialogue || '...',
                     category: act.category || '',
-                    isLive: !!act.isLive
+                    isLive: !!act.isLive,
+                    joint: act.joint || null
                 });
             }
         });

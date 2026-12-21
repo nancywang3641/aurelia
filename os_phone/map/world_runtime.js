@@ -5,7 +5,7 @@
 //        - 預設世界：奧瑞亞 (Aurealis)，從 AUREALIS_DATA 包進來
 //        - 動態世界：從 OS_DB 載入 / world_generator 灌入
 //        - 角色排程：schedule_engine 寫入後存活在 currentWorld.schedules
-//        - 即時狀態：liveStates / patches 機制（VN→Map 連動已移除，目前永遠空跑）
+//        - 即時狀態：liveStates / patches 機制（寫入端是 vn_map_link.js 的 onChapter：每章把開口的人最後在哪寫成一個 patch）
 //        - 動態地點：DYNAMIC: 前綴自動加成 Z_DYNAMIC 虛擬設施
 //        - chatId 變動時自動切換：奧瑞亞卡人在奧瑞亞→奧瑞亞；這段聊天存過地圖→那張；
 //          按過「使用奧瑞亞預設城市」→奧瑞亞；都沒有才標記為「待初始化」（10-16）
@@ -202,7 +202,7 @@
         return true;
     }
 
-    // 即時狀態（liveStates，VN→Map 連動移除後永遠空跑）─────────────────
+    // 即時狀態（liveStates，由 vn_map_link.js 每章寫入）─────────────────
     // 結構: liveStates[charName] = {
     //   location_id, action, dialogue,
     //   until_period: '晚上',     // 過了該時段就過期
@@ -257,6 +257,8 @@
         };
         compactPatches();
         recomputeLiveStates();
+        // 劇情把人帶到別處：他原本約好的共同行程整組取消（os_joint_plan.js），之後不會因為這筆位置過期又冒回來
+        try { if (win.OS_JOINT_PLAN) win.OS_JOINT_PLAN.sweep(); } catch (e) {}
         try { await cleanOrphanDynamics(); } catch (e) {}
         await persistFullWorld();
         _notify();
