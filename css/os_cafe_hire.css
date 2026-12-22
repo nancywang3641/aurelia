@@ -106,6 +106,7 @@ span.och-nbback, span.och-nbside { cursor: default; }
 .och-mast { display: flex; align-items: center; gap: 10px; }
 .och-mast h3 { margin: 0; font-size: 19px; color: #4d321c; }
 .och-mast small { color: #7c5c46; font-size: 12.5px; }
+.och-nowrap { white-space: nowrap; }
 .och-pin { margin-left: auto; background: none; border: 0; font-size: 19px; color: #b9aa94; cursor: pointer; min-width: 40px; min-height: 40px; }
 .och-pin.on { color: #cb7418; }
 .och-cv { position: relative; background: repeating-linear-gradient(0deg, transparent 0 28px, rgba(186, 161, 118, .14) 28px 29px), #fffaf0; border: 1px solid #d8bc90; padding: 13px 16px 15px; box-shadow: 2px 3px 0 #e1c9a5; margin: 8px 2px 2px; }
@@ -127,7 +128,7 @@ span.och-nbback, span.och-nbside { cursor: default; }
 .och-ask.follow { background: #f6efd9; color: #395477; } .och-ask.follow b { background: #516a87; color: #fff; }
 .och-ask:hover { background: #f9ecd2; } .och-ask:disabled { opacity: .5; cursor: default; }
 .och-askrow { display: flex; gap: 6px; }
-.och-acts:has(> .och-askrow) { flex-wrap: wrap; } .och-acts > .och-askrow { flex: 1 0 100%; }
+.och-acts:has(> .och-askrow) { flex-wrap: wrap; } .och-acts > .och-askrow { flex: 1 0 100%; min-width: 0; }   /* 輸入框自帶的寬度會把這列撐出窄手機 */
 .och-ask-in { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid #d5ba91; background: #fffaf0; padding: 8px 10px; border-radius: 8px; color: #503c26; font: inherit; font-size: 16px; }
 .och-askrow .och-btn { min-width: 44px; min-height: 40px; }
 .och-noterows > div { display: flex; align-items: center; gap: 10px; border-bottom: 1px dashed #d4b488; min-height: 44px; padding-block: 5px; }
@@ -250,6 +251,7 @@ img.ocsh-face, span.ocsh-bot.ocsh-face { width: 44px; height: 44px; border-radiu
 .ocsh-dlghead h2 { margin: 0; min-width: 0; font: 700 19px/1.4 "Noto Serif TC", PMingLiU, serif; letter-spacing: 1px; color: #5d3c22; overflow-wrap: anywhere; }
 .ocsh-close { background: none; border: 0; font-size: 18px; color: #6d4425; width: 40px; height: 40px; cursor: pointer; }
 .ocsh-dlgbody { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 14px; font-size: 14px; display: flex; flex-direction: column; }
+.ocsh-dlgbody > * { flex-shrink: 0; }   /* 內容比窗高時照原高度捲，不准互相擠扁疊字 */
 .ocsh-dlg button { font: inherit; color: inherit; cursor: pointer; }
 .ocsh-person { gap: 11px; margin: 10px 0; }
 .ocsh-person > div { flex: 1; min-width: 0; } .ocsh-person > div b { display: block; } .ocsh-person small { color: #7c5c46; font-size: 12.5px; }
@@ -267,6 +269,7 @@ img.ocsh-face, span.ocsh-bot.ocsh-face { width: 44px; height: 44px; border-radiu
 .ocsh-fine { display: block; color: #7c5c46; font-size: 12px; margin-top: 8px; line-height: 1.5; }
 .ocsh-line { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px dashed #d8bd93; }
 .ocsh-line b { white-space: nowrap; }
+.ocsh-line.ocsh-subline { padding: 4px 0 4px 14px; border-bottom: 0; font-size: 13px; color: #7c5c46; }
 .ocsh-act { display: block; width: 100%; padding: 10px; text-align: center; background: #75472a; font-weight: bold; color: #fff2d6; border: 0; border-radius: 9px; margin-top: 12px; min-height: 44px; }
 .ocsh-dlg .ocsh-act { color: #fff2d6; }
 .ocsh-act.ocsh-act2 { background: transparent; color: #664525; margin-top: 4px; }
@@ -283,6 +286,13 @@ img.ocsh-face, span.ocsh-bot.ocsh-face { width: 44px; height: 44px; border-radiu
   .och-cv { padding: 10px 12px; } .och-cv p { font-size: 14.5px; line-height: 1.75; }
   .och-cmp > div, .och-cmp .och-mark { font-size: 12px; }
   .och-ying-bub p { font-size: 13.5px; }
+}
+/* 矮的窄手機：海報和瀅瀅要同時看得到（留白、人像、行距收小） */
+@media (max-width: 420px) and (max-height: 700px) {
+  .och-poster { margin: 13px 6px 2px; padding: 11px 8px 7px; } .och-poster h3 { font-size: 18px; margin: 1px 0; } .och-poster p { margin: 1px 0 4px; line-height: 1.45; }
+  .och-people { margin-top: 2px; } .och-pic.och-ppl { width: 34px; height: 50px; } .och-people .och-ppl:nth-child(2) { width: 38px; height: 56px; }
+  .och-poster-ops .och-btn { padding: 6px 14px; min-height: 36px; } .och-later { min-height: 36px; padding: 4px 8px; }
+  .och-ying-face { width: 30%; } .och-ying-bub { margin-top: 13px; padding: 15px 11px 3px; } .och-ying-bub p { font-size: 13px; line-height: 1.5; min-height: 0; } .och-ying-meter { margin: 4px 0 0; } .och-ying-next { min-height: 28px; }
 }
 @media (max-width: 350px) {
   .och-acts button { font-size: 12px; } .och-pic.och-wk { width: 38px; height: 48px; } .och-lperson small { font-size: 11px; }

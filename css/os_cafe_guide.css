@@ -70,8 +70,8 @@
 .ocg-done { color: #31704b; }
 .ocg-acts { display: flex; align-items: center; gap: 10px; }
 .ocg-foot button { background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; padding: 5px 0; min-height: 32px; }
-.ocg-next { color: #354d70; font-size: 13px; }
-.ocg-skip { color: #9b7a57; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.ocg-foot .ocg-next { color: #354d70; font-size: 13px; }   /* 多帶一層才壓得過上面那條 font: inherit，不然字變 16px、窄手機會擠出泡泡 */
+.ocg-foot .ocg-skip { color: #9b7a57; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 收起來：只剩一顆「找瀅瀅」 */
 .ocg-aside.ocg-folded { justify-content: flex-end; padding: 10px 14px; }
@@ -81,8 +81,8 @@
 .ocg-foot small, .ocg-foot button { white-space: nowrap; }
 @media (max-width: 445px) {
   .ocg-acts { gap: 8px; }
-  .ocg-skip { font-size: 11.5px; }
-  .ocg-next { font-size: 12.5px; }
+  .ocg-foot .ocg-skip { font-size: 11.5px; }
+  .ocg-foot .ocg-next { font-size: 12.5px; }
   .ocg-num { margin-left: 3px; font-size: 11px; }
   .ocg-bubble { padding: 18px 11px 6px; }
   .ocg-bubble p { font-size: 14px; }
@@ -94,6 +94,13 @@
   .ocg-face { max-width: 120px; }
   .ocg-bubble { margin-top: 16px; }
   .ocg-meter { margin-top: 4px; }
+}
+/* 又窄又矮：兩顆選項只留名字，泡泡才不會蓋到要按的「選店員」；下面那排放得進泡泡 */
+@media (max-width: 350px) {
+  .ocg-bubble { padding-left: 9px; padding-right: 8px; }
+  .ocg-foot { gap: 4px; } .ocg-acts { gap: 6px; } .ocg-foot small { font-size: 11px; }
+  .ocg-foot .ocg-skip { font-size: 11px; } .ocg-foot .ocg-next { font-size: 11.5px; }
+  .ocg-pick { gap: 5px; margin-top: 5px; } .ocg-pick button { padding: 4px 8px; min-height: 40px; } .ocg-pick small { display: none; } .ocg-pick button > i:first-child { width: 24px; font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ocg-beam, .ocg-beam::after, .ocg-finger, .ocg-face, .ocg-bubble.ocg-nudge { animation: none; transition: none; }
