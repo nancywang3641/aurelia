@@ -276,6 +276,7 @@
             v: 1,
             phase: 'start',     // start 選團別 → play
             team: null,         // boy｜girl
+            teamName: '', teamColor: '',   // 團名、代表色（os_raw_team.js；空的＝還沒取、不選）
             stage: 1,           // 1 練習生班（過月考）→ 2 錄首張 Demo → 3 出道
             week: 1,
             money: 15000, fans: 60, rep: 60,
@@ -918,7 +919,7 @@
                 shot && m.app && m.app.outfit ? `平常穿：${m.app.outfit}` : ''].filter(Boolean).join('；');
         };
         const cos = costume();
-        return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，${workName()}《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。`,
+        return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，${workName()}《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。${teamLine()}`,
             shot ? (cos ? `這次的舞台裝：「${cos.name}」（${cos.en || ''}）` : '還沒定舞台裝。') : '',
             shot ? '要拍小卡、寫背面的人：' : '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
             recent.length ? '最近發生的事：\n' + recent.join('\n') : '',
@@ -1935,7 +1936,7 @@
         for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) { const r = relOf(who[i].id, who[j].id); if (r && r.line) rel.push(`${who[i].name}和${who[j].name}：${r.line}`); }
         const kind = lv.kind === 'job' ? `通告「${lv.name}」（${lv.from || '公司'}的官方帳號開的深夜直播，素顏、不化妝）` : `${lv.name}（自己開的${who.length === 1 ? '單人直播' : who.length === 2 ? '雙人直播' : '團播'}）`;
         const feed = circleState().feed.slice(-6).map(x => x.text);
-        return [`第 ${st.week} 週週${DAYS[lv.d] || ''}晚上，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}。`,
+        return [`第 ${st.week} 週週${DAYS[lv.d] || ''}晚上，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}。${teamLine()}`,
             '這場：' + kind, '出鏡的人：', ...who.map(one), rel.length ? '他們之間：' + rel.join('；') : '',
             feed.length ? '粉絲最近在聊：' + feed.join('；') : '', notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : '',
             `這場結果：粉絲 +${lv.fans}${lv.extra ? '，' + lv.extra : ''}`, ...memoLines('live')].filter(Boolean).join('\n');
@@ -1948,6 +1949,8 @@
     }
     // 這條線的企劃現況，整理成幾行交給寫正文的 AI（os_line_panel.js 每輪問一次；不開面板也答得出來：面板沒開著就直接讀那份存檔）。
     //   回 ''＝現在不在素顏企劃線。只讀不寫；行數固定在十幾行以內，團員再多也是一人一行。
+    // 給模型的團名那句（取過才有）
+    function teamLine(s) { const T = win.OS_RAW_TEAM || window.OS_RAW_TEAM; return T && T.line ? T.line(s || st) : ''; }
     // 這條線的經營開始了沒（選過團別才算）：線的面板拿它分「序章」和「經營中」
     async function lineStarted() {
         const id = await currentId();
@@ -1987,7 +1990,7 @@
             return (hit && (hit.name || hit.title)) || '休息';
         };
         const stage = s.stage >= 3 ? '已出道' : s.stage === 2 ? '錄首張 Demo' : '練習生班（還沒過月考）';
-        const out = [`第 ${s.week} 週，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。`];
+        const out = [`第 ${s.week} 週，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。${teamLine(s)}`];
         const ms = s.members || [];
         out.push(ms.length ? `團員 ${ms.length} 人（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
         ms.forEach(m => {
@@ -2063,7 +2066,7 @@
                 `站過中心位 ${x.center || 0} 次、分到的歌詞 ${x.lines || 0} 行`, P.voice ? `講話：${P.voice}` : ''].filter(Boolean).join('；');
         };
         const r = relOf(a, b);
-        return [`第 ${st.week} 週${d != null && d >= 0 ? '週' + DAYS[d] : ''}，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班（素顏企劃，維斯頓娛樂底下）。`,
+        return [`第 ${st.week} 週${d != null && d >= 0 ? '週' + DAYS[d] : ''}，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班（素顏企劃，維斯頓娛樂底下）。${teamLine()}`,
             one(A), one(B),
             (notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : ''),
             r && r.line ? `兩人現在：${r.line}（冷熱 ${r.v}）` : '兩人之前沒什麼交集。',
@@ -2539,7 +2542,7 @@
     }
 
     win.OS_RAW = {
-        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief, lineBrief, lineStarted, lineStarted,
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief, lineBrief, lineStarted, teamLine,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,

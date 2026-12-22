@@ -2223,7 +2223,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
         const notes = (rep.notes || []).slice(0, 6).concat(rep.notes && rep.notes.length > 6 ? [`…還有 ${rep.notes.length - 6} 件`] : []);
         const row = (k, v, cls) => `<div class="rawa-lg-row${cls ? ' ' + cls : ''}"><span>${k}</span><i></i><b>${v}</b></div>`;
         const list = (h, arr) => arr && arr.length ? `<h5>${h}</h5><ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-        return `<div class="rawa-rp"><p class="rawa-rp-head">維斯頓娛樂 VGB・練習生班<b>第 ${rep.week} 週週報</b></p>
+        return `<div class="rawa-rp"><p class="rawa-rp-head">維斯頓娛樂 VGB・${Team().named() ? esc(Team().named()) : '練習生班'}<b>第 ${rep.week} 週週報</b></p>
 ${pc ? `<p class="rawa-rp-play"><span>這週的戲</span><b>${esc(pc.title)}</b>${esc(pc.premise)}</p>` : ''}
 ${rep.fansD != null ? row('全團粉絲', sg(rep.fansD), rep.fansD > 0 ? 'is-green' : rep.fansD < 0 ? 'is-red' : '') : ''}${rep.repD ? row('口碑', sg(rep.repD), rep.repD > 0 ? 'is-green' : 'is-red') : ''}
 ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money(rep.spent), 'is-red')}
@@ -2762,7 +2762,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             const cast = st.members.filter(m => (ev.cast || []).includes(m.id)), others = st.members.filter(m => !(ev.cast || []).includes(m.id));
             const rel = [];
             for (let i = 0; i < cast.length; i++) for (let j = i + 1; j < cast.length; j++) { const x = r.relOf(cast[i].id, cast[j].id); if (x && x.line) rel.push(`${cast[i].name}和${cast[j].name}：${x.line}`); }
-            return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}、口碑 ${st.rep}。`,
+            return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}、口碑 ${st.rep}。${r.teamLine()}`,
                 P.brief(ev), cast.length ? '主角：' : '', ...cast.map(one), others.length ? '其他團員：' : '', ...others.map(one),
                 rel.length ? '他們之間：' + rel.join('；') : '', notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : ''].filter(Boolean).join('\n');
         },
@@ -3176,7 +3176,7 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
             const cur = list.find(c => c.id === ui.circle);
             const T = this.trig(), cfg = T ? T.cfg() : null, stt = T ? T.status() : null;
             const side = `<button type="button" class="rawa-cc-item is-res${ui.circle === RES_TAB ? ' is-on' : ''}" data-circle="${RES_TAB}"><span class="rawa-cc-rank">${fa('fa-table-list')}</span><span class="rawa-cc-name"><b>資源帳</b><small>公司內部的數字</small></span><span></span></button>` + list.map((c, i) => `<button type="button" class="rawa-cc-item${c.id === ui.circle ? ' is-on' : ''}" data-circle="${esc(c.id)}">
-<span class="rawa-cc-rank">${i + 1}</span><span class="rawa-cc-name"><b>${esc(c.name)}</b><small>${c.group ? '團體星圈' : '個人星圈' + (c.route ? '・' + esc(c.route.name) : '')}</small></span><span class="rawa-cc-n">${c.fans.toLocaleString()}</span></button>`).join('');
+<span class="rawa-cc-rank">${i + 1}</span><span class="rawa-cc-name"><b>${c.group && Team().color() ? `<i class="rtm-dot" style="--rtm:${Team().color().hex}"></i>` : ''}${esc(c.name)}</b><small>${c.group ? '團體星圈' : '個人星圈' + (c.route ? '・' + esc(c.route.name) : '')}</small></span><span class="rawa-cc-n">${c.fans.toLocaleString()}</span></button>`).join('');
             const fans = cur ? r.circleFans(cur.id) : [];
             const posts = cur ? r.circlePosts(cur.id) : [];
             const postHtml = ui.circle === RES_TAB ? '' : posts.length ? posts.map(p => {
@@ -3232,7 +3232,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     // 練習生資料夾的分頁耳：每個人、他們之間、團的履歷（出道公演紀錄，打過才有）、找人
     function folderTabs(on) {
         const st = R().get(), ms = st.members, tab = (k, attr, html) => `<button type="button" class="rawa-tabx${on === k ? ' is-on' : ''}" ${attr}>${html}</button>`;
-        return `<div class="rawa-tabs">${ms.map(x => tab(x.id, `data-file="${esc(x.id)}"`, esc(x.name))).join('')}${ms.length > 1 || on === 'rel' ? tab('rel', 'data-act="rel"', fa('fa-people-arrows') + '他們之間') : ''}${st.debut ? tab('debut', 'data-act="debut"', fa('fa-crown') + '團的履歷') : ''}${ms.length < R().MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>`;
+        return `<div class="rawa-tabs">${ms.map(x => tab(x.id, `data-file="${esc(x.id)}"`, esc(x.name))).join('')}${ms.length > 1 || on === 'rel' ? tab('rel', 'data-act="rel"', fa('fa-people-arrows') + '他們之間') : ''}${tab('team', 'data-act="team"', fa('fa-flag') + '團的事')}${ms.length < R().MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>`;
     }
     function openFolder(id) {
         ui.relOn = false;
@@ -3295,16 +3295,21 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
 
     // 出道公演打完的紀錄（12-14）：練習生資料夾的「團的履歷」那一頁（封面不再有公演那列）
-    function debutSheet() {
+    const Team = () => win.OS_RAW_TEAM || window.OS_RAW_TEAM;
+    function openTeam(tab) {
+        const body = sheet('練習生資料夾', `${folderTabs('team')}<div class="rawa-debut-rec is-team"><div class="rtm-body" data-r="team"></div></div>`, { wide: true, cls: 'is-obj is-folder' });
+        Team().paint(body.querySelector('[data-r="team"]'), { esc, fa, toast, tab: tab || 'name', record: debutRecord(), redraw: (k) => { sfx('slot'); openTeam(k); } });
+    }
+    function debutRecord() {
         const r = R(), st = r.get(), d = st.debut;
-        if (!d) return;
+        if (!d) return '';
         const cm = st.members.find(m => m.id === d.center), ng = r.nextGoal ? r.nextGoal() : null;
         const facts = d.old ? '<p class="rawa-note">這場是更早以前打的，只留下「通過」。</p>'
             : `<div class="rawa-sum"><div>哪一週<b>第 ${d.week} 週</b></div><div>三段狀況<b>${d.score}／3 成功</b></div>
 <div>公演收入<b class="is-good">+${money(d.money)}</b></div><div>新增粉絲<b>+${(d.fans | 0).toLocaleString()}</b></div></div>
 ${cm ? `<p class="rawa-note">站中間：${esc(cm.name)}${d.tries > 1 ? `・第 ${d.tries} 次上台才過` : ''}</p>` : d.tries > 1 ? `<p class="rawa-note">第 ${d.tries} 次上台才過</p>` : ''}`;
-        sheet('練習生資料夾', `${folderTabs('debut')}<div class="rawa-debut-rec"><h3 class="rawa-debut-h">${fa('fa-crown')}出道公演紀錄</h3><div class="rawa-scene"><small>DEBUT STAGE</small>${d.passed ? '素顏企劃 RAW 正式出道。' : '這場沒過。'}</div>${facts}
-${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}</div>`, { wide: true, cls: 'is-obj is-folder' });
+        return `<h3 class="rawa-debut-h">${fa('fa-crown')}出道公演紀錄</h3><div class="rawa-scene"><small>DEBUT STAGE</small>${d.passed ? esc(Team().name()) + ' 正式出道。' : '這場沒過。'}</div>${facts}
+${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}`;
     }
     // 公演（蓋滿整個窗）
     const showDolls = [];
@@ -3314,8 +3319,10 @@ ${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}</div>`, { wi
         if (!el) {
             el = document.createElement('div');
             el.className = 'rawa-show';
-            el.innerHTML = `<div class="rawa-show-stage" data-r="show-stage"><div class="rawa-show-onair">ON AIR</div><div class="rawa-show-title">素顏企劃 RAW・出道公演</div></div><div class="rawa-show-panel" data-r="show-panel"></div>`;
+            el.innerHTML = `<div class="rawa-show-stage" data-r="show-stage"><div class="rawa-show-onair">ON AIR</div><div class="rawa-show-title">${esc(Team().name())}・出道公演</div></div><div class="rawa-show-panel" data-r="show-panel"></div>`;
             root.appendChild(el);
+            const tc = Team().color(), stg0 = el.querySelector('.rawa-show-stage');
+            if (tc) { stg0.classList.add('has-team'); stg0.style.setProperty('--rtm', tc.hex); }
             buildShowDolls(el.querySelector('[data-r="show-stage"]'), st.showcase ? st.showcase.center : (st.members.some(m => m.id === ui.showCenter) ? ui.showCenter : r.showCenterDefault()));
         }
         const panel = el.querySelector('[data-r="show-panel"]');
@@ -3331,6 +3338,7 @@ ${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}</div>`, { wi
 <span${pp.mv.done ? '' : ' class="is-none"'}>${fa('fa-film')}MV ${pp.mv.done ? pp.mv.grade + ' 級' : '還沒拍好'}<b>${sg(pp.mv.add)}</b></span>
 <span${pp.cd.done ? '' : ' class="is-none"'}>${fa('fa-record-vinyl')}實體 CD ${pp.cd.done ? `首週 ${pp.cd.sales.toLocaleString()} 張` : '還沒發'}<b>${sg(pp.cd.add)}</b></span>
 <span${pp.cos ? '' : ' class="is-none"'}>${fa('fa-shirt')}${pp.cos ? `穿「${esc(pp.cos)}」` : '還沒定裝，穿平常的衣服'}</span>
+<button type="button" class="rawa-show-team${Team().named() ? '' : ' is-none'}" data-act="show-team">${fa('fa-flag')}${Team().named() ? esc(Team().named()) : '還沒取團名'}</button>
 <small>每段成功率照上面加減；公演收入和新粉絲 ×${pp.mult}</small></div>`;
             panel.innerHTML = `${prep}<p class="rawa-note">定稿：${st.demo.final === 'stage' ? '舞台版' : '清唱版'}。播出中會碰到三個狀況，每次選一種處理方式。</p>
 ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${st.members.map(m => `<button type="button" class="rawa-show-cbtn${m.id === ui.showCenter ? ' is-on' : ''}" data-show-center="${esc(m.id)}" aria-pressed="${m.id === ui.showCenter}">${esc(m.name)}</button>`).join('')}<small>站中間的人多拿舞台粉，資源帳記一次中心。</small></div>` : ''}
@@ -3542,7 +3550,9 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'fold': ui.room = true; renderAll(); break;
             case 'all': openAll(); break;
             case 'rel': openRel(); break;
-            case 'debut': sfx('folder'); debutSheet(); break;
+            case 'team': sfx('folder'); openTeam(); break;
+            case 'debut': sfx('folder'); openTeam('record'); break;
+            case 'show-team': pageGo(() => { const s = root.querySelector('.rawa-show'); if (s) { showDispose(); s.remove(); } openTeam(); }); break;
             case 'sched': ui.book = null; renderAll(); break;
             case 'jobs': ui.openJob = null; openJobs(); break;
             case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) { sfx('slot'); toast('週一到週五排好了，週六和通告格沒動'); } else toast('企劃只排一天，點一個日期就好'); } break; }

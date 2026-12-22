@@ -1543,7 +1543,9 @@
     // 封面：進棚時背景畫，畫好收進錄音室的資料庫（cover_<這次錄音的 id>），CD 盒換上
     async function paintCover(song) {
         const IM = win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER;
-        const prompt = String((song && song.cover) || '').trim();
+        let prompt = String((song && song.cover) || '').trim();
+        const T = win.OS_RAW_TEAM || window.OS_RAW_TEAM, tc = T && T.color();
+        if (prompt && tc) prompt += ', ' + tc.en + ' accent color';   // 選過代表色：封面帶一點
         if (!prompt || !IM || !IM.generate || !coverSvc()) return;
         if (S.cover && S.cover.p === prompt) return;   // 同一首重錄不再畫
         if (S.cover && S.cover.url) URL.revokeObjectURL(S.cover.url);

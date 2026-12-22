@@ -1,0 +1,40 @@
+/* 素顏企劃「團的事」（os_raw_team.js）：練習生資料夾裡的一頁，紙的顏色照資料夾那套 */
+.rawa-debut-rec.is-team { grid-template-columns: minmax(0, 1fr); }
+.rtm-body { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; color: #2a2430; }
+.rtm-tabs { display: flex; gap: 18px; border-bottom: 1px solid #d8c9a6; padding-right: 48px; }
+.rtm-tabs:empty { display: none; }
+.rtm-tab { border: 0; background: none; padding: 6px 2px 9px; min-height: 36px; font-family: var(--rawa-serif); font-size: 16px; color: #7a6a4a; border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.rtm-tab.is-on { color: #2a2430; font-weight: 700; border-bottom-color: #b8901f; }
+.rtm-view { min-height: 0; }
+.rtm-rec { display: grid; gap: 12px; }
+.rtm-name { --rtm: #6d3a58; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: center; }
+/* 應援毛巾：代表色染在這裡，沒選就是企劃的酒紅 */
+.rtm-flag { position: relative; display: grid; align-content: center; justify-items: center; gap: 8px; min-height: 230px; padding: 24px 14px; background: linear-gradient(90deg, #0000001f, #fff2 18%, #0000 40%, #fff1 70%, #0000001f), var(--rtm); box-shadow: 0 8px 18px #0004; text-align: center; }
+.rtm-flag::before, .rtm-flag::after { content: ""; position: absolute; left: 0; right: 0; height: 7px; background: repeating-linear-gradient(90deg, var(--rtm) 0 3px, transparent 3px 6px); }
+.rtm-flag::before { top: -7px; } .rtm-flag::after { bottom: -7px; }
+.rtm-flag b { font-family: var(--rawa-serif); font-size: 25px; line-height: 1.35; color: #fff; text-shadow: 0 1px 3px #0009, 0 0 1px #000c; overflow-wrap: anywhere; }
+.rtm-flag small { font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000c; }
+.rtm-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.rtm-lab { font-size: 14px; font-weight: 700; color: #5a4c33; }
+.rtm-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.rtm-row .rawa-btn { flex: 0 0 auto; white-space: nowrap; }
+.rtm-row input { flex: 1 1 0; width: 0; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid #cdbb92; border-radius: 6px; background: #fffdf7; color: #2a2430; font-size: 16px; }
+.rtm-row input:focus-visible { outline: 2px solid #b8901f; outline-offset: 1px; }
+.rtm-colors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 4px; max-width: 420px; }
+.rtm-color { width: 44px; max-width: 100%; aspect-ratio: 1; padding: 0; justify-self: center; border: 3px solid #fbf8f0; border-radius: 50%; background: var(--c, #efe6d0); box-shadow: 0 0 0 1px #cdbb92; color: #8a7a5a; cursor: pointer; }
+.rtm-color.is-on { box-shadow: 0 0 0 3px #2a2430; }
+@container (max-width: 760px) {
+    .rtm-name { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .rtm-flag { min-height: 96px; padding: 14px; }
+    .rtm-flag b { font-size: 21px; }
+}
+/* 代表色：公演的燈、星圈全團那個圈 */
+.rawa-show-stage.has-team::after { content: ""; position: absolute; inset: 0 0 26% 0; pointer-events: none; background: radial-gradient(60% 90% at 20% 0, color-mix(in srgb, var(--rtm) 55%, transparent), transparent 70%), radial-gradient(60% 90% at 80% 0, color-mix(in srgb, var(--rtm) 55%, transparent), transparent 70%); }
+.rawa-show-stage.has-team .rawa-doll { z-index: 1; }
+.rtm-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--rtm); box-shadow: 0 0 0 1px #0003; }
+/* 公演前那排裡的團名鈕、實體 CD 的書背 */
+.rawa-show-team { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid #ae7390; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.rawa-show-team i { color: var(--rawa-gold); }
+.rawa-show-team.is-none { border-style: dashed; }
+.rrl-host.has-team .rrl-cd-spine { background: repeating-linear-gradient(0deg, #ffffff20 0 2px, transparent 2px 4.5px), color-mix(in srgb, var(--rtm) 62%, #160b1c); }
+.rrl-host.has-team .rrl-cd-back-head { border-bottom: 2px solid var(--rtm); }

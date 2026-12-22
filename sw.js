@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION = 1923;                     // ← 每次部署 +1
+const CACHE_VERSION = 1924;                     // ← 每次部署 +1
 const CACHE_NAME    = `aurelia-shell-v${CACHE_VERSION}`;
 
 // App Shell 核心資源（用於離線備援）
@@ -77,6 +77,7 @@ const SHELL_ASSETS = [
     './css/os_sn_board.css',
     './css/aurelia_pxbase.css',
     './css/os_raw_agency.css',
+    './css/os_raw_team.css',
     './css/os_raw_studio.css',
     './css/os_raw_mvblock.css',
     './css/os_raw_dance.css',

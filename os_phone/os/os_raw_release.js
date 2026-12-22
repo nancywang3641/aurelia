@@ -39,11 +39,13 @@
         const done = R.releaseOf ? R.releaseOf() : null;
         const state = { desk: done ? 'release' : 'pricing', packId: (done && done.pack) || 'photobook', price: (done && done.price) || 180, promoId: (done && done.promo) || 'poster', inspectMode: 'cd', caseOpened: false, rotX: -10, rotY: 24, cdZoom: 1 };
         const cover = o.cover || '';
+        const T = win.OS_RAW_TEAM || window.OS_RAW_TEAM, group = T ? T.name() : '素顏企劃 RAW', tc = T && T.color();
         const tracks = [title].concat((sg.b || []).map(x => x.title || '')).filter(Boolean);
         const img = (id, cls) => cover ? `<img id="${id}" class="${cls} is-filter-0" src="${esc(cover)}" alt="" draggable="false" />` : `<span id="${id}" class="${cls} rrl-noart" aria-hidden="true"></span>`;
 
         const wrap = document.createElement('div');
-        wrap.className = 'rrl-host';
+        wrap.className = 'rrl-host' + (tc ? ' has-team' : '');
+        if (tc) wrap.style.setProperty('--rtm', tc.hex);
         wrap.innerHTML = `<div id="rrlRoot" class="rrl" data-scene="${state.desk}">
   <header class="rrl-top">
     <button type="button" class="rrl-back" data-rrl="close" aria-label="回抽屜">${fa('fa-arrow-left')}<span>回抽屜</span></button>
@@ -70,7 +72,7 @@
               <div class="rrl-cd-back">
                 <div class="rrl-cd-back-head">RAW-01 // DEBUT SINGLE</div>
                 <div class="rrl-cd-back-tracks">${tracks.map((t, i) => `${String(i + 1).padStart(2, '0')}. ${esc(t)}${i === 0 ? '（Title）' : ''}`).join('<br />')}</div>
-                <div class="rrl-cd-back-foot"><span>RAW STUDIO</span><span class="rrl-cd-barcode" aria-hidden="true"></span></div>
+                <div class="rrl-cd-back-foot"><span>${esc(group)}</span><span class="rrl-cd-barcode" aria-hidden="true"></span></div>
               </div>
               <div class="rrl-cd-tray">
                 <div class="rrl-cd-spine"><span class="rrl-cd-spine-text">RAW-01 // ${esc(title)}</span></div>
@@ -78,7 +80,7 @@
               </div>
               <div class="rrl-cd-lid">
                 <div class="rrl-cd-lid-front">
-                  <div class="rrl-cd-spine"><span class="rrl-cd-spine-text">RAW STUDIO</span></div>
+                  <div class="rrl-cd-spine"><span class="rrl-cd-spine-text">${esc(group)}</span></div>
                   ${img('cdCoverImg', 'rrl-cd-cover')}
                   <div class="rrl-cd-caption"><div class="rrl-cd-sub">1ST SINGLE</div><div class="rrl-cd-title">${esc(title)}</div></div>
                   <div class="rrl-cd-sheen"></div>
@@ -143,7 +145,7 @@
               ${img('releaseThumb', 'rrl-release-thumb')}
               <div class="rrl-release-info">
                 <div class="rrl-release-name">《${esc(title)}》</div>
-                <div class="rrl-release-meta">${esc(members.map(m => m.name).join('・'))}</div>
+                <div class="rrl-release-meta">${T && T.named() ? esc(group) + '｜' : ''}${esc(members.map(m => m.name).join('・'))}</div>
                 <div class="rrl-chip-row"><span id="releasePackChip" class="rrl-chip"></span><span id="releasePriceChip" class="rrl-chip"></span><span id="releaseBonusSummary" class="rrl-chip"></span></div>
               </div>
             </div>

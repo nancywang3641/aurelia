@@ -199,7 +199,7 @@
     const STOP = '只看電腦的進度時不動這個';
     const CAFE_NAV = '.oc-tab, .oc-sub, .oc-close, .oc-more, .oc-pick-tab, .oc-pick-close, .och-back, .ocs-ptab, .ock-back, .ocw-bar-x, .ocd-nav, .ocsh-close, [data-shday], [data-shweek], [data-shpay], .pcs-ro-local';
     const CAFE_ACT = 'button, input, select, textarea, label, [role="button"], [contenteditable="true"]';
-    const RAW_ACT = ['[data-act="go"]', '[data-act="skip"]', '[data-act="undo"]', '[data-act="weekdays"]', '[data-act="all"]', '[data-act="proj"]', '[data-act="proj-ok"]',
+    const RAW_ACT = ['[data-rtm-act]', '[data-act="go"]', '[data-act="skip"]', '[data-act="undo"]', '[data-act="weekdays"]', '[data-act="all"]', '[data-act="proj"]', '[data-act="proj-ok"]',
         '[data-act="reset-yes"]', '[data-act="show-start"]', '[data-act="show-finish"]', '[data-act="scout"]', '[data-act="shoot"]', '[data-act="out"]', '[data-act="later-play"]',
         '[data-home="out"]', '[data-home="show"]', '[data-sign]', '[data-sign-p]', '[data-hire-p]', '[data-job-take]', '[data-job-push]', '[data-job-aud]', '[data-meet]', '[data-ask]',
         '[data-brush]', '[data-block]', '[data-place]', '[data-grid]', '[data-mid]', '[data-day]', '[data-hair-make]', '[data-hair-do]', '[data-hair-adj]', '[data-hair-edit]',
