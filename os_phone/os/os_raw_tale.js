@@ -4,7 +4,7 @@
 //   一則指令送進劇情（OS_LINE_PANEL.run；orderOf：怎麼分章演＋整份劇本，聊天裡直接看得到課表和結果），正文接著前面的章節一章一章寫，最多 MAX 章 → 走到終點寫 [Panel|排下一週|變化] →
 //   面板自己打開、變化套進數值。面板不另外叫模型寫戲：短劇看不到前面的劇情，演完劇情那邊也不知道發生過。
 //   存在 st.tale（跟著 OS_RAW 的存檔走）：{ week 哪一週, state ready 跑完還沒演｜playing 正在演｜done 演完, rows, facts, plot 題目, want 要演到的場面,
-//     ev 題目原件（開演時記進歷史）, endAt 演完的那章是第幾章, applied 動了哪些數值, told 結果給玩家看過了 }
+//     ev 題目原件（開演時記進歷史）, from 上一章叫主角去做的事（正文寫的 [Panel|…]）, show 這週開始前辦過公演, endAt 演完的那章是第幾章, applied 動了哪些數值, told 結果給玩家看過了 }
 //   還沒跑完這週就先點的場面（直播、團員小事件）放 st.wantNext，跑完併進劇本。
 //   純規則，不叫模型；開演之後劇本另外每輪由 OS_LINE_PANEL.ruleText 帶給正文：演到後面幾章時開演那則可能已經被總結收掉，開演後才加的場面也只在那份裡。
 // ============================================================
@@ -66,7 +66,7 @@
                 plot = { title: ev.title, premise: ev.premise, cast, more: ev.id === 'm2_rival' && r.rivalText ? r.rivalText(true) : '' };
             } else ev = null;
         }
-        s.tale = { week: rep.week, state: 'ready', rows, facts, plot, ev, want: (s.wantNext || []).slice(-WANT_MAX), endAt: 0, applied: [], told: false };
+        s.tale = { week: rep.week, state: 'ready', rows, facts, plot, ev, show: !!(db && !db.old && db.week === rep.week), want: (s.wantNext || []).slice(-WANT_MAX), endAt: 0, applied: [], told: false };
         s.wantNext = [];
         save();
         return s.tale;
@@ -92,17 +92,20 @@
             sun.length ? '週日：' : '週日：全團休整，沒有外出。', ...sun.map(x => `- ${x.t}：${x.b}`)].filter(Boolean).join('\n');
     }
 
-    // 開演那一則：先講這一週怎麼分章演，再附整份劇本
+    const goalOf = (t) => `演到第 ${t.week} 週的週日晚上，${t.plot ? '這一週的主線有了結果，' : ''}${(t.want || []).length ? '要演到的場面都演過，' : ''}主角準備排下一週`;
+    // 開演那一則：格式是線的面板共用的（OS_LINE_PANEL.handoff），這裡只填這一週的內容
     function orderOf(t) {
         const id = idOf(t);
-        return [markOf(t), `${id}已經在面板裡跑完，課表、數值和結果都定了，全部寫在下面。接下來用劇情把這一週演出來。`, '',
-            '【怎麼演】',
-            `- ${id}分成幾章慢慢演，${MAX} 章以內演完，實際用幾章看這一週事情多不多。`,
-            '- 一次回覆只寫一章，不要在一次回覆裡把整週演完。',
-            '- 這次寫第 1 章：接著上一章停住的地方，從這一週的開頭演起，演到一個段落就停，剩下的日子留給後面的章節。',
-            '- 之後每一章接著前一章往下演，照日子走到週日晚上。主線、一定要演到的場面和有事發生的日子演仔細，平常上課的日子可以帶過。',
-            '- 課表、數值、成敗照下面寫的，不要改，也不要另外加。數值用來判斷每個人這週累不累、進步多少、心情怎麼樣，不用念出數字。', '',
-            `【${id}的內容】`, script(t)].join('\n');
+        return LP().handoff({ mark: markOf(t),
+            did: `${id}已經在面板裡排好、跑完，課表、數值和結果都定了，全部寫在下面。接下來用劇情把這一週演出來。`,
+            from: t.from || '',
+            start: `${t.show ? '這一週開始前的出道公演先演，結果照下面寫的。公演之後，' : '第 1 章'}從主角把排好的課表告訴在場的人寫起：每個人這週要做什麼、聽到之後各自的反應，然後才走進週一。這一段要演出來，但不用長。`,
+            pace: [`${id}分成幾章慢慢演，${MAX} 章以內演完，實際用幾章看這一週事情多不多。`,
+                '一次回覆只寫一章，不要在一次回覆裡把整週演完。',
+                '這次寫第 1 章：先照上面接好上一章，再往週一演，演到一個段落就停，剩下的日子留給後面的章節。',
+                '之後每一章接著前一章往下演，照日子往後走。主線、一定要演到的場面和有事發生的日子演仔細，平常上課的日子可以帶過。',
+                '數值用來判斷每個人這週累不累、進步多少、心情怎麼樣，不用念出數字。'],
+            end: goalOf(t), title: `${id}的內容`, body: script(t) });
     }
 
     // ── 給 OS_LINE_PANEL ──
@@ -117,7 +120,7 @@
         const s = await peek(), t = s && s.tale;
         if (!t || (t.state !== 'playing' && t.state !== 'done')) return null;
         return { id: idOf(t), mark: markOf(t), script: script(t), max: MAX, next: `排第 ${t.week + 1} 週`, back: BACK, endAt: t.state === 'done' ? (t.endAt || -1) : 0,
-            goal: `演到第 ${t.week} 週的週日晚上，${t.plot ? '這一週的主線有了結果，' : ''}${(t.want || []).length ? '要演到的場面都演過，' : ''}主角準備排下一週` };
+            goal: goalOf(t) };
     }
     // 劇情走到終點：變化套進數值，收成 done。只認正在演的那一週，叫幾次都只算一次
     async function lineDone(fx, ch) {
@@ -139,7 +142,8 @@
     async function start() {
         const r = R(), t = get();
         if (!t || t.state === 'done' || !LP() || !LP().run) return 'notasked';
-        const was = t.state;
+        const was = t.state, q = LP().asked && LP().asked();
+        if (q) t.from = q;   // 重送一次開演時面板底下可能已經不是那一章，記過的留著
         t.state = 'playing';
         save(); await r.flush();
         const res = await LP().run(orderOf(t));

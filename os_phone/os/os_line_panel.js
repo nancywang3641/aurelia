@@ -27,6 +27,10 @@
 //            back 變化的寫法, endAt 演完的那一章是第幾章（還在演＝0）}
 //          每輪改帶這份劇本和「這一章是第幾章」，走到終點才寫 [Panel|下一件事|變化]。面板自己不另外叫模型寫戲，全部由正文一章一章接著前面寫。
 //   done（可省）async (變化那串字, 第幾章) => 演完了：面板打開之前叫一次，由面板那邊把變化套進數值
+//   handoff(o)   🔴 面板的結果送進劇情，那一則一律用這支組（tell、run 送的都是），不自己拼字串。八格少一格就丟錯：
+//          mark 記號｜did 玩家在面板裡做完了什麼｜from 上一章停在哪（asked() 拿；從手環打開沒有就給 ''）｜start 這一章從哪一刻寫起、怎麼走進新的一段｜
+//          pace 分幾章、這次寫到哪（陣列）｜end 演到哪裡算完｜title 內容的標題｜body 內容全文（名單、數值、結果直接寫出來，不准只寫「看面板現況」）
+//          劇情不知道面板裡發生過什麼：少了「上一章停在哪」會跳過銜接，少了「分幾章」會一次寫完，少了內容會自己編。
 //   run(text)    開演：把那句指令送進劇情。跟 tell 的差別＝不必停在章末畫面，從手環打開面板也能送（玩家自己按了開演）
 // 不叫模型、不開計時器、不存檔：記號只活在這一章（換章 reset），現況每輪現問。
 (function () {
@@ -219,6 +223,24 @@
         try { return await G.sendToStory(text, { show: !underStory() }); } catch (e) { console.warn('[LinePanel] 開演沒送進劇情', e); return 'nofield'; }
     }
 
+    // 面板的結果交給劇情的固定格式（每一格的意思見檔頭）
+    function handoff(o) {
+        ['mark', 'did', 'from', 'start', 'pace', 'end', 'title', 'body'].forEach(k => {
+            const v = o && o[k];
+            if (k === 'from' ? typeof v !== 'string' : !(v && v.length)) throw new Error('[LinePanel] 送進劇情的那一則少了「' + k + '」');
+        });
+        const li = (a) => a.filter(Boolean).map(x => '- ' + x);
+        return [o.mark, o.did, '',
+            '【怎麼接上一章】', ...li([
+                o.from ? `上一章停在主角要去「${o.from}」。這件事主角現在已經做完了，結果就是下面寫的內容。` : '先接回上一章停住的場面。主角在那之後已經做完了這件事，結果就是下面寫的內容。',
+                o.start,
+                '上一章已經演過的對話和動作不要重寫，也不要跳過這段銜接。']), '',
+            '【怎麼演】', ...li([].concat(o.pace, `什麼時候算演完：${o.end}。`, '下面寫定的內容照著演，不要改，也不要另外加結果。')), '',
+            `【${o.title}】`, o.body].join('\n');
+    }
+    // 這一章叫主角去做的事（正文寫的那行）；沒寫過回 ''。handoff 的 from 用它
+    const asked = () => _pend && _pend.sid === _sid() ? _pend.note : '';
+
     // ⑤ 章末簡報卡問。回 null＝這一章沒寫（或這條線沒有面板）
     async function pending() {
         const p = _pend;
@@ -240,7 +262,7 @@
         return true;
     }
 
-    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, run, pending, open, chaptersSince, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
+    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, run, handoff, asked, pending, open, chaptersSince, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
     win.OS_LINE_PANEL = API;
     if (win !== window) window.OS_LINE_PANEL = API;
 })();

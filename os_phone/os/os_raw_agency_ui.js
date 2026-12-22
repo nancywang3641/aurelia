@@ -1872,7 +1872,14 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         await r.flush();   // 面板一收，每輪帶給正文的現況就改讀存檔
         const st = r.get(), me = (st.members.find(m => m.lead) || st.members[0] || {}).name, o = r.rivalLead(), team = k === 'girl' ? '女團' : '男團';
         P.did('raw', `已決定：${team}`);
-        const res = await P.tell(`[System:玩家選了${team}]\n${me}留在素顏企劃這一組，當主唱起步。${o ? `${o.name}從這天起調去公司另一組新人企劃，在那邊當主唱，沒有離開公司。` : ''}\n下一章接著上一章停住的地方寫，從主角說出這個決定開始。`);
+        const res = await P.tell(P.handoff({ mark: `[System:玩家選了${team}]`,
+            did: `主角決定好了：素顏企劃這一組做${team}。`,
+            from: P.asked(),
+            start: '從主角把這個決定說出口寫起：在場的人聽到之後各自的反應，兩位練習生都要有。',
+            pace: ['這次回覆寫一章，把這個決定和它帶來的變化演清楚。'],
+            end: '兩位練習生的去處都講定了，主角接著要去排第一週的課',
+            title: '決定的內容',
+            body: `- ${me}留在素顏企劃這一組，當主唱起步。${o ? `\n- ${o.name}從這天起調去公司另一組新人企劃，在那邊當主唱，沒有離開公司。` : ''}` }));
         ui.picking = '';
         if (!root) return;
         if (res === 'sent') { close(); return; }
