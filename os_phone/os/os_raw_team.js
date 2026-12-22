@@ -33,15 +33,18 @@
     function line(s) { s = s || S(); const n = String((s && s.teamName) || '').trim(); return n ? `團名：${n}（企劃名稱是${PROJECT}）。` : ''; }
 
     // ── 資料夾裡「團的事」那一頁。body 是空的內容格；o：{ esc, fa, toast, tab, record（公演紀錄那段 HTML）, redraw(tab) }
-    const TABS = [['name', '團名'], ['record', '履歷']];
+    const TABS = [['name', '團名'], ['lineup', '名單'], ['record', '履歷']];
     function tabsOf(o) { return TABS.filter(t => t[0] !== 'record' || o.record); }
     function paint(body, o) {
         const { esc, fa } = o, tabs = tabsOf(o), on = tabs.some(t => t[0] === o.tab) ? o.tab : 'name';
-        const view = on === 'record' ? `<div class="rtm-rec">${o.record}</div>` : nameHtml(o);
+        const view = on === 'record' ? `<div class="rtm-rec">${o.record}</div>` : on === 'lineup' ? lineupHtml(o) : nameHtml(o);
         body.innerHTML = `<nav class="rtm-tabs" aria-label="團的事">${tabs.length > 1 ? tabs.map(([k, n]) => `<button type="button" class="rtm-tab${k === on ? ' is-on' : ''}" data-rtm-tab="${k}">${esc(n)}</button>`).join('') : ''}</nav><div class="rtm-view" data-view="${on}">${view}</div>`;
+        if (o.face) body.querySelectorAll('[data-rtm-face]').forEach(el => { const m = S().members.find(x => x.id === el.dataset.rtmFace); if (m) Promise.resolve(o.face(m)).then(h => { if (h && el.isConnected) el.innerHTML = h; }).catch(() => {}); });
         body.onclick = (e) => {
             const t = e.target.closest('[data-rtm-tab]'); if (t) { o.redraw(t.dataset.rtmTab); return; }
             const c = e.target.closest('[data-rtm-color]'); if (c) { setColor(c.dataset.rtmColor); paint(body, Object.assign({}, o, { tab: on, draft: (body.querySelector('[data-rtm-name]') || {}).value })); return; }
+            const pk = e.target.closest('[data-rtm-pick]'); if (pk) { const r = R().lineupToggle(pk.dataset.rtmPick); if (!r.ok && r.why) o.toast(r.why); keep(body, () => paint(body, Object.assign({}, o, { tab: on }))); return; }
+            const jn = e.target.closest('[data-rtm-join]'); if (jn) { const m = S().members.find(x => x.id === jn.dataset.rtmJoin); if (R().joinTeam(jn.dataset.rtmJoin)) o.toast(`${m.name}加入了`, 'good'); keep(body, () => paint(body, Object.assign({}, o, { tab: on }))); return; }
             if (e.target.closest('[data-rtm-save]')) saveName(body, o, on);
         };
         body.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.matches && e.target.matches('[data-rtm-name]')) { e.preventDefault(); saveName(body, o, on); } };
@@ -50,6 +53,25 @@
         const v = setName((body.querySelector('[data-rtm-name]') || {}).value);
         o.toast(v ? `團名：${v}` : '先用企劃的名字');
         paint(body, Object.assign({}, o, { tab: on, draft: undefined }));
+    }
+    // 重畫以後清單停在原本捲到的地方
+    function keep(body, fn) { const a = body.querySelector('.rtm-list'), y = a ? a.scrollTop : 0; fn(); const b = body.querySelector('.rtm-list'); if (b) b.scrollTop = y; }
+    // 名單：公演前挑誰上台；出道以後看誰在團裡、誰還在練習，準備下一張時可以加人
+    function lineupHtml(o) {
+        const { esc, fa } = o, r = R(), st = S(), deb = r.debuted(), ms = st.members;
+        const face = (m) => `<span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span>`;
+        const who = (m) => `<span class="rtm-who"><b>${esc(m.name)}</b><small>${esc(m.role)}　唱 ${m.vocal}　跳 ${m.dance}　魅 ${m.charm}</small></span>`;
+        if (!deb) {
+            const on = r.lineup(), lock = !!st.showcase, min = r.lineupMin();
+            const tip = ms.length < r.LINEUP_MIN ? '人還不多，全部一起上。' : `挑 ${min}～${r.LINEUP_MAX} 個人上台。沒上台的會留下來當練習生，之後準備新單曲時還能加進來。`;
+            return `<div class="rtm-lineup"><p class="rtm-head"><b>出道公演上台　${on.length} 人</b><span>${tip}</span></p>
+<div class="rtm-list">${ms.map(m => { const y = on.includes(m.id); return `<button type="button" class="rtm-mem${y ? ' is-on' : ''}" data-rtm-act data-rtm-pick="${esc(m.id)}" aria-pressed="${y}"${lock ? ' disabled' : ''}>${face(m)}${who(m)}<em>${y ? fa('fa-check') + '上台' : '這次不上'}</em></button>`; }).join('')}</div></div>`;
+        }
+        const T = r.team(), B = r.trainees(), open = r.joinOpen(), full = T.length >= r.LINEUP_MAX;
+        const tip = !B.length ? '現在大家都在團裡。之後簽的人會先當練習生。' : full ? `團裡已經 ${r.LINEUP_MAX} 個人了。` : open ? `正在準備${r.workName()}，可以把練習生加進來。` : '準備下一張單曲的時候，可以把練習生加進團裡。';
+        const row = (m, right) => `<div class="rtm-mem${m.bench ? '' : ' is-on'}">${face(m)}${who(m)}${right}</div>`;
+        return `<div class="rtm-lineup"><p class="rtm-head"><b>出道組 ${T.length} 人${B.length ? `　練習生 ${B.length} 人` : ''}</b><span>${tip}</span></p>
+<div class="rtm-list">${T.map(m => row(m, '<em>出道組</em>')).join('')}${B.map(m => row(m, open && !full ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : '<em>練習生</em>')).join('')}</div></div>`;
     }
     function nameHtml(o) {
         const { esc, fa } = o, c = color(), n = o.draft !== undefined ? o.draft : named();

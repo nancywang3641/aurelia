@@ -2757,7 +2757,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
         },
         user(ev, notes) {
             const r = R(), st = r.get(), P = this.P();
-            const one = (m) => { const F = m.profile || {}; return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${F.tagline ? '，' + F.tagline : ''}）`, F.voice ? `講話：${F.voice}` : '',
+            const one = (m) => { const F = m.profile || {}; return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '還沒出道的練習生，' : ''}${m.role}，個性：${m.trait}${F.tagline ? '，' + F.tagline : ''}）`, F.voice ? `講話：${F.voice}` : '',
                 `心情 ${m.mood}、體力 ${m.sta}、本週狀態 ${r.formOf ? r.formOf(m) : ''}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`].filter(Boolean).join('；'); };
             const cast = st.members.filter(m => (ev.cast || []).includes(m.id)), others = st.members.filter(m => !(ev.cast || []).includes(m.id));
             const rel = [];
@@ -3232,7 +3232,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     // 練習生資料夾的分頁耳：每個人、他們之間、團的履歷（出道公演紀錄，打過才有）、找人
     function folderTabs(on) {
         const st = R().get(), ms = st.members, tab = (k, attr, html) => `<button type="button" class="rawa-tabx${on === k ? ' is-on' : ''}" ${attr}>${html}</button>`;
-        return `<div class="rawa-tabs">${ms.map(x => tab(x.id, `data-file="${esc(x.id)}"`, esc(x.name))).join('')}${ms.length > 1 || on === 'rel' ? tab('rel', 'data-act="rel"', fa('fa-people-arrows') + '他們之間') : ''}${tab('team', 'data-act="team"', fa('fa-flag') + '團的事')}${ms.length < R().MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>`;
+        return `<div class="rawa-tabs">${tab('team', 'data-act="team"', fa('fa-flag') + '團的事')}${ms.map(x => tab(x.id, `data-file="${esc(x.id)}"`, esc(x.name))).join('')}${ms.length > 1 || on === 'rel' ? tab('rel', 'data-act="rel"', fa('fa-people-arrows') + '他們之間') : ''}${ms.length < R().MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>`;
     }
     function openFolder(id) {
         ui.relOn = false;
@@ -3246,7 +3246,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
   <div class="rawa-dossier-photo" data-r="file-photo" data-file-watch="${esc(m.id)}" role="button" tabindex="0" title="去監控看他"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
-    <p class="rawa-dossier-typed">位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　${weeklyPayLabel()}：${money(r.weeklyPay(m))}　信任：${m.trust != null ? m.trust : 60}</p>
+    <p class="rawa-dossier-typed">${m.bench ? '練習生（還沒出道）　' : ''}位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　${weeklyPayLabel()}：${money(r.weeklyPay(m))}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('狀態', R().formOf(m))}${bar('心情', m.mood)}</div>
     ${sigLine(m)}
@@ -3289,7 +3289,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         const S = Studio();
         if (!S) { toast('錄音室還沒準備好'); return; }
         closeSheet();
-        const st = R().get(), m = st.members.find(x => x.lead) || cur() || st.members[0];
+        const st = R().get(), m = R().team().find(x => x.lead) || R().team()[0];
         S.open({ root, R: R(), member: m, toast, fa, esc, charOf: (x) => Looks.char(x && x.look), fitShoot: (cos, list, step) => Photos.fit(cos, list, step), cardShoot: (cos, title, list, step) => Photos.cards(cos, title, list, step), albumShoot: (cos, title, plan, step) => Photos.album(cos, title, plan, step), cardWrite: (ids, opt) => CardNote.write(ids, opt), fitReady: () => Photos.ready(), photoUrl: (k) => Photos.url(k), faceOf: (x) => x.photo ? Photos.url(x.photo).then(u => u ? `<img src="${esc(u)}" alt="">` : x.look ? Looks.face(x.look, moodExpr(x)) : '') : x.look ? Looks.face(x.look, moodExpr(x)) : '', onClose: () => { if (root) renderAll(); } });   // faceOf：CD 盒旁拍立得的照片，跟課表那排同一套（試鏡照優先）
     }
     function stopTake() { }   // 舊合成音試聽留下的呼叫點；錄音室自己管聲音
@@ -3298,7 +3298,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     const Team = () => win.OS_RAW_TEAM || window.OS_RAW_TEAM;
     function openTeam(tab) {
         const body = sheet('練習生資料夾', `${folderTabs('team')}<div class="rawa-debut-rec is-team"><div class="rtm-body" data-r="team"></div></div>`, { wide: true, cls: 'is-obj is-folder' });
-        Team().paint(body.querySelector('[data-r="team"]'), { esc, fa, toast, tab: tab || 'name', record: debutRecord(), redraw: (k) => { sfx('slot'); openTeam(k); } });
+        Team().paint(body.querySelector('[data-r="team"]'), { esc, fa, toast, tab: tab || 'name', record: debutRecord(), face: (x) => x.photo ? Photos.url(x.photo).then(v => v ? `<img src="${esc(v)}" alt="" draggable="false">` : '') : '', redraw: (k) => { sfx('slot'); openTeam(k); } });
     }
     function debutRecord() {
         const r = R(), st = r.get(), d = st.debut;
@@ -3323,13 +3323,13 @@ ${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}`;
             root.appendChild(el);
             const tc = Team().color(), stg0 = el.querySelector('.rawa-show-stage');
             if (tc) { stg0.classList.add('has-team'); stg0.style.setProperty('--rtm', tc.hex); }
-            buildShowDolls(el.querySelector('[data-r="show-stage"]'), st.showcase ? st.showcase.center : (st.members.some(m => m.id === ui.showCenter) ? ui.showCenter : r.showCenterDefault()));
+            buildShowDolls(el.querySelector('[data-r="show-stage"]'), st.showcase ? st.showcase.center : (r.showTeam().some(m => m.id === ui.showCenter) ? ui.showCenter : r.showCenterDefault()));
         }
         const panel = el.querySelector('[data-r="show-panel"]');
         const big = el.querySelector('.rawa-show-big');
         if (big) big.remove();
         const ss = st.showcase;
-        if (!ss && !st.members.some(m => m.id === ui.showCenter)) ui.showCenter = r.showCenterDefault();
+        if (!ss && !r.showTeam().some(m => m.id === ui.showCenter)) ui.showCenter = r.showCenterDefault();
         placeShowDolls(ss ? ss.center : ui.showCenter);
         if (!ss) {
             const pp = r.showPrep(), sg = (v) => (v > 0 ? '+' : '') + v + '%';
@@ -3338,10 +3338,10 @@ ${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}`;
 <span${pp.mv.done ? '' : ' class="is-none"'}>${fa('fa-film')}MV ${pp.mv.done ? pp.mv.grade + ' 級' : '還沒拍好'}<b>${sg(pp.mv.add)}</b></span>
 <span${pp.cd.done ? '' : ' class="is-none"'}>${fa('fa-record-vinyl')}實體 CD ${pp.cd.done ? `首週 ${pp.cd.sales.toLocaleString()} 張` : '還沒發'}<b>${sg(pp.cd.add)}</b></span>
 <span${pp.cos ? '' : ' class="is-none"'}>${fa('fa-shirt')}${pp.cos ? `穿「${esc(pp.cos)}」` : '還沒定裝，穿平常的衣服'}</span>
-<button type="button" class="rawa-show-team${Team().named() ? '' : ' is-none'}" data-act="show-team">${fa('fa-flag')}${Team().named() ? esc(Team().named()) : '還沒取團名'}</button>
+<button type="button" class="rawa-show-team${Team().named() ? '' : ' is-unset'}" data-act="show-team">${fa('fa-flag')}${Team().named() ? esc(Team().named()) : '還沒取團名'}</button>
 <small>每段成功率照上面加減；公演收入和新粉絲 ×${pp.mult}</small></div>`;
             panel.innerHTML = `${prep}<p class="rawa-note">定稿：${st.demo.final === 'stage' ? '舞台版' : '清唱版'}。播出中會碰到三個狀況，每次選一種處理方式。</p>
-${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${st.members.map(m => `<button type="button" class="rawa-show-cbtn${m.id === ui.showCenter ? ' is-on' : ''}" data-show-center="${esc(m.id)}" aria-pressed="${m.id === ui.showCenter}">${esc(m.name)}</button>`).join('')}<small>站中間的人多拿舞台粉，資源帳記一次中心。</small></div>` : ''}
+${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${r.showTeam().map(m => `<button type="button" class="rawa-show-cbtn${m.id === ui.showCenter ? ' is-on' : ''}" data-show-center="${esc(m.id)}" aria-pressed="${m.id === ui.showCenter}">${esc(m.name)}</button>`).join('')}<button type="button" class="rawa-show-cbtn is-swap" data-act="show-lineup">${fa('fa-people-group')}換上台的人（${r.showTeam().length}／${st.members.length}）</button><small>站中間的人多拿舞台粉，資源帳記一次中心。</small></div>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-act="show-close">先不要</button><button type="button" class="rawa-btn is-rose" data-act="show-start">${fa('fa-circle')}開始正式播出</button></div>`;
             return;
         }
@@ -3380,7 +3380,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const st = R().get();
         stage.querySelectorAll('.rawa-doll').forEach(x => x.remove());
         showDispose();
-        const cast = st.members.slice().sort((a, b) => (b.vocal + b.dance + b.charm) - (a.vocal + a.dance + a.charm)).slice(0, 7);
+        const cast = R().showTeam().slice().sort((a, b) => (b.vocal + b.dance + b.charm) - (a.vocal + a.dance + a.charm)).slice(0, 7);
         if (centerId && !cast.some(m => m.id === centerId)) { const cm = st.members.find(m => m.id === centerId); if (cm) cast.splice(cast.length - 1, 1, cm); }
         stage.style.setProperty('--n', String(Math.max(1, cast.length)));   // CSS 照人數算小人多大
         const tok = (buildShowDolls.tok = (buildShowDolls.tok || 0) + 1);
@@ -3552,7 +3552,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'rel': openRel(); break;
             case 'team': sfx('folder'); openTeam(); break;
             case 'debut': sfx('folder'); openTeam('record'); break;
-            case 'show-team': pageGo(() => { const s = root.querySelector('.rawa-show'); if (s) { showDispose(); s.remove(); } openTeam(); }); break;
+            case 'show-team': case 'show-lineup': pageGo(() => { const s = root.querySelector('.rawa-show'); if (s) { showDispose(); s.remove(); } openTeam(act.dataset.act === 'show-lineup' ? 'lineup' : 'name'); }); break;
             case 'sched': ui.book = null; renderAll(); break;
             case 'jobs': ui.openJob = null; openJobs(); break;
             case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) { sfx('slot'); toast('週一到週五排好了，週六和通告格沒動'); } else toast('企劃只排一天，點一個日期就好'); } break; }

@@ -436,6 +436,45 @@
             },
         },
     };
+    // ── 出道組和練習生（12-22）：公演過了以後，沒上台的人掛 m.bench＝{ w 哪一週, n 錯過幾次, from }，留下來照常上課；沒有 bench 的就是出道組。
+    //   出道前人人都還是練習生，不掛。整團的事（打歌、CD、MV、定裝、小卡、資源帳）只算出道組。舊存檔沒有 bench＝全員出道組。
+    const LINEUP_MIN = 4, LINEUP_MAX = 7;
+    const debuted = () => !!(st.debut && st.debut.passed);
+    function team() { const t = st.members.filter(m => !m.bench); return t.length ? t : st.members; }
+    function trainees() { return st.members.filter(m => m.bench && team().indexOf(m) < 0); }
+    const lineupMin = () => Math.min(LINEUP_MIN, st.members.length);
+    // 公演上台的人：玩家挑的；沒挑過＝7 個人以內全上，超過就照三項加起來最高的
+    function lineup() {
+        const has = (st.lineup || []).filter(id => st.members.some(m => m.id === id)).slice(0, LINEUP_MAX);
+        if (has.length >= lineupMin() && has.length) return has;
+        const all = st.members.slice();
+        if (all.length <= LINEUP_MAX) return all.map(m => m.id);
+        const top = all.slice().sort((x, y) => (y.vocal + y.dance + y.charm) - (x.vocal + x.dance + x.charm)).slice(0, LINEUP_MAX).map(m => m.id);
+        return all.filter(m => top.includes(m.id)).map(m => m.id);
+    }
+    function lineupToggle(id) {
+        if (st.showcase || debuted() || !st.members.some(m => m.id === id)) return { ok: false, why: '' };
+        const cur = lineup(), on = cur.includes(id);
+        if (on && cur.length <= lineupMin()) return { ok: false, why: `最少 ${lineupMin()} 個人上台` };
+        if (!on && cur.length >= LINEUP_MAX) return { ok: false, why: `最多 ${LINEUP_MAX} 個人上台` };
+        const next = on ? cur.filter(x => x !== id) : cur.concat([id]);
+        st.lineup = st.members.filter(m => next.includes(m.id)).map(m => m.id);
+        save(); emit();
+        return { ok: true, on: !on };
+    }
+    // 這場公演台上的人（開播以後照開播那一刻的名單）
+    function showTeam() { const ids = (st.showcase && st.showcase.who) || lineup(), t = st.members.filter(m => ids.includes(m.id)); return t.length ? t : st.members; }
+    // 出道以後加新成員：準備下一張的時候（還沒開始拍 MV、還沒發 CD），把練習生加進團裡
+    function joinOpen() { const s = st.demo && st.demo.song; return debuted() && workNo() > 1 && !releaseOf() && !(s && mvOf(s.id)); }
+    function joinTeam(id) {
+        const m = st.members.find(x => x.id === id);
+        if (!m || !m.bench || !joinOpen() || team().length >= LINEUP_MAX) return false;
+        delete m.bench;
+        m.joined = st.week; m.mood = clamp(m.mood + 20, 0, 100); m.trust = clamp((m.trust != null ? m.trust : 60) + 8, 0, 100);
+        circleNote({ kind: 'join', who: id, text: `${m.name}正式加入，${workName()}一起上` });
+        save(); emit();
+        return true;
+    }
     function makeLead(team) {
         const L = LEADS[team === 'girl' ? 'girl' : 'boy'];
         const m = makeMember(team, 'street', '主唱', []);
@@ -768,7 +807,7 @@
     function cardMat() { const c = cardsOf(); return CARD_MATS.find(m => m.id === (c && c.mat)) || CARD_MATS[1]; }
     function setCardMat(id) { const c = cardsOf(), m = CARD_MATS.find(x => x.id === id); if (!c || !m) return null; c.mat = m.id; save(); emit(); return m; }
     function cdUnitCost(pack) { return pack.cost + (cardsOf() ? cardMat().cost : 0); }
-    function cdCardsPer(pack) { return pack.cards || st.members.length; }
+    function cdCardsPer(pack) { return pack.cards || team().length; }
     function releaseOf() { const r = st.demo && st.demo.release; return r && r.at ? r : null; }
     // 第幾張（12-14）：發完的收在 st.works，正在做的是下一張
     function workNo() { return (Array.isArray(st.works) ? st.works.length : 0) + 1; }
@@ -815,11 +854,12 @@
         if (st.money < f.promo.cost) return { ok: false, why: `帳上不夠付宣傳費（要 ℛ${f.promo.cost}）` };
         st.money += f.net;
         st.fans += f.newFans;
-        const per = Math.round(f.newFans * PERSONAL_SHARE / Math.max(1, st.members.length));
-        st.members.forEach(m => addFans(m, 'music', per));
+        const per = Math.round(f.newFans * PERSONAL_SHARE / Math.max(1, team().length));
+        team().forEach(m => addFans(m, 'music', per));
         const title = main.title || workName();
         st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false, mat: f.mat ? f.mat.id : '', cardsPrinted: f.cardsPrinted };
-        circleNote({ kind: 'cd', text: `${workName()}《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: st.members.map(m => m.id) });
+        circleNote({ kind: 'cd', text: `${workName()}《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: team().map(m => m.id) });
+        if (workNo() > 1) trainees().forEach(m => { m.bench.n = (m.bench.n | 0) + 1; });   // 這張也沒輪到他
         promoStart(title);   // 下週起打歌
         st.forum.push(`【唱片行】素顏企劃${workName()}《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
         save(); emit();
@@ -830,10 +870,10 @@
         const old = cardsOf(), first = !old;
         st.demo.cards = { mode: mode === 'gpt' ? 'gpt' : 'doll', k: (costume() || {}).k || '', at: Date.now(), keys: Object.assign({}, keys || {}), notes: Object.assign({}, (old && old.notes) || {}) };   // 背面的話換照片不丟
         if (old && old.al) st.demo.cards.al = old.al;   // 專輯視覺照另外拍（重拍小卡、大照沒拍成也不丟）
-        if (first && st.members.length) {
-            st.members.forEach(m => addFans(m, 'face', 25));
-            st.fans += 15 * st.members.length;
-            circleNote({ kind: 'card', text: workName() + '的小卡出了', whoAll: st.members.map(m => m.id) });
+        if (first && team().length) {
+            team().forEach(m => addFans(m, 'face', 25));
+            st.fans += 15 * team().length;
+            circleNote({ kind: 'card', text: workName() + '的小卡出了', whoAll: team().map(m => m.id) });
         }
         save(); emit();
         return { first, cards: st.demo.cards };
@@ -842,14 +882,14 @@
     //   存 st.demo.cards.notes[id] = { text, sign, doodle }
     const CARD_DOODLES = ['heart', 'star', 'smile', 'note', 'sun', 'none'];
     function cardNotes() { const c = cardsOf(); return (c && c.notes) || {}; }
-    function cardNotesMissing() { const n = cardNotes(); return st.members.filter(m => !(n[m.id] && n[m.id].text)).map(m => m.id); }
+    function cardNotesMissing() { const n = cardNotes(); return team().filter(m => !(n[m.id] && n[m.id].text)).map(m => m.id); }
     function setCardNotes(map) {
         const c = cardsOf();
         if (!c) return null;
         c.notes = Object.assign({}, c.notes || {});
         Object.keys(map || {}).forEach(id => {
             const x = map[id];
-            if (!x || !x.text || !st.members.some(m => m.id === id)) return;
+            if (!x || !x.text || !team().some(m => m.id === id)) return;
             c.notes[id] = { text: String(x.text).slice(0, 120), sign: String(x.sign || '').slice(0, 16), doodle: CARD_DOODLES.includes(x.doodle) ? x.doodle : 'none' };
         });
         save(); emit();
@@ -909,19 +949,19 @@
         const cId = (parts && parts.center) || showCenterDefault();
         const recent = circleState().feed.slice(-8).map(x => `第 ${x.week} 週：${x.text}`);
         const one = (m) => {
-            const P = m.profile || {}, others = st.members.filter(o => o.id !== m.id);
+            const P = m.profile || {}, others = team().filter(o => o.id !== m.id);
             const rel = others.map(o => { const r = relOf(m.id, o.id); return r && r.line ? `跟${o.name}：${r.line}` : ''; }).filter(Boolean).slice(0, 3);
             const last = others.map(o => relOf(m.id, o.id)).filter(r => r && r.log && r.log.length).map(r => r.log[0]).sort((x, y) => (y.w | 0) - (x.w | 0))[0];
             const pl = parts ? partLines(parts, m.id) : null;
-            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}${m.id === cId && st.members.length > 1 ? '，這首站中心位' : ''}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}${m.id === cId && team().length > 1 ? '，這首站中心位' : ''}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
                 P.voice ? `講話：${P.voice}` : '', `心情 ${m.mood}`, pl ? `主打裡自己唱 ${Math.round(pl.lines)} 行` : '',
                 rel.length ? rel.join('；') : '', last ? `最近：${last.text}` : '',
                 shot && m.app && m.app.outfit ? `平常穿：${m.app.outfit}` : ''].filter(Boolean).join('；');
         };
         const cos = costume();
-        return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，${workName()}《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。${teamLine()}`,
+        return [`第 ${st.week} 週，${team().length} 人的${st.team === 'girl' ? '女團' : '男團'}素顏企劃 RAW，${workName()}《${title}》${(st.demo.release ? '，實體 CD 已經發了' : '')}。${teamLine()}`,
             shot ? (cos ? `這次的舞台裝：「${cos.name}」（${cos.en || ''}）` : '還沒定舞台裝。') : '',
-            shot ? '要拍小卡、寫背面的人：' : '要寫背面的人：', ...st.members.filter(m => ids.includes(m.id)).map(one),
+            shot ? '要拍小卡、寫背面的人：' : '要寫背面的人：', ...team().filter(m => ids.includes(m.id)).map(one),
             recent.length ? '最近發生的事：\n' + recent.join('\n') : '',
             album && main ? [`這首歌：${main.hook ? '副歌那句「' + main.hook + '」' + (main.hookZh ? '（' + main.hookZh + '）' : '') : ''}${main.sound ? '；曲風：' + String(main.sound).slice(0, 160) : ''}`,
                 (main.zh || main.lyrics) ? '歌詞（中文）：\n' + String(main.zh || main.lyrics).slice(0, 600) : ''].filter(Boolean).join('\n') : ''].filter(Boolean).join('\n');
@@ -931,7 +971,7 @@
     function costumeOf(memberId, centerId) {
         const c = costume();
         if (!c) return null;
-        const looks = c[st.team === 'girl' ? 'girl' : 'boy'], ms = st.members, solo = ms.length <= 1;
+        const looks = c[st.team === 'girl' ? 'girl' : 'boy'], ms = team(), solo = ms.length <= 1;
         const cid = !solo && ms.some(m => m.id === centerId) ? centerId : '';
         let base;
         if (solo || memberId === cid) base = looks[0];
@@ -1102,7 +1142,7 @@
     }
     // 給星圈那一通和辦公室看的那份：每人一列，兩種算法都給
     function resTable() {
-        return st.members.map(m => {
+        return team().map(m => {
             const r = resOf(m.id);
             return { id: m.id, name: m.name, role: m.role, lines: r.lines, linesAll: r.linesAll, center: r.center, solo: r.solo, group: r.group, songs: r.songs, shows: r.shows,
                 seen: r.solo + r.center, seenAll: r.solo + r.group + r.songs + r.shows,
@@ -1203,24 +1243,24 @@
         const p = st.promo, idx = promoIdx();
         if (!p || idx < 0) return 0;
         if (p.doneWeek === st.week) return p.last;
-        const n = st.members.length || 1;
-        const avg3 = st.members.reduce((a, m) => a + (m.vocal + m.dance + m.charm) / 3, 0) / n;
-        const fAvg = st.members.reduce((a, m) => a + formOf(m), 0) / n;
-        let score = avg3 * formMul(fAvg) + Math.min(30, st.fans / 150) + (st.rep || 0) / 10 + (st.members.some(m => sigList(m).some(x => x.on)) ? 4 : 0);
+        const n = team().length || 1;
+        const avg3 = team().reduce((a, m) => a + (m.vocal + m.dance + m.charm) / 3, 0) / n;
+        const fAvg = team().reduce((a, m) => a + formOf(m), 0) / n;
+        let score = avg3 * formMul(fAvg) + Math.min(30, st.fans / 150) + (st.rep || 0) / 10 + (team().some(m => sigList(m).some(x => x.on)) ? 4 : 0);
         const fin = idx === p.weeks - 1;
         if (fin && p.shows) score += (p.pts / p.shows) * 0.25;   // 決戰：前幾週累積的聲量也算
         const rank = clamp(Math.round(12 - score / 8 + rand(-1, 1)), 1, 10);
         p.shows++; p.pts += score; p.last = rank; p.best = Math.min(p.best, rank); p.doneWeek = st.week;
-        if (p.shows === 1) { rep.notes.push(`第一次上音樂節目，《${p.title}》排第 ${rank} 名`); circleNote({ kind: 'promo', text: `第一次上音樂節目，《${p.title}》第 ${rank} 名`, whoAll: st.members.map(m => m.id) }); }
+        if (p.shows === 1) { rep.notes.push(`第一次上音樂節目，《${p.title}》排第 ${rank} 名`); circleNote({ kind: 'promo', text: `第一次上音樂節目，《${p.title}》第 ${rank} 名`, whoAll: team().map(m => m.id) }); }
         else rep.notes.push(`音樂節目《${p.title}》第 ${rank} 名${fin ? '（打歌最後一週・決戰）' : ''}`);
         if (fin) {
             p.result = rank === 1 ? 'win' : rank === 2 ? 'second' : 'miss';
             const g = { win: [600, 6], second: [250, 2], miss: [100, 0] }[p.result];
             st.fans += g[0]; st.rep = clamp((st.rep || 0) + g[1], 0, 100);
-            st.members.forEach(m => addFans(m, 'music', Math.round(g[0] * 0.1)));
+            team().forEach(m => addFans(m, 'music', Math.round(g[0] * 0.1)));
             const txt = p.result === 'win' ? `《${p.title}》拿下音樂節目一位` : p.result === 'second' ? `《${p.title}》差一名，第二` : `《${p.title}》打歌期結束，最好第 ${p.best} 名`;
             rep.notes.push(txt + `，粉絲 +${g[0]}${g[1] ? '、口碑 +' + g[1] : ''}`);
-            circleNote({ kind: 'promo', text: txt, whoAll: st.members.map(m => m.id) });
+            circleNote({ kind: 'promo', text: txt, whoAll: team().map(m => m.id) });
             st.forum.push(p.result === 'win' ? `【熱搜】素顏企劃《${p.title}》一位！安可舞台有人哭了。` : `【論壇】《${p.title}》打歌期結束，粉絲在算下一張什麼時候回歸。`);
         }
         return rank;
@@ -1328,7 +1368,7 @@
         const ms = st.members, out = {}, at = {}, short = {}, pk = opt.pk || {}, hints = opt.hints || {};
         const isJob = (sid) => st.activeJobs.some(j => j.uid === sid);
         ms.forEach(m => { out[m.id] = m.sched.map(sid => isBlock(sid) && !isJob(sid) && sid !== 'music_show' ? sid : null); });
-        if (promoOn()) ms.forEach(m => { if (!out[m.id][PROMO_DAY]) out[m.id][PROMO_DAY] = 'music_show'; });   // 打歌那天全團鎖住
+        if (promoOn()) team().forEach(m => { if (!out[m.id][PROMO_DAY]) out[m.id][PROMO_DAY] = 'music_show'; });   // 打歌那天出道組鎖住
         const free = (id, d, n) => { for (let i = d; i < d + n; i++) if (i > 5 || out[id][i]) return false; return true; };
         // 通告：玩家定的那天（沒定照甲方希望那天）優先，放不下從週一往後找；人照玩家派的，沒派照那一項最強。
         //   照希望那天放會卡住別張的話（有一張放不下），改成長的先放、一律從週一往後塞再算一次，放得少的那次不算
@@ -1341,7 +1381,7 @@
                 const n = Math.min(6, j.need);
                 const inv = j.inviteFor && ms.find(m => m.id === j.inviteFor);
                 const set = inv ? [inv] : (j.who || []).map(id => ms.find(m => m.id === id)).filter(Boolean);
-                const who = set.length ? set : ms.slice().sort((a, b) => (b[j.reqStat] || 0) - (a[j.reqStat] || 0));
+                const who = set.length ? set : ms.slice().sort((a, b) => (a.bench ? 1 : 0) - (b.bench ? 1 : 0) || (b[j.reqStat] || 0) - (a[j.reqStat] || 0));   // 沒派人：出道組先
                 const first = j.day != null ? j.day : useBest && j.best != null ? j.best : 0;
                 const days = [first, 0, 1, 2, 3, 4, 5].filter((d, i, a) => a.indexOf(d) === i);
                 for (const m of who) {
@@ -1368,6 +1408,7 @@
         // 錄 Demo、拍 MV：格數照還差幾天。玩家派了人和日子就照那些格子放（日子先、人輪著）；沒派照推薦：唱（錄音）、跳魅（拍 MV）最好、體力 30 以上的人
         if (k === 'work' || k === 'self') {
             const dq = demoCur(), mv = mvCur();
+            const crew = sid => sid === 'mv_shoot' ? team() : debuted() ? team() : ms;
             const spread = (sid, need, key) => {
                 const p = pk[sid], cells = [];
                 if (p && p.off) return;
@@ -1376,7 +1417,7 @@
                     const days = p.days && p.days.length ? p.days.slice().sort((a, b) => a - b) : [0, 1, 2, 3, 4, 5];
                     for (const d of days) for (const id of who) { if (need <= 0) break; if (!out[id][d]) { out[id][d] = sid; cells.push([id, d]); need--; } }
                 } else {
-                    const order = ms.slice().sort((a, b) => key(b) - key(a));
+                    const order = crew(sid).slice().sort((a, b) => key(b) - key(a));
                     for (let d = 0; d < 5 && need > 0; d++) for (const m of order) { if (need <= 0) break; if (!out[m.id][d] && m.sta >= 30) { out[m.id][d] = sid; cells.push([m.id, d]); need--; break; } }
                 }
                 at[sid] = cells;
@@ -1733,9 +1774,9 @@
                     mv.center = cm ? cm.id : '';
                     const fg = mv.grade === 'S' ? 260 : mv.grade === 'A' ? 160 : 90;
                     st.fans += fg;
-                    st.members.forEach(x => addFans(x, 'stage', Math.round(fg * 0.2)));
-                    if (cm && st.members.length > 1) { resOf(cm.id).center++; addFans(cm, 'stage', Math.round(fg * 0.15)); }
-                    circleNote({ kind: 'mv', text: '《' + (mv.title || '主打') + '》MV 上線' + (cm && st.members.length > 1 ? '，' + cm.name + '站中間' : '') });
+                    team().forEach(x => addFans(x, 'stage', Math.round(fg * 0.2)));
+                    if (cm && team().length > 1) { resOf(cm.id).center++; addFans(cm, 'stage', Math.round(fg * 0.15)); }
+                    circleNote({ kind: 'mv', text: '《' + (mv.title || '主打') + '》MV 上線' + (cm && team().length > 1 ? '，' + cm.name + '站中間' : '') });
                     rep.notes.push(`《${mv.title || '主打'}》MV 拍完上線了，評級 ${mv.grade}，粉絲 +${fg}。去錄音室 CD 盒看`);
                     st.members.forEach(x => { x.sched = x.sched.map(s => s === 'mv_shoot' ? 'rest' : s); });   // 拍完了，課表上剩下的拍攝格換回休息
                     out.push(_fx(m, `《${mv.title || '主打'}》MV 殺青！`, `${mv.grade} 級`, 'good', 'clap', 'beam'));
@@ -1994,7 +2035,7 @@
         const ms = s.members || [];
         out.push(ms.length ? `團員 ${ms.length} 人（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
         ms.forEach(m => {
-            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
+            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
                 + `（${(m.sched || []).map(nameOf).join('、')}）`);
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
@@ -2246,7 +2287,7 @@
     }
 
     // ── 週日外出（原型 renderMap 的四個地點）
-    function avg(k) { return st.members.length ? Math.round(st.members.reduce((s, m) => s + m[k], 0) / st.members.length) : 0; }
+    function avg(k, list) { const l = list || st.members; return l.length ? Math.round(l.reduce((s, m) => s + m[k], 0) / l.length) : 0; }
     function outings() {
         const canExam = st.stage === 1 && avg('vocal') >= 34 && avg('dance') >= 34 && avg('charm') >= 34;
         return [
@@ -2395,6 +2436,7 @@
             profile: { tagline: p.title, found: p.found, life: p.life, personality: p.personality, why: p.want, voice: p.voice } });
         m.note = `你在${p.place}認識的人。`;
         st.money -= signFeeOf(p);
+        if (debuted()) m.bench = { w: st.week, n: 0, from: 'sign' };
         st.members.push(m);
         p.signed = true;
         save(); emit();
@@ -2430,7 +2472,7 @@
         const c = st.scoutPool.find(x => x.id === candId);
         if (!c || c.signed || st.members.length >= MAX_MEMBERS || st.money < c.signFee) return false;
         st.money -= c.signFee; c.signed = true;
-        st.members.push(Object.assign({}, c, { doing: '剛報到' }));
+        st.members.push(Object.assign({}, c, { doing: '剛報到' }, debuted() ? { bench: { w: st.week, n: 0, from: 'sign' } } : {}));   // 出道以後簽的人從練習生開始
         save(); emit();
         return true;
     }
@@ -2455,7 +2497,7 @@
     }
     function showReady() { return !showLock() && st.demo.finished && !!st.demo.final && st.fans >= 500; }
     function showScenes() {
-        const by = (k) => st.members.slice().sort((a, b) => b[k] - a[k])[0] || {};
+        const by = (k) => showTeam().slice().sort((a, b) => b[k] - a[k])[0] || {};
         const v = by('vocal').name || '主唱', d = by('dance').name || v;
         return [
             { act: '開場', text: `燈光暗下，${v}的耳返突然爆音！`, a: { label: `${v}直接清唱壓場`, stat: 'vocal' }, b: { label: `${d}即興跳 15 秒撐住`, stat: 'dance' } },
@@ -2474,12 +2516,13 @@
         return { song, mv: mvP, cd, cos: cos ? cos.name : '', add: song.add + mvP.add + cd.add, mult: +(1 + song.mult + mvP.mult + cd.mult).toFixed(2) };
     }
     function showRate(stat) {
-        let r = 45 + avg(stat) * 0.9 + (st.members.some(m => sigOn(m, stat)) ? 5 : 0);
+        const on = showTeam();
+        let r = 45 + avg(stat, on) * 0.9 + (on.some(m => sigOn(m, stat)) ? 5 : 0);
         if (st.demo.final === 'clean' && stat === 'vocal') r += 10;
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
         r += showPrep().add;
-        const fAvg = st.members.length ? st.members.reduce((s, m) => s + formOf(m), 0) / st.members.length : FORM_START;
-        return clamp(Math.round(clamp(r, 25, 95) * formMul(fAvg)), 20, 95);   // 全團本週狀態平均
+        const fAvg = on.length ? on.reduce((s, m) => s + formOf(m), 0) / on.length : FORM_START;
+        return clamp(Math.round(clamp(r, 25, 95) * formMul(fAvg)), 20, 95);   // 全團本週狀態平均（只算上台的）
     }
     // 下一步（12-14）：公演打完以後封面、週報那句；照正在做的這張走到哪
     function nextGoal() {
@@ -2498,11 +2541,11 @@
         return { k: 'next', text: `《${d.song.title || ''}》發完了。想回歸就去錄音室發行資料按「準備下一張」。` };
     }
     // 公演站中間的人：沒挑就是魅力最高的那位
-    function showCenterDefault() { const m = st.members.slice().sort((a, b) => b.charm - a.charm)[0]; return m ? m.id : ''; }
+    function showCenterDefault() { const m = (debuted() ? team() : showTeam()).slice().sort((a, b) => b.charm - a.charm)[0]; return m ? m.id : ''; }
     function showStart(centerId) {
         if (!showReady()) return false;
-        const c = st.members.some(m => m.id === centerId) ? centerId : showCenterDefault();
-        st.showcase = { step: 0, score: 0, react: '', center: c }; save(); emit(); return true;
+        const who = lineup(), c = who.includes(centerId) ? centerId : showCenterDefault();
+        st.showcase = { step: 0, score: 0, react: '', center: c, who }; save(); emit(); return true;
     }
     function showChoose(i) {
         const ss = st.showcase;
@@ -2518,7 +2561,7 @@
     function showResult() {
         const ss = st.showcase;
         if (!ss || ss.step < 3) return null;
-        const passed = ss.score >= 2 || (avg('vocal') + avg('dance') + avg('charm')) >= 120, k = showPrep().mult;
+        const passed = ss.score >= 2 || (avg('vocal', showTeam()) + avg('dance', showTeam()) + avg('charm', showTeam())) >= 120, k = showPrep().mult;
         return { passed, mult: k, money: Math.round((passed ? 6500 : 2200) * k), fans: Math.round((passed ? 680 : 180) * k) };
     }
     function showFinish() {
@@ -2527,14 +2570,19 @@
         st.money += r.money; st.fans += r.fans;
         circleNote({ kind: 'show', text: r.passed ? '公演成功' : '公演沒過關' });
         const cm = st.members.find(m => m.id === (st.showcase && st.showcase.center));
-        st.members.forEach(m => { resOf(m.id).shows++; });
-        if (cm && st.members.length > 1) {
+        const on = showTeam(), out = st.members.filter(m => !on.includes(m));
+        on.forEach(m => { resOf(m.id).shows++; });
+        if (cm && on.length > 1) {
             resOf(cm.id).center++; cm.mood = clamp(cm.mood + 6, 0, 100); addFans(cm, 'stage', Math.round(r.fans * 0.15));
             circleNote({ kind: 'center', who: cm.id, text: cm.name + '站公演的中間' });
         }
-        if (r.passed) st.stage = 3;
+        if (r.passed) {
+            st.stage = 3;
+            on.forEach(m => { m.deb = st.week; });
+            out.forEach(m => { m.bench = { w: st.week, n: 1, from: 'show' }; m.mood = clamp(m.mood - 15, 0, 100); circleNote({ kind: 'snub', who: m.id, text: `${m.name}這次沒有出道，留在公司繼續練習` }); });
+        }
         const prev = st.debut;
-        st.debut = { passed: r.passed, week: st.week, score: (st.showcase && st.showcase.score) | 0, center: (cm && cm.id) || '', money: r.money, fans: r.fans, tries: ((prev && prev.tries) | 0) + 1 };
+        st.debut = { passed: r.passed, week: st.week, score: (st.showcase && st.showcase.score) | 0, center: (cm && cm.id) || '', money: r.money, fans: r.fans, tries: ((prev && prev.tries) | 0) + 1, who: on.map(m => m.id), out: r.passed ? out.map(m => m.id) : [] };
         st.demo.show = { passed: r.passed, week: st.week };
         st.showcase = null;
         refreshJobBoard();
@@ -2547,6 +2595,7 @@
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,
+        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam,
         brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, weeklyPay, royalty,

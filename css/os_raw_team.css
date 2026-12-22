@@ -35,6 +35,27 @@
 /* 公演前那排裡的團名鈕、實體 CD 的書背 */
 .rawa-show-team { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid #ae7390; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .rawa-show-team i { color: var(--rawa-gold); }
-.rawa-show-team.is-none { border-style: dashed; }
+.rawa-show-team.is-unset { border-style: dashed; }
 .rrl-host.has-team .rrl-cd-spine { background: repeating-linear-gradient(0deg, #ffffff20 0 2px, transparent 2px 4.5px), color-mix(in srgb, var(--rtm) 62%, #160b1c); }
 .rrl-host.has-team .rrl-cd-back-head { border-bottom: 2px solid var(--rtm); }
+/* 名單 */
+.rtm-lineup { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.rtm-head { margin: 0; display: grid; gap: 4px; }
+.rtm-head b { font-family: var(--rawa-serif); font-size: 18px; }
+.rtm-head span { font-size: 13px; color: #5a4c33; line-height: 1.5; }
+.rtm-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; max-height: min(320px, 44vh); overflow-y: auto; padding: 2px; }
+.rtm-mem { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 56px; padding: 5px 10px 5px 6px; border: 1px solid #dccfae; border-radius: 6px; background: #f6efdd; color: #2a2430; text-align: left; font: inherit; }
+button.rtm-mem { cursor: pointer; }
+button.rtm-mem:hover { border-color: #b8901f; }
+.rtm-mem:not(.is-on) .rtm-face { filter: grayscale(1); opacity: .7; }
+.rtm-mem.is-on { background: #fffdf7; border-color: #b8901f; }
+.rtm-face { width: 44px; height: 44px; border-radius: 4px; overflow: hidden; display: grid; place-items: center; background: #e6d8b6; font-family: var(--rawa-serif); font-size: 19px; }
+.rtm-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.rtm-who { min-width: 0; display: grid; }
+.rtm-who b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtm-who small { font-size: 12px; color: #6b5d43; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtm-mem > em { font-style: normal; font-size: 13px; color: #6b5d43; white-space: nowrap; }
+.rtm-mem.is-on > em { color: #7a5a0a; font-weight: 700; }
+.rtm-mem > em i { margin-right: 4px; }
+.rtm-mem .rawa-btn { min-height: 40px; white-space: nowrap; }
+@container (max-width: 760px) { .rtm-list { grid-template-columns: minmax(0, 1fr); max-height: min(400px, 46vh); } }

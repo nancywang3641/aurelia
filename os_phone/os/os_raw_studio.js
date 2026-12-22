@@ -739,7 +739,7 @@
         return m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (m.role || '主唱') + '。' + (P.tagline || (m.trait ? '個性：' + m.trait + '。' : ''));
     }
     function crew() {
-        const ms = S.R.get().members || [];
+        const ms = S.R.team() || [];
         return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
     }
     const many = () => !!(S.crew && S.crew.length > 1);
@@ -2230,7 +2230,7 @@
         triSay(cur ? `現在穿「${cur.name}」。要換就挑一張。` : '舞台總不能穿便服上去。挑一套，同一個色系、每個人穿的不一樣。');
         // 12-11 改成定裝間：底圖 studio_v1/fit_room.webp（2336×1752）照比例蓋滿窗。衣架上掛六套（點一套＝挑那套，挑中的往前拉出來）、
         //   左邊掛鉤上的毛衣＝穿平常的衣服、展示台上站全團小人、桌上紙卡＝換個搭法、夾板＝確認定裝（好了）、相機＝看定裝照
-        const D = SF + 'studio_v1/', mix = st.members.length > 2;
+        const D = SF + 'studio_v1/', mix = S.R.team().length > 2;
         stage(`<div class="rsd-fo"><div class="rsd-fo-scene">
   <img class="rsd-fo-bg" src="${D}fit_room.webp" alt="" draggable="false">
   <div class="rsd-fo-rack">${R.COSTUMES.map((c, k) => `<button type="button" class="rsd-cos-card${cur && cur.k === c.k ? ' is-on' : ''}" data-cos="${c.k}" style="--k:${k}" aria-label="${S.esc(c.name)}"><img src="${D}fit_cl_${FIT_CLOTH[c.k] || c.k}.webp" alt="" draggable="false"><b>${S.esc(c.name)}</b></button>`).join('')}</div>
@@ -2251,7 +2251,7 @@
         S.el.querySelectorAll('[data-cosv]').forEach(b => b.classList.toggle('is-on', b.dataset.cosv === S.cosView));
         paintCosPre();
     }
-    const fitCalls = () => Math.max(1, Math.ceil(S.R.get().members.length / 4));
+    const fitCalls = () => Math.max(1, Math.ceil(S.R.team().length / 4));
     async function paintFit(box) {
         const R = S.R, st = R.get(), cur = R.costume(), f = R.fitOf ? R.fitOf() : null, note = S.el.querySelector('[data-s="cosnote"]');
         box.classList.remove('is-wait');
@@ -2260,7 +2260,7 @@
         if (S.fitBusy) {
             if (!box.querySelector('.rsd-fit-wait')) {
                 const FXr = rawFx();
-                box.innerHTML = st.members.map(m => `<figure class="is-fit rsd-fit-wait"><span class="rsd-fit-pic"></span><span>${S.esc(m.name)}</span></figure>`).join('');
+                box.innerHTML = S.R.team().map(m => `<figure class="is-fit rsd-fit-wait"><span class="rsd-fit-pic"></span><span>${S.esc(m.name)}</span></figure>`).join('');
                 box.querySelectorAll('.rsd-fit-pic').forEach(el => { if (FXr) FXr.milk(el, '拍照中…', true); });
             }
             if (note) note.textContent = S.fitStep || '正在拍定裝照…';
@@ -2271,7 +2271,7 @@
             if (note) note.textContent = '定裝照之後做小卡用';
             return;
         }
-        const ms = st.members.filter(m => f.keys[m.id]);
+        const ms = S.R.team().filter(m => f.keys[m.id]);
         box.innerHTML = ms.map(m => `<figure class="is-fit" data-m="${S.esc(m.id)}"><button type="button" class="rsd-fit-pic" data-fitpic="${S.esc(m.id)}" aria-label="看大張：${S.esc(m.name)}"></button><span>${S.esc(m.name)}</span></figure>`).join('') + `<div class="rsd-cos-again">${btn('重拍')}</div>`;
         const fresh = S.fitFresh; S.fitFresh = false;   // 剛拍好那一輪：一張張顯影
         for (const [i, m] of ms.entries()) {
@@ -2288,7 +2288,7 @@
         const i = pics.findIndex(b => b.dataset.fitpic === id);
         if (!V || i < 0) return;
         const st = S.R.get(), cos = S.R.costume();
-        V.open(pics.map(b => { const m = st.members.find(x => x.id === b.dataset.fitpic) || {}; return { src: b.querySelector('img').src, who: m.name || '', when: cos ? cos.name + '・定裝照' : '定裝照' }; }), i,
+        V.open(pics.map(b => { const m = S.R.team().find(x => x.id === b.dataset.fitpic) || {}; return { src: b.querySelector('img').src, who: m.name || '', when: cos ? cos.name + '・定裝照' : '定裝照' }; }), i,
             { fromEl: pics[i].querySelector('img'), thumbOf: (k) => pics[k] && pics[k].querySelector('img') });
     }
     async function cosFit() {
@@ -2296,7 +2296,7 @@
         if (!cos || S.fitBusy || !S.fitShoot) return;
         if (S.fitReady && !S.fitReady()) { S.toast && S.toast('拍不了：設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口', 'bad'); return; }
         const main = st.demo.song, cId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
-        const list = st.members.map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc(m.id, cId), center: st.members.length > 1 && m.id === cId }));
+        const list = S.R.team().map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc(m.id, cId), center: S.R.team().length > 1 && m.id === cId }));
         const mine = S;
         S.fitBusy = true; S.fitStep = ''; S.cosView = 'fit'; cosView('fit');
         triSay('攝影棚約好了，一個一個進去拍。');
@@ -2322,10 +2322,10 @@
             if (narrow) { wrap.style.setProperty('--vl', wrap.scrollLeft + 'px'); wrap.style.setProperty('--vw', wrap.clientWidth + 'px'); }
         }   // 看定裝照時右邊那格變寬、卡片縮成兩欄
         if (S.cosView === 'fit') return paintFit(box);
-        const nt = S.el.querySelector('[data-s="cosnote"]'); if (nt) nt.textContent = S.R.get().members.length > 1 ? '同一個色系、每人不同件；中心位最亮' : '頭髮、臉不動，只換衣服';
+        const nt = S.el.querySelector('[data-s="cosnote"]'); if (nt) nt.textContent = S.R.team().length > 1 ? '同一個色系、每人不同件；中心位最亮' : '頭髮、臉不動，只換衣服';
         box.classList.remove('is-shoot');
-        const R = S.R, st = R.get(), main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '') || (st.members[0] || {}).id;
-        const ms = st.members.slice(0, 8);
+        const R = S.R, st = R.get(), main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '') || (S.R.team()[0] || {}).id;
+        const ms = S.R.team().slice(0, 8);
         if (!ms.length) return;
         const ci = ms.findIndex(m => m.id === centerId), row = ms.filter((m, i) => i !== ci);
         if (ci >= 0) row.splice(Math.floor(row.length / 2), 0, ms[ci]);
@@ -2356,7 +2356,7 @@
         const mx = S.el.querySelector('[data-go="cosmix"]'); if (mx) mx.disabled = !c;
         const pl = S.el.querySelector('.rsd-fo-plain'); if (pl) pl.classList.toggle('is-on', !c);
         const okb = S.el.querySelector('.rsd-fo-ok b'); if (okb) okb.textContent = c ? '確認定裝' : '先不換';
-        triSay(c ? `「${c.name}」。${R.get().members.length > 1 ? '中間那個穿亮一點的。' : ''}` : '那就穿平常的。');
+        triSay(c ? `「${c.name}」。${S.R.team().length > 1 ? '中間那個穿亮一點的。' : ''}` : '那就穿平常的。');
         paintCosPre();
     }
     // ── 小卡（12-10）：首張單曲每人一張，穿定裝。GPT 拍（照定裝照或試鏡照，一通四張）或用小人拍（不花錢、現場畫）；點一張翻到背面
@@ -2366,14 +2366,14 @@
         setAct(8); S.pcx = null;
         const st = R.get(), c = R.cardsOf(), sg = R.single ? R.single() : {}, cos = R.costume ? R.costume() : null;
         triSay(c ? '小卡印好了。點一張翻背面。要重拍就再按一次。' : cos ? `小卡一人一張，穿「${cos.name}」拍。` : '還沒定裝，拍出來會是平常的衣服。要先定裝就回抽屜。');
-        const n = st.members.length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0) + (S.albumShoot ? 1 : 0), al = R.albumOf ? R.albumOf() : null;
+        const n = S.R.team().length, calls = Math.max(1, Math.ceil(n / 4)) + (S.cardWrite ? 1 : 0) + (S.albumShoot ? 1 : 0), al = R.albumOf ? R.albumOf() : null;
         const title = (sg.main && sg.main.title) || '首張單曲', notes = R.cardNotes ? R.cardNotes() : {}, miss = c && R.cardNotesMissing ? R.cardNotesMissing() : [];
         const noteBtn = c && S.cardWrite && miss.length ? `<button type="button" class="rsd-go is-ghost" data-go="pcnote">${S.fa('fa-pen-nib')}${miss.length < n ? '補寫背面' : '寫背面'}（1 通）</button>` : '';
         // 12-11 改成一張桌子：底圖 studio_v1/card_desk.webp（2336×1752）照比例蓋滿窗；左邊材質樣本夾（四個分頁耳＝材質）、
         //   相機＝拍小卡／重拍、壓克力立牌＝用小人拍、鋼筆＝寫背面、右邊卡盒＝好了（把一張卡拖進盒子也算）；小卡散在桌子中間
         const mat = c && R.cardMat ? R.cardMat() : null, D = SF + 'studio_v1/';
         const spots = pdSpots(n);
-        const first = st.members[0];
+        const first = S.R.team()[0];
         stage(`<div class="rsd-pd"><div class="rsd-pd-scene">
   <img class="rsd-pd-bg" src="${D}card_desk.webp" alt="" draggable="false">
   ${c && R.CARD_MATS ? `<div class="rsd-pd-binder"><img src="${D}card_binder.webp" alt="" draggable="false">${R.CARD_MATS.map((x, k) => `<button type="button" class="rsd-pd-tab rsd-pc-chip${mat.id === x.id ? ' is-on' : ''}" data-pcmat="${x.id}" style="--k:${k}">${S.esc(x.name)}</button>`).join('')}<span class="rsd-pd-page" data-mat="${mat.id}"><span class="rsd-pc-fx"></span></span><b class="rsd-pd-price" data-s="pdprice">${S.esc(mat.name)}・${mat.cost ? '每盒 +ℛ' + mat.cost : '不加錢'}</b></div>` : ''}
@@ -2381,7 +2381,7 @@
   <button type="button" class="rsd-pd-doll" data-go="pcdoll"><img src="${D}card_standee.webp" alt="" draggable="false"><span class="rsd-pd-face" data-pdface="${S.esc(first ? first.id : '')}"></span><span class="rsd-pd-lbl">用小人拍<small>不花錢</small></span></button>
   ${noteBtn ? `<button type="button" class="rsd-pd-pen" data-go="pcnote"><img src="${D}card_pen.webp" alt="" draggable="false"><span class="rsd-pd-lbl">${miss.length < n ? '補寫背面' : '寫背面'}<small>1 通</small></span></button>` : ''}
   <button type="button" class="rsd-pd-box" data-go="drawer"><img src="${D}card_box.webp" alt="" draggable="false"><svg class="rsd-pd-slot" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="6,73 29,52 79,54 57,87"/></svg><span class="rsd-pd-lbl">${c ? '收進卡盒' : '先不拍'}<small>${c ? '拖一張進來也行' : '回抽屜'}</small></span></button>
-  <div class="rsd-pc-row" data-s="pcs" data-mat="${mat ? mat.id : 'gloss'}">${st.members.map((m, k) => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡" style="--x:${spots[k][0]}%;--y:${spots[k][1]}%;--r:${spots[k][2]}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}${c && al ? AL_SPOTS.map(([k, x, y, r]) => `<button type="button" class="rsd-pc is-wide" data-al="${k}" aria-label="${k === 'group' ? '團體明信片' : '主題視覺照'}" style="--x:${x}%;--y:${y}%;--r:${r}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${k === 'group' ? 'GROUP POSTCARD' : 'THEME VISUAL'}</b></span>${alBack(k, al, st.members, notes, title)}</button>`).join('') : ''}</div>
+  <div class="rsd-pc-row" data-s="pcs" data-mat="${mat ? mat.id : 'gloss'}">${S.R.team().map((m, k) => `<button type="button" class="rsd-pc" data-pc="${S.esc(m.id)}" aria-label="${S.esc(m.name)}的小卡" style="--x:${spots[k][0]}%;--y:${spots[k][1]}%;--r:${spots[k][2]}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${S.esc(m.name)}</b></span>${pcBack(m, notes[m.id], title)}</button>`).join('')}${c && al ? AL_SPOTS.map(([k, x, y, r]) => `<button type="button" class="rsd-pc is-wide" data-al="${k}" aria-label="${k === 'group' ? '團體明信片' : '主題視覺照'}" style="--x:${x}%;--y:${y}%;--r:${r}deg"><span class="rsd-pc-f"><span class="rsd-pc-pic"></span><span class="rsd-pc-fx"></span><b>${k === 'group' ? 'GROUP POSTCARD' : 'THEME VISUAL'}</b></span>${alBack(k, al, S.R.team(), notes, title)}</button>`).join('') : ''}</div>
   <small class="rsd-cos-note rsd-pd-note" data-s="pcnote"></small>
 </div></div>`);
         pdBind();
@@ -2497,7 +2497,7 @@
         const R = S.R, st = R.get(), c = R.cardsOf(), note = S.el.querySelector('[data-s="pcnote"]');
         const main = st.demo.song, centerId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : '');
         box.classList.toggle('is-none', !c);
-        const hasNote = c && R.cardNotesMissing && R.cardNotesMissing().length < st.members.length;
+        const hasNote = c && R.cardNotesMissing && R.cardNotesMissing().length < S.R.team().length;
         if (note) note.textContent = S.pcBusy ? (S.pcStep || '正在拍小卡…') : !c ? '還沒拍：GPT 拍或用小人拍，拍好星圈的粉絲會知道' : hasNote ? '點一張翻到背面，看他寫給粉絲的話' : c.mode === 'gpt' ? '小卡照定裝照（沒有就照試鏡照）畫的' : '用小人拍的；想要畫的就按「拍小卡」';
         if (S.pcBusy && S.pcShooting) {   // GPT 正在畫：照片位換成乳白相紙
             const FXr = rawFx();
@@ -2506,7 +2506,7 @@
         }
         if (!c) return;
         const fresh = S.pcFresh; S.pcFresh = false;
-        for (const [i, m] of st.members.entries()) {
+        for (const [i, m] of S.R.team().entries()) {
             const pic = box.querySelector(`[data-pc="${CSS.escape(m.id)}"] .rsd-pc-pic`);
             if (!pic) continue;
             if (c.mode === 'gpt' && c.keys[m.id] && S.photoUrl) {
@@ -2533,7 +2533,7 @@
             if (!a || !pic.isConnected) continue;
             pic.innerHTML = a.html;
             if (a.doll) pic.classList.add('is-doll', 'is-al-' + k);
-            else if (fresh && rawFx()) rawFx().develop(pic.firstElementChild, S.R.get().members.length + i);
+            else if (fresh && rawFx()) rawFx().develop(pic.firstElementChild, S.R.team().length + i);
         }
     }
     // 一張專輯視覺照的畫面（小卡桌、實體 CD 驗貨共用）→ { html, doll }；沒拍過回 null
@@ -2544,7 +2544,7 @@
         const st = R.get(), main = st.demo.song, mv = main && R.mvOf ? R.mvOf(main.id) : null;
         let bg = '';
         try { bg = await mvSceneUrl(mv && mv.block && mv.block.scene); } catch (e) { bg = ''; }
-        const ms = k === 'group' ? st.members.slice() : [st.members.find(m => m.id === centerId) || st.members[0], st.members.find(m => m.id !== centerId)].filter(Boolean).slice(0, st.members.length > 1 ? 2 : 1);
+        const ms = k === 'group' ? S.R.team().slice() : [S.R.team().find(m => m.id === centerId) || S.R.team()[0], S.R.team().find(m => m.id !== centerId)].filter(Boolean).slice(0, S.R.team().length > 1 ? 2 : 1);
         let html = bg ? `<img class="rsd-al-bg" src="${S.esc(bg)}" alt="" draggable="false">` : '';
         for (const [j, m] of ms.entries()) {
             const ch = await costumeChar(m, centerId);
@@ -2559,7 +2559,7 @@
         if (!S.cardShoot || S.pcBusy) return;
         if (S.fitReady && !S.fitReady()) { S.toast && S.toast('拍不了：設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口', 'bad'); return; }
         const main = st.demo.song, cId = (main && main.parts && main.parts.center) || (R.showCenterDefault ? R.showCenterDefault() : ''), cos = R.costume ? R.costume() : null;
-        const list = st.members.map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc ? R.costumeDesc(m.id, cId) : '' }));
+        const list = S.R.team().map(m => ({ id: m.id, name: m.name, desc: R.costumeDesc ? R.costumeDesc(m.id, cId) : '' }));
         const mine = S;
         S.pcBusy = true; S.pcStep = '';
         S.el.querySelectorAll('[data-go^="pc"]').forEach(b => { b.disabled = true; });
@@ -2569,7 +2569,7 @@
         try {
             if (S.cardWrite) {   // 第一通：照人設想每張怎麼拍＋背面的話（還不存）；沒想成就不畫，省一通圖
                 S.pcStep = '正在想每張怎麼拍…'; paintCards();
-                const w = await S.cardWrite(st.members.map(m => m.id), { shot: true, album: !!S.albumShoot });
+                const w = await S.cardWrite(S.R.team().map(m => m.id), { shot: true, album: !!S.albumShoot });
                 plan = w.got; S.alPlan = w.album || null;
                 if (S !== mine) return;
                 list.forEach(x => { const p = plan[x.id]; if (p) Object.assign(x, { shot: p.shot, wear: p.wear }); });
@@ -2600,7 +2600,7 @@
         const R = S.R;
         if (!ap || !R.setAlbumNotes) return;
         const st = R.get(), notes = R.cardNotes ? R.cardNotes() : {}, signs = {};
-        st.members.forEach(m => { signs[m.id] = (plan && plan[m.id] && plan[m.id].sign) || (notes[m.id] && notes[m.id].sign) || m.name; });
+        S.R.team().forEach(m => { signs[m.id] = (plan && plan[m.id] && plan[m.id].sign) || (notes[m.id] && notes[m.id].sign) || m.name; });
         R.setAlbumNotes({ group: ap.groupLine ? { line: ap.groupLine, signs } : null, theme: ap.themeLine ? { line: ap.themeLine } : null });
     }
     async function cardNote() {
@@ -2617,7 +2617,7 @@
         catch (e) { console.warn('[RAW 錄音室] 小卡背面沒寫成', e); if (S === mine && S.toast) S.toast('背面沒寫成：' + String((e && e.message) || e).slice(0, 80), 'bad'); }
         finally { if (S === mine) { S.pcBusy = false; if (S.act === 8) cardSheet(); } }
     }
-    const st0ids = () => S.R.get().members.map(m => m.id);
+    const st0ids = () => S.R.team().map(m => m.id);
     function cardDoll() {
         const R = S.R;
         if (S.pcBusy) return;
@@ -2648,7 +2648,7 @@
         };
         triSay(R.releaseOf() ? '首週戰報在這。' : '壓片廠在等規格。挑一種，定個價。');
         const albumPic = R.albumOf && R.albumOf() ? async (k) => { const a = await albumHtml(k, centerId); return a ? (a.doll ? `<div class="rsd-pc-pic is-doll is-al-${k}" style="inset:0">${a.html}</div>` : a.html) : ''; } : null;
-        S.cdOn = P.open(S.el, { R, members: st.members, center: centerId, cover, cardPic, albumPic, noteOf: (m) => { const x = R.cardNotes ? R.cardNotes()[m.id] : null; return x && x.text ? x : null; }, esc: S.esc, fa: S.fa, toast: S.toast,
+        S.cdOn = P.open(S.el, { R, members: S.R.team(), center: centerId, cover, cardPic, albumPic, noteOf: (m) => { const x = R.cardNotes ? R.cardNotes()[m.id] : null; return x && x.text ? x : null; }, esc: S.esc, fa: S.fa, toast: S.toast,
             onDone: (r) => { if (S === mine) triSay(`《${r.release.title}》首週 ${r.release.sales} 張。${r.release.grade === 'S' ? '小唱片行斷貨了。' : '還不錯。'}`); },
             onClose: () => { if (S === mine) { S.cdOn = null; if (S.el && S.el.isConnected && S.act === 6) drawer(); } } });
     }
@@ -2900,7 +2900,7 @@
             el.classList.add('has-producer');
             producerPic(prod).then(u => { const im = el.querySelector('.rsd-say-pic'); if (!im || !im.isConnected) return; if (u) { im.src = u; im.classList.add('is-pet'); } else im.classList.add('is-none'); }).catch(() => {});   // 畫不出他的樣子（網頁版沒有宿舍那套）就不放圖，別頂著 TRI 的臉
         }
-        S = { el, R: o.R, member: o.member || st.members[0], crew: (st.members || []).slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, albumShoot: o.albumShoot || null, cardShoot: o.cardShoot || null, cardWrite: o.cardWrite || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
+        S = { el, R: o.R, member: o.member || st.members[0], crew: o.R.team().slice(), charOf: o.charOf || null, faceOf: o.faceOf || null, fitShoot: o.fitShoot || null, albumShoot: o.albumShoot || null, cardShoot: o.cardShoot || null, cardWrite: o.cardWrite || null, fitReady: o.fitReady || null, photoUrl: o.photoUrl || null, dolls: [], loop: 0, ac: null, cover: null, toast: o.toast, fa: o.fa, esc: o.esc, onClose: o.onClose, act: 0, run: 0, sweet: 0.5, fast: 0.5, lang: 'ko', tape: null, spark: null, songs: null, own: null, url: '' };
         S.producer = prod;
         el.addEventListener('click', onClick);
         el.addEventListener('keydown', onKey);
