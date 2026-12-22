@@ -736,11 +736,11 @@
     function whoIs(m) {
         if (!m) return '';
         const P = m.profile || {};
-        return m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (m.role || '主唱') + '。' + (P.tagline || (m.trait ? '個性：' + m.trait + '。' : ''));
+        return m.name + (m.age ? '，' + m.age + ' 歲' : '') + '，' + (S.R.roleOf(m) || '主唱') + '。' + (P.tagline || (m.trait ? '個性：' + m.trait + '。' : ''));
     }
     function crew() {
         const ms = S.R.team() || [];
-        return ms.map(x => x.name + '（' + (x.role || '') + '）').join('、');
+        return ms.map(x => x.name + '（' + (S.R.roleOf(x) || '') + '）').join('、');
     }
     const many = () => !!(S.crew && S.crew.length > 1);
     const partWho2 = (v) => Array.isArray(v) ? v : v ? [v] : [];
@@ -842,12 +842,12 @@
     function singers() {
         if (!many()) return '唱的人：' + whoIs(S.member) + '聲音：' + voiceOf(S.member) + '。';
         const c = S.crew;
-        if (S.castParts) return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
+        if (S.castParts) return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (S.R.roleOf(x) || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
             + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色，誰唱哪段照下面的分段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
             + '  ・換人接唱：一個人唱完自己那幾行，下一個人接下去唱新的詞（members trading lines），不寫回音、合唱、喊口號；\n'
             + (S.castParts.rap && S.castParts.rap.length ? '  ・Rap 那段進來前編曲先抽到只剩鼓和貝斯（beat strips back to punchy drums and bass for the rap verse）；\n' : '')
             + '  ・音色高低錯開：主唱扛副歌旋律，副歌一個人唱，最後一次副歌後半換另一個人接；不寫合唱、和聲、回音、喊口號。\n- ' + castNote();
-        return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (x.role || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
+        return '整團 ' + c.length + ' 個人一起唱：\n' + c.map(x => '  ・' + x.name + '（' + (S.R.roleOf(x) || '') + (x.age ? '，' + x.age + ' 歲' : '') + '）聲音：' + voiceOf(x)).join('\n') + '\n'
             + '曲風描述的人聲那段要寫明是 ' + c.length + ' 個不同的聲音，照上面每個人的聲音寫出各自的音色和誰唱哪一段，要聽得出是一團人在互相接，不要寫成一個人在唱：\n'
             + '  ・主歌不讓一個人唱滿，每兩到四小節換一個聲音接下去（vocal tag-team、trading verses）；\n'
             + '  ・換人接唱：一個人唱完自己那幾行，下一個人接下去唱新的詞（members trading lines），不寫回音、合唱、喊口號；\n'

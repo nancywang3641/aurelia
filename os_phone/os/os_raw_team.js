@@ -33,11 +33,11 @@
     function line(s) { s = s || S(); const n = String((s && s.teamName) || '').trim(); return n ? `團名：${n}（企劃名稱是${PROJECT}）。` : ''; }
 
     // ── 資料夾裡「團的事」那一頁。body 是空的內容格；o：{ esc, fa, toast, tab, record（公演紀錄那段 HTML）, redraw(tab) }
-    const TABS = [['name', '團名'], ['lineup', '名單'], ['record', '履歷']];
+    const TABS = [['name', '團名'], ['lineup', '名單'], ['pos', '定位'], ['record', '履歷']];
     function tabsOf(o) { return TABS.filter(t => t[0] !== 'record' || o.record); }
     function paint(body, o) {
         const { esc, fa } = o, tabs = tabsOf(o), on = tabs.some(t => t[0] === o.tab) ? o.tab : 'name';
-        const view = on === 'record' ? `<div class="rtm-rec">${o.record}</div>` : on === 'lineup' ? lineupHtml(o) : nameHtml(o);
+        const view = on === 'record' ? `<div class="rtm-rec">${o.record}</div>` : on === 'lineup' ? lineupHtml(o) : on === 'pos' ? posHtml(o) : nameHtml(o);
         body.innerHTML = `<nav class="rtm-tabs" aria-label="團的事">${tabs.length > 1 ? tabs.map(([k, n]) => `<button type="button" class="rtm-tab${k === on ? ' is-on' : ''}" data-rtm-tab="${k}">${esc(n)}</button>`).join('') : ''}</nav><div class="rtm-view" data-view="${on}">${view}</div>`;
         if (o.face) body.querySelectorAll('[data-rtm-face]').forEach(el => { const m = S().members.concat(R().staff()).find(x => x.id === el.dataset.rtmFace); if (m) Promise.resolve(o.face(m)).then(h => { if (h && el.isConnected) el.innerHTML = h; }).catch(() => {}); });
         body.onclick = (e) => {
@@ -45,6 +45,9 @@
             const c = e.target.closest('[data-rtm-color]'); if (c) { setColor(c.dataset.rtmColor); paint(body, Object.assign({}, o, { tab: on, draft: (body.querySelector('[data-rtm-name]') || {}).value })); return; }
             const pk = e.target.closest('[data-rtm-pick]'); if (pk) { const r = R().lineupToggle(pk.dataset.rtmPick); if (!r.ok && r.why) o.toast(r.why); keep(body, () => paint(body, Object.assign({}, o, { tab: on }))); return; }
             const again = () => keep(body, () => paint(body, Object.assign({}, o, { tab: on })));
+            const sl = e.target.closest('[data-rtm-slot]'); if (sl) { posSel = sl.dataset.rtmSlot; again(); return; }
+            const pt = e.target.closest('[data-rtm-put]'); if (pt) { R().posSet(posSel, pt.dataset.rtmPut); again(); return; }
+            if (e.target.closest('[data-rtm-auto]')) { R().posAuto(); o.toast('照能力排好了', 'good'); again(); return; }
             const sy = e.target.closest('[data-rtm-stay]'); if (sy) { stayId = sy.dataset.rtmStay; stayBack = false; again(); return; }
             if (e.target.closest('[data-rtm-backstage]')) { stayBack = true; again(); return; }
             const sf = e.target.closest('[data-rtm-staff]');
@@ -109,6 +112,18 @@
         return `<div class="rtm-lineup"><div class="rtm-stay-head"><button type="button" class="rawa-btn" data-rtm-back>${fa('fa-chevron-left')}名單</button><span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span><p class="rtm-head"><b>${esc(m.name)}在想要不要走</b><span>還有 ${m.bench.leave.left} 週可以留${he()}，哪一種都有用。</span></p></div>
 <div class="rtm-stay">${r.stayOptions(m.id).map(x => `<button type="button" class="rtm-way" data-rtm-act data-rtm-way="${x.k}"${x.on ? '' : ' disabled'}><b>${fa(IC[x.k])}${esc(x.name)}</b><span>${esc(x.text)}</span></button>`).join('')}</div>
 ${jn || r.ageNear(m) ? `<div class="rtm-stay-foot">${r.ageNear(m) ? '<button type="button" class="rawa-btn" data-rtm-backstage>轉到幕後</button>' : ''}${jn ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}現在就加進團</button>` : ''}</div>` : ''}</div>`;
+    }
+    // 定位：上面點一格，下面點人放進去；同一個人再點一次＝拿掉
+    let posSel = 'mv';
+    function posHtml(o) {
+        const { esc, fa } = o, r = R(), ms = r.posTeam(), all = r.POS.concat(r.TITLES), sel = all.find(p => p.k === posSel) || all[0], hog = r.titleHog();
+        const nameOf = (id) => (ms.find(m => m.id === id) || {}).name || '';
+        const slot = (p) => { const id = r.posOf(p.k); return `<button type="button" class="rtm-slot${p.k === sel.k ? ' is-sel' : ''}${id ? ' is-on' : ''}" data-rtm-slot="${p.k}" aria-pressed="${p.k === sel.k}"><small>${esc(p.name)}</small><b>${id ? esc(nameOf(id)) : '還沒排'}</b></button>`; };
+        const SN = { vocal: '唱', dance: '跳', charm: '魅', rap: 'RAP', all: '平均' }, cur = r.posOf(sel.k);
+        const ppl = ms.slice().sort((a, b) => r.posStat(b, sel.stat) - r.posStat(a, sel.stat));
+        return `<div class="rtm-pos"><div class="rtm-pos-h"><b>位置</b><button type="button" class="rawa-btn" data-rtm-act data-rtm-auto>${fa('fa-wand-magic-sparkles')}照能力排</button></div>
+<div class="rtm-slots">${r.POS.map(slot).join('')}</div><div class="rtm-pos-h"><b>招牌</b>${hog ? `<span class="is-warn">大多在${esc(hog.name)}身上，別人的大粉會吵</span>` : '<span>可以都給同一個人</span>'}</div><div class="rtm-slots is-title">${r.TITLES.map(slot).join('')}</div>
+<div class="rtm-pick"><p>${esc(sel.name)}給誰</p><div class="rtm-chips">${ppl.map(m => `<button type="button" class="rtm-chip${m.id === cur ? ' is-on' : ''}" data-rtm-act data-rtm-put="${esc(m.id)}" aria-pressed="${m.id === cur}"><b>${esc(m.name)}</b><small>${SN[sel.stat]} ${r.posStat(m, sel.stat)}</small></button>`).join('')}</div></div></div>`;
     }
     function nameHtml(o) {
         const { esc, fa } = o, c = color(), n = o.draft !== undefined ? o.draft : named();

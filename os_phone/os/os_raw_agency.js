@@ -541,6 +541,56 @@
         save(); emit();
         return true;
     }
+    // ── 最終定位（12-22）：位置六個、每個一位、一人可以兼；招牌四個、可以疊在同一人身上。沒排過（舊存檔）＝照舊用進公司時的 m.role。
+    //   m.role 還是管練課的長進；定位管的是通告分成、公演成功率、分詞的預設、星圈怎麼看。RAP 不另外加數值：唱四成五、魅三成五、跳兩成。
+    const POS = [
+        { k: 'mv', name: '主唱', stat: 'vocal' }, { k: 'sv', name: '副唱', stat: 'vocal' }, { k: 'md', name: '主舞', stat: 'dance' },
+        { k: 'sd', name: '副舞', stat: 'dance' }, { k: 'mr', name: '主RAP', stat: 'rap' }, { k: 'sr', name: '副RAP', stat: 'rap' },
+    ];
+    const TITLES = [{ k: 'face', name: '門面', stat: 'charm' }, { k: 'visual', name: '視覺', stat: 'charm' }, { k: 'center', name: '中心', stat: 'charm' }, { k: 'ace', name: 'ACE', stat: 'all' }];
+    const POS_TWIN = { mv: 'sv', sv: 'mv', md: 'sd', sd: 'md', mr: 'sr', sr: 'mr' };
+    const posStat = (m, k) => k === 'rap' ? Math.round(m.vocal * 0.45 + m.charm * 0.35 + m.dance * 0.2) : k === 'all' ? Math.round((m.vocal + m.dance + m.charm) / 3) : m[k];
+    const posTeam = () => debuted() ? team() : showTeam();
+    const posBook = () => st.pos && typeof st.pos === 'object' ? st.pos : {};
+    function posOf(k) { const id = posBook()[k]; return id && posTeam().some(m => m.id === id) ? id : ''; }
+    const posHeld = (m, list) => m ? list.filter(p => posOf(p.k) === m.id) : [];
+    // 給人看、給模型看的位置字樣：排過就寫定位＋招牌，沒排到的寫原本的
+    function roleOf(m) { const h = posHeld(m, POS).concat(posHeld(m, TITLES)).map(p => p.name); return h.length ? h.join('・') : (m && m.role) || ''; }
+    function posSet(k, id) {
+        if (!POS.concat(TITLES).some(p => p.k === k) || (id && !posTeam().some(m => m.id === id))) return false;
+        const b = Object.assign({}, posBook());
+        if (id && b[k] !== id) { b[k] = id; const tw = POS_TWIN[k]; if (tw && b[tw] === id) delete b[tw]; } else delete b[k];   // 同一種的主和副不給同一個人
+        st.pos = b; st.posW = st.week;
+        save(); emit();
+        return true;
+    }
+    // 照能力排：已經有位置的人往後讓一點，盡量每個人都分到
+    function posAuto() {
+        const ms = posTeam(), b = {}, n = {};
+        const fill = (keys, list, cut) => keys.forEach(k => {
+            const p = list.find(x => x.k === k), top = ms.filter(x => ms.length < 2 || !POS_TWIN[k] || b[POS_TWIN[k]] !== x.id).sort((x, y) => (posStat(y, p.stat) - (n[y.id] || 0) * cut) - (posStat(x, p.stat) - (n[x.id] || 0) * cut))[0];
+            if (top) { b[k] = top.id; n[top.id] = (n[top.id] || 0) + 1; }
+        });
+        fill(['mv', 'md', 'mr', 'sv', 'sd', 'sr'], POS, 28);
+        Object.keys(n).forEach(k => { n[k] = 0; });
+        fill(['center', 'ace', 'face', 'visual'], TITLES, 12);
+        st.pos = b; st.posW = st.week;
+        save(); emit();
+    }
+    // 招牌集中：一個人拿三個以上，其他人的大粉會不高興（剛排的那幾週才吵）
+    function titleHog() { return posTeam().length < 3 ? null : posTeam().find(m => posHeld(m, TITLES).length >= 3) || null; }
+    const hogNow = () => st.week - (st.posW || 0) <= 6 ? titleHog() : null;
+    // 通告分成多幾成：位置對上通告看的那項；門面、視覺和 RAP 對魅力，ACE 什麼都沾一點
+    function posPerf(m, stat) {
+        const h = posHeld(m, POS).concat(posHeld(m, TITLES)).map(p => p.k), has = (k) => h.includes(k);
+        let v = has('ace') ? 0.05 : 0;
+        if (stat === 'vocal') v += has('mv') ? 0.1 : has('sv') ? 0.05 : 0;
+        else if (stat === 'dance') v += has('md') ? 0.1 : has('sd') ? 0.05 : 0;
+        else v += has('face') || has('visual') ? 0.1 : has('mr') || has('sr') ? 0.05 : 0;
+        return Math.min(0.15, v);
+    }
+    // 公演：這一項有人定位在上面，而且人在台上，成功率多 3
+    const posShow = (stat) => (stat === 'vocal' ? ['mv'] : stat === 'dance' ? ['md'] : ['face', 'visual', 'center']).some(k => showTeam().some(m => m.id === posOf(k))) ? 3 : 0;
     function benchTick(rep) {
         rep.signs = []; rep.left = [];
         const h = heShe();
@@ -1047,7 +1097,7 @@
             const rel = others.map(o => { const r = relOf(m.id, o.id); return r && r.line ? `跟${o.name}：${r.line}` : ''; }).filter(Boolean).slice(0, 3);
             const last = others.map(o => relOf(m.id, o.id)).filter(r => r && r.log && r.log.length).map(r => r.log[0]).sort((x, y) => (y.w | 0) - (x.w | 0))[0];
             const pl = parts ? partLines(parts, m.id) : null;
-            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}${m.id === cId && team().length > 1 ? '，這首站中心位' : ''}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${roleOf(m)}${m.id === cId && team().length > 1 ? '，這首站中心位' : ''}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
                 P.voice ? `講話：${P.voice}` : '', `心情 ${m.mood}`, pl ? `主打裡自己唱 ${Math.round(pl.lines)} 行` : '',
                 rel.length ? rel.join('；') : '', last ? `最近：${last.text}` : '',
                 shot && m.app && m.app.outfit ? `平常穿：${m.app.outfit}` : ''].filter(Boolean).join('；');
@@ -1169,6 +1219,13 @@
         cast.who[byV[0].id].roles = ['main'];
         if (ms.length >= 3) cast.who[byV[byV.length - 1].id].roles = ['rap'];
         cast.center = byC[0].id;
+        // 排過最終定位就照它：主唱／副唱／RAP 和站中間的人（這幾個人有進棚才算）
+        const inn = (k) => { const id = posOf(k); return id && cast.who[id] ? id : ''; };
+        if (inn('mv') || inn('mr') || inn('sr')) {
+            const mv = inn('mv') || byV[0].id, rap = [inn('mr'), inn('sr')].filter(Boolean);
+            ms.forEach(m => { const r = (m.id === mv ? ['main'] : []).concat(rap.includes(m.id) ? ['rap'] : []); cast.who[m.id].roles = r.length ? r : ['sub']; });
+        }
+        if (inn('center')) cast.center = inn('center');
         return cast;
     }
     function castParts(cast, ids) {
@@ -1238,7 +1295,7 @@
     function resTable() {
         return team().map(m => {
             const r = resOf(m.id);
-            return { id: m.id, name: m.name, role: m.role, lines: r.lines, linesAll: r.linesAll, center: r.center, solo: r.solo, group: r.group, songs: r.songs, shows: r.shows,
+            return { id: m.id, name: m.name, role: roleOf(m), lines: r.lines, linesAll: r.linesAll, center: r.center, solo: r.solo, group: r.group, songs: r.songs, shows: r.shows,
                 seen: r.solo + r.center, seenAll: r.solo + r.group + r.songs + r.shows,
                 jobs: Object.keys(r.jobs).filter(k => FAN_KIND[k] && r.jobs[k] > 0).map(k => ({ kind: k, name: JOB_KIND_NAME[k], n: r.jobs[k] })) };
         });
@@ -1898,7 +1955,7 @@
                 m.sta = clamp(m.sta + job.sta, 0, 100); m.doing = job.title;
                 job.doneDays++;
                 if (job.doneDays >= job.days) {
-                    const perf = m[job.reqStat] >= job.reqVal ? 1.15 : 0.9;
+                    const perf = (m[job.reqStat] >= job.reqVal ? 1.15 : 0.9) + posPerf(m, job.reqStat);
                     const pay = Math.round(job.pay * perf * (job.onBest ? 1.1 : 1)), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
                     st.money += pay; st.fans += fg; rep.earned += pay;
                     const fk = fanKindOf(job), pf = addFans(m, fk, jobPersonalFans(job));
@@ -2065,7 +2122,7 @@
         if (!who.length) return '';
         const one = (m) => {
             const P = m.profile || {}, x = (st.res && st.res[m.id]) || {};
-            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`, P.voice ? `講話：${P.voice}` : '',
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${roleOf(m)}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`, P.voice ? `講話：${P.voice}` : '',
                 `心情 ${m.mood}、體力 ${m.sta}`, `個人粉絲 ${personalFans(m)}`, `站過中心位 ${x.center || 0} 次`].filter(Boolean).join('；');
         };
         const rel = [];
@@ -2130,7 +2187,7 @@
         const ms = s.members || [];
         out.push(ms.length ? `團員 ${ms.length} 人（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
         ms.forEach(m => {
-            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
+            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${roleOf(m)}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
                 + `（${(m.sched || []).map(nameOf).join('、')}）`);
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
@@ -2201,7 +2258,7 @@
         const res = (id) => (st.res && st.res[id]) || {};
         const one = (m) => {
             const P = m.profile || {}, x = res(m.id);
-            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
+            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${roleOf(m)}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`,
                 d != null && d >= 0 ? `今天：${m.doing || '休息'}` : '', `心情 ${m.mood}、體力 ${m.sta}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`,
                 `站過中心位 ${x.center || 0} 次、分到的歌詞 ${x.lines || 0} 行`, P.voice ? `講話：${P.voice}` : ''].filter(Boolean).join('；');
         };
@@ -2242,7 +2299,7 @@
     // 有哪些圈、照粉絲數排（全團的照全團粉絲，個人的照個人粉）
     function circles() {
         const list = [{ id: 'group', name: st.teamName || '素顏企劃 RAW', group: true, fans: st.fans }]
-            .concat(st.members.map(m => ({ id: m.id, name: m.name, group: false, fans: personalFans(m), role: m.role, route: routeOf(m) })));
+            .concat(st.members.map(m => ({ id: m.id, name: m.name, group: false, fans: personalFans(m), role: roleOf(m), route: routeOf(m) })));
         return list.sort((a, b) => b.fans - a.fans);
     }
     function slotsOf(cir) { return (cir.group ? CIRCLE_SLOTS.group : CIRCLE_SLOTS.member).filter(n => cir.fans >= n).length; }
@@ -2281,7 +2338,7 @@
         return false;
     }
     function moodOfFans(feed) {
-        const out = [];
+        const out = [], hog = hogNow();
         for (const cir of circles()) {
             fillSlots(cir);
             for (const f of fansOf(cir.id)) {
@@ -2290,7 +2347,7 @@
                 const met = metWant(f, cir, feed);
                 const love = Math.max(0, Math.min(100, f.love + (met ? 8 : f.want === 'care' ? -10 : -5))), unmet = met ? 0 : f.unmet + 1;
                 f.next = { love, unmet };
-                f.stance = love < 15 ? 'leaving' : met ? 'happy' : unmet >= 2 || (cir.group && feed.some(x => x.kind === 'leave')) ? 'upset' : 'calm';
+                f.stance = love < 15 ? 'leaving' : met ? 'happy' : unmet >= 2 || (hog && !cir.group && cir.id !== hog.id && team().some(m => m.id === cir.id)) || (cir.group && feed.some(x => x.kind === 'leave')) ? 'upset' : 'calm';
                 out.push({ cir, f });
             }
         }
@@ -2300,6 +2357,8 @@
     function circleBrief() {
         const c = circleState(), feed = c.feed.slice();
         (st.forum || []).forEach(t => feed.push({ week: st.week, kind: 'buzz', text: String(t).replace(/^【[^】]+】/, '') }));
+        const hog = hogNow();
+        if (hog) feed.push({ week: st.week, kind: 'hog', whoAll: team().map(m => m.id), text: `團裡的${posHeld(hog, TITLES).map(p => p.name).join('、')}都是${hog.name}` });
         const fanMood = moodOfFans(feed);
         st.members.filter(m => m.sta < 30).forEach(m => { if (!feed.some(x => x.kind === 'tired' && x.who === m.id)) feed.push({ week: st.week, kind: 'tired', who: m.id, text: m.name + '體力見底了' }); });
         return {
@@ -2599,7 +2658,8 @@
     function showReady() { return !showLock() && st.demo.finished && !!st.demo.final && st.fans >= 500; }
     function showScenes() {
         const by = (k) => showTeam().slice().sort((a, b) => b[k] - a[k])[0] || {};
-        const v = by('vocal').name || '主唱', d = by('dance').name || v;
+        const nm = (k) => (showTeam().find(m => m.id === posOf(k)) || {}).name;
+        const v = nm('mv') || by('vocal').name || '主唱', d = nm('md') || by('dance').name || v;
         return [
             { act: '開場', text: `燈光暗下，${v}的耳返突然爆音！`, a: { label: `${v}直接清唱壓場`, stat: 'vocal' }, b: { label: `${d}即興跳 15 秒撐住`, stat: 'dance' } },
             { act: '副歌', text: '乾冰噴太濃，地板上的走位標記看不見了。', a: { label: '靠練習的肌肉記憶卡點', stat: 'dance' }, b: { label: '順著煙霧跟鏡頭互動', stat: 'charm' } },
@@ -2621,7 +2681,7 @@
         let r = 45 + avg(stat, on) * 0.9 + (on.some(m => sigOn(m, stat)) ? 5 : 0);
         if (st.demo.final === 'clean' && stat === 'vocal') r += 10;
         if (st.demo.final === 'stage' && stat === 'dance') r += 10;
-        r += showPrep().add;
+        r += showPrep().add + posShow(stat);
         const fAvg = on.length ? on.reduce((s, m) => s + formOf(m), 0) / on.length : FORM_START;
         return clamp(Math.round(clamp(r, 25, 95) * formMul(fAvg)), 20, 95);   // 全團本週狀態平均（只算上台的）
     }
@@ -2642,7 +2702,7 @@
         return { k: 'next', text: `《${d.song.title || ''}》發完了。想回歸就去錄音室發行資料按「準備下一張」。` };
     }
     // 公演站中間的人：沒挑就是魅力最高的那位
-    function showCenterDefault() { const m = (debuted() ? team() : showTeam()).slice().sort((a, b) => b.charm - a.charm)[0]; return m ? m.id : ''; }
+    function showCenterDefault() { const c = posOf('center'); if (c && (debuted() ? team() : showTeam()).some(m => m.id === c)) return c; const m = (debuted() ? team() : showTeam()).slice().sort((a, b) => b.charm - a.charm)[0]; return m ? m.id : ''; }
     function showStart(centerId) {
         if (!showReady()) return false;
         const who = lineup(), c = who.includes(centerId) ? centerId : showCenterDefault();
@@ -2696,7 +2756,7 @@
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,
-        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo, AGE_LINE, STAFF, staff, ageNear, ageText, toStaff, fromStaff,
+        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo, POS, TITLES, posStat, posTeam, posOf, posSet, posAuto, posHeld, roleOf, titleHog, posPerf, AGE_LINE, STAFF, staff, ageNear, ageText, toStaff, fromStaff,
         brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, weeklyPay, royalty,

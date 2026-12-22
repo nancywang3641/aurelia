@@ -2690,7 +2690,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             this.busy++;
             toast('正在照這幾週的紀錄補上他們的關係…');
             const feed = ((st.circle && st.circle.feed) || []).slice(-12).map(x => x.text || '').filter(Boolean);
-            const who = st.members.map(m => `${m.name}（${m.role}，個性：${m.trait}${m.profile && m.profile.tagline ? '，' + m.profile.tagline : ''}；站過中心位 ${(st.res && st.res[m.id] && st.res[m.id].center) || 0} 次）`).join('\n');
+            const who = st.members.map(m => `${m.name}（${r.roleOf(m)}，個性：${m.trait}${m.profile && m.profile.tagline ? '，' + m.profile.tagline : ''}；站過中心位 ${(st.res && st.res[m.id] && st.res[m.id].center) || 0} 次）`).join('\n');
             const sys = ['素顏企劃的練習生已經一起練了 ' + st.week + ' 週，但團員彼此的關係一直沒記下來。照每個人的個性、位置和這幾週發生過的事，替每一對寫現在的關係。',
                 '要有好有壞、有遠有近，不要每對都很好；具體到一件事（例如「同一天進公司，宿舍睡上下鋪」「為了中心位冷戰過一週」）。',
                 '每一對一行，只回：<pair a="名字" b="名字" v="-60 到 60 的整數">一句話（20 字內）</pair>'].join('\n');
@@ -2760,7 +2760,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
         },
         user(ev, notes) {
             const r = R(), st = r.get(), P = this.P();
-            const one = (m) => { const F = m.profile || {}; return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '還沒出道的練習生，' : ''}${m.role}，個性：${m.trait}${F.tagline ? '，' + F.tagline : ''}）`, F.voice ? `講話：${F.voice}` : '',
+            const one = (m) => { const F = m.profile || {}; return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '還沒出道的練習生，' : ''}${R().roleOf(m)}，個性：${m.trait}${F.tagline ? '，' + F.tagline : ''}）`, F.voice ? `講話：${F.voice}` : '',
                 `心情 ${m.mood}、體力 ${m.sta}、本週狀態 ${r.formOf ? r.formOf(m) : ''}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`].filter(Boolean).join('；'); };
             const cast = st.members.filter(m => (ev.cast || []).includes(m.id)), others = st.members.filter(m => !(ev.cast || []).includes(m.id));
             const rel = [];
@@ -3249,7 +3249,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
   <div class="rawa-dossier-photo" data-r="file-photo" data-file-watch="${esc(m.id)}" role="button" tabindex="0" title="去監控看他"><span class="rawa-pol-init">${esc(m.name.slice(-1))}</span></div>
   <div class="rawa-dossier-main">
     <h3>${esc(m.name)}${m.age ? `<small>${m.age} 歲</small>` : ''}</h3>
-    <p class="rawa-dossier-typed">${m.bench ? '練習生（還沒出道）　' : ''}位置：${esc(m.role)}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　${weeklyPayLabel()}：${money(r.weeklyPay(m))}　信任：${m.trust != null ? m.trust : 60}</p>
+    <p class="rawa-dossier-typed">${m.bench ? '練習生（還沒出道）　' : ''}位置：${esc(R().roleOf(m))}${R().roleText(m.role) ? `（${esc(R().roleText(m.role))}）` : ''}　個性：${esc(m.trait)}　${esc(fanLine(m))}　${weeklyPayLabel()}：${money(r.weeklyPay(m))}　信任：${m.trust != null ? m.trust : 60}</p>
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('狀態', R().formOf(m))}${bar('心情', m.mood)}</div>
     ${sigLine(m)}
@@ -3322,7 +3322,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         toast('正在把這一場寫成劇情…');
         const sys = '把一位素顏企劃練習生的這個時刻寫成一場完整的小劇場（10～20 句）。照他的個性和講話方式寫，不說教，不替他把心情說破。經紀人就是看這齣戲的人，劇本裡不替經紀人說話、不替經紀人做決定。\n\n' + (await SP.rules()) + '\n\n' + rawTime();
         const user = [`第 ${st.week} 週，素顏企劃 RAW（維斯頓娛樂底下的${st.team === 'girl' ? '女團' : '男團'}企劃）。${r.teamLine()}`, '這一場：' + situation,
-            `主角：${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）${P.voice ? '；講話：' + P.voice : ''}${P.why ? '；想要的：' + P.why : ''}`,
+            `主角：${m.name}（${m.age ? m.age + ' 歲，' : ''}${r.roleOf(m)}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）${P.voice ? '；講話：' + P.voice : ''}${P.why ? '；想要的：' + P.why : ''}`,
             `心情 ${m.mood}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`, '出道的人：' + r.team().map(x => x.name).join('、')].join('\n');
         let c = '';
         try { c = SP.content(r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } }))).text); }
