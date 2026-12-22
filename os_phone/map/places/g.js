@@ -29,25 +29,6 @@ function chair(x,y,a=0,c='url(#chair)'){
 function papers(x,y){
  return lift(x,y,rect(-14,-17,28,34,'#915c3f',2)+rect(-12,-15,24,29,'#fffdf4',1)+rect(-6,-17,12,5,'#798985',1)+path('M-7 -6H7M-7 -1H5M-7 4H8M-7 9H1','none','#b9c5bd',1.8),10)
 }
-const hairs=['#544138','#412f39','#936b4b','#343647','#b87550','#745963','#756659','#515c66'];
-function localHead(n){
- let hair=hairs[n%8],skin=['#ffe2c7','#f7ccab','#ffe9d2','#ffd9bb'][n%4],bg=['#f0d3ab','#d3e4f0','#c5e4d5','#f2d1cb'][n%4];
- let a=rect(0,0,100,100,bg)+dot(50,58,46,hair,n%2?51:42)+dot(12,65,8,skin)+dot(88,65,8,skin)+dot(50,62,37,skin,33);
- if(n%3===0)a+=path('M8 63Q1 18 38 13Q79 -4 95 48L91 71L82 59L78 37Q58 51 35 47L40 36Q33 46 16 51L13 69Z',hair);
- if(n%3===1)a+=path('M7 70Q-2 32 22 18L15 14Q28 8 44 13Q68 1 84 23Q99 32 91 70L81 49Q59 40 58 28Q56 45 29 52L34 43Q21 55 16 54L14 69Z',hair);
- if(n%3===2)a+=path('M5 74Q-3 11 48 8Q95 6 96 67L89 86L82 44H63L57 31L56 45L21 48L17 86Z',hair);
- a+=path('M23 31Q29 22 41 20 M46 19L51 18','none','#ffffff36',4);
- for(const x of [32,68]){
-  a+=dot(x+(x<50?-5:5),76,7,'#f49c8c78',4);
-  if(n%4===0)a+=path('M'+(x-6)+' 67q5 -8 12 0','none','#463435',3);
-  else if(n%4===1)a+=path('M'+(x-6)+' 61l12 2','none','#483337',3)+dot(x,65,4,'#42353b',5)+dot(x-1,63,1.4,'white');
-  else a+=dot(x,64,5,'#44363e',n%2?6:7)+dot(x-1,61,1.7,'white')+path('M'+(x-5)+' 58l9 -2','none','#4b3834',2.3);
-  if(n%5===3)a+=path('M'+(x-12)+' 62a12 11 0 1 0 24 0a12 11 0 1 0 -24 0','none','#615b54',2);
- }
- if(n%5===3)a+=path('M44 64h12','none','#615b54',2);
- a+=path(n%4===1?'M47 79h6':'M45 78q5 5 10 0','none','#9d5850',2.3);
- return '<svg viewBox="0 0 100 100">'+a+'</svg>'
-}
 defs+=grad('sea','#397580','#204563')+grad('steel','#edf1e5','#8fa09f',true)+grad('pier','#ada897','#988f80',true)+'<radialGradient id="sun"><stop stop-color="#ffce73" stop-opacity=".41"/><stop offset="1" stop-color="#ffcd6f" stop-opacity="0"/></radialGradient><pattern id="danger" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">'+rect(0,0,11,22,'#e1b245')+rect(11,0,11,22,'#3d443e')+'</pattern>';
 const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
 const label=(x,y,t,c='#faf0d5',size=17)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" font-family="system-ui,Microsoft JhengHei" font-weight="700" text-anchor="middle">'+t+'</text>';
@@ -233,11 +214,11 @@ function fight(){
 
 const zoneG='G 區　幻冠天城';
 const $pic = (art, s0, own) => { seed = s0 || 41; const body = art(); return (own ? '' : '<defs>' + defs + '</defs>') + body; };
-const $put = (id, views) => { $BOX[id] = { views, head: localHead }; };
- $put("G_Silver_Tier", [{ art: () => $pic(silverHall), times: [{"at":1160,"seats":[[405,401],[205,242]],"pass":[[543,223,6,"遊客","在兩列機台中間舉起手，讓朋友看見自己。"],[720,382,11,"同學","指著休息席，跟同伴約好走散就在這裡等。"],[427,166,8,"場務","替剛下空軌的一家人指路。"]]},{"at":70,"seats":[[661,545],[324,413]],"pass":[[191,208,3,"夜班技師","剛換完一卷票紙，隔壁一台也開始閃燈。"],[147,549,2,"櫃員","接過一疊有摺痕的小票，一張一張攤平。"]]}] }]);
- $put("G_Gold_Tier", [{ art: () => $pic(goldHall), times: [{"at":1300,"seats":[[265,298],[510,419]],"pass":[[652,155,3,"客戶","合起酒單，朝荷官點了點頭。"],[409,487,1,"迎賓","看過來客的籌碼，側身讓出走道。"]]},{"at":135,"seats":[[618,367],[428,387]],"pass":[[193,342,2,"荷官","將桌布上一小處皺摺仔細抹平。"],[125,143,10,"侍者","送來兩杯水，只收走一個空杯。"]]}] }]);
- $put("G_Diamond_VIP", [{ art: () => $pic(vip), times: [{"at":1330,"seats":[[337,408],[173,213]],"pass":[[561,536,7,"接待員","把剛送來的信封擱在桌子內側。"]]},{"at":180,"seats":[[639,158],[566,389],[411,465]],"pass":[]}] }]);
- $put("G_Sky_Palace_Hotel", [{ art: () => $pic(palace), times: [{"at":1230,"seats":[[524,287]],"pass":[[699,533,7,"行李員","把行李推過門檻，等客人指示要放在哪邊。"],[323,359,5,"房務","檢查完床尾，順手把閱讀燈轉向床頭。"]]},{"at":45,"seats":[[607,178],[731,268],[513,376]],"pass":[]}] }]);
- $put("G_Entertainment_Hub", [{ art: () => $pic(hub), times: [{"at":1250,"seats":[[336,120],[572,101]],"pass":[[223,331,4,"舞監","走到最後一排，回頭確認這裡也看得見舞台。"],[93,514,6,"調酒師","把杯子擦亮，聽著隔壁傳來斷斷續續的試音。"]]},{"at":10,"seats":[[221,235],[671,139]],"pass":[[573,457,3,"舞客","看見同伴從吧台過來，特地讓出半步。"],[708,497,8,"舞伴","跟著鼓點轉身，差點沒認出換了髮色的朋友。"],[356,525,10,"熟客","剛拿到飲料，手腕上的入場章還沒乾。"]]}] }]);
- $put("G_Underground_Ring", [{ art: () => $pic(fight), times: [{"at":1410,"seats":[[638,284],[293,263],[481,511]],"pass":[[172,461,9,"計時員","把鈴放回桌上，跟場務對了一遍時間。"]]},{"at":100,"seats":[[330,313],[676,313],[301,67]],"pass":[[485,347,1,"對手","聽見看台有人喊自己的名字，往藍角退了一步。"],[513,560,4,"觀眾","一直攥著票根，聽見鈴聲才鬆開手。"]]}] }]);
+const $put = (id, views) => { $BOX[id] = { views }; };
+ $put("G_Silver_Tier", [{ art: () => $pic(silverHall), times: [{"at":1160,"seats":[[405,401],[205,242]],"more":[[543,223],[720,382],[427,166]]},{"at":70,"seats":[[661,545],[324,413]],"more":[[191,208],[147,549]]}] }]);
+ $put("G_Gold_Tier", [{ art: () => $pic(goldHall), times: [{"at":1300,"seats":[[265,298],[510,419]],"more":[[652,155],[409,487]]},{"at":135,"seats":[[618,367],[428,387]],"more":[[193,342],[125,143]]}] }]);
+ $put("G_Diamond_VIP", [{ art: () => $pic(vip), times: [{"at":1330,"seats":[[337,408],[173,213]],"more":[[561,536]]},{"at":180,"seats":[[639,158],[566,389],[411,465]],"more":[]}] }]);
+ $put("G_Sky_Palace_Hotel", [{ art: () => $pic(palace), times: [{"at":1230,"seats":[[524,287]],"more":[[699,533],[323,359]]},{"at":45,"seats":[[607,178],[731,268],[513,376]],"more":[]}] }]);
+ $put("G_Entertainment_Hub", [{ art: () => $pic(hub), times: [{"at":1250,"seats":[[336,120],[572,101]],"more":[[223,331],[93,514]]},{"at":10,"seats":[[221,235],[671,139]],"more":[[573,457],[708,497],[356,525]]}] }]);
+ $put("G_Underground_Ring", [{ art: () => $pic(fight), times: [{"at":1410,"seats":[[638,284],[293,263],[481,511]],"more":[[172,461]]},{"at":100,"seats":[[330,313],[676,313],[301,67]],"more":[[485,347],[513,560]]}] }]);
 })();

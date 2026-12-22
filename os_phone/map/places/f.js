@@ -29,25 +29,6 @@ function chair(x,y,a=0,c='url(#chair)'){
 function papers(x,y){
  return lift(x,y,rect(-14,-17,28,34,'#915c3f',2)+rect(-12,-15,24,29,'#fffdf4',1)+rect(-6,-17,12,5,'#798985',1)+path('M-7 -6H7M-7 -1H5M-7 4H8M-7 9H1','none','#b9c5bd',1.8),10)
 }
-const hairs=['#544138','#412f39','#936b4b','#343647','#b87550','#745963','#756659','#515c66'];
-function localHead(n){
- let hair=hairs[n%8],skin=['#ffe2c7','#f7ccab','#ffe9d2','#ffd9bb'][n%4],bg=['#f0d3ab','#d3e4f0','#c5e4d5','#f2d1cb'][n%4];
- let a=rect(0,0,100,100,bg)+dot(50,58,46,hair,n%2?51:42)+dot(12,65,8,skin)+dot(88,65,8,skin)+dot(50,62,37,skin,33);
- if(n%3===0)a+=path('M8 63Q1 18 38 13Q79 -4 95 48L91 71L82 59L78 37Q58 51 35 47L40 36Q33 46 16 51L13 69Z',hair);
- if(n%3===1)a+=path('M7 70Q-2 32 22 18L15 14Q28 8 44 13Q68 1 84 23Q99 32 91 70L81 49Q59 40 58 28Q56 45 29 52L34 43Q21 55 16 54L14 69Z',hair);
- if(n%3===2)a+=path('M5 74Q-3 11 48 8Q95 6 96 67L89 86L82 44H63L57 31L56 45L21 48L17 86Z',hair);
- a+=path('M23 31Q29 22 41 20 M46 19L51 18','none','#ffffff36',4);
- for(const x of [32,68]){
-  a+=dot(x+(x<50?-5:5),76,7,'#f49c8c78',4);
-  if(n%4===0)a+=path('M'+(x-6)+' 67q5 -8 12 0','none','#463435',3);
-  else if(n%4===1)a+=path('M'+(x-6)+' 61l12 2','none','#483337',3)+dot(x,65,4,'#42353b',5)+dot(x-1,63,1.4,'white');
-  else a+=dot(x,64,5,'#44363e',n%2?6:7)+dot(x-1,61,1.7,'white')+path('M'+(x-5)+' 58l9 -2','none','#4b3834',2.3);
-  if(n%5===3)a+=path('M'+(x-12)+' 62a12 11 0 1 0 24 0a12 11 0 1 0 -24 0','none','#615b54',2);
- }
- if(n%5===3)a+=path('M44 64h12','none','#615b54',2);
- a+=path(n%4===1?'M47 79h6':'M45 78q5 5 10 0','none','#9d5850',2.3);
- return '<svg viewBox="0 0 100 100">'+a+'</svg>'
-}
 defs+=grad('sea','#397580','#204563')+grad('steel','#edf1e5','#8fa09f',true)+grad('pier','#ada897','#988f80',true)+'<radialGradient id="sun"><stop stop-color="#ffce73" stop-opacity=".41"/><stop offset="1" stop-color="#ffcd6f" stop-opacity="0"/></radialGradient><pattern id="danger" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">'+rect(0,0,11,22,'#e1b245')+rect(11,0,11,22,'#3d443e')+'</pattern>';
 const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
 const label=(x,y,t,c='#faf0d5',size=17)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'" font-family="system-ui,Microsoft JhengHei" font-weight="700" text-anchor="middle">'+t+'</text>';
@@ -221,9 +202,9 @@ function bai(){
  return a+grayMark(128,497,'衛浴')+grayMark(488,68,'實木書桌')+grayMark(733,222,'咖啡機')+tag(645,586,'窗邊角落')
 }
 const $pic = (art, s0, own) => { seed = s0 || 41; const body = art(); return (own ? '' : '<defs>' + defs + '</defs>') + body; };
-const $put = (id, views) => { $BOX[id] = { views, head: localHead }; };
- $put("F_Container_Dock", [{ art: () => $pic(cargo), times: [{"at":310,"seats":[[370,393]],"pass":[[541,473,6,"海關人員","把清單對折，等司機搖下車窗。"],[714,409,9,"碼頭安保","把識別證遞還給最後一名換班的工人。"],[315,134,11,"理貨員","對完最後一排櫃號，才發現記號筆沒蓋。"],[127,420,3,"船員","解開纏到欄杆上的繩圈，喊岸上的人接一下。"]]},{"at":1360,"seats":[],"pass":[[644,447,9,"碼頭安保","霧裡先傳來輪胎聲，過了一會才看見車燈。"],[358,531,4,"海關人員","船笛蓋過了電話聲。他把聽筒換到另一邊，重新核對櫃號。"],[324,185,1,"吊車手","交班前朝駕駛室打了個手勢。"]]}] }]);
- $put("F_Aether_Towers", [{ art: () => $pic(towers), times: [{"at":930,"seats":[],"pass":[[371,464,7,"遊客","轉好焦距，終於分清哪一座塔離岸最近。"],[214,535,5,"港口工人","在長椅旁吃完麵包，拍掉工裝上的碎屑。"],[658,518,2,"畫畫的人","照著海面上的倒影，替素描補了最後兩筆。"]]},{"at":1215,"seats":[],"pass":[[487,484,12,"夜班技工","在望遠鏡旁停了一會，等港區接駁車進站。"],[128,511,4,"街坊","聽到船笛才抬頭，霧裡只有五盞燈。"]]}] }]);
- $put("F_Harbor_Loft", [Object.assign({ art: () => $pic(loft), times: [{"at":490,"seats":[[506,340]],"pass":[[169,193,5,"畫家","把還沒乾的海景畫往窗戶那邊挪了挪。"],[318,337,4,"輪班工人","攤開手心，數洗衣機找回來的零錢。"],[236,486,9,"技術員","把咖啡放在桌上，低頭看今天的班表。"]]},{"at":1290,"seats":[[699,342]],"pass":[[149,462,11,"鄰居","把露台上最後一杯咖啡喝完才進屋。"],[406,433,8,"夜班工人","剛下樓又折回來，工作證忘在洗衣間了。"]]}] }, { name: "廊道" }),
-  Object.assign({ art: () => $pic(bai), times: [{"at":490,"seats":[[654,306]],"pass":[]},{"at":1290,"seats":[[491,265],[611,465]],"pass":[]}] }, { name: "住家" })]);
+const $put = (id, views) => { $BOX[id] = { views }; };
+ $put("F_Container_Dock", [{ art: () => $pic(cargo), times: [{"at":310,"seats":[[370,393]],"more":[[541,473],[714,409],[315,134],[127,420]]},{"at":1360,"seats":[],"more":[[644,447],[358,531],[324,185]]}] }]);
+ $put("F_Aether_Towers", [{ art: () => $pic(towers), times: [{"at":930,"seats":[],"more":[[371,464],[214,535],[658,518]]},{"at":1215,"seats":[],"more":[[487,484],[128,511]]}] }]);
+ $put("F_Harbor_Loft", [Object.assign({ art: () => $pic(loft), times: [{"at":490,"seats":[[506,340]],"more":[[169,193],[318,337],[236,486]]},{"at":1290,"seats":[[699,342]],"more":[[149,462],[406,433]]}] }, { name: "廊道" }),
+  Object.assign({ art: () => $pic(bai), times: [{"at":490,"seats":[[654,306]],"more":[]},{"at":1290,"seats":[[491,265],[611,465]],"more":[]}] }, { name: "住家" })]);
 })();

@@ -4,7 +4,7 @@
 //   MAP_PLACE_VIEW.has(sceneId)
 //   MAP_PLACE_VIEW.mount(host, { id, minute, people, finds, intro, onTalk(idx) })：host 換成 .amp（.amp-tabs／.amp-floor／.amp-info）
 // 圖做成 <img>：SVG 裡的漸層、濾鏡 id 跟大地圖不會撞名，陰影也只算一次。
-// 在場的人從外面給（排程、探索此地）；圖稿自帶的只有路人和座位座標。
+// 圖上的人全部從外面給（作息、劇情即時位置、探索此地）：沒有人就只有圖。圖稿自帶的只有可以站人的座標，不帶路人。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -12,7 +12,7 @@
     const SCRIPT = (document.currentScript && document.currentScript.src) || '';
     const BASE = SCRIPT ? SCRIPT.replace(/[?#].*$/, '').replace(/place_view\.js$/, 'places/') : 'os_phone/map/places/';
     const QS = SCRIPT.indexOf('?') >= 0 ? SCRIPT.slice(SCRIPT.indexOf('?')) : '';
-    const W = 820, H = 634, MAX = 9;   // 圖稿的畫布；畫面上最多幾顆頭像（真的在場的人不受這個限制）
+    const W = 820, H = 634;   // 圖稿的畫布
     const FILE = {};
     const reg = (f, ids) => ids.split(' ').forEach(id => { FILE[id] = f; });
     reg('public', 'A_Lumen_Loop B_Decibel_Ruins B_B_Street_24 E_Crimson_Cellar E_Tin_Garage F_Dock_Canteen');
@@ -67,26 +67,18 @@
     const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 66;
     const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h; };
 
-    // 誰坐哪：真的在場的人先坐圖稿留給常客的座位，再坐另一個時段的座位和路人位；剩下的位子給路人
+    // 誰坐哪：先坐圖稿留的座位，再坐另一個時段的座位，最後是能站人的地方；剩下的位子給小發現的圖釘
     function seatAll(view, t, people) {
         const now = view.times[t], other = view.times[1 - t];
         const spots = [], add = p => { if (!spots.some(q => near(p, q))) spots.push([p[0], p[1]]); };
-        now.seats.forEach(add); other.seats.forEach(add); other.pass.forEach(add); now.pass.forEach(add);
+        now.seats.forEach(add); other.seats.forEach(add); other.more.forEach(add); now.more.forEach(add);
         const order = people.map((p, i) => i).sort((a, b) => hash(people[a].name) - hash(people[b].name));   // 照名字排：重畫不會換位子
         const at = {}, used = [];
         order.forEach((i, k) => {
             const p = spots[k] || [90 + (hash(people[i].name) % 640), 90 + (hash(people[i].name + 'y') % 450)];
             at[i] = p; used.push(p);
         });
-        const pass = now.pass.filter(p => !used.some(q => near(p, q))).slice(0, Math.max(0, MAX - people.length));
-        // 沒幾個人的時候，從另一個時段借幾位路人補到四個；句子裡帶時間的不借，免得白天有人在說宵夜
-        const lend = other.pass.filter(p => !/[夜晚早晨]|開市|收攤|打烊|散場|換班/.test(p[3] + p[4]));
-        while (people.length + pass.length < 4 && lend.length) {
-            const p = lend.shift();
-            if (!used.concat(pass).some(q => near(p, q))) pass.push(p);
-        }
-        const taken = used.concat(pass);
-        return { at, pass, free: spots.filter(p => !taken.some(q => near(p, q))), taken };
+        return { at, free: spots.filter(p => !used.some(q => near(p, q))) };
     }
 
     // 沒有頭像的人：圈裡寫名字（外國名取姓氏前那段，最多四個字）
@@ -115,6 +107,8 @@
     function mount(host, opt) {
         const same = host._amp && host._amp.id === opt.id ? host._amp : null;   // 探索完重畫：留在同一個分頁
         const st = host._amp = { id: opt.id, vi: same ? same.vi : 0, opt, sel: null };
+        // 沒有人、沒有發現、沒有描寫：右邊（下面）那欄整個收掉，圖放到最大。照整個場所算，換分頁版面才不會跳
+        host.classList.toggle('is-bare', !['people', 'finds', 'intro'].some(k => (opt[k] || []).length));
         if (!same) host.innerHTML = '<div class="amp-floor"><div class="amp-box is-wait"><span class="amp-wait">' + ((win.AureliaSeek && win.AureliaSeek.html('mid')) || '') + '</span></div></div><div class="amp-info"></div>';
         load(opt.id).then(place => { if (host._amp === st) draw(host, st, place); })
             .catch(e => {
@@ -138,18 +132,16 @@
             (place.views.length > 1 ? '<div class="amp-tabs" role="group">' + place.views.map((v, i) => '<button type="button" class="amp-tab" data-v="' + i + '" aria-pressed="' + (i === st.vi) + '">' + esc(v.name) + '</button>').join('') + '</div>' : '') +
             '<div class="amp-floor"><div class="amp-box">' +
             '<img class="amp-pic" alt="" draggable="false">' +
-            S.pass.map((p, i) => '<button type="button" class="amp-head" data-k="p' + i + '" aria-label="' + esc(p[3]) + '"><span class="amp-face">' + place.head(p[2]) + '</span></button>').join('') +
             pins.map((x, i) => '<button type="button" class="amp-pin" data-k="f' + i + '" aria-label="' + esc(x.f.label) + '"><i class="fa-solid fa-magnifying-glass"></i></button>').join('') +
-            people.map((p, i) => '<button type="button" class="amp-head is-main' + (p.isLive ? ' is-live' : '') + '" data-k="m' + i + '" data-who="' + esc(p.name) + '" aria-label="' + esc(p.name) + '">' +
+            people.map((p, i) => '<button type="button" class="amp-head' + (p.isLive ? ' is-live' : '') + '" data-k="m' + i + '" data-who="' + esc(p.name) + '" aria-label="' + esc(p.name) + '">' +
                 '<span class="amp-face">' + tag(p.name) + '</span><span class="amp-name">' + esc(p.name) + '</span></button>').join('') +
             '</div></div><div class="amp-info" aria-live="polite"></div>' +
             '<div class="amp-list">' +
-            people.map((p, i) => '<button type="button" class="amp-row" data-k="m' + i + '" data-who="' + esc(p.name) + '"><span class="amp-face is-main">' + tag(p.name) + '</span><span class="amp-tx"><strong>' + esc(p.name) + '</strong>' + esc(p.action || p.role) + '</span></button>').join('') +
-            S.pass.map((p, i) => '<button type="button" class="amp-row" data-k="p' + i + '"><span class="amp-face">' + place.head(p[2]) + '</span><span class="amp-tx"><strong>' + esc(p[3]) + '</strong>' + esc(p[4]) + '</span></button>').join('') +
+            people.map((p, i) => '<button type="button" class="amp-row" data-k="m' + i + '" data-who="' + esc(p.name) + '"><span class="amp-face">' + tag(p.name) + '</span><span class="amp-tx"><strong>' + esc(p.name) + '</strong>' + esc(p.action || p.role) + '</span></button>').join('') +
             '</div>';
         const box = host.querySelector('.amp-box'), info = host.querySelector('.amp-info'), pic = host.querySelector('.amp-pic');
         const put = (k, p) => { const e = box.querySelector('[data-k="' + k + '"]'); e.style.cssText = pos(p); };
-        S.pass.forEach((p, i) => put('p' + i, p)); pins.forEach((x, i) => put('f' + i, x.p)); people.forEach((p, i) => put('m' + i, S.at[i]));
+        pins.forEach((x, i) => put('f' + i, x.p)); people.forEach((p, i) => put('m' + i, S.at[i]));
         box.classList.add('is-wait');
         pic.onload = pic.onerror = () => box.classList.remove('is-wait');
         const small = box.getBoundingClientRect().width < 560;   // 圖小：標牌的字放大一點
@@ -166,20 +158,18 @@
                     (c.action ? '<p>' + esc(c.action) + '</p>' : '') + (c.dialogue && c.dialogue !== '...' ? '<p class="amp-line">「' + esc(c.dialogue) + '」</p>' : '') + '</div>' +
                     '<button type="button" class="pxb-btn amp-talk">搭話</button>';
                 info.querySelector('.amp-talk').onclick = () => o.onTalk(idx);
-            } else if (kind === 'p') {
-                info.innerHTML = '<div class="amp-say"><strong>' + esc(S.pass[i][3]) + '</strong><p>' + esc(S.pass[i][4]) + '</p></div>';
             } else if (kind === 'f') {
                 info.innerHTML = '<div class="amp-say"><strong>' + esc(pins[i].f.label) + '</strong><p>' + esc(pins[i].f.description) + '</p></div>';
             } else {
                 const intro = st.vi === 0 ? (o.intro || []) : [];
-                info.innerHTML = '<div class="amp-say">' + (intro.length ? intro.map(x => '<p>' + esc(x) + '</p>').join('') : '<p class="amp-hint">' + (people.length + S.pass.length ? '點頭像，看這個人在做什麼。' : '現在沒有人在。') + '</p>') + '</div>';
+                info.innerHTML = '<div class="amp-say">' + (intro.length ? intro.map(x => '<p>' + esc(x) + '</p>').join('') : '<p class="amp-hint">' + (people.length ? '點頭像，看這個人在做什麼。' : '現在沒有人在。') + '</p>') + '</div>';
             }
         };
         const tap = e => { const b = e.target.closest('[data-k]'); show(b && b.dataset.k !== st.sel ? b.dataset.k : null); };
         box.onclick = tap; host.querySelector('.amp-list').onclick = tap;
         host.querySelectorAll('.amp-tab').forEach(b => { b.onclick = () => { st.vi = +b.dataset.v; draw(host, st, place); }; });
         host.classList.remove('is-sel');
-        show(!info.offsetWidth || ((o.intro || []).length && st.vi === 0) ? null : (people.length ? 'm0' : (S.pass.length ? 'p0' : null)));
+        show(!info.offsetWidth || ((o.intro || []).length && st.vi === 0) ? null : (people.length ? 'm0' : null));
         faces(host, people.map(p => p.name));
     }
 
