@@ -132,7 +132,7 @@
         const hidden = () => { try { return !!(_b.stageHidden && _b.stageHidden()); } catch (e) { return false; } };
         let hidAt = 0, catchUp = false;
 
-        const stop = () => { try { window.LobbyCafePests && window.LobbyCafePests.stop(); } catch (e) {} try { window.LobbyCafePrep && window.LobbyCafePrep.stop(); } catch (e) {} clearInterval(tickT); clearInterval(pollT); clearInterval(serveT); clearInterval(walkT); clearInterval(guestT); clearInterval(guestPT); if (_live && _live.world === world) _live = null; };
+        const stop = () => { try { window.LobbyCafePests && window.LobbyCafePests.stop(); } catch (e) {} try { window.LobbyCafePrep && window.LobbyCafePrep.stop(); } catch (e) {} slipOff(); dustOff(); clearInterval(tickT); clearInterval(pollT); clearInterval(serveT); clearInterval(walkT); clearInterval(guestT); clearInterval(guestPT); if (_live && _live.world === world) _live = null; };
         const remove = (n) => {
             [n.el, n.tag, n.hint].forEach(el => { try { el && el.remove(); } catch (e) {} });
             const i = S.npcs.indexOf(n); if (i >= 0) S.npcs.splice(i, 1);
@@ -452,9 +452,85 @@
         // 🫧 備餐那幾秒的泡泡手＋頭上做菜縮時（lobby_cafe_prep.js）：只演給人看，秒數照 SV.prep 不另外等；離開備餐那段就收
         const prepShow = (crew, item, ms) => { try { window.LobbyCafePrep && window.LobbyCafePrep.start(crew, item, ms); } catch (e) { console.warn('[CafeRegulars] 備餐動畫沒演成', e); } };
         const prepStop = () => { try { window.LobbyCafePrep && window.LobbyCafePrep.playing() && window.LobbyCafePrep.stop(); } catch (e) {} };
+        // 📝 記單那幾秒：這位客人頭上一張小牌，寫他點了什麼（照片＋菜名；菜單上找不到照片就只寫菜名）。寫完就收
+        let slip = null;
+        const slipOff = () => { if (slip) { slip.remove(); slip = null; } };
+        const slipOn = (g) => {
+            slipOff();
+            const item = g._entry && g._entry.item;
+            if (!item) return;
+            const el = slip = document.createElement('div');
+            el.className = 'lstage-order';
+            el.innerHTML = '<span></span>';
+            el.firstChild.textContent = item;
+            // 頭上已經有泡泡（小劇場、她送的）就再高一截，不疊
+            const near = [...S.world.querySelectorAll('.lstage-theater-pair, .lstage-gift-pop')].some(e => Math.abs(parseFloat(e.style.left) - g.x) < 130 && Math.abs(parseFloat(e.style.top) - (g.y - (g.h || 120))) < 130);
+            el.style.left = Math.round(g.x) + 'px';
+            el.style.top = Math.round(g.y - (g.h || 120) - (near ? 112 : 14)) + 'px';
+            S.world.appendChild(el);
+            const K = W.OS_CAFE_KITCHEN || window.OS_CAFE_KITCHEN;
+            if (K && K.replayOf) K.replayOf(item).then(r => {
+                if (slip !== el || !r || !r.photo) return;
+                const im = document.createElement('img'); im.alt = ''; im.src = r.photo;
+                el.insertBefore(im, el.firstChild);
+            }).catch(() => {});
+        };
+
+        // 🧹 沒單的空檔（只有衣櫥畫著的員工）：站一陣子 → 出來掃一塊沒人坐的桌邊，或在櫃檯滑一下手機 → 再站一陣子。
+        //   動作是衣櫥現成的 sweep、phone；只演給人看，不動店裡的髒度和服務分。有人點單、她送東西就放下手邊的先去
+        const SPARE = { wait: [10, 20], sweep: 7.2, phone: 6.4 };   // 秒：站多久才找事做、掃地（1.8 秒播四遍）、滑手機（3.2 秒播兩遍）
+        let spareAt = 0, spareLast = 'phone', dust = null;
+        const dustOff = () => { if (dust) { dust.remove(); dust = null; } };
+        const dustOn = (n, mirror) => {
+            dustOff();
+            dust = document.createElement('div');
+            dust.className = 'lstage-dust' + (mirror ? ' is-right' : '');
+            dust.innerHTML = '<i></i><i></i><i></i><i></i>';
+            dust.style.left = Math.round(n.x + (mirror ? 40 : -40)) + 'px'; dust.style.top = Math.round(n.y) + 'px';
+            dust.style.zIndex = n.el.style.zIndex || '';
+            S.world.appendChild(dust);
+        };
+        const sweepSpot = () => {   // 沒人坐的桌子前面那塊地；站得到才算。最下面那排前面有花牆，掃把會被擋住，不去
+            const used = S.npcs.filter(n => n && n._seat).map(n => tableOf(n._seat)).filter(Boolean);
+            const free = (_b.CFG.layout || []).filter(o => /_table_v/.test(o.file || '') && !o._plotOff).map(o => { const s = o.s || 1; return { cx: o.x + o.w * s / 2, by: o.y + o.h * s }; })
+                .filter(t => !used.some(u => u.cx === t.cx && u.by === t.by)).map(t => ({ x: t.cx + 46, y: t.by + 22, mirror: false }))
+                .filter(p => p.y < 870 && !_b.blocked(p.x, p.y) && !S.npcs.some(n => n && Math.hypot(n.x - p.x, n.y - p.y) < 60));
+            return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+        };
+        const nextSpare = (now) => { spareAt = now + (SPARE.wait[0] + Math.random() * (SPARE.wait[1] - SPARE.wait[0])) * 1000; };
+        const spareStart = (crew, now) => {
+            if (hidden() || !crew._ember || !crew._ember.ready || _busy(crew)) { spareAt = 0; return; }
+            if (!spareAt) { nextSpare(now); return; }
+            if (now < spareAt) return;
+            const spot = spareLast === 'phone' ? sweepSpot() : null;   // 輪著來；沒有空桌就滑手機
+            spareLast = spot ? 'sweep' : 'phone';
+            if (spot) { crew.scriptOnly = true; job = { spare: 'sweep', crew, stage: 'go', spot }; routeTo(crew, spot); }
+            else job = { spare: 'phone', crew, stage: 'do', at: now, pose: { motion: 'phone', view: 'front' } };
+        };
+        const spareStep = (crew, now, guests) => {
+            const wait = guests.filter(g => g._seat && (g._svc === 'wait' || g._svc === 'ordered')).sort((a, b) => a._svcAt - b._svcAt)[0];
+            if (gifts.length || wait || (_busy(crew) && job.stage !== 'back')) {
+                // 放下手邊的：要去記單就從這裡直接過去，要備餐的先回櫃檯
+                const home = job.spare === 'sweep' && (gifts.length || !wait || wait._svc === 'ordered');
+                dustOff(); crew._emberPose = null; crew.dest = null; crew._route = null; spareAt = 0; job = null;
+                if (home) goHome(crew);
+                return;
+            }
+            if (job.stage === 'go') { if (arrived(crew)) { job.stage = 'do'; job.at = now; job.pose = { motion: 'sweep', view: 'side', mirror: job.spot.mirror }; dustOn(crew, job.spot.mirror); } return; }
+            if (job.stage === 'do') {
+                crew._emberPose = job.pose;
+                if (now - job.at < SPARE[job.spare] * 1000) return;
+                crew._emberPose = null; dustOff();
+                if (job.spare === 'sweep') { goHome(crew); job.stage = 'back'; return; }
+                job = null; nextSpare(now); return;
+            }
+            if (arrived(crew)) { crew._emberPose = null; job = null; nextSpare(now); }
+        };
         const serve = () => {
             const now = Date.now();
             if (!job || (job.stage !== 'prep' && job.stage !== 'gprep')) prepStop();
+            if (slip && (!job || job.stage !== 'writing')) slipOff();
+            if (dust && (!job || job.spare !== 'sweep')) dustOff();
             const guests = [...mine.values()].filter(g => g && !g._leaving && S.npcs.indexOf(g) >= 0);
             guests.forEach(g => { if (g._svc === 'none' && g._entry && g._entry.item) { g._svc = 'wait'; g._svcAt = now; } });
             const crew0 = crewOf();
@@ -485,19 +561,21 @@
                 crew.scriptOnly = true;       // 接下來要送餐：送完之前別被拉去聊天（被凍住會停在半路）
                 if (gifts.length) { job = { gift: gifts.shift(), crew, stage: 'gprep', at: now }; return; }   // 她點的先送
                 const g = guests.filter(g => g._seat && (g._svc === 'wait' || g._svc === 'ordered')).sort((a, b) => a._svcAt - b._svcAt)[0];
-                if (!g) { crew.scriptOnly = false; return; }
+                if (!g) { crew.scriptOnly = false; spareStart(crew, now); return; }
+                spareAt = 0;
                 if (g._svc === 'ordered') { job = { g, crew, stage: 'prep', at: now }; return; }   // 點過了（上一位店員點的）：直接備餐
                 job = { g, crew, stage: 'toOrder', spot: spotOf(g) };
                 routeTo(crew, job.spot);
                 return;
             }
             if (job.gift) { giftStep(crew, now); return; }
+            if (job.spare) { spareStep(crew, now, guests); return; }
             const g = job.g;
             if ((gone(g) || job.cancel) && job.stage !== 'back') { goHome(crew); job.stage = 'back'; return; }
             const pose = (motion) => { crew._emberPose = { motion, view: 'side', mirror: job.spot.mirror }; };
             switch (job.stage) {
                 case 'toOrder':
-                    if (arrived(crew)) { pose('writing'); job.stage = 'writing'; job.at = now; }
+                    if (arrived(crew)) { pose('writing'); job.stage = 'writing'; job.at = now; slipOn(g); }
                     break;
                 case 'writing':
                     if (now - job.at > SV.write * 1000) { g._svc = 'ordered'; goHome(crew); job.stage = 'toPrep'; }
