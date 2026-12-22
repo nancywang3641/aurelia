@@ -83,7 +83,7 @@
         if (sm && r.ageNear(sm)) return backHtml(sm, o);
         stayId = ''; stayBack = false;
         const face = (m) => `<span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span>`;
-        const who = (m) => `<span class="rtm-who"><b>${esc(m.name)}</b><small>${esc(m.role)}　唱 ${m.vocal}　跳 ${m.dance}　魅 ${m.charm}</small></span>`;
+        const who = (m) => `<span class="rtm-who"><b>${esc(m.name)}</b><small class="rtm-stat"><i>${esc(m.bench && m.bench.promise ? `等${r.workName(m.bench.promise)}` : r.roleOf(m))}</i><span>唱 ${m.vocal}　跳 ${m.dance}　魅 ${m.charm}</span></small></span>`;
         if (!deb) {
             const on = r.lineup(), lock = !!st.showcase, min = r.lineupMin();
             const tip = ms.length < r.LINEUP_MIN ? '人還不多，全部一起上。' : `挑 ${min}～${r.LINEUP_MAX} 個人上台。沒上台的會留下來當練習生，之後準備新單曲時還能加進來。`;
@@ -94,11 +94,11 @@
         const tip = !B.length ? '現在大家都在團裡。之後簽的人會先當練習生。' : full ? `團裡已經 ${r.LINEUP_MAX} 個人了。` : open ? `正在準備${r.workName()}，可以把練習生加進來。` : '準備下一張單曲的時候，可以把練習生加進團裡。';
         const row = (m, right, sub) => `<div class="rtm-mem${m.bench ? '' : ' is-on'}">${face(m)}${sub ? `<span class="rtm-who"><b>${esc(m.name)}</b><small>${esc(sub)}</small></span>` : who(m)}${right}</div>`;
         return `<div class="rtm-lineup"><p class="rtm-head"><b>出道組 ${T.length} 人${B.length ? `　練習生 ${B.length} 人` : ''}</b><span>${tip}</span></p>
-<div class="rtm-list">${T.map(m => row(m, '<em>出道組</em>')).join('')}${B.slice().sort((x, y) => (r.wantsOut(y) ? 1 : 0) - (r.wantsOut(x) ? 1 : 0)).map(m => r.wantsOut(m) ? `<button type="button" class="rtm-mem is-out" data-rtm-stay="${esc(m.id)}">${face(m)}<span class="rtm-who"><b>${esc(m.name)}</b><small>在想要不要走，還有 ${m.bench.leave.left} 週</small></span><em>${he()}的事${fa('fa-chevron-right')}</em></button>` : r.ageNear(m) ? ageRow(m, o, open && !full) : row(m, open && !full ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : '<em>練習生</em>')).join('')}${r.staff().map(m => row(m, `<button type="button" class="rawa-btn" data-rtm-act data-rtm-return="${esc(m.id)}">回來練習</button>`, `幕後・${(r.STAFF.find(x => x.k === m.job) || {}).name || ''}`)).join('')}</div></div>`;
+<div class="rtm-list">${B.filter(r.wantsOut).map(m => `<button type="button" class="rtm-mem is-out" data-rtm-stay="${esc(m.id)}">${face(m)}<span class="rtm-who"><b>${esc(m.name)}</b><small>在想要不要走，還有 ${m.bench.leave.left} 週</small></span><em>${he()}的事${fa('fa-chevron-right')}</em></button>`).join('')}${T.map(m => row(m, '<em>出道組</em>')).join('')}${B.filter(m => !r.wantsOut(m)).map(m => r.ageNear(m) ? ageRow(m, o, open && !full) : row(m, open && !full ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : '<em>練習生</em>')).join('')}${r.staff().map(m => row(m, `<button type="button" class="rawa-btn" data-rtm-act data-rtm-return="${esc(m.id)}">回來練習</button>`, `幕後・${(r.STAFF.find(x => x.k === m.job) || {}).name || ''}`)).join('')}</div></div>`;
     }
     function ageRow(m, o, canJoin) {
         const { esc, fa } = o;
-        return `<div class="rtm-mem is-age"><button type="button" class="rtm-open" data-rtm-stay="${esc(m.id)}"><span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span><span class="rtm-who"><b>${esc(m.name)}</b><small>${esc(R().ageText(m))}</small></span></button>${canJoin ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : `<em>練習生${fa('fa-chevron-right')}</em>`}</div>`;
+        return `<div class="rtm-mem is-age"><button type="button" class="rtm-open" data-rtm-stay="${esc(m.id)}"><span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span><span class="rtm-who"><b>${esc(m.name)}</b><small>${m.bench.promise ? `等${esc(R().workName(m.bench.promise))}・` : ''}${esc(R().ageText(m))}</small></span></button>${canJoin ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : `<em>練習生${fa('fa-chevron-right')}</em>`}</div>`;
     }
     function backHtml(m, o) {
         const { esc, fa } = o, r = R(), IC = { choreo: 'fa-shoe-prints', mentor: 'fa-people-arrows', producer: 'fa-sliders' };

@@ -616,7 +616,7 @@
             const S = win.LobbyHairSheet || window.LobbyHairSheet, H = E();
             const find = () => (R().get().members || []).find(x => x.id === id);
             const m = find();
-            const why = !m ? '找不到這位' : !m.photo ? '他還沒有試鏡照' : !Looks.dyed(m.look) ? '他的小人長相還沒配好' : this.busy.has(id) ? '正在畫了' : !Photos.ready() ? '設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口' : (!S || !H || !H.setHair || !win.OS_DB || !win.OS_DB.saveAppData) ? '大廳的衣櫥沒接上' : '';
+            const why = !m ? '找不到這位' : !m.photo ? heShe() + '還沒有試鏡照' : !Looks.dyed(m.look) ? heShe() + '的小人長相還沒配好' : this.busy.has(id) ? '正在畫了' : !Photos.ready() ? '設置 → 圖片裡「星探試鏡照」那一列要選能帶圖的自訂接口' : (!S || !H || !H.setHair || !win.OS_DB || !win.OS_DB.saveAppData) ? '大廳的衣櫥沒接上' : '';
             if (why || (this.keyOf(m.look) && !hand)) { if (hand && why) toast('畫不了：' + why, 'bad'); return; }
             this.busy.add(id);
             try {
@@ -1061,7 +1061,7 @@
     function showNeedText() {
         const r = R(), st = r.get(), lock = r.showLock ? r.showLock() : null;
         if (st.showcase || lock) return '';
-        if (r.showReady()) return 'Demo 定好了，粉絲也夠了。按下面的「公演開始」就上台。';
+        if (r.showReady()) return 'Demo 定好了，粉絲也夠了。按「公演開始」就上台。';
         const need = [];
         if (!st.demo.finished) { const dq = r.demoCur && r.demoCur(); need.push(dq ? `Demo 錄完（《${dq.title}》${dq.doneDays}/${dq.needDays} 天）` : st.demo.unlocked ? '在錄音室寫一首歌、排進課表錄完' : '月考通過、錄完 Demo'); }
         else if (!st.demo.final) need.push('去錄音室選一版 Demo 定稿');
@@ -1584,7 +1584,7 @@ ${dayBtns(j.uid, place ? Array.from({ length: place.days }, (_, i) => place.day 
             return `<div class="rawa-pl-job${on ? ' is-on' : ''}${lock ? ' is-lock' : ''}${bad ? ' is-miss' : ''}">
 <button type="button" class="rawa-pl-pk" data-pick="${esc(j.uid)}"${lock || full ? ' disabled' : ''} aria-pressed="${on}"><span class="rawa-pl-cb">${on ? fa('fa-check') : ''}</span><span class="rawa-pl-pic">${fa(r.TYPE_ICON[j.type] || 'fa-clipboard')}</span>
 <span class="rawa-pl-tt"><b>${esc(j.title)}</b><small><em class="${j.mode === 'invite' || j.mode === 'red' ? 'is-red' : ''}">${tag}</em>${esc(j.from || '')}・${j.days} 天・${money(j.pay)}${j.have && j.leftW <= 1 ? '・這週不做完就違約' : ''}</small></span></button>
-${assign}${bad ? `<p class="rawa-pl-miss">${fa('fa-triangle-exclamation')}這週排不下：換個人，或先把他別的工作挪開</p>` : ''}</div>`;
+${assign}${bad ? `<p class="rawa-pl-miss">${fa('fa-triangle-exclamation')}這週排不下：換個人，或先把${heShe()}別的工作挪開</p>` : ''}</div>`;
         }).join('');
         const works = r.planWorks().map(w => {
             const off = !!ui.plOff[w.sid], cells = at[w.sid] || [], who = [...new Set(cells.map(c => c[0]))], days = [...new Set(cells.map(c => c[1]))];
@@ -2665,7 +2665,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
                 if (!ev) return null;
                 if (quiet) return ev;
                 if (ui.running) this.queue.push(ev);
-                else if (root) { const st = R().get(), n = (id) => (st.members.find(m => m.id === id) || {}).name || ''; toast(`${n(ev.a)}和${n(ev.b)}之間發生了點事：資料夾「他們之間」看得到`, 'good'); if (ui.relOn) openRel(); }
+                else if (root) { const st = R().get(), n = (id) => (st.members.find(m => m.id === id) || {}).name || ''; toast(`${n(ev.a)}和${n(ev.b)}之間發生了點事：資料夾「${heShe()}們之間」看得到`, 'good'); if (ui.relOn) openRel(); }
                 return ev;
             }).finally(() => { this.busy--; });
         },
@@ -2675,7 +2675,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             const r = R();
             if (this.busy) { toast('上一場還在寫'); return; }
             const back = ui.relOn, pk = a && b ? { a, b, why: [] } : r.pairPick(-1, null);
-            if (!pk) { toast('要兩個人以上才有「他們之間」', 'bad'); return; }
+            if (!pk) { toast(`要兩個人以上才有「${heShe()}們之間」`, 'bad'); return; }
             const T = this.trig(); if (T) T.fired();
             toast('正在寫…');
             const ev = await this.start(pk.a, pk.b, -1, (r.get().lastReport && r.get().lastReport.notes) || [], pk.why, true);
@@ -2689,7 +2689,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
             if (this.busy || !SP || !SP.ask || st.members.length < 2) return;
             this.busy++;
-            toast('正在照這幾週的紀錄補上他們的關係…');
+            toast(`正在照這幾週的紀錄補上${heShe()}們的關係…`);
             const feed = ((st.circle && st.circle.feed) || []).slice(-12).map(x => x.text || '').filter(Boolean);
             const who = st.members.map(m => `${m.name}（${r.roleOf(m)}，個性：${m.trait}${m.profile && m.profile.tagline ? '，' + m.profile.tagline : ''}；站過中心位 ${(st.res && st.res[m.id] && st.res[m.id].center) || 0} 次）`).join('\n');
             const sys = ['素顏企劃的練習生已經一起練了 ' + st.week + ' 週，但團員彼此的關係一直沒記下來。照每個人的個性、位置和這幾週發生過的事，替每一對寫現在的關係。',
@@ -3053,7 +3053,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
 <button type="button" class="rawa-ink" data-rel-now="${esc(sel.k)}"${Pair.busy ? ' disabled' : ''}>${fa('fa-wand-magic-sparkles')}讓這兩個人發生點事（1 通）</button>` : '';
         const empty = !pairs.some(p => p.rel && p.rel.line);
         const body = sheet('練習生資料夾', `${folderTabs('rel')}
-${n < 2 ? '<p class="rawa-note">要兩個人以上才有「他們之間」。</p>' : `<div class="rawa-rel">
+${n < 2 ? `<p class="rawa-note">要兩個人以上才有「${heShe()}們之間」。</p>` : `<div class="rawa-rel">
   <div class="rawa-rel-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${pos.map(p => `<button type="button" class="rawa-rel-face" data-rel-face="${esc(p.m.id)}" data-x="${p.x}" data-y="${p.y}" title="${esc(p.m.name)}"><span class="rawa-pol-init">${esc(p.m.name.slice(-1))}</span><em>${esc(p.m.name)}</em></button>`).join('')}</div>
   <div class="rawa-rel-side">${detail}</div>
 </div>
@@ -3237,7 +3237,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     // 練習生資料夾的分頁耳：每個人、他們之間、團的履歷（出道公演紀錄，打過才有）、找人
     function folderTabs(on) {
         const st = R().get(), ms = st.members, tab = (k, attr, html) => `<button type="button" class="rawa-tabx${on === k ? ' is-on' : ''}" ${attr}>${html}</button>`;
-        return `<div class="rawa-tabs">${tab('team', 'data-act="team"', fa('fa-flag') + '團的事')}${ms.map(x => tab(x.id, `data-file="${esc(x.id)}"`, esc(x.name))).join('')}${ms.length > 1 || on === 'rel' ? tab('rel', 'data-act="rel"', fa('fa-people-arrows') + '他們之間') : ''}${ms.length < R().MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>`;
+        return `<div class="rawa-tabs">${tab('team', 'data-act="team"', fa('fa-flag') + '團的事')}${ms.map(x => tab(x.id, `data-file="${esc(x.id)}"`, esc(x.name))).join('')}${ms.length > 1 || on === 'rel' ? tab('rel', 'data-act="rel"', fa('fa-people-arrows') + heShe() + '們之間') : ''}${ms.length < R().MAX_MEMBERS ? `<button type="button" class="rawa-tabx is-add" data-act="scout">${fa('fa-plus')}找人</button>` : ''}</div>`;
     }
     function openFolder(id) {
         ui.relOn = false;
@@ -3255,7 +3255,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     ${f.tagline ? `<p class="rawa-dossier-quote">「${esc(f.tagline)}」</p>` : ''}
     <div class="rawa-file-bars">${bar('唱', m.vocal)}${bar('跳', m.dance)}${bar('魅', m.charm)}${bar('體力', m.sta)}${bar('狀態', R().formOf(m))}${bar('心情', m.mood)}</div>
     ${sigLine(m)}
-    <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-watch="${esc(m.id)}">${fa('fa-video')}去看他</button><button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
+    <div class="rawa-inks">${m.profile ? `<button type="button" class="rawa-ink" data-profile="${esc(m.id)}">${fa('fa-id-card')}完整資料</button>` : ''}<button type="button" class="rawa-ink" data-file-watch="${esc(m.id)}">${fa('fa-video')}去看${heShe()}</button><button type="button" class="rawa-ink" data-file-sched="${esc(m.id)}">${fa('fa-calendar-week')}排${esc(m.name)}的課</button><button type="button" class="rawa-ink" data-act="all">${fa('fa-users')}全團課表</button></div>
   </div>
 </div>`, { wide: true, cls: 'is-obj is-folder' });
         body.querySelectorAll('[data-w]').forEach(b => { b.style.width = clampPct(b.dataset.w) + '%'; });
@@ -3307,12 +3307,12 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         const st = R().get(), ids = (st.debut && st.debut.passed && st.debut.out) || [], ppl = st.members.filter(m => ids.includes(m.id));
         if (!root || !ppl.length) return;
         exitOf(ppl, '名單公布了', `${ppl.map(m => m.name).join('、')}這次沒有出道，先留在公司繼續練習。準備新單曲的時候，可以再加進團裡。`,
-            '這位練習生剛知道自己沒有進出道名單。他沒有離開公司，之後還有加入的機會；這場只寫名單公布以後、他走出排練室的這一段。');
+            `這位練習生剛知道自己沒有進出道名單。${heShe()}沒有離開公司，之後還有加入的機會；這場只寫名單公布以後、${heShe()}走出排練室的這一段。`);
     }
     // 等不了自己走的人（已經不在團員名單裡，資料在 st.gone）
     function leftScene(ppl, then) {
         exitOf(ppl, `${ppl.map(m => m.name).join('、')}離開公司了`, `一直沒等到出道的位置，${ppl.length > 1 ? heShe() + '們' : heShe()}決定去別的地方試試。`,
-            '這位練習生一直沒有等到出道的位置，自己決定離開公司。這場寫他收拾好、離開公司的這一段；之後要去哪裡不要寫死。', { close: '看週報', then });
+            '這位練習生一直沒有等到出道的位置，自己決定離開公司。這場寫' + heShe() + '收拾好、離開公司的這一段；之後要去哪裡不要寫死。', { close: '看週報', then });
     }
     function exitOf(ppl, title, note, situation, more) {
         Team().exitScene(root, { title, note, people: ppl, esc, fa, charOf: (m) => Looks.char(m.look), asleep: () => E().wakeForDraw(), still: !FX() || FX().off(),
@@ -3322,7 +3322,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, P = m.profile || {};
         if (!SP || !SP.ask) { toast('現在寫不了劇情', 'bad'); return false; }
         toast('正在把這一場寫成劇情…');
-        const sys = '把一位素顏企劃練習生的這個時刻寫成一場完整的小劇場（10～20 句）。照他的個性和講話方式寫，不說教，不替他把心情說破。經紀人就是看這齣戲的人，劇本裡不替經紀人說話、不替經紀人做決定。\n\n' + (await SP.rules()) + '\n\n' + rawTime();
+        const sys = '把一位素顏企劃練習生的這個時刻寫成一場完整的小劇場（10～20 句）。照' + heShe() + '的個性和講話方式寫，不說教，不替' + heShe() + '把心情說破。經紀人就是看這齣戲的人，劇本裡不替經紀人說話、不替經紀人做決定。\n\n' + (await SP.rules()) + '\n\n' + rawTime();
         const user = [`第 ${st.week} 週，素顏企劃 RAW（維斯頓娛樂底下的${st.team === 'girl' ? '女團' : '男團'}企劃）。${r.teamLine()}`, '這一場：' + situation,
             `主角：${m.name}（${m.age ? m.age + ' 歲，' : ''}${r.roleOf(m)}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）${P.voice ? '；講話：' + P.voice : ''}${P.why ? '；想要的：' + P.why : ''}`,
             `心情 ${m.mood}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`, '出道的人：' + r.team().map(x => x.name).join('、')].join('\n');
@@ -3334,7 +3334,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     }
     function openTeam(tab) {
         const body = sheet('練習生資料夾', `${folderTabs('team')}<div class="rawa-debut-rec is-team"><div class="rtm-body" data-r="team"></div></div>`, { wide: true, cls: 'is-obj is-folder' });
-        Team().paint(body.querySelector('[data-r="team"]'), { esc, fa, toast, tab: tab || 'name', record: debutRecord(), face: (x) => x.photo ? Photos.url(x.photo).then(v => v ? `<img src="${esc(v)}" alt="" draggable="false">` : '') : '', redraw: (k) => { sfx('slot'); openTeam(k); } });
+        Team().paint(body.querySelector('[data-r="team"]'), { esc, fa, toast, tab: tab || (R().trainees().some(R().wantsOut) ? 'lineup' : 'name'), record: debutRecord(), face: (x) => x.photo ? Photos.url(x.photo).then(v => v ? `<img src="${esc(v)}" alt="" draggable="false">` : '') : '', redraw: (k) => { sfx('slot'); openTeam(k); } });
     }
     function debutRecord() {
         const r = R(), st = r.get(), d = st.debut;
@@ -3344,7 +3344,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
             : `<div class="rawa-sum"><div>哪一週<b>第 ${d.week} 週</b></div><div>三段狀況<b>${d.score}／3 成功</b></div>
 <div>公演收入<b class="is-good">+${money(d.money)}</b></div><div>新增粉絲<b>+${(d.fans | 0).toLocaleString()}</b></div></div>
 ${cm ? `<p class="rawa-note">站中間：${esc(cm.name)}${d.tries > 1 ? `・第 ${d.tries} 次上台才過` : ''}</p>` : d.tries > 1 ? `<p class="rawa-note">第 ${d.tries} 次上台才過</p>` : ''}`;
-        return `<h3 class="rawa-debut-h">${fa('fa-crown')}出道公演紀錄</h3><div class="rawa-scene"><small>DEBUT STAGE</small>${d.passed ? esc(Team().name()) + ' 正式出道。' : '這場沒過。'}</div>${facts}
+        return `<h3 class="rawa-debut-h">${fa('fa-crown')}出道公演紀錄</h3><div class="rawa-scene"><small>DEBUT STAGE</small>${d.passed ? esc(Team().name()) + (/[A-Za-z0-9]$/.test(Team().name()) ? ' ' : '') + '正式出道。' : '這場沒過。'}</div>${facts}
 ${ng ? `<p class="rawa-note">下一步：${esc(ng.text)}</p>` : ''}`;
     }
     // 公演（蓋滿整個窗）

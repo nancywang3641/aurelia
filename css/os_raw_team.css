@@ -54,6 +54,9 @@ button.rtm-mem:hover { border-color: #b8901f; }
 .rtm-who { min-width: 0; display: grid; }
 .rtm-who b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rtm-who small { font-size: 12px; color: #6b5d43; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtm-who .rtm-stat { display: flex; flex-wrap: wrap; column-gap: 10px; }
+.rtm-stat i { font-style: normal; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtm-stat span { white-space: nowrap; }
 .rtm-mem > em { font-style: normal; font-size: 13px; color: #6b5d43; white-space: nowrap; }
 .rtm-mem.is-on > em { color: #7a5a0a; font-weight: 700; }
 .rtm-mem > em i { margin-right: 4px; }

@@ -513,9 +513,9 @@
     //   轉幕後的人整份資料放 st.staff（多 job、jobW），不在團員名單裡，不排課、不領練習生的生活費。
     const AGE_LINE = 24, AGE_NEAR = 22;
     const STAFF = [
-        { k: 'choreo', name: '編舞', text: '帶大家排舞。每堂舞蹈課多 1。' },
-        { k: 'mentor', name: '帶新人', text: '陪練習生上課。練習生每堂課多 1。' },
-        { k: 'producer', name: '製作', text: '待在錄音室。每天錄 Demo 多 2。' },
+        { k: 'choreo', name: '編舞', text: '帶大家排舞。每堂舞蹈課多長 1 點。' },
+        { k: 'mentor', name: '帶新人', text: '陪練習生上課。練習生每堂課多長 1 點。' },
+        { k: 'producer', name: '製作', text: '待在錄音室。錄 Demo 每天品質多 2 點。' },
     ];
     const staff = () => Array.isArray(st.staff) ? st.staff : [];
     const staffOn = (k) => staff().some(x => x.job === k);
@@ -554,6 +554,12 @@
     const posBook = () => st.pos && typeof st.pos === 'object' ? st.pos : {};
     function posOf(k) { const id = posBook()[k]; return id && posTeam().some(m => m.id === id) ? id : ''; }
     const posHeld = (m, list) => m ? list.filter(p => posOf(p.k) === m.id) : [];
+    // 面板沒開著、讀的是別份存檔時用這支（roleOf 只認記憶裡正開著的那份 st，那時候它可能是空的）
+    function roleIn(s, m) {
+        const b = s && s.pos && typeof s.pos === 'object' ? s.pos : {}, up = s && s.debut && s.debut.passed ? !m.bench : !(s && (s.lineup || []).length) || s.lineup.includes(m.id);
+        const h = up ? POS.concat(TITLES).filter(p => b[p.k] === m.id).map(p => p.name) : [];
+        return h.length ? h.join('・') : m.role || '';
+    }
     // 給人看、給模型看的位置字樣：排過就寫定位＋招牌，沒排到的寫原本的
     function roleOf(m) { const h = posHeld(m, POS).concat(posHeld(m, TITLES)).map(p => p.name); return h.length ? h.join('・') : (m && m.role) || ''; }
     function posSet(k, id) {
@@ -2213,10 +2219,10 @@
         };
         const stage = s.stage >= 3 ? '已出道' : s.stage === 2 ? '錄首張 Demo' : '練習生班（還沒過月考）';
         const out = [`第 ${s.week} 週，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。${teamLine(s)}`];
-        const ms = s.members || [];
-        out.push(ms.length ? `團員 ${ms.length} 人（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
+        const ms = s.members || [], benched = ms.filter(m => m.bench).length;
+        out.push(ms.length ? `${benched ? `出道組 ${ms.length - benched} 人、練習生 ${benched} 人` : `團員 ${ms.length} 人`}（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
         ms.forEach(m => {
-            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${roleOf(m)}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
+            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${roleIn(s, m)}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
                 + `（${(m.sched || []).map(nameOf).join('、')}）`);
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
