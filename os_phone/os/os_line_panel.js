@@ -22,6 +22,12 @@
 //   started（可省）async () => 這條線的經營開始了沒。有給、而且還沒開始時算「序章」：
 //          每輪改帶世界書裡標題「[線序章] 線名」那一則（OS_WORLDGATE.linePrologue），並告訴正文走到序章寫的終點才寫 [Panel|…]。
 //          序章的內容（有什麼、沒有什麼、終點）寫在世界書，不寫在程式；世界書沒有那一則就照一般規則。
+//   play（可省）async () => 面板裡跑完一段（素顏企劃＝一週）、正在劇情裡演的那一段；沒有在演回 null：
+//          { id 這一段叫什麼, mark 開演那句指令裡的記號（數章數用）, script 劇本, max 最多幾章, goal 終點, next 終點那行 [Panel|…] 要寫的下一件事是哪一類,
+//            back 變化的寫法, endAt 演完的那一章是第幾章（還在演＝0）}
+//          每輪改帶這份劇本和「這一章是第幾章」，走到終點才寫 [Panel|下一件事|變化]。面板自己不另外叫模型寫戲，全部由正文一章一章接著前面寫。
+//   done（可省）async (變化那串字, 第幾章) => 演完了：面板打開之前叫一次，由面板那邊把變化套進數值
+//   run(text)    開演：把那句指令送進劇情。跟 tell 的差別＝不必停在章末畫面，從手環打開面板也能送（玩家自己按了開演）
 // 不叫模型、不開計時器、不存檔：記號只活在這一章（換章 reset），現況每輪現問。
 (function () {
     'use strict';
@@ -31,7 +37,9 @@
         { line: 'raw', app: 'raw', label: '到排練室', icon: 'fa-star',
           what: '排練室裡的經營：選團別、排這週的課、簽人、接通告、看週報',
           brief: () => (win.OS_RAW && win.OS_RAW.lineBrief) ? win.OS_RAW.lineBrief() : '',
-          started: () => (win.OS_RAW && win.OS_RAW.lineStarted) ? win.OS_RAW.lineStarted() : true },
+          started: () => (win.OS_RAW && win.OS_RAW.lineStarted) ? win.OS_RAW.lineStarted() : true,
+          play: () => (win.OS_RAW_TALE && win.OS_RAW_TALE.linePlay) ? win.OS_RAW_TALE.linePlay() : null,
+          done: (fx, ch) => (win.OS_RAW_TALE && win.OS_RAW_TALE.lineDone) ? win.OS_RAW_TALE.lineDone(fx, ch) : null },
     ];
     function register(row) {
         if (!row || !row.line || !row.app || typeof row.brief !== 'function') return false;
@@ -66,33 +74,84 @@
         } catch (e) { console.warn('[LinePanel] 讀序章失敗', e); return ''; }
     }
 
+    // 開演那句指令之後寫了幾章（不含指令那一則）；找不到那句回 -1。
+    //   redo＝酒館正在重寫最後那一則（重新生成、左右滑）：開始生成時舊的那則還在聊天裡，不算（網頁版是先刪掉再寫，不用扣）
+    async function chaptersSince(mark, redo) {
+        if (!mark) return -1;
+        try {
+            const alone = win.OS_API && win.OS_API.isStandalone && win.OS_API.isStandalone();
+            if (alone) {
+                const sid = _sid(), all = (await win.OS_DB.getAllVnChapters()).filter(c => c && c.storyId === sid).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                let from = -1;
+                all.forEach((c, i) => { if (String(c.request || '').indexOf(mark) >= 0) from = i; });
+                return from < 0 ? -1 : all.length - from;
+            }
+            const count = (msgs) => {
+                if (!Array.isArray(msgs)) return -1;
+                let from = -1;
+                msgs.forEach((m, i) => { if (m && m.is_user && String(m.mes || m.message || '').indexOf(mark) >= 0) from = i; });
+                if (from < 0) return -1;
+                const last = msgs[msgs.length - 1], n = msgs.filter((m, i) => i > from && m && !m.is_user).length;
+                return redo && n && last && !last.is_user ? n - 1 : n;
+            };
+            // 先看酒館記憶體裡的聊天（最新、不用等讀檔）；那裡只留最近一截、找不到那句時才讀整份檔
+            let ctx = null;
+            try { ctx = win.SillyTavern && win.SillyTavern.getContext ? win.SillyTavern.getContext() : null; } catch (e) {}
+            const live = count(ctx && ctx.chat);
+            if (live >= 0) return live;
+            const V = win.VN_READER || window.VN_READER;
+            return count((V && V.fetchFullChat) ? await V.fetchFullChat() : null);
+        } catch (e) { console.warn('[LinePanel] 數章數失敗', e); return -1; }
+    }
+    // 正在演的那一段：{ …row.play() 的內容, n 正要寫的是第幾章 }；沒有在演回 null
+    async function playing(row, redo) {
+        if (typeof row.play !== 'function') return null;
+        let q = null;
+        try { q = await row.play(); } catch (e) { console.warn('[LinePanel] 讀這一段的劇本失敗', e); }
+        if (!q || !q.script) return null;
+        const had = await chaptersSince(q.mark, redo), n = Math.max(1, had + 1);
+        // 已經演完的那一段：只有重新生成最後那一章時還要帶（刪掉那一章再寫，數起來正好是同一章）
+        if (q.endAt && n !== q.endAt) return null;
+        return Object.assign({}, q, { n });
+    }
+
     // ① 每一輪交給寫正文的 AI。沒登記面板的線回 ''。
-    async function ruleText() {
+    async function ruleText(opts) {
         const row = await current();
         if (!row) return '';
         let now = '';
         try { now = String((await row.brief()) || '').trim(); } catch (e) { console.warn('[LinePanel] 讀面板現況失敗', e); }
-        const pro = await _prologue(row);
+        const pro = await _prologue(row), play = pro ? null : await playing(row, !!(opts && opts.redo));
         const L = ['這條線有一塊由玩家（螢幕前的人）自己操作的面板：' + row.what + '。這些事怎麼排、結果是什麼，由玩家在面板裡決定，正文不替玩家做這些決定，也不自己編名單和數字。'];
         if (pro) {
             L.push('這條線還在序章，面板還沒對主角開放。序章裡有什麼、沒有什麼、要走到哪，照下面這份。走到它寫的終點那一刻，正文才單獨寫一行 [Panel|主角要去做的事]，這一章收在那裡；玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
                 '還沒走到終點的章節不要寫 [Panel|…]。',
                 '序章：\n' + pro);
+        } else if (play) {
+            const left = play.max - play.n;
+            L.push(`玩家已經在面板裡把${play.id}排好、跑完了，課表、數字、成敗和玩家當時做的決定都定了，寫在下面的劇本裡。正文現在接著上一章，把${play.id}演出來。`,
+                `${play.id}最多演 ${play.max} 章，現在要寫的是第 ${Math.min(play.n, play.max)} 章。篇幅照劇本分配：這一段的主線和發生的事是重點，沒有事的日子可以一句帶過。`,
+                '劇本裡有的照著演，不改結果；劇本裡沒有的成敗、收入、名單和下一段的事，正文不自己加。數字是給正文拿捏輕重用的，不必念出來。',
+                `終點：${play.goal}。走到終點的那一章，結尾單獨寫一行 [Panel|${play.next}|變化]，這一章收在那裡。還沒走到終點的章節不要寫 [Panel|…]。`,
+                left <= 0 ? '這是最後一章，要在這一章走到終點，並寫那一行 [Panel|…]。' : left <= 2 ? `後面只剩 ${left} 章，開始往終點收。` : '',
+                play.back ? '變化：' + play.back : '',
+                `${play.id}的劇本：\n` + play.script);
         } else {
             L.push('主角動身去做這些事的那一刻，正文單獨寫一行 [Panel|主角要去做的事]，這一章寫到一個段落就收。玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
                 '還沒要做這些事的章節不要寫 [Panel|…]。');
         }
         L.push('寫了 [Panel|…] 的那一章播完，面板會自己打開，由玩家在面板裡決定；這一章結尾的選項不要再問同一件事。');
         if (now) L.push('面板現況（正文提到團員、課表、數字時照這份）：\n' + now);
-        return L.join('\n');
+        return L.filter(Boolean).join('\n');
     }
 
     // ② 播放器播到 [Panel|…]
-    let _pend = null;   // { sid, note, again 重看最新一章, opened 自動開過了, done 做完的結果 }
+    let _pend = null;   // { sid, note, fx 這一段戲的變化, again 重看最新一章, opened 自動開過了, done 做完的結果 }
     function seen(line, opts) {
-        const note = ((String(line || '').match(/^\[Panel\|\s*([^\]]*)\]?/i) || [])[1] || '').trim().slice(0, 60);
+        const bits = ((String(line || '').match(/^\[Panel\|\s*([^\]]*)\]?/i) || [])[1] || '').split('|');
+        const note = (bits[0] || '').trim().slice(0, 60), fx = bits.slice(1).join('；').trim().slice(0, 600);
         const sid = _sid();
-        _pend = { sid, note, again: !!(opts && opts.again), opened: false, done: '' };
+        _pend = { sid, note, fx, again: !!(opts && opts.again), opened: false, done: '' };
         current().then(row => {
             if (!row) { if (_pend && _pend.sid === sid) _pend = null; return; }   // 這條線沒有面板：正文亂寫的，不算
             const V = win.VN_Core || window.VN_Core;
@@ -100,6 +159,17 @@
         }).catch(() => {});
     }
     function reset() { _pend = null; }
+
+    // 這一章走到終點了：正在演的那一段收掉、變化交給面板套進數值。沒有在演就什麼都不做，叫幾次都只算一次（由面板那邊的狀態擋）
+    async function _finish(row, p) {
+        if (typeof row.done !== 'function') return;
+        try {
+            const q = typeof row.play === 'function' ? await row.play() : null;
+            if (!q || q.endAt) return;
+            const n = await chaptersSince(q.mark);
+            if (n >= 1) await row.done(p.fx || '', n);   // 剛按開演、新的一章還沒寫出來：這個記號是上一章的，不算演完
+        } catch (e) { console.warn('[LinePanel] 這一段的變化沒套進面板', e); }
+    }
 
     // ③ 章末畫面出來就叫：直接打開。回 true＝開了
     async function auto(above) {
@@ -109,12 +179,16 @@
         if (!row || _pend !== p || p.opened) return false;
         let begun = true;
         try { if (typeof row.started === 'function') begun = !!(await row.started()); } catch (e) {}
-        if (_pend !== p || p.opened || (p.again && begun)) return false;
+        if (_pend !== p || p.opened) return false;
+        let live = null;
+        try { live = typeof row.play === 'function' ? await row.play() : null; } catch (e) {}
+        const ending = !!(live && !live.endAt) && await chaptersSince(live.mark) >= 1;   // 這一章把正在演的那一段演完了
+        if (_pend !== p || p.opened || (p.again && begun && !ending)) return false;
         if (!underStory()) return false;   // 等的這一下已經離開劇情了
         p.opened = true;
         const r = await open(above);
-        // 經營開始之後面板先到封面，看不出劇情要主角來做什麼：把正文寫的那件事講一次（序章那次打開就是要選的那一頁，不用講）
-        if (r && begun && p.note) setTimeout(() => { try { if (underStory()) (win.AUI || window.AUI).toast(p.note, { duration: 4200 }); } catch (e) {} }, 1100);
+        // 經營開始之後面板先到封面，看不出劇情要主角來做什麼：把正文寫的那件事講一次（序章那次打開就是要選的那一頁、演完一段那次面板自己會講結果，都不用講）
+        if (r && begun && !ending && p.note) setTimeout(() => { try { if (underStory()) (win.AUI || window.AUI).toast(p.note, { duration: 4200 }); } catch (e) {} }, 1100);
         return r;
     }
     // 面板底下是不是停在章末的劇情（＝關掉面板會回到劇情）。看畫面不記旗標：在面板裡借劇情畫面演過一場，底下那章就收掉了，這裡自然變成否
@@ -137,6 +211,14 @@
         try { return await G.sendToStory(text); } catch (e) { console.warn('[LinePanel] 結果沒送進劇情', e); return 'nofield'; }
     }
 
+    // 開演：玩家在面板裡按了，把指令送進劇情。回的字跟 tell 一樣
+    async function run(text) {
+        const G = win.OS_WORLDGATE || window.OS_WORLDGATE;
+        if (!await current()) return 'notasked';
+        if (!G || !G.sendToStory) return 'nofield';
+        try { return await G.sendToStory(text, { show: !underStory() }); } catch (e) { console.warn('[LinePanel] 開演沒送進劇情', e); return 'nofield'; }
+    }
+
     // ⑤ 章末簡報卡問。回 null＝這一章沒寫（或這條線沒有面板）
     async function pending() {
         const p = _pend;
@@ -150,6 +232,7 @@
     async function open(above) {
         const row = await current();
         if (!row) return false;
+        if (_pend && _pend.sid === _sid()) await _finish(row, _pend);
         if (typeof above === 'function') { above(row.app); return true; }
         const CC = win.AureliaControlCenter || window.AureliaControlCenter;
         if (!CC || !CC.launchGameApp) return false;
@@ -157,7 +240,7 @@
         return true;
     }
 
-    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, pending, open, _rows: ROWS };
+    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, run, pending, open, chaptersSince, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
     win.OS_LINE_PANEL = API;
     if (win !== window) window.OS_LINE_PANEL = API;
 })();

@@ -183,7 +183,7 @@ ${jn || r.ageNear(m) ? `<div class="rtm-stay-foot">${r.ageNear(m) ? '<button typ
         else raf = requestAnimationFrame(step);
         el.onclick = (e) => {
             const sc = e.target.closest('[data-rtm-scene]');
-            if (sc) { const m = ppl.find(x => x.id === sc.dataset.rtmScene); if (m && !sc.disabled) { sc.disabled = true; Promise.resolve(o.onScene(m)).then(ok => { if (el.isConnected) sc.disabled = false; }); } return; }
+            if (sc) { const m = ppl.find(x => x.id === sc.dataset.rtmScene); if (m && !sc.disabled) { sc.disabled = true; Promise.resolve(o.onScene(m)).then(ok => { if (!el.isConnected) return; if (ok === 'kept') sc.textContent = '會寫進劇情'; else sc.disabled = false; }); } return; }
             if (e.target.closest('[data-rtm-close]')) { close(); if (o.onClose) o.onClose(); return; }
             if (!dead && t0) { t0 = performance.now() - end * 1000; }
         };

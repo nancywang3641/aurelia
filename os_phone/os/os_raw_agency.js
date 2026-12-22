@@ -1983,6 +1983,7 @@
         }
         // 今天做完的企劃收掉（課表上那格之後顯示成休息）
         if ((st.projects || []).some(p => p.doneDay === d)) st.projects = st.projects.filter(p => p.doneDay !== d);
+        if (rep && rep.log) st.members.forEach(m => { (rep.log[m.id] = rep.log[m.id] || [])[d] = m.doing || '休息'; });
         save();
         return out;
     }
@@ -2114,34 +2115,6 @@
         const text = String(raw || '').replace(/<memo\b([^>]*)>([\s\S]*?)<\/memo>/gi, (_, a, b) => { const id = ((a.match(/id\s*=\s*"([^"]*)"/) || [])[1] || '').trim(); memos[id] = b; return ''; });
         return { text, memos };
     }
-    // 一場劇本的三句重點（下一場帶著）：頭、中、尾各一句角色台詞，彈幕和旁白不算
-    function liveRecap(scene) {
-        const said = [];
-        String(scene || '').split('\n').forEach(l => {
-            let m = l.match(/\[Char\|([^|\]]+)\|[^|\]]*\|\s*「?([^」\]]+)/) || l.match(/^\s*([^\s：:\[\]]{1,12})\s*[：:]\s*「([^」]+)/);
-            if (m && !/彈幕|旁白/.test(m[1])) said.push(m[1].trim() + '：' + m[2].trim().slice(0, 40));
-        });
-        if (said.length <= 3) return said;
-        return [said[0], said[Math.floor(said.length / 2)], said[said.length - 1]];
-    }
-    // 直播那場給模型的事實（中文）：誰開、哪種直播、每個人現在怎樣、彼此的關係、這陣子粉絲在聊的、這場數字
-    function liveBrief(lv, notes) {
-        const who = st.members.filter(m => lv.who.includes(m.id));
-        if (!who.length) return '';
-        const one = (m) => {
-            const P = m.profile || {}, x = (st.res && st.res[m.id]) || {};
-            return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${roleOf(m)}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）`, P.voice ? `講話：${P.voice}` : '',
-                `心情 ${m.mood}、體力 ${m.sta}`, `個人粉絲 ${personalFans(m)}`, `站過中心位 ${x.center || 0} 次`].filter(Boolean).join('；');
-        };
-        const rel = [];
-        for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) { const r = relOf(who[i].id, who[j].id); if (r && r.line) rel.push(`${who[i].name}和${who[j].name}：${r.line}`); }
-        const kind = lv.kind === 'job' ? `通告「${lv.name}」（${lv.from || '公司'}的官方帳號開的深夜直播，素顏、不化妝）` : `${lv.name}（自己開的${who.length === 1 ? '單人直播' : who.length === 2 ? '雙人直播' : '團播'}）`;
-        const feed = circleState().feed.slice(-6).map(x => x.text);
-        return [`第 ${st.week} 週週${DAYS[lv.d] || ''}晚上，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}。${teamLine()}`,
-            '這場：' + kind, '出鏡的人：', ...who.map(one), rel.length ? '他們之間：' + rel.join('；') : '',
-            feed.length ? '粉絲最近在聊：' + feed.join('；') : '', notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : '',
-            `這場結果：粉絲 +${lv.fans}${lv.extra ? '，' + lv.extra : ''}`, ...memoLines('live')].filter(Boolean).join('\n');
-    }
     // 記事＋上次的重點（沒有就不帶），接在給模型的事實後面
     function memoLines(key, recent) {
         const m = memoGet(key), last = recent || (m && m.last) || [];
@@ -2218,12 +2191,14 @@
             return (hit && (hit.name || hit.title)) || '休息';
         };
         const stage = s.stage >= 3 ? '已出道' : s.stage === 2 ? '錄首張 Demo' : '練習生班（還沒過月考）';
-        const out = [`第 ${s.week} 週，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。${teamLine(s)}`];
+        // 正在劇情裡演的那一週：面板的週數已經往前走了一週，課表也是下一週的，這兩樣不給（那一週排了什麼在劇本裡）
+        const acting = s.tale && s.tale.state === 'playing' ? s.tale : null;
+        const out = [`第 ${acting ? acting.week : s.week} 週${acting ? '結束時' : ''}，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。${teamLine(s)}`];
         const ms = s.members || [], benched = ms.filter(m => m.bench).length;
-        out.push(ms.length ? `${benched ? `出道組 ${ms.length - benched} 人、練習生 ${benched} 人` : `團員 ${ms.length} 人`}（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
+        out.push(ms.length ? `${benched ? `出道組 ${ms.length - benched} 人、練習生 ${benched} 人` : `團員 ${ms.length} 人`}${acting ? '' : '（括號裡是這週週一到週六排的事）'}：` : '還沒有團員。');
         ms.forEach(m => {
             out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${roleIn(s, m)}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
-                + `（${(m.sched || []).map(nameOf).join('、')}）`);
+                + (acting ? '' : `（${(m.sched || []).map(nameOf).join('、')}）`));
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
         const back = (s.staff || []).map(m => `${m.name}（${(STAFF.find(x => x.k === m.job) || STAFF[0]).name}）`);
@@ -2233,13 +2208,15 @@
         const jobs = (s.activeJobs || []).map(j => j && j.title).filter(Boolean);
         if (jobs.length) out.push('手上的通告：' + jobs.join('、'));
         const rep = s.lastReport;
-        if (rep) {
+        if (rep && !acting) {
             const notes = (rep.notes || []).slice(-4);
             out.push(`上週：收入 ${rep.earned || 0}、支出 ${rep.spent || 0}` + (notes.length ? '；' + notes.join('；') : ''));
         }
         return out.join('\n');
     }
-    function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [], fans0: st ? st.fans : 0, rep0: st ? st.rep : 0 }; }
+    function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [], fans0: st ? st.fans : 0, rep0: st ? st.rep : 0,
+        // 這週的劇本要用（os_raw_tale.js）：開跑前每個人的數值、每天做了什麼（stepDay 記；週末結算會改課表和週數，事後查不到）
+        m0: st ? Object.fromEntries(st.members.map(m => [m.id, { vocal: m.vocal, dance: m.dance, charm: m.charm, sta: m.sta, mood: m.mood, trust: m.trust == null ? 60 : m.trust }])) : {}, log: {} }; }
     // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
     //   跑一週時偶爾挑一對發生小事（叫模型那通在畫面那支 os_raw_agency_ui.js 的 Pair），寫完照它回的冷熱、那句話記進來；下一場帶著舊的寫。
     //   一週最多幾場、自動還是手動由她調（st.relCfg.perWeek 0～3；自動擲骰走 OS_TRIGGER 'raw_pair'）。
@@ -2247,7 +2224,6 @@
     function relKey(a, b) { return [a, b].sort().join('|'); }
     function rels() { if (!st.rel || typeof st.rel !== 'object') st.rel = {}; return st.rel; }
     function relOf(a, b) { return rels()[relKey(a, b)] || null; }
-    function relMemo(a, b, text) { const r = relOf(a, b), t = memoClean(text); if (!r || !t) return false; r.memo = t; save(); return true; }   // 演出來那場回的記事
     function relCfg() { const c = Object.assign({ perWeek: 2 }, st && st.relCfg || {}); c.perWeek = clamp(Math.round(c.perWeek), 0, REL_MAX_WEEK); return c; }
     function setRelCfg(c) { st.relCfg = Object.assign(relCfg(), c || {}); st.relCfg.perWeek = clamp(Math.round(st.relCfg.perWeek), 0, REL_MAX_WEEK); save(); emit(); return relCfg(); }
     function relApply(a, b, o) {
@@ -2792,8 +2768,8 @@
     }
 
     win.OS_RAW = {
-        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, liveBrief, lineBrief, lineStarted, teamLine,
-        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, liveRecap, relMemo, circlePosts, circleFans,
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, lineBrief, lineStarted, teamLine,
+        DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,

@@ -3,9 +3,8 @@
 //   測試模式開著時，遊戲每一通叫文字模型都不叫模型，改由 os_mock.js 從這裡骰一則回覆，讓自動測試能跑完一輪、找出流程斷在哪。
 //   鍵＝「任務/標籤」（優先）或只寫任務（同任務沒對到標籤時用）；值＝一串候選，字串或 (ctx) => 字串。
 //   每則回覆照那一通 system 要的格式寫，並且過得了那一通的解析：
-//     raw_people → os_raw_agency_ui.js People.write；raw_meet → Meet.write＋OS_SIDE_PLAY.content；
-//     raw_card → CardNote.parse／parseAlbum；raw_pair → Pair.parse、Pair.backfill、Pair.bigScene；raw_live／raw_pair 這週的戲 → Batch.write（=== 第N場 === 分場＋每場 <memo id="第N場">）；
-//     raw_week_plot → OS_RAW_PLOT.parseWeek（劇本＋<choice>／<trend>／<memo>／<debt>）；raw_week_end → 劇本；
+//     raw_people → os_raw_agency_ui.js People.write；raw_meet → Meet.write；
+//     raw_card → CardNote.parse／parseAlbum；raw_pair → Pair.parse、Pair.backfill；
 //     raw_circle → Circle.parse＋OS_RAW.circleApply；raw_studio → os_raw_studio.js 的 briefParse／lyricParse／replyParse／
 //     mvStoryParse、<zh>／<sound> 那幾段，生活版 MV → OS_RAW_MVLIFE.parse（動作過 os_motion_play.js 的 prep）。
 //   名字、段落 key、圈 id、大粉 id 一律從 prompt 抓（抓不到才退回 ctx.members），解析時才對得上；
@@ -146,8 +145,7 @@
             voice: '講話快、愛道歉。「啊對不起對不起，我以為你是來上班的。」', want: '{他}喜歡唱歌，但沒想過能拿來當工作。卡在每個月的房租，不敢辭掉大夜班。',
             next: '平日晚上十一點以後去那家店，{他}在的時候會請你喝快過期的咖啡。', again1: '你又經過那家店，{他}隔著玻璃對你比了一個麥克風的手勢。', again2: '{他}把一張手寫歌詞塞給你，說是半夜沒客人時寫的，叫你別笑。',
             outfit: 'a convenience store uniform vest over a gray hoodie', sing: 'a soft, breathy mid-range voice with a natural vibrato, comfortable in gentle verses',
-            spark: ['被塞了一張排班表', '原來半夜也有人在偷偷唱。', '有點被認可'],
-            lines: ['|{name}一把抓住你的袖子。', 'N|你是來面試的吧？晚班缺人缺很久了！', 'M|我不是……我是帶{buddy}出來的。', 'N|那、那{buddy}要不要來？', 'B|我不打工啦，我是練習生。', '|{buddy}隨口哼了兩句，{name}居然順著接下去唱完。', 'M|……你也唱歌？', 'N|沒有啦，上班太無聊，跟著廣播亂唱的。', 'N|這個給你。上面有名字，算名片。'] },
+            spark: ['被塞了一張排班表', '原來半夜也有人在偷偷唱。', '有點被認可'] },
         { title: '補習班櫃檯工讀', card: '{name}｜補習班櫃檯｜影印機修得比老師快',
             found: '你在{place}的騎樓躲雨，{name}抱著一疊考卷衝進來，撞翻了{buddy}手上的飲料。{他}一邊道歉一邊拿考卷背面幫忙擦，擦到一半發現擦的是明天要發的模擬考。三個人看著那疊濕掉的考卷笑了出來。雨停前{他}在一張便條紙上寫了名字給你。',
             life: '白天念夜大前的先修班，下午在補習班櫃檯排課、修影印機，晚上回家幫忙帶妹妹。',
@@ -155,8 +153,7 @@
             voice: '愛講冷笑話，講完自己先笑。「這張考卷以後一定會漲價，有我的飲料漬。」', want: '{他}在學校社團跳過舞，一直覺得那是自己最像自己的時候。現實是家裡要{他}先穩定下來。',
             next: '下雨天去那條騎樓，{他}下課會在那裡等公車；帶點熱的過去，{他}會聊很久。', again1: '你又在騎樓碰到{他}，{他}舉起一疊乾的考卷說這次沒濕。', again2: '{他}說妹妹在電視上看到練習生的節目，問你那是不是真的很累。',
             outfit: 'an oversized beige trench coat over a striped tee, a tote bag full of papers', sing: 'a bright, clean mid-high voice with crisp diction, good at quick playful lines',
-            spark: ['濕掉的一疊考卷', '這種狼狽的下午，好像也不壞。', '莫名好笑'],
-            lines: ['|{name}抱著考卷衝進騎樓，一頭撞上{buddy}。', 'N|啊！對不起對不起！', 'B|我的飲料……', 'N|我幫你擦！', '|{name}抽出一張考卷就往地上抹。', 'M|等一下，那張是不是有寫字？', 'N|……明天的模擬考。', '|三個人對看一眼，同時笑出來。', 'N|算了，反正我也覺得這份出太難。雨停之前，交個朋友吧。'] },
+            spark: ['濕掉的一疊考卷', '這種狼狽的下午，好像也不壞。', '莫名好笑'] },
         { title: '寵物店洗澡助手', card: '{name}｜寵物美容助理｜狗都比人喜歡我',
             found: '一隻柴犬從寵物店衝出來，拖著牽繩在{place}繞了一大圈，最後撲在{buddy}腳邊不走。追出來的{name}滿身泡泡，一邊道歉一邊哄狗，哄的方法是唱歌。那隻狗真的安靜下來了。{他}說這招只對狗有用，順手把店裡的名片給了你。',
             life: '{他}在寵物店幫狗洗澡，下班後去公園遛店裡寄養的狗。家裡就{他}一個人，養了一隻很老的貓。',
@@ -164,15 +161,14 @@
             voice: '輕聲細語，像在哄東西。「乖，好了好了，不怕喔。」', want: '{他}很喜歡唱歌，可是在人前會緊張到發抖。想試試看，又怕在人前唱不出來。',
             next: '傍晚去公園那條遛狗步道，{他}會帶著幾隻狗出現；狗先認識你，{他}才會放心。', again1: '那隻柴犬先認出你，拖著{他}跑過來。', again2: '{他}說昨天對著一整排籠子唱了一首完整的歌，狗都沒叫。',
             outfit: 'a pastel blue grooming apron over a white long-sleeve tee, damp sleeves rolled up', sing: 'a gentle, warm and airy voice, soothing and steady in soft melodies',
-            spark: ['一隻柴犬撲在腳邊', '牠一定知道我今天心情不好。', '被治癒'],
-            lines: ['|一隻柴犬撲到{buddy}腳邊，死都不走。', 'B|欸？牠怎麼了？', 'N|對不起！牠洗到一半逃出來了！', 'B|牠好像很喜歡我耶。', '|{name}蹲下來輕輕哼起歌，柴犬的耳朵慢慢垂下來。', 'M|……唱歌對牠有用？', 'N|只對狗有用，對人沒用。', 'N|有空帶{buddy}來玩，牠會記得。'] },
+            spark: ['一隻柴犬撲在腳邊', '牠一定知道我今天心情不好。', '被治癒'] },
     ];
     const MEET_HELP = {
-        choreo: { title: '接案編舞老師', card: '{name}｜自由接案編舞｜教到你會為止', what: '舞蹈教室外面', lines: ['|教室裡的音樂突然停了。', 'N|誰把我的音響線踢掉的？', 'M|……抱歉，是我們。', 'N|你們是哪間的？站姿都歪了，一看就沒人教。', 'B|你一眼就看得出來？', 'N|重心往前一點，膝蓋不要鎖死。對，就這樣。', '|{buddy}照著做，整個人站直了一截。', 'N|我下一堂要開始了。想學就來，學費照付。'] },
-        vocal: { title: '錄音室和聲歌手', card: '{name}｜和聲・導唱｜別人的歌我唱過三百首', what: '錄音室樓下', lines: ['|{name}在樓梯間清嗓子，一個音拉得又穩又長。', 'B|……好厲害。', 'N|這叫暖聲，不叫厲害。你們也是來錄音的？', 'M|來看看而已，{buddy}是我們的練習生。', 'N|唱兩句我聽。……氣太淺，唱到後面會缺氧。', 'B|那要怎麼辦？', 'N|先學會用肚子喘。我趕下一個 session 了。', 'N|真的要練就打給我，別說是在樓梯撿到的。'] },
-        stylist: { title: '二手衣改衣師傅', card: '{name}｜改衣・修補｜舊衣服交給我', what: '二手衣攤', lines: ['|{name}抓起{buddy}的袖子看了一眼。', 'N|這件誰幫你挑的？肩線整個掉下來。', 'B|……我自己。', 'N|難怪。別個別針，是不是像樣多了？', 'M|真的不一樣。', 'N|你們要上台？那更要穿對，鏡頭會放大所有歪掉的地方。', 'M|我們沒什麼預算。', 'N|沒預算才要找我。改一件打八折，限今天認識的人。'] },
-        photo: { title: '小品牌接案攝影', card: '{name}｜攝影・修圖｜光對了什麼都對', what: '轉角咖啡店門口', lines: ['|快門聲響了一下。', 'N|抱歉，剛剛那個光太好，我忍不住。', 'M|你拍了我們？', 'N|拍了{buddy}。側臉很好看，可惜本人不知道。', '|{buddy}看著螢幕，耳朵慢慢紅起來。', 'B|可以傳給我們嗎？', 'N|可以，但下次要讓我正式拍一組。', 'N|工作室在三樓，沒電梯，爬上來算熱身。'] },
-        driver: { title: '貨運司機', card: '{name}｜小貨車・搬家・跑腿｜一通電話就到', what: '路邊停車格', lines: ['|一台小貨車在你們旁邊急停，{name}探出頭。', 'N|欸，你們擋到我卸貨了。', 'M|對不起，我們馬上走。', 'N|抱著那麼重的音響要去哪？', 'B|公司……很遠，我們打算搭公車。', 'N|搭公車？那顆會先把你們的手搬斷。上車，順路。', 'M|這樣真的可以嗎？', 'N|油錢你出，聊天免費。以後要搬東西，打給我。'] },
+        choreo: { title: '接案編舞老師', card: '{name}｜自由接案編舞｜教到你會為止', what: '舞蹈教室外面' },
+        vocal: { title: '錄音室和聲歌手', card: '{name}｜和聲・導唱｜別人的歌我唱過三百首', what: '錄音室樓下' },
+        stylist: { title: '二手衣改衣師傅', card: '{name}｜改衣・修補｜舊衣服交給我', what: '二手衣攤' },
+        photo: { title: '小品牌接案攝影', card: '{name}｜攝影・修圖｜光對了什麼都對', what: '轉角咖啡店門口' },
+        driver: { title: '貨運司機', card: '{name}｜小貨車・搬家・跑腿｜一通電話就到', what: '路邊停車格' },
     };
     const HELP_BIO = {
         life: '{他}一個人住在老社區的頂樓加蓋，工作時間很亂，有案子就接，沒案子就在附近的早餐店坐一整個早上。',
@@ -186,15 +182,6 @@
     function helpKind(u) {
         const who = g1(u, /\nwho:\s*([^\n]+)/);
         return /choreograph/.test(who) ? 'choreo' : /vocal|session/.test(who) ? 'vocal' : /stylist|clothes/.test(who) ? 'stylist' : /photograph/.test(who) ? 'photo' : /drive/.test(who) ? 'driver' : '';
-    }
-    function vnScene(o) {
-        const L = [
-            '<content>',
-            '[Bg|' + (o.season || '秋') + '|下午_' + o.place + '|Modern Style, 下午, ' + (o.season || '秋') + ', ' + o.place + ', ' + (o.bgObj || '人行道, 路燈, 招牌') + ', ' + (o.bgDesc || '週末下午人來人往的街角') + ']',
-        ];
-        o.rows.forEach(([who, expr, text]) => { L.push(who ? '[Char|' + who + '|' + expr + '|「' + text + '」]' : '[Nar|' + text + ']'); });
-        L.push('</content>');
-        return L.join('\n');
     }
     function meet(c, v) {
         const u = userOf(c), person = g1(u, /<person>([\s\S]*?)<\/person>/), girl = /gender:\s*female/.test(person);
@@ -211,17 +198,10 @@
         const base = T || Object.assign({}, HELP_BIO, H ? { title: H.title, card: H.card } : { title: '常在這一帶出沒的人', card: '{name}｜{place}的熟面孔' },
             { found: '你帶{buddy}在{place}辦事，{name}' + (H ? '在' + H.what + '跟你們起了一點小摩擦' : '剛好坐在旁邊') + '。本來只是一句抱怨，聊著聊著卻說到{buddy}的站姿和聲音，{他}一眼就看出問題在哪。你們多聊了幾句，臨走前{他}把名片塞給你，說有需要再打。',
                 spark: ['被陌生人一眼看穿', '原來我在別人眼裡是這個樣子。', '不服又有點服'] });
-        const rows = (T ? T.lines : H ? H.lines : ['N|你們也是來這裡的？', 'M|帶{buddy}出來走走。', 'N|站得很僵，放鬆一點。', 'B|……被看出來了。', 'N|這附近我很熟，有事可以找我。', 'M|那就先謝謝了。', 'N|不用謝，記得就好。']).map(t => f(t));
-        // 劇本：旁白開場＋這個人、經紀人、跟著出門的練習生輪流講
-        // 每行開頭 N|／M|／B| 是誰講（他／經紀人／跟著出門的練習生），只有 | 是旁白
-        const vn = [['', '', f('週日下午，你帶著{buddy}來{place}，本來只是想把這週的事辦一辦。')], [buddy, 'Think', f('經紀人，這裡人好多，我們真的找得到嗎？')], ['經紀人', 'Neutral', '找得到，跟緊一點。']];
-        rows.forEach((t, i) => { const k = t.slice(0, t.indexOf('|')), x = t.slice(t.indexOf('|') + 1); vn.push(k ? [k === 'N' ? name : k === 'M' ? '經紀人' : buddy, at(['Surprised', 'Neutral', 'Think', 'Happy'], i + v), x] : ['', '', x]); });
-        vn.push(['', '', f('{name}轉身回去忙了。你低頭看著手上那張名片。')], [buddy, 'Happy', '經紀人，那個人好像不壞耶。']);
         const sp = (T && T.spark) || base.spark;
         const app = trainee ? '<hair>' + at(optList(u, 'hair').concat(['short hair']), v) + '</hair><hair_color>' + at(optList(u, 'hair_color').concat(['black']), v + 2) + '</hair_color><eyes>' + at(optList(u, 'eyes').concat(['dark brown']), v) + '</eyes><skin>' + at(optList(u, 'skin').concat(['light']), v + 1) + '</skin><outfit>' + enHer(T.outfit, girl) + '</outfit><sing>' + T.sing + '</sing>' : '';
         return '<person><name>' + name + '</name><age>' + (trainee ? 18 + v : 27 + v * 6) + '</age><title>' + f(base.title) + '</title><card>' + f(base.card) + '</card><found>' + f(base.found) + '</found><life>' + f(base.life) + '</life><personality>' + f(base.personality) + '</personality>'
             + '<voice>' + f(base.voice) + '</voice><want>' + f(base.want) + '</want><next>' + f(base.next) + '</next><again1>' + f(base.again1) + '</again1><again2>' + f(base.again2) + '</again2>' + app + '</person>\n'
-            + vnScene({ place, season: at(['春', '夏', '秋', '冬'], v), rows: vn }) + '\n'
             + '<spark><moment>' + f(sp[0]) + '</moment><heart>' + f(sp[1]) + '</heart><feel>' + sp[2] + '</feel></spark>';
     }
 
@@ -285,102 +265,7 @@
         for (let i = 0; i < ns.length; i++) for (let j = i + 1; j < ns.length; j++) { const P = at(PAIR_FILL, k++); out.push('<pair a="' + ns[i] + '" b="' + ns[j] + '" v="' + (P[1] + v * 3) + '">' + P[0] + '</pair>'); }
         return out.join('\n');
     }
-    function pairScene(c, v) {
-        const ns = orMembers(c, nameLines(userOf(c))), A = ns[0], B = ns[1] || ns[0];
-        const R = [
-            [['', '練習室的燈只剩一排亮著，鏡子裡兩個人都沒說話。'], [A, 'Neutral', '你還不走？'], [B, 'Neutral', '你不也還在。'], ['', A + '把音樂重新放了一遍，又在同一個地方停下來。'], [A, 'Think', '這段我一直跳不順。'], [B, 'Surprised', '……我以為你什麼都會。'], [A, 'Sad', '我只是比較會裝。'], ['', B + '走到鏡子前，站到' + A + '旁邊。'], [B, 'Neutral', '我數拍子，你跟著我。'], ['', '音樂又響起來。這一次，兩個人的影子在鏡子裡對上了。'], [A, 'Happy', '……喂，剛剛那次是不是過了？'], [B, 'Happy', '過了。明天再說一次謝謝就好。']],
-            [['', '宿舍的冰箱前面，兩個人同時伸手拿最後一瓶牛奶。'], [B, 'Angry', '我先看到的。'], [A, 'Neutral', '我先摸到的。'], ['', '僵持了五秒，牛奶被兩隻手一起握著。'], [B, 'Think', '……猜拳？'], [A, 'Happy', '三戰兩勝。'], ['', '第一局平手，第二局平手，第三局還是平手。'], [B, 'Surprised', '你是不是偷看？'], [A, 'Happy', '我們都出石頭，誰偷看。'], ['', A + '把牛奶倒成兩杯，一杯推過去。'], [B, 'Neutral', '……下次我買。'], [A, 'Happy', '記帳了喔。']],
-            [['', '公演前一晚，頂樓的風很大。' + B + '一個人坐在水塔旁邊。'], [A, 'Neutral', '找你好久。'], [B, 'Sad', '明天我會不會又搞砸。'], [A, 'Think', '上次那個，大家早就忘了。'], [B, 'Sad', '我沒忘。'], ['', '風把晾著的衣服吹得啪啪響。' + A + '在' + B + '旁邊坐下。'], [A, 'Neutral', '那就記著吧，明天跳給它看。'], [B, 'Surprised', '……你今天講話怎麼這麼好聽。'], [A, 'Happy', '因為明天你站我旁邊，你掉拍我也會被罵。'], ['', B + '笑出聲來，把頭靠在膝蓋上。'], [B, 'Happy', '好啦，我不會掉。'], [A, 'Happy', '最好是。']],
-        ];
-        return vnScene({ place: at(['練習室', '宿舍廚房', '宿舍頂樓'], v), bgObj: at(['大鏡子, 木地板, 音響', '冰箱, 流理台, 餐桌', '水塔, 曬衣繩, 欄杆'], v), bgDesc: at(['只剩一排燈亮著的練習室', '深夜沒開燈的宿舍廚房', '風很大的公寓頂樓'], v), season: '冬', rows: at(R, v).map(r => r.length === 2 ? ['', '', r[1]] : r) });
-    }
-    const PAIR_MEMO = ['兩人為中心位冷戰過，表面客氣；說好公演後再談', '一起被經紀人抓到偷吃宵夜，之後常互相掩護', '錄音時互相糾正咬字，誰也不讓誰；還欠對方一頓飯'];
-    // 演出來單場那通：劇本外另回一段兩人的記事
-    function pairSceneMemo(c, v) { return pairScene(c, v) + '\n<memo>' + at(PAIR_MEMO, v) + '</memo>'; }
-    // ── 這週的主戲（raw_week_plot）→ OS_RAW_PLOT.parseWeek：劇本（停在要拿主意那刻）＋兩到三個 <choice>（label／after／fx）＋<trend>＋<memo>＋帳的開結。
-    //   名字從 user 的「名字（」行抓（主角排前面），帳的代號從「[db_…]」抓
-    const WEEK_PLOT = [
-        { place: '練習室', bgObj: '大鏡子, 木地板, 音響', bgDesc: '晚上只剩一排燈亮著的練習室', rows: [['', '題目是「{T}」。練習室裡只剩兩個人，音樂停在副歌前面。'], ['{A}', 'Think', '這段我們再對一次。'], ['{B}', 'Neutral', '對幾次都一樣，問題不在拍子。'], ['', '{A}把手機扣在地上，看著鏡子裡的{B}。'], ['{A}', 'Angry', '那你說問題在哪。'], ['{B}', 'Sad', '在我們兩個都不想讓。'], ['', '門外傳來腳步聲，兩個人同時轉頭看向你。']],
-          ch: [['讓兩個人今晚先回去休息', '兩個人一前一後走出練習室，誰都沒說話。到了宿舍門口，{B}回頭說了一句明天見。', 'mood {A} +4\nrel {A}+{B} -3\nform {A} +5'],
-               ['留下來陪他們把這段對完', '凌晨兩點，副歌終於對上了。{A}累到坐在地上，{B}丟了一瓶水過去。', 'rel {A}+{B} +6\nform {A} -6\nform {B} -6\ntrust {A} +3'],
-               ['把這段改成兩個人各唱一半', '分好段落以後，兩個人都鬆了一口氣，但{B}看起來有點不甘心。', 'trust {B} -4\nmood {A} +3\nrep 團 +1']] },
-        { place: '宿舍客廳', bgObj: '沙發, 矮桌, 泡麵', bgDesc: '深夜開著電視的宿舍客廳', rows: [['', '題目是「{T}」。宿舍客廳的電視開著，沒人在看。'], ['{A}', 'Neutral', '你也睡不著？'], ['{B}', 'Think', '在想明天的事。'], ['', '{B}的手機一直亮，是公司群組在跳訊息。'], ['{B}', 'Sad', '如果我跟不上，會不會拖累大家。'], ['{A}', 'Surprised', '你怎麼現在才講。'], ['', '兩個人一起看向剛進門的你。']],
-          ch: [['坐下來聽他把話說完', '{B}講了很久，講到泡麵都涼了。最後他說，說出來好多了。', 'trust {B} +6\nmood {B} +5\nopen {B} 1'],
-               ['叫他先睡，明天再談', '{B}點點頭回房間，門關上之前看了你一眼。', 'form {B} +6\ntrust {B} -3'],
-               ['讓{A}陪他去頂樓吹風', '頂樓的風很大，{A}沒有多問，只是陪他站著。', 'rel {A}+{B} +7\nmood {A} -2\nmoney 團 -200']] },
-    ];
-    function weekPlot(c, v) {
-        const u = userOf(c), ns = orMembers(c, nameLines(u)), A = ns[0], B = ns[1] || ns[0];
-        const T = g1(u, /題目：([^\n]+)/) || '這週的事', debt = g1(u, /\[(db_[^\]]+)\]/), E = at(WEEK_PLOT, v), F = (t) => fill(t, { A, B, T });
-        const script = vnScene({ place: E.place, bgObj: E.bgObj, bgDesc: E.bgDesc, season: '冬', rows: E.rows.map(r => r.length === 2 ? ['', '', F(r[1])] : [F(r[0]), r[1], F(r[2])]) });
-        const choices = E.ch.map(([l, a, f]) => '<choice><label>' + F(l) + '</label><after>（測試回覆）' + F(a) + '</after><fx>' + F(f) + '</fx></choice>').join('\n');
-        return script + '\n' + choices + '\n<trend>（測試回覆）' + A + '深夜還在練習室的照片被傳開</trend>\n<memo>（測試回覆）' + A + '和' + B + '這週為了「' + T + '」卡住，還沒真的說開</memo>'
-            + (v % 2 ? '\n<debt act="open" who="' + B + '">（測試回覆）' + B + '說好下週要給一個答案</debt>' : '') + (debt ? '\n<debt act="close" id="' + debt + '">（測試回覆）這週說開了</debt>' : '');
-    }
-    function weekEnd(c, v) {
-        const u = userOf(c), ns = orMembers(c, nameLines(u)), A = ns[0], B = ns[1] || ns[0];
-        const pickd = g1(u, /經紀人的選擇：([^\n]+)/) || '那個決定';
-        return vnScene({ place: at(['公司頂樓', '宿舍門口'], v), bgObj: '欄杆, 城市夜景', bgDesc: '夜裡的城市燈火', season: '冬', rows: [['', '', '（測試回覆）' + pickd + '之後過了一個禮拜。'], [A, 'Neutral', '那天你要是選別的，我們現在大概不會站在這裡。'], [B, 'Happy', '少來，你那天明明快哭了。'], ['', '', '風吹過來，兩個人都笑了。這件事就這樣留在這個團裡。']] });
-    }
-    function pairAny(c, v) { const s = sysOf(c); return /=== 第N場 ===/.test(s) ? weekPlays(c, v) : /<pair a=/.test(s) ? pairFill(c, v) : /<line who=/.test(s) ? pairEvent(c, v) : pairSceneMemo(c, v); }
-
-    // ── 直播（raw_live）：三種場面（深夜素顏聊天、吃宵夜被問私事、唱到一半斷訊），出鏡一到三人都排得開
-    function live(c, v) {
-        const u = userOf(c);
-        const ns = orMembers(c, namesAfter(u, '出鏡的人：'));
-        const A = ns[0], B = ns[1] || '', C = ns[2] || '';
-        const rows = [];
-        const say = (who, expr, t) => rows.push([who, expr, t]), nar = (t) => rows.push(['', '', t]);
-        if (v % 3 === 0) {
-            nar('手機架在宿舍桌上，鏡頭裡的燈光有點黃。直播開始的音效響了。');
-            say(A, 'Happy', '有人嗎？……有喔，三個人。不對，七個了。');
-            nar('彈幕：「素顏好可愛」'); say(A, 'Surprised', '素顏……對，今天真的沒化。你們不要截圖。');
-            nar('彈幕：「新歌什麼時候出」');
-            if (B) { say(B, 'Happy', '這個我來回答：還不能說。'); say(A, 'Angry', '你不是說你要睡了嗎？'); say(B, 'Neutral', '聽到你在講我壞話就醒了。'); }
-            else say(A, 'Think', '經紀人在鏡頭外面搖頭，所以還不能說。');
-            nar('彈幕：「為什麼背景有一隻襪子」');
-            if (C) { say(C, 'Neutral', '喔，在直播喔。嗨。那是我的襪子。'); nar('彈幕刷了一整排「襪子」。'); }
-            nar('經紀人在鏡頭外舉起一張紙：「十二點了，睡覺」。'); say(A, 'Neutral', '……好，被抓到了。今天就到這裡。'); say(B || A, 'Happy', '晚安。下次會化妝。大概。');
-        } else if (v % 3 === 1) {
-            nar('便利商店買回來的關東煮擺了一桌，鏡頭被一碗熱湯的蒸氣糊掉一半。');
-            say(A, 'Happy', '開了嗎？開了。我們在吃宵夜，你們看就好，不要餓。');
-            nar('彈幕：「吃什麼！」'); say(A, 'Neutral', '蘿蔔、米血，還有一顆被搶走的貢丸。');
-            if (B) { say(B, 'Think', '貢丸是我付錢的，不算搶。'); nar('彈幕：「你們吵架了嗎」'); say(A, 'Surprised', '沒有，我們很好。……對吧？'); say(B, 'Neutral', '看你等一下會不會把蘿蔔分我。'); }
-            nar('彈幕：「哥哥有喜歡的人嗎」');
-            say(A, 'Surprised', '這、這個不能問啦。下一題。');
-            if (C) { say(C, 'Happy', '他有，他喜歡宿舍那台烘衣機。'); nar('彈幕笑成一整排「哈哈哈」。'); }
-            nar('湯喝完了，鏡頭裡只剩空碗。'); say(A, 'Happy', '吃飽了，晚安。明天練習室見……不是，你們不會來練習室。'); say(B || A, 'Happy', '晚安，蘿蔔還我。');
-        } else {
-            nar('練習室的鏡子前，手機斜靠在水壺上。外面在下雨。');
-            say(A, 'Neutral', '今天練完了，順便開一下。想聽什麼？只能一句。');
-            nar('彈幕：「可以唱一句嗎」'); say(A, 'Happy', '好，一句喔。');
-            nar('他清了清喉嚨，唱到第二個字，畫面卡住了。');
-            nar('彈幕：「卡了」「卡在最醜的那一格」「截圖了」');
-            say(A, 'Surprised', '剛剛是不是卡住了？如果你們有截到，拜託刪掉。');
-            if (B) { say(B, 'Happy', '我有截到，我會好好保存。'); say(A, 'Angry', '你是哪一邊的？'); }
-            if (C) { say(C, 'Think', '雨太大了，訊號本來就爛。再唱一次。'); }
-            nar('彈幕：「眼睛好腫是不是哭了」'); say(A, 'Neutral', '練太久了，沒哭。……真的沒有。');
-            nar('經紀人在門口敲了兩下玻璃。'); say(A, 'Happy', '被趕了。下次唱完整首。'); say(B || A, 'Happy', '大家晚安，記得帶傘。');
-        }
-        const plc = at(['宿舍客廳', '宿舍餐桌', '練習室'], v);
-        return vnScene({ place: plc, bgObj: at(['手機支架, 泡麵, 沙發', '關東煮, 紙碗, 摺疊桌', '大鏡子, 水壺, 木地板'], v), bgDesc: at(['深夜開著一盞小燈的宿舍客廳', '擺滿宵夜的宿舍餐桌', '下著雨的夜晚練習室'], v), season: '冬', rows });
-    }
-
-    // ── 這週的戲併成一通（raw_live／raw_pair，Batch.write）：user 一場一段「第N場（直播／團員小事件）」，照那段寫、每場前面一行 === 第N場 ===，
-    //   劇本包一個 <content>，劇本外每場一段 <memo id="第N場">
-    const LIVE_MEMO = ['聊過宵夜和背景的襪子；彈幕一直刷「襪子」；說好下次化妝再開', '被問有沒有喜歡的人沒答；貢丸梗；經紀人在鏡頭外舉牌', '唱到一半斷訊被截圖；粉絲等完整版；雨天訊號梗'];
-    function weekPlays(c, v) {
-        const secs = userOf(c).split(/\n\n(?=第\d+場（)/).filter(x => /^第\d+場（/.test(x));
-        const body = [], memos = [];
-        secs.forEach((sec, i) => {
-            const isLive = /^第\d+場（直播）/.test(sec), sub = Object.assign({}, c, { user: sec });
-            const sc = (isLive ? live(sub, v + i) : pairScene(sub, v + i)).replace(/<\/?content>/g, '').trim();
-            body.push('=== 第' + (i + 1) + '場 ===\n' + sc);
-            memos.push('<memo id="第' + (i + 1) + '場">' + (isLive ? at(LIVE_MEMO, v + i) : at(PAIR_MEMO, v + i)) + '</memo>');
-        });
-        return '<content>\n' + body.join('\n') + '\n</content>\n' + memos.join('\n');
-    }
-    function liveAny(c, v) { return /=== 第N場 ===/.test(sysOf(c)) ? weekPlays(c, v) : live(c, v); }
+    function pairAny(c, v) { return /<pair a=/.test(sysOf(c)) ? pairFill(c, v) : pairEvent(c, v); }
 
     // ── 星圈（raw_circle）
     const HANDLES = ['宿舍監視器', '中心位守門員', '半夜聽Demo的人', '排練室常駐', '一號小卡收藏家', '今天也在等官宣', '拉表組組長', '溫柔路過', '鞋帶又鬆了', '頂樓的風'];
@@ -620,11 +505,7 @@
             'raw_card': V3(card),
             'raw_pair/素顏企劃・團員小事件': V3(pairEvent),
             'raw_pair/素顏企劃・補上團員關係': V3(pairFill),
-            'raw_pair/素顏企劃・團員小事件演出來': V3(pairSceneMemo),
             'raw_pair': V3(pairAny),
-            'raw_live': V3(liveAny),
-            'raw_week_plot': V3(weekPlot),
-            'raw_week_end': V3(weekEnd),
             'raw_circle': V3(circle),
             'raw_studio/錄音室歌詞意思': V3(studioMeaning),
             'raw_studio/錄音室全交給 TRI': V3(studioBrief),

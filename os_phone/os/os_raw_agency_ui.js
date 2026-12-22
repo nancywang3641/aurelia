@@ -188,15 +188,8 @@
             '',
             '寫成一個有自己生活的真人，不要每句都在講夢想，也不要寫成完美的人。',
             '',
-            '寫完人以後，把「你們怎麼遇到的」那一段演成一場短短的劇（視覺小說劇本），包在 <content></content> 裡：',
-            '- 在場的有：經紀人（玩家）、<buddy> 裡那位跟著出門的練習生、這個人；路人、店員可以有一兩句，沒有立繪。',
-            '- 旁白用第二人稱「你」寫經紀人；經紀人開口時角色名寫「經紀人」。練習生和這個人照各自的口氣說話。',
-            '- 照 found 寫的經過演：先交代這趟出門是來做什麼的，接著現場出一點小狀況或小摩擦，你們因此搭上話，聊兩三個來回，最後他把名片給你（或約了下次）。不要一見面就說要簽他、不要提星探。',
-            '- 二十到三十行左右，一場戲就好，不要換場。',
-            '',
             '只輸出下面的格式，不要其他文字：',
             '<person><name></name><age></age><title></title><card></card><found></found><life></life><personality></personality><voice></voice><want></want><next></next><again1></again1><again2></again2><hair></hair><hair_color></hair_color><eyes></eyes><skin></skin><outfit></outfit><sing></sing></person>',
-            '<content>（劇本）</content>',
             '<spark><moment>這趟出門，<buddy> 那位練習生會一直記得的一個畫面（十五字內，看得到的東西）</moment><heart>他心裡沒說出口的一句話（第一人稱，二十字內，不要講夢想、不要總結學到什麼）</heart><feel>那一刻他心裡的情緒或態度（八字內，只寫感覺、不寫發生什麼事；不一定是努力或成長，甜、心動、囂張、耍廢、吃醋、俏皮、莫名其妙都可以，照這趟真的發生的事挑最貼的）</feel></spark>',
         ].join('\n'),
         lastWhy: '',   // 上一次 write 回 null 的原因：noreply／unreadable／taken
@@ -211,9 +204,8 @@
                 '\nwho: ' + (ask.role === 'rival' ? 'the lead vocal of the other rookie group in the same company, a friendly rival who already knows the manager' : ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
                 (ask.fixed ? '\nname: ' + ask.name + '\nabout: ' + ask.about + (ask.role === 'rival' ? '\n（這個人不是陌生人：寫成在外面巧遇以前一起練習過的熟面孔，前面講初次認識的地方照這一條改；名片是分組以後新印的。這個人不會加入這個團，也不會來幫忙，熟了以後只是會多聊幾句）' : ask.role === 'helper' ? '\n（這一局是女團，他熟了以後會來幫忙開直播）' : '\n（這一局是男團，他熟了以後說不定願意當練習生）') : '') + '\n</person>');
             if (ask.buddy) lines.push('<buddy>\n名字：' + ask.buddy.name + '\n位置：' + ask.buddy.role + '\n個性：' + ask.buddy.trait + (ask.buddy.voice ? '\n講話：' + ask.buddy.voice : '') + (ask.buddy.tagline ? '\n' + ask.buddy.tagline : '') + '\n</buddy>');
-            // 劇本格式、插圖規則、寫作預設：跟其他小劇場同一份（os_side_play.js）
             const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-            const sys = this.SYS + '\n\n' + (SP ? await SP.rules() : '');
+            const sys = this.SYS;
             let raw = null;
             try { raw = SP ? await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: lines.join('\n') }], Object.assign({}, RAW_ALONE, { task: 'raw_meet', route: 'raw_meet', label: '素顏企劃・週日偶遇的人', config: People.cfg(), meta: { keepCodeFences: true } })) : null; }
             catch (e) { console.warn('[RAW] 偶遇沒寫成', e); raw = null; }
@@ -231,8 +223,6 @@
             w.spark = { moment: tag('moment').slice(0, 40), heart: tag('heart').slice(0, 60), feel: tag('feel').slice(0, 16) };   // 跟著出門那位的生活碎片（錄音室抽靈感卡用）
             if (!w.found) return null;
             this.lastWhy = '';
-            // 劇本：完整一對才用；被截斷的補上收尾（照大廳小劇場的做法）
-            w.scene = SP.content(raw);
             if (ask.app) w.app = Object.assign({}, ask.app);
             else if (ask.role === 'trainee' && L) {
                 const inList = (arr, v) => arr.find(x => x.toLowerCase() === String(v || '').toLowerCase());
@@ -256,7 +246,8 @@
         },
     };
 
-    // ── 偶遇那場戲：借劇情播放器演（故事編號 raw_theater，vn_core.js 的 SIDE_PLAYS），演完回素顏企劃拿名片。
+    // ── 重看認識那天（舊存檔裡有寫好的那場才有這顆）：借劇情播放器演（故事編號 raw_theater，vn_core.js 的 SIDE_PLAYS）。
+    //   現在碰到人只給名片，那一段寫進這一週的劇本、由劇情接著演（OS_RAW_TALE）。
     //   立繪走劇情一般那條（圖鑑、世界書、沒有就照 [Avatar|] 的外觀生）：有試鏡照長相的人（候選人、簽下來的練習生）
     //   在劇本最後宣告那組長相（OS_SIDE_PLAY.avatars），畫出來跟試鏡照同一個人；沒有的（幫手、開局那位）照模型自己寫的那行。
     function lookText(x) {
@@ -1198,6 +1189,7 @@
                 }
             }
             const ob = el.querySelector('[data-home="out"]'); if (ob) ob.classList.toggle('is-hot', !st.sundayOutDone && !ui.running);   // 這週還沒出門
+            { const sn = el.querySelector('[data-home="sched"] .rawa-home-note'), T = Tale(), w = T && T.waiting(); if (sn) sn.textContent = w ? `第 ${T.get().week} 週${w === 'ready' ? '還沒演' : '演出中'}` : '排這週的課'; }   // 上一週還沒演完
             const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
             const out0 = st.members.find(r.wantsOut);
@@ -1638,7 +1630,7 @@ ${assign}</div>`;
 <div class="rawa-tm-foot">
   <button type="button" class="${bt}" data-act="plan-manual">${fa('fa-table-cells')}手排課表</button>
   <span class="rawa-pl-gap"></span>
-  <button type="button" class="rawa-go-btn" data-act="plan-go">${fa('fa-play')}開始這週</button>
+  <button type="button" class="rawa-go-btn" data-act="plan-go">${taleBtn()}</button>
 </div>${PX ? PX.foot(pxbFoot()) : ''}`;
         board.querySelectorAll('.rawa-pl-row [data-n]').forEach(x => { x.style.gridColumn = 'span ' + x.dataset.n; });
         paintPlFaces(board);
@@ -1762,7 +1754,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
 <div class="rawa-tm-foot">
   <div class="rawa-est${fc.end < 0 ? ' is-bad' : ''}"><span>週末預估</span><b>${fc.end < 0 ? '-' : ''}${money(Math.abs(fc.end))}</b><small>${bits.join('、')}</small>${short}</div>
   <button type="button" class="${bt}" data-act="ledger">${fa('fa-book-open')}帳本</button>
-  <button type="button" class="rawa-go-btn" data-act="go">${fa('fa-play')}開始這週</button>
+  <button type="button" class="rawa-go-btn" data-act="go">${taleBtn()}</button>
 </div>${PX ? PX.foot(pxbFoot()) : ''}`;
     }
     // 開始這週：一人一扇小窗，小人在做今天排的事，中上大字標週幾、一到六一格一格亮過去，底下是這一天的數字變化
@@ -1857,7 +1849,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         renderTop(); renderCam(); renderPols(); renderBoard(); syncDolls(); Home.render();
         if (ui.book && !ui.room && !ui.home) openBook(null); else markClip();
         if (st.showcase && !root.querySelector('.rawa-show')) openShow();
-        if (!ui.running && !root.querySelector('.rawa-mask')) Plot.resume();   // 主戲演完回來：給選擇
+        if (!ui.running && !root.querySelector('.rawa-mask')) taleDone();   // 劇情把這一週演完回來：講動了什麼
     }
 
     // 這次是劇情帶過來的（底下就是停在章末的那一章）：關掉會回到劇情
@@ -2164,6 +2156,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
     async function runWeek() {
         const r = R();
         if (ui.running) return;
+        if (Tale() && Tale().waiting()) { taleSheet(); return; }   // 上一週還沒演完：先演，或在那張選不演
         const q = r.requestRoll();
         if (q) {
             const yes = await requestSheet(q);
@@ -2194,7 +2187,6 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
             showFx(fx);
             Pair.onDay(d, rep);
             if (plan.eventDay === d) { ui.skip = false; await eventSheet(plan.event, rep); if (!root) return; renderAll(); }
-            if (d === PLOT_DAY && Plot.P()) { ui.skip = false; await Plot.offer(rep); if (!root) return; renderAll(); }
             if (Pair.queue.length) { ui.skip = false; await Pair.showQueued(); if (!root) return; renderAll(); }
             for (const lv of (rep.lives || []).filter(x => x.d === d && !x.shown)) { lv.shown = true; ui.skip = false; await liveSheet(lv, rep); if (!root) return; renderAll(); }
             await wait(ui.skip ? 140 : 2000);
@@ -2203,6 +2195,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
         ui.day = -1; ui.fx = {}; ui.delta = {}; ui.paused = false; runDolls.clear();
         if (Pair.queue.length) { await Pair.showQueued(); if (!root) return; }
         const done = r.endWeek(rep);
+        if (Tale()) Tale().make(done, done.left);   // 這一週記成劇本，等玩家按開演
         sfx('week');
         if ((rep.earned || 0) > 0) sfx('money', { at: .35 });
         Circle.onWeek();
@@ -2256,23 +2249,21 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
     }
     function reportPaper(rep) {
         const net = rep.earned - rep.spent;
-        const PL = win.OS_RAW_PLOT || window.OS_RAW_PLOT, pd = PL && PL.pend(), pc = pd && pd.chosen < 0 ? pd.ev : null;
+        const PL = win.OS_RAW_PLOT || window.OS_RAW_PLOT, tl = Tale() && Tale().get(), pc = tl && tl.week === rep.week ? tl.plot : null;
         const sg = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n | 0).toLocaleString();
-        const debts = PL ? PL.debts().slice(0, 4) : [];
         let maybe = [];
-        try { const c = PL && PL.candidates(); if (c) maybe = [c.milestone, c.main].filter(Boolean).map(x => x.title).concat(c.state.map(x => x.title)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3); } catch (e) { maybe = []; }
+        try { const c = PL && PL.candidates(); if (c) maybe = [c.milestone, c.main].filter(Boolean).map(x => x.title).concat(c.state.map(x => x.title)).filter((x, i, a) => a.indexOf(x) === i && !(pc && x === pc.title)).slice(0, 3); } catch (e) { maybe = []; }
         const notes = (rep.notes || []).slice(0, 6).concat(rep.notes && rep.notes.length > 6 ? [`…還有 ${rep.notes.length - 6} 件`] : []);
         const row = (k, v, cls) => `<div class="rawa-lg-row${cls ? ' ' + cls : ''}"><span>${k}</span><i></i><b>${v}</b></div>`;
         const list = (h, arr) => arr && arr.length ? `<h5>${h}</h5><ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
         return `<div class="rawa-rp"><p class="rawa-rp-head">維斯頓娛樂 VGB・${Team().named() ? esc(Team().named()) : '練習生班'}<b>第 ${rep.week} 週週報</b></p>
-${pc ? `<p class="rawa-rp-play"><span>這週的戲</span><b>${esc(pc.title)}</b>${esc(pc.premise)}</p>` : ''}
+${pc ? `<p class="rawa-rp-play"><span>這週的主線</span><b>${esc(pc.title)}</b>${esc(pc.premise)}</p>` : ''}
 ${rep.fansD != null ? row('全團粉絲', sg(rep.fansD), rep.fansD > 0 ? 'is-green' : rep.fansD < 0 ? 'is-red' : '') : ''}${rep.repD ? row('口碑', sg(rep.repD), rep.repD > 0 ? 'is-green' : 'is-red') : ''}
 ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money(rep.spent), 'is-red')}
 ${row('其中房租雜支／' + payLabel(rep.trainee), `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
 ${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
 ${list('完成的通告', rep.jobs)}${list('這週發生的事', notes)}${rep.signs && rep.signs.length ? `<h5>想走的練習生</h5><ul>${rep.signs.map(x => `<li>${esc(x.name)}，還有 ${x.left} 週可以留${heShe()}</li>`).join('')}</ul>` : ''}${list('論壇風向', rep.forum)}
 ${rep.form && rep.form.length ? `<h5>本週狀態</h5><p class="rawa-rp-form">${rep.form.map(x => `<span class="${x.form < 30 ? 'is-low' : ''}">${esc(x.name)} <b>${x.form}</b>${x.sigs && x.sigs.length ? `<small>${x.sigs.map(esc).join('、')}</small>` : ''}</span>`).join('')}</p>` : ''}
-${debts.length ? `<h5>還掛著的帳</h5><ul>${debts.map(d => `<li>${esc(d.text)}<small class="rawa-rp-since">第 ${d.at} 週起</small></li>`).join('')}</ul>` : ''}
 ${maybe.length ? `<h5>下週可能</h5><p class="rawa-rp-next">${maybe.map(esc).join('、')}</p>` : ''}
 ${rep.next ? `<h5>下一步</h5><p class="rawa-rp-next">${esc(rep.next)}</p>` : ''}
 ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}</div>`;
@@ -2280,7 +2271,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     function reportSheet(rep, again) {
         if (again) { openLaptop('report'); return; }
         sheet(`第 ${rep.week} 週週報`, `<div class="rawa-rp-sheet">${reportPaper(rep)}</div>
-<div class="rawa-inks is-center">${Plot.ready() ? `<button type="button" class="rawa-ink is-gilt" data-act="plot-play">${fa('fa-masks-theater')}看這週的主戲</button>` : ''}${rep.signs && rep.signs.length ? `<button type="button" class="rawa-ink is-gilt" data-act="stay">${fa('fa-person-walking-arrow-right')}${esc(rep.signs[0].name)}想走</button>` : ''}${Later.list.length ? `<button type="button" class="rawa-ink is-gilt" data-act="later-play">${fa('fa-clapperboard')}看這週的戲（${Later.list.length} 場${Later.pending().length ? '・1 通' : ''}）</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
+<div class="rawa-inks is-center">${Tale() && Tale().waiting() ? `<button type="button" class="rawa-ink is-gilt" data-act="tale-go">${fa('fa-masks-theater')}開演這一週</button>` : ''}${rep.signs && rep.signs.length ? `<button type="button" class="rawa-ink is-gilt" data-act="stay">${fa('fa-person-walking-arrow-right')}${esc(rep.signs[0].name)}想走</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
         if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
     }
 
@@ -2321,6 +2312,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
         const o = (r.outings() || []).find(x => x.id === id);
         const res = r.goOut(id);
         if (res && res.studio) { openDemo(); return; }
+        if (res && res.msg && !(res.meet && res.meet.kind !== 'again')) toTale(`去${o ? o.title : '外面'}`, res.msg + (res.meet ? `。又碰到${res.meet.name}：${res.meet.text}` : ''), true);
         if (res && res.meet) { meetScene(res); return; }
         // 沒碰到人：結果放一張單子等人按「回去」——從地圖切回來那一下提示條一閃就沒了，看起來像點了沒反應
         if (res && res.msg) sheet(o ? `在${o.title}` : '週日外出', `<p class="rawa-note">${esc(res.msg)}</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`);
@@ -2345,6 +2337,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
         if (p && bm && w.spark && w.spark.moment) r.addSpark({ who: bm.name, whoId: bm.id, from: '週日・' + q.place, moment: w.spark.moment, heart: w.spark.heart, feel: w.spark.feel });
         Meet.busy = false;
         if (!root) return;
+        toTale(`去${q.place}`, res.msg + (p ? `。${bm ? `${bm.name}跟著出門，` : ''}碰到${p.name}（${p.title || ''}）：${p.found} ${p.personality || ''} 講話：${p.voice || ''}` : ''), true);
         if (!p) {
             // 照 Meet.write 停在哪一步講：回了但讀不懂、碰到的是認識的人、真的沒回
             const why = Meet.lastWhy === 'unreadable' ? '這次回覆看不懂，沒碰到人'
@@ -2353,10 +2346,9 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
             body.innerHTML = `<p class="rawa-note">${esc(res.msg)}。${why}。</p><div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-check')}回去</button></div>`;
             return;
         }
-        if (p.scene && await playScene(p)) return;   // 演完回來由 launch 接著給名片（cardSheet）
         cardSheet(p, body);
     }
-    // 名片：演完回來、或沒辦法演的時候
+    // 名片
     function cardSheet(p, body) {
         const r = R(), he = p.gender === 'female' ? '她' : '他';
         if (!body) body = sheet(`認識了${p.name}`, '');
@@ -2637,7 +2629,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
 
     // ── 團員小事件（12-10）：跑一週時偶爾挑兩個人發生點小事（一場一通 task raw_pair），三到五句、兩人現在的關係一句、冷熱；
     //   關係記在規則層 st.rel（OS_RAW.relApply），下一場帶著舊的寫。一週最多幾場她在資料夾「他們之間」調（0～3），自動擲骰走 OS_TRIGGER 'raw_pair'；
-    //   手動＝那頁按「讓他們發生點事」才叫。大轉折（big）卡上多一顆「演出來」＝再一通寫成劇情、借劇情播放器（raw_theater）演。
+    //   手動＝那頁按「讓他們發生點事」才叫。大轉折（big）卡上多一顆「寫進劇情」＝記進這一週的劇本，開演時由劇情演到（OS_RAW_TALE）。
     //   寫好的卡：這週還在跑就停下來看（像事件卡），跑完才寫好的跳提示，記錄都在「他們之間」。
     const Pair = {
         busy: 0, queue: [], week: null,
@@ -2752,241 +2744,81 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
             toast(n ? `補上 ${n} 對的關係` : '這次沒補成，等等再試一次', n ? 'good' : 'bad');
             if (ui.relOn) openRel();
         },
-        // 大轉折演出來：再一通寫成劇情（劇本格式、插圖規則照小劇場共用那份），借劇情播放器演，演完回素顏企劃
-        // 跑一週的半路不能直接切去劇情畫面（素顏企劃會關掉、這週跑不完）：先在背景寫，週報那張「先看這週的戲」再演
+        // 大轉折要演的：記進這一週的劇本
         playBig(ev) {
             const st = R().get(), A = st.members.find(m => m.id === ev.a), B = st.members.find(m => m.id === ev.b);
             if (!A || !B) return;
-            if (ui.running) { Later.queue(`${A.name}和${B.name}`, { kind: 'pair', brief: this.briefOf(ev, A, B), cast: [A, B] }); toast('記下了，週報那裡跟這週其他的戲一起寫（一通）', 'good'); return; }
-            toast('正在把這一場寫成劇情…');
-            this.bigScene(ev, A, B).then(c => { if (c) playTheater(`${A.name}和${B.name}`, c); else toast('這次沒寫出來，等等再試一次', 'bad'); });
-        },
-        SCENE_SYS: '把素顏企劃兩個練習生之間剛發生的這件事，寫成一場完整的小劇場（10～20 句），照原本那幾句往前補來龍去脈、往後寫到這件事落定。照兩人的個性和講話方式寫，不說教。',
-        briefOf(ev, A, B) {
             const nm = (id) => id === A.id ? A.name : id === B.id ? B.name : '';
-            return R().pairBrief(A.id, B.id, ev.d, []) + '\n\n剛發生的：\n' + ev.lines.map(x => (nm(x.who) ? nm(x.who) + '：' : '') + x.text).join('\n') + '\n兩人現在：' + (ev.rel || '');
-        },
-        async bigScene(ev, A, B) {
-            const r = R(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-            if (!SP || !SP.ask) return '';
-            const sys = this.SCENE_SYS + '\n\n劇本寫完另外輸出 <memo>…</memo>（放在劇本外面）：' + r.MEMO_ASK + '寫這兩人之間的。\n\n' + (await SP.rules()), user = this.briefOf(ev, A, B);
-            let scene = '';
-            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } }))); scene = SP.content(raw.text); if (raw.memos['']) r.relMemo(A.id, B.id, raw.memos['']); }
-            catch (e) { console.warn('[RAW 小事件] 劇情沒寫成', e); }
-            return scene ? SP.avatars(scene, [{ name: A.name, look: lookText(A) }, { name: B.name, look: lookText(B) }]) : '';
+            const at = ev.d != null && ev.d >= 0 ? `週${R().DAYS[ev.d]}，` : '';
+            toTale(`${A.name}和${B.name}`, at + ev.lines.map(x => (nm(x.who) ? nm(x.who) + '：' : '') + x.text).join(' ') + (ev.rel ? ` 兩人現在：${ev.rel}` : ''), false, true);
         },
     };
-    // ── 這週跑完再演的戲（團員小事件演出來、看直播）：按的時候就在背景寫，週報那張「先看這週的戲」一場一場演；演完回素顏企劃接著下一場
-    //   12-14：跑週時記下要看的（直播卡、團員小事件「演出來」）先不叫模型，週報按「看這週的戲」時這週全部併成一通（Batch.write），回來照標記切開一場一場演
-    // ── 這週的主戲（12-14，#458 第 5 段）：週三停一下給這週的題目（OS_RAW_PLOT.pick），按「推進這週」在背景寫一通（task raw_week_plot），
-    //   這週跑完在週報按「看這週的主戲」借劇情畫面演；演完回來給選擇（選之前只看得到字），選了才套效果、顯示動了什麼。
-    //   主線里程碑那場選完可以再叫一通長結局（task raw_week_end）。寫好的那份存在存檔（OS_RAW_PLOT.pend），中途關掉也還在
-    const PLOT_DAY = 2;
-    const Plot = {
-        job: null,
-        P() { return win.OS_RAW_PLOT || window.OS_RAW_PLOT || null; },
-        SYS() {
-            const r = R();
-            return ['這一通寫素顏企劃這一週的主戲：一場小劇場，演到經紀人要拿主意的那一刻停下；接著列出經紀人能做的選擇，每個選擇各自寫好收尾和造成的變化。經紀人就是看這齣戲的人，劇本裡不替他說話、不替他做決定。',
-                '題目是程式照這週的狀況挑好的，照題目演，不要換題；「出場」列的人是主角，其他團員可以帶過或不出現。照每個人的個性、講話方式、這週的心情體力和狀態寫；兩人以上要有彼此的互動，照他們之間的關係。劇本十五到三十句。',
-                '劇本寫完，在劇本外面依序輸出：',
-                '<choice>…</choice> 兩到三個，每個裡面有 <label>（經紀人做的事，一句）、<after>（選了以後的收尾，三到六句，旁白或對話都可以）、<fx>（這個選擇造成的變化，一行一項，寫「種類 對象 數字」）。每個選擇都有得有失，不要有一個明顯最好的；收尾和變化要對得上。',
-                'fx 的種類只有這幾種：trust 對經紀人的信任、mood 心情、form 本週狀態（這三種對象寫一個團員的名字）；rel 兩個團員之間的冷熱（對象寫兩個名字，中間用 + 連）；rep 口碑、fans 粉絲、money 錢（這三種對象寫「團」）；open 讓一個團員的個人線下一章提前開（對象寫名字，數字寫 1）。數字寫帶正負號的整數：信任、心情、狀態、冷熱一項最多 10，口碑最多 5，粉絲最多 300，錢最多 3000。',
-                '<trend>…</trend> 這週星圈的一條熱搜，一句，寫外面看得到的那一面。',
-                '<memo>…</memo> ' + r.MEMO_ASK,
-                '<debt act="open" who="團員名">…</debt> 這場留下、之後還要收的事，一句；沒有就不寫，最多一條。',
-                '<debt act="close" id="帳的代號">…</debt> 這場把哪一條還掛著的帳結掉了、怎麼結的，一句。user 有列「還掛著的帳」時，這場至少推進或結掉其中一條。'].join('\n');
-        },
-        user(ev, notes) {
-            const r = R(), st = r.get(), P = this.P();
-            const one = (m) => { const F = m.profile || {}; return [`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '還沒出道的練習生，' : ''}${R().roleOf(m)}，個性：${m.trait}${F.tagline ? '，' + F.tagline : ''}）`, F.voice ? `講話：${F.voice}` : '',
-                `心情 ${m.mood}、體力 ${m.sta}、本週狀態 ${r.formOf ? r.formOf(m) : ''}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`].filter(Boolean).join('；'); };
-            const cast = st.members.filter(m => (ev.cast || []).includes(m.id)), others = st.members.filter(m => !(ev.cast || []).includes(m.id));
-            const rel = [];
-            for (let i = 0; i < cast.length; i++) for (let j = i + 1; j < cast.length; j++) { const x = r.relOf(cast[i].id, cast[j].id); if (x && x.line) rel.push(`${cast[i].name}和${cast[j].name}：${x.line}`); }
-            return [`第 ${st.week} 週，${st.members.length} 人的${st.team === 'girl' ? '女團' : '男團'}練習生班素顏企劃 RAW（維斯頓娛樂底下），全團粉絲 ${st.fans}、口碑 ${st.rep}。${r.teamLine()}`,
-                P.brief(ev), cast.length ? '主角：' : '', ...cast.map(one), others.length ? '其他團員：' : '', ...others.map(one),
-                rel.length ? '他們之間：' + rel.join('；') : '', notes && notes.length ? '這週發生的事：' + notes.slice(-5).join('；') : ''].filter(Boolean).join('\n');
-        },
-        // 週三那張單子：這週演什麼、誰、還掛著的帳；推進＝背景寫，跑一週照常往下走
-        offer(rep) {
-            const P = this.P(), r = R(), st = r.get();
-            if (!P || this.job) return Promise.resolve();
-            const old = P.pend();
-            if (old && old.chosen < 0) P.dropPend();   // 上週寫了沒看的那場不留
-            const ev = P.pick();
-            if (!ev || ev.done) return Promise.resolve();
-            return new Promise(res => {
-                const who = st.members.filter(m => (ev.cast || []).includes(m.id));
-                const kind = { main: ev.milestone ? '主線・里程碑' : '主線', state: '狀態', daily: '日常', personal: '個人線', pair: '兩人線' }[ev.kind] || '';
-                const db = P.debts();
-                const body = sheet(`週${r.DAYS[PLOT_DAY]}・這週的主戲`, `<div class="rawa-pe is-plot">
-<div class="rawa-scene"><small>${esc(kind)}${ev.actName ? '・' + esc(ev.actName) : ''}</small><b class="rawa-plot-t">${esc(ev.title)}</b>${esc(ev.premise)}</div>
-${who.length ? `<p class="rawa-pe-rel"><span>出場</span>${esc(who.map(m => m.name).join('、'))}</p>` : ''}
-${db.length ? `<div class="rawa-plot-debts"><b>還掛著的帳</b>${db.map(d => `<span>${esc(d.text)}</span>`).join('')}</div>` : ''}
-<p class="rawa-pe-note">推進以後在背景寫，這週照常跑；週報那裡看，看完再選怎麼做。</p>
-<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-pl="skip">${fa('fa-forward')}這週先不演</button><button type="button" class="rawa-btn is-gold" data-pl="go">${fa('fa-clapperboard')}推進這週（1 通）</button></div>
-</div>`, { noClose: true, cls: 'is-pe' });
-                body.addEventListener('click', (e) => {
-                    const b = e.target.closest('[data-pl]');
-                    if (!b) return;
-                    closeSheet(); res();
-                    if (b.dataset.pl === 'go') this.start(ev, (rep && rep.notes || []).slice());
-                });
-            });
-        },
-        start(ev, notes) {
-            const P = this.P(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, me = { ev, p: null };
-            if (!P || !SP || !SP.ask) { toast('劇情寫不了（缺小劇場模組）', 'bad'); return; }
-            me.p = (async () => {
-                try {
-                    const sys = this.SYS() + '\n\n' + (await SP.rules());
-                    const raw = await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: this.user(ev, notes) }], Object.assign({}, RAW_ALONE, { task: 'raw_week_plot', label: '素顏企劃・這週的主戲', meta: { keepCodeFences: true } }));
-                    const got = P.setPend(ev, P.parseWeek(raw));
-                    if (!got) console.warn('[RAW 主戲] 回來的格式不對（劇本或選擇不夠）');
-                    return got;
-                } catch (e) { console.warn('[RAW 主戲] 沒寫成', e); return null; }
-            })();
-            this.job = me;
-            toast('這週的主戲在背景寫，週報那裡看');
-        },
-        ready() { const P = this.P(), p = P && P.pend(); return !!(this.job || (p && p.chosen < 0 && !p.played)); },
-        // 週報「看這週的主戲」：等寫好、借劇情畫面演；演完回來由 resume 給選擇
-        async play() {
-            const P = this.P(), job = this.job;
-            toast('劇本在收尾…');
-            if (job) await job.p;
-            this.job = null;
-            const p = P && P.pend();
-            if (!p || p.chosen >= 0) { toast('這週的主戲沒寫出來', 'bad'); return; }
-            P.markPlayed();
-            await R().flush();
-            if (!this.show(p)) { toast('劇情畫面打不開，直接選', 'bad'); this.resume(true); }
-        },
-        // 照存檔裡那份劇本（plot.pend.script）演；選之前從選擇單「再看一次」也走這裡，不再叫模型
-        show(p) {
-            const st = R().get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-            if (!p || !p.script) return false;
-            const cast = st.members.filter(m => (p.ev.cast || []).includes(m.id));
-            const content = SP && SP.avatars ? SP.avatars(p.script, cast.map(m => ({ name: m.name, look: lookText(m) }))) : p.script;
-            return playTheater(p.ev.title, content);
-        },
-        // 演完回來（或剛打開遊戲）有一場演過還沒選的：開選擇單；選之前只看得到每個選擇的字
-        resume(force) {
-            const P = this.P(), p = P && P.pend();
-            if (!p || p.chosen >= 0 || !(p.played || force) || ui.running) return;
-            const key = p.ev.id + '@' + p.ev.week;
-            if (ui.plotAsked === key && !force) return;
-            ui.plotAsked = key;
-            const body = sheet(`這週的主戲・${p.ev.title}`, `<div class="rawa-pe is-plot">
-<div class="rawa-scene"><small>演完了，你怎麼做？</small>${esc(p.ev.premise)}</div>
-<div class="rawa-picks">${p.choices.map((c, i) => `<button type="button" class="rawa-pick" data-plc="${i}"><b>${esc(c.label)}</b></button>`).join('')}</div>
-<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-plr="1">${fa('fa-rotate-left')}再看一次這場</button></div>
-</div>`, { noClose: true, cls: 'is-pe' });
-            body.addEventListener('click', (e) => {
-                if (e.target.closest('[data-plr]')) {   // 選之前再看一次：照存著的那份演，演完回來照樣給這張
-                    closeSheet(true); ui.plotAsked = '';
-                    if (!this.show(p)) { toast('劇情畫面打不開', 'bad'); this.resume(true); }
-                    return;
-                }
-                const b = e.target.closest('[data-plc]');
-                if (b) {
-                    const out = P.choose(+b.dataset.plc);
-                    if (!out) return;
-                    sfx('stamp');
-                    renderAll();
-                    body.innerHTML = `<div class="rawa-pe is-plot"><div class="rawa-scene"><small>${esc(p.choices[+b.dataset.plc].label)}</small>${esc(out.after || '')}</div>
-${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
-<div class="rawa-row">${p.ev.milestone ? `<button type="button" class="rawa-btn is-dark" data-ple="end">${fa('fa-film')}看完整結局（1 通）</button>` : ''}<button type="button" class="rawa-btn is-gold" data-ple="ok">${fa('fa-check')}好</button></div></div>`;
-                    return;
-                }
-                const k = e.target.closest('[data-ple]');
-                if (!k) return;
-                closeSheet();
-                if (k.dataset.ple === 'end') this.ending(p);
-            });
-        },
-        // 里程碑選完的長結局：照選的那個收尾往下寫一場，演完回素顏企劃
-        async ending(p) {
-            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, st = R().get(), c = p.choices[p.chosen];
-            if (!SP || !SP.ask || !c) return;
-            toast('結局在寫…');
-            let raw = '';
-            try {
-                const sys = ['把這場主戲在經紀人做了選擇之後的完整結局寫成一場小劇場，二十到四十句：接著選擇之後的收尾往下演，演到這件事對這個團真正留下了什麼。照每個人的個性和現在的狀態寫，經紀人就是看戲的人，不替他說話。'].join('\n') + '\n\n' + (await SP.rules());
-                const user = [this.user(p.ev, []), `經紀人的選擇：${c.label}`, `選了以後：${c.after}`, p.applied && p.applied.length ? '結果：' + p.applied.join('；') : ''].filter(Boolean).join('\n');
-                raw = await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_week_end', label: '素顏企劃・主線大轉折結局', meta: { keepCodeFences: true } }));
-            } catch (e) { console.warn('[RAW 主戲結局] 沒寫成', e); }
-            const script = String(raw || '').replace(/<memo\b[\s\S]*?<\/memo>/gi, '').trim();
-            if (!script) { toast('結局沒寫出來', 'bad'); return; }
-            const cast = st.members.filter(m => (p.ev.cast || []).includes(m.id));
-            await R().flush();
-            if (!playTheater(p.ev.title + '・結局', SP.avatars ? SP.avatars(script, cast.map(m => ({ name: m.name, look: lookText(m) }))) : script)) toast('劇情畫面打不開', 'bad');
-        },
-    };
-    const Later = {
-        list: [],
-        add(title, p) { this.list.push({ title, p: Promise.resolve(p).catch(() => '') }); },
-        queue(title, job) { this.list.push({ title, job }); return this.list[this.list.length - 1]; },
-        drop(it) { const i = this.list.indexOf(it); if (i >= 0) this.list.splice(i, 1); },
-        pending() { return this.list.filter(it => it.job && !it.p); },
-        writeAll() {
-            const jobs = this.pending();
-            if (!jobs.length) return;
-            const all = Batch.write(jobs.map(it => it.job)).catch(() => []);
-            jobs.forEach((it, i) => { it.p = all.then(r => r[i] || ''); });
-        },
-        async playNext() {
-            this.writeAll();
-            const it = this.list.shift();
-            if (!it) return;
-            toast('劇本在收尾…');
-            const content = await it.p;
-            if (!content) { toast(`「${it.title}」沒寫出來`, 'bad'); if (this.list.length) setTimeout(() => { if (root) this.playNext(); }, 1600); return; }   // 切不開、少一場：照有的演，不再補叫；提示留一下再接下一場（不然馬上被「劇本在收尾」蓋掉）
-            if (playTheater(it.title, content)) this.chain = true; else toast('劇情畫面打不開', 'bad');
-        },
-    };
-    // ── 這週的戲併成一通：每場開頭一行「=== 第N場 ===」，回來照它切；直播、團員小事件的寫法各自照 Live.SYS、Pair.SYS（有哪種才帶哪種）
-    const Batch = {
-        MARK: /^[ \t]*={2,}[ \t]*第[ \t]*(\d+)[ \t]*場[ \t]*={2,}[ \t]*$/gm,
-        async write(jobs) {
-            const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
-            if (!SP || !SP.ask || !jobs.length) return [];
-            const hasLive = jobs.some(j => j.kind === 'live'), hasPair = jobs.some(j => j.kind === 'pair');
-            const r = R();
-            const sys = [`這一通要寫 ${jobs.length} 場，照 user 列的順序一場一場寫。每場開頭單獨一行寫「=== 第N場 ===」（N 從 1 起），其他地方不要出現這種行；每場各自完整，不要把幾場串成一場。`,
-                `每場寫完另外輸出 <memo id="第N場">…</memo>（放在劇本外面）：${r.MEMO_ASK}直播那幾場共用一份直播記事，後面的直播接著前面的寫；團員小事件寫那兩人之間的。`,
-                '有「之前的記事」「上次的重點」的場，照著往下接，同一通裡後面的場也接著前面的場。',
-                hasLive ? '【直播那幾場】\n' + Live.SYS : '', hasPair ? '【團員小事件那幾場】\n' + Pair.SCENE_SYS : ''].filter(Boolean).join('\n\n') + '\n\n' + (await SP.rules());
-            const user = jobs.map((j, i) => `第${i + 1}場（${j.kind === 'live' ? '直播' : '團員小事件'}）\n${j.brief}`).join('\n\n');
-            let text = '';
-            let memos = {};
-            try { const raw = r.memoPull(await SP.ask([{ role: 'system', content: sys + '\n\n' + rawTime() }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: hasLive ? 'raw_live' : 'raw_pair', label: `素顏企劃・這週的戲（${jobs.length} 場）`, meta: { keepCodeFences: true } }))); memos = raw.memos; text = SP.content(raw.text) || ''; }
-            catch (e) { console.warn('[RAW 這週的戲] 劇情沒寫成', e); }
-            const parts = this.split(text, jobs.length);
-            // 收記事：直播照順序蓋（最後一場的最新）、上一場三句重點跟著換；小事件記在那兩人的關係上
-            jobs.forEach((j, i) => {
-                const mm = memos['第' + (i + 1) + '場'] || '';
-                if (j.kind === 'live' && parts[i]) r.memoSet('live', mm, { last: r.liveRecap(parts[i]) });
-                if (j.kind === 'pair' && mm && j.cast[1]) r.relMemo(j.cast[0].id, j.cast[1].id, mm);
-            });
-            return jobs.map((j, i) => parts[i] ? SP.avatars(parts[i], j.cast.map(m => ({ name: m.name, look: lookText(m) }))) : '');
-        },
-        split(text, n) {
-            const out = [], marks = [];
-            let m; this.MARK.lastIndex = 0;
-            while ((m = this.MARK.exec(text))) marks.push({ n: +m[1], at: m.index, end: m.index + m[0].length });
-            marks.forEach((k, i) => { const body = text.slice(k.end, i + 1 < marks.length ? marks[i + 1].at : text.length).trim(); if (k.n >= 1 && k.n <= n && body && !out[k.n - 1]) out[k.n - 1] = body; });
-            if (!marks.length && n === 1 && text.trim()) out[0] = text.trim();   // 只有一場、模型沒寫標記：整段就是那場
-            return out;
-        },
-    };
-    // ── 直播（12-11）：企劃「開直播」、通告「深夜素顏直播」跑到那天停下來給一張直播卡（數字照舊算），按「看直播（1 通）」才寫成劇情、借劇情畫面演（task raw_live）
+    // ── 這一週的戲（OS_RAW_TALE）：面板跑完一週、把結果送回劇情，由正文接著前面一章一章演；面板自己不叫模型寫戲
+    const Tale = () => win.OS_RAW_TALE || window.OS_RAW_TALE;
+    // 要演到的場面記進劇本。say＝跳一句提示
+    function toTale(title, brief, sunday, say) {
+        const T = Tale();
+        if (!T) return;
+        const at = T.want(title, brief, sunday);
+        if (say) toast(at === 'now' ? '記下了，接下來的章節會演到' : '記下了，開演這一週時會演到', 'good');
+    }
+    const taleBtn = () => { const T = Tale(), w = T && T.waiting(), t = w && T.get(); return !w ? `${fa('fa-play')}開始這週` : w === 'ready' ? `${fa('fa-masks-theater')}開演第 ${t.week} 週` : `${fa('fa-masks-theater')}第 ${t.week} 週演出中`; };
+    const TALE_WHY = { noapi: '劇情還沒接上模型，這一週先留著，接好再開演。', busy: '劇情那邊還在寫上一章，寫完再開演。', stuck: '開演那一句沒有送出去，內容留在輸入框，回去按發送就會開始。' };
+    async function taleSheet(why) {
+        const T = Tale(), t = T && T.get(), r = R();
+        if (!t || !T.waiting()) return;
+        const week = t.week, acting = t.state === 'playing', n = acting ? await T.chapters() : 0;
+        if (!root || !T.get() || T.get().week !== week) return;
+        const want = (t.want || []).map(x => x.t);
+        const say = why ? (TALE_WHY[why] || '劇情畫面打不開，這一週先留著。')
+            : acting ? `一週最多演 ${T.MAX} 章。演完這一週，這裡會自己打開，接著排第 ${week + 1} 週。`
+            : t.plot ? t.plot.premise : '照這一週的課表和發生的事演。';
+        const b = (act, icon, text, cls) => `<button type="button" class="rawa-btn ${cls || ''}" data-act="${act}">${fa(icon)}${text}</button>`;
+        sheet(acting ? (n ? `第 ${week} 週・演到第 ${n} 章` : `第 ${week} 週・演出中`) : `第 ${week} 週的戲`, `<div class="rawa-pe is-plot is-tale">
+<div class="rawa-scene">${!why && !acting && t.plot ? `<small>${esc(t.plot.title)}</small>` : ''}${esc(say)}</div>
+${!acting && want.length ? `<p class="rawa-pe-note">也會演到：${want.map(esc).join('、')}</p>` : ''}
+<div class="rawa-row">${acting ? b('tale-end', 'fa-flag-checkered', '這週演到這裡') + (n ? '' : b('tale-go', 'fa-rotate-right', '再送一次開演')) + b('tale-back', 'fa-book-open', '回到劇情', 'is-gold')
+        : b('tale-end', 'fa-forward-step', '這週不演') + (r.get().sundayOutDone ? '' : b('out', 'fa-sun', '週日先出門')) + b('tale-go', 'fa-masks-theater', '開演這一週', 'is-gold')}</div>
+</div>`, { cls: 'is-pe' });
+    }
+    // 開演：送進劇情，送出了就收面板
+    async function taleGo(btn) {
+        const T = Tale();
+        if (!T || ui.taleBusy) return;
+        ui.taleBusy = true;
+        if (btn) { btn.disabled = true; btn.innerHTML = `${fa('fa-hourglass-half')}正在送進劇情`; }
+        let res = 'nofield';
+        try { res = await T.start(); } finally { ui.taleBusy = false; }
+        if (!root) return;
+        if (res === 'sent') { close(); return; }
+        renderAll();
+        taleSheet(res);
+    }
+    async function taleEnd(btn) {
+        const T = Tale();
+        if (!T || !T.get()) return;
+        if (T.waiting() === 'playing' && btn && !btn.dataset.sure) { btn.dataset.sure = '1'; btn.innerHTML = `${fa('fa-flag-checkered')}確定收在這裡`; return; }
+        await T.drop();
+        if (!root) return;
+        closeSheet(); renderAll();
+        toast(`可以排第 ${R().get().week} 週了`, 'good');
+    }
+    function taleBack() {
+        const under = fromStory(), CC = win.AureliaControlCenter || window.AureliaControlCenter;
+        close();
+        if (!under && CC && CC.showVnPanel) CC.showVnPanel();
+    }
+    // 劇情把這一週演完、面板打開：講一次動了什麼
+    function taleDone() {
+        const T = Tale(), t = T && T.get();
+        if (!t || t.state !== 'done' || t.told) return;
+        sheet(`第 ${t.week} 週演完了`, `<div class="rawa-pe is-plot is-tale">
+<div class="rawa-scene">${(t.applied || []).length ? '劇情裡的決定，改變了這些：' : '這一週的劇情沒有再動到數字。'}</div>
+${(t.applied || []).length ? `<div class="rawa-plot-fx">${t.applied.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
+<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="tale-next">${fa('fa-table-cells')}排第 ${t.week + 1} 週</button></div></div>`, { noClose: true, cls: 'is-pe' });   // 按了才記成看過：面板打開時會重畫好幾次
+    }
+    // ── 直播（12-11）：企劃「開直播」、通告「深夜素顏直播」跑到那天停下來給一張直播卡（數字照舊算）；要演的記進這一週的劇本
     const Live = {
-        SYS: ['把素顏企劃練習生的這場直播寫成一場小劇場（15～25 句），照直播的樣子演：他們對著手機鏡頭講話、念彈幕、回粉絲的問題、收到禮物道謝，鏡頭外偶爾出小狀況（有人路過入鏡、訊號卡住、經紀人在鏡頭外舉牌提醒）。',
-            '彈幕寫成旁白，一行一則，開頭寫「彈幕：」，要像真的觀眾：有人刷暱稱、有人問很私人的事、有人吵 CP、有人只打表情。',
-            '照每個人的個性、講話方式和現在的心情體力寫；兩人以上要有彼此的互動，照他們之間的關係（關係差的可以尷尬、搶話、冷場）。',
-            '可以聊到不該聊的被打斷、可以冷場、可以累到打瞌睡；不要說教，不要每句都在謝謝支持，不要「夢想」「閃耀」「一起加油」「我們是一家人」。'].join('\n'),
         title(lv) { const st = R().get(), who = st.members.filter(m => lv.who.includes(m.id)); return `${lv.name}・${who.map(m => m.name).join('、')}`; },
     };
     function liveSheet(lv, rep) {
@@ -2997,8 +2829,8 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             const body = sheet(`週${R().DAYS[lv.d] || ''}晚上・${lv.name}`, `<div class="rawa-pe is-live">
 <div class="rawa-pe-who"><i class="is-onair">${fa('fa-tower-broadcast')}</i>${who.map(face).join('')}</div>
 <p class="rawa-pe-rel"><span>這場</span>${esc(who.map(m => m.name).join('、'))}開播，粉絲 +${lv.fans}${lv.extra ? '，' + esc(lv.extra) : ''}</p>
-<p class="rawa-pe-note">這場會記進週報的「看這週的戲」，跟這週其他場一起寫（整週一通）。</p>
-<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-pe="skip">${fa('fa-eye-slash')}這場不看</button><button type="button" class="rawa-btn is-gold" data-pe="ok">${fa('fa-play')}繼續</button></div>
+<p class="rawa-pe-note">這場會寫進這一週的劇情。</p>
+<div class="rawa-row"><button type="button" class="rawa-btn is-dark" data-pe="skip">${fa('fa-eye-slash')}這場不演</button><button type="button" class="rawa-btn is-gold" data-pe="ok">${fa('fa-play')}繼續</button></div>
 </div>`, { noClose: true, cls: 'is-pe' });
             who.forEach(m => {
                 const put = (html) => { const el = body.querySelector(`[data-pe-face="${CSS.escape(m.id)}"]`); if (el && html) el.innerHTML = html; };
@@ -3008,10 +2840,10 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             body.addEventListener('click', (e) => {
                 const b = e.target.closest('[data-pe]');
                 if (!b) return;
-                if (b.dataset.pe === 'skip') { b.classList.toggle('is-on'); b.innerHTML = b.classList.contains('is-on') ? `${fa('fa-eye')}改成要看` : `${fa('fa-eye-slash')}這場不看`; return; }
+                if (b.dataset.pe === 'skip') { b.classList.toggle('is-on'); b.innerHTML = b.classList.contains('is-on') ? `${fa('fa-eye')}改成要演` : `${fa('fa-eye-slash')}這場不演`; return; }
                 const skip = !!body.querySelector('[data-pe="skip"].is-on');
                 closeSheet(); res();
-                if (!skip) Later.queue(Live.title(lv), { kind: 'live', brief: R().liveBrief(lv, (rep && rep.notes || []).slice()), cast: who });
+                if (!skip) toTale(Live.title(lv), `週${R().DAYS[lv.d] || ''}晚上開直播，出鏡的是${who.map(m => m.name).join('、')}，對著手機鏡頭跟粉絲聊天，彈幕寫成旁白。結果粉絲 +${lv.fans}${lv.extra ? '，' + lv.extra : ''}`);
             });
         });
     }
@@ -3035,20 +2867,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
             wait();
         }, 300);
     }
-    // 借劇情播放器演一場（偶遇那場的同一條路，演完回素顏企劃，不給名片）
-    function playTheater(title, content) {
-        const V = win.VN_Core || window.VN_Core, CC = win.AureliaControlCenter || window.AureliaControlCenter;
-        if (!content || !V || !V._enterTheater || !CC || !CC.showVnPanel) return false;
-        try { (win.PhoneSystem || window.PhoneSystem).goHome(); } catch (e) {}
-        V._enterTheater('raw_theater', '素顏企劃');
-        win._lobbyPendingChapter = { title, storyId: 'raw_theater', storyTitle: '素顏企劃', content, createdAt: Date.now() };
-        window._lobbyPendingChapter = win._lobbyPendingChapter;
-        const back = () => backToRaw();
-        win.__AURELIA_SIDE_STORY_END = back; window.__AURELIA_SIDE_STORY_END = back;
-        CC.showVnPanel('autoload');
-        return true;
-    }
-    // 小事件那張卡：兩張臉、三到五句、現在的關係；大轉折多一顆「演出來」
+    // 小事件那張卡：兩張臉、三到五句、現在的關係；大轉折多一顆「寫進劇情」
     function pairSheet(ev) {
         return new Promise(res => {
             const r = R(), st = r.get(), A = st.members.find(m => m.id === ev.a), B = st.members.find(m => m.id === ev.b);
@@ -3060,7 +2879,7 @@ ${out.applied.length ? `<div class="rawa-plot-fx">${out.applied.map(x => `<span>
 <div class="rawa-pe-who">${face(A)}<i class="${tone[0]}">${fa(ev.delta < -2 ? 'fa-heart-crack' : 'fa-link')}</i>${face(B)}</div>
 <div class="rawa-pe-lines">${ev.lines.map(x => `<p${x.who ? '' : ' class="is-nar"'}>${nm(x.who) ? `<b>${esc(nm(x.who))}</b>` : ''}${esc(x.text)}</p>`).join('')}</div>
 <p class="rawa-pe-rel">${ev.rel ? `<span>現在</span>${esc(ev.rel)}` : ''}<em class="${tone[0]}">${tone[1]}</em></p>
-<div class="rawa-row">${ev.big ? `<button type="button" class="rawa-btn is-dark" data-pe="big">${fa('fa-clapperboard')}演出來（1 通）</button>` : ''}<button type="button" class="rawa-btn is-gold" data-pe="ok">${fa('fa-play')}${ui.running ? '繼續' : '好'}</button></div>
+<div class="rawa-row">${ev.big ? `<button type="button" class="rawa-btn is-dark" data-pe="big">${fa('fa-clapperboard')}寫進劇情</button>` : ''}<button type="button" class="rawa-btn is-gold" data-pe="ok">${fa('fa-play')}${ui.running ? '繼續' : '好'}</button></div>
 </div>`, { noClose: true, cls: 'is-pe' });
             [A, B].forEach(m => {
                 const put = (html) => { const el = body.querySelector(`[data-pe-face="${CSS.escape(m.id)}"]`); if (el && html) el.innerHTML = html; };
@@ -3095,7 +2914,7 @@ ${n < 2 ? `<p class="rawa-note">要兩個人以上才有「${heShe()}們之間�
   <div class="rawa-rel-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${pos.map(p => `<button type="button" class="rawa-rel-face" data-rel-face="${esc(p.m.id)}" data-x="${p.x}" data-y="${p.y}" title="${esc(p.m.name)}"><span class="rawa-pol-init">${esc(p.m.name.slice(-1))}</span><em>${esc(p.m.name)}</em></button>`).join('')}</div>
   <div class="rawa-rel-side">${detail}</div>
 </div>
-<div class="rawa-rel-foot">${(win.OS_RAW_PLOT || window.OS_RAW_PLOT) ? '<span>每週主戲也會演兩人線和內鬨。</span>' : `<span>跑一週時，一週最多</span><span class="rawa-seg is-mini" role="group" aria-label="一週最多幾場">${[0, 1, 2, 3].map(k => `<button type="button" data-rel-per="${k}" class="${cfg.perWeek === k ? 'is-on' : ''}">${k}</button>`).join('')}</span><span>場</span>
+<div class="rawa-rel-foot">${(win.OS_RAW_PLOT || window.OS_RAW_PLOT) ? '<span>每週的劇情也會演兩人線和內鬨。</span>' : `<span>跑一週時，一週最多</span><span class="rawa-seg is-mini" role="group" aria-label="一週最多幾場">${[0, 1, 2, 3].map(k => `<button type="button" data-rel-per="${k}" class="${cfg.perWeek === k ? 'is-on' : ''}">${k}</button>`).join('')}</span><span>場</span>
 <button type="button" class="rawa-ink${auto ? ' is-on' : ''}" data-rel-auto>${fa(auto ? 'fa-toggle-on' : 'fa-toggle-off')}${auto ? '自動發生' : '只在我按的時候'}</button>`}
 ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-rel-fill${Pair.busy ? ' disabled' : ''}>${fa('fa-clock-rotate-left')}照這 ${st.week} 週補上關係（1 通）</button>` : ''}</div>`}`, { wide: true, cls: 'is-obj is-folder is-rel' });
         ui.relOn = true;
@@ -3340,7 +3159,7 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     // 出道公演打完的紀錄（12-14）：練習生資料夾的「團的履歷」那一頁（封面不再有公演那列）
     const Team = () => win.OS_RAW_TEAM || window.OS_RAW_TEAM;
     const heShe = () => R().get().team === 'girl' ? '她' : '他';
-    // 公演過了、名單公布以後沒上台的人：先看小人走出排練室（不叫模型），想看誰才按「看他怎麼走」演一場（一通）
+    // 公演過了、名單公布以後沒上台的人：先看小人走出排練室（不叫模型），想看誰走就按那顆，記進這一週的劇本
     function cutScene() {
         const st = R().get(), ids = (st.debut && st.debut.passed && st.debut.out) || [], ppl = st.members.filter(m => ids.includes(m.id));
         if (!root || !ppl.length) return;
@@ -3354,21 +3173,12 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
     }
     function exitOf(ppl, title, note, situation, more) {
         Team().exitScene(root, { title, note, people: ppl, esc, fa, charOf: (m) => Looks.char(m.look), asleep: () => E().wakeForDraw(), still: !FX() || FX().off(),
-            btn: (m) => `看${ppl.length > 1 ? m.name : heShe()}怎麼走`, onScene: (m) => exitTheater(m, situation), close: more && more.close, onClose: () => { if (root) renderAll(); if (more && more.then) more.then(); } });
+            btn: (m) => `${ppl.length > 1 ? m.name : heShe()}怎麼走，寫進劇情`, onScene: (m) => exitTheater(m, situation), close: more && more.close, onClose: () => { if (root) renderAll(); if (more && more.then) more.then(); } });
     }
     async function exitTheater(m, situation) {
-        const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, P = m.profile || {};
-        if (!SP || !SP.ask) { toast('現在寫不了劇情', 'bad'); return false; }
-        toast('正在把這一場寫成劇情…');
-        const sys = '把一位素顏企劃練習生的這個時刻寫成一場完整的小劇場（10～20 句）。照' + heShe() + '的個性和講話方式寫，不說教，不替' + heShe() + '把心情說破。經紀人就是看這齣戲的人，劇本裡不替經紀人說話、不替經紀人做決定。\n\n' + (await SP.rules()) + '\n\n' + rawTime();
-        const user = [`第 ${st.week} 週，素顏企劃 RAW（維斯頓娛樂底下的${st.team === 'girl' ? '女團' : '男團'}企劃）。${r.teamLine()}`, '這一場：' + situation,
-            `主角：${m.name}（${m.age ? m.age + ' 歲，' : ''}${r.roleOf(m)}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）${P.voice ? '；講話：' + P.voice : ''}${P.why ? '；想要的：' + P.why : ''}`,
-            `心情 ${m.mood}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`, '出道的人：' + r.team().map(x => x.name).join('、')].join('\n');
-        let c = '';
-        try { c = SP.content(r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } }))).text); }
-        catch (e) { console.warn('[RAW 團的事] 劇情沒寫成', e); }
-        if (!c) { toast('這次沒寫出來，等等再試一次', 'bad'); return false; }
-        return playTheater(m.name, SP.avatars(c, [{ name: m.name, look: lookText(m) }]));
+        const P = m.profile || {};
+        toTale(`${m.name}離開排練室那天`, `${situation}${m.name}：${m.age ? m.age + ' 歲，' : ''}個性${m.trait}${P.voice ? '；講話：' + P.voice : ''}${P.why ? '；想要的：' + P.why : ''}`, false, true);
+        return 'kept';
     }
     function openTeam(tab) {
         const body = sheet('練習生資料夾', `${folderTabs('team')}<div class="rawa-debut-rec is-team"><div class="rtm-body" data-r="team"></div></div>`, { wide: true, cls: 'is-obj is-folder' });
@@ -3601,8 +3411,10 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (!act || act.disabled) return;
         switch (act.dataset.act) {
             case 'sheet-close': closeSheet(); break;
-            case 'later-play': closeSheet(); Later.playNext(); break;
-            case 'plot-play': closeSheet(); Plot.play(); break;
+            case 'tale-go': taleGo(act); break;
+            case 'tale-end': taleEnd(act); break;
+            case 'tale-back': taleBack(); break;
+            case 'tale-next': Tale().told(); closeSheet(); if (ui.home) pageGo(() => { ui.home = false; ui.room = false; renderAll(); }); else { ui.room = false; renderAll(); } break;
             case 'home': {
                 const S = Studio();
                 if (S && S.busy()) {
@@ -3615,7 +3427,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             }
             case 'close-game': close(); break;
             case 'go': runWeek(); break;
-            case 'plan-go': { const res = planApply(); if (res.short.length) { ui.manual = true; renderAll(); toast(`《${res.short[0].title}》排不下，在手排課表自己放`); break; } runWeek(); break; }
+            case 'plan-go': { if (Tale() && Tale().waiting()) { taleSheet(); break; } const res = planApply(); if (res.short.length) { ui.manual = true; renderAll(); toast(`《${res.short[0].title}》排不下，在手排課表自己放`); break; } runWeek(); break; }
             case 'plan-manual': planApply(); ui.manual = true; renderAll(); break;
             case 'plan-back': ui.manual = false; renderAll(); break;
             case 'red-no': { const msg = r.refuseRed(); if (msg) toast(msg, 'good'); ui.picks = (ui.picks || []).filter(id => r.get().boardJobs.some(j => j.uid === id)); renderBoard(); break; }
@@ -3841,8 +3653,6 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             ui.planWeek = ui.sel = ui.pick = ui.openJob = null;
             ui.manual = false;
             pendingCard = pendingOut = null;
-            Later.list.length = 0;
-            Later.chain = false;
         }
         shell();
         offEmit = R().on(() => { if (root && !ui.painting) renderAll(); else if (root) { renderBoard(); } });
@@ -3851,7 +3661,6 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         setupLooks();
         if (pendingCard) { const pp = R().personById(pendingCard); pendingCard = null; if (pp) cardSheet(pp); }
         if (pendingOut) { const id = pendingOut; pendingOut = null; runOut(id); }
-        else if (Later.chain) { Later.chain = false; if (Later.list.length) setTimeout(() => { if (root && !ui.running) Later.playNext(); }, 700); }   // 剛演完一場、還有排著的就接著演
     }
 
     win.OS_RAW_UI = { launch, enter, close, addTool, _hairs: Hairs, _looks: Looks, _setManual: (v) => { ui.manual = !!v; if (root) renderAll(); } };   // _setManual：測試直接排好課表時，跳過週一方針那層   // _hairs、_looks：測試用（讀檔時舊格式的修整怎麼換、眼睛那格）

@@ -1,10 +1,10 @@
 // ============================================================
-// 素顏企劃 RAW：每週那一場戲演什麼（OS_RAW_PLOT）＋還掛著的帳
+// 素顏企劃 RAW：每週的主線演什麼（OS_RAW_PLOT）
 //   純規則，不叫模型。照 OS_RAW 的存檔挑這週的題目：主線章節、狀態觸發、日常前提卡三種來源輪著來，
 //   個人線（對經紀人的信任）、兩人線（團員之間的冷熱）解鎖後排進主線那一份。
 //   存在 st.plot（跟著 OS_RAW 的存檔走）：done 演過的主線、daily 抽過的前提卡、hist 這幾週演了什麼（同類 3 週不重抽）、
-//   pl／pair 個人線兩人線演到第幾章、debts 還掛著的帳、cur 這週挑好的那場。
-//   模型那通（第 5 段 raw_week_plot）只拿 brief() 這一段去寫，選項的效果、帳的開結再交回來 commit。
+//   pl／pair 個人線兩人線演到第幾章、cur 這週挑好的那場。
+//   題目放進這一週的劇本，由劇情正文去演（os_raw_tale.js）；演完回來的變化用 parseFx 讀、applyFx 套。
 // ============================================================
 (function () {
     const win = window.parent || window;
@@ -15,9 +15,6 @@
 
     const TAG_GAP = 3;          // 同一類標籤幾週內不再抽
     const SHARE = { main: 0.4, state: 0.4, daily: 0.2 };   // 三種來源大概的比例（沒得抽的那種自動分給其他）
-    const DEBT_OPEN_MAX = 6;    // 還掛著的帳最多幾條，多的最舊那條淡掉
-    const DEBT_FADE = 10;       // 幾週沒動的帳淡掉
-    const DEBT_BRIEF = 300;     // 送模型的帳最多幾個字
     const TRUST_LV = [60, 75, 90], TRUST_BAD = 30, PAIR_GOOD = 50, PAIR_BAD = -40;
     const LINE_GAP = 3;         // 同一個人（同一對）的個人線／兩人線章節至少隔幾週
     const KEY_GAP = 6;          // 同一條狀態觸發、同一批人（同一對冷戰）至少隔幾週才再演
@@ -57,7 +54,7 @@
     const formOf = (m) => R() && R().formOf ? R().formOf(m) : (typeof m.form === 'number' ? m.form : 80);
     const TRIGGERS = [
         { id: 't_rep', tag: 'rep', title: '黑料、炎上', premise: '口碑掉到谷底，論壇開始挖黑料', when: (s) => s.rep < 40 ? { cast: ms(s).slice(0, 2).map(m => m.id) } : null },
-        { id: 't_sta', tag: 'sta', title: '片場硬撐', premise: '甲體力見底還在撐，在片場差點倒下', when: (s) => { const m = lowest(s, 'sta'); return m && m.sta <= 20 ? { cast: [m.id] } : null; } },
+        { id: 't_sta', tag: 'sta', title: '硬撐', premise: '甲體力見底還在撐，差點當場倒下', when: (s) => { const m = lowest(s, 'sta'); return m && m.sta <= 20 ? { cast: [m.id] } : null; } },
         { id: 't_form', tag: 'form', title: '排練破音', premise: '甲這週狀態很差，排練破音、大家互相怪罪', when: (s) => { const m = ms(s).slice().sort((a, b) => formOf(a) - formOf(b))[0]; return m && formOf(m) < 30 ? { cast: [m.id] } : null; } },
         { id: 't_route', tag: 'route', title: '路線大邀約', premise: '甲的個人粉剛成形，對應那條路的大邀約找上門', when: (s, r, P) => { const m = ms(s).find(x => r.routeOf && r.routeOf(x) && !(P.routeSeen || {})[x.id]); return m ? { cast: [m.id], key: m.id } : null; } },
         { id: 't_redtag', tag: 'red', title: '紅標通告快到期', premise: '公司的紅標通告快到期，莉安娜來施壓', when: (s) => s.redTag && s.redTag.open && s.redTag.leftW <= 1 ? { cast: [] } : null },
@@ -124,7 +121,7 @@
         const r = R(), s = r && r.get();
         if (!s) return null;
         if (!s.plot || typeof s.plot !== 'object') {
-            s.plot = { v: 1, done: {}, daily: {}, hist: [], pl: {}, pair: {}, debts: [], lowMood: {}, routeSeen: {}, snubSeen: {}, scandals: [], cur: null, tickWeek: 0 };
+            s.plot = { v: 1, done: {}, daily: {}, hist: [], pl: {}, pair: {}, lowMood: {}, routeSeen: {}, snubSeen: {}, scandals: [], cur: null, tickWeek: 0 };
             // 舊存檔第一次進來：條件已經成立的主線章節當作演過了（不補演），路線已成的也不再當新的大邀約
             if (s.week > 1) {
                 MAIN.forEach(n => { try { if (n.act < 3 && n.when(s, r)) s.plot.done[n.id] = 0; } catch (e) {} });
@@ -133,15 +130,14 @@
         }
         const P = s.plot;
         ['done', 'daily', 'pl', 'pair', 'lowMood', 'routeSeen', 'snubSeen', 'openNext'].forEach(k => { if (!P[k] || typeof P[k] !== 'object') P[k] = {}; });
-        ['hist', 'debts', 'scandals'].forEach(k => { if (!Array.isArray(P[k])) P[k] = []; });
+        ['hist', 'scandals'].forEach(k => { if (!Array.isArray(P[k])) P[k] = []; });
         return P;
     }
-    // 新的一週第一次問：心情連兩週很差的人記一筆、太久沒動的帳淡掉
+    // 新的一週第一次問：心情連兩週很差的人記一筆
     function tick(s, P) {
         if (P.tickWeek === s.week) return;
         P.tickWeek = s.week;
         ms(s).forEach(m => { P.lowMood[m.id] = m.mood < 25 ? ((P.lowMood[m.id] | 0) + 1) : 0; });
-        debtTidy(s, P);
     }
 
     const recentTags = (s, P) => new Set(P.hist.filter(h => s.week - h.w < TAG_GAP).map(h => h.tag));
@@ -271,45 +267,6 @@
         return true;
     }
 
-    // ── 還掛著的帳：每一場戲都要推進或結清一條。{ id, text, who:[團員 id], at 開的週, touch 上次動的週, closed, how }
-    let _dn = 0;
-    function debtOpen(text, who) {
-        const r = R(), s = r && r.get(), P = state();
-        const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-        if (!P || !t) return null;
-        if (P.debts.some(d => !d.closed && d.text === t)) return null;
-        const d = { id: 'db_' + Date.now().toString(36) + (_dn++), text: t, who: (who || []).filter(id => ms(s).some(m => m.id === id)).slice(0, 3), at: s.week, touch: s.week, closed: 0, how: '' };
-        P.debts.push(d);
-        debtTidy(s, P);
-        r.save();
-        return d;
-    }
-    function debtTouch(id) { const r = R(), s = r && r.get(), P = state(), d = P && P.debts.find(x => x.id === id && !x.closed); if (!d) return false; d.touch = s.week; r.save(); return true; }
-    function debtClose(id, how) {
-        const r = R(), s = r && r.get(), P = state(), d = P && P.debts.find(x => x.id === id && !x.closed);
-        if (!d) return false;
-        d.closed = s.week; d.how = String(how || '結清').slice(0, 30);
-        r.save();
-        return true;
-    }
-    // 太久沒動的淡掉、掛太多的把最舊那條淡掉；結掉的只留最近 20 條
-    function debtTidy(s, P) {
-        P.debts.forEach(d => { if (!d.closed && s.week - (d.touch || d.at) >= DEBT_FADE) { d.closed = s.week; d.how = '淡掉了'; } });
-        let open = P.debts.filter(d => !d.closed).sort((a, b) => (a.touch || a.at) - (b.touch || b.at));
-        while (open.length > DEBT_OPEN_MAX) { const d = open.shift(); d.closed = s.week; d.how = '淡掉了'; }
-        const closed = P.debts.filter(d => d.closed).sort((a, b) => b.closed - a.closed).slice(0, 20);
-        P.debts = P.debts.filter(d => !d.closed).concat(closed);
-    }
-    function debts(all) { const P = state(); return P ? P.debts.filter(d => all || !d.closed) : []; }
-    // 送模型那段：只帶還沒結的，照最近動過的排，最多 DEBT_BRIEF 字
-    function debtBrief() {
-        const r = R(), s = r && r.get();
-        const lines = debts().slice().sort((a, b) => (b.touch || b.at) - (a.touch || a.at)).map(d => `[${d.id}] ${d.text}${d.who.length ? '（' + d.who.map(id => nameOf(s, id)).filter(Boolean).join('、') + '）' : ''}`);
-        let out = '';
-        for (const l of lines) { if ((out + l).length + 1 > DEBT_BRIEF) break; out += (out ? '\n' : '') + l; }
-        return out;
-    }
-
     // ── 風波：一季最多 SCANDAL_MAX 次；清單空著就永遠不出
     function scandalPick() {
         const r = R(), s = r && r.get(), P = state();
@@ -323,20 +280,6 @@
         return null;
     }
 
-    // 這場戲給模型的那段（第 5 段那通用）：題目、出場的人、還掛著的帳
-    function brief(ev) {
-        const r = R(), s = r && r.get();
-        if (!ev || !s) return '';
-        const head = ev.kind === 'main' ? `主線・${ev.actName}：${ev.title}${ev.milestone ? '（里程碑）' : ''}` : ev.kind === 'state' ? `狀態：${ev.title}` : ev.kind === 'daily' ? '日常' : ev.title;
-        const cast = (ev.cast || []).map(id => nameOf(s, id)).filter(Boolean);
-        const db = debtBrief();
-        return [head, `題目：${ev.premise}`, cast.length ? `出場：${cast.join('、')}` : '', db ? `還掛著的帳，方括號裡是代號：\n${db}` : '',
-            r.rivalText && r.rivalText() ? (ev.id === 'm2_rival' ? '這場的對手：' + r.rivalText(true) : '公司裡的背景，題目用不到就不要提：' + r.rivalText()) : '',
-            ...(r.memoLines ? r.memoLines('plot') : [])].filter(Boolean).join('\n');
-    }
-
-    // ── 推進這週那一通（task raw_week_plot）回來的東西：劇本、2～3 個選擇（各帶收尾和效果）、一條星圈熱搜、記事、帳的開結。
-    //   效果只認固定幾種（FX），數字照上限夾；寫好先存 P.pend（演完回來才選），選了才套到存檔
     const FX = { trust: { lim: 10, who: 1 }, mood: { lim: 10, who: 1 }, form: { lim: 10, who: 1 }, rel: { lim: 10, who: 2 }, rep: { lim: 5, who: 0 }, fans: { lim: 300, who: 0 }, money: { lim: 3000, who: 0 }, open: { lim: 1, who: 1 } };
     const FX_NAME = { trust: '信任', mood: '心情', form: '本週狀態', rel: '關係', rep: '口碑', fans: '粉絲', money: '錢', open: '個人線提前開' };
     const tagIn = (t, name) => (String(t).match(new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)<\\/' + name + '>', 'i')) || [])[1] || '';
@@ -360,40 +303,11 @@
             return { k, who: who.slice(0, def.who), v };
         }).filter(Boolean).slice(0, 8);
     }
-    function parseWeek(raw) {
-        const r = R(), s = r && r.get(), text = String(raw || '');
-        const first = text.search(/<(choice|trend|memo|debt)\b/i);
-        const script = (first >= 0 ? text.slice(0, first) : text).trim();
-        const choices = [...text.matchAll(/<choice\b[^>]*>([\s\S]*?)<\/choice>/gi)]
-            .map(m => ({ label: tagIn(m[1], 'label').trim().slice(0, 60), after: tagIn(m[1], 'after').trim().slice(0, 600), fx: parseFx(s, tagIn(m[1], 'fx')) }))
-            .filter(c => c.label).slice(0, 3);
-        const debts = { open: [], close: [] };
-        for (const m of text.matchAll(/<debt\b([^>]*)>([\s\S]*?)<\/debt>/gi)) {
-            const a = m[1], body = m[2].trim(), act = (a.match(/act\s*=\s*"([^"]*)"/) || [])[1];
-            if (act === 'close') { const id = (a.match(/id\s*=\s*"([^"]*)"/) || [])[1]; if (id) debts.close.push({ id: id.trim(), how: body }); }
-            else if (body) debts.open.push({ text: body, who: ((a.match(/who\s*=\s*"([^"]*)"/) || [])[1] || '').split(/[、,，+＋]/).map(x => idByName(s, x)).filter(Boolean) });
-        }
-        return { script, choices, trend: tagIn(text, 'trend').trim().slice(0, 60), memo: tagIn(text, 'memo').trim(), debts };
-    }
-    // 寫好了：存起來等演完回來選（換頁、關掉遊戲再開都還在）
-    function setPend(ev, parsed) {
-        const r = R(), P = state();
-        if (!P || !ev || !parsed || !parsed.script || parsed.choices.length < 2) return null;
-        P.pend = { ev, script: parsed.script, choices: parsed.choices, trend: parsed.trend, memo: parsed.memo, debts: parsed.debts, chosen: -1, played: false, applied: null };
-        r.save();
-        return P.pend;
-    }
-    function pend() { const P = state(); return P && P.pend ? P.pend : null; }
-    function markPlayed() { const r = R(), p = pend(); if (!p) return false; p.played = true; r.save(); return true; }
-    function dropPend() { const r = R(), P = state(); if (P) { P.pend = null; r.save(); } }
-    // 套一個選擇：效果（夾過的數字）、帳的開結、熱搜進論壇、記事；演過記進歷史。回 { after, applied:[人看得懂的一行] }
-    function choose(i) {
-        const r = R(), s = r && r.get(), P = state(), p = P && P.pend;
-        if (!p || p.chosen >= 0) return null;
-        const c = p.choices[i];
-        if (!c) return null;
-        const applied = [];
-        c.fx.forEach(f => {
+    // 把一串效果（parseFx 讀出來的）套進存檔，回「動了什麼」的字。每週的戲演完也走這裡（os_raw_tale.js）
+    function applyFx(list) {
+        const r = R(), s = r && r.get(), P = state(), applied = [];
+        if (!s || !P) return applied;
+        (list || []).forEach(f => {
             const who = f.who.map(id => ms(s).find(m => m.id === id)).filter(Boolean), names = who.map(m => m.name).join('×'), sign = (f.v > 0 ? '+' : '') + f.v;
             if (f.k === 'trust' || f.k === 'mood' || f.k === 'form') { const m = who[0]; if (!m) return; m[f.k] = clamp((f.k === 'form' ? formOf(m) : (m[f.k] || 0)) + f.v, 0, 100); applied.push(`${names} ${FX_NAME[f.k]} ${sign}`); }
             else if (f.k === 'rel') { if (who.length === 2 && r.relApply) { r.relApply(who[0].id, who[1].id, { delta: f.v }); applied.push(`${names} ${FX_NAME.rel} ${sign}`); } }
@@ -402,22 +316,14 @@
             else if (f.k === 'money') { s.money += f.v; applied.push(`錢 ${f.v > 0 ? '+' : '−'}ℛ${Math.abs(f.v).toLocaleString()}`); }
             else if (f.k === 'open' && who[0]) { P.openNext[who[0].id] = true; applied.push(`${names} 的個人線下一章提前開`); }
         });
-        (p.debts.close || []).forEach(d => { if (debtClose(d.id, d.how)) applied.push('結掉一條帳'); });
-        (p.debts.open || []).slice(0, 1).forEach(d => { if (debtOpen(d.text, d.who.length ? d.who : (p.ev.cast || []))) applied.push('多掛一條帳：' + d.text); });
-        if (p.trend) s.forum.push('【星圈熱搜】' + p.trend);
-        if (p.memo && r.memoSet) r.memoSet('plot', p.memo);
-        p.chosen = i; p.applied = applied;
-        commit(p.ev);
-        r.save(); if (r.emit) r.emit();
-        return { after: c.after, applied };
+        return applied;
     }
 
     win.OS_RAW_PLOT = {
-        TAG_GAP, SHARE, DEBT_OPEN_MAX, DEBT_FADE, DEBT_BRIEF, TRUST_LV, TRUST_BAD, PAIR_GOOD, PAIR_BAD, SCANDAL_SEASON, SCANDAL_MAX,
+        TAG_GAP, SHARE, TRUST_LV, TRUST_BAD, PAIR_GOOD, PAIR_BAD, SCANDAL_SEASON, SCANDAL_MAX,
         MAIN, ACT_NAME, TRIGGERS, DAILY, PERSONAL, PAIR, SCANDALS,
-        state, candidates, pick, commit, brief,
-        FX, FX_NAME, parseFx, parseWeek, setPend, pend, markPlayed, dropPend, choose,
-        debtOpen, debtTouch, debtClose, debts, debtBrief,
+        state, candidates, pick, commit,
+        FX, FX_NAME, parseFx, applyFx,
         addScandal, scandalRisk, scandalPick,
     };
     window.OS_RAW_PLOT = win.OS_RAW_PLOT;

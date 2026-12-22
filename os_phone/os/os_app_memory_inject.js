@@ -889,7 +889,7 @@
             if (!win.TavernHelper || !win.TavernHelper.injectPrompts) return;
             var P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
             if (!P || !P.ruleText) return;
-            var text = await P.ruleText();
+            var text = await P.ruleText({ redo: /^(regenerate|swipe|continue)$/.test(String(type || '')) });
             if (!text) return;
             var result = win.TavernHelper.injectPrompts([{ id: LINE_PANEL_INJECT_ID, content: text, position: 'in_chat', depth: 2, role: 'system' }], { once: true });
             _lastLinePanelUninject = (result && result.uninject) || null;

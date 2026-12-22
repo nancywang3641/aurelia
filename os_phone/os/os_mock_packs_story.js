@@ -110,6 +110,10 @@
             '[Voice|leave|值班員]',
             '</voice>',
             '[Nar|' + nar[2] + ']'];
+        // 線的面板（os_line_panel.js 的 ruleText）：序章和正在演的那一週，寫到第二章就走到終點，測試員不接接口也能把一條線走下去
+        const wk = all.match(/現在要寫的是第 (\d+) 章/), wkEnd = all.match(/結尾單獨寫一行 \[Panel\|([^|\]]+)\|變化\]/);
+        if (wk && wkEnd) { if (+wk[1] >= 2) out.push('[Nar|（測試回覆）這一週就這樣過完了。]', '[Panel|' + wkEnd[1] + '|' + at(['rep 團 +2', 'fans 團 +40；rep 團 -1', 'money 團 +300'], v) + ']'); }
+        else if (/這條線還在序章，面板還沒對主角開放/.test(all) && chap >= 2) out.push('[Nar|（測試回覆）要做的事擺在桌上了。]', '[Panel|到面板做決定]');
         // 地圖情報：上下文裡有接取指令或「還沒結算」的提醒，這一章就把它收掉（人物情報寫 [Intel]、委託寫 [QrPay]），測試員不接接口也走得完
         const iq = all.match(/\[Intel\|(evt_[^|\]\s]+)\|([^|\]]+)\|打聽到的事\]/);
         if (iq) out.push('[Nar|（測試回覆）幾句話套下來，總算問到了。]', '[Intel|' + iq[1] + '|' + iq[2] + '|（測試回覆）' + iq[2] + '每週三晚上會去河堤，等一個欠他錢的人。]');

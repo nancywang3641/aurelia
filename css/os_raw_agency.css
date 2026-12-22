@@ -299,6 +299,9 @@
 .rawa-told p { margin: 0; font-size: 16px; line-height: 1.7; }
 .rawa-told .rawa-row { margin-top: 10px; }
 .rawa-told .rawa-btn { min-height: 46px; }
+/* 這一週的戲那幾張（開演、演出中、演完） */
+.rawa-pe.is-tale .rawa-btn { min-height: 46px; }
+.rawa-pe.is-tale .rawa-scene { line-height: 1.7; }
 .rawa-start-head { position: relative; z-index: 2; margin-top: 3%; width: min(560px, 82%); text-align: center; display: grid; justify-items: center; gap: 6px; }
 .rawa-start-logo { width: 100%; height: auto; filter: drop-shadow(0 4px 18px #000a); }
 .rawa-start-head h1 { margin: 0; display: flex; align-items: center; gap: 18px; font-family: var(--rawa-serif); font-size: clamp(22px, 4cqi, 40px); font-weight: 800; letter-spacing: .22em; color: var(--rawa-cream); text-shadow: 0 3px 14px #000c; white-space: nowrap; }
@@ -632,7 +635,7 @@
 .rawa-ink:hover:not(:disabled) { background: #3b3a6e14; }
 .rawa-ink.is-red { color: #a3263c; border-width: 2px; }
 .rawa-ink.is-gilt { color: #e0b25a; border-width: 2px; }   /* 週報下面「先看這週的戲」：蓋在暗底上要亮一點 */
-.rawa-sheet.is-report .rawa-ink.is-red { color: #f7b0bc; background: #a3263c40; }   /* 週報那張紙外面是暗的遮罩：紅墨水在紙上才看得清，紙外改亮一點的粉紅＋淡紅底 */
+.rawa-sheet.is-report .rawa-ink.is-red { color: #f7b0bc; background: #3e1424; }   /* 週報那張紙外面是暗的遮罩：紅墨水在紙上才看得清，紙外改亮一點的粉紅＋淡紅底 */
 .rawa-ink:disabled { opacity: .45; }
 
 /* ── 名片盒：深色木盒，名片直接躺在木頭上 */
@@ -812,7 +815,11 @@
 /* ── 週報：打字機打的一張紙 */
 .rawa-sheet.is-report { width: min(600px, 100%); background: transparent; box-shadow: none; }
 .rawa-sheet.is-report .rawa-sheet-head { display: none; }
-.rawa-sheet.is-report .rawa-sheet-body { padding: 4px; }
+/* 週報：只有那張紙自己捲，底下的鈕（開演這一週、進入週日）一直看得到 */
+.rawa-sheet.is-report .rawa-sheet-body { padding: 4px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.rawa-sheet.is-report .rawa-rp-sheet { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.rawa-sheet.is-report .rawa-inks { flex: none; padding-bottom: 2px; }
+.rawa-sheet.is-report .rawa-ink { min-height: 44px; background: #1c0e1a; }   /* 底要不透明：鈕固定在紙外面，後面主頁的字會透出來 */
 .rawa-rp { padding: 24px 28px 22px; background: #fbf8f0; color: #2a2730; box-shadow: 0 14px 30px #0009; font-family: var(--rawa-type); line-height: 32px; }
 .rawa-rp-head { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 2px solid #2a2730; font-size: 12px; letter-spacing: .1em; color: #6a6470; display: grid; line-height: 1.5; }
 .rawa-rp-head b { font-family: var(--rawa-serif); font-size: 22px; letter-spacing: .04em; color: #2a2730; }

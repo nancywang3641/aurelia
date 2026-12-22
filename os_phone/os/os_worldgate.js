@@ -4388,18 +4388,19 @@
     // 別的面板做完事，把結果直接送進劇情接著寫（線的面板 os_line_panel.js 的 tell）。送法跟 DIVE 同一條，多看兩件：
     //   ① 酒館沒接上模型就先回 'noapi'，不塞字；上一段還在寫回 'busy'
     //   ② 酒館要等每個注入器做完才清空輸入框，常常超過 _toChat 看的那 0.6 秒。「撰寫中」的幕布上來了＝已經開始生成，也算送出
-    async function sendToStory(text) {
+    async function sendToStory(text, opts) {
         if (_pwa()) return _toVn(text);
         const V = win.VN_Core || window.VN_Core;
         let ctx = null;
         try { ctx = win.SillyTavern && win.SillyTavern.getContext ? win.SillyTavern.getContext() : null; } catch (e) {}
         if (ctx && ctx.onlineStatus === 'no_connection') return 'noapi';
         if (V && V._writerCurtain) return 'busy';
+        const shown = async () => { if (opts && opts.show) await _openVn(); return 'sent'; };   // 底下不是劇情（從手環打開面板）：送完把劇情畫面打開
         const r = await _toChat(text);
-        if (r !== 'stuck') return r;
+        if (r !== 'stuck') return r === 'sent' ? shown() : r;
         const ta = win.document.querySelector('#send_textarea'), head = String(text).slice(0, 24);
         for (let i = 0; i < 12; i++) {
-            if ((V && V._writerCurtain) || !ta || ta.value.indexOf(head) < 0) return 'sent';
+            if ((V && V._writerCurtain) || !ta || ta.value.indexOf(head) < 0) return shown();
             await new Promise(ok => setTimeout(ok, 200));
         }
         return 'stuck';
