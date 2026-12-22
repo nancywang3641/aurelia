@@ -90,3 +90,11 @@ button.rtm-mem:hover { border-color: #b8901f; }
 .rtm-stay-foot { display: flex; justify-content: flex-end; }
 .rtm-stay-foot .rawa-btn { min-height: 44px; }
 @container (max-width: 760px) { .rtm-stay-head { grid-template-columns: auto minmax(0, 1fr); } .rtm-stay-head .rtm-face { display: none; } .rtm-stay { grid-template-columns: minmax(0, 1fr); gap: 7px; } .rtm-way { min-height: 0; padding: 9px 12px; gap: 3px; } .rtm-way b { font-size: 16px; } .rtm-way span { font-size: 13px; line-height: 1.5; } }
+/* 年紀接近的練習生、轉幕後 */
+.rtm-mem.is-age { grid-template-columns: minmax(0, 1fr) auto; }
+.rtm-open { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 44px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rtm-mem.is-age > em { pointer-events: none; }
+.rtm-mem.is-age > em i { margin: 0 0 0 6px; }
+.rtm-open:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.rtm-stay-foot { gap: 10px; }
+@container (max-width: 420px) { .rtm-who small { white-space: normal; line-height: 1.4; } .rtm-mem { gap: 8px; padding-right: 8px; } }

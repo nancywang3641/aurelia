@@ -509,6 +509,38 @@
         save(); emit();
         return true;
     }
+    // ── 年紀那條線：公司收新人的年紀大約到 AGE_LINE。只提醒，不擋人、不扣東西、不倒數；接近的練習生多一條路，轉幕後留在公司，之後也能回來練習。
+    //   轉幕後的人整份資料放 st.staff（多 job、jobW），不在團員名單裡，不排課、不領練習生的生活費。
+    const AGE_LINE = 24, AGE_NEAR = 22;
+    const STAFF = [
+        { k: 'choreo', name: '編舞', text: '帶大家排舞。每堂舞蹈課多 1。' },
+        { k: 'mentor', name: '帶新人', text: '陪練習生上課。練習生每堂課多 1。' },
+        { k: 'producer', name: '製作', text: '待在錄音室。每天錄 Demo 多 2。' },
+    ];
+    const staff = () => Array.isArray(st.staff) ? st.staff : [];
+    const staffOn = (k) => staff().some(x => x.job === k);
+    const ageNear = (m) => !!(m && m.bench && m.age >= AGE_NEAR);
+    const ageText = (m) => !ageNear(m) ? '' : m.age >= AGE_LINE ? `${m.age} 歲，過了公司收新人的年紀` : `${m.age} 歲，接近公司收新人的年紀`;
+    const staffGain = (m, stat) => (stat === 'dance' && staffOn('choreo') ? 1 : 0) + (m.bench && staffOn('mentor') ? 1 : 0);
+    function toStaff(id, k) {
+        const m = st.members.find(x => x.id === id), job = STAFF.find(x => x.k === k);
+        if (!job || !ageNear(m) || st.members.length < 2) return false;
+        st.members = st.members.filter(x => x.id !== id);
+        delete m.bench.leave; delete m.bench.promise;
+        st.staff = staff().concat([Object.assign(m, { job: k, jobW: st.week, doing: job.name, mood: clamp(m.mood + 10, 0, 100), sched: (m.sched || []).map(() => 'rest') })]);
+        save(); emit();
+        return true;
+    }
+    function fromStaff(id) {
+        const m = staff().find(x => x.id === id);
+        if (!m || st.members.length >= MAX_MEMBERS) return false;
+        st.staff = staff().filter(x => x.id !== id);
+        delete m.job; delete m.jobW;
+        m.doing = '回來練習'; m.bench = { w: st.week, n: 0, from: 'staff' };
+        st.members.push(m);
+        save(); emit();
+        return true;
+    }
     function benchTick(rep) {
         rep.signs = []; rep.left = [];
         const h = heShe();
@@ -1788,7 +1820,7 @@
                 }
                 if (b.stat) {
                     sigsOf(m).forEach(s => { if ((sigDef(s.k) || {}).stat === b.stat) s.last = st.week; });   // 有那項招牌技的人上那堂課＝維持
-                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * roleMul(m.role, b.stat) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
+                    const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * roleMul(m.role, b.stat) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + staffGain(m, b.stat) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
                     m[b.stat] = clamp(m[b.stat] + g, 0, Math.max(STAT_TOP, m[b.stat]));   // 上課最多練到 STAT_TOP，再上去要靠招牌技
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
                     out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
@@ -1810,7 +1842,7 @@
                 m.sta = clamp(m.sta + WORK_STA[sid], 0, 100); m.doing = '錄 Demo';
                 dq.doneDays++;
                 // 那天進棚的人唱跳魅越好這首越好；TRI 在錄音室指導每天多 +2，這週第一次錄時週報記她一句
-                dq.q = clamp(dq.q + (helperOn('vocal') ? 2 : 0) + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
+                dq.q = clamp(dq.q + (helperOn('vocal') ? 2 : 0) + (staffOn('producer') ? 2 : 0) + Math.round((m.vocal * 0.4 + m.dance * 0.3 + m.charm * 0.3) * (m.traitKey === 'perfectionist' ? 0.42 : 0.36)) + 2, 0, 100);
                 if (!rep.triSaid) { rep.triSaid = true; meet('tri', 2); rep.notes.push(`TRI 來錄音室盯了一天：「${pick(TRI.lines)}」`); }
                 if (dq.doneDays >= dq.needDays) {
                     dq.state = 'done'; dq.grade = demoGrade(dq.q);
@@ -2102,6 +2134,8 @@
                 + `（${(m.sched || []).map(nameOf).join('、')}）`);
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
+        const back = (s.staff || []).map(m => `${m.name}（${(STAFF.find(x => x.k === m.job) || STAFF[0]).name}）`);
+        if (back.length) out.push('從練習生轉到幕後、還在公司的人：' + back.join('、') + '。');
         const gone = (s.gone || []).filter(g => s.week - g.w <= 8);
         if (gone.length) out.push('等不到出道、自己離開公司的練習生：' + gone.map(g => `${g.name}（第 ${g.w} 週走的）`).join('、') + '。');
         const jobs = (s.activeJobs || []).map(j => j && j.title).filter(Boolean);
@@ -2662,7 +2696,7 @@
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,
-        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo,
+        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo, AGE_LINE, STAFF, staff, ageNear, ageText, toStaff, fromStaff,
         brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, weeklyPay, royalty,
