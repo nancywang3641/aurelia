@@ -889,7 +889,8 @@
             if (s2.slots[slot]) return [{ ok: false, why: SLOT_LABEL[slot] + '已經有人了' }, false];
             const now = Date.now();
             s2.applicants = s2.applicants.filter(x => x.id !== appId);
-            if (a.interviewedAt && now - a.interviewedAt > DAY_MS && Math.random() < goneP(a.stats)) {
+            const late = a.expireAt && a.expireAt <= now;   // 這頁一直開著、名單還沒重算：保留期限已經過了就是走了
+            if (late || (a.interviewedAt && now - a.interviewedAt > DAY_MS && Math.random() < goneP(a.stats))) {
                 _log(s2, b, 'declined', a, '打電話過去，他已經去別家上班了', slot);
                 return [{ ok: true, accepted: false, line: _pickOne(Math.random, DECLINE), name: a.name }, true];
             }
