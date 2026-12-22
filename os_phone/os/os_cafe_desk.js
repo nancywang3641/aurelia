@@ -249,18 +249,20 @@
         // 這段時間客人借走、還回的書（os_cafe_books.js 記在 lends，不在訪客紀錄裡）
         const lent = (await B.get('lends', [])).filter(l => l && l.act !== 'look' && (l.day > seen.day || (l.day === seen.day && l.t > min0)));
         const out = lent.filter(l => l.act === 'loan').length, home = lent.length - out;
-        if (!rows.length && !since.length && !lent.length) return done();
+        const G2 = _g('OS_CAFE_BAG'), slip = G2 ? G2.bar(G2.shape(await B.get('bag', null))) : '';   // 有人留了借書的紙條、或那本書有後續了
+        if (!rows.length && !since.length && !lent.length && !slip) return done();
         const sold = since.filter(l => l.price).length, miss = since.filter(l => l.want).length;
         const n = noteOf(f);
         const fresh = n.by && f.shifts.some(s => s && s.at > seen.ts && (s.report === n.text || s.diary === n.text));   // 離開後才寫的才算交班
         const html = (fresh ? '<div class="ocd-note"><b>' + esc(n.who) + '的交班紙條</b><p>' + esc(n.text) + '</p></div>' : '') +
             '<h3 class="ocd-since">' + (days === 1 ? '從昨天到現在' : '這 ' + days + ' 天') + (sold ? '，賣出 ' + sold + ' 份' : '，沒賣出東西') + '</h3>' +
             (miss ? '<small class="ocd-out">有 ' + miss + ' 位客人想點的沒料了</small>' : '') +
-            (lent.length ? '<button type="button" class="ocb-lent ocd-nav" data-ocd-back="log">' + fa('book-open') + '<span>' + [out ? '借出 ' + out + ' 本' : '', home ? '還回 ' + home + ' 本' : ''].filter(Boolean).join('、') + '</span>' + fa('chevron-right') + '</button>' : '') +
+            (lent.length ? '<button type="button" class="ocb-lent ocd-nav" data-ocd-back="log">' + fa('book-open') + '<span>' + [out ? '借出 ' + out + ' 本' : '', home ? '還回 ' + home + ' 本' : ''].filter(Boolean).join('、') + '</span>' + fa('chevron-right') + '</button>' : '') + slip +
             '<div class="ocd-rows">' + rowsHtml(rows) + '<div class="ocsh-line ocd-sum"><span>這段時間的結餘</span><b>' + sign(netOf(rows)) + '</b></div></div>' +
             '<small class="ocsh-fine">帳戶　' + fmt(seen.coins) + ' → ' + fmt(seen.coins + netOf(rows)) + ' 元</small>' +
             '<button type="button" class="ocsh-act" data-ocd-back="log">翻開訪客簿</button><button type="button" class="ocsh-act ocsh-act2" data-ocd-back="stay">留在這一頁</button>';
         dlg(body, '你回來啦！', html, (e, ov, close) => {
+            if (e.target.closest('[data-ocb="bag"]')) { close(); return B.openTab('books'); }
             const t = e.target.closest('[data-ocd-back]');
             if (!t) return;
             close();

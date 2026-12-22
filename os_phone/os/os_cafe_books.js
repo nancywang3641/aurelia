@@ -10,10 +10,11 @@
 //   recs  [{ id, title, author, by, key, g, note, cat, price, day, ts }]  還沒買的推薦，新的在前，最多 24 筆
 //   lends [{ id, day, t, act:'loan'|'return'|'look', who, key, g, bookId, title, line, sent? }]  新的在前，最多 80 筆；look＝走過去看珍藏本
 //   rares 珍藏本，格式和規則在 os_cafe_rare.js（不外借、不算進 120 本）
+//   bag   借書袋（常客留紙條想先借的那一本），格式、規則、畫面在 os_cafe_bag.js；書上的 hold、loan.bag 是那一件的 id
 //     🚨 不混進 visits：每週數字、店員的帳、經理都在讀 visits，借還不是來客也不是成交
 //   npc 那一格每個人多兩樣：told＝這位常客推薦過哪些書（同一本不推第二次）、book＝想推薦、這次還輪不到的那本
 // 規則是純函式（step／purchase），亂數從外面給；不叫模型、不開計時器。樣式在 css/os_cafe_books.css（ocb-）。
-// 要排在 os_cafe.js、os_cafe_shift.js（第二層小窗 dlg）、os_cafe_rare.js 後面。
+// 要排在 os_cafe.js、os_cafe_shift.js（第二層小窗 dlg）、os_cafe_rare.js、os_cafe_bag.js 後面。
 // ============================================================
 (function () {
     'use strict';
@@ -23,6 +24,7 @@
     const _C = () => _g('OS_CAFE');
     const _B = () => { const C = _C(); return C && C._b; };
     const _R = () => _g('OS_CAFE_RARE');
+    const _G = () => _g('OS_CAFE_BAG');
     const _REG = () => _g('OS_CAFE_REGULARS') || { TYPES: {}, PEOPLE: [] };
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -150,27 +152,34 @@
     const mkRec = (o) => ({ id: o.id, title: String(o.title).slice(0, 40), author: o.author || '', by: o.by || '', key: o.key || '', g: o.g || '', note: String(o.note || '').slice(0, 60), cat: catOf(o), price: priceOf(o.title), day: o.day, ts: o.ts || 0 });
 
     // 一批客人照時間跑一遍。
-    //   o = { books, recs, lends, rares, npcs, guests:[{day,t,key,name,g}], now:{day,t}, rand, mkId, ts }
+    //   o = { books, recs, lends, rares, bag, npcs, guests:[{day,t,key,name,g}], now:{day,t}, rand, mkId, ts }
     //   npcs 會直接改（told、book）；其他都回新的一份。沒有任何變動時 changed＝false
     function step(o) {
         const rand = o.rand || Math.random, npcs = o.npcs || {}, now = at(o.now.day, o.now.t);
         const books = shape(o.books), oldLends = Array.isArray(o.lends) ? o.lends : [], fresh = [];
         let recs = shapeRecs(o.recs), news = 0, looks = 0;
         const rares = (Array.isArray(o.rares) ? o.rares : []).filter(Boolean).map(r => Object.assign({}, r, { seen: (r.seen || []).slice() }));
+        const G = o.bag !== undefined ? _G() : null, bag = G ? G.shape(o.bag) : null;   // 沒帶 bag 進來＝這一輪不管借書袋
+        let bagged = false;
         const said = new Set(oldLends.slice(0, 24).map(x => x.line));   // 最近出現過的句子先不用
         const oneOf = (list) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
         const say = (pool) => { const left = pool.filter(x => !said.has(x)), s = oneOf(left.length ? left : pool); said.add(s); return s; };
         const write = (act, b, who, day, t, line, sent) => fresh.push(Object.assign({ id: o.mkId(), day, t, act, who: who.who, key: who.key, g: who.g || '', bookId: b.id, title: b.title, line }, sent ? { sent: true } : {}));
         const giveBack = (b, day, t, line, sent) => {
-            const L = b.loan;
+            const L = b.loan, told = L.bag && bag ? G.back(bag, L.bag, day, t) : '';   // 借書袋借走的：寫的是那張紙條的後續
+            if (told) { line = told; sent = false; bagged = true; } else if (!line) line = say(LINES.sent);
             b.last = { who: L.who, key: L.key, day, t, line };
             delete b.loan;
             write('return', b, L, day, t, line, sent);
         };
         // 到這一刻為止，借超過 keep 天的都送回來了（記在滿期隔天開店時，不是記在今天）
-        const sweep = (until) => books.filter(b => b.loan && at(b.loan.day + RULE.keep + 1, RULE.open) <= until)
-            .sort((a, b) => at(a.loan.day, a.loan.t) - at(b.loan.day, b.loan.t))
-            .forEach(b => giveBack(b, b.loan.day + RULE.keep + 1, RULE.open, say(LINES.sent), true));
+        const dueOf = (L) => L.day + (L.bag && bag ? G.RULE.keep : RULE.keep + 1);
+        const sweep = (until) => {
+            if (bag && G.tick(bag, books, until)) bagged = true;
+            books.filter(b => b.loan && at(dueOf(b.loan), RULE.open) <= until)
+                .sort((a, b) => (dueOf(a.loan) - dueOf(b.loan)) || (at(a.loan.day, a.loan.t) - at(b.loan.day, b.loan.t)))
+                .forEach(b => giveBack(b, dueOf(b.loan), RULE.open, b.loan.bag && bag ? '' : say(LINES.sent), true));
+        };
         const suggest = (r) => { recs.unshift(mkRec(Object.assign({ id: o.mkId(), ts: o.ts }, r))); news++; };
 
         const guests = (o.guests || []).filter(g => g && g.key).map((g, i) => [g, i]).sort((a, b) => (at(a[0].day, a[0].t) - at(b[0].day, b[0].t)) || (a[1] - b[1])).map(x => x[0]);
@@ -182,8 +191,12 @@
                 if (g.day > mine.loan.day && rand() < RULE.back) giveBack(mine, g.day, g.t, say(LINES.ret[g.g] || LINES.ret.other));
             } else if (books.length) {
                 // 排隊排到比較晚才放進來的客人，時間會早於架上已經發生的事：那時候還沒還、還沒買的書不能借走
-                const free = books.filter(b => !b.loan && !(b.last && at(b.last.day, b.last.t) > when) && !(b.day != null && at(b.day, b.t) > when));
-                if (free.length && rand() < RULE.lend) {
+                const free = books.filter(b => !b.loan && !b.hold && !(b.last && at(b.last.day, b.last.t) > when) && !(b.day != null && at(b.day, b.t) > when));
+                // 借書袋：三號桌那本被翻到就借走；沒有的話，隔夠久會有常客留一張紙條，留了的人先等店長回，不另外借
+                const got = bag && G.pickUp(bag, books, g, !!LIST[g.key]);
+                const waits = bag && (G.ask(bag, free, g, { regular: !!LIST[g.key], total: books.length, rand, mkId: o.mkId }) ? (bagged = true) : !!(bag.cur && !bag.cur.to && bag.cur.key === g.key));
+                if (got) { bagged = true; write('loan', got.book, got.book.loan, g.day, g.t, got.line); }
+                else if (!waits && free.length && rand() < RULE.lend) {
                     const unread = free.filter(b => b.key !== g.key && !(b.last && b.last.key === g.key));   // 自己推薦的、剛還的那本排後面
                     const b = oneOf(unread.length ? unread : free), line = say(LINES.loan[g.g] || LINES.loan.other);
                     b.loan = { who: g.name, key: g.key, g: g.g || '', day: g.day, t: g.t, line };
@@ -214,7 +227,7 @@
         sweep(now);
         recs = recs.slice(0, RULE.recs);
         const lends = fresh.reverse().concat(oldLends).map((x, i) => [x, i]).sort((a, b) => (at(b[0].day, b[0].t) - at(a[0].day, a[0].t)) || (a[1] - b[1])).map(x => x[0]).slice(0, RULE.lends);
-        return { books, recs, lends, rares, looks, changed: !!(fresh.length || news), loans: fresh.filter(x => x.act === 'loan').length, backs: fresh.filter(x => x.act === 'return').length, news };
+        return { books, recs, lends, rares, looks, bag, bagged, changed: !!(fresh.length || news || bagged), loans: fresh.filter(x => x.act === 'loan').length, backs: fresh.filter(x => x.act === 'return').length, news };
     }
 
     // 買一本：能不能買、買了各格變成什麼。o = { books, recs, coins, now:{day,t,ts} }
@@ -229,11 +242,11 @@
     }
 
     // ── 存檔那一側（os_cafe.js 的結算在鎖裡叫 settle；買書、薦書自己進鎖）──
-    const _clean = (r) => Object.assign({ books: r.books, recs: r.recs, lends: r.lends }, r.looks ? { rares: r.rares } : {});
+    const _clean = (r) => Object.assign({ books: r.books, recs: r.recs, lends: r.lends }, r.looks ? { rares: r.rares } : {}, r.bagged ? { bag: r.bag } : {});
     async function settle(o) {
         const B = _B();
-        const [books, recs, lends, rares] = [await B.getStrict('books', []), await B.getStrict('recs', []), await B.getStrict('lends', []), await B.getStrict('rares', [])];
-        const r = step(Object.assign({ books, recs, lends, rares, mkId: B.mkId, ts: Date.now() }, o));
+        const [books, recs, lends, rares, bag] = [await B.getStrict('books', []), await B.getStrict('recs', []), await B.getStrict('lends', []), await B.getStrict('rares', []), await B.getStrict('bag', null)];
+        const r = step(Object.assign({ books, recs, lends, rares, bag, mkId: B.mkId, ts: Date.now() }, o));
         if (r.changed) await B.setMany(_clean(r));
         return r;
     }
@@ -258,6 +271,19 @@
             await B.setMany({ fund: fd, rares: r.rares });
             return r;
         });
+    }
+    // 店長把那本書放進借書袋（to＝who／table／stay）：書、借閱紀錄、紙條是同一筆寫入
+    function bagChoose(to) {
+        const B = _B();
+        return B.locked(async () => {
+            const now = Date.now(), r = _G().choose({ bag: await B.getStrict('bag', null), books: shape(await B.getStrict('books', [])), now: { day: B.dayNum(now), t: B.minOf(now) }, mkId: B.mkId }, to);
+            if (r.ok) await B.setMany(Object.assign({ books: r.books, bag: r.bag }, r.lend ? { lends: [r.lend].concat(await B.getStrict('lends', [])).slice(0, RULE.lends) } : {}));
+            return r;
+        });
+    }
+    function bagSeen(id) {
+        const B = _B();
+        return B.locked(async () => { const bag = await B.getStrict('bag', null); if (!bag || !bag.cur || bag.cur.id !== id) return; const n = _G().put(bag); if (n) await B.set('bag', n); });
     }
     function offer(entry) {
         const B = _B();
@@ -445,11 +471,11 @@
     const hitOf = (b, q) => !q || [b.title, b.author, b.by, b.loan && b.loan.who, b.isRare && '珍藏本'].some(t => t && String(t).toLowerCase().includes(q));
     async function shelfFacts() {
         const B = _B();
-        const [books, recs, lends, fund, rares] = await Promise.all([B.get('books', []), B.get('recs', []), B.get('lends', []), _C().getFund().catch(() => null), B.get('rares', [])]);
+        const [books, recs, lends, fund, rares, bag] = await Promise.all([B.get('books', []), B.get('recs', []), B.get('lends', []), _C().getFund().catch(() => null), B.get('rares', []), B.get('bag', null)]);
         // 珍藏本排最前面：這週來的那本（還沒買），再來是已經入藏的，新的在前
         const R = _R(), today = B.dayNum(Date.now()), now = R && R.offer(rares, today);
         const top = R ? (now ? [Object.assign({}, now, { isRare: true, own: false })] : []).concat(R.shape(rares)) : [];
-        return { today, all: top.concat(shape(books), shapeRecs(recs).map(r => Object.assign(r, { isRec: true }))), own: (books || []).filter(b => b && b.title).length, lends: (lends || []).filter(Boolean), coins: fund ? fund.coins : null };
+        return { today, bag: _G() ? _G().shape(bag) : null, all: top.concat(shape(books), shapeRecs(recs).map(r => Object.assign(r, { isRec: true }))), own: (books || []).filter(b => b && b.title).length, lends: (lends || []).filter(Boolean), coins: fund ? fund.coins : null };
     }
     async function shelf(body) {
         const my = ++_seq, d = await shelfFacts();
@@ -459,6 +485,7 @@
         if (!root) {
             body.innerHTML = '<section class="ocd ocb-page ocb-shelfpage">' +
                 '<div class="ocd-line ocb-head"><h2>藏書櫃</h2><button type="button" class="ocd-jump ocd-nav" data-ocb="log">訪客簿 ›</button></div>' +
+                '<div class="ocb-bagslot"></div>' +
                 '<div class="ocb-tabs" role="tablist">' + MODES.map(m => '<button type="button" role="tab" class="ocd-nav" data-ocb-m="' + m[0] + '">' + m[1] + ' <i></i></button>').join('') +
                     '<button type="button" class="ocb-find ocd-nav" data-ocb="find" aria-label="找書"></button></div>' +
                 '<div class="ocb-finder" hidden><input class="ocb-q ocd-nav" type="search" maxlength="24" placeholder="書名、作者、推薦人、借書人" aria-label="找書"></div>' +
@@ -482,6 +509,7 @@
             if (b) return show(body, root, st, b.dataset.book, false);
             const k = e.target.closest('[data-ocb]')?.dataset.ocb;
             if (k === 'log') return B.openTab('log');
+            if (k === 'bag') return openBag(body, root, st);
             if (k === 'prev' || k === 'next') return flip(root, st, k === 'next' ? 1 : -1);
             if (k === 'recs') { st.mode = 'recs'; st.first = 0; return draw(root, st); }
             if (k === 'find') {
@@ -539,6 +567,8 @@
     function draw(root, st) {
         const d = root.__d, q = st.q.trim().toLowerCase(), hits = d.all.filter(b => hitOf(b, q));
         root.querySelector('.ocb-finder').hidden = !st.find;
+        const slot = root.querySelector('.ocb-bagslot'), strip = d.bag && !st.find ? _G().bar(d.bag) : '';   // 找書的時候先收起來，木架才放得下
+        if (slot.__h !== strip) { slot.__h = strip; slot.innerHTML = strip; }
         root.querySelector('.ocb-find').innerHTML = fa(st.find ? 'xmark' : 'magnifying-glass');
         root.querySelectorAll('[data-ocb-m]').forEach(b => { const on = b.dataset.ocbM === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.querySelector('i').textContent = hits.filter(x => inMode(x, b.dataset.ocbM) && !(x.isRare && !x.own)).length; });
         const list = hits.filter(b => inMode(b, st.mode)), M = measure(root), box = root.querySelector('.ocb-case');
@@ -571,6 +601,21 @@
         draw(root, st);
     }
 
+    // ── 第二層：借書袋（os_cafe_bag.js 畫，存檔在這裡）──
+    function openBag(body, root, st) {
+        const d = root.__d, c = d.bag && d.bag.cur, b = c && d.all.find(x => x.id === c.bookId);
+        if (!c) return;
+        _G().open(body, d.bag, {
+            dlg, cover, md, book: b || { title: c.title }, still: !!(_g('OS_PC_SYNC') || {}).view,
+            seen: () => bagSeen(c.id).then(async () => { const n = await shelfFacts(); if (root.isConnected) { root.__d = n; draw(root, st); } }).catch(e => console.warn('[CafeBooks] 借書袋沒記到看過', e)),
+            choose: async (to) => {
+                const r = await bagChoose(to).catch(e => { console.warn('[CafeBooks] 借書袋沒存到', e); return { ok: false, why: '沒放成，等一下再試' }; });
+                toast(r.ok ? (to === 'who' ? '《' + c.title + '》留給' + c.who + '了' : to === 'table' ? '《' + c.title + '》放在三號桌了' : '《' + c.title + '》留在店裡') : r.why, r.ok ? 'success' : 'warn');
+                if (body.isConnected) await shelf(body);
+            },
+        });
+    }
+
     // ── 第二層：抽一本出來 ──
     const pair = (k, v, cls) => '<div class="ocb-pair' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>';
     function show(body, root, st, id, fromLog) {
@@ -584,14 +629,15 @@
             ? '<div class="ocb-paper"><div class="ocb-ptop"><b>書店訂購單</b><span class="ocb-stamp">未入藏</span></div>' + pair('書價', fmt(b.price) + ' 元') +
                 (d.coins == null ? pair('帳戶', '讀不到') : pair('帳戶', fmt(d.coins) + ' 元') + (short > 0 ? pair('還差', fmt(short) + ' 元', 'is-short') : pair('購後餘額', fmt(d.coins - b.price) + ' 元'))) + '</div>' +
                 '<button type="button" class="ocsh-act ocb-buy"' + (full || short > 0 || d.coins == null ? ' disabled' : '') + '>' + (full ? '書櫃滿了（' + RULE.books + ' 本）' : short > 0 ? '還差 ' + fmt(short) + ' 元' : '買下這本') + '</button>'
-            : '<div class="ocb-paper"><div class="ocb-ptop"><b>借閱卡</b><span class="ocb-stamp">' + (L ? '外借中' : b.last ? '已歸還' : '新書') + '</span></div>' +
+            : '<div class="ocb-paper"><div class="ocb-ptop"><b>借閱卡</b><span class="ocb-stamp">' + (L ? '外借中' : b.hold ? '借書袋' : b.last ? '已歸還' : '新書') + '</span></div>' +
                 (L ? pair('借書人', esc(L.who)) + pair('借走', md(L.day)) + (L.line ? '<p>「' + esc(L.line) + '」</p>' : '')
-                    : b.last ? pair('上次借閱', esc(b.last.who)) + pair('還書', md(b.last.day)) + (b.last.line ? '<p>「' + esc(b.last.line) + '」</p>' : '') : '<p class="is-plain">還沒有人借過。</p>') + '</div>' +
+                    : b.last ? pair('上次借閱', esc(b.last.who)) + pair('還書', md(b.last.day)) + (b.last.line ? '<p>「' + esc(b.last.line) + '」</p>' : '') : '<p class="is-plain">還沒有人借過。</p>') + '</div>' + (_G() ? _G().keepHtml(d.bag, b.id) : '') +
                 (past.length > 1 ? '<div class="ocb-past"><b>借閱紀錄</b>' + past.map(x => '<div><span>' + md(x.day) + '</span><span>' + esc(x.who) + '</span><span>' + (x.act === 'loan' ? '借走' : x.sent ? '託人還回' : '還回') + '</span></div>').join('') + '</div>' : '');
         const html = '<div class="ocb-spread"><div class="ocb-hold">' + cover(b) + '</div><div class="ocb-intro"><small>' + CATS[b.cat] + (b.by ? '　·　' + esc(b.by) + '推薦' : '') + '</small><h3>' + esc(b.title) + '</h3>' +
             (b.author ? '<small>' + esc(b.author) + '　著</small>' : '') + (b.note ? '<p>「' + esc(b.note) + '」</p>' : '') + '</div></div>' + card +
             '<button type="button" class="ocsh-act ocsh-act2 ocd-nav" data-ocb="' + (fromLog ? 'tolog' : 'shut') + '">' + (fromLog ? '回訪客簿' : '回書櫃') + '</button>';
         dlg(body, b.isRec ? '客人薦書' : L ? '借出中的書' : '視差藏書 · ' + String(no).padStart(3, '0'), html, (e, ov, close) => {
+            if (_G() && _G().flip(e)) return;
             const t = e.target.closest('button');
             if (!t || t.disabled) return;
             if (t.dataset.ocb === 'shut') return close();
@@ -636,7 +682,7 @@
         if (el && el.animate && !win.matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: 'translateY(-18px) scale(1.09)' }, { transform: 'translateY(0)' }], { duration: 400, easing: 'ease-out' });
     }
 
-    const OS_CAFE_BOOKS = { log, shelf, settle, buy, buyRare, offer, _pure: { step, purchase, pagesOf, shape, shapeRecs, merge, wrap, catOf, priceOf, RULE, CATS, LIST, LINES } };
+    const OS_CAFE_BOOKS = { log, shelf, settle, buy, buyRare, offer, bagChoose, bagSeen, _pure: { step, purchase, pagesOf, shape, shapeRecs, merge, wrap, catOf, priceOf, RULE, CATS, LIST, LINES } };
     win.OS_CAFE_BOOKS = OS_CAFE_BOOKS;
     if (win !== window) { try { window.OS_CAFE_BOOKS = OS_CAFE_BOOKS; } catch (e) {} }
 })();

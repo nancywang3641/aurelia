@@ -140,3 +140,58 @@
 .lobby-left.void-dock-open.lstage-dlg-hidden .oc-win .oc-body:has(> .ocb-log) { padding-bottom: 0; }
 @media (max-width: 760px) { .ocb-list { padding-bottom: 58px; } }
 @media (prefers-reduced-motion: reduce) { .ocd .ocb-book { transition: none; } }
+
+/* ── 借書袋（os_cafe_bag.js）──
+ * 書櫃上面那一條：有人留紙條、或那本書有後續了才出現；「你回來啦！」裡也用同一條 */
+.ocb-bagslot { flex: none; }
+.ocd .ocb-bagbar, .ocsh-dlg .ocb-bagbar { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; min-height: 44px; margin: 6px 0 2px; padding: 5px 12px; border: 1px solid #c99a5f; border-radius: 9px; background: #fff3d6; color: #6d401e; font-size: 14px; line-height: 1.45; text-align: left; box-shadow: 0 2px 5px rgba(120, 76, 34, .16); }
+.ocb-bagbar:hover { background: #ffecc2; }
+.ocb-bagbar > i { flex: none; color: #a8562c; }
+.ocb-bagbar > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
+.ocb-bagbar > b { flex: none; color: #8d4a21; font-size: 13px; white-space: nowrap; }
+@media (max-height: 700px) { .ocb-shelfpage:has(.ocb-bagbar) > .ocb-head { display: none; } }   /* 矮螢幕先收標題那排，木架才放得下 */
+
+/* 書桌：左邊書、右邊紙條；底下兩個牛皮紙袋 */
+.ocb-desk { position: relative; display: flex; align-items: center; justify-content: center; gap: 6%; margin: 4px -16px 0; padding: 17px 14px; background: repeating-linear-gradient(0deg, #5525080b 0 1px, transparent 2px 5px), linear-gradient(155deg, #deb98c, #bd8658); box-shadow: inset 0 3px 9px #53250e55; }
+.ocb-lift { flex: none; width: 34%; max-width: 128px; aspect-ratio: 2 / 3; transform: rotate(-5deg); filter: drop-shadow(1px 8px 7px rgba(57, 25, 3, .42)); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .16s ease-out, opacity .16s; }
+.ocb-lift[aria-pressed="true"] { transform: translateY(-9px) rotate(2deg); }
+.ocb-lift:focus-visible { outline: 3px solid #ba5528; outline-offset: 4px; }
+.ocb-lift.is-away { opacity: .3; }
+.ocb-lift.ocb-drag { position: absolute; z-index: 9; max-width: none; pointer-events: none; transform: translate(-50%, -50%) rotate(4deg); opacity: .94; transition: none; }
+.ocb-memo { position: relative; flex: 1; min-width: 0; max-width: 190px; padding: 19px 13px 11px; background: #fffaea; box-shadow: 1px 4px 9px #622d0f44; transform: rotate(2.5deg); }
+.ocb-memo::before { content: ""; position: absolute; left: 27%; top: -10px; width: 46%; height: 21px; transform: rotate(-5deg); background: repeating-linear-gradient(45deg, #d79551aa 0 5px, #edc07a99 5px 9px); }
+.ocb-memo p { margin: 0; font: 400 16px/1.65 "LXGW WenKai TC", KaiTi, "DFKai-SB", "Noto Serif TC", serif; color: #4c3421; overflow-wrap: anywhere; }
+.ocb-memo small { display: block; margin-top: 5px; text-align: right; font-size: 13px; color: #7c5230; }
+.ocb-baghint { margin: 11px 0 9px; text-align: center; color: #6e492d; }
+.ocb-bags { display: flex; gap: 12px; margin-bottom: 11px; }
+.ocsh-dlg .ocb-bag { flex: 1 1 0; min-width: 0; display: flex; padding: 11px 0 0; border: 0; border-radius: 6px 6px 12px 12px; background: linear-gradient(#bf935b, #a3703e); box-shadow: inset 0 3px 4px #5c321985, 0 3px 5px #56311a24; transition: transform .16s, outline-color .16s; outline: 2px solid transparent; }
+.ocb-bag > span { flex: 1; min-width: 0; padding: 15px 6px 12px; border-radius: 0 0 10px 10px; background: #efd3a6; clip-path: polygon(0 0, 34% 0, 39% 8%, 61% 8%, 66% 0, 100% 0, 100% 100%, 0 100%); }
+.ocb-bag.is-table > span { background: #c9d8bf; }
+.ocb-bag b { display: block; font: 700 16px/1.45 "Noto Serif TC", PMingLiU, serif; color: #493622; overflow-wrap: anywhere; }
+.ocb-bag small { display: block; font-size: 13px; line-height: 1.45; color: #5c452e; }
+.ocsh-dlg .ocb-bag:hover, .ocsh-dlg .ocb-bag.hot, .ocsh-dlg .ocb-bag:focus-visible { transform: translateY(-4px); outline-color: #985526; }
+.ocsh-dlg .ocb-bag:disabled { transform: none; outline-color: transparent; }
+
+/* 還回來那一張：借閱卡、之後、翻得動的小牌 */
+.ocb-baghead { margin: 6px 0 8px; font: 700 clamp(18px, 5vw, 21px)/1.4 "Noto Serif TC", PMingLiU, serif; color: #4b301e; overflow-wrap: anywhere; }
+.ocb-baghead small { display: block; font: 400 13px/1.5 "Noto Sans TC", sans-serif; color: #7c5230; }
+.ocb-desk > .ocb-paper { flex: 1; min-width: 0; max-width: 340px; margin: 0; }
+.ocb-after { margin: 11px 0 10px; line-height: 1.65; color: #5a3d28; overflow-wrap: anywhere; }
+.ocb-token, .ocb-tucked { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.ocb-token { margin: 0 -16px 8px; padding: 8px 14px 13px; background: linear-gradient(100deg, #bd8652, #e0ae72 50%, #bc834c); box-shadow: inset 0 4px 6px #57250c33; }
+.ocb-token > small { color: #44240f; font-size: 13px; }
+.ocb-tucked { margin: 12px 0 10px; }
+.ocb-tucked > small { align-self: flex-start; color: #5d3c22; font-size: 14px; font-weight: 700; }
+.ocsh-dlg .ocb-sign { min-width: 170px; max-width: 100%; box-sizing: border-box; min-height: 60px; padding: 6px 14px 8px; border: 4px solid #764127; border-radius: 4px; background: #20504a; color: #fff1c6; box-shadow: 1px 3px 0 #542e13, 2px 6px 6px #562b1475, inset 0 0 0 1px #fccb7e; transform: rotate(-3deg); text-align: center; }
+.ocsh-dlg .ocb-sign.is-paper { border: 0; padding: 10px 18px 12px; background: #fff8dd; color: #624527; box-shadow: 1px 3px 7px #6b382670; }
+.ocb-sign small { display: block; font-size: 12px; line-height: 1.5; opacity: .92; }
+.ocb-sign b { display: block; font: 700 18px/1.5 "Noto Serif TC", PMingLiU, serif; overflow-wrap: anywhere; }
+@media (max-height: 700px) {   /* 矮螢幕：借閱卡、書桌壓緊一點，最下面那顆鈕不用捲就看得到 */
+    .ocb-desk { padding-top: 14px; padding-bottom: 12px; }
+    .ocb-desk > .ocb-paper { padding-bottom: 4px; }
+    .ocb-desk > .ocb-paper .ocb-ptop { height: 30px; }
+    .ocb-after { margin: 7px 0; line-height: 1.55; }
+    .ocb-baghead { margin: 2px 0 4px; }
+    .ocsh-dlg .ocb-sign { min-height: 52px; padding: 3px 14px 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .ocb-lift, .ocsh-dlg .ocb-bag { transition: none; } }
