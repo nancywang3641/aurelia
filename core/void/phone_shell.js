@@ -259,8 +259,9 @@
         frame.style.removeProperty('--aps-sb-app-bg'); frame.style.removeProperty('--aps-sb-app-img');
     }
     function _rgbOf(s) { const m = String(s || '').match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number); return (p.length >= 3) ? p : null; }
-    function _sampleTop(doc, x, y) {
-        let hit = doc.elementFromPoint(x, y);
+    function _sampleTop(doc, x, y, within) {
+        // within＝只看手機框裡面的：提示條剛好蓋在頂端時，直接量會量到提示條的白底，深色畫面的字色整個反過來
+        let hit = (within && (doc.elementsFromPoint(x, y) || []).find(function (n) { return within.contains(n); })) || doc.elementFromPoint(x, y);
         if (hit && hit.tagName === 'IFRAME') {
             let inner = null;
             try { inner = hit.contentDocument; } catch (e) {}
@@ -290,7 +291,7 @@
             try {
                 const sb = _el.querySelector('.aps-statusbar');
                 const r = sb.getBoundingClientRect();
-                const s = _sampleTop(document, Math.round(r.left + r.width / 2), Math.round(r.bottom + 2));
+                const s = _sampleTop(document, Math.round(r.left + r.width / 2), Math.round(r.bottom + 2), frame);
                 if (s.wait) { s.wait.addEventListener('load', function () { win.setTimeout(_syncStatusBar, 60); }, { once: true }); return; }
                 let tone = s.color;
                 let paintImg = 'none', paintBg = s.color ? 'rgb(' + s.color.slice(0, 3).join(',') + ')' : '';

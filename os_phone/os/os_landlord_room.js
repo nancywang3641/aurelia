@@ -1444,7 +1444,15 @@
     // 舞台掛好了：房間那張 canvas 鋪上世界層、主角交給房間畫、開始每格畫
     function _presetMount(pv) {
         const stage = _STAGE(), S = stage && stage._S, world = S && S.world;
-        if (!world || pv.cv) return;
+        if (!world || pv.leaving) return;
+        // 人還在房間裡、舞台整個拆掉重掛（改大廳設定、舞台重開）：畫布跟著舊舞台不見了，要接到新的這一個，
+        //   不然迴圈停在舊畫布，小人站在門口、方向鍵和出門都沒反應。房間裡的人和進門那段照原本的狀態接著走
+        const again = !!pv.cv;
+        if (again) {
+            if (pv.cv.isConnected) return;
+            _presetStop(pv);
+            pv.cv = pv.g = pv.near = pv.notice = pv.onTap = pv.tapRoot = null; pv.warn = false;
+        }
         const cv = d.createElement('canvas');
         cv.className = 'llr-mine'; cv.width = pv.scn.width; cv.height = pv.scn.height;
         Object.assign(cv.style, { position: 'absolute', left: pv.ox + 'px', top: pv.oy + 'px', width: (pv.vb[2] * pv.s) + 'px', height: (pv.vb[3] * pv.s) + 'px', zIndex: '1', touchAction: 'none' });
@@ -1464,7 +1472,7 @@
         }
         pv.cv = cv; pv.g = cv.getContext('2d'); pv.alive = true; pv.hid = [];
         _presetHide(pv, S);
-        if (pv.c) {
+        if (pv.c && !again) {
             const H=pv.H, p=H.state.people[0], mat=H.state.items.find(i=>i.type==='dormExit');
             if (mat) {
                 // 舊布置只記地墊，沒有房間目的地。玩家的地墊固定通往戶外。
