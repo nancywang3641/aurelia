@@ -23,6 +23,12 @@
     let _doneThisGen = false;   // 一輪生成只觸發一次（拿到完整 ChapterCard 就鎖）
     let _pollTimer = null;      // 生成期間輪詢聊天文本（TauriTavern 不發串流事件也抓得到）
     let _voiceSeen = new Set(); // 🎙 本輪已排隊的台詞行（GENERATION_STARTED 清空）
+    // 送出之後、玩家那則還沒進聊天室之前，最後一則 AI 訊息是「上一章」：各注入器都掛在 GENERATION_STARTED 上，
+    // 這段會拖到好幾秒，輪詢早就開跑了。不擋的話上一章會被當成這一章：台詞整章重做一遍（重開酒館後快取是空的，
+    // 二十幾句要好幾分鐘），這一章的第一句排在它後面；頭像那邊也會因為「這輪掃過了」而整輪不再掃。
+    let _oldTexts = new Set();  // 這輪開始前就在聊天室裡的 AI 訊息（最後幾則）
+    let _oldLen = 0;            // 這輪開始時聊天室有幾則（只有一般送出才記；重骰、續寫的則數不會變多）
+    let _voiceFresh = false;    // 這輪已經排過第一批台詞
 
     function _scan(text) {
         if (_doneThisGen || !text) return;
@@ -99,6 +105,8 @@
                 }
             }
             if (batch.length) {
+                // 這輪的第一批：上一章還沒做的台詞不做了，不然新的第一句要排在它們後面
+                if (!_voiceFresh) { _voiceFresh = true; if (TTS.dropQueued) TTS.dropQueued(); }
                 TTS.prewarm(batch);
                 console.log('[VN_AvatarEarlybird] 🎙 語音便車：' + batch.length + ' 條台詞排入預熱佇列');
             }
@@ -114,8 +122,21 @@
             if (!ctx || !ctx.chat || !ctx.chat.length) return '';
             const m = ctx.chat[ctx.chat.length - 1];
             if (!m || m.is_user) return '';
+            if (_oldLen && ctx.chat.length <= _oldLen) return '';   // 還沒有新的一則＝看到的是上一章
             return m.mes || m.message || '';
         } catch (e) { return ''; }
+    }
+    // 這輪開始：記下現在聊天室裡有哪些舊的 AI 訊息
+    function _noteOld(type) {
+        _oldTexts.clear(); _oldLen = 0;
+        try {
+            const ctx = (win.SillyTavern && win.SillyTavern.getContext) ? win.SillyTavern.getContext() : null;
+            const chat = (ctx && ctx.chat) || [];
+            chat.slice(-6).forEach(m => { const t = m && !m.is_user && (m.mes || m.message); if (t) _oldTexts.add(t); });
+            if (!type || type === 'normal') _oldLen = chat.length;
+        } catch (e) {}
+        const d = _readDomText();
+        if (d) _oldTexts.add(d);
     }
     // 來源②：DOM（某些平台串流途中只畫進畫面、還沒寫進資料模型）
     function _readDomText() {
@@ -141,7 +162,7 @@
             // 🎙 頭像掃完（_doneThisGen）不再停輪詢：語音便車要一路跟著正文長大，直到 GENERATION_ENDED
             if ((Date.now() - t0) > 300000) { _stopPoll(); return; }
             const t = _readStreamingText();
-            if (!t) return;
+            if (!t || _oldTexts.has(t)) return;   // 空的，或還是上一章
             if (!_doneThisGen) _scan(t);
             _voiceScan(t, false);
             try { const J = (win.parent || win).OS_JEV_SFX; if (J) J.feed(t, false); } catch (e) {}   // 🎵 音效／音樂交給 Jev：寫好的格先問
@@ -158,6 +179,10 @@
             if (win.__AURELIA_SUMMARIZING) return;   // 🚫 大總結的 generateRaw 也發此事件 → 別啟動頭像早鳥生圖
             _doneThisGen = false;
             _voiceSeen.clear();   // 🎙 新一輪（含 swipe/重生）→ 台詞去重集歸零
+            _voiceFresh = false;
+            _noteOld(type);
+            // 續寫是接在同一則後面長：原本那幾句當作排過了，只做新長出來的
+            if (type === 'continue') _oldTexts.forEach(t => t.split('\n').forEach(l => { l = l.trim(); if (l.startsWith('[Char|')) _voiceSeen.add(l); }));
             _startPoll();
         });
         if (ev.GENERATION_ENDED) win.eventOn(ev.GENERATION_ENDED, function () { _stopPoll(); });

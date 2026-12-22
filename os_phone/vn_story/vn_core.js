@@ -3093,7 +3093,7 @@
                 }
             }
             if (lines.length) {
-                VN_TTS.prewarm(lines);
+                VN_TTS.prewarm(lines, { front: true });   // 正要播的這一章先做
                 console.log(`[VN] VN_TTS 預生成：${lines.length} 條語音排入佇列`);
             }
         },

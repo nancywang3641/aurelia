@@ -83,6 +83,8 @@ const VN_TTS = {
     _pending:        new Set(), // cacheKeys 正在生成中
     _prewarmQueue:   [],
     _prewarmRunning: false,
+    _prewarmNow:     null,      // 已經送去排隊的那句預熱 { key, fn }
+    _saySeq:         0,         // 念到第幾句（等預熱的舊句子靠它知道自己過時了）
     _currentAudio:   null,
     _currentMsUrl:   null,
     _loadedGpt:      null,     // 目前 GPU 上的模型路徑
@@ -554,7 +556,7 @@ const VN_TTS = {
     },
 
     // ── OGG 串流播放（MediaSource）──────────────────────────────────────
-    _playStreamingOgg(url, cacheKey) {
+    _playStreamingOgg(url, cacheKey, model) {
         this.stop();
         const ms    = new MediaSource();
         const msUrl = URL.createObjectURL(ms);
@@ -585,6 +587,7 @@ const VN_TTS = {
                     const _light = _W.AURELIA_GPU_LIGHT;
                     try {
                         _light && _light.voiceStart();
+                        if (model) await this._ensureModel(model);   // 換聲音要排在同一格裡（見 _speakWithModel）
                         const resp = await fetch(url);
                         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                         const reader   = resp.body.getReader();
@@ -620,7 +623,7 @@ const VN_TTS = {
     },
 
     // ── WAV 完整下載後播放（fallback）──────────────────────────────────
-    async _playWavFetch(url, cacheKey) {
+    async _playWavFetch(url, cacheKey, model) {
         const _W = (window.parent || window);
         const _tag = '即時語音(WAV)/' + String(cacheKey || '').split('\x00')[0];
         if (this._trace()) console.log('[VN_TTS🔬] 現生（快取沒有）→ ' + _tag);
@@ -632,6 +635,7 @@ const VN_TTS = {
                 const _light = _W.AURELIA_GPU_LIGHT;
                 try {
                     _light && _light.voiceStart();
+                    if (model) await this._ensureModel(model);
                     const resp    = await fetch(url);
                     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                     const blob    = await resp.blob();
@@ -837,8 +841,21 @@ const VN_TTS = {
     async _speakWithModel(model, text, emotion) {
         const k = this._cacheKey(model.id, text);
         const _tr = this._trace();
+        this._saySeq++;   // 輪到新的一句：還在等的上一句不用再播
         if (this._cache[k])    { if (_tr) console.log('[VN_TTS🔬] ✅ 快取命中（早鳥有效）[' + model.id + ']「' + String(text).slice(0, 14) + '…」'); this._playBlobUrl(this._cache[k]); return; }
-        if (this._pending.has(k)) { if (_tr) console.log('[VN_TTS🔬] ⏳ 這句正在生（預熱還沒生完）→ 等它 [' + model.id + ']「' + String(text).slice(0, 14) + '…」'); this._waitAndPlay(k); return; }
+        if (this._pending.has(k)) {
+            // 還在預熱的隊伍裡沒輪到：抽出來現在就做，不等前面那些
+            const qi = this._prewarmQueue.findIndex(t => t.key === k);
+            if (qi < 0) {
+                if (_tr) console.log('[VN_TTS🔬] ⏳ 這句正在生（預熱還沒生完）→ 等它 [' + model.id + ']「' + String(text).slice(0, 14) + '…」');
+                // 已經送去排隊、但可能還卡在圖片後面：升到最前面
+                const _now = this._prewarmNow, _GQ = (window.parent || window).AURELIA_GPU_QUEUE;
+                if (_now && _now.key === k && _GQ && _GQ.raise) _GQ.raise(_now.fn, 0);
+                this._waitAndPlay(k);
+                return;
+            }
+            this._prewarmQueue.splice(qi, 1);
+        }
         if (_tr) console.log('[VN_TTS🔬] ❌ 快取沒有，要現生 [' + model.id + ']「' + String(text).slice(0, 14) + '…」');
 
         this._pending.add(k);
@@ -864,46 +881,52 @@ const VN_TTS = {
             return;
         }
 
-        try {
-            const _tSwap = Date.now();
-            const _need = (this._loadedGpt !== model.gptPath && !!model.gptPath) || (this._loadedSovits !== model.sovitsPath && !!model.sovitsPath);
-            await this._ensureModel(model);
-            if (_tr && _need) console.log('[VN_TTS🔬] ⚠️ 播放前換模型（在佇列外執行）→ ' + model.id + '　耗時 ' + ((Date.now() - _tSwap) / 1000).toFixed(1) + 's');
-        } catch (e) {
-            console.error('[VN_TTS] 模型切換失敗', e);
-            this._pending.delete(k);
-            return;
-        }
-
+        // 換聲音跟念這句要在同一格排隊裡做：在外面先換，正在做的那句預熱會拿到別人的聲音，還照樣存進快取
         const streaming = this._canStreamOgg();
         const url = this._buildUrl(model, text, emotion, streaming);
-        if (streaming) this._playStreamingOgg(url, k);
-        else           this._playWavFetch(url, k);
+        if (streaming) this._playStreamingOgg(url, k, model);
+        else           this._playWavFetch(url, k, model);
     },
 
     _waitAndPlay(k) {
         let t = 0;
+        const my = this._saySeq;
         const iv = setInterval(() => {
+            if (my !== this._saySeq) { clearInterval(iv); return; }   // 已經點到下一句了
             if (this._cache[k]) { clearInterval(iv); this._playBlobUrl(this._cache[k]); }
             else if (++t > 360)   clearInterval(iv);
         }, 500);
     },
 
     // ── 預生成佇列（串行，非串流，只建快取）────────────────────────────
-    prewarm(lines) {
+    //   opts.front：正要播的這一章，排到別章前面（已經排著的也一起往前拉，順序照 lines）
+    prewarm(lines, opts) {
         if (this._mockOn()) return;   // 假回覆測試開著：不打本機語音服務
         if (!this.config.enabled) return;
+        const mine = [];
         for (const { charName, text, emotion, typeHint } of lines) {
             const model = this._resolveModel(charName, typeHint);
             if (!model) continue;
             const cleaned = this._cleanForModel(model, text);
             if (!cleaned) continue;
             const k = this._cacheKey(model.id, cleaned);
+            mine.push(k);
             if (this._cache[k] || this._pending.has(k)) continue;
             this._pending.add(k);
             this._prewarmQueue.push({ model, text: cleaned, emotion: emotion || '', key: k });
         }
+        if (opts && opts.front) {
+            const at = new Map(mine.map((k, i) => [k, i]));
+            const own = this._prewarmQueue.filter(t => at.has(t.key)).sort((a, b) => at.get(a.key) - at.get(b.key));
+            this._prewarmQueue = own.concat(this._prewarmQueue.filter(t => !at.has(t.key)));
+        }
         if (!this._prewarmRunning) this._runPrewarm();
+    },
+
+    // 還沒輪到的預熱全部不做（新的一章開始了）；正在做的那句讓它做完
+    dropQueued() {
+        this._prewarmQueue.forEach(t => this._pending.delete(t.key));
+        this._prewarmQueue = [];
     },
 
     async _runPrewarm() {
@@ -924,7 +947,9 @@ const VN_TTS = {
                     ? (fn) => _Wp.AURELIA_GPU_QUEUE.run(fn, 2, 120000, '預熱語音(IndexTTS)/' + model.id)   // 預熱：最低優先，120 秒逾時防堵隊
                     : (fn) => fn();
                 try {
-                    const blob = await _runQp(() => this._fetchIndexBlob(model, text, emotion));
+                    const _fn = () => this._fetchIndexBlob(model, text, emotion);
+                    this._prewarmNow = { key, fn: _fn };
+                    const blob = await _runQp(_fn);
                     if (blob) { this._cache[key] = URL.createObjectURL(blob); _n++; }
                 } catch (e) {
                     console.warn('[VN_TTS] prewarm 失敗（IndexTTS）', key, e);
@@ -942,7 +967,7 @@ const VN_TTS = {
             if (_needSwap) _swaps++;
             const _tItem = Date.now();
             try {
-                await _runQ(async () => {
+                const _fn = async () => {
                     const _tSwap = Date.now();
                     await this._ensureModel(model);
                     if (_tr && _needSwap) console.log('[VN_TTS🔬] 　換模型 → ' + model.id + '　耗時 ' + ((Date.now() - _tSwap) / 1000).toFixed(1) + 's');
@@ -951,7 +976,9 @@ const VN_TTS = {
                     if (!resp.ok) return;
                     const blob = await resp.blob();
                     this._cache[key] = URL.createObjectURL(blob);
-                });
+                };
+                this._prewarmNow = { key, fn: _fn };
+                await _runQ(_fn);
                 _n++;
                 if (_tr) console.log('[VN_TTS🔬] 　預熱好一條 [' + model.id + '] ' + ((Date.now() - _tItem) / 1000).toFixed(1) + 's（含排隊）　「' + String(text).slice(0, 14) + '…」　剩 ' + this._prewarmQueue.length + ' 條');
             } catch (e) {
@@ -961,6 +988,7 @@ const VN_TTS = {
             }
         }
         this._prewarmRunning = false;
+        this._prewarmNow = null;
         if (_tr) console.log('[VN_TTS🔬] 預熱佇列跑完：' + _n + ' 條／總計 ' + ((Date.now() - _t0) / 1000).toFixed(1) + 's／換模型 ' + _swaps + ' 次');
     },
 

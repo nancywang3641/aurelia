@@ -55,6 +55,14 @@
                     self._pump();
                 });
             },
+            // 還沒輪到的那件（用 run 時給的同一個 fn 認）往前提；已經在跑或找不到回 false
+            raise: function(fn, prio) {
+                const it = this._q.find(function(x) { return x.fn === fn; });
+                if (!it || it.prio <= prio) return false;
+                it.prio = prio;
+                this._q.sort(function(a, b) { return (a.prio - b.prio) || (a.seq - b.seq); });
+                return true;
+            },
             _pump: function() {
                 const self = this;
                 if (self._running) return;
