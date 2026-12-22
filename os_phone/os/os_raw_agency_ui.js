@@ -1847,7 +1847,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
     }
 
     function renderAll() {
-        if (!root || !R().get()) return;
+        if (!root || !R().get() || ui.picking) return;   // 選團的結果正在送進劇情：停在選團頁，不翻到封面
         const st = R().get();
         if (st.phase !== 'play') { const hm = root.querySelector('[data-r="home"]'); if (hm) hm.hidden = true; renderStart(); return; }   // 重來回選團：封面（z 比選團頁高）要藏起來，不然蓋住選團那兩顆
         { const RR = win.OS_RAW_ROOMS || window.OS_RAW_ROOMS, gd = ui.running && ui.day >= 0 ? ui.day : 6; if (RR && RR.setDay) RR.setDay(st.week + ':' + gd, gd); }   // 房間的星期幾跟頂列同一天（跑一週時那天、沒在跑＝週日）
@@ -1862,14 +1862,38 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
 
     // 這次是劇情帶過來的（底下就是停在章末的那一章）：關掉會回到劇情
     const fromStory = () => { const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL; return !!(P && P.underStory && P.underStory()); };
-    // 劇情帶過來選團、選好了：講一句結果，給回劇情的路
-    function toldStory() {
+    // 選好男團或女團。劇情帶過來選的：結果直接當成下一句送進劇情、接著寫下一章，不回章末畫面；送出了才收面板。
+    //   其他（自己從大廳打開的、送不出去）照舊進封面
+    async function pickTeam(k) {
+        const r = R(), P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
+        if (ui.picking) return;
+        const enterHome = () => { ui.home = true; ui.sel = null; };
+        if (!fromStory() || !P.tell) { pageGo(() => { enterHome(); r.startGame(k); setupLooks(); }); return; }
+        ui.picking = k;
+        const s = root.querySelector('.rawa-start');
+        if (s) {
+            s.dataset.lit = s.dataset.picked = k;
+            s.querySelectorAll('button').forEach(b => { b.disabled = true; });
+            const t = s.querySelector('.rawa-start-head p'); if (t) t.textContent = '劇情接著寫下去';
+        }
+        r.startGame(k);
+        await r.flush();   // 面板一收，每輪帶給正文的現況就改讀存檔
+        const st = r.get(), me = (st.members.find(m => m.lead) || st.members[0] || {}).name, o = r.rivalLead(), team = k === 'girl' ? '女團' : '男團';
+        P.did('raw', `已決定：${team}`);
+        const res = await P.tell(`[System:玩家選了${team}]\n${me}留在素顏企劃這一組，當主唱起步。${o ? `${o.name}從這天起調去公司另一組新人企劃，在那邊當主唱，沒有離開公司。` : ''}\n下一章接著上一章停住的地方寫，從主角說出這個決定開始。`);
+        ui.picking = '';
+        if (!root) return;
+        if (res === 'sent') { close(); return; }
+        pageGo(() => { enterHome(); renderAll(); setupLooks(); });
+        setTimeout(() => toldStory(res), 900);
+    }
+    // 送不出去的時候：講一句結果，給回劇情的路
+    const TOLD_WHY = { noapi: '劇情還沒接上模型，這個決定先記著。', busy: '劇情那邊還在寫，這個決定先記著。', stuck: '這個決定沒有送出去，內容留在輸入框，回去按發送就會接著寫。' };
+    function toldStory(why) {
         const r = R(), st = r.get();
         if (!root || !st || !st.team || !fromStory()) return;
         const me = (st.members.find(m => m.lead) || st.members[0] || {}).name, o = r.rivalLead();
-        const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
-        if (P.did) P.did('raw', `已決定：${st.team === 'girl' ? '女團' : '男團'}`);
-        sheet(st.team === 'girl' ? '選了女團' : '選了男團', `<div class="rawa-told"><p>${esc(me)}留在這一組，當主唱起步。</p>${o ? `<p>${esc(o.name)}調去公司另一組，在那邊當主唱。</p>` : ''}
+        sheet(st.team === 'girl' ? '選了女團' : '選了男團', `<div class="rawa-told"><p>${esc(me)}留在這一組，當主唱起步。</p>${o ? `<p>${esc(o.name)}調去公司另一組，在那邊當主唱。</p>` : ''}${TOLD_WHY[why] ? `<p>${TOLD_WHY[why]}</p>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="close-game">${fa('fa-book-open')}回到劇情</button><button type="button" class="rawa-btn" data-act="sheet-close">先看排練室</button></div></div>`);
     }
 
@@ -1891,8 +1915,9 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
             const side = b.dataset.team;
             b.addEventListener('pointerenter', () => s.dataset.lit = side);
             b.addEventListener('focus', () => s.dataset.lit = side);
-            b.addEventListener('pointerleave', () => { delete s.dataset.lit; });
-            b.addEventListener('blur', () => { delete s.dataset.lit; });
+            const dim = () => { if (!s.dataset.picked) delete s.dataset.lit; };   // 選定之後那半邊一直亮著
+            b.addEventListener('pointerleave', dim);
+            b.addEventListener('blur', dim);
         });
     }
 
@@ -3500,7 +3525,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const t = e.target;
         const r = R();
         const team = t.closest('[data-team]');
-        if (team) { const k = team.dataset.team; pageGo(() => { ui.home = true; r.startGame(k); ui.sel = null; writePeople(r.get().members.filter(m => !m.lead), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); if (fromStory()) setTimeout(toldStory, 900); }); return; }   // 開局主唱是固定的人，資料不叫模型寫
+        if (team) { pickTeam(team.dataset.team); return; }   // 開局主唱是固定的人，資料不叫模型寫
         const hm = t.closest('[data-home]');
         if (hm) { homeGo(hm.dataset.home); return; }
         const pk = t.closest('[data-proj-kind]');
@@ -3760,6 +3785,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         root = null;
         ui.home = true;   // 下次打開（包括演完劇情回來）先到封面
         ui.running = false;
+        ui.picking = '';
     }
     function close() {
         const r = root;

@@ -306,9 +306,12 @@
 .rawa-start-head p { margin: 4px 0 0; font-size: 13px; color: var(--rawa-sub); text-shadow: 0 2px 8px #000; }
 .rawa-start-picks { position: absolute; z-index: 2; left: 0; right: 0; bottom: 9%; display: flex; justify-content: space-between; padding: 0 10%; pointer-events: none; }
 :where(.rawa) .rawa-start-pick { border: 0; background: none; padding: 0; }
-.rawa .rawa-start-pick { pointer-events: auto; min-width: min(300px, 34cqi); min-height: 72px; padding: 12px 30px; transform: skewX(-18deg); background: linear-gradient(135deg, #6b2840f2 0%, #3d1424f2 100%); border: 2px solid #f0cc8bcc; color: var(--rawa-cream); box-shadow: 0 14px 32px #000a, inset 0 1px 0 #fff2dc55; transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .22s ease, border-color .2s ease; }
+.rawa .rawa-start-pick { pointer-events: auto; min-width: min(300px, 34cqi); min-height: 72px; padding: 12px 30px; transform: skewX(-18deg); background: linear-gradient(135deg, #6b2840f2 0%, #3d1424f2 100%); border: 2px solid #f0cc8bcc; color: var(--rawa-cream); box-shadow: 0 14px 32px #000a, inset 0 1px 0 #fff2dc55; transition: transform .24s cubic-bezier(.34, 1.56, .64, 1), box-shadow .22s ease, border-color .2s ease, opacity .25s ease; }
 .rawa-start-pick:hover, .rawa-start-pick:focus-visible { transform: skewX(-18deg) translateY(-4px) scale(1.04); border-color: #ffe3ab; box-shadow: 0 0 26px #f0cc8b66, 0 18px 36px #000c; }
 .rawa-start-pick:active { transform: skewX(-18deg) scale(.98); }
+/* 選定了、正在送進劇情：選的那顆亮著，另一顆和「回到劇情」淡掉 */
+.rawa-start[data-picked="boy"] .rawa-start-pick.is-boy, .rawa-start[data-picked="girl"] .rawa-start-pick.is-girl { opacity: 1; border-color: #ffe3ab; box-shadow: 0 0 26px #f0cc8b66, 0 18px 36px #000c; }
+.rawa-start[data-picked="boy"] .rawa-start-pick.is-girl, .rawa-start[data-picked="girl"] .rawa-start-pick.is-boy, .rawa-start[data-picked] > .rawa-homebtn { opacity: 0; pointer-events: none; }
 .rawa-start-in { transform: skewX(18deg); display: inline-flex; align-items: center; justify-content: center; gap: 28px; width: 100%; }
 .rawa-start-in b { font-family: var(--rawa-serif); font-size: clamp(26px, 4cqi, 40px); font-weight: 900; letter-spacing: .2em; }
 .rawa-start-in .fa-solid { font-size: 22px; color: var(--rawa-gold); }

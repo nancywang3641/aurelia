@@ -8,7 +8,9 @@
 //   ② seen(line)   播放器播到 [Panel|…]（vn_core 的 next() 和略過那段都叫；重看舊章不叫）：記著，飄一張小卡，不打斷劇情
 //   ③ auto(above)  章末畫面一出來就叫（vn_core 的 next()）：這一章有寫 → 直接打開面板，一章只自動開一次。
 //                  從章節重看「最新一章」（opts.again）只有序章那件事還沒做才再自動開；平常每週那種只出牌子
-//   ④ did(line, note)  面板裡把劇情要的那件事做完了就叫：牌子換成結果。面板自己問要不要回劇情（underStory() 為真才問）
+//   ④ did(line, note)  面板裡把劇情要的那件事做完了就叫：牌子換成結果
+//      tell(text)      做完的結果當成下一句直接送進劇情、AI 接著寫下一章，不回章末畫面。回 'sent'＝送出了，面板自己收掉；
+//                      其他＝沒送（'notasked' 這一章沒要求做這件事／'noapi'／'busy'／'stuck' 字留在酒館輸入框／'nofield'），面板講結果、給回劇情的路
 //   ⑤ pending()／open(above)  章末簡報卡那張牌子（vn_end_brief.js 的 _renderTiles）：關掉面板之後想再進去的入口
 //
 // 新的線要接＝ROWS 加一列（或別的檔叫 register）：
@@ -127,6 +129,14 @@
         try { win.dispatchEvent(new CustomEvent('aurelia:line-panel', { detail: { line } })); } catch (e) {}
     }
 
+    // 結果直接送進劇情。只認「這一章寫了 [Panel|…]、底下就是那張章末畫面」：自己從手機打開面板做的事不替她送（送一句＝叫一次模型）
+    async function tell(text) {
+        if (!_pend || _pend.sid !== _sid() || !underStory()) return 'notasked';
+        const G = win.OS_WORLDGATE || window.OS_WORLDGATE;
+        if (!G || !G.sendToStory) return 'nofield';
+        try { return await G.sendToStory(text); } catch (e) { console.warn('[LinePanel] 結果沒送進劇情', e); return 'nofield'; }
+    }
+
     // ⑤ 章末簡報卡問。回 null＝這一章沒寫（或這條線沒有面板）
     async function pending() {
         const p = _pend;
@@ -147,7 +157,7 @@
         return true;
     }
 
-    const API = { register, current, ruleText, seen, reset, auto, underStory, did, pending, open, _rows: ROWS };
+    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, pending, open, _rows: ROWS };
     win.OS_LINE_PANEL = API;
     if (win !== window) window.OS_LINE_PANEL = API;
 })();

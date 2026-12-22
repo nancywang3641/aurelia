@@ -4385,6 +4385,25 @@
             return 'sent';
         } catch (e) { console.error('[Worldgate③] 注入聊天失敗', e); return 'nofield'; }
     }
+    // 別的面板做完事，把結果直接送進劇情接著寫（線的面板 os_line_panel.js 的 tell）。送法跟 DIVE 同一條，多看兩件：
+    //   ① 酒館沒接上模型就先回 'noapi'，不塞字；上一段還在寫回 'busy'
+    //   ② 酒館要等每個注入器做完才清空輸入框，常常超過 _toChat 看的那 0.6 秒。「撰寫中」的幕布上來了＝已經開始生成，也算送出
+    async function sendToStory(text) {
+        if (_pwa()) return _toVn(text);
+        const V = win.VN_Core || window.VN_Core;
+        let ctx = null;
+        try { ctx = win.SillyTavern && win.SillyTavern.getContext ? win.SillyTavern.getContext() : null; } catch (e) {}
+        if (ctx && ctx.onlineStatus === 'no_connection') return 'noapi';
+        if (V && V._writerCurtain) return 'busy';
+        const r = await _toChat(text);
+        if (r !== 'stuck') return r;
+        const ta = win.document.querySelector('#send_textarea'), head = String(text).slice(0, 24);
+        for (let i = 0; i < 12; i++) {
+            if ((V && V._writerCurtain) || !ta || ta.value.indexOf(head) < 0) return 'sent';
+            await new Promise(ok => setTimeout(ok, 200));
+        }
+        return 'stuck';
+    }
     // 🌐 網頁版沒有酒館輸入框：打開劇情畫面，把開場指令當成這段故事的下一句送出去（跟選項框打字送出同一條，VN_Core.sendPlayerLine）。
     //   回 'sent'／'noapi'（還沒設定 AI）／'busy'（劇情那邊正在寫上一段）／'nofield'（劇情畫面打不開）。
     //   不是 'sent' 一律由 _dive 撤回：網頁版沒有「字留在輸入框、設定好再按送出」這條退路，留著只會變成人在世界裡、卻沒有開場。
@@ -7711,7 +7730,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, linePrologue, syncLine, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, linePrologue, sendToStory, syncLine, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
