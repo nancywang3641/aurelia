@@ -1189,7 +1189,7 @@
                 }
             }
             const ob = el.querySelector('[data-home="out"]'); if (ob) ob.classList.toggle('is-hot', !st.sundayOutDone && !ui.running);   // 這週還沒出門
-            { const sn = el.querySelector('[data-home="sched"] .rawa-home-note'), T = Tale(), w = T && T.waiting(); if (sn) sn.textContent = w ? `第 ${T.get().week} 週${w === 'ready' ? '還沒演' : '演出中'}` : '排這週的課'; }   // 上一週還沒演完
+            { const sn = el.querySelector('[data-home="sched"] .rawa-home-note'), T = Tale(), w = T && T.waiting(); if (sn) sn.textContent = w ? `${T.spanOf(T.get())}${w === 'ready' ? '還沒演' : '演出中'}` : '排這週的課'; }   // 跑完沒開演的先累積著，照樣可以排下一週
             const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
             const out0 = st.members.find(r.wantsOut);
@@ -1613,7 +1613,7 @@ ${assign}</div>`;
 <div class="rawa-pl" data-pltab="${tabNow}">
   <div class="rawa-pl-top">
     <div class="rawa-tm-head"><h2 class="rawa-tm-title">${PX ? PX.title('這週的安排', 'This Week') : '這週的安排'}</h2></div>
-    ${hint}
+    ${taleBar() || hint}
     ${r.redOpen && r.redOpen() ? `<p class="rawa-pl-red">${fa('fa-flag')}<span>紅標《${esc(r.redOpen().job.title)}》勾了就接；不接按拒絕（團員信任 +4），${r.redOpen().leftW} 週沒回當作沒接</span><button type="button" class="rawa-pl-no" data-act="red-no">拒絕</button></p>` : ''}
     ${r.promoOn && r.promoOn() ? `<p class="rawa-pl-red is-promo">${fa('fa-tv')}<span>打歌期：每週${r.DAYS[r.PROMO_DAY]}全團錄音樂節目，已經排好${st.promo.final ? '，這週是決戰' : ''}</span></p>` : ''}
     <div class="rawa-pl-tabs" role="tablist">${[['work', '工作', fa('fa-briefcase'), miss.length ? `<em class="is-bad">${miss.length}</em>` : ''], ['mem', '團員', fa('fa-users'), `<em>提醒 ${nHint}/${st.members.length}</em>`]].map(([k, n, ic, b]) => `<button type="button" role="tab" class="${tabNow === k ? 'is-on' : ''}" data-pltab-go="${k}" aria-selected="${tabNow === k}">${ic}${n}${b}</button>`).join('')}</div>
@@ -2163,7 +2163,7 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
     async function runWeek() {
         const r = R();
         if (ui.running) return;
-        if (Tale() && Tale().waiting()) { taleSheet(); return; }   // 上一週還沒演完：先演，或在那張選不演
+        if (Tale() && Tale().waiting() === 'playing') { taleSheet(); return; }   // 劇情正在演：演完或收掉才能排下一週。還沒開演的不擋，跟下一週一起累積
         const q = r.requestRoll();
         if (q) {
             const yes = await requestSheet(q);
@@ -2278,7 +2278,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     function reportSheet(rep, again) {
         if (again) { openLaptop('report'); return; }
         sheet(`第 ${rep.week} 週週報`, `<div class="rawa-rp-sheet">${reportPaper(rep)}</div>
-<div class="rawa-inks is-center">${Tale() && Tale().waiting() ? `<button type="button" class="rawa-ink is-gilt" data-act="tale-go">${fa('fa-masks-theater')}開演這一週</button>` : ''}${rep.signs && rep.signs.length ? `<button type="button" class="rawa-ink is-gilt" data-act="stay">${fa('fa-person-walking-arrow-right')}${esc(rep.signs[0].name)}想走</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
+<div class="rawa-inks is-center">${Tale() && Tale().waiting() ? `<button type="button" class="rawa-ink is-gilt" data-act="tale-go">${fa('fa-masks-theater')}開演${Tale().pastOf(Tale().get()).length ? Tale().spanOf(Tale().get()) : '這一週'}</button>` : ''}${rep.signs && rep.signs.length ? `<button type="button" class="rawa-ink is-gilt" data-act="stay">${fa('fa-person-walking-arrow-right')}${esc(rep.signs[0].name)}想走</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
         if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
     }
 
@@ -2766,26 +2766,28 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
     function toTale(title, brief, sunday, say) {
         const T = Tale();
         if (!T) return;
-        const at = T.want(title, brief, sunday);
-        if (say) toast(at === 'now' ? '記下了，接下來的章節會演到' : '記下了，開演這一週時會演到', 'good');
+        const at = T.want(title, brief, sunday, say);
+        if (say) toast(at === 'now' ? '記下了，接下來的章節會演到' : '記下了，開演時會演到', 'good');
     }
-    const taleBtn = () => { const T = Tale(), w = T && T.waiting(), t = w && T.get(); return !w ? `${fa('fa-play')}開始這週` : w === 'ready' ? `${fa('fa-masks-theater')}開演第 ${t.week} 週` : `${fa('fa-masks-theater')}第 ${t.week} 週演出中`; };
+    const taleBtn = () => { const T = Tale(), w = T && T.waiting(), t = w && T.get(); return w === 'playing' ? `${fa('fa-masks-theater')}${T.spanOf(t)}演出中` : `${fa('fa-play')}開始這週`; };
+    // 課表最上面那條：還有幾週沒演、從這裡開演
+    const taleBar = () => { const T = Tale(); return T && T.waiting() === 'ready' ? `<p class="rawa-pl-red is-tale">${fa('fa-masks-theater')}<span>${T.spanOf(T.get())}還沒演</span><button type="button" class="rawa-pl-no" data-act="tale-ask">開演</button></p>` : ''; };
     const TALE_WHY = { noapi: '劇情還沒接上模型，這一週先留著，接好再開演。', busy: '劇情那邊還在寫上一章，寫完再開演。', stuck: '開演那一句沒有送出去，內容留在輸入框，回去按發送就會開始。' };
     async function taleSheet(why) {
         const T = Tale(), t = T && T.get(), r = R();
         if (!t || !T.waiting()) return;
         const week = t.week, acting = t.state === 'playing', n = acting ? await T.chapters() : 0;
         if (!root || !T.get() || T.get().week !== week) return;
-        const want = (t.want || []).map(x => x.t);
+        const span = T.spanOf(t), fc = T.pastOf(t).length ? T.focusOf(t) : null, many = !!fc, want = many ? [] : (t.want || []).map(x => x.t), title = many ? fc.t : t.plot && t.plot.title;
         const say = why ? (TALE_WHY[why] || '劇情畫面打不開，這一週先留著。')
-            : acting ? `一週最多演 ${T.MAX} 章。演完這一週，這裡會自己打開，接著排第 ${week + 1} 週。`
-            : t.plot ? t.plot.premise : '照這一週的課表和發生的事演。';
+            : acting ? `最多演 ${T.maxOf(t)} 章。演完${many ? '這幾週' : '這一週'}，這裡會自己打開，接著排第 ${week + 1} 週。`
+            : many ? `每一週做了什麼會帶過，挑一件特別的好好演：第 ${fc.w} 週，${fc.b}` : t.plot ? t.plot.premise : '照這一週的課表和發生的事演。';
         const b = (act, icon, text, cls) => `<button type="button" class="rawa-btn ${cls || ''}" data-act="${act}">${fa(icon)}${text}</button>`;
-        sheet(acting ? (n ? `第 ${week} 週・演到第 ${n} 章` : `第 ${week} 週・演出中`) : `第 ${week} 週的戲`, `<div class="rawa-pe is-plot is-tale">
-<div class="rawa-scene">${!why && !acting && t.plot ? `<small>${esc(t.plot.title)}</small>` : ''}${esc(say)}</div>
+        sheet(acting ? (n ? `${span}・演到第 ${n} 章` : `${span}・演出中`) : `${span}的戲`, `<div class="rawa-pe is-plot is-tale">
+<div class="rawa-scene">${!why && !acting && title ? `<small>${esc(title)}</small>` : ''}${esc(say)}</div>
 ${!acting && want.length ? `<p class="rawa-pe-note">也會演到：${want.map(esc).join('、')}</p>` : ''}
-<div class="rawa-row">${acting ? b('tale-end', 'fa-flag-checkered', '這週演到這裡') + (n ? '' : b('tale-go', 'fa-rotate-right', '再送一次開演')) + b('tale-back', 'fa-book-open', '回到劇情', 'is-gold')
-        : b('tale-end', 'fa-forward-step', '這週不演') + (r.get().sundayOutDone ? '' : b('out', 'fa-sun', '週日先出門')) + b('tale-go', 'fa-masks-theater', '開演這一週', 'is-gold')}</div>
+<div class="rawa-row">${acting ? b('tale-end', 'fa-flag-checkered', many ? '演到這裡' : '這週演到這裡') + (n ? '' : b('tale-go', 'fa-rotate-right', '再送一次開演')) + b('tale-back', 'fa-book-open', '回到劇情', 'is-gold')
+        : b('tale-end', 'fa-forward-step', many ? '這幾週都不演' : '這週不演') + (r.get().sundayOutDone ? '' : b('out', 'fa-sun', '週日先出門')) + b('tale-go', 'fa-masks-theater', many ? '開演這幾週' : '開演這一週', 'is-gold')}</div>
 </div>`, { cls: 'is-pe' });
     }
     // 開演：送進劇情，送出了就收面板
@@ -2804,7 +2806,8 @@ ${!acting && want.length ? `<p class="rawa-pe-note">也會演到：${want.map(es
     async function taleEnd(btn) {
         const T = Tale();
         if (!T || !T.get()) return;
-        if (T.waiting() === 'playing' && btn && !btn.dataset.sure) { btn.dataset.sure = '1'; btn.innerHTML = `${fa('fa-flag-checkered')}確定收在這裡`; return; }
+        const on = T.waiting() === 'playing';
+        if ((on || T.pastOf(T.get()).length) && btn && !btn.dataset.sure) { btn.dataset.sure = '1'; btn.innerHTML = on ? `${fa('fa-flag-checkered')}確定收在這裡` : `${fa('fa-forward-step')}確定都不演`; return; }
         await T.drop();
         if (!root) return;
         closeSheet(); renderAll();
@@ -2819,8 +2822,8 @@ ${!acting && want.length ? `<p class="rawa-pe-note">也會演到：${want.map(es
     function taleDone() {
         const T = Tale(), t = T && T.get();
         if (!t || t.state !== 'done' || t.told) return;
-        sheet(`第 ${t.week} 週演完了`, `<div class="rawa-pe is-plot is-tale">
-<div class="rawa-scene">${(t.applied || []).length ? '劇情裡的決定，改變了這些：' : '這一週的劇情沒有再動到數字。'}</div>
+        sheet(`${T.spanOf(t)}演完了`, `<div class="rawa-pe is-plot is-tale">
+<div class="rawa-scene">${(t.applied || []).length ? '劇情裡的決定，改變了這些：' : '劇情沒有再動到數字。'}</div>
 ${(t.applied || []).length ? `<div class="rawa-plot-fx">${t.applied.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="tale-next">${fa('fa-table-cells')}排第 ${t.week + 1} 週</button></div></div>`, { noClose: true, cls: 'is-pe' });   // 按了才記成看過：面板打開時會重畫好幾次
     }
@@ -3418,6 +3421,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         if (!act || act.disabled) return;
         switch (act.dataset.act) {
             case 'sheet-close': closeSheet(); break;
+            case 'tale-ask': taleSheet(); break;
             case 'tale-go': taleGo(act); break;
             case 'tale-end': taleEnd(act); break;
             case 'tale-back': taleBack(); break;
@@ -3434,7 +3438,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             }
             case 'close-game': close(); break;
             case 'go': runWeek(); break;
-            case 'plan-go': { if (Tale() && Tale().waiting()) { taleSheet(); break; } const res = planApply(); if (res.short.length) { ui.manual = true; renderAll(); toast(`《${res.short[0].title}》排不下，在手排課表自己放`); break; } runWeek(); break; }
+            case 'plan-go': { if (Tale() && Tale().waiting() === 'playing') { taleSheet(); break; } const res = planApply(); if (res.short.length) { ui.manual = true; renderAll(); toast(`《${res.short[0].title}》排不下，在手排課表自己放`); break; } runWeek(); break; }
             case 'plan-manual': planApply(); ui.manual = true; renderAll(); break;
             case 'plan-back': ui.manual = false; renderAll(); break;
             case 'red-no': { const msg = r.refuseRed(); if (msg) toast(msg, 'good'); ui.picks = (ui.picks || []).filter(id => r.get().boardJobs.some(j => j.uid === id)); renderBoard(); break; }

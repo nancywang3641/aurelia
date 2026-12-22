@@ -22,10 +22,13 @@
 //   started（可省）async () => 這條線的經營開始了沒。有給、而且還沒開始時算「序章」：
 //          每輪改帶世界書裡標題「[線序章] 線名」那一則（OS_WORLDGATE.linePrologue），並告訴正文走到序章寫的終點才寫 [Panel|…]。
 //          序章的內容（有什麼、沒有什麼、終點）寫在世界書，不寫在程式；世界書沒有那一則就照一般規則。
+//   how（可省）() => 給正文 AI 看的玩法說明：這是什麼遊戲、面板裡有什麼、為什麼一直有數據送回來、面板和劇情怎麼輪流。每輪都帶（開演那則會被總結收掉，不能只寫在那裡）
+//   pace（可省）async () => 沒有在演的時候，劇情時間現在停在哪、哪些還不能寫（還沒跑完的、跑完還沒開演的）；'' ＝沒有可講的
 //   play（可省）async () => 面板裡跑完一段（素顏企劃＝一週）、正在劇情裡演的那一段；沒有在演回 null：
 //          { id 這一段叫什麼, mark 開演那句指令裡的記號（數章數用）, script 劇本, max 最多幾章, goal 終點, next 終點那行 [Panel|…] 要寫的下一件事是哪一類,
 //            back 變化的寫法, endAt 演完的那一章是第幾章（還在演＝0）}
-//          每輪改帶這份劇本和「這一章是第幾章」，走到終點才寫 [Panel|下一件事|變化]。面板自己不另外叫模型寫戲，全部由正文一章一章接著前面寫。
+//          late 開演之後才加的場面（沒有就 ''）｜
+//          每輪改帶「這一章是第幾章」；劇本全文在開演那則訊息裡，那則還在上下文時不重複帶，被大總結收掉或找不到了才由這裡補上。走到終點才寫 [Panel|下一件事|變化]。面板自己不另外叫模型寫戲，全部由正文一章一章接著前面寫。
 //   done（可省）async (變化那串字, 第幾章) => 演完了：面板打開之前叫一次，由面板那邊把變化套進數值
 //   handoff(o)   🔴 面板的結果送進劇情，那一則一律用這支組（tell、run 送的都是），不自己拼字串。八格少一格就丟錯：
 //          mark 記號｜did 玩家在面板裡做完了什麼｜from 上一章停在哪（asked() 拿；從手環打開沒有就給 ''）｜start 這一章從哪一刻寫起、怎麼走進新的一段｜
@@ -42,6 +45,8 @@
           what: '排練室裡的經營：選團別、排這週的課、簽人、接通告、看週報',
           brief: () => (win.OS_RAW && win.OS_RAW.lineBrief) ? win.OS_RAW.lineBrief() : '',
           started: () => (win.OS_RAW && win.OS_RAW.lineStarted) ? win.OS_RAW.lineStarted() : true,
+          how: () => (win.OS_RAW_TALE && win.OS_RAW_TALE.lineHow) || '',
+          pace: () => (win.OS_RAW_TALE && win.OS_RAW_TALE.linePace) ? win.OS_RAW_TALE.linePace() : '',
           play: () => (win.OS_RAW_TALE && win.OS_RAW_TALE.linePlay) ? win.OS_RAW_TALE.linePlay() : null,
           done: (fx, ch) => (win.OS_RAW_TALE && win.OS_RAW_TALE.lineDone) ? win.OS_RAW_TALE.lineDone(fx, ch) : null },
     ];
@@ -107,6 +112,24 @@
             return count((V && V.fetchFullChat) ? await V.fetchFullChat() : null);
         } catch (e) { console.warn('[LinePanel] 數章數失敗', e); return -1; }
     }
+    // 開演那則這一輪會不會送給正文：會的話劇本不用再帶一份。拿不準一律當不會（重複一份好過沒有劇本）
+    let _fresh = null;   // 剛送出去的那則：組提示詞的時候它還沒進聊天紀錄
+    async function orderVisible(mark) {
+        if (!mark) return false;
+        const fresh = !!(_fresh && Date.now() - _fresh.at < 120000 && _fresh.text.indexOf(mark) >= 0);
+        try {
+            if (win.OS_API && win.OS_API.isStandalone && win.OS_API.isStandalone()) {
+                const sid = _sid(), hit = (await win.OS_DB.getAllVnChapters()).filter(c => c && c.storyId === sid && c.content && String(c.request || '').indexOf(mark) >= 0).pop();
+                if (!hit) return fresh;
+                const sums = win.OS_DB.getGrandSummaries ? await win.OS_DB.getGrandSummaries(sid) : [];
+                const top = (sums || []).reduce((a, b) => (a && a.count >= b.count ? a : b), null);
+                return !(top && (top.coveredChapterIds || []).indexOf(hit.id) >= 0);
+            }
+            const ctx = win.SillyTavern && win.SillyTavern.getContext ? win.SillyTavern.getContext() : null;
+            const m = ((ctx && ctx.chat) || []).filter(x => x && x.is_user && String(x.mes || x.message || '').indexOf(mark) >= 0).pop();
+            return m ? !m.is_system : fresh;   // is_system＝大總結之後隱藏起來的
+        } catch (e) { return false; }
+    }
     // 正在演的那一段：{ …row.play() 的內容, n 正要寫的是第幾章 }；沒有在演回 null
     async function playing(row, redo) {
         if (typeof row.play !== 'function') return null;
@@ -127,21 +150,27 @@
         try { now = String((await row.brief()) || '').trim(); } catch (e) { console.warn('[LinePanel] 讀面板現況失敗', e); }
         const pro = await _prologue(row), play = pro ? null : await playing(row, !!(opts && opts.redo));
         const L = ['這條線有一塊由玩家（螢幕前的人）自己操作的面板：' + row.what + '。這些事怎麼排、結果是什麼，由玩家在面板裡決定，正文不替玩家做這些決定，也不自己編名單和數字。'];
+        const how = !pro && typeof row.how === 'function' ? String(row.how() || '') : '';
+        if (how) L.push(how);
         if (pro) {
             L.push('這條線還在序章，面板還沒對主角開放。序章裡有什麼、沒有什麼、要走到哪，照下面這份。走到它寫的終點那一刻，正文才單獨寫一行 [Panel|主角要去做的事]，這一章收在那裡；玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
                 '還沒走到終點的章節不要寫 [Panel|…]。',
                 '序章：\n' + pro);
         } else if (play) {
             const left = play.max - play.n;
-            L.push(`玩家已經在面板裡把${play.id}排好、跑完了，課表、數字、成敗和玩家當時做的決定都定了，寫在下面的劇本裡。正文現在接著上一章，把${play.id}演出來。`,
+            L.push(`玩家已經在面板裡把${play.id}排好、跑完了，課表、數字、成敗和玩家當時做的決定都定了，寫在劇本裡。正文現在接著上一章，把${play.id}演出來。`,
                 `${play.id}最多演 ${play.max} 章，現在要寫的是第 ${Math.min(play.n, play.max)} 章。${left > 0 ? '這次回覆只寫這一章，演到一個段落就停，剩下的日子留給後面的章節，不要一次把整段演完。' : ''}篇幅照劇本分配：這一段的主線和發生的事是重點，沒有事的日子可以一句帶過。`,
                 '劇本裡有的照著演，不改結果；劇本裡沒有的成敗、收入、名單和下一段的事，正文不自己加。數字是給正文拿捏輕重用的，不必念出來。',
-                `終點：${play.goal}。走到終點的那一章，結尾單獨寫一行 [Panel|${play.next}|變化]，這一章收在那裡。還沒走到終點的章節不要寫 [Panel|…]。`,
+                `終點：${play.goal}。時間最多走到這裡，再後面的還沒在面板裡排，不要寫。走到終點的那一章，結尾單獨寫一行 [Panel|${play.next}|變化]，這一章收在那裡。還沒走到終點的章節不要寫 [Panel|…]。`,
                 left <= 0 ? '這是最後一章，要在這一章走到終點，並寫那一行 [Panel|…]。' : left <= 2 ? `後面只剩 ${left} 章，開始往終點收。` : '',
                 play.back ? '變化：' + play.back : '',
-                `${play.id}的劇本：\n` + play.script);
+                await orderVisible(play.mark) ? `${play.id}的劇本全文在寫著「${play.mark}」的那則訊息裡，照那一份演。` : `${play.id}的劇本：\n` + play.script,
+                play.late || '');
         } else {
-            L.push('主角動身去做這些事的那一刻，正文單獨寫一行 [Panel|主角要去做的事]，這一章寫到一個段落就收。玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。',
+            let pace = '';
+            try { pace = typeof row.pace === 'function' ? String((await row.pace()) || '') : ''; } catch (e) { console.warn('[LinePanel] 讀進度失敗', e); }
+            if (pace) L.push(pace);
+            L.push('主角動身去做這些事的那一刻，正文單獨寫一行 [Panel|主角要去做的事]，這一章寫到一個段落就收。' + (typeof row.play === 'function' ? '玩家做完之後，結果會整份送過來，下一章照它接著寫。' : '玩家做完之後，結果會出現在下面的面板現況裡，下一章照現況接著寫。'),
                 '還沒要做這些事的章節不要寫 [Panel|…]。');
         }
         L.push('寫了 [Panel|…] 的那一章播完，面板會自己打開，由玩家在面板裡決定；這一章結尾的選項不要再問同一件事。');
@@ -220,6 +249,7 @@
         const G = win.OS_WORLDGATE || window.OS_WORLDGATE;
         if (!await current()) return 'notasked';
         if (!G || !G.sendToStory) return 'nofield';
+        _fresh = { text: String(text || ''), at: Date.now() };
         try { return await G.sendToStory(text, { show: !underStory() }); } catch (e) { console.warn('[LinePanel] 開演沒送進劇情', e); return 'nofield'; }
     }
 
@@ -262,7 +292,7 @@
         return true;
     }
 
-    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, run, handoff, asked, pending, open, chaptersSince, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
+    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, run, handoff, asked, pending, open, chaptersSince, orderVisible, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
     win.OS_LINE_PANEL = API;
     if (win !== window) window.OS_LINE_PANEL = API;
 })();

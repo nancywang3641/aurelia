@@ -846,6 +846,8 @@
 .rawa-pl-red { margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid #8e2c4066; background: #fff3ea; font-size: 13px; line-height: 1.5; color: #8e2c40; }
 .rawa-pl-red span { flex: 1 1 auto; min-width: 0; }
 .rawa-pl-no { flex: 0 0 auto; min-height: 32px; padding: 2px 14px; border-radius: 999px; border: 1px solid #8e2c40; background: #fff; color: #8e2c40; font: inherit; cursor: pointer; }
+.rawa-pl-red.is-tale { border-color: #6b3a5255; background: #fff6f1; color: #6b3a52; }
+.rawa-pl-red.is-tale .rawa-pl-no { min-height: 36px; border-color: #6b3a52; color: #6b3a52; }
 .rawa-pl-red.is-promo { border-color: #b8842f66; background: #fff6e4; color: #7a5a1c; }
 .rawa-back-cover { position: absolute; inset: 0; z-index: 2147483600; background: #27172f; opacity: 1; transition: opacity .35s ease; pointer-events: none; }   /* 演完劇情回素顏企劃那一下：蓋住大廳 */
 .rawa-back-cover.is-page { position: fixed; }
