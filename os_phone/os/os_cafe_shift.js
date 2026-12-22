@@ -16,45 +16,66 @@
     const _A = () => win.AUI || window.AUI;
     const WD = '一二三四五六日';
     let _focus = null;   // 看哪一天（日序號）；沒設＝今天
-    let _botFace = '';
+    let _botFace = '', _botKey = '';
 
     function _faceOfMinder() {
         const S = win.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
-        if (_botFace || !S || !S.get || !S.faceOf) return Promise.resolve(_botFace);
-        return S.get().then(st => (st && st.pick ? S.faceOf(st.pick) : '')).then(u => { if (u) _botFace = u; return _botFace; }).catch(() => '');
+        if (!S || !S.get || !S.faceOf) return Promise.resolve(_botFace);
+        return S.get().then(st => {
+            const k = st && st.pick ? st.pick.type + ':' + (st.pick.id || st.pick.key) : '';
+            if (k === _botKey && _botFace) return _botFace;   // 同一位不重抓；換了人就換臉
+            _botKey = k; _botFace = '';
+            return k ? Promise.resolve(S.faceOf(st.pick)).then(u => { if (u && _botKey === k) _botFace = u; return _botFace; }) : '';
+        }).catch(() => '');
     }
     function _homeOf(s2, sid) { return ['am', 'pm', 'fl'].find(k => s2.slots[k] && s2.slots[k].sid === sid) || null; }
 
-    // 一格：{ who:'am'|'pm'|'fl'|'bot'|null, away, extra, passed }；開始了的班照實際
+    // 一格：{ who:'am'|'pm'|'fl'|'bot'|'ex'（已經離職的那位）|null, away, extra, passed, settled, main, ex, paid, xpaid }；開始了的班照實際出勤
+    //   main＝本來該上這班、結果沒來的那位叫什麼；paid／xpaid＝那天真的付給上班的人、支援的人多少（出勤沒記到薪水的舊紀錄＝null，照現在的日薪估）
     function cellOf(s2, P, day, slot, cx, rule) {
-        const U = H()._ui, SH = U.SHIFT[slot];
+        const U = H()._ui, SH = U.SHIFT[slot], key = day + ':' + slot;
         const started = day < cx.today || (day === cx.today && cx.min >= SH.start);
-        const plan = P.dayPlan(s2.slots, rule ? Object.assign({}, s2.plan, { rule }) : s2.plan, day, !!cx.minder)[slot];
-        const d = s2.duty[day + ':' + slot], dx = s2.duty[day + ':' + slot + '+'];
-        if (started && (d || s2.duty[day + ':' + slot + ':e'])) {
-            const who = d && !d.off ? _homeOf(s2, d.sid) : null;
-            return { who: who || (cx.minder ? 'bot' : null), away: d && d.off ? d.off : (plan.away || ''), extra: !!(dx && !dx.off), passed: true };
+        const plan = P.dayPlan(s2.slots, rule ? Object.assign({}, s2.plan, { rule }) : s2.plan, day, !!cx.minder, s2.duty)[slot];
+        const d = s2.duty[key], dx = s2.duty[key + '+'], end = s2.duty[key + ':e'];
+        if (started && (d || end)) {
+            const worked = !!(d && !d.off), home = worked ? _homeOf(s2, d.sid) : null, help = !!(dx && !dx.off);
+            const who = worked ? (home || 'ex') : end === 'n' ? null : end === 'b' || cx.minder ? 'bot' : null;
+            return { who, away: worked ? (d.cover || '') : d ? d.off : (plan.away || ''), extra: help, passed: true, settled: true, main: d && d.off ? d.n || '' : '',
+                ex: who === 'ex' ? _exOf(s2, d) : null, paid: worked && d.pay != null ? d.pay : null,
+                xm: help ? s2.slots[_homeOf(s2, dx.sid)] || _exOf(s2, dx) : null, xpaid: help && dx.pay != null ? dx.pay : null };
         }
         return Object.assign({ passed: started }, plan);
     }
+    // 離職的人：出勤記的名字；沒記到名字的舊紀錄去員工日記找
+    function _exOf(s2, d) { return { sid: d.sid, name: d.n || ((s2.diary || []).find(x => x && x.sid === d.sid) || {}).name || '前店員', gender: d.g || 'f', left: true }; }
     function weekCells(s2, P, w0, cx, rule) {
         const out = [];
         for (let i = 0; i < 7; i++) out.push({ day: w0 + i, am: cellOf(s2, P, w0 + i, 'am', cx, rule), pm: cellOf(s2, P, w0 + i, 'pm', cx, rule) });
         return out;
     }
-    // 一週薪資（照班數 × 那位現在的日薪；小機不另計薪）
+    const _worker = (s2, x) => x.who === 'ex' ? x.ex : x.who && x.who !== 'bot' ? s2.slots[x.who] : null;
+    const _helper = (s2, x) => x.extra ? x.xm || s2.slots.fl : null;
+    // 這班付了（或會付）多少：上過的照真的付的，沒到的照現在的日薪
+    const _payOf = (m, paid) => paid != null ? paid : m && !m.left ? H()._ui.tierPay(m) : 0;
+    const _cellPay = (s2, x) => _payOf(_worker(s2, x), x.paid) + (x.extra ? _payOf(_helper(s2, x), x.xpaid) : 0);
+    // 一週薪資：每個人上過幾班付了多少、還有幾班預估多少（小機不另計薪）
     function weekPay(s2, cells) {
-        const U = H()._ui, cnt = { am: 0, pm: 0, fl: 0, bot: 0 };
-        let pay = 0;
+        const by = new Map(), out = { pay: 0, paid: 0, est: 0, bot: 0, by };
+        const add = (m, amt, done) => {
+            if (!m) return;
+            const x = by.get(m.sid) || by.set(m.sid, { m, n: 0, paid: 0, left: 0, est: 0 }).get(m.sid);
+            if (done) { x.n++; x.paid += amt; out.paid += amt; } else { x.left++; x.est += amt; out.est += amt; }
+            out.pay += amt;
+        };
         cells.forEach(c => ['am', 'pm'].forEach(k => {
             const x = c[k];
-            if (x.who === 'bot') cnt.bot++;
-            else if (x.who && s2.slots[x.who]) { cnt[x.who]++; pay += U.tierPay(s2.slots[x.who]); }
-            if (x.extra && s2.slots.fl) { cnt.fl++; pay += U.tierPay(s2.slots.fl); }
+            if (x.who === 'bot') out.bot++;
+            else add(_worker(s2, x), _payOf(_worker(s2, x), x.paid), x.settled);
+            if (x.extra) add(_helper(s2, x), _payOf(_helper(s2, x), x.xpaid), x.settled);
         }));
-        return { pay, cnt };
+        return out;
     }
-    const _nm = (s2, k, bot) => k === 'bot' ? (bot || '小機') : k && s2.slots[k] ? s2.slots[k].name : '';
+    const _nm = (s2, x, bot) => x.who === 'bot' ? (bot || '小機') : (_worker(s2, x) || {}).name || '';
     const _him = (m) => m && m.gender === 'f' ? '她' : '他';
     const _why = (a) => ({ class: '去上課', rest: '放一天假', absent: '請假沒來', nopay: '沒領到薪水沒來', quit: '辭職了' })[a] || '';
     // 小機店長的交班紙條：這一天為什麼這樣排（小樣 shExplain 的說法）
@@ -62,6 +83,7 @@
         const U = H()._ui, L = U.SLOT_LABEL, fl = s2.slots.fl, fln = fl ? fl.name : '機動';
         const me = !!cx.minder;
         const miss = ['am', 'pm'].filter(k => c[k].away);
+        const orig = (k) => c[k].main || (s2.slots[k] || {}).name || L[k];   // 本來該上這班的那位
         if (miss.length === 2) {
             const head = c.am.away === 'vacant' && c.pm.away === 'vacant' ? '兩班都還沒請人。' : '兩班都請假了。';
             if (c.am.who === 'fl') return head + fln + '代早班，晚班' + (me ? '我自己來，讓' + _him(fl) + '早點回家。' : '沒人顧。');
@@ -70,19 +92,22 @@
         }
         if (miss.length) {
             const k = miss[0], s = c[k];
-            const who = s.away === 'vacant' ? L[k] + '還沒請人' : _nm(s2, k) + _why(s.away);
-            return who + '，' + (s.who === 'fl' ? fln + '代' + L[k] + '，工讀費 ' + U.tierPay(fl) + ' 元。' : s.who === 'bot' ? L[k] + '我來顧，店裡照常營業。' : L[k] + '沒人顧，客人會少一半。');
+            const who = s.away === 'vacant' ? L[k] + '還沒請人' : orig(k) + _why(s.away);
+            return who + '，' + (s.who === 'fl' ? fln + '代' + L[k] + '，工讀費 ' + _payOf(fl, s.paid) + ' 元。' : s.who === 'bot' ? L[k] + '我來顧，店裡照常營業。' : L[k] + '沒人顧，客人會少一半。');
         }
-        if (c.pm.extra) return '週末晚餐客人多，' + (me ? '我' : '') + '請' + fln + '留下來幫' + _nm(s2, 'pm') + '出餐。';
-        if (c.am.extra) return (me ? '我' : '') + '讓' + fln + '跟' + _nm(s2, 'am') + '一起備料，學會了就能獨立顧早班。';
-        return _nm(s2, 'am') + '早上備料，' + _nm(s2, 'pm') + '下午接手。兩班都有人' + (fl ? '，' + fln + '可以休息' : '') + '。';
+        const nm = (k) => _nm(s2, c[k], cx.minder) || L[k];
+        const none = ['am', 'pm'].filter(k => !c[k].who);
+        if (none.length) return none.map(k => L[k]).join('和') + '沒人顧，客人少一半。';
+        if (c.pm.extra) return '週末晚餐客人多，' + (me ? '我' : '') + '請' + _helper(s2, c.pm).name + '留下來幫' + nm('pm') + '出餐。';
+        if (c.am.extra) return (me ? '我' : '') + '讓' + _helper(s2, c.am).name + '跟' + nm('am') + '一起備料，學會了就能獨立顧早班。';
+        return nm('am') + '早上備料，' + nm('pm') + '下午接手。兩班都有人' + (fl ? '，' + fln + '可以休息' : '') + '。';
     }
     function _fill(t, s2) { return String(t).replace(/\{fl\}/g, s2.slots.fl ? s2.slots.fl.name : '機動').replace(/\{am\}/g, s2.slots.am ? s2.slots.am.name : '早班'); }
     function _botFaceHtml(cls) { return _botFace ? '<img class="ocsh-bot ' + (cls || '') + '" src="' + H()._ui.esc(_botFace) + '" alt="">' : '<span class="ocsh-bot ' + (cls || '') + '"><i class="fa-solid fa-robot"></i></span>'; }
     // 格子裡的小臉：員工用制服靜態圖（一週十四格不叫衣櫥畫）；小機用值班那位的臉
-    function _faceMini(s2, who) {
-        if (who === 'bot') return _botFaceHtml('ocsh-mini');
-        const m = who && s2.slots[who];
+    function _faceMini(s2, x) {
+        if (x.who === 'bot') return _botFaceHtml('ocsh-mini');
+        const m = _worker(s2, x);
         if (!m) return '<span class="ocsh-none"><i class="fa-solid fa-user-slash"></i></span>';
         return '<span class="och-pic och-uni-' + (m.gender === 'm' ? 'm' : 'f') + ' ocsh-mini"></span>';
     }
@@ -108,15 +133,15 @@
         const cell = (c, k) => {
             const x = c[k];
             const cls = (x.who === 'fl' && x.away ? ' sub' : x.who === 'bot' ? ' bot' : !x.who ? ' none' : '') + (c.day === _focus ? ' marked' : '') + (k === 'pm' ? ' end' : '') + (x.passed ? ' passed' : '');
-            return '<button type="button" class="ocsh-cell' + cls + '" data-shday="' + c.day + '" aria-label="' + U.md(c.day) + U.SLOT_LABEL[k] + (_nm(s2, x.who, minder) || '沒人顧') + '">' + _faceMini(s2, x.who) + '<b>' + U.esc(_nm(s2, x.who, minder) || '沒人') + (x.extra ? '⁺' : '') + '</b></button>';
+            return '<button type="button" class="ocsh-cell' + cls + '" data-shday="' + c.day + '" aria-label="' + U.md(c.day) + U.SLOT_LABEL[k] + (U.esc(_nm(s2, x, minder)) || '沒人顧') + '">' + _faceMini(s2, x) + '<b>' + U.esc(_nm(s2, x, minder) || '沒人') + (x.extra ? '⁺' : '') + '</b></button>';
         };
         const row = (k) => {
-            const x = fc[k], m = x.who && x.who !== 'bot' ? s2.slots[x.who] : null;
+            const x = fc[k], m = _worker(s2, x);
             const face = x.who === 'bot' ? _botFaceHtml('ocsh-face') : m ? U.picHtml(m, true, 'ocsh-face') : '<span class="ocsh-none ocsh-face"><i class="fa-solid fa-user-slash"></i></span>';
-            const em = x.away && x.who ? '<em>' + (x.away === 'vacant' ? '補位 · ' + U.SLOT_LABEL[k] + '還沒請人' : '代班 · ' + U.esc(_nm(s2, k)) + _why(x.away)) + '</em>' : x.extra ? '<em>＋' + U.esc(fln) + '支援</em>' : '';
-            const money = x.who === 'bot' ? (minder ? U.esc(minder) + '顧店' : '小機顧店') : m ? (U.tierPay(m) + (x.extra && s2.slots.fl ? U.tierPay(s2.slots.fl) : 0)) + ' 元' : '沒人顧';
-            return '<button type="button" class="ocsh-row" data-shift="' + k + '">' + face + '<div><b>' + U.SLOT_LABEL[k] + '　' + U.esc(_nm(s2, x.who, minder) || '沒人顧') + '</b>' + em + '<small>' + U.slotTime(k) + '　' + money + '</small></div>' +
-                '<span>' + (x.passed ? '查看' : x.away ? '看代班' : '安排') + ' <i class="fa-solid fa-chevron-right"></i></span></button>';
+            const em = x.away && x.who ? '<em>' + (x.away === 'vacant' ? '補位 · ' + U.SLOT_LABEL[k] + '還沒請人' : '代班 · ' + U.esc(x.main || (s2.slots[k] || {}).name || U.SLOT_LABEL[k]) + _why(x.away)) + '</em>' : x.extra ? '<em>＋' + U.esc((_helper(s2, x) || {}).name || fln) + '支援</em>' : '';
+            const money = x.who === 'bot' ? (minder ? U.esc(minder) + '顧店' : '小機顧店') : m ? (x.settled ? '已付 ' : '') + _cellPay(s2, x) + ' 元' : x.passed ? '客人少了一半' : '客人會少一半';
+            return '<button type="button" class="ocsh-row" data-shift="' + k + '">' + face + '<div><b>' + U.SLOT_LABEL[k] + '　' + U.esc(_nm(s2, x, minder) || '沒人顧') + '</b>' + em + '<small>' + U.slotTime(k) + '　' + money + '</small></div>' +
+                '<span>' + (x.passed ? '查看' : x.away && x.who ? '看代班' : '安排') + ' <i class="fa-solid fa-chevron-right"></i></span></button>';
         };
         body.innerHTML = '<div class="ocsh">' +
             '<div class="ocsh-head"><strong>一週班表</strong><div class="ocsh-weeknav"><button type="button" data-shweek="-1" aria-label="上一週"' + (w0 <= w0Now ? ' disabled' : '') + '><i class="fa-solid fa-chevron-left"></i></button>' +
@@ -132,6 +157,20 @@
             row('am') + row('pm') + '</div>';
         U.paintEmber(body);
         body.onclick = (e) => _onClick(e, body, ctx);
+        _watchMinder(body, ctx, minder);
+    }
+    // 底下「店員」那塊（os_cafe_staff.js 自己重畫）換人、叫他休息：補位的小機變了，班表、紙條、薪資跟著重畫
+    let _mo = null;
+    function _watchMinder(body, ctx, minder) {
+        if (_mo) { _mo.disconnect(); _mo = null; }
+        const el = body.parentElement && body.parentElement.querySelector(':scope > .oc-crew-staff');
+        if (!el) return;
+        const mo = _mo = new ((body.ownerDocument.defaultView || win).MutationObserver)(async () => {
+            if (!body.isConnected || !body.querySelector('.ocsh')) return mo.disconnect();
+            const now = await H()._ui.minderName();
+            if (now !== minder && _mo === mo && body.isConnected && body.querySelector('.ocsh')) { mo.disconnect(); ctx.rerender(); }
+        });
+        mo.observe(el, { childList: true });
     }
 
     async function _onClick(e, body, ctx) {
@@ -185,17 +224,18 @@
         const s2 = await Hh.get(), minder = await U.minderName();
         const now = Date.now(), cx = { today: b.dayNum(now), min: b.minOf(now), minder };
         const w0 = P.weekStart(_focus), cells = weekCells(s2, P, w0, cx);
-        const { pay, cnt } = weekPay(s2, cells);
+        const w = weekPay(s2, cells);
         let fee = 0;
         for (let d = w0; d < w0 + 7; d++) for (const k of ['am', 'pm', 'fl']) { const x = s2.plan.leave[d + ':' + k]; if (x && x.k === 'class') fee += x.cost || 0; }
         const role = { am: '早班', pm: '晚班', fl: '機動工讀' };
-        const rows = ['am', 'pm', 'fl'].filter(k => s2.slots[k]).map(k => {
-            const m = s2.slots[k], p = U.tierPay(m);
-            return '<div class="ocsh-person">' + U.picHtml(m, true, 'ocsh-face') + '<div><b>' + U.esc(m.name) + '　' + role[k] + '</b><small>' + cnt[k] + ' 班 × ' + p + ' 元</small></div><b>' + cnt[k] * p + ' 元</b></div>';
-        }).join('') + (cnt.bot ? '<div class="ocsh-person">' + _botFaceHtml('ocsh-face') + '<div><b>' + U.esc(minder || '小機') + '　店長代班</b><small>' + cnt.bot + ' 班 · 不另計薪</small></div><b>0 元</b></div>' : '');
-        _dlg(body, '這週的人手開銷', '<small class="ocsh-fine">' + U.md(w0) + ' – ' + U.md(w0 + 6) + '　' + (P.PLAN_RULES[s2.plan.rule] || {}).name + '</small>' + rows +
-            '<div class="ocsh-line">薪資<b>' + pay + ' 元</b></div><div class="ocsh-line">上課學費<b>' + fee + ' 元</b></div><div class="ocsh-line">合計<b>' + (pay + fee) + ' 元</b></div>' +
-            '<small class="ocsh-fine">已上的班照實際出勤算，還沒到的班是預估。</small>');
+        ['am', 'pm', 'fl'].forEach(k => { const m = s2.slots[k]; if (m && !w.by.has(m.sid)) w.by.set(m.sid, { m, n: 0, paid: 0, left: 0, est: 0 }); });
+        const rows = Array.from(w.by.values()).map(x => [x, x.m.left ? 9 : ['am', 'pm', 'fl'].indexOf(_homeOf(s2, x.m.sid))]).sort((a, b) => a[1] - b[1]).map(([x]) => {
+            const bits = [x.n ? '上過 ' + x.n + ' 班 ' + x.paid + ' 元' : '', x.left ? '還有 ' + x.left + ' 班 ' + x.est + ' 元' : ''].filter(Boolean).map(t => '<span class="och-nowrap">' + t + '</span>');
+            return '<div class="ocsh-person">' + U.picHtml(x.m, true, 'ocsh-face') + '<div><b>' + U.esc(x.m.name) + '　' + (x.m.left ? '已離職' : role[_homeOf(s2, x.m.sid)]) + '</b><small>' + (bits.join(' · ') || '這週沒排班') + '</small></div><b>' + (x.paid + x.est) + ' 元</b></div>';
+        }).join('') + (w.bot ? '<div class="ocsh-person">' + _botFaceHtml('ocsh-face') + '<div><b>' + U.esc(minder || '小機') + '　店長代班</b><small>' + w.bot + ' 班 · 不另計薪</small></div><b>0 元</b></div>' : '');
+        const line = (t, n, cls) => '<div class="ocsh-line' + (cls || '') + '">' + t + '<b>' + n + ' 元</b></div>';
+        _dlg(body, (w0 > P.weekStart(cx.today) ? '下週' : '這週') + '的人手開銷', '<small class="ocsh-fine">' + U.md(w0) + ' – ' + U.md(w0 + 6) + '　' + (P.PLAN_RULES[s2.plan.rule] || {}).name + '</small>' + rows +
+            line('薪資', w.pay) + line('已付', w.paid, ' ocsh-subline') + line('預估', w.est, ' ocsh-subline') + line('上課學費（已付）', fee) + line('合計', w.pay + fee));
     }
     // 點一班：那天這班照常、放假、上課（誰代班、花多少先算給玩家看），再確認；「找他」＝人那頁
     async function _shiftDlg(body, ctx, slot, pick) {
@@ -205,11 +245,16 @@
         const day = _focus, L = U.SLOT_LABEL[slot], m = s2.slots[slot];
         const c = { am: cellOf(s2, P, day, 'am', cx), pm: cellOf(s2, P, day, 'pm', cx) };
         const title = _when(day, today) + '・週' + WD[P.weekday(day)] + ' ' + L;
+        const cell = c[slot], done = cell.settled ? _worker(s2, cell) : null;
+        if (cell.settled && (!m || (done && done.left))) {   // 上過的班、那位已經離職（或那天還沒請人）
+            return _dlg(body, title, '<div class="ocsh-person">' + (done ? U.picHtml(done, true, 'ocsh-face') : cell.who === 'bot' ? _botFaceHtml('ocsh-face') : '<span class="ocsh-none ocsh-face"><i class="fa-solid fa-user-slash"></i></span>') +
+                '<div><b>' + U.esc(_nm(s2, cell, minder) || '沒人顧') + '　' + L + '</b><small>' + U.slotTime(slot) + (done ? '　<span class="och-nowrap">已付 ' + _payOf(done, cell.paid) + ' 元</span>' + (done.left ? '　已離職' : '') : '') + '</small></div></div><div class="ocsh-price">' + U.esc(explain(s2, c, cx)) + '</div>');
+        }
         if (!m) {
             return _dlg(body, title, '<div class="ocsh-price">' + U.esc(explain(s2, c, cx)) + '</div><div class="ocsh-person"><span class="ocsh-none ocsh-face"><i class="fa-solid fa-user-plus"></i></span><div><b>' + L + '還沒人</b><small>' + U.slotTime(slot) + '</small></div></div>' +
                 '<button type="button" class="ocsh-act" data-go="hire">去徵人</button>', (e, ov, close) => { if (e.target.closest('[data-go="hire"]')) { close(); b.openTab && b.openTab('crew', 'hire'); } });
         }
-        const info = '<div class="ocsh-person">' + U.picHtml(m, true, 'ocsh-face') + '<div><b>' + U.esc(m.name) + '　' + L + '</b><small>' + U.slotTime(slot) + '　日薪 ' + U.tierPay(m) + ' 元</small></div>' +
+        const info = '<div class="ocsh-person">' + U.picHtml(m, true, 'ocsh-face') + '<div><b>' + U.esc(m.name) + '　' + L + '</b><small>' + U.slotTime(slot) + '　<span class="och-nowrap">' + (!cell.settled ? '日薪 ' + U.tierPay(m) + ' 元' : cell.who === slot ? '已付 ' + _payOf(m, cell.paid) + ' 元' : (cell.away === 'vacant' ? '那天還沒到職' : _why(cell.away) || '這班換人顧')) + '</span></small></div>' +
             '<button type="button" class="ocsh-find" data-pp="person">找' + _him(m) + ' <i class="fa-solid fa-chevron-right"></i></button></div>';
         const started = c[slot].passed;
         const cur = U.offKind(s2, slot, day) || (m.offDay === day ? 'rest' : '');
@@ -222,7 +267,7 @@
             if (!kind && m.offDay === day) sx.slots = Object.assign({}, s2.slots, { [slot]: Object.assign({}, m, { offDay: null }) });
             return { s: sx, c: { am: cellOf(sx, P, day, 'am', cx), pm: cellOf(sx, P, day, 'pm', cx) } };
         };
-        const coverText = (x) => x.who === 'fl' ? U.esc(_nm(s2, 'fl')) + '代' + L + ' · 工讀費 ' + U.tierPay(s2.slots.fl) + ' 元' : x.who === 'bot' ? U.esc(minder || '小機') + '代' + L + ' · 不另計薪' : L + '沒人顧';
+        const coverText = (x) => x.who === 'fl' ? U.esc(s2.slots.fl.name) + '代' + L + ' · 工讀費 ' + U.tierPay(s2.slots.fl) + ' 元' : x.who === 'bot' ? U.esc(minder || '小機') + '代' + L + ' · 不另計薪' : L + '沒人顧';
         const choice = (key, name, note, extra) => {
             const on = key === (cur === 'class' ? 'class:' + ((s2.plan.leave[day + ':' + slot] || {}).skill || '') : cur);
             const dis = on || (cur === 'class' && !on) || extra.dis;
@@ -258,7 +303,7 @@
         const x = c[slot];
         const n = skill ? ((m.train && m.train[skill]) || 0) : 0;
         const fee = skill ? Hh.TRAIN_COST[n] : 0;
-        const wage = ['am', 'pm'].reduce((a, k) => a + (c[k].who && c[k].who !== 'bot' && sx.slots[c[k].who] ? U.tierPay(sx.slots[c[k].who]) : 0) + (c[k].extra && sx.slots.fl ? U.tierPay(sx.slots.fl) : 0), 0);
+        const wage = ['am', 'pm'].reduce((a, k) => a + _cellPay(sx, c[k]), 0);
         const who = x.who === 'bot' ? null : sx.slots[x.who];
         const face = x.who === 'bot' ? _botFaceHtml('ocsh-face') : who ? U.picHtml(who, true, 'ocsh-face') : '<span class="ocsh-none ocsh-face"><i class="fa-solid fa-user-slash"></i></span>';
         const what = kind === 'class' ? '上' + Hh.TRAIN[skill].name : kind === 'rest' ? '放一天假' : '照常上班';

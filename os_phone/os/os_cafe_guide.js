@@ -57,8 +57,8 @@
             ((stock || {})[m.id] || []).forEach(b => { if (b.qty > 0 && (b.day > today || (b.day === today && b.t > t)) && (nextDay == null || b.day < nextDay)) nextDay = b.day; });
         });
         const sold = (logs || []).filter(l => l && !l.ev && l.price);
-        sold.sort((a, b) => ((b.day || 0) - (a.day || 0)) || ((b.t || 0) - (a.t || 0)));
-        return { menu: menu || [], left, next, nextDay, today, sale: sold[sold.length - 1] || null, picked: !!(staff && staff.pick) };
+        sold.sort((a, b) => ((a.day || 0) - (b.day || 0)) || ((a.t || 0) - (b.t || 0)));   // 兩位一起來的同一分鐘：紀錄裡帶人來的那位寫在前面，第一位算他
+        return { menu: menu || [], left, next, nextDay, today, sale: sold[0] || null, picked: !!(staff && staff.pick) };
     }
 
     // 店是不是新的：菜單空、沒備過料、沒賣過（老店不自己跳出來）
@@ -170,9 +170,12 @@
         if (!G) return;
         G.kitchen = !!on;
         if (on) { G.layer.hidden = true; return; }
+        G.sig = '';   // 剛從後廚回來，上一步的答案不算數（可能已經上架了）
         _soon();
     }
 
+    // 櫃檯窗現在走到哪：哪一頁、小窗／份數／店員名單開了沒。這幾樣沒變＝步驟也沒變
+    const _sigOf = (box) => [(box.querySelector('.oc-tab.on') || {}).dataset?.tab].concat(['.ocsh-dlg', '.oc-batch', '.oc-num.on', '.ocs-picker', '.ocs-frame.is-empty'].map(q => +!!box.querySelector(q))).join();
     function _soon() {
         if (!G) return;
         G.stale = true;   // 畫面變了、步驟還沒重算
@@ -197,7 +200,7 @@
             if (!st.prepped && (f.left > 0 || f.next > 0)) save({ prepped: true });
             if (!st.duty && f.picked) save({ duty: 'bot' });
             const s = stepOf(f, load(), g.box);
-            g.step = s;
+            g.step = s; g.sig = _sigOf(g.box);
             if (g.kitchen || !g.box.isConnected) { g.layer.hidden = true; return; }
             _paint(s, load());
         } catch (e) {
@@ -287,7 +290,9 @@
     // 導覽開著時，櫃檯窗裡只准按框起來那顆（和它允許的那幾顆）；關窗永遠可以
     function _guard(e) {
         if (!G || G.layer.hidden || load().fold) return;
-        if (G.stale || G.busy) return;   // 剛換頁、步驟還是上一步的：拿它來擋會把「換頁後馬上按進後廚」那一下吃掉
+        // 剛換頁、步驟還是上一步的：拿它來擋會把「換頁後馬上按進後廚」那一下吃掉。
+        //   只是背景更新（人數、紅點）惹得重看、人還在同一處的，照舊擋，不然剛開窗那一兩秒框外都按得動
+        if ((G.stale || G.busy) && G.sig !== _sigOf(G.box)) return;
         const t = e.target;
         if (!t.closest || t.closest('.oc-close')) return;
         if (t.closest('.ocsh-close')) return;   // 小窗的 ✕ 也永遠可以按：關掉就退回上一步

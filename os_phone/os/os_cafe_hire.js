@@ -62,12 +62,17 @@
     // 一天兩班誰上（排班方針＋請假／上課＋還沒請人）。
     //   回 { am:{ who, away, extra }, pm:{…}, fl：機動今天在哪一班（'' 沒上） }
     //   who：'am'／'pm'＝本人、'fl'＝機動代班、'bot'＝小機值班補位、null＝沒人顧；away：'rest'／'class'／'vacant'（還沒請人或還沒到職）
-    function dayPlan(slots, plan, day, minder) {
+    //   duty＝實際出勤（staff2.duty）：當天已經開始的班不再改排；機動上過一班（代班或支援）那天就不再排第二班，
+    //   不然早班帶過新人、下午才排晚班放假，或中途換方針，機動會一天上兩班、領兩次薪水
+    function dayPlan(slots, plan, day, minder, duty) {
         slots = slots || {}; plan = normPlan(plan);
         const lv = (slot) => { const x = plan.leave[day + ':' + slot]; return x ? x.k : ''; };
         const here = (m) => !!m && !(m.startDay != null && m.startDay > day);
         const fl = slots.fl;
         const flOk = here(fl) && !lv('fl') && fl.offDay !== day;
+        const dk = (slot) => (duty || {})[day + ':' + slot];
+        const isFl = (d) => !!(d && fl && d.sid === fl.sid);
+        const used = ['am', 'pm'].find(s => isFl(dk(s)) || isFl(dk(s + '+'))) || '';
         const out = { fl: '' };
         for (const slot of ['am', 'pm']) {
             const m = slots[slot];
@@ -75,12 +80,16 @@
             out[slot] = { who: away ? null : slot, away, extra: false };
         }
         const gaps = ['am', 'pm'].filter(s => out[s].away);
-        if (gaps.length && flOk && plan.rule !== 'save') {
-            const g = gaps.length === 2 ? (plan.pri[day] === 'pm' ? 'pm' : 'am') : gaps[0];
+        const open = gaps.filter(s => !dk(s) && !dk(s + ':e'));
+        if (used) {
+            out.fl = used;
+            if (!isFl(dk(used))) out[used].extra = true; else if (out[used].away) out[used].who = 'fl';
+        } else if (open.length && flOk && plan.rule !== 'save') {
+            const g = open.length === 2 ? (plan.pri[day] === 'pm' ? 'pm' : 'am') : open[0];
             out[g].who = 'fl'; out.fl = g;
         }
         for (const s of gaps) if (!out[s].who) out[s].who = minder ? 'bot' : null;
-        if (!gaps.length && flOk) {
+        if (!gaps.length && flOk && !used) {
             const wd = weekday(day);
             if (plan.rule === 'service' && wd >= 4) { out.pm.extra = true; out.fl = 'pm'; }
             if (plan.rule === 'train' && (wd === 0 || wd === 2 || wd === 4)) { out.am.extra = true; out.fl = 'am'; }
@@ -222,7 +231,7 @@
         const slots = Object.assign({ am: null, pm: null, fl: null }, S2.slots || {});
         const plan = normPlan(S2.plan);
         const planDay = {};
-        const pOf = (day) => planDay[day] || (planDay[day] = dayPlan(slots, plan, day, !!o.minder));
+        const pOf = (day) => planDay[day] || (planDay[day] = dayPlan(slots, plan, day, !!o.minder, S2.duty));
         const duty = Object.assign({}, S2.duty || {});
         const dutyAdd = {};
         const diary = [], batches = [], quit = [];
@@ -237,6 +246,7 @@
         const fc = (day) => fcCache[day] || (fcCache[day] = forecast(o.tally || {}, o.menu || [], day));
         const capOf = {};   // 一天備料總花費 ≤ 當天第一次花錢時帳戶的一半（記在 duty[day+':cap']，同一天打開好幾次也照同一個上限）
         const setDuty = (k, v) => { duty[k] = v; dutyAdd[k] = v; };
+        const rec = (m, x) => Object.assign({ sid: m.sid, n: m.name, g: m.gender }, x);   // 出勤記名字：這位之後離職了，班表上過的班還認得出是誰
         // 這位是哪一格雇來的（早班、晚班、機動）：機動會去代早晚班，duty 那一班記的是他的 sid
         const homeOf = (sid) => ['am', 'pm', 'fl'].find(k => slots[k] && slots[k].sid === sid) || null;
         const memberOf = (slot, sid) => { const h = homeOf(sid); return h && !gone[h] ? slots[h] : null; };
@@ -347,9 +357,9 @@
         // 下班：這班的人氣、回頭率；有上班的寫一行摘要
         function endShift(ev) {
             const key = ev.day + ':' + ev.slot;
-            setDuty(key + ':e', 1);
             const d = duty[key];
             const m = d && !d.off ? memberOf(ev.slot, d.sid) : null;
+            setDuty(key + ':e', m ? 1 : o.minder ? 'b' : 'n');   // 沒店員的班記下當時有沒有小機顧（之後小機休息，班表上過的班不跟著變）
             let q, pop;
             if (m) {
                 const x = shOf(ev.day, ev.slot), c = cardOf(m);
@@ -445,7 +455,7 @@
             const lab = SHIFT[ev.slot].label, fl = slots.fl;
             const why = ev.away === 'class' ? '去上課' : '放假';
             const by = ev.by === 'fl' && fl ? fl.name + '代班' : ev.by === 'bot' ? '小機值班顧店' : '今天這班沒人顧';
-            if (ev.by !== 'fl' && !duty[key]) setDuty(key, { sid: m.sid, off: ev.away === 'class' ? 'class' : 'rest' });
+            if (ev.by !== 'fl' && !duty[key]) setDuty(key, rec(m, { off: ev.away === 'class' ? 'class' : 'rest' }));
             note(ev.day, ev.t, ev.slot, m, 'rest', lab + why + '，' + by);
         }
         // 機動那位跟正班一起上（服務優先的晚班、培養新人的早班）
@@ -465,21 +475,21 @@
             if (c) {
                 const r = NB.dawn(c, ev.day, { bossDay, rand });
                 if (r.notes.includes('want_quit')) note(ev.day, ev.t, ev.slot, m, 'mood', '看起來不太想做了（好感 ' + c.fav + '、心情 ' + c.mood + '）；誇獎或加薪可以留住他');
-                if (r.quit) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '跟老闆說不做了，辭職走了'); return; }
+                if (r.quit) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, rec(m, { off: 'quit' })); note(ev.day, ev.t, ev.slot, m, 'quit', '跟老闆說不做了，辭職走了'); return; }
                 // 🎓 上過課的人：每週（到職那天的星期幾）有機會被別家挖走，對老闆好感越高越不會走
                 const tn = _trainN(m), sd = m.startDay || 0;
                 if (tn && ev.day > sd && (ev.day - sd) % 7 === 0) {
                     const p = Math.min(POACH_MAX, POACH_PER * tn * (c.fav >= 70 ? 0 : c.fav >= 40 ? 1 : 2));
-                    if (p && rand() < p) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, { sid: m.sid, off: 'quit' }); note(ev.day, ev.t, ev.slot, m, 'quit', '被別家用更高的薪水挖走了（上過 ' + tn + ' 堂課，對你的好感 ' + c.fav + '）'); return; }
+                    if (p && rand() < p) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, rec(m, { off: 'quit' })); note(ev.day, ev.t, ev.slot, m, 'quit', '被別家用更高的薪水挖走了（上過 ' + tn + ' 堂課，對你的好感 ' + c.fav + '）'); return; }
                 }
-                if (m.offDay === ev.day) { setDuty(key, { sid: m.sid, off: 'rest' }); note(ev.day, ev.t, ev.slot, m, 'rest', lab + '放假，今天這班沒人顧'); return; }
+                if (m.offDay === ev.day) { setDuty(key, rec(m, { off: 'rest' })); note(ev.day, ev.t, ev.slot, m, 'rest', lab + '放假，今天這班沒人顧'); return; }
             }
             const pay = c ? Math.round(m.wage * ((NB.TIERS[c.tier] || NB.TIERS.mid).pay)) : m.wage;
             if (coins < pay) {
                 const n = (m.unpaid || 0) + 1;
                 m.unpaid = n;
                 unpaid[home] = { sid: m.sid, n };
-                setDuty(key, { sid: m.sid, off: 'nopay' });
+                setDuty(key, rec(m, { off: 'nopay' }));
                 note(ev.day, ev.t, ev.slot, m, 'nopay', '帳戶不夠付' + lab + '的薪水（' + pay + '），今天沒來');
                 if (c) NB.bump(c, { fav: -5, mood: -5 });
                 if (n >= 3) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); note(ev.day, ev.t, ev.slot, m, 'quit', '連 3 天沒領到薪水，辭職了'); }
@@ -489,7 +499,7 @@
             const skip = !!m.came && rand() < ABSENT[_clamp(m.stats.dili, 1, 5) - 1];
             const late = skip && rand() >= 0.5;
             if (skip && !late) {
-                setDuty(key, { sid: m.sid, off: 'absent' });
+                setDuty(key, rec(m, { off: 'absent' }));
                 note(ev.day, ev.t, ev.slot, m, 'absent', lab + (ev.extra ? '支援' : ev.cover ? '代班' : '') + '請假，沒來');
                 return;
             }
@@ -497,7 +507,7 @@
             m.unpaid = 0; unpaid[home] = { sid: m.sid, n: 0 };
             m.came = true; came[home] = m.sid;
             const from = late ? ev.t + 60 : ev.t;
-            setDuty(key, Object.assign({ sid: m.sid, from, to: SHIFT[ev.slot].end }, ev.cover ? { cover: ev.cover } : {}));
+            setDuty(key, rec(m, Object.assign({ from, to: SHIFT[ev.slot].end, pay }, ev.cover ? { cover: ev.cover } : {})));   // pay＝那天真的付的（之後加薪不會改到）
             if (ev.extra) {   // 支援：不另外備料、不挑事做，在班上讓服務分、等待時間、早班備料好一點
                 if (c) { NB.shiftStart(c); if (late) NB.bump(c, { fav: -1 }); }
                 const main = (slots[ev.slot] || {}).name || '正班';
@@ -711,7 +721,7 @@
         }
         for (let day = from; day <= today; day++) for (const slot of ['am', 'pm']) {
             if (day === today && SHIFT[slot].start > nowMin) continue;
-            const p = dayPlan(slots, S2.plan, day, false)[slot], key = day + ':' + slot;
+            const p = dayPlan(slots, S2.plan, day, false, duty)[slot], key = day + ':' + slot;
             if (p.extra && !duty[key + '+']) return true;
             if (duty[key]) continue;
             if (p.who === slot || p.who === 'fl') return true;
@@ -803,7 +813,7 @@
         const now = Date.now();
         const fresh = await _mut(async (s2, b) => {
             if (!s2.ad || s2.ad.readyAt > now) return [null, false];
-            const taken = s2.applicants.map(a => a.name).concat(['am', 'pm'].map(k => s2.slots[k] && s2.slots[k].name).filter(Boolean));
+            const taken = s2.applicants.map(a => a.name).concat(['am', 'pm', 'fl'].map(k => s2.slots[k] && s2.slots[k].name).filter(Boolean));
             const list = [];
             for (let i = 0; i < APPLY_N; i++) {
                 const a = rollApplicant(Math.random, taken.concat(list.map(x => x.name)), b.mkId);
@@ -888,6 +898,9 @@
             const iv = { resume: a.resume || '', interview: (a.interview || []).slice(), memo: a.memo || '', star: !!a.star, at: now };
             const m = { sid: a.id, name: a.name, gender: a.gender, look: a.look, cards: a.cards, claim: a.claim, stats: a.stats, wage: a.wage, resume: a.resume, hiredAt: now, startDay, unpaid: 0, brain: a.brain || null, iv };
             s2.slots[slot] = m;
+            // 這一格上一位排好的放假、上課不算在新來的人頭上（他到職之前的留著，班表看得到）
+            s2.plan = normPlan(s2.plan);
+            for (const k of Object.keys(s2.plan.leave)) { const [d, sl] = k.split(':'); if (sl === slot && Number(d) >= startDay) delete s2.plan.leave[k]; }
             if (s2.unlock && !s2.unlock.done) s2.unlock.done = true;   // 第二章走完：第一位夥伴
             const when = (startDay === today ? '今天' : '明天') + ' ' + _hm(_slotStart(slot));
             _log(s2, b, 'hire', m, '錄取了（' + SLOT_LABEL[slot] + '，日薪 ' + a.wage + '），' + when + ' 開始上班', slot);
@@ -965,9 +978,9 @@
     function _firstDay(b, slot) { const now = Date.now(), today = b.dayNum(now); return b.minOf(now) < _slotStart(slot) ? today : today + 1; }
     function _leaveSet(s2, slot, day, val, today) {
         const p = normPlan(s2.plan);
-        const before = dayPlan(s2.slots, p, day, true).fl;   // 兩班都缺人時，機動原本在哪一班就留在哪一班
+        const before = dayPlan(s2.slots, p, day, true, s2.duty).fl;   // 兩班都缺人時，機動原本在哪一班就留在哪一班
         if (val) p.leave[day + ':' + slot] = val; else delete p.leave[day + ':' + slot];
-        const after = dayPlan(s2.slots, p, day, true);
+        const after = dayPlan(s2.slots, p, day, true, s2.duty);
         if (after.am.away && after.pm.away && before) p.pri[day] = before;
         for (const k of Object.keys(p.leave)) if (Number(k.split(':')[0]) < today - 7) delete p.leave[k];
         for (const k of Object.keys(p.pri)) if (Number(k) < today - 7) delete p.pri[k];
@@ -1036,14 +1049,14 @@
             return [{ ok: true, line: when + '去上' + T.name + '，回來' + T.note }, true];
         });
     }
-    // 過期的應徵者消失（面過、在等通知的寫一行）
+    // 過期的應徵者消失，每一位都寫一行（沒面過、面到一半的也算）；徵人頁照這幾行說誰走了（_goneHtml）
     function expire() {
         return _mut(async (s2, b) => {
             const now = Date.now();
             const keep = [];
             for (const a of s2.applicants) {
                 if (a.expireAt > now) { keep.push(a); continue; }
-                if (a.state === 'waiting') _log(s2, b, 'gone', a, '等不到通知，找到別的工作了');
+                _log(s2, b, 'gone', a, '等不到通知，找到別的工作了');
             }
             const changed = keep.length !== s2.applicants.length;
             s2.applicants = keep;
@@ -1314,7 +1327,7 @@
             if (min >= d.to) return { cls: 'off', text: what ? '今天' + what + '・下班了' : '下班了' };
         }
         if (slot === 'fl') {
-            const p = dayPlan(s2.slots, s2.plan, today, false);
+            const p = dayPlan(s2.slots, s2.plan, today, false, s2.duty);
             return p.fl ? { cls: '', text: '今天' + (p[p.fl].extra ? '支援' : '代') + SHIFT[p.fl].label + ' ' + _hm(SHIFT[p.fl].start) } : { cls: 'off', text: '今天沒排班' };
         }
         if (min >= SHIFT[slot].end) return { cls: 'off', text: '下班了' };
@@ -1418,7 +1431,7 @@
         return '<div class="och-nbtop">' + (back ? '<button type="button" class="och-nbback" data-nb="' + back[0] + '"><i class="fa-solid fa-chevron-left"></i> ' + back[1] + '</button>' : '<span class="och-nbback"></span>') +
             '<b>' + title + '</b>' + (right || '<span class="och-nbside"></span>') + '</div>';
     }
-    const _acts = (...btns) => '<div class="och-acts">' + btns.filter(Boolean).join('') + '</div>';
+    const _acts = (...btns) => { const h = btns.filter(Boolean).join(''); return h ? '<div class="och-acts">' + h + '</div>' : ''; };
     const _B2 = (act, html, cls, extra) => '<button type="button" class="' + (cls || '') + '" data-nb="' + act + '"' + (extra || '') + '>' + html + '</button>';
     // 每個主題最新的那一筆
     function _clueOf(iv, topic) {
@@ -1433,7 +1446,7 @@
             (c.rec.note ? _mark(c.rec.kind, c.rec.note) : _mark('ask', short ? '看原話' : '有問答，看原話')) + '</button>';
     }
     function _mastHtml(x, uniform, canPin) {
-        return '<div class="och-mast">' + _picHtml(x, uniform, 'och-wk') + '<div><h3>' + _esc(x.name) + '</h3><small>' + _esc(x.cards.exp) + ' · 日薪 ' + x.wage + ' 元</small></div>' +
+        return '<div class="och-mast">' + _picHtml(x, uniform, 'och-wk') + '<div><h3>' + _esc(x.name) + '</h3><small>' + _esc(x.cards.exp) + ' · <span class="och-nowrap">日薪 ' + x.wage + ' 元</span></small></div>' +
             (canPin ? '<button type="button" class="och-pin' + (x.star ? ' on' : '') + '" data-nb="pin" aria-label="標記候選人"><i class="fa-' + (x.star ? 'solid' : 'regular') + ' fa-star"></i></button>'
                 : (x.star ? '<span class="och-pin on"><i class="fa-solid fa-star"></i></span>' : '')) + '</div>';
     }
@@ -1650,7 +1663,22 @@
                 inCh ? pair('later', '先回去忙', '', '') : '', _people([LOOKS.m[1]]));
             if (inCh) ying = _ying(0, '啟事貼在門口啦！不用站在這裡等。' + (rd === today ? '今天' : '明天') + '<b>' + _zhTime(rmin) + '</b>再回來就好。', 3, '等履歷');
         }
-        return '<div class="och-hp' + (ying && !fold ? ' och-hp-ying' : '') + '">' + body + (ying ? (fold ? _yingResume() : ying) : '') + '</div>';
+        return '<div class="och-hp' + (ying && !fold ? ' och-hp-ying' : '') + '">' + body + _goneHtml(s2, b) + (ying ? (fold ? _yingResume() : ying) : '') + '</div>';
+    }
+    // 這三天走掉的應徵者：等太久自己走的、打去才知道已經去別家的（照員工日記，不另外存）
+    function _goneHtml(s2, b) {
+        const from = b.dayNum(Date.now()) - KEEP_DAYS, line = (kind, text) => {
+            const who = Array.from(new Set((s2.diary || []).filter(x => x && x.kind === kind && x.day > from).map(x => x.name)));
+            return who.length ? '<div class="och-adline"><i class="fa-solid fa-person-walking-arrow-right"></i> ' + _esc(who.slice(0, 4).join('、')) + (who.length > 4 ? '等 ' + who.length + ' 位' : '') + text + '</div>' : '';
+        };
+        return line('gone', '等不到通知，找到別的工作了') + line('declined', '接電話時已經去別家上班了');
+    }
+    // 攤開比較最多四位：正在看的那位、標星的、問過的先排，順序照名單
+    const CMP_MAX = 4;
+    function _cmpOf(aps, id) {
+        const w = (a) => (a.id === id ? 4 : 0) + (a.star ? 2 : 0) + ((a.interview || []).length ? 1 : 0);
+        const pick = new Set(aps.map((a, i) => [a, i]).sort((x, y) => w(y[0]) - w(x[0]) || x[1] - y[1]).slice(0, CMP_MAX).map(x => x[0]));
+        return aps.filter(a => pick.has(a));
     }
     function _listHtml(s2, b) {
         const aps = s2.applicants, u = s2.unlock, inCh = _inChapter(u);
@@ -1661,9 +1689,9 @@
             '<div class="och-row"><h2><i class="fa-solid fa-folder-open"></i> 應徵履歷</h2><small>' + ZH_N[Math.min(aps.length, 12)] + '份來信 · 保留' + ZH_N[KEEP_DAYS] + '天</small></div>' +
             '<div class="och-letters">' + aps.map(a => '<button type="button" class="och-letter" data-nb="pick" data-id="' + _esc(a.id) + '">' + _picHtml(a, false, 'och-wk') +
                 '<span class="och-lperson"><b>' + _esc(a.name) + (a.star ? ' <i class="fa-solid fa-star"></i>' : '') + '</b><em>' + _esc(a.cards.exp) + '</em><small>' + _esc(_lastLine(a)) + '</small></span>' +
-                '<span class="och-lwage">' + a.wage + ' 元／日<small>' + _statusIv(a) + '</small></span></button>').join('') + '</div>' + adLine +
+                '<span class="och-lwage">' + a.wage + ' 元／日<small>' + _statusIv(a) + '</small></span></button>').join('') + '</div>' + adLine + _goneHtml(s2, b) +
             '<div class="och-tip"><span class="och-ying-mini" role="img" aria-label="瀅瀅"></span><div><b>瀅瀅的小紙條</b><p>' + _tipFor(aps) + '</p></div></div>' +
-            _acts(ad ? '' : _B2('post', '再貼啟事 · ' + AD_COST + ' 元', ''), _B2('compare', '<i class="fa-solid fa-book-open"></i> 攤開' + ZH_N[Math.min(aps.length, 4)] + '份筆記', 'primary')) +
+            _acts(ad ? '' : _B2('post', '再貼啟事 · ' + AD_COST + ' 元', ''), aps.length > 1 ? _B2('compare', '<i class="fa-solid fa-book-open"></i> 攤開' + ZH_N[Math.min(aps.length, CMP_MAX)] + '份筆記', 'primary') : '') +
             '</div></div>';
     }
 
@@ -1707,7 +1735,7 @@
     }
     function _nbPage(st, s2, x, b, minder, hired) {
         const back = (dest, label) => [dest, label];
-        const cmp = _B2('compare', '比較', 'och-nbside');
+        const nAps = Math.min(s2.applicants.length, CMP_MAX), cmp = nAps > 1 ? _B2('compare', '比較', 'och-nbside') : '';
         const name = x ? _esc(x.name) : '';
         const iv = x ? (x.interview || (x.iv && x.iv.interview) || []) : [];
         if (hired) {
@@ -1718,7 +1746,8 @@
             if (st.scr === 'hired') {
                 const other = st.slot === 'am' ? 'pm' : st.slot === 'pm' ? 'am' : '';
                 const otherWho = other ? (s2.slots[other] ? s2.slots[other].name : minder ? minder + '值班' : '自己顧店') : '';
-                return _nbTop(back('close', '收起'), '第一位夥伴', '') + '<div class="och-nbpage">' +
+                const others = ['am', 'pm', 'fl'].some(k => k !== st.slot && s2.slots[k]) || (s2.diary || []).filter(d => d && d.kind === 'hire').length > 1;
+                return _nbTop(back('close', '收起'), others ? '新夥伴' : '第一位夥伴', '') + '<div class="och-nbpage">' +
                     '<div class="och-row"><h2><i class="fa-solid fa-phone"></i> 錄取通知</h2><small>已接通</small></div>' +
                     '<div class="och-talk">' + _picHtml(m, false, 'och-wk') + '<p>' + _esc(st.line || '') + '</p></div>' +
                     '<div class="och-line"><span>' + SLOT_LABEL[st.slot] + '</span><b>' + name + ' · 日薪 ' + m.wage + ' 元</b></div>' +
@@ -1768,7 +1797,7 @@
             }
             case 'notes':
                 return _nbTop(back('cv', '履歷'), '面試筆記', cmp) + '<div class="och-nbpage">' + _mastHtml(x, false, true) + _notesHtml(x, true) +
-                    _acts(_B2('compare', '比較三人', ''), ended ? phoneBtn : _B2('path', '問答紀錄', ''), next) + '</div>';
+                    _acts(nAps > 1 ? _B2('compare', '比較' + ZH_N[nAps] + '人', '') : '', ended ? phoneBtn : _B2('path', '問答紀錄', ''), next) + '</div>';
             case 'path':
                 return _nbTop(back('list', '名單'), '面試筆記', cmp) + '<div class="och-nbpage"><div class="och-row"><b>' + name + ' · 問答紀錄</b><small>' + iv.length + ' / ' + ASK_MAX + ' 問</small></div>' +
                     '<div class="och-recs">' + (iv.map((r, i) => _recHtml(x, r, i, st.focus)).join('') || '<div class="och-detail">還沒問過問題。</div>') + '</div>' +
@@ -1778,12 +1807,12 @@
                     '<div class="och-box"><b>先請' + name + '回去等通知？</b><p>結束後仍能翻閱紀錄，不能再追加問題。一天內打電話一定能約到，拖久了，對方可能已經找到其他工作。</p></div>' +
                     _acts(_B2('talk', '繼續問', ''), _B2('seal', '請對方等通知', 'primary')) + '</div>';
             case 'compare': {
-                const aps = s2.applicants.slice(0, 4), n = aps.length;
+                const aps = _cmpOf(s2.applicants, st.id), n = aps.length;
                 return _nbTop(back('list', '名單'), '候選人比較', '') + '<div class="och-nbpage"><div class="och-row"><b>面試對照簿</b><small>點筆記看原話</small></div>' +
                     '<div class="och-cmp och-cmp-n' + n + '">' + aps.map(a => '<div>' + _B2('pick', _picHtml(a, false, 'och-wk') + '<b>' + _esc(a.name) + (a.star ? ' <i class="fa-solid fa-star"></i>' : '') + '</b><small>日薪 ' + a.wage + '</small>', 'och-who', ' data-id="' + _esc(a.id) + '"') + '</div>').join('') +
                     TOPICS.map(t => '<strong>' + t + '</strong>' + aps.map(a => '<div>' + _clueHtml(a.interview || [], t, true, a.id) + '</div>').join('')).join('') +
                     '<strong>我的評語</strong>' + aps.map(a => '<div>' + _esc(a.memo || '—') + '</div>').join('') + '</div>' +
-                    '<small class="och-legend">點頭像回履歷。勾號是具體說法，問號待追問，驚嘆號值得核對。</small></div>';
+                    '<small class="och-legend">點頭像回履歷。勾號是具體說法，問號待追問，驚嘆號值得核對。' + (s2.applicants.length > n ? '一次攤開' + ZH_N[n] + '位，標星和問過的先排。' : '') + '</small></div>';
             }
             case 'phone': {
                 const free = _freeSlots(s2);
@@ -1865,6 +1894,7 @@
         const ov = host.querySelector('.och-call');
         setTimeout(async () => {
             const r = await call(st.id, st.pick);
+            try { _B().refresh(); } catch (e) {}   // 上面「徵人」的人數跟著少一位；電話那層還開著，這時候叫只更新頂列和數字、不重畫這頁
             if (!r || !r.ok || !r.accepted) {
                 ov.classList.remove('och-ringing');
                 ov.querySelector('.och-call-card').innerHTML = '<span class="och-call-icon"><i class="fa-solid ' + (r && r.ok ? 'fa-phone-slash' : 'fa-circle-exclamation') + '"></i></span><div class="och-call-line">' + (r && r.ok ? '「' + _esc(r.line) + '」' : _esc((r && r.why) || '沒打通')) + '</div>' +
