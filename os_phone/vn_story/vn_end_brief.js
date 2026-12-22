@@ -644,6 +644,13 @@
     }
     win.addEventListener('aurelia:story-threads', refreshClues);
     win.addEventListener('aurelia:threads-seen', refreshClues);
+    // 經營面板裡把劇情要的那件事做完了 → 那張牌子換成結果
+    win.addEventListener('aurelia:line-panel', () => {
+        const root = _cardUp(), LP = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
+        if (!root || !LP || !LP.pending) return;
+        const n = _seq;
+        LP.pending().then(p => { if (_alive(n)) { _tile.panel = p; _renderTiles(root); } }).catch(() => {});
+    });
     // 副模型抽完狀態（可能比劇情播完晚）→「狀態變化」那塊跟著
     win.addEventListener('AVS_VARS_UPDATED', () => {
         const root = _cardUp();

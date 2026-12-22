@@ -294,6 +294,11 @@
 .rawa-start-sh.is-girl { clip-path: inset(0 0 0 50%); }
 .rawa-start[data-lit="boy"] .rawa-start-sh.is-boy, .rawa-start[data-lit="girl"] .rawa-start-sh.is-girl { filter: brightness(1.45) drop-shadow(0 0 14px #f0a08a88); }
 .rawa-start[data-lit="boy"] .rawa-start-sh.is-girl, .rawa-start[data-lit="girl"] .rawa-start-sh.is-boy { filter: brightness(.55); }
+.rawa-start > .rawa-homebtn { z-index: 3; }
+.rawa-told { display: grid; gap: 8px; }
+.rawa-told p { margin: 0; font-size: 16px; line-height: 1.7; }
+.rawa-told .rawa-row { margin-top: 10px; }
+.rawa-told .rawa-btn { min-height: 46px; }
 .rawa-start-head { position: relative; z-index: 2; margin-top: 3%; width: min(560px, 82%); text-align: center; display: grid; justify-items: center; gap: 6px; }
 .rawa-start-logo { width: 100%; height: auto; filter: drop-shadow(0 4px 18px #000a); }
 .rawa-start-head h1 { margin: 0; display: flex; align-items: center; gap: 18px; font-family: var(--rawa-serif); font-size: clamp(22px, 4cqi, 40px); font-weight: 800; letter-spacing: .22em; color: var(--rawa-cream); text-shadow: 0 3px 14px #000c; white-space: nowrap; }

@@ -1247,7 +1247,7 @@
                     _step('切到劇情頁', () => { if (window.VN_PLAYER?.switchPage) window.VN_PLAYER.switchPage('page-game'); });
                     _step('收起章節面板', () => closeChapterPanel());
                     try { window.VN_Core.earlybirdFromText(ch.content); } catch (e) {}  // 頭像早鳥：先開生
-                    _step('開播', () => window.VN_Core._startWithLoader(ch.content, null, { replay: true }));   // replay＝最新這輪的插圖不插進舊章
+                    _step('開播', () => window.VN_Core._startWithLoader(ch.content, null, { replay: true, latest: ch === _chs[_chs.length - 1] }));   // replay＝最新這輪的插圖不插進舊章；latest＝重看的就是最新一章
                     // 網頁版章節的插圖存在 ch.scenes（生成時 _persistToLatestChapter 寫的）→ 載入後插回
                     try { window.VN_SceneInsert && ch.scenes && window.VN_SceneInsert.applyChapterScenes(ch.scenes); } catch (e) {}
                     return;
@@ -1255,7 +1255,7 @@
                 // 酒館這裡列的全是主線（酒館聊天的每一則）：故事編號還停在小劇場的話先換回來，
                 //   不然主線會被當成小劇場，演完直接關掉回大廳（11-28：編號卡住後，這條入口一直沒去碰它）
                 try { if (window.VN_Core.sidePlay && window.VN_Core.sidePlay() && window.VN_Core._leaveTheater) window.VN_Core._leaveTheater(); } catch (e) {}
-                _step('解析劇本', () => window.VN_Core.loadScript(ch.content, ch.message_id, { replay: true }));   // replay＝最新這輪的插圖不插進舊章
+                _step('解析劇本', () => window.VN_Core.loadScript(ch.content, ch.message_id, { replay: true, latest: ch === _chs[_chs.length - 1] }));   // 同上
                 // 回放也把這章存檔的插圖插回（生成當時已寫進 ch.scenes）；圖檔在硬碟、不重生
                 try { window.VN_SceneInsert && ch.scenes && window.VN_SceneInsert.applyChapterScenes(ch.scenes); } catch (e) {}
                 _step('切到劇情頁', () => { if (window.VN_PLAYER?.switchPage) window.VN_PLAYER.switchPage('page-game'); });

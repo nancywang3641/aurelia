@@ -1860,11 +1860,24 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
         if (!ui.running && !root.querySelector('.rawa-mask')) Plot.resume();   // 主戲演完回來：給選擇
     }
 
+    // 這次是劇情帶過來的（底下就是停在章末的那一章）：關掉會回到劇情
+    const fromStory = () => { const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL; return !!(P && P.underStory && P.underStory()); };
+    // 劇情帶過來選團、選好了：講一句結果，給回劇情的路
+    function toldStory() {
+        const r = R(), st = r.get();
+        if (!root || !st || !st.team || !fromStory()) return;
+        const me = (st.members.find(m => m.lead) || st.members[0] || {}).name, o = r.rivalLead();
+        const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
+        if (P.did) P.did('raw', `已決定：${st.team === 'girl' ? '女團' : '男團'}`);
+        sheet(st.team === 'girl' ? '選了女團' : '選了男團', `<div class="rawa-told"><p>${esc(me)}留在這一組，當主唱起步。</p>${o ? `<p>${esc(o.name)}調去公司另一組，在那邊當主唱。</p>` : ''}
+<div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="close-game">${fa('fa-book-open')}回到劇情</button><button type="button" class="rawa-btn" data-act="sheet-close">先看排練室</button></div></div>`);
+    }
+
     // ── 開局：男團或女團
     function renderStart() {
         if (root.querySelector('.rawa-start')) return;
         // 12-07 照阿洛的選團頁：幕布舞台當底、剪影一層（左半男、右半女，滑過哪顆鈕那半邊亮起來）、標題字；鈕是程式畫的
-        root.insertAdjacentHTML('beforeend', `<div class="rawa-start">
+        root.insertAdjacentHTML('beforeend', `<div class="rawa-start">${fromStory() ? `<button type="button" class="rawa-homebtn" data-act="close-game">${fa('fa-chevron-left')}<span>回到劇情</span></button>` : ''}
 <div class="rawa-start-art" aria-hidden="true"><img class="rawa-start-stage" src="${START_ART}stage.webp" alt="" draggable="false">
 <img class="rawa-start-sh is-boy" src="${START_ART}shadows.webp" alt="" draggable="false"><img class="rawa-start-sh is-girl" src="${START_ART}shadows.webp" alt="" draggable="false"></div>
 <div class="rawa-start-head"><img class="rawa-start-logo" src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"><h1>選擇經營團體</h1>
@@ -3487,7 +3500,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
         const t = e.target;
         const r = R();
         const team = t.closest('[data-team]');
-        if (team) { const k = team.dataset.team; pageGo(() => { ui.home = true; r.startGame(k); ui.sel = null; writePeople(r.get().members.filter(m => !m.lead), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); }); return; }   // 開局主唱是固定的人，資料不叫模型寫
+        if (team) { const k = team.dataset.team; pageGo(() => { ui.home = true; r.startGame(k); ui.sel = null; writePeople(r.get().members.filter(m => !m.lead), 'street', '黎昂在寫第一位練習生的資料…').then(setupLooks); if (fromStory()) setTimeout(toldStory, 900); }); return; }   // 開局主唱是固定的人，資料不叫模型寫
         const hm = t.closest('[data-home]');
         if (hm) { homeGo(hm.dataset.home); return; }
         const pk = t.closest('[data-proj-kind]');

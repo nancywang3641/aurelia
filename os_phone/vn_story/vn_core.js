@@ -770,7 +770,8 @@
             this.resetState();
             this._currentMessageId = messageId || null; // resetState 後覆寫，確保拿到正確 ID
             this._scriptIsReplay = !!(opts && opts.replay);
-            if (!this._scriptIsReplay) { try { (win.OS_LINE_PANEL || window.OS_LINE_PANEL)?.reset(); } catch (e) {} }   // 📋 上一章的 [Panel|…] 記號作廢（重看舊章、借播的小劇場不動它）
+            this._replayLatest = !!(opts && opts.replay && opts.latest);   // 從章節重看的是最新那一章：[Panel|…] 還算數（關掉再回來也進得去面板）
+            if (!this._scriptIsReplay || this._replayLatest) { try { (win.OS_LINE_PANEL || window.OS_LINE_PANEL)?.reset(); } catch (e) {} }   // 📋 上一章的 [Panel|…] 記號作廢（重看舊章、借播的小劇場不動它）
             // 🕰 主角狀態：每則訊息處理前存快照、讓效果倒數一回合；同一則再進來（swipe／重生）先退回快照。
             //    她自己那套 <os_status> 區塊也在這裡整塊撈給狀態模組（動作都排隊，一定在下面的標籤之前跑），
             //    然後從劇本剝掉——不然會被當旁白念出來、或被未知區塊過濾器吃掉。
@@ -1837,11 +1838,11 @@
             if (_wgd && _wgd.diveSeen && _wgd.diveSeen(_dn)) this._diveAtEnd = true;
         },
 
-        // 📋 [Panel|要做的事]：這條線登記的經營面板（os_line_panel.js）。只記著，章末才出牌子
+        // 📋 [Panel|要做的事]：這條線登記的經營面板（os_line_panel.js）。只記著，章末自己打開
         _seePanel: function(line) {
-            if (this._scriptIsReplay) return;
+            if (this._scriptIsReplay && !this._replayLatest) return;
             const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
-            if (P && P.seen) P.seen(line);
+            if (P && P.seen) P.seen(line, { again: this._replayLatest });
         },
 
         _showStandaloneChoices: function(line) {
@@ -3359,7 +3360,7 @@
                         },
                         // 🗺️ 地圖：劇情末尾直接開地圖面板看當前世界（探索/排程/小地圖都在裡面）
                         map: () => _openPhoneAppAboveVN('map'),
-                        // 📋 這條線的經營面板（章末簡報卡那張牌子點的；哪條線開哪個由 os_line_panel.js 的登記表決定）
+                        // 📋 這條線的經營面板（章末自動打開一次；之後點簡報卡那張牌子再進；哪條線開哪個由 os_line_panel.js 的登記表決定）
                         linePanel: () => { const P = win.OS_LINE_PANEL || window.OS_LINE_PANEL; if (P && P.open) P.open(_openPhoneAppAboveVN); },
                         // 系統鍵：世界活動面板會把右上角那三顆一起重畫，行為指向原本那三顆做的事
                         phone: () => { try { win.VoidPhoneShell && win.VoidPhoneShell.open(); } catch (e) {} },
@@ -3456,6 +3457,8 @@
                         if (_p && typeof _p.then === 'function') _p.then(_settle).catch(() => _settle(null));
                         else _settle(null);
                     } catch (e) { _settle(null); }
+                    // 📋 這一章寫了 [Panel|…]：章末畫面墊在底下，直接打開那塊面板，不用再點牌子；關掉面板就回到這張章末畫面
+                    if (!_sp) { try { const _lp = win.OS_LINE_PANEL || window.OS_LINE_PANEL; if (_lp && _lp.auto) _lp.auto(_openPhoneAppAboveVN).catch(e => console.warn('[VN_Core] 自動打開面板失敗', e)); } catch (e) {} }
                 }
                 return;
             }
