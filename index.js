@@ -266,6 +266,7 @@ const PHONE_FILES = [
     'os/os_cafe_shift.js',    // 🗓 書咖週班表：排班方針、放假上課、誰代班（要排在 os_cafe_hire.js 後面）
     'os/os_cafe_desk.js',     // 🧾 書咖櫃檯各頁的版面：菜單、收支簿、離店回來的結算（要排在 os_cafe.js、os_cafe_shift.js 後面）
     'os/os_cafe_duty.js',     // 📓 書咖人手頁的店況、值班日記（要排在 os_cafe_hire／shift／staff 後面）
+    'os/os_cafe_rare.js',     // 📚 書櫃最上層的珍藏本：書單、每週來哪一本、燙金封面（要排在 os_cafe_books.js 前面）
     'os/os_cafe_books.js',    // 📚 書咖櫃檯的訪客簿、藏書櫃，和客人借書還書薦書的規則（要排在 os_cafe.js、os_cafe_shift.js 後面）
     'os/os_sn_board.js',      // 🧑‍💼 SN 32 樓研討白板：值班、規則、收進世界（要排在 os_cafe_staff.js 後面：借它的時間表與描框）
     'os/os_sn_board_ui.js',   // 🧑‍💼 白板的畫面（要排在 os_sn_board.js 後面）

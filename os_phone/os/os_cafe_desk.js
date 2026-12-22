@@ -247,7 +247,7 @@
         if (!box.isConnected || tabOf(body) !== 'menu' || box.querySelector('.och-call, .oc-batch')) return;
         const min0 = B.minOf(seen.ts), since = f.logs.filter(l => l && !l.ev && (l.day > seen.day || (l.day === seen.day && l.t > min0)));
         // 這段時間客人借走、還回的書（os_cafe_books.js 記在 lends，不在訪客紀錄裡）
-        const lent = (await B.get('lends', [])).filter(l => l && (l.day > seen.day || (l.day === seen.day && l.t > min0)));
+        const lent = (await B.get('lends', [])).filter(l => l && l.act !== 'look' && (l.day > seen.day || (l.day === seen.day && l.t > min0)));
         const out = lent.filter(l => l.act === 'loan').length, home = lent.length - out;
         if (!rows.length && !since.length && !lent.length) return done();
         const sold = since.filter(l => l.price).length, miss = since.filter(l => l.want).length;

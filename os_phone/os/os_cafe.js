@@ -41,7 +41,7 @@
 
     const APP_ID = 'book_cafe';
     const K_MENU = 'menu';     // 上架品項 [{id,name,blurb,tier,price,tags,ings,ts,sold}]
-    // 書櫃 'books'、客人薦書 'recs'、借還紀錄 'lends'：格式和規則在 os_cafe_books.js
+    // 書櫃 'books'、客人薦書 'recs'、借還紀錄 'lends'：格式和規則在 os_cafe_books.js；珍藏本 'rares'：os_cafe_rare.js
     const K_SHOP = 'shop';     // {popularity,revenue,cups,lastDay}
     const K_LAB = 'lab';       // 已試過的組合 {comboKey:tier}
     const K_NPC = 'npc';       // 每位顧客 {name,prefs,incl,visits,spend,items:{menuId:{count,streak,lastDay,boredHits,coolUntil,devoted}}}
@@ -153,6 +153,7 @@
     async function _weekLoad() {
         try { _week = await _get(K_WEEK, null); } catch (e) {}
         try { const sh = await _get(K_SHOP, null); _gear = Object.assign({ fridge: 0, machine: 0, decor: 0 }, (sh && sh.gear) || {}); _event = (sh && sh.event) || null; _featId = (sh && sh.feature) || ''; } catch (e) {}
+        try { _rares = await _get('rares', []); } catch (e) {}
         return _week;
     }
     // 🛠 設備（12-02：書咖的錢要有地方花）：各兩級，買了就一直在。冰箱＝料多放一天；咖啡機＝補貨、出餐快；裝潢＝店裡比較不容易髒
@@ -161,6 +162,7 @@
         machine: { name: '咖啡機', icon: 'fa-mug-hot', price: [800, 2000], lv: ['補貨、出餐快四分之一', '補貨、出餐快一半'] },
         decor: { name: '裝潢', icon: 'fa-couch', price: [800, 2000], lv: ['店裡變髒慢兩成', '店裡變髒慢四成'] },
     };
+    let _rares = [];   // 書櫃最上層的珍藏本（os_cafe_rare.js）：入藏那幾天常客會多來
     let _gear = { fridge: 0, machine: 0, decor: 0 }, _event = null, _featId = '';   // _featId＝櫃檯小黑板上的今日招牌
     function _shelf() { return CAFE_CFG.fund.shelfDays + (_gear.fridge || 0); }
     // 📅 這週的店內活動（三選一，一週選一次、花錢買這週的效果）：週一換週
@@ -176,7 +178,7 @@
     //   改錢的地方照舊只改 fd.coins，存檔那一刻看差多少補一筆：先寫 fd._why＝這筆叫什麼，沒寫的歸「其他」；一次好幾類的（結算）自己先 _entry。
     //   所以帳本的合計一定等於帳戶真的變了多少。
     const BOOK_DAYS = 14;
-    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', book: '買書', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
+    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', book: '買書', rare: '珍藏本', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
     function _bookOf(fd, day) { return fd.book && Number.isFinite(fd.book.base) ? fd.book : (fd.book = { base: Number(fd.coins) || 0, from: day, days: {}, tot: {} }); }
     function _entry(fd, why, n, day) {
         n = Math.round(Number(n) || 0);
@@ -1375,7 +1377,7 @@
 
     // ── 對外資料 API(事件/好感度後續掛這)──
     // 🧹 叫清潔公司（她按的）：店裡、冰箱、蟲鼠一次處理；錢從書咖帳戶出
-    function _evVisit(day) { const ev = _eventOn(day); return ev === 'reading' ? 0.1 : ev === 'beans' ? 0.05 : 0; }
+    function _evVisit(day) { const ev = _eventOn(day), R = win.OS_CAFE_RARE || window.OS_CAFE_RARE; return (ev === 'reading' ? 0.1 : ev === 'beans' ? 0.05 : 0) + (R ? R.visit(_rares, day) : 0); }
     // 買設備、選這週的活動、簽清潔合約：錢從書咖帳戶出（跟結算同一條排隊）
     function _spend(price, fn) {
         return _locked(async () => {

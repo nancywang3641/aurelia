@@ -2,17 +2,18 @@
 // os_cafe_books.js — 書咖櫃檯「訪客」「書櫃」兩頁，和客人借書、還書、薦書的規則
 // ------------------------------------------------------------
 //   log(body)    訪客簿：上面一排篩選（全部／來店／借書／還書），只有底下清單那格自己捲
-//   shelf(body)  書櫃：一頁兩層木架，分「書櫃、借出中、客人薦書」，可以找書、換頁、抽書看借閱卡、買客人推薦的書
+//   shelf(body)  書櫃：一頁兩層木架，分「書櫃、借出中、客人薦書」，可以找書、換頁、抽書看借閱卡、買客人推薦的書；珍藏本（os_cafe_rare.js）擺最上層，這週來的那本也在那裡買
 //   settle(o)    結算（os_cafe.js）把一批客人寫進存檔的同一次叫一遍：真的坐下的客人照時間順序，誰還書、誰借書、誰薦書
 //   offer(entry) 多一本客人推薦的書（進薦書，不直接進書櫃）
 // 資料都在 app_data book_cafe：
 //   books [{ id, title, author, by, key, g, note, cat, ts, price?, day?, t?, loan:{who,key,g,day,t,line}?, last:{who,key,day,t,line}? }]  新的在前，最多 120 本
 //   recs  [{ id, title, author, by, key, g, note, cat, price, day, ts }]  還沒買的推薦，新的在前，最多 24 筆
-//   lends [{ id, day, t, act:'loan'|'return', who, key, g, bookId, title, line, sent? }]  新的在前，最多 80 筆
+//   lends [{ id, day, t, act:'loan'|'return'|'look', who, key, g, bookId, title, line, sent? }]  新的在前，最多 80 筆；look＝走過去看珍藏本
+//   rares 珍藏本，格式和規則在 os_cafe_rare.js（不外借、不算進 120 本）
 //     🚨 不混進 visits：每週數字、店員的帳、經理都在讀 visits，借還不是來客也不是成交
 //   npc 那一格每個人多兩樣：told＝這位常客推薦過哪些書（同一本不推第二次）、book＝想推薦、這次還輪不到的那本
 // 規則是純函式（step／purchase），亂數從外面給；不叫模型、不開計時器。樣式在 css/os_cafe_books.css（ocb-）。
-// 要排在 os_cafe.js、os_cafe_shift.js（第二層小窗 dlg）後面。
+// 要排在 os_cafe.js、os_cafe_shift.js（第二層小窗 dlg）、os_cafe_rare.js 後面。
 // ============================================================
 (function () {
     'use strict';
@@ -21,6 +22,7 @@
     const _g = (k) => win[k] || window[k];
     const _C = () => _g('OS_CAFE');
     const _B = () => { const C = _C(); return C && C._b; };
+    const _R = () => _g('OS_CAFE_RARE');
     const _REG = () => _g('OS_CAFE_REGULARS') || { TYPES: {}, PEOPLE: [] };
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -148,12 +150,13 @@
     const mkRec = (o) => ({ id: o.id, title: String(o.title).slice(0, 40), author: o.author || '', by: o.by || '', key: o.key || '', g: o.g || '', note: String(o.note || '').slice(0, 60), cat: catOf(o), price: priceOf(o.title), day: o.day, ts: o.ts || 0 });
 
     // 一批客人照時間跑一遍。
-    //   o = { books, recs, lends, npcs, guests:[{day,t,key,name,g}], now:{day,t}, rand, mkId, ts }
+    //   o = { books, recs, lends, rares, npcs, guests:[{day,t,key,name,g}], now:{day,t}, rand, mkId, ts }
     //   npcs 會直接改（told、book）；其他都回新的一份。沒有任何變動時 changed＝false
     function step(o) {
         const rand = o.rand || Math.random, npcs = o.npcs || {}, now = at(o.now.day, o.now.t);
         const books = shape(o.books), oldLends = Array.isArray(o.lends) ? o.lends : [], fresh = [];
-        let recs = shapeRecs(o.recs), news = 0;
+        let recs = shapeRecs(o.recs), news = 0, looks = 0;
+        const rares = (Array.isArray(o.rares) ? o.rares : []).filter(Boolean).map(r => Object.assign({}, r, { seen: (r.seen || []).slice() }));
         const said = new Set(oldLends.slice(0, 24).map(x => x.line));   // 最近出現過的句子先不用
         const oneOf = (list) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
         const say = (pool) => { const left = pool.filter(x => !said.has(x)), s = oneOf(left.length ? left : pool); said.add(s); return s; };
@@ -187,6 +190,11 @@
                     write('loan', b, b.loan, g.day, g.t, line);
                 }
             }
+            // 剛入藏的珍藏本：常客走過去看一眼，留一句話（每人每本一次）
+            if (rares.length && LIST[g.key] && _R()) {
+                const k = _R().look({ rares, guest: g, rand, said });
+                if (k) { looks++; write('look', k.book, { who: g.name, key: g.key, g: g.g }, g.day, g.t, k.line); }
+            }
             // 書裡的角色第一次上門留的那本；這次名額滿了就留在他身上，下次來再說
             if (st && st.book && st.book.title) {
                 if (have(books, recs, st.book.title)) delete st.book;
@@ -206,7 +214,7 @@
         sweep(now);
         recs = recs.slice(0, RULE.recs);
         const lends = fresh.reverse().concat(oldLends).map((x, i) => [x, i]).sort((a, b) => (at(b[0].day, b[0].t) - at(a[0].day, a[0].t)) || (a[1] - b[1])).map(x => x[0]).slice(0, RULE.lends);
-        return { books, recs, lends, changed: !!(fresh.length || news), loans: fresh.filter(x => x.act === 'loan').length, backs: fresh.filter(x => x.act === 'return').length, news };
+        return { books, recs, lends, rares, looks, changed: !!(fresh.length || news), loans: fresh.filter(x => x.act === 'loan').length, backs: fresh.filter(x => x.act === 'return').length, news };
     }
 
     // 買一本：能不能買、買了各格變成什麼。o = { books, recs, coins, now:{day,t,ts} }
@@ -221,11 +229,11 @@
     }
 
     // ── 存檔那一側（os_cafe.js 的結算在鎖裡叫 settle；買書、薦書自己進鎖）──
-    const _clean = (r) => ({ books: r.books, recs: r.recs, lends: r.lends });
+    const _clean = (r) => Object.assign({ books: r.books, recs: r.recs, lends: r.lends }, r.looks ? { rares: r.rares } : {});
     async function settle(o) {
         const B = _B();
-        const [books, recs, lends] = [await B.getStrict('books', []), await B.getStrict('recs', []), await B.getStrict('lends', [])];
-        const r = step(Object.assign({ books, recs, lends, mkId: B.mkId, ts: Date.now() }, o));
+        const [books, recs, lends, rares] = [await B.getStrict('books', []), await B.getStrict('recs', []), await B.getStrict('lends', []), await B.getStrict('rares', [])];
+        const r = step(Object.assign({ books, recs, lends, rares, mkId: B.mkId, ts: Date.now() }, o));
         if (r.changed) await B.setMany(_clean(r));
         return r;
     }
@@ -237,6 +245,17 @@
             if (!r.ok) return r;
             fd.coins -= r.cost; fd._why = 'book';
             await B.setMany({ fund: fd, books: r.books, recs: r.recs });   // 扣錢、進書櫃、從薦書拿掉是同一筆寫入
+            return r;
+        });
+    }
+    function buyRare(id) {
+        const B = _B();
+        return B.locked(async () => {
+            const fd = await B.fundLoad(), now = Date.now();
+            const r = _R().purchase({ rares: await B.getStrict('rares', []), coins: fd.coins, now: { day: B.dayNum(now), t: B.minOf(now) } }, id);
+            if (!r.ok) return r;
+            fd.coins -= r.cost; fd._why = 'rare';
+            await B.setMany({ fund: fd, rares: r.rares });
             return r;
         });
     }
@@ -294,6 +313,7 @@
         return out.filter(Boolean);
     }
     function cover(b, tagged) {   // tagged＝右下角要掛書價，分類那兩個字先不寫，不然只露一半
+        if (b.isRare) return _R().cover(b);
         const [bg, c, a] = COLORS[catOf(b)], lines = wrap(b.title), n = lines.length;
         const fs = Math.min(25, 146 / Math.max(...lines.map(unit))), gap = Math.min(29, fs * 1.32), y0 = n === 1 ? 74 : 54, end = y0 + (n - 1) * gap;
         const ay = n > 2 ? Math.max(112, end + 5) : 97, k = n > 2 ? Math.min(.9, (216 - ay) / 110) : 1;
@@ -353,8 +373,8 @@
             (l.price ? '<div class="ocb-side">' + (l.item ? foodPic(l, menu) : '') + '<em>+' + fmt(l.price) + ' 元</em></div>' : '') + '</article>';
     }
     function lendHtml(l) {
-        const kind = l.act === 'loan' ? '借書' : l.sent ? '託人還書' : '還書';
-        return '<article class="ocb-entry is-' + (l.act === 'loan' ? 'loan' : 'return') + '" data-id="' + esc(l.id) + '"><div class="ocb-main">' +
+        const kind = l.act === 'look' ? '看珍藏' : l.act === 'loan' ? '借書' : l.sent ? '託人還書' : '還書';
+        return '<article class="ocb-entry is-' + (l.act === 'loan' || l.act === 'look' ? l.act : 'return') + '" data-id="' + esc(l.id) + '"><div class="ocb-main">' +
             '<small>' + md(l.day) + ' ' + _B().hm(l.t) + '　·　' + kind + '</small><h3>' + esc(l.who) + typeTag(l.g) + '</h3>' +
             '<b class="ocb-bookname">《' + esc(l.title) + '》</b><p>' + esc(l.line) + '</p></div>' +
             '<div class="ocb-side"><button type="button" class="ocb-pull ocd-nav" data-ocb="pull" data-book="' + esc(l.bookId) + '">抽書 ›</button></div></article>';
@@ -422,11 +442,14 @@
     // ── 📚 書櫃 ──
     const MODES = [['shelf', '書櫃'], ['out', '借出中'], ['recs', '客人薦書']];
     const inMode = (b, m) => m === 'recs' ? !!b.isRec : m === 'out' ? !!b.loan : !b.isRec;
-    const hitOf = (b, q) => !q || [b.title, b.author, b.by, b.loan && b.loan.who].some(t => t && String(t).toLowerCase().includes(q));
+    const hitOf = (b, q) => !q || [b.title, b.author, b.by, b.loan && b.loan.who, b.isRare && '珍藏本'].some(t => t && String(t).toLowerCase().includes(q));
     async function shelfFacts() {
         const B = _B();
-        const [books, recs, lends, fund] = await Promise.all([B.get('books', []), B.get('recs', []), B.get('lends', []), _C().getFund().catch(() => null)]);
-        return { all: shape(books).concat(shapeRecs(recs).map(r => Object.assign(r, { isRec: true }))), own: (books || []).filter(b => b && b.title).length, lends: (lends || []).filter(Boolean), coins: fund ? fund.coins : null };
+        const [books, recs, lends, fund, rares] = await Promise.all([B.get('books', []), B.get('recs', []), B.get('lends', []), _C().getFund().catch(() => null), B.get('rares', [])]);
+        // 珍藏本排最前面：這週來的那本（還沒買），再來是已經入藏的，新的在前
+        const R = _R(), today = B.dayNum(Date.now()), now = R && R.offer(rares, today);
+        const top = R ? (now ? [Object.assign({}, now, { isRare: true, own: false })] : []).concat(R.shape(rares)) : [];
+        return { today, all: top.concat(shape(books), shapeRecs(recs).map(r => Object.assign(r, { isRec: true }))), own: (books || []).filter(b => b && b.title).length, lends: (lends || []).filter(Boolean), coins: fund ? fund.coins : null };
     }
     async function shelf(body) {
         const my = ++_seq, d = await shelfFacts();
@@ -482,10 +505,22 @@
         if (RO) { const ro = new RO(() => { if (!root.isConnected) return ro.disconnect(); if (root.__d) draw(root, st); }); ro.observe(root.querySelector('.ocb-stage')); }
     }
     function flip(root, st, by) {
-        const per = root.__per || 6, to = st.first + by * per;
-        if (to < 0 || to >= (root.__n || 0)) return;
+        const to = (root.__starts || [0])[(root.__page || 0) + by];
+        if (to == null) return;
         st.first = to;
         draw(root, st);
+    }
+    // 一頁兩層怎麼擺：有珍藏本的頁，上層整層給珍藏本、下層放一般的書；珍藏本擺完之後兩層都是一般的書。
+    //   start＝這頁第一本在「照頁數順下來」的第幾個，窗變寬變窄時照它找回原本看的那一頁
+    function pagesOf(rares, list, n) {
+        const pages = [];
+        let i = 0, r = 0, start = 0;
+        do {
+            const top = rares.slice(r, r + n), k = top.length ? n : n * 2, rest = list.slice(i, i + k);
+            pages.push({ start, rare: !!top.length, rows: top.length ? [top, rest] : [rest.slice(0, n), rest.slice(n)] });
+            start += top.length + rest.length; r += n; i += k;
+        } while (r < rares.length || i < list.length);
+        return pages;
     }
     // 兩層木架照窗的大小算：窗夠寬一層放更多本（3～6），窗太矮就整座縮小，不往下長
     function measure(root) {
@@ -495,26 +530,31 @@
         return { u, n: Math.max(3, Math.min(6, Math.floor((w / u - 3.6) / 32.1 + 0.01))) };
     }
     function bookHtml(b) {
-        const label = b.title + (b.loan ? '，' + b.loan.who + '借走了' : b.isRec ? '，' + b.price + ' 元' : '');
-        return '<button type="button" class="ocb-book ocd-nav" data-book="' + esc(b.id) + '" aria-label="' + esc(label) + '">' + (b.loan
+        const sale = b.isRec || (b.isRare && !b.own);
+        const label = b.title + (b.loan ? '，' + b.loan.who + '借走了' : b.isRare ? (b.own ? '，珍藏本' : '，這週的珍藏本，' + b.price + ' 元') : b.isRec ? '，' + b.price + ' 元' : '');
+        return '<button type="button" class="ocb-book ocd-nav' + (b.isRare ? ' is-rare' : '') + '" data-book="' + esc(b.id) + '" aria-label="' + esc(label) + '">' + (b.loan
             ? '<span class="ocb-ghost"><span class="ocb-slip"><span class="ocb-stamp">借出中</span><b>' + esc(b.title) + '</b><strong>' + esc(b.loan.who) + '</strong><small>' + md(b.loan.day) + ' 借走</small></span></span>'
-            : cover(b, b.isRec) + (b.isRec ? '<span class="ocb-price">' + fmt(b.price) + ' 元</span>' : '')) + '</button>';
+            : cover(b, b.isRec) + (b.isRare && sale ? '<span class="ocb-week">本週</span>' : '') + (sale ? '<span class="ocb-price">' + fmt(b.price) + ' 元</span>' : '')) + '</button>';
     }
     function draw(root, st) {
         const d = root.__d, q = st.q.trim().toLowerCase(), hits = d.all.filter(b => hitOf(b, q));
         root.querySelector('.ocb-finder').hidden = !st.find;
         root.querySelector('.ocb-find').innerHTML = fa(st.find ? 'xmark' : 'magnifying-glass');
-        root.querySelectorAll('[data-ocb-m]').forEach(b => { const on = b.dataset.ocbM === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.querySelector('i').textContent = hits.filter(x => inMode(x, b.dataset.ocbM)).length; });
-        const list = hits.filter(b => inMode(b, st.mode)), M = measure(root), per = M.n * 2, box = root.querySelector('.ocb-case');
-        const pages = Math.max(1, Math.ceil(list.length / per)), page = Math.max(0, Math.min(pages - 1, Math.floor(st.first / per)));
-        st.first = page * per; root.__per = per; root.__n = list.length;
+        root.querySelectorAll('[data-ocb-m]').forEach(b => { const on = b.dataset.ocbM === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.querySelector('i').textContent = hits.filter(x => inMode(x, b.dataset.ocbM) && !(x.isRare && !x.own)).length; });
+        const list = hits.filter(b => inMode(b, st.mode)), M = measure(root), box = root.querySelector('.ocb-case');
+        const all = pagesOf(list.filter(b => b.isRare), list.filter(b => !b.isRare), M.n), pages = all.length;
+        let page = 0;
+        while (page < pages - 1 && all[page + 1].start <= st.first) page++;
+        st.first = all[page].start; root.__page = page; root.__starts = all.map(p => p.start);
         box.style.setProperty('--ocb-u', M.u + 'px');
         box.style.setProperty('--ocb-n', M.n);
-        const chunk = list.slice(page * per, page * per + per);
         const waiting = d.all.some(b => b.isRec);
         const none = q ? '<p>找不到「' + esc(st.q.trim()) + '」。</p>' : st.mode === 'out' ? '<p>書都在架上。</p>'
             : st.mode === 'recs' ? '<p>還沒有新的推薦。</p>' : '<p>書櫃還空著。</p>' + (waiting ? '<button type="button" class="ocd-nav" data-ocb="recs">看客人推薦的書</button>' : '<p>常客來店裡，會推薦他喜歡的書。</p>');
-        root.querySelector('.ocb-inside').innerHTML = [0, 1].map(r => '<div class="ocb-row">' + (chunk.length ? '<div class="ocb-books">' + chunk.slice(r * M.n, r * M.n + M.n).map(bookHtml).join('') + '</div>' : r ? '' : '<div class="ocb-void">' + none + '</div>') + '</div><div class="ocb-plank"></div>').join('');
+        root.querySelector('.ocb-inside').innerHTML = all[page].rows.map((row, r) => {
+            const rare = all[page].rare && !r, blank = !row.length && (all[page].rare ? page === 0 && !d.own && !q : !r);   // 一本都沒有時講一句；有珍藏本就講在下層
+            return '<div class="ocb-row' + (rare ? ' is-rare' : '') + '">' + (row.length ? '<div class="ocb-books">' + row.map(bookHtml).join('') + '</div>' : blank ? '<div class="ocb-void">' + none + '</div>' : '') + '</div><div class="ocb-plank' + (rare ? ' is-rare' : '') + '">' + (rare ? '<b>珍藏</b>' : '') + '</div>';
+        }).join('');
         root.querySelector('[data-ocb="prev"]').disabled = page === 0;
         root.querySelector('[data-ocb="next"]').disabled = page >= pages - 1;
         root.querySelector('.ocb-base span').textContent = '第 ' + (page + 1) + (st.mode === 'recs' ? ' 頁' : ' 櫃') + '　/　' + pages;
@@ -526,7 +566,8 @@
         const input = root.querySelector('.ocb-q');
         st.mode = b.isRec ? 'recs' : 'shelf'; st.q = input.value = ''; st.find = false;
         draw(root, st);   // 先收掉找書那一格，一頁放幾本才量得準
-        st.first = root.__d.all.filter(x => inMode(x, st.mode)).indexOf(b);
+        const list = root.__d.all.filter(x => inMode(x, st.mode));
+        st.first = pagesOf(list.filter(x => x.isRare), list.filter(x => !x.isRare), measure(root).n).find(p => p.rows.some(r => r.includes(b))).start;
         draw(root, st);
     }
 
@@ -535,7 +576,8 @@
     function show(body, root, st, id, fromLog) {
         const d = root.__d, b = d.all.find(x => x.id === id);
         if (!b) return toast('找不到這本書了', 'warn');
-        const L = b.loan, own = d.all.filter(x => !x.isRec), no = b.isRec ? 0 : own.length - own.indexOf(b);
+        if (b.isRare) return showRare(body, root, st, b, fromLog);
+        const L = b.loan, own = d.all.filter(x => !x.isRec && !x.isRare), no = b.isRec ? 0 : own.length - own.indexOf(b);
         const past = d.lends.filter(x => x.bookId === b.id).slice(0, 6);
         const short = d.coins == null ? 0 : b.price - d.coins, full = d.own >= RULE.books;
         const card = b.isRec
@@ -549,31 +591,52 @@
         const html = '<div class="ocb-spread"><div class="ocb-hold">' + cover(b) + '</div><div class="ocb-intro"><small>' + CATS[b.cat] + (b.by ? '　·　' + esc(b.by) + '推薦' : '') + '</small><h3>' + esc(b.title) + '</h3>' +
             (b.author ? '<small>' + esc(b.author) + '　著</small>' : '') + (b.note ? '<p>「' + esc(b.note) + '」</p>' : '') + '</div></div>' + card +
             '<button type="button" class="ocsh-act ocsh-act2 ocd-nav" data-ocb="' + (fromLog ? 'tolog' : 'shut') + '">' + (fromLog ? '回訪客簿' : '回書櫃') + '</button>';
-        dlg(body, b.isRec ? '客人薦書' : L ? '借出中的書' : '視差藏書 · ' + String(no).padStart(3, '0'), html, async (e, ov, close) => {
+        dlg(body, b.isRec ? '客人薦書' : L ? '借出中的書' : '視差藏書 · ' + String(no).padStart(3, '0'), html, (e, ov, close) => {
             const t = e.target.closest('button');
             if (!t || t.disabled) return;
             if (t.dataset.ocb === 'shut') return close();
             if (t.dataset.ocb === 'tolog') { close(); return _B().openTab('log'); }
-            if (!t.matches('.ocb-buy')) return;
-            t.disabled = true;
-            const r = await buy(id).catch(err => { console.warn('[CafeBooks] 沒買成', err); return { ok: false, why: '沒買成，等一下再試' }; });
-            if (!r.ok) {
-                toast(r.why, 'warn');
-                close();
-                return shelf(body);
-            }
-            _B().refreshStats();
-            close();
-            toast('《' + r.book.title + '》放進書櫃了，帳戶扣 ' + fmt(r.cost) + ' 元', 'success');
-            if (!root.isConnected) return;
-            root.__d = await shelfFacts();
-            reveal(root, st, id);
-            const el = Array.from(root.querySelectorAll('.ocb-book')).find(x => x.dataset.book === id);
-            if (el && el.animate && !win.matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: 'translateY(-18px) scale(1.09)' }, { transform: 'translateY(0)' }], { duration: 400, easing: 'ease-out' });
+            if (t.matches('.ocb-buy')) { t.disabled = true; return bought(body, root, st, id, buy(id), close, '書櫃'); }
         });
     }
 
-    const OS_CAFE_BOOKS = { log, shelf, settle, buy, offer, _pure: { step, purchase, shape, shapeRecs, merge, wrap, catOf, priceOf, RULE, CATS, LIST, LINES } };
+    // 珍藏本：還沒買的是訂購單（跟薦書同一個樣子，先寫價錢和付完剩多少），買了的是典藏卡，看得到誰來看過
+    const week = (day) => md(day) + '（' + '日一二三四五六'[new Date(day * DAY_MS).getUTCDay()] + '）';
+    function showRare(body, root, st, b, fromLog) {
+        const d = root.__d, R = _R(), mine = d.all.filter(x => x.isRare && x.own), short = d.coins == null ? 0 : b.price - d.coins, last = b.day + R.HOT - 1;
+        const card = b.own
+            ? '<div class="ocb-paper"><div class="ocb-ptop"><b>典藏卡</b><span class="ocb-stamp">館藏</span></div>' + pair('入藏', md(b.day)) + pair('書價', fmt(b.paid || b.price) + ' 元') +
+                (d.today <= last ? pair('常客多來', '到 ' + week(last)) : '') + '<p class="is-plain">放在店裡看，不外借。</p></div>' +
+                (b.seen.length ? '<div class="ocb-past is-seen"><b>來看過的常客</b>' + b.seen.slice(0, 12).map(x => '<div><span>' + md(x.day) + '</span><span>' + esc(x.who) + '</span><p>' + esc(x.line) + '</p></div>').join('') + '</div>' : '')
+            : '<div class="ocb-paper"><div class="ocb-ptop"><b>珍本訂購單</b><span class="ocb-stamp">未入藏</span></div>' + pair('書價', fmt(b.price) + ' 元') +
+                (d.coins == null ? pair('帳戶', '讀不到') : pair('帳戶', fmt(d.coins) + ' 元') + (short > 0 ? pair('還差', fmt(short) + ' 元', 'is-short') : pair('購後餘額', fmt(d.coins - b.price) + ' 元'))) +
+                pair('這本放到', week(R.weekEnd(d.today))) + pair('入藏之後', '常客多來 ' + R.HOT + ' 天') + '</div>' +
+                '<button type="button" class="ocsh-act ocb-buy"' + (short > 0 || d.coins == null ? ' disabled' : '') + '>' + (short > 0 ? '還差 ' + fmt(short) + ' 元' : '買下這本') + '</button>';
+        const html = '<div class="ocb-spread"><div class="ocb-hold">' + cover(b) + '</div><div class="ocb-intro"><small>' + (b.own ? '珍藏本' : '一週一本') + '</small><h3>' + esc(b.title) + '</h3><small>' + esc(b.author) + '　著</small><p>' + esc(b.note) + '</p></div></div>' + card +
+            '<button type="button" class="ocsh-act ocsh-act2 ocd-nav" data-ocb="' + (fromLog ? 'tolog' : 'shut') + '">' + (fromLog ? '回訪客簿' : '回書櫃') + '</button>';
+        dlg(body, b.own ? '珍藏 · 第 ' + (mine.length - mine.findIndex(x => x.id === b.id)) + ' 本' : '這週的珍藏本', html, (e, ov, close) => {
+            const t = e.target.closest('button');
+            if (!t || t.disabled) return;
+            if (t.dataset.ocb === 'shut') return close();
+            if (t.dataset.ocb === 'tolog') { close(); return _B().openTab('log'); }
+            if (t.matches('.ocb-buy')) { t.disabled = true; return bought(body, root, st, b.id, buyRare(b.id), close, '最上層'); }
+        });
+    }
+    // 買完：扣錢提示、翻到那一頁、那本落到架上
+    async function bought(body, root, st, id, buying, close, where) {
+        const r = await buying.catch(err => { console.warn('[CafeBooks] 沒買成', err); return { ok: false, why: '沒買成，等一下再試' }; });
+        close();
+        if (!r.ok) { toast(r.why, 'warn'); return shelf(body); }
+        _B().refreshStats();
+        toast('《' + r.book.title + '》放進' + where + '了，帳戶扣 ' + fmt(r.cost) + ' 元', 'success');
+        if (!root.isConnected) return;
+        root.__d = await shelfFacts();
+        reveal(root, st, id);
+        const el = Array.from(root.querySelectorAll('.ocb-book')).find(x => x.dataset.book === id);
+        if (el && el.animate && !win.matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: 'translateY(-18px) scale(1.09)' }, { transform: 'translateY(0)' }], { duration: 400, easing: 'ease-out' });
+    }
+
+    const OS_CAFE_BOOKS = { log, shelf, settle, buy, buyRare, offer, _pure: { step, purchase, pagesOf, shape, shapeRecs, merge, wrap, catOf, priceOf, RULE, CATS, LIST, LINES } };
     win.OS_CAFE_BOOKS = OS_CAFE_BOOKS;
     if (win !== window) { try { window.OS_CAFE_BOOKS = OS_CAFE_BOOKS; } catch (e) {} }
 })();

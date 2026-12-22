@@ -25,6 +25,7 @@
 .ocb-entry.miss .ocb-main > p { color: #7d5a39; }
 .ocb-entry.is-loan small { color: #8f4e13; }
 .ocb-entry.is-return small { color: #3f6b4c; }
+.ocb-entry.is-look small { color: #8a5f12; }
 .ocb-side { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 58px; }
 .ocb-side .ocd-pic { width: 46px; height: 46px; }
 .ocb-side .ocd-pic > i { font-size: 20px; color: #9a6a3a; }
@@ -73,6 +74,15 @@
 .ocb-ctext text { font-family: "Noto Serif TC", PMingLiU, serif; font-weight: 700; }
 .ocb-price { position: absolute; right: -4%; bottom: 4%; padding: 1px 6px; border: 1px solid #cca979; border-radius: 3px; background: #ffe2a7; color: #633921; font-size: max(12px, calc(3.45 * var(--ocb-u))); font-weight: 700; line-height: 1.45; white-space: nowrap; transform: rotate(-4deg); box-shadow: 1px 2px 4px rgba(67, 30, 17, .43); }
 
+/* 最上層：珍藏本（封面在 os_cafe_rare.js）。墨綠絨布、上緣一排暖光，木板中間釘一塊銅牌 */
+.ocb-row.is-rare { background: linear-gradient(rgba(10, 16, 12, .5), rgba(12, 20, 15, 0) 26%, rgba(12, 20, 15, 0) 72%, rgba(6, 12, 9, .6)), radial-gradient(ellipse 34% 78% at 20% -8%, rgba(255, 226, 158, .5), transparent 72%), radial-gradient(ellipse 34% 78% at 50% -8%, rgba(255, 226, 158, .5), transparent 72%), radial-gradient(ellipse 34% 78% at 80% -8%, rgba(255, 226, 158, .5), transparent 72%), repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 4px), #24473a; box-shadow: inset 0 2px 0 #d9a956, inset 0 3px 0 #6d4419, inset 6px 0 10px rgba(8, 16, 12, .6), inset -5px 0 10px rgba(8, 16, 12, .55); }
+.ocb-row.is-rare::before { background: linear-gradient(#17332a, #336350); }
+.ocb-plank.is-rare { background: linear-gradient(#ffdf9c 0 9%, #cf9148 15%, #a86a31 69%, #744225 78%, #502511 99%); }
+.ocb-plank.is-rare b { position: absolute; top: 50%; left: 50%; padding: 0 calc(2.6 * var(--ocb-u)); border: 1px solid #8d5e22; border-radius: 3px; background: linear-gradient(#ffeeb9, #dcae5c 45%, #c08a3b 55%, #efcd85); color: #55310f; font: 700 max(11px, calc(2.9 * var(--ocb-u)))/1.5 "Noto Serif TC", PMingLiU, serif; letter-spacing: .3em; text-indent: .3em; white-space: nowrap; transform: translate(-50%, -50%); box-shadow: 0 1px 2px rgba(45, 18, 5, .6), inset 0 1px rgba(255, 255, 255, .6); }
+.ocb-cover.is-rare { box-shadow: 0 1px #7d5a20, 1px 3px #ffe5a0, 1px 4px #c1913f; }
+.ocb-week { position: absolute; top: calc(-1 * var(--ocb-u)); left: calc(-1.2 * var(--ocb-u)); padding: 1px 7px; border-radius: 3px; background: #a83a2b; color: #fff0d2; font-size: max(11.5px, calc(3.2 * var(--ocb-u))); font-weight: 700; line-height: 1.5; transform: rotate(-6deg); box-shadow: 1px 2px 4px rgba(30, 10, 4, .5); }
+.ocb-book.is-rare .ocb-price { bottom: -4%; background: linear-gradient(#fff0c0, #f0c877); border-color: #a87630; }
+
 /* 借出去的那一格：原位釘著借閱卡 */
 .ocb-ghost { display: flex; align-items: center; width: 100%; height: 98%; border-radius: 4px; background: rgba(49, 23, 8, .31); box-shadow: inset 0 1px 10px rgba(32, 15, 9, .33); }
 .ocb-slip { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; width: 94%; height: 92%; margin: auto; padding: calc(2.6 * var(--ocb-u)) 3px calc(.6 * var(--ocb-u)); background: repeating-linear-gradient(#fff7e4 0 calc(5.6 * var(--ocb-u)), #e3d3b5 calc(5.6 * var(--ocb-u)) calc(5.8 * var(--ocb-u))); color: #503420; font-size: max(11.5px, calc(3.05 * var(--ocb-u))); line-height: 1.25; transform: rotate(4deg); }
@@ -108,6 +118,8 @@
 .ocb-past > b { display: block; margin-bottom: 2px; font-size: 14px; color: #5d3c22; }
 .ocb-past > div { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #d8bd93; }
 .ocb-past span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocb-past.is-seen > div { grid-template-columns: 48px minmax(0, 1fr); }
+.ocb-past.is-seen p { grid-column: 2; margin: -4px 0 0; font: 400 15px/1.6 "LXGW WenKai TC", KaiTi, "DFKai-SB", "Noto Serif TC", serif; color: #2a5c62; overflow-wrap: anywhere; }
 .ocsh-dlg .ocb-buy:disabled { background: #cdb798; color: #5a4028; cursor: default; }
 
 /* 「你回來啦！」裡那一行借還動態（os_cafe_desk.js 的 back） */
