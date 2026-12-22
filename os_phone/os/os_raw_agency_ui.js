@@ -3296,6 +3296,32 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
 
     // 出道公演打完的紀錄（12-14）：練習生資料夾的「團的履歷」那一頁（封面不再有公演那列）
     const Team = () => win.OS_RAW_TEAM || window.OS_RAW_TEAM;
+    const heShe = () => R().get().team === 'girl' ? '她' : '他';
+    // 公演過了、名單公布以後沒上台的人：先看小人走出排練室（不叫模型），想看誰才按「看他怎麼走」演一場（一通）
+    function cutScene() {
+        const st = R().get(), ids = (st.debut && st.debut.passed && st.debut.out) || [], ppl = st.members.filter(m => ids.includes(m.id));
+        if (!root || !ppl.length) return;
+        exitOf(ppl, '名單公布了', `${ppl.map(m => m.name).join('、')}這次沒有出道，先留在公司繼續練習。準備新單曲的時候，可以再加進團裡。`,
+            '這位練習生剛知道自己沒有進出道名單。他沒有離開公司，之後還有加入的機會；這場只寫名單公布以後、他走出排練室的這一段。');
+    }
+    function exitOf(ppl, title, note, situation) {
+        Team().exitScene(root, { title, note, people: ppl, esc, fa, charOf: (m) => Looks.char(m.look), asleep: () => E().wakeForDraw(), still: !FX() || FX().off(),
+            btn: (m) => `看${ppl.length > 1 ? m.name : heShe()}怎麼走`, onScene: (m) => exitTheater(m, situation), onClose: () => { if (root) renderAll(); } });
+    }
+    async function exitTheater(m, situation) {
+        const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, P = m.profile || {};
+        if (!SP || !SP.ask) { toast('現在寫不了劇情', 'bad'); return false; }
+        toast('正在把這一場寫成劇情…');
+        const sys = '把一位素顏企劃練習生的這個時刻寫成一場完整的小劇場（10～20 句）。照他的個性和講話方式寫，不說教，不替他把心情說破。經紀人就是看這齣戲的人，劇本裡不替經紀人說話、不替經紀人做決定。\n\n' + (await SP.rules()) + '\n\n' + rawTime();
+        const user = [`第 ${st.week} 週，素顏企劃 RAW（維斯頓娛樂底下的${st.team === 'girl' ? '女團' : '男團'}企劃）。${r.teamLine()}`, '這一場：' + situation,
+            `主角：${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}${P.tagline ? '，' + P.tagline : ''}）${P.voice ? '；講話：' + P.voice : ''}${P.why ? '；想要的：' + P.why : ''}`,
+            `心情 ${m.mood}、對經紀人的信任 ${m.trust != null ? m.trust : 60}`, '出道的人：' + r.team().map(x => x.name).join('、')].join('\n');
+        let c = '';
+        try { c = SP.content(r.memoPull(await SP.ask([{ role: 'system', content: sys }, { role: 'user', content: user }], Object.assign({}, RAW_ALONE, { task: 'raw_pair', label: '素顏企劃・團員小事件演出來', meta: { keepCodeFences: true } }))).text); }
+        catch (e) { console.warn('[RAW 團的事] 劇情沒寫成', e); }
+        if (!c) { toast('這次沒寫出來，等等再試一次', 'bad'); return false; }
+        return playTheater(m.name, SP.avatars(c, [{ name: m.name, look: lookText(m) }]));
+    }
     function openTeam(tab) {
         const body = sheet('練習生資料夾', `${folderTabs('team')}<div class="rawa-debut-rec is-team"><div class="rtm-body" data-r="team"></div></div>`, { wide: true, cls: 'is-obj is-folder' });
         Team().paint(body.querySelector('[data-r="team"]'), { esc, fa, toast, tab: tab || 'name', record: debutRecord(), face: (x) => x.photo ? Photos.url(x.photo).then(v => v ? `<img src="${esc(v)}" alt="" draggable="false">` : '') : '', redraw: (k) => { sfx('slot'); openTeam(k); } });
@@ -3581,7 +3607,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'show': openShow(); break;
             case 'show-start': { r.showStart(ui.showCenter); openShow(); const el = root.querySelector('.rawa-show'); if (el && FX() && !FX().off()) FX().spot(el, { onHit: (j) => { const h = sfx('scream'); if (h) j.snd.push(h); } }); else sfx('scream'); break; }   // 舞台被照亮那一格觀眾才叫、點一下跳完跟著收；演出動畫關掉＝公演開始那一下直接叫
             case 'show-close': { const el = root.querySelector('.rawa-show'); pageGo(() => { if (el) el.remove(); showDispose(); }, el); break; }
-            case 'show-finish': { r.showFinish(); sfx('cheer'); const el = root.querySelector('.rawa-show'); pageGo(() => { if (el) el.remove(); showDispose(); renderAll(); }, el); break; }
+            case 'show-finish': { r.showFinish(); sfx('cheer'); const el = root.querySelector('.rawa-show'); pageGo(() => { if (el) el.remove(); showDispose(); renderAll(); cutScene(); }, el); break; }
         }
     }
     // 連刷：按下去那一格開始，拖過的格子都刷；放開算一筆（復原一次回到按下去之前）

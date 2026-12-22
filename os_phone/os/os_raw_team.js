@@ -83,5 +83,60 @@
 <div class="rtm-colors"><button type="button" class="rtm-color is-none${c ? '' : ' is-on'}" data-rtm-act data-rtm-color="" aria-label="不選" title="不選">${fa('fa-ban')}</button>${COLORS.map(x => `<button type="button" class="rtm-color${c && c.id === x.id ? ' is-on' : ''}" data-rtm-act data-rtm-color="${x.id}" style="--c:${x.hex}" aria-label="${esc(x.name)}" title="${esc(x.name)}"></button>`).join('')}</div></div></div>`;
     }
 
-    win.OS_RAW_TEAM = window.OS_RAW_TEAM = { PROJECT, COLORS, named, name, setName, color, setColor, line, paint };
+    // ── 走出去的那一下：站著、低頭、轉身走出排練室（衣櫥現成的 idle 和 walk，表情 tired、teary；沒有「收東西」「邊哭邊走」的動作）。
+    //   點一下直接走完；走完自己停，不留計時器。o：{ title, note, people, charOf, asleep, esc, fa, still, btn（每個人底下那顆的字）, onScene(m), close（收掉的字）, onClose }
+    const EXIT = { stand: 2.6, gap: 0.55, walk: 3.4 };
+    function exitScene(host, o) {
+        const { esc, fa } = o, ppl = o.people.slice(0, 6), n = ppl.length;
+        const el = document.createElement('div');
+        el.className = 'rtm-exit';
+        el.style.setProperty('--n', String(Math.max(1, n)));
+        el.innerHTML = `<div class="rtm-exit-stage"><div class="rtm-exit-cap"><b>${esc(o.title)}</b><span>${esc(o.note || '')}</span></div>${ppl.map((m, i) => `<div class="rtm-exit-doll" style="left:${(i + 0.5) / n * 100}%"><span class="rtm-exit-fb">${esc(m.name.slice(-1))}</span></div>`).join('')}</div>
+<div class="rtm-exit-foot">${ppl.map(m => `<button type="button" class="rawa-btn is-dark" data-rtm-act data-rtm-scene="${esc(m.id)}">${esc(o.btn(m))}</button>`).join('')}<button type="button" class="rawa-btn is-rose rtm-exit-close" data-rtm-close>${fa('fa-house')}${esc(o.close || '回公司')}</button></div>`;
+        host.appendChild(el);
+        const dolls = [...el.querySelectorAll('.rtm-exit-doll')].map((d, i) => ({ d, m: ppl[i], c: null, x0: (i + 0.5) / n * 100, at: EXIT.stand + i * EXIT.gap, gone: false }));
+        dolls.forEach(s => { Promise.resolve(o.charOf(s.m)).then(c => { s.c = c; }).catch(() => {}); });
+        let t0 = 0, last = 0, held = 0, raf = 0, dead = false;
+        const end = Math.max(...dolls.map(s => s.at)) + EXIT.walk;
+        const draw = (s, t) => {
+            const k = Math.max(0, Math.min(1, (t - s.at) / EXIT.walk)), going = t >= s.at;
+            const left = (s.x0 - k * (s.x0 + 14)) + '%';
+            if (k >= 1) { s.gone = true; s.d.style.visibility = 'hidden'; return true; }
+            if (!s.c) { s.d.style.left = left; return true; }
+            if (o.asleep && o.asleep()) return false;
+            let svg = '';
+            try { svg = s.c.frame(going ? { view: 'side', motion: 'walk', expr: 'teary', t } : { view: 'front', motion: 'idle', expr: t < 1.1 ? 'tired' : 'teary', t }); } catch (e) { return false; }
+            if (!svg) return false;
+            const fb = s.d.querySelector('.rtm-exit-fb'); if (fb) fb.remove();
+            s.d.style.left = left; s.d.innerHTML = svg;
+            return true;
+        };
+        const step = (now) => {
+            if (dead || !el.isConnected) return;
+            // 角色還在做的時候先等（最多 6 秒），免得人還沒出現就走完了
+            if (!t0) { if (dolls.every(s => s.c) || now - born > 6000) t0 = now; else { raf = requestAnimationFrame(step); return; } }
+            const t = (now - t0) / 1000;
+            if (now - last >= 50 || t >= end) {
+                // 這一格畫不出來（衣櫥睡著、側面還沒備好）就停在原地等，時鐘跟著停，最多等 5 秒；不等的話人會用正面那格滑出去
+                const okAll = dolls.map(s => s.gone || draw(s, t)).every(Boolean), dt = last ? Math.min(400, now - last) : 0;
+                last = now;
+                if (!okAll && t < end && held < 5000) { held += dt; t0 += dt; }
+            }
+            if (t < end) raf = requestAnimationFrame(step); else finish();
+        };
+        const born = performance.now();
+        function finish() { dead = true; cancelAnimationFrame(raf); el.classList.add('is-done'); }
+        function close() { dead = true; cancelAnimationFrame(raf); el.remove(); }
+        if (o.still) { dolls.forEach(s => Promise.resolve(o.charOf(s.m)).then(async c => { s.c = c; if (o.asleep) await o.asleep(); if (el.isConnected) draw(s, 1.5); }).catch(() => {})); el.classList.add('is-done'); }
+        else raf = requestAnimationFrame(step);
+        el.onclick = (e) => {
+            const sc = e.target.closest('[data-rtm-scene]');
+            if (sc) { const m = ppl.find(x => x.id === sc.dataset.rtmScene); if (m && !sc.disabled) { sc.disabled = true; Promise.resolve(o.onScene(m)).then(ok => { if (el.isConnected) sc.disabled = false; }); } return; }
+            if (e.target.closest('[data-rtm-close]')) { close(); if (o.onClose) o.onClose(); return; }
+            if (!dead && t0) { t0 = performance.now() - end * 1000; }
+        };
+        return { el, close };
+    }
+
+    win.OS_RAW_TEAM = window.OS_RAW_TEAM = { PROJECT, COLORS, named, name, setName, color, setColor, line, paint, exitScene, EXIT };
 })();
