@@ -373,6 +373,7 @@ const PHONE_FILES = [
     'map/block_map.js',     // 🗺 積木地圖：世界門書的地方和路 → 拉遠是路、拉近是方塊房子（用 world_painter 畫底、map_image 的拖曳縮放）
     'map/zone_painter.js',  // 🗺 地圖進到一區：街道、街廓、設施由程式畫（新設施自動放空格），map_core 前載
     'map/city_painter.js',  // 🗺 奧瑞亞全城＋七區的斜角立體圖（程式畫 SVG、時段、活動層座標），要排在 zone_painter 後、map_core 前
+    'map/place_view.js',      // 場所平面圖；圖稿 map/places/*.js 點進場所才自己載，不登記
     'map/map_core.js',
 
     // === 🔵 微信 (WeChat) ===

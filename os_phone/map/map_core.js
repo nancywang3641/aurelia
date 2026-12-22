@@ -616,7 +616,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
                     <div class="am-grid-view" id="am-grid"></div>
                 </div>
 
-                <div id="am-detail-view" class="am-detail-overlay">
+                <div id="am-detail-view" class="am-detail-overlay"><div class="am-detail-in">
                     <div class="am-detail-header">
                         <button type="button" class="am-btn-icon am-detail-back" onclick="window.AUREALIS_MAP.closeDetail()" title="返回" aria-label="返回"><i class="fa-solid fa-chevron-left"></i></button>
                         <div class="am-detail-title-wrap">
@@ -636,7 +636,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
                         <button id="am-scan-btn" class="am-scan-btn" onclick="window.AUREALIS_MAP.scanForCharacters()"><span><i class="fa-solid fa-magnifying-glass"></i></span> 探索此地</button>
                         <button id="am-theater-btn" class="am-scan-btn" onclick="window.AUREALIS_MAP.playFacilityTheater()"><span><i class="fa-solid fa-masks-theater"></i></span> 小劇場</button>
                     </div>
-                </div>
+                </div></div>
 
                 <div id="am-char-modal" class="am-modal-overlay"></div>
                 <div id="am-mission-confirm-modal" class="am-modal-overlay"></div>
@@ -1724,6 +1724,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
         if (charGridReset) {
             charGridReset.style.backgroundImage = '';
             charGridReset.innerHTML = '';
+            charGridReset._amp = null;
         }
         // 上一輪的走路 / 冒泡定時器也要立刻收乾淨
         _clearAnimationTimers();
@@ -1762,6 +1763,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
         }
 
         const detailView = document.getElementById('am-detail-view');
+        detailView.classList.toggle('am-planned', !!_planOf(facility));
         // 地點自己的圖；沒有就等下面借劇情那一場的背景（區域舊底圖不用了）
         const _facBg = facility.imageUrl || '';
         detailView.style.backgroundImage = _facBg ? `url('${_facBg}')` : '';
@@ -1870,9 +1872,29 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
         b.disabled = false;
     }
 
+    // 奧瑞亞預設城市有平面圖的場所（place_view.js）：中間換成正俯視平面圖，人坐在圖上；其他城市、還沒有圖的場所照原本那套
+    function _planOf(fac) {
+        const PV = win.MAP_PLACE_VIEW, w = win.WORLD_RUNTIME && win.WORLD_RUNTIME.getCurrentWorld();
+        return (PV && fac && w && w.id === '__AUREALIS_DEFAULT__' && PV.has(fac.sceneId)) ? fac.sceneId : '';
+    }
+    function _renderPlan(host, id) {
+        const d = win.SCHEDULE_ENGINE && win.SCHEDULE_ENGINE.now ? win.SCHEDULE_ENGINE.now() : new Date();
+        const sm = STATE.activeFacility.sceneMap;
+        host.style.backgroundImage = '';
+        win.MAP_PLACE_VIEW.mount(host, {
+            id, minute: d.getHours() * 60 + d.getMinutes(),
+            people: STATE.generatedChars.map((c, idx) => Object.assign({}, c, { idx })),
+            finds: ((sm && sm.landmarks) || []).filter(l => l && l.isDiscovery),
+            intro: STATE.introSegments, onTalk: interactChar
+        });
+        _setDetailBtns();
+    }
+
     function renderScanResults() {
         const resultsDiv = document.getElementById('am-scan-results');
         const charGrid = document.getElementById('am-char-grid');
+        const _plan = _planOf(STATE.activeFacility);
+        if (_plan) { _clearAnimationTimers(); resultsDiv.classList.add('active'); _renderPlan(charGrid, _plan); return; }
         const introBox = document.getElementById('am-intro-container');
 
         // 有 sceneMap 也算「有內容」，這樣進設施一回來就能看到地標
@@ -1966,16 +1988,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
             }).join('');
 
             charGrid.innerHTML = landmarkHtml + charsHtml;
-            // 按鈕文字：真的有掃描結果（路人 / intro / 發現）才改「重新掃描」
-            // 只有常駐排程角色 / sceneMap 不算掃過（探索此地是去抽路人，跟 landmark 無關）
-            const reallyScanned = (STATE.introSegments && STATE.introSegments.length > 0)
-                || STATE.generatedChars.some(c => !c.isResident && !c.isLive);
-            _setScanBtn(reallyScanned
-                ? '<span>↻</span> 重新掃描'
-                : '<span><i class="fa-solid fa-magnifying-glass"></i></span> 探索此地');
-            // 🎭 小劇場鈕：在場 ≥2 位（VN 即時角色不算）才亮
-            const theaterBtn = document.getElementById('am-theater-btn');
-            if (theaterBtn) theaterBtn.classList.toggle('on', STATE.generatedChars.filter(c => c && c.name && !c.isLive).length >= 2);
+            _setDetailBtns();
 
             // 啟動走路 + 冒泡動畫
             _startCharacterAnimations(charGrid);
@@ -1986,6 +1999,19 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
             const theaterBtn = document.getElementById('am-theater-btn');
             if (theaterBtn) theaterBtn.classList.remove('on');
         }
+    }
+
+    function _setDetailBtns() {
+        // 按鈕文字：真的有掃描結果（路人 / intro / 發現）才改「重新掃描」
+        // 只有常駐排程角色 / sceneMap 不算掃過（探索此地是去抽路人，跟 landmark 無關）
+        const reallyScanned = (STATE.introSegments && STATE.introSegments.length > 0)
+            || STATE.generatedChars.some(c => !c.isResident && !c.isLive);
+        _setScanBtn(reallyScanned
+            ? '<span>↻</span> 重新掃描'
+            : '<span><i class="fa-solid fa-magnifying-glass"></i></span> 探索此地');
+        // 🎭 小劇場鈕：在場 ≥2 位（VN 即時角色不算）才亮
+        const theaterBtn = document.getElementById('am-theater-btn');
+        if (theaterBtn) theaterBtn.classList.toggle('on', STATE.generatedChars.filter(c => c && c.name && !c.isLive).length >= 2);
     }
 
     // 🔥 接取任務：顯示確認對話框
@@ -2764,7 +2790,7 @@ D 幾乎沒危險；C 可能被刁難、得罪人；B 可能受傷、被盯上�
         const _SME = win.SCENE_MAP_ENGINE;
         // 沒生過小地圖 → 這次探索「同一份 AI 回覆」順便把小地圖也要了（不再另打第二次 API）
         //   discoveryOnly＝之前只存過發現物的空圖（場景圖本體沒生成過）→ 照樣要
-        const _needScene = !!(fac && (!fac.sceneMap || fac.sceneMap.discoveryOnly) && _SME && typeof _SME.buildScenePrompt === 'function');
+        const _needScene = !!(fac && !_planOf(fac) && (!fac.sceneMap || fac.sceneMap.discoveryOnly) && _SME && typeof _SME.buildScenePrompt === 'function');
         const _zid = STATE.currentZoneId, _fk = STATE.activeFacilityKey;
 
         // 使用 OS_API
