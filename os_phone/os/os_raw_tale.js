@@ -1,12 +1,12 @@
 // ============================================================
 // 素顏企劃 RAW：這一週的戲送回劇情演（OS_RAW_TALE）
 //   面板跑完一週（數值照規則算好）→ 記成一份劇本（課表、數值前後、發生的事、主線題目、要演到的場面、週日）→ 玩家按「開演」→
-//   一句指令送進劇情（OS_LINE_PANEL.run），正文接著前面的章節一章一章寫，最多 MAX 章 → 走到終點寫 [Panel|排下一週|變化] →
+//   一則指令送進劇情（OS_LINE_PANEL.run；orderOf：怎麼分章演＋整份劇本，聊天裡直接看得到課表和結果），正文接著前面的章節一章一章寫，最多 MAX 章 → 走到終點寫 [Panel|排下一週|變化] →
 //   面板自己打開、變化套進數值。面板不另外叫模型寫戲：短劇看不到前面的劇情，演完劇情那邊也不知道發生過。
 //   存在 st.tale（跟著 OS_RAW 的存檔走）：{ week 哪一週, state ready 跑完還沒演｜playing 正在演｜done 演完, rows, facts, plot 題目, want 要演到的場面,
 //     ev 題目原件（開演時記進歷史）, endAt 演完的那章是第幾章, applied 動了哪些數值, told 結果給玩家看過了 }
 //   還沒跑完這週就先點的場面（直播、團員小事件）放 st.wantNext，跑完併進劇本。
-//   純規則，不叫模型；劇本每輪由 OS_LINE_PANEL.ruleText 帶給正文，不塞進聊天。
+//   純規則，不叫模型；開演之後劇本另外每輪由 OS_LINE_PANEL.ruleText 帶給正文：演到後面幾章時開演那則可能已經被總結收掉，開演後才加的場面也只在那份裡。
 // ============================================================
 (function () {
     'use strict';
@@ -39,15 +39,14 @@
         if (!s || !rep) return null;
         const rows = s.members.map(m => {
             const a = (rep.m0 || {})[m.id];
-            const ch = a ? STATS.map(([k, n]) => { const was = a[k] | 0, now = (m[k] == null ? 60 : m[k]) | 0; return was === now ? '' : `${n} ${was}→${now}`; }).filter(Boolean).join('、') : '';
+            const ch = a ? STATS.map(([k, n]) => { const was = a[k] | 0, now = (m[k] == null ? 60 : m[k]) | 0; return was === now ? `${n} ${now}` : `${n} ${was}→${now}`; }).join('、') : '';
             return `${m.name}：${days((rep.log || {})[m.id])}。${ch ? ch + '。' : ''}`;
         });
         const sg = (n) => (n > 0 ? '+' : '') + n, facts = [], join = (a) => a.map(x => String(x).replace(/。$/, '')).join('；') + '。';
         const db = s.debut, nm = (ids) => (ids || []).map(i => (s.members.find(m => m.id === i) || {}).name).filter(Boolean).join('、');
         if (db && !db.old && db.week === rep.week) facts.push(`這一週開始前辦了出道公演，${db.passed ? `過了，正式出道的是${nm(db.who)}` : '沒有過關'}${nm(db.out) ? `，沒有上名單、留下來繼續練習的是${nm(db.out)}` : ''}。`);
         facts.push(`錢：收入 ${rep.earned | 0}，支出 ${rep.spent | 0}，公司現在有 ${Math.round(s.money)}。`);
-        const fr = [rep.fansD ? `粉絲 ${sg(rep.fansD)}` : '', rep.repD ? `口碑 ${sg(rep.repD)}` : ''].filter(Boolean).join('，');
-        if (fr) facts.push(fr + '。');
+        facts.push([['粉絲', rep.fansD, s.fans], ['口碑', rep.repD, s.rep]].map(([n, d, v]) => `${n}${d ? ' ' + sg(d) : '沒有變'}，現在 ${Math.round(v || 0)}`).join('；') + '。');
         if ((rep.jobs || []).length) facts.push('完成的通告：' + join(rep.jobs));
         if ((rep.notes || []).length) facts.push('發生的事和玩家當時的決定：' + join(rep.notes));
         if ((rep.forum || []).length) facts.push('網路上在講的：' + join(rep.forum));
@@ -86,11 +85,24 @@
     }
     function script(t) {
         const w = (t.want || []).filter(x => !x.sun), sun = (t.want || []).filter(x => x.sun);
-        return ['經紀人就是主角。', '每個人這一週排的事，和這一週前後的變化：', ...t.rows.map(x => '- ' + x),
+        return ['經紀人就是主角。', '每個人這一週的課表，和跑完之後的數值（箭頭左邊是週一開始前，右邊是週末；滿分 100，體力越低越累，信任是對經紀人的信任）：', ...t.rows.map(x => '- ' + x),
             '這一週的結果：', ...t.facts.map(x => '- ' + x),
             t.plot ? `這一週的主線：${t.plot.title}。${t.plot.premise}${/[。！？]$/.test(t.plot.premise) ? '' : '。'}${t.plot.cast.length ? '主要的人：' + t.plot.cast.join('、') + '。' : ''}${t.plot.more ? '\n' + t.plot.more : ''}` : '',
             w.length ? '這一週一定要演到的場面：' : '', ...w.map(x => `- ${x.t}：${x.b}`),
             sun.length ? '週日：' : '週日：全團休整，沒有外出。', ...sun.map(x => `- ${x.t}：${x.b}`)].filter(Boolean).join('\n');
+    }
+
+    // 開演那一則：先講這一週怎麼分章演，再附整份劇本
+    function orderOf(t) {
+        const id = idOf(t);
+        return [markOf(t), `${id}已經在面板裡跑完，課表、數值和結果都定了，全部寫在下面。接下來用劇情把這一週演出來。`, '',
+            '【怎麼演】',
+            `- ${id}分成幾章慢慢演，${MAX} 章以內演完，實際用幾章看這一週事情多不多。`,
+            '- 一次回覆只寫一章，不要在一次回覆裡把整週演完。',
+            '- 這次寫第 1 章：接著上一章停住的地方，從這一週的開頭演起，演到一個段落就停，剩下的日子留給後面的章節。',
+            '- 之後每一章接著前一章往下演，照日子走到週日晚上。主線、一定要演到的場面和有事發生的日子演仔細，平常上課的日子可以帶過。',
+            '- 課表、數值、成敗照下面寫的，不要改，也不要另外加。數值用來判斷每個人這週累不累、進步多少、心情怎麼樣，不用念出數字。', '',
+            `【${id}的內容】`, script(t)].join('\n');
     }
 
     // ── 給 OS_LINE_PANEL ──
@@ -130,7 +142,7 @@
         const was = t.state;
         t.state = 'playing';
         save(); await r.flush();
-        const res = await LP().run(`${markOf(t)}\n這一週的課表、數字和發生的事都定了，劇本在面板現況裡。接著上一章停住的地方往下寫，從${idOf(t)}開始演。`);
+        const res = await LP().run(orderOf(t));
         if (res === 'sent' || res === 'stuck') { if (t.ev && PL()) { PL().commit(t.ev); t.ev = null; } }   // stuck＝字留在輸入框，玩家回去按發送一樣算開演
         else t.state = was;
         save(); await r.flush();
@@ -149,6 +161,6 @@
     function told() { const t = get(); if (t) { t.told = true; save(); } }
     const waiting = () => { const t = get(); return t && (t.state === 'ready' || t.state === 'playing') ? t.state : ''; };
 
-    win.OS_RAW_TALE = { MAX, get, make, want, script, linePlay, lineDone, start, drop, chapters, told, waiting, idOf, markOf };
+    win.OS_RAW_TALE = { MAX, get, make, want, script, orderOf, linePlay, lineDone, start, drop, chapters, told, waiting, idOf, markOf };
     window.OS_RAW_TALE = win.OS_RAW_TALE;
 })();
