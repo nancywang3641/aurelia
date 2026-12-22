@@ -92,7 +92,7 @@
         'aurelia_app_wake', 'aurelia_app_prompt_bundle',            // 手機 app 自己動、吃哪個提示詞包
         'wx_avatar_ai_enabled', 'wx_avatar_ai_provider', 'wx_seeme_enabled', 'wx_theme', 'wx_dark_mode', 'wx_tp_active',
         'wb_dark_mode', 'os_sticker_ai_lib',
-        'aurelia_bgm_enabled', 'lobby_ui_sfx_on', 'lobby_ui_sfx_vol', 'aurelia_gate_auto', 'aurVoidSfx_v1', 'aurelia_wrist_daily',   // 開場：打開時播不播、開場音效開關；大廳手環挑了哪幾個日常
+        'aurelia_bgm_enabled', 'lobby_ui_sfx_on', 'lobby_ui_sfx_vol', 'aurelia_gate_auto', 'aurVoidSfx_v1', 'aurelia_wrist_daily', 'aurelia_wrist_daily_known',   // 開場：打開時播不播、開場音效開關；大廳手環挑了哪幾個日常
         'aurelia_raw_agency_v1',   // 素顏企劃：資料庫存不進去時退回本機的那份存檔
         'aurelia_raw_life_v1',     // 素顏企劃：房間裡小人的作息（時鐘、每人的餓睏髒、在哪）
         'aurelia_myhome_preset',   // 我的家：地板、地毯、餐桌、茶几、沙發哪一款
