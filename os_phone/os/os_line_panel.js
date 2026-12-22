@@ -7,7 +7,10 @@
 //                  網頁版 os_api_engine 的 _buildStandaloneContext 都叫這支，同一份字、同一個深度；跟世界門「通知主角」同一套接法）
 //   ② seen(line)   播放器播到 [Panel|…]（vn_core 的 next() 和略過那段都叫；重看舊章不叫）：記著，飄一張小卡，不打斷劇情
 //   ③ auto(above)  章末畫面一出來就叫（vn_core 的 next()）：這一章有寫 → 直接打開面板，一章只自動開一次。
-//                  從章節重看「最新一章」（opts.again）只有序章那件事還沒做才再自動開；平常每週那種只出牌子
+//                  從章節重看「最新一章」（opts.again）只有序章那件事還沒做才再自動開；平常每週那種只出牌子。
+//                  正在演的那一段寫滿章數、正文卻漏寫 [Panel|…]：照樣收掉、打開面板，不讓玩家卡在劇情裡自己去找
+//      stamp(text)     正在演的時候，玩家送出的每一句（點選項、自己打字）後面接一行〔進度〕：這次寫第幾章、最多幾章、收尾要寫什麼。
+//                      網頁版 vn_core 的 _sendChoiceAndContinue、酒館 os_app_memory_inject 的 MESSAGE_SENT 叫；離正文動筆最近，比每輪注入那段更不會被忽略
 //   ④ did(line, note)  面板裡把劇情要的那件事做完了就叫：牌子換成結果
 //      tell(text)      做完的結果當成下一句直接送進劇情、AI 接著寫下一章，不回章末畫面。回 'sent'＝送出了，面板自己收掉；
 //                      其他＝沒送（'notasked' 這一章沒要求做這件事／'noapi'／'busy'／'stuck' 字留在酒館輸入框／'nofield'），面板講結果、給回劇情的路
@@ -159,7 +162,7 @@
         } else if (play) {
             const left = play.max - play.n;
             L.push(`玩家已經在面板裡把${play.id}排好、跑完了，課表、數字、成敗和玩家當時做的決定都定了，寫在劇本裡。正文現在接著上一章，把${play.id}演出來。`,
-                `${play.id}最多演 ${play.max} 章，現在要寫的是第 ${Math.min(play.n, play.max)} 章。${left > 0 ? '這次回覆只寫這一章，演到一個段落就停，剩下的日子留給後面的章節，不要一次把整段演完。' : ''}篇幅照劇本分配：這一段的主線和發生的事是重點，沒有事的日子可以一句帶過。`,
+                `${play.id}在 ${play.max} 章以內演完，該演的都演完了就收，不用湊滿。現在要寫的是第 ${Math.min(play.n, play.max)} 章。${left > 0 ? '這次回覆只寫這一章，演到一個段落就停，剩下的日子留給後面的章節，不要一次把整段演完。' : ''}篇幅照劇本分配：這一段的主線和發生的事是重點，沒有事的日子可以一句帶過。`,
                 '劇本裡有的照著演，不改結果；劇本裡沒有的成敗、收入、名單和下一段的事，正文不自己加。數字是給正文拿捏輕重用的，不必念出來。',
                 `終點：${play.goal}。時間最多走到這裡，再後面的還沒在面板裡排，不要寫。走到終點的那一章，結尾單獨寫一行 [Panel|${play.next}|變化]，這一章收在那裡。還沒走到終點的章節不要寫 [Panel|…]。`,
                 left <= 0 ? '這是最後一章，要在這一章走到終點，並寫那一行 [Panel|…]。' : left <= 2 ? `後面只剩 ${left} 章，開始往終點收。` : '',
@@ -176,6 +179,20 @@
         L.push('寫了 [Panel|…] 的那一章播完，面板會自己打開，由玩家在面板裡決定；這一章結尾的選項不要再問同一件事。');
         if (now) L.push('面板現況（正文提到團員、課表、數字時照這份）：\n' + now);
         return L.filter(Boolean).join('\n');
+    }
+
+    // 玩家送出的那一句後面接〔進度〕。沒有在演、那句就是開演指令：原句照回。重寫這一章時那句已經帶著舊的一行，先拿掉再接
+    const STAMP = /\n*〔進度〕[^\n]*\s*$/;
+    async function stamp(text) {
+        const raw = String(text || '');
+        try {
+            const row = await current(), q = row && await playing(row);
+            if (!q || raw.indexOf(q.mark) >= 0) return raw;
+            const left = q.max - q.n, bare = raw.replace(STAMP, ''), end = `結尾單獨寫一行 [Panel|${q.next}|變化]，面板會自己打開`;
+            return bare + `\n\n〔進度〕${q.id}在 ${q.max} 章以內演完，` + (left > 0
+                ? `這次寫第 ${q.n} 章，只寫這一章，演到一個段落就停。${left <= 2 ? `後面只剩 ${left} 章，開始往終點收。` : ''}該演的都演完了就在那一章收，不用湊滿 ${q.max} 章；收的那一章，${end}。`
+                : `這次是最後一章，要在這一章走到終點：${q.goal}。${end}。`);
+        } catch (e) { console.warn('[LinePanel] 進度沒接上', e); return raw; }
     }
 
     // ② 播放器播到 [Panel|…]
@@ -204,8 +221,16 @@
         } catch (e) { console.warn('[LinePanel] 這一段的變化沒套進面板', e); }
     }
 
+    // 這一段的章數寫滿了，正文沒寫 [Panel|…]：當成寫了（變化沒有就是沒有）
+    async function _overdue() {
+        const sid = _sid(), row = await current(), q = row && typeof row.play === 'function' ? await row.play().catch(() => null) : null;
+        if (!q || q.endAt || await chaptersSince(q.mark) < q.max || _pend || sid !== _sid()) return;
+        _pend = { sid, note: q.next, fx: '', again: false, opened: false, done: '' };
+    }
+
     // ③ 章末畫面出來就叫：直接打開。回 true＝開了
-    async function auto(above) {
+    async function auto(above, opts) {
+        if (!_pend && !(opts && opts.replay)) await _overdue();
         const p = _pend;
         if (!p || p.opened || p.sid !== _sid()) return false;
         const row = await current();
@@ -292,7 +317,7 @@
         return true;
     }
 
-    const API = { register, current, ruleText, seen, reset, auto, underStory, did, tell, run, handoff, asked, pending, open, chaptersSince, orderVisible, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
+    const API = { register, current, ruleText, stamp, seen, reset, auto, underStory, did, tell, run, handoff, asked, pending, open, chaptersSince, orderVisible, playing: async () => { const row = await current(); return row ? playing(row) : null; }, _rows: ROWS };
     win.OS_LINE_PANEL = API;
     if (win !== window) window.OS_LINE_PANEL = API;
 })();

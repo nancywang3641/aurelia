@@ -915,6 +915,20 @@
             console.log('📮 [Map Mission] 收著的委託併進這一句送出');
         } catch (e) { console.warn('[Map Mission] 併委託失敗:', (e && e.message) || e); }
     }
+    // 📋 線的面板那一段正在演：這一句後面接一行「這次寫第幾章、收尾寫什麼」（跟上面同一個時機，畫面和存檔也是接好的）
+    async function stampLinePanel(mesId) {
+        try {
+            var P = win.OS_LINE_PANEL || window.OS_LINE_PANEL;
+            if (!P || !P.stamp || win.__AURELIA_SUMMARIZING) return;
+            var ctx = (win.SillyTavern && win.SillyTavern.getContext) ? win.SillyTavern.getContext() : null;
+            var msg = ctx && ctx.chat && ctx.chat[Number(mesId)];
+            if (!msg || !msg.is_user) return;
+            var was = msg.mes, out = await P.stamp(was);
+            if (!out || out === was || msg.mes !== was) return;
+            msg.mes = out;
+            try { if (ctx.saveChat) await ctx.saveChat(); } catch (e) {}
+        } catch (e) { console.warn('[Line Panel Injector] 進度沒接上:', (e && e.message) || e); }
+    }
     //    沒打字直接按送出：酒館不會推一則她的訊息（MESSAGE_SENT 不來），委託就送不出去 →
     //    在讀輸入框之前把收著的委託整段填進去，酒館就把它當這一句送出。只認她按的一般送出。
     async function fillHeldMissionOnEmptySend(type, opts) {
@@ -954,7 +968,7 @@
             win.eventOn(win.tavern_events.GENERATION_STARTED, function (type, opts, dryRun) { if (dryRun) return; return _waitFor(function () { return fillHeldMissionOnEmptySend(type, opts); }); });
         }
         // 第二格 'extension'＝酒館助手 createChatMessages 塞的（聊天 app 的協議訊息那類），不是她送的話，不接委託
-        if (win.tavern_events.MESSAGE_SENT) win.eventOn(win.tavern_events.MESSAGE_SENT, function (mesId, src) { if (src === 'extension') return; return _waitFor(function () { return mergeHeldMission(mesId); }); });
+        if (win.tavern_events.MESSAGE_SENT) win.eventOn(win.tavern_events.MESSAGE_SENT, function (mesId, src) { if (src === 'extension') return; return _waitFor(function () { return mergeHeldMission(mesId).then(function () { return stampLinePanel(mesId); }); }); });
         // 劇情真的回來了才把這一批記成送過（生成失敗或按停，下一輪會再送一次）
         if (win.tavern_events.MESSAGE_RECEIVED) win.eventOn(win.tavern_events.MESSAGE_RECEIVED, function () { if (win.OS_PHONE_EVENTS) win.OS_PHONE_EVENTS.commit(); });
         if (win.tavern_events.CHAT_CHANGED) win.eventOn(win.tavern_events.CHAT_CHANGED, function () { if (win.OS_PHONE_EVENTS) win.OS_PHONE_EVENTS.cancel(); try { _nowUninject && _nowUninject(); } catch (e) {} _nowUninject = null; try { _lastUninject && _lastUninject(); } catch (e) {} try { _lastVnTagsUninject && _lastVnTagsUninject(); } catch (e) {} try { _lastFxUninject && _lastFxUninject(); } catch (e) {} try { _lastWxRoomUninject && _lastWxRoomUninject(); } catch (e) {} try { _lastAppDataUninject && _lastAppDataUninject(); } catch (e) {} try { _lastMapTheaterUninject && _lastMapTheaterUninject(); } catch (e) {} try { _lastMapMissionUninject && _lastMapMissionUninject(); } catch (e) {} _lastUninject = null; _lastVnTagsUninject = null; _lastFxUninject = null; _lastWxRoomUninject = null; _lastAppDataUninject = null; _lastMapTheaterUninject = null; _lastMapMissionUninject = null; });

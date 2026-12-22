@@ -2780,7 +2780,7 @@ ${rows.map(x => `<div class="rawa-res-row"><span class="rawa-res-name"><b>${esc(
         if (!root || !T.get() || T.get().week !== week) return;
         const span = T.spanOf(t), fc = T.pastOf(t).length ? T.focusOf(t) : null, many = !!fc, want = many ? [] : (t.want || []).map(x => x.t), title = many ? fc.t : t.plot && t.plot.title;
         const say = why ? (TALE_WHY[why] || '劇情畫面打不開，這一週先留著。')
-            : acting ? `最多演 ${T.maxOf(t)} 章。演完${many ? '這幾週' : '這一週'}，這裡會自己打開，接著排第 ${week + 1} 週。`
+            : acting ? `${T.maxOf(t)} 章以內演完。演完${many ? '這幾週' : '這一週'}，這裡會自己打開，接著排第 ${week + 1} 週。`
             : many ? `每一週做了什麼會帶過，挑一件特別的好好演：第 ${fc.w} 週，${fc.b}` : t.plot ? t.plot.premise : '照這一週的課表和發生的事演。';
         const b = (act, icon, text, cls) => `<button type="button" class="rawa-btn ${cls || ''}" data-act="${act}">${fa(icon)}${text}</button>`;
         sheet(acting ? (n ? `${span}・演到第 ${n} 章` : `${span}・演出中`) : `${span}的戲`, `<div class="rawa-pe is-plot is-tale">

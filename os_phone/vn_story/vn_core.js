@@ -2001,6 +2001,8 @@
                     const _merged = await win.AUREALIS_MAP?.missionMergeHeld?.(choice);
                     if (_merged) { choice = _merged; console.log('📮 [VN_Choice] 收著的委託／搭話併進這一句送出'); }
                 } catch (e) { console.warn('[VN_Choice] 併委託失敗:', e); }
+                // 📋 面板那一段正在演：這句後面接一行「這次寫第幾章、收尾寫什麼」（酒館同樣在 MESSAGE_SENT 接）
+                try { choice = await (win.OS_LINE_PANEL || window.OS_LINE_PANEL)?.stamp?.(choice) || choice; } catch (e) {}
             }
 
             // loader 已由 doSend 在 Archive 關閉前就顯示好，這裡只確保 label 正確
@@ -3458,7 +3460,7 @@
                         else _settle(null);
                     } catch (e) { _settle(null); }
                     // 📋 這一章寫了 [Panel|…]：章末畫面墊在底下，直接打開那塊面板，不用再點牌子；關掉面板就回到這張章末畫面
-                    if (!_sp) { try { const _lp = win.OS_LINE_PANEL || window.OS_LINE_PANEL; if (_lp && _lp.auto) _lp.auto(_openPhoneAppAboveVN).catch(e => console.warn('[VN_Core] 自動打開面板失敗', e)); } catch (e) {} }
+                    if (!_sp) { try { const _lp = win.OS_LINE_PANEL || window.OS_LINE_PANEL; if (_lp && _lp.auto) _lp.auto(_openPhoneAppAboveVN, { replay: this._scriptIsReplay && !this._replayLatest }).catch(e => console.warn('[VN_Core] 自動打開面板失敗', e)); } catch (e) {} }
                 }
                 return;
             }
