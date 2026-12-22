@@ -1,0 +1,40 @@
+/* 書咖後廚・餅乾檯：預設模、出爐預覽、烤盤那一排（其他沿用後廚的 ock-）。
+   現在在哪一步寫在 .ock-side 的 data-ck（mould 壓模／ice 畫糖霜／sheet 進烤箱）；不在餅乾檯就沒有這個屬性，整組不出現。 */
+.ock-ck,.ock-ck-tray{display:none;}
+.ock-side[data-ck="mould"] .ock-ck{display:flex;flex-direction:column;flex:none;padding:8px 12px 4px;}
+.ock-side[data-ck="mould"] .ock-src,.ock-side[data-ck="mould"] .ock-tray,.ock-side[data-ck="sheet"] .ock-src,.ock-side[data-ck="sheet"] .ock-tray{display:none;}
+.ock-side[data-ck="mould"] .ock-ck-tray,.ock-side[data-ck="ice"] .ock-ck-tray{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;flex:none;padding:6px 12px 4px;}
+
+.ock-ck-moulds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
+.ock-ck-moulds button{display:grid;justify-items:center;gap:1px;min-width:0;padding:4px 0 5px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:12px;font-weight:700;}
+.ock-ck-moulds button[aria-pressed="true"]{border-color:#b77b42;background:#ffe9bc;box-shadow:0 0 0 2px rgba(183,123,66,.2);}
+.ock-ck-moulds canvas{display:block;width:50px;height:48px;max-width:90%;}
+.ock-ck-plate{display:none;}
+
+.ock-ck-list{display:flex;align-items:center;gap:4px;min-width:0;height:58px;padding:2px 6px;overflow-x:auto;scrollbar-width:thin;border:3px solid #906040;border-radius:12px;background:linear-gradient(100deg,#e9cfa5,#ffecc8);box-shadow:inset 0 3px 8px rgba(156,106,58,.46),0 2px 0 #62412a;}
+.ock-ck-list:empty::after{content:'烤盤還是空的';margin:auto;color:#83603c;font-size:12px;}
+.ock-ck-list button{position:relative;flex:none;width:50px;height:48px;padding:0;border:1px solid transparent;border-radius:10px;background:transparent;}
+.ock-ck-list button[aria-pressed="true"]{border-color:#8b491c;background:rgba(255,250,238,.75);}
+.ock-ck-list canvas{display:block;width:100%;height:100%;object-fit:contain;}
+.ock-ck-list i{position:absolute;top:-1px;right:-1px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#7a4f2d;color:#fff8ed;font-size:11px;}
+.ock-ck-go{min-width:112px;padding:0 14px;border:1px solid #6f381b;border-radius:12px;background:#905028;box-shadow:0 3px 0 #572e18,inset 0 1px #e4a568;color:#fff;font-size:14px;font-weight:800;}
+.ock-ck-go:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #572e18;}
+.ock-ck-go:disabled{opacity:.5;cursor:default;}
+
+@container ock (min-width:720px){
+    .ock-side[data-ck="mould"] .ock-ck{flex:1 1 auto;min-height:0;padding:12px 12px 6px;}
+    .ock-ck-plate{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1 1 0;min-height:0;gap:4px;}
+    .ock-ck-plate b{font-size:13px;color:var(--ink);}
+    .ock-ck-plate canvas{flex:0 1 auto;min-height:0;max-width:210px;max-height:calc(100% - 22px);aspect-ratio:1;filter:drop-shadow(1px 5px 3px rgba(105,56,19,.22));}
+    .ock-side[data-ck] .ock-ck-tray{grid-template-columns:minmax(0,1fr);padding:8px 12px 6px;}
+    .ock-ck-go{padding:11px 0;}
+}
+@media (max-height:700px){
+    .ock-ck-list{height:48px;}.ock-ck-list button{width:42px;height:38px;}
+    .ock-ck-moulds canvas{width:42px;height:40px;}
+}
+@media (max-height:600px){
+    .ock-ck-plate{display:none;}
+    .ock-side[data-ck] .ock-ck-tray{grid-template-columns:minmax(0,1fr) auto;padding-top:4px;}
+    .ock-ck-go{padding:0 12px;min-width:104px;font-size:13px;}
+}

@@ -254,6 +254,7 @@ const PHONE_FILES = [
     'os/os_pt.js',            // 🏦 交易區 PT 經濟：錢包+大總結結算估值+VN 結算卡+交易所面板（依賴 OS_DB/OS_API，排它們後面）
     'os/os_cafe_regulars.js', // ☕ 書咖 12 位常客（只有資料：類型、習性、句子；要排在 os_cafe.js 前面）
     'os/os_cafe.js',          // ☕ 書咖經營：調配台研發+上架命名+菜單/書單（依賴 OS_DB/OS_API；設計書 docs/book_cafe_design.md）
+    'os/os_cafe_cookie.js',   // 🍪 書咖後廚的餅乾檯：畫餅乾模、糖霜筆、烤盤（後廚開窗時叫它，要排在 os_cafe_kitchen.js 前面）
     'os/os_cafe_kitchen.js',  // 🍳 書咖研發台：選底、疊料、規則試吃、器材（11-12 調配＋創想合一；要排在 os_cafe.js 後面）
     'os/os_cafe_wish.js',     // 🎯 書咖這週的願望：故事角色每週留一個想吃的、做出來端給他（要排在 os_cafe_kitchen.js 後面）
     'os/os_cafe_staff.js',    // 🧑‍🍳 書咖店員：她挑人、照時間上班、值班日記（要排在 os_cafe.js 後面）
@@ -653,6 +654,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_hire.css');      // 書咖人手：徵人第二章、面試筆記、週班表
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_desk.css');      // 書咖櫃檯：菜單、收支簿
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_duty.css');      // 書咖人手頁：店況、值班日記（借 os_cafe_desk.css 的底子，要排在它後面）
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_cookie.css');    // 書咖後廚：餅乾檯
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_books.css');     // 書咖櫃檯：訪客簿、藏書櫃
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 

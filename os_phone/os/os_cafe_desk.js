@@ -275,7 +275,7 @@
     const PAN_ICON = { egg: 'egg', milk: 'bottle-water', honey: 'jar' };
     let _lab = null, _labAt = 'wish', _art = null;
     const _labTop = {};   // 每個書籤看到哪裡：換去別頁再回來、從後廚回來都接著看
-    const labStat = (kit) => '<span class="ocd-lab-seven">七個料理檯・</span>試做過 ' + fmt(kit.tries || 0) + ' 盤・上架 ' + fmt(kit.shelved || 0) + ' 道';
+    const labStat = (kit) => '<span class="ocd-lab-seven">八個料理檯・</span>試做過 ' + fmt(kit.tries || 0) + ' 盤・上架 ' + fmt(kit.shelved || 0) + ' 道';
     function lab(body, K) {
         const kit = K.kit;
         body.innerHTML = '<section class="ocd ocd-lab">' +
