@@ -617,12 +617,16 @@
     }
 
     // ── 房間掛好了 → 在場景右下角放「布置這間房」 ──
-    win.addEventListener('lstage-mounted', function (e) {
+    win.addEventListener('lstage-mounted', async function (e) {
         try {
             if (!_ctx || !e.detail || e.detail.scene !== 'room') return;
+            // 房間建好到舞台掛好之間，衣櫥的共用面板可能剛好睡著（沒人在畫就會睡）：進門那一步要用到主角的角色包，睡著時會丟錯，
+            //   結果畫布留著、迴圈沒跑、按鈕也沒掛，房間看得到但點什麼都沒反應。先叫醒再掛；醒著時不等，照舊同一刻掛好
+            const pv = _ctx.preset, E = win.LobbyEmber || window.LobbyEmber, waking = pv && pv.c && E && E.wakeForDraw ? E.wakeForDraw() : null;
+            if (waking) { await waking; if (!_ctx || _ctx.preset !== pv || pv.leaving) return; }
             const stage = _STAGE();
             const root = stage && stage._S && stage._S.root;
-            if (!root) return;
+            if (!root || stage._S.scene !== 'room') return;
             _injectStyle();
             if (_ctx.preset) _presetMount(_ctx.preset);
             _mountFabs(root);
