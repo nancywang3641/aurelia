@@ -1401,9 +1401,11 @@
         const fin = idx === p.weeks - 1;
         if (fin && p.shows) score += (p.pts / p.shows) * 0.25;   // 決戰：前幾週累積的聲量也算
         const rank = clamp(Math.round(12 - score / 8 + rand(-1, 1)), 1, 10);
+        const other = rivalRank(rank), rl = other ? `，${rivalLead().name}那一組第 ${other} 名` : '';
+        p.other = other;
         p.shows++; p.pts += score; p.last = rank; p.best = Math.min(p.best, rank); p.doneWeek = st.week;
-        if (p.shows === 1) { rep.notes.push(`第一次上音樂節目，《${p.title}》排第 ${rank} 名`); circleNote({ kind: 'promo', text: `第一次上音樂節目，《${p.title}》第 ${rank} 名`, whoAll: team().map(m => m.id) }); }
-        else rep.notes.push(`音樂節目《${p.title}》第 ${rank} 名${fin ? '（打歌最後一週・決戰）' : ''}`);
+        if (p.shows === 1) { rep.notes.push(`第一次上音樂節目，《${p.title}》排第 ${rank} 名${rl}`); circleNote({ kind: 'promo', text: `第一次上音樂節目，《${p.title}》第 ${rank} 名${rl}`, whoAll: team().map(m => m.id) }); }
+        else rep.notes.push(`音樂節目《${p.title}》第 ${rank} 名${rl}${fin ? '（打歌最後一週・決戰）' : ''}`);
         if (fin) {
             p.result = rank === 1 ? 'win' : rank === 2 ? 'second' : 'miss';
             const g = { win: [600, 6], second: [250, 2], miss: [100, 0] }[p.result];
@@ -2161,9 +2163,36 @@
     // 選完團別後，沒留在這一組的那位：從團別反推（不另存欄位，舊存檔也有）。不是團員，正文要一直記得他在哪
     function otherLead(team) {
         const k = team === 'girl' ? 'boy' : 'girl', L = LEADS[k], p = L.profile, a = L.app;
-        return [`公司另一組新人企劃：${L.name}（${L.age} 歲）在團別定下來那天調過去，當那邊${k === 'girl' ? '女團' : '男團'}的主唱。人還在 VGB，不是這個團的團員；兩組用同一筆新人預算和同一位製作人的時間，彼此是對手。那一組的名稱、經理、其他成員還沒定，正文不替它取名。前面如果有人說過沒選上的人要離開公司，以這裡為準。`,
+        return [`公司另一組新人企劃：${L.name}（${L.age} 歲）在團別定下來那天調過去，當那邊${k === 'girl' ? '女團' : '男團'}的主唱。人還在 VGB，不是這個團的團員；兩組用同一筆新人預算和同一位製作人的時間，彼此是對手。那一組的名稱、經理、其他成員還沒定，正文不替它取名。`,
             `　個性：${p.personality}`, `　想要的：${p.why}`, `　說話：${p.voice}`,
             `　外表：${a.hair}, ${a.hairColor} hair, ${a.eyes} eyes, ${a.skin} skin, ${a.outfit}, ${a.feature}`];
+    }
+    // ── 對手線（12-22）：公司另一組的新人團，主唱就是沒留在這一組的那位（從團別反推，不存）。團名、經理、其他成員沒定，一律只寫「那一組」。
+    //   打歌名次存 st.promo.other（那一組這週第幾名）、st.rival＝{ up 我們在前面幾次, down 幾次 }；都用算的，不叫模型
+    function rivalLead(s) { s = s || st; return s && s.team ? LEADS[s.team === 'girl' ? 'boy' : 'girl'] : null; }
+    const rivalKnown = (s) => { s = s || st; const L = rivalLead(s); return !!L && !(s.members || []).some(m => m.lead === L.lead); };
+    // 給主戲、星圈那幾通的一段；full＝這場就是演他們
+    function rivalText(full) {
+        if (!rivalKnown()) return '';
+        const L = rivalLead(), p = L.profile, v = st.rival || {}, h = st.team === 'girl' ? '他' : '她', met = (st.people || []).find(x => x.fixed === 'rival');
+        const rank = (v.up || v.down) ? `上音樂節目比過 ${(v.up | 0) + (v.down | 0)} 次，這個團在前面 ${v.up | 0} 次。` : '';
+        const base = `公司另一組的新人${st.team === 'girl' ? '男' : '女'}團，主唱是${L.name}（${L.age} 歲）。${h}以前跟這個團的主唱在同一間排練室練過，分組那天調過去；兩組搶同一筆預算和同一位製作人的時間。那一組的團名、經理、其他成員還沒公布，不要替他們取名。${rank}`;
+        return full ? `${base}\n${L.name}的個性：${p.personality}\n${L.name}想要的：${p.why}\n${L.name}說話：${p.voice}` : base + (met ? `${h}跟經紀人私下遇過，熟度：${['陌生', '認識', '熟', '很熟'][bondStage(met.v)]}。` : '');
+    }
+    // 音樂節目同一集，那一組排第幾：跟我們差一到三名，有時在前有時在後，不會同名次
+    function rivalRank(rank) {
+        if (!rivalKnown()) return 0;
+        let o = rank + pick([-2, -1, 1, 1, 2, 3]);
+        if (o < 1 || o > 10) o = rank <= 5 ? rank + 1 : rank - 1;
+        const v = st.rival = st.rival || { up: 0, down: 0 };
+        if (rank < o) v.up = (v.up | 0) + 1; else v.down = (v.down | 0) + 1;
+        return o;
+    }
+    // 出道公演結束時台下那一句（寫好的，不叫模型）
+    function rivalAtShow(passed) {
+        if (!rivalKnown()) return '';
+        const n = rivalLead().name;
+        return passed ? `${n}坐在最後一排，看完整場才走。` : `${n}也在台下，散場時跟大家揮了揮手。`;
     }
     async function lineBrief() {
         const id = await currentId();
@@ -2362,7 +2391,7 @@
         const fanMood = moodOfFans(feed);
         st.members.filter(m => m.sta < 30).forEach(m => { if (!feed.some(x => x.kind === 'tired' && x.who === m.id)) feed.push({ week: st.week, kind: 'tired', who: m.id, text: m.name + '體力見底了' }); });
         return {
-            week: st.week, team: st.team, resSince: resSince(), res: resTable(),
+            week: st.week, team: st.team, rival: debuted() ? rivalText() : '', resSince: resSince(), res: resTable(),
             circles: circles().map(cir => ({
                 id: cir.id, name: cir.name, group: cir.group, fans: cir.fans, role: cir.role || '', route: cir.route ? cir.route.name : '',
                 news: (cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id))).map(x => x.text).filter(Boolean).slice(-6),
@@ -2511,9 +2540,9 @@
         const met = (st.people || []).filter(p => !p.signed).map(p => {
             const k = bondStage(p.v);
             const he = p.gender === 'female' ? '她' : '他';
-            const next = p.helping ? `在幫忙：${HELP[p.help].desc}。` : k >= 3 ? (p.role === 'trainee' ? `${he}願意了：可以邀${he}簽約。` : `${he}願意幫忙：${HELP[p.help].desc}。`) : (p.next || `再去${p.place}可能碰到${he}，也可以約${he}見面。`);
-            return { id: p.id, met: true, name: p.name, role: p.title || (p.role === 'trainee' ? '可能的練習生' : HELP[p.help].name), place: p.place,
-                story: p.found, next, score: p.v, stage: BOND_STAGES[k], stageIdx: k, last: ago(p.last), person: p };
+            const next = p.helping ? `在幫忙：${HELP[p.help].desc}。` : k >= 3 ? (p.role === 'rival' ? `${he}在另一組，還是對手，但有話會跟你說。` : p.role === 'trainee' ? `${he}願意了：可以邀${he}簽約。` : `${he}願意幫忙：${HELP[p.help].desc}。`) : (p.next || `再去${p.place}可能碰到${he}，也可以約${he}見面。`);
+            return { id: p.id, met: true, name: p.name, role: p.title || (p.role === 'rival' ? '另一組的主唱' : p.role === 'trainee' ? '可能的練習生' : HELP[p.help].name), place: p.place,
+                story: p.found, next, score: p.v, stage: p.role === 'rival' && k >= 3 ? '很熟' : BOND_STAGES[k], stageIdx: k, last: ago(p.last), person: p };
         });
         return company.concat(met);
     }
@@ -2559,6 +2588,12 @@
             return { kind: 'again', id: p.id, name: p.name, text: lines.length ? lines[(p.seen = (p.seen || 0) + 1) % lines.length] : `又在${SPOTS[spot].title}碰到${p.name}，聊了幾句。`, dv: 10 };
         }
         // 世界書裡現成的人：還沒認識、這裡是他常出沒的地方，先問他
+        const RL = rivalKnown() && st.week >= 3 && ['dance', 'street'].includes(spot) && !(st.people || []).some(p => p.fixed === 'rival') ? rivalLead() : null;
+        if (RL && Math.random() < 0.35) {   // 另一組的主唱：不能簽、不能請來幫忙，只會越來越熟
+            const q = RL.profile;
+            return { kind: 'new', spot, place: SPOTS[spot].title, role: 'rival', help: null, gender: st.team === 'girl' ? 'male' : 'female', fixed: 'rival', name: RL.name,
+                about: `${RL.age} 歲。公司另一組新人團的主唱，跟這個團是對手，兩邊以前在同一間排練室練過，跟經紀人本來就認識。那一組的團名、經理、其他成員還沒公布，不要取名。\n來歷：${q.found}\n平常：${q.life}\n個性：${q.personality}\n想要的：${q.why}\n說話：${q.voice}`, app: RL.app };
+        }
         for (const [key, f] of Object.entries(FIXED)) {
             if (!fixedLore[key] || (st.people || []).some(p => p.fixed === key) || !f.spots.includes(spot) || Math.random() > f.chance) continue;
             const boy = st.team !== 'girl';
@@ -2756,7 +2791,7 @@
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,
-        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo, POS, TITLES, posStat, posTeam, posOf, posSet, posAuto, posHeld, roleOf, titleHog, posPerf, AGE_LINE, STAFF, staff, ageNear, ageText, toStaff, fromStaff,
+        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo, rivalLead, rivalKnown, rivalText, rivalAtShow, POS, TITLES, posStat, posTeam, posOf, posSet, posAuto, posHeld, roleOf, titleHog, posPerf, AGE_LINE, STAFF, staff, ageNear, ageText, toStaff, fromStaff,
         brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, weeklyPay, royalty,

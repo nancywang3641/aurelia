@@ -39,7 +39,7 @@
         { id: 'm2_party', act: 2, title: '慶功宴餘波', premise: '出道慶功宴上有人說錯一句話', when: (s) => deb(s) && s.week > s.debut.week, until: (s) => deb(s) && s.week > s.debut.week + 4 },
         { id: 'm2_cd', act: 2, title: 'CD 首週', premise: '實體 CD 首週銷量出來的那一週', milestone: true, when: (s, r) => !!(r.releaseOf && r.releaseOf()) || (s.works || []).some(w => w.release) },
         { id: 'm2_red', act: 2, title: '公司紅標通告', premise: '公司丟來一張紅標通告，接了有錢、拒了顧到團員', free: true, when: (s) => !!(s.redTag && s.redTag.open) },
-        { id: 'm2_rival', act: 2, title: '敵團撞期', premise: '別家公司的新團同一週出道，注意力被搶走', when: (s) => deb(s) && s.week >= s.debut.week + 3 },
+        { id: 'm2_rival', act: 2, title: '敵團撞期', premise: '別家公司的新團同一週出道，注意力被搶走', rival: '公司另一組的新人團同一週出道，主唱是{R}，注意力被搶走', when: (s) => deb(s) && s.week >= s.debut.week + 3 },
         { id: 'm2_concept', act: 2, title: '回歸定概念', premise: '第二張要換風格，團內意見分裂', when: (s) => (s.works || []).length >= 1 },
         { id: 'm2_music', act: 2, title: '第一次上音樂節目', premise: '第一次站上音樂節目的舞台', milestone: true, when: (s) => !!(s.promo && s.promo.shows > 0) },
         { id: 'm2_crisis', act: 2, title: '輿論危機', premise: '黑料或炎上，整團被推上風口', free: true, when: (s) => deb(s) && (s.rep < 45 || s.week >= s.debut.week + 8) },
@@ -210,7 +210,7 @@
     // 把一個候選變成這週的戲：填好出場的人、題目一句
     function make(s, P, c, kind) {
         let ev;
-        if (kind === 'main') ev = { kind: 'main', id: c.id, tag: 'main:' + c.id, act: c.act, actName: ACT_NAME[c.act], title: c.title, premise: c.premise, milestone: !!c.milestone, cast: castFor(s, P, Math.min(3, ms(s).length)) };
+        if (kind === 'main') ev = { kind: 'main', id: c.id, tag: 'main:' + c.id, act: c.act, actName: ACT_NAME[c.act], title: c.title, premise: c.rival && R().rivalKnown && R().rivalKnown() ? c.rival.replace('{R}', R().rivalLead().name) : c.premise, milestone: !!c.milestone, cast: castFor(s, P, Math.min(3, ms(s).length)) };
         else if (kind === 'daily') { const cast = castFor(s, P, c.n); ev = { kind: 'daily', id: c.id, tag: 'daily:' + c.id, title: '日常', premise: fill(s, c.premise, cast), cast }; }
         else if (kind === 'state') { const cast = (c.cast && c.cast.length) ? c.cast : castFor(s, P, 1); ev = { kind: 'state', id: c.id, tag: c.tag, key: c.key || '', title: c.title, premise: fill(s, c.premise, cast), cast }; }
         else ev = Object.assign({}, c, { id: c.kind + ':' + c.who + ':' + c.line + ':' + c.ch, premise: fill(s, c.premise, c.cast) });
@@ -331,6 +331,7 @@
         const cast = (ev.cast || []).map(id => nameOf(s, id)).filter(Boolean);
         const db = debtBrief();
         return [head, `題目：${ev.premise}`, cast.length ? `出場：${cast.join('、')}` : '', db ? `還掛著的帳，方括號裡是代號：\n${db}` : '',
+            r.rivalText && r.rivalText() ? (ev.id === 'm2_rival' ? '這場的對手：' + r.rivalText(true) : '公司裡的背景，題目用不到就不要提：' + r.rivalText()) : '',
             ...(r.memoLines ? r.memoLines('plot') : [])].filter(Boolean).join('\n');
     }
 

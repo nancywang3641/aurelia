@@ -208,8 +208,8 @@
             const lines = ['<taken>' + (taken.join('、') || '(none)') + '</taken>'];
             if (L && ask.role === 'trainee') lines.push('<options>\nhair: ' + L.hair[team].join(' | ') + '\nhair_color: ' + L.hairColor.join(' | ') + '\neyes: ' + L.eyes.join(' | ') + '\nskin: ' + L.skin.join(' | ') + '\n</options>');
             lines.push('<person>\nwhere: ' + (this.SPOT_EN[ask.spot] || ask.place) + '（' + ask.place + '）\ngender: ' + ask.gender +
-                '\nwho: ' + (ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
-                (ask.fixed ? '\nname: ' + ask.name + '\nabout: ' + ask.about + (ask.role === 'helper' ? '\n（這一局是女團，他熟了以後會來幫忙開直播）' : '\n（這一局是男團，他熟了以後說不定願意當練習生）') : '') + '\n</person>');
+                '\nwho: ' + (ask.role === 'rival' ? 'the lead vocal of the other rookie group in the same company, a friendly rival who already knows the manager' : ask.role === 'trainee' ? 'someone who could become a trainee idol later (sings or dances for fun, has never been scouted)' : this.HELP_EN[ask.help]) +
+                (ask.fixed ? '\nname: ' + ask.name + '\nabout: ' + ask.about + (ask.role === 'rival' ? '\n（這個人不是陌生人：寫成在外面巧遇以前一起練習過的熟面孔，前面講初次認識的地方照這一條改；名片是分組以後新印的。這個人不會加入這個團，也不會來幫忙，熟了以後只是會多聊幾句）' : ask.role === 'helper' ? '\n（這一局是女團，他熟了以後會來幫忙開直播）' : '\n（這一局是男團，他熟了以後說不定願意當練習生）') : '') + '\n</person>');
             if (ask.buddy) lines.push('<buddy>\n名字：' + ask.buddy.name + '\n位置：' + ask.buddy.role + '\n個性：' + ask.buddy.trait + (ask.buddy.voice ? '\n講話：' + ask.buddy.voice : '') + (ask.buddy.tagline ? '\n' + ask.buddy.tagline : '') + '\n</buddy>');
             // 劇本格式、插圖規則、寫作預設：跟其他小劇場同一份（os_side_play.js）
             const SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY;
@@ -2325,7 +2325,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
         body.innerHTML = `<div class="rawa-ask"><span class="rawa-ask-pic" data-r="ask-pic"><span class="rawa-pol-init">${esc(p.name.slice(0, 1))}</span></span><div class="rawa-scene">${esc(p.found)}</div></div>
 ${p.voice ? `<blockquote>${esc(p.voice)}</blockquote>` : ''}
 <div class="rawa-card"><b>${esc(p.name)}</b><span>${esc(p.card || p.title)}</span></div>
-<p class="rawa-note">${esc(p.name)}留了一張名片給你。${p.role === 'trainee' ? `${he}好像也喜歡唱歌跳舞，熟了以後說不定願意試試。` : `${he}做${esc(r.HELP[p.help].name)}，熟了以後說不定願意來幫忙。`}</p>
+<p class="rawa-note">${esc(p.name)}留了一張名片給你。${p.role === 'rival' ? `${he}在公司另一組，跟你們是對手；之後出門還會碰到。` : p.role === 'trainee' ? `${he}好像也喜歡唱歌跳舞，熟了以後說不定願意試試。` : `${he}做${esc(r.HELP[p.help].name)}，熟了以後說不定願意來幫忙。`}</p>
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="sheet-close">${fa('fa-address-card')}收進名片盒</button><button type="button" class="rawa-btn" data-person="${esc(p.id)}">看${he}的資料</button></div>`;
         if (p.look) Looks.face(p.look, 'calm').then(svg => { const el = body.querySelector('[data-r="ask-pic"]'); if (el && svg) el.innerHTML = svg; });
     }
@@ -2440,7 +2440,8 @@ ${(st.members || []).includes(p) && p.photo ? `<div class="rawa-row"><button typ
             if (pp.helping) hint = `在幫忙：${r.HELP[pp.help].desc}。`;
             else if (p.stageIdx >= 3) act += `<button type="button" class="rawa-ink is-red" data-hire-p="${esc(pp.id)}" ${taken ? 'disabled' : ''}>${fa('fa-handshake')}${taken ? `已經有人在幫${esc(r.HELP[pp.help].name)}` : `請${he}來幫忙`}</button>`;
             else hint = `熟到「願意」就能請${he}來幫忙：${r.HELP[pp.help].desc}。`;
-        } else if (pp) hint = `熟到「願意」就能邀${he}簽約（認識久了，簽約金比星探便宜）。`;
+        } else if (pp && pp.role === 'rival') hint = `${he}在公司另一組，不能簽也不能請來幫忙，見面只會越來越熟。`;
+        else if (pp) hint = `熟到「願意」就能邀${he}簽約（認識久了，簽約金比星探便宜）。`;
         const booked = (st.meets || []).some(x => x.contact === p.id);
         act += `<button type="button" class="rawa-ink" data-meet="${esc(p.id)}" ${booked ? 'disabled' : ''}>${fa('fa-location-dot')}${booked ? '約好了，在待排區' : `約${esc(p.name)}見面`}</button>`;
         if (pp && pp.scene) act += `<button type="button" class="rawa-ink" data-replay-p="${esc(pp.id)}">${fa('fa-clapperboard')}重看認識那天</button>`;
@@ -3109,6 +3110,7 @@ ${empty && st.week >= 2 ? `<button type="button" class="rawa-ink is-red" data-re
                 '- 每個圈有「之前的記事」「大粉上次說的」的話，照著往下接：吵過的串接著吵或吵出結果，大粉記得自己說過什麼，不要把上次的話換句話再說一次。',
             ].join('\n');
             const lines = ['這是第 ' + b.week + ' 週。'];
+            if (b.rival) lines.push('對手：' + b.rival + '\n粉絲會拿兩個團比，也有人兩邊都追；整個星圈這次最多兩則提到他們，不要每則都提。');
             b.circles.forEach(c => {
                 lines.push('', '【圈】id=' + c.id + '　' + c.name + '（' + (c.group ? '全團的圈' : '個人圈，' + c.role + (c.route ? '，' + c.route : '')) + '，粉絲 ' + c.fans + '）');
                 lines.push('這陣子：' + (c.news.length ? c.news.join('；') : '沒什麼新消息'));
@@ -3388,7 +3390,7 @@ ${st.members.length > 1 ? `<div class="rawa-show-c"><span>誰站中間</span>${r
         }
         const res = r.showResult();
         el.querySelector('[data-r="show-stage"]').insertAdjacentHTML('beforeend', `<div class="rawa-show-big">${res.passed ? '通過' : '留級'}</div>`);
-        panel.innerHTML = `<p class="rawa-note">${res.passed ? '正式出道！之後每週照粉絲數拿版稅，品牌大案也會找上門。' : '差一點，回排練室再磨兩週。'}</p>
+        panel.innerHTML = `<p class="rawa-note">${res.passed ? '正式出道！之後每週照粉絲數拿版稅，品牌大案也會找上門。' : '差一點，回排練室再磨兩週。'}${r.rivalAtShow(res.passed) ? `<br>${esc(r.rivalAtShow(res.passed))}` : ''}</p>
 <div class="rawa-sum"><div>公演收入<b class="is-good">+${money(res.money)}</b></div><div>新增粉絲<b>+${res.fans}</b></div></div>
 ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult}</p>` : ''}
 <div class="rawa-row"><button type="button" class="rawa-btn is-gold" data-act="show-finish">${fa('fa-house')}回到公司</button></div>`;
