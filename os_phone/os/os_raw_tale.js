@@ -3,7 +3,7 @@
 //   面板跑完一週（數值照規則算好）→ 記成一份劇本（課表、數值前後、發生的事、主線題目、要演到的場面、週日）→ 玩家按「開演」→
 //   一則指令送進劇情（OS_LINE_PANEL.run；orderOf：怎麼分章演＋整份劇本，聊天裡直接看得到課表和結果），正文接著前面的章節一章一章寫，最多 MAX 章 → 走到終點寫 [Panel|排下一週|變化] →
 //   面板自己打開、變化套進數值。面板不另外叫模型寫戲：短劇看不到前面的劇情，演完劇情那邊也不知道發生過。
-//   存在 st.tale（跟著 OS_RAW 的存檔走）：{ week 哪一週, state ready 跑完還沒演｜playing 正在演｜done 演完, rows, facts, plot 題目, want 要演到的場面,
+//   存在 st.tale（跟著 OS_RAW 的存檔走）：{ week 哪一週, state ready 跑完還沒演｜playing 正在演｜done 演完, by 訓練誰排的, rows, facts, plot 題目, want 要演到的場面,
 //     ev 題目原件（開演時記進歷史）, from 上一章叫主角去做的事（正文寫的 [Panel|…]）, show 這週開始前辦過公演, endAt 演完的那章是第幾章, applied 動了哪些數值, told 結果給玩家看過了 }
 //   還沒跑完這週就先點的場面（直播、團員小事件）放 st.wantNext，跑完併進劇本。
 //   純規則，不叫模型；開演之後劇本另外每輪由 OS_LINE_PANEL.ruleText 帶給正文：演到後面幾章時開演那則可能已經被總結收掉，開演後才加的場面也只在那份裡。
@@ -24,15 +24,38 @@
     const get = () => { const s = R() && R().get(); return (s && s.tale) || null; };
     const save = () => { R().save(); };
 
+    // 訓練課帶上「課」字，跟同一行後面的數值分開
+    const lesson = (what) => Object.values(R().SLOTS).some(b => b.kind === 'train' && b.name === what) ? what + '課' : what;
     // 週一到週六做的事：連著幾天一樣的併成一段
     function days(log) {
         const D = R().DAYS, out = [];
         (log || []).forEach((x, i) => {
-            const what = String(x || '休息').replace(/中$/, ''), last = out[out.length - 1];
+            const what = lesson(String(x || '休息').replace(/中$/, '')), last = out[out.length - 1];
             if (last && last.what === what) last.to = i; else out.push({ what, from: i, to: i });
         });
         return out.map(o => `週${D[o.from]}${o.to > o.from ? (o.to === o.from + 1 ? '、週' : '到週') + D[o.to] : ''}${o.what}`).join('，');
     }
+    // 這個人這週的課是誰定的：by＝OS_RAW.planBy() 那份，null＝整張由經紀人排
+    function goal(by, id) {
+        if (!by) return '';
+        if ((by.hand || []).includes(id)) return '課是經紀人直接改過的。';
+        const h = (by.hints || {})[id];
+        return h === 'rest' ? '目標是多休息。' : h ? `目標是加強${R().STAT_NAME[h]}。` : '沒有指定目標。';
+    }
+    const whoOf = (by) => by ? '訓練課是團員自己排的，經紀人只給每個人一個目標，要上哪堂、上幾堂由本人決定；通告、錄音、拍 MV 才是經紀人派的。' : '課表是經紀人排的。';
+    // 舊存檔的劇本只有課名（當時叫「魅力」、沒寫誰排的）：再送一次開演時補上
+    function upgrade(t) {
+        if (t.by !== undefined) return;
+        const s = R().get(), p = s.plan && s.plan.week === t.week && s.plan.k === 'self' ? s.plan : null;
+        t.by = p ? { hints: Object.assign({}, p.hints), hand: [] } : null;
+        t.rows = (t.rows || []).map(row => {
+            const m = s.members.find(x => row.startsWith(x.name + '：')), head = m ? m.name.length + 1 : 0;
+            const rest = row.slice(head).replace(/(週[一二三四五六](?:(?:、|到)週[一二三四五六])?)(聲樂|舞蹈|魅力)(?=[，。])/g, (a, d, n) => d + (n === '魅力' ? R().SLOTS.charm.name : n) + '課');
+            return row.slice(0, head) + (m ? goal(t.by, m.id) : '') + rest;
+        });
+        t.facts = (t.facts || []).map(byMgr);
+    }
+    const byMgr = (x) => String(x).replace(/照你的提醒/g, '照經紀人的提醒').replace(/加強(唱|跳|魅)(?=[（，])/g, (a, k) => '加強' + { 唱: '唱功', 跳: '舞技', 魅: '魅力' }[k]);   // 週報的句子是寫給玩家看的，劇本裡換成第三人稱
     // 這一週跑完：把週報記成劇本。left＝這週離開公司的人
     function make(rep, left) {
         const r = R(), s = r.get(), P = PL();
@@ -40,7 +63,7 @@
         const rows = s.members.map(m => {
             const a = (rep.m0 || {})[m.id];
             const ch = a ? STATS.map(([k, n]) => { const was = a[k] | 0, now = (m[k] == null ? 60 : m[k]) | 0; return was === now ? `${n} ${now}` : `${n} ${was}→${now}`; }).join('、') : '';
-            return `${m.name}：${days((rep.log || {})[m.id])}。${ch ? ch + '。' : ''}`;
+            return `${m.name}：${goal(rep.by, m.id)}${days((rep.log || {})[m.id])}。${ch ? ch + '。' : ''}`;
         });
         const sg = (n) => (n > 0 ? '+' : '') + n, facts = [], join = (a) => a.map(x => String(x).replace(/。$/, '')).join('；') + '。';
         const db = s.debut, nm = (ids) => (ids || []).map(i => (s.members.find(m => m.id === i) || {}).name).filter(Boolean).join('、');
@@ -48,7 +71,7 @@
         facts.push(`錢：收入 ${rep.earned | 0}，支出 ${rep.spent | 0}，公司現在有 ${Math.round(s.money)}。`);
         facts.push([['粉絲', rep.fansD, s.fans], ['口碑', rep.repD, s.rep]].map(([n, d, v]) => `${n}${d ? ' ' + sg(d) : '沒有變'}，現在 ${Math.round(v || 0)}`).join('；') + '。');
         if ((rep.jobs || []).length) facts.push('完成的通告：' + join(rep.jobs));
-        if ((rep.notes || []).length) facts.push('發生的事和玩家當時的決定：' + join(rep.notes));
+        if ((rep.notes || []).length) facts.push('發生的事和玩家當時的決定：' + join(rep.notes.map(byMgr)));
         if ((rep.forum || []).length) facts.push('網路上在講的：' + join(rep.forum));
         if ((rep.signs || []).length) facts.push('在想要不要離開公司的練習生：' + rep.signs.map(x => x.name).join('、') + '。');
         if (left && left.length) facts.push('這一週離開公司的練習生：' + left.map(m => m.name).join('、') + '（一直沒等到出道的位置，自己決定走；之後去哪裡還沒定）。');
@@ -66,7 +89,7 @@
                 plot = { title: ev.title, premise: ev.premise, cast, more: ev.id === 'm2_rival' && r.rivalText ? r.rivalText(true) : '' };
             } else ev = null;
         }
-        s.tale = { week: rep.week, state: 'ready', rows, facts, plot, ev, show: !!(db && !db.old && db.week === rep.week), want: (s.wantNext || []).slice(-WANT_MAX), endAt: 0, applied: [], told: false };
+        s.tale = { week: rep.week, state: 'ready', by: rep.by || null, rows, facts, plot, ev, show: !!(db && !db.old && db.week === rep.week), want: (s.wantNext || []).slice(-WANT_MAX), endAt: 0, applied: [], told: false };
         s.wantNext = [];
         save();
         return s.tale;
@@ -85,7 +108,7 @@
     }
     function script(t) {
         const w = (t.want || []).filter(x => !x.sun), sun = (t.want || []).filter(x => x.sun);
-        return ['經紀人就是主角。', '每個人這一週的課表，和跑完之後的數值（箭頭左邊是週一開始前，右邊是週末；滿分 100，體力越低越累，信任是對經紀人的信任）：', ...t.rows.map(x => '- ' + x),
+        return ['經紀人就是主角。', whoOf(t.by), '聲樂課練唱，舞蹈課練跳，表情管理課練魅力（對鏡頭的表情、眼神、小動作）。', '每個人這一週的課表，和跑完之後的數值（箭頭左邊是週一開始前，右邊是週末；滿分 100，體力越低越累，信任是對經紀人的信任）：', ...t.rows.map(x => '- ' + x),
             '這一週的結果：', ...t.facts.map(x => '- ' + x),
             t.plot ? `這一週的主線：${t.plot.title}。${t.plot.premise}${/[。！？]$/.test(t.plot.premise) ? '' : '。'}${t.plot.cast.length ? '主要的人：' + t.plot.cast.join('、') + '。' : ''}${t.plot.more ? '\n' + t.plot.more : ''}` : '',
             w.length ? '這一週一定要演到的場面：' : '', ...w.map(x => `- ${x.t}：${x.b}`),
@@ -99,7 +122,7 @@
         return LP().handoff({ mark: markOf(t),
             did: `${id}已經在面板裡排好、跑完，課表、數值和結果都定了，全部寫在下面。接下來用劇情把這一週演出來。`,
             from: t.from || '',
-            start: `${t.show ? '這一週開始前的出道公演先演，結果照下面寫的。公演之後，' : '第 1 章'}從主角把排好的課表告訴在場的人寫起：每個人這週要做什麼、聽到之後各自的反應，然後才走進週一。這一段要演出來，但不用長。`,
+            start: `${t.show ? '這一週開始前的出道公演先演，結果照下面寫的。公演之後，' : '第 1 章'}從主角把這週的安排告訴在場的人寫起：${t.by ? '每個人這週的目標、誰去跑工作，聽到之後各自的反應、打算怎麼練' : '每個人這週要做什麼、聽到之後各自的反應'}，然後才走進週一。這一段要演出來，但不用長。`,
             pace: [`${id}分成幾章慢慢演，${MAX} 章以內演完，實際用幾章看這一週事情多不多。`,
                 '一次回覆只寫一章，不要在一次回覆裡把整週演完。',
                 '這次寫第 1 章：先照上面接好上一章，再往週一演，演到一個段落就停，剩下的日子留給後面的章節。',
@@ -142,6 +165,7 @@
     async function start() {
         const r = R(), t = get();
         if (!t || t.state === 'done' || !LP() || !LP().run) return 'notasked';
+        upgrade(t);
         const was = t.state, q = LP().asked && LP().asked();
         if (q) t.from = q;   // 重送一次開演時面板底下可能已經不是那一章，記過的留著
         t.state = 'playing';

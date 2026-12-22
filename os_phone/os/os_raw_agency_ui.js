@@ -1473,7 +1473,7 @@
     }
 
     // ── 畫：課表木板
-    const STAT_UI = { vocal: ['唱', 'fa-microphone', 120], dance: ['跳', 'fa-shoe-prints', 120], charm: ['魅', 'fa-wand-magic-sparkles', 120], sta: ['體力', 'fa-bolt', 100], form: ['狀態', 'fa-heart-pulse', 100], mood: ['心情', 'fa-face-smile', 100], trust: ['信任', 'fa-handshake', 100] };
+    const STAT_UI = { vocal: ['唱', 'fa-microphone', 120], dance: ['跳', 'fa-shoe-prints', 120], charm: ['魅', 'fa-face-smile-wink', 120], sta: ['體力', 'fa-bolt', 100], form: ['狀態', 'fa-heart-pulse', 100], mood: ['心情', 'fa-face-smile', 100], trust: ['信任', 'fa-handshake', 100] };
     // 招牌技一行（12-14）：有的列名字（太久沒練的標「生疏」），沒有的說怎麼練出來
     function sigLine(m) {
         const r = R(), list = r.sigList ? r.sigList(m) : null;

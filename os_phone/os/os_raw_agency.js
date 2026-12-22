@@ -24,11 +24,11 @@
     const assetId = prefix => prefix + Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36).padStart(7, '0')).join('');
     const uid = (p) => p + Math.random().toString(36).slice(2, 8);
 
-    // ── 每日課程（原型 BASE_SLOTS）；icon 是 Font Awesome 名稱
+    // ── 每日課程（原型 BASE_SLOTS）；icon 是 Font Awesome 名稱。課名別跟數值（STAT_NAME）同名：劇情那邊會分不出「目標是魅力」和「上魅力課」
     const SLOTS = {
         vocal: { id: 'vocal', kind: 'train', icon: 'fa-microphone', name: '聲樂', cost: 150, sta: -14, mood: -2, stat: 'vocal', gain: [3, 5], bubble: '高音穩住了！' },
         dance: { id: 'dance', kind: 'train', icon: 'fa-shoe-prints', name: '舞蹈', cost: 150, sta: -16, mood: -2, stat: 'dance', gain: [3, 5], bubble: '拍子抓到了！' },
-        charm: { id: 'charm', kind: 'train', icon: 'fa-wand-magic-sparkles', name: '魅力', cost: 150, sta: -12, mood: -1, stat: 'charm', gain: [3, 5], bubble: '對鏡頭不用假笑' },
+        charm: { id: 'charm', kind: 'train', icon: 'fa-face-smile-wink', name: '表情管理', cost: 150, sta: -12, mood: -1, stat: 'charm', gain: [3, 5], bubble: '對鏡頭不用假笑' },
         rest:  { id: 'rest', kind: 'rest', icon: 'fa-bed', name: '休息', cost: 0, sta: +26, mood: +14, bubble: '終於可以睡懶覺…' },
     };
     const DEMO_COST = 250;
@@ -1642,12 +1642,18 @@
             m.sched = fill[m.id].map((sid, d) => { if (isBlock(sid)) m.under[d] = 'rest'; return sid; });
         });
         st.activeJobs.forEach(j => { const d = st.members.reduce((x, m) => x >= 0 ? x : m.sched.indexOf(j.uid), -1); if (j.best != null && d >= 0) j.onBest = d === j.best; });
-        st.plan = { k: plan.k, week: st.week, hints };
+        st.plan = { k: plan.k, week: st.week, hints, sched: Object.fromEntries(st.members.map(m => [m.id, m.sched.slice()])) };   // sched＝團員自己排出來的樣子，之後對得出誰的課被手改過
         save(); emit();
         return { ok: true, plan: plan.k, short: trayBlocks().filter(b => b.kind === 'job'), miss: fill.miss.slice() };
     }
     function planNow() { return st.plan && st.plan.week === st.week ? planOf(st.plan.k) : null; }
     function planHints() { return st.plan && st.plan.week === st.week && st.plan.hints ? st.plan.hints : {}; }
+    // 這週的訓練是誰排的：團員自己排＝{ hints: { 團員 id: 目標 }, hand: [課被手改過的團員 id] }；整張手排＝null
+    function planBy() {
+        if (!(planNow() && planNow().k === 'self')) return null;
+        const own = st.plan.sched || {}, soft = (sid) => !!SLOTS[sid];
+        return { hints: Object.assign({}, planHints()), hand: st.members.filter(m => own[m.id] && m.sched.some((sid, d) => soft(sid) && soft(own[m.id][d]) && sid !== own[m.id][d])).map(m => m.id) };
+    }
     // 週末：提醒有沒有照做（照真的課表數，手排改過也算）、一起練同一堂三天以上的兩個人熟一點、提醒休息又真的睡了三天的人狀態多回
     function _hintWeek(rep) {
         if (!(planNow() && planNow().k === 'self')) return {};
@@ -1657,7 +1663,7 @@
             if (!h) return;
             const did = m.sched.filter(x => x === h).length;
             if (h === 'rest') { if (did >= 3) restOk[m.id] = true; rep.notes.push(did >= 3 ? `${m.name}照你的提醒好好休息了 ${did} 天` : `提醒${m.name}休息，${m.name}只睡了 ${did} 天，其他天自己跑去練`); return; }
-            rep.notes.push(m[h] >= STAT_TOP ? `${m.name}的${HINTS[h]}已經練到頂，提醒加強也改練別的` : did >= 3 ? `${m.name}照你的提醒加強${HINTS[h]}（${did} 堂）` : `提醒${m.name}加強${HINTS[h]}，${m.name}照自己的想法練（只上了 ${did} 堂）`);
+            rep.notes.push(m[h] >= STAT_TOP ? `${m.name}的${STAT_NAME[h]}已經練到頂，提醒加強也改練別的` : did >= 3 ? `${m.name}照你的提醒加強${STAT_NAME[h]}（${SLOTS[h].name}課 ${did} 堂）` : `提醒${m.name}加強${STAT_NAME[h]}，${m.name}照自己的想法練（${SLOTS[h].name}課只上了 ${did} 堂）`);
         });
         const pairs = [];
         st.members.forEach((a, i) => st.members.slice(i + 1).forEach(b => {
@@ -1880,7 +1886,7 @@
                 m.doing = b.name + '中';
                 if (b.stat && m[b.stat] >= STAT_TOP) {   // 練到頂：不加數字，練招牌技
                     const tt = trainTop(m, b.stat, rep);
-                    out.push(_fx(m, tt.got ? `練成了「${tt.got}」！` : b.bubble, tt.got ? `招牌技：${tt.got}` : tt.keep ? `維持「${tt.keep}」` : tt.xp ? `招牌技 ${tt.xp}/${SIG_NEED}` : `${b.name}到頂了`, tt.got ? 'good' : '', 'clap', tt.got ? 'beam' : 'calm'));
+                    out.push(_fx(m, tt.got ? `練成了「${tt.got}」！` : b.bubble, tt.got ? `招牌技：${tt.got}` : tt.keep ? `維持「${tt.keep}」` : tt.xp ? `招牌技 ${tt.xp}/${SIG_NEED}` : `${STAT_NAME[b.stat]}到頂了`, tt.got ? 'good' : '', 'clap', tt.got ? 'beam' : 'calm'));
                     continue;
                 }
                 if (b.stat) {
@@ -1888,7 +1894,7 @@
                     const g = Math.max(1, Math.round(rand(b.gain[0], b.gain[1]) * roleMul(m.role, b.stat) * (m.mood < 35 ? 0.7 : 1) * (m.trust < 30 ? 0.85 : 1))) + staffGain(m, b.stat) + (helperOn({ vocal: 'vocal', dance: 'choreo', charm: 'stylist' }[b.stat]) ? 1 : 0);
                     m[b.stat] = clamp(m[b.stat] + g, 0, Math.max(STAT_TOP, m[b.stat]));   // 上課最多練到 STAT_TOP，再上去要靠招牌技
                     const mo = { vocal: ['mic', 'happy'], dance: ['clap', 'hype'], charm: ['bump', 'wink'] }[b.stat];
-                    out.push(_fx(m, b.bubble, `${b.name} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
+                    out.push(_fx(m, b.bubble, `${STAT_NAME[b.stat]} +${g}`, '', mo[0], m.sta < 30 ? 'tired' : mo[1]));
                 } else out.push(_fx(m, b.bubble, `體力 +${b.sta}`, 'good', 'idle', 'calm'));
                 continue;
             }
@@ -2195,9 +2201,9 @@
         const acting = s.tale && s.tale.state === 'playing' ? s.tale : null;
         const out = [`第 ${acting ? acting.week : s.week} 週${acting ? '結束時' : ''}，${s.team === 'girl' ? '女團' : '男團'}，${stage}。資金 ${s.money}、粉絲 ${s.fans}、口碑 ${s.rep || 0}。${teamLine(s)}`];
         const ms = s.members || [], benched = ms.filter(m => m.bench).length;
-        out.push(ms.length ? `${benched ? `出道組 ${ms.length - benched} 人、練習生 ${benched} 人` : `團員 ${ms.length} 人`}${acting ? '' : '（括號裡是這週週一到週六排的事）'}：` : '還沒有團員。');
+        out.push(ms.length ? `${benched ? `出道組 ${ms.length - benched} 人、練習生 ${benched} 人` : `團員 ${ms.length} 人`}${acting ? '' : `（括號裡是這週週一到週六排的事${s.plan && s.plan.week === s.week && s.plan.k === 'self' ? '，訓練課是團員自己排的' : ''}）`}：` : '還沒有團員。');
         ms.forEach(m => {
-            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${roleIn(s, m)}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
+            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${roleIn(s, m)}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅力 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
                 + (acting ? '' : `（${(m.sched || []).map(nameOf).join('、')}）`));
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
@@ -2216,7 +2222,8 @@
     }
     function newReport() { return { earned: 0, spent: 0, jobs: [], notes: [], fans0: st ? st.fans : 0, rep0: st ? st.rep : 0,
         // 這週的劇本要用（os_raw_tale.js）：開跑前每個人的數值、每天做了什麼（stepDay 記；週末結算會改課表和週數，事後查不到）
-        m0: st ? Object.fromEntries(st.members.map(m => [m.id, { vocal: m.vocal, dance: m.dance, charm: m.charm, sta: m.sta, mood: m.mood, trust: m.trust == null ? 60 : m.trust }])) : {}, log: {} }; }
+        m0: st ? Object.fromEntries(st.members.map(m => [m.id, { vocal: m.vocal, dance: m.dance, charm: m.charm, sta: m.sta, mood: m.mood, trust: m.trust == null ? 60 : m.trust }])) : {}, log: {},
+        by: st ? planBy() : null }; }   // by：訓練誰排的、各自的目標（同樣要趁週數還沒往前走記下）
     // ── 團員之間（12-10）：兩兩一份關係 st.rel['甲id|乙id']＝{ v 冷熱 -100～100, line 現在一句話, log: [{ w 第幾週, d 週幾, text, big }] }。
     //   跑一週時偶爾挑一對發生小事（叫模型那通在畫面那支 os_raw_agency_ui.js 的 Pair），寫完照它回的冷熱、那句話記進來；下一場帶著舊的寫。
     //   一週最多幾場、自動還是手動由她調（st.relCfg.perWeek 0～3；自動擲骰走 OS_TRIGGER 'raw_pair'）。
@@ -2544,7 +2551,7 @@
     const HELP = {
         choreo: { name: '編舞', spots: ['dance', 'street'], desc: '舞蹈課每次多 +1' },
         vocal:  { name: '聲樂指導', spots: ['dance'], desc: '聲樂課每次多 +1，錄 Demo 品質多 +2' },
-        stylist:{ name: '造型', spots: ['street'], desc: '魅力課每次多 +1' },
+        stylist:{ name: '造型', spots: ['street'], desc: '表情管理課每次多 +1' },
         photo:  { name: '攝影', spots: ['street', 'park'], desc: '拍物料漲的粉絲多三成' },
         driver: { name: '接送', spots: ['park', 'street'], desc: '每週房租雜支少 ℛ120' },
         live:   { name: '直播指導', spots: [], desc: '開直播漲的粉絲多三成' },   // 只有固定人物會帶（許萊特）
@@ -2789,7 +2796,7 @@
         COSTUMES, costume, setCostume, costumeOf, reshuffleCostume, cardsOf, setCards, CARD_MATS, cardMat, setCardMat, cdUnitCost, cdCardsPer, cardNotes, cardNotesMissing, setCardNotes, cardBrief, albumOf, setAlbum, setAlbumNotes, ALBUM_HYPE, dutyOf, dutyOrder, CARD_DOODLES, CD_PACKS, CD_PROMOS, CD_PRICE, CD_CHANNEL_CUT, releaseOf, cdForecast, releaseCd, costumeDesc, setFit, fitOf,
         FORM_DAY, FORM_WEEK, FORM_REST_WEEK, formOf, formMul, STAT_TOP, SIG_MAX, SIG_NEED, SIG_IDLE, SIG_BONUS, SIGS, sigsOf, sigList, sigOn,
         PROMO_WEEKS, PROMO_DAY, promoIdx, promoOn, promoStart, RED_LEFT, redMaybe, redOpen, refuseRed,
-        WEEK_PLANS, PLAN_JOB_MAX, planJobMax, planJobs, planPreview, applyPlan, planNow, HINTS, planHints, planWorks, hintObey,
+        WEEK_PLANS, PLAN_JOB_MAX, planJobMax, planJobs, planPreview, applyPlan, planNow, planBy, HINTS, planHints, planWorks, hintObey,
         workNo, workName, workOfSong, nextWork, SHOW_WAIT, showLock, nextGoal,
         finalizeDemo, showReady, showScenes, showRate, showPrep, showStart, showChoose, showResult, showFinish,
     };

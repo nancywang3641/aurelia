@@ -134,7 +134,7 @@
     const hhmm = (min) => { const d = ((Math.floor(min) % 1440) + 1440) % 1440; return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0'); };
     const atWork = (min) => { const h = hourOf(min); return h >= WORK[0] && h < WORK[1]; };
     // ── 上班時間去哪：照課表那一天（過日子的鐘一天＝課表一格，0～5＝週一～六，6＝週日休整）
-    //   上課（聲樂、舞蹈、魅力）、加練 → 排練室；通告、錄 Demo、拍 MV、約見面 → 出門；休息、請假 → 留宿舍；企劃 → 辦公室（照 OS_RAW.slotInfo 的 kind）。
+    //   上課（聲樂、舞蹈、表情管理）、加練 → 排練室；通告、錄 Demo、拍 MV、約見面 → 出門；休息、請假 → 留宿舍；企劃 → 辦公室（照 OS_RAW.slotInfo 的 kind）。
 //   上班時段 WORK（10～19 點）是這支自己定的，課表本身沒有鐘點
     //   以前上班時間一律全團進辦公室、排練室一律全團都在＝不管點哪間都是全員集合
     const WD = ['一', '二', '三', '四', '五', '六', '日'];
