@@ -72,3 +72,21 @@ button.rtm-mem:hover { border-color: #b8901f; }
 .rtm-exit-foot .rawa-btn { min-height: 44px; padding: 0 16px; }
 .rtm-exit-close { margin-left: 14px; }
 @container (max-width: 620px) { .rtm-exit-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .rtm-exit-foot .rawa-btn { padding: 0 6px; } .rtm-exit-close { margin: 0; grid-column: 1 / -1; } }
+/* 想走的練習生、留他的三種做法 */
+.rtm-mem.is-out { background: #fbeee6; border-color: #b0563f; }
+.rtm-mem.is-out .rtm-face { filter: none; opacity: 1; }
+.rtm-mem.is-out small, .rtm-mem.is-out > em { color: #8d3a26; font-weight: 700; }
+.rtm-mem.is-out > em i { margin: 0 0 0 6px; }
+.rtm-stay-head { display: grid; grid-template-columns: auto 44px minmax(0, 1fr); align-items: center; gap: 12px; }
+.rtm-stay-head .rawa-btn { min-height: 40px; }
+.rtm-stay { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rtm-way { display: grid; align-content: start; gap: 8px; min-height: 150px; padding: 16px 14px; border: 1px solid #b8901f; border-radius: 6px; background: #fffdf7; color: #2a2430; font: inherit; text-align: left; cursor: pointer; }
+.rtm-way:hover { background: #fff6dd; }
+.rtm-way b { font-family: var(--rawa-serif); font-size: 18px; }
+.rtm-way b i { margin-right: 8px; color: #7a5a0a; }
+.rtm-way span { font-size: 14px; line-height: 1.6; color: #4d4130; }
+.rtm-way:disabled { cursor: default; border-color: #dccfae; background: #f6efdd; }
+.rtm-way:disabled b, .rtm-way:disabled b i { color: #6b5d43; }
+.rtm-stay-foot { display: flex; justify-content: flex-end; }
+.rtm-stay-foot .rawa-btn { min-height: 44px; }
+@container (max-width: 760px) { .rtm-stay-head { grid-template-columns: auto minmax(0, 1fr); } .rtm-stay-head .rtm-face { display: none; } .rtm-stay { grid-template-columns: minmax(0, 1fr); gap: 7px; } .rtm-way { min-height: 0; padding: 9px 12px; gap: 3px; } .rtm-way b { font-size: 16px; } .rtm-way span { font-size: 13px; line-height: 1.5; } }

@@ -475,6 +475,68 @@
         save(); emit();
         return true;
     }
+    // ── 練習生等不了自己走（12-22）：錯過兩次，或錯過一次又等了 STAY.wait 週，會先有徵兆（m.bench.leave），再過 STAY.grace 週才真的走。
+    //   三種留人都一定有用：聊一次（同一次等待只算一回）、答應下次的位置（那張沒兌現才會再想走）、接到通告跑完一次。固定主唱不會自己走。
+    const STAY = { wait: 10, grace: 4, talk: 5, solo: 8, soloMore: 3 };
+    const heShe = () => st.team === 'girl' ? '她' : '他';
+    const wantsOut = (m) => !!(m && m.bench && m.bench.leave);
+    const SIGNS = [
+        (m, h) => `${m.name}這週收工以後一個人在樓梯間坐了很久，${h}可能在想要不要走`,
+        (m, h) => `${m.name}問了管理員宿舍退租要提前幾天說，${h}可能在想要不要走`,
+        (m, h) => `${m.name}把櫃子裡的東西帶走了一半，${h}可能在想要不要走`,
+    ];
+    function stayFor(m, hold, mood, trust) {
+        delete m.bench.leave;
+        m.bench.hold = st.week + hold;
+        m.mood = clamp(m.mood + mood, 0, 100); m.trust = clamp((m.trust != null ? m.trust : 60) + trust, 0, 100);
+    }
+    function stayOptions(id) {
+        const m = st.members.find(x => x.id === id);
+        if (!wantsOut(m)) return [];
+        const b = m.bench, full = team().length >= LINEUP_MAX;
+        return [
+            { k: 'talk', name: '聊一次', on: b.talkN !== b.n, text: b.talkN === b.n ? '這次已經聊過了。' : `坐下來聽${heShe()}說，先不急著決定。接下來 ${STAY.talk} 週不會再提。` },
+            { k: 'promise', name: '答應下次的位置', on: !full && !b.broke, text: full ? `團裡已經 ${LINEUP_MAX} 個人，答應不了。` : b.broke ? `上次答應的沒有做到，${heShe()}不太信了。` : `${workName(joinOpen() ? workNo() : workNo() + 1)}讓${heShe()}加進團，${heShe()}會等到那時候。` },
+            { k: 'solo', name: `幫${heShe()}接通告`, on: !b.leave.solo, text: b.leave.solo ? `在課表把通告排給${heShe()}，跑完一次就會留下來。` : `先多等 ${STAY.soloMore} 週。把任何一張通告排給${heShe()}，跑完就會留下來。` },
+        ];
+    }
+    function stayDo(id, k) {
+        const m = st.members.find(x => x.id === id), o = stayOptions(id).find(x => x.k === k);
+        if (!o || !o.on) return false;
+        if (k === 'talk') { m.bench.talkN = m.bench.n; stayFor(m, STAY.talk, 12, 6); }
+        else if (k === 'promise') { m.bench.promise = joinOpen() ? workNo() : workNo() + 1; stayFor(m, 0, 15, 5); }
+        else { m.bench.leave.solo = true; m.bench.leave.left += STAY.soloMore; m.mood = clamp(m.mood + 5, 0, 100); }
+        save(); emit();
+        return true;
+    }
+    function benchTick(rep) {
+        rep.signs = []; rep.left = [];
+        const h = heShe();
+        trainees().filter(m => !m.lead).forEach(m => {
+            const b = m.bench;
+            if (b.leave) {
+                if (b.ran && b.ran >= b.leave.w) { stayFor(m, STAY.solo, 12, 6); rep.notes.push(`${m.name}跑完自己的通告，決定留下來`); return; }
+                if (--b.leave.left > 0) { rep.signs.push({ id: m.id, name: m.name, left: b.leave.left }); return; }
+                rep.left.push(m.id);
+                return;
+            }
+            if (b.promise || st.week < (b.hold || 0) || !(b.n >= 2 || (b.n >= 1 && st.week - b.w >= STAY.wait))) return;
+            b.leave = { w: st.week, left: STAY.grace };
+            rep.notes.unshift(pick(SIGNS)(m, h));
+            rep.signs.push({ id: m.id, name: m.name, left: STAY.grace });
+        });
+        // 走的人：留一份基本資料（之後要再遇到、要演那場戲都用得到），團員心情掉、跟他熟的掉多一點
+        rep.left = rep.left.map(id => {
+            const m = st.members.find(x => x.id === id), g = { w: st.week };
+            ['id', 'name', 'age', 'role', 'trait', 'traitKey', 'look', 'photo', 'profile', 'mood', 'trust', 'vocal', 'dance', 'charm'].forEach(k => { if (m[k] != null) g[k] = m[k]; });
+            st.gone = (st.gone || []).concat([g]);
+            st.members = st.members.filter(x => x.id !== id);
+            st.members.forEach(x => { const rl = rels()[relKey(x.id, id)]; x.mood = clamp(x.mood - (rl && rl.v >= 30 ? 14 : 6), 0, 100); });
+            rep.notes.unshift(`${g.name}離開公司了`);
+            circleNote({ kind: 'leave', who: id, text: `${g.name}一直沒等到出道的位置，離開公司了` });
+            return g;
+        });
+    }
     function makeLead(team) {
         const L = LEADS[team === 'girl' ? 'girl' : 'boy'];
         const m = makeMember(team, 'street', '主唱', []);
@@ -811,7 +873,7 @@
     function releaseOf() { const r = st.demo && st.demo.release; return r && r.at ? r : null; }
     // 第幾張（12-14）：發完的收在 st.works，正在做的是下一張
     function workNo() { return (Array.isArray(st.works) ? st.works.length : 0) + 1; }
-    function workName() { const n = workNo(); return n === 1 ? '首張單曲' : `第 ${n} 張單曲`; }
+    function workName(no) { const n = no || workNo(); return n === 1 ? '首張單曲' : `第 ${n} 張單曲`; }
     // 這首歌屬於哪一張發完的（主打或 B 面）：回那筆作品；還在做的這張、沒用過的回 null
     function workOfSong(songId) { return songId && Array.isArray(st.works) ? st.works.find(w => (w.song && w.song.id === songId) || (w.bside || []).includes(songId)) || null : null; }
     // 準備下一張：這張要發過 CD 才能收（主打、B 面、定裝、小卡、CD 戰報、公演成績搬進 st.works），st.demo 換空的一張；
@@ -859,7 +921,7 @@
         const title = main.title || workName();
         st.demo.release = { songId: main.id, title, pack: f.pack.id, price: f.price, promo: f.promo.id, sales: f.sales, net: f.net, fans: f.newFans, grade: f.grade, week: st.week, at: Date.now(), noted: false, mat: f.mat ? f.mat.id : '', cardsPrinted: f.cardsPrinted };
         circleNote({ kind: 'cd', text: `${workName()}《${title}》實體 CD 首週賣了 ${f.sales} 張`, whoAll: team().map(m => m.id) });
-        if (workNo() > 1) trainees().forEach(m => { m.bench.n = (m.bench.n | 0) + 1; });   // 這張也沒輪到他
+        if (workNo() > 1) trainees().forEach(m => { const b = m.bench; b.n = (b.n | 0) + 1; if (b.promise && b.promise <= workNo()) { delete b.promise; b.broke = true; m.trust = clamp((m.trust != null ? m.trust : 60) - 8, 0, 100); } });   // 這張也沒輪到他
         promoStart(title);   // 下週起打歌
         st.forum.push(`【唱片行】素顏企劃${workName()}《${title}》${f.pack.name}首週 ${f.sales} 張，${f.grade === 'S' ? '小唱片行一度斷貨' : f.grade === 'A' ? '獨立榜上看得到名字' : '有人在問什麼時候補貨'}。`);
         save(); emit();
@@ -1808,6 +1870,7 @@
                     const pay = Math.round(job.pay * perf * (job.onBest ? 1.1 : 1)), fg = Math.round(job.fans * perf * (m.traitKey === 'viral' ? 1.2 : 1));
                     st.money += pay; st.fans += fg; rep.earned += pay;
                     const fk = fanKindOf(job), pf = addFans(m, fk, jobPersonalFans(job));
+                    if (m.bench) m.bench.ran = st.week;   // 練習生跑完自己的通告：想走的會留下來（benchTick）
                     circleNote({ kind: 'job', who: m.id, fan: fk, text: m.name + '跑完《' + job.title + '》' });
                     { const rr = resOf(m.id); rr.solo++; rr.jobs[fk] = (rr.jobs[fk] || 0) + 1; }
                     rep.jobs.push(`${job.title}（+ℛ${pay}、+${fg} 粉，${m.name}的${FAN_KIND[fk].n} +${pf}${job.onBest ? '，照甲方要的日子開拍多一成' : ''}）`);
@@ -2035,10 +2098,12 @@
         const ms = s.members || [];
         out.push(ms.length ? `團員 ${ms.length} 人（括號裡是這週週一到週六排的事）：` : '還沒有團員。');
         ms.forEach(m => {
-            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
+            out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.bench ? '練習生，還沒出道，' + (m.bench.leave ? '最近在想要不要離開公司，' : '') : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
                 + `（${(m.sched || []).map(nameOf).join('、')}）`);
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
+        const gone = (s.gone || []).filter(g => s.week - g.w <= 8);
+        if (gone.length) out.push('等不到出道、自己離開公司的練習生：' + gone.map(g => `${g.name}（第 ${g.w} 週走的）`).join('、') + '。');
         const jobs = (s.activeJobs || []).map(j => j && j.title).filter(Boolean);
         if (jobs.length) out.push('手上的通告：' + jobs.join('、'));
         const rep = s.lastReport;
@@ -2167,6 +2232,7 @@
     }
     // 這陣子的事合不合大粉的執念：合＝開心、連兩次沒有＝不滿、愛降到底＝爬牆（下次刷新寫告別貼文後離開）
     function metWant(f, cir, feed) {
+        if (cir.group && feed.some(x => x.kind === 'leave')) return false;   // 有人走了，全團的大粉都不高興
         const mine = cir.group ? feed : feed.filter(x => x.who === cir.id || (x.whoAll || []).includes(cir.id));
         const has = (fn) => mine.some(fn);
         switch (f.want) {
@@ -2190,7 +2256,7 @@
                 const met = metWant(f, cir, feed);
                 const love = Math.max(0, Math.min(100, f.love + (met ? 8 : f.want === 'care' ? -10 : -5))), unmet = met ? 0 : f.unmet + 1;
                 f.next = { love, unmet };
-                f.stance = love < 15 ? 'leaving' : met ? 'happy' : unmet >= 2 ? 'upset' : 'calm';
+                f.stance = love < 15 ? 'leaving' : met ? 'happy' : unmet >= 2 || (cir.group && feed.some(x => x.kind === 'leave')) ? 'upset' : 'calm';
                 out.push({ cir, f });
             }
         }
@@ -2275,6 +2341,7 @@
         }
         redMaybe(rep);
         refreshJobBoard();
+        benchTick(rep);
         // 打歌：進到最後一週記決戰；打歌期過了把課表上剩的音樂節目格換回休息
         if (st.promo && !st.promo.result) st.promo.final = promoIdx() === st.promo.weeks - 1;
         if (!promoOn()) st.members.forEach(m => { m.sched = m.sched.map(x => x === 'music_show' ? 'rest' : x); });
@@ -2595,7 +2662,7 @@
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,
         startGame,
-        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam,
+        LINEUP_MIN, LINEUP_MAX, debuted, team, trainees, lineup, lineupMin, lineupToggle, showTeam, joinOpen, joinTeam, STAY, wantsOut, stayOptions, stayDo,
         brushes, slotInfo, slotCost, paint, applyWeekdays, beginEdit, undo, canUndo,
         PROJ_KIND, projLabel, projEffect, makeProject, dropProject, forecast,
         weekPlan, stepDay, eventCtx, resolveEvent, newReport, endWeek, weeklyCost, weeklyPay, royalty,

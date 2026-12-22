@@ -1200,8 +1200,9 @@
             const ob = el.querySelector('[data-home="out"]'); if (ob) ob.classList.toggle('is-hot', !st.sundayOutDone && !ui.running);   // 這週還沒出門
             const fb = el.querySelector('[data-home="forum"]'); if (fb) fb.classList.toggle('is-hot', !!st.lastReport && st.lastReport.week !== ui.seenReport);   // 有沒看過的週報
             el.querySelectorAll('[data-home]').forEach(b => { b.classList.toggle('is-wait', ui.running && !['sched', 'watch'].includes(b.dataset.home)); });
+            const out0 = st.members.find(r.wantsOut);
             const ng = r.nextGoal ? r.nextGoal() : null;   // 公演打完以後，平常那句換成下一步
-            if (!ui.quoteHold) $('quote').textContent = unq(ui.running ? '「這週進行中，碰到事情會叫你。」' : ng ? ng.text : showNeedText() || HOME_IDLE);
+            if (!ui.quoteHold) $('quote').textContent = unq(ui.running ? '「這週進行中，碰到事情會叫你。」' : out0 ? `${out0.name}最近在想要不要走。去練習生的「團的事」看看${heShe()}。` : ng ? ng.text : showNeedText() || HOME_IDLE);
             this.paintHero();
         },
         bind() {
@@ -2170,6 +2171,8 @@ ${nav ? `<nav class="rawa-bk-tabs" aria-label="筆記本分頁">${tabs}</nav>` :
         ui.running = false;
         ui.room = true; ui.place = 'office';   // 週日回辦公室
         renderAll();
+        if (done.left && done.left.length) await new Promise(res => leftScene(done.left, res));   // 有練習生走了：先看他離開，再看週報
+        if (!root) return;
         reportSheet(done);
     }
     function showFx(fx) {
@@ -2229,7 +2232,7 @@ ${rep.fansD != null ? row('全團粉絲', sg(rep.fansD), rep.fansD > 0 ? 'is-gre
 ${row('收入', '+' + money(rep.earned), 'is-green')}${row('支出', '-' + money(rep.spent), 'is-red')}
 ${row('其中房租雜支／' + payLabel(rep.trainee), `${money(rep.rent)}／${money(rep.wages)}`)}${rep.royalty ? row('版稅', '+' + money(rep.royalty), 'is-green') : ''}
 ${row('這週淨收支', (net < 0 ? '-' : '+') + money(Math.abs(net)), net < 0 ? 'is-red is-total' : 'is-green is-total')}
-${list('完成的通告', rep.jobs)}${list('這週發生的事', notes)}${list('論壇風向', rep.forum)}
+${list('完成的通告', rep.jobs)}${list('這週發生的事', notes)}${rep.signs && rep.signs.length ? `<h5>想走的練習生</h5><ul>${rep.signs.map(x => `<li>${esc(x.name)}，還有 ${x.left} 週可以留${heShe()}</li>`).join('')}</ul>` : ''}${list('論壇風向', rep.forum)}
 ${rep.form && rep.form.length ? `<h5>本週狀態</h5><p class="rawa-rp-form">${rep.form.map(x => `<span class="${x.form < 30 ? 'is-low' : ''}">${esc(x.name)} <b>${x.form}</b>${x.sigs && x.sigs.length ? `<small>${x.sigs.map(esc).join('、')}</small>` : ''}</span>`).join('')}</p>` : ''}
 ${debts.length ? `<h5>還掛著的帳</h5><ul>${debts.map(d => `<li>${esc(d.text)}<small class="rawa-rp-since">第 ${d.at} 週起</small></li>`).join('')}</ul>` : ''}
 ${maybe.length ? `<h5>下週可能</h5><p class="rawa-rp-next">${maybe.map(esc).join('、')}</p>` : ''}
@@ -2239,7 +2242,7 @@ ${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告�
     function reportSheet(rep, again) {
         if (again) { openLaptop('report'); return; }
         sheet(`第 ${rep.week} 週週報`, `<div class="rawa-rp-sheet">${reportPaper(rep)}</div>
-<div class="rawa-inks is-center">${Plot.ready() ? `<button type="button" class="rawa-ink is-gilt" data-act="plot-play">${fa('fa-masks-theater')}看這週的主戲</button>` : ''}${Later.list.length ? `<button type="button" class="rawa-ink is-gilt" data-act="later-play">${fa('fa-clapperboard')}看這週的戲（${Later.list.length} 場${Later.pending().length ? '・1 通' : ''}）</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
+<div class="rawa-inks is-center">${Plot.ready() ? `<button type="button" class="rawa-ink is-gilt" data-act="plot-play">${fa('fa-masks-theater')}看這週的主戲</button>` : ''}${rep.signs && rep.signs.length ? `<button type="button" class="rawa-ink is-gilt" data-act="stay">${fa('fa-person-walking-arrow-right')}${esc(rep.signs[0].name)}想走</button>` : ''}${Later.list.length ? `<button type="button" class="rawa-ink is-gilt" data-act="later-play">${fa('fa-clapperboard')}看這週的戲（${Later.list.length} 場${Later.pending().length ? '・1 通' : ''}）</button>` : ''}<button type="button" class="rawa-ink is-red" data-act="sheet-close">${fa('fa-sun')}進入週日</button></div>`, { cls: 'is-obj is-report' });
         if (rep.demoDone) toast('Demo 錄完了，週日去錄音室試聽定稿', 'good');
     }
 
@@ -3304,9 +3307,14 @@ ${ui.circle === RES_TAB ? resHtml() : ''}${fans.length ? `<div class="rawa-cc-fa
         exitOf(ppl, '名單公布了', `${ppl.map(m => m.name).join('、')}這次沒有出道，先留在公司繼續練習。準備新單曲的時候，可以再加進團裡。`,
             '這位練習生剛知道自己沒有進出道名單。他沒有離開公司，之後還有加入的機會；這場只寫名單公布以後、他走出排練室的這一段。');
     }
-    function exitOf(ppl, title, note, situation) {
+    // 等不了自己走的人（已經不在團員名單裡，資料在 st.gone）
+    function leftScene(ppl, then) {
+        exitOf(ppl, `${ppl.map(m => m.name).join('、')}離開公司了`, `一直沒等到出道的位置，${ppl.length > 1 ? heShe() + '們' : heShe()}決定去別的地方試試。`,
+            '這位練習生一直沒有等到出道的位置，自己決定離開公司。這場寫他收拾好、離開公司的這一段；之後要去哪裡不要寫死。', { close: '看週報', then });
+    }
+    function exitOf(ppl, title, note, situation, more) {
         Team().exitScene(root, { title, note, people: ppl, esc, fa, charOf: (m) => Looks.char(m.look), asleep: () => E().wakeForDraw(), still: !FX() || FX().off(),
-            btn: (m) => `看${ppl.length > 1 ? m.name : heShe()}怎麼走`, onScene: (m) => exitTheater(m, situation), onClose: () => { if (root) renderAll(); } });
+            btn: (m) => `看${ppl.length > 1 ? m.name : heShe()}怎麼走`, onScene: (m) => exitTheater(m, situation), close: more && more.close, onClose: () => { if (root) renderAll(); if (more && more.then) more.then(); } });
     }
     async function exitTheater(m, situation) {
         const r = R(), st = r.get(), SP = win.OS_SIDE_PLAY || window.OS_SIDE_PLAY, P = m.profile || {};
@@ -3581,6 +3589,7 @@ ${res.mult !== 1 ? `<p class="rawa-note">主打、MV、CD 的加成 ×${res.mult
             case 'show-team': case 'show-lineup': pageGo(() => { const s = root.querySelector('.rawa-show'); if (s) { showDispose(); s.remove(); } openTeam(act.dataset.act === 'show-lineup' ? 'lineup' : 'name'); }); break;
             case 'sched': ui.book = null; renderAll(); break;
             case 'jobs': ui.openJob = null; openJobs(); break;
+            case 'stay': openTeam('lineup'); break;
             case 'weekdays': { const m = cur(); if (m) { if (r.applyWeekdays(m.id, ui.brush)) { sfx('slot'); toast('週一到週五排好了，週六和通告格沒動'); } else toast('企劃只排一天，點一個日期就好'); } break; }
             case 'proj': ui.projKind = ui.projKind || 'live'; ui.projPick = cur() ? [cur().id] : []; openProj(); break;
             case 'proj-ok': {

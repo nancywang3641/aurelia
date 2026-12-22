@@ -44,6 +44,16 @@
             const t = e.target.closest('[data-rtm-tab]'); if (t) { o.redraw(t.dataset.rtmTab); return; }
             const c = e.target.closest('[data-rtm-color]'); if (c) { setColor(c.dataset.rtmColor); paint(body, Object.assign({}, o, { tab: on, draft: (body.querySelector('[data-rtm-name]') || {}).value })); return; }
             const pk = e.target.closest('[data-rtm-pick]'); if (pk) { const r = R().lineupToggle(pk.dataset.rtmPick); if (!r.ok && r.why) o.toast(r.why); keep(body, () => paint(body, Object.assign({}, o, { tab: on }))); return; }
+            const again = () => keep(body, () => paint(body, Object.assign({}, o, { tab: on })));
+            const sy = e.target.closest('[data-rtm-stay]'); if (sy) { stayId = sy.dataset.rtmStay; again(); return; }
+            if (e.target.closest('[data-rtm-back]')) { stayId = ''; again(); return; }
+            const wy = e.target.closest('[data-rtm-way]');
+            if (wy) {
+                const m = S().members.find(x => x.id === stayId), k = wy.dataset.rtmWay;
+                if (m && R().stayDo(stayId, k)) o.toast(k === 'talk' ? `${m.name}說他會再待一陣子`.replace('他', he()) : k === 'promise' ? `${m.name}願意等到下一次` : `去課表把通告排給${m.name}`, 'good');
+                if (k !== 'solo') stayId = '';
+                again(); return;
+            }
             const jn = e.target.closest('[data-rtm-join]'); if (jn) { const m = S().members.find(x => x.id === jn.dataset.rtmJoin); if (R().joinTeam(jn.dataset.rtmJoin)) o.toast(`${m.name}加入了`, 'good'); keep(body, () => paint(body, Object.assign({}, o, { tab: on }))); return; }
             if (e.target.closest('[data-rtm-save]')) saveName(body, o, on);
         };
@@ -57,8 +67,12 @@
     // 重畫以後清單停在原本捲到的地方
     function keep(body, fn) { const a = body.querySelector('.rtm-list'), y = a ? a.scrollTop : 0; fn(); const b = body.querySelector('.rtm-list'); if (b) b.scrollTop = y; }
     // 名單：公演前挑誰上台；出道以後看誰在團裡、誰還在練習，準備下一張時可以加人
+    let stayId = '';   // 正在看「留他」那一層的是誰
     function lineupHtml(o) {
         const { esc, fa } = o, r = R(), st = S(), deb = r.debuted(), ms = st.members;
+        const sm = ms.find(m => m.id === stayId);
+        if (sm && r.wantsOut(sm)) return stayHtml(sm, o);
+        stayId = '';
         const face = (m) => `<span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span>`;
         const who = (m) => `<span class="rtm-who"><b>${esc(m.name)}</b><small>${esc(m.role)}　唱 ${m.vocal}　跳 ${m.dance}　魅 ${m.charm}</small></span>`;
         if (!deb) {
@@ -71,7 +85,15 @@
         const tip = !B.length ? '現在大家都在團裡。之後簽的人會先當練習生。' : full ? `團裡已經 ${r.LINEUP_MAX} 個人了。` : open ? `正在準備${r.workName()}，可以把練習生加進來。` : '準備下一張單曲的時候，可以把練習生加進團裡。';
         const row = (m, right) => `<div class="rtm-mem${m.bench ? '' : ' is-on'}">${face(m)}${who(m)}${right}</div>`;
         return `<div class="rtm-lineup"><p class="rtm-head"><b>出道組 ${T.length} 人${B.length ? `　練習生 ${B.length} 人` : ''}</b><span>${tip}</span></p>
-<div class="rtm-list">${T.map(m => row(m, '<em>出道組</em>')).join('')}${B.map(m => row(m, open && !full ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : '<em>練習生</em>')).join('')}</div></div>`;
+<div class="rtm-list">${T.map(m => row(m, '<em>出道組</em>')).join('')}${B.slice().sort((x, y) => (r.wantsOut(y) ? 1 : 0) - (r.wantsOut(x) ? 1 : 0)).map(m => r.wantsOut(m) ? `<button type="button" class="rtm-mem is-out" data-rtm-stay="${esc(m.id)}">${face(m)}<span class="rtm-who"><b>${esc(m.name)}</b><small>在想要不要走，還有 ${m.bench.leave.left} 週</small></span><em>${he()}的事${fa('fa-chevron-right')}</em></button>` : row(m, open && !full ? `<button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}加進團</button>` : '<em>練習生</em>')).join('')}</div></div>`;
+    }
+    const he = () => S().team === 'girl' ? '她' : '他';
+    function stayHtml(m, o) {
+        const { esc, fa } = o, r = R(), IC = { talk: 'fa-comments', promise: 'fa-handshake', solo: 'fa-clipboard-list' };
+        const jn = r.joinOpen() && r.team().length < r.LINEUP_MAX;
+        return `<div class="rtm-lineup"><div class="rtm-stay-head"><button type="button" class="rawa-btn" data-rtm-back>${fa('fa-chevron-left')}名單</button><span class="rtm-face" data-rtm-face="${esc(m.id)}">${esc(m.name.slice(-1))}</span><p class="rtm-head"><b>${esc(m.name)}在想要不要走</b><span>還有 ${m.bench.leave.left} 週可以留${he()}，哪一種都有用。</span></p></div>
+<div class="rtm-stay">${r.stayOptions(m.id).map(x => `<button type="button" class="rtm-way" data-rtm-act data-rtm-way="${x.k}"${x.on ? '' : ' disabled'}><b>${fa(IC[x.k])}${esc(x.name)}</b><span>${esc(x.text)}</span></button>`).join('')}</div>
+${jn ? `<div class="rtm-stay-foot"><button type="button" class="rawa-btn is-rose" data-rtm-act data-rtm-join="${esc(m.id)}">${fa('fa-plus')}現在就加進團</button></div>` : ''}</div>`;
     }
     function nameHtml(o) {
         const { esc, fa } = o, c = color(), n = o.draft !== undefined ? o.draft : named();
