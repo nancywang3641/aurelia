@@ -1867,7 +1867,7 @@ ${fa(b.icon)}<span>${esc(b.name)}</span><small>${esc(b.sub)}</small></button>`).
 <div class="rawa-start-art" aria-hidden="true"><img class="rawa-start-stage" src="${START_ART}stage.webp" alt="" draggable="false">
 <img class="rawa-start-sh is-boy" src="${START_ART}shadows.webp" alt="" draggable="false"><img class="rawa-start-sh is-girl" src="${START_ART}shadows.webp" alt="" draggable="false"></div>
 <div class="rawa-start-head"><img class="rawa-start-logo" src="${START_ART}logo.webp" alt="素顏企劃 RAW" draggable="false"><h1>選擇經營團體</h1>
-<p>維斯頓娛樂 VGB 底下快被砍掉的練習生班。五個人、一間排練室，帶他們出道。</p></div>
+<p>維斯頓娛樂 VGB 底下快被砍掉的練習生班。五個人、一間排練室，帶他們出道。<br>沒選的那一位，會去公司另一組當主唱。</p></div>
 <div class="rawa-start-picks">
   <button type="button" class="rawa-start-pick is-boy" data-team="boy"><span class="rawa-start-in"><b>男團</b>${fa('fa-chevron-right')}</span></button>
   <button type="button" class="rawa-start-pick is-girl" data-team="girl"><span class="rawa-start-in"><b>女團</b>${fa('fa-chevron-right')}</span></button>

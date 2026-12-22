@@ -1962,13 +1962,20 @@
             `　來歷：${p.found}`, `　平常：${p.life}`, `　個性：${p.personality}`, `　想要的：${p.why}`, `　小動作：${p.habits}`, `　說話：${p.voice}`,
             `　外表：${a.hair}, ${a.hairColor} hair, ${a.eyes} eyes, ${a.skin} skin, ${a.outfit}, ${a.feature}`].join('\n');
     }
+    // 選完團別後，沒留在這一組的那位：從團別反推（不另存欄位，舊存檔也有）。不是團員，正文要一直記得他在哪
+    function otherLead(team) {
+        const k = team === 'girl' ? 'boy' : 'girl', L = LEADS[k], p = L.profile, a = L.app;
+        return [`公司另一組新人企劃：${L.name}（${L.age} 歲）在團別定下來那天調過去，當那邊${k === 'girl' ? '女團' : '男團'}的主唱。人還在 VGB，不是這個團的團員；兩組用同一筆新人預算和同一位製作人的時間，彼此是對手。那一組的名稱、經理、其他成員還沒定，正文不替它取名。前面如果有人說過沒選上的人要離開公司，以這裡為準。`,
+            `　個性：${p.personality}`, `　想要的：${p.why}`, `　說話：${p.voice}`,
+            `　外表：${a.hair}, ${a.hairColor} hair, ${a.eyes} eyes, ${a.skin} skin, ${a.outfit}, ${a.feature}`];
+    }
     async function lineBrief() {
         const id = await currentId();
         if (!id) return '';
         const s = (st && owner === id) ? st : await readSave(id);
         if (!s || s.phase !== 'play' || !s.team) {
             return ['還沒開始經營：團別還沒選，沒有團名、課表、通告和數字。',
-                `排練室現在有兩位練習生。玩家選男團，就由${LEADS.boy.name}當主唱起步；選女團，就由${LEADS.girl.name}當主唱起步；沒選到的那位不進這個團。`,
+                `排練室現在有兩位練習生。玩家選男團，就由${LEADS.boy.name}留在這一組當主唱起步；選女團，就由${LEADS.girl.name}留在這一組當主唱起步。另一位同一天調到公司另一組新人企劃，在那邊的團當主唱，沒有離開公司。`,
                 leadCard('boy'), leadCard('girl')].join('\n');
         }
         const nameOf = (sid) => {
@@ -1987,6 +1994,7 @@
             out.push(`${m.name}（${m.age ? m.age + ' 歲，' : ''}${m.role}，個性：${m.trait}）唱 ${m.vocal}、跳 ${m.dance}、魅 ${m.charm}，心情 ${m.mood}、體力 ${m.sta}`
                 + `（${(m.sched || []).map(nameOf).join('、')}）`);
         });
+        if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
         const jobs = (s.activeJobs || []).map(j => j && j.title).filter(Boolean);
         if (jobs.length) out.push('手上的通告：' + jobs.join('、'));
         const rep = s.lastReport;
