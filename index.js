@@ -729,7 +729,7 @@ function overrideToggleLogic() {
                 if (!window.AureliaControlCenter.isEmbeddedMounted()) {
                     const useFixed = mount.placement === 'bottom';
                     window.AureliaControlCenter.mountEmbedded(target, mount.placement, useFixed);
-                    window.AureliaGate?.auto();   // 酒館第一次打開奧瑞亞播開場（看過就不播，AureliaGate 自己判斷）
+                    window.AureliaGate?.auto();   // 第一次打開奧瑞亞播開場（看過就不播，AureliaGate 自己判斷）
                 } else {
                     if (originalToggle) originalToggle.call(window.AureliaControlCenter);
                 }

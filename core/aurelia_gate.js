@@ -2,9 +2,9 @@
    由實驗室 D:\Vproject\AURELIA_RUNNER_LAB 的 gate.html＋login.html 搬來，拿掉測試面板；海和聲音在 core/aurelia_void_sea.js。
 
    什麼時候播（AureliaGate.auto）：
-   - 網頁版：每次打開（index.html 開機完成時叫，開機層留在入口下方）。
-   - 酒館：第一次打開奧瑞亞（index.js 第一次掛上大廳那一刻叫）；之後只在大廳設置按「重看開場」才播。
-   - 大廳設置的「打開時播開場」關掉＝兩邊都不自動播（AUTO_KEY）。
+   - 兩邊都只有第一次（網頁版 index.html 開機完成時叫，開機層留在入口下方；酒館 index.js 第一次掛上大廳那一刻叫）。
+     手機把網頁版收掉再開是家常便飯，每次都播會一直回到連線入口。之後要看按大廳設置的「播放開場」。
+   - 大廳設置的「每次啟動都播開場」（AUTO_KEY＝'every'，預設關）打開，兩邊才每次播；AUTO_KEY＝'0'＝連第一次都不播。
    行李箱只認兩樣東西，都是奧瑞亞原本就有的，這裡不另存一份：
    - 名字：酒館＝使用者角色（OS_PERSONA，只讀）；網頁版＝吊牌可以改，出發時寫回目前那個人設（OS_PERSONA.setName）。
    - 樣子：大廳那個小人（LobbyStage.playerLook，裝扮頁換過的造型，沒有就是剪影）。按「到裝扮頁換樣子」＝回到大廳後開裝扮頁。
@@ -22,7 +22,7 @@ const win = window.parent || window;
 const doc = win.document;
 
 const SEEN_KEY = 'aurelia_gate_seen_v1';
-const AUTO_KEY = 'aurelia_gate_auto';     // '0'＝打開時不自動播
+const AUTO_KEY = 'aurelia_gate_auto';     // 'every'＝每次啟動都播／'0'＝都不自動播／其他（含沒存過、舊的 '1'）＝只有第一次
 const HZ = .6, DIVE = 2.4;
 const W = 300, H = 200, D = 48, D2 = 24, T = 10;   // 行李箱：長、寬、箱身深、箱蓋深、殼厚
 const CHIME_UP = [1, 1.125, 1.25, 1.5];            // 東西依序浮出來時的音高倍率：一、二、三、五度往上
@@ -41,7 +41,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '
 
 function isStandalone() { try { return !(win.SillyTavern && win.SillyTavern.getContext); } catch (e) { return true; } }
 function seen() { try { return !!localStorage.getItem(SEEN_KEY); } catch (e) { return false; } }
-function autoOn() { try { return localStorage.getItem(AUTO_KEY) !== '0'; } catch (e) { return true; } }
+function autoMode() { try { return localStorage.getItem(AUTO_KEY) || ''; } catch (e) { return ''; } }
+function autoOn() { return autoMode() === 'every'; }
 function personaName() {
     const P = win.OS_PERSONA || window.OS_PERSONA;
     let n = '';
@@ -189,13 +190,13 @@ function connect() {
 }
 
 /* ================= 第二頁：行李箱 ================= */
-const C = { first: true, name: '', host: 'pwa', look: null, cur: null, pick: null, wantDress: false };
+const C = { first: true, name: '', host: 'pwa', look: null, cur: null, own: false, pick: null, wantDress: false };
 /* 預設的樣子＝書咖常客拍好的走路圖（素材庫 cafe_dolls_v1/walk，3×4：往下／往左／往右／往上 × 踏一步／站著／踏另一步），
    跟大廳主角換造型的走路圖同一種格式，挑了直接存成主角的造型；網頁版、朋友的酒館（拿不到衣櫥）也看得到。
    ref 跟 lobby_cafe_regulars.js 的 DOLL_REF 同一個 commit。頭髮顏色、細的髮型之後在理髮店／裝扮頁換 */
 const DOLL_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@0c996afff9c88746e045fde5ce44c9e42ac0ac83/cafe_dolls_v1/walk/';
-// 只放沒有常客在用的那 6 套（常客的 look 在 os_cafe_regulars.js 的名冊）：用了常客那套，他來書咖會跟主角撞臉。名冊多一位用掉其中一套，這裡要拿掉
-const PRESETS = ['street-woman', 'traveler-man', 'wealthy-woman', 'fashion-man', 'trades-woman', 'trades-man'];
+// 只留一男一女，其他樣子到造型店、裝扮頁挑。要用沒有常客在用的（常客的 look 在 os_cafe_regulars.js 的名冊）：用了常客那套，他來書咖會跟主角撞臉
+const PRESETS = ['traveler-man', 'wealthy-woman'];
 const NPC_H = 209, PLAYER_H = 190;   // 常客那格多高／主角多高（lobby_cafe_regulars.js、lobby_stage.js）：挑了常客的圖，主角跟常客一樣大
 const presetSkin = (id) => ({ kind: 'sheet', ref: { url: DOLL_BASE + id + '.webp' }, preset: id, smooth: true, hk: +(NPC_H / PLAYER_H).toFixed(3) });
 function face(cls, st) { const d = doc.createElement('div'); d.className = 'ag-face ' + cls; Object.assign(d.style, st); return d; }
@@ -255,16 +256,17 @@ const lookOf = (k) => k ? { sheet: DOLL_BASE + k + '.webp' } : C.look;
 async function loadLook() {
     const LS = win.LobbyStage || window.LobbyStage;
     try { C.look = (LS && LS.playerLook) ? await LS.playerLook() : null; } catch (e) { C.look = null; }
-    try { const sk = LS && LS._b && LS._b.skins ? LS._b.skins()['player'] : null; C.cur = (sk && sk.preset && PRESETS.indexOf(sk.preset) >= 0) ? sk.preset : null; } catch (e) { C.cur = null; }
+    C.own = false;
+    try { const sk = LS && LS._b && LS._b.skins ? LS._b.skins()['player'] : null; C.cur = (sk && sk.preset && PRESETS.indexOf(sk.preset) >= 0) ? sk.preset : null; C.own = !!sk && !C.cur; } catch (e) { C.cur = null; }
     if (!root) return;
-    C.pick = C.cur;
+    C.pick = C.cur || (C.first && !C.own ? PRESETS[0] : null);   // 第一次來、還沒有造型的人先擺第一位，不拿剪影出發
     renderLooks();
 }
-// 一排可以挑的樣子：現在的（裝扮頁換過的造型或剪影；現在就是預設那幾位之一的話不另列）＋預設那幾位
+// 一排可以挑的樣子：預設那兩位；自己配過別的造型的人，前面多一格現在的樣子（不然看一次開場就回不去）
 function renderLooks() {
     const row = $('.ag-looks'); if (!row) return;
     row.textContent = '';
-    const keys = (C.cur ? [] : ['']).concat(PRESETS);
+    const keys = (C.own ? [''] : []).concat(PRESETS);
     keys.forEach(k => {
         const b = doc.createElement('button');
         b.type = 'button'; b.className = 'ag-th' + ((C.pick || '') === k ? ' on' : ''); b.dataset.k = k;
@@ -514,13 +516,12 @@ function play_(opts) {
     });
     return _running;
 }
-// 照規矩決定要不要播：網頁版每次、酒館只有第一次；設置裡關掉就都不播。真正第一次來的人演完整版
+// 照規矩決定要不要播：只有第一次；設置打開「每次啟動都播開場」才每次。真正第一次來的人演完整版
 async function auto() {
     try { return await auto_(); } finally { noticeLater(); }
 }
 async function auto_() {
-    if (!autoOn()) return { skipped: true };
-    if (!isStandalone() && seen()) return { skipped: true };
+    if (autoMode() === '0' || (seen() && !autoOn())) return { skipped: true };
     try { if (/[?&]nogate\b/.test(win.location.search)) return { skipped: true }; } catch (e) {}
     if (_running) return _running;
     // 酒館沒有開機層。保留面板尺寸供大廳初始化，入口開始淡出才顯示面板。
@@ -534,7 +535,7 @@ async function auto_() {
 }
 function setAuto(on) {
     const A = win.AUI || window.AUI;
-    return A && A.lsSet ? A.lsSet(AUTO_KEY, on ? '1' : '0', '打開時播開場') : false;
+    return A && A.lsSet ? A.lsSet(AUTO_KEY, on ? 'every' : '1', '每次啟動都播開場') : false;
 }
 
 /* ================= 使用聲明 =================

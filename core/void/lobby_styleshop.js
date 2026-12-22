@@ -15,7 +15,7 @@
     const doc = document;
     const CELL_W = 423, CELL_H = 487, PX = 1.2;   // 走路圖一格（常客那批 cafe_dolls_v1 的格子），衣櫥一單位畫成 1.2px
     const HK = +(209 / 190).toFixed(3);            // 跟常客一樣大（lobby_cafe_regulars.js 的 NPC_H／lobby_stage.js 的 PLAYER_H）
-    const START = 'street-woman';                  // 沒挑過樣子的人從這位改起（開場預設的第一位）
+    const START = 'street-woman';                  // 沒挑過樣子的人從這位改起
     // 名字帶 AI 品牌的（宿舍住戶的招牌衣服）：介面上不出品牌字；整套那幾件直接不列（拆開的上衣、配件照樣能挑）
     const BRAND = /^(claude|lorde|deepseek|deepsek|deeepseek|gemini|codex|aluo|阿洛)\b\s*/i;
     const PALETTE = ['#f4efe6', '#d9d4cc', '#8a8f99', '#2b2f3a', '#6b4a3a', '#a8683a', '#e8c26a', '#c0392b', '#e48aa8', '#8a5ad6', '#3b78d8', '#2f8f6f'];

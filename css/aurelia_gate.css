@@ -203,9 +203,9 @@
 #aurelia-gate .ag-slip .ag-row b{color:var(--ag-deep)}
 #aurelia-gate .ag-stamp{position:absolute;right:14px;top:10px;border:2px solid var(--ag-coral);color:var(--ag-coral);font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;transform:rotate(-10deg);opacity:.8;letter-spacing:.1em}
 #aurelia-gate .ag-lbl{font-size:12px;color:var(--ag-mute);letter-spacing:.15em;margin:2px 0 8px}
-/* 一排可以挑的樣子（現在的＋預設那幾位），太多就左右滑 */
-#aurelia-gate .ag-looks{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
-#aurelia-gate .ag-th{flex:0 0 58px;height:76px;border:2px solid var(--ag-pale);border-radius:12px;background:#f7faff;cursor:pointer;padding:3px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;transition:border-color .15s,background .15s}
+/* 可以挑的樣子：預設兩位，自己配過造型的人前面多一格現在的 */
+#aurelia-gate .ag-looks{display:flex;justify-content:center;gap:14px;padding:2px 2px 6px}
+#aurelia-gate .ag-th{flex:0 0 78px;height:98px;border:2px solid var(--ag-pale);border-radius:12px;background:#f7faff;cursor:pointer;padding:3px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;transition:border-color .15s,background .15s}
 #aurelia-gate .ag-th.on{border-color:var(--ag-blue);background:#eaf2ff;box-shadow:0 0 0 2px rgba(59,120,216,.2)}
 #aurelia-gate .ag-th img{max-width:100%;max-height:100%;object-fit:contain}
 #aurelia-gate .ag-th .ag-sheet{width:100%;height:auto;aspect-ratio:423/487;background-repeat:no-repeat;background-size:300% 400%;background-position:50% 0}
@@ -246,12 +246,12 @@
   #aurelia-gate .ag-slip .ag-row{padding:1px 0}
   /* 樣子卡在手機上：標題收起來、小圖小一號 */
   #aurelia-gate .ag-lookcard .ag-lbl{display:none}
-  #aurelia-gate .ag-th{flex-basis:46px;height:60px}
+  #aurelia-gate .ag-th{flex-basis:60px;height:74px}
   #aurelia-gate .ag-lookcard .ag-ghost{margin-top:4px;padding:7px}
   #aurelia-gate .ag-psub{display:none}
   #aurelia-gate .ag-go{padding:11px}
 }
-@media (max-width:760px) and (max-height:700px){#aurelia-gate{--ag-zp:1} #aurelia-gate .ag-wrap.ag-opened .ag-left{transform:translateY(-8.5vh)} #aurelia-gate .ag-panel{max-height:50vh}}
+@media (max-width:760px) and (max-height:700px){#aurelia-gate{--ag-zp:1} #aurelia-gate .ag-wrap.ag-opened .ag-left{transform:translateY(-8.5vh)} #aurelia-gate .ag-panel{max-height:52vh} #aurelia-gate .ag-it{margin-bottom:6px} #aurelia-gate .ag-card{padding:7px 12px} #aurelia-gate .ag-th{flex-basis:46px;height:54px} #aurelia-gate .ag-looks{padding-bottom:2px} #aurelia-gate .ag-lookcard .ag-ghost{padding:5px}}
 @media (max-height:520px){
   #aurelia-gate .ag-hero{padding-top:30px}
   #aurelia-gate .ag-rule{display:none}

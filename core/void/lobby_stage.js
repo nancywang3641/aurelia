@@ -3259,7 +3259,7 @@
     }
     if (window.AUI && window.AUI.registerHelp) window.AUI.registerHelp({
         lset_sfx: { title: '按鈕提示音', body: '在大廳點選按鈕、切換開關、送出或儲存時播放提示音。關閉視窗、返回及切換分頁時不播放。調整音量時可直接試聽。' },
-        lset_gate: { title: '啟動時播放開場', body: '開啟後，網頁版會在每次啟動時播放開場，酒館版僅在首次開啟時播放。\n\n在連線入口選擇「連線」，開啟行李箱查看托運單及角色外觀，再選擇「出發」。如需跳過開場，請選擇右上角的「略過」。\n\n關閉自動播放後，仍可選擇「播放開場」手動播放。' },
+        lset_gate: { title: '每次啟動都播放開場', body: '開場預設只在第一次開啟時播放。開啟此項後，每次啟動都會播放。\n\n在連線入口選擇「連線」，開啟行李箱查看托運單及角色外觀，再選擇「出發」。如需跳過開場，請選擇右上角的「略過」。\n\n未開啟此項時，仍可選擇「播放開場」手動播放。' },
         lset_reveal: { title: '演出動畫', body: '控制新線索揭示、故事日誌翻頁，以及大廳視窗與場景切換的動畫。每條新線索只會播放一次揭示動畫，日誌翻頁動畫僅在電腦版顯示。\n\n關閉後會直接顯示內容。' },
         lset_weather: { title: '城市天氣', body: '設定戶外大地圖的天氣。選擇「自動」後，每次進入城市時，系統會隨機選擇晴天、雨天或雪天。' },
         lset_theater: { title: '小劇場', body: '開啟後，大廳角色會不定期展開對話。點選角色上方的對話泡泡或右上角的「小劇場」即可觀看。' },
@@ -3321,7 +3321,7 @@
                 chk('uisfx', '按鈕提示音', sfxOn, 'lset_sfx') +
                 seg('提示音音量', 'vol', sfxVol, [['15', '小'], ['35', '中'], ['60', '大']], !sfxOn) +
                 chk('revealfx', '演出動畫', ls('aurelia_reveal_fx') !== '0', 'lset_reveal') +
-                chk('gate', '啟動時播放開場', !window.AureliaGate || window.AureliaGate.autoOn(), 'lset_gate') +
+                chk('gate', '每次啟動都播放開場', !!window.AureliaGate && window.AureliaGate.autoOn(), 'lset_gate') +
                 '<div class="asw-row"><span class="asw-row-tx">開場</span><button type="button" class="asw-btn" data-gateplay>播放開場</button></div>' +
                 seg('城市天氣', 'wx', ls('lobby_weather_v1') || 'auto', [['auto', '自動'], ['clear', '晴'], ['rain', '雨'], ['snow', '雪']], false, 'lset_weather')) +
               group('書咖',
