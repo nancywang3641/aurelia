@@ -7,7 +7,7 @@
 //   素材庫 cafe_dolls_v1/walk/<長相>.webp 是拼好的 3×4 走路圖（列：往下／往左／往右／往上；欄：踏一步／站著／踏另一步），
 //   往下走看正面、往上走看背面（都是一跳一跳，衣櫥裡正面的走路就是跳）、左右看側面（腳會踏步）。
 //   18 位同一個格子大小、同一個比例，腳底在格底、身體中心在格子正中。不是像素圖，舞台上要平滑縮（smooth）。
-//   🔁 之後在衣櫥改了頭髮、衣服：收成衣櫥內建後跑本機 tmp/doll_bake/bake.cjs <長相> → sheet.py → 傳素材庫 → 換下面的 DOLL_REF。
+//   🔁 之後在衣櫥改了頭髮、衣服：收成衣櫥內建後跑本機 tmp/doll_bake/bake.cjs <長相> → sheet.py → 傳素材庫 → 換下面的 DOLL_REF（aurelia_gate.js 的 DOLL_BASE 同一個 commit 一起換）。
 //   舊圖（阿洛畫的三視圖長條圖 cafe_guests_v1/、坐姿 cafe_guests_sit_v1/）還在素材庫，徵人頁（os_cafe_hire.js）的應徵者照片還在用。
 //   誰、長什麼樣在 os_cafe_regulars.js；幾點到店在 os_cafe.js 的結算——這裡每 30 秒叫一次「悄悄補算」，不叫模型。
 //   🪑 坐姿（10-16 起有）＝衣櫥的側面坐姿（朝右，cafe_dolls_v1/sit/），18 位的屁股都在圖上同一個高度：
@@ -20,7 +20,7 @@
     'use strict';
     const W = window.parent || window;
     // 🚨 素材庫鎖 commit 抓（sound-files 超過 jsDelivr 的上限，用 @main 抓沒人抓過的圖會隨機 403）；抓不到再換 raw（_retry）
-    const DOLL_REF = '0c996afff9c88746e045fde5ce44c9e42ac0ac83';
+    const DOLL_REF = '488343b4479f44171a5675cd4d62db3640387db7';
     const WALK_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@' + DOLL_REF + '/cafe_dolls_v1/walk/';
     const NPC_H = 209;          // 一格多高（舞台會再乘人物縮放）：格子上面留了放馬尾、帽子的空，人本身大約 174＝跟雷伊、丹差不多高
     const TICK_MS = 30000;      // 多久看一次誰到、誰走
@@ -838,6 +838,8 @@
 
     window.LobbyCafeRegulars = {
         mount,
+        // 主角存檔裡的常客走路圖網址是挑的那天的 commit：一律換成現在這批，重拍過頭髮衣服才跟著新
+        dollUrl: (u) => String(u).replace(/(\/sound-files@)[^/]+(\/cafe_dolls_v1\/)/, '$1' + DOLL_REF + '$2'),
         mountWalkers,               // 🚶 書咖以外的路人（大廳）；lobby_npcs.js 的 initNpcs 叫
         _walk: () => _walk,         // console 診斷用
         targets,

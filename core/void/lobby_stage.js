@@ -707,7 +707,7 @@
     // 圖片引用解析：{file}=CDN內建、{url}=外部網址、{idb}=本機上傳
     async function resolveRef(ref) {
         if (!ref) return null;
-        if (ref.url) return ref.url;
+        if (ref.url) { const R = window.LobbyCafeRegulars; return R && R.dollUrl ? R.dollUrl(ref.url) : ref.url; }
         if (ref.idb) { try { return await idbGet(ref.idb); } catch (e) { return null; } }
         if (ref.file) return CDN + ref.file;
         return null;
