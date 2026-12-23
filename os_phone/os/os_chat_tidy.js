@@ -127,7 +127,7 @@
             card.onclose = () => { card.remove(); resolve(card.returnValue || ''); };
         });
     }
-    function rawDialog(title, body) {
+    function rawDialog(title, body, wire) {
         const card = doc.createElement('dialog');
         card.className = 'act-branch act-raw pxb-win pxb-lobby';
         card.setAttribute('aria-label', title);
@@ -135,6 +135,7 @@
             <header>${win.PxBase.title(title)}<button type="button" aria-label="關閉">×</button></header>
             ${body}</form>`;
         card.querySelector('header button').onclick = () => card.close();
+        wire?.(card);
         doc.body.append(card);
         card.showModal();
         win.PxBase.mountNet(card, 71);
@@ -232,18 +233,20 @@
 
     const currentAvatar = ctx => ctx.groupId ? '' : ctx.characters[ctx.characterId]?.avatar || '';
     const inCard = (ctx, avatar) => currentAvatar(ctx) === avatar;
+    // 看送出狀態（大廳會遮住停止鈕）和劇情寫作幕。酒館切卡時可能直接返回；同一張卡開新聊天則不擋，正在寫的那句會落到新的那份。
+    function writing() {
+        const stream = stCtx().streamingProcessor;
+        const on = doc.body.dataset.generating === 'true' || doc.getElementById('mes_stop')?.style.display === 'flex' ||
+            (stream && !stream.isFinished && !stream.isStopped) || win.VN_Core?._writerCurtain;
+        if (on) AUI().toast('等這一句寫完再換');
+        return !!on;
+    }
     async function chooseCard(avatar) {
         const ctx = stCtx();
         const idx = ctx.characters.findIndex(c => c?.avatar === avatar);
         if (idx < 0) throw Error('角色卡已不在');
         if (!inCard(ctx, avatar)) {
-            // 酒館切卡時可能直接返回。先看送出狀態（大廳會遮住停止鈕）和劇情寫作幕。
-            const stream = ctx.streamingProcessor;
-            if (doc.body.dataset.generating === 'true' || doc.getElementById('mes_stop')?.style.display === 'flex' ||
-                (stream && !stream.isFinished && !stream.isStopped) || win.VN_Core?._writerCurtain) {
-                AUI().toast('等這一句寫完再換');
-                return null;
-            }
+            if (writing()) return null;
             await ctx.selectCharacterById(idx);
         }
         const next = stCtx();
@@ -279,8 +282,52 @@
         }
         return true;
     }
+    // 開場白只有還沒開始的那份用得到（主線、只有第一則）；開始跑的直接到章節選擇。
     async function play(st, c) {
-        if (await switchChat(c, st) && S === st) leave(st);
+        const same = current(stCtx()) === c.name;
+        if (!await switchChat(c, st) || S !== st) return;
+        leave(st);
+        if (!same) win._pendingAutoScript = null;   // 暫存的劇本是上一份的，別在這一份裡播
+        const running = lineOf(c.meta.line).id !== 'main' || stCtx().chat.length > 1;
+        if (running) win.AureliaControlCenter.showVnPanel('chapter');
+        else win.AureliaControlCenter.showVnPanel('story', () => {});
+    }
+    // 開始新聊天：先問一次，可以順便刪掉現在這份。有大總結或收藏的不給刪，跟清單同一條規矩。
+    async function newChat(st) {
+        const ctx = stCtx(), avatar = st.avatar || currentAvatar(ctx);
+        const ch = ctx.characters.find(c => c?.avatar === avatar);
+        if (!ch) { AUI().toast('先選一張角色卡'); return; }
+        if (writing()) return;
+        const name = inCard(ctx, avatar) ? current(ctx) : '', key = norm(name);
+        let old = '', drop = '';
+        if (name) {
+            const known = st.data?.chats.find(c => c.key === key && c.avatar === avatar);
+            const meta = await metaOf(key), summary = await db().getTavernSummary(key);
+            const shown = known ? titleOf(known) : '';
+            const title = shown && shown !== '…' ? shown : summary?.title || meta.title || niceName(name);
+            const keep = summary || known?.journal ? '有大總結，會留在清單裡。' : meta.star ? '已收藏，會留在清單裡。' : '';
+            const size = [ctx.chat.length + ' 樓', known?.images && known.images + ' 張圖'].filter(Boolean).join('、');
+            old = `<p>「${esc(title)}」會留在清單裡，隨時切得回來。</p>`;
+            drop = `<label class="act-drop"><input type="checkbox" ${keep ? 'disabled' : ''}><span>同時刪除現在這份
+                <small>${keep || esc(size) + '和相關資料一起刪掉，無法復原。'}</small></span></label>`;
+        }
+        const answer = await rawDialog('開始新聊天', `<strong>${esc(ch.name || ch.avatar)}</strong>${old}${drop}
+            <footer><button type="button" class="pxb-btn" data-no>取消</button><button type="submit" class="pxb-btn is-main" value="keep">開始</button></footer>`, card => {
+            const box = card.querySelector('.act-drop input'), go = card.querySelector('[type=submit]');
+            card.querySelector('[data-no]').onclick = () => card.close();
+            if (box) box.onchange = () => { go.value = box.checked ? 'drop' : 'keep'; };
+        });
+        if (!answer || S !== st) return;
+        // 新的那份開好、畫面也過去了才刪舊的；沒開成就不動它。
+        if (await start(st, false) && answer === 'drop') dropSave(avatar, name).catch(e => {
+            console.error('[OS_CHAT_TIDY]', e);
+            AUI().toast('舊的那份沒刪掉，還在清單裡', { type: 'warn' });
+        });
+    }
+    async function dropSave(avatar, name) {
+        const c = (await loadAll()).chats.find(x => x.avatar === avatar && x.name === name);
+        if (!c || !await removeSave(c)) throw Error('沒有刪掉 ' + name);
+        AUI().toast('舊的那份刪掉了', { type: 'success' });
     }
     async function branch(st, data = st.data, job) {
         const ctx = stCtx(), from = norm(current(ctx)), avatar = currentAvatar(ctx);
@@ -351,6 +398,7 @@
         }))?.trim() : '';
         if (S !== st || (asSide && !topic)) return;
         if (topic?.startsWith('/')) { AUI().toast('請用一句話當題目，開頭不要用斜線'); return; }
+        if (writing()) return;
         const ctx = await chooseCard(avatar);
         if (!ctx || S !== st) return;
         const before = current(ctx);
@@ -358,7 +406,7 @@
         // 固定命令，絕不把題目拼成酒館指令。開好之後重新取 context 再核對。
         await ctx.executeSlashCommandsWithOptions('/newchat');
         const next = stCtx(), file = current(next), key = norm(file);
-        if (!inCard(next, avatar) || !file || norm(before) === key || data.chats.some(c => c.key === key)) {
+        if (!inCard(next, avatar) || !file || norm(before) === key || data?.chats.some(c => c.key === key)) {
             throw Error('沒有開到新的存檔');
         }
         const meta = { line: fork?.line || 'main', from: fork?.from || '' };
@@ -388,6 +436,7 @@
                 AUI().alert('題目已存好，但沒有送出。請回小劇場確認。');
             }
         });
+        return true;
     }
 
 
@@ -418,15 +467,34 @@
         }
         return map;
     }
-    async function loadAll(onStep, linesOnly = false) {
+    // view＝開著的清單：正在看的那張卡先讀、讀完先畫，其他卡在後面接著讀；換卡就插隊，關窗就停。
+    async function loadAll(onStep, linesOnly = false, view) {
         const ctx = stCtx();
         const chars = (ctx.characters || []).filter(c => c && c.avatar);
         const cur = norm(current(ctx));
         const [imgs, jr] = linesOnly ? [new Map(), new Map()] : await Promise.all([imageCounts(), journalIndex()]);
-        const cards = [], exist = new Set(), shared = new Set(); let failed = 0;
-        for (let i = 0; i < chars.length; i++) {
-            const ch = chars[i];
-            if (onStep) onStep(i + 1, chars.length);
+        const cards = [], exist = new Set(), shared = new Set(), read = new Set(), todo = chars.slice(); let failed = 0;
+        async function fill(list) {
+            await Promise.all(list.map(async c => {
+                c.meta ||= await metaOf(c.key);
+                // 大總結先寫正文才寫日誌。舊資料或索引未寫成時仍然保護正文。
+                if (!linesOnly && !c.journal) {
+                    const rec = await db().getTavernSummary(c.key);
+                    if (rec) c.journal = { storyTitle: rec.title };
+                }
+            }));
+        }
+        function gather() {
+            const chats = cards.flatMap(card => card.chats).sort((a, b) => b.last - a.last);
+            chats.forEach((c, id) => { c.id = id; c.shared = shared.has(c.key); });
+            const byKey = new Map(chats.map(c => [c.key, c]));
+            for (const c of chats) if (c.meta.from) c.parent = byKey.get(c.meta.from);
+            return chats;
+        }
+        while (todo.length) {
+            if (view && !view.on()) return null;
+            const ch = todo.splice(Math.max(0, todo.findIndex(c => c.avatar === view?.avatar())), 1)[0];
+            if (onStep) onStep(chars.length - todo.length, chars.length);
             let rows = null;
             try { rows = await stPost('/api/chats/search', { query: '', avatar_url: ch.avatar, group_id: null }); } catch (e) { rows = null; }
             if (!Array.isArray(rows)) { failed++; continue; }
@@ -443,7 +511,10 @@
                     images: (imgs.get(key) || { n: 0 }).n
                 };
             }).filter(c => c.name).sort((a, b) => b.last - a.last);
+            await fill(chats);
             if (chats.length) cards.push({ name: ch.name || ch.avatar, avatar: ch.avatar, chats });
+            read.add(ch.avatar);
+            if (view && todo.length && ch.avatar === view.avatar()) await view.show(() => ({ chats: gather(), cards, orphans: [], sure: false, failed: 0, lined: true, read, partial: true }));
         }
         // 群聊的聊天也算「還在」，不然它們的圖會被當成遺留
         for (const g of ctx.groups || []) {
@@ -469,19 +540,8 @@
         orphans.sort((a, b) => b.images - a.images);
         // 任何一張卡的聊天清單讀不到，就沒辦法肯定「這條聊天真的不在了」→ 這次不給清
         const sure = failed === 0 && chars.length > 0 && exist.size > 0 && lined;
-        const chats = cards.flatMap(card => card.chats).sort((a, b) => b.last - a.last);
-        await Promise.all([...chats, ...orphans].map(async c => {
-            c.meta = await metaOf(c.key);
-            // 大總結先寫正文才寫日誌。舊資料或索引未寫成時仍然保護正文。
-            if (!linesOnly && !c.journal) {
-                const rec = await db().getTavernSummary(c.key);
-                if (rec) c.journal = { storyTitle: rec.title };
-            }
-        }));
-        chats.forEach((c, id) => { c.id = id; c.shared = shared.has(c.key); });
-        const byKey = new Map(chats.map(c => [c.key, c]));
-        for (const c of chats) if (c.meta.from) c.parent = byKey.get(c.meta.from);
-        return { cards, chats, orphans, sure, failed, lined };
+        await fill(orphans);
+        return { cards, chats: gather(), orphans, sure, failed, lined };
     }
 
     // 刪一條聊天綁的所有奧瑞亞資料（含圖）。raws＝這條聊天在圖庫裡出現過的世界寫法
@@ -503,8 +563,8 @@
     const icon = name => `<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
     const tool = (act, label, glyph, extra = '') => `<button type="button" class="act-tool" title="${label}" aria-label="${label}" data-save="${act}" ${extra}>${icon(glyph)}</button>`;
 
-    // 清單隨藏書窗建立一次。換分頁只替換右邊的 .wg-body 內容，保留頭像、搜尋與捲動位置。
-    function mountShelf(box, showOpening) {
+    // 清單隨藏書窗建立一次。換卡只替換右邊的 .wg-body 內容，保留頭像、搜尋與捲動位置。
+    function mountShelf(box, showSaves) {
         box.classList.add('act-has-cards');
         const body = box.querySelector('.wg-body');
         const layout = doc.createElement('div');
@@ -562,8 +622,8 @@
             if (S?.opts.mount === body) {
                 S.avatar = avatar;
                 S.sel.clear();
-                if (S.data) render(S);
-            } else showOpening();
+                if (S.data) render(S); else waitList(S);
+            } else showSaves();
             sync(avatar);
         });
         return sync;
@@ -581,7 +641,7 @@
                 <button type="button" class="pxb-btn is-main" data-save="branch">開新線</button></div>
             <div class="act-find" hidden><input type="search" placeholder="搜尋名稱、人物或內容" aria-label="搜尋存檔">${tool('reset', '清除搜尋', 'xmark')}</div>
             <div class="act-scope"></div>
-            <div class="act-body"><div class="act-empty">正在讀取存檔…</div></div>
+            <div class="act-body"></div>
             <div class="act-bar"></div></div>`;
         (opts.mount || doc.body).appendChild(root);
         const q = selector => root.querySelector(selector);
@@ -634,16 +694,33 @@
         else if (S.opts.onBack) S.opts.onBack();
         else close();
     }
+    const waitHtml = () => `<div class="act-empty act-wait">${win.AureliaSeek?.html('mid') || ''}<span>正在讀取存檔</span></div>`;
+    function waitList(st) { st.body.innerHTML = newHtml(st) + waitHtml(); }
     async function reload(st) {
+        const turn = st.turn = {};
+        const on = () => S === st && st.turn === turn;
+        // 手上有動作（改名、刪除、問話）就等它做完再換資料，免得做到一半清單變了。
+        async function show(make) {
+            while (on() && st.busy && !st.loading) await new Promise(r => setTimeout(r, 200));
+            if (!on()) return;
+            const first = !st.data;
+            st.data = make();
+            for (const c of st.sel) if (protectedSave(c)) st.sel.delete(c);
+            render(st, !first);
+        }
         st.sel.clear();
         st.data = null;
+        st.loading = st.busy;   // 刪完、清完自己叫的重讀：那個動作在等我，不能反過來等它
         st.q('.act-bar').replaceChildren();
-        st.body.innerHTML = '<div class="act-empty">正在讀取存檔…</div>';
+        waitList(st);
         try {
-            st.data = await loadAll((i, n) => { st.body.firstChild.textContent = `正在讀取存檔　${i} / ${n}`; });
-            if (S !== st) return;
-            render(st);
+            const all = await loadAll((i, n) => {
+                const note = st.body.querySelector('.act-wait span');
+                if (note) note.textContent = `正在讀取存檔　${i} / ${n}`;
+            }, false, { on, avatar: () => st.avatar, show });
+            if (all) await show(() => all);
         } catch (e) {
+            if (!on()) return;
             console.error('[OS_CHAT_TIDY]', e);
             st.body.innerHTML = '<div class="act-empty">讀不到存檔或大總結。<button class="pxb-btn" data-save="retry">重試</button></div>';
         }
@@ -718,6 +795,15 @@
             ${lock ? '' : `<label class="act-pick"><input type="checkbox" aria-label="勾選 ${esc(title)}"></label>`}
         </article>`;
     }
+    // 第一格固定是新的。分類、搜尋收窄清單時不放，免得以為新的會進那一類。
+    function newHtml(st) {
+        const ctx = stCtx(), ch = ctx.characters.find(c => c?.avatar === (st.avatar || currentAvatar(ctx)));
+        if (!ch || !['all', 'main', 'begun'].includes(st.tab) || st.filter !== 'all' || st.query) return '';
+        return `<button type="button" class="act-new" data-save="new"><span class="act-new-art">${icon('plus')}</span>
+            <span class="act-name">開始新聊天</span>
+            <span class="act-info"><span class="act-faces"><img alt="" src="/thumbnail?type=avatar&amp;file=${encodeURIComponent(ch.avatar)}"></span><span>${esc(ch.name || ch.avatar)}</span></span>
+            <span class="act-new-note">選開場白，從頭開始</span></button>`;
+    }
     function render(st, keep = false) {
         const { q, body, data: d } = st;
         st.observer.disconnect(); st.queue.clear();
@@ -749,11 +835,12 @@
             st.groups.set(key, rows);
             return `<div class="act-group"><b>${name}　${rows.length}</b><button type="button" class="act-link" data-save="sweep" data-group="${key}" ${rows.some(c => !protectedSave(c)) ? '' : 'disabled'}>${icon('broom')} 清掉這一格</button></div>` + rows.map(cardHtml).join('');
         };
-        body.innerHTML = !list.length ? '<div class="act-empty">這裡還沒有符合的存檔</div>'
+        const waiting = d.partial && !(st.avatar && d.read.has(st.avatar));
+        body.innerHTML = newHtml(st) + (!list.length ? (waiting ? '' : '<div class="act-empty">這裡還沒有符合的存檔</div>')
             : st.tab === 'side' ? group('小劇場', list, 'side')
             : st.tab === 'begun' || st.filter === 'tiny'
                 ? group('開了頭', list.filter(c => !tiny(c)), 'begun') + group('很短・沒插圖', list.filter(tiny), 'tiny')
-            : list.map(cardHtml).join('');
+            : list.map(cardHtml).join('')) + (waiting ? waitHtml() : '');
         body.scrollTop = top;
         body.querySelectorAll('.act-card').forEach(el => st.observer.observe(el));
         selection(st);
@@ -773,7 +860,7 @@
         }
         q('.act-bar').innerHTML = progress ? esc(progress) : sel.size ?
             `<b>已選 ${sel.size} 條</b><button class="pxb-btn" data-save="clear">取消</button><button class="pxb-btn is-main act-danger" data-save="delete">刪掉</button>` :
-            `<button class="pxb-btn" data-save="new">${icon('plus')}開新存檔</button><button class="pxb-btn is-main" data-save="start">${icon('masks-theater')}開小劇場</button>`;
+            `<button class="pxb-btn is-main" data-save="start">${icon('masks-theater')}開小劇場</button>`;
     }
     function search(st) {
         if (!st.data || st.busy) return;
@@ -815,7 +902,7 @@
         const act = b.dataset.save;
         if (act === 'close') return close();
         if (act === 'retry') return reload(st);
-        if (!st.data) return;
+        if (!st.data && act !== 'new') return;
         if (act === 'tab') { st.tab = b.dataset.tab; st.sel.clear(); render(st); return; }
         if (act === 'search' || act === 'reset') {
             const box = st.q('.act-find'), input = box.firstChild;
@@ -831,7 +918,7 @@
             selection(st);
             if (act === 'pick') return;
         }
-        const c = st.data.chats[+b.closest('.act-card')?.dataset.id];
+        const c = st.data?.chats[+b.closest('.act-card')?.dataset.id];
         if (act === 'info') {
             return AUI().alert([c.card, c.meta.from && ('來自 ' + niceName(c.meta.from)), c.journal && '有大總結', c.meta.title, castOf(c).join('、'), c.journal?.brief || c.text,
                 [dayText(c.last), c.count + ' 樓', c.size, c.images + ' 張圖'].filter(Boolean).join(' · ')].filter(Boolean).join('\n'),
@@ -844,7 +931,8 @@
             if (act === 'orphan') return await cleanOrphans(st);
             if (act === 'delete' || act === 'sweep') return await deletePicked(st);
             if (act === 'play') return await play(st, c);
-            if (act === 'new' || act === 'start') return await start(st, act === 'start');
+            if (act === 'new') return await newChat(st);
+            if (act === 'start') return await start(st, true);
             if (act === 'star' || act === 'rename') {
                 const value = await metaOf(c.key);
                 if (act === 'star') value.star = !value.star;
@@ -895,13 +983,22 @@
         await reload(st);
     }
 
+    // 刪一份：以酒館刪除成功為準，再清奧瑞亞這邊的資料。
+    async function removeSave(c) {
+        if (protectedSave(c) || (await metaOf(c.key)).star || await db().getTavernSummary(c.key) || norm(current(stCtx())) === c.key) return false;
+        // 名稱本身可以有句點，明確帶副檔名。
+        const result = await stPost('/api/chats/delete', { chatfile: c.name + '.jsonl', avatar_url: c.avatar });
+        if (!result.ok) return false;
+        await wipeAurelia(c.key, [c.name], c.journal, c.images);
+        return true;
+    }
     async function deletePicked(st) {
         const list = [...st.sel].filter(c => !protectedSave(c));
         if (!list.length) return;
         const ok = await AUI().confirm(`刪掉這 ${list.length} 條存檔？\n連${list.length === 1 ? '這條' : '這些存檔'}的圖一起清，共 ${imageTotal(list)} 張。相關資料也會刪掉，無法復原。`,
             { okText: '刪掉', danger: true });
         if (!ok || S !== st) return;
-        // 逐條以酒館刪除成功為準。保護狀態或圖數改變，確認就失效。
+        // 保護狀態或圖數改變，確認就失效。
         const fresh = await loadAll();
         if (list.some(c => !fresh.chats.some(x => x.name === c.name && x.avatar === c.avatar &&
             !protectedSave(x) && x.images === c.images && x.count === c.count))) {
@@ -912,11 +1009,7 @@
         for (const [i, c] of list.entries()) {
             selection(st, `刪除中　${i + 1} / ${list.length}`);
             try {
-                if ((await metaOf(c.key)).star || await db().getTavernSummary(c.key) || norm(current(stCtx())) === c.key) { failed++; continue; }
-                // 名稱本身可以有句點，明確帶副檔名。
-                const result = await stPost('/api/chats/delete', { chatfile: c.name + '.jsonl', avatar_url: c.avatar });
-                if (!result.ok) { failed++; continue; }
-                await wipeAurelia(c.key, [c.name], c.journal, c.images);
+                if (!await removeSave(c)) failed++;
             } catch (e) { failed++; console.error('[OS_CHAT_TIDY]', e); }
         }
         if (failed) AUI().alert(`有 ${failed} 條未完成，請查看剩下的存檔和遺留圖。`, { type: 'warn' });

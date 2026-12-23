@@ -5717,17 +5717,13 @@
         }).catch(() => {});
     }
     function _setTab(t) {
-        const saves = t === 'saves';
-        _tab = saves || t === 'shelf' ? 'shelf' : 'gate';
-        if (_winEl?.classList.contains('act-shelf')) {
-            if (saves || !win.OS_CHAT_TIDY.close()) return;
-            _winEl.classList.remove('act-shelf');
-        }
+        _tab = t === 'shelf' ? 'shelf' : 'gate';
+        if (_winEl?.classList.contains('act-shelf')) return;   // 酒館的藏書只有這一頁
         if (_winEl) _winEl.querySelectorAll('[data-wg-tab]').forEach(x => x.classList.toggle('on', x.dataset.wgTab === t));
-        if (saves) {
+        if (_tab === 'shelf' && _syncShelfCard) {
             _winEl.classList.add('act-shelf');
             _body().replaceChildren();
-            win.OS_CHAT_TIDY.open({ mount: _body(), onBack: () => _setTab('shelf'), onPlay: closeGate });
+            win.OS_CHAT_TIDY.open({ mount: _body(), onBack: () => _winEl?.querySelector('.wgbp-close')?.click(), onPlay: closeGate });
         } else if (_tab === 'gate') { _gateChecks(); _renderList(); } else _renderShelf();
         _syncShelfCard?.();
     }
@@ -5773,15 +5769,10 @@
         box.querySelector('[data-wg-tab="' + (_tab === 'shelf' ? 'gate' : 'shelf') + '"]')?.remove();
         if (_tab === 'shelf') box.querySelectorAll('[data-wg-mode],[data-wg-pause],[data-wg-leave]').forEach(x => x.remove());
         if (_tab === 'shelf') box.querySelector('.wgbp-close')?.setAttribute('title', '關上藏書');
-        // 酒館的開場白在這裡；網頁版仍由書架接管。
-        if (_tab === 'shelf' && !_pwa() && win.OS_CHAT_TIDY?.available()) {
-            const greeting = box.querySelector('[data-wg-tab="shelf"]');
-            greeting.innerHTML = '<b>開場白</b><small>OPENING</small>';
-            greeting.insertAdjacentHTML('afterend', '<button type="button" class="wg-cat" role="tab" data-wg-tab="saves"><b>聊天存檔</b><small>SAVES</small></button>');
-        }
         host.appendChild(box);
         _winEl = box;
-        if (box.querySelector('[data-wg-tab="saves"]')) _syncShelfCard = win.OS_CHAT_TIDY.mountShelf(box, _renderShelf);
+        // 酒館的藏書＝左邊角色卡、右邊這張卡的聊天存檔，第一格開新的（開場白從那裡進）；網頁版仍由書架接管。
+        if (_tab === 'shelf' && !_pwa() && win.OS_CHAT_TIDY?.available()) _syncShelfCard = win.OS_CHAT_TIDY.mountShelf(box, () => _setTab('shelf'));
         if (_fxOn()) { _cardsArm(360); _winFx(box, 'in'); }   // 卡片等白底浮出來（開窗 0.9 秒的四成）再一張張浮上來
         // ✕ = 整個退出:連愛麗絲的對話一起結束(只關面板還要再點空地退對話,很煩)
         //   先倒著播完（_winFx 'out'），播完才真的關；播的時候窗點不到
@@ -5823,17 +5814,8 @@
         _setTab(_tab);
     }
     // ── 📖 藏書那格 ──
-    //   酒館：藏書＝這張角色卡的開場頁（開場白＋美化、切換開場、入場精靈，StoryExtractor）。這裡放一張卡，按了照舊打開那頁。
+    //   酒館：角色卡＋聊天存檔（os_chat_tidy.js），不走這裡的書架；開場頁（StoryExtractor）從「開始新聊天」或還沒開始的存檔進。
     //   網頁版：書架上每一本（奧瑞亞、六本、自己寫的、匯入的角色卡）排成卡，按了在這扇窗裡換頁（os_wg_shelf.js）。
-    function _shelfStoryCard() {
-        try {
-            const ST = win.SillyTavern || window.SillyTavern;
-            const c = ST && ST.getContext ? ST.getContext() : null;
-            const ch = c && !c.groupId && c.characters && c.characterId != null ? c.characters[c.characterId] : null;
-            if (!ch) return null;
-            return { name: String(ch.name || c.name2 || ''), avatar: ch.avatar ? '/thumbnail?type=avatar&file=' + encodeURIComponent(ch.avatar) : '' };
-        } catch (e) { return null; }
-    }
     // 網頁版：在這扇窗裡換頁打開一本書（w）或「加一本書」那幾顆（act）；頁面在 os_wg_shelf.js（OS_WG_SHELF）
     function _openShelf(w, act) {
         const S = win.OS_WG_SHELF || window.OS_WG_SHELF;
@@ -5853,24 +5835,7 @@
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
         if (!_pwa()) {
-            const ch = _shelfStoryCard();
-            b.innerHTML =
-                '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book-open"></i> 這張角色卡的開場</span>' +
-                  '<span class="wg-section-note">開場白和美化一起看，送出第一句就開始</span></div>' +
-                (ch
-                    ? '<div class="wgbp-shelf"><div class="wgbp-blk wgbp-story click" data-shelf-story>' +
-                        '<span class="wgbp-no">開場</span><span class="wgbp-pin"></span>' +
-                        '<div class="wgbp-art">' + (ch.avatar ? '<img src="' + _esc(ch.avatar) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
-                        '<div class="wgbp-body2"><div class="wgbp-nm"><i class="fa-solid fa-feather"></i>' + _esc(ch.name || '這張角色卡') + '</div>' +
-                          '<div class="wgbp-cc">翻開場白、換一個開場、選要不要立繪，再送出第一句。</div></div></div></div>'
-                    : '<div class="wgt-empty">選一張角色卡，就能看它的開場。</div>');
-            b.querySelector('[data-shelf-story]')?.addEventListener('click', () => {
-                const CC = win.AureliaControlCenter || window.AureliaControlCenter;
-                if (!CC || typeof CC.showVnPanel !== 'function') { _toast('劇情畫面還沒載好，等一下再按一次'); return; }
-                closeGate();
-                CC.showVnPanel('story');
-            });
-            _cardsIn(b);
+            b.innerHTML = '<div class="wgt-empty">讀不到酒館的角色卡，重新整理後再試。</div>';
             return;
         }
         const books = Object.values(win.AURELIA_WORLDS || window.AURELIA_WORLDS || {}).concat(win.AURELIA_CUSTOM_WORLDS || window.AURELIA_CUSTOM_WORLDS || []);
