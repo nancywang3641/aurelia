@@ -50,7 +50,7 @@
             for (var i = 0; i < n; i++) {
                 var prev = pts[(i - 1 + n) % n], cur = pts[i], next = pts[(i + 1) % n];
                 var v1 = _norm(_sub(prev, cur)), v2 = _norm(_sub(next, cur));
-                var rr = Math.min(r, _len(_sub(prev, cur)) / 2, _len(_sub(next, cur)) / 2);
+                var rr = Math.min(Array.isArray(r) ? r[i] : r, _len(_sub(prev, cur)) / 2, _len(_sub(next, cur)) / 2);
                 var p1 = _add(cur, _mul(v1, rr)), p2 = _add(cur, _mul(v2, rr));
                 d += (i === 0 ? 'M ' + _f(p1[0]) + ' ' + _f(p1[1]) + ' ' : 'L ' + _f(p1[0]) + ' ' + _f(p1[1]) + ' ');
                 d += 'Q ' + _f(cur[0]) + ' ' + _f(cur[1]) + ' ' + _f(p2[0]) + ' ' + _f(p2[1]) + ' ';
@@ -128,19 +128,20 @@
                 for (var yi = 1; yi < NPy; yi++) { var ty = yi / NPy, ya = g(_lerp(fFL, fBL, ty)), yb = g(_lerp(fFR, fBR, ty)); floorLines += '<line x1="' + _f(ya[0]) + '" y1="' + _f(ya[1]) + '" x2="' + _f(yb[0]) + '" y2="' + _f(yb[1]) + '" stroke="' + FL.line + '" stroke-width="1.2" stroke-opacity="0.5"/>'; }
                 for (var xi = 1; xi < NPx; xi++) { var tx = xi / NPx, xa = g(_lerp(fFL, fFR, tx)), xb = g(_lerp(fBL, fBR, tx)); floorLines += '<line x1="' + _f(xa[0]) + '" y1="' + _f(xa[1]) + '" x2="' + _f(xb[0]) + '" y2="' + _f(xb[1]) + '" stroke="' + FL.line + '" stroke-width="1.2" stroke-opacity="0.5"/>'; }
             }
-            var backWall = _roundPath([g(fBL), g(fBR), g(iBRt), g(iBLt)], 9);
-            var leftWall = _roundPath([g(fFL), g(fBL), g(iBLt), g(iFLt)], 9);
-            var rightWall = _roundPath([g(fFR), g(fBR), g(iBRt), g(iFRt)], 9);
+            // 牆跟牆相接的角不磨圓（給 0），只磨最外面的：每片各自磨的話，相接的地方兩邊都縮進去，漏出底下的深色，像沒接上
+            var backWall = _roundPath([g(fBL), g(fBR), g(iBRt), g(iBLt)], 0);
+            var leftWall = _roundPath([g(fFL), g(fBL), g(iBLt), g(iFLt)], 0);
+            var rightWall = _roundPath([g(fFR), g(fBR), g(iBRt), g(iFRt)], 0);
             var floorD = _polyPath(floorPoly);
-            var rimBack = _roundPath([g(iBLt), g(iBRt), g(oBRt), g(oBLt)], 6);
-            var rimLeft = _roundPath([g(iFLt), g(iBLt), g(oBLt), g(oFLt)], 6);
-            var rimRight = _roundPath([g(iFRt), g(iBRt), g(oBRt), g(oFRt)], 6);
+            var rimBack = _roundPath([g(iBLt), g(iBRt), g(oBRt), g(oBLt)], 0);
+            var rimLeft = _roundPath([g(iFLt), g(iBLt), g(oBLt), g(oFLt)], 0);
+            var rimRight = _roundPath([g(iFRt), g(iBRt), g(oBRt), g(oFRt)], 0);
             var lipTops = '', lipFronts = '';
             segs.forEach(function (s) {
                 var a = s[0], b = s[1];
                 var itA = P(a, FRONTH, iF), itB = P(b, FRONTH, iF), otA = P(a, FRONTH, 0), otB = P(b, FRONTH, 0), obA = P(a, 0, 0), obB = P(b, 0, 0);
-                lipTops += '<path d="' + _roundPath([g(itA), g(itB), g(otB), g(otA)], 5) + '" fill="url(#gRim' + UID + ')"/>';
-                lipFronts += '<path d="' + _roundPath([g(otA), g(otB), g(obB), g(obA)], 5) + '" fill="url(#gLipF' + UID + ')"/>';
+                lipTops += '<path d="' + _roundPath([g(itA), g(itB), g(otB), g(otA)], 0) + '" fill="url(#gRim' + UID + ')"/>';
+                lipFronts += '<path d="' + _roundPath([g(otA), g(otB), g(obB), g(obA)], [0, 0, 5, 5]) + '" fill="url(#gLipF' + UID + ')"/>';
             });
             var windowSvg = '';
             if (hasWin) {
@@ -160,8 +161,8 @@
                 porchLines += '<line x1="' + _f(pa[0]) + '" y1="' + _f(pa[1]) + '" x2="' + _f(pb[0]) + '" y2="' + _f(pb[1]) + '" stroke="' + (FL.line || '#00000022') + '" stroke-width="1.4" stroke-opacity="0.42"/>';
             }
             // 兩側短邊：延續前緣那道白邊，收住玄關左右
-            var porchSideL = _roundPath([g(P(dL, FRONTH, iF)), g(pTL), g(pFL), g(pBL)], 4);
-            var porchSideR = _roundPath([g(P(dR, FRONTH, iF)), g(pTR), g(pFR), g(pBR)], 4);
+            var porchSideL = _roundPath([g(P(dL, FRONTH, iF)), g(pTL), g(pFL), g(pBL)], [0, 0, 4, 0]);
+            var porchSideR = _roundPath([g(P(dR, FRONTH, iF)), g(pTR), g(pFR), g(pBR)], [0, 0, 4, 0]);
             var porchSvg = CLOSED ? '' : '<path d="' + porchSideL + '" fill="url(#gLipF' + UID + ')"/>'
                 + '<path d="' + porchSideR + '" fill="url(#gLipF' + UID + ')"/>';
 
