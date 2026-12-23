@@ -342,14 +342,14 @@
         return '<path d="' + _polyD(hull(bot.concat(top))) + '" fill="' + col.side + '" stroke="' + col.edge + '" stroke-width="' + _f(sw) + '" stroke-linejoin="round"/>' +
             '<path d="' + _polyD(top) + '" fill="' + (opt.top || col.top) + '" stroke="' + col.edge + '" stroke-width="' + _f(sw * 0.8) + '" stroke-linejoin="round"/>';
     }
-    // 🚽 馬桶：0.38 寬×0.62 深×0.58 高，座面 0.25（跟餐椅一樣高，坐下借餐椅那套）。
+    // 🚽 馬桶：0.32 寬×0.5 深×0.42 高，座面 0.165（照小人的腿長，比餐椅矮；坐下借餐椅那套）。
     //   奶油白：水箱（上面一顆灰色沖水鈕）、底座、往上開的馬桶身、座圈；鼠尾草綠馬桶蓋。
     //   opt.lid 0～1＝蓋子掀起來（門軸在座圈後緣、往水箱那邊翻）；opt.flush 0～1＝沖水那段（按鈕壓下、馬桶裡藍色漩渦轉）。
     //   預設靠右牆、離後牆 0.8（之後浴缸放後牆右邊），臉朝房間；spots.sit 跟餐椅同格式（seat／stand／from），丟 actionSeat／personSeated。
     function toilet(room, opt) {
         opt = opt || {};
         var gap = opt.gap != null ? opt.gap : 0.03, place = opt.place || 'rightWall', along = opt.along != null ? opt.along : 0.8;
-        var W = 0.38, L = 0.62, TH = 0.58, SEAT = 0.25;
+        var W = 0.32, L = 0.5, TH = 0.42, SEAT = 0.165, TD = 0.13;   // TD＝水箱多深
         var F = wallLine(room, place, along, W, gap);
         var C = Object.assign({ body: '#f6efe2', lid: '#b7cba8', button: '#bdb6ad', water: '#bfe2f2', swirl: '#5aa9d6' }, opt.colors || {});
         if (opt.unflushed) C.water = '#e3cf73';   // 上完沒沖（習慣差的人留下的）：水是黃的、蓋子掀著，下一個人用完沖掉才恢復
@@ -358,43 +358,44 @@
         function S(p) { return room.project(p[0], p[1], p[2]); }
         function oval(cu, cv, ru, rv, y) { var o = []; for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2; o.push(F.at(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, y)); } return o; }
         var lid = Math.max(0, Math.min(1, opt.lid != null ? opt.lid : opt.unflushed ? 1 : 0)), fl = Math.max(0, Math.min(1, opt.flush || 0));
-        var cu = W / 2, cv = 0.38, ru = 0.17, rv = 0.215;
+        var cu = W / 2, cv = 0.295, ru = 0.135, rv = 0.145;
         _rfState._collect = [];
         g += _shadowUnder(room, F, W, L, id, 0.2);
         // 底座 → 馬桶身（下窄上寬）
-        g += ovalCyl(room, F, cu, cv - 0.04, 0.1, 0.14, 0.11, 0.15, 0, 0.11, bodyC);
+        g += ovalCyl(room, F, cu, cv - 0.03, 0.08, 0.095, 0.09, 0.105, 0, SEAT * 0.44, bodyC);
         // 水箱底下的托座：馬桶身（座圈下那圈圓形本體）往後延伸托住水箱底，不落地（底下懸空，跟真的分體馬桶一樣）。
         // 高度跟馬桶身同一段（0.1 起）、往上變寬到水箱底 0.205；畫在馬桶身之前，前半被馬桶身蓋住。不加的話水箱底下是空的、像浮在半空。
-        g += ovalCyl(room, F, cu, 0.2, 0.11, 0.1, 0.15, 0.15, 0.1, 0.205, bodyC);
-        g += ovalCyl(room, F, cu, cv, 0.12, 0.16, ru, rv, 0.1, SEAT - 0.02, bodyC);
+        g += ovalCyl(room, F, cu, TD + 0.03, 0.09, 0.08, 0.125, 0.12, SEAT * 0.4, SEAT * 0.82, bodyC);
+        g += ovalCyl(room, F, cu, cv, 0.095, 0.107, ru, rv, SEAT * 0.4, SEAT - 0.02, bodyC);
         // 水箱＋水箱蓋＋沖水鈕
-        g += box(room, F, 0.015, W - 0.015, 0, 0.17, 0.2, TH - 0.03, bodyC, { round: 0.03 });
-        g += box(room, F, 0.005, W - 0.005, -0.005, 0.18, TH - 0.035, TH, tone(shade(C.body, 0.25), -0.36), { round: 0.02 });
+        g += box(room, F, 0.015, W - 0.015, 0, TD, SEAT * 0.8, TH - 0.03, bodyC, { round: 0.03 });
+        g += box(room, F, 0.005, W - 0.005, -0.005, TD + 0.01, TH - 0.035, TH, tone(shade(C.body, 0.25), -0.36), { round: 0.02 });
         var press = fl > 0 && fl < 0.25 ? 0.006 : 0;
-        g += cyl(room, F, cu, 0.085, 0.024, 0.022, TH, TH + 0.012 - press, btn, { top: shade(C.button, 0.2) });
+        g += cyl(room, F, cu, TD / 2, 0.022, 0.02, TH, TH + 0.012 - press, btn, { top: shade(C.button, 0.2) });
         // 座圈（奶油白一圈）＋裡面的水；沖水＝藍色漩渦轉幾圈
         var ringO = oval(cu, cv, ru, rv, SEAT - 0.02).map(S), ringT = oval(cu, cv, ru, rv, SEAT).map(S), hole = oval(cu, cv + 0.02, ru * 0.62, rv * 0.6, SEAT).map(S);
         g += '<path d="' + _polyD(hull(ringO.concat(ringT))) + '" fill="' + bodyC.side + '" stroke="' + bodyC.edge + '" stroke-width="' + _f(sw) + '"/>';
         g += '<path d="' + _polyD(ringT) + '" fill="' + shade(C.body, 0.35) + '" stroke="' + bodyC.edge + '" stroke-width="' + _f(sw) + '"/>';
         g += '<clipPath id="' + id + 'h"><path d="' + _polyD(hole) + '"/></clipPath><path d="' + _polyD(hole) + '" fill="' + shade(C.body, -0.12) + '" stroke="' + bodyC.edge + '" stroke-width="' + _f(sw) + '" stroke-opacity="0.6"/>';
-        var wIn = '<path d="' + _polyD(oval(cu, cv + 0.05, ru * 0.42, rv * 0.36, SEAT - 0.09).map(S)) + '" fill="' + C.water + '"/>';
+        var wIn = '<path d="' + _polyD(oval(cu, cv + 0.05, ru * 0.42, rv * 0.36, SEAT - 0.07).map(S)) + '" fill="' + C.water + '"/>';
         if (fl > 0.02) {
             var tt = opt.t != null ? opt.t : fl * 6;
             [0, 1, 2].forEach(function (k) {
                 var r0 = 0.9 - k * 0.28, pts = [];
-                for (var j = 0; j <= 14; j++) { var a = tt * 7 + k * 2.1 + j / 14 * Math.PI * 1.3, rr = r0 * (1 - j / 40); pts.push(S(F.at(cu + Math.cos(a) * ru * 0.42 * rr, cv + 0.05 + Math.sin(a) * rv * 0.36 * rr, SEAT - 0.09))); }
+                for (var j = 0; j <= 14; j++) { var a = tt * 7 + k * 2.1 + j / 14 * Math.PI * 1.3, rr = r0 * (1 - j / 40); pts.push(S(F.at(cu + Math.cos(a) * ru * 0.42 * rr, cv + 0.05 + Math.sin(a) * rv * 0.36 * rr, SEAT - 0.07))); }
                 wIn += '<path d="M ' + pts.map(function (p) { return _f(p[0]) + ' ' + _f(p[1]); }).join(' L ') + '" fill="none" stroke="' + C.swirl + '" stroke-width="' + _f(Math.max(1.4, pxm * 0.012)) + '" stroke-linecap="round" opacity="' + _f(Math.min(1, fl * 4) * (1 - Math.max(0, fl - 0.8) * 5)) + '"/>';
             });
         }
         g += '<g clip-path="url(#' + id + 'h)">' + wIn + '</g>';
         // 蓋子：門軸在座圈後緣（v＝0.16）往上翻 lid×88°；蓋著看到綠色上面、掀起來看到比較淡的背面
-        var hv = 0.165, hy = SEAT + 0.004, th = lid * 88 * Math.PI / 180, LT = 0.016;
+        var hv = TD - 0.005, hy = SEAT + 0.004, th = lid * 88 * Math.PI / 180, LT = 0.016;
         function lidPts(yo) { return oval(cu, cv, ru + 0.008, rv + 0.01, 0).map(function (p, i) { var a = i / 28 * Math.PI * 2, dv = cv + Math.sin(a) * (rv + 0.01) - hv, du = Math.cos(a) * (ru + 0.008); return S(F.at(cu + du, hv + dv * Math.cos(th) - yo * Math.sin(th), hy + dv * Math.sin(th) + yo * Math.cos(th))); }); }
         var lo = lidPts(0), lt = lidPts(LT);
         g += '<path d="' + _polyD(hull(lo.concat(lt))) + '" fill="' + lidC.side + '" stroke="' + lidC.edge + '" stroke-width="' + _f(sw) + '" stroke-linejoin="round"/>';
         g += '<path d="' + _polyD(th < Math.PI / 3 ? lt : lo) + '" fill="' + (th < Math.PI / 3 ? C.lid : shade(C.lid, 0.3)) + '" stroke="' + lidC.edge + '" stroke-width="' + _f(sw) + '" stroke-linejoin="round"/>';
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S);
-        var seat = F.at(cu, 0.3, SEAT), st = F.at(cu, L + 0.12, 0), fr = F.at(cu - 0.35, L + 0.45, 0);
+        // 小人腿短：坐太後面腳會落在馬桶洞裡（像蹲著），坐在偏前面、屁股陷進座圈一點，腳垂到前緣外面
+        var seat = F.at(cu, 0.345, SEAT - 0.02), st = F.at(cu, L + 0.12, 0), fr = F.at(cu - 0.35, L + 0.45, 0);
         var spots = { sit: { seat: seat, stand: { x: st[0], z: st[2] }, from: { x: fr[0], z: fr[2] }, view: 'side', mirror: place === 'leftWall' } };
         return { name: '馬桶', place: place, size: { w: W, l: L, h: TH }, svg: '<g class="rf-toilet" data-furniture="toilet">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, L / 2, 0)), boxes: _endCollect(), spots: spots, _frame: F };
     }
@@ -786,7 +787,7 @@
           mouthOff: [-30, 46],
           phone: [.27, .74],
           tap: { u0: .36, u1: .66, hz: 2.5, amp: 1.6 },
-          mosaic: true,
+          mosaic: true, mosaicSize: [9, 5], mosaicOff: [82, 78],                                          // 腰到腳整塊蓋住
           flush: [{ t: 0, v: 0 }, { t: .83, v: 0 }, { t: .98, v: 1 }, { t: 1, v: 1 }] };
         // 🚽 上完不沖水（習慣差版，12-14）：前面跟上廁所一樣，站起來就走——不往後按沖水、不蓋蓋子（蓋子一直掀著、沒有漩渦）
         ACTIONS.useToiletLazy = Object.assign({}, ACTIONS.useToilet, { name: '上廁所不沖水',

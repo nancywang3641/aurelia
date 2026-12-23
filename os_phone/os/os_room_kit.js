@@ -1282,10 +1282,10 @@
             var sitV = A.sit ? _sampleOnce(A.sit, u, function (k) { return k.v; }) : 0;
             if (A.mosaic && sitV > 0.6) {
                 mo2 = M.mouthAt('side', p2);
-                var cx0 = mo2.x + (A.mosaicOff || [55, 59])[0], cy0 = mo2.y + (A.mosaicOff || [55, 59])[1], cs = 15, pal = ['#f9c6d3', '#c9e7d2', '#d8cdf2', '#fbe3a6', '#bfe1f5'], sh = Math.floor(t * 3);
+                var cx0 = mo2.x + (A.mosaicOff || [55, 59])[0], cy0 = mo2.y + (A.mosaicOff || [55, 59])[1], cs = 15, mw = (A.mosaicSize || [4, 3])[0], mh = (A.mosaicSize || [4, 3])[1], pal = ['#f9c6d3', '#c9e7d2', '#d8cdf2', '#fbe3a6', '#bfe1f5'], sh = Math.floor(t * 3);   // mosaicSize＝幾格寬、幾格高
                 var mz = '<g class="rf-mosaic" opacity="' + _f(Math.min(1, (sitV - 0.6) * 5)) + '">';
-                for (var mi = 0; mi < 4; mi++) for (var mj = 0; mj < 3; mj++) {
-                    mz += '<rect x="' + _f(cx0 + (mi - 2) * cs) + '" y="' + _f(cy0 + (mj - 1.5) * cs) + '" width="' + cs + '" height="' + cs + '" rx="1.6" fill="' + pal[(mi * 7 + mj * 3 + sh) % 5] + '" stroke="#ffffff" stroke-width="1.2"/>';
+                for (var mi = 0; mi < mw; mi++) for (var mj = 0; mj < mh; mj++) {
+                    mz += '<rect x="' + _f(cx0 + (mi - mw / 2) * cs) + '" y="' + _f(cy0 + (mj - mh / 2) * cs) + '" width="' + cs + '" height="' + cs + '" rx="1.6" fill="' + pal[(mi * 7 + mj * 3 + sh) % 5] + '" stroke="#ffffff" stroke-width="1.2"/>';
                 }
                 add = mz + '</g>' + add;
             }
