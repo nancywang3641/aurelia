@@ -991,26 +991,29 @@
         g += '</g>';
         return /<\/svg>\s*$/.test(svg) ? svg.replace(/<\/svg>\s*$/, g + '</svg>') : svg + g;   // 蓋在最上面：兩隻手在毛巾底下搓（看得到的是毛巾在晃）
     }
-    // 💨 手上的吹風機（吹頭髮 dryerHeld 那段）：拿在離頭比較遠（左右差最多）那隻手，風口朝頭；dryerOn 那段風口吹出三道會流動的風
+    // 💨 手上的吹風機（吹頭髮 dryerHeld 那段）：拿在離頭比較遠（左右差最多）那隻手。原點＝拳頭：拳頭握在手把中間、機身在拳頭上方、風口朝頭髮；
+    //   左右用翻面（scale）不用轉的，不然朝左時整支會倒過來、手把朝天；上下只微微仰俯。dryerOn 那段風口吹出三道會流動的風
     function _dryerInHand(svg, t, A, u) {
         var h = _headAt(svg); if (!h) return svg;
         var re = /<g data-mochi="(fist-left|fist-right)" transform="translate\(([-\d.]+) ([-\d.]+)\)/g, m, best = null;
         while ((m = re.exec(svg))) { var dx = Math.abs(+m[2] - h.x); if (!best || dx > best.dx) best = { name: m[1], x: +m[2], y: +m[3], dx: dx }; }
         if (!best) return svg;
-        var tx = h.x, ty = h.y - 130, ang = Math.atan2(ty - best.y, tx - best.x) * 180 / Math.PI;
-        var on = A.dryerOn && u >= A.dryerOn[0] && u <= A.dryerOn[1], buzz = on ? Math.sin(t * 90) * 1.2 : 0;
-        var g = '<g class="rf-dryer" transform="translate(' + _f(best.x) + ' ' + _f(best.y + buzz) + ') rotate(' + _f(ang) + ') scale(1.5)">';
-        g += '<rect x="-12" y="-6" width="16" height="44" rx="7" fill="#e7a7b4" stroke="#9c5a69" stroke-width="2.6" transform="rotate(-18)"/>';   // 握把（往拳頭下面伸）
-        g += '<rect x="-26" y="-22" width="74" height="40" rx="18" fill="#f3bcc7" stroke="#9c5a69" stroke-width="2.8"/>';                      // 機身
-        g += '<rect x="44" y="-15" width="22" height="26" rx="5" fill="#d98c9c" stroke="#9c5a69" stroke-width="2.6"/>';                        // 風口
-        g += '<circle cx="-8" cy="-2" r="7" fill="#fff5f7" stroke="#9c5a69" stroke-width="2"/>';
-        if (on) [-12, 0, 12].forEach(function (oy, i) {
-            var ph = ((t * 2.4 + i * 0.33) % 1), x0 = 72 + ph * 34, len = 30 + 14 * Math.sin(ph * Math.PI);
-            g += '<path d="M ' + _f(x0) + ' ' + _f(oy) + ' q ' + _f(len / 2) + ' ' + _f(-6) + ' ' + _f(len) + ' ' + _f(0) + '" fill="none" stroke="#9fd8f2" stroke-width="4" stroke-linecap="round" opacity="' + _f(0.9 - ph * 0.6) + '"/>';
+        var dir = best.x > h.x ? -1 : 1, ang = Math.max(-24, Math.min(24, Math.atan2(h.y - 120 - (best.y - 80), Math.max(60, best.dx)) * 180 / Math.PI));
+        var on = A.dryerOn && u >= A.dryerOn[0] && u <= A.dryerOn[1], buzz = on ? Math.sin(t * 90) * 1.2 : 0, ed = '#9c5a69';
+        var tf = ' transform="translate(' + _f(best.x) + ' ' + _f(best.y + buzz) + ') scale(' + dir + ' 1) rotate(' + _f(ang) + ')">', g = '<g class="rf-dryer"' + tf, w = '';
+        g += '<rect x="-13" y="-66" width="27" height="112" rx="12" fill="#e7a7b4" stroke="' + ed + '" stroke-width="4" transform="rotate(7)"/>';   // 手把（穿過拳頭）
+        g += '<path d="M 54 -101 L 86 -107 Q 91 -107 91 -102 L 91 -58 Q 91 -53 86 -53 L 54 -59 Z" fill="#d98c9c" stroke="' + ed + '" stroke-width="4" stroke-linejoin="round"/>';   // 風口
+        g += '<rect x="-42" y="-109" width="106" height="58" rx="28" fill="#f3bcc7" stroke="' + ed + '" stroke-width="4"/>';                         // 機身
+        g += '<path d="M -14 -98 L 38 -98" stroke="#fff5f7" stroke-width="6" stroke-linecap="round" opacity="0.75"/>';
+        g += '<circle cx="-16" cy="-78" r="9" fill="#fff5f7" stroke="' + ed + '" stroke-width="3"/>';
+        if (on) [-98, -80, -62].forEach(function (oy, i) {
+            var ph = ((t * 2.4 + i * 0.33) % 1), x0 = 102 + ph * 40, len = 34 + 18 * Math.sin(ph * Math.PI);
+            w += '<path d="M ' + _f(x0) + ' ' + _f(oy) + ' q ' + _f(len / 2) + ' ' + _f(-9) + ' ' + _f(len) + ' ' + _f(0) + '" fill="none" stroke="#b6e4f7" stroke-width="5.5" stroke-linecap="round" opacity="' + _f(0.95 - ph * 0.6) + '"/>';
         });
         g += '</g>';
         var at = svg.indexOf('<g data-mochi="' + best.name + '"');
-        return svg.slice(0, at) + g + svg.slice(at);
+        svg = svg.slice(0, at) + g + svg.slice(at);
+        return w ? _overHair(svg, '<g class="rf-dryer-wind"' + tf + w + '</g>') : svg;   // 風吹在頭髮上面（背面吹風機那隻手在頭髮後面，風跟著插會被頭髮蓋掉）
     }
     // 💧 頭髮濕的（淋浴完沒擦就走）：頭髮兩側往下滴水、頭頂幾點水光。k＝濕到什麼程度（1 剛洗完、0 乾了），越乾越淡、滴得越慢。
     //   接在這一格最上面一層（衣櫥那格整段 svg，走路、站著、坐著都一樣）
