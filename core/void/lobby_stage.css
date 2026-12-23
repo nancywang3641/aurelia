@@ -302,6 +302,8 @@
 
 /* 🛸 飄浮物件（LUNA-VII 核心）：上下輕輕漂 */
 .lstage-float { animation:lstage-hover 3.4s ease-in-out infinite; }
+/* 舞台被 app、劇情、手機這類視窗蓋滿時（lobby_stage.js 的 _asleep 掛 lstage-asleep）：飄浮、搭話提示、小劇場的點點全部停在原地，看不見的動畫不跑 */
+.lstage-asleep > .lstage-root *, .lstage-asleep > .lstage-root *::before, .lstage-asleep > .lstage-root *::after { animation-play-state:paused !important; }
 @keyframes lstage-hover { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-14px); } }
 
 /* 🚪 場景切換白光過場 */

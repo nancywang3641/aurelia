@@ -849,6 +849,7 @@
     function _tick() {
         const LS = window.LobbyStage, S = LS && LS._S;
         if (document.hidden) return;
+        try { if (LS && LS._b && LS._b.stageHidden && LS._b.stageHidden()) return; } catch (e) {}   // 舞台被蓋住就不畫（同 lobby_ember.js）
         const now = performance.now() / 1000;
         for (const B of [..._live]) {
             const a = B.a;

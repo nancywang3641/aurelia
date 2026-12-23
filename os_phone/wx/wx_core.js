@@ -1543,7 +1543,12 @@
         }
         RENDER_QUEUE_PROCESSING = false;
     }
-    setInterval(processRenderQueue, 30);
+    // 有泡泡排隊才開計時器，排完就收（以前每 30ms 一直問，沒開聊天 app 也一秒叫醒 33 次）
+    let _queueT = 0;
+    function _kickQueue() {
+        if (_queueT || !RENDER_QUEUE.length) return;
+        _queueT = setInterval(() => { processRenderQueue(); if (!RENDER_QUEUE.length) { clearInterval(_queueT); _queueT = 0; } }, 30);
+    }
 
     // ── 聊天室 id 對應表（AI 整理產出：舊亂 id → 統一 id）。不動歷史、解析/注入時套用、按 tavern chatId 隔離 ──
     //    跨 IIFE 共用：os_app_memory_inject 的 injectWxChatrooms 也讀同一把 key 套用。
@@ -2793,6 +2798,7 @@
                 if (chat.messages.length > 0 && !chat.messages[targetCount-1].isMe) { if (win.PhoneSystem) win.PhoneSystem.show(); }
             }
         }
+        _kickQueue();
     }
 
     // ── DOM helpers：避免 this.render() 全量重建導致背景閃爍 ──

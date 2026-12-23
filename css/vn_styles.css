@@ -1968,6 +1968,8 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         }
         #item-hint i { margin-right: 6px; font-size: 0.62rem; }
         @keyframes itemHintPulse { 0%, 100% { opacity: 0.32; } 50% { opacity: 0.8; } }
+        /* 彈窗平常只是透明（opacity 0）不是藏起來，光暈、轉圈、提示會在整段劇情背後一直跑：沒打開就停住 */
+        #item-overlay:not(.active) :is(#item-halo, #item-loading, #item-hint) { animation-play-state: paused; }
 
         /* 🏆 成就：VN 內舊的中心彈出 overlay 已移除（展示改由 VN 組件卡片負責）；解鎖只記錄進成就資料、不在劇情中顯示。 */
 

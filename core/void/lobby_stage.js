@@ -2301,8 +2301,42 @@
             if (vn && vn.offsetParent !== null) return true;   // VN 劇情面板開著（全螢幕蓋住舞台）
             const rd = document.getElementById('vn-reader-sa');
             if (rd && rd.offsetParent !== null) return true;   // VN 閱讀器同理
+            if (_windowCovers(performance.now())) return true;   // 手機、角色中心、藏書這類自己開窗的：真的蓋滿才算
         } catch (e) {}
         return false;
+    }
+    // 自己開窗的那些（手機殼、角色中心、世界門、SN…）不在上面那幾格裡，也不一一點名：
+    //   在舞台上取幾個點，每一點最上面都是不透明的東西＝整片被蓋滿，舞台就去睡。以前這種窗開著時大廳在後面照跑 60 格，手機上白白發熱。
+    //   留得到邊的浮窗（電腦版手機殼、小窗）、半透明的底、還在淡入淡出的都不算，後面看得到就照跑。
+    //   取點要問瀏覽器版面，半秒才問一次；中間那點就看得到舞台（平常走路）時一點就收工。
+    const _COVER_PTS = [[.5, .5], [.5, .18], [.5, .82], [0, .5], [1, .5], [0, 0], [1, 0], [0, 1], [1, 1], [.25, .33], [.75, .66]];
+    let _covAt = -1e9, _covVal = false;
+    function _windowCovers(now) {
+        if (now - _covAt < 480) return _covVal;
+        _covAt = now; _covVal = false;
+        const r = S.root.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, M = 24;   // 邊上往內 24px：手機上的窗常留幾 px 的邊和圓角，那一條看不出停了
+        const x0 = Math.max(r.left, 0) + M, x1 = Math.min(r.right, W) - M, y0 = Math.max(r.top, 0) + M, y1 = Math.min(r.bottom, H) - M;
+        if (x1 <= x0 || y1 <= y0) return false;
+        const known = new Map();
+        for (const [fx, fy] of _COVER_PTS) if (!_solidAt(x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy, known)) return false;
+        return (_covVal = true);
+    }
+    function _solidAt(x, y, known) {
+        const top = document.elementFromPoint(x, y);
+        if (!top || S.root.contains(top)) return false;
+        for (const el of document.elementsFromPoint(x, y)) {
+            if (S.root.contains(el) || el.contains(S.root)) return false;
+            if (!known.has(el)) known.set(el, _isSolid(el));
+            if (known.get(el)) return true;
+        }
+        return false;
+    }
+    function _isSolid(el) {
+        const cs = getComputedStyle(el), full = c => !/transparent/.test(c) && !(c.match(/rgba\([^)]*\)|\/\s*[\d.]+%?\s*\)/g) || []).some(m => { const a = m.match(/([\d.]+)(%?)\s*\)$/); return !a || parseFloat(a[1]) / (a[2] ? 100 : 1) < .98; });
+        const img = cs.backgroundImage;
+        if (!full(cs.backgroundColor) && !(img !== 'none' && /gradient\(/.test(img) && !/url\(/.test(img) && full(img) && cs.backgroundSize === 'auto')) return false;
+        for (let e = el; e && e !== document.documentElement; e = e.parentElement) if (parseFloat(getComputedStyle(e).opacity) < .99) return false;
+        return true;
     }
     // ── 🌦 天氣層：小雨/小雪 ──────────────────────────────
     //    一張 canvas 蓋在場景上(螢幕座標)+百來顆粒子+共用主 tick(不另開迴圈;台面藏起來時 tick 睡=天氣自動停)。
@@ -2393,6 +2427,7 @@
         if (on) {
             cancelAnimationFrame(S.raf);
             clearTimeout(S.sleepT); S.sleepT = null;
+            _asleep(false);   // 演出時 tick 停著、舞台卻看得到：睡著的記號留著的話舞台裡的動畫全停在原地
         } else {
             if (p) placeActor(p);
             fitCamera();
@@ -2400,7 +2435,7 @@
             S.raf = requestAnimationFrame(tick);
         }
     }
-    // 舞台睡著（被 app、劇情蓋住）時在外層掛一個記號，CSS 動畫（手環）看它停；醒來拿掉
+    // 舞台睡著（被 app、劇情蓋住）時在外層掛一個記號，手環和舞台裡的 CSS 動畫看它停；醒來拿掉
     function _asleep(on) { const h = S.root && S.root.parentElement; if (h && h.classList.contains('lstage-asleep') !== on) h.classList.toggle('lstage-asleep', on); }
     function tick(now) {
         if (_stageHidden()) {
