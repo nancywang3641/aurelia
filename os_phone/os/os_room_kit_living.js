@@ -267,14 +267,14 @@
         var wood = tone(C.wood), top = tone(C.top), pxm = room.personH / 1.7, id = 'rf' + (++_rfState.UIDN), g = '';
         function S(p) { return room.project(p[0], p[1], p[2]); }
         _rfState._collect = [];
-        var sh = []; for (var i = 0; i < 20; i++) { var an = i / 20 * Math.PI * 2; sh.push(S(F.at(Math.cos(an) * R * 0.95, Math.sin(an) * R * 0.95, 0))); }
+        var sh = []; for (var i = 0; i < 40; i++) { var an = i / 40 * Math.PI * 2; sh.push(S(F.at(Math.cos(an) * R * 0.95, Math.sin(an) * R * 0.95, 0))); }
         g += '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.03) + '"/></filter></defs>';
         g += '<path d="' + _polyD(sh) + '" fill="#2b1a0c" opacity="0.2" filter="url(#' + id + 'b)"/>';
         [0.25, 0.75, 1.25, 1.75].map(function (k) {
             var an = k * Math.PI, cs = Math.cos(an), sn = Math.sin(an);
             return { a: [cs * R * 0.78, sn * R * 0.78], b: [cs * R * 0.5, sn * R * 0.5], d: _camDist(room, F.at(cs * R * 0.65, sn * R * 0.65, H / 2)) };
         }).sort(function (p, q) { return q.d - p.d; }).forEach(function (l) { g += slantLeg(room, F, l.a, l.b, 0.016, 0.02, 0, H - TT, wood); });
-        var ring = []; for (var j = 0; j < 32; j++) { var aj = j / 32 * Math.PI * 2; ring.push(S(F.at(Math.cos(aj) * (R - 0.04), Math.sin(aj) * (R - 0.04), H))); }
+        var ring = []; for (var j = 0; j < 80; j++) { var aj = j / 80 * Math.PI * 2; ring.push(S(F.at(Math.cos(aj) * (R - 0.04), Math.sin(aj) * (R - 0.04), H))); }
         g += cyl(room, F, 0, 0, R, R, H - TT, H, top) + '<path d="' + _polyD(ring) + '" fill="' + shade(C.top, 0.1) + '" opacity="0.55"/>';
         var RF2 = turnFrame(F, R * 0.25, -R * 0.15, 0.5);   // 遙控器放的位置和方向（看電視伸手拿、放回都對這裡）
         if (opt.remote !== false) g += _remoteSvg(room, RF2, H, C.remote);
@@ -303,7 +303,7 @@
         var ed = tone(C.edge, -0.4), lw = _f(Math.max(1, pxm * 0.007)), fp = quad(W / 2, L / 2, 0);
         // opt.style：plain 素面（原本那款）／oval 橢圓／round 圓／star 星星／stripe 條紋／persian 波斯花紋／check 格紋；顏色照 opt.colors（mat 底、edge 邊、stripe 條紋、trim 花紋、check 格子）
         function rect(x0, z0, x1, z1, y) { return [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]].map(S); }
-        function ell(a, b, y) { var pts = []; for (var i = 0; i < 32; i++) { var t = i / 32 * Math.PI * 2; pts.push(S([at.x + Math.cos(t) * a, y, at.z + Math.sin(t) * b])); } return pts; }
+        function ell(a, b, y) { var pts = []; for (var i = 0; i < 72; i++) { var t = i / 72 * Math.PI * 2; pts.push(S([at.x + Math.cos(t) * a, y, at.z + Math.sin(t) * b])); } return pts; }
         function dia(cx, cz, a, b, y) { return [[cx - a, y, cz], [cx, y, cz - b], [cx + a, y, cz], [cx, y, cz + b]].map(S); }
         if (style === 'oval') {
             fp = ell(W / 2, L / 2, 0);
@@ -425,7 +425,7 @@
         var C = Object.assign({ base: '#c98e58', pole: '#d9a26b', shade: '#fbf3e3', glow: '#ffe2a0' }, opt.colors || {});
         var pxm = room.personH / 1.7, id = 'rf' + (++_rfState.UIDN), g = '', on = Math.max(0, Math.min(1, +opt.on || 0));
         function S(p) { return room.project(p[0], p[1], p[2]); }
-        function ring(r, y, n) { var o = []; n = n || 24; for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; o.push(S(F.at(Math.cos(a) * r, Math.sin(a) * r, y))); } return o; }
+        function ring(r, y, n) { var o = []; n = n || 56; for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; o.push(S(F.at(Math.cos(a) * r, Math.sin(a) * r, y))); } return o; }
         _rfState._collect = [];
         var SR0 = 0.115 * k, SR1 = 0.09 * k, SY0 = 0.64 * k, SY1 = 0.85 * k;
         // 光線用放射漸層（中間淡黃、邊緣淡到沒有），不靠模糊濾鏡（選中時濾鏡會被蓋掉、變成硬邊一圈）；燈矮一點（1.00→0.85）、燈罩小一點
@@ -453,7 +453,7 @@
         var C = Object.assign({ pot: '#f6efe2', rim: '#efe3cd', soil: '#7a5638', leaf: '#a3c98f', leaf2: '#8bb877', vein: '#e3f0d6' }, opt.colors || {});
         var pxm = room.personH / 1.7, id = 'rf' + (++_rfState.UIDN), g = '', cam = room.cam;
         function S(p) { return room.project(p[0], p[1], p[2]); }
-        function ring(r, y, n) { var o = []; n = n || 24; for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; o.push(S(F.at(Math.cos(a) * r, Math.sin(a) * r, y))); } return o; }
+        function ring(r, y, n) { var o = []; n = n || 56; for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; o.push(S(F.at(Math.cos(a) * r, Math.sin(a) * r, y))); } return o; }
         _rfState._collect = [];
         var PR = 0.12 * k, PH = 0.2 * k, sw = Math.max(1, pxm * 0.009);
         g += '<defs><filter id="' + id + 'b" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.03) + '"/></filter></defs>';

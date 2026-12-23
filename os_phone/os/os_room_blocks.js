@@ -2,7 +2,7 @@
 // [檔案] os_room_blocks.js（積木家具）
 // 家具寫成一份「積木清單」（JSON），照房間的鏡頭投影畫成 SVG。之後給模型生新家具：模型只寫清單、不寫 SVG，
 //   換牆、換房間大小、換顏色都在這裡重算，不用再叫模型。畫風跟 os_room_kit.js 的 softBox 同一套：
-//   3D 網格投影 → 看得到的小面照朝向分三種深淺（朝上亮、側面中、朝鏡頭深）＋外輪廓描邊；整件的小面一起由遠到近畫。牆、影子借 os_room_kit.js 的 _kit。
+//   3D 網格投影 → 看得到的小面照朝向分三種深淺（朝上亮、側面中、朝鏡頭深）＋外輪廓描邊；一塊零件的小面連著畫，零件之間看隔開它們的平面排前後（見 paint）。牆、影子借 os_room_kit.js 的 _kit。
 //
 // 清單格式（單位公尺）：
 //   { name, w, d, h,                     // 整件的寬（沿牆）、深（離牆）、高
@@ -84,7 +84,7 @@
         return { G: G, N: N, closedJ: true };
     }
     function gridQuad(o, e1, e2) {   // 圓柱、球、圓錐（超橢球＋收頂）
-        var NU = 36, NV = 22, a = o.w / 2, b = o.h / 2, c = o.d / 2, top = o.top == null ? 1 : Math.max(0, o.top), axis = o.axis || 'y', G = [];
+        var NU = Math.max(o.w, o.axis === 'y' || !o.axis ? o.d : o.h) > 0.3 ? 72 : 36, NV = 22, a = o.w / 2, b = o.h / 2, c = o.d / 2, top = o.top == null ? 1 : Math.max(0, o.top), axis = o.axis || 'y', G = [];
         for (var i = 0; i <= NV; i++) {
             var lat = -Math.PI / 2 + Math.PI * i / NV, row = [];
             for (var j = 0; j < NU; j++) {
@@ -98,7 +98,7 @@
         return { G: G, N: null, closedJ: true, center: [0, b, 0], soft: true };
     }
     function gridLathe(o) {
-        var pr = chaikin((o.profile || [[0, 0], [0.1, 0], [0.1, 0.2], [0, 0.2]]).map(function (q) { return [+q[0], +q[1]]; }), false, 2), NU = 28, G = [], N = [];
+        var pr = chaikin((o.profile || [[0, 0], [0.1, 0], [0.1, 0.2], [0, 0.2]]).map(function (q) { return [+q[0], +q[1]]; }), false, 2), NU = 28, G = [], N = []; if (Math.max.apply(0, pr.map(function (q) { return q[0]; })) > 0.15 || o.w > 0.3) NU = 64;   // 大的圓多幾段，不然看得出稜角
         var rmax = Math.max.apply(0, pr.map(function (q) { return q[0]; })) || 1, sx = o.w ? o.w / 2 / rmax : 1, sz = o.d ? o.d / 2 / rmax : sx;
         for (var i = 0; i < pr.length; i++) {
             var a = pr[Math.max(0, i - 1)], b = pr[Math.min(pr.length - 1, i + 1)], er = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(er, ey) || 1, nr0 = ey / l, ny = -er / l, row = [], nr = [];
@@ -219,12 +219,144 @@
             cen = cen.map(function (v) { return v / pts.length; });
             var cam = room.cam, near = pts.reduce(function (m, q) { var d = Math.hypot(q.p[0] - cam[0], q.p[1] - cam[1], q.p[2] - cam[2]); return d < m[0] ? [d, q.p] : m; }, [1e9, cen])[1];   // 排前後拿離鏡頭最近那一點：墊子整塊壓在底座、靠背上面（拿中心排的話底座、靠背的小面會一片片蓋回墊子，交界一排鋸齒）
             var svg = win.ROOM_SOFT.draw(room, { pts: pts, kind: 'cushion', seam: [] }, { top: col.top, body: col.side, front: col.front, edge: col.edge }, { edgeW: 0.012 * (spec.lineK || 1.6) });
-            return [{ ps: [cen], c: near, n: [0, 1, 0], v: true, edges: [], col: col, k: 'side', svg: svg }];
+            return [{ ps: [cen], all: pts.map(function (q) { return q.p; }), grid: mesh.G[0].length, c: near, n: [0, 1, 0], v: true, edges: [], col: col, k: 'side', svg: svg }];
         }
         return meshFaces(room, mesh, placer(F, o, mesh.pivotV, mv), col);
     }
 
-    // 整件家具的小面一起由遠到近畫（一塊一塊排前後的話，側牆看過去方框互相交錯，怎麼補規則都會漏）
+    // ── 零件排前後 ──
+    // 一塊零件的小面全部連著畫，零件跟零件之間才排前後。以前整件家具的小面混在一起照遠近排，兩塊零件貼著或插進去一點點，
+    //   小面就互相蓋來蓋去：座墊跟靠背的交界一排鋸齒、貼在板子上的薄片破一格一格的洞。
+    // 誰在前面不看遠近，看「隔開兩塊的那個平面」：鏡頭在平面的哪一邊，那一邊的零件就不會被另一塊擋住（一定對，跟鏡頭角度、靠哪面牆無關）。
+    //   插進去一點的，拿插得最淺那個方向當隔開的平面；插得很深、整塊分不出前後的才退回小面混著畫（paintMix）。
+    function convexProfile(pr) { var L = pr.length, pos = 0, neg = 0; for (var i = 0; i < L; i++) { var a = pr[i], b = pr[(i + 1) % L], c = pr[(i + 2) % L], k = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (k > 1e-7) pos++; else if (k < -1e-7) neg++; } return !(pos && neg); }
+    function geoOf(F, o, mv, pts) {
+        var sh = o.shape || 'box', turned = o.tiltU || o.tiltV || o.rotY || (mv && Math.abs(mv.s) > 1e-6), P = turned ? placer(F, o, 0, mv) : null;
+        var convex = sh === 'extrude' ? !o.bend && convexProfile((o.profile || []).map(function (q) { return [+q[0], +q[1]]; })) : sh === 'lathe' ? !o.open && convexProfile([[0, +((o.profile || [[0, 0]])[0][1])]].concat(o.profile || []).concat([[0, +((o.profile || [[0, 0]]).slice(-1)[0][1])]])) : true;
+        return { pts: pts, flat: sh === 'box' || sh === 'extrude', ax: P ? [P.nv([1, 0, 0]), P.nv([0, 1, 0]), P.nv([0, 0, 1])] : null, convex: convex };
+    }
+    function span(pts, n) { var a = 1e9, b = -1e9; for (var i = 0; i < pts.length; i++) { var v = pts[i][0] * n[0] + pts[i][1] * n[1] + pts[i][2] * n[2]; if (v < a) a = v; if (v > b) b = v; } return [a, b]; }
+    function polyHit(A, B) {   // 兩個凸多邊形在畫面上有沒有疊到
+        var T = [A, B];
+        for (var t = 0; t < 2; t++) for (var i = 0, P = T[t]; i < P.length; i++) {
+            var p = P[i], q = P[(i + 1) % P.length], nx = q[1] - p[1], ny = p[0] - q[0], l = Math.hypot(nx, ny); if (l < 1e-9) continue;
+            var a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9, k, v;
+            for (k = 0; k < A.length; k++) { v = (A[k][0] * nx + A[k][1] * ny) / l; if (v < a0) a0 = v; if (v > a1) a1 = v; }
+            for (k = 0; k < B.length; k++) { v = (B[k][0] * nx + B[k][1] * ny) / l; if (v < b0) b0 = v; if (v > b1) b1 = v; }
+            if (a1 < b0 - 0.6 || b1 < a0 - 0.6) return false;   // 留半個像素多一點：外框線有粗細，貼著的也要排
+        }
+        return true;
+    }
+    // a、b 兩塊誰在前：1＝a 蓋住 b、−1＝b 蓋住 a、0＝互不相干、2＝插太深分不出來
+    var TOUCH = 0.003;
+    function frontOf(a, b, cam, base, room) {
+        var axes = base.slice(), ga = a.geo, gb = b.geo;
+        if (ga.ax || gb.ax) {
+            var A = ga.ax || base, B = gb.ax || base; axes = axes.concat(ga.ax || [], gb.ax || []);
+            A.forEach(function (x) { B.forEach(function (y) { var c = cross(x, y); if (Math.hypot(c[0], c[1], c[2]) > 0.05) axes.push(nrm(c)); }); });
+        }
+        var canA = true, canB = true, best = null;
+        for (var i = 0; i < axes.length; i++) {
+            var n = axes[i], sa = i < 3 ? a.sp[i] : span(ga.pts, n), sb = i < 3 ? b.sp[i] : span(gb.pts, n), c = dot(cam, n), aLow = sb[0] - sa[1] > sa[0] - sb[1];
+            var lo = aLow ? sa[1] : sb[1], hi = aLow ? sb[0] : sa[0], g = hi - lo;   // lo＝低的那塊的頂、hi＝高的那塊的底
+            if (g >= -TOUCH) {
+                if (c >= lo - TOUCH) { if (aLow) canA = false; else canB = false; }   // 鏡頭在高的那邊：低的擋不到高的
+                if (c <= hi + TOUCH) { if (aLow) canB = false; else canA = false; }
+            } else if (!best || g > best.g) best = { g: g, front: (c > (lo + hi) / 2) === aLow ? -1 : 1, k: -g / Math.max(1e-6, Math.min(sa[1] - sa[0], sb[1] - sb[0])) };
+        }
+        if (!canA || !canB) return canA ? 1 : canB ? -1 : 0;
+        if (best.k < 0.3 && ga.convex && gb.convex) return best.front;
+        var p = vote(a, b, room); if (!p) return 0;
+        return p.lose < (ga.flat && gb.flat ? FLAT : SMALL) || a.faces[0].svg || b.faces[0].svg ? (p.win > 0.5 ? 1 : -1) : 2;
+    }
+    // 插得深的兩塊：在畫面上疊到的地方取點，比兩塊各自離鏡頭多近。win＝a 在前面的比例、lose＝排輸那邊有多大一塊會畫錯、hit＝疊到多大（都跟小的那塊比）；沒疊到回 null
+    //   方塊、直線剪影：交界寧可是一條乾淨的線，容許多一點（FLAT）；球、圓墊這種軟的，交界的弧線本身就是造型，照實算（SMALL）
+    var SMALL = 0.04, FLAT = 0.16;
+    function area(h) { var s = 0; for (var i = 0; i < h.length; i++) { var a = h[i], b = h[(i + 1) % h.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; }
+    function vote(a, b, room) {
+        var bb = [1e9, -1e9, 1e9, -1e9], A = flat(a, room), B = flat(b, room), box = function (h) { return [Math.min.apply(null, h.map(function (q) { return q[0]; })), Math.max.apply(null, h.map(function (q) { return q[0]; })), Math.min.apply(null, h.map(function (q) { return q[1]; })), Math.max.apply(null, h.map(function (q) { return q[1]; }))]; };
+        var x = box(a.hull), y = box(b.hull); bb = [Math.max(x[0], y[0]), Math.min(x[1], y[1]), Math.max(x[2], y[2]), Math.min(x[3], y[3])];
+        var win1 = 0, all = 0, N = 14;
+        for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) {
+            var px = bb[0] + (bb[1] - bb[0]) * (i + 0.5) / N, py = bb[2] + (bb[3] - bb[2]) * (j + 0.5) / N, da = nearAt(A, px, py), db = nearAt(B, px, py);
+            if (da == null || db == null || Math.abs(da - db) < 0.001) continue;
+            all++; if (da < db) win1++;
+        }
+        if (!all) return null;
+        var one = (bb[1] - bb[0]) * (bb[3] - bb[2]) / N / N / Math.max(1, Math.min(area(a.hull), area(b.hull)));
+        return { win: win1 / all, lose: Math.min(win1, all - win1) * one, hit: all * one };
+    }
+    function flat(g, room) {   // 看得到的小面投影到畫面，留著各點的遠近
+        if (g.fl) return g.fl;
+        var cam = room.cam, tri = [], put = function (ps) { var q = ps.map(function (p) { var s = room.project(p[0], p[1], p[2]); return [s[0], s[1], Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2])]; }); for (var k = 2; k < q.length; k++) tri.push([q[0], q[k - 1], q[k]]); };
+        g.faces.forEach(function (f) { if (f.grid) for (var i = 0; i < f.all.length / f.grid - 1; i++) for (var j = 0; j < f.grid; j++) { var a = i * f.grid + j, b = i * f.grid + (j + 1) % f.grid; put([f.all[a], f.all[b], f.all[b + f.grid], f.all[a + f.grid]]); } else put(f.ps); });
+        return g.fl = tri;
+    }
+    function nearAt(tri, x, y) {
+        var best = null;
+        for (var i = 0; i < tri.length; i++) {
+            var a = tri[i][0], b = tri[i][1], c = tri[i][2], D = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(D) < 1e-9) continue;
+            var u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / D, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / D, w = 1 - u - v;
+            if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+            var d = u * a[2] + v * b[2] + w * c[2]; if (best == null || d < best) best = d;
+        }
+        return best;
+    }
+    function findRing(rel, top) {   // 找一圈互相等的，回那一圈的每一條 [先畫, 後畫]；沒有回 null
+        var G = {}, state = {}, path = [], hit = null;
+        rel.forEach(function (q) { var a = top(q[0]), b = top(q[1]); if (a !== b) (G[a] = G[a] || []).push([b, q]); });
+        function go(v) {
+            state[v] = 1; var es = G[v] || [];
+            for (var i = 0; i < es.length && !hit; i++) { var w = es[i][0]; path.push([v, es[i][1]]); if (state[w] === 1) { var at = path.length - 1; while (path[at][0] !== w) at--; hit = path.slice(at).map(function (p) { return p[1]; }); return; } if (!state[w]) go(w); if (!hit) path.pop(); }
+            state[v] = 2;
+        }
+        Object.keys(G).forEach(function (v) { if (!hit && !state[v]) go(+v); });
+        return hit;
+    }
+    function paint(room, F, faces, perPart, lineK) {
+        var by = {}, L = [], cam = room.cam, base = [[F.U[0], 0, F.U[1]], [0, 1, 0], [F.V[0], 0, F.V[1]]], i, j;
+        faces.forEach(function (f) { var g = by[f.pid]; if (!g) { g = by[f.pid] = { faces: [], geo: f.geo, first: !!f.first, hl: f.hl && perPart === 'hull' }; L.push(g); } g.faces.push(f); });
+        L.forEach(function (g) {
+            g.hull = hull2(g.geo.pts.map(function (p) { return room.project(p[0], p[1], p[2]); }));
+            g.sp = base.map(function (n) { return span(g.geo.pts, n); });
+            var d = 0; g.geo.pts.forEach(function (p) { d += Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]); }); g.d = d / g.geo.pts.length;
+        });
+        var N = L.length, own = L.map(function (g, k) { return k; }), rel = [];
+        function top(k) { while (own[k] !== k) k = own[k]; return k; }
+        for (i = 0; i < N; i++) for (j = i + 1; j < N; j++) {
+            if (L[i].first !== L[j].first) { rel.push(L[i].first ? [i, j] : [j, i]); continue; }   // 零件寫 drawFirst（嵌在框裡的玻璃）：整塊先畫
+            if (!polyHit(L[i].hull, L[j].hull)) continue;
+            var w = frontOf(L[i], L[j], cam, base, room);
+            if (w === 2) own[top(i)] = top(j); else if (w === 1) rel.push([j, i]); else if (w === -1) rel.push([i, j]);   // [先畫, 後畫]
+        }
+        // 繞成一圈排不出來的：圈裡疊得最少的那一對，只疊到一點點就不理它；疊得多就併成一組，退回小面混著畫
+        for (;;) {
+            var ring = findRing(rel, top); if (!ring) break;
+            var least = null; ring.forEach(function (q) { if (q[2] == null) { var v = vote(L[q[0]], L[q[1]], room); q[2] = v ? v.hit : 0; } if (!least || q[2] < least[2]) least = q; });
+            if (least[2] < (L[least[0]].geo.flat && L[least[1]].geo.flat ? FLAT : SMALL)) rel.splice(rel.indexOf(least), 1); else own[top(least[0])] = top(least[1]);
+        }
+        var C = {}, keys = [];
+        L.forEach(function (g, k) { var t = top(k); if (!C[t]) { C[t] = { m: [], d: 0, wait: {}, next: {} }; keys.push(t); } C[t].m.push(g); C[t].d = Math.max(C[t].d, g.d); });
+        rel.forEach(function (q) { var a = top(q[0]), b = top(q[1]); if (a !== b) { C[b].wait[a] = 1; C[a].next[b] = 1; } });
+        var out = '', left = keys.slice();
+        while (left.length) {
+            // 後面的都畫完的才輪得到；同時有好幾塊就先畫遠的
+            var pick = null, pw = 1e9;
+            left.forEach(function (k) { var w2 = Object.keys(C[k].wait).length; if (pick == null || w2 < pw || (w2 === pw && C[k].d > C[pick].d)) { pick = k; pw = w2; } });
+            left.splice(left.indexOf(pick), 1); Object.keys(C[pick].next).forEach(function (b) { delete C[b].wait[pick]; });
+            var m = C[pick].m;
+            out += m.length === 1 && (m[0].hl || m[0].faces[0].svg) ? paintPart(room, m[0], lineK) : paintMix(room, [].concat.apply([], m.map(function (g) { return g.faces; })), perPart, lineK);
+        }
+        return out;
+    }
+    // 一塊凸的零件：先描一圈外框（凸包，底色補圓角的缺角），再照顏色一次填完——自己的面互相不會擋，不用切小、不用排
+    function paintPart(room, g, lineK) {
+        var f0 = g.faces[0]; if (f0.svg) return f0.svg;
+        var sw = Math.max(1.2, room.personH / 1.7 * 0.012) * (lineK || 1.6), col = f0.col, D = {}, ord = [];
+        g.faces.forEach(function (f) { var c = col[f.k]; if (!D[c]) { D[c] = ''; ord.push(c); } D[c] += 'M' + f.ps.map(function (p) { var s = room.project(p[0], p[1], p[2]); return f2(s[0]) + ' ' + f2(s[1]); }).join('L') + 'Z'; });
+        return '<path d="M' + g.hull.map(function (s) { return f2(s[0]) + ' ' + f2(s[1]); }).join('L') + 'Z" fill="' + col.side + '" stroke="' + col.edge + '" stroke-width="' + f2(sw * 2) + '" stroke-linejoin="round"/>' + ord.map(function (c) { return '<path d="' + D[c] + '" fill="' + c + '" stroke="' + c + '" stroke-width="0.7" stroke-linejoin="round"/>'; }).join('');
+    }
+    // 幾塊零件的小面混在一起由遠到近畫：只給插得很深、整塊分不出前後的零件用（見 paint）
     // perPart（spec.linesPerPart）：每塊零件的外輪廓線，等那塊零件自己最後一個小面畫完才一起畫。
     //   圓角盒切成很多小面，邊線一小段一小段夾在面中間畫，會被同一塊後畫的小面蓋掉半截，剩下的圓頭排成一顆一顆的鋸齒（房門門框、門板最明顯）。
     //   零件都是凸的，自己的面擋不到自己的外輪廓；之後才畫的別塊零件照樣蓋得住這些線。沒帶＝照舊一面一面畫。
@@ -245,10 +377,11 @@
         for (i = P.length - 1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], P[i]) <= 0) up.pop(); up.push(P[i]); }
         return lo.slice(0, -1).concat(up.slice(0, -1));
     }
-    function paint(room, faces, perPart, lineK) {   // lineK＝spec.lineK：描邊粗細倍率（沒寫＝1.6，積木家具原本的粗細；跟手刻家具一樣粗寫 1）
+    function paintMix(room, faces, perPart, lineK) {   // lineK＝spec.lineK：描邊粗細倍率（沒寫＝1.6，積木家具原本的粗細；跟手刻家具一樣粗寫 1）
         var lines = {}, lastOf = {}, firstOf = {}, hulls = {}, masks = {};
         var cam = room.cam, pxm = room.personH / 1.7, sw = f2(Math.max(1.2, pxm * 0.012) * (lineK || 1.6)), out = '', cur = null, buf = '';
         var S = function (p) { var s = room.project(p[0], p[1], p[2]); return f2(s[0]) + ' ' + f2(s[1]); };
+        faces = [].concat.apply([], faces.map(function (f) { return f.svg ? [f] : splitFace(f, 0.05); }));
         faces.forEach(function (f) { f.d = Math.hypot(f.c[0] - cam[0], f.c[1] - cam[1], f.c[2] - cam[2]) + (f.first ? 100 : 0); });   // first：零件寫 drawFirst（嵌在框裡的玻璃），整塊先畫、框條後畫
         faces.sort(function (x, y) { return y.d - x.d; });
         if (perPart === true) faces.forEach(function (f, i) { if (f.lp) lastOf[f.pid] = i; });
@@ -445,13 +578,14 @@
         var split = !!opt.splitDoors, dFaces = {}, dParts = {}, lFaces = {}, lParts = {};   // 零件寫 layer:'名字' 的也拆成自己一層（房門：門後那間的顏色、左右門框、門楣），穿門的人才能夾在中間排前後
         var pp = spec.hullLines === false ? !!spec.linesPerPart : 'hull';   // 所有積木預設凸包外框（見 paint 上面）；寫 hullLines:false 退回逐面描線
         (spec.parts || []).forEach(function (o, pi) {
-            var dm = o.door != null && DM[o.door], fs = part(room, F, sp, o, K, dm && dm.open > 0 ? dm.mv : null), out = faces;
-            fs.forEach(function (f) { f.pid = pi; f.lp = !o.linesPerFace; if (o.drawFirst) f.first = true;f.hl = pp === 'hull' && !o.linesPerFace && /^(box|cyl|ball)$/.test(o.shape || 'box'); });
+            var dm = o.door != null && DM[o.door], mv = dm && dm.open > 0 ? dm.mv : null, fs = part(room, F, sp, o, K, mv), out = faces;
+            var geo = fs.length ? geoOf(F, o, mv, fs[0].all) : null;
+            fs.forEach(function (f) { f.pid = pi; f.geo = geo; f.lp = !o.linesPerFace; if (o.drawFirst) f.first = true;f.hl = pp === 'hull' && !o.linesPerFace && /^(box|cyl|ball)$/.test(o.shape || 'box'); });
             if (split && o.layer) { out = lFaces[o.layer] = lFaces[o.layer] || []; (lParts[o.layer] = lParts[o.layer] || []).push(o); }
             else if (split && dm && dm.open > 0.01) { out = dFaces[o.door] = dFaces[o.door] || []; (dParts[o.door] = dParts[o.door] || []).push(o); }
-            fs.forEach(function (f) { if (f.svg) { out.push(f); return; } var s = splitFace(f, 0.05); for (var i = 0; i < s.length; i++) out.push(s[i]); });
+            fs.forEach(function (f) { out.push(f); });
         });
-        var g = (spec.noShadow ? '' : K.shadowUnder(room, F, W, Dp, id, 0.2)) + paint(room, faces, pp, spec.lineK);
+        var g = (spec.noShadow ? '' : K.shadowUnder(room, F, W, Dp, id, 0.2)) + paint(room, F, faces, pp, spec.lineK);
         var fp = [[0, 0], [W, 0], [W, Dp], [0, Dp]].map(function (q) { var w = F.at(q[0], q[1], 0); return room.project(w[0], w[1], w[2]); });
         var nmTag = String(spec.name || 'block').replace(/"/g, ''), doorLayers = [];
         Object.keys(dFaces).forEach(function (nm) {
@@ -459,14 +593,14 @@
             dParts[nm].forEach(function (o) { var b = partBox(o); B[0] = Math.min(B[0], b[0]); B[1] = Math.max(B[1], b[1]); B[2] = Math.min(B[2], b[2]); B[3] = Math.max(B[3], b[3]); });
             var ws = [[B[0], B[2]], [B[1], B[2]], [B[1], B[3]], [B[0], B[3]]].map(function (q) { var m = moveXZ(mv, q[0], q[1]); return F.at(m[0], m[1], 0); });
             var c = ws.reduce(function (a, w) { return [a[0] + w[0] / 4, 0, a[2] + w[2] / 4]; }, [0, 0, 0]);
-            doorLayers.push({ name: nm, svg: '<g class="rf-block rf-block-door" data-furniture="' + nmTag + '" data-door="' + String(nm).replace(/"/g, '') + '">' + paint(room, dFaces[nm], pp, spec.lineK) + '</g>', footprint: ws.map(function (w) { return room.project(w[0], w[1], w[2]); }), depth: K.camDist(room, c) });
+            doorLayers.push({ name: nm, svg: '<g class="rf-block rf-block-door" data-furniture="' + nmTag + '" data-door="' + String(nm).replace(/"/g, '') + '">' + paint(room, F, dFaces[nm], pp, spec.lineK) + '</g>', footprint: ws.map(function (w) { return room.project(w[0], w[1], w[2]); }), depth: K.camDist(room, c) });
         });
         return { name: spec.name, place: place, svg: '<g class="rf-block" data-furniture="' + nmTag + '">' + g + '</g>', footprint: fp, depth: K.camDist(room, F.at(W / 2, Dp / 2, 0)), frame: F, open: open, handles: handles, hasDoors: Object.keys(DM).length > 0, doorLayers: doorLayers, partLayers: Object.keys(lFaces).map(function (nm) {
             // 地上那塊＋遠近照這層零件的框；'under'（貼牆的門後那間）沒有地上範圍、遠近推到牆後面，永遠在人後面
             var B = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; lParts[nm].forEach(function (o) { var b = partBox(o); for (var i = 0; i < 6; i++) B[i] = i % 2 ? Math.max(B[i], b[i]) : Math.min(B[i], b[i]); });
             var under = nm === 'under', c = under ? F.at((B[0] + B[1]) / 2, -0.3, 0) : F.at((B[0] + B[1]) / 2, (B[2] + B[3]) / 2, (B[4] + B[5]) / 2);
             var foot = under ? null : [[B[0], B[2]], [B[1], B[2]], [B[1], B[3]], [B[0], B[3]]].map(function (q) { var w = F.at(q[0], q[1], 0); return room.project(w[0], w[1], w[2]); });
-            return { name: nm, svg: '<g class="rf-block rf-block-layer" data-furniture="' + nmTag + '" data-layer="' + nm + '">' + paint(room, lFaces[nm], pp, spec.lineK) + '</g>', depth: K.camDist(room, c), footprint: foot };
+            return { name: nm, svg: '<g class="rf-block rf-block-layer" data-furniture="' + nmTag + '" data-layer="' + nm + '">' + paint(room, F, lFaces[nm], pp, spec.lineK) + '</g>', depth: K.camDist(room, c), footprint: foot };
         }) };
     }
 

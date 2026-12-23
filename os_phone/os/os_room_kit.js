@@ -214,7 +214,7 @@
         for (var i = 0; i < n; i++) {
             var prev = pts[(i - 1 + n) % n], cur = pts[i], next = pts[(i + 1) % n];
             var v1 = _norm(_sub(prev, cur)), v2 = _norm(_sub(next, cur));
-            var rr = Math.min(r, _len(_sub(prev, cur)) / 2, _len(_sub(next, cur)) / 2);
+            var rr = Math.min(typeof r === 'function' ? r(cur) : r, _len(_sub(prev, cur)) / 2, _len(_sub(next, cur)) / 2);
             var p1 = _add(cur, _mul(v1, rr)), p2 = _add(cur, _mul(v2, rr));
             d += (i === 0 ? 'M ' : 'L ') + _f(p1[0]) + ' ' + _f(p1[1]) + ' ';
             d += 'Q ' + _f(cur[0]) + ' ' + _f(cur[1]) + ' ' + _f(p2[0]) + ' ' + _f(p2[1]) + ' ';
@@ -290,20 +290,23 @@
         ];
         var out = '', all = [];
         Object.keys(c).forEach(function (k) { all.push(S(c[k])); });
-        out += '<path d="' + roundPath(hull(all), r * 1.2) + '" fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + _f(Math.max(1.2, pxm * 0.012)) + '" stroke-linejoin="round"/>';
-        faces.forEach(function (fc) {
+        // 只有外面的角磨圓；面跟面相接的角不磨。每面各自磨圓的話，相接的地方兩邊都縮進去，漏出墊底的深色，看起來像沒接上的缺口
+        var seeN = {}, vis = faces.filter(function (fc) {
+            var m = [0, 0, 0]; fc.k.forEach(function (k) { for (var d = 0; d < 3; d++) m[d] += c[k][d] / 4; });
+            var see = fc.n[0] * (cam[0] - m[0]) + fc.n[1] * (cam[1] - m[1]) + fc.n[2] * (cam[2] - m[2]) > 1e-6;
+            if (see) fc.k.forEach(function (k) { var s = S(c[k]), key = Math.round(s[0] * 10) + ',' + Math.round(s[1] * 10); seeN[key] = (seeN[key] || 0) + 1; });
+            return see;
+        }), rOf = function (R) { return function (s) { return seeN[Math.round(s[0] * 10) + ',' + Math.round(s[1] * 10)] > 1 ? R * 0.18 : R; }; };
+        out += '<path d="' + roundPath(hull(all), rOf(r * 1.2)) + '" fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + _f(Math.max(1.2, pxm * 0.012)) + '" stroke-linejoin="round"/>';
+        vis.forEach(function (fc) {
             var pts3 = fc.k.map(function (k) { return c[k]; });
-            var ctr = [0, 0, 0];
-            pts3.forEach(function (p) { ctr[0] += p[0] / 4; ctr[1] += p[1] / 4; ctr[2] += p[2] / 4; });
-            var toCam = [cam[0] - ctr[0], cam[1] - ctr[1], cam[2] - ctr[2]];
-            if (fc.n[0] * toCam[0] + fc.n[1] * toCam[1] + fc.n[2] * toCam[2] <= 1e-6) return;
             // 正面（朝鏡頭那一面）比較暗、側面次之、頂最亮——跟房間的牆一樣是前暗後亮
             var fill = fc.fill;
             if (fc.n[1] === 0) {
                 var facing = Math.abs(fc.n[2]) > 0.5 && fc.n[2] < 0;   // 朝前（-z）＝正對鏡頭
                 fill = facing ? (col.front || shade(col.top, -0.16)) : (col.side || shade(col.top, -0.08));
             }
-            out += '<path d="' + roundPath(pts3.map(S), r) + '" fill="' + fill + '"/>';
+            out += '<path d="' + roundPath(pts3.map(S), rOf(r)) + '" fill="' + fill + '"/>';
         });
         return out;
     }
@@ -444,11 +447,13 @@
         return { place: place, F: { U: U, V: V, at: function (u, v, y) { return [O[0] + U[0] * u + V[0] * v, y, O[1] + U[1] * u + V[1] * v]; } } };
     }
 
+    // 圓要拼幾段才看不出稜角：照畫面上多大決定（大桌面 80 段左右、小杯子 20 幾段）
+    function _roundN(room, r) { return Math.max(20, Math.min(96, Math.ceil(Math.PI * Math.sqrt(r * room.personH / 1.7 / 0.16)))); }
     // 🥫 圓柱／圓錐台（檯燈的底座、燈罩）：地上一圈投影成橢圓，側面＝上下兩圈的外包，頂＝上面那圈
     //   (cu, cv)＝圓心在 F 裡的位置；r0 底半徑、r1 頂半徑；opt.top＝頂面顏色（燈罩開口給暖色）
     function cyl(room, F, cu, cv, r0, r1, y0, y1, col, opt) {
         opt = opt || {};
-        var pxm = room.personH / 1.7, n = 24, bot = [], top = [];
+        var pxm = room.personH / 1.7, n = _roundN(room, Math.max(r0, r1)), bot = [], top = [];
         for (var i = 0; i < n; i++) {
             var a = i / n * Math.PI * 2;
             var pb = F.at(cu + Math.cos(a) * r0, cv + Math.sin(a) * r0, y0), pt = F.at(cu + Math.cos(a) * r1, cv + Math.sin(a) * r1, y1);

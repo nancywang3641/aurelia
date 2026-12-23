@@ -699,7 +699,7 @@
         // 影子：桌子底下一圈糊開
         // opt.shape＝'square'：方桌（邊長＝圓桌直徑，_R 照舊是半邊長：椅子離桌緣、盤子位置、坐著的人被桌面蓋住那層都跟圓桌同一套）；沒給＝圓桌
         var sq = opt.shape === 'square';
-        var sh = []; for (var i = 0; i < 20; i++) { var an = i / 20 * Math.PI * 2; sh.push(S(F.at(Math.cos(an) * R * 0.95, Math.sin(an) * R * 0.95, 0))); }
+        var sh = []; for (var i = 0; i < 40; i++) { var an = i / 40 * Math.PI * 2; sh.push(S(F.at(Math.cos(an) * R * 0.95, Math.sin(an) * R * 0.95, 0))); }
         if (sq) sh = [F.at(-R * 0.95, -R * 0.95, 0), F.at(R * 0.95, -R * 0.95, 0), F.at(R * 0.95, R * 0.95, 0), F.at(-R * 0.95, R * 0.95, 0)].map(S);
         g += '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.035) + '"/></filter></defs>';
         g += '<path d="' + _polyD(sh) + '" fill="#2b1a0c" opacity="0.22" filter="url(#' + id + 'b)"/>';
@@ -718,7 +718,7 @@
         }
         g += legS.join('');
         // 厚圓桌面＋上面淡一圈木紋光
-        var ring = []; for (var j = 0; j < 32; j++) { var aj = j / 32 * Math.PI * 2; ring.push(S(F.at(Math.cos(aj) * (R - 0.045), Math.sin(aj) * (R - 0.045), H))); }
+        var ring = []; for (var j = 0; j < 80; j++) { var aj = j / 80 * Math.PI * 2; ring.push(S(F.at(Math.cos(aj) * (R - 0.045), Math.sin(aj) * (R - 0.045), H))); }
         var topS = cyl(room, F, 0, 0, R, R, H - TT, H, top) + '<path d="' + _polyD(ring) + '" fill="' + shade(C.top, 0.1) + '" opacity="0.55"/>';
         if (sq) {   // 方桌面（圓角）＋上面淡一圈內框光
             var ri = R - 0.045, inner = [F.at(-ri, -ri, H), F.at(ri, -ri, H), F.at(ri, ri, H), F.at(-ri, ri, H)].map(S);

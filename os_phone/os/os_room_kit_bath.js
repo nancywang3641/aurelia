@@ -78,7 +78,7 @@
         function S(p) { return room.project(p[0], p[1], p[2]); }
         function fquad(u0, u1, y0, y1, v, Fx) { Fx = Fx || F; return [Fx.at(u0, v, y0), Fx.at(u1, v, y0), Fx.at(u1, v, y1), Fx.at(u0, v, y1)].map(S); }
         function line(a, b, col, w, extra) { return '<line x1="' + _f(a[0]) + '" y1="' + _f(a[1]) + '" x2="' + _f(b[0]) + '" y2="' + _f(b[1]) + '" stroke="' + col + '" stroke-width="' + _f(w) + '" stroke-linecap="round"' + (extra || '') + '/>'; }
-        function oval(cu, cv, ru, rv, y) { var o = []; for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2; o.push(S(F.at(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, y))); } return o; }
+        function oval(cu, cv, ru, rv, y) { var o = []; for (var i = 0; i < 64; i++) { var a = i / 64 * Math.PI * 2; o.push(S(F.at(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, y))); } return o; }
         var sw = Math.max(1, pxm * 0.007);
         _rfState._collect = [];
         g += _shadowUnder(room, F, W, L, id, 0.22);
@@ -332,7 +332,7 @@
     // 橢圓柱（cyl 的橢圓版）：底 ru0×rv0、頂 ru1×rv1；opt.top＝頂面顏色
     function ovalCyl(room, F, cu, cv, ru0, rv0, ru1, rv1, y0, y1, col, opt) {
         opt = opt || {};
-        var pxm = room.personH / 1.7, n = 28, bot = [], top = [];
+        var pxm = room.personH / 1.7, n = 64, bot = [], top = [];
         for (var i = 0; i < n; i++) {
             var a = i / n * Math.PI * 2, pb = F.at(cu + Math.cos(a) * ru0, cv + Math.sin(a) * rv0, y0), pt = F.at(cu + Math.cos(a) * ru1, cv + Math.sin(a) * rv1, y1);
             bot.push(room.project(pb[0], pb[1], pb[2])); top.push(room.project(pt[0], pt[1], pt[2]));
@@ -356,7 +356,7 @@
         var bodyC = tone(C.body, -0.36), lidC = tone(C.lid, -0.42), btn = tone(C.button, -0.4);
         var pxm = room.personH / 1.7, id = 'rf' + (++_rfState.UIDN), g = '', sw = Math.max(1, pxm * 0.008);
         function S(p) { return room.project(p[0], p[1], p[2]); }
-        function oval(cu, cv, ru, rv, y) { var o = []; for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2; o.push(F.at(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, y)); } return o; }
+        function oval(cu, cv, ru, rv, y) { var o = []; for (var i = 0; i < 64; i++) { var a = i / 64 * Math.PI * 2; o.push(F.at(cu + Math.cos(a) * ru, cv + Math.sin(a) * rv, y)); } return o; }
         var lid = Math.max(0, Math.min(1, opt.lid != null ? opt.lid : opt.unflushed ? 1 : 0)), fl = Math.max(0, Math.min(1, opt.flush || 0));
         var cu = W / 2, cv = 0.295, ru = 0.135, rv = 0.145;
         _rfState._collect = [];
@@ -389,7 +389,7 @@
         g += '<g clip-path="url(#' + id + 'h)">' + wIn + '</g>';
         // 蓋子：門軸在座圈後緣（v＝0.16）往上翻 lid×88°；蓋著看到綠色上面、掀起來看到比較淡的背面
         var hv = TD - 0.005, hy = SEAT + 0.004, th = lid * 88 * Math.PI / 180, LT = 0.016;
-        function lidPts(yo) { return oval(cu, cv, ru + 0.008, rv + 0.01, 0).map(function (p, i) { var a = i / 28 * Math.PI * 2, dv = cv + Math.sin(a) * (rv + 0.01) - hv, du = Math.cos(a) * (ru + 0.008); return S(F.at(cu + du, hv + dv * Math.cos(th) - yo * Math.sin(th), hy + dv * Math.sin(th) + yo * Math.cos(th))); }); }
+        function lidPts(yo) { return oval(cu, cv, ru + 0.008, rv + 0.01, 0).map(function (p, i) { var a = i / 64 * Math.PI * 2, dv = cv + Math.sin(a) * (rv + 0.01) - hv, du = Math.cos(a) * (ru + 0.008); return S(F.at(cu + du, hv + dv * Math.cos(th) - yo * Math.sin(th), hy + dv * Math.sin(th) + yo * Math.cos(th))); }); }
         var lo = lidPts(0), lt = lidPts(LT);
         g += '<path d="' + _polyD(hull(lo.concat(lt))) + '" fill="' + lidC.side + '" stroke="' + lidC.edge + '" stroke-width="' + _f(sw) + '" stroke-linejoin="round"/>';
         g += '<path d="' + _polyD(th < Math.PI / 3 ? lt : lo) + '" fill="' + (th < Math.PI / 3 ? C.lid : shade(C.lid, 0.3)) + '" stroke="' + lidC.edge + '" stroke-width="' + _f(sw) + '" stroke-linejoin="round"/>';

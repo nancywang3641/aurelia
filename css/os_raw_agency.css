@@ -417,9 +417,9 @@
 .rawr-say.is-talk .rawr-say-tail { left: calc(50% + var(--tx)); bottom: calc(-13px - var(--lift)); width: 20px; height: calc(13px + var(--lift)); margin-left: -10px; }
 .rawr-say.is-talk .rawr-say-tail::before, .rawr-say.is-talk .rawr-say-tail::after { content: ""; position: absolute; left: 0; top: 0; border-style: solid; border-width: calc(13px + var(--lift)) 10px 0 10px; border-color: var(--sb-edge) transparent transparent transparent; }
 .rawr-say.is-talk .rawr-say-tail::after { left: 4px; top: -1px; border-width: calc(9px + var(--lift)) 6px 0 6px; border-color: var(--sb-bg) transparent transparent transparent; }
-.rawr-say.is-think .rawr-say-tail { left: calc(50% + var(--tx) * .5); bottom: calc(-14px - var(--lift) * .25); width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--sb-bg); border: 2px solid #D8BE80; box-sizing: border-box; box-shadow: 0 2px 0 rgba(0,0,0,.10); }
-.rawr-say.is-think .rawr-say-tail::before { content: ""; position: absolute; left: calc(2px + var(--tx) * .25); top: calc(10px + var(--lift) * .35); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-bg); border: 2px solid #D8BE80; box-sizing: border-box; }
-.rawr-say.is-think .rawr-say-tail::after { content: ""; position: absolute; left: calc(4px + var(--tx) * .5); top: calc(19px + var(--lift) * .7); width: 5px; height: 5px; border-radius: 50%; background: #D8BE80; }
+.rawr-say.is-think .rawr-say-tail { left: calc(50% + var(--tx) * .5); bottom: calc(-14px - var(--lift) * .25); width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--sb-bg); box-shadow: 0 1px 3px rgba(0,0,0,.28); }
+.rawr-say.is-think .rawr-say-tail::before { content: ""; position: absolute; left: calc(2px + var(--tx) * .25); top: calc(10px + var(--lift) * .35); width: 7px; height: 7px; border-radius: 50%; background: var(--sb-bg); box-shadow: 0 1px 3px rgba(0,0,0,.28); }
+.rawr-say.is-think .rawr-say-tail::after { content: ""; position: absolute; left: calc(4px + var(--tx) * .5); top: calc(19px + var(--lift) * .7); width: 5px; height: 5px; border-radius: 50%; background: var(--sb-bg); box-shadow: 0 1px 3px rgba(0,0,0,.28); }
 @keyframes rawrSayIn { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 .rawr-away { position: absolute; left: 10px; bottom: 10px; z-index: 3; max-width: min(60%, 420px); display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; font-size: 11px; line-height: 1.35; }
 .rawr-away em, .rawr-away span { padding: 2px 8px; border-radius: 999px; background: #1d1a16b3; color: #f3e8d4; font-style: normal; white-space: nowrap; }
@@ -1132,8 +1132,8 @@
 .rawa-srv-head .rawa-pol-init { font-family: var(--rawa-serif); font-size: 40px; color: #8e2c40; }
 .rawa-srv-say { --sb-bg: #FFF8DC; --sb-edge: #F0E3B8; position: relative; flex: 0 1 auto; min-width: 0; max-width: 360px; margin-top: 10px; padding: 12px 18px 10px; background: var(--sb-bg); border: 3px solid var(--sb-edge); border-radius: 22px;
     color: #7A5C3E; font: 600 15px/1.55 'Hiragino Maru Gothic ProN', 'Yuanti TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; box-shadow: 0 4px 0 rgba(0,0,0,.1), 0 12px 30px #0008; transform-origin: 0 40%; }
-.rawa-srv-say::before { content: ""; position: absolute; left: -14px; top: 26px; width: 11px; height: 11px; border-radius: 50%; background: var(--sb-bg); border: 2px solid #D8BE80; }
-.rawa-srv-say::after { content: ""; position: absolute; left: -23px; top: 36px; width: 6px; height: 6px; border-radius: 50%; background: #D8BE80; }
+.rawa-srv-say::before { content: ""; position: absolute; left: -14px; top: 26px; width: 12px; height: 12px; border-radius: 50%; background: var(--sb-bg); box-shadow: 0 1px 3px rgba(0,0,0,.28); }
+.rawa-srv-say::after { content: ""; position: absolute; left: -23px; top: 36px; width: 6px; height: 6px; border-radius: 50%; background: var(--sb-bg); box-shadow: 0 1px 3px rgba(0,0,0,.28); }
 .rawa-srv-lb { display: block; font-size: 24px; line-height: 1.3; color: #8e2c40; letter-spacing: .04em; }
 .rawa-srv-tx { margin: 6px 0 0; word-break: break-word; }
 .rawa-srv-rest { color: transparent; }
