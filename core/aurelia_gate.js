@@ -194,7 +194,7 @@ const C = { first: true, name: '', host: 'pwa', look: null, cur: null, own: fals
 /* 預設的樣子＝書咖常客拍好的走路圖（素材庫 cafe_dolls_v1/walk，3×4：往下／往左／往右／往上 × 踏一步／站著／踏另一步），
    跟大廳主角換造型的走路圖同一種格式，挑了直接存成主角的造型；網頁版、朋友的酒館（拿不到衣櫥）也看得到。
    ref 跟 lobby_cafe_regulars.js 的 DOLL_REF 同一個 commit。頭髮顏色、細的髮型之後在理髮店／裝扮頁換 */
-const DOLL_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@488343b4479f44171a5675cd4d62db3640387db7/cafe_dolls_v1/walk/';
+const DOLL_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@6365689db82f9037aae861d8ba42ff1438518c8f/cafe_dolls_v1/walk/';
 // 只留一男一女，其他樣子到造型店、裝扮頁挑。要用沒有常客在用的（常客的 look 在 os_cafe_regulars.js 的名冊）：用了常客那套，他來書咖會跟主角撞臉
 const PRESETS = ['traveler-man', 'wealthy-woman'];
 const NPC_H = 209, PLAYER_H = 190;   // 常客那格多高／主角多高（lobby_cafe_regulars.js、lobby_stage.js）：挑了常客的圖，主角跟常客一樣大

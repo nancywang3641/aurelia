@@ -20,7 +20,7 @@
     'use strict';
     const W = window.parent || window;
     // 🚨 素材庫鎖 commit 抓（sound-files 超過 jsDelivr 的上限，用 @main 抓沒人抓過的圖會隨機 403）；抓不到再換 raw（_retry）
-    const DOLL_REF = '488343b4479f44171a5675cd4d62db3640387db7';
+    const DOLL_REF = '6365689db82f9037aae861d8ba42ff1438518c8f';
     const WALK_BASE = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@' + DOLL_REF + '/cafe_dolls_v1/walk/';
     const NPC_H = 209;          // 一格多高（舞台會再乘人物縮放）：格子上面留了放馬尾、帽子的空，人本身大約 174＝跟雷伊、丹差不多高
     const TICK_MS = 30000;      // 多久看一次誰到、誰走
