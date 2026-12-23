@@ -12,6 +12,108 @@
     var _rfState = _rfCore.S,
         _f = _rfCore._f, roundPath = _rfCore.roundPath, hull = _rfCore.hull, shade = _rfCore.shade, frameOf = _rfCore.frameOf, turnFrame = _rfCore.turnFrame, box = _rfCore.box, slab = _rfCore.slab, _polyD = _rfCore._polyD, tone = _rfCore.tone, personOnSpot = _rfCore.personOnSpot, _camDist = _rfCore._camDist, _endCollect = _rfCore._endCollect, isSmall = _rfCore.isSmall, wallFrame = _rfCore.wallFrame, cyl = _rfCore.cyl, ACTIONS = _rfCore.ACTIONS, _sampleOnce = _rfCore._sampleOnce;
    // 有值時 box() 會把方塊記進來（boxes 欄位）
+    // ── 被子：一塊真的布。先決定布上每一點在床的哪裡（床面、圓邊、垂下去的那截、被人頂起來的地方），投影後挑看得到的格子連成外框，
+    //   平鋪、有人躺、掀亂、正在鋪四種狀態是同一塊布，縫線和亮面都跟著布走。
+    //   座標：a＝橫的（0～w 在床面上，負的和超過 w 是兩側垂下去的長度），b＝從床尾往床頭量（負的是床尾垂下去的長度）。
+    function _cuts(lo, hi, step, marks) {   // lo～hi 每 step 一條格線，marks 裡的一定要有，太擠的拿掉
+        var M = marks.filter(function (v) { return v > lo + 0.004 && v < hi - 0.004; }).concat([lo, hi]).sort(function (a, b) { return a - b; }), o = [M[0]];
+        for (var i = 1; i < M.length; i++) { var n = Math.max(1, Math.round((M[i] - M[i - 1]) / step)); for (var k = 1; k <= n; k++) { var v = M[i - 1] + (M[i] - M[i - 1]) * k / n; if (v - o[o.length - 1] > 0.002) o.push(v); } }
+        return o;
+    }
+    function _smoothLoop(p) {   // 封閉的外框磨順（每段中點當端點、原本的點當控制點）
+        var n = p.length, m = function (i) { var a = p[i % n], b = p[(i + 1) % n]; return _f((a[0] + b[0]) / 2) + ' ' + _f((a[1] + b[1]) / 2); }, d = 'M' + m(0);
+        for (var i = 1; i <= n; i++) d += 'Q' + _f(p[i % n][0]) + ' ' + _f(p[i % n][1]) + ' ' + m(i);
+        return d + 'Z';
+    }
+    function _bedCloth(room, F, A, B, at, px) {
+        var N = B.length, nA = A.length - 1, nB = N - 1, W3 = [], S = [], C = [], i, j;
+        var P3 = function (a, b) { var q = at(a, b); return F.at(q[0], q[1], q[2]); }, P2 = function (a, b) { var q = P3(a, b); return room.project(q[0], q[1], q[2]); };
+        for (i = 0; i <= nA; i++) { W3.push(B.map(function (b) { return P3(A[i], b); })); S.push(W3[i].map(function (q) { return room.project(q[0], q[1], q[2]); })); }
+        // 畫面上順時針還是逆時針才是正面：拿水平的床面當標準（a 往 +u、b 往 -v）
+        var o = F.at(0, 0, 0.4), x = F.at(0.1, 0, 0.4), y = F.at(0, -0.1, 0.4), so = room.project(o[0], o[1], o[2]), sx = room.project(x[0], x[1], x[2]), sy = room.project(y[0], y[1], y[2]);
+        var sg = Math.sign((sx[0] - so[0]) * (sy[1] - so[1]) - (sx[1] - so[1]) * (sy[0] - so[0])), up = Math.sign((x[2] - o[2]) * (y[0] - o[0]) - (x[0] - o[0]) * (y[2] - o[2])) || 1;
+        for (i = 0; i < nA; i++) for (j = 0; j < nB; j++) {
+            var p = S[i][j], q = S[i + 1][j + 1], r = S[i + 1][j], s = S[i][j + 1];
+            if (((q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0])) * sg < 0.04) continue;
+            var a = W3[i][j], c = W3[i + 1][j + 1], b = W3[i + 1][j], e = W3[i][j + 1], m = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], k = [e[0] - b[0], e[1] - b[1], e[2] - b[2]];
+            var n = [m[1] * k[2] - m[2] * k[1], m[2] * k[0] - m[0] * k[2], m[0] * k[1] - m[1] * k[0]], l = Math.hypot(n[0], n[1], n[2]) * up || 1;
+            C.push({ i: i, j: j, a: (A[i] + A[i + 1]) / 2, b: (B[j] + B[j + 1]) / 2, n: [n[0] / l, n[1] / l, n[2] / l] });
+        }
+        function loops(pred) {   // 符合條件的格子連成一塊一塊的外框：相鄰兩格共用的邊方向相反，剛好抵消
+            var E = new Map(), out = [], add = function (p, q) { var L = E.get(q); if (L && L.has(p)) { L.delete(p); return; } if (!E.has(p)) E.set(p, new Set()); E.get(p).add(q); };
+            C.forEach(function (c) { if (pred && !pred(c.a, c.b, c.n)) return; var p = c.i * N + c.j; add(p, p + N); add(p + N, p + N + 1); add(p + N + 1, p + 1); add(p + 1, p); });
+            E.forEach(function (L, s) { while (L.size) { var path = [], v = s; for (;;) { var M = E.get(v); if (!M || !M.size) break; var w = M.values().next().value; M.delete(w); path.push(S[Math.floor(v / N)][v % N]); v = w; if (v === s) break; } if (path.length > 2) out.push(path); } });
+            return out;
+        }
+        // 布上這一點是不是朝著鏡頭（線畫到背面那截要斷開）
+        function seen(a, b) { var h = 0.006, o = P2(a, b), x = P2(a + h, b), y = P2(a, b + h); return ((x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])) * sg > 0.0004; }
+        var rim = []; for (i = 0; i < nA; i++) rim.push(S[i][0]); for (j = 0; j < nB; j++) rim.push(S[nA][j]); for (i = nA; i > 0; i--) rim.push(S[i][nB]); for (j = nB; j > 0; j--) rim.push(S[0][j]);
+        return {
+            at: P2, seen: seen,
+            // 底色＋外框線：先描線再整塊填滿，線只留在最外圈
+            base: function (c, e, w) { return '<path d="' + [rim].concat(loops()).map(_smoothLoop).join('') + '" fill="' + c + '" stroke="' + e + '" stroke-width="' + _f(w * 2) + '" stroke-linejoin="round" paint-order="stroke"/>'; },
+            // 太小的一塊不畫（只有一兩格，磨順之後像一顆髒點）
+            fill: function (pred, c, op) { var d = loops(pred).filter(function (p) { return Math.abs(p.reduce(function (s, q, i) { var n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) > px * px * 0.02; }).map(_smoothLoop).join(''); return d ? '<path d="' + d + '" fill="' + c + '"' + (op < 1 ? ' opacity="' + op + '"' : '') + '/>' : ''; },
+            // 一條沿著布走的線 → 看得到的那幾截（點給 null＝這裡斷開）
+            run: function (pts) { var d = '', on = false; pts.forEach(function (q) { if (!q || !seen(q[0], q[1])) { on = false; return; } var p = P2(q[0], q[1]); d += (on ? 'L' : 'M') + _f(p[0]) + ' ' + _f(p[1]); on = true; }); return d; }
+        };
+    }
+    function _seq(n, f) { var o = []; for (var i = 0; i < n; i++) o.push(f(i)); return o; }
+    // s＝{ W, L 床多大、MT 床墊頂、chin 有人躺時被頭在哪、b0 平鋪時被頭在哪、occ 躺著的人各自的中線、HW 一個鼓包的半寬、lie、mess 掀得多亂 0～1、lift 鋪床時被頭提多高、colors、px 一公尺幾點、sw 線寬 }
+    function _bedQuilt(room, F, s) {
+        var TK = 0.055, R = 0.075, DROP = 0.14, FOOT = 0.14, OUT = 0.03, CELL = 0.245;   // 厚、邊有多圓、兩側垂多長、床尾垂多長、下襬往外澎、一格多大
+        var W = s.W, w = W - 0.03, v1 = s.L - 0.04, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+        var edge = function (u) {   // 被頭：平鋪是一直線，掀亂是斜斜的波浪（鋪床的手照這幾個點放）
+            if (s.lie) return s.chin; if (!s.mess) return s.b0;
+            var P = [[0, -0.18], [0.42, 0.17], [0.75, -0.08], [1, -0.12]], x = clamp(u / W, 0, 1), i = 1; while (i < 3 && x > P[i][0]) i++;
+            var t = (1 - Math.cos((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]) * Math.PI)) / 2; return s.b0 + (P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t) * s.mess;
+        };
+        var top = function (u, v) {   // 布面多高：沒人躺＝平的，有人躺＝照身體鼓起來；被頭那一段壓薄，才不會蓋到眼睛
+            if (!s.lie) return s.MT + TK;
+            var t = clamp((v - s.chin) / (v1 - s.chin), 0, 1), l = 0.18 * (1 - t) + 0.88 * Math.sin(Math.pow(t, 0.78) * Math.PI), h = 0;
+            s.occ.forEach(function (c) { h = Math.max(h, Math.pow(Math.max(0, Math.cos(clamp((u - c) / s.HW, -1, 1) * Math.PI / 2)), 1.15)); });
+            return s.MT + TK * (0.25 + 0.75 * clamp((v - s.chin) / 0.35, 0, 1)) + 0.21 * l * h;
+        };
+        // 縫線：橫的從床的正中間往兩邊排、直的從床尾往床頭排，邊邊那格剛好包過圓邊
+        var sa = _seq(2 * Math.ceil(w / 2 / CELL) + 1, function (i) { return w / 2 + (i - Math.ceil(w / 2 / CELL)) * CELL; }), sb = _seq(8, function (i) { return 0.17 + i * CELL; });
+        var puff = function (x, x0) { return Math.sqrt(Math.abs(Math.sin((x - x0) / CELL * Math.PI))); };   // 離縫線越遠越澎
+        var at = function (a, b) {
+            var u = 0.015 + clamp(a, 0, w), e = edge(u), v = Math.max(Math.min(e, v1 - 0.1), v1 - Math.max(0, b)), oa = a < 0 ? -a : a > w ? a - w : 0, ob = b < 0 ? -b : 0, dn = Math.max(oa, ob);
+            var x = clamp((R - Math.min(u - 0.015, 0.015 + w - u)) / R, 0, 1), z = clamp((R - (v1 - v)) / R, 0, 1), m = Math.min(1, Math.hypot(x, z)), pf = oa && ob ? 0.9 : oa ? puff(b, 0.17) : puff(a, w / 2);
+            var g = function (d) { return OUT * (0.45 + 0.75 * pf) * Math.sin(Math.min(1, d / 0.08) * Math.PI / 2); };
+            return [u + (oa ? (a < 0 ? -1 : 1) * g(oa) : 0), v + (ob ? g(ob) : 0), top(u, v) - R * (1 - Math.sqrt(1 - m * m)) - dn * (0.84 + 0.2 * pf) + s.lift * clamp(1 - (v - e) / 0.12, 0, 1)];
+        };
+        var len = v1 - (s.lie ? s.chin : Math.min.apply(null, _seq(9, function (i) { return edge(0.015 + w * i / 8); }))), mid = function (l) { return l.map(function (v) { return v + CELL / 2; }); };
+        var C = _bedCloth(room, F, _cuts(-DROP, w + DROP, 0.06, [0, R * 0.35, R, w - R, w - R * 0.35, w].concat(sa)), _cuts(-FOOT, len, 0.06, [0, R * 0.35, R].concat(sb)), at, s.px);
+        var c = s.colors.blanket, ink = shade(c, -0.44), dark = '#2b1a14', hang = function (a, b) { return a < 0 || a > w || b < 0; }, line = function (d, col, k, op) { return d ? '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + _f(s.sw * k) + '" stroke-linecap="round" stroke-linejoin="round" opacity="' + op + '"/>' : ''; };
+        // 整塊先上「垂下去那面」的深色，床面朝上的部分再蓋一塊本色
+        var g = C.base(shade(c, -0.17), ink, s.sw * 1.35) + C.fill(function (a, b, n) { return !hang(a, b) && n[1] >= 0.72; }, c, 1);
+        // 每一格澎起來的亮面：往左上縮進去的一塊圓角方形
+        var topOf = function (a) { return v1 - edge(0.015 + clamp(a, 0, w)); }, lights = '', glint = '';
+        sa.forEach(function (a0) { sb.concat([sb[0] - CELL]).forEach(function (b0) {
+            var x0 = Math.max(a0, 0.012), x1 = Math.min(a0 + CELL, w - 0.012), y0 = Math.max(b0, 0.012), y1 = Math.min(b0 + CELL, topOf(a0 + CELL / 2) - 0.03); if (x1 - x0 < 0.07 || y1 - y0 < 0.06) return;
+            var cx = (x0 + x1) / 2 - 0.006, cy = (y0 + y1) / 2 + 0.012, rx = (x1 - x0) * 0.39, ry = (y1 - y0) * 0.37; if (!C.seen(cx, cy)) return;
+            var blob = function (t, z) { var k = z * Math.pow(Math.pow(Math.abs(Math.cos(t)), 3) + Math.pow(Math.abs(Math.sin(t)), 3), -1 / 3); return [cx + Math.cos(t) * k * rx, cy + Math.sin(t) * k * ry]; };
+            if (x1 - x0 > 0.15 && y1 - y0 > 0.13) glint += C.run(_seq(6, function (i) { return blob((0.92 - 0.34 * i / 5) * Math.PI, 0.94); }));
+            lights += _smoothLoop(_seq(10, function (i) { var q = blob(i / 5 * Math.PI, 1); return C.at(q[0], q[1]); }));
+        }); });
+        g += '<path d="' + lights + '" fill="' + shade(c, 0.2) + '" opacity="0.42"/>';
+        g += line(glint, shade(c, 0.5), 1.3, 0.6);
+        // 身體旁邊往下斜的地方淺淺一層暗面
+        g += C.fill(function (a, b, n) { return !hang(a, b) && n[1] >= 0.72 && n[1] < (s.lie ? 0.86 : 0.93); }, dark, 0.07);
+        var SA = _cuts(-DROP, w + DROP, 0.07, [0, R * 0.2, R * 0.5, R, w - R, w - R * 0.5, w - R * 0.2, w]), seams = sa.map(function (a) { return a > 0.02 && a < w - 0.02 ? C.run(_seq(18, function (i) { return [a, -FOOT + (topOf(a) + FOOT) * i / 17]; })) : ''; }).join('')
+            + sb.map(function (b) { return C.run(SA.map(function (a) { return b < topOf(a) - 0.02 ? [a, b] : null; })); }).join('');
+        g += line(seams, shade(c, -0.3), 0.95, 0.75);
+        // 被頭反折的那一截，底下壓一道影子
+        var h = s.lie ? 0.115 : 0.16, dr = 0.085, fold = s.colors.fold, FA = _cuts(-dr, w + dr, 0.05, [0, R * 0.35, R, w - R, w - R * 0.35, w]);
+        g += line(C.run(FA.map(function (a) { return [a, topOf(a) - h - 0.012]; })), dark, s.px * 0.03 / s.sw, 0.16);
+        var K = _bedCloth(room, F, FA, [0, 0.012, h * 0.5, h - 0.012, h], function (a, t) { var q = at(a, topOf(a) - h + t), rim = t < 0.006 || t > h - 0.006; return [q[0] + (a < 0 ? -0.008 : a > w ? 0.008 : 0), q[1], q[2] + (rim ? 0.008 : 0.028)]; }, s.px);
+        g += K.base(fold, shade(fold, -0.4), s.sw * 1.2) + K.fill(function (a, t, n) { return a < 0 || a > w || n[1] < 0.72; }, dark, 0.13);
+        g += line(K.run(FA.map(function (a) { return [a, 0.03]; })), shade(fold, -0.24), 0.9, 0.8);
+        return s.mess || s.lift ? '<g class="rf-rumpled">' + g + '</g>' : g;
+    }
+    var _quiltKeep = new WeakMap();   // 睡著的人每換一格就重算一次床，被子其實沒變：同一間房、同樣條件只畫一次（正在鋪的每格都不同，不記）
+
     // 🛏 單人床
     function singleBed(room, opt) {
         opt = opt || {};
@@ -31,7 +133,7 @@
         if (L > room_len) L = Math.max(1.25, room_len);
         var F = frameOf(room, place, W, L, gap, opt.along);
         var C = Object.assign({ wood: '#c98e58', mattress: '#fbf6ec', blanket: '#9cc3e6', pillow: '#fffaf1', fold: '#fffdf7' }, opt.colors || {});
-        var wood = tone(C.wood), mat = tone(C.mattress, -0.28), bl = tone(C.blanket), pil = tone(C.pillow, -0.24), fold = tone(C.fold, -0.24);
+        var wood = tone(C.wood), mat = tone(C.mattress, -0.28), pil = tone(C.pillow, -0.24);
         // 床頭板不可以比牆高（矮牆房只剩一條邊，床頭板衝出去會像插在牆上）
         var HB = Math.min(0.56, D.wallH - 0.04);
         var BASE = 0.22, MT = 0.36, TH = 0.05;   // 床架頂、床墊頂、床頭板厚
@@ -105,117 +207,15 @@
             g += personOnSpot(room, spot, lie2);
         });
         var mid = g; g = '';
-        // 被子：蓋住床尾那六成五、兩邊和床尾垂下來蓋住床墊側面（有人躺＝拉到下巴，並鼓起呈現圓潤包覆感）
-        var b0 = lie && lie.inner ? TH + 0.30 : TH + 0.02 + (L - TH) * 0.36;
-        if (lie && lie.inner) {
-            (function () {
-                var S2 = function (q) { return room.project(q[0], q[1], q[2]); }, cam = room.cam, sw = Math.max(1.2, pxm * 0.012);
-                // 蓋在白床墊上的蓬鬆棉被（露出底下白床墊邊角，並用平滑漸層呈現圓潤鼓包）
-                var u0 = 0.035, u1 = W - 0.035, v0 = b0, v1 = L - 0.055, yBot = MT - 0.045;
-                // 雙人床：每個躺的人一個鼓包（半寬 HW），沒人的那半平平鋪著（至少高 0.035）；單人床照舊一個鼓包佔滿床寬
-                var HW = dbl ? (UC[1] - UC[0]) * 0.55 : (u1 - u0) / 2;
-                function hAt(u, v) {
-                    var sv = Math.max(0, Math.min(1, (v - v0) / (v1 - v0)));
-                    var body = Math.sin(Math.pow(sv, 0.78) * Math.PI);
-                    var lp = 0.18 * (1 - sv) + 0.88 * body;
-                    if (!dbl) {
-                        var su = (u - W / 2) / ((u1 - u0) / 2);
-                        var cu = Math.pow(Math.max(0, Math.cos(Math.max(-1, Math.min(1, su)) * Math.PI * 0.5)), 1.15);
-                        return MT + 0.02 + 0.25 * cu * lp;
-                    }
-                    var best = 0;
-                    occ.forEach(function (uc) { var s2 = Math.max(-1, Math.min(1, (u - uc) / HW)); best = Math.max(best, Math.pow(Math.max(0, Math.cos(s2 * Math.PI * 0.5)), 1.15) * lp); });
-                    return MT + 0.02 + Math.max(0.035, 0.25 * best);
-                }
-                function buildHull(uA, uB, vA, vB, nu, nv, yFn, ySkirtFn, pinchAmt) {
-                    var all = [];
-                    for (var j = 0; j <= nv; j++) {
-                        var sv0 = j / nv, vv = vA + (vB - vA) * sv0;
-                        var pinch = pinchAmt ? Math.pow(Math.abs(sv0 - 0.5) * 2, 3) * pinchAmt : 0;
-                        for (var i = 0; i <= nu; i++) {
-                            var su0 = i / nu, uu = (uA + pinch) + (uB - uA - 2 * pinch) * su0;
-                            var yy = yFn(uu, vv);
-                            all.push(S2(F.at(uu, vv, yy)));
-                            if (i === 0 || i === nu || j === 0 || j === nv) all.push(S2(F.at(uu, vv, ySkirtFn(yy))));
-                        }
-                    }
-                    return hull(all);
-                }
-                // 淡淡的棉被壓在白床墊上的底影
-                var bSh = [F.at(u0 - 0.02, v0, MT + 0.002), F.at(u1 + 0.02, v0, MT + 0.002), F.at(u1 + 0.02, v1 + 0.02, MT + 0.002), F.at(u0 - 0.02, v1 + 0.02, MT + 0.002)].map(S2);
-                g += '<path d="' + roundPath(bSh, pxm * 0.05) + '" fill="#3c5470" opacity="0.16"/>';
-
-                // 1) 蓬鬆藍棉被（平滑漸層＋柔和亮頂＋下緣垂墜暗影＋兩條布料摺痕）
-                var bHull = buildHull(u0, u1, v0, v1, 20, 22, hAt, function () { return yBot; }, 0.04);
-                var bTop = S2(F.at(W / 2, v0 + (v1 - v0) * 0.42, hAt(W / 2, v0 + (v1 - v0) * 0.42)));
-                var bMid = S2(F.at(W / 2, v0 + (v1 - v0) * 0.5, MT)), bLo = S2(F.at(W / 2, v1, yBot));
-                var bClip = id + 'bc', bGrad = id + 'bg', fGrad = id + 'fg';
-                g += '<defs>' +
-                    '<clipPath id="' + bClip + '"><path d="' + _polyD(bHull) + '"/></clipPath>' +
-                    '<linearGradient id="' + bGrad + '" gradientUnits="userSpaceOnUse" x1="' + _f(bTop[0]) + '" y1="' + _f(bTop[1] - pxm * 0.14) + '" x2="' + _f(bTop[0]) + '" y2="' + _f(Math.max(bMid[1], bLo[1]) + pxm * 0.28) + '">' +
-                    '<stop offset="0%" stop-color="' + shade(C.blanket, 0.15) + '"/>' +
-                    '<stop offset="48%" stop-color="' + C.blanket + '"/>' +
-                    '<stop offset="82%" stop-color="' + shade(C.blanket, -0.10) + '"/>' +
-                    '<stop offset="100%" stop-color="' + shade(C.blanket, -0.20) + '"/>' +
-                    '</linearGradient>' +
-                    '<linearGradient id="' + fGrad + '" x1="0" y1="0" x2="0" y2="1">' +
-                    '<stop offset="0%" stop-color="' + C.fold + '"/>' +
-                    '<stop offset="100%" stop-color="' + shade(C.fold, -0.12) + '"/>' +
-                    '</linearGradient></defs>';
-                g += '<path d="' + _polyD(bHull) + '" fill="url(#' + bGrad + ')" stroke="' + bl.edge + '" stroke-width="' + _f(sw * 1.45) + '" stroke-linejoin="round"/>';
-                // 柔和鼓包亮區＋兩側布料摺痕（裁在被子輪廓內）
-                var innerB = '';
-                (dbl ? occ : [W / 2]).forEach(function (cx) {   // 每個鼓包一塊亮區、兩條摺痕
-                    var hiPts = [], rad = dbl ? HW * 0.52 : W * 0.24, half = dbl ? HW : (u1 - u0) / 2;
-                    for (var hi = 0; hi < 24; hi++) {
-                        var a = hi / 24 * Math.PI * 2, uh = cx + Math.cos(a) * rad, vh = v0 + (v1 - v0) * (0.42 + Math.sin(a) * 0.28);
-                        hiPts.push(S2(F.at(uh, vh, hAt(uh, vh) + 0.005)));
-                    }
-                    innerB += '<path d="' + _polyD(hiPts) + '" fill="' + shade(C.blanket, 0.20) + '" opacity="0.34"/>';
-                    [-0.46, 0.46].forEach(function (suSide) {
-                        var pts = [];
-                        for (var k2 = 0; k2 <= 10; k2++) {
-                            var sv2 = 0.16 + 0.62 * k2 / 10, uu2 = cx + suSide * half * (0.86 + 0.16 * Math.sin(sv2 * Math.PI));
-                            var vv2 = v0 + (v1 - v0) * sv2;
-                            pts.push(S2(F.at(uu2, vv2, hAt(uu2, vv2) + 0.005)));
-                        }
-                        innerB += '<path d="M' + pts.map(function (p) { return _f(p[0]) + ' ' + _f(p[1]); }).join(' L') + '" fill="none" stroke="' + shade(C.blanket, -0.28) + '" stroke-width="' + _f(Math.max(1.3, pxm * 0.012)) + '" stroke-linecap="round" opacity="0.36"/>';
-                    });
-                });
-                g += '<g clip-path="url(#' + bClip + ')">' + innerB + '</g>';
-
-                // 2) 跟著鼓起的白色反折領口
-                var fHull = buildHull(u0 - 0.008, u1 + 0.008, b0 - 0.005, b0 + 0.095, 18, 5,
-                    function (u, v) { return hAt(u, Math.max(v0, v)) + 0.022; },
-                    function (yTop) { return Math.max(MT + 0.005, yTop - 0.036); }, 0);
-                g += '<path d="' + _polyD(fHull) + '" fill="url(#' + fGrad + ')" stroke="' + fold.edge + '" stroke-width="' + _f(sw * 1.3) + '" stroke-linejoin="round"/>';
-            })();
-        } else if (opt.rumpled || opt.folding != null) {
-            // 被頭斜翻，提起時收回床面，落下後接回原本的白邊。
-            var t = opt.folding || 0, a = Math.min(1, Math.max(0, (t - .24) / .46)), r = 1 - a;
-            var up = Math.sin(Math.PI * a) * .125, edge = b0 + .06 * r;
-            g += '<g class="rf-rumpled">';
-            g += box(room, F, .005, W - .005, edge + .03, L - .008, BASE + .03, MT + .035, bl, { round: .05 });
-            var cloth = function (pts, color, soft) {
-                var ps = pts.map(function (v) { return room.project.apply(room, F.at(v[0], v[1], MT + v[2])); });
-                return '<path d="' + roundPath(ps, pxm * .1) + '" fill="' + color + '" stroke="' + (soft?'none':bl.edge) + '" stroke-width="' + _f(pxm * .009) + '" stroke-linejoin="round"/>';
-            };
-            var hem = [[.01,b0-.18*r,.05+up],[W*.42,b0+.17*r,.05+up],[W*.75,b0-.08*r,.05+up],[W-.01,b0-.12*r,.05+up]];
-            g += cloth(hem.concat([[W-.01,edge+.37,.038],[.01,edge+.37,.038]]), C.blanket,true);
-            g += cloth(hem.concat(hem.slice().reverse().map(function (q) { return [q[0],q[1]+.11,q[2]+.005]; })), C.fold);
-            if (r > .01) {
-                g += '<g opacity="' + _f(r) + '">';
-                g += cloth([[.01,edge+.012,.04],[W*.44,edge+.28,.04],[W*.26,edge+.25,.04]],shade(C.blanket,-.13),true);
-                g += cloth([[W*.58,L-.23,.04],[W*.74,edge+.15,.04],[W*.8,edge+.14,.04]],shade(C.blanket,-.12),true);
-                g += cloth([[W*.66,L-.29,.04],[W*.81,edge+.15,.04],[W*.86,edge+.19,.04]],shade(C.blanket,.19),true);
-                g += '</g>';
-            }
-            g += '</g>';
-        } else {
-            g += box(room, F, 0.005, W - 0.005, b0, L - 0.008, BASE + 0.03, MT + 0.035, bl, { round: 0.05 });
-            // 被子翻過來那一折（白邊）
-            g += box(room, F, 0.0, W - 0.0, b0 - 0.005, b0 + 0.11, MT + 0.02, MT + 0.05, fold, { round: 0.04 });
-        }
+        // 被子：蓋住床尾那六成五、兩邊和床尾垂下來蓋住床墊側面（有人躺＝拉到下巴，照身體鼓起來）
+        (function () {
+            var lying = !!(lie && lie.inner), busy = !lying && opt.folding != null, a = Math.min(1, Math.max(0, ((opt.folding || 0) - .24) / .46)), mess = !lying && (opt.rumpled || busy) ? 1 - a : 0;
+            var key = !busy && [place, gap, opt.along, W, L, occ, lying, mess, C.blanket, C.fold].join('|'), M = _quiltKeep.get(room); if (!M) _quiltKeep.set(room, M = new Map());
+            var q = key && M.get(key);
+            if (!q) q = _bedQuilt(room, F, { W: W, L: L, MT: MT, chin: TH + 0.295, b0: TH + 0.02 + (L - TH) * 0.36, occ: occ, HW: dbl ? (UC[1] - UC[0]) * 0.55 : (W - 0.07) / 2, lie: lying, mess: mess, lift: busy ? 0.015 * mess + Math.sin(Math.PI * a) * .125 : 0.015 * mess, colors: C, px: pxm, sw: Math.max(1.2, pxm * 0.012) });
+            if (key) { if (M.size > 12) M.clear(); M.set(key, q); }
+            g += q;
+        })();
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(function (p) { return room.project(p[0], p[1], p[2]); });
         var spots = { lie: spotAt(UC[0]) };
         spots.fold = { x: sidePt[0], z: sidePt[2], slot: dbl && !foldLow ? 1 : 0 };
