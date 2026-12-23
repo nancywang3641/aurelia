@@ -789,8 +789,9 @@ window.BLOCK_SAMPLES = [
     colors: { body: '#efe4d2', seat: '#f7efe3', base: '#b89a7a', p1: '#e9a6b3', p2: '#9ec5b8' },
     parts: [
       { shape: 'extrude', x: 0.95, w: 1.9, bend: 70, sharp: true, color: 'base', profile: [[0.06, 0], [0.66, 0], [0.66, 0.06], [0.06, 0.06]] },
-      { shape: 'extrude', x: 0.95, w: 1.9, bend: 70, color: 'body', profile: [[0.02, 0.06], [0.7, 0.06], [0.7, 0.2], [0.22, 0.2], [0.16, 0.5], [0.02, 0.52]] },
-      { shape: 'extrude', x: 0.95, w: 1.76, bend: 70, color: 'seat', profile: [[0.23, 0.19], [0.69, 0.19], [0.7, 0.27], [0.24, 0.28]] },
+      { shape: 'extrude', x: 0.95, w: 1.9, bend: 70, color: 'body', profile: [[0.02, 0.06], [0.7, 0.06], [0.7, 0.2], [0.02, 0.2]] },
+      { shape: 'extrude', x: 0.95, w: 1.9, bend: 70, color: 'body', profile: [[0.02, 0.2], [0.22, 0.2], [0.16, 0.5], [0.02, 0.52]] },
+      { shape: 'extrude', x: 0.95, w: 1.76, bend: 70, color: 'seat', profile: [[0.23, 0.2], [0.69, 0.2], [0.7, 0.27], [0.24, 0.28]] },
       { shape: 'ball', x: 0.515, z: 0.38, y: 0.26, w: 0.24, d: 0.1, h: 0.22, color: 'p1', tiltU: -15, rotY: -20 },
       { shape: 'ball', x: 1.385, z: 0.38, y: 0.26, w: 0.24, d: 0.1, h: 0.22, color: 'p2', tiltU: -15, rotY: 20 } ] }
 ,
