@@ -69,9 +69,8 @@
             g += '<g clip-path="url(#' + id + 'h)">' + ins + '</g>';
         }
         var handle = function (Fh, uu, y0, y1) { return box(room, Fh, uu - 0.012, uu + 0.012, T, T + 0.022, y0, y1, hd, { round: 0.008 }); };
-        // 上面冷凍那扇（不開）
+        // 上面冷凍那扇（不開）的座標
         var Ff = turnFrame(F, hingeU, VB, 0), fu0 = dir > 0 ? 0 : -W, fu1 = fu0 + W, freeU = dir * (W - 0.06);
-        g += _rfCore.frontPart(room, F, VB, box(room, Ff, fu0, fu1, 0, T, SPLIT + 0.006, H - 0.008, body, { round: 0.035 }), handle(Ff, freeU, SPLIT + 0.04, SPLIT + 0.14));
         // 下面冷藏那扇：以門軸轉 open×100°，往外（房間那邊）轉
         var ang = open * 100 * Math.PI / 180, sg = 1;
         var t1 = turnFrame(F, hingeU, VB, ang), fe = [t1.U[0] * dir, t1.U[1] * dir];
@@ -80,6 +79,8 @@
         var dc = Fd.at((fu0 + fu1) / 2, T, (BASE + SPLIT) / 2), outVis = Fd.V[0] * (cam[0] - dc[0]) + Fd.V[1] * (cam[2] - dc[2]) > 0;
         var dH = handle(Fd, freeU, SPLIT - 0.24, SPLIT - 0.06), dB = box(room, Fd, fu0, fu1, 0, T, BASE + 0.006, SPLIT - 0.006, body, { round: 0.035 });
         g += outVis ? dB + dH : dH + dB;
+        // 上面冷凍那扇在上、鏡頭從上面看下來：最後畫，蓋住下門的上緣（下門開著也一樣）
+        g += _rfCore.frontPart(room, F, VB, box(room, Ff, fu0, fu1, 0, T, SPLIT + 0.006, H - 0.008, body, { round: 0.035 }), handle(Ff, freeU, SPLIT + 0.04, SPLIT + 0.14));
         g = g0 + _rfCore.frontPart(room, F, VB, bodyP, g);
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S);
         // 開冰箱站哪：側牆＝站在門把那頭外面（靠鏡頭那邊）、離冰箱正面 0.18，才不會擋住門和裡面（站正前面會整個擋掉）；

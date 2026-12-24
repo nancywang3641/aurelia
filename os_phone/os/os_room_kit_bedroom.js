@@ -330,6 +330,18 @@
     //   擺在書桌放腿那一側的正前面、拉出來 2 公分（塞進桌下前後會畫錯）；椅背在離桌子遠的那邊。
     //   大小照小人：椅面 0.32×0.30、高 0.22（桌面 0.40，坐下來桌面在胸口下面）、椅背頂 0.48；小房間 0.28×0.26。
     //   椅墊顏色預設跟床的被子同一個藍，一組看起來是成套的。
+    // 書桌跟椅子誰在前：鏡頭在椅子那側→椅子在前；鏡頭在書桌那側（房間在鏡頭右邊、書桌靠左牆）→桌面比椅面高，椅子要排在桌子後面，不然椅墊會浮在桌面上
+    function seatDepth(room, deskObj, d) { return _rfCore.facesCam(room, deskObj._frame, deskObj.size.l) ? Math.min(d, deskObj.depth - 0.001) : Math.max(d, deskObj.depth + 0.001); }
+    // 坐著的人整個排在桌子後面畫不行（頭和手要在桌面上），所以人畫完再補靠他那一條桌緣，蓋住腿、肚子和椅子。class 借餐桌那個，personSeated 看到就會把頭和手畫回桌緣上面
+    function deskEdge(room, deskObj) {
+        var F = deskObj._frame, W = deskObj.size.w, L = deskObj.size.l, H = deskObj.size.h, P = [], id = 'rfde' + (++_rfState.UIDN);
+        if (deskObj.place !== 'leftWall' && deskObj.place !== 'rightWall' || _rfCore.facesCam(room, F, L)) return '';
+        [0, W].forEach(function (u) { [L - 0.07, L].forEach(function (v) { [H - 0.035, H].forEach(function (y) { var q = F.at(u, v, y); P.push(room.project(q[0], q[1], q[2])); }); }); });
+        P.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+        var half = function (A) { var o = []; A.forEach(function (q) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (q[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (q[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(q); }); return o.slice(0, -1); };
+        var hull = half(P).concat(half(P.slice().reverse()));
+        return '<g class="rf-dtable-front"><clipPath id="' + id + '"><path d="M' + hull.map(function (q) { return _f(q[0]) + ' ' + _f(q[1]); }).join('L') + 'Z"/></clipPath><g clip-path="url(#' + id + ')">' + String(deskObj.svg).replace(/ data-(id|furniture)="[^"]*"/g, '') + '</g></g>';
+    }
     function deskChair(room, deskObj, opt) {
         opt = opt || {};
         if (!deskObj || !deskObj._frame) throw new Error('椅子要給一張書桌（ROOM_FURNITURE.desk 回傳的那個）');
@@ -366,8 +378,8 @@
         var seatP = F.at(deskObj._kneeU, (v0 + v1) / 2 + (isSide ? 0.05 : -0.02), SEAT + 0.03);   // 側坐往椅背靠：坐太前面，頭和上半身會整個壓在桌面上
         var stP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.16), (v0 + v1) / 2, 0);
         var fmP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.26), v1 + 0.08, 0);
-        var me = { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: Math.min(_camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0)), deskObj.depth - 0.001),   // 椅子一律排在自己那張書桌前面（書桌靠側牆時桌子中心反而離鏡頭近，整張桌子連後桌腳蓋到椅墊上） boxes: _endCollect(),
-            layers: { front: isSide ? '' : (b1 + b2 + b3) },
+        var me = { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: seatDepth(room, deskObj, _camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0))),   // 椅子一律排在自己那張書桌前面（書桌靠側牆時桌子中心反而離鏡頭近，整張桌子連後桌腳蓋到椅墊上） boxes: _endCollect(),
+            layers: { front: isSide ? deskEdge(room, deskObj) : (b1 + b2 + b3) },
             spots: { sit: { chair: function () { return me.svg; }, seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
         return me;
     }
@@ -466,10 +478,10 @@
         });
         var fp = [Fc.at(-0.22 * k, -0.22 * k, 0), Fc.at(0.22 * k, -0.22 * k, 0), Fc.at(0.22 * k, 0.24 * k, 0), Fc.at(-0.22 * k, 0.24 * k, 0)].map(S);
         var isSide = deskObj.place === 'leftWall' || deskObj.place === 'rightWall';
-        var frontSvg = isSide ? armParts.slice().sort(function (a, b) { return a.hd - b.hd; }).slice(0, 2).map(function (p) { return p.svg; }).join('') : backParts.map(function (p) { return p.svg; }).join('');
+        var frontSvg = isSide ? armParts.slice().sort(function (a, b) { return a.hd - b.hd; }).slice(0, 2).map(function (p) { return p.svg; }).join('') + deskEdge(room, deskObj) : backParts.map(function (p) { return p.svg; }).join('');
         var sideSign = deskObj.place === 'backRight' ? -1 : 1;
         var seatP = Fc.at(0, -0.02 * k, 0.25 * k), stP = Fc.at(sideSign * 0.34 * k, 0.05 * k, 0), fmP = Fc.at(sideSign * 0.44 * k, 0.18 * k, 0);
-        var me = { name: '電競椅', place: deskObj.place, size: { w: _f(SW), l: _f(SD), h: _f(0.72 * k) }, svg: '<g class="rf-gaming" data-furniture="gamingChair">' + g + '</g>', footprint: fp, depth: _camDist(room, Fc.at(0, 0, 0)), boxes: _endCollect(),
+        var me = { name: '電競椅', place: deskObj.place, size: { w: _f(SW), l: _f(SD), h: _f(0.72 * k) }, svg: '<g class="rf-gaming" data-furniture="gamingChair">' + g + '</g>', footprint: fp, depth: seatDepth(room, deskObj, _camDist(room, Fc.at(0, 0, 0))), boxes: _endCollect(),
             layers: { front: frontSvg },
             spots: { sit: { chair: function () { return me.svg; }, seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
         return me;
