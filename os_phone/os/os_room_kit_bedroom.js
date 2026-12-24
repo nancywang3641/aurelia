@@ -365,9 +365,10 @@
         var seatP = F.at(deskObj._kneeU, (v0 + v1) / 2 - 0.02, SEAT + 0.03);
         var stP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.16), (v0 + v1) / 2, 0);
         var fmP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.26), v1 + 0.08, 0);
-        return { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: Math.min(_camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0)), deskObj.depth - 0.001),   // 椅子一律排在自己那張書桌前面（書桌靠側牆時桌子中心反而離鏡頭近，整張桌子連後桌腳蓋到椅墊上） boxes: _endCollect(),
+        var me = { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: Math.min(_camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0)), deskObj.depth - 0.001),   // 椅子一律排在自己那張書桌前面（書桌靠側牆時桌子中心反而離鏡頭近，整張桌子連後桌腳蓋到椅墊上） boxes: _endCollect(),
             layers: { front: isSide ? '' : (b1 + b2 + b3) },
-            spots: { sit: { seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
+            spots: { sit: { chair: function () { return me.svg; }, seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
+        return me;
     }
 
     // 🎮 電競椅：跟書桌椅子一樣跟著一張書桌、擺在放腿那側正前面。
@@ -467,9 +468,10 @@
         var frontSvg = isSide ? armParts.slice().sort(function (a, b) { return a.hd - b.hd; }).slice(0, 2).map(function (p) { return p.svg; }).join('') : backParts.map(function (p) { return p.svg; }).join('');
         var sideSign = deskObj.place === 'backRight' ? -1 : 1;
         var seatP = Fc.at(0, -0.02 * k, 0.25 * k), stP = Fc.at(sideSign * 0.34 * k, 0.05 * k, 0), fmP = Fc.at(sideSign * 0.44 * k, 0.18 * k, 0);
-        return { name: '電競椅', place: deskObj.place, size: { w: _f(SW), l: _f(SD), h: _f(0.72 * k) }, svg: '<g class="rf-gaming" data-furniture="gamingChair">' + g + '</g>', footprint: fp, depth: _camDist(room, Fc.at(0, 0, 0)), boxes: _endCollect(),
+        var me = { name: '電競椅', place: deskObj.place, size: { w: _f(SW), l: _f(SD), h: _f(0.72 * k) }, svg: '<g class="rf-gaming" data-furniture="gamingChair">' + g + '</g>', footprint: fp, depth: _camDist(room, Fc.at(0, 0, 0)), boxes: _endCollect(),
             layers: { front: frontSvg },
-            spots: { sit: { seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
+            spots: { sit: { chair: function () { return me.svg; }, seat: seatP, stand: { x: stP[0], z: stP[2] }, from: { x: fmP[0], z: fmP[2] }, view: isSide ? 'side' : 'back', mirror: deskObj.place === 'rightWall' } } };
+        return me;
     }
 
     // 🎩 圓圓的頂蓋（衣櫃、大書櫃共用）：比櫃身寬一點、往前凸一點，上緣兩角磨圓（slab，從牆擠到前面）

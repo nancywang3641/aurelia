@@ -795,7 +795,7 @@
         var A = ACTIONS[id], u = Math.max(0, Math.min(1, t / A.len));
         var m = A.move ? _sampleOnce(A.move, u, function (k) { return k.v; }) : 1, s = A.sit ? _sampleOnce(A.sit, u, function (k) { return k.v; }) : 0;
         var fx = start.x + (spot.stand.x - start.x) * m, fz = start.z + (spot.stand.z - start.z) * m;
-        return { x: fx + (spot.seat[0] - fx) * s, z: fz + (spot.seat[2] - fz) * s, y: spot.seat[1] * s + Math.sin(Math.PI * s) * 0.09, sit: s };
+        return { x: fx + (spot.seat[0] - fx) * s, z: fz + (spot.seat[2] - fz) * s, y: spot.seat[1] * s + Math.sin(Math.PI * s) * 0.09, sit: s, chair: spot.chair };
     }
     // 🪑 坐著（或正在跳上去）的人：pos＝actionSeat 回傳的；p.seatY＝那個人側面坐好時屁股在那格的 y（衣櫥 sitSide 那格椅子 image 的 y＋715×0.2）。
     //   大小照站在那一點的人高；站著＝腳底對地、坐好＝屁股對椅墊，中間照 sit 接。坐上去之後衣櫥自己的地上影子拿掉（不然影子浮在椅子上）。
@@ -812,6 +812,15 @@
         }
         return '';
     }
+    // 🪑 坐好之後，屁股線以下那截椅子（椅墊近的半邊、椅腳）要在腿的前面：座位帶著自己那張椅子（spots.sit.chair，回傳椅子當下的 svg，換皮也跟著），
+    //   照原樣再畫一次、只留屁股線以下。側坐、背坐都走這裡；拍成圖的小人也是這裡疊，不用重拍。
+    function _chairOverLegs(room, pos, at) {
+        if (!pos.chair || pos.sit < 0.9) return '';
+        var src = String(pos.chair() || '').replace(/<defs><filter[\s\S]*?<\/filter><\/defs>/g, '').replace(/<(path|ellipse|rect|polygon)\b[^>]*(filter="url\(|fill="#2b1a0c")[^>]*\/>/g, '').replace(/ data-(id|furniture)="[^"]*"/g, '');   // 地上的影子不重畫；編號拿掉，不然會被當成第二張椅子
+        if (!src) return '';
+        var id = 'rfcl' + Math.round(at[0]) + '_' + Math.round(at[1]), W = 400;
+        return '<g class="rf-seat-over"><clipPath id="' + id + '"><rect x="' + _f(at[0] - W) + '" y="' + _f(at[1]) + '" width="' + W * 2 + '" height="' + W + '"/></clipPath><g clip-path="url(#' + id + ')">' + src + '</g></g>';
+    }
     function personSeated(room, pos, p) {
         var H = p.personH || 1.7 * 135 / 200, fb = p.box, a = room.project(pos.x, 0, pos.z), h = room.project(pos.x, H, pos.z), at = room.project(pos.x, pos.y, pos.z);
         var k = Math.round((a[1] - h[1]) / (fb.h - 16) * 10000) / 10000, footY = fb.y + fb.h - 8, cx = fb.x + fb.w / 2;
@@ -822,14 +831,16 @@
         var dineHands = table && p.table && p.table._c;
         // 滑手機不收手、不加桌面。只把拿手機的近手連手機交給同桌排序，免得被對座的桌面蓋住。
         var phone = p.phoneTable != null && inner.indexOf('<g class="rf-phone"') >= 0;
-        var ni = (front || phone) && !p.noHandFront ? inner.lastIndexOf('<g data-mochi="fist-left"') : -1;
+        var over0 = _chairOverLegs(room, pos, at);
+        var ni = (front || phone || over0) && !p.noHandFront ? inner.lastIndexOf('<g data-mochi="fist-left"') : -1;
         var nearHand = ni >= 0 ? inner.slice(ni) : '';
         var body = (dineHands || phone) && nearHand ? inner.slice(0, ni) : inner;
         // 工坊 arrangePoseLayers 取最外層。側面 fist-right 已包在 fist-far，正面雙手都在 nearHand 那段。
         var farHand = table ? _grabG(inner, 'fist-far') : '';
         if (dineHands && farHand) body = body.replace(farHand, '');
         var out = '<g class="rf-person" transform="' + tr + '">' + body + '</g>';
-        if (front || phone) {
+        out += over0;
+        if (front || phone || over0) {
             var over = nearHand;
             if (table) {
                 var head = ['head', 'eyes', 'head-hair', 'back-veil', 'side-veil-top'].map(function (name) { return _grabG(inner, name); }).join('');

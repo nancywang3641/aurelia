@@ -784,9 +784,10 @@
         g += box(room, F, u0 - 0.006, u1 + 0.006, v1 - 0.04, v1 - 0.01, BACK - 0.14, BACK, wood, { round: 0.03 });
         var fp = [F.at(u0, v0, 0), F.at(u1, v0, 0), F.at(u1, v1, 0), F.at(u0, v1, 0)].map(S);
         var seat = F.at(0, v0 + 0.105, SEAT + CUSH), st = F.at(0, -0.02, 0);
-        return { name: '餐椅', side: side, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-dchair" data-furniture="diningChair">' + g + '</g>', footprint: fp,
+        var me = { name: '餐椅', side: side, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-dchair" data-furniture="diningChair">' + g + '</g>', footprint: fp,
             depth: tableObj.depth + 0.01 + (side === 'left' ? 0.001 : 0), boxes: _endCollect(),
-            spots: { sit: { seat: seat, stand: { x: st[0], z: st[2] - 0.24 }, from: { x: st[0], z: st[2] - 0.62 }, view: 'side', mirror: side === 'left' } } };
+            spots: { sit: { chair: function () { return me.svg; }, seat: seat, stand: { x: st[0], z: st[2] - 0.24 }, from: { x: st[0], z: st[2] - 0.62 }, view: 'side', mirror: side === 'left' } } };
+        return me;
     }
     // 垃圾桶這一刻蓋子開多少、裡面袋子還在不在 → 直接丟 trashBin(room, actionTrash(id,t))
     function actionTrash(id, t) {

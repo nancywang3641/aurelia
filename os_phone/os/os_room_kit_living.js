@@ -116,13 +116,14 @@
             var su = nSeat === 2 ? (si ? AW + 0.10 : W - AW - 0.14) : AW + (si + 0.5) * inW / nSeat;
             if (nSeat === 2 && !nearW) su = W - su;
             var sp_ = F.at(su, L - 0.11, SEAT), ss_ = F.at(su, L + 0.14, 0), sf_ = F.at(su, L + 0.5, 0);
-            seats.push({ seat: sp_, stand: { x: ss_[0], z: ss_[2] }, from: { x: sf_[0], z: sf_[2] }, view: 'side', mirror: place === 'leftWall', _d: _camDist(room, sp_) });
+            seats.push({ seat: sp_, stand: { x: ss_[0], z: ss_[2] }, from: { x: sf_[0], z: sf_[2] }, view: 'side', mirror: place === 'leftWall', chair: function () { return me.svg; }, _d: _camDist(room, sp_) });
         }
         seats.sort(function (a, b) { return a._d - b._d; });
-        return { name: '雙人沙發', place: place, size: { w: W, l: L, h: BACK }, svg: '<g class="rf-sofa" data-furniture="sofa">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, L / 2, 0)), boxes: _endCollect(),
+        var me = { name: '雙人沙發', place: place, size: { w: W, l: L, h: BACK }, svg: '<g class="rf-sofa" data-furniture="sofa">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, L / 2, 0)), boxes: _endCollect(),
             layers: { front: bk ? bk.arm : armNear.svg }, _frame: F, _small: small, _order: ord.map(function (q) { return q.nm + ' y0=' + _f(q.y0) + ' hd=' + _f(q.hd) + ' x' + _f(q.x0) + '~' + _f(q.x1) + ' z' + _f(q.z0) + '~' + _f(q.z1); }),
             spots: { sit: seats[0], seats: seats,
                 nap: { head: napSpot.head, feet: napSpot.feet, from: seats[0].from } } };
+        return me;
     }
     // 電視櫃＋電視：奶油白櫃身、淺木檯面、前面兩格抽屜（木頭圓把手）、四支木頭短腳；上面一台暖深灰框電視（小底座＋脖子）。
     //   櫃 0.95×0.32 高 0.32（小房 0.78×0.30×0.30）；電視 0.66×0.40（小 0.56×0.34），比牆高沒關係（跟冰箱一樣凸出牆頂）。
