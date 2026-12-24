@@ -592,6 +592,12 @@
                 const sofa=H.state.items.find(i=>i.type==='sofa');
                 const seats=sofa && lastObjs[sofa.id]?.spots.seats;
                 const door=doorFor('out'), spot=door && lastObjs[door.id]?.spots.use;
+                // 有人坐到（或躺到）放著外套的那一格：外套掛回門口，不會蓋在他身上。外套佔哪一格＝pair.slot 對座位數取餘數，跟 os_room_acts.js 的 coatSpot 同一個算法
+                if (seats) for (const [who,pair] of Object.entries(pairs)) {
+                    if (!pair.coat?.sofa || H.state.people.some(p=>p.who===who && p.threshold)) continue;
+                    const slot=(pair.slot || 0)%seats.length;
+                    if (H.state.people.some(p=>{ const a=p.act; return a && !p.walk && (a.fid===sofa.id || a.seat===sofa.id) && !/Coat$/.test(a.kind) && a.kind!=='queueWait' && (a.kind==='nap' || (a.slot || 0)===slot); })) pair.coat.sofa=false;
+                }
                 for (const [who,pair] of Object.entries(pairs)) {
                     const coat=seats && pair.coat?.sofa && !pair.coat.noted;
                     const shoes=spot && pair.loose && !pair.noted;

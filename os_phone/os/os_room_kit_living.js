@@ -703,12 +703,26 @@
     for (const A of [ACTIONS.lineShoes,ACTIONS.wearShoes,ACTIONS.findShoes]) {
         A.keysBack=A.keys.map(k=>k.fists ? {...k,fists:[{...k.fists[0],dx:8,dy:Math.min(30,k.fists[0].dy)},{}]} : k);
     }
-    // 沿用櫃內鞋子的圓角鞋底、鞋面及角色鞋色；落地位置以門邊站位為原點。
+    // 脫在門口的鞋：一雙低筒鞋的俯視樣子（鞋底、鞋面、鞋口、鞋帶、鞋頭縫線），V 是鞋尖的方向。
+    // 鞋身用一層一層的鞋形往上疊：先把每一層連描邊畫一次、再不描邊蓋一次，外圈就只剩一條輪廓線
+    const SHOE_V = [-.09, -.074, -.035, .005, .04, .07, .092], SHOE_W = [.012, .031, .029, .032, .041, .034, .012];
     RF.entryShoe = function (room, x, z, y, angle, col) {
-        const V=[Math.cos(angle),Math.sin(angle)], U=[V[1],-V[0]];
-        const F={U,V,at:(a,b,h)=>[x+U[0]*a+V[0]*b,h+y,z+U[1]*a+V[1]*b]};
-        return box(room,F,-.04,.04,-.091,.091,0,.018,tone(col[1],-.3),{round:.009}) +
-            box(room,F,-.037,.037,-.082,.078,.016,.066,tone(col[0],-.38),{round:.024});
+        const V = [Math.cos(angle), Math.sin(angle)], U = [V[1], -V[0]], n = q => Math.round(q * 10) / 10, lw = n(Math.max(1, room.personH / 210));
+        const P = (a, b, h) => room.project(x + U[0] * a + V[0] * b, h + y, z + U[1] * a + V[1] * b);
+        const loop = pts => { const L = pts.length; let d = 'M' + n(pts[0][0]) + ' ' + n(pts[0][1]); for (let i = 0; i < L; i++) { const a = pts[(i + L - 1) % L], b = pts[i], c = pts[(i + 1) % L], e = pts[(i + 2) % L]; d += 'C' + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].map(n).join(' '); } return d + 'Z'; };
+        // 鞋形的一層：k＝寬度倍率，toe＝鞋尖收到哪（越高收越多，鞋面才會往鞋頭斜下去）
+        const layer = (h, k, toe) => { const q = (toe + .086) / .178, R1 = [], L1 = []; SHOE_V.forEach((v, i) => { const b = -.086 + (v + .09) / .182 * .178 * q, w = SHOE_W[i] * k; R1.push(P(w, b, h)); L1.unshift(P(-w, b, h)); }); return loop(R1.concat(L1)); };
+        const sole = tone(col[1], -.3), up = tone(col[0], -.38), line = up.edge, S1 = [layer(0, 1.06, .094), layer(.009, 1.06, .094), layer(.017, 1.06, .094)], S2 = [];
+        for (let i = 0; i <= 6; i++) { const f = i / 6; S2.push(layer(.018 + .048 * f, .97 - .13 * f, .088 - .092 * Math.pow(f, 1.25))); }
+        const p = (d, c) => '<path d="' + d + '" fill="' + c + '"/>', o = (d, c) => '<path d="' + d + '" fill="' + c + '" stroke="' + line + '" stroke-width="' + lw * 2 + '" stroke-linejoin="round"/>';
+        let g = '<path d="' + layer(-Math.min(y, .02), 1.25, .1) + '" fill="#2b1a0c" opacity=".16"/>';
+        g += S1.map(d => o(d, sole.side)).join('') + S2.map(d => o(d, up.side)).join('') + S1.map((d, i) => p(d, i === 2 ? sole.top : sole.side)).join('') + S2.map((d, i) => p(d, i > 1 ? up.top : up.side)).join('');
+        const arc = (b, w, h, bow) => { const a = P(-w, b, h), m = P(0, b + bow, h + .006), c = P(w, b, h); return 'M' + n(a[0]) + ' ' + n(a[1]) + 'Q' + n(m[0] * 2 - (a[0] + c[0]) / 2) + ' ' + n(m[1] * 2 - (a[1] + c[1]) / 2) + ' ' + n(c[0]) + ' ' + n(c[1]); };
+        g += '<path d="' + arc(.052, .032, .03, .012) + '" fill="none" stroke="' + line + '" stroke-width="' + lw + '" stroke-opacity=".7" stroke-linecap="round"/>';
+        const hole = (k, h) => { const q = []; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; q.push(P(Math.cos(t) * .021 * k, -.046 + Math.sin(t) * .033 * k, h)); } return loop(q); };
+        g += '<path d="' + hole(1, .067) + '" fill="' + sole.top + '" stroke="' + line + '" stroke-width="' + lw + '"/>' + p(hole(.72, .062), shade(col[0], -.5));
+        g += [[.006, .054], [.022, .047], [.036, .04]].map(q => '<path d="' + arc(q[0], .015, q[1], .004) + '" fill="none" stroke="' + sole.top + '" stroke-width="' + n(lw * 1.5) + '" stroke-linecap="round"/>').join('');
+        return '<g class="rf-entry-shoe">' + g + '</g>';
     };
     // 落地衣帽架。橫桿和掛點共用同一個投影座標。
     RF.coatRack = function(room,opt) {
