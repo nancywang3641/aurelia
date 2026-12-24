@@ -198,9 +198,52 @@
         for (var i = 0; i < nv; i++) for (var j = 0; j < nu; j++) {
             var ps = [at(j / nu, i / nv), at((j + 1) / nu, i / nv), at((j + 1) / nu, (i + 1) / nv), at(j / nu, (i + 1) / nv)], c = [0, 0, 0];
             ps.forEach(function (p) { c[0] += p[0] / 4; c[1] += p[1] / 4; c[2] += p[2] / 4; });
-            out.push({ ps: ps, n: f.n, c: c, col: f.col, k: f.k, pid: f.pid, lp: f.lp, hl: f.hl, all: f.all, first: f.first, edges: [f.edges[0] && i === 0, f.edges[1] && j === nu - 1, f.edges[2] && i === nv - 1, f.edges[3] && j === 0] });
+            out.push({ ps: ps, n: f.n, c: c, col: f.col, k: f.k, pid: f.pid, lp: f.lp, hl: f.hl, all: f.all, first: f.first, deco: f.deco, edges: [f.edges[0] && i === 0, f.edges[1] && j === nu - 1, f.edges[2] && i === nv - 1, f.edges[3] && j === 0] });
         }
         return out;
+    }
+
+    // 菱格、直縫這類表面花紋：用線畫在方塊的面上（跟著圓角彎、跟著傾斜），不另外堆小零件。俯視看靠背很窄，菱格放坐墊、靠背只放直縫。
+    //   零件寫 quilt: { n: 沿牆幾格, m: 前後幾格 }＝坐面壓菱格；seams: 幾道＝靠背的直縫，從頂上翻過來、往下收。
+    //   畫好的線跟著那塊零件一起出去（faces[].deco），前面的抱枕、扶手照樣蓋得住。
+    function tuftOf(room, F, spec, o, K, mv) {
+        var P = placer(F, o, null, mv), cam = room.cam, hu = o.w / 2, hv = o.d / 2, hy = o.h / 2, r = Math.max(0.004, Math.min(hu, hv, hy) * (o.round == null ? 0.25 : Math.max(0.02, Math.min(1, o.round))) - 1e-4);
+        var S = function (p) { var s = room.project(p[0], p[1], p[2]); return f2(s[0]) + ' ' + f2(s[1]); }, path = function (q) { return 'M' + q.map(S).join('L'); };
+        var base = colOf(spec, o.color), sw = Math.max(0.9, room.personH / 1.7 * 0.0085), D = '', q = o.quilt, i, j, k;
+        if (q) {
+            var top = function (u, v) { var du = Math.max(0, Math.abs(u) - (hu - r)), dv = Math.max(0, Math.abs(v) - (hv - r)); return P.pt([u, o.h - r + Math.sqrt(Math.max(0, r * r - du * du - dv * dv)) + 0.001, v]); };
+            var U = o.w - r * 0.9, V = o.d - r * 0.9, n = q.n || 4, m = q.m || 2, G = function (a, b) { return [-U / 2 + U * a / n, -V / 2 + V * b / m]; };
+            var seg = function (a, b) { var L = []; for (k = 0; k <= 6; k++) L.push(top(a[0] + (b[0] - a[0]) * k / 6, a[1] + (b[1] - a[1]) * k / 6)); return path(L); };
+            for (i = 0; i < n; i++) for (j = 0; j < m; j++) {   // 每一格一個 X，接起來就是整片菱格
+                D += seg(G(i, j), G(i + 1, j + 1)) + seg(G(i + 1, j), G(i, j + 1));
+            }
+        }
+        if (o.seams) {
+            var over = function (u, t) {   // t 0～1：頂面正中 → 前緣圓角 → 正面往下
+                var L1 = hv - r, L2b = r * Math.PI / 2, L3 = Math.max(0, o.h - r) * 0.8, s = t * (L1 + L2b + L3);
+                if (s < L1) return P.pt([u, o.h + 0.001, s]);
+                if (s < L1 + L2b) { var h = (s - L1) / r; return P.pt([u, o.h - r + Math.cos(h) * (r + 0.001), L1 + Math.sin(h) * (r + 0.001)]); }
+                return P.pt([u, o.h - r - (s - L1 - L2b), hv + 0.001]);
+            };
+            for (i = 1; i <= o.seams; i++) { var u = -hu + o.w * i / (o.seams + 1), Lq = []; for (k = 0; k <= 16; k++) Lq.push(over(u, 0.3 + 0.7 * k / 16)); D += path(Lq); }
+        }
+        var g = '" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="';   // 底下偏一點點的淡線＝布被縫線壓下去的邊
+        return '<path transform="translate(' + f2(sw * 0.7) + ' ' + f2(sw * 0.9) + ')" d="' + D + g + K.shade(base, 0.12) + '" stroke-width="' + f2(sw) + '"/><path d="' + D + g + K.shade(base, -0.3) + '" stroke-width="' + f2(sw * 1.1) + '"/>';
+    }
+
+    // 抱枕（cushion 加 drawn:true）：小顆的軟東西用網格算，從上面側著看會像石頭，所以用畫的——四角微微翹、中間鼓、一圈縫邊。
+    //   站在哪、多大、誰前誰後照那塊軟墊的網格，只有長相是畫的；靠側牆時窄一點、往靠背斜。
+    function pillowArt(room, F, o, P, col, K, lineK) {
+        var c = P.pt([0, o.h * 0.5, 0]), s = room.project(c[0], c[1], c[2]), q = room.project(c[0] + 1, c[1], c[2]), px = Math.hypot(q[0] - s[0], q[1] - s[1]), side = Math.abs(F.V[0]) > 0.5 ? (F.V[0] > 0 ? 1 : -1) : 0;
+        var kx = px * o.w * (side ? 0.44 : 0.56), ky = px * o.h * (side ? 0.62 : 0.56), a = (side * -9 + (o.rotY || 0)) * RAD, ca = Math.cos(a), sa = Math.sin(a), sw = Math.max(1.2, room.personH / 1.7 * 0.012) * (lineK || 1.6);
+        var T = function (d) { return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, function (m, x, y) { x *= kx; y *= ky; return f2(s[0] + x * ca - y * sa) + ' ' + f2(s[1] + x * sa + y * ca); }); };
+        var low = 'C .85 .52 .9 .66 .95 .78 Q 1 .98 .8 .94 C .4 .86 -.4 .86 -.8 .94 Q -1 .98 -.95 .78 C -.9 .66 -.85 .52 -.84 .34 Z';
+        var body = 'M -.8 -.94 C -.4 -.84 .4 -.84 .8 -.94 Q 1 -.98 .95 -.78 C .82 -.35 .82 .35 .95 .78 Q 1 .98 .8 .94 C .4 .86 -.4 .86 -.8 .94 Q -1 .98 -.95 .78 C -.82 .35 -.82 -.35 -.95 -.78 Q -1 -.98 -.8 -.94 Z';
+        var ln = '" fill="none" stroke-linecap="round" stroke="';
+        return '<path d="' + T(body) + '" fill="' + col.top + '" stroke="' + col.edge + '" stroke-width="' + f2(sw) + '" stroke-linejoin="round"/><path d="' + T('M -.84 .34 C -.4 .68 .4 .68 .84 .34 ' + low) + '" fill="' + col.side + '"/>' +
+            '<path d="' + T('M -.5 -.42 C -.3 -.62 .1 -.64 .34 -.54') + ln + K.shade(col.top, 0.3) + '" stroke-width="' + f2(sw * 1.7) + '" opacity=".75"/>' +
+            '<path d="' + T('M .84 -.82 C .72 -.72 .66 -.62 .62 -.5 M -.84 -.82 C -.74 -.74 -.7 -.68 -.66 -.58 M .84 .82 C .74 .74 .68 .66 .64 .56 M -.84 .82 C -.74 .74 -.68 .66 -.64 .56') + ln + col.edge + '" stroke-width="' + f2(sw * 0.75) + '"/>' +
+            '<path d="' + T(body) + ln + col.edge + '" stroke-width="' + f2(sw) + '" stroke-linejoin="round"/>';
     }
 
     function part(room, F, spec, o, K, mv) {
@@ -218,7 +261,7 @@
             mesh.G.forEach(function (row, i) { row.forEach(function (g, j) { var w = P.pt(g); pts.push({ p: w, n: P.nv(mesh.N[i][j]) }); cen[0] += w[0]; cen[1] += w[1]; cen[2] += w[2]; }); });
             cen = cen.map(function (v) { return v / pts.length; });
             var cam = room.cam, near = pts.reduce(function (m, q) { var d = Math.hypot(q.p[0] - cam[0], q.p[1] - cam[1], q.p[2] - cam[2]); return d < m[0] ? [d, q.p] : m; }, [1e9, cen])[1];   // 排前後拿離鏡頭最近那一點：墊子整塊壓在底座、靠背上面（拿中心排的話底座、靠背的小面會一片片蓋回墊子，交界一排鋸齒）
-            var svg = win.ROOM_SOFT.draw(room, { pts: pts, kind: 'cushion', seam: [] }, { top: col.top, body: col.side, front: col.front, edge: col.edge }, { edgeW: 0.012 * (spec.lineK || 1.6) });
+            var svg = o.drawn ? pillowArt(room, F, o, P, col, K, spec.lineK) : win.ROOM_SOFT.draw(room, { pts: pts, kind: 'cushion', seam: [] }, { top: col.top, body: col.side, front: col.front, edge: col.edge }, { edgeW: 0.012 * (spec.lineK || 1.6) });
             return [{ ps: [cen], all: pts.map(function (q) { return q.p; }), grid: mesh.G[0].length, c: near, n: [0, 1, 0], v: true, edges: [], col: col, k: 'side', svg: svg }];
         }
         return meshFaces(room, mesh, placer(F, o, mesh.pivotV, mv), col);
@@ -354,7 +397,7 @@
         var f0 = g.faces[0]; if (f0.svg) return f0.svg;
         var sw = Math.max(1.2, room.personH / 1.7 * 0.012) * (lineK || 1.6), col = f0.col, D = {}, ord = [];
         g.faces.forEach(function (f) { var c = col[f.k]; if (!D[c]) { D[c] = ''; ord.push(c); } D[c] += 'M' + f.ps.map(function (p) { var s = room.project(p[0], p[1], p[2]); return f2(s[0]) + ' ' + f2(s[1]); }).join('L') + 'Z'; });
-        return '<path d="M' + g.hull.map(function (s) { return f2(s[0]) + ' ' + f2(s[1]); }).join('L') + 'Z" fill="' + col.side + '" stroke="' + col.edge + '" stroke-width="' + f2(sw * 2) + '" stroke-linejoin="round"/>' + ord.map(function (c) { return '<path d="' + D[c] + '" fill="' + c + '" stroke="' + c + '" stroke-width="0.7" stroke-linejoin="round"/>'; }).join('');
+        return '<path d="M' + g.hull.map(function (s) { return f2(s[0]) + ' ' + f2(s[1]); }).join('L') + 'Z" fill="' + col.side + '" stroke="' + col.edge + '" stroke-width="' + f2(sw * 2) + '" stroke-linejoin="round"/>' + ord.map(function (c) { return '<path d="' + D[c] + '" fill="' + c + '" stroke="' + c + '" stroke-width="0.7" stroke-linejoin="round"/>'; }).join('') + (f0.deco || '');
     }
     // 幾塊零件的小面混在一起由遠到近畫：只給插得很深、整塊分不出前後的零件用（見 paint）
     // perPart（spec.linesPerPart）：每塊零件的外輪廓線，等那塊零件自己最後一個小面畫完才一起畫。
@@ -384,6 +427,7 @@
         faces = [].concat.apply([], faces.map(function (f) { return f.svg ? [f] : splitFace(f, 0.05); }));
         faces.forEach(function (f) { f.d = Math.hypot(f.c[0] - cam[0], f.c[1] - cam[1], f.c[2] - cam[2]) + (f.first ? 100 : 0); });   // first：零件寫 drawFirst（嵌在框裡的玻璃），整塊先畫、框條後畫
         faces.sort(function (x, y) { return y.d - x.d; });
+        var decoAt = {}; faces.forEach(function (f, i) { if (f.deco) decoAt[f.pid] = i; });   // 混著畫的時候：那塊零件最後一個小面畫完才畫花紋
         if (perPart === true) faces.forEach(function (f, i) { if (f.lp) lastOf[f.pid] = i; });
         if (perPart === 'hull') {
             faces.forEach(function (f, i) {
@@ -431,6 +475,7 @@
                 if (ln) lines[f.pid] = (lines[f.pid] || '') + ln;
                 if (lastOf[f.pid] === fi && lines[f.pid]) { flush(); cur = null; out += '<path d="' + lines[f.pid] + '" fill="none" stroke="' + f.col.edge + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
             } else if (ln) { flush(); cur = null; out += '<path d="' + ln + '" fill="none" stroke="' + f.col.edge + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+            if (f.deco && decoAt[f.pid] === fi) { flush(); cur = null; out += f.deco; }
         });
         flush();
         return out;
@@ -580,6 +625,7 @@
         (spec.parts || []).forEach(function (o, pi) {
             var dm = o.door != null && DM[o.door], mv = dm && dm.open > 0 ? dm.mv : null, fs = part(room, F, sp, o, K, mv), out = faces;
             var geo = fs.length ? geoOf(F, o, mv, fs[0].all) : null;
+            if ((o.quilt || o.seams) && fs.length) { var dc = tuftOf(room, F, sp, o, K, mv); fs.forEach(function (f) { f.deco = dc; }); }
             fs.forEach(function (f) { f.pid = pi; f.geo = geo; f.lp = !o.linesPerFace; if (o.drawFirst) f.first = true;f.hl = pp === 'hull' && !o.linesPerFace && /^(box|cyl|ball)$/.test(o.shape || 'box'); });
             if (split && o.layer) { out = lFaces[o.layer] = lFaces[o.layer] || []; (lParts[o.layer] = lParts[o.layer] || []).push(o); }
             else if (split && dm && dm.open > 0.01) { out = dFaces[o.door] = dFaces[o.door] || []; (dParts[o.door] = dParts[o.door] || []).push(o); }
@@ -717,7 +763,7 @@ window.BLOCK_SAMPLES = [
       { shape: 'box', x: 0.357, z: 0.24, y: 0.20, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
       { shape: 'box', x: 0.750, z: 0.24, y: 0.20, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
       { shape: 'box', x: 1.143, z: 0.24, y: 0.20, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
-      { shape: 'ball', x: 0.30, z: 0.33, y: 0.23, w: 0.22, d: 0.09, h: 0.20, color: 'pillow' } ] },
+      { shape: 'cushion', stand: true, lean: 13, drawn: true, x: 0.30, z: 0.33, y: 0.23, w: 0.24, d: 0.1, h: 0.22, color: 'pillow' } ] },
 
   { name: '木頭書櫃', w: 0.8, d: 0.3, h: 0.92, place: 'back',
     colors: { wood: '#c98e58', back: '#e8d2b4', b1: '#d9776a', b2: '#7aa3c9', b3: '#e6c15c', b4: '#8fbf8a', b5: '#b48ec9' },
@@ -757,26 +803,19 @@ window.BLOCK_SAMPLES = [
       { shape: 'ball', x: 0.16, z: 0.31, y: 0.805, w: 0.025, d: 0.015, h: 0.018, color: 'ear' } ] },
 
   { name: '復古捲扶手沙發', w: 1.4, d: 0.66, h: 0.56, place: 'leftWall',
-    colors: { body: '#8e3b46', leg: '#5a3a28', button: '#5e222b' },
+    colors: { body: '#8e3b46', leg: '#5a3a28' },
     parts: [
       { shape: 'cyl', x: 0.1, z: 0.1, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
       { shape: 'cyl', x: 1.3, z: 0.1, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
       { shape: 'cyl', x: 0.1, z: 0.58, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
       { shape: 'cyl', x: 1.3, z: 0.58, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
       { shape: 'box', x: 0.7, z: 0.38, y: 0.09, w: 1.0, d: 0.54, h: 0.12, color: 'body', round: 0.3 },
-      { shape: 'box', x: 0.7, z: 0.12, y: 0.09, w: 1.36, d: 0.2, h: 0.43, color: 'body', round: 0.3, tiltU: -6 },
+      { shape: 'box', x: 0.7, z: 0.12, y: 0.09, w: 1.36, d: 0.2, h: 0.43, color: 'body', round: 0.3, tiltU: -6, seams: 5 },
       { shape: 'box', x: 0.1, z: 0.36, y: 0.09, w: 0.2, d: 0.6, h: 0.2, color: 'body', round: 0.3 },
       { shape: 'box', x: 1.3, z: 0.36, y: 0.09, w: 0.2, d: 0.6, h: 0.2, color: 'body', round: 0.3 },
       { shape: 'cyl', axis: 'v', x: 0.1, z: 0.36, y: 0.24, w: 0.26, d: 0.64, h: 0.2, color: 'body', round: 0.6 },
       { shape: 'cyl', axis: 'v', x: 1.3, z: 0.36, y: 0.24, w: 0.26, d: 0.64, h: 0.2, color: 'body', round: 0.6 },
-      { shape: 'box', x: 0.7, z: 0.41, y: 0.2, w: 1.0, d: 0.46, h: 0.09, color: 'body', round: 0.7 },
-      { shape: 'ball', x: 0.40, z: 0.215, y: 0.31, w: 0.03, d: 0.02, h: 0.03, color: 'button' },
-      { shape: 'ball', x: 0.60, z: 0.215, y: 0.31, w: 0.03, d: 0.02, h: 0.03, color: 'button' },
-      { shape: 'ball', x: 0.80, z: 0.215, y: 0.31, w: 0.03, d: 0.02, h: 0.03, color: 'button' },
-      { shape: 'ball', x: 1.00, z: 0.215, y: 0.31, w: 0.03, d: 0.02, h: 0.03, color: 'button' },
-      { shape: 'ball', x: 0.50, z: 0.205, y: 0.42, w: 0.03, d: 0.02, h: 0.03, color: 'button' },
-      { shape: 'ball', x: 0.70, z: 0.205, y: 0.42, w: 0.03, d: 0.02, h: 0.03, color: 'button' },
-      { shape: 'ball', x: 0.90, z: 0.205, y: 0.42, w: 0.03, d: 0.02, h: 0.03, color: 'button' } ] },
+      { shape: 'box', x: 0.7, z: 0.41, y: 0.2, w: 1.0, d: 0.46, h: 0.09, color: 'body', round: 0.7, quilt: { n: 5, m: 2 } } ] },
 
   { name: '懶骨頭', w: 0.8, d: 0.78, h: 0.56, place: 'rightWall',
     colors: { bag: '#e0a943', pillow: '#e9a6b3' },
@@ -792,8 +831,8 @@ window.BLOCK_SAMPLES = [
       { shape: 'extrude', x: 0.95, w: 1.9, bend: 70, color: 'body', profile: [[0.02, 0.06], [0.7, 0.06], [0.7, 0.2], [0.02, 0.2]] },
       { shape: 'extrude', x: 0.95, w: 1.9, bend: 70, color: 'body', profile: [[0.02, 0.2], [0.22, 0.2], [0.16, 0.5], [0.02, 0.52]] },
       { shape: 'extrude', x: 0.95, w: 1.76, bend: 70, color: 'seat', profile: [[0.23, 0.2], [0.69, 0.2], [0.7, 0.27], [0.24, 0.28]] },
-      { shape: 'ball', x: 0.515, z: 0.38, y: 0.26, w: 0.24, d: 0.1, h: 0.22, color: 'p1', tiltU: -15, rotY: -20 },
-      { shape: 'ball', x: 1.385, z: 0.38, y: 0.26, w: 0.24, d: 0.1, h: 0.22, color: 'p2', tiltU: -15, rotY: 20 } ] }
+      { shape: 'cushion', stand: true, lean: 13, drawn: true, x: 0.515, z: 0.38, y: 0.26, w: 0.24, d: 0.1, h: 0.22, color: 'p1' },
+      { shape: 'cushion', stand: true, lean: 13, drawn: true, x: 1.385, z: 0.38, y: 0.26, w: 0.24, d: 0.1, h: 0.22, color: 'p2' } ] }
 ,
   // 有門有抽屜的櫃子：櫃身用板子拼成空心（背板、左右側板、底板、層板、頂板），門開了才看得到裡面；門板和把手寫同一個 door 名字
   { name: '雙門木頭小櫥櫃', w: 0.6, d: 0.3, h: 0.56, place: 'back',
