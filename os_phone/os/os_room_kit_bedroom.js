@@ -250,7 +250,7 @@
             layers: { under: under, over: g },   // 被子以下／被子：要自己插東西（人、貓）在中間用
             spots: spots,
             footprint: fp, depth: _camDist(room, F.at(W / 2, L / 2, 0)), boxes: _endCollect(),
-            _frame: F, _small: small   // 給床頭矮櫃對位用
+            _frame: F, _lieU: UC, _small: small   // 給床頭矮櫃對位用
         };
     }
 
@@ -1084,7 +1084,7 @@
         var hp = room.project(spot.head[0], spot.head[1], spot.head[2]);
         var fp = room.project(spot.feet[0], spot.feet[1], spot.feet[2]);
         var ang = Math.atan2(fp[1] - hp[1], fp[0] - hp[0]) * 180 / Math.PI - 90;
-        var p3 = F.at(W / 2, TH + 0.50, MT + 0.14);
+        var p3 = F.at(bedObj._lieU ? bedObj._lieU[opt.slot || 0] : W / 2, TH + 0.50, MT + 0.14);   // 雙人床：手跟著他躺的那一格，不是床的正中間
         var pt = room.project(p3[0], p3[1], p3[2]);
         var sc = (room.personH / 1.7) / 145;
         var skin = opt.skin || '#fce6d4', skinStroke = '#9a6f5a';
