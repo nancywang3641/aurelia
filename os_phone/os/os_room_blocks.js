@@ -248,6 +248,10 @@
 
     function part(room, F, spec, o, K, mv) {
         var col = lit(K, colOf(spec, o.color), spec.edgeK), sh = o.shape || 'box', mesh;
+        if (sh === 'art') {   // 平面圖小物（花瓶、地球儀）：整張當一個「面」，跟積木一起排前後 → 放在櫃子格子裡會被上面那塊板子擋住，不會凸到板子前面
+            var a2 = o.make && o.make(room, F); if (!a2) return [];
+            return [{ ps: a2.quad, all: a2.pts, scr: a2.scr, c: a2.pts[0], n: [0, 1, 0], v: true, edges: [], col: col, k: 'side', svg: a2.svg }];
+        }
         if (o.flatShade) col = Object.assign({}, col, { front: col.side });   // 朝鏡頭那面不另外壓暗（薄板幾乎側看時，厚度那面會變成一大條深色）
         if (sh === 'box') mesh = gridBox(o);
         else if (sh === 'ball') mesh = gridQuad(o, 1, 1);
@@ -279,6 +283,7 @@
         return { pts: pts, flat: sh === 'box' || sh === 'extrude', ax: P ? [P.nv([1, 0, 0]), P.nv([0, 1, 0]), P.nv([0, 0, 1])] : null, convex: convex };
     }
     function span(pts, n) { var a = 1e9, b = -1e9; for (var i = 0; i < pts.length; i++) { var v = pts[i][0] * n[0] + pts[i][1] * n[1] + pts[i][2] * n[2]; if (v < a) a = v; if (v > b) b = v; } return [a, b]; }
+    var HITM = 0.6;
     function polyHit(A, B) {   // 兩個凸多邊形在畫面上有沒有疊到
         var T = [A, B];
         for (var t = 0; t < 2; t++) for (var i = 0, P = T[t]; i < P.length; i++) {
@@ -286,7 +291,7 @@
             var a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9, k, v;
             for (k = 0; k < A.length; k++) { v = (A[k][0] * nx + A[k][1] * ny) / l; if (v < a0) a0 = v; if (v > a1) a1 = v; }
             for (k = 0; k < B.length; k++) { v = (B[k][0] * nx + B[k][1] * ny) / l; if (v < b0) b0 = v; if (v > b1) b1 = v; }
-            if (a1 < b0 - 0.6 || b1 < a0 - 0.6) return false;   // 留半個像素多一點：外框線有粗細，貼著的也要排
+            if (a1 < b0 - HITM || b1 < a0 - HITM) return false;   // 外框線有粗細，只差一條線寬的也要排（不排的話，檯面下的門板外框會壓到檯面邊上）
         }
         return true;
     }
@@ -357,10 +362,10 @@
         return hit;
     }
     function paint(room, F, faces, perPart, lineK) {
-        var by = {}, L = [], cam = room.cam, base = [[F.U[0], 0, F.U[1]], [0, 1, 0], [F.V[0], 0, F.V[1]]], i, j;
+        var by = {}, L = [], cam = room.cam, base = [[F.U[0], 0, F.U[1]], [0, 1, 0], [F.V[0], 0, F.V[1]]], i, j; HITM = Math.max(0.6, room.personH / 1.7 * 0.012 * (lineK || 1.6) * 1.1);
         faces.forEach(function (f) { var g = by[f.pid]; if (!g) { g = by[f.pid] = { faces: [], geo: f.geo, first: !!f.first, hl: f.hl && perPart === 'hull' }; L.push(g); } g.faces.push(f); });
         L.forEach(function (g) {
-            g.hull = hull2(g.geo.pts.map(function (p) { return room.project(p[0], p[1], p[2]); }));
+            g.hull = g.geo.scr || hull2(g.geo.pts.map(function (p) { return room.project(p[0], p[1], p[2]); }));
             g.sp = base.map(function (n) { return span(g.geo.pts, n); });
             var d = 0; g.geo.pts.forEach(function (p) { d += Math.hypot(p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]); }); g.d = d / g.geo.pts.length;
         });
@@ -624,7 +629,7 @@
         var pp = spec.hullLines === false ? !!spec.linesPerPart : 'hull';   // 所有積木預設凸包外框（見 paint 上面）；寫 hullLines:false 退回逐面描線
         (spec.parts || []).forEach(function (o, pi) {
             var dm = o.door != null && DM[o.door], mv = dm && dm.open > 0 ? dm.mv : null, fs = part(room, F, sp, o, K, mv), out = faces;
-            var geo = fs.length ? geoOf(F, o, mv, fs[0].all) : null;
+            var geo = fs.length ? geoOf(F, o, mv, fs[0].all) : null; if (geo && fs[0].scr) geo.scr = fs[0].scr;
             if ((o.quilt || o.seams) && fs.length) { var dc = tuftOf(room, F, sp, o, K, mv); fs.forEach(function (f) { f.deco = dc; }); }
             fs.forEach(function (f) { f.pid = pi; f.geo = geo; f.lp = !o.linesPerFace; if (o.drawFirst) f.first = true;f.hl = pp === 'hull' && !o.linesPerFace && /^(box|cyl|ball)$/.test(o.shape || 'box'); });
             if (split && o.layer) { out = lFaces[o.layer] = lFaces[o.layer] || []; (lParts[o.layer] = lParts[o.layer] || []).push(o); }
@@ -753,16 +758,16 @@ window.BLOCK_SAMPLES = [
       { shape: 'cyl', x: 1.41, z: 0.09, y: 0, w: 0.04, d: 0.04, h: 0.07, color: 'leg' },
       { shape: 'cyl', x: 0.09, z: 0.53, y: 0, w: 0.04, d: 0.04, h: 0.07, color: 'leg' },
       { shape: 'cyl', x: 1.41, z: 0.53, y: 0, w: 0.04, d: 0.04, h: 0.07, color: 'leg' },
-      { shape: 'box', x: 0.75, z: 0.10, y: 0.06, w: 1.46, d: 0.18, h: 0.44, color: 'frame', round: 0.3 },
+      { shape: 'box', x: 0.75, z: 0.10, y: 0.06, w: 1.5, d: 0.18, h: 0.44, color: 'frame', round: 0.3 },
       { shape: 'box', x: 0.75, z: 0.41, y: 0.06, w: 1.18, d: 0.42, h: 0.10, color: 'frame', round: 0.3 },
-      { shape: 'box', x: 0.08, z: 0.31, y: 0.06, w: 0.16, d: 0.62, h: 0.26, color: 'frame', round: 0.35 },
-      { shape: 'box', x: 1.42, z: 0.31, y: 0.06, w: 0.16, d: 0.62, h: 0.26, color: 'frame', round: 0.35 },
-      { shape: 'box', x: 0.357, z: 0.41, y: 0.15, w: 0.385, d: 0.41, h: 0.085, color: 'cushion', round: 0.6 },
-      { shape: 'box', x: 0.750, z: 0.41, y: 0.15, w: 0.385, d: 0.41, h: 0.085, color: 'cushion', round: 0.6 },
-      { shape: 'box', x: 1.143, z: 0.41, y: 0.15, w: 0.385, d: 0.41, h: 0.085, color: 'cushion', round: 0.6 },
-      { shape: 'box', x: 0.357, z: 0.24, y: 0.20, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
-      { shape: 'box', x: 0.750, z: 0.24, y: 0.20, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
-      { shape: 'box', x: 1.143, z: 0.24, y: 0.20, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
+      { shape: 'box', x: 0.08, z: 0.405, y: 0.06, w: 0.16, d: 0.43, h: 0.26, color: 'frame', round: 0.35 },
+      { shape: 'box', x: 1.42, z: 0.405, y: 0.06, w: 0.16, d: 0.43, h: 0.26, color: 'frame', round: 0.35 },
+      { shape: 'box', x: 0.357, z: 0.455, y: 0.16, w: 0.385, d: 0.32, h: 0.085, color: 'cushion', round: 0.6 },
+      { shape: 'box', x: 0.750, z: 0.455, y: 0.16, w: 0.385, d: 0.32, h: 0.085, color: 'cushion', round: 0.6 },
+      { shape: 'box', x: 1.143, z: 0.455, y: 0.16, w: 0.385, d: 0.32, h: 0.085, color: 'cushion', round: 0.6 },
+      { shape: 'box', x: 0.357, z: 0.242, y: 0.16, w: 0.385, d: 0.104, h: 0.30, color: 'cushion', round: 0.6 },
+      { shape: 'box', x: 0.750, z: 0.242, y: 0.16, w: 0.385, d: 0.104, h: 0.30, color: 'cushion', round: 0.6 },
+      { shape: 'box', x: 1.143, z: 0.242, y: 0.16, w: 0.385, d: 0.104, h: 0.30, color: 'cushion', round: 0.6 },
       { shape: 'cushion', stand: true, lean: 13, drawn: true, x: 0.30, z: 0.33, y: 0.23, w: 0.24, d: 0.1, h: 0.22, color: 'pillow' } ] },
 
   { name: '木頭書櫃', w: 0.8, d: 0.3, h: 0.92, place: 'back',
@@ -809,13 +814,13 @@ window.BLOCK_SAMPLES = [
       { shape: 'cyl', x: 1.3, z: 0.1, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
       { shape: 'cyl', x: 0.1, z: 0.58, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
       { shape: 'cyl', x: 1.3, z: 0.58, y: 0, w: 0.045, d: 0.045, h: 0.1, color: 'leg', top: 1.6, round: 0.2 },
-      { shape: 'box', x: 0.7, z: 0.38, y: 0.09, w: 1.0, d: 0.54, h: 0.12, color: 'body', round: 0.3 },
-      { shape: 'box', x: 0.7, z: 0.12, y: 0.09, w: 1.36, d: 0.2, h: 0.43, color: 'body', round: 0.3, tiltU: -6, seams: 5 },
-      { shape: 'box', x: 0.1, z: 0.36, y: 0.09, w: 0.2, d: 0.6, h: 0.2, color: 'body', round: 0.3 },
-      { shape: 'box', x: 1.3, z: 0.36, y: 0.09, w: 0.2, d: 0.6, h: 0.2, color: 'body', round: 0.3 },
-      { shape: 'cyl', axis: 'v', x: 0.1, z: 0.36, y: 0.24, w: 0.26, d: 0.64, h: 0.2, color: 'body', round: 0.6 },
-      { shape: 'cyl', axis: 'v', x: 1.3, z: 0.36, y: 0.24, w: 0.26, d: 0.64, h: 0.2, color: 'body', round: 0.6 },
-      { shape: 'box', x: 0.7, z: 0.41, y: 0.2, w: 1.0, d: 0.46, h: 0.09, color: 'body', round: 0.7, quilt: { n: 5, m: 2 } } ] },
+      { shape: 'box', x: 0.7, z: 0.44, y: 0.09, w: 1.0, d: 0.4, h: 0.12, color: 'body', round: 0.3 },
+      { shape: 'box', x: 0.7, z: 0.12, y: 0.09, w: 1.4, d: 0.2, h: 0.43, color: 'body', round: 0.3, tiltU: -6, seams: 5 },
+      { shape: 'box', x: 0.1, z: 0.44, y: 0.09, w: 0.2, d: 0.4, h: 0.16, color: 'body', round: 0.3 },
+      { shape: 'box', x: 1.3, z: 0.44, y: 0.09, w: 0.2, d: 0.4, h: 0.16, color: 'body', round: 0.3 },
+      { shape: 'cyl', axis: 'v', x: 0.08, z: 0.445, y: 0.24, w: 0.24, d: 0.45, h: 0.2, color: 'body', round: 0.6 },
+      { shape: 'cyl', axis: 'v', x: 1.32, z: 0.445, y: 0.24, w: 0.24, d: 0.45, h: 0.2, color: 'body', round: 0.6 },
+      { shape: 'box', x: 0.7, z: 0.44, y: 0.21, w: 1.0, d: 0.4, h: 0.09, color: 'body', round: 0.7, quilt: { n: 5, m: 2 } } ] },
 
   { name: '懶骨頭', w: 0.8, d: 0.78, h: 0.56, place: 'rightWall',
     colors: { bag: '#e0a943', pillow: '#e9a6b3' },

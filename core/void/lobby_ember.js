@@ -668,7 +668,8 @@
                 const d = walking ? (b.dir || 0) : 0;
                 view = d === 3 ? 'back' : (d === 1 || d === 2) ? 'side' : 'front';
                 mirror = d === 2;
-                motion = walking ? (n._tray ? (view === 'side' ? 'trayWalk' : 'tray') : 'walk') : (n._tray ? 'tray' : 'idle');
+                const RF = window.ROOM_FURNITURE;   // 上下走端盤：衣櫥只有站著端盤，踏步借房間那支 stepMotion（沒載到就照舊）
+                motion = walking ? (n._tray ? (view === 'side' ? 'trayWalk' : RF && RF.stepMotion ? RF.stepMotion(c, 'trayStep') : 'tray') : 'walk') : (n._tray ? 'tray' : 'idle');
             }
         }
         const mode = seat ? 'seat' : (walking ? 'walk:' : 'stand:') + motion + view;

@@ -347,22 +347,23 @@
         g += '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.025) + '"/></filter></defs>';
         g += '<path d="' + roundPath(sh, pxm * 0.03) + '" fill="#2b1a0c" opacity="0.2" filter="url(#' + id + 'b)"/>';
         // 靠桌子那兩支腳 → 椅面 → 椅墊 → 外側兩支腳＋椅背（離鏡頭近的最後畫）
-        g += box(room, F, u0 + 0.015, u0 + 0.015 + LEG, v0 + 0.015, v0 + 0.015 + LEG, 0, SEAT - ST, wood, { round: 0.01 });
-        g += box(room, F, u1 - 0.015 - LEG, u1 - 0.015, v0 + 0.015, v0 + 0.015 + LEG, 0, SEAT - ST, wood, { round: 0.01 });
-        g += box(room, F, u0, u1, v0, v1, SEAT - ST, SEAT, wood, { round: 0.015 });
-        g += box(room, F, u0 + 0.025, u1 - 0.025, v0 + 0.02, v1 - BT - 0.01, SEAT, SEAT + 0.03, cush, { round: 0.03 });
-        g += box(room, F, u0 + 0.015, u0 + 0.015 + LEG, v1 - 0.015 - LEG, v1 - 0.015, 0, SEAT - ST, wood, { round: 0.01 });
-        g += box(room, F, u1 - 0.015 - LEG, u1 - 0.015, v1 - 0.015 - LEG, v1 - 0.015, 0, SEAT - ST, wood, { round: 0.01 });
+        var ps = [], add = function (a0, a1, c0, c1, y0, y1, col, r) { ps.push({ b: [a0, a1, c0, c1, y0, y1], svg: box(room, F, a0, a1, c0, c1, y0, y1, col, { round: r }) }); return ps[ps.length - 1].svg; };   // 前後照鏡頭排：鏡頭在旁邊的時候，椅墊要蓋住椅背柱子的下半截
+        add(u0 + 0.015, u0 + 0.015 + LEG, v0 + 0.015, v0 + 0.015 + LEG, 0, SEAT - ST, wood, 0.01);
+        add(u1 - 0.015 - LEG, u1 - 0.015, v0 + 0.015, v0 + 0.015 + LEG, 0, SEAT - ST, wood, 0.01);
+        add(u0, u1, v0, v1, SEAT - ST, SEAT, wood, 0.015);
+        add(u0 + 0.025, u1 - 0.025, v0 + 0.02, v1 - BT - 0.01, SEAT, SEAT + 0.03, cush, 0.03);
+        add(u0 + 0.015, u0 + 0.015 + LEG, v1 - 0.015 - LEG, v1 - 0.015, 0, SEAT - ST, wood, 0.01);
+        add(u1 - 0.015 - LEG, u1 - 0.015, v1 - 0.015 - LEG, v1 - 0.015, 0, SEAT - ST, wood, 0.01);
         // 椅背：兩根柱子＋上面一塊圓圓的背板
         var by0 = BACK - 0.13;
-        var b1 = box(room, F, u0 + 0.02, u0 + 0.02 + LEG, v1 - BT, v1, SEAT, by0, wood, { round: 0.01 });
-        var b2 = box(room, F, u1 - 0.02 - LEG, u1 - 0.02, v1 - BT, v1, SEAT, by0, wood, { round: 0.01 });
-        var b3 = box(room, F, u0, u1, v1 - BT - 0.003, v1 + 0.003, by0, BACK, wood, { round: 0.03 });
-        g += b1 + b2 + b3;
+        var b1 = add(u0 + 0.02, u0 + 0.02 + LEG, v1 - BT, v1, SEAT, by0, wood, 0.01);
+        var b2 = add(u1 - 0.02 - LEG, u1 - 0.02, v1 - BT, v1, SEAT, by0, wood, 0.01);
+        var b3 = add(u0, u1, v1 - BT - 0.003, v1 + 0.003, by0, BACK, wood, 0.03);
+        g += _rfCore.boxOrder(room, F, ps);
         var fp = [F.at(u0, v0, 0), F.at(u1, v0, 0), F.at(u1, v1, 0), F.at(u0, v1, 0)].map(S);
         var isSide = deskObj.place === 'leftWall' || deskObj.place === 'rightWall';
         var sideSign = deskObj.place === 'backRight' ? -1 : 1;
-        var seatP = F.at(deskObj._kneeU, (v0 + v1) / 2 - 0.02, SEAT + 0.03);
+        var seatP = F.at(deskObj._kneeU, (v0 + v1) / 2 + (isSide ? 0.05 : -0.02), SEAT + 0.03);   // 側坐往椅背靠：坐太前面，頭和上半身會整個壓在桌面上
         var stP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.16), (v0 + v1) / 2, 0);
         var fmP = F.at(deskObj._kneeU + sideSign * (CW / 2 + 0.26), v1 + 0.08, 0);
         var me = { name: '書桌椅子', place: deskObj.place, size: { w: CW, l: CD, h: BACK }, svg: '<g class="rf-chair" data-furniture="deskChair">' + g + '</g>', footprint: fp, depth: Math.min(_camDist(room, F.at((u0 + u1) / 2, (v0 + v1) / 2, 0)), deskObj.depth - 0.001),   // 椅子一律排在自己那張書桌前面（書桌靠側牆時桌子中心反而離鏡頭近，整張桌子連後桌腳蓋到椅墊上） boxes: _endCollect(),
@@ -535,7 +536,7 @@
         // 底座：比櫃身往內縮、暗一點
         g += box(room, F, 0.03, W - 0.03, 0.01, L - 0.03, 0, BASE, tone(shade(C.wood, -0.22)), { round: 0.015 });
         // 櫃身
-        g += box(room, F, 0, W, 0, L, BASE, H - CAP + 0.01, wood, { round: 0.03 });
+        var body = box(room, F, 0, W, 0, L, BASE, H - CAP + 0.01, wood, { round: 0.03 }), g0 = g; g = '';
         // 門：櫃身正面上兩片淺一點的板，中間一條縫，靠縫各一支直把手；opt.open > 0 時露出裡面掛衣桿與衣服、兩扇門往外轉開
         var wOpen = Math.max(0, Math.min(1, +opt.open || 0)), frontDoor = '';
         if (wOpen > 0.01) {
@@ -583,6 +584,7 @@
         })();
         }
         // 頂蓋：比櫃身寬一點、往前凸一點，上緣兩角磨得圓圓的（slab，從牆擠到前面）
+        g = g0 + _rfCore.frontPart(room, F, L, body, g); if (!_rfCore.facesCam(room, F, L)) frontDoor = '';
         g += roundCap(room, F, W, L, H, CAP, wood);
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S);
         var wst = F.at(W * 0.5, L + 0.34, 0), wSide = place === 'leftWall' || place === 'rightWall';
@@ -754,8 +756,7 @@
         function side(atLow) { return atLow ? box(room, F, 0, SIDE, 0, L, BASE, TOPIN + 0.01, wood, { round: 0.01 }) : box(room, F, W - SIDE, W, 0, L, BASE, TOPIN + 0.01, wood, { round: 0.01 }); }
         // 底座（跟衣櫃一樣往內縮、暗一點）→ 背板 → 背對鏡頭那片側板
         g += box(room, F, 0.03, W - 0.03, 0.01, L - 0.03, 0, BASE, tone(shade(C.wood, -0.22)), { round: 0.015 });
-        g += box(room, F, SIDE * 0.5, W - SIDE * 0.5, 0, BACK, BASE, TOPIN, back, { round: 0.008 });
-        g += side(!lowFacesCam);
+        var backP = box(room, F, SIDE * 0.5, W - SIDE * 0.5, 0, BACK, BASE, TOPIN, back, { round: 0.008 }), g0 = g + side(!lowFacesCam); g = '';
         // 一層一層：層板 → 這層的書（下一層的層板會蓋在上一層的書上面，順序要這樣）
         var rows = opt.rows || [[0.65, false], [0.4, true], [0.7, false], [0.35, true]];
         var N = rows.length, step = (TOPIN - BASE) / N, inner = W - SIDE * 2;
@@ -767,7 +768,7 @@
             var nBooks = Math.max(0, Math.round(inner * rows[i][0] / 0.034) - (i === 2 && opt.taken ? 1 : 0));
             g += bookRow(room, K, y + T, step - T * 2, nBooks, i % 2 ? !bookFromLow : bookFromLow, rows[i][1]);
         }
-        g += side(lowFacesCam);
+        g = g0 + _rfCore.frontPart(room, F, L, backP, g) + side(lowFacesCam);
         g += roundCap(room, F, W, L, H, CAP, wood);
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S);
         var st = F.at(W * 0.5, L + 0.30, 0), isSide = wf.place === 'leftWall' || wf.place === 'rightWall';

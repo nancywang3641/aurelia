@@ -71,10 +71,10 @@
             softBox(room, F, 0.02, W - 0.02, 0, 0.2, LEG, BACK, fr, 0.09),                           // 椅背
             softBox(room, F, 0, AW, 0, L, LEG, ARM, fr, AW / 2),                                     // 扶手（u=0 那頭）
             softBox(room, F, W - AW, W, 0, L, LEG, ARM, fr, AW / 2),                                 // 扶手（u=W 那頭）
-            softBox(room, F, a0 + 0.005, mid - 0.004, 0.14, 0.3, SEAT - 0.05, 0.47, back, 0.07),     // 靠墊×2
-            softBox(room, F, mid + 0.004, a1 - 0.005, 0.14, 0.3, SEAT - 0.05, 0.47, back, 0.07),
-            softBox(room, F, a0 + 0.005, mid - 0.004, 0.2, L - 0.005, SEAT - 0.075, SEAT + 0.02, seat, 0.05),   // 坐墊×2
-            softBox(room, F, mid + 0.004, a1 - 0.005, 0.2, L - 0.005, SEAT - 0.075, SEAT + 0.02, seat, 0.05),
+            softBox(room, F, a0 + 0.005, mid - 0.004, 0.2, 0.31, SEAT - 0.075, 0.47, back, 0.055),     // 靠墊×2（靠墊、坐墊、椅背只准貼著，插進去前後就排不出來）
+            softBox(room, F, mid + 0.004, a1 - 0.005, 0.2, 0.31, SEAT - 0.075, 0.47, back, 0.055),
+            softBox(room, F, a0 + 0.005, mid - 0.004, 0.31, L - 0.005, SEAT - 0.075, SEAT + 0.02, seat, 0.05),   // 坐墊×2
+            softBox(room, F, mid + 0.004, a1 - 0.005, 0.31, L - 0.005, SEAT - 0.075, SEAT + 0.02, seat, 0.05),
             _softPillow(room, F, nearW ? AW + 0.07 : W - AW - 0.07, 0.42, SEAT + 0.115, C, nearW ? 1 : -1) || softBox(room, F, pu, pu + 0.22, 0.3, 0.4, SEAT + 0.02, SEAT + 0.2, pil, 0.05)   // 抱枕（遠的那頭）
         ];
         ['底座', '椅背', '扶手0', '扶手W', '靠墊A', '靠墊B', '坐墊A', '坐墊B', '抱枕'].forEach(function (nm, i) { parts[i].nm = nm; });
@@ -147,8 +147,7 @@
         g += _shadowUnder(room, F, W, L, id, 0.2);
         [[0.04, 0.04], [W - 0.08, 0.04], [0.04, L - 0.08], [W - 0.08, L - 0.08]].sort(function (a, b) { return _camDist(room, F.at(b[0], b[1], 0)) - _camDist(room, F.at(a[0], a[1], 0)); })
             .forEach(function (p) { g += box(room, F, p[0], p[0] + 0.035, p[1], p[1] + 0.035, 0, 0.06, knob, { round: 0.01 }); });
-        g += box(room, F, 0, W, 0, L, 0.05, H - 0.03, body, { round: 0.025 });
-        g += box(room, F, -0.01, W + 0.01, -0.005, L + 0.01, H - 0.03, H, topC, { round: 0.02 });
+        var bodyP = box(room, F, 0, W, 0, L, 0.05, H - 0.03, body, { round: 0.025 }) + box(room, F, -0.01, W + 0.01, -0.005, L + 0.01, H - 0.03, H, topC, { round: 0.02 }), g0 = g; g = '';
         // 前面兩格抽屜：細線框＋中間一顆木頭圓把手
         var vf = L + 0.002;
         [[0.05, W / 2 - 0.02], [W / 2 + 0.02, W - 0.05]].forEach(function (q) {
@@ -157,6 +156,7 @@
             var cu = (q[0] + q[1]) / 2;
             g += box(room, F, cu - 0.025, cu + 0.025, L, L + 0.02, (H + 0.03) / 2 - 0.02, (H + 0.03) / 2 + 0.02, knob, { round: 0.012 });
         });
+        g = g0 + _rfCore.frontPart(room, F, L, bodyP, g);
         // 電視：底座 → 脖子 → 螢幕外框（厚 0.05）→ 螢幕面
         var TW = small ? 0.56 : 0.66, TH = small ? 0.34 : 0.40, cu2 = W / 2, sv = L * 0.5, y0 = H + 0.065, y1 = y0 + TH;
         g += box(room, F, cu2 - 0.12, cu2 + 0.12, sv - 0.07, sv + 0.07, H, H + 0.016, tvc, { round: 0.012 });
@@ -169,7 +169,7 @@
         var vs = sv + 0.031, i0 = cu2 - TW / 2 + 0.025, i1 = cu2 + TW / 2 - 0.025, j0 = y0 + 0.025, j1 = y1 - 0.025;
         function sq(a, b) { return S(F.at(i0 + (i1 - i0) * a, vs, j1 - (j1 - j0) * b)); }   // 螢幕上的一點：a＝左→右、b＝上→下
         var scr = [sq(0, 0), sq(1, 0), sq(1, 1), sq(0, 1)];
-        g += '<path d="' + roundPath(scr, pxm * 0.01) + '" fill="' + C.screen + '"/>';
+        if (_rfCore.facesCam(room, F, sv + 0.03)) g += '<path d="' + roundPath(scr, pxm * 0.01) + '" fill="' + C.screen + '"/>';
         if (on > 0.01) {
             var fl = 0.9 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 2.1), cid = id + 's', pg = function (arr) { return _polyD(arr.map(function (q) { return sq(q[0], q[1]); })); };
             g += '<clipPath id="' + cid + '"><path d="' + _polyD(scr) + '"/></clipPath><g clip-path="url(#' + cid + ')" opacity="' + _f(on * fl) + '">';
@@ -374,7 +374,7 @@
         g += _shadowUnder(room, F, W, L, id, 0.22);
         var BASE = 0.05, TT = 0.025, CB = BASE + 0.012, CT = H - TT - 0.012, DT = 0.018, m = 0.022;
         g += box(room, F, 0.02, W - 0.02, 0.02, L - 0.03, 0, BASE + 0.005, tone(shade(C.body, -0.2), -0.35), { round: 0.01 });   // 踢腳（往裡縮一點）
-        g += box(room, F, 0, W, 0, L, BASE, H - TT + 0.004, body, { round: 0.02 });
+        var bodyP = box(room, F, 0, W, 0, L, BASE, H - TT + 0.004, body, { round: 0.02 }), g0 = g; g = '';
         // 開著：櫃口裡面（深一點的米色）→ 下層板＋兩雙鞋 → 中層板＋兩雙鞋（上層在上面、後畫），全部裁在櫃口裡
         if (open > 0.01) {
             var oq = [F.at(m, L + 0.001, CB), F.at(W - m, L + 0.001, CB), F.at(W - m, L + 0.001, CT), F.at(m, L + 0.001, CT)].map(S), cid = id + 'c';
@@ -411,6 +411,7 @@
             var ku = hd[1] * (dw - 0.035), kb = box(room, Fd, ku - 0.013, ku + 0.013, DT, DT + 0.016, yc + 0.04, yc + 0.066, knob, { round: 0.011 });
             return { svg: outVis ? dr + kb : kb + dr, d: _camDist(room, dc) };
         }).sort(function (a, b) { return b.d - a.d; }).forEach(function (q) { g += q.svg; });
+        g = g0 + _rfCore.frontPart(room, F, L, bodyP, g);
         g += box(room, F, -0.008, W + 0.008, -0.004, L + 0.02, H - TT, H, topC, { round: 0.015 });
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S), st = F.at(W / 2, L + 0.2, 0), st2 = F.at(W * 0.7, L + 0.19, 0);
         return { name: '鞋櫃', place: place, open: open, size: { w: W, l: L, h: H }, svg: '<g class="rf-shoes" data-furniture="shoeCabinet">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, L / 2, 0)), boxes: _endCollect(), _frame: F,

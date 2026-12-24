@@ -38,7 +38,7 @@
         g += '<defs><filter id="' + id + 'b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + _f(pxm * 0.035) + '"/></filter></defs>';
         g += '<path d="' + roundPath(sh, pxm * 0.05) + '" fill="#2b1a0c" opacity="0.24" filter="url(#' + id + 'b)"/>';
         g += box(room, F, 0.03, W - 0.03, 0.02, VB - 0.02, 0, BASE, tone(shade(C.body, -0.35), -0.4), { round: 0.012 });
-        g += box(room, F, 0, W, 0, VB, BASE, H, body, { round: 0.045 });
+        var bodyP = box(room, F, 0, W, 0, VB, BASE, H, body, { round: 0.045 }), g0 = g; g = '';
         // 門軸：離鏡頭遠的那一頭
         var hingeU = _camDist(room, F.at(0, L, H / 2)) > _camDist(room, F.at(W, L, H / 2)) ? 0 : W, dir = hingeU === 0 ? 1 : -1;
         // 裡面（門開了才看得到）：只畫在開口那一塊裡（clip），從裡往外：底色 → 背板 → 下層食物 → 層板 → 上層食物
@@ -71,8 +71,7 @@
         var handle = function (Fh, uu, y0, y1) { return box(room, Fh, uu - 0.012, uu + 0.012, T, T + 0.022, y0, y1, hd, { round: 0.008 }); };
         // 上面冷凍那扇（不開）
         var Ff = turnFrame(F, hingeU, VB, 0), fu0 = dir > 0 ? 0 : -W, fu1 = fu0 + W, freeU = dir * (W - 0.06);
-        g += box(room, Ff, fu0, fu1, 0, T, SPLIT + 0.006, H - 0.008, body, { round: 0.035 });
-        g += handle(Ff, freeU, SPLIT + 0.04, SPLIT + 0.14);
+        g += _rfCore.frontPart(room, F, VB, box(room, Ff, fu0, fu1, 0, T, SPLIT + 0.006, H - 0.008, body, { round: 0.035 }), handle(Ff, freeU, SPLIT + 0.04, SPLIT + 0.14));
         // 下面冷藏那扇：以門軸轉 open×100°，往外（房間那邊）轉
         var ang = open * 100 * Math.PI / 180, sg = 1;
         var t1 = turnFrame(F, hingeU, VB, ang), fe = [t1.U[0] * dir, t1.U[1] * dir];
@@ -81,6 +80,7 @@
         var dc = Fd.at((fu0 + fu1) / 2, T, (BASE + SPLIT) / 2), outVis = Fd.V[0] * (cam[0] - dc[0]) + Fd.V[1] * (cam[2] - dc[2]) > 0;
         var dH = handle(Fd, freeU, SPLIT - 0.24, SPLIT - 0.06), dB = box(room, Fd, fu0, fu1, 0, T, BASE + 0.006, SPLIT - 0.006, body, { round: 0.035 });
         g += outVis ? dB + dH : dH + dB;
+        g = g0 + _rfCore.frontPart(room, F, VB, bodyP, g);
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, L, 0), F.at(0, L, 0)].map(S);
         // 開冰箱站哪：側牆＝站在門把那頭外面（靠鏡頭那邊）、離冰箱正面 0.18，才不會擋住門和裡面（站正前面會整個擋掉）；
         // 後牆＝站在門把那一側、冰箱外面一點（Q 版頭比冰箱還寬，站正前面整台擋掉），背對鏡頭、伸手過去拉。側面：左牆臉朝左、右牆鏡射。
@@ -594,8 +594,7 @@
         function S(p) { return room.project(p[0], p[1], p[2]); }
         _rfState._collect = [];
         g += _shadowUnder(room, F, W, L, id, 0.2);
-        g += box(room, F, 0.006, W - 0.006, 0.006, L - 0.006, 0, H - 0.045, tone(C.body, -0.32), { round: 0.03 });
-        g += box(room, F, W / 2 - 0.045, W / 2 + 0.045, L - 0.01, L + 0.028, 0.012, 0.034, tone(C.pedal, -0.35), { round: 0.01 });
+        g += _rfCore.frontPart(room, F, L, box(room, F, 0.006, W - 0.006, 0.006, L - 0.006, 0, H - 0.045, tone(C.body, -0.32), { round: 0.03 }), box(room, F, W / 2 - 0.045, W / 2 + 0.045, L - 0.01, L + 0.028, 0.012, 0.034, tone(C.pedal, -0.35), { round: 0.01 }));
         var lid = Math.max(0, Math.min(1, +opt.lid || 0));
         if (lid > 0.01) {
             var pxm = room.personH / 1.7, mouth = [F.at(0.02, 0.02, H - 0.045), F.at(W - 0.02, 0.02, H - 0.045), F.at(W - 0.02, L - 0.02, H - 0.045), F.at(0.02, L - 0.02, H - 0.045)].map(S);

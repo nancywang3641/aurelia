@@ -84,13 +84,14 @@
         g += _shadowUnder(room, F, W, L, id, 0.22);
         // 底座 → 櫃身 → 兩扇門＋木圓把手（門內側下角）
         g += box(room, F, 0.025, W - 0.025, 0.01, VB - 0.035, 0, BASE, baseC, { round: 0.012 });
-        g += box(room, F, 0, W, 0, VB, BASE, H - TOP + 0.005, bodyC, { round: 0.025 });
+        var bodyP = box(room, F, 0, W, 0, VB, BASE, H - TOP + 0.005, bodyC, { round: 0.025 }), g0 = g; g = '';
         var v = VB + 0.003, py0 = BASE + 0.025, py1 = H - TOP - 0.025, mid = W / 2;
         [[0.025, mid - 0.006], [mid + 0.006, W - 0.025]].forEach(function (d, i) {
             g += '<path d="' + roundPath(fquad(d[0], d[1], py0, py1, v), pxm * 0.022) + '" fill="' + C.door + '" stroke="' + bodyC.edge + '" stroke-width="' + _f(sw) + '" stroke-opacity="0.5"/>';
             var k = S(F.at(i ? d[0] + 0.035 : d[1] - 0.035, v + 0.004, py1 - 0.05));
             g += '<circle cx="' + _f(k[0]) + '" cy="' + _f(k[1]) + '" r="' + _f(Math.max(2, pxm * 0.016)) + '" fill="' + C.handle + '" stroke="' + wood.edge + '" stroke-width="' + _f(sw * 0.8) + '"/>';
         });
+        g = g0 + _rfCore.frontPart(room, F, VB, bodyP, g);
         // 檯面（往前凸一點）＋正面一條淺木前緣
         g += box(room, F, -0.012, W + 0.012, 0, L, H - TOP, H, topC, { round: 0.015 });
         g += '<path d="' + roundPath(fquad(-0.006, W + 0.006, H - TOP + 0.006, H - 0.008, L + 0.001), pxm * 0.008) + '" fill="' + C.wood + '"/>';

@@ -906,8 +906,8 @@
         const w = walkAt(p.walk, t), q0 = R.project(w.x, 0, w.z), q1 = R.project(w.x + w.dx, 0, w.z + w.dz);
         const sx = q1[0] - q0[0], sy = q1[1] - q0[1], view = Math.abs(sx) > Math.abs(sy) * 1.1 ? 'side' : sy > 0 ? 'front' : 'back';
         const carry = p.walk.then && (p.walk.then.load || p.walk.then.kind === 'eat' || p.walk.then.kind === 'eatLap');
-        let inner = strip(c.frame({ motion: carry ? (view === 'side' ? 'trayWalk' : 'tray') : 'walk', view, t: (t - p.walk.t0) * WALKK }));
-        if (carry) { inner = RF.decorateFrame(c, p.walk.then.load || 'carryPlate', 0, inner, view); if (view !== 'side') inner = '<g transform="translate(0 ' + (-Math.abs(Math.sin((t - p.walk.t0) * Math.PI / 0.45)) * 6).toFixed(1) + ')">' + inner + '</g>'; }
+        let inner = strip(c.frame({ motion: carry ? (view === 'side' ? 'trayWalk' : RF.stepMotion(c, 'trayStep')) : 'walk', view, t: (t - p.walk.t0) * WALKK }));
+        if (carry) inner = RF.decorateFrame(c, p.walk.then.load || 'carryPlate', 0, inner, view);
         if (p.walk.then?.kind === 'read' && p.walk.then.seat && view === 'side')
           inner = RF.decorateFrame(c, 'readBook', actLen('read') * .24, inner, view);
         const rid = remoteAway(p, t);
@@ -989,9 +989,9 @@
           const sw = Math.sin(at * 1.05) * 0.24, dir = Math.cos(at * 1.05);
           const px = Math.max(D.iL + 0.24, Math.min(D.iR - 0.24, u.x + (u.view === 'back' ? sw : 0.14)));
           const pz = Math.max(D.iF + 0.24, Math.min(D.iB - 0.24, u.z + (u.view === 'back' ? 0.12 : sw)));
-          const vw = Math.abs(dir) > 0.45 ? 'side' : 'front', mir = vw === 'side' ? (dir > 0) : false;
-          const expr = (at % 6) > 4.0 ? 'happy' : undefined;
-          const inner = strip(c.frame({ motion: mot, view: vw, t: at, expr }));
+          // 在移動的時候踏步、面向走的方向（後牆那邊左右走＝側面；側牆那邊往裡走＝背面、往外走＝正面）；到兩頭快停住才站著掃
+          const go = Math.abs(dir) > 0.3, vw = !go ? 'front' : u.view === 'back' ? 'side' : dir > 0 ? 'back' : 'front', mir = vw === 'side' ? (dir > 0) : false;
+          const inner = strip(c.frame({ motion: go ? RF.stepMotion(c, mot + 'Step') : mot, view: vw, t: at }));
           return wrap(RF.personStanding(R, px, pz, { inner, box: c.box({ motion: 'idle', view: vw }), mirror: mir }), px, pz);
         }
         if (a.kind === 'hang') {
@@ -1109,7 +1109,7 @@
         if (a.kind === 'eatLap' && ob.spots && ob.spots.sit) {
           const sp = seatSpot(ob, a.slot), vw = sp.view || 'side', e = lapAt(c, at), pos = RF.actionSeat('sitChair', e.sc, sp, a.at), box = c.box({ motion: 'idle', view: vw });
           if (e.ph === 'walk') {
-            const inner = RF.decorateFrame(c, 'carryPlate', 0, strip(c.frame({ motion: vw === 'side' ? 'trayWalk' : 'tray', view: vw, t: at })), vw);
+            const inner = RF.decorateFrame(c, 'carryPlate', 0, strip(c.frame({ motion: vw === 'side' ? 'trayWalk' : RF.stepMotion(c, 'trayStep'), view: vw, t: at })), vw);
             return wrap(RF.personStanding(R, pos.x, pos.z, { inner, box, mirror: sp.mirror }), pos.x, pos.z);
           }
           let inner;

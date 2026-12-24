@@ -262,6 +262,18 @@
     }
 
     // 一個方塊：整塊輪廓先鋪一層（帶描邊＝軟軟的外框），看得到的面再一面一面疊上去
+    // 家具的正面（V 那面，v＝多深）朝不朝鏡頭。好幾間房共用一顆鏡頭時，靠牆的家具會被看到背面：門、抽屜、把手這些畫在正面的東西要先問這個
+    function facesCam(room, F, v) { var c = room.cam, p = F.at(0, v, 0); return F.V[0] * (c[0] - p[0]) + F.V[1] * (c[2] - p[2]) > 1e-6; }
+    // 正面的細節接在櫃身後面畫；正面背對鏡頭就排到櫃身前面畫（整個被櫃身蓋住）
+    function frontPart(room, F, v, body, front) { return facesCam(room, F, v) ? body + front : front + body; }
+    // 一疊方塊照鏡頭排前後：兩塊之間找得到一刀切開的平面，跟鏡頭同一邊的後畫。list＝[{ b:[u0,u1,v0,v1,y0,y1], svg }]；回傳排好的 svg
+    function boxOrder(room, F, list) {
+        var c = room.cam, o = F.at(0, 0, 0), T = 0.004, cf = [(c[0] - o[0]) * F.U[0] + (c[2] - o[2]) * F.U[1], (c[0] - o[0]) * F.V[0] + (c[2] - o[2]) * F.V[1], c[1]];
+        function first(a, b) { for (var i = 0; i < 3; i++) { var a0 = a.b[i * 2], a1 = a.b[i * 2 + 1], b0 = b.b[i * 2], b1 = b.b[i * 2 + 1]; if (a1 <= b0 + T && cf[i] > b0) return true; if (b1 <= a0 + T && cf[i] < a0) return true; } return false; }
+        var ps = list.slice(), out = '';
+        while (ps.length) { var k = 0; for (var i = 0; i < ps.length; i++) if (!ps.some(function (q, j) { return j !== i && first(q, ps[i]) && !first(ps[i], q); })) { k = i; break; } out += ps[k].svg; ps.splice(k, 1); }
+        return out;
+    }
     function box(room, F, u0, u1, v0, v1, y0, y1, col, opt) {
         opt = opt || {};
         var pxm = room.personH / 1.7;           // 這間房一公尺大約幾 px
@@ -567,6 +579,7 @@
         }
         g += '<path d="' + _polyD([q0, q1, q2, q3]) + '" fill="none" stroke="' + shade(C.frame, -0.3) + '" stroke-width="' + _f(Math.max(0.8, pxm * 0.007)) + '" stroke-opacity="0.55"/>';
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, 0.05, 0), F.at(0, 0.05, 0)].map(S);
+        if (!facesCam(room, F, 0)) g = '';   // 鏡頭在這面牆的背後＝看不到牆上的東西
         return { name: '掛畫', place: place, size: { w: _f(W), l: TD, h: _f(y1) }, svg: '<g class="rf-wallart" data-furniture="wallArt">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, TD, 0)) + 0.05, boxes: _endCollect(), wall: true };
     }
     // 🎸 海報（年輕人房間壁掛無框海報＋四角和紙膠帶）：支援 4 種尺寸（s／m／l／wide）、4 款年輕潮風預設圖（opt.art 0~3）、自訂上傳圖片（opt.img）。
@@ -643,6 +656,7 @@
             g += '<path d="' + pg(tp) + '" fill="' + tpC[ti] + '" opacity="0.86" stroke="#b59c6b" stroke-width="0.6"/>';
         });
         var fp = [F.at(0, 0, 0), F.at(W, 0, 0), F.at(W, 0.04, 0), F.at(0, 0.04, 0)].map(S);
+        if (!facesCam(room, F, 0)) g = '';
         return { name: '海報', place: place, size: { w: _f(W), l: PV, h: _f(y1) }, svg: '<g class="rf-wallposter" data-furniture="wallPoster">' + g + '</g>', footprint: fp, depth: _camDist(room, F.at(W / 2, PV, 0)) + 0.05, boxes: _endCollect(), wall: true };
     }
     // 🪴 牆架（壁掛木層板＋可愛擺飾）：支援 3 種長度（s／m／l）與 4 種擺飾主題（mix 精選混搭／books 迷你書架／plants 綠意盆栽／tea 咖啡杯組）；
@@ -1366,6 +1380,24 @@
     function actionExpr(id, t) { var A = ACTIONS[id]; if (!A) return null; var u = t / A.len, last = null; A.keys.forEach(function (k) { if (k.t <= u) last = k; }); return last && last.expr ? last.expr : null; }
     // 把動作裝進衣櫥小人（ember-runtime 的角色 c；跟動作工坊 install 一樣塞進那個人的身體面板 M.MOTIONS／M.SIDE_MOTIONS）→ 回傳動作名，c.frame({motion: 名字}) 就能畫
     //   opt.hand（背面用，家具 spots.use.hand）：門把在畫面右邊＝+1、左邊＝-1；背面那份動作用 keysBack，照它翻手
+    // 🚶 邊走邊做：端盤走（正面、背面；側面衣櫥本來就有 trayWalk）、掃地、拖地。手和道具照衣櫥原本那支，只補踏步的腳和一點點上下（腳的寫法同衣櫥 hop／walkSide），
+    //   不然人在地上移動、腳卻釘著，看起來像平移。回傳動作名；拿不到底稿（照片版的替身）就只回名字
+    var STEPS = { trayStep: ['tray', 0.9, 4], sweepStep: ['sweep', 1.8, 2], mopStep: ['mop', 1.8, 2] };
+    function stepMotion(c, id) {
+        var A = STEPS[id], M = c && c.M; if (!A || !M || M.MOTIONS[id]) return id;
+        var make = function (T, side) {
+            var src = T && T[A[0]]; if (!src || !src.at) return null;
+            return { name: src.name + '（走）', len: A[1], at: function (t) {
+                var p = src.at(t), h = (t / 0.45) % 1, step = (t / 0.9) % 1 < 0.5 ? 0 : 1, up = Math.sin(Math.PI * h), sw = Math.sin(Math.PI * 2 * t / 0.9);
+                p.plant = true; p.body.dy = (p.body.dy || 0) - A[2] * up; p.fists.forEach(function (f) { if (A[0] === 'tray') f.y -= A[2] * 0.7 * up; });
+                if (side) { p.feet[0].dx = -8 * sw; p.feet[0].dy = -4 * Math.max(0, sw) * up; p.feet[1].dx = 8 * sw; p.feet[1].dy = -4 * Math.max(0, -sw) * up; }
+                else { p.feet[step].dy = -7 * up; p.feet[step].dx = (step ? 1 : -1) * 1.5 * up; }
+                return p;
+            } };
+        };
+        var f = make(M.MOTIONS, false), s = make(M.SIDE_MOTIONS, true); if (f) M.MOTIONS[id] = f; if (s) M.SIDE_MOTIONS[id] = s;
+        return id;
+    }
     function installAction(c, id, opt) {
         var A = ACTIONS[id], M = c && c.M; if (!A || !M) return null;
         opt = opt || {};
@@ -1474,12 +1506,12 @@
         return room.svg.replace(/<\/svg>\s*$/, add + '</svg>');
     }
 
-    win.ROOM_FURNITURE = { _kit: { softBox: softBox, wallLine: wallLine, stackOrder: _stackOrder, shadowUnder: _shadowUnder, camDist: _camDist, shade: shade, hull: hull, polyD: _polyD }, personOnSpot: personOnSpot, wallArt: wallArt, wallPoster: wallPoster, wallShelf: wallShelf, decorateFrame: decorateFrame, actionSeat: actionSeat, personSeated: personSeated, ACTIONS: ACTIONS, actionSpot: actionSpot, actionStir: actionStir, installAction: installAction, actionDoor: actionDoor, actionExpr: actionExpr, personStanding: personStanding, turnFrame: turnFrame, compose: compose, isSmall: isSmall, PLACES: ['backLeft', 'backRight', 'leftWall', 'rightWall'] };
+    win.ROOM_FURNITURE = { _kit: { softBox: softBox, wallLine: wallLine, stackOrder: _stackOrder, shadowUnder: _shadowUnder, camDist: _camDist, shade: shade, hull: hull, polyD: _polyD }, personOnSpot: personOnSpot, wallArt: wallArt, wallPoster: wallPoster, wallShelf: wallShelf, decorateFrame: decorateFrame, actionSeat: actionSeat, personSeated: personSeated, ACTIONS: ACTIONS, actionSpot: actionSpot, actionStir: actionStir, installAction: installAction, stepMotion: stepMotion, actionDoor: actionDoor, actionExpr: actionExpr, personStanding: personStanding, turnFrame: turnFrame, compose: compose, isSmall: isSmall, PLACES: ['backLeft', 'backRight', 'leftWall', 'rightWall'] };
     win.ROOM_FURNITURE.wetDrips = wetDrips;
 
     // ── 核心與房間檔的分工：各房間的家具和動作在 os_room_kit_<房間>.js，這支是核心（投影、畫法工具、動作播放、各房間都用的）
     //   房間檔用 ROOM_FURNITURE._core 借核心的工具，用 RF.xxx = … 把自己的家具接上；載入順序（由外面的載入清單負責）：核心 → 臥室 → 廚房 → 浴室 → 客廳 → 陽台
-    var _rfCore = { S: _rfState, parts: {}, _f: _f, roundPath: roundPath, hull: hull, shade: shade, frameOf: frameOf, turnFrame: turnFrame, box: box, slab: slab, _polyD: _polyD, tone: tone, personOnSpot: personOnSpot, _camDist: _camDist, _endCollect: _endCollect, isSmall: isSmall, wallFrame: wallFrame, cyl: cyl, ACTIONS: ACTIONS, _sampleOnce: _sampleOnce, wallLine: wallLine, _shadowUnder: _shadowUnder, _F0: _F0, slantLeg: slantLeg, actionStir: actionStir, personSeated: personSeated, softBox: softBox, _stackOrder: _stackOrder };
+    var _rfCore = { S: _rfState, parts: {}, _f: _f, roundPath: roundPath, hull: hull, shade: shade, frameOf: frameOf, turnFrame: turnFrame, box: box, facesCam: facesCam, frontPart: frontPart, boxOrder: boxOrder, slab: slab, _polyD: _polyD, tone: tone, personOnSpot: personOnSpot, _camDist: _camDist, _endCollect: _endCollect, isSmall: isSmall, wallFrame: wallFrame, cyl: cyl, ACTIONS: ACTIONS, _sampleOnce: _sampleOnce, wallLine: wallLine, _shadowUnder: _shadowUnder, _F0: _F0, slantLeg: slantLeg, actionStir: actionStir, personSeated: personSeated, softBox: softBox, _stackOrder: _stackOrder };
     win.ROOM_FURNITURE._core = _rfCore;
     // 手上拿的東西（新動作要畫道具）：房間檔用 RF.addDecorator(fn) 接，fn(c, id, t, svg, view, extra) 回傳新的 svg，排在原本那些之後
     var _decorators = [];

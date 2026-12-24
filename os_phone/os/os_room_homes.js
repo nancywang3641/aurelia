@@ -870,14 +870,14 @@
         { shape: 'cyl', x: 1.02, z: 0.08, y: 0, w: 0.04, d: 0.04, h: 0.07, color: 'leg' },
         { shape: 'cyl', x: 0.08, z: 0.52, y: 0, w: 0.04, d: 0.04, h: 0.07, color: 'leg' },
         { shape: 'cyl', x: 1.02, z: 0.52, y: 0, w: 0.04, d: 0.04, h: 0.07, color: 'leg' },
-        { shape: 'box', x: 0.55, z: 0.1, y: 0.06, w: 1.06, d: 0.18, h: 0.44, color: 'frame', round: 0.3 },
-        { shape: 'box', x: 0.55, z: 0.4, y: 0.06, w: 0.8, d: 0.4, h: 0.1, color: 'frame', round: 0.3 },
-        { shape: 'box', x: 0.08, z: 0.31, y: 0.06, w: 0.16, d: 0.6, h: 0.26, color: 'frame', round: 0.35 },
-        { shape: 'box', x: 1.02, z: 0.31, y: 0.06, w: 0.16, d: 0.6, h: 0.26, color: 'frame', round: 0.35 },
-        { shape: 'box', x: 0.355, z: 0.41, y: 0.15, w: 0.385, d: 0.4, h: 0.085, color: 'cushion', round: 0.6 },
-        { shape: 'box', x: 0.745, z: 0.41, y: 0.15, w: 0.385, d: 0.4, h: 0.085, color: 'cushion', round: 0.6 },
-        { shape: 'box', x: 0.355, z: 0.24, y: 0.2, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 },
-        { shape: 'box', x: 0.745, z: 0.24, y: 0.2, w: 0.385, d: 0.11, h: 0.26, color: 'cushion', round: 0.6 } ] },
+        { shape: 'box', x: 0.55, z: 0.1, y: 0.06, w: 1.1, d: 0.18, h: 0.44, color: 'frame', round: 0.3 },
+        { shape: 'box', x: 0.55, z: 0.4, y: 0.06, w: 0.78, d: 0.4, h: 0.1, color: 'frame', round: 0.3 },
+        { shape: 'box', x: 0.08, z: 0.4, y: 0.06, w: 0.16, d: 0.42, h: 0.26, color: 'frame', round: 0.35 },
+        { shape: 'box', x: 1.02, z: 0.4, y: 0.06, w: 0.16, d: 0.42, h: 0.26, color: 'frame', round: 0.35 },
+        { shape: 'box', x: 0.355, z: 0.45, y: 0.16, w: 0.385, d: 0.31, h: 0.085, color: 'cushion', round: 0.6 },
+        { shape: 'box', x: 0.745, z: 0.45, y: 0.16, w: 0.385, d: 0.31, h: 0.085, color: 'cushion', round: 0.6 },
+        { shape: 'box', x: 0.355, z: 0.242, y: 0.16, w: 0.385, d: 0.104, h: 0.3, color: 'cushion', round: 0.6 },
+        { shape: 'box', x: 0.745, z: 0.242, y: 0.16, w: 0.385, d: 0.104, h: 0.3, color: 'cushion', round: 0.6 } ] },
     // ── 壁燈（左右牆，沿用第 1 級）
     re('sconceL'), re('sconceR'),
     re('doormat')
@@ -967,27 +967,23 @@
     // ── 大辦公桌：中間、朝鏡頭；兩邊抽屜櫃＋中間前擋板，擋板內框和抽屜縫用貼花（不貼薄片，薄片疊面會透線）
     { id: 'desk', at: { place: 'back', along: -0.14, gap: 1.35 },
       name: '主管辦公桌', w: 1.3, d: 0.56, h: 0.42,
-      colors: { top: '#8c5a54', panel: '#5a2a3a', front: '#62304a', brass: COPPER },
+      colors: { top: '#8c5a54', panel: '#5a2a3a', front: '#62304a', drawer: '#6f3a52', brass: COPPER },
+      // 椅子在 z 小的那邊（桌子後面）：抽屜、放腿的空間都在那邊；朝外（z 大）是一整片擋板
       parts: [
-        { shape: 'box', x: 0.1, z: 0.28, y: 0, w: 0.21, d: 0.53, h: 0.022, color: 'brass', round: 0.2 },
-        { shape: 'box', x: 1.2, z: 0.28, y: 0, w: 0.21, d: 0.53, h: 0.022, color: 'brass', round: 0.2 },
-        { shape: 'box', x: 0.1, z: 0.28, y: 0.022, w: 0.2, d: 0.52, h: 0.365, color: 'panel', round: 0.15 },
-        { shape: 'box', x: 1.2, z: 0.28, y: 0.022, w: 0.2, d: 0.52, h: 0.365, color: 'panel', round: 0.15 },
-        { shape: 'box', x: 0.65, z: 0.5, y: 0.08, w: 0.9, d: 0.03, h: 0.307, color: 'front', round: 0.15 },
+        { shape: 'box', x: 0.13, z: 0.255, y: 0, w: 0.21, d: 0.44, h: 0.022, color: 'brass', round: 0.2 },
+        { shape: 'box', x: 1.17, z: 0.255, y: 0, w: 0.21, d: 0.44, h: 0.022, color: 'brass', round: 0.2 },
+        { shape: 'box', x: 0.13, z: 0.26, y: 0.022, w: 0.2, d: 0.45, h: 0.365, color: 'panel', round: 0.15 },
+        { shape: 'box', x: 1.17, z: 0.26, y: 0.022, w: 0.2, d: 0.45, h: 0.365, color: 'panel', round: 0.15 },
+        { shape: 'box', x: 0.13, z: 0.028, y: 0.06, w: 0.16, d: 0.01, h: 0.14, color: 'drawer', round: 0.1 },
+        { shape: 'box', x: 0.13, z: 0.028, y: 0.22, w: 0.16, d: 0.01, h: 0.14, color: 'drawer', round: 0.1 },
+        { shape: 'box', x: 1.17, z: 0.028, y: 0.06, w: 0.16, d: 0.01, h: 0.14, color: 'drawer', round: 0.1 },
+        { shape: 'box', x: 1.17, z: 0.028, y: 0.22, w: 0.16, d: 0.01, h: 0.14, color: 'drawer', round: 0.1 },
+        { shape: 'box', x: 0.65, z: 0.505, y: 0.02, w: 1.24, d: 0.035, h: 0.367, color: 'front', round: 0.15 },
         { shape: 'box', x: 0.65, z: 0.28, y: 0.387, w: 1.3, d: 0.56, h: 0.035, color: 'top', round: 0.25 } ],
       decals: [
-        { type: 'patch', plane: 'v', at: 0.516, a: [0.3, 1.0], b: [0.13, 0.34], color: '#6f3a52', stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.517, a: [0.3, 1.0], b: [0.355, 0.365], color: COPPER, stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.541, a: [0.02, 0.18], b: [0.255, 0.262], color: '#3e1c28', stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.541, a: [0.02, 0.18], b: [0.135, 0.142], color: '#3e1c28', stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.541, a: [1.12, 1.28], b: [0.255, 0.262], color: '#3e1c28', stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.541, a: [1.12, 1.28], b: [0.135, 0.142], color: '#3e1c28', stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.542, a: [0.07, 0.13], b: [0.31, 0.322], color: COPPER, stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.542, a: [0.07, 0.13], b: [0.19, 0.202], color: COPPER, stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.542, a: [0.07, 0.13], b: [0.07, 0.082], color: COPPER, stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.542, a: [1.17, 1.23], b: [0.31, 0.322], color: COPPER, stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.542, a: [1.17, 1.23], b: [0.19, 0.202], color: COPPER, stitch: 'none' },
-        { type: 'patch', plane: 'v', at: 0.542, a: [1.17, 1.23], b: [0.07, 0.082], color: COPPER, stitch: 'none' } ] },
+        { type: 'patch', plane: 'v', at: 0.524, a: [0.1, 1.2], b: [0.08, 0.31], color: '#6f3a52', stitch: 'none' },
+        { type: 'patch', plane: 'v', at: 0.525, a: [0.1, 1.2], b: [0.325, 0.335], color: COPPER, stitch: 'none' },
+        { type: 'patch', plane: 'v', at: 0.525, a: [0.1, 1.2], b: [0.055, 0.065], color: COPPER, stitch: 'none' } ] },
     // ── 辦公椅：第 2 級那張（高椅背），換酒紅皮；桌子正後面
     Object.assign({}, L2.chair, { at: { place: 'back', along: 0.73, gap: 0.97 }, name: '酒紅皮辦公椅',
       colors: { seat: '#7a2638', base: '#3a3038', wheel: '#241f26' } }),
@@ -1013,12 +1009,12 @@
         { shape: 'cyl', x: 1.2, z: 0.1, y: 0, w: 0.04, d: 0.04, h: 0.06, color: 'leg' },
         { shape: 'cyl', x: 0.1, z: 0.54, y: 0, w: 0.04, d: 0.04, h: 0.06, color: 'leg' },
         { shape: 'cyl', x: 1.2, z: 0.54, y: 0, w: 0.04, d: 0.04, h: 0.06, color: 'leg' },
-        { shape: 'box', x: 0.65, z: 0.32, y: 0.06, w: 1.26, d: 0.6, h: 0.1, color: 'frame', round: 0.3 },
-        { shape: 'box', x: 0.65, z: 0.08, y: 0.06, w: 1.26, d: 0.16, h: 0.16, color: 'frame', round: 0.3 },
+        { shape: 'box', x: 0.65, z: 0.39, y: 0.06, w: 0.96, d: 0.46, h: 0.1, color: 'frame', round: 0.3 },
+        { shape: 'box', x: 0.65, z: 0.085, y: 0.06, w: 0.96, d: 0.15, h: 0.09, color: 'frame', round: 0.3 },
         { shape: 'box', x: 0.085, z: 0.31, y: 0.06, w: 0.17, d: 0.6, h: 0.28, color: 'frame', round: 0.8 },
         { shape: 'box', x: 1.215, z: 0.31, y: 0.06, w: 0.17, d: 0.6, h: 0.28, color: 'frame', round: 0.8 },
-        { shape: 'box', x: 0.65, z: 0.4, y: 0.16, w: 0.96, d: 0.42, h: 0.085, color: 'cushion', round: 0.6 } ].concat(
-        [0, 1, 2, 3, 4, 5].map(function (i) { return { shape: 'box', x: 0.233 + i * 0.1667, z: 0.1, y: 0.15, w: 0.16, d: 0.13, h: 0.33, color: 'roll', round: 0.9 }; })) },
+        { shape: 'box', x: 0.65, z: 0.395, y: 0.16, w: 0.96, d: 0.44, h: 0.085, color: 'cushion', round: 0.6 } ].concat(
+        [0, 1, 2, 3, 4, 5].map(function (i) { return { shape: 'box', x: 0.25 + i * 0.16, z: 0.1, y: 0.15, w: 0.16, d: 0.13, h: 0.33, color: 'roll', round: 0.9 }; })) },
     re('doormat', { at: { place: 'back', along: -0.68, gap: 2.6 } })
   ];
   // 圓地毯（os_room_kit.js 的地毯是圓角方）：外圈銅色、裡面灰紫、一圈細線；平鋪最先畫
@@ -1551,7 +1547,7 @@
   var MINE_SOFAS = {
     classic: { label: '圓潤雙人沙發', opt: { colors: { frame: '#c08a3a', seat: '#d39d48', back: '#c08a3a', trim: '#a8742c', pillow: '#f2e6cf', leg: '#5b3d27' } } },
     wood: { label: '日式木框絨布', opt: { block: {"name":"日式實木框絨布沙發","w":1.26,"d":0.6,"h":0.52,"lineK":1,"colors":{"frame":"#7c4e2d","seat":"#4e7d47","back":"#477341","leg":"#6e4324","pillow":"#eadcc0"},"seat":{"x":0.63,"z":0.49,"y":0.25},"parts":[{"shape":"cyl","x":0.06,"z":0.1,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"cyl","x":1.2,"z":0.1,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"cyl","x":0.06,"z":0.53,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"cyl","x":1.2,"z":0.53,"y":0,"w":0.045,"d":0.045,"h":0.34,"color":"leg","top":1.25,"round":0.25},{"shape":"box","x":0.06,"z":0.315,"y":0.11,"w":0.04,"d":0.41,"h":0.05,"color":"frame","round":0.25},{"shape":"box","x":1.2,"z":0.315,"y":0.11,"w":0.04,"d":0.41,"h":0.05,"color":"frame","round":0.25},{"shape":"box","x":0.63,"z":0.53,"y":0.11,"w":1.12,"d":0.042,"h":0.05,"color":"frame","round":0.25},{"shape":"box","x":0.63,"z":0.31,"y":0.12,"w":1.1,"d":0.4,"h":0.04,"color":"frame","round":0.2},{"shape":"box","x":0.63,"z":0.11,"y":0.14,"w":1.12,"d":0.045,"h":0.12,"color":"frame","round":0.25},{"shape":"box","x":0.06,"z":0.315,"y":0.325,"w":0.12,"d":0.54,"h":0.04,"color":"frame","round":0.5},{"shape":"box","x":1.2,"z":0.315,"y":0.325,"w":0.12,"d":0.54,"h":0.04,"color":"frame","round":0.5},{"shape":"cushion","x":0.375,"z":0.39,"y":0.15,"w":0.53,"d":0.39,"h":0.1,"color":"seat"},{"shape":"cushion","x":0.885,"z":0.39,"y":0.15,"w":0.53,"d":0.39,"h":0.1,"color":"seat"},{"shape":"cushion","stand":true,"lean":13,"x":0.375,"z":0.22,"y":0.21,"w":0.53,"d":0.14,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":13,"x":0.885,"z":0.22,"y":0.21,"w":0.53,"d":0.14,"h":0.3,"color":"back"},{"shape":"cushion","drawn":true,"stand":true,"lean":14,"x":0.3,"z":0.45,"y":0.24,"w":0.21,"d":0.09,"h":0.19,"crown":0.035,"color":"pillow"}]} } },
-    chester: { label: '切斯特菲爾德皮沙發', opt: { block: {"name":"切斯特菲爾德油蠟皮沙發","w":1.38,"d":0.64,"h":0.51,"lineK":1,"colors":{"frame":"#925d37","seat":"#b0784b","back":"#a16940","leg":"#4e3322"},"seat":{"x":0.69,"z":0.54,"y":0.25},"parts":[{"shape":"lathe","x":0.11,"z":0.11,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":1.27,"z":0.11,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":0.11,"z":0.55,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":1.27,"z":0.55,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"box","x":0.69,"z":0.1,"y":0.045,"w":1.3,"d":0.19,"h":0.44,"color":"frame","round":0.45},{"shape":"box","x":0.69,"z":0.39,"y":0.045,"w":1.08,"d":0.47,"h":0.12,"color":"frame","round":0.3},{"shape":"cushion","x":0.095,"z":0.335,"y":0.045,"w":0.175,"d":0.6,"h":0.355,"crown":0.065,"color":"frame"},{"shape":"cushion","x":1.285,"z":0.335,"y":0.045,"w":0.175,"d":0.6,"h":0.355,"crown":0.065,"color":"frame"},{"shape":"cushion","stand":true,"lean":11,"x":0.34,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":0.69,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":1.04,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","x":0.435,"z":0.44,"y":0.15,"w":0.53,"d":0.39,"h":0.105,"color":"seat"},{"shape":"cushion","x":0.945,"z":0.44,"y":0.15,"w":0.53,"d":0.39,"h":0.105,"color":"seat"}]} } },
+    chester: { label: '切斯特菲爾德皮沙發', opt: { block: {"name":"切斯特菲爾德油蠟皮沙發","w":1.38,"d":0.64,"h":0.51,"lineK":1,"colors":{"frame":"#925d37","seat":"#b0784b","back":"#a16940","leg":"#4e3322"},"seat":{"x":0.69,"z":0.54,"y":0.25},"parts":[{"shape":"lathe","x":0.11,"z":0.11,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":1.27,"z":0.11,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":0.11,"z":0.55,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"lathe","x":1.27,"z":0.55,"y":0,"color":"leg","profile":[[0.022,0],[0.038,0.022],[0.034,0.045],[0.026,0.055]]},{"shape":"box","x":0.69,"z":0.1,"y":0.045,"w":1.36,"d":0.19,"h":0.44,"color":"frame","round":0.45},{"shape":"box","x":0.69,"z":0.41,"y":0.045,"w":1.01,"d":0.42,"h":0.12,"color":"frame","round":0.3},{"shape":"cushion","x":0.095,"z":0.42,"y":0.045,"w":0.175,"d":0.43,"h":0.355,"crown":0.065,"color":"frame"},{"shape":"cushion","x":1.285,"z":0.42,"y":0.045,"w":0.175,"d":0.43,"h":0.355,"crown":0.065,"color":"frame"},{"shape":"cushion","stand":true,"lean":11,"x":0.34,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":0.69,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":1.04,"z":0.23,"y":0.2,"w":0.37,"d":0.16,"h":0.3,"color":"back"},{"shape":"cushion","x":0.435,"z":0.44,"y":0.15,"w":0.53,"d":0.39,"h":0.105,"color":"seat"},{"shape":"cushion","x":0.945,"z":0.44,"y":0.15,"w":0.53,"d":0.39,"h":0.105,"color":"seat"}]} } },
     cloud: { label: '奶油雲朵沙發', opt: { block: {"name":"意式奶油雲朵模組沙發","w":1.34,"d":0.64,"h":0.49,"lineK":1,"colors":{"frame":"#ecdcc3","seat":"#f8eedc","back":"#f4e7d1","leg":"#b59066","pillow":"#eab97b","pillow2":"#e9a89a"},"seat":{"x":0.67,"z":0.54,"y":0.25},"parts":[{"shape":"cyl","x":0.14,"z":0.14,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cyl","x":1.2,"z":0.14,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cyl","x":0.14,"z":0.52,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cyl","x":1.2,"z":0.52,"y":0,"w":0.06,"d":0.06,"h":0.025,"color":"leg","round":0.3},{"shape":"cushion","x":0.42,"z":0.34,"y":0.015,"w":0.52,"d":0.59,"h":0.14,"crown":0.03,"color":"frame"},{"shape":"cushion","x":0.92,"z":0.34,"y":0.015,"w":0.52,"d":0.59,"h":0.14,"crown":0.03,"color":"frame"},{"shape":"cushion","x":0.42,"z":0.44,"y":0.14,"w":0.52,"d":0.4,"h":0.11,"crown":0.035,"color":"seat"},{"shape":"cushion","x":0.92,"z":0.44,"y":0.14,"w":0.52,"d":0.4,"h":0.11,"crown":0.035,"color":"seat"},{"shape":"cushion","x":0.085,"z":0.34,"y":0.015,"w":0.16,"d":0.59,"h":0.2,"crown":0.035,"color":"frame"},{"shape":"cushion","x":0.085,"z":0.34,"y":0.195,"w":0.16,"d":0.57,"h":0.165,"crown":0.04,"color":"seat"},{"shape":"cushion","x":1.255,"z":0.34,"y":0.015,"w":0.16,"d":0.59,"h":0.2,"crown":0.035,"color":"frame"},{"shape":"cushion","x":1.255,"z":0.34,"y":0.195,"w":0.16,"d":0.57,"h":0.165,"crown":0.04,"color":"seat"},{"shape":"cushion","stand":true,"lean":11,"x":0.33,"z":0.19,"y":0.18,"w":0.36,"d":0.22,"h":0.31,"crown":0.05,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":0.67,"z":0.19,"y":0.18,"w":0.36,"d":0.22,"h":0.31,"crown":0.05,"color":"back"},{"shape":"cushion","stand":true,"lean":11,"x":1.01,"z":0.19,"y":0.18,"w":0.36,"d":0.22,"h":0.31,"crown":0.05,"color":"back"},{"shape":"cushion","drawn":true,"stand":true,"lean":14,"x":0.31,"z":0.42,"y":0.24,"w":0.22,"d":0.1,"h":0.2,"crown":0.04,"color":"pillow2"},{"shape":"cushion","drawn":true,"stand":true,"lean":14,"x":0.86,"z":0.42,"y":0.24,"w":0.21,"d":0.1,"h":0.19,"crown":0.04,"color":"pillow"}]} } }
   };
   var mineFloor = 'wood', mineRug = 'plain', mineTable = 'round', mineCoffee = 'round', mineSofa = 'classic';
