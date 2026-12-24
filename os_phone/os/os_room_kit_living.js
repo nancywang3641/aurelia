@@ -746,7 +746,7 @@
         finally { o.outer=outer; o.colors=colors; }
         const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'+src+'</svg>','image/svg+xml');
         const top=doc.querySelector('[data-cloth="top"][data-inner]');
-        const inner=top.querySelector(':scope > g > [data-cloth="top"]');
+        const inner=top.querySelector(':scope > g > [data-cloth="top"]') || top.querySelector(':scope > g > [data-cloth="neck"]');  // 西裝的背心襯衫沒有自己一層，跟領子同一塊
         inner.parentNode.remove();
         // 敞開的前襟中間原本會看見內搭，脫下後改墊同款背片。
         const back=doc.querySelector('[data-back-top]');
