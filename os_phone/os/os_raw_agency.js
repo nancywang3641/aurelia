@@ -2179,6 +2179,36 @@
         const n = rivalLead().name;
         return passed ? `${n}坐在最後一排，看完整場才走。` : `${n}也在台下，散場時跟大家揮了揮手。`;
     }
+    // ── 負責人黎昂對這個團的態度（12-25）：0 不管｜1 嘴上嫌、心裡有數｜2 真的在管。從存檔反推、不另外存。
+    //   前期不給錢也不進公司；轉折是主線 m2_leon 那一節（os_raw_plot.js），正在演那一節的時候還算 1，演完才是 2。
+    //   外出好處（goOut）、聯絡簿、電話留言、給正文的現況都看這裡，改階段只改這一份
+    const LEON = [
+        { role: '掛名負責人', out: '負責人平常窩在這裡修車，不太管企劃的事，去了有冰飲喝。',
+          story: '練習生班是他爸塞給他的，他一直沒管，人走到剩兩個才找你來顧。平常窩在 E 區車廠修車，事情都讓你決定。',
+          brief: '還沒把這個團當成自己的事。人在車廠，不進公司、不去排練室，企劃的事推給主角決定；手上沒有多的錢可以貼（母親擋著）。' },
+        { role: '掛名負責人', out: '負責人嘴上說麻煩，冰飲倒是每次都多備一箱。',
+          story: '嘴上還是嫌麻煩，人也不進公司，但團員的名字和聲音他都記得，誰狀況不對他聽得出來。',
+          brief: '嘴上照樣嫌麻煩，人也還是不進公司，但是團員的名字和聲音他都記得，誰的狀況不對聽得出來，只私下跟主角講。還不會主動插手、不會自己跑來看練習，也不出錢。' },
+        { role: '負責人', out: '負責人現在真的在管了：會掏補貼，也會聽你們最近練的歌。',
+          story: '現在真的在管這個團：會來排練室出主意，會跟 TRI 吵。週日去車廠找他，他會掏補貼，也聽得出誰的聲音要調。',
+          brief: '已經把這個團當成自己的人。會自己走進排練室，對歌、舞台和通告出主意，跟 TRI 意見不合會當面吵，也會動用 E 區的人脈幫忙。嘴上不承認自己上心，母親看在眼裡，沒有說破。' },
+    ];
+    // 正在演轉折那一節
+    function leonTurning(s) {
+        const t = s.tale;
+        return !!(t && t.state === 'playing') && (t.focus ? !!t.focus.plot && t.focus.id : t.plot && t.plot.id) === 'm2_leon';
+    }
+    function leonLine(s) {
+        const k = leonStage(s);
+        if (leonTurning(s)) return '負責人黎昂現在的態度：正在轉變。主線那件事發生之前，他還是不進公司、嘴上嫌麻煩；演到那裡，他才第一次自己走進公司，之後真的開始管這個團。嘴上還是不承認自己上心。';
+        return `負責人黎昂現在的態度：${LEON[k].brief}${k < 2 ? '照這個程度寫，不要提早寫他變得更關心。' : ''}`;
+    }
+    function leonStage(s0) {
+        const s = s0 || st;
+        if (!s) return 0;
+        if (s.plot && s.plot.done && s.plot.done.m2_leon != null && !leonTurning(s)) return 2;
+        return s.stage >= 2 || ((s.bond && s.bond.leon && s.bond.leon.v) || 0) >= 44 ? 1 : 0;   // 過了月考，或去找過他兩次
+    }
     async function lineBrief() {
         const id = await currentId();
         if (!id) return '';
@@ -2207,6 +2237,7 @@
                 + (acting ? '' : `（${(m.sched || []).map(nameOf).join('、')}）`));
         });
         if (!ms.some(m => m.lead === LEADS[s.team === 'girl' ? 'boy' : 'girl'].lead)) out.push(...otherLead(s.team));
+        out.push(leonLine(s));
         const back = (s.staff || []).map(m => `${m.name}（${(STAFF.find(x => x.k === m.job) || STAFF[0]).name}）`);
         if (back.length) out.push('從練習生轉到幕後、還在公司的人：' + back.join('、') + '。');
         const gone = (s.gone || []).filter(g => s.week - g.w <= 8);
@@ -2469,7 +2500,7 @@
     function outings() {
         const canExam = st.stage === 1 && avg('vocal') >= 34 && avg('dance') >= 34 && avg('charm') >= 34;
         return [
-            { id: 'leon', icon: 'fa-wrench', title: 'E 區車廠', sub: '找黎昂', desc: '掛名負責人平常窩在這裡修車，偶爾能蹭到補貼和宵夜。', disabled: st.sundayOutDone },
+            { id: 'leon', icon: 'fa-wrench', title: 'E 區車廠', sub: '找黎昂', desc: LEON[leonStage()].out, disabled: st.sundayOutDone },
             { id: 'exam', icon: 'fa-building', title: 'VGB 會議室', sub: st.stage === 1 ? '申請月考' : '拜訪高層',
               desc: st.stage === 1 ? (canExam ? '全團平均唱、跳、魅都到 34 了，通過就能錄首張 Demo。' : `全團平均唱、跳、魅都要 34 才能申請（現在 ${avg('vocal')}／${avg('dance')}／${avg('charm')}）。`) : '向莉安娜回報企劃進度，提升公司口碑。',
               disabled: st.sundayOutDone || (st.stage === 1 && !canExam) },
@@ -2484,7 +2515,13 @@
     function goOut(id) {
         if (id !== 'studio' && st.sundayOutDone) return null;
         let msg = '';
-        if (id === 'leon') { meet('leon', 8); st.money += 800; st.members.forEach(m => m.mood = clamp(m.mood + 10, 0, 100)); msg = '黎昂塞了 ℛ800 補貼和一箱冰飲，全員心情 +10'; }
+        if (id === 'leon') {
+            const k = leonStage(), low = st.members.slice().sort((a, b) => a.vocal - b.vocal)[0];
+            meet('leon', 8);
+            st.members.forEach(m => m.mood = clamp(m.mood + 10, 0, 100));
+            if (k < 2) msg = k ? '黎昂嘴上說麻煩，冰飲早就備好一箱，全員心情 +10' : '黎昂從冰箱搬出一箱冰飲打發你們，全員心情 +10';
+            else { st.money += 800; if (low) low.vocal = clamp(low.vocal + 2, 0, 100); msg = '黎昂塞了 ℛ800 補貼和一箱冰飲，全員心情 +10' + (low ? `；他聽完練習的錄音，挑出${low.name}聲音的毛病，${low.name}唱 +2` : ''); }
+        }
         else if (id === 'exam') {
             meet('liana', st.stage === 1 ? 10 : 6);
             if (st.stage === 1) { st.stage = 2; st.demo.unlocked = true; st.money += 2500; refreshJobBoard(); msg = '月考通過！獎金 ℛ2,500，錄音室開了：寫一首歌，排進課表錄'; }
@@ -2510,8 +2547,8 @@
     function contacts() {
         const b = st.bond || newState().bond;
         const people = [
-            { id: 'leon', name: '黎昂', role: '掛名負責人', place: 'E 區車廠',
-              story: '練習生班掛在他名下。他平常窩在 E 區車廠修車，帳面上的事都丟給你；週日去找他，常能蹭到一點補貼和一箱冰飲。',
+            { id: 'leon', name: '黎昂', role: LEON[leonStage()].role, place: 'E 區車廠',
+              story: LEON[leonStage()].story,
               next: st.sundayOutDone ? '下個週日再去車廠找他。' : '這個週日可以去車廠找他（週日外出）。' },
             { id: 'liana', name: '莉安娜', role: 'VGB 高層', place: 'VGB 會議室',
               story: '母公司管這個練習生班的人。月考過不過、檔期給不給、要不要繼續投錢，都是她點頭。',
@@ -2775,7 +2812,7 @@
     }
 
     win.OS_RAW = {
-        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, lineBrief, lineStarted, teamLine,
+        REL_MAX_WEEK, relKey, relOf, rels, relCfg, setRelCfg, relApply, pairPick, pairBrief, lineBrief, leonStage, lineStarted, teamLine,
         DAYS, SLOTS, SCOUT, STAT_NAME, TYPE_ICON, MAX_MEMBERS, TRI, EVENTS, JOBS, refreshJobBoard, jobPersonalFans, LOOKS, TRAITS, ROLE_MUL, roleMul, roleText, FAN_KIND, fanKindOf, personalFans, routeOf, WANTS, circles, circleBrief, circleApply, flush, MEMO_MAX, MEMO_ASK, MEMO_AGAIN, memoGet, memoText, memoSet, memoPull, memoLines, circlePosts, circleFans,
         PART_KEYS, CAST_ROLES, defaultCast, castParts, autoParts, partLines, creditSong, resTable, resSince, resOf, showCenterDefault,
         load, get, save, reset, on, emit, currentId, saveKey, readSave, get owner() { return owner; }, assetId,

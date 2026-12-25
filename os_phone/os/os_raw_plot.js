@@ -34,6 +34,7 @@
         { id: 'm1_debut', act: 1, title: '出道公演', premise: '出道公演整場演出，分數已經照規則給了', milestone: true, when: (s) => !!s.debut },
         { id: 'm1_move', act: 1, title: '搬家', premise: 'VGB 分了一間真的辦公室給這個團', milestone: true, when: (s, r) => (r.officeLevel ? r.officeLevel() : 1) >= 2 },
         { id: 'm2_party', act: 2, title: '慶功宴餘波', premise: '出道慶功宴上有人說錯一句話', when: (s) => deb(s) && s.week > s.debut.week, until: (s) => deb(s) && s.week > s.debut.week + 4 },
+        { id: 'm2_leon', act: 2, title: '小少爺的玩具', premise: '網路上有人笑這個團是維斯頓家小少爺花錢養的玩具，團員跟著挨罵；一直不進公司的負責人黎昂聽到了，第一次自己走進公司，從這一天起真的開始管這個團', when: (s) => deb(s) && s.week >= s.debut.week + 2, until: (s) => deb(s) && s.week > s.debut.week + 12 },   // 演完黎昂的態度才往前走（OS_RAW.leonStage）
         { id: 'm2_cd', act: 2, title: 'CD 首週', premise: '實體 CD 首週銷量出來的那一週', milestone: true, when: (s, r) => !!(r.releaseOf && r.releaseOf()) || (s.works || []).some(w => w.release) },
         { id: 'm2_red', act: 2, title: '公司紅標通告', premise: '公司丟來一張紅標通告，接了有錢、拒了顧到團員', free: true, when: (s) => !!(s.redTag && s.redTag.open) },
         { id: 'm2_rival', act: 2, title: '敵團撞期', premise: '別家公司的新團同一週出道，注意力被搶走', rival: '公司另一組的新人團同一週出道，主唱是{R}，注意力被搶走', when: (s) => deb(s) && s.week >= s.debut.week + 3 },

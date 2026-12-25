@@ -94,7 +94,7 @@
             ev = P.pick();
             if (ev && !ev.done) {
                 const cast = (ev.cast || []).map(id => (s.members.find(m => m.id === id) || {}).name).filter(Boolean);
-                plot = { title: ev.title, premise: ev.premise, cast, more: ev.id === 'm2_rival' && r.rivalText ? r.rivalText(true) : '' };
+                plot = { id: ev.id, title: ev.title, premise: ev.premise, cast, more: ev.id === 'm2_rival' && r.rivalText ? r.rivalText(true) : '' };
             } else ev = null;
         }
         const was = s.tale && s.tale.state === 'ready' && s.tale.week < rep.week ? s.tale : null, past = [];   // 上一次跑完沒有開演：收進來，跟這一週一起等
@@ -122,7 +122,7 @@
         let best = null;
         const put = (n, o) => { if (!best || n >= best.n) best = Object.assign({ n }, o); };
         pastOf(t).concat([t]).forEach(w => {
-            if (w.plot) put(RANK[(w.ev || {}).kind] || 3, { w: w.week, t: w.plot.title, b: w.plot.premise, cast: w.plot.cast || [], more: w.plot.more || '', plot: true });
+            if (w.plot) put(RANK[(w.ev || {}).kind] || 3, { w: w.week, id: w.plot.id || '', t: w.plot.title, b: w.plot.premise, cast: w.plot.cast || [], more: w.plot.more || '', plot: true });
             (w.want || []).forEach(x => put(x.me ? 7 : 2, { w: w.week, t: x.t, b: x.b, cast: [], sun: x.sun }));
             if (w.show) put(8, { w: w.week, t: '出道公演', b: (w.facts || [])[0] || '', cast: [] });
         });

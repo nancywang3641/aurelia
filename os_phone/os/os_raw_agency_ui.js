@@ -2273,7 +2273,7 @@ ${list('完成的通告', rep.jobs)}${list('這週發生的事', notes)}${rep.si
 ${rep.form && rep.form.length ? `<h5>本週狀態</h5><p class="rawa-rp-form">${rep.form.map(x => `<span class="${x.form < 30 ? 'is-low' : ''}">${esc(x.name)} <b>${x.form}</b>${x.sigs && x.sigs.length ? `<small>${x.sigs.map(esc).join('、')}</small>` : ''}</span>`).join('')}</p>` : ''}
 ${maybe.length ? `<h5>下週可能</h5><p class="rawa-rp-next">${maybe.map(esc).join('、')}</p>` : ''}
 ${rep.next ? `<h5>下一步</h5><p class="rawa-rp-next">${esc(rep.next)}</p>` : ''}
-${R().get().money < 0 ? '<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課，或去車廠找黎昂。</p>' : ''}</div>`;
+${R().get().money < 0 ? `<p class="rawa-rp-warn">公司透支了。多接通告、少排付費課${R().leonStage() < 2 ? '' : '，或去車廠找黎昂'}。</p>` : ''}</div>`;
     }
     function reportSheet(rep, again) {
         if (again) { openLaptop('report'); return; }
@@ -2516,8 +2516,9 @@ ${pv.html}`, { wide: true, cls: 'is-obj is-cardbox' });
     // 電話：桌上那支電話旁的留言便條＋底座的快撥鍵
     function callsNow() {
         const r = R(), st = r.get(), out = [];
-        if (st.money < r.weeklyCost().total) out.push(['黎昂', '帳上又快見底了？週日來車廠，冰飲跟補貼都留著。']);
-        else if (!st.sundayOutDone) out.push(['黎昂', '週日有空就過來，冰飲留了一箱。']);
+        const k = r.leonStage();   // 黎昂現在管到什麼程度：前兩階段不出錢
+        if (st.money < r.weeklyCost().total) out.push(['黎昂', k < 2 ? '帳上又快見底了？別看我，我的錢也被我媽擋著。多接點通告。' : '帳上又快見底了？週日來車廠，冰飲跟補貼都留著。']);
+        else if (!st.sundayOutDone) out.push(['黎昂', ['企劃的事你決定就好。冰飲在車廠，順路自己來拿。', '週日有空就過來，冰飲留了一箱。', '週日過來，把最近練的那首帶著，我聽聽。'][k]]);
         if (st.stage === 1) out.push(['莉安娜', `月考標準不會降：全團唱、跳、魅平均 34。現在是 ${r.avg('vocal')}／${r.avg('dance')}／${r.avg('charm')}。`]);
         else if (st.stage === 2) out.push(['莉安娜', st.demo.finished ? (st.demo.final ? 'Demo 定稿了？粉絲到 500 就開公演。' : 'Demo 錄完了，去錄音室收進抽屜。') : R().demoCur && R().demoCur() ? 'Demo 錄到哪了？下週給我進度。' : '錄音室開給你們了，先寫一首歌。']);
         else out.push(['莉安娜', '出道以後的檔期表我讓人放在白板上了。']);
