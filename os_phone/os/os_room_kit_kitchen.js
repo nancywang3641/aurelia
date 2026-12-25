@@ -1241,7 +1241,21 @@
         [[-0.18, -1.3], [0.3, -0.35], [-0.42, -0.4]].forEach(function (q) { g += '<circle cx="' + _f(cx + q[0] * rx) + '" cy="' + _f(cy + q[1] * ry) + '" r="' + _f(Math.max(1.6, rx * 0.05)) + '" fill="#6fb35a"/>'; });
         return g + '</g>';
     }
+    // 📦 手上改拿紙箱（carryBox）或外賣紙袋（carryBag）：衣櫥端盤那隻手的托盤和杯碟整組拿掉，換成放在掌心上的東西。
+    //   座標＝拳頭自己的座標，掌心在 y≈-16；托盤三個面向的中心各不一樣，東西往掌心靠一點才不會懸在外面
+    var LOAD_AT = { front: [6, -16], side: [34, -14], back: [-11, -16] };
+    function _loadInHand(id, v) {
+        var at = LOAD_AT[v] || LOAD_AT.front, g = '<g data-prop="' + id + '" transform="translate(' + at[0] + ' ' + at[1] + ')" stroke-linejoin="round" stroke-linecap="round">', L = ' stroke="#8a5a35" stroke-width="2.4"';
+        if (id === 'carryBox') return g + '<path d="M-50 -56 L-40 -70 L40 -70 L50 -56 Z" fill="#edcb98"' + L + '/><path d="M-50 -56 H50 V-4 Q50 0 46 0 H-46 Q-50 0 -50 -4 Z" fill="#dcae74"' + L + '/>'
+            + '<path d="M-48 -8 H48 V-4 Q48 -1.5 45 -1.5 H-45 Q-48 -1.5 -48 -4 Z" fill="#c99659"/><path d="M-8 -69 L8 -69 L9 -56 V-38 L4.5 -41 L0 -38 L-4.5 -41 L-9 -38 V-56 Z" fill="#f7e6c4" stroke="#c99a62" stroke-width="1.4"/><path d="M22 -27 H38 M22 -20 H33" fill="none" stroke="#a8733f" stroke-width="2.2"/></g>';
+        return g + '<path d="M-14 -68 C-14 -86 14 -86 14 -68" fill="none" stroke="#a8733f" stroke-width="3"/><path d="M-33 -66 H33 L37 -4 Q37 0 33 0 H-33 Q-37 0 -37 -4 Z" fill="#e6c08a"' + L + '/><path d="M20 -65 H33 L37 -4 Q37 -1 33 -1 H23 Z" fill="#d1a266"/>'
+            + '<path d="M-33 -66 H33 L33.8 -53 H-33.8 Z" fill="#f2d8ab" stroke="#8a5a35" stroke-width="1.8"/><circle cx="-4" cy="-29" r="12" fill="#fff6e2" stroke="#d98a5a" stroke-width="2"/><path d="M-11 -28 H3 Q2 -20 -4 -20 Q-10 -20 -11 -28 Z" fill="#e58a5c"/><path d="M-7 -32 Q-9 -35 -7 -38 M-1 -32 Q-3 -35 -1 -38" fill="none" stroke="#e58a5c" stroke-width="1.8"/></g>';
+    }
     RF.addDecorator(function (c, id, t, svg, view, extra) {
+        if (id === 'carryBox' || id === 'carryBag') {
+            var cs = _gAttr(svg, 'data-prop="cup-saucer-'); if (cs) svg = svg.slice(0, cs[0]) + svg.slice(cs[1]);
+            var tr = _gAttr(svg, 'data-prop="tray-'); return tr ? svg.slice(0, tr[0]) + _loadInHand(id, view) + svg.slice(tr[1]) : svg;
+        }
         if (id === 'carryPlate' || id === 'carryEmpty' || id === 'carryCup') {
             var r = _gAttr(svg, 'data-prop="cup-saucer-'); if (!r) return svg;
             return svg.slice(0, r[0]) + _dishOnTray(svg.slice(r[0], r[1]), id) + svg.slice(r[1]);
