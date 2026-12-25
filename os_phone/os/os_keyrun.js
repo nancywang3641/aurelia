@@ -11,7 +11,7 @@
 //   碼本身不存；之後只要奧瑞亞開著就自己打開、沿用同一把。關掉開關＝停借並忘掉；「換一組」＝產新碼、舊碼作廢。
 //   工作和結果都用它簽名（PBKDF2 → HMAC-SHA256），碼本身不在線上傳：住戶或網頁就算先佔了那個埠、
 //   偷看了排隊的工作，也拿不到碼、做不出能用的工作。同一件只做一次（記編號，十分鐘內送來的才收）。
-// 只收白名單六種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、text（OS_API 照「哪件事走哪個模型」叫，11-18；12-13 起可帶 channel 直接指定「我的通道」裡的一條）、
+// 只收白名單七種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、music（12-25：OS_MUSIC_API 做歌、做配樂）、text（OS_API 照「哪件事走哪個模型」叫，11-18；12-13 起可帶 channel 直接指定「我的通道」裡的一條）、
 //   jev（決策模型，11-18）、nano（12-12：Nano 拆圖改圖，走 OS_EXPR_GRID 的 nanoConns／nanoCall，工作格式跟拆層實驗台「借給丹」那套一樣）。不收程式碼、不回設定或金鑰；
 //   找不到接口時列出來的只有名字、模型、編號，沒有網址和金鑰。
 // 每件記一行在這一格底下（aurelia_keyrun_log，最近 60 筆；紀錄檔不進備份）；生圖照舊由生圖那支記進 OS_USAGE，
@@ -241,7 +241,7 @@
         _done.add(id);
         const kind = String(job.kind || '');
         const H = Object.prototype.hasOwnProperty.call(JOBS, kind) ? JOBS[kind] : null;
-        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、生音效 sfx、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
+        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、生音效 sfx、做歌 music、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
             { kind: '', what: '不收的工作' + (kind ? '：' + kind.slice(0, 24) : ''), quiet: true });
         let args;
         try { args = H.check((job.args && typeof job.args === 'object' && !Array.isArray(job.args)) ? job.args : {}); }
@@ -325,7 +325,7 @@
             fr.readAsDataURL(blob);
         });
     }
-    function _ext(mime) { return ({ 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'text/plain': 'txt', 'application/json': 'json' })[mime] || 'png'; }
+    function _ext(mime) { return ({ 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'text/plain': 'txt', 'application/json': 'json' })[mime] || 'png'; }
     function _chars(s) { return Array.from(String(s || '')).length; }
 
     // ── 畫圖：用哪組接口 ──
@@ -414,6 +414,7 @@
     const QUALITY_NAME = { low: '低畫質', medium: '中畫質', high: '高畫質' };
     const VOICE_KEYS = ['text', 'voice', 'lang', 'speed', 'emotion'];
     const SFX_KEYS = ['text', 'duration', 'influence', 'loop'];
+    const MUSIC_KEYS = ['prompt', 'conn', 'model'];
     const TEXT_KEYS = ['system', 'user', 'task', 'via', 'channel'];
     const JEV_KEYS = ['state', 'questions'];
     const JOBS = {
@@ -555,6 +556,38 @@
                 return { ok: true, text: '生好了', files: [{ name: 'sfx.mp3', mime: 'audio/mpeg', b64: await _blobB64(blob) }] };
             },
             what(a) { return ['生音效', a.duration ? a.duration + ' 秒' : '', a.text.slice(0, 40)].filter(Boolean).join('・'); },
+        },
+        // 12-25 加：做歌、做配樂，走設置→AI 模型→音樂生成存的節點（conn 不寫＝現在用的那組），一件一首。
+        //   prompt 一整段英文（純配樂寫 Instrumental only.；有歌詞的接在「Lyrics:」後面）。記帳記一筆 kind:'voice'、source:'music'。
+        music: {
+            name: '做歌', busy: '正在做歌…',
+            check(a) {
+                _onlyKeys(a, MUSIC_KEYS, '做歌');
+                const prompt = _str(a.prompt, 5000, '歌的描述（prompt）');
+                if (!prompt) throw new Error('少了歌的描述（prompt）');
+                const M = win.OS_MUSIC_API;
+                if (!M || typeof M.singWith !== 'function') throw new Error('這個頁面還沒有音樂生成');
+                const got = M.pick(_str(a.conn, 80, '哪一組音樂接口（conn）'));
+                if (!got.conn) throw new Error((got.many ? '對到好幾組音樂接口。' : '找不到這組音樂接口。') + '這裡有：' + (got.list.join('、') || '（一組都沒存）'));
+                const c = Object.assign({}, got.conn), model = _str(a.model, 80, '模型（model）', /^[\w.\-:\/]+$/);
+                if (model) c.model = model;
+                if (!c.apiKey) throw new Error('音樂生成還沒填金鑰（設置 → AI 模型 → 音樂生成）');
+                return { prompt: prompt, c: c, name: got.name };
+            },
+            async run(a) {
+                const M = win.OS_MUSIC_API;
+                const note = (ok) => { try { win.OS_USAGE && win.OS_USAGE.note({ kind: 'voice', source: 'music', model: a.c.model, chars: 0, ok: ok }); } catch (e) {} };
+                let blob;
+                try {
+                    const r = await fetch((await M.singWith(a.c, a.prompt)).url, { credentials: 'omit' });
+                    blob = r.ok ? await r.blob() : null;
+                    if (!blob || !blob.size) throw new Error('歌做好了但抓不下來');
+                } catch (e) { note(false); throw new Error((e && e.message) || String(e)); }
+                note(true);
+                const mime = /wav/.test(blob.type) ? 'audio/wav' : 'audio/mpeg', usd = M.costOf(a.c);
+                return { ok: true, text: '做好了（' + a.c.model + '）', files: [{ name: 'music.' + _ext(mime), mime: mime, b64: await _blobB64(blob) }], cost: usd ? { usd: usd } : null };
+            },
+            what(a) { return ['做歌', a.name, a.c.model].filter(Boolean).join('・'); },
         },
         // 11-18 加：叫文字模型、問 Jev（世界門場記表要先拿舊章考「判岔路準不準」）。
         //   照她設置裡「哪件事走哪個模型」那張表走（task＝那一列，預設 extract＝每輪記狀態那通），回覆存成文字檔交回。
