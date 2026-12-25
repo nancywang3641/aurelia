@@ -1545,6 +1545,33 @@
         const ps = w.places || [];
         return (ps.find(x => x.land) || ps[0] || {}).name || '';
     }
+    // ── 🌫 書的地圖起霧：沒去過的地方只看得到影子。w.fog＝{ seen:去過的, heard:還沒去但知道名字的, shown:霧已經散給人看過的 }
+    //   跟著這本書走（跨聊天室）。去過＝進門落地、劇情 [Bg] 走到（_scanPlace）；知道名字＝劇情提過、或答應了那裡的事。
+    //   舊的紀錄只留最後在哪：補得回來的（現在在的、出發的、場記記的、事收了的）算去過，其他等走到再亮
+    function _fogOf(w) {
+        const names = (w.places || []).map(p => p.name), has = n => names.indexOf(n) >= 0;
+        const uniq = a => Array.from(new Set((a || []).filter(has)));
+        const land = _bookLanding(w);
+        if (w.fog && Array.isArray(w.fog.seen)) return { seen: uniq([land].concat(w.fog.seen)), heard: uniq(w.fog.heard), shown: uniq([land].concat(w.fog.shown || [])) };
+        const seen = [land];
+        if ((w.visits | 0) > 0) seen.push(w.at, w.spawn, (w.log || {}).place);
+        (w.cards || []).forEach(c => { if (c && _cardEnded(w, c)) seen.push(c.place); });
+        return { seen: uniq(seen), heard: [], shown: uniq(seen) };
+    }
+    // 記一筆（讀資料庫最新那份再改，手上那份跟著換）；沒有新的就不寫
+    async function _fogAdd(w, add) {
+        const cur = (await _worldById(w.id)) || w;
+        const f = _fogOf(cur);
+        let hit = !(cur.fog && cur.fog.seen);
+        ['seen', 'heard', 'shown'].forEach(k => (add[k] || []).forEach(n => { if (n && f[k].indexOf(n) < 0) { f[k].push(n); hit = true; } }));
+        w.fog = f;
+        if (hit) await _saveWorld(w, ['fog']);
+        return f;
+    }
+    function _fogLine(w) {
+        const f = (w && (w.visits | 0) > 0) ? _fogOf(w) : null;
+        return f ? '去過 ' + f.seen.length + ' 個地方' : '還沒去過';
+    }
     // 劇情寫的設施名（例：「赤風鹽漠・車隊營地」「鹽漠邊上的加油站」）認回是哪個地方；認不出＝''（還在路上、或沒寫地方名）
     function _placeHit(w, fac) {
         const f = _zkey(fac);
@@ -1714,6 +1741,8 @@
         if (w) {
             Object.assign(w, fresh);
             if (!w.spawn || !places.some(p => p.name === w.spawn)) w.spawn = _bookLanding(w);
+            w.fog = _fogOf(w);
+            if (w.fog.seen.indexOf(w.spawn) < 0 && !_jobCard(w)) w.spawn = _bookLanding(w);   // 還在霧裡的地方不能直接當出發地（答應了那裡的事才行）
             await _saveWorld(w);
         } else {
             w = Object.assign({ id: _mkId(), genre: '', twist: '', travelers: [], visits: 0, ts: Date.now() }, fresh);
@@ -1881,6 +1910,8 @@
             if (!w || !w.book || !(w.places || []).length) return;
             const fac = _placeOf(text);
             const hit = fac ? _placeHit(w, fac) : '';
+            const said = String(text || '');
+            await _fogAdd(w, { seen: [hit], heard: w.places.map(p => p.name).filter(n => n.length > 1 && said.indexOf(n) >= 0) });
             if (!hit || hit === w.at) return;
             w.at = hit;
             await _saveWorld(w, ['at']);
@@ -1906,6 +1937,8 @@
         }
         let inside = false;
         try { inside = (await _getCurrentId()) === w.id; } catch (e) {}
+        const F = _fogOf(w);
+        const fog = { seen: F.seen, heard: F.heard, clear: F.seen.filter(n => F.shown.indexOf(n) < 0) };
         const counts = {}, events = {};
         (w.cards || []).forEach(c => {
             if (!c || !c.place) return;
@@ -1919,7 +1952,7 @@
         return {
             name: w.name, text, seed: w.name,
             places: w.places.map(p => ({ name: p.name, desc: BM.lineOf(text, p.name), land: p.land })),
-            roads, pos: lay.pos, counts, events, job: (_jobCard(w) || {}).id || '',
+            roads, fog, pos: lay.pos, counts, events, job: (_jobCard(w) || {}).id || '',
             at: inside ? (w.at || root) : left ? left : root, inside, paused: !!left,
         };
     }
@@ -1946,6 +1979,7 @@
         _bm = BM.mount(b.querySelector('.wgm-stage'), data, {
             atLabel: data.inside ? '妳在這裡' : data.paused ? '上次離開的地方' : '出發地',
             pickLabel: '',
+            onClear(names) { _fogAdd(w, { shown: names }); },
         });
     }
     // 外面叫的：打開世界門、直接停在這本書的地圖（沒給 id＝現在人在的那本）
@@ -4931,6 +4965,7 @@
         // 🚪 進的就是通知的那扇（不管是章末自己進、還是玩家在詳情頁直接 DIVE）：通知用掉了
         try { const inv = await _get(K_INVITE, null, _cid()); if (inv && inv.id === w.id) await _setInvite(null); } catch (e) {}
         await _saveWorld(w, ['visits', 'at']);
+        if (w.book) { try { await _fogAdd(w, { seen: [w.at] }); } catch (e) {} }
         _clearTravelers(); _closeMeet();
         // 大廳那層對話也要收:DIVE 是點愛麗絲開的面板,面板收掉後她的對話框還亮著＝
         // 人已經穿越到別的世界了,畫面卻還停在跟她講話。
@@ -5312,13 +5347,13 @@
             '.wgm-stage .bm-card{top:84px;max-height:calc(100% - 160px);}' +
             // 書的出發頁（12-04）：地圖鋪滿整頁（.wgc-fullmap），出發地＋我的身分在左下、說明卡在右上、縮放鈕在左邊中間
             '.wgc-fullmap .wg-book-mapbox{z-index:0;}' +
-            '.wgc-fullmap .wgm-top{height:150px;}.wgc-fullmap .wgm-bot{height:min(46%,300px);background:linear-gradient(0deg,rgba(14,10,6,.86),rgba(14,10,6,.5) 55%,rgba(14,10,6,0));}' +
+            '.wgc-fullmap .wgm-top{height:150px;}.wgc-fullmap .wgm-bot{height:min(56%,400px);background:linear-gradient(0deg,rgba(14,10,6,.88),rgba(14,10,6,.68) 48%,rgba(14,10,6,.44) 70%,rgba(14,10,6,0));}' +
             '.wgc-fullmap .wgm-stage .bm-card{top:calc(5% + 54px);max-height:calc(100% - 5% - 54px - 120px);}' +
             '.wgc-fullmap .bm-lv{display:none;}' +
-            '.wgc-fullmap .bm-card{background:rgba(14,10,6,.86);border:0;border-top:1px solid rgba(226,201,161,.45);border-bottom:1px solid rgba(226,201,161,.45);border-radius:0;color:#f3eadb;box-shadow:0 10px 30px rgba(0,0,0,.4);}' +
+            '.wgc-fullmap .bm-card{background:rgba(14,10,6,.93);border:0;border-top:1px solid rgba(226,201,161,.45);border-bottom:1px solid rgba(226,201,161,.45);border-radius:0;color:#f3eadb;box-shadow:0 10px 30px rgba(0,0,0,.4);}' +
             '.wgc-fullmap .bm-card p,.wgc-fullmap .bm-card .bm-ev span,.wgc-fullmap .bm-card .bm-road em{color:#e9dcc6;}.wgc-fullmap .bm-card .bm-card-sub,.wgc-fullmap .bm-card .bm-ev small{color:#d8c4a6;border-color:rgba(226,201,161,.25);}' +
             '.wgc-fullmap .bm-card .bm-ev,.wgc-fullmap .bm-card .bm-road{border-color:rgba(226,201,161,.15);}.wgc-fullmap .bm-card .bm-ev b,.wgc-fullmap .bm-card .bm-road small{color:#e2a85c;}.wgc-fullmap .bm-card .bm-card-close{color:#d8c4a6;}' +
-            '.wgc-fullmap .bm-card .bm-card-hd i{background:#e2a85c;color:#1a120a;}.wgc-fullmap .bm-card .bm-card-go{background:rgba(226,168,92,.18);border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-card-go:hover{background:rgba(226,168,92,.34);}' +
+            '.wgc-fullmap .bm-card .bm-card-hd > i{background:#e2a85c;color:#1a120a;}.wgc-fullmap .bm-card .bm-card-go{background:rgba(226,168,92,.18);border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-card-go:hover{background:rgba(226,168,92,.34);}' +
             '.wgc-fullmap .bm-card .bm-ev.job{background:rgba(226,168,92,.12);}.wgc-fullmap .bm-card .bm-ev-on{color:#e2a85c !important;}' +
             '.wgc-fullmap .bm-card .bm-ev-go{border-color:rgba(226,168,92,.65);color:#f3eadb;}.wgc-fullmap .bm-card .bm-ev-go:hover{background:rgba(226,168,92,.34);color:#fff;}' +
             '.wgc-hero.wgc-maphero{top:auto;bottom:6%;left:4%;width:min(40%,520px);pointer-events:none;}' +
@@ -5386,7 +5421,7 @@
             '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input{width:100%;min-height:0;resize:none;background:rgba(20,15,10,.55);border:1px solid rgba(226,201,161,.35);border-radius:6px;color:#f3eadb;font-size:14px;line-height:1.6;padding:8px 10px;}' +
             '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input::placeholder{color:rgba(216,196,166,.55);}' +
             '.wg-win.wgbp.wgcine .wgc-pc textarea.wg-input:focus{outline:none;border-color:#e2a85c;}' +
-            '@media (max-width:600px){.wgm-stage .bm-card{top:auto;bottom:88px;max-height:calc(100% - 240px);}.wgm-name{top:calc(5% + 40px);font-size:14px;}.wgm-stage .bm-lv{bottom:auto;top:calc(5% + 76px);}}' +   // 手機：從下面出來，但要停在右下「繼續」上面
+            '@media (max-width:600px){.wgm-top{height:170px;background:linear-gradient(180deg,rgba(14,10,6,.8),rgba(14,10,6,.6) 60%,rgba(14,10,6,0));}.wgm-stage .bm-card{top:auto;bottom:88px;max-height:calc(100% - 240px);}.wgm-name{top:calc(5% + 40px);font-size:14px;}.wgm-stage .bm-lv{bottom:auto;top:calc(5% + 76px);}}' +   // 手機：從下面出來，但要停在右下「繼續」上面
             '.wgcine .wgbp-paper,.wg-win.wgbp.wgcine .wgbp-compass,.wgcine .wg-cats,.wgcine .wg-head{display:none !important;}' +
             '.wg-win.wgbp.wgcine .wg-body{position:absolute;inset:0;padding:0;overflow:hidden;z-index:2;max-width:none;margin:0;}' +
             '.wgc-bg{position:absolute;inset:-3%;z-index:0;overflow:hidden;background:#1a140e;}' +
@@ -5462,7 +5497,7 @@
               '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win{width:auto;padding:16px 14px 0;gap:10px;}.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win>.pxb-foot{margin:auto -14px 0;}' +
               '.wgc-gather .wgm-top{height:170px;}' +
               '.wgc-maphero .wgc-title{font-size:clamp(24px,7.5vw,34px);}.wgc-maphero .wgc-desc{display:none;}.wgc-maphero .wgc-desc.wgc-job{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#e2a85c;letter-spacing:.08em;}.wgc-pc{margin-top:8px;}' +
-              '.wgc-fullmap .wgm-bot{height:min(52%,330px);}.wgc-fullmap .wgm-name{display:none;}' +
+              '.wgc-fullmap .wgm-bot{height:min(60%,430px);}.wgc-fullmap .wgm-name{display:none;}' +
               '.wgc-fullmap .wgm-stage .bm-card{top:calc(3.5% + 48px);bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100% - 3.5% - 48px - 340px);}' +   // 340＝底下出發地、我的身分、DIVE 那塊的高（委託多時卡片自己捲，不壓到它）
               '.wgc-fullmap .wgm-stage .bm-zoom{top:calc(3.5% + 52px);}' +
               '.wg-win.wgbp.wgcine .wg-steps-foot{left:5%;right:5%;bottom:3.5%;flex-wrap:wrap;justify-content:flex-end;row-gap:6px;}' +
@@ -5946,7 +5981,6 @@
                   '<div class="wgbp-books">' + books.map(e => {
                     const rec = bookRecs.find(x => x.bookUid === e.uid || x.book === e.comment);
                     const cov = _bookCover(e.name);
-                    const n = _bookPlaces(e.text).length;
                     return '<div class="wgbp-blk wgbp-book click" data-book="' + _esc(String(e.uid)) + '">' +
                         '<span class="wgbp-no">書</span><span class="wgbp-pin"></span>' +
                         '<div class="wgbp-art">' + (cov && cov.cover ? '<img src="' + _esc(cov.cover) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
@@ -5954,7 +5988,7 @@
                         '<div class="wgbp-body2">' +
                           '<div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(e.name) + '</div>' +
                           '<div class="wgbp-cc">' + _esc((String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || (cov && cov.desc) || '') + '</div>' +
-                          '<div class="wgbp-tags"><span class="wgbp-tag">' + n + ' 個地方</span>' +
+                          '<div class="wgbp-tags"><span class="wgbp-tag">' + _fogLine(rec) + '</span>' +
                             (rec && _pz && _pz.id === rec.id ? '<span class="wgbp-tag warn">暫離・' + _esc(_pz.paused.place || '') + '</span>' : '') +
                             (rec && rec.at && rec.id === _curWorldIdCache ? '<span class="wgbp-tag">現在在 ' + _esc(rec.at) + '</span>' : '') + '</div>' +
                         '</div></div>';
@@ -6209,6 +6243,7 @@
         }
         w.visits = (w.visits || 0) + 1;
         await _saveWorld(w, ['visits', 'at']);
+        if (w.book) { try { await _fogAdd(w, { seen: [w.at] }); } catch (e) {} }
         _clearTravelers(); _closeMeet();
         try { (win.LobbyStage || window.LobbyStage)?.endTalk?.(); } catch (e) {}
         return sent === 'stuck'
@@ -7154,7 +7189,7 @@
         const land = async (name, job) => {
             if (!_bm) return;
             w.spawn = name; w.job = job || '';
-            try { await _saveWorld(w, ['spawn', 'job']); } catch (e) {}
+            try { await _saveWorld(w, ['spawn', 'job']); if (job) await _fogAdd(w, { heard: [name] }); } catch (e) {}
             _bm.setAt(name, w.job);
             const at = b.querySelector('[data-book-at]');
             if (at) at.textContent = name;
@@ -7171,6 +7206,7 @@
             jobLabel: canPick ? '衝著這件去，從這裡出發' : '',
             onPick(name) { return land(name, ''); },
             onJob(name, id) { return land(name, id); },
+            onClear(names) { _fogAdd(w, { shown: names }); },
         });
     }
     async function _renderDetail(w, step) {
@@ -7313,7 +7349,7 @@
             : paused ? '上次在' + (paused.paused.place ? '「' + paused.paused.place + '」' : '這裡') + '暫時下線，這次從那裡接著。'
             : (w.spawn ? (w.book ? '出發地：' : '降生地：') + w.spawn + '。' : '降生地沒選，落在哪由主持AI安排。') + (w.pc ? '妳這一趟是：' + w.pc : '');
         // 書：標籤只放地方數和危險（style 是「整本書」不用寫）；底下那段小字放「大規矩」那節，不放整本開頭（開頭就是上面的名字和一句話）
-        const tags = st === 1 ? (w.book ? [w.lure, w.danger, _openCards(w).length ? '這裡的事 ' + _openCards(w).length + ' 件' : ''] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
+        const tags = st === 1 ? (w.book ? [_fogLine(w), w.danger, _openCards(w).length ? '這裡的事 ' + _openCards(w).length + ' 件' : ''] : [w.style, w.lure, w.danger]).filter(Boolean) : [];
         const core = st !== 1 ? '' : w.book ? _plainPreview(_bookSection(w.entryText || '', '大規矩'), 160) : (entryText ? _corePreview(entryText) : '');
         const mainBtn = st < 3
             ? '<button class="wg-btn wgc-go" data-act="next"><span>繼續</span><i class="fa-solid fa-arrow-right-long"></i></button>'

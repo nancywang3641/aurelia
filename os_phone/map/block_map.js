@@ -271,6 +271,94 @@
             '<ellipse cx="-1.4" cy="-10.5" rx="0.7" ry="2.2" fill="#f4f0e6"/><ellipse cx="1.4" cy="-10.5" rx="0.7" ry="2.2" fill="#f4f0e6"/></g>';
     }
 
+    // ============================================================
+    // 四之二、霧：沒去過的地方蓋起來，只露出影子
+    //   fog＝{ seen:[去過的], heard:[還沒去、但知道名字的], clear:[剛去過、霧還沒散給人看過的] }；沒給＝整張都亮。
+    //   畫法跟底圖同一套（平塗＋描邊）：一大片圓拼成的雲，先整條描邊、再整條填色，只有最外圍露得出線。
+    //   clear 那幾團另外一組（bm-fog-go），掛上畫面後由 CSS 慢慢散掉；全部是幾條靜止的 path，不耗電。
+    // ============================================================
+    const FOG_TONE = {
+        light: { line: '#6f8f8b', shade: '#a9c1bc', main: '#c6d8d3', hi: '#d8e5e1', sil: '#86a39e' },
+        dust: { line: '#574e3d', shade: '#84795f', main: '#9d9075', hi: '#ada084', sil: '#73684f' },
+    };
+    const SIL = {
+        mountain: 'M-52 0L-26 -38L-14 -23L8 -56L28 -24L36 -33L56 0Z',
+        city: 'M-48 0V-16L-38 -26L-28 -16V-22H-20V-46L-13 -58L-6 -46V-20L4 -30L14 -20V-34L21 -44L28 -34V-14L38 -23L48 -14V0Z',
+        harbor: 'M-50 0V-12L-40 -21L-30 -12V-8H-20V-48L-14 -56L-8 -48V-8H2V-18L13 -28L24 -18V-6H32L36 -30L52 -6V0Z',
+        ruins: 'M-50 0V-20L-42 -26V-14L-34 -10V-42L-26 -50L-22 -40L-18 -44V-12L-6 -6V-30L2 -26L8 -36V-8L20 -12V-48L26 -40L34 -46V-10L46 -16V0Z',
+        island: 'M-50 0C-40 -16 -24 -18 -14 -30C-8 -40 4 -40 10 -28C18 -20 36 -18 50 0Z',
+        forest: 'M-50 0L-40 -26L-34 -16L-24 -42L-14 -20L-6 -34L2 -18L12 -50L24 -20L32 -34L48 0Z',
+        desert: 'M-54 0C-42 -22 -28 -24 -14 -10C-4 -34 16 -36 28 -12C38 -22 48 -14 56 0Z',
+        camp: 'M-46 0L-28 -30L-10 0L-4 -6L16 -42L36 0L40 -8L50 0Z',
+        plain: 'M-54 0C-44 -14 -30 -16 -22 -14C-26 -26 -14 -34 -8 -24C-2 -18 -6 -14 -8 -12C8 -20 18 -18 24 -16C22 -30 38 -32 38 -18C38 -14 36 -12 34 -11C44 -10 50 -6 54 0Z',
+    };
+    const ring = (x, y, r) => 'M' + r1(x - r) + ' ' + r1(y) + 'a' + r1(r) + ' ' + r1(r) + ' 0 1 0 ' + r1(2 * r) + ' 0a' + r1(r) + ' ' + r1(r) + ' 0 1 0 ' + r1(-2 * r) + ' 0Z';
+    function segDist(px, py, a, b) {
+        const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1;
+        const t = clamp(((px - a.x) * dx + (py - a.y) * dy) / l, 0, 1);
+        return Math.hypot(px - a.x - dx * t, py - a.y - dy * t);
+    }
+    function fogSvg(zs, edges, fog, style, seed) {
+        const T = /waste|dust|apoc|ruin|post/i.test(style) ? FOG_TONE.dust : FOG_TONE.light;
+        const seen = new Set(fog.seen || []), clear = new Set((fog.clear || []).filter(n => seen.has(n)));
+        const before = new Set([...seen].filter(n => !clear.has(n)));
+        // 這一點亮不亮：離亮的地方夠近，而且沒有更靠近某個還蓋著的地方；兩頭都去過的路，沿路也亮
+        const litAt = (x, y, set) => {
+            let a = 9, b = 9;
+            zs.forEach(z => { const d = Math.hypot(z.x - x, z.y - y); if (set.has(z.name)) a = Math.min(a, d / (z.R * 1.55)); else b = Math.min(b, d / (z.R * 0.95)); });
+            edges.forEach(e => { if (set.has(e.a.name) && set.has(e.b.name)) a = Math.min(a, segDist(x, y, e.a, e.b) / 42); });
+            return a < 1 && a < b;
+        };
+        const rng = rngOf(hashStr(seed + '|fog')), step = 30, keep = [], go = [];
+        for (let row = 0, y = -30; y < VH + 50; row++, y += step * 0.86) {
+            for (let x = -40 + (row % 2) * step / 2; x < VW + 50; x += step) {
+                const q = { x: x + (rng() - 0.5) * 11, y: y + (rng() - 0.5) * 9, r: 23 + rng() * 11, k: rng() };
+                if (!litAt(q.x, q.y, seen)) keep.push(q);
+                else if (clear.size && !litAt(q.x, q.y, before)) go.push(q);
+            }
+        }
+        const layer = list => {
+            if (!list.length) return '';
+            const all = list.map(q => ring(q.x, q.y, q.r)).join('');
+            const mid = list.map(q => ring(q.x - 1, q.y - 4, q.r * 0.86)).join('');
+            return '<path d="' + all + '" fill="' + T.line + '" stroke="' + T.line + '" stroke-width="3.4"/><path d="' + all + '" fill="' + T.shade + '"/><path d="' + mid + '" fill="' + T.main + '"/>';
+        };
+        // 霧裡疊著的一堆堆雲（不然整片是平的）：只放在四周都還是霧、又不擋到影子的地方；上緣一道暗邊，底下化進霧裡
+        const spots = [];
+        for (let t = 0; t < 420 && spots.length < 26; t++) {
+            const c = { x: rng() * VW, y: rng() * VH, k: 0.7 + rng() * 0.75, f: rng() < 0.5 ? -1 : 1 }, w = 62 * c.k;
+            if (spots.some(o => Math.hypot((o.x - c.x) * 0.62, o.y - c.y) < 66)) continue;
+            if (zs.some(z => Math.abs(z.x - c.x) < z.R * 0.55 + w && Math.abs(z.y - 18 - c.y) < z.R * 0.5 + 24 * c.k)) continue;
+            if ([[-w, 0], [w, 0], [0, -34 * c.k], [0, 26], [-w, 24], [w, 24]].some(d => litAt(c.x + d[0] * 1.25, c.y + d[1] * 1.5, seen))) continue;
+            spots.push(c);
+        }
+        const heap = c => {
+            const at = l => l.map(o => ring(c.x + o[0] * c.k * c.f, c.y + o[1] * c.k, o[2] * c.k)).join('');
+            const top = at([[-42, -3, 13], [-24, -11, 18], [2, -18, 24], [27, -9, 17], [44, -2, 11]]);
+            return '<path d="' + top + '" fill="' + T.shade + '" stroke="' + T.shade + '" stroke-width="2.6"/><path d="' + top + '" fill="' + T.hi + '"/>' +
+                '<path d="' + at([[-52, 13, 15], [-32, 15, 17], [-8, 14, 19], [16, 15, 18], [38, 14, 17], [55, 13, 13]]) + '" fill="' + T.main + '"/>';
+        };
+        // 影子：站在一排雲後面（雲要有自己的亮面和邊，只用底色去蓋會露出一排尖角）
+        const shadow = z => {
+            const k = z.R / 92, x = z.x, y = z.y - 6;
+            const at = l => l.map(c => ring(x + c[0] * k, y + c[1] * k, c[2] * k)).join('');
+            const top = at([[-60, 9, 11], [-44, 5, 15], [-20, 6, 17], [5, 3, 17], [29, 6, 16], [48, 5, 14], [63, 9, 10]]);
+            return '<path transform="translate(' + r1(x) + ' ' + r1(y) + ') scale(' + r1(k * 1.08) + ')" d="' + (SIL[z.terrain] || SIL.plain) + '" fill="' + T.sil + '"/>' +
+                '<path d="' + top + '" fill="' + T.shade + '" stroke="' + T.shade + '" stroke-width="2.6"/><path d="' + top + '" fill="' + T.hi + '"/>' +
+                '<path d="' + at([[-70, 21, 13], [-50, 23, 15], [-26, 24, 17], [0, 23, 17], [26, 24, 17], [50, 23, 15], [71, 21, 13]]) + '" fill="' + T.main + '"/>';
+        };
+        // 要散掉的那幾團分四批，離那個地方越遠越晚走；描邊只有最外圈一條（每批各描一條會疊出一圈圈的紋路）
+        const rings = l => l.map(q => ring(q.x, q.y, q.r)).join('');
+        const near = q => Math.min(...zs.filter(z => clear.has(z.name)).map(z => Math.hypot(z.x - q.x, z.y - q.y) / z.R));
+        const waves = [[], [], [], []];
+        go.forEach(q => waves[clamp(Math.floor(near(q) / 0.42), 0, 3)].push(q));
+        return '<svg class="bm-fog" viewBox="0 0 ' + VW + ' ' + VH + '" preserveAspectRatio="none">' +
+            (go.length ? '<g class="bm-fog-go"><g class="bm-fw0"><path d="' + rings(go) + '" fill="' + T.line + '" stroke="' + T.line + '" stroke-width="3.4"/></g>' +
+                waves.map((l, i) => '<g class="bm-fw' + i + '"><path d="' + rings(l) + '" fill="' + T.main + '"/></g>').reverse().join('') +
+                '<g class="bm-fw0">' + zs.filter(z => clear.has(z.name)).map(shadow).join('') + '</g></g>' : '') +
+            '<g>' + layer(keep) + spots.sort((a, b) => a.y - b.y).map(heap).join('') + zs.filter(z => !seen.has(z.name)).map(shadow).join('') + '</g></svg>';
+    }
+
     // 每種地方多大（板子單位，寬 1000）：固定大小，旁邊多一塊積木也不會被擠小
     const SIZE = { town: 78, ruins: 96, camp: 104, wild: 110, island: 64 };
     // data＝{ name, text, style, places:[{name, desc, land}], roads, pos, at, counts:{地方:幾件事}, seed }
@@ -288,8 +376,10 @@
         const edges = data.roads.filter(r => idx[r.a] != null && idx[r.b] != null).map(r => [idx[r.a], idx[r.b]]);
         const res = P.paintWorld({ name: seed, style, zones }, { w: VW, h: VH, title: false, stable: true, edges, river: false });
         let ground = '', l1 = '', l2 = '', stall = '';
+        const dark = data.fog ? new Set(zones.map(z => z.name).filter(n => (data.fog.seen || []).indexOf(n) < 0)) : null;
         res.zones.forEach((z, i) => {
             const kind = zones[i].kind;
+            if (dark && dark.has(z.name)) return;   // 霧底下看不到，街和房子不用畫
             const b = blocksOf(z, kind, seed);
             if (kind !== 'wild') ground += '<circle cx="' + r1(z.x) + '" cy="' + r1(z.y) + '" r="' + r1(b.R * 1.08) + '" class="bm-g-' + kind + '"/>';
             if (b.streets.length) l1 += '<path class="bm-st-' + kind + '" d="' + b.streets.map(s => 'M' + r1(s[0]) + ' ' + r1(s[1]) + 'L' + r1(s[2]) + ' ' + r1(s[3])).join('') + '"/>';
@@ -302,7 +392,9 @@
             '<g class="bm-l2">' + l2 + stall + '</g>' +
             '<g class="bm-routes">' + roadsSvg + '</g>' +
             '</svg>';
-        return { base: res.svg.replace('preserveAspectRatio="xMidYMid slice"', 'preserveAspectRatio="none" class="bm-base"'), over, zones: res.zones.map((z, i) => ({ name: z.name, kind: zones[i].kind, x: z.x, y: z.y, R: z.R })) };
+        const zs = res.zones.map((z, i) => ({ name: z.name, kind: zones[i].kind, terrain: zones[i].terrain, x: z.x, y: z.y, R: z.R }));
+        const fog = data.fog ? fogSvg(zs, edges.map(e => ({ a: zs[e[0]], b: zs[e[1]] })), data.fog, String(style), seed) : '';
+        return { fog, base: res.svg.replace('preserveAspectRatio="xMidYMid slice"', 'preserveAspectRatio="none" class="bm-base"'), over, zones: zs };
     }
 
     // 從 a 走到 b 經過哪幾條路（最少換站）
@@ -326,6 +418,7 @@
     // ============================================================
     // 五、掛上畫面
     //   mount(stage, data, { onPick(名字), jobLabel, onJob(名字, 委託id) })；回傳 { destroy, focus(名字), route(目的地) }
+    //   data.fog（見上面「霧」那段）；opts.onClear([名字])＝那幾個地方的霧開始散了，呼叫端記下來、下次就不再演
     //   data.events[地方]＝[{ id, who, title, ended }]（委託＝住在那裡的人＋他的事）；data.job＝這一趟接下的那件
     // ============================================================
     function mount(stage, data, opts) {
@@ -334,7 +427,7 @@
         const A = MI();
         if (!g || !A || !A.attach) { stage.innerHTML = '<div class="bm-empty">地圖還沒載好</div>'; return null; }
         stage.classList.add('bm-stage', 'bm-z0');
-        stage.innerHTML = '<div class="bm-plane">' + g.base + g.over + '</div><div class="bm-pins"></div>' +
+        stage.innerHTML = '<div class="bm-plane">' + g.base + g.over + g.fog + '</div><div class="bm-pins"></div>' +
             '<div class="bm-ui bm-zoom"><button type="button" data-z="in" aria-label="放大"><i class="fa-solid fa-plus"></i></button>' +
             '<button type="button" data-z="out" aria-label="縮小"><i class="fa-solid fa-minus"></i></button>' +
             (data.at ? '<button type="button" data-z="me" aria-label="我在的地方"><i class="fa-solid fa-location-crosshairs"></i></button>' : '') + '</div>' +
@@ -342,12 +435,19 @@
         const plane = stage.querySelector('.bm-plane'), pinLayer = stage.querySelector('.bm-pins');
         const lvEl = stage.querySelector('.bm-lv'), card = stage.querySelector('.bm-card');
         const counts = data.counts || {};
+        const fog = data.fog || null;
+        const inFog = n => !!fog && (fog.seen || []).indexOf(n) < 0;
+        const known = n => !inFog(n) || (fog.heard || []).indexOf(n) >= 0;   // 名字說得出來的
+        const label = n => (known(n) ? n : '？');
+        // 書裡的句子提到還不知道名字的地方：那幾個字也換成問號
+        const hush = s => data.places.reduce((t, p) => (p.name.length > 1 && !known(p.name) ? t.split(p.name).join('？') : t), String(s || ''));
         const pins = g.zones.map(z => {
             const el = document.createElement('button');
             el.type = 'button';
-            el.className = 'bm-pin bm-k-' + z.kind + (z.name === data.at ? ' here' : '');
+            el.className = 'bm-pin bm-k-' + z.kind + (z.name === data.at ? ' here' : '') + (inFog(z.name) ? ' fog' : '');
+            if (inFog(z.name)) el.setAttribute('aria-label', known(z.name) ? z.name + '（還沒去過）' : '還沒去過的地方');
             el.dataset.name = z.name;
-            el.innerHTML = (z.name === data.at ? '<i class="fa-solid fa-location-dot"></i>' : '') + '<span>' + esc(z.name) + '</span>' +
+            el.innerHTML = (z.name === data.at ? '<i class="fa-solid fa-location-dot"></i>' : '') + '<span>' + esc(label(z.name)) + '</span>' +
                 (counts[z.name] ? '<b title="還沒收的事"><i class="fa-solid fa-scroll"></i>' + counts[z.name] + '</b>' : '');
             el.addEventListener('click', e => { e.stopPropagation(); pick(z.name); });
             pinLayer.appendChild(el);
@@ -372,6 +472,10 @@
         });
         pz.fit();
         if (data.at) focus(data.at, 1);   // 一打開＝鋪滿畫面、自己在的地方放中間（手機直立時整張放不下，不然一進來看不到自己）
+        // 剛去過的地方：畫面站穩了，霧才開始散
+        const goEl = stage.querySelector('.bm-fog-go');
+        const goT = goEl ? setTimeout(() => { goEl.classList.add('off'); if (typeof opts.onClear === 'function') opts.onClear((fog.clear || []).slice()); }, 1100) : 0;
+        const goT2 = goEl ? setTimeout(() => goEl.remove(), 6200) : 0;
         stage.querySelector('.bm-zoom').addEventListener('click', e => {
             const b = e.target.closest('[data-z]'); if (!b) return;
             const r = stage.getBoundingClientRect();
@@ -394,20 +498,40 @@
             const p = data.places.find(x => x.name === name) || {};
             const rs = data.at && name !== data.at ? showRoute(name) : (showRoute(''), []);
             const here = data.roads.filter(r => r.a === name || r.b === name);
+            if (inFog(name)) { fogCard(name); return; }
             card.innerHTML = '<div class="bm-card-hd"><b>' + esc(name) + '</b>' + (name === data.at ? '<i>' + esc(opts.atLabel || '妳在這裡') + '</i>' : '') +
                 '<button type="button" class="bm-card-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
                 (p.desc ? '<p>' + esc(p.desc) + '</p>' : '') +
                 (((data.events || {})[name] || []).length ? '<div class="bm-card-sub">' + (opts.jobLabel ? '這裡正在發生的事' : '住在這裡的人') + '</div>' + data.events[name].map(e => '<div class="bm-ev' + (e.ended ? ' done' : '') + (e.id && e.id === data.job ? ' job' : '') + '"><b>' + esc(e.who || '（沒寫名字）') + '</b>' + (e.title ? '<span>' + esc(e.title) + '</span>' : '') +
                     (e.ended ? '<small>這件事收了</small>' : e.id && e.id === data.job ? '<small class="bm-ev-on"><i class="fa-solid fa-check"></i>這一趟衝著這件來</small>' : opts.jobLabel && e.id ? '<button type="button" class="bm-ev-go" data-job="' + esc(e.id) + '">' + esc(opts.jobLabel) + '</button>' : '') + '</div>').join('') : '') +
-                (rs && rs.length ? '<div class="bm-card-sub">從「' + esc(data.at) + '」過去</div>' + rs.map(r => '<div class="bm-road"><span>' + esc(r.a) + ' → ' + esc(r.b) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('')
+                (rs && rs.length ? '<div class="bm-card-sub">從「' + esc(data.at) + '」過去</div>' + rs.map(r => '<div class="bm-road"><span>' + esc(label(r.a)) + ' → ' + esc(label(r.b)) + '</span><em>' + esc(hush(r.info)) + '</em>' + (r.risk ? '<small>危險：' + esc(hush(r.risk)) + '</small>' : '') + '</div>').join('')
                     : rs === null ? '<div class="bm-card-sub">書裡沒寫怎麼從「' + esc(data.at) + '」過去</div>'
-                    : here.length ? '<div class="bm-card-sub">從這裡出發的路</div>' + here.map(r => '<div class="bm-road"><span>' + esc(r.a === name ? r.b : r.a) + '</span><em>' + esc(r.info) + '</em>' + (r.risk ? '<small>危險：' + esc(r.risk) + '</small>' : '') + '</div>').join('') : '') +
+                    : here.length ? '<div class="bm-card-sub">從這裡出發的路</div>' + here.map(r => '<div class="bm-road"><span>' + esc(label(r.a === name ? r.b : r.a)) + '</span><em>' + esc(hush(r.info)) + '</em>' + (r.risk ? '<small>危險：' + esc(hush(r.risk)) + '</small>' : '') + '</div>').join('') : '') +
                 (opts.pickLabel && name !== data.at ? '<button type="button" class="bm-card-go">' + esc(opts.pickLabel) + '</button>' : '');
-            card.hidden = false;
-            card.querySelector('.bm-card-close').onclick = () => { card.hidden = true; pins.forEach(q => q.el.classList.remove('on')); showRoute(''); };
+            cardOpen();
             const go = card.querySelector('.bm-card-go');
             if (go) go.onclick = () => { if (typeof opts.onPick === 'function') opts.onPick(name); };
+            cardJobs(name);
+        }
+        function cardOpen() {
+            card.hidden = false;
+            card.querySelector('.bm-card-close').onclick = () => { card.hidden = true; pins.forEach(q => q.el.classList.remove('on')); showRoute(''); };
+        }
+        function cardJobs(name) {
             card.querySelectorAll('[data-job]').forEach(bt => { bt.onclick = () => { if (typeof opts.onJob === 'function') opts.onJob(name, bt.dataset.job); }; });
+        }
+        // 霧裡的影子：只給外面打聽得到的（那邊有誰在找人幫忙、從去過的地方怎麼過去）；都沒有就只寫還沒去過
+        function fogCard(name) {
+            const ev = ((data.events || {})[name] || []).filter(e => !e.ended && e.title);
+            const ways = data.roads.filter(r => (r.a === name && !inFog(r.b)) || (r.b === name && !inFog(r.a)));
+            card.innerHTML = '<div class="bm-card-hd"><b>' + esc(label(name)) + '</b>' + (name === data.at ? '<i>' + esc(opts.atLabel || '妳在這裡') + '</i>' : '') +
+                '<button type="button" class="bm-card-close" aria-label="關閉"><i class="fa-solid fa-xmark"></i></button></div>' +
+                '<p class="bm-card-fog">還沒去過</p>' +
+                (ev.length ? '<div class="bm-card-sub">從霧裡傳來的消息</div>' + ev.map(e => '<div class="bm-ev' + (e.id && e.id === data.job ? ' job' : '') + '"><span>' + esc(hush(e.title)) + '</span>' +
+                    (e.id && e.id === data.job ? '<small class="bm-ev-on"><i class="fa-solid fa-check"></i>這一趟衝著這件來</small>' : opts.jobLabel && e.id ? '<button type="button" class="bm-ev-go" data-job="' + esc(e.id) + '">' + esc(opts.jobLabel) + '</button>' : '') + '</div>').join('') : '') +
+                (ways.length ? '<div class="bm-card-sub">怎麼過去</div>' + ways.map(r => '<div class="bm-road"><span>從「' + esc(r.a === name ? r.b : r.a) + '」</span><em>' + esc(hush(r.info)) + '</em>' + (r.risk ? '<small>危險：' + esc(hush(r.risk)) + '</small>' : '') + '</div>').join('') : '');
+            cardOpen();
+            cardJobs(name);
         }
         // k＝鋪滿畫面那時的幾倍（跟細節層同一把尺）
         function focus(name, k) {
@@ -422,7 +546,10 @@
             if (!z) return;
             data.at = name;
             data.job = job || '';
+            if (fog && inFog(name) && !known(name)) (fog.heard = fog.heard || []).push(name);   // 答應了那件事＝問到名字了，霧要等真的去過才散
             pins.forEach(p => {
+                const nm = p.el.querySelector('span');
+                if (nm) nm.textContent = label(p.el.dataset.name);
                 const here = p.el.dataset.name === name;
                 p.el.classList.toggle('here', here);
                 const ic = p.el.querySelector('i.fa-location-dot');
@@ -433,7 +560,7 @@
             if (sg) sg.setAttribute('transform', 'translate(' + r1(z.x + z.R * 0.55) + ' ' + r1(z.y + z.R * 0.35) + ')');
             pick(name);
         }
-        return { destroy() { pz.destroy(); stage.innerHTML = ''; stage.classList.remove('bm-stage', 'bm-z0', 'bm-z1', 'bm-z2'); }, focus, pick, setAt, st: pz.st };
+        return { destroy() { clearTimeout(goT); clearTimeout(goT2); pz.destroy(); stage.innerHTML = ''; stage.classList.remove('bm-stage', 'bm-z0', 'bm-z1', 'bm-z2'); }, focus, pick, setAt, st: pz.st };
     }
 
     win.BLOCK_MAP = { section, lineOf, parseRoads, daysOf, kindOf, terrainOf, layout, build, routeOf, mount, VW, VH };

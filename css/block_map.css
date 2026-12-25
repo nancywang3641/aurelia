@@ -25,6 +25,15 @@
 @keyframes bm-march{to{stroke-dashoffset:-34;}}
 @media (prefers-reduced-motion:reduce){.bm-routes path.on{animation:none;}}
 
+/* 霧：沒去過的地方。剛去過的那幾團慢慢往上飄散（掛 off 才開始） */
+.bm-fog{pointer-events:none;}
+.bm-fog-go > g{transition:opacity 2.6s ease-in-out,transform 3.4s ease-out;}
+.bm-fog-go.off > g{opacity:0;transform:translate(0,-26px);}
+.bm-fog-go.off > .bm-fw1{transition-delay:.35s;transform:translate(18px,-22px);}
+.bm-fog-go.off > .bm-fw2{transition-delay:.7s;transform:translate(-20px,-18px);}
+.bm-fog-go.off > .bm-fw3{transition-delay:1.05s;transform:translate(24px,-14px);}
+@media (prefers-reduced-motion:reduce){.bm-fog-go > g{transition-duration:.4s;}.bm-fog-go.off > g{transform:none !important;}}
+
 /* 地方名（不跟著放大，字一直是同一個大小） */
 .bm-pins{position:absolute;inset:0;pointer-events:none;}
 .bm-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:flex;align-items:center;gap:5px;
@@ -35,6 +44,10 @@
 .bm-pin.bm-k-wild,.bm-pin.bm-k-camp{background:rgba(250,242,226,.78);color:#5a4026;}
 .bm-pin.here{background:#3a2a1b;color:#f8ecd6;border-color:#3a2a1b;}
 .bm-pin.here i{color:#e88b4f;}
+.bm-pin::before{content:"";position:absolute;inset:-10px -6px;}   /* 手指點得到的範圍 */
+.bm-pin.fog{border-style:dashed;background:rgba(58,46,33,.72);color:#efe3cc;border-color:rgba(239,227,204,.55);}
+.bm-pin.fog:hover,.bm-pin.fog.on{background:rgba(58,46,33,.9);border-color:#e88b4f;}
+.bm-card .bm-card-fog{color:#8a6c4f;}
 .bm-pin b{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#c0582a;color:#fff;font:600 10.5px/16px system-ui,sans-serif;text-align:center;letter-spacing:0;}
 
 /* 左邊中間：放大縮小、回到我在的地方（右邊留給點地方那張紙；手機放右上） */
@@ -50,8 +63,8 @@
 .bm-card[hidden]{display:none;}
 .bm-card-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
 .bm-card-hd b{font-size:17px;letter-spacing:.1em;}
-.bm-card-hd i{font-style:normal;font-size:11px;padding:1px 7px;border-radius:3px;background:#3a2a1b;color:#f8ecd6;}
-.bm-card-close{margin-left:auto;border:0;background:none;color:#7a6047;font-size:16px;cursor:pointer;padding:2px 4px;}
+.bm-card-hd > i{font-style:normal;font-size:11px;padding:1px 7px;border-radius:3px;background:#3a2a1b;color:#f8ecd6;}
+.bm-card-close{margin-left:auto;border:0;background:none;color:#7a6047;font-size:16px;cursor:pointer;width:44px;height:44px;margin:-12px -14px -12px auto;padding:0;}
 .bm-card p{margin:0 0 8px;color:#4c3824;}
 .bm-ev{display:flex;flex-direction:column;padding:5px 0;border-bottom:1px dashed rgba(68,48,31,.15);}
 .bm-ev b{color:#9a4520;}
