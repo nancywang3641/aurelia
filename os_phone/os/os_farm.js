@@ -23,6 +23,10 @@
         'farm_walk_ui.js', 'farm_bag.js', 'farm_ship.js', 'farm_board.js', 'farm_cloud.js', 'farm_worker.js', 'farm_hire.js',
         'farm_yard.js', 'farm_ranch.js', 'farm_elf_parts.js', 'farm_elf_draw.js', 'farm_visit.js'
     ];
+    // 打開後院看到的那張地圖（丹家、阿洛家同一張）：整張放在自己的 iframe 裡，外面只載雲端那支（拿資料、住戶、雲端兩個小窗）
+    var YARD_HOST = ['farm_cloud.js'];
+    var YARD_FILES = ['farm_core.js', 'ranch_core.js', 'farm_walk_core.js', 'farm_ship_core.js', 'farm_elf_parts.js', 'farm_elf_draw.js', 'ranch_draw.js']
+        .concat(['crops', 'crop-check', 'crop-draw', 'clawd', 'outdoor', 'live', 'boxes', 'world', 'art', 'actors', 'paint', 'focus', 'ui'].map(function (f) { return 'yard/' + f + '.js'; }));
     // 素材圖放 sound-files 的 farm/（跟大廳舞台同一個圖庫，走 jsdelivr）
     var ASSET = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/farm/';
     var STORE_KEY = 'aurelia_farm_v1';
@@ -34,11 +38,9 @@
     }
     var OWNER = '我';                   // 這塊地是使用者的；阿洛和丹之後在 VPS 各有一塊，排行榜上比
     // 11-23 改成「收起來，只看他們」（花園照小斐整理的企劃：使用者不種田，只在書咖貼收購單）：
-    //   打開後院＝直接去丹或阿洛家看（小精靈、這幾天、看他上次怎麼顧），右上換一家；使用者原本的田（這台 aurelia_farm_v1、伺服器 rae.json）原封不動留著，
+    //   打開後院＝丹家和阿洛家同一張地圖（os_phone/farm/yard/，資料是伺服器上他們真的田）；使用者原本的田（這台 aurelia_farm_v1、伺服器 rae.json）原封不動留著，
     //   不打開就不補天數，不會再枯死、動物不會再跑。要放回來：這裡改 false、VPS garden.js 的 RAE_FARM 改 true。
     var WATCH_ONLY = true;
-    var WATCH_LAST = 'aurelia_farm_watch_last';   // 上次看誰家，下次打開直接去那家
-    var HOUSES = { aluo: '阿洛', dan: '丹' };
     // 走的人是她自己＝大廳裡「你」那個小人：裝扮室換過就是那個樣子，沒換過是剪影（大廳沒載到也用剪影）
     var LOBBY_MC = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/lobby_mc_';
     function look() {
@@ -78,7 +80,7 @@
     }
     function loadScripts() {
         // 一次全部插進去、async=false：平行下載、照順序執行（有相依）
-        return Promise.all(FILES.map(loadOne));
+        return Promise.all((WATCH_ONLY ? YARD_HOST : FILES).map(loadOne));
     }
     // 只要作物和牧場產物的圖（書咖的食材簿）：載畫圖那兩支就好，不碰後院的規則、場景和存檔
     function art() {
@@ -87,7 +89,7 @@
         });
     }
     function ensureLoaded() {
-        if (window.FarmYard && window.FarmRanch && window.FarmVisit) return Promise.resolve();
+        if (WATCH_ONLY ? window.FarmCloud : window.FarmYard && window.FarmRanch && window.FarmVisit) return Promise.resolve();
         if (!loading) loading = Promise.all([loadCss(), loadScripts()]).catch(function (e) { loading = null; throw e; });
         return loading;
     }
@@ -297,7 +299,6 @@
         }, function () {});
     }
 
-    // ── 只看他們（WATCH_ONLY）：沒有她自己的存檔，只有一個場景＝他家 ─────────
     // 做客時進他的牧場（11-23 補，以前做客進不了牧場）：同一支 farm_ranch.js，ctx.guest＝只能看；
     //   存檔是做客那頁從伺服器拿的那份（不存、不送），「回後院」照 back 回他家後院
     function guestRanch(ctx, arg, back) {
@@ -310,55 +311,72 @@
         }));
     }
 
+    // ── 只看他們（WATCH_ONLY）：沒有玩家自己的存檔，整格就是 yard/ 那張地圖 ─────────
+    // 放在 srcdoc 的 iframe：那邊用整頁的寫法（全域名字、整頁的手指和鍵盤），隔開才不會跟奧瑞亞互相影響；關掉就整個丟掉，記憶體跟著還。
+    //   CDN 會把 .html／.css 當純文字給，所以外框寫在這裡、樣式先抓成字再塞進去；腳本照 BASE、QS 載，跟外面同一版。
+    var yardCss = null;
+    function yardPage(css, pad) {
+        var body = '<div id="app"><canvas id="map" aria-label="兩座後院的地圖"></canvas><header id="top"><button id="exit" type="button" data-host="exit" aria-label="離開後院">' +
+            '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="clock"></div><div id="speed" role="group" aria-label="重看今天"></div></header>' +
+            '<nav id="dock" aria-label="四個入口"></nav><nav id="side" aria-label="看哪一家"></nav><div id="notes" aria-live="polite"></div><aside id="card" aria-live="polite"></aside>' +
+            '<div id="toast" role="status"></div><div id="wait"><div><i></i>正在走去後院</div></div></div>';
+        return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css.replace(/<\/style/gi, '') +
+            '</style><style>:root{--host-b:' + pad + 'px}</style></head><body>' + body + '<script>window.YARD_HOST=parent.OS_FARM.host();<\/script>' +
+            YARD_FILES.map(function (f) { return '<script src="' + new URL(BASE + f + QS, document.baseURI).href.replace(/"/g, '%22') + '"><\/script>'; }).join('') + '</body></html>';
+    }
+    // 底下那條安全區（iPhone 的橫條）：iframe 裡面讀不到，外面量好帶進去
+    function safeBottom(root) {
+        var d = document.createElement('div');
+        d.className = 'farm-safe';
+        root.appendChild(d);
+        var h = d.offsetHeight;
+        d.remove();
+        return h;
+    }
+    var hostApi = null;
     function startWatch(root) {
-        var L = libs(), scene = null, toastTimer = 0, watch = 0;
-        function toast(text) {
-            var t = root.querySelector('[data-farm="toast"]');
-            if (!t) return;
-            t.textContent = text;
-            t.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
-        }
-        var last = 'aluo';
-        try { var v = localStorage.getItem(WATCH_LAST); if (HOUSES[v]) last = v; } catch (e) {}
-        function go(slot) {
-            if (scene) scene.destroy();
-            clearTimeout(toastTimer);
-            try { localStorage.setItem(WATCH_LAST, slot); } catch (e) {}   // 只是記上次看誰家，沒存到也無妨
-            scene = window.FarmVisit.mount(ctx, { slot: slot, name: HOUSES[slot], watch: true });
-        }
-        var ctx = {
-            root: root, libs: L, owner: OWNER, look: look, night: isNight,
-            state: function () { return null; },
-            save: function () {},
-            toast: toast,
-            asset: function (name) { return ASSET + name; },
-            goScene: function () {},
-            visit: function (slot) { if (HOUSES[slot]) go(slot); },
-            visitRanch: function (arg) { if (scene) scene.destroy(); scene = guestRanch(ctx, arg, function () { go(arg.slot); }); },
+        var frame = null, watch = 0, JP = (window.parent && window.parent.OS_JOINT_PLAN) || window.OS_JOINT_PLAN || null, C = window.FarmCloud;
+        function relaunch() { var c = root.parentNode; end(); if (c) launch(c); }
+        var cloudP = C.panel({ app: root, onConnected: relaunch }), people = C.residentsPanel({ app: root, openCloud: function () { cloudP.open(); } });
+        // 給那張地圖用的：只能拿資料、開兩個小窗、離開；沒有任何會改到他們存檔的東西
+        hostApi = {
+            enabled: C.enabled, peek: C.peek, elves: C.elves, patch: C.patch,
+            errText: function (e) { return C.errText ? C.errText(e) : String(e && e.message || e); },
+            cloud: function () { cloudP.open(); }, residents: function () { people.open(); },
             exit: function () { end(); if (window.PhoneSystem && window.PhoneSystem.goHome) window.PhoneSystem.goHome(); },
-            // 雲端剛連上：整格重開，這次就走得進去
-            resync: function () { var c = root.parentNode; end(); if (c) launch(c); }
+            portrait: window.ClawdPortrait || null,
+            // 共同行程：狗跟人出門那段時間不在牧場；離家出走是硬條件，回報後那段時間約好的事整組取消
+            dogOut: function (who) { return !!(JP && JP.at(JP.petId(who, 'dog'))); },
+            dogFact: function (who, away) { if (!JP) return; JP.setFact(JP.petId(who, 'dog'), { away: !!away }); if (away) JP.sweep(); }
         };
         function end() {
             if (!session) return;
             clearInterval(watch);
-            clearTimeout(toastTimer);
-            if (scene) scene.destroy();
-            scene = null;
-            unparkHasStyleRules();
+            if (frame) frame.remove();
+            frame = null;
+            hostApi = null;
+            [cloudP, people].forEach(function (p) { if (p && p.destroy) p.destroy(); });
             session = null;
         }
-        parkHasStyleRules();
-        root.classList.toggle('is-night', isNight());
-        // 那一格被關掉（藏起來或換成別的 app）就拆掉：走路那支在攔方向鍵
-        watch = setInterval(function () {
-            if (!root.isConnected || root.offsetParent === null) { end(); return; }
-            root.classList.toggle('is-night', isNight());
-        }, 800);
-        session = { end: end, ctx: ctx, state: function () { return null; }, scene: function () { return scene; } };
-        go(last);
+        // 那一格被關掉（藏起來或換成別的 app）就拆掉
+        watch = setInterval(function () { if (!root.isConnected || root.offsetParent === null) end(); }, 800);
+        session = { end: end, state: function () { return null; }, scene: function () { return null; }, frame: function () { return frame; } };
+        var mine = session;
+        (yardCss ? Promise.resolve(yardCss) : fetch(BASE + 'yard/yard.css' + QS).then(function (r) { if (!r.ok) throw new Error('yard.css ' + r.status); return r.text(); })).then(function (css) {
+            yardCss = css;
+            if (session !== mine) return;
+            frame = document.createElement('iframe');
+            frame.className = 'farm-yard';
+            frame.title = '後院';
+            frame.addEventListener('load', function () {
+                var load = root.querySelector('.farm-loading'), w = frame && frame.contentWindow;
+                if (load && w && w.UI) load.remove();
+                else if (w && !w.UI) broken(root, new Error('有檔案沒載到'));
+                if (w) w.focus();
+            });
+            frame.srcdoc = yardPage(css, safeBottom(root));
+            root.appendChild(frame);
+        }).catch(function (e) { if (session === mine) broken(root, e); });
         return session;
     }
 
@@ -383,19 +401,22 @@
             if (pick.watch) { startWatch(root); return; }
             if (pick.raw) saveLocal(pick.raw);
             start(root, pick.raw, pick.note);
-        }).catch(function (e) {
-            // 錯誤字可能是伺服器回的（FarmCloud 的 data.error）：當純文字放
-            var why = String(e && e.message || e).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
-            root.innerHTML = '<div class="farm-loading is-error"><i class="fa-solid fa-triangle-exclamation"></i><span>後院的檔案沒載到（' + why + '）。</span>' +
-                '<button type="button" data-farm-retry>再試一次</button></div>';
-            var b = root.querySelector('[data-farm-retry]');
-            if (b) b.addEventListener('click', function () { launch(container); });
-        });
+        }).catch(function (e) { broken(root, e); });
+    }
+    function broken(root, e) {
+        // 錯誤字可能是伺服器回的（FarmCloud 的 data.error）：當純文字放
+        var container = root.parentNode;
+        var why = String(e && e.message || e).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+        root.innerHTML = '<div class="farm-loading is-error"><i class="fa-solid fa-triangle-exclamation"></i><span>後院的檔案沒載到（' + why + '）。</span>' +
+            '<button type="button" data-farm-retry>再試一次</button></div>';
+        var b = root.querySelector('[data-farm-retry]');
+        if (b) b.addEventListener('click', function () { if (container) launch(container); });
     }
 
     window.OS_FARM = {
         launch: launch,
         art: art,
+        host: function () { return hostApi; },   // yard/ 那張地圖在 iframe 裡拿資料的口
         // 除錯用：看存檔、叫場景（DEBUG.js 或主控台）
         session: function () { return session; }
     };
