@@ -77,7 +77,7 @@
     }
     const _nm = (s2, x, bot) => x.who === 'bot' ? (bot || '小機') : (_worker(s2, x) || {}).name || '';
     const _him = (m) => m && m.gender === 'f' ? '她' : '他';
-    const _why = (a) => ({ class: '去上課', rest: '放一天假', absent: '請假沒來', nopay: '沒領到薪水沒來', quit: '辭職了' })[a] || '';
+    const _why = (a) => ({ class: '去上課', rest: '放一天假', rota: '輪休', absent: '請假沒來', nopay: '沒領到薪水沒來', quit: '辭職了' })[a] || '';
     // 小機店長的交班紙條：這一天為什麼這樣排（小樣 shExplain 的說法）
     function explain(s2, c, cx) {
         const U = H()._ui, L = U.SLOT_LABEL, fl = s2.slots.fl, fln = fl ? fl.name : '機動';
@@ -85,7 +85,7 @@
         const miss = ['am', 'pm'].filter(k => c[k].away);
         const orig = (k) => c[k].main || (s2.slots[k] || {}).name || L[k];   // 本來該上這班的那位
         if (miss.length === 2) {
-            const head = c.am.away === 'vacant' && c.pm.away === 'vacant' ? '兩班都還沒請人。' : '兩班都請假了。';
+            const head = c.am.away === 'vacant' && c.pm.away === 'vacant' ? '兩班都還沒請人。' : miss.some(k => c[k].away === 'rota') ? '兩班的人都休息。' : '兩班都請假了。';
             if (c.am.who === 'fl') return head + fln + '代早班，晚班' + (me ? '我自己來，讓' + _him(fl) + '早點回家。' : '沒人顧。');
             if (c.pm.who === 'fl') return head + fln + '照原定計畫代晚班，早班' + (me ? '我來，讓' + _him(fl) + '不用連上兩班。' : '沒人顧。');
             return head + (me ? '早晚班都由我顧，這天不另計薪。' : '這天兩班都沒人顧，客人會少一半。');
@@ -257,12 +257,12 @@
         const info = '<div class="ocsh-person">' + U.picHtml(m, true, 'ocsh-face') + '<div><b>' + U.esc(m.name) + '　' + L + '</b><small>' + U.slotTime(slot) + '　<span class="och-nowrap">' + (!cell.settled ? '日薪 ' + U.tierPay(m) + ' 元' : cell.who === slot ? '已付 ' + _payOf(m, cell.paid) + ' 元' : (cell.away === 'vacant' ? '那天還沒到職' : _why(cell.away) || '這班換人顧')) + '</span></small></div>' +
             '<button type="button" class="ocsh-find" data-pp="person">找' + _him(m) + ' <i class="fa-solid fa-chevron-right"></i></button></div>';
         const started = c[slot].passed;
-        const cur = U.offKind(s2, slot, day) || (m.offDay === day ? 'rest' : '');
+        const rota = U.rotaOn(s2, slot, day, true);   // 本來就輪休的日子：給「照常上班／輪休」，不另外排放假
+        const cur = U.offKind(s2, slot, day) || (m.offDay === day ? 'rest' : '') || (cell.away === 'rota' ? 'rota' : '');
         const T = Hh.TRAIN, TC = Hh.TRAIN_COST;
         // 換個安排看看：誰代、花多少
         const trial = (kind) => {
-            const p2 = Object.assign({}, s2.plan, { leave: Object.assign({}, s2.plan.leave) });
-            if (kind) p2.leave[day + ':' + slot] = { k: kind }; else delete p2.leave[day + ':' + slot];
+            const p2 = _tryPlan(s2, slot, day, kind, rota);
             const sx = Object.assign({}, s2, { plan: p2 });
             if (!kind && m.offDay === day) sx.slots = Object.assign({}, s2.slots, { [slot]: Object.assign({}, m, { offDay: null }) });
             return { s: sx, c: { am: cellOf(sx, P, day, 'am', cx), pm: cellOf(sx, P, day, 'pm', cx) } };
@@ -273,14 +273,14 @@
             const dis = on || (cur === 'class' && !on) || extra.dis;
             return '<button type="button" class="ocsh-choice' + (on ? ' current' : '') + '" data-shdo="' + key + '"' + (dis ? ' disabled' : '') + '><i>' + (on ? '已排好' : extra.tag || '') + '</i><b>' + name + '</b><small>' + note + '</small></button>';
         };
-        const rest = trial('rest').c[slot];
+        const rest = trial(rota ? 'rota' : 'rest').c[slot];
         const classRows = Object.keys(T).map(k => {
             const n = (m.train && m.train[k]) || 0, full = n >= TC.length || (m.stats && m.stats[k] >= 5);
             return choice('class:' + k, '上' + T[k].name, coverText(rest) + '・回來' + T[k].note, { tag: full ? '上滿了' : '學費 ' + TC[n] + ' 元', dis: full });
         }).join('');
         const html = info + '<div class="ocsh-price">' + U.esc(explain(s2, c, cx)) + '</div>' +
             (started ? '<small class="ocsh-fine">這班' + (day < today || c[slot].passed && cx.min >= U.SHIFT[slot].end ? '已結算' : '已經開始了') + '。</small>'
-                : choice('', '照常上班', U.esc(m.name) + '自己顧' + L, {}) + choice('rest', '放一天假', coverText(rest), {}) + classRows +
+                : choice('', '照常上班', U.esc(m.name) + '自己顧' + L, {}) + (rota ? choice('rota', '輪休', coverText(rest), {}) : choice('rest', '放一天假', coverText(rest), {})) + classRows +
                   (cur === 'class' ? '<small class="ocsh-fine">那天要上課，學費付了，改不了。</small>' : '<small class="ocsh-fine">上課當下付學費，那天' + _him(m) + '請假去上課。</small>'));
         _dlg(body, title, html, async (e, ov, close) => {
             const t = e.target.closest('button');
@@ -289,6 +289,13 @@
             if (t.dataset.shdo != null) { close(); return _confirmDlg(body, ctx, slot, t.dataset.shdo); }
         });
     }
+    // 那班改成 kind 之後的班表（還沒存）：本來輪休的日子要上班得記一格 'work'，改回輪休＝拿掉那格
+    function _tryPlan(s2, slot, day, kind, rota) {
+        const p2 = Object.assign({}, s2.plan, { leave: Object.assign({}, s2.plan.leave) }), key = day + ':' + slot;
+        const k = kind === 'rota' ? '' : kind || (rota ? 'work' : '');
+        if (k) p2.leave[key] = { k }; else delete p2.leave[key];
+        return p2;
+    }
     async function _confirmDlg(body, ctx, slot, key) {
         const Hh = H(), U = Hh._ui, P = Hh._pure, b = ctx.b;
         const s2 = await Hh.get(), minder = await U.minderName();
@@ -296,8 +303,7 @@
         const day = _focus, L = U.SLOT_LABEL[slot], m = s2.slots[slot];
         if (!m) return;
         const [kind, skill] = key.split(':');
-        const p2 = Object.assign({}, s2.plan, { leave: Object.assign({}, s2.plan.leave) });
-        if (kind) p2.leave[day + ':' + slot] = { k: kind }; else delete p2.leave[day + ':' + slot];
+        const p2 = _tryPlan(s2, slot, day, kind, U.rotaOn(s2, slot, day, true));
         const sx = Object.assign({}, s2, { plan: p2, slots: !kind && m.offDay === day ? Object.assign({}, s2.slots, { [slot]: Object.assign({}, m, { offDay: null }) }) : s2.slots });
         const c = { am: cellOf(sx, P, day, 'am', cx), pm: cellOf(sx, P, day, 'pm', cx) };
         const x = c[slot];
@@ -306,7 +312,7 @@
         const wage = ['am', 'pm'].reduce((a, k) => a + _cellPay(sx, c[k]), 0);
         const who = x.who === 'bot' ? null : sx.slots[x.who];
         const face = x.who === 'bot' ? _botFaceHtml('ocsh-face') : who ? U.picHtml(who, true, 'ocsh-face') : '<span class="ocsh-none ocsh-face"><i class="fa-solid fa-user-slash"></i></span>';
-        const what = kind === 'class' ? '上' + Hh.TRAIN[skill].name : kind === 'rest' ? '放一天假' : '照常上班';
+        const what = kind === 'class' ? '上' + Hh.TRAIN[skill].name : kind === 'rest' ? '放一天假' : kind === 'rota' ? '輪休' : '照常上班';
         _dlg(body, '確認' + _when(day, today) + L + '安排', '<div class="ocsh-person">' + face + '<div><b>' + U.esc(m.name) + what + '</b><small>' + U.md(day) + '　' + U.slotTime(slot) + '</small></div></div>' +
             '<div class="ocsh-price">' + U.esc(explain(sx, c, cx)) + '</div><div class="ocsh-line">當天薪資和學費合計<b>' + (wage + fee) + ' 元</b></div>' +
             '<button type="button" class="ocsh-act" data-ok="1">讓小機排好</button><button type="button" class="ocsh-act ocsh-act2" data-back="1">再想想</button>', async (e, ov, close) => {

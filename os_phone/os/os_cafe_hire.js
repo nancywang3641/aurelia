@@ -44,12 +44,15 @@
     // 🗓 排班方針（12-22 週班表）：機動那位（slots.fl）照方針代早晚班、支援；兩班都缺人時小機值班補另一班。
     //   每天最多上一班；省錢優先＝機動不來、缺班都交給小機；服務優先＝週五～週日沒缺班時晚班加人；培養新人＝週一三五沒缺班時早班帶他
     const PLAN_RULES = {
-        balance: { name: '均衡排班', icon: 'fa-scale-balanced', sign: '缺班先找{fl}，再由小機補位', desc: '有人休假或上課就找{fl}，一天只代一班。兩班都缺人時，我顧另一班。' },
+        balance: { name: '均衡排班', icon: 'fa-scale-balanced', sign: '缺班先找{fl}，再由小機補位', desc: '早晚班每週各輪休兩天，有人輪休、放假或上課就找{fl}，一天只代一班。兩班都缺人時，我顧另一班。' },
         save: { name: '省錢優先', icon: 'fa-wallet', sign: '小機直接代班，省下工讀費', desc: '缺班都由我先頂，不另外花工讀費。{fl}這週就不用來。' },
         service: { name: '服務優先', icon: 'fa-bell-concierge', sign: '週五到週日晚班優先加人', desc: '沒缺班的週五、六、日，讓{fl}加上晚班，一起顧晚餐客人。' },
         train: { name: '培養新人', icon: 'fa-graduation-cap', sign: '週一、三、五早班帶新人', desc: '沒缺班的週一、三、五，讓{fl}跟{am}學早班備料。' },
     };
     const RULE_IDS = Object.keys(PLAN_RULES);
+    // 每週輪休：早班那位休週三、週日，晚班那位休週一、週五（0＝週一）；兩班不會同一天休。
+    //   要有人頂才休：請了機動才開始輪，機動那天沒空就不休；省錢方針機動不來，有小機值班才休。
+    const ROTA = { am: [2, 6], pm: [0, 4] };
     const SLOT_LABEL = { am: '早班', pm: '晚班', fl: '機動' };
     // 支援那班（機動跟正班一起上）：服務分加一點、客人等得短一點、早班備料估得準一點
     const HELP = { q: 4, wait: 0.7, err: 0.7 };
@@ -57,11 +60,12 @@
     const weekStart = (day) => day - weekday(day);
     function normPlan(p) {
         p = p && typeof p === 'object' ? p : {};
-        return { rule: RULE_IDS.includes(p.rule) ? p.rule : 'balance', leave: Object.assign({}, p.leave || {}), pri: Object.assign({}, p.pri || {}) };
+        return { rule: RULE_IDS.includes(p.rule) ? p.rule : 'balance', leave: Object.assign({}, p.leave || {}), pri: Object.assign({}, p.pri || {}), rota: p.rota !== false };
     }
     // 一天兩班誰上（排班方針＋請假／上課＋還沒請人）。
     //   回 { am:{ who, away, extra }, pm:{…}, fl：機動今天在哪一班（'' 沒上） }
-    //   who：'am'／'pm'＝本人、'fl'＝機動代班、'bot'＝小機值班補位、null＝沒人顧；away：'rest'／'class'／'vacant'（還沒請人或還沒到職）
+    //   who：'am'／'pm'＝本人、'fl'＝機動代班、'bot'＝小機值班補位、null＝沒人顧；away：'rest'／'class'／'rota'（每週輪休）／'vacant'（還沒請人或還沒到職）
+    //   leave 那格是 'work'＝那天本來輪休、改成照常上班
     //   duty＝實際出勤（staff2.duty）：當天已經開始的班不再改排；機動上過一班（代班或支援）那天就不再排第二班，
     //   不然早班帶過新人、下午才排晚班放假，或中途換方針，機動會一天上兩班、領兩次薪水
     function dayPlan(slots, plan, day, minder, duty) {
@@ -76,8 +80,17 @@
         const out = { fl: '' };
         for (const slot of ['am', 'pm']) {
             const m = slots[slot];
-            const away = !here(m) ? 'vacant' : (lv(slot) || (m.offDay === day ? 'rest' : ''));
+            const k = lv(slot);
+            const away = !here(m) ? 'vacant' : ((k !== 'work' && k) || (m.offDay === day ? 'rest' : ''));
             out[slot] = { who: away ? null : slot, away, extra: false };
+        }
+        if (plan.rota && here(fl)) for (const slot of ['am', 'pm']) {
+            if (out[slot].away || lv(slot) === 'work' || !ROTA[slot].includes(weekday(day)) || slots[slot].startDay === day) continue;   // 到職第一天一定來
+            const d = dk(slot), other = out[slot === 'am' ? 'pm' : 'am'];
+            if ((d && d.sid === slots[slot].sid && !dk(slot + ':L')) || (!d && dk(slot + ':e'))) continue;   // 那班已經照本人上班開始了，不回頭改成輪休
+            const flFree = flOk && plan.rule !== 'save' && !other.away && (!used || isFl(d));
+            if (!flFree && !minder) continue;
+            out[slot] = { who: null, away: 'rota', extra: false };
         }
         const gaps = ['am', 'pm'].filter(s => out[s].away);
         const open = gaps.filter(s => !dk(s) && !dk(s + ':e'));
@@ -453,9 +466,9 @@
             const m = memberOf(ev.slot, ev.sid);
             if (!m) return;
             const lab = SHIFT[ev.slot].label, fl = slots.fl;
-            const why = ev.away === 'class' ? '去上課' : '放假';
+            const why = ev.away === 'class' ? '去上課' : ev.away === 'rota' ? '輪休' : '放假';
             const by = ev.by === 'fl' && fl ? fl.name + '代班' : ev.by === 'bot' ? '小機值班顧店' : '今天這班沒人顧';
-            if (ev.by !== 'fl' && !duty[key]) setDuty(key, rec(m, { off: ev.away === 'class' ? 'class' : 'rest' }));
+            if (ev.by !== 'fl' && !duty[key]) setDuty(key, rec(m, { off: ev.away === 'class' || ev.away === 'rota' ? ev.away : 'rest' }));
             note(ev.day, ev.t, ev.slot, m, 'rest', lab + why + '，' + by);
         }
         // 機動那位跟正班一起上（服務優先的晚班、培養新人的早班）
@@ -478,7 +491,9 @@
                 if (r.quit) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, rec(m, { off: 'quit' })); note(ev.day, ev.t, ev.slot, m, 'quit', '跟老闆說不做了，辭職走了'); return; }
                 // 🎓 上過課的人：每週（到職那天的星期幾）有機會被別家挖走，對老闆好感越高越不會走
                 const tn = _trainN(m), sd = m.startDay || 0;
-                if (tn && ev.day > sd && (ev.day - sd) % 7 === 0) {
+                //   剛好那天輪休的，隔天來上班時補看，不然同一個星期幾輪休的人永遠挖不走
+                const wkOf = (d) => d > sd && (d - sd) % 7 === 0;
+                if (tn && (wkOf(ev.day) || (home !== 'fl' && wkOf(ev.day - 1) && pOf(ev.day - 1)[home].away === 'rota'))) {
                     const p = Math.min(POACH_MAX, POACH_PER * tn * (c.fav >= 70 ? 0 : c.fav >= 40 ? 1 : 2));
                     if (p && rand() < p) { gone[home] = true; quit.push({ slot: home, sid: m.sid }); setDuty(key, rec(m, { off: 'quit' })); note(ev.day, ev.t, ev.slot, m, 'quit', '被別家用更高的薪水挖走了（上過 ' + tn + ' 堂課，對你的好感 ' + c.fav + '）'); return; }
                 }
@@ -944,7 +959,7 @@
             let restDay = null;
             if (act === 'rest') {
                 restDay = _firstDay(b, slot);
-                if (_offKind(s2, slot, restDay) || (m.offDay != null && m.offDay >= restDay)) return [{ ok: false, why: '已經排了放假' }, false];
+                if (_offKind(s2, slot, restDay) || _rotaOn(s2, slot, restDay) || (m.offDay != null && m.offDay >= restDay)) return [{ ok: false, why: '已經排了放假' }, false];
                 _leaveSet(s2, slot, restDay, { k: 'rest' }, today);
             }
             const r = NB.boss(c, act);
@@ -960,13 +975,14 @@
     async function crewBrief() {
         const b = _B(), NB = _brain();
         if (!b || !NB) return [];
-        const s2 = await get(), today = b.dayNum(Date.now());
+        const s2 = await get(); await _minderName();   // 輪休算不算數要先知道有沒有小機值班
+        const today = b.dayNum(Date.now());
         return ['am', 'pm', 'fl'].map(slot => {
             const m = s2.slots[slot];
             if (!m) return null;
             const v = NB.view(NB.normCard(m.brain, m.stats, _hash(String(m.sid))));
             const bl = m.bossLog || {};
-            const offT = _offKind(s2, slot, today) || m.offDay === today, offN = _offKind(s2, slot, today + 1) || m.offDay === today + 1;
+            const offT = _offKind(s2, slot, today) || _rotaOn(s2, slot, today) || m.offDay === today, offN = _offKind(s2, slot, today + 1) || _rotaOn(s2, slot, today + 1) || m.offDay === today + 1;
             return { slot, label: SLOT_LABEL[slot], name: m.name, pers: v.pers, sta: v.sta, mood: v.mood, fav: v.fav, tier: v.tier,
                 mems: v.mem.map(x => x.name), quitWarn: !!v.quitWarn, unpaid: m.unpaid || 0, starts: m.startDay > today,
                 off: offT ? '今天' : offN ? '明天' : '',
@@ -975,7 +991,14 @@
     }
     // ── 🗓 排班：放假、上課記在 s2.plan.leave['日:班'] = { k:'rest' } 或 { k:'class', skill, cost }；方針 s2.plan.rule ──
     //   舊存檔的 m.offDay（以前的放假一天）照舊算數，新排的都寫進 plan
-    function _offKind(s2, slot, day) { const x = normPlan(s2.plan).leave[day + ':' + slot]; return x ? x.k : ''; }
+    function _offKind(s2, slot, day) { const x = normPlan(s2.plan).leave[day + ':' + slot]; return x && x.k !== 'work' ? x.k : ''; }
+    // 那天是不是輪休（照現在的班表算）；bare＝不看那班自己改過什麼，只問本來輪不輪休
+    function _rotaOn(s2, slot, day, bare) {
+        if (!ROTA[slot]) return false;
+        let p = normPlan(s2.plan);
+        if (bare) delete p.leave[day + ':' + slot];
+        return dayPlan(s2.slots, p, day, !!_minderSeen, s2.duty)[slot].away === 'rota';
+    }
     function _firstDay(b, slot) { const now = Date.now(), today = b.dayNum(now); return b.minOf(now) < _slotStart(slot) ? today : today + 1; }
     function _leaveSet(s2, slot, day, val, today) {
         const p = normPlan(s2.plan);
@@ -1006,6 +1029,7 @@
             const today = b.dayNum(Date.now());
             if (kind === 'rest') {
                 if (cur === 'rest' || m.offDay === day) return [{ ok: false, why: '那天已經排了放假' }, false];
+                if (_rotaOn(s2, slot, day)) return [{ ok: false, why: '那天本來就輪休' }, false];
                 _leaveSet(s2, slot, day, { k: 'rest' }, today);
                 const NB = _brain();
                 m.bossLog = m.bossLog || {};
@@ -1013,10 +1037,11 @@
                 _log(s2, b, 'boss', m, '排了 ' + _md(day) + SLOT_LABEL[slot] + '放假', slot);
                 return [{ ok: true }, true];
             }
-            if (!cur && m.offDay !== day) return [{ ok: true, same: true }, false];
-            _leaveSet(s2, slot, day, null, today);
+            const rota = _rotaOn(s2, slot, day, true), was = _rotaOn(s2, slot, day);
+            if (kind === 'rota' ? !rota || was : !cur && !was && m.offDay !== day) return [{ ok: true, same: true }, false];
+            _leaveSet(s2, slot, day, rota && kind !== 'rota' ? { k: 'work' } : null, today);
             if (m.offDay === day) m.offDay = null;
-            _log(s2, b, 'boss', m, _md(day) + SLOT_LABEL[slot] + '改回照常上班', slot);
+            _log(s2, b, 'boss', m, _md(day) + SLOT_LABEL[slot] + (kind === 'rota' ? '改回輪休' : was ? '本來輪休，改成照常上班' : '改回照常上班'), slot);
             return [{ ok: true }, true];
         });
     }
@@ -1305,6 +1330,7 @@
         if (m.startDay > today) return { cls: '', text: '明天開始' };
         const off = _offKind(s2, slot, today) || (m.offDay === today ? 'rest' : '');
         if (off) return { cls: 'off', text: off === 'class' ? '今天去上課' : '今天放假' };
+        if (_rotaOn(s2, slot, today)) return { cls: 'off', text: '今天輪休' };
         const duty = s2.duty || {};
         for (const k of ['am', 'pm']) for (const key of [today + ':' + k, today + ':' + k + '+']) {
             const d = duty[key];
@@ -1318,7 +1344,7 @@
             if (min >= d.to) return { cls: 'off', text: what ? '今天' + what + '・下班了' : '下班了' };
         }
         if (slot === 'fl') {
-            const p = dayPlan(s2.slots, s2.plan, today, false, s2.duty);
+            const p = dayPlan(s2.slots, s2.plan, today, !!_minderSeen, s2.duty);
             return p.fl ? { cls: '', text: '今天' + (p[p.fl].extra ? '支援' : '代') + SHIFT[p.fl].label + ' ' + _hm(SHIFT[p.fl].start) } : { cls: 'off', text: '今天沒排班' };
         }
         if (min >= SHIFT[slot].end) return { cls: 'off', text: '下班了' };
@@ -1465,9 +1491,10 @@
     }
     const _freeSlots = (s2) => ['am', 'pm'].filter(k => !s2.slots[k]).concat(s2.slots.am && s2.slots.pm && !s2.slots.fl ? ['fl'] : []);
     function _whenOf(slot, b) { const now = Date.now(), today = b.dayNum(now), d = b.minOf(now) < _slotStart(slot) ? today : today + 1; return (d === today ? '今天 ' : '明天 ') + _hm(_slotStart(slot)); }
+    let _minderSeen = false;   // 上次問到有沒有小機值班：不能等的地方（輪休算不算數）看這格
     async function _minderName() {
         const S = win.OS_CAFE_STAFF || window.OS_CAFE_STAFF;
-        try { const st = S && S.get ? await S.get() : null; return st && st.on && st.pick ? (st.pick.name || '小機') : ''; } catch (e) { return ''; }
+        try { const st = S && S.get ? await S.get() : null; const n = st && st.on && st.pick ? (st.pick.name || '小機') : ''; _minderSeen = !!n; return n; } catch (e) { return ''; }
     }
     // 第一班那天的值班日記（日記只留最近 60 筆：第一次看到就記在他的筆記上）
     function _firstShift(s2, m) {
@@ -1860,7 +1887,7 @@
 
     const OS_CAFE_HIRE = { _pure, get, markSeen, KIND_ICON, postAd, arrive, ask, endInterview, call, fire, bossAct, MGR_ACTS, crewBrief, train, TRAIN, TRAIN_COST, expire, renderTab, hasNews, isBusy, leave, onDutyNow, ASK_MAX, AD_COST, AD_HOURS,
         HIRE_UNLOCK, unlockCheck, chapterSet, onOpen, setNote, setLeave, setRule, TOPICS, IV_QS,
-        _ui: { picHtml: _picHtml, paintEmber: _paintEmber, personHtml: _personHtml, bindPerson: _bindPerson, openReview, tierPay: _tierPay, firstShift: _firstShift, offKind: _offKind, slotTime: _slotTime, md: _md, esc: _esc, hm: _hm, SLOT_LABEL, SHIFT, minderName: _minderName, statusOf: _statusOf },
+        _ui: { picHtml: _picHtml, paintEmber: _paintEmber, personHtml: _personHtml, bindPerson: _bindPerson, openReview, tierPay: _tierPay, firstShift: _firstShift, offKind: _offKind, rotaOn: _rotaOn, slotTime: _slotTime, md: _md, esc: _esc, hm: _hm, SLOT_LABEL, SHIFT, minderName: _minderName, statusOf: _statusOf },
         _lab: { writeResumes: _writeResumes, interviewSys: _interviewSys } };   // _lab＝提示詞實測用（tmp/cafe_hire_prompt_lab.cjs）
     win.OS_CAFE_HIRE = window.OS_CAFE_HIRE = OS_CAFE_HIRE;
 })();
