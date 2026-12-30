@@ -2041,6 +2041,8 @@
             '描寫玩家、或輸出 [Avatar] 那行時一律照這個寫:種族形態、能力路線與外觀都不可以換成別的版本。' +
             '與這個世界的法則看起來衝突時,用這個世界自己的說法讓它成立,不要改掉它。';
     }
+    // 招募那場談得怎麼樣，帶進劇情：in 真心同行、ok 先走一段還在觀望；沒談過（舊資料、組隊卡入隊）不寫
+    const _bondNote = (t) => t.bond === 'in' ? ';答應同行是真心的,跟玩家談得來' : t.bond === 'ok' ? ';只答應先一起走一段,還在觀望玩家是什麼樣的人' : '';
     function _entryContent(w, entryText) {
         // 🚨只寫「真的入隊」的旅人：條目是持久的、隊伍是每趟都可能不同的,兩者本來就不同層。
         //   寫進全部候選的話,玩家單人進去時主持AI仍收到四份旅人檔案→沒招募的人自己走進劇情;
@@ -2055,7 +2057,7 @@
             (t.skill ? ';擅長' + t.skill : '') + (t.fit ? ';與這個世界的關係:' + t.fit : '') +
             (t.goal ? ';個人目標:' + t.goal : '') + (t.weakness ? ';弱點:' + t.weakness : '') +
             (t.clash ? ';容易起衝突於:' + t.clash : '') + (t.breakup ? ';離隊或翻臉的條件:' + t.breakup : '') +
-            (t.hook ? ';跟這個世界可能的岔路或結局的牽連:' + t.hook : '')).join('\n');
+            (t.hook ? ';跟這個世界可能的岔路或結局的牽連:' + t.hook : '') + _bondNote(t)).join('\n');
         // 🚨旅人的「演法」要寫在條目(每一輪都看得到),不能只靠開場指令那一段——
         //   幾百輪後開場早淡出上下文,主持AI就滑回「隊友=主角衛星」的預設:
         //   幹什麼都以玩家目標為準、全員永遠黏在一起、分歧自動被抹平(實測回報)。
@@ -3570,9 +3572,11 @@
 
 
     // ══ 🎭 旅人偶遇借劇情播放器演（12-04）══════════════════════════════
-    //   點還沒入隊的旅人：開劇情畫面、蓋撰寫幕布，第一通寫你走到沙發那邊跟他聊、停在他問你一句（三個回法，各帶他會答應的機率），
-    //   選了擲骰，第二通寫他聽完的反應（答應同行／這次不答應），演完照結果入隊、回旅人頁。
-    //   兩通都走任務分流「世界門・旅人偶遇」（預設主模型）；故事編號 wg_theater（vn_core.js 的 SIDE_PLAYS），立繪照劇情一般那條：旅人的外觀詞（t.sprite）宣告在劇本最後（OS_SIDE_PLAY.avatars），沒有圖就照它生。
+    //   點還沒入隊的旅人：開劇情畫面、蓋撰寫幕布，一通寫完「你走到沙發那邊跟他聊、停在他問你一句」＋三個回法＋三種反應。
+    //   12-31 起不標機率、不擲骰：答得對不對看玩家懂不懂這個人。fit：in 說到他心裡（真心同行）／ok 還行（先一起走一段、還在觀望）／no 踩到他的顧慮。
+    //   no 不是白聊：記下他卡在哪件事（t.hold），下次找他從那裡接著談，那次的三句不會再有 no。反應那段沒寫好才補叫第二通。
+    //   玩家人設（OS_PERSONA）一定要帶：在酒館這條路不經過角色卡的提示詞，不帶的話旅人不知道面前是誰。
+    //   兩種呼叫都走任務分流「世界門・旅人偶遇」（預設主模型）；故事編號 wg_theater（vn_core.js 的 SIDE_PLAYS），立繪照劇情一般那條：旅人的外觀詞（t.sprite）宣告在劇本最後（OS_SIDE_PLAY.avatars），沒有圖就照它生。
     //   已經入隊的、劇情播放器不在、右鍵身分卡＝照舊組隊卡。
     const MEET_THEATER = 'wg_theater';
     function _meetVnOk(t) {
@@ -3594,48 +3598,84 @@
         '這位旅人是來自奧瑞亞的普通人（跟玩家一樣是旅人，不是 NPC），正打算前往 <world> 那個世界，在大廳物色隊友。',
         '- 旁白用第二人稱「你」寫玩家；玩家開口時角色名寫「你」。旅人照 <traveler> 寫的性格和口氣說話。只有你和他兩個人，不要加別人。',
         '- 先寫你走到沙發那邊、他正在做的一件小事；聊兩三個來回，讓人看出他的性格、他在意什麼、他為什麼要去這個世界。<before> 有之前聊過的就接著，不要當成第一次見面。',
+        '- <player> 是玩家本人：樣子、性別、年紀、說話的口氣、在意的事照人設寫，旅人看到的就是這個人；人設沒寫到的不要替玩家編。「進門後想當的身分」是穿過世界門以後才有的，現在玩家還是奧瑞亞的那個自己，只能當話題聊。',
         '- 最後停在他問你一句話、或說出他組隊的條件，等你回答。不要替玩家回答，也不要寫他答不答應。',
         '- 十五到二十二行，一場戲就好，不要換場。',
         '- 劇本第一行固定寫這一行背景，一字不改，之後不要再寫 [Bg]：' + MEET_BG,
         '',
-        '劇本寫完，寫三個你可以回他的話，包在 <choices> 裡，一行一個：<c odds="數字">回答</c>',
-        '- odds＝他聽到這句會願意跟你走的機率（0～100），照他的性格和在意的事判斷：一個高（60～85）、一個中（35～55）、一個低（10～30），順序打亂。',
-        '- 高的那句不是討好或客套，是最對上他在意之處的回答；低的也要看起來合理，不能一眼就看出是錯的。',
-        '- 每句二十個字以內，是你直接說出口的話。',
+        '劇本寫完，寫三個玩家可以回他的話，包在 <choices> 裡，一行一個，順序打亂：<c fit="in">…</c>、<c fit="ok">…</c>、<c fit="no">…</c>',
+        '- in＝正好回應他真正在意的事；ok＝說得過去，但沒有碰到他在意的事；no＝碰到他的顧慮，他會猶豫。',
+        '- 三句都是這個玩家會說出口的話，照人設的口氣，每句二十個字以內，長短差不多、態度一樣有誠意。只看字面分不出哪句最好，要從剛才的對話看懂他這個人才知道。不要有一句特別體貼、一句特別自私或敷衍。',
         '',
-        '只輸出 <content>（劇本）</content> 和 <choices>（三行）</choices>，不要其他文字。',
+        '再寫他聽完每一句的反應，各一段劇本，不要寫 [Bg]：<after fit="in">…</after>、<after fit="ok">…</after>、<after fit="no">…</after>',
+        '- 每段六到十行，從他聽到那句話的反應寫起，只有你和他。',
+        '- in：他是真心想一起走，用自己的方式答應，不要說「我加入隊伍了」這種遊戲用語。',
+        '- ok：他答應先一起走一段，但把話說在前頭：他還在看你是什麼樣的人。',
+        '- no：他這次沒有答應，但不是吵架。讓玩家聽得出他卡在哪一件事，留下次再聊的餘地。',
+        '最後寫 <memory fit="in">、<memory fit="ok">、<memory fit="no"> 各一句他之後會記得的事（他的口吻、第一人稱、二十字內），和 <stuck>（no 的時候他卡在哪一件事，二十字內）。',
+        '',
+        '只輸出 <content>（劇本）</content>、<choices>、三段 <after>、三句 <memory>、<stuck>，不要其他文字。',
+    ].join('\n');
+    // 上次沒答應的人再來找他：從卡住的那件事接著談，這次一定談得成
+    const MEET_AGAIN = [
+        '',
+        '【這次】你們上次聊過，他沒有答應，卡在 <before> 寫的那件事。這場從那件事接著談：他這段時間想過了，比上次鬆動，但還要聽你親口說。',
+        '三個回法改成一句 fit="in"、兩句 fit="ok"，不要寫 fit="no" 的回法、反應和 <stuck>。兩句 ok 共用同一段反應。',
     ].join('\n');
     const MEET_SYS2 = [
         '你要替互動小說遊戲接著寫一場短戲的結果（視覺小說劇本）。<scene> 是剛才那場：玩家在視差純白大廳的沙發區跟一位等著組隊的旅人聊天，最後他問了玩家一句。',
-        '<said> 是玩家回他的話，<result> 是他最後答不答應同行（已經決定好了，照著寫）。',
+        '<player> 是玩家本人，樣子和口氣照人設寫。<said> 是玩家回他的話，<result> 是他最後答不答應同行（已經決定好了，照著寫）。',
         '- 從他聽到這句話的反應寫起，八到十四行，只有你和他。旁白第二人稱「你」，玩家開口時角色名寫「你」。',
         '- 劇本第一行固定寫這一行背景，一字不改，之後不要再寫 [Bg]：' + MEET_BG,
         '- 答應：他用自己的方式答應一起走（不要說「我加入隊伍了」這種遊戲用語），最後可以是他對這趟的一句期待。',
+        '- 先一起走一段：他答應同行，但把話說在前頭：他還在看你是什麼樣的人。',
         '- 不答應：他這次沒有答應，但不是吵架；說出他的顧慮，留一點下次再聊的餘地。',
         '另外寫一句他之後會記得的事，包在 <memory> 裡（他的口吻、第一人稱、二十字內）。',
         '只輸出 <content>（劇本）</content><memory>（一句）</memory>，不要其他文字。',
     ].join('\n');
+    // 玩家本人：目前用的人設（酒館＝使用者角色、網頁版＝人設頁那份）＋這趟進門後想當的身分
+    function _playerBlock(w) {
+        let name = '', desc = '';
+        try { const P = win.OS_PERSONA || window.OS_PERSONA, c = P && P.getCurrent ? P.getCurrent() : null; if (c) { name = String(c.name || '').trim(); desc = String(c.desc || '').trim(); } } catch (e) {}
+        if (/^user$/i.test(name)) name = '';
+        desc = desc.replace(/\{\{\s*user\s*\}\}/gi, name || '玩家');
+        return '<player>\n名字：' + (name || '（沒設名字，叫「你」）') + '\n人設：' + (desc || '（沒寫）') + '\n進門後想當的身分：' + (w.pc || '沒說') + '\n</player>';
+    }
     function _meetUser(w, t, key) {
         let before = '第一次見面';
         try {
             const h = ((win.LobbyStage || window.LobbyStage).getNpcHistory(key) || []).slice(-6);
             if (h.length) before = h.map(x => (x.role === 'user' ? '你：' : t.name + '：') + String(x.content || '').slice(0, 160)).join('\n');
         } catch (e) {}
+        if (t.hold) before += '\n（上次他沒有答應，卡在：' + t.hold + '）';
         return '<world>\n' + (w.name || '') + (w.concept ? '：' + w.concept : '') + '\n</world>\n' +
             '<traveler>\n名字：' + t.name + '\n定位：' + (t.job || '') + '\n性格：' + (t.persona || '') + '\n來歷：' + (t.origin || '') + '\n擅長：' + (t.skill || '') + (t.greet ? '\n他見到人會說：' + t.greet : '') + '\n</traveler>\n' +
-            '<player>\n玩家這趟想當的身分：' + (w.pc || '沒說') + '\n</player>\n' +
+            _playerBlock(w) + '\n' +
             '<before>\n' + before + '\n</before>';
     }
+    // 三個回法：[{ t, fit }]，順序再打亂一次（模型常把最好的寫在第一個）。舊格式的 odds 也認
     function _meetChoices(raw) {
         const box = (String(raw || '').match(/<choices>([\s\S]*?)<\/choices>/i) || [])[1] || '';
         const out = [];
-        box.replace(/<c\s+odds\s*=\s*["']?(\d{1,3})["']?\s*>([\s\S]*?)<\/c>/gi, (m, o, t) => {
-            const text = String(t).replace(/<[^>]+>/g, '').trim().slice(0, 60);
-            if (text) out.push({ t: text, odds: Math.max(5, Math.min(95, parseInt(o, 10) || 50)) });
+        box.replace(/<c\s+(fit|odds)\s*=\s*["']?(\w+)["']?\s*>([\s\S]*?)<\/c>/gi, (m, k, v, t) => {
+            const text = String(t).replace(/<[^>]+>/g, '').trim().slice(0, 60), n = parseInt(v, 10) || 0;
+            const fit = /^fit$/i.test(k) ? v.toLowerCase() : n >= 60 ? 'in' : n >= 35 ? 'ok' : 'no';
+            if (text && /^(in|ok|no)$/.test(fit)) out.push({ t: text, fit });
             return m;
         });
-        return out.slice(0, 3);
+        const list = out.slice(0, 3);
+        for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+        return list;
     }
+    // 他聽完那句的反應（跟第一通一起寫好的）：沒有、或裡面沒有半句台詞＝回空，改叫第二通
+    function _meetPart(raw, tag, fit) {
+        return ((String(raw || '').match(new RegExp('<' + tag + '\\s+fit\\s*=\\s*["\']?' + fit + '["\']?\\s*>([\\s\\S]*?)</' + tag + '>', 'i')) || [])[1] || '').trim();
+    }
+    function _meetAfter(raw, fit) {
+        const body = _meetPart(raw, 'after', fit).replace(/<\/?content>/gi, '').replace(/^\s*\[Bg\|[^\]\n]*\]\s*$/gim, '').trim();
+        return /\[Char\|/i.test(body) ? '<content>\n' + MEET_BG + '\n' + body + '\n</content>' : '';
+    }
+    const _meetLine = (s) => String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
     // 選項：蓋在劇情頁上（跟劇情的 loading 同一層），按鈕用劇情自己的選項樣式（.vn-choice-btn）
     let _meetPickEl = null;
     function _meetPickUi(o) {
@@ -3647,27 +3687,18 @@
         const el = doc.createElement('div');
         el.className = 'wg-vnpick';
         el.innerHTML = '<div class="wg-vnpick-k">' + _esc(o.name) + ' 在等你回答</div>' +
-            o.choices.map((c, k) => '<button type="button" class="vn-choice-btn wg-vnpick-c" data-k="' + k + '"><span>' + _esc(c.t) + '</span>' +
-                '<b class="wg-vnpick-odds"><i data-odds="' + c.odds + '"></i><em>投緣 ' + c.odds + '%</em></b></button>').join('') +
-            '<button type="button" class="vn-choice-btn custom wg-vnpick-leave">先不聊了</button>' +
-            '<div class="wg-vnpick-roll" hidden></div>';
-        el.querySelectorAll('[data-odds]').forEach(i => i.style.setProperty('--odds', i.dataset.odds + '%'));
+            o.choices.map((c, k) => '<button type="button" class="vn-choice-btn wg-vnpick-c" data-k="' + k + '"><span>' + _esc(c.t) + '</span></button>').join('') +
+            '<button type="button" class="vn-choice-btn custom wg-vnpick-leave">先不聊了</button>';
         // 點在這層上的不能漏到劇情頁（劇情頁按一下＝下一句，會把這層蓋掉重開）
         ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
         host.appendChild(el);
         _meetPickEl = el;
         el.querySelectorAll('.wg-vnpick-c').forEach(btn => btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            if (el.classList.contains('rolled')) return;
-            el.classList.add('rolled');
-            const c = o.choices[+btn.dataset.k];
-            const roll = Math.floor(Math.random() * 100) + 1, ok = roll <= c.odds;
+            if (el.classList.contains('picked')) return;
+            el.classList.add('picked');
             btn.classList.add('on');
-            const r = el.querySelector('.wg-vnpick-roll');
-            r.hidden = false;
-            r.textContent = '擲出 ' + roll + '（要 ' + c.odds + ' 以內）・' + (ok ? '他願意' : '這次不行');
-            r.classList.toggle('ok', ok);
-            setTimeout(() => o.onPick(c, ok), 1300);
+            setTimeout(() => o.onPick(o.choices[+btn.dataset.k]), 420);
         }));
         el.querySelector('.wg-vnpick-leave').addEventListener('click', (e) => { e.stopPropagation(); o.onLeave(); });
     }
@@ -3709,7 +3740,7 @@
             if (msg) _toast(msg);
             if (fromGather) setTimeout(() => _gatherReturn(worldId), 350);
         };
-        let stage = 1, said = null, ok = false, scene1 = '', picking = false;
+        let stage = 1, said = null, ok = false, scene1 = '', whole = '', picking = false;
         const hook = () => { if (!dead && !picking) (stage === 1 ? pick() : finish()); };
         const play = (c) => {
             if (dead) return;
@@ -3724,15 +3755,16 @@
             win.__AURELIA_SIDE_STORY_END = hook;   // 選項開著時劇情再被按到也只會叫到這裡（picking 擋掉），不掉進主線章末那排
             _meetPickUi({
                 name: t.name, choices,
-                onPick: (c, good) => {
+                onPick: (c) => {
                     _meetPickUi(null); picking = false;
-                    said = c; ok = good; stage = 2;
+                    said = c; ok = c.fit !== 'no'; stage = 2;
+                    const ready = _meetAfter(whole, c.fit);
+                    if (ready) { t._meetMem = _meetLine(_meetPart(whole, 'memory', c.fit)); play(ready); return; }
                     curtain(t.name + ' 在想…');
-                    const u = '<scene>\n' + scene1.replace(/<\/?content>/gi, '').slice(0, 6000) + '\n</scene>\n<said>' + c.t + '</said>\n<result>' + (good ? '答應同行' : '這次不答應') + '</result>';
+                    const u = _playerBlock(w) + '\n<scene>\n' + scene1.replace(/<\/?content>/gi, '').slice(0, 6000) + '\n</scene>\n<said>' + c.t + '</said>\n<result>' + ({ in: '答應同行，是真心的', ok: '先一起走一段', no: '這次不答應' })[c.fit] + '</result>';
                     _meetProto().then(pr => _meetAsk(MEET_SYS2 + pr, u, '世界門・旅人偶遇（' + t.name + '的回應）')).then(raw => {
                         if (dead) return;
-                        const mem = ((String(raw || '').match(/<memory>([\s\S]*?)<\/memory>/i) || [])[1] || '').replace(/<[^>]+>/g, '').trim().slice(0, 80);
-                        t._meetMem = mem;
+                        t._meetMem = _meetLine((String(raw || '').match(/<memory>([\s\S]*?)<\/memory>/i) || [])[1]);
                         const c2 = _meetContent(raw);
                         if (!c2) { finish(); return; }
                         if (shown()) play(c2); else finish();
@@ -3741,7 +3773,7 @@
                 onLeave: () => leave(''),
             });
         };
-        // 演完：照擲骰結果入隊（沒入隊的留一句他記得的事），回旅人頁
+        // 演完：答應的入隊；沒答應的記下他卡在哪件事（下次從那裡接著談），回旅人頁
         const finish = async () => {
             if (dead) return;
             try {
@@ -3750,13 +3782,14 @@
                 if (t._meetMem) LS.pushNpcHistory(key, { role: 'assistant', content: t._meetMem });
                 else if (ok && t.accept) LS.pushNpcHistory(key, { role: 'assistant', content: t.accept });
             } catch (e) {}
-            delete t._meetMem;
-            if (ok) {
-                t.recruited = true;
-                await _saveWorld(w);
-                if (w.entryText) { try { await _writeEntry(w, w.entryText); } catch (e) {} }   // 隊伍名單即時寫進條目（同組隊卡 joinTeam）
+            const mem = t._meetMem; delete t._meetMem;
+            if (said) {
+                if (ok) { t.recruited = true; t.bond = said.fit; delete t.hold; }
+                else t.hold = _meetLine((whole.match(/<stuck>([\s\S]*?)<\/stuck>/i) || [])[1]) || mem || '他還沒想好要不要跟你走';
+                await _saveWorld(w, ['travelers']);
+                if (ok && w.entryText) { try { await _writeEntry(w, w.entryText); } catch (e) {} }   // 隊伍名單即時寫進條目（同組隊卡 joinTeam）
             }
-            leave(said ? (ok ? t.name + ' 加入了隊伍' : t.name + ' 這次沒答應，晚點可以再找他聊') : '');
+            leave(!said ? '' : !ok ? t.name + ' 還沒答應。再去找他，會從這次卡住的地方接著談' : said.fit === 'in' ? t.name + ' 決定跟你一起走' : t.name + ' 答應先跟你走一段看看');
         };
         try {
             _gatherPending = fromGather ? worldId : null;
@@ -3771,8 +3804,9 @@
                 const ob = new MutationObserver(() => { if (pn.style.display !== 'none') return; ob.disconnect(); if (!dead) leave(''); });
                 setTimeout(() => { if (!dead) ob.observe(pn, { attributes: true, attributeFilter: ['style'] }); }, 1500);
             }
-            const raw = await _meetAsk(MEET_SYS1 + await _meetProto(), _meetUser(w, t, key), '世界門・旅人偶遇（' + t.name + '）');
+            const raw = await _meetAsk(MEET_SYS1 + (t.hold ? MEET_AGAIN : '') + await _meetProto(), _meetUser(w, t, key), '世界門・旅人偶遇（' + t.name + '）');
             if (dead) return;
+            whole = String(raw || '');
             scene1 = _meetContent(raw);
             choices = _meetChoices(raw);
             if (!scene1 || choices.length < 2) { leave('跟 ' + t.name + ' 沒聊起來，再找他一次試試'); return; }
@@ -4855,7 +4889,7 @@
         const team = teamAll.filter(t => !t.home);
         const homeTeam = teamAll.filter(t => t.home);
         const teamStr = team.length
-            ? team.map(t => '- ' + t.name + '(' + t.job + '):' + t.persona + ';擅長' + t.skill).join('\n')
+            ? team.map(t => '- ' + t.name + '(' + t.job + '):' + t.persona + ';擅長' + t.skill + _bondNote(t)).join('\n')
             : '(沒有大廳招募的旅人)';
         // 熟人只點名＋一句理由:完整檔案在世界條目裡常駐,開場指令再抄一份等於同一份資料餵兩遍
         const homeStr = homeTeam.length
@@ -5395,17 +5429,11 @@
             '.wg-win.wgbp.wgcine .wgc-gpanel.pxb-win .wgt-empty{color:#6a7fa6;}' +
             '.wgc-gatherhero .wgc-desc{max-width:30em;}' +
             '.wgc-tileout{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;}' +
-            // 🎭 旅人偶遇：劇情演完停在他問你那句，三個回法（劇情自己的選項鈕）各帶「投緣幾 %」條
+            // 🎭 旅人偶遇：劇情演完停在他問你那句，三個回法（劇情自己的選項鈕），不標哪句好
             '.wg-vnpick{position:absolute;left:0;right:0;bottom:0;top:0;z-index:950;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:0 16px 9%;background:linear-gradient(0deg,rgba(5,4,2,.82),rgba(5,4,2,.35) 45%,rgba(5,4,2,0) 70%);}' +
             '.wg-vnpick-k{font-size:12px;letter-spacing:.3em;color:rgba(212,175,55,.75);margin-bottom:4px;}' +
-            '.wg-vnpick-c{display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;}' +
-            '.wg-vnpick-odds{display:flex;align-items:center;gap:10px;font-weight:400;}' +
-            '.wg-vnpick-odds i{flex:1;height:3px;background:rgba(212,175,55,.18);position:relative;overflow:hidden;}' +
-            '.wg-vnpick-odds i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--odds,0%);background:#d4af37;}' +
-            '.wg-vnpick-odds em{font-style:normal;font-size:11px;letter-spacing:.12em;color:rgba(212,175,55,.8);white-space:nowrap;}' +
-            '.wg-vnpick-roll{min-height:1.4em;font-size:13px;letter-spacing:.2em;color:rgba(230,220,200,.85);}' +
-            '.wg-vnpick-roll.ok{color:#e8c66a;}' +
-            '.wg-vnpick.rolled .wg-vnpick-c:not(.on),.wg-vnpick.rolled .wg-vnpick-leave{opacity:.35;pointer-events:none;}' +
+            '.wg-vnpick-c{text-align:left;}' +
+            '.wg-vnpick.picked .wg-vnpick-c:not(.on),.wg-vnpick.picked .wg-vnpick-leave{opacity:.35;pointer-events:none;}' +
             '.wg-vnpick-c.on{border-color:#d4af37;background:rgba(212,175,55,.15);}' +
             '.lobby-left.wg-gathering .wg-trav-hint{display:block !important;cursor:pointer;}' +   // 集合場所：旅人頭上的對話泡泡一直亮著
             // 集合場所時大廳自己的介面（地點標籤、動態、右邊那排、右上小鈕、聊天鈕）先收起來：世界門那幾顆鈕才是這頁的操作
@@ -7279,7 +7307,7 @@
             return '<div class="wgt-person' + (t.recruited ? ' on' : '') + (px ? ' pxb-li' : '') + '">' +
                 '<span class="wgt-p-main" data-prof="' + i + '">' +
                     '<span class="wgt-p-nm">' + _esc(t.name) + (t.age ? '<i>' + _esc(t.age) + '</i>' : '') + '</span>' +
-                    '<span class="wgt-p-job">' + _esc(t.job || (t.home ? '奧瑞亞的人' : '旅人')) + '</span>' +
+                    '<span class="wgt-p-job">' + _esc(!t.recruited && t.hold ? '還在想：' + t.hold : t.job || (t.home ? '奧瑞亞的人' : '旅人')) + '</span>' +
                 '</span>' +
                 (t.recruited
                     ? '<span class="wgt-p-on"><i class="fa-solid fa-circle-check"></i> 同行中</span>'

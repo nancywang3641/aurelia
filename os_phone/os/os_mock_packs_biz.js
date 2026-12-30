@@ -19,7 +19,7 @@
 //                   _expandBook（OS_SN_BOARD.bookKit.read：<book name><front><line><body>## 地方／## 路…</body></book>）
 //     worldgate   → os_worldgate.js _callAI（副模型）：抽種子（JSON 陣列）、召集旅人（{"travelers"}，quiz 3×3）、活動面板（<panel-html>／<panel-css>，十二顆 data-act）、
 //                   劇情介面（OS_STUDIO.vnTheme.pick 認得的 CSS）、成就（normal／bond／hidden）、補岔路圖（nodes／endings 名字照抄）、補亮岔路（{"hit"}）、補生啟航圖（{"bg","chars"}）
-//     worldgate_meet → os_worldgate.js _meetAsk：第一通 <content>＋<choices><c odds>、第二通 <content>＋<memory>（OS_SIDE_PLAY.content 收 <content>）
+//     worldgate_meet → os_worldgate.js _meetAsk：第一通 <content>＋<choices><c fit>＋三段 <after fit>＋<memory fit>＋<stuck>；反應沒寫好才有第二通 <content>＋<memory>（OS_SIDE_PLAY.content 收 <content>）
 //   測 tmp/mock_cover/biz_test.cjs（每則候選丟進真正的解析，另外無頭真的開書咖、世界門、交易所）。
 // ----------------------------------------------------------------
 (function () {
@@ -407,7 +407,7 @@
         const bg = g1(s, MEET_BG_RE) || '[Bg|春|上午_視差純白大廳沙發區|Future sci-fi Style, 上午, 春, 大廳休息區, 一長排白色組合沙發和發光的玻璃茶几, 明亮的純白未來大廳一角(無人)]';
         if (/<memory>/.test(s)) {
             const name = (u.match(/\[Char\|([^|\]]+)\|/g) || []).map(x => x.slice(6, -1)).find(n => n !== '你') || '旅人';
-            const yes = /答應同行/.test(g1(u, /<result>([\s\S]*?)<\/result>/));
+            const yes = /答應同行|先一起走/.test(g1(u, /<result>([\s\S]*?)<\/result>/));
             return '<content>\n' + bg + '\n' +
                 '[Nar|（測試回覆）' + name + '聽完你的話，安靜了一下。]\n' +
                 '[Char|' + name + '|思考|「' + (yes ? '……好吧，那就一起走。' : '嗯，我再想想。') + '」]\n' +
@@ -416,7 +416,7 @@
                 '</content>\n<memory>（測試回覆）' + (yes ? '我答應跟他一起走了。' : '他說的話我還在想。') + '</memory>';
         }
         const name = g1(u, /名字：([^\n]+)/) || '旅人';
-        const odds = at([[75, 45, 20], [30, 80, 50], [55, 15, 70]], v);
+        const again = /【這次】/.test(s), fits = again ? ['in', 'ok', 'ok'] : ['in', 'ok', 'no'];
         const said = at([['我想看看那邊的天空。', '聽說那邊很危險？', '隨便啦，去哪都好。'], ['你為什麼想去？', '我只是路過。', '我們可以互相照應。'], ['我會照顧好自己的。', '你看起來很可靠。', '先說好，我不背行李。']], v);
         return '<content>\n' + bg + '\n' +
             '[Nar|（測試回覆）你走到沙發區，' + name + '正低頭整理背包。]\n' +
@@ -424,7 +424,10 @@
             '[Char|你|普通|「對，想找個人一起。」]\n' +
             '[Char|' + name + '|思考|「這樣啊……那我問你一件事。」]\n' +
             '[Char|' + name + '|認真|「你去那裡，是想要找什麼？」]\n' +
-            '</content>\n<choices>\n' + said.map((t, k) => '<c odds="' + odds[k] + '">' + t + '</c>').join('\n') + '\n</choices>';
+            '</content>\n<choices>\n' + said.map((t, k) => '<c fit="' + fits[k] + '">' + t + '</c>').join('\n') + '\n</choices>\n' +
+            [['in', '……好，那就一起走。', '我想跟他一起走。'], ['ok', '先走一段看看吧。', '我還在看他是什麼樣的人。'], ['no', '讓我再想想。', '他說的話我還在想。']].filter(x => fits.includes(x[0])).map(x =>
+                '<after fit="' + x[0] + '">\n[Nar|（測試回覆）' + name + '聽完你的話，安靜了一下。]\n[Char|' + name + '|思考|「' + x[1] + '」]\n</after>\n<memory fit="' + x[0] + '">（測試回覆）' + x[2] + '</memory>').join('\n') +
+            (again ? '' : '\n<stuck>（測試回覆）怕半路被丟下</stuck>');
     }
 
     const pack = {
