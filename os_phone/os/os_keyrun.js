@@ -11,7 +11,7 @@
 //   碼本身不存；之後只要奧瑞亞開著就自己打開、沿用同一把。關掉開關＝停借並忘掉；「換一組」＝產新碼、舊碼作廢。
 //   工作和結果都用它簽名（PBKDF2 → HMAC-SHA256），碼本身不在線上傳：住戶或網頁就算先佔了那個埠、
 //   偷看了排隊的工作，也拿不到碼、做不出能用的工作。同一件只做一次（記編號，十分鐘內送來的才收）。
-// 只收白名單七種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、music（12-25：OS_MUSIC_API 做歌、做配樂）、text（OS_API 照「哪件事走哪個模型」叫，11-18；12-13 起可帶 channel 直接指定「我的通道」裡的一條）、
+// 只收白名單八種：image（OS_IMAGE_MANAGER.generate）、voice（OS_MINIMAX.synth）、sfx（12-12：OS_ELEVENLABS.soundGen 生音效）、music（12-25：OS_MUSIC_API 做歌、做配樂）、video（12-30：一張或兩張圖生影片，用音樂生成裡 fal 那組金鑰）、text（OS_API 照「哪件事走哪個模型」叫，11-18；12-13 起可帶 channel 直接指定「我的通道」裡的一條）、
 //   jev（決策模型，11-18）、nano（12-12：Nano 拆圖改圖，走 OS_EXPR_GRID 的 nanoConns／nanoCall，工作格式跟拆層實驗台「借給丹」那套一樣）。不收程式碼、不回設定或金鑰；
 //   找不到接口時列出來的只有名字、模型、編號，沒有網址和金鑰。
 // 每件記一行在這一格底下（aurelia_keyrun_log，最近 60 筆；紀錄檔不進備份）；生圖照舊由生圖那支記進 OS_USAGE，
@@ -241,7 +241,7 @@
         _done.add(id);
         const kind = String(job.kind || '');
         const H = Object.prototype.hasOwnProperty.call(JOBS, kind) ? JOBS[kind] : null;
-        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、生音效 sfx、做歌 music、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
+        if (!H) return _answer(key, id, { ok: false, text: '不收這種工作（只收畫圖 image、念台詞 voice、生音效 sfx、做歌 music、做影片 video、叫文字模型 text、問 Jev jev、叫 Nano nano）。' },
             { kind: '', what: '不收的工作' + (kind ? '：' + kind.slice(0, 24) : ''), quiet: true });
         let args;
         try { args = H.check((job.args && typeof job.args === 'object' && !Array.isArray(job.args)) ? job.args : {}); }
@@ -325,7 +325,7 @@
             fr.readAsDataURL(blob);
         });
     }
-    function _ext(mime) { return ({ 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'text/plain': 'txt', 'application/json': 'json' })[mime] || 'png'; }
+    function _ext(mime) { return ({ 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'text/plain': 'txt', 'application/json': 'json' })[mime] || 'png'; }
     function _chars(s) { return Array.from(String(s || '')).length; }
 
     // ── 畫圖：用哪組接口 ──
@@ -415,6 +415,22 @@
     const VOICE_KEYS = ['text', 'voice', 'lang', 'speed', 'emotion'];
     const SFX_KEYS = ['text', 'duration', 'influence', 'loop'];
     const MUSIC_KEYS = ['prompt', 'conn', 'model'];
+    const VIDEO_KEYS = ['prompt', 'start', 'end', 'duration', 'resolution', 'conn', 'model'];
+    // 做影片收哪幾顆：每家欄位名字都不一樣，所以一顆一列；usd＝每秒官方價（2026-12-30 fal 頁面上的）
+    const VIDEO_MODELS = [
+        { id: 'kling/v4.5-preview/image-to-video', name: 'Kling 4.5', usd: { '480p': 0.066, '1080p': 0.246 },
+          body: (a) => Object.assign({ start_image_url: a.start, duration: a.duration, resolution: a.resolution }, a.prompt ? { prompt: a.prompt } : {}, a.end ? { end_image_url: a.end } : {}) },
+    ];
+    const VIDEO_WAIT_MS = 15 * 60 * 1000;
+    // fal 回的錯誤：講原因（內容被擋、圖太小、沒餘額），丹才知道要改什麼
+    function _falSay(status, data) {
+        const d = data && data.detail, one = Array.isArray(d) ? d[0] : d;
+        const msg = String((one && (one.msg || one.message)) || (typeof d === 'string' ? d : '') || (data && (data.message || data.error)) || '').slice(0, 300);
+        if (status === 401) return 'fal 說金鑰不對。';
+        if (status === 403 && /balance|locked/i.test(msg)) return 'fal 的餘額用完了。';
+        if (status === 403) return 'fal 說這把金鑰不能用這個模型。' + msg;
+        return 'fal 沒做成（' + status + '）。' + msg;
+    }
     const TEXT_KEYS = ['system', 'user', 'task', 'via', 'channel'];
     const JEV_KEYS = ['state', 'questions'];
     const JOBS = {
@@ -588,6 +604,49 @@
                 return { ok: true, text: '做好了（' + a.c.model + '）', files: [{ name: 'music.' + _ext(mime), mime: mime, b64: await _blobB64(blob) }], cost: usd ? { usd: usd } : null };
             },
             what(a) { return ['做歌', a.name, a.c.model].filter(Boolean).join('・'); },
+        },
+        // 12-30 加：圖生影片（start＝第一格，end＝最後一格可不給），一件一支。金鑰用音樂生成裡 fal 那組，圖直接塞在工作裡送。
+        //   畫質預設 480p 草稿（便宜將近四倍）；記帳記一筆 kind:'image'、source:'fal_video'。
+        video: {
+            name: '做影片', busy: '正在做影片…',
+            check(a) {
+                _onlyKeys(a, VIDEO_KEYS, '做影片');
+                const pic = (r, label) => {
+                    const b64 = r && typeof r.b64 === 'string' ? r.b64.replace(/\s+/g, '') : '';
+                    if (!b64 || b64.length > REF_MAX || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error(label + '讀不出來（最多 6MB）');
+                    return 'data:' + (_str(r.mime, 20, label + '的格式', /^image\/(png|jpeg|webp)$/) || 'image/png') + ';base64,' + b64;
+                };
+                if (!a.start) throw new Error('少了開頭那張圖（start）');
+                const prompt = _str(a.prompt, 5000, '怎麼動（prompt）');
+                if (a.end && !prompt) throw new Error('有給結尾那張圖的話，一定要寫怎麼動（prompt）');
+                const model = _str(a.model, 80, '模型（model）');
+                const m = model ? VIDEO_MODELS.find(x => x.id === model) : VIDEO_MODELS[0];
+                if (!m) throw new Error('做影片沒有這顆模型。這裡有：' + VIDEO_MODELS.map(x => x.name + '（' + x.id + '）').join('；'));
+                const M = win.OS_MUSIC_API;
+                if (!M || typeof M.falConn !== 'function') throw new Error('這個頁面還沒有 fal 的接法');
+                const got = M.falConn(_str(a.conn, 80, '哪一組 fal（conn）'));
+                if (!got.conn) throw new Error((got.many ? '對到好幾組 fal。' : '找不到能用的 fal。') + '設置 → AI 模型 → 音樂生成要有一組填了金鑰的 fal。這裡有：' + ((got.list || []).join('、') || '（一組都沒有）'));
+                return { prompt: prompt, start: pic(a.start, '開頭那張圖'), end: a.end ? pic(a.end, '結尾那張圖') : '',
+                    duration: _int(a.duration, 3, 45, 5, '秒數（duration）'), resolution: _str(a.resolution, 10, '畫質（resolution）', /^(480p|1080p)$/) || '480p', c: got.conn, m: m };
+            },
+            async run(a) {
+                if (win.OS_MOCK && win.OS_MOCK.on && win.OS_MOCK.on()) throw new Error('假回覆測試開著，影片沒有真的送出去。');
+                const note = (ok) => { try { win.OS_USAGE && win.OS_USAGE.note({ kind: 'image', source: 'fal_video', model: a.m.id, ok: ok }); } catch (e) {} };
+                let blob, out;
+                try {
+                    out = await win.OS_MUSIC_API.falRun(a.c, a.m.id, a.m.id, a.m.body(a), () => true, { ms: VIDEO_WAIT_MS, say: _falSay });
+                    const url = out && out.video && out.video.url;
+                    if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error('fal 做完了，但沒有給影片。');
+                    const r = await fetch(url, { credentials: 'omit' }).catch(() => null);
+                    blob = r && r.ok ? await r.blob() : null;
+                    if (!blob || !blob.size) throw new Error('影片做好了但抓不下來。網址：' + url);
+                } catch (e) { note(false); throw e; }
+                note(true);
+                const usd = (a.m.usd[a.resolution] || 0) * a.duration;
+                return { ok: true, text: '做好了（' + a.m.name + '，' + a.duration + ' 秒 ' + a.resolution + (out.draft_id ? '，草稿編號 ' + String(out.draft_id).slice(0, 80) : '') + '）',
+                    files: [{ name: 'video.mp4', mime: 'video/mp4', b64: await _blobB64(blob) }], cost: usd ? { usd: usd } : null };
+            },
+            what(a) { return ['做影片', a.m && a.m.name, a.duration + ' 秒', a.resolution].filter(Boolean).join('・'); },
         },
         // 11-18 加：叫文字模型、問 Jev（世界門場記表要先拿舊章考「判岔路準不準」）。
         //   照她設置裡「哪件事走哪個模型」那張表走（task＝那一列，預設 extract＝每輪記狀態那通），回覆存成文字檔交回。

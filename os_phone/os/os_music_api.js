@@ -30,19 +30,20 @@
         if (status === 403) return '這把鑰匙開不了這台機器。';
         return '機器卡住了。';
     }
-    async function falFetch(base, url, key, init) {
+    async function falFetch(base, url, key, init, say) {
         // 只打自己填的那個網址底下（輪詢網址是 fal 回的，不認識的網址不送金鑰）
         if (typeof url !== 'string' || url.indexOf(base) !== 0) throw new Error('機器回的東西看不懂。');
         let res;
         try { res = await fetch(url, Object.assign({ credentials: 'omit', redirect: 'error' }, init, { headers: Object.assign({ Authorization: 'Key ' + key, Accept: 'application/json' }, init && init.headers) })); }
         catch (e) { throw new Error('連不上錄音室的機器。'); }
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(falSay(res.status, data));
+        if (!res.ok) throw new Error((say || falSay)(res.status, data));
         return data;
     }
-    async function falRun(conn, app, base, input, alive) {
-        const root = conn.url;
-        const sub = await falFetch(root, root + app, conn.apiKey, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+    // o（可不給）：ms＝最多等多久、say(status, data)＝錯誤怎麼講（借接口做影片要看原因，不用錄音室的口吻）
+    async function falRun(conn, app, base, input, alive, o) {
+        const root = conn.url, max = (o && o.ms) || 6 * 60 * 1000, say = o && o.say;
+        const sub = await falFetch(root, root + app, conn.apiKey, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }, say);
         const id = sub && /^[\w-]{1,80}$/.test(String(sub.request_id || '')) ? sub.request_id : '';
         if (!id) throw new Error('機器沒有接單。');
         const statusUrl = sub.status_url || (root + base + '/requests/' + id + '/status');
@@ -50,12 +51,12 @@
         const t0 = Date.now();
         for (;;) {
             if (!alive()) throw new Error('closed');
-            if (Date.now() - t0 > 6 * 60 * 1000) throw new Error('等太久了，這次先放棄（錢可能已經扣了）。');
+            if (Date.now() - t0 > max) throw new Error('等太久了，這次先放棄（錢可能已經扣了）。');
             await sleep(3000);
-            const s = await falFetch(root, statusUrl, conn.apiKey, { method: 'GET' });
+            const s = await falFetch(root, statusUrl, conn.apiKey, { method: 'GET' }, say);
             if (s && s.status === 'COMPLETED') break;
         }
-        return falFetch(root, resultUrl, conn.apiKey, { method: 'GET' });
+        return falFetch(root, resultUrl, conn.apiKey, { method: 'GET' }, say);
     }
     // prompt 是錄音室組好的一整段：曲風描述＋「\n\nLyrics:\n」＋歌詞（Lyria 只收這一格）。MiniMax 分兩格：曲風 prompt、歌詞 lyrics
     const splitLyrics = (prompt) => { const c = String(prompt || '').split('\n\nLyrics:\n'); return { style: c[0], lyrics: c.slice(1).join('\n\nLyrics:\n') }; };
@@ -218,6 +219,16 @@
         const hit = exact.length ? exact : list.filter(n => hay(n).indexOf(low) >= 0);
         return hit.length === 1 ? { conn: clean(hit[0]), name: hit[0].name || clean(hit[0]).provider } : { list: lines(), many: hit.length > 1 };
     }
+    // fal 的節點也能拿來做影片（同一把金鑰）：q 空＝現在用的那組是 fal 就用它，不是就用清單裡第一組 fal
+    function falConn(q) {
+        const isFal = (c) => c.provider === 'fal' && !!c.apiKey;
+        if (q) { const got = pick(q); return got.conn && !isFal(got.conn) ? { list: nodes().filter(n => isFal(clean(n))).map(n => (n.name || 'fal') + '[' + n.id + ']') } : got; }
+        const now = conn();
+        if (isFal(now)) return { conn: now, name: PROVIDERS.fal.label };
+        const n = nodes().find(x => isFal(clean(x)));
+        return n ? { conn: clean(n), name: n.name || 'fal' } : { list: [] };
+    }
+
     // 一首大概多少錢（官方價，只拿來估；表上沒有的模型回 0）
     function costOf(c) { const m = (c.provider === 'openrouter' ? OR_MODELS : FAL_MODELS).find(x => x.id === c.model); return (m && m.usd) || 0; }
 
@@ -245,7 +256,7 @@
     win.OS_MUSIC_API = {
         CONN_KEY, NODES_KEY,
         providers: () => Object.keys(PROVIDERS).map(id => ({ id, label: PROVIDERS[id].label, url: PROVIDERS[id].url, models: PROVIDERS[id].models.slice(), defModel: PROVIDERS[id].defModel })),
-        conn, setConn, nodes, ready, canHear, sing, singWith, pick, costOf, hear, migrate,
+        conn, setConn, nodes, ready, canHear, sing, singWith, pick, costOf, hear, migrate, falConn, falRun,
     };
     if (win !== window) window.OS_MUSIC_API = win.OS_MUSIC_API;
 })();
