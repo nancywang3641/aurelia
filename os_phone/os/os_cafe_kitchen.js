@@ -2440,14 +2440,14 @@
     }
 
     // ================================================================
-    // 🎞 做菜縮時：後廚每做一個動作拍一張小圖，上架時挑幾張存成這道菜的「縮時」，店員備餐時在頭上播（lobby_cafe_prep.js）
-    //   規格照書咖第一輪交件「重播規則」：只記做菜的動作，等待、撤銷掉的、重來之前的都不留；每道一份，寫入的那格（含格式）≤ 32,000 字元，
+    // 🎞 做菜縮時：手按著拖的時候一路拍（RP.EVERY 一張）、放開再補一張，上架時平均挑幾十張存成這道菜的「縮時」，店員備餐時在頭上播（lobby_cafe_prep.js）
+    //   規格照書咖第一輪交件「重播規則」：只記做菜的動作，等待、撤銷掉的、重來之前的都不留；每道一份，寫入的那格（含格式）≤ RP.CAP 字元（12-31 從三萬二放寬：八張一格一格翻，看起來像投影片），
     //   放不下就縮小、再減張，還放不下就不存（不擋上架，端盤照舊只有成品照）。
     //   只用「關鍵畫面」那一種：八個檯子的資料長得都不一樣，存操作要每檯各寫一套重播，播的時候還得在大廳開一份後廚引擎。
     //   拍法不動引擎：在窗口上聽放開手指、按鈕，等引擎畫完（RP.WAIT）再用引擎自己的 snapCanvas 拍。
     // ================================================================
-    const RP = { W: 128, H: 96, MAX: 60, CAP: 32000, WAIT: 260,
-        TRY: [[8, 128, 96, .76], [6, 128, 96, .76], [6, 112, 84, .72], [5, 96, 72, .7], [4, 96, 72, .66], [3, 80, 60, .6]] };
+    const RP = { W: 128, H: 96, MAX: 160, CAP: 130000, WAIT: 260, EVERY: 130,
+        TRY: [[48, 128, 96, .72], [40, 112, 84, .68], [30, 112, 84, .66], [20, 112, 84, .66], [12, 112, 84, .7], [8, 128, 96, .76], [6, 128, 96, .76], [6, 112, 84, .72], [5, 96, 72, .7], [4, 96, 72, .66], [3, 80, 60, .6]] };
     function _recorder(root, engOf) {
         const doc = root.ownerDocument;
         let frames = [], timer = 0, undo = false, fresh = false, st0 = '';
@@ -2456,7 +2456,7 @@
             const g = s.getContext('2d'); g.drawImage(c, 0, 0, 32, 24);
             return g.getImageData(0, 0, 32, 24).data;
         };
-        const same = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length < .35; };
+        const same = (a, b, lim) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length < (lim || .35); };
         const shot = () => {
             const eng = engOf();
             if (!eng || !root.isConnected) return null;
@@ -2467,7 +2467,7 @@
             big.width = big.height = 0;
             return { c, s: sig(c) };
         };
-        const take = () => {
+        const take = (held) => {   // held＝手還按著：奶油一點一點長出來，差一點點也算有變
             timer = 0;
             const eng = engOf();
             if (!eng) return;
@@ -2478,9 +2478,9 @@
                 for (let i = frames.length - 1; i >= 0; i--) if (same(frames[i].s, f.s)) { frames.length = i + 1; return; }
             }
             const last = frames[frames.length - 1];
-            if (last && same(last.s, f.s)) return;
+            if (last && same(last.s, f.s, held === true ? .06 : 0)) return;
             frames.push(f);
-            if (frames.length > RP.MAX) frames.splice(1, 1);   // 太長丟最舊的（第一張空盤留著）
+            if (frames.length > RP.MAX) frames = frames.filter((x, i) => i === 0 || i === frames.length - 1 || i % 2 === 0);   // 太長就每兩張留一張，整段過程都還在
         };
         const kick = (e) => {
             const t = e && e.target && e.target.closest ? e.target : null;
@@ -2488,17 +2488,27 @@
             //   照事件走過的路判斷：結果卡的鈕按下去那一下卡片就被清掉了，事件傳到這裡時那顆鈕已經不在卡片裡
             const path = e && e.composedPath ? e.composedPath() : [];
             if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ocw-bar')))) {
-                if (e.type === 'click' && t && t.closest('[data-r="again"]')) { fresh = true; clearTimeout(timer); timer = setTimeout(take, RP.WAIT); }
+                if (e.type === 'click' && t && t.closest('[data-r="again"]')) { fresh = true; clearTimeout(timer); timer = setTimeout(() => take(), RP.WAIT); }
                 return;
             }
             if (t && e.type === 'click' && t.closest('[data-ok="undo"]')) undo = true;
             if (t && e.type === 'click' && t.closest('[data-ok="clr"]')) fresh = true;
-            clearTimeout(timer); timer = setTimeout(take, RP.WAIT);
+            clearTimeout(timer); timer = setTimeout(() => take(), RP.WAIT);
         };
+        // 手按著：每 RP.EVERY 拍一張。沒改到盤子的 take 自己會丟掉；按在上面那排、結果卡上的不算
+        let hold = 0;
+        const letGo = () => { clearInterval(hold); hold = 0; };
+        root.addEventListener('pointerdown', (e) => {
+            const path = e.composedPath ? e.composedPath() : [];
+            letGo();
+            if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ocw-bar'))) || path.some(x => x && x.matches && x.matches('button'))) return;
+            hold = setInterval(() => { if (!root.isConnected || fresh || undo) return letGo(); take(true); }, RP.EVERY);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => root.addEventListener(ev, letGo));
         root.addEventListener('pointerup', kick);
         root.addEventListener('click', kick);
         return {
-            start: () => { fresh = true; clearTimeout(timer); timer = setTimeout(take, RP.WAIT); },
+            start: () => { fresh = true; clearTimeout(timer); timer = setTimeout(() => take(), RP.WAIT); },
             final: () => { clearTimeout(timer); take(); return frames.slice(); },   // 按「完成」那一刻補拍最後一張，回這一盤的整串
             count: () => frames.length,
         };
@@ -2833,7 +2843,7 @@
         let rp = null;
         try { rp = m.dish && m.dish.rp ? await B.get(m.dish.rp, null) : null; } catch (e) {}
         const photo = m.dish && m.dish.img ? await dishImg(m.id) : null;
-        const out = { id: m.id, name: m.name, frames: rp && Array.isArray(rp.f) ? rp.f.slice(0, 12) : [], photo: photo || null };
+        const out = { id: m.id, name: m.name, frames: rp && Array.isArray(rp.f) ? rp.f.slice(0, 60) : [], photo: photo || null };
         _rpCache.set(m.id, out);
         return out;
     }

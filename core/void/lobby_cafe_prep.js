@@ -116,8 +116,10 @@
         const by = headY - 48;   // 小框的中心：框高 91，底邊貼頭頂
         _bubble(C, 4, by, 116, 91, z, 0, () => {
             const frac = clamp((u - .18) / 3.9);
-            const fr = c.frames.length ? c.frames[Math.min(c.frames.length - 1, Math.floor(frac * c.frames.length))] : null;
-            if (fr) _fit(C, fr, -51, -43, 102, 76.5);
+            // 張與張之間淡過去：以前存的菜只有八張以內，硬切像在翻投影片
+            const n = c.frames.length, p = frac * (n - 1), i = Math.min(n - 1, Math.floor(p)), t = p - i;
+            if (n) _fit(C, c.frames[i], -51, -43, 102, 76.5);
+            if (i < n - 1 && t > .35) { C.save(); C.globalAlpha *= Math.min(1, (t - .35) / .5); _fit(C, c.frames[i + 1], -51, -43, 102, 76.5); C.restore(); }
             _round(C, -38, 31, 76, 5, 2.5, '#e7d4b9');
             _round(C, -38, 31, Math.max(3, 76 * frac), 5, 2.5, '#538677');
         });
