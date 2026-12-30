@@ -356,7 +356,7 @@
             crewShifts: crew.length, crewQ: crew.length ? Math.round(crew.reduce((s, x) => s + (Number(x.q) || 0), 0) / crew.length) : null,
             popChange: crew.reduce((s, x) => s + (Number(x.pop) || 0), 0), unmanned: crew.filter(x => !x.who).length,
             staff: (o.crew || []).map(c => ({ slot: c.slot, sta: n(c.sta), mood: n(c.mood), fav: n(c.fav), tier: c.tier, quitWarn: !!c.quitWarn })),
-            boss: cnt('boss'), mgr: cnt('mgr'), hired: cnt('hire'), left: cnt('quit', 'gone', 'fire'),
+            boss: cnt('boss'), mgr: cnt('mgr'), hired: cnt('hire'), left: cnt('quit', 'fire'),   // 'gone'＝沒錄取的應徵者過期，不是店員，不算離開
             duty: { shifts: duty.length, visits: duty.reduce((s, r) => s + n(r.visits), 0), care: duty.reduce((s, r) => s + (r.boss || []).filter(x => x.ok).length, 0), advice: duty.reduce((s, r) => s + (r.menuAdv || []).length, 0) },
             hyg: { dirt: n(h.dirt), pest: !!h.pest, complaints: (h.complaints || []).filter(c => c && inWk(c.day)).reduce((s, c) => s + (c.w || 1), 0) },
             wishes: { total: w.length, done: w.filter(x => x.done).length, tiers: tierN(w), doneTiers: tierN(w.filter(x => x.done)),
