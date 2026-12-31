@@ -157,50 +157,6 @@ HATTER_SPEECH +
             _attachGuestPortrait(npc, g);   // 那一輪的Q版／頭像（撈不到就維持像素小人）
         } catch (e) { console.warn('[LobbyNpcs] 書咖店員沒站上去', e); }
     }
-    // 🧑‍🍳 書咖雇來的員工（os_cafe_hire.js）：現在是誰的班、他有來，就穿制服站在點心櫃檯後面、咖啡機前（瀅瀅那條的左端、往後一點，櫃檯擋住腳）；
-    //   點他跳一行今天做了什麼（不叫模型）。
-    //   🚨 人待在書咖裡班表也會走：跟常客同樣每 30 秒再看一次——下班了收掉、換班換人、人在店裡時才上班的也會出現
-    //   （10-16：晚班 22:00 下班了，店員還站在櫃檯後面；以前只在走進書咖那一刻看一次）
-    const CREW_TICK_MS = 30000;
-    async function _spawnCafeCrew() {
-        try {
-            const W = window.parent || window;
-            const world = S.world;
-            const alive = () => S.active && S.scene === 'cafe' && S.world === world;
-            const H = W.OS_CAFE_HIRE || window.OS_CAFE_HIRE;
-            if (!H || !H.onDutyNow || !alive()) return;
-            let npc = null, on = null, busy = false, timer = null;
-            const remove = () => {
-                if (!npc) return;
-                [npc.el, npc.tag, npc.hint].forEach(el => { try { el && el.remove(); } catch (e) {} });
-                const i = S.npcs.indexOf(npc); if (i >= 0) S.npcs.splice(i, 1);
-                npc = null;
-            };
-            const check = async () => {
-                if (!alive()) { clearInterval(timer); return; }
-                if (busy) return;
-                busy = true;
-                try {
-                    const now = await H.onDutyNow();
-                    const z = _b.CFG.points.yingZone;
-                    if (!alive()) { clearInterval(timer); return; }
-                    if (npc && (!now || now.m.sid !== npc._sid || S.npcs.indexOf(npc) < 0)) remove();   // 下班、換班、或被別人收掉
-                    on = now;
-                    if (!on || !z || npc) return;
-                    const x = z.x + 50, y = z.y - 22;   // 10-13 照書咖底圖＋櫃檯合成看過：這裡頭到腿都看得到、腳被櫃檯擋住
-                    const say = () => { try { if (on) (W.AUI || window.AUI)?.toast?.(on.line); } catch (e) {} };
-                    npc = _b.addNpc({ key: 'cafe_crew', name: on.m.name, subTitle: '書咖' + on.label + ' · 上班中', x, y, h: 200, src: on.src, portrait: on.src,
-                        noWander: true, homeRect: { x, y, w: 0, h: 0 }, onInteract: say });
-                    npc._sid = on.m.sid;
-                    // 🫧 拿得到衣櫥就換成衣櫥的店員（會呼吸、眨眼）；拿不到照舊那張制服圖（lobby_ember.js）
-                    if (window.LobbyEmber) window.LobbyEmber.bind(npc, on.m.gender === 'm' ? 'staff-male' : 'staff-female', { box: 'img' });
-                } catch (e) { console.warn('[LobbyNpcs] 書咖員工班表沒看成', e); }
-                finally { busy = false; }
-            };
-            await check();
-            if (alive()) timer = setInterval(check, CREW_TICK_MS);
-        } catch (e) { console.warn('[LobbyNpcs] 書咖員工沒站上去', e); }
-    }
     // 酒館先建大廳才載手機。每組依賴到齊就啟動一次，不讓慢於 8 秒的腳本錯過整次進場。
     let cafePending = [];
     function _checkCafeScripts(e) {
@@ -214,29 +170,16 @@ HATTER_SPEECH +
         if (!cafePending.length) document.removeEventListener('load', _checkCafeScripts, true);
     }
     function _startCafe() {
-        if (window.LobbyIsle?.enabled()) return;   // 🏝 浮島的書咖有自己的店員和客人
+        // 🏝 常客、雇來的員工、店況由浮島照同一份紀錄畫（lobby_isle.js 的 cafeNow）；值班店員從這裡站上去
         const W = window.parent || window;
         const cafe = () => (W.OS_CAFE || window.OS_CAFE)?._b;
         cafePending = [
             [() => W.OS_CAFE_STAFF || window.OS_CAFE_STAFF, _spawnCafeStaff],
-            [() => (W.OS_CAFE_HIRE || window.OS_CAFE_HIRE) && cafe(), _spawnCafeCrew],
             [() => window.LobbyCafeRegulars && (W.OS_CAFE_REGULARS || window.OS_CAFE_REGULARS) && cafe()?.settleQuiet,
                 () => window.LobbyCafeRegulars.mount()],
         ];
         document.addEventListener('load', _checkCafeScripts, true);
         _checkCafeScripts();
-    }
-    // 路人那支（lobby_cafe_regulars.js 的 mountWalkers）跟衣櫥那支比大廳晚載：等它們到了再掛（同上面常客那招）；換了場景就不掛
-    async function _mountWalkers() {
-        if (window.LobbyIsle?.enabled()) return;   // 🏝 浮島有自己的路人
-        const scene = S.scene, world = S.world;
-        for (let i = 0; i < 27 && S.scene === scene && S.world === world; i++) {
-            if (window.LobbyCafeRegulars && window.LobbyCafeRegulars.mountWalkers && window.LobbyEmber) {
-                try { window.LobbyCafeRegulars.mountWalkers(); } catch (e) { console.warn('[LobbyNpcs] 路人沒掛上', e); }
-                return;
-            }
-            await new Promise(r => setTimeout(r, 300));
-        }
     }
     async function initNpcs() {
         const CFG = _b.CFG;
@@ -253,7 +196,6 @@ HATTER_SPEECH +
                      noWander: true,   // 定點正面站姿（定案：不用轉向面向玩家）
                      homeRect: { x: ap.x, y: ap.y, w: 0, h: 0 } });
             _spawnSnResidents();   // 丹有機率在大廳出沒
-            _mountWalkers();   // 🚶 路人（11-25「大廳也加一些路人，現在太空」）
             return;
         }
         if (SC.rabbit) {   // 交易所：白兔先生站櫃台、不漫步；跟愛麗絲同套對話(立繪+對話框)，開聊時右側浮出買房面板

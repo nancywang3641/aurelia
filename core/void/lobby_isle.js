@@ -1,13 +1,13 @@
-// 🏝 大廳的另一種樣子「浮島」：七個地方放在同一座島上，走過去就到，不用換畫面。
+// 🏝 大廳＝「浮島」：七個地方放在同一座島上，走過去就到，不用換畫面。
 //   畫面＝core/isle/isle.js（本機浮島小樣包出來的一整支，放在獨立的框裡跑，變數和樣式都不會跟大廳打架）。
 //   舊舞台（lobby_stage.js）照常掛著、在底下管事：講話、搭話泡泡、小劇場、能點的家具、名牌、旅人，只是圖不顯示；
 //   它的世界層每格照島的鏡頭搬（FIT＝那間舊房間換到島上的位置和倍率），所以掛在上面的東西會落在島上對的地方。
 //   主角由島帶著走，每格把位置換回舊房間的座標交給 leadPlayer；走進哪一間，舊舞台就換到那個場景（音樂、404 的皮、輸入框提示都跟著對）。
 //   不在島上的場景（房間、公寓、廣場）、序章、演出、擺設模式：島藏起來停住，露出原本的舞台。
-//   開關：設置→大廳「大廳樣子」，localStorage lobby_look_v1 === 'isle' 才開，沒設過＝原本。
+//   12-31 起大廳只有這個樣子（原本一間一張圖的已拿掉）；舊舞台那幾間的圖平常不下載，序章、演出要露出來時才叫 _b.paintArt 補。
 (function () {
     'use strict';
-    const KEY = 'lobby_look_v1', HX = 1090;
+    const HX = 1090;
     const ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/c7ae444e867692f22b90a719dd0e822944497d84/isle_v1/';
     // 舊房間（1536×1024）→ 島：x = cx + (X − 768)·s、y = y0 + Y·s；p＝島上叫什麼
     const FIT = {
@@ -55,9 +55,8 @@
     const BOSS = { alice: 'alice', rabbit: 'rabbit', hatter: 'hatter', zhiwei: 'zhiwei', cheshire: 'cheshire', ying: 'ying' };
     const LB = () => window.LobbyStage, B = () => window.LobbyStage && window.LobbyStage._b;
     const $left = () => document.querySelector('.lobby-left');
-    let fr = null, I = null, on = false, building = false, want = null, wantT = 0, target = null, music = '', musicT = 0, dishes = null, failed = 0;
+    let fr = null, I = null, on = false, building = false, want = null, wantT = 0, target = null, music = '', musicT = 0, dishes = null, failed = 0, triedT = 0;
 
-    const enabled = () => { try { return localStorage.getItem(KEY) === 'isle'; } catch (e) { return false; } };
     function fits() {
         const b = B(); if (!b || !b.S.active || !FIT[b.S.scene]) return false;
         const L = window.LobbyIntro;
@@ -67,8 +66,8 @@
     // ── 開島：一個框，開了就留著，換場景不拆 ──
     function build() {
         const left = $left(), root = left && left.querySelector('.lstage-root');
-        if (fr || building || !root || failed > 1) return;
-        building = true;
+        if (fr || building || !root || failed) return;
+        building = true; triedT++;
         const base = window.AURELIA_EXT_BASE || './scripts/extensions/third-party/my-tavern-extension';
         const abs = u => new URL(u, document.baseURI).href, v = '?v=' + encodeURIComponent(window._AURELIA_VERSION || window.AURELIA_VERSION || '1');
         fr = document.createElement('iframe');
@@ -78,7 +77,18 @@
             '<script>window.HOST=parent.LobbyIsle.host;window.ISLE_ART=HOST.art;<\/script>' +
             '<script src="' + abs(base + '/core/isle/isle.js') + v + '" onerror="HOST.fail()"><\/script></body></html>';
         left.insertBefore(fr, root);
-        setTimeout(() => { if (building) host.fail(); }, 45000);   // 一直沒好：照原本的大廳用，不要卡著
+        const n = triedT; setTimeout(() => { if (building && n === triedT) host.fail(); }, 60000);
+    }
+    // 島還沒好：放等待的動畫；沒讀到：給一顆重新讀取（不退回舊圖）。舊舞台這時候不露出來
+    function waiting() {
+        const left = $left(), b = B(); if (!left || !b) return;
+        const yes = b.S.active && !!FIT[b.S.scene] && !on && fits(); left.classList.toggle('lstage-isle-wait', yes);
+        if (b.S.active && FIT[b.S.scene] && !on && !yes) b.paintArt();   // 序章、演出：露出舊舞台，圖這時候才拿
+        let e = left.querySelector('.lisle-wait'); if (!yes) { if (e) e.remove(); return; }
+        const k = failed ? 'bad' : 'load'; if (e && e.dataset.k === k) return;
+        if (!e) { e = document.createElement('div'); e.className = 'lisle-wait'; left.insertBefore(e, left.firstChild); }
+        e.dataset.k = k; e.innerHTML = failed ? '<div class="lisle-wait-box"><p>大廳沒讀到，可能是網路不穩。</p><button type="button">重新讀取</button></div>' : window.AureliaSeek ? window.AureliaSeek.html('mid', { px: 84 }) : '';
+        const btn = e.querySelector('button'); if (btn) btn.addEventListener('click', () => { failed = 0; waiting(); build(); });
     }
     function drop() {
         show(false);
@@ -188,7 +198,7 @@
         const L = [];
         for (const n of b.S.npcs) {
             const boss = BOSS[n.key] && I.boss(BOSS[n.key]);
-            n.h = 64 / f.s;
+            n.h = 64 / f.s; n.talkR = 104 / f.s;   // 搆得到的距離照島上的人算（櫃檯後面的也搆得到）
             if (boss) { const p = toOld(f, boss.x / 2.5, boss.y / 2.5); if (n.x !== p[0] || n.y !== p[1]) { n.x = p[0]; n.y = p[1]; n.dest = null; b.placeNpcExtras(n); } continue; }
             if (n._isleOff) continue;
             let p = toIsle(f, n.x, n.y);
@@ -206,10 +216,10 @@
     function talk(n) {
         const b = B(), old = b && b.S.npcs.find(o => n.host === o.key || BOSS[o.key] === n.host || n.host === (o.key || o.name));
         if (!old) return false;
-        const me = I.me(), go = () => { if (on && B().S.npcs.includes(old)) { if (old.onInteract) old.onInteract(old); else B().startTalk(old); } };
-        if (b.S.talkTarget) LB().endTalk();
-        if (Math.hypot(me.x - n.x, me.y - n.y) < 2.5 * 110) { I.stop(); go(); return true; }
-        I.go(n.x / 2.5, n.y / 2.5 + 40); I.then(go);
+        // 點人不直接開聊：走到他旁邊，頭上的泡泡冒出來，點泡泡（或按 E）才開始講話
+        const me = I.me();
+        if (b.S.talkTarget) { if (b.S.talkTarget === old) return true; LB().endTalk(); }
+        if (Math.hypot(me.x - n.x, me.y - n.y) > 2.5 * 84) I.go(n.x / 2.5, n.y / 2.5 + 40);
         return true;
     }
 
@@ -228,9 +238,8 @@
     // ── 舊舞台換好場景、掛好之後叫一次 ──
     function sync() {
         const b = B(); if (!b) return;
-        if (!enabled()) { if (fr) drop(); return; }
         if (!fr) build();
-        show(!!I && fits());
+        show(!!I && fits()); waiting();
         if (on) { spots(b); mapBtn(b); decoBtn(b); }
     }
     // 看整座島／拉近回來
@@ -282,23 +291,26 @@
         if (me && hit(me.x / 2.5, me.y / 2.5)) return b.S.player;
         return b.S.npcs.find(n => !n._isleOff && hit(...toIsle(f, n.x, n.y))) || null;
     }
-    let pressed = false;
+    let pressed = false, eat = false;   // eat＝這一下是右鍵、或拿來關小選單的：不走路也不點人
     function dress(cx, cy) {
         const a = actorAt(cx, cy); if (!a || !window.LobbyDress) return false;
         const r = fr.getBoundingClientRect(); window.LobbyDress.openMenu(a, r.left + cx, r.top + cy); return true;
     }
     function wireDress(w) {
         let t = 0, X = 0, Y = 0; const off = () => { clearTimeout(t); t = 0; };
+        // 框裡的點擊外面聽不到：照樣往外報一聲，「點旁邊就收」的小選單、小窗才收得掉
+        const tell = (k) => w.addEventListener(k, () => { try { fr.dispatchEvent(k === 'click' ? new MouseEvent('click', { bubbles: true }) : new PointerEvent(k, { bubbles: true })); } catch (e) {} }, true);
+        w.addEventListener('pointerdown', e => { const b = B(); eat = e.button === 2 || !!(b && b.S.menuEl); }, true); tell('pointerdown'); tell('click');
         w.addEventListener('contextmenu', e => { e.preventDefault(); if (!pressed) dress(e.clientX, e.clientY); });
         w.addEventListener('pointerdown', e => { off(); pressed = false; if (e.pointerType !== 'touch' || !e.isPrimary) return; X = e.clientX; Y = e.clientY; t = setTimeout(() => { t = 0; pressed = dress(X, Y); }, 450); }, true);
         w.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - X, e.clientY - Y) > 12) off(); }, true);
         for (const k of ['pointerup', 'pointercancel']) w.addEventListener(k, off, true);
     }
     setInterval(() => {
-        const b = B(); if (!b || !fr && !enabled()) return;
-        if (b.S.active && enabled() && !fr) build();
-        if (!I) return;
-        const ok = b.S.active && enabled() && fits();
+        const b = B(); if (!b) return;
+        if (b.S.active && FIT[b.S.scene] && !fr) build();
+        waiting(); if (!I) return;
+        const ok = b.S.active && fits();
         if (ok !== on) show(ok);
         const left = $left(); if (left && left.classList.contains('lisle-deco') && !(on && fr.contentWindow.BK.edit)) left.classList.remove('lisle-deco');
         if (on) { I.away = b.stageHidden(); if (I.away) I.push(0, 0); }
@@ -308,6 +320,21 @@
     // 書咖推車上的作物圖：跟後院借畫圖那兩支
     const crops = () => { try { return window.OS_FARM && window.OS_FARM.art ? window.OS_FARM.art() : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
     const host = {
+        toast: t => { try { window.AUI.toast(t); } catch (e) {} },
+        replay: async item => { const K = window.OS_CAFE_KITCHEN; try { return K && K.replayOf ? await K.replayOf(item) : null; } catch (e) { return null; } },
+        // 書咖現在的樣子：到店紀錄（該到的先悄悄結算，不叫模型）、當班的員工、店況。還沒載好回 null
+        async cafeNow() {
+            const b = cafe(), W = window, REG = W.OS_CAFE_REGULARS, LR = W.LobbyCafeRegulars; if (!b || !REG || !LR) return null;
+            try { await b.settleQuiet(); } catch (e) {}
+            const t = Date.now(), day = b.dayNum(t), min = b.minOf(t), [logs, pend, shop, on] = await Promise.all([b.get('visits', []), b.get('pending', []), b.get('shop', null), W.OS_CAFE_HIRE && W.OS_CAFE_HIRE.onDutyNow ? W.OS_CAFE_HIRE.onDutyNow().catch(() => null) : null]), inn = new Map();
+            const add = (e, until) => { if (e.t > min || until <= min) return; const c = inn.get(e.key); if (!c || e.t >= c.t) inn.set(e.key, { t: e.t, line: e.line || '', item: e.price ? e.item || '' : '', price: e.price || 0 }); };
+            for (const l of logs || []) if (l && l.day === day && !l.ev && /^g_/.test(l.key || '')) add(l, l.t + LR.stay(l));
+            for (const p of pend || []) if (p && p.day === day && /^g_/.test(p.key || '')) add(p, p.t + 30);
+            const guests = []; for (const [k, e] of inn) { const p = REG.PEOPLE.find(x => x.key === k); if (p && p.look) guests.push(Object.assign({ key: k, name: p.name, look: p.look, type: p.type, trait: (p.traits || [])[0] }, e)); }
+            const h = shop && shop.hyg, P = W.LobbyCafePests;
+            return { guests, crew: on ? { name: on.m.name, gender: on.m.gender, label: '書咖' + on.label + '・上班中', line: String(on.line || '').replace(/^[^：]*：/, '') } : null,
+                hyg: h && P ? { kinds: P.stainPlan(h.dirt || 0).map(k => ({ k, svg: P.STAIN[k].svg, w: P.STAIN[k].w, h: P.STAIN[k].h })), pest: h.pest || '', svg: P.ART[h.pest] || '' } : null };
+        },
         crops, room, saveRoom, coins: () => coin, spend: n => pay(-n), refund: n => pay(n),
         art: ART, sail: false,
         alt: u => typeof u === 'string' && u.startsWith('https://raw.githubusercontent.com/nancywang3641/sound-files/') ? u.replace('https://raw.githubusercontent.com/nancywang3641/sound-files/', 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@') : null,
@@ -321,18 +348,18 @@
         },
         over: spotAt,
         nearSpot() { const b = B(), h = b && b.S.hsNear; return h && SPOTS.find(p => !p.own && p.s === b.S.scene && p.open === h.open) || null; },
-        fail() { failed++; console.warn('[LobbyIsle] 浮島沒打開，先用原本的大廳'); drop(); },
+        fail() { failed++; console.warn('[LobbyIsle] 浮島沒讀到'); drop(); waiting(); },
         frame,
         me: n => { const b = B(); return b && b.S.player ? sprite(b.S.player, dirOf(n), n.walking) : null; },
         // 點地板：講話中＝結束講話（跟原本點空地一樣），其他照走
         tap(x, y) {
             const b = B(); if (!b) return false;
-            if (pressed) { pressed = false; return true; }   // 長按剛開過小選單：放開那一下不算點
+            if (pressed || eat) { pressed = eat = false; return true; }   // 長按剛開過小選單：放開那一下不算點
             if (b.S.talkTarget) { LB().endTalk(); return true; }
             LB().hideDialog(); const p = spotAt(x, y); if (p) { openSpot(p); return true; }
             return false;
         },
-        person(n, x, y) { if (pressed) { pressed = false; return true; } if (n.host && talk(n)) return true; const b = B(), p = !n.host && spotAt(x, y); if (p) { openSpot(p); return true; }   // 路人剛好站在家具前面：算點家具
+        person(n, x, y) { if (pressed || eat) { pressed = eat = false; return true; } if (n.host && talk(n)) return true; const b = B(), p = !n.host && spotAt(x, y); if (p) { openSpot(p); return true; }   // 路人剛好站在家具前面：算點家具
             if (b && b.S.talkTarget) { LB().endTalk(); return true; } return false; },   // 講話中點到路人也算點空地
         menu() { const b = B(); if (!b) return; if (b.S.scene !== 'cafe') swap('cafe'); b.openPanel('ying'); },
         dishes() { if (!dishes) { dishes = []; try { window.OS_CAFE && window.OS_CAFE.getMenu && window.OS_CAFE.getMenu().then(m => { dishes = (m || []).map(d => d.name).filter(Boolean); }).catch(() => {}); } catch (e) {} } return dishes.length ? dishes : null; },
@@ -344,8 +371,11 @@
         zap() { try { if (window.VoidAmbient && window.VoidAmbient.isMuted && window.VoidAmbient.isMuted()) return; const a = new Audio('https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/sfx/glitch1.mp3'); a.volume = .4; a.play().catch(() => {}); } catch (e) {} },
     };
     window.LobbyIsle = {
-        get on() { return on; }, enabled, host, go, sync,
-        set(v) { if (!window.AUI.lsSet(KEY, v ? 'isle' : 'old', '大廳的樣子')) return false; failed = 0; if (!v) { drop(); const b = B(); if (b && b.S.active) b.remount(); } else sync(); return true; },
+        get on() { return on; }, host, go, sync,
+        // 櫃檯「點一份」：店裡坐著的常客、請店員端過去；店況變了馬上重畫
+        cafeGuests: () => { try { return on && fr.contentWindow.ISREAL ? fr.contentWindow.ISREAL.list() : []; } catch (e) { return []; } },
+        cafeGift: o => { try { return fr.contentWindow.ISREAL.gift(o); } catch (e) { return false; } },
+        cafeRefresh: () => { try { if (I && fr.contentWindow.ISREAL.now()) fr.contentWindow.ISREAL.pull(); } catch (e) {} },
         get isle() { return I; }, get loading() { return building; },
     };
 })();

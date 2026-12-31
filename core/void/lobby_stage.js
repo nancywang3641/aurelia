@@ -3299,7 +3299,6 @@
         lset_sfx: { title: '按鈕提示音', body: '在大廳點選按鈕、切換開關、送出或儲存時播放提示音。關閉視窗、返回及切換分頁時不播放。調整音量時可直接試聽。' },
         lset_gate: { title: '每次啟動都播放開場', body: '開場預設只在第一次開啟時播放。開啟此項後，每次啟動都會播放。\n\n在連線入口選擇「連線」，開啟行李箱查看托運單及角色外觀，再選擇「出發」。如需跳過開場，請選擇右上角的「略過」。\n\n未開啟此項時，仍可選擇「播放開場」手動播放。' },
         lset_reveal: { title: '演出動畫', body: '控制新線索揭示、故事日誌翻頁，以及大廳視窗與場景切換的動畫。每條新線索只會播放一次揭示動畫，日誌翻頁動畫僅在電腦版顯示。\n\n關閉後會直接顯示內容。' },
-        lset_look: { title: '大廳樣子', body: '原本：一個地方一張畫面，走門或用手環換地方。\n浮島：大廳、書咖、交易所、花園、工坊、吧檯和 404 都在同一座島上，走過去就到，天色跟著現在的時間變。第一次打開要多下載一些圖。' },
         lset_weather: { title: '城市天氣', body: '設定戶外大地圖的天氣。選擇「自動」後，每次進入城市時，系統會隨機選擇晴天、雨天或雪天。' },
         lset_theater: { title: '小劇場', body: '開啟後，大廳角色會不定期展開對話。點選角色上方的對話泡泡或右上角的「小劇場」即可觀看。' },
         lset_story: { title: '同步其他故事近況', body: '開啟後，大廳角色可在對話中提及其他故事的近期事件。關閉後，各故事的近況會分開處理。' },
@@ -3356,8 +3355,6 @@
         const group = (title, rows, late) => '<section class="asw-group' + (late ? ' asw-late' : '') + '"><h3 class="asw-group-title">' + title + '</h3>' + rows + '</section>';
         box.innerHTML = '<div class="asw-cols">' +
             '<div class="asw-col">' +
-              (window.LobbyIsle ? group('大廳樣子',
-                seg('畫面', 'look', window.LobbyIsle.enabled() ? 'isle' : 'old', [['old', '原本'], ['isle', '浮島']], false, 'lset_look')) : '') +
               group('音效與動畫',
                 chk('uisfx', '按鈕提示音', sfxOn, 'lset_sfx') +
                 seg('提示音音量', 'vol', sfxVol, [['15', '小'], ['35', '中'], ['60', '大']], !sfxOn) +
@@ -3421,7 +3418,6 @@
             AUI.lsSet('lobby_theater_freq', btn.dataset.freq, '小劇場多常出現');
             segPick('freq', btn);
         }));
-        box.querySelectorAll('.asw-seg-btn[data-look]').forEach(btn => btn.addEventListener('click', () => { if (window.LobbyIsle.set(btn.dataset.look === 'isle')) segPick('look', btn); }));
         box.querySelectorAll('.asw-seg-btn[data-wx]').forEach(btn => btn.addEventListener('click', () => {
             AUI.lsSet('lobby_weather_v1', btn.dataset.wx, '城市天氣的設定');
             _wxSetting = btn.dataset.wx;   // 快取同步→下一幀立即生效
@@ -3437,10 +3433,13 @@
         MAP_W = SCENES[S.scene].mapW || MAP_W0;   // 這間的地圖多寬（要在讀擺設、遮罩之前）
         CFG = _loadCfg(); rebuildBlocks(); loadMask();
         const isStatic = !!SCENES[S.scene].staticMap;   // 🗺️ 靜態點擊地圖（大地圖）：不生小人/不走路/不碰撞
+        // 🏝 島上的那幾間由浮島畫（lobby_isle.js）：這邊的底圖、家具圖先不下載，等真的要用到（序章、演出）才叫 _paintArt 補上
+        S.artQ = ISLE_SCENES.includes(S.scene) ? [] : null;
+        left.classList.toggle('lstage-isle-wait', !!S.artQ);
         const root = document.createElement('div');
         root.className = 'lstage-root';
         root.innerHTML = '<div class="lstage-world">' +
-            '<img class="lstage-map" src="' + (SCENES[S.scene].dynamic ? ((S.dyn && S.dyn.base) || '') : SCENES[S.scene].stack ? APT_SKY : (CDN + _sceneBase(SCENES[S.scene]))) + '" width="' + MAP_W + '" height="' + MAP_H + '">' +
+            '<img class="lstage-map"' + (S.artQ ? '' : ' src="' + (SCENES[S.scene].dynamic ? ((S.dyn && S.dyn.base) || '') : SCENES[S.scene].stack ? APT_SKY : (CDN + _sceneBase(SCENES[S.scene]))) + '"') + ' width="' + MAP_W + '" height="' + MAP_H + '">' +
             '<div class="lstage-click"></div></div>' +
             '<button class="lstage-set-btn" title="設置"><i class="fa-solid fa-gear"></i></button>' +
             '<button class="lstage-edit-btn" title="擺設模式"><i class="fa-solid fa-pen-ruler"></i></button>' +
@@ -3466,6 +3465,7 @@
         S.root = root; S.world = root.querySelector('.lstage-world'); S.active = true;
         // 🖱 點地板的那層要有地圖那麼大：世界層裡的東西全是 absolute，世界層本身是 0×0，
         //    .lstage-click 寫 inset:0 就跟著變 0×0、點地板從來沒接到過（11-17 小斐健檢 HC-1117 抓到）。尺寸交給 CSS 變數。
+        _art(() => { const m = root.querySelector('.lstage-map'); if (m && !m.getAttribute('src')) m.src = CDN + _sceneBase(SCENES[S.scene]); });
         root.style.setProperty('--lstage-map-w', MAP_W + 'px');
         root.style.setProperty('--lstage-map-h', MAP_H + 'px');
         S.doorArm = false;   // 剛進場先解除門武裝，走出門區才啟動
@@ -3473,7 +3473,7 @@
         // 底圖：本機/網址覆蓋（建構模式「換底圖」）
         if (CFG.baseOverride) {
             const mapImg = root.querySelector('.lstage-map');
-            resolveRef(CFG.baseOverride).then(src => { if (src && mapImg) mapImg.src = src; });
+            const ov = CFG.baseOverride; _art(() => resolveRef(ov).then(src => { if (src && mapImg) mapImg.src = src; }));
         }
         // 🌳 前景上層：外圈樹/前景素材蓋在角色之上（走到樹後被遮，不會踩在樹上）；z 高於所有小人；編輯模式隱藏
         // 🧱 背景遮擋層 lower：在底圖之上、所有物件/角色之下（被全部物件遮住）；如廣場北牆(後牆)。可單張或陣列。
@@ -3484,7 +3484,7 @@
                 const lo = document.createElement('img');
                 lo.className = 'lstage-lower';
                 lo.width = MAP_W; lo.height = MAP_H;
-                resolveRef({ file: _dayNight(_lf) }).then(src => { if (src) lo.src = src; });
+                _art(() => resolveRef({ file: _dayNight(_lf) }).then(src => { if (src) lo.src = src; }));
                 S.world.appendChild(lo);
             }
         }
@@ -3495,7 +3495,7 @@
                 const up = document.createElement('img');
                 up.className = 'lstage-upper';
                 up.width = MAP_W; up.height = MAP_H;
-                resolveRef({ file: _dayNight(_uf) }).then(src => { if (src) up.src = src; });
+                _art(() => resolveRef({ file: _dayNight(_uf) }).then(src => { if (src) up.src = src; }));
                 S.world.appendChild(up);
             }
         }
@@ -3689,6 +3689,10 @@
         try { window.dispatchEvent(new CustomEvent('lstage-mounted', { detail: { scene: S.scene } })); } catch (e) {}
         console.log('[LobbyStage] mounted');
     }
+    // 舊舞台的圖：島上那幾間先排著不下載（S.artQ 是陣列），要露出舊舞台時一次補上；其他場景照舊馬上拿
+    const ISLE_SCENES = ['hall', 'cafe', 'exchange', 'workshop', 'tarot', 'room404'];
+    function _art(fn) { if (S.artQ) S.artQ.push(fn); else fn(); }
+    function _paintArt() { const q = S.artQ; if (!q) return; S.artQ = null; q.forEach(fn => { try { fn(); } catch (e) {} }); }
     function _spawnObjEl(o) {
         const img = document.createElement('img');
         img.className = 'lstage-actor lstage-obj';
@@ -3697,7 +3701,7 @@
         const _nf = _sceneIsNight(SCENES[S.scene]) ? (o.nightFile || CITY_NIGHT[o.file]) : null;
         const ref = _nf ? Object.assign({}, o, { file: _nf }) : o;
         const wantAlpha = !!SCENES[S.scene].alphaFoot;   // 大地圖建築：抽 alpha 形狀做碰撞
-        resolveRef(ref).then(src => {
+        _art(() => resolveRef(ref).then(src => {
             if (!src) return;
             // 🚨 alphaFoot：顯示圖本身就掛 crossOrigin（避免先無 CORS 載一次污染快取→canvas 讀不到 alpha）；直接從這張抽，不開第二探針
             if (wantAlpha && !String(src).startsWith('data:')) img.crossOrigin = 'anonymous';
@@ -3707,18 +3711,19 @@
                 if (img.complete && img.naturalWidth) grab();
                 else img.addEventListener('load', grab, { once: true });
             }
-        });
+        }));
         placeObj(img, o);
         _applyPlotVis(o, img);   // 🏘 地塊：這件是「沒入住的房」或「已蓋房的空地框」→藏起來(擺設模式半透明可調)
         S.world.appendChild(img);
         if (img._fx) S.world.appendChild(img._fx);
         // 🎩 造物儀會動（11-20，lobby_loom.js）：家具那張換成底座、上面疊會轉的環和繞圈的小卡；排過的存檔照樣是這件（看檔名，不看存檔有沒有欄位）
-        if (/lobby_workshop_obj_loom_svg/.test(o.file || '') && window.LobbyLoom) {
+        if (/lobby_workshop_obj_loom_svg/.test(o.file || '') && window.LobbyLoom) _art(() => {
+            if (!img.isConnected) return;
             try {
                 img._live = window.LobbyLoom.attach(img, o);
                 if (img._live) { const rm = img.remove.bind(img); img.remove = () => { window.LobbyLoom.detach(img._live); rm(); }; }
             } catch (e) { console.warn('[LobbyStage] 造物儀動不起來，照舊靜止那張', e); }
-        }
+        });
         return img;
     }
     // ✨ 家具的動態層（o.fx：404 工作台的螢幕）：同一個位置、大小，疊在家具正上方、不擋點擊；
@@ -3728,7 +3733,7 @@
         if (!img._fx) {
             const fx = document.createElement('img');
             fx.className = 'lstage-actor lstage-obj lstage-obj-fx';
-            resolveRef({ file: o.fx }).then(src => { if (src) fx.src = src; });
+            _art(() => resolveRef({ file: o.fx }).then(src => { if (src) fx.src = src; }));
             img._fx = fx;
             const rm = img.remove.bind(img);
             img.remove = () => { if (img._fx) img._fx.remove(); rm(); };
@@ -3768,6 +3773,8 @@
         _closeWins();
         S.joy = null;   // 清搖桿殘留方向
         endTalk();
+        S.artQ = null;
+        document.querySelector('.lobby-left')?.classList.remove('lstage-isle-wait');
         cancelAnimationFrame(S.raf);
         _asleep(false);
         if (S.sleepT) { clearTimeout(S.sleepT); S.sleepT = null; }
@@ -4001,7 +4008,7 @@
             get MAP_W() { return MAP_W; }, get MAP_H() { return MAP_H; }, SCENES, SCENE_HEADER,   // getter：現在這間的地圖大小
             goScene, cityLocked: _cityLocked,   // 給 lobby_places.js（地點清單）
             placeActor, setCutscene,
-            swapScene: _swapScene, openPanel: (k) => S.openPanel?.(k),   // 給 lobby_isle.js（浮島：走進哪一間就換到那個場景、書咖菜單）
+            swapScene: _swapScene, paintArt: _paintArt, openPanel: (k) => S.openPanel?.(k),   // 給 lobby_isle.js（浮島：走進哪一間就換到那個場景、書咖菜單）
             leadPlayer: _leadPlayer,   // 主角由別的模組帶著走（os_landlord_room.js 的積木房）
             regWin: _regWin, closeWins: _closeWins,
             // 給 lobby_dress.js（裝扮室/歷史窗）：皮膚存取/換裝/圖片工具/NPC歷史資料

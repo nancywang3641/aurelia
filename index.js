@@ -130,7 +130,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_canvas', path: _AURELIA_EXT_BASE + '/core/void/canvas.js', key: 'voidCanvas' },
     { name: 'void_lobby_stage', path: _AURELIA_EXT_BASE + '/core/void/lobby_stage.js', key: 'voidLobbyStage' },
     { name: 'void_lobby_cube', path: _AURELIA_EXT_BASE + '/core/void/lobby_cube.js', key: 'voidLobbyCube' },
-    { name: 'void_lobby_isle', path: _AURELIA_EXT_BASE + '/core/void/lobby_isle.js', key: 'voidLobbyIsle' },   // 🏝 大廳另一種樣子「浮島」（設置→大廳切換；lobby_stage 掛好場景時叫 sync）
+    { name: 'void_lobby_isle', path: _AURELIA_EXT_BASE + '/core/void/lobby_isle.js', key: 'voidLobbyIsle' },   // 🏝 大廳「浮島」（lobby_stage 掛好場景時叫 sync）
     { name: 'void_lobby_wrist', path: _AURELIA_EXT_BASE + '/core/void/lobby_wrist.js', key: 'voidLobbyWrist' },   // ⌚ 城市 ID 手環（舞台建好時由 lobby_stage 叫 mount；比舞台晚載就自己補掛）
     { name: 'void_lobby_cheshire_cat', path: _AURELIA_EXT_BASE + '/core/void/lobby_cheshire_cat.js', key: 'voidLobbyCheshireCat' },   // 🐈‍⬛ 柴郡在 404 外面的樣子：地上撕開裂縫冒出的大肥貓（一張 canvas，叫了才畫；lobby_intro 的 S3 用）
     { name: 'void_lobby_intro', path: _AURELIA_EXT_BASE + '/core/void/lobby_intro.js', key: 'voidLobbyIntro' },   // 🎬 新玩家第一次進場的橋接劇本（開場落進 404 後由 aurelia_gate 叫；要在 lobby_stage、lobby_wrist 後面）
@@ -144,7 +144,6 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_lobby_look_data', path: _AURELIA_EXT_BASE + '/core/void/lobby_look_data.js', key: 'voidLobbyLookData' },   // 🔍 大廳家具「查看」的字（產生的）
     { name: 'void_lobby_look', path: _AURELIA_EXT_BASE + '/core/void/lobby_look.js', key: 'voidLobbyLook' },   // 🔍 走近家具浮出查看小鈕、點了出一兩句
     { name: 'void_lobby_cafe_regulars', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_regulars.js', key: 'voidLobbyCafeRegulars' },   // ☕ 書咖常客在書咖場景進出（三視圖拼走路圖、跳著走）；靠 lobby_stage 的 _b 橋，必須排它後面
-    { name: 'void_lobby_cafe_prep', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_prep.js', key: 'voidLobbyCafePrep' },   // 🫧 書咖店員備餐：櫃檯上泡泡手、頭上播做菜縮時（常客那支送餐流程叫它）
     { name: 'void_lobby_ember', path: _AURELIA_EXT_BASE + '/core/void/lobby_ember.js', key: 'voidLobbyEmber' },   // 🫧 大廳小人接衣櫥活的那套（會呼吸、眨眼、吃東西）；拿不到衣櫥資料夾就不做事
     { name: 'void_lobby_hair_sheet', path: _AURELIA_EXT_BASE + '/core/void/lobby_hair_sheet.js', key: 'voidLobbyHairSheet' },   // 💇 照頭髮四面圖給小人做一頂自己的頭髮（素顏企劃簽人用；要排在 lobby_ember 後面）
     { name: 'void_lobby_styleshop', path: _AURELIA_EXT_BASE + '/core/void/lobby_styleshop.js', key: 'voidLobbyStyleShop' },   // 👗 造型店：主角自己配樣子（衣櫥的衣服、髮型、顏色），拍成走路圖當主角造型
