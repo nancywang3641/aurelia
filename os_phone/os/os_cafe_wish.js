@@ -285,7 +285,7 @@
         }));
     }
 
-    const OS_CAFE_WISH = { get, generate, fulfill, check, renderInto, barHtml, resultInto, REWARD, WEEK_BONUS, TIER_NAME,
+    const OS_CAFE_WISH = { get, generate, fulfill, check, renderInto, barHtml, resultInto, sketch: dishSketch, REWARD, WEEK_BONUS, TIER_NAME,
         _pure: { weekOf, sanitize, check, _prompt, PER_WEEK } };
     win.OS_CAFE_WISH = OS_CAFE_WISH;
     if (win !== window) { try { window.OS_CAFE_WISH = OS_CAFE_WISH; } catch (e) {} }

@@ -4511,7 +4511,7 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
             // 結果卡「再做一個」＝從空盤重新記；其他上面那排、結果卡不算做菜。
             //   照事件走過的路判斷：結果卡的鈕按下去那一下卡片就被清掉了，事件傳到這裡時那顆鈕已經不在卡片裡
             const path = e && e.composedPath ? e.composedPath() : [];
-            if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ocw-bar')))) {
+            if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ock-pick') || x.classList.contains('ocw-bar')))) {
                 if (e.type === 'click' && t && t.closest('[data-r="again"]')) { fresh = true; clearTimeout(timer); timer = setTimeout(() => take(), RP.WAIT); }
                 return;
             }
@@ -4525,7 +4525,7 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
         root.addEventListener('pointerdown', (e) => {
             const path = e.composedPath ? e.composedPath() : [];
             letGo();
-            if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ocw-bar'))) || path.some(x => x && x.matches && x.matches('button'))) return;
+            if (path.some(x => x && x.classList && (x.classList.contains('ock-res') || x.classList.contains('ock-top') || x.classList.contains('ock-pick') || x.classList.contains('ocw-bar'))) || path.some(x => x && x.matches && x.matches('button'))) return;
             hold = setInterval(() => { if (!root.isConnected || fresh || undo) return letGo(); take(true); }, RP.EVERY);
         });
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => root.addEventListener(ev, letGo));
@@ -4567,6 +4567,12 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
     // 🚪 後廚窗口
     // ================================================================
     let _win = null, _lastSt = 'burger';
+    // 進門先挑要做什麼：三排十種，點了才到那一檯（漢堡、鐵板餐到了會先開熱食備料檯，那一層蓋住整窗，不先挑的話做飲料蛋糕的人找不到路）
+    const DOORS = [
+        ['熱食', [['burger', '煎好再疊'], ['iron', '煎好再擺盤'], ['bento', '飯和菜裝格子'], ['ramen', '煮麵、舀湯、擺料']]],
+        ['飲料', [['coffee', '萃取、拉花'], ['cup', '茶、奶、配料']]],
+        ['烘焙', [['cake', '抹面、擠花'], ['bread', '揉麵、整形、烤'], ['cookie', '壓模、烤、糖霜'], ['pizza', '鋪料、烤']]],
+    ];
     const _guide = () => win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE;
     function close(o) {   // o.again＝馬上要再開一扇（open 自己叫的）
         if (!_win) return;
@@ -4608,7 +4614,8 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
               '<div class="ock-top">' +
                 '<button class="ock-back"><i class="fa-solid fa-chevron-left"></i> 書咖</button>' +
                 '<span class="ock-title">後廚' + (A && A.helpBtn ? A.helpBtn('cafe_kitchen') : '') + '</span>' +
-                '<span class="ock-st">' + STATIONS.map(tabHtml).join('') + '</span>' +
+                '<button class="ock-swap" hidden><i class="fa-solid fa-arrow-right-arrow-left"></i><b></b><span>換一種</span></button>' +
+                '<span class="ock-st" hidden>' + STATIONS.map(tabHtml).join('') + '</span>' +   // 換檯子的開關：畫面上看不到，入口頁和點單條按它
               '</div>' +
               '<div class="ocw-bar" data-ok="wish" hidden></div>' +
               '<div class="ock-main">' +
@@ -4629,6 +4636,7 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
                   '<div class="ock-act" data-ok="act"></div>' +
                 '</div>' +
               '</div>' +
+              '<div class="ock-pick" hidden></div>' +
               '<div class="ock-res" data-ok="res"></div>' +
             '</div>';
         // 跟 SN 白板一樣掛在大廳畫面（.lobby-left）上、蓋住整個場景，右邊讓出大廳那排鈕；沒有大廳才蓋整個視窗
@@ -4639,10 +4647,36 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
         const W0 = { root, eng: null, timer: null };
         _win = W0;
         root.querySelector('.ock-back').addEventListener('click', () => close());
+        // ── 入口頁 ── 還沒挑過就還沒有引擎；挑好才開那一檯。做到一半按「換一種」只是把這頁蓋上來，盤子還在
+        const pickEl = root.querySelector('.ock-pick'), swapBtn = root.querySelector('.ock-swap');
+        const nowSt = () => W0.eng ? W0.eng.st : '';
+        const paintNow = () => { const k = nowSt(); swapBtn.querySelector('b').textContent = k ? ST_BY[k].name : ''; swapBtn.hidden = !k || !pickEl.hidden; };
+        const showPick = () => {
+            root.querySelectorAll('.ock-over > *').forEach(el => { if (el.open) (el.oncancel ? el.oncancel() : el.close()); });   // 漢堡檯清空時會自己叫出備料檯：那一層比入口頁高，先收掉
+            const WI = win.OS_CAFE_WISH || window.OS_CAFE_WISH, k0 = nowSt();
+            pickEl.innerHTML = '<div class="ock-pick-in"><h3>今天做什麼？</h3>' + DOORS.map(([t, l]) => '<h4>' + t + '</h4><div class="ock-pick-row">' + l.map(([k, s]) =>
+                '<button data-go="' + k + '"' + (k === k0 ? ' class="on"' : '') + '>' + (WI && WI.sketch ? WI.sketch(k) : '<i class="fa-solid ' + ST_BY[k].icon + '"></i>') + '<span><b>' + ST_BY[k].name + '</b><small>' +
+                (locked(k) ? '<i class="fa-solid fa-lock"></i> 要先買' + EQUIP[ST_BY[k].equip].name : k === k0 ? '做到一半' : s) + '</small></span></button>').join('') + '</div>').join('') + '</div>';
+            pickEl.hidden = false; pickEl.scrollTop = 0; paintNow();
+            const sh = root.querySelector('.ock-shell'); sh.scrollTop = 0; root.style.setProperty('--ock-top', root.querySelector('.ock-top').offsetHeight + 'px');   // 頂列高度會跟著瀏海變
+        };
+        const goSt = async (k) => {
+            if (locked(k)) { await api.unlock(k); if (!root.isConnected || locked(k)) return; showPick(); }
+            const tab = root.querySelector('.ock-st [data-st="' + k + '"]');
+            if (!W0.eng) { root.querySelectorAll('.ock-st [data-st]').forEach(x => x.classList.toggle('on', x === tab)); pickEl.hidden = true; startAt(k); }
+            else {
+                pickEl.hidden = true;
+                if (nowSt() !== k) tab.click();
+                if (nowSt() !== k) W0.eng.hint('烤箱還在忙，等它好了再換。');   // 正在烤：引擎不給換檯
+            }
+            paintNow();
+        };
+        swapBtn.addEventListener('click', showPick);
+        pickEl.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) goSt(b.dataset.go); });
         let lastKey = '', lastCost = -1, pinned = opts.wish || null;
         const unpin = () => { pinned = null; $('wish').hidden = true; $('wish').innerHTML = ''; };
         $('wish').addEventListener('click', (e) => {
-            if (pinned && e.target.closest('[data-ocw="go"]')) return void root.querySelector('.ock-st [data-st="' + pinned.st + '"]')?.click();   // 換去別的檯子了：回這張點單的檯子
+            if (pinned && e.target.closest('[data-ocw="go"]')) return void goSt(pinned.st);   // 換去別的檯子了：回這張點單的檯子
             if (!e.target.closest('[data-ocw="unpin"]')) return;
             unpin();
         });
@@ -4684,7 +4718,7 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
                 return true;
             },
             pantry: () => { const o = {}; for (const g in pan.items) o[g] = pan.items[g].n || 0; return o; },
-            built: () => { lastKey = ''; _lastSt = W0.eng ? W0.eng.st : _lastSt; },
+            built: () => { lastKey = ''; _lastSt = W0.eng ? W0.eng.st : _lastSt; paintNow(); },
             done: () => { if (root.isConnected) onDone(); },
         };
         const onDone = async () => {
@@ -4723,6 +4757,7 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
                           : '<div class="ock-note">「' + _esc(tt.label) + '」上不了菜單，要「優良」以上才能上架。' + (r.again ? '' : '這一盤當員工餐了。') + (baked ? '再做一個試試。' : '看上面試吃員說哪裡不好，按「繼續改」改一層再試。') + '</div>') +   // 小斐 CAFE-A-001 Q1：只寫當員工餐、沒說為什麼不能上架
                   '<button class="ock-askai"><i class="fa-solid fa-comment-dots"></i> 請熟客試吃</button>' +
                   '<div class="ock-card-act">' + (baked ? '' : '<button class="ock-ghost" data-r="keep">繼續改</button>') + '<button data-r="again">再做一個</button></div>' +
+                  '<div class="ock-card-act ock-card-out"><button class="ock-ghost" data-r="swap">換一種來做</button><button class="ock-ghost" data-r="home">回書咖</button></div>' +
                 '</div>';
             res.classList.add('on');
             res.scrollTop = 0;
@@ -4755,22 +4790,33 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
                 if (!sr.ok) { btn.disabled = false; box.insertAdjacentHTML('afterend', '<div class="ock-why">' + _esc(sr.why) + '</div>'); return; }
                 const B = _B(); B && B.refresh && B.refresh();   // 存照片和縮時要一下子：還沒存完就先翻回菜單的，存好補畫一次
                 if (free) { free = false; lastKey = ''; kit = await _kit(); }   // 第一道上架了：之後試做照價
-                box.outerHTML = '<div class="ock-note"><i class="fa-solid fa-utensils"></i>「' + _esc(name || _autoName(sum)) + '」上架了！回書咖「菜單」頁備料。</div>';
+                box.outerHTML = '<div class="ock-note"><i class="fa-solid fa-utensils"></i>「' + _esc(name || _autoName(sum)) + '」上架了！備了料就能開賣。</div>';
+                const act = res.querySelector('.ock-card-act');   // 上架了：下一步是備料，「繼續改」換掉
+                if (act) act.innerHTML = '<button class="ock-ghost" data-r="again">再做一個</button><button data-r="menu">去菜單備料</button>';
             });
-            res.querySelector('.ock-card-act').addEventListener('click', (e) => {
+            const outBtn = (e) => {
                 const b = e.target.closest('[data-r]');
                 if (!b) return;
+                if (b.dataset.r === 'home') return void close();
+                if (b.dataset.r === 'menu') { close(); try { doc.querySelector('.oc-tab[data-tab="menu"]')?.click(); } catch (er) {} return; }
                 res.classList.remove('on');
                 res.querySelectorAll('img').forEach(im => { im.src = BLANK; });
                 res.innerHTML = '';
-                if (b.dataset.r === 'again') W0.eng.reset();
-            });
+                if (b.dataset.r !== 'keep') W0.eng.reset();   // 換一種：這一盤已經做完了，從空盤開始
+                if (b.dataset.r === 'swap') showPick();
+            };
+            res.querySelectorAll('.ock-card-act').forEach(el => el.addEventListener('click', outBtn));
         };
-        W0.eng = _engine(root, { st: st0, bg: ART.bg, oven: ART }, api);
-        const rec = _recorder(root, () => W0.eng);
-        rec.start();
-        W0.rec = rec;
-        _lastSt = st0;
+        let rec = null;
+        const startAt = (k) => {
+            W0.eng = _engine(root, { st: k, bg: ART.bg, oven: ART }, api);
+            rec = _recorder(root, () => W0.eng);
+            rec.start();
+            W0.rec = rec;
+            _lastSt = k;
+            paintNow();
+        };
+        if (stKey && ST_BY[stKey]) startAt(st0); else showPick();
         W0.timer = win.setInterval(() => { if (!root.isConnected) { win.clearInterval(W0.timer); return; } paintCost(); }, 450);
         paintCost();
     }
@@ -4784,7 +4830,7 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
         _registerHelp.done = true;
         A.registerHelp({ cafe_kitchen: { title: '後廚', body:
             '研發頁的「願望」：故事裡來書咖的客人每週一各留一張點單（每週用一次額度，對應設置裡「書咖」那一列）。按「做這份」直接到那一檯，上面會釘著他要什麼，放對的會打勾；試吃結果符合時按「端給他」，換他一句話和 PT，整週都送達再多給一些。\n' +
-            '先在上面選一個檯子：漢堡、鐵板餐、拉麵、咖啡、手搖杯、便當、披薩、蛋糕、麵包、餅乾。再從下面點一樣材料，到盤子上點、拖或按住來擺放。\n' +
+            '進來先挑今天做什麼：熱食、飲料、烘焙，共十種；做到一半想換，按上面的「換一種」。再從下面點一樣材料，到盤子上點、拖或按住來擺放。\n' +
             '「備料檯」有烤架、炸鍋、炒鍋。點一樣料就下鍋：指針走到綠色那段再翻面、起鍋；炒的要在鍋裡來回拖。做好的收進「已備好」，漢堡、鐵板餐、便當、拉麵都拿得到，去別檯再回來也還在。白飯下鍋後可以加培根、蛋和後院的菜一起炒。\n' +
             '拉麵：選湯底、選麵條、下鍋煮，喜歡哪種口感就在那時候往上拖麵籃；瀝乾後舀湯，再擺料、撒蔥花。\n' +
             '料盤最上面那排可以切換到別的檯的材料。什麼材料都能拿到任何一個檯子上，儘管試試。\n' +
@@ -4911,6 +4957,14 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
             '.ock-fixed .ock-top{padding-top:max(10px,env(safe-area-inset-top));}' +   // 只有沒大廳、蓋整個視窗時才會碰到 iPhone 的瀏海
             '.ock-back{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;color:var(--ink);font-size:13px;flex:none;}' +
             '.ock-title{display:flex;align-items:center;gap:4px;font-weight:800;font-size:15px;flex:none;}' +
+            '.ock-st[hidden]{display:none;}.ock-swap{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font-size:13px;color:var(--ink);flex:none;}.ock-swap[hidden]{display:none;}.ock-swap b{font-weight:800;}.ock-swap span{color:#8a6a4f;}.ock-swap i{color:#b77b42;font-size:11px;}' +
+            /* 入口頁：蓋住檯子那一整塊，頂列留著 */
+            '.ock-main{position:relative;}.ock-pick{position:absolute;left:0;right:0;bottom:0;top:var(--ock-top,54px);z-index:4;background:#fffaf2;overflow-y:auto;scrollbar-width:none;color:var(--ink);}.ock-pick[hidden]{display:none;}.ock-pick::-webkit-scrollbar{display:none;}' +
+            '.ock-pick-in{max-width:1080px;margin:0 auto;padding:22px 26px;}.ock-pick h3{margin:0 0 14px;font:700 24px/1.3 "Noto Serif TC",serif;}.ock-pick h4{margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);font:700 15px/1.3 "Noto Serif TC",serif;color:#8a5a30;}' +
+            '.ock-pick-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;}.ock-pick button{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s;}.ock-pick button:hover,.ock-pick button.on{border-color:#b77b42;background:#fff4e2;}.ock-pick button:active{scale:.98;}' +
+            '.ock-pick svg{width:76px;height:64px;flex:none;}.ock-pick span{min-width:0;}.ock-pick b{display:block;font-size:16px;font-weight:800;}.ock-pick small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:#8a6a4f;}' +
+            '@container ock (max-width:719.9px){.ock-pick-in{padding:14px;}.ock-pick h3{font-size:19px;margin-bottom:4px;}.ock-pick h4{margin:10px 0 8px;font-size:14px;}.ock-pick-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;}.ock-pick button{padding:7px 9px;gap:8px;min-height:60px;}.ock-pick svg{width:52px;height:44px;}.ock-pick b{font-size:14.5px;}.ock-pick small{font-size:11px;}}' +
+            '.ock-card-out{margin-top:8px!important;}' +
             '.ock-st{display:flex;gap:6px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;}.ock-st::-webkit-scrollbar{display:none;}' +
             '.ock-st button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-size:12px;color:var(--ink);}' +
             '.ock-st button.on{background:#f2dfc6;border-color:#b77b42;font-weight:700;}.ock-st button.ock-locked{color:#a99278;}' +
