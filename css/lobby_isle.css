@@ -28,3 +28,5 @@
 @keyframes lisle-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lstage-isle > .lisle-frame { animation: none; } }
 .lstage-isle-wait .lstage-joy { display: none !important; }
+/* 坐著的時候：旁邊家具的名牌、查看先收起來，不蓋在人身上 */
+.lisle-sat .lstage-hotspot-chip, .lisle-sat .lstage-look-chip { display: none !important; }

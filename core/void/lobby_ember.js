@@ -475,13 +475,13 @@
             const sr = sv.getBoundingClientRect(), b = sv.querySelector('[data-mochi="body"]');
             const br = b ? b.getBoundingClientRect() : null;
             const body = br ? { cx: br.left - sr.left - 400 + br.width / 2, y1: br.bottom - sr.top - 400 } : { cx: all.x + all.width / 2, y1: all.y + all.height };
-            return { bottom: all.y + all.height, body };
+            return { bottom: all.y + all.height, high: all.height, body };
         };
         try {
             const f = one({ motion: 'idle', view: 'front' }), s = one({ motion: 'idle', view: 'side' }), k = one({ motion: 'idle', view: 'back' });
             const seat = one({ motion: 'sitTable', view: 'side' });
             return {
-                ground: Math.max(f.bottom, s.bottom, k.bottom) + 2,   // 拍走路圖時格底＝腳底再多 2 單位
+                tall: f.high, ground: Math.max(f.bottom, s.bottom, k.bottom) + 2,   // 拍走路圖時格底＝腳底再多 2 單位
                 cx: { front: f.body.cx, side: s.body.cx, back: k.body.cx },
                 seat: { cx: seat.body.cx, hip: seat.body.y1 },
             };
@@ -615,9 +615,17 @@
         if (b.drawn) _show(b, true);
     }
 
+    // 坐在椅子上的那一格（側面、臉朝左；浮島畫）：回 { img, hip 屁股在圖上多高, body 站著的人佔圖多高 }；還在背景畫就回上一張
+    const SIT_W = 444 / PX, SIT_HIP = 0.9665 * 448 / PX;   // 坐姿圖（sit 444×448、屁股在這條線）
+    function sitFrame(b) {
+        const c = b.ready.c, G = b.ready.geo; if (typeof c.bitmap !== 'function') return null;
+        const vh = SIT_W * 1.05, bm = c.bitmap({ motion: 'sitTable', view: 'side', t: performance.now() / 1000 - b.t0, react: null, clock: performance.now() / 1000 + b.clock, vb: [G.seat.cx - SIT_W / 2, G.seat.hip - SIT_HIP, SIT_W, vh], mirror: false, h: 180, strip: STRIP, items: null });
+        if (bm && bm.img) b.sitBm = { img: bm.img, hip: SIT_HIP / vh, body: G.tall / vh };
+        return b.sitBm || null;
+    }
     window.LobbyEmber = {
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
-        bind, unbind,
+        bind, unbind, sitFrame,
         eyeSeg, EYE_SETS,           // 👀 大家共用的眼睛：eyeSeg(固定這人的字, 女生?, 眼色hex) → 長相 id 第六格「款式~hex」（素顏企劃照試鏡照挑色也叫這個）
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
         look: charOf, wakeForDraw,
