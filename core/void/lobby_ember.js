@@ -1,6 +1,6 @@
 // ----------------------------------------------------------------
 // [檔案] core/void/lobby_ember.js
-// 職責：🫧 大廳小人接上隔壁衣櫥（小火苗衣櫥）「活的」那套：站著呼吸、眨眼，坐在書咖的椅子上呼吸，點了東西的會喝一口／吃一口，吃完有反應。
+// 職責：🫧 大廳小人接上隔壁衣櫥（小火苗衣櫥）「活的」那套：主角站著時呼吸、眨眼（浮島直接拿這層的畫布去畫）。書咖的客人和店員 12-31 起由浮島自己畫，不走這裡。
 //   11-19：隔壁小人專案（衣櫥）做好的動作和表情要接上 → 衣櫥那邊寫了入口 ember-runtime.js，
 //   直接載入衣櫥的檔（不拍照、不複製），衣櫥之後補的衣服、動作、表情這邊自動跟著有。接法說明在衣櫥資料夾的「給奧瑞亞-衣櫥搬家清單-1119.md」。
 //   🚨 衣櫥資料夾要跟奧瑞亞同一個網域：本機酒館是 public 底下的 ember-wardrobe（junction 指到衣櫥資料夾）→ /ember-wardrobe/。
@@ -11,9 +11,7 @@
 //     這裡照同一套量衣櫥畫出來的身體，算出 viewBox，疊上去跟原本那張同一個位置、同一個大小。
 //   衣櫥畫的格子裡有自己的桌子、椅子、地上的影子：大廳有自己的桌椅，這幾樣拿掉（同 tmp/doll_bake/bake.cjs 的做法）。
 //   一個角色一個藏起來的 iframe（衣櫥的限制）；第一次做角色包約 20 秒，之後存在 IndexedDB（ember-runtime）0.2 秒。
-//   11-19 點餐送餐整套接：送餐的店員（n._emberWalk）走路也畫衣櫥的（walk、端盤走 trayWalk／tray），停下來照 n._emberPose（記點餐 writing、端盤 tray）；
-//     常客 opts.served() 送到了才吃，杯盤在吃的空檔留在桌上（從吃那一口的頭尾那格拿下來），吃 BITES 口就吃完。流程在 lobby_cafe_regulars.js。
-// 依賴：window.LobbyStage（_b、_S）；呼叫端：lobby_cafe_regulars.js（常客）、lobby_npcs.js（雇來的員工）。
+// 依賴：window.LobbyStage（_b、_S）；呼叫端：lobby_stage.js 的 _applySkin（主角）。拿長相畫小人的（素顏企劃、造型店、開場）走 look／quickPack。
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -24,7 +22,6 @@
     const FPS = 10;
     const PX = 1.2;                     // 拍走路圖時衣櫥一單位畫成幾 px（tmp/doll_bake/bake.cjs 的 PX）
     const CELL_W = 423 / PX;            // 走路圖一格（cafe_dolls_v1 的 pack.json：cell 423×487）換回衣櫥單位
-    const SIT_W = 444 / PX, SIT_HIP = 0.9665 * 448 / PX;   // 坐姿圖（sit 444×448、屁股在 hipAt 那條線）
     const STRIP = '[data-mochi="shadow"],[data-mochi="chair"],[data-mochi="table"],[data-mochi="table-near"],[data-mochi="table-shadow"]';
     const KEEP_CHARS = 10;              // 最多留幾個角色（一個一個 iframe）；多了把最久沒用的收掉
 
@@ -196,7 +193,6 @@
         f: ['LoRA 鮑伯頭', 'LoRA 包包頭', 'LoRA 縱捲雙馬尾', 'LoRA 側編辮', 'LoRA 編髮冠', 'LoRA 單眼遮髮'],
     };
     const EYE_TONES = ['4a2e1f', '8a6a3a', '6f7a86', 'c07a1e', '2f6b4a', '9a6a44', '3b2a24', '5c4033'];
-    function _hash(s) { let h = 0; for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
     // 某人的眼睛那格「款式~hex」：seed＝固定這人的字（id），female 決定挑哪一組款式；hex 給了就用給的顏色
     function eyeSeg(seed, female, hex) {
         const h = _hash(seed), list = EYE_SETS[female ? 'f' : 'm'];
@@ -492,36 +488,15 @@
         } finally { sv.remove(); }
     }
 
-    // ---------- 吃什麼、吃完什麼反應（照書咖紀錄那一句；不叫模型） ----------
-    function _eatOf(item) {
-        const s = String(item || '');
-        if (!s) return null;
-        if (/咖啡|拿鐵|卡布|摩卡|美式|濃縮|茶|飲|奶昔|可可|果汁|汽水|蘇打|檸檬|牛奶|豆漿|酒|水$|冰沙|氣泡/.test(s)) return 'sip';
-        if (/可頌|麵包|吐司|三明治|貝果|司康|甜甜圈|餅乾|瑪芬|鬆餅|捲|派皮|馬卡龍|熱狗|漢堡|酥/.test(s)) return 'snackBite';
-        if (/布丁|聖代|湯|粥|優格|奶酪|慕斯杯|冰淇淋|芭菲/.test(s)) return 'biteSpoon';
-        return 'biteFork';
-    }
-    function _reactOf(line, seed) {
-        const s = String(line || '');
-        if (/太甜|好甜|甜過頭|甜膩/.test(s)) return '太甜';
-        if (/太酸|好酸/.test(s)) return '太酸';
-        if (/太燙|好燙|燙/.test(s)) return '太燙';
-        if (/太濃|好濃/.test(s)) return '太濃';
-        if (/難吃|難喝|噁|受不了/.test(s)) return '受不了';
-        if (/普通|還行|一般|還可以|馬馬虎虎/.test(s)) return '普通';
-        if (/奇怪|怪怪|微妙/.test(s)) return '怪但喜歡';
-        return (seed % 5 === 0) ? '普通' : '好吃';
-    }
     function _hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h; }
 
     // ---------- 疊在舞台上的人 ----------
     //   n＝舞台上的他（lobby_stage 的 addNpc 回來那個）；id＝衣櫥長相（常客 look、店員 staff-female／staff-male）
-    //   opts.entry()＝他現在點了什麼（{ item, line }），有就會吃；opts.box＝'cell'（走路圖那格，常客）或 'img'（單張圖的人，員工）
     const _binds = new Set();
     let _timer = null;
-    function bind(n, id, opts) {
+    function bind(n, id) {
         if (!n || !id) return null;
-        const b = { n, id, opts: opts || {}, ready: null, el: null, on: false, mode: '', t0: 0, act: null, nextEat: 0, clock: Math.random() * 7 };
+        const b = { n, id, ready: null, el: null, on: false, mode: '', t0: 0, clock: Math.random() * 7 };
         n._ember = b;
         _binds.add(b);
         clearTimeout(_sleepT); _sleepT = 0;
@@ -592,27 +567,9 @@
             // 主角（開場挑了常客那批的樣子，lobby_stage.js 的 _applySkin 綁的）不在 S.npcs 裡，另外認
             if (!S || !S.active || (n !== S.player && S.npcs.indexOf(n) < 0) || !n.el || !n.el.isConnected) { unbind(b); continue; }
             if (!b.ready) continue;
-            // _route：送餐的店員還有下一段路（轉角那一下別變回站著）；被小劇場凍住的不算在走（不然原地踏步）
-            const walking = !n._theaterFrozen && !!(n.walking || n.dest || (n._route && n._route.length));
-            const moving = !!(walking || n._sitting || n._leaving);
-            const seat = n._seat || null;
-            // 送餐的店員（n._emberWalk，lobby_cafe_regulars.js 的送餐那段開）走路也用衣櫥畫；其他人走路照舊用拍好的走路圖
-            // 路人（opts.walker）：坐下、離開時也照衣櫥畫（底下那張是借來的圖，頭髮不對，不能露出來）
-            if (moving && !(n._emberWalk && (b.opts.walker || (!n._sitting && !n._leaving)))) { _show(b, false); b.mode = ''; continue; }
-            try { _draw(b, S, seat, now, walking); } catch (e) { console.warn('[LobbyEmber] 畫不出來，這位改回拍好的圖', b.id, e); unbind(b); }
+            if (n.walking || n.dest) { _show(b, false); b.mode = ''; continue; }   // 走起來＝收掉，露出走路圖
+            try { _draw(b, S, now); } catch (e) { console.warn('[LobbyEmber] 畫不出來，這位改回拍好的圖', b.id, e); unbind(b); }
         }
-    }
-    // 走路的人每一幀跟著挪（衣櫥那層一秒只重畫 10 次，位置不跟會一頓一頓的）
-    let _rafOn = false;
-    function _follow() {
-        _rafOn = false;
-        let any = false;
-        for (const b of _binds) {
-            if (window.LobbyStage?._S?.cutscene || !b.walkOn || !b.el || !b.on) continue;
-            any = true;
-            _place(b);
-        }
-        if (any) { _rafOn = true; requestAnimationFrame(_follow); }
     }
     function _place(b) {
         const n = b.n, w = b.w, h = b.h;
@@ -622,105 +579,19 @@
         if (b.el.style.zIndex !== z) b.el.style.zIndex = z;
     }
 
-    // ---------- 桌上的餐點：吃的空檔也留在桌上（衣櫥只在吃那一口的動作裡畫杯盤，這裡從那個動作的頭／尾那格拿下來放進坐著那格） ----------
-    const _itemBox = new WeakMap();     // 杯盤那組 → 給 c.bitmap 的 items 物件（同一組重用同一個）
-    const ITEM_SEL = '[data-mochi="saucer"],[data-mochi="cup-down"],[data-mochi="plate"],[data-mochi="snack-plate"],[data-mochi="snack-down"]';
-    const BITES = 6;                    // 吃幾口就吃完（之後只剩空盤子／杯子、不再吃）
-    function _itemsOf(ready, motion, state) {
-        const k = motion + '|' + state;
-        ready.items = ready.items || {};
-        if (ready.items[k] != null) return ready.items[k];
-        // 蛋糕、布丁吃完：衣櫥沒有空的蛋糕盤，用可頌那個空盤子（同一個位置、同一把尺）；不然吃完還剩一大塊，看起來像卡住（11-19）
-        if (state === 'done' && (motion === 'biteFork' || motion === 'biteSpoon')) return (ready.items[k] = _itemsOf(ready, 'snackBite', 'done'));
-        const c = ready.c, len = c.length({ motion, view: 'side' });
-        const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        sv.innerHTML = c.inner({ motion, view: 'side', t: state === 'whole' ? 0 : len - 0.01, blink: 0 });
-        const out = {};
-        sv.querySelectorAll(ITEM_SEL).forEach(e => {
-            if (e.parentElement && e.parentElement.closest && e.parentElement.closest(ITEM_SEL)) return;
-            const tag = e.getAttribute('data-mochi');
-            if (state === 'done' && tag === 'snack-down') return;   // 可頌吃完：只剩空盤子
-            out[tag] = (out[tag] || '') + e.outerHTML;
-        });
-        return (ready.items[k] = out);
-    }
-
-    function _draw(b, S, seat, now, walking) {
+    // 站著的那一格：跟走路圖同一個位置、同一個大小（對位見檔頭）
+    function _draw(b, S, now) {
         const n = b.n, c = b.ready.c, G = b.ready.geo;
-        // 他在舞台上那一格的位置大小（同 lobby_stage 的 placeSheetActor／placeActor）
-        let w, h = n.h;
-        if (b.opts.box === 'img') w = h * 423 / 487;   // 單張圖的人：當成走路圖那一格的比例
-        else if (n.frameW && n.frameH) w = h * n.frameW / n.frameH;
-        else return;
-        const left = n.x - w / 2, top = n.y - h;
-        const el = _layer(b, S.world);
-        // 現在演什麼
-        let view = 'front', mirror = false, motion = seat ? 'sitTable' : 'idle', react = null;
-        let items = null, eatKind = null;
-        if (!seat && n._emberWalk) {
-            // 送餐的店員：走路照這一格往哪挪換面；端著盤子走＝側面「送餐走路」、上下走＝端盤（衣櫥的送餐走路只有側面）；停下來照送餐那段給的姿勢
-            const dx = n.x - (b.px == null ? n.x : b.px), dy = n.y - (b.py == null ? n.y : b.py);
-            b.px = n.x; b.py = n.y;
-            if (walking && Math.abs(dx) + Math.abs(dy) > 0.01) b.dir = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
-            const P = !walking && n._emberPose;
-            if (P) { motion = P.motion; view = P.view || 'front'; mirror = !!P.mirror; }
-            else {
-                const d = walking ? (b.dir || 0) : 0;
-                view = d === 3 ? 'back' : (d === 1 || d === 2) ? 'side' : 'front';
-                mirror = d === 2;
-                const RF = window.ROOM_FURNITURE;   // 上下走端盤：衣櫥只有站著端盤，踏步借房間那支 stepMotion（沒載到就照舊）
-                motion = walking ? (n._tray ? (view === 'side' ? 'trayWalk' : RF && RF.stepMotion ? RF.stepMotion(c, 'trayStep') : 'tray') : 'walk') : (n._tray ? 'tray' : 'idle');
-            }
-        }
-        const mode = seat ? 'seat' : (walking ? 'walk:' : 'stand:') + motion + view;
-        if (b.mode !== mode) { b.mode = mode; b.t0 = now; b.act = null; b.nextEat = now + 4 + Math.random() * 10; }
-        let t = now - b.t0;
-        if (seat) {
-            view = 'side'; mirror = !!seat.right;   // 衣櫥的側面臉朝左；椅子朝右坐的要翻過來
-            const e = b.opts.entry ? b.opts.entry() : null;
-            // 送來了才吃（opts.served 沒給＝一坐下就有）；剛送到的過幾秒吃第一口
-            const served = !b.opts.served || b.opts.served();
-            if (served && !b.wasServed) { b.wasServed = true; b.nextEat = now + 2 + Math.random() * 3; }
-            eatKind = served && e && e.item ? _eatOf(e.item) : null;
-            if (b.act) {
-                const len = c.length({ motion: b.act.motion, view, react: b.act.react });
-                if (now - b.act.t0 >= len) { b.act = null; b.t0 = now; b.bites = (b.bites || 0) + 1; b.nextEat = now + 7 + Math.random() * 8; }   // 兩口之間 7～15 秒（以前 18～43 秒，看起來像吃一口就不動了）
-            } else if (eatKind && now >= b.nextEat && (b.bites || 0) < BITES) {
-                b.act = { motion: eatKind, react: _reactOf(e.line, _hash(n.key + ':' + Math.floor(now / 60))), t0: now };
-            }
-            if (b.act) { motion = b.act.motion; react = b.act.react; t = now - b.act.t0; }
-            if (eatKind) {
-                const bites = b.bites || 0;
-                items = b.act ? (bites ? _itemsOf(b.ready, eatKind, 'bitten') : null)   // 吃的那一口：衣櫥自己畫杯盤；咬過的別在下一口開頭又變回完整的
-                    : _itemsOf(b.ready, eatKind, bites >= BITES ? 'done' : bites ? 'bitten' : 'whole');
-            }
-        } else if (!n._emberWalk) {
-            const d = n.dir || 0;
-            view = d === 3 ? 'back' : (d === 1 || d === 2) ? 'side' : 'front';
-            mirror = d === 2;
-        }
-        // viewBox：常客照拍走路圖那套對位；坐著照坐姿圖那套；員工（單張圖）照走路圖那格
-        let vb;
-        if (seat) {
-            const vw = SIT_W, vh = vw * h / w;
-            vb = [G.seat.cx - vw / 2, G.seat.hip - SIT_HIP, vw, vh];
-        } else {
-            const vw = CELL_W, vh = vw * h / w;
-            vb = [G.cx[view] - vw / 2, G.ground - vh, vw, vh];
-        }
+        if (!n.frameW || !n.frameH) return;
+        const h = n.h, w = h * n.frameW / n.frameH, el = _layer(b, S.world);
+        const d = n.dir || 0, motion = 'idle', mirror = d === 2;   // 衣櫥的側面臉朝左
+        const view = d === 3 ? 'back' : (d === 1 || d === 2) ? 'side' : 'front';
+        const mode = 'stand:' + view;
+        if (b.mode !== mode) { b.mode = mode; b.t0 = now; }
+        const t = now - b.t0, vw = CELL_W, vh = vw * h / w, vb = [G.cx[view] - vw / 2, G.ground - vh, vw, vh];
         b.w = w; b.h = h; b.mirror = mirror;
         if (b.bmp) {
-            // 杯盤交給入口在點陣化之前放：吃的那一口把盤子換成咬過的、坐著的空檔把杯盤插在拳頭前面。
-            //   同一組杯盤用同一個物件（入口照物件記雜湊，不用每格重算一大串字）
-            let it = null;
-            if (items) {
-                const box = _itemBox.get(items) || {};
-                if (!_itemBox.has(items)) _itemBox.set(items, box);
-                it = b.act ? (box.rep || (box.rep = { replace: items }))
-                    : (box.ins || (box.ins = { before: 'fist', html: Object.values(items).join('') }));
-            }
-            const S2 = window.LobbyStage && LobbyStage._S;
-            const bm = c.bitmap({ motion, view, t, react, clock: now + b.clock, vb, mirror, h: h * ((S2 && S2.scale) || 1), strip: STRIP, items: it });
+            const bm = c.bitmap({ motion, view, t, react: null, clock: now + b.clock, vb, mirror, h: h * (S.scale || 1), strip: STRIP, items: null });
             if (bm && bm.img && bm !== b.lastBm) {   // 跟上一格同一張（入口回的同一個物件）就不重貼
                 b.lastBm = bm;
                 const cv = el.firstChild, W = bm.img.width, H = bm.img.height;
@@ -730,82 +601,23 @@
                 g.drawImage(bm.img, 0, 0, W, H);
                 b.drawn = true;
             }
-            // 送來了、還沒開始吃：先叫入口在背景把那一口的動作畫起來（入口有節流，最多佔主執行緒約 6%），
-            //   不然六位同時第一次吃時前幾秒會一格一格跳。每位每種吃法暖一次；反應那段（react）吃了才知道，不暖
-            if (eatKind && !b.act && c.warm && !(b.warmed || (b.warmed = {}))[eatKind]) {
-                b.warmed[eatKind] = true;
-                try { const len = c.length({ motion: eatKind, view }); const w = c.warm({ motion: eatKind, view, vb, mirror, h: h * ((S2 && S2.scale) || 1), strip: STRIP, items: null }, { from: 0, to: len }); if (w && w.catch) w.catch(() => {}); } catch (e) {}
-            }
-            // 還沒畫過的那格（入口在背景畫）：先留上一格；一格都還沒有就先不蓋，底下拍好的圖照常露著
-            _place(b);
-            const ws = w.toFixed(1) + 'px', hs = h.toFixed(1) + 'px';
-            if (el.style.width !== ws) el.style.width = ws;
-            if (el.style.height !== hs) el.style.height = hs;
-            if (b.drawn) _show(b, true);
-            b.walkOn = !!walking;
-            if (walking && !_rafOn) { _rafOn = true; requestAnimationFrame(_follow); }
-            return;
+        } else {
+            const sv = el.firstChild;
+            sv.setAttribute('viewBox', vb.map(v => v.toFixed(2)).join(' '));
+            _fill(sv, c.inner({ motion, view, t, react: null, clock: now + b.clock }));
+            b.drawn = true;
         }
-        const sv = el.firstChild;
-        sv.setAttribute('viewBox', vb.map(v => v.toFixed(2)).join(' '));
-        _fill(sv, c.inner({ motion, view, t, react, clock: now + b.clock }));
-        if (items) {
-            if (b.act) {   // 吃的那一口裡：盤子／可頌換成咬過的
-                sv.querySelectorAll('[data-mochi="plate"],[data-mochi="snack-down"]').forEach(x => { const r = items[x.getAttribute('data-mochi')]; if (r) x.outerHTML = r; });
-            } else {       // 坐著的空檔：杯盤放在桌上、手底下
-                const html = Object.values(items).join('');
-                const fist = sv.querySelector('[data-mochi^="fist"]');
-                if (html) { if (fist) fist.insertAdjacentHTML('beforebegin', html); else sv.insertAdjacentHTML('beforeend', html); }
-            }
-        }
-        b.w = w; b.h = h; b.mirror = mirror;
+        // 還沒畫過的那格（入口在背景畫）：先不蓋，底下拍好的圖照常露著
         _place(b);
         const ws = w.toFixed(1) + 'px', hs = h.toFixed(1) + 'px';
         if (el.style.width !== ws) el.style.width = ws;
         if (el.style.height !== hs) el.style.height = hs;
-        _show(b, true);
-        b.walkOn = !!walking;
-        if (walking && !_rafOn) { _rafOn = true; requestAnimationFrame(_follow); }
-    }
-
-    // 🤲 這位身上的一隻拳頭，單獨一張圖（書咖備餐時在櫃檯上搓泡泡，lobby_cafe_prep.js）：衣櫥正面站著那格裡的拳頭原樣拿出來，膚色、描邊跟他身上一樣。
-    //   沒綁衣櫥、衣櫥那格沒有拳頭 → null（那邊自己畫圓的）。每人做一次，記在綁定上
-    async function fistImg(n) {
-        const b = n && n._ember;
-        if (!b || !b.ready || !b.ready.c || typeof b.ready.c.inner !== 'function') return null;
-        if (b.fist !== undefined) return b.fist;
-        b.fist = null;
-        const NS = 'http://www.w3.org/2000/svg', G = b.ready.geo || {};
-        const cx = (G.cx && G.cx.front) || 0, gy = G.ground || 0;
-        const vb = [cx - CELL_W, gy - CELL_W * 2, CELL_W * 2, CELL_W * 2.2], PXW = 400, k = PXW / vb[2];
-        const sv = document.createElementNS(NS, 'svg');
-        sv.setAttribute('viewBox', vb.join(' '));
-        sv.setAttribute('width', PXW); sv.setAttribute('height', Math.round(vb[3] * k));
-        sv.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';
-        try {
-            sv.innerHTML = b.ready.c.inner({ motion: 'idle', view: 'front', t: 0, blink: 0, clock: 0 });
-            document.body.appendChild(sv);
-            const f = sv.querySelector('[data-mochi^="fist"]');
-            if (!f) return null;
-            const R = sv.getBoundingClientRect(), r = f.getBoundingClientRect();
-            if (!r.width || !r.height) return null;
-            const pad = 2, x = vb[0] + (r.left - R.left) / k - pad, y = vb[1] + (r.top - R.top) / k - pad, w = r.width / k + pad * 2, h = r.height / k + pad * 2;
-            let html = f.outerHTML;   // 拳頭外面那幾層的位移照原樣包回去
-            for (let p = f.parentElement; p && p !== sv; p = p.parentElement) { const t = p.getAttribute('transform'); if (t) html = '<g transform="' + t.replace(/"/g, '&quot;') + '">' + html + '</g>'; }
-            const defs = [...sv.querySelectorAll('defs')].map(d => d.outerHTML).join('');
-            const out = 120, src = '<svg xmlns="' + NS + '" viewBox="' + [x, y, w, h].map(v => v.toFixed(2)).join(' ') + '" width="' + out + '" height="' + Math.round(out * h / w) + '">' + defs + html + '</svg>';
-            const img = new Image();
-            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
-            await img.decode();
-            b.fist = img;
-        } catch (e) { b.fist = null; }
-        finally { try { sv.remove(); } catch (e) {} }
-        return b.fist;
+        if (b.drawn) _show(b, true);
     }
 
     window.LobbyEmber = {
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
-        bind, unbind, fistImg,
+        bind, unbind,
         eyeSeg, EYE_SETS,           // 👀 大家共用的眼睛：eyeSeg(固定這人的字, 女生?, 眼色hex) → 長相 id 第六格「款式~hex」（素顏企劃照試鏡照挑色也叫這個）
         mixLook, prepare,           // 🚶 路過的客人：隨機長相、進門前先把衣櫥那個人做好（lobby_cafe_regulars.js 用）
         look: charOf, wakeForDraw,
@@ -818,6 +630,5 @@
         headPack: (gid) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? _headPack(rt, gid, true) : null; }).catch(() => null)),
         packChar: (pack, skin) => (_queue = _queue.then(async () => { const rt = await runtime(); return rt ? rt.character({ id: 'sheet-' + Date.now(), skin: skin || null }, { pack }) : null; }).catch(() => null)),
         _binds: () => _binds,       // console 診斷用
-        _eatOf, _reactOf,
     };
 })();

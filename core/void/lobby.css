@@ -1959,26 +1959,6 @@ html:has(#aurelia-standalone-root) #aurelia-chat-window.cw-window:not(.cw-embedd
 @media (min-width:761px) { .lobby-left.lstage-on #lb-dock .lb-dock-ink { display:block; } }
 
 
-/* 🐀🪳 書咖店況畫在大廳（11-25，core/void/lobby_cafe_pests.js）：髒汙平貼地板、老鼠蟑螂竄來竄去 */
-.lcp-stain,.lcp-pest{position:absolute;left:0;top:0;pointer-events:none;}
-.lcp-stain svg,.lcp-pest svg{display:block;overflow:visible;}
-.lcp-pest{pointer-events:auto;cursor:pointer;transition-property:transform,opacity;transition-timing-function:linear;transition-duration:0ms;will-change:transform;}
-.lcp-pest .lcp-flip{width:100%;height:100%;}
-.lcp-pest.lcp-left .lcp-flip{transform:scaleX(-1);}
-.lcp-pest.lcp-running .lcp-flip svg{animation:lcp-bob .16s ease-in-out infinite alternate;}
-.lcp-roach.lcp-running .lcp-flip svg{animation-duration:.07s;}
-.lcp-pest.lcp-running .lcp-legs{animation:lcp-legs .12s steps(2) infinite;}
-.lcp-rat.lcp-sniff .lcp-flip svg{animation:lcp-sniff .5s ease-in-out infinite;}
-.lcp-rat .lcp-tail{transform-origin:12px 21px;animation:lcp-tail 1.4s ease-in-out infinite;}
-@keyframes lcp-bob{from{transform:translateY(0)}to{transform:translateY(-8%)}}
-@keyframes lcp-legs{0%{transform:translateX(0)}50%{transform:translateX(1.5px)}}
-@keyframes lcp-sniff{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg) translateY(-3%)}}
-@keyframes lcp-tail{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
-.lcp-fly{display:none;position:absolute;left:50%;top:-8px;width:3px;height:3px;border-radius:50%;background:#2b2520;animation:lcp-fly 1.6s linear infinite;}
-.lcp-flies .lcp-fly{display:block;}
-.lcp-fly2{animation-duration:2.3s;animation-direction:reverse;}
-@keyframes lcp-fly{0%{transform:rotate(0) translateX(9px) translateY(-4px) rotate(0)}100%{transform:rotate(360deg) translateX(9px) translateY(-4px) rotate(-360deg)}}
-@media (prefers-reduced-motion:reduce){.lcp-pest *,.lcp-fly{animation:none!important}}
 
 
 /* 立繪直欄沿用地點卡的軸與節點，原本的 dock 事件提供滑過那一列的中心。 */

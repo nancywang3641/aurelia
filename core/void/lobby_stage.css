@@ -8,7 +8,6 @@
 /* 🌳 前景上層：蓋在所有角色(z≤~1026)之上→走到樹後被遮；建構模式隱藏免擋操作 */
 .lstage-upper { position:absolute; left:0; top:0; display:block; image-rendering:pixelated; user-select:none; -webkit-user-drag:none; pointer-events:none; z-index:4000; }
 .lstage-lower { position:absolute; left:0; top:0; display:block; image-rendering:pixelated; user-select:none; -webkit-user-drag:none; pointer-events:none; z-index:1; }
-.lstage-editing .lstage-upper { display:none; }
 .lstage-actor { position:absolute; image-rendering:pixelated; user-select:none; -webkit-user-drag:none; pointer-events:none;
   will-change:transform; backface-visibility:hidden; }
 .lstage-actor.lstage-smooth { image-rendering:auto; }   /* 不是像素圖的小人（衣櫥拍的書咖常客）：縮小要平滑 */
@@ -26,7 +25,6 @@
 /* 🏗 擺設模式：可點的家具（書咖沙發、占卜桌、造物儀…）要先把熱點收起來。
    熱點是蓋在家具正上方、z:1500 的一塊，比家具本身高 —— 不收起來的話按下去是熱點先吃到，
    拖不動家具、每次都變成開那個面板。（同 .lstage-upper 那條：擺設時擋路的東西一律讓開。） */
-.lstage-editing .lstage-hotspot { display:none; }
 /* 🔍 家具「查看」（lobby_look.js）：走近浮出的小鈕＋點了在家具上方出的那一兩句。
    大小用地圖的單位、整個舞台一起縮放，跟各間能開的家具那顆名牌同一個級距；位置由程式給 left／top，這裡管往哪邊長。
    顏色四個變數，預設是純白大廳、交易所的藍；其他幾間照那間名牌的顏色換（程式掛 lstage-look-<場景>）。 */
@@ -48,7 +46,6 @@
   font-size:16px; line-height:1.6; animation:lstage-look-in .18s ease both; }
 .lstage-look-cap.is-below { translate:-50% 0; }
 .lstage-look-cap b { display:block; margin-bottom:3px; font-size:12px; font-weight:600; letter-spacing:3px; color:var(--lk-hot); }
-.lstage-editing .lstage-look-chip, .lstage-editing .lstage-look-cap { display:none; }
 @keyframes lstage-look-in { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .lstage-look-chip, .lstage-look-cap { animation:none; } }
 /* 彈跳/翻面全走 transform（margin 會逐幀觸發重排版=掉幀元兇） */
@@ -314,38 +311,26 @@
 .lstage-snap, .lstage-snap * { pointer-events:none !important; }
 
 /* ── 右上舞台工具列（擺設/設置/小劇場）：白玻璃皮跟左側 dock 同一家 ── */
-.lstage-edit-btn, .lstage-set-btn {
+.lstage-set-btn {
   position:absolute; top:10px; z-index:3000; width:34px; height:34px;
   border:1px solid rgba(60,80,130,.28); border-radius:11px;
   background:rgba(255,255,255,.82); color:#2b3652; cursor:pointer; font-size:14px;
   box-shadow:0 4px 14px rgba(40,60,110,.18);
   -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
-.lstage-edit-btn:hover, .lstage-set-btn:hover {
+.lstage-set-btn:hover {
   background:rgba(255,255,255,.95); box-shadow:0 6px 18px rgba(40,60,110,.28); }
-.lstage-edit-btn { right:10px; }
 /* ⚙️ 設置鈕（放擺設鈕左邊，同一組角落控制群；點了開「設置」窗口、停在「大廳」） */
-.lstage-set-btn { right:52px; }
+.lstage-set-btn { right:10px; }
 /* 擺設模式：左上角場景名牌、底下那條動態在舞台那層外面、圖層比較高，會疊在工具面板的標題上（10-13 面板改白色後很明顯），擺設時先藏 */
 .lobby-left:has(> .lstage-root.lstage-editing) :is(#lb-scene-badge, #lb-feed) { display:none; }
 /* 404 房：跟 dock 同款暗綠皮 */
-.void-tab.mode-404 .lstage-edit-btn, .void-tab.mode-404 .lstage-set-btn,
-.void-tab.mode-404 .lstage-theater-btn {
+.void-tab.mode-404 .lstage-set-btn, .void-tab.mode-404 .lstage-theater-btn {
   background:rgba(0,10,2,.75); border:1px solid rgba(0,255,65,.3); color:#7de89a;
   box-shadow:0 4px 14px rgba(0,0,0,.5); }
-.void-tab.mode-404 .lstage-edit-btn:hover, .void-tab.mode-404 .lstage-set-btn:hover,
-.void-tab.mode-404 .lstage-theater-btn:hover {
+.void-tab.mode-404 .lstage-set-btn:hover, .void-tab.mode-404 .lstage-theater-btn:hover {
   background:rgba(0,18,4,.9); }
-.lstage-editing .lstage-edit-btn { background:#23315e; border-color:#23315e; color:#fff; }
-.lstage-editable { pointer-events:auto !important; cursor:grab; }
-.lstage-editable:active { cursor:grabbing; }
-.lstage-editing .lstage-hint { display:none !important; }
 /* 家具佔地框（純視覺，靠面板「佔地高/寬」±調；alphaFoot 場景這條=擋路切線高度） */
-.lstage-foot { position:absolute; background:rgba(220,60,60,.28); border:1px dashed rgba(220,60,60,.7);
-  pointer-events:none; z-index:2500; }
-.lstage-foot.sel { background:rgba(220,60,60,.42); border-color:#ff5a5a; }
 /* alphaFoot 剪影：canvas 直接畫屋子真實擋路形狀，不要矩形底/框 */
-.lstage-foot-shape { background:none; border:none; }
-.lstage-foot-shape.sel { background:none; outline:2px dashed rgba(255,90,90,.9); outline-offset:2px; }
 .lstage-marker { position:absolute; transform:translate(-50%,-50%); width:34px; height:34px; border-radius:50%;
   display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:bold; color:#fff;
   cursor:grab; z-index:2600; box-shadow:0 2px 6px rgba(0,0,0,.45); user-select:none; touch-action:none; }
@@ -392,11 +377,8 @@
 .lstage-hotspot.hs-tarot .lstage-hotspot-chip i { color:#d4af37; font-size:11px; }
 .lstage-obj.lstage-grouped { outline:3px dashed #4ab6ff; outline-offset:-2px; }
 /* 框選（擺設模式，Ctrl+拖空地）：藍色虛線框 */
-.lstage-marquee { position:absolute; border:2px dashed #4ab6ff; background:rgba(74,182,255,.12);
-  z-index:2700; pointer-events:none; }
 /* 🏘 地塊隱藏面：遊玩=整個藏起來；擺設模式=半透明灰階(看得到、可調位置) */
 .lstage-plot-off { display:none; }
-.lstage-editing .lstage-plot-off { display:block; opacity:.4; filter:grayscale(.6); }
 
 
 /* 🌦 天氣層(小雨/小雪)：蓋過場景與前景牆(4000)、壓在編輯面板(5000)下;不吃滑鼠
@@ -405,27 +387,7 @@
 .lstage-weather.rain { background:rgba(38,48,68,.16); }
 .lstage-weather.snow { background:rgba(175,190,215,.10); }
 /* 🗂 圖層列表小窗(擺設模式)：PS式,上=前;拖列調前後/換組,點列選中 */
-.lstage-layers-win { position:absolute; right:12px; top:56px; width:236px; max-height:64%; display:flex; flex-direction:column;
-  background:rgba(255,255,255,.96); border:1px solid rgba(60,80,130,.28); border-radius:12px; z-index:2900;
-  box-shadow:0 10px 26px rgba(40,60,110,.24); color:#23315e; font-size:12px; }
-.llw-head { display:flex; align-items:center; gap:6px; padding:8px 10px; cursor:grab; border-bottom:1px solid rgba(35,49,94,.12); font-weight:700; }
-.llw-head i { color:#4f74c8; }
-.llw-head .llw-close { margin-left:auto; background:none; border:none; color:#5a6784; cursor:pointer; font-size:14px; padding:2px 6px; }
-.llw-list { overflow-y:auto; padding:2px 0 8px; }
-.llw-group { padding:8px 10px 3px; color:#8a93ad; font-size:11px; }
-.llw-row { display:flex; align-items:center; gap:8px; padding:4px 10px; cursor:grab; touch-action:none; user-select:none; }
-.llw-row img { width:30px; height:30px; object-fit:contain; background:rgba(35,49,94,.05); border-radius:5px; pointer-events:none; flex:none; }
-.llw-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.llw-row:hover { background:rgba(74,120,216,.08); }
-.llw-row.sel { background:rgba(74,120,216,.14); box-shadow:inset 2px 0 0 #4a78d8; }
-.llw-row.off { opacity:.45; }
 /* 👤 人物列：站位快照標記（不可拖,當基準用） */
-.llw-row.llw-actor { cursor:default; color:#9a6418; background:rgba(230,170,70,.10);
-  border-top:1px dashed rgba(200,140,50,.35); border-bottom:1px dashed rgba(200,140,50,.35); }
-.llw-actor-ic { width:30px; height:30px; flex:none; display:flex; align-items:center; justify-content:center;
-  border:1px dashed rgba(200,140,50,.5); border-radius:50%; color:#9a6418; font-size:13px; }
-.llw-row.llw-drop, .llw-group.llw-drop { box-shadow:inset 0 2px 0 #4a78d8; }
-.llw-list.llw-drop-end { box-shadow:inset 0 -2px 0 #4a78d8; }
 /* 遮罩視覺化（擺設模式）：不可走區半透明紅 */
 .lstage-maskview { position:absolute; left:0; top:0; z-index:2300; pointer-events:none; }
 /* 過門觸發區（擺設模式）：橘色虛線框，可拖/右下角調大小 */
@@ -453,32 +415,14 @@
 .lstage-zone-grip { position:absolute; right:-14px; bottom:-14px; width:28px; height:28px; border-radius:50%;
   background:#b46ac2; color:#fff; display:flex; align-items:center; justify-content:center; font-size:11px;
   cursor:nwse-resize; box-shadow:0 2px 6px rgba(0,0,0,.45); touch-action:none; }
-.lstage-edit-panel { position:absolute; left:10px; top:10px; z-index:5000; width:230px;
-  max-height:calc(100% - 20px); overflow-y:auto;
-  background:rgba(255,255,255,.95); border:1px solid rgba(60,80,130,.28); border-radius:12px; padding:10px;
-  box-shadow:0 10px 26px rgba(40,60,110,.24); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
-  display:flex; flex-direction:column; gap:8px; color:#23315e; }
 .lep-collapse-bar { display:flex; align-items:center; gap:8px; cursor:move; touch-action:none; user-select:none; }
 .lep-collapse-bar > i { color:#4f74c8; font-size:12px; }
 .lep-collapse-bar .lep-title { font-weight:700; font-size:13px; color:#23315e; }
 .lep-collapse-btn { flex:0 0 auto !important; width:36px; margin-left:auto; }
-.lstage-edit-panel.lep-collapsed { gap:0; width:150px; }
-.lstage-edit-panel.lep-collapsed .lep-hint,
-.lstage-edit-panel.lep-collapsed .lep-row,
-.lstage-edit-panel.lep-collapsed .lep-adv,
-.lstage-edit-panel.lep-collapsed .lep-out { display:none !important; }
 .lep-adv > summary { font-size:11px; color:#8a93ad; cursor:pointer; padding:4px 0; }
 .lep-adv[open] > summary { margin-bottom:4px; }
 /* 手機：擺設面板貼在底部、最多佔 45% 高，上半部留給場景；標題列和「完成」那排釘住不跟著捲；右側那排大廳鈕先藏起來（MOB-1121） */
-@media (max-width:760px) {
-  .lstage-edit-panel { left:0 !important; right:0 !important; top:auto !important; bottom:0; width:auto;
-    max-height:45%; padding:0 10px; gap:8px; border-radius:14px 14px 0 0; border-bottom:none; }
-  .lstage-edit-panel .lep-collapse-bar { position:sticky; top:0; z-index:1; padding:10px 0 6px; cursor:default;
-    background:inherit; }
-  .lstage-edit-panel .lep-drag-tip { display:none; }
-  .lstage-edit-panel .lep-foot { position:sticky; bottom:0; z-index:1; padding:8px 0 calc(10px + env(safe-area-inset-bottom)); background:inherit; }
-  .lstage-edit-panel .lep-btn { min-height:40px; }
-  .lstage-edit-panel.lep-collapsed { width:auto; }
+@media (max-width:760px) {            
   .lobby-left:has(> .lstage-root.lstage-editing) :is(.lb-dock, .lstage-chat-fab) { display:none; }
   /* 跟人聊天時對話框浮出來：右側那排鈕會蓋住「離開」和輸入框，先收起來，按離開就回來 */
   .lobby-left.lstage-on:not(.lstage-dlg-hidden) .lb-dock { display:none; }
@@ -498,12 +442,7 @@
 
 /* 404 房：這幾個窗跟著 dock 那套暗綠皮（404 房自己的系統，不跟大廳的白）。
    🚨 對話模式那張白卡（.lsh-pv）不碰（大廳的設定 11-17 搬進「設置」窗口了，那個窗在 404 也是白的、不歸這裡管）——規則只寫在這幾個窗裡面 */
-.void-tab.mode-404 .lstage-chat-fab,
-.void-tab.mode-404 .lstage-actor-menu,
-.void-tab.mode-404 .lstage-dress,
-.void-tab.mode-404 .lgp-box,
-.void-tab.mode-404 .lstage-edit-panel,
-.void-tab.mode-404 .lstage-layers-win { background:rgba(0,10,2,.92); border-color:rgba(0,255,65,.3); color:#c9f5d4;
+.void-tab.mode-404 .lstage-chat-fab, .void-tab.mode-404 .lstage-actor-menu, .void-tab.mode-404 .lstage-dress, .void-tab.mode-404 .lgp-box { background:rgba(0,10,2,.92); border-color:rgba(0,255,65,.3); color:#c9f5d4;
   box-shadow:0 8px 22px rgba(0,0,0,.55); }
 .void-tab.mode-404 .lstage-chat-fab { color:#7de89a; }
 .void-tab.mode-404 :is(.lstage-actor-menu, .lstage-dress, .lgp-box, .lstage-edit-panel, .lstage-layers-win) :is(.lsd-title, .lep-title, .lgp-title, .lsh-text, .lam-item) { color:#d3f9d8; }
@@ -539,26 +478,6 @@
   background:rgba(255,250,242,.94); box-shadow:0 4px 14px rgba(90,60,30,.2); display:flex; align-items:center; gap:6px;
   animation:lstage-gift-in .35s ease-out, lstage-gift-out .6s ease-in 5.4s forwards; }
 .lstage-gift-pop i { color:#c47a3a; }
-/* 書咖店員記單：客人頭上一張小牌寫他點了什麼（lobby_cafe_regulars.js 的 slipOn；記完就收） */
-.lstage-order { position:absolute; transform:translate(-50%, -100%); z-index:3145; pointer-events:none; max-width:150px;
-  display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 11px 6px; border:2px solid #6b4027; border-radius:16px;
-  background:#fffbec; color:#5f3b26; font-size:12px; font-weight:700; line-height:1.3; text-align:center;
-  box-shadow:0 5px 12px rgba(87,41,19,.24); animation:lstage-gift-in .28s ease-out; }
-.lstage-order::after { content:''; position:absolute; left:50%; bottom:-7px; width:10px; height:10px; margin-left:-6px; transform:rotate(45deg);
-  background:#fffbec; border:solid #6b4027; border-width:0 2px 2px 0; }
-.lstage-order img { display:block; width:72px; height:50px; object-fit:contain; }
-.lstage-order span { max-width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-/* 書咖店員掃地揚起來的灰（同上 dustOn） */
-.lstage-dust { position:absolute; width:0; height:0; pointer-events:none; }
-.lstage-dust i { position:absolute; left:0; top:-3px; width:7px; height:7px; border-radius:50%; background:#ffefd2; opacity:0; animation:lstage-dust .9s ease-out infinite; }
-.lstage-dust i:nth-child(2) { top:-6px; width:5px; height:5px; animation-delay:.22s; }
-.lstage-dust i:nth-child(3) { top:-1px; width:9px; height:6px; animation-delay:.45s; }
-.lstage-dust i:nth-child(4) { top:-9px; width:4px; height:4px; animation-delay:.67s; }
-.lstage-dust.is-right i { animation-name:lstage-dust-r; }
-@keyframes lstage-dust { 0% { opacity:0; transform:none; } 40% { opacity:.62; } 100% { opacity:0; transform:translate(-34px, -15px); } }
-@keyframes lstage-dust-r { 0% { opacity:0; transform:none; } 40% { opacity:.62; } 100% { opacity:0; transform:translate(34px, -15px); } }
-/* 書咖店員備餐：櫃檯上的泡泡手＋頭上做菜縮時（lobby_cafe_prep.js；位置大小由程式照店員算） */
-.lstage-prep { position:absolute; z-index:3140; pointer-events:none; }
 @keyframes lstage-gift-in { from { opacity:0; margin-top:10px; } to { opacity:1; margin-top:0; } }
 @keyframes lstage-gift-out { to { opacity:0; margin-top:-8px; } }
 .ltp-dots { display:flex; gap:4px; }
@@ -572,7 +491,7 @@
 
 /* 🎬 小劇場：右上入口鈕（帶未查看角標）。做成跟同排其他鈕一樣的 34px 方鈕——
    這排只有它帶文字又是膠囊形，夾在四顆方鈕中間看起來歪掉 */
-.lstage-theater-btn { position:absolute; right:94px; top:10px; z-index:3000; width:34px; height:34px; padding:0;
+.lstage-theater-btn { position:absolute; right:52px; top:10px; z-index:3000; width:34px; height:34px; padding:0;
   display:flex; align-items:center; justify-content:center; cursor:pointer;
   border:1px solid rgba(60,80,130,.28); border-radius:11px;
   background:rgba(255,255,255,.82); color:#2b3652; font-size:14px;
@@ -837,13 +756,6 @@
 .lstage-actor.lstage-obj { transition:filter .16s ease; }
 /* 家具的動態層（404 工作台的螢幕）：疊在家具上，點擊、拖曳都穿過去給家具本身（lobby_stage.js 的 _objFx） */
 .lstage-obj-fx { pointer-events:none; }
-/* 🎩 造物儀會動的那層（lobby_loom.js）：疊在家具（底座）上、跟它同一個前後，點擊穿過去給造物儀本身；底座換好才淡入 */
-.lstage-loom { position:absolute; pointer-events:none; opacity:0; transition:opacity .3s ease; }
-.lstage-loom.on { opacity:1; }
-.lstage-loom-stage { position:absolute; left:0; top:0; width:801px; height:900px; transform-origin:0 0; }
-.lstage-loom-full { position:absolute; left:0; top:0; width:801px; height:900px; display:block; overflow:visible; }
-.lstage-loom-card { position:absolute; left:0; top:0; transform-origin:0 0; display:block; will-change:transform,opacity; }
-.lstage-editing .lstage-obj-fx { opacity:.5; }
 .lstage-obj.lstage-obj-lit {
   filter:drop-shadow(2px 0 0 #a86a24) drop-shadow(-2px 0 0 #a86a24)
          drop-shadow(0 2px 0 #a86a24) drop-shadow(0 -2px 0 #a86a24)
@@ -871,42 +783,6 @@
   filter:drop-shadow(1.5px 0 0 #d6f1ff) drop-shadow(-1.5px 0 0 #d6f1ff)
          drop-shadow(0 1.5px 0 #d6f1ff) drop-shadow(0 -1.5px 0 #d6f1ff)
          drop-shadow(0 0 14px rgba(70,165,255,.85)); }
-/* 🌐 核心的環繞螢幕（10-26，lobby_stage.js 的 _orb*；照 Vproject QUANTUM_CORE_HOVER_LAB）：半透明藍框小螢幕，上面一條標頭（編號＋世界名＋綠燈），
-   畫面疊掃描線、偶爾一道反光、偶爾閃一下。位置、大小、前後、淡入淡出由程式每幀寫；--orb-i 讓每片的閃和反光錯開 */
-.lstage-orb-scr { position:absolute; left:0; top:0; width:156px; height:100px; pointer-events:none; opacity:0; will-change:transform,opacity;
-  border-radius:6px; overflow:hidden; background:rgba(8,30,60,.5); border:1px solid rgba(160,220,255,.8);
-  box-shadow:0 0 14px rgba(70,165,255,.55), inset 0 0 12px rgba(80,170,255,.35); }
-.lstage-orb-hd { position:relative; z-index:2; display:flex; align-items:center; gap:4px; height:13px; padding:0 6px;
-  background:linear-gradient(90deg,rgba(110,190,255,.6),rgba(110,190,255,.12)); color:#eaf6ff;
-  font-size:8px; letter-spacing:1px; line-height:13px; white-space:nowrap; }
-.lstage-orb-hd b { flex:none; font:600 7px/13px ui-monospace,Consolas,monospace; color:#bfe4ff; letter-spacing:.5px; }
-.lstage-orb-hd span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.lstage-orb-hd i { flex:none; margin-left:auto; width:4px; height:4px; border-radius:50%; background:#8fffd6; box-shadow:0 0 4px #8fffd6;
-  animation:lstage-orb-blink 1.6s steps(2) infinite; }
-.lstage-orb-scr img { display:block; width:100%; height:87px; object-fit:cover; opacity:.84; filter:saturate(.85) brightness(1.06);
-  animation:lstage-orb-flick 9s infinite; animation-delay:calc(var(--orb-i, 0) * -2.1s); }
-.lstage-orb-scr::before { content:""; position:absolute; inset:13px 0 0; z-index:1; pointer-events:none;
-  background:linear-gradient(180deg,rgba(120,200,255,.16),rgba(20,70,150,.28)),
-             repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 3px); }
-.lstage-orb-scr::after { content:""; position:absolute; top:0; bottom:0; left:-60%; width:40%; z-index:1; pointer-events:none;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent); transform:skewX(-18deg);
-  animation:lstage-orb-sheen 6s ease-in-out infinite; animation-delay:calc(var(--orb-i, 0) * -.85s); }
-.lstage-orb-cn { position:absolute; width:9px; height:9px; z-index:3; border:0 solid #dff4ff; }
-.lstage-orb-cn.a { left:2px; top:2px; border-left-width:1.5px; border-top-width:1.5px; }
-.lstage-orb-cn.b { right:2px; top:2px; border-right-width:1.5px; border-top-width:1.5px; }
-.lstage-orb-cn.c { left:2px; bottom:2px; border-left-width:1.5px; border-bottom-width:1.5px; }
-.lstage-orb-cn.d { right:2px; bottom:2px; border-right-width:1.5px; border-bottom-width:1.5px; }
-.lstage-orb-beams { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; }
-.lstage-orb-beams line { stroke:#6fbcff; stroke-width:3; stroke-linecap:round; stroke-dasharray:4 7; filter:drop-shadow(0 0 3px rgba(80,170,255,.9)); }
-@keyframes lstage-orb-sheen { 0%,62% { left:-60%; } 88%,100% { left:130%; } }
-@keyframes lstage-orb-flick { 0%,90%,100% { opacity:.84; } 91% { opacity:.45; } 92% { opacity:.8; } 93.5% { opacity:.5; } 95% { opacity:.84; } }
-@keyframes lstage-orb-blink { 50% { opacity:.25; } }
-/* 大廳設置「演出動畫」關掉（.is-still）或系統要求減少動態：螢幕裡的閃、反光、綠燈也停（轉和飄由程式停） */
-.lstage-orb-scr.is-still img, .lstage-orb-scr.is-still::after, .lstage-orb-scr.is-still .lstage-orb-hd i { animation:none; }
-@media (prefers-reduced-motion: reduce) {
-  .lstage-orb-scr img, .lstage-orb-scr::after, .lstage-orb-hd i { animation:none; }
-}
-
 /* ✂ 不倒翁「切頭和身體」窗（lobby_doll_cut.js；版面照 參考資料/CUT_FIX_LAB.html）＋大廳站著呼吸那張畫布 */
 .ldc-live { position:absolute; left:0; top:0; pointer-events:none; will-change:transform; }
 .ldc-box { width:min(980px, 94%); max-width:94%; max-height:94%; }
@@ -946,7 +822,6 @@
 .lstage-apt-plate b { display:block; font:800 14px/22px "Noto Sans TC", system-ui, sans-serif; color:#4a2614; letter-spacing:.04em; white-space:nowrap; text-shadow:0 1px 0 rgba(255,236,214,.7); }
 .lstage-apt-plate small { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:8px; white-space:nowrap;
     font:700 11px/1.2 "Noto Sans TC", system-ui, sans-serif; color:#fff6ea; padding:2px 7px; border-radius:999px; background:rgba(40,22,14,.55); }
-.lstage-editing .lstage-apt-plate { display:none; }
 
 /* ── 書咖書櫃「角色與世界書」那扇窗（lobby_stage.js 的 _openShelfBook）──
  *   外框照大廳工具窗（房產手帳 os_landlord_book.js 那套數字）：白藍皮、固定高、只在 .lsb-page 裡捲。

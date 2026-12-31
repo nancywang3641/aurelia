@@ -134,11 +134,9 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_lobby_wrist', path: _AURELIA_EXT_BASE + '/core/void/lobby_wrist.js', key: 'voidLobbyWrist' },   // ⌚ 城市 ID 手環（舞台建好時由 lobby_stage 叫 mount；比舞台晚載就自己補掛）
     { name: 'void_lobby_cheshire_cat', path: _AURELIA_EXT_BASE + '/core/void/lobby_cheshire_cat.js', key: 'voidLobbyCheshireCat' },   // 🐈‍⬛ 柴郡在 404 外面的樣子：地上撕開裂縫冒出的大肥貓（一張 canvas，叫了才畫；lobby_intro 的 S3 用）
     { name: 'void_lobby_intro', path: _AURELIA_EXT_BASE + '/core/void/lobby_intro.js', key: 'voidLobbyIntro' },   // 🎬 新玩家第一次進場的橋接劇本（開場落進 404 後由 aurelia_gate 叫；要在 lobby_stage、lobby_wrist 後面）
-    { name: 'void_lobby_loom', path: _AURELIA_EXT_BASE + '/core/void/lobby_loom.js', key: 'voidLobbyLoom' },   // 🎩 帽匠工坊的造物儀會動（環轉、小卡繞圈；lobby_stage 掛造物儀時叫它）
     { name: 'void_lobby_theater', path: _AURELIA_EXT_BASE + '/core/void/lobby_theater.js', key: 'voidLobbyTheater' },   // 🎭 小劇場（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_dress', path: _AURELIA_EXT_BASE + '/core/void/lobby_dress.js', key: 'voidLobbyDress' },   // 👗 裝扮室/右鍵選單/對話紀錄窗（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_doll_cut', path: _AURELIA_EXT_BASE + '/core/void/lobby_doll_cut.js', key: 'voidLobbyDollCut' },   // ✂ GPT 不倒翁切頭身（切圖小修搬來）、站著照衣櫥呼吸；靠 lobby_dress 的 dollKit
-    { name: 'void_lobby_editor', path: _AURELIA_EXT_BASE + '/core/void/lobby_editor.js', key: 'voidLobbyEditor' },   // 🖊 擺設模式編輯器（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_npcs', path: _AURELIA_EXT_BASE + '/core/void/lobby_npcs.js', key: 'voidLobbyNpcs' },   // 🧑‍🤝‍🧑 NPC 生成/名冊（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_cafe_pests', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_pests.js', key: 'voidLobbyCafePests' },   // 🐀🪳 書咖店況畫在大廳（老鼠、蟑螂、髒汙）；常客那支 mount 時叫它
     { name: 'void_lobby_look_data', path: _AURELIA_EXT_BASE + '/core/void/lobby_look_data.js', key: 'voidLobbyLookData' },   // 🔍 大廳家具「查看」的字（產生的）
