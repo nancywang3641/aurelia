@@ -192,8 +192,23 @@
         return null;
     }
     const SHADE = /lobby_mc_([mf])_silhouette/;
+    // 十二位那套小人裡也有的住民：跟島上的管理員同一批拍的（浮島小樣 art/ppl），不用舊走路圖；使用者自己換過造型的照他換的
+    const OWN_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/74c2dc2834771c64bbb39062290a7bb595125bee/isle_v1/ppl/', OWN = { ray: 'rey', dan: 'daniel' }, OWNPIC = {}, OLDWALK = /lobby_(ray|dan)_walk/;
+    function own(a, dir, walking) {
+        const m = a.sheet && OLDWALK.exec(a.el.style.backgroundImage || ''), id = m && OWN[m[1]]; if (!id) return null;   // 身上還是內建的舊走路圖才換
+        let e = OWNPIC[id];
+        if (!e) {
+            e = OWNPIC[id] = { ok: false }; const im = new Image(); im.crossOrigin = 'anonymous';
+            Promise.all([fetch(OWN_ART + id + '.json').then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))), new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('圖載不到')); im.src = OWN_ART + id + '.webp'; })])
+                .then(([d]) => Object.assign(e, { r: d.r, im, ok: true })).catch(x => console.warn('[浮島] 小人圖', id, x));
+        }
+        if (!e.ok) return null;   // 還沒載到、載不到：先用舊走路圖
+        const L = e.r[(walking ? 'walk|' : 'idle|') + ['front', 'side', 'sideR', 'back'][dir || 0]], t = performance.now();
+        return { im: e.im, q: L[Math.floor(walking ? t / 68 : t / 500 + m[1].length) % L.length], K: .347 };
+    }
     function sprite(a, dir, walking, g) {
         if (!a || !a.el) return null;
+        const mine = own(a, dir, walking); if (mine) return mine;
         const sh = !a.sheet && !a.views && SHADE.exec(a.el.currentSrc || a.el.src || '');
         if (sh) return { shade: sh[1], walk: walking, face: g ? '' : dir === 3 ? 'back' : dir ? 'side' : 'front', mir: dir === 2 };
         const tall = a._hasLook || a._hk || a._ember || a._dollLive ? 44 : 47;   // 島上的人站著大約 44 高
