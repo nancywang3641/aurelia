@@ -245,7 +245,8 @@
         const who = { P: name, N: other };
         const L = ['<memory_setup>', 'when: （測試回覆）他還年輕、剛離開家的那一年', 'focus: 他怎麼學會一個人往前走', 'cast:',
             name + '｜' + (14 + v) + '｜' + name + '｜剛離家的學生｜幾乎沒變｜', other + '｜' + (40 + v) + '｜' + other + '｜住在附近的人｜幾乎沒變｜', '</memory_setup>',
-            '<content>', '[Bg|' + at(['秋', '冬', '夏'], v) + '|傍晚_路口|Modern Style, dusk, street corner, wind, test placeholder]'];
+            '<content>', '[Avatar|' + other + '|中女溫|A middle-aged person with short dark brown hair, gentle brown eyes, average build|wearing a plain beige jacket, calm expression, street background]',
+            '[Bg|' + at(['秋', '冬', '夏'], v) + '|傍晚_路口|Modern Style, dusk, street corner, wind, test placeholder]'];
         at(ACT_LINES, n - 1).forEach(([k, e, t]) => L.push(k ? '[Char|' + who[k] + '|' + e + '|「' + t + '」]' : '[Nar|' + t + ']'));
         L.push('</content>');
         if (!last) {

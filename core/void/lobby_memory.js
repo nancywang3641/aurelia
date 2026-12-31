@@ -12,7 +12,7 @@
 //   ④ 抽卡（影片）：同時在背景請副模型抽牌面（哪一段），一拿到就請主模型照牌面寫劇本（11-26 拆兩步：一通寫完翻牌要等很久）
 //      這個人是奧瑞亞的人就帶奧瑞亞的書和世界觀，人在世界門另一邊也一樣（_worldFor）
 //   ⑤ 真牌：影片最後一格換成空桌面＋一張真的牌（星象蝕刻質感，跟滑鼠傾斜，點了翻開）→ 正面是這段回憶的名字
-//   ⑥ 走進這段回憶：借 VN 播放器當小劇場播（故事編號 memory_theater，不存章節、不動主線），演完回到吧檯
+//   ⑥ 按住翻開的牌走進回憶：借 VN 播放器當小劇場播（故事編號 memory_theater，不存章節、不動主線），演完回到吧檯
 //      11-26 起分三幕（起、轉、收）：每幕演完使用者替那時候的他選，下一幕照選的寫（_play／_actsUi）
 //   ⑦ 展示櫃：抽過的牌一張一筆收著（app_data draws），等待那步「看收過的牌」→ 再走一次／接著走
 // 11-26 選定的玩法：角色過去的某個節點（不是一日遊、不是同一件事換眼睛看）。
@@ -40,6 +40,8 @@
     const APP = 'memory_bar';               // OS_DB app_data：global::meta（看過完整版沒）、chat:<故事>::draws（抽過的回憶）
     const THEATER = 'memory_theater';       // vn_core.js 的 THEATER_ID 認得這個：播完換回原本的故事
     const BGM = { full: .32, duck: .2 };
+    const HOLD_TIP = '按住這張牌，走進回憶';
+    const HOLD_MS = 1500;                    // 翻開後按住牌多久走進去
     const DRAW_SKIP_AT = 4.8;                // 略過抽卡：跳到倒數幾秒（推牌那段）
     const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -655,7 +657,7 @@
     // ② 寫劇本：一段回憶分三幕（起、轉、收），一幕一通主模型
     //   11-26：只有一章太短，延長成小短劇（像委託卡那樣）→ 每幕演完停在他要做決定的那一刻，
     //   使用者替那時候的他選（或自己打一句），下一幕照選的寫；「收」是已經發生過的事，終點不變，變的是怎麼走到那裡。
-    //   第一幕在牌一出來就背景寫（翻牌、按「走進這段回憶」時多半寫好了），後兩幕選了才寫。
+    //   第一幕在牌一出來就背景寫（翻牌、按住牌走進去時多半寫好了），後兩幕選了才寫。
     const ACTS = [
         { name: '起', goal: '演牌上的「起」：把那時候的他、在場的人、事情怎麼開始交代出來，一路演到事情開始不對勁、他得做一個決定的那一刻，停在那裡。' },
         { name: '轉', goal: '演牌上的「轉」：接著上一幕他選的那條路演下去，事情在這裡變了、變得更重；演到他得做下一個決定的那一刻，停在那裡。' },
@@ -778,6 +780,45 @@
         for (let j = 0; j <= k; j++) { const a = rec.acts && rec.acts[j]; if (a && a.setup && a.setup.cast) Object.assign(all, a.setup.cast); }
         return Object.keys(all).map(x => all[x]).filter(y => y && y.big);
     }
+    // ── 配角的立繪 ──
+    //   回憶裡冒出來的新人（主線沒出場過、沒有圖）：寫幕那通叫模型替他寫 [Avatar|]，照那一行畫；沒寫的人舞台上什麼都不放。
+    //   一個人只在第一次出場那幕宣告，所以每一幕都帶上整段回憶宣告過的（從展示櫃第二幕接著走、重看都看得到人）。
+    //   🚨 主線已經有圖或有長相描述的人、這張牌的他自己：那一行拿掉。回憶寫的是那時候的樣子，留著會把主線的長相描述蓋掉
+    const _AV_LINE = /^[ \t]*\[Avatar\|([^|\]\n]+)\|[^\]\n]+\][ \t]*$/gim;
+    function _avatarLines(rec, k) {   // [{ key, name, line }]：這一幕寫的優先，其他幕照順序補
+        const out = [], order = [k].concat((rec.acts || []).map((a, j) => j).filter(j => j !== k));
+        order.forEach(j => {
+            const a = rec.acts[j]; if (!a || !a.content) return;
+            String(a.content).replace(_AV_LINE, (line, name) => { const key = _nameKey(name); if (key && !out.some(x => _sameKey(x.key, key))) out.push({ key, name: name.trim(), line: line.trim() }); return line; });
+        });
+        return out;
+    }
+    const _isBorn = (rec, key) => (rec.born || []).some(x => _sameKey(x, key));
+    async function _castLooks(rec, k, sid) {
+        const G = win.OS_CHAR_GALLERY || window.OS_CHAR_GALLERY, keep = [], self = _nameKey(rec.name), n0 = (rec.born || []).length;
+        rec._looks = null;
+        for (const x of _avatarLines(rec, k)) {
+            if (_sameKey(x.key, self)) continue;
+            if (!_isBorn(rec, x.key)) {
+                let have = '';
+                try { have = (G && G.lookPrompt) ? await G.lookPrompt(x.name) : ''; } catch (e) {}
+                try { have = have || ((G && G.localUrl) ? await G.localUrl(x.name, 'default') : ''); } catch (e) {}
+                if (have) continue;
+                rec.born = (rec.born || []).concat(x.key);      // 記著他是這段回憶裡才有的人：圖畫好以後也查得到長相，下一幕才不會認成主線的人
+            }
+            keep.push(x.line);
+        }
+        rec._looks = keep;
+        if ((rec.born || []).length !== n0) _saveDraw(sid, rec);
+    }
+    // 送進播放器的那一幕：開頭放宣告、原本散在裡面的拿掉
+    function _actText(rec, k) {
+        const c = String(rec.acts[k].content || '');
+        if (!rec._looks) return c;
+        const body = c.replace(_AV_LINE, '').replace(/\n{3,}/g, '\n\n');
+        if (!rec._looks.length) return body;
+        return /<content>/i.test(body) ? body.replace(/<content>\s*/i, () => '<content>\n' + rec._looks.join('\n') + '\n') : rec._looks.join('\n') + '\n' + body;
+    }
     // 同一個人：名字折過一樣，或一個是另一個前面那截（只寫名、沒寫姓），跟 _fold 同一套
     function _sameKey(a, b) { return a === b || (a.length >= 2 && b.length >= 2 && (a.startsWith(b) || b.startsWith(a))); }
     // 正在演的那一幕：{ 名字鑰匙: 小時候那張網址（''＝不放立繪）}；沒在演記憶迴廊＝null
@@ -792,7 +833,8 @@
     // 開演前：小時候的人有沒有那張；沒有、畫得出來（有長相描述、接了生圖）、這張牌還沒說過不畫的 → 問一次（一個按鈕，畫幾張講清楚）
     async function _youngAsk(rec, k, sid) {
         const plan = { map: {}, paint: [] };
-        const list = _youngList(rec, k);
+        await _castLooks(rec, k, sid);
+        const list = _youngList(rec, k).filter(y => !_isBorn(rec, _nameKey(y.name)));      // 回憶裡才有的人：本來就照那時候畫，沒有「現在的樣子」要換
         if (!list.length) return plan;
         const G = win.OS_CHAR_GALLERY || window.OS_CHAR_GALLERY;
         const M = win.OS_IMAGE_MANAGER || window.OS_IMAGE_MANAGER;
@@ -867,7 +909,9 @@
             last
                 ? '- 牌上的「收」是已經發生過的事：玩家前面選的路讓過程不一樣，但終點照牌上走。🚨 一定要演到「收」那一幕，演完那一幕這段回憶才算結束：不能停在半路、不能停在「接下來會怎樣」的懸念上。收的地方不講道理、不替他下結論，用一個動作或一句話落下來；落下來的那個動作或那句話，要讓人看懂「想講的事」。'
                 : '- 🚨 停在他要做決定的那一刻，不要替他做決定、不要把下一幕演掉。',
-            '- 這是一段私人的回憶，只用得到台詞、旁白、內心話、換背景、音樂、音效' + (_sceneRule ? '和插圖' : '') + '這幾種標籤；VN 指令裡其他的玩法這裡都用不上（不要寫選項標籤）。',
+            '- 這是一段私人的回憶，只用得到台詞、旁白、內心話、換背景、音樂、音效' + (_sceneRule ? '、插圖' : '') + '，和宣告長相的 [Avatar|…] 這幾種標籤；VN 指令裡其他的玩法這裡都用不上（不要寫選項標籤）。',
+            // 沒叫它寫的話，回憶裡新出場的人只有名字和台詞，舞台上沒有人（播放器沒有長相描述就不畫）
+            '- 這一幕出場、有台詞的人，除了「' + person.name + '」以外，' + (i > 0 ? '只要前面演過的幾幕裡沒有他的 [Avatar|…] 那一行，' : '') + '每人在 <content> 的最前面寫一行 [Avatar|…]，不用包 ChapterCard。欄位和寫法照 VN 指令裡 Avatar 的規定；年紀、長相、穿著寫這段回憶發生的那時候的樣子，名字跟他在劇本標籤裡用的一樣。畫面上的立繪就照這一行畫，沒寫的人只有台詞、看不到人。',
             // 預設要模型先在回覆裡寫思考（<thinking> 這類標籤，不是接口的推理欄位）：照寫，OS_API 的 cleanRawOutput 跟主線同一支剝下來記進這一通（rec.think），劇情的 COT 才看得到。
             //   以前這行叫它「其他區塊都不寫」、輸出順序又只列設定和劇本，模型就連思考一起省掉
             '- 前面若有一份寫作預設：文風、筆法、描寫、對白怎麼寫照那份。那份若要你動筆前先在思考標籤裡想過一遍，照樣先想：用那份規定的思考標籤包好，放在回覆最前面（程式會把它收起來，不會演出來）。除了思考，這次要輸出什麼照這裡——那份要求的摘要、狀態欄、選項、小劇場、其他區塊這次都不寫。',
@@ -881,10 +925,10 @@
             '（這一幕出場的每個人一行，六欄用｜隔開：劇本標籤裡用的名字｜那時候幾歲，寫阿拉伯數字｜那時候別人怎麼叫他｜那時候的身分、在過什麼樣的日子｜樣子跟現在差多少，只寫「很大」「一點」「幾乎沒變」其中一個｜樣子差很大的才寫這欄：那時候的外表，用英文畫圖標籤寫年紀、身形和穿著；穿著一定要寫，照那時候的身分和過的日子寫他會穿什麼，不沿用他現在的衣服、裝備和配件；其他人這欄空著）',
             '</memory_setup>',
             '<content>',
-            '（VN 劇本，格式照下面的 VN 指令）',
+            '（最前面是要宣告的 [Avatar|…]，接著是 VN 劇本，格式照下面的 VN 指令）',
             '</content>',
             last ? '' : '<choices>\n兩到三行，一行一個他接下來可能怎麼做，寫成「牌名｜做法」：\n- 做法從他的角度寫、一句話、十八個字以內；各自會走出不一樣的過程，但都還走得到牌上的「收」。\n- 牌名從這二十二張大阿爾克那挑一張寓意對得上這條路的（例：豁出去＝愚者、躲起來＝隱士、選了某個人＝戀人、硬撐＝力量、一切崩掉＝高塔），同一幕的牌不重複，照寫牌名、不加說明：' + ARCANA.join('、') + '\n</choices>',
-            protocol ? '\n' + protocol : '\n台詞寫成 [Char|名字|表情|「台詞」]，旁白寫成 [Nar|旁白]，換場景寫 [Bg|季節|時段_地點|英文場景描述|]。',
+            protocol ? '\n' + protocol : '\n台詞寫成 [Char|名字|表情|「台詞」]，旁白寫成 [Nar|旁白]，換場景寫 [Bg|季節|時段_地點|英文場景描述|]，宣告長相寫 [Avatar|名字|聲線|英文寫的長相|英文寫的穿著、表情、背景]。',
             _sceneRule ? '\n' + _sceneRule : '',
         ].filter(s => s !== '').join('\n');
         const before = _actsSoFar(rec, i);
@@ -934,13 +978,14 @@
             '<div class="lmem-vig"></div>' +
             '<div class="lmem-pop lmem-shelf"><div class="lmem-pick-box"><p class="lmem-pick-title">收過的牌</p><div class="lmem-shelf-list"></div><div class="lmem-shelf-act"></div>' +
               '<div class="lmem-pick-foot"><button type="button" class="lmem-link" data-act="back">返回</button></div></div></div>' +
-            '<img class="lmem-plate" alt="">' +
-            '<div class="lmem-slot">' +
-              '<div class="lmem-halo"></div><div class="lmem-shadow"></div>' +
-              '<div class="lmem-tilt"><div class="lmem-card"><div class="lmem-face back"><div class="lmem-later"></div></div><div class="lmem-face front"><div class="lmem-name"><b></b><span></span></div></div></div></div>' +
+            '<img class="lmem-plate" alt=""><div class="lmem-dusk"></div>' +
+            '<div class="lmem-slot" role="button" tabindex="0" aria-label="這張牌">' +
+              '<div class="lmem-rays"></div><div class="lmem-halo"></div><div class="lmem-shadow"></div>' +
+              '<div class="lmem-tilt"><div class="lmem-card"><div class="lmem-face back"><div class="lmem-later"></div></div><div class="lmem-face front"><div class="lmem-heat"></div><div class="lmem-name"><b></b><span></span></div></div></div><div class="lmem-ring"><i></i></div></div>' +
+              '<canvas class="lmem-motes"></canvas>' +
             '</div>' +
             '<div class="lmem-wait-note">牌面還沒浮上來……</div>' +
-            '<div class="lmem-pop lmem-after"><button type="button" class="lmem-btn breathe" data-act="enter">走進這段回憶</button><button type="button" class="lmem-link" data-act="close">收起來</button></div>' +
+            '<div class="lmem-wait-note lmem-hold"><span class="a">' + HOLD_TIP + '</span><span class="b">別放開……</span></div>' +
             '<div class="lmem-out"></div><div class="lmem-sub"></div>' +
             '<div class="lmem-corner"><button type="button" class="lmem-mini" data-act="skip" hidden>略過</button><button type="button" class="lmem-mini lmem-close" data-act="close" title="關閉">✕</button></div>' +
         '</div>';
@@ -1604,9 +1649,12 @@
         _sfx(R.flip);
         R.step = 'flipped';
         _later(() => {
-            const enter = R.q('[data-act="enter"]');
-            enter.hidden = !R.result;
-            R.q('.lmem-after').classList.add('on');
+            if (R.step !== 'flipped') return;
+            R.q('.lmem-close').textContent = '收起來';        // 牌已經收好了，右上角那顆就是收起來
+            if (!R.result) return;                              // 讀不出來的牌沒有地方可以走進去
+            R.canHold = true;
+            R.q('.lmem-slot').setAttribute('aria-label', HOLD_TIP);
+            R.q('.lmem-hold').classList.add('on');
         }, 900);
     }
     function _bindCard() {
@@ -1638,8 +1686,17 @@
         });
         R.root.addEventListener('pointerleave', () => { if (R) R.near = 0; });
         let downAt = null;
-        slot.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
-        slot.addEventListener('pointerup', (e) => { const d = downAt; downAt = null; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 8) _flip(); });
+        slot.addEventListener('pointerdown', (e) => {
+            if (e.button) return;
+            downAt = { x: e.clientX, y: e.clientY };
+            if (R.canHold) { try { slot.setPointerCapture(e.pointerId); } catch (x) {} _holdOn(); }   // 手指滑出牌外也算按著
+        });
+        slot.addEventListener('pointerup', (e) => { const d = downAt; downAt = null; _holdOff(); if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 8) _flip(); });
+        ['pointercancel', 'lostpointercapture', 'blur'].forEach(n => slot.addEventListener(n, () => { downAt = null; _holdOff(); }));
+        slot.addEventListener('contextmenu', (e) => e.preventDefault());        // 手機長按會跳選單，把按著的那一下切斷
+        const key = (e) => e.key === 'Enter' || e.key === ' ';
+        slot.addEventListener('keydown', (e) => { if (!key(e)) return; e.preventDefault(); if (e.repeat) return; if (R.canHold) _holdOn(); else _flip(); });
+        slot.addEventListener('keyup', (e) => { if (key(e)) _holdOff(); });
         const frame = (now) => {
             if (!R) return;
             R.raf = requestAnimationFrame(frame);
@@ -1652,6 +1709,7 @@
             const gx = R.tx * R.near + Math.sin(th) * .35 * idle * R.fx, gy = R.ty * R.near + Math.sin(th + 1.9) * .28 * idle * R.fx;
             R.cx += (gx - R.cx) * .1; R.cy += (gy - R.cy) * .1;
             const st = slot.style, tilt = .25 + R.lift * .75;
+            _holdFrame(now, st);
             st.setProperty('--ry', (R.cx * 14 * tilt).toFixed(2) + 'deg');
             st.setProperty('--rx', (-R.cy * 9 * tilt).toFixed(2) + 'deg');
             st.setProperty('--mx', (50 + R.cx * 50).toFixed(2) + '%');
@@ -1667,6 +1725,106 @@
             }
         };
         R.raf = requestAnimationFrame(frame);
+    }
+
+    // ── 按住牌走進回憶：金線從底下兩側往上爬，在頂端碰頭就進去；中途放手，光退回去，什麼都不發生 ──
+    //   R.ch＝蓄了多少（0～1）。抖、透光、光點、桌面變暗、鏡頭靠近全照它算；沒按的時候只有底邊每三秒亮一下，提醒這裡可以按
+    function _holdOn() {
+        if (!R || !R.canHold || R.holding) return;
+        R.holding = true; R.holdAt = performance.now();
+        R.q('.lmem-hold').classList.add('go');
+        _hum(true); _buzz(8);
+    }
+    function _holdOff() {
+        if (!R || !R.holding) return;
+        R.holding = false;
+        R.q('.lmem-hold').classList.remove('go');
+        _hum(false);
+        if (performance.now() - R.holdAt < 260) {       // 只點了一下：小字跳一下，說明要按住
+            const t = R.q('.lmem-hold'); t.classList.remove('nudge'); void t.offsetWidth; t.classList.add('nudge');
+        }
+    }
+    function _holdFull() {
+        R.canHold = false; R.holding = false; R.ch = 1; R.burstAt = performance.now();
+        R.q('.lmem-hold').classList.remove('on', 'go');
+        R.q('.lmem-slot').classList.add('burst');
+        _hum(false); _buzz(35);
+        R.q('.lmem-frame').style.transform = '';        // 從靠近到一半的地方接著推進去（.lmem.zoom）
+        _enter();
+    }
+    function _buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }     // iPhone 沒有這個，靠畫面和聲音
+    const CALM = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+    function _holdFrame(now, st) {
+        const dt = Math.min(50, now - (R.holdT || now)); R.holdT = now;
+        const was = R.ch || 0;
+        if (R.canHold) {
+            if (R.holding) R.ch = Math.min(1, was + (now - R.holdAt < 90 ? 0 : dt / HOLD_MS));
+            else R.ch = Math.max(0, was - dt / 420);
+            if (R.ch >= 1) { _holdFull(); if (!R) return; }
+        }
+        const c = R.ch || 0, beat = R.canHold && !c ? Math.pow(Math.max(0, Math.sin((now - R.endAt) / 3000 * Math.PI * 2)), 6) * .13 : 0;
+        if (!c && !was && !beat && !R.beat) return;
+        R.beat = beat;
+        st.setProperty('--ch', c.toFixed(3)); st.setProperty('--rg', Math.max(c, beat).toFixed(3));
+        const burst = R.burstAt ? Math.max(0, 1 - (now - R.burstAt) / 220) : 1;                 // 滿了就不抖了
+        const amp = R.calm == null ? ((R.calm = CALM()) ? 0 : 1) : R.calm ? 0 : 1, a = Math.pow(c, 1.5) * burst * amp, w = R.slotW || (R.slotW = R.q('.lmem-slot').offsetWidth);
+        st.setProperty('--sx', ((Math.sin(now * .151) + Math.sin(now * .217 + 1.3)) * a * w * .0085).toFixed(2) + 'px');
+        st.setProperty('--sy', ((Math.sin(now * .173 + .7) + Math.sin(now * .239 + 2.1)) * a * w * .0065).toFixed(2) + 'px');
+        st.setProperty('--sr', (Math.sin(now * .129 + .4) * a * 1.1).toFixed(2) + 'deg');
+        R.q('.lmem-dusk').style.opacity = (c * .8).toFixed(3);
+        if (R.canHold) R.q('.lmem-frame').style.transform = c ? 'scale(' + (1 + c * c * .09).toFixed(4) + ')' : '';
+        _humAt(c);
+        _motes(dt, c);
+    }
+    // 光點從四周被吸進牌裡
+    function _motes(dt, c) {
+        const cv = R.q('.lmem-motes'), W = cv.clientWidth, H = cv.clientHeight;
+        if (!W) return;
+        const M = R.motes || (R.motes = []);
+        if (!c && !M.length) return;
+        const g = R.moteG || (cv.width = Math.round(W), cv.height = Math.round(H), R.moteG = cv.getContext('2d'));
+        R.moteDue = (R.moteDue || 0) + (R.holding || R.burstAt ? dt * (.02 + c * .09) : 0);
+        while (R.moteDue > 1 && M.length < 90) {
+            R.moteDue--;
+            const an = Math.random() * 6.283, d = .8 + Math.random() * .25;
+            M.push({ x: W / 2 + Math.cos(an) * W * .5 * d, y: H / 2 + Math.sin(an) * H * .5 * d, v: .05 + Math.random() * .05, r: .8 + Math.random() * 1.6, h: Math.random() < .25 });
+        }
+        g.clearRect(0, 0, cv.width, cv.height);
+        g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+        const hw = W / 2 / 2.1, hh = H / 2 / 1.7;             // 牌的半寬、半高（跟 .lmem-motes 的大小對著）
+        for (let i = M.length - 1; i >= 0; i--) {
+            const m = M[i], dx = W / 2 - m.x, dy = H / 2 - m.y, L = Math.hypot(dx, dy) || 1;
+            m.v += dt * .00055 * (1 + c);
+            const sx = dx / L * m.v * dt, sy = dy / L * m.v * dt;
+            m.x += sx; m.y += sy;
+            const inX = Math.abs(m.x - W / 2) / hw, inY = Math.abs(m.y - H / 2) / hh, near = Math.max(inX, inY);
+            if (near < .92) { M.splice(i, 1); continue; }
+            const al = Math.min(1, (near - .9) * 4) * Math.min(1, (L / (Math.min(W, H) * .5)) * 1.2) * (.35 + c * .65);
+            g.strokeStyle = m.h ? 'rgba(190,150,255,' + al.toFixed(3) + ')' : 'rgba(255,216,146,' + al.toFixed(3) + ')';
+            g.lineWidth = m.r; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x - sx * 2.6, m.y - sy * 2.6); g.stroke();
+        }
+    }
+    // 蓄力的低鳴：跟著按了多久往上走、放手就退，錄好的音檔對不上，所以現場算。滿了交給拉近那聲
+    function _hum(on) {
+        try {
+            if (on && !R.hum) {
+                const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+                const x = new AC(), n = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), d = n.getChannelData(0);
+                let b = 0; for (let i = 0; i < d.length; i++) { b = b * .985 + (Math.random() * 2 - 1) * .12; d[i] = b; }
+                const src = x.createBufferSource(), lp = x.createBiquadFilter(), low = x.createOscillator(), lg = x.createGain(), out = x.createGain();
+                src.buffer = n; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 140; low.frequency.value = 46; lg.gain.value = .5; out.gain.value = 0;
+                src.connect(lp); lp.connect(out); low.connect(lg); lg.connect(out); out.connect(x.destination); src.start(); low.start();
+                R.hum = { x, lp, low, out };
+            }
+            if (R.hum && on && R.hum.x.state === 'suspended') R.hum.x.resume();
+        } catch (e) {}
+    }
+    function _humAt(c) {
+        const h = R.hum; if (!h) return;
+        const t = h.x.currentTime, live = R.holding ? 1 : 0;
+        h.out.gain.setTargetAtTime(live * (.05 + c * .3), t, live ? .06 : .09);
+        h.lp.frequency.setTargetAtTime(140 + c * c * 900, t, .05);
+        h.low.frequency.setTargetAtTime(46 + c * 34, t, .05);
     }
 
     // ── 改天吧：整片往下滑出去、暗掉，字幕在中間、紫薇說一句，收起來 ──
@@ -1691,7 +1849,6 @@
     }
     function _zoomInto(fn) {
         R.step = 'entering';
-        R.q('.lmem-after').classList.remove('on');
         R.root.classList.add('zoom');
         _sfx(R.zoom);   // close() 不停它：牌拉近到進劇情是一口氣的
         R.bgmGoal = 0;
@@ -1750,7 +1907,7 @@
             if (dead) return;
             at = k;
             win.__AURELIA_SIDE_STORY_END = hook;
-            const c = rec.acts[k].content;
+            const c = _actText(rec, k);
             const p = P(); if (p && p.switchPage) p.switchPage('page-game');
             try { V.earlybirdFromText(c); } catch (e) {}
             V._startWithLoader(c, null, { replay: true });   // 開場 loading 接手幕布（沒圖可等就直接收掉開演）
@@ -1819,7 +1976,7 @@
                 at = from;
                 _youngNow = plan0.map;
                 win.__AURELIA_SIDE_STORY_END = hook;
-                window._lobbyPendingChapter = { title, storyId: THEATER, storyTitle: '記憶迴廊', content: rec.acts[from].content, createdAt: Date.now() };
+                window._lobbyPendingChapter = { title, storyId: THEATER, storyTitle: '記憶迴廊', content: _actText(rec, from), createdAt: Date.now() };
                 if (CC && CC.showVnPanel) CC.showVnPanel('autoload');
                 else startAct(from);
             } else if (rec.acts[from]) {
@@ -2023,7 +2180,6 @@
         else if (act === 'later') _leave();
         else if (act === 'back') _backToWait();
         else if (act === 'skip') _skip();
-        else if (act === 'enter') { if (R.step === 'flipped') _enter(); }
         else if (act === 'close') close();
     }
 
@@ -2034,6 +2190,7 @@
         r.timers.forEach(clearTimeout); clearInterval(r.volTimer); cancelAnimationFrame(r.raf);
         [r.bgm, r.askVoice, r.chime, r.leave, r.flip].forEach(a => { try { a.pause(); a.src = ''; } catch (e) {} });
         Object.keys(r.v).forEach(k => { try { r.v[k].pause(); r.v[k].removeAttribute('src'); r.v[k].load(); } catch (e) {} });
+        if (r.hum) try { r.hum.x.close(); } catch (e) {}
         if (r.speckUrl) try { URL.revokeObjectURL(r.speckUrl); } catch (e) {}
         try { r.root.remove(); } catch (e) {}
         // 解開紫薇這把鎖；要去播回憶的話劇情會自己掛 'vn' 那把，大廳照樣安靜

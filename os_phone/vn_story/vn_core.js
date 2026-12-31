@@ -2174,6 +2174,13 @@
                 const d = this.avatars && this.avatars[name];
                 if (!d || /^none$/i.test(String(d).trim())) return;
                 const rec = await VN_Cache.get('avatar_cache', name);
+                // 記憶迴廊裡先畫過的人（src:'memory'）畫的是回憶那時候的樣子：主線正式寫了他的長相 → 那張不用了，照主線這行重畫
+                if (rec && rec.src === 'memory') {
+                    if (rec.prompt === d || (this.sidePlay && this.sidePlay())) return;
+                    await VN_Cache.delete('avatar_cache', name);
+                    delete this._avatarMemCache[name]; delete this._faceMemCache[name];
+                    return;
+                }
                 if (!rec || rec.src !== 'summary' || rec.prompt === d) return;
                 const nrec = Object.assign({}, rec, { prompt: d });
                 delete nrec.src;
@@ -2249,6 +2256,9 @@
         _charRec: function (prompt, img, base) {
             const rec = Object.assign({}, base || {}, { prompt: prompt, url: img.dataUrl, face: img.face || undefined, chibi: img.chibi || undefined, chibiSide: img.chibiSide || undefined, chibiBack: img.chibiBack || undefined });
             if (VN_Config.data.spriteDirect === true) rec.isSprite = true;
+            if (base) delete rec.src;      // 使用者自己按重畫的：不再算猜的、不會被換掉
+            const sp = base ? null : (this.sidePlay && this.sidePlay());
+            if (sp && sp.id === 'memory_theater') rec.src = 'memory';     // 記憶迴廊先畫的配角：那時候的樣子，見 _refreshGuessedLook
             return rec;
         },
         _makeCharImageOne: async function(prompt, exp, force) {
