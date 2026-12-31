@@ -22,7 +22,7 @@
     //   每一間都隨時能點：人在那一間＝直接開，在別間＝走過去再開
     const VIO = 'rgba(176,140,255,.95)', BLUE = 'rgba(96,190,255,.95)', AMB = 'rgba(255,206,110,.95)', GRN = 'rgba(110,255,170,.95)';
     const SPOTS = [
-        { s: 'hall', open: 'worldgate', n: '世界門', k: ['hcore'], r: [1000, -70, 180, 300], o: [1090, 58, 106, 116], c: BLUE },   // o＝點得到的橢圓[中心x, 中心y, 半寬, 半高]：只有上面會轉的核心，圓檯不算
+        { s: 'hall', open: 'worldgate', n: '世界門', k: ['hcore'], r: [1000, -70, 180, 300], o: [1090, 58, 106, 116], t: 282, c: BLUE },   // o＝點得到的橢圓[中心x, 中心y, 半寬, 半高]：只有上面會轉的核心，圓檯不算；t＝名牌的底邊放到哪（圓檯上站得了人，名牌要在檯子下緣，不蓋到人）
         { s: 'cafe', open: 'shelfBook', n: '角色與世界書', r: [152, 84, 122, 122], draw: true, c: AMB },
         { s: 'cafe', open: 'cafeCounter', n: '菜單', r: [-256, 172, 40, 46], own: true },   // 光和點擊書咖那支自己有
         { s: 'exchange', open: 'exchange', n: '交易所', k: ['xcounter'], c: BLUE },
@@ -315,7 +315,7 @@
             const q = SPOTS.find(q => q.s === b.S.scene && q.open === h.open), r = q && q.r; if (!r) continue;
             const p = toOld(f, r[0], r[1]);
             h.box = { x: p[0], y: p[1], w: r[2] / f.s, h: r[3] / f.s };
-            Object.assign(h.el.style, { left: h.box.x + 'px', top: h.box.y + 'px', width: h.box.w + 'px', height: h.box.h + 'px' });
+            Object.assign(h.el.style, { left: h.box.x + 'px', top: h.box.y + 'px', width: h.box.w + 'px', height: (q.t ? (q.t - r[1]) / f.s : h.box.h) + 'px' });
         }
         const L = LOOK[b.S.scene]; if (L && window.LobbyLook && window.LobbyLook.place) window.LobbyLook.place(file => {
             const k = Object.keys(L).find(k => file.indexOf(k === 'bed_' ? 'obj_bed_' : k) >= 0), v = k && L[k], r = v && rectOf([v], Array.isArray(v) ? v : null); if (!r) return null;
