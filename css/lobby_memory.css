@@ -110,7 +110,7 @@
     perspective: 900px; display: none; cursor: pointer;
     --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; --hyp: 0; --lift: 0; --fx: 0;
 }
-.lmem.end .lmem-slot { display: block; }
+.lmem.cardin .lmem-slot, .lmem.end .lmem-slot { display: block; }   /* cardin＝真牌先疊在影片最後一格上，畫好才換空桌面（end） */
 .lmem-slot.wait { cursor: progress; }
 .lmem-shadow {
     position: absolute; inset: 4% 6%; border-radius: 6%; pointer-events: none; background: rgba(0,0,0,.75); filter: blur(18px);

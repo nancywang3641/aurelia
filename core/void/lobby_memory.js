@@ -16,7 +16,7 @@
 //      11-26 起分三幕（起、轉、收）：每幕演完使用者替那時候的他選，下一幕照選的寫（_play／_actsUi）
 //   ⑦ 展示櫃：抽過的牌一張一筆收著（app_data draws），等待那步「看收過的牌」→ 再走一次／接著走
 // 11-26 選定的玩法：角色過去的某個節點（不是一日遊、不是同一件事換眼睛看）。
-// 小樣：參考資料/ZHIWEI_CARD_END_LAB.html；素材（影片、聲音、牌背、記憶圖）在 sound-files 的 zhiwei_draw_v1/
+// 小樣：參考資料/ZHIWEI_CARD_END_LAB.html；素材（影片、聲音、牌背、記憶圖）在 sound-files 的 zhiwei_draw_v5/（影片、桌面、牌背）、zhiwei_draw_v1/
 // ----------------------------------------------------------------
 (function () {
     'use strict';
@@ -24,24 +24,23 @@
 
     // 素材鎖在 sound-files 那一版（影片走 GitHub raw：jsDelivr 不給 mp4；鎖版本才不會被快取搞混）
     const RAW = 'https://raw.githubusercontent.com/nancywang3641/sound-files/c9b13545efd3c807932f1d5fecf64bc08a1948ca/zhiwei_draw_v1/zhiwei_draw_v1/';
-    // 詢問 11-26 換成 Gemini 生的開口版（「又見面了…」）：原檔 1.5 秒起切，畫面、聲音照舊分兩支（一起播畫面會抖）
-    //   聲音同晚換成學姐（MiniMax danya_xuejie），三段各自對到嘴巴開始動的秒數（0.71／2.55／5.21）。
-    //   🚨 不加 emotion：抽卡那四句是不帶情緒念的（音高約 220～240Hz）；加 happy 會高到 258Hz、亮一截，聽起來不像同一個人。
-    //   最後一版＝骰十次挑第 8 個：斷句改成「又见面了……今天，想问问自己的事？还是，想听一段别人的往事？」，7.9 秒講完（影片 8.05 秒才交棒給等待，不會被切）；十個的試看在本機 tmp/zhiwei/pick/
-    const RAW2 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/c159eb263aaa7b40b297c1116d27fb812a2daaef/zhiwei_draw_v2/';
+    // 三段影片 1080p（2027-01-01）：詢問、等待、抽卡同一套衣服，要換就三段一起換，不然中途會換衣服。
+    //   詢問的畫面、聲音分兩支（一起播畫面會抖）；配音照嘴巴開口的秒數分段放好、8.25 秒講完（影片 8.59 秒才交棒給等待，不會被切）。
+    //   抽卡最後一格＝空桌面 plate＋真牌 card（同一格做出來的，換上去看不出來）；要換抽卡影片，這兩張跟著重做。做法在本機 tmp/zhiwei/draw/、tmp/zhiwei/up5/
+    const RAW5 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/24cf0abefb1184ac8f45e928826ff6105c86470d/zhiwei_draw_v5/';
     // 翻牌、走進回憶拉近的兩個音效（11-27 生成）：剪掉前後空白、音量對齊 chime，本機 tmp/zhiwei/sfx/
     const RAW3 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/1ae6f80b38b117afa261268c544b802ad00f2701/zhiwei_draw_v2/';
     const A = {
-        ask: RAW2 + 'ask.mp4', askVoice: RAW2 + 'ask_voice_xuejie3.m4a', wait: RAW + 'wait.mp4', draw: RAW + 'draw.mp4',
+        ask: RAW5 + 'ask.mp4', askVoice: RAW5 + 'ask_voice.m4a', wait: RAW5 + 'wait.mp4', draw: RAW5 + 'draw.mp4',
         bgm: RAW + 'bgm.mp3', chime: RAW + 'chime.mp3', leave: RAW + 'leave.mp3',
         flip: RAW3 + 'card_flip.mp3', zoom: RAW3 + 'zoom_in.mp3',
-        plate: RAW + 'plate.webp', back: RAW + 'card_back.webp',
+        plate: RAW5 + 'plate.webp', card: RAW5 + 'card_real.webp', back: RAW5 + 'card_back.webp',   // card＝桌上那張真牌（去背、形狀照影片）；back＝其他地方的牌背（正長方形）
         mem: [1, 2, 3, 4, 5, 6].map(i => RAW + 'mem' + i + '.webp'),
     };
     const APP = 'memory_bar';               // OS_DB app_data：global::meta（看過完整版沒）、chat:<故事>::draws（抽過的回憶）
     const THEATER = 'memory_theater';       // vn_core.js 的 THEATER_ID 認得這個：播完換回原本的故事
     const BGM = { full: .32, duck: .2 };
-    const DRAW_SKIP_AT = 9;                 // 略過抽卡：跳到倒數幾秒（推牌那段）
+    const DRAW_SKIP_AT = 4.8;                // 略過抽卡：跳到倒數幾秒（推牌那段）
     const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
     let R = null;   // 開著時的那一份（DOM、計時器、狀態）
@@ -982,12 +981,14 @@
         const q = (s) => root.querySelector(s);
         const v = { ask: q('[data-v="ask"]'), wait: q('[data-v="wait"]'), draw: q('[data-v="draw"]') };
         q('.lmem-plate').src = A.plate;
-        q('.lmem-face.back').style.backgroundImage = "url('" + A.back + "')";
+        q('.lmem-face.back').style.backgroundImage = "url('" + A.card + "')";
         R = {
             root, q, v, step: '', tok: 0, timers: [], live: false, endAt: 0, fx: 0, lift: 0, cx: 0, cy: 0, tx: 0, ty: 0, near: 0,
             bgm: new Audio(), askVoice: new Audio(), chime: new Audio(), leave: new Audio(), flip: new Audio(), zoom: new Audio(),
+            cardImg: new Image(),               // 牌背先抓好，換真牌那刻才不用等
             bgmGoal: 0, zTop: 1, job: null, result: null, person: null, sid: _storyId(), seen: false, raf: 0, vnObs: null,
         };
+        R.cardImg.src = A.card;
         R.bgm.loop = true; R.bgm.volume = 0; R.chime.volume = .7; R.flip.volume = .85; R.zoom.volume = .8;
         // 大廳自己的背景音樂先停（紫薇這邊有自己的）：掛一把鎖（VoidAmbient.lock），收起來再解開
         try { const VT = window.VoidTerminal; if (VT && VT.suspendLobbyActivity) VT.suspendLobbyActivity('memory', () => !!R); } catch (e) {}
@@ -1562,8 +1563,16 @@
     }
 
     // ── 真牌 ──
+    // 換成真牌：影片停在最後一格，真牌先疊上去（同一格做的，看不出來），確定圖解開、畫出來了才蓋上空桌面。
+    //   🚨 不能同時換：牌那格平常是 display:none，瀏覽器這時才去抓牌背，桌面先蓋上去，牌會不見一下（手機尺寸量到過）
     function _toCard() {
-        R.step = 'card'; R.live = true; R.endAt = performance.now(); _skipBtn(false);
+        if (R.root.classList.contains('cardin')) return;
+        _skipBtn(false); R.root.classList.add('cardin');
+        const tok = R.tok, wait = new Promise(r => setTimeout(r, 1500));
+        Promise.race([R.cardImg.decode().catch(() => wait), wait]).then(() => { if (R && R.tok === tok) _later(() => { if (R.step === 'draw') _cardOn(); }, 160); });
+    }
+    function _cardOn() {
+        R.step = 'card'; R.live = true; R.endAt = performance.now();
         R.root.classList.add('end'); R.bgmGoal = BGM.full;
         if (!R.seen) { R.seen = true; _markSeen(); }
         try { R.chime.currentTime = 0; R.chime.play().catch(() => {}); } catch (e) {}
