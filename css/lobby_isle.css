@@ -30,3 +30,6 @@
 .lstage-isle-wait .lstage-joy { display: none !important; }
 /* 坐著的時候：旁邊家具的名牌、查看先收起來，不蓋在人身上 */
 .lisle-sat .lstage-hotspot-chip, .lisle-sat .lstage-look-chip { display: none !important; }
+/* 滑過家具＝走近時那塊名牌（同一塊，不另外冒一個） */
+.lstage-isle .lstage-hotspot.is-hov .lstage-hotspot-chip { opacity: 1; transform: translateY(0); }
+.lisle-hov .lstage-hotspot:not(.is-hov) .lstage-hotspot-chip { opacity: 0 !important; }

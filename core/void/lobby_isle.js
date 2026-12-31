@@ -22,7 +22,7 @@
     //   每一間都隨時能點：人在那一間＝直接開，在別間＝走過去再開
     const VIO = 'rgba(176,140,255,.95)', BLUE = 'rgba(96,190,255,.95)', AMB = 'rgba(255,206,110,.95)', GRN = 'rgba(110,255,170,.95)';
     const SPOTS = [
-        { s: 'hall', open: 'worldgate', n: '世界門', k: ['hcore'], r: [1000, -70, 180, 300], c: BLUE },
+        { s: 'hall', open: 'worldgate', n: '世界門', k: ['hcore'], r: [1000, -70, 180, 300], o: [1090, 58, 106, 116], c: BLUE },   // o＝點得到的橢圓[中心x, 中心y, 半寬, 半高]：只有上面會轉的核心，圓檯不算
         { s: 'cafe', open: 'shelfBook', n: '角色與世界書', r: [152, 84, 122, 122], draw: true, c: AMB },
         { s: 'cafe', open: 'cafeCounter', n: '菜單', r: [-256, 172, 40, 46], own: true },   // 光和點擊書咖那支自己有
         { s: 'exchange', open: 'exchange', n: '交易所', k: ['xcounter'], c: BLUE },
@@ -239,7 +239,19 @@
             }
             let p = toIsle(f, n.x, n.y);
             // 舊房間能站的地方，島上可能擺了東西：站著的人挪到最近的空地（走動中的不管，免得一頓一頓）
-            if (!n.walking && !n.follow && (n._isleX !== n.x || n._isleY !== n.y)) { const q = I.clear(p[0], p[1]); if (q) { const o = toOld(f, q[0], q[1]); n.x = o[0]; n.y = o[1]; p = q; b.placeNpcExtras(n); } n._isleX = n.x; n._isleY = n.y; }
+            //   已經在畫面上的用走的過去，不要一下子跳開
+            if (n.walking || n.follow || b.S.talkTarget === n || n._theaterFrozen) n._go = null;
+            else if (n._go) {
+                const g = n._go, vx = g[0] - p[0], vy = g[1] - p[1], d = Math.hypot(vx, vy), k = Math.min(1, Math.min(.1, (performance.now() - g[2]) / 1000) * 46 / (d || 1)); g[2] = performance.now();
+                p = [p[0] + vx * k, p[1] + vy * k]; const o = toOld(f, p[0], p[1]); n.x = o[0]; n.y = o[1]; b.placeNpcExtras(n); n._isleX = n.x; n._isleY = n.y;
+                if (k >= 1) n._go = null; else { const dir = Math.abs(vx) >= Math.abs(vy) ? (vx < 0 ? 1 : 2) : vy < 0 ? 3 : 0; if (n.sheet || n.views) n.dir = dir; L.push({ key: n.key || n.name, name: n.name, x: p[0], y: p[1], ext: () => sprite(n, dir, true) }); continue; }
+            }
+            else if (n._isleX !== n.x || n._isleY !== n.y) {
+                const q = standAt(p[0], p[1]);
+                if (q && n._isleSeen) n._go = [q[0], q[1], performance.now()];
+                else { if (q) { const o = toOld(f, q[0], q[1]); n.x = o[0]; n.y = o[1]; p = q; b.placeNpcExtras(n); } n._isleX = n.x; n._isleY = n.y; }
+            }
+            n._isleSeen = true;
             L.push({ key: n.key || n.name, name: n.name, x: p[0], y: p[1], ext: () => sprite(n, n.dir != null && (n.sheet || n.views) ? n.dir : 0, n.walking) });
         }
         I.sync(L);
@@ -313,11 +325,32 @@
     // 島上這一點有沒有能點的家具（講話中、序章不給點）
     function spotAt(x, y) {
         const b = B(); if (!on || !b || b.S.talkTarget || window.LobbyIntro && window.LobbyIntro.blocksExits) return null;
-        return SPOTS.find(p => !p.own && p.r && x > p.r[0] && x < p.r[0] + p.r[2] && y > p.r[1] && y < p.r[1] + p.r[3]) || null;
+        return SPOTS.find(p => !p.own && p.r && (p.o ? ((x - p.o[0]) / p.o[2]) ** 2 + ((y - p.o[1]) / p.o[3]) ** 2 < 1 : x > p.r[0] && x < p.r[0] + p.r[2] && y > p.r[1] && y < p.r[1] + p.r[3])) || null;
+    }
+    // 書咖櫃檯（菜單）：範圍跟書咖那支的 inBar 一樣
+    const BAR = [-254, 172, 182, 76], onBar = (x, y) => !!on && x > BAR[0] && x < BAR[0] + BAR[2] && y > BAR[1] && y < BAR[1] + BAR[3];
+    // 小人站在這裡會不會擋到能點的家具（人大約寬 34、高 50）
+    const blocksSpot = (x, y) => SPOTS.concat({ r: BAR }).some(p => p.r && x + 17 > p.r[0] && x - 17 < p.r[0] + p.r[2] && y > p.r[1] && y - 50 < p.r[1] + p.r[3]);
+    // 站著的人該挪去哪：腳下有東西、或擋到能點的家具，就找同一間裡最近的空地；不用挪回 null
+    function standAt(x, y) {
+        const W = fr.contentWindow.ISWalk, free = (a, c) => W.free(1, a, c), room = at(x, y);
+        if (free(x, y) && !blocksSpot(x, y)) return null;
+        for (let r = 12; r < 260; r += 12) for (let i = 0; i < 20; i++) {
+            const a = Math.PI / 2 + i * Math.PI / 10 * (i % 2 ? 1 : -1), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r;
+            if (at(X, Y) === room && !blocksSpot(X, Y) && free(X, Y) && free(X + 8, Y) && free(X - 8, Y)) return [X, Y];
+        }
+        return I.clear(x, y);
     }
     // 空椅子：滑過去浮「坐下」，點了走過去坐；坐著的那張再點一次站起來
     function chairAt(x, y) { const b = B(); return on && b && !b.S.talkTarget && I.seatAt ? I.seatAt(x, y) : null; }
-    function overAt(x, y) { const p = spotAt(x, y); if (p) return p; const s = chairAt(x, y); return s ? { n: s.by ? '站起來' : '坐下', r: [s.x - 15, s.y - 24, 30, 36], tag: [s.x, s.y - (s.by ? 52 : 30)], dark: B().S.scene === 'room404' } : null; }
+    // 滑鼠滑到家具：浮出來的就是走近時那一塊名牌，不另外畫；滑著別件的時候，走近的那塊先收起來
+    const chipOf = p => { const b = B(); return p && p.s && b && b.S.scene === p.s && (b.S.hotspots || []).find(h => h.open === p.open) || null; };
+    let hovEl = null;
+    function hoverChip(p) {
+        const h = chipOf(p), e = h && h.el, l = $left(); if (l) l.classList.toggle('lisle-hov', !!p);
+        if (e === hovEl) return; if (hovEl) hovEl.classList.remove('is-hov'); hovEl = e || null; if (e) e.classList.add('is-hov');
+    }
+    function overAt(x, y) { const p = spotAt(x, y) || onBar(x, y) && !(B() && B().S.talkTarget) && SPOTS.find(q => q.own) || null; hoverChip(p); if (p) return p; const s = chairAt(x, y); return s ? { n: s.by ? '站起來' : '坐下', r: [s.x - 15, s.y - 24, 30, 36], tag: [s.x, s.y - (s.by ? 52 : 30)], dark: B().S.scene === 'room404' } : null; }
     // 書裡的角色會自己去坐一陣子（書咖和大廳），講話、演小劇場、跟著走的不動
     const SITTER = /^(jr_|bk_)/; let sitT = 0;
     function sitters(b) {
@@ -395,7 +428,7 @@
             wireDress(w);
             sync();
         },
-        over: overAt,
+        over: overAt, out() { hoverChip(null); return null; }, chip: p => !!chipOf(p),
         nearSpot() { const b = B(), m = I && I.me(), h = b && !(m && m.sat) && b.S.hsNear; return h && SPOTS.find(p => !p.own && p.s === b.S.scene && p.open === h.open) || null; },
         fail() { failed++; console.warn('[LobbyIsle] 浮島沒讀到'); drop(); waiting(); },
         frame,
@@ -409,8 +442,16 @@
             const s = chairAt(x, y); if (s) { I.sit(s); return true; }
             return false;
         },
-        person(n, x, y) { if (pressed || eat) { pressed = eat = false; return true; } if (n.me) { const c = !n.sat && chairAt(x, y); if (n.sat) I.stand(); else if (c) I.sit(c); return true; } if (n.host && talk(n)) return true; const b = B(), p = !n.host && spotAt(x, y); if (p) { openSpot(p); return true; }   // 路人剛好站在家具前面：算點家具
-            if (b && b.S.talkTarget) { LB().endTalk(); return true; } return false; },   // 講話中點到路人也算點空地
+        // 點到小人：站在能點的家具前面的，一律算點家具（管理員、店員在櫃檯後面，點到櫃檯上方露出來的上半身才算點他）
+        person(n, x, y) {
+            if (pressed || eat) { pressed = eat = false; return true; }
+            const b = B(), boss = BOSS[n.key], own = (boss || n.crew) && y < n.y / 2.5 - 14 && Math.abs(x - n.x / 2.5) < 18, p = !own && !n.sat && !(b && b.S.talkTarget) && (spotAt(x, y) || onBar(x, y) && 'menu');
+            if (n.me && !n.sat) { const c = chairAt(x, y); if (c) { I.sit(c); return true; } }
+            if (p) { if (p === 'menu') host.menu(); else openSpot(p); return true; }
+            if (n.me) { if (n.sat) I.stand(); return true; }
+            if (n.host && talk(n)) return true;
+            if (b && b.S.talkTarget) { LB().endTalk(); return true; } return false;   // 講話中點到路人也算點空地
+        },
         menu() { const b = B(); if (!b) return; if (b.S.scene !== 'cafe') swap('cafe'); b.openPanel('ying'); },
         dishes() { if (!dishes) { dishes = []; try { window.OS_CAFE && window.OS_CAFE.getMenu && window.OS_CAFE.getMenu().then(m => { dishes = (m || []).map(d => d.name).filter(Boolean); }).catch(() => {}); } catch (e) {} } return dishes.length ? dishes : null; },
         async arts(max) {
