@@ -790,6 +790,22 @@ HATTER_SPEECH +
         },
         // 那一輪的他的頭像與Q版（書咖店員頁用）：{ head, chibi } 或 null
         guestLook: async (g) => { try { const h = await _guestCacheHit(g); return h ? { head: (h.VC.headOf ? h.VC.headOf(h.full) : h.full.url) || '', chibi: h.full.chibi || '' } : null; } catch (e) { return null; } },
+        // 記憶迴廊抽卡時星空裡的照片：那個故事的插圖（相簿記了畫到誰：his＝有他的、other＝其他的）＋背景，都只有鑰匙；read(哪一庫, 鑰匙) 才讀圖
+        //   標成限制級的插圖不拿
+        storyPics: async (chatId, name) => {
+            const none = { his: [], other: [], bgs: [], read: async () => '' };
+            try {
+                const VC = window.VN_Cache || (window.parent || window).VN_Cache;
+                const norm = w => !w ? '' : String(w).split(/[\\/]/).pop().replace(/\.jsonl?$/i, '').trim().replace(/\s+/g, '_');
+                const wn = norm(chatId), me = _zk(name);
+                if (!VC || !VC.getAllMeta || !wn) return none;
+                const mine = async (store) => (await _metaOf(VC, store)).filter(e => e.hasUrl && norm(VC.worldOf(e)) === wn);
+                const same = (n) => { const k = _zk(n); return !!k && !!me && (k === me || (k.length >= 2 && me.length >= 2 && (k.startsWith(me) || me.startsWith(k)))); };
+                const pics = (await mine('scene_cache')).filter(e => e.rating !== 'nsfw'), his = pics.filter(e => Array.isArray(e.cast) && e.cast.some(same));
+                return { his: his.map(e => e.key), other: pics.filter(e => !his.includes(e)).map(e => e.key), bgs: (await mine('bg_cache')).map(e => e.key),
+                    read: async (store, k) => { try { const v = await VC.getRaw(store, k); return (v && typeof v.url === 'string' && v.url) || ''; } catch (e) { return ''; } } };
+            } catch (e) { return none; }
+        },
         // 記憶迴廊的名字牌：{ name, rawName, chatId } → 立繪和那個故事的背景；holdArt(true/false)＝牌攤著的時候目錄只讀一次
         guestArt: async (g) => { try { return await _guestArt(g); } catch (e) { return null; } },
         holdArt: (on) => { _metaHold = on ? {} : null; },

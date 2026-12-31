@@ -142,6 +142,10 @@
 .lmem-sub.low { top: auto; bottom: 5%; margin-top: 0; }
 .lmem.stow .lmem-slot { transform: translate(150%, -4%) scale(.3); opacity: 0; transition: transform 1.3s cubic-bezier(.5, 0, .75, .4), opacity .8s ease .55s; }
 
+/* 星空裡的照片：蓋在影片上、跟整個窗一樣大（框是裁切過的，只畫看得到的那塊）；沒在畫就藏起來 */
+.lmem-sky { position: absolute; left: calc(50% - 50cqw); top: calc(50% - 50cqh); width: 100cqw; height: 100cqh; z-index: 2; pointer-events: none; visibility: hidden; }
+.lmem-sky.on { visibility: visible; }
+
 /* 真牌：影片最後一格換成空桌面＋這張（位置照影片 1920×1080 的 (754,199) 410×696） */
 .lmem-plate { opacity: 0; visibility: hidden; pointer-events: none; z-index: 2; }
 .lmem.end .lmem-plate { opacity: 1; visibility: visible; }

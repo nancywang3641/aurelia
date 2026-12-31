@@ -28,10 +28,12 @@
     //   詢問的畫面、聲音分兩支（一起播畫面會抖）；配音照嘴巴開口的秒數分段放好、8.25 秒講完（影片 8.59 秒才交棒給等待，不會被切）。
     //   抽卡最後一格＝空桌面 plate＋真牌 card（同一格做出來的，換上去看不出來）；要換抽卡影片，這兩張跟著重做。做法在本機 tmp/zhiwei/draw/、tmp/zhiwei/up5/
     const RAW5 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/24cf0abefb1184ac8f45e928826ff6105c86470d/zhiwei_draw_v5/';
+    // 抽卡那支 01-01 又換過一次：星空裡的照片從影片拿掉，改成現場畫（_skyLoad），才放得進那個故事自己的插圖
+    const RAW6 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/d7e532319ffd55e89ff94f4a12cf5467885f98d1/zhiwei_draw_v6/';
     // 翻牌、走進回憶拉近的兩個音效（11-27 生成）：剪掉前後空白、音量對齊 chime，本機 tmp/zhiwei/sfx/
     const RAW3 = 'https://raw.githubusercontent.com/nancywang3641/sound-files/1ae6f80b38b117afa261268c544b802ad00f2701/zhiwei_draw_v2/';
     const A = {
-        ask: RAW5 + 'ask.mp4', askVoice: RAW5 + 'ask_voice.m4a', wait: RAW5 + 'wait.mp4', draw: RAW5 + 'draw.mp4',
+        ask: RAW5 + 'ask.mp4', askVoice: RAW5 + 'ask_voice.m4a', wait: RAW5 + 'wait.mp4', draw: RAW6 + 'draw.mp4',
         bgm: RAW + 'bgm.mp3', chime: RAW + 'chime.mp3', leave: RAW + 'leave.mp3',
         flip: RAW3 + 'card_flip.mp3', zoom: RAW3 + 'zoom_in.mp3',
         plate: RAW5 + 'plate.webp', card: RAW5 + 'card_real.webp', back: RAW5 + 'card_back.webp',   // card＝桌上那張真牌（去背、形狀照影片）；back＝其他地方的牌背（正長方形）
@@ -978,6 +980,7 @@
             '<div class="lmem-vig"></div>' +
             '<div class="lmem-pop lmem-shelf"><div class="lmem-pick-box"><p class="lmem-pick-title">收過的牌</p><div class="lmem-shelf-list"></div><div class="lmem-shelf-act"></div>' +
               '<div class="lmem-pick-foot"><button type="button" class="lmem-link" data-act="back">返回</button></div></div></div>' +
+            '<canvas class="lmem-sky"></canvas>' +
             '<img class="lmem-plate" alt=""><div class="lmem-dusk"></div>' +
             '<div class="lmem-slot" role="button" tabindex="0" aria-label="這張牌">' +
               '<div class="lmem-rays"></div><div class="lmem-halo"></div><div class="lmem-shadow"></div>' +
@@ -1410,6 +1413,7 @@
         _pkPut(); R.q('.lmem-pick').classList.remove('on'); R.q('.lmem-vig').classList.remove('on');
         R.v.draw.currentTime = 0; const p = R.v.draw.play(); if (p && p.catch) p.catch(() => {});
         _show('draw'); R.bgmGoal = BGM.duck;
+        _skyLoad(person);
         _later(() => { R.v.wait.pause(); }, 450);
         _skipBtn(R.seen);
         const onEnd = () => { R && R.v.draw.removeEventListener('ended', onEnd); if (R && R.step === 'draw') _toCard(); };
@@ -1430,6 +1434,81 @@
             R.failed = (e && e.message) || '沒寫出來';
             _cardReady();
         });
+    }
+    // ── 星空裡漂上來的照片：那個故事的插圖，有他的先放 ──
+    //   抽卡影片的星空只有星星、雲和小水晶，照片在這裡照影片走到第幾秒現場畫（時間、位置、傾斜跟影片同一支程式，本機 tmp/zhiwei/shard/sky_np.html）。
+    //   不夠就拿那個故事的背景，再不夠放原本那六張。最後一片升到中間、放大吃滿畫面，接影片的白光。
+    //   🚨 每張先烤成一張菱形小圖（光暈、模糊都在裡面），每格只搬圖：現場算光暈手機跟不上
+    const SKY = { at: 8.5, len: 16.4, fade: 24.6 };            // 影片第幾秒是星空的 0 秒、星空多長、第幾秒開始收掉照片（照片吃滿畫面時影片底下已經是整片白光，24.66 秒起換成推牌）
+    const SKY_PICS = [[2.43, .16, 85, .5, 9.48], [4.57, .3, 111, .47, 8.8], [5.5, .9, 100, .44, 7.67], [7.68, .7, 104, .22, 7.79], [8.73, .42, 110, 0, 8.78], [10.68, .86, 114, .32, 9.07]];   // 出現秒、橫向、半對角、模糊、漂多久
+    const SKY_LAST = { in: 13.5, hold: 14.65, s: 110, bake: 430 };
+    const _ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+    function _shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    async function _skyLoad(person) {
+        const tok = R.tok, sky = R.sky = { pics: [], last: null, cv: R.q('.lmem-sky') };
+        const L = win.LobbyNpcs || window.LobbyNpcs, need = SKY_PICS.length + 1;
+        const chatId = person.chatId || (person.here ? _storyId() : '');
+        const got = (L && L.storyPics && chatId) ? await L.storyPics(chatId, person.name) : null;
+        const list = !got ? [] : _shuffle(got.his).map(k => ['scene_cache', k]).concat(_shuffle(got.other).map(k => ['scene_cache', k]), _shuffle(got.bgs).map(k => ['bg_cache', k]));
+        const spare = _shuffle(A.mem), alive = () => R && R.tok === tok && R.sky === sky;
+        const next = async () => {      // 下一張讀得出來的圖；故事的用完了換原本那六張
+            while (list.length || spare.length) {
+                const it = list.shift();
+                try { const u = it ? await got.read(it[0], it[1]) : spare.shift(); if (!u) continue; const im = new Image(); im.src = u; await im.decode(); if (im.naturalWidth) return im; } catch (e) {}
+            }
+            return null;
+        };
+        if (!alive()) return;
+        _skySize(sky);
+        // 吃滿畫面那片最要緊，先挑（有他的那張）；其餘照出現順序
+        for (let i = 0; i < need && alive(); i++) {
+            const im = await next(); if (!im || !alive()) break;
+            if (!i) sky.last = _bake(im, SKY_LAST.bake, 0, sky.px); else sky.pics[i - 1] = _bake(im, SKY_PICS[i - 1][2] * sky.k, SKY_PICS[i - 1][3], sky.px);
+            im.src = '';
+        }
+    }
+    // 只畫看得到的那塊：影片是滿版裁切的，直的手機只看得到中間一條，照片的橫向位置跟著收進來
+    function _skySize(sky) {
+        const w = R.root.clientWidth || 1, h = R.root.clientHeight || 1, u = Math.max(w / 1280, h / 720);      // u＝影片裡 1 格（1280×720 那套座標）是幾 px
+        sky.w = w; sky.h = h; sky.vw = w / u; sky.k = Math.min(1, .72 + sky.vw / 2400);
+        const d = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2.3e6 / (w * h)));
+        sky.cv.width = Math.round(w * d); sky.cv.height = Math.round(h * d);
+        sky.px = u * d;
+    }
+    // 照片裁成菱形、描金邊、帶光暈：回 { c, r }，r＝半對角在這張小圖裡是幾 px
+    function _bake(im, s, blur, px) {
+        const r = Math.max(8, Math.min(s * px, 660)), k = r / s, pad = 34 * k, c = document.createElement('canvas'), n = Math.ceil((r + pad) * 2); c.width = c.height = n;
+        const g = c.getContext('2d'), dia = (q) => { g.beginPath(); g.moveTo(0, -q); g.lineTo(q, 0); g.lineTo(0, q); g.lineTo(-q, 0); g.closePath(); };
+        g.imageSmoothingQuality = 'high'; g.translate(n / 2, n / 2);
+        if (blur > 0) g.filter = 'blur(' + (blur * k).toFixed(2) + 'px)';
+        g.shadowColor = 'rgba(255,210,140,.85)'; g.shadowBlur = 22 * k; dia(r); g.fillStyle = '#100c28'; g.fill(); g.shadowBlur = 0;
+        g.save(); dia(r - 2 * k); g.clip();
+        const iw = im.naturalWidth, ih = im.naturalHeight, z = 2 * r / Math.min(iw, ih);
+        g.drawImage(im, -iw * z / 2, ih > iw ? -r - (ih * z - 2 * r) * .22 : -ih * z / 2, iw * z, ih * z);      // 直的圖取偏上面：臉通常在上半
+        g.restore();
+        g.strokeStyle = 'rgba(255,222,160,.95)'; g.lineWidth = Math.max(1.5, s * .035) * k; dia(r); g.stroke();
+        return { c, r };
+    }
+    function _skyFrame() {
+        const sky = R.sky, v = R.v.draw, t = v.currentTime, u = t - SKY.at, out = _ease((t - SKY.fade) / .24);
+        const on = R.step === 'draw' && !v.ended && u > SKY_PICS[0][0] && out < 1 && (sky.last || sky.pics.length);
+        if (!on) { if (sky.on) { sky.on = false; sky.cv.classList.remove('on'); sky.cv.getContext('2d').clearRect(0, 0, sky.cv.width, sky.cv.height); } if (t > SKY.fade + .4) R.sky = null; return; }
+        if (!sky.on) { sky.on = true; sky.cv.classList.add('on'); }
+        const cv = sky.cv, g = cv.getContext('2d'), P = sky.px, W = 1280, H = 720, vis = Math.min(W, sky.vw);
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, cv.width, cv.height); cv.style.opacity = out ? (1 - out).toFixed(3) : '';      // 整層一起淡，底下那片才不會透出別片
+        g.setTransform(P, 0, 0, P, cv.width / 2 - W / 2 * P, cv.height / 2 - H / 2 * P);
+        const put = (b, x, y, s, rot, a) => { if (!b || a <= 0) return; const q = s / b.r * b.c.width; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(rot); g.drawImage(b.c, -q / 2, -q / 2, q, q); g.restore(); };
+        SKY_PICS.map((p, i) => ({ p, i })).sort((a, b) => a.p[2] - b.p[2]).forEach(o => {      // 大的在前面
+            const p = o.p, q = (u - p[0]) / p[4]; if (q <= 0 || q >= 1) return;
+            const s = p[2] * sky.k, x = Math.max((W - vis) / 2 + s * .55, Math.min((W + vis) / 2 - s * .55, W / 2 + (p[1] - .5) * vis)) + Math.sin(q * 3.1 + p[1] * 9) * 22 * sky.k;
+            put(sky.pics[o.i], vis < W ? x : W * p[1] + Math.sin(q * 3.1 + p[1] * 9) * 22, H * 1.25 - q * H * 1.55, s, Math.sin(q * 2 + p[1] * 5) * .1, Math.min(1, q / .12) * Math.min(1, (1 - q) / .15));
+        });
+        if (u > SKY_LAST.in) {
+            const a1 = _ease((u - SKY_LAST.in) / 1.15), a2 = _ease((u - SKY_LAST.hold) / 1.75);
+            put(sky.last, W / 2, H * 1.25 - H * .75 * a1, SKY_LAST.s * (1 + a1 * .15) * (1 + Math.pow(a2, 2.2) * 9), (1 - a1) * -.08 + Math.sin(u * 1.3) * .015, Math.min(1, (u - SKY_LAST.in) / .3));
+            const wa = Math.pow(_ease((u - (SKY.len - .75)) / .75), 1.3);
+            if (wa > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = 'rgba(255,250,240,' + wa.toFixed(3) + ')'; g.fillRect(0, 0, cv.width, cv.height); }
+        }
     }
     // 寫劇本：收起來了也照樣寫完存進抽過的回憶（錢已經花了，之後回憶清單看得到）
     function _startScript(person, rec, sid) {
@@ -1792,6 +1871,7 @@
         const frame = (now) => {
             if (!R) return;
             R.raf = requestAnimationFrame(frame);
+            if (R.sky) _skyFrame(now);
             // 牌沒出來就什麼都不寫（寫了＝底下的影片每格重算、會閃）
             if (!R.live) return;
             const t = (now - R.endAt) / 1000;
