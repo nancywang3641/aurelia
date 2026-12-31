@@ -96,7 +96,7 @@
  .bt-cards{width:100%;gap:7px}.bt-aid{flex:0 0 calc((100% - 14px)/3);width:auto;height:74px}.bt-aid .lab{padding:14px 7px 5px;font-size:13px}.bt-aid .lab small{font-size:11px}
  .bt-aid img{object-position:50% 4%}.bt-aid .say{top:auto;bottom:5px;left:5px;right:5px;translate:none;z-index:2;font-size:12px;padding:4px 2px;text-align:center}.bt-aid .say::before{display:none}.bt-aid:has(.say) img{translate:0 -17px}
  .bt-aid.thing .lab{font-size:14px;padding-bottom:6px}.bt-aid.thing .pic{inset:10px 0 24px}.bt-aid.thing .hd{width:27px;height:27px;right:-4px;top:-5px}
- .bt-foes{left:12px;right:12px;top:130px;width:auto;flex-direction:row;gap:7px}.bt .bt-foe{flex:1;min-width:0;height:58px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 22px;align-content:center;padding:0 8px;column-gap:4px}.bt-foe .to{display:none}
+ .bt-foes{left:12px;right:12px;top:130px;width:auto;flex-direction:row;gap:7px}.bt .bt-foe{flex:1;min-width:0;height:58px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 22px;align-content:center;padding:0 8px;column-gap:4px}.bt-foe .to,.bt-foe .ap{display:none}
  .bt-foe .does{display:none}.bt-foe b{font-size:12px;overflow:hidden}.bt-foe em{font-size:12px}.bt-foe .bar{grid-column:1;height:6px;margin:0;align-self:center}.bt-foe .hd{display:block;grid-column:2;grid-row:2;justify-self:end;width:22px;height:22px;border-width:1.5px}
  .bt-foe:has(.is-charge),.bt-foe:has(.is-stance){background:var(--card)}
  .bt-dock{height:286px;padding:0 12px 12px;grid-template-columns:1fr;grid-template-rows:38px 50px 1fr}
