@@ -18,12 +18,40 @@
         cafe:     { p: 'cafe',     cx: 0,      y0: 43,     s: .42 },
         room404:  { p: '404',      cx: 1110,   y0: 688,    s: .55 },
     };
-    // 這幾間在島上重排過，能點的家具位置不能照舊座標換算：[左, 上, 寬, 高]（島的座標）
-    const SPOT = {
-        cafe:    { shelfBook: [-170, 60, 80, 90], cafeCounter: [-256, 172, 40, 46] },
-        workshop: { workshop: [2095, -800, 170, 165] },
-        room404: { store: [984, 1010, 68, 56], chaos: [1180, 900, 150, 82] },
+    // 能點的家具（跟舊舞台每個場景的 hotspots 一一對應）：k＝島上哪幾件（光照著它們的形狀），r＝[左, 上, 寬, 高]（島的座標；沒寫就照 k 量）
+    //   每一間都隨時能點：人在那一間＝直接開，在別間＝走過去再開
+    const VIO = 'rgba(176,140,255,.95)', BLUE = 'rgba(96,190,255,.95)', AMB = 'rgba(255,206,110,.95)', GRN = 'rgba(110,255,170,.95)';
+    const SPOTS = [
+        { s: 'hall', open: 'worldgate', n: '世界門', k: ['hcore'], r: [1000, -70, 180, 300], c: BLUE },
+        { s: 'cafe', open: 'shelfBook', n: '角色與世界書', r: [152, 84, 122, 122], draw: true, c: AMB },
+        { s: 'cafe', open: 'cafeCounter', n: '菜單', r: [-256, 172, 40, 46], own: true },   // 光和點擊書咖那支自己有
+        { s: 'exchange', open: 'exchange', n: '交易所', k: ['xcounter'], c: BLUE },
+        { s: 'tarot', open: 'memory', n: '入座', k: ['bbar'], c: AMB },
+        { s: 'workshop', open: 'workshop', n: '開始造物', k: ['wloomBase', 'wloomOrb'], c: VIO },
+        { s: 'room404', open: 'store', n: '黑市', k: ['4spool'], c: GRN, dark: true },
+        { s: 'room404', open: 'chaos', n: '混沌片場', k: ['4desk'], c: GRN, dark: true },
+    ];
+    // 有「查看」文字的家具換到島上哪裡（lobby_look.js 照這個位置浮放大鏡）：字串＝島上那件，陣列＝框
+    const LOOK = {
+        cafe: { teatable: [195, 235, 52, 30] }, hall: { deco_02: 'hplant' },
+        room404: { banner: [794, 800, 42, 62], servers: '4rackA', bed_: '4bed', floorbox: '4box', sign: '4sign', handheld: '4spool', crate: '4crate' },
+        tarot: { curio: 'bcurio', wall_picture: [1808, 117, 18, 70] },
+        workshop: { workbench: 'wbench', crate: 'wgum', shelf: 'wshelf' },
     };
+    // 書咖裡擺了什麼（布置改了就存；本來就有的 own＝收起來不退錢、可以再擺）。樓上、第二位店員買了沒也在這格
+    const ROOM_KEY = 'lobby_cafe_room_v1', ROOM = [['rug', 1, 224, 246], ['sofa2', 1, 250, 222], ['tea', 1, 222, 266], ['table', 1, 34, 252], ['table', 1, 112, 322], ['table', 1, -104, 322], ['lowcab', 1, -276, 288], ['ficus', 1, -304, 334], ['easel', 1, 308, 324], ['plant', 1, 290, 264], ['obench', 1, -84, 440], ['tub', 1, -56, 474], ['tub', 1, -350, 476], ['tub', 1, 350, 476], ['table', 1, -222, 322], ['table', 1, 236, 322], ['bar', 1, -288, 380], ['bar', 1, -168, 380], ['bar', 1, 288, 380], ['bar', 1, 168, 380], ['sofa1', 1, 156, 234], ['parasol', 1, -276, 462], ['parasol', 1, 270, 462], ['long', 2, -204, 234], ['long', 2, -204, 294], ['trolley', 1, 136, 181], ['booth', 2, 270, 342], ['booth', 2, 138, 336], ['booth', 2, -270, 348], ['booth', 2, -138, 348], ['long', 2, -12, 270]];
+    function room() {
+        try { const s = localStorage.getItem(ROOM_KEY); if (s && Array.isArray(JSON.parse(s).items)) return s; } catch (e) {}
+        return JSON.stringify({ items: ROOM.map((q, i) => ({ id: 'i' + i, t: q[0], f: q[1], x: q[2], y: q[3], own: 1 })), up: true, crew: false, trolley: 1, menuSeen: true, shopSeen: true, ordSeen: true });
+    }
+    let roomWas = '';
+    function saveRoom(str) {
+        try { const s = JSON.parse(str), v = JSON.stringify({ items: s.items, up: !!s.up, crew: !!s.crew, trolley: 1, stash: s.stash || {}, menuSeen: true, shopSeen: true, ordSeen: true }); if (v === roomWas) return; if (window.AUI.lsSet(ROOM_KEY, v, '書咖的布置')) roomWas = v; } catch (e) { console.warn('[LobbyIsle] 書咖的布置沒存到', e); }
+    }
+    // 買家具用書咖帳戶真的錢（跟櫃檯窗同一本帳）
+    let coin = null;
+    const cafe = () => window.OS_CAFE && window.OS_CAFE._b, purse = async () => { try { coin = (await window.OS_CAFE.getFund()).coins; } catch (e) { coin = null; } };
+    const pay = (n) => cafe() ? cafe().locked(async () => { const f = await cafe().fundLoad(); if (n < 0 && f.coins + n < 0) { coin = f.coins; return false; } f.coins += n; f._why = 'gear'; await cafe().set('fund', f); coin = f.coins; return true; }).catch(e => { console.warn('[LobbyIsle] 書咖帳戶沒寫成', e); return null; }) : Promise.resolve(null);
     const BOSS = { alice: 'alice', rabbit: 'rabbit', hatter: 'hatter', zhiwei: 'zhiwei', cheshire: 'cheshire', ying: 'ying' };
     const LB = () => window.LobbyStage, B = () => window.LobbyStage && window.LobbyStage._b;
     const $left = () => document.querySelector('.lobby-left');
@@ -134,11 +162,20 @@
         if (PIC.size > 60) { const k = PIC.keys().next().value; if (k !== url) PIC.delete(k); }
         return null;
     }
+    // 站著會呼吸、眨眼的那層（不倒翁 lobby_doll_cut.js、衣櫥 lobby_ember.js 各畫在自己的畫布上，框跟走路圖那一格一樣大）：島直接拿那張畫布來畫，舞台上那張不顯示
+    function live(a) {
+        const D = a._dollLive, E = a._ember;
+        if (D && D.on && !D.sit && D.cv && D.cv.width) return D.cv;
+        if (E && E.on && E.bmp && E.drawn && E.el && E.el.firstChild && E.el.firstChild.width) return E.el.firstChild;
+        return null;
+    }
     function sprite(a, dir, walking) {
         if (!a || !a.el) return null;
-        const tall = 57 * Math.min(1.12, a._hk || 1);
+        const tall = (a._hasLook || a._hk || a._ember ? 45 : 49) * Math.min(1.16, a._hk || 1);   // 島上的人身體大約 44 高；戴帽子、長耳朵的（hk）多一點
+        const v = !walking && live(a);
         if (a.sheet) {
             const m = /url\("?(.+?)"?\)/.exec(a.el.style.backgroundImage || ''), e = m && pic(m[1], 3, 4); if (!e) return null;
+            if (v) { const p = v.width / e.w, q = v.height / e.h; return { im: v, q: [0, 0, v.width, v.height, -e.cx * p, -e.foot * q], K: tall / (e.tall * q) }; }
             const c = walking ? WALK[Math.floor(performance.now() / 150) % 4] : 1;
             return { im: e.im, q: [c * e.w, dir * e.h, e.w, e.h, -e.cx, -e.foot], K: tall / e.tall };
         }
@@ -194,7 +231,7 @@
         if (!enabled()) { if (fr) drop(); return; }
         if (!fr) build();
         show(!!I && fits());
-        if (on) { spots(b); mapBtn(b); }
+        if (on) { spots(b); mapBtn(b); decoBtn(b); }
     }
     // 看整座島／拉近回來
     function mapBtn(b) {
@@ -203,16 +240,59 @@
         e.innerHTML = '<i class="fa-solid fa-map"></i>'; e.addEventListener('click', () => { try { fr.contentWindow.document.getElementById('zoom').click(); } catch (x) {} });
         root.appendChild(e);
     }
+    const rectOf = (k, r) => r || (k && I && I.rect ? k.map(q => I.rect(q)).filter(Boolean).reduce((a, q) => { if (!a) return q; const x = Math.min(a[0], q[0]), y = Math.min(a[1], q[1]); return [x, y, Math.max(a[0] + a[2], q[0] + q[2]) - x, Math.max(a[1] + a[3], q[1] + q[3]) - y]; }, null) : null);
+    // 書咖的「布置」：開著的時候島蓋到最上面，手環和右邊那排先讓開
+    function decoBtn(b) {
+        const root = b.S.root, old = root && root.querySelector('.lisle-deco-btn'); if (!root) return;
+        if (b.S.scene !== 'cafe') { if (old) old.remove(); return; } if (old) return;
+        const e = document.createElement('button'); e.type = 'button'; e.className = 'lisle-deco-btn'; e.title = '布置'; e.setAttribute('aria-label', '布置書咖'); e.innerHTML = '<i class="fa-solid fa-couch"></i>';
+        e.addEventListener('click', async () => { if (LB()._S.talkTarget) LB().endTalk(); await purse(); I.stop(); I.look('cafe'); fr.contentWindow.BK.deco(); $left().classList.add('lisle-deco'); fr.contentWindow.focus(); });
+        root.appendChild(e);
+    }
     function spots(b) {
-        const T = SPOT[b.S.scene] || {}, f = FIT[b.S.scene];
+        const f = FIT[b.S.scene];
+        for (const p of SPOTS) if (!p.r) p.r = rectOf(p.k);
         for (const h of b.S.hotspots || []) {
             if (h._isle) continue;
             h._isle = true; h.reach = Math.max(h.reach || 0, 78 / f.s - 60);   // 島上人小、櫃檯前多一圈欄杆：搆得到的距離照島上的人算
-            const r = T[h.open]; if (!r) continue;
+            const q = SPOTS.find(q => q.s === b.S.scene && q.open === h.open), r = q && q.r; if (!r) continue;
             const p = toOld(f, r[0], r[1]);
             h.box = { x: p[0], y: p[1], w: r[2] / f.s, h: r[3] / f.s };
             Object.assign(h.el.style, { left: h.box.x + 'px', top: h.box.y + 'px', width: h.box.w + 'px', height: h.box.h + 'px' });
         }
+        const L = LOOK[b.S.scene]; if (L && window.LobbyLook && window.LobbyLook.place) window.LobbyLook.place(file => {
+            const k = Object.keys(L).find(k => file.indexOf(k === 'bed_' ? 'obj_bed_' : k) >= 0), v = k && L[k], r = v && rectOf([v], Array.isArray(v) ? v : null); if (!r) return null;
+            const p = toOld(f, r[0], r[1]); return { x: p[0], y: p[1], w: r[2] / f.s, h: r[3] / f.s, pad: 70 / f.s };
+        });
+    }
+    // 島上這一點有沒有能點的家具（講話中、序章不給點）
+    function spotAt(x, y) {
+        const b = B(); if (!on || !b || b.S.talkTarget || window.LobbyIntro && window.LobbyIntro.blocksExits) return null;
+        return SPOTS.find(p => !p.own && p.r && x > p.r[0] && x < p.r[0] + p.r[2] && y > p.r[1] && y < p.r[1] + p.r[3]) || null;
+    }
+    function openSpot(p) {
+        const press = () => { const b = B(), h = on && b && b.S.scene === p.s && (b.S.hotspots || []).find(h => h.open === p.open); if (h) h.el.click(); };
+        if (B().S.scene === p.s && !target) { I.stop(); press(); return; }
+        go(p.s); I.then(press);
+    }
+    // 右鍵（手機長按）小人＝換裝、對話紀錄那張小選單，跟原本一樣
+    function actorAt(cx, cy) {
+        const b = B(), f = b && FIT[b.S.scene]; if (!on || !f) return null;
+        const [x, y] = I.world(cx, cy), hit = (X, Y) => Math.abs(x - X) < 19 && y > Y - 54 && y < Y + 5, me = I.me();
+        if (me && hit(me.x / 2.5, me.y / 2.5)) return b.S.player;
+        return b.S.npcs.find(n => !n._isleOff && hit(...toIsle(f, n.x, n.y))) || null;
+    }
+    let pressed = false;
+    function dress(cx, cy) {
+        const a = actorAt(cx, cy); if (!a || !window.LobbyDress) return false;
+        const r = fr.getBoundingClientRect(); window.LobbyDress.openMenu(a, r.left + cx, r.top + cy); return true;
+    }
+    function wireDress(w) {
+        let t = 0, X = 0, Y = 0; const off = () => { clearTimeout(t); t = 0; };
+        w.addEventListener('contextmenu', e => { e.preventDefault(); if (!pressed) dress(e.clientX, e.clientY); });
+        w.addEventListener('pointerdown', e => { off(); pressed = false; if (e.pointerType !== 'touch' || !e.isPrimary) return; X = e.clientX; Y = e.clientY; t = setTimeout(() => { t = 0; pressed = dress(X, Y); }, 450); }, true);
+        w.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - X, e.clientY - Y) > 12) off(); }, true);
+        for (const k of ['pointerup', 'pointercancel']) w.addEventListener(k, off, true);
     }
     setInterval(() => {
         const b = B(); if (!b || !fr && !enabled()) return;
@@ -220,6 +300,7 @@
         if (!I) return;
         const ok = b.S.active && enabled() && fits();
         if (ok !== on) show(ok);
+        const left = $left(); if (left && left.classList.contains('lisle-deco') && !(on && fr.contentWindow.BK.edit)) left.classList.remove('lisle-deco');
         if (on) { I.away = b.stageHidden(); if (I.away) I.push(0, 0); }
     }, 300);
 
@@ -227,7 +308,7 @@
     // 書咖推車上的作物圖：跟後院借畫圖那兩支
     const crops = () => { try { return window.OS_FARM && window.OS_FARM.art ? window.OS_FARM.art() : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
     const host = {
-        crops,
+        crops, room, saveRoom, coins: () => coin, spend: n => pay(-n), refund: n => pay(n),
         art: ART, sail: false,
         alt: u => typeof u === 'string' && u.startsWith('https://raw.githubusercontent.com/nancywang3641/sound-files/') ? u.replace('https://raw.githubusercontent.com/nancywang3641/sound-files/', 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@') : null,
         ready(isle) {
@@ -235,14 +316,24 @@
             const w = fr.contentWindow, key = e => { const b = B(); if (on && b && b.S.onKey) { b.S.keysHome = true; b.S.onKey(e); } };
             w.addEventListener('keydown', key, true); w.addEventListener('keyup', key, true);
             w.addEventListener('pointerdown', () => { const b = B(); if (b) b.S.keysHome = true; }, true);
+            wireDress(w);
             sync();
         },
+        over: spotAt,
+        nearSpot() { const b = B(), h = b && b.S.hsNear; return h && SPOTS.find(p => !p.own && p.s === b.S.scene && p.open === h.open) || null; },
         fail() { failed++; console.warn('[LobbyIsle] 浮島沒打開，先用原本的大廳'); drop(); },
         frame,
         me: n => { const b = B(); return b && b.S.player ? sprite(b.S.player, dirOf(n), n.walking) : null; },
         // 點地板：講話中＝結束講話（跟原本點空地一樣），其他照走
-        tap() { const b = B(); if (!b) return false; if (b.S.talkTarget) { LB().endTalk(); return true; } LB().hideDialog(); return false; },
-        person(n) { if (n.host && talk(n)) return true; const b = B(); if (b && b.S.talkTarget) { LB().endTalk(); return true; } return false; },   // 講話中點到路人也算點空地
+        tap(x, y) {
+            const b = B(); if (!b) return false;
+            if (pressed) { pressed = false; return true; }   // 長按剛開過小選單：放開那一下不算點
+            if (b.S.talkTarget) { LB().endTalk(); return true; }
+            LB().hideDialog(); const p = spotAt(x, y); if (p) { openSpot(p); return true; }
+            return false;
+        },
+        person(n, x, y) { if (pressed) { pressed = false; return true; } if (n.host && talk(n)) return true; const b = B(), p = !n.host && spotAt(x, y); if (p) { openSpot(p); return true; }   // 路人剛好站在家具前面：算點家具
+            if (b && b.S.talkTarget) { LB().endTalk(); return true; } return false; },   // 講話中點到路人也算點空地
         menu() { const b = B(); if (!b) return; if (b.S.scene !== 'cafe') swap('cafe'); b.openPanel('ying'); },
         dishes() { if (!dishes) { dishes = []; try { window.OS_CAFE && window.OS_CAFE.getMenu && window.OS_CAFE.getMenu().then(m => { dishes = (m || []).map(d => d.name).filter(Boolean); }).catch(() => {}); } catch (e) {} } return dishes.length ? dishes : null; },
         async arts(max) {

@@ -132,6 +132,6 @@ body.sailing #where,body.sailing #zoom,body.sailing #hud,body.sailing #meback{op
 #now button:focus-visible{outline:3px solid #6db4ec;outline-offset:-2px}
 @media (hover:hover){#now button:hover{background:#e9ecfb}#now.run #nowtime:hover{background:#4f5aa0}}
 body.sailing #now,.is-deco #now{opacity:0;visibility:hidden;pointer-events:none}
-body.host #where,body.host #now,body.host #coin,body.host #load,body.host #menu,body.host #orders,body.host #deco,body.host #sky,body.host #zoom{display:none!important}
+body.host #where,body.host #now,body.host #coin em,body.host:not(.is-deco) #coin,body.host #load,body.host #menu,body.host #orders,body.host #deco,body.host #sky,body.host #zoom{display:none!important}
 body.host{background:transparent}
 body.host #hud{right:14px;bottom:auto;top:50%;translate:0 -50%}

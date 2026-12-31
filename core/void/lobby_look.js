@@ -12,7 +12,10 @@
 
     function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     // 家具現在的框（擺設模式挪過、縮放過就跟著變，所以每次現算）
-    function _box(o) { const s = o.s || 1; return { x: o.x, y: o.y, w: o.w * s, h: o.h * s }; }
+    //   浮島上這件擺在別的地方：lobby_isle.js 用 place 給它在島上的框
+    let _isle = null;   // 家具物件 → 框
+    const _isleOn = () => !!(_isle && window.LobbyIsle && window.LobbyIsle.on);
+    function _box(o) { if (_isleOn()) { const b = _isle.get(o); if (b) return b; } const s = o.s || 1; return { x: o.x, y: o.y, w: o.w * s, h: o.h * s }; }
 
     function mount(opt) {
         drop();
@@ -32,7 +35,7 @@
         if (!M) return;
         if (M.chip) M.chip.remove();
         if (M.cap) M.cap.remove();
-        M = null;
+        M = null; _isle = null;
     }
 
     function _hideCap() { if (M && M.cap) { M.cap.remove(); M.cap = null; } }
@@ -91,18 +94,19 @@
         let best = null, bestD = Infinity;
         for (let i = 0; i < M.items.length; i++) {
             const o = M.items[i].o;
-            if (o._plotOff) continue;
+            if (o._plotOff || _isleOn() && !_isle.get(o)) continue;
             const b = _box(o), ry = b.y + b.h * 0.45, rh = b.h * 0.55;   // 下半截＝人站得到的那一帶
             const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w));
             const dy = Math.max(ry - p.y, 0, p.y - (ry + rh));
             const d = Math.hypot(dx, dy) + (o.layer === 'floor' ? FLOOR_FAR : 0);
-            if (d < PAD && d < bestD) { bestD = d; best = M.items[i]; }
+            if (d < (b.pad || PAD) && d < bestD) { bestD = d; best = M.items[i]; }
         }
         if (best !== M.near) _set(best);
     }
 
     win.LobbyLook = window.LobbyLook = {
         mount, drop, near,
+        place: (at) => { if (!M) return; _isle = new Map(); M.items.forEach(it => { const b = at(it.o.file); if (b) _isle.set(it.o, b); }); M.lx = NaN; },
         act: show,                                   // 按鍵用：有東西可看就出字、回 true
         _peek: () => M ? { n: M.items.length, near: M.near ? M.near.rec.name : '', cap: !!M.cap, list: M.items.map(it => ({ name: it.rec.name, n: it.rec.texts.length, floor: it.o.layer === 'floor', box: _box(it.o) })) } : null,
     };
