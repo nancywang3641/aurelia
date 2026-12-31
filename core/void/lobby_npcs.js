@@ -622,7 +622,9 @@ HATTER_SPEECH +
     // 那一輪(chatId)的頭像 → 對話立繪。avatar_cache key=`chatId::角色名`；chatId 兩邊都正規化再比
     //   （lobby_summary_index 存的是正規化 chatId、VN_Cache 存 raw ctx.chatId，直接比對會 miss）。
     // 頭像快取裡找「那一輪的他」：回 { VC, key, full } 或 null（_attachGuestPortrait 與書咖店員共用同一套認名字）
-    async function _guestCacheHit(g) {
+    //   store：預設頭像快取；記憶迴廊的名字牌也用它找立繪庫（sprite_cache）
+    async function _guestCacheHit(g, store) {
+        store = store || 'avatar_cache';
         if (!g) return null;
         // 🚨 11-23：每次重開都先顯示剪影，其實有圖片，要進裝扮室再回來才載入——酒館一支一支照順序載，
         //   vn_cache.js 排在 os_db.js 後面九十幾支：刷客人那邊只等到 OS_DB 就開始刷，這裡一看 VN_Cache 還不在就回 null＝剪影，
@@ -634,7 +636,7 @@ HATTER_SPEECH +
         const norm = w => !w ? '' : String(w).split(/[\\/]/).pop().replace(/\.jsonl?$/i, '').trim().replace(/\s+/g, '_');
         const wn = norm(g.chatId);
         if (!wn) return null;
-        const metas = (await VC.getAllMeta('avatar_cache')).filter(e => norm(VC.worldOf(e)) === wn);
+        const metas = (await _metaOf(VC, store)).filter(e => norm(VC.worldOf(e)) === wn);
         if (!metas.length) return null;
         const bare = (e) => String(VC.bareKeyOf(e) || '').trim();
         const { parts, cands } = _guestCands(g);
@@ -642,8 +644,24 @@ HATTER_SPEECH +
         for (const c of cands) { hit = metas.find(e => bare(e) === c); if (hit) break; }
         if (!hit && parts[0]) hit = metas.find(e => bare(e).includes(parts[0]));
         if (!hit) return null;
-        const full = await VC.getRaw('avatar_cache', hit.key);
+        const full = await VC.getRaw(store, hit.key);
         return full ? { VC, key: hit.key, full } : null;
+    }
+    // 圖片庫的目錄（只有鑰匙、沒有圖）：名字牌一次要問十幾個人，開著的那段時間（_metaHold）同一份重複用
+    let _metaHold = null;
+    function _metaOf(VC, store) {
+        if (!_metaHold) return VC.getAllMeta(store);
+        return _metaHold[store] || (_metaHold[store] = VC.getAllMeta(store));
+    }
+    // 🍸 記憶迴廊的名字牌：那個故事裡他的立繪（順序同他站在大廳講話那張：另外生的立繪 → 劇情生的那張）＋那個故事出現過的背景
+    //   回 { sprite, bgs, bg(鑰匙) }：bgs 只有鑰匙，挑中哪張才用 bg() 讀哪張
+    async function _guestArt(g) {
+        const norm = w => !w ? '' : String(w).split(/[\\/]/).pop().replace(/\.jsonl?$/i, '').trim().replace(/\s+/g, '_');
+        const sp = await _guestCacheHit(g, 'sprite_cache'), av = (sp && sp.full.url) ? null : await _guestCacheHit(g);
+        const VC = window.VN_Cache || (window.parent || window).VN_Cache;
+        let bgs = [];
+        try { const wn = norm(g.chatId); if (VC && wn) bgs = (await _metaOf(VC, 'bg_cache')).filter(e => e.hasUrl && norm(VC.worldOf(e)) === wn).map(e => e.key); } catch (e) {}
+        return { sprite: (sp && sp.full.url) || (av && av.full.url) || '', bgs, bg: async (k) => { try { const v = await VC.getRaw('bg_cache', k); return (v && v.url) || ''; } catch (e) { return ''; } } };
     }
     // 名字候選：原始「名_姓」→ 顯示名 → 姓名各種拼法 → 只有名（找那一輪的頭像、角色中心反查小人的鑰匙共用）
     function _guestCands(g) {
@@ -772,6 +790,9 @@ HATTER_SPEECH +
         },
         // 那一輪的他的頭像與Q版（書咖店員頁用）：{ head, chibi } 或 null
         guestLook: async (g) => { try { const h = await _guestCacheHit(g); return h ? { head: (h.VC.headOf ? h.VC.headOf(h.full) : h.full.url) || '', chibi: h.full.chibi || '' } : null; } catch (e) { return null; } },
+        // 記憶迴廊的名字牌：{ name, rawName, chatId } → 立繪和那個故事的背景；holdArt(true/false)＝牌攤著的時候目錄只讀一次
+        guestArt: async (g) => { try { return await _guestArt(g); } catch (e) { return null; } },
+        holdArt: (on) => { _metaHold = on ? {} : null; },
         rollGuestPool: _journalGuestPool,   // console 診斷用（LobbyStage.rollGuestPool 懶轉接到這；async 回傳池陣列）
         // 🍸 紫薇的記憶迴廊（11-26：直接拿大廳的，大廳本來就是全域拿角色）：跨故事的人＋這邊擋掉的名字（主角、管理員，放行名單照大廳設置）
         //   people：[{ key, name, story, chatId, book（那個故事的世界書）, profile（角色表那一列）, summary（那一輪的大總結）, worldview, mc（那一輪的主角叫什麼） }]

@@ -1031,6 +1031,7 @@
             root, q, v, step: '', tok: 0, timers: [], live: false, endAt: 0, fx: 0, lift: 0, cx: 0, cy: 0, tx: 0, ty: 0, near: 0,
             bgm: new Audio(), askVoice: new Audio(), chime: new Audio(), leave: new Audio(), flip: new Audio(), zoom: new Audio(),
             cardImg: new Image(),               // 牌背先抓好，換真牌那刻才不用等
+            arts: [], artBy: {},                // 名字牌合好的圖，關掉時放掉
             bgmGoal: 0, zTop: 1, job: null, result: null, person: null, sid: _storyId(), seen: false, raf: 0, vnObs: null,
         };
         R.cardImg.src = A.card;
@@ -1132,6 +1133,7 @@
         try { await _attachPasts(groups); } catch (e) { console.warn('[LobbyMemory] 往事線索沒讀到', e); }
         if (!R || R.tok !== tok || R.step !== 'pick') return;
         R.groups = groups;
+        try { const L = win.LobbyNpcs || window.LobbyNpcs; if (L && L.holdArt) L.holdArt(true); } catch (e) {}
         _pickNote('');
         _renderPick();
         // 舊故事第一次打開：補一次往事線索（好幾個故事併一通副模型）
@@ -1192,15 +1194,104 @@
         const fan = R.q('.lmem-fan');
         fan.classList.toggle('dense', rad * step * Math.PI / 180 < cw * .75);
         fan.innerHTML = list.map((o, k) => _ncHtml(o.p, o.i, k, (k - (n - 1) / 2) * step)).join('');
+        _artFan(list.filter(o => _fresh(o.p)));
         R.q('.lmem-pk-cap').classList.remove('on');
         if (deal) { fan.classList.remove('deal'); void fan.offsetWidth; fan.classList.add('deal'); }
     }
     function _offWhy(p) { return p.pasts && p.pasts.length ? '都翻過了' : '還不熟'; }
+    // 牌裡面：人在最底層（有立繪才放得上去，見 _putArt）、名字、一句介紹。--nl＝名字幾個字：長的名字字小一點，不會被切掉
+    function _ncIn(p) {
+        return '<span class="ar"></span><span class="nm" style="--nl:' + Math.max(3, [...String(p.name)].length) + '">' + esc(p.name) + '</span>' + (p.hook ? '<span class="hk">' + esc(p.hook) + '</span>' : '');
+    }
     function _ncHtml(p, i, k, a) {
         const off = !_fresh(p);
         return '<button type="button" class="lmem-nc' + (off ? ' off' : '') + '" data-act="pk-card" data-i="' + i + '" style="--k:' + k + ';--a:' + a.toFixed(2) + 'deg">' +
-            '<span class="nm">' + esc(p.name) + '</span>' + (p.hook ? '<span class="hk">' + esc(p.hook) + '</span>' : '') +
-            (off ? '<span class="off-tag">' + _offWhy(p) + '</span>' : '') + '</button>';
+            _ncIn(p) + (off ? '<span class="off-tag">' + _offWhy(p) + '</span>' : '') + '</button>';
+    }
+    // ── 名字牌上的人：他的立繪＋那個故事隨便一張背景，合成一張小圖貼上去 ──
+    //   一張一張來（十幾張原圖同時解開，手機吃不消）；合好的留到關掉吧檯。沒有立繪的人照舊黑紙燙金
+    const ART_W = 480, ART_H = 820;
+    let _artQ = Promise.resolve();
+    function _putArt(el, url) { if (!url || !el) return; el.querySelector('.ar').style.backgroundImage = "url('" + url + "')"; el.classList.add('art'); }
+    function _artOf(p) {
+        const id = (p.chatId || (p.here ? 'here' : '')) + '|' + p.name, had = R.artBy[id];      // 返回再進來名單會重建：同一個人同一張，不重做、背景也不換
+        if (had) return had.then(u => (p._art = u));
+        if (!p._artJob) {
+            const tok = R.tok;
+            p._artJob = R.artBy[id] = _artQ = _artQ.catch(() => {}).then(() => (R && R.tok === tok) ? _makeArt(p) : '').catch(e => { console.warn('[LobbyMemory] 名字牌的圖沒合成', e); return ''; }).then(u => {
+                if (!R || R.tok !== tok) { if (/^blob:/.test(u)) URL.revokeObjectURL(u); return ''; }
+                if (/^blob:/.test(u)) R.arts.push(u);
+                return (p._art = u);
+            });
+        }
+        return p._artJob;
+    }
+    function _artFan(list) {
+        const fan = R.q('.lmem-fan'), page = fan.firstChild;
+        list.forEach(o => {
+            const el = fan.querySelector('[data-i="' + o.i + '"]');
+            if (o.p._art) { _putArt(el, o.p._art); return; }
+            if (o.p._art == null) _artOf(o.p).then(u => { if (R && page && page.isConnected) _putArt(el, u); });
+        });
+    }
+    async function _bmp(url) { return createImageBitmap(await (await fetch(url)).blob()); }
+    async function _makeArt(p) {
+        const L = win.LobbyNpcs || window.LobbyNpcs, G = win.OS_CHAR_GALLERY || window.OS_CHAR_GALLERY;
+        const chatId = p.chatId || (p.here ? _storyId() : '');
+        const raw = String(p.key || ''), head = 'jr_' + (p.chatId || 'x') + '_';
+        const art = (L && L.guestArt && chatId) ? await L.guestArt({ name: p.name, rawName: raw.startsWith(head) ? raw.slice(head.length) : p.name, chatId }) : null;
+        let sprite = '';
+        if (p.here && G && G.localUrl) sprite = await G.localUrl(p.name, 'default');       // 這個故事的人：使用者自己放的那張最先
+        sprite = sprite || (art && art.sprite) || '';
+        if (!sprite) return '';
+        let man;
+        try { man = await _bmp(sprite); } catch (e) { return /["'()\\\s]/.test(sprite) ? '' : sprite; }       // 外站圖不給程式讀：整張直接貼
+        const cv = document.createElement('canvas'); cv.width = ART_W; cv.height = ART_H;
+        const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+        const cover = (im, y) => { const k = Math.max(ART_W / im.width, ART_H / im.height); g.drawImage(im, (ART_W - im.width * k) / 2, (ART_H - im.height * k) * y, im.width * k, im.height * k); };
+        const b = _bodyOf(man);
+        if (!b) cover(man, 0);              // 有自己背景的圖（頭像那種）：照樣裁滿，頭在上面
+        else {
+            const gr = g.createLinearGradient(0, 0, 0, ART_H); gr.addColorStop(0, '#3b2734'); gr.addColorStop(1, '#140b13'); g.fillStyle = gr; g.fillRect(0, 0, ART_W, ART_H);
+            const back = await _randomBg(chatId, art);
+            if (back) {                       // 先縮小再放大＝背景稍微糊一點，人才跳得出來
+                const s = document.createElement('canvas'), k = Math.max(ART_W / back.width, ART_H / back.height); s.width = Math.round(ART_W / 2.4); s.height = Math.round(ART_H / 2.4);
+                const h = s.getContext('2d'); h.imageSmoothingQuality = 'high'; h.drawImage(back, (ART_W - back.width * k) / 4.8, (ART_H - back.height * k) / 4.8, back.width * k / 2.4, back.height * k / 2.4);
+                g.drawImage(s, 0, 0, ART_W, ART_H); g.fillStyle = 'rgba(16,8,18,.24)'; g.fillRect(0, 0, ART_W, ART_H); back.close();
+            }
+            // 站著的全身：大小照身體寬，看得到頭到大腿；本來就只有半身的：照高度放滿。頭的正中間對牌面偏左一點（右邊留給名字）
+            const bh = b.y1 - b.y0, bw = b.x1 - b.x0, full = bh / bw > 1.9;
+            const k = full ? Math.max(ART_W * 1.12 / bw, ART_H * .93 / (bh * .66)) : Math.max(ART_H * .93 / bh, ART_W / bw);
+            g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 26;
+            g.drawImage(man, ART_W * .44 - b.cx * k, ART_H * .075 - b.y0 * k, man.width * k, man.height * k);
+        }
+        man.close();
+        const out = await new Promise(r => cv.toBlob(r, 'image/jpeg', .87));
+        return out ? URL.createObjectURL(out) : '';
+    }
+    // 去背的圖裡人在哪：{ x0, x1, y0, y1, cx（頭的正中間）}，照原圖的座標；四角都不透明＝沒去背，回 null
+    function _bodyOf(im) {
+        const w = 120, h = Math.max(1, Math.round(im.height * w / im.width)), c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data, on = (x, y) => d[(y * w + x) * 4 + 3] > 60;
+        if (on(1, 1) && on(w - 2, 1)) return null;
+        let x0 = w, x1 = 0, y0 = h, y1 = 0;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 <= x0 || y1 <= y0) return null;
+        let sum = 0, n = 0; const top = y0 + (y1 - y0) * .13;
+        for (let y = y0; y < top; y++) for (let x = x0; x <= x1; x++) if (on(x, y)) { sum += x; n++; }
+        const s = im.width / w;
+        return { x0: x0 * s, x1: (x1 + 1) * s, y0: y0 * s, y1: (y1 + 1) * s, cx: (n ? sum / n : (x0 + x1) / 2) * s };
+    }
+    // 那個故事的背景洗一疊，一個人發一張，發完再洗：同一疊的人盡量不同景。壞掉的圖換下一張
+    async function _randomBg(chatId, art) {
+        if (!art || !art.bgs.length) return null;
+        const D = R.bgDecks || (R.bgDecks = {});
+        for (let i = 0; i < 3 && R; i++) {
+            let d = D[chatId]; if (!d || !d.length) { d = D[chatId] = art.bgs.slice(); for (let a = d.length - 1; a > 0; a--) { const z = Math.floor(Math.random() * (a + 1)); [d[a], d[z]] = [d[z], d[a]]; } }
+            try { const u = await art.bg(d.pop()); if (u) return await _bmp(u); } catch (e) {}
+        }
+        return null;
     }
     // 滑過哪張：扇形上面浮出他的名字（滑鼠才有；手機點了直接放大那張）
     function _bindPick() {
@@ -1222,12 +1313,13 @@
         const off = !_fresh(p);
         const why = !off ? '' : p.pasts && p.pasts.length ? '「他讓你看見的過去，我都翻過了。再多相處一陣子吧。」' : '「你們還不夠熟，我翻不到' + esc(p.name) + '的過去。」';
         const f = R.q('.lmem-focus');
-        f.innerHTML = '<div class="lmem-nc big' + (off ? ' dimmed' : '') + '"><span class="nm">' + esc(p.name) + '</span>' + (p.hook ? '<span class="hk">' + esc(p.hook) + '</span>' : '') + '</div>' +
+        f.innerHTML = '<div class="lmem-nc big' + (off ? ' dimmed' : '') + '">' + _ncIn(p) + '</div>' +
             (off ? '<p class="lmem-focus-why">' + why + '</p><div class="lmem-focus-acts"><button type="button" class="lmem-go" data-act="pk-put">放回去</button></div>'
                  : '<div class="lmem-focus-acts"><button type="button" class="lmem-go" data-act="pk-go" data-i="' + i + '">就是這張</button><button type="button" class="lmem-link" data-act="pk-put">放回去</button></div>');
         R.q('.lmem-pick').classList.add('focus');
         R.q('.lmem-pk-cap').classList.remove('on');
         const nc = f.querySelector('.lmem-nc');
+        if (p._art) _putArt(nc, p._art); else _artOf(p).then(u => { if (R && nc.isConnected) _putArt(nc, u); });
         try {
             const a = el.getBoundingClientRect(), b = nc.getBoundingClientRect();
             if (a.width && b.width) nc.animate([{ transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + (a.width / b.width) + ')' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' });
@@ -2190,6 +2282,8 @@
         r.timers.forEach(clearTimeout); clearInterval(r.volTimer); cancelAnimationFrame(r.raf);
         [r.bgm, r.askVoice, r.chime, r.leave, r.flip].forEach(a => { try { a.pause(); a.src = ''; } catch (e) {} });
         Object.keys(r.v).forEach(k => { try { r.v[k].pause(); r.v[k].removeAttribute('src'); r.v[k].load(); } catch (e) {} });
+        r.arts.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+        try { const L = win.LobbyNpcs || window.LobbyNpcs; if (L && L.holdArt) L.holdArt(false); } catch (e) {}
         if (r.hum) try { r.hum.x.close(); } catch (e) {}
         if (r.speckUrl) try { URL.revokeObjectURL(r.speckUrl); } catch (e) {}
         try { r.root.remove(); } catch (e) {}

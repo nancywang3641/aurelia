@@ -436,7 +436,7 @@
 
 /* 名字牌：黑紙燙金、名字直排；沒線索的蓋著（牌背）寫「還不熟」 */
 .lmem-nc {
-    --w: 11cqh; appearance: none; font: inherit; color: inherit; margin: 0; cursor: pointer; position: relative; width: var(--w); aspect-ratio: 300 / 513; border-radius: 6% / 3.6%;
+    --w: 11cqh; appearance: none; font: inherit; color: inherit; margin: 0; cursor: pointer; position: relative; box-sizing: border-box; width: var(--w); height: calc(var(--w) * 1.71); border-radius: 6% / 3.6%; overflow: hidden;      /* 高度寫死：只寫比例的話，介紹字一長牌會被撐高、下面的鈕被扇形蓋住 */
     background: radial-gradient(120% 70% at 50% 0%, rgba(255,214,150,.13), transparent 60%), linear-gradient(180deg, #24161b, #120a0f);
     border: 1px solid rgba(230,200,138,.8);
     box-shadow: 0 10px 26px rgba(0,0,0,.6), inset 0 0 0 calc(var(--w) * .045) #160d12, inset 0 0 0 calc(var(--w) * .05) rgba(230,200,138,.55);
@@ -445,8 +445,17 @@
 .lmem-nc::before, .lmem-nc::after { content: '✦'; position: absolute; left: 0; right: 0; text-align: center; font-size: calc(var(--w) * .11); line-height: 1; color: rgba(230,200,138,.8); }
 .lmem-nc::before { top: calc(var(--w) * .08); }
 .lmem-nc::after { bottom: calc(var(--w) * .08); color: rgba(230,200,138,.5); }
-.lmem-nc .nm { writing-mode: vertical-rl; font-size: calc(var(--w) * .22); letter-spacing: .12em; color: #f8e9c6; font-weight: 600; text-shadow: 0 0 10px rgba(255,200,130,.35); white-space: nowrap; max-height: 52%; overflow: hidden; }
-.lmem-nc .hk { writing-mode: vertical-rl; font-size: calc(var(--w) * .1); letter-spacing: .08em; color: rgba(241,223,184,.62); max-height: 46%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lmem-nc .nm { writing-mode: vertical-rl; flex: none; font-size: min(calc(var(--w) * .22), calc(var(--w) * .86 / var(--nl, 3))); letter-spacing: .12em; color: #f8e9c6; font-weight: 600; text-shadow: 0 0 10px rgba(255,200,130,.35); white-space: nowrap; }
+.lmem-nc .hk { writing-mode: vertical-rl; flex: 0 1 auto; min-height: 0; margin-bottom: calc(var(--w) * .22); font-size: calc(var(--w) * .1); letter-spacing: .08em; color: rgba(241,223,184,.62); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lmem-nc.big .hk { white-space: normal; line-height: 1.5; max-width: calc(var(--w) * .62); }
+/* 有立繪的：人和背景滿版（框線留著），名字直排靠右、介紹在底下橫著寫 */
+.lmem-nc .ar { position: absolute; inset: calc(var(--w) * .05); border-radius: 3% / 1.8%; background: center top / cover no-repeat; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+.lmem-nc .ar::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(270deg, rgba(14,7,14,.82), rgba(14,7,14,.38) 24%, transparent 44%), linear-gradient(0deg, rgba(14,7,14,.7), transparent 26%); }
+.lmem-nc.art .ar { opacity: 1; }
+.lmem-nc.art .nm { position: absolute; top: calc(var(--w) * .13); right: calc(var(--w) * .085); font-size: min(calc(var(--w) * .165), calc(var(--w) * 1.18 / var(--nl, 3))); text-shadow: 0 0 6px #12080f, 0 0 12px #12080f, 0 0 16px rgba(255,200,130,.4); }
+.lmem-nc.art .hk, .lmem-nc.art::before, .lmem-nc.art::after { display: none; }
+.lmem-nc.art.big .hk { display: block; position: absolute; left: calc(var(--w) * .09); right: calc(var(--w) * .09); bottom: calc(var(--w) * .1); margin: 0; max-width: none; writing-mode: horizontal-tb; font-size: calc(var(--w) * .062); line-height: 1.6; color: rgba(248,233,198,.92); text-align: left; text-shadow: 0 0 6px #12080f, 0 0 10px #12080f; }
+.lmem-nc.big.art .ar::after { background: linear-gradient(270deg, rgba(14,7,14,.72), rgba(14,7,14,.3) 22%, transparent 40%), linear-gradient(0deg, rgba(14,7,14,.92), rgba(14,7,14,.6) 16%, transparent 34%); }
 .lmem-nc.off { cursor: pointer; background: #160d12 var(--back) center / cover no-repeat; border-color: rgba(230,200,138,.3); box-shadow: 0 10px 26px rgba(0,0,0,.6); }
 .lmem-nc.off::after, .lmem-nc.off::before, .lmem-nc.off .nm, .lmem-nc.off .hk { display: none; }
 .lmem-nc.off::before { content: none; }
@@ -482,6 +491,7 @@
 .lmem-pick.focus .lmem-dim { opacity: 1; visibility: visible; transition: opacity .4s, visibility 0s; }
 .lmem-pick.focus .lmem-focus { visibility: visible; }
 .lmem-focus .lmem-nc.big { --w: 22cqh; cursor: default; }
+.lmem-focus .lmem-nc.dimmed .ar { filter: brightness(.5) saturate(.6); }
 .lmem-focus .lmem-nc.dimmed .nm, .lmem-focus .lmem-nc.dimmed .hk { opacity: .45; }
 .lmem-focus-why { margin: 0; max-width: min(46cqh, 84cqw); text-align: center; font-size: max(13px, 1.6cqh); line-height: 1.7; letter-spacing: .12em; color: rgba(241,223,184,.85); animation: lmem-fade .5s ease .35s backwards; }
 .lmem-focus-acts { display: flex; align-items: center; gap: 3cqh; white-space: nowrap; animation: lmem-fade .5s ease .45s backwards; }
