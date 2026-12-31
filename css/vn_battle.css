@@ -10,6 +10,9 @@
    量視窗寬度會回報桌機尺寸，面板明明很窄卻挑到寬版型。
    ================================================================ */
 
+/* 新畫面（core/battle/）的外框：裡面是獨立的一層，只有這個框吃得到外面的樣式，所以位置和大小在這裡講死 */
+.vnb-live { display:block !important; position:absolute !important; inset:0 !important; width:auto !important; height:auto !important; margin:0 !important; z-index:9000 !important; }
+.vnb-wait { display:grid !important; place-items:center; z-index:9001 !important; background:rgba(8,8,10,.86); color:#c9ad62; --seek-hot:#f4c06a; }
 .vnb-root { position:absolute; inset:0; z-index:9000; display:flex; flex-direction:column;
   background:#17140f; color:#f3ead8;
   font-family:inherit; overflow:hidden; user-select:none;

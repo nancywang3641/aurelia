@@ -1463,8 +1463,10 @@
             } catch (e) { console.warn('[VN_Battle] 讀隊友名單失敗，單人應戰', e); }
             console.log('[VN_Battle] 開戰 msg#' + mid + '，玩家現況:', JSON.stringify(player),
                 mates.length ? ('隊友:' + mates.map(m => m.name).join('、')) : '（無隊友）');
+            let hint = '';   // 這段故事是什麼題材：戰鬥畫面挑哪一組卡和背景用
+            try { hint = (window.OS_WORLDGATE && window.OS_WORLDGATE.getBattleHint && await window.OS_WORLDGATE.getBattleHint()) || ''; } catch (e) {}
             const host = document.getElementById('page-game') || document.body;
-            window.VN_Battle.start({ host: host, raw: raw, player: player, allies: mates }, async function (result) {
+            window.VN_Battle.start({ host: host, raw: raw, player: player, allies: mates, hint: hint }, async function (result) {
                 console.log('[VN_Battle] 戰鬥結束:', result ? result.outcome + ' hp:' + result.hp + '/' + result.maxHp : '（無結果）');
                 try {
                     if (_sa) {

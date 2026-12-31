@@ -302,7 +302,7 @@
                            : { names: raw.split(/[、,，\/|]+/).map(x => x.trim()).filter(Boolean) };
             } else if (p.tag === 'field') {
                 spec.field = { name: p.name || '', flee: FLEE_LV[p.flee] != null ? FLEE_LV[p.flee] : 12,
-                               aim: AIM[p.difficulty] || AIM[p.aim] || null };
+                               aim: AIM[p.difficulty] || AIM[p.aim] || null, era: p.era || '' };
             }
         });
         return spec;
@@ -1015,10 +1015,8 @@
     // ================================================================
     //  結算：這裡是整支唯一的對外出口，數字到此為止
     // ================================================================
-    function finish(outcome) {
-        if (S.over) return;
-        S.over = true; S.busy = true; actsEnabled(false);
-
+    // 這場仗的結果：兩種畫面共用同一份（S 上的血量、回合、過程重點都要先填好）
+    function resultOf(outcome) {
         const killed = S.foes.filter(f => f.dead).map(f => f.name);
         const alive  = S.foes.filter(f => !f.dead).map(f => f.name);
         const hpPct  = S.me.hp / S.me.maxHp;
@@ -1039,6 +1037,13 @@
             mates: S.allies.map(a => ({ name: a.name, hp: a.hp, maxHp: a.maxHp, down: !!a.dead })),
             log: S.log.slice(),
         };
+        return result;
+    }
+
+    function finish(outcome) {
+        if (S.over) return;
+        S.over = true; S.busy = true; actsEnabled(false);
+        const result = resultOf(outcome), killed = result.killed, alive = result.alive;
 
         const panel = el('div', 'vnb-end');
         const title = outcome === 'win' ? '戰鬥勝利' : outcome === 'lose' ? '力竭倒下' : '脫離戰場';
@@ -1079,6 +1084,7 @@
 
     function close(result) {
         const cb = S.onEnd, root = S.root;
+        if (S.stageOff) { try { S.stageOff(); } catch (e) {} S.stageOff = null; }
         S.gen++;            // 作廢這一場還排著的所有延時，免得它們回頭操作下一場的狀態
         S.onEnd = null;
         if (root) { root.classList.add('vnb-out'); setTimeout(() => root.remove(), 340); }
@@ -1087,9 +1093,60 @@
     }
 
     // ================================================================
+    //  新畫面：站在場上打的那一套（core/battle/，第一次開戰才載；圖和音效走素材庫）
+    // ================================================================
+    //  數值解析、難度校準、寫回正文都還在這支；那邊只拿算好的數字去打，打完交回剩多少血。
+    //  載不到（離線、圖抓不到）就退回這支裡的舊畫面，劇情不能卡在這裡。
+    const HAND_KEY = 'vn_battle_hand_v1';
+    let _kit = null;
+    const _base = () => window.AURELIA_EXT_BASE || _here || './scripts/extensions/third-party/my-tavern-extension';
+    const _here = (() => { try { return document.currentScript.src.replace(/os_phone\/vn_story\/vn_battle\.js.*$/, '').replace(/\/$/, ''); } catch (e) { return ''; } })();
+    function _stage() {
+        if (_kit) return _kit;
+        const b = _base(), get = (u) => fetch(u).then(r => r.ok ? r.text() : Promise.reject(new Error(r.status + ' ' + u)));
+        const js = new Promise((ok, no) => { if (window.VN_BATTLE_STAGE) return ok(); const s = document.createElement('script'); s.src = b + '/core/battle/battle.js'; s.onload = () => window.VN_BATTLE_STAGE ? ok() : no(new Error('畫面沒掛上')); s.onerror = () => no(new Error('程式載不到')); document.head.appendChild(s); });
+        _kit = Promise.all([get(b + '/core/battle/battle.css'), get(b + '/css/aurelia_pxbase.css'), js]).then(([css, base]) => ({ css, base }));
+        _kit.catch(() => { _kit = null; });   // 這次沒載到，下一場再試
+        return _kit;
+    }
+    const _hands = () => { try { return JSON.parse(localStorage.getItem(HAND_KEY) || '{}') || {}; } catch (e) { return {}; } };
+    async function playStage(host, field, hint) {
+        const gen = S.gen, wait = el('div', 'vnb-live vnb-wait', window.AureliaSeek ? window.AureliaSeek.html('mid') : '');   // 載入那一兩秒先蓋住：不然點畫面會把劇情往下推
+        host.appendChild(wait); S.stageOff = () => wait.remove();
+        try { return await openStage(host, field, hint, gen); } finally { wait.remove(); }
+    }
+    async function openStage(host, field, hint, gen) {
+        const kit = await _stage();
+        if (gen !== S.gen) return true;   // 等載入的時候這場已經被收掉了
+        const bgEl = document.getElementById('game-bg'), bg = bgEl ? getComputedStyle(bgEl).backgroundImage : '';
+        const u = (x) => ({ name: x.name + (x.tagNo ? ' ' + x.tagNo : ''), role: x.role || '', hp: x.hp, maxHp: x.maxHp, ac: x.ac, atk: x.atk, dmg: x.dmg, spd: x.spd, charge: x.charge, icon: x.icon, luck: x.luck });
+        const hands = _hands();
+        const off = await window.VN_BATTLE_STAGE.play(host, {
+            era: (field && field.era) || '', place: (field && field.name) || '', hint: hint || '', bg: bg && bg !== 'none' ? bg : '', flee: S.fleeDC,
+            me: Object.assign(u(S.me), { name: '你', sp: S.me.sp, maxSp: S.me.maxSp }), allies: S.allies.map(u), foes: S.foes.map(u),
+            skills: Object.values(S.skills || {}).filter(k => !k.builtin), last: hands.last || [],
+        }, (o) => {
+            if (gen !== S.gen) return;
+            S.stageOff = null; S.over = true; S.round = o.round;
+            S.me.hp = Math.max(0, Math.min(S.me.maxHp, o.me));
+            S.allies.forEach((a, i) => { a.hp = Math.max(0, o.allies[i] || 0); a.dead = a.hp <= 0; });
+            S.foes.forEach((f, i) => { f.hp = Math.max(0, o.foes[i] || 0); f.dead = f.hp <= 0; });
+            S.beats.skills = o.used.slice(); S.beats.crits = o.crits; S.beats.guardedBig = o.guarded;
+            try { const A = window.AUI, v = JSON.stringify({ last: o.four.filter(k => !/^ai_/.test(k)).concat(hands.last || []).filter((k, i, l) => l.indexOf(k) === i).slice(0, 12) }); if (A && A.lsSet) A.lsSet(HAND_KEY, v, '戰鬥帶的卡'); else localStorage.setItem(HAND_KEY, v); } catch (e) {}
+            const out = o.r > 0 ? 'win' : o.r < 0 ? 'lose' : 'flee';
+            if (out === 'win') { if (S.me.hp <= 0) S.me.hp = 1; try { window.VN_UiSfx && window.VN_UiSfx.play('chime'); } catch (e) {} }   // 同伴替你收尾的：你是被扶著的，不是沒氣了
+            close(resultOf(out));
+        }, kit.css, kit.base);
+        if (gen !== S.gen) off(); else S.stageOff = off;
+        return true;
+    }
+
+    // ================================================================
     //  對外
     // ================================================================
     const VN_Battle = {
+        classic: false,      // true＝一律用這支裡的舊畫面（測試用）
+
         ENEMIES: ENEMIES,
         showWire: false,     // LAB 才開：結算頁多一塊「回傳字串」預覽
 
@@ -1116,6 +1173,7 @@
             const host = spec.host || document.body;
 
             if (S.root) { try { S.root.remove(); } catch (e) {} }   // 上一場沒收乾淨就直接拆掉
+            if (S.stageOff) { try { S.stageOff(); } catch (e) {} S.stageOff = null; }
             S.gen++;        // 新的一場：舊鏈全部作廢（沒這行，兩場的 nextTurn 會搶同一份 S）
             S.foes = []; S.allies = []; S.order = []; S.oi = 0; S.round = 1;
             S.busy = false; S.over = false; S.log = []; S.target = null;
@@ -1219,6 +1277,7 @@
             if (cal) S.notes.push('難度校準：原本強弱比 ' + cal.ratio + '（目標 ' + cal.aim + '）'
                                 + ' → 敵人血量與傷害 ×' + cal.k + '，校準後約 ' + cal.after);
 
+            const old = () => {
             host.appendChild(build());
             stageBg(S.el.bg);      // 背景吃當下那一幕（拿不到就純色底）
             renderFoes(); renderMe(); renderAllies();
@@ -1236,6 +1295,10 @@
             renderOrder();
             actsEnabled(false);
             later(nextTurn, 500);
+            };
+            if (VN_Battle.classic) { old(); return true; }
+            const gen = S.gen;
+            playStage(host, field, spec.hint).catch((e) => { if (gen !== S.gen) return; console.warn('[VN_Battle] 新畫面開不起來，改用舊的：', e); old(); });
             return true;
         },
 

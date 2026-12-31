@@ -18,6 +18,7 @@
         'os_image_config',            // 圖片生成設定
         'os_minimax_config',          // Minimax 語音設定
         'os_elevenlabs_config',       // ElevenLabs 語音設定
+        'vn_battle_hand_v1',          // 戰鬥上次帶的卡
         'aurelia_demo_fal_config',    // fal 金鑰（素顏企劃錄音室唱歌用）
         'aurelia_music_conn',         // 音樂生成：現在用的那組（服務商、位址、金鑰、模型）
         'aurelia_music_nodes',        // 音樂生成：存好的節點

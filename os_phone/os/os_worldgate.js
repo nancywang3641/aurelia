@@ -7598,6 +7598,13 @@
     //   → 一條都沒進來、世界觀整個是空的。所以要能直接把當前世界問出來,不繞世界書。
     // ⚔️ 給戰鬥面板的隊友名單:這個聊天室所在世界「已入隊」的旅人。
     //    vn_core 開戰時撈這份傳進 VN_Battle(引擎不碰 DB 的合約不破);數值由引擎照職業/擅長推。
+    async function getBattleHint() {   // 現在這個世界的名字、題材、一句話（戰鬥挑卡組用）；不在世界裡回空字串
+        try {
+            const id = await _getCurrentId(); if (!id) return '';
+            const w = (await _get(K_WORLDS, [])).find(x => x && x.id === id);
+            return w ? [w.name, w.title, w.theme, w.genre, w.tagline, w.brief].filter(x => typeof x === 'string').join(' ').slice(0, 300) : '';
+        } catch (e) { return ''; }
+    }
     async function getBattleAllies() {
         try {
             const id = await _getCurrentId();
@@ -7760,7 +7767,7 @@
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
     }
 
-    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, linePrologue, sendToStory, syncLine, getWorldPanel, getBattleAllies, resolveAchvCode, syncTheme,
+    win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, linePrologue, sendToStory, syncLine, getWorldPanel, getBattleAllies, getBattleHint, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
         receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
