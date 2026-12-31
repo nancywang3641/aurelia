@@ -1754,6 +1754,7 @@
         if (!ORB.raf) { ORB.last = performance.now(); ORB.raf = requestAnimationFrame(_orbTick); }
     }
     function _orbOpen(h) {
+        if (window.LobbyIsle?.on) return;   // 🏝 浮島自己畫這圈世界螢幕
         clearTimeout(ORB.leaveT);
         if (ORB.h !== h) { _orbDrop(); ORB.h = h; }
         if (S.edit || !h.litEl) return;
@@ -2210,6 +2211,7 @@
     }
     function applyCamera() {
         if (!S.root) return;
+        if (window.LobbyIsle?.on) return;   // 🏝 浮島開著：世界層照島的鏡頭搬（lobby_isle.js 每格寫）
         const vw = S._vw, vh = S._vh;
         if (!vw || !vh) return;
         // 鏡頭停在某處（camHold，世界門旅人頁＝沙發那一角）：不跟主角、多放大 zoom 倍
@@ -2509,7 +2511,7 @@
             placeActor(p);
             _updateSeeThrough();   // 👻 被建築蓋住→開圓形透視窗
             // 🚪 過門判定：落地後必須先「走出」觸發區一次，門才重新武裝（防落點在門區內乒乓轉場）
-            if (!S.transitioning && !window.LobbyIntro?.blocksExits) {
+            if (!S.transitioning && !window.LobbyIntro?.blocksExits && !window.LobbyIsle?.on) {   // 🏝 浮島上沒有門，走過去就到
                 // 🏘 帶 plot 的門＝那塊地上的房子，房子還沒蓋就沒有門可以進
                 const door = CFG.doors.find(D =>
                     p.x > D.x && p.x < D.x + D.w && p.y > D.y && p.y < D.y + D.h
@@ -2560,6 +2562,7 @@
     }
     function goScene(to, spawn, spawnMode) {
         if (S.transitioning || !SCENES[to]) return;
+        if (window.LobbyIsle?.go(to)) return;   // 🏝 浮島：島上的地方直接走過去，不換畫面
         if (to === 'tarot' && S.scene !== 'tarot') S.tarotFrom = S.scene;   // 記住從哪進小屋的（出口要用）
         if (to === 'workshop' && S.scene !== 'workshop') S.workshopFrom = S.scene;   // 記住從哪進工坊的（出口要用）
         S.transitioning = true;
@@ -3296,6 +3299,7 @@
         lset_sfx: { title: '按鈕提示音', body: '在大廳點選按鈕、切換開關、送出或儲存時播放提示音。關閉視窗、返回及切換分頁時不播放。調整音量時可直接試聽。' },
         lset_gate: { title: '每次啟動都播放開場', body: '開場預設只在第一次開啟時播放。開啟此項後，每次啟動都會播放。\n\n在連線入口選擇「連線」，開啟行李箱查看托運單及角色外觀，再選擇「出發」。如需跳過開場，請選擇右上角的「略過」。\n\n未開啟此項時，仍可選擇「播放開場」手動播放。' },
         lset_reveal: { title: '演出動畫', body: '控制新線索揭示、故事日誌翻頁，以及大廳視窗與場景切換的動畫。每條新線索只會播放一次揭示動畫，日誌翻頁動畫僅在電腦版顯示。\n\n關閉後會直接顯示內容。' },
+        lset_look: { title: '大廳樣子', body: '原本：一個地方一張畫面，走門或用手環換地方。\n浮島：大廳、書咖、交易所、花園、工坊、吧檯和 404 都在同一座島上，走過去就到，天色跟著現在的時間變。第一次打開要多下載一些圖。' },
         lset_weather: { title: '城市天氣', body: '設定戶外大地圖的天氣。選擇「自動」後，每次進入城市時，系統會隨機選擇晴天、雨天或雪天。' },
         lset_theater: { title: '小劇場', body: '開啟後，大廳角色會不定期展開對話。點選角色上方的對話泡泡或右上角的「小劇場」即可觀看。' },
         lset_story: { title: '同步其他故事近況', body: '開啟後，大廳角色可在對話中提及其他故事的近期事件。關閉後，各故事的近況會分開處理。' },
@@ -3352,6 +3356,8 @@
         const group = (title, rows, late) => '<section class="asw-group' + (late ? ' asw-late' : '') + '"><h3 class="asw-group-title">' + title + '</h3>' + rows + '</section>';
         box.innerHTML = '<div class="asw-cols">' +
             '<div class="asw-col">' +
+              (window.LobbyIsle ? group('大廳樣子',
+                seg('畫面', 'look', window.LobbyIsle.enabled() ? 'isle' : 'old', [['old', '原本'], ['isle', '浮島']], false, 'lset_look')) : '') +
               group('音效與動畫',
                 chk('uisfx', '按鈕提示音', sfxOn, 'lset_sfx') +
                 seg('提示音音量', 'vol', sfxVol, [['15', '小'], ['35', '中'], ['60', '大']], !sfxOn) +
@@ -3415,6 +3421,7 @@
             AUI.lsSet('lobby_theater_freq', btn.dataset.freq, '小劇場多常出現');
             segPick('freq', btn);
         }));
+        box.querySelectorAll('.asw-seg-btn[data-look]').forEach(btn => btn.addEventListener('click', () => { if (window.LobbyIsle.set(btn.dataset.look === 'isle')) segPick('look', btn); }));
         box.querySelectorAll('.asw-seg-btn[data-wx]').forEach(btn => btn.addEventListener('click', () => {
             AUI.lsSet('lobby_weather_v1', btn.dataset.wx, '城市天氣的設定');
             _wxSetting = btn.dataset.wx;   // 快取同步→下一幀立即生效
@@ -3497,6 +3504,7 @@
         if (isStatic || SCENES[S.scene].dynamic || SCENES[S.scene].apt) editBtn.style.display = 'none';   // 靜態地圖／房間／公寓大樓沒有可存的佈局→藏擺設鈕
         else editBtn.addEventListener('click', () => window.LobbyEditor?.toggle());   // 🖊 擺設模式（實作在 lobby_editor.js）
         // 🗺️ 靜態點擊地圖：畫建築點擊區（點了白光過場進室內），跳過所有走路系統
+        S.openPanel = _openPanelFromObject;   // 給浮島：從書咖櫃檯開面板
         _mountHotspots(isStatic);
         try { if (window.LobbyLook) window.LobbyLook.mount({ scene: S.scene, world: S.world, layout: CFG.layout, mapW: MAP_W, isStatic }); } catch (e) {}   // 🔍 這個場景哪幾件家具有查看文字
         _mountAptStack();
@@ -3595,7 +3603,7 @@
             //    光是照圖片本身的形狀長出來的，所以沙發亮沙發、圓几亮圓几，各是各的輪廓。
             //    🚨 前提是一張圖只畫一件東西 —— 一張圖畫三件，一圈光會把三件一起框起來。
             const litCls = ['lstage-obj-lit'].concat(hs.litCls ? [hs.litCls] : []);   // litCls＝這間的光換顏色（帽匠工坊是紫的）
-            const H = { el, box, litEl, litCls, reach: hs.reach || 0, orbit: !!(hs.orbit && litEl && !isStatic) };
+            const H = { el, box, litEl, litCls, reach: hs.reach || 0, open: hs.open, orbit: !!(hs.orbit && litEl && !isStatic) };
             if (litEl) {
                 el.addEventListener('mouseenter', () => { if (_hsQuiet(H)) return; litEl.classList.add(...litCls); if (H.orbit) _orbOpen(H); });
                 el.addEventListener('mouseleave', () => {
@@ -3674,6 +3682,7 @@
         try { S._ro = new ResizeObserver(() => fitCamera()); S._ro.observe(root); } catch (e) {}
         S.last = performance.now();
         S.raf = requestAnimationFrame(tick);
+        window.LobbyIsle?.sync();   // 🏝 浮島：這個場景在島上就把島亮出來
         // 🏘 MC地塊真狀態在 OS_PT(OS_DB)：掛載後異步對帳（買過→蓋房；沒買→空地）；本場景沒MC地塊也無害
         try { window.OS_PT?.getPlotBuilt?.('player')?.then?.(b => { if (S.active) setPlot('player', !!b); }); } catch (e) {}
         // 掛好了才發：要往場景上加東西的模組(如房間的布置工具)靠這個知道「現在可以掛了」
@@ -3992,6 +4001,7 @@
             get MAP_W() { return MAP_W; }, get MAP_H() { return MAP_H; }, SCENES, SCENE_HEADER,   // getter：現在這間的地圖大小
             goScene, cityLocked: _cityLocked,   // 給 lobby_places.js（地點清單）
             placeActor, setCutscene,
+            swapScene: _swapScene, openPanel: (k) => S.openPanel?.(k),   // 給 lobby_isle.js（浮島：走進哪一間就換到那個場景、書咖菜單）
             leadPlayer: _leadPlayer,   // 主角由別的模組帶著走（os_landlord_room.js 的積木房）
             regWin: _regWin, closeWins: _closeWins,
             // 給 lobby_dress.js（裝扮室/歷史窗）：皮膚存取/換裝/圖片工具/NPC歷史資料

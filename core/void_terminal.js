@@ -1277,7 +1277,7 @@ const IRIS_IDLE = [
         if (!tab) return;
 
         new Audio('https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/sfx/glitch1.mp3').play().catch(() => {});
-        tab.classList.add('glitch-crash');
+        if (!window.LobbyIsle?.on) tab.classList.add('glitch-crash');   // 🏝 浮島上是主角自己碎掉過去，整個畫面不閃
 
         // 在 glitch 動畫一開始就淡出立繪，580ms 後場景切換時立繪已完全消失
         const avatar = document.getElementById('iris-avatar');
@@ -1328,7 +1328,7 @@ const IRIS_IDLE = [
         if (!tab) return;
 
         new Audio('https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/sfx/glitch1.mp3').play().catch(() => {});
-        tab.classList.add('glitch-crash');
+        if (!window.LobbyIsle?.on) tab.classList.add('glitch-crash');   // 🏝 浮島上是主角自己碎掉過去，整個畫面不閃
 
         // 在 glitch 動畫一開始就淡出立繪，580ms 後場景切換時立繪已完全消失
         const avatarR = document.getElementById('iris-avatar');

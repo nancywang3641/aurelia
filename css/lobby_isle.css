@@ -1,0 +1,15 @@
+/* 🏝 大廳「浮島」：島的框在舞台底下，舊舞台的圖不顯示，只留泡泡、名牌、能點的家具（core/void/lobby_isle.js） */
+.lisle-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 0; visibility: hidden; background: transparent; }
+.lstage-isle > .lisle-frame { visibility: visible; }
+.lstage-isle > .lstage-root { background: none; pointer-events: none; }
+.lstage-isle .lstage-map, .lstage-isle .lstage-lower, .lstage-isle .lstage-upper, .lstage-isle .lstage-obj, .lstage-isle .lstage-actor,
+.lstage-isle .lstage-click, .lstage-isle .lstage-joy, .lstage-isle .lstage-edit-btn, .lstage-isle .lstage-orbit { display: none !important; }
+.lstage-isle .lstage-tag, .lstage-isle .lstage-hint, .lstage-isle .lstage-hotspot-chip { scale: var(--isle-k, 1); }
+.lstage-isle .lstage-hint, .lstage-isle .lstage-hotspot.is-near .lstage-hotspot-chip, .lstage-isle .lstage-root > button, .lstage-isle .lstage-root > div:not(.lstage-world) { pointer-events: auto; }
+.lstage-isle .lstage-hotspot { pointer-events: none; }
+.lobby-left.lstage-isle::after { display: none; }
+.lisle-map-btn { display: none; position: absolute; right: 136px; top: 10px; z-index: 3000; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(120, 140, 190, .35); border-radius: 10px; background: rgba(255, 255, 255, .82); color: #34406b; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(40, 60, 110, .18); }
+.lstage-isle .lisle-map-btn { display: block; }
+.lisle-map-btn:hover { background: rgba(255, 255, 255, .95); }
+.lisle-map-btn:active { transform: scale(.95); }
+.void-tab.mode-404 .lisle-map-btn { background: rgba(6, 14, 10, .82); border-color: rgba(120, 255, 160, .35); color: #7dffb0; }

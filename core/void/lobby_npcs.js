@@ -214,6 +214,7 @@ HATTER_SPEECH +
         if (!cafePending.length) document.removeEventListener('load', _checkCafeScripts, true);
     }
     function _startCafe() {
+        if (window.LobbyIsle?.enabled()) return;   // 🏝 浮島的書咖有自己的店員和客人
         const W = window.parent || window;
         const cafe = () => (W.OS_CAFE || window.OS_CAFE)?._b;
         cafePending = [
@@ -227,6 +228,7 @@ HATTER_SPEECH +
     }
     // 路人那支（lobby_cafe_regulars.js 的 mountWalkers）跟衣櫥那支比大廳晚載：等它們到了再掛（同上面常客那招）；換了場景就不掛
     async function _mountWalkers() {
+        if (window.LobbyIsle?.enabled()) return;   // 🏝 浮島有自己的路人
         const scene = S.scene, world = S.world;
         for (let i = 0; i < 27 && S.scene === scene && S.world === world; i++) {
             if (window.LobbyCafeRegulars && window.LobbyCafeRegulars.mountWalkers && window.LobbyEmber) {

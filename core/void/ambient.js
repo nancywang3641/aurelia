@@ -73,6 +73,7 @@
     let ctx, gain, source, buffer, loading;
     let offset = 0, started = 0;
     let wanted = '', retryOnTap = false, paused = false;
+    const _pos = {};   // 每首播到哪：換回來時接著放，不從頭
     let _fade = null;
 
     function canPlay() {
@@ -200,7 +201,9 @@
         if (!audio) return;
         audio.volume = BGM_VOLUME;
         if (audio.src !== url) {
+            if (audio.src) _pos[audio.src] = audio.currentTime;
             audio.src = url;
+            if (_pos[url]) audio.addEventListener('loadedmetadata', () => { if (audio.src === url) audio.currentTime = _pos[url]; }, { once: true });
             audio.onerror = () => retryLater(url);
             audio.load();
         }
@@ -211,7 +214,9 @@
         });
     }
 
-    function switchLobbyBgm(url) {
+    // slow＝慢慢換（浮島：人走過去才換歌）：舊的兩秒多淡掉，新的再淡進來
+    let _rise = null;
+    function switchLobbyBgm(url, slow) {
         if (wanted === url && _fade) return;
         selectTrack(url);
         if (!canPlay()) return;
@@ -222,15 +227,21 @@
         }
         if (!_fade && audio.src === url) return;
         clearInterval(_fade);
+        clearInterval(_rise);
+        const step = slow ? 0.006 : 0.05;
         _fade = setInterval(() => {
             const before = audio.volume;
-            if (before > 0.05) {
-                audio.volume = before - 0.05;
+            if (before > step) {
+                audio.volume = before - step;
                 // iOS 可能忽略音量設定，只有確實降低時才繼續淡出。
                 if (audio.volume < before) return;
             }
             audio.pause();
             playLobbyBgm(url);
+            if (slow && !audio.paused) {
+                audio.volume = 0.01;
+                _rise = setInterval(() => { if (_fade || audio.volume >= BGM_VOLUME - 0.006) { if (!_fade) audio.volume = BGM_VOLUME; clearInterval(_rise); return; } audio.volume += 0.006; }, 40);
+            }
         }, 40);
     }
 
@@ -252,11 +263,11 @@
     VoidAmbient.getBgmEl     = getLobbyBgmEl;
     VoidAmbient.playBgm      = (scene) => { paused = false; playLobbyBgm(_urlOf(scene)); };
     VoidAmbient.switchBgm    = (scene) => switchLobbyBgm(_urlOf(scene));
-    VoidAmbient.setScene     = (scene) => {
+    VoidAmbient.setScene     = (scene, slow) => {
         scene = scene || '';
         if (scene === _scene) return;
         _scene = scene;
-        switchLobbyBgm(_urlOf('lobby'));
+        switchLobbyBgm(_urlOf('lobby'), slow || window.LobbyIsle?.on);
     };
     VoidAmbient.pauseBgm     = () => { paused = true; pauseLobbyBgm(); };
 

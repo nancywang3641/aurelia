@@ -1,0 +1,260 @@
+// 🏝 大廳的另一種樣子「浮島」：七個地方放在同一座島上，走過去就到，不用換畫面。
+//   畫面＝core/isle/isle.js（本機浮島小樣包出來的一整支，放在獨立的框裡跑，變數和樣式都不會跟大廳打架）。
+//   舊舞台（lobby_stage.js）照常掛著、在底下管事：講話、搭話泡泡、小劇場、能點的家具、名牌、旅人，只是圖不顯示；
+//   它的世界層每格照島的鏡頭搬（FIT＝那間舊房間換到島上的位置和倍率），所以掛在上面的東西會落在島上對的地方。
+//   主角由島帶著走，每格把位置換回舊房間的座標交給 leadPlayer；走進哪一間，舊舞台就換到那個場景（音樂、404 的皮、輸入框提示都跟著對）。
+//   不在島上的場景（房間、公寓、廣場）、序章、演出、擺設模式：島藏起來停住，露出原本的舞台。
+//   開關：設置→大廳「大廳樣子」，localStorage lobby_look_v1 === 'isle' 才開，沒設過＝原本。
+(function () {
+    'use strict';
+    const KEY = 'lobby_look_v1', HX = 1090;
+    const ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/c7ae444e867692f22b90a719dd0e822944497d84/isle_v1/';
+    // 舊房間（1536×1024）→ 島：x = cx + (X − 768)·s、y = y0 + Y·s；p＝島上叫什麼
+    const FIT = {
+        hall:     { p: 'hall',     cx: HX,     y0: -222,   s: .7 },
+        exchange: { p: 'exchange', cx: 0,      y0: -1006,  s: .52 },
+        workshop: { p: 'hatter',   cx: HX * 2, y0: -1006,  s: .52 },
+        tarot:    { p: 'bar',      cx: HX * 2, y0: -34,    s: .52 },
+        cafe:     { p: 'cafe',     cx: 0,      y0: 43,     s: .42 },
+        room404:  { p: '404',      cx: 1110,   y0: 688,    s: .55 },
+    };
+    // 這幾間在島上重排過，能點的家具位置不能照舊座標換算：[左, 上, 寬, 高]（島的座標）
+    const SPOT = {
+        cafe:    { shelfBook: [-170, 60, 80, 90], cafeCounter: [-256, 172, 40, 46] },
+        workshop: { workshop: [2095, -800, 170, 165] },
+        room404: { store: [984, 1010, 68, 56], chaos: [1180, 900, 150, 82] },
+    };
+    const BOSS = { alice: 'alice', rabbit: 'rabbit', hatter: 'hatter', zhiwei: 'zhiwei', cheshire: 'cheshire', ying: 'ying' };
+    const LB = () => window.LobbyStage, B = () => window.LobbyStage && window.LobbyStage._b;
+    const $left = () => document.querySelector('.lobby-left');
+    let fr = null, I = null, on = false, building = false, want = null, wantT = 0, target = null, music = '', musicT = 0, dishes = null, failed = 0;
+
+    const enabled = () => { try { return localStorage.getItem(KEY) === 'isle'; } catch (e) { return false; } };
+    function fits() {
+        const b = B(); if (!b || !b.S.active || !FIT[b.S.scene]) return false;
+        const L = window.LobbyIntro;
+        return !b.S.edit && !b.S.cutscene && !(L && (L.busy || L.blocksExits));
+    }
+
+    // ── 開島：一個框，開了就留著，換場景不拆 ──
+    function build() {
+        const left = $left(), root = left && left.querySelector('.lstage-root');
+        if (fr || building || !root || failed > 1) return;
+        building = true;
+        const base = window.AURELIA_EXT_BASE || './scripts/extensions/third-party/my-tavern-extension';
+        const abs = u => new URL(u, document.baseURI).href, v = '?v=' + encodeURIComponent(window._AURELIA_VERSION || window.AURELIA_VERSION || '1');
+        fr = document.createElement('iframe');
+        fr.className = 'lisle-frame'; fr.title = '浮島'; fr.setAttribute('allow', 'autoplay'); fr.tabIndex = -1;
+        fr.srcdoc = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+            '<link rel="stylesheet" href="' + abs(base + '/core/isle/isle.css') + v + '"></head><body class="host">' +
+            '<script>window.HOST=parent.LobbyIsle.host;window.ISLE_ART=HOST.art;<\/script>' +
+            '<script src="' + abs(base + '/core/isle/isle.js') + v + '" onerror="HOST.fail()"><\/script></body></html>';
+        left.insertBefore(fr, root);
+        setTimeout(() => { if (building) host.fail(); }, 45000);   // 一直沒好：照原本的大廳用，不要卡著
+    }
+    function drop() {
+        show(false);
+        if (fr) { try { fr.contentWindow.ISLE.away = true; } catch (e) {} fr.remove(); }
+        fr = I = null; building = false; target = null;
+    }
+    function show(yes) {
+        const left = $left();
+        if (on === yes && (!left || left.classList.contains('lstage-isle') === yes)) return;
+        const was = on;
+        on = yes;
+        if (left) left.classList.toggle('lstage-isle', yes);
+        if (I) I.away = !yes;
+        const b = B();
+        if (yes && !was && b && b.S.player) enter(b.S.scene, false);
+        if (!yes && b && b.S.active) { b.S.leadT = 0; b.fitCamera(); if (b.S.player) b.placeActor(b.S.player); }
+    }
+    // 人放到那一間（剛打開、從房間或公寓回來）：鏡頭直接擺好，不用飛
+    function enter(scene) {
+        const f = FIT[scene], p = I && I.places.find(q => q.id === f.p);
+        if (!p) return;
+        I.put(scene === 'hall' ? 1000 : p.to[0], scene === 'hall' ? 372 : p.to[1]); I.look(f.p); target = null; want = null;
+    }
+
+    // ── 每格：島畫完叫一次 ──
+    const at = (x, y) => y > 640 ? 'room404' : Math.abs(x) < 384 && y > -330 && y < 476 ? 'cafe' : Math.abs(x) < 400 && y < -540 ? 'exchange' :
+        Math.abs(x - 2 * HX) < 400 && y < -510 ? 'workshop' : Math.abs(x - 2 * HX) < 400 && y > -30 && y < 470 ? 'tarot' : Math.abs(x - HX) < 600 && y > -160 && y < 400 ? 'hall' : '';
+    const toOld = (f, x, y) => [(x - f.cx) / f.s + 768, (y - f.y0) / f.s], toIsle = (f, x, y) => [f.cx + (x - 768) * f.s, f.y0 + y * f.s];
+    function frame(cam, me) {
+        const b = B(); if (!on || !b || !b.S.root || !me) return;
+        const S = b.S, f = FIT[S.scene], x = me.x / 2.5, y = me.y / 2.5, now = performance.now();
+        if (!f) return;
+        const old = toOld(f, x, y);
+        b.leadPlayer(old[0], old[1]);
+        camera(b, f, cam);
+        if (S.player) { S.player.walking = !!me.walking; S.player.dir = dirOf(me); }
+        people(b, f);
+        keys(b);
+        // 走進哪一間：待一下才換，門口來回踩不會一直換
+        const here = at(x, y);
+        if (target) { if (here === target || !me.walking && now - wantT > 6000) target = null; }
+        else if (here && here !== S.scene && !S.talkTarget && !I.hop) {
+            if (want !== here) { want = here; wantT = now; }
+            else if (now - wantT > 450) { want = null; swap(here); }
+        } else want = null;
+        song(here ? S.scene : 'hall', now);
+    }
+    // 走在路上、花園：放大廳那首當緩衝，滿兩秒才換
+    function song(k, now) {
+        if (k !== music) { if (musicT < 0) musicT = now; if (now - musicT > 2000) { music = k; musicT = -1; try { window.VoidAmbient && window.VoidAmbient.setScene(k, true); } catch (e) {} } } else musicT = -1;
+    }
+    function camera(b, f, cam) {
+        const S = b.S, z = cam.z * f.s, w = fr.clientWidth, h = fr.clientHeight;
+        const tf = 'translate(' + (w / 2 + (f.cx - 768 * f.s - cam.x) * cam.z).toFixed(2) + 'px,' + (h / 2 + (f.y0 - cam.y) * cam.z).toFixed(2) + 'px) scale(' + z.toFixed(4) + ')';
+        S.scale = z;
+        if (S._isleTf === tf && S.world.style.transform === tf) return;
+        S._isleTf = tf; S._camX = S._camY = null; S.scale = z;
+        S.world.style.transform = tf;
+        const k = ((w < 600 ? .8 : .92) / z).toFixed(2);   // 泡泡、名牌不跟著房間縮小
+        if (S._isleK !== k) { S._isleK = k; S.world.style.setProperty('--isle-k', k); }
+    }
+    const dirOf = n => n.face === 'back' ? 3 : n.face === 'side' ? (n.mir ? 2 : 1) : 0;
+
+    // ── 小人的圖：舊舞台那幾種（走路圖、三面、單張）都換成島上畫得出來的一格 ──
+    const PIC = new Map(), WALK = [0, 1, 2, 1];
+    function pic(url, cols, rows) {
+        let e = PIC.get(url); if (e) return e.ok ? e : null;
+        e = { ok: false }; PIC.set(url, e);
+        const im = new Image(); if (!/^data:|^blob:/.test(url)) im.crossOrigin = 'anonymous';
+        im.onload = () => {
+            const w = im.naturalWidth / cols, h = im.naturalHeight / rows, cw = 80, ch = Math.max(1, Math.round(h * 80 / w)); let L = 0, R = cw, T = 0, D = ch;
+            try {   // 量看得到的那塊：腳底、中線、多高（圖四周多半留白）
+                const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d', { willReadFrequently: true });
+                g.drawImage(im, cols > 1 ? w : 0, 0, w, h, 0, 0, cw, ch); const d = g.getImageData(0, 0, cw, ch).data; L = cw; R = 0; T = ch; D = 0;
+                for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (d[(y * cw + x) * 4 + 3] > 40) { if (x < L) L = x; if (x > R) R = x; if (y < T) T = y; if (y > D) D = y; }
+                if (R <= L || D <= T) { L = 0; R = cw; T = 0; D = ch; }
+            } catch (e2) {}
+            const k = w / cw; Object.assign(e, { im, w, h, cx: (L + R) / 2 * k, foot: (D + 1) * k, tall: (D - T + 1) * k, ok: true });
+        };
+        im.onerror = () => PIC.delete(url); im.src = url;
+        if (PIC.size > 60) { const k = PIC.keys().next().value; if (k !== url) PIC.delete(k); }
+        return null;
+    }
+    function sprite(a, dir, walking) {
+        if (!a || !a.el) return null;
+        const tall = 57 * Math.min(1.12, a._hk || 1);
+        if (a.sheet) {
+            const m = /url\("?(.+?)"?\)/.exec(a.el.style.backgroundImage || ''), e = m && pic(m[1], 3, 4); if (!e) return null;
+            const c = walking ? WALK[Math.floor(performance.now() / 150) % 4] : 1;
+            return { im: e.im, q: [c * e.w, dir * e.h, e.w, e.h, -e.cx, -e.foot], K: tall / e.tall };
+        }
+        const k = a.views ? (dir === 3 ? 'back' : dir ? 'side' : 'front') : '', url = a.views ? a.views[k] : a.el.currentSrc || a.el.src, e = url && pic(url, 1, 1), f = a.views ? pic(a.views.front, 1, 1) : e;
+        if (!e || !f) return null;
+        return { im: e.im, q: [0, 0, e.w, e.h, -e.cx, -e.foot], K: tall / f.tall, flip: a.views ? dir === 1 : dir === 2 || dir !== 1 && !!a.flip, bob: true };
+    }
+    // 管理員用島上自己的小人，舊舞台那位跟著他站的位置；其他人（旅人、住戶）照舊舞台算的位置畫到島上
+    function people(b, f) {
+        const L = [];
+        for (const n of b.S.npcs) {
+            const boss = BOSS[n.key] && I.boss(BOSS[n.key]);
+            n.h = 64 / f.s;
+            if (boss) { const p = toOld(f, boss.x / 2.5, boss.y / 2.5); if (n.x !== p[0] || n.y !== p[1]) { n.x = p[0]; n.y = p[1]; n.dest = null; b.placeNpcExtras(n); } continue; }
+            if (n._isleOff) continue;
+            let p = toIsle(f, n.x, n.y);
+            // 舊房間能站的地方，島上可能擺了東西：站著的人挪到最近的空地（走動中的不管，免得一頓一頓）
+            if (!n.walking && !n.follow && (n._isleX !== n.x || n._isleY !== n.y)) { const q = I.clear(p[0], p[1]); if (q) { const o = toOld(f, q[0], q[1]); n.x = o[0]; n.y = o[1]; p = q; b.placeNpcExtras(n); } n._isleX = n.x; n._isleY = n.y; }
+            L.push({ key: n.key || n.name, name: n.name, x: p[0], y: p[1], ext: () => sprite(n, n.dir != null && (n.sheet || n.views) ? n.dir : 0, n.walking) });
+        }
+        I.sync(L);
+    }
+    function keys(b) {
+        const S = b.S, K = S.keys; let x = 0, y = 0;
+        if (!S.talkTarget) { if (K.arrowleft || K.a) x--; if (K.arrowright || K.d) x++; if (K.arrowup || K.w) y--; if (K.arrowdown || K.s) y++; }
+        I.push(x, y);
+    }
+    function talk(n) {
+        const b = B(), old = b && b.S.npcs.find(o => n.host === o.key || BOSS[o.key] === n.host || n.host === (o.key || o.name));
+        if (!old) return false;
+        const me = I.me(), go = () => { if (on && B().S.npcs.includes(old)) { if (old.onInteract) old.onInteract(old); else B().startTalk(old); } };
+        if (b.S.talkTarget) LB().endTalk();
+        if (Math.hypot(me.x - n.x, me.y - n.y) < 2.5 * 110) { I.stop(); go(); return true; }
+        I.go(n.x / 2.5, n.y / 2.5 + 40); I.then(go);
+        return true;
+    }
+
+    // ── 換場景 ──
+    function swap(scene) { const b = B(); if (!b || b.S.scene === scene) return; b.swapScene(scene, null, 'player'); }
+    // goScene 先問這裡：島上到島上＝走過去（遠的小跑、404 碎掉過去），回 true 表示接手了
+    function go(to) {
+        if (!on || !I) return false;
+        if (!FIT[to]) { show(false); return false; }
+        const p = I.places.find(q => q.id === FIT[to].p);
+        target = to; wantT = performance.now(); want = null;
+        swap(to); I.visit(p);
+        return true;
+    }
+
+    // ── 舊舞台換好場景、掛好之後叫一次 ──
+    function sync() {
+        const b = B(); if (!b) return;
+        if (!enabled()) { if (fr) drop(); return; }
+        if (!fr) build();
+        show(!!I && fits());
+        if (on) { spots(b); mapBtn(b); }
+    }
+    // 看整座島／拉近回來
+    function mapBtn(b) {
+        const root = b.S.root; if (!root || root.querySelector('.lisle-map-btn')) return;
+        const e = document.createElement('button'); e.type = 'button'; e.className = 'lisle-map-btn'; e.title = '看整座島'; e.setAttribute('aria-label', '看整座島');
+        e.innerHTML = '<i class="fa-solid fa-map"></i>'; e.addEventListener('click', () => { try { fr.contentWindow.document.getElementById('zoom').click(); } catch (x) {} });
+        root.appendChild(e);
+    }
+    function spots(b) {
+        const T = SPOT[b.S.scene] || {}, f = FIT[b.S.scene];
+        for (const h of b.S.hotspots || []) {
+            if (h._isle) continue;
+            h._isle = true; h.reach = Math.max(h.reach || 0, 78 / f.s - 60);   // 島上人小、櫃檯前多一圈欄杆：搆得到的距離照島上的人算
+            const r = T[h.open]; if (!r) continue;
+            const p = toOld(f, r[0], r[1]);
+            h.box = { x: p[0], y: p[1], w: r[2] / f.s, h: r[3] / f.s };
+            Object.assign(h.el.style, { left: h.box.x + 'px', top: h.box.y + 'px', width: h.box.w + 'px', height: h.box.h + 'px' });
+        }
+    }
+    setInterval(() => {
+        const b = B(); if (!b || !fr && !enabled()) return;
+        if (b.S.active && enabled() && !fr) build();
+        if (!I) return;
+        const ok = b.S.active && enabled() && fits();
+        if (ok !== on) show(ok);
+        if (on) { I.away = b.stageHidden(); if (I.away) I.push(0, 0); }
+    }, 300);
+
+    // ── 島那邊叫的 ──
+    // 書咖推車上的作物圖：跟後院借畫圖那兩支
+    const crops = () => { try { return window.OS_FARM && window.OS_FARM.art ? window.OS_FARM.art() : Promise.resolve(); } catch (e) { return Promise.resolve(); } };
+    const host = {
+        crops,
+        art: ART, sail: false,
+        alt: u => typeof u === 'string' && u.startsWith('https://raw.githubusercontent.com/nancywang3641/sound-files/') ? u.replace('https://raw.githubusercontent.com/nancywang3641/sound-files/', 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@') : null,
+        ready(isle) {
+            building = false; I = isle; isle.away = true;
+            const w = fr.contentWindow, key = e => { const b = B(); if (on && b && b.S.onKey) { b.S.keysHome = true; b.S.onKey(e); } };
+            w.addEventListener('keydown', key, true); w.addEventListener('keyup', key, true);
+            w.addEventListener('pointerdown', () => { const b = B(); if (b) b.S.keysHome = true; }, true);
+            sync();
+        },
+        fail() { failed++; console.warn('[LobbyIsle] 浮島沒打開，先用原本的大廳'); drop(); },
+        frame,
+        me: n => { const b = B(); return b && b.S.player ? sprite(b.S.player, dirOf(n), n.walking) : null; },
+        // 點地板：講話中＝結束講話（跟原本點空地一樣），其他照走
+        tap() { const b = B(); if (!b) return false; if (b.S.talkTarget) { LB().endTalk(); return true; } LB().hideDialog(); return false; },
+        person(n) { if (n.host && talk(n)) return true; const b = B(); if (b && b.S.talkTarget) { LB().endTalk(); return true; } return false; },   // 講話中點到路人也算點空地
+        menu() { const b = B(); if (!b) return; if (b.S.scene !== 'cafe') swap('cafe'); b.openPanel('ying'); },
+        dishes() { if (!dishes) { dishes = []; try { window.OS_CAFE && window.OS_CAFE.getMenu && window.OS_CAFE.getMenu().then(m => { dishes = (m || []).map(d => d.name).filter(Boolean); }).catch(() => {}); } catch (e) {} } return dishes.length ? dishes : null; },
+        async arts(max) {
+            let L = []; try { L = ((await window.OS_WORLDGATE.orbitArts(max)) || []).map(a => ({ name: a.name, src: a.art })); } catch (e) {}
+            for (const k of Object.values(window.AURELIA_WORLDS || {})) { if (L.length >= max) break; if (k && k.cover) L.push({ name: String(k.title || ''), src: k.cover }); }
+            return L;
+        },
+        zap() { try { if (window.VoidAmbient && window.VoidAmbient.isMuted && window.VoidAmbient.isMuted()) return; const a = new Audio('https://raw.githubusercontent.com/nancywang3641/sound-files/main/aseets/sfx/glitch1.mp3'); a.volume = .4; a.play().catch(() => {}); } catch (e) {} },
+    };
+    window.LobbyIsle = {
+        get on() { return on; }, enabled, host, go, sync,
+        set(v) { if (!window.AUI.lsSet(KEY, v ? 'isle' : 'old', '大廳的樣子')) return false; failed = 0; if (!v) { drop(); const b = B(); if (b && b.S.active) b.remount(); } else sync(); return true; },
+        get isle() { return I; }, get loading() { return building; },
+    };
+})();
