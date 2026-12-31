@@ -198,7 +198,7 @@
               { id: 'pick', name: '拉花針', kind: 'kf' }, { id: 'cocoa', name: '可可粉', kind: 'kf' }, { id: 'cinnamon', name: '肉桂粉', kind: 'kf' } ],
             hint: '萃取、打奶泡：按住，看下面那條，停在綠色那段剛好。倒奶泡：手指在杯面上邊倒邊畫。拉花針：在白色上劃一下拉出尖角。' },
           ramen:{tray:[],hint:'選一種湯底，接著煮麵。'},
-          iron:{tray:[],hint:'熱食請先到備料檯做好，再拿到這裡擺盤。'}, burger: { tray: [
+          iron:{tray:[],hint:'點一樣料，再點鐵板放上去。'}, burger: { tray: [
               { id: 'beef', name: '牛肉', kind: 'bg' }, { id: 'chicken', name: '炸雞排', kind: 'bg' }, { id: 'cheese', name: '起司', kind: 'bg' }, { id: 'egg', name: '太陽蛋', kind: 'bg' }, { id: 'bacon', name: '培根', kind: 'bg' },
               { id: 'lettuce', name: '生菜', kind: 'bg' }, { id: 'tomato', name: '番茄', kind: 'bg' }, { id: 'onion', name: '洋蔥', kind: 'bg' }, { id: 'pickle', name: '酸黃瓜', kind: 'bg' },
               { id: 'teri', name: '照燒醬', kind: 'bg' }, { id: 'hot', name: '辣醬', kind: 'bg' }, { id: 'mustard', name: '芥末', kind: 'bg' }, { id: 'bunT', name: '蓋上麵包', kind: 'bg' } ],
@@ -366,7 +366,7 @@ function yardButton(){
   }
  }
 }
-        const tool=id=>yardDishes.get(id)||(st==='bento'||((st==='cake'||st==='pizza')&&(!ALLT[id]||id==='fries')))&&prepPieces[id]||ALLT[id];
+        const tool=id=>yardDishes.get(id)||(st==='bento'||!ALLT[id]||id==='fries'&&st!=='burger')&&prepPieces[id]||ALLT[id];
 const foodLabels={garden:'後院',cakebody:'蛋糕體',meat:'肉類',veg:'蔬菜',starch:'主食',eggDairy:'蛋奶',sauces:'醬料',sweets:'點心',fruit:'水果',drinks:'飲品',baking:'烘焙'};
 const sauceIds=['teri','hot','mustard','redsauce','whitesauce','pesto','honey','choco','berry'];
 const foodTypes={
@@ -385,8 +385,8 @@ let lastShelf,ironGroup='ready';
 const plateLunch=['rice','grainrice','friedrice','karaage','terichk','tamago','greens','cucumber','kimchi','braisedegg','fruitcut'];
 const staple=k=>noodle(k)||!!tool(k)?.grain;
 function foodGroups(){
- const surface=['bento','pizza','cake'].includes(st);
- const ready=surface?cookedForTray():[];
+ const ready=cookedForTray();   // 備料檯做好的，每一檯都拿得到
+ const cookFirst=['burger','iron','ramen'].includes(st);   // 這三檯放熟的：還沒做的熱食不列，做好才出現
  const groups={};
  if(ready.length)groups.ready=ready;
  groups[st]=ST[st].tray;
@@ -396,17 +396,17 @@ function foodGroups(){
   if(k==='cakebody')continue;
   groups[k]=k==='garden'?ST.garden.tray.concat(['milk','egg','honey'].map(tool)):items.filter(t=>foodType(t.id)===k)
  }
- if(st==='burger')groups[st]=availableIds().map(tool).concat(groups[st].filter(t=>!(t.id in stock)));
- if(surface){
+ if(st==='burger')groups[st]=ready.concat(groups[st].filter(t=>!hotNames[t.id]));
+ {
    for(const key of Object.keys(groups)){
     if(key==='ready'||key===st)continue;
     if(st==='bento')groups[key]=groups[key].filter(t=>!(t.id in stock));
+    if(cookFirst)groups[key]=groups[key].filter(t=>!hotNames[t.id]);
     const extras=ready.filter(t=>foodType(t.id)===key);
     if(extras.length)groups[key]=extras.concat(groups[key].filter(t=>!extras.some(extra=>extra.id===t.id)))
    }
  }
  for(const k of Object.keys(groups)){
-  if(st==='burger')groups[k]=groups[k].filter(t=>t.id in stock?available(t.id)>0:!hotNames[t.id]||batches.has(t.id)).map(t=>t.id in stock?{...t,name:readyLabel(t.id)}:t);
   if(fillingNow())groups[k]=groups[k].filter(insideOk);
   if(!groups[k].length)delete groups[k]
  }
@@ -1214,7 +1214,7 @@ function groupBar(el,ids,current,change,ready=false){
           if (st === 'cookie') $('undo').onclick = () => { if (!S.busy) COOK.undo(); };
           if (st === 'coffee') $('undo').onclick = kUndo;
           if (st === 'burger') { $('undo').onclick = () => { bgUndo(); refreshFood(); $('hint').textContent = '退回上一步，用掉的備料也放回料盤。'; }; $('go').insertAdjacentHTML('beforebegin', '<button class="ock-ghost" data-ok="toast"><i class="fa-solid fa-fire-burner"></i> 烤一下</button>'); $('toast').onclick = toastBurger; }
-          if (st === 'burger' || st === 'iron' || st === 'bento') { $('go').insertAdjacentHTML('beforebegin', '<button class="ock-ghost ock-prep" data-ok="prep"><i class="fa-solid fa-fire-burner"></i> 備料檯</button>'); $('prep').onclick = () => openHot(); }
+          if (st !== 'ramen' && st !== 'cookie') { $('go').insertAdjacentHTML('beforebegin', '<button class="ock-ghost ock-prep" data-ok="prep"><i class="fa-solid fa-fire-burner"></i> 備料檯</button>'); $('prep').onclick = () => openHot(); }
           if (st === 'cup') { $('undo').innerHTML = '<i class="fa-solid fa-rotate-left"></i>'; $('undo').onclick = cupUndo; $('go').insertAdjacentHTML('beforebegin', '<button class="ock-ghost" data-ok="shk"><i class="fa-solid fa-arrows-left-right"></i> 搖一搖</button>'); $('shk').onclick = cupShakeToggle; }
           if (brd) {   // 麵包：送進烤箱 → 拿出來之後可以切開看、撒糖粉，再按完成
             $('undo').onclick = brUndo;
@@ -1245,7 +1245,7 @@ function groupBar(el,ids,current,change,ready=false){
           const sc = e.target.closest('[data-src]'); if (sc) { traySrc = sc.dataset.src;
  if(st==='bento'&&traySrc==='ready'){pick=cookedForTray()[0]?.id;toolbar()}
  buildTray(); }
-          const s = e.target.closest('[data-st]'); if (s) { if (S && S.busy) return;if(s.dataset.st===st&&['cookie','ramen','bento','iron'].includes(st))return; if(st==='burger'&&s.dataset.st==='burger'){traySrc='burger';buildTray();return} if (api.locked(s.dataset.st)) { api.unlock(s.dataset.st); return; } st = s.dataset.st; root.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === s)); build(st==='bento');if(!fromPass&&((st==='burger'&&!BG.ops.length)||(st==='iron'&&(plateHeat<1||(!IR.items.length&&(!ironMenu().some(k=>ironCuts.includes(k))))))))openHot(); }
+          const s = e.target.closest('[data-st]'); if (s) { if (S && S.busy) return;if(s.dataset.st===st&&['cookie','ramen','bento','iron'].includes(st))return; if(st==='burger'&&s.dataset.st==='burger'){traySrc='burger';buildTray();return} if (api.locked(s.dataset.st)) { api.unlock(s.dataset.st); return; } st = s.dataset.st; root.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('on', x === s)); build(st==='bento');if(needHot())openHot(); }
         });
         // 做好的這一盤 → 一張去背圖（封面和端盤子用同一張）
         let snapping = false;   // 存照片的那一下：旁邊的鋼杯這種「工具」不入鏡
@@ -1421,14 +1421,14 @@ const hotMethods={
 const cookMethod=Object.fromEntries(Object.entries(hotMethods).flatMap(([method,ids])=>ids.map(id=>[id,method])));
 const hotSlots=Object.fromEntries(Object.keys(hotNames).map(id=>[id,({grill:0,fry:1,pan:2,stir:2})[cookMethod[id]]]));
 
-const batches=new Set();let fromPass=false,plateHeat=0;
+const batches=new Set();const needHot=()=>(st==='burger'&&!BG.ops.length||st==='iron'&&!IR.items.length)&&!cookedForTray().length;   // 盤子空的、也沒有備好的料，才先開備料檯
 let IR=null;
 let heldFood=null,moving=null,trayDrag=null;
 const irDims={rice:[65,36],grainrice:[65,36],friedrice:[65,36],karaage:[23,18],wing:[45,24],terichk:[62,41],greens:[33,21],kimchi:[23,18],cucumber:[16,12],fruitcut:[13,14],braisedegg:[22,17],tamago:[25,19],steak:[78,46],porkChop:[68,40],grillThigh:[68,40],lambChop:[68,42],salmonCut:[64,37],brat:[67,37],chicken:[71,41],pepN:[84,44],mushN:[84,44],bacon:[53,24],egg:[42,25],cornside:[31,22],broc:[30,25]};
 const irZone=(x,y)=>Math.hypot((x-200)/167,(y-193)/80)<=1;
 function fittedFood(k,x,y){
- if(sauceIds.includes(k))return {id:k,x,y};
- const [w,h]=irDims[k],rx=160-w*.87,ry=76-h*.85;
+ if(pours(k))return {id:k,x,y};
+ const [w,h]=irDims[k]||[24,18],rx=160-w*.87,ry=76-h*.85;
  const z=Math.max(1,Math.hypot((x-200)/rx,(y-193)/ry));
  return {id:k,x:200+(x-200)/z,y:193+(y-193)/z}
 }
@@ -1439,20 +1439,20 @@ function saveIron(){IR.history.push(IR.items)}
 function drawMeal(c,it){
  const {id,x,y}=it,a=hotArt(c);
  if(yardDishes.has(id))return cookFood(c,id,x,y,tool(id).grain?.72:.4,1);
-if(sauceIds.includes(id))return drizzle(c,id,it.path||[[x,y]]);
+if(pours(id))return drizzle(c,id,it.path||[[x,y]]);
  if(plateLunch.includes(id))return lunchArt(c,id,x,y,it.seed);
  if(noodle(id)){
 ironPasta(c,x,y,sauceFor(id),1,8);
  for(let j=0;j<19;j++)a.rect(x+Math.cos(j*2.1)*Math.sqrt(j)*15,y-2+Math.sin(j*2.1)*Math.sqrt(j)*7,5,3,1,'#79a638','#325225',.55)
  }else if(id==='wing')wingArt(c,x,y,.51,1);else if(ironCuts.includes(id))a.food(id,x,y,id==='steak'?.79:.72,.97,-.15);
-else if(id==='bacon')rashers(c,x,y,.73,.98);else ironSide(c,id,x,y,{broc:.84,cornside:.91,egg:.93}[id]);
+else if(id==='bacon')rashers(c,x,y,.73,.98);else if(hotNames[id]&&id!=='egg')cookFood(c,id,x,y,(hotScale[id]||.44)*1.3,.97);else if(!['egg','broc','cornside'].includes(id))drawLoose(c,tool(id),x,y,1.7,it.seed||3);else ironSide(c,id,x,y,{broc:.84,cornside:.91,egg:.93}[id]);
 }
 
 function serveIron(k,x,y,original=null){
  saveIron();
  const rest=IR.items.filter(it=>it!==original);
  if(k){
-   const p=sauceIds.includes(k)?{id:k,x,y,path:[[x,y]]}:fittedFood(k,x,y);
+   const p=pours(k)?{id:k,x,y,path:[[x,y]]}:fittedFood(k,x,y);
 p.seed=original?.seed??Math.random()*90;
  if(staple(k))rest.splice(rest.findLastIndex(it=>staple(it.id))+1,0,p);
    else rest.push(p)
@@ -1467,7 +1467,7 @@ function ironTrayButton(b,k){
  b.classList.toggle('laid',placed);
  b.classList.toggle('on',heldFood===k);
  b.setAttribute('aria-pressed',String(heldFood===k));
- b.title=ixLabels[k]+' · 已放 '+qty+' 份，點選可連續加料';
+ b.title=labelOf(k)+' · 已放 '+qty+' 份，點選可連續加料';
  b.onpointerdown=e=>{
  if(!e.isPrimary||e.button!==0)return;
  b.setPointerCapture(e.pointerId);
@@ -1496,13 +1496,13 @@ function ironTrayButton(b,k){
 }
 function mealStart(e,x,y){
  if(!irZone(x,y)||moving)return;
- if(sauceIds.includes(heldFood)){
+ if(pours(heldFood)){
    cv.setPointerCapture(e.pointerId);
    moving={id:e.pointerId,stroke:{id:heldFood,x,y,path:[[x,y]]}};fx.hit('pour');touch();return
  }
  const item=IR.items.findLast(it=>{
   if(it.path)return false;
- const [w,h]=irDims[it.id];return Math.hypot((it.x-x)/w,(it.y-y)/h)<1.07
+ const [w,h]=irDims[it.id]||[24,18];return Math.hypot((it.x-x)/w,(it.y-y)/h)<1.07
  });
  if(!heldFood&&!item){$('hint').textContent='先選食材就能連續加料，也可以直接從料盤拖進來。';return}
  cv.setPointerCapture(e.pointerId);
@@ -1537,36 +1537,49 @@ const ixLabels={...Object.fromEntries([...plateLunch,...sauceIds].map(k=>[k,tool
 const noodle=k=>k==='pepN'||k==='mushN';
 const sauceFor=k=>k==='pepN'?'blackpep':k==='mushN'?'shroom':null;
 const ironHot=[...ironCuts,'pepN','mushN','egg','bacon','friedrice','tamago','greens'];
-const ironMenu=()=>[...ironHot.filter(k=>sharedHot(k)?stock[k]>burgerUses(k)+reservedForBox(k)+rReserved(k):batches.has(k)),'rice','grainrice','cornside','broc','braisedegg','cucumber','kimchi','fruitcut',...sauceIds];
-function ironPrompt(){
- if(!ironMenu().some(k=>ironCuts.includes(k)))return '到備料檯煎一份主菜，或炸雞塊、雞排，再搭配飯或麵。';
- return '選好料再點鐵板，可連續放。拖出鐵板可取下。'
+const ironUsual=()=>[...cookedForTray().map(t=>t.id),'rice','grainrice','cornside','broc','braisedegg','cucumber','kimchi','fruitcut',...sauceIds];
+const pours=id=>!!id&&!!flowOf(tool(id));   // 會流的（醬、奶油、糖霜、飲料）用淋的，其他用放的
+const labelOf=id=>ixLabels[id]||tool(id)?.name||id;
+function everyFood(){   // 鐵板、拉麵用：分好類的全部材料；後院的菜有庫存才列
+ const pan=api.pantry?api.pantry():{},g=foodGroups(),out={};
+ for(const k of Object.keys(foodLabels))if(k!=='garden'&&g[k])out[k]=g[k].filter(t=>!t.farm||pan[gardenOf(t.id)||t.id]>0).map(t=>t.id);
+ return out
 }
+const ironMenu=()=>[...new Set([...ironUsual(),...Object.values(everyFood()).flat()])];
+function drawLoose(c,t,x,y,k,seed){   // 一份的樣子：小粒的撒一小把，大塊的放一塊
+ if(!t)return;
+ if(!(t.kind==='scatter'||t.kind==='ctop'||isDust(t)))return drawAny(c,t,x,y,k,seed);
+ for(let i=0;i<11;i++){const a=i*2.4+seed,d=Math.sqrt(i/11);drawAny(c,t,x+Math.cos(a)*d*17*k/1.4,y+Math.sin(a)*d*9*k/1.4,k*.72,seed+i*1.7)}
+}
+function ironPrompt(){return '點一樣料，再點鐵板放上去，可以連續放。拖出鐵板就取下。'}
 function ironTools(){
- const menu=ironMenu(),ready=menu.filter(k=>ironHot.includes(k));
+ const menu=ironMenu(),ready=cookedForTray().map(t=>t.id);
  if(ironGroup==='ready'&&!ready.length||!['all','ready'].includes(ironGroup)&&!menu.some(id=>foodType(id)===ironGroup))ironGroup='all';
- const keys=ironGroup==='ready'?ready:menu.filter(id=>ironGroup==='all'||foodType(id)===ironGroup);
+ const keys=ironGroup==='ready'?ready:ironGroup==='all'?ironUsual():menu.filter(id=>foodType(id)===ironGroup);
  groupBar($('src'),menu,ironGroup,k=>{
   heldFood=null;ironGroup=k;ironTools();$('tray').scrollTop=0
  },ready.length>0);
 
+ $('src').querySelector('[data-food-group=all]').textContent='常用';
  if(heldFood){
  const release=doc.createElement('button');release.className='irRelease';release.textContent='放下食材';
  release.onclick=()=>{heldFood=null;ironTools()};$('src').appendChild(release)
  }
- $('tray').innerHTML=keys.map(id=>'<button class="ock-ing irFood" data-place="1" data-iron="'+id+'"><canvas width="156" height="126"></canvas>'+ixLabels[id]+'</button>').join('')+'<p class="irTip">'+(ironGroup==='sauces'?'點選醬料，在餐點上拖著淋。按「上一步」就能收回一筆。':'點一下放一份，拖動可換位置。想再煎、炸或炒，隨時回去備料。')+'</p>';
+ $('tray').innerHTML=keys.map(id=>'<button class="ock-ing irFood" data-place="1" data-iron="'+id+'"><canvas width="156" height="126"></canvas>'+labelOf(id)+'</button>').join('')+'<p class="irTip">'+(ironGroup==='sauces'?'點選醬料，在餐點上拖著淋。按「上一步」就能收回一筆。':'點一下放一份，拖動可換位置。想再煎、炸或炒，隨時回去備料。')+'</p>';
  $('tray').querySelectorAll('[data-iron]').forEach(b=>{
  const k=b.dataset.iron,c=b.firstChild.getContext('2d');c.scale(2,2);let a=hotArt(c);c.translate(39,31);
- if(yardDishes.has(k))cookFood(c,k,0,0,.34,1);else if(sauceIds.includes(k))drizzle(c,k,[[-20,9],[-7,-9],[6,9],[20,-9]]);
+ if(yardDishes.has(k))cookFood(c,k,0,0,.34,1);else if(pours(k))drizzle(c,k,[[-20,9],[-7,-9],[6,9],[20,-9]]);
   else if(plateLunch.includes(k))a.at(0,1,staple(k)?.49:k==='terichk'?.48:.91,staple(k)?.49:k==='terichk'?.48:.91,0,()=>lunchArt(c,k,0,0,3));
   else if(k==='wing')wingArt(c,0,0,.38,1);else if(ironCuts.includes(k))a.food(k,0,0,.35,.97);
  else if(noodle(k))a.at(0,2,.39,.42,0,()=>ironPasta(c,0,0,sauceFor(k),1,0));
  else if(k==='bacon')rashers(c,0,0,.43,.93);
- else ironSide(c,k,0,0,.75);
+ else if(['egg','broc','cornside'].includes(k))ironSide(c,k,0,0,.75);
+ else if(hotNames[k])cookFood(c,k,0,0,(hotScale[k]||.44)*.72,.97);
+ else drawLoose(c,tool(k),0,k==='scoop'?15:3,1.4,3);
  ironTrayButton(b,k)
  });
  cv.style.cursor=heldFood?'crosshair':'grab';
- $('hint').textContent=sauceIds.includes(heldFood)?ixLabels[heldFood]+' · 在盤上拖著淋，點一下擠一滴。':heldFood?ixLabels[heldFood]+' · 點鐵板連續加料，拖動可換位置。':ironPrompt();syncReplace();touch(350)
+ $('hint').textContent=pours(heldFood)?labelOf(heldFood)+' · 在盤上拖著淋，點一下擠一滴。':heldFood?labelOf(heldFood)+' · 點鐵板連續加料，拖動可換位置。':ironPrompt();syncReplace();touch(350)
 }
 function ironUndo(){cancelPlateDrag();if(IR.history.length)IR.items=IR.history.pop();ironTools()}
 function ironDown(e){if(!e.isPrimary||e.button!==0)return;e.preventDefault();mealStart(e,...pt(e))}
@@ -1723,7 +1736,7 @@ function boxedIds(){
 }
 function reservedForBox(id){return id in stock&&lunchDraft?.pcs.some(p=>p.id===id)?1:0}
 function cookedForTray(){
- const ids=Object.keys(hotNames).filter(k=>k in stock?stock[k]>burgerUses(k)+reservedForIron(k)+rReserved(k):batches.has(k));
+ const ids=Object.keys(hotNames).filter(k=>k in stock?stock[k]>burgerUses(k)+(st==='iron'?0:reservedForIron(k))+(st==='bento'?0:reservedForBox(k))+(st==='ramen'?0:rReserved(k)):batches.has(k));
  return ids.sort((a,b)=>Number(b===lastCooked)-Number(a===lastCooked)).map(k=>({...tool(k),name:hotNames[k]}))
 }
 function boxLayer(p){return noodle(p.id)?0:ironCuts.includes(p.id)||p.id==='beef'?1:2}
@@ -1733,7 +1746,6 @@ const sharedHot=k=>k==='egg'||k==='bacon'||k==='chicken';
 function burgerUses(id){return isSide(id)?(BG?.fries||0):(BG?.layers.filter(l=>l.id===id).length||0)}
 function reservedForIron(id){return sharedHot(id)&&IR?.items.some(it=>it.id===id)?1:0}
 function available(id){return stock[id]-burgerUses(id)-reservedForIron(id)-reservedForBox(id)-rReserved(id)}
-function availableIds(){return Object.keys(stock).filter(id=>available(id)>0)}
 const swapBtn=doc.createElement('button');swapBtn.className='meatSwap';swapBtn.hidden=true;$('tray').after(swapBtn);
 function replaceIndex(){return BG.layers.findLastIndex(l=>l.prep&&['chicken','beef'].includes(l.id)&&l.id!==pick)}
 function syncReplace(){
@@ -1760,10 +1772,10 @@ function placeFood(id,q){
 
 const hotPanel=layerBox('hk','熱食備料檯');
 const hotTitles=['烤架','炸鍋','炒鍋'];
-hotPanel.innerHTML='<header><div class="hinfo"><svg width="40" height="38" viewBox="0 0 44 40" fill="none" stroke="#ffd390" stroke-width="2.5" stroke-linecap="round"><path d="M3 31h38M6 27a16 16 0 0 1 32 0ZM13 21q1-3 4-4M8 36h28"/><circle cx="22" cy="7" r="3"/></svg><div><small>BOOK CAFÉ</small><h2>熱食備料檯</h2></div></div><div class="hhelp">炒飯可以自己加培根、蛋和後院菜</div><button class="toIron">擺鐵板餐</button><button class="rVisit">煮拉麵</button><button class="toBento">裝便當</button><button class="hback">組漢堡</button></header>'+
+hotPanel.innerHTML='<header><div class="hinfo"><svg width="40" height="38" viewBox="0 0 44 40" fill="none" stroke="#ffd390" stroke-width="2.5" stroke-linecap="round"><path d="M3 31h38M6 27a16 16 0 0 1 32 0ZM13 21q1-3 4-4M8 36h28"/><circle cx="22" cy="7" r="3"/></svg><div><small>BOOK CAFÉ</small><h2>熱食備料檯</h2></div></div><div class="hhelp">炒飯可以自己加培根、蛋和後院菜</div><button class="hback">回去擺盤</button></header>'+
 '<div class="htabs">'+hotTitles.map(t=>'<button>'+t+'</button>').join('')+'</div>'+
 '<div class="hrow">'+hotTitles.map(t=>'<button class="hb"><canvas></canvas><span class="hmsg"><b>'+t+'</b><span></span></span></button>').join('')+'</div>'+
-'<div class="hfilters"></div><div class="hmenu">'+[...Object.keys(hotNames),...yardCrops].map(id=>'<button data-food="'+id+'"><canvas></canvas><strong>'+(hotNames[id]||FARM_NAME[id])+'</strong><i></i></button>').join('')+'</div><footer><span class="heatlabel">鐵板預熱中</span><span class="hstatus" role="status"></span><button class="hreset">清空爐具</button></footer>';
+'<div class="hfilters"></div><div class="hmenu">'+[...Object.keys(hotNames),...yardCrops].map(id=>'<button data-food="'+id+'"><canvas></canvas><strong>'+(hotNames[id]||FARM_NAME[id])+'</strong><i></i></button>').join('')+'</div><footer><span class="hstatus" role="status"></span><button class="hreset">清空爐具</button></footer>';
 const hp=q=>hotPanel.querySelector(q), hAll=q=>Array.from(hotPanel.querySelectorAll(q));
 const hStatus=t=>hp('.hstatus').textContent=t;
 const hb=hAll('.hb'),ht=hAll('.htabs button'),hd=hAll('.hmenu button');
@@ -1851,7 +1863,7 @@ loop('stir',open&&pots[2]?.method==='stir'&&pots[2].p<1&&performance.now()<stirU
 }
 const fx=kitchenSound();
 fx.button(root.querySelector('.ock-top'),null);
-fx.button(hp('header'),hp('.toIron'));
+fx.button(hp('header'),hp('.hback'));
 
 let hViews=null,hDrawn=0,hLive=[];
 function hotFirst(){   // 三個爐子和二十幾盤小圖：第一次打開備料檯才畫，不拖慢開後廚
@@ -1929,7 +1941,6 @@ function hTick(now){
  if(!hotPanel.open||!root.isConnected)return;
  let dt=hLast&&!doc.hidden?Math.min(.1,(now-hLast)/1000):0;hLast=now;hClock+=dt;
 pots.forEach((o,i)=>{if(o&&o.method!=='stir'&&!(i===1&&o.side)&&o.p<=.82){o.p+=dt/o.speed;if(o.p>.82)o.p=.94}});
- if(plateHeat<1){plateHeat=Math.min(1,plateHeat+dt/2.4);const label=hp('.heatlabel');label.textContent=plateHeat===1?'✓ 鐵板已預熱':'鐵板預熱中 '+Math.floor(100*plateHeat)+'%';label.classList.toggle('warm',plateHeat===1)}
  if(now-hDrawn>30){hDrawn=now;hb.forEach((b,i)=>{const seen=b.offsetWidth>0,live=!!pots[i]||!!hServed[i]&&hClock-hServed[i].time<1.8;if(live||hLive[i]!==false||!seen)hDraw(i);hLive[i]=live||!seen})}   // 空爐子畫一次就好
  hFrame=win.requestAnimationFrame(hTick)
 }
@@ -1943,7 +1954,7 @@ pots[i]={id,method:cookMethod[id],p:0,side:0,speed:{beef:6.8,steak:7.5,porkChop:
 }
 function hAdd(id){
  fx.hit('plate');if(id in stock)stock[id]++;if(ironHot.includes(id)&&!sharedHot(id))batches.add(id);lastCooked=id;hCounts();
- hStatus(readyLabel(id)+'已收進料盤，可以繼續備料或選上方的擺盤入口。');return true
+ hStatus(readyLabel(id)+'已收進料盤，可以繼續備料，或按「回去擺盤」。');return true
 }
 function hCounts(){
  const stockNow=api.pantry();
@@ -2021,11 +2032,9 @@ hd.forEach(b=>{
  if(!hDrag.ghost||target===hb[hotSlots[id]])hStart(id);else if(target)hStatus((hotNames[id]||FARM_NAME[id])+'要用'+hotTitles[hotSlots[id]]+'喔。');hDragEnd()};
  b.onpointercancel=hDragEnd
 });
-function hClose(target=st){if(target==='iron'){ironGroup='ready';$('tray').scrollTop=0}
+function hClose(){if(st==='iron'){ironGroup='ready';$('tray').scrollTop=0}
  win.cancelAnimationFrame(hFrame);fx.hush();hDragEnd();hotPanel.close();
- if(target!==st){
- fromPass=true;root.querySelector('[data-st="'+target+'"]').click();fromPass=false;
- }else if(st==='iron'){cancelPlateDrag();ironTools()}else if(st==='burger'){traySrc='burger';refreshFood()}
+ if(st==='iron'){cancelPlateDrag();ironTools()}else if(st==='burger'){traySrc='burger';refreshFood()}else if(st!=='ramen'&&st!=='bento'){if(cookedForTray().length&&!fillingNow())traySrc='ready';buildTray();touch()}
  if(st==='ramen'){if(RM.step==='top'&&rReady().length){RM.group='ready';RM.held=rReady()[0]}rMenu();return}
  if(st==='bento'){
    const ready=cookedForTray();traySrc=ready.length?'ready':'bento';
@@ -2033,12 +2042,9 @@ function hClose(target=st){if(target==='iron'){ironGroup='ready';$('tray').scrol
    $('hint').textContent=ready.length?'已選好'+ready[0].name+(ready[0].grain?'，在便當格裡拖曳鋪飯。':'，點格子擺放。想加料可以再回備料檯。'):'先鋪飯，或回備料檯煎一份主菜。';
    return
  }
- $('hint').textContent=st==='iron'?ironPrompt():availableIds().length?'點備好的料，再點漢堡。':'需要熱食時，按「回去備料」。';
+ $('hint').textContent=st==='iron'?ironPrompt():st==='burger'?(cookedForTray().length?'點備好的料，再點漢堡。':'想放熱食，就按「備料檯」。'):tipNow();
 }
-hp('.toIron').onclick=()=>{if(plateHeat<1){hStatus('鐵板還在預熱，稍等一下就可以擺盤了。');return}hClose('iron')};
-hp('.rVisit').onclick=()=>hClose('ramen');
-hp('.toBento').onclick=()=>hClose('bento');
-hp('.hback').onclick=()=>hClose('burger');
+hp('.hback').onclick=()=>hClose();
 hotPanel.oncancel=()=>hClose();
 hotPanel.parentElement.onclick=e=>{if(e.target===hotPanel.parentElement)hClose()};   // 點旁邊暗的地方也是回去
 hp('.hreset').onclick=()=>{const rice=riceInPan();pots=[null,null,null];if(rice)prepGroup("all");hServed=[];hLive=[];hCounts();hStatus('爐具清空了，已備好的料都有保留。')};
@@ -2049,7 +2055,6 @@ hp('.hreset').onclick=()=>{const rice=riceInPan();pots=[null,null,null];if(rice)
 
 
 function openHot(id){
- for(const [k,cls,go,back] of [['iron','.toIron','擺鐵板餐','回鐵板餐'],['ramen','.rVisit','煮拉麵','回拉麵'],['bento','.toBento','裝便當','回便當'],['burger','.hback','組漢堡','回漢堡']])hp(cls).textContent=st===k?back:go;
  if(S.busy||hotPanel.open)return;
  hotFirst();
  hServed=[];hLive=[];hDrawn=0;
@@ -2537,15 +2542,17 @@ hb[2].onpointerup=hb[2].onpointercancel=()=>{if(pots[2])pots[2].pid=null};
         const BRY = .46;
         const BL = { bunB: { r: 86, h: 20 }, bunT: { r: 88, h: 46 }, beef: { r: 88, h: 16 }, chicken: { r: 88, h: 15 }, egg: { r: 78, h: 7 }, cheese: { r: 84, h: 5 }, bacon: { r: 86, h: 6 }, lettuce: { r: 96, h: 9 }, tomato: { r: 80, h: 8 }, onion: { r: 76, h: 6 }, pickle: { r: 70, h: 5 } };
         const BSAUCE = { teri: ['#5a3220', '#3d2014'], hot: ['#d63a2a', '#a3241a'], mustard: ['#ecc23a', '#c4981c'] };
+        const BHOT = { r: 86, h: 14 }, hotOne = (id) => !BL[id] && !!(tool(id) || {}).prepared && !tool(id).grain;   // 備好的熱食（牛排、鮭魚排、雞翅…）：一份疊一整片，不鋪成一圈小的
         const BGEN = { r: 78, h: 13 }, BRICE = { r: 84, h: 18 };      // 不是漢堡料的東西（草莓、珍珠、炸雞塊…）：鋪成一層
         function bgInit() { BG = { layers: [{ id: 'bunB', dx: 0, seed: 1, b: 0, sauce: [] }], ops: [] }; bgPtr = null; }
         function bgUndo() { const o = BG.ops.pop(); if (!o) return; if(o.placed)BG.layers.splice(o.placed,1);else if(o.replaced)BG.layers[o.index]=o.replaced; else if(o.side) BG[o.side]=o.prev; else if (o === 'L') BG.layers.pop(); else if (o.toast) BG.layers.forEach((l, i) => { l.heat = o.toast[i] || 0; }); else if (BG.layers[o.i]) BG.layers[o.i].sauce.pop(); }
-        function bgLayout(now) { let y = 234; const out = BG.layers.map(L => { const d = BL[L.id] || (tool(L.id) && tool(L.id).grain ? BRICE : BGEN), e = Math.min(1, (now - L.b) / 300), drop = -(1 - e * e) * 70, o = { L, d, x: 200 + L.dx, yb: y + drop, yt: y - d.h + drop, e }; y -= d.h; return o; }); return { out, H: 234 - y }; }
+        function bgLayout(now) { let y = 234; const out = BG.layers.map(L => { const d = BL[L.id] || (hotOne(L.id) ? BHOT : tool(L.id) && tool(L.id).grain ? BRICE : BGEN), e = Math.min(1, (now - L.b) / 300), drop = -(1 - e * e) * 70, o = { L, d, x: 200 + L.dx, yb: y + drop, yt: y - d.h + drop, e }; y -= d.h; return o; }); return { out, H: 234 - y }; }
         function bgPt(e) { const q = pt(e), sc = Math.min(1, 190 / Math.max(1, bgLayout(1e12).H)); return [(q[0] - 200) / sc + 200, (q[1] - 236) / sc + 236]; }
         function bgDraw(c, o) {
           const x = o.x, yb = o.yb, yt = o.yt, r = o.d.r, seed = o.L.seed, id = o.L.id;
           const E = (ex, ey, rx, ry, col, rot) => { c.fillStyle = col; c.beginPath(); c.ellipse(ex, ey, rx, ry, rot || 0, 0, 6.2832); c.fill(); };
           if (!BL[id] && tool(id) && tool(id).grain) return riceLayer(c, o, tool(id));
+          if (hotOne(id)) { E(x, yb, r * .86, r * BRY * .8, 'rgba(70,30,12,.3)'); c.save(); c.translate(x, yt + 2); c.scale(id === 'wing' ? 1.05 : .92, id === 'wing' ? .95 : .78); cookFood(c, id, 0, 0, 1, .97); c.restore(); return; }
           if (!BL[id]) { const t = tool(id), big = !(t.kind === 'ctop' || t.kind === 'scatter' || isDust(t)), n = big ? 7 : 30, ps = [];
             for (let i = 0; i < n; i++) { const a = big ? i * 1.047 + seed : rnd(seed + i) * 6.28, d = big ? (i < 6 ? .6 : 0) : Math.sqrt(rnd(seed + i + 3)) * .82; ps.push([x + Math.cos(a) * r * d, yb - 3 + Math.sin(a) * r * BRY * d, seed + i * 1.7]); }
             ps.sort((p, q) => p[1] - q[1]).forEach(p => drawAny(c, t, p[0], p[1], big ? 1.05 : .85, p[2])); return; }
@@ -2634,7 +2641,7 @@ hb[2].onpointerup=hb[2].onpointercancel=()=>{if(pots[2])pots[2].pid=null};
           const f = flowOf(t);
           if (f) { fx.hit('pour', .6); const out = bgLayout(1e12).out, top = out[out.length - 1], i = out.length - 1, a = { id: t.id, cols: f, k: sauceK(t), pts: [] }; top.L.sauce.push(a); BG.ops.push({ i }); bgPtr = { a, top }; bgMove(e); }
           else if (!BL[t.id] && !solidOf(t)) { $('hint').textContent = nouse(t); return; }
-          else if (BG.layers.length < 18) {fx.hit('plate',.45); BG.layers.push({ id: t.id, dx: Math.max(-18, Math.min(18, (q[0] - 200) * .3)), seed: Math.random() * 100, b: performance.now(), sauce: [] }); BG.ops.push('L'); }
+          else if (BG.layers.length < 18) {fx.hit('plate',.45); BG.layers.push({ id: t.id, prep: ironCuts.includes(t.id), dx: Math.max(-18, Math.min(18, (q[0] - 200) * .3)), seed: Math.random() * 100, b: performance.now(), sauce: [] }); BG.ops.push('L'); }
           touch(400);
         }
         function bgMove(e) {
@@ -3539,7 +3546,7 @@ const rSoups={
  tomatoR:['番茄','酸甜開胃','#d14121','#ff8652','#9a2f0d']};
 const rPasta={thinR:['細直麵','滑順俐落',5.2],waveR:['捲麵','彈牙掛湯',6.5],wideR:['寬麵','厚實有嚼勁',8]};
 const rFood={chashu:['叉燒',36,24],ajitama:['溏心蛋',26,20],nori:['海苔',24,30],naruto:['鳴門卷',20,14],scallion:['蔥花',18,12],menma:['筍乾',28,15],sproutsR:['豆芽',23,18],cornside:['玉米',21,15],oilR:['辣油',16,9],sesameR:['芝麻',17,10],broc:['花椰菜',20,14]};
-const rTabs={house:['經典',...Object.keys(rFood)],veg:['小菜','kimchi','cucumber','braisedegg','tomato','pickle','mushroom','onion'],sweet:['點心','straw','blueberry','pudding','scoop','pearl','cpearl','sprinkle','chips'],sauce:['醬料',...sauceIds]};
+const rTabs={house:['經典',...Object.keys(rFood)]};
 const rName=k=>rSoups[k]?.[0]||rPasta[k]?.[0]||rFood[k]?.[0]||hotNames[k]||tool(k)?.name;
 const rSample=[['nori',128,106],['nori',163,101],['nori',196,103],['menma',235,99],['chashu',115,144],['chashu',142,170],['chashu',182,182],['ajitama',277,124],['ajitama',293,155],['naruto',242,174],['scallion',205,138],['scallion',179,131],['cornside',246,143]].map(([id,x,y],i)=>({id,x,y,seed:i*.71}));
 let RM=null,rPointer=null;
@@ -3601,11 +3608,11 @@ function rMenu(){
   html='<div class="rGuide"><strong>'+rName(r.broth)+'　'+r.amount+' / 4 勺</strong><div class="rDots">'+[1,2,3,4].map(i=>'<i class="'+(r.amount>=i?'fill':'')+'"></i>').join('')+'</div><button data-rpour '+(r.amount===4?'disabled':'')+'>'+(r.amount===4?'湯已盛滿':'舀一勺')+'</button></div>';
   hint='把湯勺從左邊的鍋拖到碗裡，也可以直接點湯鍋。'
  }else{
-  const list={...rTabs},ready=rReady();if(ready.length)list.ready=['已備好',...ready];if(!list[r.group])r.group='house';
+  const list={...rTabs},ready=rReady();for(const [k,ids] of Object.entries(everyFood()))if(ids.length)list[k]=[foodLabels[k],...ids];if(ready.length)list.ready=['已備好',...ready];if(!list[r.group])r.group='house';
   src.insertAdjacentHTML('beforeend',Object.keys(list).sort((a,b)=>Number(b==='ready')-Number(a==='ready')).map(k=>'<button data-rgroup="'+k+'" class="'+(r.group===k?'on':'')+'">'+list[k][0]+'</button>').join(''));
   src.onclick=e=>{const g=e.target.closest('[data-rgroup]');if(g){r.group=g.dataset.rgroup;r.held=null;rMenu();tr.scrollTop=tr.scrollLeft=0}};
   html=list[r.group].slice(1).map(k=>tile(k,'',k===r.held)).join('');
-  hint=r.held?rName(r.held)+(sauceIds.includes(r.held)?' ・ 在湯面拖著淋醬。':' ・ 點湯面連續擺放，拖動換位置，拖出碗外取下。'):'選料再點湯面。想加煎牛排或炸雞塊，就去備料檯。'
+  hint=r.held?rName(r.held)+(pours(r.held)?' ・ 在湯面拖著淋醬。':' ・ 點湯面連續擺放，拖動換位置，拖出碗外取下。'):'選料再點湯面，什麼料都能放。熱食去備料檯做。'
  }
  tr.innerHTML=html;$('hint').textContent=hint;
  tr.querySelectorAll('[data-rfood]').forEach(b=>rIcon(b.firstChild,b.dataset.rfood));
@@ -3690,7 +3697,7 @@ function rDown(e){
   showRing([x,y]);fx.hit('plate',.19);touch();return
  }
  let item=s==='top'&&r.items.findLast(o=>!o.dots&&!o.path&&Math.hypot((o.x-x)/(rFood[o.id]?.[1]||(hotNames[o.id]?42:15)),(o.y-y)/(rFood[o.id]?.[2]||(hotNames[o.id]?25:12)))<1);
- rPointer={id:e.pointerId,x,y,u:x,v:y,item,stroke:s==='top'&&sauceIds.includes(r.held)?[[x,y]]:null}
+ rPointer={id:e.pointerId,x,y,u:x,v:y,item,stroke:s==='top'&&pours(r.held)?[[x,y]]:null}
 }
 function rMove(e){
  const [x,y]=pt(e);
@@ -3787,7 +3794,7 @@ function rTopping(c,id,x,y,seed=1){
   else if(hotNames[id]){
    if(['karaage','terichk','tamago','greens'].includes(id))a.at(0,0,.78,.78,0,()=>lunchArt(c,id,0,0,seed));
    else cookFood(c,id,0,0,hotScale[id]||.44,.97)
-  }else drawAny(c,tool(id),0,0,id==='straw'?1.55:1.18,seed,false)
+  }else drawLoose(c,tool(id),0,0,id==='straw'?1.55:1.18,seed)
  })
 }
 function rSteam(c,t,x,y,w){
@@ -3866,7 +3873,7 @@ function rIcon(cv,k){
  c.translate(84,55);
  if(rSoups[k])a.at(0,0,.46,.46,0,()=>{c.translate(-200,-149);rBowl(c,{broth:k,time:0},4,[],true)});
  else if(rPasta[k])a.at(0,0,.68,.76,-.09,()=>rNoodles(c,k));
- else if(sauceIds.includes(k))a.at(0,0,2.4,2.4,0,()=>drizzle(c,k,[[-17,10],[-6,-10],[6,9],[17,-10]]));
+ else if(!rFood[k]&&pours(k))a.at(0,0,2.4,2.4,0,()=>drizzle(c,k,[[-17,10],[-6,-10],[6,9],[17,-10]]));
  else {let s=rFood[k]?Math.min(3.2,42/rFood[k][2]):hotNames[k]?1.37:2.1;
  a.at(0,k==='nori'?12:3,s,s,0,()=>rTopping(c,k,0,0,1))}
 }
@@ -3948,7 +3955,7 @@ function ramenDraw(c,now){
 }
         COOK = _K().create({ doc, root, before: root.querySelector('.ock-main'), touch, tool, surfTool, drawAny, all: () => Object.values(ALLT), busy: () => !!(S && S.busy), note: (t) => { $('tray').textContent = t; }, bake: () => { $('meterBar').style.width = '0%'; bake(); },
           can: () => api.can() ? '' : $('hint').textContent });   // 不能進烤箱：原因寫在提示那一格，拿去工作板上講
-        build(); bind(); requestAnimationFrame(frame); if (st === 'burger' || st === 'iron') openHot();
+        build(); bind(); requestAnimationFrame(frame); if (needHot()) openHot();
         // ── 給外面（扣錢、試吃）看的這一盤：用了哪些料（amt）、各算幾份（por）、評分用的數字（m）；key＝同一盤永遠同一把 ──
         function summary(full) {
           const amt = {}, por = {}, names = {}, m = {}, key = [st];
@@ -3963,10 +3970,10 @@ function ramenDraw(c,now){
           const len = (pts) => { let n = 0; for (let i = 1; i < pts.length; i++) n += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); return n; };
           const tally = (arr) => { const o = {}; arr.forEach(id => { o[id] = (o[id] || 0) + 1; }); return o; };
           if(st==='ramen')return rSummary(add,amt,por,names,m);
-          if (!S) return { st, amt, por, names, m, key: st };if(st==='iron'){m.cuts=[...new Set(IR.items.map(it=>it.id).filter(id=>ironCuts.includes(id)))];m.rices=[...new Set(IR.items.map(it=>it.id).filter(k=>tool(k)?.grain))];m.sauce=sauceFor(IR.items.find(it=>noodle(it.id))?.id);
+          if (!S) return { st, amt, por, names, m, key: st };if(st==='iron'){m.cuts=[...new Set(IR.items.map(it=>it.id).filter(id=>ironCuts.includes(id)||id==='beef'))];m.rices=[...new Set(IR.items.map(it=>it.id).filter(k=>tool(k)?.grain))];m.sauce=sauceFor(IR.items.find(it=>noodle(it.id))?.id);
 const ids=IR.items.flatMap(it=>noodle(it.id)?['noodles',sauceFor(it.id)]:[it.id]);
 
- for(const id of ids)if(id){add(id,1,1);names[id]=ixLabels[id]}
+ for(const id of ids)if(id){add(id,1,1);if(!yardDishes.has(id))names[id]=labelOf(id)}
  return {st,amt,por,names,m,key:'iron|'+Object.keys(por).join(',')+'|'+IR.items.map(p=>p.id+Math.round(p.x)+'_'+Math.round(p.y)+(p.path?.map(([x,y])=>Math.round(x)+'_'+Math.round(y)).join('.')||'')).join(',')}}
           if (st === 'cup') {
             if (!C) return { st, amt, por, names, m, key: st };
@@ -4072,11 +4079,11 @@ if(BR.hole)key.push('ring',BR.hole,BR.dip);
           get st() { return st; },
           get busy() { return !!(S && S.busy); },
           get baked() { return !!(S && S.baked); },
-          reset:()=>{if(st==='cookie')COOK.clear();if(st==='ramen'){for(const id of Object.keys(stock))stock[id]-=rReserved(id);for(const p of RM.items)if(!boxedIds().has(p.id)&&!IR?.items.some(q=>q.id===p.id))batches.delete(p.id);rInit()}if(st==='bento'){
+          reset:()=>{if(st==='cookie')COOK.clear();if(st==='ramen'){for(const id of Object.keys(stock))stock[id]-=rReserved(id);rInit()}if(st==='bento'){
   for(const id of Object.keys(stock))stock[id]-=reservedForBox(id);
-  for(const id of boxedIds())if(!RM?.items.some(it=>it.id===id)&&!IR?.items.some(it=>it.id===id))batches.delete(id);
+
   lunchDraft=null
- }if(st==='burger'){for(const id of Object.keys(stock))stock[id]-=burgerUses(id);bgInit()}if(st==='iron'){for(const k of ['egg','bacon','chicken'])stock[k]-=reservedForIron(k);for(const it of IR.items)if(!RM?.items.some(p=>p.id===it.id)&&!boxedIds().has(it.id))batches.delete(it.id);ironInit();plateHeat=0}build();if(st==='burger'||st==='iron')openHot()},
+ }if(st==='burger'){for(const id of Object.keys(stock))stock[id]-=burgerUses(id);bgInit()}if(st==='iron'){for(const k of ['egg','bacon','chicken'])stock[k]-=reservedForIron(k);ironInit()}build();if(needHot())openHot()},
           hint: (t) => {   // 講一句（為什麼還不能完成之類），過幾秒換回這一檯的說明
             const h = $('hint'); if (!h) return; h.textContent = t; const s0 = st;
             win.setTimeout(() => { if (root.isConnected && h.textContent === t && st === s0 && !(S && S.busy)) h.textContent = tipNow(); }, 3800);
@@ -4111,8 +4118,7 @@ if(BR.hole)key.push('ring',BR.hole,BR.dip);
         if(sum.st==='ramen')return m.step==='top'?'':'先煮麵、撈起瀝水，再舀湯入碗。';
         if (sum.st === 'cup') return m.level > .05 ? '' : '杯子裡還沒有飲料：點紅茶或牛奶，按住杯子倒進去';
         if (sum.st === 'coffee') return m.fill > 0 ? '' : '杯子還是空的：點「萃取」或「熱水」，按住杯子';
-        if(sum.st==='iron')return sum.m.cuts.length&&(sum.por.noodles||sum.m.rices.length)?'':'擺上飯或麵，再加任一款主菜就能完成，也可以做雙拼。';if (sum.st === 'burger') return m.layers > 0 ? '' : '麵包上還是空的：點一樣料，再點漢堡';
-        if (sum.st === 'pizza' && !m.sauces) return '先在餅皮上抹一層醬';
+        if (sum.st === 'burger') return m.layers > 0 ? '' : '麵包上還是空的：點一樣料，再點漢堡';
         if (sum.st === 'bread') return m.L > 0 ? '' : '麵粉還沒加水：點「水」或「牛奶」加進去，再拿「揉」揉一揉';
         if (sum.st === 'cookie') return m.n > 0 ? '' : '烤盤還是空的：按「壓好，畫糖霜」，畫好放上烤盤';
         if (!Object.keys(sum.por).length) return '盤子上還是空的：點一樣料放上去';
@@ -4132,10 +4138,9 @@ if(BR.hole)key.push('ring',BR.hole,BR.dip);
         HARMONY.forEach(([p, q]) => { if (byTag[p] && byTag[q] && harm < 3) { harm++; score += 6; if (harm === 1) N('taste', 3, nm(byTag[p][0]) + '配' + nm(byTag[q][0]) + '，很搭', true); } });
         const savory = ids.filter(id => (TASTE[id][0] === '鹹香' || TASTE[id][0] === '辛暖') && id !== 'cinnamon');
         const sweet = ids.filter(id => DESSERT.has(id));
-        if (S0.drink && savory.length) { score -= 20; N('taste', 10, '喝到' + nm(savory[0]) + '，嚇了一跳'); }
-        if ((sum.st === 'cake' || sum.st === 'cookie') && savory.length) { score -= 14; N('taste', 8, '甜點裡吃到' + nm(savory[0]) + '，有點衝'); }
-        if ((sum.st === 'bento' || sum.st === 'burger') && sweet.length) { score -= 12; N('taste', 8, (sum.st === 'bento' ? '便當' : '漢堡') + '裡出現' + nm(sweet[0]) + '，配起來很怪'); }
-        if (sum.st === 'pizza' && sweet.filter(id => id !== 'straw' && id !== 'blueberry').length) { score -= 10; N('taste', 7, '披薩上有' + nm(sweet.filter(id => id !== 'straw' && id !== 'blueberry')[0]) + '，烤完黏成一片'); }
+        // 哪一檯放什麼都行：甜的進鹹食、鹹的進甜點或飲料不扣分，當成新吃法講一句
+        const odd = S0.drink || sum.st === 'cake' || sum.st === 'cookie' ? savory[0] : ['bento', 'burger', 'pizza', 'iron', 'ramen'].includes(sum.st) ? sweet[0] : '';
+        if (odd) { score += 3; N('taste', 5, '居然有' + nm(odd) + '！沒吃過這種組合，還想再來一口', true); }
         const tagN = Object.keys(byTag).length;
         if (tagN >= 6) { score -= 8; N('taste', 6, '味道太多種，吃不出主角是什麼'); }
         const homeCrops = ids.filter(id => CROPS.has(id));
@@ -4146,8 +4151,7 @@ if(BR.hole)key.push('ring',BR.hole,BR.dip);
             if (m.baked === 'raw') { score -= 28; N('bite', 10, '中間還是軟的，沒烤熟（烤到 ' + m.bakeV + '%，剛好是 55～75%）'); }
             else if (m.baked === 'burnt') { score -= 28; N('bite', 10, '邊緣焦到發苦（烤到 ' + m.bakeV + '%，剛好是 55～75%）'); }
             else if (m.baked === 'good') { score += 10; N('bite', 4, '餅皮烤得剛好，外脆裡軟', true); }
-            if (!(sum.por.mozz > 0 || sum.por.cheese > 0)) { score -= 6; N('bite', 5, '沒放起司，咬起來乾乾的'); }
-            if (m.sauceCov < .3) { score -= 8; N('bite', 6, '醬只抹了一小塊，大部分咬到的是乾餅皮'); }
+            if (m.sauces && m.sauceCov < .3) { score -= 8; N('bite', 6, '醬只抹了一小塊，大部分咬到的是乾餅皮'); }
             if (m.baked) {   // 不該進烤箱的料進去了
                 const melt = ids.filter(id => bakeOf(id) === 'cream')[0], leaf = ids.filter(id => bakeOf(id) === 'leaf' && id !== 'basil')[0];
                 if (melt) { score -= 8; N('bite', 7, nm(melt) + '進烤箱化成一灘，黏在餅皮上'); }
@@ -4155,37 +4159,29 @@ if(BR.hole)key.push('ring',BR.hole,BR.dip);
                 if (leaf) { score -= 4; N('bite', 4, nm(leaf) + '烤到軟爛'); }
             }
         } else if (sum.st === 'cake') {
-            if (!m.cream) { score -= 12; N('bite', 7, '上面沒擠奶油，吃起來只有蛋糕體'); }
-            else if (m.cream > 2400) { score -= 8; N('bite', 6, '奶油擠太多，吃兩口就膩'); }
-            else { score += 4; N('bite', 3, '奶油和蛋糕的份量剛好', true); }
+            if (m.cream > 2400) { score -= 8; N('bite', 6, '奶油擠太多，吃兩口就膩'); }
+            else if (m.cream) { score += 4; N('bite', 3, '奶油和蛋糕的份量剛好', true); }
+            else N('bite', 2, '蛋糕體鬆鬆軟軟的', true);
         } else if (sum.st === 'bento') {
-            if (m.rice < .3&&!sum.por.pepN&&!sum.por.mushN) { score -= 12; N('bite', 8, '左邊那格的飯太少，配菜配不完'); }
-            const cs = m.cells || {}, empty = ['RT', 'RB'].filter(k => (cs[k] || 0) < .08);
-            if (empty.length) { score -= 6 * empty.length; N('bite', 5, (empty.length > 1 ? '右邊兩格都' : '右邊有一格') + '空著，打開有點寒酸'); }
-            if (!ids.some(id => MAIN.has(id))) { score -= 8; N('bite', 6, '沒有主菜，只有飯和小菜'); }
-            if (!notes.bite.length) { score += 6; N('bite', 3, (sum.por.pepN||sum.por.mushN?'麵':'飯')+'和配菜的份量剛好', true); }
+            if (!notes.bite.length) { score += 6; N('bite', 3, m.rice < .3 && !sum.por.pepN && !sum.por.mushN ? '每一格都是不一樣的口感' : (sum.por.pepN||sum.por.mushN?'麵':'飯')+'和配菜的份量剛好', true); }
         } else if(sum.st==='ramen'){
-          const sweetR=ids.find(id=>DESSERT.has(id));
-          if(sweetR){score-=9;N('taste',12,'咦，'+nm(sweetR)+'竟然泡在'+nm(m.broth)+'裡！',false)}
-          else{score+=7;N('taste',6,nm(m.broth)+'的湯香裹住了'+nm(m.strand),true)}
+          {score+=7;N('taste',4,nm(m.broth)+'的湯香裹住了'+nm(m.strand),true)}
           score+=m.texture==='適中'?10:7;
           N('bite',7,({偏硬:'麵芯還有咬勁，越嚼越香',適中:'麵條彈牙，湯汁也吸得剛好',偏軟:'麵條煮得柔軟，很容易入口'})[m.texture],true);
           if(m.variety>=3){score+=9;N('look',6,'湯面上有好幾種配料，這碗真豐盛',true)}
           else N('look',5,m.variety?'再來一點蔥花或海苔就更香了':'清湯素麵，還有地方加點配料',false);
         } else if(sum.st==='iron'){
           score+=10;
-          const main=m.cuts.length>1?'一盤能吃到好幾種口感':({wing:'雞翅外酥裡嫩，骨邊還留著肉汁',karaage:'雞塊酥脆多汁',terichk:'雞腿的照燒醬香甜入味',porkChop:'厚切豬排外香內嫩',grillThigh:'雞皮煎得酥香',lambChop:'羊排帶著香草味',salmonCut:'鮭魚油潤，還帶點檸檬香',brat:'香腸外皮一咬就脆',chicken:'雞排的麵衣還是酥的',steak:'牛排兩面都煎出了焦香'})[m.cuts[0]];
-          const side=m.rices.length?(sum.por.noodles?'飯和麵一起吃很過癮':sum.por.friedrice?'炒飯粒粒分明':'配著'+sum.names[m.rices[0]]+'很下飯'):'麵條裹勻了'+(m.sauce==='shroom'?'蘑菇醬':'黑胡椒醬');
-          N('bite',6,main+'，'+side,true);
+          const main=m.cuts.length>1?'一盤能吃到好幾種口感':({wing:'雞翅外酥裡嫩，骨邊還留著肉汁',karaage:'雞塊酥脆多汁',terichk:'雞腿的照燒醬香甜入味',porkChop:'厚切豬排外香內嫩',grillThigh:'雞皮煎得酥香',lambChop:'羊排帶著香草味',salmonCut:'鮭魚油潤，還帶點檸檬香',brat:'香腸外皮一咬就脆',chicken:'雞排的麵衣還是酥的',steak:'牛排兩面都煎出了焦香',beef:'肉排煎得焦香多汁'})[m.cuts[0]]||(ids.length?nm(ids[0])+'在鐵板上還滋滋作響':'鐵板還滋滋作響');
+          const side=m.rices.length?(sum.por.noodles?'飯和麵一起吃很過癮':sum.por.friedrice?'炒飯粒粒分明':'配著'+sum.names[m.rices[0]]+'很下飯'):sum.por.noodles?'麵條裹勻了'+(m.sauce==='shroom'?'蘑菇醬':'黑胡椒醬'):'';
+          N('bite',6,main+(side?'，'+side:''),true);
           if(['egg','broc','cornside','tamago','greens','cucumber','kimchi','braisedegg','fruitcut'].some(k=>sum.por[k])){score+=5;N('look',6,'配菜擺在主餐旁邊，看起來很豐盛',true)}
         } else if (sum.st === 'burger') {
-            if (!m.mains) { score -= 14; N('bite', 8, '沒有肉也沒有蛋，咬下去空空的'); }
-            if (m.top !== 'bunT' && m.layers) { score -= 10; N('bite', 7, '沒蓋上麵包，拿起來會散掉'); }
             if (m.layers > 11) { score -= 10; N('bite', 7, '疊太高了，嘴巴張不開'); }
             if (m.toast === 'burnt') { score -= 14; N('bite', 9, '烤太久，' + (m.burntId === 'bunB' || m.burntId === 'bunT' ? '麵包' : nm(m.burntId)) + '烤焦了，吃起來苦苦的'); }
             else if (m.toast === 'good') { score += 6; N('bite', 3, m.cheeseMelt ? '起司烤到融化，咬下去會牽絲' : '麵包烤得香香脆脆', true); }
             else if (m.toast === 'raw') N('bite', 2, '只烤到溫溫的，麵包還是軟的');
-            if(m.prepped)score+=6;if(m.prepped) N('bite',4,'現做的肉排還熱著，咬下去滿口肉汁',true);if(m.fried)N('bite',3,'旁邊還有金黃酥脆的薯條',true);if (m.leafHot) { score -= 4; N('bite', 4, '生菜也跟著進烤箱，軟掉了'); }
+            if(m.prepped)score+=6;if(m.prepped) N('bite',4,'現做的主菜還熱著，咬下去滿口香',true);if(m.fried)N('bite',3,'旁邊還有金黃酥脆的薯條',true);if (m.leafHot) { score -= 4; N('bite', 4, '生菜也跟著進烤箱，軟掉了'); }
             if (!notes.bite.length) { score += 6; N('bite', 3, '一口咬下去每一層都吃得到', true); }
         } else if (sum.st === 'bread') {
             const bv = '（烤到 ' + m.bakeV + '%，剛好是 55～75%）';
@@ -4216,10 +4212,9 @@ if(BR.hole)key.push('ring',BR.hole,BR.dip);
             if (m.level < .35) { score -= 14; N('bite', 8, '只倒了一點點，像喝剩的'); }
             if (m.adds > 30) { score -= 8; N('bite', 6, '料比飲料還多，吸管一直卡住'); }
             if (m.kinds > 1 && m.mixed < .5) { score -= 6; N('bite', 5, '沒搖勻，上面跟下面味道不一樣'); }
-            if (!m.ice) { score -= 3; N('bite', 2, '沒加冰，有點溫溫的'); }
             if (!notes.bite.length) { score += 6; N('bite', 3, '冰冰涼涼，料跟飲料的比例剛好', true); }
         } else if (sum.st === 'coffee') {
-            if (m.shot <= 0) { score -= 18; N('bite', 9, '杯子裡沒有咖啡'); }
+            if (m.shot <= 0) N('bite', 2, '沒放咖啡，小朋友也能喝', true);
             else if (m.shot < .55) { score -= 10; N('bite', 7, '咖啡萃太短，喝起來水水的'); }
             else if (m.shot > .75) { score -= 10; N('bite', 7, '咖啡萃過頭，好苦'); }
             else { score += 6; N('bite', 3, '咖啡萃得剛好', true); }
@@ -4285,9 +4280,10 @@ else if(m.hole && m.dip && m.baked !== 'burnt'){ score+=5; N('look',3,'糖衣沿
  const label=main+base;
  return label.length<=10?'鐵板'+label:label.length<=12?label:('綜合拼盤'+base).slice(0,12)
  }
+ if(!sum.por.noodles){if(main)return ('鐵板'+main).slice(0,12)}else{
  const sauce=sum.por.shroom&&sum.por.blackpep?'雙醬':sum.m.sauce==='shroom'?'蘑菇':'黑胡椒';
  const label=sauce+main+'鐵板麵';return label.length<=12?label:main+'鐵板麵'
- }
+ }}
         if (sum.st === 'coffee') noun = ids.includes('kmilk') ? '拿鐵' : '咖啡';
         if (sum.st === 'bread') noun = (sum.m && sum.m.noun) || '麵包';   // 像法棍、餐包、歐包…就叫那個
         if (sum.st === 'cookie') noun = (sum.m && sum.m.noun) || '餅乾';   // 貓咪餅乾、手作餅乾、造型餅乾
@@ -4831,9 +4827,9 @@ if(sum.st==='bread'&&sum.m.hole)return noun;
         A.registerHelp({ cafe_kitchen: { title: '後廚', body:
             '研發頁的「願望」：故事裡來書咖的客人每週一各留一張點單（每週用一次額度，對應設置裡「書咖」那一列）。按「做這份」直接到那一檯，上面會釘著他要什麼，放對的會打勾；試吃結果符合時按「端給他」，換他一句話和 PT，整週都送達再多給一些。\n' +
             '進來先挑今天做什麼：熱食、飲料、烘焙，共十種；做到一半想換，按上面的「換一種」。再從下面點一樣材料，到盤子上點、拖或按住來擺放。\n' +
-            '「備料檯」有烤架、炸鍋、炒鍋。點一樣料就下鍋：指針走到綠色那段再翻面、起鍋；炒的要在鍋裡來回拖。做好的收進「已備好」，漢堡、鐵板餐、便當、拉麵都拿得到，去別檯再回來也還在。白飯下鍋後可以加培根、蛋和後院的菜一起炒。\n' +
+            '「備料檯」有烤架、炸鍋、炒鍋。點一樣料就下鍋：指針走到綠色那段再翻面、起鍋；炒的要在鍋裡來回拖。做好的收進「已備好」，每一檯都拿得到，去別檯再回來也還在。白飯下鍋後可以加培根、蛋和後院的菜一起炒。\n' +
             '拉麵：選湯底、選麵條、下鍋煮，喜歡哪種口感就在那時候往上拖麵籃；瀝乾後舀湯，再擺料、撒蔥花。\n' +
-            '料盤最上面那排可以切換到別的檯的材料。什麼材料都能拿到任何一個檯子上，儘管試試。\n' +
+            '料盤最上面那排可以切換到別的檯的材料。什麼材料都能拿到任何一個檯子上，沒有規定一定要放什麼。\n' +
             '料盤上面那一列調的是下一筆：奶油的花嘴（點花、花邊、細線）、醬料的粗細、撒料的範圍和疏密、一份配料的大小。已經放好的不會跟著變，拿著同一樣配料可以拖動放好的。撒一把算一步，按「上一步」整把退掉。\n' +
             '蛋糕的「內餡」可以夾兩層，任何一檯的料都能夾；點「蛋糕表面」就回到上面繼續裝飾。\n' +
             '按「完成」就是試做一份：材料費從書咖帳戶扣除，不扣體力，也不用等待。同一盤已經試過，再按一次不會重複扣錢。\n' +

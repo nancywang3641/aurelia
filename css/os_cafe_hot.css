@@ -15,8 +15,6 @@
 .ock-win .hk h2{margin:0;font-size:21px;font-weight:900;line-height:1.1;letter-spacing:2px;color:inherit;white-space:nowrap;}
 .ock-win .hk .hhelp{flex:1;min-width:0;text-align:center;font-size:14px;color:#fff2cf;}
 .ock-win .hk header button{flex:none;white-space:nowrap;border-radius:22px;padding:8px 13px;font-size:14px;}
-.ock-win .hk .toIron,.ock-win .hk .rVisit{color:#ffefc7;border:1px solid #cda068;}
-.ock-win .hk .toBento{background:#fff2d8;color:#623819;border:1px solid #edbb75;}
 .ock-win .hk .hback{background:#ffdfa2;color:#54301c;box-shadow:inset 0 2px #fff4cb,0 3px #aa6136;}
 .ock-win .hk .htabs{display:none;flex:none;background:#ffedc4;gap:2px;}
 .ock-win .hk .htabs button{flex:1;min-height:38px;font-size:14px;}
@@ -52,8 +50,6 @@
 .ock-win .hk .hmenu button[aria-pressed=true]{background:#fff9de;box-shadow:inset 0 0 0 2px #41815e;}
 .ock-win .hk .hmenu button:disabled{opacity:.48;}
 .ock-win .hk footer{display:flex;align-items:center;gap:12px;flex:none;padding:8px 15px;border-top:1px solid #c89a60;background:#fff2d6;}
-.ock-win .hk .heatlabel{white-space:nowrap;font-size:13px;color:#904822;background:#ffdfa2;border-radius:15px;padding:4px 10px;}
-.ock-win .hk .heatlabel.warm{background:#d7e9cc;color:#255140;}
 .ock-win .hk .hstatus{flex:1;font-size:14px;line-height:1.32;}
 .ock-win .hk .hreset{flex:none;color:#985034;font-size:13px;border-bottom:1px dotted;}
 .ock-win .hfloat{position:fixed;z-index:70;width:140px !important;pointer-events:none;transform:translate(-50%,-60%);filter:drop-shadow(0 7px 5px rgba(68,32,0,.4));}
