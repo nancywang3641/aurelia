@@ -415,12 +415,22 @@
     const VOICE_KEYS = ['text', 'voice', 'lang', 'speed', 'emotion'];
     const SFX_KEYS = ['text', 'duration', 'influence', 'loop'];
     const MUSIC_KEYS = ['prompt', 'conn', 'model'];
-    const VIDEO_KEYS = ['prompt', 'start', 'end', 'duration', 'resolution', 'conn', 'model'];
+    const VIDEO_KEYS = ['prompt', 'start', 'end', 'duration', 'resolution', 'conn', 'model', 'draft'];
     // 做影片收哪幾顆：每家欄位名字都不一樣，所以一顆一列；usd＝每秒官方價（2026-12-30 fal 頁面上的）
     const VIDEO_MODELS = [
         { id: 'kling/v4.5-preview/image-to-video', name: 'Kling 4.5', usd: { '480p': 0.066, '1080p': 0.246 },
           body: (a) => Object.assign({ start_image_url: a.start, duration: a.duration, resolution: a.resolution }, a.prompt ? { prompt: a.prompt } : {}, a.end ? { end_image_url: a.end } : {}) },
     ];
+    // 草稿升級：480p 那支回的草稿編號送過去，換回同一支的 1080p（同一個帳號、14 天內）；只收編號，圖和描述都不用再給。
+    //   也可以給那支草稿的「請求編號」（fal 請求頁上那串 uuid），這裡用同一把金鑰查回草稿編號。🚨 能升多久看回來的 draft_expires_at，量到的是一小時，不是頁面寫的 14 天
+    const FAL_REQ = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    async function _draftOf(c, id) {
+        const r = await fetch(c.url + 'kling/v4.5-preview/requests/' + id, { headers: { Authorization: 'Key ' + c.apiKey }, credentials: 'omit' }).catch(() => null);
+        const d = r ? await r.json().catch(() => null) : null;
+        if (!r || !r.ok || !d || !d.draft_id) throw new Error('查不到那次請求的草稿編號（' + (r ? r.status : '連不上') + '），沒有送出去。');
+        return String(d.draft_id);
+    }
+    const VIDEO_DRAFT = { id: 'kling/v4.5-preview/draft-to-video', name: 'Kling 4.5 草稿升級', usd: { '1080p': 0.246 }, body: (a) => ({ draft_id: a.draft }) };
     const VIDEO_WAIT_MS = 15 * 60 * 1000;
     // fal 回的錯誤：講原因（內容被擋、圖太小、沒餘額），丹才知道要改什麼
     function _falSay(status, data) {
@@ -616,16 +626,19 @@
                     if (!b64 || b64.length > REF_MAX || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error(label + '讀不出來（最多 6MB）');
                     return 'data:' + (_str(r.mime, 20, label + '的格式', /^image\/(png|jpeg|webp)$/) || 'image/png') + ';base64,' + b64;
                 };
-                if (!a.start) throw new Error('少了開頭那張圖（start）');
+                const draft = _str(a.draft, 2000, '草稿編號（draft）', /^[\w.=:+\/-]+$/);
+                if (draft && ['start', 'end', 'prompt', 'resolution', 'model'].some(k => a[k])) throw new Error('草稿升級只收草稿編號（draft）和秒數（duration，算錢用），圖、描述、畫質都不用給');
+                if (!draft && !a.start) throw new Error('少了開頭那張圖（start）');
                 const prompt = _str(a.prompt, 5000, '怎麼動（prompt）');
                 if (a.end && !prompt) throw new Error('有給結尾那張圖的話，一定要寫怎麼動（prompt）');
                 const model = _str(a.model, 80, '模型（model）');
-                const m = model ? VIDEO_MODELS.find(x => x.id === model) : VIDEO_MODELS[0];
+                const m = draft ? VIDEO_DRAFT : model ? VIDEO_MODELS.find(x => x.id === model) : VIDEO_MODELS[0];
                 if (!m) throw new Error('做影片沒有這顆模型。這裡有：' + VIDEO_MODELS.map(x => x.name + '（' + x.id + '）').join('；'));
                 const M = win.OS_MUSIC_API;
                 if (!M || typeof M.falConn !== 'function') throw new Error('這個頁面還沒有 fal 的接法');
                 const got = M.falConn(_str(a.conn, 80, '哪一組 fal（conn）'));
                 if (!got.conn) throw new Error((got.many ? '對到好幾組 fal。' : '找不到能用的 fal。') + '設置 → AI 模型 → 音樂生成要有一組填了金鑰的 fal。這裡有：' + ((got.list || []).join('、') || '（一組都沒有）'));
+                if (draft) return { draft: draft, duration: _int(a.duration, 0, 45, 0, '秒數（duration）'), resolution: '1080p', c: got.conn, m: m };
                 return { prompt: prompt, start: pic(a.start, '開頭那張圖'), end: a.end ? pic(a.end, '結尾那張圖') : '',
                     duration: _int(a.duration, 3, 45, 5, '秒數（duration）'), resolution: _str(a.resolution, 10, '畫質（resolution）', /^(480p|1080p)$/) || '480p', c: got.conn, m: m };
             },
@@ -634,6 +647,7 @@
                 const note = (ok) => { try { win.OS_USAGE && win.OS_USAGE.note({ kind: 'image', source: 'fal_video', model: a.m.id, ok: ok }); } catch (e) {} };
                 let blob, out;
                 try {
+                    if (a.draft && FAL_REQ.test(a.draft)) a.draft = await _draftOf(a.c, a.draft);
                     out = await win.OS_MUSIC_API.falRun(a.c, a.m.id, a.m.id, a.m.body(a), () => true, { ms: VIDEO_WAIT_MS, say: _falSay });
                     const url = out && out.video && out.video.url;
                     if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error('fal 做完了，但沒有給影片。');
@@ -643,10 +657,10 @@
                 } catch (e) { note(false); throw e; }
                 note(true);
                 const usd = (a.m.usd[a.resolution] || 0) * a.duration;
-                return { ok: true, text: '做好了（' + a.m.name + '，' + a.duration + ' 秒 ' + a.resolution + (out.draft_id ? '，草稿編號 ' + String(out.draft_id).slice(0, 80) : '') + '）',
+                return { ok: true, text: '做好了（' + a.m.name + '，' + (a.duration ? a.duration + ' 秒 ' : '') + a.resolution + (out.draft_id ? '，草稿編號 ' + String(out.draft_id).slice(0, 2000) + (out.draft_expires_at ? '，' + new Date(out.draft_expires_at).toLocaleString('zh-TW', { hour12: false }) + ' 前要升級' : '') : '') + '）',     // 編號少一個字就不能升級，不准截短
                     files: [{ name: 'video.mp4', mime: 'video/mp4', b64: await _blobB64(blob) }], cost: usd ? { usd: usd } : null };
             },
-            what(a) { return ['做影片', a.m && a.m.name, a.duration + ' 秒', a.resolution].filter(Boolean).join('・'); },
+            what(a) { return ['做影片', a.m && a.m.name, a.duration ? a.duration + ' 秒' : '', a.resolution].filter(Boolean).join('・'); },
         },
         // 11-18 加：叫文字模型、問 Jev（世界門場記表要先拿舊章考「判岔路準不準」）。
         //   照她設置裡「哪件事走哪個模型」那張表走（task＝那一列，預設 extract＝每輪記狀態那通），回覆存成文字檔交回。
