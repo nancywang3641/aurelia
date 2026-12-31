@@ -306,3 +306,6 @@
 @container bt (max-width:350px){.bt.long .bt-order{left:46px}.bt.long .bt-order .hd{width:19px;height:19px}.bt.long .bt-order .is-now .hd{width:29px;height:29px}.pack .bt-foe b,.pack .bt-foe em{font-size:11px}}
 .story .pk-top [data-do=back]{display:none}.story .rs-go{grid-template-columns:1fr}.story .bt-bg{background-size:cover;background-position:center}
 .pk-foes.many{grid-template-columns:1fr 1fr;gap:6px 10px}.pk-foes.many div{grid-template-columns:24px 1fr;gap:6px}.pk-foes.many .hd{width:24px;height:24px}.pk-foes.many small{display:none}.pk-foes.many b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis}@container bt (max-width:560px){.pk-foes.many{grid-template-columns:repeat(6,auto)}.pk-foes.many div{grid-template-columns:24px}}
+.bt-foe strong{grid-column:2/4;grid-row:2;justify-self:end;align-self:start;margin-top:3px;font:700 12px/1 var(--body);font-variant-numeric:tabular-nums}.bt .bt-foe .bar{grid-row:2;margin-right:24px}.bt-foe.is-firm strong{grid-column:2}
+@container bt (max-width:560px){.bt-foe strong,.bt-foe.is-firm strong{grid-column:1;align-self:center;margin:0;font-size:11px}.bt .bt-foe .bar{margin-right:18px}}
+.pack .bt-foe strong{margin-top:1px;font-size:11px}@container bt (max-width:560px){.pack .bt-foe strong{margin:0;font-size:10.5px}}
