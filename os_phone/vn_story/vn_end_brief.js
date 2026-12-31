@@ -126,7 +126,8 @@
     function _branchOpts(core) {
         const raw = String((core && core._scriptRawText) || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
         const m = raw.match(/<branches>([\s\S]*?)<\/branches>/i);
-        if (!m) return [];
+        // 這章打過一場（正文有系統寫回的結果）：給打完接下來做什麼的選項
+        if (!m) { const B = window.VN_Battle; return B && B.nextOptions ? B.nextOptions(raw) : []; }
         return m[1].replace(/<panels>[\s\S]*?<\/panels>/gi, '').replace(/<summary>[\s\S]*?<\/summary>/gi, '')
             .split('\n').map(l => l.trim()).filter(Boolean)
             .filter(l => !/^<\/?[A-Za-z][\w-]*[^>]*>$/.test(l))

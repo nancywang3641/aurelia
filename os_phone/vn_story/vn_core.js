@@ -1482,6 +1482,12 @@
                         console.log('[VN_Battle] 結果已寫回 msg#' + mid + '：' + window.VN_Battle.toTag(result));
                     } else console.warn('[VN_Battle] 結果沒寫回（result:' + !!result + ' msgRaw:' + !!msgRaw + ' mid:' + mid + '）');
                 } catch (e) { console.warn('[VN_Battle] 結果寫回失敗:', e); }
+                // 章末的選項讀的是載入時那份原文：換成剪過、寫了結果的，不然還是開打前寫好的那組（又叫玩家打一次）
+                try {
+                    if (msgRaw) self._scriptRawText = result ? window.VN_Battle.writeResult(msgRaw, result) : msgRaw;
+                    const _A = window.VN_StandaloneArchive;
+                    if (_sa && _A) { const _o = window.VN_Battle.nextOptions(self._scriptRawText); _A._pendingChoices = _o.length ? _o : null; }
+                } catch (e) { console.warn('[VN_Battle] 換打完的選項失敗:', e); }
                 self.next();
             });
         },

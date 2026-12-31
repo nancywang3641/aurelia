@@ -1244,6 +1244,27 @@
         // 要寫回正文的兩段：tag 給程式讀（會被 promptOnly 剝掉）、narrative 給 AI 讀
         //   同名的合併成「名×數量」：三隻哥布林列三次看起來像壞掉，AI 也會學著那樣寫
         tally: tally,
+        // 打完接下來做什麼：AI 開打前就寫好的那組選項還在叫人打，整組丟掉，換成照這場結果給的（不叫模型）。
+        //   吃寫回正文的 [BattleResult|…]，所以重開這一章也是同一組；每句開頭都講明打完了，送出去模型才不會重演。
+        nextOptions: function (text) {
+            const m = /\[BattleResult\|(win|lose|flee)\|hp:(\d+)\/(\d+)([^\]]*)\]/i.exec(String(text || ''));
+            if (!m) return [];
+            const o = m[1].toLowerCase(), hurt = +m[2] / (+m[3] || 1) < 0.5;
+            const mates = ((/\|mates:([^|\]]+)/i.exec(m[4]) || [])[1] || '').split('+').map(x => /^(.+)@(\d+)\/\d+$/.exec(x)).filter(Boolean);
+            const down = mates.filter(x => +x[2] <= 0).map(x => x[1]).join('、');
+            if (o === 'win') return [
+                down ? '打完了。先去看倒下的' + down + '，確認還有呼吸，把人弄醒。' : hurt ? '打完了。先坐下來處理身上的傷。' : '打完了。先喘口氣' + (mates.length ? '，看看大家有沒有受傷。' : '，聽聽附近還有沒有動靜。'),
+                '打完了。把這裡搜一遍，看有什麼能用的、有什麼不對勁。',
+                '打完了。趁還沒有別的東西過來，收拾好馬上離開。'];
+            if (o === 'flee') return [
+                '甩開了。先找個能躲的地方，確定沒有被跟上。',
+                mates.length ? '甩開了。停下來點人，看看誰受了傷。' : '甩開了。停下來看看自己傷得怎樣。',
+                '甩開了。換一條路，繼續原本要做的事。'];
+            return [
+                '被打倒了。再睜開眼睛，先弄清楚自己在哪、過了多久。',
+                mates.length ? '被打倒了。醒來第一件事，找同伴在不在身邊。' : '被打倒了。醒來先聽聽旁邊有沒有人。',
+                '被打倒了。醒來先摸摸身上，看傷在哪、少了什麼。'];
+        },
         toTag: function (r) {
             const parts = ['[BattleResult', r.outcome, 'hp:' + r.hp + '/' + r.maxHp, 'round:' + r.rounds];
             // down 不是 kill：HP 歸零只代表失去戰鬥能力，寫成 kill 模型會以為非死不可，
