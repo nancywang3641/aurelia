@@ -659,7 +659,7 @@ async function initializeExtension() {
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_hire.css');      // 書咖人手：徵人第二章、面試筆記、週班表
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_desk.css');      // 書咖櫃檯：菜單、收支簿
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_duty.css');      // 書咖人手頁：店況、值班日記（借 os_cafe_desk.css 的底子，要排在它後面）
-        await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_cookie.css');    // 書咖後廚：餅乾檯
+        await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_hot.css');    // 書咖後廚：備料檯、鐵板餐、拉麵、餅乾檯外框
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_cafe_books.css');     // 書咖櫃檯：訪客簿、藏書櫃
         await loadCSS(_AURELIA_EXT_BASE + '/css/os_photo_viewer.css');   // 點圖放大看   // 全站提示條/對話窗（取代原生 alert/confirm/prompt）
 

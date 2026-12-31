@@ -1,0 +1,166 @@
+/* os_cafe_hot.css — 書咖後廚：備料檯（烤架、炸鍋、炒鍋）、鐵板餐、拉麵、甜甜圈糖衣、轉著看麵包、餅乾檯的外框
+   後廚本體的樣式在 os_cafe_kitchen.js 的 _ensureStyle；餅乾工作板的樣式在 os_cafe_cookie.js（自己的 shadow DOM） */
+
+/* 蓋在後廚上面的一層：大小照後廚窗算，不照螢幕算 */
+.ock-win .ock-over{position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:6px;background:rgba(35,22,9,.66);backdrop-filter:blur(5px);container:ockover / size;}
+.ock-win .ock-over[hidden]{display:none;}
+
+/* ── 備料檯 ── */
+.ock-win .hk{display:flex;flex-direction:column;width:min(1120px,100cqw - 8px,(100cqh - 322px)*2.42);min-width:min(100cqw - 8px,780px);max-height:calc(100cqh - 8px);overflow:hidden;border:3px solid #673924;border-radius:23px;background:#fff1d3;color:#4c2d20;box-shadow:0 15px 55px rgba(36,16,4,.47);font-size:15px;font-weight:700;line-height:1.4;user-select:none;-webkit-user-select:none;}
+.ock-win .hk button{border:0;margin:0;padding:0;background:transparent;color:inherit;font-size:inherit;font-weight:inherit;touch-action:manipulation;}
+.ock-win .hk button:focus-visible{outline:3px dashed #e79045;outline-offset:-3px;}
+.ock-win .hk header{display:flex;align-items:center;gap:9px;flex:none;padding:10px 14px;background:#23473e;color:#fff5d9;border-bottom:4px solid #bf8050;}
+.ock-win .hk .hinfo{display:flex;align-items:center;gap:10px;}
+.ock-win .hk small{display:block;font:bold 10px/1.5 Georgia,serif;letter-spacing:2.4px;color:#edbb75;}
+.ock-win .hk h2{margin:0;font-size:21px;font-weight:900;line-height:1.1;letter-spacing:2px;color:inherit;white-space:nowrap;}
+.ock-win .hk .hhelp{flex:1;min-width:0;text-align:center;font-size:14px;color:#fff2cf;}
+.ock-win .hk header button{flex:none;white-space:nowrap;border-radius:22px;padding:8px 13px;font-size:14px;}
+.ock-win .hk .toIron,.ock-win .hk .rVisit{color:#ffefc7;border:1px solid #cda068;}
+.ock-win .hk .toBento{background:#fff2d8;color:#623819;border:1px solid #edbb75;}
+.ock-win .hk .hback{background:#ffdfa2;color:#54301c;box-shadow:inset 0 2px #fff4cb,0 3px #aa6136;}
+.ock-win .hk .htabs{display:none;flex:none;background:#ffedc4;gap:2px;}
+.ock-win .hk .htabs button{flex:1;min-height:38px;font-size:14px;}
+.ock-win .hk .htabs button.sel{color:#fff;background:#3c6c57;}
+.ock-win .hk .htabs button.hot::after{content:" ●";color:#e69734;}
+.ock-win .hk .htabs button.ok::after{content:" ✦";color:#e07936;}
+.ock-win .hk .hrow{display:flex;flex:none;background:linear-gradient(#d59154,#bf733c);border-bottom:3px solid #864127;}
+.ock-win .hk .hb{position:relative;display:block;width:33.333%;padding-bottom:11px;}
+.ock-win .hk canvas{display:block;width:100%;pointer-events:none;}
+.ock-win .hk .hb canvas{aspect-ratio:6/5;}
+.ock-win .hk .hmenu canvas{aspect-ratio:2/1;}
+.ock-win .hk .hb:nth-child(3),.ock-win .hk .hmenu button{touch-action:none;cursor:grab;}
+.ock-win .hk .hmsg{display:flex;justify-content:space-between;align-items:center;gap:8px;width:92%;margin:0 4%;min-height:42px;padding:7px 11px;font-size:15px;background:#fff3d9;border:2px solid #864c2b;border-radius:13px;box-shadow:inset 0 2px #fff,0 3px #8b482a;}
+.ock-win .hk .hmsg b{font-size:13px;color:#965331;white-space:nowrap;}
+.ock-win .hk .hb[data-stage=ready] .hmsg{background:#245547;color:#fff9ce;border-color:#17443b;box-shadow:inset 0 2px #618874,0 3px #68351f;}
+.ock-win .hk .hb[data-stage=ready] b{color:#fadd9e;}
+.ock-win .hk .hb[data-stage=late] .hmsg{background:#983c24;color:#fff;}
+.ock-win .hk .hb[data-stage=late] b{color:#ffdead;}
+.ock-win .hk .hb.hover .hmsg{outline:2px solid #ffe39c;}
+.ock-win .hk .hfilters{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex:none;padding:8px 6px 6px;border-bottom:1px solid #deba89;}
+.ock-win .hk .hfilters button{border:1px solid #d6ad7b;border-radius:18px;padding:5px 14px;font-size:14px;color:#704127;background:#fffaf0;}
+.ock-win .hk .hfilters button[data-food-group=mixRice]{background:#ffedbd;color:#80401c;border-color:#da9542;}
+.ock-win .hk .hfilters button[data-food-group=garden]{background:#eef7e6;color:#28594c;border-color:#81a479;}
+.ock-win .hk .hfilters button.on{background:#774427;color:#fff9e9;border-color:#774427;}
+.ock-win .hk .hmenu{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;row-gap:8px;flex:0 1 208px;min-height:92px;overflow-y:auto;scrollbar-width:none;padding:12px 7px 7px;background:repeating-linear-gradient(90deg,#d467411a 0 13px,transparent 13px 26px),repeating-linear-gradient(0deg,#d467411a 0 13px,transparent 13px 26px),#fff1d3;}
+.ock-win .hk .hmenu::-webkit-scrollbar{display:none;}
+.ock-win .hk .hmenu button{position:relative;width:10%;border-radius:14px;}
+.ock-win .hk .hmenu button[hidden]{display:none;}
+.ock-win .hk .hmenu button canvas{max-width:100px;margin:0 auto;}
+.ock-win .hk .hmenu strong{display:block;font-size:14px;line-height:1.3;text-align:center;}
+.ock-win .hk .hmenu i{position:absolute;top:-4px;right:6%;padding:0 5px;border-radius:18px;background:#28594c;color:#fff;font-size:11px;font-style:normal;line-height:18px;min-width:18px;}
+.ock-win .hk .hmenu i:empty{display:none;}
+.ock-win .hk .hmenu button[aria-pressed=true]{background:#fff9de;box-shadow:inset 0 0 0 2px #41815e;}
+.ock-win .hk .hmenu button:disabled{opacity:.48;}
+.ock-win .hk footer{display:flex;align-items:center;gap:12px;flex:none;padding:8px 15px;border-top:1px solid #c89a60;background:#fff2d6;}
+.ock-win .hk .heatlabel{white-space:nowrap;font-size:13px;color:#904822;background:#ffdfa2;border-radius:15px;padding:4px 10px;}
+.ock-win .hk .heatlabel.warm{background:#d7e9cc;color:#255140;}
+.ock-win .hk .hstatus{flex:1;font-size:14px;line-height:1.32;}
+.ock-win .hk .hreset{flex:none;color:#985034;font-size:13px;border-bottom:1px dotted;}
+.ock-win .hfloat{position:fixed;z-index:70;width:140px !important;pointer-events:none;transform:translate(-50%,-60%);filter:drop-shadow(0 7px 5px rgba(68,32,0,.4));}
+@container ockover (max-width:900px){.ock-win .hk .hhelp{display:none;}.ock-win .hk header{justify-content:space-between;}.ock-win .hk header button{padding:7px 10px;font-size:13px;}.ock-win .hk .hinfo svg{display:none;}}
+@container ockover (max-width:780px) or (max-height:560px){
+  .ock-win .hk{width:min(450px,100cqw - 8px);min-width:0;}
+  .ock-win .hk header{gap:4px;padding:8px 6px;}
+  .ock-win .hk .hinfo small{display:none;}
+  .ock-win .hk h2{font-size:15px;letter-spacing:0;}
+  .ock-win .hk header button{padding:7px;font-size:12px;}
+  .ock-win .hk .htabs{display:flex;}
+  .ock-win .hk .hb{width:100%;background:#d59154;}
+  .ock-win .hk .hb:not(.sel){display:none;}
+  .ock-win .hk .hb canvas{width:auto;height:clamp(96px,100cqh - 390px,283px);margin:0 auto;}
+  .ock-win .hk .hb{padding-bottom:7px;}
+  .ock-win .hk .hmsg{min-height:34px;padding:4px 10px;font-size:14px;}
+  .ock-win .hk .hfilters{gap:4px;padding:6px 4px 5px;}
+  .ock-win .hk .hfilters button{padding:5px 7px;font-size:12px;}
+  .ock-win .hk .hmenu{flex:1 1 200px;min-height:66px;}
+  .ock-win .hk .hmenu button{width:20%;}
+  .ock-win .hk .hmenu button canvas{max-width:65px;}
+  .ock-win .hk .hmenu strong{font-size:12px;}
+  .ock-win .hk footer{flex-wrap:wrap;gap:5px;padding:6px 10px;}
+  .ock-win .hk .hstatus{order:1;flex-basis:100%;font-size:13px;}
+  .ock-win .hk .hreset{margin-left:auto;}
+}
+@container ockover (max-width:450px){.ock-win .hk .hinfo{display:none;}}
+
+/* 喇叭 */
+.ock-win .kSound{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;margin-left:auto;padding:6px 10px;border-radius:19px;border:1px solid #dac49b;background:#f7eedb;color:#30584b;font-size:12px;font-weight:700;white-space:nowrap;}
+.ock-win .hk header .kSound{margin:0;padding:7px 9px;background:rgba(255,255,255,.09);border:1px solid rgba(255,234,178,.39);color:#fff1cc;font-size:13px;}
+.ock-win .kSound[aria-pressed=false]{opacity:.72;}
+@container ock (max-width:860px){.ock-win .kSound span{display:none;}.ock-win .kSound,.ock-win .hk header .kSound{width:34px;height:34px;padding:3px;}}
+
+/* ── 料盤：備好的料 ── */
+.ock-win .ock-ing.from-heat{background:#edf5e9;border-color:#6c9d7b;color:#1c473b;}
+.ock-win .ock-ing.from-heat.on{background:#d5ebd3;box-shadow:0 0 0 2px #397358;}
+.ock-win .from-heat .prepared{background:#285746;color:#fffde3;}
+.ock-win .ock-src button[data-src=ready]{color:#2c5a46;background:#f3faed;border-color:#7ea98b;}
+.ock-win .ock-src button[data-src=ready].on{color:#fff;background:#30594a;}
+.ock-win .meatSwap{margin:4px 12px;padding:8px 12px;border-radius:12px;border:0;background:#316254;color:#fff4da;font-weight:700;}
+.ock-win .meatSwap[hidden]{display:none;}
+.ock-win .ock-act button.ock-prep{background:#30594a;border-color:#30594a;color:#fff3ce;}
+.ock-win .ock-ing[data-id^=wok_],.ock-win .irFood[data-iron^=wok_],.ock-win .rTile[data-rfood^=wok_] b{font-size:11px;white-space:normal;line-height:1.2;}
+
+@container ock (max-width:719.9px){.ock-win .ock-act button.ock-prep i,.ock-win .ock-act [data-ok=toast] i{display:none;}.ock-win .ock-act .ock-ghost{white-space:nowrap;padding-left:4px;padding-right:4px;}.ock-win .irTip{display:none;}}
+
+/* ── 鐵板餐 ── */
+.ock-win .ock-src button.irRelease{background:#30594b;color:#fff6de;border-color:#30594b;}
+.ock-win .irTip{flex:1 0 155px;grid-column:1/-1;margin:0;padding:9px 12px;border-radius:12px;background:#fff0d8;color:#6f4324;font-size:13px;line-height:1.6;}
+.ock-win .irFood{position:relative;touch-action:none;cursor:grab;}
+.ock-win .irFood.laid::after{content:"×" attr(data-qty);position:absolute;top:2px;right:3px;min-width:19px;padding:0 4px;border-radius:12px;background:#315f4d;color:#fff;font-size:12px;line-height:18px;}
+.ock-win .irFood.on{background:#ffe9b9;box-shadow:0 0 0 2px #b26c2e;}
+.ock-win canvas.ironFloat{position:fixed;z-index:70;width:96px;height:78px;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 6px rgba(58,37,26,.33));}
+.ock-win .ironFloat[hidden]{display:none;}
+
+/* ── 拉麵 ── */
+.ock-win.ramenMode .ock-src{display:flex;flex-wrap:wrap;gap:6px;}
+.ock-win .rHeading{flex:0 0 100%;display:flex;align-items:center;gap:8px;padding:4px 0 8px;border-bottom:1px dashed #dcb992;color:#593625;font-size:15px;font-weight:800;}
+.ock-win .rHeading b{width:27px;border-radius:50%;background:#29584b;color:#fff2cc;font-size:13px;line-height:27px;text-align:center;}
+.ock-win .rHeading small{margin-left:auto;font-size:11px;font-weight:500;color:#90603b;}
+.ock-win.ramenMode .rTray{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:9px;}
+.ock-win.ramenMode .r-top{grid-template-columns:repeat(3,minmax(0,1fr));}
+.ock-win .rTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:5px 3px 8px;border:1px solid #e5bf93;border-radius:15px;background:#fffdf7;color:#643a22;}
+.ock-win .rTile[aria-pressed=true]{background:#ebf3e6;border-color:#2d6452;box-shadow:inset 0 0 0 1px #2d6452;color:#244d40;}
+.ock-win .rTile b{font-size:14px;}.ock-win .rTile small{font-size:11px;color:#956c49;}
+.ock-win .rTile canvas{display:block;width:96%;max-width:108px;}
+.ock-win .r-top .rTile b{font-size:12px;}
+.ock-win .rGuide{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;padding:15px 0;text-align:center;color:#75422d;}
+.ock-win .rGuide strong{font-size:18px;}.ock-win .rGuide span{font-size:13px;}
+.ock-win .rGuide button,.ock-win .ock-act [data-rnext]{padding:13px 6px;border:1px solid #285a4b;border-radius:13px;background:#285a4b;color:#fff5d9;font-size:15px;font-weight:700;}
+.ock-win .rGuide button:disabled,.ock-win .ock-act [data-rnext]:disabled{opacity:.5;}
+.ock-win .rDots{display:flex;gap:6px;}.ock-win .rDots i{flex:1;height:10px;border-radius:8px;background:#ead7bd;}.ock-win .rDots .fill{background:#dd8b37;}
+.ock-win.ramenMode .ock-act [hidden]{display:none;}
+.ock-win.ramenMode .ock-act{flex-wrap:wrap;}
+.ock-win.ramenMode .ock-act [data-rnext]{flex:1 1 100%;order:9;}
+@container ock (max-width:719.9px){
+  .ock-win.ramenMode .rTray:not(.r-pour,.r-boil,.r-drain){display:flex;overflow-x:auto;gap:6px;padding:7px 9px;}
+  .ock-win .rTile{flex:none;width:78px;padding:3px 3px 5px;gap:1px;}.ock-win .rTile b{font-size:12px;}.ock-win .rTile small{font-size:10px;}
+  .ock-win .rHeading{padding:2px 0 4px;font-size:13px;}
+  .ock-win .rGuide{padding:2px 0;gap:6px;}.ock-win .rGuide button,.ock-win .ock-act [data-rnext]{padding:9px;}
+}
+
+/* ── 甜甜圈糖衣、轉著看 ── */
+.ock-win .ock-glaze{display:flex;gap:5px;flex:none;padding:7px;background:#fff1dc;}.ock-win .ock-glaze[hidden]{display:none;}
+.ock-win .ock-glaze button{flex:1;padding:8px 0;border:1px solid #ceac84;border-radius:9px;background:#fffbf4;color:#683e24;font-size:12px;font-weight:600;}
+.ock-win .ock-glaze button::before{content:"";display:inline-block;width:12px;height:12px;margin-right:4px;border-radius:50%;background:var(--dip);vertical-align:middle;box-shadow:inset 0 -2px 2px rgba(82,23,0,.2);}
+.ock-win .ock-glaze button[aria-pressed=true]{border-color:#9b5032;box-shadow:inset 0 0 0 1px #9b5032;}
+.ock-win .ock-forms button[data-form=ring]{background:#ffe0dc;color:#8d3543;border-color:#d9958d;}
+.ock-win .ock-forms button[data-form=ring] path{fill:#ff9fb0;}
+.ock-win .ock-forms button[data-form=ring][aria-pressed=true]{background:#ac4353;color:#fff;}
+.ock-win .spin-bread{position:absolute;right:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:5px;padding:8px 13px;border:0;border-radius:11px;background:#874326;color:#fff;font-size:13px;font-weight:700;box-shadow:0 2px 6px rgba(100,51,23,.25);}
+.ock-win .spin-bread[hidden]{display:none;}.ock-win .spin-bread svg{width:19px;height:19px;}
+.ock-win .bread-turn{display:flex;flex-direction:column;width:min(720px,100cqw - 8px,(100cqh - 130px)*1.33);min-width:min(300px,100cqw - 8px);overflow:hidden;border:1px solid #f2debe;border-radius:21px;background:#fff9ec;color:#66371c;box-shadow:0 24px 80px rgba(41,18,7,.33);}
+.ock-win .bread-turn .viewer-title,.ock-win .bread-turn .views{display:flex;align-items:center;gap:6px;flex:none;padding:10px 13px;}
+.ock-win .bread-turn .viewer-title{justify-content:space-between;border-bottom:1px solid #e5ccac;background:#fdf3e2;font-size:16px;}
+.ock-win .bread-turn button{padding:8px 11px;border:1px solid #dcb68a;border-radius:10px;background:#fffdf6;color:#6b3c25;font-size:13px;font-weight:600;white-space:nowrap;}
+.ock-win .bread-turn button.return,.ock-win .bread-turn .views button[aria-pressed=true]{background:#813f20;color:#fffaf1;border-color:#813f20;}
+.ock-win .bread-turn .viewer-body{position:relative;background:radial-gradient(ellipse at 44% 35%,#fffdf5 0,#fdf1d6 59%,#efd6b1);}
+.ock-win .bread-turn canvas{display:block;width:100%;aspect-ratio:4/3;cursor:grab;touch-action:none;filter:drop-shadow(0 14px 10px rgba(121,67,20,.2));}
+.ock-win .bread-turn .views{justify-content:center;border-top:1px solid #e5ccac;}
+.ock-win .bread-turn .spin-hint{position:absolute;bottom:7px;width:100%;text-align:center;font-size:12px;color:#85532f;pointer-events:none;}
+
+/* ── 餅乾檯：工作板蓋掉盤面和料盤，進烤箱才換回來 ── */
+.ock-win .cookie-desk{display:none;}
+.ock-win.cookieEditing .cookie-desk{display:block;flex:1 1 0;min-height:0;}
+.ock-win.cookieEditing .ock-main{display:none;}
+.ock-win.cookieEditing .ock-shell{overflow:hidden;}
+.ock-win.cookieBaking .ock-src,.ock-win.cookieBaking .ock-dough{display:none;}
+.ock-win.cookieBaking .ock-tray{display:block;padding:16px;font-size:14px;color:#80532d;}
