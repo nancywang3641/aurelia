@@ -42,13 +42,13 @@
     //   不打開就不補天數，不會再枯死、動物不會再跑。要放回來：這裡改 false、VPS garden.js 的 RAE_FARM 改 true。
     var WATCH_ONLY = true;
     // 走的人是她自己＝大廳裡「你」那個小人：裝扮室換過就是那個樣子，沒換過是剪影（大廳沒載到也用剪影）
-    var LOBBY_MC = 'https://cdn.jsdelivr.net/gh/nancywang3641/sound-files@main/lobby_mc_';
+    var LOBBY_MC = (window.AURELIA_EXT_BASE || '.') + '/core/assets/doll/doll_shade_';
     function look() {
         var L = window.LobbyStage;
         if (L && L.playerLook) return L.playerLook();
         var m = false;
         try { m = localStorage.getItem('lobby_stage_mc') === 'm'; } catch (e) {}
-        return Promise.resolve({ src: LOBBY_MC + (m ? 'm' : 'f') + '_silhouette.png' });
+        return Promise.resolve({ src: LOBBY_MC + (m ? 'm' : 'f') + '.webp' });
     }
 
     // ── 載入 ─────────────────────────────────────────

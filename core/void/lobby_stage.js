@@ -65,8 +65,9 @@
         cheshireGreet: CDN + 'lobby_cheshire_greet_v1.mp4',
         aliceGreet: CDN + 'lobby_alice_greet_v3.mp4',   // 重生的、有開口說話的那支（生的時候給了一句台詞，嘴才會一直動；最早那支沒台詞，嘴只開合一下）
         cheshire: CDN + 'lobby_cheshire_v3.webp',  // 柴郡立繪(v3=11-16 阿洛重畫;畫布、人的大小照 v2)
-        mcF:   CDN + 'lobby_mc_f_silhouette.png',   // 通用小人預設=剪影版(2026-07-15 定案)；換裝在裝扮室
-        mcM:   CDN + 'lobby_mc_m_silhouette.png',
+        // 還沒有長相的人＝剪影小人，跟浮島上畫的同一種（路人照片的正面站姿染成一個顏色）；檔名 doll_shade 是 lobby_isle.js 的 SHADE 認的
+        mcF:   (window.AURELIA_EXT_BASE || '.') + '/core/assets/doll/doll_shade_f.webp',
+        mcM:   (window.AURELIA_EXT_BASE || '.') + '/core/assets/doll/doll_shade_m.webp',
         walkBase: CDN + 'lobby_walk_base_v1.png',   // 3×4走路圖素體(列=下/左/右/上,欄=左步/立/右步)
         yingWalk: CDN + 'lobby_ying_walk_v2.png',       // 瀅瀅豆豆走路圖(v2=修過圖)
         aliceWalk: CDN + 'lobby_alice_walk_v2.png',     // 愛麗絲走路圖(v2)

@@ -649,6 +649,7 @@
             if (!st.on || !st.pick) return;
             if (st.running && Date.now() - st.running < RUN_STALE) return;
             if (!dueSlot(st.times, st.lastAt, Date.now())) return;
+            const LS = _g('OS_CAFE_LEASE'); if (LS && await LS.current()) return;   // 書咖交還給瀅瀅了：不叫小機上班
             await runShift({});
         } catch (e) { console.warn('[CafeStaff] 排程', e); }
     }

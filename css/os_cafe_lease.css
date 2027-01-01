@@ -1,0 +1,54 @@
+/* ============================================================
+   書咖交還／接手（os_phone/os/os_cafe_lease.js）
+   整扇櫃檯窗換成瀅瀅這一頁：收起書籤耳和數字。瀅瀅的臉和泡泡借第一天導覽那套（os_cafe_guide.css 的 ocg-）。
+   ============================================================ */
+.oc-win.is-leased .oc-tabs, .oc-win.is-leased .oc-head-stats { display: none; }
+.oc-win.is-leased .oc-close { margin-left: auto; }
+.oc-win.is-leased .oc-body { overflow: hidden; }
+.ocl { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; color: #4a3222; }
+.ocl-h { margin: 4px 0 0; font-size: 18px; letter-spacing: .04em; }
+.ocl-talk { display: flex; align-items: flex-end; }
+.ocl-talk .ocg-face { width: 34%; max-width: 142px; margin: 0 -2% 0 -1%; }
+.ocl-talk .ocg-bubble { margin-top: 18px; padding-bottom: 14px; box-shadow: 0 3px 10px rgba(80, 50, 25, .16), inset 0 0 0 4px #fbf0d9; }
+.ocl-talk .ocg-bubble p { min-height: 6.6em; }
+.ocl-sheet { position: relative; align-self: center; width: min(82%, 300px); margin-top: 16px; padding: 24px 22px 18px; box-sizing: border-box; text-align: center;
+  background: #fffdf4; border: 1px solid #e2cfa8; box-shadow: 0 6px 16px rgba(90, 58, 28, .18); transform: rotate(-1.4deg); }
+.ocl-sheet::before { content: ""; position: absolute; top: -9px; left: calc(50% - 32px); width: 64px; height: 19px; background: rgba(214, 178, 110, .55); transform: rotate(2deg); }
+.ocl-sheet small { font-size: 13px; color: #94694a; letter-spacing: .12em; }
+.ocl-sheet h2 { margin: 6px 0 12px; font-size: 27px; letter-spacing: .14em; }
+.ocl-sheet p { margin: 3px 0; font-size: 14px; line-height: 1.6; }
+.ocl-sheet em { display: block; margin-top: 10px; text-align: right; font-size: 15px; color: #47628a; font-style: italic; }
+.ocl-scene .ocl-talk { margin-top: auto; }
+.ocl-rows { border: 1px solid #e2cfa8; border-radius: 12px; background: rgba(255, 253, 246, .8); padding: 2px 14px; }
+.ocl-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.ocl-row + .ocl-row { border-top: 1px dashed #e2cfa8; }
+.ocl-row i { width: 20px; text-align: center; color: #a66529; }
+.ocl-row span { flex: none; color: #7a5b42; }
+.ocl-row b { margin-left: auto; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.ocl-note { margin: 0; font-size: 13px; line-height: 1.6; color: #8a5a33; }
+.ocl-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: auto; padding-bottom: 4px; }
+.ocl-scene .ocl-foot { margin-top: 0; }
+.ocl-page { justify-content: center; gap: 18px; }
+.ocl-page .ocl-foot { margin-top: 2px; }
+.ocl-page .ocl-talk .ocg-face { width: 38%; max-width: 168px; }
+.ocl-dots { display: flex; gap: 6px; margin-right: auto; }
+.ocl-dots i { width: 7px; height: 7px; border-radius: 50%; background: #dcc7a2; transition: background .2s ease, transform .2s ease; }
+.ocl-dots i.on { background: #a66529; transform: scale(1.25); }
+.ocl-btn { min-height: 44px; padding: 0 20px; border: 1px solid #6d4526; border-radius: 12px; background: #7a5230; color: #fff8ed; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ocl-btn:hover { background: #8a6039; }
+.ocl-btn:active { transform: scale(.97); }
+.ocl-btn:disabled { opacity: .55; cursor: default; }
+.ocl-btn.is-sub { background: #fffaf0; color: #6d4526; border-color: #cfb48a; }
+.ocl-btn.is-sub:hover { background: #f6e8cd; }
+.ocl-tip { display: flex; align-items: center; gap: 11px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid #d9a25f; border-radius: 12px; background: #fff3dc; color: #5c3b20; }
+.ocl-tip > i { font-size: 20px; color: #b86d24; }
+.ocl-tip span { flex: 1; min-width: 0; }
+.ocl-tip b { display: block; font-size: 14px; }
+.ocl-tip small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: #80593a; }
+.ocl-tip .ocl-btn { padding: 0 14px; font-size: 14px; }
+@media (max-width: 760px) {
+  /* 手機右下角有對話浮鈕（lobby.css 在 .oc-body 留了 58px）：這頁的鈕在底下，留白照留 */
+  .ocl { gap: 11px; }
+  .ocl-talk .ocg-bubble p { min-height: 5em; }
+}
+@media (max-height: 640px) { .ocl-sheet { margin-top: 8px; padding: 12px 14px 8px; width: 92%; } .ocl-sheet h2 { font-size: 21px; margin: 2px 0 4px; } .ocl-sheet p { font-size: 13px; margin: 0; } .ocl-sheet em { margin-top: 0; } .ocl-page { gap: 10px; } .ocl-talk .ocg-bubble p { min-height: 0; } .ocl { gap: 9px; } }

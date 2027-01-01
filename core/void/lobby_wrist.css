@@ -509,6 +509,11 @@
 .lw-avatar { display:grid; place-items:center; }
 .lw-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .lw-police .lw-badge-icon { background:linear-gradient(110deg,#153c58c0 25%,#155a7944),var(--lw-port) center / cover; }
+.lw-cafe .lw-badge-icon { background:linear-gradient(110deg,#6a432acc,#9a673f99); color:#ffeecb; }
+.lw-jobs .lw-apply-cafe { font-weight:600; font-size:14px; letter-spacing:.04em; min-width:0; white-space:nowrap; min-height:39px; padding:0 6px 0 14px; }
+.lw-apply-cafe::before { left:9px; }
+.lw-jobs .lw-apply-cafe:disabled { font-size:13px; cursor:default; padding:0 4px; color:#325b69; border-color:#a9c6ca; background:#e5f4f2; opacity:1; }
+.lw-jobs .lw-apply-cafe:disabled::before { display:none; }
 .lw-openings, .lw-persona .ps-body { overflow-y:auto; overscroll-behavior:contain; min-height:0; scrollbar-width:thin; touch-action:pan-y; }
 .lw-jobs .lw-apply { min-width:0; white-space:nowrap; min-height:39px; padding:0 6px 0 14px; }
 .lw-jobs .lw-apply:disabled { font-size:13px; cursor:default; padding:0 4px; color:#325b69; border-color:#a9c6ca; background:#e5f4f2; opacity:1; }

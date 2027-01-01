@@ -191,7 +191,7 @@
         if (E && E.ready && window.LobbyEmber.sitFrame) { const f = window.LobbyEmber.sitFrame(E); if (f) return { im: f.img, q: [0, 0, f.img.width, f.img.height, -f.img.width / 2, -f.img.height * f.hip], K: tall / (f.body * f.img.height), flip: g.mir, dy: -3 }; }
         return null;
     }
-    const SHADE = /lobby_mc_([mf])_silhouette/;
+    const SHADE = /doll_shade_([mf])\.webp/;
     // 十二位那套小人裡也有的住民：跟島上的管理員同一批拍的（浮島小樣 art/ppl），不用舊走路圖；使用者自己換過造型的照他換的
     const OWN_ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/74c2dc2834771c64bbb39062290a7bb595125bee/isle_v1/ppl/', OWN = { ray: 'rey', dan: 'daniel' }, OWNPIC = {}, OLDWALK = /lobby_(ray|dan)_walk/;
     function own(a, dir, walking) {
@@ -258,7 +258,7 @@
     }
     function keys(b) {
         const S = b.S, K = S.keys; let x = 0, y = 0;
-        if (!S.talkTarget) { if (K.arrowleft || K.a) x--; if (K.arrowright || K.d) x++; if (K.arrowup || K.w) y--; if (K.arrowdown || K.s) y++; }
+        if (!S.talkTarget) { if (K.arrowleft || K.a) x--; if (K.arrowright || K.d) x++; if (K.arrowup || K.w) y--; if (K.arrowdown || K.s) y++; if (S.joy && (S.joy.x || S.joy.y)) { x = S.joy.x; y = S.joy.y; } }   // 觸控的圓形滑桿蓋過方向鍵
         I.push(x, y);
     }
     function talk(n) {
@@ -408,7 +408,7 @@
         async cafeNow() {
             const b = cafe(), W = window, REG = W.OS_CAFE_REGULARS, LR = W.LobbyCafeRegulars; if (!b || !REG || !LR) return null;
             try { await b.settleQuiet(); } catch (e) {}
-            const t = Date.now(), day = b.dayNum(t), min = b.minOf(t), [logs, pend, shop, on] = await Promise.all([b.get('visits', []), b.get('pending', []), b.get('shop', null), W.OS_CAFE_HIRE && W.OS_CAFE_HIRE.onDutyNow ? W.OS_CAFE_HIRE.onDutyNow().catch(() => null) : null]), inn = new Map();
+            const t = Date.now(), day = b.dayNum(t), min = b.minOf(t), [logs, pend, shop, on] = await Promise.all([b.get('visits', []), b.get('pending', []), b.get('shop', null), W.OS_CAFE_HIRE && W.OS_CAFE_HIRE.onDutyNow && !(W.OS_CAFE_LEASE && await W.OS_CAFE_LEASE.current()) ? W.OS_CAFE_HIRE.onDutyNow().catch(() => null) : null]), inn = new Map();
             const add = (e, until) => { if (e.t > min || until <= min) return; const c = inn.get(e.key); if (!c || e.t >= c.t) inn.set(e.key, { t: e.t, line: e.line || '', item: e.price ? e.item || '' : '', price: e.price || 0 }); };
             for (const l of logs || []) if (l && l.day === day && !l.ev && /^g_/.test(l.key || '')) add(l, l.t + LR.stay(l));
             for (const p of pend || []) if (p && p.day === day && /^g_/.test(p.key || '')) add(p, p.t + 30);

@@ -202,6 +202,11 @@
                 <button type="button" class="lw-books" hidden>${fa('fa-book')}這段故事掛的世界書${fa('fa-chevron-right')}</button>
                 <div class="lw-board"><b>招聘板</b><span></span><small></small></div>
                 <div class="lw-openings" aria-label="招聘單">
+                    <article class="lw-opening lw-cafe">
+                        <div class="lw-badge-icon">${fa('fa-mug-hot')}</div>
+                        <div class="lw-vacancy"><b>視差書咖</b><span>代理店長</span></div>
+                        <button type="button" class="pxb-btn is-main lw-apply-cafe" disabled>應徵</button>
+                    </article>
                     <article class="lw-opening">
                         <div class="lw-badge-icon">${fa('fa-star')}</div>
                         <div class="lw-vacancy"><b>VGB 素顏企劃</b><span>經紀人（正式員工）</span></div>
@@ -220,6 +225,15 @@
         const P = win.OS_PERSONA;
         const openings = q('.lw-openings'), summary = q('.lw-board small');
         const apply = [...openings.querySelectorAll('.lw-apply')];
+        // 書咖不開另一條線、不看角色卡：走去書咖找瀅瀅，接手那一幕在櫃檯窗裡（os_cafe_lease.js）
+        const cafeBtn = openings.querySelector('.lw-apply-cafe');
+        cafeBtn.onclick = () => go(() => win.LobbyIsle.host.menu());
+        async function paintCafe() {
+            let by = null; try { by = win.OS_CAFE_LEASE && win.LobbyIsle?.on ? await win.OS_CAFE_LEASE.current() : undefined; } catch (e) { by = undefined; }
+            cafeBtn.disabled = !by; cafeBtn.classList.toggle('is-main', !!by);
+            cafeBtn.textContent = by === null ? '在職中' : by && by.why !== 'start' ? '回任' : '應徵';
+            cafeBtn.setAttribute('aria-label', cafeBtn.textContent + ' 視差書咖');
+        }
         const canApply = () => win.AURELIA_WORLDGATE?.status?.()?.ours === true;
         const [waves, seal] = root.querySelectorAll('.lw-print svg');
         for (let i = 0; i < 25; i++) {
@@ -321,13 +335,14 @@
         async function jobs() {
             const ticket = ++check;
             for (const b of apply) b.disabled = true;
-            if (!canApply()) {
-                openings.remove();
-                summary.innerHTML = fa('fa-lock') + ' 本角色卡未開放應徵';
+            paintCafe();
+            const can = canApply();
+            for (const b of apply) b.closest('.lw-opening').hidden = !can;
+            if (!can) {
+                summary.innerHTML = fa('fa-lock') + ' 其他職缺需使用奧瑞亞角色卡';
                 return refreshDaily();
             }
-            if (!openings.parentNode) id.append(openings);
-            summary.textContent = apply.length + ' 份職缺';
+            summary.textContent = (apply.length + 1) + ' 份職缺';
             const line = await refreshDaily();
             if (ticket !== check) return;
             for (const b of apply) {

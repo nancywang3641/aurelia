@@ -128,11 +128,12 @@
             '<h3>' + fa('calendar-week') + ' 這週的活動</h3>' + eventHtml(f) +
             '<h3>' + fa('store') + ' 設備</h3><div class="ocy-list">' + gear + '</div>' +
             '<h3>' + fa('spray-can-sparkles') + ' 打掃</h3><div class="ocy-list"><div class="ocy-row' + (on ? ' is-on' : '') + '">' + fa('file-signature') + '<span class="ocy-main"><b>清潔合約</b><small>' +
-                (on ? '簽到 ' + mdw(G.cleanUntil) + '・每天打烊有人來掃' : '每天打烊有人來掃、清冰箱') + '</small></span><button type="button" class="ocy-btn" data-ocy="sign">' + (on ? '再簽一週' : '簽一週') + '　' + fmt(G.CLEAN_SUB.price) + '</button></div></div></div>';
+                (on ? '簽到 ' + mdw(G.cleanUntil) + '・每天打烊有人來掃' : '每天打烊有人來掃、清冰箱') + '</small></span><button type="button" class="ocy-btn" data-ocy="sign">' + (on ? '再簽一週' : '簽一週') + '　' + fmt(G.CLEAN_SUB.price) + '</button></div></div>' + (_g('OS_CAFE_LEASE') ? _g('OS_CAFE_LEASE').giveRow() : '') + '</div>';
         body.querySelector('.ocy').addEventListener('click', (e) => {
             const t = e.target.closest('[data-ocy]');
             if (!t || t.disabled) return;
             const k = t.dataset.ocy;
+            if (k === 'give') return void _g('OS_CAFE_LEASE').ask('tired');
             if (k === 'log') return _B().openTab('log');
             if (k === 'clean') return payClean(body, f, cost);
             if (k === 'events') return pickEvent(body);

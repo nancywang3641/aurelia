@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION = 2006;                     // ← 每次部署 +1
+const CACHE_VERSION = 2007;                     // ← 每次部署 +1
 const CACHE_NAME    = `aurelia-shell-v${CACHE_VERSION}`;
 
 // App Shell 核心資源（用於離線備援）
@@ -85,6 +85,8 @@ const SHELL_ASSETS = [
     './css/os_raw_mvlife.css',
     './css/os_raw_release.css',
     './css/os_pc_sync.css',
+    './core/assets/doll/doll_shade_f.webp', './core/assets/doll/doll_shade_m.webp',
+    './css/os_cafe_lease.css',
     './css/os_cafe_guide.css',
     './css/os_cafe_hire.css',
     './css/os_cafe_desk.css',

@@ -3,7 +3,12 @@
 .lstage-isle > .lisle-frame { visibility: visible; }
 .lstage-isle > .lstage-root { background: none; pointer-events: none; }
 .lstage-isle .lstage-map, .lstage-isle .lstage-lower, .lstage-isle .lstage-upper, .lstage-isle .lstage-obj, .lstage-isle .lstage-actor, .lstage-isle .ldc-live, .lstage-isle .ldc-sit, .lstage-isle .lember,
-.lstage-isle .lstage-click, .lstage-isle .lstage-joy, .lstage-isle .lstage-orbit { display: none !important; }
+.lstage-isle .lstage-click, .lstage-isle .lstage-orbit { display: none !important; }
+.lstage-isle .lstage-joy { pointer-events: auto; background: rgba(255, 255, 255, .3); border: 2px solid rgba(255, 255, 255, .85); box-shadow: 0 0 0 1px rgba(79, 90, 160, .28), 0 6px 18px rgba(60, 70, 130, .2), inset 0 0 18px rgba(255, 255, 255, .35); }
+.lstage-isle .lstage-joy-knob { background: rgba(255, 255, 255, .94); box-shadow: 0 0 0 2px #7d8bd0, 0 3px 10px rgba(60, 70, 130, .35); }
+.void-tab.mode-404 .lstage-isle .lstage-joy { background: rgba(6, 14, 10, .45); border-color: rgba(120, 255, 160, .5); box-shadow: none; }
+.void-tab.mode-404 .lstage-isle .lstage-joy-knob { background: rgba(125, 255, 176, .8); box-shadow: 0 0 10px rgba(125, 255, 176, .5); }
+@media (min-width: 761px) { .lstage-isle .lstage-joy { left: 36px; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); } }   /* 平板：手環在左下角，滑桿放它上面 */
 .lstage-isle .lstage-tag, .lstage-isle .lstage-hint, .lstage-isle .lstage-look-chip, .lstage-isle .lstage-look-cap, .lstage-isle .lstage-gift-pop, .lstage-isle .lstage-hotspot-chip { scale: var(--isle-k, 1); }
 .lstage-isle .lstage-hint, .lstage-isle .lstage-hotspot.is-near .lstage-hotspot-chip, .lstage-isle .lstage-root > button, .lstage-isle .lstage-root > div:not(.lstage-world) { pointer-events: auto; }
 .lstage-isle .lstage-hotspot { pointer-events: none; background: none !important; box-shadow: none !important; }   /* 框線不要：島上的光照家具自己的輪廓畫（isle.js 的 shine） */

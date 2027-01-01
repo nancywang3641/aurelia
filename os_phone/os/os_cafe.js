@@ -178,7 +178,7 @@
     //   改錢的地方照舊只改 fd.coins，存檔那一刻看差多少補一筆：先寫 fd._why＝這筆叫什麼，沒寫的歸「其他」；一次好幾類的（結算）自己先 _entry。
     //   所以帳本的合計一定等於帳戶真的變了多少。
     const BOOK_DAYS = 14;
-    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', book: '買書', rare: '珍藏本', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
+    const BOOK_LABEL = { sale: '餐飲收入', gift: '你點來送人的', stock: '備料', pay: '店員薪水', ying: '瀅瀅補的本錢', ad: '徵人啟事', treat: '請店員吃東西', train: '店員上課', book: '買書', rare: '珍藏本', kitchen: '後廚試做', gear: '器材設備', event: '店裡的活動', clean: '清潔', fine: '衛生局罰款', farm: '跟鄰居收貨', pt: '換成 PT', other: '其他' };
     function _bookOf(fd, day) { return fd.book && Number.isFinite(fd.book.base) ? fd.book : (fd.book = { base: Number(fd.coins) || 0, from: day, days: {}, tot: {} }); }
     function _entry(fd, why, n, day) {
         n = Math.round(Number(n) || 0);
@@ -391,7 +391,7 @@
             if (feed.week !== undefined) { _week = feed.week || null; await _set(K_WEEK, _week); }
             if (Array.isArray(feed.catalog)) _nbCat = feed.catalog;
             // ① 點餐
-            const orders = Array.isArray(feed.orders) ? feed.orders : [];
+            const orders = Array.isArray(feed.orders) ? feed.orders : [], leased = !!(_lease() && await _lease().current());
             const dec = await _locked(async () => {
                 const nb = Object.assign({ seen: {} }, await _getStrict(K_NB, null) || {});
                 const fresh = orders.filter(o => o && o.id && !nb.seen[o.id]);
@@ -407,6 +407,7 @@
                     try { const xs = await _get('staff', null); minderOn = !!(xs && xs.on && xs.pick); } catch (e) {}
                     const crewOn = !!(s2 && s2.slots && (s2.slots.am || s2.slots.pm || s2.slots.fl)) || minderOn;
                     for (const o of fresh) {
+                        if (leased) { nb.seen[o.id] = 'refund:書咖現在是瀅瀅在顧，外送先不接'; continue; }
                         const m = menu.find(x => x.id === (o.item && o.item.id));
                         const n = Math.max(1, Number(o.n) || 1), total = Math.max(0, Number(o.total) || 0);
                         if (!m) { nb.seen[o.id] = 'refund:這道已經下架了'; continue; }
@@ -447,7 +448,7 @@
             // ③ 住戶答應了玩家的還價：照還的價付
             const offers = Array.isArray(feed.offers) ? feed.offers : [];
             _nbOwed = [];
-            for (const o of offers.filter(x => x.status === 'agreed')) {
+            for (const o of leased ? [] : offers.filter(x => x.status === 'agreed')) {
                 const r = await offerAct(o, 'accept').catch(e => ({ ok: false, why: String(e && e.message || e) }));
                 if (r && r.ok) changed = true; else _nbOwed.push({ o, why: (r && r.why) || '' });
             }
@@ -456,9 +457,9 @@
             try {
                 const menu = await _get(K_MENU, []), stock = await _get(K_STOCK, {});
                 const now = Date.now(), day = _dayNum(now), t = _minOf(now);
-                await _relay('POST', '/v1/cafe-menu', { items: menu.map(m => ({ id: m.id, name: m.name, price: m.price, left: _usableLeft(stock, m.id, day, t) })) });
+                await _relay('POST', '/v1/cafe-menu', { items: leased ? [] : menu.map(m => ({ id: m.id, name: m.name, price: m.price, left: _usableLeft(stock, m.id, day, t) })) });
             } catch (e) { console.warn('[Cafe] 菜單快照沒更新成', e); }
-            try { await _statsSync(); } catch (e) { console.warn('[Cafe] 這週的數字沒送成', e); }
+            if (!leased) try { await _statsSync(); } catch (e) { console.warn('[Cafe] 這週的數字沒送成', e); }
             return { ok: true, changed, offers: _nbOffers.length };
         })().catch(e => { console.warn('[Cafe] 宿舍鄰居那段沒跑成', e); return { ok: false, why: String(e && e.message || e) }; }).finally(() => { _nbBusy = null; });
         return _nbBusy;
@@ -991,7 +992,9 @@
         _settling = _settleInner(opt).finally(() => { _settling = null; });
         return _settling;
     }
+    const _lease = () => win.OS_CAFE_LEASE || window.OS_CAFE_LEASE;   // 現在歸誰顧：玩家、或交還給瀅瀅（os_cafe_lease.js）
     async function _settleInner(opt) {
+        { const LS = _lease(), by = LS && await LS.current(); if (by) return LS.run(by); }   // 瀅瀅在顧：不動帳戶、料、人氣，只讓常客上門
         await _weekLoad();   // 這週的流行、熱門、原料價（離線也照最後一份）
         const quiet = !!(opt && opt.quiet);
         let off = false;   // 關掉「書咖離線訪客」＝不再擲新的客人；已經排隊的照樣到時間進店
@@ -1674,7 +1677,7 @@
         if (tab === 'staff') { tab = 'crew'; sub = 'team'; }   // 舊的「值班」頁併進人手・排班（舞台上點店員走這裡）
         if (!_winEl) await openWorkshop();
         const t = _winEl?.querySelector('.oc-tab[data-tab="' + tab + '"]');
-        if (!t) return;
+        if (!t || _winEl.classList.contains('is-leased')) return;
         if (tab === 'crew') { _crewSub = sub || 'team'; t.__fromOpen = true; }
         t.click();
     }
@@ -1741,6 +1744,21 @@
             t.__fromOpen = false;
             _renderTab(t.dataset.tab, body);
         }));
+        await _fillWin(box);
+    }
+    // 窗開好之後裝內容。接手、交還也叫這支：同一扇窗換內容，不重開（重開的那扇不會被放進大廳的窗格裡）
+    async function _fillWin(box) {
+        const body = box.querySelector('.oc-body');
+        if (_tickTimer) { clearInterval(_tickTimer); _tickTimer = null; }
+        try { (win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE)?.detach?.(); } catch (e) {}
+        box.querySelectorAll(':scope > .och-call').forEach(x => x.remove());
+        box.classList.remove('is-leased');
+        box.querySelectorAll('.oc-tab').forEach(x => x.classList.toggle('on', x.dataset.tab === 'menu'));
+        // 瀅瀅在顧＝整扇窗是她那一頁，底下開店的事都不做（os_cafe_lease.js）
+        try { const fd = await _get(K_FUND, null), sn = fd && fd.book && fd.book.seen; box.__oclAway = sn ? _dayNum(Date.now()) - sn.day : 0; } catch (e) {}
+        const leased = _lease() ? await _lease().gate(box) : false;
+        if (_winEl !== box) return;
+        if (leased) { _settle().catch(() => {}); neighborSync().catch(() => {}); return; }
         _renderTab('menu', body);
         try { (win.OS_CAFE_GUIDE || window.OS_CAFE_GUIDE)?.attach?.(box); } catch (e) {}   // 新開的店：瀅瀅第一天導覽（os_cafe_guide.js，老店不跳）
         _refreshHeaderStats();
@@ -1778,7 +1796,7 @@
     async function _renderTab(tab, body, opts) {
         if (tab === 'menu') {   // 🧾 菜單：交班紙條、今日招牌、櫃檯供應，點一道開第二層（os_cafe_desk.js）
             const D = _desk();
-            if (D) await D.menu(body);
+            if (D) { await D.menu(body); try { await _lease()?.banner(body); } catch (e) {} }
             else body.innerHTML = '<div class="oc-empty"><i class="fa-solid fa-mug-hot"></i>菜單還沒準備好，等一下再來看。</div>';
         } else if (tab === 'log' || tab === 'books') {   // 👥 訪客簿、📚 書櫃（os_cafe_books.js）
             const S = _books();
@@ -1982,7 +2000,7 @@
         locked: _locked, fundLoad: _fundLoad,   // 員工那支寫 staff2、扣帳戶（貼徵人啟事）跟結算同一條排隊；fundLoad 只能在 locked 裡面叫
         refreshStats: () => _refreshHeaderStats(), paintDots: () => _paintCrewDot(),
         menu: getMenu, shop: getShop, roster: () => Promise.resolve(win.LobbyNpcs?.cafeRoster?.() || []), refresh: _refresh,
-        isOpen: () => !!_winEl, openTab: _openTab, saveSaid: _saveSaid, hear: _hearNpc, evLabel: EV_LABEL, setMany: _setMany,
+        isOpen: () => !!_winEl, refill: () => _winEl ? _fillWin(_winEl) : null, openTab: _openTab, saveSaid: _saveSaid, hear: _hearNpc, evLabel: EV_LABEL, setMany: _setMany,
         openBatch: _openBatch, openOrder: _openOrder, sprite: _sprite, spriteOf: (m) => (m.ings || []).find(id => SPRITE_POS[id]) || (m.free ? 'receipt' : 'coffee'),   // 櫃檯新版面（os_cafe_desk.js）用
         week: async () => { await _weekLoad(); return _week; }, bookLabel: BOOK_LABEL, bookSeen: _bookSeen,
         labResult: _labResult, finishRd: _finishRdNow, prices: CAFE_CFG.prices, tierText: TIER_TEXT, esc: _esc };   // 研發台（os_cafe_kitchen.js）用
