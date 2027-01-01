@@ -217,6 +217,26 @@
             return new Promise(res => { const t = new Image(); t.onload = () => res(true); t.onerror = () => res(false); t.src = url; });
         },
 
+        // 戰鬥用：這個人現成的臉和立繪 { face, art: { win, hurt } }。順序跟 _renderSlot、handleImgError、fallbackToAI 一樣，
+        //   但只拿已經有的，不叫生圖。沒有立繪就沒有 art（那邊只放對話框）；頭像模式畫的那張是方圖，只當臉用。
+        battleLook: async function(name) {
+            const yg = this._youngSprite ? this._youngSprite(name) : null;
+            if (yg !== null && yg !== undefined) return yg ? { art: { win: yg, hurt: yg } } : null;
+            if (!this._lorebookLoaded) { await this._loadLorebookAvatars(); this._lorebookLoaded = true; }
+            const names = this._nameVariants(name), G = win.OS_CHAR_GALLERY, cfg = VN_Config.data, seen = {};
+            const first = async (urls) => { for (const u of urls) { if (!u) continue; if (!(u in seen)) seen[u] = await this._probeImg(u); if (seen[u]) return u; } return ''; };
+            const mood = async (list) => { for (const e of list) { const u = await first([G && G.localUrl && await G.localUrl(name, e), ...names.map(v => this._lorebookExpCache[v + '_' + e]), ...(cfg.spriteBase ? names.map(v => cfg.spriteBase + v + '_' + e + '.png') : [])]); if (u) return u; } return ''; };
+            let base = await first([this._officialSprite && this._officialSprite(name), G && G.localUrl && await G.localUrl(name, 'default'), ...names.map(v => this._lorebookSpriteCache[v]), ...(cfg.charDefaultBase ? names.map(v => cfg.charDefaultBase + v + '_presets.png') : [])]);
+            if (!base) for (const v of names) { const c = await VN_Cache.get('sprite_cache', v); if (c && c.url) { base = c.url; break; } }
+            let rec = null; for (const v of names) { rec = await VN_Cache.get('avatar_cache', v); if (rec && rec.url) break; }
+            if (rec && /^blob:/.test(rec.url || '')) rec = null;
+            if (!base && rec && cfg.spriteDirect === true) base = rec.url;
+            const win_ = await mood(['Happy', 'Smiling', 'Neutral']), hurt = await mood(['Hurt', 'Worried', 'Sad', 'Angry']);
+            const face = (rec && VN_Cache.headOf(rec)) || await first(names.map(v => this._lorebookAvatarCache[v]));
+            const a = win_ || base, h = hurt || base || a;
+            return a || h || face ? Object.assign(face ? { face } : {}, a || h ? { art: { win: a || h, hurt: h } } : {}) : null;
+        },
+
         _tryLoad: function(targetImg, urls, fallback, onSuccess, isStale) {
             const guardName0 = this.currentName;
             const _stale = isStale || (() => this.currentName !== guardName0);

@@ -72,7 +72,7 @@
     function allyFromInfo(t) {
         const role = allyRole((t.job || '') + ' ' + (t.skill || ''));
         const a = ALLY_ROLES[role];
-        return { name: t.name || '同行者', role: role, icon: a.icon,
+        return { name: t.name || '同行者', role: role, icon: a.icon, bond: t.bond || 2,
                  hp: a.hp, maxHp: a.hp, ac: a.ac, atk: a.atk, dmg: a.dmg.slice(), spd: a.spd };
     }
     // 敵人圖標：從名字猜，猜不到給通用款。純粹是為了不要每隻怪都長一樣
@@ -204,7 +204,7 @@
     }
 
     function parseSpec(text) {
-        const spec = { enemies: [], skills: [], allies: [], field: null, notes: [], party: null, mc: null };
+        const spec = { enemies: [], skills: [], allies: [], field: null, notes: [], party: null, mc: null, talks: {} };
         String(text || '').split(/\r?\n/).forEach((raw) => {
             const p = parseLine(raw);
             if (!p) return;
@@ -263,6 +263,9 @@
                     hp: hp, maxHp: hp, ac: clamp(p.ac, LIM.ac, base.ac),
                     atk: clamp(p.atk, LIM.atk, base.atk), dmg: dice.spec,
                     spd: clamp(p.spd, [-5, 10], base.spd) });
+            } else if (p.tag === 'talk') {
+                // 這個人這一場的個性和台詞，整行原樣留著：拆欄位、太長的丟掉都在畫面那邊（core/battle 的 BATTLE_MATES.read）
+                if (p.name) spec.talks[p.name] = String(raw).trim();
             } else if (p.tag === 'mc') {
                 // 玩家這一場的身手：職業、裝備、傷勢、有沒有被綁住，都靠這行反映。
                 // 🚨命中加值(atk)夾得比敵人窄得多：玩家的 atk 是整個系統的基準線，
@@ -1035,6 +1038,8 @@
             crits: (S.beats && S.beats.crits) || 0,
             // ⚔️ 同行者戰後狀態:寫回正文,AI 才知道誰掛彩誰倒下(倒下=失去意識,生死歸主持人裁定)
             mates: S.allies.map(a => ({ name: a.name, hp: a.hp, maxHp: a.maxHp, down: !!a.dead })),
+            helped: (S.beats && S.beats.helped) || [],              // 同行者自己跳出來做了什麼
+            said: (S.beats && S.beats.said) || [],                  // 打完他們說的話：玩家已經看到了，劇情要接得上
             log: S.log.slice(),
         };
         return result;
@@ -1121,9 +1126,12 @@
         const bgEl = document.getElementById('game-bg'), bg = bgEl ? getComputedStyle(bgEl).backgroundImage : '';
         const u = (x) => ({ name: x.name + (x.tagNo ? ' ' + x.tagNo : ''), role: x.role || '', hp: x.hp, maxHp: x.maxHp, ac: x.ac, atk: x.atk, dmg: x.dmg, spd: x.spd, charge: x.charge, icon: x.icon, luck: x.luck });
         const hands = _hands();
+        // 同行者在劇情裡的長相：小圓頭像用他的臉，打完說話用他的立繪。只拿現成的，不在這裡叫生圖
+        const looks = await Promise.all(S.allies.map(a => { const V = window.VN_Core; return V && V.battleLook ? V.battleLook(a.name).catch(() => null) : null; }));
+        if (gen !== S.gen) return true;
         const off = await window.VN_BATTLE_STAGE.play(host, {
             era: (field && field.era) || '', place: (field && field.name) || '', hint: hint || '', bg: bg && bg !== 'none' ? bg : '', flee: S.fleeDC,
-            me: Object.assign(u(S.me), { name: '你', sp: S.me.sp, maxSp: S.me.maxSp }), allies: S.allies.map(u), foes: S.foes.map(u),
+            me: Object.assign(u(S.me), { name: '你', sp: S.me.sp, maxSp: S.me.maxSp }), allies: S.allies.map((a, i) => Object.assign(u(a), { talk: a.talk, bond: a.bond }, looks[i] || {})), foes: S.foes.map(u),
             skills: Object.values(S.skills || {}).filter(k => !k.builtin), last: hands.last || [],
         }, (o) => {
             if (gen !== S.gen) return;
@@ -1131,7 +1139,7 @@
             S.me.hp = Math.max(0, Math.min(S.me.maxHp, o.me));
             S.allies.forEach((a, i) => { a.hp = Math.max(0, o.allies[i] || 0); a.dead = a.hp <= 0; });
             S.foes.forEach((f, i) => { f.hp = Math.max(0, o.foes[i] || 0); f.dead = f.hp <= 0; });
-            S.beats.skills = o.used.slice(); S.beats.crits = o.crits; S.beats.guardedBig = o.guarded;
+            S.beats.skills = o.used.slice(); S.beats.crits = o.crits; S.beats.guardedBig = o.guarded; S.beats.helped = (o.helped || []).slice(-3); S.beats.said = (o.said || []).slice(0, 3);
             try { const A = window.AUI, v = JSON.stringify({ last: o.four.filter(k => !/^ai_/.test(k)).concat(hands.last || []).filter((k, i, l) => l.indexOf(k) === i).slice(0, 12) }); if (A && A.lsSet) A.lsSet(HAND_KEY, v, '戰鬥帶的卡'); else localStorage.setItem(HAND_KEY, v); } catch (e) {}
             const out = o.r > 0 ? 'win' : o.r < 0 ? 'lose' : 'flee';
             if (out === 'win') { if (S.me.hp <= 0) S.me.hp = 1; try { window.VN_UiSfx && window.VN_UiSfx.play('chime'); } catch (e) {} }   // 同伴替你收尾的：你是被扶著的，不是沒氣了
@@ -1181,7 +1189,7 @@
             S.beats = { skills: [], guardedBig: 0, crits: 0, allyDowns: [] };   // 過程重點：寫回正文的橋接句要用（AI 靠這個接續）
             S.onEnd = onEnd || null; S.host = host;
 
-            let list = spec.enemies || ['goblin'], aiSkills = null, field = null, tagAllies = [], party = null, mcCfg = null;
+            let list = spec.enemies || ['goblin'], aiSkills = null, field = null, tagAllies = [], party = null, mcCfg = null, talks = {};
             if (spec.raw) {
                 const p = parseSpec(spec.raw);
                 list = p.enemies;
@@ -1190,6 +1198,7 @@
                 tagAllies = p.allies || [];
                 party = p.party;
                 mcCfg = p.mc;
+                talks = p.talks || {};
                 S.notes = p.notes.slice();
             }
 
@@ -1250,7 +1259,9 @@
                 const missed = want.filter(n => !(spec.allies || []).some(m => _sameName(n, m && m.name)));
                 if (missed.length) S.notes.push('[Party] 點名了不在隊伍裡的人：' + missed.join('、'));
             }
-            const allyInfos = tagAllies.length ? tagAllies : mateSrc.map(allyFromInfo);
+            // 臨時助拳的和點到名的同行者都上場；同一個人兩邊都寫只算一次，照助拳那行的數值
+            const allyInfos = tagAllies.concat(mateSrc.map(allyFromInfo).filter(m => !tagAllies.some(a => _sameName(a.name, m.name))));
+            allyInfos.forEach(a => { const k = Object.keys(talks).find(n => _sameName(n, a.name)); if (k) a.talk = talks[k]; });
             S.allies = allyInfos.slice(0, 4).map(a =>
                 Object.assign({}, a, { side: 'ally', maxHp: a.maxHp || a.hp, hp: a.hp, dead: false, el: null }));
 
@@ -1354,6 +1365,8 @@
                 mateTxt = '；' + (up.length ? tally(up) + '與你並肩作戰' : '')
                         + (dn.length ? (up.length ? '，' : '') + tally(dn) + '在戰鬥中被打倒（失去意識，並未死亡）' : '');
             }
+            if (r.helped && r.helped.length) mateTxt += '；' + r.helped.map(x => x.replace(/^第 \d+ 輪[\s　]*/, '')).join('，');
+            if (r.said && r.said.length) mateTxt += '；打完後' + r.said.map(x => x.name + '說：「' + x.text + '」').join('，');
             if (r.outcome === 'win')
                 return '（戰鬥結果：與' + tally(r.killed) + '交手了' + r.rounds + '回合' + mid + '，最終將對方擊倒；你' + w + mateTxt + '。）';
             if (r.outcome === 'flee')
