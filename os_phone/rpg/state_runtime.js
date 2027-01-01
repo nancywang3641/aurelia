@@ -1200,7 +1200,18 @@ ${_memoryRulesText()}
 
     // 附加在 prompt 後面：要求同一個 JSON 多吐 "scenes"（場景插圖）。
     // ★ 定位用「編號段落 + after_paragraph 數字」——AI 只挑數字、絕不抄原文（避免簡繁/改寫/引舊訊息對不上）。
+    // 一張插圖的提示詞：漫畫頁（scenes[].comic）交給 OS_COMIC 組成一條字串，單張照舊
+    function _sceneTextOf(s, map, expand, used) {
+        const C = win.OS_COMIC;
+        if (C && s && s.comic) { const t = C.build(s.comic, id => map ? expand(id, map, []) : String(id || '').replace(/#/g, '')); if (t) return t; }
+        return _scrubSceneCounts(map ? expand(s.prompt, map, used) : s.prompt);
+    }
+    // 畫到誰：漫畫頁的代號在每格的 who 裡
+    const _sceneIdText = s => (s && s.comic && Array.isArray(s.comic.panels)) ? s.comic.panels.map(p => (Array.isArray(p && p.who) ? p.who : []).map(w => (w && w.id) || w || '').join(' ')).join(' ') : (s && s.prompt);
+    const _comicOn = () => { try { return !!(win.OS_COMIC && win.OS_COMIC.on()); } catch (e) { return false; } };
+
     function _sceneAddendum(userPrompt, numberedText, looksRef, nameList) {
+        const _cm = _comicOn(); if (_cm) userPrompt = win.OS_COMIC.rule();
         // nameList 非空 = ##代號/角色名##佔位模式（不塞外觀大塊、AI 只寫動作場景、系統事後展開）；否則 = 外觀錨點模式（整塊塞）
         //   nameList = [{code:'C1', name:'小米'}, ...]；代號只在這通 prompt 內有效，AI 用代號最準(簡繁/暱稱免對錯)
         //   佔位用 ## ## 不用 {{}}：NAI 的 {{}} 是權重語法、會跟底詞/預設包撞，## 才安全
@@ -1221,7 +1232,7 @@ ${charBlock}
 - 每張插圖輸出 "after_paragraph"：一個數字，代表這張圖要出現在哪個編號段落「之後」。
 - 不要複製、不要引用原文文字，只給數字編號。
 - 上方規範若要求每張插圖先輸出 summary/pov 等思考欄位，照規範輸出、放在 "prompt" 之前（系統讀 after_paragraph、prompt，規範有要求 rating 的話也讀 rating；其他欄位無害）。
-- 格式範例：{ "scenes": [ { "after_paragraph": 3, "prompt": "..." }, { "after_paragraph": 7, "prompt": "..." } ] }
+- 格式範例：${_cm ? win.OS_COMIC.FORMAT : '{ "scenes": [ { "after_paragraph": 3, "prompt": "..." }, { "after_paragraph": 7, "prompt": "..." } ] }'}
 
 【本輪最新劇情（編號段落）】
 ${numberedText}`;
@@ -1666,10 +1677,10 @@ ${numberedText}`;
                         else if (s.after) after = String(s.after);  // 舊格式相容（AI 真給了引文）
                         // 佔位模式：把 ##角色名## 換成登記表外觀（頭像詞→AVS→留原名）；非佔位模式 _looksMap=null 不動
                         const _used = [];
-                        const _p = _scrubSceneCounts(_looksMap ? _expandSceneNames(s.prompt, _looksMap, _used) : s.prompt);
+                        const _p = _sceneTextOf(s, _looksMap, _expandSceneNames, _used);
                         _warnExtraPersons(_p, _used);
                         _warnTrailingInteraction(_p);
-                        return { after: after, prompt: _p, cast: _looksMap ? _sceneCastOf(s.prompt, _looksMap) : [], rating: _sceneRatingOf(s) };
+                        return { after: after, prompt: _p, cast: _looksMap ? _sceneCastOf(_sceneIdText(s), _looksMap) : [], rating: _sceneRatingOf(s) };
                     }).filter(s => s && s.prompt);
                     win.VN_SceneInsert.fromExtract(mapped, { chatId: chatId, msgId: lastId, t0: _t0 });
                     _sceneRemember(chatId, lastId, mapped);
@@ -1915,7 +1926,7 @@ ${numberedText}`;
                 _safe = win.OS_API?.sceneSafeRules ? win.OS_API.sceneSafeRules(_svc) : '';
             } catch (e) {}
             const messages = [
-                { role: 'system', content: spec + _override + _facesNote + _safe + (_draw ? '' : '\n- 這一章跟最近幾張插圖的畫面差不多，不用插圖："scenes" 給空陣列 []。') },
+                { role: 'system', content: (_comicOn() ? win.OS_COMIC.rule() : spec) + _override + _facesNote + _safe + (_comicOn() ? '\n- 這一輪畫漫畫頁：上面說的 "prompt" 一律換成 "comic"，格式照這個：' + win.OS_COMIC.FORMAT : '') + (_draw ? '' : '\n- 這一章跟最近幾張插圖的畫面差不多，不用插圖："scenes" 給空陣列 []。') },
                 { role: 'user', content: userMsg }
             ];
             // ⏱️ 等多久（11-18：插圖有調用、劇情裡卻沒插——那通 90 秒才回，60 秒就丟掉了）：
@@ -1956,10 +1967,10 @@ ${numberedText}`;
                 if (n >= 1 && paras[n - 1]) after = paras[n - 1];
                 else if (s.after) after = String(s.after);
                 const _used = [];
-                const _p = _scrubSceneCounts(_expandHashNames(s.prompt, looksMap, _used));
+                const _p = _sceneTextOf(s, looksMap, _expandHashNames, _used);
                 _warnExtraPersons(_p, _used);
                 _warnTrailingInteraction(_p);
-                return { after, prompt: _p, cast: _sceneCastOf(s.prompt, looksMap), rating: _sceneRatingOf(s) };
+                return { after, prompt: _p, cast: _sceneCastOf(_sceneIdText(s), looksMap), rating: _sceneRatingOf(s) };
             }).filter(s => s && s.prompt);
             if (mapped.length) {
                 // 派發對位 msgId 用 getChatMessages(-1) 的「窗口號」lastId——跟 VN(_currentMessageId/loadScript)同一個 id 空間。

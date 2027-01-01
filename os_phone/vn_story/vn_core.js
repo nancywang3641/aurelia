@@ -3577,10 +3577,12 @@
                 while (_si < this.script.length && this.script[_si] !== '</scene>') { _raw.push(this.script[_si]); _si++; }
                 this.index = _si; // 停在 </scene>
                 const { cacheId: _cacheId, prompt: _scenePrompt } = this._parseSceneBlock(_raw);
+                if (_scenePrompt && this._isScenePage(_scenePrompt)) { if (this._showScenePage(_cacheId, _scenePrompt)) return; this.next(); return; }
                 if (_scenePrompt) {
                     const _overlay = document.getElementById('scene-cg-overlay');
                     const _cgImg   = document.getElementById('scene-cg-img');
                     if (_overlay && _cgImg) {
+                        _overlay.classList.remove('scene-cg-page');
                         _overlay.classList.add('active');
                         this._sceneCgLinger = 3;   // 鋪底式：劇情在上面走、停 3 句對話後自動淡出（不藏對話框、不擋流程）
                         this._sceneCgCur = { cacheId: _cacheId, prompt: _scenePrompt };  // 給 🔄 重生鈕
@@ -3771,6 +3773,8 @@
                 const overlay = document.getElementById('scene-cg-overlay');
                 const cgImg   = document.getElementById('scene-cg-img');
                 if (overlay && cgImg) {
+                    overlay.classList.remove('scene-cg-page');
+                    if (cacheId && prompt && this._isScenePage(prompt)) { if (this._showScenePage(cacheId, prompt)) return; this.next(); return; }
                     const memUrl = this._sceneMemCache[cacheId];
                     if (memUrl) {
                         overlay.classList.add('active');
@@ -3795,6 +3799,7 @@
                             const cached = await VN_Cache.get('scene_cache', cacheId);
                             if (!cached || !cached.url) { console.log('[VN] [Scene|' + cacheId + '] 相簿沒有這張 → 跳過'); return; }
                             const url = await this._safeFetchScene(cacheId, cached.prompt || '');   // 相簿有圖=必命中，只做 objUrl 轉換
+                            if (url && this._isScenePage(cached.prompt)) { this._openScenePage(cacheId, cached.prompt, url, false); return; }
                             if (url && cgImg) {
                                 overlay.classList.add('active');
                                 this._sceneCgLinger = 3;
@@ -4573,6 +4578,26 @@
             }
         },
         // 回傳「剛剛真的收了一個開著的選單」，給 handlePanelClick 判斷要不要吃掉這一下點擊
+        // 📖 漫畫頁（os_comic.js）：整頁看得到、蓋在對話框上面，點一下才往下走（頁裡自己有對白，不能跟劇情的對話框疊著看）
+        _isScenePage: function(prompt) { const C = win.OS_COMIC || window.OS_COMIC; return !!(C && C.is(prompt)); },
+        _openScenePage: function(cacheId, prompt, url, seq) {
+            const ov = document.getElementById('scene-cg-overlay'), im = document.getElementById('scene-cg-img'); if (!ov || !im) return;
+            im.src = url; this._setSceneCgFailed(false); this._sceneCgLinger = 0; this._sceneCgCur = { cacheId, prompt };
+            this._scenePageSeq = !!seq; ov.classList.add('scene-cg-page', 'active');
+        },
+        // 圖已經好了＝停在這頁等點（回 true）；還沒好就先讓劇情走，圖到了再翻出來
+        _showScenePage: function(cacheId, prompt) {
+            const mem = this._sceneMemCache[cacheId]; if (mem) { this._openScenePage(cacheId, prompt, mem, true); return true; }
+            (async () => {
+                const url = await this._safeFetchScene(cacheId, prompt); if (url) { this._openScenePage(cacheId, prompt, url, false); return; }
+                const ov = document.getElementById('scene-cg-overlay'); if (!ov) return; ov.classList.remove('scene-cg-page'); ov.classList.add('active'); this._sceneCgCur = { cacheId, prompt }; this._setSceneCgFailed(true);
+            })(); return false;
+        },
+        _sceneCgTap: function() {
+            const ov = document.getElementById('scene-cg-overlay'), page = ov && ov.classList.contains('scene-cg-page') && ov.classList.contains('active');
+            if (page && !this._scenePageSeq) { ov.classList.remove('active'); return; }   // 劇情走到一半才翻出來的：收起來就好，不吃掉一句
+            this.next();
+        },
         retrySceneCgFromMenu: function() {
             this.closeMore();
             try { (win.VN_UiSfx || window.VN_UiSfx)?.play('click'); } catch (e) {}

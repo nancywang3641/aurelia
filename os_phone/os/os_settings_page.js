@@ -514,6 +514,12 @@
                                 </button>
                             </div>
                             <div class="set-group" id="img-scene-extract-block">
+                                <div class="set-label"><i class="fa-solid fa-table-columns"></i> 插圖格式${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_scene_format') : ''}</div>
+                                <select class="set-select" id="img-scene-format">
+                                    <option value="single" ${imgConfig.sceneGen?.format === 'comic' ? '' : 'selected'}>單張插圖</option>
+                                    <option value="comic" ${imgConfig.sceneGen?.format === 'comic' ? 'selected' : ''}>漫畫頁（2～4 格，含對白）</option>
+                                </select>
+                                <div class="set-desc" id="img-scene-format-note"></div>
                                 <div class="set-label"><i class="fa-solid fa-sliders"></i> 生成選項</div>
                                 <div class="set-switch-line" title="提取章節記憶時一併撰寫插圖描述，並將生成的插圖加入對應訊息。">
                                     <span><i class="fa-solid fa-image"></i> 自動插圖${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2125') : ''}</span>

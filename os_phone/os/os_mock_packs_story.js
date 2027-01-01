@@ -248,6 +248,11 @@
         const code = g1(all, /##(C\d+)##/);
         const who = code ? '##' + code + '##, ' : '1boy, young man, short black hair, brown eyes, casual jacket, ';
         const one = (n, i) => ({ after_paragraph: n, prompt: who + at(['standing under a street lamp at night, looking back', 'sitting at a cafe table, holding a cup, rain on window', 'walking in a park at dawn, soft mist'], v + i) + ', (test scene)' });
+        // 插圖格式選漫畫頁（os_comic.js）：規則裡有 "panels" 就回分格
+        if (/"panels"/.test(all)) { const id = code ? '##' + code + '##' : 'young man, short black hair, brown eyes, casual jacket'; return [{ after_paragraph: Math.min(max, v + 1), rating: 'sfw', comic: { panels: [
+            { width: 'wide', shot: 'wide shot, quiet street at night, street lamps', who: [{ id, sex: 'boy', act: 'walking, from behind' }] },
+            { width: 'half', shot: 'close-up', who: [{ id, sex: 'boy', act: 'looking back, surprised' }], say: [{ id, text: '（測試）誰在那裡？' }] },
+            { width: 'half', shot: 'a cat sitting on a wall, moonlight', who: [], sfx: '喵' }] } }]; }
         if (v === 2 && max >= 3) return [one(1, 0), one(max, 1)];
         return [one(Math.min(max, v + 1), 0)];
     }

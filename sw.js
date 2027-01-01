@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION = 2002;                     // ← 每次部署 +1
+const CACHE_VERSION = 2003;                     // ← 每次部署 +1
 const CACHE_NAME    = `aurelia-shell-v${CACHE_VERSION}`;
 
 // App Shell 核心資源（用於離線備援）
@@ -104,6 +104,7 @@ const SHELL_ASSETS = [
     './os_phone/os/os_settings.js',
     './os_phone/os/os_settings_page.js',
     './os_phone/os/os_settings_backup.js',
+    './os_phone/os/os_comic.js',
     './os_phone/os/os_settings_naipack.js',
     './os_phone/os/os_settings_comfyui.js',
     './os_phone/os/os_settings_voice.js',

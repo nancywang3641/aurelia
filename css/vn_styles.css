@@ -901,6 +901,11 @@ h1 { font-family: var(--font-classic); font-size: 4.5rem; color: var(--gold); pa
         #scene-cg-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; display: flex; background: transparent; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
         #scene-cg-overlay.active { opacity: 1; }
         #scene-cg-overlay img { width: 100%; height: 100%; object-fit: cover; }
+        /* 漫畫頁：整頁放得下、蓋過對話框，點一下往下走 */
+        #scene-cg-overlay.scene-cg-page { z-index: 60; background: rgba(8,8,10,0.94); padding: max(10px, env(safe-area-inset-top, 0px)) 10px max(10px, env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+        #scene-cg-overlay.scene-cg-page.active { pointer-events: auto; cursor: pointer; }
+        #scene-cg-overlay.scene-cg-page img { object-fit: contain; }
+        #scene-cg-overlay.scene-cg-page.active:not(.scene-cg-failed) #scene-cg-retry { pointer-events: auto; opacity: 0.6; }
         /* 🔄 重生鈕：撞 NAI 500 後用同 prompt 重打生圖（不碰 LLM）。overlay 是 pointer-events:none，鈕自己開 auto 才點得到 */
         /*    09-26：放右上被頂部按鈕遮住、移到右側中間又太顯眼 → 插圖正常時畫面上不放這顆，改進對話框 ☰ 選單（#vn-btn-cgretry）；只有生不出來時才出現在正中間 */
         #scene-cg-retry { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(0,0,0,0.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; pointer-events: none; opacity: 0; transition: opacity 0.3s ease, background 0.2s ease; display: flex; align-items: center; justify-content: center; }

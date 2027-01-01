@@ -37,6 +37,7 @@
             ss_1566: { title: '小地圖來源', body: '選擇生成俯視小地圖底圖時使用的圖片來源。若使用 ComfyUI，請在「這組設定用於」選擇「小地圖」，再指定模型及預設。' },
             ss_1589: { title: '畫風預設包', body: '選擇 ComfyUI 繪製房間時使用的畫風。清單僅顯示支援整間房重繪的預設包，選擇後立即生效。' },
             ss_img_uses: { title: '生成分配', body: '為各項圖片用途選擇接口及預設包。NAI、ComfyUI 與自訂接口會分別列出可用的預設包。選擇酒館時，會沿用酒館的設定。\n\n如需統一接口，請在「批次設定」選擇接口，再按「套用到所有用途」。套用後仍可逐項調整。\n\n變更會自動儲存。「沿用原設定」表示沿用更新前的設定。' },
+            ss_scene_format: { title: '插圖格式', body: '・單張插圖：每張圖片呈現一個畫面，依「插圖指令」撰寫。\n・漫畫頁：每章一張直式漫畫，將重點段落分為 2～4 格，並加入角色對白。此格式使用內建規則，不套用「插圖指令」與插圖尺寸；預設包的底詞與負詞仍會套用，其中會阻擋分格或文字的詞會自動略過。\n\n漫畫頁需使用 NAI V5 Full。其他接口也會嘗試繪製，但分格與文字可能不準確。' },
             ss_nai_pack: { title: '預設包', body: '預設包包含預覽圖、底詞、負詞與生成參數。\n\n・加入 NAI 原圖：自動填入圖片內的提示詞與參數，並以該圖作為預覽圖。圖片需為原始檔案，經通訊軟體或社群網站轉存後通常不含提示詞。\n・圖中人物：圖片內分開撰寫的人物提示詞會另外保留，僅用於生成預覽，不會加入劇情插圖。\n・輸入文字：直接填寫內容，可稍後再加入預覽圖。\n・生成預覽：使用目前填寫的內容呼叫 NAI 生成一張圖片，可能消耗 Anlas。\n\n點選圖片即可套用。長按圖片或點選「選取」可一次處理多個預設包。' },
             ss_img_styles: { title: '預設包', body: '自訂接口的預設包包含底詞、負詞及選填的畫風參考圖。同一組預設包可在「生成分配」頁套用至多個項目。\n\n如需編輯 NAI 或 ComfyUI 的預設包，請前往對應的接口頁面。' },
             ss_img_style_ref: { title: '底圖', body: '上傳圖片作為畫風參考。僅自訂接口會接收這張底圖，其他接口會略過此設定。' },
@@ -3408,6 +3409,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     }),
                     sceneGen: {
                         size:             (() => { const _sz = container.querySelector('#img-scene-size'); if (_sz?.value === 'custom') { const _c = (container.querySelector('#img-scene-size-custom')?.value || '').trim().toLowerCase().replace(/\s+/g, '').replace(/[×*]/g, 'x'); return /^\d{2,5}x\d{2,5}$/.test(_c) ? _c : '1024x1024'; } return _sz?.value || '1024x1024'; })(),
+                        format:           container.querySelector('#img-scene-format')?.value === 'comic' ? 'comic' : 'single',   // 漫畫頁見 os_comic.js
                         extractEnabled:   container.querySelector('#img-scene-extract-enabled')?.checked ?? false,
                         useNamePlaceholder: container.querySelector('#img-scene-name-placeholder')?.checked ?? true,   // 🏷️ 角色名佔位（預設開）
                         standaloneEnabled: container.querySelector('#img-scene-standalone-enabled')?.checked ?? false,   // 🎯 獨立插圖副模型
@@ -3932,6 +3934,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         // 🚨 刪 Vibe 時檔案先別從圖庫刪：清單要按「保存」才寫回，以前當下就刪，
         //    沒保存就離開的話清單項目還在，Vibe 卻沒了。按保存時才真的刪（_naiFlushDeletes）。預設包的縮圖由 os_settings_naipack.js 自己管
         const _naiDelQ = { vibes: [] };
+        // 插圖格式選漫畫頁時，插圖那列的接口畫不畫得了，直接寫在下面
+        { const fmt = container.querySelector('#img-scene-format'), note = container.querySelector('#img-scene-format-note'); const paintFmt = () => { if (!fmt || !note) return; let t = ''; if (fmt.value === 'comic') { const M = _IM(), r = M && M.getRoutes ? (M.getRoutes().scene || {}) : {}, hit = M && r.conn && M._resolveConn ? M._resolveConn(r.conn) : null, svc = M && M.serviceForUse ? M.serviceForUse('scene') : '', model = (hit && hit._naiCfg && hit._naiCfg.model) || (M && M.config && M.config.novelai && M.config.novelai.model) || ''; if (svc !== 'novelai') t = '目前插圖接口不是 NAI，分格與文字可能不準確。'; else if (!/^nai-diffusion-5-full/.test(model)) t = '目前插圖使用 ' + (model || '未指定模型') + '，建議改用 NAI V5 Full。'; } note.textContent = t; }; if (fmt) { fmt.addEventListener('change', paintFmt); paintFmt(); } window._paintSceneFormat = paintFmt; }
         window._naiFlushDeletes = async function () {
             const OSDB = (window.parent || window).OS_DB;
             const q = { vibes: _naiDelQ.vibes.splice(0) };

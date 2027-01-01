@@ -631,7 +631,7 @@
             let englishPrompt = prompt;
             if (win.TranslationManager) {
                 try {
-                    if (win.TranslationManager.isChinese(prompt)) {
+                    if (!(win.OS_COMIC && win.OS_COMIC.is(prompt)) && win.TranslationManager.isChinese(prompt)) {   // 漫畫頁的中文是對白，翻了就不是原本那句
                         console.log('[ImageManager] 偵測到中文，正在翻譯...');
                         const _tr = await win.TranslationManager.translate(prompt, 'zh', 'en');
                         englishPrompt = (_tr && String(_tr).trim()) ? _tr : prompt;  // 翻譯回空→用原文，絕不送空 prompt
@@ -652,6 +652,7 @@
             // options.provider 可「單次」覆蓋桶選擇（給 VN 面板、應用各自選接口用）；沒給就走該 type 的桶
             const service = (['novelai', 'tavern_sd', 'comfyui_direct', 'custom_api'].includes(options.provider)) ? options.provider : this.serviceFor(type);
             this._noteImgSent({ type: type, service: service, prompt: englishPrompt });   // 見 _noteImgSent：給她自己看送了什麼
+            if (service !== 'novelai' && win.OS_COMIC && win.OS_COMIC.is(englishPrompt)) { englishPrompt = win.OS_COMIC.flat(englishPrompt); options = Object.assign({}, options, win.OS_COMIC.SIZE); }
             let result;
             if (service === 'custom_api') {
                 console.log('[ImageManager] Final Prompt [' + type + '→自訂接口]: ' + englishPrompt);
@@ -1897,6 +1898,10 @@
             // 尺寸：預設 1024x1024，但接受 options 傳入
             // scene / char 都是人物插圖類型；item 是物品類型
             const isChar = (type === 'char' || type === 'scene');
+            // 📖 漫畫頁（os_comic.js）：拆成底詞＋分開寫的人物＋對白；固定直圖
+            const _comic = (win.OS_COMIC && !/^nai-diffusion-3/.test(cfg.model || '')) ? win.OS_COMIC.parse(prompt) : null;
+            if (_comic) { options = Object.assign({}, options, win.OS_COMIC.SIZE, { _naiChars: _comic.chars, _naiCoords: true }); prompt = _comic.base; }
+            else if (win.OS_COMIC && win.OS_COMIC.is(prompt)) { prompt = win.OS_COMIC.flat(prompt); options = Object.assign({}, options, win.OS_COMIC.SIZE); }
             let width  = options.width  || 1024;
             let height = options.height || 1024;
             // 🛡️ 防超免費尺寸：NAI Opus 免 Anlas 上限 ≈ 1024×1024(1,048,576px)。超過就等比縮回上限、避免誤設大圖扣點數。
@@ -1946,6 +1951,9 @@
                         : (cfg.itemNegPrompt || 'person, human, body, face, hands, worst quality, low quality, blurry, watermark, text')));
             // options.extraNegative：接在既有負詞後面(不取代)→立繪負詞欄用，raw 也生效且保留 NAI 品質負詞
             if (options.extraNegative) negativePrompt = [negativePrompt, options.extraNegative].filter(Boolean).join(', ');
+
+            // 底詞的 no text、負詞的 4koma／multiple views／text 會把分格和對白擋掉；對白一定在底詞的最末
+            if (_comic) { const _pre = finalPrompt.endsWith(prompt) ? finalPrompt.slice(0, -prompt.length) : ''; finalPrompt = [win.OS_COMIC.allow(_pre), win.OS_COMIC.allow(_comic.head), _comic.base].filter(Boolean).join(', '); negativePrompt = win.OS_COMIC.allow(negativePrompt); if (_comic.text.length) finalPrompt += ' Text: ' + _comic.text.join('\n\n'); }
 
             const model   = cfg.model    || 'nai-diffusion-3';
             // V5（nai-diffusion-5-full／-curated／-full-medium）跟 V4、V4.5 同一種送法（v4_prompt 那套；少了它上游回 500），差在：
