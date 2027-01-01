@@ -474,29 +474,26 @@
                                     })()}
                                 </select>
                             </div>
-                            <!-- 🎭 大廳小人（11-16 角色中心第二步）：裝扮頁「生成單張立姿圖／生成走路圖」用哪個預設包。以前是裝扮室裡每個角色都看得到的兩個下拉，搬到這裡設一次 -->
+                            <!-- 🎭 大廳小人（11-16 角色中心第二步）：裝扮頁「Q版小人」用哪個預設包。以前是裝扮室裡每個角色都看得到的兩個下拉，搬到這裡設一次 -->
                             <div class="set-group" id="img-dress-pack-block">
                                 <div class="set-label"><i class="fa-solid fa-shirt"></i> 大廳小人${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_dress_pack') : ''}</div>
                                 ${(() => {
                                     const _w = window.parent || window;
                                     const _LD = _w.LobbyDress || window.LobbyDress;
                                     const _esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-                                    const one = (kind, label) => {
-                                        let opts = '', any = false;
-                                        const cur = (_LD && _LD.packOf) ? _LD.packOf(kind) : null;
-                                        if (_LD && _LD.listPresets) [['comfyui_direct', 'ComfyUI'], ['novelai', 'NAI']].forEach(([src, name]) => {
-                                            (_LD.listPresets(src) || []).forEach(p => {
-                                                const k = _LD.presetKeyOf(p);
-                                                if (!k) return;
-                                                any = true;
-                                                opts += '<option value="' + _esc(src + '|' + k) + '"' + ((cur && cur.src === src && cur.key === k) ? ' selected' : '') + '>' + name + '｜' + _esc(p.name || '未命名') + '</option>';
-                                            });
+                                    let opts = '', any = false;
+                                    const cur = (_LD && _LD.packOf) ? _LD.packOf() : null;
+                                    if (_LD && _LD.listPresets) [['comfyui_direct', 'ComfyUI'], ['novelai', 'NAI']].forEach(([src, name]) => {
+                                        (_LD.listPresets(src) || []).forEach(p => {
+                                            const k = _LD.presetKeyOf(p);
+                                            if (!k) return;
+                                            any = true;
+                                            opts += '<option value="' + _esc(src + '|' + k) + '"' + ((cur && cur.src === src && cur.key === k) ? ' selected' : '') + '>' + name + '｜' + _esc(p.name || '未命名') + '</option>';
                                         });
-                                        const head = cur ? '' : '<option value="" selected disabled>' + (any ? '未選擇' : '尚無預設包') + '</option>';
-                                        return '<div class="set-label">' + label + '</div>'
-                                             + '<select class="set-select" id="img-dress-pack-' + kind + '" onchange="window._saveDressPack && window._saveDressPack(\'' + kind + '\', this.value)">' + head + opts + '</select>';
-                                    };
-                                    return one('img', '單張立姿圖') + one('sheet', '走路圖');
+                                    });
+                                    const head = cur ? '' : '<option value="" selected disabled>' + (any ? '未選擇' : '尚無預設包') + '</option>';
+                                    return '<div class="set-label">Q版小人</div>'
+                                         + '<select class="set-select" id="img-dress-pack-img" onchange="window._saveDressPack && window._saveDressPack(this.value)">' + head + opts + '</select>';
                                 })()}
                                 <div class="set-label">不倒翁小人提示詞（自訂接口）</div>
                                 <textarea class="set-textarea trio-tpl" id="doll-tpl" rows="9" oninput="window._dollTplSave && window._dollTplSave(this.value)"></textarea>

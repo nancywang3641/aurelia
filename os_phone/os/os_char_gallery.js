@@ -48,6 +48,11 @@
         const Z = win.OS_ZH || window.OS_ZH;
         return !!(Z && Z.key && a && b && Z.key(a) === Z.key(b));
     }
+    // 同一個人的幾種寫法各一把鑰匙（跟 sameChar 同一套判斷：有一把一樣就是同一個人）；一次比好幾百個人用這個，不要兩兩 sameChar
+    function keysOf(n) {
+        const Z = win.OS_ZH || window.OS_ZH;
+        return variants(n).concat(Z && Z.key && n ? ['z:' + Z.key(n)] : []);
+    }
     // 「生一組表情」那幾種寫中文（劇情裡照樣寫英文，對照在 EXPR_SET），其他照她取的名字
     const expLabel = (exp) => (exp === DEFAULT_EXP ? '預設' : exp === YOUNG_EXP ? '小時候' : ((EXPR_SET.find(x => x.exp === exp) || {}).zh || exp));
 
@@ -275,14 +280,14 @@
     // ================================================================
     // 某個角色「舞台會用哪張」——跟舞台一模一樣的順序
     // ================================================================
-    async function worldEntries(store, ch) {
+    async function worldEntries(store, ch, world) {
         const C = Cache(); if (!C || !C.getAllMeta) return [];
-        const cur = C.getCurrentWorld();
         const all = await C.getAllMeta(store);
-        return all.filter(e => C.worldOf(e) === cur && e.hasUrl && sameChar(String(C.bareKeyOf(e) || ''), ch));
+        return all.filter(e => C.worldOf(e) === world && e.hasUrl && sameChar(String(C.bareKeyOf(e) || ''), ch));
     }
     async function resolveChar(ch, wb) {
-        const cfg = Cfg();
+        const cfg = Cfg(), world = scopeOf(ch);
+        if (!isHere(ch)) wb = { exp: [], preset: [] };   // 世界書讀的是現在這張卡的，別張卡的同名角色不是同一個人
         const locals = (await localAll()).filter(r => r && sameChar(r.name, ch));
         const exps = [];
         const addExp = (e) => { if (e && e !== DEFAULT_EXP && e !== YOUNG_EXP && exps.indexOf(e) < 0) exps.push(e); };
@@ -303,7 +308,7 @@
             const dirBase = exp === DEFAULT_EXP ? cfg.charDefaultBase : cfg.spriteBase;
             if (dirBase && exp !== YOUNG_EXP) variants(ch).forEach(v => cands.push({ source: 'dir', label: '網址庫', url: dirBase + v + (exp === DEFAULT_EXP ? '_presets.png' : '_' + exp + '.png'), quiet: true }));
             if (exp === DEFAULT_EXP) {
-                const sp = await worldEntries('sprite_cache', ch);
+                const sp = await worldEntries('sprite_cache', ch, world);
                 const C = Cache();
                 for (const e of sp) { const full = await C.getRaw('sprite_cache', e.key); if (full && full.url) { cands.push({ source: 'sprite', label: '立繪庫', url: full.url }); break; } }
             }
@@ -322,7 +327,7 @@
         const gen = [];
         const C = Cache();
         for (const store of ['sprite_cache', 'avatar_cache']) {
-            for (const e of await worldEntries(store, ch)) {
+            for (const e of await worldEntries(store, ch, world)) {
                 gen.push({ store, key: e.key, label: store === 'sprite_cache' ? '立繪庫' : '頭像' });
             }
         }
@@ -332,7 +337,7 @@
         if (!info) return '';
         if (info.slots.some(s => s.broken.length)) return 'bad';
         if (!info.slots.some(s => s.used)) return 'empty';
-        if (cast.length && !cast.some(c => sameChar(c, info.name))) return 'stranger';
+        if (cardNow()?.here && cast.length && !cast.some(c => sameChar(c, info.name))) return 'stranger';
         return '';
     }
 
@@ -353,22 +358,34 @@
         }
         return out;
     }
-    async function collectNames(cast, wb) {
-        const out = [];
-        const add = (n) => { n = String(n || '').trim(); if (n && !out.some(x => sameChar(x, n))) out.push(n); };
-        cast.forEach(add);
-        (await localAll()).forEach(r => add(r && r.name));
-        ['preset', 'exp'].forEach(k => (wb[k] || []).forEach(E => E.lines.forEach(l => { if (l.parsed) add(l.name); })));
-        const C = Cache();
-        if (C && C.getAllMeta) {
-            try {
-                const cur = C.getCurrentWorld();
-                (await C.getAllMeta('sprite_cache')).forEach(e => { if (C.worldOf(e) === cur) add(C.bareKeyOf(e)); });
-            } catch (e) {}
-        }
-        try { const F = win.OS_VN_FOREIGN || window.OS_VN_FOREIGN; if (F && F.names) F.names().forEach(add); } catch (e) {}   // 選過外語的人也列出來，才改得回去
-        (S && S.extra || []).forEach(add);
-        return out;
+    // ── 左邊兩層：角色卡 → 這張卡的角色（認人出自哪張卡在 os_char_shelf.js）──
+    //   S.cards＝全部的卡、S.card＝選到的人在哪張卡、S.view＝現在看 'cards' 還是 'people'
+    //   🚨 一個人的圖在 person.world 那條聊天底下；讀寫一律用 scopeOf(名字)，不要拿「現在這條聊天」
+    const Shelf = () => win.OS_CHAR_SHELF || window.OS_CHAR_SHELF;
+    const MINE = 'mine';
+    const curWorld = () => { const C = Cache(); return (C && C.getCurrentWorld) ? C.getCurrentWorld() : ''; };
+    const cardNow = () => (S && S.cards.find(c => c.id === S.card)) || null;
+    const personIn = (card, n) => (card && n) ? Shelf().find(card, keysOf(n)) : null;
+    function scopeOf(ch) { const p = personIn(cardNow(), ch); return p ? p.world : curWorld(); }
+    const isHere = (ch) => scopeOf(ch) === curWorld();
+    async function buildCards(wb) {
+        const sh = await Shelf().load(keysOf), cur = curWorld(), home = sh.cardOf(cur);
+        const put = (card, n) => { n = String(n || '').trim(); if (n) Shelf().add(card, { name: n, world: cur, last: 0 }, keysOf); };
+        S.cast.forEach(n => put(home, n));
+        ['preset', 'exp'].forEach(k => (wb[k] || []).forEach(E => E.lines.forEach(l => { if (l.parsed) put(home, l.name); })));
+        // 只有上傳過圖、選過外語的人：哪張卡都沒有他，才另外放「自己加的」
+        const mine = { id: MINE, name: '自己加的', face: '', here: false, last: 0, people: [], keys: new Map() };
+        const loose = (n) => { if (n && !sh.cards.some(c => personIn(c, n))) put(mine, n); };
+        (await localAll()).forEach(r => loose(r && r.name));
+        try { const F = win.OS_VN_FOREIGN || window.OS_VN_FOREIGN; if (F && F.names) F.names().forEach(loose); } catch (e) {}
+        S.extra.forEach(x => put(sh.cards.find(c => c.id === x.card) || home, x.name));
+        if (mine.people.length) { const i = sh.cards.findIndex(c => c.id === Shelf().OTHER); sh.cards.splice(i < 0 ? sh.cards.length : i, 0, mine); }
+        return sh;
+    }
+    // 換到哪張卡：人的資料是照卡算的，換卡就整份重來
+    function setCard(id) {
+        if (S.card !== id) { S.card = id; S.info = {}; S.marks = {}; ++S.token; }
+        S.names = (cardNow()?.people || []).map(p => p.name);
     }
 
     // ================================================================
@@ -422,13 +439,14 @@
           +       '<button class="acg-tool acg-wb-only" type="button" data-act="import" title="匯入清單"><i class="fa-solid fa-file-import"></i></button>'
           +       '<button class="acg-tool" type="button" data-act="dl-chibi" title="下載全部立繪（含頭像、表情、Q 版）"><i class="fa-solid fa-file-zipper"></i></button>'
           +     '</div>'
+          +     '<div class="acg-crumb" hidden></div>'
           +     '<div class="acg-list"></div>'
           +   '</aside>'
           +   '<main class="acg-main"></main>'
           + '</div>'
           + '<input class="acg-file" type="file" accept="image/*">';
         (host || doc.body).appendChild(root);
-        S = { root, sel: null, want: offHit ? '' : (name || ''), names: [], cast: [], wb: { exp: [], preset: [] }, wbOk: wbAvailable(),
+        S = { root, sel: null, want: offHit ? '' : (name || ''), names: [], cast: [], cards: [], card: null, view: 'people', places: null, thumbTk: 0, wb: { exp: [], preset: [] }, wbOk: wbAvailable(),
               info: {}, marks: {}, draft: null, extra: [], changed: false, token: 0, filter: '', offSel: offHit ? offHit.key : null,
               tab: (opts && opts.tab === 'dress') ? 'dress' : 'assets', actor: actor, onClose: (opts && opts.onClose) || null };
         // 開的那一格夠大（不是浮動手機裡）＝浮窗：四邊留空、後面壓暗一層，點暗的地方關掉（樣式在 css/os_char_gallery.css「浮窗」那段）
@@ -490,20 +508,67 @@
 
     async function reload() {
         if (!S) return;
-        const tk = ++S.token;
+        let tk = ++S.token;
         S.root.querySelector('.acg-list').innerHTML = '<div class="acg-loading">載入中…</div>';
         localInvalidate();
-        S.wb = await wbLoad();
-        S.cast = await castNames();
-        S.names = await collectNames(S.cast, S.wb);
+        const wb = await wbLoad();
         if (!S || tk !== S.token) return;
-        S.info = {}; S.marks = {};
-        const want = S.want || S.sel;
+        S.wb = wb;
+        S.cast = await castNames();
+        if (!S || tk !== S.token) return;
+        const sh = await buildCards(wb);
+        if (!S || tk !== S.token) return;
+        S.cards = sh.cards;
+        const want = S.want, was = S.card, home = sh.cardOf(curWorld());
         S.want = '';
-        S.sel = (want && (S.names.find(n => sameChar(n, want)) || (S.names.push(want), want))) || S.names[0] || null;
+        let card = S.cards.find(c => c.id === was) || (home.people.length ? home : null);
+        if (want) {   // 指名開某一位：從大廳來的照他那條聊天找卡，其他的先看現在這張卡、再看別張
+            const aw = actorWorld(S.actor);
+            card = aw ? sh.cardOf(aw) : personIn(home, want) ? home : (S.cards.find(c => personIn(c, want)) || home);
+            if (!personIn(card, want)) Shelf().add(card, { name: want, world: aw || curWorld(), last: 0 }, keysOf);
+            if (S.actor) S.actorCard = card.id;
+        }
+        S.card = null;
+        setCard(card ? card.id : null);
+        tk = S.token;
+        const hit = personIn(card, want || S.sel);
+        S.sel = hit ? hit.name : (S.names[0] || null);
+        S.view = (card && !S.offSel) ? 'people' : 'cards';
         renderList();
         await renderMain();
+        if (!S || tk !== S.token) return;
         scanMarks(tk);
+        // 兩件慢的放背景：這條聊天走過世界門就照世界分段；改過檔名的聊天問酒館是哪張卡的
+        Shelf().places(keysOf).then(p => { if (S && p) { S.places = p; if (S.view === 'people' && cardNow()?.here) renderList(); } });
+        if (sh.unsure) recheck();
+    }
+    // 大廳那個小人是哪條聊天的人：'' ＝不是故事來的（管理員、主角）
+    function actorWorld(a) {
+        if (!a) return '';
+        const k = String(a.avatarCacheKey || ''), i = k.indexOf('::');
+        if (i > 0) return k.slice(0, i);
+        const m = String(a.key || '').match(/^jr_(.+)_/);
+        if (!m || m[1] === 'x') return '';
+        // 鑰匙裡的聊天是正規化過的、後面還接著原名（名字裡可能也有底線）：拿清單上真的有的聊天去比開頭
+        const body = String(a.key).slice(3), N = Shelf().norm;
+        let best = '';
+        S.cards.forEach(c => c.people.forEach(p => { const n = N(p.world); if (n && body.indexOf(n + '_') === 0 && n.length > N(best).length) best = p.world; }));
+        return best;
+    }
+    async function recheck() {
+        const st = S;
+        if (!await Shelf().settle(() => S === st) || S !== st) return;
+        const p = personIn(cardNow(), S.sel), sh = await buildCards(S.wb);
+        if (S !== st) return;
+        const thumbs = new Map();
+        S.cards.forEach(c => c.people.forEach(x => { if (x.thumb) thumbs.set(x.store + x.key, x.thumb); }));
+        sh.cards.forEach(c => c.people.forEach(x => { x.thumb = thumbs.get(x.store + x.key); }));
+        S.cards = sh.cards;
+        // 選著的那位換了卡就跟過去；他的資料沒變，右邊不用重畫
+        const to = p && S.cards.find(c => { const x = personIn(c, p.name); return x && x.world === p.world; });
+        if (to) S.card = to.id;
+        S.names = (cardNow()?.people || []).map(x => x.name);
+        renderList();
     }
     // 名單上的記號在背景一個一個算（要試網址，一次全開會把圖床打爆）
     async function scanMarks(tk) {
@@ -517,25 +582,62 @@
     }
 
     const MARK_TXT = { bad: '有網址打不開', empty: '還沒有圖', stranger: '這個故事沒有這個名字' };
-    function itemThumb(n) {
-        const info = S.info[n];
+    function itemThumb(n, p) {
+        p = p || personIn(cardNow(), n);
+        if (p && p.thumb) return '<img src="' + esc(p.thumb) + '" alt="">';
+        const info = (!p || p === personIn(cardNow(), n)) && S.info[n];
         const used = info && (info.slots.find(s => s.used) || {}).used;
         return used ? '<img src="' + esc(used.url) + '" alt="">' : '<span class="acg-item-initial">' + esc(n.slice(0, 1)) + '</span>';
     }
+    const byFilter = (n, f) => n.toLowerCase().indexOf(f.toLowerCase()) >= 0 || sameChar(n, f);
+    const groupHtml = (t, n) => '<div class="acg-group acg-place"><span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</div>';
+    function personHtml(p, card) {
+        const on = !S.offSel && card.id === S.card && p.name === S.sel, mark = card.id === S.card ? S.marks[p.name] : '';
+        return '<button class="acg-item' + (on ? ' is-on' : '') + '" type="button" data-act="pick" data-card="' + esc(card.id) + '" data-name="' + esc(p.name) + '">'
+          +   '<span class="acg-item-thumb">' + itemThumb(p.name, p) + '</span>'
+          +   '<span class="acg-item-name">' + esc(p.name) + '</span>'
+          +   '<span class="acg-mark' + (mark ? ' acg-mark-' + mark : '') + '" title="' + esc(MARK_TXT[mark] || '') + '"></span>'
+          + '</button>';
+    }
+    // 一張卡的人分幾段：[{ t:標題, list }]。別張卡不分段；現在這張卡＝這份存檔走過的世界（世界門）＋這張卡其他存檔的人
+    function sections(card) {
+        if (!card.here) return [{ t: '', list: card.people }];
+        const cur = curWorld(), now = card.people.filter(p => p.world === cur), old = card.people.filter(p => p.world !== cur), P = S.places;
+        let out = [{ t: old.length ? '目前存檔' : '', list: now }];
+        if (P) {
+            const at = (p) => { for (const k of keysOf(p.name)) if (P.of.has(k)) return P.of.get(k); return null; };
+            const where = new Map(now.map(p => [p, at(p)]));
+            out = P.order.map(w => ({ t: w || '原本的世界', list: now.filter(p => where.get(p) === w) }));
+            out.push({ t: '未出場', list: now.filter(p => P.order.indexOf(where.get(p)) < 0) });
+        }
+        out.push({ t: '其他存檔', list: old });
+        return out.filter(x => x.list.length);
+    }
     function renderList() {
-        const list = S.root.querySelector('.acg-list');
-        const f = S.filter.trim();
-        const names = f ? S.names.filter(n => n.indexOf(f) >= 0 || sameChar(n, f)) : S.names;
+        const list = S.root.querySelector('.acg-list'), crumb = S.root.querySelector('.acg-crumb');
+        const f = S.filter.trim(), card = cardNow();
         const offs = officialList().filter(o => !f || [o.name].concat(o.aliases).some(a => a.indexOf(f) >= 0));
-        let h;
-        if (!S.names.length) h = (f || offs.length) ? '' : '<div class="acg-empty-list">還沒有角色</div>';   // 有官方那區時右邊會寫「還沒有角色」，名單不重複
-        else h = names.map(n =>
-            '<button class="acg-item' + (!S.offSel && n === S.sel ? ' is-on' : '') + '" type="button" data-act="pick" data-name="' + esc(n) + '">'
-          +   '<span class="acg-item-thumb">' + itemThumb(n) + '</span>'
-          +   '<span class="acg-item-name">' + esc(n) + '</span>'
-          +   '<span class="acg-mark' + (S.marks[n] ? ' acg-mark-' + S.marks[n] : '') + '" title="' + esc(MARK_TXT[S.marks[n]] || '') + '"></span>'
-          + '</button>').join('');
-        if (offs.length) {
+        const inCard = !f && S.view === 'people' && card;
+        let h = '', shown = [];
+        if (f) {   // 找人：全部的卡一起找
+            S.cards.forEach(c => {
+                const hit = c.people.filter(p => byFilter(p.name, f));
+                if (hit.length) { h += groupHtml(c.name) + hit.map(p => personHtml(p, c)).join(''); shown = shown.concat(hit); }
+            });
+        } else if (inCard) {
+            const secs = sections(card);
+            h = secs.map(x => (x.t ? groupHtml(x.t, x.list.length) : '') + x.list.map(p => personHtml(p, card)).join('')).join('')
+                || '<div class="acg-empty-list">這張卡還沒有角色</div>';
+            shown = secs.reduce((a, x) => a.concat(x.list), []);
+        } else {
+            h = S.cards.filter(c => c.people.length || c.here).map(c =>
+                '<button class="acg-item acg-card' + (!S.offSel && c.id === S.card ? ' is-on' : '') + '" type="button" data-act="open-card" data-card="' + esc(c.id) + '">'
+              +   '<span class="acg-item-thumb">' + (c.face ? '<img src="' + esc(c.face) + '" alt="" loading="lazy">' : '<span class="acg-item-initial"><i class="fa-solid ' + (c.id === MINE ? 'fa-user-plus' : c.id === Shelf().OTHER ? 'fa-box-archive' : 'fa-book') + '"></i></span>') + '</span>'
+              +   '<span class="acg-item-name">' + esc(c.name) + '</span>'
+              +   '<span class="acg-card-n">' + c.people.length + '</span>'
+              + '</button>').join('');
+        }
+        if (offs.length && !inCard) {
             h += '<div class="acg-group"><i class="fa-solid fa-lock"></i><span>奧瑞亞官方</span></div>'
                + offs.map(o =>
                     '<button class="acg-item acg-item-official' + (S.offSel === o.key ? ' is-on' : '') + '" type="button" data-act="pick-official" data-key="' + esc(o.key) + '">'
@@ -543,12 +645,48 @@
                   +   '<span class="acg-item-name">' + esc(o.name) + '</span>'
                   + '</button>').join('');
         }
-        if (!h) h = '<div class="acg-empty-list">找不到「' + esc(f) + '」</div>';
+        if (!h) h = '<div class="acg-empty-list">' + (f ? '找不到「' + esc(f) + '」' : '還沒有角色') + '</div>';
+        crumb.hidden = !inCard;
+        if (inCard) crumb.innerHTML = '<button class="acg-crumb-back" type="button" data-act="cards"><i class="fa-solid fa-chevron-left"></i>角色卡</button><span class="acg-crumb-name" title="' + esc(card.name) + '">' + esc(card.name) + '</span><span class="acg-card-n">' + card.people.length + '</span>';
+        // 換了一頁名單才從頭看；同一頁重畫（選了人、記號算好）停在原來的地方
+        const page = f ? 'f:' + f : inCard ? 'p:' + card.id : 'cards', keep = S.page === page ? [list.scrollTop, list.scrollLeft] : [0, 0];
+        S.page = page;
         list.innerHTML = h;
+        list.scrollTop = keep[0]; list.scrollLeft = keep[1];
+        const on = list.querySelector('.is-on');
+        if (on && !keep[0] && !keep[1]) {   // 剛換到這一頁（還沒捲過）：選著的那位要看得到
+            const r = on.getBoundingClientRect(), box = list.getBoundingClientRect();
+            if (r.bottom > box.bottom) list.scrollTop = r.bottom - box.bottom + 8;
+            if (r.right > box.right) list.scrollLeft = r.right - box.right + 12;
+        }
+        fillThumbs(shown);
+    }
+    // 名單上的小頭像：生成過的圖一張一張讀、縮成小圖就放掉（整張圖是好幾 MB，幾十個人一起掛著手機會被系統關掉）
+    async function fillThumbs(people) {
+        const C = Cache(), tk = ++S.thumbTk;
+        if (!C || !C.getRaw) return;
+        for (const p of people) {
+            if (p.thumb != null || !p.key) continue;
+            let src = '';
+            try { const v = await C.getRaw(p.store, p.key); src = (p.store === 'avatar_cache' ? (C.headOf(v) || (v && v.chibi)) : (v && v.url)) || ''; } catch (e) {}
+            let small = '';
+            if (src) {
+                try {
+                    const im = await loadImg(src), w = im.naturalWidth, k = Math.min(w, im.naturalHeight), cv = canvasOf(96, 96);
+                    cv.getContext('2d').drawImage(im, (w - k) / 2, 0, k, k, 0, 0, 96, 96);
+                    small = cv.toDataURL('image/webp', 0.8);
+                } catch (e) { small = /^https?:/.test(src) ? src : ''; }   // 別人站上的圖縮不了：直接用網址
+            }
+            p.thumb = small;
+            if (!S || tk !== S.thumbTk) return;
+            if (!small) continue;
+            const el = Array.prototype.find.call(S.root.querySelectorAll('.acg-item[data-name]'), b => b.dataset.name === p.name && personIn(S.cards.find(c => c.id === b.dataset.card), p.name) === p);
+            if (el) el.querySelector('.acg-item-thumb').innerHTML = '<img src="' + esc(small) + '" alt="">';
+        }
     }
     function paintItem(n) {
         if (!S) return;
-        const el = Array.prototype.find.call(S.root.querySelectorAll('.acg-item'), b => b.dataset.name === n);
+        const el = Array.prototype.find.call(S.root.querySelectorAll('.acg-item'), b => b.dataset.name === n && b.dataset.card === S.card);
         if (!el) return;
         el.querySelector('.acg-item-thumb').innerHTML = itemThumb(n);
         const m = el.querySelector('.acg-mark');
@@ -647,15 +785,17 @@
         job.then(done, done);
         return job;
     }
-    async function dressLookOf(ch) {
+    // world＝他那一筆在哪條聊天底下，不給就是現在這條。回的 key 沒有聊天前綴
+    async function dressLookOf(ch, world) {
         const C = Cache();
         if (!C) return { key: ch, prompt: '' };
+        if (world == null) world = C.getCurrentWorld();
         let rec = null;
-        try { rec = await C.get('avatar_cache', ch); } catch (e) {}
+        try { rec = await C.getRaw('avatar_cache', C.scopedKey(world, ch)); } catch (e) {}
         if (rec) return { key: ch, prompt: String(rec.prompt || '') };
         // 名字寫法不一樣（簡繁、有沒有姓）也是同一個人，跟素材頁認「生成過的圖」同一套
         try {
-            for (const e of await worldEntries('avatar_cache', ch)) {
+            for (const e of await worldEntries('avatar_cache', ch, world)) {
                 const full = await C.getRaw('avatar_cache', e.key);
                 if (full) return { key: String(C.bareKeyOf(e) || ch), prompt: String(full.prompt || '') };
             }
@@ -669,7 +809,7 @@
         const N = win.LobbyNpcs || window.LobbyNpcs;
         // 站在大廳的他身上沒帶描述：請大廳照他那一輪再撈一次（別的故事來的客人也撈得到他自己那一輪的）
         const fresh = async (n) => { if (n && !n.avatarPrompt && N && N.refreshGuest) { try { await N.refreshGuest(n); } catch (e) {} } return n; };
-        const actor = (S.actor && (off ? S.actor.key === off.key : sameChar(S.actor.name, ch))) ? S.actor : null;
+        const actor = (S.actor && (off ? S.actor.key === off.key : (S.actorCard === S.card && sameChar(S.actor.name, ch)))) ? S.actor : null;
         const LS = win.LobbyStage || window.LobbyStage;
         const st = (LS && LS._S) || null;
         const live = st ? [st.player].concat(st.npcs || []).filter(Boolean) : [];
@@ -680,10 +820,12 @@
             if (actor.avatarCacheKey) return { a: actor, lookKey: String(actor.avatarCacheKey) };   // 大廳認得他是哪一輪的哪一筆
         }
         const C = Cache();
-        const look = await dressLookOf(ch);
-        const mine = C ? C.scopedKey(C.getCurrentWorld(), look.key) : '';   // 這個故事裡他那一筆
+        const world = scopeOf(ch), look = await dressLookOf(ch, world);
+        const mine = C ? C.scopedKey(world, look.key) : '';   // 他那條聊天裡的那一筆
+        // 存回去用的鑰匙：現在這條聊天的照舊只給名字；別條的要帶聊天前綴，不然會寫進現在這條。沒有聊天的舊資料帶不了＝不給改
+        const lk = world === curWorld() ? look.key : world ? mine : '';
         let hit = null;
-        try { if (N && N.dressKeyFor && C) hit = await N.dressKeyFor(ch, C.getCurrentWorld(), sameChar); } catch (e) {}
+        try { if (N && N.dressKeyFor && C) hit = await N.dressKeyFor(ch, world, sameChar); } catch (e) {}
         // 站在大廳、而且確定是這個故事的人：身上沒帶描述就用登記的那一筆（大廳照名字撈不到＝名字寫法差太多）
         const own = (n) => {
             if (!n.avatarPrompt && look.prompt) { n.avatarPrompt = look.prompt; if (!n.avatarCacheKey && mine) n.avatarCacheKey = mine; }
@@ -696,9 +838,9 @@
         if (hit) {
             const n = live.find(x => x.key === hit.key);
             if (n) { await fresh(n); return own(n); }
-            return { a: { key: hit.key, name: ch, avatarPrompt: look.prompt, avatarCacheKey: look.key }, lookKey: look.key };
+            return { a: { key: hit.key, name: ch, avatarPrompt: look.prompt, avatarCacheKey: lk }, lookKey: lk };
         }
-        return { a: { key: '', name: ch, avatarPrompt: look.prompt, avatarCacheKey: look.key }, lookKey: look.key };
+        return { a: { key: '', name: ch, avatarPrompt: look.prompt, avatarCacheKey: lk }, lookKey: lk };
     }
     // 裝扮頁的展示台問：劇情舞台現在會用哪張立繪（這裡認得本地上傳、世界書、網址庫；都沒有回空的，那邊再看立繪庫和頭像快取）
     async function dressSpriteOf(who) {
@@ -757,8 +899,8 @@
         const ch = S.sel;
         if (!ch) {
             // 左邊有「奧瑞亞官方」那幾位時，別寫「還沒有角色」（小斐 11-17：左邊列了 8 個，右邊卻說沒有）
-            const hasOff = officialList().length > 0;
-            main.innerHTML = '<div class="acg-empty-main"><i class="fa-solid fa-user-plus"></i><div class="acg-empty-title">' + (hasOff ? '還沒有你自己的角色' : '還沒有角色') + '</div>'
+            const hasOff = officialList().length > 0 && !S.cards.some(c => c.people.length);
+            main.innerHTML = '<div class="acg-empty-main"><i class="fa-solid fa-user-plus"></i><div class="acg-empty-title">' + (hasOff ? '還沒有你自己的角色' : S.cards.some(c => c.people.length) ? '從左邊選一張角色卡' : '還沒有角色') + '</div>'
               + (hasOff ? '<div class="acg-empty-sub">左邊「奧瑞亞官方」那幾位是內建的，點了看得到他們的樣子</div>' : '')
               + '<div class="acg-empty-acts"><button class="acg-btn acg-btn-main" type="button" data-act="add-char">新增角色</button>'
               + (S.wbOk ? '<button class="acg-btn" type="button" data-act="import">匯入清單</button>' : '') + '</div></div>';
@@ -808,7 +950,7 @@
                + '</div></section>';
         }
 
-        if (S.wbOk) {
+        if (S.wbOk && isHere(ch)) {
             h += '<section class="acg-sec"><div class="acg-sec-title">世界書條目</div>'
                + wbEditor('preset', '角色預設立繪素材') + wbEditor('exp', '角色表情立繪') + '</section>';
         }
@@ -926,7 +1068,6 @@
         S.changed = true;
         delete S.info[ch];
         if (S.wbOk) S.wb = await wbLoad();
-        if (!S.names.some(n => sameChar(n, ch))) S.names.push(ch);
         await renderMain();
     }
 
@@ -1083,8 +1224,20 @@
                 if (PV && r) PV.open(done.map(x => ({ src: x.url, who: S.ex.ch, desc: x.zh })), done.indexOf(r), { fromEl: b.querySelector('img') });
                 return;
             }
-            if (act === 'pick') { S.sel = b.dataset.name; S.offSel = null; renderList(); await renderMain(); return; }
-            if (act === 'pick-official') { S.offSel = b.dataset.key; renderList(); await renderMain(); return; }
+            if (act === 'cards') { S.view = 'cards'; renderList(); return; }
+            if (act === 'open-card' || act === 'pick') {
+                const moved = b.dataset.card !== S.card;
+                setCard(b.dataset.card);
+                // 點卡片：同一張卡就停在原本那位，換了卡開第一位
+                const sel = act === 'pick' ? b.dataset.name : (moved ? sections(cardNow()).reduce((a, x) => a || x.list[0].name, '') || null : S.sel);
+                const same = !moved && !S.offSel && sel === S.sel;
+                S.sel = sel; S.offSel = null; S.view = 'people';
+                renderList();
+                if (!same) await renderMain();
+                if (moved && S) scanMarks(S.token);
+                return;
+            }
+            if (act === 'pick-official') { S.offSel = b.dataset.key; S.view = 'cards'; renderList(); await renderMain(); return; }
             if (act === 'view-official') {
                 const o = officialList().find(x => x.key === S.offSel);
                 const PV = win.OS_PHOTO_VIEWER || window.OS_PHOTO_VIEWER;
@@ -1095,8 +1248,14 @@
                 const n = A && await A.prompt('角色叫什麼名字', '');
                 if (n == null || !String(n).trim()) return;
                 const nm = String(n).trim();
-                if (!S.names.some(x => sameChar(x, nm))) { S.names.push(nm); S.extra.push(nm); }
-                S.sel = S.names.find(x => sameChar(x, nm)); S.offSel = null;
+                // 加進現在看的那張卡；還在看整排角色卡時加進目前的故事
+                let card = S.view === 'people' && cardNow();
+                if (!card) { card = S.cards.find(c => c.here) || S.cards.find(c => c.people.some(p => p.world === curWorld())) || cardNow(); }
+                if (!card) { card = { id: MINE, name: '自己加的', face: '', here: false, last: 0, people: [], keys: new Map() }; S.cards.push(card); }
+                if (!personIn(card, nm)) { Shelf().add(card, { name: nm, world: card.here || !card.people.length ? curWorld() : card.people[0].world, last: 0 }, keysOf); S.extra.push({ name: nm, card: card.id }); }
+                setCard(card.id);
+                S.sel = personIn(card, nm).name; S.offSel = null; S.view = 'people'; S.filter = '';
+                S.root.querySelector('.acg-search').value = '';
                 renderList(); await renderMain(); return;
             }
             if (act === 'view') {
@@ -1143,7 +1302,7 @@
                 const u = String(url).trim();
                 if (!/^https?:\/\//i.test(u)) { if (u) toast('網址要以 http 開頭', 'warn'); return; }
                 if (!(await probe(u))) { if (!(A && await A.confirm('這個網址現在打不開，還是要存嗎？'))) return; }
-                if (S.wbOk) {
+                if (S.wbOk && isHere(ch)) {
                     const kind = exp === DEFAULT_EXP ? 'preset' : 'exp';
                     const rows = wbRowsFor(S.wb, kind, ch);
                     const same = rows.filter(r => kind === 'preset' || r.exp === exp);

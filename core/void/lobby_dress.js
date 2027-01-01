@@ -140,7 +140,7 @@
     //   11-16 第一版是把小窗的內容原樣搬進來（一排滿寬按鈕＋格式說明），太像控制室、太開發者。
     //   重做成（小樣：參考資料/CHAR_HUB_DRESS_LAB.html）：
     //     左＝展示台放他現在的樣子（三面的可以點正面／側面／背面），下面切「大廳小人／劇情的立繪」，換過造型才有「換回原本的小人」；
-    //     右＝「幫他畫一個新的小人」三張卡（不倒翁／Q版小人／會走路的小人）＋「或是用自己的圖」兩張卡；切到立繪是重畫立繪的卡。
+    //     右＝「幫他畫一個新的小人」兩張卡（不倒翁／Q版小人；用預設包生走路圖那張 01-02 拿掉，自己放走路圖照舊）＋「或是用自己的圖」兩張卡；切到立繪是重畫立繪的卡。
     //     卡片上只寫換完會變怎樣；格式說明、去哪裡選接口收進標題旁的小問號。
     //   做事的還是原本那幾支（_dressBind／_wireDressGen／_wireDressSprite 照 class 和 data-act 認）：卡片就是那幾顆按鈕換了長相。
     //   樣式在 css/os_char_gallery.css 的 .acg-dress .lsd-*（照那個窗的顏色）。
@@ -160,7 +160,7 @@
         if (!host || !a) return;
         const A = window.AUI || (window.parent || window).AUI;
         try {
-            if (A && A.registerHelp) A.registerHelp({ lsd_dress: { title: '幫他換小人', body: '不倒翁、Q 版小人、會走路的小人：都會照他的長相畫一張先給你看，按「套用」才會換上。\n\n不倒翁的接口與預設包請在「設置 → 圖片 → 生成分配 → 不倒翁小人」指定。單張立姿圖與走路圖的預設包請在「設置 → 圖片 → 角色 → 大廳小人」指定。\n\n放一張圖：請放一張站著的全身圖。他走路時會一跳一跳，並能左右轉身。\n\n放一組走路圖：請在一張圖裡排好十二格，每排三格、共四排，由上到下依序是朝下、朝左、朝右、朝上。' } });
+            if (A && A.registerHelp) A.registerHelp({ lsd_dress: { title: '幫他換小人', body: '不倒翁、Q 版小人：都會照他的長相畫一張先給你看，按「套用」才會換上。\n\n不倒翁的接口與預設包請在「設置 → 圖片 → 生成分配 → 不倒翁小人」指定。Q 版小人的預設包請在「設置 → 圖片 → 角色 → 大廳小人」指定。\n\n放一張圖：請放一張站著的全身圖。他走路時會一跳一跳，並能左右轉身。\n\n放一組走路圖：請在一張圖裡排好十二格，每排三格、共四排，由上到下依序是朝下、朝左、朝右、朝上。' } });
         } catch (e) {}
         const help = (A && A.helpBtn) ? A.helpBtn('lsd_dress') : '';
         const VN = window.VN_Core || (window.parent || window).VN_Core;
@@ -192,7 +192,6 @@
                     '<div class="lsd-cards">' +
                         _dressCard('lsd-gen-btn-doll is-main', 'fa-egg', '不倒翁', d('圓滾滾的一隻，有小手小腳，走路會踏步'), off) +
                         _dressCard('lsd-gen-btn', 'fa-child-reaching', 'Q版小人', d('站著的一張，走路會彈跳'), off) +
-                        _dressCard('lsd-gen-btn-sheet', 'fa-person-walking', '會走路的小人', d('四個方向都有走路的樣子'), off) +
                     '</div>' +
                     (a.key === 'player' ? ('<div class="lsd-sub">或是自己配</div>' +
                         '<div class="lsd-cards">' + _dressCard('is-main', 'fa-shirt', '造型店', '衣服、髮型、髮色、眼睛、膚色自己挑', ' data-act="shop"') + '</div>') : '') +
@@ -497,7 +496,6 @@
     //   沒寫的時候 Anima 把「chibi」配上一段大人外觀畫成角色設定表（一個正常比例的大人＋旁邊幾個小Q版）：
     //   10-29 一個「Q版人物」包連生 13 張都是這樣；同一套模型補了這幾個字（同一包、換一個角色各 4 張），8 張裡 7 張只剩一個Q版、1 張畫成兩個。
     //   背景：預設包底詞寫了就聽包的，沒寫才補白底（沒寫時常給灰漸層或角色殘影，去背也髒）。
-    //   走路圖（3×4）不經過這裡：一張裡本來就有十二個他。
     function _standeePromptOf(prompt, base) {
         const p = String(prompt || '').trim(), b = String(base || '');
         const has = (re) => re.test(p) || re.test(b);
@@ -521,14 +519,13 @@
         return src === 'novelai' ? (c.naiPreset || c.naiPresetId || '') : (c.comfyPreset || c.comfyPresetId || '');
     }
     // 🎭 用哪個預設包畫（11-16 角色中心第二步）：以前是裝扮室裡的兩個下拉（接口、預設包），每個角色頁都看得到、
-    //   單張和走路圖共用一個選擇（要生走路圖得先把包換成會畫 3×4 的那個）。現在搬到 設置 → 圖片 → 角色 的「大廳小人」，
-    //   單張立姿、走路圖各選一包，角色頁只剩按鈕（設置按鍵太多，看起來像開發者面板）。
-    //   存在同一把鑰匙裡：{ img:{src,key}, sheet:{src,key} }；舊的 { src, comfyPreset, naiPreset }（以前在裝扮室選的那一個）
+    //   現在搬到 設置 → 圖片 → 角色 的「大廳小人」，
+    //   角色頁只剩按鈕（設置按鍵太多，看起來像開發者面板）。
+    //   存在同一把鑰匙裡：{ img:{src,key} }；舊的 { src, comfyPreset, naiPreset }（以前在裝扮室選的那一個）
     //   在新的還沒選時照舊拿來用——原本選好的那包不用重選。回 { src, key, preset }；沒選、或那包已經被刪掉回 null。
-    function _dressPackOf(kind) {
+    function _dressPackOf() {
         const c = _dressGenCfg();
-        const k = kind === 'sheet' ? 'sheet' : 'img';
-        let pick = (c[k] && c[k].key) ? { src: c[k].src === 'novelai' ? 'novelai' : 'comfyui_direct', key: c[k].key } : null;
+        let pick = (c.img && c.img.key) ? { src: c.img.src === 'novelai' ? 'novelai' : 'comfyui_direct', key: c.img.key } : null;
         if (!pick) {
             const src = c.src === 'novelai' ? 'novelai' : 'comfyui_direct';
             const key = _dressSavedKey(src);
@@ -539,10 +536,10 @@
         return preset ? { src: pick.src, key: pick.key, preset } : null;
     }
     // 設置頁選了就存：v＝「接口|預設包」。回 false＝沒存到（空間滿）
-    function _dressSetPack(kind, v) {
+    function _dressSetPack(v) {
         const i = String(v || '').indexOf('|');
-        const patch = {};
-        patch[kind === 'sheet' ? 'sheet' : 'img'] = (i > 0) ? { src: String(v).slice(0, i), key: String(v).slice(i + 1) } : null;
+        const patch = { sheet: undefined };   // 以前另外存的走路圖那一包：不再用，順手清掉
+        patch.img = (i > 0) ? { src: String(v).slice(0, i), key: String(v).slice(i + 1) } : null;
         return _dressGenSave(patch);
     }
     function _dressGenHtml(a) {
@@ -550,65 +547,25 @@
             '<div class="lsd-gen-title"><i class="fa-solid fa-wand-magic-sparkles"></i> 生成小小人（用這位的頭像外觀）</div>' +
             '<button class="lep-btn lsd-gen-btn-doll"' + (a.avatarPrompt ? '' : ' disabled title="這位還沒有頭像資料（劇情裡生成過頭像才有外觀依據）"') + '><i class="fa-solid fa-egg"></i> 生成不倒翁小人</button>' +
             '<button class="lep-btn lsd-gen-btn"' + (a.avatarPrompt ? '' : ' disabled title="這位還沒有頭像資料（劇情裡生成過頭像才有外觀依據）"') + '><i class="fa-solid fa-wand-magic-sparkles"></i> 生成單張立姿圖</button>' +
-            '<button class="lep-btn lsd-gen-btn-sheet"' + (a.avatarPrompt ? '' : ' disabled title="這位還沒有頭像資料（劇情裡生成過頭像才有外觀依據）"') + '><i class="fa-solid fa-person-walking"></i> 生成走路圖（3×4）</button>' +
         '</div>';
     }
     function _dressSpriteHtml(a) {
         return '<button class="lep-btn lsd-sprite-btn"' + (a.avatarPrompt ? '' : ' disabled title="這位還沒有頭像資料（劇情裡生成過頭像才有外觀依據）"') + '><i class="fa-solid fa-image-portrait"></i> 生成立繪</button>' +
         '<div class="lsd-hint">立繪＝對話框裡的角色大圖，跟上面的小人是兩回事；走劇情角色卡「一鍵生立繪」同一套，生完劇情那邊共用同一張。</div>';
     }
-    // 把邊界內的3×4逐格畫進目標畫布（flips[r]=該列左右鏡像；共用於即時預覽與最終重切）
-    function _paintSheet(ctx, img, b, flips, dcw, dch) {
-        const natW = img.naturalWidth || 1, natH = img.naturalHeight || 1;
-        const gl = b.left * natW, gr = b.right * natW, gt = b.top * natH, gb = b.bottom * natH;
-        const cw = (gr - gl) / 3, ch = (gb - gt) / 4;
-        ctx.imageSmoothingEnabled = false;
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
-            const sx = gl + c * cw, sy = gt + r * ch;
-            if (flips && flips[r]) {   // 鏡像：翻轉整格像素，走路幀序不變（左走鏡像＝右走）
-                ctx.save(); ctx.translate((c + 1) * dcw, r * dch); ctx.scale(-1, 1);
-                ctx.drawImage(img, sx, sy, cw, ch, 0, 0, dcw, dch); ctx.restore();
-            } else ctx.drawImage(img, sx, sy, cw, ch, c * dcw, r * dch, dcw, dch);
-        }
-    }
-    // 依邊界+翻轉把原始3×4重切成乾淨等格(消除AI隨機留白/位移、修LoRA朝向錯的列)
-    function _resliceSheet(img, b, flips) {
-        const natW = img.naturalWidth || 1, natH = img.naturalHeight || 1;
-        const ocw = Math.max(1, Math.round((b.right - b.left) * natW / 3));
-        const och = Math.max(1, Math.round((b.bottom - b.top) * natH / 4));
-        const cv = document.createElement('canvas'); cv.width = ocw * 3; cv.height = och * 4;
-        _paintSheet(cv.getContext('2d'), img, b, flips, ocw, och);
-        return cv.toDataURL('image/png');
-    }
-    function _lgpSlider(label, key, min, max, val) {
-        return '<label class="lgp-srow"><span>' + label + '</span>' +
-            '<input class="lgp-slider" data-k="' + key + '" type="range" min="' + min + '" max="' + max + '" value="' + val + '" step="0.5"></label>';
-    }
-    // 生成預覽：套用前先看圖。走路圖=可拖邊界的調框器（生成隨機→逐張把紅格對準每格角色含腳）＋每列翻轉（修LoRA朝向錯的列，如右列鏡像自左列）＋即時結果
+    // 生成預覽：套用前先看圖
     function _showGenPreview(dataUrl, kind, h, host) {
-        const isSheet = (kind === 'sheet');
         const isViews = (kind === 'views');   // 🧸 不倒翁小人三面：dataUrl＝{ front, side, back }
         const wrap = document.createElement('div');
         wrap.className = 'lstage-genprev';
         wrap.innerHTML =
             '<div class="lgp-box">' +
-                '<div class="lgp-title">' + (isSheet ? '走路圖調框（3×4）' : (isViews ? '不倒翁小人預覽' : '單張立姿預覽')) + '</div>' +
+                '<div class="lgp-title">' + (isViews ? '不倒翁小人預覽' : 'Q版小人預覽') + '</div>' +
                 (isViews
                     ? '<div class="lgp-views">' + [['front', '正面'], ['side', '側面'], ['back', '背面']].map(v =>
                         '<figure class="lgp-view"><img class="lgp-img" src="' + _esc(dataUrl[v[0]]) + '" alt=""><figcaption>' + v[1] + '</figcaption></figure>').join('') + '</div>'
-                    : isSheet
-                    ? '<div class="lgp-sheetwrap"><img class="lgp-img lgp-sheetimg" src="' + _esc(dataUrl) + '"><canvas class="lgp-grid"></canvas></div>' +
-                      '<div class="lgp-sliders">' +
-                        _lgpSlider('上', 'top', 0, 40, 0) + _lgpSlider('下', 'bottom', 60, 100, 100) +
-                        _lgpSlider('左', 'left', 0, 40, 0) + _lgpSlider('右', 'right', 60, 100, 100) +
-                      '</div>' +
-                      '<div class="lgp-flips"><span>翻轉列</span>' +
-                        ['下', '左', '右', '上'].map((d, i) => '<button class="lgp-flip" data-r="' + i + '"><i class="fa-solid fa-left-right"></i>' + d + '</button>').join('') +
-                      '</div>' +
-                      '<div class="lgp-reslabel">套用後（重切＋翻轉）</div>' +
-                      '<canvas class="lgp-result"></canvas>'
                     : '<img class="lgp-img" src="' + _esc(dataUrl) + '">') +
-                '<div class="lgp-hint">' + (isSheet ? '紅格對準每格角色含腳；某列朝向錯就按「翻轉列」左右鏡像（右列常可鏡像自左列）' : (isViews ? '三隻是不是同一個人、側面是不是臉朝右，看過再套用' : '看去背乾不乾淨、有沒有缺手缺腳再套用')) + '</div>' +
+                '<div class="lgp-hint">' + (isViews ? '三隻是不是同一個人、側面是不是臉朝右，看過再套用' : '看去背乾不乾淨、有沒有缺手缺腳再套用') + '</div>' +
                 '<div class="lgp-btns">' +
                     '<button class="lep-btn lgp-apply"><i class="fa-solid fa-check"></i> 套用</button>' +
                     '<button class="lep-btn lgp-retry"><i class="fa-solid fa-rotate"></i> 重新生成</button>' +
@@ -617,56 +574,21 @@
             '</div>';
         (host || S.root).appendChild(wrap);   // host＝角色中心那個窗（從那一頁生的，蓋在大廳舞台上會被它擋住）
         const close = () => wrap.remove();
-        let getFinal = () => dataUrl;   // 單張立姿：原樣套用
-        if (isSheet) {
-            const img = wrap.querySelector('.lgp-sheetimg');
-            const cvs = wrap.querySelector('.lgp-grid');
-            const result = wrap.querySelector('.lgp-result');
-            const flips = [false, false, false, false];
-            const sl = {}; wrap.querySelectorAll('.lgp-slider').forEach(s => { sl[s.dataset.k] = s; });
-            const bounds = () => ({ top: +sl.top.value / 100, bottom: +sl.bottom.value / 100, left: +sl.left.value / 100, right: +sl.right.value / 100 });
-            const redraw = () => {
-                const b = bounds(), w = img.clientWidth, hh = img.clientHeight;
-                if (!w || !hh) return;
-                // 紅格疊在原圖上
-                cvs.width = w; cvs.height = hh;
-                const ctx = cvs.getContext('2d');
-                ctx.clearRect(0, 0, w, hh);
-                ctx.strokeStyle = 'rgba(255,70,70,.92)'; ctx.lineWidth = 1;
-                const gl = b.left * w, gr = b.right * w, gt = b.top * hh, gb = b.bottom * hh;
-                const cw = (gr - gl) / 3, ch = (gb - gt) / 4;
-                for (let c = 0; c <= 3; c++) { const x = gl + c * cw; ctx.beginPath(); ctx.moveTo(x, gt); ctx.lineTo(x, gb); ctx.stroke(); }
-                for (let r = 0; r <= 4; r++) { const y = gt + r * ch; ctx.beginPath(); ctx.moveTo(gl, y); ctx.lineTo(gr, y); ctx.stroke(); }
-                // 即時結果（重切＋翻轉後）
-                result.width = w; result.height = hh;
-                const rctx = result.getContext('2d');
-                rctx.clearRect(0, 0, w, hh);
-                _paintSheet(rctx, img, b, flips, w / 3, hh / 4);
-            };
-            wrap.querySelectorAll('.lgp-slider').forEach(s => s.addEventListener('input', redraw));
-            wrap.querySelectorAll('.lgp-flip').forEach(btn => btn.addEventListener('click', () => {
-                const r = +btn.dataset.r; flips[r] = !flips[r]; btn.classList.toggle('on', flips[r]); redraw();
-            }));
-            if (img.complete) redraw(); else img.addEventListener('load', redraw);
-            getFinal = () => _resliceSheet(img, bounds(), flips);
-        }
-        wrap.querySelector('.lgp-apply').addEventListener('click', async () => { const out = await getFinal(); close(); h.apply && h.apply(out); });
+        wrap.querySelector('.lgp-apply').addEventListener('click', () => { close(); h.apply && h.apply(); });
         wrap.querySelector('.lgp-retry').addEventListener('click', () => { close(); h.retry && h.retry(); });
         wrap.querySelector('.lgp-cancel').addEventListener('click', () => { close(); h.cancel && h.cancel(); });
     }
     // ── 🎨 生圖→去背像素化→可存的 dataURL（裝扮室按鈕與世界門自動補圖共用這一段）──
     //   ComfyUI 走 previewComfyPreset(吃預設包、不碰全域設定)；NAI 走快照→套包→生成→finally 還原
-    //   （transient 鐵律，跟 profile 切換同款）。kind='sheet' 只去背，跳過會毀 3×4 網格的掃碎片/裁切。
+    //   （transient 鐵律，跟 profile 切換同款）。
     //   只回圖、不落地：要不要存皮膚、要不要先給人看過，由呼叫方決定。
-    async function _renderSpriteImage(prompt, src, preset, kind) {
+    async function _renderSpriteImage(prompt, src, preset) {
         const M = _imgMgr();
         if (!M) throw new Error('生圖引擎還沒載入');
-        if (kind !== 'sheet') {
-            const base = src === 'novelai'
-                ? (preset.charBasePrompt !== undefined ? preset.charBasePrompt : (M.config.novelai || {}).charBasePrompt)
-                : (preset.basePrompt != null ? preset.basePrompt : (M.config.comfyuiDirect || {}).basePrompt);
-            prompt = _standeePromptOf(prompt, base);
-        }
+        const base = src === 'novelai'
+            ? (preset.charBasePrompt !== undefined ? preset.charBasePrompt : (M.config.novelai || {}).charBasePrompt)
+            : (preset.basePrompt != null ? preset.basePrompt : (M.config.comfyuiDirect || {}).basePrompt);
+        prompt = _standeePromptOf(prompt, base);
         let imgUrl = '';
         if (src === 'novelai') {
             const nai = M.config.novelai || (M.config.novelai = {});
@@ -681,7 +603,7 @@
             imgUrl = await M.previewComfyPreset(preset, prompt, { packSize: true });   // 尺寸用包裡調的 width/height
         }
         if (!imgUrl) throw new Error('接口沒回圖（檢查連線/預設包）');
-        let final = await _b.pixelify(imgUrl, { noGrid: true, sheet: kind === 'sheet' });
+        let final = await _b.pixelify(imgUrl, { noGrid: true });
         if (!final) {
             // blob:/http 網址不能直接進 IDB（重整就死/會失連）→ 轉 dataURL 再存
             if (/^(blob:|https?:)/i.test(String(imgUrl))) {
@@ -693,11 +615,11 @@
         }
         return final;
     }
-    async function _saveSpriteSkin(key, data, kind) {
+    async function _saveSpriteSkin(key, data) {
         const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         await _b.idbPut(id, data);
         // 只存大廳小人皮膚，不碰對話立繪(a.portrait)——那是另一套東西(2026-07-17 定案)
-        const ok = _b.saveSkin(key, { kind: kind === 'sheet' ? 'sheet' : 'img', ref: { idb: id } });
+        const ok = _b.saveSkin(key, { kind: 'img', ref: { idb: id } });
         // 索引沒寫進去(localStorage 滿了)就把剛落地的圖收回來：留著也沒人引用得到，
         //   只會在 IndexedDB 裡變成孤兒，而且下一輪重生又會再堆一張。
         if (ok === false) { try { await _b.idbDel(id); } catch (e) {} return false; }
@@ -1490,7 +1412,7 @@
     }
     // 存成這個小人的造型：三面＝三張各自落地，鑰匙那筆記 kind:'views'；一張＝跟「生成單張立姿圖」同一種
     async function _saveDollSkin(key, r) {
-        if (!r.views) return await _saveSpriteSkin(key, r.img, 'img');
+        if (!r.views) return await _saveSpriteSkin(key, r.img);
         if (r.sheet) {   // 接好手腳的：一張走路圖，doll:2＝展示台照不倒翁那樣給正面／側面／背面看、大廳縮小時平滑
             const id = 'img_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
             await _b.idbPut(id, r.sheet);
@@ -1540,41 +1462,38 @@
         const preset = opts.preset || _dressPresetsOf(src).find(p => _dressPresetKey(p) === _dressSavedKey(src)) || _dressPresetsOf(src)[0];
         if (!preset) return false;
         let final;
-        try { final = await _renderSpriteImage(prompt, src, preset, 'img'); } catch (e) { return false; }
+        try { final = await _renderSpriteImage(prompt, src, preset); } catch (e) { return false; }
         if (!final) return false;
         // 存不下要照實回 false：以前不管存成功沒都回 true，呼叫端就以為「這位已經有圖了」，
         //   下次進大廳一查又沒有，於是再燒一輪 —— 生成重複、畫面剪影，兩個症狀都從這裡來。
-        return await _saveSpriteSkin(key, final, 'img');   // 只負責生成＋存皮膚；要不要立刻換裝由呼叫方決定
+        return await _saveSpriteSkin(key, final);   // 只負責生成＋存皮膚；要不要立刻換裝由呼叫方決定
     }
 
     function _wireDressGen(box, a) {
         const btn = box.querySelector('.lsd-gen-btn');
-        const btnSheet = box.querySelector('.lsd-gen-btn-sheet');
         if (!btn) return;
-        // kind='img'→單張立姿圖(去背+掃碎片+裁切)；kind='sheet'→3×4走路圖(只去背，跳過會毀網格的掃碎片/裁切)
-        const doGen = (kind, btn) => (async () => {
+        const doGen = async () => {
             if (btn.disabled) return;
             const M = _imgMgr();
             if (!M) { AUI.alert('生圖引擎還沒載入，稍等一下再按。'); return; }
-            const pk = _dressPackOf(kind);   // 用哪一包畫：設置 → 圖片 → 角色 的「大廳小人」（單張、走路圖各一格）
-            if (!pk) { AUI.alert('還沒選' + (kind === 'sheet' ? '走路圖' : '單張立姿圖') + '要用哪個預設包來畫。\n到「設置 → 圖片 → 角色」的「大廳小人」選好，再回來按。'); return; }
+            const pk = _dressPackOf();   // 用哪一包畫：設置 → 圖片 → 角色 的「大廳小人」
+            if (!pk) { AUI.alert('還沒選 Q版小人要用哪個預設包來畫。\n到「設置 → 圖片 → 角色」的「大廳小人」選好，再回來按。'); return; }
             if (!a.avatarPrompt) { AUI.alert('這位還沒有頭像資料。'); return; }
             const label = btn.innerHTML;
             btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-hourglass-half"></i> 生成中…';
             try {
                 const prompt = _spritePromptOf(a.avatarPrompt);   // 拔掉頭像自帶的 simple xxx background，背景聽預設包的
-                // 不壓縮（畫風交給預設包）：單張立姿去背+掃碎片+裁切；走路圖只去背（掃碎片/裁切會毀12格網格）
-                const final = await _renderSpriteImage(prompt, pk.src, pk.preset, kind);
-                // 先預覽再套用：讓使用者檢查去背/網格對不對（走路圖尤其要看 4 列朝向、腳有沒有被切）
+                const final = await _renderSpriteImage(prompt, pk.src, pk.preset);   // 去背＋掃碎片＋裁切，不壓縮（畫風交給預設包）
+                // 先預覽再套用：讓使用者檢查去背對不對
                 btn.innerHTML = label; btn.disabled = false;
-                _showGenPreview(final, kind, {
-                    apply: async (out) => {
-                        await _saveSpriteSkin(a.key, out || final, kind);   // 走路圖=調框重切後的圖；單張立姿=原圖
+                _showGenPreview(final, 'img', {
+                    apply: async () => {
+                        await _saveSpriteSkin(a.key, final);
                         _b.applySkin(a, a.key);
                         btn.innerHTML = '<i class="fa-solid fa-check"></i> 已套用';
                         setTimeout(() => { btn.innerHTML = label; btn.disabled = false; if (box._pvHost && box._done) box._done(); }, 1600);   // 角色中心那頁：「目前用的」跟著換
                     },
-                    retry: () => doGen(kind, btn),
+                    retry: () => doGen(),
                     cancel: () => {},
                 }, box._pvHost);
             } catch (e) {
@@ -1582,9 +1501,8 @@
                 AUI.alert('生成失敗：' + (e && e.message || e));
                 btn.innerHTML = label; btn.disabled = false;
             }
-        })();
-        btn.addEventListener('click', () => doGen('img', btn));
-        if (btnSheet) btnSheet.addEventListener('click', () => doGen('sheet', btnSheet));
+        };
+        btn.addEventListener('click', doGen);
         // 🧸 生成不倒翁小人：叫一次生圖，先預覽再套用
         const btnDoll = box.querySelector('.lsd-gen-btn-doll');
         const doDoll = async () => {
@@ -1658,6 +1576,9 @@
     _b.regWin(_closeDressRoom);
     _b.regWin(_closeNpcHistory);
 
+    // 走路圖那一包 01-02 起不用了：留著的話，預設包頁會一直寫它「大廳小人在用」
+    try { if (_dressGenCfg().sheet) _dressGenSave({ sheet: undefined }); } catch (e) {}
+
     window.LobbyDress = {
         openMenu: _openActorMenu,       // 右鍵/長按角色→下拉單（lobby_stage tryMount 呼叫）
         openRoom: _openDress,           // 裝扮室（LobbyStage.openDressRoom 轉呼叫）：開角色中心的「裝扮」頁，沒載到才是小窗
@@ -1668,7 +1589,7 @@
         genTeam,                        // 🧸👥 整隊三面：一通生圖畫最多四位不倒翁的正面／側面／背面，切開照單人那條接手腳存（世界門旅人）
         _teamCut, _teamPrompt, _teamChunks,   // 本機測試用
         listPresets: _dressPresetsOf,   // 給設置頁列預設包（免得那邊再抄一份取法）
-        packOf: _dressPackOf,           // 設置頁「大廳小人」那兩格現在選的是哪一包（kind＝'img'／'sheet'）
+        packOf: _dressPackOf,           // 設置頁「大廳小人」那格現在選的是哪一包
         dollRefist: _dollRefist,                      // ✊ 11-17 之前接的小圓手換成衣櫥的拳頭（lobby_stage.js 套造型時叫）
         dollRefistSheet: _dollRefistSheet, dollAttach: _dollAttach,   // 本機測試用
         dollUpgrade: _dollUpgrade,                    // 🦶 舊的三面不倒翁補接手腳（lobby_stage.js 套造型時叫）

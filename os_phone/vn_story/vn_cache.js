@@ -192,7 +192,8 @@
         async set(store, key, value) {
             const v = value;
             if (IMAGE_STORES[store] && v && typeof v === 'object') {
-                if (v.chatId == null) v.chatId = _curWorld();   // 標記出處世界
+                // 標記出處世界：鑰匙自己帶著聊天的（寫別條聊天那一筆）照鑰匙，不然會算到現在這條頭上
+                if (v.chatId == null) v.chatId = (typeof key === 'string' && key.indexOf(SEP) > 0) ? key.slice(0, key.indexOf(SEP)) : _curWorld();
                 v.lastUsed = Date.now();                         // 最近使用時間（給「最近/已使用」篩選）
             }
             return _txSet(store, _scoped(store, key), v);

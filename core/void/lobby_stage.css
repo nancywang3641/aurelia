@@ -279,23 +279,6 @@
 .lgp-view figcaption { color:#8a93ad; font-size:11px; }
 .lgp-hint { color:#8a93ad; font-size:11px; line-height:1.5; text-align:center; max-width:260px; }
 .lgp-btns { display:flex; gap:8px; justify-content:center; }
-/* 走路圖調框器：圖上疊紅格 + 上下左右邊界滑桿 */
-.lgp-sheetwrap { position:relative; align-self:center; line-height:0; }
-.lgp-grid { position:absolute; left:0; top:0; pointer-events:none; }
-.lgp-sliders { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; max-width:280px; }
-.lgp-srow { display:flex; align-items:center; gap:6px; color:#5a6784; font-size:11px; }
-.lgp-srow > span { flex:0 0 14px; text-align:center; }
-.lgp-srow input[type=range] { flex:1; min-width:0; accent-color:#4a78d8; }
-.lgp-flips { display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center; }
-.lgp-flips > span { color:#8a93ad; font-size:11px; }
-.lgp-flip { display:flex; align-items:center; gap:4px; padding:4px 8px; border-radius:7px; cursor:pointer; font-size:12px;
-  border:1px solid rgba(60,80,130,.25); background:rgba(240,244,252,.8); color:#23315e; }
-.lgp-flip.on { background:#23315e; border-color:#23315e; color:#fff; }
-.lgp-reslabel { color:#5a6784; font-size:11px; text-align:center; }
-.lgp-result { align-self:center; max-width:260px; max-height:300px; image-rendering:pixelated;
-  border:1px solid rgba(60,80,130,.2); border-radius:6px; background-color:#fff;
-  background-image:linear-gradient(45deg,#e3e8f2 25%,transparent 25%),linear-gradient(-45deg,#e3e8f2 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e3e8f2 75%),linear-gradient(-45deg,transparent 75%,#e3e8f2 75%);
-  background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0; }
 
 /* 🛸 飄浮物件（LUNA-VII 核心）：上下輕輕漂 */
 .lstage-float { animation:lstage-hover 3.4s ease-in-out infinite; }
