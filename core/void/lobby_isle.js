@@ -23,7 +23,7 @@
     const VIO = 'rgba(176,140,255,.95)', BLUE = 'rgba(96,190,255,.95)', AMB = 'rgba(255,206,110,.95)', GRN = 'rgba(110,255,170,.95)';
     const SPOTS = [
         { s: 'hall', open: 'worldgate', n: '世界門', k: ['hcore'], r: [1000, -70, 180, 300], o: [1090, 58, 106, 116], t: 282, c: BLUE },   // o＝點得到的橢圓[中心x, 中心y, 半寬, 半高]：只有上面會轉的核心，圓檯不算；t＝名牌的底邊放到哪（圓檯上站得了人，名牌要在檯子下緣，不蓋到人）
-        { s: 'cafe', open: 'shelfBook', n: '角色與世界書', r: [152, 84, 122, 122], draw: true, c: AMB },
+        { s: 'cafe', open: 'shelfBook', n: '角色與世界書', r: [151, 80, 123, 99], cut: 'shelf', c: 'rgba(255,150,30,1)' },
         { s: 'cafe', open: 'cafeCounter', n: '菜單', r: [-256, 172, 40, 46], own: true },   // 光和點擊書咖那支自己有
         { s: 'exchange', open: 'exchange', n: '交易所', k: ['xcounter'], c: BLUE },
         { s: 'tarot', open: 'memory', n: '入座', k: ['bbar'], c: AMB },
@@ -329,8 +329,8 @@
     }
     // 書咖櫃檯（菜單）：範圍跟書咖那支的 inBar 一樣
     const BAR = [-254, 172, 182, 76], onBar = (x, y) => !!on && x > BAR[0] && x < BAR[0] + BAR[2] && y > BAR[1] && y < BAR[1] + BAR[3];
-    // 小人站在這裡會不會擋到能點的家具（人大約寬 34、高 50）
-    const blocksSpot = (x, y) => SPOTS.concat({ r: BAR }).some(p => p.r && x + 17 > p.r[0] && x - 17 < p.r[0] + p.r[2] && y > p.r[1] && y - 50 < p.r[1] + p.r[3]);
+    // 小人站在這裡會不會擋到能點的家具（人大約寬 34、高 50；緊貼在後面也算：人被擋住、名字會壓到家具的名牌）
+    const blocksSpot = (x, y) => SPOTS.concat({ r: BAR }).some(p => p.r && x + 17 > p.r[0] && x - 17 < p.r[0] + p.r[2] && y > p.r[1] - 16 && y - 50 < p.r[1] + p.r[3]);
     // 站著的人該挪去哪：腳下有東西、或擋到能點的家具，就找同一間裡最近的空地；不用挪回 null
     function standAt(x, y) {
         const W = fr.contentWindow.ISWalk, free = (a, c) => W.free(1, a, c), room = at(x, y);
@@ -429,6 +429,8 @@
             sync();
         },
         over: overAt, out() { hoverChip(null); return null; }, chip: p => !!chipOf(p),
+        // 第一次進場、序章指給他看的那幾件：一起亮；沒有就回 null（每一格都會問）
+        flash() { const b = on && B(), L = b && b.S.hotspots; if (!L || !L.some(h => h.el && h.el.classList.contains('is-flash'))) return null; return L.filter(h => h.el && h.el.classList.contains('is-flash')).map(h => SPOTS.find(p => !p.own && p.s === b.S.scene && p.open === h.open)).filter(Boolean); },
         nearSpot() { const b = B(), m = I && I.me(), h = b && !(m && m.sat) && b.S.hsNear; return h && SPOTS.find(p => !p.own && p.s === b.S.scene && p.open === h.open) || null; },
         fail() { failed++; console.warn('[LobbyIsle] 浮島沒讀到'); drop(); waiting(); },
         frame,

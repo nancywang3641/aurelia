@@ -6,7 +6,7 @@
 .lstage-isle .lstage-click, .lstage-isle .lstage-joy, .lstage-isle .lstage-orbit { display: none !important; }
 .lstage-isle .lstage-tag, .lstage-isle .lstage-hint, .lstage-isle .lstage-look-chip, .lstage-isle .lstage-look-cap, .lstage-isle .lstage-gift-pop, .lstage-isle .lstage-hotspot-chip { scale: var(--isle-k, 1); }
 .lstage-isle .lstage-hint, .lstage-isle .lstage-hotspot.is-near .lstage-hotspot-chip, .lstage-isle .lstage-root > button, .lstage-isle .lstage-root > div:not(.lstage-world) { pointer-events: auto; }
-.lstage-isle .lstage-hotspot { pointer-events: none; }
+.lstage-isle .lstage-hotspot { pointer-events: none; background: none !important; box-shadow: none !important; }   /* 框線不要：島上的光照家具自己的輪廓畫（isle.js 的 shine） */
 .lobby-left.lstage-isle::after { display: none; }
 .lisle-map-btn, .lisle-deco-btn { display: none; position: absolute; right: 94px; top: 10px; z-index: 3000; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(120, 140, 190, .35); border-radius: 10px; background: rgba(255, 255, 255, .82); color: #34406b; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(40, 60, 110, .18); }
 .lisle-deco-btn { right: 136px; }
