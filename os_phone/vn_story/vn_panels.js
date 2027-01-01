@@ -734,6 +734,8 @@
             } catch (e) {}
             // 相簿存著「畫到誰」就一起帶（帶參考圖用）
             const _cast = (val && Array.isArray(val.cast)) ? val.cast : undefined;
+            // 分級也要登記回去：重整後記憶體裡沒有了，NSFW 那張會跑去一般接口
+            try { if (val && val.rating && _W.OS_IMAGE_MANAGER && _W.OS_IMAGE_MANAGER.setSceneRating) _W.OS_IMAGE_MANAGER.setSceneRating(prompt, val.rating); } catch (e) {}
             raw = _W.OS_IMAGE_MANAGER ? await _W.OS_IMAGE_MANAGER.generate(prompt, 'scene', { width: _sw, height: _sh, force: true, refCast: _cast, use: 'scene' }) : '';
         }
         else {

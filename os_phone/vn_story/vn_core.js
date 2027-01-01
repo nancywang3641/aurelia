@@ -192,7 +192,7 @@
             if (!playing || !delay || document.hidden || document.querySelector('#vn-log-overlay.active')) return;
             advance = setTimeout(() => {
                 if (!root.isConnected || !root.getClientRects().length || core.mode !== 'vn') return;
-                if (core._twTimer) { schedule(); return; }
+                if (core._twTimer || core._scenePageOpen()) { schedule(); return; }   // 漫畫頁還蓋著：等點掉再算
                 core.next();
             }, delay);
         }
@@ -585,6 +585,7 @@
             this._twFull = '';
             this.script = [];
             this.index = -1;
+            this._scenePlayGen = (this._scenePlayGen || 0) + 1; this._scenePageWait = [];   // 📖 上一份劇本還在畫的漫畫頁：圖到了只進快取，不准蓋到新章上
             this._pendingLeave = [];   // 清掉上一份劇本殘留的 |Leave 待離場
             this._endingAtEnd = null;  // 🎬 上一章播到結局記號、還沒演到章末就換章了：片尾作廢（沒記 shown，下次播到還會演）
             this._diveAtEnd = null;    // 🚪 上一章播到 [Dive|…]：章末不給選項那個記號作廢（進不進門由世界門自己記）
@@ -3759,7 +3760,7 @@
                 if (localStorage.getItem('vn_scene_enabled') === '0') { this.next(); return; }
                 const parts = line.slice(7, -1).split('|');
                 const cacheId = parts[0];
-                const prompt  = parts[1];
+                const prompt  = parts[1] || this._scenePagePrompt(cacheId);   // 正文只剩 ID、圖已在記憶體的漫畫頁：把提示詞補回來，才知道要整頁顯示
                 // 同一份劇本裡同一個 ID 只播第一次。正常寫回是冪等的（正文已有就不重寫），
                 // 會重複多半是 AI 看上下文學著自己填了 [Scene|舊ID] → 播放時對相簿撈到上一輪的圖。
                 // （治本是讓 AI 看不到這些標籤：酒館正則「[VN自由模式] 歷史插圖ID剝除」，promptOnly）
@@ -3795,11 +3796,12 @@
                         // ID-only [Scene|cacheId]（寫回正文的持久化標籤）：只對相簿(scene_cache)撈圖。
                         // 相簿沒有（被刪/AI 幻造假 ID）→ 靜默跳過：不開 overlay、不佔位、
                         // 也不走 _safeFetchScene 失敗路（那會觸發全域生圖退避，冤枉擋掉本輪真生圖）。
+                        const _pg = this._scenePlayGen;
                         (async () => {
                             const cached = await VN_Cache.get('scene_cache', cacheId);
                             if (!cached || !cached.url) { console.log('[VN] [Scene|' + cacheId + '] 相簿沒有這張 → 跳過'); return; }
                             const url = await this._safeFetchScene(cacheId, cached.prompt || '');   // 相簿有圖=必命中，只做 objUrl 轉換
-                            if (url && this._isScenePage(cached.prompt)) { this._openScenePage(cacheId, cached.prompt, url, false); return; }
+                            if (url && this._isScenePage(cached.prompt)) { this._lateScenePage(_pg, cacheId, cached.prompt, url); return; }
                             if (url && cgImg) {
                                 overlay.classList.add('active');
                                 this._sceneCgLinger = 3;
@@ -4588,15 +4590,26 @@
         // 圖已經好了＝停在這頁等點（回 true）；還沒好就先讓劇情走，圖到了再翻出來
         _showScenePage: function(cacheId, prompt) {
             const mem = this._sceneMemCache[cacheId]; if (mem) { this._openScenePage(cacheId, prompt, mem, true); return true; }
+            const gen = this._scenePlayGen;
             (async () => {
-                const url = await this._safeFetchScene(cacheId, prompt); if (url) { this._openScenePage(cacheId, prompt, url, false); return; }
-                const ov = document.getElementById('scene-cg-overlay'); if (!ov) return; ov.classList.remove('scene-cg-page'); ov.classList.add('active'); this._sceneCgCur = { cacheId, prompt }; this._setSceneCgFailed(true);
+                const url = await this._safeFetchScene(cacheId, prompt); if (url) { this._lateScenePage(gen, cacheId, prompt, url); return; }
+                const ov = document.getElementById('scene-cg-overlay'); if (!ov || gen !== this._scenePlayGen || this._scenePageOpen()) return; ov.classList.remove('scene-cg-page'); ov.classList.add('active'); this._sceneCgCur = { cacheId, prompt }; this._setSceneCgFailed(true);
             })(); return false;
         },
+        _scenePageOpen: function() { const ov = document.getElementById('scene-cg-overlay'); return !!(ov && ov.classList.contains('scene-cg-page') && ov.classList.contains('active')); },
+        // 記憶體裡已經有圖、而且是漫畫頁 → 回它的提示詞；其他回 undefined（照原本只有 ID 的路走）
+        _scenePagePrompt: function(cacheId) { const p = (this._scenePrompts || {})[cacheId]; return (cacheId && this._sceneMemCache[cacheId] && this._isScenePage(p)) ? p : undefined; },
+        // 晚到的漫畫頁：換了一份劇本就不翻出來；眼前已經有一頁就排隊，點掉再翻
+        _lateScenePage: function(gen, cacheId, prompt, url) {
+            if (gen !== this._scenePlayGen) return;
+            if (this._scenePageOpen()) { (this._scenePageWait || (this._scenePageWait = [])).push({ cacheId, prompt }); return; }
+            this._openScenePage(cacheId, prompt, url, false);
+        },
         _sceneCgTap: function() {
-            const ov = document.getElementById('scene-cg-overlay'), page = ov && ov.classList.contains('scene-cg-page') && ov.classList.contains('active');
-            if (page && !this._scenePageSeq) { ov.classList.remove('active'); return; }   // 劇情走到一半才翻出來的：收起來就好，不吃掉一句
-            this.next();
+            const page = this._scenePageOpen();
+            if (page && !this._scenePageSeq) { document.getElementById('scene-cg-overlay').classList.remove('active'); this._channel?.schedule(); }   // 劇情走到一半才翻出來的：收起來就好，不吃掉一句
+            else this.next();
+            if (page && !this._scenePageOpen()) { const w = (this._scenePageWait || []).shift(), url = w && this._sceneMemCache[w.cacheId]; if (url) this._openScenePage(w.cacheId, w.prompt, url, false); }
         },
         retrySceneCgFromMenu: function() {
             this.closeMore();

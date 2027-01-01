@@ -2360,6 +2360,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             if (imgTab === 'novelai' && window._naiPackNow) window._naiPackNow();   // 卡片上的「用在哪」：用途表改過分配就不一樣了
             if (imgTab === 'custom_api') _renderImgStyles();   // 我的畫風 2026-11-17 搬進自訂接口那頁
             if (imgTab === 'tavern_sd') _paintTavernSd();
+            if (imgTab === 'scene' && window._paintSceneFormat) window._paintSceneFormat();   // 剛在分配表換過接口，提醒要跟著換
         };
         imgTabButtons.forEach(b => b.addEventListener('click', () => window._switchImgTab(b.dataset.imgtab)));
         // 🍺 酒館那頁沒有要填的（生圖全照酒館「圖像生成」擴充那邊）：顯示那邊現在選的後端，名字照酒館自己下拉單上的字。

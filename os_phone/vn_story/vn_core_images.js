@@ -917,6 +917,14 @@
             return { cacheId, prompt };
         },
 
+        // 正文只存 ID 的漫畫頁（重整後回來看）：先從相簿搬進記憶體，播到時才會停在那一頁，不會晚一句才蓋上來。只讀相簿、不生圖
+        _prewarmScenePage: async function(cacheId) {
+            try {
+                if (this._sceneMemCache[cacheId]) return;
+                const c = await VN_Cache.get('scene_cache', cacheId);
+                if (c && c.url && this._isScenePage(c.prompt)) await this._safeFetchScene(cacheId, c.prompt);
+            } catch (e) {}
+        },
         _prewarmScenes: function() {
             const tasks = [];
             const seen = new Set();
@@ -927,6 +935,7 @@
                 if (line.startsWith('[Scene|')) {
                     const parts = line.slice(7, -1).split('|');
                     const cacheId = parts[0], prompt = parts[1];
+                    if (cacheId && !prompt) { this._prewarmScenePage(cacheId); continue; }
                     if (!cacheId || !prompt || seen.has(cacheId)) continue;
                     seen.add(cacheId); tasks.push({ cacheId, prompt });
                 }
@@ -977,6 +986,7 @@
 
         // 去重包裝：同一 cacheId 若已在生成中(預熱/現場)，共用同一個 promise（同 _safeFetchBg）
         _safeFetchScene: function(cacheId, prompt, force) {
+            if (prompt) (this._scenePrompts || (this._scenePrompts = {}))[cacheId] = prompt;
             if (this._sceneMemCache[cacheId]) return Promise.resolve(this._sceneMemCache[cacheId]);
             if (this._sceneInflight[cacheId]) return this._sceneInflight[cacheId];
             // 這個 cacheId 剛生圖失敗過(如拼車撞 NAI 429) → 不自動重打：否則「預熱→插入→渲染」序列會同一張各打一次、白燒額度又易被風控。
@@ -1002,6 +1012,9 @@
             const cacheId = cur.cacheId, prompt = cur.prompt;
             const cgImg = document.getElementById('scene-cg-img');
             const btn   = document.getElementById('scene-cg-retry');
+            // 漫畫頁：重畫失敗要把舊的那頁放回來（蓋滿畫面的東西不能變成失敗卡，點下去會在看不到的地方跳句）；
+            //   等圖時翻到別頁、換了一章，回來的圖只進快取
+            const page = this._isScenePage(prompt), wasOpen = page && this._scenePageOpen(), gen = this._scenePlayGen, oldUrl = page ? this._sceneMemCache[cacheId] : ''; let oldRec = null;
             if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
             try {
                 delete this._sceneMemCache[cacheId];
@@ -1011,6 +1024,7 @@
                 // 刪舊圖前先把「畫到誰」讀回來登記，重生才帶得到參考圖
                 try {
                     const _old = await VN_Cache.get('scene_cache', cacheId);
+                    if (page) oldRec = _old;
                     const _IM = (window.parent || window).OS_IMAGE_MANAGER;
                     if (_old && Array.isArray(_old.cast) && _old.cast.length && _IM && _IM.setSceneCast) _IM.setSceneCast(prompt, _old.cast);
                     if (_old && _old.rating && _IM && _IM.setSceneRating) _IM.setSceneRating(prompt, _old.rating);
@@ -1018,6 +1032,16 @@
                 try { await VN_Cache.delete('scene_cache', cacheId); } catch (e) {}
                 // force：上面清的是這邊兩層，生圖那邊（OS_IMAGE_MANAGER._urlCache）還記著同一句的舊圖
                 const url = await this._safeFetchScene(cacheId, prompt, true);
+                if (page) {
+                    const mine = gen === this._scenePlayGen && this._sceneCgCur === cur;
+                    if (!url && oldRec) { try { await VN_Cache.set('scene_cache', cacheId, oldRec); } catch (e) {} }
+                    if (!url && oldUrl && gen === this._scenePlayGen) { this._sceneMemCache[cacheId] = oldUrl; delete this._sceneFailed[cacheId]; }
+                    if (!mine) return;
+                    if (url) { if (!wasOpen) this._openScenePage(cacheId, prompt, url, false); else if (this._scenePageOpen()) { cgImg.src = url; this._setSceneCgFailed(false); } }
+                    else if (oldUrl) { try { AUI.toastr.warning('這頁沒重畫成功，先留著原本的'); } catch (e) {} }
+                    else this._setSceneCgFailed(true);
+                    return;
+                }
                 if (url && cgImg) { cgImg.src = url; this._setSceneCgFailed(false); }
                 else { this._setSceneCgFailed(true); }   // 還是失敗(朋友還在生) → 維持佔位卡，可再按
             } finally {

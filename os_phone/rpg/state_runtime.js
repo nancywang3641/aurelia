@@ -1178,7 +1178,7 @@ ${_memoryRulesText()}
     //   prompt 開頭寫了 nsfw 的照 nsfw 算（露骨場面規範本來就要加）；沒標＝''，生圖那邊照插圖接口不分
     function _sceneRatingOf(s) {
         if (/^\s*nsfw\b/i.test(String((s && s.prompt) || ''))) return 'nsfw';
-        const r = String((s && (s.rating ?? s.nsfw)) ?? '').trim().toLowerCase();
+        const r = String((s && (s.rating ?? s.nsfw ?? (s.comic && (s.comic.rating ?? s.comic.nsfw)))) ?? '').trim().toLowerCase();
         if (r === 'true') return 'nsfw';
         if (r === 'false') return 'sfw';
         if (/\bnsfw\b|explicit|r-?18|限制/.test(r)) return 'nsfw';
@@ -1201,17 +1201,19 @@ ${_memoryRulesText()}
     // 附加在 prompt 後面：要求同一個 JSON 多吐 "scenes"（場景插圖）。
     // ★ 定位用「編號段落 + after_paragraph 數字」——AI 只挑數字、絕不抄原文（避免簡繁/改寫/引舊訊息對不上）。
     // 一張插圖的提示詞：漫畫頁（scenes[].comic）交給 OS_COMIC 組成一條字串，單張照舊
-    function _sceneTextOf(s, map, expand, used) {
+    //   cm＝這一輪「有叫它畫漫畫頁」：沒叫卻自己交 comic 來的不認，照單張
+    function _sceneTextOf(s, map, expand, used, cm) {
         const C = win.OS_COMIC;
-        if (C && s && s.comic) { const t = C.build(s.comic, id => map ? expand(id, map, []) : String(id || '').replace(/#/g, '')); if (t) return t; }
+        if (cm && C && s && s.comic) { const t = C.build(s.comic, id => map ? expand(id, map, []) : String(id || '').replace(/#/g, '')); if (t) return t; }
         return _scrubSceneCounts(map ? expand(s.prompt, map, used) : s.prompt);
     }
     // 畫到誰：漫畫頁的代號在每格的 who 裡
-    const _sceneIdText = s => (s && s.comic && Array.isArray(s.comic.panels)) ? s.comic.panels.map(p => (Array.isArray(p && p.who) ? p.who : []).map(w => (w && w.id) || w || '').join(' ')).join(' ') : (s && s.prompt);
+    const _sceneIdText = (s, cm) => (cm && s && s.comic && win.OS_COMIC) ? win.OS_COMIC.ids(s.comic) : (s && s.prompt);
+    const _sceneObjs = a => (Array.isArray(a) ? a : []).filter(s => s && typeof s === 'object');   // 清單裡混了 null 就拿掉，別讓一筆壞的害整批沒了
     const _comicOn = () => { try { return !!(win.OS_COMIC && win.OS_COMIC.on()); } catch (e) { return false; } };
 
     function _sceneAddendum(userPrompt, numberedText, looksRef, nameList) {
-        const _cm = _comicOn(); if (_cm) userPrompt = win.OS_COMIC.rule();
+        const _cm = _comicOn(); if (_cm) userPrompt = win.OS_COMIC.rule(!(nameList && nameList.length));
         // nameList 非空 = ##代號/角色名##佔位模式（不塞外觀大塊、AI 只寫動作場景、系統事後展開）；否則 = 外觀錨點模式（整塊塞）
         //   nameList = [{code:'C1', name:'小米'}, ...]；代號只在這通 prompt 內有效，AI 用代號最準(簡繁/暱稱免對錯)
         //   佔位用 ## ## 不用 {{}}：NAI 的 {{}} 是權重語法、會跟底詞/預設包撞，## 才安全
@@ -1232,9 +1234,9 @@ ${charBlock}
 - 每張插圖輸出 "after_paragraph"：一個數字，代表這張圖要出現在哪個編號段落「之後」。
 - 不要複製、不要引用原文文字，只給數字編號。
 - 上方規範若要求每張插圖先輸出 summary/pov 等思考欄位，照規範輸出、放在 "prompt" 之前（系統讀 after_paragraph、prompt，規範有要求 rating 的話也讀 rating；其他欄位無害）。
-- 格式範例：${_cm ? win.OS_COMIC.FORMAT : '{ "scenes": [ { "after_paragraph": 3, "prompt": "..." }, { "after_paragraph": 7, "prompt": "..." } ] }'}
+- 格式範例：${_cm ? win.OS_COMIC.format(!(nameList && nameList.length)) : '{ "scenes": [ { "after_paragraph": 3, "prompt": "..." }, { "after_paragraph": 7, "prompt": "..." } ] }'}
 
-【本輪最新劇情（編號段落）】
+${_cm ? win.OS_COMIC.LAST.trim() + '\n\n' : ''}【本輪最新劇情（編號段落）】
 ${numberedText}`;
     }
 
@@ -1336,7 +1338,8 @@ ${numberedText}`;
             const wantMemory = !_isStandalone() && !!(pendingMem && win.OS_VECTOR_ENGINE?.isEnabled?.() === true && typeof win.OS_VECTOR_ENGINE?.ingestEntries === 'function');
             // 場景插圖（副模型版）：搭便車在這通副模型多吐 scenes（不另開呼叫）
             const _sceneCfg = (function(){ try { return (JSON.parse(localStorage.getItem('os_image_config')||'{}').sceneGen) || {}; } catch(e){ return {}; } })();
-            const _scenePromptText = _pickScenePrompt(_sceneCfg);
+            const _sceneComic = _comicOn();   // 這一輪叫的是哪種格式，回來時照這個讀（中途改設定不影響這輪）
+            const _scenePromptText = _pickScenePrompt(_sceneCfg) || (_sceneComic ? 'comic' : '');   // 漫畫頁用內建規則，插圖指令那格空著也要畫
             // 建檔/套預設的「初始填充」傳 skipScenes:true → 只填狀態、不搭便車生場景插圖（建檔不是劇情推進，不該生圖）
             // 開了「獨立插圖副模型」→ 搭便車插圖停（改走 extractScenesStandalone 那條獨立通）；沒開＝照舊搭便車
             // 🧩 PWA 這通不做的是「記憶」與「NPC 檔案」：那兩樣各自掛在 VN_CHAPTER_SAVED 上跑自己的副模型，
@@ -1667,7 +1670,8 @@ ${numberedText}`;
             // --- 場景插圖（副模型版）：把 scenes 交給渲染器（認 message_id 回填、防 desync）---
             const _sceneSkip = (wantScenes && _sceneDrawP) ? !(await _sceneDrawP) : false;
             if (_sceneSkip && Array.isArray(json.scenes) && json.scenes.length) console.log('🧭 [State Runtime] 場景插圖：跟最近幾張差不多，這章的 ' + json.scenes.length + ' 張不派發');
-            if (wantScenes && !_sceneSkip && !_floorMoved && Array.isArray(json.scenes) && json.scenes.length && win.VN_SceneInsert?.fromExtract) {
+            json.scenes = _sceneObjs(json.scenes);
+            if (wantScenes && !_sceneSkip && !_floorMoved && json.scenes.length && win.VN_SceneInsert?.fromExtract) {
                 try {
                     // AI 只給段號 → 換成程式自己存的那段原文(逐字)當錨點；VN_SceneInsert 拿原文去 VN 劇本逐字對位
                     const mapped = json.scenes.map(s => {
@@ -1677,11 +1681,11 @@ ${numberedText}`;
                         else if (s.after) after = String(s.after);  // 舊格式相容（AI 真給了引文）
                         // 佔位模式：把 ##角色名## 換成登記表外觀（頭像詞→AVS→留原名）；非佔位模式 _looksMap=null 不動
                         const _used = [];
-                        const _p = _sceneTextOf(s, _looksMap, _expandSceneNames, _used);
+                        const _p = _sceneTextOf(s, _looksMap, _expandSceneNames, _used, _sceneComic);
                         _warnExtraPersons(_p, _used);
                         _warnTrailingInteraction(_p);
-                        return { after: after, prompt: _p, cast: _looksMap ? _sceneCastOf(_sceneIdText(s), _looksMap) : [], rating: _sceneRatingOf(s) };
-                    }).filter(s => s && s.prompt);
+                        return { after: after, prompt: _p, cast: _looksMap ? _sceneCastOf(_sceneIdText(s, _sceneComic), _looksMap) : [], rating: _sceneRatingOf(s) };
+                    }).filter(s => s && s.prompt).slice(0, _sceneComic ? 1 : undefined);   // 漫畫頁一輪一頁
                     win.VN_SceneInsert.fromExtract(mapped, { chatId: chatId, msgId: lastId, t0: _t0 });
                     _sceneRemember(chatId, lastId, mapped);
                     console.log(`🖼️ [State Runtime] 場景插圖：派發 ${mapped.length} 張 段號[${json.scenes.map(s => s.after_paragraph ?? s.afterParagraph ?? '?').join(',')}]/共${_sceneParas.length}段 (msg#${lastId})`);
@@ -1770,8 +1774,9 @@ ${numberedText}`;
     function _willMakeScenes() {
         try { if (localStorage.getItem('vn_scene_enabled') === '0') return ''; } catch (e) {}
         const sg = (function () { try { return (JSON.parse(localStorage.getItem('os_image_config') || '{}').sceneGen) || {}; } catch (e) { return {}; } })();
-        if (sg.standaloneEnabled) return String(sg.standaloneSpec || '').trim() ? 'standalone' : '';
-        if (sg.extractEnabled && _pickScenePrompt(sg) && isEnabled()) return 'ride';
+        const _cm = _comicOn();   // 漫畫頁用內建規則，不看那兩格有沒有寫
+        if (sg.standaloneEnabled) return (_cm || String(sg.standaloneSpec || '').trim()) ? 'standalone' : '';
+        if (sg.extractEnabled && (_cm || _pickScenePrompt(sg)) && isEnabled()) return 'ride';
         return '';
     }
 
@@ -1868,8 +1873,9 @@ ${numberedText}`;
             if (win.__AURELIA_SUMMARIZING) return;
             const sg = (function () { try { return (JSON.parse(localStorage.getItem('os_image_config') || '{}').sceneGen) || {}; } catch (e) { return {}; } })();
             if (!sg.standaloneEnabled) return;
+            const _sceneComic = _comicOn();
             const spec = String(sg.standaloneSpec || '').trim();
-            if (!spec) return;
+            if (!spec && !_sceneComic) return;
             if (!win.OS_API?.chatSecondary || !win.VN_SceneInsert?.fromExtract) return;
             const chatId = getChatId();
             if (!chatId) return;
@@ -1926,7 +1932,7 @@ ${numberedText}`;
                 _safe = win.OS_API?.sceneSafeRules ? win.OS_API.sceneSafeRules(_svc) : '';
             } catch (e) {}
             const messages = [
-                { role: 'system', content: (_comicOn() ? win.OS_COMIC.rule() : spec) + _override + _facesNote + _safe + (_comicOn() ? '\n- 這一輪畫漫畫頁：上面說的 "prompt" 一律換成 "comic"，格式照這個：' + win.OS_COMIC.FORMAT : '') + (_draw ? '' : '\n- 這一章跟最近幾張插圖的畫面差不多，不用插圖："scenes" 給空陣列 []。') },
+                { role: 'system', content: (_sceneComic ? win.OS_COMIC.rule() : spec) + _override + _facesNote + _safe + (_sceneComic ? '\n- 這一輪畫漫畫頁：上面說的 "prompt" 一律換成 "comic"，格式照這個：' + win.OS_COMIC.format() + win.OS_COMIC.LAST : '') + (_draw ? '' : '\n- 這一章跟最近幾張插圖的畫面差不多，不用插圖："scenes" 給空陣列 []。') },
                 { role: 'user', content: userMsg }
             ];
             // ⏱️ 等多久（11-18：插圖有調用、劇情裡卻沒插——那通 90 秒才回，60 秒就丟掉了）：
@@ -1960,18 +1966,19 @@ ${numberedText}`;
             }
             const json = extractJSON(raw);
             try { if (_faces && json) await win.VN_FREE_MODE.commitFill(_faces, json.faces, chatId); } catch (e) {}   // 這章沒挑到插圖也照存表情
-            if (!json || !Array.isArray(json.scenes) || !json.scenes.length) { console.warn('[獨立插圖] 輸出不含 scenes'); return; }
+            if (json) json.scenes = _sceneObjs(json.scenes);
+            if (!json || !json.scenes.length) { console.warn('[獨立插圖] 輸出不含 scenes'); return; }
             const mapped = json.scenes.map(s => {
                 let after = '';
                 const n = parseInt(s.after_paragraph ?? s.afterParagraph ?? '', 10);
                 if (n >= 1 && paras[n - 1]) after = paras[n - 1];
                 else if (s.after) after = String(s.after);
                 const _used = [];
-                const _p = _sceneTextOf(s, looksMap, _expandHashNames, _used);
+                const _p = _sceneTextOf(s, looksMap, _expandHashNames, _used, _sceneComic);
                 _warnExtraPersons(_p, _used);
                 _warnTrailingInteraction(_p);
-                return { after, prompt: _p, cast: _sceneCastOf(_sceneIdText(s), looksMap), rating: _sceneRatingOf(s) };
-            }).filter(s => s && s.prompt);
+                return { after, prompt: _p, cast: _sceneCastOf(_sceneIdText(s, _sceneComic), looksMap), rating: _sceneRatingOf(s) };
+            }).filter(s => s && s.prompt).slice(0, _sceneComic ? 1 : undefined);
             if (mapped.length) {
                 // 派發對位 msgId 用 getChatMessages(-1) 的「窗口號」lastId——跟 VN(_currentMessageId/loadScript)同一個 id 空間。
                 // ⚠️別用 _trueLastId(/api/chats/search 的磁碟真號)：懶載大聊天(如 493 樓只載入窗口顯示 101)時，真號(493)≠VN 窗口號(101)、差 392 插不進。

@@ -602,11 +602,15 @@
         // (詞:1.3) 是給 NAI／ComfyUI 的權重寫法，自訂接口（GPT 那種）只會照字面讀進去：插圖送自訂接口時拿掉括號和數字，留詞
         _sceneText: function(prompt, options) {
             if (!options || options.use !== 'scene') return prompt;
+            if (win.OS_COMIC && win.OS_COMIC.is(prompt)) return prompt;   // 漫畫頁到 flat 才洗，不然台詞裡的 (10:30) 也會被當權重拿掉
             return (options.provider || this.serviceForUse('scene')) === 'custom_api' ? this._stripWeights(prompt) : prompt;
         },
         _stripWeights: function(prompt) {
             return String(prompt || '').replace(/\(([^()]*?)\s*:\s*-?[\d.]+\s*\)/g, '$1').replace(/\s{2,}/g, ' ').trim();
         },
+
+        // 漫畫頁：預設的底詞、負詞裡「不要字、不要分格」那些先拿掉（NAI 那條在 _genNovelAI 自己做）
+        _comicOk: function(t, options) { return (options && options._comic && win.OS_COMIC) ? win.OS_COMIC.allow(t) : t; },
 
         // --- 核心生成函數 (整合翻譯 + cache) ---
         generate: async function(prompt, type = 'scene', options = {}) {
@@ -652,7 +656,7 @@
             // options.provider 可「單次」覆蓋桶選擇（給 VN 面板、應用各自選接口用）；沒給就走該 type 的桶
             const service = (['novelai', 'tavern_sd', 'comfyui_direct', 'custom_api'].includes(options.provider)) ? options.provider : this.serviceFor(type);
             this._noteImgSent({ type: type, service: service, prompt: englishPrompt });   // 見 _noteImgSent：給她自己看送了什麼
-            if (service !== 'novelai' && win.OS_COMIC && win.OS_COMIC.is(englishPrompt)) { englishPrompt = win.OS_COMIC.flat(englishPrompt); options = Object.assign({}, options, win.OS_COMIC.SIZE); }
+            if (service !== 'novelai' && win.OS_COMIC && win.OS_COMIC.is(englishPrompt)) { englishPrompt = win.OS_COMIC.flat(englishPrompt, service === 'custom_api' ? this._stripWeights : null); options = Object.assign({}, options, win.OS_COMIC.SIZE, { _comic: true }); }
             let result;
             if (service === 'custom_api') {
                 console.log('[ImageManager] Final Prompt [' + type + '→自訂接口]: ' + englishPrompt);
@@ -786,7 +790,7 @@
             // 底詞：以前設定頁有一格，接在每張提示詞後面。2026-11-17 併進「我的畫風」（每列自己選，_applyUse 拼在句首），
             //   設定頁那格拿掉了、存的字已轉成一包畫風。這裡留著讀，只給呼叫端自己帶 customApi.basePrompt 的情況。
             //   options.raw 是「原樣送」的呼叫（她按原圖重生那種），不套。
-            const _basePrompt = String(cfg.basePrompt || '').trim();
+            const _basePrompt = this._comicOk(String(cfg.basePrompt || '').trim(), options);
 
             // 網址容錯：站方通常給到 .../v1，但她也可能整條貼進來
             const base = rawUrl.replace(/\/+$/, '');
@@ -818,13 +822,14 @@
             // 底詞接在後面：SD 那種吃逗號串接，OpenAI 那種吃自然語言、隔一個空行讀起來才是「另一句要求」。
             // 🎥 OpenAI 格式那邊是「讀句子」的模型：權重括號跟 Danbooru 取景詞對它無效，先翻成話（見 _naturalizePrompt）。
             //    在接底詞之前做：底詞是她自己寫的句子，不該被動。SD WebUI 格式照舊吃標籤，一個字不碰。
-            const _base = isSd ? prompt : this._naturalizePrompt(prompt);
+            //    漫畫頁不翻：那支會把每格的 close-up 拿掉、改成整張拍臉，台詞也會被動到
+            const _base = (isSd || options._comic) ? prompt : this._naturalizePrompt(prompt);
             const _p = (!_basePrompt || options.raw) ? _base
                 : (isSd ? (_base + ', ' + _basePrompt) : (_base + '\n\n' + _basePrompt));
             // 回填那筆記錄：上面記的是「接底詞之前」的字，真正出門的是這個
             this._noteImgSent({ patch: true, sent: _p, base: _basePrompt, raw: !!options.raw });
             const body = isSd
-                ? { prompt: _p, negative_prompt: options.negativePrompt || '', width: width, height: height }
+                ? { prompt: _p, negative_prompt: this._comicOk(options.negativePrompt || '', options), width: width, height: height }
                 : { model: model, prompt: _p, n: 1, size: _official ? _snapSize() : (width + 'x' + height) };
             // dall-e 回的是一小時就過期的網址，存進聊天記錄隔天就是破圖 → 要它直接回圖檔本體。
             // gpt-image-1 本來就只回圖檔本體，而且不收這個參數，所以不能一律加。
@@ -1000,7 +1005,7 @@
 
             const t = this.config.tavernSd || {};
             const args = ['quiet=true', 'gallery=false', 'extend=false'];
-            const neg = options.negativePrompt || t.negative;
+            const neg = this._comicOk(options.negativePrompt || t.negative, options);
             if (neg) args.push('negative="' + String(neg).replace(/"/g, '') + '"');
             if (options.seed) args.push('seed=' + options.seed);
             const w = options.width || t.width;  if (w) args.push('width=' + w);
@@ -1112,8 +1117,8 @@
             const ctx = (win.SillyTavern && win.SillyTavern.getContext) ? win.SillyTavern.getContext() : null;
             const headers = (ctx && ctx.getRequestHeaders && ctx.getRequestHeaders()) || { 'Content-Type': 'application/json' };
 
-            let posText = this._composePos(cfg, prompt, type);
-            let negText = options.negativePrompt || cfg.negPrompt || '';
+            let posText = this._composePos(options._comic ? Object.assign({}, cfg, { basePrompt: this._comicOk(cfg.basePrompt, options) }) : cfg, prompt, type);
+            let negText = this._comicOk(options.negativePrompt || cfg.negPrompt || '', options);
             // options.extraNegative：接在既有負詞後面(不取代)→立繪負詞欄用，保留 comfy 面板負詞
             if (options.extraNegative) negText = [negText, options.extraNegative].filter(Boolean).join(', ');
             let wf;

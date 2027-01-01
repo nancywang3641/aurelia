@@ -11,7 +11,7 @@
     'use strict';
     const win = window.parent || window;
     const MARK = 'comic_page', SEP = ' § ', NL = ' ¶ ';
-    const MAX_PANELS = 5, MAX_LINES = 6, MAX_SAY = 24;
+    const MAX_PANELS = 5, MAX_WHO = 2, MAX_LINES = 6, MAX_SAY = 24;
     const STYLE = 'comic, manga page, multiple panels, full color, clean lineart, speech bubble, text, chinese text';
 
     const str = v => String(v == null ? '' : v).replace(/[§¶]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -23,18 +23,23 @@
     const is = s => String(s || '').indexOf(MARK + SEP.trimEnd()) >= 0;
 
     // ── 給副模型的規則（取代單張插圖的規範；定位、角色代號那兩段照舊由呼叫端接在後面）──
-    function rule() {
+    //   noCode＝這輪沒給角色代號（關了角色名佔位）：id 直接寫英文外觀
+    function rule(noCode) {
         return `這一輪的插圖畫成「一頁漫畫」：只輸出 1 張，把本輪最有戲的一小段拆成 2～4 格。
 - 挑連續、看得懂前因後果的一段（例：發現 → 反應 → 動作），不要把整章塞進一頁。
+- 每張都要標 "rating"（放在 after_paragraph 旁邊）：整頁只要有一格露骨或裸露就寫 "nsfw"，其他寫 "sfw"。
 - 每格只做一件事、最多 2 個人；有一格拉近拍臉或手，有一格拍出地點，不要每格都一樣遠。
 - "width"：這格占整排寫 "wide"，占半排寫 "half"。half 要連著兩格才排得成一排。
 - "shot"：英文，這格的鏡頭和地點、光線、重要物件（close-up, from above, wide shot…）。不要寫人物長相。
-- "who"：這格畫到的人。"id" 已登記角色寫 ##代號##；沒登記的人寫英文外觀。"sex" 寫 boy／girl／other。"act" 英文，只寫他在這格的動作、表情、這時的穿著。同一個人出現在幾格就寫幾次。
-- "say"：這格說出口的話，照原文語言，挑最關鍵的短句，每句最多 ${MAX_SAY} 個字，整頁最多 ${MAX_LINES} 句；沒人說話就不寫。旁白和心聲不要放進來。
-- "sfx"：這格的音效字，最多 1 個，沒有就不寫。
-- 主角沒有登記外觀時，只拍他的背影、手或剪影，不要自己編長相。`;
+- "who"：這格畫到的人。${noCode ? '"id" 寫他的英文外觀（髮色、眼色、體型），同一個人每格照抄同一串，不要寫名字。' : '"id" 已登記角色寫 ##代號##；沒登記的人寫英文外觀。'}"sex" 寫 boy／girl／other。"act" 英文，只寫他在這格的動作、表情、這時的穿著。同一個人出現在幾格就寫幾次。
+- "say"：這格說出口的話，照原文語言，挑最關鍵的短句，"id" 跟 who 裡那個人寫一樣，每句最多 ${MAX_SAY} 個字，整頁最多 ${MAX_LINES} 句；沒人說話就不寫。旁白和心聲不要放進來。
+- "sfx"：這格的音效字，最多 1 個，沒有就不寫。`;
     }
+    // 接在最後面：前面共用的角色說明叫模型「沒登記的人自己寫完整外觀」，主角是例外，要放後面才壓得過
+    const LAST = '\n- 例外：主角（玩家自己）沒有登記外觀時，不要替他編長相，"id" 只寫 protagonist，只拍背影、手或剪影。';
     const FORMAT = '{ "scenes": [ { "after_paragraph": 6, "rating": "sfw", "comic": { "panels": [ { "width": "wide", "shot": "wide shot, rainy street at night, neon signs", "who": [ { "id": "##C1##", "sex": "boy", "act": "from behind, standing under the eaves" } ] }, { "width": "half", "shot": "close-up, warm light", "who": [ { "id": "##C2##", "sex": "girl", "act": "looking back over her shoulder, surprised" } ], "say": [ { "id": "##C2##", "text": "你怎麼在這？" } ] }, { "width": "half", "shot": "close-up of a hand holding out an umbrella", "who": [ { "id": "##C1##", "sex": "boy", "act": "holding out an umbrella" } ], "say": [ { "id": "##C1##", "text": "路過。" } ] } ] } } ] }';
+
+    const format = noCode => noCode ? FORMAT.replace(/##C1##/g, 'short black hair, grey eyes, tall').replace(/##C2##/g, 'long brown hair, amber eyes, slender') : FORMAT;
 
     // ── 排版：wide 一排一格、half 兩格一排（落單的 half 當 wide）→ 每格的位置（0～1）──
     function layout(panels) {
@@ -55,26 +60,47 @@
     const look = s => str(s).split(',').map(t => t.trim()).filter(t => t && !DROP.test(bare(t))).join(', ');
     const sexOf = (w, raw) => { const s = String(w.sex || '').toLowerCase(); if (/^(girl|female|woman|f)/.test(s)) return 'girl'; if (/^(boy|male|man|m)/.test(s)) return 'boy'; if (/\b1?girl|\bwoman\b|\bfemale\b/i.test(raw)) return 'girl'; if (/\b1?boy|\bman\b|\bmale\b/i.test(raw)) return 'boy'; return 'other'; };
 
+    // 代號認人：##C1##、## c1 ## 算同一個
+    const key = v => String(v == null ? '' : v).replace(/#/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    // 副模型交來的格子先整理成一種樣子（who、say 可能是單一物件或字串）；沒有鏡頭、沒有人、沒有話的空格子丟掉
+    function clean(comic) {
+        return arr(comic && comic.panels).filter(p => p && typeof p === 'object').map(p => ({
+            width: p.width, shot: str(p.shot), sfx: str(Array.isArray(p.sfx) ? p.sfx[0] : p.sfx).slice(0, 12),
+            who: arr(p.who).map(w => typeof w === 'string' ? { id: w } : w).filter(w => w && (str(w.id) || str(w.act))).slice(0, MAX_WHO),
+            say: arr(p.say).map(q => typeof q === 'string' ? { text: q } : q).filter(q => q && str(q.text)).map(q => ({ id: str(q.id), text: str(q.text).replace(/^[「『“"]+|[」』”"]+$/g, '').slice(0, MAX_SAY + 6) })),
+        })).filter(p => p.shot || p.who.length || p.say.length).slice(0, MAX_PANELS);
+    }
+    const ids = comic => clean(comic).map(p => p.who.map(w => String(w.id || '')).join(' ')).join(' ');   // 這頁畫到誰（登記參考圖用）
+    // 泡泡是誰的：同一格兩個人時要講左右，不然兩人的台詞對調也看不出來
+    function owners(said, who, at) {
+        const side = i => who.length < 2 ? 'the character' : i === 0 ? 'the character on the left' : 'the character on the right';
+        const by = said.map(q => { const i = at(q); return i >= 0 ? side(i) : i === -2 ? 'someone outside the panel' : ''; });
+        if (who.length < 2 && by.every(t => t === 'the character' || !t)) return '';
+        return said.length === 1 ? (by[0] ? ' spoken by ' + by[0] : '') : by.every(Boolean) ? ', in reading order spoken by ' + by.join(', then ') : '';
+    }
+
     // 副模型的分格資料 → 一條字串；expand(代號) 回外觀（每次都給完整的：每格的人是各自獨立的一段）。讀不出格子回 ''
     function build(comic, expand) {
-        const panels = arr(comic && comic.panels).filter(p => p && typeof p === 'object').slice(0, MAX_PANELS); if (!panels.length) return '';
-        const L = layout(panels), folk = [], lines = [], desc = [], ids = {};
+        const panels = clean(comic); if (!panels.length) return '';
+        const L = layout(panels), folk = [], lines = [], desc = [], ppl = {};
         panels.forEach((p, i) => {
-            const b = L.box[i], who = arr(p.who).map(w => typeof w === 'string' ? { id: w } : w).filter(w => w && (w.id || w.act)).slice(0, 3);
-            const say = arr(p.say).map(q => typeof q === 'string' ? { text: q } : q).filter(q => q && str(q.text)).map(q => ({ id: str(q.id), text: str(q.text).replace(/^[「『“"]+|[」』”"]+$/g, '').slice(0, MAX_SAY + 6) }));
-            const used = say.slice(0, Math.max(0, MAX_LINES - lines.length)); used.forEach(q => lines.push(q.text));
-            const sfx = str(Array.isArray(p.sfx) ? p.sfx[0] : p.sfx).slice(0, 12), at = where(b);
-            desc.push('Panel ' + (i + 1) + ' is ' + at + ': ' + (str(p.shot).replace(/[.\s]+$/, '') || 'the scene') + (who.length ? '' : ', no humans') + (used.length ? ', with ' + (used.length > 1 ? used.length + ' speech bubbles' : 'a speech bubble') : ', no speech bubble') + '.' + (sfx ? ' Free-standing hand-drawn sound effect text "' + sfx + '" in panel ' + (i + 1) + '.' : ''));
+            const b = L.box[i], who = p.who;
+            const used = p.say.slice(0, Math.max(0, MAX_LINES - lines.length)); used.forEach(q => lines.push(q.text));
+            const sfx = p.sfx, at = where(b), faces = who.map(w => key(expand ? expand(String(w.id || '')) : w.id));
+            // 這句是這格第幾個人說的：代號、名字混著寫就比展開後的外觀；登記過、但不在這格的人＝-2（畫面外）；認不出來＝只有一個人就算他的
+            const at2 = q => { const k = key(q.id), f = key(expand && q.id ? expand(q.id) : q.id); let i = who.findIndex(w => k && key(w.id) === k); if (i < 0) i = faces.findIndex(t => f && t === f); return i >= 0 ? i : (k && f !== k) ? -2 : who.length === 1 ? 0 : -1; };
+            desc.push('Panel ' + (i + 1) + ' is ' + at + ': ' + (p.shot.replace(/[.\s]+$/, '') || 'the scene') + (who.length ? '' : ', no humans') + (used.length ? ', with ' + (used.length > 1 ? used.length + ' speech bubbles' : 'one speech bubble') + ' inside panel ' + (i + 1) + owners(used, who, at2) : ', no speech bubble') + '.' + (sfx ? ' Free-standing hand-drawn sound effect text "' + sfx + '" in panel ' + (i + 1) + '.' : ''));
             who.forEach((w, k) => {
-                const raw = String(w.id || ''), full = expand ? String(expand(raw) || '') : raw, sex = sexOf(w, full); ids[raw.replace(/#/g, '').trim().toLowerCase() || full] = sex;
-                const mine = used.filter(q => q.id && q.id === str(w.id)).length || (used.length && who.length === 1 ? used.length : 0);
+                const raw = String(w.id || ''), full = expand ? String(expand(raw) || '') : raw, sex = sexOf(w, full); ppl[key(full) || 'anon' + k] = sex;   // 照展開後的外觀算人數：代號和名字混著寫還是同一個人；沒寫 id 的照同格第幾個算
+                const mine = used.some(q => at2(q) === k);
                 const x = b.x0 + (b.x1 - b.x0) * ((k + 1) / (who.length + 1)), y = (b.y0 + b.y1) / 2;
                 folk.push('@' + x.toFixed(2) + ',' + y.toFixed(2) + ' ' + [sex, 'in panel ' + (i + 1), look(full), str(w.act), mine ? 'speech bubble' : ''].filter(Boolean).join(', '));
             });
         });
-        const n = { boy: 0, girl: 0, other: 0 }; Object.keys(ids).forEach(k => { n[ids[k]]++; });
+        const n = { boy: 0, girl: 0, other: 0 }; Object.keys(ppl).forEach(k => { n[ppl[k]]++; });
         const count = Object.keys(n).filter(k => n[k]).map(k => n[k] + k + (n[k] > 1 ? 's' : '')).join(', ');
-        const base = [STYLE, count].filter(Boolean).join(', ') + '. A portrait comic page with ' + panels.length + ' panels in ' + L.rows + ' row' + (L.rows > 1 ? 's' : '') + ', clear panel borders and gutters, read left to right, then top to bottom. ' + desc.join(' ');
+        const base = [STYLE, count].filter(Boolean).join(', ') + '. A portrait comic page with ' + panels.length + ' panels in ' + L.rows + ' row' + (L.rows > 1 ? 's' : '') + ', clear panel borders and gutters, read left to right, then top to bottom. ' + desc.join(' ')
+            + (lines.length ? ' Every speech bubble stays completely inside its own panel, next to the speaker, never crossing a panel border.' : '');   // 沒講清楚泡泡在第幾格，台詞常畫到隔壁格去
         return [MARK, base].concat(folk, lines.length ? ['Text: ' + lines.join(NL)] : []).join(SEP);
     }
 
@@ -94,9 +120,10 @@
     const KILL = /^(no text|text|english text|chinese text|(\d|multiple |yon)?-?koma|comic|manga|multiple panels|multiple views|(large )?variant set|speech bubble|dialogue( box)?|negative space|blank page|border|framed)$/i;
     const allow = s => String(s || '').split(/([,\n])/).filter((t, i) => i % 2 || !KILL.test(bare(t))).join('').replace(/([,\n]\s*){2,}/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '');
     // 不會分開收人物的接口（GPT、Nano、ComfyUI）：攤成一段看得懂的描述
-    function flat(s) { const q = parse(s); if (!q) return s; return [q.head, q.base, q.chars.map(c => 'Character ' + c.p.replace(/^(boy|girl|other),\s*/, (m, g) => '(' + g + ') ') + '.').join(' '), q.text.length ? 'Speech bubble text, in reading order: ' + q.text.map(t => '「' + t + '」').join(' ') : ''].filter(Boolean).join(' '); }
+    //   wash＝拿掉 (詞:1.2) 權重的那支（只有讀句子的接口要）；只洗描述，台詞一個字都不動
+    function flat(s, wash) { const q = parse(s), w = wash || (t => t); if (!q) return s; const h = w(allow(q.head)); return [h && h + ',', w(q.base), q.chars.map(c => 'Character ' + w(c.p).replace(/^(boy|girl|other),\s*/, (m, g) => '(' + g + ') ') + '.').join(' '), q.text.length ? 'Speech bubble text, in reading order: ' + q.text.map(t => '「' + t + '」').join(' ') : ''].filter(Boolean).join(' '); }
 
-    const api = { on, is, rule, FORMAT, build, parse, allow, flat, layout, SIZE: { width: 832, height: 1216 } };
+    const api = { on, is, rule, FORMAT, format, LAST, ids, build, parse, allow, flat, layout, SIZE: { width: 832, height: 1216 } };
     window.OS_COMIC = api;
     try { win.OS_COMIC = api; } catch (e) {}
 })();
