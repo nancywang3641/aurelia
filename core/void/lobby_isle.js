@@ -116,7 +116,7 @@
 
     // ── 每格：島畫完叫一次 ──
     const at = (x, y) => y > 640 ? 'room404' : Math.abs(x) < 384 && y > -330 && y < 476 ? 'cafe' : Math.abs(x) < 400 && y < -540 ? 'exchange' :
-        Math.abs(x - 2 * HX) < 400 && y < -510 ? 'workshop' : Math.abs(x - 2 * HX) < 400 && y > -30 && y < 470 ? 'tarot' : Math.abs(x - HX) < 600 && y > -160 && y < 400 ? 'hall' : '';
+        Math.abs(x - 2 * HX) < 400 && y < -540 ? 'workshop' : Math.abs(x - 2 * HX) < 400 && y > -30 && y < 448 ? 'tarot' : Math.abs(x - HX) < 600 && y > -160 && y < 400 ? 'hall' : '';
     const toOld = (f, x, y) => [(x - f.cx) / f.s + 768, (y - f.y0) / f.s], toIsle = (f, x, y) => [f.cx + (x - 768) * f.s, f.y0 + y * f.s];
     function frame(cam, me) {
         const b = B(); if (!on || !b || !b.S.root || !me) return;
