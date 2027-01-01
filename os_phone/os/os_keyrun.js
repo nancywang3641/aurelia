@@ -410,7 +410,7 @@
     }
 
     // ── 白名單：只有這幾種 ──
-    const IMG_KEYS = ['prompt', 'conn', 'width', 'height', 'quality', 'type', 'raw', 'model', 'refs'];
+    const IMG_KEYS = ['prompt', 'conn', 'width', 'height', 'quality', 'type', 'raw', 'model', 'refs', 'comic'];   // comic：true＝這張是漫畫頁；不認得漫畫頁的舊版會因為多這一格直接退件，不會照樣畫
     const QUALITY_NAME = { low: '低畫質', medium: '中畫質', high: '高畫質' };
     const VOICE_KEYS = ['text', 'voice', 'lang', 'speed', 'emotion'];
     const SFX_KEYS = ['text', 'duration', 'influence', 'loop'];
@@ -451,6 +451,7 @@
                 const prompt = _str(a.prompt, 4000, '要畫什麼（prompt）');
                 if (!prompt) throw new Error('少了要畫什麼（prompt）');
                 if (a.raw != null && typeof a.raw !== 'boolean') throw new Error('raw 要是 true 或 false');
+                if (a.comic && !(win.OS_COMIC && win.OS_COMIC.is(prompt))) throw new Error('標了漫畫頁（comic），但這段不是漫畫頁的格式');
                 const refs = a.refs == null ? [] : a.refs;
                 if (!Array.isArray(refs) || refs.length > 4) throw new Error('參考圖（refs）最多 4 張');
                 return {
