@@ -874,13 +874,25 @@
                             <div class="api-subtab vcast-subtab" data-vctab="local">本機</div>
                         </div>
 
-                        <!-- 角色配音：誰用哪個聲音、未登記角色怎麼辦、旁白與系統音 -->
+                        <!-- 角色配音：再分三格，一次只看一格（名單、NPC 分類都會越加越長，全部接在一起要捲很久） -->
                         <div id="vcview-cast" class="vcast-subview">
-                            <div class="set-group">
-                                <div class="set-label"><i class="fa-solid fa-masks-theater"></i> 角色配音${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2349') : ''}</div>
-                                <div id="vcast-cast-list" class="vcast-cast-list"></div>
-                                <div class="btn-test" id="vcast-add-btn"><i class="fa-solid fa-plus"></i> 新增角色</div>
+                            <div class="vcast-who-row">
+                                <button type="button" class="vcast-who" data-who="named">已登記</button>
+                                <button type="button" class="vcast-who" data-who="others">未登記</button>
+                                <button type="button" class="vcast-who" data-who="misc">其他</button>
                             </div>
+                            <!-- 已登記：誰用哪個聲音。新增鈕在最上面，新的一格也排最上面，名單多長都不用捲 -->
+                            <div class="vcast-whoview" data-whoview="named">
+                            <div class="set-group">
+                                <div class="vcast-head">
+                                    <div class="set-label"><i class="fa-solid fa-masks-theater"></i> 角色配音${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2349') : ''}</div>
+                                    <button type="button" class="vcast-add" id="vcast-add-btn"><i class="fa-solid fa-plus"></i> 新增角色</button>
+                                </div>
+                                <div id="vcast-cast-list" class="vcast-cast-list"></div>
+                            </div>
+                            </div>
+                            <!-- 未登記：不在名單上的人要不要念、念的時候照哪個 NPC 分類抽本機聲音 -->
+                            <div class="vcast-whoview" data-whoview="others">
                             <div class="set-group">
                                 <div class="set-label"><i class="fa-solid fa-users"></i> 未登記角色${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_vc_others') : ''}</div>
                                 <div class="vcast-seg" id="vcast-others">
@@ -888,36 +900,41 @@
                                     <div data-v="none" class="${voiceCast.others === 'none' ? 'active' : ''}">不朗讀</div>
                                 </div>
                             </div>
-                            <!-- 旁白·系統（vn_tts_panel 注入；旁白與系統音預設都關） -->
+                            <!-- NPC 分類、本卡聲線鎖（vn_tts_panel 的 mountNpc 畫；照本機現在那個引擎的音色） -->
+                            <div id="vn-npc-inline-root" class="vcast-npc-root"></div>
+                            </div>
+                            <!-- 其他：旁白·系統（vn_tts_panel 注入；預設都關）、使用者講話變成字 -->
+                            <div class="vcast-whoview" data-whoview="misc">
                             <div id="vn-narr-inline-root" class="vcast-narr-root"></div>
+                            <!-- 🎙 使用者講話 → 變成字（OS_VOICE_INPUT）；選單在 wireChannels 的 paintVoice 畫 -->
+                            <div class="set-group" id="voice-engine-group">
+                                <div class="set-label"><i class="fa-solid fa-microphone"></i> 語音轉文字${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2272') : ''}</div>
+                                <div id="voice-engine-box"></div>
+                            </div>
+                            </div>
                         </div>
 
-                        <!-- Minimax、ElevenLabs 各一頁：金鑰、抓自己的聲音、試聽 -->
+                        <!-- Minimax、ElevenLabs 各一頁，底下跟本機一樣分兩格：連線（金鑰、引擎版本、語速）／音色（我的聲音、音色庫、試聽） -->
                         <div id="vcview-minimax" class="vcast-subview">
-
+                            <div class="vcast-who-row">
+                                <button type="button" class="vcast-who" data-who="conn">連線</button>
+                                <button type="button" class="vcast-who" data-who="voices">音色</button>
+                            </div>
 
                         <!-- mm-enabled 跟著上面的總開關（保存時寫回 os_minimax_config.enabled） -->
                         <input type="checkbox" id="mm-enabled" hidden ${voiceCast.on ? 'checked' : ''}>
 
+                        <div class="vcast-whoview" data-whoview="conn">
                         <div class="set-group">
                             <div class="set-label">服務區域</div>
                             <select class="set-select" id="mm-provider">
                                 <option value="cn" ${minimaxConfig.provider === 'cn' ? 'selected' : ''}>🇨🇳 國內版 (api.minimaxi.com)</option>
                                 <option value="io" ${minimaxConfig.provider === 'io' ? 'selected' : ''}>海外版 (api.minimax.io)</option>
                             </select>
-                        </div>
-
-                        <div class="set-group">
                             <div class="set-label">Group ID <span style="font-size:11px; color:#fc8181;">(必填)</span>${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2308') : ''}</div>
                             <input class="set-input" id="mm-group-id" type="text" placeholder="請輸入 Minimax Group ID..." value="${_capiEsc(minimaxConfig.groupId || '')}">
-                        </div>
-
-                        <div class="set-group">
                             <div class="set-label">API 金鑰 <span style="font-size:11px; color:#fc8181;">(必填)</span></div>
                             <input class="set-input" id="mm-api-key" type="password" autocomplete="new-password" placeholder="MiniMax 提供的 API 金鑰" value="${_capiEsc(minimaxConfig.apiKey || '')}">
-                        </div>
-
-                        <div class="set-group">
                             <div class="set-label">語音模型</div>
                             <select class="set-select" id="mm-speech-model">
                                 <option value="speech-2.8-hd"    ${minimaxConfig.speechModel === 'speech-2.8-hd'    ? 'selected' : ''}>speech-2.8-hd (支援語氣詞)</option>
@@ -948,6 +965,8 @@
                             </div>
                         </div>
 
+                        </div><!-- /連線 -->
+                        <div class="vcast-whoview" data-whoview="voices">
                         <div class="set-group">
                             <div class="set-label"><i class="fa-solid fa-user-astronaut"></i> 我的聲音${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_mm_mine') : ''}</div>
                             <div id="mm-mine-list" class="vcast-voice-list"></div>
@@ -980,9 +999,15 @@
                             <div id="mm-test-result" style="display:none; margin-top:10px; background:rgba(var(--os-tint-rgb), 0.90); border-radius:4px; padding:12px; font-size:12px; color:var(--os-ink); font-family:monospace; word-break:break-all;"></div>
                         </div>
 
+                        </div><!-- /音色 -->
                         </div><!-- /vcview-minimax -->
 
                         <div id="vcview-elevenlabs" class="vcast-subview">
+                            <div class="vcast-who-row">
+                                <button type="button" class="vcast-who" data-who="conn">連線</button>
+                                <button type="button" class="vcast-who" data-who="voices">音色</button>
+                            </div>
+                            <div class="vcast-whoview" data-whoview="conn">
                                 <div class="set-group">
                                     <div class="set-label">金鑰${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_el_key') : ''}</div>
                                     <input class="set-input" id="el-api-key" type="password" autocomplete="new-password" value="${_vcEsc(elConfig.apiKey)}">
@@ -991,6 +1016,8 @@
                                         ${elModels.map(m => `<option value="${_capiEsc(m.id)}" ${elConfig.modelId === m.id ? 'selected' : ''}>${_vcEsc(m.name)}</option>`).join('')}
                                     </select>
                                 </div>
+                            </div>
+                            <div class="vcast-whoview" data-whoview="voices">
                                 <div class="set-group">
                                     <div class="set-label"><i class="fa-solid fa-user-astronaut"></i> 我的聲音</div>
                                     <div id="el-voice-list" class="vcast-voice-list"></div>
@@ -1007,17 +1034,12 @@
                                     </div>
                                     <div class="vcast-result" id="el-test-result"></div>
                                 </div>
+                            </div>
                         </div><!-- /vcview-elevenlabs -->
 
                         <!-- 本機：SoVITS／IndexTTS（vn_tts_panel inline 注入點，第一次切進來才畫） -->
                         <div id="vcview-local" class="vcast-subview">
                             <div id="vn-tts-inline-root"></div>
-                        </div>
-
-                        <!-- 🎙 使用者講話 → 變成字（OS_VOICE_INPUT）。跟上面「角色語音」是兩件事，所以排在那一整區後面；選單在 wireChannels 的 paintVoice 畫 -->
-                        <div class="set-group" id="voice-engine-group">
-                            <div class="set-label"><i class="fa-solid fa-microphone"></i> 語音轉文字${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_2272') : ''}</div>
-                            <div id="voice-engine-box"></div>
                         </div>
                     </div>
 

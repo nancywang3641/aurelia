@@ -74,7 +74,7 @@
             ss_2308: { title: 'Group ID（必填）', body: '請登入 MiniMax 平台，前往帳號設定查看 Group ID，並將編號填入此欄。' },
             ss_2349: { title: '角色配音', body: '輸入角色名稱或別名，並指定朗讀音色。系統比對名稱時不區分大小寫。\n\n同一角色可依語言設定多組音色。系統會依每句台詞的語言選擇音色，找不到相符設定時則使用「不限」。同時設定雲端與本機音色時，優先使用雲端音色。\n\n雲端音色需先在 MiniMax 或 ElevenLabs 頁面填寫金鑰，並選擇「讀取我的聲音」。切換本機語音引擎後，請重新選擇音色。' },
             ss_vc_master: { title: '角色語音', body: '開啟後，劇情與通話會使用「角色配音」中指定的音色。未列入名單的角色依「未登記角色」設定處理。\n\n關閉後，劇情與通話會停止朗讀。聊天中的語音訊息仍可點選播放。' },
-            ss_vc_others: { title: '未登記角色', body: '設定配音名單以外的角色如何朗讀台詞。\n\n・「本機語音」會依「本機」頁面的 NPC 分類選擇音色。\n・「不朗讀」僅顯示文字，不會生成語音。\n\n已指定本機音色的角色不受此設定影響。' },
+            ss_vc_others: { title: '未登記角色', body: '設定配音名單以外的角色如何朗讀台詞。\n\n・「本機語音」會依下方的 NPC 分類選擇音色。\n・「不朗讀」僅顯示文字，不會生成語音。\n\n已指定本機音色的角色不受此設定影響。' },
             ss_mm_mine: { title: '我的聲音', body: '選擇「讀取我的聲音」後，即可在「角色配音」中使用已在 MiniMax 複製或設計的音色。\n\n如需使用官方音色，請開啟「瀏覽官方音色庫」，選取音色後按「加入名單」。' },
             ss_el_key: { title: 'ElevenLabs 金鑰', body: '請在 ElevenLabs 的「開發者 → API Keys」建立金鑰，並啟用「文字轉語音」及「聲音（讀取）」權限。可另行設定金鑰的用量上限。' },
             ss_music_api: { title: '音樂生成', body: '設定素顏企劃錄音室用於生成歌曲與聽寫的服務。可將不同的服務商、金鑰及模型儲存為多組節點。選擇節點後，請按「儲存所有設定」。\n\n使用 fal 時，請在 fal.ai 的 Dashboard → API Keys 建立金鑰。若已限制可用模型，請確認清單包含所選音樂模型及 fal-ai/whisper。\n\n使用 OpenRouter 時，請在 openrouter.ai 的 Keys 建立金鑰，並確認帳戶有餘額。OpenRouter 不提供聽寫，需要聽寫時會改用已儲存的 fal 節點。' },
@@ -3917,11 +3917,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         { const pb = container.querySelector('#sec-probe-btn'); if (pb) pb.onclick = () => _secTest(pb, true); }
 
 
-        // 本機那頁（vn_tts_panel inline）第一次切進「本機」小分頁才畫，見 os_settings_voice.js wireTabs
-        // 旁白·系統選擇器：掛在「角色配音」那頁最下面（旁白/系統默認關閉）
-        if (window.VN_TTS_Panel?.mountNarration) {
-            setTimeout(() => window.VN_TTS_Panel.mountNarration('vn-narr-inline-root'), 100);
-        }
+        // 本機那頁、NPC 分類、旁白·系統（都是 vn_tts_panel 畫的）：切進去那一格才畫，見 os_settings_voice.js 的 go／goWho
 
         const mmSpeedSlider = container.querySelector('#mm-speed');
         const mmSpeedVal    = container.querySelector('#mm-speed-val');

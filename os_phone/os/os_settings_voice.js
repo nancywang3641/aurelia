@@ -7,6 +7,7 @@
 //             applyLocal() 把選了本機聲音的那幾張寫回 VN_TTS（charMappings 每個引擎一套＋charAliases），本機那邊照舊照它找音色
 //   Minimax：讀取我的聲音、官方音色庫（加進名單）、測試播放
 //   ElevenLabs：讀取我的聲音（官方預覽免費聽）、測試播放；金鑰／模型保存時才存
+//   角色配音底下再分 已登記／未登記／其他：未登記＝開關＋NPC 分類（VN_TTS_Panel.mountNpc）、其他＝旁白與系統音（mountNarration）＋語音轉文字
 //   本機：第一次切進來才叫 VN_TTS_Panel.initInline 畫
 // 依賴：參數注入 ctx = { container, minimaxConfig }（os_settings.js launchApp 的閉包變數）；
 //       入口＝window.OS_SETTINGS_VOICE.wire(ctx)、collectCast(container)。
@@ -333,11 +334,26 @@
             container.querySelectorAll('.vcast-subview').forEach(v => v.classList.toggle('vcast-off', v.id !== 'vcview-' + which));
             tabs.forEach(t => t.classList.toggle('active', t.dataset.vctab === which));
             if (which === 'cast') syncLocalCards();
+            if (who[which]) goWho(which, who[which]);
             if (which === 'local' && !localDrawn && W.VN_TTS_Panel?.initInline) {
                 localDrawn = true;
                 W.VN_TTS_Panel.initInline('vn-tts-inline-root');
             }
         };
+        // 每一頁底下的小格：角色配音＝已登記／未登記／其他，Minimax、ElevenLabs＝連線／音色（本機那頁的由 VN_TTS_Panel 自己切）。
+        //   各記各的停在哪格。NPC 分類、旁白每次切進去都重畫：音色和引擎可能剛在「本機」頁換過
+        const who = { cast: 'named', minimax: 'conn', elevenlabs: 'conn' };
+        function goWho(page, w) {
+            who[page] = w;
+            const view = q('vcview-' + page);
+            if (!view) return;
+            view.querySelectorAll('.vcast-who').forEach(b => b.classList.toggle('is-on', b.dataset.who === w));
+            view.querySelectorAll('.vcast-whoview').forEach(v => v.classList.toggle('vcast-off', v.dataset.whoview !== w));
+            const P = W.VN_TTS_Panel;
+            if (w === 'others' && P && P.mountNpc) P.mountNpc('vn-npc-inline-root');
+            if (w === 'misc' && P && P.mountNarration) P.mountNarration('vn-narr-inline-root');
+        }
+        Object.keys(who).forEach(page => container.querySelectorAll('#vcview-' + page + ' .vcast-who').forEach(b => { b.onclick = () => goWho(page, b.dataset.who); }));
         tabs.forEach(t => { t.onclick = () => go(t.dataset.vctab); });
         go('cast');
 
@@ -361,10 +377,14 @@
                 syncHidden(r);
             };
         });
-        const others = q('vcast-others');
+        const others = q('vcast-others'), npcRoot = q('vn-npc-inline-root');
+        // 選「不朗讀」時 NPC 分類用不到：只調淡，照樣可以改
+        const paintNpcUse = (v) => { if (npcRoot) npcRoot.classList.toggle('is-idle', v !== 'local'); };
+        paintNpcUse(others?.querySelector('.active')?.dataset.v);
         if (others) others.querySelectorAll('[data-v]').forEach(b => {
             b.onclick = () => {
                 others.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('active', x === b));
+                paintNpcUse(b.dataset.v);
                 if (V()) syncHidden(V().saveRoster({ others: b.dataset.v }));
             };
         });
@@ -395,7 +415,8 @@
         syncLocalCards();
         const addCard = (entry) => {
             const card = makeCard(entry || {}, true);
-            list.appendChild(card);
+            list.prepend(card);
+            who.cast = 'named';
             go('cast');
             card.querySelector('.vcast-label')?.focus({ preventScroll: true });
             scrollInBox(card);

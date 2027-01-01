@@ -20,8 +20,8 @@ function ttsPick(models, eng) {
 // 上層：引擎二選一（顯存只夠一套，本來就該擇一）
 // 下層：選中引擎自己的頁，兩邊永遠不會同時出現在畫面上
 const TTS_ENGINES = [
-    { id: 'index',  label: 'IndexTTS', tabs: [['main','服務'], ['voices','音色'], ['npc','NPC']] },
-    { id: 'sovits', label: 'SoVITS',   tabs: [['main','連線'], ['voices','模型'], ['npc','NPC']] },
+    { id: 'index',  label: 'IndexTTS', tabs: [['main','連線'], ['voices','音色']] },
+    { id: 'sovits', label: 'SoVITS',   tabs: [['main','連線'], ['voices','音色']] },
 ];
 
 function renderEngineBar(engine) {
@@ -406,7 +406,7 @@ function renderVoice(cfg) {
       ${mmVoices.map(([v,label]) => `<option value="${v}" ${(mcfg.voice||'audiobook_female_1')===v?'selected':''}>${v}（${label}）</option>`).join('')}
     </select>
     <button class="vtts-btn vtts-btn-cyan" onclick="VN_TTS_Panel.testMinimax()" style="align-self:flex-start;"><i class="fa-solid fa-volume-high"></i> 試聽</button>
-    <div class="vtts-hint">SoVITS 對白＋MiniMax 旁白：先切 MiniMax 模式填好 key，再切回 SoVITS（key 會留著）。</div>
+    <div class="vtts-hint">金鑰請在「Minimax」頁填寫。</div>
   </div>` : ''}
   ${narrVal==='__kokoro__' ? `
   <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
@@ -451,7 +451,7 @@ function renderVoice(cfg) {
 }
 
 // 角色指定哪個本機音色：已併進設置「語音 → 角色配音」名單（os_settings_voice.js，聲音選「本機」那組）。
-//   資料照舊存在這裡的 charMappings／charAliases（每個引擎一套），這裡只剩本卡 NPC 聲線鎖，排在 NPC 分頁下面。
+//   資料照舊存在這裡的 charMappings／charAliases（每個引擎一套），這裡只剩本卡 NPC 聲線鎖，排在 NPC 分類下面。
 function renderCardLocks(cfg) {
     return `${(() => {
     const T = (window.parent || window).VN_TTS;
@@ -475,7 +475,7 @@ function renderCardLocks(cfg) {
 })()}`;
 }
 
-// NPC 分類用下拉選：只顯示選中的一張卡、其餘隱藏（分類一多就不會疊得很長）
+// NPC 分類（掛在設置「語音 → 角色配音 → 未登記」的開關下面，mountNpc）用下拉選：只顯示選中的一張卡、其餘隱藏（分類一多就不會疊得很長）
 let _npcSel = null;
 function renderNpc(cfg, eng) {
     const pick = ttsPick(cfg.models, eng);
@@ -494,7 +494,7 @@ function renderNpc(cfg, eng) {
     const ddOpts = cats.map(c => `<div class="vtts-dd-opt${c.id === _npcSel ? ' active' : ''}" onclick="VN_TTS_Panel.selectNpcCategory('${escJs(c.id)}')">${esc(c.name)}</div>`).join('');
     return `
 <div class="vtts-field">
-  <label class="vtts-label">選擇 NPC 分類（只顯示選中的一張，新增的會出現在這裡）</label>
+  <label class="vtts-label">NPC 分類（${eng === 'index' ? 'IndexTTS' : 'SoVITS'}）</label>
   <div class="vtts-row">
     <div class="vtts-dd" id="vtts-npc-dd">
       <div class="vtts-dd-cur" onclick="VN_TTS_Panel.toggleNpcDropdown(event)">${esc(sel.name)}<span class="vtts-dd-arrow">▾</span></div>
@@ -554,7 +554,7 @@ function renderNpcCard(cat, models) {
       <div class="vtts-label">套用模型（隨機抽選其中一個）· 點下方卡片即加入、<i class="fa-solid fa-caret-right"></i> 試聽</div>
       <div class="vtts-model-chips" id="vtts-chips-${esc(cat.id)}">${chips || '<span class="vtts-pool-empty">尚未指定模型</span>'}</div>
       <input class="vtts-input vtts-pool-search" id="vtts-pool-search-${esc(cat.id)}" type="text" placeholder="搜尋模型加入（如：青年、女、角色名）" oninput="VN_TTS_Panel.filterNpcPool('${escJs(cat.id)}')">
-      <div class="vtts-model-pool" id="vtts-pool-${esc(cat.id)}">${pool || '<span class="vtts-pool-empty">模型庫是空的，先到「模型庫」加語音</span>'}</div>
+      <div class="vtts-model-pool" id="vtts-pool-${esc(cat.id)}">${pool || '<span class="vtts-pool-empty">尚無音色，請先在「本機」頁新增。</span>'}</div>
   </div>
   </div>`;
 }
@@ -655,7 +655,8 @@ const VN_TTS_Panel = {
 
     _toast(msg, duration = 2000) {
         const el = document.getElementById(this._toastId);
-        if (!el) return;
+        // 提示那條在「本機」頁裡：人在 NPC 分類、旁白那幾格時它看不到（或還沒畫），改走共用提示
+        if (!el || !el.offsetParent) { try { AUI.toast(msg); } catch (e) {} return; }
         el.textContent = msg;
         el.classList.add('show');
         setTimeout(() => el.classList.remove('show'), duration);
@@ -708,7 +709,6 @@ const VN_TTS_Panel = {
         // 舊頁鍵也要選中現在的分頁，讓標籤和內容一致。
         if (tab === 'models') tab = 'voices';
         else if (tab === 'basic') tab = 'main';
-        else if (tab === 'chars') tab = 'npc';
         this._currentTab = tab;
         this._renderNav();
         this._renderBody(tab);
@@ -730,12 +730,16 @@ const VN_TTS_Panel = {
             if (this._modelFormMode === 'add') body.innerHTML = renderModelForm(null, null);
             else if (this._modelFormMode)      body.innerHTML = renderModelForm(this._modelFormMode, cfg.models[this._modelFormMode]);
             else                               body.innerHTML = renderModels(cfg, eng);
-            return;
         }
-        if (tab === 'npc') {
-            if (this._npcFormMode) body.innerHTML = renderNpcForm();
-            else                   body.innerHTML = renderNpc(cfg, eng) + renderCardLocks(cfg);
-        }
+    },
+
+    // NPC 分類＋本卡聲線鎖：不在「本機」頁裡，掛在「未登記」那格的開關下面
+    mountNpc(id) { this._npcRootId = id; this._npcFormMode = false; this._renderNpc(); },
+    _renderNpc() {
+        const el = document.getElementById(this._npcRootId || 'vn-npc-inline-root');
+        if (!el) return;
+        const cfg = this._cfg();
+        el.innerHTML = this._npcFormMode ? renderNpcForm() : renderNpc(cfg, this._eng()) + renderCardLocks(cfg);
     },
 
     addEmotionSlot() {
@@ -1285,7 +1289,7 @@ const VN_TTS_Panel = {
         const tts = this._tts();
         if (!tts || typeof tts.unlockNpcVoice !== 'function') return;
         tts.unlockNpcVoice(charName);
-        this._renderBody('npc');
+        this._renderNpc();
     },
     async clearCardLocks() {
         const tts = this._tts();
@@ -1294,7 +1298,7 @@ const VN_TTS_Panel = {
         if (!await AUI.confirm('清空這張卡的 NPC 聲線鎖？\n鎖住的路人會重新分配聲音。')) return;
         tts.clearCardLocks();
         this._toast('✓ 已清空本卡 NPC 聲線鎖');
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     toggleNpcDropdown(e) {
@@ -1317,17 +1321,17 @@ const VN_TTS_Panel = {
 
     selectNpcCategory(id) {
         _npcSel = id;
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     addNpcCategory() {
         this._npcFormMode = true;
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     cancelNpcForm() {
         this._npcFormMode = false;
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     saveNpcCategory() {
@@ -1344,7 +1348,7 @@ const VN_TTS_Panel = {
         _npcSel = id;   // 新建後自動選中、只顯示這張卡
         this._npcFormMode = false;
         this._toast(`✓ 已建立分類：${name}`);
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     async deleteNpcCategory(id) {
@@ -1353,7 +1357,7 @@ const VN_TTS_Panel = {
         if (!await AUI.confirm('確定刪除此 NPC 分類？')) return;
         tts.config.npcCategories = tts.config.npcCategories.filter(c => c.id !== id);
         tts.save();
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     addNpcTag(catId) {
@@ -1366,7 +1370,7 @@ const VN_TTS_Panel = {
         if (!cat) return;
         if (!cat.tags.includes(tag)) { cat.tags.push(tag); tts.save(); }
         inp.value = '';
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     removeNpcTag(catId, tag) {
@@ -1376,7 +1380,7 @@ const VN_TTS_Panel = {
         if (!cat) return;
         cat.tags = cat.tags.filter(t => t !== tag);
         tts.save();
-        this._renderBody('npc');
+        this._renderNpc();
     },
 
     addNpcModel(catId, mid) {
