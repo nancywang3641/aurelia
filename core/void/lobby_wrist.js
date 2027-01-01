@@ -57,10 +57,10 @@
         }
         if (!p.scene) { p.open?.(); return; }
         const VT = win.VoidTerminal, cur = hereScene();
-        if (p.scene === cur) return;
+        if (p.scene === cur && win.LobbyIsle?.inside?.(p.scene) !== false) return;   // 場景還算那一間、人其實走到外面路上了：照樣送回去
         if (p.scene === 'room404') { VT?.enter404Room?.({ intro: '' }); return; }
         if (cur === 'room404') { VT?.restoreLobby?.(p.scene); return; }
-        win.LobbyStage?._b?.goScene?.(p.scene);
+        win.LobbyStage?._b?.goScene?.(p.scene, null, 'door');
     }
     const plName = (p) => p.id === 'room404' ? '404號房' : p.name;
     // 展開時標「在這裡」、縮圖第一次展開才抓（LobbyPlaces.thumb 縮成小圖、抓過的留著）
@@ -227,7 +227,7 @@
         const apply = [...openings.querySelectorAll('.lw-apply')];
         // 書咖不開另一條線、不看角色卡：走去書咖找瀅瀅，接手那一幕在櫃檯窗裡（os_cafe_lease.js）
         const cafeBtn = openings.querySelector('.lw-apply-cafe');
-        cafeBtn.onclick = () => go(() => win.LobbyIsle.host.menu());
+        cafeBtn.onclick = () => go(() => { const at = hereScene(), menu = () => win.LobbyIsle.host.menu(); if (at === 'cafe') return menu(); travel({ scene: 'cafe' }); setTimeout(menu, at === 'room404' ? 2600 : 500); });   // 404 出來要先演完碎掉再出現
         async function paintCafe() {
             let by = null; try { by = win.OS_CAFE_LEASE && win.LobbyIsle?.on ? await win.OS_CAFE_LEASE.current() : undefined; } catch (e) { by = undefined; }
             cafeBtn.disabled = !by; cafeBtn.classList.toggle('is-main', !!by);

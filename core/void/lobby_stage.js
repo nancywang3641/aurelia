@@ -2401,7 +2401,7 @@
     }
     function goScene(to, spawn, spawnMode) {
         if (S.transitioning || !SCENES[to]) return;
-        if (window.LobbyIsle?.go(to)) return;   // 🏝 浮島：島上的地方直接走過去，不換畫面
+        if (window.LobbyIsle?.go(to, spawnMode)) return;   // 🏝 浮島：島上的地方直接走過去，不換畫面（spawnMode 'door'＝手環點的，直接到門口）
         if (to === 'tarot' && S.scene !== 'tarot') S.tarotFrom = S.scene;   // 記住從哪進小屋的（出口要用）
         if (to === 'workshop' && S.scene !== 'workshop') S.workshopFrom = S.scene;   // 記住從哪進工坊的（出口要用）
         S.transitioning = true;

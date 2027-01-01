@@ -10,12 +10,13 @@
     const HX = 1090;
     const ART = 'https://raw.githubusercontent.com/nancywang3641/sound-files/c7ae444e867692f22b90a719dd0e822944497d84/isle_v1/';
     // 舊房間（1536×1024）→ 島：x = cx + (X − 768)·s、y = y0 + Y·s；p＝島上叫什麼
+    //   door＝手環傳送過來時站的地方（門裡面一步；404 有自己的碎掉過去，不用）
     const FIT = {
-        hall:     { p: 'hall',     cx: HX,     y0: -222,   s: .7 },
-        exchange: { p: 'exchange', cx: 0,      y0: -1006,  s: .52 },
-        workshop: { p: 'hatter',   cx: HX * 2, y0: -1006,  s: .52 },
-        tarot:    { p: 'bar',      cx: HX * 2, y0: -34,    s: .52 },
-        cafe:     { p: 'cafe',     cx: 0,      y0: 43,     s: .42 },
+        hall:     { p: 'hall',     cx: HX,     y0: -222,   s: .7,  door: [1000, 372] },
+        exchange: { p: 'exchange', cx: 0,      y0: -1006,  s: .52, door: [0, -560] },
+        workshop: { p: 'hatter',   cx: HX * 2, y0: -1006,  s: .52, door: [HX * 2, -560] },
+        tarot:    { p: 'bar',      cx: HX * 2, y0: -34,    s: .52, door: [HX * 2, 440] },
+        cafe:     { p: 'cafe',     cx: 0,      y0: 43,     s: .42, door: [0, 455] },
         room404:  { p: '404',      cx: 1110,   y0: 688,    s: .55 },
     };
     // 能點的家具（跟舊舞台每個場景的 hotspots 一一對應）：k＝島上哪幾件（光照著它們的形狀），r＝[左, 上, 寬, 高]（島的座標；沒寫就照 k 量）
@@ -274,12 +275,13 @@
     // ── 換場景 ──
     function swap(scene) { const b = B(); if (!b || b.S.scene === scene) return; b.swapScene(scene, null, 'player'); }
     // goScene 先問這裡：島上到島上＝走過去（遠的小跑、404 碎掉過去），回 true 表示接手了
-    function go(to) {
+    //   how＝'door'：手環點的，不走過去，直接出現在門口
+    function go(to, how) {
         if (!on || !I) return false;
         if (!FIT[to]) { show(false); return false; }
         const p = I.places.find(q => q.id === FIT[to].p);
         target = to; wantT = performance.now(); want = null;
-        swap(to); I.visit(p);
+        swap(to); if (how !== 'door' || !FIT[to].door || I.me().y / 2.5 > 640 || !I.warp(FIT[to].p, ...FIT[to].door)) I.visit(p);   // 人在 404：照舊碎掉再出現
         return true;
     }
 
@@ -426,7 +428,9 @@
             w.addEventListener('keydown', key, true); w.addEventListener('keyup', key, true);
             w.addEventListener('pointerdown', () => { const b = B(); if (b) b.S.keysHome = true; }, true);
             wireDress(w);
+            const again = on, b0 = B();   // 島中途重載過一次：on 一直是開著的，show 不會再擺人，人會留在預設的大廳
             sync();
+            if (again && on && b0 && b0.S.player && FIT[b0.S.scene]) enter(b0.S.scene);
         },
         over: overAt, out() { hoverChip(null); return null; }, chip: p => !!chipOf(p),
         // 第一次進場、序章指給他看的那幾件：一起亮；沒有就回 null（每一格都會問）
@@ -465,6 +469,8 @@
     };
     window.LobbyIsle = {
         get on() { return on; }, host, go, sync,
+        // 人是不是真的站在那一間裡（島沒開著回 null）
+        inside: scene => { const m = on && I && I.me(); return m ? at(m.x / 2.5, m.y / 2.5) === scene : null; },
         // 櫃檯「點一份」：店裡坐著的常客、請店員端過去；店況變了馬上重畫
         cafeGuests: () => { try { return on && fr.contentWindow.ISREAL ? fr.contentWindow.ISREAL.list() : []; } catch (e) { return []; } },
         cafeGift: o => { try { return fr.contentWindow.ISREAL.gift(o); } catch (e) { return false; } },
