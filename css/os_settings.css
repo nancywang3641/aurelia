@@ -359,7 +359,8 @@
 .img-use-label { font-size: 11px; color: var(--os-ink-soft); }
 .img-use-row .set-select, .img-use-row .set-input { font-size: 12px; min-width: 0; width: 100%; }
 .img-use-second { min-width: 0; }
-/* 插圖那列「普通畫面改走」底下那行說明：橫跨兩欄（12-05） */
+/* 插圖那列「NSFW 畫面」那組：小標題和底下那行說明都橫跨兩欄 */
+.img-use-row .img-use-sub { grid-column: 1 / -1; margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(var(--os-ink-rgb), 0.12); font-size: 12px; font-weight: 700; color: var(--os-ink); }
 .img-use-row .img-use-note { grid-column: 1 / -1; margin: 0; font-size: 11px; line-height: 1.5; }
 .img-use-size { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .img-use-label:has(+ .img-use-size:empty), .img-use-size:empty { display: none; }

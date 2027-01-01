@@ -1174,8 +1174,8 @@ ${_memoryRulesText()}
     //   登記表展開那條已由 _stripAvatarFraming 剝過；但「沒頭像的角色」是副模型自己 inline 寫外觀、會自帶 1boy →
     //   多角色場景每個 block 各帶 1boy 會跟場景級 2boys 數量打架 → NAI 吐多人/亂框。這裡兜底剝乾淨。
     //   ★只動 [...] 內：場景級總人數(括號外，如開頭 2boys)保留——那是對的，告訴 NAI 總共幾人。
-    // 插圖分級：規範叫模型每張標 rating（sfw／nsfw），程式拿來分接口（設置→圖片→插圖「普通畫面改走」）。
-    //   prompt 開頭寫了 nsfw 的照 nsfw 算（露骨場面規範本來就要加）；沒標＝''，生圖那邊照插圖那列不分
+    // 插圖分級：規範叫模型每張標 rating（sfw／nsfw），程式拿來分接口（設置→圖片→插圖「NSFW 畫面」）。
+    //   prompt 開頭寫了 nsfw 的照 nsfw 算（露骨場面規範本來就要加）；沒標＝''，生圖那邊照插圖接口不分
     function _sceneRatingOf(s) {
         if (/^\s*nsfw\b/i.test(String((s && s.prompt) || ''))) return 'nsfw';
         const r = String((s && (s.rating ?? s.nsfw)) ?? '').trim().toLowerCase();

@@ -210,12 +210,10 @@
         //   generate 帶了 use 就要帶同一份 options（use／styleDone）：鍵裡有那一列的畫風底詞，照 _applyUse 拼回去才對得上
         evict: function(type, prompt, options) {
             try {
-                // 改走「普通畫面改走」那組的插圖，鍵裡是那組的畫風和去掉權重的字（照 _applyUse 拼回去）
+                // 改走 NSFW 那組的插圖，鍵裡是那組的預設包；自訂接口的字去掉權重（照 _applyUse 拼回去）
                 let p = prompt || '', o = options;
-                if (this._sfwFor(p, o)) {
-                    o = Object.assign({}, o, this.sfwConnHit(), { _sfw: true });
-                    if (o.provider === 'custom_api') p = this._stripWeights(p);
-                }
+                if (this._nsfwFor(p, o)) o = Object.assign({}, o, this.nsfwConnHit(), { _nsfw: true });
+                p = this._sceneText(p, o);
                 const k = this._cacheKey(type || 'scene', this._withStylePos(p, o), o);
                 const v = this._urlCache.get(k);
                 if (v && typeof v === 'string' && v.startsWith('blob:')) { try { URL.revokeObjectURL(v); } catch (e) {} }
@@ -237,7 +235,7 @@
         sceneCastOf: function(prompt) { return this._sceneCast.get(String(prompt || '').trim()) || []; },
 
         // 🔀 插圖分級（sfw／nsfw）：寫插圖描述那通標的，跟「畫到誰」同一種登記法（鍵＝原始提示詞）。
-        //    插圖那列設了「普通畫面改走」時，標 sfw 的改送那組接口（_applyUse）；沒標、標 nsfw 一律照插圖那列。
+        //    只有插圖接口選「自訂接口」（GPT、Nano 這種會擋的）才分：標 nsfw 的改送使用者選的那組（_applyUse）；標 sfw、沒標都照插圖那列。
         //    也存進插圖相簿和章節存檔，重整後按重生還分得對。
         _sceneRating: new Map(),
         setSceneRating: function(prompt, rating) {
@@ -248,10 +246,10 @@
             if (this._sceneRating.size > 200) this._sceneRating.delete(this._sceneRating.keys().next().value);
         },
         sceneRatingOf: function(prompt) { return this._sceneRating.get(String(prompt || '').trim()) || ''; },
-        // 插圖那列的「普通畫面改走」解出來的接口；沒設、設的那組不見了回 null
-        sfwConnHit: function() {
+        // 插圖那列「NSFW 畫面」選的接口；插圖接口不是自訂接口（不會擋，不用分）、沒選、選的那組不見了都回 null
+        nsfwConnHit: function() {
             const r = this.getRoutes().scene || {};
-            return r.sfwConn ? this._resolveConn(r.sfwConn) : null;
+            return (r.nsfwConn && this.serviceForUse('scene') === 'custom_api') ? this._resolveConn(r.nsfwConn) : null;
         },
 
         // 帶參考圖：照出場順序最多四個角色，只拿她自己放的圖（角色圖鑑的 userRefUrl），抓不到的跳過。
@@ -405,7 +403,22 @@
         _STYLES_KEY: 'os_img_styles',
         // { [use]: { conn, style } }；只存她改過的欄
         getRoutes: function() {
-            try { const v = JSON.parse(localStorage.getItem(this._ROUTES_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
+            let v; try { v = JSON.parse(localStorage.getItem(this._ROUTES_KEY) || '{}'); } catch (e) { return {}; }
+            if (!v || typeof v !== 'object') return {};
+            if (v.scene && v.scene.sfwConn !== undefined) this._oldSceneSplit(v);
+            return v;
+        },
+        // 舊存檔（2027-01-01 以前）插圖是「接口＝NSFW 走的、sfwConn＝普通畫面走的」，倒過來轉一次：
+        //   普通畫面選自訂接口的 → 那組變成插圖接口、原本的接口變成 NSFW 那格；選別的接口的本來就不用分，照插圖接口
+        _oldSceneSplit: function(all) {
+            const s = all.scene, n = { conn: s.conn, style: s.style };
+            if (/^capi(:|$)/.test(s.sfwConn || '')) {
+                const back = s.conn || { novelai: 'nai', comfyui_direct: 'comfy', tavern_sd: 'tavern', custom_api: 'capi' }[this.serviceFor('scene')] || '';
+                n.conn = s.sfwConn; n.style = s.sfwStyle; n.nsfwConn = back; n.nsfwStyle = /^capi(:|$)/.test(back) ? s.style : '';
+            }
+            Object.keys(n).forEach(k => { if (!n[k]) delete n[k]; });
+            if (Object.keys(n).length) all.scene = n; else delete all.scene;
+            win.AUI.lsSet(this._ROUTES_KEY, JSON.stringify(all), '圖片生成分配');
         },
         setRoute: function(use, patch) {
             const all = this.getRoutes();
@@ -421,15 +434,15 @@
         },
         setStyles: function(list) { return win.AUI.lsSet(this._STYLES_KEY, JSON.stringify(list || []), '畫風包'); },   // 存成回 true
         // 這一列選了畫風嗎：沒選回 null（照舊）；選「不加」回空的一包
-        styleFor: function(use, sfw) {
+        styleFor: function(use, nsfw) {
             // 🎨 2026-11-17 定案：畫風只給自訂接口。NAI、ComfyUI 寫底詞的方式完全不同，長相在它們自己的預設包裡，
             //    這兩種接口一律不再疊畫風（連「原本的頭像／背景／物品底詞」也不加）。酒館照舊。
-            //    sfw＝這張插圖改走「普通畫面改走」那組：接口照那組算，畫風讀那組自己的 sfwStyle
-            const hit = sfw ? this.sfwConnHit() : null;
+            //    nsfw＝這張插圖改走「NSFW 畫面」那組：接口照那組算，畫風讀那組自己的 nsfwStyle
+            const hit = nsfw ? this.nsfwConnHit() : null;
             const svc = hit ? hit.provider : this.serviceForUse(use);
             if (svc === 'novelai' || svc === 'comfyui_direct') return { id: 'none', name: '不加', pos: '', neg: '', ref: '' };
             const r = this.getRoutes()[use];
-            const sid = r ? (hit ? r.sfwStyle : r.style) : '';
+            const sid = r ? (hit ? r.nsfwStyle : r.style) : '';
             if (!sid) return null;
             if (sid === 'none') return { id: 'none', name: '不加', pos: '', neg: '', ref: '' };
             return this.getStyles().find(s => s.id === sid) || null;   // 那包被刪了＝照舊
@@ -553,17 +566,17 @@
             const use = options && options.use;
             if (!use) return prompt;
             const r = this.getRoutes()[use] || {};
-            // 🔀 插圖標了 sfw、插圖那列又設了「普通畫面改走」：整張改送那組（接口、包、畫風都照那組）
-            if (this._sfwFor(prompt, options)) {
-                Object.assign(options, this.sfwConnHit(), { _sfw: true });
-                // (詞:1.3) 是給 NAI／ComfyUI 的權重寫法，自訂接口（GPT 那種）只會照字面讀進去：拿掉括號和數字，留詞
-                if (options.provider === 'custom_api') prompt = this._stripWeights(prompt);
-                console.log('[ImageManager] 插圖標了普通畫面 → 改走「普通畫面改走」那組（' + options.provider + '）');
+            // 🔀 插圖標了 nsfw、插圖接口又是會擋的那種：整張改送使用者選的那組（接口、包、畫風都照那組）
+            if (this._nsfwFor(prompt, options)) {
+                const to = (this.connList().find(c => c.id === r.nsfwConn) || {}).name || r.nsfwConn;
+                Object.assign(options, this.nsfwConnHit(), { _nsfw: true });
+                console.log('[ImageManager] 插圖標了 nsfw → 改走「' + to + '」');
             } else if (r.conn && !options.provider) {
                 const hit = this._resolveConn(r.conn);
                 if (hit) Object.assign(options, hit);
             }
-            const st = this.styleFor(use, options._sfw);
+            prompt = this._sceneText(prompt, options);
+            const st = this.styleFor(use, options._nsfw);
             prompt = this._withStylePos(prompt, options);
             if (st && !options.styleDone && st.neg && !options.negativePrompt) options.negativePrompt = st.neg;
             // 畫風的底圖：只有自訂接口收得到參考圖
@@ -577,14 +590,19 @@
         },
         // 這一列畫風的正向底詞拼在句首（_applyUse 與 evict 共用：快取鍵含這段，兩邊拼法要一樣）
         _withStylePos: function(prompt, options) {
-            const st = (options && options.use && !options.styleDone) ? this.styleFor(options.use, options._sfw) : null;
+            const st = (options && options.use && !options.styleDone) ? this.styleFor(options.use, options._nsfw) : null;
             return (st && st.pos) ? st.pos + ', ' + prompt : prompt;
         },
-        // 這張插圖要不要改走「普通畫面改走」那組：插圖那一列、呼叫端沒自己指定接口、標了 sfw、那組還在
-        _sfwFor: function(prompt, options) {
+        // 這張插圖要不要改走「NSFW 畫面」那組：插圖那一列、呼叫端沒自己指定接口、標了 nsfw、那組還在
+        _nsfwFor: function(prompt, options) {
             if (!options || options.use !== 'scene' || options.provider) return false;
-            if (this.sceneRatingOf(prompt) !== 'sfw') return false;
-            return !!this.sfwConnHit();
+            if (this.sceneRatingOf(prompt) !== 'nsfw') return false;
+            return !!this.nsfwConnHit();
+        },
+        // (詞:1.3) 是給 NAI／ComfyUI 的權重寫法，自訂接口（GPT 那種）只會照字面讀進去：插圖送自訂接口時拿掉括號和數字，留詞
+        _sceneText: function(prompt, options) {
+            if (!options || options.use !== 'scene') return prompt;
+            return (options.provider || this.serviceForUse('scene')) === 'custom_api' ? this._stripWeights(prompt) : prompt;
         },
         _stripWeights: function(prompt) {
             return String(prompt || '').replace(/\(([^()]*?)\s*:\s*-?[\d.]+\s*\)/g, '$1').replace(/\s{2,}/g, ' ').trim();
