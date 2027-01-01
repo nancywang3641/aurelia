@@ -480,7 +480,7 @@
             const p = ((this.config.novelai || {}).naiPresets || []).find(x => x && x.id === packId);
             if (!p) return null;
             const pick = {};
-            ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset'].forEach(k => { if (p[k] !== undefined) pick[k] = p[k]; });
+            ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset', 'cfgRescale', 'noiseSchedule', 'skipCfg'].forEach(k => { pick[k] = p[k]; if (p[k] === undefined && !/^(cfgRescale|noiseSchedule|skipCfg)$/.test(k)) delete pick[k]; });   // 後三格沒存過＝回到內建值，不能沿用「使用中」那包的
             if (typeof p.model === 'string' && /^nai-diffusion/.test(p.model)) pick.model = p.model;
             return pick;
         },
@@ -2001,6 +2001,13 @@
             if (cfg.capFreeSize !== false) steps = Math.min(steps, 28);
             const ucPreset      = cfg.ucPreset      ?? 1;
             const qualityToggle = cfg.qualityToggle !== false;
+            // 從圖讀進來的包會帶這三格；沒帶的照原本的固定值。高 CFG 的圖多半靠 rescale 壓住，少了它顏色會過重
+            const _num = (v, d) => (v === undefined || v === null || v === '' || isNaN(+v)) ? d : +v;
+            const rescale = Math.max(0, Math.min(1, _num(cfg.cfgRescale, 0.6)));
+            const noiseSch = /^(karras|exponential|polyexponential|native)$/.test(cfg.noiseSchedule || '') ? cfg.noiseSchedule : 'karras';
+            const skipCfg = _num(cfg.skipCfg, 83.3);   // 0＝不開
+            // 分開寫的人物（只有設置頁「生成預覽」會帶）
+            const _chars = (Array.isArray(options._naiChars) ? options._naiChars : []).filter(q => q && q.p), _at = q => ({ x: _num(q.x, 0.5), y: _num(q.y, 0.5) }), _coords = !!(_chars.length && options._naiCoords);
             const smea          = cfg.smea          !== false;
             const smeaDyn       = cfg.smeaDyn       ?? false;
 
@@ -2020,22 +2027,22 @@
                 controlnet_strength: 1,
                 legacy: false,
                 add_original_image: true,
-                cfg_rescale: isMed ? 0 : 0.6,  // 對應真實成品，不花 Anlas（V5 Medium 固定 0）
-                noise_schedule: 'karras',
+                cfg_rescale: isMed ? 0 : rescale,  // 不花 Anlas（V5 Medium 固定 0）
+                noise_schedule: noiseSch,
                 legacy_v3_extend: false,
-                ...(isV5 ? { params_version: 4 } : { skip_cfg_above_sigma: 83.3 }),    // V4.5 優化，不影響計費；V5 不帶這個、改帶 params_version
-                use_coords: false,
+                ...(isV5 ? { params_version: 4 } : (skipCfg > 0 ? { skip_cfg_above_sigma: skipCfg } : {})),    // V4.5 優化，不影響計費；V5 不帶這個、改帶 params_version
+                use_coords: _coords,
                 legacy_uc: false,
                 normalize_reference_strength_multiple: true,
                 inpaintImg2ImgStrength: 1,
-                characterPrompts: [],
+                characterPrompts: _chars.map(q => ({ prompt: q.p, uc: q.n || '', center: _at(q), enabled: true })),
                 v4_prompt: {
-                    caption: { base_caption: finalPrompt, char_captions: [] },
-                    use_coords: false,
+                    caption: { base_caption: finalPrompt, char_captions: _chars.map(q => ({ char_caption: q.p, centers: [_at(q)] })) },
+                    use_coords: _coords,
                     use_order: true
                 },
                 v4_negative_prompt: {
-                    caption: { base_caption: negativePrompt, char_captions: [] },
+                    caption: { base_caption: negativePrompt, char_captions: _chars.map(q => ({ char_caption: q.n || '', centers: [_at(q)] })) },
                     legacy_uc: false
                 },
                 negative_prompt: negativePrompt,

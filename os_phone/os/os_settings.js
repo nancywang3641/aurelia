@@ -37,7 +37,7 @@
             ss_1566: { title: '小地圖來源', body: '選擇生成俯視小地圖底圖時使用的圖片來源。若使用 ComfyUI，請在「這組設定用於」選擇「小地圖」，再指定模型及預設。' },
             ss_1589: { title: '畫風預設包', body: '選擇 ComfyUI 繪製房間時使用的畫風。清單僅顯示支援整間房重繪的預設包，選擇後立即生效。' },
             ss_img_uses: { title: '生成分配', body: '為各項圖片用途選擇接口及預設包。NAI、ComfyUI 與自訂接口會分別列出可用的預設包。選擇酒館時，會沿用酒館的設定。\n\n如需統一接口，請在「批次設定」選擇接口，再按「套用到所有用途」。套用後仍可逐項調整。\n\n變更會自動儲存。「沿用原設定」表示沿用更新前的設定。' },
-            ss_nai_pack: { title: '預設包', body: '預設包包含預覽圖、底詞、負詞與生成參數。\n\n・加入 NAI 原圖：自動填入圖片內的提示詞與參數，並以該圖作為預覽圖。圖片需為原始檔案，經通訊軟體或社群網站轉存後通常不含提示詞。\n・輸入文字：直接填寫內容，可稍後再加入預覽圖。\n・生成預覽：使用目前填寫的內容呼叫 NAI 生成一張圖片，可能消耗 Anlas。\n\n點選圖片即可套用。長按圖片或點選「選取」可一次處理多個預設包。' },
+            ss_nai_pack: { title: '預設包', body: '預設包包含預覽圖、底詞、負詞與生成參數。\n\n・加入 NAI 原圖：自動填入圖片內的提示詞與參數，並以該圖作為預覽圖。圖片需為原始檔案，經通訊軟體或社群網站轉存後通常不含提示詞。\n・圖中人物：圖片內分開撰寫的人物提示詞會另外保留，僅用於生成預覽，不會加入劇情插圖。\n・輸入文字：直接填寫內容，可稍後再加入預覽圖。\n・生成預覽：使用目前填寫的內容呼叫 NAI 生成一張圖片，可能消耗 Anlas。\n\n點選圖片即可套用。長按圖片或點選「選取」可一次處理多個預設包。' },
             ss_img_styles: { title: '預設包', body: '自訂接口的預設包包含底詞、負詞及選填的畫風參考圖。同一組預設包可在「生成分配」頁套用至多個項目。\n\n如需編輯 NAI 或 ComfyUI 的預設包，請前往對應的接口頁面。' },
             ss_img_style_ref: { title: '底圖', body: '上傳圖片作為畫風參考。僅自訂接口會接收這張底圖，其他接口會略過此設定。' },
             ss_img_test: { title: '圖片生成測試', body: '選擇圖片用途後，系統會依目前設定生成一張測試圖片。若使用 ComfyUI，請先儲存預設包。' },
@@ -3387,6 +3387,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         itemBasePrompt: (container.querySelector('#img-nai-item-base')?.value || '').trim(),
                         itemNegPrompt:  (container.querySelector('#img-nai-item-neg')?.value  || '').trim(),
                         naiPresets: naiPresets,
+                        cfgRescale: imgConfig.novelai.cfgRescale, noiseSchedule: imgConfig.novelai.noiseSchedule, skipCfg: imgConfig.novelai.skipCfg,   // 頁上沒有欄位，跟著使用中的包
                         packId: imgConfig.novelai.packId,   // 使用中的那包（上面八欄就是它的內容）
                         vibes: naiVibes,
                         vibeScope: {

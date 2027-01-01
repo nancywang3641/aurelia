@@ -670,9 +670,9 @@
         let imgUrl = '';
         if (src === 'novelai') {
             const nai = M.config.novelai || (M.config.novelai = {});
-            const KEYS = ['charBasePrompt', 'charNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset'];
+            const KEYS = ['charBasePrompt', 'charNegPrompt', 'sampler', 'scale', 'steps', 'ucPreset', 'cfgRescale', 'noiseSchedule', 'skipCfg'];
             const snap = {}; KEYS.forEach(k => { snap[k] = nai[k]; });
-            KEYS.forEach(k => { if (preset[k] !== undefined) nai[k] = preset[k]; });
+            KEYS.forEach((k, i) => { if (preset[k] !== undefined || i > 5) nai[k] = preset[k]; });   // 後三格包裡沒存＝回到內建值，不能留著使用中那包的
             try {
                 // 尺寸只聽包：拖圖進包時有存原圖尺寸；包沒存(手存舊包)就交給引擎預設，不自己塞數字
                 imgUrl = await M.generate(prompt, 'char', { provider: 'novelai', width: preset.width, height: preset.height });

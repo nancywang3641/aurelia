@@ -3,7 +3,7 @@
 // 職責：設置頁上那張「使用中」卡片、預設包牆（新增／套用／多選／匯入匯出）、編輯頁（預覽圖＋底詞／負詞＋參數）。
 // 依賴：ctx = { imgConfig, container, list, storageKey, lsSet, flushThumbs, onChange }，由 os_settings.js launchApp 組好傳入；
 //       圖片讀詞＝NAI_RECIPE（nai_recipe.js），縮圖＝OS_DB 的 *NaiThumb，生預覽＝OS_IMAGE_MANAGER._genNovelAI。
-// 資料：清單 novelai.naiPresets、使用中的那包 novelai.packId。生圖程式讀的還是 novelai 底下那八欄（charBasePrompt…ucPreset），
+// 資料：清單 novelai.naiPresets、使用中的那包 novelai.packId。生圖程式讀的還是 novelai 底下那幾欄（charBasePrompt…ucPreset、cfgRescale、noiseSchedule、skipCfg），
 //       套用或改到使用中的那包時照抄一份過去；設置頁底部「儲存所有設定」讀的是頁上的隱藏欄位，所以三份一起寫。
 // 🚨 這裡的動作當場就存，不等底部儲存：用途表的列會指到包（nai:<id>、nai@<節點>:<id>），清單沒存那一列就落空。
 // 🚨 刪除可以復原，縮圖要等復原時限過了才真的從圖庫刪。
@@ -12,10 +12,12 @@
     'use strict';
     const win = window.parent || window;
     const FIELDS = { charBasePrompt: '#img-nai-char-base', charNegPrompt: '#img-nai-char-neg', itemBasePrompt: '#img-nai-item-base', itemNegPrompt: '#img-nai-item-neg', sampler: '#img-nai-sampler', scale: '#img-nai-scale', steps: '#img-nai-steps', ucPreset: '#img-nai-uc-preset' };
-    const BLANK = { charBasePrompt: '', charNegPrompt: '', itemBasePrompt: '', itemNegPrompt: '', sampler: 'k_euler_ancestral', scale: 5, steps: 28, ucPreset: 1 };
+    const BLANK = { charBasePrompt: '', charNegPrompt: '', itemBasePrompt: '', itemNegPrompt: '', sampler: 'k_euler_ancestral', scale: 5, steps: 28, ucPreset: 1, cfgRescale: 0.6, noiseSchedule: 'karras', skipCfg: 83.3 };
     const SAMPLERS = ['k_euler_ancestral', 'k_euler', 'k_dpmpp_2m', 'k_dpmpp_2s_ancestral', 'k_dpmpp_sde', 'k_dpmpp_2m_sde', 'ddim_v3'];
+    const NOISE = ['karras', 'exponential', 'polyexponential', 'native'];
     const UC = ['輕量', '標準', '人形強化'];
     const PREVIEW_SUBJECT = '1girl, solo, upper body, looking at viewer, outdoors, street, daylight';
+    const HAS_FIGURE = /(^|[\s,{\[(:])(solo|\d\+?(girl|boy|person|people|other)s?)\b/i;
     const UNDO_MS = 7000;
     const ASK_LEAVE = '尚有未儲存的修改，確定要離開？', ASK_OPT = { okText: '放棄修改', cancelText: '繼續編輯' };
 
@@ -87,7 +89,7 @@
             try { const q = R && R.parseFile ? await R.parseFile(file) : null; if (q && q.ok) r = q.recipe; } catch (e) {}
             return { img: await shrink(file), r };
         }
-        const fillRecipe = (p, r) => { p.charBasePrompt = r.prompt || ''; p.charNegPrompt = r.neg || ''; p.sampler = r.sampler || 'k_euler'; p.scale = r.scale != null ? r.scale : 5; p.steps = r.steps != null ? r.steps : 28; p.ucPreset = 1; if (r.width) p.width = r.width; if (r.height) p.height = r.height; p.model = r.model || ''; };
+        const fillRecipe = (p, r) => { p.charBasePrompt = r.prompt || ''; p.charNegPrompt = r.neg || ''; p.sampler = r.sampler || 'k_euler'; p.scale = r.scale != null ? r.scale : 5; p.steps = r.steps != null ? r.steps : 28; p.ucPreset = 1; p.cfgRescale = num(r.rescale, BLANK.cfgRescale); p.noiseSchedule = r.noise || 'karras'; p.skipCfg = num(r.skipCfg, r.source === 'NovelAI' ? 0 : BLANK.skipCfg); p.chars = clone(r.chars || []); p.useCoords = !!r.useCoords; if (r.width) p.width = r.width; if (r.height) p.height = r.height; p.model = r.model || ''; };
         function suggestName(p, file) {
             const t = p.charBasePrompt || '', m = t.match(/::\s*([^:,\n]+?)\s*::/); let n = m ? m[1] : (t.split(/[,\n]/).map(s => s.trim()).filter(Boolean)[0] || '');
             n = n.replace(/^\d+(\.\d+)?::/, '').replace(/[{}\[\]]/g, '').trim(); if (!n && file && file.name) n = file.name.replace(/\.[^.]+$/, ''); return (n || '未命名').slice(0, 24);
@@ -164,9 +166,10 @@
             page.classList.remove('is-pick');
             page.innerHTML = headHtml(ed._new ? '新增預設包' : '修改預設包')
                 + '<div class="npk-ed"><div class="npk-l"><button type="button" class="npk-pic" data-npk="repic" aria-label="更換預覽圖"><span class="npk-words">尚無預覽圖</span></button><div class="npk-two">' + btn('repic', '更換圖片', 'image') + btn('paint', '生成預覽', 'wand-magic-sparkles') + '</div></div>'
-                + '<div class="npk-r"><input class="npk-f npk-name" data-k="name" aria-label="名稱" placeholder="名稱" value="' + esc(ed.name) + '"><div class="npk-tabs">' + [['char', '角色'], ['item', '物品'], ['args', '參數']].map(t => '<button type="button" data-npk="tab" data-t="' + t[0] + '"' + (tab === t[0] ? ' class="is-on"' : '') + '>' + t[1] + '</button>').join('') + '</div>'
+                + '<div class="npk-r"><input class="npk-f npk-name" data-k="name" aria-label="名稱" placeholder="名稱" value="' + esc(ed.name) + '"><div class="npk-tabs">' + [['char', '角色'], ['item', '物品'], ['args', '參數']].concat((ed.chars || []).length ? [['folk', '圖中人物']] : []).map(t => '<button type="button" data-npk="tab" data-t="' + t[0] + '"' + (tab === t[0] ? ' class="is-on"' : '') + '>' + t[1] + '</button>').join('') + '</div>'
                 + (tab === 'args'
-                    ? '<div class="npk-g"><label><span>採樣器</span><select class="npk-f" data-k="sampler">' + [...new Set(SAMPLERS.concat(ed.sampler))].map(o => '<option' + (o === ed.sampler ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label><label><span>CFG</span><input class="npk-f" type="number" min="1" max="20" step="0.1" data-k="scale" value="' + esc(ed.scale) + '"></label><label><span>步數</span><input class="npk-f" type="number" min="1" max="50" step="1" data-k="steps" value="' + esc(ed.steps) + '"></label><label><span>內建負詞</span><select class="npk-f" data-k="ucPreset">' + UC.map((t, i) => '<option value="' + i + '"' + (+ed.ucPreset === i ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label></div>'
+                    ? '<div class="npk-folk"><div class="npk-g"><label><span>採樣器</span><select class="npk-f" data-k="sampler">' + [...new Set(SAMPLERS.concat(ed.sampler))].map(o => '<option' + (o === ed.sampler ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label><label><span>CFG</span><input class="npk-f" type="number" min="1" max="20" step="0.1" data-k="scale" value="' + esc(ed.scale) + '"></label><label><span>步數</span><input class="npk-f" type="number" min="1" max="50" step="1" data-k="steps" value="' + esc(ed.steps) + '"></label><label><span>內建負詞</span><select class="npk-f" data-k="ucPreset">' + UC.map((t, i) => '<option value="' + i + '"' + (+ed.ucPreset === i ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><label><span>CFG Rescale</span><input class="npk-f" type="number" min="0" max="1" step="0.02" data-k="cfgRescale" value="' + esc(ed.cfgRescale) + '"></label><label><span>噪點排程</span><select class="npk-f" data-k="noiseSchedule">' + [...new Set(NOISE.concat(ed.noiseSchedule))].map(o => '<option' + (o === ed.noiseSchedule ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label><label><span>多樣化</span><select class="npk-f" data-k="skipOn"><option value="1"' + (ed.skipCfg > 0 ? ' selected' : '') + '>開啟</option><option value="0"' + (ed.skipCfg > 0 ? '' : ' selected') + '>關閉</option></select></label></div>' + (ed.model ? '<div class="npk-from">原圖模型：' + esc(ed.model) + '</div>' : '') + '</div>'
+                    : tab === 'folk' ? '<div class="npk-folk"><div class="npk-from">僅用於生成預覽，不會加入劇情插圖。</div>' + ed.chars.map((q, i) => '<div class="npk-t"><span>人物 ' + (i + 1) + '</span><button type="button" data-npk="dropFolk" data-i="' + i + '">移除</button></div><textarea class="npk-f" data-folk="' + i + '" aria-label="人物 ' + (i + 1) + '" spellcheck="false">' + esc(q.p) + '</textarea>').join('') + '</div>'
                     : ta(tab + 'BasePrompt', '底詞') + ta(tab + 'NegPrompt', '負詞')) + '</div></div>'
                 + '<div class="npk-foot">' + (ed._new ? '' : btn('delOne', '刪除', 'trash-can', 'is-bad is-ico') + btn('dup', '複製', 'copy', 'is-ico')) + '<span class="npk-sp npk-wide"></span>' + (ed.id === nai.packId ? btn('save', '儲存', 'check', 'is-main') : btn('save', '儲存') + btn('saveUse', '儲存並套用', 'check', 'is-main')) + '</div>'
                 + dropHtml('放開以更換圖片');
@@ -174,7 +177,7 @@
             if (busy) setBusy(true);
         }
         function startEdit(p, from) { ed = Object.assign({ name: '' }, clone(p || {}), fieldsOf(p), { _new: !p || !byId(p.id), _img: '', _from: from || 'wall' }); if (!ed.id) ed.id = newId(); ed._was = JSON.stringify(ed); tab = (!ed.charBasePrompt && ed.itemBasePrompt) ? 'item' : 'char'; openPage('edit'); }
-        function grab() { page.querySelectorAll('[data-k]').forEach(e => { if (!e.matches('input,textarea,select')) return; const k = e.dataset.k; ed[k] = k === 'scale' ? num(e.value, 5) : k === 'steps' ? Math.round(num(e.value, 28)) : k === 'ucPreset' ? parseInt(e.value) : e.value; }); }
+        function grab() { page.querySelectorAll('[data-k]').forEach(e => { if (!e.matches('input,textarea,select')) return; const k = e.dataset.k; ed[k] = k === 'scale' ? num(e.value, 5) : k === 'steps' ? Math.round(num(e.value, 28)) : k === 'ucPreset' ? parseInt(e.value) : k === 'cfgRescale' ? Math.max(0, Math.min(1, num(e.value, BLANK.cfgRescale))) : e.value; if (k === 'skipOn') { delete ed.skipOn; ed.skipCfg = e.value === '1' ? (ed.skipCfg > 0 ? ed.skipCfg : BLANK.skipCfg) : 0; } }); page.querySelectorAll('[data-folk]').forEach(e => { const q = ed.chars[+e.dataset.folk]; if (q) q.p = e.value; }); }
         const dirty = () => { grab(); return JSON.stringify(Object.assign({}, ed, { _was: undefined })) !== JSON.stringify(Object.assign(JSON.parse(ed._was), { _was: undefined })); };
         // 存編輯中的那包；回存好的那包（存不進去＝null）
         async function commit(use) {
@@ -233,7 +236,10 @@
             setBusy(true); msg('正在生成預覽圖');
             try {
                 const cfg = Object.assign({}, M.config.novelai, fieldsOf(ed), { token: (v('#img-nai-token') || '').trim(), url: (v('#img-nai-url') || '').trim(), model: v('#img-nai-model') || (M.config.novelai || {}).model });
-                const url = await M._genNovelAI(item ? 'a ceramic cup' : PREVIEW_SUBJECT, item ? 'item' : 'char', { _naiCfg: cfg, width: 768, height: 768 });
+                // 底詞裡已經寫了人、或圖中有分開寫的人物：照原樣送，不再補一個示範人物
+                const folk = item ? [] : (ed.chars || []).filter(q => q.p.trim()), own = folk.length || HAS_FIGURE.test(ed.charBasePrompt), wide = ed.width > ed.height * 1.15, tall = ed.height > ed.width * 1.15;
+                const opt = { _naiCfg: cfg, width: wide ? 1216 : tall ? 832 : 768, height: wide ? 832 : tall ? 1216 : 768 }; if (own) Object.assign(opt, { raw: true, negativePrompt: ed.charNegPrompt, _naiChars: folk, _naiCoords: ed.useCoords });
+                const url = await M._genNovelAI(item ? 'a ceramic cup' : own ? ed.charBasePrompt : PREVIEW_SUBJECT, item ? 'item' : 'char', opt);
                 const img = url ? await shrink(await (await fetch(url)).blob()) : ''; if (ed !== me || !page) return;
                 if (!img) { msg('未能生成預覽圖，請檢查節點與 Token'); return; } grab(); ed._img = img; busy = false; drawEdit(); msg('已生成預覽圖，儲存後生效');
             } catch (e) { if (page) msg('未能生成預覽圖：' + String((e && e.message) || e).slice(0, 80)); } finally { if (ed === me && page) setBusy(false); else busy = false; }
@@ -241,14 +247,14 @@
 
         // ── 匯入、匯出（檔案格式照舊：aurelia_nai_presets v1，預覽圖一起放進去）──
         async function exportPacks(L) {
-            const out = []; for (const p of L) { let pv = ''; if (p.thumbId) pv = await thumbOf(p.thumbId); out.push(Object.assign({ name: p.name }, fieldsOf(p), { model: p.model || '', width: p.width, height: p.height, preview: pv || '' })); }
+            const out = []; for (const p of L) { let pv = ''; if (p.thumbId) pv = await thumbOf(p.thumbId); out.push(Object.assign({ name: p.name }, fieldsOf(p), { model: p.model || '', chars: p.chars, useCoords: p.useCoords, width: p.width, height: p.height, preview: pv || '' })); }
             const a = doc.createElement('a'), d = new Date(); a.href = URL.createObjectURL(new Blob([JSON.stringify({ type: 'aurelia_nai_presets', version: 1, presets: out }, null, 2)], { type: 'application/json' })); a.download = 'NAI預設包_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); msg('已匯出 ' + out.length + ' 個預設包');
         }
         async function importFile(file) {
             let arr = null; try { const j = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); arr = Array.isArray(j) ? j : j.presets; } catch (e) {}
             arr = (Array.isArray(arr) ? arr : []).filter(p => p && typeof p === 'object' && String(p.name || '').trim()); if (!arr.length) { msg('檔案中沒有預設包'); return; }
             const nm = s => String(s || '').trim(), dup = arr.filter(p => list.some(q => nm(q.name) === nm(p.name))).length, over = dup > 0 && await A.confirm('有 ' + dup + ' 個預設包與現有名稱相同。', { okText: '覆蓋同名', cancelText: '保留兩份', danger: false, dismissible: false }), add = [], gone = [];
-            for (const r of arr) { const p = { id: newId(), name: nm(r.name).slice(0, 60) }, t = k => String(r[k] == null ? '' : r[k]).trim(); ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'model'].forEach(k => { p[k] = t(k); }); p.sampler = t('sampler') || BLANK.sampler; p.scale = num(r.scale, 5); p.steps = Math.round(num(r.steps, 28)); p.ucPreset = Math.max(0, Math.min(2, Math.round(num(r.ucPreset, 1)))); if (num(r.width, 0)) p.width = num(r.width, 0); if (num(r.height, 0)) p.height = num(r.height, 0); if (typeof r.preview === 'string' && /^data:image\//.test(r.preview)) { const i = await saveThumb(r.preview); if (i) { p.thumbId = i; p.fromImage = true; } } add.push(p); }
+            for (const r of arr) { const p = { id: newId(), name: nm(r.name).slice(0, 60) }, t = k => String(r[k] == null ? '' : r[k]).trim(); ['charBasePrompt', 'charNegPrompt', 'itemBasePrompt', 'itemNegPrompt', 'model'].forEach(k => { p[k] = t(k); }); p.sampler = t('sampler') || BLANK.sampler; p.scale = num(r.scale, 5); p.steps = Math.round(num(r.steps, 28)); p.ucPreset = Math.max(0, Math.min(2, Math.round(num(r.ucPreset, 1)))); p.cfgRescale = Math.max(0, Math.min(1, num(r.cfgRescale, BLANK.cfgRescale))); p.noiseSchedule = NOISE.includes(r.noiseSchedule) ? r.noiseSchedule : 'karras'; p.skipCfg = num(r.skipCfg, BLANK.skipCfg); if (Array.isArray(r.chars)) { p.chars = r.chars.filter(q => q && typeof q.p === 'string').slice(0, 6).map(q => ({ p: q.p, n: String(q.n || ''), x: num(q.x, 0.5), y: num(q.y, 0.5) })); p.useCoords = !!r.useCoords; } if (num(r.width, 0)) p.width = num(r.width, 0); if (num(r.height, 0)) p.height = num(r.height, 0); if (typeof r.preview === 'string' && /^data:image\//.test(r.preview)) { const i = await saveThumb(r.preview); if (i) { p.thumbId = i; p.fromImage = true; } } add.push(p); }
             if (!change(() => add.forEach(p => { const i = over ? list.findIndex(q => nm(q.name) === p.name) : -1; if (i >= 0) { gone.push(list[i].thumbId); p.id = list[i].id; list[i] = p; if (p.id === nai.packId) applyFields(p); return; } let n = 2; const base = p.name; while (list.some(q => nm(q.name) === p.name)) p.name = base + ' ' + (n++); list.push(p); }))) return;
             dropThumbs(gone); if (!page) return; openPage('wall'); msg('已匯入 ' + add.length + ' 個預設包');
         }
@@ -265,6 +271,7 @@
 clear: async () => { const n = list.length; if (!await A.confirm('確定要清空全部 ' + n + ' 個預設包？', { danger: true, okText: '清空全部' })) return; if (removeNow(list.map(p => p.id), '已清空 ' + n + ' 個預設包') && page) { sel = null; draw(); } },
             card: id => { if (!sel) { use(id); return; } if (sel.has(id)) sel.delete(id); else sel.add(id); marks(); }, edit: id => startEdit(byId(id), 'wall'),
             add: () => { const f = $('.npk-file'); f.multiple = true; f.click(); }, repic: () => { const f = $('.npk-file'); f.multiple = false; f.click(); }, blank: () => { startEdit(null, 'wall'); const e = $('.npk-name'); if (e && !(A.isTouchKeyboard && A.isTouchKeyboard())) e.focus({ preventScroll: true }); }, import: () => $('.npk-json').click(),
+            dropFolk: (id, b) => { grab(); ed.chars.splice(+b.dataset.i, 1); if (!ed.chars.length) tab = 'char'; drawEdit(); },
             tab: (id, b) => { grab(); tab = b.dataset.t; drawEdit(); }, wipe: (id, b) => { const t = $('textarea[data-k="' + b.dataset.k + '"]'); if (t) t.value = ''; }, paint,
             save: async () => { const f = ed._from, p = await commit(false); if (!p || !page) return; ed = null; if (f === 'now') { closePage(); A.toastr.success('已儲存「' + p.name + '」'); } else { openPage('wall'); msg('已儲存「' + p.name + '」'); } },
             saveUse: async () => { const p = await commit(true); if (!p) return; ed = null; closePage(); A.toastr.success('已套用「' + p.name + '」'); },

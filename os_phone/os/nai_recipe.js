@@ -9,6 +9,7 @@
  * 依賴：無（純瀏覽器 API：canvas getImageData + DecompressionStream）
  * 暴露：window.NAI_RECIPE.parseFile(file) → Promise<{ ok, recipe?, error? }>
  *   recipe = { source, prompt, neg, sampler, scale, steps, width, height, seed, model }
+ *   NAI 的圖另有：rescale（CFG Rescale）、noise（噪點排程）、skipCfg（多樣化門檻，0＝那張沒開）、chars（V4 起分開寫的人物：[{ p, n, x, y }]）、useCoords
  */
 (function () {
     'use strict';
@@ -110,8 +111,16 @@
         const prompt = c.prompt
             || (c.v4_prompt && c.v4_prompt.caption && c.v4_prompt.caption.base_caption)
             || description || '';
+        // V4 起人物可以各寫一段，不在 prompt 裡；負詞照同一個順序配對
+        const caps = k => { const v = c[k] && c[k].caption && c[k].caption.char_captions; return Array.isArray(v) ? v : []; };
+        const neg2 = caps('v4_negative_prompt');
+        const chars = caps('v4_prompt').map((q, i) => { const at = (q && Array.isArray(q.centers) && q.centers[0]) || {}; return { p: String((q && q.char_caption) || '').trim(), n: String((neg2[i] && neg2[i].char_caption) || '').trim(), x: typeof at.x === 'number' ? at.x : 0.5, y: typeof at.y === 'number' ? at.y : 0.5 }; }).filter(q => q.p).slice(0, 6);
         return {
             source: 'NovelAI',
+            rescale: (typeof c.cfg_rescale === 'number') ? c.cfg_rescale : undefined,
+            noise: typeof c.noise_schedule === 'string' ? c.noise_schedule : '',
+            skipCfg: (typeof c.skip_cfg_above_sigma === 'number') ? c.skip_cfg_above_sigma : 0,
+            chars: chars, useCoords: !!(c.v4_prompt && c.v4_prompt.use_coords),
             prompt: String(prompt || '').trim(),
             neg: String(neg || '').trim(),
             sampler: c.sampler || '',
@@ -174,6 +183,7 @@
             let cj = null;
             try { cj = JSON.parse(chunks['Comment']); } catch (e) {}
             const r = extractNAI(cj, chunks['Description']);
+            if (chunks['Source']) r.model = String(chunks['Source']);
             if (r.prompt || r.neg) return { ok: true, recipe: r };
         }
 

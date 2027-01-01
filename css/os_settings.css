@@ -310,9 +310,14 @@
         .npk-page .npk-tabs > button.is-on { background: var(--asw-seg-on-bg); color: var(--asw-seg-on-ink); box-shadow: var(--asw-seg-on-shadow); }
         .npk-t { flex: none; display: flex; align-items: center; justify-content: space-between; height: 36px; font-size: 14px; font-weight: 700; }
         .npk-page .npk-t > button { height: 36px; margin: 0 -8px 0 0; padding: 0 8px; border: 0; background: none; color: var(--asw-sub); font-size: 13px; }
-        .npk-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; }
+        .npk-g { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
         .npk-g > label { display: block; margin: 0; font-size: 14px; font-weight: 700; }
         .npk-g > label > span { display: block; line-height: 32px; }
+        .npk-from { flex: none; margin-top: 12px; font-size: 13px; line-height: 1.5; color: var(--asw-sub); overflow-wrap: anywhere; }
+        .npk-folk { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; margin: 0 -3px; padding: 0 3px 3px; scrollbar-width: none; }
+        .npk-folk::-webkit-scrollbar { display: none; }
+        .npk-folk > .npk-from { margin-top: 2px; }
+        .npk-page .npk-folk > textarea.npk-f { flex: 1 0 88px; }
         .npk-pic.is-busy::before { content: ''; position: absolute; inset: 0; z-index: 2; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%) 0 0 / 250% 100%; animation: npk-busy 1.1s linear infinite; }
         @keyframes npk-busy { from { background-position: 160% 0; } to { background-position: -60% 0; } }
 
@@ -335,6 +340,7 @@
             .npk-page button.npk-b.is-ico { flex: none; width: 44px; padding: 0; }
             .npk-page button.npk-b.is-ico > span { display: none; }
             .npk-ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 4px 14px 12px; }
+            .npk-g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
             .npk-l { flex-direction: row; }
             .npk-l > .npk-pic { flex: none; width: 112px; height: 112px; }
             .npk-two { flex: 1; min-width: 0; flex-direction: column; justify-content: center; }
