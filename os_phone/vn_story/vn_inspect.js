@@ -329,11 +329,11 @@
 
             const btns = options.map((opt, i) =>
                 `<button id="ue-choice-btn-${i}" style="display:block;width:100%;text-align:left;
-                    background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.22);
+                    background:rgba(var(--vt-rgb, 212,175,55),0.06);border:1px solid rgba(var(--vt-rgb, 212,175,55),0.22);
                     color:#c8b87a;padding:11px 15px;margin-bottom:8px;border-radius:4px;
                     font-size:0.87rem;cursor:pointer;line-height:1.5;transition:all 0.2s;"
-                    onmouseover="this.style.background='rgba(212,175,55,0.13)'"
-                    onmouseout="this.style.background='rgba(212,175,55,0.06)'"
+                    onmouseover="this.style.background='rgba(var(--vt-rgb, 212,175,55),0.13)'"
+                    onmouseout="this.style.background='rgba(var(--vt-rgb, 212,175,55),0.06)'"
                 >${esc(opt.replace(/「|」/g,''))}</button>`
             ).join('');
 
@@ -351,10 +351,10 @@
                         // 高亮選中
                         options.forEach((_, j) => {
                             const bj = document.getElementById(`ue-choice-btn-${j}`);
-                            if (bj) { bj.style.borderColor = 'rgba(212,175,55,0.22)'; bj.style.background = 'rgba(212,175,55,0.06)'; }
+                            if (bj) { bj.style.borderColor = 'rgba(var(--vt-rgb, 212,175,55),0.22)'; bj.style.background = 'rgba(var(--vt-rgb, 212,175,55),0.06)'; }
                         });
-                        b.style.borderColor = 'rgba(212,175,55,0.7)';
-                        b.style.background  = 'rgba(212,175,55,0.16)';
+                        b.style.borderColor = 'rgba(var(--vt-rgb, 212,175,55),0.7)';
+                        b.style.background  = 'rgba(var(--vt-rgb, 212,175,55),0.16)';
                     };
                 });
 
@@ -408,21 +408,21 @@
                     <div id="ue-mission-chips" class="ue-mission-chips"></div>
                     <div style="display:flex;gap:8px;align-items:center;
                                 margin-top:14px;padding-top:12px;
-                                border-top:1px solid rgba(212,175,55,0.12);">
+                                border-top:1px solid rgba(var(--vt-rgb, 212,175,55),0.12);">
                         <input id="ue-choice-input" type="text"
                             placeholder="點選項填入，或直接輸入..." maxlength="300"
                             style="flex:1;background:rgba(0,0,0,0.35);
-                                   border:1px solid rgba(212,175,55,0.3);border-radius:4px;
+                                   border:1px solid rgba(var(--vt-rgb, 212,175,55),0.3);border-radius:4px;
                                    color:#e0d4a8;padding:10px 12px;font-size:0.84rem;
                                    outline:none;font-family:inherit;">
                         <button id="ue-choice-send"
-                            style="background:rgba(212,175,55,0.18);
-                                   border:1px solid rgba(212,175,55,0.5);
-                                   color:#d4af37;padding:10px 20px;border-radius:4px;
+                            style="background:rgba(var(--vt-rgb, 212,175,55),0.18);
+                                   border:1px solid rgba(var(--vt-rgb, 212,175,55),0.5);
+                                   color:var(--vt-acc, #d4af37);padding:10px 20px;border-radius:4px;
                                    cursor:pointer;font-size:0.84rem;white-space:nowrap;
                                    transition:background 0.2s;font-family:inherit;"
-                            onmouseover="this.style.background='rgba(212,175,55,0.32)'"
-                            onmouseout="this.style.background='rgba(212,175,55,0.18)'">發送 <i class="fa-solid fa-caret-right"></i></button>
+                            onmouseover="this.style.background='rgba(var(--vt-rgb, 212,175,55),0.32)'"
+                            onmouseout="this.style.background='rgba(var(--vt-rgb, 212,175,55),0.18)'">發送 <i class="fa-solid fa-caret-right"></i></button>
                     </div>
                 </div>`;
         },
@@ -452,8 +452,8 @@
             const hasReroll = lastChapter && lastChapter.avsStateBefore !== undefined;
             const rerollBtn = `<button id="avs-reroll-btn" style="
                 width:100%;padding:8px 0;margin-bottom:12px;border-radius:6px;
-                background:rgba(212,175,55,0.12);border:1px solid rgba(212,175,55,0.3);
-                color:${hasReroll ? '#d4af37' : '#555'};font-size:12px;cursor:${hasReroll ? 'pointer' : 'not-allowed'};
+                background:rgba(var(--vt-rgb, 212,175,55),0.12);border:1px solid rgba(var(--vt-rgb, 212,175,55),0.3);
+                color:${hasReroll ? 'var(--vt-acc, #d4af37)' : '#555'};font-size:12px;cursor:${hasReroll ? 'pointer' : 'not-allowed'};
                 letter-spacing:1px;
             " ${hasReroll ? '' : 'disabled'}>回朔上一章節${hasReroll ? '' : '（無紀錄）'}</button>`;
 
@@ -503,9 +503,9 @@
                 const rows = entries.map(([k, v]) => {
                     const display = typeof v === 'object' ? JSON.stringify(v) : String(v);
                     // 變數名和值都是劇情（模型）寫的 → 轉義再放
-                    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(212,175,55,0.1);">
+                    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(var(--vt-rgb, 212,175,55),0.1);">
                         <span style="color:rgba(200,178,130,0.6);font-size:11px;font-family:monospace;">${_txt(k)}</span>
-                        <span style="color:#d4af37;font-size:13px;font-weight:bold;font-family:monospace;">${_txt(display)}</span>
+                        <span style="color:var(--vt-acc, #d4af37);font-size:13px;font-weight:bold;font-family:monospace;">${_txt(display)}</span>
                     </div>`;
                 }).join('');
                 panelHtml = `<div>
@@ -551,19 +551,19 @@
                                 <span style="color:#888;font-size:10px;font-family:monospace;min-width:60px;">${_txt(k)}</span>
                                 <span style="color:#666;font-size:10px;font-family:monospace;">${_txt(bStr)}</span>
                                 <span style="color:#555;font-size:10px;">→</span>
-                                <span style="color:#d4af37;font-size:10px;font-family:monospace;">${_txt(aStr)}</span>
+                                <span style="color:var(--vt-acc, #d4af37);font-size:10px;font-family:monospace;">${_txt(aStr)}</span>
                                 ${delta}
                             </div>`;
                         }).join('');
                         const chTitle = _txt(ch.title || '未命名章節');   // 章節名是模型寫的
-                        return `<div style="padding:10px 0;border-bottom:1px solid rgba(212,175,55,0.08);">
+                        return `<div style="padding:10px 0;border-bottom:1px solid rgba(var(--vt-rgb, 212,175,55),0.08);">
                             <div style="font-size:11px;color:#888;margin-bottom:6px;"><i class="fa-solid fa-book-open"></i> ${chTitle}</div>
                             ${changeLines}
                         </div>`;
                     }).join('');
 
                     historyHtml = `<details style="margin-top:16px;">
-                        <summary style="cursor:pointer;font-size:11px;color:#888;letter-spacing:2px;list-style:none;display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid rgba(212,175,55,0.15);">
+                        <summary style="cursor:pointer;font-size:11px;color:#888;letter-spacing:2px;list-style:none;display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid rgba(var(--vt-rgb, 212,175,55),0.15);">
                             <span>▼</span><span>變數歷史 (${chDiffs.length} 章有變化)</span>
                         </summary>
                         <div style="padding-top:4px;">${diffRows}</div>
@@ -582,11 +582,11 @@
                 const rawStr = (le && le.raw) ? le.raw : '（無——代表這次狀態不是副模型抽取寫的）';
                 const memN = (le && le.memories) ? `・記憶 ${le.memories.length} 條` : '';
                 lastExtractHtml = `<details style="margin-top:16px;">
-                    <summary style="cursor:pointer;font-size:11px;color:#888;letter-spacing:2px;list-style:none;display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid rgba(212,175,55,0.15);">
+                    <summary style="cursor:pointer;font-size:11px;color:#888;letter-spacing:2px;list-style:none;display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid rgba(var(--vt-rgb, 212,175,55),0.15);">
                         <span>▼</span><span><i class="fa-solid fa-microscope"></i> 診斷：當前狀態 + 本次更新${le ? `（msg#${le.msgId ?? '—'}${memN}）` : ''}</span>
                     </summary>
                     <div style="padding-top:6px;">
-                        <button id="avs-copy-extract-btn" style="width:100%;padding:7px 0;margin-bottom:8px;border-radius:6px;background:rgba(212,175,55,0.12);border:1px solid rgba(212,175,55,0.3);color:#d4af37;font-size:12px;cursor:pointer;"><i class="fa-solid fa-clipboard"></i> 複製全部診斷數據（貼給工程師看）</button>
+                        <button id="avs-copy-extract-btn" style="width:100%;padding:7px 0;margin-bottom:8px;border-radius:6px;background:rgba(var(--vt-rgb, 212,175,55),0.12);border:1px solid rgba(var(--vt-rgb, 212,175,55),0.3);color:var(--vt-acc, #d4af37);font-size:12px;cursor:pointer;"><i class="fa-solid fa-clipboard"></i> 複製全部診斷數據（貼給工程師看）</button>
                         <div style="font-size:10px;color:#666;margin:6px 0 2px;">① 當前完整狀態（引擎裡實際有的——看舊角色在不在）：</div>
                         <pre style="white-space:pre-wrap;word-break:break-all;background:rgba(0,0,0,0.3);border-radius:6px;padding:8px;font-size:10px;color:#cbb;max-height:220px;overflow:auto;margin:0;">${_esc(JSON.stringify(engState, null, 2))}</pre>
                         <div style="font-size:10px;color:#666;margin:8px 0 2px;">② 本輪副模型 updates：</div>

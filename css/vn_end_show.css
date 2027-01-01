@@ -50,34 +50,34 @@
 
 /* ── 岔路圖導覽：鏡頭＝.vnes-world 的 translate＋scale ── */
 .vnes-stage { position: absolute; inset: 0; overflow: hidden; background: #0a0d15; }
-.vnes-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 2px solid #2a4a80; box-shadow: 0 14px 36px rgba(0,0,0,0.5); color: #1f3a68;
+.vnes-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 2px solid var(--vt-axis, #2a4a80); box-shadow: 0 14px 36px rgba(0,0,0,0.5); color: var(--vt-ink, #1f3a68);
     background:
-        repeating-linear-gradient(0deg, transparent 0 17px, rgba(90,140,210,0.13) 17px 18px),
-        repeating-linear-gradient(90deg, transparent 0 17px, rgba(90,140,210,0.13) 17px 18px),
-        linear-gradient(178deg, #ffffff 0%, #f7fafd 60%, #eef4fb 100%); }
+        repeating-linear-gradient(0deg, transparent 0 17px, rgba(var(--vt-grid, 90, 140, 210),0.13) 17px 18px),
+        repeating-linear-gradient(90deg, transparent 0 17px, rgba(var(--vt-grid, 90, 140, 210),0.13) 17px 18px),
+        linear-gradient(178deg, var(--vt-bg3, #ffffff) 0%, var(--vt-bg3, #f7fafd) 60%, var(--vt-bg, #eef4fb) 100%); }
 /* 圖紙四周多留的 60px＝vn_end_show.js 的 M */
 .vnes-base, .vnes-fx { position: absolute; left: 60px; top: 60px; overflow: visible; }
 .vnes-base svg { display: block; }
 .vnes-fx { pointer-events: none; }
-.vnes-pen { fill: none; stroke: #2a4a80; stroke-width: 2.4; }
+.vnes-pen { fill: none; stroke: var(--vt-acc, #2a4a80); stroke-width: 2.4; }
 .vnes-ring { fill: none; }
 .vnes-dim { position: absolute; inset: 0; background: rgba(8,11,18,0.5); opacity: 0; pointer-events: none; transition: opacity .3s; }
 .vnes-dim.on { opacity: 1; }
 
 /* 解鎖卡片：跳出來→火燒開→名字浮上來→縮回那一格 */
 .vnes-card { position: absolute; left: 50%; top: 50%; z-index: 5; width: min(460px, 82cqw, 92cqh); padding: 10px; transform: translate(-50%, -50%);
-    background: #fff; border: 2px solid #2a4a80; outline: 1px solid rgba(42,74,128,0.4); outline-offset: 3px; box-shadow: 0 14px 40px rgba(0,0,0,0.55); }
+    background: var(--vt-bg3, #fff); border: 2px solid var(--vt-acc, #2a4a80); outline: 1px solid rgba(var(--vt-rgb, 42, 74, 128),0.4); outline-offset: 3px; box-shadow: 0 14px 40px rgba(0,0,0,0.55); }
 .vnes-pic { position: relative; aspect-ratio: 1216 / 832; background: #0b0e15; }
 .vnes-pic-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .vnes-pic-plate { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8%; text-align: center;
-    background: radial-gradient(circle at 50% 40%, #33558f 0%, #1f3a68 70%); color: #f4efe3; font-size: clamp(18px, 3.4cqmin, 30px); font-weight: 700; letter-spacing: 0.18em; }
+    background: radial-gradient(circle at 50% 40%, var(--vt-bg3, #33558f) 0%, var(--vt-bg, #1f3a68) 70%); color: var(--vt-acc-ink, #f4efe3); font-size: clamp(18px, 3.4cqmin, 30px); font-weight: 700; letter-spacing: 0.18em; }
 .vnes-cover { position: absolute; inset: 0; width: 100%; height: 100%; }
 .vnes-ash { position: absolute; left: -10%; bottom: -10%; width: 120%; height: 180%; pointer-events: none; }
 .vnes-ccap { padding: 10px 4px 2px; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; }
 .vnes-card.cap-on .vnes-ccap { opacity: 1; transform: none; }
-.vnes-cn { font-size: clamp(16px, 2.6cqmin, 22px); font-weight: 700; letter-spacing: 0.14em; color: #1f3a68; }
-.vnes-cm { margin-top: 4px; font-size: clamp(11px, 1.6cqmin, 14px); letter-spacing: 0.2em; color: #46639b; }
-.vnes-card.k-good .vnes-cm { color: #2f7a55; } .vnes-card.k-bad .vnes-cm { color: #b8564a; } .vnes-card.k-surprise .vnes-cm { color: #8a5aa8; }
+.vnes-cn { font-size: clamp(16px, 2.6cqmin, 22px); font-weight: 700; letter-spacing: 0.14em; color: var(--vt-ink, #1f3a68); }
+.vnes-cm { margin-top: 4px; font-size: clamp(11px, 1.6cqmin, 14px); letter-spacing: 0.2em; color: var(--vt-ink2, #46639b); }
+.vnes-card.k-good .vnes-cm { color: var(--vt-good, #2f7a55); } .vnes-card.k-bad .vnes-cm { color: var(--vt-bad, #b8564a); } .vnes-card.k-surprise .vnes-cm { color: var(--vt-odd, #8a5aa8); }
 
 /* 最後那排：結局名＋留下來／撤離（重看只有關掉） */
 .vnes-final { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; padding: 14px 16px 22px; text-align: center;
@@ -86,7 +86,7 @@
     font-size: clamp(13px, 2.2cqmin, 17px); letter-spacing: 0.18em; color: #e9e4d8; }
 .vnes-final-name .vnes-stamp { font-size: 0.8rem; }
 .vnes-final-btns { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
-.vnes-final-btns button { min-width: 180px; padding: 10px 18px; border: 1.4px solid #2a4a80; border-radius: 3px; background: rgba(8,12,22,0.6); color: #f4efe3;
+.vnes-final-btns button { min-width: 180px; padding: 10px 18px; border: 1.4px solid var(--vt-acc, #2a4a80); border-radius: 3px; background: rgba(8,12,22,0.6); color: var(--vt-acc-ink, #f4efe3);
     font: inherit; font-size: 0.9rem; letter-spacing: 0.15em; cursor: pointer; }
-.vnes-final-btns button[data-k="stay"], .vnes-final-btns button[data-k="close"] { background: #2a4a80; color: #fff; }
-.vnes-final-btns button:hover { background: #1e3554; color: #f4efe3; }
+.vnes-final-btns button[data-k="stay"], .vnes-final-btns button[data-k="close"] { background: var(--vt-acc, #2a4a80); color: var(--vt-acc-ink, #fff); }
+.vnes-final-btns button:hover { background: var(--vt-acc, #1e3554); color: var(--vt-acc-ink, #f4efe3); }

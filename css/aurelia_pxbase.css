@@ -20,9 +20,9 @@
 /* 劇情黑金皮（12-12）：劇情裡有框的窗（章末簡報卡、旁邊那欄、資料中心）。金分兩層：黃銅金 #d4af37 是皮（框、軸、主要鈕），
  *   --pxb-lit 照全站只給選到的／正在的。窗框和按鈕直角（--pxb-r）。對話框、立繪那層、點了就收的小卡不掛 */
 .pxb-win.pxb-noir {
-    --pxb-bg: #0a0a0c; --pxb-ink: #e8e2d8; --pxb-ink2: #a8a297; --pxb-line: rgba(212, 175, 55, .26);
-    --pxb-axis: #9c8442; --pxb-node: #c9ad62; --pxb-accent: #d4af37; --pxb-accent-ink: #0a0a0c; --pxb-footbg: rgba(7, 7, 8, .94);
-    --pxb-r: 0px;
+    --pxb-bg: var(--vt-bg, #0a0a0c); --pxb-ink: var(--vt-ink, #e8e2d8); --pxb-ink2: var(--vt-ink2, #a8a297); --pxb-line: rgba(var(--vt-rgb, 212, 175, 55), .26);
+    --pxb-axis: var(--vt-axis, #9c8442); --pxb-node: var(--vt-node, #c9ad62); --pxb-accent: var(--vt-acc, #d4af37); --pxb-accent-ink: var(--vt-bg, #0a0a0c); --pxb-footbg: rgba(var(--vt-bg-rgb, 7, 7, 8), .94);
+    --pxb-r: 0px; --pxb-lit: var(--vt-lit, #f4c06a);
 }
 .pxb-win.pxb-noir > .pxb-net .ln { opacity: .1; }
 .pxb-win.pxb-noir > .pxb-net .on { opacity: .3; }

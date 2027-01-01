@@ -1151,6 +1151,78 @@
         return { html: BUILTIN_HTML(w.name || '視差世界', w.concept || '', skin), css: BUILTIN_LAYOUT.concat(SKINS[skin]).join('\n'), builtin: true, skin };
     }
 
+    // ── 🎨 主題色票：結束畫面長什麼顏色，從它開的小窗（線索、日誌、日曆、做出選擇、上下文、資料中心、成就、岔路圖、劇情那套設置）就跟著什麼顏色。
+    //   小窗的樣子只有一套，顏色讀 <html> 上的 --vt-*；沒有色票（不在視差世界裡）＝退回各自寫的原色（黑金）。
+    //   每套皮只給三個顏色：base＝底（那塊牌子的顏色）、acc＝重點色、ink＝字；其他深淺由 _toneVars 算，新皮加一列就好。
+    //   模型做的結束畫面沒有這一列 → 照它畫出來的按鈕量（_toneOfPanel），量過記在 _toneMemo。
+    const TONES = {
+        base: { base: '#0d0a07', acc: '#e2a85c', ink: '#f3eadb' },
+        waste: { base: '#3a261a', acc: '#d9a521', ink: '#ecdcb8' },
+    };
+    const _toneMemo = {};
+    const _hx = s => { const m = /^#([0-9a-f]{6})$/i.exec(s); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : null; };
+    const _mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+    function _hsl(c) {
+        const [r, g, b] = c.map(v => v / 255), x = Math.max(r, g, b), n = Math.min(r, g, b), l = (x + n) / 2, d = x - n;
+        if (!d) return [0, 0, l];
+        const h = x === r ? ((g - b) / d + 6) % 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+    }
+    function _rgb(h, s, l) {
+        const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+        return [f(0), f(8), f(4)];
+    }
+    const _lum = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const _ratio = (a, b) => { const x = _lum(a), y = _lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    // 底一律壓成很深的同色相（小窗疊在人物圖上，要壓得住）；重點色和字不夠亮就往上提，提到讀得清楚
+    function _toneVars(t) {
+        const H = _hsl(t.base), S = Math.min(0.42, H[1]), bg = _rgb(H[0], S, 0.085), bg2 = _rgb(H[0], S, 0.125), bg3 = _rgb(H[0], S, 0.17), white = [255, 255, 255];
+        const up = (c, min) => { let k = c, i = 0; while (_ratio(k, bg3) < min && i++ < 24) k = _mix(k, white, 0.08); return k; };
+        const acc = up(t.acc, 5), ink = up(t.ink || _mix(white, acc, 0.14), 9), ink2 = up(_mix(ink, bg, 0.36), 5), lit = _mix(acc, [255, 236, 190], 0.3);
+        const o = { bg, bg2, bg3, acc, ink, ink2, lit, axis: _mix(acc, bg, 0.38), node: _mix(acc, ink, 0.22), 'acc-ink': bg, bad: up([224, 122, 104], 5), good: up([122, 190, 148], 5), odd: up([196, 156, 224], 5) };
+        const v = {}; Object.keys(o).forEach(k => { v['--vt-' + k] = '#' + o[k].map(x => x.toString(16).padStart(2, '0')).join(''); });
+        v['--vt-rgb'] = acc.join(', '); v['--vt-grid'] = _mix(acc, bg, 0.5).join(', '); ['bg', 'bg2', 'bg3', 'lit', 'bad'].forEach(k => { v['--vt-' + k + '-rgb'] = o[k].join(', '); });
+        return v;
+    }
+    const _VT = Object.keys(_toneVars({ base: [13, 10, 7], acc: [226, 168, 92] }));
+    function _paintTone(t) {
+        const ds = [document]; try { if (win.document !== document) ds.push(win.document); } catch (e) {}
+        const v = t ? _toneVars(t) : null;
+        ds.forEach(d => {
+            const el = d.documentElement; _VT.forEach(k => { if (v) el.style.setProperty(k, v[k]); else el.style.removeProperty(k); });
+            if (v) el.setAttribute('data-vtone', ''); else el.removeAttribute('data-vtone');
+        });
+    }
+    const _toneOfSkin = k => { const t = TONES[k] || TONES.base; return { base: _hx(t.base), acc: _hx(t.acc), ink: _hx(t.ink) }; };
+    // 模型做的：底＝最多顆按鈕用的底色；重點＝字、圖示、框線、「繼續」的底裡面最鮮的那個
+    function _toneOfPanel(root) {
+        const rgba = s => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const a = m[1].split(',').map(parseFloat); return a.length > 3 && a[3] < 0.3 ? null : a.slice(0, 3).map(Math.round); };
+        const bgOf = el => { const c = getComputedStyle(el); return rgba(c.backgroundColor) || rgba(c.backgroundImage); };
+        const bases = {}, accs = []; let ink = null;
+        root.querySelectorAll('.vnep-ui [data-act]').forEach(el => {
+            const c = getComputedStyle(el), b = bgOf(el), ic = el.querySelector('i');
+            if (b && el.dataset.act !== 'go') { const k = b.join(); bases[k] = (bases[k] || 0) + 1; }
+            if (b && el.dataset.act === 'go') accs.push(b);
+            accs.push(rgba(c.color), c.borderTopWidth !== '0px' ? rgba(c.borderTopColor) : null, ic ? rgba(getComputedStyle(ic).color) : null);
+            if (!ink && el.dataset.act !== 'go') ink = rgba(c.color);
+        });
+        const base = Object.keys(bases).sort((a, b) => bases[b] - bases[a])[0];
+        const vivid = accs.filter(Boolean).map(c => { const h = _hsl(c); return { c, v: h[1] * (1 - Math.abs(h[2] - 0.55) * 1.4) }; }).sort((a, b) => b.v - a.v)[0];
+        if (!vivid || vivid.v < 0.12) return _toneOfSkin('base');      // 整張都是灰的：沒有重點色可以跟，用內建那組
+        return { base: base ? base.split(',').map(Number) : vivid.c, acc: vivid.c, ink: ink && _hsl(ink)[2] > 0.6 ? ink : null };
+    }
+    function _toneFor(w, root) {
+        if (!(w.panel && w.panel.html)) return _toneOfSkin(_skinOf(w));
+        if (root) { try { _toneMemo[w.id] = _toneOfPanel(root); } catch (e) { console.warn('[VN末尾面板] 主題色沒量到：' + e.message); } }
+        return _toneMemo[w.id] || _toneOfSkin(_skinOf(w));
+    }
+    // 換章時叫（vn_core）：劇情播到一半開的設置、日誌也是這個世界的顏色；離開世界就收掉
+    async function syncTone() {
+        const WG = _wg(); let w = null;
+        try { const C = win.VN_Core || window.VN_Core; if (!(C && C.sidePlay && C.sidePlay()) && WG && WG.getWorldPanel) w = await WG.getWorldPanel(); } catch (e) { w = null; }
+        _paintTone(w ? _toneFor(w) : null);
+    }
+
     async function render(acts) {
         const root = _el();
         if (!root) return null;
@@ -1161,7 +1233,7 @@
         let w = null;
         try { w = await WG.getWorldPanel(); } catch (e) { w = null; }
         if (_stale(root, my)) return null;                                 // 不擋的話兩趟都往同一個面板塞，內容疊兩層
-        if (!w) return null;                                               // 不在視差世界裡＝走奧瑞亞的章末簡報卡
+        if (!w) { _paintTone(null); return null; }                         // 不在視差世界裡＝走奧瑞亞的章末簡報卡（黑金原色）
         const panel = (w.panel && w.panel.html) ? w.panel : _builtinPanel(w);   // 這個世界沒做過結束畫面＝用內建那份
 
         // 🚨面板是在「上一次演完」之後才可能被換掉的東西：每次都重建，不要沿用上一個世界的節點。
@@ -1185,6 +1257,7 @@
         _addExtras(root, acts2);
         const found = _bindActs(root, acts2);
         _toggleNative(found);
+        _paintTone(_toneFor(w, root));   // 小窗跟著這張結束畫面的顏色走（模型做的要掛上 active 才量得到）
         _guardContrast(root);   // 要在掛上 active、文字也寫定之後才量，量的是最終畫面
         _guardOverflow(root);
         try { _placedSig = _layoutSig(root); } catch (e) { _placedSig = ''; }   // 擺好時的樣子記下來：之後大小沒變就不重擺（要在進場開始滑之前量）
@@ -1216,7 +1289,7 @@
     }
 
     // _b：岔路圖的排法和畫法借給片尾導覽（vn_end_show.js），兩邊畫出來是同一張圖
-    win.VN_EndPanel = window.VN_EndPanel = { render, clear, showEnding,
+    win.VN_EndPanel = window.VN_EndPanel = { render, clear, showEnding, syncTone,
         _b: { treeLayout: _treeLayout, treeHtml: _treeHtml, TR: _TR, motionOk: _motionOk } };
     console.log('[VN末尾面板] 模組就緒');
 })();

@@ -299,7 +299,8 @@
     }
     function _ring(st, c, kind) {
         const TR = _b().TR, p = st.L.pos[c];
-        const col = { good: '#2f7a55', bad: '#b8564a', surprise: '#8a5aa8' }[kind] || '#2a4a80';
+        const _v = (n, d) => getComputedStyle(document.documentElement).getPropertyValue('--vt-' + n).trim() || d;   // 有主題色票就用那組（vn_end_panel.js）
+        const col = { good: _v('good', '#2f7a55'), bad: _v('bad', '#b8564a'), surprise: _v('odd', '#8a5aa8') }[kind] || _v('acc', '#2a4a80');
         const r = _sv('circle', { class: 'vnes-ring', cx: p.x + TR.W / 2, cy: p.y + TR.H / 2, r: 30, stroke: col });
         st.fx.appendChild(r);
         const a = r.animate([{ r: 30, opacity: 0.9, strokeWidth: 3 }, { r: 95, opacity: 0, strokeWidth: 0.5 }], { duration: 750, easing: 'ease-out', fill: 'forwards' });

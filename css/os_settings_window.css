@@ -130,55 +130,55 @@
 
 /* ═════ ① 長相：劇情那套（黑金；顏色拿劇情畫面現成的）═════ */
 .asw-root[data-skin="story"], .asw-scrim[data-skin="story"] {
-    --asw-win: rgba(8, 8, 10, 0.985);   /* 幾乎不透：底下劇情的台詞透上來會跟設定的字疊在一起 */
+    --asw-win: rgba(var(--vt-bg-rgb, 8, 8, 10), 0.985);   /* 幾乎不透：底下劇情的台詞透上來會跟設定的字疊在一起 */
     --asw-panel: transparent;
     --asw-card: transparent;
-    --asw-card-rgb: 24, 23, 20;
-    --asw-field: #141412;
-    --asw-ink: #e8e2d8;
+    --asw-card-rgb: var(--vt-bg3-rgb, 24, 23, 20);
+    --asw-field: var(--vt-bg2, #141412);
+    --asw-ink: var(--vt-ink, #e8e2d8);
     --asw-ink-rgb: 232, 226, 216;
-    --asw-sub: #a8a297;
-    --asw-accent: #d4af37;
-    --asw-accent-rgb: 212, 175, 55;
-    --asw-accent-hover: #f3e5ab;
-    --asw-on-accent: #0a0a0c;
-    --asw-line: rgba(212, 175, 55, 0.28);
-    --asw-row-line: rgba(212, 175, 55, 0.16);
-    --asw-group-ink: #d4af37;
-    --asw-nav-ink: #a8a297;
-    --asw-nav-hover: rgba(212, 175, 55, 0.10);
-    --asw-nav-on-bg: #d4af37;
-    --asw-nav-on-ink: #0a0a0c;
+    --asw-sub: var(--vt-ink2, #a8a297);
+    --asw-accent: var(--vt-acc, #d4af37);
+    --asw-accent-rgb: var(--vt-rgb, 212, 175, 55);
+    --asw-accent-hover: var(--vt-lit, #f3e5ab);
+    --asw-on-accent: var(--vt-bg, #0a0a0c);
+    --asw-line: rgba(var(--vt-rgb, 212, 175, 55), 0.28);
+    --asw-row-line: rgba(var(--vt-rgb, 212, 175, 55), 0.16);
+    --asw-group-ink: var(--vt-acc, #d4af37);
+    --asw-nav-ink: var(--vt-ink2, #a8a297);
+    --asw-nav-hover: rgba(var(--vt-rgb, 212, 175, 55), 0.10);
+    --asw-nav-on-bg: var(--vt-acc, #d4af37);
+    --asw-nav-on-ink: var(--vt-bg, #0a0a0c);
     --asw-nav-on-shadow: none;
-    --asw-nav-on-tag-bg: #0a0a0c;
-    --asw-nav-on-tag-ink: #f3e5ab;
+    --asw-nav-on-tag-bg: var(--vt-bg, #0a0a0c);
+    --asw-nav-on-tag-ink: var(--vt-lit, #f3e5ab);
     --asw-x-bg: transparent;
     --asw-tog-off: #2b2a27;
-    --asw-tog-on: #d4af37;
+    --asw-tog-on: var(--vt-acc, #d4af37);
     --asw-tog-knob: #8f897c;
-    --asw-tog-knob-on: #0a0a0c;
+    --asw-tog-knob-on: var(--vt-bg, #0a0a0c);
     --asw-seg-bg: transparent;
-    --asw-seg-line: rgba(212, 175, 55, 0.35);
-    --asw-seg-ink: #e8e2d8;
-    --asw-seg-on-bg: #d4af37;
-    --asw-seg-on-ink: #0a0a0c;
-    --asw-seg-on-line: #d4af37;
+    --asw-seg-line: rgba(var(--vt-rgb, 212, 175, 55), 0.35);
+    --asw-seg-ink: var(--vt-ink, #e8e2d8);
+    --asw-seg-on-bg: var(--vt-acc, #d4af37);
+    --asw-seg-on-ink: var(--vt-bg, #0a0a0c);
+    --asw-seg-on-line: var(--vt-acc, #d4af37);
     --asw-seg-on-shadow: none;
-    --asw-chip-line: rgba(212, 175, 55, 0.35);
-    --asw-chip-on-bg: #d4af37;
-    --asw-chip-on-ink: #0a0a0c;
+    --asw-chip-line: rgba(var(--vt-rgb, 212, 175, 55), 0.35);
+    --asw-chip-on-bg: var(--vt-acc, #d4af37);
+    --asw-chip-on-ink: var(--vt-bg, #0a0a0c);
     --asw-track: rgba(232, 226, 216, 0.20);
-    --asw-thumb-line: #0a0a0c;
+    --asw-thumb-line: var(--vt-bg, #0a0a0c);
     --asw-tag-bg: rgba(232, 226, 216, 0.10);
-    --asw-tag-ink: #a8a297;
-    --asw-warn-bg: rgba(212, 175, 55, 0.20);
-    --asw-warn-ink: #f3e5ab;
-    --asw-ok-bg: rgba(212, 175, 55, 0.14);
-    --asw-ok-ink: #d4af37;
+    --asw-tag-ink: var(--vt-ink2, #a8a297);
+    --asw-warn-bg: rgba(var(--vt-rgb, 212, 175, 55), 0.20);
+    --asw-warn-ink: var(--vt-lit, #f3e5ab);
+    --asw-ok-bg: rgba(var(--vt-rgb, 212, 175, 55), 0.14);
+    --asw-ok-ink: var(--vt-acc, #d4af37);
     --asw-danger: #e98a7a;
     --asw-pv-bg: #050505;
-    --asw-pv-line: rgba(212, 175, 55, 0.30);
-    --asw-scroll: rgba(212, 175, 55, 0.35);
+    --asw-pv-line: rgba(var(--vt-rgb, 212, 175, 55), 0.30);
+    --asw-scroll: rgba(var(--vt-rgb, 212, 175, 55), 0.35);
     --asw-scheme: dark;
     --asw-r-win: 0px;
     --asw-r-panel: 0px;
@@ -246,7 +246,7 @@
     --asw-ctl-h: 38px;
 }
 .asw-root.asw-full[data-skin="lobby"] { --asw-win: #ffffff; }
-.asw-root.asw-full[data-skin="story"] { --asw-win: #0a0a0c; --asw-r-card: 0px; --asw-card-pad-x: 0px; --asw-card-pad-y: 0px; }
+.asw-root.asw-full[data-skin="story"] { --asw-win: var(--vt-bg, #0a0a0c); --asw-r-card: 0px; --asw-card-pad-x: 0px; --asw-card-pad-y: 0px; }
 
 /* ═════ ② 骨架 ═════ */
 .asw-root {

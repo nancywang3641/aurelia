@@ -303,33 +303,33 @@
 /* 🔬 本輪更新：狀態面板右上角的小鈕＋小窗（資訊中心／資料中心共用，10-13）
    鈕那一層高度是 0、黏在頂上：浮在面板右上角，不把面板往下擠，往下捲也跟著 */
 .avs-upd-dock { position: sticky; top: 6px; z-index: 6; height: 0; overflow: visible; display: flex; justify-content: flex-end; pointer-events: none; }
-.avs-upd-btn { pointer-events: auto; margin: 10px 10px 0 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(212,175,55,.55); background: rgba(14,12,9,.86); color: #e8cf86; font-size: 11.5px; line-height: 1.2; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.avs-upd-btn { pointer-events: auto; margin: 10px 10px 0 0; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(var(--vt-rgb, 212, 175, 55),.55); background: rgba(14,12,9,.86); color: #e8cf86; font-size: 11.5px; line-height: 1.2; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
 .avs-upd-btn:hover { background: rgba(30,24,14,.92); }
-.avs-upd-btn b { min-width: 16px; padding: 1px 5px; border-radius: 8px; background: #d4af37; color: #1a1408; font-size: 10.5px; text-align: center; }
+.avs-upd-btn b { min-width: 16px; padding: 1px 5px; border-radius: 8px; background: var(--vt-acc, #d4af37); color: var(--vt-bg, #1a1408); font-size: 10.5px; text-align: center; }
 .avs-upd-mask { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 18px; box-sizing: border-box; background: rgba(0,0,0,.55); animation: avsUpdIn .2s ease-out; }
 @keyframes avsUpdIn { from { opacity: 0; } to { opacity: 1; } }
-.avs-upd-card { width: min(380px, 100%); max-height: 78%; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid rgba(212,175,55,.45); background: linear-gradient(160deg, #1b1610, #0d0b08); color: #e6e1d6; box-shadow: 0 18px 44px rgba(0,0,0,.55); animation: avsUpdUp .25s ease-out; }
+.avs-upd-card { width: min(380px, 100%); max-height: 78%; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid rgba(var(--vt-rgb, 212, 175, 55),.45); background: linear-gradient(160deg, var(--vt-bg2, #1b1610), var(--vt-bg, #0d0b08)); color: var(--vt-ink, #e6e1d6); box-shadow: 0 18px 44px rgba(0,0,0,.55); animation: avsUpdUp .25s ease-out; }
 @keyframes avsUpdUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-.avs-upd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid rgba(212,175,55,.2); color: #e8cf86; font-size: 14px; font-weight: 700; }
-.avs-upd-x { border: 0; background: transparent; color: #b9b2a3; font-size: 15px; cursor: pointer; padding: 2px 4px; }
+.avs-upd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid rgba(var(--vt-rgb, 212, 175, 55),.2); color: #e8cf86; font-size: 14px; font-weight: 700; }
+.avs-upd-x { border: 0; background: transparent; color: var(--vt-ink2, #b9b2a3); font-size: 15px; cursor: pointer; padding: 2px 4px; }
 .avs-upd-list { overflow-y: auto; padding: 6px 14px 12px; }
-.avs-upd-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px dashed rgba(212,175,55,.15); }
+.avs-upd-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px dashed rgba(var(--vt-rgb, 212, 175, 55),.15); }
 .avs-upd-row:last-child { border-bottom: 0; }
-.avs-upd-k { color: #a99f8c; font-size: 11.5px; word-break: break-all; }
-.avs-upd-v { color: #f1dc9a; font-size: 13px; line-height: 1.55; word-break: break-word; }
-.avs-upd-empty { padding: 22px 14px; text-align: center; color: #a99f8c; font-size: 12.5px; line-height: 1.7; }
+.avs-upd-k { color: var(--vt-ink2, #a99f8c); font-size: 11.5px; word-break: break-all; }
+.avs-upd-v { color: var(--vt-lit, #f1dc9a); font-size: 13px; line-height: 1.55; word-break: break-word; }
+.avs-upd-empty { padding: 22px 14px; text-align: center; color: var(--vt-ink2, #a99f8c); font-size: 12.5px; line-height: 1.7; }
 
 /* ===== 黑金狀態面板（12-15，os_avs_state.js 的 _humanize：資料中心沒煉過面板時那頁＋狀態檔案第二層「目前狀態」）=====
    皮照劇情黑金（docs/DESIGN.md 第 2 節、aurelia_pxbase.css 的 .pxb-noir）：黃銅金是皮（線、區塊標題、數字），亮金只給 STATUS 那顆點。
    手機裡沒有 .pxb-noir 祖先，所以同一組值寫在 .sth 自己身上；資料中心那頁把底拿掉讓網格透上來（css/vn_styles.css 最後）。
    版面：最上面一條 HUD（短值小格，細線分隔不包框）→ 清單＝一區標籤 → 長字串＝段落 → 每人一組屬性＝小卡格子。寬窄照容器量 */
-.sth { --sth-ink: #e8e2d8; --sth-ink2: #a8a297; --sth-line: rgba(212, 175, 55, .26); --sth-line2: rgba(212, 175, 55, .14); --sth-brass: #d4af37; --sth-node: #c9ad62; --sth-lit: #f4c06a;
-    container: sth / inline-size; color: var(--sth-ink); background: linear-gradient(180deg, rgba(14, 13, 11, .97), rgba(8, 8, 10, .98)); padding: 14px 16px 18px;
+.sth { --sth-ink: var(--vt-ink, #e8e2d8); --sth-ink2: var(--vt-ink2, #a8a297); --sth-line: rgba(var(--vt-rgb, 212, 175, 55), .26); --sth-line2: rgba(var(--vt-rgb, 212, 175, 55), .14); --sth-brass: var(--vt-acc, #d4af37); --sth-node: var(--vt-node, #c9ad62); --sth-lit: var(--vt-lit, #f4c06a);
+    container: sth / inline-size; color: var(--sth-ink); background: linear-gradient(180deg, rgba(var(--vt-bg2-rgb, 14, 13, 11), .97), rgba(var(--vt-bg-rgb, 8, 8, 10), .98)); padding: 14px 16px 18px;
     font-family: 'Microsoft JhengHei', -apple-system, 'Noto Sans TC', sans-serif; text-align: left; }
 .sth * { box-sizing: border-box; }
 .sth-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; margin-bottom: 8px; }
 .sth-bar-t { display: inline-flex; align-items: center; gap: 8px; font: 10px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: .32em; color: var(--sth-ink2); }
-.sth-bar-t::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sth-lit); box-shadow: 0 0 6px 1px rgba(244, 192, 106, .55); }
+.sth-bar-t::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sth-lit); box-shadow: 0 0 6px 1px rgba(var(--vt-lit-rgb, 244, 192, 106), .55); }
 .sth-bar .avs-upd-dock { position: static; height: auto; pointer-events: auto; }
 .sth-bar .avs-upd-btn { margin: 0; border-radius: 0; box-shadow: none; background: transparent; border-color: var(--sth-line); color: var(--sth-ink); }
 .sth-bar .avs-upd-btn:hover { border-color: var(--sth-lit); color: var(--sth-lit); background: transparent; }
@@ -353,7 +353,7 @@
 .sth-bh.sub { font-size: 12px; letter-spacing: .1em; color: var(--sth-node); margin-bottom: 8px; }
 .sth-n { font: 10.5px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: .08em; color: var(--sth-ink2); font-weight: 400; }
 .sth-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.sth-tag { display: inline-block; max-width: 100%; padding: 5px 11px; border: 1px solid var(--sth-line); background: rgba(212, 175, 55, .05); color: var(--sth-ink); font-size: 12.5px; line-height: 1.4; word-break: break-word; }
+.sth-tag { display: inline-block; max-width: 100%; padding: 5px 11px; border: 1px solid var(--sth-line); background: rgba(var(--vt-rgb, 212, 175, 55), .05); color: var(--sth-ink); font-size: 12.5px; line-height: 1.4; word-break: break-word; }
 .sth-tag.sm { padding: 2px 7px; font-size: 11.5px; margin: 2px 4px 2px 0; }
 .sth-p { margin: 0 0 8px; max-width: 72ch; font-size: 13.5px; line-height: 1.85; color: var(--sth-ink); }
 .sth-dim { font-size: 12px; color: var(--sth-ink2); }
@@ -362,7 +362,7 @@
 .sth-hud.sth-mini + .sth-cards { margin-top: 10px; }
 .sth-card { min-width: 0; border: 1px solid var(--sth-line); background: rgba(255, 255, 255, .025); padding: 12px 12px 10px; }
 .sth-ch { display: flex; align-items: center; gap: 10px; }
-.sth-av { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--sth-line); background: #0d0c0a; color: var(--sth-node); font: 600 17px/1 'Noto Serif TC', serif; }
+.sth-av { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--sth-line); background: var(--vt-bg2, #0d0c0a); color: var(--sth-node); font: 600 17px/1 'Noto Serif TC', serif; }
 .sth-av img { width: 100%; height: 100%; object-fit: cover; }
 .sth-av img.is-full, #call-avatar.is-full { object-position: 50% 6%; transform: scale(1.9); transform-origin: 50% 0; }
 .sth-cn { min-width: 0; font: 700 15px/1.3 'Playfair Display', 'Noto Serif TC', serif; color: var(--sth-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

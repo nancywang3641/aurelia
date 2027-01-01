@@ -617,7 +617,7 @@
                     if (!MERMAID_KEYWORDS.test(code)) continue;
                     const id = 'mermaid-' + Math.random().toString(36).slice(2);
                     const wrapper = document.createElement('div');
-                    wrapper.style.cssText = 'background:rgba(0,0,0,0.4);border:1px solid rgba(212,175,55,0.2);border-radius:6px;padding:12px;margin:8px 0;overflow-x:auto;';
+                    wrapper.style.cssText = 'background:rgba(0,0,0,0.4);border:1px solid rgba(var(--vt-rgb, 212,175,55),0.2);border-radius:6px;padding:12px;margin:8px 0;overflow-x:auto;';
                     const { svg } = await window.mermaid.render(id, code);
                     wrapper.innerHTML = svg;
                     el.replaceWith(wrapper);
