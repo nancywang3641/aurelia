@@ -7614,7 +7614,7 @@
             return ((w && w.travelers) || [])
                 .filter(t => t && t.recruited && !t.gone)
                 .slice(0, 4)
-                .map(t => ({ name: t.name, job: t.job || '', skill: t.skill || '', bond: t.home || t.bond === 'in' ? 3 : t.bond === 'ok' ? 1 : 2 }));   // bond＝他跟玩家多熟：帶來的熟人、真心答應的 3，還在觀望的 1
+                .map(t => ({ name: t.name, doll: 'wg_' + w.id + '_' + w.travelers.indexOf(t), job: t.job || '', skill: t.skill || '', bond: t.home || t.bond === 'in' ? 3 : t.bond === 'ok' ? 1 : 2 }));   // bond＝他跟玩家多熟：帶來的熟人、真心答應的 3，還在觀望的 1
         } catch (e) { return []; }
     }
 

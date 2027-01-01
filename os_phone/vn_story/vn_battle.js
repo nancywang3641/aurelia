@@ -45,6 +45,10 @@
         healer:  { hp: 22, ac: 12, atk: 2, dmg: [1, 4, 1], spd: 2, icon: 'fa-kit-medical' },
         fighter: { hp: 28, ac: 13, atk: 4, dmg: [1, 6, 2], spd: 2, icon: 'fa-hand-fist' },
     };
+    // 劇情可能寫簡體，下面這些關鍵字是繁體：兩邊都折成簡體再比
+    const _simp = (t) => { const Z = (window.parent || window).OS_ZH || window.OS_ZH; return Z ? Z.toSimp(t) : String(t || ''); };
+    const _pickZh = (table, v) => { const k = _simp(v).trim(); return Object.keys(table).find(x => _simp(x) === k); };   // 表裡那把鑰匙（繁體），找不到 undefined
+    const _has = (re, t) => new RegExp(_simp(re.source)).test(_simp(t));
     const ROLE_HINTS = [
         [/醫|治|療|補|癒|藥|救|牧|聖|奶/,        'healer'],
         [/盾|守|坦|衛|鎧|壁|護/,                 'tank'],
@@ -54,7 +58,7 @@
     //   比對要放寬：模型常寫簡稱（隊伍裡是「艾爾瑟·莫雷」，它只寫「艾爾瑟」），
     //   逐字比對會全部落空 → 明明點名了卻沒人上場，比不點名還難查。
     function _sameName(a, b) {
-        a = String(a || '').trim(); b = String(b || '').trim();
+        a = _simp(a).trim(); b = _simp(b).trim();   // 隊伍名單和正文可能一邊繁一邊簡
         if (!a || !b) return false;
         if (a === b) return true;
         const head = (s) => s.split(/[·・.\s]/)[0];
@@ -65,14 +69,14 @@
     }
 
     function allyRole(text) {
-        for (const [re, r] of ROLE_HINTS) if (re.test(String(text || ''))) return r;
+        for (const [re, r] of ROLE_HINTS) if (_has(re, text)) return r;
         return 'fighter';
     }
     // 呼叫端傳進來的旅人（{name,job,skill}）→ 戰鬥單位。純函式，不碰酒館。
     function allyFromInfo(t) {
         const role = allyRole((t.job || '') + ' ' + (t.skill || ''));
         const a = ALLY_ROLES[role];
-        return { name: t.name || '同行者', role: role, icon: a.icon, bond: t.bond || 2,
+        return { name: t.name || '同行者', role: role, icon: a.icon, bond: t.bond || 2, doll: t.doll || '',
                  hp: a.hp, maxHp: a.hp, ac: a.ac, atk: a.atk, dmg: a.dmg.slice(), spd: a.spd };
     }
     // 敵人圖標：從名字猜，猜不到給通用款。純粹是為了不要每隻怪都長一樣
@@ -88,7 +92,7 @@
         [/兵|衛|士|騎|將|盜|賊|人|徒|官|師/, 'fa-user-ninja'],
     ];
     function guessIcon(name) {
-        for (const [re, ic] of FOE_ICON_HINTS) if (re.test(name)) return ic;
+        for (const [re, ic] of FOE_ICON_HINTS) if (_has(re, name)) return ic;
         return 'fa-skull';
     }
 
@@ -227,12 +231,12 @@
                         name: p.name || '無名怪物', icon: guessIcon(p.name || ''),
                         hp: hp, ac: ac, atk: atk, dmg: dice.spec,
                         spd: clamp(p.spd, [-5, 10], 1),
-                        charge: CHARGE_LV[p.charge] != null ? CHARGE_LV[p.charge] : 0.12,
+                        charge: _pickZh(CHARGE_LV, p.charge) ? CHARGE_LV[_pickZh(CHARGE_LV, p.charge)] : 0.12,
                         tagNo: n > 1 ? String.fromCharCode(65 + i) : '',
                     });
                 }
             } else if (p.tag === 'skill') {
-                const type = ['單體', '群體', '回復', '削弱'].includes(p.type) ? p.type : '單體';
+                const type = _pickZh(TYPE_ICON, p.type) || '單體';
                 // 回復量也要夾：heal=9999% 會變成每回合一鍵回滿，戰鬥就結束不了
                 let heal = null;
                 if (p.heal != null) {
@@ -300,12 +304,12 @@
                 //   程式這端看不出「這一幕跟隊友分頭走了」或「他在旁邊但沒插手」，
                 //   猜錯就是把不該在的人擺上戰場，那一幕的劇情當場被砸掉。
                 const raw = String(p.name || p._extra || '').trim();
-                spec.party = /^(全部|全隊|所有人|all)$/i.test(raw) ? { all: true }
-                           : /^(無|沒有|none|-)$/i.test(raw) || !raw ? { names: [] }
+                spec.party = /^(全部|全隊|全队|所有人|all)$/i.test(raw) ? { all: true }
+                           : /^(無|无|沒有|没有|none|-)$/i.test(raw) || !raw ? { names: [] }
                            : { names: raw.split(/[、,，\/|]+/).map(x => x.trim()).filter(Boolean) };
             } else if (p.tag === 'field') {
-                spec.field = { name: p.name || '', flee: FLEE_LV[p.flee] != null ? FLEE_LV[p.flee] : 12,
-                               aim: AIM[p.difficulty] || AIM[p.aim] || null, era: p.era || '' };
+                spec.field = { name: p.name || '', flee: _pickZh(FLEE_LV, p.flee) ? FLEE_LV[_pickZh(FLEE_LV, p.flee)] : 12,
+                               aim: AIM[_pickZh(AIM, p.difficulty)] || AIM[_pickZh(AIM, p.aim)] || null, era: p.era || '' };
             }
         });
         return spec;
@@ -1129,9 +1133,13 @@
         // 同行者在劇情裡的長相：小圓頭像用他的臉，打完說話用他的立繪。只拿現成的，不在這裡叫生圖
         const looks = await Promise.all(S.allies.map(a => { const V = window.VN_Core; return V && V.battleLook ? V.battleLook(a.name).catch(() => null) : null; }));
         if (gen !== S.gen) return true;
+        // 場上的小人：主角、旅人在大廳是什麼樣子就什麼樣子；大廳沒有的用人影
+        const LB = window.LobbyStage && window.LobbyStage._b, body = (k) => k && LB && LB.battleBody ? LB.battleBody(k).catch(() => null) : null;
+        const bodies = await Promise.all([body('player')].concat(S.allies.map(a => body(a.doll))));
+        if (gen !== S.gen) return true;
         const off = await window.VN_BATTLE_STAGE.play(host, {
             era: (field && field.era) || '', place: (field && field.name) || '', hint: hint || '', bg: bg && bg !== 'none' ? bg : '', flee: S.fleeDC,
-            me: Object.assign(u(S.me), { name: '你', sp: S.me.sp, maxSp: S.me.maxSp }), allies: S.allies.map((a, i) => Object.assign(u(a), { talk: a.talk, bond: a.bond }, looks[i] || {})), foes: S.foes.map(u),
+            me: Object.assign(u(S.me), { name: '你', sp: S.me.sp, maxSp: S.me.maxSp, body: bodies[0] }), allies: S.allies.map((a, i) => Object.assign(u(a), { talk: a.talk, bond: a.bond, body: bodies[i + 1] }, looks[i] || {})), foes: S.foes.map(u),
             skills: Object.values(S.skills || {}).filter(k => !k.builtin), last: hands.last || [],
         }, (o) => {
             if (gen !== S.gen) return;

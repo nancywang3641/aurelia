@@ -623,7 +623,18 @@
         if (bm && bm.img) b.sitBm = { img: bm.img, hip: SIT_HIP / vh, body: G.tall / vh };
         return b.sitBm || null;
     }
+    // ⚔️ 戰鬥畫面用：這個人側面站著、12 格走路的身體、正面（裁頭像），都是衣櫥現算的 SVG。拆件和拍照在 core/battle 的 BATTLE_OWN。
+    //   跟 charOf 排同一條隊；拿不到衣櫥回 null（那邊退回走路圖）
+    async function battleParts(id) {
+        const v = await charOf(id), c = v && v.c;
+        if (!c) return null;
+        const L = c.length({ motion: 'walk' }), only = (svg) => { const d = document.createElement('div'); d.innerHTML = svg; const e = d.querySelector('svg'); [...e.children].forEach(x => { if (!/^(defs|filter)$/.test(x.tagName) && x.dataset.mochi !== 'body') x.remove(); }); return e.outerHTML; };
+        return { svg: c.frame({ motion: 'idle', view: 'side', t: 0 }), front: c.frame({ motion: 'idle', view: 'front', t: 0 }),
+            walk: Array.from({ length: 12 }, (_, i) => only(c.frame({ motion: 'walk', view: 'side', t: L * i / 12, blink: false }))) };
+    }
+
     window.LobbyEmber = {
+        battleParts,
         runtime,                    // → Promise<EmberRuntime 或 null（拿不到衣櫥）>
         bind, unbind, sitFrame,
         eyeSeg, EYE_SETS,           // 👀 大家共用的眼睛：eyeSeg(固定這人的字, 女生?, 眼色hex) → 長相 id 第六格「款式~hex」（素顏企劃照試鏡照挑色也叫這個）

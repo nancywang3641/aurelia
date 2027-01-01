@@ -713,6 +713,24 @@
         return null;
     }
 
+    // ⚔️ 戰鬥畫面用：這個人在大廳的小人 → { key, parts }、{ key, sheet } 或 { key, one, face }。key＝'player' 或旅人在大廳那把鑰匙。
+    //   衣櫥的人（造型店配的、開場挑的常客）拿得到衣櫥就拆件；拿不到、或本來就是走路圖的用走路圖；三面小人用側面那張。
+    //   只有一張圖的：主角照用（總比人影像他），旅人的單張是直立的生圖、不是小人，回 null 用人影。
+    async function battleBody(key) {
+        const skin = _skinOf(key), E = window.LobbyEmber;
+        if (!skin) return null;
+        const id = skin.preset || (skin.recipe && E && E.recipeId ? E.recipeId(skin.recipe) : ''), out = { key: key + '|' + (id || JSON.stringify(skin.ref || '')) };
+        if (id && E && E.battleParts) {
+            // 衣櫥沒開過要等它醒，最多等 5 秒：開打不能卡在這裡
+            out.parts = await Promise.race([E.battleParts(id).catch(() => null), new Promise(r => setTimeout(r, 5000, null))]);
+            if (!out.parts) out.key += '|sheet';
+        }
+        if (!out.parts && skin.kind === 'sheet') out.sheet = await resolveRef(skin.ref);
+        else if (!out.parts && skin.kind === 'views') { out.one = await resolveRef(skin.side); out.face = await resolveRef(skin.ref); }
+        else if (!out.parts && key === 'player') out.one = await resolveRef(skin.ref);
+        return out.parts || out.sheet || out.one ? out : null;
+    }
+
     // 🩹 書咖菜單立牌（10-14 新加的）：存檔是整份家具清單，排過書咖的話裡面沒有這件 → 照櫃檯現在的位置補上（有了就不重複）。
     //   不升 cfgKey：升了使用者排好的整間書咖就作廢了
     function _addCafeMenu(layout, defs) {
@@ -3818,6 +3836,7 @@
             sfRetry: _sfRetry, sfMirror: _sfMirror,   // 素材庫的圖抓不到→換 raw 再試一次（lobby_cafe_regulars.js 的走路圖、坐姿圖；lobby_places.js 的縮圖）
             pixelify: _pixelify, askImage: _askImage,
             resolveRef, idbPut, idbDel,
+            battleBody,   // 給 vn_battle.js：主角、旅人的小人上場
             getNpcHistory, setNpcHistory,
             // 給 lobby_editor.js（擺設模式）：物件擺放/佔地/碰撞重建/遮罩/人物縮放/相機重算
             placeObj, spawnObjEl: _spawnObjEl, footRect,
