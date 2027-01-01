@@ -170,6 +170,7 @@ const PHONE_FILES = [
     'os/os_phone_theme.js', // 🎨 手機主題工坊：說一句話，AI 填一套主題的格子（配色／應用圖標／底部導覽）
     'os/os_settings_page.js', // 🧾 設置頁整頁的 HTML 範本（2026-11-17 自 os_settings.js 拆出；參數注入 ctx，launchApp 開頁時才呼叫）
     'os/os_settings_backup.js', // 💾 設置頁「備份」分頁的按鈕（2026-11-17 自 os_settings.js 拆出）
+    'os/os_settings_naipack.js', // 🗂 NAI 預設包牆（自 os_settings.js 拆出；參數注入 ctx，launchApp 執行期才呼叫 wire）
     'os/os_settings_comfyui.js', // 🧩 ComfyUI 直連設定（自 os_settings.js 拆出；參數注入 ctx，launchApp 執行期才呼叫 wire）
     'os/os_settings_window.js', // ⚙️ 「設置」窗口：系統設置、大廳設置、劇情設定合成的那一個窗（大廳齒輪／劇情設置鈕／手機「設置」圖示都開它）
     'os/os_settings_voice.js', // 🎵 語音清單：Minimax 音色檔案卡＋官方音色庫＋測試播放（自 os_settings.js 拆出；參數注入 ctx，launchApp 執行期才呼叫 wire）

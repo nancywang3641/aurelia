@@ -37,6 +37,7 @@
             ss_1566: { title: '小地圖來源', body: '選擇生成俯視小地圖底圖時使用的圖片來源。若使用 ComfyUI，請在「這組設定用於」選擇「小地圖」，再指定模型及預設。' },
             ss_1589: { title: '畫風預設包', body: '選擇 ComfyUI 繪製房間時使用的畫風。清單僅顯示支援整間房重繪的預設包，選擇後立即生效。' },
             ss_img_uses: { title: '生成分配', body: '為各項圖片用途選擇接口及預設包。NAI、ComfyUI 與自訂接口會分別列出可用的預設包。選擇酒館時，會沿用酒館的設定。\n\n如需統一接口，請在「批次設定」選擇接口，再按「套用到所有用途」。套用後仍可逐項調整。\n\n變更會自動儲存。「沿用原設定」表示沿用更新前的設定。' },
+            ss_nai_pack: { title: '預設包', body: '預設包包含預覽圖、底詞、負詞與生成參數。\n\n・加入 NAI 原圖：自動填入圖片內的提示詞與參數，並以該圖作為預覽圖。圖片需為原始檔案，經通訊軟體或社群網站轉存後通常不含提示詞。\n・輸入文字：直接填寫內容，可稍後再加入預覽圖。\n・生成預覽：使用目前填寫的內容呼叫 NAI 生成一張圖片，可能消耗 Anlas。\n\n點選圖片即可套用。長按圖片或點選「選取」可一次處理多個預設包。' },
             ss_img_styles: { title: '預設包', body: '自訂接口的預設包包含底詞、負詞及選填的畫風參考圖。同一組預設包可在「生成分配」頁套用至多個項目。\n\n如需編輯 NAI 或 ComfyUI 的預設包，請前往對應的接口頁面。' },
             ss_img_style_ref: { title: '底圖', body: '上傳圖片作為畫風參考。僅自訂接口會接收這張底圖，其他接口會略過此設定。' },
             ss_img_test: { title: '圖片生成測試', body: '選擇圖片用途後，系統會依目前設定生成一張測試圖片。若使用 ComfyUI，請先儲存預設包。' },
@@ -2353,10 +2354,9 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             });
             _revealImgTab();
             Object.keys(_tabGroups).forEach(k => _tabGroups[k].forEach(el => { if (el) el.classList.toggle('hidden', k !== imgTab); }));
-            const itB = container.querySelector('#img-nai-item-block');
-            if (itB) itB.classList.remove('hidden');
             if (imgTab === 'style') { _renderImgUses(); _renderRoomBlock(); if (!quiet) _imgStyleSplitNotice(); }
             if (imgTab === 'character' && !quiet) _refreshSpriteBatchNote();
+            if (imgTab === 'novelai' && window._naiPackNow) window._naiPackNow();   // 卡片上的「用在哪」：用途表改過分配就不一樣了
             if (imgTab === 'custom_api') _renderImgStyles();   // 我的畫風 2026-11-17 搬進自訂接口那頁
             if (imgTab === 'tavern_sd') _paintTavernSd();
         };
@@ -2405,7 +2405,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         };
         const _packChoices = (fam) => {
             if (_isNaiFam(fam)) {
-                const out = [{ id: fam, name: '目前的設定' }];
+                const _cur = _naiList().find(p => p && p.id === (imgConfig.novelai || {}).packId);
+                const out = [{ id: fam, name: '使用中' + (_cur ? '（' + (_cur.name || '未命名') + '）' : '') }];
                 _naiList().forEach(p => { if (p && p.id) out.push({ id: fam + ':' + p.id, name: p.name || '未命名' }); });
                 return out;
             }
@@ -3386,6 +3387,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                         itemBasePrompt: (container.querySelector('#img-nai-item-base')?.value || '').trim(),
                         itemNegPrompt:  (container.querySelector('#img-nai-item-neg')?.value  || '').trim(),
                         naiPresets: naiPresets,
+                        packId: imgConfig.novelai.packId,   // 使用中的那包（上面八欄就是它的內容）
                         vibes: naiVibes,
                         vibeScope: {
                             char:  container.querySelector('#img-nai-vibe-sc-char')?.checked  ?? false,
@@ -3926,377 +3928,27 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
         }
 
         let naiPresets = [...(imgConfig.novelai.naiPresets || [])];
-        // 🚨 刪預設／換縮圖／刪 Vibe 時圖先別從圖庫刪：清單要按「保存」才寫回，以前當下就刪，
-        //    沒保存就離開的話清單項目還在，預覽和 Vibe 卻沒了。按保存時才真的刪（_naiFlushDeletes）
-        const _naiDelQ = { thumbs: [], vibes: [] };
+        // 🚨 刪 Vibe 時檔案先別從圖庫刪：清單要按「保存」才寫回，以前當下就刪，
+        //    沒保存就離開的話清單項目還在，Vibe 卻沒了。按保存時才真的刪（_naiFlushDeletes）。預設包的縮圖由 os_settings_naipack.js 自己管
+        const _naiDelQ = { vibes: [] };
         window._naiFlushDeletes = async function () {
             const OSDB = (window.parent || window).OS_DB;
-            const q = { thumbs: _naiDelQ.thumbs.splice(0), vibes: _naiDelQ.vibes.splice(0) };
+            const q = { vibes: _naiDelQ.vibes.splice(0) };
             if (!OSDB) return;
-            const liveT = new Set(naiPresets.map(p => p && p.thumbId).filter(Boolean));   // 還掛在清單上的不刪
             const liveV = new Set(naiVibes.map(v => v && v.id).filter(Boolean));
-            for (const t of q.thumbs) { if (liveT.has(t)) continue; try { if (OSDB.deleteNaiThumb) await OSDB.deleteNaiThumb(t); } catch (e) {} }
             for (const v of q.vibes) { if (liveV.has(v)) continue; try { if (OSDB.deleteNaiVibe) await OSDB.deleteNaiVibe(v); } catch (e) {} }
         };
-        // 拖圖預設用穩定 id 對應 IndexedDB 縮圖；舊預設（沒 id）補一個
-        naiPresets.forEach(p => { if (p && !p.id) p.id = 'np_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); });
-
-        function refreshNaiPresetDropdown() {
-            const sel = container.querySelector('#img-nai-preset-sel');
-            if (!sel) return;
-            const cur = sel.value;
-            sel.innerHTML = '<option value="">-- 選擇預設 --</option>' +
-                naiPresets.map((p, i) => `<option value="${i}">${_capiEsc(p.name)}</option>`).join('');
-            if (cur !== '' && naiPresets[parseInt(cur)]) sel.value = cur;
-        }
-
-        // ── NAI 拖圖預設包：helpers ──
-        const naiEscAttr = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-        function naiSuggestName(r, f) {
-            const pp = (r && r.prompt) || '';
-            const m = pp.match(/::\s*([^:,\n]+?)\s*::/);
-            let base = m ? m[1] : ((pp.split(/[,\n]/).map(s => s.trim()).filter(Boolean)[0]) || '');
-            base = base.replace(/^\d+(\.\d+)?::/, '').replace(/[{}\[\]]/g, '').trim();
-            if (!base && f && f.name) base = f.name.replace(/\.[^.]+$/, '');
-            return (base || 'NAI 預設').slice(0, 24);
-        }
-        function naiFileToThumb(file) {
-            return new Promise(resolve => {
-                createImageBitmap(file).then(bmp => {
-                    const max = 256; let w = bmp.width, h = bmp.height;
-                    if (w >= h) { if (w > max) { h = Math.round(h * max / w); w = max; } }
-                    else { if (h > max) { w = Math.round(w * max / h); h = max; } }
-                    const c = document.createElement('canvas'); c.width = w; c.height = h;
-                    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-                    if (bmp.close) bmp.close();
-                    resolve(c.toDataURL('image/jpeg', 0.72));
-                }).catch(() => resolve(null));
+        // ===== NAI 預設包（使用中卡片、預設包牆、編輯頁）：已拆到 os_settings_naipack.js（參數注入 ctx）=====
+        //   清單就是上面這個 naiPresets 陣列，那邊只在原地改、不換掉；底部「儲存」照舊從這裡帶回去
+        if (window.OS_SETTINGS_NAIPACK && window.OS_SETTINGS_NAIPACK.wire) {
+            window.OS_SETTINGS_NAIPACK.wire({
+                imgConfig: imgConfig, container: container, list: naiPresets, storageKey: IMG_STORAGE_KEY, lsSet: _lsSet,
+                flushThumbs: async (ids) => { const D = (window.parent || window).OS_DB || window.OS_DB; if (D && D.deleteNaiThumb) for (const t of ids) { try { await D.deleteNaiThumb(t); } catch (e) {} } },
+                onChange: () => { if (imgTab === 'style') _renderImgUses(); }
             });
+        } else {
+            console.warn('[OS_SETTINGS] os_settings_naipack.js 未載入，NAI 預設包停用');
         }
-        function naiNewId() { return 'np_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
-
-        window._naiPreset = {
-            apply() {
-                const sel = container.querySelector('#img-nai-preset-sel');
-                if (!sel || sel.value === '') { AUI.alert('請先選擇預設'); return; }
-                const p = naiPresets[parseInt(sel.value)];
-                if (!p) return;
-                const set = (id, v) => { const el = container.querySelector(id); if (el) el.value = v; };
-                set('#img-nai-char-base', p.charBasePrompt || '');
-                set('#img-nai-char-neg',  p.charNegPrompt  || '');
-                set('#img-nai-item-base', p.itemBasePrompt || '');
-                set('#img-nai-item-neg',  p.itemNegPrompt  || '');
-                if (p.sampler  !== undefined) set('#img-nai-sampler', p.sampler);
-                if (p.scale    !== undefined) set('#img-nai-scale',   p.scale);
-                if (p.steps    !== undefined) set('#img-nai-steps',   p.steps);
-                if (p.ucPreset !== undefined) set('#img-nai-uc-preset', p.ucPreset);
-            },
-            save() {
-                const row = container.querySelector('#img-nai-preset-name-row');
-                if (row) row.style.display = 'block';
-                container.querySelector('#img-nai-preset-name-input')?.focus({ preventScroll: true });
-            },
-            confirmSave() {
-                const nameInput = container.querySelector('#img-nai-preset-name-input');
-                const name = nameInput?.value.trim();
-                if (!name) { AUI.alert('請輸入預設名稱'); return; }
-                const get = id => (container.querySelector(id)?.value || '').trim();
-                const getNum = (id, def) => parseFloat(container.querySelector(id)?.value ?? def);
-                const getInt = (id, def) => parseInt(container.querySelector(id)?.value ?? def);
-                naiPresets.push({
-                    id: naiNewId(),
-                    name,
-                    charBasePrompt: get('#img-nai-char-base'),
-                    charNegPrompt:  get('#img-nai-char-neg'),
-                    itemBasePrompt: get('#img-nai-item-base'),
-                    itemNegPrompt:  get('#img-nai-item-neg'),
-                    sampler:   get('#img-nai-sampler') || 'k_euler_ancestral',
-                    scale:     getNum('#img-nai-scale', 5),
-                    steps:     getInt('#img-nai-steps', 28),
-                    ucPreset:  getInt('#img-nai-uc-preset', 1),
-                });
-                refreshNaiPresetDropdown();
-                const sel = container.querySelector('#img-nai-preset-sel');
-                if (sel) sel.value = String(naiPresets.length - 1);
-                const row = container.querySelector('#img-nai-preset-name-row');
-                if (row) row.style.display = 'none';
-                if (nameInput) nameInput.value = '';
-            },
-            cancelSave() {
-                const row = container.querySelector('#img-nai-preset-name-row');
-                if (row) row.style.display = 'none';
-                const nameInput = container.querySelector('#img-nai-preset-name-input');
-                if (nameInput) nameInput.value = '';
-            },
-            async del() {
-                const sel = container.querySelector('#img-nai-preset-sel');
-                if (!sel || sel.value === '') { AUI.alert('請先選擇要刪除的預設'); return; }
-                const idx = parseInt(sel.value);
-                const name = naiPresets[idx]?.name || '';
-                if (!await AUI.confirm(`刪除預設「${name}」？`)) return;
-                const tid = naiPresets[idx]?.thumbId;
-                if (tid) _naiDelQ.thumbs.push(tid);
-                naiPresets.splice(idx, 1);
-                refreshNaiPresetDropdown();
-                this.renderGrid();
-            },
-
-            // ── 匯出／匯入整包（含預覽圖）──縮圖存 IndexedDB，匯出時撈出來 inline 進 JSON，匯入時再寫回 DB。
-            _sanitizeNaiPreset(p) {
-                const s = v => (v == null) ? '' : String(v).trim();
-                const num = (v, d) => { const n = parseFloat(v); return isNaN(n) ? d : n; };
-                const int = (v, d) => { const n = parseInt(v); return isNaN(n) ? d : n; };
-                return {
-                    name: s(p.name),
-                    charBasePrompt: s(p.charBasePrompt), charNegPrompt: s(p.charNegPrompt),
-                    itemBasePrompt: s(p.itemBasePrompt), itemNegPrompt: s(p.itemNegPrompt),
-                    sampler: s(p.sampler) || 'k_euler_ancestral',
-                    scale: num(p.scale, 5), steps: int(p.steps, 28), ucPreset: int(p.ucPreset, 1),
-                    model: s(p.model),
-                    preview: (typeof p.preview === 'string' && p.preview.indexOf('data:image') === 0) ? p.preview : ''
-                };
-            },
-            async exportPack() {
-                if (!naiPresets.length) { AUI.alert('尚無可匯出的預設包。'); return; }
-                const OSDB = (window.parent || window).OS_DB;
-                const out = [];
-                for (const p of naiPresets) {
-                    const o = {
-                        name: p.name, charBasePrompt: p.charBasePrompt || '', charNegPrompt: p.charNegPrompt || '',
-                        itemBasePrompt: p.itemBasePrompt || '', itemNegPrompt: p.itemNegPrompt || '',
-                        sampler: p.sampler, scale: p.scale, steps: p.steps, ucPreset: p.ucPreset, model: p.model || '', preview: ''
-                    };
-                    if (p.thumbId && OSDB && OSDB.getNaiThumb) {
-                        try { const b64 = await OSDB.getNaiThumb(p.thumbId); if (b64) o.preview = b64; } catch (e) {}
-                    }
-                    out.push(o);
-                }
-                const data = { type: 'aurelia_nai_presets', version: 1, presets: out };
-                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                const d = new Date();
-                a.download = 'NAI提示詞預設_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.json';
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-            },
-            importPack() {
-                const fi = container.querySelector('#img-nai-pack-import-file');
-                if (fi) { fi.value = ''; fi.click(); }
-            },
-            _importFile(file) {
-                const self = this;
-                const reader = new FileReader();
-                reader.onload = function () {
-                    try {
-                        const j = JSON.parse(String(reader.result));
-                        const arr = Array.isArray(j) ? j : (Array.isArray(j.presets) ? j.presets : null);
-                        if (!arr || !arr.length) { AUI.alert('找不到 NAI 預設，請確認選取的是 NAI 預設包檔案（.json）。'); return; }
-                        const clean = arr.filter(p => p && String(p.name || '').trim());
-                        if (!clean.length) { AUI.alert('預設缺少名稱，無法匯入。'); return; }
-                        self._pendingImport = clean;
-                        if (!naiPresets.length) { self._applyImport('append'); return; }   // 牆空→直接加、不問
-                        const msg = container.querySelector('#img-nai-import-msg');
-                        if (msg) msg.textContent = '讀到 ' + clean.length + ' 個預設。要怎麼放進現有的 ' + naiPresets.length + ' 個裡？';
-                        const box = container.querySelector('#img-nai-import-choice');
-                        if (box) box.style.display = 'block';
-                    } catch (e) { AUI.alert('無法讀取檔案，請確認選取的是 NAI 預設包檔案（.json）。'); }
-                };
-                reader.readAsText(file);
-            },
-            _cancelImport() {
-                this._pendingImport = null;
-                const box = container.querySelector('#img-nai-import-choice');
-                if (box) box.style.display = 'none';
-            },
-            // mode='overwrite'：同名更新（順手刪舊縮圖）、其餘新增；mode='append'：全部新增（同名自動加序號）
-            async _applyImport(mode) {
-                const self = this;
-                const arr = this._pendingImport;
-                const box = container.querySelector('#img-nai-import-choice');
-                if (box) box.style.display = 'none';
-                if (!arr || !arr.length) { this._pendingImport = null; return; }
-                const OSDB = (window.parent || window).OS_DB;
-                const norm = s => String(s || '').trim();
-                let added = 0, updated = 0;
-                for (const raw of arr) {
-                    const clean = self._sanitizeNaiPreset(raw);
-                    const id = naiNewId();
-                    let thumbId = '';
-                    if (clean.preview && OSDB && OSDB.saveNaiThumb) {
-                        try { await OSDB.saveNaiThumb(id, clean.preview); thumbId = id; } catch (e) {}
-                    }
-                    let nm = clean.name;
-                    if (mode === 'append') {   // 同名加序號，兩份都留
-                        let n = 2; while (naiPresets.some(x => norm(x.name) === norm(nm))) { nm = clean.name + ' ' + (n++); }
-                    }
-                    const entry = {
-                        id, name: nm,
-                        charBasePrompt: clean.charBasePrompt, charNegPrompt: clean.charNegPrompt,
-                        itemBasePrompt: clean.itemBasePrompt, itemNegPrompt: clean.itemNegPrompt,
-                        sampler: clean.sampler, scale: clean.scale, steps: clean.steps, ucPreset: clean.ucPreset,
-                        model: clean.model, thumbId, fromImage: !!thumbId
-                    };
-                    if (mode === 'overwrite') {
-                        const idx = naiPresets.findIndex(x => norm(x.name) === norm(clean.name));
-                        if (idx >= 0) {
-                            const oldTid = naiPresets[idx].thumbId;
-                            if (oldTid && oldTid !== thumbId) _naiDelQ.thumbs.push(oldTid);
-                            naiPresets[idx] = entry; updated++; continue;
-                        }
-                    }
-                    naiPresets.push(entry); added++;
-                }
-                this._pendingImport = null;
-                refreshNaiPresetDropdown();
-                self.renderGrid();
-                AUI.alert('匯入完成：新增 ' + added + ' 個' + (updated ? ('、覆蓋更新 ' + updated + ' 個') : '') + '。\n請按「儲存所有設定」以保留變更。');
-            },
-            async clearAll() {
-                if (!naiPresets.length) { AUI.alert('目前沒有 NAI 預設可以清空。'); return; }
-                if (!await AUI.confirm('確定清空全部 ' + naiPresets.length + ' 個 NAI 預設？\n（按「儲存所有設定」後生效）')) return;
-                for (const p of naiPresets) { if (p.thumbId) _naiDelQ.thumbs.push(p.thumbId); }
-                naiPresets.length = 0;
-                refreshNaiPresetDropdown();
-                this.renderGrid();
-                const st = container.querySelector('#img-nai-pack-status');
-                if (st) st.textContent = '已清空（請按「儲存所有設定」以保留變更）';
-            },
-
-            // ── 拖圖預設包（卡片牆 + 縮圖預覽）──
-            open() {
-                const m = container.querySelector('#img-nai-pack-modal');
-                if (m) m.classList.add('is-open');
-                this._cancelImport();
-                this._bindDrop();
-                this.renderGrid();
-            },
-            close() {
-                const m = container.querySelector('#img-nai-pack-modal');
-                if (m) m.classList.remove('is-open');
-            },
-            _bindDrop() {
-                if (this._dropBound) return;
-                const drop = container.querySelector('#img-nai-pack-drop');
-                const file = container.querySelector('#img-nai-pack-file');
-                if (!drop) return;
-                const self = this;
-                drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('is-drag'); });
-                drop.addEventListener('dragleave', () => drop.classList.remove('is-drag'));
-                drop.addEventListener('drop', e => {
-                    e.preventDefault(); drop.classList.remove('is-drag');
-                    if (e.dataTransfer && e.dataTransfer.files) self.handleFiles(e.dataTransfer.files);
-                });
-                if (file) file.addEventListener('change', e => { self.handleFiles(e.target.files); e.target.value = ''; });
-                const impFile = container.querySelector('#img-nai-pack-import-file');
-                if (impFile) impFile.addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) self._importFile(f); e.target.value = ''; });
-                this._dropBound = true;
-            },
-            async handleFiles(fileList) {
-                const W = window.parent || window;
-                const RECIPE = W.NAI_RECIPE, OSDB = W.OS_DB;
-                const statusEl = container.querySelector('#img-nai-pack-status');
-                const files = Array.from(fileList || []).filter(f => /image\//.test(f.type) || /\.(png|webp)$/i.test(f.name || ''));
-                if (!files.length) return;
-                if (!RECIPE || !RECIPE.parseFile) { if (statusEl) statusEl.textContent = '解析模組未就緒'; return; }
-                let ok = 0, fail = 0;
-                for (let fi = 0; fi < files.length; fi++) {
-                    const f = files[fi];
-                    if (statusEl) statusEl.textContent = `解析中 ${fi + 1}/${files.length}…`;
-                    let res = null;
-                    try { res = await RECIPE.parseFile(f); } catch (e) { res = null; }
-                    if (!res || !res.ok) { fail++; continue; }
-                    const r = res.recipe;
-                    const id = naiNewId();
-                    let thumbId = '';
-                    try {
-                        const thumb = await naiFileToThumb(f);
-                        if (thumb && OSDB && OSDB.saveNaiThumb) { await OSDB.saveNaiThumb(id, thumb); thumbId = id; }
-                    } catch (e) {}
-                    naiPresets.push({
-                        id, name: naiSuggestName(r, f),
-                        charBasePrompt: r.prompt || '',
-                        charNegPrompt:  r.neg || '',
-                        itemBasePrompt: '', itemNegPrompt: '',
-                        sampler: r.sampler || 'k_euler',
-                        scale: (r.scale != null ? r.scale : 5),
-                        steps: (r.steps != null ? r.steps : 28),
-                        ucPreset: 1,
-                        width: (r.width || undefined), height: (r.height || undefined),   // 原圖尺寸跟著包走（裝扮室生成等吃包的尺寸）
-                        thumbId, fromImage: true, model: r.model || ''
-                    });
-                    ok++;
-                }
-                refreshNaiPresetDropdown();
-                this.renderGrid();
-                if (statusEl) statusEl.textContent = `成功加入 ${ok} 個${fail ? `（${fail} 張無法讀取參數，請使用未經轉存的原圖）` : ''} · 請按「儲存所有設定」`;
-            },
-            async renderGrid() {
-                const grid = container.querySelector('#img-nai-pack-grid');
-                if (!grid) return;
-                if (!naiPresets.length) {
-                    grid.innerHTML = '<div class="nai-pack-empty">尚無預設包。將 NAI 原圖拖曳至上方區域，即可建立含預覽圖的預設包。</div>';
-                    return;
-                }
-                grid.innerHTML = naiPresets.map((p, i) => {
-                    const meta = [p.sampler, (p.scale != null ? ('CFG ' + p.scale) : ''), (p.steps != null ? (p.steps + ' steps') : '')].filter(Boolean).join(' · ');
-                    return `<div class="nai-pack-card">
-                        <div class="nai-pack-thumb">
-                            <img class="nai-pack-thumb-img" data-thumb="${naiEscAttr(p.thumbId || '')}" alt="">
-                            <span class="nai-pack-nothumb">${p.thumbId ? '讀取中…' : '無預覽'}</span>
-                        </div>
-                        <div class="nai-pack-name" title="${naiEscAttr(p.name)}">${naiEscAttr(p.name)}</div>
-                        <div class="nai-pack-meta">${naiEscAttr(meta)}</div>
-                        <div class="nai-pack-actions">
-                            <span class="nai-pack-act" onclick="window._naiPreset.applyIdx(${i})">套用</span>
-                            <span class="nai-pack-act" onclick="window._naiPreset.renameIdx(${i})" title="改名"><i class="fa-solid fa-pen"></i></span>
-                            <span class="nai-pack-act is-danger" onclick="window._naiPreset.delIdx(${i})" title="刪除"><i class="fa-solid fa-trash-can"></i></span>
-                        </div>
-                    </div>`;
-                }).join('');
-                const OSDB = (window.parent || window).OS_DB;
-                grid.querySelectorAll('.nai-pack-thumb-img[data-thumb]').forEach(async img => {
-                    const tid = img.getAttribute('data-thumb');
-                    if (!tid || !OSDB || !OSDB.getNaiThumb) return;
-                    try {
-                        const b64 = await OSDB.getNaiThumb(tid);
-                        if (b64) { img.src = b64; img.classList.add('is-loaded'); const sib = img.nextElementSibling; if (sib) sib.remove(); }
-                        else { const sib = img.nextElementSibling; if (sib) sib.textContent = '無預覽'; }
-                    } catch (e) {}
-                });
-            },
-            applyIdx(i) {
-                const p = naiPresets[i]; if (!p) return;
-                const set = (id, v) => { const el = container.querySelector(id); if (el && v != null) el.value = v; };
-                set('#img-nai-char-base', p.charBasePrompt || '');
-                set('#img-nai-char-neg',  p.charNegPrompt  || '');
-                set('#img-nai-item-base', p.itemBasePrompt || '');
-                set('#img-nai-item-neg',  p.itemNegPrompt  || '');
-                if (p.sampler  != null) set('#img-nai-sampler', p.sampler);
-                if (p.scale    != null) set('#img-nai-scale',   p.scale);
-                if (p.steps    != null) set('#img-nai-steps',   p.steps);
-                if (p.ucPreset != null) set('#img-nai-uc-preset', p.ucPreset);
-                this.close();
-                const W = window.parent || window;
-                if (AUI.toastr) AUI.toastr.success(`已套用「${p.name || ''}」，請按「儲存所有設定」`);
-            },
-            async renameIdx(i) {
-                const p = naiPresets[i]; if (!p) return;
-                const nn = await AUI.prompt('改名：', p.name || '');
-                if (nn == null) return;
-                p.name = nn.trim() || p.name;
-                refreshNaiPresetDropdown();
-                this.renderGrid();
-            },
-            async delIdx(i) {
-                const p = naiPresets[i]; if (!p) return;
-                if (!await AUI.confirm(`刪除預設「${p.name || ''}」？`)) return;
-                if (p.thumbId) _naiDelQ.thumbs.push(p.thumbId);
-                naiPresets.splice(i, 1);
-                refreshNaiPresetDropdown();
-                this.renderGrid();
-            }
-        };
 
         // ── 🎨 NAI 氛圍轉印（Vibe Transfer）────────────────────────
         // encoding 本體（每模型 ~65KB base64）進 IndexedDB(nai_vibe_<id>)，naiVibes 只留 {id,name,strength,on} 輕引用進設定檔
@@ -4377,10 +4029,10 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 listEl.innerHTML = naiVibes.map((v, i) => `
                     <div class="nai-vibe-row${v.on === false ? ' is-off' : ''}">
                         <label class="nai-vibe-on" title="啟用此氛圍轉印檔"><input type="checkbox" ${v.on === false ? '' : 'checked'} onchange="window._naiVibe.toggle(${i}, this.checked)"></label>
-                        <div class="nai-vibe-thumb"><img data-vibe-thumb="${naiEscAttr(v.id)}" alt=""></div>
+                        <div class="nai-vibe-thumb"><img data-vibe-thumb="${_capiEsc(v.id)}" alt=""></div>
                         <div class="nai-vibe-main">
-                            <div class="nai-vibe-name" title="${naiEscAttr(v.name)}">${naiEscAttr(v.name)}</div>
-                            <div class="nai-vibe-models">${(v.models || []).map(naiVibeModelLabel).map(naiEscAttr).join(' · ')}</div>
+                            <div class="nai-vibe-name" title="${_capiEsc(v.name)}">${_capiEsc(v.name)}</div>
+                            <div class="nai-vibe-models">${(v.models || []).map(naiVibeModelLabel).map(_capiEsc).join(' · ')}</div>
                         </div>
                         <div class="nai-vibe-strength" title="參考強度">
                             <input type="range" min="0.05" max="1" step="0.05" value="${typeof v.strength === 'number' ? v.strength : 0.6}" oninput="window._naiVibe.setStrength(${i}, this.value, this)">

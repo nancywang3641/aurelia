@@ -235,49 +235,120 @@
         .nai-adv-checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
         .nai-smea-toggle.is-disabled { opacity: 0.35; pointer-events: none; }
 
-        /* NAI 提示詞預設盒 */
-        .nai-preset-box { border: 1px solid rgba(var(--os-ink-rgb), 0.15); border-radius: 4px; padding: 12px; background: rgba(var(--os-tint-rgb), 0.60); }
-        .nai-preset-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-        .nai-preset-head .set-label { margin-bottom: 0; }
-        .nai-preset-name-row { display: none; margin-top: 8px; }
-        .nai-mini-btn { font-size: 11px; color: var(--os-ink); cursor: pointer; white-space: nowrap; padding: 5px 10px; border: 1px solid rgba(var(--os-ink-rgb), 0.25); border-radius: 4px; background: rgba(var(--os-ink-rgb), 0.06); }
-        .nai-mini-btn.is-danger { color: #fc8181; border-color: #fc8181; background: rgba(252,129,129,0.1); }
-        .nai-mini-btn.is-ghost { color: rgba(var(--os-ink-rgb), 0.72); border-color: var(--os-ink-soft); background: transparent; }
-        .nai-item-stack { display: flex; flex-direction: column; gap: 15px; }
+        /* 🗂 NAI 預設包（os_settings_naipack.js）：設置頁的卡片 .npk-now；牆和編輯頁 .npk-page 蓋滿設置那一塊（.vncfg-lp）。顏色全吃 --asw-*，大廳、劇情兩套共用 */
+        .set-group.npk-now.npk-now { display: flex; flex-direction: row; gap: 20px; align-items: stretch; }
+        .npk-now > .npk-pic { flex: none; width: 196px; height: 196px; }
+        .npk-now-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .npk-now-name { font-size: 20px; font-weight: 800; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--asw-ink); }
+        .npk-now-words { margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--asw-sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+        .npk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .npk-chips span { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: var(--asw-ok-bg); color: var(--asw-ok-ink); }
+        .npk-acts { display: flex; gap: 10px; margin-top: auto; padding-top: 14px; }
+        .npk-pic { position: relative; display: block; padding: 0; margin: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--asw-tag-bg); color: var(--asw-sub); font: inherit; text-align: left; }
+        .npk-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; }
+        .npk-words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; position: absolute; left: 12px; right: 12px; top: 12px; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+        button.npk-b { flex: none; height: 44px; margin: 0; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; border: 1px solid var(--asw-chip-line); border-radius: var(--asw-r-field); background: var(--asw-field); color: var(--asw-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+        button.npk-b:hover { border-color: var(--asw-accent); }
+        button.npk-b.is-main { background: var(--asw-accent); border-color: var(--asw-accent); color: var(--asw-on-accent); }
+        button.npk-b.is-main:hover { background: var(--asw-accent-hover); }
+        button.npk-b.is-bad { color: var(--asw-danger); }
+        button.npk-b:disabled { opacity: 0.45; cursor: default; }
 
-        /* 📦 NAI 拖圖預設包 */
-        .nai-pack-open-row { margin-top: 8px; }
-        .nai-pack-open-btn { font-size: 12px; font-weight: 600; color: var(--os-ink); cursor: pointer; padding: 7px 12px; border: 1px solid rgba(var(--os-ink-rgb), 0.25); border-radius: 6px; background: rgba(var(--os-ink-rgb), 0.05); width: 100%; text-align: center; }
-        .nai-pack-open-btn:hover { background: rgba(var(--os-ink-rgb), 0.10); }
-        .nai-pack-modal { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 16px; }
-        .nai-pack-modal.is-open { display: flex; }
-        .nai-pack-box { background: var(--os-page-bg); border-radius: 12px; width: 100%; max-width: 560px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
-        .nai-pack-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid rgba(var(--os-ink-rgb), 0.12); }
-        .nai-pack-title { font-size: 15px; font-weight: 700; color: var(--os-ink); }
-        .nai-pack-close { background: none; border: none; font-size: 18px; line-height: 1; color: var(--os-ink-soft); cursor: pointer; padding: 4px 8px; }
-        .nai-pack-close:hover { color: var(--os-ink); }
-        .nai-pack-drop { margin: 14px 16px 0; border: 2px dashed rgba(var(--os-ink-rgb), 0.28); border-radius: 10px; padding: 22px 14px; text-align: center; cursor: pointer; background: rgba(var(--os-tint-rgb), 0.55); transition: border-color .15s, background .15s; }
-        .nai-pack-drop.is-drag { border-color: #5b7cfa; background: rgba(91,124,250,0.10); }
+        .vncfg-lp.npk-page { container: npk / inline-size; overflow: hidden; background: linear-gradient(var(--asw-panel), var(--asw-panel)), var(--asw-win); color: var(--asw-ink); color-scheme: var(--asw-scheme); font-family: var(--asw-font); }
+        .npk-page button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .npk-page :focus-visible, .npk-now :focus-visible { outline: 2px solid var(--asw-accent); outline-offset: 2px; }
+        .npk-page .npk-narrow { display: none; }
+        .npk-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 18px 24px 12px; }
+        .npk-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
+        .npk-n { font-size: 15px; font-weight: 700; color: var(--asw-sub); }
+        .npk-page button.npk-ib { flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--asw-x-bg); color: var(--asw-ink); font-size: 17px; }
+        .npk-page button.npk-ib:hover { background: var(--asw-nav-hover); }
+
+        .npk-wall { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 14px; padding: 4px 24px 20px; scrollbar-width: none; }
+        .npk-wall::-webkit-scrollbar, .npk-page textarea::-webkit-scrollbar { display: none; }
+        .npk-c { position: relative; min-width: 0; }
+        .npk-c > .npk-pic { width: 100%; aspect-ratio: 1; box-shadow: 0 0 0 1px var(--asw-line); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .npk-c > .npk-pic:hover { box-shadow: 0 0 0 2px var(--asw-chip-line); }
+        .npk-page:not(.is-pick) .npk-c.is-on > .npk-pic, .npk-c.is-sel > .npk-pic { box-shadow: 0 0 0 3px var(--asw-accent); }
+        .npk-c.is-sel > .npk-pic::after { content: ''; position: absolute; inset: 0; background: rgba(var(--asw-accent-rgb), 0.24); }
+        .npk-tag { display: none; position: absolute; left: 8px; top: 8px; padding: 3px 10px; border-radius: 99px; background: var(--asw-accent); color: var(--asw-on-accent); font-size: 12px; font-weight: 800; pointer-events: none; }
+        .npk-c.is-on .npk-tag { display: block; }
+        .npk-c.is-on .npk-words, .is-pick .npk-words { top: 42px; -webkit-line-clamp: 5; }
+        .npk-ck { display: none; position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: rgba(20, 28, 60, 0.38); color: transparent; place-items: center; font-size: 13px; pointer-events: none; }
+        .is-pick .npk-ck { display: grid; }
+        .npk-c.is-sel .npk-ck { background: var(--asw-accent); color: var(--asw-on-accent); }
+        .npk-nm { display: flex; align-items: center; height: 44px; }
+        .npk-nm > b { flex: 1; min-width: 0; padding-left: 2px; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .npk-page .npk-nm > button { flex: none; width: 44px; height: 44px; margin: 0 -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--asw-sub); font-size: 14px; }
+        .npk-page .npk-nm > button:hover { background: var(--asw-nav-hover); color: var(--asw-accent); }
+        .is-pick .npk-nm > button { display: none; }
+        .npk-add { aspect-ratio: 1; align-self: start; display: flex; flex-direction: column; border: 2px dashed rgba(var(--asw-accent-rgb), 0.45); border-radius: 14px; overflow: hidden; }
+        .npk-page .npk-add > button { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--asw-accent); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .npk-page .npk-add > button:hover { background: rgba(var(--asw-accent-rgb), 0.08); }
+        .npk-page .npk-add > button:first-child { flex: 1; flex-direction: column; }
+        .npk-add > button:first-child > i { font-size: 27px; }
+        .npk-page .npk-add > button:last-child { flex: none; height: 44px; border-top: 2px dashed rgba(var(--asw-accent-rgb), 0.3); }
+        .npk-none { grid-column: 2 / -1; align-self: center; font-size: 14px; line-height: 1.7; color: var(--asw-sub); }
+        .npk-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 24px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--asw-line); }
+        .npk-foot > b { font-size: 14px; white-space: nowrap; }
+        .npk-sp { flex: 1; }
+
+        .npk-ed { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 1fr); gap: 22px; padding: 4px 24px 16px; }
+        .npk-l { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+        .npk-l > .npk-pic { flex: 1; min-height: 0; width: 100%; }
+        .npk-l > .npk-pic > img { object-fit: contain; object-position: 50% 50%; }
+        .npk-l > .npk-pic:hover { box-shadow: inset 0 0 0 3px var(--asw-accent); }
+        .npk-two { flex: none; display: flex; gap: 8px; }
+        .npk-two > button.npk-b { flex: 1; padding: 0 6px; }
+        .npk-r { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        .npk-page .npk-f { width: 100%; min-width: 0; height: 48px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--asw-chip-line); border-radius: var(--asw-r-field); background: var(--asw-field) !important; color: var(--asw-ink) !important; font: inherit; font-size: 16px; text-align: left; }
+        .npk-page .npk-f:focus { outline: 2px solid var(--asw-accent); outline-offset: 0; border-color: transparent; }
+        .npk-page input.npk-name { flex: none; font-size: 17px; font-weight: 800; }
+        .npk-page textarea.npk-f { flex: 1; height: auto; min-height: 48px; max-height: none; padding: 10px 14px; resize: none; line-height: 1.55; font-size: 15px; scrollbar-width: none; }
+        .npk-tabs { flex: none; display: flex; gap: 4px; margin: 12px 0 8px; padding: 3px; border-radius: 14px; background: var(--asw-seg-bg); border: 1px solid var(--asw-seg-line); }
+        .npk-page .npk-tabs > button { flex: 1; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--asw-seg-ink); font-size: 14px; font-weight: 700; }
+        .npk-page .npk-tabs > button.is-on { background: var(--asw-seg-on-bg); color: var(--asw-seg-on-ink); box-shadow: var(--asw-seg-on-shadow); }
+        .npk-t { flex: none; display: flex; align-items: center; justify-content: space-between; height: 36px; font-size: 14px; font-weight: 700; }
+        .npk-page .npk-t > button { height: 36px; margin: 0 -8px 0 0; padding: 0 8px; border: 0; background: none; color: var(--asw-sub); font-size: 13px; }
+        .npk-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 14px; }
+        .npk-g > label { display: block; margin: 0; font-size: 14px; font-weight: 700; }
+        .npk-g > label > span { display: block; line-height: 32px; }
+        .npk-pic.is-busy::before { content: ''; position: absolute; inset: 0; z-index: 2; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%) 0 0 / 250% 100%; animation: npk-busy 1.1s linear infinite; }
+        @keyframes npk-busy { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+
+        .npk-drop { display: none; position: absolute; inset: 74px 16px 16px; z-index: 6; place-content: center; justify-items: center; gap: 10px; border: 3px dashed var(--asw-accent); border-radius: 20px; background: var(--asw-win); opacity: 0.94; color: var(--asw-accent); font-size: 18px; font-weight: 800; pointer-events: none; }
+        .npk-drop > i { font-size: 38px; }
+        .npk-page.is-drag .npk-drop { display: grid; }
+        .npk-msg { position: absolute; left: 50%; bottom: 12px; z-index: 7; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: max-content; max-width: calc(100% - 32px); min-height: 48px; padding: 4px 18px; border-radius: 14px; background: #1d2749; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(20, 28, 60, 0.4); }
+        [data-skin="story"] .npk-msg { background: #2b2a27; }
+        .npk-msg[hidden], .npk-msg > button[hidden] { display: none; }
+        .npk-page .npk-msg > button { height: 40px; margin: 0 -10px 0 0; padding: 0 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 800; white-space: nowrap; }
+        @container npk (max-width: 599px) {
+            .npk-page .npk-wide { display: none; }
+            .npk-page .npk-narrow { display: inline; }
+            .npk-msg { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+            .npk-head { padding: 12px 14px 8px; gap: 8px; }
+            .npk-title { font-size: 20px; }
+            .npk-wall { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 4px 14px 16px; }
+            .npk-foot { gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); }
+            .npk-foot > button.npk-b { flex: 1; padding: 0 6px; }
+            .npk-page button.npk-b.is-ico { flex: none; width: 44px; padding: 0; }
+            .npk-page button.npk-b.is-ico > span { display: none; }
+            .npk-ed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 4px 14px 12px; }
+            .npk-l { flex-direction: row; }
+            .npk-l > .npk-pic { flex: none; width: 112px; height: 112px; }
+            .npk-two { flex: 1; min-width: 0; flex-direction: column; justify-content: center; }
+            .npk-two > button.npk-b { flex: none; }
+        }
+        .asw-full .set-group.npk-now.npk-now { flex-direction: column; gap: 12px; }
+        .asw-full .npk-now > .npk-pic { width: 100%; height: 190px; }
+        .asw-full .npk-acts > button.npk-b { flex: 1; }
+        @media (prefers-reduced-motion: reduce) { .npk-pic.is-busy::before { animation: none; } }
+
+        /* 拖檔區共用的字（氛圍轉印在用） */
         .nai-pack-file-hidden { display: none; }
-        .nai-pack-io { padding: 12px 16px 0; }
-        .nai-pack-io .cfd-pack-io-row { margin-top: 0; }
         .nai-pack-drop-hint { font-size: 12px; color: rgba(var(--os-ink-rgb), 0.72); line-height: 1.7; }
-        .nai-pack-pick { color: #2b6cb0; font-weight: 600; cursor: pointer; text-decoration: underline; }
-        .nai-pack-warn { color: rgba(217,83,79,0.95); font-size: 11px; }
         .nai-pack-status { font-size: 12px; color: rgba(var(--os-ink-rgb), 0.72); padding: 8px 16px 0; min-height: 14px; }
-        .nai-pack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; padding: 12px 16px 16px; overflow-y: auto; }
-        .nai-pack-empty { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--os-ink-soft); padding: 28px 10px; line-height: 1.6; }
-        .nai-pack-card { border: 1px solid rgba(var(--os-ink-rgb), 0.15); border-radius: 8px; padding: 7px; background: var(--os-surface); display: flex; flex-direction: column; gap: 5px; }
-        .nai-pack-thumb { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; background: rgba(var(--os-ink-rgb), 0.06); display: flex; align-items: center; justify-content: center; }
-        .nai-pack-thumb-img { width: 100%; height: 100%; object-fit: cover; display: none; }
-        .nai-pack-thumb-img.is-loaded { display: block; }
-        .nai-pack-nothumb { position: absolute; font-size: 11px; color: var(--os-ink-soft); }
-        .nai-pack-name { font-size: 12px; font-weight: 600; color: var(--os-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .nai-pack-meta { font-size: 10px; color: var(--os-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 12px; }
-        .nai-pack-actions { display: flex; gap: 3px; margin-top: 2px; }
-        .nai-pack-act { flex: 1; text-align: center; font-size: 11px; cursor: pointer; padding: 4px 0; border: 1px solid rgba(var(--os-ink-rgb), 0.2); border-radius: 4px; background: rgba(var(--os-ink-rgb), 0.05); color: var(--os-ink); }
-        .nai-pack-act:hover { background: rgba(var(--os-ink-rgb), 0.10); }
-        .nai-pack-act.is-danger { color: #fc8181; border-color: rgba(252,129,129,0.6); background: rgba(252,129,129,0.10); flex: 0 0 auto; padding: 4px 7px; }
 
         /* 🎨 NAI 氛圍轉印（Vibe Transfer） */
         .nai-vibe-drop { margin: 4px 0 0; border: 2px dashed rgba(var(--os-ink-rgb), 0.28); border-radius: 10px; padding: 16px 12px; text-align: center; cursor: pointer; background: rgba(var(--os-tint-rgb), 0.55); transition: border-color .15s, background .15s; }

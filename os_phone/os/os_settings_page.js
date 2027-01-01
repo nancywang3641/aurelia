@@ -792,36 +792,6 @@
                                             <span class="nai-adv-arrow"></span>
                                         </div>
                                         <div class="nai-adv-body">
-                                            <div class="field-grid-2">
-                                                <div>
-                                                    <div class="set-label">Sampler</div>
-                                                    <select class="set-select" id="img-nai-sampler">
-                                                        <option value="k_euler_ancestral" ${(imgConfig.novelai.sampler||'k_euler_ancestral')==='k_euler_ancestral'?'selected':''}>k_euler_ancestral（預設）</option>
-                                                        <option value="k_euler" ${imgConfig.novelai.sampler==='k_euler'?'selected':''}>k_euler</option>
-                                                        <option value="k_dpmpp_2m" ${imgConfig.novelai.sampler==='k_dpmpp_2m'?'selected':''}>k_dpmpp_2m（V4.5 推薦）</option>
-                                                        <option value="k_dpmpp_2s_ancestral" ${imgConfig.novelai.sampler==='k_dpmpp_2s_ancestral'?'selected':''}>k_dpmpp_2s_ancestral</option>
-                                                        <option value="k_dpmpp_sde" ${imgConfig.novelai.sampler==='k_dpmpp_sde'?'selected':''}>k_dpmpp_sde</option>
-                                                        <option value="k_dpmpp_2m_sde" ${imgConfig.novelai.sampler==='k_dpmpp_2m_sde'?'selected':''}>k_dpmpp_2m_sde（底板C）</option>
-                                                        <option value="ddim_v3" ${imgConfig.novelai.sampler==='ddim_v3'?'selected':''}>ddim_v3（V4 限定）</option>
-                                                    </select>
-                                                </div>
-                                                <div>
-                                                    <div class="set-label" title="建議 4~9。">CFG Scale</div>
-                                                    <input class="set-input" type="number" id="img-nai-scale" min="1" max="20" step="0.5" value="${_capiEsc(imgConfig.novelai.scale ?? 5)}">
-                                                </div>
-                                                <div>
-                                                    <div class="set-label" title="建議 28~40。">Steps</div>
-                                                    <input class="set-input" type="number" id="img-nai-steps" min="1" max="50" step="1" value="${_capiEsc(imgConfig.novelai.steps ?? 28)}">
-                                                </div>
-                                                <div>
-                                                    <div class="set-label" title="負詞預設。">UC Preset</div>
-                                                    <select class="set-select" id="img-nai-uc-preset">
-                                                        <option value="0" ${(imgConfig.novelai.ucPreset??1)===0?'selected':''}>0 - 輕量</option>
-                                                        <option value="1" ${(imgConfig.novelai.ucPreset??1)===1?'selected':''}>1 - 標準（推薦）</option>
-                                                        <option value="2" ${(imgConfig.novelai.ucPreset??1)===2?'selected':''}>2 - 人形強化</option>
-                                                    </select>
-                                                </div>
-                                            </div>
                                             <div class="nai-adv-checks">
                                                 <label>
                                                     <input type="checkbox" id="img-nai-quality-toggle" ${imgConfig.novelai.qualityToggle!==false?'checked':''}>
@@ -840,60 +810,18 @@
                                     </div>
                                 </div>
 
-                                <div class="iface-section-title"><i class="fa-solid fa-pen-to-square"></i> 提示詞（底詞）</div>
-                                <div class="set-group">
-                                    <div class="nai-preset-box">
-                                        <div class="nai-preset-head">
-                                            <div class="set-label" title="含底詞、負詞、Sampler、Scale。"><i class="fa-solid fa-clipboard"></i> 提示詞預設</div>
-                                        </div>
-                                        <div class="row-inline">
-                                            <select id="img-nai-preset-sel" class="set-select">
-                                                <option value="">-- 選擇預設 --</option>
-                                                ${(imgConfig.novelai.naiPresets || []).map((p, i) => `<option value="${i}">${_capiEsc(p.name)}</option>`).join('')}
-                                            </select>
-                                            <span class="nai-mini-btn" onclick="window._naiPreset.apply()">套用</span>
-                                            <span class="nai-mini-btn" onclick="window._naiPreset.save()">另存</span>
-                                            <span class="nai-mini-btn is-danger" onclick="window._naiPreset.del()">刪除</span>
-                                        </div>
-                                        <div class="row-inline nai-pack-open-row">
-                                            <span class="nai-pack-open-btn" onclick="window._naiPreset.open()"><i class="fa-solid fa-box"></i> 從圖片建立預設</span>
-                                        </div>
-                                        <div id="img-nai-preset-name-row" class="nai-preset-name-row">
-                                            <div class="row-inline">
-                                                <input id="img-nai-preset-name-input" class="set-input" placeholder="輸入預設名稱（如：底板A - ge_tianzun）">
-                                                <span class="nai-mini-btn" onclick="window._naiPreset.confirmSave()">確認</span>
-                                                <span class="nai-mini-btn is-ghost" onclick="window._naiPreset.cancelSave()">取消</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- 📦 NAI 拖圖預設包 modal 已移到本檔最外層（見 set-footer 前）：
-                                         🚨 它是 position:fixed 的滿版遮罩，但 .set-group 有 backdrop-filter ——
-                                         backdrop-filter 跟 transform 一樣會給子孫的 fixed 建立包含塊，
-                                         放在 set-group 裡會讓整個 modal 縮到那一格設定的框裡（畫面上就是「被鎖在小窗」、右半截被裁掉）。 -->
-
-                                    <div class="field-row">
-                                        <div class="set-label" title="Danbooru tag 格式，逗號分隔。"><i class="fa-solid fa-palette"></i> 角色底詞</div>
-                                        <textarea class="set-textarea" id="img-nai-char-base">${_capiEsc(imgConfig.novelai.charBasePrompt || '')}</textarea>
-                                        <div class="field-reset"><span onclick="document.getElementById('img-nai-char-base').value='masterpiece, best quality, very aesthetic, absurdres, anime style, detailed face'">[重置]</span></div>
-                                    </div>
-                                    <div class="field-row">
-                                        <div class="set-label"><i class="fa-solid fa-ban"></i> 角色負詞</div>
-                                        <textarea class="set-textarea" id="img-nai-char-neg">${_capiEsc(imgConfig.novelai.charNegPrompt || '')}</textarea>
-                                        <div class="field-reset"><span onclick="document.getElementById('img-nai-char-neg').value='nsfw, lowres, bad anatomy, bad hands, extra fingers, missing fingers, worst quality, low quality, jpeg artifacts, signature, watermark, blurry'">[重置]</span></div>
-                                    </div>
-                                    <div id="img-nai-item-block" class="nai-item-stack">
-                                        <div class="field-row">
-                                            <div class="set-label"><i class="fa-solid fa-box"></i> 物品底詞</div>
-                                            <textarea class="set-textarea" id="img-nai-item-base">${_capiEsc(imgConfig.novelai.itemBasePrompt || '')}</textarea>
-                                            <div class="field-reset"><span onclick="document.getElementById('img-nai-item-base').value='masterpiece, best quality, white background, simple background, no background, product image, detailed'">[重置]</span></div>
-                                        </div>
-                                        <div class="field-row">
-                                            <div class="set-label"><i class="fa-solid fa-ban"></i> 物品負詞</div>
-                                            <textarea class="set-textarea" id="img-nai-item-neg">${_capiEsc(imgConfig.novelai.itemNegPrompt || '')}</textarea>
-                                            <div class="field-reset"><span onclick="document.getElementById('img-nai-item-neg').value='person, human, character, body, face, hands, worst quality, low quality, blurry, watermark, text'">[重置]</span></div>
-                                        </div>
-                                    </div>
+                                <!-- 預設包：卡片、牆、編輯頁由 os_settings_naipack.js 畫。下面隱藏的欄位＝使用中那包的內容，底部「儲存」和測試生成讀這裡 -->
+                                <div class="iface-section-title"><i class="fa-solid fa-images"></i> 預設包${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_nai_pack') : ''}</div>
+                                <div class="set-group npk-now" id="img-nai-pack-now"></div>
+                                <div hidden>
+                                    <textarea id="img-nai-char-base">${_capiEsc(imgConfig.novelai.charBasePrompt || '')}</textarea>
+                                    <textarea id="img-nai-char-neg">${_capiEsc(imgConfig.novelai.charNegPrompt || '')}</textarea>
+                                    <textarea id="img-nai-item-base">${_capiEsc(imgConfig.novelai.itemBasePrompt || '')}</textarea>
+                                    <textarea id="img-nai-item-neg">${_capiEsc(imgConfig.novelai.itemNegPrompt || '')}</textarea>
+                                    <input type="hidden" id="img-nai-sampler" value="${_capiEsc(imgConfig.novelai.sampler || 'k_euler_ancestral')}">
+                                    <input type="hidden" id="img-nai-scale" value="${_capiEsc(imgConfig.novelai.scale ?? 5)}">
+                                    <input type="hidden" id="img-nai-steps" value="${_capiEsc(imgConfig.novelai.steps ?? 28)}">
+                                    <input type="hidden" id="img-nai-uc-preset" value="${_capiEsc(imgConfig.novelai.ucPreset ?? 1)}">
                                 </div>
 
                                 <div class="iface-section-title"><i class="fa-solid fa-palette"></i> 氛圍轉印（Vibe Transfer）</div>
@@ -1253,38 +1181,6 @@
                         <div id="bk-status" style="font-size:12px; color:rgba(var(--os-ink-rgb), 0.72); text-align:center; padding:10px 0; min-height:20px;"></div>
                     </div>
 
-                </div>
-                <!-- 📦 NAI 拖圖預設包 modal：拖圖→解析內嵌配方→存預設(縮圖進 IndexedDB) -->
-                <div id="img-nai-pack-modal" class="nai-pack-modal">
-                    <div class="nai-pack-box">
-                        <div class="nai-pack-head">
-                            <div class="nai-pack-title"><i class="fa-solid fa-box"></i> NAI 預設包（從圖片建立，含預覽）</div>
-                            <button type="button" class="nai-pack-close" onclick="window._naiPreset.close()">✕</button>
-                        </div>
-                        <div class="nai-pack-io">
-                            <div class="cfd-pack-io-row">
-                                <button type="button" class="set-btn" onclick="window._naiPreset.importPack()"><i class="fa-solid fa-download"></i> 匯入預設包檔</button>
-                                <button type="button" class="set-btn" onclick="window._naiPreset.exportPack()"><i class="fa-solid fa-upload"></i> 匯出全部</button>
-                                <button type="button" class="set-btn cfd-pack-clear" onclick="window._naiPreset.clearAll()"><i class="fa-solid fa-trash-can"></i> 清空</button>
-                                <input type="file" id="img-nai-pack-import-file" accept="application/json,.json" class="nai-pack-file-hidden">
-                            </div>
-                            <div class="cfd-pack-io-hint">「匯出」將所有預設（含預覽圖）存成一個檔案以供分享；匯入時可選擇「覆蓋同名」或「全部新增」。「清空」會移除全部預設，按「儲存所有設定」後生效。</div>
-                            <div id="img-nai-import-choice" class="cfd-import-choice" style="display:none;">
-                                <div class="cfd-import-choice-msg" id="img-nai-import-msg"></div>
-                                <div class="cfd-import-choice-btns">
-                                    <button class="set-btn" type="button" onclick="window._naiPreset._applyImport('overwrite')">覆蓋同名</button>
-                                    <button class="set-btn" type="button" onclick="window._naiPreset._applyImport('append')">全部新增</button>
-                                    <button class="set-btn cfd-import-cancel" type="button" onclick="window._naiPreset._cancelImport()">取消</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div id="img-nai-pack-drop" class="nai-pack-drop">
-                            <input type="file" id="img-nai-pack-file" accept="image/png,image/webp,image/*" multiple class="nai-pack-file-hidden">
-                            <div class="nai-pack-drop-hint">拖曳 <b>NAI 原圖</b>至此（可選多張），或 <span class="nai-pack-pick" onclick="document.getElementById('img-nai-pack-file').click()">點此選圖</span><br>系統會擷取底詞、負詞、採樣器、CFG 及步數，並以原圖作為預覽。<br><span class="nai-pack-warn"><i class="fa-solid fa-triangle-exclamation"></i> 需使用原始圖片，截圖或轉存的 JPG 無法讀取。</span></div>
-                        </div>
-                        <div id="img-nai-pack-status" class="nai-pack-status"></div>
-                        <div id="img-nai-pack-grid" class="nai-pack-grid"></div>
-                    </div>
                 </div>
 
                 <div class="set-footer">
