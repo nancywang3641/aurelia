@@ -27,11 +27,11 @@ const TTS_ENGINES = [
 function renderEngineBar(engine) {
     // 加一行標題：這排是「選用哪一套」不是又一層分頁（沒標題時跟上下兩排分頁疊在一起，看起來像第四層）
     return `
-<div class="vtts-engine-label">本機用哪一套</div>
 <div class="vtts-engine-bar">
-  ${TTS_ENGINES.map(e => `
-  <button class="vtts-engine-btn${e.id === engine ? ' active' : ''}" onclick="VN_TTS_Panel.switchEngine('${e.id}')">${e.label}</button>`).join('')}
-</div>`;
+  <span class="vtts-engine-label">本機用哪一套</span>
+  <span class="asw-seg">${TTS_ENGINES.map(e => `<button type="button" class="asw-seg-btn${e.id === engine ? ' is-on' : ''}" data-eng="${e.id}" onclick="VN_TTS_Panel.switchEngine('${e.id}')">${e.label}</button>`).join('')}</span>
+</div>
+<div class="vtts-engine-say" id="vtts-engine-say"></div>`;
 }
 
 function renderSubTabs(engine, tab) {
@@ -632,7 +632,31 @@ const VN_TTS_Panel = {
 
     _renderNav() {
         const nav = document.getElementById('vtts-nav');
-        if (nav) nav.innerHTML = renderEngineBar(this._eng()) + renderSubTabs(this._eng(), this._currentTab);
+        if (!nav) return;
+        const eng = this._eng(), btns = nav.querySelectorAll('.asw-seg-btn[data-eng]');
+        // 選引擎那排已經在畫面上就只換選到哪顆：整排重畫的話，滑過去的動畫會不見
+        if (btns.length) {
+            btns.forEach(b => b.classList.toggle('is-on', b.dataset.eng === eng));
+            nav.querySelector('.vtts-tabs').outerHTML = renderSubTabs(eng, this._currentTab);
+        } else nav.innerHTML = renderEngineBar(eng) + renderSubTabs(eng, this._currentTab);
+        this.paintUse();
+    },
+
+    // 選引擎那排下面寫一行：現在誰在用本機語音。🚨 只寫字，不調暗、不鎖：只用本機的人要先在這裡選引擎、加音色，才有聲音可以登記給角色
+    paintUse() {
+        const say = document.getElementById('vtts-engine-say');
+        const V = (window.parent || window).OS_VOICE_CAST;
+        if (!say || !V) return;
+        const r = V.getRoster(), n = V.localCount(), ic = this._cfg().narratorIndex || {};
+        const narr = this._eng() === 'index' && !!(ic.enabled && ic.url);   // IndexTTS 旁白自己一條路，不看未登記那格
+        let msg = '';
+        if (!r.on) msg = '角色語音已關閉。';
+        else if (r.others === 'none') {
+            const users = [narr ? '旁白' : '', n ? ` ${n} 位已登記角色` : ''].filter(Boolean).join('與');
+            msg = users ? `未登記角色設為不朗讀，目前只有${users}使用本機語音。`
+                        : '未登記角色設為不朗讀，目前沒有角色使用本機語音。可在「角色配音」替角色選擇本機音色，或將「未登記」設為「本機語音」。';
+        }
+        say.textContent = msg;
     },
 
     initInline(containerId) {

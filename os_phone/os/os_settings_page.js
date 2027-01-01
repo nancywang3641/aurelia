@@ -858,10 +858,12 @@
                         <!-- 角色語音總開關：念出來／不用語音，點了當場生效（os_settings_voice.js）。
                              排最上面、兩個狀態都寫出來：以前是「角色說話的聲音」＋一顆小開關，找不到哪裡關語音 -->
                         <div class="set-group">
-                            <div class="set-label"><i class="fa-solid fa-volume-high"></i> 角色語音${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_vc_master') : ''}</div>
-                            <div class="vcast-seg" id="vcast-master">
-                                <div data-v="on" class="${voiceCast.on ? 'active' : ''}">開啟</div>
-                                <div data-v="off" class="${voiceCast.on ? '' : 'active'}">關閉</div>
+                            <div class="vcast-head">
+                                <div class="set-label"><i class="fa-solid fa-volume-high"></i> 角色語音${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_vc_master') : ''}</div>
+                                <span class="asw-seg" id="vcast-master">
+                                    <button type="button" data-v="on" class="asw-seg-btn${voiceCast.on ? ' is-on' : ''}">開啟</button>
+                                    <button type="button" data-v="off" class="asw-seg-btn${voiceCast.on ? '' : ' is-on'}">關閉</button>
+                                </span>
                             </div>
                             <div class="vcast-master-say${voiceCast.on ? ' vcast-off' : ''}" id="vcast-master-say">角色台詞不播放語音。</div>
                         </div>
@@ -894,10 +896,12 @@
                             <!-- 未登記：不在名單上的人要不要念、念的時候照哪個 NPC 分類抽本機聲音 -->
                             <div class="vcast-whoview" data-whoview="others">
                             <div class="set-group">
-                                <div class="set-label"><i class="fa-solid fa-users"></i> 未登記角色${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_vc_others') : ''}</div>
-                                <div class="vcast-seg" id="vcast-others">
-                                    <div data-v="local" class="${voiceCast.others === 'local' ? 'active' : ''}">本機語音</div>
-                                    <div data-v="none" class="${voiceCast.others === 'none' ? 'active' : ''}">不朗讀</div>
+                                <div class="vcast-head">
+                                    <div class="set-label"><i class="fa-solid fa-users"></i> 未登記角色${(window.AUI && window.AUI.helpBtn) ? window.AUI.helpBtn('ss_vc_others') : ''}</div>
+                                    <span class="asw-seg" id="vcast-others">
+                                        <button type="button" data-v="local" class="asw-seg-btn${voiceCast.others === 'local' ? ' is-on' : ''}">本機語音</button>
+                                        <button type="button" data-v="none" class="asw-seg-btn${voiceCast.others === 'none' ? ' is-on' : ''}">不朗讀</button>
+                                    </span>
                                 </div>
                             </div>
                             <!-- NPC 分類、本卡聲線鎖（vn_tts_panel 的 mountNpc 畫；照本機現在那個引擎的音色） -->

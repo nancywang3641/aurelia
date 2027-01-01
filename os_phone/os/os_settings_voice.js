@@ -339,6 +339,7 @@
                 localDrawn = true;
                 W.VN_TTS_Panel.initInline('vn-tts-inline-root');
             }
+            if (which === 'local' && W.VN_TTS_Panel?.paintUse) W.VN_TTS_Panel.paintUse();
         };
         // 每一頁底下的小格：角色配音＝已登記／未登記／其他，Minimax、ElevenLabs＝連線／音色（本機那頁的由 VN_TTS_Panel 自己切）。
         //   各記各的停在哪格。NPC 分類、旁白每次切進去都重畫：音色和引擎可能剛在「本機」頁換過
@@ -365,7 +366,7 @@
         };
         const master = q('vcast-master'), masterSay = q('vcast-master-say');
         const paintMaster = (on) => {
-            master.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('active', (x.dataset.v === 'on') === !!on));
+            master.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('is-on', (x.dataset.v === 'on') === !!on));
             if (masterSay) masterSay.classList.toggle('vcast-off', !!on);
         };
         if (master) master.querySelectorAll('[data-v]').forEach(b => {
@@ -375,15 +376,16 @@
                 if (!r) return;   // 沒存成就別把畫面切過去（已經跳過提示了）
                 paintMaster(r.on);
                 syncHidden(r);
+                if (W.VN_TTS_Panel?.paintUse) W.VN_TTS_Panel.paintUse();   // 人可能正停在「本機」頁
             };
         });
         const others = q('vcast-others'), npcRoot = q('vn-npc-inline-root');
         // 選「不朗讀」時 NPC 分類用不到：只調淡，照樣可以改
         const paintNpcUse = (v) => { if (npcRoot) npcRoot.classList.toggle('is-idle', v !== 'local'); };
-        paintNpcUse(others?.querySelector('.active')?.dataset.v);
+        paintNpcUse(others?.querySelector('.is-on')?.dataset.v);
         if (others) others.querySelectorAll('[data-v]').forEach(b => {
             b.onclick = () => {
-                others.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('active', x === b));
+                others.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('is-on', x === b));
                 paintNpcUse(b.dataset.v);
                 if (V()) syncHidden(V().saveRoster({ others: b.dataset.v }));
             };
