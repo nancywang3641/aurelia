@@ -1606,8 +1606,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                             +   '<input class="set-input ch-temp" type="number" min="0" max="2" step="0.05" placeholder="溫度" value="' + esc(c.temperature == null ? '' : c.temperature) + '">'
                             +   '<div class="btn-test ch-del">刪除</div>'
                             + '</div>'
-                            + '<div class="btn-test ch-probe"><i class="fa-solid fa-magnifying-glass"></i> 測試通道</div>'
-                            + '<div class="api-test-result" hidden></div>'
+                            + window.OS_SETTINGS_PAGE.apiTestButtons('ch')
                             + '</div></details>';
                     }).join('');
                 }
@@ -1635,18 +1634,13 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     };
                     box.querySelectorAll('input, select').forEach(function (el) { if (!el.classList.contains('ch-site')) el.onchange = save; });
                     _wireApiSite(box.querySelector('.ch-site'), box.querySelector('.ch-url'), box.querySelector('.ch-fmt'), save);   // 選了一家＝填好就存
-                    // 🔍 驗這條通道：跟主模型那顆同一支（runApiTest 的 probe），照格子上現在的字驗，不用先存
-                    const pb = box.querySelector('.ch-probe');
-                    pb.onclick = async function () {
-                        if (pb.classList.contains('is-busy')) return;
+                    // 以欄位目前的值測試，不要求先儲存。
+                    bindApiTests(box.querySelector('.ch-test'), box.querySelector('.ch-probe'), probe => {
                         const _cu = box.querySelector('.ch-url'), _ck = box.querySelector('.ch-key');
                         _cu.value = _cleanApiUrl(_cu.value); _ck.value = _cleanApiKey(_ck.value);
-                        pb.classList.add('is-busy');
-                        try {
-                            await runApiTest({ useSystemApi: false, url: _cu.value, key: _ck.value, urlEl: _cu, apiFormat: box.querySelector('.ch-fmt').value },
-                                box.querySelector('.ch-model').value.trim(), box.querySelector('.api-test-result'), true);
-                        } finally { pb.classList.remove('is-busy'); }
-                    };
+                        return runApiTest({ useSystemApi: false, url: _cu.value, key: _ck.value, urlEl: _cu, apiFormat: box.querySelector('.ch-fmt').value },
+                            box.querySelector('.ch-model').value.trim(), box.querySelector('.api-test-result'), probe);
+                    });
                     box.querySelector('.ch-del').onclick = async function () {
                         const list = loadChannels();
                         const gone = list[idx];
@@ -3593,14 +3587,14 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             } else lines.push('回報模型：' + said);
             if (typeof thinkTok === 'number' && thinkTok > 0) lines.push('推理用量： ' + thinkTok + ' token');
             if (au) { lines.push(au.line); if (au.bad) bad = true; }
-            const unsure = !bad && !!(au && au.unsure);
+            const unsure = typeof inTok !== 'number' || !said || (au && au.unsure);
             let trap = '';
             try { trap = (window.parent || window).OS_API?.relayTrapCheck?.(replyText, {}) || ''; } catch (_) {}
             if (trap) { lines.push('回覆內容異常：' + (trap === 'say' ? '出現研究者的聲明' : '內容重複')); bad = true; }
             if (!(au && au.pending)) lines.push(bad ? '\n→ 檢測發現異常。確認原因前，建議避免傳送私人資料。'
-                : unsure ? '\n→ 未發現明顯異常，但無法確認音訊辨識結果。用量與模型名稱由服務商回報，僅供參考。'
+                : unsure ? '\n→ 暫時無法判定。部分檢查未取得完整結果。'
                 : '\n→ 未發現明顯異常。用量與模型名稱由服務商回報，僅供參考。');
-            return { kind: bad ? 'fail' : (unsure ? 'fix' : 'ok'), plain: lines.join('\n'), raw: '它照抄出來的前置內容：\n' + (replyText || '（空的）') };
+            return { kind: bad ? 'fail' : (unsure ? 'unsure' : 'ok'), plain: lines.join('\n'), raw: '健檢文字回覆：\n' + (replyText || '（空的）') };
         }
 
         // 🎧 聽聲音那一關（11-20）：Gemini 聽得懂聲音，DeepSeek、Claude、便宜的小模型聽不到。
@@ -3686,7 +3680,16 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             }
             return { st: 'ok', text: text };
         }
-        // 回 { line, bad, unsure }：bad＝標紅；unsure＝這關驗不出來（不標紅，但結論改講「有一關驗不出來」）
+        // 限流或暫時停機時無法驗證音訊，也不應換格式追加請求。
+        function _temporaryIssue(code) {
+            if (code === 429) return '請求受限或額度不足（429），請稍後再試或檢查額度。';
+            if (code === 408 || (code >= 500 && code < 600)) return '服務暫時無法回應（' + code + '），請稍後再試。';
+            return '';
+        }
+        function _audioIssue(r) {
+            const reason = _temporaryIssue(r.code) || (r.st === 'timeout' || r.st === 'fail' ? r.why : '');
+            return reason ? { line: '音訊辨識：' + reason, unsure: true } : null;
+        }
         async function _probeAudio(cfg, modelVal, okTarget) {
             const isGem = /gemini/i.test(String(modelVal || ''));
             if (cfg.apiFormat === 'anthropic') return { line: '音訊辨識：已略過 Claude 格式的音訊檢測', bad: false };
@@ -3696,6 +3699,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             const tell = (r) => r.st === 'ok' ? '模型回覆「' + r.text.replace(/\s+/g, ' ').trim().slice(0, 50) + '」' : r.why;
             const fmt1 = cfg.apiFormat === 'gemini' ? 'gemini' : 'openai';
             const r1 = await _sendAudio(fmt1, cfg, modelVal, okTarget, clip);
+            const issue = _audioIssue(r1);
+            if (issue) return issue;
             if (heard(r1)) return { line: '音訊辨識：通過（測試數字 ' + clip.code + '，辨識正確）', bad: false };
 
             if (fmt1 === 'openai') {
@@ -3703,6 +3708,8 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 // OpenAI 格式要靠中轉站把聲音翻成 Gemini 的格式，很多站只翻文字和圖、聲音丟掉 → 聽不到不代表是假的。
                 //   同一個網址再走 Gemini 原生的路試一次（很多站兩種入口都開，只是沒寫出來）
                 const r2 = await _sendAudio('gemini', cfg, modelVal, okTarget, clip);
+                const secondIssue = _audioIssue(r2);
+                if (secondIssue) return secondIssue;
                 const first = 'OpenAI 格式未通過（測試數字 ' + clip.code + '，' + tell(r1) + '）';
                 if (heard(r2)) return { line: '音訊辨識：' + first + '。改用 Gemini 原生格式後辨識正確，建議調整通道的請求格式。', bad: false };
                 if (r2.st === 'ok') return { line: '音訊辨識：' + first + '。Gemini 原生格式也未通過（' + tell(r2) + '）。結果與預期不符，請確認模型及接口設定。', bad: true };
@@ -3722,7 +3729,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             //   以前給 50，一想就用光、回空的，測試看起來失敗、實際生成卻正常（11-13 小斐驗收 Vertex 3.1-pro 抓到）。給 2048 讓它想完
             const TEST_MAX = 2048;
             resultEl.classList.toggle('api-probe', !!probe);
-            _apiTestShow(resultEl, 'busy', '', probe ? '驗證中...' : '測試中...');
+            _apiTestShow(resultEl, 'busy', '', probe ? '健檢中…' : '測試中…');
             const MSG = probe ? PROBE_MSG : 'Hi';
             let rawData = null, rawFmt = 'openai', okTarget = '';
             try {
@@ -3865,7 +3872,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                     const au = await _probeAudio(cfg, modelVal, okTarget);
                     const rep = _probeReport(rawData, rawFmt, modelVal, replyText, au);
                     _apiTestShow(resultEl, rep.kind, rep.plain, rep.raw);
-                    status.innerText = rep.kind === 'ok' ? '檢測完成，未發現明顯異常' : '檢測完成，發現異常';
+                    status.innerText = { ok: '健檢完成，未發現明顯異常', unsure: '接口健檢暫時無法判定', fail: '健檢發現異常' }[rep.kind];
                     return;
                 }
 
@@ -3882,35 +3889,43 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 // 酒館把所有失敗都包成 `API request failed`，真正的原因在 cause 裡 → 攤平顯示
                 let _msg = e.message;
                 try { _msg = (window.parent || window).OS_API?._causeText?.(e) || _msg; } catch (_) {}
-                _apiTestShow(resultEl, 'fail', e.plain || _apiFailPlain(e, _msg), '錯誤: ' + _msg);
-                status.innerText = 'API 測試失敗';
+                const issue = _temporaryIssue(e.status);
+                const reason = issue || e.plain || _apiFailPlain(e, _msg);
+                const unsure = probe || !!issue;
+                _apiTestShow(resultEl, unsure ? 'unsure' : 'fail', (unsure ? '暫時無法判定。' : '') + reason, '錯誤: ' + _msg);
+                status.innerText = unsure ? (probe ? '接口健檢' : '連線測試') + '暫時無法判定' : 'API 測試失敗';
             }
         }
 
-        const _mainTest = async (btn, probe) => {
-            const label = btn.innerHTML;
-            btn.style.opacity = '0.5'; btn.textContent = probe ? '驗證中...' : '測試中...';
+        // 同一組共用結果區，執行期間鎖住兩顆按鈕，避免重複計費及回覆互相覆蓋。
+        function bindApiTests(testBtn, probeBtn, start) {
+            async function run(probe) {
+                if (testBtn.disabled) return;
+                testBtn.disabled = probeBtn.disabled = true;
+                try { await start(probe); }
+                finally { testBtn.disabled = probeBtn.disabled = false; }
+            }
+            testBtn.onclick = () => run(false);
+            probeBtn.onclick = () => run(true);
+        }
+
+        bindApiTests(btnTest, container.querySelector('#os-probe-btn'), probe => {
             elUrl.value = _cleanApiUrl(elUrl.value); elKey.value = _cleanApiKey(elKey.value);   // 測試前先清掉多貼的空白、換行、尾巴
-            await runApiTest(
+            return runApiTest(
                 { useSystemApi: elSystemApi.checked, stProfileId: elStProfile.value, url: elUrl.value, key: elKey.value, urlEl: elUrl,
                   apiFormat: (container.querySelector('#os-api-format') || {}).value || 'openai' },
                 elModel.value,
                 container.querySelector('#os-test-result'),
                 probe
             );
-            btn.style.opacity = '1'; btn.innerHTML = label;
-        };
-        btnTest.onclick = () => _mainTest(btnTest, false);
-        { const pb = container.querySelector('#os-probe-btn'); if (pb) pb.onclick = () => _mainTest(pb, true); }
+        });
 
         // 🔥 副模型測試：自動判斷是否使用同步的 URL/Key
-        const _secTest = async (btn, probe) => {
-            const label = btn.innerHTML;
-            btn.style.opacity = '0.5'; btn.textContent = probe ? '驗證中...' : '測試中...';
+        bindApiTests(secTestBtn, container.querySelector('#sec-probe-btn'), probe => {
             const isSecSync = secSyncPrimary && secSyncPrimary.checked;
             const uEl = isSecSync ? elUrl : secUrl, kEl = isSecSync ? elKey : secKey;
             uEl.value = _cleanApiUrl(uEl.value); kEl.value = _cleanApiKey(kEl.value);
-            await runApiTest(
+            return runApiTest(
                 { useSystemApi: secSystemApi.checked, stProfileId: secStProfile.value, url: uEl.value, key: kEl.value, urlEl: uEl,
                   // 同步主模型時格式跟主模型走（跟保存時一樣）
                   apiFormat: (container.querySelector(isSecSync ? '#os-api-format' : '#sec-api-format') || {}).value || 'openai' },
@@ -3918,10 +3933,7 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
                 container.querySelector('#sec-test-result'),
                 probe
             );
-            btn.style.opacity = '1'; btn.innerHTML = label;
-        };
-        secTestBtn.onclick = () => _secTest(secTestBtn, false);
-        { const pb = container.querySelector('#sec-probe-btn'); if (pb) pb.onclick = () => _secTest(pb, true); }
+        });
 
 
         // 本機那頁、NPC 分類、旁白·系統（都是 vn_tts_panel 畫的）：切進去那一格才畫，見 os_settings_voice.js 的 go／goWho

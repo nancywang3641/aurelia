@@ -9,6 +9,17 @@
 (function () {
     'use strict';
 
+    function apiTestButtons(scope) {
+        const channel = scope === 'ch';
+        return `
+            <div class="api-test-actions">
+                <button type="button" class="btn-test${channel ? ' ch-test' : ''}" ${channel ? '' : 'id="' + scope + '-test-btn"'}>測試連線</button>
+                <button type="button" class="btn-test${channel ? ' ch-probe' : ''}" ${channel ? '' : 'id="' + scope + '-probe-btn"'}><i class="fa-solid fa-magnifying-glass"></i> 接口健檢</button>
+            </div>
+            <div class="set-desc">測試連線只送 Hi。健檢會檢查用量、模型名稱及音訊辨識，可能多次計費。</div>
+            <div ${channel ? '' : 'id="' + scope + '-test-result"'} class="api-test-result" role="status" hidden></div>`;
+    }
+
     function html(ctx) {
         const { llmConfig, secLlmConfig, imgConfig, minimaxConfig, vnD, voiceCast, elConfig, elModels, tavernExt, isStandalone, stHide, pwaOnly, primaryProfileOpts, secondaryProfileOpts, _vcEsc, _charModelName, _isGptChar, _capiEsc, _imgNodeOptionsHTML, _nodeVal } = ctx;
         return `
@@ -127,10 +138,7 @@
 
                         <div class="set-group">
                             <div class="set-label"><i class="fa-solid fa-plug"></i> 測試 API 連線</div>
-                            <div class="btn-test" id="os-test-btn">發送測試訊息</div>
-                            <div class="btn-test" id="os-probe-btn"><i class="fa-solid fa-magnifying-glass"></i> 偵測接口</div>
-                            <div class="set-desc">檢查請求用量及回報的模型名稱是否異常。測試會消耗接口額度，結果僅供參考。</div>
-                            <div id="os-test-result" class="api-test-result" hidden></div>
+                            ${apiTestButtons('os')}
                         </div>
                     </div>
 
@@ -236,10 +244,7 @@
 
                         <div class="set-group">
                             <div class="set-label"><i class="fa-solid fa-plug"></i> 測試 API 連線</div>
-                            <div class="btn-test" id="sec-test-btn">發送測試訊息</div>
-                            <div class="btn-test" id="sec-probe-btn"><i class="fa-solid fa-magnifying-glass"></i> 偵測接口</div>
-                            <div class="set-desc">檢查請求用量及回報的模型名稱是否異常。測試會消耗接口額度，結果僅供參考。</div>
-                            <div id="sec-test-result" class="api-test-result" hidden></div>
+                            ${apiTestButtons('sec')}
                         </div>
 
                         <!-- 接口都放在主模型／副模型這兩頁：我的通道＝主、副以外另加的連線。哪件事走哪條在「任務分流」頁 -->
@@ -1333,5 +1338,5 @@
         `;
     }
 
-    window.OS_SETTINGS_PAGE = { html, album };
+    window.OS_SETTINGS_PAGE = { html, album, apiTestButtons };
 })();

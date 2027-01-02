@@ -480,7 +480,9 @@
 .set-channel-row { display: flex; gap: 6px; align-items: center; }
 .set-channel-row .set-input { flex: 1; }
 .set-channel-row .btn-test { flex: 0 0 auto; padding: 8px 14px; margin: 0; }
-.set-channel > .ch-probe { margin-top: 0; padding: 8px; }
+.api-test-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.api-test-actions .btn-test { width: 100%; min-width: 0; margin: 0; padding: 10px 4px; font-family: inherit; font-size: 14px; }
+.api-test-actions .btn-test:disabled { opacity: 0.55; cursor: wait; }
 .set-channel > .api-test-result { margin-top: 0; }
 .set-channel-add { margin-top: 10px; }
 /* 我的通道：每條收成一行（左名字、右模型），點開才是那幾格（跟進階參數一樣是點頭過的摺疊例外）。框畫在外層，裡面那層不再畫一次 */
@@ -615,10 +617,12 @@
 .api-test-result.is-fail { border-color: var(--os-danger, #a32d2d); }
 .api-test-result.is-fail .api-test-plain { color: var(--os-danger, #a32d2d); }
 .api-test-result.is-fix { border-color: var(--os-accent-strong); }
+.api-test-result.is-unsure { border-color: #d7a01d; border-left-width: 4px; background: rgba(239, 183, 32, 0.14); }
+.api-test-result.is-ok { border-color: #36996a; border-left-width: 4px; }
 /* 🔍 驗這個接口：結論一行一件，照抄的前置內容可能很長 */
 .api-test-result.api-probe { max-height: 320px; }
 .api-test-result.api-probe .api-test-plain { white-space: pre-line; }
-#os-probe-btn + .set-desc, #sec-probe-btn + .set-desc { margin-top: 6px; }
+.api-test-actions + .set-desc { margin-top: 6px; }
 
 /* ── 常用的站（11-17）：網址上面那個下拉，選了預填網址和請求格式（os_settings.js 的 API_SITES／wireSites） ── */
 .api-site-row { margin-bottom: 10px; }
