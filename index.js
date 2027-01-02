@@ -136,6 +136,7 @@ const MODULE_LOAD_ORDER = [
     { name: 'void_lobby_intro', path: _AURELIA_EXT_BASE + '/core/void/lobby_intro.js', key: 'voidLobbyIntro' },   // 🎬 新玩家第一次進場的橋接劇本（開場落進 404 後由 aurelia_gate 叫；要在 lobby_stage、lobby_wrist 後面）
     { name: 'void_lobby_theater', path: _AURELIA_EXT_BASE + '/core/void/lobby_theater.js', key: 'voidLobbyTheater' },   // 🎭 小劇場（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_dress', path: _AURELIA_EXT_BASE + '/core/void/lobby_dress.js', key: 'voidLobbyDress' },   // 👗 裝扮室/右鍵選單/對話紀錄窗（拆自 lobby_stage，靠 _b 橋，必須排它後面）
+    { name: 'void_lobby_doll_lora', path: _AURELIA_EXT_BASE + '/core/void/lobby_doll_lora.js', key: 'voidLobbyDollLora' },   // 🧸 不倒翁小人的本機畫法（ComfyUI 小人 LoRA）；lobby_dress 的 genTeam 用到才叫
     { name: 'void_lobby_doll_cut', path: _AURELIA_EXT_BASE + '/core/void/lobby_doll_cut.js', key: 'voidLobbyDollCut' },   // ✂ GPT 不倒翁切頭身（切圖小修搬來）、站著照衣櫥呼吸；靠 lobby_dress 的 dollKit
     { name: 'void_lobby_npcs', path: _AURELIA_EXT_BASE + '/core/void/lobby_npcs.js', key: 'voidLobbyNpcs' },   // 🧑‍🤝‍🧑 NPC 生成/名冊（拆自 lobby_stage，靠 _b 橋，必須排它後面）
     { name: 'void_lobby_cafe_pests', path: _AURELIA_EXT_BASE + '/core/void/lobby_cafe_pests.js', key: 'voidLobbyCafePests' },   // 🐀🪳 書咖店況畫在大廳（老鼠、蟑螂、髒汙）；常客那支 mount 時叫它

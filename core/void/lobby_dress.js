@@ -1303,20 +1303,75 @@
         if (!parts) throw new Error('畫出來的人數或排法對不上，這張不用');
         const ok = [];
         for (let i = 0; i < n; i++) {
-            const v3 = { front: parts[i], side: parts[n + i], back: parts[2 * n + i] };
-            let r;
-            try { const lim = await _dollAttach(v3); r = { views: lim.views, sheet: lim.sheet, raw: v3 }; }
-            catch (e) { console.warn('[LobbyDress] 整隊：鞋和手沒接上（先存三面，下次進大廳補接）', e); r = { views: v3 }; }
-            if (await _saveDollSkin(items[i].key, r) === false) { const err = new Error('存不下來（本機空間可能滿了）'); err.ok = ok; throw err; }
+            if (!await _teamSave(items[i].key, { front: parts[i], side: parts[n + i], back: parts[2 * n + i] })) { const err = new Error('存不下來（本機空間可能滿了）'); err.ok = ok; throw err; }
             ok.push(items[i].key);
             await new Promise(res => setTimeout(res, 0));   // 一位做完讓一下（接手腳、切頭身都是整張畫布在算）
         }
         return ok;
     }
+    // 一位的三面（去好背、側面朝右）→ 接鞋和手、切頭身、存起來；存不下回 false
+    async function _teamSave(key, v3) {
+        let r;
+        try { const lim = await _dollAttach(v3); r = { views: lim.views, sheet: lim.sheet, raw: v3 }; }
+        catch (e) { console.warn('[LobbyDress] 整隊：鞋和手沒接上（先存三面，下次進大廳補接）', e); r = { views: v3 }; }
+        return await _saveDollSkin(key, r) !== false;
+    }
+    async function _flipData(src) {
+        const im = new Image(); im.src = src; await im.decode();
+        const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+        const g = cv.getContext('2d'); g.translate(cv.width, 0); g.scale(-1, 1); g.drawImage(im, 0, 0);
+        const out = cv.toDataURL('image/png'); cv.width = cv.height = 0;
+        return out;
+    }
+    // 掃完白底，邊上那一兩點還混著白、又是整點不透明的：放到深色地板上會有一圈白鋸齒。照旁邊最深的那個顏色（描線）算它混了多少白，換成半透明
+    async function _softEdge(src) {
+        const im = new Image(); im.src = src; await im.decode();
+        const W = im.naturalWidth, H = im.naturalHeight, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+        const I = g.getImageData(0, 0, W, H), p = I.data, q = new Uint8ClampedArray(p);
+        const far = i => 765 - q[i] - q[i + 1] - q[i + 2];   // 離白多遠
+        for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+            const i = (y * W + x) * 4; if (!q[i + 3]) continue;
+            let edge = false, k = i;
+            for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const j = i + (dy * W + dx) * 4; if (!q[j + 3]) edge = true; else if (far(j) > far(k)) k = j; }
+            if (!edge || k === i) continue;
+            const a = Math.min(1, far(i) / Math.max(1, far(k)));
+            if (a > 0.92) continue;
+            p[i] = q[k]; p[i + 1] = q[k + 1]; p[i + 2] = q[k + 2]; p[i + 3] = Math.round(a * 255);
+        }
+        g.putImageData(I, 0, 0);
+        const out = await new Promise(r => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0;
+        return out;
+    }
+    // 🧸 本機小人 LoRA 那條（lobby_doll_lora.js）：一人一張三面，畫好一位就換上一位。排法對不上就換種子重畫（不花錢），三次都不行跳過這位
+    async function _teamLora(items, onSheet) {
+        const L = window.LobbyDollLora || (window.parent || window).LobbyDollLora, ok = [];
+        if (!L) return { ok, fail: '小人 LoRA 那支還沒載入' };
+        let missed = 0;
+        for (const it of items) {
+            let parts = null;
+            for (let t = 0; t < 3 && !parts; t++) {
+                let url;
+                try { url = await L.draw(it.look); } catch (e) { return { ok, fail: (e && e.message) || String(e) }; }
+                const d = await _b.pixelify(url, { noGrid: true, sheet: true });   // 底是乾淨的白、身體外面有一圈描線：從四邊掃白就好，不用等去背模型
+                if (d) parts = await _teamCut(await _softEdge(d), 3, 1);
+            }
+            if (!parts) { missed++; continue; }
+            if (!await _teamSave(it.key, { front: parts[0], side: await _flipData(parts[1]), back: parts[2] })) return { ok, fail: '存不下來（本機空間可能滿了）' };   // LoRA 的側面朝左，這裡一律朝右
+            ok.push(it.key);
+            let more = true;
+            if (onSheet) { try { more = onSheet([it.key]) !== false; } catch (e) {} }
+            if (!more) break;
+            await new Promise(res => setTimeout(res, 0));
+        }
+        return missed ? { ok, fail: missed + ' 位沒畫好，下次進來會再畫' } : { ok };
+    }
     // onSheet(keys)：每張存好就叫一次（呼叫端先把這幾位換上，不用等整隊畫完）；回 false＝後面那幾張別畫了（換世界、關窗）
-    async function genTeam(items, onSheet) {
+    // opt.via＝'lora'：走本機小人 LoRA，一人一張；沒給＝自訂接口一張畫整隊
+    async function genTeam(items, onSheet, opt) {
         items = (items || []).filter(it => it && it.key);
         if (!items.length) return { ok: [] };
+        if (opt && opt.via === 'lora') return _teamLora(items, onSheet);
         const M = _imgMgr();
         if (!M) return { ok: [], fail: '生圖引擎還沒載入' };
         const svc = (typeof M.serviceForUse === 'function') ? M.serviceForUse('doll') : '';

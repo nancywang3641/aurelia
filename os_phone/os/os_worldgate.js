@@ -3517,8 +3517,8 @@
         const sofa = _sofaBox(b);
         const Z = sofa ? {
             x: sofa.x + 10, y: sofa.y + sofa.h - 10,
-            w: 300 + Math.max(0, _n - 4) * 50,
-            h: 130 + Math.max(0, _n - 6) * 35,
+            w: 240 + Math.max(0, _n - 4) * 50,   // 再往右就站到樹後面去了
+            h: 200 + Math.max(0, _n - 6) * 35,
         } : {
             x: Math.max(60, ax - 620), y: ay + 150,
             w: 640 + Math.max(0, _n - 4) * 80,
@@ -3528,12 +3528,14 @@
         const taken = [];
         const rollSpot = () => {
             let best = null, bestScore = -1;
-            for (let t = 0; t < 24; t++) {
+            for (let t = 0; t < 40; t++) {
                 const x = Z.x + Math.random() * Z.w, y = Z.y + Math.random() * Z.h;
                 try { if (b.blocked && b.blocked(x, y)) continue; } catch (e) {}
                 let score = 0.5;
                 try { if (b.whiteRatio) score = b.whiteRatio(x, y, 70); } catch (e) {}
-                if (taken.some(p => Math.hypot(p.x - x, p.y - y) < _gap)) score -= 0.5;
+                // 離已經站好的人越近扣越多：沙發前面有茶几擋著，空的地方不多，只分「太近／夠遠」的話幾個人會疊在同一塊
+                const near = Math.min.apply(null, taken.map(p => Math.hypot(p.x - x, (p.y - y) * 1.3)).concat(_gap));
+                score -= 2 * (1 - near / _gap);
                 if (score > bestScore) { bestScore = score; best = { x, y }; }
             }
             const p = best || { x: Z.x + Z.w / 2, y: Z.y + Z.h / 2 };
@@ -3877,7 +3879,8 @@
     }
     // 🧸👥 不倒翁・整隊：還沒有小人的旅人，一通生圖畫一張（最多四位，每位正面／側面／背面），切開照單人不倒翁那條接手腳存（LobbyDress.genTeam）。
     //   一張存好就先換上那幾位；換世界、DIVE、關窗（_travGen 變了）就不畫下一張。
-    async function _autofillTeam(w, gen) {
+    //   via＝'lora'：改用本機小人 LoRA，一人一張連著畫，畫好一位換一位
+    async function _autofillTeam(w, gen, via) {
         const LD = win.LobbyDress || window.LobbyDress;
         if (!LD || !LD.genTeam) return;
         const b = _stage();
@@ -3893,13 +3896,13 @@
                 const b2 = _stage();
                 keys.forEach(key => { const npc = _travNpcs.find(n => n && n.key === key); if (b2 && npc) b2.applySkin(npc, key); });
                 return true;
-            });
+            }, { via });
         } catch (e) { r = { ok: [], fail: (e && e.message) || String(e) }; }
         if (r.fail && gen === _travGen) { console.warn('[Worldgate] 旅人整隊小人沒畫成：' + r.fail); _toast('旅人的小人這次沒畫成：' + r.fail); }
     }
     async function _autofillSprites(w, gen) {
         const cfg = _spritePackCfg();
-        if (cfg.src === 'doll') return _autofillTeam(w, gen);   // 設置選「不倒翁・整隊」
+        if (cfg.src === 'doll') return _autofillTeam(w, gen, cfg.key === 'lora' ? 'lora' : '');   // 設置選「不倒翁・整隊」或「不倒翁・小人 LoRA」
         if (!cfg.key) return;                                  // 沒在設置頁挑畫風包＝這功能沒開
         const LD = win.LobbyDress || window.LobbyDress;
         if (!LD || !LD.genSpriteInto) return;                  // 舊版 lobby_dress＝優雅跳過

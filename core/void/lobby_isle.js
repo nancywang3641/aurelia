@@ -142,6 +142,7 @@
         if (k !== music) { if (musicT < 0) musicT = now; if (now - musicT > 2000) { music = k; musicT = -1; try { window.VoidAmbient && window.VoidAmbient.setScene(k, true); } catch (e) {} } } else musicT = -1;
     }
     function camera(b, f, cam) {
+        zoomNow = cam.z;
         const S = b.S, z = cam.z * f.s, w = fr.clientWidth, h = fr.clientHeight;
         const tf = 'translate(' + (w / 2 + (f.cx - 768 * f.s - cam.x) * cam.z).toFixed(2) + 'px,' + (h / 2 + (f.y0 - cam.y) * cam.z).toFixed(2) + 'px) scale(' + z.toFixed(4) + ')';
         S.scale = z;
@@ -155,6 +156,23 @@
 
     // ── 小人的圖：舊舞台那幾種（走路圖、三面、單張）都換成島上畫得出來的一格 ──
     const PIC = new Map(), WALK = [0, 1, 2, 1];
+    // 不倒翁的原圖一格四百多高，在島上只有五六十點：一次縮七倍畫布會跳著取點，邊緣一粒一粒。先一半一半縮到不小於要畫的大小，再交給島畫
+    //   box＝記縮好那張的地方、key＝哪一格（站著呼吸那層每換一格才重縮）、tall＝原圖裡人多高
+    let zoomNow = 1;
+    function half(src, box, key, tall) {
+        let n = 0; const need = 47 * zoomNow * Math.min(2, window.devicePixelRatio || 1);
+        while (n < 4 && tall / (2 << n) >= need) n++;
+        if (!n) return src;
+        const id = key + '|' + n; if (key && box.id === id) return box.cv;   // 正在跟他講話那段是每格現算、沒有格號：不記
+        let w = src.naturalWidth || src.width, h = src.naturalHeight || src.height, from = src;
+        for (let i = 0; i < n; i++) {
+            const cv = i === n - 1 ? box.cv || (box.cv = document.createElement('canvas')) : document.createElement('canvas'), W = Math.max(1, Math.round(w / 2)), H = Math.max(1, Math.round(h / 2));
+            cv.width = W; cv.height = H; cv.getContext('2d').drawImage(from, 0, 0, W, H);
+            if (from !== src) from.width = from.height = 0;
+            from = cv; w = W; h = H;
+        }
+        box.id = id; return box.cv;
+    }
     function pic(url, cols, rows) {
         let e = PIC.get(url); if (e) return e.ok ? e : null;
         e = { ok: false }; PIC.set(url, e);
@@ -217,9 +235,9 @@
         const v = !walking && live(a);
         if (a.sheet) {
             const m = /url\("?(.+?)"?\)/.exec(a.el.style.backgroundImage || ''), e = m && pic(m[1], 3, 4); if (!e) return null;
-            if (v) { const p = v.width / e.w, q = v.height / e.h; return { im: v, q: [0, 0, v.width, v.height, -e.cx * p, -e.foot * q], K: tall / (e.tall * q) }; }
-            const c = walking ? WALK[Math.floor(performance.now() / 150) % 4] : 1;
-            return { im: e.im, q: [c * e.w, dir * e.h, e.w, e.h, -e.cx, -e.foot], K: tall / e.tall };
+            if (v) { const D = a._dollLive, s = D && D.cv === v ? half(v, D._half || (D._half = {}), String(D._fk), e.tall * v.height / e.h) : v, p = s.width / e.w, q = s.height / e.h; return { im: s, q: [0, 0, s.width, s.height, -e.cx * p, -e.foot * q], K: tall / (e.tall * q) }; }
+            const c = walking ? WALK[Math.floor(performance.now() / 150) % 4] : 1, im = half(e.im, e.half || (e.half = {}), 'a', e.tall), r = (im.naturalWidth || im.width) / (e.im.naturalWidth || 1), w = e.w * r, h = e.h * r;
+            return { im, q: [c * w, dir * h, w, h, -e.cx * r, -e.foot * r], K: tall / (e.tall * r) };
         }
         const k = a.views ? (dir === 3 ? 'back' : dir ? 'side' : 'front') : '', url = a.views ? a.views[k] : a.el.currentSrc || a.el.src, e = url && pic(url, 1, 1), f = a.views ? pic(a.views.front, 1, 1) : e;
         if (!e || !f) return null;

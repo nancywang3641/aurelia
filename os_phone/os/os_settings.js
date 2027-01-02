@@ -2972,6 +2972,13 @@ NSFW 零距離：(nsfw:1.2), 2boys of the same height, a [膚色] adult male on 
             });
         })();
 
+        // 小人 LoRA 那項：這台的 ComfyUI 開著、裡面有那兩顆才列出來（已經選了它的由頁面那邊直接列）
+        setTimeout(async () => {
+            const sel = document.getElementById('img-wg-sprite'), L = (window.parent || window).LobbyDollLora || window.LobbyDollLora;
+            if (!sel || !L || sel.querySelector('option[value="doll|lora"]') || !await L.ready() || !sel.isConnected || sel.querySelector('option[value="doll|lora"]')) return;
+            const o = document.createElement('option'); o.value = 'doll|lora'; o.textContent = '不倒翁・小人 LoRA（ComfyUI）';
+            sel.querySelector('option[value="doll|team"]').after(o);
+        }, 0);
         // 🚪 世界門旅人：值＝「接口|預設包key」，選了就存（同房間的作風）
         window._saveWgSpritePack = (v) => {
             const _w = window.parent || window;
