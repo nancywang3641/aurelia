@@ -444,7 +444,7 @@
                                         <div class="set-label">三格提示詞（其他接口）</div>
                                         <textarea class="set-textarea trio-tpl" id="trio-tpl" rows="9" oninput="window._trioTplSave && window._trioTplSave(this.value, '')"></textarea>
                                         <div class="btn-test trio-reset" onclick="window._trioTplReset && window._trioTplReset('')">還原預設提示詞</div>
-                                        <div class="set-desc">系統會依立繪接口選用提示詞，並將【角色外觀】替換為對應的外觀描述。ComfyUI 與 NAI 使用「其他接口」的提示詞。</div>
+                                        <div class="set-desc">系統會依立繪接口選用提示詞，並將【角色外觀】替換為對應的外觀描述、【頭像動作】替換為依人設撰寫的頭像照片描述。ComfyUI 與 NAI 使用「其他接口」的提示詞。</div>
                                     </div>
                                 </div>
                             </div>

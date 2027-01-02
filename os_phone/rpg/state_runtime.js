@@ -984,7 +984,7 @@ ${_memoryRulesText()}
                     if (!e || !e.prompt) continue;
                     if (world && C.worldOf && C.worldOf(e) !== world) continue;   // 只看當前世界
                     const name = (C.bareKeyOf ? C.bareKeyOf(e) : e.key) || '';
-                    const p = String(e.prompt).trim();
+                    const p = ((win.VN_Image || window.VN_Image)?._noPhoto?.(e.prompt) ?? String(e.prompt)).trim();
                     if (!name || !p || seen.has(name)) continue;
                     if (!keep(name)) continue;                                   // 近期濾鏡：只留最近出現的角色
                     seen.add(name);
@@ -1026,7 +1026,8 @@ ${_memoryRulesText()}
         //   ⚠️ 保留的要先換成佔位符再切逗號：權重括號裡本來就有逗號，直接切會把它切散，
         //      萬一切出來的某段命中 DROP，括號就剩半邊、NAI 語法整條壞掉。
         const keep = [];
-        const s = String(p || '').replace(/[（(]([^（()]*)[)）]/g, (m, inner) => {
+        const _vi = win.VN_Image || window.VN_Image;
+        const s = (_vi && _vi._noPhoto ? _vi._noPhoto(p) : String(p || '')).replace(/[（(]([^（()]*)[)）]/g, (m, inner) => {   // 頭像照那句（photo: …）不給插圖
             if (/:\s*[\d.]+\s*$/.test(inner)) { keep.push(m); return '\u0000K' + (keep.length - 1) + '\u0000'; }
             return ' ';
         });

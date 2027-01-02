@@ -149,7 +149,7 @@
                 const _base = _st ? _st.pos : (_isTavern ? VN_Config.data.avatarBasePromptTavern : VN_Config.data.avatarBasePrompt);
                 const _neg  = _st ? _st.neg : (_isTavern ? VN_Config.data.avatarNegPromptTavern  : VN_Config.data.avatarNegPrompt);
                 // 順序：(來源對應)追加詞 → 角色描述詞 → 表情
-                const full = this._join(_base, prompt, `${exp} expression`);
+                const full = this._join(_base, String(prompt || '').replace(/\bphoto\s*[:：]\s*/i, ''), `${exp} expression`);   // 頭像照那句照畫，只拿掉標記
                 const negPrompt = _neg || undefined;
                 // 角色頭像尺寸：讀「🎭 頭像 → 角色頭像尺寸」設定。
                 //   有設＝明確覆寫（所有接口一致吃這格）；留空＝真的交給接口自己——
@@ -254,9 +254,32 @@
         //       ComfyUI 拿母圖圖生圖會把母圖的 Q版人數、長相、衣服帶過來，沒母圖反而最準；GPT 是看懂格子不是靠底色。
         //    提示詞預設是實測調好的那段（拿掉畫風那兩行——畫風交給「立繪」那列的畫風包）；使用者在設置那格改過就用改過的。
         TRIO_LOOK: '【角色外觀】',
+        // 📷 右上那格（頭像）拍什麼：以前寫死「在雜亂房間裡自拍」，每個人的頭像就都同一個角度同一間房。
+        //   現在劇情 AI 寫 [Avatar] 時在最後一格末尾加一句「photo: …」（照這個人的個性和日常，見 os_vn_rules_data 頭像規則），
+        //   填進範本的【頭像動作】；沒寫這句的（以前的角色、別處補的描述）從 TRIO_POSES 抽一個，重畫會換。
+        //   🚨 photo 那句只給頭像用：立繪、插圖、小人一律先過 _noPhoto，不然立姿和插圖會跟著做頭像的動作。
+        TRIO_POSE: '【頭像動作】',
+        TRIO_POSE_OLD: 'the same character taking a casual selfie inside a cluttered room, close-up portrait composition',
+        TRIO_POSES: [
+            'resting one cheek on an open palm, head tilted, gazing off to the side, three-quarter view',
+            'seen from behind, turning the head back over one shoulder to look at the viewer',
+            'photographed from above, looking up at the camera, hair stirred by a light breeze',
+            'in side profile, eyes lowered, lifting a cup toward the lips',
+            'leaning against a wall with arms crossed, chin slightly raised, looking at the viewer sidelong',
+            'brushing hair away from the face with one hand, looking at something outside the frame',
+            'laughing at something off to the side, caught mid-moment',
+            'head bowed, reading something held in both hands, seen from a slightly low angle',
+        ],
+        _PHOTO_RE: /[,，;；\s]*\bphoto\s*[:：]\s*([^()（）\n]*)/i,
+        _photoOf: function (p) { const m = String(p || '').match(this._PHOTO_RE); return m ? m[1].replace(/[\s,;.，；。]+$/, '').trim() : ''; },
+        _noPhoto: function (p) { return String(p || '').replace(this._PHOTO_RE, ''); },
+        _trioPose: function (p) {
+            const s = this._photoOf(p) || this.TRIO_POSES[Math.floor(Math.random() * this.TRIO_POSES.length)];
+            return 'a tight head-and-shoulders close-up photo of the same character, the face large and filling the middle of the panel, both eyes visible, ' + s.replace(/;/g, ',');
+        },
         TRIO_TPL: 'a three-panel character sprite sheet featuring the same character in three different formats;\n\n'
             + 'left panel: a standee cowboy shot illustration of the same character, cowboy shot, framed from the top of the hair to mid-thigh, standing upright and centered, 【角色外觀】, white background;\n\n'
-            + 'upper-right panel: the same character taking a casual selfie inside a cluttered room, close-up portrait composition;\n\n'
+            + 'upper-right panel: 【頭像動作】;\n\n'
             + 'right lower panel: a chibi adaptation of the exact same character, preserving the same hairstyle, hair color, eye color, skin tone and facial identity; wearing the exact same plain clothing as in the other panels, with the same garments, cut, colors and proportions adapted only to the chibi body; only the body proportions change into an oversized head and a small 2.5-head-tall body, centered fully inside the panel with clear white margin, plain white background;',
         // 🧸 自訂接口（GPT 那種）那一格的預設：11-15 曾經內建把右下畫成不倒翁小人三面（bd388614），11-16 實際生了一張之後改回一隻站立 Q版——
         //   畫風是加在整張圖上的（畫風包的字、接口的底詞、畫風底圖），小人那格也被照著畫，跟立繪同一種畫風，不是小人的畫法
@@ -331,6 +354,8 @@
             // 🦭 動物形體：換動物那套（使用者改過的那格是照人寫的，動物一樣換），負詞加 BEAST_NEG
             const beast = this._isBeast(look0);
             if (beast) tpl = this.TRIO_TPL_BEAST;
+            // 使用者改過的範本裡還留著以前那句自拍的，也換成照人設拍（他自己寫的別句不動）
+            tpl = tpl.split(this.TRIO_POSE_OLD).join(this.TRIO_POSE).split(this.TRIO_POSE).join(this._trioPose(prompt));
             const full = tpl.indexOf(this.TRIO_LOOK) >= 0 ? tpl.split(this.TRIO_LOOK).join(look) : _joinTags(tpl, look);
             // 尺寸：GPT 官方只收那三種，寬的就是 1536×1024；ComfyUI 用實測定的 1312×1104（正方形會讓左格太窄、壯碩的被壓扁）
             const withTpl = (_svc === 'custom_api');
@@ -348,6 +373,7 @@
         //   舞台的一鍵生立繪（vn_core_stage）都叫這支（以前三份各抄一次，一起錯）。
         _stripForSprite: function(p) {
             if (!p) return '';
+            p = this._noPhoto(p);   // 頭像照那句不給立繪
             // 背景：整個「…background」詞組一起拿掉，前面的 in/against/with + a/the 也一起。
             //   以前只吃 background 前面一個字，「dark room background」剩「dark」留在外觀裡（10-06 看到）。
             //   往前最多吃三個字、遇到冠詞／介系詞／動詞就停：沒逗號的句子（wearing a black hoodie against background）衣服不會被吃掉。

@@ -487,7 +487,8 @@
     //   只拔 background 類 tag（背景交給預設包的底詞，不然 simple indoor background 會打架、去背也髒），
     //   表情/服裝保留——那件標誌性大衣就是角色識別，跟場景插圖的剝法(連服裝剝)刻意不同。
     function _spritePromptOf(p) {
-        let s = String(p || '').replace(/[（(]([^（()]*)[)）]/g, (m, inner) => ', ' + inner + ', ');
+        const VI = window.VN_Image || (window.parent || window).VN_Image;
+        let s = (VI && VI._noPhoto ? VI._noPhoto(p) : String(p || '')).replace(/[（(]([^（()]*)[)）]/g, (m, inner) => ', ' + inner + ', ');   // 頭像照那句不給小人
         return s.split(',').map(t => t.trim())
             .filter(t => t && !/background$/i.test(t) && !/^background\b/i.test(t))
             .join(', ');
