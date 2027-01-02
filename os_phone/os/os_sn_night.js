@@ -60,6 +60,7 @@
         for (const [id, name] of [['order', '企劃單'], ['world', '私人世界門'], ['books', '書架']]) {
             button(tabs, name, () => show(id), '').dataset.nightTab = id;
         }
+        button(tabs, '隔離聊天', () => openChat(), '').dataset.nightChat = '';
         show(page);
     }
     async function show(next) {
@@ -187,7 +188,7 @@
         title('確認派工');
         message(who.name + '　／　' + name + ' · ' + request.place);
         el(body, 'p', 'snb-n-copy', request.topic);
-        caption('會把書底、既有人名、方向和備註送給' + (who.type === 'dorm' ? '這位 API 住戶的橋和模型' : '這隻小機的模型') + '，消耗接口額度。事件只收進這本夜間書。');
+        caption('會把書底、既有人名、方向和備註送給' + (who.type === 'dorm' ? '這位 API 住戶的隔離通道和模型（只收文字，無工具）' : '這隻小機的模型') + '，消耗接口額度。事件只收進這本夜間書。');
         button(body, '確認送出', () => run(request), 'snb-n-primary');
         button(body, '回去修改', () => show('order'));
     }
@@ -237,5 +238,117 @@
         try { await gate().openNightBook(uid, id); }
         catch (err) { if (body) message(err.message); else win.AUI?.toast(err.message, { type: 'warn' }); }
     }
-    S.nightUI = { mount, unmount };
+    // 與宿舍名牌共用同一個純文字對話。關窗即清空，不接宿舍的聊天紀錄。
+    function openChat(preferred) {
+        const doc = win.document;
+        if (doc.querySelector('.snb-n-chat')) return;
+        const writers = S.nightWriters().filter(w => w.type === 'dorm' && (!preferred || w.id === preferred));
+        const dialog = el(doc.body, 'dialog', 'snb-n-chat');
+        dialog.setAttribute('aria-label', '夜間隔離聊天');
+        const head = el(dialog, 'header', '');
+        el(head, 'strong', '', '☾　夜間隔離聊天');
+        button(head, '關閉', () => dialog.close(), 'snb-n-close');
+        const controller = new win.AbortController();
+        let pending, busy = false;
+        dialog.onclose = () => {
+            controller.abort();
+            if (pending) S.nightRequest(pending.id, 'deny', { ticket: pending.ticket }).catch(() => {});
+            dialog.remove();
+        };
+        const box = el(dialog, 'div', 'snb-n-pane');
+        if (!writers.length) {
+            el(box, 'p', '', '請先在宿舍新增一位「API 接口」住戶。');
+            dialog.showModal();
+            return;
+        }
+        const line = el(box, 'label', 'snb-n-field');
+        el(line, 'span', '', '寫稿住戶');
+        const pick = el(line, 'select', '');
+        writers.forEach(w => {
+            const opt = el(pick, 'option', '', w.name);
+            opt.value = w.id;
+            opt.selected = (preferred || writerId) === w.id;
+        });
+        el(box, 'small', 'snb-n-caption', '只送這個視窗的對話給所選接口，可能計費。無工具、不能執行程式。關窗清空對話，已存稿保留。');
+        const log = el(box, 'div', 'snb-n-log');
+        log.setAttribute('role', 'log');
+        const panel = el(box, 'div', 'snb-n-review');
+        panel.hidden = true;
+        const path = el(panel, 'small', '');
+        const actions = el(panel, 'div', 'snb-n-actions');
+        const no = button(actions, '不存檔', () => decide(false));
+        const yes = button(actions, '允許這一次', () => decide(true), 'snb-n-primary');
+        const status = el(box, 'small', 'snb-n-status');
+        status.setAttribute('role', 'status');
+        const compose = el(box, 'div', 'snb-n-field');
+        const input = el(compose, 'textarea', '');
+        input.rows = 3;
+        input.placeholder = '輸入想寫的內容或修改方向…';
+        input.setAttribute('aria-label', '寫稿訊息');
+        input.maxLength = 24000;
+        const send = button(box, '送出訊息', submit, 'snb-n-primary');
+        const history = [{ role: 'system', content: '你是隔離寫稿室的文字助手。只回覆稿件純文字。你不能讀寫檔案、執行程式、發訊息或呼叫工具。使用者可在畫面選擇是否把本次回覆另存新稿。' }];
+
+        function refresh() {
+            panel.hidden = !pending;
+            no.disabled = yes.disabled = busy;
+            send.disabled = input.disabled = busy || !!pending || history.length >= 43;
+            pick.disabled = busy || history.length > 1;
+            if (!busy && !pending && history.length >= 43) status.textContent += '　請重新開窗開始新對話。';
+        }
+        function say(name, text, mine) {
+            const row = el(log, 'div', mine ? 'is-mine' : '');
+            el(row, 'strong', '', name);
+            el(row, 'p', '', text);
+            log.scrollTop = row.offsetTop;
+            return row;
+        }
+        async function submit() {
+            const text = input.value.trim();
+            if (!text || send.disabled) return;
+            const id = pick.value;
+            const msg = { role: 'user', content: text };
+            busy = true;
+            refresh();
+            const mine = say('我', text, true);
+            input.value = '';
+            status.textContent = '等待回覆…';
+            try {
+                const data = await S.nightRequest(id, 'draft', { messages: [...history, msg] }, controller.signal);
+                if (!data.ticket || !data.path || !data.reply) throw new Error('沒有收到完整稿件。');
+                history.push(msg, { role: 'assistant', content: data.reply });
+                pending = { id, ticket: data.ticket, path: data.path };
+                path.textContent = '新增一份純文字稿（15 分鐘內有效）\n' + data.path;
+                status.textContent = '';
+                panel.hidden = false;
+                say(pick.selectedOptions[0].textContent, data.reply, false);
+            } catch (err) {
+                mine.remove();
+                input.value = text;
+                status.textContent = err.message;
+            } finally {
+                busy = false;
+                refresh();
+            }
+        }
+        async function decide(allow) {
+            if (!pending || busy) return;
+            busy = true;
+            refresh();
+            try {
+                const { saved } = await S.nightRequest(pending.id, allow ? 'allow' : 'deny', { ticket: pending.ticket }, controller.signal);
+                status.textContent = saved ? '已另存 ' + pending.path : '未存檔，可繼續修改。';
+            } catch (err) {
+                status.textContent = err.message;
+            } finally {
+                pending = null;
+                busy = false;
+                refresh();
+            }
+        }
+        dialog.showModal();
+        input.focus();
+    }
+
+    S.nightUI = { mount, unmount, openChat };
 })();

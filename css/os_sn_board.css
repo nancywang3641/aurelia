@@ -314,7 +314,8 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
 .snb-n-moon{display:grid;place-items:center;width:41px;height:41px;border:1px solid #e1b782;color:#ffde94;border-radius:50%;font:30px/1 Georgia,serif}
 .snb-night .snb-h2{margin:0;color:#672c40;font-size:20px}
 .snb-night .snb-body>*{flex:none;margin:0}
-.snb-night .snb-ftabs button{color:#614253;padding:0 2px;white-space:nowrap}
+.snb-night .snb-ftabs button{flex:auto;color:#614253;padding:0 2px;white-space:nowrap}
+.snb-night .snb-ftabs button[data-night-chat]{color:#712940}
 .snb-night .snb-ftabs button[aria-current=true]{color:#762741;background:#efdaca;box-shadow:inset 0 -3px #933b55}
 .snb-n-caption,.snb-n-event small{font-size:13px;line-height:1.65;color:#795d4e}
 .snb-n-field{display:flex;gap:10px;align-items:center;font-size:14px;color:#664537;font-weight:700}
@@ -338,4 +339,28 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
   .snb-night .snb-btop{padding:9px 4% 5px}
   .snb-n-moon{width:30px;height:30px;font-size:23px}
   .snb-n-field select{min-height:44px}
+}
+
+/* 共用對話框從宿舍或 SN 開啟，不依賴手記容器。 */
+dialog.snb-n-chat{margin:auto;box-sizing:border-box;width:min(520px,96vw);height:min(760px,95dvh);max-height:96dvh;max-width:96vw;padding:0;border:2px solid #b9976b;border-radius:12px;background:#fcf4e5;color:#482d38;box-shadow:0 18px 68px #180b24a6;font:15px/1.55 "Microsoft JhengHei",sans-serif}
+.snb-n-chat[open]{display:flex;flex-direction:column}
+.snb-n-chat::backdrop{background:#18132c99}
+.snb-n-chat header{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(115deg,#31273e,#662e47);padding:10px 16px;color:#fff1ca;font-size:18px}
+.snb-n-chat .snb-n-close{background:transparent;border:1px solid #ceac87;border-radius:5px;padding:7px 14px;color:#ffeac3;cursor:pointer;font-size:14px}
+.snb-n-pane{padding:14px;display:flex;flex-direction:column;min-height:0;flex:1;gap:8px;overflow:auto}
+.snb-n-pane>*{flex:none}
+.snb-n-log{flex:1;min-height:105px;overflow:auto;overscroll-behavior:contain;border-block:1px dashed #ccb397;padding-block:8px;position:relative;background:repeating-linear-gradient(0deg,#fff7ea 0 25px,#f1e5d6 25px 26px)}
+.snb-n-log:empty::before{content:'這裡和日常聊天分開。每次回覆可另存新稿，舊檔不會被覆蓋。';display:block;padding:16px;color:#796253}
+.snb-n-log>div{margin:6px 12% 10px 2px;background:#fffcf7;border:1px solid #ddc9b4;padding:9px 12px;border-radius:4px 14px 14px}
+.snb-n-log>div.is-mine{margin-inline:12% 2px;background:#f4e3e1;border-radius:14px 4px 14px 14px}
+.snb-n-log strong{color:#7a304b;font-size:13px}
+.snb-n-log p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.snb-n-review,.snb-n-status{white-space:pre-wrap;overflow-wrap:anywhere;color:#693248;line-height:1.45}
+.snb-n-status:empty,.snb-n-review[hidden],.snb-n-review:not([hidden])~.snb-n-field,.snb-n-review:not([hidden])~button{display:none}
+.snb-n-actions{display:flex;gap:10px;margin-top:8px}
+.snb-n-chat button:disabled{cursor:default;opacity:.65}
+@media (max-height:540px){
+  .snb-n-chat header{padding:4px 12px}
+  .snb-n-pane{gap:5px;padding:6px 10px}
+  .snb-n-pane textarea{height:44px}
 }

@@ -1731,6 +1731,22 @@
         return _roomResidents().filter(r => r && r.id && (r.provider === 'xiaoji' || (r.provider === 'deepseek' && r.api)))
             .map(r => ({ id: r.id, name: r.name, type: r.provider === 'xiaoji' ? 'xiaoji' : 'dorm' }));
     }
+    // 夜間請求不經過一般住戶的工具迴圈。舊橋未支援時直接停止。
+    async function nightRequest(id, op, payload, signal) {
+        const cfg = _g('ClaudeTerminal')?.getConfig?.();
+        if (!cfg?.url || !cfg.key) throw new Error('請先連接宿舍的橋。');
+        const base = cfg.url.replace(/\/v1\/chat\/completions\/?$/, '').replace(/\/+$/, '');
+        const r = await win.fetch(base + '/v1/sn-night', {
+            method: 'POST', signal, redirect: 'error', cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key },
+            body: JSON.stringify({ ...payload, id, op }),
+        });
+        if (r.status === 404 || r.status === 405) throw new Error('橋還不支援夜間隔離，請更新並重啟 cc-bridge。');
+        if (!r.headers.get('content-type')?.includes('application/json')) throw new Error('隔離通道沒有回應。');
+        const data = await r.json();
+        if (!r.ok) throw new Error(typeof data.error === 'string' ? data.error : '夜間隔離請求失敗。');
+        return data;
+    }
     async function writeNight({ uid, place, writer, topic }) {
         const G = _g('OS_WORLDGATE');
         const bk = (await G.nightBooks()).find(b => b.uid === uid);
@@ -1753,7 +1769,9 @@
             }
             raw = await _callXiaoji(who, msgs, 'plan');
         } else {
-            raw = await _callDorm(who, msgs);
+            const result = await _withTimeout(_cfg.DORM_TIMEOUT, signal =>
+                nightRequest(who.id, 'order', { messages: msgs }, signal));
+            raw = result.reply;
         }
         const parsed = parseReply(raw, job, {});
         if (!parsed.ok) throw new Error(parsed.why || '事件格式不完整。');
@@ -2765,7 +2783,7 @@
     }
 
     const OS_SN_BOARD = {
-        BOOK, KINDS, JOBS, CAPS, DESTS, OPEN_DESTS, ENDING_KINDS, _cfg, nightWriters, writeNight, planText,
+        BOOK, KINDS, JOBS, CAPS, DESTS, OPEN_DESTS, ENDING_KINDS, _cfg, nightWriters, writeNight, nightRequest, planText,
         getStaff, saveStaff, getBoard, waitingNow, shifts, act, visit, wake, candidates, setSlot, setOn, setTimes, setAutoHatch, toggleGuest, GUEST_MAX, resolve, faceOf, lookOf, onChange,
         waitCount, canHatch, countText, isAsleep, canWatch, THEME_MAX, themeScope, normThemes,
         runShift, tick, start, worldRefs, shiftBrief, isBusy: () => !!_busy,
