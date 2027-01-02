@@ -961,7 +961,8 @@
                     '<div class="acg-gen-card" data-gen="' + i + '">'
                   +   '<div class="acg-gen-img" data-act="view-gen" data-gen="' + i + '"></div>'
                   +   '<div class="acg-gen-foot"><span class="acg-src">' + esc(g.label) + '</span>'
-                  +   '<button class="acg-mini" type="button" data-act="keep-gen" data-gen="' + i + '"><i class="fa-solid fa-thumbtack"></i> 收進圖鑑</button></div>'
+                  +   '<div class="acg-gen-acts"><button class="acg-mini" type="button" data-act="keep-gen" data-gen="' + i + '"><i class="fa-solid fa-thumbtack"></i> 收進圖鑑</button>'
+                  +   '<button class="acg-mini acg-mini-icon" type="button" data-act="del-gen" data-gen="' + i + '" aria-label="刪掉這張"><i class="fa-solid fa-trash"></i></button></div></div>'
                   + '</div>').join('')
                + '</div></section>';
         }
@@ -1349,6 +1350,33 @@
                 const data = g.url.indexOf('data:') === 0 ? await shrink(g.url) : g.url;
                 await localSave(ch, DEFAULT_EXP, data, g.url.indexOf('data:') === 0 ? 'file' : 'url');
                 toast('收進「預設」了', 'success');
+                await afterChange(ch);
+                return;
+            }
+            // 刪掉生成過的圖。立繪庫那張整筆刪；頭像快取那一筆只拿掉圖、留著他的長相（插圖和重畫都靠那段），
+            //   同一次畫的自拍頭像、Q版在同一筆裡，分不開，會一起沒有，所以先講清楚
+            if (act === 'del-gen') {
+                const info = S.info[ch], g = info && info.gen[+b.dataset.gen], C = Cache();
+                if (!g || !C) return;
+                const full = (await C.getRaw(g.store, g.key)) || {};
+                const used = (info.slots.find(x => x.exp === DEFAULT_EXP) || {}).used;
+                const now = used ? used.url === full.url : g.store === 'avatar_cache';
+                const more = [];
+                if (g.store === 'avatar_cache' && (full.face || full.chibi)) more.push('頭像和大廳的 Q版小人是同一次畫的，會一起刪掉。');
+                if (now) more.push('劇情現在用的就是這張。' + (g.store === 'sprite_cache' && info.gen.some(x => x.store === 'avatar_cache') ? '刪掉後改用「頭像」那張。' : ''));
+                if (g.store === 'avatar_cache' && full.prompt) more.push('他的長相會留著，之後在「裝扮」頁按「照這段重畫」就能再畫。');
+                if (!(A && await A.confirm('刪掉這張圖？刪了就找不回來。' + (more.length ? '\n' + more.join('\n') : '')))) return;
+                try {
+                    if (g.store === 'avatar_cache' && full.prompt) {
+                        const rest = Object.assign({}, full);
+                        ['url', 'face', 'chibi', 'chibiSide', 'chibiBack', 'isSprite'].forEach(k => { delete rest[k]; });
+                        await C.setRaw(g.store, g.key, rest);
+                    } else await C.deleteRaw(g.store, g.key);
+                } catch (e) { toast('沒刪成，再試一次', 'error'); return; }
+                // 這一局記著的也丟掉，不然劇情畫面還是那張
+                const V = VN(), bare = String(C.bareKeyOf(g) || '');
+                if (V && g.store === 'avatar_cache') { try { delete V._avatarMemCache[bare]; delete V._faceMemCache[bare]; } catch (e) {} }
+                toast('刪掉了', 'success');
                 await afterChange(ch);
                 return;
             }
