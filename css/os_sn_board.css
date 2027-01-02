@@ -16,10 +16,10 @@
 .snb-brand span{color:#f4eddc;font:700 16px/1.4 "Noto Sans TC","Microsoft JhengHei",sans-serif;letter-spacing:4px;margin-top:2px}
 .snb-x{margin-left:auto;display:grid;place-items:center;width:38px;height:38px;border:1px solid #ad9678;border-radius:4px;background:#1225369c;color:#f6e8ca;font-size:15px;cursor:pointer}
 .snb-x:hover{background:#1d3448}
-/* 主體：三層＋手記 */
+/* 主體：四層＋手記 */
 .snb-main{position:relative;flex:1;min-height:0;container:snbm / size}
 .snb-lay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:clamp(14px,2.4cqw,30px);padding:0 18px 14px}
-.snb-tower{position:relative;flex:none;width:min(100cqw - clamp(320px,33cqw,440px) - 66px,(100cqh - 30px)*1.5);isolation:isolate;filter:drop-shadow(0 18px 30px #06152577)}
+.snb-tower{position:relative;flex:none;width:min(100cqw - clamp(320px,33cqw,440px) - 66px,(100cqh - 30px)*1536/1360);isolation:isolate;filter:drop-shadow(0 18px 30px #06152577)}
 .snb-tower:before{content:"";position:absolute;inset:-4px;background:#1e2d36;border:1px solid #ac9270;border-radius:3px;z-index:-1}
 /* 一層樓：底圖 1536×340，上面疊的東西都用這層的 cqw */
 .snb-fl{position:relative;aspect-ratio:1536/340;container-type:inline-size;overflow:hidden}
@@ -221,7 +221,7 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
 /* 窄或直（手機）：三層在上、手記在下 */
 @container snbm (max-width:560px) or (max-aspect-ratio:6/5){
   .snb-lay{flex-direction:column;justify-content:flex-start;align-items:center;gap:12px;padding:0 0 6px}
-  .snb-tower{width:min(100cqw - 16px,100cqh*.84,660px)}
+  .snb-tower{width:min(100cqw - 16px,100cqh*.59,600px)}
   .snb-jr{width:min(100cqw - 8px,680px);height:auto;flex:1;min-height:0;border-width:2px}
   .snb-btop{padding:10px 4% 6px;gap:9px}
   .snb-bava{width:32px;height:32px}
@@ -235,9 +235,9 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
   .snb-back-btn{min-height:44px}
   .snb-kick .aui-help{min-width:44px;min-height:44px}
 }
-/* 很矮的直式：三層再縮一點，把高度讓給手記 */
+/* 很矮的直式把高度讓給手記 */
 @container snbm (max-aspect-ratio:6/5) and (max-height:560px){
-  .snb-tower{width:min(100cqw - 16px,100cqh*.62,660px)}
+  .snb-tower{width:min(100cqw - 16px,100cqh*.5,600px)}
 }
 /* 矮的橫式（手機橫拿）：手記頂和分頁收緊 */
 @container snbm (min-aspect-ratio:6/5) and (max-height:420px){
@@ -299,3 +299,43 @@ body.snb-harness .lobby-left{position:fixed;inset:0}
 .snb-order-books .snb-pill.is-on{background:var(--navy);color:#fff}
 .snb-order-books .snb-pill:disabled{opacity:.55;cursor:default}
 .snb-order-books .snb-pill:disabled:hover{background:var(--cream);color:var(--ink)}
+
+/* 同一份樓層面板的夜間手記 */
+.snb-floor-hit{position:absolute;inset:0;width:100%;height:100%;padding:0;cursor:pointer;background:none;border:none;z-index:1}
+.snb-floor-hit:focus-visible,.snb-floor-hit:hover{outline:3px solid #ffd382;outline-offset:-3px}
+.snb-f29 .snb-sign,.snb-f32 .snb-sign{pointer-events:none}
+.snb-f29 .snb-floor-hit span{position:absolute;left:15.8%;top:45%;width:10.9%;color:#fff2cf;font-size:1.75cqw;font-weight:700;letter-spacing:.09em}
+.snb-f29.is-on .snb-sign{background:#ffefd5;color:#732e41}
+.snb-win.is-night .snb-jr> :not(.snb-night){display:none}
+.snb-night{display:flex;flex-direction:column;flex:1;min-height:0;color:#482d38;background:#fcf4e5}
+.snb-night .snb-btop{background:linear-gradient(115deg,#31273e,#662e47);border:0}
+.snb-night .snb-bt strong{color:#fff2cf}
+.snb-night .snb-bt small,.snb-night .snb-staffbtn{color:#f2cf9a}
+.snb-n-moon{display:grid;place-items:center;width:41px;height:41px;border:1px solid #e1b782;color:#ffde94;border-radius:50%;font:30px/1 Georgia,serif}
+.snb-night .snb-h2{margin:0;color:#672c40;font-size:20px}
+.snb-night .snb-body>*{flex:none;margin:0}
+.snb-night .snb-ftabs button{color:#614253;padding:0 2px;white-space:nowrap}
+.snb-night .snb-ftabs button[aria-current=true]{color:#762741;background:#efdaca;box-shadow:inset 0 -3px #933b55}
+.snb-n-caption,.snb-n-event small{font-size:13px;line-height:1.65;color:#795d4e}
+.snb-n-field{display:flex;gap:10px;align-items:center;font-size:14px;color:#664537;font-weight:700}
+.snb-n-field:has(textarea),.snb-n-field:has(input){display:grid;gap:5px}
+.snb-n-field[hidden]{display:none}
+.snb-n-field :is(input,textarea,select){box-sizing:border-box;width:100%;min-width:0;flex:1;min-height:42px;background:#fffdf6;border:1px solid #c8ac8e;border-radius:5px;color:#352338;padding:8px;font:400 16px/1.55 "Microsoft JhengHei",sans-serif;box-shadow:none}
+.snb-n-field textarea{resize:vertical;flex:auto}
+.snb-n-btn,.snb-n-primary{display:block;width:100%;border-radius:5px;min-height:44px;padding:9px 12px;font-size:15px;font-weight:700;line-height:1.4;cursor:pointer;overflow-wrap:anywhere;border:1px solid #c2a27c;background:#fff8e9;color:#643345}
+.snb-n-primary{border-color:#712940;color:#fff3da;background:linear-gradient(110deg,#63243d,#923d50);outline:1px solid #fbd99180;outline-offset:-5px}
+.snb-night button:hover{filter:brightness(.94)}
+.snb-n-event{border-block-start:1px dashed #b99368;padding-top:10px;overflow-wrap:anywhere}
+.snb-n-event h3{font:700 19px/1.6 "Noto Serif TC",serif;margin:4px 0;color:#59293c}
+.snb-n-event summary{cursor:pointer;font-size:14px;color:#873b4b;padding:10px 0;min-height:44px}
+.snb-n-copy{white-space:pre-wrap;font-size:15px;line-height:1.8;margin:0 0 8px;overflow-wrap:anywhere}
+.snb-n-alert{padding:9px 12px;border-left:3px solid #945269;background:#f3e6d3;font-size:14px;overflow-wrap:anywhere}
+@container (max-width:560px){
+  .snb-f29 .snb-floor-hit span{display:none}
+}
+@container snbm (max-width:560px) or (max-aspect-ratio:6/5){
+  .snb-night .snb-bt small{display:none}
+  .snb-night .snb-btop{padding:9px 4% 5px}
+  .snb-n-moon{width:30px;height:30px;font-size:23px}
+  .snb-n-field select{min-height:44px}
+}

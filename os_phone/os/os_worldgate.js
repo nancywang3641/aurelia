@@ -613,7 +613,7 @@
     //   模型會一直回到中文命名的慣性用字(翡翠、霓虹、星辰、緋紅那一批),連抽好幾個世界都撞同一個字。
     //   把已有的名字餵回去它才避得開。只給名字,不給概念:餵多了它會連題材一起模仿。
     async function _usedNamesLine() {
-        const names = (await _get(K_WORLDS, [])).map(w => w && w.name).filter(Boolean).slice(0, 12);
+        const names = (await _get(K_WORLDS, [])).filter(w => w && !w.night).map(w => w.name).filter(Boolean).slice(0, 12);
         if (!names.length) return '';
         return '【檔案庫裡已經有的世界】' + names.join('、') + '\n' +
             '新的四顆不可以跟上面同名,也不可以沿用上面任何一個字或詞來組名字。' +
@@ -1523,7 +1523,7 @@
     }
 
     // ── 世界條目落地【奧瑞亞-視差】書 ──
-    function _entryComment(w) { return '【世界檔案-' + w.name + '】'; }
+    function _entryComment(w) { return '【世界檔案-' + (w.night ? '夜間部-' + w.id : w.name) + '】'; }
 
     // ── 📚 書（世界門三層：書 → 地方 → 角色卡）──
     //   一本書＝【奧瑞亞-視差】裡 comment 以【世界種- 開頭的條目（平常關著，關鍵字才不會在別的故事叫出它）：
@@ -1741,18 +1741,21 @@
         return hit ? { cover: hit.cover || '', danger: hit.danger || 0, desc: hit.desc || '' } : null;
     }
     // 打開一本書：檔案庫裡已經有就照世界書最新的內容更新一次（她可能改過書），沒有就建一筆
-    async function _openBook(e) {
-        const worlds = await _get(K_WORLDS, []);
-        let w = worlds.find(x => x && x.book && (x.bookUid === e.uid || x.book === e.comment));
+    function _bookFields(e, w) {
         const places = _bookPlaces(e.text);
         const one = (String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || '';
         const cov = _bookCover(e.name);
-        const fresh = {
+        return {
             book: e.comment, bookUid: e.uid, name: e.name, concept: one.trim().slice(0, 80) || e.name,
             entryText: e.text, places, spawns: places.map(p => ({ name: p.name, dir: p.dir, note: p.note })),
             style: '整本書', lure: places.length + ' 個地方', danger: cov && cov.danger >= 4 ? '高危' : '',
             keys: [e.name], art: (cov && cov.cover) || (w && w.artOwn && w.art) || '',   // 藏書那六本用官方封面；其他書用自己畫的那張
         };
+    }
+    async function _openBook(e) {
+        const worlds = await _get(K_WORLDS, []);
+        let w = worlds.find(x => x && x.book && !x.night && (x.bookUid === e.uid || x.book === e.comment));
+        const fresh = _bookFields(e, w), places = fresh.places;
         if (w) {
             Object.assign(w, fresh);
             if (!w.spawn || !places.some(p => p.name === w.spawn)) w.spawn = _bookLanding(w);
@@ -1774,6 +1777,50 @@
     //   場記表照舊那一套（_planTree／_planFull／_logBlock…），只是書的「企劃」＝人現在在的那個地方、事還沒收的卡併成一份（_planOf）；
     //   收了的卡只在「住在這裡的人」那段寫一句他的事收了（_placeBlock），不再判岔路、不再叫監製。
     const CARD_MAX = 9;
+    // 夜間書只取書底。獨立的世界編號讓委託、霧、旅人和場記沿用世界門原有的存法。
+    async function nightBooks() {
+        return (await _get(K_WORLDS, [])).filter(w => w && w.night).map(w => ({
+            uid: w.bookUid, name: w.nightTitle, text: w.entryText, places: w.places.map(p => p.name),
+            cards: (w.cards || []).map(c => ({ ...c, ended: _cardEnded(w, c) })), limit: CARD_MAX,
+        }));
+    }
+    async function newNightBook({ source, name, text }) {
+        const id = _mkId(), uid = 'night:' + id;
+        if (source != null) {
+            const e = (await _bookEntries()).find(x => String(x.uid) === String(source));
+            if (!e) throw new Error('找不到原書，請重新選擇。');
+            name = e.name; text = e.text;
+        }
+        const fresh = _bookFields({ uid, comment: uid, name, text });
+        if (!fresh.places.length) throw new Error('這本書還沒有可放事件的地方。');
+        // 旅行紀錄與背包也會按世界名稱辨識，副本需有獨立的名稱和世界書關鍵字。
+        const worldName = '夜間部・' + name;
+        const w = { ...fresh, night: true, nightTitle: name, name: worldName, keys: [worldName],
+            id, genre: '', twist: '', travelers: [], visits: 0, ts: Date.now() };
+        w.spawn = w.at = _bookLanding(w);
+        const write = _saveQ.then(async () => {
+            const worlds = (await _db().getAppData(APP_ID, K_WORLDS)) || [];
+            if (worlds.some(x => x.name === worldName)) throw new Error('已有同名世界，請改用其他書名。');
+            await _db().saveAppData(APP_ID, K_WORLDS, [w, ...worlds]);
+        });
+        _saveQ = write.catch(() => {});
+        await write;
+        return uid;
+    }
+    async function openNightBook(uid, cardId) {
+        const w = await _bookRecByUid(uid);
+        if (!w || !w.night) throw new Error('找不到夜間書。');
+        if (cardId) {
+            const c = (w.cards || []).find(x => x.id === cardId);
+            if (!c || _cardEnded(w, c)) throw new Error('這件委託已經結束。');
+            w.spawn = c.place;
+            w.job = c.id;
+            await _saveWorld(w, ['spawn', 'job']);
+            await _fogAdd(w, { heard: [c.place] });
+        }
+        win.OS_SN_BOARD.close();
+        await openGate({ nightBook: w });
+    }
     function _cardCode(c, kind, i) { return kind + c.slot + (i + 1); }
     function _cardEnded(w, c) {
         const hit = (w && w.planHit) || {};
@@ -1840,10 +1887,14 @@
         while (used.has(slot)) slot++;
         if (slot > CARD_MAX) return { ok: false, why: '「' + w.name + '」已經住了 ' + CARD_MAX + ' 張角色卡,滿了' };
         cards.push({ id: _mkId(), from: c.id, slot, place: c.place, title: String(c.title || ''), people: c.people.slice(0, 3),
+            ...(w.night ? { front: c.front || '' } : {}),
             nodes: (c.nodes || []).slice(0, 9), endings: (c.endings || []).slice(0, 9), secret: String(c.secret || ''), by: c.by || [], at: Date.now() });
         w.cards = cards;
         w.planBackfill = 'done';   // 卡是交過來才開始玩的，沒有要補亮的舊章
         await _saveWorld(w, ['cards', 'planBackfill']);
+        if (w.night && !(await _bookRecByUid(c.bookUid))?.cards?.some(x => x.from === c.id)) {
+            return { ok: false, why: '事件沒有存進夜間書。' };
+        }
         try { if ((await _getCurrentId()) === w.id && w.entryText) { await _writeEntry(w, w.entryText); _setPlanNow(w); } } catch (e) {}
         return { ok: true, book: w.name };
     }
@@ -2101,7 +2152,8 @@
             '一句話:' + w.concept + '(' + (w.genre ? '題材:' + w.genre + ' ' : '') + '風格:' + w.style + ')\n' +
             (w.genre ? '本世界的一切描寫都必須維持在「' + w.genre + '」的題材裡,不得混入不屬於此題材的科技或現代說法。\n' : '') +
             (w.twist ? '核心法則:' + w.twist + '\n' : '') + '\n';
-        return head + entryText + (w.book ? _placeBlock(w) + _cardsBlock(w) : '') +
+        const night = w.night ? '\n\n## 夜間部\n這是成人向的故事。親密情節只限明確成年的角色，尊重彼此的意願和界線，給玩家決定如何回應的空間。' : '';
+        return head + entryText + night + (w.book ? _placeBlock(w) + _cardsBlock(w) : '') +
             (trav ? '\n\n## 這趟同行的旅人(視差玩家,非本世界NPC)\n' + trav + '\n' + travRules : '') +
             homeBlock +
             _lookBlock(recruited) + _pcBlock(w) + _achvBlock(w) + _planBlock(w);
@@ -2945,7 +2997,7 @@
             const k = _pvKey(title);
             if (!k) return null;
             const worlds = await _get(K_WORLDS, []);
-            const w = worlds.find(x => x && x.name && _pvKey(x.name) === k) || worlds.find(x => x && x.name && k.indexOf(_pvKey(x.name)) >= 0);
+            const w = worlds.find(x => x && !x.night && x.name && _pvKey(x.name) === k) || worlds.find(x => x && !x.night && x.name && k.indexOf(_pvKey(x.name)) >= 0);
             if (!w) return null;
             const art = (typeof w.art === 'string' && w.art && !w.artFb && w.art.indexOf(_FB_BASE) !== 0 && w.art.indexOf('blob:') !== 0) ? w.art : '';
             // SN 收尾做過宣傳片的世界：旁白、配樂、一句一張的畫面照 SN 那份；沒有的照舊從世界資料湊
@@ -3083,6 +3135,7 @@
             const have = new Set(entries.map(e => e && e.comment));
             for (const w of worlds) {
                 if (have.has(_entryComment(w))) continue;
+                if (w.night && w.entryUid == null) continue;
                 if (!w.entryText) continue;   // 沒有原文就補不回來（很舊的世界）
                 if (await _writeEntry(w, w.entryText)) fixed++;
             }
@@ -3971,6 +4024,11 @@
         } else {
             // 畫面手上那份可能比資料庫舊（封面、結束畫面在背景做好才存）：手上沒有、資料庫有的留著。要拿掉走 fields 那條
             ['panel', 'vnTheme', 'art', 'artOwn', 'artPrompt'].forEach(k => { if (!w[k] && worlds[i][k]) w[k] = worlds[i][k]; });
+            // 夜間委託和世界書條目可能在出發頁開著時更新，保留這兩個獨立存檔的欄位。
+            if (w.night) {
+                w.cards = worlds[i].cards;
+                w.entryUid = worlds[i].entryUid;
+            }
             worlds[i] = w;
         }
         await _set(K_WORLDS, worlds);
@@ -5936,6 +5994,10 @@
         });
         box.querySelectorAll('[data-wg-tab]').forEach(x => x.addEventListener('click', () => { _curDetailId = null; _cardsArm(0); _setTab(x.dataset.wgTab); }));
         _refreshModePill();
+        if (opts?.nightBook?.night) {
+            box.querySelector('[data-wg-tab="gate"]')?.classList.add('on');
+            return _renderDetail(opts.nightBook);
+        }
         _setTab(_tab);
     }
     // ── 📖 藏書那格 ──
@@ -6067,7 +6129,7 @@
         _curDetailId = null;
         const worlds = (await _get(K_WORLDS, [])).filter(w => w && !w.book);   // 📚 書另外排在上面那一排
         const books = await _bookEntries();
-        const bookRecs = (await _get(K_WORLDS, [])).filter(w => w && w.book);
+        const bookRecs = (await _get(K_WORLDS, [])).filter(w => w && w.book && !w.night);
         const planN = (await _get(K_PLANS, [])).length;
         if (!worlds.length && !books.length) _mgrOff();   // 空檔案庫沒東西可管
         const _bid = e => 'book:' + e.uid;   // 書勾選時記的 id（跟世界 id 放同一組）
@@ -6816,7 +6878,7 @@
         if (!K) { _busy = false; _toast('白板模組還沒載好，等一下再試'); onFail(); return; }
         _loading('正在寫「' + _esc(seed.name) + '」這本書…');
         let used = [];
-        try { used = Array.from(new Set(((await _get(K_WORLDS, [])) || []).map(x => x && x.name).concat((await _bookEntries()).map(e => e.name)).filter(Boolean))); } catch (e) {}
+        try { used = Array.from(new Set(((await _get(K_WORLDS, [])) || []).filter(x => x && !x.night).map(x => x.name).concat((await _bookEntries()).map(e => e.name)).filter(Boolean))); } catch (e) {}
         const raw = await _callAI(_bookPrompt(seed, note, used), '世界門寫新書', 'worldgate_expand', true, true, true);
         const r = raw ? K.read(raw) : null;
         if (!r || !r.ok) { _busy = false; _toast('書沒寫成' + (r && r.why ? '（' + r.why + '）' : '') + '，請重試'); onFail(); return; }
@@ -7381,7 +7443,7 @@
         _curDetailId = w.id;
         if (await _salvageWorld(w)) _fillArt(w);   // 🩹 那四行沒被認出來的舊世界:補回欄位後順手把圖補生
         let entryText = '';
-        if (_pwa()) entryText = w.entryText ? _entryContent(w, w.entryText) : '';   // 網頁版沒落地成條目：照檔案庫原文組
+        if (_pwa() || w.night) entryText = w.entryText ? _entryContent(w, w.entryText) : '';   // 網頁版沒落地成條目：照檔案庫原文組
         else try {
             const entries = await _th()?.getLorebookEntries?.(BOOK_PARA);
             const e = (w.entryUid != null && (entries || []).find(x => x && x.uid === w.entryUid))
@@ -7768,7 +7830,7 @@
     }
     // 🚪 大總結送出時認「別的世界的人和事」用（os_story_tools 的 _summaryWorlds）：世界門有過的每個世界的名字
     async function worldNames() {
-        try { return [...new Set(((await _get(K_WORLDS, [])) || []).map(w => w && w.name).filter(Boolean))]; } catch (e) { return []; }
+        try { return [...new Set(((await _get(K_WORLDS, [])) || []).filter(w => w && !w.night).map(w => w.name).filter(Boolean))]; } catch (e) { return []; }
     }
     // 🧳 世界門召集過的旅人（11-26 記憶迴廊用）：他們是奧瑞亞來的普通人，世界裡那副樣子是進門後被改造的——
     //   別的地方寫他的過去時要認得出來，不然會被當成那個世界的原住民（曾經發生過：旅人的背景被誤認成世界門角色的背景）。
@@ -7776,7 +7838,7 @@
     async function travelers() {
         try {
             const out = [];
-            ((await _get(K_WORLDS, [])) || []).slice().sort((a, b) => ((b && b.ts) || 0) - ((a && a.ts) || 0)).forEach(w => {
+            ((await _get(K_WORLDS, [])) || []).filter(w => w && !w.night).sort((a, b) => ((b && b.ts) || 0) - ((a && a.ts) || 0)).forEach(w => {
                 ((w && w.travelers) || []).forEach(t => {
                     if (!t || !t.name) return;
                     const rec = { name: String(t.name), age: t.age || 0, job: t.job || '', origin: t.origin || '', persona: t.persona || '', look: t.look || '',
@@ -7865,7 +7927,7 @@
         return w ? { state: 'world', name: w.name } : { state: 'gone' };
     }
     async function usedNames() {
-        const a = (await _get(K_WORLDS, [])).map(w => w && w.name);
+        const a = (await _get(K_WORLDS, [])).filter(w => w && !w.night).map(w => w.name);
         const b = (await _get(K_PLANS, [])).map(p => p && p.seed && p.seed.name);
         return Array.from(new Set(a.concat(b).filter(Boolean)));
     }
@@ -7895,7 +7957,7 @@
     async function orbitArts(max) {
         const worlds = await _get(K_WORLDS, []);
         return (Array.isArray(worlds) ? worlds : [])
-            .filter(w => w && typeof w.art === 'string' && w.art && !w.artFb && w.art.indexOf(_FB_BASE) !== 0 && w.art.indexOf('blob:') !== 0)
+            .filter(w => w && !w.night && typeof w.art === 'string' && w.art && !w.artFb && w.art.indexOf(_FB_BASE) !== 0 && w.art.indexOf('blob:') !== 0)
             .sort((a, b) => (b.ts || 0) - (a.ts || 0))
             .slice(0, max || 7)
             .map(w => ({ id: w.id, name: String(w.name || ''), art: w.art }));
@@ -7903,7 +7965,7 @@
 
     win.OS_WORLDGATE = window.OS_WORLDGATE = { openBookMap, bookMapData: _bookMapData, pauseWorld: _pauseWorld, resumeWorld: _resume, pausedTrip: _pausedTrip, stallWhere, openStall, gateTab, receiveCard, takeBackCard, cardStatus, receivePlace, takeBackPlace, placeStatus, receiveBook, takeBackBook, bookStatus, bookList, bookText, openGate, closeGate, closeMeet: _closeMeet, getCurrentWorld, awayMark, noteWorldClock, timeFlow, setTimeFlow, TIME_FLOW, worldNames, travelers, castInfo, tripsInfo, pwaWorldLore, lineOpening, linePrologue, sendToStory, syncLine, getWorldPanel, getBattleAllies, getBattleHint, resolveAchvCode, syncTheme,
         planCodeNow, markEndingShown, chapterNow, fillPlanLinks, backfillPlan, planRecap, markPlanToured, leaveAfterChapter, chapterEnded, snKit,
-        receivePlan, takeBackPlan, planStatus, usedNames, orbitArts,
+        receivePlan, takeBackPlan, planStatus, usedNames, orbitArts, nightBooks, newNightBook, openNightBook,
         inviteNow, setInvitePick, inviteText, diveSeen, pvOf, pvSeen, pvImgGet,
         logOn, setLogOn, logWanted, logAddendum, logCommit, logView,   // 🎬 場記表（11-18）
         _divePrompt, _cardsBlock,   // 本機測試用（委託帶進開場）

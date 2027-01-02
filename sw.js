@@ -9,7 +9,7 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-const CACHE_VERSION = 2020;                     // ← 每次部署 +1
+const CACHE_VERSION = 2021;                     // ← 每次部署 +1
 const CACHE_NAME    = `aurelia-shell-v${CACHE_VERSION}`;
 
 // App Shell 核心資源（用於離線備援）
@@ -76,6 +76,8 @@ const SHELL_ASSETS = [
     './css/block_map.css',
     './css/void_achievement.css',
     './css/os_sn_board.css',
+    './core/assets/sn_rey/SN-29.svg',
+    './os_phone/os/os_sn_night.js',
     './css/aurelia_pxbase.css',
     './css/os_raw_agency.css',
     './css/os_raw_team.css',

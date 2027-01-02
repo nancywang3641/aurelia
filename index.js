@@ -274,6 +274,7 @@ const PHONE_FILES = [
     'os/os_cafe_bag.js',      // 📚 借書袋：常客留紙條想先借的那本、留給誰、之後的借閱卡（要排在 os_cafe_books.js 前面）
     'os/os_cafe_books.js',    // 📚 書咖櫃檯的訪客簿、藏書櫃，和客人借書還書薦書的規則（要排在 os_cafe.js、os_cafe_shift.js 後面）
     'os/os_sn_board.js',      // 🧑‍💼 SN 32 樓研討白板：值班、規則、收進世界（要排在 os_cafe_staff.js 後面：借它的時間表與描框）
+    'os/os_sn_night.js',
     'os/os_sn_board_ui.js',   // 🧑‍💼 白板的畫面（要排在 os_sn_board.js 後面）
     'os/os_room_svg.js',      // 🏠 SVG 房間產生器（純幾何，無相依；供包租婆/城市共用）
     'os/os_room_live.js',    // 🏠 房間即時畫法：整間烤一次、每格只重畫人和在動的家具（依賴 OS_ROOM_SVG）

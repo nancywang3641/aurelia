@@ -1304,7 +1304,11 @@
     function buildMessages(job, who, b, refs, user, ctx) {
         const U = user || '她';
         ctx = ctx || {};
-        const sys = (who.sys ? who.sys + '\n\n' : '你是' + who.name + '。\n') +
+        const sys = ctx.night ? [
+            '你是 SN 夜間部的事件作者。本次只為指定的夜間書寫一張成人向角色卡，按指定格式交稿。',
+            '所有參與親密情節的人物都必須明確成年。讓吸引力、慾望和關係中的矛盾推動選擇，保留雙方的意願與拒絕的空間。不要替玩家答應或決定。',
+            RULES, PLAIN, HUMAN_RULES, FLOW_RULES,
+        ].join('\n') : (who.sys ? who.sys + '\n\n' : '你是' + who.name + '。\n') +
             (job.guest ? '今天你沒排白板的班。你是白板的小助手：' + U + '開放你在研討室有討論的時候來幫忙（值班的是' + (job.mains || []).join('、') + '）。現在有一段討論在進行，你可以插一段，也可以不接——這是你自己選的，不接不會怎樣。' : '今天你在 SN 公司 32 樓的研討室值白板的班。') +
             '白板是' + U + '的：大家在上面剪素材、湊點子、討論，再寫成角色卡、新地方或新書；另一位挑過毛病，就直接交給世界門。' + U + '之後會翻，不喜歡的會收回來。\n' +
             '這一班只做下面交代的那一件事，照格式交回來就下班，格式以外的話不用寫。\n\n' +
@@ -1720,6 +1724,43 @@
                 '<note>給寫稿的人和' + U + '的一句話：你看了什麼、改了什麼</note>', '</review>', SAY_FMT);
         }
         return [{ role: 'system', content: sys }, { role: 'user', content: L.filter(x => x !== '').join('\n') }];
+    }
+
+    // 夜班只共享角色卡格式與呼叫器，不讀日班的值班表、素材或討論串。
+    function nightWriters() {
+        return _roomResidents().filter(r => r && r.id && (r.provider === 'xiaoji' || (r.provider === 'deepseek' && r.api)))
+            .map(r => ({ id: r.id, name: r.name, type: r.provider === 'xiaoji' ? 'xiaoji' : 'dorm' }));
+    }
+    async function writeNight({ uid, place, writer, topic }) {
+        const G = _g('OS_WORLDGATE');
+        const bk = (await G.nightBooks()).find(b => b.uid === uid);
+        const who = nightWriters().find(w => w.id === writer);
+        if (!bk || !bk.places.includes(place) || !who) throw new Error('請重新選擇夜間書、地點與值班小機。');
+        if (bk.cards.length >= bk.limit) throw new Error('這本書的委託已滿。');
+        const board = emptyBoard();
+        const job = { kind: 'plan', dest: 'card', ideaId: _mkId('night') };
+        const idea = { id: job.ideaId, dest: 'card', place, book: { uid, name: bk.name }, text: topic };
+        board.ideas.push(idea);
+        const lives = bk.cards.map(c => ({ place: c.place, names: c.people.map(p => p.name) }));
+        const msgs = buildMessages(job, who, board, [], '玩家', { night: true, book: { name: bk.name, text: bk.text, lives } });
+        let raw;
+        if (who.type === 'xiaoji') {
+            const X = _g('OS_XIAOJI'), rec = await X.get(who.id);
+            if (!rec) throw new Error('找不到小機門卡。');
+            who.conn = X.connConfig(rec);
+            if (rec.conn && !['route', 'main', 'sec'].includes(rec.conn) && who.conn.config._channel !== rec.conn) {
+                throw new Error('指定通道已失效，請先更新小機門卡。');
+            }
+            raw = await _callXiaoji(who, msgs, 'plan');
+        } else {
+            raw = await _callDorm(who, msgs);
+        }
+        const parsed = parseReply(raw, job, {});
+        if (!parsed.ok) throw new Error(parsed.why || '事件格式不完整。');
+        const card = cardOf({ ...idea, ...parsed.plan, writer: who });
+        const delivered = await G.receiveCard(card);
+        if (!delivered.ok) throw new Error(delivered.why);
+        return card.id;
     }
 
     // ── 資料（OS_DB 通用資料，不升版）──────────────────────────────
@@ -2724,7 +2765,7 @@
     }
 
     const OS_SN_BOARD = {
-        BOOK, KINDS, JOBS, CAPS, DESTS, OPEN_DESTS, ENDING_KINDS, _cfg,
+        BOOK, KINDS, JOBS, CAPS, DESTS, OPEN_DESTS, ENDING_KINDS, _cfg, nightWriters, writeNight, planText,
         getStaff, saveStaff, getBoard, waitingNow, shifts, act, visit, wake, candidates, setSlot, setOn, setTimes, setAutoHatch, toggleGuest, GUEST_MAX, resolve, faceOf, lookOf, onChange,
         waitCount, canHatch, countText, isAsleep, canWatch, THEME_MAX, themeScope, normThemes,
         runShift, tick, start, worldRefs, shiftBrief, isBusy: () => !!_busy,

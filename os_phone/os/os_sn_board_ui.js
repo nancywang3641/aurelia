@@ -1,10 +1,10 @@
 // ----------------------------------------------------------------
 // [檔案] os_phone/os/os_sn_board_ui.js — 🧑‍💼 SN 星聯創作樓層的畫面（掛回 OS_SN_BOARD）
-// 職責：三層樓（32F 研討室能點、31F 特效部和 30F 小人部只是擺設）＋右邊（窄的時候在下面）的工作手記：
+// 職責：四層樓（32F 研討室、29F 夜間部能點）＋右邊（窄的時候在下面）的工作手記：
 //   點子／素材／在做的／收進世界四個分頁、值班頁，第二層的點子頁、稿頁、收進世界那份，丟素材和收進世界的單子。
 // 資料與規則全在 os_sn_board.js；這支只畫和接按鈕。🚨 要排在 os_sn_board.js 後面載入。
 // 外框 .snb-win：大廳地點的「應用」窗格用 _mountFloating 認這個 class 搬進去。
-// 樓層底圖是三張 SVG，各自當 <img> 載（內聯會撞漸層 id）；放在 core/assets/sn_rey/。
+// 樓層底圖是四張 SVG，各自當 <img> 載（內聯會撞漸層 id）；放在 core/assets/sn_rey/。
 // 🚨 規矩：不准原地展開。長清單、要動手的東西一律換一頁（點子、稿、收進世界那份），頁首有返回鈕；整個窗不捲，只有手記內文那格捲。
 // 🚨 31F、30F 和燈塔只是畫面：不派單、不叫模型、不存檔。
 // ----------------------------------------------------------------
@@ -65,6 +65,7 @@
 
     function _towerHtml() {
         return '<section class="snb-fl snb-f32 is-on"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-32.svg"><div class="snb-sign"><span>32F</span>研討室</div>' +
+                '<button class="snb-floor-hit" data-snb="day" aria-label="32F 研討室" aria-pressed="true"></button>' +
                 '<button class="snb-o snb-o-idea" data-snb="tab" data-t="idea">野生點子<span data-k="ideas"></span></button>' +
                 '<button class="snb-o snb-o-mats" data-snb="tab" data-t="mats">素材 <span data-k="mats"></span></button>' +
                 '<button class="snb-o snb-o-folder" data-snb="tab" data-t="world">收進世界<i data-k="new" hidden>新</i></button>' +
@@ -74,7 +75,9 @@
                 '<span class="snb-zz" hidden>z z</span></section>' +
             '<section class="snb-fl snb-f31" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-31.svg"><div class="snb-sign"><span>31F</span>特效部</div>' +
                 '<div class="snb-monitor"><div class="snb-ray">' + LAMP + '</div><i class="snb-moon"></i><i class="snb-city"></i><span class="snb-lyric"></span></div></section>' +
-            '<section class="snb-fl snb-f30" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-30.svg"><div class="snb-sign"><span>30F</span>小人部</div></section>';
+            '<section class="snb-fl snb-f30" aria-hidden="true"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-30.svg"><div class="snb-sign"><span>30F</span>小人部</div></section>' +
+            '<section class="snb-fl snb-f29"><img class="snb-flbg" alt="" src="' + ASSET + 'SN-29.svg"><div class="snb-sign"><span>29F</span>夜間部</div>' +
+                '<button class="snb-floor-hit" data-snb="night" aria-label="29F 夜間部" aria-pressed="false"><span>夜間企劃</span></button></section>';
     }
 
     // 暮色天際線：開窗、窗變大小時畫一次（不是動畫，不會一直跑）
@@ -133,6 +136,7 @@
         S.visit().catch(() => {});
     }
     function close() {
+        S.nightUI.unmount();
         if (_off) { _off(); _off = null; }
         if (_ro) { try { _ro.disconnect(); } catch (e) {} _ro = null; }
         if (_win) _win.remove();
@@ -179,7 +183,7 @@
         try { const st = await S.getStaff(), b = await S.getBoard(); if (_win) { _paintTower(st, b); _paintChrome(st); } } catch (e) {}
     }
 
-    // ── 三層樓：32F 上的數字、值班的人、睡著；31F 螢幕上是最近交出去的那份的名字；燈塔亮不亮 ──
+    // ── 樓層：32F 上的數字、值班的人、睡著；31F 螢幕上是最近交出去的那份的名字；燈塔亮不亮 ──
     function _bubble(st, p) {
         if (st.running && st.runningWho === p.id) return (S.JOBS[st.runningJob] || '上班') + '中…';
         const s = (st.says || {})[p.id];
@@ -753,10 +757,23 @@
     }
 
     // ── 按鈕 ──
+    function _floor(night) {
+        if (night === _win.classList.contains('is-night')) return;
+        _win.classList.toggle('is-night', night);
+        _win.querySelectorAll('.snb-floor-hit').forEach(btn => {
+            const selected = (btn.dataset.snb === 'night') === night;
+            btn.setAttribute('aria-pressed', String(selected));
+            btn.closest('.snb-fl').classList.toggle('is-on', selected);
+        });
+        if (night) S.nightUI.mount(_win.querySelector('.snb-jr'));
+        else S.nightUI.unmount();
+    }
     async function _onClick(ev) {
         const t = ev.target.closest('[data-snb]');
         if (!t || !_win || !_win.contains(t) || t.closest('.snb-sheet-wrap')) return;
         const k = t.dataset.snb, id = t.dataset.id, a = A();
+        if (k === 'night' || k === 'day') return _floor(k === 'night');
+        if (k === 'tab' || k === 'open-idea') _floor(false);
         const said = r => { if (r && !r.ok && a) a.toast(r.why, { type: 'warn' }); return r; };
         if (k === 'mode') { _setMode(t.dataset.m); return _render(); }
         if (k === 'back') { _view = null; return _render(); }
