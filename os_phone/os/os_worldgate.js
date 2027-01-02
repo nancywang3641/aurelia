@@ -3308,17 +3308,37 @@
         if (!list.length) return;
         for (const w of list) await _deleteEntry(w);   // 世界書是同一份檔案,一個個改不併發
         const ids = new Set(list.map(w => w.id));
-        const worlds = await _get(K_WORLDS, []);
-        await _set(K_WORLDS, worlds.filter(x => !ids.has(x.id)));
+        // 跟 _saveWorld 排同一條隊：背景剛好在存封面或結束畫面時，才不會把刪掉的又寫回來
+        const cut = _saveQ.then(async () => _set(K_WORLDS, (await _get(K_WORLDS, [])).filter(x => !ids.has(x.id))));
+        _saveQ = cut.catch(() => {});
+        await cut;
         // 🎞 SN 宣傳片的畫面（自己一格，不在世界清單裡）一起刪
         for (const w of list) { if (w && w.plan && w.plan.from) { try { const db = _db(); if (db && db.deleteAppData) await db.deleteAppData(APP_ID, _pvImgKey(w.plan.from)); } catch (e) {} } }
         // 這個聊天室記著「現在屬於哪個世界」,刪掉的正好是它就要一起清,
         // 不然 WORLD_RULES 會照著一個已經不存在的 id 去翻模組條目。
         try {
-            if (ids.has(await _getCurrentId())) { await _setCurrentId(''); await _syncWorldLamps('', '刪世界'); }
+            if (ids.has(await _getCurrentId())) {
+                try { await _gate()?.exitParallax?.(); await _syncFreeMode(); } catch (e) {}   // 人還在那個世界裡：世界書也要切回奧瑞亞那組，不然兩邊都不是
+                await _setCurrentId(''); await _syncWorldLamps('', '刪世界');
+            }
         } catch (e) {}
+        try { await (win.OS_WG_LOOKS || window.OS_WG_LOOKS)?.drop?.(Array.from(ids)); } catch (e) {}   // 同行的人在那個世界的立繪
         _clearTravelers(); _closeMeet();
         await _sweepOrphans();
+    }
+
+    // 📖 刪書：愛麗絲寫的、白板開的那種（sn）。書本身、掛上去的新地方、檔案庫那筆（角色卡、旅人、封面、結束畫面都在裡面）一起走。
+    //   寫在世界書裡的、內建的不從這裡刪
+    async function _deleteBooks(books) {
+        const list = (books || []).filter(e => e && e.sn);
+        if (!list.length) return;
+        const recs = [];
+        for (const e of list) { const w = await _bookRecByUid(e.uid); if (w) recs.push(w); }
+        const gone = new Set(list.map(e => String(e.uid)));
+        await _set(K_SNBOOKS, ((await _get(K_SNBOOKS, [])) || []).filter(x => x && !gone.has(String(x.uid))));
+        const adds = (await _get(K_ADDS, {})) || {};
+        if (Object.keys(adds).some(k => gone.has(k))) { gone.forEach(k => { delete adds[k]; }); await _set(K_ADDS, adds); }
+        await _deleteWorlds(recs);
     }
 
     // ── 旅人像素小人(大廳限定;LobbyStage._b 缺席=優雅跳過) ──
@@ -5374,6 +5394,7 @@
               'cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;}' +
             '.wgbp-blk:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(31,58,104,.24);}' +
             '.wgbp-blk::after{content:"";position:absolute;inset:0;z-index:2;border:1.4px solid #2a4a80;pointer-events:none;}' +
+            '.wgbp-book.pick{cursor:pointer;}.wg-win.wgbp .wg-mgr-btn.wg-mgr-del{color:#b8564a;border-color:#b8564a;}.wg-win.wgbp .wg-mgr-btn.wg-mgr-del:hover{background:#b8564a;color:#fff;}' +
             '.wgbp-blk.sel{box-shadow:0 0 0 2px rgba(42,74,128,.4),0 10px 22px rgba(31,58,104,.24);}' +
             '.wgbp-no{position:absolute;top:-10px;left:12px;z-index:3;padding:2px 12px;background:#f7fafd;border:1.2px solid #2a4a80;' +
               'font-size:10px;letter-spacing:.22em;color:#46639b;box-shadow:0 2px 5px rgba(31,58,104,.18);}' +
@@ -6046,31 +6067,34 @@
         const bookRecs = (await _get(K_WORLDS, [])).filter(w => w && w.book);
         const planN = (await _get(K_PLANS, [])).length;
         if (!worlds.length && !books.length) _mgrOff();   // 空檔案庫沒東西可管
-        _selIds.forEach(id => { if (!worlds.some(w => w.id === id)) _selIds.delete(id); });   // 別留已被刪掉的殘影
+        const _bid = e => 'book:' + e.uid;   // 書勾選時記的 id（跟世界 id 放同一組）
+        _selIds.forEach(id => { if (!worlds.some(w => w.id === id) && !books.some(e => _bid(e) === id)) _selIds.delete(id); });   // 別留已被刪掉的殘影
         const inPara = !!_gate()?.isInParallax?.();
         try { _curWorldIdCache = await _getCurrentId(); } catch (e) { _curWorldIdCache = ''; }
         const _pz = await _pausedTrip(null);   // 這段故事暫離中的那個世界（卡片上寫「暫離中」）
         if (_curDetailId || _body() !== b) return;   // 讀資料這段已經點進某個世界（或窗換了）：別把那頁蓋回檔案庫
-        const allOn = worlds.length > 0 && _selIds.size === worlds.length;
+        const allOn = worlds.length > 0 && worlds.every(w => _selIds.has(w.id));
         // 📐 檔案庫頁=大張航行圖紙;詳情/種子頁=同一疊抽出的窄單頁(wgbp-sub),整組不換皮(換皮會割裂)
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
         b.innerHTML =
-            // 📚 書＝整本世界（世界書裡寫好的那份），點進去照原本的三步出發；管理模式多列維護那幾顆、不能勾（書不從這裡刪）
+            // 📚 書＝整本世界（世界書裡寫好的那份），點進去照原本的三步出發；管理模式多列維護那幾顆；愛麗絲和白板寫的書可以勾選刪除
             (books.length
                 ? '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book"></i> 書</span>' +
                     '<span class="wg-head-acts"><span class="wg-section-note">' + books.length + ' 本</span>' +
+                    (_mgr && _selIds.size ? '<button class="wg-mgr-btn wg-mgr-del" data-act="bulk-del"><i class="fa-solid fa-trash-can"></i> ' + (_bulkArm ? '再按一次確認' : '刪除 ' + _selIds.size) + '</button>' : '') +
                     '<button class="wg-mgr-btn" data-act="' + (_mgr ? 'mgr-done' : 'mgr') + '">' + (_mgr ? '<i class="fa-solid fa-check"></i> 完成' : '<i class="fa-solid fa-list-check"></i> 管理') + '</button></span></div>' +
                   '<div class="wgbp-books">' + books.map(e => {
                     const rec = bookRecs.find(x => x.bookUid === e.uid || x.book === e.comment);
                     const cov = _bookCover(e.name);
                     const pic = (cov && cov.cover) || (rec && rec.art) || '';
-                    return '<div class="wgbp-blk wgbp-book' + (_mgr ? '' : ' click') + '" data-book="' + _esc(String(e.uid)) + '">' +
+                    const on = _mgr && _selIds.has(_bid(e));
+                    return '<div class="wgbp-blk wgbp-book' + (_mgr ? ' pick' + (on ? ' sel' : '') : ' click') + '" data-book="' + _esc(String(e.uid)) + '">' +
                         '<span class="wgbp-no">書</span><span class="wgbp-pin"></span>' +
                         '<div class="wgbp-art">' + (pic ? '<img src="' + _esc(pic) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
                         '<span class="wgbp-visits">入場 ×' + ((rec && rec.visits) || 0) + '</span>' +
                         '<div class="wgbp-body2">' +
-                          '<div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(e.name) + '</div>' +
+                          '<div class="wgbp-nm"><i class="' + (_mgr && e.sn ? (on ? 'fa-solid fa-square-check' : 'fa-regular fa-square') : 'fa-solid fa-book') + '"></i>' + _esc(e.name) + '</div>' +
                           '<div class="wgbp-cc">' + _esc((String(e.text).match(/^一句話\s*[:：]\s*(.+)$/m) || [])[1] || (cov && cov.desc) || '') + '</div>' +
                           '<div class="wgbp-tags"><span class="wgbp-tag">' + _fogLine(rec) + '</span>' +
                             (rec && _pz && _pz.id === rec.id ? '<span class="wgbp-tag warn">暫離・' + _esc(_pz.paused.place || '') + '</span>' : '') +
@@ -6102,8 +6126,8 @@
                     'onerror="this.remove()"></div>' +
                   '<span class="wgbp-visits">入場 ×' + (w.visits || 0) + '</span>' +
                   '<div class="wgbp-body2">' +
-                    '<div class="wgbp-nm"><i class="fa-solid ' +
-                      (_mgr ? (_selIds.has(w.id) ? 'fa-square-check' : 'fa-square') : 'fa-location-crosshairs') + '"></i>' + _esc(w.name) + '</div>' +
+                    '<div class="wgbp-nm"><i class="' +
+                      (_mgr ? (_selIds.has(w.id) ? 'fa-solid fa-square-check' : 'fa-regular fa-square') : 'fa-solid fa-location-crosshairs') + '"></i>' + _esc(w.name) + '</div>' +
                     '<div class="wgbp-cc">' + _esc(w.concept) + '</div>' +
                     '<div class="wgbp-tags">' + (_pz && _pz.id === w.id ? '<span class="wgbp-tag warn">暫離中</span>' : '') + '<span class="wgbp-tag">' + _esc(w.style) + '</span>' +
                       '<span class="wgbp-tag">' + _esc(w.lure) + '</span>' +
@@ -6154,6 +6178,15 @@
             const w = worlds2.find(x => x.id === el.dataset.id);
             if (w) _renderDetail(w);
         }));
+        b.querySelectorAll('.wgbp-book.pick[data-book]').forEach(el => el.addEventListener('click', () => {
+            const e = books.find(x => String(x.uid) === el.dataset.book);
+            if (!e) return;
+            if (!e.sn) { _toast(e.builtin ? '內建的書不能刪' : '這本寫在世界書裡,要到世界書刪'); return; }
+            const id = _bid(e);
+            if (_selIds.has(id)) _selIds.delete(id); else _selIds.add(id);
+            _bulkArm = 0;
+            _renderList();
+        }));
         b.querySelectorAll('.wgbp-book.click[data-book]').forEach(el => el.addEventListener('click', async () => {
             const e = books.find(x => String(x.uid) === el.dataset.book);
             if (!e) return;
@@ -6164,19 +6197,20 @@
         b.querySelectorAll('[data-act="mgr-done"]').forEach(x => x.addEventListener('click', () => { _mgrOff(); _renderList(); }));
         b.querySelector('[data-act="mgr-all"]')?.addEventListener('click', () => {
             _bulkArm = 0;
-            if (allOn) _selIds.clear(); else worlds.forEach(w => _selIds.add(w.id));
+            worlds.forEach(w => { if (allOn) _selIds.delete(w.id); else _selIds.add(w.id); });
             _renderList();
         });
-        b.querySelector('[data-act="bulk-del"]')?.addEventListener('click', async () => {
+        b.querySelectorAll('[data-act="bulk-del"]').forEach(x => x.addEventListener('click', async () => {
             if (!_selIds.size) return;
             if (_bulkArm === 0) { _bulkArm = 1; _renderList(); return; }
-            const hit = worlds.filter(w => _selIds.has(w.id));
-            _loading('正在收回這些世界…');
+            const hit = worlds.filter(w => _selIds.has(w.id)), bk = books.filter(e => e.sn && _selIds.has(_bid(e)));
+            _loading('正在刪除…');
+            await _deleteBooks(bk);
             await _deleteWorlds(hit);
-            _toast('已從檔案庫移除 ' + hit.length + ' 個世界');
+            _toast('已刪除' + [bk.length ? ' ' + bk.length + ' 本書' : '', hit.length ? ' ' + hit.length + ' 個世界' : ''].filter(Boolean).join('、'));
             _mgrOff();
             _renderList();
-        });
+        }));
         // 去藏書：入口分開，關掉世界門、改開只有藏書那格的窗
         b.querySelector('[data-act="shelf"]')?.addEventListener('click', () => { closeGate(); openGate({ tab: 'shelf' }); });
         b.querySelector('[data-act="link"]')?.addEventListener('click', async (ev) => {

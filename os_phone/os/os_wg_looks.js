@@ -7,7 +7,7 @@
 //   管誰：這一趟同行的旅人、從奧瑞亞帶的熟人、主角。那個世界自己的人不動。
 //   收在哪：同一個圖片庫，鑰匙換成 wgstow| 開頭（圖庫清單 VN_Cache.getAllMeta 會跳過，不會跑進相簿和角色中心）。
 //   她自己放的圖（圖鑑上傳、世界書素材、網址庫）本來就排在生成的前面，這裡不碰，進到哪個世界都是那張。
-// 對外：OS_WG_LOOKS.sync({ chat, world, people, entering })／homeUrl(名字)／homeLooks([名字])
+// 對外：OS_WG_LOOKS.sync({ chat, world, people, entering })／homeUrl(名字)／homeLooks([名字])／drop([世界編號])
 // 誰叫它：os_worldgate.js 的 _syncLooks（進出世界、換聊天室、每輪確認）；homeUrl＝劇情舞台在新的還沒畫好時墊著用
 // ----------------------------------------------------------------
 (function () {
@@ -102,6 +102,14 @@
         }
         return out;
     }
-    win.OS_WG_LOOKS = { sync, homeUrl, homeLooks };
+    // 世界被刪掉：大家在那裡的樣子一起刪（收著的那幾張，哪段聊天的都算）
+    async function drop(ids) {
+        const C = VC(); if (!C || !C.rawKeys) return;
+        await _q;
+        for (const store of STORES) for (const k of await C.rawKeys(store)) {
+            if ((ids || []).some(id => id && String(k).startsWith('wgstow|' + id + '|'))) await C.deleteRaw(store, k);
+        }
+    }
+    win.OS_WG_LOOKS = { sync, homeUrl, homeLooks, drop };
     if (win !== window) window.OS_WG_LOOKS = win.OS_WG_LOOKS;
 })();
