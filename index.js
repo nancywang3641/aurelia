@@ -313,6 +313,7 @@ const PHONE_FILES = [
     'os/os_raw_test.js',      //    測試捷徑（封面右上燒瓶；正式上線前刪這支＋這行＋index.html 那行）
     'os/os_pc_sync.js',       // 📲 手機看電腦的進度（書咖、素顏企劃；要排在 os_cafe.js、os_raw_agency_ui.js 後面，它包那兩個入口）
     'os/os_worldgate.js',     // 🌌 世界門③：愛麗絲面板=種子抽選+世界落地視差書+旅人招募+DIVE（依賴 OS_DB/OS_API/AURELIA_WORLDGATE；設計書 docs/parallax_worldgate_design.md）
+    'os/os_wg_looks.js',      // 🧜 進出視差世界時同行的人換立繪（世界門 _syncLooks 叫；要在 vn_cache 之後用、載入順序不拘）
     'os/os_wg_pack.js',       // 🧳 視差撤離前的回程行李頁＋紀念品清單（世界門 _leaveWorld 叫；我的家布置、交易所估值讀它存的）
 
     // === 📖 VN 視覺小說系統 ===

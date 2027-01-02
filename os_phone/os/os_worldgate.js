@@ -76,6 +76,21 @@
         let left = null;
         if (prev && prev !== v) { left = { id: prev, since: 0 }; try { left.since = await _tripSince(prev); } catch (e) {} }
         try { await _syncWorldPacks(left); } catch (e) { console.warn('[Worldgate③] 狀態欄沒跟著換', e); }   // 那個世界的狀態欄跟著進出
+        try { await _syncLooks(prev !== (v || '')); } catch (e) { console.warn('[Worldgate③] 同行的人沒換上那個世界的樣子', e); }
+    }
+    // 🧜 同行的人在劇情裡的立繪、頭像跟著世界換（os_wg_looks.js）。entering＝正在跨過門；每輪確認、換聊天室只是對一次
+    function _playerName() {
+        try { const P = win.OS_PERSONA || window.OS_PERSONA, A = win.OS_API || window.OS_API; return String((P && P.getName && P.getName()) || (A && A.getGlobalUserName && A.getGlobalUserName()) || '').trim(); } catch (e) { return ''; }
+    }
+    const _crew = w => ((w && w.travelers) || []).filter(t => t && t.recruited && !t.gone && t.name);
+    async function _syncLooks(entering) {
+        const L = win.OS_WG_LOOKS || window.OS_WG_LOOKS, cid = _cid();
+        if (!L || !cid) return;
+        const id = await _getCurrentId(), w = id ? await _worldById(id) : null;
+        const people = _crew(w).map(t => ({ name: String(t.name), hall: _cleanSpriteAge(t.sprite || t.look || '').replace(/[|\n]/g, ', ') }));
+        const me = _playerName();
+        if (w && me) people.push({ name: me, hall: '' });
+        await L.sync({ chat: cid, world: w ? w.id : '', people, entering: !!entering });
     }
 
     // 🧾 狀態欄跟著世界走（11-07 重寫；原本只管 SN 收尾設計的那包）。
@@ -1736,7 +1751,7 @@
             book: e.comment, bookUid: e.uid, name: e.name, concept: one.trim().slice(0, 80) || e.name,
             entryText: e.text, places, spawns: places.map(p => ({ name: p.name, dir: p.dir, note: p.note })),
             style: '整本書', lure: places.length + ' 個地方', danger: cov && cov.danger >= 4 ? '高危' : '',
-            keys: [e.name], art: (cov && cov.cover) || '',
+            keys: [e.name], art: (cov && cov.cover) || (w && w.artOwn && w.art) || '',   // 藏書那六本用官方封面；其他書用自己畫的那張
         };
         if (w) {
             Object.assign(w, fresh);
@@ -3916,14 +3931,25 @@
     }
     // fields：只寫這幾欄到「最新的那份」上。背景流程（生圖、召集、記成就）手上拿的 w 是好幾十秒前讀的，
     //   🚨 整份蓋回去會把這段時間的入隊、成就、生好的圖一起蓋掉；沒給 fields 才整份寫（當下讀當下改的地方）
-    async function _saveWorld(w, fields) {
+    // 一次存一個：封面、結束畫面、主題、旅人會在同一段時間各自做好來存，同時讀同時寫的話後寫的會把先寫的蓋掉
+    let _saveQ = Promise.resolve();
+    function _saveWorld(w, fields) {
+        const job = _saveQ.then(() => _saveWorldNow(w, fields));
+        _saveQ = job.catch(() => {});
+        return job;
+    }
+    async function _saveWorldNow(w, fields) {
         const worlds = await _get(K_WORLDS, []);
         const i = worlds.findIndex(x => x.id === w.id);
         if (i < 0) return;
         if (Array.isArray(fields)) {
             const cur = worlds[i];
             fields.forEach(k => { if (w[k] === undefined) delete cur[k]; else cur[k] = w[k]; });
-        } else worlds[i] = w;
+        } else {
+            // 畫面手上那份可能比資料庫舊（封面、結束畫面在背景做好才存）：手上沒有、資料庫有的留著。要拿掉走 fields 那條
+            ['panel', 'vnTheme', 'art', 'artOwn', 'artPrompt'].forEach(k => { if (!w[k] && worlds[i][k]) w[k] = worlds[i][k]; });
+            worlds[i] = w;
+        }
         await _set(K_WORLDS, worlds);
     }
     // 進門那一刻換成資料庫裡最新那份：出發頁開著的那段時間，白板可能交來角色卡或新地方、場記可能記了東西，
@@ -4763,6 +4789,7 @@
         await _syncFreeMode();
         try { await _syncWorldLamps(id, '每輪確認'); } catch (e) {}
         try { await _syncWorldPacks(); } catch (e) {}   // 🧾 別的世界的狀態欄有沒有收好（舊資料第一次會在這裡認）
+        try { await _syncLooks(); } catch (e) {}
         try { await _upgradeAchvBlock(id); } catch (e) {}
         try { await _upgradePlanBlock(id); } catch (e) {}
     }
@@ -4873,6 +4900,7 @@
             try { await syncTheme(); } catch (e) {}
             try { await _upgradePlanBlock(id); } catch (e) {}   // 舊世界的條目換上岔路標記說明（只做一次）
             try { await _syncWorldPacks(); } catch (e) {}   // 🧾 這一室收著的狀態欄對一次（打開那段聊天就會收好，不用等下一章）
+            try { await _syncLooks(); } catch (e) {}
         };
         // 延遲是等酒館把 chatId 切過去,太早讀到的還是上一個聊天室(同 vn_free_mode 的作法)
         win.eventOn(ev.CHAT_CHANGED, () => { setTimeout(_resync, 800); });
@@ -4884,7 +4912,7 @@
 
     // fromHome＝收到通知那條（_diveFromInvite）：上一章主角已經在奧瑞亞戴上頸環，這一章從上線那一刻寫起（跟回程章三段對稱）。
     //   🚨「進入視差世界「名字」」這幾個字兩種都要有：撤離時 _tripPlans 靠它認這一趟從哪一樓開始
-    function _divePrompt(w, fromHome) {
+    function _divePrompt(w, fromHome, looks) {
         const teamAll = (w.travelers || []).filter(t => t.recruited && !t.gone);
         const team = teamAll.filter(t => !t.home);
         const homeTeam = teamAll.filter(t => t.home);
@@ -4896,7 +4924,14 @@
             ? homeTeam.map(t => '- ' + t.name + (t.bring ? '(' + t.bring + ')' : '')).join('\n')
             : '';
         // 外觀基準跟著開場指令一起送：[Avatar] 那幾行就是在這一輪輸出的,慢一步就定型成另一個人了
-        const lookStr = team.filter(t => t.sprite).map(t => '- ' + t.name + ':' + t.sprite).join('\n');
+        //   looks＝熟人和玩家在奧瑞亞那張立繪當初照哪段長相畫的（旅人自己有 sprite）
+        const lk = looks || {}, me = _playerName();
+        const lookStr = team.filter(t => t.sprite).map(t => '- ' + t.name + ':' + t.sprite)
+            .concat(teamAll.filter(t => !(t.sprite && !t.home) && lk[t.name]).map(t => '- ' + t.name + ':' + lk[t.name]))
+            .concat(me && lk[me] && !w.pc ? ['- ' + me + '(玩家):' + lk[me]] : []).join('\n');
+        // 劇情規矩是「出場過的不再寫 [Avatar]」，他們在大廳早就出場過 → 要點名，不然沒人寫、畫面上還是原本那身衣服
+        let sub = 0; const no = () => '0-' + (++sub) + '. ';   // 編號要連續:跳號會讓模型去找一條不存在的
+        const dressWho = teamAll.map(t => String(t.name || '')).concat(me).filter(Boolean);
         const job = w.book ? _jobCard(w) : null;   // 出發頁接下的那件委託
         return '🌌 NEXUS PARALLAX · 世界啟動\n' +
             '━━━━━━━━━━━━━━━━━━━━━\n' +
@@ -4905,7 +4940,7 @@
             '世界概念:' + w.concept + '(' + (w.genre ? '題材:' + w.genre + ' ' : '') + '風格:' + w.style + ')\n' +
             (team.length || !homeTeam.length ? '同行旅人:\n' + teamStr + '\n' : '') +
             (homeStr ? '玩家從奧瑞亞帶來的熟人(有共同過去,不是初次見面,檔案見世界條目):\n' + homeStr + '\n' : '') +
-            (lookStr ? '\n旅人的視差原樣(外觀基準,跨世界固定):\n' + lookStr + '\n' : '') +
+            (lookStr ? '\n進門前的原樣(外觀基準,跨世界固定):\n' + lookStr + '\n' : '') +
             (w.spawn ? '降生地:' + w.spawn + '(玩家指定,開場就從這裡起)\n' : '') +
             (job ? '玩家衝著來的事:' + (job.title || '') + '(' + (job.people || []).map(x => x.name).join('、') + ',住在' + job.place + ';檔案見世界條目「住在這裡的人」)\n' : '') + '\n' +
             '【指令】\n' +
@@ -4914,16 +4949,17 @@
             '開場必須寫出他們發現自己身體變了的那一刻,之後全篇都用改造後的身體描寫他們——不要讓人類身體靠裝備在這個世界裡通行。\n' +
             // 🚨玩家指定的身分要緊接在指令0後面:身體改造就是在那條裡決定的,隔太遠會被當成背景資訊忽略。
             //   措辭一定要硬——寫成「可參考」「盡量」會被當裝飾(抽種子的偏好詞吃過這個虧)。
-            (w.pc ? '0-1. 【玩家指定的身分·最高優先】玩家這一趟要當的是:' + w.pc + '。' +
+            (w.pc ? no() + '【玩家指定的身分·最高優先】玩家這一趟要當的是:' + w.pc + '。' +
                 '這是玩家自己決定的,不是給你參考的建議。改造後的形態、能力路線與外觀一律照這個寫,' +
                 '不可以換成別的種族、別的職業,也不可以改成你覺得更合適或更符合這個世界的版本。' +
                 '如果它跟這個世界的法則看起來有衝突,要用這個世界自己的說法讓它成立(當地人怎麼稱呼這種人、' +
                 '這種能力在這裡算什麼),而不是把它改掉。\n' : '') +
             // 改造的是種族形態與衣著,不是換一個人:髮色髮型/瞳色/年齡/體型是這個旅人跨世界的身分認得出來的地方
-            // 編號要連續:沒填身分時直接跳到 0-2 會讓模型去找一條不存在的 0-1
-            (lookStr ? (w.pc ? '0-2. ' : '0-1. ') + '上面的「視差原樣」是每位旅人本人的樣貌。描寫他們、或輸出 [Avatar] 那行時,' +
+            (lookStr ? no() + '上面的「原樣」是每個人本人的樣貌。描寫他們、或輸出 [Avatar] 那行時,' +
                 '髮色髮型、瞳色、年齡檔、體型一律照那串寫,不可另編一個人;種族形態寫改造後的樣子;' +
                 '服裝依這個世界的民族與職業改寫,不必照抄視差那套便服。\n' : '') +
+            (dressWho.length ? no() + '【進門後要重寫外觀】「出場過的角色不再輸出 [Avatar]」這條這一章對這幾位不算:' + dressWho.join('、') + '。' +
+                '他們原本的圖是進門前的身體和衣服,在這個世界不能用。這一章的 ChapterCard 裡每一位都要重新輸出一行 [Avatar|…],寫抵達後固定下來的樣子:改造後的身體特徵、這個世界的衣服,不寫進門前的衣服。\n' : '') +
             (fromHome ? '1. 上一章玩家已經在奧瑞亞戴上頸環。這一章從上線那一刻寫起,照順序演:意識離開奧瑞亞的身體、純白大廳出現;' +
                     '在大廳的世界門前由導覽員送進門' + (teamAll.length ? '(同行旅人在大廳會合)' : '') + ';穿過門,抵達「' + w.name + '」。' +
                     '上線和大廳這兩段要演出來但不用長,不要開場就已經人在世界裡。抵達後以世界檔案為準,從' : '1. 以「' + w.name + '」的世界檔案為準,從') +
@@ -4983,7 +5019,9 @@
             try { const S = win.OS_MC_STATUS || window.OS_MC_STATUS; home = (S && S.clockNow) ? await S.clockNow() : null; } catch (e) {}
             if (c) await _set(K_TRIP, { id: w.id, at: Date.now(), home: (home && home.date) ? home : null }, c);
         } catch (e) {}
-        const sent = await _toChat(_divePrompt(w, fromHome), { vn: true });
+        let looks = {};
+        try { const L = win.OS_WG_LOOKS || window.OS_WG_LOOKS; if (L) looks = await L.homeLooks(_crew(w).filter(t => t.home || !t.sprite).map(t => String(t.name)).concat(_playerName() || [])); } catch (e) {}
+        const sent = await _toChat(_divePrompt(w, fromHome, looks), { vn: true });
         if (sent === 'nofield' || (_pwa() && sent !== 'sent')) {
             await gate.exitParallax();
             await _syncFreeMode();
@@ -5313,7 +5351,7 @@
             // 框＝一條直的細線（以前是手繪抖線＋內圈第二條線＋底下兩張歪紙，拿掉了）
             '.wg-win.wgbp .wgbp-frame{position:absolute;inset:0;border:1.5px solid #2a4a80;border-radius:14px;pointer-events:none;}' +
             // 指北針(左下):純裝飾,不吃點擊（右下的圖紙標題欄 11-25 拿掉了）
-            '.wg-win.wgbp .wgbp-compass{display:block;position:absolute;left:16px;bottom:12px;z-index:3;width:42px;height:42px;opacity:.8;pointer-events:none;}' +
+            '.wg-win.wgbp .wgbp-compass{display:block;position:absolute;left:16px;bottom:12px;z-index:1;width:42px;height:42px;opacity:.8;pointer-events:none;}' +
             // 頭尾浮在紙上
             '.wg-win.wgbp .wg-head{position:relative;z-index:2;background:none;border-bottom:1.6px solid #2a4a80;margin:18px 26px 0;padding:0;align-items:flex-end;}' +
             '.wg-win.wgbp .wg-head>.wg-mode-pill,.wg-win.wgbp .wg-head>.wg-leave-top,.wg-win.wgbp .wg-head>.wgbp-close{align-self:center;margin-bottom:9px;}' +
@@ -5983,6 +6021,22 @@
     const _selIds = new Set();        // 已勾選的世界 id
     function _mgrOff() { _mgr = false; _bulkArm = 0; _selIds.clear(); }
     let _curWorldIdCache = '';
+    // 🚨這幾個是難得動一次的維護動作,只在管理模式露出:詳情頁是出發用的,
+    //   把它們放在那裡等於每次出發都要看一次自己用不到的東西。
+    // 兩個東西各有兩個動作,平鋪成四顆就得靠加長文案去區分 → 一樣一行、左邊寫是什麼、右邊放短鈕。
+    //   w＝檔案庫那筆（書還沒打開過就沒有，給 null）；who＝認是哪個世界的屬性（世界 data-id、書 data-uid）；cov＝有官方封面的書不給換封面
+    function _opsHtml(w, who, cov) {
+        const r = w || {};
+        if (r.id && _dressing.has(r.id)) return '<div class="wg-card-ops"><div class="wg-ops-row"><span class="wg-ops-k">設計中</span><i class="fa-solid fa-spinner fa-spin"></i></div></div>';
+        const row = (k, op, has, t1, t2) => '<div class="wg-ops-row"><span class="wg-ops-k">' + k + '</span>' +
+            '<button class="wg-mgr-btn" data-op="' + op + '" ' + who + '>' + (has ? t2 : t1) + '</button>' +
+            (has ? '<button class="wg-mgr-btn" data-op="' + op + '-x" ' + who + '>移除</button>' : '') + '</div>';
+        return '<div class="wg-card-ops">' +
+            (cov ? '' : row('封面圖', 'cover', !!r.art && !r.artFb, '畫一張', '換一張')) +
+            row('結束畫面＋主題', 'panel', !!(r.panel || r.vnTheme), '做一個', '換一個') +
+            row('成就', 'achv', !!r.achv, '設計', '重擬') +
+            row('啟航群像', 'launch', !!(r.launchArt && r.launchArt.url), '拍一張', '換一張') + '</div>';
+    }
     async function _renderList() {
         const b = _body(); if (!b) return;
         _winEl?.classList.remove('wgcine', 'wgc-in', 'wgc-gather'); _winEl?.querySelector('.wg-body')?.classList.remove('wgc-fullmap');   // 片頭樣式只給世界的三步
@@ -5991,7 +6045,7 @@
         const books = await _bookEntries();
         const bookRecs = (await _get(K_WORLDS, [])).filter(w => w && w.book);
         const planN = (await _get(K_PLANS, [])).length;
-        if (!worlds.length) _mgrOff();   // 空檔案庫沒東西可管
+        if (!worlds.length && !books.length) _mgrOff();   // 空檔案庫沒東西可管
         _selIds.forEach(id => { if (!worlds.some(w => w.id === id)) _selIds.delete(id); });   // 別留已被刪掉的殘影
         const inPara = !!_gate()?.isInParallax?.();
         try { _curWorldIdCache = await _getCurrentId(); } catch (e) { _curWorldIdCache = ''; }
@@ -6002,16 +6056,18 @@
         _winEl?.classList.add('wgbp');
         _winEl?.classList.remove('wgbp-sub');
         b.innerHTML =
-            // 📚 書＝整本世界（世界書裡寫好的那份），點進去照原本的三步出發；管理模式不列（書不從這裡刪）
-            (books.length && !_mgr
+            // 📚 書＝整本世界（世界書裡寫好的那份），點進去照原本的三步出發；管理模式多列維護那幾顆、不能勾（書不從這裡刪）
+            (books.length
                 ? '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book"></i> 書</span>' +
-                    '<span class="wg-section-note">' + books.length + ' 本</span></div>' +
+                    '<span class="wg-head-acts"><span class="wg-section-note">' + books.length + ' 本</span>' +
+                    '<button class="wg-mgr-btn" data-act="' + (_mgr ? 'mgr-done' : 'mgr') + '">' + (_mgr ? '<i class="fa-solid fa-check"></i> 完成' : '<i class="fa-solid fa-list-check"></i> 管理') + '</button></span></div>' +
                   '<div class="wgbp-books">' + books.map(e => {
                     const rec = bookRecs.find(x => x.bookUid === e.uid || x.book === e.comment);
                     const cov = _bookCover(e.name);
-                    return '<div class="wgbp-blk wgbp-book click" data-book="' + _esc(String(e.uid)) + '">' +
+                    const pic = (cov && cov.cover) || (rec && rec.art) || '';
+                    return '<div class="wgbp-blk wgbp-book' + (_mgr ? '' : ' click') + '" data-book="' + _esc(String(e.uid)) + '">' +
                         '<span class="wgbp-no">書</span><span class="wgbp-pin"></span>' +
-                        '<div class="wgbp-art">' + (cov && cov.cover ? '<img src="' + _esc(cov.cover) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
+                        '<div class="wgbp-art">' + (pic ? '<img src="' + _esc(pic) + '" loading="lazy" alt="" onerror="this.remove()">' : '') + '</div>' +
                         '<span class="wgbp-visits">入場 ×' + ((rec && rec.visits) || 0) + '</span>' +
                         '<div class="wgbp-body2">' +
                           '<div class="wgbp-nm"><i class="fa-solid fa-book"></i>' + _esc(e.name) + '</div>' +
@@ -6019,7 +6075,7 @@
                           '<div class="wgbp-tags"><span class="wgbp-tag">' + _fogLine(rec) + '</span>' +
                             (rec && _pz && _pz.id === rec.id ? '<span class="wgbp-tag warn">暫離・' + _esc(_pz.paused.place || '') + '</span>' : '') +
                             (rec && rec.at && rec.id === _curWorldIdCache ? '<span class="wgbp-tag">現在在 ' + _esc(rec.at) + '</span>' : '') + '</div>' +
-                        '</div></div>';
+                        '</div>' + (_mgr ? _opsHtml(rec, 'data-uid="' + _esc(String(e.uid)) + '"', !!(cov && cov.cover)) : '') + '</div>';
                   }).join('') + '</div>'
                 : '') +
             '<div class="wg-section-head"><span class="wg-section-title"><i class="fa-solid fa-book-atlas"></i> 世界檔案庫</span>' +
@@ -6053,31 +6109,7 @@
                       '<span class="wgbp-tag">' + _esc(w.lure) + '</span>' +
                       '<span class="wgbp-tag warn">' + _esc(w.danger) + '</span></div>' +
                   '</div>' +
-                  // 🚨這幾個是難得動一次的維護動作,只在管理模式露出:詳情頁是出發用的,
-                  //   把它們放在那裡等於每次出發都要看一次自己用不到的東西。
-                  (_mgr
-                    // 🚨兩個東西各有兩個動作,平鋪成四顆就得靠加長文案去區分,愈補愈醜。
-                    //   分成兩行、左邊寫是什麼、右邊放短鈕,結構自己講清楚,字就不用長。
-                    ? '<div class="wg-card-ops">' +
-                        '<div class="wg-ops-row"><span class="wg-ops-k">結束畫面＋主題</span>' +
-                          '<button class="wg-mgr-btn" data-op="panel" data-id="' + w.id + '">' +
-                            ((w.panel || w.vnTheme) ? '換一個' : '做一個') + '</button>' +
-                          ((w.panel || w.vnTheme) ? '<button class="wg-mgr-btn" data-op="panel-x" data-id="' + w.id + '">移除</button>' : '') +
-                        '</div>' +
-                        '<div class="wg-ops-row"><span class="wg-ops-k">成就</span>' +
-                          '<button class="wg-mgr-btn" data-op="achv" data-id="' + w.id + '">' +
-                            (w.achv ? '重擬' : '設計') + '</button>' +
-                          (w.achv ? '<button class="wg-mgr-btn" data-op="achv-x" data-id="' + w.id + '">移除</button>' : '') +
-                        '</div>' +
-                        // 啟航群像也搬進來（原本掛在出發編成那一頁）：它跟結束畫面、成就一樣是
-                        //   難得動一次的維護動作，出發時每次都看到自己用不到的按鈕才是噪音。
-                        '<div class="wg-ops-row"><span class="wg-ops-k">啟航群像</span>' +
-                          '<button class="wg-mgr-btn" data-op="launch" data-id="' + w.id + '">' +
-                            ((w.launchArt && w.launchArt.url) ? '換一張' : '拍一張') + '</button>' +
-                          ((w.launchArt && w.launchArt.url) ? '<button class="wg-mgr-btn" data-op="launch-x" data-id="' + w.id + '">移除</button>' : '') +
-                        '</div>' +
-                      '</div>'
-                    : '') +
+                    (_mgr ? _opsHtml(w, 'data-id="' + w.id + '"') : '') +
                 '</div>').join('') +
             // 調出新世界=圖紙上還沒測繪的虛線空格(管理模式收起,別跟批次刪除擠在一起)
             (_mgr ? '' :
@@ -6086,7 +6118,7 @@
                   '<div class="wgbp-empty-nm">請愛麗絲調出新世界</div>' +
                   (planN ? '<div class="wgbp-empty-cc"><i class="fa-solid fa-chalkboard"></i> 白板送來 ' + planN + ' 份企劃,點進去看</div>' : '') +
                   '<div class="wgbp-empty-cc">' + (worlds.length ? '這一格還沒測繪。' : '檔案庫還是空的。') +
-                    '請愛麗絲調出新世界：先抽種子，挑一顆寫成一本書放到上面的「書」，再召集旅人；之後再進入已經有的世界，就不會再花額度。</div>' +
+                    '請愛麗絲調出新世界：先抽種子，挑一顆寫成一本書放到上面的「書」，再召集旅人，封面、結束畫面、對話框也照那個世界設計；之後再進入已經有的世界，就不會再花額度。</div>' +
                 '</div>') +
             '</div>' +
             (_mgr
@@ -6099,9 +6131,16 @@
                 : '');   // 撤離視差 11-25 搬到右上角（openGate 的標題列）
         // 卡片上的維護鈕:要擋掉冒泡,不然按下去會變成勾選那張卡
         _cardsIn(b);
-        b.querySelectorAll('[data-op]').forEach(el => el.addEventListener('click', (ev) => {
+        b.querySelectorAll('[data-op]').forEach(el => el.addEventListener('click', async (ev) => {
             ev.stopPropagation();
-            _worldOp(el.dataset.id, el.dataset.op);
+            let id = el.dataset.id;
+            if (!id) {   // 書：打開過才有檔案庫那一筆，這裡先建好再做
+                const e = books.find(x => String(x.uid) === el.dataset.uid);
+                const w = e ? await _openBook(e) : null;
+                if (!w) return;
+                id = w.id;
+            }
+            _worldOp(id, el.dataset.op);
         }));
         b.querySelectorAll('.wgbp-blk.click[data-id]').forEach(el => el.addEventListener('click', async () => {
             if (_mgr) {   // 管理模式下點卡片=勾選,不進詳情
@@ -6115,14 +6154,14 @@
             const w = worlds2.find(x => x.id === el.dataset.id);
             if (w) _renderDetail(w);
         }));
-        b.querySelectorAll('.wgbp-book[data-book]').forEach(el => el.addEventListener('click', async () => {
+        b.querySelectorAll('.wgbp-book.click[data-book]').forEach(el => el.addEventListener('click', async () => {
             const e = books.find(x => String(x.uid) === el.dataset.book);
             if (!e) return;
             const w = await _openBook(e);
             if (w) _renderDetail(w);
         }));
-        b.querySelector('[data-act="mgr"]')?.addEventListener('click', () => { _mgr = true; _bulkArm = 0; _selIds.clear(); _renderList(); });
-        b.querySelector('[data-act="mgr-done"]')?.addEventListener('click', () => { _mgrOff(); _renderList(); });
+        b.querySelectorAll('[data-act="mgr"]').forEach(x => x.addEventListener('click', () => { _mgr = true; _bulkArm = 0; _selIds.clear(); _renderList(); }));
+        b.querySelectorAll('[data-act="mgr-done"]').forEach(x => x.addEventListener('click', () => { _mgrOff(); _renderList(); }));
         b.querySelector('[data-act="mgr-all"]')?.addEventListener('click', () => {
             _bulkArm = 0;
             if (allOn) _selIds.clear(); else worlds.forEach(w => _selIds.add(w.id));
@@ -6541,6 +6580,9 @@
         if (team.length) {
             rules.push('同行旅人也是撤離回到大廳的玩家,是戴頸環進去的奧瑞亞人,下線後一樣回到奧瑞亞,回來還是他們自己,性格、關係、說話方式照舊。' +
                 (pack ? '' : '在大廳怎麼分開、之後還聯不聯絡,照這一趟跟誰處得怎麼樣。'));
+            const back0 = teamAll.filter(t => t.sprite && !t.home).map(t => t.name + ':' + t.sprite);
+            rules.push('回到純白大廳那一刻,所有人變回進門前的身體和衣服,在「' + w.name + '」的身體特徵和衣服都不帶回來。' +
+                (back0.length ? '旅人的原樣:' + back0.join(' / ') + '。這一章要輸出他們的 [Avatar] 就照原樣寫。' : ''));
             if (call.length) rules.push('玩家在大廳跟' + call.join('、') + '交換了聯絡方式,回奧瑞亞以後還會傳訊息;道別照這一趟彼此處得怎麼樣寫。');
             if (bye.length) rules.push('玩家沒有跟' + bye.join('、') + '留聯絡,在大廳道別就分開了。');
         }
@@ -6648,7 +6690,7 @@
               '<button class="wg-btn ghost" data-act="back">返回</button>' +
               '<button class="wg-btn ghost" data-act="reroll"><i class="fa-solid fa-rotate-right"></i> 重抽一把</button>' +
             '</div>' +
-            '<div class="wg-note">先填上面那格再點種子,展開時會照著加進去。點選種子後會寫成一本書放上書架,再召集第一批旅人(呼叫兩次 AI)。</div>';
+            '<div class="wg-note">先填上面那格再點種子,展開時會照著加進去。點選種子後會寫成一本書放上書架,再召集第一批旅人,同時設計這個世界的結束畫面和對話框(呼叫四次 AI),封面圖另外畫一張。</div>';
         b.querySelector('[data-act="back"]').addEventListener('click', _renderSeedPage);
         b.querySelector('[data-act="reroll"]').addEventListener('click', () => { _seeds = []; _renderSeedPage(); });
         _bindPlanCards(b);
@@ -6707,8 +6749,15 @@
     }
     // 📖 愛麗絲抽的種子展開成一本書（12-12）：世界＝書（11-18 三層），之後白板的角色卡、新地方才掛得進來。
     //   書的寫法、讀回覆、交出去那份全借白板寫新書那套（OS_SN_BOARD.bookKit），存進書架走 receiveBook，跟白板開的新書同一種；
-    //   寫好接著召集第一批旅人（同「召集旅人」那顆）。書跟白板的新書一樣沒有結束畫面、主題、成就、概念圖；舊的獨立世界照放著。
+    //   寫好召集第一批旅人（同「召集旅人」那顆）；封面圖、結束畫面、劇情主題同時在背景做（_dressBook），不擋人進去。
+    //   白板開的新書不自動做（那條一班一班來），到檔案庫「管理」按一下才做；成就清單也是在那裡按。
     //   _busy 由 _expandFrom 設好，這裡收
+    const _COVER_ASK = '描述這個世界最具代表性的一幅遠景——地貌、建築樣式、天色與氣氛,12~20 個英文詞、逗號分隔,只寫看得見的東西,不要寫人物、招牌文字、畫風或畫質詞。';
+    function _coverWords(raw) {
+        const m = String(raw || '').match(/<cover>([\s\S]*?)(?:<\/cover>|$)/i);
+        const v = m ? m[1].replace(/\s+/g, ' ').trim() : '';
+        return _cjkRatio(v) < 0.2 ? v.slice(0, 400) : '';   // 寫成中文的送去生圖沒有用：當沒寫，之後到「管理」畫一張時會再問
+    }
     function _bookPrompt(seed, note, used) {
         const K = (win.OS_SN_BOARD || window.OS_SN_BOARD || {}).bookKit;
         const U = '玩家';
@@ -6720,6 +6769,7 @@
             K.shape + '\n' +
             '・書名照種子的世界名「' + seed.name + '」。\n' +
             K.fmt(U).join('\n') + '\n' +
+            '</book> 後面再多寫一行封面圖的關鍵詞,格式:<cover>英文關鍵詞</cover>。' + _COVER_ASK + '\n' +
             _noteLine(note) +
             '語言:繁體中文。';
     }
@@ -6739,17 +6789,57 @@
         if (!e) { _busy = false; _toast((got && got.why) || '書沒放上書架，請重試'); onFail(); return; }
         const w = await _openBook(e);
         // 種子的題材、基調、規矩、追加要求留著：之後「召集旅人」照它找人（_openBook 每次開書不會蓋掉這幾格）
-        Object.assign(w, { genre: seed.genre || '', type: seed.type || '', twist: seed.twist || '', crisis: seed.crisis || '', note: note || '' });
-        await _saveWorld(w, ['genre', 'type', 'twist', 'crisis', 'note']);
+        Object.assign(w, { genre: seed.genre || '', type: seed.type || '', twist: seed.twist || '', crisis: seed.crisis || '', note: note || '', artPrompt: _coverWords(raw) });
+        await _saveWorld(w, ['genre', 'type', 'twist', 'crisis', 'note', 'artPrompt']);
+        _dressBook(w, seed, e.text);   // 🎴 不 await：封面、結束畫面、主題自己在背景做完存回去
         _loading('正在召集前往「' + _esc(w.name) + '」的旅人…');
         const g = _ageGate(await _expandTravelers(seed, e.text, note, age, null).catch(err => { console.warn('[Worldgate③] 旅人召集失敗', err); return []; }), age, []);
         w.travelers = _normTravelers(g.list);
         await _saveWorld(w, ['travelers']);
         _busy = false;
         _seeds = [];
-        _toast('「' + w.name + '」放上書架了' + (w.travelers.length ? '' : '，旅人沒召集到——詳情頁可重新召集') +
+        _toast('「' + w.name + '」放上書架了,封面和結束畫面還在設計' + (w.travelers.length ? '' : '，旅人沒召集到——詳情頁可重新召集') +
             (g.dropped > 0 ? '（' + g.dropped + ' 位旅人年齡不合已略過）' : '') + (g.dropped < 0 ? '（這批旅人年齡都不在範圍內,還是先收下了）' : ''));
         _renderDetail(w);
+    }
+    // 🎴 一本書自己的封面圖、結束畫面、劇情主題。三樣各自獨立，哪樣沒做出來就留著原本的，不連累別的。
+    const _dressing = new Set();   // 正在做的世界 id（重整就沒了；沒做完的到「管理」再按一次）
+    async function _dressBook(w, seed, text) {
+        if (_dressing.has(w.id)) return;
+        _dressing.add(w.id);
+        try {
+            const cover = w.artPrompt ? _drawCover(w, w.artPrompt).catch(() => false) : false;
+            const r = await _expandPanel(seed, text).catch(() => ({ panel: null, theme: null }));
+            await _keepPanel(w, r);
+            _toast(r.panel ? '「' + w.name + '」的結束畫面設計好了' : '「' + w.name + '」的結束畫面這次沒做出來,到檔案庫按「管理」可以再做');
+            await cover;
+        } finally { _dressing.delete(w.id); _listRefresh(); }
+    }
+    async function _keepPanel(w, r) {
+        if (r.panel) w.panel = r.panel;
+        if (r.theme) w.vnTheme = r.theme;
+        if (!r.panel && !r.theme) return;
+        await _saveWorld(w, [].concat(r.panel ? ['panel'] : [], r.theme ? ['vnTheme'] : []));
+        try { await syncTheme(); } catch (e) {}   // 人正在這個世界裡:劇情介面馬上換
+    }
+    async function _drawCover(w, words) {
+        const art = await _genArt(words, _ART_BASE, _ART_W, _ART_H);
+        if (!art) return false;
+        Object.assign(w, { art, artOwn: true, artPrompt: words });
+        await _saveWorld(w, ['art', 'artOwn', 'artPrompt']);
+        // 停在這個世界那幾頁：只換底圖那一張，不整頁重畫（她可能正在打字）
+        try { const bg = _curDetailId === w.id && _winEl && _winEl.querySelector('.wgc-bg'); if (bg) { bg.innerHTML = '<img alt="">'; bg.firstChild.src = art; } } catch (e) {}
+        _listRefresh();
+        return true;
+    }
+    async function _askCover(w) {
+        const r = await _callAI('替下面這個世界寫一張封面圖的關鍵詞。' + _COVER_ASK + '只回傳純 JSON:{"cover":"{英文關鍵詞}"}\n' +
+            _worldLines({ name: w.name, concept: w.concept, genre: w.genre, style: w.book ? '' : w.style }, w.entryText || w.concept), '世界門封面圖', 'worldgate_cover', false, false, true);
+        return String((r && r.cover) || '').trim().slice(0, 400);
+    }
+    // 檔案庫開著才重畫；種子頁、詳情頁、等待畫面不動
+    function _listRefresh() {
+        try { const b = _body(); if (b && !_busy && !_curDetailId && b.querySelector('.wgbp-grid')) _renderList(); } catch (e) {}
     }
     // 世界檔案、旅人、結束畫面＋主題、成就到齊 → 存進檔案庫、寫條目、背景畫圖（愛麗絲當場生的、SN 收尾做好的都走這裡）
     async function _saveNewWorld(seed, note, plan, r, trav, pt, achv, onFail, ageDropped) {
@@ -7119,15 +7209,16 @@
     //   把難得動一次的東西擺在那,等於每次出發都要看一遍自己用不到的按鈕。
     async function _worldOp(id, op) {
         if (_busy) return;
+        if (_dressing.has(id)) { _toast('這個世界還在設計,等它做完再換'); return; }
         const worlds = await _get(K_WORLDS, []);
         const w = worlds.find(x => x && x.id === id);
         if (!w) return;
-        const src = { name: w.name, genre: w.genre, type: w.type, style: w.style, concept: w.concept };
+        const src = { name: w.name, genre: w.genre, type: w.type, style: w.book ? '' : w.style, concept: w.concept };   // 書的 style 固定寫「整本書」，不是風格
         const text = w.entryText || w.concept || w.name;
         // 移除是純本地的動作,不燒 API。成就拿掉要順手把條目裡那一段也清掉,
         //   不然主持AI 還照著一份已經不存在的清單鋪機會、發成就。
         if (op === 'panel-x') {
-            delete w.panel; delete w.vnTheme; await _saveWorld(w);
+            delete w.panel; delete w.vnTheme; await _saveWorld(w, ['panel', 'vnTheme']);
             try { await syncTheme(); } catch (e) {}
             _toast('結束畫面和主題已移除,回到原本的樣子'); _renderList(); return;
         }
@@ -7135,6 +7226,10 @@
             delete w.achv; delete w.achvDone; await _saveWorld(w);
             if (w.entryText) { try { await _writeEntry(w, w.entryText); } catch (e) {} }
             _toast('成就已移除'); _renderList(); return;
+        }
+        if (op === 'cover-x') {
+            delete w.art; delete w.artOwn; await _saveWorld(w, ['art', 'artOwn']);
+            _toast('封面圖已移除'); _renderList(); return;
         }
         if (op === 'launch-x') {
             delete w.launchArt; await _saveWorld(w);
@@ -7147,13 +7242,15 @@
                 // 結束畫面和這個世界的劇情主題一起重做(兩通同時發);哪一樣這次沒做出來,那一樣就留著原本的
                 const r = await _expandPanel(src, text).catch(() => ({ panel: null, theme: null }));
                 if (!r.panel && !r.theme) { _toast('結束畫面沒做出來,再試一次'); return; }
-                if (r.panel) w.panel = r.panel;
-                if (r.theme) w.vnTheme = r.theme;
-                await _saveWorld(w);
-                try { await syncTheme(); } catch (e) {}   // 人正在這個世界裡:劇情介面馬上換
+                await _keepPanel(w, r);
                 _toast(r.panel && r.theme ? '結束畫面和主題都換好了,下次進這個世界的劇情就看得到'
                     : r.panel ? '結束畫面已換上(主題這次沒做出來,照舊用原本的)'
                     : '主題已換上(結束畫面這次沒做出來,照舊用原本的)');
+            } else if (op === 'cover') {
+                _loading('正在畫「' + _esc(w.name) + '」的封面圖…');
+                const words = await _askCover(w) || w.artPrompt || '';
+                const ok = words ? await _drawCover(w, words) : false;
+                _toast(ok ? '封面圖畫好了' : words ? '封面圖沒畫出來,看看圖片設置的連線' : '封面圖的關鍵詞沒寫出來,再試一次');
             } else if (op === 'launch') {
                 // 群像畫的是「這趟隊伍」，沒人可畫就直接說，不要跑一趟 API 回來才失敗
                 if (!(w.travelers || []).some(t => t && t.recruited && !t.gone)) {

@@ -279,7 +279,7 @@
             '## 跨地方的勢力\n漁會說要公平分航路，其實想獨佔；鹽商行跟燈塔守不對盤。\n' +
             '## 正史\n大潮之年淹掉舊港，鹽商趁機買下高地。\n' +
             '## 世界自己在轉的事\n漁會和鹽商在吵新航路；燈塔守在找接班人。\n' +
-            '</body>\n<note>（測試回覆）地方和路都照格式寫了。</note>\n</book>';
+            '</body>\n<note>（測試回覆）地方和路都照格式寫了。</note>\n</book>\n<cover>tidal flats at dusk, winding seabed paths, stilt houses, stone lighthouse, low clouds, warm lantern light</cover>';
     }
     function wgExpand(c, v) {
         const p = allOf(c);
@@ -389,6 +389,7 @@
         if (/補岔路圖/.test(l)) return wgLinks(c, v);
         if (/補亮岔路/.test(l)) return wgBackfill(c, v);
         if (/啟航圖/.test(l)) return wgLaunch(c, v);
+        if (/封面圖/.test(l) || /\{"cover":/.test(p)) return JSON.stringify({ cover: 'tidal flats at dusk, winding seabed paths, stilt houses, stone lighthouse, low clouds, warm lantern light' });
         // 標籤改了：照送出去的格式認
         if (/請生成 4 顆世界種子/.test(p)) return wgSeeds(c, v);
         if (/"travelers"/.test(p)) return wgTravelers(c, v);

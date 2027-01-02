@@ -545,6 +545,9 @@
                     // none 路人（有聲線無外觀）：只有立繪模式才合成 prompt 生全身；一般頭像模式往下走剪影
                     if (!d && VN_Config.data.spriteDirect === true && this._isNoneChar(name)) d = await this._buildNonePrompt(name);
                     if (!d) {
+                        // 剛進視差世界、劇情還沒寫他在這裡的樣子：先放奧瑞亞那張，不記成這個世界的（下一章寫了就照寫的畫）
+                        const LK = win.OS_WG_LOOKS || window.OS_WG_LOOKS, hm = (LK && !this.sidePlay?.()) ? await LK.homeUrl(name) : '';
+                        if (hm) { show(hm); return; }
                         const pf = this._getPersonaFallback(name);
                         if (pf?.url) { url = pf.url; this._avatarMemCache[name] = url; }
                         else if (pf?.prompt) { d = pf.prompt; }

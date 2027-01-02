@@ -252,6 +252,8 @@
                 const out = [], missing = [], live = new Set();
                 for (const k of keys) {
                     const mk = _mk(store, k); live.add(mk);
+                    // 進視差世界時收起來的另一邊的樣子（os_wg_looks.js）：不是現在的圖，不列；刪整段聊天的圖才要（opts.stowed）
+                    if (String(k).startsWith('wgstow|') && !(opts && opts.stowed)) continue;
                     const rec = metas.get(mk);
                     if (rec) out.push(_entryOf(k, rec)); else missing.push(k);
                 }
@@ -356,7 +358,7 @@
                 try {
                     // 只要 key/world：不讀圖、也不在這裡等整理（還沒整理的看鑰匙前綴就知道世界；
                     // 世界標記跟鑰匙前綴是同一支 set() 一起蓋的，沒有「有標記卻沒前綴」的圖）
-                    const all = await this.getAllMeta(store, { partial: true });
+                    const all = await this.getAllMeta(store, { partial: true, stowed: true });
                     for (const entry of all) {
                         if (_norm(this.worldOf(entry)) === wn) { if (await this.deleteRaw(store, entry.key)) n++; }
                     }

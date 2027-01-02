@@ -1016,8 +1016,8 @@
     }
 
     // ── 🧭 內建的結束畫面：世界沒有自己那份（書的世界、生成失敗、被移除）時用這份，不退回奧瑞亞的章末簡報卡 ──
-    //   世界門的結束畫面一律是「按鈕散在四周、中間留給人物」：標題左上、系統三顆右上、探索那幾顆左側錯開、
-    //   紀錄那兩顆左下、上下文和重生一章右上縮小、資料與繼續右下。版面一份，外觀照世界的題材換一套皮（SKINS）：
+    //   按鈕散在四周、中間留給人物。這份只是墊著用的：每個世界真正的結束畫面由模型整頁自己排（os_worldgate.js 的 _expandPanel）。
+    //   排法不准每個世界都一樣：廢土自己一種（BUILTIN_LAYOUT：標題左上、探索左側錯開），其他世界照編號從 LAYOUTS 抽一種。外觀是另一件事（SKINS）：
     //   waste＝鏽鐵牌（撿來的鐵皮、四角鉚釘、黃黑警示漆，繼續是黃色警示鐵牌）；其他題材先用 base＝準星（黑底金角框、小英文代號，
     //   繼續是鎖定框，跟世界門出發頁同一套黑金）。新題材＝SKINS 加一套＋_skinOf 加一條認法。
     //   照生成面板的同一份規則寫（wgp- 開頭、實色底、字色寫死、@container vnep、不用 @media／vw），走同一條 render：
@@ -1042,7 +1042,45 @@
         '<div class="wgp-right">' + BUILTIN_BTN('wgp-face wgp-data', 'data', 'fa-folder-open', '資料與狀態', 'STATUS') +
             '<button type="button" class="wgp-go" data-act="go"><span class="wgp-x"></span><span class="wgp-gt"><small>LOCK ON</small><b>繼續</b></span><i class="fa-solid fa-arrow-right-long"></i></button></div>' +
         '</div>';
-    // 版面（每套皮共用）
+    // 廢土以外的排法（接在 BUILTIN_LAYOUT 後面蓋過去）；🚨 置中別用 transform／translate：進場動畫會動到
+    const LAYOUTS = [
+        // 底列：標題上緣置中，探索那幾顆沿下緣排一排，紀錄疊在上面，上下文搬到左上
+        ['@container vnep (min-width: 561px){',
+        '.wgp-head{left:0;right:0;margin:0 auto;width:fit-content;max-width:46%;text-align:center;top:5%;}',
+        '.wgp-meta{right:auto;left:3%;top:4%;align-items:flex-start;}',
+        '.wgp-left{top:auto;bottom:6%;flex-direction:row;gap:.7em;}',
+        '.wgp-b2,.wgp-b3{margin-left:0;}',
+        '.wgp-low{bottom:calc(6% + 4.6em);}',
+        '}',
+        '@container vnep (min-width: 561px) and (max-width: 1000px){.wgp-head{top:calc(4% + 3.4em);}.wgp-line{display:none;}}'],
+        // 右側階梯：標題壓在左下，探索沿右緣一階一階往內縮，紀錄和上下文在左上
+        ['@container vnep (min-width: 561px){',
+        '.wgp-head{top:auto;bottom:6%;max-width:min(40%,30em);}',
+        '.wgp-left{left:auto;right:4%;top:22%;align-items:flex-end;}',
+        '.wgp-b{align-items:flex-end;}',
+        '.wgp-b2{margin-left:0;margin-right:2.2em;}',
+        '.wgp-b3{margin-left:0;margin-right:4.4em;}',
+        '.wgp-low{bottom:auto;top:6%;}',
+        '.wgp-meta{right:auto;left:4%;top:calc(6% + 4.6em);flex-direction:row;}',
+        '}',
+        '@container vnep (max-width: 560px){',
+        '.wgp-left{left:auto;flex-direction:column;align-items:flex-end;flex-wrap:nowrap;bottom:calc(6% + 11.2em);}',
+        '}'],
+        // 直書：世界名直排貼左緣，探索在右側排成一直列，紀錄和上下文收在左下
+        ['@container vnep (min-width: 561px){',
+        '.wgp-head{writing-mode:vertical-rl;left:3%;top:5%;max-width:none;max-height:58%;padding:1.3em .8em;}',
+        '.wgp-line{margin-top:0;margin-right:.6em;max-height:20em;}',
+        '.wgp-name{margin-top:0;margin-right:.25em;}',
+        '.wgp-left{left:auto;right:4%;top:22%;align-items:stretch;}',
+        '.wgp-b2,.wgp-b3{margin-left:0;}',
+        '.wgp-meta{right:auto;left:4%;top:auto;bottom:calc(6% + 4.4em);flex-direction:row;}',
+        '}',
+        '@container vnep (max-width: 560px){',
+        '.wgp-left{right:auto;flex-direction:column;flex-wrap:nowrap;}',
+        '.wgp-low{left:auto;right:4%;flex-direction:column;align-items:flex-end;}',
+        '}'],
+    ];
+    // 版面（廢土用這份；其他世界拿它打底）
     const BUILTIN_LAYOUT = [
         '.wgp-root{position:absolute;inset:0;}',
         '.wgp-root button{font:inherit;cursor:pointer;}',
@@ -1140,15 +1178,23 @@
             '.wgp-s-waste .wgp-go > i{font-size:1.2em;color:#1d1610;}',
         ],
     };
-    // 這個世界穿哪套：照世界名、題材、風格、那句話認（書的世界沒有題材欄，靠書名）
+    // 這個世界穿哪套：先看題材、風格、名字。那句介紹只在沒有題材時才看，而且只認講得很死的字——
+    //   「廢墟」「荒原」這種奇幻世界也常寫，認了會整個世界變鏽鐵
     function _skinOf(w) {
-        const s = [w.name, w.genre, w.style, w.concept].filter(Boolean).join(' ');
-        if (/廢土|末日|末世|輻射|核戰|荒原|塵土|廢墟|屍潮/.test(s)) return 'waste';
+        const own = [w.name, w.genre, w.style].filter(Boolean).join(' ');
+        if (/廢土|末日|末世|輻射|核戰|荒原|塵土|廢墟|屍潮/.test(own)) return 'waste';
+        if (!w.genre && /廢土|末世|輻射|核戰|屍潮/.test(w.concept || '')) return 'waste';
         return 'base';
+    }
+    // 哪一種排法：照世界編號算，同一個世界每次都一樣
+    function _layoutOf(w) {
+        const s = String(w.id || w.name || ''); let h = 0;
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return h % LAYOUTS.length;
     }
     function _builtinPanel(w) {
         const skin = _skinOf(w);
-        return { html: BUILTIN_HTML(w.name || '視差世界', w.concept || '', skin), css: BUILTIN_LAYOUT.concat(SKINS[skin]).join('\n'), builtin: true, skin };
+        return { html: BUILTIN_HTML(w.name || '視差世界', w.concept || '', skin), css: BUILTIN_LAYOUT.concat(skin === 'waste' ? [] : LAYOUTS[_layoutOf(w)], SKINS[skin]).join('\n'), builtin: true, skin };
     }
 
     // ── 🎨 主題色票：結束畫面長什麼顏色，從它開的小窗（線索、日誌、日曆、做出選擇、上下文、資料中心、成就、岔路圖、劇情那套設置）就跟著什麼顏色。
