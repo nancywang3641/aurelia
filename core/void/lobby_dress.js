@@ -227,6 +227,7 @@
         syncLook();
         if (lk) _wireDressLook(box, a, lk, syncLook);
         box._pvHost = opts.previewHost || null;
+        box._redrawn = opts.redrawn || null;
         box._a = a;
         box._view = (opts.view === 'sprite' || opts.view === 'doll') ? opts.view : (a.key ? 'doll' : 'sprite');
         box._face = 'front';
@@ -283,13 +284,16 @@
             busy = true; redo.disabled = true;
             const lab = redo.querySelector('span'), orig = lab.textContent;
             lab.textContent = '畫圖中…';
-            let done = false;
+            let done = false, from = '';
             try {
                 if (!(await save())) return;
                 const img = await VN._makeCharImage(desc, 'Neutral', true);   // force：不拿記著的舊圖，也不排「幾個角色湊一張」的隊
                 if (!img || !img.dataUrl) throw new Error('沒有畫出來（看一下圖片接口和額度）');
                 const cur = (await VC.get('avatar_cache', lk)) || {};
-                await VC.set('avatar_cache', lk, VN._charRec(desc, img, cur));
+                const fresh = VN._charRec(desc, img, cur);
+                await VC.set('avatar_cache', lk, fresh);
+                // 立繪庫裡有他（以前按過「只重畫立繪」）的話，劇情和展示台都先用那張：不一起換，立繪就永遠是舊的
+                if (fresh.isSprite && box._redrawn) from = await box._redrawn(img.dataUrl, lk);
                 const bare = lk.indexOf('::') >= 0 ? lk.slice(lk.indexOf('::') + 2) : lk;
                 try { delete VN._avatarMemCache[bare]; delete VN._faceMemCache[bare]; } catch (e) {}   // 這一輪記著的舊圖也丟掉，不然畫面上還是舊那張
                 done = true;
@@ -297,8 +301,13 @@
             finally {
                 busy = false; redo.disabled = false; lab.textContent = orig;
                 if (done && box.isConnected && box._done) box._done();   // 整頁重畫：展示台換成新的
+                _ownSpriteNote(from);
             }
         });
+    }
+    // 他的立繪是使用者自己放的（上傳、世界書、網址庫）：重畫不動那張，要講清楚，不然看起來像沒重畫到
+    function _ownSpriteNote(from) {
+        if (from === 'local' || from === 'wb' || from === 'dir') AUI.alert('小人和頭像換好了。立繪沒有跟著換，因為他用的是你自己放的那張圖。\n新畫的立繪在「素材」頁的「生成過的圖」，想用就把它收進圖鑑。');
     }
     // 他現在的樣子：{ doll:{ label, src, views?, sheet?, own? }|null, base:{ src, views? }|null（沒換造型時的樣子，「換回原本的」當場換回它）, sprite:'' }
     async function _dressLook(a, opts) {
@@ -1567,7 +1576,7 @@
                 if (!VN || typeof VN.regenTrio !== 'function') { AUI.alert('劇情引擎還沒載入，稍等一下再按。'); return; }
                 busy = true;
                 try { await VN.regenTrio(a.avatarCacheKey || a.name, btnTrio); }
-                finally { setTimeout(() => { busy = false; if (box._done) box._done(); }, 2700); }   // regenTrio 自己會把按鈕的字還原，還原完再重畫
+                finally { const from = box._redrawn ? await box._redrawn('', a.avatarCacheKey || a.name) : ''; setTimeout(() => { busy = false; if (box._done) box._done(); _ownSpriteNote(from); }, 2700); }   // regenTrio 自己會把按鈕的字還原，還原完再重畫
             });
         }
     }

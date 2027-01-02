@@ -852,6 +852,21 @@
         const u = info && ((info.slots.find(x => x.exp === DEFAULT_EXP) || {}).used);
         return (u && u.url) || '';
     }
+    // 裝扮頁重畫好一張新立繪：立繪庫裡同一個人（簡繁、有沒有姓都算）的那張一起換成新的。回現在會用的是哪裡的圖
+    //   url 空的＝別處已經換好，只問是哪裡的。自己放的圖（local／wb／dir）排在前面，這裡不動
+    async function spriteRedrawn(who, url, lk) {
+        try {
+            if (!S || S.offSel) return '';
+            const C = Cache(), i = String(lk || '').indexOf('::'), world = i >= 0 ? lk.slice(0, i) : curWorld();
+            if (url) for (const e of await worldEntries('sprite_cache', who, world)) {
+                const old = (await C.getRaw('sprite_cache', e.key)) || {};
+                await C.setRaw('sprite_cache', e.key, Object.assign({}, old, { url: url, isRemoved: true, createdAt: Date.now() }));
+            }
+            if (S.sel !== who) return '';
+            const info = S.info[who] = await resolveChar(who, S.wb), u = (info.slots.find(x => x.exp === DEFAULT_EXP) || {}).used;
+            return (u && u.source) || '';
+        } catch (e) { console.warn('[CharGallery] 立繪庫那張沒換到', e); return ''; }
+    }
     async function mountDress(tk) {
         const host = S && S.root.querySelector('.acg-dress');
         if (!host) return;
@@ -865,6 +880,7 @@
         LD.mountInto(host, ctx.a, {
             previewHost: S.root, view: S.dressView || '', lookKey: ctx.lookKey || '',
             spriteOf: () => dressSpriteOf(who),
+            redrawn: (url, lk) => spriteRedrawn(who, url, lk),
             // 這一頁換了圖：記著的素材丟掉（切回素材頁、展示台重畫時重讀），關掉時舞台上的人重新找圖
             onChange: () => { if (!S) return; if (!S.offSel && S.sel === who) delete S.info[who]; S.changed = true; },
         });
